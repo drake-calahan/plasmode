@@ -15,7 +15,7 @@ precision highp float;
 precision highp sampler2D;
 in vec2 vUv;
 uniform sampler2D uTrail, uFx, uNutr, uWall, uScent, uFlow, uZone;
-uniform float uFloor;     // 0 : gélose d'une boîte ; 1 : sol carrelé du laboratoire ; 2 : terre des galeries
+uniform float uFloor;     // 0 : gélose d'une boîte ; 1 : sol carrelé du laboratoire ; 2 : terre des galeries ; 3 : bitume mouillé de la rue
 uniform vec2 uSim, uRes, uTexel;
 uniform vec4 uView;      // centre x,y (px sim), échelle (px écran par px sim), -
 uniform float uTime;
@@ -57,7 +57,18 @@ void main(){
   float caust = pow(abs(sin(n1*9.0 + uTime*0.12)*sin(n2*7.0 - uTime*0.09)), 3.0);
   vec3 col = vec3(0.012,0.021,0.030) + vec3(0.016,0.034,0.042)*n1 + vec3(0.010,0.026,0.030)*caust;
   col += vec3(0.02,0.012,0.03)*smoothstep(0.55,0.9,n2);
-  if(uFloor > 1.5){
+  if(uFloor > 2.5){
+    // bitume mouillé : grain fin, flaques qui reflètent le ciel, pluie fine
+    float g1 = fbm(w*0.05), g2 = vnoise(w*0.9);
+    vec3 road = vec3(0.017,0.020,0.027)*(0.65+0.7*g1) + vec3(0.009,0.010,0.013)*g2;
+    float pud = smoothstep(0.54, 0.68, fbm(w*0.006+40.0));
+    vec3 sky = vec3(0.022,0.034,0.054) + vec3(0.035,0.05,0.08)*pow(vnoise(w*0.018 + vec2(uTime*0.04, 0.0)), 3.0);
+    road = mix(road, sky, pud*0.85);
+    vec2 rg = w*0.06 + vec2(0.0, uTime*0.9); vec2 ri = floor(rg);
+    float ring = step(0.965, hash21(ri + floor(uTime*1.3)))*smoothstep(0.08, 0.0, abs(length(fract(rg)-0.5) - 0.3*fract(uTime*1.3 + hash21(ri))));
+    road += vec3(0.07,0.09,0.12)*ring*(0.4+0.6*pud);
+    col = road;
+  } else if(uFloor > 1.5){
     // terre battue des galeries : grain, cailloux semés au hasard, radicelles, quelques paillettes
     float g1 = fbm(w*0.035), g2 = fbm(w*0.19 + 31.0);
     vec3 soil = vec3(0.046,0.030,0.018)*(0.45+1.0*g1) + vec3(0.022,0.014,0.007)*g2;
@@ -84,6 +95,8 @@ void main(){
     tile += vec3(0.020,0.028,0.034)*pow(max(0.0, sin(w.x*0.0045 + 0.6)*sin(w.y*0.006 + 1.1)), 4.0);
     col = tile;
   }
+  // marquage au sol (bleu seul dans la carte des murs) : peinture usée
+  { vec4 mk = texture(uWall, clamp(uv, 0.0, 1.0)); if(mk.b > 0.2 && mk.r < 0.3) col += vec3(0.085,0.085,0.07)*(0.45+0.55*vnoise(w*0.35))*smoothstep(0.2, 0.3, mk.b); }
   col *= uTint;
   // zones de température : givre bleu au froid, voile orangé au chaud
   vec4 zn = texture(uZone, clamp(uv, 0.0, 1.0));
@@ -220,6 +233,20 @@ void main(){
       rock += vec3(0.30,0.42,0.52)*edgeL;
       vec4 near2 = texture(uTrail, uv - wn.xy*px*7.0);
       for(int s=0;s<4;s++) rock += uMid[s]*(1.0-exp(-near2[s]*0.8))*0.22*edgeK;
+      if(uFloor > 2.5){
+        // les toits, la nuit : un acrotère en retrait du bord, des bandes de zinc, quelques verrières encore allumées
+        float inn = texture(uWall, uv+vec2(px.x*16.0,0.0)).r * texture(uWall, uv-vec2(px.x*16.0,0.0)).r * texture(uWall, uv+vec2(0.0,px.y*16.0)).r * texture(uWall, uv-vec2(0.0,px.y*16.0)).r;
+        float inn2 = texture(uWall, uv+vec2(px.x*22.0,0.0)).r * texture(uWall, uv-vec2(px.x*22.0,0.0)).r * texture(uWall, uv+vec2(0.0,px.y*22.0)).r * texture(uWall, uv-vec2(0.0,px.y*22.0)).r;
+        rock += vec3(0.10,0.14,0.19)*clamp(inn - inn2, 0.0, 1.0)*0.55;
+        float deep = smoothstep(0.5, 1.0, inn2);
+        rock += vec3(0.006,0.008,0.011)*deep*step(0.5, fract(w.x/46.0 + floor(w.y/260.0)*0.37));
+        vec2 sg = w/vec2(150.0, 110.0); vec2 si = floor(sg), sf = fract(sg);
+        float lit = step(0.90, hash21(si+2.0));
+        float pane = step(0.25, sf.x)*step(sf.x, 0.75)*step(0.3, sf.y)*step(sf.y, 0.7);
+        float mull = step(0.04, abs(sf.x-0.5))*step(0.05, abs(sf.y-0.5));
+        rock += vec3(1.0,0.74,0.36)*deep*lit*pane*mull*(0.10 + 0.05*sin(uTime*0.7 + hash21(si)*40.0));
+        rock += vec3(0.05,0.07,0.10)*deep*(1.0-lit)*step(0.72, hash21(si+9.0))*pane*(1.0-mull)*0.28;
+      }
     } else if(wl.b > 0.5){
       // verre : presque noir, un liseré lumineux sur la paroi
       rock = vec3(0.004,0.006,0.009) + vec3(0.010,0.016,0.022)*fbm(w*0.004+3.0);
@@ -262,6 +289,12 @@ void main(){
       // javel pulvérisée : une brume pâle qui file vers l'avant
       float mist = fbm(vec2(dl*0.03 - uTime*2.2, a*6.0));
       col += vec3(0.62,0.92,0.86) * cone * (0.10 + 0.55*mist) * shadow * min(uLightB[i].y, 1.0) * (0.4 + 0.6*smoothstep(uLightB[i].x, 0.0, dl));
+    } else if(uLight[i].w > 3.0){
+      // réverbère : une flaque de lumière ronde, chaude au centre, qui s'éteint vers le bord ; un liseré marque où elle brûle
+      float k = clamp(1.0 - dl/uLightB[i].x, 0.0, 1.0);
+      float haze = 0.85 + 0.15*fbm(w*0.02 + vec2(uTime*0.08, 0.0));
+      col += vec3(1.0,0.70,0.34) * (0.045*smoothstep(0.0, 0.12, k) + 0.30*k*k + 0.5*pow(k, 7.0)) * haze * shadow * min(uLightB[i].y, 1.0);
+      col += vec3(1.0,0.78,0.45) * smoothstep(0.018, 0.0, abs(dl/uLightB[i].x - 0.86)) * 0.10 * shadow;
     } else
     col += vec3(1.0,0.86,0.58) * cone * (0.16 + 0.30/(1.0+dl*0.012)) * dust * shadow * min(uLightB[i].y,1.0);
   }
@@ -547,6 +580,43 @@ void main(){
       col += c*exp(-r*r*5.0)*0.08*inf;
     }
     // blessé : la silhouette vire au rouge
+    col = mix(col, vec3(1.0, 0.16, 0.12)*dot(col, vec3(0.5)), clamp((1.0-prog)*0.85, 0.0, 0.85));
+  } else if(kind==13){
+    // une personne vue de haut : épaules, tête, bras et pieds qui se balancent. vC.x = cap, vC.y = phase de marche,
+    // vC.z = contamination 0..1, vC.w = type (0 passant, 1 agent en combinaison, 2 blouse) ; prog = vie 0..1
+    float ca = cos(vC.x), sa = sin(vC.x);
+    vec2 p = vec2(ca*vP.x + sa*vP.y, -sa*vP.x + ca*vP.y);   // repère du corps : +x vers l'avant
+    float inf = vC.z, agent = step(0.5, vC.w)*step(vC.w, 1.5);
+    float sw = sin(vC.y)*0.09;
+    float dF1 = length((p - vec2(0.16 + sw*2.6, 0.20))/vec2(1.5, 1.0)) - 0.085;
+    float dF2 = length((p - vec2(0.16 - sw*2.6, -0.20))/vec2(1.5, 1.0)) - 0.085;
+    float feet = smoothstep(0.02, -0.01, min(dF1, dF2));
+    float dSh = (length((p - vec2(sw*0.3, 0.0))/vec2(0.27, 0.60)) - 1.0)*0.27;
+    float dA1 = sdSeg(p, vec2(0.0, 0.50), vec2(0.26 + sw*2.2, 0.50)) - 0.085;
+    float dA2 = sdSeg(p, vec2(0.0, -0.50), vec2(0.26 - sw*2.2, -0.50)) - 0.085;
+    float dBody = min(dSh, min(dA1, dA2));
+    float dHd = length(p - vec2(0.05, 0.0)) - 0.225;
+    float fill = smoothstep(0.012, -0.02, dBody), rim = smoothstep(0.03, 0.0, abs(dBody));
+    float head = smoothstep(0.012, -0.02, dHd), hrim = smoothstep(0.03, 0.0, abs(dHd));
+    float fold = fill*pow(0.5+0.5*sin(p.y*26.0 + fbm(p*5.0)*4.0), 6.0);
+    col += c*feet*0.22*(1.0-fill);
+    col += c*(fill*(0.13 + 0.10*clamp(-dBody*6.0, 0.0, 1.0)) + rim*0.72 + fold*0.10)*(1.0-head);
+    col += c*(head*0.26 + hrim*0.85) + (c*0.5+vec3(0.5))*head*exp(-dot(p-vec2(0.0,-0.06), p-vec2(0.0,-0.06))*90.0)*0.2;
+    if(agent > 0.5){
+      // visière, bonbonne dans le dos, lance tenue devant
+      col += vec3(0.5,0.95,0.9)*smoothstep(0.025, 0.0, abs(length(p - vec2(0.13, 0.0)) - 0.11))*head*1.3;
+      float tank = smoothstep(0.02, -0.02, length((p - vec2(-0.27, 0.0))/vec2(0.55, 1.0)) - 0.21);
+      col += c*tank*0.30 + c*smoothstep(0.03, 0.0, abs(length((p - vec2(-0.27, 0.0))/vec2(0.55, 1.0)) - 0.21))*0.5;
+      col += vec3(0.5,0.95,0.9)*smoothstep(0.03, 0.006, sdSeg(p, vec2(0.26 + sw*2.2, 0.50), vec2(0.66, 0.40)))*0.9;
+    }
+    if(inf > 0.01){
+      float veins = smoothstep(0.50, 0.60, fbm(p*8.0 + vec2(0.0, uTime*0.3)));
+      col += c*(fill + head)*veins*inf*(0.5 + 0.4*sin(uTime*4.0 + vC.y));
+      vec2 s0 = vec2(-0.02, 0.0), s1 = s0 + vec2(-0.14, -0.36 - 0.04*sin(uTime*1.7 + vC.y))*inf;
+      float stalk = smoothstep(0.03, 0.006, sdSeg(p, s0, s1));
+      float bulb = exp(-dot(p-s1, p-s1)*160.0);
+      col += c*stalk*0.8*inf + (c*1.5 + vec3(0.7))*bulb*inf*(0.7 + 0.3*sin(uTime*3.0 + vC.y));
+    }
     col = mix(col, vec3(1.0, 0.16, 0.12)*dot(col, vec3(0.5)), clamp((1.0-prog)*0.85, 0.0, 0.85));
   } else if(kind==10){
     // spore en vol

@@ -53,6 +53,28 @@ const ALL = ['attract', 'repel', 'surge', 'toxin', 'bud', 'epine', 'sporange', '
 const ALL3 = [...ALL, 'oeil'];   // l'Œil s'ajoute à l'acte III
 const HOSTK = [...ALL3.filter(k => k !== 'bud'), 'host'];   // acte V : le corps de l'hôte remplace le bourgeon
 
+// ---- la rue : des pâtés de maisons vus de haut, comme sur un plan, et une chaussée marquée ----
+function cityPlan(ctx) {
+  const C = '#ff0080', M = '#000050';
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  // marquage : ligne médiane en pointillés, passages piétons, le rond du métro (dessinés d'abord, les immeubles passent dessus)
+  ctx.fillStyle = M; ctx.strokeStyle = M;
+  for (let x = 20; x < W; x += 130) ctx.fillRect(x, 716, 70, 8);
+  for (const cx of [830, 2130]) for (let y = 300 - 280; y < 500; y += 130) ctx.fillRect(cx - 4, y, 8, 70);
+  for (const cx of [1430, 2830]) for (let y = 960; y < 1420; y += 130) ctx.fillRect(cx - 4, y, 8, 70);
+  for (const x0 of [640, 1000, 1240, 1600, 1940, 2300, 2640, 3000]) for (let k = 0; k < 9; k++) ctx.fillRect(x0, 590 + k * 30, 46, 14);   // passages piétons
+  ctx.lineWidth = 10; ctx.beginPath(); ctx.arc(3250, 720, 84, 0, 6.2832); ctx.stroke();
+  for (let k = 0; k < 7; k++) ctx.fillRect(3250 - 60 + k * 18, 690, 8, 60);   // les marches du métro
+  // immeubles
+  ctx.fillStyle = C;
+  for (const b of [[0, 0, 700, 520], [960, 0, 1040, 520], [2260, 0, 1180, 520], [0, 920, 1300, 520], [1560, 920, 1140, 520], [2960, 920, 480, 520]]) ctx.fillRect(b[0], b[1], b[2], b[3]);
+  // voitures garées, abribus, arbres
+  for (const c of [[1090, 536, 180, 76], [1530, 536, 180, 76], [2420, 828, 180, 76], [560, 828, 180, 76], [1780, 828, 180, 76], [2700, 536, 180, 76], [760, 60, 70, 170], [1466, 1000, 70, 170], [2866, 1010, 70, 170]]) { rr(ctx, c[0], c[1], c[2], c[3], 26); ctx.fill(); }
+  for (const t of [[420, 548], [1400, 548], [1900, 892], [2300, 548], [3120, 892], [1000, 892], [2140, 892]]) { ctx.beginPath(); ctx.arc(t[0], t[1], 26, 0, 6.2832); ctx.fill(); }
+  ctx.fillStyle = '#ff0000'; ctx.strokeStyle = '#ff0000';
+}
+
 // ---- la fourmilière : des galeries creusées dans la terre, à l'échelle du laboratoire ----
 // rooms : [x, y, rayon] ; tunnels : [[points], largeur]
 function nest(ctx, rooms, tunnels, seed = 7) {
@@ -138,6 +160,7 @@ export const ACTS = [
   { name: 'Dehors', sub: 'Nuit 16 et après' },
   { name: 'Le laboratoire', sub: 'Changement d’échelle' },
   { name: 'L’hôte', sub: 'Dans le mur' },
+  { name: 'La ville', sub: 'Nuit 24' },
 ];
 
 export const LEVELS = [
@@ -270,7 +293,7 @@ export const LEVELS = [
     hearts: [{ x: 200, y: 360, s: 0 }, { x: 1520, y: 360, s: 3 }],
     nodes: [{ x: 380, y: 250 }, { x: 380, y: 520 }, { x: 560, y: 325 }, { x: 760, y: 110 }, { x: 760, y: 620 }, { x: 860, y: 250, v: 24000, r: 21 }, { x: 860, y: 480, v: 24000, r: 21 },
       { x: 980, y: 110 }, { x: 980, y: 620 }, { x: 1155, y: 405 }, { x: 1340, y: 200, o: 3 }, { x: 1340, y: 470, o: 3 }],
-    rivals: { 3: rival('lichen', { aggression: 0.35, power: 0.48, delay: 9, tempo: 2.4, prongs: 1, heartAfter: 160, organs: { epine: 1 } }, { capBase: 36000, fertility: 0.075 }) },
+    rivals: { 3: rival('lichen', { aggression: 0.25, power: 0.42, delay: 9, tempo: 3.0, prongs: 1, heartAfter: 160, organs: { epine: 1 } }, { capBase: 30000, fertility: 0.07, nodeBonus: 0.75, tough: 1.45 }) },
   },
   {
     id: 'fievre', tier: 3, asides: [{ when: g => g.species[3].count > 4000, text: 'Le phage prend. Bien.' }, { when: g => g.ev.phageN >= 1 && g.time > 60 && g.species[3].count < 300, text: 'Elle s’est amputée. Toute seule. Elle a compris.' }], act: 1, tint: [1.15, 0.8, 1.3], name: 'La fièvre', sub: 'Quelque chose est entré dans tes veines.', par: 260,
@@ -665,6 +688,39 @@ export const LEVELS = [
     critters: [
       { kind: 'ant', x: 1050, y: 700, mine: true }, { kind: 'ant', x: 1000, y: 650, mine: true }, { kind: 'ant', x: 1100, y: 650, mine: true }, { kind: 'ant', x: 1000, y: 760, mine: true }, { kind: 'ant', x: 1100, y: 760, mine: true },
       { kind: 'soldier', x: 1050, y: 600, mine: true }, { kind: 'queen', x: 1050, y: 1310, mine: true, a: -1.5708 },
+    ],
+  },
+  // ===================== ÉPILOGUE : LA VILLE =====================
+  {
+    id: 'rue', tier: 4, act: 5, world: 2, floor: 'road', tint: [0.92, 1.0, 1.14], name: 'La rue', sub: 'Il fait bon dehors. Il y a des gens.', par: 300,
+    host: { noLure: true, spawn: { kind: 'person', every: 7, max: 9, routes: [[[40, 566], [3400, 566]], [[40, 874], [3400, 874]], [[830, 40], [830, 566], [1430, 874], [1430, 1400]], [[2130, 40], [2130, 566], [2830, 874], [2830, 1400]]] },
+      waves: [{ bodies: 5, kind: 'agent', n: 2, x: 3300, y: 700, route: [[3300, 700], [2500, 720], [1700, 720]] }, { bodies: 9, kind: 'agent', n: 3, x: 2130, y: 80, route: [[2130, 80], [2130, 700], [1200, 720]] },
+        { bodies: 13, kind: 'agent', n: 3, x: 80, y: 700, route: [[80, 700], [1200, 720], [2400, 720]] }, { bodies: 15, kind: 'agent', n: 2, x: 3300, y: 740, route: [[3300, 740], [2500, 720]] }] },
+    day: 'Nuit 24', note: 'Il fait bon dehors. Il y a des gens. Je ne me souviens plus pourquoi j’avais peur. Je voudrais leur serrer la main, à tous.',
+    asides: [{ at: 12, text: 'Bonsoir.' }, { when: g => g.hosts.bodies().length >= 4, text: 'Vous permettez ?' }, { when: g => g.hosts.bodies().length >= 14, text: 'Nous descendons à la prochaine.' }],
+    brief: 'La rue, la nuit, sous la pluie. Des passants, qui s’écartent sans savoir pourquoi.\nLa lumière des réverbères brûle encore ta matière, pas ceux qui te portent. Marche. Rattrape-les. Une main serrée suffit.\nPuis descendez, tous ensemble, là où il fait noir et humide.',
+    unlock: HOSTK, shield: 0,
+    hints: [
+      { at: 3, text: 'Z Q S D : tu marches. Rattrape un passant et reste contre lui : une main serrée, et il te suit. Espace pour bondir.' },
+      { at: 26, text: 'Les réverbères brûlent ta matière. Tes corps les traversent, et ton cœur repousse de l’autre côté.' },
+      { when: g => g.hosts.bodies().length >= 4, text: 'Plus vous êtes nombreux contre quelqu’un, plus vite il cède. F laisse un corps posté : il garde ta matière vivante derrière toi.' },
+      { when: g => g.hosts.bodies().length >= 16, text: 'Vous êtes seize. Le métro est au bout de la rue, à droite : que ta matière en prenne la bouche.' },
+    ],
+    goalText: 'Prends la bouche du métro, à seize.',
+    winText: 'La rame arrive. Les portes s’ouvrent. Seize personnes montent, sans un mot, et se tiennent très droites.',
+    goal(g) { const d = g.nodes.find(n => n.exit); return !!d && d.owner === 0 && d.connected && g.hosts.bodies().length >= 16; },
+    progress(g) { const d = g.nodes.find(n => n.exit), n = g.hosts.bodies().length, held = !!d && d.owner === 0; return { k: Math.min(1, n / 16) * 0.7 + (held ? 0.3 : 0), text: n + ' corps sur 16' + (held ? ' · métro tenu' : '') }; },
+    walls(ctx) { cityPlan(ctx); },
+    labels: [{ x: 350, y: 400, text: 'laboratoire' }, { x: 3250, y: 590, text: 'métro' }, { x: 1700, y: 480, text: 'rue des Tanneurs' }, { x: 2230, y: 1000, text: 'pharmacie' }],
+    lights: [{ x: 1250, y: 720, angle: 0, half: 6, range: 215, power: 1.5 }, { x: 2130, y: 720, angle: 0, half: 6, range: 215, power: 1.5 }, { x: 2830, y: 720, angle: 0, half: 6, range: 215, power: 1.5 }, { x: 830, y: 300, angle: 0, half: 6, range: 150, power: 1.5 }],
+    hearts: [{ x: 350, y: 640, s: 0 }],
+    nodes: [{ x: 470, y: 600, o: 0 }, { x: 240, y: 820, o: 0 }, { x: 620, y: 830 }, { x: 900, y: 620, v: 22000, r: 20 }, { x: 830, y: 120 }, { x: 1500, y: 800 }, { x: 1760, y: 620 }, { x: 1430, y: 1150, v: 22000, r: 20 }, { x: 1430, y: 1360 },
+      { x: 2130, y: 250 }, { x: 2420, y: 640 }, { x: 2600, y: 830, v: 22000, r: 20 }, { x: 2830, y: 1180 }, { x: 3050, y: 630 }, { x: 3250, y: 720, v: 30000, r: 24, exit: true }],
+    critters: [
+      { kind: 'man', x: 350, y: 640, mine: true, a: 0 }, { kind: 'man', x: 290, y: 700, mine: true, a: 0 },
+      { kind: 'person', x: 1000, y: 566, route: [[40, 566], [3400, 566]] }, { kind: 'person', x: 1700, y: 566, route: [[3400, 566], [40, 566]] }, { kind: 'person', x: 2500, y: 566, route: [[40, 566], [3400, 566]] },
+      { kind: 'person', x: 800, y: 874, route: [[3400, 874], [40, 874]] }, { kind: 'person', x: 1900, y: 874, route: [[40, 874], [3400, 874]] }, { kind: 'person', x: 3000, y: 874, route: [[3400, 874], [40, 874]] },
+      { kind: 'person', x: 830, y: 200, route: [[830, 40], [830, 566], [1430, 874], [1430, 1400]] }, { kind: 'person', x: 2830, y: 1200, route: [[2830, 1400], [2830, 874], [2130, 566], [2130, 40]] },
     ],
   },
 ];

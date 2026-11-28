@@ -132,7 +132,7 @@ function capture() {
 game.on((type, d) => {
   if (type === 'load') {
     const t = d.level.tint || [1, 1, 1]; tintTo = t;
-    ren.dark = !!d.level.dark; ren.floor = d.level.floor === 'soil' ? 2 : d.level.floor ? 1 : 0;
+    ren.dark = !!d.level.dark; ren.floor = d.level.floor === 'road' ? 3 : d.level.floor === 'soil' ? 2 : d.level.floor ? 1 : 0;
     // couleurs : l'emplacement du phage prend sa teinte violette, les autres retrouvent la leur
     for (let k = 0; k < 4; k++) { const pal = game.pal(k); ren.deep.set(pal.deep, k * 3); ren.mid.set(pal.mid, k * 3); ren.hot.set(pal.hot, k * 3); ren.fedFloor[k] = game.species[k].phage ? 1 : 0; }
   }
@@ -235,11 +235,14 @@ game.on((type, d) => {
     if (!demo) {
       const kd = KINDS[d.host.kind];
       audio.play(d.first || d.host.kind === 'queen' ? 'eliminated' : 'infect'); flash = Math.max(flash, d.first ? 1 : 0.35); shake = Math.max(shake, d.host.kind === 'queen' ? 14 : 4);
-      ui.toast(...at(d.host), d.host.kind === 'queen' ? 'La reine est à toi' : d.host.kind === 'soldier' ? 'Soldat contaminé' : kd.name + ' contaminée', col(0));
+      ui.toast(...at(d.host), d.host.kind === 'queen' ? 'La reine est à toi' : d.host.kind === 'soldier' ? 'Soldat contaminé' : d.host.kind === 'person' ? 'Main serrée' : d.host.kind === 'agent' ? 'Agent contaminé' : kd.name + ' contaminée', col(0));
       if (d.first) { ui.banner('Premier hôte', col(0)); slow = 1.2; ui.hint('Elle est à toi. Z Q S D ou les flèches : tu marches. Ton cœur est en elle : la matière naît là où tu vas.', 11000); asideQueue.unshift({ at: 0, text: 'Une fourmi marche de travers.' }); asideGap = 3; }
       else if (d.host.kind === 'queen') ui.banner('La reine', col(0));
+      else if (d.host.kind === 'person' || d.host.kind === 'agent') { /* la rue a ses propres conseils */ }
       else if (!hintShown.has('pack')) { hintShown.add('pack'); ui.hint('Un deuxième corps. Tab : passer de l’un à l’autre. F : en laisser un posté ici, il garde ton réseau vivant autour de lui. G : rappeler la meute.', 12000); }
     }
+  } else if (type === 'wave') {
+    if (!demo) { audio.play('dead'); shake = Math.max(shake, 10); ui.banner(d.first ? 'Ils arrivent' : 'D’autres arrivent', '#dff6f2'); if (d.first) ui.hint('Des agents en combinaison. Leur lance brûle tes corps et ta matière. Ils tournent lentement : contourne-les, et colle-toi à eux par l’arrière. À plusieurs contre un, il cède.', 11000); }
   } else if (type === 'lure') {
     waves.push({ x: d.x, y: d.y, r: 700, c: [1.0, 0.62, 0.25], age: 0, dur: 1.6 }); waves.push({ x: d.x, y: d.y, r: 120, c: [1.0, 0.8, 0.4], age: 0, dur: 0.7 });
     if (!demo) audio.play('bud');
@@ -435,7 +438,7 @@ function update() {
         if (keys.has('KeyD') || keys.has('ArrowRight')) mv[0] += 1;
       }
       // le petit bruit sec des pattes
-      if ((mv[0] || mv[1]) && game.hosts.ctrl && game.hosts.ctrl.kind !== 'man') { tickT -= 1 / 60; if (tickT <= 0) { tickT = game.hosts.sprint > 0 ? 0.05 : 0.085; audio.play('tick'); } }
+      if ((mv[0] || mv[1]) && game.hosts.ctrl && (game.hosts.ctrl.kind === 'ant' || game.hosts.ctrl.kind === 'soldier')) { tickT -= 1 / 60; if (tickT <= 0) { tickT = game.hosts.sprint > 0 ? 0.05 : 0.085; audio.play('tick'); } }
     }
   }
   game.step(1 / 60);
@@ -527,8 +530,9 @@ function render(rdt = 1 / 60) {
     const tx = hc.x + mv[0] * la, ty = hc.y + mv[1] * la, e = cam.hk * cam.hk * (3 - 2 * cam.hk);
     // V maintenu : vue d'ensemble, le temps de s'orienter
     const over = mode === 'play' && keys.has('KeyV');
-    const hz = over ? 1 : hc.kind === 'man' ? Math.min(cam.hz, 1.5) : cam.hz;
-    cam.z += (1 + (hz - 1) * e - cam.z) * Math.min(1, rdt * (hc.kind === 'man' && !over ? 1.2 : 4));
+    const big = hc.kind === 'man' || hc.kind === 'person' || hc.kind === 'agent';
+    const hz = over ? 1 : big ? Math.min(cam.hz, 1.5) : cam.hz;
+    cam.z += (1 + (hz - 1) * e - cam.z) * Math.min(1, rdt * (big && !over ? 1.2 : 4));
     const fl = Math.min(1, rdt * (2.2 + 4 * e));
     cam.x += ((over ? SIM_W / 2 : tx) - cam.x) * fl; cam.y += ((over ? SIM_H / 2 : ty) - cam.y) * fl;
     const hw = canvas.width / (2 * base * cam.z), hh = canvas.height / (2 * base * cam.z);
@@ -618,7 +622,21 @@ function render(rdt = 1 / 60) {
     const pm = game.pal(0).mid, ph = game.pal(0).hot, H = game.hosts;
     const order = H.list.slice().sort((p, q) => (q.kind === 'queen' || q === H.ctrl ? 1 : 0) - (p.kind === 'queen' || p === H.ctrl ? 1 : 0));
     for (const c of order) {
-      if (c.kind === 'man') { if (c === H.ctrl) ren.sprite(c.x, c.y, 120, 2, ph[0], ph[1], ph[2], 0, 1, 0.5); continue; }
+      if (c.kind === 'man' && c.viaMan) { if (c === H.ctrl) ren.sprite(c.x, c.y, 120, 2, ph[0], ph[1], ph[2], 0, 1, 0.5); continue; }
+      if (c.kind === 'man' || c.kind === 'person' || c.kind === 'agent') {
+        // les gens : un passant a la teinte de son manteau, un agent le blanc de sa combinaison, un corps pris la couleur de la souche
+        const mine = c.state === 'mine', hue = c.id * 7.0;
+        const wild = c.kind === 'agent' ? [0.85, 1.0, 0.98] : [0.42 + 0.3 * Math.abs(Math.sin(hue)), 0.48 + 0.25 * Math.abs(Math.sin(hue * 1.7)), 0.62 + 0.3 * Math.abs(Math.sin(hue * 2.3))];
+        const k = mine ? 1 : c.inf;
+        if (ren.hostN < 16) { const b = ren.hostN++ * 3; ren.hosts[b] = c.x; ren.hosts[b + 1] = c.y; ren.hosts[b + 2] = c.r * (c === H.ctrl ? 2.0 : 1.35); }
+        ren.sprite(c.x, c.y, c.r * 1.9, 13, wild[0] + (pm[0] - wild[0]) * k, wild[1] + (pm[1] - wild[1]) * k, wild[2] + (pm[2] - wild[2]) * k,
+          Math.max(0, Math.min(1, c.hp / c.maxHp)) * (1 - 0.5 * c.hurt), c.a, c.leg * 0.45, mine ? 1 : c.inf, c.kind === 'agent' ? 1 : c.kind === 'man' ? 2 : 0);
+        if (!mine && c.inf > 0.02) ren.sprite(c.x, c.y, c.r * 2.4, 0, pm[0], pm[1], pm[2], c.inf, c.id * 6, 1, 1, 0.2);
+        if (c === H.ctrl) ren.sprite(c.x, c.y, c.r * 2.6, 2, ph[0], ph[1], ph[2], 0, 1, 0.6);
+        else if (mine && c.hold) ren.sprite(c.x, c.y, c.r * 2.0, 2, ph[0], ph[1], ph[2], 0, 0, 0.3);
+        if (!mine && c.kind === 'agent' && c.spray > 0) ren.sprite(c.x + Math.cos(c.a) * 170, c.y + Math.sin(c.a) * 170, 150, 5, 0.6, 0.95, 0.88, 0.8, c.id * 9);
+        continue;
+      }
       if (ren.hostN < 16) { const b = ren.hostN++ * 3; ren.hosts[b] = c.x; ren.hosts[b + 1] = c.y; ren.hosts[b + 2] = c.r * (c.kind === 'queen' ? 1.7 : c === H.ctrl ? 2.6 : 1.5); }
       const K = KINDS[c.kind], mine = c.state === 'mine', wild = c.kind === 'soldier' ? [1.0, 0.36, 0.16] : c.kind === 'queen' ? [1.0, 0.62, 0.30] : [0.95, 0.60, 0.26];
       const k = mine ? 1 : c.inf, jx = c.hurt > 0 ? (Math.random() - 0.5) * 3 * c.hurt : 0, jy = c.hurt > 0 ? (Math.random() - 0.5) * 3 * c.hurt : 0;

@@ -4,10 +4,13 @@ import { SIM_W, SIM_H, LOW_W, LOW_H } from './sim.js';
 
 // need : densité moyenne de matière (agents par cellule) autour du corps ; time : secondes à tenir
 export const KINDS = {
-  ant:     { r: 11, speed: 118, hp: 60,  need: 45, time: 2.0, ctrlSpeed: 215, bite: 7,  name: 'Ouvrière' },
+  ant:     { r: 11, speed: 118, hp: 60,  need: 45, time: 2.0, ctrlSpeed: 215, bite: 7,  civil: true, name: 'Ouvrière' },
   soldier: { r: 16, speed: 150, hp: 170, need: 150, time: 6.0, ctrlSpeed: 195, bite: 18, name: 'Soldat' },
   queen:   { r: 44, speed: 0,   hp: 900, need: 220, time: 14,  ctrlSpeed: 0,   bite: 0,  name: 'Reine' },
   man:     { r: 34, speed: 0,   hp: 520, need: 1e9, time: 1,  ctrlSpeed: 150, bite: 0,  name: 'Lui' },
+  // la rue : les passants se contaminent au contact d'un corps (une main serrée), les agents en combinaison brûlent tout au pulvérisateur
+  person:  { r: 30, speed: 104, hp: 130, need: 70,  time: 2.5, ctrlSpeed: 165, bite: 0, touch: 0.22, civil: true, name: 'Passant' },
+  agent:   { r: 32, speed: 118, hp: 300, need: 500, time: 10,  ctrlSpeed: 150, bite: 0, touch: 0.07, name: 'Agent' },
 };
 
 const SLIDE = [0, 0.55, -0.55, 1.05, -1.05, 1.5, -1.5];
@@ -16,10 +19,11 @@ export class Hosts {
   constructor(game) { this.game = game; this.list = []; this.ctrl = null; this.order = 'follow'; this.had = false; this.move = [0, 0]; this.on = false; this.sprint = 0; }
 
   reset(level) {
-    this.list = []; this.ctrl = null; this.order = 'follow'; this.had = false; this.move = [0, 0]; this.sprint = 0; this.alarm = 0; this.kills = 0; this.taken = 0; this.heartHp = 100; this.alarmed = 0; this.lure = null; this.lureCd = 0; this.lureMax = 16;
+    this.list = []; this.ctrl = null; this.order = 'follow'; this.had = false; this.move = [0, 0]; this.sprint = 0; this.alarm = 0; this.kills = 0; this.taken = 0; this.heartHp = 100; this.alarmed = 0; this.lure = null; this.lureCd = 0; this.lureMax = 16; this.spawnT = undefined;
     this.on = !!level.host;
     if (!this.on) return;
-    this.cfg = typeof level.host === 'object' ? level.host : {};
+    this.cfg = typeof level.host === 'object' ? { ...level.host, waves: (level.host.waves || []).map(w => ({ ...w })) } : {};
+    if (this.cfg.waves && !this.cfg.waves.length) delete this.cfg.waves;
     const C = this.C = SIM_W / LOW_W, d = this.game.wallData, grid = this.grid = new Uint8Array(LOW_W * LOW_H);
     // grille praticable : la roche bloque, la poussière non (elles marchent dessus)
     for (let j = 0; j < LOW_H; j++) for (let i = 0; i < LOW_W; i++) {
@@ -129,7 +133,7 @@ export class Hosts {
 
   // une ouvrière libre sent un corps contaminé à moins de 190 : elle fuit une seconde, puis réévalue
   scared(c, bodies) {
-    let bd = 190, from = null;
+    let bd = c.kind === 'person' ? 150 : 190, from = null;
     for (const o of bodies) { const d = Math.hypot(o.x - c.x, o.y - c.y); if (d < bd) { bd = d; from = o; } }
     c.from = from;
     return from ? 0.9 : 0;
@@ -155,7 +159,7 @@ export class Hosts {
   }
   // phéromone : une goutte posée là où se tient l'hôte. Les ouvrières libres accourent, les soldats quittent leur poste pour voir
   useLure() {
-    if (!this.ctrl || this.ctrl.kind === 'man' || this.game.state !== 'playing') return false;
+    if (!this.ctrl || !['ant', 'soldier'].includes(this.ctrl.kind) || this.game.state !== 'playing') return false;
     if (this.lureCd > 0) { this.game.emit('deny', {}); return false; }
     const T = this.game.species[0].traits;
     this.lure = { x: this.ctrl.x, y: this.ctrl.y, t: 10 + 3 * ((T.lureRange || 700) > 700 ? 1 : 0), f: this.fieldTo(this.ctrl.x, this.ctrl.y, false) }; this.lureCd = this.lureMax = T.lureCd || 16;
@@ -191,6 +195,16 @@ export class Hosts {
     this.packT -= dt;
     if (this.ctrl && this.packT <= 0) { this.packT = 0.35; this.packField = this.fieldTo(this.ctrl.x, this.ctrl.y, false); }
     const bodies = this.bodies();
+    if (playing && cfg.spawn) {
+      // des passants entrent dans la rue par ses bouts, tant qu'il en manque
+      this.spawnT = (this.spawnT ?? cfg.spawn.every) - dt;
+      if (this.spawnT <= 0) { this.spawnT = cfg.spawn.every; if (this.wild(cfg.spawn.kind).length < cfg.spawn.max) { const r = cfg.spawn.routes[(Math.random() * cfg.spawn.routes.length) | 0]; const rev = Math.random() < 0.5 ? r.slice().reverse() : r; this.spawn(cfg.spawn.kind, rev[0][0], rev[0][1], { route: rev }); } }
+    }
+    if (playing && cfg.waves) for (const w of cfg.waves) if (!w.done && (w.bodies !== undefined ? bodies.length >= w.bodies : g.time >= w.at)) {
+      w.done = true;
+      for (let k = 0; k < w.n; k++) this.spawn(w.kind, w.x + (k % 2) * 70, w.y + Math.floor(k / 2) * 70 - 35, { route: w.route, a: Math.PI }).alert = 8;
+      g.emit('wave', { x: w.x, y: w.y, kind: w.kind, n: w.n, first: w === cfg.waves[0] });
+    }
     // sans corps, le cœur gît à terre : les soldats le trouvent et le déchirent
     const hn = g.nodes.find(n => n.isHeart && n.home === 0);
     const ground = !this.ctrl && this.had && hn ? { x: hn.x, y: hn.y, r: 16, ground: true } : null;
@@ -203,7 +217,9 @@ export class Hosts {
       const dens = c.dens = this.dens(c.x, c.y, c.r + 14);
       if (c.state === 'wild') {
         // contamination : assez de matière autour d'elle, assez longtemps
-        if (playing && dens > K.need) c.inf = Math.min(1, c.inf + dt / K.time * (T.hostInfect || 1)); else c.inf = Math.max(0, c.inf - dt * (c.kind === 'ant' ? 0.35 : c.kind === 'queen' ? 0.03 : 0.12));
+        let gain = playing && dens > K.need ? 1 / K.time : 0;
+        if (K.touch && playing) { let n = 0; for (const o of bodies) if (Math.hypot(o.x - c.x, o.y - c.y) < o.r + c.r + 14) n++; gain += Math.min(3, n) * K.touch; c.touched = n; }
+        if (gain > 0) c.inf = Math.min(1, c.inf + gain * dt * (T.hostInfect || 1)); else c.inf = Math.max(0, c.inf - dt * (c.kind === 'ant' ? 0.35 : c.kind === 'queen' ? 0.03 : c.kind === 'person' ? 0.2 : c.kind === 'agent' ? 0.02 : 0.12));
         if (c.inf >= 1) {
           c.state = 'mine'; c.maxHp = c.hp = K.hp * (T.hostHp || 1); c.hold = null; c.goal = null;
           g.emit('infect', { host: c, first: !this.had });
@@ -211,24 +227,25 @@ export class Hosts {
           else if (c.kind !== 'queen' && this.ctrl && Math.hypot(c.x - this.ctrl.x, c.y - this.ctrl.y) > 520) c.hold = { x: c.x, y: c.y };   // contaminée loin de l'hôte : elle reste postée
           continue;
         }
-        const slow = Math.max(c.kind === 'soldier' ? 0.35 : 0.25, 1 - dens / (c.kind === 'soldier' ? 180 : 22));
-        if (c.kind === 'ant') {
-          // l'ouvrière fuit la matière qui la touche, engluée ; sinon elle suit sa piste, ou flâne autour de chez elle
-          if (dens > 30) {
+        const heavy = c.kind === 'soldier' || c.kind === 'agent';
+        const slow = Math.max(heavy ? 0.35 : c.kind === 'person' ? 0.4 : 0.25, 1 - dens / (heavy ? 180 : c.kind === 'person' ? 60 : 22));
+        if (K.civil) {
+          // l'ouvrière (ou le passant) fuit la matière qui la touche, engluée ; sinon elle suit sa piste, ou flâne autour de chez elle
+          if (dens > (c.kind === 'person' ? 45 : 30)) {
             let gx = 0, gy = 0;
             for (let k = 0; k < 8; k++) { const ax = Math.cos(k * 0.7854), ay = Math.sin(k * 0.7854); const d2 = g.presence(0, c.x + ax * 48, c.y + ay * 48, 24); gx -= ax * d2; gy -= ay * d2; }
             const gl = Math.hypot(gx, gy);
             if (gl > 1) { vx = gx / gl * K.speed * 1.3 * slow; vy = gy / gl * K.speed * 1.3 * slow; }
             c.flee = 0.7; c.goal = null;
           } else if (c.flee > 0) { c.flee -= dt; vx = Math.cos(c.a) * K.speed * 1.2; vy = Math.sin(c.a) * K.speed * 1.2; }
-          else if (lure && Math.hypot(lure.x - c.x, lure.y - c.y) < (T.lureRange || 700)) {
+          else if (lure && c.kind === 'ant' && Math.hypot(lure.x - c.x, lure.y - c.y) < (T.lureRange || 700)) {
             c.goal = null;
             if (Math.hypot(lure.x - c.x, lure.y - c.y) > 34) { const s = this.steer(c, lure.f, lure.x, lure.y); vx = s[0] * K.speed * 1.2 * slow; vy = s[1] * K.speed * 1.2 * slow; }
           }
           else if (c.scare > 0 || (c.scare = this.scared(c, bodies)) > 0) {
             // un corps contaminé approche : elle le sent, et détale à l'opposé
             c.scare -= dt; c.goal = null;
-            const o = c.from; if (o) { const dx = c.x - o.x, dy = c.y - o.y, dl = Math.hypot(dx, dy) || 1; vx = dx / dl * K.speed * 1.4; vy = dy / dl * K.speed * 1.4; }
+            const o = c.from, fs = c.kind === 'person' ? 1.25 : 1.4; if (o) { const dx = c.x - o.x, dy = c.y - o.y, dl = Math.hypot(dx, dy) || 1; vx = dx / dl * K.speed * fs * slow; vy = dy / dl * K.speed * fs * slow; }
           }
           else {
             if (!c.goal || c.stuck > 1.2) {
@@ -270,6 +287,36 @@ export class Hosts {
           }
           c.acid -= dt;
           if (playing && dens > 20 && c.acid <= 0 && c.inf < 0.85) { c.acid = 4.4; g.toxin(c.x, c.y, 82, 9, 3.6, 2.4); for (const o of bodies) if (Math.hypot(o.x - c.x, o.y - c.y) < 74) { o.hp -= 12; o.hurt = 1; } }
+        } else if (c.kind === 'agent') {
+          // l'agent en combinaison : il s'approche à portée de lance, s'arrête, et arrose. Il tourne lentement : on passe dans son dos
+          let prey = null, pd = c.alert > 0 ? 900 : 520;
+          c.alert = Math.max(0, (c.alert || 0) - dt);
+          if (dens > 20 || c.touched) c.alert = 8;
+          for (const o of preys) { const d = Math.hypot(o.x - c.x, o.y - c.y); if (d < pd) { pd = d; prey = o; } }
+          c.sprayCd = (c.sprayCd || 0) - dt;
+          if (c.spray > 0) {
+            c.spray -= dt; c.puff = (c.puff || 0) - dt;
+            if (prey) this.face(c, prey.x - c.x, prey.y - c.y, dt, 1.5);
+            const fx = Math.cos(c.a), fy = Math.sin(c.a);
+            if (c.puff <= 0) { c.puff = 0.3; for (const k of [110, 210]) g.toxins.push({ x: c.x + fx * k, y: c.y + fy * k, r: 62 + k * 0.2, s: 9, power: 3.4, life: 0.75, max: 0.75 }); }
+            for (const o of preys) {
+              const dx = o.x - c.x, dy = o.y - c.y, dl = Math.hypot(dx, dy); if (dl > 300 || dl < 20) continue;
+              const an = Math.abs((((Math.atan2(dy, dx) - c.a) + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+              if (an < 0.36) { if (o.ground) this.heartHp -= 14 * dt; else { o.hp -= (o.kind === 'man' ? 36 : 30) * dt; o.hurt = Math.max(o.hurt, 0.6); } }
+            }
+            if (c.spray <= 0) c.sprayCd = 1.5;
+          } else if (prey && playing) {
+            const dx = prey.x - c.x, dy = prey.y - c.y, dl = Math.hypot(dx, dy) || 1;
+            if (this.alarm <= 0) g.emit('alarm', { by: c, agent: true });
+            this.alarm = 4; c.alert = 8;
+            if (dl > 240) { c.ft -= dt; if (c.ft <= 0 || !c.pf) { c.ft = 0.5; c.pf = this.fieldTo(prey.x, prey.y, false); } const st = this.steer(c, c.pf, prey.x, prey.y); vx = st[0] * K.speed * slow; vy = st[1] * K.speed * slow; }
+            else { this.face(c, dx, dy, dt, 2.4); if (c.sprayCd <= 0) { const an = Math.abs((((Math.atan2(dy, dx) - c.a) + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (an < 0.3) { c.spray = 2.4; g.emit('spray', { by: c }); } } }
+          } else if (c.route) {
+            // en patrouille
+            if (!c.goal || c.stuck > 1.2) { c.stuck = 0; c.ri = (c.ri + 1) % c.route.length; c.goal = c.route[c.ri]; c.pf = this.fieldTo(c.goal[0], c.goal[1]); }
+            if (Math.hypot(c.goal[0] - c.x, c.goal[1] - c.y) < 40) c.goal = null;
+            else { const st = this.steer(c, c.pf, c.goal[0], c.goal[1]); vx = st[0] * K.speed * 0.6 * slow; vy = st[1] * K.speed * 0.6 * slow; }
+          }
         } else if (c.kind === 'queen' && playing && cfg.lay) {
           // tant qu'elle est libre, la reine pond : la fourmilière se repeuple
           this.layT -= dt;
@@ -293,7 +340,8 @@ export class Hosts {
           if (c.hold) { tx = c.hold.x; ty = c.hold.y; if (Math.hypot(tx - c.x, ty - c.y) > 60) f = this.fieldTo(tx, ty); }
           else if (this.ctrl) {
             // en meute derrière l'hôte piloté : chacun sa place sur un arc
-            const k = bodies.indexOf(c), n = Math.max(1, bodies.length - 1), ring = 44 + 18 * Math.floor(k / 7), ang = this.ctrl.a + Math.PI + ((k % 7) - Math.min(n, 7) / 2) * 0.5;
+            // les grands corps (les gens) se tiennent plus au large que les fourmis
+            const big = c.r > 20, per = big ? 5 : 7, k = bodies.indexOf(c), n = Math.max(1, bodies.length - 1), ring = (big ? 84 : 44) + (big ? 64 : 18) * Math.floor(k / per), ang = this.ctrl.a + Math.PI + ((k % per) - Math.min(n, per) / 2) * (big ? 0.8 / (1 + 0.5 * Math.floor(k / per)) : 0.5);
             tx = this.ctrl.x + Math.cos(ang) * ring; ty = this.ctrl.y + Math.sin(ang) * ring;
             if (this.blocked(tx, ty, 8)) { tx = this.ctrl.x; ty = this.ctrl.y; }
             if (Math.hypot(tx - c.x, ty - c.y) > 80) f = this.packField;

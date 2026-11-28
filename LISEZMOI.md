@@ -2,7 +2,7 @@
 
 Tu n'es pas un être. Tu es l'instinct d'une chose qui pousse.
 
-Une souche de Physarum, la boîte 7, observée par un laborantin dont tu lis le carnet. Cinq actes, vingt lieux : d'abord la boîte, puis ce qu'il y a autour, puis le laboratoire entier, puis ce qui marche dans ses murs.
+Une souche de Physarum, la boîte 7, observée par un laborantin dont tu lis le carnet. Cinq actes et un épilogue, vingt et un lieux : d'abord la boîte, puis ce qu'il y a autour, puis le laboratoire entier, puis ce qui marche dans ses murs, puis la rue.
 
 ## Lancer le jeu
 
@@ -75,9 +75,10 @@ Pose le curseur sur un de tes nœuds et presse une touche. Un organe prend un pe
 
 ## Ce qu'il y a dedans
 
-- Une campagne en cinq actes et vingt lieux, avec le carnet du laborantin, un boss (le Léviathan), une évasion sous un mur de vapeur où ton cœur migre de kyste en kyste.
+- Une campagne en cinq actes, un épilogue et vingt et un lieux, avec le carnet du laborantin, un boss (le Léviathan), une évasion sous un mur de vapeur où ton cœur migre de kyste en kyste.
 - Un changement d'échelle : au quatrième acte, le monde devient le plan du laboratoire, quatre fois plus vaste. Chambre froide qui engourdit, salle des machines qui excite, et le laborantin en personne, qui marche vers ta plus grosse masse et l'arrose de javel.
 - Un changement de jeu : au cinquième acte, tu contamines une fourmi et tu marches. Une fourmilière à prendre, soldats et reine compris, puis un dernier hôte, beaucoup plus grand.
+- Un épilogue dans la rue, la nuit, sous les réverbères : des passants à gagner d'une main serrée, des agents en combinaison qui arrivent à mesure que la foule grossit, et la bouche du métro au bout.
 - Trois rivales au caractère distinct : Azur l'équilibrée, Carmin la rapide qui sursaute, Lichen l'épais qui crache sa toxine. Elles tracent leurs propres courants et font pousser leurs propres organes.
 - Vingt et une mutations à accumuler, des étoiles à gagner sur chaque boîte.
 - Culture sans fin : des boîtes tirées au hasard, de plus en plus hostiles, un génome propre à chaque culture, trois souches jouables.

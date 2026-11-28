@@ -9,7 +9,7 @@ export const ORGANS = {
   ganglion: { key: '3', name: 'Ganglion', text: 'Retient le courant tracé depuis lui et le rejoue sans fin.' },
   oeil: { key: '4', name: 'Œil', text: 'Éclaire le noir alentour et dévoile les courants que tracent les rivales.' },
 };
-const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX'];
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX', 'XXI', 'XXII', 'XXIII', 'XXIV'];
 const fmtTime = t => { t = Math.floor(t); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
 const fmtMass = n => n >= 1000 ? (n / 1000).toFixed(n >= 100000 ? 0 : 1).replace('.', ',') + ' k' : String(Math.round(n));
 // étoiles : trois sous le temps d'or, deux jusqu'à 1,6 fois ce temps, une pour toute victoire
@@ -213,9 +213,9 @@ export class UI {
   }
 
   ending(save) {
-    this.show('ending', `<div class="panel"><div class="note"><b>Jour 24</b>(L’écriture a changé. Les lettres penchent toutes du même côté, comme des herbes sous le vent.) Je me sens bien. Je sors.</div>
+    this.show('ending', `<div class="panel"><div class="note"><b>Nuit 24</b>(Plus d’écriture. Une empreinte de main, jaune, au milieu de la page.)</div>
       <div class="kicker">Fin de la culture</div><h2>Croissance absolue</h2>
-      <div class="brief" style="margin-top:3vh">Il descend l’escalier. Il pousse la porte de la rue. Il marche un peu de travers, comme quelqu’un qui écoute.
+      <div class="brief" style="margin-top:3vh">La rame part à l’heure. Dans le wagon, personne ne parle. Tout le monde regarde dans la même direction.
 Tu ne sais pas ce qu’est une ville. Tu sais seulement que c’est tiède, que c’est plein de corps, et que rien n’y pousse encore.
 Rien n’y pousse encore.</div>
       ${this.genome(save.picks)}
@@ -234,7 +234,7 @@ Rien n’y pousse encore.</div>
     if (unlock.includes('surge')) ab.push(['surge', 'Espace', 'Sursaut']);
     if (unlock.includes('toxin')) ab.push(['toxin', 'E', 'Toxine']);
     if (unlock.includes('bud') && !level.host) ab.push(['bud', 'A', 'Bourgeon']);
-    if (level.host) { ab.push(['walk', 'Z Q S D', 'Marcher']); ab.push(['tab', 'Tab', 'Changer de corps']); ab.push(['order', 'F · G', 'Poster · rappeler']); ab.push(['lure', 'R', 'Phéromone']); ab.push(['map', 'V', 'Vue d’ensemble']); }
+    if (level.host) { ab.push(['walk', 'Z Q S D', 'Marcher']); ab.push(['tab', 'Tab', 'Changer de corps']); ab.push(['order', 'F · G', 'Poster · rappeler']); if (!level.host.noLure) ab.push(['lure', 'R', 'Phéromone']); ab.push(['map', 'V', 'Vue d’ensemble']); }
     this.hud.querySelector('.abil').innerHTML = ab.map(a => `<div class="ab" data-ab="${a[0]}"><div class="k">${a[1]}</div><div class="n">${a[2]}</div><div class="cd" style="width:0"></div></div>`).join('');
     this.abEls = {}; this.hud.querySelectorAll('.ab').forEach(e => this.abEls[e.dataset.ab] = e);
     this.tm = this.hud.querySelector('.tm'); this.massEl = this.hud.querySelector('.mass b'); this.bal = this.hud.querySelector('.bal'); this.alertEl = this.hud.querySelector('.alert');
@@ -272,7 +272,7 @@ Rien n’y pousse encore.</div>
     const H = game.hosts;
     if (H.on && H.had) {
       const c = H.ctrl, b = H.bodies(), css = game.pal(0).css;
-      const names = { ant: 'Ouvrière', soldier: 'Soldat', queen: 'Reine', man: 'Lui' };
+      const names = { ant: 'Ouvrière', soldier: 'Soldat', queen: 'Reine', man: 'Lui', person: 'Passant', agent: 'Agent' };
       const hp = c ? Math.max(0, Math.min(1, c.hp / c.maxHp)) : Math.max(0, H.heartHp / 100);
       const np = H.posted();
       const key = (c ? c.kind : '-') + b.length + ':' + np + ':' + b.indexOf(c) + Math.round(hp * 40);

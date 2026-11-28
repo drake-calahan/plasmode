@@ -473,7 +473,7 @@ export class Game {
       if (!sp.active) continue;
       let cap = sp.alive ? sp.traits.capBase : 0;
       for (const n of this.nodes) if (n.owner === sp.s && !n.isHeart && n.reserve > 0) cap += n.v * sp.traits.nodeBonus * (n.mature ?? 1) * (n.organ ? 0.45 : 1);   // un organe se nourrit sur son nœud
-      if (sp.s === 0 && this.hosts.on) for (const c of this.hosts.list) if (c.state === 'mine') cap += c.kind === 'queen' ? 70000 : c.kind === 'soldier' ? 5000 : 2500;
+      if (sp.s === 0 && this.hosts.on) for (const c of this.hosts.list) if (c.state === 'mine') cap += c.kind === 'queen' ? 70000 : c.kind === 'soldier' ? 5000 : c.kind === 'person' || c.kind === 'agent' || c.kind === 'man' ? 9000 : 2500;
       sp.cap = cap;
       sp.nodeCount = this.nodes.filter(n => n.owner === sp.s).length;
     }
@@ -860,7 +860,7 @@ export class Game {
         m.inf = Math.max(0, Math.min(1, (m.inf || 0) + (add > 0.001 ? add * (me.traits.hostInfect || 1) : -0.006) * dt));
         if (m.inf >= 1) {
           const c = this.hosts.spawn('man', m.x, m.y, { mine: true, a: m.angle });
-          m.host = c; m.spray = 0;
+          m.host = c; c.viaMan = true; m.spray = 0;
           const first = this.takenAt === undefined; if (first) this.takenAt = this.time;
           if (!this.hosts.ctrl || this.hosts.ctrl.kind !== 'man') this.hosts.take(c);
           this.emit('manTaken', { man: m, first });
