@@ -479,7 +479,7 @@ export const LEVELS = [
     unlock: ALL3,
     hints: [
       { at: 3, text: 'La réserve est tout à droite, en haut. Trace des routes longues, pose des Ganglions.' },
-      { at: 50, text: 'Il nettoie un nœud à la fois. Reprends derrière lui, et occupe-le loin de la réserve.' },
+      { at: 50, text: 'Il nettoie un nœud à la fois, et il patauge dans la matière épaisse. Reprends derrière lui, occupe-le loin de la réserve.' },
       { at: 120, text: 'La salle des machines est chaude : ta matière y court, mais y meurt de faim plus vite.' },
     ],
     goalText: 'Tiens les trois rayonnages de sucre de la réserve pendant 30 secondes en tout.',

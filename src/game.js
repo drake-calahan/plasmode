@@ -392,6 +392,9 @@ export class Game {
       if (n.owner >= 0) {
         if (n.connected) { n.reserve = Math.min(1, n.reserve + dt / 3); n.mature = Math.min(1, (n.mature ?? 1) + dt / ((this.level.world || 1) > 1 ? 50 : 28)); }
         else n.reserve = Math.max(0, n.reserve - dt / 15);
+        // épuisé depuis trop longtemps, il n'appartient plus à personne
+        if (!n.isHeart && n.reserve <= 0 && !n.pre) { n.lapse = (n.lapse || 0) + dt; if (n.lapse > 22) { const prev = n.owner; n.lapse = 0; n.owner = -1; n.organ = null; n.memo = null; n.growing = 0; n.prog = 0; n.capBy = -1; this.emit('lapse', { node: n, prev }); } }
+        else n.lapse = 0;
       }
     }
 
@@ -526,7 +529,7 @@ export class Game {
     for (const mn of this.men) if (mn.spray > 0 && ln < MAX_LIGHT) {
       const b = ln * 4, k = Math.min(1, mn.spray / 0.4) * Math.min(1, (mn.sprayMax - mn.spray) / 0.3 + 0.2);
       P.lights[b] = mn.x + Math.cos(mn.angle) * 70; P.lights[b + 1] = mn.y + Math.sin(mn.angle) * 70; P.lights[b + 2] = mn.angle; P.lights[b + 3] = mn.cfg.half ?? 0.36;
-      P.lightsB[b] = mn.cfg.range ?? 470; P.lightsB[b + 1] = (mn.cfg.power ?? 3.2) * k; P.lightsB[b + 2] = 1; ln++;
+      P.lightsB[b] = mn.cfg.range ?? 420; P.lightsB[b + 1] = (mn.cfg.power ?? 2.4) * k; P.lightsB[b + 2] = 1; ln++;
     }
     P.lightN = ln;
 
@@ -798,7 +801,7 @@ export class Game {
           // la cible : d'abord les nœuds du joueur (les plus riches, les plus proches), sinon sa plus grosse masse
           let best = -1, bx = m.x, by = m.y, node = null;
           for (const n of this.nodes) {
-            if (n.owner !== 0 || n.isHeart) continue;
+            if (n.owner !== 0 || n.isHeart || n.reserve <= 0) continue;
             if (this.men.some(o => o !== m && o.node === n)) continue;   // chacun son nœud
             const sc = (n.v / 16000) * (n.rack ? 2.5 : 1) * 900 / (1 + Math.hypot(n.x - m.x, n.y - m.y) / 500);
             if (sc > best) { best = sc; bx = n.x; by = n.y; node = n; }
@@ -823,7 +826,7 @@ export class Game {
         for (const n of this.nodes) {
           if (n.owner !== 0 || n.isHeart) continue;
           const dx = n.x - m.x, dy = n.y - m.y, dl = Math.hypot(dx, dy);
-          if (dl > (cfg.range ?? 470) * 0.85) continue;
+          if (dl > (cfg.range ?? 420) * 0.85) continue;
           const an = Math.abs((((Math.atan2(dy, dx) - m.angle) + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
           if (an > (cfg.half ?? 0.36)) continue;
           n.clean = (n.clean || 0) + dt / (cfg.cleanTime ?? 2.0);
@@ -838,7 +841,7 @@ export class Game {
       }
       for (const n of this.nodes) if (n.clean > 0) n.clean = Math.max(0, n.clean - dt * 0.15);
       m.cd -= dt;
-      if (!m.flee && m.has && dT < (cfg.range ?? 470) * 0.7 && m.cd <= 0) { m.spray = m.sprayMax = cfg.spray ?? 2.8; this.emit('spray', {}); continue; }
+      if (!m.flee && m.has && dT < (cfg.range ?? 420) * 0.7 && m.cd <= 0) { m.spray = m.sprayMax = cfg.spray ?? 2.8; this.emit('spray', {}); continue; }
       if (m.field && (dT > 150 || m.flee)) {
         const ci = Math.floor(m.x / CELL), cj = Math.floor(m.y / CELL);
         let bi = ci, bj = cj, bd = m.field[cj * LOW_W + ci];
@@ -848,7 +851,10 @@ export class Game {
           if (d < bd) { bd = d; bi = ii; bj = jj; }
         }
         const gx = (bi + 0.5) * CELL, gy = (bj + 0.5) * CELL, dl = Math.hypot(gx - m.x, gy - m.y) || 1;
-        const speed = m.flee ? 110 : (cfg.speed ?? 64);
+        // il patauge : plus la matière est épaisse sous ses pas, plus il ralentit
+        const under = this.presence(0, m.x, m.y, 70);
+        m.bog = Math.min(0.65, under / 2600);
+        const speed = (m.flee ? 110 : (cfg.speed ?? 64)) * (1 - (m.flee ? 0 : m.bog));
         m.x += (gx - m.x) / dl * speed * dt; m.y += (gy - m.y) / dl * speed * dt;
         const want = Math.atan2(gy - m.y, gx - m.x); const da = ((want - m.angle + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
         m.angle += Math.max(-dt * 2.5, Math.min(dt * 2.5, da));

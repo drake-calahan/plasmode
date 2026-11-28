@@ -174,6 +174,8 @@ game.on((type, d) => {
     if (!demo) { audio.play('step'); shake = Math.max(shake, 1.6); }
   } else if (type === 'spray') {
     if (!demo) audio.play('spraying');
+  } else if (type === 'lapse') {
+    if (!demo && d.prev === 0) { const [sx, sy] = ren.worldToScreen(d.node.x, d.node.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k - 40, 'Nœud épuisé', '#b9a98a'); }
   } else if (type === 'cleaned') {
     waves.push({ x: d.node.x, y: d.node.y, r: 110, c: [0.6, 0.95, 0.9], age: 0, dur: 0.9 });
     if (!demo) { audio.play('lost'); const [sx, sy] = ren.worldToScreen(d.node.x, d.node.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k - 40, 'Javellisé', '#9ff0e0'); }

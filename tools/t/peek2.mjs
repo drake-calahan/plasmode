@@ -1,0 +1,1 @@
+export default async (a) => { await a.shot('peek'); return a.eval(`JSON.stringify({ t: Math.round(window.__g.game.time), goal: +window.__g.game.goalT.toFixed(1), racks: window.__g.game.nodes.filter(n => n.rack).map(n => [n.owner, n.connected, +(n.sterile || 0).toFixed(1)]), men: window.__g.game.men.map(m => [Math.round(m.x), Math.round(m.y), m.spray > 0]) })`); };
