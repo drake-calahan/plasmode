@@ -563,7 +563,7 @@ function render(rdt = 1 / 60) {
   if (frameNo % 6 === 0) {
     if (mode === 'play' || mode === 'ending') ui.hudUpdate(game, input);
     const rv = [1, 2, 3].map(s => game.species[s].active && game.species[s].alive ? game.species[s].count / 250000 : 0);
-    audio.update({ mass: demo ? 0.35 : me.count / 250000, combat: demo ? 0 : game.combat, danger: demo ? 0 : game.danger, phage: demo ? 0 : (game.species.find(x => x.phage) || { count: 0 }).count / 20000, dark: !demo && !!level.dark, will: mode === 'play' ? input.mode : 0, draw: mode === 'play' ? penSpeed : 0, rivals: demo ? [0.2, 0.2, 0.2] : rv, menu: demo });
+    audio.update({ mass: demo ? 0.35 : me.count / 250000, combat: demo ? 0 : game.combat, danger: demo ? 0 : Math.max(game.danger, game.men.length ? 0.35 + 0.25 * game.men.filter(m => m.spray > 0).length : 0), phage: demo ? 0 : (game.species.find(x => x.phage) || { count: 0 }).count / 20000, dark: !demo && !!level.dark, lab: !demo && (level.world || 1) > 1, will: mode === 'play' ? input.mode : 0, draw: mode === 'play' ? penSpeed : 0, rivals: demo ? [0.2, 0.2, 0.2] : rv, menu: demo });
     if (save.opts.fps) dbg.textContent = `${fps.toFixed(0)} i/s  ` + game.species.filter(s => s.active).map(s => `${game.pal(s.s).name} ${Math.round(s.count / 1000)}k/${Math.round(s.cap / 1000)}k`).join('  ');
   }
 }

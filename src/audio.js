@@ -7,7 +7,7 @@ let SCALE_NOW = MODES[0];
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 
 export class AudioEngine {
-  constructor() { this.ctx = null; this.vol = 0.8; this.musicVol = 0.8; this.state = { mass: 0, combat: 0, danger: 0, will: 0, draw: 0, phage: 0, dark: false, rivals: [0, 0, 0], menu: true }; }
+  constructor() { this.ctx = null; this.vol = 0.8; this.musicVol = 0.8; this.state = { mass: 0, combat: 0, danger: 0, will: 0, draw: 0, phage: 0, dark: false, lab: false, rivals: [0, 0, 0], menu: true }; }
 
   start() {
     if (this.muted) return;
@@ -55,6 +55,9 @@ export class AudioEngine {
     this.drawF = ctx.createBiquadFilter(); this.drawF.type = 'bandpass'; this.drawF.frequency.value = 900; this.drawF.Q.value = 1.4;
     this.drawG = ctx.createGain(); this.drawG.gain.value = 0;
     ds.connect(this.drawF); this.drawF.connect(this.drawG); this.drawG.connect(this.sfx); ds.start();
+    // ronflement du laboratoire : le secteur et sa première harmonique, à peine audibles
+    this.humG = ctx.createGain(); this.humG.gain.value = 0; this.humG.connect(this.music);
+    for (const [f, g] of [[50, 0.6], [100, 0.3], [150, 0.1]]) { const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f; const og = ctx.createGain(); og.gain.value = g; o.connect(og); og.connect(this.humG); o.start(); }
     // grésillement du phage
     const ps = ctx.createBufferSource(); ps.buffer = nb; ps.loop = true;
     this.phageF = ctx.createBiquadFilter(); this.phageF.type = 'highpass'; this.phageF.frequency.value = 5200; this.phageF.Q.value = 3;
@@ -97,6 +100,7 @@ export class AudioEngine {
     this.droneG.gain.setTargetAtTime(s.menu ? 0.22 : 0.16 + 0.16 * mass, now, 0.8);
     // dans le noir, le bourdon se referme ; le phage grésille d'autant plus qu'il est nombreux
     this.droneF.frequency.setTargetAtTime((s.dark ? 0.45 : 1) * (160 + 900 * mass * mass + 500 * s.combat), now, 0.6);
+    this.humG.gain.setTargetAtTime(s.lab ? 0.05 : 0, now, 1.2);
     const pk = Math.min(1, s.phage || 0);
     this.phageG.gain.setTargetAtTime(0.11 * Math.sqrt(pk) * (0.7 + 0.3 * Math.sin(now * 23)), now, 0.1);
     this.tenseG.gain.setTargetAtTime(0.10 * s.danger, now, 0.5);
