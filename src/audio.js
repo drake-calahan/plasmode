@@ -183,6 +183,7 @@ export class AudioEngine {
       case 'bud': this.tone(t, n(12), 0.5, 0.14, 'sine', n(24)); [24, 28, 31].forEach((d, i) => this.pluck(t + i * 0.05, ROOT + sh + d, 3, 0.12)); break;
       case 'sugar': [36, 31, 28, 24, 31, 36].forEach((d, i) => this.pluck(t + i * 0.08, ROOT + sh + d, 1, 0.13)); this.tone(t, n(36), 0.7, 0.1, 'sine', n(24)); break;
       case 'warn': [0, 0.28, 0.56].forEach(dt => { this.tone(t + dt, n(30), 0.16, 0.1, 'square'); this.tone(t + dt, n(31), 0.16, 0.06, 'square'); }); break;
+      case 'outbreak': this.noise(t, 1.4, 0.2, 5000, 300, 3, 'bandpass'); [25, 24, 19, 13].forEach((d, i) => this.tone(t + i * 0.12, n(d), 0.5, 0.1, 'sawtooth')); this.tone(t, n(1), 1.6, 0.14, 'sine', n(-11)); break;
       case 'reconnect': this.tone(t, n(19), 0.25, 0.08, 'sine', n(24)); break;
       case 'surge': this.noise(t, 0.9, 0.22, 300, 5000, 1.5); this.tone(t, n(0), 0.8, 0.2, 'sawtooth', n(12)); [12, 19, 24].forEach((d, i) => this.pluck(t + 0.05 * i, ROOT + sh + d, 2, 0.1)); break;
       case 'toxin': this.noise(t, 1.6, 0.25, 6000, 500, 0.8, 'highpass'); this.tone(t, n(13), 1.2, 0.1, 'sawtooth', n(1)); break;

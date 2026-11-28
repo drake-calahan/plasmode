@@ -2,7 +2,7 @@
 import { createGL } from './gl.js';
 import { Sim, SIM_W, SIM_H } from './sim.js';
 import { Renderer } from './render.js';
-import { Game, PALETTES, makeAI } from './game.js';
+import { Game, PALETTES, PHAGE_PALETTE, makeAI } from './game.js';
 import { LEVELS, randomLevel, demoLevel, RIVALS } from './levels.js';
 import { MUTATIONS, playerTraits, draft } from './mutations.js';
 import { AudioEngine } from './audio.js';
@@ -113,7 +113,11 @@ function capture() {
 
 // ---- événements de partie ----
 game.on((type, d) => {
-  if (type === 'load') { const t = d.level.tint || [1, 1, 1]; tintTo = t; }
+  if (type === 'load') {
+    const t = d.level.tint || [1, 1, 1]; tintTo = t;
+    // couleurs : l'emplacement du phage prend sa teinte violette, les autres retrouvent la leur
+    for (let k = 0; k < 4; k++) { const pal = game.species[k].phage ? PHAGE_PALETTE : PALETTES[k]; ren.deep.set(pal.deep, k * 3); ren.mid.set(pal.mid, k * 3); ren.hot.set(pal.hot, k * 3); }
+  }
   const demo = level && level.demo;
   const col = s => PALETTES[s].css;
   const at = n => { const [sx, sy] = ren.worldToScreen(n.x, n.y); const k = innerWidth / canvas.width; return [sx * k, sy * k - 34]; };
@@ -142,6 +146,14 @@ game.on((type, d) => {
   else if (type === 'toxin') { if (!demo) audio.play('toxin'); waves.push({ x: d.x, y: d.y, r: d.r * 1.3, c: d.s === 0 ? [0.9, 1.0, 0.3] : d.s > 3 ? [1.0, 0.25, 0.3] : PALETTES[d.s].mid, age: 0, dur: 0.8 }); if (d.s !== 0 && d.s < 4 && !demo && !hintShown.has('rtox')) { hintShown.add('rtox'); ui.hint('Lichen crache sa toxine sur ce qu’il défend. Recule, puis reviens.', 5000); } }
   else if (type === 'falter') {
     if (!demo && level.rivals && level.rivals[d.species]) { ui.banner(RIVALS[level.rivals[d.species].kind].name + ' chancelle', col(d.species)); audio.play('cut'); if (!hintShown.has('falter')) { hintShown.add('falter'); ui.hint('Une colonie écrasée trop longtemps finit par s’effondrer. Tiens-la sous ta masse.', 6000); } }
+  }
+  else if (type === 'outbreak') {
+    waves.push({ x: d.x, y: d.y, r: 130, c: PHAGE_PALETTE.mid, age: 0, dur: 1.2 });
+    if (!demo) {
+      audio.play('outbreak'); shake = Math.max(shake, 6);
+      const [sx, sy] = ren.worldToScreen(d.x, d.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k - 40, 'Phage', PHAGE_PALETTE.css);
+      if (!hintShown.has('phage')) { hintShown.add('phage'); ui.banner('Infection', PHAGE_PALETTE.css); ui.hint('Le phage court le long des veines et retourne ta matière contre toi. Tranche devant lui au clic droit : sans veine à dévorer, il meurt.', 9000); }
+    }
   }
   else if (type === 'sugar') {
     waves.push({ x: d.x, y: d.y, r: 150, c: [0.6, 1.0, 0.6], age: 0, dur: 1.4 });

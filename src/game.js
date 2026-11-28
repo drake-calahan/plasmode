@@ -1,5 +1,5 @@
 // Logique de partie : espèces, nœuds, capture, connectivité des veines, naissances, IA rivales, capacités.
-import { SIM_W, SIM_H, LOW_W, LOW_H, MAX_SRC, MAX_WILL, MAX_LIGHT, SPAWN_N } from './sim.js';
+import { SIM_W, SIM_H, LOW_W, LOW_H, MAX_SRC, MAX_WILL, MAX_LIGHT, SPAWN_N, MAX_TOX } from './sim.js';
 
 export const PALETTES = [
   { name: 'or',      deep: [0.26, 0.09, 0.00], mid: [1.00, 0.60, 0.05], hot: [1.00, 0.95, 0.62], css: '#ffb21a' },
@@ -7,6 +7,8 @@ export const PALETTES = [
   { name: 'magenta', deep: [0.24, 0.00, 0.13], mid: [1.00, 0.10, 0.52], hot: [1.00, 0.76, 0.90], css: '#ff3a94' },
   { name: 'vert',    deep: [0.00, 0.20, 0.06], mid: [0.32, 1.00, 0.26], hot: [0.86, 1.00, 0.72], css: '#62f24c' },
 ];
+
+export const PHAGE_PALETTE = { name: 'phage', deep: [0.10, 0.00, 0.16], mid: [0.78, 0.22, 1.00], hot: [1.00, 0.86, 1.00], css: '#c86bff' };
 
 export function baseTraits() {
   return {
@@ -17,6 +19,10 @@ export function baseTraits() {
     willPower: 0.62, willRadius: 150, obedience: 0.55,
   };
 }
+
+// le phage : pas de cœur, pas de nœuds ; il suit la piste des autres, s'en nourrit et convertit ce qu'il tue
+export const PHAGE_TRAITS = { speed: 76, sensorDist: 12, sensorAngle: 0.6, turn: 0.5, attack: 1.3, tough: 9, hunger: 0.42, repel: -1.6,
+  scent: 0, jitter: 0.22, resist: 0.6, regen: 1.15, sat: 3, fertility: 0, capBase: 0, flowObey: 0 };
 
 const CELL = SIM_W / LOW_W;
 
@@ -29,7 +35,8 @@ export class Game {
       traitA: new Float32Array(16), traitB: new Float32Array(16), traitC: new Float32Array(16),
       wills: new Float32Array(MAX_WILL * 4), willsB: new Float32Array(MAX_WILL * 4), willN: 0,
       lights: new Float32Array(MAX_LIGHT * 4), lightsB: new Float32Array(MAX_LIGHT * 4), lightN: 0,
-      toxins: new Float32Array(16), toxinsB: new Float32Array(16), toxinN: 0,
+      toxins: new Float32Array(MAX_TOX * 4), toxinsB: new Float32Array(MAX_TOX * 4), toxinN: 0,
+      kind: new Float32Array(4), phageConv: 0.45, phageLife: 16,
       doom: new Float32Array(4),
       src: new Float32Array(MAX_SRC * 4), srcN: 0,
       nodes: new Float32Array(MAX_SRC * 4), nodeN: 0,
@@ -71,7 +78,9 @@ export class Game {
         const tier = this.tier || 0;
         tr.attack *= 1 + 0.03 * tier; tr.tough *= 1 + 0.03 * tier; tr.fertility *= 1 + 0.035 * tier; tr.capBase *= 1 + 0.03 * tier;
       }
-      this.species.push({ s, active: !!heart, alive: !!heart, traits: tr, count: 0, cap: 0, doom: 0,
+      const isPhage = !!level.phage && level.phage.s === s && !heart;
+      if (isPhage) Object.assign(tr, PHAGE_TRAITS, level.phage.traits || {});
+      this.species.push({ s, active: !!heart || isPhage, alive: !!heart || isPhage, phage: isPhage, traits: tr, count: 0, cap: 0, doom: 0,
         ai: (s > 0 || level.demo) && heart ? makeAI({ ...(rv || {}), ...(s > 0 && !level.demo ? { delay: ((rv && rv.delay) ?? 6) + [5, 0, -2][this.difficulty ?? 1], heartAfter: ((rv && rv.heartAfter) ?? 75) + [45, 0, -30][this.difficulty ?? 1], ...((this.difficulty ?? 1) === 2 ? { push: { every: 42, dur: 11 } } : {}) } : {}) }) : null, will: [], boost: 1, surge: 0, peak: 0 });
     }
     this.nodes = [];
@@ -87,6 +96,7 @@ export class Game {
     }
     this.lights = (level.lights || []).map(l => ({ ...l }));
     this.toxins = [];
+    this.bursts = [];   // naissances ponctuelles hors plafond : spores, foyers de phage
     this.cd = { surge: 0, toxin: 0, bud: 0 };
     this.buds = [];
     this.goalT = 0;
@@ -94,7 +104,7 @@ export class Game {
     this.warnings = [];
     this.history = []; this.histStep = 1; this.histNext = 1;   // instantanés de densité pour l'accéléré de fin de boîte
     const ev0 = level.events || {};
-    this.ev = { sugarN: 0, sugarT: (ev0.sugar || 60) * 0.75, antiT: (ev0.antibiotic || 60) * 0.9 };
+    this.ev = { sugarN: 0, sugarT: (ev0.sugar || 60) * 0.75, antiT: (ev0.antibiotic || 60) * 0.9, phageT: ev0.phage ? (ev0.phage.at ?? 40) : 1e9, phageN: 0 };
     this.combat = 0; this.danger = 0;
     this.unlock = level.unlock || ['attract', 'repel', 'surge', 'toxin'];
     // murs
@@ -186,6 +196,26 @@ export class Game {
         }
       }
     }
+    if (ev.phage && this.species.some(sp => sp.phage)) {
+      E.phageT -= dt;
+      if (E.phageT <= 0 && E.phageN < (ev.phage.max ?? 99)) {
+        E.phageT = (ev.phage.every ?? 60) * (0.8 + Math.random() * 0.4);
+        // le foyer naît sur une veine : de préférence chez le joueur, loin de son cœur
+        const D = this.sim.density; let best = null, bs = -1;
+        const tgt = ev.phage.target === 'any' ? -1 : 0;
+        for (let t = 0; t < 60; t++) {
+          const x = 100 + Math.random() * (SIM_W - 200), y = 80 + Math.random() * (SIM_H - 160);
+          const k = (Math.floor(y / CELL) * LOW_W + Math.floor(x / CELL)) * 4;
+          const d = tgt < 0 ? D[k] + D[k + 1] + D[k + 2] + D[k + 3] : D[k];
+          if (d < 5) continue;
+          if (this.nodes.some(n => n.isHeart && Math.hypot(n.x - x, n.y - y) < 170)) continue;
+          const sc = Math.min(d, 30) + Math.random() * 10;
+          if (sc > bs) { bs = sc; best = { x, y }; }
+        }
+        if (best) { E.phageN++; this.outbreak(best.x, best.y, ev.phage.n ?? 2200); }
+        else E.phageT = 4;
+      }
+    }
     if (ev.antibiotic) {
       E.antiT -= dt;
       if (E.antiT <= 0) {
@@ -231,7 +261,7 @@ export class Game {
 
     // connectivité
     for (const sp of this.species) {
-      if (!sp.active || !sp.alive) continue;
+      if (!sp.active || !sp.alive || sp.phage) continue;
       const heart = this.nodes.find(n => n.isHeart && n.home === sp.s);
       const reach = this.reach; reach.fill(0);
       const q = this.queue; let qh = 0, qt = 0;
@@ -278,7 +308,7 @@ export class Game {
       }
       const tot = d[0] + d[1] + d[2] + d[3];
       let dom = -1, best = 0;
-      for (let s = 0; s < 4; s++) if (d[s] > best) { best = d[s]; dom = s; }
+      for (let s = 0; s < 4; s++) if (d[s] > best && !this.species[s].phage) { best = d[s]; dom = s; }
       // étouffé : l'ennemi pèse assez sur le nœud pour bloquer les naissances
       const own = n.owner >= 0 ? d[n.owner] : 0;
       n.choked = n.owner >= 0 && (tot - own) > 40 && (tot - own) > tot * 0.38;
@@ -316,7 +346,7 @@ export class Game {
       // réserve
       if (n.owner >= 0) {
         if (n.connected) { n.reserve = Math.min(1, n.reserve + dt / 3); n.mature = Math.min(1, (n.mature ?? 1) + dt / 28); }
-        else n.reserve = Math.max(0, n.reserve - dt / 9);
+        else n.reserve = Math.max(0, n.reserve - dt / 15);
       }
     }
 
@@ -324,7 +354,7 @@ export class Game {
     // élastique : les rivales ralentissent un peu quand le joueur est à la peine, accélèrent quand il domine
     {
       let tot = 0, alive = 0;
-      for (const sp of this.species) if (sp.active && sp.alive) { tot += sp.count; alive++; }
+      for (const sp of this.species) if (sp.active && sp.alive && !sp.phage) { tot += sp.count; alive++; }
       const k = tot > 0 && alive > 1 ? (this.species[0].count / tot) * alive : 1;
       // en retard : les rivales ralentissent ; à égalité ou légère avance : elles accélèrent un peu ; quand le joueur écrase, elles lâchent prise
       const curve = k < 1 ? 0.62 + 0.38 * k : k < 1.1 ? 1 + 0.6 * (k - 1) : Math.max(0.6, 1.06 - 0.9 * (k - 1.1));
@@ -335,12 +365,12 @@ export class Game {
     if (this.state === 'playing' && !this.level.demo) {
       const me = this.species[0];
       for (const sp of this.species) {
-        if (sp.s === 0 || !sp.active || !sp.alive) continue;
-        const crushed = me.count > 2.0 * Math.max(4000, sp.count) && (me.nodeCount || 0) >= 2 * Math.max(1, sp.nodeCount || 1);
+        if (sp.s === 0 || !sp.active || !sp.alive || sp.phage) continue;
+        const crushed = this.time > (this.level.shield ?? 70) + 50 && me.count > 2.5 * Math.max(4000, sp.count) && (me.nodeCount || 0) >= 2.5 * Math.max(1, sp.nodeCount || 1);
         const before = sp.despair || 0;
         sp.despair = crushed ? before + dt : Math.max(0, before - dt * 2);
-        if (before < 10 && sp.despair >= 10) this.emit('falter', { species: sp.s });
-        if (sp.despair >= 32) {
+        if (before < 15 && sp.despair >= 15) this.emit('falter', { species: sp.s });
+        if (sp.despair >= 45) {
           const heart = this.nodes.find(n => n.isHeart && n.home === sp.s);
           if (heart) this.capture(heart, 0);
         }
@@ -356,7 +386,7 @@ export class Game {
     // fin de partie
     if (this.state === 'playing') {
       const me = this.species[0];
-      const rivals = this.species.filter(sp => sp.s > 0 && sp.active);
+      const rivals = this.species.filter(sp => sp.s > 0 && sp.active && !sp.phage);
       const rivalsDead = rivals.length > 0 && rivals.every(r => !r.alive);
       const custom = this.level.goal ? this.level.goal(this, dt) : false;
       if (!me.alive) { this.state = 'lost'; this.emit('lost', {}); }
@@ -412,7 +442,7 @@ export class Game {
       P.traitB[b] = t.attack * (1 + 0.6 * surge); P.traitB[b + 1] = t.tough; P.traitB[b + 2] = t.hunger; P.traitB[b + 3] = t.repel;
       P.traitC[b] = t.scent; P.traitC[b + 1] = t.jitter; P.traitC[b + 2] = t.resist; P.traitC[b + 3] = t.regen;
       P.loss[s] = t.loss; P.decay[s] = t.decay; P.dep[s] = t.dep * sim.R * sim.R / this.agentScale;
-      P.doom[s] = sp.doom; P.sat[s] = t.sat;
+      P.doom[s] = sp.doom; P.sat[s] = t.sat; P.kind[s] = sp.phage ? 1 : 0;
     }
 
     // volontés
@@ -452,7 +482,7 @@ export class Game {
     for (let i = this.toxins.length - 1; i >= 0; i--) {
       const x = this.toxins[i]; x.life -= dt;
       if (x.life <= 0) { this.toxins.splice(i, 1); continue; }
-      if (tn < 4) {
+      if (tn < MAX_TOX) {
         const b = tn * 4, k = Math.min(1, x.life / 0.6) * Math.min(1, (x.max - x.life) / 0.25);
         P.toxins[b] = x.x; P.toxins[b + 1] = x.y; P.toxins[b + 2] = x.r; P.toxins[b + 3] = x.power * k;
         P.toxinsB[b] = x.s; tn++;
@@ -481,41 +511,51 @@ export class Game {
     P.srcN = sn; P.nodeN = nn;
 
     // naissances : chaque source pèse selon sa nature, et d'autant moins qu'elle est assiégée
-    const want = [0, 0, 0, 0], srcOf = [null, null, null, null]; let total = 0, alive = 0;
+    const want = [0, 0, 0, 0], srcOf = [[], [], [], []]; let total = 0, alive = 0;
     for (const sp of this.species) {
       alive += sp.count;
-      if (!sp.active || !sp.alive) continue;
+      if (!sp.active || !sp.alive || sp.phage) continue;
       const deficit = sp.cap - sp.count;
       if (deficit <= 0) continue;
       const srcs = []; let wBase = 0, wEff = 0;
       for (const n of this.nodes) {
         if (n.owner !== sp.s || n.reserve <= 0) continue;
-        const base = n.isHeart ? 1.6 : 1, w = n.choked ? 0 : base * (1 - (n.siege || 0));
+        const base = n.isHeart ? 1.6 : 1, w = (n.choked || n.growing > 0) ? 0 : base * (1 - (n.siege || 0));
         wBase += base; wEff += w;
         if (w > 0.01) srcs.push({ n, w });
       }
       if (!srcs.length) continue;
       const early = this.time < 4 ? 3 : 1;
-      want[sp.s] = sp.traits.fertility * (sp.s > 0 ? this.band : 1) * early * sp.cap * Math.min(1, deficit / (0.06 * sp.cap)) * dt * (wEff / wBase);
-      srcOf[sp.s] = { srcs, wsum: wEff };
-      total += want[sp.s];
+      const amount = sp.traits.fertility * (sp.s > 0 ? this.band : 1) * early * sp.cap * Math.min(1, deficit / (0.06 * sp.cap)) * dt * (wEff / wBase);
+      want[sp.s] += amount;
+      for (const k of srcs) srcOf[sp.s].push({ x: k.n.x, y: k.n.y, r: k.n.r * 0.7, w: amount * k.w / wEff });
     }
+    // naissances ponctuelles, hors plafond : volées de spores, foyers de phage
+    for (let i = this.bursts.length - 1; i >= 0; i--) {
+      const bu = this.bursts[i];
+      if (bu.delay > 0) { bu.delay -= dt; continue; }
+      const amount = Math.min(bu.left, bu.rate * dt);
+      bu.left -= amount;
+      want[bu.s] += amount; srcOf[bu.s].push({ x: bu.x, y: bu.y, r: bu.r, w: amount });
+      if (bu.left <= 0.5) this.bursts.splice(i, 1);
+    }
+    for (let k = 0; k < 4; k++) total += want[k];
     const dead = Math.max(1, sim.N - alive * this.agentScale);
     P.spawnP = Math.min(1, total * this.agentScale / dead);
     const sd = sim.spawnData;
     let slot = 0;
     if (total > 0) {
-      for (const sp of this.species) {
-        if (want[sp.s] <= 0) continue;
-        const slots = Math.max(1, Math.round(SPAWN_N * want[sp.s] / total));
-        const { srcs, wsum } = srcOf[sp.s];
+      for (let sidx = 0; sidx < 4; sidx++) {
+        if (want[sidx] <= 0) continue;
+        const slots = Math.max(1, Math.round(SPAWN_N * want[sidx] / total));
+        const srcs = srcOf[sidx], wsum = want[sidx];
         let acc = 0, ni = 0;
         for (let k = 0; k < slots && slot < SPAWN_N; k++) {
           const target = (k + 0.5) / slots * wsum;
           while (ni < srcs.length - 1 && acc + srcs[ni].w < target) { acc += srcs[ni].w; ni++; }
-          const n = srcs[ni].n;
+          const n = srcs[ni];
           const b = slot * 4;
-          sd[b] = n.x; sd[b + 1] = n.y; sd[b + 2] = sp.s; sd[b + 3] = n.r * 0.7; slot++;
+          sd[b] = n.x; sd[b + 1] = n.y; sd[b + 2] = sidx; sd[b + 3] = n.r; slot++;
         }
       }
     }
@@ -535,6 +575,14 @@ export class Game {
   // trait de courant de (x0,y0) à (x1,y1) ; erase = gomme
   stroke(x0, y0, x1, y1, width, erase = false, s = 0) {
     if (this.P.strokes.length < 160) this.P.strokes.push([x0, y0, x1, y1, width, 1, erase ? 1 : 0, s]);
+  }
+
+  // foyer de phage : n unités apparaissent en (x, y)
+  outbreak(x, y, n = 2200) {
+    const ph = this.species.find(sp => sp.phage);
+    if (!ph) return;
+    this.bursts.push({ x, y, r: 22, s: ph.s, left: n, rate: n / 0.8, delay: 0 });
+    this.emit('outbreak', { x, y });
   }
 
   // efface vite tous les courants (un nouveau geste remplace le précédent)
@@ -697,7 +745,7 @@ export function makeAI(cfg) {
         const foe = best.owner >= 0 ? game.species[best.owner] : null;
         const crush = foe && (pushing || sp.count > 1.6 * Math.max(3000, foe.count));
         const share = prongs > 1 ? 0.8 : 1;
-        sp.will.push({ x, y, str: (crush ? Math.min(0.85, ai.power + 0.2) : ai.power) * share, r: pushing ? 400 : crush ? 280 : 190, frac: pushing ? 1 : crush ? 0.9 : undefined });
+        sp.will.push({ x, y, str: (crush ? Math.min(0.85, ai.power + 0.2) : ai.power) * share, r: killing ? 320 : pushing ? 400 : crush ? 280 : 190, frac: killing ? 0.8 : pushing ? 1 : crush ? 0.9 : undefined });
         // la rivale trace elle aussi : un courant le long de son chemin, du réseau vers le point d'appel
         if (ai.flow !== 0) {
           const i0 = Math.max(0, trail.length - 1 - 30);

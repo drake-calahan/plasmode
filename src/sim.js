@@ -4,7 +4,7 @@ import { program, tex, fbo, target, double, FULL_VS, bindTex } from './gl.js';
 export const SIM_W = 1720, SIM_H = 720;
 export const NUT_W = 430, NUT_H = 180;     // champ nourricier (÷4)
 export const LOW_W = 215, LOW_H = 90;      // densité lue par le CPU (÷8)
-export const MAX_SRC = 40, MAX_WILL = 12, MAX_LIGHT = 4, SPAWN_N = 256;
+export const MAX_SRC = 40, MAX_WILL = 12, MAX_LIGHT = 4, SPAWN_N = 256, MAX_TOX = 12;
 export const FLOW_W = 860, FLOW_H = 360;     // courants tracés (÷2) : un quadrant de l'atlas par espèce
 
 const AGENT_FS = `#version 300 es
@@ -26,9 +26,11 @@ uniform vec4 uLight[${MAX_LIGHT}];  // x, y, angle, demi-ouverture
 uniform vec4 uLightB[${MAX_LIGHT}]; // portée, puissance, -, -
 uniform int uLightN;
 uniform vec4 uDoom;   // faim supplémentaire par espèce (colonie décapitée)
-uniform vec4 uToxin[4]; // x, y, rayon, puissance (nuage toxique qui épargne l'espèce w de uToxinB)
-uniform vec4 uToxinB[4];
+uniform vec4 uToxin[${MAX_TOX}]; // x, y, rayon, puissance (nuage toxique qui épargne l'espèce x de uToxinB)
+uniform vec4 uToxinB[${MAX_TOX}];
 uniform int uToxinN;
+uniform vec4 uKind;    // nature de chaque espèce : 0 colonie, 1 phage (vit sur la piste des autres, convertit ce qu'il tue)
+uniform vec2 uPhage;   // probabilité de conversion, durée de vie d'un agent phage
 layout(location=0) out vec4 oA;
 layout(location=1) out vec4 oB;
 
@@ -134,9 +136,16 @@ void main(){
   }
 
   vec4 t = textureLod(uTrail, uv, 0.0);
-  float enemy = 0.0;
-  for(int o=0;o<4;o++){ if(o!=s) enemy += t[o]*uTraitB[o].x; }
+  float enemy = 0.0, enemyPh = 0.0, oth = 0.0; int phS = -1;
+  for(int o=0;o<4;o++){
+    if(o==s) continue;
+    float a = t[o]*uTraitB[o].x;
+    enemy += a; oth += t[o];
+    if(uKind[o] > 0.5){ enemyPh += a; phS = o; }
+  }
+  bool phage = uKind[s] > 0.5;
   float dmg = enemy*uCombat/tb.y;
+  float dmgPh = enemyPh*uCombat/tb.y;
   float harm = w.g*0.9/tc.z;
   for(int i=0;i<uLightN;i++){
     vec2 d = np - uLight[i].xy; float dl = length(d);
@@ -149,18 +158,27 @@ void main(){
   for(int i=0;i<uToxinN;i++){
     if(int(uToxinB[i].x+0.5)==s) continue;
     float dl = distance(np, uToxin[i].xy);
-    dmg += uToxin[i].w * smoothstep(uToxin[i].z, uToxin[i].z*0.4, dl) / tb.y;
+    dmg += uToxin[i].w * smoothstep(uToxin[i].z, uToxin[i].z*0.4, dl) / (phage ? tc.z : tb.y);   // la toxine ignore la cuirasse du phage
   }
   float nutr = textureLod(uNutr, uv, 0.0)[s];
   float hunger = tb.z + uDoom[s];
+  // le phage ne se nourrit que de la matière des autres ; passé son temps, il s'éteint
+  float feed = phage ? smoothstep(0.08, 0.7, oth) : smoothstep(0.015, 0.08, nutr);
+  if(phage && B.z > uPhage.y) hunger += 1.5;
   e -= uDt*(dmg + harm + hunger);
-  e += uDt*tc.w*smoothstep(0.015, 0.08, nutr);
+  e += uDt*tc.w*feed;
   e = min(e, 1.0);
   float flag = 0.0;
   float sp = float(s);
-  if(e <= 0.0){ sp = -1.0; flag = (dmg+harm > hunger) ? 1.0 : 2.0; }
+  float age = B.z + uDt;
+  if(e <= 0.0){
+    if(!phage && phS >= 0 && dmgPh > 0.5*(dmg+harm) && rnd(seed) < uPhage.x){
+      // dévoré par le phage : la matière change de camp
+      sp = float(phS); e = 1.0; flag = 3.0; age = 0.0;
+    } else { sp = -1.0; flag = (dmg+harm > hunger) ? 1.0 : 2.0; }
+  }
   oA = vec4(np, h, e);
-  oB = vec4(sp, flag, B.z + uDt, B.w);
+  oB = vec4(sp, flag, age, B.w);
 }`;
 
 const POINT_VS = `#version 300 es
@@ -480,6 +498,8 @@ export class Sim {
     gl.uniform4fv(pr.u.uToxinB, P.toxinsB);
     gl.uniform1i(pr.u.uToxinN, P.toxinN);
     gl.uniform4fv(pr.u.uDoom, P.doom);
+    gl.uniform4fv(pr.u.uKind, P.kind);
+    gl.uniform2f(pr.u.uPhage, P.phageConv, P.phageLife);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     this.agents.swap();
 

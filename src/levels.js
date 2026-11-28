@@ -247,10 +247,23 @@ export const LEVELS = [
     pre: [[1380, 180, 1], [1380, 540, 1], [700, 200, 2], [1020, 200, 2], [700, 520, 3], [1020, 520, 3]],
     lights: [{ x: 860, y: 360, angle: 0, half: 0.2, range: 420, power: 1.5, update: spin(-0.5, 0.4) }],
     rivals: {
-      1: rival('azur', { aggression: 0.7, power: 0.56, delay: 6 }, { fertility: 0.11, capBase: 34000 }),
-      2: rival('carmin', { aggression: 0.95, power: 0.62, delay: 5, tempo: 1.2 }, { capBase: 32000 }),
-      3: rival('lichen', { aggression: 0.6, power: 0.55, delay: 7 }),
+      1: rival('azur', { aggression: 0.7, power: 0.56, delay: 6, heartAfter: 150 }, { fertility: 0.11, capBase: 34000 }),
+      2: rival('carmin', { aggression: 0.95, power: 0.62, delay: 5, tempo: 1.2, heartAfter: 150 }, { capBase: 32000 }),
+      3: rival('lichen', { aggression: 0.6, power: 0.55, delay: 7, heartAfter: 150 }),
     },
+  },
+  {
+    id: 'fievre', tint: [1.15, 0.8, 1.3], name: 'La fièvre', sub: 'Quelque chose est entré dans tes veines.',
+    events: { phage: { at: 32, every: 52, n: 2200, target: 'any' } }, phage: { s: 3 },
+    brief: 'Le laborantin a versé une goutte trouble sur la gélose. Un phage : il ne pousse pas, il ne tient rien, il dévore de proche en proche ce qui est relié.\nTes veines sont ses routes. Tranche-les avant lui, au clic droit, et il meurt de faim. Azur brûle de la même fièvre.',
+    unlock: ['attract', 'repel', 'surge', 'toxin'],
+    hints: [{ at: 3, text: 'Étends-toi, mais garde un œil sur tes veines.' }],
+    goalText: 'Dévore le cœur d\'Azur.',
+    walls(ctx) { dish(ctx); const r = rng(41); blob(ctx, 600, 200, 52, r); blob(ctx, 1120, 520, 52, r); blob(ctx, 860, 360, 46, r); blob(ctx, 620, 560, 38, r); blob(ctx, 1100, 170, 38, r); },
+    hearts: [{ x: 200, y: 360, s: 0 }, { x: 1520, y: 360, s: 1 }],
+    nodes: [{ x: 400, y: 190 }, { x: 400, y: 530 }, { x: 620, y: 380 }, { x: 760, y: 170 }, { x: 760, y: 560 }, { x: 860, y: 110 }, { x: 860, y: 620, v: 24000, r: 21 },
+      { x: 960, y: 170 }, { x: 960, y: 560 }, { x: 1100, y: 350 }, { x: 1320, y: 190 }, { x: 1320, y: 530 }],
+    rivals: { 1: rival('azur', { aggression: 0.6, power: 0.52, delay: 7 }, { fertility: 0.095 }) },
   },
 ];
 

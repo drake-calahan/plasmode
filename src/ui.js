@@ -187,12 +187,13 @@ export class UI {
   hudUpdate(game, input) {
     const sp = game.species.filter(s => s.active);
     let tot = 0; for (const s of sp) tot += s.count;
-    if (this.bal.children.length !== sp.length) this.bal.innerHTML = sp.map(s => `<div style="color:${PALETTES[s.s].css};width:0"></div>`).join('');
+    const cssOf = s => s.phage ? '#c86bff' : PALETTES[s.s].css;
+    if (this.bal.children.length !== sp.length) this.bal.innerHTML = sp.map(s => `<div style="color:${cssOf(s)};width:0"></div>`).join('');
     sp.forEach((s, i) => { this.bal.children[i].style.width = (tot > 0 ? s.count / tot * 100 : 0).toFixed(1) + '%'; });
     this.tm.textContent = fmtTime(game.time);
     if (sp.length > 1) {
       const names = ['Toi', 'Azur', 'Carmin', 'Lichen'];
-      this.leg.innerHTML = sp.map(s => `<span style="color:${PALETTES[s.s].css};opacity:${s.alive ? 1 : 0.3}">● ${names[s.s]} <b>${s.alive ? (s.nodeCount || 0) : '✕'}</b></span>`).join('');
+      this.leg.innerHTML = sp.map(s => s.phage ? (s.count > 300 ? `<span style="color:${cssOf(s)}">● Phage <b>${Math.round(s.count / 1000)} k</b></span>` : '') : `<span style="color:${cssOf(s)};opacity:${s.alive ? 1 : 0.3}">● ${names[s.s]} <b>${s.alive ? (s.nodeCount || 0) : '✕'}</b></span>`).join('');
     } else this.leg.innerHTML = '';
     this.massEl.textContent = fmtMass(game.species[0].count);
     const t = game.species[0].traits;
