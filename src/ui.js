@@ -9,7 +9,7 @@ export const ORGANS = {
   ganglion: { key: '3', name: 'Ganglion', text: 'Retient le courant tracé depuis lui et le rejoue sans fin.' },
   oeil: { key: '4', name: 'Œil', text: 'Éclaire le noir alentour et dévoile les courants que tracent les rivales.' },
 };
-const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI'];
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX'];
 const fmtTime = t => { t = Math.floor(t); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
 const fmtMass = n => n >= 1000 ? (n / 1000).toFixed(n >= 100000 ? 0 : 1).replace('.', ',') + ' k' : String(Math.round(n));
 // étoiles : trois sous le temps d'or, deux jusqu'à 1,6 fois ce temps, une pour toute victoire
