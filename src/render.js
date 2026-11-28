@@ -24,6 +24,7 @@ uniform int uLightN;
 uniform vec4 uPulse;     // intensité des pulsations par espèce
 uniform float uFlash;
 uniform vec4 uCall;      // appel du joueur : x, y, rayon, force signée
+uniform vec3 uTint;      // teinte de la gélose, propre à chaque boîte
 out vec4 o;
 ${COMMON}
 float height(vec2 uv){
@@ -45,6 +46,7 @@ void main(){
   float caust = pow(abs(sin(n1*9.0 + uTime*0.12)*sin(n2*7.0 - uTime*0.09)), 3.0);
   vec3 col = vec3(0.012,0.021,0.030) + vec3(0.016,0.034,0.042)*n1 + vec3(0.010,0.026,0.030)*caust;
   col += vec3(0.02,0.012,0.03)*smoothstep(0.55,0.9,n2);
+  col *= uTint;
   vec2 dg = w*0.07 + vec2(uTime*0.06, uTime*0.025);
   vec2 dj = vec2(hash21(floor(dg)+2.0), hash21(floor(dg)+5.0))*0.6+0.2;
   float mote = step(0.93, hash21(floor(dg))) * smoothstep(0.16, 0.0, length(fract(dg)-dj));
@@ -61,15 +63,17 @@ void main(){
   // l'odeur de la nourriture libre affleure dans la gélose
   col += vec3(0.05,0.085,0.045) * min(sc.r, 1.4) * (0.55+0.45*n2) * 0.35;
 
-  // --- courants tracés : des tirets lumineux glissent dans le sens du trait ---
+  // --- courants tracés : des filets lumineux glissent dans le sens du trait ---
   vec4 fl = texture(uFlow, uv);
   if(fl.z > 0.02){
     vec2 fd = normalize(fl.xy + vec2(1e-5, 0.0));
     float along = dot(w, fd), across = dot(w, vec2(-fd.y, fd.x));
-    float dash = smoothstep(0.55, 0.95, 0.5+0.5*sin(along*0.16 - uTime*8.0));
-    float lane = 0.6+0.4*sin(across*0.55);
+    float lane = floor(across/5.0), lf = fract(across/5.0);
+    float lh = hash21(vec2(lane, 3.7));
+    float dash = smoothstep(0.55, 1.0, sin(along*0.085 + lh*6.2832 - uTime*(5.0+3.0*lh)));
+    float thin = smoothstep(0.5, 0.1, abs(lf-0.5));
     float k = min(1.0, fl.z*1.3);
-    col += vec3(1.0,0.78,0.30) * k * (0.035 + 0.16*dash*lane);
+    col += vec3(1.0,0.80,0.34) * k * (0.022 + 0.20*dash*thin);
   }
 
   // --- relief humide ---
@@ -332,6 +336,7 @@ export class Renderer {
     this.fade = 1; this.flash = 0; this.bloomK = 0.55; this.aberr = 0.012;
     this.pulse = new Float32Array([1, 1, 1, 1]);
     this.call = new Float32Array(4);
+    this.tint = new Float32Array([1, 1, 1]);
     this.deep = new Float32Array(12); this.mid = new Float32Array(12); this.hot = new Float32Array(12);
   }
 
@@ -403,6 +408,7 @@ export class Renderer {
     gl.uniform4fv(pr.u.uPulse, this.pulse);
     gl.uniform1f(pr.u.uFlash, this.flash);
     gl.uniform4fv(pr.u.uCall, this.call);
+    gl.uniform3fv(pr.u.uTint, this.tint);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     // sprites

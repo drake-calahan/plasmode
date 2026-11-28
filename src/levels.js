@@ -41,14 +41,14 @@ const blink = (on, off, phase = 0, power = 1.6) => (l, t) => { const c = (t + ph
 
 export const RIVALS = {
   azur:   { name: 'Azur',   traits: {} },
-  carmin: { name: 'Carmin', surge: 22, traits: { speed: 80, sensorAngle: 0.40, sensorDist: 14, tough: 0.86, attack: 1.12, hunger: 0.10, fertility: 0.11 } },
-  lichen: { name: 'Lichen', toxin: 30, traits: { speed: 46, sensorAngle: 0.8, tough: 1.6, attack: 0.9, capBase: 44000, fertility: 0.085, loss: 0.984 } },
+  carmin: { name: 'Carmin', surge: 22, traits: { sat: 1.05, speed: 80, sensorAngle: 0.40, sensorDist: 14, tough: 0.86, attack: 1.12, hunger: 0.10, fertility: 0.11 } },
+  lichen: { name: 'Lichen', toxin: 30, traits: { sat: 1.9, speed: 46, sensorAngle: 0.8, tough: 1.6, attack: 0.9, capBase: 44000, fertility: 0.085, loss: 0.984 } },
 };
 const rival = (kind, ai = {}, traits = {}) => ({ kind, surge: RIVALS[kind].surge || 0, toxin: RIVALS[kind].toxin || 0, ...ai, traits: { ...RIVALS[kind].traits, ...traits } });
 
 export const LEVELS = [
   {
-    id: 'eveil', name: 'Éveil', sub: 'Une spore s\'ouvre dans le noir.',
+    id: 'eveil', tint: [1.0, 1.0, 1.0], name: 'Éveil', sub: 'Une spore s\'ouvre dans le noir.',
     brief: 'Tu n\'es pas un être. Tu es l\'instinct d\'une chose qui pousse.\nMaintiens le clic gauche : la matière afflue vers toi. Déplace la souris sans lâcher : tu traces un courant, et elle le suit.\nMène-la jusqu\'aux nœuds de nourriture.',
     unlock: ['attract'],
     hints: [
@@ -64,7 +64,7 @@ export const LEVELS = [
     traits: { scent: 0.22 },
   },
   {
-    id: 'detour', name: 'Le détour', sub: 'La roche ne se traverse pas. Le sel ronge.',
+    id: 'detour', tint: [0.75, 0.9, 1.3], name: 'Le détour', sub: 'La roche ne se traverse pas. Le sel ronge.',
     brief: 'Une veine coupée, et tout ce qui est derrière dépérit.\nClic droit : tu repousses la matière. Sers-t\'en pour la retirer du sel, ou pour élaguer.',
     unlock: ['attract', 'repel'],
     hints: [
@@ -85,13 +85,13 @@ export const LEVELS = [
     traits: { scent: 0.55 },
   },
   {
-    id: 'contact', name: 'Premier contact', sub: 'Tu n\'es pas seul dans la boîte.',
+    id: 'contact', tint: [1.0, 1.05, 0.95], name: 'Premier contact', sub: 'Tu n\'es pas seul dans la boîte.',
     brief: 'Une autre colonie pousse en face. Là où deux matières se touchent, la plus dense dévore l\'autre.\nTranche ses veines pour affamer ses nœuds, puis submerge son cœur.',
     unlock: ['attract', 'repel'],
     hints: [
       { at: 2, text: 'Étends-toi vite : chaque nœud relié augmente ta masse.' },
       { at: 22, text: 'Concentre ta matière : au contact, la densité l\'emporte.' },
-      { when: g => g.species[1].nodeCount >= 3 && g.time > 30, text: 'Ses veines sont son point faible. Coupe-les, ses nœuds s\'éteindront.' },
+      { when: g => g.species[1].nodeCount >= 3 && g.time > 30, text: 'Ses veines sont son point faible. Trace un courant en travers : ses nœuds s\'éteindront.' },
     ],
     goalText: 'Dévore le cœur d\'Azur.',
     walls(ctx) { dish(ctx); const r = rng(7); blob(ctx, 620, 250, 66, r); blob(ctx, 860, 540, 84, r); blob(ctx, 1100, 230, 58, r); blob(ctx, 420, 570, 46, r); blob(ctx, 1320, 520, 52, r); },
@@ -101,7 +101,7 @@ export const LEVELS = [
     rivals: { 1: rival('azur', { aggression: 0.35, power: 0.4, delay: 12, tempo: 2.2 }, { fertility: 0.065, capBase: 24000 }) },
   },
   {
-    id: 'lampe', name: 'La lampe', sub: 'La lumière brûle tout ce qu\'elle touche.',
+    id: 'lampe', tint: [1.35, 1.05, 0.7], name: 'La lampe', sub: 'La lumière brûle tout ce qu\'elle touche.',
     brief: 'Une lampe tourne au centre de la boîte. Le nœud le plus riche est juste dessous : tiens-le, malgré la brûlure, et la boîte est à toi.\nEspace : le Sursaut. Pendant quelques secondes, ta matière file et mord plus fort.',
     unlock: ['attract', 'repel', 'surge'],
     hints: [
@@ -119,7 +119,7 @@ export const LEVELS = [
     rivals: { 1: rival('azur', { aggression: 0.75, power: 0.55, delay: 6 }, { fertility: 0.1 }) },
   },
   {
-    id: 'carmin', name: 'Carmin', sub: 'Elle est rapide. Elle ne s\'arrête jamais.',
+    id: 'carmin', tint: [1.3, 0.8, 1.0], name: 'Carmin', sub: 'Elle est rapide. Elle ne s\'arrête jamais.',
     events: { sugar: 55, sugarMax: 3 },
     brief: 'Carmin lance de longs fouets fragiles et frappe tôt.\nTiens tes couloirs, laisse-la s\'user sur ta masse, puis remonte à sa source.',
     unlock: ['attract', 'repel', 'surge'],
@@ -138,7 +138,7 @@ export const LEVELS = [
     rivals: { 2: rival('carmin', { aggression: 0.9, power: 0.58, delay: 7, tempo: 1.3, heartAfter: 80 }, { fertility: 0.11, tough: 0.95 }) },
   },
   {
-    id: 'sel', name: 'Mer de sel', sub: 'Lichen ne bouge presque pas. Lichen ne meurt presque pas.',
+    id: 'sel', tint: [0.85, 1.0, 1.2], name: 'Mer de sel', sub: 'Lichen ne bouge presque pas. Lichen ne meurt presque pas.',
     brief: 'Le sel découpe la boîte en gués étroits. En face, Lichen : lent, épais, patient.\nE : la Toxine. Un nuage qui dissout tout ce qui n\'est pas toi.',
     unlock: ['attract', 'repel', 'surge', 'toxin'],
     hints: [
@@ -166,7 +166,7 @@ export const LEVELS = [
     rivals: { 3: rival('lichen', { aggression: 0.45, power: 0.5, delay: 8, tempo: 2.0 }) },
   },
   {
-    id: 'trois', name: 'Trois cœurs', sub: 'Deux rivales. Elles se haïssent autant qu\'elles te haïssent.',
+    id: 'trois', tint: [1.1, 0.9, 1.25], name: 'Trois cœurs', sub: 'Deux rivales. Elles se haïssent autant qu\'elles te haïssent.',
     events: { sugar: 60, sugarMax: 3, antibiotic: 50 },
     brief: 'Azur et Carmin se disputent la même gélose. Laisse-les se saigner, ou frappe celle qui tourne le dos.\nA : le Bourgeon. Une source temporaire posée sur ta matière, pour nourrir un assaut loin du cœur.',
     unlock: ['attract', 'repel', 'surge', 'toxin', 'bud'],
@@ -182,7 +182,7 @@ export const LEVELS = [
     rivals: { 1: rival('azur', { aggression: 0.55, power: 0.5, delay: 8, heartAfter: 110 }, { fertility: 0.085 }), 2: rival('carmin', { aggression: 0.8, power: 0.55, delay: 8, tempo: 1.4, heartAfter: 110 }, { fertility: 0.09 }) },
   },
   {
-    id: 'dedale', name: 'Le dédale', sub: 'Des couloirs, des lampes, et quelque chose qui court dedans.',
+    id: 'dedale', tint: [0.7, 0.8, 1.1], name: 'Le dédale', sub: 'Des couloirs, des lampes, et quelque chose qui court dedans.',
     brief: 'La roche impose ses chemins et les lampes battent comme des paupières.\nCarmin connaît déjà le dédale. Apprends-le plus vite qu\'elle.',
     unlock: ['attract', 'repel', 'surge', 'toxin', 'bud'],
     hints: [{ at: 3, text: 'Les lampes s\'allument et s\'éteignent en rythme. Passe dans le noir.' }],
@@ -209,7 +209,7 @@ export const LEVELS = [
     rivals: { 2: rival('carmin', { aggression: 0.8, power: 0.6, delay: 5, tempo: 1.3 }, { capBase: 34000 }) },
   },
   {
-    id: 'etau', name: 'L\'étau', sub: 'Au milieu. Entre deux faims.',
+    id: 'etau', tint: [0.9, 1.2, 0.85], name: 'L\'étau', sub: 'Au milieu. Entre deux faims.',
     events: { antibiotic: 40 },
     brief: 'Tu germes au centre. Lichen à gauche, Azur à droite, et pas un mur pour te couvrir.\nTiens quatre minutes et elles s\'épuiseront l\'une sur l\'autre. Ou choisis qui meurt en premier.',
     unlock: ['attract', 'repel', 'surge', 'toxin', 'bud'],
@@ -228,7 +228,7 @@ export const LEVELS = [
     rivals: { 3: rival('lichen', { aggression: 0.6, power: 0.52, delay: 8 }), 1: rival('azur', { aggression: 0.7, power: 0.55, delay: 7 }, { fertility: 0.11 }) },
   },
   {
-    id: 'finale', name: 'Culture finale', sub: 'Une seule souche sortira de cette boîte.',
+    id: 'finale', tint: [1.4, 0.75, 0.7], name: 'Culture finale', sub: 'Une seule souche sortira de cette boîte.',
     events: { sugar: 50, sugarMax: 4, antibiotic: 45 },
     brief: 'Trois colonies. Une lampe. Du sel. Et toi, avec tout ce que tu es devenu.',
     unlock: ['attract', 'repel', 'surge', 'toxin', 'bud'],

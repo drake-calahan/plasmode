@@ -12,6 +12,15 @@ setInterval(() => { if (lastPing && Date.now() - lastPing > 45000) process.exit(
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split('?')[0]);
   if (p === '/__alive') { lastPing = Date.now(); res.writeHead(204); return res.end(); }
+  if (req.method === 'POST' && p === '/__capture') {
+    // capture d'écran demandée par le joueur (touche C) : rangée dans le dossier captures/
+    const d = new Date(), z = n => String(n).padStart(2, '0');
+    const name = `plasmode-${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.png`;
+    const chunks = [];
+    req.on('data', c => chunks.push(c));
+    req.on('end', () => { fs.mkdirSync(path.join(root, 'captures'), { recursive: true }); fs.writeFileSync(path.join(root, 'captures', name), Buffer.concat(chunks)); res.writeHead(200); res.end(name); });
+    return;
+  }
   if (req.method === 'POST' && p.startsWith('/__shot/')) {
     // outil de développement : enregistre une capture envoyée par la page
     const name = p.slice(8).replace(/[^a-zA-Z0-9_-]/g, '');

@@ -13,7 +13,7 @@ export function baseTraits() {
     speed: 62, sensorDist: 11, sensorAngle: 0.55, turn: 0.42,
     attack: 1, tough: 1, hunger: 0.085, repel: 0.6,
     scent: 0.9, jitter: 0.12, resist: 1, regen: 0.7,
-    loss: 0.980, decay: 0.90, dep: 0.11, fertility: 0.10, capBase: 30000, nodeBonus: 1,
+    loss: 0.980, decay: 0.90, dep: 0.11, sat: 1.3, fertility: 0.10, capBase: 30000, nodeBonus: 1,
     willPower: 0.62, willRadius: 150, obedience: 0.55,
   };
 }
@@ -35,7 +35,7 @@ export class Game {
       nodes: new Float32Array(MAX_SRC * 4), nodeN: 0,
       loss: new Float32Array(4), decay: new Float32Array(4), dep: new Float32Array(4),
       strokes: [], flowDecay: 0.994, flowP: new Float32Array([0.7, 0.85, 1.6]),
-      diff: 0.42, scentRange: 48, nutrIters: 3, sat: 1.3, combat: 3.0,
+      diff: 0.42, scentRange: 48, nutrIters: 3, sat: new Float32Array([1.3, 1.3, 1.3, 1.3]), combat: 3.0,
     };
     this.reach = new Uint8Array(LOW_W * LOW_H);
     this.queue = new Int32Array(LOW_W * LOW_H);
@@ -362,7 +362,7 @@ export class Game {
       P.traitB[b] = t.attack * (1 + 0.6 * surge); P.traitB[b + 1] = t.tough; P.traitB[b + 2] = t.hunger; P.traitB[b + 3] = t.repel;
       P.traitC[b] = t.scent; P.traitC[b + 1] = t.jitter; P.traitC[b + 2] = t.resist; P.traitC[b + 3] = t.regen;
       P.loss[s] = t.loss; P.decay[s] = t.decay; P.dep[s] = t.dep * sim.R * sim.R / this.agentScale;
-      P.doom[s] = sp.doom;
+      P.doom[s] = sp.doom; P.sat[s] = t.sat;
     }
 
     // volontés

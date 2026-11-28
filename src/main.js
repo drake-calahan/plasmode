@@ -87,6 +87,7 @@ addEventListener('keydown', e => {
   if (e.key === 'Shift') input.shift = true;
   if (e.repeat) return;
   if (e.code === 'Escape') { if (mode === 'watch') toTitle(); else if (mode === 'play') act('pause'); else if (mode === 'pause') act('resume'); else if (ui.current === 'options') act(optFrom); else if (['levels', 'brief'].includes(ui.current)) act('title'); }
+  if ((e.key || '').toLowerCase() === 'c' && (mode === 'play' || mode === 'watch' || mode === 'pause')) capture();
   if (mode === 'play') {
     const k = (e.key || '').toLowerCase();
     if (e.code === 'Space') { e.preventDefault(); game.useSurge(); }
@@ -98,8 +99,21 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { if (e.key === 'Shift') input.shift = false; });
 
+// capture d'écran (touche C) : l'image du jeu, sans l'interface, enregistrée dans captures/
+let capturing = false;
+function capture() {
+  if (capturing) return; capturing = true;
+  render(0);
+  canvas.toBlob(async b => {
+    try { const r = await fetch('/__capture', { method: 'POST', body: b }); const name = await r.text(); ui.hint('Capture enregistrée : captures/' + name, 3500); audio.play('click'); }
+    catch (e) { ui.hint('Capture impossible.', 2500); }
+    capturing = false;
+  }, 'image/png');
+}
+
 // ---- événements de partie ----
 game.on((type, d) => {
+  if (type === 'load') { const t = d.level.tint || [1, 1, 1]; tintTo = t; }
   const demo = level && level.demo;
   const col = s => PALETTES[s].css;
   const at = n => { const [sx, sy] = ren.worldToScreen(n.x, n.y); const k = innerWidth / canvas.width; return [sx * k, sy * k - 34]; };
@@ -284,7 +298,7 @@ function frame(now) {
   render(rdt);
   requestAnimationFrame(frame);
 }
-let callK = 0;
+let callK = 0, tintTo = [1, 1, 1];
 let perfChecked = false, perfN = 0, perfSum = 0;
 let demoEnd = 0, devView = null, introT = 9, focus = null, focusK = 0, alarmT = 0;
 
@@ -330,6 +344,7 @@ function render(rdt = 1 / 60) {
   const me = game.species[0];
   for (let s = 0; s < 4; s++) ren.pulse[s] = 1 + (game.species[s].surge > 0 ? 1.5 : 0);
 
+  for (let i = 0; i < 3; i++) ren.tint[i] += (tintTo[i] - ren.tint[i]) * Math.min(1, rdt * 1.5);
   callK += ((mode === 'play' ? input.mode : 0) - callK) * Math.min(1, rdt * 8);
   ren.call[0] = wx; ren.call[1] = wy; ren.call[2] = input.all ? Math.max(input.radius, 300) : input.radius; ren.call[3] = Math.abs(callK) < 0.02 ? 0 : callK;
   ren.clearSprites();

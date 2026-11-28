@@ -12,7 +12,8 @@ precision highp float;
 precision highp sampler2D;
 uniform sampler2D uA, uB, uTrail, uNutr, uWall, uSpawn, uScent, uFlow;
 uniform vec2 uSim;
-uniform float uDt, uSpawnP, uTime, uSat, uCombat;
+uniform float uDt, uSpawnP, uTime, uCombat;
+uniform vec4 uSat;     // densité de saturation par espèce
 uniform vec3 uFlowP;   // obéissance, force, accélération des courants (espèce 0)
 uniform uint uFrame;
 uniform vec4 uTraitA[4]; // vitesse, distance capteur, angle capteur, virage
@@ -42,7 +43,8 @@ float sense(vec2 p, int s, float repel, float scentGain){
   vec4 t = textureLod(uTrail, uv, 0.0);
   float own = t[s];
   float oth = t.r+t.g+t.b+t.a-own;
-  float v = log(1.0+min(own,uSat)) - 0.9*max(0.0, own-uSat) - repel*log(1.0+oth);
+  float sat = uSat[s];
+  float v = log(1.0+min(own,sat)) - 0.9*max(0.0, own-sat) - repel*log(1.0+oth);
   v += scentGain * textureLod(uScent, uv, 0.0)[s];
   v -= w.g*3.0;
   return v;
@@ -452,7 +454,7 @@ export class Sim {
     gl.uniform1f(pr.u.uDt, P.dt);
     gl.uniform1f(pr.u.uTime, P.time);
     gl.uniform1f(pr.u.uSpawnP, P.spawnP);
-    gl.uniform1f(pr.u.uSat, P.sat);
+    gl.uniform4fv(pr.u.uSat, P.sat);
     gl.uniform1f(pr.u.uCombat, P.combat);
     gl.uniform1ui(pr.u.uFrame, this.frame);
     gl.uniform4fv(pr.u.uTraitA, P.traitA);

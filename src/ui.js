@@ -110,7 +110,7 @@ export class UI {
         <label>Images par seconde</label>${seg('fps', [[0, 'Masquées'], [1, 'Affichées']])}
       </div>
       <div class="keys"><kbd>Clic gauche</kbd>attirer, et tracer un courant en glissant &nbsp; <kbd>Clic droit</kbd>repousser, effacer &nbsp; <kbd>Molette</kbd>taille de l'appel &nbsp; <kbd>Ctrl + molette</kbd>zoom<br>
-      <kbd>Maj</kbd>appel total &nbsp; <kbd>Espace</kbd>Sursaut &nbsp; <kbd>E</kbd>Toxine &nbsp; <kbd>A</kbd>Bourgeon &nbsp; <kbd>Échap</kbd>pause &nbsp; <kbd>F11</kbd>plein écran</div>
+      <kbd>Maj</kbd>appel total &nbsp; <kbd>Espace</kbd>Sursaut &nbsp; <kbd>E</kbd>Toxine &nbsp; <kbd>A</kbd>Bourgeon &nbsp; <kbd>C</kbd>capture &nbsp; <kbd>H</kbd>interface &nbsp; <kbd>Échap</kbd>pause &nbsp; <kbd>F11</kbd>plein écran</div>
       <div class="row" style="margin-top:26px"><button class="btn primary" data-act="${from}">Retour</button></div>
       <div class="foot">La finesse de la matière s'applique au prochain lancement du jeu.</div></div>`, 'veil deep');
   }

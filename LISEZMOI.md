@@ -22,6 +22,7 @@ Pour quitter : bouton « Quitter » du menu, ou Alt+F4.
 | Sursaut | Espace |
 | Toxine | E |
 | Bourgeon (source temporaire) | A |
+| Capture d'écran (dossier `captures`) | C |
 | Pause | Échap |
 | Masquer ou afficher l'interface | H |
 | Plein écran | F11 |
