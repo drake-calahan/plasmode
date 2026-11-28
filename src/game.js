@@ -34,7 +34,7 @@ export class Game {
       src: new Float32Array(MAX_SRC * 4), srcN: 0,
       nodes: new Float32Array(MAX_SRC * 4), nodeN: 0,
       loss: new Float32Array(4), decay: new Float32Array(4), dep: new Float32Array(4),
-      strokes: [], flowDecay: 0.994, flowP: new Float32Array([0.7, 0.85, 1.6]),
+      strokes: [], wipes: [], flowDecay: 0.994, flowP: new Float32Array(12),
       diff: 0.42, scentRange: 48, nutrIters: 3, sat: new Float32Array([1.3, 1.3, 1.3, 1.3]), combat: 3.0,
     };
     this.reach = new Uint8Array(LOW_W * LOW_H);
@@ -77,8 +77,9 @@ export class Game {
     this.nodes = [];
     for (const h of level.hearts) this.nodes.push({ x: h.x, y: h.y, r: 26, v: h.v || 14000, owner: h.s, home: h.s, isHeart: true,
       prog: 0, capBy: -1, connected: true, reserve: 1, phase: Math.random() * 6.28, dens: [0, 0, 0, 0] });
-    for (const n of level.nodes) this.nodes.push({ x: n.x, y: n.y, r: n.r || 17, v: n.v || 16000, owner: -1, home: -1, isHeart: false,
-      prog: 0, capBy: -1, connected: false, reserve: 0, phase: Math.random() * 6.28, dens: [0, 0, 0, 0] });
+    // n.o : nœud déjà tenu par une colonie au début de la boîte
+    for (const n of level.nodes) this.nodes.push({ x: n.x, y: n.y, r: n.r || 17, v: n.v || 16000, owner: n.o ?? -1, home: -1, isHeart: false,
+      prog: 0, capBy: -1, connected: n.o !== undefined, reserve: n.o !== undefined ? 1 : 0, pre: n.o !== undefined, phase: Math.random() * 6.28, dens: [0, 0, 0, 0] });
     this.lights = (level.lights || []).map(l => ({ ...l }));
     this.toxins = [];
     this.cd = { surge: 0, toxin: 0, bud: 0 };
@@ -86,7 +87,6 @@ export class Game {
     this.goalT = 0;
     this.band = 1;
     this.warnings = [];
-    this.flowWipe = 0;
     this.history = []; this.histStep = 1; this.histNext = 1;   // instantanés de densité pour l'accéléré de fin de boîte
     const ev0 = level.events || {};
     this.ev = { sugarN: 0, sugarT: (ev0.sugar || 60) * 0.75, antiT: (ev0.antibiotic || 60) * 0.9 };
@@ -249,6 +249,7 @@ export class Game {
       for (const n of this.nodes) {
         if (n.owner !== s) continue;
         if (n.isHeart && n.home === s) { n.connected = true; continue; }
+        if (n.pre && this.time < 30) { n.connected = true; continue; }   // nœuds tenus d'avance : le temps que le réseau les rejoigne
         const ci = Math.floor(n.x / CELL), cj = Math.floor(n.y / CELL);
         let ok = false;
         for (let dj = -2; dj <= 2 && !ok; dj++) for (let di = -2; di <= 2; di++) {
@@ -401,7 +402,7 @@ export class Game {
         if (wn >= MAX_WILL) break;
         const b = wn * 4;
         P.wills[b] = w.x; P.wills[b + 1] = w.y; P.wills[b + 2] = w.str; P.wills[b + 3] = w.r;
-        P.willsB[b] = sp.s; P.willsB[b + 1] = 1.35; P.willsB[b + 2] = Math.min(18, w.r * 0.1); P.willsB[b + 3] = w.frac ?? sp.traits.obedience;
+        P.willsB[b] = sp.s; P.willsB[b + 1] = w.boost ?? 1.35; P.willsB[b + 2] = Math.min(18, w.r * 0.1); P.willsB[b + 3] = w.frac ?? sp.traits.obedience;
         wn++;
       }
     }
@@ -492,25 +493,24 @@ export class Game {
     }
     for (; slot < SPAWN_N; slot++) sd[slot * 4 + 2] = -1;
 
-    {
-      const t = this.species[0].traits, all = this.playerWill.all;
-      P.flowP[0] = all ? 1 : (t.flowObey ?? 0.7); P.flowP[1] = t.flowPower ?? 0.85; P.flowP[2] = t.flowSpeed ?? 1.6;
-      // durée de vie d'un courant : la force tombe sous le seuil après flowLife secondes
-      P.flowDecay = Math.pow(0.04, 1 / (60 * (t.flowLife ?? 9)));
-      if (this.flowWipe > 0) { this.flowWipe--; P.flowDecay = 0; }   // l'effacement précède la peinture du nouveau trait dans le même pas
+    for (let s = 0; s < 4; s++) {
+      const t = this.species[s].traits, all = s === 0 && this.playerWill.all;
+      P.flowP[s * 3] = all ? 1 : (t.flowObey ?? 0.7); P.flowP[s * 3 + 1] = t.flowPower ?? 0.85; P.flowP[s * 3 + 2] = t.flowSpeed ?? 1.6;
     }
+    // durée de vie d'un courant : la force tombe sous le seuil après flowLife secondes
+    P.flowDecay = Math.pow(0.04, 1 / (60 * (this.species[0].traits.flowLife ?? 9)));
     P.dt = dt; P.time = this.time;
     sim.step(P);
   }
 
   // ---- courants tracés ----
   // trait de courant de (x0,y0) à (x1,y1) ; erase = gomme
-  stroke(x0, y0, x1, y1, width, erase = false) {
-    if (this.P.strokes.length < 24) this.P.strokes.push([x0, y0, x1, y1, width, 1, erase ? 1 : 0]);
+  stroke(x0, y0, x1, y1, width, erase = false, s = 0) {
+    if (this.P.strokes.length < 160) this.P.strokes.push([x0, y0, x1, y1, width, 1, erase ? 1 : 0, s]);
   }
 
   // efface vite tous les courants (un nouveau geste remplace le précédent)
-  wipeFlows() { this.flowWipe = 1; }
+  wipeFlows(s = 0) { if (!this.P.wipes.includes(s)) this.P.wipes.push(s); }
 
   // matière d'une espèce autour d'un point (en unités de matière)
   presence(s, x, y, r) {
@@ -569,6 +569,7 @@ export function makeAI(cfg) {
     surge: cfg.surge ?? 0, surgeCd: 8 + Math.random() * 8,
     heartAfter: cfg.heartAfter ?? 75,
     toxin: cfg.toxin ?? 0, toxinCd: 15 + Math.random() * 10,
+    flow: cfg.flow ?? 1,
     push: cfg.push || null,   // { every, dur } : assauts périodiques où toute la colonie se jette sur une cible
     timer: 0, target: null, mode: 'grow',
     think(game, sp, dt) {
@@ -625,6 +626,7 @@ export function makeAI(cfg) {
         const field = best.distField;
         let ci = Math.floor(bestFrom.x / CELL), cj = Math.floor(bestFrom.y / CELL);
         let steps = Math.round(ai.lead / CELL), x = bestFrom.x, y = bestFrom.y;
+        const trail = [[ci, cj]];
         while (steps-- > 0) {
           let bi = ci, bj = cj, bd = field[cj * LOW_W + ci];
           for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
@@ -634,7 +636,7 @@ export function makeAI(cfg) {
             if (d < bd) { bd = d; bi = ni; bj = nj; }
           }
           if (bi === ci && bj === cj) break;
-          ci = bi; cj = bj;
+          ci = bi; cj = bj; trail.push([ci, cj]);
         }
         x = (ci + 0.5) * CELL; y = (cj + 0.5) * CELL;
         const D = game.sim.density;
@@ -643,13 +645,24 @@ export function makeAI(cfg) {
           const k = ((cj + dj) * LOW_W + ci + di) * 4 + s; if (k >= 0 && k < D.length) here += D[k];
         }
         const total = game.pathDist[nodes.indexOf(bestFrom)][nodes.indexOf(best)];
-        if (here > 60) ai.lead = Math.min(total + 20, ai.lead + 75 * ai.tempo);
+        if (here > 60) ai.lead = Math.min(total + 20, ai.lead + 105 * ai.tempo);
         else if (here < 8) ai.lead = Math.max(70, ai.lead - 30);
         if (field[cj * LOW_W + ci] * CELL < 50) { x = best.x; y = best.y; }
         // nette supériorité : la colonie jette tout dans l'assaut
         const foe = best.owner >= 0 ? game.species[best.owner] : null;
         const crush = foe && (pushing || sp.count > 1.6 * Math.max(3000, foe.count));
         sp.will.push({ x, y, str: crush ? Math.min(0.85, ai.power + 0.2) : ai.power, r: pushing ? 400 : crush ? 280 : 190, frac: pushing ? 1 : crush ? 0.9 : undefined });
+        // la rivale trace elle aussi : un courant le long de son chemin, du réseau vers le point d'appel
+        if (ai.flow !== 0) {
+          game.wipeFlows(s);
+          const i0 = Math.max(0, trail.length - 1 - 30);
+          let px = (trail[i0][0] + 0.5) * CELL, py = (trail[i0][1] + 0.5) * CELL;
+          for (let k = i0 + 3; k < trail.length; k += 3) {
+            const qx = (trail[k][0] + 0.5) * CELL, qy = (trail[k][1] + 0.5) * CELL;
+            game.stroke(px, py, qx, qy, 26, false, s); px = qx; py = qy;
+          }
+          if (Math.hypot(x - px, y - py) > 6) game.stroke(px, py, x, y, 26, false, s);
+        }
         // sursaut : quand l'attaque est engagée au contact
         if (ai.surge > 0 && ai.surgeCd <= 0 && ai.mode === 'attack' && here > 40 && (pushing || field[cj * LOW_W + ci] * CELL < 160)) {
           ai.surgeCd = ai.surge; game.surge(s, 3.2);

@@ -179,7 +179,7 @@ function begin(lv, idx) {
   ui.hide(); ui.hudOn(lv, idx, game.unlock);
   document.body.classList.add('playing');
   audio.setKey(idx < 0 ? Math.floor(Math.random() * 10) : idx);
-  cam.z = 1;
+  cam.z = 1; idleT = 0;
   mode = 'play'; ren.fade = 0; introT = 0; focus = null; alarmT = 0;
   audio.play('start');
 }
@@ -263,6 +263,9 @@ function update() {
   game.step(1 / 60);
 
   if (playing) {
+    // premières boîtes : si rien ne se passe, on rappelle le geste
+    if (input.mode !== 0) idleT = game.time;
+    if (levelIdx >= 0 && levelIdx <= 1 && game.time - idleT > 16) { idleT = game.time; ui.hint('Clic gauche sur ta matière, puis glisse vers un nœud sans lâcher.', 6000); }
     // un cœur rival assiégé par le joueur : on le signale une fois par cœur
     for (const n of game.nodes) if (n.isHeart && n.home > 0 && n.siege > 0.6 && !hintShown.has('siege' + n.home) && game.presence(0, n.x, n.y, 112) > 300) {
       hintShown.add('siege' + n.home);
@@ -316,7 +319,7 @@ function frame(now) {
   render(rdt);
   requestAnimationFrame(frame);
 }
-let callK = 0, tintTo = [1, 1, 1], lapseT = 0;
+let callK = 0, tintTo = [1, 1, 1], lapseT = 0, idleT = 0;
 let perfChecked = false, perfN = 0, perfSum = 0;
 let demoEnd = 0, devView = null, introT = 9, focus = null, focusK = 0, alarmT = 0;
 
@@ -394,6 +397,8 @@ function render(rdt = 1 / 60) {
     const rad = input.all ? Math.max(input.radius, 300) : input.radius;
     ren.sprite(wx, wy, rad, 2, pc[0], pc[1], pc[2], 0, input.mode, input.mode !== 0 ? 1 : 0.3);
     ren.sprite(wx, wy, 7, 3, pc[0], pc[1], pc[2], 0.55);
+    // la largeur du courant qu'on tracerait, visible dès que le clic gauche est tenu
+    if (input.mode > 0) ren.sprite(wx, wy, Math.max(16, Math.min(60, input.radius * 0.3)), 2, pc[0], pc[1], pc[2], 0, 0, 0.9);
   }
   // écran de résultat : la boîte se rejoue en accéléré derrière le panneau
   let lapse = null;

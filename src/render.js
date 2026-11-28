@@ -64,7 +64,7 @@ void main(){
   col += vec3(0.05,0.085,0.045) * min(sc.r, 1.4) * (0.55+0.45*n2) * 0.35;
 
   // --- courants tracés : des filets lumineux glissent dans le sens du trait ---
-  vec4 fl = texture(uFlow, uv);
+  vec4 fl = texture(uFlow, clamp(uv, 0.003, 0.997)*0.5);   // quadrant du joueur dans l'atlas des courants
   if(fl.z > 0.02){
     vec2 fd = normalize(fl.xy + vec2(1e-5, 0.0));
     float along = dot(w, fd), across = dot(w, vec2(-fd.y, fd.x));

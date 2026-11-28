@@ -4,8 +4,8 @@ import { program, tex, fbo, target, double, FULL_VS, bindTex } from './gl.js';
 export const SIM_W = 1720, SIM_H = 720;
 export const NUT_W = 430, NUT_H = 180;     // champ nourricier (÷4)
 export const LOW_W = 215, LOW_H = 90;      // densité lue par le CPU (÷8)
-export const MAX_SRC = 40, MAX_WILL = 8, MAX_LIGHT = 4, SPAWN_N = 256;
-export const FLOW_W = 860, FLOW_H = 360;     // courants tracés par le joueur (÷2)
+export const MAX_SRC = 40, MAX_WILL = 12, MAX_LIGHT = 4, SPAWN_N = 256;
+export const FLOW_W = 860, FLOW_H = 360;     // courants tracés (÷2) : un quadrant de l'atlas par espèce
 
 const AGENT_FS = `#version 300 es
 precision highp float;
@@ -14,7 +14,7 @@ uniform sampler2D uA, uB, uTrail, uNutr, uWall, uSpawn, uScent, uFlow;
 uniform vec2 uSim;
 uniform float uDt, uSpawnP, uTime, uCombat;
 uniform vec4 uSat;     // densité de saturation par espèce
-uniform vec3 uFlowP;   // obéissance, force, accélération des courants (espèce 0)
+uniform vec3 uFlowP[4];   // obéissance, force, accélération des courants, par espèce
 uniform uint uFrame;
 uniform vec4 uTraitA[4]; // vitesse, distance capteur, angle capteur, virage
 uniform vec4 uTraitB[4]; // attaque, robustesse, faim, répulsion des autres
@@ -75,12 +75,14 @@ void main(){
   float speed = ta.x * (0.85 + 0.3*B.w);
   bool steered = false;
 
-  // courants tracés par le joueur : la matière qui s'y trouve suit la direction dessinée
-  if(s == 0){
-    vec4 fl = textureLod(uFlow, p/uSim, 0.0);
-    if(fl.z > 0.04 && fract(B.w*3.713) < uFlowP.x){
-      speed *= 1.0 + (uFlowP.z-1.0)*min(1.0, fl.z*1.5);
-      if(rnd(seed) < min(1.0, fl.z*1.4)*uFlowP.y){
+  // courants tracés (par le joueur comme par les rivales) : la matière qui s'y trouve suit la direction dessinée
+  {
+    vec3 fp = uFlowP[s];
+    vec2 fuv = (clamp(p/uSim, 0.003, 0.997) + vec2(float(s & 1), float(s >> 1))) * 0.5;
+    vec4 fl = textureLod(uFlow, fuv, 0.0);
+    if(fl.z > 0.04 && fract(B.w*3.713) < fp.x){
+      speed *= 1.0 + (fp.z-1.0)*min(1.0, fl.z*1.5);
+      if(rnd(seed) < min(1.0, fl.z*1.4)*fp.y){
         float want = atan(fl.y, fl.x);
         float diff = mod(want - h + 3.14159265, 6.2831853) - 3.14159265;
         h += clamp(diff, -ta.w*1.6, ta.w*1.6);
@@ -322,7 +324,7 @@ export class Sim {
     this.nutr = double(gl, NUT_W, NUT_H, gl.RGBA16F, gl.RGBA, HF, LIN, 1);
     this.scent = target(gl, NUT_W, NUT_H, gl.RGBA16F, gl.RGBA, HF, LIN, 1);
     this.dens = target(gl, LOW_W, LOW_H, gl.RGBA32F, gl.RGBA, F, NEAR, 1);
-    this.flow = target(gl, FLOW_W, FLOW_H, gl.RGBA16F, gl.RGBA, HF, LIN, 1);
+    this.flow = target(gl, FLOW_W * 2, FLOW_H * 2, gl.RGBA16F, gl.RGBA, HF, LIN, 1);   // atlas 2x2 : espèce s dans le quadrant (s&1, s>>1)
     this.wall = tex(gl, SIM_W, SIM_H, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, LIN);
     this.spawnTex = tex(gl, SPAWN_N, 1, gl.RGBA32F, gl.RGBA, F, NEAR);
     this.spawnData = new Float32Array(SPAWN_N * 4);
@@ -415,20 +417,28 @@ export class Sim {
       this.nutr.swap();
     }
 
-    // courants : évaporation en place (mélange multiplicatif), puis nouveaux traits
+    // courants : évaporation en place (mélange multiplicatif), effacements par espèce, puis nouveaux traits
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.flow.f);
-    gl.viewport(0, 0, FLOW_W, FLOW_H);
+    gl.viewport(0, 0, FLOW_W * 2, FLOW_H * 2);
     pr = this.pFade;
     gl.useProgram(pr.p);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.SRC_COLOR);
     gl.uniform4f(pr.u.uK, 1, 1, P.flowDecay, 1);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.disable(gl.BLEND);
+    if (P.wipes.length) {
+      gl.enable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0);
+      for (const q of P.wipes) { gl.scissor((q & 1) * FLOW_W, (q >> 1) * FLOW_H, FLOW_W, FLOW_H); gl.clear(gl.COLOR_BUFFER_BIT); }
+      gl.disable(gl.SCISSOR_TEST);
+      P.wipes.length = 0;
+    }
     if (P.strokes.length) {
       pr = this.pStroke;
       gl.useProgram(pr.p);
       gl.uniform2f(pr.u.uSim, SIM_W, SIM_H);
       for (const k of P.strokes) {
+        const q = k[7] | 0;
+        gl.viewport((q & 1) * FLOW_W, (q >> 1) * FLOW_H, FLOW_W, FLOW_H);
         gl.uniform4f(pr.u.uSeg, k[0], k[1], k[2], k[3]);
         gl.uniform3f(pr.u.uPaint, k[4], k[5], k[6]);
         gl.drawArrays(gl.TRIANGLES, 0, 3);

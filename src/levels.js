@@ -140,7 +140,7 @@ export const LEVELS = [
   },
   {
     id: 'sel', tint: [0.85, 1.0, 1.2], name: 'Mer de sel', sub: 'Lichen ne bouge presque pas. Lichen ne meurt presque pas.',
-    brief: 'Le sel découpe la boîte en gués étroits. En face, Lichen : lent, épais, patient.\nE : la Toxine. Un nuage qui dissout tout ce qui n\'est pas toi.',
+    brief: 'Le sel découpe la boîte en gués étroits. En face, Lichen : lent, épais, patient. Il était là avant toi, et tient déjà trois nœuds.\nE : la Toxine. Un nuage qui dissout tout ce qui n\'est pas toi.',
     unlock: ['attract', 'repel', 'surge', 'toxin'],
     hints: [
       { at: 3, text: 'Passe par les gués entre les bancs de sel.' },
@@ -163,7 +163,7 @@ export const LEVELS = [
     },
     hearts: [{ x: 200, y: 360, s: 0 }, { x: 1520, y: 360, s: 3 }],
     nodes: [{ x: 380, y: 250 }, { x: 380, y: 520 }, { x: 560, y: 325 }, { x: 760, y: 110 }, { x: 760, y: 620 }, { x: 860, y: 250, v: 24000, r: 21 }, { x: 860, y: 480, v: 24000, r: 21 },
-      { x: 980, y: 110 }, { x: 980, y: 620 }, { x: 1155, y: 405 }, { x: 1340, y: 200 }, { x: 1340, y: 470 }],
+      { x: 980, y: 110 }, { x: 980, y: 620 }, { x: 1155, y: 405, o: 3 }, { x: 1340, y: 200, o: 3 }, { x: 1340, y: 470, o: 3 }],
     rivals: { 3: rival('lichen', { aggression: 0.45, power: 0.5, delay: 8, tempo: 2.0 }) },
   },
   {
