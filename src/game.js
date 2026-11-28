@@ -513,12 +513,18 @@ export class Game {
     this.updateAmoebas(dt);
     // front de vapeur (boîte finale) : il part après un délai et avance à vitesse constante
     const fr = this.level.front;
-    this.frontX = fr ? Math.max(-60, (this.time - fr.start) * fr.speed) : -1e9;
-    P.front[0] = this.frontX; P.front[1] = fr && this.time > fr.start - 4 ? fr.power : 0;
-    // exode : le cœur du joueur migre vers un kyste relié plus avancé que lui
+    const frStart = fr ? fr.start + 12 * Math.min(4, this.ease || 0) : 0;   // chaque défaite laisse un peu plus d'avance
+    this.frontX = fr ? Math.max(-60, (this.time - frStart) * fr.speed) : -1e9;
+    P.front[0] = this.frontX; P.front[1] = fr && this.time > frStart - 4 ? fr.power : 0;
+    // exode : le cœur du joueur migre vers le prochain kyste, s'il le tient relié assez longtemps
     if (fr && this.state === 'playing') {
       const heart = this.nodes.find(n => n.isHeart && n.home === 0);
-      if (heart) for (const n of this.nodes) if ((n.kyste || n.exit) && n.owner === 0 && n.connected && n.reserve > 0.9 && n.x > heart.x + 40 && (n.mature ?? 1) > 0.45) { this.moveHeart(heart, n); break; }
+      if (heart) {
+        const ahead = this.nodes.filter(n => (n.kyste || n.exit) && n.x > heart.x + 40).sort((a, b) => a.x - b.x);
+        const next = ahead[0];
+        for (const n of ahead) n.hold = (n === next && n.owner === 0 && n.connected) ? (n.hold || 0) + dt : Math.max(0, (n.hold || 0) - dt * 2);
+        if (next && next.hold >= (fr.settle ?? 18)) { next.hold = 0; this.moveHeart(heart, next); }
+      }
     }
     // yeux du joueur : ils éclairent le noir et dévoilent les courants ennemis
     let en = 0;

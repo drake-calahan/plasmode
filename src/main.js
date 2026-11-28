@@ -474,7 +474,7 @@ function render(rdt = 1 / 60) {
   for (const n of game.nodes) {
     const col = n.owner >= 0 ? game.pal(n.owner).mid : n.exit ? [0.75, 0.9, 1.0] : [0.30, 0.52, 0.28];
     if (n.exit) { ren.sprite(n.x, n.y, n.r * 3.4, 1, 0.8, 0.92, 1.0, 0, n.phase, 1, 0, 1); }
-    if (n.kyste && !n.isHeart) { ren.sprite(n.x, n.y, n.r * 2.9, 2, 1.0, 0.9, 0.6, 0, 1, 0.55); }
+    if ((n.kyste || n.exit) && !n.isHeart) { ren.sprite(n.x, n.y, n.r * 2.9, 2, 1.0, 0.9, 0.6, 0, 1, 0.55); if (n.hold > 0.2) ren.sprite(n.x, n.y, n.r * 3.3, 0, 1.0, 0.92, 0.6, Math.min(1, n.hold / ((level.front && level.front.settle) || 18)), n.phase, 1, 1, 1); }
     const cc = n.capBy >= 0 ? game.pal(n.capBy).mid : col;
     const k = n.prog > 0 ? 0.5 : 0;
     ren.sprite(n.x, n.y, n.r * (n.isHeart ? 2.4 : 2.1), n.isHeart ? 1 : 0, cc[0] * k + col[0] * (1 - k), cc[1] * k + col[1] * (1 - k), cc[2] * k + col[2] * (1 - k),

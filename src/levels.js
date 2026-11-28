@@ -352,20 +352,20 @@ export const LEVELS = [
   },
   {
     id: 'couvercle', tier: 0, act: 2, tint: [1.25, 1.0, 0.8], name: 'Le couvercle', sub: 'La vapeur ne s’arrêtera pas.', par: 240,
-    asides: [{ at: 74, text: 'La vapeur entre.' }, { when: g => g.nodes.some(n => n.isHeart && n.home === 0 && n.x > 400), text: 'Elle se déplace. Tout entière. Le cœur aussi.' }, { when: g => g.nodes.some(n => n.isHeart && n.home === 0 && n.x > 1200), text: 'Pourquoi va-t-elle vers le couvercle ?' }, { when: g => g.goalT > 6, text: 'Non. Non, non, non.' }],
+    asides: [{ at: 62, text: 'La vapeur entre.' }, { when: g => g.nodes.some(n => n.isHeart && n.home === 0 && n.x > 400), text: 'Elle se déplace. Tout entière. Le cœur aussi.' }, { when: g => g.nodes.some(n => n.isHeart && n.home === 0 && n.x > 1200), text: 'Pourquoi va-t-elle vers le couvercle ?' }, { when: g => g.goalT > 6, text: 'Non. Non, non, non.' }],
     day: 'Jour 17, le soir', note: 'Stérilisation du bac à vingt-deux heures. J’ai laissé le couvercle entrouvert pour la vapeur. Rien ne survit à ça. Rien.',
-    front: { start: 70, speed: 5.0, power: 3.2 },
-    events: { antibiotic: 26, amoeba: { at: 50, every: 80, max: 2 }, phage: { at: 120, every: 90, n: 1800, target: 'player', max: 2 } }, phage: { s: 3 }, amoebas: [{ x: 1020, y: 520 }],
-    brief: 'Le bac va être stérilisé. La vapeur entre par la gauche et ne s’arrêtera pas. À l’autre bout, le couvercle bâille : une fente, de l’air, dehors.\nIl n’y a plus de rivale. Il y a le sel, les lampes, les amibes, la fièvre, et ce mur blanc qui avance.\nTon cœur peut migrer : relie un kyste, ces nœuds cerclés, plus avancé que lui, et il s’y installe. Atteins la fente, tiens vingt-cinq secondes, et tu passes.',
+    front: { start: 60, speed: 5.5, power: 3.2, settle: 18 },
+    events: { antibiotic: 20, amoeba: { at: 60, every: 70, max: 2 }, phage: { at: 95, every: 80, n: 2000, target: 'player', max: 3 } }, phage: { s: 3 }, amoebas: [{ x: 1020, y: 520 }, { x: 1420, y: 360 }],
+    brief: 'Le bac va être stérilisé. La vapeur entre par la gauche et ne s’arrêtera pas. À l’autre bout, le couvercle bâille : une fente, de l’air, dehors.\nIl n’y a plus de rivale. Il y a le sel, les lampes, les amibes, la fièvre, et ce mur blanc qui avance.\nTon cœur peut migrer : tiens relié le prochain kyste, ces nœuds cerclés, le temps que l’anneau se referme, et il s’y installe. Fais-le entrer dans la fente, tiens vingt-cinq secondes, et tu passes.',
     unlock: ALL3,
     hints: [
       { at: 3, text: 'Avance vers la droite, de kyste en kyste. Ce qui reste derrière sera perdu.' },
-      { at: 66, text: 'La vapeur arrive. Ton cœur doit avoir migré avant qu’elle ne l’atteigne.' },
+      { at: 52, text: 'La vapeur arrive. Ton cœur doit avoir migré avant qu’elle ne l’atteigne.' },
     ],
-    goalText: 'Fuis la vapeur de kyste en kyste, relie la fente et tiens-la 25 secondes.',
-    goal(g, dt) { const n = g.nodes.find(k => k.exit); if (n && n.owner === 0 && n.connected) g.goalT += dt; else g.goalT = Math.max(0, g.goalT - dt * 0.5); return g.goalT >= 25; },
+    goalText: 'Fuis la vapeur de kyste en kyste, installe ton cœur dans la fente et tiens 25 secondes.',
+    goal(g, dt) { const n = g.nodes.find(k => k.exit); if (n && n.isHeart && n.home === 0) g.goalT += dt; return g.goalT >= 25; },
     fail(g) { const h = g.nodes.find(n => n.isHeart && n.home === 0); return !!h && h.x < g.frontX - 12; },
-    progress(g) { const h = g.nodes.find(n => n.isHeart && n.home === 0); const r = h ? Math.max(0, (h.x - g.frontX) / 5.0) : 0; return { k: g.goalT / 25, text: g.goalT > 0.5 ? 'La fente : ' + Math.ceil(25 - g.goalT) + ' s' : 'Vapeur sur le cœur dans ' + Math.floor(r / 60) + ':' + String(Math.floor(r % 60)).padStart(2, '0') }; },
+    progress(g) { const h = g.nodes.find(n => n.isHeart && n.home === 0); const r = h ? Math.max(0, (h.x - g.frontX) / 5.5) : 0; return { k: g.goalT / 25, text: g.goalT > 0.5 ? 'Tu passes : ' + Math.ceil(25 - g.goalT) + ' s' : 'Vapeur sur le cœur dans ' + Math.floor(r / 60) + ':' + String(Math.floor(r % 60)).padStart(2, '0') }; },
     walls(ctx) {
       dish(ctx, 22, 120); const r = rng(77);
       line(ctx, [[520, 0], [520, 250]], 36); line(ctx, [[520, 470], [520, 720]], 36);
