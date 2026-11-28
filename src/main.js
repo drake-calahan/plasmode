@@ -3,6 +3,7 @@ import { createGL } from './gl.js';
 import { Sim, SIM_W, SIM_H } from './sim.js';
 import { Renderer } from './render.js';
 import { Game, PALETTES, PHAGE_PALETTE, makeAI } from './game.js';
+import { KINDS } from './hosts.js';
 import { LEVELS, randomLevel, demoLevel, RIVALS } from './levels.js';
 import { MUTATIONS, playerTraits, playerPalette, draft } from './mutations.js';
 import { AudioEngine } from './audio.js';
@@ -62,14 +63,15 @@ let demoTimer = 0;
 
 const input = { x: innerWidth / 2, y: innerHeight / 2, l: false, r: false, shift: false, radius: 150, mode: 0, all: false };
 let auto = null, wx = SIM_W / 2, wy = SIM_H / 2, pen = null, penSpeed = 0, gesture = null, gestureFrom = null, hoverNode = null;
-const cam = { x: SIM_W / 2, y: SIM_H / 2, z: 1 };
+const cam = { x: SIM_W / 2, y: SIM_H / 2, z: 1, hz: 2.1, hk: 0 };
+const keys = new Set();
 
 canvas.addEventListener('mousemove', e => { input.x = e.clientX; input.y = e.clientY; });
 addEventListener('mousemove', e => { input.x = e.clientX; input.y = e.clientY; });
 canvas.addEventListener('mousedown', e => { audio.start(); if (e.button === 0) input.l = true; if (e.button === 2) input.r = true; });
 addEventListener('mousedown', () => audio.start(), { capture: true });
 addEventListener('mouseup', e => { if (e.button === 0) input.l = false; if (e.button === 2) input.r = false; });
-addEventListener('blur', () => { input.l = input.r = input.shift = false; if (mode === 'play' && !window.__noBlurPause) act('pause'); });
+addEventListener('blur', () => { input.l = input.r = input.shift = false; keys.clear(); if (mode === 'play' && !window.__noBlurPause) act('pause'); });
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('wheel', e => {
   e.preventDefault();
@@ -77,6 +79,7 @@ addEventListener('wheel', e => {
   if (e.ctrlKey || mode === 'watch') {
     // zoom autour du curseur : le point sous la souris reste sous la souris
     const dpr = canvas.width / innerWidth, before = ren.screenToWorld(e.clientX * dpr, e.clientY * dpr);
+    if (mode === 'play' && game.hosts.on && game.hosts.ctrl) { cam.hz = Math.max(1.2, Math.min(3.4, cam.hz * (e.deltaY > 0 ? 0.87 : 1.15))); return; }
     const nz = Math.max(1, Math.min(3.2 * ((level && level.world) || 1), cam.z * (e.deltaY > 0 ? 0.87 : 1.15)));
     const sc = ren.baseScale() * nz;
     cam.x = before[0] - (e.clientX * dpr - canvas.width / 2) / sc; cam.y = before[1] - (e.clientY * dpr - canvas.height / 2) / sc; cam.z = nz;
@@ -85,6 +88,8 @@ addEventListener('wheel', e => {
 addEventListener('keydown', e => {
   audio.start();
   if (e.key === 'Shift') input.shift = true;
+  keys.add(e.code);
+  if (e.code === 'Tab' || (mode === 'play' && e.code.startsWith('Arrow'))) e.preventDefault();
   if (e.repeat) return;
   if (e.code === 'Escape') { if (mode === 'watch') toTitle(); else if (mode === 'play') act('pause'); else if (mode === 'pause') act('resume'); else if (ui.current === 'options' || ui.current === 'help') act(optFrom); else if (['levels', 'brief', 'carnet', 'strains'].includes(ui.current)) act('title'); }
   if ((e.key || '').toLowerCase() === 'c' && (mode === 'play' || mode === 'watch' || mode === 'pause')) capture();
@@ -92,7 +97,12 @@ addEventListener('keydown', e => {
     const k = (e.key || '').toLowerCase();
     if (e.code === 'Space') { e.preventDefault(); game.useSurge(); }
     if (k === 'e') game.useToxin(wx, wy);
-    if (k === 'a' || k === 'q') game.useBud(wx, wy);
+    if ((k === 'a' || k === 'q') && !game.hosts.on) game.useBud(wx, wy);
+    // hôtes : Tab change de corps, F poste ou rappelle la meute
+    if (game.hosts.on) {
+      if (e.code === 'Tab') { if (!game.hosts.switchNext()) audio.play('deny'); }
+      if (e.code === 'KeyF' && game.hosts.had) game.hosts.toggleOrder();
+    }
     // organes : le curseur sur un de ses nœuds, puis 1, 2, 3 (ou X pour retirer)
     if (hoverNode) {
       const pick = e.code === 'Digit1' ? 'epine' : e.code === 'Digit2' ? 'sporange' : e.code === 'Digit3' ? 'ganglion' : e.code === 'Digit4' ? 'oeil' : (k === 'x' || e.code === 'Digit0') ? null : undefined;
@@ -102,7 +112,7 @@ addEventListener('keydown', e => {
     if (k === 'h') document.getElementById('hud').classList.toggle('on');
   }
 });
-addEventListener('keyup', e => { if (e.key === 'Shift') input.shift = false; });
+addEventListener('keyup', e => { if (e.key === 'Shift') input.shift = false; keys.delete(e.code); });
 
 // capture d'écran (touche C) : l'image du jeu, sans l'interface, enregistrée dans captures/
 let capturing = false;
@@ -120,7 +130,7 @@ function capture() {
 game.on((type, d) => {
   if (type === 'load') {
     const t = d.level.tint || [1, 1, 1]; tintTo = t;
-    ren.dark = !!d.level.dark; ren.floor = d.level.floor ? 1 : 0;
+    ren.dark = !!d.level.dark; ren.floor = d.level.floor === 'soil' ? 2 : d.level.floor ? 1 : 0;
     // couleurs : l'emplacement du phage prend sa teinte violette, les autres retrouvent la leur
     for (let k = 0; k < 4; k++) { const pal = game.pal(k); ren.deep.set(pal.deep, k * 3); ren.mid.set(pal.mid, k * 3); ren.hot.set(pal.hot, k * 3); ren.fedFloor[k] = game.species[k].phage ? 1 : 0; }
   }
@@ -157,7 +167,7 @@ game.on((type, d) => {
     shake = Math.max(shake, 16); flash = 1; slow = 1.3; audio.play(d.species === 0 ? 'dead' : 'eliminated');
     if (d.species !== 0 && d.by === 0 && level.act !== 2) { asideQueue.unshift({ at: 0, text: ['', 'La bleue ne répond plus.', 'La rouge ne répond plus.', 'La verte ne répond plus. La verte.'][d.species] || 'Elle ne répond plus.' }); asideGap = 2.5; }
     if (d.species !== 0) ui.banner(game.nameOf(d.species) + ' s’éteint', col(d.species));
-  } else if (type === 'surge') { if (d.s === 0 && !demo) { audio.play('surge'); flash = Math.max(flash, 0.5); zoomPulse = 1; } }
+  } else if (type === 'surge') { if (d.s === 0 && !demo) { audio.play('surge'); flash = Math.max(flash, 0.5); zoomPulse = 1; game.hosts.sprint = 1.8; } }
   else if (type === 'toxin') { if (!demo) audio.play('toxin'); waves.push({ x: d.x, y: d.y, r: d.r * 1.3, c: d.s === 0 ? [0.9, 1.0, 0.3] : d.s > 3 ? [1.0, 0.25, 0.3] : game.pal(d.s).mid, age: 0, dur: 0.8 }); if (d.s !== 0 && d.s < 4 && !demo && !hintShown.has('rtox')) { hintShown.add('rtox'); ui.hint(game.nameOf(d.s) + ' crache sa toxine sur ce qu’il défend. Recule, puis reviens.', 5000); } }
   else if (type === 'falter') {
     if (!demo && level.rivals && level.rivals[d.species]) { ui.banner(game.nameOf(d.species) + ' chancelle', col(d.species)); audio.play('cut'); if (!hintShown.has('falter')) { hintShown.add('falter'); ui.hint('Une colonie écrasée trop longtemps finit par s’effondrer. Tiens-la sous ta masse.', 6000); } }
@@ -217,6 +227,36 @@ game.on((type, d) => {
     waves.push({ x: d.x, y: d.y, r: 200, c: [0.6, 1.0, 0.9], age: 0, dur: 1.4 }); waves.push({ x: d.x, y: d.y, r: 90, c: [1.0, 1.0, 0.9], age: 0, dur: 0.7 });
     if (!demo) { audio.play('eliminated'); shake = Math.max(shake, 8); const [sx, sy] = ren.worldToScreen(d.x, d.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k - 50, 'Amibe éclatée', '#8ff0e0'); }
   }
+  else if (type === 'infect') {
+    waves.push({ x: d.host.x, y: d.host.y, r: d.host.kind === 'queen' ? 420 : 150, c: game.pal(0).hot, age: 0, dur: d.host.kind === 'queen' ? 2.2 : 1.1 });
+    if (!demo) {
+      const kd = KINDS[d.host.kind];
+      audio.play(d.first || d.host.kind === 'queen' ? 'eliminated' : 'capture'); flash = Math.max(flash, d.first ? 1 : 0.35); shake = Math.max(shake, d.host.kind === 'queen' ? 14 : 4);
+      ui.toast(...at(d.host), d.host.kind === 'queen' ? 'La reine est à toi' : d.host.kind === 'soldier' ? 'Soldat contaminé' : kd.name + ' contaminée', col(0));
+      if (d.first) { ui.banner('Premier hôte', col(0)); slow = 1.2; ui.hint('Elle est à toi. Z Q S D ou les flèches : tu marches. Ton cœur est en elle : la matière naît là où tu vas.', 11000); asideQueue.unshift({ at: 0, text: 'Une fourmi marche de travers.' }); asideGap = 3; }
+      else if (d.host.kind === 'queen') ui.banner('La reine', col(0));
+      else if (!hintShown.has('pack')) { hintShown.add('pack'); ui.hint('Un deuxième corps. Tab : passer de l’un à l’autre. F : la meute te suit, ou reste postée là où elle est. Un corps posté garde le réseau en vie autour de lui.', 12000); }
+    }
+  } else if (type === 'hostTake') {
+    if (!d.prev) input.radius = Math.min(input.radius, 170);
+    waves.push({ x: d.host.x, y: d.host.y, r: 90, c: game.pal(0).hot, age: 0, dur: 0.6 });
+    if (!demo && d.prev) audio.play('reconnect');
+  } else if (type === 'hostOrder') {
+    if (!demo) { audio.play('click'); ui.banner(d.order === 'hold' ? 'Postées' : 'En meute', col(0)); }
+  } else if (type === 'bite') {
+    if (!demo && d.heart) { audio.play('alarm'); shake = Math.max(shake, 7); if (!hintShown.has('heartBit')) { hintShown.add('heartBit'); ui.hint('Un soldat déchire ton cœur à terre. Engloutis un corps, vite, ou noie le soldat.', 8000); } }
+    else if (!demo) { if (d.host.state === 'mine') { audio.play('cut'); if (d.host === game.hosts.ctrl) { shake = Math.max(shake, 5); if (!hintShown.has('bitten')) { hintShown.add('bitten'); ui.hint('Un soldat te mord. Fuis, ou noie-le sous ta matière : englué assez longtemps, il devient tien. Ta meute mord aussi.', 9000); } } } else if (Math.random() < 0.4) audio.play('click'); }
+  } else if (type === 'alarm') {
+    if (!demo) { audio.play('alarm'); const [sx, sy] = ren.worldToScreen(d.by.x, d.by.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k - 40, 'Alerte', '#ff8a5a'); }
+  } else if (type === 'hostKill') {
+    waves.push({ x: d.host.x, y: d.host.y, r: 110, c: [1.0, 0.5, 0.2], age: 0, dur: 0.9 });
+    if (!demo) { audio.play('sever'); ui.toast(...at(d.host), 'Soldat abattu', col(0)); }
+  } else if (type === 'hostDead') {
+    waves.push({ x: d.host.x, y: d.host.y, r: 160, c: [1.0, 0.25, 0.2], age: 0, dur: 1.1 });
+    if (!demo) { audio.play('lost'); shake = Math.max(shake, d.ctrl ? 12 : 4); ui.toast(...at(d.host), d.ctrl ? 'Ton hôte est mort' : 'Corps perdu', '#ff6a7a'); if (d.ctrl) ui.hint(game.hosts.bodies().length ? 'Le cœur a sauté dans le corps le plus proche.' : 'Ton hôte est mort. Le cœur gît là où il est tombé : engloutis un autre corps avant qu’un soldat ne le trouve.', 8000); }
+  } else if (type === 'lay') {
+    if (!demo && d.mine) { audio.play('bud'); ui.toast(...at(d.host), 'Elle pond pour toi', col(0)); }
+  }
   else if (type === 'deny') { audio.play('deny'); if (d.why === 'bud') ui.hint('Le bourgeon se pose sur ta propre matière.', 3500); }
   else if (type === 'bud') { audio.play('bud'); waves.push({ x: d.x, y: d.y, r: 80, c: game.pal(0).hot, age: 0, dur: 0.8 }); }
   else if (type === 'won' && !demo) {
@@ -229,7 +269,7 @@ game.on((type, d) => {
       waves.push({ x: n.x, y: n.y, r: 240, c: game.pal(0).mid, age: -dl - 0.15, dur: 1.9 });
     }
   }
-  else if (type === 'lost' && !demo) { mode = 'ending'; endTimer = 3.4; endWin = false; lostWhy = d.why || 'heart'; document.body.classList.remove('playing'); if (lostWhy === 'fail') { flash = 2.5; shake = 22; audio.play('dead'); ui.banner('Stérilisation', '#ffffff'); } }
+  else if (type === 'lost' && !demo) { mode = 'ending'; endTimer = 3.4; endWin = false; lostWhy = d.why || 'heart'; document.body.classList.remove('playing'); if (lostWhy === 'fail') { flash = 2.5; shake = 22; audio.play('dead'); ui.banner('Stérilisation', '#ffffff'); } if (lostWhy === 'host') { flash = 1; shake = 14; audio.play('dead'); ui.banner('Cœur déchiré', '#ff6a7a'); } }
 });
 
 // ---- culture sans fin : une suite de boîtes tirées au hasard, de plus en plus dures, avec son propre génome ----
@@ -261,11 +301,11 @@ function begin(lv, idx) {
   game.load(lv, lv.run ? { ...playerTraits(save.run.picks), ...STRAINS[save.run.strain].traits } : playerTraits(save.picks));
   hintQueue = (lv.hints || []).slice(); hintShown = new Set(); asideQueue = (lv.asides || []).slice(); asideGap = 6;
   waves.length = 0; shake = 0; flash = 0;
-  input.radius = 150 * (lv.world || 1); input.l = input.r = false;
+  input.radius = lv.host && game.hosts.ctrl ? 170 : 150 * (lv.world || 1); input.l = input.r = false;
   ui.hide(); ui.hudOn(lv, idx, game.unlock);
   document.body.classList.add('playing');
   audio.setKey(idx < 0 ? Math.floor(Math.random() * 10) : idx);
-  cam.z = 1; cam.x = SIM_W / 2; cam.y = SIM_H / 2; idleT = 0;
+  cam.z = 1; cam.x = SIM_W / 2; cam.y = SIM_H / 2; cam.hk = 0; cam.hz = 2.1; idleT = 0; hostAuto = null; keys.clear();
   mode = 'play'; ren.fade = 0; introT = 0; focus = null; alarmT = 0;
   audio.play('start');
 }
@@ -372,6 +412,19 @@ function update() {
     pen = null; gesture = null; gestureFrom = null; penSpeed *= 0.8;
   }
   if (input.mode < 0) game.stroke(wx, wy, wx + 0.01, wy, input.radius * 0.8, true);
+  {
+    const mv = game.hosts.move; mv[0] = 0; mv[1] = 0;
+    if (playing && game.hosts.on) {
+      if (hostAuto) { const v = typeof hostAuto === 'function' ? hostAuto() : hostAuto; mv[0] = v[0]; mv[1] = v[1]; }
+      else {
+        if (keys.has('KeyW') || keys.has('ArrowUp')) mv[1] -= 1;
+        if (keys.has('KeyS') || keys.has('ArrowDown')) mv[1] += 1;
+        if (keys.has('KeyA') || keys.has('ArrowLeft')) mv[0] -= 1;
+        if (keys.has('KeyD') || keys.has('ArrowRight')) mv[0] += 1;
+      }
+      if ((mv[0] || mv[1]) && game.hosts.ctrl && !hintShown.has('hostMoved')) hintShown.add('hostMoved');
+    }
+  }
   game.step(1 / 60);
 
   if (playing) {
@@ -441,7 +494,7 @@ function frame(now) {
   render(rdt);
   requestAnimationFrame(frame);
 }
-let callK = 0, tintTo = [1, 1, 1], lapseT = 0, idleT = 0;
+let callK = 0, tintTo = [1, 1, 1], lapseT = 0, idleT = 0, hostAuto = null;
 let perfChecked = false, perfN = 0, perfSum = 0;
 let demoEnd = 0, devView = null, introT = 9, focus = null, focusK = 0, alarmT = 0;
 
@@ -453,6 +506,19 @@ function render(rdt = 1 / 60) {
   const breathe = 1 + 0.004 * Math.sin(time * 0.5) + 0.012 * zoomPulse;
   const demo0 = level && level.demo;
   const menuZoom = demo0 && mode !== 'watch' ? 1.06 : 1;
+  // hôte piloté : la caméra descend sur lui et le suit, un peu en avant de sa marche
+  const hc = level && game.hosts.on && (mode === 'play' || mode === 'pause' || mode === 'ending') ? game.hosts.ctrl : null;
+  cam.hk += ((hc ? 1 : 0) - cam.hk) * Math.min(1, rdt * (hc ? 1.3 : 2.5));
+  if (hc) {
+    const mv = game.hosts.move, la = 90 / cam.hz;
+    const tx = hc.x + mv[0] * la, ty = hc.y + mv[1] * la, e = cam.hk * cam.hk * (3 - 2 * cam.hk);
+    cam.z += (1 + (cam.hz - 1) * e - cam.z) * Math.min(1, rdt * 4);
+    const fl = Math.min(1, rdt * (2.2 + 4 * e));
+    cam.x += (tx - cam.x) * fl; cam.y += (ty - cam.y) * fl;
+    const hw = canvas.width / (2 * base * cam.z), hh = canvas.height / (2 * base * cam.z);
+    cam.x = Math.max(Math.min(hw, SIM_W / 2), Math.min(Math.max(SIM_W - hw, SIM_W / 2), cam.x));
+    cam.y = Math.max(Math.min(hh, SIM_H / 2), Math.min(Math.max(SIM_H - hh, SIM_H / 2), cam.y));
+  } else
   // caméra libre (Ctrl + molette) : glisse quand la souris touche un bord, reste dans la boîte
   if (cam.z > 1.001 && (mode === 'play' || mode === 'watch')) {
     const ex = input.x / innerWidth, ey = input.y / innerHeight, sp = 520 / cam.z * rdt;
@@ -506,6 +572,7 @@ function render(rdt = 1 / 60) {
     if ((n.kyste || n.exit) && !n.isHeart) { ren.sprite(n.x, n.y, n.r * 2.9, 2, 1.0, 0.9, 0.6, 0, 1, 0.55); if (n.hold > 0.2) ren.sprite(n.x, n.y, n.r * 3.3, 0, 1.0, 0.92, 0.6, Math.min(1, n.hold / ((level.front && level.front.settle) || 18)), n.phase, 1, 1, 1); }
     const cc = n.capBy >= 0 ? game.pal(n.capBy).mid : col;
     const k = n.prog > 0 ? 0.5 : 0;
+    if (n.isHeart && n.home === 0 && game.hosts.on && game.hosts.ctrl) continue;   // le cœur est dans l'hôte
     ren.sprite(n.x, n.y, n.r * (n.isHeart ? 2.4 : 2.1), n.isHeart ? 1 : 0, cc[0] * k + col[0] * (1 - k), cc[1] * k + col[1] * (1 - k), cc[2] * k + col[2] * (1 - k),
       n.prog, n.phase, n.owner < 0 || n.connected ? 1 : 0, n.owner >= 0 ? 1 : 0, n.v / 16000);
     // kyste de début de boîte autour des cœurs
@@ -528,6 +595,22 @@ function render(rdt = 1 / 60) {
     } else if (n.organ === 'sporange') ren.sprite(n.x, n.y, 44, 8, oc[0], oc[1], oc[2], gk, n.phase, Math.max(0, 1 - n.cdS / 13));
     else if (n.organ === 'oeil') { ren.sprite(n.x, n.y, 44, 11, oc[0], oc[1], oc[2], gk, n.phase, 0); if (gk >= 1 && n.owner === 0) ren.sprite(n.x, n.y, 440, 2, oc[0], oc[1], oc[2], 0, 0, 0.1); }
     else ren.sprite(n.x, n.y, 44, 9, oc[0], oc[1], oc[2], gk, n.phase, n.memo ? 1 : 0);
+  }
+  // hôtes : fourmis libres (ambre), contaminées (la couleur de la souche), l'anneau du corps piloté
+  ren.hostN = 0;
+  if (game.hosts.on) {
+    const pm = game.pal(0).mid, ph = game.pal(0).hot, H = game.hosts;
+    for (const c of H.list) {
+      if (ren.hostN < 16) { const b = ren.hostN++ * 3; ren.hosts[b] = c.x; ren.hosts[b + 1] = c.y; ren.hosts[b + 2] = c.r * (c.kind === 'queen' ? 1.25 : 1.5); }
+      const K = KINDS[c.kind], mine = c.state === 'mine', wild = c.kind === 'soldier' ? [1.0, 0.36, 0.16] : c.kind === 'queen' ? [1.0, 0.62, 0.30] : [0.95, 0.60, 0.26];
+      const k = mine ? 1 : c.inf, jx = c.hurt > 0 ? (Math.random() - 0.5) * 3 * c.hurt : 0, jy = c.hurt > 0 ? (Math.random() - 0.5) * 3 * c.hurt : 0;
+      ren.sprite(c.x + jx, c.y + jy, c.r * 2.15, 12, wild[0] + (pm[0] - wild[0]) * k, wild[1] + (pm[1] - wild[1]) * k, wild[2] + (pm[2] - wild[2]) * k,
+        Math.max(0, Math.min(1, c.hp / K.hp)) * (1 - 0.5 * c.hurt), c.a, c.leg, mine ? 1 : c.inf, c.kind === 'soldier' ? 1 : c.kind === 'queen' ? 2 : 0);
+      if (!mine && c.kind === 'soldier' && H.ctrl) { const dd = Math.hypot(H.ctrl.x - c.x, H.ctrl.y - c.y); if (dd < 760) { const al = H.alarm > 0 ? 1 : 0, k2 = Math.min(1, (760 - dd) / 300); ren.sprite(c.x, c.y, al ? 60 : 340, 2, 1.0, al ? 0.2 : 0.42, al ? 0.15 : 0.18, 0, al ? -1 : 0, (al ? 0.9 : 0.16) * k2); } }
+      if (!mine && c.inf > 0.02) ren.sprite(c.x, c.y, c.r * 2.6, 0, pm[0], pm[1], pm[2], c.inf, c.id * 6, 1, 1, 0.2);   // arc de contamination
+      if (c === H.ctrl) { ren.sprite(c.x, c.y, c.r * 2.4, 2, ph[0], ph[1], ph[2], 0, 1, 0.75); ren.sprite(c.x, c.y, c.r * 4.2, 1, pm[0], pm[1], pm[2], 0, c.id * 6, 1, 1, 1); }
+      else if (mine && c.hold) ren.sprite(c.x, c.y, c.r * 2.0, 2, ph[0], ph[1], ph[2], 0, 0, 0.3);
+    }
   }
   // amibes
   for (const a of game.amoebas) ren.sprite(a.x, a.y, a.r * 1.35, 6, 0.45, 0.95, 0.85, Math.min(1, a.indig / 6), a.phase, 0);
@@ -602,6 +685,8 @@ window.__g = {
   view(x, y, z) { devView = x === undefined ? null : [x, y, z]; },
   size(w, h) { forced = w ? [w, h] : null; fit(); },
   auto(a) { auto = a; },
+  hostAuto(v) { hostAuto = v || null; },
+  hostGo(x, y) { hostAuto = () => { const H = game.hosts; return H.ctrl && Math.hypot(x - H.ctrl.x, y - H.ctrl.y) > 12 ? H.steer(H.ctrl, H.fieldTo(x, y), x, y) : [0, 0]; }; },
   skipIntro() { introT = 9; },
   cam,
   start(i, picks) { window.__noBlurPause = true; if (picks) save.picks = picks; begin(typeof i === 'number' ? LEVELS[i] : i, typeof i === 'number' ? i : -1); },

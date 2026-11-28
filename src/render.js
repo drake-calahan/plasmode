@@ -7,6 +7,7 @@ float hash21(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); r
 float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
   return mix(mix(hash21(i),hash21(i+vec2(1,0)),f.x), mix(hash21(i+vec2(0,1)),hash21(i+vec2(1,1)),f.x), f.y); }
 float fbm(vec2 p){ float a=0.5, s=0.0; for(int i=0;i<5;i++){ s+=a*vnoise(p); p=p*2.03+vec2(17.1,9.2); a*=0.5; } return s; }
+float sdSeg(vec2 p, vec2 a, vec2 b){ vec2 pa=p-a, ba=b-a; return length(pa - ba*clamp(dot(pa,ba)/dot(ba,ba), 0.0, 1.0)); }
 `;
 
 const COMPOSE_FS = `#version 300 es
@@ -14,7 +15,7 @@ precision highp float;
 precision highp sampler2D;
 in vec2 vUv;
 uniform sampler2D uTrail, uFx, uNutr, uWall, uScent, uFlow, uZone;
-uniform float uFloor;     // 0 : gélose d'une boîte ; 1 : sol carrelé du laboratoire
+uniform float uFloor;     // 0 : gélose d'une boîte ; 1 : sol carrelé du laboratoire ; 2 : terre des galeries
 uniform vec2 uSim, uRes, uTexel;
 uniform vec4 uView;      // centre x,y (px sim), échelle (px écran par px sim), -
 uniform float uTime;
@@ -27,6 +28,8 @@ uniform float uFlash;
 uniform vec4 uCall;      // appel du joueur : x, y, rayon, force signée
 uniform vec3 uTint;      // teinte de la gélose, propre à chaque boîte
 uniform vec4 uMan[2];     // les hommes : x, y, angle, présence (0/1)
+uniform vec3 uHosts[16];  // hôtes : x, y, rayon de l'ombre
+uniform int uHostN;
 uniform vec2 uManWalk;    // phase de marche de chacun
 uniform vec2 uFront;      // front de vapeur : abscisse, intensité
 uniform vec3 uEye[6];     // yeux du joueur : x, y, portée
@@ -53,7 +56,24 @@ void main(){
   float caust = pow(abs(sin(n1*9.0 + uTime*0.12)*sin(n2*7.0 - uTime*0.09)), 3.0);
   vec3 col = vec3(0.012,0.021,0.030) + vec3(0.016,0.034,0.042)*n1 + vec3(0.010,0.026,0.030)*caust;
   col += vec3(0.02,0.012,0.03)*smoothstep(0.55,0.9,n2);
-  if(uFloor > 0.5){
+  if(uFloor > 1.5){
+    // terre battue des galeries : grain, cailloux semés au hasard, radicelles, quelques paillettes
+    float g1 = fbm(w*0.035), g2 = fbm(w*0.19 + 31.0);
+    vec3 soil = vec3(0.046,0.030,0.018)*(0.45+1.0*g1) + vec3(0.022,0.014,0.007)*g2;
+    for(int li=0; li<2; li++){
+      float sc = li==0 ? 47.0 : 23.0;
+      vec2 pg = (li==0 ? w : vec2(w.x*0.8+w.y*0.6, -w.x*0.6+w.y*0.8))/sc + float(li)*17.3;
+      vec2 pi2 = floor(pg); float hh2 = hash21(pi2);
+      vec2 pj = vec2(hash21(pi2+3.1), hash21(pi2+7.7))*0.76+0.12;
+      float rad = 0.05 + 0.14*hash21(pi2+11.0);
+      float peb = step(0.86, hh2)*smoothstep(rad, rad*0.4, length(fract(pg)-pj));
+      soil += vec3(0.046,0.038,0.028)*peb*(li==0 ? 1.0 : 0.6);
+      soil += vec3(0.34,0.27,0.14)*step(0.975, hh2)*smoothstep(0.045, 0.0, length(fract(pg)-pj));
+    }
+    float root = smoothstep(0.03, 0.0, abs(fbm(w*0.011+9.0)-0.5));
+    soil += vec3(0.055,0.043,0.024)*root*0.6;
+    col = soil;
+  } else if(uFloor > 0.5){
     // carrelage : grandes dalles, joints sombres, usure, reflets des néons
     vec2 tg = w/86.0; vec2 tf = fract(tg), ti = floor(tg);
     float joint = smoothstep(0.0, 0.035, min(min(tf.x, 1.0-tf.x), min(tf.y, 1.0-tf.y)));
@@ -198,6 +218,16 @@ void main(){
       float rim = smoothstep(0.42,0.5,wl.r)*smoothstep(0.75,0.5,wl.r);
       rock += vec3(0.20,0.34,0.42)*rim*(0.55+0.45*sin(atan(gy,gx)*3.0+uTime*0.2));
       rock += vec3(0.05,0.08,0.10)*smoothstep(0.995,0.6,wl.r)*0.6;
+    } else if(uFloor > 1.5){
+      // terre en coupe : strates, racines, bord chaud qui s'effrite
+      float st = fbm(vec2(w.x*0.005, w.y*0.028)+5.0);
+      rock = vec3(0.011,0.007,0.005) + vec3(0.024,0.015,0.008)*st + vec3(0.010,0.007,0.004)*vnoise(w*0.4);
+      float rt = smoothstep(0.018, 0.0, abs(fbm(w*0.007+21.0)-0.5));
+      rock += vec3(0.034,0.025,0.013)*rt;
+      float rim = clamp(dot(wn, L), 0.0, 1.0) * edgeK;
+      rock += vec3(0.34,0.22,0.10)*rim*0.75 + vec3(0.10,0.062,0.028)*edgeK*(0.5+0.5*vnoise(w*0.25));
+      vec4 near3 = texture(uTrail, uv - wn.xy*px*7.0);
+      for(int s=0;s<4;s++) rock += uMid[s]*(1.0-exp(-near3[s]*0.8))*0.24*edgeK;
     } else {
       float rn = fbm(w*0.035);
       float fac = floor(rn*6.0)/6.0;
@@ -251,6 +281,9 @@ void main(){
     float bottle = smoothstep(11.0, 8.0, length(lp - vec2(86.0 + sway, 30.0)));
     col = mix(col, vec3(0.35,0.75,0.70), bottle);
   }
+
+  // --- ombres des hôtes : la matière s'efface sous leurs pattes, ils se lisent même sur le réseau le plus vif ---
+  for(int hi=0; hi<16; hi++){ if(hi >= uHostN) break; vec3 hs = uHosts[hi]; float hd = length(w - hs.xy - vec2(2.0, 3.0))/hs.z; col *= 1.0 - 0.78*smoothstep(1.3, 0.4, hd); }
 
   // --- la vapeur : un mur blanc qui avance, bouillonnant, bordé d'un liseré brûlant ---
   if(uFront.y > 0.0){
@@ -433,6 +466,73 @@ void main(){
     col += c*smoothstep(0.06, 0.0, abs(lid-0.42))*0.9*(0.4+0.6*prog);
     col += c*exp(-dot(vP,vP)*(26.0+10.0*sin(uTime*1.6+vC.x)))*1.2*prog;
     col += c*ring(r, 0.2+0.02*sin(uTime*1.6+vC.x), 0.02)*0.7*prog;
+  } else if(kind==12){
+    // hôte : une fourmi vue de dessus. vC.x = cap, vC.y = phase des pattes, vC.z = contamination 0..1,
+    // vC.w = type (0 ouvrière, 1 soldat, 2 reine) ; prog = vie 0..1
+    float ca = cos(vC.x), sa = sin(vC.x);
+    vec2 p = vec2(ca*vP.x + sa*vP.y, -sa*vP.x + ca*vP.y);   // repère du corps : +x vers la tête
+    vec2 q = vec2(p.x, abs(p.y));
+    float inf = vC.z, sold = step(0.5, vC.w)*step(vC.w, 1.5), queen = step(1.5, vC.w);
+    float breath = 1.0 + 0.04*sin(uTime*(queen>0.5?1.4:3.0) + vC.y);
+    // abdomen (gastre annelé), pétiole, thorax, tête
+    vec2 abC = vec2(mix(-0.45, -0.20, queen), 0.0), abR = mix(vec2(0.29, 0.185), vec2(0.66, 0.40), queen)*breath;
+    float ax = (p.x - abC.x)/abR.x;
+    float scal = 1.0 + mix(0.035, 0.05, queen)*cos(ax*mix(9.0, 13.0, queen) + 1.2);
+    float dAb = (length((p-abC)/(abR*vec2(1.0, scal))) - 1.0)*abR.y;
+    float dPe = length(p - vec2(mix(-0.135, 0.485, queen), 0.0)) - mix(0.05, 0.04, queen);
+    vec2 thC = vec2(mix(0.07, 0.60, queen), 0.0), thR = mix(vec2(0.205, 0.118), vec2(0.12, 0.09), queen);
+    float dTh = (length((p-thC)/thR) - 1.0)*thR.y;
+    vec2 hdC = vec2(mix(mix(0.43, 0.46, sold), 0.80, queen), 0.0), hdR = mix(mix(vec2(0.15, 0.14), vec2(0.215, 0.21), sold), vec2(0.09, 0.085), queen);
+    float dHd = (length((p-hdC)/hdR) - 1.0)*hdR.y;
+    float d = min(min(dAb, dPe), min(dTh, dHd));
+    float fill = smoothstep(0.012, -0.02, d), rim = smoothstep(0.03, 0.0, abs(d));
+    float depth = clamp(-d*7.0, 0.0, 1.0);                       // 0 au bord, 1 au cœur de la chitine
+    // anneaux du gastre, reflet le long du dos
+    float segs = fill*step(dAb, 0.0)*pow(0.5+0.5*cos(ax*mix(9.0, 13.0, queen) + 1.2 + 3.1416), 8.0);
+    float gloss = fill*exp(-p.y*p.y*mix(520.0, 90.0, queen))*smoothstep(-0.02, -0.08, d);
+    // pattes : trois paires, démarche en trépied, fémur plus épais que le tibia
+    float legs = 0.0;
+    if(queen < 0.5){
+      for(int i=0;i<3;i++){
+        float fi = float(i);
+        float side = sign(p.y) * (mod(fi, 2.0) < 0.5 ? 1.0 : -1.0);
+        float sw = 0.085*sin(vC.y + side*1.5708);
+        vec2 hip = vec2(0.18 - fi*0.11, 0.075);
+        vec2 knee = vec2(0.31 - fi*0.27 + sw*0.3, 0.32 + 0.03*fi);
+        vec2 foot = vec2(0.52 - fi*0.52 + sw, 0.60 + 0.05*(1.0-abs(fi-1.0)));
+        legs = max(legs, smoothstep(0.030, 0.008, sdSeg(q, hip, knee)));
+        legs = max(legs, smoothstep(0.019, 0.004, sdSeg(q, knee, foot))*0.85);
+      }
+    } else {
+      for(int i=0;i<3;i++){ float fi=float(i); vec2 hip = vec2(0.64 - fi*0.05, 0.06), foot = vec2(0.76 - fi*0.17, 0.25 + 0.02*sin(uTime*2.0+fi)); legs = max(legs, smoothstep(0.018, 0.004, sdSeg(q, hip, foot))); }
+    }
+    // antennes coudées, mandibules du soldat
+    float wig = 0.045*sin(uTime*5.0 + vC.y*0.7);
+    vec2 a0 = hdC + vec2(hdR.x*0.72, hdR.y*0.5), a1 = a0 + vec2(0.12, 0.14)*mix(1.0, 0.5, queen), a2 = a1 + vec2(0.18, -0.02 + wig)*mix(1.0, 0.5, queen);
+    float ant = max(smoothstep(0.020, 0.005, sdSeg(q, a0, a1)), smoothstep(0.013, 0.003, sdSeg(q, a1, a2)));
+    float mop = 0.03*sin(uTime*7.0+vC.y);
+    float mand = sold*smoothstep(0.034, 0.008, sdSeg(q, hdC + vec2(hdR.x*0.85, 0.105), hdC + vec2(hdR.x*0.85 + 0.18, 0.03 + mop)));
+    float eyes = fill*exp(-dot(q-hdC-vec2(hdR.x*0.25, hdR.y*0.62), q-hdC-vec2(hdR.x*0.25, hdR.y*0.62))*900.0);
+    col += c*(fill*(0.10 + 0.22*depth) + rim*0.80 + segs*0.30 + legs*0.55 + ant*0.5 + mand*1.1);
+    col += (c*0.6+vec3(0.4))*(gloss*0.16 + eyes*0.9);
+    // la reine : des œufs qui glissent sous la peau du gastre
+    if(queen > 0.5){
+      vec2 eg = vec2(ax*5.0 + uTime*0.12, p.y/abR.y*3.0); vec2 ei = floor(eg), ef = fract(eg)-0.5;
+      float egg = step(0.45, hash21(ei+4.0))*smoothstep(0.34, 0.16, length(ef*vec2(0.8,1.0)))*step(dAb, -0.04);
+      col += (c*0.7+vec3(0.3))*egg*0.22*(0.7+0.3*sin(uTime*1.4+hash21(ei)*20.0));
+    }
+    // la contamination : des veines qui battent sous la chitine, puis la tige et sa capsule
+    if(inf > 0.01){
+      float veins = smoothstep(0.50, 0.60, fbm(p*9.0 + vec2(0.0, uTime*0.3)));
+      col += c*fill*veins*inf*(0.55 + 0.45*sin(uTime*4.0 + vC.y));
+      vec2 s0 = hdC - vec2(hdR.x*0.5, 0.0), s1 = s0 + vec2(-0.16, -0.31 - 0.04*sin(uTime*1.7+vC.y))*inf*mix(1.0, 1.6, queen);
+      float stalk = smoothstep(0.022, 0.004, sdSeg(p, s0, s1));
+      float bulb = exp(-dot(p-s1, p-s1)*240.0);
+      col += c*stalk*0.8*inf + (c*1.5 + vec3(0.7))*bulb*inf*(0.7 + 0.3*sin(uTime*3.0+vC.y));
+      col += c*exp(-r*r*5.0)*0.08*inf;
+    }
+    // blessé : la silhouette vire au rouge
+    col = mix(col, vec3(1.0, 0.16, 0.12)*dot(col, vec3(0.5)), clamp((1.0-prog)*0.85, 0.0, 0.85));
   } else if(kind==10){
     // spore en vol
     col += c*exp(-r*r*6.0)*1.6 + vec3(1.0)*exp(-r*r*40.0)*0.8;
@@ -509,6 +609,7 @@ export class Renderer {
     this.spriteBuf = gl.createBuffer();
     this.spriteData = new Float32Array(MAX_SPRITES * 12);
     this.spriteN = 0;
+    this.hosts = new Float32Array(48); this.hostN = 0;
     gl.bindVertexArray(this.spriteVao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.spriteBuf);
     gl.bufferData(gl.ARRAY_BUFFER, this.spriteData.byteLength, gl.DYNAMIC_DRAW);
@@ -634,6 +735,7 @@ export class Renderer {
     gl.uniform2f(pr.u.uFront, this.front[0], this.front[1]);
     gl.uniform1f(pr.u.uFloor, this.floor);
     gl.uniform4fv(pr.u.uMan, this.man);
+    gl.uniform3fv(pr.u.uHosts, this.hosts); gl.uniform1i(pr.u.uHostN, this.hostN);
     gl.uniform2f(pr.u.uManWalk, this.manWalk[0], this.manWalk[1]);
     bindTex(gl, 6, sim.zone, pr.u.uZone);
     gl.uniform3fv(pr.u.uEye, this.eyes);

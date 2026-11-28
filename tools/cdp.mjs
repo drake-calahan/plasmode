@@ -20,8 +20,8 @@ const api = {
     if (r.result.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails).slice(0, 600));
     return r.result.result.value;
   },
-  async shot(name, quality = 88) {
-    const r = await send('Page.captureScreenshot', { format: 'jpeg', quality });
+  async shot(name, quality = 88, clip = null) {
+    const r = await send('Page.captureScreenshot', clip ? { format: 'jpeg', quality, clip: { x: clip[0], y: clip[1], width: clip[2], height: clip[3], scale: clip[4] || 1 } } : { format: 'jpeg', quality });
     mkdirSync('shots', { recursive: true });
     writeFileSync(path.join('shots', name + '.jpg'), Buffer.from(r.result.data, 'base64'));
     return name;

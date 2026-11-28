@@ -51,6 +51,30 @@ const rival = (kind, ai = {}, traits = {}) => ({ kind, surge: RIVALS[kind].surge
 
 const ALL = ['attract', 'repel', 'surge', 'toxin', 'bud', 'epine', 'sporange', 'ganglion'];
 const ALL3 = [...ALL, 'oeil'];   // l'Œil s'ajoute à l'acte III
+const HOSTK = ALL3.filter(k => k !== 'bud');   // acte V : le corps de l'hôte remplace le bourgeon
+
+// ---- la fourmilière : des galeries creusées dans la terre, à l'échelle du laboratoire ----
+// rooms : [x, y, rayon] ; tunnels : [[points], largeur]
+function nest(ctx, rooms, tunnels, seed = 7) {
+  const rnd = rng(seed);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = '#ff0000'; ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.fillStyle = '#000'; ctx.strokeStyle = '#000'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const [pts, w] of tunnels) {
+    line(ctx, pts, w);
+    // parois irrégulières : des renflements le long de chaque tronçon
+    for (let i = 0; i < pts.length - 1; i++) {
+      const len = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]), n = Math.max(1, Math.round(len / 150));
+      for (let k = 0; k < n; k++) { const u = (k + rnd()) / n; blob(ctx, pts[i][0] + (pts[i + 1][0] - pts[i][0]) * u + (rnd() - 0.5) * w * 0.35, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * u + (rnd() - 0.5) * w * 0.35, w * (0.46 + rnd() * 0.2), rnd, 5, 0.3); }
+    }
+  }
+  for (const r of rooms) blob(ctx, r[0], r[1], r[2], rnd, 6, 0.26);
+  ctx.globalCompositeOperation = 'destination-over';
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = '#ff0000'; ctx.strokeStyle = '#ff0000';
+}
 
 // ---- le laboratoire : un plan vu de haut, deux fois plus grand qu'une boîte dans chaque sens ----
 // portes : les passages listés dans `shut` sont murés (pièces pas encore accessibles)
@@ -113,6 +137,7 @@ export const ACTS = [
   { name: 'L\'incubateur', sub: 'Jours 7 à 15' },
   { name: 'Dehors', sub: 'Nuit 16 et après' },
   { name: 'Le laboratoire', sub: 'Changement d’échelle' },
+  { name: 'L’hôte', sub: 'Dans le mur' },
 ];
 
 export const LEVELS = [
@@ -531,6 +556,77 @@ export const LEVELS = [
       1: rival('leviathan', { aggression: 0.4, power: 0.5, delay: 12, tempo: 2.4, prongs: 1, heartAfter: 400, organs: { epine: 2 } }, { capBase: 32000, sat: 1.6, speed: 44, tough: 1.4, fertility: 0.065 }),
       2: rival('carmin', { aggression: 0.75, power: 0.56, delay: 8, tempo: 1.4, heartAfter: 400, organs: { sporange: 2 } }, { capBase: 30000, fertility: 0.1 }),
     },
+  },
+  // ===================== ACTE V : L'HÔTE =====================
+  {
+    id: 'hote', tier: 4, act: 4, world: 2, floor: 'soil', host: true, tint: [1.12, 1.0, 0.88], name: 'Sous la plinthe', sub: 'Derrière la porte, un mur. Dans le mur, quelque chose marche.', par: 300,
+    day: 'Jour 19', note: 'Rentré chez moi. Pas dormi. J’ai scellé la porte du laboratoire avec du ruban. Du ruban. Il y avait des fourmis dans ce couloir, l’été dernier. On n’a jamais trouvé le nid.',
+    asides: [{ at: 30, text: 'Du ruban adhésif. Contre ça.' }, { when: g => g.hosts.bodies().length >= 2, text: 'Elles marchent en file. Elles ne marchent jamais en file comme ça.' }, { when: g => g.hosts.bodies().length >= 3, text: 'On n’a jamais trouvé le nid.' }],
+    brief: 'Le mur est sec. La poussière de plâtre te brûle : en rampant, tu n’iras pas plus loin.\nMais des fourmis passent. Laisse-les entrer dans ta matière, puis appelle-la sur elles. Engluées, elles deviennent tiennes.\nAlors ton cœur ira où elles marchent.',
+    unlock: HOSTK, shield: 0,
+    hints: [
+      { at: 2, text: 'Des fourmis longent les galeries. Étends ta matière sur leur passage.' },
+      { at: 26, text: 'Une fourmi prise dans ta matière ralentit. Tiens le clic gauche sur elle : la matière afflue, et elle devient tienne.' },
+      { when: g => g.hosts.ctrl && g.hosts.ctrl.x > 1380 && g.hosts.ctrl.x < 1800, text: 'La poussière de plâtre tue ta matière, pas ta fourmi. Traverse : de l’autre côté, ton cœur recommence à pousser.' },
+      { when: g => g.hosts.ctrl && g.hosts.ctrl.x > 2480, text: 'Un soldat garde l’entrée du nid. Ne te laisse pas mordre à découvert : attends-le dans ta matière, il s’y engluera.' },
+    ],
+    goalText: 'Gagne l’entrée du nid avec trois corps.',
+    winText: 'Trois fourmis rentrent au nid. Aucune sentinelle ne les arrête. Elles sentent encore la fourmi.',
+    goal(g) { const d = g.nodes.find(n => n.exit); return !!d && d.owner === 0 && d.connected && g.hosts.bodies().length >= 3; },
+    progress(g) { const d = g.nodes.find(n => n.exit), n = g.hosts.bodies().length, held = !!d && d.owner === 0; return { k: Math.min(1, n / 3) * 0.6 + (held ? 0.4 : 0), text: n + ' corps sur 3' + (held ? ' · entrée tenue' : '') }; },
+    walls(ctx) {
+      nest(ctx, [[360, 760, 250], [1300, 430, 180], [1200, 1180, 170], [1960, 640, 200], [2480, 250, 170], [3020, 720, 230]],
+        [[[[360, 760], [760, 700], [1000, 520], [1300, 430]], 120], [[[360, 760], [680, 1040], [1200, 1180]], 105], [[[1300, 430], [1960, 640]], 110], [[[1200, 1180], [1700, 1160], [2100, 1050], [2440, 900]], 105],
+          [[[1960, 640], [2200, 860], [2440, 900], [2700, 800], [3020, 720]], 110], [[[1960, 640], [2100, 360], [2480, 250]], 100]], 11);
+      salt(ctx, c => { line(c, [[1594, 421], [1666, 649]], 70); line(c, [[1450, 1040], [1450, 1300]], 70); line(c, [[2527, 738], [2613, 962]], 70); });
+    },
+    labels: [{ x: 360, y: 1040, text: 'sous la porte' }, { x: 3020, y: 990, text: 'le nid' }],
+    rooms: [[360, 760], [1300, 430], [1200, 1180], [1960, 640], [2480, 250], [3020, 720]],
+    hearts: [{ x: 300, y: 780, s: 0 }],
+    nodes: [{ x: 480, y: 640, o: 0 }, { x: 420, y: 940, o: 0 }, { x: 640, y: 800 }, { x: 1000, y: 530, v: 22000, r: 20 }, { x: 1330, y: 360 }, { x: 1210, y: 1220 }, { x: 1060, y: 1130 },
+      { x: 1900, y: 560 }, { x: 2060, y: 720, v: 22000, r: 20 }, { x: 2500, y: 240, v: 30000, r: 22 }, { x: 2200, y: 860 }, { x: 3040, y: 560 }, { x: 3030, y: 740, v: 30000, r: 24, exit: true }],
+    critters: [
+      { kind: 'ant', x: 1300, y: 430, route: [[1960, 640], [1300, 430], [880, 620]] }, { kind: 'ant', x: 1700, y: 1160, route: [[2440, 900], [1200, 1180], [700, 1050]] },
+      { kind: 'ant', x: 1900, y: 600 }, { kind: 'ant', x: 2020, y: 700 }, { kind: 'ant', x: 2700, y: 800, route: [[3000, 700], [1960, 640]] }, { kind: 'ant', x: 2960, y: 640, route: [[3000, 700], [1960, 640]] },
+      { kind: 'ant', x: 2460, y: 260 }, { kind: 'ant', x: 2520, y: 230 }, { kind: 'soldier', x: 2330, y: 885 }, { kind: 'soldier', x: 2950, y: 730 },
+    ],
+  },
+  {
+    id: 'nid', tier: 4, act: 4, world: 2, floor: 'soil', tint: [1.15, 0.98, 0.84], name: 'La fourmilière', sub: 'Dix mille corps. Une seule volonté. Ce n’est plus la leur.', par: 480,
+    host: { lay: 14, layMax: 7, layMine: 12, layMineMax: 9, routes: [[[3000, 700], [2330, 520], [1520, 720], [900, 360]], [[3000, 740], [2120, 1130], [1520, 720], [900, 1090]]] },
+    day: 'Jour 21', note: 'Revenu regarder par la vitre. Rien ne bouge sur les paillasses. Mais sur le rebord, dehors, une fourmi. Elle marchait de travers, avec quelque chose de jaune planté derrière la tête. Je l’ai écrasée du pouce. J’ai eu tort de la toucher.',
+    asides: [{ at: 25, text: 'Quelque chose de jaune, derrière la tête.' }, { when: g => g.hosts.bodies().length >= 6, text: 'J’ai eu tort de la toucher.' }, { when: g => { const q = g.hosts.list.find(c => c.kind === 'queen'); return q && q.inf > 0.4; }, text: 'Mon pouce me démange.' }],
+    brief: 'Le nid. Des greniers, un couvain, des soldats à chaque carrefour. Et tout au fond, derrière la poussière, celle qui pond.\nTes corps mordent, ta matière englue. Poste une fourmi là où ta matière doit rester vivante.\nPrends la reine. Tout le reste suivra.',
+    unlock: HOSTK, shield: 0,
+    hints: [
+      { at: 3, text: 'Tu arrives à trois. Tab pour changer de corps, F pour poster la meute ou la rappeler.' },
+      { at: 40, text: 'Les soldats crachent leur acide sur ta matière et mordent tes corps. Englués assez longtemps, ils changent de camp.' },
+      { when: g => g.hosts.ctrl && g.hosts.ctrl.x > 2250, text: 'La chambre royale est derrière la poussière. Ta matière n’y entrera que portée par un corps.' },
+      { when: g => { const q = g.hosts.list.find(c => c.kind === 'queen'); return q && g.hosts.ctrl && Math.hypot(q.x - g.hosts.ctrl.x, q.y - g.hosts.ctrl.y) < 320; }, text: 'La reine. Reste contre elle et appelle toute ta matière : il faut la noyer longtemps.' },
+    ],
+    goalText: 'Prends la reine.',
+    winText: 'Elle pond encore. Mais ce qui sort des œufs marche déjà de travers.',
+    goal(g) { const q = g.hosts.list.find(c => c.kind === 'queen'); return !!q && q.state === 'mine'; },
+    progress(g) { const q = g.hosts.list.find(c => c.kind === 'queen'), s = g.hosts.wild('soldier').length; return { k: q ? (q.state === 'mine' ? 1 : q.inf) : 0, text: 'Reine ' + Math.round((q ? (q.state === 'mine' ? 1 : q.inf) : 0) * 100) + ' % · ' + s + (s > 1 ? ' soldats' : ' soldat') }; },
+    walls(ctx) {
+      nest(ctx, [[270, 720, 210], [900, 360, 190], [900, 1090, 190], [1520, 720, 210], [1560, 230, 150], [2120, 1130, 190], [2330, 520, 190], [3010, 720, 300]],
+        [[[[270, 720], [560, 520], [900, 360]], 105], [[[270, 720], [560, 930], [900, 1090]], 105], [[[900, 360], [1220, 500], [1520, 720]], 105], [[[900, 1090], [1220, 960], [1520, 720]], 105],
+          [[[900, 360], [1240, 220], [1560, 230]], 95], [[[1520, 720], [1900, 600], [2330, 520]], 105], [[[1520, 720], [1800, 960], [2120, 1130]], 105],
+          [[[2330, 520], [2640, 600], [3010, 720]], 105], [[[2120, 1130], [2600, 1020], [3010, 720]], 105]], 23);
+      salt(ctx, c => { line(c, [[1130, 150], [1210, 345]], 64); line(c, [[2530, 470], [2470, 700]], 70); line(c, [[2350, 950], [2400, 1190]], 70); });
+    },
+    rooms: [[270, 720], [900, 360], [900, 1090], [1520, 720], [1560, 230], [2120, 1130], [2330, 520], [3010, 720]],
+    labels: [{ x: 900, y: 590, text: 'grenier' }, { x: 900, y: 1320, text: 'couvain' }, { x: 1560, y: 60, text: 'réserve' }, { x: 3010, y: 1060, text: 'la reine' }],
+    hearts: [{ x: 250, y: 720, s: 0 }],
+    nodes: [{ x: 380, y: 630, o: 0 }, { x: 330, y: 850, o: 0 }, { x: 860, y: 300 }, { x: 990, y: 420 }, { x: 800, y: 440 }, { x: 860, y: 1150, v: 22000, r: 20 }, { x: 990, y: 1040, v: 22000, r: 20 },
+      { x: 1520, y: 630 }, { x: 1560, y: 830 }, { x: 1590, y: 220, v: 32000, r: 23 }, { x: 2080, y: 1190 }, { x: 2200, y: 1090, v: 22000, r: 20 }, { x: 2300, y: 440 }, { x: 2400, y: 570 },
+      { x: 2900, y: 560, v: 26000, r: 21 }, { x: 2900, y: 880, v: 26000, r: 21 }],
+    critters: [
+      { kind: 'ant', x: 290, y: 690, mine: true }, { kind: 'ant', x: 230, y: 770, mine: true }, { kind: 'ant', x: 320, y: 790, mine: true },
+      { kind: 'ant', x: 880, y: 340 }, { kind: 'ant', x: 950, y: 400 }, { kind: 'ant', x: 830, y: 410 }, { kind: 'ant', x: 870, y: 1100 }, { kind: 'ant', x: 950, y: 1060 }, { kind: 'ant', x: 2100, y: 1150 }, { kind: 'ant', x: 2160, y: 1100 },
+      { kind: 'soldier', x: 950, y: 990 }, { kind: 'soldier', x: 1470, y: 700 }, { kind: 'soldier', x: 1580, y: 760 }, { kind: 'soldier', x: 2150, y: 1060 }, { kind: 'soldier', x: 2290, y: 500 }, { kind: 'soldier', x: 2390, y: 560 },
+      { kind: 'soldier', x: 2850, y: 650 }, { kind: 'soldier', x: 2850, y: 800 }, { kind: 'queen', x: 3110, y: 720, a: 3.1416 },
+    ],
   },
 ];
 

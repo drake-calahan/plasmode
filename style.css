@@ -89,6 +89,16 @@ kbd { font-family: var(--sans); font-size: clamp(10px, 1.15vh, 17px); letter-spa
 .goalh b { display: block; color: var(--ink); font-weight: 400; margin-top: 5px; letter-spacing: .2em; }
 .mass { position: absolute; top: 1.8vh; right: 2.6vh; text-align: right; font-size: clamp(10px, 1.15vh, 17px); letter-spacing: .3em; text-transform: uppercase; color: #aeb7bf; opacity: .85; }
 .mass b { display: block; font-size: clamp(24px, 3vh, 46px); font-weight: 200; color: var(--gold-hot); letter-spacing: .08em; text-shadow: 0 0 16px rgba(255,170,30,.6); }
+.hostp { position: absolute; top: 10.5vh; right: 2.6vh; text-align: right; opacity: 0; transition: opacity .6s; font-size: clamp(10px, 1.15vh, 17px); letter-spacing: .3em; text-transform: uppercase; color: #aeb7bf; }
+.hostp.on { opacity: .92; }
+.hostp .hn { font-size: clamp(15px, 1.9vh, 28px); font-weight: 300; letter-spacing: .16em; margin-top: 4px; text-shadow: 0 0 14px currentColor; }
+.hostp .hb { width: 20vh; height: 4px; margin: .8vh 0 .8vh auto; background: rgba(255,255,255,.12); border-radius: 2px; overflow: hidden; }
+.hostp .hb div { height: 100%; transition: width .25s; box-shadow: 0 0 10px currentColor; }
+.hostp .hc { display: flex; gap: 5px; justify-content: flex-end; flex-wrap: wrap; max-width: 24vh; margin-left: auto; }
+.hostp .hc i { width: 1.1vh; height: 1.1vh; border-radius: 50%; opacity: .45; display: block; }
+.hostp .hc i.soldier { width: 1.5vh; height: 1.5vh; }
+.hostp .hc i.me { opacity: 1; box-shadow: 0 0 10px currentColor, 0 0 0 2px rgba(255,255,255,.7); }
+.hostp .ho { margin-top: .7vh; font-size: clamp(9px, 1.0vh, 15px); color: var(--dim); }
 .abil { position: absolute; bottom: 2.2vh; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; }
 .ab { position: relative; min-width: 13vh; padding: .9vh 1.4vh .8vh; border: 1px solid rgba(255,255,255,.14); border-radius: 10px; background: rgba(6,12,18,.5); text-align: center; overflow: hidden; opacity: .8; transition: opacity .2s, border-color .2s, box-shadow .2s; }
 .ab .k { font-size: clamp(9px, 1.0vh, 15px); letter-spacing: .2em; color: var(--dim); text-transform: uppercase; }

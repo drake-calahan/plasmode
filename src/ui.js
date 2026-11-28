@@ -26,6 +26,7 @@ export class UI {
         <div class="goalh">Objectif<b></b><div class="gp"><div class="gpb"><div></div></div><span></span></div></div>
         <div class="top"><div class="bal"></div><div class="lvl"></div><div class="leg"></div></div>
         <div class="mass">Matière<b>0</b></div>
+        <div class="hostp"></div>
         <div class="hint"></div>
         <div class="abil"></div>
         <div class="toasts"></div>
@@ -172,6 +173,7 @@ export class UI {
         ${li('Assiéger', 'Un cœur tient tant que ses nœuds sont reliés : tranche le corps avant la tête. Cerné, il cesse de se régénérer.')}
         ${li('Se méfier', 'Le phage dévore de proche en proche ce qui est relié. L’amibe dissout ce qu’elle touche, mais éclate si on la gave d’un coup.')}
         ${li('Changer d’échelle', 'Au laboratoire, tout est plus loin. Ctrl + molette pour zoomer, la vue glisse aux bords. Le froid ralentit et conserve, le chaud accélère et affame. Le laborantin vise ta plus grosse masse.')}
+        ${li('Habiter', 'Dans les galeries, engloutis une fourmi : elle devient ton hôte, et ton cœur marche avec elle. Z Q S D ou les flèches pour marcher, Tab pour changer de corps, F pour poster la meute ou la rappeler. Les fourmis traversent la poussière qui te tue.')}
         ${li('Muter', 'Chaque boîte gagnée offre une mutation, gardée pour toute la culture. Trois étoiles en offrent une de plus au choix.')}
       </div>
       <div class="row" style="margin-top:3vh"><button class="btn primary" data-act="${from}">Retour</button></div></div>`, 'veil deep');
@@ -180,7 +182,7 @@ export class UI {
   result(win, st, cards, save, level, hasNext) {
     const n3 = win && !level.free ? stars(level, st.time) : 0;
     const margin = level.free ? '' : win ? ['', 'Elle a mis du temps. Mais elle y est arrivée.', 'Elle apprend. Chaque boîte un peu plus vite.', 'Trop rapide. Ce n’est pas normal. Ce n’est pas normal du tout.'][n3]
-      : (st.why === 'fail' ? 'Bac stérile à l’ouverture. Enfin.' : 'Boîte 7 inerte ce matin. Dommage. Je réensemence.');
+      : (st.why === 'fail' ? 'Bac stérile à l’ouverture. Enfin.' : st.why === 'host' ? 'Plus rien ne bouge le long de la plinthe. J’ai dû rêver.' : level.host ? 'Plus de fourmis ce matin. Aucune.' : 'Boîte 7 inerte ce matin. Dommage. Je réensemence.');
     const marginHtml = margin ? `<div class="note small"><b>En marge du carnet</b>${esc(margin)}</div>` : '';
     if (level.run) {
       const stats2 = `<div class="stats"><div class="stat"><b>${fmtTime(st.time)}</b><span>Durée</span></div><div class="stat"><b>${fmtMass(st.peak)}</b><span>Matière maximale</span></div><div class="stat"><b>${win ? st.depth : st.reached}</b><span>${win ? 'Boîte franchie' : 'Boîtes franchies'}</span></div></div>`;
@@ -196,8 +198,8 @@ export class UI {
       <div class="stat"><b>${fmtMass(st.peak)}</b><span>Matière maximale</span></div>
       <div class="stat"><b>${st.nodes}</b><span>Nœuds tenus</span></div>${win && !level.free ? `<div class="stat"><b class="stb">${starStr(stars(level, st.time))}</b><span>${level.par ? 'Temps d’or ' + fmtTime(level.par) : 'Victoire'}${st.record ? ' · record' : ''}</span></div>` : ''}</div>`;
     if (!win) {
-      this.show('result', `<div class="panel"><div class="kicker" style="color:#ff6a7a">${st.why === 'fail' ? 'La vapeur est montée' : 'Le cœur est tombé'}</div><h2 style="color:#ffd0d6;text-shadow:0 0 30px rgba(255,60,90,.6)">${st.why === 'fail' ? 'Stérilisé' : 'Dévoré'}</h2>
-        <div class="sub">${st.why === 'fail' ? 'Il ne reste rien dans le bac. Presque rien.' : 'La gélose se souvient de toi. Elle ne te regrette pas.'}</div>${stats}${marginHtml}
+      this.show('result', `<div class="panel"><div class="kicker" style="color:#ff6a7a">${st.why === 'fail' ? 'La vapeur est montée' : st.why === 'host' ? 'Le cœur gisait à terre' : 'Le cœur est tombé'}</div><h2 style="color:#ffd0d6;text-shadow:0 0 30px rgba(255,60,90,.6)">${st.why === 'fail' ? 'Stérilisé' : st.why === 'host' ? 'Déchiré' : 'Dévoré'}</h2>
+        <div class="sub">${st.why === 'fail' ? 'Il ne reste rien dans le bac. Presque rien.' : st.why === 'host' ? 'Sans corps, tu n’es qu’une tache sur la terre.' : 'La gélose se souvient de toi. Elle ne te regrette pas.'}</div>${stats}${marginHtml}
         <div class="row" style="margin-top:30px"><button class="btn primary" data-act="retry">Germer à nouveau</button><button class="btn" data-act="title">Retour au titre</button></div></div>`, 'veil deep');
       return;
     }
@@ -231,13 +233,15 @@ Rien n’y pousse encore.</div>
     if (unlock.includes('attract')) ab.push(['all', 'Maj', 'Appel total']);
     if (unlock.includes('surge')) ab.push(['surge', 'Espace', 'Sursaut']);
     if (unlock.includes('toxin')) ab.push(['toxin', 'E', 'Toxine']);
-    if (unlock.includes('bud')) ab.push(['bud', 'A', 'Bourgeon']);
+    if (unlock.includes('bud') && !level.host) ab.push(['bud', 'A', 'Bourgeon']);
+    if (level.host) { ab.push(['walk', 'Z Q S D', 'Marcher']); ab.push(['tab', 'Tab', 'Changer de corps']); ab.push(['order', 'F', 'Meute · postées']); }
     this.hud.querySelector('.abil').innerHTML = ab.map(a => `<div class="ab" data-ab="${a[0]}"><div class="k">${a[1]}</div><div class="n">${a[2]}</div><div class="cd" style="width:0"></div></div>`).join('');
     this.abEls = {}; this.hud.querySelectorAll('.ab').forEach(e => this.abEls[e.dataset.ab] = e);
     this.tm = this.hud.querySelector('.tm'); this.massEl = this.hud.querySelector('.mass b'); this.bal = this.hud.querySelector('.bal'); this.alertEl = this.hud.querySelector('.alert');
     this.bal.innerHTML = '';
     this.leg = this.hud.querySelector('.leg');
     this.gp = this.hud.querySelector('.gp'); this.gpBar = this.hud.querySelector('.gpb div'); this.gpTxt = this.hud.querySelector('.gp span'); this.gp.style.display = 'none';
+    this.hostEl = this.hud.querySelector('.hostp'); this.hostEl.classList.remove('on'); this.hostKey = '';
     this.toasts.innerHTML = ''; this.hintEl.classList.remove('on'); this.hud.querySelector('.aside').classList.remove('on');
   }
   hudOff() { this.hud.classList.remove('on'); }
@@ -264,6 +268,22 @@ Rien n’y pousse encore.</div>
     set('surge', game.species[0].surge > 0, game.cd.surge, t.surgeCd || 20);
     set('toxin', game.toxins.some(x => x.s === 0), game.cd.toxin, t.toxinCd || 26);
     set('bud', game.buds.length > 0, game.cd.bud, t.budCd || 34);
+    // hôte piloté : son nom, sa vie, les corps de la meute
+    const H = game.hosts;
+    if (H.on && H.had) {
+      const c = H.ctrl, b = H.bodies(), css = game.pal(0).css;
+      const names = { ant: 'Ouvrière', soldier: 'Soldat', queen: 'Reine', man: 'Lui' }, maxHp = { ant: 60, soldier: 170, queen: 900, man: 9999 };
+      const hp = c ? Math.max(0, Math.min(1, c.hp / maxHp[c.kind])) : Math.max(0, H.heartHp / 100);
+      const key = (c ? c.kind : '-') + b.length + H.order + Math.round(hp * 40);
+      if (key !== this.hostKey) {
+        this.hostKey = key;
+        this.hostEl.innerHTML = `<div class="hk">Hôte</div><div class="hn" style="color:${css}">${c ? names[c.kind] : 'Cœur à terre'}</div><div class="hb"><div style="width:${(hp * 100).toFixed(0)}%;background:${hp < 0.35 ? '#ff5a6a' : css}"></div></div>
+          <div class="hc">${b.map(x => `<i class="${x === c ? 'me' : ''} ${x.kind}" style="background:${css}"></i>`).join('')}</div><div class="ho">${b.length > 1 ? (H.order === 'hold' ? 'Meute postée' : 'Meute en marche') : ''}</div>`;
+      }
+      this.hostEl.classList.add('on');
+      this.abEls.walk && this.abEls.walk.classList.toggle('active', !!c && (H.move[0] !== 0 || H.move[1] !== 0));
+      this.abEls.order && this.abEls.order.classList.toggle('active', H.order === 'hold');
+    } else if (this.hostEl) this.hostEl.classList.remove('on');
     if (game.level.progress) { const pr = game.level.progress(game); this.gp.style.display = 'block'; this.gpBar.style.width = Math.min(100, pr.k * 100).toFixed(1) + '%'; this.gpTxt.textContent = pr.text; }
     this.alertEl.style.boxShadow = `inset 0 0 ${120 + 120 * game.danger}px rgba(255,40,60,${(0.42 * game.danger).toFixed(3)})`;
   }

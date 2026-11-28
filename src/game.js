@@ -462,7 +462,7 @@ export class Game {
       const rivals = this.species.filter(sp => sp.s > 0 && sp.active && !sp.phage);
       const rivalsDead = rivals.length > 0 && rivals.every(r => !r.alive);
       const custom = this.level.goal ? this.level.goal(this, dt) : false;
-      const noBody = this.hosts.on && this.hosts.had && !this.hosts.bodies().length;
+      const noBody = this.hosts.on && this.hosts.heartHp <= 0;
       if (!me.alive || noBody || (this.level.fail && this.level.fail(this))) { this.state = 'lost'; this.emit('lost', { why: noBody ? 'host' : me.alive ? 'fail' : 'heart' }); }
       else if (custom || (rivalsDead && !this.level.noRivalWin) || (!rivals.length && !this.level.goal && this.nodes.every(n => n.owner === 0))) { this.state = 'won'; this.emit('won', {}); }
     }
@@ -473,7 +473,7 @@ export class Game {
       if (!sp.active) continue;
       let cap = sp.alive ? sp.traits.capBase : 0;
       for (const n of this.nodes) if (n.owner === sp.s && !n.isHeart && n.reserve > 0) cap += n.v * sp.traits.nodeBonus * (n.mature ?? 1) * (n.organ ? 0.45 : 1);   // un organe se nourrit sur son nœud
-      if (sp.s === 0 && this.hosts.on) for (const c of this.hosts.list) if (c.state === 'mine') cap += c.kind === 'queen' ? 70000 : c.kind === 'soldier' ? 9000 : 6000;
+      if (sp.s === 0 && this.hosts.on) for (const c of this.hosts.list) if (c.state === 'mine') cap += c.kind === 'queen' ? 70000 : c.kind === 'soldier' ? 5000 : 2500;
       sp.cap = cap;
       sp.nodeCount = this.nodes.filter(n => n.owner === sp.s).length;
     }
@@ -637,7 +637,7 @@ export class Game {
       alive += sp.count;
       if (!sp.active || !sp.alive || sp.phage) continue;
       const deficit = sp.cap - sp.count;
-      if (deficit <= 0) continue;
+      if (deficit <= 0 && !(sp.s === 0 && this.hosts.on && this.hosts.ctrl)) continue;
       const srcs = []; let wBase = 0, wEff = 0;
       for (const n of this.nodes) {
         if (n.owner !== sp.s || n.reserve <= 0) continue;
@@ -648,9 +648,14 @@ export class Game {
       if (sp.s === 0 && this.hosts.on) for (const c of this.hosts.list) if (c.state === 'mine' && c !== this.hosts.ctrl) {
         const w = c.kind === 'queen' ? 2.2 : 0.4; wBase += w; wEff += w; srcs.push({ n: { x: c.x, y: c.y, r: c.r + 8 }, w });
       }
+      // le cœur porté par un hôte exhale sa matière là où il passe, même au plafond, tant qu'il n'est pas entouré
+      if (sp.s === 0 && this.hosts.on && this.hosts.ctrl && this.hosts.ctrl.dens < 150) {
+        const c = this.hosts.ctrl, extra = 0.028 * sp.cap * dt * (1 - c.dens / 150);
+        want[0] += extra; srcOf[0].push({ x: c.x, y: c.y, r: 10, w: extra });
+      }
       if (!srcs.length) continue;
       const early = this.time < 4 ? 3 : 1;
-      const amount = sp.traits.fertility * (sp.s > 0 ? this.band : 1) * early * sp.cap * Math.min(1, deficit / (0.06 * sp.cap)) * dt * (wEff / wBase);
+      const amount = sp.traits.fertility * (sp.s > 0 ? this.band : 1) * early * sp.cap * Math.max(0, Math.min(1, deficit / (0.06 * sp.cap))) * dt * (wEff / wBase);
       want[sp.s] += amount;
       for (const k of srcs) srcOf[sp.s].push({ x: k.n.x, y: k.n.y, r: k.n.r * 0.7, w: amount * k.w / wEff });
     }

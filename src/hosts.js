@@ -1,35 +1,93 @@
 // Hôtes : fourmis sauvages, soldats, reine. Contamination par la matière, pilotage direct d'un corps,
 // essaim d'hôtes contaminés qui suivent ou restent postés, saut d'un corps à l'autre.
-import { SIM_W, SIM_H } from './sim.js';
+import { SIM_W, SIM_H, LOW_W, LOW_H } from './sim.js';
 
+// need : densité moyenne de matière (agents par cellule) autour du corps ; time : secondes à tenir
 export const KINDS = {
-  ant:     { r: 11, speed: 120, hp: 60,  need: 110, time: 1.5, ctrlSpeed: 215, name: 'Ouvrière' },
-  soldier: { r: 16, speed: 150, hp: 150, need: 320, time: 4.5, ctrlSpeed: 190, name: 'Soldat' },
-  queen:   { r: 44, speed: 0,   hp: 900, need: 900, time: 11,  ctrlSpeed: 0,   name: 'Reine' },
+  ant:     { r: 11, speed: 118, hp: 60,  need: 45, time: 2.0, ctrlSpeed: 215, bite: 7,  name: 'Ouvrière' },
+  soldier: { r: 16, speed: 150, hp: 170, need: 150, time: 7.0, ctrlSpeed: 195, bite: 18, name: 'Soldat' },
+  queen:   { r: 44, speed: 0,   hp: 900, need: 220, time: 14,  ctrlSpeed: 0,   bite: 0,  name: 'Reine' },
+  man:     { r: 34, speed: 0,   hp: 9999, need: 1e9, time: 1, ctrlSpeed: 150, bite: 0,  name: 'Lui' },
 };
 
+const SLIDE = [0, 0.55, -0.55, 1.05, -1.05, 1.5, -1.5];
+
 export class Hosts {
-  constructor(game) { this.game = game; this.list = []; this.ctrl = null; this.order = 'follow'; this.had = false; this.move = [0, 0]; }
+  constructor(game) { this.game = game; this.list = []; this.ctrl = null; this.order = 'follow'; this.had = false; this.move = [0, 0]; this.on = false; this.sprint = 0; }
 
   reset(level) {
-    this.list = []; this.ctrl = null; this.order = 'follow'; this.had = false; this.move = [0, 0];
+    this.list = []; this.ctrl = null; this.order = 'follow'; this.had = false; this.move = [0, 0]; this.sprint = 0; this.alarm = 0; this.kills = 0; this.taken = 0; this.heartHp = 100;
     this.on = !!level.host;
     if (!this.on) return;
+    this.cfg = typeof level.host === 'object' ? level.host : {};
+    const C = this.C = SIM_W / LOW_W, d = this.game.wallData, grid = this.grid = new Uint8Array(LOW_W * LOW_H);
+    // grille praticable : la roche bloque, la poussière non (elles marchent dessus)
+    for (let j = 0; j < LOW_H; j++) for (let i = 0; i < LOW_W; i++) {
+      let n = 0;
+      for (let b = 0; b < 3; b++) for (let a = 0; a < 3; a++) { const x = Math.min(SIM_W - 1, ((i + (a + 0.5) / 3) * C) | 0), y = Math.min(SIM_H - 1, ((j + (b + 0.5) / 3) * C) | 0); if (d[(y * SIM_W + x) * 4] > 127) n++; }
+      grid[j * LOW_W + i] = n >= 1 ? 1 : 0;
+    }
+    this.fields = new Map(); this.packField = null; this.packT = 0; this.queue = new Int32Array(LOW_W * LOW_H); this.layT = this.cfg.lay || 0;
     for (const c of (level.critters || [])) this.spawn(c.kind || 'ant', c.x, c.y, c);
+    // des corps déjà contaminés au départ : le premier porte le cœur
+    const first = this.list.find(c => c.state === 'mine' && c.kind !== 'queen');
+    if (first) { this.ctrl = first; this.had = true; }
   }
 
   spawn(kind, x, y, o = {}) {
     const K = KINDS[kind];
-    const c = { kind, x, y, a: Math.random() * 6.28, r: K.r, hp: K.hp, state: 'wild', inf: 0, leg: Math.random() * 6, home: { x, y }, route: o.route || null, ri: 0, rdir: 1,
-      tx: x, ty: y, wait: Math.random() * 2, bite: 0, flee: 0, hold: null, born: 0, id: Math.random() };
+    const c = { kind, x, y, a: o.a ?? Math.random() * 6.28, r: K.r, hp: K.hp, state: 'wild', inf: 0, leg: Math.random() * 6, home: { x, y }, route: o.route || null, ri: 0, rdir: 1,
+      goal: null, scare: 0, from: null, wait: Math.random() * 2, bite: 0, flee: 0, hold: null, born: 0, id: Math.random(), acid: 2 + Math.random() * 3, ft: 0, pf: null, stuck: 0, dens: 0, hurt: 0 };
     if (o.mine) { c.state = 'mine'; c.inf = 1; }
     this.list.push(c);
     return c;
   }
 
+  cell(x, y) { const C = this.C; return Math.max(0, Math.min(LOW_H - 1, (y / C) | 0)) * LOW_W + Math.max(0, Math.min(LOW_W - 1, (x / C) | 0)); }
+
+  // champ de distances vers un point, à travers les galeries
+  fieldTo(x, y, cache = true) {
+    let k0 = this.cell(x, y);
+    const grid = this.grid;
+    if (grid[k0]) { let bd = 1e9; const ci = k0 % LOW_W, cj = (k0 - ci) / LOW_W; for (let dj = -4; dj <= 4; dj++) for (let di = -4; di <= 4; di++) { const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= LOW_W || j >= LOW_H || grid[j * LOW_W + i]) continue; const dd = di * di + dj * dj; if (dd < bd) { bd = dd; k0 = j * LOW_W + i; } } }
+    if (cache && this.fields.has(k0)) return this.fields.get(k0);
+    const f = new Float32Array(LOW_W * LOW_H).fill(1e9), q = this.queue;
+    let qh = 0, qt = 0; f[k0] = 0; q[qt++] = k0;
+    while (qh < qt) {
+      const k = q[qh++], i = k % LOW_W, j = (k - i) / LOW_W, dd = f[k] + 1;
+      if (i > 0 && !grid[k - 1] && f[k - 1] > dd) { f[k - 1] = dd; q[qt++] = k - 1; }
+      if (i < LOW_W - 1 && !grid[k + 1] && f[k + 1] > dd) { f[k + 1] = dd; q[qt++] = k + 1; }
+      if (j > 0 && !grid[k - LOW_W] && f[k - LOW_W] > dd) { f[k - LOW_W] = dd; q[qt++] = k - LOW_W; }
+      if (j < LOW_H - 1 && !grid[k + LOW_W] && f[k + LOW_W] > dd) { f[k + LOW_W] = dd; q[qt++] = k + LOW_W; }
+    }
+    if (cache) { if (this.fields.size > 60) this.fields.clear(); this.fields.set(k0, f); }
+    return f;
+  }
+  // direction à prendre pour descendre un champ ; tout près du but, on y va tout droit
+  steer(c, f, tx, ty) {
+    const C = this.C, grid = this.grid, ci = Math.max(0, Math.min(LOW_W - 1, (c.x / C) | 0)), cj = Math.max(0, Math.min(LOW_H - 1, (c.y / C) | 0)), k = cj * LOW_W + ci;
+    let ax = tx, ay = ty;
+    if (f && f[k] >= 2) {
+      // dans une cellule de paroi (hors champ), on élargit la recherche pour regagner la galerie
+      const lost = f[k] > 1e8, R = lost ? 3 : 1;
+      let bd = f[k], bi = -1, bj = -1;
+      for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) {
+        if (!di && !dj) continue;
+        const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= LOW_W || j >= LOW_H) continue;
+        if (grid[j * LOW_W + i]) continue;
+        if (!lost && di && dj && (grid[cj * LOW_W + i] || grid[j * LOW_W + ci])) continue;
+        const dd = f[j * LOW_W + i] + (lost ? 0.5 * Math.hypot(di, dj) : di && dj ? 0.4 : 0);
+        if (dd < bd) { bd = dd; bi = i; bj = j; }
+      }
+      if (bi >= 0) { ax = (bi + 0.5) * C; ay = (bj + 0.5) * C; }
+    }
+    const dx = ax - c.x, dy = ay - c.y, l = Math.hypot(dx, dy) || 1;
+    return [dx / l, dy / l];
+  }
+
   // la roche : on teste le centre et huit points du contour dans le dessin des murs
   blocked(x, y, r) {
-    const g = this.game, d = g.wallData;
+    const d = this.game.wallData;
     if (x < r || y < r || x > SIM_W - r || y > SIM_H - r) return true;
     if (d[((y | 0) * SIM_W + (x | 0)) * 4] > 127) return true;
     for (let k = 0; k < 8; k++) {
@@ -38,13 +96,23 @@ export class Hosts {
     }
     return false;
   }
-
-  // déplacement avec glissement le long des parois
-  walk(c, vx, vy, dt) {
-    const nx = c.x + vx * dt, ny = c.y + vy * dt;
-    if (!this.blocked(nx, ny, c.r)) { c.x = nx; c.y = ny; return true; }
-    if (!this.blocked(nx, c.y, c.r)) { c.x = nx; return true; }
-    if (!this.blocked(c.x, ny, c.r)) { c.y = ny; return true; }
+  // déplacement avec glissement le long des parois : si la voie est fermée, on essaie de biais, des deux côtés
+  walk(c, vx, vy, dt, ghost = false) {
+    const r = Math.min(c.r, 13) * 0.8, sp = Math.hypot(vx, vy), a0 = Math.atan2(vy, vx);
+    let rr = r;
+    if (this.blocked(c.x, c.y, r)) {
+      // le centre dans la roche : elle regagne la galerie sans collision ; sinon elle frôle la paroi, et seul son centre compte
+      if (this.blocked(c.x, c.y, 0.5)) {
+        if (!ghost) { const C = this.C, ci = (c.x / C) | 0, cj = (c.y / C) | 0; let bd = 1e9, bx = c.x, by = c.y; for (let dj = -3; dj <= 3; dj++) for (let di = -3; di <= 3; di++) { const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= LOW_W || j >= LOW_H || this.grid[j * LOW_W + i]) continue; const d = Math.hypot((i + 0.5) * C - c.x, (j + 0.5) * C - c.y); if (d < bd) { bd = d; bx = (i + 0.5) * C; by = (j + 0.5) * C; } } if (bd < 1e8 && bd > 0.5) { c.x += (bx - c.x) / bd * Math.max(80, sp) * dt; c.y += (by - c.y) / bd * Math.max(80, sp) * dt; return true; } }
+        c.x += vx * dt; c.y += vy * dt; return true;
+      }
+      rr = 0.5;
+    }
+    for (let t = 0; t < 7; t++) {
+      const da = SLIDE[t], k = t < 3 ? 1 : t < 5 ? 0.75 : 0.45;
+      const nx = c.x + Math.cos(a0 + da) * sp * k * dt, ny = c.y + Math.sin(a0 + da) * sp * k * dt;
+      if (!this.blocked(nx, ny, rr)) { c.x = nx; c.y = ny; return t < 5; }
+    }
     return false;
   }
   face(c, vx, vy, dt, rate = 10) {
@@ -52,15 +120,31 @@ export class Hosts {
     const want = Math.atan2(vy, vx), da = ((want - c.a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
     c.a += Math.max(-rate * dt, Math.min(rate * dt, da));
   }
+  // densité moyenne de la matière du joueur autour d'un point (agents par cellule)
+  dens(x, y, r) {
+    const rc = Math.max(1, Math.round(r / this.C)); let n = 0;
+    for (let dj = -rc; dj <= rc; dj++) for (let di = -rc; di <= rc; di++) if (di * di + dj * dj <= rc * rc) n++;
+    return this.game.presence(0, x, y, rc * this.C) / n;
+  }
 
+  // une ouvrière libre sent un corps contaminé à moins de 190 : elle fuit une seconde, puis réévalue
+  scared(c, bodies) {
+    let bd = 190, from = null;
+    for (const o of bodies) { const d = Math.hypot(o.x - c.x, o.y - c.y); if (d < bd) { bd = d; from = o; } }
+    c.from = from;
+    return from ? 0.9 : 0;
+  }
   mine() { return this.list.filter(c => c.state === 'mine'); }
   bodies() { return this.list.filter(c => c.state === 'mine' && c.kind !== 'queen'); }
+  wild(kind) { return this.list.filter(c => c.state === 'wild' && (!kind || c.kind === kind)); }
 
   // prendre le contrôle d'un corps contaminé
   take(c) {
     if (!c || c.state !== 'mine' || c.kind === 'queen') return false;
-    this.ctrl = c; c.hold = null; this.had = true;
-    this.game.emit('hostTake', { host: c });
+    const prev = this.ctrl;
+    this.ctrl = c; c.hold = null; this.had = true; this.taken++; this.heartHp = 100;
+    if (prev && prev !== c && prev.state === 'mine' && this.order === 'hold') prev.hold = { x: prev.x, y: prev.y };
+    this.game.emit('hostTake', { host: c, prev });
     return true;
   }
   switchNext() {
@@ -71,87 +155,141 @@ export class Hosts {
   // ordre à l'essaim : suivre l'hôte piloté, ou rester postés là où ils sont
   toggleOrder() {
     this.order = this.order === 'follow' ? 'hold' : 'follow';
-    for (const c of this.list) if (c.state === 'mine' && c !== this.ctrl) c.hold = this.order === 'hold' ? { x: c.x, y: c.y } : null;
+    for (const c of this.list) if (c.state === 'mine' && c !== this.ctrl && c.kind !== 'queen') c.hold = this.order === 'hold' ? { x: c.x, y: c.y } : null;
     this.game.emit('hostOrder', { order: this.order });
   }
 
   update(dt) {
     if (!this.on) return;
-    const g = this.game, playing = g.state === 'playing';
+    const g = this.game, playing = g.state === 'playing', cfg = this.cfg;
+    this.sprint = Math.max(0, this.sprint - dt); this.alarm = Math.max(0, this.alarm - dt);
+    // la meute suit l'hôte piloté par les galeries : un champ de distances rafraîchi souvent
+    this.packT -= dt;
+    if (this.ctrl && this.packT <= 0) { this.packT = 0.35; this.packField = this.fieldTo(this.ctrl.x, this.ctrl.y, false); }
+    const bodies = this.bodies();
+    // sans corps, le cœur gît à terre : les soldats le trouvent et le déchirent
+    const hn = g.nodes.find(n => n.isHeart && n.home === 0);
+    const ground = !this.ctrl && this.had && hn ? { x: hn.x, y: hn.y, r: 16, ground: true } : null;
+    const preys = ground ? [...bodies, ground] : bodies;
+    this.heartHp = Math.min(100, this.heartHp + dt * 2.5);
     for (let i = this.list.length - 1; i >= 0; i--) {
       const c = this.list[i], K = KINDS[c.kind];
-      c.born += dt;
+      c.born += dt; c.hurt = Math.max(0, c.hurt - dt * 3);
       let vx = 0, vy = 0;
-      const dens = g.presence(0, c.x, c.y, c.r + 18);
+      const dens = c.dens = this.dens(c.x, c.y, c.r + 14);
       if (c.state === 'wild') {
         // contamination : assez de matière autour d'elle, assez longtemps
-        if (playing && dens > K.need) c.inf = Math.min(1, c.inf + dt / K.time); else c.inf = Math.max(0, c.inf - dt * 0.4);
+        if (playing && dens > K.need) c.inf = Math.min(1, c.inf + dt / K.time); else c.inf = Math.max(0, c.inf - dt * (c.kind === 'ant' ? 0.35 : 0.12));
         if (c.inf >= 1) {
-          c.state = 'mine'; c.hp = K.hp; c.hold = null;
+          c.state = 'mine'; c.hp = K.hp; c.hold = null; c.goal = null;
           g.emit('infect', { host: c, first: !this.had });
           if (!this.ctrl && c.kind !== 'queen') this.take(c);
-          else if (this.order === 'hold') c.hold = { x: c.x, y: c.y };
+          else if (this.order === 'hold' && c.kind !== 'queen') c.hold = { x: c.x, y: c.y };
           continue;
         }
+        const slow = Math.max(c.kind === 'soldier' ? 0.6 : 0.25, 1 - dens / (c.kind === 'soldier' ? 90 : 22));
         if (c.kind === 'ant') {
-          // l'ouvrière fuit la matière qui la touche ; sinon elle suit sa piste, ou flâne autour de chez elle
-          if (dens > 25 && c.inf < 0.85) {
+          // l'ouvrière fuit la matière qui la touche, engluée ; sinon elle suit sa piste, ou flâne autour de chez elle
+          if (dens > 30) {
             let gx = 0, gy = 0;
-            for (let k = 0; k < 8; k++) { const ax = Math.cos(k * 0.7854), ay = Math.sin(k * 0.7854); const d2 = g.presence(0, c.x + ax * 46, c.y + ay * 46, 22); gx -= ax * d2; gy -= ay * d2; }
-            const gl = Math.hypot(gx, gy) || 1; vx = gx / gl * K.speed * 1.35; vy = gy / gl * K.speed * 1.35; c.flee = 0.6;
+            for (let k = 0; k < 8; k++) { const ax = Math.cos(k * 0.7854), ay = Math.sin(k * 0.7854); const d2 = g.presence(0, c.x + ax * 48, c.y + ay * 48, 24); gx -= ax * d2; gy -= ay * d2; }
+            const gl = Math.hypot(gx, gy);
+            if (gl > 1) { vx = gx / gl * K.speed * 1.3 * slow; vy = gy / gl * K.speed * 1.3 * slow; }
+            c.flee = 0.7; c.goal = null;
           } else if (c.flee > 0) { c.flee -= dt; vx = Math.cos(c.a) * K.speed * 1.2; vy = Math.sin(c.a) * K.speed * 1.2; }
+          else if (c.scare > 0 || (c.scare = this.scared(c, bodies)) > 0) {
+            // un corps contaminé approche : elle le sent, et détale à l'opposé
+            c.scare -= dt; c.goal = null;
+            const o = c.from; if (o) { const dx = c.x - o.x, dy = c.y - o.y, dl = Math.hypot(dx, dy) || 1; vx = dx / dl * K.speed * 1.4; vy = dy / dl * K.speed * 1.4; }
+          }
           else {
-            const dx = c.tx - c.x, dy = c.ty - c.y, dl = Math.hypot(dx, dy);
-            if (dl < 14 || c.stuck > 0.8) {
-              c.stuck = 0; c.wait -= dt;
-              if (c.wait <= 0) {
-                c.wait = Math.random() * 1.2;
-                if (c.route) { c.ri += c.rdir; if (c.ri >= c.route.length || c.ri < 0) { c.rdir *= -1; c.ri += c.rdir * 2; } const p = c.route[Math.max(0, Math.min(c.route.length - 1, c.ri))]; c.tx = p[0] + (Math.random() - 0.5) * 50; c.ty = p[1] + (Math.random() - 0.5) * 50; }
-                else { const a = Math.random() * 6.28, d = 60 + Math.random() * 200; c.tx = c.home.x + Math.cos(a) * d; c.ty = c.home.y + Math.sin(a) * d; }
-              }
-            } else { vx = dx / dl * K.speed; vy = dy / dl * K.speed; }
+            if (!c.goal || c.stuck > 1.2) {
+              c.stuck = 0;
+              if (c.route) { c.ri += c.rdir; if (c.ri >= c.route.length || c.ri < 0) { c.rdir *= -1; c.ri += c.rdir * 2; } const p = c.route[Math.max(0, Math.min(c.route.length - 1, c.ri))]; c.goal = [p[0] + (Math.random() - 0.5) * 40, p[1] + (Math.random() - 0.5) * 40]; }
+              else { for (let t = 0; t < 8; t++) { const a = Math.random() * 6.28, d = 50 + Math.random() * 230, x = c.home.x + Math.cos(a) * d, y = c.home.y + Math.sin(a) * d; if (!this.blocked(x, y, 14)) { c.goal = [x, y]; break; } } if (!c.goal) c.goal = [c.home.x, c.home.y]; }
+              c.pf = this.fieldTo(c.goal[0], c.goal[1]);
+            }
+            const dl = Math.hypot(c.goal[0] - c.x, c.goal[1] - c.y);
+            if (dl < 26) { c.wait -= dt; if (c.wait <= 0) { c.wait = 0.3 + Math.random() * 1.6; c.goal = null; } }
+            else { const s = this.steer(c, c.pf, c.goal[0], c.goal[1]); vx = s[0] * K.speed; vy = s[1] * K.speed; }
           }
         } else if (c.kind === 'soldier') {
-          // le soldat garde son poste, charge tout corps contaminé qui approche, et mord
-          let prey = null, pd = 330;
-          for (const o of this.list) if (o.state === 'mine' && o.kind !== 'queen') { const d = Math.hypot(o.x - c.x, o.y - c.y); if (d < pd) { pd = d; prey = o; } }
-          if (prey && Math.hypot(prey.x - c.home.x, prey.y - c.home.y) < 520) {
+          // le soldat garde son poste, charge tout corps contaminé qui approche, mord, et crache son acide sur la matière
+          c.alert = Math.max(0, (c.alert || 0) - dt);
+          const see = c.alert > 0 ? 520 : 340, leash = c.alert > 0 ? 780 : 560;
+          let prey = null, pd = see;
+          // noyé à son poste, il remonte la matière jusqu'au corps le plus proche
+          if (dens > 20) { c.alert = 6; c.prov = 5; } else c.prov = Math.max(0, (c.prov || 0) - dt);
+          if (c.prov > 0) pd = 900;
+          for (const o of preys) { const d = Math.hypot(o.x - c.x, o.y - c.y); if (d < pd && Math.hypot(o.x - c.home.x, o.y - c.home.y) < leash + (c.prov > 0 ? 300 : 0)) { pd = d; prey = o; } }
+          if (prey && playing) {
             const dx = prey.x - c.x, dy = prey.y - c.y, dl = Math.hypot(dx, dy) || 1;
-            if (dl > c.r + prey.r + 2) { vx = dx / dl * K.speed; vy = dy / dl * K.speed; }
-            else { c.bite -= dt; if (c.bite <= 0) { c.bite = 0.35; prey.hp -= 16; g.emit('bite', { host: prey, by: c }); } }
-            this.face(c, dx, dy, dt);
-          } else { const dx = c.home.x - c.x, dy = c.home.y - c.y, dl = Math.hypot(dx, dy); if (dl > 20) { vx = dx / dl * K.speed * 0.6; vy = dy / dl * K.speed * 0.6; } }
+            if (this.alarm <= 0) g.emit('alarm', { by: c });
+            this.alarm = 4;
+            // l'alerte gagne les soldats voisins
+            for (const o of this.list) if (o.kind === 'soldier' && o.state === 'wild' && Math.hypot(o.x - c.x, o.y - c.y) < 520) o.alert = 6;
+            if (dl > c.r + prey.r + 3) {
+              let s;
+              if (dl < 110) s = [dx / dl, dy / dl];
+              else { c.ft -= dt; if (c.ft <= 0 || !c.pf) { c.ft = 0.5; c.pf = this.fieldTo(prey.x, prey.y, false); } s = this.steer(c, c.pf, prey.x, prey.y); }
+              vx = s[0] * K.speed * slow; vy = s[1] * K.speed * slow;
+            } else { c.bite -= dt; if (c.bite <= 0) { c.bite = 0.45; if (prey.ground) this.heartHp -= K.bite * 0.75 + 2.5 * 0.45; else { prey.hp -= K.bite; prey.hurt = 1; } g.emit('bite', { host: prey, by: c, heart: !!prey.ground }); } this.face(c, dx, dy, dt); }
+          } else {
+            const dl = Math.hypot(c.home.x - c.x, c.home.y - c.y);
+            if (dl > 26) { const s = this.steer(c, this.fieldTo(c.home.x, c.home.y), c.home.x, c.home.y); vx = s[0] * K.speed * 0.6 * slow; vy = s[1] * K.speed * 0.6 * slow; }
+          }
+          c.acid -= dt;
+          if (playing && dens > 20 && c.acid <= 0 && c.inf < 0.85) { c.acid = 4.4; g.toxin(c.x, c.y, 82, 9, 3.6, 2.4); }
+        } else if (c.kind === 'queen' && playing && cfg.lay) {
+          // tant qu'elle est libre, la reine pond : la fourmilière se repeuple
+          this.layT -= dt;
+          if (this.layT <= 0) {
+            this.layT = cfg.lay;
+            if (this.wild('ant').length < (cfg.layMax ?? 6)) { const routes = cfg.routes || [null]; const n = this.spawn('ant', c.x + c.r + 12, c.y + (Math.random() - 0.5) * 40, { route: routes[(Math.random() * routes.length) | 0] }); g.emit('lay', { host: n, mine: false }); }
+          }
         }
       } else {
         // corps contaminé
         if (c === this.ctrl) {
           const m = this.move, ml = Math.hypot(m[0], m[1]);
-          if (ml > 0.01) { vx = m[0] / ml * K.ctrlSpeed; vy = m[1] / ml * K.ctrlSpeed; }
-        } else if (c.kind !== 'queen') {
-          let tx, ty;
-          if (c.hold) { tx = c.hold.x; ty = c.hold.y; }
+          if (ml > 0.01) { const sp = K.ctrlSpeed * (this.sprint > 0 ? 1.7 : 1); vx = m[0] / ml * sp; vy = m[1] / ml * sp; }
+        } else if (c.kind === 'queen') {
+          // la reine contaminée pond pour le joueur
+          if (playing && cfg.layMine) { c.acid -= dt; if (c.acid <= 0) { c.acid = cfg.layMine; if (bodies.length < (cfg.layMineMax ?? 9)) { const n = this.spawn('ant', c.x + c.r + 12, c.y + (Math.random() - 0.5) * 40, { mine: true }); if (this.order === 'hold') n.hold = { x: n.x, y: n.y }; g.emit('lay', { host: n, mine: true }); } } }
+        } else {
+          let tx, ty, f = null;
+          if (c.hold) { tx = c.hold.x; ty = c.hold.y; if (Math.hypot(tx - c.x, ty - c.y) > 60) f = this.fieldTo(tx, ty); }
           else if (this.ctrl) {
-            // en meute derrière l'hôte piloté : chacun sa place sur un cercle
-            const b = this.bodies(), k = b.indexOf(c), n = Math.max(1, b.length - 1), ring = 46 + 16 * Math.floor(k / 8), ang = this.ctrl.a + Math.PI + (k - n / 2) * 0.55;
+            // en meute derrière l'hôte piloté : chacun sa place sur un arc
+            const k = bodies.indexOf(c), n = Math.max(1, bodies.length - 1), ring = 44 + 18 * Math.floor(k / 7), ang = this.ctrl.a + Math.PI + ((k % 7) - Math.min(n, 7) / 2) * 0.5;
             tx = this.ctrl.x + Math.cos(ang) * ring; ty = this.ctrl.y + Math.sin(ang) * ring;
+            if (this.blocked(tx, ty, 8)) { tx = this.ctrl.x; ty = this.ctrl.y; }
+            if (Math.hypot(tx - c.x, ty - c.y) > 80) f = this.packField;
           } else { tx = c.x; ty = c.y; }
-          const dx = tx - c.x, dy = ty - c.y, dl = Math.hypot(dx, dy);
-          if (dl > 10) { const sp = Math.min(K.ctrlSpeed * 1.15, 40 + dl * 2.2); vx = dx / dl * sp; vy = dy / dl * sp; }
+          const dl = Math.hypot(tx - c.x, ty - c.y);
+          if (dl > 9) { const s = this.steer(c, f, tx, ty), sp = Math.min(K.ctrlSpeed * 1.2 * (this.sprint > 0 ? 1.5 : 1), 40 + dl * 2.4); vx = s[0] * sp; vy = s[1] * sp; }
+        }
+        // au contact d'un soldat libre, le corps mord
+        if (playing && K.bite) for (const o of this.list) if (o.state === 'wild' && o.kind === 'soldier' && Math.hypot(o.x - c.x, o.y - c.y) < o.r + c.r + 5) {
+          c.bite -= dt;
+          if (c.bite <= 0) { c.bite = 0.5; o.hp -= K.bite; o.hurt = 1; g.emit('bite', { host: o, by: c }); }
+          break;
         }
         // la matière alentour le soigne lentement
-        if (dens > 60) c.hp = Math.min(K.hp, c.hp + dt * 4);
-        if (c.hp <= 0) {
-          this.list.splice(i, 1);
-          g.emit('hostDead', { host: c, ctrl: c === this.ctrl });
-          if (c === this.ctrl) { this.ctrl = null; const b = this.bodies().sort((p, q) => Math.hypot(p.x - c.x, p.y - c.y) - Math.hypot(q.x - c.x, q.y - c.y)); if (b.length) this.take(b[0]); }
-          continue;
-        }
+        if (dens > 5) c.hp = Math.min(K.hp, c.hp + dt * 4);
+      }
+      if (c.hp <= 0) {
+        this.list.splice(i, 1);
+        if (c.state === 'wild') { this.kills++; g.emit('hostKill', { host: c }); continue; }
+        g.emit('hostDead', { host: c, ctrl: c === this.ctrl });
+        if (c === this.ctrl) { this.ctrl = null; const b = this.bodies().sort((p, q) => Math.hypot(p.x - c.x, p.y - c.y) - Math.hypot(q.x - c.x, q.y - c.y)); if (b.length) this.take(b[0]); }
+        continue;
       }
       const sp = Math.hypot(vx, vy);
       if (sp > 1) {
         const ok = this.walk(c, vx, vy, dt);
-        if (!ok) c.stuck = (c.stuck || 0) + dt; else c.stuck = Math.max(0, (c.stuck || 0) - dt);
-        if (c.kind !== 'soldier' || c.state !== 'wild') this.face(c, vx, vy, dt);
+        if (!ok) c.stuck += dt; else c.stuck = Math.max(0, c.stuck - dt);
+        this.face(c, vx, vy, dt);
         c.leg += dt * sp * 0.16;
       }
     }
