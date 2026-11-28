@@ -23,19 +23,20 @@ export default async (a) => {
       const D = (c) => Math.hypot(c[1] - x, c[2] - y);
       const threat = sold.map(c => ({ c, d: D(c) })).sort((p, q) => p.d - q.d)[0];
       const safeAnt = ants.filter(c => !sold.some(o => Math.hypot(o[1] - c[1], o[2] - c[2]) < (s.bodies >= NEED ? 0 : 400))).sort((p, q) => D(p) - D(q))[0];
-      let tx, ty, tg = null;
+      let tx, ty, tg = null, away = null;
       if (threat && threat.d < 470) {
         // un soldat charge : on recule de salle en salle en laissant sa matière derrière soi, et on l'appelle sur lui
         tg = threat.c;
-        if (threat.d < 250 || dens < 60) { const rs = s.rooms.map(r => ({ r, d: Math.hypot(r[0] - x, r[1] - y), ds: Math.hypot(r[0] - threat.c[1], r[1] - threat.c[2]) })).filter(o => o.ds > threat.d + 60 || o.d < 80).sort((p, q) => p.d - q.d); const r = (rs.find(o => o.d > 150) || rs[0] || { r: [x, y] }).r; tx = r[0]; ty = r[1]; }
+        if (dens < 60 && threat.d > 260) { tx = x; ty = y; }
+        else if (threat.d < 190) { away = [x - threat.c[1], y - threat.c[2]]; tx = x; ty = y; }
         else { tx = x; ty = y; }
       }
       else if (s.bodies < NEED && safeAnt) { tx = safeAnt[1]; ty = safeAnt[2]; if (D(safeAnt) < 260) tg = safeAnt; }
       else if (s.bodies < NEED && ants.length && s.t < 200) { tx = x; ty = y; }
       else { tx = s.goal[0]; ty = s.goal[1]; const near = ants.filter(c => D(c) < 240)[0]; if (near) tg = near; if (s.goal.length > 2 && Math.hypot(s.goal[3] - x, s.goal[4] - y) < 260) tg = [0, s.goal[3], s.goal[4]]; }
-      await a.eval(`window.__g.auto({ x: ${tg ? tg[1] : x}, y: ${tg ? tg[2] : y}, mode: 1, r: 170 }); window.__g.hostGo(${tx}, ${ty}); 1`);
+      await a.eval(`window.__g.auto({ x: ${tg ? tg[1] : x}, y: ${tg ? tg[2] : y}, mode: 1, r: 170 }); ${away ? `window.__g.hostAuto([${away[0]}, ${away[1]}])` : `window.__g.hostGo(${tx}, ${ty})`}; 1`);
     }
-    await a.sleep(400);
+    await a.sleep(250);
     if (Math.floor(s.t / 30) > shot) { shot = Math.floor(s.t / 30); await a.shot('host4-' + L + '-' + shot); delete s.rooms; s.wild = s.wild.filter(c => c[0] !== 'a' || c[3] > 5); console.log(JSON.stringify(s).slice(0, 400)); }
   }
   await a.eval(`window.__g.auto(null); window.__g.hostAuto(null); 1`);

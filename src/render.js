@@ -31,6 +31,7 @@ uniform vec4 uMan[2];     // les hommes : x, y, angle, présence (0/1)
 uniform vec3 uHosts[16];  // hôtes : x, y, rayon de l'ombre
 uniform int uHostN;
 uniform vec2 uManWalk;    // phase de marche de chacun
+uniform vec2 uManInf;     // contamination de chacun (0..1)
 uniform vec2 uFront;      // front de vapeur : abscisse, intensité
 uniform vec3 uEye[6];     // yeux du joueur : x, y, portée
 uniform int uEyeN;
@@ -275,11 +276,18 @@ void main(){
     float arm2 = smoothstep(14.0, 10.0, length(pb - bb*h2));
     float coatM = max(torso, max(arm, arm2));
     vec3 coat = (mi == 0 ? vec3(0.50,0.56,0.62) : vec3(0.40,0.50,0.46))*(0.75 + 0.25*smoothstep(1.0, 0.2, sh)) + vec3(0.10,0.12,0.14)*fbm(lp*0.08);
+    // la contamination : des veines de la couleur de la souche montent sous la blouse
+    float mInf = uManInf[mi];
+    if(mInf > 0.01){
+      float mv = smoothstep(0.50 - 0.2*mInf, 0.62, fbm(lp*0.07 + vec2(0.0, uTime*0.15)));
+      coat = mix(coat, uMid[0]*(0.35 + 1.1*mv*(0.7+0.3*sin(uTime*3.0 + lp.x*0.1))), clamp(mInf*1.1, 0.0, 1.0)*mv*0.95);
+    }
     col = mix(col, coat, coatM);
     float head = smoothstep(27.0, 24.0, length(lp - vec2(6.0, 0.0)));
     col = mix(col, vec3(0.085,0.07,0.06) + vec3(0.10,0.09,0.08)*smoothstep(20.0, 0.0, length(lp - vec2(0.0, -6.0))), head);
     float bottle = smoothstep(11.0, 8.0, length(lp - vec2(86.0 + sway, 30.0)));
-    col = mix(col, vec3(0.35,0.75,0.70), bottle);
+    col = mix(col, vec3(0.35,0.75,0.70), bottle*step(mInf, 0.99));
+    if(mInf > 0.01){ vec2 st0 = lp - vec2(-4.0, -10.0); col += (uHot[0]*1.2 + vec3(0.5))*exp(-dot(st0, st0)*0.02)*mInf*(0.6+0.4*sin(uTime*3.0)); }
   }
 
   // --- ombres des hôtes : la matière s'efface sous leurs pattes, ils se lisent même sur le réseau le plus vif ---
@@ -609,7 +617,7 @@ export class Renderer {
     this.spriteBuf = gl.createBuffer();
     this.spriteData = new Float32Array(MAX_SPRITES * 12);
     this.spriteN = 0;
-    this.hosts = new Float32Array(48); this.hostN = 0;
+    this.hosts = new Float32Array(48); this.hostN = 0; this.manInf = [0, 0];
     gl.bindVertexArray(this.spriteVao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.spriteBuf);
     gl.bufferData(gl.ARRAY_BUFFER, this.spriteData.byteLength, gl.DYNAMIC_DRAW);
@@ -736,7 +744,7 @@ export class Renderer {
     gl.uniform1f(pr.u.uFloor, this.floor);
     gl.uniform4fv(pr.u.uMan, this.man);
     gl.uniform3fv(pr.u.uHosts, this.hosts); gl.uniform1i(pr.u.uHostN, this.hostN);
-    gl.uniform2f(pr.u.uManWalk, this.manWalk[0], this.manWalk[1]);
+    gl.uniform2f(pr.u.uManWalk, this.manWalk[0], this.manWalk[1]); gl.uniform2f(pr.u.uManInf, this.manInf[0], this.manInf[1]);
     bindTex(gl, 6, sim.zone, pr.u.uZone);
     gl.uniform3fv(pr.u.uEye, this.eyes);
     gl.uniform1i(pr.u.uEyeN, this.eyeN);

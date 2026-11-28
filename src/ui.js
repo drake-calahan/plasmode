@@ -182,7 +182,7 @@ export class UI {
   result(win, st, cards, save, level, hasNext) {
     const n3 = win && !level.free ? stars(level, st.time) : 0;
     const margin = level.free ? '' : win ? ['', 'Elle a mis du temps. Mais elle y est arrivée.', 'Elle apprend. Chaque boîte un peu plus vite.', 'Trop rapide. Ce n’est pas normal. Ce n’est pas normal du tout.'][n3]
-      : (st.why === 'fail' ? 'Bac stérile à l’ouverture. Enfin.' : st.why === 'host' ? 'Plus rien ne bouge le long de la plinthe. J’ai dû rêver.' : level.host ? 'Plus de fourmis ce matin. Aucune.' : 'Boîte 7 inerte ce matin. Dommage. Je réensemence.');
+      : (st.why === 'fail' ? ((level.failText && level.failText.margin) || 'Bac stérile à l’ouverture. Enfin.') : st.why === 'host' ? 'Plus rien ne bouge le long de la plinthe. J’ai dû rêver.' : level.host ? 'Plus de fourmis ce matin. Aucune.' : 'Boîte 7 inerte ce matin. Dommage. Je réensemence.');
     const marginHtml = margin ? `<div class="note small"><b>En marge du carnet</b>${esc(margin)}</div>` : '';
     if (level.run) {
       const stats2 = `<div class="stats"><div class="stat"><b>${fmtTime(st.time)}</b><span>Durée</span></div><div class="stat"><b>${fmtMass(st.peak)}</b><span>Matière maximale</span></div><div class="stat"><b>${win ? st.depth : st.reached}</b><span>${win ? 'Boîte franchie' : 'Boîtes franchies'}</span></div></div>`;
@@ -198,8 +198,8 @@ export class UI {
       <div class="stat"><b>${fmtMass(st.peak)}</b><span>Matière maximale</span></div>
       <div class="stat"><b>${st.nodes}</b><span>Nœuds tenus</span></div>${win && !level.free ? `<div class="stat"><b class="stb">${starStr(stars(level, st.time))}</b><span>${level.par ? 'Temps d’or ' + fmtTime(level.par) : 'Victoire'}${st.record ? ' · record' : ''}</span></div>` : ''}</div>`;
     if (!win) {
-      this.show('result', `<div class="panel"><div class="kicker" style="color:#ff6a7a">${st.why === 'fail' ? 'La vapeur est montée' : st.why === 'host' ? 'Le cœur gisait à terre' : 'Le cœur est tombé'}</div><h2 style="color:#ffd0d6;text-shadow:0 0 30px rgba(255,60,90,.6)">${st.why === 'fail' ? 'Stérilisé' : st.why === 'host' ? 'Déchiré' : 'Dévoré'}</h2>
-        <div class="sub">${st.why === 'fail' ? 'Il ne reste rien dans le bac. Presque rien.' : st.why === 'host' ? 'Sans corps, tu n’es qu’une tache sur la terre.' : 'La gélose se souvient de toi. Elle ne te regrette pas.'}</div>${stats}${marginHtml}
+      this.show('result', `<div class="panel"><div class="kicker" style="color:#ff6a7a">${st.why === 'fail' ? ((level.failText && level.failText.kicker) || 'La vapeur est montée') : st.why === 'host' ? 'Le cœur gisait à terre' : 'Le cœur est tombé'}</div><h2 style="color:#ffd0d6;text-shadow:0 0 30px rgba(255,60,90,.6)">${st.why === 'fail' ? ((level.failText && level.failText.title) || 'Stérilisé') : st.why === 'host' ? 'Déchiré' : 'Dévoré'}</h2>
+        <div class="sub">${st.why === 'fail' ? ((level.failText && level.failText.sub) || 'Il ne reste rien dans le bac. Presque rien.') : st.why === 'host' ? 'Sans corps, tu n’es qu’une tache sur la terre.' : 'La gélose se souvient de toi. Elle ne te regrette pas.'}</div>${stats}${marginHtml}
         <div class="row" style="margin-top:30px"><button class="btn primary" data-act="retry">Germer à nouveau</button><button class="btn" data-act="title">Retour au titre</button></div></div>`, 'veil deep');
       return;
     }
@@ -213,10 +213,10 @@ export class UI {
   }
 
   ending(save) {
-    this.show('ending', `<div class="panel"><div class="note"><b>Jour 19</b>(La page est blanche. Un filament jaune la traverse, de la reliure jusqu’au bord.)</div>
+    this.show('ending', `<div class="panel"><div class="note"><b>Jour 24</b>(L’écriture a changé. Les lettres penchent toutes du même côté, comme des herbes sous le vent.) Je me sens bien. Je sors.</div>
       <div class="kicker">Fin de la culture</div><h2>Croissance absolue</h2>
-      <div class="brief" style="margin-top:3vh">Il n’y a plus de laboratoire. Il y a un couloir, un escalier, une rue, une ville qui dort.
-Tu ne sais pas ce qu’est une ville. Tu sais seulement que c’est tiède, que c’est humide par endroits, et que rien n’y pousse encore.
+      <div class="brief" style="margin-top:3vh">Il descend l’escalier. Il pousse la porte de la rue. Il marche un peu de travers, comme quelqu’un qui écoute.
+Tu ne sais pas ce qu’est une ville. Tu sais seulement que c’est tiède, que c’est plein de corps, et que rien n’y pousse encore.
 Rien n’y pousse encore.</div>
       ${this.genome(save.picks)}
       <div class="row" style="margin-top:3vh"><button class="btn primary" data-act="free">Culture sans fin</button><button class="btn" data-act="carnet">Le carnet</button><button class="btn" data-act="title">Retour au titre</button></div></div>`, 'veil deep');
@@ -272,7 +272,7 @@ Rien n’y pousse encore.</div>
     const H = game.hosts;
     if (H.on && H.had) {
       const c = H.ctrl, b = H.bodies(), css = game.pal(0).css;
-      const names = { ant: 'Ouvrière', soldier: 'Soldat', queen: 'Reine', man: 'Lui' }, maxHp = { ant: 60, soldier: 170, queen: 900, man: 9999 };
+      const names = { ant: 'Ouvrière', soldier: 'Soldat', queen: 'Reine', man: 'Lui' }, maxHp = { ant: 60, soldier: 170, queen: 900, man: 520 };
       const hp = c ? Math.max(0, Math.min(1, c.hp / maxHp[c.kind])) : Math.max(0, H.heartHp / 100);
       const key = (c ? c.kind : '-') + b.length + H.order + Math.round(hp * 40);
       if (key !== this.hostKey) {

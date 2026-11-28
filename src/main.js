@@ -189,7 +189,8 @@ game.on((type, d) => {
   else if (type === 'man') {
     if (!demo) { audio.play('dead'); shake = Math.max(shake, 10); ui.banner(d.first ? 'Il est entré' : (d.name || 'Un autre') + ' est là', '#dfe8f0'); if (d.first) ui.hint('Le laborantin. Il va de nœud en nœud et les javellise : un nœud arrosé redevient libre, et stérile un moment. Reprends derrière lui, plus vite qu’il ne nettoie.', 10000); }
   } else if (type === 'step') {
-    if (!demo) { audio.play('step'); shake = Math.max(shake, 1.6); }
+    if (d.stomp) waves.push({ x: d.x, y: d.y, r: 120, c: [0.85, 0.9, 1.0], age: 0, dur: 0.5 });
+    if (!demo) { audio.play('step'); shake = Math.max(shake, d.stomp ? 7 : 1.6); }
   } else if (type === 'spray') {
     if (!demo) audio.play('spraying');
   } else if (type === 'lapse') {
@@ -237,6 +238,11 @@ game.on((type, d) => {
       else if (d.host.kind === 'queen') ui.banner('La reine', col(0));
       else if (!hintShown.has('pack')) { hintShown.add('pack'); ui.hint('Un deuxième corps. Tab : passer de l’un à l’autre. F : la meute te suit, ou reste postée là où elle est. Un corps posté garde le réseau en vie autour de lui.', 12000); }
     }
+  } else if (type === 'manPanic') {
+    if (!demo) { audio.play('alarm'); shake = Math.max(shake, 9); ui.banner('Il lâche tout', col(0)); }
+  } else if (type === 'manTaken') {
+    waves.push({ x: d.man.x, y: d.man.y, r: 700, c: game.pal(0).hot, age: 0, dur: 2.6 }); waves.push({ x: d.man.x, y: d.man.y, r: 260, c: [1, 1, 1], age: 0, dur: 1.2 });
+    if (!demo) { audio.play('eliminated'); audio.play('won'); flash = 1.6; shake = 20; slow = 2.2; ui.banner(d.first ? 'Il est à toi' : (d.man.name || 'L’autre') + ' aussi', col(0)); input.radius = 260; }
   } else if (type === 'hostTake') {
     if (!d.prev) input.radius = Math.min(input.radius, 170);
     waves.push({ x: d.host.x, y: d.host.y, r: 90, c: game.pal(0).hot, age: 0, dur: 0.6 });
@@ -269,7 +275,7 @@ game.on((type, d) => {
       waves.push({ x: n.x, y: n.y, r: 240, c: game.pal(0).mid, age: -dl - 0.15, dur: 1.9 });
     }
   }
-  else if (type === 'lost' && !demo) { mode = 'ending'; endTimer = 3.4; endWin = false; lostWhy = d.why || 'heart'; document.body.classList.remove('playing'); if (lostWhy === 'fail') { flash = 2.5; shake = 22; audio.play('dead'); ui.banner('Stérilisation', '#ffffff'); } if (lostWhy === 'host') { flash = 1; shake = 14; audio.play('dead'); ui.banner('Cœur déchiré', '#ff6a7a'); } }
+  else if (type === 'lost' && !demo) { mode = 'ending'; endTimer = 3.4; endWin = false; lostWhy = d.why || 'heart'; document.body.classList.remove('playing'); if (lostWhy === 'fail') { flash = 2.5; shake = 22; audio.play('dead'); ui.banner((level.failText && level.failText.banner) || 'Stérilisation', '#ffffff'); } if (lostWhy === 'host') { flash = 1; shake = 14; audio.play('dead'); ui.banner('Cœur déchiré', '#ff6a7a'); } }
 });
 
 // ---- culture sans fin : une suite de boîtes tirées au hasard, de plus en plus dures, avec son propre génome ----
@@ -512,7 +518,8 @@ function render(rdt = 1 / 60) {
   if (hc) {
     const mv = game.hosts.move, la = 90 / cam.hz;
     const tx = hc.x + mv[0] * la, ty = hc.y + mv[1] * la, e = cam.hk * cam.hk * (3 - 2 * cam.hk);
-    cam.z += (1 + (cam.hz - 1) * e - cam.z) * Math.min(1, rdt * 4);
+    const hz = hc.kind === 'man' ? Math.min(cam.hz, 1.5) : cam.hz;
+    cam.z += (1 + (hz - 1) * e - cam.z) * Math.min(1, rdt * (hc.kind === 'man' ? 1.2 : 4));
     const fl = Math.min(1, rdt * (2.2 + 4 * e));
     cam.x += (tx - cam.x) * fl; cam.y += (ty - cam.y) * fl;
     const hw = canvas.width / (2 * base * cam.z), hh = canvas.height / (2 * base * cam.z);
@@ -560,8 +567,8 @@ function render(rdt = 1 / 60) {
   { const kk = innerWidth / canvas.width; ui.labels((mode === 'play' || mode === 'ending' || mode === 'pause') && level ? level.labels || null : null, (x, y) => { const p = ren.worldToScreen(x, y); return [p[0] * kk, p[1] * kk]; }); }
   ren.eyeN = game.P.eyeN; ren.eyes.set(game.P.eyes);
   ren.front[0] = game.P.front[0]; ren.front[1] = game.P.front[1];
-  for (let mi = 0; mi < 2; mi++) { const mm = game.men[mi]; if (mm) { ren.man[mi * 4] = mm.x; ren.man[mi * 4 + 1] = mm.y; ren.man[mi * 4 + 2] = mm.angle; ren.man[mi * 4 + 3] = 1; ren.manWalk[mi] = mm.walk; } else ren.man[mi * 4 + 3] = 0; }
   ren.clearSprites();
+  for (let mi = 0; mi < 2; mi++) { const mm = game.men[mi]; if (mm) { ren.man[mi * 4] = mm.x; ren.man[mi * 4 + 1] = mm.y; ren.man[mi * 4 + 2] = mm.angle; ren.man[mi * 4 + 3] = 1; ren.manWalk[mi] = mm.walk; ren.manInf[mi] = mm.host ? 1 : (mm.inf || 0); if (!mm.host && mm.inf > 0.01) ren.sprite(mm.x, mm.y, 130, 0, game.pal(0).mid[0], game.pal(0).mid[1], game.pal(0).mid[2], mm.inf, 0, 1, 1, 0.1); } else { ren.man[mi * 4 + 3] = 0; ren.manInf[mi] = 0; } }
   const demo = level && level.demo;
   for (const n of game.nodes) {
     const col = n.owner >= 0 ? game.pal(n.owner).mid : n.exit ? [0.75, 0.9, 1.0] : [0.30, 0.52, 0.28];
@@ -601,7 +608,8 @@ function render(rdt = 1 / 60) {
   if (game.hosts.on) {
     const pm = game.pal(0).mid, ph = game.pal(0).hot, H = game.hosts;
     for (const c of H.list) {
-      if (ren.hostN < 16) { const b = ren.hostN++ * 3; ren.hosts[b] = c.x; ren.hosts[b + 1] = c.y; ren.hosts[b + 2] = c.r * (c.kind === 'queen' ? 1.25 : 1.5); }
+      if (c.kind === 'man') { if (c === H.ctrl) ren.sprite(c.x, c.y, 120, 2, ph[0], ph[1], ph[2], 0, 1, 0.5); continue; }
+      if (ren.hostN < 16) { const b = ren.hostN++ * 3; ren.hosts[b] = c.x; ren.hosts[b + 1] = c.y; ren.hosts[b + 2] = c.r * (c.kind === 'queen' ? 1.25 : c === H.ctrl ? 2.6 : 1.5); }
       const K = KINDS[c.kind], mine = c.state === 'mine', wild = c.kind === 'soldier' ? [1.0, 0.36, 0.16] : c.kind === 'queen' ? [1.0, 0.62, 0.30] : [0.95, 0.60, 0.26];
       const k = mine ? 1 : c.inf, jx = c.hurt > 0 ? (Math.random() - 0.5) * 3 * c.hurt : 0, jy = c.hurt > 0 ? (Math.random() - 0.5) * 3 * c.hurt : 0;
       ren.sprite(c.x + jx, c.y + jy, c.r * 2.15, 12, wild[0] + (pm[0] - wild[0]) * k, wild[1] + (pm[1] - wild[1]) * k, wild[2] + (pm[2] - wild[2]) * k,

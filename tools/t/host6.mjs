@@ -1,0 +1,30 @@
+// acte V : écrans (cinq actes), note du carnet, puis vraies touches dans la fourmilière : marche, Tab, F, Espace
+export default async (a) => {
+  await a.send('Page.reload', { ignoreCache: true }); await a.sleep(4500);
+  await a.eval('window.__noBlurPause = true; 1');
+  await a.eval(`const s = window.__g.save(); s.unlocked = 19; for (const l of window.__g.LEVELS.slice(0, 17)) { s.done[l.id] = 1; s.best[l.id] = 200; } window.__g.act('title'); 1`);
+  await a.eval(`window.__g.act('levels'); 1`); await a.sleep(1200); await a.shot('h6-levels');
+  await a.eval(`window.__g.act('play', '17'); 1`); await a.sleep(1500); await a.shot('h6-brief17');
+  await a.eval(`window.__g.act('title'); window.__g.act('play', '19'); 1`); await a.sleep(1500); await a.shot('h6-brief19');
+  await a.eval(`window.__g.act('title'); window.__g.act('play', '18'); 1`); await a.sleep(800);
+  await a.eval(`window.__g.act('go'); 1`); await a.sleep(7000);
+  const pos = async () => JSON.parse(await a.eval(`(() => { const H = window.__g.game.hosts; return JSON.stringify({ c: [Math.round(H.ctrl.x), Math.round(H.ctrl.y)], id: H.ctrl.id, order: H.order, sprint: +H.sprint.toFixed(1), z: +window.__g.cam.z.toFixed(2) }); })()`));
+  const p0 = await pos();
+  await a.key('keyDown', 'd', 'KeyD', 68); await a.sleep(1200); await a.key('keyUp', 'd', 'KeyD', 68);
+  const p1 = await pos();
+  await a.key('keyDown', 'ArrowUp', 'ArrowUp', 38); await a.sleep(700); await a.key('keyUp', 'ArrowUp', 'ArrowUp', 38);
+  const p2 = await pos();
+  await a.key('keyDown', 'Tab', 'Tab', 9); await a.key('keyUp', 'Tab', 'Tab', 9); await a.sleep(300);
+  const p3 = await pos();
+  await a.key('keyDown', 'f', 'KeyF', 70); await a.key('keyUp', 'f', 'KeyF', 70); await a.sleep(300);
+  const p4 = await pos();
+  await a.key('keyDown', ' ', 'Space', 32); await a.key('keyUp', ' ', 'Space', 32);
+  await a.key('keyDown', 'q', 'KeyA', 65); await a.sleep(1000); await a.key('keyUp', 'q', 'KeyA', 65);
+  const p5 = await pos();
+  await a.sleep(600); await a.shot('h6-play');
+  console.log(JSON.stringify({ p0, p1, p2, p3, p4, p5, buds: await a.eval('window.__g.game.buds.length') }));
+  await a.key('keyDown', 'Escape', 'Escape', 27); await a.key('keyUp', 'Escape', 'Escape', 27); await a.sleep(900); await a.shot('h6-pause');
+  await a.eval(`window.__g.act('help'); 1`); await a.sleep(900); await a.shot('h6-help');
+  await a.eval(`window.__g.act('title'); 1`);
+  return await a.eval('window.__errs.join(" | ") || "aucune erreur"');
+};

@@ -5,9 +5,9 @@ import { SIM_W, SIM_H, LOW_W, LOW_H } from './sim.js';
 // need : densité moyenne de matière (agents par cellule) autour du corps ; time : secondes à tenir
 export const KINDS = {
   ant:     { r: 11, speed: 118, hp: 60,  need: 45, time: 2.0, ctrlSpeed: 215, bite: 7,  name: 'Ouvrière' },
-  soldier: { r: 16, speed: 150, hp: 170, need: 150, time: 7.0, ctrlSpeed: 195, bite: 18, name: 'Soldat' },
+  soldier: { r: 16, speed: 150, hp: 170, need: 150, time: 6.0, ctrlSpeed: 195, bite: 18, name: 'Soldat' },
   queen:   { r: 44, speed: 0,   hp: 900, need: 220, time: 14,  ctrlSpeed: 0,   bite: 0,  name: 'Reine' },
-  man:     { r: 34, speed: 0,   hp: 9999, need: 1e9, time: 1, ctrlSpeed: 150, bite: 0,  name: 'Lui' },
+  man:     { r: 34, speed: 0,   hp: 520, need: 1e9, time: 1,  ctrlSpeed: 150, bite: 0,  name: 'Lui' },
 };
 
 const SLIDE = [0, 0.55, -0.55, 1.05, -1.05, 1.5, -1.5];
@@ -16,7 +16,7 @@ export class Hosts {
   constructor(game) { this.game = game; this.list = []; this.ctrl = null; this.order = 'follow'; this.had = false; this.move = [0, 0]; this.on = false; this.sprint = 0; }
 
   reset(level) {
-    this.list = []; this.ctrl = null; this.order = 'follow'; this.had = false; this.move = [0, 0]; this.sprint = 0; this.alarm = 0; this.kills = 0; this.taken = 0; this.heartHp = 100;
+    this.list = []; this.ctrl = null; this.order = 'follow'; this.had = false; this.move = [0, 0]; this.sprint = 0; this.alarm = 0; this.kills = 0; this.taken = 0; this.heartHp = 100; this.alarmed = 0;
     this.on = !!level.host;
     if (!this.on) return;
     this.cfg = typeof level.host === 'object' ? level.host : {};
@@ -162,7 +162,7 @@ export class Hosts {
   update(dt) {
     if (!this.on) return;
     const g = this.game, playing = g.state === 'playing', cfg = this.cfg;
-    this.sprint = Math.max(0, this.sprint - dt); this.alarm = Math.max(0, this.alarm - dt);
+    this.sprint = Math.max(0, this.sprint - dt); this.alarm = Math.max(0, this.alarm - dt); this.alarmed = Math.max(0, (this.alarmed || 0) - dt);
     // la meute suit l'hôte piloté par les galeries : un champ de distances rafraîchi souvent
     this.packT -= dt;
     if (this.ctrl && this.packT <= 0) { this.packT = 0.35; this.packField = this.fieldTo(this.ctrl.x, this.ctrl.y, false); }
@@ -179,7 +179,7 @@ export class Hosts {
       const dens = c.dens = this.dens(c.x, c.y, c.r + 14);
       if (c.state === 'wild') {
         // contamination : assez de matière autour d'elle, assez longtemps
-        if (playing && dens > K.need) c.inf = Math.min(1, c.inf + dt / K.time); else c.inf = Math.max(0, c.inf - dt * (c.kind === 'ant' ? 0.35 : 0.12));
+        if (playing && dens > K.need) c.inf = Math.min(1, c.inf + dt / K.time); else c.inf = Math.max(0, c.inf - dt * (c.kind === 'ant' ? 0.35 : c.kind === 'queen' ? 0.03 : 0.12));
         if (c.inf >= 1) {
           c.state = 'mine'; c.hp = K.hp; c.hold = null; c.goal = null;
           g.emit('infect', { host: c, first: !this.had });
@@ -187,7 +187,7 @@ export class Hosts {
           else if (this.order === 'hold' && c.kind !== 'queen') c.hold = { x: c.x, y: c.y };
           continue;
         }
-        const slow = Math.max(c.kind === 'soldier' ? 0.6 : 0.25, 1 - dens / (c.kind === 'soldier' ? 90 : 22));
+        const slow = Math.max(c.kind === 'soldier' ? 0.35 : 0.25, 1 - dens / (c.kind === 'soldier' ? 180 : 22));
         if (c.kind === 'ant') {
           // l'ouvrière fuit la matière qui la touche, engluée ; sinon elle suit sa piste, ou flâne autour de chez elle
           if (dens > 30) {
@@ -216,7 +216,7 @@ export class Hosts {
         } else if (c.kind === 'soldier') {
           // le soldat garde son poste, charge tout corps contaminé qui approche, mord, et crache son acide sur la matière
           c.alert = Math.max(0, (c.alert || 0) - dt);
-          const see = c.alert > 0 ? 520 : 340, leash = c.alert > 0 ? 780 : 560;
+          const see = c.alert > 0 ? (cfg.alarm || 520) : 340, leash = c.alert > 0 ? Math.max(780, (cfg.alarm || 0) + 200) : 560;
           let prey = null, pd = see;
           // noyé à son poste, il remonte la matière jusqu'au corps le plus proche
           if (dens > 20) { c.alert = 6; c.prov = 5; } else c.prov = Math.max(0, (c.prov || 0) - dt);
@@ -225,9 +225,9 @@ export class Hosts {
           if (prey && playing) {
             const dx = prey.x - c.x, dy = prey.y - c.y, dl = Math.hypot(dx, dy) || 1;
             if (this.alarm <= 0) g.emit('alarm', { by: c });
-            this.alarm = 4;
+            this.alarm = 4; this.alarmed = 40;
             // l'alerte gagne les soldats voisins
-            for (const o of this.list) if (o.kind === 'soldier' && o.state === 'wild' && Math.hypot(o.x - c.x, o.y - c.y) < 520) o.alert = 6;
+            for (const o of this.list) if (o.kind === 'soldier' && o.state === 'wild' && Math.hypot(o.x - c.x, o.y - c.y) < (cfg.alarm || 520)) o.alert = 6;
             if (dl > c.r + prey.r + 3) {
               let s;
               if (dl < 110) s = [dx / dl, dy / dl];
@@ -239,13 +239,15 @@ export class Hosts {
             if (dl > 26) { const s = this.steer(c, this.fieldTo(c.home.x, c.home.y), c.home.x, c.home.y); vx = s[0] * K.speed * 0.6 * slow; vy = s[1] * K.speed * 0.6 * slow; }
           }
           c.acid -= dt;
-          if (playing && dens > 20 && c.acid <= 0 && c.inf < 0.85) { c.acid = 4.4; g.toxin(c.x, c.y, 82, 9, 3.6, 2.4); }
+          if (playing && dens > 20 && c.acid <= 0 && c.inf < 0.85) { c.acid = 4.4; g.toxin(c.x, c.y, 82, 9, 3.6, 2.4); for (const o of bodies) if (Math.hypot(o.x - c.x, o.y - c.y) < 74) { o.hp -= 12; o.hurt = 1; } }
         } else if (c.kind === 'queen' && playing && cfg.lay) {
           // tant qu'elle est libre, la reine pond : la fourmilière se repeuple
           this.layT -= dt;
           if (this.layT <= 0) {
             this.layT = cfg.lay;
-            if (this.wild('ant').length < (cfg.layMax ?? 6)) { const routes = cfg.routes || [null]; const n = this.spawn('ant', c.x + c.r + 12, c.y + (Math.random() - 0.5) * 40, { route: routes[(Math.random() * routes.length) | 0] }); g.emit('lay', { host: n, mine: false }); }
+            // en alerte, elle pond des soldats
+            if (cfg.laySoldier && this.alarmed > 0 && this.wild('soldier').length < cfg.laySoldier) { const n = this.spawn('soldier', c.x - c.r - 20, c.y + (Math.random() - 0.5) * 60); n.home = { x: c.x - 150 - Math.random() * 120, y: c.y + (Math.random() - 0.5) * 240 }; g.emit('lay', { host: n, mine: false, soldier: true }); }
+            else if (this.wild('ant').length < (cfg.layMax ?? 6) && this.list.length < (cfg.popMax ?? 22)) { const routes = cfg.routes || [null]; const n = this.spawn('ant', c.x + c.r + 12, c.y + (Math.random() - 0.5) * 40, { route: routes[(Math.random() * routes.length) | 0] }); g.emit('lay', { host: n, mine: false }); }
           }
         }
       } else {

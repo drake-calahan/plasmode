@@ -2,7 +2,7 @@
 
 Tu n'es pas un être. Tu es l'instinct d'une chose qui pousse.
 
-Une souche de Physarum, la boîte 7, observée par un laborantin dont tu lis le carnet. Quatre actes, dix-sept lieux : d'abord la boîte, puis ce qu'il y a autour, puis le laboratoire entier.
+Une souche de Physarum, la boîte 7, observée par un laborantin dont tu lis le carnet. Cinq actes, vingt lieux : d'abord la boîte, puis ce qu'il y a autour, puis le laboratoire entier, puis ce qui marche dans ses murs.
 
 ## Lancer le jeu
 
@@ -24,6 +24,9 @@ Pour quitter : bouton « Quitter » du menu, ou Alt+F4.
 | Sursaut | Espace |
 | Toxine | E |
 | Bourgeon (source temporaire) | A |
+| Marcher avec l'hôte (acte V) | Z Q S D ou les flèches |
+| Changer de corps (acte V) | Tab |
+| Poster la meute ou la rappeler (acte V) | F |
 | Organe sur le nœud survolé : Épine, Sporange, Ganglion, Œil | 1, 2, 3, 4 (X pour résorber) |
 | Capture d'écran (dossier `captures`) | C |
 | Masquer ou afficher l'interface | H |
@@ -51,6 +54,16 @@ Pose le curseur sur un de tes nœuds et presse une touche. Un organe prend un pe
 - **Ganglion (3)** : trace un courant en partant de lui, il le retient et le rejoue sans fin.
 - **Œil (4)** : éclaire le noir alentour et dévoile les courants que tracent les rivales.
 
+## Les hôtes (acte V)
+
+- Une fourmi prise dans ta matière ralentit. Appelle la matière sur elle : noyée assez longtemps, elle devient tienne.
+- Ton cœur est alors dans ce corps. Tu le pilotes au clavier pendant que la souris continue de guider la matière, qui naît là où tu marches.
+- Les fourmis traversent la poussière de plâtre qui tue ta matière : elles t'emmènent là où tu ne pouvais pas ramper.
+- Chaque corps contaminé rejoint la meute. Tab passe de l'un à l'autre, F les poste là où ils sont : un corps posté garde le réseau vivant autour de lui.
+- Les soldats mordent tes corps et crachent leur acide sur ta matière. Ne les affronte pas à découvert : attends-les sur ton terrain, ils s'y engluent et changent de camp.
+- Si ton dernier corps meurt, le cœur gît à terre. Engloutis vite un autre corps, avant qu'un soldat ne le trouve.
+- Espace fait toujours sursauter la matière, et ton hôte bondit avec elle.
+
 ## Ce qui ne joue pas comme toi
 
 - **Le phage** court le long des veines, retourne la matière contre son hôte et meurt dès qu'il n'a plus rien de relié à dévorer. Tranche devant lui au clic droit.
@@ -59,8 +72,9 @@ Pose le curseur sur un de tes nœuds et presse une touche. Un organe prend un pe
 
 ## Ce qu'il y a dedans
 
-- Une campagne en quatre actes et dix-sept lieux, avec le carnet du laborantin, un boss (le Léviathan), une évasion sous un mur de vapeur où ton cœur migre de kyste en kyste.
+- Une campagne en cinq actes et vingt lieux, avec le carnet du laborantin, un boss (le Léviathan), une évasion sous un mur de vapeur où ton cœur migre de kyste en kyste.
 - Un changement d'échelle : au quatrième acte, le monde devient le plan du laboratoire, quatre fois plus vaste. Chambre froide qui engourdit, salle des machines qui excite, et le laborantin en personne, qui marche vers ta plus grosse masse et l'arrose de javel.
+- Un changement de jeu : au cinquième acte, tu contamines une fourmi et tu marches. Une fourmilière à prendre, soldats et reine compris, puis un dernier hôte, beaucoup plus grand.
 - Trois rivales au caractère distinct : Azur l'équilibrée, Carmin la rapide qui sursaute, Lichen l'épais qui crache sa toxine. Elles tracent leurs propres courants et font pousser leurs propres organes.
 - Dix-huit mutations à accumuler, des étoiles à gagner sur chaque boîte.
 - Culture sans fin : des boîtes tirées au hasard, de plus en plus hostiles, un génome propre à chaque culture, trois souches jouables.
