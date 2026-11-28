@@ -19,7 +19,9 @@ Pour quitter : bouton « Quitter » du menu, ou Alt+F4.
 | Appel total (toute la matière répond) | Maj maintenu + clic gauche |
 | Sursaut | Espace |
 | Toxine | E |
+| Bourgeon (source temporaire) | A |
 | Pause | Échap |
+| Masquer ou afficher l'interface | H |
 | Plein écran | F11 |
 
 ## Le principe

@@ -13,7 +13,7 @@ export class UI {
     this.root = root; this.act = act; this.sound = sound;
     root.innerHTML = `<div id="hud">
         <div class="alert"></div>
-        <div class="goalh">Objectif<b></b></div>
+        <div class="goalh">Objectif<b></b><div class="gp"><div class="gpb"><div></div></div><span></span></div></div>
         <div class="top"><div class="bal"></div><div class="lvl"></div></div>
         <div class="mass">Matière<b>0</b></div>
         <div class="hint"></div>
@@ -84,7 +84,7 @@ export class UI {
       <div class="sub">${esc(level.sub || '')}</div>
       ${level.brief ? `<div class="brief">${esc(level.brief)}</div>` : ''}
       <div><div class="goal">${esc(level.goalText || '')}</div></div>
-      <div class="row"><button class="btn primary" data-act="go">Germer</button><button class="btn" data-act="title">Retour</button></div></div>`, 'veil deep');
+      <div class="row"><button class="btn primary" data-act="go">Germer</button>${level.free ? `<button class="btn" data-act="free">Autre souche</button>` : ''}<button class="btn" data-act="title">Retour</button></div></div>`, 'veil deep');
   }
 
   pause(level) {
@@ -109,7 +109,7 @@ export class UI {
         <label>Images par seconde</label>${seg('fps', [[0, 'Masquées'], [1, 'Affichées']])}
       </div>
       <div class="keys"><kbd>Clic gauche</kbd>attirer la matière &nbsp; <kbd>Clic droit</kbd>la repousser &nbsp; <kbd>Molette</kbd>taille de l'appel<br>
-      <kbd>Maj</kbd>appel total &nbsp; <kbd>Espace</kbd>Sursaut &nbsp; <kbd>E</kbd>Toxine &nbsp; <kbd>Échap</kbd>pause &nbsp; <kbd>F11</kbd>plein écran</div>
+      <kbd>Maj</kbd>appel total &nbsp; <kbd>Espace</kbd>Sursaut &nbsp; <kbd>E</kbd>Toxine &nbsp; <kbd>A</kbd>Bourgeon &nbsp; <kbd>Échap</kbd>pause &nbsp; <kbd>F11</kbd>plein écran</div>
       <div class="row" style="margin-top:26px"><button class="btn primary" data-act="${from}">Retour</button></div>
       <div class="foot">La finesse de la matière s'applique au prochain lancement du jeu.</div></div>`, 'veil deep');
   }
@@ -151,10 +151,12 @@ export class UI {
     if (unlock.includes('attract')) ab.push(['all', 'Maj', 'Appel total']);
     if (unlock.includes('surge')) ab.push(['surge', 'Espace', 'Sursaut']);
     if (unlock.includes('toxin')) ab.push(['toxin', 'E', 'Toxine']);
+    if (unlock.includes('bud')) ab.push(['bud', 'A', 'Bourgeon']);
     this.hud.querySelector('.abil').innerHTML = ab.map(a => `<div class="ab" data-ab="${a[0]}"><div class="k">${a[1]}</div><div class="n">${a[2]}</div><div class="cd" style="width:0"></div></div>`).join('');
     this.abEls = {}; this.hud.querySelectorAll('.ab').forEach(e => this.abEls[e.dataset.ab] = e);
     this.tm = this.hud.querySelector('.tm'); this.massEl = this.hud.querySelector('.mass b'); this.bal = this.hud.querySelector('.bal'); this.alertEl = this.hud.querySelector('.alert');
     this.bal.innerHTML = '';
+    this.gp = this.hud.querySelector('.gp'); this.gpBar = this.hud.querySelector('.gpb div'); this.gpTxt = this.hud.querySelector('.gp span'); this.gp.style.display = 'none';
     this.toasts.innerHTML = ''; this.hintEl.classList.remove('on');
   }
   hudOff() { this.hud.classList.remove('on'); }
@@ -175,6 +177,8 @@ export class UI {
     set('attract', input.mode > 0 && !input.all); set('repel', input.mode < 0); set('all', input.all && input.mode > 0);
     set('surge', game.species[0].surge > 0, game.cd.surge, t.surgeCd || 20);
     set('toxin', game.toxins.some(x => x.s === 0), game.cd.toxin, t.toxinCd || 26);
+    set('bud', game.buds.length > 0, game.cd.bud, t.budCd || 34);
+    if (game.level.progress) { const pr = game.level.progress(game); this.gp.style.display = 'block'; this.gpBar.style.width = Math.min(100, pr.k * 100).toFixed(1) + '%'; this.gpTxt.textContent = pr.text; }
     this.alertEl.style.boxShadow = `inset 0 0 ${120 + 120 * game.danger}px rgba(255,40,60,${(0.42 * game.danger).toFixed(3)})`;
   }
 

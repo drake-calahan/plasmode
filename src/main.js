@@ -72,9 +72,12 @@ addEventListener('keydown', e => {
   if (e.repeat) return;
   if (e.code === 'Escape') { if (mode === 'play') act('pause'); else if (mode === 'pause') act('resume'); else if (ui.current === 'options') act(optFrom); else if (['levels', 'brief'].includes(ui.current)) act('title'); }
   if (mode === 'play') {
+    const k = (e.key || '').toLowerCase();
     if (e.code === 'Space') { e.preventDefault(); game.useSurge(); }
-    if (e.code === 'KeyE') game.useToxin(wx, wy);
-    if (e.code === 'KeyP') act('pause');
+    if (k === 'e') game.useToxin(wx, wy);
+    if (k === 'a' || k === 'q') game.useBud(wx, wy);
+    if (k === 'p') act('pause');
+    if (k === 'h') document.getElementById('hud').classList.toggle('on');
   }
 });
 addEventListener('keyup', e => { if (e.key === 'Shift') input.shift = false; });
@@ -92,7 +95,8 @@ game.on((type, d) => {
     else if (d.prev === 0) { audio.play('lost'); ui.toast(...at(d.node), 'Nœud perdu', '#ff6a7a'); shake = Math.max(shake, 5); }
     else audio.play('rivalCapture');
   } else if (type === 'sever') {
-    if (demo || d.node.owner !== 0) return;
+    if (demo) return;
+    if (d.node.owner !== 0) { if (mode === 'play') { audio.play('cut'); ui.toast(...at(d.node), 'Nœud ennemi isolé', col(0)); waves.push({ x: d.node.x, y: d.node.y, r: 60, c: PALETTES[0].hot, age: 0, dur: 0.6 }); } return; }
     audio.play('sever'); ui.toast(...at(d.node), 'Veine sectionnée', '#ff8a5a'); shake = Math.max(shake, 4);
   } else if (type === 'reconnect') {
     if (demo || d.node.owner !== 0) return;
@@ -105,8 +109,9 @@ game.on((type, d) => {
     shake = Math.max(shake, 16); flash = 1; audio.play(d.species === 0 ? 'dead' : 'eliminated');
     if (d.species !== 0) ui.banner((level.rivals[d.species] ? RIVALS[level.rivals[d.species].kind].name : 'Colonie') + ' s\'éteint', col(d.species));
   } else if (type === 'surge') { if (d.s === 0 && !demo) { audio.play('surge'); flash = Math.max(flash, 0.5); zoomPulse = 1; } }
-  else if (type === 'toxin') { if (d.s === 0 && !demo) audio.play('toxin'); waves.push({ x: d.x, y: d.y, r: d.r * 1.3, c: [0.6, 1.0, 0.4], age: 0, dur: 0.8 }); }
-  else if (type === 'deny') audio.play('deny');
+  else if (type === 'toxin') { if (!demo) audio.play('toxin'); waves.push({ x: d.x, y: d.y, r: d.r * 1.3, c: d.s === 0 ? [0.9, 1.0, 0.3] : PALETTES[d.s].mid, age: 0, dur: 0.8 }); if (d.s !== 0 && !demo && !hintShown.has('rtox')) { hintShown.add('rtox'); ui.hint('Lichen crache sa toxine sur ce qu’il défend. Recule, puis reviens.', 5000); } }
+  else if (type === 'deny') { audio.play('deny'); if (d.why === 'bud') ui.hint('Le bourgeon se pose sur ta propre matière.', 3500); }
+  else if (type === 'bud') { audio.play('bud'); waves.push({ x: d.x, y: d.y, r: 80, c: PALETTES[0].hot, age: 0, dur: 0.8 }); }
   else if (type === 'won' && !demo) { mode = 'ending'; endTimer = 3.2; endWin = true; audio.play('won'); ui.banner('Souche dominante', col(0)); document.body.classList.remove('playing'); }
   else if (type === 'lost' && !demo) { mode = 'ending'; endTimer = 3.4; endWin = false; document.body.classList.remove('playing'); }
 });
@@ -201,6 +206,7 @@ function update() {
     alarmT -= 1 / 60;
     const heart = game.nodes.find(n => n.isHeart && n.home === 0);
     if (heart && heart.capBy > 0 && heart.prog > 0.05 && alarmT <= 0) { alarmT = 1.4; audio.play('alarm'); if (!hintShown.has('heart')) { hintShown.add('heart'); ui.hint("Ton cœur est attaqué. S'il tombe, tout est perdu."); } }
+    if (!hintShown.has('contact') && game.combat > 0.12 && game.time > 8) { hintShown.add('contact'); ui.banner('Contact', '#ffd9a0'); audio.play('alarm'); }
     // conseils
     for (let i = 0; i < hintQueue.length; i++) {
       const h = hintQueue[i];
@@ -222,11 +228,19 @@ function frame(now) {
   if (mode === 'ending') { endTimer -= rdt; if (endTimer <= 0) finish(); }
   if (level && level.demo) {
     demoTimer += rdt;
+    if (!perfChecked && time > 4 && document.hasFocus() && rdt < 0.09) {
+      perfN++; perfSum += rdt;
+      if (perfN >= 240) {
+        perfChecked = true;
+        if (perfSum / perfN > 0.024 && save.opts.quality > 0 && !q.has('r')) { save.opts.quality--; persist(); location.reload(); }
+      }
+    }
     if (game.state !== 'playing' || demoTimer > 200) { if (!demoEnd) demoEnd = time; if (time - demoEnd > 6) { demoEnd = 0; startDemo(); } }
   }
   render(rdt);
   requestAnimationFrame(frame);
 }
+let perfChecked = false, perfN = 0, perfSum = 0;
 let demoEnd = 0, devView = null, introT = 9, focus = null, focusK = 0, alarmT = 0;
 
 function render(rdt = 1 / 60) {
@@ -258,7 +272,7 @@ function render(rdt = 1 / 60) {
   if (devView) { ren.view[0] = devView[0]; ren.view[1] = devView[1]; ren.view[2] = base * devView[2]; }
   ren.flash = flash * 0.5;
   ren.fade += ((mode === 'pause' ? 0.55 : 1) - ren.fade) * Math.min(1, rdt * 2.5);
-  ren.aberr = 0.012 + 0.05 * Math.min(1, sk / 16) + 0.02 * game.danger;
+  ren.aberr = 0.006 + 0.05 * Math.min(1, sk / 16) + 0.02 * game.danger;
   const me = game.species[0];
   for (let s = 0; s < 4; s++) ren.pulse[s] = 1 + (game.species[s].surge > 0 ? 1.5 : 0);
 
@@ -271,8 +285,9 @@ function render(rdt = 1 / 60) {
     ren.sprite(n.x, n.y, n.r * (n.isHeart ? 2.4 : 2.1), n.isHeart ? 1 : 0, cc[0] * k + col[0] * (1 - k), cc[1] * k + col[1] * (1 - k), cc[2] * k + col[2] * (1 - k),
       n.prog, n.phase, n.owner < 0 || n.connected ? 1 : 0, n.owner >= 0 ? 1 : 0, n.v / 16000);
   }
+  for (const bd of game.buds) ren.sprite(bd.x, bd.y, 30, 0, 1.0, 0.85, 0.4, bd.life / bd.max, bd.x, 1, 0, 1);
   for (const l of game.lights) if (l.power > 0.05) ren.sprite(l.x, l.y, 46, 4, 1.0, 0.86, 0.55, 0, 0, 0);
-  for (const x of game.toxins) ren.sprite(x.x, x.y, x.r * 1.25, 5, 0.45, 1.0, 0.3, Math.min(1, x.life / 0.8), x.x * 0.01);
+  for (const x of game.toxins) { const tc = x.s === 0 ? [0.9, 1.0, 0.25] : PALETTES[x.s].mid; ren.sprite(x.x, x.y, x.r * 1.25, 5, tc[0], tc[1], tc[2], Math.min(1, x.life / 0.8), x.x * 0.01); }
   for (let i = waves.length - 1; i >= 0; i--) {
     const w = waves[i]; w.age += rdt;
     if (w.age >= w.dur) { waves.splice(i, 1); continue; }
@@ -302,10 +317,11 @@ requestAnimationFrame(frame);
 
 // ---- outils de développement (console) ----
 window.__bal = []; window.__balDone = true;
-window.__runBal = async (levels, picks, cfg, maxT = 360) => {
+window.__runBal = async (levels, picks, cfg, maxT = 360, perLevel = null) => {
   const g = window.__g; window.__balDone = false;
   for (const i of levels) {
-    g.start(i, picks || {}); if (cfg) g.bot(cfg);
+    // perLevel : génome attendu à ce stade ({} = aucun) ; sinon picks
+    g.start(i, perLevel || picks || {}); if (cfg) g.bot(cfg);
     let t = 0; while (game.state === 'playing' && t < maxT) { await g.advance(10); t += 10; }
     window.__bal.push(i + ':' + game.state + '@' + Math.round(game.time) + ' ' + JSON.stringify(g.info().sp.map(s => [s.s, Math.round(s.n / 1000), s.nodes])));
   }

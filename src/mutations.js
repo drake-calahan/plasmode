@@ -16,11 +16,12 @@ export const MUTATIONS = [
   { id: 'cicatrice', name: 'Cicatrisation', glyph: '✚', text: 'La matière nourrie récupère 60 % plus vite de ses blessures.', max: 2, apply: (t, n) => { t.regen *= Math.pow(1.6, n); } },
   { id: 'sursaut', name: 'Sursaut prolongé', glyph: '⚡', text: 'Le Sursaut dure plus longtemps et revient plus vite.', max: 2, needs: 'surge', apply: (t, n) => { t.surgeDur = 3.5 + 1.5 * n; t.surgeCd = 20 - 4 * n; } },
   { id: 'toxine', name: 'Toxine concentrée', glyph: '☣', text: 'Le nuage toxique est plus large, plus violent, plus fréquent.', max: 2, needs: 'toxin', apply: (t, n) => { t.toxinR = 95 + 28 * n; t.toxinPow = 2.4 + 0.9 * n; t.toxinCd = 26 - 5 * n; } },
+  { id: 'bourgeon', name: 'Bourgeons vivaces', glyph: '❀', text: 'Les bourgeons vivent plus longtemps et repoussent plus vite.', max: 2, needs: 'bud', apply: (t, n) => { t.budLife = 22 + 9 * n; t.budCd = 34 - 7 * n; } },
 ];
 
 export function playerTraits(picks) {
   const t = baseTraits();
-  t.surgeDur = 3.5; t.surgeCd = 20; t.toxinR = 95; t.toxinPow = 2.4; t.toxinCd = 26;
+  t.surgeDur = 3.5; t.surgeCd = 20; t.toxinR = 95; t.toxinPow = 2.4; t.toxinCd = 26; t.budLife = 22; t.budCd = 34;
   for (const m of MUTATIONS) { const n = picks[m.id] || 0; if (n > 0) m.apply(t, n); }
   return t;
 }

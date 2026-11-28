@@ -77,7 +77,10 @@ export class Game {
       prog: 0, capBy: -1, connected: false, reserve: 0, phase: Math.random() * 6.28, dens: [0, 0, 0, 0] });
     this.lights = (level.lights || []).map(l => ({ ...l }));
     this.toxins = [];
-    this.cd = { surge: 0, toxin: 0 };
+    this.cd = { surge: 0, toxin: 0, bud: 0 };
+    this.buds = [];
+    this.goalT = 0;
+    this.band = 1;
     this.combat = 0; this.danger = 0;
     this.unlock = level.unlock || ['attract', 'repel', 'surge', 'toxin'];
     // murs
@@ -104,7 +107,7 @@ export class Game {
     for (let j = 0; j < LOW_H; j++) for (let i = 0; i < LOW_W; i++) {
       let n = 0;
       for (let y = 1; y < CELL; y += 3) for (let x = 1; x < CELL; x += 3)
-        if (this.wallData[((j * CELL + y) * SIM_W + i * CELL + x) * 4] > 127) n++;
+        { const o = ((j * CELL + y) * SIM_W + i * CELL + x) * 4; if (this.wallData[o] > 127 || this.wallData[o + 1] > 127) n++; }   // roche ou sel : l'IA contourne
       g[j * LOW_W + i] = n >= 5 ? 1 : 0;
     }
     // distances de marche entre nœuds (BFS sur la grille)
@@ -213,6 +216,14 @@ export class Game {
     }
 
     this.updateCaps();
+    // élastique : les rivales ralentissent un peu quand le joueur est à la peine, accélèrent quand il domine
+    {
+      let tot = 0, alive = 0;
+      for (const sp of this.species) if (sp.active && sp.alive) { tot += sp.count; alive++; }
+      const k = tot > 0 && alive > 1 ? (this.species[0].count / tot) * alive : 1;
+      const target = this.level.demo || this.difficulty === 2 ? 1 : Math.max(0.68, Math.min(1.18, 0.62 + 0.38 * k));
+      this.band += (target - this.band) * 0.04;
+    }
     let danger = 0;
     for (const n of this.nodes) if (n.owner === 0 && n.capBy > 0) danger = Math.max(danger, (n.isHeart ? 1 : 0.45) * (0.4 + 0.6 * n.prog));
     this.danger = danger;
@@ -224,12 +235,10 @@ export class Game {
     if (this.state === 'playing') {
       const me = this.species[0];
       const rivals = this.species.filter(sp => sp.s > 0 && sp.active);
+      const rivalsDead = rivals.length > 0 && rivals.every(r => !r.alive);
+      const custom = this.level.goal ? this.level.goal(this, dt) : false;
       if (!me.alive) { this.state = 'lost'; this.emit('lost', {}); }
-      else if (this.level.goal) {
-        const g = this.level.goal(this);
-        if (g) { this.state = 'won'; this.emit('won', {}); }
-      } else if (rivals.length && rivals.every(r => !r.alive)) { this.state = 'won'; this.emit('won', {}); }
-      else if (!rivals.length && this.nodes.every(n => n.owner === 0)) { this.state = 'won'; this.emit('won', {}); }
+      else if (custom || rivalsDead || (!rivals.length && !this.level.goal && this.nodes.every(n => n.owner === 0))) { this.state = 'won'; this.emit('won', {}); }
     }
   }
 
@@ -263,7 +272,7 @@ export class Game {
   step(dt) {
     const P = this.P, sim = this.sim;
     this.time += dt; this.tick++;
-    this.cd.surge = Math.max(0, this.cd.surge - dt); this.cd.toxin = Math.max(0, this.cd.toxin - dt);
+    this.cd.surge = Math.max(0, this.cd.surge - dt); this.cd.toxin = Math.max(0, this.cd.toxin - dt); this.cd.bud = Math.max(0, this.cd.bud - dt);
     if (sim.densityFresh) {
       sim.densityFresh = false;
       // la densité lue est en agents réels : on la ramène en unités de matière
@@ -340,6 +349,12 @@ export class Game {
         P.nodes[b] = n.x; P.nodes[b + 1] = n.y; P.nodes[b + 2] = n.isHeart ? 0.7 : 1.0; P.nodes[b + 3] = n.owner; nn++;
       }
     }
+    // bourgeons : sources temporaires posées par le joueur
+    for (let i = this.buds.length - 1; i >= 0; i--) {
+      const bd = this.buds[i]; bd.life -= dt;
+      if (bd.life <= 0) { this.buds.splice(i, 1); this.emit('budEnd', { bud: bd }); continue; }
+      if (sn < MAX_SRC) { const b = sn * 4; P.src[b] = bd.x; P.src[b + 1] = bd.y; P.src[b + 2] = 15; P.src[b + 3] = bd.s; sn++; }
+    }
     P.srcN = sn; P.nodeN = nn;
 
     // naissances
@@ -350,7 +365,7 @@ export class Game {
       const deficit = sp.cap - sp.count;
       if (deficit <= 0) continue;
       const early = this.time < 4 ? 3 : 1;
-      want[sp.s] = sp.traits.fertility * early * sp.cap * Math.min(1, deficit / (0.06 * sp.cap)) * dt;
+      want[sp.s] = sp.traits.fertility * (sp.s > 0 ? this.band : 1) * early * sp.cap * Math.min(1, deficit / (0.06 * sp.cap)) * dt;
       total += want[sp.s];
     }
     const dead = Math.max(1, sim.N - alive * this.agentScale);
@@ -392,6 +407,20 @@ export class Game {
     const t = this.species[0].traits;
     this.cd.surge = t.surgeCd || 20; this.surge(0, t.surgeDur || 3.5); return true;
   }
+  useBud(x, y) {
+    if (this.state !== 'playing' || !this.unlock.includes('bud')) return false;
+    if (this.cd.bud > 0) { this.emit('deny', {}); return false; }
+    // il faut de la matière à soi sous le curseur
+    const ci = Math.floor(x / CELL), cj = Math.floor(y / CELL); let d = 0;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const k = ((cj + dj) * LOW_W + ci + di) * 4; if (k >= 0 && k < this.sim.density.length) d += this.sim.density[k]; }
+    if (d < 12) { this.emit('deny', { why: 'bud' }); return false; }
+    const t = this.species[0].traits;
+    this.cd.bud = t.budCd || 34;
+    const life = t.budLife || 22;
+    this.buds.push({ x, y, s: 0, life, max: life });
+    if (this.buds.length > 3) this.buds.shift();
+    this.emit('bud', { x, y }); return true;
+  }
   useToxin(x, y) {
     if (this.state !== 'playing' || !this.unlock.includes('toxin')) return false;
     if (this.cd.toxin > 0) { this.emit('deny', {}); return false; }
@@ -410,10 +439,11 @@ export function makeAI(cfg) {
     delay: cfg.delay ?? 6,
     surge: cfg.surge ?? 0, surgeCd: 8 + Math.random() * 8,
     heartAfter: cfg.heartAfter ?? 75,
+    toxin: cfg.toxin ?? 0, toxinCd: 15 + Math.random() * 10,
     push: cfg.push || null,   // { every, dur } : assauts périodiques où toute la colonie se jette sur une cible
     timer: 0, target: null, mode: 'grow',
     think(game, sp, dt) {
-      ai.timer -= dt; ai.surgeCd -= dt;
+      ai.timer -= dt; ai.surgeCd -= dt; ai.toxinCd -= dt;
       if (game.time < ai.delay) { sp.will = []; return; }
       if (ai.timer > 0) return;
       ai.timer = ai.tempo * (0.8 + Math.random() * 0.4);
@@ -429,6 +459,8 @@ export function makeAI(cfg) {
       }
       if (threatened) {
         sp.will.push({ x: threatened.x, y: threatened.y, str: Math.min(0.9, ai.power + 0.25), r: threatened.isHeart ? 330 : 240 });
+        // nuage toxique sur le nœud assiégé
+        if (ai.toxin > 0 && ai.toxinCd <= 0 && threatened.prog > 0.25) { ai.toxinCd = ai.toxin; game.toxin(threatened.x, threatened.y, 85, s, 1.9, 4); }
         ai.mode = 'defend';
         if (threatened.isHeart) return;
       }

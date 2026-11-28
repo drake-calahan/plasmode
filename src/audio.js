@@ -14,6 +14,7 @@ export class AudioEngine {
     this.master = ctx.createGain(); this.master.gain.value = this.vol;
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; comp.attack.value = 0.005; comp.release.value = 0.25;
     this.master.connect(comp); comp.connect(ctx.destination);
+    this.an = ctx.createAnalyser(); this.an.fftSize = 2048; comp.connect(this.an);   // mesure du niveau (outil de test)
     // réverbération : réponse impulsionnelle fabriquée
     const len = ctx.sampleRate * 4.5, ir = ctx.createBuffer(2, len, ctx.sampleRate);
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) { const t = i / len; d[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, 2.6) * (0.6 + 0.4 * Math.sin(i * 0.0007 + c)); } }
@@ -55,6 +56,12 @@ export class AudioEngine {
     this.timer = setInterval(() => this.schedule(), 60);
   }
 
+  level() {
+    if (!this.an) return null;
+    const d = new Float32Array(this.an.fftSize); this.an.getFloatTimeDomainData(d);
+    let pk = 0, sq = 0; for (const x of d) { pk = Math.max(pk, Math.abs(x)); sq += x * x; }
+    return { peak: +pk.toFixed(3), rms: +Math.sqrt(sq / d.length).toFixed(3), state: this.ctx.state };
+  }
   setVolume(v) { this.vol = v; if (this.master) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
   setMusic(v) { this.musicVol = v; if (this.music) this.music.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
 
@@ -153,6 +160,8 @@ export class AudioEngine {
       case 'rivalCapture': [27, 24].forEach((d, i) => this.pluck(t + i * 0.09, ROOT + sh + d, 1, 0.07)); break;
       case 'lost': [22, 19, 15, 12].forEach((d, i) => this.tone(t + i * 0.09, n(d), 0.5, 0.11, 'triangle')); this.noise(t, 0.5, 0.12, 900, 200); break;
       case 'sever': this.noise(t, 0.12, 0.3, 3000, 600, 2); this.tone(t, 220, 0.6, 0.2, 'sine', 55); break;
+      case 'cut': this.noise(t, 0.1, 0.22, 4000, 900, 3); [31, 36].forEach((d, i) => this.pluck(t + 0.04 + i * 0.07, ROOT + sh + d, 0, 0.13)); break;
+      case 'bud': this.tone(t, n(12), 0.5, 0.14, 'sine', n(24)); [24, 28, 31].forEach((d, i) => this.pluck(t + i * 0.05, ROOT + sh + d, 3, 0.12)); break;
       case 'reconnect': this.tone(t, n(19), 0.25, 0.08, 'sine', n(24)); break;
       case 'surge': this.noise(t, 0.9, 0.22, 300, 5000, 1.5); this.tone(t, n(0), 0.8, 0.2, 'sawtooth', n(12)); [12, 19, 24].forEach((d, i) => this.pluck(t + 0.05 * i, ROOT + sh + d, 2, 0.1)); break;
       case 'toxin': this.noise(t, 1.6, 0.25, 6000, 500, 0.8, 'highpass'); this.tone(t, n(13), 1.2, 0.1, 'sawtooth', n(1)); break;

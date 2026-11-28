@@ -42,9 +42,9 @@ const blink = (on, off, phase = 0, power = 1.6) => (l, t) => { const c = (t + ph
 export const RIVALS = {
   azur:   { name: 'Azur',   traits: {} },
   carmin: { name: 'Carmin', surge: 22, traits: { speed: 80, sensorAngle: 0.40, sensorDist: 14, tough: 0.86, attack: 1.12, hunger: 0.10, fertility: 0.11 } },
-  lichen: { name: 'Lichen', traits: { speed: 46, sensorAngle: 0.8, tough: 1.6, attack: 0.9, capBase: 44000, fertility: 0.085, loss: 0.984 } },
+  lichen: { name: 'Lichen', toxin: 30, traits: { speed: 46, sensorAngle: 0.8, tough: 1.6, attack: 0.9, capBase: 44000, fertility: 0.085, loss: 0.984 } },
 };
-const rival = (kind, ai = {}, traits = {}) => ({ kind, surge: RIVALS[kind].surge || 0, ...ai, traits: { ...RIVALS[kind].traits, ...traits } });
+const rival = (kind, ai = {}, traits = {}) => ({ kind, surge: RIVALS[kind].surge || 0, toxin: RIVALS[kind].toxin || 0, ...ai, traits: { ...RIVALS[kind].traits, ...traits } });
 
 export const LEVELS = [
   {
@@ -60,7 +60,7 @@ export const LEVELS = [
     walls(ctx) { dish(ctx); const r = rng(3); blob(ctx, 930, 150, 46, r); blob(ctx, 1130, 590, 54, r); },
     hearts: [{ x: 260, y: 360, s: 0 }],
     nodes: [{ x: 540, y: 250 }, { x: 760, y: 480 }, { x: 1010, y: 330, v: 22000, r: 20 }, { x: 1270, y: 200 }, { x: 1440, y: 440 }],
-    traits: { scent: 0.5 },
+    traits: { scent: 0.22 },
   },
   {
     id: 'detour', name: 'Le détour', sub: 'La roche ne se traverse pas. Le sel ronge.',
@@ -101,13 +101,15 @@ export const LEVELS = [
   },
   {
     id: 'lampe', name: 'La lampe', sub: 'La lumière brûle tout ce qu\'elle touche.',
-    brief: 'Une lampe tourne au centre de la boîte. Le nœud le plus riche est juste dessous.\nEspace : le Sursaut. Pendant quelques secondes, ta matière file et mord plus fort.',
+    brief: 'Une lampe tourne au centre de la boîte. Le nœud le plus riche est juste dessous : tiens-le, malgré la brûlure, et la boîte est à toi.\nEspace : le Sursaut. Pendant quelques secondes, ta matière file et mord plus fort.',
     unlock: ['attract', 'repel', 'surge'],
     hints: [
       { at: 2, text: 'Le faisceau tourne. Traverse derrière lui, jamais devant.' },
       { at: 18, text: 'Espace : Sursaut. Vitesse et morsure décuplées, un court instant.' },
     ],
-    goalText: 'Dévore le cœur d\'Azur.',
+    goalText: 'Tiens le nœud sous la lampe 40 secondes. Ou dévore Azur.',
+    goal(g, dt) { const n = g.nodes.find(k => k.v > 40000); if (n && n.owner === 0) g.goalT += dt; return g.goalT >= 40; },
+    progress(g) { return { k: g.goalT / 40, text: Math.max(0, Math.ceil(40 - g.goalT)) + ' s' }; },
     walls(ctx) { dish(ctx); const r = rng(21); blob(ctx, 560, 160, 50, r); blob(ctx, 560, 560, 50, r); blob(ctx, 1160, 160, 50, r); blob(ctx, 1160, 560, 50, r); },
     hearts: [{ x: 190, y: 360, s: 0 }, { x: 1530, y: 360, s: 1 }],
     nodes: [{ x: 400, y: 190 }, { x: 400, y: 530 }, { x: 640, y: 360 }, { x: 860, y: 360, v: 42000, r: 24 }, { x: 860, y: 110 }, { x: 860, y: 610 },
@@ -163,9 +165,9 @@ export const LEVELS = [
   },
   {
     id: 'trois', name: 'Trois cœurs', sub: 'Deux rivales. Elles se haïssent autant qu\'elles te haïssent.',
-    brief: 'Azur et Carmin se disputent la même gélose. Laisse-les se saigner, ou frappe celle qui tourne le dos.',
-    unlock: ['attract', 'repel', 'surge', 'toxin'],
-    hints: [{ at: 3, text: 'Une colonie qui se bat sur deux fronts a toujours une veine mal gardée.' }],
+    brief: 'Azur et Carmin se disputent la même gélose. Laisse-les se saigner, ou frappe celle qui tourne le dos.\nA : le Bourgeon. Une source temporaire posée sur ta matière, pour nourrir un assaut loin du cœur.',
+    unlock: ['attract', 'repel', 'surge', 'toxin', 'bud'],
+    hints: [{ at: 3, text: 'Une colonie qui se bat sur deux fronts a toujours une veine mal gardée.' }, { at: 24, text: 'A : Bourgeon. Pose-le sur ta matière, loin du cœur : elle ne mourra plus de faim pendant un moment.' }],
     goalText: 'Dévore les deux cœurs rivaux.',
     walls(ctx) {
       dish(ctx, 22, 240); const r = rng(77);
@@ -179,7 +181,7 @@ export const LEVELS = [
   {
     id: 'dedale', name: 'Le dédale', sub: 'Des couloirs, des lampes, et quelque chose qui court dedans.',
     brief: 'La roche impose ses chemins et les lampes battent comme des paupières.\nCarmin connaît déjà le dédale. Apprends-le plus vite qu\'elle.',
-    unlock: ['attract', 'repel', 'surge', 'toxin'],
+    unlock: ['attract', 'repel', 'surge', 'toxin', 'bud'],
     hints: [{ at: 3, text: 'Les lampes s\'allument et s\'éteignent en rythme. Passe dans le noir.' }],
     goalText: 'Dévore le cœur de Carmin.',
     walls(ctx) {
@@ -205,10 +207,12 @@ export const LEVELS = [
   },
   {
     id: 'etau', name: 'L\'étau', sub: 'Au milieu. Entre deux faims.',
-    brief: 'Tu germes au centre. Lichen à gauche, Azur à droite, et pas un mur pour te couvrir.\nChoisis qui meurt en premier.',
-    unlock: ['attract', 'repel', 'surge', 'toxin'],
+    brief: 'Tu germes au centre. Lichen à gauche, Azur à droite, et pas un mur pour te couvrir.\nTiens quatre minutes et elles s\'épuiseront l\'une sur l\'autre. Ou choisis qui meurt en premier.',
+    unlock: ['attract', 'repel', 'surge', 'toxin', 'bud'],
     hints: [{ at: 3, text: 'Tu ne tiendras pas deux fronts longtemps. Frappe d\'un côté, tiens de l\'autre.' }],
-    goalText: 'Dévore les deux cœurs rivaux.',
+    goalText: 'Survis quatre minutes. Ou dévore les deux cœurs.',
+    goal(g) { return g.time >= 240; },
+    progress(g) { const r = Math.max(0, 240 - g.time); return { k: g.time / 240, text: Math.floor(r / 60) + ':' + String(Math.floor(r % 60)).padStart(2, '0') }; },
     walls(ctx) {
       dish(ctx); const r = rng(13);
       blob(ctx, 560, 200, 50, r); blob(ctx, 560, 520, 50, r); blob(ctx, 1160, 200, 50, r); blob(ctx, 1160, 520, 50, r);
@@ -222,7 +226,7 @@ export const LEVELS = [
   {
     id: 'finale', name: 'Culture finale', sub: 'Une seule souche sortira de cette boîte.',
     brief: 'Trois colonies. Une lampe. Du sel. Et toi, avec tout ce que tu es devenu.',
-    unlock: ['attract', 'repel', 'surge', 'toxin'],
+    unlock: ['attract', 'repel', 'surge', 'toxin', 'bud'],
     hints: [{ at: 3, text: 'Tout ce que tu as appris. Tout ce que tu as muté.' }],
     goalText: 'Sois la dernière colonie.',
     walls(ctx) {
@@ -285,8 +289,9 @@ export function randomLevel(seed, nRivals = 2, hard = 1, plain = false) {
   const lights = [];
   if (!plain && r() < 0.45) lights.push({ x: 860, y: 360, angle: 0, half: 0.2, range: 420, power: 1.6, update: spin((r() < 0.5 ? -1 : 1) * (0.3 + r() * 0.25), r() * 6) });
   return {
-    id: 'libre', name: 'Culture libre', sub: 'Souche n° ' + seed, brief: '', free: true, seed,
-    unlock: ['attract', 'repel', 'surge', 'toxin'], hints: [], goalText: 'Sois la dernière colonie.',
+    id: 'libre', name: 'Culture libre', sub: 'Souche n° ' + seed, free: true, seed,
+    brief: 'Une boîte tirée au hasard. En face : ' + Object.values(rivals).map(v => RIVALS[v.kind].name).join(', ') + '.' + (lights.length ? ' Une lampe tourne au centre.' : ''),
+    unlock: ['attract', 'repel', 'surge', 'toxin', 'bud'], hints: [], goalText: 'Sois la dernière colonie.',
     walls(ctx) {
       dish(ctx, 22, 220);
       for (const k of rocks) blob(ctx, k.x, k.y, k.rad, rng(k.seed));
