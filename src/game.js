@@ -821,7 +821,7 @@ export class Game {
           for (const n of this.nodes) {
             if (n.owner !== 0 || n.isHeart || n.reserve <= 0) continue;
             if (this.men.some(o => o !== m && o.node === n)) continue;   // chacun son nœud
-            const sc = (n.v / 16000) * (n.rack ? 2.5 : 1) * 900 / (1 + Math.hypot(n.x - m.x, n.y - m.y) / 500);
+            const sc = (n.v / 16000) * (n === m.lastNode ? 0.3 : 1) * 900 / (1 + Math.hypot(n.x - m.x, n.y - m.y) / 500);
             if (sc > best) { best = sc; bx = n.x; by = n.y; node = n; }
           }
           for (let j = 3; j < LOW_H - 3; j += 4) for (let i = 3; i < LOW_W - 3; i += 4) {
@@ -851,7 +851,7 @@ export class Game {
           if (n.clean >= 1) {
             n.clean = 0; if (n.organ) this.emit('organLost', { node: n, organ: n.organ, prev: 0 });
             n.owner = -1; n.reserve = 0; n.connected = false; n.organ = null; n.memo = null; n.growing = 0; n.prog = 0; n.capBy = -1; n.sterile = cfg.sterile ?? 16;
-            this.emit('cleaned', { node: n });
+            this.emit('cleaned', { node: n }); m.lastNode = n; m.think = 0;
           }
         }
         if (m.spray <= 0) m.cd = cfg.cd ?? 1.6;
