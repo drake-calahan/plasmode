@@ -19,7 +19,7 @@ export default async (a) => {
       let best = null, bs = -1, from = null;
       const threat = nodes.find(n => n.o === 0 && n.cb > 0 && n.p > 0.12 && n.h) || nodes.find(n => n.o === 0 && n.cb > 0 && n.p > 0.3);
       for (const t of nodes) { if (t.o === 0) continue; let dm = 1e9, f = null; for (const m of mine) { const d = g.pathDist[m.i][t.i]; if (d < dm) { dm = d; f = m; } }
-        if (dm > 1e8) continue; let sc = 1 / (dm + 60); if (t.o < 0) sc *= 1.6; else { const foe = g.species[t.o]; const ratio = me.count / Math.max(2000, foe.count); sc *= (0.5 + Math.min(2, ratio)) * (t.h ? (ratio > 1.15 ? 1.6 : 0.2) : 1); }
+        if (dm > 1e8) continue; let sc = 1 / (dm + 60); if (t.o < 0) sc *= 1.6; else { const foe = g.species[t.o]; const ratio = me.count / Math.max(2000, foe.count); sc *= (0.5 + Math.min(2, ratio)) * (t.h ? (((g.nodes[t.i].guard || 0) <= 2 && ratio > 1.1) ? 1.8 : 0.15) : 1); }
         if (sc > bs) { bs = sc; best = t; from = f; } }
       let pt = null, path = [];
       if (threat) pt = { x: threat.x, y: threat.y, mode: 'def' };

@@ -130,7 +130,7 @@ export class UI {
         ${li('Trancher', 'Une veine coupée éteint tout ce qui est derrière. Vise les veines ennemies plutôt que leur masse.')}
         ${li('Dévorer', 'Au contact, la matière la plus dense l’emporte. Concentre-toi pour percer, étale-toi pour grandir.')}
         ${li('Repousser', 'Clic droit : la matière fuit le curseur et les courants s’effacent. Utile contre la lampe, le sel, l’antibiotique.')}
-        ${li('Vaincre', 'Submerge le cœur de chaque rivale. Si le tien tombe, la boîte est perdue.')}
+        ${li('Vaincre', 'Submerge le cœur de chaque rivale. Un cœur résiste tant que ses nœuds sont reliés : tranche le corps avant la tête. Si ton cœur tombe, la boîte est perdue.')}
         ${li('Muter', 'Chaque boîte gagnée offre une mutation, gardée pour toute la culture.')}
       </div>
       <div class="row" style="margin-top:3vh"><button class="btn primary" data-act="${from}">Retour</button></div></div>`, 'veil deep');

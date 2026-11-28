@@ -140,6 +140,9 @@ game.on((type, d) => {
     if (d.species !== 0) ui.banner((level.rivals[d.species] ? RIVALS[level.rivals[d.species].kind].name : 'Colonie') + ' s\'éteint', col(d.species));
   } else if (type === 'surge') { if (d.s === 0 && !demo) { audio.play('surge'); flash = Math.max(flash, 0.5); zoomPulse = 1; } }
   else if (type === 'toxin') { if (!demo) audio.play('toxin'); waves.push({ x: d.x, y: d.y, r: d.r * 1.3, c: d.s === 0 ? [0.9, 1.0, 0.3] : d.s > 3 ? [1.0, 0.25, 0.3] : PALETTES[d.s].mid, age: 0, dur: 0.8 }); if (d.s !== 0 && d.s < 4 && !demo && !hintShown.has('rtox')) { hintShown.add('rtox'); ui.hint('Lichen crache sa toxine sur ce qu’il défend. Recule, puis reviens.', 5000); } }
+  else if (type === 'falter') {
+    if (!demo && level.rivals && level.rivals[d.species]) { ui.banner(RIVALS[level.rivals[d.species].kind].name + ' chancelle', col(d.species)); audio.play('cut'); if (!hintShown.has('falter')) { hintShown.add('falter'); ui.hint('Une colonie écrasée trop longtemps finit par s’effondrer. Tiens-la sous ta masse.', 6000); } }
+  }
   else if (type === 'sugar') {
     waves.push({ x: d.x, y: d.y, r: 150, c: [0.6, 1.0, 0.6], age: 0, dur: 1.4 });
     if (!demo) { audio.play('sugar'); const [sx, sy] = ren.worldToScreen(d.x, d.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k - 44, 'Goutte de sucre', '#b8ffb0'); if (!hintShown.has('sugar')) { hintShown.add('sugar'); ui.hint('Une goutte de sucre vient de tomber : un nœud riche, au premier qui le relie.', 6000); } }
@@ -272,6 +275,9 @@ function update() {
       const kk = innerWidth / canvas.width, [sx, sy] = ren.worldToScreen(n.x, n.y);
       ui.toast(sx * kk, sy * kk - 60, 'Cœur étouffé', PALETTES[0].css); audio.play('cut');
       if (!hintShown.has('siegeHint')) { hintShown.add('siegeHint'); ui.hint('Un cœur cerné ne se régénère plus. Maintiens la pression, il va tomber.', 6000); }
+    }
+    if (!hintShown.has('guard')) for (const n of game.nodes) if (n.isHeart && n.home > 0 && n.capBy === 0 && (n.guard || 0) >= 3) {
+      hintShown.add('guard'); ui.hint('Ce cœur tient par ses nœuds reliés. Tranche ses veines d’abord, il tombera bien plus vite.', 7000); break;
     }
     // alarme quand le cœur est attaqué
     alarmT -= 1 / 60;

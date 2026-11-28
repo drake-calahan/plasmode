@@ -282,12 +282,17 @@ export class Game {
         let o2 = 0, t2 = 0;
         for (let s2 = 0; s2 < 4; s2++) { if (!this.species[s2].active) continue; const v = this.presence(s2, n.x, n.y, 112); t2 += v; if (s2 === n.owner) o2 = v; }
         const foe = t2 - o2;
-        const sf = foe > 150 ? Math.max(0, Math.min(1, (foe / t2 - 0.16) / 0.40)) : 0;
-        n.siege = (n.siege || 0) + (sf - (n.siege || 0)) * 0.3;
+        const sf = foe > 150 ? Math.max(0, Math.min(1, (foe / t2 - 0.24) / 0.42)) : 0;
+        // les nœuds reliés desserrent l'étau autour du cœur
+        const relief = n.isHeart ? 1 / (1 + 0.28 * this.nodes.reduce((a, m) => a + (m.owner === n.owner && !m.isHeart && m.connected && m.reserve > 0 ? 1 : 0), 0)) : 1;
+        n.siege = (n.siege || 0) + (sf * relief - (n.siege || 0)) * 0.3;
       } else n.siege = 0;
       const need = n.isHeart ? 90 : 45;
       const contender = (dom >= 0 && dom !== n.owner && best > need && best > tot * 0.6) ? dom : -1;
-      const capTime = n.isHeart ? 7 : 2.6;
+      // un cœur entouré de ses nœuds reliés résiste : il faut d'abord trancher le corps
+      const guard = n.isHeart && n.owner >= 0 ? this.nodes.reduce((a, m) => a + (m.owner === n.owner && !m.isHeart && m.connected && m.reserve > 0 ? 1 : 0), 0) : 0;
+      n.guard = guard;
+      const capTime = n.isHeart ? Math.min(30, 6 + 2.6 * guard) : 2.6;
       if (contender >= 0) {
         if (n.capBy === contender) {
           n.prog += dt / capTime;
@@ -314,9 +319,24 @@ export class Game {
       for (const sp of this.species) if (sp.active && sp.alive) { tot += sp.count; alive++; }
       const k = tot > 0 && alive > 1 ? (this.species[0].count / tot) * alive : 1;
       // en retard : les rivales ralentissent ; à égalité ou légère avance : elles accélèrent un peu ; quand le joueur écrase, elles lâchent prise
-      const curve = k < 1 ? 0.62 + 0.38 * k : k < 1.25 ? 1 + 0.6 * (k - 1) : Math.max(0.8, 1.15 - 1.1 * (k - 1.25));
+      const curve = k < 1 ? 0.62 + 0.38 * k : k < 1.1 ? 1 + 0.6 * (k - 1) : Math.max(0.75, 1.06 - 0.775 * (k - 1.1));
       const target = this.level.demo || this.difficulty === 2 ? 1 : Math.max(0.68, curve);
       this.band += (target - this.band) * 0.04;
+    }
+    // domination : une rivale écrasée depuis longtemps finit par s'effondrer d'elle-même
+    if (this.state === 'playing' && !this.level.demo) {
+      const me = this.species[0];
+      for (const sp of this.species) {
+        if (sp.s === 0 || !sp.active || !sp.alive) continue;
+        const crushed = me.count > 2.4 * Math.max(4000, sp.count) && (me.nodeCount || 0) >= 2.5 * Math.max(1, (sp.nodeCount || 1) - 1);
+        const before = sp.despair || 0;
+        sp.despair = crushed ? before + dt : Math.max(0, before - dt * 2);
+        if (before < 10 && sp.despair >= 10) this.emit('falter', { species: sp.s });
+        if (sp.despair >= 32) {
+          const heart = this.nodes.find(n => n.isHeart && n.home === sp.s);
+          if (heart) this.capture(heart, 0);
+        }
+      }
     }
     let danger = 0;
     for (const n of this.nodes) if (n.owner === 0 && n.capBy > 0) danger = Math.max(danger, (n.isHeart ? 1 : 0.45) * (0.4 + 0.6 * n.prog));
@@ -583,12 +603,13 @@ export function makeAI(cfg) {
       sp.will = [];
       // défense : un de mes nœuds est contesté
       let threatened = null, worst = 0;
-      for (const n of nodes) if (n.owner === s && n.capBy >= 0 && n.capBy !== s) {
-        const sev = (n.isHeart ? 3 : 1) * (0.3 + n.prog);
+      for (const n of nodes) if (n.owner === s && ((n.capBy >= 0 && n.capBy !== s) || (n.isHeart && n.siege > 0.12))) {
+        const sev = (n.isHeart ? 3 : 1) * (0.3 + Math.max(n.prog, n.siege || 0));
         if (sev > worst) { worst = sev; threatened = n; }
       }
       if (threatened) {
-        sp.will.push({ x: threatened.x, y: threatened.y, str: Math.min(0.9, ai.power + 0.25), r: threatened.isHeart ? 330 : 240 });
+        sp.will.push({ x: threatened.x, y: threatened.y, str: Math.min(0.9, ai.power + 0.25), r: threatened.isHeart ? 330 : 240, frac: threatened.isHeart ? 0.9 : undefined });
+        if (threatened.isHeart) game.wipeFlows(s);
         // nuage toxique sur le nœud assiégé
         if (ai.toxin > 0 && ai.toxinCd <= 0 && threatened.prog > 0.25) { ai.toxinCd = ai.toxin; game.toxin(threatened.x, threatened.y, 85, s, 1.9, 4); }
         ai.mode = 'defend';
