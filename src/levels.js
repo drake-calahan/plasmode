@@ -41,7 +41,7 @@ const blink = (on, off, phase = 0, power = 1.6) => (l, t) => { const c = (t + ph
 
 export const RIVALS = {
   azur:   { name: 'Azur',   traits: {} },
-  carmin: { name: 'Carmin', surge: 22, traits: { sat: 1.05, speed: 80, sensorAngle: 0.40, sensorDist: 14, tough: 0.86, attack: 1.12, hunger: 0.10, fertility: 0.11 } },
+  carmin: { name: 'Carmin', surge: 22, traits: { sat: 1.15, speed: 80, sensorAngle: 0.40, sensorDist: 14, tough: 0.95, attack: 1.2, hunger: 0.10, fertility: 0.11 } },
   lichen: { name: 'Lichen', toxin: 30, traits: { sat: 1.6, speed: 46, sensorAngle: 0.8, tough: 1.6, attack: 0.9, capBase: 44000, fertility: 0.085, loss: 0.984 } },
 };
 const rival = (kind, ai = {}, traits = {}) => ({ kind, surge: RIVALS[kind].surge || 0, toxin: RIVALS[kind].toxin || 0, ...ai, traits: { ...RIVALS[kind].traits, ...traits } });
@@ -89,7 +89,7 @@ export const LEVELS = [
     brief: 'Une autre colonie pousse en face. Là où deux matières se touchent, la plus dense dévore l\'autre.\nTranche ses veines pour affamer ses nœuds, puis submerge son cœur.',
     unlock: ['attract', 'repel'],
     hints: [
-      { at: 2, text: 'Étends-toi vite : chaque nœud relié augmente ta masse.' },
+      { at: 2, text: 'Les cœurs sont enkystés pendant la première minute : étends-toi, chaque nœud relié augmente ta masse.' },
       { at: 22, text: 'Concentre ta matière : au contact, la densité l\'emporte.' },
       { at: 48, text: 'Maj + clic : appel total. Toute ta matière répond, même celle qui tient tes veines. À doser.' },
       { when: g => g.species[1].nodeCount >= 3 && g.time > 30, text: 'Ses veines sont son point faible. Trace un courant en travers : ses nœuds s\'éteindront.' },
@@ -136,7 +136,7 @@ export const LEVELS = [
     nodes: [{ x: 390, y: 140 }, { x: 390, y: 580 }, { x: 640, y: 120 }, { x: 640, y: 360 }, { x: 640, y: 600 },
       { x: 860, y: 120, v: 22000, r: 20 }, { x: 860, y: 600, v: 22000, r: 20 },
       { x: 1080, y: 120 }, { x: 1080, y: 360 }, { x: 1080, y: 600 }, { x: 1330, y: 140 }, { x: 1330, y: 580 }],
-    rivals: { 2: rival('carmin', { aggression: 0.9, power: 0.56, delay: 6, tempo: 1.3, heartAfter: 90 }, { fertility: 0.108, tough: 0.96 }) },
+    rivals: { 2: rival('carmin', { aggression: 0.9, power: 0.56, delay: 6, tempo: 1.3, heartAfter: 90 }, { fertility: 0.108 }) },
   },
   {
     id: 'sel', tint: [0.85, 1.0, 1.2], name: 'Mer de sel', sub: 'Lichen ne bouge presque pas. Lichen ne meurt presque pas.',
@@ -193,7 +193,7 @@ export const LEVELS = [
       const w = 34;
       line(ctx, [[430, 0], [430, 250]], w); line(ctx, [[430, 470], [430, 720]], w);
       line(ctx, [[430, 250], [700, 250]], w); line(ctx, [[640, 470], [640, 720]], w);
-      line(ctx, [[860, 130], [860, 590]], w); line(ctx, [[640, 470], [760, 470]], w);
+      line(ctx, [[860, 130], [860, 295]], w); line(ctx, [[860, 425], [860, 590]], w); line(ctx, [[640, 470], [760, 470]], w);
       line(ctx, [[1290, 0], [1290, 250]], w); line(ctx, [[1290, 470], [1290, 720]], w);
       line(ctx, [[1020, 470], [1290, 470]], w); line(ctx, [[1080, 0], [1080, 250]], w);
       line(ctx, [[960, 250], [1080, 250]], w);
@@ -202,10 +202,10 @@ export const LEVELS = [
     nodes: [{ x: 300, y: 140 }, { x: 300, y: 590 }, { x: 540, y: 130 }, { x: 540, y: 600 }, { x: 560, y: 360 }, { x: 750, y: 120 }, { x: 750, y: 600 },
       { x: 760, y: 360, v: 22000, r: 20 }, { x: 960, y: 360, v: 22000, r: 20 }, { x: 970, y: 120 }, { x: 970, y: 600 }, { x: 1180, y: 110 }, { x: 1180, y: 360 }, { x: 1170, y: 600 }, { x: 1420, y: 140 }, { x: 1420, y: 590 }],
     lights: [
-      { x: 860, y: 60, angle: 1.5708, half: 0.5, range: 230, power: 1.7, update: blink(4, 4, 0) },
-      { x: 860, y: 660, angle: -1.5708, half: 0.5, range: 230, power: 1.7, update: blink(4, 4, 4) },
-      { x: 560, y: 360, angle: 0, half: 0.2, range: 300, power: 1.5, update: sweep(-1.2, 1.2, 9) },
-      { x: 1180, y: 360, angle: 3.1416, half: 0.2, range: 300, power: 1.5, update: sweep(3.1416 - 1.2, 3.1416 + 1.2, 9, 0.5) },
+      { x: 860, y: 60, angle: 1.5708, half: 0.5, range: 230, power: 1.4, update: blink(3, 6, 0, 1.4) },
+      { x: 860, y: 660, angle: -1.5708, half: 0.5, range: 230, power: 1.4, update: blink(3, 6, 4.5, 1.4) },
+      { x: 560, y: 360, angle: 0, half: 0.18, range: 320, power: 1.3, update: sweep(-1.2, 1.2, 11) },
+      { x: 1180, y: 360, angle: 3.1416, half: 0.18, range: 320, power: 1.3, update: sweep(3.1416 - 1.2, 3.1416 + 1.2, 11, 0.5) },
     ],
     rivals: { 2: rival('carmin', { aggression: 0.8, power: 0.6, delay: 5, tempo: 1.3 }, { capBase: 34000 }) },
   },

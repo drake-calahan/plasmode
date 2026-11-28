@@ -2,14 +2,14 @@
 import { baseTraits } from './game.js';
 
 export const MUTATIONS = [
-  { id: 'cils', name: 'Cils vibratiles', glyph: '≋', text: 'Ta matière se déplace 16 % plus vite.', max: 3, apply: (t, n) => { t.speed *= Math.pow(1.16, n); } },
-  { id: 'membrane', name: 'Membrane épaisse', glyph: '◍', text: 'Ta matière encaisse 28 % de morsures en plus.', max: 3, apply: (t, n) => { t.tough *= Math.pow(1.28, n); } },
-  { id: 'enzymes', name: 'Enzymes voraces', glyph: '✶', text: 'Ta matière dévore 25 % plus fort.', max: 3, apply: (t, n) => { t.attack *= Math.pow(1.25, n); } },
+  { id: 'cils', name: 'Cils vibratiles', glyph: '≋', text: 'Ta matière se déplace 11 % plus vite.', max: 3, apply: (t, n) => { t.speed *= Math.pow(1.11, n); } },
+  { id: 'membrane', name: 'Membrane épaisse', glyph: '◍', text: 'Ta matière encaisse 18 % de morsures en plus.', max: 3, apply: (t, n) => { t.tough *= Math.pow(1.18, n); } },
+  { id: 'enzymes', name: 'Enzymes voraces', glyph: '✶', text: 'Ta matière dévore 16 % plus fort.', max: 3, apply: (t, n) => { t.attack *= Math.pow(1.16, n); } },
   { id: 'veines', name: 'Veines profondes', glyph: '⟿', text: 'Le flux nourricier porte bien plus loin dans le réseau.', max: 2, apply: (t, n) => { t.loss = 1 - (1 - t.loss) * Math.pow(0.6, n); } },
   { id: 'jeune', name: 'Jeûne', glyph: '◔', text: 'La matière isolée survit 45 % plus longtemps sans nourriture.', max: 2, apply: (t, n) => { t.hunger /= Math.pow(1.45, n); } },
-  { id: 'fertile', name: 'Sporulation', glyph: '⁂', text: 'L\'organisme se régénère 45 % plus vite.', max: 3, apply: (t, n) => { t.fertility *= Math.pow(1.45, n); } },
-  { id: 'coeur', name: 'Cœur vaste', glyph: '◉', text: 'Le cœur seul entretient 14 000 unités de matière en plus.', max: 3, apply: (t, n) => { t.capBase += 14000 * n; } },
-  { id: 'symbiose', name: 'Symbiose', glyph: '⚭', text: 'Chaque nœud relié rapporte 22 % de matière en plus.', max: 3, apply: (t, n) => { t.nodeBonus *= Math.pow(1.22, n); } },
+  { id: 'fertile', name: 'Sporulation', glyph: '⁂', text: 'L\'organisme se régénère 25 % plus vite.', max: 3, apply: (t, n) => { t.fertility *= Math.pow(1.25, n); } },
+  { id: 'coeur', name: 'Cœur vaste', glyph: '◉', text: 'Le cœur seul entretient 9 000 unités de matière en plus.', max: 3, apply: (t, n) => { t.capBase += 9000 * n; } },
+  { id: 'symbiose', name: 'Symbiose', glyph: '⚭', text: 'Chaque nœud relié rapporte 13 % de matière en plus.', max: 3, apply: (t, n) => { t.nodeBonus *= Math.pow(1.13, n); } },
   { id: 'sillon', name: 'Sillons profonds', glyph: '〰', text: 'Tes courants durent bien plus longtemps et entraînent plus de matière.', max: 2, apply: (t, n) => { t.flowLife = 9 * (1 + 0.8 * n); t.flowObey = Math.min(0.95, 0.7 + 0.12 * n); } },
   { id: 'instinct', name: 'Instinct impérieux', glyph: '➶', text: 'Une plus grande part de la matière répond à ton appel, et plus fort.', max: 2, apply: (t, n) => { t.obedience = Math.min(0.95, t.obedience + 0.17 * n); t.willPower = Math.min(0.95, t.willPower + 0.1 * n); } },
   { id: 'pigment', name: 'Pigment', glyph: '☼', text: 'La lumière et le sel te brûlent deux fois moins.', max: 2, apply: (t, n) => { t.resist *= Math.pow(2, n); } },

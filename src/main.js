@@ -383,6 +383,11 @@ function render(rdt = 1 / 60) {
     const k = n.prog > 0 ? 0.5 : 0;
     ren.sprite(n.x, n.y, n.r * (n.isHeart ? 2.4 : 2.1), n.isHeart ? 1 : 0, cc[0] * k + col[0] * (1 - k), cc[1] * k + col[1] * (1 - k), cc[2] * k + col[2] * (1 - k),
       n.prog, n.phase, n.owner < 0 || n.connected ? 1 : 0, n.owner >= 0 ? 1 : 0, n.v / 16000);
+    // kyste de début de boîte autour des cœurs
+    if (n.isHeart && n.home >= 0 && !demo && game.time < (level.shield ?? 70) && Object.keys(level.rivals || {}).length) {
+      const kf = Math.min(1, ((level.shield ?? 70) - game.time) / 6);
+      ren.sprite(n.x, n.y, 62, 2, col[0], col[1], col[2], 0, 1, 0.5 * kf);
+    }
   }
   for (const w of game.warnings) {
     const k = w.t / w.max;
