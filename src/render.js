@@ -13,7 +13,8 @@ const COMPOSE_FS = `#version 300 es
 precision highp float;
 precision highp sampler2D;
 in vec2 vUv;
-uniform sampler2D uTrail, uFx, uNutr, uWall, uScent, uFlow;
+uniform sampler2D uTrail, uFx, uNutr, uWall, uScent, uFlow, uZone;
+uniform float uFloor;     // 0 : gélose d'une boîte ; 1 : sol carrelé du laboratoire
 uniform vec2 uSim, uRes, uTexel;
 uniform vec4 uView;      // centre x,y (px sim), échelle (px écran par px sim), -
 uniform float uTime;
@@ -50,13 +51,27 @@ void main(){
   float caust = pow(abs(sin(n1*9.0 + uTime*0.12)*sin(n2*7.0 - uTime*0.09)), 3.0);
   vec3 col = vec3(0.012,0.021,0.030) + vec3(0.016,0.034,0.042)*n1 + vec3(0.010,0.026,0.030)*caust;
   col += vec3(0.02,0.012,0.03)*smoothstep(0.55,0.9,n2);
+  if(uFloor > 0.5){
+    // carrelage : grandes dalles, joints sombres, usure, reflets des néons
+    vec2 tg = w/86.0; vec2 tf = fract(tg), ti = floor(tg);
+    float joint = smoothstep(0.0, 0.035, min(min(tf.x, 1.0-tf.x), min(tf.y, 1.0-tf.y)));
+    float tone = 0.82 + 0.18*hash21(ti);
+    vec3 tile = vec3(0.020,0.027,0.035)*tone + vec3(0.010,0.013,0.017)*fbm(w*0.02);
+    tile *= 0.55 + 0.45*joint;
+    tile += vec3(0.020,0.028,0.034)*pow(max(0.0, sin(w.x*0.0045 + 0.6)*sin(w.y*0.006 + 1.1)), 4.0);
+    col = tile;
+  }
   col *= uTint;
+  // zones de température : givre bleu au froid, voile orangé au chaud
+  vec4 zn = texture(uZone, clamp(uv, 0.0, 1.0));
+  if(zn.r > 0.02){ float fr = fbm(w*0.03); col = mix(col, vec3(0.045,0.085,0.13)*(0.6+0.8*fr), zn.r*0.75); col += vec3(0.5,0.75,1.0)*pow(vnoise(w*0.6 + uTime*0.2), 12.0)*zn.r*0.5; }
+  if(zn.g > 0.02){ float hz = fbm(vec2(w.x*0.02, w.y*0.02 - uTime*0.25)); col += vec3(0.10,0.035,0.005)*zn.g*(0.4+0.9*hz); }
   vec2 dg = w*0.07 + vec2(uTime*0.06, uTime*0.025);
   vec2 dj = vec2(hash21(floor(dg)+2.0), hash21(floor(dg)+5.0))*0.6+0.2;
   float mote = step(0.93, hash21(floor(dg))) * smoothstep(0.16, 0.0, length(fract(dg)-dj));
   col += vec3(0.10,0.17,0.18)*mote*(0.5+0.5*sin(uTime*1.3+hash21(floor(dg)+1.0)*30.0));
   vec2 cuv = uv-0.5;
-  col *= 1.0 - 0.75*smoothstep(0.25, 0.72, length(cuv*vec2(1.0,0.82)));
+  col *= 1.0 - (uFloor > 0.5 ? 0.25 : 0.75)*smoothstep(0.25, 0.72, length(cuv*vec2(1.0,0.82)));
 
   vec4 t = texture(uTrail, uv);
   vec4 nut = texture(uNutr, uv);
@@ -168,7 +183,14 @@ void main(){
     vec3 wn = normalize(vec3(-gx*3.0, -gy*3.0, 0.6));
     float edgeK = smoothstep(1.0, 0.45, wl.r);
     vec3 rock;
-    if(wl.b > 0.5){
+    if(wl.b > 0.25 && wl.b < 0.75){
+      // cloisons et mobilier du laboratoire : aplat sombre, arête claire, comme sur un plan
+      rock = vec3(0.012,0.016,0.022) + vec3(0.010,0.013,0.018)*vnoise(w*0.08);
+      float edgeL = smoothstep(0.42,0.52,wl.r)*smoothstep(0.80,0.56,wl.r);
+      rock += vec3(0.30,0.42,0.52)*edgeL;
+      vec4 near2 = texture(uTrail, uv - wn.xy*px*7.0);
+      for(int s=0;s<4;s++) rock += uMid[s]*(1.0-exp(-near2[s]*0.8))*0.22*edgeK;
+    } else if(wl.b > 0.5){
       // verre : presque noir, un liseré lumineux sur la paroi
       rock = vec3(0.004,0.006,0.009) + vec3(0.010,0.016,0.022)*fbm(w*0.004+3.0);
       float rim = smoothstep(0.42,0.5,wl.r)*smoothstep(0.75,0.5,wl.r);
@@ -474,6 +496,7 @@ export class Renderer {
     this.fedFloor = new Float32Array(4);
     this.eyes = new Float32Array(18); this.eyeN = 0;
     this.front = [0, 0];
+    this.floor = 0;
     this.deep = new Float32Array(12); this.mid = new Float32Array(12); this.hot = new Float32Array(12);
   }
 
@@ -577,6 +600,8 @@ export class Renderer {
     gl.uniform3fv(pr.u.uTint, this.tint);
     gl.uniform4fv(pr.u.uFedFloor, this.fedFloor);
     gl.uniform2f(pr.u.uFront, this.front[0], this.front[1]);
+    gl.uniform1f(pr.u.uFloor, this.floor);
+    bindTex(gl, 6, sim.zone, pr.u.uZone);
     gl.uniform3fv(pr.u.uEye, this.eyes);
     gl.uniform1i(pr.u.uEyeN, this.eyeN);
     gl.drawArrays(gl.TRIANGLES, 0, 3);

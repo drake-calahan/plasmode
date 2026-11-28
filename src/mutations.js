@@ -42,13 +42,13 @@ export function playerPalette(picks) {
   const n = id => picks[id] || 0;
   let mid = [1.00, 0.60, 0.05], deep = [0.26, 0.09, 0.00], hot = [1.00, 0.95, 0.62];
   const add = (v, d, k) => v.map((x, i) => x + d[i] * k);
-  mid = add(mid, [0.00, -0.075, 0.00], n('enzymes'));            // la morsure tire vers l'orangé, puis le rouge
-  mid = add(mid, [-0.06, 0.035, 0.02], n('fertile'));            // la sporulation verdit l'or
-  mid = add(mid, [-0.03, 0.03, 0.10], n('membrane'));            // la membrane le pâlit
-  mid = add(mid, [-0.05, 0.05, 0.00], n('toxine') + n('venin')); // le venin le rend acide
-  mid = add(mid, [0.00, 0.02, 0.05], n('cils') + n('sillon'));
-  deep = add(deep, [0.03, 0.00, 0.00], n('coeur') + n('symbiose'));
-  hot = add(hot, [0.00, -0.02, 0.05], n('membrane') + n('instinct'));
+  // de petites dérives : la souche reste d'or, mais chaque gène la nuance
+  mid = add(mid, [0.00, -0.045, 0.00], Math.min(3, n('enzymes')));            // la morsure tire vers l'orangé
+  mid = add(mid, [-0.045, 0.03, 0.00], Math.min(3, n('fertile')));            // la sporulation verdit l'or
+  mid = add(mid, [0.00, 0.012, 0.03], Math.min(3, n('membrane')));            // la membrane le pâlit à peine
+  mid = add(mid, [-0.04, 0.035, 0.00], Math.min(3, n('toxine') + n('venin')));  // le venin le rend acide
+  deep = add(deep, [0.025, 0.00, 0.00], Math.min(4, n('coeur') + n('symbiose')));
+  hot = add(hot, [0.00, -0.01, 0.03], Math.min(3, n('membrane') + n('instinct')));
   const cl = v => v.map(x => Math.max(0, Math.min(1, x)));
   mid = cl(mid); deep = cl(deep); hot = cl(hot);
   const hex = v => '#' + v.map(x => Math.round(Math.min(1, x * 1.05 + 0.08) * 255).toString(16).padStart(2, '0')).join('');

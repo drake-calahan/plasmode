@@ -151,3 +151,5 @@ kbd { font-family: var(--sans); font-size: clamp(10px, 1.15vh, 17px); letter-spa
 .actcard i { display: block; font-style: normal; font-size: clamp(11px, 1.4vh, 21px); letter-spacing: .7em; text-transform: uppercase; color: var(--gold); margin-left: .7em; }
 .actcard b { display: block; font-weight: 200; font-size: clamp(40px, 8vh, 130px); letter-spacing: .3em; margin-left: .3em; text-transform: uppercase; color: #fff7d6; text-shadow: 0 0 40px rgba(255,170,30,.6), 0 0 120px rgba(255,130,0,.35); }
 @keyframes actin { 0% { opacity: 0; letter-spacing: .6em; filter: blur(6px); } 100% { opacity: 1; filter: blur(0); } }
+.labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.labels span { position: absolute; left: 0; top: 0; font-size: clamp(10px, 1.15vh, 18px); letter-spacing: .5em; text-transform: uppercase; color: #9fb4c4; opacity: .42; white-space: nowrap; font-weight: 400; text-shadow: 0 0 10px #000; }

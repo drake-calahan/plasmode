@@ -77,7 +77,7 @@ addEventListener('wheel', e => {
   if (e.ctrlKey || mode === 'watch') {
     // zoom autour du curseur : le point sous la souris reste sous la souris
     const dpr = canvas.width / innerWidth, before = ren.screenToWorld(e.clientX * dpr, e.clientY * dpr);
-    const nz = Math.max(1, Math.min(3.2, cam.z * (e.deltaY > 0 ? 0.87 : 1.15)));
+    const nz = Math.max(1, Math.min(3.2 * ((level && level.world) || 1), cam.z * (e.deltaY > 0 ? 0.87 : 1.15)));
     const sc = ren.baseScale() * nz;
     cam.x = before[0] - (e.clientX * dpr - canvas.width / 2) / sc; cam.y = before[1] - (e.clientY * dpr - canvas.height / 2) / sc; cam.z = nz;
   } else input.radius = Math.max(45, Math.min(440, input.radius * (e.deltaY > 0 ? 0.88 : 1.14)));
@@ -120,7 +120,7 @@ function capture() {
 game.on((type, d) => {
   if (type === 'load') {
     const t = d.level.tint || [1, 1, 1]; tintTo = t;
-    ren.dark = !!d.level.dark;
+    ren.dark = !!d.level.dark; ren.floor = d.level.floor ? 1 : 0;
     // couleurs : l'emplacement du phage prend sa teinte violette, les autres retrouvent la leur
     for (let k = 0; k < 4; k++) { const pal = game.pal(k); ren.deep.set(pal.deep, k * 3); ren.mid.set(pal.mid, k * 3); ren.hot.set(pal.hot, k * 3); ren.fedFloor[k] = game.species[k].phage ? 1 : 0; }
   }
@@ -241,7 +241,7 @@ function begin(lv, idx) {
   ui.hide(); ui.hudOn(lv, idx, game.unlock);
   document.body.classList.add('playing');
   audio.setKey(idx < 0 ? Math.floor(Math.random() * 10) : idx);
-  cam.z = 1; idleT = 0;
+  cam.z = 1; cam.x = SIM_W / 2; cam.y = SIM_H / 2; idleT = 0;
   mode = 'play'; ren.fade = 0; introT = 0; focus = null; alarmT = 0;
   audio.play('start');
 }
@@ -446,7 +446,7 @@ function render(rdt = 1 / 60) {
     introT += rdt;
     const h = game.nodes.find(n => n.isHeart && n.home === 0);
     if (h) {
-      const k = Math.min(1, Math.max(0, (introT - 0.6) / 3.6)), e = k * k * (3 - 2 * k), z = 2.6 + (1 - 2.6) * e;
+      const k = Math.min(1, Math.max(0, (introT - 0.6) / 3.6)), e = k * k * (3 - 2 * k), z0 = 2.6 * ((level && level.world) || 1), z = z0 + (1 - z0) * e;
       ren.view[0] = h.x + (SIM_W / 2 - h.x) * e; ren.view[1] = h.y + (SIM_H / 2 - h.y) * e; ren.view[2] = base * z * breathe;
     }
   }
@@ -467,6 +467,7 @@ function render(rdt = 1 / 60) {
   for (let i = 0; i < 3; i++) ren.tint[i] += (tintTo[i] - ren.tint[i]) * Math.min(1, rdt * 1.5);
   callK += ((mode === 'play' ? input.mode : 0) - callK) * Math.min(1, rdt * 8);
   ren.call[0] = wx; ren.call[1] = wy; ren.call[2] = input.all ? Math.max(input.radius, 300) : input.radius; ren.call[3] = Math.abs(callK) < 0.02 ? 0 : callK;
+  { const kk = innerWidth / canvas.width; ui.labels((mode === 'play' || mode === 'ending' || mode === 'pause') && level ? level.labels || null : null, (x, y) => { const p = ren.worldToScreen(x, y); return [p[0] * kk, p[1] * kk]; }); }
   ren.eyeN = game.P.eyeN; ren.eyes.set(game.P.eyes);
   ren.front[0] = game.P.front[0]; ren.front[1] = game.P.front[1];
   ren.clearSprites();

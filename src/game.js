@@ -1,5 +1,5 @@
 // Logique de partie : espèces, nœuds, capture, connectivité des veines, naissances, IA rivales, capacités.
-import { SIM_W, SIM_H, LOW_W, LOW_H, MAX_SRC, MAX_WILL, MAX_LIGHT, SPAWN_N, MAX_TOX } from './sim.js';
+import { SIM_W, SIM_H, LOW_W, LOW_H, MAX_SRC, MAX_WILL, MAX_LIGHT, SPAWN_N, MAX_TOX, setWorld } from './sim.js';
 import { RIVALS } from './levels.js';
 
 export const PALETTES = [
@@ -25,7 +25,7 @@ export function baseTraits() {
 export const PHAGE_TRAITS = { speed: 76, sensorDist: 12, sensorAngle: 0.6, turn: 0.5, attack: 1.3, tough: 9, hunger: 0.42, repel: -1.6,
   scent: 0, jitter: 0.22, resist: 0.6, regen: 1.15, sat: 3, fertility: 0, capBase: 0, flowObey: 0 };
 
-const CELL = SIM_W / LOW_W;
+let CELL = SIM_W / LOW_W;   // côté d'une cellule de la grille basse résolution, en unités de monde (change avec l'échelle)
 
 export class Game {
   constructor(sim) {
@@ -67,6 +67,7 @@ export class Game {
   nameOf(s) {
     if (s === 0) return 'Toi';
     if (this.species[s] && this.species[s].phage) return 'Phage';
+    if (this.level && this.level.names && this.level.names[s]) return this.level.names[s];
     const rv = this.level && this.level.rivals && this.level.rivals[s];
     return rv && RIVALS[rv.kind] ? RIVALS[rv.kind].name : ['Toi', 'Azur', 'Carmin', 'Lichen'][s];
   }
@@ -75,6 +76,7 @@ export class Game {
   // level : { walls(ctx), nodes:[{x,y,v,r}], hearts:[{x,y,s}], rivals:{s:{persona, traits}}, lights:[...] }
   load(level, playerTraits) {
     this.level = level;
+    setWorld(level.world || 1); CELL = SIM_W / LOW_W;
     this.time = 0; this.state = 'playing'; this.tick = 0; this.result = null;
     this.species = [];
     for (let s = 0; s < 4; s++) {
@@ -141,6 +143,15 @@ export class Game {
     this.sim.clear();
     this.sim.setWalls(c2);
     this.wallData = ctx.getImageData(0, 0, SIM_W, SIM_H).data;
+    // zones de température (laboratoire) : dessinées à basse résolution, rouge = froid, vert = chaud
+    if (level.zones) {
+      const zc = document.createElement('canvas'); zc.width = SIM_W / 4; zc.height = SIM_H / 4;
+      const zx = zc.getContext('2d'); zx.fillStyle = '#000'; zx.fillRect(0, 0, zc.width, zc.height);
+      zx.scale(0.25, 0.25); zx.globalCompositeOperation = 'lighter'; level.zones(zx);
+      const zb = document.createElement('canvas'); zb.width = zc.width; zb.height = zc.height;
+      const zbx = zb.getContext('2d'); zbx.filter = 'blur(6px)'; zbx.drawImage(zc, 0, 0);
+      this.sim.setZones(zb);
+    } else this.sim.setZones(null);
     this.buildWallGrid();
     this.updateCaps();
     this.emit('load', { level });

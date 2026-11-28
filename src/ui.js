@@ -278,6 +278,15 @@ export class UI {
     this.tipEl.classList.add('on');
   }
 
+  // noms des lieux sur le plan du laboratoire : posés dans le monde, ils suivent la caméra
+  labels(list, toScreen) {
+    if (!this.labEl) { this.labEl = document.createElement('div'); this.labEl.className = 'labels'; this.hud.insertBefore(this.labEl, this.hud.firstChild); }
+    if (this.labList !== list) { this.labList = list; this.labEl.innerHTML = (list || []).map(l => `<span>${esc(l.text)}</span>`).join(''); }
+    if (!list) return;
+    const kids = this.labEl.children;
+    for (let i = 0; i < list.length; i++) { const p = toScreen(list[i].x, list[i].y); kids[i].style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px) translate(-50%, -50%)`; }
+  }
+
   // aparté du laborantin, écrit à la main dans un coin de l'écran
   aside(text, dur = 7500) {
     const e = this.hud.querySelector('.aside');

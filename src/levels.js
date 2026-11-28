@@ -52,10 +52,62 @@ const rival = (kind, ai = {}, traits = {}) => ({ kind, surge: RIVALS[kind].surge
 const ALL = ['attract', 'repel', 'surge', 'toxin', 'bud', 'epine', 'sporange', 'ganglion'];
 const ALL3 = [...ALL, 'oeil'];   // l'Œil s'ajoute à l'acte III
 
+// ---- le laboratoire : un plan vu de haut, deux fois plus grand qu'une boîte dans chaque sens ----
+// portes : les passages listés dans `shut` sont murés (pièces pas encore accessibles)
+const LAB = {
+  T: 30,
+  rooms: {
+    humide: { x: 30, y: 30, w: 870, h: 730, name: 'Salle humide' },
+    froide: { x: 30, y: 760, w: 870, h: 650, name: 'Chambre froide' },
+    couloir: { x: 900, y: 30, w: 300, h: 1380, name: 'Couloir' },
+    culture: { x: 1200, y: 30, w: 1100, h: 670, name: 'Salle de culture' },
+    machines: { x: 1200, y: 700, w: 1100, h: 710, name: 'Salle des machines' },
+    reserve: { x: 2300, y: 30, w: 1110, h: 590, name: 'Réserve' },
+    bureau: { x: 2300, y: 620, w: 1110, h: 790, name: 'Bureau' },
+  },
+};
+function labPlan(ctx, shut = []) {
+  const T = LAB.T, C = '#ff0080';   // rouge + demi-bleu : rendu « plan »
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = C; ctx.strokeStyle = C; ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+  // enceinte
+  ctx.fillRect(0, 0, W, T); ctx.fillRect(0, H - T, W, T); ctx.fillRect(0, 0, T, H); ctx.fillRect(W - T, 0, T, H);
+  // cloison verticale ou horizontale avec des portes : [début, fin, nom]
+  const wallV = (x, y0, y1, doors) => { let y = y0; for (const [a, b, name] of doors) { if (!shut.includes(name)) { ctx.fillRect(x - T / 2, y, T, a - y); y = b; } } ctx.fillRect(x - T / 2, y, T, y1 - y); };
+  const wallH = (y, x0, x1, doors) => { let x = x0; for (const [a, b, name] of doors) { if (!shut.includes(name)) { ctx.fillRect(x, y - T / 2, a - x, T); x = b; } } ctx.fillRect(x, y - T / 2, x1 - x, T); };
+  wallV(900, 30, 1410, [[330, 480, 'humide'], [1010, 1160, 'froide']]);
+  wallV(1200, 30, 1410, [[290, 440, 'culture'], [990, 1140, 'machines']]);
+  wallV(2300, 30, 1410, [[240, 390, 'reserve'], [1040, 1190, 'bureau']]);
+  wallH(760, 30, 900, []);
+  wallH(700, 1200, 2300, [[1650, 1800, 'cm']]);
+  wallH(620, 2300, 3410, [[2800, 2950, 'rb']]);
+  const box = (x, y, w, h, r = 10) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); };
+  const disc = (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 6.3); ctx.fill(); };
+  // salle humide : paillasse de l'évier, îlot
+  box(130, 60, 620, 86); box(430, 500, 330, 96); box(60, 560, 90, 150);
+  // chambre froide : rayonnages
+  box(150, 860, 86, 430); box(440, 860, 86, 430); box(720, 1180, 120, 180);
+  // couloir : chariot
+  box(1010, 640, 96, 130, 16); box(960, 1250, 180, 60);
+  // salle de culture : deux paillasses, incubateurs
+  box(1360, 170, 760, 80); box(1360, 470, 760, 80); box(2050, 60, 200, 70);
+  // salle des machines : baies, centrifugeuse
+  box(1340, 830, 96, 450); box(1580, 830, 96, 300); disc(2060, 1180, 92); box(1880, 760, 300, 70);
+  // réserve : rayonnages de sucre
+  box(2480, 110, 70, 380); box(2760, 180, 70, 340); box(3060, 110, 70, 380); box(3300, 60, 80, 200);
+  // bureau : table, armoire
+  box(2680, 880, 420, 110); disc(2890, 1070, 44); box(2350, 1250, 90, 140); box(3200, 680, 180, 80);
+  ctx.fillStyle = '#ff0000'; ctx.strokeStyle = '#ff0000';
+}
+const labZones = ctx => { ctx.fillStyle = '#ff0000'; ctx.fillRect(30, 760, 870, 650); ctx.fillStyle = '#00ff00'; ctx.fillRect(1200, 700, 1100, 710); };
+const labLabels = (rooms) => rooms.map(k => ({ x: LAB.rooms[k].x + LAB.rooms[k].w / 2, y: LAB.rooms[k].y + LAB.rooms[k].h - 46, text: LAB.rooms[k].name }));
+
 export const ACTS = [
   { name: 'La boîte', sub: 'Jours 1 à 5' },
   { name: 'L\'incubateur', sub: 'Jours 7 à 15' },
   { name: 'Dehors', sub: 'Nuit 16 et après' },
+  { name: 'Le laboratoire', sub: 'Changement d’échelle' },
 ];
 
 export const LEVELS = [
@@ -388,6 +440,28 @@ export const LEVELS = [
       { x: 1180, y: 660, angle: -1.5708, half: 0.4, range: 190, power: 1.4, update: blink(3, 5, 4, 1.4) },
       { x: 1500, y: 360, angle: 3.1416, half: 0.16, range: 300, power: 1.5, update: spin(0.6, 2.0) },
     ],
+  },
+
+  // ===================== ACTE IV : LE LABORATOIRE =====================
+  {
+    id: 'siphon', tier: 4, act: 3, world: 2, floor: true, tint: [0.9, 1.0, 1.1], name: 'Le siphon', sub: 'La boîte n’était qu’un point sur la paillasse.', par: 420,
+    day: 'Nuit 17', note: 'Rentré tard. J’ai rincé le bac à grande eau, au-dessus de l’évier. Je n’aurais pas dû.',
+    zones: labZones, labels: labLabels(['humide', 'froide', 'couloir']),
+    brief: 'Tu remontes par le siphon. Le monde a changé de taille : la boîte, le bac, tout ce que tu as traversé tient dans un coin de paillasse.\nIci, les distances se comptent en pas d’homme. Ctrl + molette pour t’approcher ; la vue glisse quand la souris touche un bord.\nLe froid t’engourdit mais t’épargne la faim. Dans la chambre froide, une vieille moisissure tient les rayonnages.',
+    unlock: ALL3, organsAI: true,
+    palette: { 1: { name: 'moisi', deep: [0.06, 0.12, 0.12], mid: [0.55, 0.78, 0.72], hot: [0.90, 1.00, 0.96], css: '#9fd8c8' } },
+    hints: [
+      { at: 3, text: 'Ctrl + molette : zoom. Tout est plus loin qu’avant : pense Ganglions et Bourgeons.' },
+      { at: 40, text: 'Dans le froid, ta matière ralentit mais ne meurt presque plus de faim.' },
+    ],
+    goalText: 'Prends la salle humide et le couloir, puis dévore la moisissure de la chambre froide.',
+    walls(ctx) { labPlan(ctx, ['culture', 'machines']); },
+    hearts: [{ x: 330, y: 270, s: 0 }, { x: 640, y: 1080, s: 1 }],
+    nodes: [{ x: 560, y: 300 }, { x: 800, y: 210 }, { x: 250, y: 470 }, { x: 590, y: 670, v: 22000, r: 20 }, { x: 800, y: 420 },
+      { x: 1050, y: 180 }, { x: 1050, y: 480, v: 22000, r: 20 }, { x: 1060, y: 900 }, { x: 1040, y: 1180 },
+      { x: 340, y: 830, o: 1 }, { x: 340, y: 1340, o: 1 }, { x: 640, y: 820 }, { x: 800, y: 1010, o: 1 }, { x: 640, y: 1340 }],
+    rivals: { 1: rival('leviathan', { aggression: 0.35, power: 0.5, delay: 20, tempo: 2.6, prongs: 1, heartAfter: 300, organs: { epine: 2 } }, { capBase: 40000, sat: 1.8, speed: 44 }) },
+    names: { 1: 'Moisissure' },
   },
 ];
 

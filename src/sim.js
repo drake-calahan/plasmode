@@ -1,16 +1,20 @@
 // Simulation GPU de PLASMODE : agents (physarum multi-espèces), pistes, champ nourricier, odeurs.
 import { program, tex, fbo, target, double, FULL_VS, bindTex } from './gl.js';
 
-export const SIM_W = 1720, SIM_H = 720;
+// Taille du monde en unités. Une boîte fait 1720 x 720 ; le laboratoire, deux fois plus dans chaque sens.
+// Les textures gardent leur taille : seul change ce qu'elles couvrent.
+export const BASE_W = 1720, BASE_H = 720;
+export let SIM_W = BASE_W, SIM_H = BASE_H;
+export function setWorld(k = 1) { SIM_W = BASE_W * k; SIM_H = BASE_H * k; }
 export const NUT_W = 430, NUT_H = 180;     // champ nourricier (÷4)
 export const LOW_W = 215, LOW_H = 90;      // densité lue par le CPU (÷8)
-export const MAX_SRC = 40, MAX_WILL = 12, MAX_LIGHT = 4, SPAWN_N = 256, MAX_TOX = 12;
+export const MAX_SRC = 64, MAX_WILL = 12, MAX_LIGHT = 4, SPAWN_N = 256, MAX_TOX = 12;
 export const FLOW_W = 860, FLOW_H = 360;     // courants tracés (÷2) : un quadrant de l'atlas par espèce
 
 const AGENT_FS = `#version 300 es
 precision highp float;
 precision highp sampler2D;
-uniform sampler2D uA, uB, uTrail, uNutr, uWall, uSpawn, uScent, uFlow;
+uniform sampler2D uA, uB, uTrail, uNutr, uWall, uSpawn, uScent, uFlow, uZone;   // uZone : R = froid, G = chaud
 uniform vec2 uSim;
 uniform float uDt, uSpawnP, uTime, uCombat;
 uniform vec4 uSat;     // densité de saturation par espèce
@@ -75,7 +79,8 @@ void main(){
   int s = int(B.x+0.5);
   vec4 ta = uTraitA[s], tb = uTraitB[s], tc = uTraitC[s];
   vec2 p = A.xy; float h = A.z, e = A.w;
-  float speed = ta.x * (0.85 + 0.3*B.w);
+  vec4 zone = textureLod(uZone, A.xy/uSim, 0.0);
+  float speed = ta.x * (0.85 + 0.3*B.w) * (1.0 - 0.55*zone.r + 0.35*zone.g);   // le froid engourdit, la chaleur excite
   bool steered = false;
 
   // courants tracés (par le joueur comme par les rivales) : la matière qui s'y trouve suit la direction dessinée
@@ -163,7 +168,7 @@ void main(){
     dmg += uToxin[i].w * smoothstep(uToxin[i].z, uToxin[i].z*0.4, dl) / (phage ? tc.z : tb.y);   // la toxine ignore la cuirasse du phage
   }
   float nutr = textureLod(uNutr, uv, 0.0)[s];
-  float hunger = tb.z + uDoom[s];
+  float hunger = (tb.z + uDoom[s]) * (1.0 + 1.3*zone.g - 0.5*zone.r);   // au chaud on brûle vite, au froid on tient longtemps
   // le phage ne se nourrit que de la matière des autres ; passé son temps, il s'éteint
   float feed = phage ? smoothstep(0.08, 0.7, oth) : smoothstep(0.015, 0.08, nutr);
   if(phage && B.z > uPhage.y) hunger += 1.5;
@@ -363,7 +368,7 @@ void main(){
 export class Sim {
   constructor(gl, agentsW = 1024, agentsH = 1024, R = 1) {
     this.gl = gl;
-    this.R = R; this.TW = Math.round(SIM_W * R); this.TH = Math.round(SIM_H * R);
+    this.R0 = R; this.TW = Math.round(BASE_W * R); this.TH = Math.round(BASE_H * R);
     this.AW = agentsW; this.AH = agentsH; this.N = agentsW * agentsH;
     const F = gl.FLOAT, HF = gl.HALF_FLOAT, NEAR = gl.NEAREST, LIN = gl.LINEAR;
     this.agents = double(gl, agentsW, agentsH, gl.RGBA32F, gl.RGBA, F, NEAR, 2);
@@ -373,7 +378,8 @@ export class Sim {
     this.dens = target(gl, LOW_W, LOW_H, gl.RGBA32F, gl.RGBA, F, NEAR, 1);
     this.vision = double(gl, NUT_W, NUT_H, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, LIN, 1);
     this.flow = target(gl, FLOW_W * 2, FLOW_H * 2, gl.RGBA16F, gl.RGBA, HF, LIN, 1);   // atlas 2x2 : espèce s dans le quadrant (s&1, s>>1)
-    this.wall = tex(gl, SIM_W, SIM_H, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, LIN);
+    this.wall = tex(gl, BASE_W, BASE_H, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, LIN);
+    this.zone = tex(gl, 4, 4, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, LIN, new Uint8Array(64));
     this.spawnTex = tex(gl, SPAWN_N, 1, gl.RGBA32F, gl.RGBA, F, NEAR);
     this.spawnData = new Float32Array(SPAWN_N * 4);
 
@@ -399,6 +405,9 @@ export class Sim {
     this.clear();
   }
 
+  // finesse effective : texels de piste par unité de monde (dépend de la taille du monde en cours)
+  get R() { return this.TW / SIM_W; }
+
   clear() {
     const gl = this.gl;
     const a = new Float32Array(this.N * 4), b = new Float32Array(this.N * 4);
@@ -416,6 +425,14 @@ export class Sim {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     this.density.fill(0);
     if (this.sync) { gl.deleteSync(this.sync); this.sync = null; }
+  }
+
+  // zones de température : un canvas (rouge = froid, vert = chaud) ou null pour aucune
+  setZones(canvas) {
+    const gl = this.gl;
+    gl.bindTexture(gl.TEXTURE_2D, this.zone);
+    if (canvas) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 4, 4, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(64));
   }
 
   setWalls(canvas) {
@@ -454,7 +471,7 @@ export class Sim {
     gl.viewport(0, 0, NUT_W, NUT_H);
     gl.uniform2f(pr.u.uSim, SIM_W, SIM_H);
     gl.uniform2f(pr.u.uTexel, 1 / this.TW, 1 / this.TH);
-    gl.uniform1i(pr.u.uTaps, Math.max(2, Math.round(2 * this.R)));
+    gl.uniform1i(pr.u.uTaps, Math.max(2, Math.round(this.TW / NUT_W / 2)));
     gl.uniform4fv(pr.u.uLoss, P.loss);
     gl.uniform4fv(pr.u.uSrc, P.src);
     gl.uniform1i(pr.u.uSrcN, P.srcN);
@@ -526,6 +543,7 @@ export class Sim {
     bindTex(gl, 5, this.spawnTex, pr.u.uSpawn);
     bindTex(gl, 6, this.scent.t[0], pr.u.uScent);
     bindTex(gl, 7, this.flow.t[0], pr.u.uFlow);
+    bindTex(gl, 8, this.zone, pr.u.uZone);
     gl.uniform3fv(pr.u.uFlowP, P.flowP);
     gl.uniform2f(pr.u.uSim, SIM_W, SIM_H);
     gl.uniform1f(pr.u.uDt, P.dt);
