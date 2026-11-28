@@ -410,6 +410,7 @@ export function makeAI(cfg) {
     delay: cfg.delay ?? 6,
     surge: cfg.surge ?? 0, surgeCd: 8 + Math.random() * 8,
     heartAfter: cfg.heartAfter ?? 75,
+    push: cfg.push || null,   // { every, dur } : assauts périodiques où toute la colonie se jette sur une cible
     timer: 0, target: null, mode: 'grow',
     think(game, sp, dt) {
       ai.timer -= dt; ai.surgeCd -= dt;
@@ -433,6 +434,7 @@ export function makeAI(cfg) {
       }
       // expansion / attaque
       const strength = sp.count / Math.max(1, sp.cap);
+      const pushing = ai.push && game.time > ai.delay + 25 && (game.time % ai.push.every) < ai.push.dur;
       let best = null, bestScore = -1, bestFrom = null;
       for (let ti = 0; ti < nodes.length; ti++) {
         const t = nodes[ti];
@@ -441,8 +443,9 @@ export function makeAI(cfg) {
         for (const m of mine) { const d = game.pathDist[nodes.indexOf(m)][ti]; if (d < dmin) { dmin = d; from = m; } }
         if (dmin > 1e8) continue;
         let score = (t.v / 16000) / (dmin + 60);
-        if (t.owner < 0) score *= 1.5;
+        if (t.owner < 0) score *= pushing ? 0.5 : 1.5;
         else {
+          if (pushing) score *= 3;
           const foe = game.species[t.owner];
           const ratio = sp.count / Math.max(2000, foe.count);
           score *= ai.aggression * (0.4 + Math.min(2.2, ratio)) * (t.isHeart ? (ratio > 1.3 && game.time > ai.heartAfter ? 1.8 : 0.12) : 1);
@@ -484,10 +487,10 @@ export function makeAI(cfg) {
         if (field[cj * LOW_W + ci] * CELL < 50) { x = best.x; y = best.y; }
         // nette supériorité : la colonie jette tout dans l'assaut
         const foe = best.owner >= 0 ? game.species[best.owner] : null;
-        const crush = foe && sp.count > 1.6 * Math.max(3000, foe.count);
-        sp.will.push({ x, y, str: crush ? Math.min(0.85, ai.power + 0.2) : ai.power, r: crush ? 280 : 190, frac: crush ? 0.9 : undefined });
+        const crush = foe && (pushing || sp.count > 1.6 * Math.max(3000, foe.count));
+        sp.will.push({ x, y, str: crush ? Math.min(0.85, ai.power + 0.2) : ai.power, r: pushing ? 400 : crush ? 280 : 190, frac: pushing ? 1 : crush ? 0.9 : undefined });
         // sursaut : quand l'attaque est engagée au contact
-        if (ai.surge > 0 && ai.surgeCd <= 0 && ai.mode === 'attack' && here > 40 && field[cj * LOW_W + ci] * CELL < 160) {
+        if (ai.surge > 0 && ai.surgeCd <= 0 && ai.mode === 'attack' && here > 40 && (pushing || field[cj * LOW_W + ci] * CELL < 160)) {
           ai.surgeCd = ai.surge; game.surge(s, 3.2);
         }
       }

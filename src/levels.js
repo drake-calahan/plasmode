@@ -245,7 +245,7 @@ export const LEVELS = [
 ];
 
 // ---- Culture libre : boîte aléatoire ----
-export function randomLevel(seed, nRivals = 2, hard = 1) {
+export function randomLevel(seed, nRivals = 2, hard = 1, plain = false) {
   const r = rng(seed);
   const kinds = ['azur', 'carmin', 'lichen'];
   const spots = [[200, 360], [1520, 360], [860, 80], [860, 640]];
@@ -266,7 +266,7 @@ export function randomLevel(seed, nRivals = 2, hard = 1) {
     const x = 240 + r() * 1240, y = 90 + r() * 540, rad = 34 + r() * 50;
     if (far(x, y, hearts, 170 + rad) && far(x, y, rocks, 150)) rocks.push({ x, y, rad, seed: Math.floor(r() * 1e6) });
   }
-  const ns = Math.floor(r() * 4);
+  const ns = plain ? 0 : Math.floor(r() * 4);
   for (let i = 0; i < 100 && salts.length < ns; i++) {
     const x = 300 + r() * 1120, y = 100 + r() * 520;
     if (far(x, y, hearts, 230) && far(x, y, salts, 200)) salts.push({ x, y, rx: 50 + r() * 60, ry: 36 + r() * 50, a: r() * 3 });
@@ -283,7 +283,7 @@ export function randomLevel(seed, nRivals = 2, hard = 1) {
     nodes.push({ x, y, v: rich ? 26000 : 16000, r: rich ? 22 : 17 });
   }
   const lights = [];
-  if (r() < 0.45) lights.push({ x: 860, y: 360, angle: 0, half: 0.2, range: 420, power: 1.6, update: spin((r() < 0.5 ? -1 : 1) * (0.3 + r() * 0.25), r() * 6) });
+  if (!plain && r() < 0.45) lights.push({ x: 860, y: 360, angle: 0, half: 0.2, range: 420, power: 1.6, update: spin((r() < 0.5 ? -1 : 1) * (0.3 + r() * 0.25), r() * 6) });
   return {
     id: 'libre', name: 'Culture libre', sub: 'Souche n° ' + seed, brief: '', free: true, seed,
     unlock: ['attract', 'repel', 'surge', 'toxin'], hints: [], goalText: 'Sois la dernière colonie.',
@@ -298,7 +298,7 @@ export function randomLevel(seed, nRivals = 2, hard = 1) {
 
 // boîte d'ambiance pour l'écran titre : trois colonies qui jouent seules
 export function demoLevel() {
-  const l = randomLevel(4242, 2, 1);
+  const l = randomLevel(4242 + Math.floor(Math.random() * 500), 2, 1, true);
   l.id = 'demo'; l.demo = true;
   return l;
 }

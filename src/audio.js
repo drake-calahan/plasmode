@@ -7,6 +7,7 @@ export class AudioEngine {
   constructor() { this.ctx = null; this.vol = 0.8; this.musicVol = 0.8; this.state = { mass: 0, combat: 0, danger: 0, will: 0, rivals: [0, 0, 0], menu: true }; }
 
   start() {
+    if (this.muted) return;
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     const ctx = this.ctx = new AC({ latencyHint: 'interactive' });

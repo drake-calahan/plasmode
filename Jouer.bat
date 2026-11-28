@@ -8,8 +8,10 @@ if errorlevel 1 (
   exit /b 1
 )
 start "PLASMODE-serveur" /min node server.js
-timeout /t 1 /nobreak >nul
+ping -n 2 127.0.0.1 >nul
 set "URL=http://127.0.0.1:47821/"
+rem "Jouer.bat test" : lancement muet, pour les essais automatiques
+if /i "%~1"=="test" set "URL=http://127.0.0.1:47821/?mute=1"
 set "CHROME=%ProgramFiles%\Google\Chrome\Application\chrome.exe"
 set "CHROME86=%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe"
 set "EDGE=%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe"

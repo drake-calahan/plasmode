@@ -32,6 +32,7 @@ try {
 }
 for (let s = 0; s < 4; s++) { ren.deep.set(PALETTES[s].deep, s * 3); ren.mid.set(PALETTES[s].mid, s * 3); ren.hot.set(PALETTES[s].hot, s * 3); }
 const audio = new AudioEngine();
+audio.muted = q.has('mute');
 const ui = new UI(document.getElementById('ui'), act, n => audio.play(n));
 const applyOpts = () => { audio.setVolume(save.opts.vol); audio.setMusic(save.opts.music); ren.bloomK = [0.3, 0.55, 0.85][save.opts.bloom]; dbg.style.display = save.opts.fps ? 'block' : 'none'; };
 const dbg = document.createElement('div'); dbg.id = 'dbg'; document.body.appendChild(dbg);
@@ -296,6 +297,7 @@ function render(rdt = 1 / 60) {
 setInterval(() => { fetch('/__alive').catch(() => {}); }, 4000);
 applyOpts();
 toTitle();
+try { audio.start(); } catch (e) { /* le son démarrera au premier clic */ }
 requestAnimationFrame(frame);
 
 // ---- outils de développement (console) ----
