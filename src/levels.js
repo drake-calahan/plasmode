@@ -105,7 +105,7 @@ const labLabels = (rooms) => [
   ...rooms.map(k => ({ x: LAB.rooms[k].x + LAB.rooms[k].w / 2, y: LAB.rooms[k].y + LAB.rooms[k].h - 46, text: LAB.rooms[k].name })),
   { x: 440, y: 103, text: 'évier' },
   ...(rooms.includes('culture') ? [{ x: 1500, y: 210, text: '· boîte 7 ·' }, { x: 1900, y: 510, text: 'grand bac' }] : []),
-  ...(rooms.includes('bureau') ? [{ x: 2890, y: 935, text: 'le carnet' }, { x: 3320, y: 1110, text: 'porte' }] : []),
+  ...(rooms.includes('bureau') ? [{ x: 2890, y: 935, text: 'le carnet' }, { x: 3320, y: 1110, text: 'porte' }, { x: 210, y: 740, text: 'aération' }, { x: 3340, y: 890, text: 'aération' }] : []),
 ];
 
 export const ACTS = [
@@ -493,7 +493,8 @@ export const LEVELS = [
       { x: 1300, y: 360 }, { x: 1500, y: 110 }, { x: 1740, y: 360, v: 22000, r: 20 }, { x: 1950, y: 110 }, { x: 2200, y: 320 }, { x: 1500, y: 620 }, { x: 2100, y: 630 },
       { x: 1290, y: 1060 }, { x: 1510, y: 1240 }, { x: 1800, y: 1000, v: 22000, r: 20 }, { x: 1800, y: 1320 }, { x: 2200, y: 1110 },
       { x: 2420, y: 320 }, { x: 2660, y: 300, v: 32000, r: 23, rack: true }, { x: 2950, y: 300, v: 32000, r: 23, rack: true }, { x: 3230, y: 380, v: 32000, r: 23, rack: true }, { x: 2660, y: 90 },
-      { x: 2500, y: 800 }, { x: 2890, y: 780 }, { x: 2560, y: 1150 }, { x: 3200, y: 1250 }],
+      { x: 2500, y: 800 }, { x: 2890, y: 780, carnet: true }, { x: 2560, y: 1150 }, { x: 3200, y: 1250 },
+      { x: 210, y: 700, vent: 1 }, { x: 3340, y: 850, vent: 1 }],
   },
   {
     id: 'labo', tier: 4, act: 3, world: 2, floor: true, tint: [1.1, 0.95, 0.9], name: 'Croissance absolue', sub: 'Il n’y a plus de boîte. Il n’y a que toi, et ce qui n’est pas encore toi.', par: 600,
@@ -524,7 +525,8 @@ export const LEVELS = [
       { x: 1300, y: 360 }, { x: 1500, y: 110 }, { x: 1740, y: 360, v: 22000, r: 20 }, { x: 1950, y: 110 }, { x: 2200, y: 320 }, { x: 1500, y: 620 }, { x: 2100, y: 630 },
       { x: 1290, y: 1060, o: 2 }, { x: 1510, y: 1240, o: 2 }, { x: 1800, y: 1320 }, { x: 2200, y: 1110, o: 2 }, { x: 1500, y: 780 },
       { x: 2420, y: 320 }, { x: 2660, y: 300, v: 32000, r: 23 }, { x: 2950, y: 300, v: 32000, r: 23 }, { x: 3230, y: 380, v: 32000, r: 23 }, { x: 2660, y: 90 },
-      { x: 2500, y: 800 }, { x: 2890, y: 780 }, { x: 2560, y: 1150 }, { x: 3200, y: 1250 }],
+      { x: 2500, y: 800 }, { x: 2890, y: 780, carnet: true }, { x: 2560, y: 1150 }, { x: 3200, y: 1250 },
+      { x: 210, y: 700, vent: 1 }, { x: 3340, y: 850, vent: 1 }, { x: 590, y: 1230, vent: 2 }, { x: 2230, y: 185, vent: 2 }],
     rivals: {
       1: rival('leviathan', { aggression: 0.4, power: 0.5, delay: 12, tempo: 2.4, prongs: 1, heartAfter: 400, organs: { epine: 2 } }, { capBase: 32000, sat: 1.6, speed: 44, tough: 1.4, fertility: 0.065 }),
       2: rival('carmin', { aggression: 0.75, power: 0.56, delay: 8, tempo: 1.4, heartAfter: 400, organs: { sporange: 2 } }, { capBase: 30000, fertility: 0.1 }),

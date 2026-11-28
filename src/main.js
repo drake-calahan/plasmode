@@ -127,6 +127,14 @@ game.on((type, d) => {
   const demo = level && level.demo;
   const col = s => game.pal(s).css;
   const at = n => { const [sx, sy] = ren.worldToScreen(n.x, n.y); const k = innerWidth / canvas.width; return [sx * k, sy * k - 34]; };
+  if (type === 'capture' && !demo && d.by === 0 && d.node.vent && !hintShown.has('vent')) {
+    const pair = game.nodes.find(n => n !== d.node && n.vent === d.node.vent);
+    if (pair && pair.owner === 0) { hintShown.add('vent'); ui.banner('Conduit ouvert', game.pal(0).css); ui.hint('Les deux bouches d’aération sont à toi : elles sont reliées. Ce qui est nourri d’un côté l’est de l’autre.', 8000); }
+    else ui.hint('Une bouche d’aération. Tiens aussi l’autre bout, et les deux seront reliées par le conduit.', 7000);
+  }
+  if (type === 'capture' && !demo && d.by === 0 && d.node.carnet && !hintShown.has('carnet')) {
+    hintShown.add('carnet'); ui.banner('Le carnet', '#e8dec4'); asideQueue.unshift({ at: 0, text: 'Elle est sur le bureau. Elle est sur le carnet. Elle' }); asideGap = 0.5;
+  }
   if (type === 'capture') {
     const c = game.pal(d.by).mid;
     waves.push({ x: d.node.x, y: d.node.y, r: 90, c, age: 0, dur: 0.9 });
@@ -492,6 +500,7 @@ function render(rdt = 1 / 60) {
   for (const n of game.nodes) {
     const col = n.owner >= 0 ? game.pal(n.owner).mid : n.exit ? [0.75, 0.9, 1.0] : [0.30, 0.52, 0.28];
     if (n.exit) { ren.sprite(n.x, n.y, n.r * 3.4, 1, 0.8, 0.92, 1.0, 0, n.phase, 1, 0, 1); }
+    if (n.vent) ren.sprite(n.x, n.y, n.r * 2.7, 2, 0.55, 0.85, 1.0, 0, n.owner === 0 ? 1 : 0, n.owner === 0 ? 0.9 : 0.45);   // bouche d'aération
     if (n.sterile > 0) ren.sprite(n.x, n.y, n.r * 2.6, 3, 0.55, 0.95, 0.9, 0.55 + 0.25 * Math.sin(time * 6 + n.phase));
     if (n.clean > 0.05 && n.owner === 0) ren.sprite(n.x, n.y, n.r * 3.0, 0, 0.6, 0.95, 0.9, n.clean, n.phase, 1, 1, 1);
     if ((n.kyste || n.exit) && !n.isHeart) { ren.sprite(n.x, n.y, n.r * 2.9, 2, 1.0, 0.9, 0.6, 0, 1, 0.55); if (n.hold > 0.2) ren.sprite(n.x, n.y, n.r * 3.3, 0, 1.0, 0.92, 0.6, Math.min(1, n.hold / ((level.front && level.front.settle) || 18)), n.phase, 1, 1, 1); }

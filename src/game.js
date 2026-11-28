@@ -106,7 +106,7 @@ export class Game {
       prog: 0, capBy: -1, connected: true, reserve: 1, phase: Math.random() * 6.28, dens: [0, 0, 0, 0] });
     // n.o : nœud déjà tenu par une colonie au début de la boîte
     for (const n of level.nodes) this.nodes.push({ x: n.x, y: n.y, r: n.r || 17, v: n.v || 16000, owner: n.o ?? -1, home: -1, isHeart: false,
-      prog: 0, capBy: -1, connected: n.o !== undefined, reserve: n.o !== undefined ? 1 : 0, pre: n.o !== undefined, exit: !!n.exit, kyste: !!n.kyste, rack: !!n.rack, phase: Math.random() * 6.28, dens: [0, 0, 0, 0] });
+      prog: 0, capBy: -1, connected: n.o !== undefined, reserve: n.o !== undefined ? 1 : 0, pre: n.o !== undefined, exit: !!n.exit, kyste: !!n.kyste, rack: !!n.rack, vent: n.vent || 0, carnet: !!n.carnet, phase: Math.random() * 6.28, dens: [0, 0, 0, 0] });
     // level.pre : [x, y, espèce] désigne des nœuds déjà tenus au début de la boîte
     for (const [px, py, po] of (level.pre || [])) {
       const n = this.nodes.find(m => !m.isHeart && Math.abs(m.x - px) < 2 && Math.abs(m.y - py) < 2);
@@ -314,15 +314,33 @@ export class Game {
       for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) {
         const k = (hj + dj) * LOW_W + hi + di; if (k >= 0 && k < reach.length && !reach[k]) { reach[k] = 1; q[qt++] = k; }
       }
-      while (qh < qt) {
-        const k = q[qh++], i = k % LOW_W, j = (k - i) / LOW_W;
-        for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
-          const ni = i + di, nj = j + dj;
-          if (ni < 0 || nj < 0 || ni >= LOW_W || nj >= LOW_H) continue;
-          const nk = nj * LOW_W + ni;
-          if (reach[nk]) continue;
-          if (D[nk * 4 + s] >= thr) { reach[nk] = 1; q[qt++] = nk; }
+      const flood = () => {
+        while (qh < qt) {
+          const k = q[qh++], i = k % LOW_W, j = (k - i) / LOW_W;
+          for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+            const ni = i + di, nj = j + dj;
+            if (ni < 0 || nj < 0 || ni >= LOW_W || nj >= LOW_H) continue;
+            const nk = nj * LOW_W + ni;
+            if (reach[nk]) continue;
+            if (D[nk * 4 + s] >= thr) { reach[nk] = 1; q[qt++] = nk; }
+          }
         }
+      };
+      flood();
+      // conduits d'aération : deux bouches tenues par la même colonie sont reliées entre elles, où qu'elles soient
+      const vents = this.nodes.filter(n => n.vent && n.owner === s);
+      for (let pass = 0; pass < 3 && vents.length > 1; pass++) {
+        let grew = false;
+        const cellOf = n => Math.floor(n.y / CELL) * LOW_W + Math.floor(n.x / CELL);
+        const hit = n => { const c = cellOf(n); for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { const k = c + dj * LOW_W + di; if (k >= 0 && k < reach.length && reach[k]) return true; } return false; };
+        for (const a of vents) for (const b of vents) {
+          if (a === b || a.vent !== b.vent || !hit(a) || hit(b)) continue;
+          const c = cellOf(b);
+          for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { const k = c + dj * LOW_W + di; if (k >= 0 && k < reach.length && !reach[k]) { reach[k] = 1; q[qt++] = k; } }
+          grew = true;
+        }
+        if (!grew) break;
+        flood();
       }
       sp.reachCount = qt;
       for (const n of this.nodes) {
