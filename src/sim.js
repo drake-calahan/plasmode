@@ -147,6 +147,7 @@ uniform sampler2D uA, uB;
 uniform vec2 uSim;
 uniform int uAW;
 uniform vec4 uDep;
+uniform float uFxK;
 out vec4 vCol; out vec4 vFx;
 void main(){
   ivec2 id = ivec2(gl_VertexID % uAW, gl_VertexID / uAW);
@@ -161,6 +162,7 @@ void main(){
   } else if(B.y > 0.5){
     if(B.y < 1.5) vFx.r = 1.0; else vFx.g = 1.0;
   } else clip = vec2(-5.0);
+  vFx *= uFxK;
   gl_Position = vec4(clip, 0.0, 1.0);
   gl_PointSize = 1.0;
 }`;
@@ -196,7 +198,7 @@ const DIFFUSE_FS = `#version 300 es
 precision highp float;
 precision highp sampler2D;
 uniform sampler2D uTrail, uFx, uWall;
-uniform vec4 uDecay; uniform float uDiff;
+uniform vec4 uDecay; uniform float uDiff; uniform vec2 uInv;
 layout(location=0) out vec4 o0;
 layout(location=1) out vec4 o1;
 void main(){
@@ -207,7 +209,7 @@ void main(){
     s += texelFetch(uTrail,p+ivec2(x,y),0);
     fs += texelFetch(uFx,p+ivec2(x,y),0);
   }
-  float wall = texelFetch(uWall,p,0).r;
+  float wall = texture(uWall, gl_FragCoord.xy*uInv).r;
   o0 = mix(c, s/9.0, uDiff) * uDecay * (1.0 - step(0.5,wall));
   o1 = mix(fc, fs/9.0, 0.55) * vec4(0.90, 0.955, 0.90, 0.93);
 }`;
@@ -218,6 +220,7 @@ precision highp sampler2D;
 in vec2 vUv;
 uniform sampler2D uN, uTrail;
 uniform vec2 uSim, uTexel; // texel de la piste
+uniform int uTaps;
 uniform vec4 uLoss;
 uniform vec4 uSrc[${MAX_SRC}]; // x, y, rayon, espèce
 uniform int uSrcN;
@@ -231,8 +234,11 @@ void main(){
   d = max(d, texelFetch(uN,p+ivec2(1,1),0)); d = max(d, texelFetch(uN,p+ivec2(-1,1),0));
   d = max(d, texelFetch(uN,p+ivec2(1,-1),0)); d = max(d, texelFetch(uN,p+ivec2(-1,-1),0));
   vec4 n = max(m*uLoss, d*pow(uLoss, vec4(1.4142)));
-  vec4 tr = 0.25*( texture(uTrail, vUv + uTexel*vec2(-1.0,-1.0)) + texture(uTrail, vUv + uTexel*vec2(1.0,-1.0))
-                 + texture(uTrail, vUv + uTexel*vec2(-1.0,1.0)) + texture(uTrail, vUv + uTexel*vec2(1.0,1.0)) );
+  vec4 tr = vec4(0.0);
+  float half_ = float(uTaps-1)*0.5;
+  for(int j=0;j<uTaps;j++) for(int i=0;i<uTaps;i++)
+    tr += texture(uTrail, vUv + uTexel*2.0*vec2(float(i)-half_, float(j)-half_));
+  tr /= float(uTaps*uTaps);
   n *= smoothstep(vec4(0.02), vec4(0.22), tr);
   vec2 pos = vUv*uSim;
   for(int i=0;i<uSrcN;i++){
@@ -263,12 +269,13 @@ void main(){
 }`;
 
 export class Sim {
-  constructor(gl, agentsW = 1024, agentsH = 1024) {
+  constructor(gl, agentsW = 1024, agentsH = 1024, R = 1) {
     this.gl = gl;
+    this.R = R; this.TW = Math.round(SIM_W * R); this.TH = Math.round(SIM_H * R);
     this.AW = agentsW; this.AH = agentsH; this.N = agentsW * agentsH;
     const F = gl.FLOAT, HF = gl.HALF_FLOAT, NEAR = gl.NEAREST, LIN = gl.LINEAR;
     this.agents = double(gl, agentsW, agentsH, gl.RGBA32F, gl.RGBA, F, NEAR, 2);
-    this.trail = double(gl, SIM_W, SIM_H, gl.RGBA16F, gl.RGBA, HF, LIN, 2); // [piste, fx]
+    this.trail = double(gl, this.TW, this.TH, gl.RGBA16F, gl.RGBA, HF, LIN, 2); // [piste, fx]
     this.nutr = double(gl, NUT_W, NUT_H, gl.RGBA16F, gl.RGBA, HF, LIN, 1);
     this.scent = target(gl, NUT_W, NUT_H, gl.RGBA16F, gl.RGBA, HF, LIN, 1);
     this.dens = target(gl, LOW_W, LOW_H, gl.RGBA32F, gl.RGBA, F, NEAR, 1);
@@ -349,7 +356,8 @@ export class Sim {
     gl.useProgram(pr.p);
     gl.viewport(0, 0, NUT_W, NUT_H);
     gl.uniform2f(pr.u.uSim, SIM_W, SIM_H);
-    gl.uniform2f(pr.u.uTexel, 1 / SIM_W, 1 / SIM_H);
+    gl.uniform2f(pr.u.uTexel, 1 / this.TW, 1 / this.TH);
+    gl.uniform1i(pr.u.uTaps, Math.max(2, Math.round(2 * this.R)));
     gl.uniform4fv(pr.u.uLoss, P.loss);
     gl.uniform4fv(pr.u.uSrc, P.src);
     gl.uniform1i(pr.u.uSrcN, P.srcN);
@@ -400,13 +408,14 @@ export class Sim {
     pr = this.pPoint;
     gl.useProgram(pr.p);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.trail.a.f);
-    gl.viewport(0, 0, SIM_W, SIM_H);
+    gl.viewport(0, 0, this.TW, this.TH);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     bindTex(gl, 0, this.agents.a.t[0], pr.u.uA);
     bindTex(gl, 1, this.agents.a.t[1], pr.u.uB);
     gl.uniform2f(pr.u.uSim, SIM_W, SIM_H);
     gl.uniform1i(pr.u.uAW, this.AW);
     gl.uniform4fv(pr.u.uDep, P.dep);
+    gl.uniform1f(pr.u.uFxK, this.R * this.R * 1048576 / this.N);
     gl.drawArrays(gl.POINTS, 0, this.N);
     gl.disable(gl.BLEND);
 
@@ -418,6 +427,7 @@ export class Sim {
     bindTex(gl, 1, this.trail.a.t[1], pr.u.uFx);
     bindTex(gl, 2, this.wall, pr.u.uWall);
     gl.uniform4fv(pr.u.uDecay, P.decay);
+    gl.uniform2f(pr.u.uInv, 1 / this.TW, 1 / this.TH);
     gl.uniform1f(pr.u.uDiff, P.diff);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     this.trail.swap();

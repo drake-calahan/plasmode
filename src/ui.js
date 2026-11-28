@@ -102,7 +102,8 @@ export class UI {
       <div class="opts">
         <label>Volume général</label><input type="range" min="0" max="1" step="0.01" value="${opts.vol}" data-opt="vol">
         <label>Musique</label><input type="range" min="0" max="1" step="0.01" value="${opts.music}" data-opt="music">
-        <label>Densité de matière</label>${seg('quality', [[0, 'Légère'], [1, 'Normale'], [2, 'Extrême']])}
+        <label>Rivales</label>${seg('diff', [[0, 'Douces'], [1, 'Normales'], [2, 'Féroces']])}
+        <label>Finesse de la matière</label>${seg('quality', [[0, 'Légère'], [1, 'Fine'], [2, 'Extrême']])}
         <label>Halo lumineux</label>${seg('bloom', [[0, 'Sobre'], [1, 'Normal'], [2, 'Intense']])}
         <label>Secousses d'écran</label>${seg('shake', [[0, 'Non'], [1, 'Oui']])}
         <label>Images par seconde</label>${seg('fps', [[0, 'Masquées'], [1, 'Affichées']])}
@@ -110,7 +111,7 @@ export class UI {
       <div class="keys"><kbd>Clic gauche</kbd>attirer la matière &nbsp; <kbd>Clic droit</kbd>la repousser &nbsp; <kbd>Molette</kbd>taille de l'appel<br>
       <kbd>Maj</kbd>appel total &nbsp; <kbd>Espace</kbd>Sursaut &nbsp; <kbd>E</kbd>Toxine &nbsp; <kbd>Échap</kbd>pause &nbsp; <kbd>F11</kbd>plein écran</div>
       <div class="row" style="margin-top:26px"><button class="btn primary" data-act="${from}">Retour</button></div>
-      <div class="foot">La densité de matière s'applique au prochain lancement de boîte.</div></div>`, 'veil deep');
+      <div class="foot">La finesse de la matière s'applique au prochain lancement du jeu.</div></div>`, 'veil deep');
   }
 
   result(win, st, cards, save, level, hasNext) {

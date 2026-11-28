@@ -14,7 +14,7 @@ precision highp float;
 precision highp sampler2D;
 in vec2 vUv;
 uniform sampler2D uTrail, uFx, uNutr, uWall, uScent;
-uniform vec2 uSim, uRes;
+uniform vec2 uSim, uRes, uTexel;
 uniform vec4 uView;      // centre x,y (px sim), échelle (px écran par px sim), -
 uniform float uTime;
 uniform vec3 uDeep[4], uMid[4], uHot[4];
@@ -35,6 +35,7 @@ void main(){
   vec2 w = uView.xy + vec2(scr.x, -scr.y)/uView.z;
   vec2 uv = w/uSim;
   vec2 px = 1.0/uSim;
+  vec2 tx = uTexel;
   float inside = step(0.0,uv.x)*step(uv.x,1.0)*step(0.0,uv.y)*step(uv.y,1.0);
 
   // --- gélose ---
@@ -43,6 +44,10 @@ void main(){
   float caust = pow(abs(sin(n1*9.0 + uTime*0.12)*sin(n2*7.0 - uTime*0.09)), 3.0);
   vec3 col = vec3(0.012,0.021,0.030) + vec3(0.016,0.034,0.042)*n1 + vec3(0.010,0.026,0.030)*caust;
   col += vec3(0.02,0.012,0.03)*smoothstep(0.55,0.9,n2);
+  vec2 dg = w*0.07 + vec2(uTime*0.06, uTime*0.025);
+  vec2 dj = vec2(hash21(floor(dg)+2.0), hash21(floor(dg)+5.0))*0.6+0.2;
+  float mote = step(0.93, hash21(floor(dg))) * smoothstep(0.16, 0.0, length(fract(dg)-dj));
+  col += vec3(0.10,0.17,0.18)*mote*(0.5+0.5*sin(uTime*1.3+hash21(floor(dg)+1.0)*30.0));
   vec2 cuv = uv-0.5;
   col *= 1.0 - 0.75*smoothstep(0.25, 0.72, length(cuv*vec2(1.0,0.82)));
 
@@ -56,9 +61,9 @@ void main(){
   col += vec3(0.05,0.085,0.045) * min(sc.r, 1.4) * (0.55+0.45*n2) * 0.35;
 
   // --- relief humide ---
-  float e = 1.6;
-  float hx = height(uv+vec2(px.x*e,0.0)) - height(uv-vec2(px.x*e,0.0));
-  float hy = height(uv+vec2(0.0,px.y*e)) - height(uv-vec2(0.0,px.y*e));
+  float e = 1.5;
+  float hx = height(uv+vec2(tx.x*e,0.0)) - height(uv-vec2(tx.x*e,0.0));
+  float hy = height(uv+vec2(0.0,tx.y*e)) - height(uv-vec2(0.0,tx.y*e));
   vec3 nrm = normalize(vec3(-hx*2.2, -hy*2.2, 1.0));
   vec3 L = normalize(vec3(-0.45, -0.6, 0.66));
   float diff = clamp(dot(nrm, L), 0.0, 1.0);
@@ -110,18 +115,31 @@ void main(){
     col += vec3(0.10,0.13,0.17)*smoothstep(0.0,0.5,salt)*smoothstep(1.0,0.5,salt);
   }
 
-  // --- roche ---
+  // --- roche et verre de la boîte ---
   float wallM = smoothstep(0.42, 0.58, wl.r);
   if(wallM > 0.0){
     float gx = texture(uWall, uv+vec2(px.x*3.0,0.0)).r - texture(uWall, uv-vec2(px.x*3.0,0.0)).r;
     float gy = texture(uWall, uv+vec2(0.0,px.y*3.0)).r - texture(uWall, uv-vec2(0.0,px.y*3.0)).r;
     vec3 wn = normalize(vec3(-gx*3.0, -gy*3.0, 0.6));
-    float rn = fbm(w*0.035);
-    float fac = floor(rn*6.0)/6.0;
-    vec3 rock = vec3(0.020,0.024,0.034) + vec3(0.03,0.035,0.05)*fac;
-    float rim = clamp(dot(wn, L), 0.0, 1.0) * smoothstep(1.0, 0.45, wl.r);
-    rock += vec3(0.18,0.26,0.36)*rim*0.9;
-    rock += vec3(0.05,0.07,0.10)*pow(vnoise(w*0.9),10.0);
+    float edgeK = smoothstep(1.0, 0.45, wl.r);
+    vec3 rock;
+    if(wl.b > 0.5){
+      // verre : presque noir, un liseré lumineux sur la paroi
+      rock = vec3(0.004,0.006,0.009) + vec3(0.010,0.016,0.022)*fbm(w*0.004+3.0);
+      float rim = smoothstep(0.42,0.5,wl.r)*smoothstep(0.75,0.5,wl.r);
+      rock += vec3(0.20,0.34,0.42)*rim*(0.55+0.45*sin(atan(gy,gx)*3.0+uTime*0.2));
+      rock += vec3(0.05,0.08,0.10)*smoothstep(0.995,0.6,wl.r)*0.6;
+    } else {
+      float rn = fbm(w*0.035);
+      float fac = floor(rn*6.0)/6.0;
+      rock = vec3(0.016,0.020,0.030) + vec3(0.026,0.030,0.044)*fac;
+      float rim = clamp(dot(wn, L), 0.0, 1.0) * edgeK;
+      rock += vec3(0.16,0.24,0.34)*rim*0.9;
+      rock += vec3(0.05,0.07,0.10)*pow(vnoise(w*0.9),10.0);
+      // la lueur de l'organisme voisin lèche la roche
+      vec4 near = texture(uTrail, uv - wn.xy*px*7.0);
+      for(int s=0;s<4;s++) rock += uMid[s]*(1.0-exp(-near[s]*0.8))*0.22*edgeK;
+    }
     col = mix(col, rock, wallM);
   }
 
@@ -137,7 +155,6 @@ void main(){
   }
 
   col += uFlash*vec3(0.5,0.42,0.2)*cover;
-  col *= inside*0.985 + 0.015;
   o = vec4(max(col, 0.0), 1.0);
 }`;
 
@@ -349,6 +366,7 @@ export class Renderer {
     bindTex(gl, 3, sim.wall, pr.u.uWall);
     bindTex(gl, 4, sim.scent.t[0], pr.u.uScent);
     gl.uniform2f(pr.u.uSim, SIM_W, SIM_H);
+    gl.uniform2f(pr.u.uTexel, 1 / sim.TW, 1 / sim.TH);
     gl.uniform2f(pr.u.uRes, this.w, this.h);
     gl.uniform4fv(pr.u.uView, this.view);
     gl.uniform1f(pr.u.uTime, time);

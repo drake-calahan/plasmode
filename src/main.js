@@ -10,7 +10,7 @@ import { UI } from './ui.js';
 
 // ---- sauvegarde ----
 const SAVE_KEY = 'plasmode.save.v1';
-const defaults = () => ({ unlocked: 0, picks: {}, best: {}, done: {}, opts: { vol: 0.8, music: 0.8, quality: 1, bloom: 1, shake: 1, fps: 0 } });
+const defaults = () => ({ unlocked: 0, picks: {}, best: {}, done: {}, opts: { vol: 0.8, music: 0.8, diff: 1, quality: 2, bloom: 1, shake: 1, fps: 0 } });
 let save = defaults();
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) { save = { ...defaults(), ...s, opts: { ...defaults().opts, ...(s.opts || {}) } }; } } catch (e) { /* sauvegarde illisible : on repart de zéro */ }
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* stockage indisponible */ } };
@@ -21,11 +21,11 @@ const q = new URLSearchParams(location.search);
 let gl, sim, ren, game;
 try {
   gl = createGL(canvas);
-  const AG = [[1024, 512], [1024, 1024], [2048, 1024]][save.opts.quality] || [1024, 1024];
-  sim = new Sim(gl, Number(q.get('aw') || AG[0]), Number(q.get('ah') || AG[1]));
+  // qualité : [agents en largeur, en hauteur, finesse de la piste]
+  const AG = [[1024, 1024, 1], [2048, 1024, 1.5], [2048, 1024, 2]][save.opts.quality] || [2048, 1024, 2];
+  sim = new Sim(gl, Number(q.get('aw') || AG[0]), Number(q.get('ah') || AG[1]), Number(q.get('r') || AG[2]));
   ren = new Renderer(gl, canvas);
   game = new Game(sim);
-  game.capScale = [0.6, 1, 1.6][save.opts.quality] || 1;
 } catch (e) {
   document.body.innerHTML = `<div style="padding:60px;font:18px/1.6 Segoe UI;color:#eee;max-width:760px">PLASMODE ne peut pas démarrer : ${e.message}.<br>Le jeu a besoin de WebGL2 avec rendu en virgule flottante. Mets à jour le pilote graphique ou lance le jeu dans Chrome ou Edge.</div>`;
   throw e;
@@ -97,6 +97,7 @@ game.on((type, d) => {
     if (demo || d.node.owner !== 0) return;
     audio.play('reconnect');
   } else if (type === 'eliminated') {
+    focus = { x: d.node.x, y: d.node.y };
     waves.push({ x: d.node.x, y: d.node.y, r: 420, c: PALETTES[d.species].hot, age: 0, dur: 2.2 });
     waves.push({ x: d.node.x, y: d.node.y, r: 200, c: PALETTES[d.by].mid, age: 0, dur: 1.2 });
     if (demo) return;
@@ -118,13 +119,14 @@ function startDemo() {
 }
 function begin(lv, idx) {
   level = lv; levelIdx = idx;
+  game.difficulty = save.opts.diff;
   game.load(lv, playerTraits(save.picks));
   hintQueue = (lv.hints || []).slice(); hintShown = new Set();
   waves.length = 0; shake = 0; flash = 0;
   input.radius = 150; input.l = input.r = false;
   ui.hide(); ui.hudOn(lv, idx, game.unlock);
   document.body.classList.add('playing');
-  mode = 'play'; ren.fade = 0;
+  mode = 'play'; ren.fade = 0; introT = 0; focus = null; alarmT = 0;
   audio.play('start');
 }
 function toTitle() {
@@ -194,6 +196,10 @@ function update() {
   game.step(1 / 60);
 
   if (playing) {
+    // alarme quand le cœur est attaqué
+    alarmT -= 1 / 60;
+    const heart = game.nodes.find(n => n.isHeart && n.home === 0);
+    if (heart && heart.capBy > 0 && heart.prog > 0.05 && alarmT <= 0) { alarmT = 1.4; audio.play('alarm'); if (!hintShown.has('heart')) { hintShown.add('heart'); ui.hint("Ton cœur est attaqué. S'il tombe, tout est perdu."); } }
     // conseils
     for (let i = 0; i < hintQueue.length; i++) {
       const h = hintQueue[i];
@@ -220,7 +226,7 @@ function frame(now) {
   render(rdt);
   requestAnimationFrame(frame);
 }
-let demoEnd = 0;
+let demoEnd = 0, devView = null, introT = 9, focus = null, focusK = 0, alarmT = 0;
 
 function render(rdt = 1 / 60) {
   // caméra
@@ -228,10 +234,27 @@ function render(rdt = 1 / 60) {
   const sk = save.opts.shake ? shake : 0;
   const base = ren.baseScale();
   const breathe = 1 + 0.004 * Math.sin(time * 0.5) + 0.012 * zoomPulse;
-  const menuZoom = (level && level.demo) ? 1.06 : 1;
+  const demo0 = level && level.demo;
+  const menuZoom = demo0 ? 1.06 : 1;
   ren.view[0] = SIM_W / 2 + (Math.random() - 0.5) * sk + ((level && level.demo) ? Math.sin(time * 0.05) * 30 : 0);
   ren.view[1] = SIM_H / 2 + (Math.random() - 0.5) * sk;
   ren.view[2] = base * breathe * menuZoom;
+  // ouverture : on part du cœur, serré, et on recule jusqu'à voir toute la boîte
+  if (!demo0 && introT < 4.5) {
+    introT += rdt;
+    const h = game.nodes.find(n => n.isHeart && n.home === 0);
+    if (h) {
+      const k = Math.min(1, Math.max(0, (introT - 0.6) / 3.6)), e = k * k * (3 - 2 * k), z = 2.6 + (1 - 2.6) * e;
+      ren.view[0] = h.x + (SIM_W / 2 - h.x) * e; ren.view[1] = h.y + (SIM_H / 2 - h.y) * e; ren.view[2] = base * z * breathe;
+    }
+  }
+  // dénouement : la caméra se penche sur le cœur qui tombe
+  focusK += ((mode === 'ending' && focus ? 1 : 0) - focusK) * Math.min(1, rdt * 1.6);
+  if (focus && focusK > 0.002) {
+    const z = 1 + 0.5 * focusK;
+    ren.view[0] += (focus.x - ren.view[0]) * focusK * 0.6; ren.view[1] += (focus.y - ren.view[1]) * focusK * 0.6; ren.view[2] *= z;
+  }
+  if (devView) { ren.view[0] = devView[0]; ren.view[1] = devView[1]; ren.view[2] = base * devView[2]; }
   ren.flash = flash * 0.5;
   ren.fade += ((mode === 'pause' ? 0.55 : 1) - ren.fade) * Math.min(1, rdt * 2.5);
   ren.aberr = 0.012 + 0.05 * Math.min(1, sk / 16) + 0.02 * game.danger;
@@ -276,15 +299,25 @@ toTitle();
 requestAnimationFrame(frame);
 
 // ---- outils de développement (console) ----
+window.__bal = []; window.__balDone = true;
+window.__runBal = async (levels, picks, cfg, maxT = 360) => {
+  const g = window.__g; window.__balDone = false;
+  for (const i of levels) {
+    g.start(i, picks || {}); if (cfg) g.bot(cfg);
+    let t = 0; while (game.state === 'playing' && t < maxT) { await g.advance(10); t += 10; }
+    window.__bal.push(i + ':' + game.state + '@' + Math.round(game.time) + ' ' + JSON.stringify(g.info().sp.map(s => [s.s, Math.round(s.n / 1000), s.nodes])));
+  }
+  window.__balDone = true;
+};
 window.__g = {
   game, sim, ren, gl, audio, ui, LEVELS, save: () => save,
-  view(x, y, z) { ren.view[0] = x; ren.view[1] = y; ren.view[2] = ren.baseScale() * z; },
+  view(x, y, z) { devView = x === undefined ? null : [x, y, z]; },
   size(w, h) { forced = w ? [w, h] : null; fit(); },
   auto(a) { auto = a; },
   start(i, picks) { window.__noBlurPause = true; if (picks) save.picks = picks; begin(typeof i === 'number' ? LEVELS[i] : i, typeof i === 'number' ? i : -1); },
   bot(cfg) { game.species[0].ai = cfg ? makeAI(cfg) : null; },
   act,
   async advance(sec) { const n = Math.round(sec * 60); for (let i = 0; i < n; i++) { update(); if (mode === 'ending') { endTimer -= 1 / 60; if (endTimer <= 0) finish(); } if (i % 4 === 3) { gl.flush(); await new Promise(r => setTimeout(r, 0)); } } time += sec; },
-  async shot(name, qual = 0.9) { render(); const b = await new Promise(r => canvas.toBlob(r, 'image/jpeg', qual)); await fetch('/__shot/' + name, { method: 'POST', body: b }); return name; },
+  async shot(name, qual = 0.9) { ren.fade = 1; render(); const b = await new Promise(r => canvas.toBlob(r, 'image/jpeg', qual)); await fetch('/__shot/' + name, { method: 'POST', body: b }); return name; },
   info() { return { fps: Math.round(fps), mode, t: +game.time.toFixed(1), state: game.state, sp: game.species.filter(s => s.active).map(s => ({ s: s.s, n: Math.round(s.count), cap: Math.round(s.cap), nodes: s.nodeCount, alive: s.alive })) }; },
 };

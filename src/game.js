@@ -45,6 +45,7 @@ export class Game {
     this.playerWill = { x: SIM_W / 2, y: SIM_H / 2, mode: 0, radius: 150 };
     this.time = 0;
     this.state = 'idle';
+    this.agentScale = sim.N / 1048576;   // agents réels par unité de matière
   }
 
   on(fn) { this.listeners.push(fn); }
@@ -62,8 +63,12 @@ export class Game {
       if (s === 0 && level.traits) Object.assign(tr, level.traits);
       const rv = level.rivals && level.rivals[s];
       if (rv && rv.traits) Object.assign(tr, rv.traits);
+      if (s > 0 && !level.demo) {
+        const k = this.difficulty ?? 1;   // 0 douce, 1 normale, 2 féroce
+        tr.fertility *= [0.78, 1, 1.2][k]; tr.attack *= [0.9, 1, 1.1][k]; tr.capBase *= [0.85, 1, 1.12][k];
+      }
       this.species.push({ s, active: !!heart, alive: !!heart, traits: tr, count: 0, cap: 0, doom: 0,
-        ai: (s > 0 || level.demo) && heart ? makeAI(rv || {}) : null, will: [], boost: 1, surge: 0, peak: 0 });
+        ai: (s > 0 || level.demo) && heart ? makeAI({ ...(rv || {}), ...(s > 0 && !level.demo ? { delay: ((rv && rv.delay) ?? 6) + [5, 0, -2][this.difficulty ?? 1], heartAfter: ((rv && rv.heartAfter) ?? 75) + [45, 0, -30][this.difficulty ?? 1] } : {}) }) : null, will: [], boost: 1, surge: 0, peak: 0 });
     }
     this.nodes = [];
     for (const h of level.hearts) this.nodes.push({ x: h.x, y: h.y, r: 26, v: h.v || 14000, owner: h.s, home: h.s, isHeart: true,
@@ -182,6 +187,9 @@ export class Game {
       const tot = d[0] + d[1] + d[2] + d[3];
       let dom = -1, best = 0;
       for (let s = 0; s < 4; s++) if (d[s] > best) { best = d[s]; dom = s; }
+      // étouffé : l'ennemi pèse assez sur le nœud pour bloquer les naissances
+      const own = n.owner >= 0 ? d[n.owner] : 0;
+      n.choked = n.owner >= 0 && (tot - own) > 40 && (tot - own) > tot * 0.38;
       const need = n.isHeart ? 90 : 45;
       const contender = (dom >= 0 && dom !== n.owner && best > need && best > tot * 0.6) ? dom : -1;
       const capTime = n.isHeart ? 7 : 2.6;
@@ -199,7 +207,7 @@ export class Game {
       }
       // réserve
       if (n.owner >= 0) {
-        if (n.connected) n.reserve = Math.min(1, n.reserve + dt / 3);
+        if (n.connected) { n.reserve = Math.min(1, n.reserve + dt / 3); n.mature = Math.min(1, (n.mature ?? 1) + dt / 28); }
         else n.reserve = Math.max(0, n.reserve - dt / 9);
       }
     }
@@ -229,15 +237,15 @@ export class Game {
     for (const sp of this.species) {
       if (!sp.active) continue;
       let cap = sp.alive ? sp.traits.capBase : 0;
-      for (const n of this.nodes) if (n.owner === sp.s && !n.isHeart && n.reserve > 0) cap += n.v * sp.traits.nodeBonus;
-      sp.cap = cap * (this.capScale || 1);
+      for (const n of this.nodes) if (n.owner === sp.s && !n.isHeart && n.reserve > 0) cap += n.v * sp.traits.nodeBonus * (n.mature ?? 1);
+      sp.cap = cap;
       sp.nodeCount = this.nodes.filter(n => n.owner === sp.s).length;
     }
   }
 
   capture(n, by) {
     const prev = n.owner;
-    n.owner = by; n.prog = 0; n.capBy = -1; n.connected = true; n.reserve = Math.max(n.reserve * 0.3, 0.35);
+    n.owner = by; n.prog = 0; n.capBy = -1; n.connected = true; n.reserve = Math.max(n.reserve * 0.3, 0.35); n.mature = 0.25;
     if (n.isHeart && n.home >= 0 && n.home !== by) {
       const dead = this.species[n.home];
       dead.alive = false; dead.doom = 1.2;
@@ -256,7 +264,13 @@ export class Game {
     const P = this.P, sim = this.sim;
     this.time += dt; this.tick++;
     this.cd.surge = Math.max(0, this.cd.surge - dt); this.cd.toxin = Math.max(0, this.cd.toxin - dt);
-    if (sim.densityFresh) { sim.densityFresh = false; this.analyse(5 / 60); }
+    if (sim.densityFresh) {
+      sim.densityFresh = false;
+      // la densité lue est en agents réels : on la ramène en unités de matière
+      const inv = 1 / this.agentScale, D = sim.density;
+      if (inv !== 1) for (let k = 0; k < D.length; k++) D[k] *= inv;
+      this.analyse(5 / 60);
+    }
 
     for (let s = 0; s < 4; s++) {
       const sp = this.species[s], t = sp.traits, b = s * 4;
@@ -265,7 +279,7 @@ export class Game {
       P.traitA[b] = t.speed * (1 + 0.9 * surge); P.traitA[b + 1] = t.sensorDist; P.traitA[b + 2] = t.sensorAngle; P.traitA[b + 3] = t.turn;
       P.traitB[b] = t.attack * (1 + 0.6 * surge); P.traitB[b + 1] = t.tough; P.traitB[b + 2] = t.hunger; P.traitB[b + 3] = t.repel;
       P.traitC[b] = t.scent; P.traitC[b + 1] = t.jitter; P.traitC[b + 2] = t.resist; P.traitC[b + 3] = t.regen;
-      P.loss[s] = t.loss; P.decay[s] = t.decay; P.dep[s] = t.dep;
+      P.loss[s] = t.loss; P.decay[s] = t.decay; P.dep[s] = t.dep * sim.R * sim.R / this.agentScale;
       P.doom[s] = sp.doom;
     }
 
@@ -275,7 +289,7 @@ export class Game {
     if (pw.mode !== 0 && this.species[0].alive) {
       const t = this.species[0].traits;
       P.wills[0] = pw.x; P.wills[1] = pw.y; P.wills[2] = pw.mode * t.willPower; P.wills[3] = pw.radius;
-      P.willsB[0] = 0; P.willsB[1] = 1; P.willsB[2] = Math.min(18, pw.radius * 0.12); P.willsB[3] = pw.all ? 1 : t.obedience;
+      P.willsB[0] = 0; P.willsB[1] = pw.mode > 0 ? 1.35 : 1.5; P.willsB[2] = Math.min(18, pw.radius * 0.12); P.willsB[3] = pw.all ? 1 : t.obedience;
       wn = 1;
     }
     for (const sp of this.species) {
@@ -284,7 +298,7 @@ export class Game {
         if (wn >= MAX_WILL) break;
         const b = wn * 4;
         P.wills[b] = w.x; P.wills[b + 1] = w.y; P.wills[b + 2] = w.str; P.wills[b + 3] = w.r;
-        P.willsB[b] = sp.s; P.willsB[b + 1] = 1; P.willsB[b + 2] = Math.min(18, w.r * 0.1); P.willsB[b + 3] = w.frac ?? sp.traits.obedience;
+        P.willsB[b] = sp.s; P.willsB[b + 1] = 1.35; P.willsB[b + 2] = Math.min(18, w.r * 0.1); P.willsB[b + 3] = w.frac ?? sp.traits.obedience;
         wn++;
       }
     }
@@ -339,15 +353,16 @@ export class Game {
       want[sp.s] = sp.traits.fertility * early * sp.cap * Math.min(1, deficit / (0.06 * sp.cap)) * dt;
       total += want[sp.s];
     }
-    const dead = Math.max(1, sim.N - alive);
-    P.spawnP = Math.min(1, total / dead);
+    const dead = Math.max(1, sim.N - alive * this.agentScale);
+    P.spawnP = Math.min(1, total * this.agentScale / dead);
     const sd = sim.spawnData;
     let slot = 0;
     if (total > 0) {
       for (const sp of this.species) {
         if (want[sp.s] <= 0) continue;
         const slots = Math.max(1, Math.round(SPAWN_N * want[sp.s] / total));
-        const srcs = this.nodes.filter(n => n.owner === sp.s && n.reserve > 0);
+        const srcs = this.nodes.filter(n => n.owner === sp.s && n.reserve > 0 && !n.choked);
+        if (!srcs.length) continue;
         let wsum = 0; for (const n of srcs) wsum += n.isHeart ? 1.6 : 1;
         let acc = 0, ni = 0;
         for (let k = 0; k < slots && slot < SPAWN_N; k++) {
@@ -393,9 +408,11 @@ export function makeAI(cfg) {
     tempo: cfg.tempo ?? 1.6,
     power: cfg.power ?? 0.5,
     delay: cfg.delay ?? 6,
+    surge: cfg.surge ?? 0, surgeCd: 8 + Math.random() * 8,
+    heartAfter: cfg.heartAfter ?? 75,
     timer: 0, target: null, mode: 'grow',
     think(game, sp, dt) {
-      ai.timer -= dt;
+      ai.timer -= dt; ai.surgeCd -= dt;
       if (game.time < ai.delay) { sp.will = []; return; }
       if (ai.timer > 0) return;
       ai.timer = ai.tempo * (0.8 + Math.random() * 0.4);
@@ -428,7 +445,7 @@ export function makeAI(cfg) {
         else {
           const foe = game.species[t.owner];
           const ratio = sp.count / Math.max(2000, foe.count);
-          score *= ai.aggression * (0.4 + Math.min(2.2, ratio)) * (t.isHeart ? (ratio > 1.25 ? 1.8 : 0.25) : 1);
+          score *= ai.aggression * (0.4 + Math.min(2.2, ratio)) * (t.isHeart ? (ratio > 1.3 && game.time > ai.heartAfter ? 1.8 : 0.12) : 1);
           if (strength < 0.55) score *= 0.4;
           if (t.d && t.dens[t.owner] < 60) score *= 1.6;
         }
@@ -465,7 +482,14 @@ export function makeAI(cfg) {
         if (here > 60) ai.lead = Math.min(total + 20, ai.lead + 75 * ai.tempo);
         else if (here < 8) ai.lead = Math.max(70, ai.lead - 30);
         if (field[cj * LOW_W + ci] * CELL < 50) { x = best.x; y = best.y; }
-        sp.will.push({ x, y, str: ai.power, r: 190 });
+        // nette supériorité : la colonie jette tout dans l'assaut
+        const foe = best.owner >= 0 ? game.species[best.owner] : null;
+        const crush = foe && sp.count > 1.6 * Math.max(3000, foe.count);
+        sp.will.push({ x, y, str: crush ? Math.min(0.85, ai.power + 0.2) : ai.power, r: crush ? 280 : 190, frac: crush ? 0.9 : undefined });
+        // sursaut : quand l'attaque est engagée au contact
+        if (ai.surge > 0 && ai.surgeCd <= 0 && ai.mode === 'attack' && here > 40 && field[cj * LOW_W + ci] * CELL < 160) {
+          ai.surgeCd = ai.surge; game.surge(s, 3.2);
+        }
       }
     },
   };

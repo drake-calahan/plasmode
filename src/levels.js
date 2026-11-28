@@ -4,7 +4,7 @@ import { SIM_W as W, SIM_H as H } from './sim.js';
 function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
 export function dish(ctx, margin = 22, radius = 300) {
   ctx.globalCompositeOperation = 'source-over';
-  ctx.fillStyle = '#ff0000'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#ff00ff'; ctx.fillRect(0, 0, W, H);   // magenta : hors de la boîte (verre)
   ctx.globalCompositeOperation = 'destination-out';
   ctx.fillStyle = '#000'; rr(ctx, margin, margin, W - margin * 2, H - margin * 2, radius); ctx.fill();
   ctx.globalCompositeOperation = 'destination-over';
@@ -41,10 +41,10 @@ const blink = (on, off, phase = 0, power = 1.6) => (l, t) => { const c = (t + ph
 
 export const RIVALS = {
   azur:   { name: 'Azur',   traits: {} },
-  carmin: { name: 'Carmin', traits: { speed: 80, sensorAngle: 0.40, sensorDist: 14, tough: 0.8, attack: 1.15, hunger: 0.10, fertility: 0.12 } },
+  carmin: { name: 'Carmin', surge: 22, traits: { speed: 80, sensorAngle: 0.40, sensorDist: 14, tough: 0.86, attack: 1.12, hunger: 0.10, fertility: 0.11 } },
   lichen: { name: 'Lichen', traits: { speed: 46, sensorAngle: 0.8, tough: 1.6, attack: 0.9, capBase: 44000, fertility: 0.085, loss: 0.984 } },
 };
-const rival = (kind, ai = {}, traits = {}) => ({ kind, ...ai, traits: { ...RIVALS[kind].traits, ...traits } });
+const rival = (kind, ai = {}, traits = {}) => ({ kind, surge: RIVALS[kind].surge || 0, ...ai, traits: { ...RIVALS[kind].traits, ...traits } });
 
 export const LEVELS = [
   {
@@ -112,7 +112,7 @@ export const LEVELS = [
     hearts: [{ x: 190, y: 360, s: 0 }, { x: 1530, y: 360, s: 1 }],
     nodes: [{ x: 400, y: 190 }, { x: 400, y: 530 }, { x: 640, y: 360 }, { x: 860, y: 360, v: 42000, r: 24 }, { x: 860, y: 110 }, { x: 860, y: 610 },
       { x: 1080, y: 360 }, { x: 1320, y: 190 }, { x: 1320, y: 530 }],
-    lights: [{ x: 860, y: 360, angle: 0, half: 0.24, range: 560, power: 1.7, update: spin(0.42, 1.2) }],
+    lights: [{ x: 860, y: 360, angle: 0, half: 0.24, range: 440, power: 1.7, update: spin(0.42, 1.2) }],
     rivals: { 1: rival('azur', { aggression: 0.5, power: 0.48, delay: 9 }, { fertility: 0.085 }) },
   },
   {
@@ -131,7 +131,7 @@ export const LEVELS = [
     nodes: [{ x: 390, y: 140 }, { x: 390, y: 580 }, { x: 640, y: 120 }, { x: 640, y: 360 }, { x: 640, y: 600 },
       { x: 860, y: 120, v: 22000, r: 20 }, { x: 860, y: 600, v: 22000, r: 20 },
       { x: 1080, y: 120 }, { x: 1080, y: 360 }, { x: 1080, y: 600 }, { x: 1330, y: 140 }, { x: 1330, y: 580 }],
-    rivals: { 2: rival('carmin', { aggression: 0.95, power: 0.6, delay: 5, tempo: 1.2 }) },
+    rivals: { 2: rival('carmin', { aggression: 0.9, power: 0.55, delay: 8, tempo: 1.3, heartAfter: 90 }, { fertility: 0.095 }) },
   },
   {
     id: 'sel', name: 'Mer de sel', sub: 'Lichen ne bouge presque pas. Lichen ne meurt presque pas.',
@@ -174,7 +174,7 @@ export const LEVELS = [
     hearts: [{ x: 220, y: 540, s: 0 }, { x: 860, y: 110, s: 1 }, { x: 1500, y: 540, s: 2 }],
     nodes: [{ x: 300, y: 250 }, { x: 480, y: 500 }, { x: 560, y: 140 }, { x: 700, y: 380 }, { x: 860, y: 270, v: 24000, r: 21 }, { x: 860, y: 580, v: 30000, r: 23 },
       { x: 1020, y: 380 }, { x: 1160, y: 140 }, { x: 1240, y: 500 }, { x: 1420, y: 250 }, { x: 640, y: 250 }, { x: 1080, y: 250 }, { x: 420, y: 640 }, { x: 1300, y: 640 }],
-    rivals: { 1: rival('azur', { aggression: 0.55, power: 0.5, delay: 7 }), 2: rival('carmin', { aggression: 0.85, power: 0.58, delay: 6, tempo: 1.3 }) },
+    rivals: { 1: rival('azur', { aggression: 0.55, power: 0.5, delay: 8, heartAfter: 110 }, { fertility: 0.085 }), 2: rival('carmin', { aggression: 0.8, power: 0.55, delay: 8, tempo: 1.4, heartAfter: 110 }, { fertility: 0.09 }) },
   },
   {
     id: 'dedale', name: 'Le dédale', sub: 'Des couloirs, des lampes, et quelque chose qui court dedans.',
