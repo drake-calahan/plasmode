@@ -1,0 +1,460 @@
+// Simulation GPU de PLASMODE : agents (physarum multi-espèces), pistes, champ nourricier, odeurs.
+import { program, tex, fbo, target, double, FULL_VS, bindTex } from './gl.js';
+
+export const SIM_W = 1720, SIM_H = 720;
+export const NUT_W = 430, NUT_H = 180;     // champ nourricier (÷4)
+export const LOW_W = 215, LOW_H = 90;      // densité lue par le CPU (÷8)
+export const MAX_SRC = 40, MAX_WILL = 8, MAX_LIGHT = 4, SPAWN_N = 256;
+
+const AGENT_FS = `#version 300 es
+precision highp float;
+precision highp sampler2D;
+uniform sampler2D uA, uB, uTrail, uNutr, uWall, uSpawn, uScent;
+uniform vec2 uSim;
+uniform float uDt, uSpawnP, uTime, uSat;
+uniform uint uFrame;
+uniform vec4 uTraitA[4]; // vitesse, distance capteur, angle capteur, virage
+uniform vec4 uTraitB[4]; // attaque, robustesse, faim, répulsion des autres
+uniform vec4 uTraitC[4]; // gain odeur, agitation, résistance sel/lumière, régénération
+uniform vec4 uWill[${MAX_WILL}];  // x, y, force (signe = attire/repousse), rayon
+uniform vec4 uWillB[${MAX_WILL}]; // espèce, accélération, rayon intérieur libre, fraction obéissante
+uniform int uWillN;
+uniform vec4 uLight[${MAX_LIGHT}];  // x, y, angle, demi-ouverture
+uniform vec4 uLightB[${MAX_LIGHT}]; // portée, puissance, -, -
+uniform int uLightN;
+uniform vec4 uDoom;   // faim supplémentaire par espèce (colonie décapitée)
+uniform vec4 uToxin[4]; // x, y, rayon, puissance (nuage toxique qui épargne l'espèce w de uToxinB)
+uniform vec4 uToxinB[4];
+uniform int uToxinN;
+layout(location=0) out vec4 oA;
+layout(location=1) out vec4 oB;
+
+uint hash(uint x){ x ^= x>>16; x*=0x7feb352dU; x^=x>>15; x*=0x846ca68bU; x^=x>>16; return x; }
+float rnd(inout uint s){ s = hash(s); return float(s)*(1.0/4294967295.0); }
+
+float sense(vec2 p, int s, float repel, float scentGain){
+  vec2 uv = p/uSim;
+  if(uv.x<0.0||uv.y<0.0||uv.x>1.0||uv.y>1.0) return -60.0;
+  vec4 w = textureLod(uWall, uv, 0.0);
+  if(w.r>0.5) return -60.0;
+  vec4 t = textureLod(uTrail, uv, 0.0);
+  float own = t[s];
+  float oth = t.r+t.g+t.b+t.a-own;
+  float v = log(1.0+min(own,uSat)) - 0.9*max(0.0, own-uSat) - repel*log(1.0+oth);
+  v += scentGain * textureLod(uScent, uv, 0.0)[s];
+  v -= w.g*3.0;
+  return v;
+}
+
+void main(){
+  ivec2 id = ivec2(gl_FragCoord.xy);
+  vec4 A = texelFetch(uA,id,0), B = texelFetch(uB,id,0);
+  uint seed = hash(uint(id.x)*1973u + uint(id.y)*9277u + uFrame*26699u);
+
+  if(B.x < -0.5){
+    oA = A; oB = vec4(-1.0, 0.0, 0.0, B.w);
+    float r1 = rnd(seed), r2 = rnd(seed);
+    if(r2 < uSpawnP){
+      vec4 e = texelFetch(uSpawn, ivec2(int(r1*${SPAWN_N}.0), 0), 0);
+      if(e.z > -0.5){
+        float a = rnd(seed)*6.2831853, rr = sqrt(rnd(seed))*e.w;
+        oA = vec4(e.xy + vec2(cos(a),sin(a))*rr, rnd(seed)*6.2831853, 1.0);
+        oB = vec4(e.z, 3.0, 0.0, rnd(seed));
+      }
+    }
+    return;
+  }
+
+  int s = int(B.x+0.5);
+  vec4 ta = uTraitA[s], tb = uTraitB[s], tc = uTraitC[s];
+  vec2 p = A.xy; float h = A.z, e = A.w;
+  float speed = ta.x * (0.85 + 0.3*B.w);
+  bool steered = false;
+
+  for(int i=0;i<uWillN;i++){
+    if(int(uWillB[i].x+0.5) != s) continue;
+    if(fract(B.w*7.137) > uWillB[i].w) continue;
+    vec2 d = uWill[i].xy - p; float dl = length(d); float R = uWill[i].w;
+    if(dl < R){
+      float f = 1.0 - dl/R;
+      float str = abs(uWill[i].z);
+      bool attract = uWill[i].z > 0.0;
+      speed *= mix(1.0, uWillB[i].y, smoothstep(0.0,0.3,f));
+      if(attract && dl < uWillB[i].z) continue;
+      if(rnd(seed) < str*(0.45+0.55*f)){
+        float want = attract ? atan(d.y,d.x) : atan(-d.y,-d.x);
+        float diff = mod(want - h + 3.14159265, 6.2831853) - 3.14159265;
+        h += clamp(diff, -ta.w*1.6, ta.w*1.6);
+        steered = true;
+      }
+    }
+  }
+
+  if(!steered){
+    float sd = ta.y, sa = ta.z;
+    float F = sense(p + vec2(cos(h),sin(h))*sd, s, tb.w, tc.x);
+    float L = sense(p + vec2(cos(h+sa),sin(h+sa))*sd, s, tb.w, tc.x);
+    float R = sense(p + vec2(cos(h-sa),sin(h-sa))*sd, s, tb.w, tc.x);
+    if(F>L && F>R){ }
+    else if(F<L && F<R){ h += (rnd(seed)-0.5)*2.0*ta.w; }
+    else if(L>R){ h += ta.w; }
+    else { h -= ta.w; }
+    if(max(F,max(L,R)) < 0.03 && min(F,min(L,R)) > -1.0) h += (rnd(seed)-0.5)*0.8;
+  }
+  h += (rnd(seed)-0.5)*tc.y;
+
+  vec2 np = p + vec2(cos(h),sin(h))*speed*uDt;
+  vec2 uv = np/uSim;
+  vec4 w = textureLod(uWall, uv, 0.0);
+  if(uv.x<0.0||uv.y<0.0||uv.x>1.0||uv.y>1.0||w.r>0.5){
+    np = p; h = rnd(seed)*6.2831853; uv = p/uSim; w = textureLod(uWall, uv, 0.0);
+  }
+
+  vec4 t = textureLod(uTrail, uv, 0.0);
+  float enemy = 0.0;
+  for(int o=0;o<4;o++){ if(o!=s) enemy += t[o]*uTraitB[o].x; }
+  float dmg = enemy*0.42/tb.y;
+  float harm = w.g*0.9/tc.z;
+  for(int i=0;i<uLightN;i++){
+    vec2 d = np - uLight[i].xy; float dl = length(d);
+    if(dl < uLightB[i].x){
+      float a = atan(d.y,d.x);
+      float diff = abs(mod(a - uLight[i].z + 3.14159265, 6.2831853) - 3.14159265);
+      harm += uLightB[i].y * smoothstep(uLight[i].w, uLight[i].w*0.6, diff) / tc.z;
+    }
+  }
+  for(int i=0;i<uToxinN;i++){
+    if(int(uToxinB[i].x+0.5)==s) continue;
+    float dl = distance(np, uToxin[i].xy);
+    dmg += uToxin[i].w * smoothstep(uToxin[i].z, uToxin[i].z*0.4, dl) / tb.y;
+  }
+  float nutr = textureLod(uNutr, uv, 0.0)[s];
+  float hunger = tb.z + uDoom[s];
+  e -= uDt*(dmg + harm + hunger);
+  e += uDt*tc.w*smoothstep(0.015, 0.08, nutr);
+  e = min(e, 1.0);
+  float flag = 0.0;
+  float sp = float(s);
+  if(e <= 0.0){ sp = -1.0; flag = (dmg+harm > hunger) ? 1.0 : 2.0; }
+  oA = vec4(np, h, e);
+  oB = vec4(sp, flag, B.z + uDt, B.w);
+}`;
+
+const POINT_VS = `#version 300 es
+precision highp float;
+precision highp sampler2D;
+uniform sampler2D uA, uB;
+uniform vec2 uSim;
+uniform int uAW;
+uniform vec4 uDep;
+out vec4 vCol; out vec4 vFx;
+void main(){
+  ivec2 id = ivec2(gl_VertexID % uAW, gl_VertexID / uAW);
+  vec4 A = texelFetch(uA,id,0), B = texelFetch(uB,id,0);
+  vec2 clip = A.xy/uSim*2.0-1.0;
+  vCol = vec4(0.0); vFx = vec4(0.0);
+  if(B.x > -0.5){
+    int s = int(B.x+0.5);
+    vCol[s] = uDep[s];
+    if(B.y > 2.5) vFx.b = 0.5;
+    vFx.a = (1.0 - A.w) * 0.06;   // la faim laisse une trace
+  } else if(B.y > 0.5){
+    if(B.y < 1.5) vFx.r = 1.0; else vFx.g = 1.0;
+  } else clip = vec2(-5.0);
+  gl_Position = vec4(clip, 0.0, 1.0);
+  gl_PointSize = 1.0;
+}`;
+const POINT_FS = `#version 300 es
+precision highp float;
+in vec4 vCol; in vec4 vFx;
+layout(location=0) out vec4 o0;
+layout(location=1) out vec4 o1;
+void main(){ o0 = vCol; o1 = vFx; }`;
+
+const DENS_VS = `#version 300 es
+precision highp float;
+precision highp sampler2D;
+uniform sampler2D uA, uB;
+uniform vec2 uSim;
+uniform int uAW;
+out vec4 vCol;
+void main(){
+  ivec2 id = ivec2(gl_VertexID % uAW, gl_VertexID / uAW);
+  vec4 A = texelFetch(uA,id,0), B = texelFetch(uB,id,0);
+  vec2 clip = A.xy/uSim*2.0-1.0;
+  vCol = vec4(0.0);
+  if(B.x > -0.5) vCol[int(B.x+0.5)] = 1.0; else clip = vec2(-5.0);
+  gl_Position = vec4(clip, 0.0, 1.0);
+  gl_PointSize = 1.0;
+}`;
+const DENS_FS = `#version 300 es
+precision highp float;
+in vec4 vCol; out vec4 o;
+void main(){ o = vCol; }`;
+
+const DIFFUSE_FS = `#version 300 es
+precision highp float;
+precision highp sampler2D;
+uniform sampler2D uTrail, uFx, uWall;
+uniform vec4 uDecay; uniform float uDiff;
+layout(location=0) out vec4 o0;
+layout(location=1) out vec4 o1;
+void main(){
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec4 c = texelFetch(uTrail,p,0), s = vec4(0.0);
+  vec4 fc = texelFetch(uFx,p,0), fs = vec4(0.0);
+  for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
+    s += texelFetch(uTrail,p+ivec2(x,y),0);
+    fs += texelFetch(uFx,p+ivec2(x,y),0);
+  }
+  float wall = texelFetch(uWall,p,0).r;
+  o0 = mix(c, s/9.0, uDiff) * uDecay * (1.0 - step(0.5,wall));
+  o1 = mix(fc, fs/9.0, 0.55) * vec4(0.90, 0.955, 0.90, 0.93);
+}`;
+
+const NUTR_FS = `#version 300 es
+precision highp float;
+precision highp sampler2D;
+in vec2 vUv;
+uniform sampler2D uN, uTrail;
+uniform vec2 uSim, uTexel; // texel de la piste
+uniform vec4 uLoss;
+uniform vec4 uSrc[${MAX_SRC}]; // x, y, rayon, espèce
+uniform int uSrcN;
+out vec4 o;
+void main(){
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec4 m = vec4(0.0);
+  m = max(m, texelFetch(uN,p+ivec2(1,0),0)); m = max(m, texelFetch(uN,p+ivec2(-1,0),0));
+  m = max(m, texelFetch(uN,p+ivec2(0,1),0)); m = max(m, texelFetch(uN,p+ivec2(0,-1),0));
+  vec4 d = vec4(0.0);
+  d = max(d, texelFetch(uN,p+ivec2(1,1),0)); d = max(d, texelFetch(uN,p+ivec2(-1,1),0));
+  d = max(d, texelFetch(uN,p+ivec2(1,-1),0)); d = max(d, texelFetch(uN,p+ivec2(-1,-1),0));
+  vec4 n = max(m*uLoss, d*pow(uLoss, vec4(1.4142)));
+  vec4 tr = 0.25*( texture(uTrail, vUv + uTexel*vec2(-1.0,-1.0)) + texture(uTrail, vUv + uTexel*vec2(1.0,-1.0))
+                 + texture(uTrail, vUv + uTexel*vec2(-1.0,1.0)) + texture(uTrail, vUv + uTexel*vec2(1.0,1.0)) );
+  n *= smoothstep(vec4(0.02), vec4(0.22), tr);
+  vec2 pos = vUv*uSim;
+  for(int i=0;i<uSrcN;i++){
+    float dd = distance(pos, uSrc[i].xy);
+    if(dd < uSrc[i].z){ int s = int(uSrc[i].w+0.5); n[s] = 1.0; }
+  }
+  o = n;
+}`;
+
+const SCENT_FS = `#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform vec2 uSim;
+uniform vec4 uNode[${MAX_SRC}]; // x, y, valeur, propriétaire (-1 neutre)
+uniform int uNodeN;
+uniform float uRange;
+out vec4 o;
+void main(){
+  vec2 pos = vUv*uSim;
+  vec4 v = vec4(0.0);
+  for(int i=0;i<uNodeN;i++){
+    float d = distance(pos, uNode[i].xy);
+    float f = uNode[i].z * exp(-d/uRange);
+    int ow = int(floor(uNode[i].w+0.5));
+    for(int s=0;s<4;s++){ if(s!=ow) v[s] += f; }
+  }
+  o = v;
+}`;
+
+export class Sim {
+  constructor(gl, agentsW = 1024, agentsH = 1024) {
+    this.gl = gl;
+    this.AW = agentsW; this.AH = agentsH; this.N = agentsW * agentsH;
+    const F = gl.FLOAT, HF = gl.HALF_FLOAT, NEAR = gl.NEAREST, LIN = gl.LINEAR;
+    this.agents = double(gl, agentsW, agentsH, gl.RGBA32F, gl.RGBA, F, NEAR, 2);
+    this.trail = double(gl, SIM_W, SIM_H, gl.RGBA16F, gl.RGBA, HF, LIN, 2); // [piste, fx]
+    this.nutr = double(gl, NUT_W, NUT_H, gl.RGBA16F, gl.RGBA, HF, LIN, 1);
+    this.scent = target(gl, NUT_W, NUT_H, gl.RGBA16F, gl.RGBA, HF, LIN, 1);
+    this.dens = target(gl, LOW_W, LOW_H, gl.RGBA32F, gl.RGBA, F, NEAR, 1);
+    this.wall = tex(gl, SIM_W, SIM_H, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, LIN);
+    this.spawnTex = tex(gl, SPAWN_N, 1, gl.RGBA32F, gl.RGBA, F, NEAR);
+    this.spawnData = new Float32Array(SPAWN_N * 4);
+
+    this.pAgent = program(gl, FULL_VS, AGENT_FS, 'agent');
+    this.pPoint = program(gl, POINT_VS, POINT_FS, 'point');
+    this.pDens = program(gl, DENS_VS, DENS_FS, 'dens');
+    this.pDiff = program(gl, FULL_VS, DIFFUSE_FS, 'diffuse');
+    this.pNutr = program(gl, FULL_VS, NUTR_FS, 'nutr');
+    this.pScent = program(gl, FULL_VS, SCENT_FS, 'scent');
+    this.vao = gl.createVertexArray();
+
+    this.frame = 0;
+    this.density = new Float32Array(LOW_W * LOW_H * 4);
+    this.densityFresh = false;
+    this.pbo = gl.createBuffer();
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pbo);
+    gl.bufferData(gl.PIXEL_PACK_BUFFER, this.density.byteLength, gl.STREAM_READ);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    this.sync = null;
+    this.clear();
+  }
+
+  clear() {
+    const gl = this.gl;
+    const a = new Float32Array(this.N * 4), b = new Float32Array(this.N * 4);
+    for (let i = 0; i < this.N; i++) { b[i * 4] = -1; b[i * 4 + 3] = Math.random(); }
+    for (const t of [this.agents.a, this.agents.b]) {
+      gl.bindTexture(gl.TEXTURE_2D, t.t[0]);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.AW, this.AH, gl.RGBA, gl.FLOAT, a);
+      gl.bindTexture(gl.TEXTURE_2D, t.t[1]);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.AW, this.AH, gl.RGBA, gl.FLOAT, b);
+    }
+    gl.clearColor(0, 0, 0, 0);
+    for (const f of [this.trail.a.f, this.trail.b.f, this.nutr.a.f, this.nutr.b.f, this.scent.f, this.dens.f]) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.clear(gl.COLOR_BUFFER_BIT);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    this.density.fill(0);
+    if (this.sync) { gl.deleteSync(this.sync); this.sync = null; }
+  }
+
+  setWalls(canvas) {
+    const gl = this.gl;
+    gl.bindTexture(gl.TEXTURE_2D, this.wall);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+  }
+
+  // P : { dt, time, traitA/B/C (Float32Array 16), wills, willsB, willN, lights..., doom, toxin..., spawnP,
+  //       src (Float32Array), srcN, nodes, nodeN, loss[4], decay[4], dep[4], diff, scentRange, nutrIters }
+  step(P) {
+    const gl = this.gl;
+    gl.bindVertexArray(this.vao);
+    gl.disable(gl.BLEND);
+    this.frame++;
+
+    // table des naissances
+    gl.bindTexture(gl.TEXTURE_2D, this.spawnTex);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, SPAWN_N, 1, gl.RGBA, gl.FLOAT, this.spawnData);
+
+    // odeurs
+    let pr = this.pScent;
+    gl.useProgram(pr.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.scent.f);
+    gl.viewport(0, 0, NUT_W, NUT_H);
+    gl.uniform2f(pr.u.uSim, SIM_W, SIM_H);
+    gl.uniform4fv(pr.u.uNode, P.nodes);
+    gl.uniform1i(pr.u.uNodeN, P.nodeN);
+    gl.uniform1f(pr.u.uRange, P.scentRange);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // champ nourricier
+    pr = this.pNutr;
+    gl.useProgram(pr.p);
+    gl.viewport(0, 0, NUT_W, NUT_H);
+    gl.uniform2f(pr.u.uSim, SIM_W, SIM_H);
+    gl.uniform2f(pr.u.uTexel, 1 / SIM_W, 1 / SIM_H);
+    gl.uniform4fv(pr.u.uLoss, P.loss);
+    gl.uniform4fv(pr.u.uSrc, P.src);
+    gl.uniform1i(pr.u.uSrcN, P.srcN);
+    bindTex(gl, 1, this.trail.a.t[0], pr.u.uTrail);
+    for (let i = 0; i < P.nutrIters; i++) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.nutr.b.f);
+      bindTex(gl, 0, this.nutr.a.t[0], pr.u.uN);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      this.nutr.swap();
+    }
+
+    // agents
+    pr = this.pAgent;
+    gl.useProgram(pr.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.agents.b.f);
+    gl.viewport(0, 0, this.AW, this.AH);
+    bindTex(gl, 0, this.agents.a.t[0], pr.u.uA);
+    bindTex(gl, 1, this.agents.a.t[1], pr.u.uB);
+    bindTex(gl, 2, this.trail.a.t[0], pr.u.uTrail);
+    bindTex(gl, 3, this.nutr.a.t[0], pr.u.uNutr);
+    bindTex(gl, 4, this.wall, pr.u.uWall);
+    bindTex(gl, 5, this.spawnTex, pr.u.uSpawn);
+    bindTex(gl, 6, this.scent.t[0], pr.u.uScent);
+    gl.uniform2f(pr.u.uSim, SIM_W, SIM_H);
+    gl.uniform1f(pr.u.uDt, P.dt);
+    gl.uniform1f(pr.u.uTime, P.time);
+    gl.uniform1f(pr.u.uSpawnP, P.spawnP);
+    gl.uniform1f(pr.u.uSat, P.sat);
+    gl.uniform1ui(pr.u.uFrame, this.frame);
+    gl.uniform4fv(pr.u.uTraitA, P.traitA);
+    gl.uniform4fv(pr.u.uTraitB, P.traitB);
+    gl.uniform4fv(pr.u.uTraitC, P.traitC);
+    gl.uniform4fv(pr.u.uWill, P.wills);
+    gl.uniform4fv(pr.u.uWillB, P.willsB);
+    gl.uniform1i(pr.u.uWillN, P.willN);
+    gl.uniform4fv(pr.u.uLight, P.lights);
+    gl.uniform4fv(pr.u.uLightB, P.lightsB);
+    gl.uniform1i(pr.u.uLightN, P.lightN);
+    gl.uniform4fv(pr.u.uToxin, P.toxins);
+    gl.uniform4fv(pr.u.uToxinB, P.toxinsB);
+    gl.uniform1i(pr.u.uToxinN, P.toxinN);
+    gl.uniform4fv(pr.u.uDoom, P.doom);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    this.agents.swap();
+
+    // dépôt
+    pr = this.pPoint;
+    gl.useProgram(pr.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.trail.a.f);
+    gl.viewport(0, 0, SIM_W, SIM_H);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+    bindTex(gl, 0, this.agents.a.t[0], pr.u.uA);
+    bindTex(gl, 1, this.agents.a.t[1], pr.u.uB);
+    gl.uniform2f(pr.u.uSim, SIM_W, SIM_H);
+    gl.uniform1i(pr.u.uAW, this.AW);
+    gl.uniform4fv(pr.u.uDep, P.dep);
+    gl.drawArrays(gl.POINTS, 0, this.N);
+    gl.disable(gl.BLEND);
+
+    // diffusion / évaporation
+    pr = this.pDiff;
+    gl.useProgram(pr.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.trail.b.f);
+    bindTex(gl, 0, this.trail.a.t[0], pr.u.uTrail);
+    bindTex(gl, 1, this.trail.a.t[1], pr.u.uFx);
+    bindTex(gl, 2, this.wall, pr.u.uWall);
+    gl.uniform4fv(pr.u.uDecay, P.decay);
+    gl.uniform1f(pr.u.uDiff, P.diff);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    this.trail.swap();
+
+    this._readback();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  _readback() {
+    const gl = this.gl;
+    if (this.sync) {
+      const st = gl.clientWaitSync(this.sync, 0, 0);
+      if (st === gl.ALREADY_SIGNALED || st === gl.CONDITION_SATISFIED) {
+        gl.deleteSync(this.sync); this.sync = null;
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pbo);
+        gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, this.density);
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+        this.densityFresh = true;
+      }
+      return;
+    }
+    if (this.frame % 5 !== 0) return;
+    const pr = this.pDens;
+    gl.useProgram(pr.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.dens.f);
+    gl.viewport(0, 0, LOW_W, LOW_H);
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+    bindTex(gl, 0, this.agents.a.t[0], pr.u.uA);
+    bindTex(gl, 1, this.agents.a.t[1], pr.u.uB);
+    gl.uniform2f(pr.u.uSim, SIM_W, SIM_H);
+    gl.uniform1i(pr.u.uAW, this.AW);
+    gl.drawArrays(gl.POINTS, 0, this.N);
+    gl.disable(gl.BLEND);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pbo);
+    gl.readPixels(0, 0, LOW_W, LOW_H, gl.RGBA, gl.FLOAT, 0);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    this.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+  }
+}

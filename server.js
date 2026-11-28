@@ -1,0 +1,29 @@
+// Serveur statique minimal pour PLASMODE (aucune dépendance).
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const root = __dirname;
+const port = Number(process.env.PLASMODE_PORT || 47821);
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };
+const server = http.createServer((req, res) => {
+  let p = decodeURIComponent(req.url.split('?')[0]);
+  if (req.method === 'POST' && p.startsWith('/__shot/')) {
+    // outil de développement : enregistre une capture envoyée par la page
+    const name = p.slice(8).replace(/[^a-zA-Z0-9_-]/g, '');
+    const chunks = [];
+    req.on('data', c => chunks.push(c));
+    req.on('end', () => { fs.mkdirSync(path.join(root, 'shots'), { recursive: true }); fs.writeFileSync(path.join(root, 'shots', name + '.jpg'), Buffer.concat(chunks)); res.writeHead(200); res.end('ok'); });
+    return;
+  }
+  if (p === '/') p = '/index.html';
+  const file = path.normalize(path.join(root, p));
+  if (!file.startsWith(root)) { res.writeHead(403); return res.end(); }
+  fs.readFile(file, (err, data) => {
+    if (err) { res.writeHead(404); return res.end('404'); }
+    res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+    res.end(data);
+  });
+});
+server.on('error', e => { if (e.code === 'EADDRINUSE') { console.log('deja lance'); process.exit(0); } throw e; });
+server.listen(port, '127.0.0.1', () => console.log('PLASMODE sur http://127.0.0.1:' + port));

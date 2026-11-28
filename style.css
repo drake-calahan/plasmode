@@ -1,0 +1,4 @@
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: #e8e2d0; font-family: "Segoe UI", system-ui, sans-serif; user-select: none; }
+#c { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; cursor: none; }
+#ui { position: fixed; inset: 0; pointer-events: none; }
+#dbg { position: fixed; left: 12px; bottom: 10px; font: 12px/1.4 Consolas, monospace; color: #9ab; white-space: pre; }

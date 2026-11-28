@@ -1,0 +1,449 @@
+// Logique de partie : espèces, nœuds, capture, connectivité des veines, naissances, IA rivales, capacités.
+import { SIM_W, SIM_H, LOW_W, LOW_H, MAX_SRC, MAX_WILL, MAX_LIGHT, SPAWN_N } from './sim.js';
+
+export const PALETTES = [
+  { name: 'or',      deep: [0.26, 0.09, 0.00], mid: [1.00, 0.60, 0.05], hot: [1.00, 0.95, 0.62], css: '#ffb21a' },
+  { name: 'cyan',    deep: [0.00, 0.07, 0.24], mid: [0.05, 0.62, 1.00], hot: [0.72, 0.97, 1.00], css: '#2fb4ff' },
+  { name: 'magenta', deep: [0.24, 0.00, 0.13], mid: [1.00, 0.10, 0.52], hot: [1.00, 0.76, 0.90], css: '#ff3a94' },
+  { name: 'vert',    deep: [0.00, 0.20, 0.06], mid: [0.32, 1.00, 0.26], hot: [0.86, 1.00, 0.72], css: '#62f24c' },
+];
+
+export function baseTraits() {
+  return {
+    speed: 62, sensorDist: 11, sensorAngle: 0.55, turn: 0.42,
+    attack: 1, tough: 1, hunger: 0.085, repel: 0.6,
+    scent: 0.9, jitter: 0.12, resist: 1, regen: 0.7,
+    loss: 0.980, decay: 0.90, dep: 0.11, fertility: 0.10, capBase: 30000, nodeBonus: 1,
+    willPower: 0.62, willRadius: 150, obedience: 0.55,
+  };
+}
+
+const CELL = SIM_W / LOW_W;
+
+export class Game {
+  constructor(sim) {
+    this.sim = sim;
+    this.listeners = [];
+    this.P = {
+      dt: 1 / 60, time: 0, spawnP: 0,
+      traitA: new Float32Array(16), traitB: new Float32Array(16), traitC: new Float32Array(16),
+      wills: new Float32Array(MAX_WILL * 4), willsB: new Float32Array(MAX_WILL * 4), willN: 0,
+      lights: new Float32Array(MAX_LIGHT * 4), lightsB: new Float32Array(MAX_LIGHT * 4), lightN: 0,
+      toxins: new Float32Array(16), toxinsB: new Float32Array(16), toxinN: 0,
+      doom: new Float32Array(4),
+      src: new Float32Array(MAX_SRC * 4), srcN: 0,
+      nodes: new Float32Array(MAX_SRC * 4), nodeN: 0,
+      loss: new Float32Array(4), decay: new Float32Array(4), dep: new Float32Array(4),
+      diff: 0.42, scentRange: 48, nutrIters: 3, sat: 1.3,
+    };
+    this.reach = new Uint8Array(LOW_W * LOW_H);
+    this.queue = new Int32Array(LOW_W * LOW_H);
+    this.species = [];
+    this.nodes = [];
+    this.lights = [];
+    this.toxins = [];
+    this.playerWill = { x: SIM_W / 2, y: SIM_H / 2, mode: 0, radius: 150 };
+    this.time = 0;
+    this.state = 'idle';
+  }
+
+  on(fn) { this.listeners.push(fn); }
+  emit(type, data = {}) { for (const f of this.listeners) f(type, data); }
+
+  // level : { walls(ctx), nodes:[{x,y,v,r}], hearts:[{x,y,s}], rivals:{s:{persona, traits}}, lights:[...] }
+  load(level, playerTraits) {
+    this.level = level;
+    this.time = 0; this.state = 'playing'; this.tick = 0; this.result = null;
+    this.species = [];
+    for (let s = 0; s < 4; s++) {
+      const heart = level.hearts.find(h => h.s === s);
+      const tr = baseTraits();
+      if (s === 0 && playerTraits) Object.assign(tr, playerTraits);
+      const rv = level.rivals && level.rivals[s];
+      if (rv && rv.traits) Object.assign(tr, rv.traits);
+      this.species.push({ s, active: !!heart, alive: !!heart, traits: tr, count: 0, cap: 0, doom: 0,
+        ai: s > 0 && heart ? makeAI(rv || {}) : null, will: [], boost: 1, surge: 0 });
+    }
+    this.nodes = [];
+    for (const h of level.hearts) this.nodes.push({ x: h.x, y: h.y, r: 26, v: h.v || 14000, owner: h.s, home: h.s, isHeart: true,
+      prog: 0, capBy: -1, connected: true, reserve: 1, phase: Math.random() * 6.28, dens: [0, 0, 0, 0] });
+    for (const n of level.nodes) this.nodes.push({ x: n.x, y: n.y, r: n.r || 17, v: n.v || 16000, owner: -1, home: -1, isHeart: false,
+      prog: 0, capBy: -1, connected: false, reserve: 0, phase: Math.random() * 6.28, dens: [0, 0, 0, 0] });
+    this.lights = (level.lights || []).map(l => ({ ...l }));
+    this.toxins = [];
+    // murs
+    const c = document.createElement('canvas'); c.width = SIM_W; c.height = SIM_H;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, SIM_W, SIM_H);
+    level.walls(ctx, SIM_W, SIM_H);
+    const c2 = document.createElement('canvas'); c2.width = SIM_W; c2.height = SIM_H;
+    const ctx2 = c2.getContext('2d');
+    ctx2.fillStyle = '#000'; ctx2.fillRect(0, 0, SIM_W, SIM_H);
+    ctx2.filter = 'blur(2.5px)';
+    ctx2.drawImage(c, 0, 0);
+    this.sim.clear();
+    this.sim.setWalls(c2);
+    this.wallData = ctx.getImageData(0, 0, SIM_W, SIM_H).data;
+    this.buildWallGrid();
+    this.updateCaps();
+    this.emit('load', { level });
+  }
+
+  buildWallGrid() {
+    // grille basse résolution de la roche, pour l'IA (chemins) et la connectivité
+    const g = this.wallGrid = new Uint8Array(LOW_W * LOW_H);
+    for (let j = 0; j < LOW_H; j++) for (let i = 0; i < LOW_W; i++) {
+      let n = 0;
+      for (let y = 1; y < CELL; y += 3) for (let x = 1; x < CELL; x += 3)
+        if (this.wallData[((j * CELL + y) * SIM_W + i * CELL + x) * 4] > 127) n++;
+      g[j * LOW_W + i] = n >= 5 ? 1 : 0;
+    }
+    // distances de marche entre nœuds (BFS sur la grille)
+    const N = this.nodes.length;
+    this.pathDist = [];
+    for (let a = 0; a < N; a++) {
+      const dist = new Float32Array(LOW_W * LOW_H).fill(1e9);
+      const q = this.queue; let qh = 0, qt = 0;
+      const ci = Math.min(LOW_W - 1, Math.floor(this.nodes[a].x / CELL)), cj = Math.min(LOW_H - 1, Math.floor(this.nodes[a].y / CELL));
+      dist[cj * LOW_W + ci] = 0; q[qt++] = cj * LOW_W + ci;
+      while (qh < qt) {
+        const k = q[qh++], i = k % LOW_W, j = (k - i) / LOW_W, d = dist[k] + 1;
+        if (i > 0 && !g[k - 1] && dist[k - 1] > d) { dist[k - 1] = d; q[qt++] = k - 1; }
+        if (i < LOW_W - 1 && !g[k + 1] && dist[k + 1] > d) { dist[k + 1] = d; q[qt++] = k + 1; }
+        if (j > 0 && !g[k - LOW_W] && dist[k - LOW_W] > d) { dist[k - LOW_W] = d; q[qt++] = k - LOW_W; }
+        if (j < LOW_H - 1 && !g[k + LOW_W] && dist[k + LOW_W] > d) { dist[k + LOW_W] = d; q[qt++] = k + LOW_W; }
+      }
+      this.nodes[a].distField = dist;
+      this.pathDist.push(this.nodes.map(n => dist[Math.min(LOW_H - 1, Math.floor(n.y / CELL)) * LOW_W + Math.min(LOW_W - 1, Math.floor(n.x / CELL))] * CELL));
+    }
+  }
+
+  // ---- lecture de la densité : comptes, capture, connectivité ----
+  analyse(dt) {
+    const D = this.sim.density;
+    const counts = [0, 0, 0, 0];
+    for (let k = 0; k < D.length; k += 4) { counts[0] += D[k]; counts[1] += D[k + 1]; counts[2] += D[k + 2]; counts[3] += D[k + 3]; }
+    for (let s = 0; s < 4; s++) this.species[s].count = counts[s];
+
+    // connectivité
+    for (const sp of this.species) {
+      if (!sp.active || !sp.alive) continue;
+      const heart = this.nodes.find(n => n.isHeart && n.home === sp.s);
+      const reach = this.reach; reach.fill(0);
+      const q = this.queue; let qh = 0, qt = 0;
+      const s = sp.s, thr = 2.5;
+      const hi = Math.floor(heart.x / CELL), hj = Math.floor(heart.y / CELL);
+      for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) {
+        const k = (hj + dj) * LOW_W + hi + di; if (k >= 0 && k < reach.length && !reach[k]) { reach[k] = 1; q[qt++] = k; }
+      }
+      while (qh < qt) {
+        const k = q[qh++], i = k % LOW_W, j = (k - i) / LOW_W;
+        for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+          const ni = i + di, nj = j + dj;
+          if (ni < 0 || nj < 0 || ni >= LOW_W || nj >= LOW_H) continue;
+          const nk = nj * LOW_W + ni;
+          if (reach[nk]) continue;
+          if (D[nk * 4 + s] >= thr) { reach[nk] = 1; q[qt++] = nk; }
+        }
+      }
+      sp.reachCount = qt;
+      for (const n of this.nodes) {
+        if (n.owner !== s) continue;
+        if (n.isHeart && n.home === s) { n.connected = true; continue; }
+        const ci = Math.floor(n.x / CELL), cj = Math.floor(n.y / CELL);
+        let ok = false;
+        for (let dj = -2; dj <= 2 && !ok; dj++) for (let di = -2; di <= 2; di++) {
+          const k = (cj + dj) * LOW_W + ci + di;
+          if (k >= 0 && k < reach.length && reach[k]) { ok = true; break; }
+        }
+        if (ok !== n.connected) { n.connected = ok; this.emit(ok ? 'reconnect' : 'sever', { node: n }); }
+      }
+    }
+
+    // capture
+    for (const n of this.nodes) {
+      const ci = Math.floor(n.x / CELL), cj = Math.floor(n.y / CELL);
+      const rc = Math.max(1, Math.round(n.r / CELL));
+      const d = n.dens; d[0] = d[1] = d[2] = d[3] = 0;
+      for (let dj = -rc; dj <= rc; dj++) for (let di = -rc; di <= rc; di++) {
+        const i = ci + di, j = cj + dj;
+        if (i < 0 || j < 0 || i >= LOW_W || j >= LOW_H) continue;
+        const k = (j * LOW_W + i) * 4;
+        d[0] += D[k]; d[1] += D[k + 1]; d[2] += D[k + 2]; d[3] += D[k + 3];
+      }
+      const tot = d[0] + d[1] + d[2] + d[3];
+      let dom = -1, best = 0;
+      for (let s = 0; s < 4; s++) if (d[s] > best) { best = d[s]; dom = s; }
+      const need = n.isHeart ? 90 : 45;
+      const contender = (dom >= 0 && dom !== n.owner && best > need && best > tot * 0.6) ? dom : -1;
+      const capTime = n.isHeart ? 7 : 2.6;
+      if (contender >= 0) {
+        if (n.capBy === contender) {
+          n.prog += dt / capTime;
+          if (n.prog >= 1) this.capture(n, contender);
+        } else {
+          n.prog -= dt / capTime * 2;
+          if (n.prog <= 0) { n.capBy = contender; n.prog = 0; }
+        }
+      } else {
+        n.prog = Math.max(0, n.prog - dt * 0.35);
+        if (n.prog === 0) n.capBy = -1;
+      }
+      // réserve
+      if (n.owner >= 0) {
+        if (n.connected) n.reserve = Math.min(1, n.reserve + dt / 3);
+        else n.reserve = Math.max(0, n.reserve - dt / 9);
+      }
+    }
+
+    this.updateCaps();
+
+    // IA
+    for (const sp of this.species) if (sp.ai && sp.alive) sp.ai.think(this, sp, dt);
+
+    // fin de partie
+    if (this.state === 'playing') {
+      const me = this.species[0];
+      const rivals = this.species.filter(sp => sp.s > 0 && sp.active);
+      if (!me.alive) { this.state = 'lost'; this.emit('lost', {}); }
+      else if (this.level.goal) {
+        const g = this.level.goal(this);
+        if (g) { this.state = 'won'; this.emit('won', {}); }
+      } else if (rivals.length && rivals.every(r => !r.alive)) { this.state = 'won'; this.emit('won', {}); }
+      else if (!rivals.length && this.nodes.every(n => n.owner === 0)) { this.state = 'won'; this.emit('won', {}); }
+    }
+  }
+
+  updateCaps() {
+    for (const sp of this.species) {
+      if (!sp.active) continue;
+      let cap = sp.alive ? sp.traits.capBase : 0;
+      for (const n of this.nodes) if (n.owner === sp.s && !n.isHeart && n.reserve > 0) cap += n.v * sp.traits.nodeBonus;
+      sp.cap = cap;
+      sp.nodeCount = this.nodes.filter(n => n.owner === sp.s).length;
+    }
+  }
+
+  capture(n, by) {
+    const prev = n.owner;
+    n.owner = by; n.prog = 0; n.capBy = -1; n.connected = true; n.reserve = Math.max(n.reserve * 0.3, 0.35);
+    if (n.isHeart && n.home >= 0 && n.home !== by) {
+      const dead = this.species[n.home];
+      dead.alive = false; dead.doom = 1.2;
+      for (const m of this.nodes) if (m.owner === dead.s && m !== n) { m.owner = -1; m.reserve = 0; m.connected = false; }
+      n.home = -1; n.isHeart = false; n.r = 20; n.v = 20000;
+      this.emit('eliminated', { species: dead.s, by, node: n });
+    } else this.emit('capture', { node: n, by, prev });
+  }
+
+  setPlayerWill(x, y, mode, radius, all = false) {
+    const w = this.playerWill; w.x = x; w.y = y; w.mode = mode; w.radius = radius; w.all = all;
+  }
+
+  // ---- un pas de simulation ----
+  step(dt) {
+    const P = this.P, sim = this.sim;
+    this.time += dt; this.tick++;
+    if (sim.densityFresh) { sim.densityFresh = false; this.analyse(5 / 60); }
+
+    for (let s = 0; s < 4; s++) {
+      const sp = this.species[s], t = sp.traits, b = s * 4;
+      const surge = sp.surge > 0 ? 1.0 : 0.0;
+      if (sp.surge > 0) sp.surge -= dt;
+      P.traitA[b] = t.speed * (1 + 0.9 * surge); P.traitA[b + 1] = t.sensorDist; P.traitA[b + 2] = t.sensorAngle; P.traitA[b + 3] = t.turn;
+      P.traitB[b] = t.attack * (1 + 0.6 * surge); P.traitB[b + 1] = t.tough; P.traitB[b + 2] = t.hunger; P.traitB[b + 3] = t.repel;
+      P.traitC[b] = t.scent; P.traitC[b + 1] = t.jitter; P.traitC[b + 2] = t.resist; P.traitC[b + 3] = t.regen;
+      P.loss[s] = t.loss; P.decay[s] = t.decay; P.dep[s] = t.dep;
+      P.doom[s] = sp.doom;
+    }
+
+    // volontés
+    let wn = 0;
+    const pw = this.playerWill;
+    if (pw.mode !== 0 && this.species[0].alive) {
+      const t = this.species[0].traits;
+      P.wills[0] = pw.x; P.wills[1] = pw.y; P.wills[2] = pw.mode * t.willPower; P.wills[3] = pw.radius;
+      P.willsB[0] = 0; P.willsB[1] = 1; P.willsB[2] = Math.min(18, pw.radius * 0.12); P.willsB[3] = pw.all ? 1 : t.obedience;
+      wn = 1;
+    }
+    for (const sp of this.species) {
+      if (!sp.ai || !sp.alive) continue;
+      for (const w of sp.will) {
+        if (wn >= MAX_WILL) break;
+        const b = wn * 4;
+        P.wills[b] = w.x; P.wills[b + 1] = w.y; P.wills[b + 2] = w.str; P.wills[b + 3] = w.r;
+        P.willsB[b] = sp.s; P.willsB[b + 1] = 1; P.willsB[b + 2] = Math.min(18, w.r * 0.1); P.willsB[b + 3] = w.frac ?? sp.traits.obedience;
+        wn++;
+      }
+    }
+    P.willN = wn;
+
+    // lampes
+    let ln = 0;
+    for (const l of this.lights) {
+      if (ln >= MAX_LIGHT) break;
+      if (l.update) l.update(l, this.time, dt);
+      const b = ln * 4;
+      P.lights[b] = l.x; P.lights[b + 1] = l.y; P.lights[b + 2] = l.angle; P.lights[b + 3] = l.half;
+      P.lightsB[b] = l.range; P.lightsB[b + 1] = l.power; ln++;
+    }
+    P.lightN = ln;
+
+    // toxines
+    let tn = 0;
+    for (let i = this.toxins.length - 1; i >= 0; i--) {
+      const x = this.toxins[i]; x.life -= dt;
+      if (x.life <= 0) { this.toxins.splice(i, 1); continue; }
+      if (tn < 4) {
+        const b = tn * 4, k = Math.min(1, x.life / 0.6) * Math.min(1, (x.max - x.life) / 0.25);
+        P.toxins[b] = x.x; P.toxins[b + 1] = x.y; P.toxins[b + 2] = x.r; P.toxins[b + 3] = x.power * k;
+        P.toxinsB[b] = x.s; tn++;
+      }
+    }
+    P.toxinN = tn;
+
+    // sources nourricières et nœuds odorants
+    let sn = 0, nn = 0;
+    for (const n of this.nodes) {
+      if (n.owner >= 0 && n.reserve > 0 && this.species[n.owner].alive && sn < MAX_SRC) {
+        const b = sn * 4;
+        P.src[b] = n.x; P.src[b + 1] = n.y; P.src[b + 2] = n.r * 0.8; P.src[b + 3] = n.owner; sn++;
+      }
+      if (nn < MAX_SRC) {
+        const b = nn * 4;
+        P.nodes[b] = n.x; P.nodes[b + 1] = n.y; P.nodes[b + 2] = n.isHeart ? 0.7 : 1.0; P.nodes[b + 3] = n.owner; nn++;
+      }
+    }
+    P.srcN = sn; P.nodeN = nn;
+
+    // naissances
+    const want = [0, 0, 0, 0]; let total = 0, alive = 0;
+    for (const sp of this.species) {
+      alive += sp.count;
+      if (!sp.active || !sp.alive) continue;
+      const deficit = sp.cap - sp.count;
+      if (deficit <= 0) continue;
+      const early = this.time < 4 ? 3 : 1;
+      want[sp.s] = sp.traits.fertility * early * sp.cap * Math.min(1, deficit / (0.06 * sp.cap)) * dt;
+      total += want[sp.s];
+    }
+    const dead = Math.max(1, sim.N - alive);
+    P.spawnP = Math.min(1, total / dead);
+    const sd = sim.spawnData;
+    let slot = 0;
+    if (total > 0) {
+      for (const sp of this.species) {
+        if (want[sp.s] <= 0) continue;
+        const slots = Math.max(1, Math.round(SPAWN_N * want[sp.s] / total));
+        const srcs = this.nodes.filter(n => n.owner === sp.s && n.reserve > 0);
+        let wsum = 0; for (const n of srcs) wsum += n.isHeart ? 1.6 : 1;
+        let acc = 0, ni = 0;
+        for (let k = 0; k < slots && slot < SPAWN_N; k++) {
+          const target = (k + 0.5) / slots * wsum;
+          while (ni < srcs.length - 1 && acc + (srcs[ni].isHeart ? 1.6 : 1) < target) { acc += srcs[ni].isHeart ? 1.6 : 1; ni++; }
+          const n = srcs[ni]; if (!n) break;
+          const b = slot * 4;
+          sd[b] = n.x; sd[b + 1] = n.y; sd[b + 2] = sp.s; sd[b + 3] = n.r * 0.7; slot++;
+        }
+      }
+    }
+    for (; slot < SPAWN_N; slot++) sd[slot * 4 + 2] = -1;
+
+    P.dt = dt; P.time = this.time;
+    sim.step(P);
+  }
+
+  // ---- capacités du joueur ----
+  surge(s = 0, dur = 3.5) { this.species[s].surge = dur; this.emit('surge', { s }); }
+  toxin(x, y, r, s = 0, power = 2.2, life = 4) {
+    this.toxins.push({ x, y, r, s, power, life, max: life });
+    this.emit('toxin', { x, y, r, s });
+  }
+}
+
+// ---- IA d'une colonie rivale ----
+function makeAI(cfg) {
+  const ai = {
+    persona: cfg.persona || 'balanced',
+    aggression: cfg.aggression ?? 0.5,
+    tempo: cfg.tempo ?? 1.6,
+    power: cfg.power ?? 0.5,
+    delay: cfg.delay ?? 6,
+    timer: 0, target: null, mode: 'grow',
+    think(game, sp, dt) {
+      ai.timer -= dt;
+      if (game.time < ai.delay) { sp.will = []; return; }
+      if (ai.timer > 0) return;
+      ai.timer = ai.tempo * (0.8 + Math.random() * 0.4);
+      const nodes = game.nodes, s = sp.s;
+      const mine = nodes.filter(n => n.owner === s && n.reserve > 0);
+      if (!mine.length) { sp.will = []; return; }
+      sp.will = [];
+      // défense : un de mes nœuds est contesté
+      let threatened = null, worst = 0;
+      for (const n of nodes) if (n.owner === s && n.capBy >= 0 && n.capBy !== s) {
+        const sev = (n.isHeart ? 3 : 1) * (0.3 + n.prog);
+        if (sev > worst) { worst = sev; threatened = n; }
+      }
+      if (threatened) {
+        sp.will.push({ x: threatened.x, y: threatened.y, str: Math.min(0.9, ai.power + 0.25), r: threatened.isHeart ? 330 : 240 });
+        ai.mode = 'defend';
+        if (threatened.isHeart) return;
+      }
+      // expansion / attaque
+      const strength = sp.count / Math.max(1, sp.cap);
+      let best = null, bestScore = -1, bestFrom = null;
+      for (let ti = 0; ti < nodes.length; ti++) {
+        const t = nodes[ti];
+        if (t.owner === s) continue;
+        let dmin = 1e9, from = null;
+        for (const m of mine) { const d = game.pathDist[nodes.indexOf(m)][ti]; if (d < dmin) { dmin = d; from = m; } }
+        if (dmin > 1e8) continue;
+        let score = (t.v / 16000) / (dmin + 60);
+        if (t.owner < 0) score *= 1.5;
+        else {
+          const foe = game.species[t.owner];
+          const ratio = sp.count / Math.max(2000, foe.count);
+          score *= ai.aggression * (0.4 + Math.min(2.2, ratio)) * (t.isHeart ? (ratio > 1.25 ? 1.8 : 0.25) : 1);
+          if (strength < 0.55) score *= 0.4;
+          if (t.d && t.dens[t.owner] < 60) score *= 1.6;
+        }
+        if (ai.target === t) score *= 1.35;
+        score *= 0.9 + Math.random() * 0.2;
+        if (score > bestScore) { bestScore = score; best = t; bestFrom = from; }
+      }
+      if (best) {
+        if (ai.target !== best || ai.from !== bestFrom) { ai.lead = 70; ai.from = bestFrom; }
+        ai.target = best; ai.mode = best.owner < 0 ? 'grow' : 'attack';
+        // point d'appel : descend le champ de distance de la cible depuis le nœud d'origine,
+        // et n'avance que si la colonie est déjà présente à son niveau
+        const field = best.distField;
+        let ci = Math.floor(bestFrom.x / CELL), cj = Math.floor(bestFrom.y / CELL);
+        let steps = Math.round(ai.lead / CELL), x = bestFrom.x, y = bestFrom.y;
+        while (steps-- > 0) {
+          let bi = ci, bj = cj, bd = field[cj * LOW_W + ci];
+          for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+            const ni = ci + di, nj = cj + dj;
+            if (ni < 0 || nj < 0 || ni >= LOW_W || nj >= LOW_H) continue;
+            const d = field[nj * LOW_W + ni] + (di && dj ? 0.4 : 0);
+            if (d < bd) { bd = d; bi = ni; bj = nj; }
+          }
+          if (bi === ci && bj === cj) break;
+          ci = bi; cj = bj;
+        }
+        x = (ci + 0.5) * CELL; y = (cj + 0.5) * CELL;
+        const D = game.sim.density;
+        let here = 0;
+        for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) {
+          const k = ((cj + dj) * LOW_W + ci + di) * 4 + s; if (k >= 0 && k < D.length) here += D[k];
+        }
+        const total = game.pathDist[nodes.indexOf(bestFrom)][nodes.indexOf(best)];
+        if (here > 60) ai.lead = Math.min(total + 20, ai.lead + 75 * ai.tempo);
+        else if (here < 8) ai.lead = Math.max(70, ai.lead - 30);
+        if (field[cj * LOW_W + ci] * CELL < 50) { x = best.x; y = best.y; }
+        sp.will.push({ x, y, str: ai.power, r: 190 });
+      }
+    },
+  };
+  return ai;
+}
