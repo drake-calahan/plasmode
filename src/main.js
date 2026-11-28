@@ -101,7 +101,7 @@ game.on((type, d) => {
     else audio.play('rivalCapture');
   } else if (type === 'sever') {
     if (demo) return;
-    if (d.node.owner !== 0) { if (mode === 'play') { audio.play('cut'); ui.toast(...at(d.node), 'Nœud ennemi isolé', col(0)); waves.push({ x: d.node.x, y: d.node.y, r: 60, c: PALETTES[0].hot, age: 0, dur: 0.6 }); } return; }
+    if (d.node.owner !== 0) { if (mode === 'play' && game.presence(0, d.node.x, d.node.y, 230) > 400) { audio.play('cut'); ui.toast(...at(d.node), 'Nœud ennemi isolé', col(0)); waves.push({ x: d.node.x, y: d.node.y, r: 60, c: PALETTES[0].hot, age: 0, dur: 0.6 }); } return; }
     audio.play('sever'); ui.toast(...at(d.node), 'Veine sectionnée', '#ff8a5a'); shake = Math.max(shake, 4);
   } else if (type === 'reconnect') {
     if (demo || d.node.owner !== 0) return;
@@ -114,7 +114,13 @@ game.on((type, d) => {
     shake = Math.max(shake, 16); flash = 1; audio.play(d.species === 0 ? 'dead' : 'eliminated');
     if (d.species !== 0) ui.banner((level.rivals[d.species] ? RIVALS[level.rivals[d.species].kind].name : 'Colonie') + ' s\'éteint', col(d.species));
   } else if (type === 'surge') { if (d.s === 0 && !demo) { audio.play('surge'); flash = Math.max(flash, 0.5); zoomPulse = 1; } }
-  else if (type === 'toxin') { if (!demo) audio.play('toxin'); waves.push({ x: d.x, y: d.y, r: d.r * 1.3, c: d.s === 0 ? [0.9, 1.0, 0.3] : PALETTES[d.s].mid, age: 0, dur: 0.8 }); if (d.s !== 0 && !demo && !hintShown.has('rtox')) { hintShown.add('rtox'); ui.hint('Lichen crache sa toxine sur ce qu’il défend. Recule, puis reviens.', 5000); } }
+  else if (type === 'toxin') { if (!demo) audio.play('toxin'); waves.push({ x: d.x, y: d.y, r: d.r * 1.3, c: d.s === 0 ? [0.9, 1.0, 0.3] : d.s > 3 ? [1.0, 0.25, 0.3] : PALETTES[d.s].mid, age: 0, dur: 0.8 }); if (d.s !== 0 && d.s < 4 && !demo && !hintShown.has('rtox')) { hintShown.add('rtox'); ui.hint('Lichen crache sa toxine sur ce qu’il défend. Recule, puis reviens.', 5000); } }
+  else if (type === 'sugar') {
+    waves.push({ x: d.x, y: d.y, r: 150, c: [0.6, 1.0, 0.6], age: 0, dur: 1.4 });
+    if (!demo) { audio.play('sugar'); const [sx, sy] = ren.worldToScreen(d.x, d.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k - 44, 'Goutte de sucre', '#b8ffb0'); if (!hintShown.has('sugar')) { hintShown.add('sugar'); ui.hint('Une goutte de sucre vient de tomber : un nœud riche, au premier qui le relie.', 6000); } }
+  } else if (type === 'warn') {
+    if (!demo) { audio.play('warn'); const [sx, sy] = ren.worldToScreen(d.x, d.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k, 'Antibiotique', '#ff6a7a'); if (!hintShown.has('anti')) { hintShown.add('anti'); ui.hint('Antibiotique : le cercle rouge va tout dissoudre. Clic droit pour retirer ta matière.', 6000); } }
+  }
   else if (type === 'deny') { audio.play('deny'); if (d.why === 'bud') ui.hint('Le bourgeon se pose sur ta propre matière.', 3500); }
   else if (type === 'bud') { audio.play('bud'); waves.push({ x: d.x, y: d.y, r: 80, c: PALETTES[0].hot, age: 0, dur: 0.8 }); }
   else if (type === 'won' && !demo) { mode = 'ending'; endTimer = 3.2; endWin = true; audio.play('won'); ui.banner('Souche dominante', col(0)); document.body.classList.remove('playing'); }
@@ -295,9 +301,14 @@ function render(rdt = 1 / 60) {
     ren.sprite(n.x, n.y, n.r * (n.isHeart ? 2.4 : 2.1), n.isHeart ? 1 : 0, cc[0] * k + col[0] * (1 - k), cc[1] * k + col[1] * (1 - k), cc[2] * k + col[2] * (1 - k),
       n.prog, n.phase, n.owner < 0 || n.connected ? 1 : 0, n.owner >= 0 ? 1 : 0, n.v / 16000);
   }
+  for (const w of game.warnings) {
+    const k = w.t / w.max;
+    ren.sprite(w.x, w.y, w.r, 3, 1.0, 0.18, 0.22, 0.98 - 0.9 * ((k * 3) % 1));
+    ren.sprite(w.x, w.y, w.r, 2, 1.0, 0.2, 0.25, 0, -1, 0.6 + 0.4 * k);
+  }
   for (const bd of game.buds) ren.sprite(bd.x, bd.y, 30, 0, 1.0, 0.85, 0.4, bd.life / bd.max, bd.x, 1, 0, 1);
   for (const l of game.lights) if (l.power > 0.05) ren.sprite(l.x, l.y, 46, 4, 1.0, 0.86, 0.55, 0, 0, 0);
-  for (const x of game.toxins) { const tc = x.s === 0 ? [0.9, 1.0, 0.25] : PALETTES[x.s].mid; ren.sprite(x.x, x.y, x.r * 1.25, 5, tc[0], tc[1], tc[2], Math.min(1, x.life / 0.8), x.x * 0.01); }
+  for (const x of game.toxins) { const tc = x.s === 0 ? [0.9, 1.0, 0.25] : x.s > 3 ? [1.0, 0.25, 0.3] : PALETTES[x.s].mid; ren.sprite(x.x, x.y, x.r * 1.25, 5, tc[0], tc[1], tc[2], Math.min(1, x.life / 0.8), x.x * 0.01); }
   for (let i = waves.length - 1; i >= 0; i--) {
     const w = waves[i]; w.age += rdt;
     if (w.age >= w.dur) { waves.splice(i, 1); continue; }

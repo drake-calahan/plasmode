@@ -100,7 +100,7 @@ void main(){
   col += vec3(1.0,0.97,0.9) * spec * cover * 0.35;
 
   // --- effets : combats, famine, naissances ---
-  col += vec3(1.0,0.74,0.42) * fx.r * 1.5;
+  col += vec3(1.0,0.70,0.38) * min(fx.r, 1.6) * 0.5;
   col += vec3(0.42,0.34,0.52) * fx.g * 0.22;
   col += vec3(0.9,1.0,0.8) * fx.b * 0.05;
 

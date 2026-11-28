@@ -81,6 +81,9 @@ export class Game {
     this.buds = [];
     this.goalT = 0;
     this.band = 1;
+    this.warnings = [];
+    const ev0 = level.events || {};
+    this.ev = { sugarN: 0, sugarT: (ev0.sugar || 60) * 0.75, antiT: (ev0.antibiotic || 60) * 0.9 };
     this.combat = 0; this.danger = 0;
     this.unlock = level.unlock || ['attract', 'repel', 'surge', 'toxin'];
     // murs
@@ -110,23 +113,88 @@ export class Game {
         { const o = ((j * CELL + y) * SIM_W + i * CELL + x) * 4; if (this.wallData[o] > 127 || this.wallData[o + 1] > 127) n++; }   // roche ou sel : l'IA contourne
       g[j * LOW_W + i] = n >= 5 ? 1 : 0;
     }
-    // distances de marche entre nœuds (BFS sur la grille)
+    this.buildPaths();
+  }
+
+  // distances de marche entre nœuds (BFS sur la grille) ; refait quand un nœud apparaît
+  buildPaths() {
+    const g = this.wallGrid;
     const N = this.nodes.length;
     this.pathDist = [];
     for (let a = 0; a < N; a++) {
-      const dist = new Float32Array(LOW_W * LOW_H).fill(1e9);
-      const q = this.queue; let qh = 0, qt = 0;
-      const ci = Math.min(LOW_W - 1, Math.floor(this.nodes[a].x / CELL)), cj = Math.min(LOW_H - 1, Math.floor(this.nodes[a].y / CELL));
-      dist[cj * LOW_W + ci] = 0; q[qt++] = cj * LOW_W + ci;
-      while (qh < qt) {
-        const k = q[qh++], i = k % LOW_W, j = (k - i) / LOW_W, d = dist[k] + 1;
-        if (i > 0 && !g[k - 1] && dist[k - 1] > d) { dist[k - 1] = d; q[qt++] = k - 1; }
-        if (i < LOW_W - 1 && !g[k + 1] && dist[k + 1] > d) { dist[k + 1] = d; q[qt++] = k + 1; }
-        if (j > 0 && !g[k - LOW_W] && dist[k - LOW_W] > d) { dist[k - LOW_W] = d; q[qt++] = k - LOW_W; }
-        if (j < LOW_H - 1 && !g[k + LOW_W] && dist[k + LOW_W] > d) { dist[k + LOW_W] = d; q[qt++] = k + LOW_W; }
+      let dist = this.nodes[a].distField;
+      if (!dist) {
+        dist = new Float32Array(LOW_W * LOW_H).fill(1e9);
+        const q = this.queue; let qh = 0, qt = 0;
+        const ci = Math.min(LOW_W - 1, Math.floor(this.nodes[a].x / CELL)), cj = Math.min(LOW_H - 1, Math.floor(this.nodes[a].y / CELL));
+        dist[cj * LOW_W + ci] = 0; q[qt++] = cj * LOW_W + ci;
+        while (qh < qt) {
+          const k = q[qh++], i = k % LOW_W, j = (k - i) / LOW_W, d = dist[k] + 1;
+          if (i > 0 && !g[k - 1] && dist[k - 1] > d) { dist[k - 1] = d; q[qt++] = k - 1; }
+          if (i < LOW_W - 1 && !g[k + 1] && dist[k + 1] > d) { dist[k + 1] = d; q[qt++] = k + 1; }
+          if (j > 0 && !g[k - LOW_W] && dist[k - LOW_W] > d) { dist[k - LOW_W] = d; q[qt++] = k - LOW_W; }
+          if (j < LOW_H - 1 && !g[k + LOW_W] && dist[k + LOW_W] > d) { dist[k + LOW_W] = d; q[qt++] = k + LOW_W; }
+        }
+        this.nodes[a].distField = dist;
       }
-      this.nodes[a].distField = dist;
       this.pathDist.push(this.nodes.map(n => dist[Math.min(LOW_H - 1, Math.floor(n.y / CELL)) * LOW_W + Math.min(LOW_W - 1, Math.floor(n.x / CELL))] * CELL));
+    }
+  }
+
+  // ---- événements de boîte : gouttes de sucre (nouveau nœud riche) et d'antibiotique (nuage qui tue tout) ----
+  freeSpot(minNode = 130) {
+    for (let tries = 0; tries < 80; tries++) {
+      const x = 120 + Math.random() * (SIM_W - 240), y = 90 + Math.random() * (SIM_H - 180);
+      const ci = Math.floor(x / CELL), cj = Math.floor(y / CELL);
+      let ok = true;
+      for (let dj = -4; dj <= 4 && ok; dj++) for (let di = -4; di <= 4; di++) {
+        const i = ci + di, j = cj + dj;
+        if (i < 0 || j < 0 || i >= LOW_W || j >= LOW_H || this.wallGrid[j * LOW_W + i]) { ok = false; break; }
+      }
+      if (!ok) continue;
+      if (this.nodes.some(n => Math.hypot(n.x - x, n.y - y) < minNode)) continue;
+      if (this.lights.some(l => Math.hypot(l.x - x, l.y - y) < 90)) continue;
+      return { x, y };
+    }
+    return null;
+  }
+  updateEvents(dt) {
+    const ev = this.level.events; if (!ev || this.state !== 'playing') return;
+    const E = this.ev;
+    if (ev.sugar && E.sugarN < (ev.sugarMax || 3)) {
+      E.sugarT -= dt;
+      if (E.sugarT <= 0) {
+        E.sugarT = ev.sugar * (0.8 + Math.random() * 0.4);
+        const p = this.freeSpot(140);
+        if (p && this.nodes.length < MAX_SRC - 6) {
+          E.sugarN++;
+          this.nodes.push({ x: p.x, y: p.y, r: 21, v: 28000, owner: -1, home: -1, isHeart: false, prog: 0, capBy: -1, connected: false, reserve: 0,
+            phase: Math.random() * 6.28, dens: [0, 0, 0, 0], sugar: true });
+          this.buildPaths();
+          this.emit('sugar', { x: p.x, y: p.y });
+        }
+      }
+    }
+    if (ev.antibiotic) {
+      E.antiT -= dt;
+      if (E.antiT <= 0) {
+        E.antiT = ev.antibiotic * (0.75 + Math.random() * 0.5);
+        // vise de préférence là où il y a de la matière
+        let best = null, bd = -1;
+        const D = this.sim.density;
+        for (let t = 0; t < 14; t++) {
+          const x = 140 + Math.random() * (SIM_W - 280), y = 100 + Math.random() * (SIM_H - 200);
+          if (this.nodes.some(n => n.isHeart && Math.hypot(n.x - x, n.y - y) < 190)) continue;
+          const k = (Math.floor(y / CELL) * LOW_W + Math.floor(x / CELL)) * 4;
+          const d = D[k] + D[k + 1] + D[k + 2] + D[k + 3] + Math.random() * 3;
+          if (d > bd) { bd = d; best = { x, y }; }
+        }
+        if (best) { this.warnings.push({ x: best.x, y: best.y, r: 115, t: 0, max: 4.5 }); this.emit('warn', best); }
+      }
+    }
+    for (let i = this.warnings.length - 1; i >= 0; i--) {
+      const w = this.warnings[i]; w.t += dt;
+      if (w.t >= w.max) { this.warnings.splice(i, 1); this.toxin(w.x, w.y, w.r, 9, 2.6, 6.5); }
     }
   }
 
@@ -272,6 +340,7 @@ export class Game {
   step(dt) {
     const P = this.P, sim = this.sim;
     this.time += dt; this.tick++;
+    this.updateEvents(dt);
     this.cd.surge = Math.max(0, this.cd.surge - dt); this.cd.toxin = Math.max(0, this.cd.toxin - dt); this.cd.bud = Math.max(0, this.cd.bud - dt);
     if (sim.densityFresh) {
       sim.densityFresh = false;
@@ -298,7 +367,7 @@ export class Game {
     if (pw.mode !== 0 && this.species[0].alive) {
       const t = this.species[0].traits;
       P.wills[0] = pw.x; P.wills[1] = pw.y; P.wills[2] = pw.mode * t.willPower; P.wills[3] = pw.radius;
-      P.willsB[0] = 0; P.willsB[1] = pw.mode > 0 ? 1.35 : 1.5; P.willsB[2] = Math.min(18, pw.radius * 0.12); P.willsB[3] = pw.all ? 1 : t.obedience;
+      P.willsB[0] = 0; P.willsB[1] = pw.mode > 0 ? 1.7 : 1.7; P.willsB[2] = Math.min(18, pw.radius * 0.12); P.willsB[3] = pw.all ? 1 : t.obedience;
       wn = 1;
     }
     for (const sp of this.species) {
@@ -393,6 +462,18 @@ export class Game {
 
     P.dt = dt; P.time = this.time;
     sim.step(P);
+  }
+
+  // matière d'une espèce autour d'un point (en unités de matière)
+  presence(s, x, y, r) {
+    const D = this.sim.density, ci = Math.floor(x / CELL), cj = Math.floor(y / CELL), rc = Math.ceil(r / CELL);
+    let sum = 0;
+    for (let dj = -rc; dj <= rc; dj++) for (let di = -rc; di <= rc; di++) {
+      const i = ci + di, j = cj + dj;
+      if (i < 0 || j < 0 || i >= LOW_W || j >= LOW_H || di * di + dj * dj > rc * rc) continue;
+      sum += D[(j * LOW_W + i) * 4 + s];
+    }
+    return sum;
   }
 
   // ---- capacités du joueur ----

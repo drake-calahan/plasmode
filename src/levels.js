@@ -119,6 +119,7 @@ export const LEVELS = [
   },
   {
     id: 'carmin', name: 'Carmin', sub: 'Elle est rapide. Elle ne s\'arrête jamais.',
+    events: { sugar: 55, sugarMax: 3 },
     brief: 'Carmin lance de longs fouets fragiles et frappe tôt.\nTiens tes couloirs, laisse-la s\'user sur ta masse, puis remonte à sa source.',
     unlock: ['attract', 'repel', 'surge'],
     hints: [{ at: 3, text: 'Carmin attaque vite mais sa matière est fragile. Ne te disperse pas.' }],
@@ -165,6 +166,7 @@ export const LEVELS = [
   },
   {
     id: 'trois', name: 'Trois cœurs', sub: 'Deux rivales. Elles se haïssent autant qu\'elles te haïssent.',
+    events: { sugar: 60, sugarMax: 3, antibiotic: 50 },
     brief: 'Azur et Carmin se disputent la même gélose. Laisse-les se saigner, ou frappe celle qui tourne le dos.\nA : le Bourgeon. Une source temporaire posée sur ta matière, pour nourrir un assaut loin du cœur.',
     unlock: ['attract', 'repel', 'surge', 'toxin', 'bud'],
     hints: [{ at: 3, text: 'Une colonie qui se bat sur deux fronts a toujours une veine mal gardée.' }, { at: 24, text: 'A : Bourgeon. Pose-le sur ta matière, loin du cœur : elle ne mourra plus de faim pendant un moment.' }],
@@ -207,6 +209,7 @@ export const LEVELS = [
   },
   {
     id: 'etau', name: 'L\'étau', sub: 'Au milieu. Entre deux faims.',
+    events: { antibiotic: 40 },
     brief: 'Tu germes au centre. Lichen à gauche, Azur à droite, et pas un mur pour te couvrir.\nTiens quatre minutes et elles s\'épuiseront l\'une sur l\'autre. Ou choisis qui meurt en premier.',
     unlock: ['attract', 'repel', 'surge', 'toxin', 'bud'],
     hints: [{ at: 3, text: 'Tu ne tiendras pas deux fronts longtemps. Frappe d\'un côté, tiens de l\'autre.' }],
@@ -225,6 +228,7 @@ export const LEVELS = [
   },
   {
     id: 'finale', name: 'Culture finale', sub: 'Une seule souche sortira de cette boîte.',
+    events: { sugar: 50, sugarMax: 4, antibiotic: 45 },
     brief: 'Trois colonies. Une lampe. Du sel. Et toi, avec tout ce que tu es devenu.',
     unlock: ['attract', 'repel', 'surge', 'toxin', 'bud'],
     hints: [{ at: 3, text: 'Tout ce que tu as appris. Tout ce que tu as muté.' }],
@@ -298,6 +302,7 @@ export function randomLevel(seed, nRivals = 2, hard = 1, plain = false) {
       salt(ctx, c => { for (const k of salts) { c.beginPath(); c.ellipse(k.x, k.y, k.rx, k.ry, k.a, 0, 6.3); c.fill(); } });
     },
     hearts, nodes, rivals, lights,
+    events: plain ? null : { sugar: 55, sugarMax: 3, ...(r() < 0.5 ? { antibiotic: 45 } : {}) },
   };
 }
 
