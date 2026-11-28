@@ -44,12 +44,45 @@ export default async (a) => {
         path.push(G.ren.worldToScreen(end[0], end[1]));
         pt = { x: end[0], y: end[1], mode: best.o < 0 ? 'grow' : 'atk', id: best.i };
       }
+      // organes : une épine sur le nœud le plus exposé, un sporange à portée d'un nœud ennemi, un ganglion près du cœur
+      let organ = null;
+      const foes = nodes.filter(n => n.o > 0 && !g.species[n.o].phage);
+      const own = nodes.filter(n => n.o === 0 && !n.h && n.conn);
+      const have = t => g.nodes.filter(n => n.owner === 0 && n.organ === t).length;
+      if (own.length >= 4 && foes.length) {
+        const exposed = own.filter(n => !g.nodes[n.i].organ).map(n => ({ n, d: Math.min(...foes.map(f => Math.hypot(f.x - n.x, f.y - n.y))) })).sort((a, b) => a.d - b.d);
+        if (exposed.length) {
+          if (g.unlock.includes('epine') && have('epine') < 2) organ = { n: exposed[0].n, key: ['1', 'Digit1', 49] };
+          else if (g.unlock.includes('sporange') && have('sporange') < 2 && exposed[0].d < 540) organ = { n: exposed[0].n, key: ['2', 'Digit2', 50] };
+        }
+      }
+      if (organ) organ.scr = G.ren.worldToScreen(organ.n.x, organ.n.y);
+      // phage : où est-il le plus dense ?
+      let ph = null; const phS = g.species.find(sp => sp.phage);
+      if (phS && phS.count > 1500) {
+        const D = g.sim.density; let sx = 0, sy = 0, sw = 0;
+        for (let j = 0; j < 90; j++) for (let i = 0; i < 215; i++) { const k = (j * 215 + i) * 4; const v = D[k + phS.s]; if (v > 2 && D[k] > 1) { sx += i * v; sy += j * v; sw += v; } }
+        if (sw > 300) ph = G.ren.worldToScreen((sx / sw + 0.5) * 8, (sy / sw + 0.5) * 8);
+      }
       const scr = pt ? G.ren.worldToScreen(pt.x, pt.y) : null;
-      return JSON.stringify({ mode: G.info().mode, state: g.state, t: g.time, pt, scr, path, cd: g.cd, unlock: g.unlock, combat: g.combat,
+      return JSON.stringify({ mode: G.info().mode, state: g.state, t: g.time, pt, scr, path, cd: g.cd, unlock: g.unlock, combat: g.combat, organ, ph,
         sp: g.species.filter(s => s.active).map(s => [s.s, Math.round(s.count / 1000), s.nodeCount, s.alive]) });
     })()`));
     if (st.mode !== 'play') { console.log('fin', JSON.stringify(st.sp), st.state, Math.round(st.t)); break; }
     if (st.t > maxT) { console.log('temps écoulé', JSON.stringify(st.sp)); break; }
+    if (st.organ && st.organ.scr) {
+      // un organe : curseur sur le nœud, puis la touche
+      await release();
+      await a.move(st.organ.scr[0] + 4, st.organ.scr[1] + 3, 0); await a.sleep(250);
+      await key(...st.organ.key); await a.sleep(250);
+    }
+    if (st.ph) {
+      // infection : toxine au plus dense, puis on repousse sa propre matière autour pour affamer le phage
+      await release();
+      await a.move(st.ph[0], st.ph[1], 0);
+      if (st.unlock.includes('toxin') && st.cd.toxin <= 0) await key('e', 'KeyE', 69);
+      await a.mouse('mousePressed', st.ph[0], st.ph[1], 'right', 2); await a.sleep(1600); await a.mouse('mouseReleased', st.ph[0], st.ph[1], 'right', 2);
+    }
     if (st.scr) {
       if (st.pt.mode === 'def' || NOFLOW) {
         // défense : on tient le curseur sur le nœud menacé (appel radial, pas de courant)

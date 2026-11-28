@@ -34,7 +34,7 @@ try {
   document.body.innerHTML = `<div style="padding:60px;font:18px/1.6 Segoe UI;color:#eee;max-width:760px">PLASMODE ne peut pas démarrer : ${e.message}.<br>Le jeu a besoin de WebGL2 avec rendu en virgule flottante. Mets à jour le pilote graphique ou lance le jeu dans Chrome ou Edge.</div>`;
   throw e;
 }
-for (let s = 0; s < 4; s++) { ren.deep.set(PALETTES[s].deep, s * 3); ren.mid.set(PALETTES[s].mid, s * 3); ren.hot.set(PALETTES[s].hot, s * 3); }
+for (let s = 0; s < 4; s++) { ren.deep.set(game.pal(s).deep, s * 3); ren.mid.set(game.pal(s).mid, s * 3); ren.hot.set(game.pal(s).hot, s * 3); }
 const audio = new AudioEngine();
 audio.muted = q.has('mute');
 const ui = new UI(document.getElementById('ui'), act, n => audio.play(n));
@@ -122,13 +122,13 @@ game.on((type, d) => {
     const t = d.level.tint || [1, 1, 1]; tintTo = t;
     ren.dark = !!d.level.dark;
     // couleurs : l'emplacement du phage prend sa teinte violette, les autres retrouvent la leur
-    for (let k = 0; k < 4; k++) { const pal = game.species[k].phage ? PHAGE_PALETTE : PALETTES[k]; ren.deep.set(pal.deep, k * 3); ren.mid.set(pal.mid, k * 3); ren.hot.set(pal.hot, k * 3); }
+    for (let k = 0; k < 4; k++) { const pal = game.pal(k); ren.deep.set(pal.deep, k * 3); ren.mid.set(pal.mid, k * 3); ren.hot.set(pal.hot, k * 3); ren.fedFloor[k] = game.species[k].phage ? 1 : 0; }
   }
   const demo = level && level.demo;
-  const col = s => PALETTES[s].css;
+  const col = s => game.pal(s).css;
   const at = n => { const [sx, sy] = ren.worldToScreen(n.x, n.y); const k = innerWidth / canvas.width; return [sx * k, sy * k - 34]; };
   if (type === 'capture') {
-    const c = PALETTES[d.by].mid;
+    const c = game.pal(d.by).mid;
     waves.push({ x: d.node.x, y: d.node.y, r: 90, c, age: 0, dur: 0.9 });
     if (demo) return;
     if (d.by === 0) { audio.play('capture'); ui.toast(...at(d.node), d.prev > 0 ? 'Nœud arraché' : 'Nœud relié', col(0)); }
@@ -136,22 +136,22 @@ game.on((type, d) => {
     else audio.play('rivalCapture');
   } else if (type === 'sever') {
     if (demo) return;
-    if (d.node.owner !== 0) { if (mode === 'play' && game.presence(0, d.node.x, d.node.y, 230) > 400) { audio.play('cut'); ui.toast(...at(d.node), 'Nœud ennemi isolé', col(0)); waves.push({ x: d.node.x, y: d.node.y, r: 60, c: PALETTES[0].hot, age: 0, dur: 0.6 }); } return; }
+    if (d.node.owner !== 0) { if (mode === 'play' && game.presence(0, d.node.x, d.node.y, 230) > 400) { audio.play('cut'); ui.toast(...at(d.node), 'Nœud ennemi isolé', col(0)); waves.push({ x: d.node.x, y: d.node.y, r: 60, c: game.pal(0).hot, age: 0, dur: 0.6 }); } return; }
     audio.play('sever'); ui.toast(...at(d.node), 'Veine sectionnée', '#ff8a5a'); shake = Math.max(shake, 4);
   } else if (type === 'reconnect') {
     if (demo || d.node.owner !== 0) return;
     audio.play('reconnect');
   } else if (type === 'eliminated') {
     focus = { x: d.node.x, y: d.node.y };
-    waves.push({ x: d.node.x, y: d.node.y, r: 420, c: PALETTES[d.species].hot, age: 0, dur: 2.2 });
-    waves.push({ x: d.node.x, y: d.node.y, r: 200, c: PALETTES[d.by].mid, age: 0, dur: 1.2 });
+    waves.push({ x: d.node.x, y: d.node.y, r: 420, c: game.pal(d.species).hot, age: 0, dur: 2.2 });
+    waves.push({ x: d.node.x, y: d.node.y, r: 200, c: game.pal(d.by).mid, age: 0, dur: 1.2 });
     if (demo) return;
     shake = Math.max(shake, 16); flash = 1; audio.play(d.species === 0 ? 'dead' : 'eliminated');
-    if (d.species !== 0) ui.banner((level.rivals[d.species] ? RIVALS[level.rivals[d.species].kind].name : 'Colonie') + ' s\'éteint', col(d.species));
+    if (d.species !== 0) ui.banner(game.nameOf(d.species) + ' s’éteint', col(d.species));
   } else if (type === 'surge') { if (d.s === 0 && !demo) { audio.play('surge'); flash = Math.max(flash, 0.5); zoomPulse = 1; } }
-  else if (type === 'toxin') { if (!demo) audio.play('toxin'); waves.push({ x: d.x, y: d.y, r: d.r * 1.3, c: d.s === 0 ? [0.9, 1.0, 0.3] : d.s > 3 ? [1.0, 0.25, 0.3] : PALETTES[d.s].mid, age: 0, dur: 0.8 }); if (d.s !== 0 && d.s < 4 && !demo && !hintShown.has('rtox')) { hintShown.add('rtox'); ui.hint('Lichen crache sa toxine sur ce qu’il défend. Recule, puis reviens.', 5000); } }
+  else if (type === 'toxin') { if (!demo) audio.play('toxin'); waves.push({ x: d.x, y: d.y, r: d.r * 1.3, c: d.s === 0 ? [0.9, 1.0, 0.3] : d.s > 3 ? [1.0, 0.25, 0.3] : game.pal(d.s).mid, age: 0, dur: 0.8 }); if (d.s !== 0 && d.s < 4 && !demo && !hintShown.has('rtox')) { hintShown.add('rtox'); ui.hint(game.nameOf(d.s) + ' crache sa toxine sur ce qu’il défend. Recule, puis reviens.', 5000); } }
   else if (type === 'falter') {
-    if (!demo && level.rivals && level.rivals[d.species]) { ui.banner(RIVALS[level.rivals[d.species].kind].name + ' chancelle', col(d.species)); audio.play('cut'); if (!hintShown.has('falter')) { hintShown.add('falter'); ui.hint('Une colonie écrasée trop longtemps finit par s’effondrer. Tiens-la sous ta masse.', 6000); } }
+    if (!demo && level.rivals && level.rivals[d.species]) { ui.banner(game.nameOf(d.species) + ' chancelle', col(d.species)); audio.play('cut'); if (!hintShown.has('falter')) { hintShown.add('falter'); ui.hint('Une colonie écrasée trop longtemps finit par s’effondrer. Tiens-la sous ta masse.', 6000); } }
   }
   else if (type === 'outbreak') {
     waves.push({ x: d.x, y: d.y, r: 130, c: PHAGE_PALETTE.mid, age: 0, dur: 1.2 });
@@ -170,7 +170,7 @@ game.on((type, d) => {
   else if (type === 'organ') {
     if (!demo && d.s === 0) { audio.play(d.organ ? 'organ' : 'click'); const [sx, sy] = ren.worldToScreen(d.node.x, d.node.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k - 46, d.organ ? ORGANS[d.organ].name + ' en croissance' : 'Organe résorbé', col(0)); }
   } else if (type === 'organReady') {
-    waves.push({ x: d.node.x, y: d.node.y, r: 70, c: (game.species[d.node.owner].phage ? PHAGE_PALETTE : PALETTES[d.node.owner]).hot, age: 0, dur: 0.7 });
+    waves.push({ x: d.node.x, y: d.node.y, r: 70, c: game.pal(d.node.owner).hot, age: 0, dur: 0.7 });
     if (!demo && d.node.owner === 0) { audio.play('reconnect'); if (d.node.organ === 'ganglion' && !hintShown.has('gang')) { hintShown.add('gang'); ui.hint('Ganglion prêt. Trace un courant en partant de lui : il le retiendra et le rejouera sans fin.', 8000); } }
   } else if (type === 'organLost') {
     if (!demo && d.prev === 0) { const [sx, sy] = ren.worldToScreen(d.node.x, d.node.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k - 46, ORGANS[d.organ].name + ' détruit', '#ff6a7a'); }
@@ -179,7 +179,7 @@ game.on((type, d) => {
   } else if (type === 'spore') {
     if (!demo) audio.play('spore');
   } else if (type === 'sporeLand') {
-    waves.push({ x: d.x, y: d.y, r: 60, c: (game.species[d.s].phage ? PHAGE_PALETTE : PALETTES[d.s]).mid, age: 0, dur: 0.6 });
+    waves.push({ x: d.x, y: d.y, r: 60, c: game.pal(d.s).mid, age: 0, dur: 0.6 });
     if (!demo) audio.play('sporeLand');
   } else if (type === 'amoeba') {
     waves.push({ x: d.x, y: d.y, r: 120, c: [0.5, 0.9, 0.85], age: 0, dur: 1.2 });
@@ -189,18 +189,18 @@ game.on((type, d) => {
     if (!demo) { audio.play('eliminated'); shake = Math.max(shake, 8); const [sx, sy] = ren.worldToScreen(d.x, d.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k - 50, 'Amibe éclatée', '#8ff0e0'); }
   }
   else if (type === 'deny') { audio.play('deny'); if (d.why === 'bud') ui.hint('Le bourgeon se pose sur ta propre matière.', 3500); }
-  else if (type === 'bud') { audio.play('bud'); waves.push({ x: d.x, y: d.y, r: 80, c: PALETTES[0].hot, age: 0, dur: 0.8 }); }
+  else if (type === 'bud') { audio.play('bud'); waves.push({ x: d.x, y: d.y, r: 80, c: game.pal(0).hot, age: 0, dur: 0.8 }); }
   else if (type === 'won' && !demo) {
     mode = 'ending'; endTimer = 4.2; endWin = true; audio.play('won'); ui.banner('Souche dominante', col(0)); document.body.classList.remove('playing');
     // sporulation : chaque nœud tenu éclate à son tour, du cœur vers les extrémités
     const h = game.nodes.find(n => n.isHeart && n.home === 0) || game.nodes[0];
     for (const n of game.nodes) if (n.owner === 0) {
       const dl = Math.hypot(n.x - h.x, n.y - h.y) / 520;
-      waves.push({ x: n.x, y: n.y, r: 110, c: PALETTES[0].hot, age: -dl, dur: 1.3 });
-      waves.push({ x: n.x, y: n.y, r: 240, c: PALETTES[0].mid, age: -dl - 0.15, dur: 1.9 });
+      waves.push({ x: n.x, y: n.y, r: 110, c: game.pal(0).hot, age: -dl, dur: 1.3 });
+      waves.push({ x: n.x, y: n.y, r: 240, c: game.pal(0).mid, age: -dl - 0.15, dur: 1.9 });
     }
   }
-  else if (type === 'lost' && !demo) { mode = 'ending'; endTimer = 3.4; endWin = false; document.body.classList.remove('playing'); }
+  else if (type === 'lost' && !demo) { mode = 'ending'; endTimer = 3.4; endWin = false; lostWhy = d.why || 'heart'; document.body.classList.remove('playing'); if (lostWhy === 'fail') { flash = 2.5; shake = 22; audio.play('dead'); ui.banner('Stérilisation', '#ffffff'); } }
 });
 
 // ---- actions de l'interface ----
@@ -259,11 +259,11 @@ function act(a, arg) {
     case 'quit': window.close(); setTimeout(() => { document.body.innerHTML = '<div style="height:100vh;display:flex;align-items:center;justify-content:center;font:200 22px Segoe UI;letter-spacing:.3em;color:#998">TU PEUX FERMER LA FENÊTRE</div>'; }, 300); break;
   }
 }
-let resetArmed = false, lastStats = null;
+let resetArmed = false, lastStats = null, lostWhy = 'heart';
 
 function finish() {
   const me = game.species[0];
-  const st = { time: game.time, peak: me.peak, nodes: me.nodeCount || 0, record: false };
+  const st = { time: game.time, peak: me.peak, nodes: me.nodeCount || 0, record: false, why: endWin ? '' : lostWhy };
   let cards = null;
   if (endWin && !level.free) {
     const first = !save.done[level.id];
@@ -317,7 +317,7 @@ function update() {
     for (const n of game.nodes) if (n.isHeart && n.home > 0 && n.siege > 0.6 && !hintShown.has('siege' + n.home) && game.presence(0, n.x, n.y, 112) > 300) {
       hintShown.add('siege' + n.home);
       const kk = innerWidth / canvas.width, [sx, sy] = ren.worldToScreen(n.x, n.y);
-      ui.toast(sx * kk, sy * kk - 60, 'Cœur étouffé', PALETTES[0].css); audio.play('cut');
+      ui.toast(sx * kk, sy * kk - 60, 'Cœur étouffé', game.pal(0).css); audio.play('cut');
       if (!hintShown.has('siegeHint')) { hintShown.add('siegeHint'); ui.hint('Un cœur cerné ne se régénère plus. Maintiens la pression, il va tomber.', 6000); }
     }
     if (!hintShown.has('guard')) for (const n of game.nodes) if (n.isHeart && n.home > 0 && n.capBy === 0 && (n.guard || 0) >= 3) {
@@ -332,7 +332,7 @@ function update() {
       const kk = innerWidth / canvas.width;
       for (const n of game.nodes) if (n.isHeart && n.home > 0 && level.rivals && level.rivals[n.home]) {
         const [sx, sy] = ren.worldToScreen(n.x, n.y);
-        ui.toast(sx * kk, sy * kk - 60, RIVALS[level.rivals[n.home].kind].name, PALETTES[n.home].css);
+        ui.toast(sx * kk, sy * kk - 60, game.nameOf(n.home), game.pal(n.home).css);
       }
     }
     if (!hintShown.has('contact') && game.combat > 0.12 && game.time > 8) { hintShown.add('contact'); ui.banner('Contact', '#ffd9a0'); audio.play('alarm'); }
@@ -422,8 +422,9 @@ function render(rdt = 1 / 60) {
   ren.clearSprites();
   const demo = level && level.demo;
   for (const n of game.nodes) {
-    const col = n.owner >= 0 ? PALETTES[n.owner].mid : [0.30, 0.52, 0.28];
-    const cc = n.capBy >= 0 ? PALETTES[n.capBy].mid : col;
+    const col = n.owner >= 0 ? game.pal(n.owner).mid : n.exit ? [0.75, 0.9, 1.0] : [0.30, 0.52, 0.28];
+    if (n.exit) { ren.sprite(n.x, n.y, n.r * 3.4, 1, 0.8, 0.92, 1.0, 0, n.phase, 1, 0, 1); }
+    const cc = n.capBy >= 0 ? game.pal(n.capBy).mid : col;
     const k = n.prog > 0 ? 0.5 : 0;
     ren.sprite(n.x, n.y, n.r * (n.isHeart ? 2.4 : 2.1), n.isHeart ? 1 : 0, cc[0] * k + col[0] * (1 - k), cc[1] * k + col[1] * (1 - k), cc[2] * k + col[2] * (1 - k),
       n.prog, n.phase, n.owner < 0 || n.connected ? 1 : 0, n.owner >= 0 ? 1 : 0, n.v / 16000);
@@ -440,7 +441,7 @@ function render(rdt = 1 / 60) {
   }
   // organes
   for (const n of game.nodes) if (n.organ && n.owner >= 0) {
-    const oc = (game.species[n.owner].phage ? PHAGE_PALETTE : PALETTES[n.owner]).hot, gk = n.growing > 0 ? 1 - n.growing / 7 : 1;
+    const oc = game.pal(n.owner).hot, gk = n.growing > 0 ? 1 - n.growing / 7 : 1;
     if (n.organ === 'epine') {
       ren.sprite(n.x, n.y, 46, 7, oc[0], oc[1], oc[2], gk, n.phase, 0);
       if (gk >= 1) ren.sprite(n.x, n.y, 100, 2, oc[0], oc[1], oc[2], 0, 0, 0.22);   // portée du nuage
@@ -451,7 +452,7 @@ function render(rdt = 1 / 60) {
   for (const a of game.amoebas) ren.sprite(a.x, a.y, a.r * 1.35, 6, 0.45, 0.95, 0.85, Math.min(1, a.indig / 6), a.phase, 0);
   // spores en vol : une trajectoire en cloche
   for (const sp of game.spores) {
-    const k = sp.t / sp.dur, pc2 = (game.species[sp.s].phage ? PHAGE_PALETTE : PALETTES[sp.s]).hot;
+    const k = sp.t / sp.dur, pc2 = game.pal(sp.s).hot;
     for (let j = 0; j < 3; j++) {
       const kk = Math.max(0, k - j * 0.05), x = sp.x0 + (sp.x1 - sp.x0) * kk, y = sp.y0 + (sp.y1 - sp.y0) * kk - Math.sin(kk * Math.PI) * 46;
       ren.sprite(x, y, 13 - j * 3, 10, pc2[0], pc2[1], pc2[2], 0);
@@ -465,7 +466,7 @@ function render(rdt = 1 / 60) {
   ui.organTip(hoverNode, hoverNode ? ren.worldToScreen(hoverNode.x, hoverNode.y).map(v => v * innerWidth / canvas.width) : null, game.unlock);
   for (const bd of game.buds) ren.sprite(bd.x, bd.y, 30, 0, 1.0, 0.85, 0.4, bd.life / bd.max, bd.x, 1, 0, 1);
   for (const l of game.lights) if (l.power > 0.05) ren.sprite(l.x, l.y, 46, 4, 1.0, 0.86, 0.55, 0, 0, 0);
-  for (const x of game.toxins) { const tc = x.s === 0 ? [0.9, 1.0, 0.25] : x.s > 3 ? [1.0, 0.25, 0.3] : PALETTES[x.s].mid; ren.sprite(x.x, x.y, x.r * 1.25, 5, tc[0], tc[1], tc[2], Math.min(1, x.life / 0.8), x.x * 0.01); }
+  for (const x of game.toxins) { const tc = x.s === 0 ? [0.9, 1.0, 0.25] : x.s > 3 ? [1.0, 0.25, 0.3] : game.pal(x.s).mid; ren.sprite(x.x, x.y, x.r * 1.25, 5, tc[0], tc[1], tc[2], Math.min(1, x.life / 0.8), x.x * 0.01); }
   for (let i = waves.length - 1; i >= 0; i--) {
     const w = waves[i]; w.age += rdt;
     if (w.age < 0) continue;
@@ -473,7 +474,7 @@ function render(rdt = 1 / 60) {
     ren.sprite(w.x, w.y, w.r, 3, w.c[0], w.c[1], w.c[2], w.age / w.dur);
   }
   if (mode === 'play') {
-    const pc = input.mode < 0 ? [1.0, 0.45, 0.35] : PALETTES[0].hot;
+    const pc = input.mode < 0 ? [1.0, 0.45, 0.35] : game.pal(0).hot;
     const rad = input.all ? Math.max(input.radius, 300) : input.radius;
     ren.sprite(wx, wy, rad, 2, pc[0], pc[1], pc[2], 0, input.mode, input.mode !== 0 ? 1 : 0.3);
     ren.sprite(wx, wy, 7, 3, pc[0], pc[1], pc[2], 0.55);
@@ -493,7 +494,7 @@ function render(rdt = 1 / 60) {
     if (mode === 'play' || mode === 'ending') ui.hudUpdate(game, input);
     const rv = [1, 2, 3].map(s => game.species[s].active && game.species[s].alive ? game.species[s].count / 250000 : 0);
     audio.update({ mass: demo ? 0.35 : me.count / 250000, combat: demo ? 0 : game.combat, danger: demo ? 0 : game.danger, will: mode === 'play' ? input.mode : 0, draw: mode === 'play' ? penSpeed : 0, rivals: demo ? [0.2, 0.2, 0.2] : rv, menu: demo });
-    if (save.opts.fps) dbg.textContent = `${fps.toFixed(0)} i/s  ` + game.species.filter(s => s.active).map(s => `${PALETTES[s.s].name} ${Math.round(s.count / 1000)}k/${Math.round(s.cap / 1000)}k`).join('  ');
+    if (save.opts.fps) dbg.textContent = `${fps.toFixed(0)} i/s  ` + game.species.filter(s => s.active).map(s => `${game.pal(s.s).name} ${Math.round(s.count / 1000)}k/${Math.round(s.cap / 1000)}k`).join('  ');
   }
 }
 

@@ -1,8 +1,8 @@
 // joue toute la campagne avec le joueur scripté, génome cumulatif ; journal dans shots/campaign.log
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, writeFileSync } from 'node:fs';
-const order = ['enzymes', 'membrane', 'fertile', 'cils', 'coeur', 'symbiose', 'enzymes', 'membrane', 'fertile', 'instinct'];
-const levels = (process.env.LEVELS || '2,3,4,5,6,7,8,9').split(',').map(Number);
+const order = ['enzymes', 'membrane', 'fertile', 'cils', 'coeur', 'symbiose', 'venin', 'enzymes', 'membrane', 'spores', 'fertile', 'instinct', 'sillon', 'cils'];
+const levels = (process.env.LEVELS || '2,3,4,5,6,7,8,9,10,11,12,13').split(',').map(Number);
 const log = 'shots/campaign.log';
 writeFileSync(log, 'campagne ' + new Date().toISOString() + '\n');
 spawnSync('node', ['tools/cdp.mjs', 'tools/t/reload.mjs'], { encoding: 'utf8' });

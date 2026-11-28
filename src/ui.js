@@ -1,14 +1,14 @@
 // Interface : écrans (titre, boîtes, briefing, pause, résultat, options) et HUD.
 import { PALETTES } from './game.js';
 import { MUTATIONS } from './mutations.js';
-import { LEVELS } from './levels.js';
+import { LEVELS, ACTS } from './levels.js';
 
 export const ORGANS = {
   epine: { key: '1', name: 'Épine', text: 'Un nuage corrosif autour du nœud. Deux fois plus long à prendre.' },
   sporange: { key: '2', name: 'Sporange', text: 'Bombarde de spores le nœud ennemi le plus proche.' },
   ganglion: { key: '3', name: 'Ganglion', text: 'Retient le courant tracé depuis lui et le rejoue sans fin.' },
 };
-const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI'];
 const fmtTime = t => { t = Math.floor(t); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
 const fmtMass = n => n >= 1000 ? (n / 1000).toFixed(n >= 100000 ? 0 : 1).replace('.', ',') + ' k' : String(Math.round(n));
 // étoiles : trois sous le temps d'or, deux jusqu'à 1,6 fois ce temps, une pour toute victoire
@@ -71,15 +71,20 @@ export class UI {
   }
 
   levels(save) {
-    const cells = LEVELS.map((l, i) => {
+    const cell = (l, i) => {
       const done = save.done[l.id], locked = i > save.unlocked, next = i === save.unlocked && !done;
       const best = save.best[l.id];
       return `<button class="dishc ${done ? 'done' : ''} ${locked ? 'locked' : ''} ${next ? 'next' : ''}" data-act="play" data-arg="${i}">
         <div class="ring">${ROMAN[i]}</div><div class="nm">${esc(locked ? '· · ·' : l.name)}</div><div class="bt">${best ? `<i class="st">${starStr(stars(l, best))}</i> ${fmtTime(best)}` : ''}</div></button>`;
+    };
+    const acts = ACTS.map((a, ai) => {
+      const first = LEVELS.findIndex(l => l.act === ai), open = first <= save.unlocked;
+      return `<div class="act ${open ? '' : 'shut'}"><div class="acth"><b>Acte ${ROMAN[ai]}</b><span>${esc(open ? a.name : '· · ·')}</span><i>${esc(open ? a.sub : '')}</i></div>
+        <div class="dishes">${LEVELS.map((l, i) => l.act === ai ? cell(l, i) : '').join('')}</div></div>`;
     }).join('');
-    this.show('levels', `<div class="panel" style="max-width:1100px"><div class="kicker">La culture</div><h2>Les boîtes</h2>
-      <div class="dishes">${cells}</div>${this.genome(save.picks)}
-      <div class="row" style="margin-top:26px"><button class="btn" data-act="title">Retour</button></div></div>`, 'veil deep');
+    this.show('levels', `<div class="panel" style="max-width:min(150vh,94vw)"><div class="kicker">La culture</div><h2>Les boîtes</h2>
+      <div class="acts">${acts}</div>${this.genome(save.picks)}
+      <div class="row" style="margin-top:2.4vh"><button class="btn" data-act="title">Retour</button></div></div>`, 'veil deep');
   }
 
   genome(picks) {
@@ -89,8 +94,9 @@ export class UI {
   }
 
   brief(level, idx) {
-    const kick = level.free ? 'Culture libre' : 'Boîte ' + ROMAN[idx];
-    this.show('brief', `<div class="panel"><div class="kicker">${kick}</div><h2>${esc(level.name)}</h2>
+    const kick = level.free ? 'Culture libre' : (level.act !== undefined ? 'Acte ' + ROMAN[level.act] + ' · ' : '') + 'Boîte ' + ROMAN[idx];
+    const note = level.note ? `<div class="note"><b>${esc(level.day || '')}</b>${esc(level.note)}</div>` : '';
+    this.show('brief', `<div class="panel">${note}<div class="kicker">${kick}</div><h2>${esc(level.name)}</h2>
       <div class="sub">${esc(level.sub || '')}</div>
       ${level.brief ? `<div class="brief">${esc(level.brief)}</div>` : ''}
       <div><div class="goal">${esc(level.goalText || '')}</div></div>
@@ -142,12 +148,16 @@ export class UI {
   }
 
   result(win, st, cards, save, level, hasNext) {
+    const n3 = win && !level.free ? stars(level, st.time) : 0;
+    const margin = level.free ? '' : win ? ['', 'Elle a mis du temps. Mais elle y est arrivée.', 'Elle apprend. Chaque boîte un peu plus vite.', 'Trop rapide. Ce n’est pas normal. Ce n’est pas normal du tout.'][n3]
+      : (st.why === 'fail' ? 'Bac stérile à l’ouverture. Enfin.' : 'Boîte 7 inerte ce matin. Dommage. Je réensemence.');
+    const marginHtml = margin ? `<div class="note small"><b>En marge du carnet</b>${esc(margin)}</div>` : '';
     const stats = `<div class="stats"><div class="stat"><b>${fmtTime(st.time)}</b><span>Durée</span></div>
       <div class="stat"><b>${fmtMass(st.peak)}</b><span>Matière maximale</span></div>
       <div class="stat"><b>${st.nodes}</b><span>Nœuds tenus</span></div>${win && !level.free ? `<div class="stat"><b class="stb">${starStr(stars(level, st.time))}</b><span>${level.par ? 'Temps d’or ' + fmtTime(level.par) : 'Victoire'}${st.record ? ' · record' : ''}</span></div>` : ''}</div>`;
     if (!win) {
-      this.show('result', `<div class="panel"><div class="kicker" style="color:#ff6a7a">Le cœur est tombé</div><h2 style="color:#ffd0d6;text-shadow:0 0 30px rgba(255,60,90,.6)">Dévoré</h2>
-        <div class="sub">La gélose se souvient de toi. Elle ne te regrette pas.</div>${stats}
+      this.show('result', `<div class="panel"><div class="kicker" style="color:#ff6a7a">${st.why === 'fail' ? 'La vapeur est montée' : 'Le cœur est tombé'}</div><h2 style="color:#ffd0d6;text-shadow:0 0 30px rgba(255,60,90,.6)">${st.why === 'fail' ? 'Stérilisé' : 'Dévoré'}</h2>
+        <div class="sub">${st.why === 'fail' ? 'Il ne reste rien dans le bac. Presque rien.' : 'La gélose se souvient de toi. Elle ne te regrette pas.'}</div>${stats}${marginHtml}
         <div class="row" style="margin-top:30px"><button class="btn primary" data-act="retry">Germer à nouveau</button><button class="btn" data-act="title">Retour au titre</button></div></div>`, 'veil deep');
       return;
     }
@@ -157,21 +167,22 @@ export class UI {
     }).join('')}</div>` : `<div class="row" style="margin-top:34px">${hasNext ? `<button class="btn primary" data-act="next">Boîte suivante</button>` : ''}
         ${level.free ? `<button class="btn primary" data-act="free">Nouvelle souche</button>` : ''}<button class="btn" data-act="retry">Rejouer</button><button class="btn" data-act="title">Retour au titre</button></div>`;
     this.show('result', `<div class="panel" style="max-width:1000px"><div class="kicker">${esc(level.name)}</div><h2>La boîte est à toi</h2>
-      <div class="sub">Il ne reste qu'une couleur sur la gélose.</div>${stats}${pick}</div>`, 'veil deep');
+      <div class="sub">${esc(level.winText || 'Il ne reste qu’une couleur sur la gélose.')}</div>${stats}${marginHtml}${pick}</div>`, 'veil deep');
   }
 
   ending(save) {
-    this.show('ending', `<div class="panel"><div class="kicker">Fin de la culture</div><h2>Souche dominante</h2>
-      <div class="brief" style="margin-top:26px">Dix boîtes. Dix géloses où il ne reste que de l'or.\nQuelqu'un, au-dessus de la lampe, note quelque chose dans un carnet, puis referme le couvercle.\n\nTu ne sais pas ce qu'est un carnet. Tu sais seulement qu'il reste de la place pour pousser.</div>
+    this.show('ending', `<div class="panel"><div class="note"><b>Jour 18</b>Le bac est propre. Le siphon de l’évier, lui, est jaune.</div>
+      <div class="kicker">Fin de la culture</div><h2>Dehors</h2>
+      <div class="brief" style="margin-top:3vh">Quatorze boîtes. Un couvercle entrouvert. Une canalisation tiède, et au bout, la nuit.\nTu ne sais pas ce qu’est un laborantin, ni un carnet, ni la peur de quelqu’un qui te regarde pousser.\nTu sais seulement qu’il y a de la place. Beaucoup de place.</div>
       ${this.genome(save.picks)}
-      <div class="row" style="margin-top:30px"><button class="btn primary" data-act="free">Culture libre</button><button class="btn" data-act="title">Retour au titre</button></div></div>`, 'veil deep');
+      <div class="row" style="margin-top:3vh"><button class="btn primary" data-act="free">Culture libre</button><button class="btn" data-act="levels">Les boîtes</button><button class="btn" data-act="title">Retour au titre</button></div></div>`, 'veil deep');
   }
 
   // ---- HUD ----
   hudOn(level, idx, unlock) {
     this.hud.classList.add('on');
     this.hud.querySelector('.goalh b').textContent = level.goalText || '';
-    this.hud.querySelector('.lvl').innerHTML = `${level.free ? 'Culture libre' : 'Boîte ' + ROMAN[idx]} · <b>${esc(level.name)}</b> · <span class="tm">0:00</span>`;
+    this.hud.querySelector('.lvl').innerHTML = `${level.free ? 'Culture libre' : idx >= 0 ? 'Boîte ' + ROMAN[idx] : 'Essai'} · <b>${esc(level.name)}</b> · <span class="tm">0:00</span>`;
     const ab = [];
     if (unlock.includes('attract')) ab.push(['attract', 'Clic gauche', 'Attirer · tracer']);
     if (unlock.includes('repel')) ab.push(['repel', 'Clic droit', 'Repousser']);
@@ -192,12 +203,12 @@ export class UI {
   hudUpdate(game, input) {
     const sp = game.species.filter(s => s.active);
     let tot = 0; for (const s of sp) tot += s.count;
-    const cssOf = s => s.phage ? '#c86bff' : PALETTES[s.s].css;
+    const cssOf = s => game.pal(s.s).css;
     if (this.bal.children.length !== sp.length) this.bal.innerHTML = sp.map(s => `<div style="color:${cssOf(s)};width:0"></div>`).join('');
     sp.forEach((s, i) => { this.bal.children[i].style.width = (tot > 0 ? s.count / tot * 100 : 0).toFixed(1) + '%'; });
     this.tm.textContent = fmtTime(game.time);
     if (sp.length > 1) {
-      const names = ['Toi', 'Azur', 'Carmin', 'Lichen'];
+      const names = [0, 1, 2, 3].map(k => game.nameOf(k));
       this.leg.innerHTML = sp.map(s => s.phage ? (s.count > 300 ? `<span style="color:${cssOf(s)}">● Phage <b>${Math.round(s.count / 1000)} k</b></span>` : '') : `<span style="color:${cssOf(s)};opacity:${s.alive ? 1 : 0.3}">● ${names[s.s]} <b>${s.alive ? (s.nodeCount || 0) : '✕'}</b></span>`).join('');
     } else this.leg.innerHTML = '';
     this.massEl.textContent = fmtMass(game.species[0].count);

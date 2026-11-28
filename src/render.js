@@ -25,6 +25,7 @@ uniform vec4 uPulse;     // intensité des pulsations par espèce
 uniform float uFlash;
 uniform vec4 uCall;      // appel du joueur : x, y, rayon, force signée
 uniform vec3 uTint;      // teinte de la gélose, propre à chaque boîte
+uniform vec4 uFedFloor;  // 1 pour une espèce qui ne dépend pas du champ nourricier (le phage) : jamais rendue affamée
 out vec4 o;
 ${COMMON}
 float height(vec2 uv){
@@ -91,7 +92,7 @@ void main(){
     float ts = t[s];
     if(ts < 0.0005) continue;
     float d = 1.0 - exp(-ts*0.9);
-    float fed = smoothstep(0.012, 0.07, nut[s]);
+    float fed = max(smoothstep(0.012, 0.07, nut[s]), uFedFloor[s]);
     float dist = log(max(nut[s], 1e-4))/log(uLoss[s]);
     float pulse = pow(0.5+0.5*sin(dist*0.22 - uTime*3.3), 8.0) * fed * uPulse[s];
     vec3 c = mix(uDeep[s], uMid[s], smoothstep(0.05,0.7,d));
@@ -99,7 +100,7 @@ void main(){
     float lum = dot(c, vec3(0.3,0.5,0.2));
     vec3 starving = mix(vec3(lum), c, 0.3)*vec3(0.20,0.17,0.23);
     c = mix(starving, c, fed);
-    c *= 0.35 + 0.5*d + 1.5*pulse*d;
+    c *= 0.35 + 0.5*d + 1.5*pulse*d + uFedFloor[s]*(0.5 + 0.5*sin(uTime*9.0 + w.x*0.05 + w.y*0.07));   // le phage grésille
     if(s==0 && uCall.w != 0.0){
       // la matière appelée frémit : des ondes courent vers le curseur (ou s'en éloignent)
       float cd = distance(w, uCall.xy);
@@ -238,7 +239,7 @@ void main(){
   float seen = smoothstep(0.1, 0.6, v.g)*0.16;
   float smell = min(texture(uScent, uv).r, 1.0)*0.10*(0.7+0.3*sin(uTime*1.7 + w.x*0.02));
   float k = max(vis, max(seen, smell));
-  o = vec4(vec3(0.018 + 0.982*k), 1.0);
+  o = vec4(vec3(0.007 + 0.993*k), 1.0);
 }`;
 
 const SPRITE_VS = `#version 300 es
@@ -432,6 +433,7 @@ export class Renderer {
     this.pulse = new Float32Array([1, 1, 1, 1]);
     this.call = new Float32Array(4);
     this.tint = new Float32Array([1, 1, 1]);
+    this.fedFloor = new Float32Array(4);
     this.deep = new Float32Array(12); this.mid = new Float32Array(12); this.hot = new Float32Array(12);
   }
 
@@ -533,6 +535,7 @@ export class Renderer {
     gl.uniform1f(pr.u.uFlash, this.flash);
     gl.uniform4fv(pr.u.uCall, this.call);
     gl.uniform3fv(pr.u.uTint, this.tint);
+    gl.uniform4fv(pr.u.uFedFloor, this.fedFloor);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     }

@@ -1,5 +1,6 @@
 // Logique de partie : espèces, nœuds, capture, connectivité des veines, naissances, IA rivales, capacités.
 import { SIM_W, SIM_H, LOW_W, LOW_H, MAX_SRC, MAX_WILL, MAX_LIGHT, SPAWN_N, MAX_TOX } from './sim.js';
+import { RIVALS } from './levels.js';
 
 export const PALETTES = [
   { name: 'or',      deep: [0.26, 0.09, 0.00], mid: [1.00, 0.60, 0.05], hot: [1.00, 0.95, 0.62], css: '#ffb21a' },
@@ -57,6 +58,17 @@ export class Game {
   }
 
   on(fn) { this.listeners.push(fn); }
+  // couleur et nom d'une espèce dans la boîte en cours (le phage et certaines boîtes ont les leurs)
+  pal(s) {
+    if (this.species[s] && this.species[s].phage) return PHAGE_PALETTE;
+    return (this.level && this.level.palette && this.level.palette[s]) || PALETTES[s];
+  }
+  nameOf(s) {
+    if (s === 0) return 'Toi';
+    if (this.species[s] && this.species[s].phage) return 'Phage';
+    const rv = this.level && this.level.rivals && this.level.rivals[s];
+    return rv && RIVALS[rv.kind] ? RIVALS[rv.kind].name : ['Toi', 'Azur', 'Carmin', 'Lichen'][s];
+  }
   emit(type, data = {}) { for (const f of this.listeners) f(type, data); }
 
   // level : { walls(ctx), nodes:[{x,y,v,r}], hearts:[{x,y,s}], rivals:{s:{persona, traits}}, lights:[...] }
@@ -88,7 +100,7 @@ export class Game {
       prog: 0, capBy: -1, connected: true, reserve: 1, phase: Math.random() * 6.28, dens: [0, 0, 0, 0] });
     // n.o : nœud déjà tenu par une colonie au début de la boîte
     for (const n of level.nodes) this.nodes.push({ x: n.x, y: n.y, r: n.r || 17, v: n.v || 16000, owner: n.o ?? -1, home: -1, isHeart: false,
-      prog: 0, capBy: -1, connected: n.o !== undefined, reserve: n.o !== undefined ? 1 : 0, pre: n.o !== undefined, phase: Math.random() * 6.28, dens: [0, 0, 0, 0] });
+      prog: 0, capBy: -1, connected: n.o !== undefined, reserve: n.o !== undefined ? 1 : 0, pre: n.o !== undefined, exit: !!n.exit, phase: Math.random() * 6.28, dens: [0, 0, 0, 0] });
     // level.pre : [x, y, espèce] désigne des nœuds déjà tenus au début de la boîte
     for (const [px, py, po] of (level.pre || [])) {
       const n = this.nodes.find(m => !m.isHeart && Math.abs(m.x - px) < 2 && Math.abs(m.y - py) < 2);
@@ -403,7 +415,7 @@ export class Game {
       const rivals = this.species.filter(sp => sp.s > 0 && sp.active && !sp.phage);
       const rivalsDead = rivals.length > 0 && rivals.every(r => !r.alive);
       const custom = this.level.goal ? this.level.goal(this, dt) : false;
-      if (!me.alive) { this.state = 'lost'; this.emit('lost', {}); }
+      if (!me.alive || (this.level.fail && this.level.fail(this))) { this.state = 'lost'; this.emit('lost', { why: me.alive ? 'fail' : 'heart' }); }
       else if (custom || rivalsDead || (!rivals.length && !this.level.goal && this.nodes.every(n => n.owner === 0))) { this.state = 'won'; this.emit('won', {}); }
     }
   }
