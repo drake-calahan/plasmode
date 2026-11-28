@@ -164,9 +164,20 @@ game.on((type, d) => {
   }
   else if (type === 'sugar') {
     waves.push({ x: d.x, y: d.y, r: 150, c: [0.6, 1.0, 0.6], age: 0, dur: 1.4 });
-    if (!demo) { audio.play('sugar'); const [sx, sy] = ren.worldToScreen(d.x, d.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k - 44, 'Goutte de sucre', '#b8ffb0'); if (!hintShown.has('sugar')) { hintShown.add('sugar'); ui.hint('Une goutte de sucre vient de tomber : un nœud riche, au premier qui le relie.', 6000); } }
+    if (!demo && !d.quiet) { audio.play('sugar'); const [sx, sy] = ren.worldToScreen(d.x, d.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k - 44, 'Goutte de sucre', '#b8ffb0'); if (!hintShown.has('sugar')) { hintShown.add('sugar'); ui.hint('Une goutte de sucre vient de tomber : un nœud riche, au premier qui le relie.', 6000); } }
   } else if (type === 'warn') {
     if (!demo) { audio.play('warn'); const [sx, sy] = ren.worldToScreen(d.x, d.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k, 'Antibiotique', '#ff6a7a'); if (!hintShown.has('anti')) { hintShown.add('anti'); ui.hint('Antibiotique : le cercle rouge va tout dissoudre. Clic droit pour retirer ta matière.', 6000); } }
+  }
+  else if (type === 'man') {
+    if (!demo) { audio.play('dead'); shake = Math.max(shake, 10); ui.banner('Il est entré', '#dfe8f0'); ui.hint('Le laborantin. Il marche vers ce que tu as de plus dense, et il arrose. Étale-toi devant lui, regroupe-toi dans son dos.', 9000); }
+  } else if (type === 'step') {
+    if (!demo) { audio.play('step'); shake = Math.max(shake, 1.6); }
+  } else if (type === 'spray') {
+    if (!demo) audio.play('spraying');
+  } else if (type === 'manFlee') {
+    if (!demo) { audio.play('eliminated'); ui.banner('Il s’enfuit', game.pal(0).css); asideQueue.unshift({ at: 0, text: 'Il y en a partout. Il y en a partout.' }); asideGap = 1; }
+  } else if (type === 'manGone') {
+    if (!demo) { audio.play('sever'); shake = Math.max(shake, 12); ui.hint('La porte a claqué. Il a laissé le laboratoire derrière lui. Et la porte, entrouverte.', 8000); }
   }
   else if (type === 'migrate') {
     waves.push({ x: d.to.x, y: d.to.y, r: 260, c: game.pal(0).hot, age: 0, dur: 1.6 }); waves.push({ x: d.from.x, y: d.from.y, r: 120, c: game.pal(0).mid, age: 0, dur: 1.0 });
@@ -470,6 +481,7 @@ function render(rdt = 1 / 60) {
   { const kk = innerWidth / canvas.width; ui.labels((mode === 'play' || mode === 'ending' || mode === 'pause') && level ? level.labels || null : null, (x, y) => { const p = ren.worldToScreen(x, y); return [p[0] * kk, p[1] * kk]; }); }
   ren.eyeN = game.P.eyeN; ren.eyes.set(game.P.eyes);
   ren.front[0] = game.P.front[0]; ren.front[1] = game.P.front[1];
+  if (game.man) { ren.man[0] = game.man.x; ren.man[1] = game.man.y; ren.man[2] = game.man.angle; ren.man[3] = 1; ren.manWalk = game.man.walk; } else ren.man[3] = 0;
   ren.clearSprites();
   const demo = level && level.demo;
   for (const n of game.nodes) {

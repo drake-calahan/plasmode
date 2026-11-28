@@ -26,6 +26,8 @@ uniform vec4 uPulse;     // intensité des pulsations par espèce
 uniform float uFlash;
 uniform vec4 uCall;      // appel du joueur : x, y, rayon, force signée
 uniform vec3 uTint;      // teinte de la gélose, propre à chaque boîte
+uniform vec4 uMan;        // le laborantin : x, y, angle, présence (0/1)
+uniform float uManWalk;   // phase de marche
 uniform vec2 uFront;      // front de vapeur : abscisse, intensité
 uniform vec3 uEye[6];     // yeux du joueur : x, y, portée
 uniform int uEyeN;
@@ -218,7 +220,36 @@ void main(){
     float cone = smoothstep(uLight[i].w, uLight[i].w*0.55, da) * smoothstep(uLightB[i].x, uLightB[i].x*0.75, dl);
     float dust = 0.6 + 0.4*vnoise(w*0.05 + vec2(uTime*0.3, 0.0));
     float shadow = 1.0 - wallM;
+    if(uLightB[i].z > 0.5){
+      // javel pulvérisée : une brume pâle qui file vers l'avant
+      float mist = fbm(vec2(dl*0.03 - uTime*2.2, a*6.0));
+      col += vec3(0.62,0.92,0.86) * cone * (0.10 + 0.55*mist) * shadow * min(uLightB[i].y, 1.0) * (0.4 + 0.6*smoothstep(uLightB[i].x, 0.0, dl));
+    } else
     col += vec3(1.0,0.86,0.58) * cone * (0.16 + 0.30/(1.0+dl*0.012)) * dust * shadow * min(uLightB[i].y,1.0);
+  }
+
+  // --- le laborantin, vu de haut : ombre portée, épaules en blouse, tête, bras tendu vers le pulvérisateur ---
+  if(uMan.w > 0.5){
+    vec2 mp = w - uMan.xy; float ca = cos(-uMan.z), sa = sin(-uMan.z);
+    vec2 lp = vec2(ca*mp.x - sa*mp.y, sa*mp.x + ca*mp.y);   // repère du corps : x vers l'avant
+    float sway = sin(uManWalk*5.6)*4.0;
+    float mShadow = smoothstep(120.0, 30.0, length((mp - vec2(16.0, 22.0))*vec2(1.0, 0.9)));
+    col *= 1.0 - 0.6*mShadow;
+    float sh = length((lp - vec2(sway*0.5, 0.0))/vec2(36.0, 68.0));
+    float torso = smoothstep(1.04, 0.92, sh);
+    vec2 a0 = vec2(8.0, 46.0), a1 = vec2(74.0 + sway, 30.0);
+    vec2 pa = lp - a0, ba = a1 - a0; float hh = clamp(dot(pa,ba)/dot(ba,ba), 0.0, 1.0);
+    float arm = smoothstep(15.0, 11.0, length(pa - ba*hh));
+    vec2 b0 = vec2(8.0, -46.0), b1 = vec2(34.0 - sway, -50.0);
+    vec2 pb = lp - b0, bb = b1 - b0; float h2 = clamp(dot(pb,bb)/dot(bb,bb), 0.0, 1.0);
+    float arm2 = smoothstep(14.0, 10.0, length(pb - bb*h2));
+    float coatM = max(torso, max(arm, arm2));
+    vec3 coat = vec3(0.50,0.56,0.62)*(0.75 + 0.25*smoothstep(1.0, 0.2, sh)) + vec3(0.10,0.12,0.14)*fbm(lp*0.08);
+    col = mix(col, coat, coatM);
+    float head = smoothstep(27.0, 24.0, length(lp - vec2(6.0, 0.0)));
+    col = mix(col, vec3(0.085,0.07,0.06) + vec3(0.10,0.09,0.08)*smoothstep(20.0, 0.0, length(lp - vec2(0.0, -6.0))), head);
+    float bottle = smoothstep(11.0, 8.0, length(lp - vec2(86.0 + sway, 30.0)));
+    col = mix(col, vec3(0.35,0.75,0.70), bottle);
   }
 
   // --- la vapeur : un mur blanc qui avance, bouillonnant, bordé d'un liseré brûlant ---
@@ -497,6 +528,7 @@ export class Renderer {
     this.eyes = new Float32Array(18); this.eyeN = 0;
     this.front = [0, 0];
     this.floor = 0;
+    this.man = new Float32Array(4); this.manWalk = 0;
     this.deep = new Float32Array(12); this.mid = new Float32Array(12); this.hot = new Float32Array(12);
   }
 
@@ -601,6 +633,8 @@ export class Renderer {
     gl.uniform4fv(pr.u.uFedFloor, this.fedFloor);
     gl.uniform2f(pr.u.uFront, this.front[0], this.front[1]);
     gl.uniform1f(pr.u.uFloor, this.floor);
+    gl.uniform4fv(pr.u.uMan, this.man);
+    gl.uniform1f(pr.u.uManWalk, this.manWalk);
     bindTex(gl, 6, sim.zone, pr.u.uZone);
     gl.uniform3fv(pr.u.uEye, this.eyes);
     gl.uniform1i(pr.u.uEyeN, this.eyeN);
