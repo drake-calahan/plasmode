@@ -80,6 +80,11 @@ export class Game {
     // n.o : nœud déjà tenu par une colonie au début de la boîte
     for (const n of level.nodes) this.nodes.push({ x: n.x, y: n.y, r: n.r || 17, v: n.v || 16000, owner: n.o ?? -1, home: -1, isHeart: false,
       prog: 0, capBy: -1, connected: n.o !== undefined, reserve: n.o !== undefined ? 1 : 0, pre: n.o !== undefined, phase: Math.random() * 6.28, dens: [0, 0, 0, 0] });
+    // level.pre : [x, y, espèce] désigne des nœuds déjà tenus au début de la boîte
+    for (const [px, py, po] of (level.pre || [])) {
+      const n = this.nodes.find(m => !m.isHeart && Math.abs(m.x - px) < 2 && Math.abs(m.y - py) < 2);
+      if (n) { n.owner = po; n.connected = true; n.reserve = 1; n.pre = true; }
+    }
     this.lights = (level.lights || []).map(l => ({ ...l }));
     this.toxins = [];
     this.cd = { surge: 0, toxin: 0, bud: 0 };
@@ -322,8 +327,8 @@ export class Game {
       for (const sp of this.species) if (sp.active && sp.alive) { tot += sp.count; alive++; }
       const k = tot > 0 && alive > 1 ? (this.species[0].count / tot) * alive : 1;
       // en retard : les rivales ralentissent ; à égalité ou légère avance : elles accélèrent un peu ; quand le joueur écrase, elles lâchent prise
-      const curve = k < 1 ? 0.62 + 0.38 * k : k < 1.1 ? 1 + 0.6 * (k - 1) : Math.max(0.75, 1.06 - 0.775 * (k - 1.1));
-      const target = this.level.demo || this.difficulty === 2 ? 1 : Math.max(0.68, curve);
+      const curve = k < 1 ? 0.62 + 0.38 * k : k < 1.1 ? 1 + 0.6 * (k - 1) : Math.max(0.6, 1.06 - 0.9 * (k - 1.1));
+      const target = this.level.demo || this.difficulty === 2 ? 1 : Math.max(0.6, curve);
       this.band += (target - this.band) * 0.04;
     }
     // domination : une rivale écrasée depuis longtemps finit par s'effondrer d'elle-même
@@ -331,7 +336,7 @@ export class Game {
       const me = this.species[0];
       for (const sp of this.species) {
         if (sp.s === 0 || !sp.active || !sp.alive) continue;
-        const crushed = me.count > 2.4 * Math.max(4000, sp.count) && (me.nodeCount || 0) >= 2.5 * Math.max(1, (sp.nodeCount || 1) - 1);
+        const crushed = me.count > 2.0 * Math.max(4000, sp.count) && (me.nodeCount || 0) >= 2 * Math.max(1, sp.nodeCount || 1);
         const before = sp.despair || 0;
         sp.despair = crushed ? before + dt : Math.max(0, before - dt * 2);
         if (before < 10 && sp.despair >= 10) this.emit('falter', { species: sp.s });
@@ -593,6 +598,7 @@ export function makeAI(cfg) {
     heartAfter: cfg.heartAfter ?? 75,
     toxin: cfg.toxin ?? 0, toxinCd: 15 + Math.random() * 10,
     flow: cfg.flow ?? 1,
+    prongs: cfg.prongs ?? 2, slots: [],
     push: cfg.push || null,   // { every, dur } : assauts périodiques où toute la colonie se jette sur une cible
     timer: 0, target: null, mode: 'grow',
     think(game, sp, dt) {
@@ -621,35 +627,42 @@ export function makeAI(cfg) {
       // expansion / attaque
       const strength = sp.count / Math.max(1, sp.cap);
       const pushing = ai.push && game.time > ai.delay + 25 && (game.time % ai.push.every) < ai.push.dur;
-      let best = null, bestScore = -1, bestFrom = null;
-      for (let ti = 0; ti < nodes.length; ti++) {
-        const t = nodes[ti];
-        if (t.owner === s) continue;
-        let dmin = 1e9, from = null;
-        for (const m of mine) { const d = game.pathDist[nodes.indexOf(m)][ti]; if (d < dmin) { dmin = d; from = m; } }
-        if (dmin > 1e8) continue;
-        let score = (t.v / 16000) / (dmin + 60);
-        if (t.owner < 0) score *= pushing ? 0.5 : 1.5;
-        else {
-          if (pushing) score *= 3;
-          const foe = game.species[t.owner];
-          const ratio = sp.count / Math.max(2000, foe.count);
-          score *= ai.aggression * (0.4 + Math.min(2.2, ratio)) * (t.isHeart ? (ratio > 1.3 && game.time > ai.heartAfter && (t.guard || 0) <= 2 ? 1.8 : 0.12) : 1);
-          if (strength < 0.55) score *= 0.4;
-          if (t.d && t.dens[t.owner] < 60) score *= 1.6;
+      // plusieurs fronts : chaque « bras » garde sa cible, son nœud d'origine et l'avancée de son point d'appel
+      const prongs = Math.min(ai.prongs, mine.length >= 3 ? 2 : 1, pushing ? 1 : 2);
+      const taken = [];
+      if (ai.flow !== 0) game.wipeFlows(s);
+      for (let pi = 0; pi < prongs; pi++) {
+        const slot = ai.slots[pi] || (ai.slots[pi] = { target: null, from: null, lead: 70 });
+        let best = null, bestScore = -1, bestFrom = null;
+        for (let ti = 0; ti < nodes.length; ti++) {
+          const t = nodes[ti];
+          if (t.owner === s || taken.includes(t)) continue;
+          let dmin = 1e9, from = null;
+          for (const m of mine) { const d = game.pathDist[nodes.indexOf(m)][ti]; if (d < dmin) { dmin = d; from = m; } }
+          if (dmin > 1e8) continue;
+          let score = (t.v / 16000) / (dmin + 60);
+          if (t.owner < 0) score *= pushing ? 0.5 : 1.5;
+          else {
+            if (pushing) score *= 3;
+            const foe = game.species[t.owner];
+            const ratio = sp.count / Math.max(2000, foe.count);
+            score *= ai.aggression * (0.4 + Math.min(2.2, ratio)) * (t.isHeart ? (ratio > 1.3 && game.time > ai.heartAfter && (t.guard || 0) <= 2 ? 1.8 : 0.12) : 1);
+            if (strength < 0.55) score *= 0.4;
+          }
+          if (slot.target === t) score *= 1.35;
+          score *= 0.9 + Math.random() * 0.2;
+          if (score > bestScore) { bestScore = score; best = t; bestFrom = from; }
         }
-        if (ai.target === t) score *= 1.35;
-        score *= 0.9 + Math.random() * 0.2;
-        if (score > bestScore) { bestScore = score; best = t; bestFrom = from; }
-      }
-      if (best) {
-        if (ai.target !== best || ai.from !== bestFrom) { ai.lead = 70; ai.from = bestFrom; }
-        ai.target = best; ai.mode = best.owner < 0 ? 'grow' : 'attack';
+        if (!best) break;
+        taken.push(best);
+        if (slot.target !== best || slot.from !== bestFrom) { slot.lead = 70; slot.from = bestFrom; }
+        slot.target = best;
+        if (pi === 0) { ai.target = best; ai.mode = best.owner < 0 ? 'grow' : 'attack'; }
         // point d'appel : descend le champ de distance de la cible depuis le nœud d'origine,
         // et n'avance que si la colonie est déjà présente à son niveau
         const field = best.distField;
         let ci = Math.floor(bestFrom.x / CELL), cj = Math.floor(bestFrom.y / CELL);
-        let steps = Math.round(ai.lead / CELL), x = bestFrom.x, y = bestFrom.y;
+        let steps = Math.round(slot.lead / CELL), x = bestFrom.x, y = bestFrom.y;
         const trail = [[ci, cj]];
         while (steps-- > 0) {
           let bi = ci, bj = cj, bd = field[cj * LOW_W + ci];
@@ -669,16 +682,16 @@ export function makeAI(cfg) {
           const k = ((cj + dj) * LOW_W + ci + di) * 4 + s; if (k >= 0 && k < D.length) here += D[k];
         }
         const total = game.pathDist[nodes.indexOf(bestFrom)][nodes.indexOf(best)];
-        if (here > 60) ai.lead = Math.min(total + 20, ai.lead + 105 * ai.tempo);
-        else if (here < 8) ai.lead = Math.max(70, ai.lead - 30);
+        if (here > 60) slot.lead = Math.min(total + 20, slot.lead + 105 * ai.tempo);
+        else if (here < 8) slot.lead = Math.max(70, slot.lead - 30);
         if (field[cj * LOW_W + ci] * CELL < 50) { x = best.x; y = best.y; }
         // nette supériorité : la colonie jette tout dans l'assaut
         const foe = best.owner >= 0 ? game.species[best.owner] : null;
         const crush = foe && (pushing || sp.count > 1.6 * Math.max(3000, foe.count));
-        sp.will.push({ x, y, str: crush ? Math.min(0.85, ai.power + 0.2) : ai.power, r: pushing ? 400 : crush ? 280 : 190, frac: pushing ? 1 : crush ? 0.9 : undefined });
+        const share = prongs > 1 ? 0.8 : 1;
+        sp.will.push({ x, y, str: (crush ? Math.min(0.85, ai.power + 0.2) : ai.power) * share, r: pushing ? 400 : crush ? 280 : 190, frac: pushing ? 1 : crush ? 0.9 : undefined });
         // la rivale trace elle aussi : un courant le long de son chemin, du réseau vers le point d'appel
         if (ai.flow !== 0) {
-          game.wipeFlows(s);
           const i0 = Math.max(0, trail.length - 1 - 30);
           let px = (trail[i0][0] + 0.5) * CELL, py = (trail[i0][1] + 0.5) * CELL;
           for (let k = i0 + 3; k < trail.length; k += 3) {
@@ -688,7 +701,7 @@ export function makeAI(cfg) {
           if (Math.hypot(x - px, y - py) > 6) game.stroke(px, py, x, y, 26, false, s);
         }
         // sursaut : quand l'attaque est engagée au contact
-        if (ai.surge > 0 && ai.surgeCd <= 0 && ai.mode === 'attack' && here > 40 && (pushing || field[cj * LOW_W + ci] * CELL < 160)) {
+        if (pi === 0 && ai.surge > 0 && ai.surgeCd <= 0 && best.owner >= 0 && here > 40 && (pushing || field[cj * LOW_W + ci] * CELL < 160)) {
           ai.surgeCd = ai.surge; game.surge(s, 3.2);
         }
       }
