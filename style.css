@@ -119,3 +119,11 @@ kbd { font-family: var(--sans); font-size: clamp(10px, 1.15vh, 17px); letter-spa
 .hl span { font-size: clamp(13px, 1.65vh, 25px); line-height: 1.55; color: #c5cbd0; font-weight: 300; }
 .st { font-style: normal; color: var(--gold); letter-spacing: .1em; }
 .stat b.stb { color: var(--gold-hot); letter-spacing: .12em; text-shadow: 0 0 18px rgba(255,170,30,.7); }
+.otip { position: absolute; transform: translate(3.4vh, -50%); min-width: 34vh; padding: 1.2vh 1.6vh; border: 1px solid rgba(255,178,26,.35); border-radius: 10px; background: rgba(6,12,18,.82); opacity: 0; transition: opacity .2s; pointer-events: none; backdrop-filter: blur(4px); }
+.otip.on { opacity: 1; }
+.otip i { display: block; font-style: normal; font-size: clamp(10px, 1.15vh, 17px); letter-spacing: .3em; text-transform: uppercase; color: var(--gold-hot); margin-bottom: .8vh; }
+.otip div { display: grid; grid-template-columns: auto auto 1fr; gap: 0 1vh; align-items: baseline; padding: .35vh 0; }
+.otip div b { font-weight: 400; font-size: clamp(11px, 1.25vh, 19px); letter-spacing: .2em; text-transform: uppercase; color: var(--ink); }
+.otip div span { font-size: clamp(11px, 1.25vh, 19px); color: #aeb7bf; font-weight: 300; }
+.otip div.cur b { color: var(--gold-hot); }
+.otip em { display: block; margin-top: .8vh; font-style: normal; font-size: clamp(10px, 1.05vh, 15px); color: var(--dim); letter-spacing: .08em; }

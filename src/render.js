@@ -219,6 +219,28 @@ void main(){
   o = vec4(max(col,0.0), 1.0);
 }`;
 
+// obscurité : on ne voit que ce que sa matière éclaire ; l'exploré reste en pénombre, la nourriture se devine à l'odeur
+const DARK_FS = `#version 300 es
+precision highp float;
+precision highp sampler2D;
+in vec2 vUv;
+uniform sampler2D uV, uScent;
+uniform vec2 uSim, uRes;
+uniform vec4 uView;
+uniform float uTime;
+out vec4 o;
+void main(){
+  vec2 scr = (vUv-0.5)*uRes;
+  vec2 w = uView.xy + vec2(scr.x, -scr.y)/uView.z;
+  vec2 uv = clamp(w/uSim, 0.0, 1.0);
+  vec4 v = texture(uV, uv);
+  float vis = smoothstep(0.06, 0.5, v.r);
+  float seen = smoothstep(0.1, 0.6, v.g)*0.16;
+  float smell = min(texture(uScent, uv).r, 1.0)*0.10*(0.7+0.3*sin(uTime*1.7 + w.x*0.02));
+  float k = max(vis, max(seen, smell));
+  o = vec4(vec3(0.018 + 0.982*k), 1.0);
+}`;
+
 const SPRITE_VS = `#version 300 es
 precision highp float;
 layout(location=0) in vec4 aA; // x, y, taille, type
@@ -291,6 +313,37 @@ void main(){
     float n = fbm(vP*3.0 + vec2(uTime*0.4, vC.x));
     col += c*smoothstep(1.0,0.2,r)*n*n*prog*0.38;
     col += c*ring(r, 0.9, 0.03)*prog*0.25;
+  } else if(kind==6){
+    // amibe : membrane ondulante, noyau, vacuoles ; prog = indigestion (elle rougit avant d'éclater)
+    float wob = 0.78 + 0.10*sin(ang*3.0 + uTime*1.3 + vC.x) + 0.06*sin(ang*7.0 - uTime*2.1 + vC.x*2.0);
+    float body = smoothstep(wob, wob-0.25, r);
+    float mem = smoothstep(0.06, 0.0, abs(r-wob));
+    vec3 tint = mix(c, vec3(1.0,0.25,0.2), prog);
+    col += tint*(body*0.16 + mem*0.9);
+    vec2 nuc = vP - 0.22*vec2(cos(uTime*0.4+vC.x), sin(uTime*0.5+vC.x));
+    col += tint*exp(-dot(nuc,nuc)*28.0)*0.9;
+    for(int i=0;i<4;i++){ float fi=float(i); vec2 q = vP - 0.45*vec2(cos(fi*1.9+uTime*0.3+vC.x), sin(fi*2.3+uTime*0.37)); col += tint*ring(length(q), 0.08, 0.02)*0.5*body; }
+    col *= 1.0 + prog*0.8*sin(uTime*14.0);
+  } else if(kind==7){
+    // épine : couronne de pointes ; prog = croissance (0..1)
+    float sp = pow(abs(sin(ang*6.0)), 5.0);
+    float len = 0.62 + 0.30*sp*prog;
+    col += c*smoothstep(0.05, 0.0, abs(r-len)*(1.0+3.0*sp))*0.9*(0.4+0.6*prog);
+    col += c*ring(r, 0.98, 0.012)*0.12*prog;   // portée
+  } else if(kind==8){
+    // sporange : chapelet de sphères qui tournent ; vC.y = charge (0..1)
+    float a2 = ang + uTime*0.6;
+    float bead = pow(0.5+0.5*cos(a2*5.0), 10.0);
+    col += c*ring(r, 0.74, 0.06)*bead*(0.5+1.2*vC.y)*(0.4+0.6*prog);
+    col += c*ring(r, 0.74, 0.012)*0.4*prog;
+  } else if(kind==9){
+    // ganglion : arcs concentriques qui tournent en sens contraires ; vC.y = mémoire présente
+    float a1 = step(0.0, sin(ang*2.0 + uTime*1.1)), a2 = step(0.0, sin(ang*3.0 - uTime*0.8));
+    col += c*ring(r, 0.72, 0.022)*a1*(0.5+0.5*prog);
+    col += c*ring(r, 0.88, 0.018)*a2*(0.35+0.65*vC.y)*(0.5+0.5*prog);
+  } else if(kind==10){
+    // spore en vol
+    col += c*exp(-r*r*6.0)*1.6 + vec3(1.0)*exp(-r*r*40.0)*0.8;
   }
   col *= smoothstep(1.0, 0.9, r);
   o = vec4(col, 1.0);
@@ -355,6 +408,8 @@ export class Renderer {
     this.pUp = program(gl, FULL_VS, UP_FS, 'up');
     this.pFinal = program(gl, FULL_VS, FINAL_FS, 'final');
     this.pLapse = program(gl, FULL_VS, LAPSE_FS, 'lapse');
+    this.pDark = program(gl, FULL_VS, DARK_FS, 'dark');
+    this.dark = false;
     this.lapseTex = [0, 1].map(() => tex(gl, 215, 90, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR));
     this.lapseIdx = [-1, -1];
     this.vao = gl.createVertexArray();
@@ -496,6 +551,21 @@ export class Renderer {
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.spriteN);
       gl.disable(gl.BLEND);
       gl.bindVertexArray(this.vao);
+    }
+
+    // obscurité : multiplie la scène (sprites compris) par ce que le joueur voit
+    if (this.dark && !lapse) {
+      pr = this.pDark;
+      gl.useProgram(pr.p);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.SRC_COLOR);
+      bindTex(gl, 0, sim.vision.a.t[0], pr.u.uV);
+      bindTex(gl, 1, sim.scent.t[0], pr.u.uScent);
+      gl.uniform2f(pr.u.uSim, SIM_W, SIM_H);
+      gl.uniform2f(pr.u.uRes, this.w, this.h);
+      gl.uniform4fv(pr.u.uView, this.view);
+      gl.uniform1f(pr.u.uTime, time);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.disable(gl.BLEND);
     }
 
     // bloom

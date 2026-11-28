@@ -6,7 +6,7 @@ import { Game, PALETTES, PHAGE_PALETTE, makeAI } from './game.js';
 import { LEVELS, randomLevel, demoLevel, RIVALS } from './levels.js';
 import { MUTATIONS, playerTraits, draft } from './mutations.js';
 import { AudioEngine } from './audio.js';
-import { UI } from './ui.js';
+import { UI, ORGANS } from './ui.js';
 
 window.__errs = [];
 addEventListener('error', e => window.__errs.push(String(e.message)));
@@ -61,7 +61,7 @@ let hintQueue = [], hintShown = new Set();
 let demoTimer = 0;
 
 const input = { x: innerWidth / 2, y: innerHeight / 2, l: false, r: false, shift: false, radius: 150, mode: 0, all: false };
-let auto = null, wx = SIM_W / 2, wy = SIM_H / 2, pen = null, penSpeed = 0;
+let auto = null, wx = SIM_W / 2, wy = SIM_H / 2, pen = null, penSpeed = 0, gesture = null, gestureFrom = null, hoverNode = null;
 const cam = { x: SIM_W / 2, y: SIM_H / 2, z: 1 };
 
 canvas.addEventListener('mousemove', e => { input.x = e.clientX; input.y = e.clientY; });
@@ -93,6 +93,11 @@ addEventListener('keydown', e => {
     if (e.code === 'Space') { e.preventDefault(); game.useSurge(); }
     if (k === 'e') game.useToxin(wx, wy);
     if (k === 'a' || k === 'q') game.useBud(wx, wy);
+    // organes : le curseur sur un de ses nœuds, puis 1, 2, 3 (ou X pour retirer)
+    if (hoverNode) {
+      const pick = e.code === 'Digit1' ? 'epine' : e.code === 'Digit2' ? 'sporange' : e.code === 'Digit3' ? 'ganglion' : (k === 'x' || e.code === 'Digit0') ? null : undefined;
+      if (pick !== undefined && (pick === null ? hoverNode.organ : game.unlock.includes(pick))) { if (!game.setOrgan(hoverNode, pick)) audio.play('deny'); }
+    }
     if (k === 'p') act('pause');
     if (k === 'h') document.getElementById('hud').classList.toggle('on');
   }
@@ -115,6 +120,7 @@ function capture() {
 game.on((type, d) => {
   if (type === 'load') {
     const t = d.level.tint || [1, 1, 1]; tintTo = t;
+    ren.dark = !!d.level.dark;
     // couleurs : l'emplacement du phage prend sa teinte violette, les autres retrouvent la leur
     for (let k = 0; k < 4; k++) { const pal = game.species[k].phage ? PHAGE_PALETTE : PALETTES[k]; ren.deep.set(pal.deep, k * 3); ren.mid.set(pal.mid, k * 3); ren.hot.set(pal.hot, k * 3); }
   }
@@ -160,6 +166,27 @@ game.on((type, d) => {
     if (!demo) { audio.play('sugar'); const [sx, sy] = ren.worldToScreen(d.x, d.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k - 44, 'Goutte de sucre', '#b8ffb0'); if (!hintShown.has('sugar')) { hintShown.add('sugar'); ui.hint('Une goutte de sucre vient de tomber : un nœud riche, au premier qui le relie.', 6000); } }
   } else if (type === 'warn') {
     if (!demo) { audio.play('warn'); const [sx, sy] = ren.worldToScreen(d.x, d.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k, 'Antibiotique', '#ff6a7a'); if (!hintShown.has('anti')) { hintShown.add('anti'); ui.hint('Antibiotique : le cercle rouge va tout dissoudre. Clic droit pour retirer ta matière.', 6000); } }
+  }
+  else if (type === 'organ') {
+    if (!demo && d.s === 0) { audio.play(d.organ ? 'organ' : 'click'); const [sx, sy] = ren.worldToScreen(d.node.x, d.node.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k - 46, d.organ ? ORGANS[d.organ].name + ' en croissance' : 'Organe résorbé', col(0)); }
+  } else if (type === 'organReady') {
+    waves.push({ x: d.node.x, y: d.node.y, r: 70, c: (game.species[d.node.owner].phage ? PHAGE_PALETTE : PALETTES[d.node.owner]).hot, age: 0, dur: 0.7 });
+    if (!demo && d.node.owner === 0) { audio.play('reconnect'); if (d.node.organ === 'ganglion' && !hintShown.has('gang')) { hintShown.add('gang'); ui.hint('Ganglion prêt. Trace un courant en partant de lui : il le retiendra et le rejouera sans fin.', 8000); } }
+  } else if (type === 'organLost') {
+    if (!demo && d.prev === 0) { const [sx, sy] = ren.worldToScreen(d.node.x, d.node.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k - 46, ORGANS[d.organ].name + ' détruit', '#ff6a7a'); }
+  } else if (type === 'memo') {
+    if (!demo) { audio.play('capture'); const [sx, sy] = ren.worldToScreen(d.node.x, d.node.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k - 46, 'Courant mémorisé', col(0)); }
+  } else if (type === 'spore') {
+    if (!demo) audio.play('spore');
+  } else if (type === 'sporeLand') {
+    waves.push({ x: d.x, y: d.y, r: 60, c: (game.species[d.s].phage ? PHAGE_PALETTE : PALETTES[d.s]).mid, age: 0, dur: 0.6 });
+    if (!demo) audio.play('sporeLand');
+  } else if (type === 'amoeba') {
+    waves.push({ x: d.x, y: d.y, r: 120, c: [0.5, 0.9, 0.85], age: 0, dur: 1.2 });
+    if (!demo) { audio.play('warn'); const [sx, sy] = ren.worldToScreen(d.x, d.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k - 50, 'Amibe', '#8ff0e0'); if (!hintShown.has('amoeba')) { hintShown.add('amoeba'); ui.hint('Une amibe : elle rampe vers la matière et la dissout. Gave-la d’un seul coup, d’un courant épais, et elle éclate.', 9000); } }
+  } else if (type === 'amoebaDead') {
+    waves.push({ x: d.x, y: d.y, r: 200, c: [0.6, 1.0, 0.9], age: 0, dur: 1.4 }); waves.push({ x: d.x, y: d.y, r: 90, c: [1.0, 1.0, 0.9], age: 0, dur: 0.7 });
+    if (!demo) { audio.play('eliminated'); shake = Math.max(shake, 8); const [sx, sy] = ren.worldToScreen(d.x, d.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k - 50, 'Amibe éclatée', '#8ff0e0'); }
   }
   else if (type === 'deny') { audio.play('deny'); if (d.why === 'bud') ui.hint('Le bourgeon se pose sur ta propre matière.', 3500); }
   else if (type === 'bud') { audio.play('bud'); waves.push({ x: d.x, y: d.y, r: 80, c: PALETTES[0].hot, age: 0, dur: 0.8 }); }
@@ -266,14 +293,19 @@ function update() {
   game.setPlayerWill(wx, wy, input.mode, input.all ? Math.max(input.radius, 300) : input.radius, input.all);
   // tracer : tant que le clic gauche est tenu et que la souris bouge, on peint un courant derrière elle
   if (input.mode > 0) {
-    if (!pen) { pen = { x: wx, y: wy }; game.wipeFlows(); }   // nouveau geste : l'ancien courant s'efface
+    if (!pen) { pen = { x: wx, y: wy }; game.wipeFlows(); gesture = []; gestureFrom = game.nodes.find(n => n.owner === 0 && n.organ === 'ganglion' && n.growing <= 0 && Math.hypot(n.x - wx, n.y - wy) < 75) || null; }   // nouveau geste : l'ancien courant s'efface
     const d = Math.hypot(wx - pen.x, wy - pen.y);
     penSpeed += (d * 60 - penSpeed) * 0.2;
     if (d > 4) {
-      if (d < 500) game.stroke(pen.x, pen.y, wx, wy, Math.max(16, Math.min(60, input.radius * 0.3)));
+      const sw = Math.max(16, Math.min(60, input.radius * 0.3));
+      if (d < 500) { game.stroke(pen.x, pen.y, wx, wy, sw); if (gesture && gesture.length < 70) gesture.push([pen.x, pen.y, wx, wy, sw]); }
       pen.x = wx; pen.y = wy;
     }
-  } else { pen = null; penSpeed *= 0.8; }
+  } else {
+    // fin du geste : s'il est parti d'un ganglion, celui-ci le retient et le rejouera sans fin
+    if (pen && gestureFrom && gesture && gesture.length >= 4) game.memorize(gestureFrom, gesture);
+    pen = null; gesture = null; gestureFrom = null; penSpeed *= 0.8;
+  }
   if (input.mode < 0) game.stroke(wx, wy, wx + 0.01, wy, input.radius * 0.8, true);
   game.step(1 / 60);
 
@@ -406,6 +438,31 @@ function render(rdt = 1 / 60) {
     ren.sprite(w.x, w.y, w.r, 3, 1.0, 0.18, 0.22, 0.98 - 0.9 * ((k * 3) % 1));
     ren.sprite(w.x, w.y, w.r, 2, 1.0, 0.2, 0.25, 0, -1, 0.6 + 0.4 * k);
   }
+  // organes
+  for (const n of game.nodes) if (n.organ && n.owner >= 0) {
+    const oc = (game.species[n.owner].phage ? PHAGE_PALETTE : PALETTES[n.owner]).hot, gk = n.growing > 0 ? 1 - n.growing / 7 : 1;
+    if (n.organ === 'epine') {
+      ren.sprite(n.x, n.y, 46, 7, oc[0], oc[1], oc[2], gk, n.phase, 0);
+      if (gk >= 1) ren.sprite(n.x, n.y, 100, 2, oc[0], oc[1], oc[2], 0, 0, 0.22);   // portée du nuage
+    } else if (n.organ === 'sporange') ren.sprite(n.x, n.y, 44, 8, oc[0], oc[1], oc[2], gk, n.phase, Math.max(0, 1 - n.cdS / 13));
+    else ren.sprite(n.x, n.y, 44, 9, oc[0], oc[1], oc[2], gk, n.phase, n.memo ? 1 : 0);
+  }
+  // amibes
+  for (const a of game.amoebas) ren.sprite(a.x, a.y, a.r * 1.35, 6, 0.45, 0.95, 0.85, Math.min(1, a.indig / 6), a.phase, 0);
+  // spores en vol : une trajectoire en cloche
+  for (const sp of game.spores) {
+    const k = sp.t / sp.dur, pc2 = (game.species[sp.s].phage ? PHAGE_PALETTE : PALETTES[sp.s]).hot;
+    for (let j = 0; j < 3; j++) {
+      const kk = Math.max(0, k - j * 0.05), x = sp.x0 + (sp.x1 - sp.x0) * kk, y = sp.y0 + (sp.y1 - sp.y0) * kk - Math.sin(kk * Math.PI) * 46;
+      ren.sprite(x, y, 13 - j * 3, 10, pc2[0], pc2[1], pc2[2], 0);
+    }
+  }
+  // survol d'un de ses nœuds : proposer les organes
+  hoverNode = null;
+  if (mode === 'play' && ['epine', 'sporange', 'ganglion'].some(o => game.unlock.includes(o))) {
+    for (const n of game.nodes) if (n.owner === 0 && !n.isHeart && Math.hypot(n.x - wx, n.y - wy) < n.r * 2.2) { hoverNode = n; break; }
+  }
+  ui.organTip(hoverNode, hoverNode ? ren.worldToScreen(hoverNode.x, hoverNode.y).map(v => v * innerWidth / canvas.width) : null, game.unlock);
   for (const bd of game.buds) ren.sprite(bd.x, bd.y, 30, 0, 1.0, 0.85, 0.4, bd.life / bd.max, bd.x, 1, 0, 1);
   for (const l of game.lights) if (l.power > 0.05) ren.sprite(l.x, l.y, 46, 4, 1.0, 0.86, 0.55, 0, 0, 0);
   for (const x of game.toxins) { const tc = x.s === 0 ? [0.9, 1.0, 0.25] : x.s > 3 ? [1.0, 0.25, 0.3] : PALETTES[x.s].mid; ren.sprite(x.x, x.y, x.r * 1.25, 5, tc[0], tc[1], tc[2], Math.min(1, x.life / 0.8), x.x * 0.01); }

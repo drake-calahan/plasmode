@@ -40,11 +40,11 @@ const sweep = (a0, a1, period, phase = 0) => (l, t) => { const k = 0.5 - 0.5 * M
 const blink = (on, off, phase = 0, power = 1.6) => (l, t) => { const c = (t + phase) % (on + off); const k = c < on ? Math.min(1, c / 0.6, (on - c) / 0.6) : 0; l.power = power * Math.max(0, k); };
 
 export const RIVALS = {
-  azur:   { name: 'Azur',   traits: {} },
-  carmin: { name: 'Carmin', surge: 22, traits: { sat: 1.15, speed: 80, sensorAngle: 0.40, sensorDist: 14, tough: 0.95, attack: 1.2, hunger: 0.10, fertility: 0.11 } },
-  lichen: { name: 'Lichen', toxin: 30, traits: { sat: 1.6, speed: 46, sensorAngle: 0.8, tough: 1.6, attack: 0.9, capBase: 44000, fertility: 0.085, loss: 0.984 } },
+  azur:   { name: 'Azur',   organs: { epine: 1, sporange: 1 }, traits: {} },
+  carmin: { name: 'Carmin', surge: 22, organs: { sporange: 2 }, traits: { sat: 1.15, speed: 80, sensorAngle: 0.40, sensorDist: 14, tough: 0.95, attack: 1.2, hunger: 0.10, fertility: 0.11 } },
+  lichen: { name: 'Lichen', toxin: 30, organs: { epine: 3 }, traits: { sat: 1.6, speed: 46, sensorAngle: 0.8, tough: 1.6, attack: 0.9, capBase: 44000, fertility: 0.085, loss: 0.984 } },
 };
-const rival = (kind, ai = {}, traits = {}) => ({ kind, surge: RIVALS[kind].surge || 0, toxin: RIVALS[kind].toxin || 0, ...ai, traits: { ...RIVALS[kind].traits, ...traits } });
+const rival = (kind, ai = {}, traits = {}) => ({ kind, surge: RIVALS[kind].surge || 0, toxin: RIVALS[kind].toxin || 0, organs: RIVALS[kind].organs, ...ai, traits: { ...RIVALS[kind].traits, ...traits } });
 
 export const LEVELS = [
   {

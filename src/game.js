@@ -81,7 +81,7 @@ export class Game {
       const isPhage = !!level.phage && level.phage.s === s && !heart;
       if (isPhage) Object.assign(tr, PHAGE_TRAITS, level.phage.traits || {});
       this.species.push({ s, active: !!heart || isPhage, alive: !!heart || isPhage, phage: isPhage, traits: tr, count: 0, cap: 0, doom: 0,
-        ai: (s > 0 || level.demo) && heart ? makeAI({ ...(rv || {}), ...(s > 0 && !level.demo ? { delay: ((rv && rv.delay) ?? 6) + [5, 0, -2][this.difficulty ?? 1], heartAfter: ((rv && rv.heartAfter) ?? 75) + [45, 0, -30][this.difficulty ?? 1], ...((this.difficulty ?? 1) === 2 ? { push: { every: 42, dur: 11 } } : {}) } : {}) }) : null, will: [], boost: 1, surge: 0, peak: 0 });
+        ai: (s > 0 || level.demo) && heart ? makeAI({ ...(rv || {}), ...(level.organsAI || (this.tier || 0) >= 3 ? {} : { organs: null }), ...(s > 0 && !level.demo ? { delay: ((rv && rv.delay) ?? 6) + [5, 0, -2][this.difficulty ?? 1], heartAfter: ((rv && rv.heartAfter) ?? 75) + [45, 0, -30][this.difficulty ?? 1], ...((this.difficulty ?? 1) === 2 ? { push: { every: 42, dur: 11 } } : {}) } : {}) }) : null, will: [], boost: 1, surge: 0, peak: 0 });
     }
     this.nodes = [];
     for (const h of level.hearts) this.nodes.push({ x: h.x, y: h.y, r: 26, v: h.v || 14000, owner: h.s, home: h.s, isHeart: true,
@@ -97,6 +97,11 @@ export class Game {
     this.lights = (level.lights || []).map(l => ({ ...l }));
     this.toxins = [];
     this.bursts = [];   // naissances ponctuelles hors plafond : spores, foyers de phage
+    this.spores = [];   // volées de sporange en vol
+    this.amoebas = (level.amoebas || []).map(a => ({ x: a.x, y: a.y, vx: 0, vy: 0, r: a.r || 34, indig: 0, phase: Math.random() * 6.28, t: 0 }));
+    this.P.dark = !!level.dark;
+    this.flowDirty = [false, false, false, false]; this.memoT = 0;
+    for (const n of this.nodes) { n.organ = null; n.growing = 0; n.cdS = 6; n.memo = null; }
     this.cd = { surge: 0, toxin: 0, bud: 0 };
     this.buds = [];
     this.goalT = 0;
@@ -104,7 +109,7 @@ export class Game {
     this.warnings = [];
     this.history = []; this.histStep = 1; this.histNext = 1;   // instantanés de densité pour l'accéléré de fin de boîte
     const ev0 = level.events || {};
-    this.ev = { sugarN: 0, sugarT: (ev0.sugar || 60) * 0.75, antiT: (ev0.antibiotic || 60) * 0.9, phageT: ev0.phage ? (ev0.phage.at ?? 40) : 1e9, phageN: 0 };
+    this.ev = { sugarN: 0, sugarT: (ev0.sugar || 60) * 0.75, antiT: (ev0.antibiotic || 60) * 0.9, phageT: ev0.phage ? (ev0.phage.at ?? 40) : 1e9, phageN: 0, amoebaT: ev0.amoeba ? (ev0.amoeba.at ?? 30) : 1e9, amoebaN: 0 };
     this.combat = 0; this.danger = 0;
     this.unlock = level.unlock || ['attract', 'repel', 'surge', 'toxin'];
     // murs
@@ -190,7 +195,7 @@ export class Game {
         if (p && this.nodes.length < MAX_SRC - 6) {
           E.sugarN++;
           this.nodes.push({ x: p.x, y: p.y, r: 21, v: 28000, owner: -1, home: -1, isHeart: false, prog: 0, capBy: -1, connected: false, reserve: 0,
-            phase: Math.random() * 6.28, dens: [0, 0, 0, 0], sugar: true });
+            phase: Math.random() * 6.28, dens: [0, 0, 0, 0], sugar: true, organ: null, growing: 0, cdS: 6, memo: null });
           this.buildPaths();
           this.emit('sugar', { x: p.x, y: p.y });
         }
@@ -214,6 +219,15 @@ export class Game {
         }
         if (best) { E.phageN++; this.outbreak(best.x, best.y, ev.phage.n ?? 2200); }
         else E.phageT = 4;
+      }
+    }
+    if (ev.amoeba) {
+      E.amoebaT -= dt;
+      if (E.amoebaT <= 0 && E.amoebaN < (ev.amoeba.max ?? 3) && this.amoebas.length < 4) {
+        E.amoebaT = (ev.amoeba.every ?? 60) * (0.8 + Math.random() * 0.4);
+        let p = null;
+        for (let t = 0; t < 30 && !p; t++) { const q = this.freeSpot(90); if (q && !this.nodes.some(n => n.isHeart && Math.hypot(n.x - q.x, n.y - q.y) < 260)) p = q; }
+        if (p) { E.amoebaN++; this.amoebas.push({ x: p.x, y: p.y, vx: 0, vy: 0, r: 34, indig: 0, phase: Math.random() * 6.28, t: 0 }); this.emit('amoeba', p); }
       }
     }
     if (ev.antibiotic) {
@@ -330,7 +344,7 @@ export class Game {
       // un cœur entouré de ses nœuds reliés résiste : il faut d'abord trancher le corps
       const guard = n.isHeart && n.owner >= 0 ? this.nodes.reduce((a, m) => a + (m.owner === n.owner && !m.isHeart && m.connected && m.reserve > 0 ? 1 : 0), 0) : 0;
       n.guard = guard;
-      const capTime = n.isHeart ? Math.min(34, 10 + 3 * guard) : 2.6;
+      const capTime = n.isHeart ? Math.min(34, 10 + 3 * guard) : (n.organ === 'epine' && n.growing <= 0 ? 5.2 : 2.6);
       if (contender >= 0) {
         if (n.capBy === contender) {
           n.prog += dt / capTime;
@@ -398,7 +412,7 @@ export class Game {
     for (const sp of this.species) {
       if (!sp.active) continue;
       let cap = sp.alive ? sp.traits.capBase : 0;
-      for (const n of this.nodes) if (n.owner === sp.s && !n.isHeart && n.reserve > 0) cap += n.v * sp.traits.nodeBonus * (n.mature ?? 1);
+      for (const n of this.nodes) if (n.owner === sp.s && !n.isHeart && n.reserve > 0) cap += n.v * sp.traits.nodeBonus * (n.mature ?? 1) * (n.organ ? 0.45 : 1);   // un organe se nourrit sur son nœud
       sp.cap = cap;
       sp.nodeCount = this.nodes.filter(n => n.owner === sp.s).length;
     }
@@ -406,6 +420,8 @@ export class Game {
 
   capture(n, by) {
     const prev = n.owner;
+    if (n.organ) this.emit('organLost', { node: n, organ: n.organ, prev });
+    n.organ = null; n.memo = null; n.growing = 0;
     n.owner = by; n.prog = 0; n.capBy = -1; n.connected = true; n.reserve = Math.max(n.reserve * 0.3, 0.35); n.mature = 0.25;
     if (n.isHeart && n.home >= 0 && n.home !== by) {
       const dead = this.species[n.home];
@@ -477,6 +493,9 @@ export class Game {
     }
     P.lightN = ln;
 
+    this.updateOrgans(dt);
+    this.updateAmoebas(dt);
+
     // toxines
     let tn = 0;
     for (let i = this.toxins.length - 1; i >= 0; i--) {
@@ -487,6 +506,13 @@ export class Game {
         P.toxins[b] = x.x; P.toxins[b + 1] = x.y; P.toxins[b + 2] = x.r; P.toxins[b + 3] = x.power * k;
         P.toxinsB[b] = x.s; tn++;
       }
+    }
+    // épines et amibes : nuages permanents
+    for (const n of this.nodes) if (n.organ === 'epine' && n.growing <= 0 && n.owner >= 0 && tn < MAX_TOX) {
+      const b = tn * 4; P.toxins[b] = n.x; P.toxins[b + 1] = n.y; P.toxins[b + 2] = 100; P.toxins[b + 3] = 1.15 * (this.species[n.owner].traits.epinePow ?? 1); P.toxinsB[b] = n.owner; tn++;
+    }
+    for (const a of this.amoebas) if (tn < MAX_TOX) {
+      const b = tn * 4; P.toxins[b] = a.x; P.toxins[b + 1] = a.y; P.toxins[b + 2] = a.r + 12; P.toxins[b + 3] = 2.6 * Math.min(1, a.t / 1.5); P.toxinsB[b] = 9; tn++;
     }
     P.toxinN = tn;
 
@@ -577,6 +603,125 @@ export class Game {
     if (this.P.strokes.length < 160) this.P.strokes.push([x0, y0, x1, y1, width, 1, erase ? 1 : 0, s]);
   }
 
+  // ---- organes : un nœud tenu peut se spécialiser ----
+  // 'epine' (nuage défensif), 'sporange' (bombarde le nœud ennemi le plus proche), 'ganglion' (mémorise un courant), null (retirer)
+  setOrgan(n, organ, s = 0, force = false) {
+    if (!n || n.owner !== s || n.isHeart) return false;
+    if (organ && !force && !this.unlock.includes(organ)) return false;
+    if (n.organ === organ) return false;
+    n.organ = organ; n.memo = null; n.growing = organ ? 7 : 0; n.cdS = 5;
+    this.emit('organ', { node: n, organ, s });
+    return true;
+  }
+  updateOrgans(dt) {
+    for (const n of this.nodes) {
+      if (!n.organ || n.owner < 0) continue;
+      if (n.growing > 0) { n.growing -= dt; if (n.growing <= 0) this.emit('organReady', { node: n }); continue; }
+      if (n.organ === 'sporange' && n.connected) {
+        n.cdS -= dt;
+        if (n.cdS <= 0) {
+          // cible : le nœud d'une colonie ennemie le plus proche, à portée
+          let best = null, bd = 580 * (this.species[n.owner].traits.sporeRange ?? 1);
+          for (const t of this.nodes) {
+            if (t === n || t.owner < 0 || t.owner === n.owner || this.species[t.owner].phage) continue;
+            const d = Math.hypot(t.x - n.x, t.y - n.y) * (t.isHeart ? 1.25 : 1);
+            if (d < bd) { bd = d; best = t; }
+          }
+          if (best) {
+            n.cdS = 13 * (this.species[n.owner].traits.sporeCd ?? 1);
+            const d = Math.hypot(best.x - n.x, best.y - n.y), a = Math.random() * 6.28, off = 18 + Math.random() * 22;
+            this.spores.push({ x0: n.x, y0: n.y, x1: best.x + Math.cos(a) * off, y1: best.y + Math.sin(a) * off, t: 0, dur: Math.max(0.7, d / 400), s: n.owner });
+            this.emit('spore', { from: n, to: best, s: n.owner });
+          } else n.cdS = 2;
+        }
+      }
+    }
+    // spores en vol : à l'arrivée, une poignée de matière éclot dans un petit nuage corrosif
+    for (let i = this.spores.length - 1; i >= 0; i--) {
+      const sp = this.spores[i]; sp.t += dt;
+      if (sp.t >= sp.dur) {
+        this.spores.splice(i, 1);
+        const amt = 2400 * (this.species[sp.s].traits.sporeMass ?? 1);
+        this.bursts.push({ x: sp.x1, y: sp.y1, r: 24, s: sp.s, left: amt, rate: amt / 0.5, delay: 0 });
+        this.toxins.push({ x: sp.x1, y: sp.y1, r: 58, s: sp.s, power: 1.5, life: 1.8, max: 1.8 });
+        this.emit('sporeLand', { x: sp.x1, y: sp.y1, s: sp.s });
+      }
+    }
+    // ganglions : le courant mémorisé est repeint en continu
+    this.memoT -= dt;
+    for (let s = 0; s < 4; s++) {
+      if (this.memoT > 0 && !this.flowDirty[s]) continue;
+      this.flowDirty[s] = false;
+      for (const n of this.nodes) if (n.owner === s && n.organ === 'ganglion' && n.growing <= 0 && n.memo && n.connected) for (const k of n.memo) this.stroke(k[0], k[1], k[2], k[3], k[4], false, s);
+    }
+    if (this.memoT <= 0) this.memoT = 0.8;
+  }
+  // mémorise un tracé (liste de segments [x0, y0, x1, y1, largeur]) dans un ganglion
+  memorize(n, segs) {
+    if (!n || n.organ !== 'ganglion' || n.growing > 0) return false;
+    n.memo = segs.slice(0, 70);
+    this.flowDirty[n.owner] = true;
+    this.emit('memo', { node: n });
+    return true;
+  }
+
+  // ---- amibes : prédatrices errantes, elles vont vers la matière et la dissolvent ; gavées trop vite, elles éclatent ----
+  updateAmoebas(dt) {
+    if (!this.amoebas.length) return;
+    const D = this.sim.density, g = this.wallGrid;
+    for (let i = this.amoebas.length - 1; i >= 0; i--) {
+      const a = this.amoebas[i]; a.t += dt;
+      a.sense = (a.sense || 0) - dt;
+      if (a.sense <= 0) {
+        a.sense = 0.5;
+        let best = -1e9, bx = 0, by = 0;
+        for (let k = 0; k < 12; k++) {
+          const ang = k / 12 * 6.2832 + a.phase; let sc = Math.random() * 3;
+          for (const dist of [70, 150, 240]) {
+            const x = a.x + Math.cos(ang) * dist, y = a.y + Math.sin(ang) * dist;
+            const ci = Math.floor(x / CELL), cj = Math.floor(y / CELL);
+            if (ci < 2 || cj < 2 || ci >= LOW_W - 2 || cj >= LOW_H - 2 || g[cj * LOW_W + ci]) { sc -= 25; break; }
+            const q = (cj * LOW_W + ci) * 4; let d = 0;
+            for (let s2 = 0; s2 < 4; s2++) if (!this.species[s2].phage) d += D[q + s2];
+            sc += Math.min(d, 60) / (1 + dist / 120);
+          }
+          // les cœurs encore enkystés les repoussent
+          if (sc > best) { best = sc; bx = Math.cos(ang); by = Math.sin(ang); }
+        }
+        a.tx = bx; a.ty = by;
+      }
+      const speed = 25;
+      a.vx += ((a.tx || 0) * speed - a.vx) * Math.min(1, dt * 1.5); a.vy += ((a.ty || 0) * speed - a.vy) * Math.min(1, dt * 1.5);
+      const nx = a.x + a.vx * dt, ny = a.y + a.vy * dt;
+      const ci = Math.floor((nx + Math.sign(a.vx) * a.r * 0.7) / CELL), cj = Math.floor((ny + Math.sign(a.vy) * a.r * 0.7) / CELL);
+      if (ci < 1 || cj < 1 || ci >= LOW_W - 1 || cj >= LOW_H - 1 || g[cj * LOW_W + ci]) { a.vx *= -0.6; a.vy *= -0.6; a.sense = 0; a.phase += 1.3; }
+      else { a.x = nx; a.y = ny; }
+      // ce qu'elle est en train de digérer
+      const rc = Math.ceil(a.r / CELL), c0 = Math.floor(a.x / CELL), c1 = Math.floor(a.y / CELL);
+      let inside = 0; const by = [0, 0, 0, 0];
+      for (let dj = -rc; dj <= rc; dj++) for (let di = -rc; di <= rc; di++) {
+        if (di * di + dj * dj > rc * rc) continue;
+        const ii = c0 + di, jj = c1 + dj; if (ii < 0 || jj < 0 || ii >= LOW_W || jj >= LOW_H) continue;
+        const q = (jj * LOW_W + ii) * 4;
+        for (let s2 = 0; s2 < 4; s2++) if (!this.species[s2].phage) { inside += D[q + s2]; by[s2] += D[q + s2]; }
+      }
+      a.inside = inside;
+      a.indig = Math.max(0, a.indig + dt * (Math.min(inside, 3600) / 1500 - 0.3));
+      a.r = Math.min(46, a.r + dt * inside / 9000);
+      if (a.indig >= 6) {
+        this.amoebas.splice(i, 1);
+        let dom = 0; for (let s2 = 1; s2 < 4; s2++) if (by[s2] > by[dom]) dom = s2;
+        // elle éclate : un nœud riche à sa place s'il y a la place, sinon une giclée de matière pour qui l'a gavée
+        if (!this.nodes.some(n => Math.hypot(n.x - a.x, n.y - a.y) < 120) && this.nodes.length < MAX_SRC - 6) {
+          this.nodes.push({ x: a.x, y: a.y, r: 21, v: 26000, owner: -1, home: -1, isHeart: false, prog: 0, capBy: -1, connected: false, reserve: 0,
+            phase: Math.random() * 6.28, dens: [0, 0, 0, 0], sugar: true, organ: null, growing: 0, cdS: 6, memo: null });
+          this.buildPaths();
+        } else this.bursts.push({ x: a.x, y: a.y, r: 30, s: dom, left: 6000, rate: 6000, delay: 0 });
+        this.emit('amoebaDead', { x: a.x, y: a.y, by: dom });
+      }
+    }
+  }
+
   // foyer de phage : n unités apparaissent en (x, y)
   outbreak(x, y, n = 2200) {
     const ph = this.species.find(sp => sp.phage);
@@ -586,7 +731,7 @@ export class Game {
   }
 
   // efface vite tous les courants (un nouveau geste remplace le précédent)
-  wipeFlows(s = 0) { if (!this.P.wipes.includes(s)) this.P.wipes.push(s); }
+  wipeFlows(s = 0) { if (!this.P.wipes.includes(s)) this.P.wipes.push(s); if (this.flowDirty) this.flowDirty[s] = true; }
 
   // matière d'une espèce autour d'un point (en unités de matière)
   presence(s, x, y, r) {
@@ -646,6 +791,7 @@ export function makeAI(cfg) {
     heartAfter: cfg.heartAfter ?? 75,
     toxin: cfg.toxin ?? 0, toxinCd: 15 + Math.random() * 10,
     flow: cfg.flow ?? 1,
+    organs: cfg.organs || null, organT: 30 + Math.random() * 15,
     prongs: cfg.prongs ?? 2, slots: [],
     push: cfg.push || null,   // { every, dur } : assauts périodiques où toute la colonie se jette sur une cible
     timer: 0, target: null, mode: 'grow',
@@ -671,6 +817,21 @@ export function makeAI(cfg) {
         if (ai.toxin > 0 && ai.toxinCd <= 0 && threatened.prog > 0.25) { ai.toxinCd = ai.toxin; game.toxin(threatened.x, threatened.y, 85, s, 1.9, 4); }
         ai.mode = 'defend';
         if (threatened.isHeart) return;
+      }
+      // organes : de temps en temps, la rivale spécialise un de ses nœuds
+      ai.organT -= ai.tempo;
+      if (ai.organs && ai.organT <= 0 && !threatened) {
+        ai.organT = 16 + Math.random() * 12;
+        const free = mine.filter(n => !n.isHeart && !n.organ && n.connected);
+        const foes = nodes.filter(n => n.owner >= 0 && n.owner !== s && !game.species[n.owner].phage);
+        for (const type of ['epine', 'sporange']) {
+          const have = mine.filter(n => n.organ === type).length;
+          if (have >= (ai.organs[type] || 0) || !free.length || !foes.length) continue;
+          // le nœud le plus exposé : le plus proche d'un nœud ennemi
+          let pick = null, pd = 1e9;
+          for (const n of free) for (const f of foes) { const d = Math.hypot(n.x - f.x, n.y - f.y); if (d < pd) { pd = d; pick = n; } }
+          if (pick && (type !== 'sporange' || pd < 560)) { game.setOrgan(pick, type, s, true); break; }
+        }
       }
       // expansion / attaque
       const strength = sp.count / Math.max(1, sp.cap);

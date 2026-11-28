@@ -3,6 +3,11 @@ import { PALETTES } from './game.js';
 import { MUTATIONS } from './mutations.js';
 import { LEVELS } from './levels.js';
 
+export const ORGANS = {
+  epine: { key: '1', name: 'Épine', text: 'Un nuage corrosif autour du nœud. Deux fois plus long à prendre.' },
+  sporange: { key: '2', name: 'Sporange', text: 'Bombarde de spores le nœud ennemi le plus proche.' },
+  ganglion: { key: '3', name: 'Ganglion', text: 'Retient le courant tracé depuis lui et le rejoue sans fin.' },
+};
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 const fmtTime = t => { t = Math.floor(t); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
 const fmtMass = n => n >= 1000 ? (n / 1000).toFixed(n >= 100000 ? 0 : 1).replace('.', ',') + ' k' : String(Math.round(n));
@@ -208,6 +213,19 @@ export class UI {
     set('bud', game.buds.length > 0, game.cd.bud, t.budCd || 34);
     if (game.level.progress) { const pr = game.level.progress(game); this.gp.style.display = 'block'; this.gpBar.style.width = Math.min(100, pr.k * 100).toFixed(1) + '%'; this.gpTxt.textContent = pr.text; }
     this.alertEl.style.boxShadow = `inset 0 0 ${120 + 120 * game.danger}px rgba(255,40,60,${(0.42 * game.danger).toFixed(3)})`;
+  }
+
+  // bulle des organes au survol d'un de ses nœuds
+  organTip(node, pos, unlock) {
+    if (!this.tipEl) { this.tipEl = document.createElement('div'); this.tipEl.className = 'otip'; this.hud.appendChild(this.tipEl); }
+    const key = node ? node.x + ':' + node.y + ':' + node.organ + ':' + (node.growing > 0) : '';
+    if (!node) { if (this.tipKey !== '') { this.tipEl.classList.remove('on'); this.tipKey = ''; } return; }
+    this.tipEl.style.left = pos[0] + 'px'; this.tipEl.style.top = pos[1] + 'px';
+    if (key === this.tipKey) return;
+    this.tipKey = key;
+    const rows = Object.entries(ORGANS).filter(([k]) => unlock.includes(k)).map(([k, o]) => `<div class="${node.organ === k ? 'cur' : ''}"><kbd>${o.key}</kbd><b>${o.name}</b><span>${o.text}</span></div>`).join('');
+    this.tipEl.innerHTML = `<i>${node.organ ? (node.growing > 0 ? ORGANS[node.organ].name + ' en croissance…' : ORGANS[node.organ].name) : 'Nœud nourricier'}</i>${rows}${node.organ ? '<div><kbd>X</kbd><b>Résorber</b><span>Le nœud redevient nourricier.</span></div>' : ''}<em>Un organe prend 55 % de ce que rapporte son nœud.</em>`;
+    this.tipEl.classList.add('on');
   }
 
   hint(text, dur = 7000) {

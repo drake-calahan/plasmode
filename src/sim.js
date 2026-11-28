@@ -311,6 +311,30 @@ precision highp float;
 uniform vec4 uK; out vec4 o;
 void main(){ o = uK; }`;
 
+// vision : ce que la matière du joueur éclaire (R, s'étend puis retombe) et ce qu'elle a déjà exploré (G, reste)
+const VISION_FS = `#version 300 es
+precision highp float;
+precision highp sampler2D;
+in vec2 vUv;
+uniform sampler2D uV, uTrail;
+uniform vec2 uSim, uTexel;
+uniform vec4 uSrc[${MAX_SRC}];
+uniform int uSrcN;
+out vec4 o;
+void main(){
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec4 c = texelFetch(uV, p, 0);
+  float m = max(max(texelFetch(uV,p+ivec2(1,0),0).r, texelFetch(uV,p+ivec2(-1,0),0).r), max(texelFetch(uV,p+ivec2(0,1),0).r, texelFetch(uV,p+ivec2(0,-1),0).r));
+  float d = max(max(texelFetch(uV,p+ivec2(1,1),0).r, texelFetch(uV,p+ivec2(-1,1),0).r), max(texelFetch(uV,p+ivec2(1,-1),0).r, texelFetch(uV,p+ivec2(-1,-1),0).r));
+  float tr = 0.25*(texture(uTrail, vUv+uTexel*vec2(-2.0,-2.0)).r + texture(uTrail, vUv+uTexel*vec2(2.0,-2.0)).r + texture(uTrail, vUv+uTexel*vec2(-2.0,2.0)).r + texture(uTrail, vUv+uTexel*vec2(2.0,2.0)).r);
+  float src = smoothstep(0.02, 0.2, tr);
+  vec2 pos = vUv*uSim;
+  for(int i=0;i<uSrcN;i++){ if(int(uSrc[i].w+0.5)==0 && distance(pos, uSrc[i].xy) < uSrc[i].z*2.2) src = 1.0; }
+  float v = max(src, max(m*0.945, d*0.925));
+  v = max(v, c.r*0.985);
+  o = vec4(v, max(c.g, v), 0.0, 1.0);
+}`;
+
 const SCENT_FS = `#version 300 es
 precision highp float;
 in vec2 vUv;
@@ -342,6 +366,7 @@ export class Sim {
     this.nutr = double(gl, NUT_W, NUT_H, gl.RGBA16F, gl.RGBA, HF, LIN, 1);
     this.scent = target(gl, NUT_W, NUT_H, gl.RGBA16F, gl.RGBA, HF, LIN, 1);
     this.dens = target(gl, LOW_W, LOW_H, gl.RGBA32F, gl.RGBA, F, NEAR, 1);
+    this.vision = double(gl, NUT_W, NUT_H, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, LIN, 1);
     this.flow = target(gl, FLOW_W * 2, FLOW_H * 2, gl.RGBA16F, gl.RGBA, HF, LIN, 1);   // atlas 2x2 : espèce s dans le quadrant (s&1, s>>1)
     this.wall = tex(gl, SIM_W, SIM_H, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, LIN);
     this.spawnTex = tex(gl, SPAWN_N, 1, gl.RGBA32F, gl.RGBA, F, NEAR);
@@ -354,6 +379,7 @@ export class Sim {
     this.pNutr = program(gl, FULL_VS, NUTR_FS, 'nutr');
     this.pScent = program(gl, FULL_VS, SCENT_FS, 'scent');
     this.pStroke = program(gl, FULL_VS, STROKE_FS, 'stroke');
+    this.pVision = program(gl, FULL_VS, VISION_FS, 'vision');
     this.pFade = program(gl, FULL_VS, FADE_FS, 'fade');
     this.vao = gl.createVertexArray();
 
@@ -379,7 +405,7 @@ export class Sim {
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.AW, this.AH, gl.RGBA, gl.FLOAT, b);
     }
     gl.clearColor(0, 0, 0, 0);
-    for (const f of [this.trail.a.f, this.trail.b.f, this.nutr.a.f, this.nutr.b.f, this.scent.f, this.dens.f, this.flow.f]) {
+    for (const f of [this.trail.a.f, this.trail.b.f, this.nutr.a.f, this.nutr.b.f, this.scent.f, this.dens.f, this.flow.f, this.vision.a.f, this.vision.b.f]) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.clear(gl.COLOR_BUFFER_BIT);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -433,6 +459,22 @@ export class Sim {
       bindTex(gl, 0, this.nutr.a.t[0], pr.u.uN);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       this.nutr.swap();
+    }
+
+    // vision du joueur (utile dans les boîtes obscures)
+    if (P.dark) {
+      pr = this.pVision;
+      gl.useProgram(pr.p);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.vision.b.f);
+      gl.viewport(0, 0, NUT_W, NUT_H);
+      bindTex(gl, 0, this.vision.a.t[0], pr.u.uV);
+      bindTex(gl, 1, this.trail.a.t[0], pr.u.uTrail);
+      gl.uniform2f(pr.u.uSim, SIM_W, SIM_H);
+      gl.uniform2f(pr.u.uTexel, 1 / this.TW, 1 / this.TH);
+      gl.uniform4fv(pr.u.uSrc, P.src);
+      gl.uniform1i(pr.u.uSrcN, P.srcN);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      this.vision.swap();
     }
 
     // courants : évaporation en place (mélange multiplicatif), effacements par espèce, puis nouveaux traits
