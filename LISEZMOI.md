@@ -2,6 +2,8 @@
 
 Tu n'es pas un être. Tu es l'instinct d'une chose qui pousse.
 
+Une souche de Physarum, la boîte 7, observée par un laborantin dont tu lis le carnet. Trois actes, quatorze boîtes, et un couvercle entrouvert.
+
 ## Lancer le jeu
 
 Double-clique sur `Jouer.bat`. Le jeu s'ouvre en plein écran dans une fenêtre Chrome dédiée (ou Edge si Chrome est absent).
@@ -22,12 +24,13 @@ Pour quitter : bouton « Quitter » du menu, ou Alt+F4.
 | Sursaut | Espace |
 | Toxine | E |
 | Bourgeon (source temporaire) | A |
+| Organe sur le nœud survolé : Épine, Sporange, Ganglion, Œil | 1, 2, 3, 4 (X pour résorber) |
 | Capture d'écran (dossier `captures`) | C |
 | Masquer ou afficher l'interface | H |
 | Pause | Échap |
 | Plein écran | F11 |
 
-Les capacités se débloquent au fil des boîtes. Un nouveau geste de traçage remplace le courant précédent.
+Les capacités et les organes se débloquent au fil des boîtes. Un nouveau geste de traçage remplace le courant précédent.
 
 ## Le principe
 
@@ -35,17 +38,33 @@ Les capacités se débloquent au fil des boîtes. Un nouveau geste de traçage r
 - Le cœur nourrit le réseau. Un nœud de nourriture relié au cœur par une veine devient une source et fait grandir ta masse.
 - Une veine coupée, et tout ce qui se trouve derrière dépérit. C'est vrai pour toi comme pour les colonies rivales.
 - Au contact, la matière la plus dense dévore l'autre. Concentre-toi pour percer, étale-toi pour grandir.
-- Un cœur cerné cesse de se régénérer : assiège-le et il tombe.
+- Un cœur tient tant que ses nœuds sont reliés, et cesse de se régénérer quand il est cerné : tranche le corps avant la tête.
 - Tu gagnes une boîte en dévorant le cœur de chaque rivale (certaines boîtes ont un autre objectif, affiché en haut à gauche). Tu la perds si ton cœur tombe.
-- Après chaque boîte gagnée, tu choisis une mutation qui te suit pour le reste de la culture.
+- Après chaque boîte gagnée, tu choisis une mutation qui te suit pour le reste de la culture. La couleur de ta souche change avec elles.
+
+## Les organes
+
+Pose le curseur sur un de tes nœuds et presse une touche. Un organe prend un peu plus de la moitié de ce que rapporte son nœud.
+
+- **Épine (1)** : un nuage corrosif permanent autour du nœud, deux fois plus long à prendre. Arrête le phage.
+- **Sporange (2)** : bombarde de spores le nœud ennemi le plus proche ; la matière éclot derrière les lignes.
+- **Ganglion (3)** : trace un courant en partant de lui, il le retient et le rejoue sans fin.
+- **Œil (4)** : éclaire le noir alentour et dévoile les courants que tracent les rivales.
+
+## Ce qui ne joue pas comme toi
+
+- **Le phage** court le long des veines, retourne la matière contre son hôte et meurt dès qu'il n'a plus rien de relié à dévorer. Tranche devant lui au clic droit.
+- **Les amibes** rampent vers la matière et la dissolvent. Gavées d'un seul coup par un courant épais, elles éclatent et laissent un nœud riche.
+- **La lampe, le sel, l'antibiotique** : les interventions du laborantin.
 
 ## Ce qu'il y a dedans
 
-- Dix boîtes de campagne : roche, sel, lampes brûlantes, gouttes de sucre, frappes d'antibiotique.
-- Trois rivales au caractère distinct : Azur l'équilibrée, Carmin la rapide qui sursaute, Lichen l'épais qui crache sa toxine.
-- Seize mutations à accumuler, des étoiles à gagner sur chaque boîte.
-- Culture libre : des boîtes tirées au hasard, à l'infini.
+- Une campagne en trois actes et quatorze boîtes, avec le carnet du laborantin, un boss (le Léviathan) et une évasion finale chronométrée.
+- Trois rivales au caractère distinct : Azur l'équilibrée, Carmin la rapide qui sursaute, Lichen l'épais qui crache sa toxine. Elles tracent leurs propres courants et font pousser leurs propres organes.
+- Dix-huit mutations à accumuler, des étoiles à gagner sur chaque boîte.
+- Culture sans fin : des boîtes tirées au hasard, de plus en plus hostiles, un génome propre à chaque culture, trois souches jouables.
 - Contempler : regarder trois colonies se disputer une boîte, zoom à la molette.
+- Le carnet : relire les pages déjà découvertes.
 - Réglages : volume, musique, férocité des rivales, finesse de la matière, halo.
 
 ## Technique

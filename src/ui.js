@@ -99,7 +99,9 @@ export class UI {
   brief(level, idx, run) {
     const kick = level.run ? 'Culture sans fin · profondeur ' + run.depth : level.free ? 'Culture libre' : (level.act !== undefined ? 'Acte ' + ROMAN[level.act] + ' · ' : '') + 'Boîte ' + ROMAN[idx];
     const note = level.note ? `<div class="note"><b>${esc(level.day || '')}</b>${esc(level.note)}</div>` : '';
-    this.show('brief', `<div class="panel">${note}<div class="kicker">${kick}</div><h2>${esc(level.name)}</h2>
+    const opens = level.act !== undefined && LEVELS.findIndex(l => l.act === level.act) === idx;
+    const actCard = opens ? `<div class="actcard"><i>Acte ${ROMAN[level.act]}</i><b>${esc(ACTS[level.act].name)}</b></div>` : '';
+    this.show('brief', `<div class="panel">${actCard}${note}<div class="kicker">${kick}</div><h2>${esc(level.name)}</h2>
       <div class="sub">${esc(level.sub || '')}</div>
       ${level.brief ? `<div class="brief">${esc(level.brief)}</div>` : ''}
       <div><div class="goal">${esc(level.goalText || '')}</div></div>
@@ -129,7 +131,7 @@ export class UI {
         <label>Images par seconde</label>${seg('fps', [[0, 'Masquées'], [1, 'Affichées']])}
       </div>
       <div class="keys"><kbd>Clic gauche</kbd>attirer, et tracer un courant en glissant &nbsp; <kbd>Clic droit</kbd>repousser, effacer &nbsp; <kbd>Molette</kbd>taille de l'appel &nbsp; <kbd>Ctrl + molette</kbd>zoom<br>
-      <kbd>Maj</kbd>appel total &nbsp; <kbd>Espace</kbd>Sursaut &nbsp; <kbd>E</kbd>Toxine &nbsp; <kbd>A</kbd>Bourgeon &nbsp; <kbd>C</kbd>capture &nbsp; <kbd>H</kbd>interface &nbsp; <kbd>Échap</kbd>pause &nbsp; <kbd>F11</kbd>plein écran</div>
+      <kbd>Maj</kbd>appel total &nbsp; <kbd>Espace</kbd>Sursaut &nbsp; <kbd>E</kbd>Toxine &nbsp; <kbd>A</kbd>Bourgeon &nbsp; <kbd>1 2 3 4</kbd>organes &nbsp; <kbd>C</kbd>capture &nbsp; <kbd>H</kbd>interface &nbsp; <kbd>Échap</kbd>pause &nbsp; <kbd>F11</kbd>plein écran</div>
       <div class="row" style="margin-top:26px"><button class="btn primary" data-act="${from}">Retour</button></div>
       <div class="foot">La finesse de la matière s'applique au prochain lancement du jeu.</div></div>`, 'veil deep');
   }
@@ -158,16 +160,18 @@ export class UI {
 
   help(from) {
     const li = (k, t) => `<div class="hl"><b>${k}</b><span>${t}</span></div>`;
-    this.show('help', `<div class="panel" style="max-width:min(120vh,90vw)"><div class="kicker">Comment jouer</div><h2>L'instinct</h2>
+    this.show('help', `<div class="panel" style="max-width:min(150vh,92vw)"><div class="kicker">Comment jouer</div><h2>L’instinct</h2>
       <div class="helpg">
         ${li('Appeler', 'Maintiens le clic gauche : la matière proche afflue vers le curseur.')}
-        ${li('Tracer', 'Glisse la souris sans lâcher : tu dessines un courant. La matière le suit encore quelques secondes après.')}
+        ${li('Tracer', 'Glisse la souris sans lâcher : tu dessines un courant. La matière le suit encore quelques secondes. Un nouveau geste efface le précédent.')}
         ${li('Nourrir', 'Un nœud relié au cœur par une veine devient une source : ta masse grandit. La matière coupée du réseau meurt de faim.')}
         ${li('Trancher', 'Une veine coupée éteint tout ce qui est derrière. Vise les veines ennemies plutôt que leur masse.')}
         ${li('Dévorer', 'Au contact, la matière la plus dense l’emporte. Concentre-toi pour percer, étale-toi pour grandir.')}
-        ${li('Repousser', 'Clic droit : la matière fuit le curseur et les courants s’effacent. Utile contre la lampe, le sel, l’antibiotique.')}
-        ${li('Vaincre', 'Submerge le cœur de chaque rivale. Un cœur résiste tant que ses nœuds sont reliés : tranche le corps avant la tête. Si ton cœur tombe, la boîte est perdue.')}
-        ${li('Muter', 'Chaque boîte gagnée offre une mutation, gardée pour toute la culture.')}
+        ${li('Repousser', 'Clic droit : la matière fuit le curseur et les courants s’effacent. Contre la lampe, le sel, l’antibiotique, et pour couper la route au phage.')}
+        ${li('Spécialiser', 'Le curseur sur un de tes nœuds, puis 1, 2, 3 ou 4 : Épine, Sporange, Ganglion, Œil. Un organe coûte la moitié de ce que rapporte son nœud.')}
+        ${li('Assiéger', 'Un cœur tient tant que ses nœuds sont reliés : tranche le corps avant la tête. Cerné, il cesse de se régénérer.')}
+        ${li('Se méfier', 'Le phage dévore de proche en proche ce qui est relié. L’amibe dissout ce qu’elle touche, mais éclate si on la gave d’un coup.')}
+        ${li('Muter', 'Chaque boîte gagnée offre une mutation, gardée pour toute la culture. Trois étoiles en offrent une de plus au choix.')}
       </div>
       <div class="row" style="margin-top:3vh"><button class="btn primary" data-act="${from}">Retour</button></div></div>`, 'veil deep');
   }

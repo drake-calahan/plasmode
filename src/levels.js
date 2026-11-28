@@ -281,7 +281,7 @@ export const LEVELS = [
     id: 'noir', act: 2, tint: [0.6, 0.75, 1.25], name: 'Le noir', sub: 'Tu ne vois que ce que tu touches.', par: 330,
     day: 'Nuit 16', note: 'Coupure de courant dans tout le bâtiment. Les incubateurs sont à l\'arrêt. J\'ai laissé la boîte 7 ouverte sur la paillasse, je crois. Je vérifierai demain.',
     dark: true, events: { amoeba: { at: 45, every: 70, max: 2 }, sugar: 70, sugarMax: 2 }, amoebas: [{ x: 930, y: 630 }],
-    brief: 'Plus de lampe. Plus de couvercle. Plus de bords que tu connaisses.\nTu ne vois que ce que ta matière éclaire ; ce que tu as parcouru reste en pénombre, et la nourriture se devine à l\'odeur.\nQuelque chose d\'autre pousse ici. Et quelque chose rampe.',
+    brief: 'Plus de lampe. Plus de couvercle. Plus de bords que tu connaisses.\nTu ne vois que ce que ta matière éclaire ; ce que tu as parcouru reste en pénombre, et la nourriture se devine à l\'odeur.\nQuelque chose d\'autre pousse ici. Et quelque chose rampe.\nNouvel organe, touche 4 : l\'Œil. Il éclaire loin, et te montre les courants des autres.',
     unlock: ALL3,
     hints: [
       { at: 3, text: 'Avance à tâtons. Les lueurs pâles, au loin, c\'est de la nourriture.' },

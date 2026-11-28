@@ -147,3 +147,7 @@ kbd { font-family: var(--sans); font-size: clamp(10px, 1.15vh, 17px); letter-spa
 .carnet::-webkit-scrollbar { width: 6px; } .carnet::-webkit-scrollbar-thumb { background: rgba(255,178,26,.35); border-radius: 3px; }
 .card.lockedc { opacity: .35; cursor: default; }
 .card.lockedc:hover { transform: none; box-shadow: none; border-color: rgba(255,178,26,.3); }
+.actcard { margin-bottom: 4vh; animation: actin 2.2s ease-out both; }
+.actcard i { display: block; font-style: normal; font-size: clamp(11px, 1.4vh, 21px); letter-spacing: .7em; text-transform: uppercase; color: var(--gold); margin-left: .7em; }
+.actcard b { display: block; font-weight: 200; font-size: clamp(40px, 8vh, 130px); letter-spacing: .3em; margin-left: .3em; text-transform: uppercase; color: #fff7d6; text-shadow: 0 0 40px rgba(255,170,30,.6), 0 0 120px rgba(255,130,0,.35); }
+@keyframes actin { 0% { opacity: 0; letter-spacing: .6em; filter: blur(6px); } 100% { opacity: 1; filter: blur(0); } }
