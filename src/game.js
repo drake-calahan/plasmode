@@ -584,6 +584,11 @@ export class Game {
     // yeux du joueur : ils éclairent le noir et dévoilent les courants ennemis
     let en = 0;
     for (const n of this.nodes) if (n.owner === 0 && n.organ === 'oeil' && n.growing <= 0 && en < 6) { P.eyes[en * 3] = n.x; P.eyes[en * 3 + 1] = n.y; P.eyes[en * 3 + 2] = 440; en++; }
+    // dans le noir des galeries, les corps contaminés voient : le corps piloté loin, la meute tout près
+    if (this.hosts.on && this.level.dark) {
+      const H = this.hosts, list = H.mine().sort((a, b) => (b === H.ctrl ? 1 : 0) - (a === H.ctrl ? 1 : 0));
+      for (const c of list) { if (en >= 6) break; if (c !== H.ctrl && c.kind !== 'queen' && H.ctrl && Math.hypot(c.x - H.ctrl.x, c.y - H.ctrl.y) < 240) continue; P.eyes[en * 3] = c.x; P.eyes[en * 3 + 1] = c.y; P.eyes[en * 3 + 2] = c === H.ctrl ? 430 : c.kind === 'queen' ? 380 : 230; en++; }
+    }
     P.eyeN = en;
 
     // toxines

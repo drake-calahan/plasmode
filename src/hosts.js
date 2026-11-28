@@ -247,7 +247,7 @@ export class Hosts {
             this.layT = cfg.lay;
             // en alerte, elle pond des soldats
             if (cfg.laySoldier && this.alarmed > 0 && this.wild('soldier').length < cfg.laySoldier) { const n = this.spawn('soldier', c.x - c.r - 20, c.y + (Math.random() - 0.5) * 60); n.home = { x: c.x - 150 - Math.random() * 120, y: c.y + (Math.random() - 0.5) * 240 }; g.emit('lay', { host: n, mine: false, soldier: true }); }
-            else if (this.wild('ant').length < (cfg.layMax ?? 6) && this.list.length < (cfg.popMax ?? 22)) { const routes = cfg.routes || [null]; const n = this.spawn('ant', c.x + c.r + 12, c.y + (Math.random() - 0.5) * 40, { route: routes[(Math.random() * routes.length) | 0] }); g.emit('lay', { host: n, mine: false }); }
+            else if (this.wild('ant').length < (cfg.layMax ?? 6) && this.list.filter(o => o.kind === 'ant').length < (cfg.popMax ?? 13)) { const routes = cfg.routes || [null]; const n = this.spawn('ant', c.x + c.r + 12, c.y + (Math.random() - 0.5) * 40, { route: routes[(Math.random() * routes.length) | 0] }); g.emit('lay', { host: n, mine: false }); }
           }
         }
       } else {

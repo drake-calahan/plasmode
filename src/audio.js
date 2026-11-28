@@ -208,6 +208,10 @@ export class AudioEngine {
       case 'won': [0, 7, 12, 16, 19, 24, 28, 31].forEach((d, i) => this.pluck(t + i * 0.11, ROOT + sh + 12 + d, 0, 0.18)); this.tone(t, n(0), 3.5, 0.18, 'triangle'); this.tone(t, n(7), 3.5, 0.12, 'triangle'); this.tone(t, n(16), 3.5, 0.1, 'sine'); break;
       case 'dead': [12, 11, 7, 3, 0].forEach((d, i) => this.tone(t + i * 0.22, n(d), 1.6, 0.14, 'sawtooth')); this.tone(t, 110, 3, 0.3, 'sine', 30); this.noise(t, 3, 0.2, 2000, 80, 0.7, 'lowpass'); break;
       case 'hover': this.tone(t, n(36), 0.06, 0.03, 'sine'); break;
+      case 'bite': this.noise(t, 0.05, 0.16, 5200, 1800, 4); this.tone(t, 180, 0.08, 0.07, 'square', 90); break;
+      case 'tick': this.noise(t, 0.014, 0.03 + 0.02 * Math.random(), 7000, 3800, 8); break;
+      case 'chitter': for (let i = 0; i < 6; i++) this.noise(t + i * 0.045, 0.03, 0.11, 6200, 3000, 6); break;
+      case 'infect': this.tone(t, n(0), 0.9, 0.15, 'sine', n(12)); [12, 15, 19, 24].forEach((d, i) => this.pluck(t + 0.08 + i * 0.07, ROOT + sh + d, 3, 0.13)); this.noise(t, 0.6, 0.09, 300, 2400, 1.5, 'bandpass'); break;
       case 'click': this.pluck(t, ROOT + sh + 24, 0, 0.14); this.tone(t, n(12), 0.12, 0.06, 'triangle'); break;
       case 'mutate': [12, 19, 24, 26, 31, 36].forEach((d, i) => this.pluck(t + i * 0.06, ROOT + sh + d, 3, 0.14)); this.noise(t, 1.2, 0.1, 400, 6000, 2); break;
       case 'deny': this.tone(t, 140, 0.14, 0.1, 'square', 100); break;

@@ -171,6 +171,13 @@ void main(){
     cover += d;
   }
   cover = clamp(cover, 0.0, 1.0);
+  // l'organisme et les parois sont posés sur le sol : ils y portent une ombre douce, vers le bas à droite
+  {
+    vec4 s1 = texture(uTrail, uv - vec2(4.0, 6.0)*px), s2 = texture(uTrail, uv - vec2(9.0, 13.0)*px);
+    float sh1 = 1.0 - exp(-(s1.r+s1.g+s1.b+s1.a)*0.9), sh2 = 1.0 - exp(-(s2.r+s2.g+s2.b+s2.a)*0.9);
+    float wsh = smoothstep(0.42, 0.58, texture(uWall, uv - vec2(7.0, 10.0)*px).r);
+    col *= 1.0 - 0.34*sh1 - 0.22*sh2 - 0.30*wsh*(uFloor > 0.5 ? 1.0 : 0.6);
+  }
   col = col*(1.0-cover*0.92) + body*(0.5 + 0.7*diff);
   col += vec3(1.0,0.97,0.9) * spec * cover * 0.35;
 
@@ -291,7 +298,7 @@ void main(){
   }
 
   // --- ombres des hôtes : la matière s'efface sous leurs pattes, ils se lisent même sur le réseau le plus vif ---
-  for(int hi=0; hi<16; hi++){ if(hi >= uHostN) break; vec3 hs = uHosts[hi]; float hd = length(w - hs.xy - vec2(2.0, 3.0))/hs.z; col *= 1.0 - 0.78*smoothstep(1.3, 0.4, hd); }
+  for(int hi=0; hi<16; hi++){ if(hi >= uHostN) break; vec3 hs = uHosts[hi]; float hd = length(w - hs.xy - vec2(2.0, 3.0))/hs.z; col *= 1.0 - 0.86*smoothstep(1.3, 0.45, hd); }
 
   // --- la vapeur : un mur blanc qui avance, bouillonnant, bordé d'un liseré brûlant ---
   if(uFront.y > 0.0){

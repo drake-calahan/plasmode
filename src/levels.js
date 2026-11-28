@@ -559,13 +559,13 @@ export const LEVELS = [
   },
   // ===================== ACTE V : L'HÔTE =====================
   {
-    id: 'hote', tier: 4, act: 4, world: 2, floor: 'soil', host: true, tint: [1.12, 1.0, 0.88], name: 'Sous la plinthe', sub: 'Derrière la porte, un mur. Dans le mur, quelque chose marche.', par: 240,
+    id: 'hote', tier: 4, act: 4, world: 2, floor: 'soil', host: true, cam: { x: 1010, y: 720, z: 1.7 }, tint: [1.12, 1.0, 0.88], name: 'Sous la plinthe', sub: 'Derrière la porte, un mur. Dans le mur, quelque chose marche.', par: 240,
     day: 'Jour 19', note: 'Rentré chez moi. Pas dormi. J’ai scellé la porte du laboratoire avec du ruban. Du ruban. Il y avait des fourmis dans ce couloir, l’été dernier. On n’a jamais trouvé le nid.',
     asides: [{ at: 30, text: 'Du ruban adhésif. Contre ça.' }, { when: g => g.hosts.bodies().length >= 2, text: 'Elles marchent en file. Elles ne marchent jamais en file comme ça.' }, { when: g => g.hosts.bodies().length >= 3, text: 'On n’a jamais trouvé le nid.' }],
     brief: 'Le mur est sec. La poussière de plâtre te brûle : en rampant, tu n’iras pas plus loin.\nMais des fourmis passent. Laisse-les entrer dans ta matière, puis appelle-la sur elles. Engluées, elles deviennent tiennes.\nAlors ton cœur ira où elles marchent.',
     unlock: HOSTK, shield: 0,
     hints: [
-      { at: 2, text: 'Des fourmis longent les galeries. Étends ta matière sur leur passage.' },
+      { at: 2, text: 'Des fourmis longent les galeries. Étends ta matière sur leur passage. La vue glisse quand la souris touche un bord.' },
       { at: 26, text: 'Une fourmi prise dans ta matière ralentit. Tiens le clic gauche sur elle : la matière afflue, et elle devient tienne.' },
       { when: g => g.hosts.ctrl && g.hosts.ctrl.x > 1380 && g.hosts.ctrl.x < 1800, text: 'La poussière de plâtre tue ta matière, pas ta fourmi. Traverse : de l’autre côté, ton cœur recommence à pousser.' },
       { when: g => g.hosts.ctrl && g.hosts.ctrl.x > 2480, text: 'Un soldat garde l’entrée du nid. Ne te laisse pas mordre à découvert : attends-le dans ta matière, il s’y engluera.' },
@@ -592,7 +592,7 @@ export const LEVELS = [
     ],
   },
   {
-    id: 'nid', tier: 4, act: 4, world: 2, floor: 'soil', tint: [1.15, 0.98, 0.84], name: 'La fourmilière', sub: 'Dix mille corps. Une seule volonté. Ce n’est plus la leur.', par: 420,
+    id: 'nid', tier: 4, act: 4, world: 2, floor: 'soil', dark: true, tint: [1.15, 0.98, 0.84], name: 'La fourmilière', sub: 'Dix mille corps. Une seule volonté. Ce n’est plus la leur.', par: 420,
     host: { lay: 12, layMax: 6, laySoldier: 8, alarm: 760, layMine: 12, layMineMax: 9, routes: [[[3000, 700], [2330, 520], [1520, 720], [900, 360]], [[3000, 740], [2120, 1130], [1520, 720], [900, 1090]]] },
     day: 'Jour 21', note: 'Revenu regarder par la vitre. Rien ne bouge sur les paillasses. Mais sur le rebord, dehors, une fourmi. Elle marchait de travers, avec quelque chose de jaune planté derrière la tête. Je l’ai écrasée du pouce. J’ai eu tort de la toucher.',
     asides: [{ at: 25, text: 'Quelque chose de jaune, derrière la tête.' }, { when: g => g.hosts.bodies().length >= 6, text: 'J’ai eu tort de la toucher.' }, { when: g => { const q = g.hosts.list.find(c => c.kind === 'queen'); return q && q.inf > 0.4; }, text: 'Mon pouce me démange.' }],
