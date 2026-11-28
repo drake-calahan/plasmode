@@ -287,7 +287,7 @@ export class Game {
         let o2 = 0, t2 = 0;
         for (let s2 = 0; s2 < 4; s2++) { if (!this.species[s2].active) continue; const v = this.presence(s2, n.x, n.y, 112); t2 += v; if (s2 === n.owner) o2 = v; }
         const foe = t2 - o2;
-        const sf = foe > 150 ? Math.max(0, Math.min(1, (foe / t2 - 0.24) / 0.42)) : 0;
+        const sf = foe > 150 ? Math.max(0, Math.min(1, (foe / t2 - 0.3) / 0.45)) : 0;
         // les nœuds reliés desserrent l'étau autour du cœur
         const relief = n.isHeart ? 1 / (1 + 0.28 * this.nodes.reduce((a, m) => a + (m.owner === n.owner && !m.isHeart && m.connected && m.reserve > 0 ? 1 : 0), 0)) : 1;
         n.siege = (n.siege || 0) + (sf * relief - (n.siege || 0)) * 0.3;
@@ -300,7 +300,7 @@ export class Game {
       // un cœur entouré de ses nœuds reliés résiste : il faut d'abord trancher le corps
       const guard = n.isHeart && n.owner >= 0 ? this.nodes.reduce((a, m) => a + (m.owner === n.owner && !m.isHeart && m.connected && m.reserve > 0 ? 1 : 0), 0) : 0;
       n.guard = guard;
-      const capTime = n.isHeart ? Math.min(30, 6 + 2.6 * guard) : 2.6;
+      const capTime = n.isHeart ? Math.min(34, 10 + 3 * guard) : 2.6;
       if (contender >= 0) {
         if (n.capBy === contender) {
           n.prog += dt / capTime;
@@ -626,7 +626,15 @@ export function makeAI(cfg) {
       }
       // expansion / attaque
       const strength = sp.count / Math.max(1, sp.cap);
-      const pushing = ai.push && game.time > ai.delay + 25 && (game.time % ai.push.every) < ai.push.dur;
+      // mise à mort : une rivale qui écrase quelqu'un depuis assez longtemps jette tout sur son cœur
+      let prey = null;
+      if (game.time > ai.heartAfter) for (const o of game.species) {
+        if (o.s === s || !o.active || !o.alive) continue;
+        if (sp.count > 2.2 * Math.max(5000, o.count) && (sp.nodeCount || 0) >= 2 * (o.nodeCount || 1)) prey = o;
+      }
+      ai.killT = prey ? (ai.killT || 0) + ai.tempo : 0;
+      const killing = prey && ai.killT > 25;
+      const pushing = killing || (ai.push && game.time > ai.delay + 25 && (game.time % ai.push.every) < ai.push.dur);
       // plusieurs fronts : chaque « bras » garde sa cible, son nœud d'origine et l'avancée de son point d'appel
       const prongs = Math.min(ai.prongs, mine.length >= 3 ? 2 : 1, pushing ? 1 : 2);
       const taken = [];
@@ -646,7 +654,7 @@ export function makeAI(cfg) {
             if (pushing) score *= 3;
             const foe = game.species[t.owner];
             const ratio = sp.count / Math.max(2000, foe.count);
-            score *= ai.aggression * (0.4 + Math.min(2.2, ratio)) * (t.isHeart ? (ratio > 1.3 && game.time > ai.heartAfter && ((t.guard || 0) <= 2 || ratio > 2.3) ? 1.8 : 0.12) : 1);
+            score *= ai.aggression * (0.4 + Math.min(2.2, ratio)) * (t.isHeart ? (killing && t.home === prey.s ? 12 : ratio > 1.3 && game.time > ai.heartAfter && (t.guard || 0) <= 2 ? 1.8 : 0.12) : 1);
             if (strength < 0.55) score *= 0.4;
           }
           if (slot.target === t) score *= 1.35;

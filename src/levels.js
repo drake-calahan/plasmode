@@ -184,9 +184,9 @@ export const LEVELS = [
   },
   {
     id: 'dedale', tint: [0.7, 0.8, 1.1], name: 'Le dédale', sub: 'Des couloirs, des lampes, et quelque chose qui court dedans.',
-    brief: 'La roche impose ses chemins et les lampes battent comme des paupières.\nCarmin connaît déjà le dédale. Apprends-le plus vite qu\'elle.',
+    brief: 'La roche impose ses chemins. Trois passages seulement mènent en face, et chacun a sa lampe.\nCarmin connaît déjà le dédale. Apprends-le plus vite qu\'elle.',
     unlock: ['attract', 'repel', 'surge', 'toxin', 'bud'],
-    hints: [{ at: 3, text: 'Les lampes s\'allument et s\'éteignent en rythme. Passe dans le noir.' }],
+    hints: [{ at: 3, text: 'Trois passages vers l\'autre moitié, tous gardés par une lampe. Passe dans le noir.' }],
     goalText: 'Dévore le cœur de Carmin.',
     walls(ctx) {
       dish(ctx, 22, 120);
@@ -204,14 +204,13 @@ export const LEVELS = [
     lights: [
       { x: 860, y: 60, angle: 1.5708, half: 0.5, range: 230, power: 1.4, update: blink(3, 6, 0, 1.4) },
       { x: 860, y: 660, angle: -1.5708, half: 0.5, range: 230, power: 1.4, update: blink(3, 6, 4.5, 1.4) },
-      { x: 560, y: 360, angle: 0, half: 0.18, range: 320, power: 1.3, update: sweep(-1.2, 1.2, 11) },
-      { x: 1180, y: 360, angle: 3.1416, half: 0.18, range: 320, power: 1.3, update: sweep(3.1416 - 1.2, 3.1416 + 1.2, 11, 0.5) },
+      { x: 860, y: 360, angle: 0, half: 0.2, range: 170, power: 1.4, update: spin(0.55, 0.8) },
     ],
     rivals: { 2: rival('carmin', { aggression: 0.8, power: 0.6, delay: 5, tempo: 1.3 }, { capBase: 34000 }) },
   },
   {
     id: 'etau', tint: [0.9, 1.2, 0.85], name: 'L\'étau', sub: 'Au milieu. Entre deux faims.',
-    events: { antibiotic: 40 },
+    events: { antibiotic: 40 }, shield: 100,
     brief: 'Tu germes au centre. Lichen à gauche, Azur à droite, déjà étendus, et pas un mur pour te couvrir.\nTiens quatre minutes et elles s\'épuiseront l\'une sur l\'autre. Ou choisis qui meurt en premier.',
     unlock: ['attract', 'repel', 'surge', 'toxin', 'bud'],
     hints: [{ at: 3, text: 'Tu ne tiendras pas deux fronts longtemps. Frappe d\'un côté, tiens de l\'autre.' }],
@@ -230,7 +229,7 @@ export const LEVELS = [
   },
   {
     id: 'finale', tint: [1.4, 0.75, 0.7], name: 'Culture finale', sub: 'Une seule souche sortira de cette boîte.',
-    events: { sugar: 50, sugarMax: 4, antibiotic: 45 },
+    events: { sugar: 50, sugarMax: 4, antibiotic: 45 }, shield: 110,
     brief: 'Trois colonies déjà installées. Une lampe. Du sel. Et toi, avec tout ce que tu es devenu.',
     unlock: ['attract', 'repel', 'surge', 'toxin', 'bud'],
     hints: [{ at: 3, text: 'Tout ce que tu as appris. Tout ce que tu as muté.' }],
