@@ -225,8 +225,8 @@ export const LEVELS = [
     },
     hearts: [{ x: 860, y: 360, s: 0, v: 18000 }, { x: 190, y: 360, s: 3 }, { x: 1530, y: 360, s: 1 }],
     nodes: [{ x: 720, y: 220 }, { x: 720, y: 500 }, { x: 1000, y: 220 }, { x: 1000, y: 500 }, { x: 560, y: 360, v: 22000, r: 20 }, { x: 1160, y: 360, v: 22000, r: 20 },
-      { x: 380, y: 170, o: 3 }, { x: 380, y: 550, o: 3 }, { x: 1340, y: 170, o: 1 }, { x: 1340, y: 550, o: 1 }, { x: 860, y: 190 }, { x: 860, y: 530 }, { x: 400, y: 360, o: 3 }, { x: 1320, y: 360, o: 1 }],
-    rivals: { 3: rival('lichen', { aggression: 0.7, power: 0.55, delay: 5, heartAfter: 100 }), 1: rival('azur', { aggression: 0.8, power: 0.58, delay: 4, heartAfter: 100 }, { fertility: 0.11 }) },
+      { x: 380, y: 170, o: 3 }, { x: 380, y: 550, o: 3 }, { x: 1340, y: 170, o: 1 }, { x: 1340, y: 550, o: 1 }, { x: 860, y: 190 }, { x: 860, y: 530 }, { x: 400, y: 360 }, { x: 1320, y: 360 }],
+    rivals: { 3: rival('lichen', { aggression: 0.7, power: 0.55, delay: 7, heartAfter: 110 }), 1: rival('azur', { aggression: 0.8, power: 0.58, delay: 6, heartAfter: 110 }, { fertility: 0.105 }) },
   },
   {
     id: 'finale', tint: [1.4, 0.75, 0.7], name: 'Culture finale', sub: 'Une seule souche sortira de cette boîte.',

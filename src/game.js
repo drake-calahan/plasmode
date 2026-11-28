@@ -69,7 +69,7 @@ export class Game {
         tr.fertility *= [0.78, 1, 1.2][k]; tr.attack *= [0.9, 1, 1.1][k]; tr.capBase *= [0.85, 1, 1.12][k];
         // les rivales mutent elles aussi, boîte après boîte
         const tier = this.tier || 0;
-        tr.attack *= 1 + 0.05 * tier; tr.tough *= 1 + 0.05 * tier; tr.fertility *= 1 + 0.06 * tier; tr.capBase *= 1 + 0.05 * tier;
+        tr.attack *= 1 + 0.03 * tier; tr.tough *= 1 + 0.03 * tier; tr.fertility *= 1 + 0.035 * tier; tr.capBase *= 1 + 0.03 * tier;
       }
       this.species.push({ s, active: !!heart, alive: !!heart, traits: tr, count: 0, cap: 0, doom: 0,
         ai: (s > 0 || level.demo) && heart ? makeAI({ ...(rv || {}), ...(s > 0 && !level.demo ? { delay: ((rv && rv.delay) ?? 6) + [5, 0, -2][this.difficulty ?? 1], heartAfter: ((rv && rv.heartAfter) ?? 75) + [45, 0, -30][this.difficulty ?? 1], ...((this.difficulty ?? 1) === 2 ? { push: { every: 42, dur: 11 } } : {}) } : {}) }) : null, will: [], boost: 1, surge: 0, peak: 0 });
@@ -295,7 +295,7 @@ export class Game {
       const need = n.isHeart ? 90 : 45;
       // début de boîte : les cœurs sont encore enkystés, rien ne peut les prendre ni les étouffer
       const shielded = n.isHeart && n.home >= 0 && this.time < (this.level.shield ?? 70);
-      if (shielded) n.siege = 0;
+      if (shielded) { n.siege = 0; n.choked = false; }
       const contender = (!shielded && dom >= 0 && dom !== n.owner && best > need && best > tot * 0.6) ? dom : -1;
       // un cœur entouré de ses nœuds reliés résiste : il faut d'abord trancher le corps
       const guard = n.isHeart && n.owner >= 0 ? this.nodes.reduce((a, m) => a + (m.owner === n.owner && !m.isHeart && m.connected && m.reserve > 0 ? 1 : 0), 0) : 0;
@@ -646,7 +646,7 @@ export function makeAI(cfg) {
             if (pushing) score *= 3;
             const foe = game.species[t.owner];
             const ratio = sp.count / Math.max(2000, foe.count);
-            score *= ai.aggression * (0.4 + Math.min(2.2, ratio)) * (t.isHeart ? (ratio > 1.3 && game.time > ai.heartAfter && (t.guard || 0) <= 2 ? 1.8 : 0.12) : 1);
+            score *= ai.aggression * (0.4 + Math.min(2.2, ratio)) * (t.isHeart ? (ratio > 1.3 && game.time > ai.heartAfter && ((t.guard || 0) <= 2 || ratio > 2.3) ? 1.8 : 0.12) : 1);
             if (strength < 0.55) score *= 0.4;
           }
           if (slot.target === t) score *= 1.35;
