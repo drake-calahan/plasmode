@@ -26,8 +26,8 @@ uniform vec4 uPulse;     // intensité des pulsations par espèce
 uniform float uFlash;
 uniform vec4 uCall;      // appel du joueur : x, y, rayon, force signée
 uniform vec3 uTint;      // teinte de la gélose, propre à chaque boîte
-uniform vec4 uMan;        // le laborantin : x, y, angle, présence (0/1)
-uniform float uManWalk;   // phase de marche
+uniform vec4 uMan[2];     // les hommes : x, y, angle, présence (0/1)
+uniform vec2 uManWalk;    // phase de marche de chacun
 uniform vec2 uFront;      // front de vapeur : abscisse, intensité
 uniform vec3 uEye[6];     // yeux du joueur : x, y, portée
 uniform int uEyeN;
@@ -229,10 +229,10 @@ void main(){
   }
 
   // --- le laborantin, vu de haut : ombre portée, épaules en blouse, tête, bras tendu vers le pulvérisateur ---
-  if(uMan.w > 0.5){
-    vec2 mp = w - uMan.xy; float ca = cos(-uMan.z), sa = sin(-uMan.z);
+  for(int mi=0; mi<2; mi++){ if(uMan[mi].w < 0.5) continue;
+    vec2 mp = w - uMan[mi].xy; float ca = cos(-uMan[mi].z), sa = sin(-uMan[mi].z);
     vec2 lp = vec2(ca*mp.x - sa*mp.y, sa*mp.x + ca*mp.y);   // repère du corps : x vers l'avant
-    float sway = sin(uManWalk*5.6)*4.0;
+    float sway = sin(uManWalk[mi]*5.6)*4.0;
     float mShadow = smoothstep(120.0, 30.0, length((mp - vec2(16.0, 22.0))*vec2(1.0, 0.9)));
     col *= 1.0 - 0.6*mShadow;
     float sh = length((lp - vec2(sway*0.5, 0.0))/vec2(36.0, 68.0));
@@ -244,7 +244,7 @@ void main(){
     vec2 pb = lp - b0, bb = b1 - b0; float h2 = clamp(dot(pb,bb)/dot(bb,bb), 0.0, 1.0);
     float arm2 = smoothstep(14.0, 10.0, length(pb - bb*h2));
     float coatM = max(torso, max(arm, arm2));
-    vec3 coat = vec3(0.50,0.56,0.62)*(0.75 + 0.25*smoothstep(1.0, 0.2, sh)) + vec3(0.10,0.12,0.14)*fbm(lp*0.08);
+    vec3 coat = (mi == 0 ? vec3(0.50,0.56,0.62) : vec3(0.40,0.50,0.46))*(0.75 + 0.25*smoothstep(1.0, 0.2, sh)) + vec3(0.10,0.12,0.14)*fbm(lp*0.08);
     col = mix(col, coat, coatM);
     float head = smoothstep(27.0, 24.0, length(lp - vec2(6.0, 0.0)));
     col = mix(col, vec3(0.085,0.07,0.06) + vec3(0.10,0.09,0.08)*smoothstep(20.0, 0.0, length(lp - vec2(0.0, -6.0))), head);
@@ -528,7 +528,7 @@ export class Renderer {
     this.eyes = new Float32Array(18); this.eyeN = 0;
     this.front = [0, 0];
     this.floor = 0;
-    this.man = new Float32Array(4); this.manWalk = 0;
+    this.man = new Float32Array(8); this.manWalk = [0, 0];
     this.deep = new Float32Array(12); this.mid = new Float32Array(12); this.hot = new Float32Array(12);
   }
 
@@ -634,7 +634,7 @@ export class Renderer {
     gl.uniform2f(pr.u.uFront, this.front[0], this.front[1]);
     gl.uniform1f(pr.u.uFloor, this.floor);
     gl.uniform4fv(pr.u.uMan, this.man);
-    gl.uniform1f(pr.u.uManWalk, this.manWalk);
+    gl.uniform2f(pr.u.uManWalk, this.manWalk[0], this.manWalk[1]);
     bindTex(gl, 6, sim.zone, pr.u.uZone);
     gl.uniform3fv(pr.u.uEye, this.eyes);
     gl.uniform1i(pr.u.uEyeN, this.eyeN);

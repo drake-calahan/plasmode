@@ -169,11 +169,14 @@ game.on((type, d) => {
     if (!demo) { audio.play('warn'); const [sx, sy] = ren.worldToScreen(d.x, d.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k, 'Antibiotique', '#ff6a7a'); if (!hintShown.has('anti')) { hintShown.add('anti'); ui.hint('Antibiotique : le cercle rouge va tout dissoudre. Clic droit pour retirer ta matière.', 6000); } }
   }
   else if (type === 'man') {
-    if (!demo) { audio.play('dead'); shake = Math.max(shake, 10); ui.banner('Il est entré', '#dfe8f0'); ui.hint('Le laborantin. Il marche vers ce que tu as de plus dense, et il arrose. Étale-toi devant lui, regroupe-toi dans son dos.', 9000); }
+    if (!demo) { audio.play('dead'); shake = Math.max(shake, 10); ui.banner(d.first ? 'Il est entré' : (d.name || 'Un autre') + ' est là', '#dfe8f0'); if (d.first) ui.hint('Le laborantin. Il va de nœud en nœud et les javellise : un nœud arrosé redevient libre, et stérile un moment. Reprends derrière lui, plus vite qu’il ne nettoie.', 10000); }
   } else if (type === 'step') {
     if (!demo) { audio.play('step'); shake = Math.max(shake, 1.6); }
   } else if (type === 'spray') {
     if (!demo) audio.play('spraying');
+  } else if (type === 'cleaned') {
+    waves.push({ x: d.node.x, y: d.node.y, r: 110, c: [0.6, 0.95, 0.9], age: 0, dur: 0.9 });
+    if (!demo) { audio.play('lost'); const [sx, sy] = ren.worldToScreen(d.node.x, d.node.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k - 40, 'Javellisé', '#9ff0e0'); }
   } else if (type === 'manFlee') {
     if (!demo) { audio.play('eliminated'); ui.banner('Il s’enfuit', game.pal(0).css); asideQueue.unshift({ at: 0, text: 'Il y en a partout. Il y en a partout.' }); asideGap = 1; }
   } else if (type === 'manGone') {
@@ -481,12 +484,14 @@ function render(rdt = 1 / 60) {
   { const kk = innerWidth / canvas.width; ui.labels((mode === 'play' || mode === 'ending' || mode === 'pause') && level ? level.labels || null : null, (x, y) => { const p = ren.worldToScreen(x, y); return [p[0] * kk, p[1] * kk]; }); }
   ren.eyeN = game.P.eyeN; ren.eyes.set(game.P.eyes);
   ren.front[0] = game.P.front[0]; ren.front[1] = game.P.front[1];
-  if (game.man) { ren.man[0] = game.man.x; ren.man[1] = game.man.y; ren.man[2] = game.man.angle; ren.man[3] = 1; ren.manWalk = game.man.walk; } else ren.man[3] = 0;
+  for (let mi = 0; mi < 2; mi++) { const mm = game.men[mi]; if (mm) { ren.man[mi * 4] = mm.x; ren.man[mi * 4 + 1] = mm.y; ren.man[mi * 4 + 2] = mm.angle; ren.man[mi * 4 + 3] = 1; ren.manWalk[mi] = mm.walk; } else ren.man[mi * 4 + 3] = 0; }
   ren.clearSprites();
   const demo = level && level.demo;
   for (const n of game.nodes) {
     const col = n.owner >= 0 ? game.pal(n.owner).mid : n.exit ? [0.75, 0.9, 1.0] : [0.30, 0.52, 0.28];
     if (n.exit) { ren.sprite(n.x, n.y, n.r * 3.4, 1, 0.8, 0.92, 1.0, 0, n.phase, 1, 0, 1); }
+    if (n.sterile > 0) ren.sprite(n.x, n.y, n.r * 2.6, 3, 0.55, 0.95, 0.9, 0.55 + 0.25 * Math.sin(time * 6 + n.phase));
+    if (n.clean > 0.05 && n.owner === 0) ren.sprite(n.x, n.y, n.r * 3.0, 0, 0.6, 0.95, 0.9, n.clean, n.phase, 1, 1, 1);
     if ((n.kyste || n.exit) && !n.isHeart) { ren.sprite(n.x, n.y, n.r * 2.9, 2, 1.0, 0.9, 0.6, 0, 1, 0.55); if (n.hold > 0.2) ren.sprite(n.x, n.y, n.r * 3.3, 0, 1.0, 0.92, 0.6, Math.min(1, n.hold / ((level.front && level.front.settle) || 18)), n.phase, 1, 1, 1); }
     const cc = n.capBy >= 0 ? game.pal(n.capBy).mid : col;
     const k = n.prog > 0 ? 0.5 : 0;

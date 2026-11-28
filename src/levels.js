@@ -450,7 +450,7 @@ export const LEVELS = [
 
   // ===================== ACTE IV : LE LABORATOIRE =====================
   {
-    id: 'siphon', tier: 4, act: 3, world: 2, floor: true, tint: [0.9, 1.0, 1.1], name: 'Le siphon', sub: 'La boîte n’était qu’un point sur la paillasse.', par: 420,
+    id: 'siphon', tier: 2, act: 3, world: 2, floor: true, tint: [0.9, 1.0, 1.1], name: 'Le siphon', sub: 'La boîte n’était qu’un point sur la paillasse.', par: 420,
     day: 'Nuit 17', note: 'Rentré tard. J’ai rincé le bac à grande eau, au-dessus de l’évier. Je n’aurais pas dû.',
     zones: labZones, labels: labLabels(['humide', 'froide', 'couloir']),
     brief: 'Tu remontes par le siphon. Le monde a changé de taille : la boîte, le bac, tout ce que tu as traversé tient dans un coin de paillasse.\nIci, les distances se comptent en pas d’homme. Ctrl + molette pour t’approcher ; la vue glisse quand la souris touche un bord.\nLe froid t’engourdit mais t’épargne la faim. Dans la chambre froide, une vieille moisissure tient les rayonnages.',
@@ -466,20 +466,20 @@ export const LEVELS = [
     nodes: [{ x: 560, y: 300 }, { x: 800, y: 210 }, { x: 250, y: 470 }, { x: 590, y: 670, v: 22000, r: 20 }, { x: 800, y: 420 },
       { x: 1050, y: 180 }, { x: 1050, y: 480, v: 22000, r: 20 }, { x: 1060, y: 900 }, { x: 1040, y: 1180 },
       { x: 340, y: 830, o: 1 }, { x: 340, y: 1340, o: 1 }, { x: 640, y: 820 }, { x: 800, y: 1010, o: 1 }, { x: 640, y: 1340 }],
-    rivals: { 1: rival('leviathan', { aggression: 0.35, power: 0.5, delay: 20, tempo: 2.6, prongs: 1, heartAfter: 300, organs: { epine: 2 } }, { capBase: 40000, sat: 1.8, speed: 44 }) },
+    rivals: { 1: rival('leviathan', { aggression: 0.3, power: 0.48, delay: 20, tempo: 2.6, prongs: 1, heartAfter: 300, toxin: 0, organs: { epine: 1 } }, { capBase: 26000, sat: 1.5, speed: 44, tough: 1.25, fertility: 0.06 }) },
     names: { 1: 'Moisissure' },
   },
   {
     id: 'reserve', tier: 4, act: 3, world: 2, floor: true, tint: [1.0, 1.0, 1.0], name: 'La réserve', sub: 'Du glucose. Des kilos de glucose.', par: 400,
-    asides: [{ at: 30, text: 'Du jaune sous l’évier. Du jaune dans le couloir.' }, { when: g => g.man && g.man.spray > 0, text: 'Javel. Partout où ça brille.' }, { when: g => g.goalT > 15, text: 'Elle mange le glucose. Elle mange tout le glucose.' }],
+    asides: [{ at: 30, text: 'Du jaune sous l’évier. Du jaune dans le couloir.' }, { when: g => g.man && g.man.spray > 0, text: 'Javel. Partout où ça brille.' }, { when: g => g.nodes.some(n => n.sterile > 0), text: 'Un flocon de propre. Puis un autre. Je peux le faire.' }, { when: g => g.goalT > 15, text: 'Elle mange le glucose. Elle mange tout le glucose.' }],
     day: 'Jour 18', note: 'Le siphon est jaune. La paillasse aussi. J’ai pris le pulvérisateur de javel. Ce n’est qu’une moisissure. Ce n’est qu’une moisissure.',
     zones: labZones, labels: labLabels(['humide', 'froide', 'couloir', 'culture', 'machines', 'reserve', 'bureau']),
-    man: { at: 38, door: [3330, 1020], speed: 46, spray: 2.8, cd: 2.6 },
-    brief: 'Tu tiens la salle humide. À l’autre bout du laboratoire, la réserve : trois rayonnages de sucre, de quoi grandir sans fin.\nLe jour se lève, et quelqu’un vient. Il est immense. Il marche vers ce que tu as de plus dense et il arrose.\nNe lui offre jamais une masse. Passe par le chaud pour aller vite, par le froid pour durer.',
+    man: { at: 22, door: [3330, 1020], speed: 62, spray: 2.8, cd: 1.6 },
+    brief: 'Tu tiens la salle humide. À l’autre bout du laboratoire, la réserve : trois rayonnages de sucre, de quoi grandir sans fin.\nLe jour se lève, et quelqu’un vient. Il est immense. Il va de nœud en nœud et il javellise : ce qu’il arrose redevient libre, et stérile un moment.\nTu ne peux pas le tuer. Tu peux pousser plus vite qu’il ne nettoie. Passe par le chaud pour aller vite, par le froid pour durer.',
     unlock: ALL3,
     hints: [
       { at: 3, text: 'La réserve est tout à droite, en haut. Trace des routes longues, pose des Ganglions.' },
-      { at: 60, text: 'Il vise le plus dense. Reste mince quand il approche. Ce qu’il arrose, abandonne-le.' },
+      { at: 50, text: 'Il nettoie un nœud à la fois. Reprends derrière lui, et occupe-le loin de la réserve.' },
       { at: 120, text: 'La salle des machines est chaude : ta matière y court, mais y meurt de faim plus vite.' },
     ],
     goalText: 'Tiens les trois rayonnages de sucre de la réserve pendant 45 secondes.',
@@ -496,11 +496,11 @@ export const LEVELS = [
       { x: 2500, y: 800 }, { x: 2890, y: 780 }, { x: 2560, y: 1150 }, { x: 3200, y: 1250 }],
   },
   {
-    id: 'labo', tier: 6, act: 3, world: 2, floor: true, tint: [1.1, 0.95, 0.9], name: 'Croissance absolue', sub: 'Il n’y a plus de boîte. Il n’y a que toi, et ce qui n’est pas encore toi.', par: 600,
+    id: 'labo', tier: 4, act: 3, world: 2, floor: true, tint: [1.1, 0.95, 0.9], name: 'Croissance absolue', sub: 'Il n’y a plus de boîte. Il n’y a que toi, et ce qui n’est pas encore toi.', par: 600,
     asides: [{ at: 20, text: 'Si quelqu’un lit ceci : n’ouvrez pas.' }, { when: g => g.species[0].count > 200000, text: 'Elle est dans les murs.' }, { when: g => g.species[0].count > 380000, text: 'Je ne peux pas. Je ne peux plus.' }],
     day: 'Jour 18, plus tard', note: 'J’ai appelé Mercier. Il ne rit plus. Elle est dans la réserve, elle mange le glucose. Je ferme tout et je vide les flacons. Si quelqu’un lit ceci : n’ouvrez pas.',
     zones: labZones, labels: labLabels(['humide', 'froide', 'couloir', 'culture', 'machines', 'reserve', 'bureau']),
-    man: { at: 25, door: [3330, 1020], speed: 52, spray: 3.2, cd: 2.0, fleeAt: 420000 },
+    men: [{ at: 20, door: [3330, 1020], speed: 66, spray: 3.0, cd: 1.4, fleeAt: 420000 }, { at: 170, door: [3330, 1020], speed: 72, spray: 2.6, cd: 1.2, fleeAt: 420000, name: 'Mercier' }],
     events: { sugar: 70, sugarMax: 4, phage: { at: 150, every: 110, n: 2600, target: 'player', max: 3 }, amoeba: { at: 90, every: 120, max: 2 } }, phage: { s: 3 },
     palette: { 1: { name: 'moisi', deep: [0.06, 0.12, 0.12], mid: [0.55, 0.78, 0.72], hot: [0.90, 1.00, 0.96], css: '#9fd8c8' }, 2: { name: 'biofilm', deep: [0.16, 0.02, 0.10], mid: [0.95, 0.35, 0.55], hot: [1.00, 0.85, 0.90], css: '#f06a92' } },
     names: { 1: 'Moisissure', 2: 'Biofilm' },
@@ -508,7 +508,8 @@ export const LEVELS = [
     unlock: ALL3, organsAI: true, shield: 120, noRivalWin: true,
     hints: [
       { at: 3, text: 'Grandis. Chaque pièce prise est une pièce qui te nourrit.' },
-      { at: 100, text: 'Les rivales te ralentissent, mais c’est lui qui te coupe. Ne lui laisse jamais une masse à arroser.' },
+      { at: 100, text: 'Il nettoie un nœud à la fois. Sois partout à la fois.' },
+      { at: 175, text: 'Ils sont deux, maintenant.' },
     ],
     goalText: 'Croissance absolue : dépasse 420 000 de matière, puis passe la porte.',
     winText: 'La porte bat doucement. Derrière, un couloir. Derrière le couloir, tout le reste.',
@@ -525,7 +526,7 @@ export const LEVELS = [
       { x: 2420, y: 320 }, { x: 2660, y: 300, v: 32000, r: 23 }, { x: 2950, y: 300, v: 32000, r: 23 }, { x: 3230, y: 380, v: 32000, r: 23 }, { x: 2660, y: 90 },
       { x: 2500, y: 800 }, { x: 2890, y: 780 }, { x: 2560, y: 1150 }, { x: 3200, y: 1250 }],
     rivals: {
-      1: rival('leviathan', { aggression: 0.4, power: 0.5, delay: 12, tempo: 2.4, prongs: 1, heartAfter: 400, organs: { epine: 3 } }, { capBase: 40000, sat: 1.8, speed: 44 }),
+      1: rival('leviathan', { aggression: 0.4, power: 0.5, delay: 12, tempo: 2.4, prongs: 1, heartAfter: 400, organs: { epine: 2 } }, { capBase: 32000, sat: 1.6, speed: 44, tough: 1.4, fertility: 0.065 }),
       2: rival('carmin', { aggression: 0.75, power: 0.56, delay: 8, tempo: 1.4, heartAfter: 400, organs: { sporange: 2 } }, { capBase: 30000, fertility: 0.1 }),
     },
   },

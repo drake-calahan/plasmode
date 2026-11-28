@@ -119,13 +119,14 @@ export class Game {
     this.amoebas = (level.amoebas || []).map(a => ({ x: a.x, y: a.y, vx: 0, vy: 0, r: a.r || 34, indig: 0, phase: Math.random() * 6.28, t: 0 }));
     this.P.dark = !!level.dark;
     // le laborantin : il entre à level.man.at secondes par level.man.door, et traque ce que le joueur a de plus dense
-    this.man = null; this.manCfg = level.man || null; this.manGone = false;
+    this.men = []; this.menCfg = (level.men || (level.man ? [level.man] : [])).map(c => ({ ...c, came: false })); this.manGone = false; this.man = null;
     this.flowDirty = [false, false, false, false]; this.memoT = 0;
     for (const n of this.nodes) { n.organ = null; n.growing = 0; n.cdS = 6; n.memo = null; }
     this.cd = { surge: 0, toxin: 0, bud: 0 };
     this.buds = [];
     this.goalT = 0;
     this.band = 1;
+    this.fled = false;
     this.warnings = [];
     this.history = []; this.histStep = 1; this.histNext = 1;   // instantanés de densité pour l'accéléré de fin de boîte
     const ev0 = level.events || {};
@@ -369,11 +370,12 @@ export class Game {
       // début de boîte : les cœurs sont encore enkystés, rien ne peut les prendre ni les étouffer
       const shielded = n.isHeart && n.home >= 0 && this.time < (this.level.shield ?? 70);
       if (shielded) { n.siege = 0; n.choked = false; }
-      const contender = (!shielded && dom >= 0 && dom !== n.owner && best > need && best > tot * 0.6) ? dom : -1;
+      const contender = (!shielded && !(n.sterile > 0) && dom >= 0 && dom !== n.owner && best > need && best > tot * 0.6) ? dom : -1;
       // un cœur entouré de ses nœuds reliés résiste : il faut d'abord trancher le corps
       const guard = n.isHeart && n.owner >= 0 ? this.nodes.reduce((a, m) => a + (m.owner === n.owner && !m.isHeart && m.connected && m.reserve > 0 ? 1 : 0), 0) : 0;
       n.guard = guard;
-      const capTime = n.isHeart ? Math.min(34, 10 + 3 * guard) : (n.organ === 'epine' && n.growing <= 0 ? 5.2 : 2.6);
+      const big = (this.level.world || 1) > 1 ? 1.8 : 1;
+      const capTime = n.isHeart ? Math.min(34, 10 + 3 * guard) : (n.organ === 'epine' && n.growing <= 0 ? 5.2 : 2.6) * big;
       if (contender >= 0) {
         if (n.capBy === contender) {
           n.prog += dt / capTime;
@@ -388,7 +390,7 @@ export class Game {
       }
       // réserve
       if (n.owner >= 0) {
-        if (n.connected) { n.reserve = Math.min(1, n.reserve + dt / 3); n.mature = Math.min(1, (n.mature ?? 1) + dt / 28); }
+        if (n.connected) { n.reserve = Math.min(1, n.reserve + dt / 3); n.mature = Math.min(1, (n.mature ?? 1) + dt / ((this.level.world || 1) > 1 ? 50 : 28)); }
         else n.reserve = Math.max(0, n.reserve - dt / 15);
       }
     }
@@ -520,18 +522,17 @@ export class Game {
       P.lights[b] = l.x; P.lights[b + 1] = l.y; P.lights[b + 2] = l.angle; P.lights[b + 3] = l.half;
       P.lightsB[b] = l.range; P.lightsB[b + 1] = l.power; P.lightsB[b + 2] = 0; ln++;
     }
-    // le pulvérisateur du laborantin : un cône de javel, traité comme une lumière mortelle
-    const mn = this.man;
-    if (mn && mn.spray > 0 && ln < MAX_LIGHT) {
+    // les pulvérisateurs : un cône de javel par homme, traité comme une lumière mortelle
+    for (const mn of this.men) if (mn.spray > 0 && ln < MAX_LIGHT) {
       const b = ln * 4, k = Math.min(1, mn.spray / 0.4) * Math.min(1, (mn.sprayMax - mn.spray) / 0.3 + 0.2);
-      P.lights[b] = mn.x + Math.cos(mn.angle) * 70; P.lights[b + 1] = mn.y + Math.sin(mn.angle) * 70; P.lights[b + 2] = mn.angle; P.lights[b + 3] = 0.30;
-      P.lightsB[b] = 360; P.lightsB[b + 1] = 2.5 * k; P.lightsB[b + 2] = 1; ln++;
+      P.lights[b] = mn.x + Math.cos(mn.angle) * 70; P.lights[b + 1] = mn.y + Math.sin(mn.angle) * 70; P.lights[b + 2] = mn.angle; P.lights[b + 3] = mn.cfg.half ?? 0.36;
+      P.lightsB[b] = mn.cfg.range ?? 470; P.lightsB[b + 1] = (mn.cfg.power ?? 3.2) * k; P.lightsB[b + 2] = 1; ln++;
     }
     P.lightN = ln;
 
     this.updateOrgans(dt);
     this.updateAmoebas(dt);
-    this.updateMan(dt);
+    this.updateMen(dt);
     if (this.level.onStep && this.state === 'playing') this.level.onStep(this);
     // front de vapeur (boîte finale) : il part après un délai et avance à vitesse constante
     const fr = this.level.front;
@@ -569,7 +570,7 @@ export class Game {
       const b = tn * 4; P.toxins[b] = n.x; P.toxins[b + 1] = n.y; P.toxins[b + 2] = 100; P.toxins[b + 3] = 1.15 * (this.species[n.owner].traits.epinePow ?? 1); P.toxinsB[b] = n.owner; tn++;
     }
     // il écrase ce sur quoi il marche
-    if (this.man && tn < MAX_TOX) { const b = tn * 4; P.toxins[b] = this.man.x; P.toxins[b + 1] = this.man.y; P.toxins[b + 2] = 64; P.toxins[b + 3] = 3.2; P.toxinsB[b] = 9; tn++; }
+    for (const mn of this.men) if (tn < MAX_TOX) { const b = tn * 4; P.toxins[b] = mn.x; P.toxins[b + 1] = mn.y; P.toxins[b + 2] = 64; P.toxins[b + 3] = 3.2; P.toxinsB[b] = 9; tn++; }
     for (const a of this.amoebas) if (tn < MAX_TOX) {
       const b = tn * 4; P.toxins[b] = a.x; P.toxins[b + 1] = a.y; P.toxins[b + 2] = a.r + 12; P.toxins[b + 3] = 2.6 * Math.min(1, a.t / 1.5); P.toxinsB[b] = 9; tn++;
     }
@@ -774,65 +775,89 @@ export class Game {
     }
     return dist;
   }
-  updateMan(dt) {
-    const cfg = this.manCfg;
-    if (!cfg || this.manGone || this.state !== 'playing') return;
-    if (!this.man) {
-      if (this.time < (cfg.at ?? 30)) return;
-      this._manGrid = null;
-      this.man = { x: cfg.door[0], y: cfg.door[1], angle: Math.PI, think: 0, spray: 0, sprayMax: 2.8, cd: 3, field: null, tx: 0, ty: 0, step: 0, flee: false, walk: 0 };
-      this.emit('man', { x: this.man.x, y: this.man.y });
+  updateMen(dt) {
+    if (this.state !== 'playing') return;
+    // nœuds javellisés : stériles un moment, personne ne peut les reprendre
+    for (const n of this.nodes) if (n.sterile > 0) n.sterile -= dt;
+    if (!this.menCfg.length || this.manGone) return;
+    for (const cfg of this.menCfg) if (!cfg.came && this.time >= (cfg.at ?? 30)) {
+      cfg.came = true; this._manGrid = null;
+      this.men.push({ cfg, x: cfg.door[0], y: cfg.door[1] + (this.men.length ? 60 : 0), angle: Math.PI, think: this.men.length * 1.1, spray: 0, sprayMax: 2.8, cd: 2, field: null, tx: 0, ty: 0, step: 0, flee: false, walk: 0, name: cfg.name || 'Le laborantin' });
+      this.emit('man', { x: cfg.door[0], y: cfg.door[1], name: cfg.name || null, first: this.men.length === 1 });
     }
-    const m = this.man, D = this.sim.density;
-    // il fuit quand la matière du joueur dépasse un seuil
-    if (!m.flee && cfg.fleeAt && this.species[0].count >= cfg.fleeAt) { m.flee = true; m.think = 0; m.spray = 0; this.emit('manFlee', {}); }
-    m.think -= dt;
-    if (m.think <= 0) {
-      m.think = 2.2;
-      if (m.flee) { m.tx = cfg.door[0]; m.ty = cfg.door[1]; }
-      else {
-        // la cible : le bloc de matière du joueur le plus dense, pondéré par la proximité
-        let best = -1, bx = m.x, by = m.y;
-        for (let j = 3; j < LOW_H - 3; j += 4) for (let i = 3; i < LOW_W - 3; i += 4) {
-          let d = 0; for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) d += D[((j + dj) * LOW_W + i + di) * 4];
-          if (d < 60) continue;
-          const x = (i + 0.5) * CELL, y = (j + 0.5) * CELL;
-          const sc = Math.min(d, 1500) / (1 + Math.hypot(x - m.x, y - m.y) / 700);
-          if (sc > best) { best = sc; bx = x; by = y; }
+    this.man = this.men[0] || null;
+    const D = this.sim.density, me = this.species[0];
+    for (let mi = this.men.length - 1; mi >= 0; mi--) {
+      const m = this.men[mi], cfg = m.cfg;
+      if (!m.flee && cfg.fleeAt && me.count >= cfg.fleeAt) { m.flee = true; m.think = 0; m.spray = 0; if (!this.fled) { this.fled = true; this.emit('manFlee', {}); } }
+      m.think -= dt;
+      if (m.think <= 0) {
+        m.think = 2.0;
+        if (m.flee) { m.tx = cfg.door[0]; m.ty = cfg.door[1]; m.has = false; }
+        else {
+          // la cible : d'abord les nœuds du joueur (les plus riches, les plus proches), sinon sa plus grosse masse
+          let best = -1, bx = m.x, by = m.y, node = null;
+          for (const n of this.nodes) {
+            if (n.owner !== 0 || n.isHeart) continue;
+            if (this.men.some(o => o !== m && o.node === n)) continue;   // chacun son nœud
+            const sc = (n.v / 16000) * (n.rack ? 2.5 : 1) * 900 / (1 + Math.hypot(n.x - m.x, n.y - m.y) / 500);
+            if (sc > best) { best = sc; bx = n.x; by = n.y; node = n; }
+          }
+          for (let j = 3; j < LOW_H - 3; j += 4) for (let i = 3; i < LOW_W - 3; i += 4) {
+            let d = 0; for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) d += D[((j + dj) * LOW_W + i + di) * 4];
+            if (d < 200) continue;
+            const x = (i + 0.5) * CELL, y = (j + 0.5) * CELL;
+            const sc = Math.min(d, 2500) / (1 + Math.hypot(x - m.x, y - m.y) / 500);
+            if (sc > best) { best = sc; bx = x; by = y; node = null; }
+          }
+          m.tx = bx; m.ty = by; m.has = best > 0; m.node = node;
         }
-        m.tx = bx; m.ty = by; m.has = best > 0;
+        m.field = this.manField(m.tx, m.ty);
       }
-      m.field = this.manField(m.tx, m.ty);
-    }
-    const dT = Math.hypot(m.tx - m.x, m.ty - m.y);
-    // pulvérisation : à portée de sa cible, il s'arrête, vise et arrose
-    if (m.spray > 0) {
-      m.spray -= dt;
-      const want = Math.atan2(m.ty - m.y, m.tx - m.x); let da = ((want - m.angle + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-      m.angle += Math.max(-dt * 0.9, Math.min(dt * 0.9, da));
-      if (m.spray <= 0) m.cd = cfg.cd ?? 2.4;
-      return;
-    }
-    m.cd -= dt;
-    if (!m.flee && m.has && dT < 330 && m.cd <= 0) { m.spray = m.sprayMax = cfg.spray ?? 2.8; this.emit('spray', {}); return; }
-    // marche : il descend le champ de distance vers sa cible
-    if (m.field && (dT > 150 || m.flee)) {
-      const ci = Math.floor(m.x / CELL), cj = Math.floor(m.y / CELL);
-      let bi = ci, bj = cj, bd = m.field[cj * LOW_W + ci];
-      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
-        const ii = ci + di, jj = cj + dj; if (ii < 0 || jj < 0 || ii >= LOW_W || jj >= LOW_H) continue;
-        const d = m.field[jj * LOW_W + ii] + (di && dj ? 0.4 : 0);
-        if (d < bd) { bd = d; bi = ii; bj = jj; }
+      const dT = Math.hypot(m.tx - m.x, m.ty - m.y);
+      if (m.spray > 0) {
+        m.spray -= dt;
+        const want = Math.atan2(m.ty - m.y, m.tx - m.x); const da = ((want - m.angle + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+        m.angle += Math.max(-dt * 1.1, Math.min(dt * 1.1, da));
+        // ce qu'il arrose assez longtemps est javellisé : le nœud redevient libre et stérile un moment
+        for (const n of this.nodes) {
+          if (n.owner !== 0 || n.isHeart) continue;
+          const dx = n.x - m.x, dy = n.y - m.y, dl = Math.hypot(dx, dy);
+          if (dl > (cfg.range ?? 470) * 0.85) continue;
+          const an = Math.abs((((Math.atan2(dy, dx) - m.angle) + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+          if (an > (cfg.half ?? 0.36)) continue;
+          n.clean = (n.clean || 0) + dt / (cfg.cleanTime ?? 2.0);
+          if (n.clean >= 1) {
+            n.clean = 0; if (n.organ) this.emit('organLost', { node: n, organ: n.organ, prev: 0 });
+            n.owner = -1; n.reserve = 0; n.connected = false; n.organ = null; n.memo = null; n.growing = 0; n.prog = 0; n.capBy = -1; n.sterile = cfg.sterile ?? 16;
+            this.emit('cleaned', { node: n });
+          }
+        }
+        if (m.spray <= 0) m.cd = cfg.cd ?? 1.6;
+        continue;
       }
-      const gx = (bi + 0.5) * CELL, gy = (bj + 0.5) * CELL, dl = Math.hypot(gx - m.x, gy - m.y) || 1;
-      const speed = (m.flee ? 95 : (cfg.speed ?? 46));
-      m.x += (gx - m.x) / dl * speed * dt; m.y += (gy - m.y) / dl * speed * dt;
-      const want = Math.atan2(gy - m.y, gx - m.x); let da = ((want - m.angle + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-      m.angle += Math.max(-dt * 2.5, Math.min(dt * 2.5, da));
-      m.walk += dt;
-      m.step -= dt; if (m.step <= 0) { m.step = m.flee ? 0.3 : 0.56; this.emit('step', { x: m.x, y: m.y }); }
-      if (m.flee && Math.hypot(cfg.door[0] - m.x, cfg.door[1] - m.y) < 40) { this.man = null; this.manGone = true; this.emit('manGone', {}); }
+      for (const n of this.nodes) if (n.clean > 0) n.clean = Math.max(0, n.clean - dt * 0.15);
+      m.cd -= dt;
+      if (!m.flee && m.has && dT < (cfg.range ?? 470) * 0.7 && m.cd <= 0) { m.spray = m.sprayMax = cfg.spray ?? 2.8; this.emit('spray', {}); continue; }
+      if (m.field && (dT > 150 || m.flee)) {
+        const ci = Math.floor(m.x / CELL), cj = Math.floor(m.y / CELL);
+        let bi = ci, bj = cj, bd = m.field[cj * LOW_W + ci];
+        for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+          const ii = ci + di, jj = cj + dj; if (ii < 0 || jj < 0 || ii >= LOW_W || jj >= LOW_H) continue;
+          const d = m.field[jj * LOW_W + ii] + (di && dj ? 0.4 : 0);
+          if (d < bd) { bd = d; bi = ii; bj = jj; }
+        }
+        const gx = (bi + 0.5) * CELL, gy = (bj + 0.5) * CELL, dl = Math.hypot(gx - m.x, gy - m.y) || 1;
+        const speed = m.flee ? 110 : (cfg.speed ?? 64);
+        m.x += (gx - m.x) / dl * speed * dt; m.y += (gy - m.y) / dl * speed * dt;
+        const want = Math.atan2(gy - m.y, gx - m.x); const da = ((want - m.angle + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+        m.angle += Math.max(-dt * 2.5, Math.min(dt * 2.5, da));
+        m.walk += dt;
+        m.step -= dt; if (m.step <= 0) { m.step = m.flee ? 0.3 : 0.5; this.emit('step', { x: m.x, y: m.y }); }
+        if (m.flee && Math.hypot(cfg.door[0] - m.x, cfg.door[1] - m.y) < 40) { this.men.splice(mi, 1); if (!this.men.length && this.menCfg.every(c => c.came)) { this.manGone = true; this.emit('manGone', {}); } }
+      }
     }
+    this.man = this.men[0] || null;
   }
 
   // ---- amibes : prédatrices errantes, elles vont vers la matière et la dissolvent ; gavées trop vite, elles éclatent ----
