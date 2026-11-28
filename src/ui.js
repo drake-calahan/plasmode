@@ -21,6 +21,7 @@ export class UI {
     this.root = root; this.act = act; this.sound = sound;
     root.innerHTML = `<div id="hud">
         <div class="alert"></div>
+        <div class="aside"></div>
         <div class="goalh">Objectif<b></b><div class="gp"><div class="gpb"><div></div></div><span></span></div></div>
         <div class="top"><div class="bal"></div><div class="lvl"></div><div class="leg"></div></div>
         <div class="mass">Matière<b>0</b></div>
@@ -52,7 +53,7 @@ export class UI {
 
   title(save) {
     const started = save.unlocked > 0 || Object.keys(save.done).length > 0;
-    const finished = save.done.finale;
+    const finished = save.done.couvercle;
     this.show('title', `<div class="title" style="text-align:center">
         <h1>PLASMODE</h1>
         <div class="tag">Tu n'es pas un être. Tu es l'instinct d'une chose qui pousse.</div>
@@ -60,6 +61,7 @@ export class UI {
           ${started ? `<button class="btn primary" data-act="continue">Continuer la culture</button>` : `<button class="btn primary" data-act="new">Ensemencer</button>`}
           ${started ? `<button class="btn" data-act="levels">Les boîtes</button>` : ''}
           <button class="btn" data-act="free" ${save.unlocked >= 3 || finished ? '' : 'disabled'}>Culture libre${save.unlocked >= 3 || finished ? '' : ' · verrouillée'}</button>
+          ${started ? `<button class="btn" data-act="carnet">Le carnet</button>` : ''}
           <button class="btn" data-act="help">Comment jouer</button>
           <button class="btn" data-act="watch">Contempler</button>
           <button class="btn" data-act="options">Réglages</button>
@@ -131,6 +133,15 @@ export class UI {
       <div class="foot">La finesse de la matière s'applique au prochain lancement du jeu.</div></div>`, 'veil deep');
   }
 
+  // le carnet du laborantin : toutes les pages déjà lues
+  carnet(save) {
+    const pages = LEVELS.filter((l, i) => l.note && i <= save.unlocked).map(l => `<div class="note page"><b>${esc(l.day || '')}</b>${esc(l.note)}</div>`).join('');
+    const last = save.done.couvercle ? `<div class="note page"><b>Jour 18</b>Le bac est propre. Le siphon de l’évier, lui, est jaune.</div>` : '';
+    this.show('carnet', `<div class="panel" style="max-width:min(120vh,92vw)"><div class="kicker">Boîte 7</div><h2>Le carnet</h2>
+      <div class="carnet">${pages}${last}</div>
+      <div class="row" style="margin-top:2.5vh"><button class="btn primary" data-act="title">Retour</button></div></div>`, 'veil deep');
+  }
+
   help(from) {
     const li = (k, t) => `<div class="hl"><b>${k}</b><span>${t}</span></div>`;
     this.show('help', `<div class="panel" style="max-width:min(120vh,90vw)"><div class="kicker">Comment jouer</div><h2>L'instinct</h2>
@@ -196,7 +207,7 @@ export class UI {
     this.bal.innerHTML = '';
     this.leg = this.hud.querySelector('.leg');
     this.gp = this.hud.querySelector('.gp'); this.gpBar = this.hud.querySelector('.gpb div'); this.gpTxt = this.hud.querySelector('.gp span'); this.gp.style.display = 'none';
-    this.toasts.innerHTML = ''; this.hintEl.classList.remove('on');
+    this.toasts.innerHTML = ''; this.hintEl.classList.remove('on'); this.hud.querySelector('.aside').classList.remove('on');
   }
   hudOff() { this.hud.classList.remove('on'); }
 
@@ -237,6 +248,14 @@ export class UI {
     const rows = Object.entries(ORGANS).filter(([k]) => unlock.includes(k)).map(([k, o]) => `<div class="${node.organ === k ? 'cur' : ''}"><kbd>${o.key}</kbd><b>${o.name}</b><span>${o.text}</span></div>`).join('');
     this.tipEl.innerHTML = `<i>${node.organ ? (node.growing > 0 ? ORGANS[node.organ].name + ' en croissance…' : ORGANS[node.organ].name) : 'Nœud nourricier'}</i>${rows}${node.organ ? '<div><kbd>X</kbd><b>Résorber</b><span>Le nœud redevient nourricier.</span></div>' : ''}<em>Un organe prend 55 % de ce que rapporte son nœud.</em>`;
     this.tipEl.classList.add('on');
+  }
+
+  // aparté du laborantin, écrit à la main dans un coin de l'écran
+  aside(text, dur = 7500) {
+    const e = this.hud.querySelector('.aside');
+    clearTimeout(this.asideT);
+    e.textContent = text; e.classList.add('on');
+    this.asideT = setTimeout(() => e.classList.remove('on'), dur);
   }
 
   hint(text, dur = 7000) {

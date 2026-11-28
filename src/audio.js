@@ -7,7 +7,7 @@ let SCALE_NOW = MODES[0];
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 
 export class AudioEngine {
-  constructor() { this.ctx = null; this.vol = 0.8; this.musicVol = 0.8; this.state = { mass: 0, combat: 0, danger: 0, will: 0, draw: 0, rivals: [0, 0, 0], menu: true }; }
+  constructor() { this.ctx = null; this.vol = 0.8; this.musicVol = 0.8; this.state = { mass: 0, combat: 0, danger: 0, will: 0, draw: 0, phage: 0, dark: false, rivals: [0, 0, 0], menu: true }; }
 
   start() {
     if (this.muted) return;
@@ -55,6 +55,11 @@ export class AudioEngine {
     this.drawF = ctx.createBiquadFilter(); this.drawF.type = 'bandpass'; this.drawF.frequency.value = 900; this.drawF.Q.value = 1.4;
     this.drawG = ctx.createGain(); this.drawG.gain.value = 0;
     ds.connect(this.drawF); this.drawF.connect(this.drawG); this.drawG.connect(this.sfx); ds.start();
+    // grésillement du phage
+    const ps = ctx.createBufferSource(); ps.buffer = nb; ps.loop = true;
+    this.phageF = ctx.createBiquadFilter(); this.phageF.type = 'highpass'; this.phageF.frequency.value = 5200; this.phageF.Q.value = 3;
+    this.phageG = ctx.createGain(); this.phageG.gain.value = 0;
+    ps.connect(this.phageF); this.phageF.connect(this.phageG); this.phageG.connect(this.sfx); ps.start();
     // souffle de la volonté
     this.willO = ctx.createOscillator(); this.willO.type = 'sine'; this.willO.frequency.value = mtof(ROOT + 24);
     this.willG = ctx.createGain(); this.willG.gain.value = 0; this.willO.connect(this.willG); this.willG.connect(this.music); this.willO.start();
@@ -90,7 +95,10 @@ export class AudioEngine {
     const mass = Math.min(1, s.mass);
     // le bourdon s'ouvre avec la masse
     this.droneG.gain.setTargetAtTime(s.menu ? 0.22 : 0.16 + 0.16 * mass, now, 0.8);
-    this.droneF.frequency.setTargetAtTime(160 + 900 * mass * mass + 500 * s.combat, now, 0.6);
+    // dans le noir, le bourdon se referme ; le phage grésille d'autant plus qu'il est nombreux
+    this.droneF.frequency.setTargetAtTime((s.dark ? 0.45 : 1) * (160 + 900 * mass * mass + 500 * s.combat), now, 0.6);
+    const pk = Math.min(1, s.phage || 0);
+    this.phageG.gain.setTargetAtTime(0.11 * Math.sqrt(pk) * (0.7 + 0.3 * Math.sin(now * 23)), now, 0.1);
     this.tenseG.gain.setTargetAtTime(0.10 * s.danger, now, 0.5);
     this.fightG.gain.setTargetAtTime(Math.min(0.20, 0.26 * s.combat), now, 0.15);
     this.fightF.frequency.setTargetAtTime(1500 + 2500 * s.combat + 600 * Math.sin(now * 3.1), now, 0.1);

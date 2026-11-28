@@ -57,7 +57,7 @@ let level = null, levelIdx = -1, pending = null;
 let endTimer = 0, endWin = false;
 let shake = 0, flash = 0, zoomPulse = 0;
 const waves = [];              // ondes de choc : { x, y, r, c:[r,g,b], age, dur }
-let hintQueue = [], hintShown = new Set();
+let hintQueue = [], hintShown = new Set(), asideQueue = [], asideGap = 0, slow = 0;
 let demoTimer = 0;
 
 const input = { x: innerWidth / 2, y: innerHeight / 2, l: false, r: false, shift: false, radius: 150, mode: 0, all: false };
@@ -86,7 +86,7 @@ addEventListener('keydown', e => {
   audio.start();
   if (e.key === 'Shift') input.shift = true;
   if (e.repeat) return;
-  if (e.code === 'Escape') { if (mode === 'watch') toTitle(); else if (mode === 'play') act('pause'); else if (mode === 'pause') act('resume'); else if (ui.current === 'options' || ui.current === 'help') act(optFrom); else if (['levels', 'brief'].includes(ui.current)) act('title'); }
+  if (e.code === 'Escape') { if (mode === 'watch') toTitle(); else if (mode === 'play') act('pause'); else if (mode === 'pause') act('resume'); else if (ui.current === 'options' || ui.current === 'help') act(optFrom); else if (['levels', 'brief', 'carnet'].includes(ui.current)) act('title'); }
   if ((e.key || '').toLowerCase() === 'c' && (mode === 'play' || mode === 'watch' || mode === 'pause')) capture();
   if (mode === 'play') {
     const k = (e.key || '').toLowerCase();
@@ -146,7 +146,8 @@ game.on((type, d) => {
     waves.push({ x: d.node.x, y: d.node.y, r: 420, c: game.pal(d.species).hot, age: 0, dur: 2.2 });
     waves.push({ x: d.node.x, y: d.node.y, r: 200, c: game.pal(d.by).mid, age: 0, dur: 1.2 });
     if (demo) return;
-    shake = Math.max(shake, 16); flash = 1; audio.play(d.species === 0 ? 'dead' : 'eliminated');
+    shake = Math.max(shake, 16); flash = 1; slow = 1.3; audio.play(d.species === 0 ? 'dead' : 'eliminated');
+    if (d.species !== 0 && d.by === 0 && level.act !== 2) { asideQueue.unshift({ at: 0, text: ['', 'La bleue ne répond plus.', 'La rouge ne répond plus.', 'La verte ne répond plus. La verte.'][d.species] || 'Elle ne répond plus.' }); asideGap = 2.5; }
     if (d.species !== 0) ui.banner(game.nameOf(d.species) + ' s’éteint', col(d.species));
   } else if (type === 'surge') { if (d.s === 0 && !demo) { audio.play('surge'); flash = Math.max(flash, 0.5); zoomPulse = 1; } }
   else if (type === 'toxin') { if (!demo) audio.play('toxin'); waves.push({ x: d.x, y: d.y, r: d.r * 1.3, c: d.s === 0 ? [0.9, 1.0, 0.3] : d.s > 3 ? [1.0, 0.25, 0.3] : game.pal(d.s).mid, age: 0, dur: 0.8 }); if (d.s !== 0 && d.s < 4 && !demo && !hintShown.has('rtox')) { hintShown.add('rtox'); ui.hint(game.nameOf(d.s) + ' crache sa toxine sur ce qu’il défend. Recule, puis reviens.', 5000); } }
@@ -215,7 +216,7 @@ function begin(lv, idx) {
   game.difficulty = save.opts.diff;
   game.tier = lv.free ? Math.floor(Object.values(save.picks).reduce((a, b) => a + b, 0) / 1.5) : Math.max(0, idx - 2);
   game.load(lv, playerTraits(save.picks));
-  hintQueue = (lv.hints || []).slice(); hintShown = new Set();
+  hintQueue = (lv.hints || []).slice(); hintShown = new Set(); asideQueue = (lv.asides || []).slice(); asideGap = 6;
   waves.length = 0; shake = 0; flash = 0;
   input.radius = 150; input.l = input.r = false;
   ui.hide(); ui.hudOn(lv, idx, game.unlock);
@@ -246,6 +247,7 @@ function act(a, arg) {
     case 'resume': if (mode === 'pause') { mode = 'play'; document.body.classList.add('playing'); ui.hide(); } break;
     case 'options': optFrom = mode === 'pause' ? 'backpause' : 'title'; ui.options(save.opts, optFrom); break;
     case 'backpause': ui.pause(level); break;
+    case 'carnet': ui.carnet(save); break;
     case 'help': optFrom = mode === 'pause' ? 'backpause' : 'title'; ui.help(optFrom); break;
     case 'opt': { const [k, v] = arg.split('='); save.opts[k] = Number(v); persist(); applyOpts(); if (!['vol', 'music'].includes(k)) ui.options(save.opts, optFrom); break; }
     case 'mutate': {
@@ -310,6 +312,12 @@ function update() {
   game.step(1 / 60);
 
   if (playing) {
+    // apartés du laborantin
+    asideGap -= 1 / 60;
+    if (asideGap <= 0) for (let i = 0; i < asideQueue.length; i++) {
+      const h = asideQueue[i];
+      if ((h.at !== undefined && game.time >= h.at) || (h.when && h.when(game))) { asideQueue.splice(i, 1); ui.aside(h.text); asideGap = 10; break; }
+    }
     // premières boîtes : si rien ne se passe, on rappelle le geste
     if (input.mode !== 0) idleT = game.time;
     if (levelIdx >= 0 && levelIdx <= 1 && game.time - idleT > 16) { idleT = game.time; ui.hint('Clic gauche sur ta matière, puis glisse vers un nœud sans lâcher.', 6000); }
@@ -349,7 +357,8 @@ function frame(now) {
   fps += (1 / Math.max(rdt, 1e-4) - fps) * 0.05;
   time += rdt; frameNo++;
   if (mode !== 'pause') {
-    acc += rdt * (mode === 'ending' ? 0.55 : 1);
+    slow = Math.max(0, slow - rdt);
+    acc += rdt * (mode === 'ending' ? 0.55 : slow > 0 ? 0.3 : 1);
     let steps = 0;
     while (acc >= 1 / 60 && steps < 3) { update(); acc -= 1 / 60; steps++; }
     if (acc > 0.1) acc = 0;
@@ -493,7 +502,7 @@ function render(rdt = 1 / 60) {
   if (frameNo % 6 === 0) {
     if (mode === 'play' || mode === 'ending') ui.hudUpdate(game, input);
     const rv = [1, 2, 3].map(s => game.species[s].active && game.species[s].alive ? game.species[s].count / 250000 : 0);
-    audio.update({ mass: demo ? 0.35 : me.count / 250000, combat: demo ? 0 : game.combat, danger: demo ? 0 : game.danger, will: mode === 'play' ? input.mode : 0, draw: mode === 'play' ? penSpeed : 0, rivals: demo ? [0.2, 0.2, 0.2] : rv, menu: demo });
+    audio.update({ mass: demo ? 0.35 : me.count / 250000, combat: demo ? 0 : game.combat, danger: demo ? 0 : game.danger, phage: demo ? 0 : (game.species.find(x => x.phage) || { count: 0 }).count / 20000, dark: !demo && !!level.dark, will: mode === 'play' ? input.mode : 0, draw: mode === 'play' ? penSpeed : 0, rivals: demo ? [0.2, 0.2, 0.2] : rv, menu: demo });
     if (save.opts.fps) dbg.textContent = `${fps.toFixed(0)} i/s  ` + game.species.filter(s => s.active).map(s => `${game.pal(s.s).name} ${Math.round(s.count / 1000)}k/${Math.round(s.cap / 1000)}k`).join('  ');
   }
 }
