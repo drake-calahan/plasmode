@@ -1,6 +1,7 @@
 // Logique de partie : espèces, nœuds, capture, connectivité des veines, naissances, IA rivales, capacités.
 import { SIM_W, SIM_H, LOW_W, LOW_H, MAX_SRC, MAX_WILL, MAX_LIGHT, SPAWN_N, MAX_TOX, setWorld } from './sim.js';
 import { RIVALS } from './levels.js';
+import { Hosts } from './hosts.js';
 
 export const PALETTES = [
   { name: 'or',      deep: [0.26, 0.09, 0.00], mid: [1.00, 0.60, 0.05], hot: [1.00, 0.95, 0.62], css: '#ffb21a' },
@@ -45,6 +46,7 @@ export class Game {
       strokes: [], wipes: [], flowDecay: 0.994, flowP: new Float32Array(12),
       diff: 0.42, scentRange: 48, nutrIters: 3, sat: new Float32Array([1.3, 1.3, 1.3, 1.3]), combat: 3.0,
     };
+    this.hosts = new Hosts(this);
     this.reach = new Uint8Array(LOW_W * LOW_H);
     this.queue = new Int32Array(LOW_W * LOW_H);
     this.species = [];
@@ -156,6 +158,7 @@ export class Game {
       this.sim.setZones(zb);
     } else this.sim.setZones(null);
     this.buildWallGrid();
+    this.hosts.reset(level);
     this.updateCaps();
     this.emit('load', { level });
   }
@@ -314,6 +317,10 @@ export class Game {
       for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) {
         const k = (hj + dj) * LOW_W + hi + di; if (k >= 0 && k < reach.length && !reach[k]) { reach[k] = 1; q[qt++] = k; }
       }
+      if (s === 0 && this.hosts.on) for (const c of this.hosts.list) if (c.state === 'mine') {
+        const ci = Math.floor(c.x / CELL), cj = Math.floor(c.y / CELL);
+        for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const k = (cj + dj) * LOW_W + ci + di; if (k >= 0 && k < reach.length && !reach[k]) { reach[k] = 1; q[qt++] = k; } }
+      }
       const flood = () => {
         while (qh < qt) {
           const k = q[qh++], i = k % LOW_W, j = (k - i) / LOW_W;
@@ -455,7 +462,8 @@ export class Game {
       const rivals = this.species.filter(sp => sp.s > 0 && sp.active && !sp.phage);
       const rivalsDead = rivals.length > 0 && rivals.every(r => !r.alive);
       const custom = this.level.goal ? this.level.goal(this, dt) : false;
-      if (!me.alive || (this.level.fail && this.level.fail(this))) { this.state = 'lost'; this.emit('lost', { why: me.alive ? 'fail' : 'heart' }); }
+      const noBody = this.hosts.on && this.hosts.had && !this.hosts.bodies().length;
+      if (!me.alive || noBody || (this.level.fail && this.level.fail(this))) { this.state = 'lost'; this.emit('lost', { why: noBody ? 'host' : me.alive ? 'fail' : 'heart' }); }
       else if (custom || (rivalsDead && !this.level.noRivalWin) || (!rivals.length && !this.level.goal && this.nodes.every(n => n.owner === 0))) { this.state = 'won'; this.emit('won', {}); }
     }
   }
@@ -465,6 +473,7 @@ export class Game {
       if (!sp.active) continue;
       let cap = sp.alive ? sp.traits.capBase : 0;
       for (const n of this.nodes) if (n.owner === sp.s && !n.isHeart && n.reserve > 0) cap += n.v * sp.traits.nodeBonus * (n.mature ?? 1) * (n.organ ? 0.45 : 1);   // un organe se nourrit sur son nœud
+      if (sp.s === 0 && this.hosts.on) for (const c of this.hosts.list) if (c.state === 'mine') cap += c.kind === 'queen' ? 70000 : c.kind === 'soldier' ? 9000 : 6000;
       sp.cap = cap;
       sp.nodeCount = this.nodes.filter(n => n.owner === sp.s).length;
     }
@@ -551,6 +560,8 @@ export class Game {
     }
     P.lightN = ln;
 
+    this.hosts.update(dt);
+    if (this.hosts.on && this.hosts.ctrl) { const hh = this.nodes.find(n => n.isHeart && n.home === 0); if (hh) { hh.x = this.hosts.ctrl.x; hh.y = this.hosts.ctrl.y; } }
     this.updateOrgans(dt);
     this.updateAmoebas(dt);
     this.updateMen(dt);
@@ -609,6 +620,9 @@ export class Game {
         P.nodes[b] = n.x; P.nodes[b + 1] = n.y; P.nodes[b + 2] = n.isHeart ? 0.7 : 1.0; P.nodes[b + 3] = n.owner; nn++;
       }
     }
+    if (this.hosts.on) for (const c of this.hosts.list) if (c.state === 'mine' && c !== this.hosts.ctrl && sn < MAX_SRC) {
+      const b = sn * 4; P.src[b] = c.x; P.src[b + 1] = c.y; P.src[b + 2] = c.r + 6; P.src[b + 3] = 0; sn++;
+    }
     // bourgeons : sources temporaires posées par le joueur
     for (let i = this.buds.length - 1; i >= 0; i--) {
       const bd = this.buds[i]; bd.life -= dt;
@@ -630,6 +644,9 @@ export class Game {
         const base = n.isHeart ? 1.6 : 1, w = (n.choked || n.growing > 0) ? 0 : base * (1 - (n.siege || 0));
         wBase += base; wEff += w;
         if (w > 0.01) srcs.push({ n, w });
+      }
+      if (sp.s === 0 && this.hosts.on) for (const c of this.hosts.list) if (c.state === 'mine' && c !== this.hosts.ctrl) {
+        const w = c.kind === 'queen' ? 2.2 : 0.4; wBase += w; wEff += w; srcs.push({ n: { x: c.x, y: c.y, r: c.r + 8 }, w });
       }
       if (!srcs.length) continue;
       const early = this.time < 4 ? 3 : 1;
