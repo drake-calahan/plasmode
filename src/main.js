@@ -61,7 +61,7 @@ let hintQueue = [], hintShown = new Set();
 let demoTimer = 0;
 
 const input = { x: innerWidth / 2, y: innerHeight / 2, l: false, r: false, shift: false, radius: 150, mode: 0, all: false };
-let auto = null, wx = SIM_W / 2, wy = SIM_H / 2, pen = null;
+let auto = null, wx = SIM_W / 2, wy = SIM_H / 2, pen = null, penSpeed = 0;
 const cam = { x: SIM_W / 2, y: SIM_H / 2, z: 1 };
 
 canvas.addEventListener('mousemove', e => { input.x = e.clientX; input.y = e.clientY; });
@@ -253,15 +253,23 @@ function update() {
   if (input.mode > 0) {
     if (!pen) { pen = { x: wx, y: wy }; game.wipeFlows(); }   // nouveau geste : l'ancien courant s'efface
     const d = Math.hypot(wx - pen.x, wy - pen.y);
+    penSpeed += (d * 60 - penSpeed) * 0.2;
     if (d > 4) {
       if (d < 500) game.stroke(pen.x, pen.y, wx, wy, Math.max(16, Math.min(60, input.radius * 0.3)));
       pen.x = wx; pen.y = wy;
     }
-  } else pen = null;
+  } else { pen = null; penSpeed *= 0.8; }
   if (input.mode < 0) game.stroke(wx, wy, wx + 0.01, wy, input.radius * 0.8, true);
   game.step(1 / 60);
 
   if (playing) {
+    // un cœur rival assiégé par le joueur : on le signale une fois par cœur
+    for (const n of game.nodes) if (n.isHeart && n.home > 0 && n.siege > 0.6 && !hintShown.has('siege' + n.home) && game.presence(0, n.x, n.y, 112) > 300) {
+      hintShown.add('siege' + n.home);
+      const kk = innerWidth / canvas.width, [sx, sy] = ren.worldToScreen(n.x, n.y);
+      ui.toast(sx * kk, sy * kk - 60, 'Cœur étouffé', PALETTES[0].css); audio.play('cut');
+      if (!hintShown.has('siegeHint')) { hintShown.add('siegeHint'); ui.hint('Un cœur cerné ne se régénère plus. Maintiens la pression, il va tomber.', 6000); }
+    }
     // alarme quand le cœur est attaqué
     alarmT -= 1 / 60;
     const heart = game.nodes.find(n => n.isHeart && n.home === 0);
@@ -399,7 +407,7 @@ function render(rdt = 1 / 60) {
   if (frameNo % 6 === 0) {
     if (mode === 'play' || mode === 'ending') ui.hudUpdate(game, input);
     const rv = [1, 2, 3].map(s => game.species[s].active && game.species[s].alive ? game.species[s].count / 250000 : 0);
-    audio.update({ mass: demo ? 0.35 : me.count / 250000, combat: demo ? 0 : game.combat, danger: demo ? 0 : game.danger, will: mode === 'play' ? input.mode : 0, rivals: demo ? [0.2, 0.2, 0.2] : rv, menu: demo });
+    audio.update({ mass: demo ? 0.35 : me.count / 250000, combat: demo ? 0 : game.combat, danger: demo ? 0 : game.danger, will: mode === 'play' ? input.mode : 0, draw: mode === 'play' ? penSpeed : 0, rivals: demo ? [0.2, 0.2, 0.2] : rv, menu: demo });
     if (save.opts.fps) dbg.textContent = `${fps.toFixed(0)} i/s  ` + game.species.filter(s => s.active).map(s => `${PALETTES[s.s].name} ${Math.round(s.count / 1000)}k/${Math.round(s.cap / 1000)}k`).join('  ');
   }
 }

@@ -42,7 +42,7 @@ const blink = (on, off, phase = 0, power = 1.6) => (l, t) => { const c = (t + ph
 export const RIVALS = {
   azur:   { name: 'Azur',   traits: {} },
   carmin: { name: 'Carmin', surge: 22, traits: { sat: 1.05, speed: 80, sensorAngle: 0.40, sensorDist: 14, tough: 0.86, attack: 1.12, hunger: 0.10, fertility: 0.11 } },
-  lichen: { name: 'Lichen', toxin: 30, traits: { sat: 1.9, speed: 46, sensorAngle: 0.8, tough: 1.6, attack: 0.9, capBase: 44000, fertility: 0.085, loss: 0.984 } },
+  lichen: { name: 'Lichen', toxin: 30, traits: { sat: 1.6, speed: 46, sensorAngle: 0.8, tough: 1.6, attack: 0.9, capBase: 44000, fertility: 0.085, loss: 0.984 } },
 };
 const rival = (kind, ai = {}, traits = {}) => ({ kind, surge: RIVALS[kind].surge || 0, toxin: RIVALS[kind].toxin || 0, ...ai, traits: { ...RIVALS[kind].traits, ...traits } });
 
@@ -91,6 +91,7 @@ export const LEVELS = [
     hints: [
       { at: 2, text: 'Étends-toi vite : chaque nœud relié augmente ta masse.' },
       { at: 22, text: 'Concentre ta matière : au contact, la densité l\'emporte.' },
+      { at: 48, text: 'Maj + clic : appel total. Toute ta matière répond, même celle qui tient tes veines. À doser.' },
       { when: g => g.species[1].nodeCount >= 3 && g.time > 30, text: 'Ses veines sont son point faible. Trace un courant en travers : ses nœuds s\'éteindront.' },
     ],
     goalText: 'Dévore le cœur d\'Azur.',
@@ -108,15 +109,15 @@ export const LEVELS = [
       { at: 2, text: 'Le faisceau tourne. Traverse derrière lui, jamais devant.' },
       { at: 18, text: 'Espace : Sursaut. Vitesse et morsure décuplées, un court instant.' },
     ],
-    goalText: 'Tiens le nœud sous la lampe 90 secondes. Ou dévore Azur.',
-    goal(g, dt) { const n = g.nodes.find(k => k.v > 40000); if (n && n.owner === 0 && n.connected) g.goalT += dt; return g.goalT >= 90; },
-    progress(g) { return { k: g.goalT / 90, text: Math.max(0, Math.ceil(90 - g.goalT)) + ' s' }; },
+    goalText: 'Tiens le nœud sous la lampe 60 secondes. Ou dévore Azur.',
+    goal(g, dt) { const n = g.nodes.find(k => k.v > 40000); if (n && n.owner === 0 && n.connected) g.goalT += dt; return g.goalT >= 60; },
+    progress(g) { return { k: g.goalT / 60, text: Math.max(0, Math.ceil(60 - g.goalT)) + ' s' }; },
     walls(ctx) { dish(ctx); const r = rng(21); blob(ctx, 560, 160, 50, r); blob(ctx, 560, 560, 50, r); blob(ctx, 1160, 160, 50, r); blob(ctx, 1160, 560, 50, r); },
     hearts: [{ x: 190, y: 360, s: 0 }, { x: 1530, y: 360, s: 1 }],
     nodes: [{ x: 400, y: 190 }, { x: 400, y: 530 }, { x: 640, y: 360 }, { x: 860, y: 360, v: 42000, r: 24 }, { x: 860, y: 110 }, { x: 860, y: 610 },
       { x: 1080, y: 360 }, { x: 1320, y: 190 }, { x: 1320, y: 530 }],
-    lights: [{ x: 860, y: 360, angle: 0, half: 0.24, range: 440, power: 1.7, update: spin(0.42, 1.2) }],
-    rivals: { 1: rival('azur', { aggression: 0.6, power: 0.5, delay: 7, heartAfter: 110 }, { fertility: 0.09 }) },
+    lights: [{ x: 860, y: 360, angle: 0, half: 0.22, range: 440, power: 1.3, update: spin(0.42, 1.2) }],
+    rivals: { 1: rival('azur', { aggression: 0.55, power: 0.48, delay: 8, heartAfter: 120 }, { fertility: 0.082 }) },
   },
   {
     id: 'carmin', tint: [1.3, 0.8, 1.0], name: 'Carmin', sub: 'Elle est rapide. Elle ne s\'arrête jamais.',
@@ -135,7 +136,7 @@ export const LEVELS = [
     nodes: [{ x: 390, y: 140 }, { x: 390, y: 580 }, { x: 640, y: 120 }, { x: 640, y: 360 }, { x: 640, y: 600 },
       { x: 860, y: 120, v: 22000, r: 20 }, { x: 860, y: 600, v: 22000, r: 20 },
       { x: 1080, y: 120 }, { x: 1080, y: 360 }, { x: 1080, y: 600 }, { x: 1330, y: 140 }, { x: 1330, y: 580 }],
-    rivals: { 2: rival('carmin', { aggression: 0.9, power: 0.58, delay: 7, tempo: 1.3, heartAfter: 80 }, { fertility: 0.11, tough: 0.95 }) },
+    rivals: { 2: rival('carmin', { aggression: 0.9, power: 0.56, delay: 7, tempo: 1.3, heartAfter: 90 }, { fertility: 0.1, tough: 0.9 }) },
   },
   {
     id: 'sel', tint: [0.85, 1.0, 1.2], name: 'Mer de sel', sub: 'Lichen ne bouge presque pas. Lichen ne meurt presque pas.',

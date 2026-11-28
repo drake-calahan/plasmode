@@ -7,7 +7,7 @@ let SCALE_NOW = MODES[0];
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 
 export class AudioEngine {
-  constructor() { this.ctx = null; this.vol = 0.8; this.musicVol = 0.8; this.state = { mass: 0, combat: 0, danger: 0, will: 0, rivals: [0, 0, 0], menu: true }; }
+  constructor() { this.ctx = null; this.vol = 0.8; this.musicVol = 0.8; this.state = { mass: 0, combat: 0, danger: 0, will: 0, draw: 0, rivals: [0, 0, 0], menu: true }; }
 
   start() {
     if (this.muted) return;
@@ -50,6 +50,11 @@ export class AudioEngine {
     this.fightF = ctx.createBiquadFilter(); this.fightF.type = 'bandpass'; this.fightF.frequency.value = 2400; this.fightF.Q.value = 0.7;
     this.fightG = ctx.createGain(); this.fightG.gain.value = 0;
     ns.connect(this.fightF); this.fightF.connect(this.fightG); this.fightG.connect(this.sfx); ns.start();
+    // frottement du tracé : un souffle filtré, d'autant plus présent que la souris va vite
+    const ds = ctx.createBufferSource(); ds.buffer = nb; ds.loop = true;
+    this.drawF = ctx.createBiquadFilter(); this.drawF.type = 'bandpass'; this.drawF.frequency.value = 900; this.drawF.Q.value = 1.4;
+    this.drawG = ctx.createGain(); this.drawG.gain.value = 0;
+    ds.connect(this.drawF); this.drawF.connect(this.drawG); this.drawG.connect(this.sfx); ds.start();
     // souffle de la volonté
     this.willO = ctx.createOscillator(); this.willO.type = 'sine'; this.willO.frequency.value = mtof(ROOT + 24);
     this.willG = ctx.createGain(); this.willG.gain.value = 0; this.willO.connect(this.willG); this.willG.connect(this.music); this.willO.start();
@@ -89,7 +94,10 @@ export class AudioEngine {
     this.tenseG.gain.setTargetAtTime(0.10 * s.danger, now, 0.5);
     this.fightG.gain.setTargetAtTime(Math.min(0.20, 0.26 * s.combat), now, 0.15);
     this.fightF.frequency.setTargetAtTime(1500 + 2500 * s.combat + 600 * Math.sin(now * 3.1), now, 0.1);
-    this.willG.gain.setTargetAtTime(0.045 * Math.abs(s.will), now, 0.12);
+    this.willG.gain.setTargetAtTime(0.016 * Math.abs(s.will), now, 0.12);
+    const dv = Math.min(1, (s.draw || 0) / 700);
+    this.drawG.gain.setTargetAtTime(0.085 * dv, now, 0.08);
+    this.drawF.frequency.setTargetAtTime(500 + 1900 * dv, now, 0.08);
     this.willO.frequency.setTargetAtTime(mtof(ROOT + (s.will >= 0 ? 24 : 17)) * (1 + 0.01 * Math.sin(now * 5)), now, 0.08);
 
     // battement du cœur, calé sur la pulsation des veines (2π / 3.3 s)

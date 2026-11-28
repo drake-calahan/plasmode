@@ -69,7 +69,7 @@ export class Game {
         tr.fertility *= [0.78, 1, 1.2][k]; tr.attack *= [0.9, 1, 1.1][k]; tr.capBase *= [0.85, 1, 1.12][k];
         // les rivales mutent elles aussi, boîte après boîte
         const tier = this.tier || 0;
-        tr.attack *= 1 + 0.05 * tier; tr.tough *= 1 + 0.05 * tier; tr.fertility *= 1 + 0.04 * tier; tr.capBase *= 1 + 0.04 * tier;
+        tr.attack *= 1 + 0.035 * tier; tr.tough *= 1 + 0.035 * tier; tr.fertility *= 1 + 0.03 * tier; tr.capBase *= 1 + 0.03 * tier;
       }
       this.species.push({ s, active: !!heart, alive: !!heart, traits: tr, count: 0, cap: 0, doom: 0,
         ai: (s > 0 || level.demo) && heart ? makeAI({ ...(rv || {}), ...(s > 0 && !level.demo ? { delay: ((rv && rv.delay) ?? 6) + [5, 0, -2][this.difficulty ?? 1], heartAfter: ((rv && rv.heartAfter) ?? 75) + [45, 0, -30][this.difficulty ?? 1], ...((this.difficulty ?? 1) === 2 ? { push: { every: 42, dur: 11 } } : {}) } : {}) }) : null, will: [], boost: 1, surge: 0, peak: 0 });
@@ -276,6 +276,14 @@ export class Game {
       // étouffé : l'ennemi pèse assez sur le nœud pour bloquer les naissances
       const own = n.owner >= 0 ? d[n.owner] : 0;
       n.choked = n.owner >= 0 && (tot - own) > 40 && (tot - own) > tot * 0.38;
+      // siège : la part d'ennemis dans un large anneau autour du nœud étrangle ses naissances
+      if (n.owner >= 0) {
+        let o2 = 0, t2 = 0;
+        for (let s2 = 0; s2 < 4; s2++) { if (!this.species[s2].active) continue; const v = this.presence(s2, n.x, n.y, 112); t2 += v; if (s2 === n.owner) o2 = v; }
+        const foe = t2 - o2;
+        const sf = foe > 150 ? Math.max(0, Math.min(1, (foe / t2 - 0.16) / 0.40)) : 0;
+        n.siege = (n.siege || 0) + (sf - (n.siege || 0)) * 0.3;
+      } else n.siege = 0;
       const need = n.isHeart ? 90 : 45;
       const contender = (dom >= 0 && dom !== n.owner && best > need && best > tot * 0.6) ? dom : -1;
       const capTime = n.isHeart ? 7 : 2.6;
@@ -304,7 +312,9 @@ export class Game {
       let tot = 0, alive = 0;
       for (const sp of this.species) if (sp.active && sp.alive) { tot += sp.count; alive++; }
       const k = tot > 0 && alive > 1 ? (this.species[0].count / tot) * alive : 1;
-      const target = this.level.demo || this.difficulty === 2 ? 1 : Math.max(0.68, Math.min(1.18, 0.62 + 0.38 * k));
+      // en retard : les rivales ralentissent ; à égalité ou légère avance : elles accélèrent un peu ; quand le joueur écrase, elles lâchent prise
+      const curve = k < 1 ? 0.62 + 0.38 * k : k < 1.25 ? 1 + 0.6 * (k - 1) : Math.max(0.8, 1.15 - 1.1 * (k - 1.25));
+      const target = this.level.demo || this.difficulty === 2 ? 1 : Math.max(0.68, curve);
       this.band += (target - this.band) * 0.04;
     }
     let danger = 0;
@@ -441,15 +451,24 @@ export class Game {
     }
     P.srcN = sn; P.nodeN = nn;
 
-    // naissances
-    const want = [0, 0, 0, 0]; let total = 0, alive = 0;
+    // naissances : chaque source pèse selon sa nature, et d'autant moins qu'elle est assiégée
+    const want = [0, 0, 0, 0], srcOf = [null, null, null, null]; let total = 0, alive = 0;
     for (const sp of this.species) {
       alive += sp.count;
       if (!sp.active || !sp.alive) continue;
       const deficit = sp.cap - sp.count;
       if (deficit <= 0) continue;
+      const srcs = []; let wBase = 0, wEff = 0;
+      for (const n of this.nodes) {
+        if (n.owner !== sp.s || n.reserve <= 0) continue;
+        const base = n.isHeart ? 1.6 : 1, w = n.choked ? 0 : base * (1 - (n.siege || 0));
+        wBase += base; wEff += w;
+        if (w > 0.01) srcs.push({ n, w });
+      }
+      if (!srcs.length) continue;
       const early = this.time < 4 ? 3 : 1;
-      want[sp.s] = sp.traits.fertility * (sp.s > 0 ? this.band : 1) * early * sp.cap * Math.min(1, deficit / (0.06 * sp.cap)) * dt;
+      want[sp.s] = sp.traits.fertility * (sp.s > 0 ? this.band : 1) * early * sp.cap * Math.min(1, deficit / (0.06 * sp.cap)) * dt * (wEff / wBase);
+      srcOf[sp.s] = { srcs, wsum: wEff };
       total += want[sp.s];
     }
     const dead = Math.max(1, sim.N - alive * this.agentScale);
@@ -460,14 +479,12 @@ export class Game {
       for (const sp of this.species) {
         if (want[sp.s] <= 0) continue;
         const slots = Math.max(1, Math.round(SPAWN_N * want[sp.s] / total));
-        const srcs = this.nodes.filter(n => n.owner === sp.s && n.reserve > 0 && !n.choked);
-        if (!srcs.length) continue;
-        let wsum = 0; for (const n of srcs) wsum += n.isHeart ? 1.6 : 1;
+        const { srcs, wsum } = srcOf[sp.s];
         let acc = 0, ni = 0;
         for (let k = 0; k < slots && slot < SPAWN_N; k++) {
           const target = (k + 0.5) / slots * wsum;
-          while (ni < srcs.length - 1 && acc + (srcs[ni].isHeart ? 1.6 : 1) < target) { acc += srcs[ni].isHeart ? 1.6 : 1; ni++; }
-          const n = srcs[ni]; if (!n) break;
+          while (ni < srcs.length - 1 && acc + srcs[ni].w < target) { acc += srcs[ni].w; ni++; }
+          const n = srcs[ni].n;
           const b = slot * 4;
           sd[b] = n.x; sd[b + 1] = n.y; sd[b + 2] = sp.s; sd[b + 3] = n.r * 0.7; slot++;
         }
