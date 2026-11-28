@@ -61,7 +61,7 @@ export const ACTS = [
 export const LEVELS = [
   // ===================== ACTE I : LA BOÎTE =====================
   {
-    id: 'eveil', asides: [{ at: 20, text: 'Elle a bougé. Déjà.' }, { when: g => g.species[0].nodeCount >= 5, text: 'Cinq flocons. Elle les veut tous.' }], act: 0, tint: [1.0, 1.0, 1.0], name: 'Éveil', sub: 'Une spore s\'ouvre dans le noir.', par: 55,
+    id: 'eveil', tier: 0, asides: [{ at: 20, text: 'Elle a bougé. Déjà.' }, { when: g => g.species[0].nodeCount >= 5, text: 'Cinq flocons. Elle les veut tous.' }], act: 0, tint: [1.0, 1.0, 1.0], name: 'Éveil', sub: 'Une spore s\'ouvre dans le noir.', par: 55,
     day: 'Jour 1', note: 'Ensemencé la boîte 7 ce matin. Une spore de Physarum, cinq flocons d\'avoine. Rien d\'autre à signaler.',
     brief: 'Tu n\'es pas un être. Tu es l\'instinct d\'une chose qui pousse.\nMaintiens le clic gauche : la matière afflue vers toi. Déplace la souris sans lâcher : tu traces un courant, et elle le suit.\nMène-la jusqu\'aux nœuds de nourriture.',
     unlock: ['attract'],
@@ -78,7 +78,7 @@ export const LEVELS = [
     traits: { scent: 0.22 },
   },
   {
-    id: 'detour', asides: [{ at: 26, text: 'Elle longe le verre. Elle évite le sel, on dirait.' }], act: 0, tint: [0.75, 0.9, 1.3], name: 'Le détour', sub: 'La roche ne se traverse pas. Le sel ronge.', par: 80,
+    id: 'detour', tier: 0, asides: [{ at: 26, text: 'Elle longe le verre. Elle évite le sel, on dirait.' }], act: 0, tint: [0.75, 0.9, 1.3], name: 'Le détour', sub: 'La roche ne se traverse pas. Le sel ronge.', par: 80,
     day: 'Jour 2', note: 'Elle a trouvé les cinq flocons en une nuit. J\'ai ajouté des éclats de verre et un peu de sel, pour voir.',
     brief: 'Une veine coupée, et tout ce qui est derrière dépérit.\nClic droit : tu repousses la matière. Sers-t\'en pour la retirer du sel, ou pour élaguer.',
     unlock: ['attract', 'repel'],
@@ -100,7 +100,7 @@ export const LEVELS = [
     traits: { scent: 0.55 },
   },
   {
-    id: 'contact', asides: [{ at: 16, text: 'Voyons laquelle recule.' }, { when: g => g.nodes.some(n => n.owner === 1 && !n.isHeart && !n.connected), text: 'Elle a coupé la bleue de son cœur. Un hasard ?' }], act: 0, tint: [1.0, 1.05, 0.95], name: 'Premier contact', sub: 'Tu n\'es pas seul dans la boîte.', par: 170,
+    id: 'contact', tier: 0, asides: [{ at: 16, text: 'Voyons laquelle recule.' }, { when: g => g.nodes.some(n => n.owner === 1 && !n.isHeart && !n.connected), text: 'Elle a coupé la bleue de son cœur. Un hasard ?' }], act: 0, tint: [1.0, 1.05, 0.95], name: 'Premier contact', sub: 'Tu n\'es pas seul dans la boîte.', par: 170,
     day: 'Jour 4', note: 'Introduit une seconde souche, la bleue, dans la même boîte. D\'ordinaire elles s\'évitent.',
     brief: 'Une autre colonie pousse en face. Là où deux matières se touchent, la plus dense dévore l\'autre.\nTranche ses veines pour affamer ses nœuds, puis submerge son cœur.',
     unlock: ['attract', 'repel'],
@@ -118,7 +118,7 @@ export const LEVELS = [
     rivals: { 1: rival('azur', { aggression: 0.35, power: 0.4, delay: 12, tempo: 2.2, prongs: 1 }, { fertility: 0.065, capBase: 24000 }) },
   },
   {
-    id: 'lampe', asides: [{ at: 30, text: 'Elle attend que le faisceau passe. Elle attend.' }, { when: g => g.goalT > 30, text: 'Trente secondes sous la lampe. Aucune souche ne fait ça.' }], act: 0, tint: [1.35, 1.05, 0.7], name: 'La lampe', sub: 'La lumière brûle tout ce qu\'elle touche.', par: 150,
+    id: 'lampe', tier: 1, asides: [{ at: 30, text: 'Elle attend que le faisceau passe. Elle attend.' }, { when: g => g.goalT > 30, text: 'Trente secondes sous la lampe. Aucune souche ne fait ça.' }], act: 0, tint: [1.35, 1.05, 0.7], name: 'La lampe', sub: 'La lumière brûle tout ce qu\'elle touche.', par: 150,
     day: 'Jour 5', note: 'La souche 7 a dévoré la bleue. Dévoré. J\'installe la lampe : la lumière, elles détestent ça.',
     brief: 'Une lampe tourne au centre de la boîte. Le nœud le plus riche est juste dessous : tiens-le relié, malgré la brûlure, et la boîte est à toi.\nEspace : le Sursaut. Pendant quelques secondes, ta matière file et mord plus fort.',
     unlock: ['attract', 'repel', 'surge'],
@@ -139,7 +139,7 @@ export const LEVELS = [
 
   // ===================== ACTE II : L'INCUBATEUR =====================
   {
-    id: 'carmin', asides: [{ when: g => g.nodes.some(n => n.owner === 0 && n.organ), text: 'Une excroissance sur le nœud. Je n’ai jamais vu ça.' }, { at: 90, text: 'La rouge s’épuise. Elle, non.' }], act: 1, tint: [1.3, 0.8, 1.0], name: 'Carmin', sub: 'Elle est rapide. Elle ne s\'arrête jamais.', par: 240,
+    id: 'carmin', tier: 2, asides: [{ when: g => g.nodes.some(n => n.owner === 0 && n.organ), text: 'Une excroissance sur le nœud. Je n’ai jamais vu ça.' }, { at: 90, text: 'La rouge s’épuise. Elle, non.' }], act: 1, tint: [1.3, 0.8, 1.0], name: 'Carmin', sub: 'Elle est rapide. Elle ne s\'arrête jamais.', par: 240,
     day: 'Jour 7', note: 'Elle tient sous la lampe. Elle contourne le faisceau comme si elle le voyait venir. Je lui oppose la rouge, la plus vorace que j\'aie.',
     events: { sugar: 55, sugarMax: 3 },
     brief: 'Carmin lance de longs fouets fragiles et frappe tôt.\nNouveau : les organes. Pose le curseur sur un de tes nœuds et presse 1 : une Épine y pousse, un nuage corrosif qui tient le nœud sans toi. Un organe coûte la moitié de ce que rapporte son nœud.',
@@ -162,7 +162,7 @@ export const LEVELS = [
     rivals: { 2: rival('carmin', { aggression: 0.9, power: 0.56, delay: 6, tempo: 1.3, heartAfter: 90 }, { fertility: 0.108 }) },
   },
   {
-    id: 'sel', asides: [{ at: 40, text: 'La verte tient depuis des années. On verra bien.' }], act: 1, tint: [0.85, 1.0, 1.2], name: 'Mer de sel', sub: 'Lichen ne bouge presque pas. Lichen ne meurt presque pas.', par: 280,
+    id: 'sel', tier: 3, asides: [{ at: 40, text: 'La verte tient depuis des années. On verra bien.' }], act: 1, tint: [0.85, 1.0, 1.2], name: 'Mer de sel', sub: 'Lichen ne bouge presque pas. Lichen ne meurt presque pas.', par: 280,
     day: 'Jour 9', note: 'J\'ai parlé de la 7 à Mercier. Il a ri. Je monte un bain de sel et j\'y mets la vieille souche verte, celle qui ne meurt jamais.',
     brief: 'Le sel découpe la boîte en gués étroits. En face, Lichen : lent, épais, patient. Il était là avant toi, tient déjà deux nœuds et sait faire pousser une épine.\nE : la Toxine. Un nuage qui dissout tout ce qui n\'est pas toi.',
     unlock: ['attract', 'repel', 'surge', 'epine', 'toxin'],
@@ -191,7 +191,7 @@ export const LEVELS = [
     rivals: { 3: rival('lichen', { aggression: 0.45, power: 0.5, delay: 8, tempo: 2.0, organs: { epine: 1 } }) },
   },
   {
-    id: 'fievre', asides: [{ when: g => g.species[3].count > 4000, text: 'Le phage prend. Bien.' }, { when: g => g.ev.phageN >= 1 && g.time > 60 && g.species[3].count < 300, text: 'Elle s’est amputée. Toute seule. Elle a compris.' }], act: 1, tint: [1.15, 0.8, 1.3], name: 'La fièvre', sub: 'Quelque chose est entré dans tes veines.', par: 260,
+    id: 'fievre', tier: 3, asides: [{ when: g => g.species[3].count > 4000, text: 'Le phage prend. Bien.' }, { when: g => g.ev.phageN >= 1 && g.time > 60 && g.species[3].count < 300, text: 'Elle s’est amputée. Toute seule. Elle a compris.' }], act: 1, tint: [1.15, 0.8, 1.3], name: 'La fièvre', sub: 'Quelque chose est entré dans tes veines.', par: 260,
     day: 'Jour 11', note: 'Je dors mal. Ce soir j\'essaie le phage. Si ça ne l\'arrête pas, je ne sais pas ce qui l\'arrêtera.',
     events: { phage: { at: 30, every: 50, n: 1700, target: 'any', first: 'player' } }, phage: { s: 3 }, shield: 95,
     brief: 'Le laborantin a versé une goutte trouble sur la gélose. Un phage : il ne pousse pas, il ne tient rien, il dévore de proche en proche ce qui est relié.\nTes veines sont ses routes. Tranche-les devant lui, au clic droit, et il meurt de faim. Une Épine l\'arrête net. Azur brûle de la même fièvre.',
@@ -205,7 +205,7 @@ export const LEVELS = [
     rivals: { 1: rival('azur', { aggression: 0.6, power: 0.52, delay: 5, heartAfter: 120 }, { fertility: 0.105 }) },
   },
   {
-    id: 'trois', asides: [{ at: 30, text: 'Elles devraient s’allier contre elle. Elles ne savent pas.' }, { when: g => g.spores.length > 0, text: 'Elle leur tire dessus. Je ne sais pas comment le dire autrement.' }], act: 1, tint: [1.1, 0.9, 1.25], name: 'Trois cœurs', sub: 'Deux rivales. Elles se haïssent autant qu\'elles te haïssent.', par: 300,
+    id: 'trois', tier: 4, asides: [{ at: 30, text: 'Elles devraient s’allier contre elle. Elles ne savent pas.' }, { when: g => g.spores.length > 0, text: 'Elle leur tire dessus. Je ne sais pas comment le dire autrement.' }], act: 1, tint: [1.1, 0.9, 1.25], name: 'Trois cœurs', sub: 'Deux rivales. Elles se haïssent autant qu\'elles te haïssent.', par: 300,
     day: 'Jour 12', note: 'Elle a tranché ses propres veines pour laisser mourir l\'infection. Elle a sacrifié la moitié d\'elle-même, sans hésiter. Deux souches contre elle, cette fois.',
     events: { sugar: 60, sugarMax: 3, antibiotic: 50 }, shield: 110,
     brief: 'Azur et Carmin se disputent la même gélose. Laisse-les se saigner, ou frappe celle qui tourne le dos.\nTouche 2 sur un nœud : un Sporange, qui bombarde de spores le nœud ennemi le plus proche.\nA : le Bourgeon, une source temporaire posée sur ta matière, pour nourrir un assaut loin du cœur.',
@@ -226,7 +226,7 @@ export const LEVELS = [
     rivals: { 1: rival('azur', { aggression: 0.55, power: 0.5, delay: 6, heartAfter: 150 }, { fertility: 0.105 }), 2: rival('carmin', { aggression: 0.8, power: 0.55, delay: 6, tempo: 1.4, heartAfter: 150 }, { fertility: 0.105 }) },
   },
   {
-    id: 'dedale', asides: [{ when: g => g.nodes.some(n => n.owner === 0 && n.memo), text: 'Elle refait le même chemin. Exactement le même. Elle se souvient.' }], act: 1, tint: [0.7, 0.8, 1.1], name: 'Le dédale', sub: 'Des couloirs, des lampes, et quelque chose qui court dedans.', par: 330,
+    id: 'dedale', tier: 4, asides: [{ when: g => g.nodes.some(n => n.owner === 0 && n.memo), text: 'Elle refait le même chemin. Exactement le même. Elle se souvient.' }], act: 1, tint: [0.7, 0.8, 1.1], name: 'Le dédale', sub: 'Des couloirs, des lampes, et quelque chose qui court dedans.', par: 330,
     day: 'Jour 14', note: 'J\'ai construit un labyrinthe. On dit qu\'elles trouvent toujours le plus court chemin. Je veux voir combien de temps.',
     brief: 'La roche impose ses chemins. Trois passages seulement mènent en face, et chacun a sa lampe.\nTouche 3 sur un nœud : un Ganglion. Trace un courant en partant de lui, il le retient et le rejoue sans fin. Une route qui ne s\'oublie plus.',
     unlock: ALL,
@@ -256,7 +256,7 @@ export const LEVELS = [
     rivals: { 2: rival('carmin', { aggression: 0.7, power: 0.56, delay: 6, tempo: 1.4, organs: { sporange: 1 } }, { capBase: 30000, fertility: 0.1 }) },
   },
   {
-    id: 'etau', asides: [{ at: 120, text: 'Deux minutes. Elle tient.' }, { at: 200, text: 'Elle tient encore.' }], act: 1, tint: [0.9, 1.2, 0.85], name: 'L\'étau', sub: 'Au milieu. Entre deux faims.', par: 240,
+    id: 'etau', tier: 5, asides: [{ at: 120, text: 'Deux minutes. Elle tient.' }, { at: 200, text: 'Elle tient encore.' }], act: 1, tint: [0.9, 1.2, 0.85], name: 'L\'étau', sub: 'Au milieu. Entre deux faims.', par: 240,
     day: 'Jour 15', note: 'Elle a retenu le rythme des lampes. Je l\'ai placée au centre, entre les deux plus grosses cultures du labo. Qu\'elles en finissent.',
     events: { antibiotic: 40 }, shield: 100,
     brief: 'Tu germes au centre. Lichen à gauche, Azur à droite, déjà étendus, et pas un mur pour te couvrir.\nTiens quatre minutes et elles s\'épuiseront l\'une sur l\'autre. Ou choisis qui meurt en premier.',
@@ -278,7 +278,7 @@ export const LEVELS = [
 
   // ===================== ACTE III : DEHORS =====================
   {
-    id: 'noir', act: 2, tint: [0.6, 0.75, 1.25], name: 'Le noir', sub: 'Tu ne vois que ce que tu touches.', par: 330,
+    id: 'noir', tier: 4, act: 2, tint: [0.6, 0.75, 1.25], name: 'Le noir', sub: 'Tu ne vois que ce que tu touches.', par: 330,
     day: 'Nuit 16', note: 'Coupure de courant dans tout le bâtiment. Les incubateurs sont à l\'arrêt. J\'ai laissé la boîte 7 ouverte sur la paillasse, je crois. Je vérifierai demain.',
     dark: true, events: { amoeba: { at: 45, every: 70, max: 2 }, sugar: 70, sugarMax: 2 }, amoebas: [{ x: 930, y: 630 }],
     brief: 'Plus de lampe. Plus de couvercle. Plus de bords que tu connaisses.\nTu ne vois que ce que ta matière éclaire ; ce que tu as parcouru reste en pénombre, et la nourriture se devine à l\'odeur.\nQuelque chose d\'autre pousse ici. Et quelque chose rampe.\nNouvel organe, touche 4 : l\'Œil. Il éclaire loin, et te montre les courants des autres.',
@@ -303,10 +303,10 @@ export const LEVELS = [
     nodes: [{ x: 262, y: 160 }, { x: 420, y: 400 }, { x: 560, y: 160 }, { x: 330, y: 630 }, { x: 600, y: 660 }, { x: 850, y: 200, v: 24000, r: 21 }, { x: 850, y: 520 },
       { x: 1040, y: 110 }, { x: 1130, y: 440 }, { x: 1180, y: 640 }, { x: 1380, y: 140 }, { x: 1560, y: 250, v: 24000, r: 21 }, { x: 1250, y: 360 },
       { x: 1400, y: 470, o: 3 }, { x: 1550, y: 460, o: 3 }],
-    rivals: { 3: rival('lichen', { aggression: 0.5, power: 0.52, delay: 10, tempo: 2.0, heartAfter: 150 }) },
+    rivals: { 3: rival('lichen', { aggression: 0.4, power: 0.5, delay: 12, tempo: 2.2, heartAfter: 220, organs: { epine: 2 } }, { fertility: 0.078 }) },
   },
   {
-    id: 'leviathan', act: 2, tint: [0.95, 0.9, 0.7], name: 'Le Léviathan', sub: 'Au fond de l\'incubateur éteint, une boîte que personne n\'ouvre.', par: 420,
+    id: 'leviathan', tier: 5, act: 2, tint: [0.95, 0.9, 0.7], name: 'Le Léviathan', sub: 'Au fond de l\'incubateur éteint, une boîte que personne n\'ouvre.', par: 420,
     day: 'Étiquette', note: 'Boîte 0. Ne pas jeter. Ne pas ouvrir. (L\'écriture est ancienne, l\'encre a pâli.)',
     events: { phage: { at: 55, every: 48, n: 2400, target: 'any' }, sugar: 60, sugarMax: 3 }, phage: { s: 3 }, shield: 90,
     palette: { 1: { name: 'ivoire', deep: [0.20, 0.17, 0.10], mid: [0.92, 0.84, 0.62], hot: [1.00, 0.98, 0.90], css: '#e9d9a8' } },
@@ -325,7 +325,7 @@ export const LEVELS = [
     rivals: { 1: rival('leviathan', { aggression: 0.3, power: 0.5, delay: 4, tempo: 2.6, prongs: 1, heartAfter: 240 }) },
   },
   {
-    id: 'finale', asides: [{ at: 30, text: 'Elle est revenue dans le bac. Elles y sont toutes.' }], act: 2, tint: [1.4, 0.75, 0.7], name: 'Le grand bac', sub: 'Une seule souche sortira de ce bac.', par: 360,
+    id: 'finale', tier: 7, asides: [{ at: 30, text: 'Elle est revenue dans le bac. Elles y sont toutes.' }], act: 2, tint: [1.4, 0.75, 0.7], name: 'Le grand bac', sub: 'Une seule souche sortira de ce bac.', par: 360,
     day: 'Jour 17', note: 'Le courant est revenu. La boîte 7 est vide. La boîte 0 aussi. J\'ai tout retrouvé dans le grand bac, avec les trois dernières souches. Je scelle le bac.',
     events: { sugar: 50, sugarMax: 4, antibiotic: 45, amoeba: { at: 80, every: 90, max: 2 } }, shield: 110,
     brief: 'Trois colonies déjà installées. Une lampe. Du sel. Et toi, avec tout ce que tu es devenu.',
@@ -351,7 +351,7 @@ export const LEVELS = [
     },
   },
   {
-    id: 'couvercle', asides: [{ at: 60, text: 'Trois minutes trente.' }, { at: 180, text: 'Pourquoi va-t-elle vers le couvercle ?' }, { at: 235, text: 'Non. Non, non, non.' }], act: 2, tint: [1.25, 1.0, 0.8], name: 'Le couvercle', sub: 'Quatre minutes trente. Rien ne survit à ça.', par: 200,
+    id: 'couvercle', tier: 0, asides: [{ at: 60, text: 'Trois minutes trente.' }, { at: 180, text: 'Pourquoi va-t-elle vers le couvercle ?' }, { at: 235, text: 'Non. Non, non, non.' }], act: 2, tint: [1.25, 1.0, 0.8], name: 'Le couvercle', sub: 'Quatre minutes trente. Rien ne survit à ça.', par: 200,
     day: 'Jour 17, le soir', note: 'Stérilisation du bac à vingt-deux heures. J\'ai laissé le couvercle entrouvert pour la vapeur. Quatre minutes trente. Rien ne survit à ça. Rien.',
     events: { antibiotic: 24, amoeba: { at: 40, every: 75, max: 2 }, phage: { at: 110, every: 80, n: 1800, target: 'player', max: 2 } }, phage: { s: 3 },
     brief: 'Le bac va être stérilisé. À l\'autre bout, le couvercle bâille : une fente, de l\'air, dehors.\nIl n\'y a plus de rivale. Il y a le sel, les lampes, les amibes, la fièvre, et le temps.\nAtteins la fente. Relie-la à ton cœur. Tiens vingt-cinq secondes, et tu passes.',

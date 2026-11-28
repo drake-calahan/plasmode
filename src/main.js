@@ -228,7 +228,7 @@ function begin(lv, idx) {
   level = lv; levelIdx = idx;
   game.difficulty = save.opts.diff;
   game.ease = lv.run || lv.free ? 0 : ((save.fails || {})[lv.id] || 0);
-  game.tier = lv.run ? Math.min(12, save.run.depth - 1) : lv.free ? Math.floor(Object.values(save.picks).reduce((a, b) => a + b, 0) / 1.5) : Math.max(0, idx - 2);
+  game.tier = lv.run ? Math.min(12, save.run.depth - 1) : lv.tier !== undefined ? lv.tier : lv.free ? Math.floor(Object.values(save.picks).reduce((a, b) => a + b, 0) / 1.5) : Math.max(0, idx - 2);
   game.playerPal = playerPalette(lv.run ? save.run.picks : save.picks);
   game.load(lv, lv.run ? { ...playerTraits(save.run.picks), ...STRAINS[save.run.strain].traits } : playerTraits(save.picks));
   hintQueue = (lv.hints || []).slice(); hintShown = new Set(); asideQueue = (lv.asides || []).slice(); asideGap = 6;
