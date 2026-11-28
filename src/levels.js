@@ -116,7 +116,7 @@ export const LEVELS = [
     nodes: [{ x: 400, y: 190 }, { x: 400, y: 530 }, { x: 640, y: 360 }, { x: 860, y: 360, v: 42000, r: 24 }, { x: 860, y: 110 }, { x: 860, y: 610 },
       { x: 1080, y: 360 }, { x: 1320, y: 190 }, { x: 1320, y: 530 }],
     lights: [{ x: 860, y: 360, angle: 0, half: 0.24, range: 440, power: 1.7, update: spin(0.42, 1.2) }],
-    rivals: { 1: rival('azur', { aggression: 0.75, power: 0.55, delay: 6 }, { fertility: 0.1 }) },
+    rivals: { 1: rival('azur', { aggression: 0.6, power: 0.5, delay: 7, heartAfter: 110 }, { fertility: 0.09 }) },
   },
   {
     id: 'carmin', tint: [1.3, 0.8, 1.0], name: 'Carmin', sub: 'Elle est rapide. Elle ne s\'arrête jamais.',

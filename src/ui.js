@@ -6,6 +6,9 @@ import { LEVELS } from './levels.js';
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 const fmtTime = t => { t = Math.floor(t); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
 const fmtMass = n => n >= 1000 ? (n / 1000).toFixed(n >= 100000 ? 0 : 1).replace('.', ',') + ' k' : String(Math.round(n));
+// étoiles : trois sous le temps d'or, deux jusqu'à 1,6 fois ce temps, une pour toute victoire
+export const stars = (level, t) => !t ? 0 : !level.par ? 1 : t <= level.par ? 3 : t <= level.par * 1.6 ? 2 : 1;
+const starStr = n => '★'.repeat(n) + '☆'.repeat(3 - n);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export class UI {
@@ -52,6 +55,7 @@ export class UI {
           ${started ? `<button class="btn primary" data-act="continue">Continuer la culture</button>` : `<button class="btn primary" data-act="new">Ensemencer</button>`}
           ${started ? `<button class="btn" data-act="levels">Les boîtes</button>` : ''}
           <button class="btn" data-act="free" ${save.unlocked >= 3 || finished ? '' : 'disabled'}>Culture libre${save.unlocked >= 3 || finished ? '' : ' · verrouillée'}</button>
+          <button class="btn" data-act="help">Comment jouer</button>
           <button class="btn" data-act="watch">Contempler</button>
           <button class="btn" data-act="options">Réglages</button>
           ${started ? `<button class="btn small" data-act="reset" style="margin-top:14px">Recommencer une souche vierge</button>` : ''}
@@ -66,7 +70,7 @@ export class UI {
       const done = save.done[l.id], locked = i > save.unlocked, next = i === save.unlocked && !done;
       const best = save.best[l.id];
       return `<button class="dishc ${done ? 'done' : ''} ${locked ? 'locked' : ''} ${next ? 'next' : ''}" data-act="play" data-arg="${i}">
-        <div class="ring">${ROMAN[i]}</div><div class="nm">${esc(locked ? '· · ·' : l.name)}</div><div class="bt">${best ? fmtTime(best) : ''}</div></button>`;
+        <div class="ring">${ROMAN[i]}</div><div class="nm">${esc(locked ? '· · ·' : l.name)}</div><div class="bt">${best ? `<i class="st">${starStr(stars(l, best))}</i> ${fmtTime(best)}` : ''}</div></button>`;
     }).join('');
     this.show('levels', `<div class="panel" style="max-width:1100px"><div class="kicker">La culture</div><h2>Les boîtes</h2>
       <div class="dishes">${cells}</div>${this.genome(save.picks)}
@@ -93,6 +97,7 @@ export class UI {
       <div class="sub">${esc(level.goalText || '')}</div>
       <div class="menu"><button class="btn primary" data-act="resume">Reprendre</button>
       <button class="btn" data-act="retry">Recommencer la boîte</button>
+      <button class="btn" data-act="help">Comment jouer</button>
       <button class="btn" data-act="options">Réglages</button>
       <button class="btn" data-act="title">Abandonner</button></div></div>`, 'veil deep');
   }
@@ -115,10 +120,26 @@ export class UI {
       <div class="foot">La finesse de la matière s'applique au prochain lancement du jeu.</div></div>`, 'veil deep');
   }
 
+  help(from) {
+    const li = (k, t) => `<div class="hl"><b>${k}</b><span>${t}</span></div>`;
+    this.show('help', `<div class="panel" style="max-width:min(120vh,90vw)"><div class="kicker">Comment jouer</div><h2>L'instinct</h2>
+      <div class="helpg">
+        ${li('Appeler', 'Maintiens le clic gauche : la matière proche afflue vers le curseur.')}
+        ${li('Tracer', 'Glisse la souris sans lâcher : tu dessines un courant. La matière le suit encore quelques secondes après.')}
+        ${li('Nourrir', 'Un nœud relié au cœur par une veine devient une source : ta masse grandit. La matière coupée du réseau meurt de faim.')}
+        ${li('Trancher', 'Une veine coupée éteint tout ce qui est derrière. Vise les veines ennemies plutôt que leur masse.')}
+        ${li('Dévorer', 'Au contact, la matière la plus dense l’emporte. Concentre-toi pour percer, étale-toi pour grandir.')}
+        ${li('Repousser', 'Clic droit : la matière fuit le curseur et les courants s’effacent. Utile contre la lampe, le sel, l’antibiotique.')}
+        ${li('Vaincre', 'Submerge le cœur de chaque rivale. Si le tien tombe, la boîte est perdue.')}
+        ${li('Muter', 'Chaque boîte gagnée offre une mutation, gardée pour toute la culture.')}
+      </div>
+      <div class="row" style="margin-top:3vh"><button class="btn primary" data-act="${from}">Retour</button></div></div>`, 'veil deep');
+  }
+
   result(win, st, cards, save, level, hasNext) {
     const stats = `<div class="stats"><div class="stat"><b>${fmtTime(st.time)}</b><span>Durée</span></div>
       <div class="stat"><b>${fmtMass(st.peak)}</b><span>Matière maximale</span></div>
-      <div class="stat"><b>${st.nodes}</b><span>Nœuds tenus</span></div>${st.record ? `<div class="stat"><b>★</b><span>Record</span></div>` : ''}</div>`;
+      <div class="stat"><b>${st.nodes}</b><span>Nœuds tenus</span></div>${win && !level.free ? `<div class="stat"><b class="stb">${starStr(stars(level, st.time))}</b><span>${level.par ? 'Temps d’or ' + fmtTime(level.par) : 'Victoire'}${st.record ? ' · record' : ''}</span></div>` : ''}</div>`;
     if (!win) {
       this.show('result', `<div class="panel"><div class="kicker" style="color:#ff6a7a">Le cœur est tombé</div><h2 style="color:#ffd0d6;text-shadow:0 0 30px rgba(255,60,90,.6)">Dévoré</h2>
         <div class="sub">La gélose se souvient de toi. Elle ne te regrette pas.</div>${stats}

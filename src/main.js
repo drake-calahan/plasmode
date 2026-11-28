@@ -86,7 +86,7 @@ addEventListener('keydown', e => {
   audio.start();
   if (e.key === 'Shift') input.shift = true;
   if (e.repeat) return;
-  if (e.code === 'Escape') { if (mode === 'watch') toTitle(); else if (mode === 'play') act('pause'); else if (mode === 'pause') act('resume'); else if (ui.current === 'options') act(optFrom); else if (['levels', 'brief'].includes(ui.current)) act('title'); }
+  if (e.code === 'Escape') { if (mode === 'watch') toTitle(); else if (mode === 'play') act('pause'); else if (mode === 'pause') act('resume'); else if (ui.current === 'options' || ui.current === 'help') act(optFrom); else if (['levels', 'brief'].includes(ui.current)) act('title'); }
   if ((e.key || '').toLowerCase() === 'c' && (mode === 'play' || mode === 'watch' || mode === 'pause')) capture();
   if (mode === 'play') {
     const k = (e.key || '').toLowerCase();
@@ -148,7 +148,16 @@ game.on((type, d) => {
   }
   else if (type === 'deny') { audio.play('deny'); if (d.why === 'bud') ui.hint('Le bourgeon se pose sur ta propre matière.', 3500); }
   else if (type === 'bud') { audio.play('bud'); waves.push({ x: d.x, y: d.y, r: 80, c: PALETTES[0].hot, age: 0, dur: 0.8 }); }
-  else if (type === 'won' && !demo) { mode = 'ending'; endTimer = 3.2; endWin = true; audio.play('won'); ui.banner('Souche dominante', col(0)); document.body.classList.remove('playing'); }
+  else if (type === 'won' && !demo) {
+    mode = 'ending'; endTimer = 4.2; endWin = true; audio.play('won'); ui.banner('Souche dominante', col(0)); document.body.classList.remove('playing');
+    // sporulation : chaque nœud tenu éclate à son tour, du cœur vers les extrémités
+    const h = game.nodes.find(n => n.isHeart && n.home === 0) || game.nodes[0];
+    for (const n of game.nodes) if (n.owner === 0) {
+      const dl = Math.hypot(n.x - h.x, n.y - h.y) / 520;
+      waves.push({ x: n.x, y: n.y, r: 110, c: PALETTES[0].hot, age: -dl, dur: 1.3 });
+      waves.push({ x: n.x, y: n.y, r: 240, c: PALETTES[0].mid, age: -dl - 0.15, dur: 1.9 });
+    }
+  }
   else if (type === 'lost' && !demo) { mode = 'ending'; endTimer = 3.4; endWin = false; document.body.classList.remove('playing'); }
 });
 
@@ -195,6 +204,7 @@ function act(a, arg) {
     case 'resume': if (mode === 'pause') { mode = 'play'; document.body.classList.add('playing'); ui.hide(); } break;
     case 'options': optFrom = mode === 'pause' ? 'backpause' : 'title'; ui.options(save.opts, optFrom); break;
     case 'backpause': ui.pause(level); break;
+    case 'help': optFrom = mode === 'pause' ? 'backpause' : 'title'; ui.help(optFrom); break;
     case 'opt': { const [k, v] = arg.split('='); save.opts[k] = Number(v); persist(); applyOpts(); if (!['vol', 'music'].includes(k)) ui.options(save.opts, optFrom); break; }
     case 'mutate': {
       save.picks[arg] = (save.picks[arg] || 0) + 1; persist(); audio.play('mutate');
@@ -241,7 +251,7 @@ function update() {
   game.setPlayerWill(wx, wy, input.mode, input.all ? Math.max(input.radius, 300) : input.radius, input.all);
   // tracer : tant que le clic gauche est tenu et que la souris bouge, on peint un courant derrière elle
   if (input.mode > 0) {
-    if (!pen) pen = { x: wx, y: wy };
+    if (!pen) { pen = { x: wx, y: wy }; game.wipeFlows(); }   // nouveau geste : l'ancien courant s'efface
     const d = Math.hypot(wx - pen.x, wy - pen.y);
     if (d > 4) {
       if (d < 500) game.stroke(pen.x, pen.y, wx, wy, Math.max(16, Math.min(60, input.radius * 0.3)));
@@ -298,7 +308,7 @@ function frame(now) {
   render(rdt);
   requestAnimationFrame(frame);
 }
-let callK = 0, tintTo = [1, 1, 1];
+let callK = 0, tintTo = [1, 1, 1], lapseT = 0;
 let perfChecked = false, perfN = 0, perfSum = 0;
 let demoEnd = 0, devView = null, introT = 9, focus = null, focusK = 0, alarmT = 0;
 
@@ -343,6 +353,7 @@ function render(rdt = 1 / 60) {
   ren.aberr = 0.003 + 0.04 * Math.min(1, sk / 16) + 0.012 * game.danger;
   const me = game.species[0];
   for (let s = 0; s < 4; s++) ren.pulse[s] = 1 + (game.species[s].surge > 0 ? 1.5 : 0);
+  if (mode === 'ending' && endWin) ren.pulse[0] = 4.5;
 
   for (let i = 0; i < 3; i++) ren.tint[i] += (tintTo[i] - ren.tint[i]) * Math.min(1, rdt * 1.5);
   callK += ((mode === 'play' ? input.mode : 0) - callK) * Math.min(1, rdt * 8);
@@ -366,6 +377,7 @@ function render(rdt = 1 / 60) {
   for (const x of game.toxins) { const tc = x.s === 0 ? [0.9, 1.0, 0.25] : x.s > 3 ? [1.0, 0.25, 0.3] : PALETTES[x.s].mid; ren.sprite(x.x, x.y, x.r * 1.25, 5, tc[0], tc[1], tc[2], Math.min(1, x.life / 0.8), x.x * 0.01); }
   for (let i = waves.length - 1; i >= 0; i--) {
     const w = waves[i]; w.age += rdt;
+    if (w.age < 0) continue;
     if (w.age >= w.dur) { waves.splice(i, 1); continue; }
     ren.sprite(w.x, w.y, w.r, 3, w.c[0], w.c[1], w.c[2], w.age / w.dur);
   }
@@ -375,7 +387,14 @@ function render(rdt = 1 / 60) {
     ren.sprite(wx, wy, rad, 2, pc[0], pc[1], pc[2], 0, input.mode, input.mode !== 0 ? 1 : 0.3);
     ren.sprite(wx, wy, 7, 3, pc[0], pc[1], pc[2], 0.55);
   }
-  ren.draw(sim, time, game.P.loss, game.P.lights, game.P.lightsB, game.P.lightN);
+  // écran de résultat : la boîte se rejoue en accéléré derrière le panneau
+  let lapse = null;
+  if (mode === 'result' && game.history.length > 8) {
+    lapseT += rdt;
+    const n = game.history.length, run = 9, hold = 2.5, t = lapseT % (run + hold);
+    lapse = { frames: game.history, f: Math.min(n - 1, t / run * (n - 1)) };
+  } else lapseT = 0;
+  ren.draw(sim, time, game.P.loss, game.P.lights, game.P.lightsB, game.P.lightN, lapse);
 
   if (frameNo % 6 === 0) {
     if (mode === 'play' || mode === 'ending') ui.hudUpdate(game, input);

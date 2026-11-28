@@ -86,6 +86,8 @@ export class Game {
     this.goalT = 0;
     this.band = 1;
     this.warnings = [];
+    this.flowWipe = 0;
+    this.history = []; this.histStep = 1; this.histNext = 1;   // instantanés de densité pour l'accéléré de fin de boîte
     const ev0 = level.events || {};
     this.ev = { sugarN: 0, sugarT: (ev0.sugar || 60) * 0.75, antiT: (ev0.antibiotic || 60) * 0.9 };
     this.combat = 0; this.danger = 0;
@@ -212,6 +214,15 @@ export class Game {
     let clash = 0;
     for (let k = 0; k < D.length; k += 4) { const e = D[k + 1] + D[k + 2] + D[k + 3]; if (D[k] > 1 && e > 1) clash += Math.min(D[k], e); }
     this.combat += (Math.min(1, clash / 2500) - this.combat) * 0.35;
+
+    // mémoire de la boîte : un instantané basse résolution par seconde (puis de plus en plus espacés)
+    if (!this.level.demo && this.state === 'playing' && this.time >= this.histNext) {
+      this.histNext = this.time + this.histStep;
+      const h = new Uint8Array(D.length);
+      for (let k = 0; k < D.length; k++) { const v = D[k] * 3; h[k] = v > 255 ? 255 : v; }
+      this.history.push(h);
+      if (this.history.length > 420) { this.history = this.history.filter((_, i) => i % 2 === 0); this.histStep *= 2; }
+    }
 
     // connectivité
     for (const sp of this.species) {
@@ -469,6 +480,7 @@ export class Game {
       P.flowP[0] = all ? 1 : (t.flowObey ?? 0.7); P.flowP[1] = t.flowPower ?? 0.85; P.flowP[2] = t.flowSpeed ?? 1.6;
       // durée de vie d'un courant : la force tombe sous le seuil après flowLife secondes
       P.flowDecay = Math.pow(0.04, 1 / (60 * (t.flowLife ?? 9)));
+      if (this.flowWipe > 0) { this.flowWipe--; P.flowDecay = 0; }   // l'effacement précède la peinture du nouveau trait dans le même pas
     }
     P.dt = dt; P.time = this.time;
     sim.step(P);
@@ -479,6 +491,9 @@ export class Game {
   stroke(x0, y0, x1, y1, width, erase = false) {
     if (this.P.strokes.length < 24) this.P.strokes.push([x0, y0, x1, y1, width, 1, erase ? 1 : 0]);
   }
+
+  // efface vite tous les courants (un nouveau geste remplace le précédent)
+  wipeFlows() { this.flowWipe = 1; }
 
   // matière d'une espèce autour d'un point (en unités de matière)
   presence(s, x, y, r) {

@@ -182,6 +182,43 @@ void main(){
   o = vec4(max(col, 0.0), 1.0);
 }`;
 
+// accéléré de fin de boîte : la carte de densité, basse résolution, rendue comme des nappes lumineuses
+const LAPSE_FS = `#version 300 es
+precision highp float;
+precision highp sampler2D;
+in vec2 vUv;
+uniform sampler2D uA, uB, uWall;
+uniform vec2 uSim, uRes;
+uniform vec4 uView;
+uniform float uMix, uTime;
+uniform vec3 uMid[4], uHot[4];
+uniform vec3 uTint;
+out vec4 o;
+${COMMON}
+vec4 dens(vec2 uv){
+  vec2 e = vec2(1.0/215.0, 1.0/90.0)*0.6;
+  vec4 a = texture(uA, uv)*2.0 + texture(uA, uv+vec2(e.x,0.0)) + texture(uA, uv-vec2(e.x,0.0)) + texture(uA, uv+vec2(0.0,e.y)) + texture(uA, uv-vec2(0.0,e.y));
+  vec4 b = texture(uB, uv)*2.0 + texture(uB, uv+vec2(e.x,0.0)) + texture(uB, uv-vec2(e.x,0.0)) + texture(uB, uv+vec2(0.0,e.y)) + texture(uB, uv-vec2(0.0,e.y));
+  return mix(a, b, uMix)/6.0*85.0;   // unités de matière par cellule
+}
+void main(){
+  vec2 scr = (vUv-0.5)*uRes;
+  vec2 w = uView.xy + vec2(scr.x, -scr.y)/uView.z;
+  vec2 uv = w/uSim;
+  float n1 = fbm(w*0.006 + vec2(uTime*0.01, 0.0));
+  vec3 col = (vec3(0.012,0.021,0.030) + vec3(0.016,0.034,0.042)*n1) * uTint;
+  vec4 d = dens(uv);
+  for(int s=0;s<4;s++){
+    float v = 1.0 - exp(-d[s]*0.045);
+    col += mix(uMid[s], uHot[s], v*v*0.35) * v * 0.55;
+  }
+  vec4 wl = texture(uWall, uv);
+  float wallM = smoothstep(0.42, 0.58, wl.r);
+  col = mix(col, vec3(0.006,0.009,0.013), wallM);
+  if(uv.x<0.0||uv.y<0.0||uv.x>1.0||uv.y>1.0) col = vec3(0.004,0.006,0.009);
+  o = vec4(max(col,0.0), 1.0);
+}`;
+
 const SPRITE_VS = `#version 300 es
 precision highp float;
 layout(location=0) in vec4 aA; // x, y, taille, type
@@ -317,6 +354,9 @@ export class Renderer {
     this.pDown = program(gl, FULL_VS, DOWN_FS, 'down');
     this.pUp = program(gl, FULL_VS, UP_FS, 'up');
     this.pFinal = program(gl, FULL_VS, FINAL_FS, 'final');
+    this.pLapse = program(gl, FULL_VS, LAPSE_FS, 'lapse');
+    this.lapseTex = [0, 1].map(() => tex(gl, 215, 90, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR));
+    this.lapseIdx = [-1, -1];
     this.vao = gl.createVertexArray();
     this.spriteVao = gl.createVertexArray();
     this.spriteBuf = gl.createBuffer();
@@ -376,14 +416,43 @@ export class Renderer {
     d[i + 8] = c0; d[i + 9] = c1; d[i + 10] = c2; d[i + 11] = c3;
   }
 
-  draw(sim, time, loss, lights, lightsB, lightN) {
+  // lapse : { frames: [Uint8Array], f: position flottante dans les images } pour l'accéléré, sinon rendu normal
+  draw(sim, time, loss, lights, lightsB, lightN, lapse = null) {
     const gl = this.gl;
     this.resize();
     if (!this.scene) return;
     gl.disable(gl.BLEND);
     gl.bindVertexArray(this.vao);
+    let pr;
+    if (lapse) {
+      const n = lapse.frames.length, i0 = Math.max(0, Math.min(n - 1, Math.floor(lapse.f))), i1 = Math.min(n - 1, i0 + 1);
+      [i0, i1].forEach((idx, k) => {
+        if (this.lapseIdx[k] !== idx || this.lapseSrc !== lapse.frames) {
+          gl.bindTexture(gl.TEXTURE_2D, this.lapseTex[k]);
+          gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 215, 90, gl.RGBA, gl.UNSIGNED_BYTE, lapse.frames[idx]);
+          this.lapseIdx[k] = idx;
+        }
+      });
+      this.lapseSrc = lapse.frames;
+      pr = this.pLapse;
+      gl.useProgram(pr.p);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.scene.f);
+      gl.viewport(0, 0, this.w, this.h);
+      bindTex(gl, 0, this.lapseTex[0], pr.u.uA);
+      bindTex(gl, 1, this.lapseTex[1], pr.u.uB);
+      bindTex(gl, 2, sim.wall, pr.u.uWall);
+      gl.uniform2f(pr.u.uSim, SIM_W, SIM_H);
+      gl.uniform2f(pr.u.uRes, this.w, this.h);
+      gl.uniform4fv(pr.u.uView, this.view);
+      gl.uniform1f(pr.u.uMix, Math.max(0, Math.min(1, lapse.f - i0)));
+      gl.uniform1f(pr.u.uTime, time);
+      gl.uniform3fv(pr.u.uMid, this.mid);
+      gl.uniform3fv(pr.u.uHot, this.hot);
+      gl.uniform3fv(pr.u.uTint, this.tint);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    } else {
     // composition
-    let pr = this.pCompose;
+    pr = this.pCompose;
     gl.useProgram(pr.p);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.scene.f);
     gl.viewport(0, 0, this.w, this.h);
@@ -411,8 +480,10 @@ export class Renderer {
     gl.uniform3fv(pr.u.uTint, this.tint);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
+    }
+
     // sprites
-    if (this.spriteN > 0) {
+    if (!lapse && this.spriteN > 0) {
       pr = this.pSprite;
       gl.useProgram(pr.p);
       gl.bindVertexArray(this.spriteVao);
