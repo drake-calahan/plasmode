@@ -168,6 +168,10 @@ game.on((type, d) => {
   } else if (type === 'warn') {
     if (!demo) { audio.play('warn'); const [sx, sy] = ren.worldToScreen(d.x, d.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k, 'Antibiotique', '#ff6a7a'); if (!hintShown.has('anti')) { hintShown.add('anti'); ui.hint('Antibiotique : le cercle rouge va tout dissoudre. Clic droit pour retirer ta matière.', 6000); } }
   }
+  else if (type === 'migrate') {
+    waves.push({ x: d.to.x, y: d.to.y, r: 260, c: game.pal(0).hot, age: 0, dur: 1.6 }); waves.push({ x: d.from.x, y: d.from.y, r: 120, c: game.pal(0).mid, age: 0, dur: 1.0 });
+    if (!demo) { audio.play('eliminated'); flash = Math.max(flash, 0.8); const [sx, sy] = ren.worldToScreen(d.to.x, d.to.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k - 60, 'Le cœur migre', col(0)); ui.banner('Exode', col(0)); }
+  }
   else if (type === 'organ') {
     if (!demo && d.s === 0) { audio.play(d.organ ? 'organ' : 'click'); const [sx, sy] = ren.worldToScreen(d.node.x, d.node.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k - 46, d.organ ? ORGANS[d.organ].name + ' en croissance' : 'Organe résorbé', col(0)); }
   } else if (type === 'organReady') {
@@ -464,11 +468,13 @@ function render(rdt = 1 / 60) {
   callK += ((mode === 'play' ? input.mode : 0) - callK) * Math.min(1, rdt * 8);
   ren.call[0] = wx; ren.call[1] = wy; ren.call[2] = input.all ? Math.max(input.radius, 300) : input.radius; ren.call[3] = Math.abs(callK) < 0.02 ? 0 : callK;
   ren.eyeN = game.P.eyeN; ren.eyes.set(game.P.eyes);
+  ren.front[0] = game.P.front[0]; ren.front[1] = game.P.front[1];
   ren.clearSprites();
   const demo = level && level.demo;
   for (const n of game.nodes) {
     const col = n.owner >= 0 ? game.pal(n.owner).mid : n.exit ? [0.75, 0.9, 1.0] : [0.30, 0.52, 0.28];
     if (n.exit) { ren.sprite(n.x, n.y, n.r * 3.4, 1, 0.8, 0.92, 1.0, 0, n.phase, 1, 0, 1); }
+    if (n.kyste && !n.isHeart) { ren.sprite(n.x, n.y, n.r * 2.9, 2, 1.0, 0.9, 0.6, 0, 1, 0.55); }
     const cc = n.capBy >= 0 ? game.pal(n.capBy).mid : col;
     const k = n.prog > 0 ? 0.5 : 0;
     ren.sprite(n.x, n.y, n.r * (n.isHeart ? 2.4 : 2.1), n.isHeart ? 1 : 0, cc[0] * k + col[0] * (1 - k), cc[1] * k + col[1] * (1 - k), cc[2] * k + col[2] * (1 - k),

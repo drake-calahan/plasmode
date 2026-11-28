@@ -25,6 +25,7 @@ uniform vec4 uPulse;     // intensité des pulsations par espèce
 uniform float uFlash;
 uniform vec4 uCall;      // appel du joueur : x, y, rayon, force signée
 uniform vec3 uTint;      // teinte de la gélose, propre à chaque boîte
+uniform vec2 uFront;      // front de vapeur : abscisse, intensité
 uniform vec3 uEye[6];     // yeux du joueur : x, y, portée
 uniform int uEyeN;
 uniform vec4 uFedFloor;  // 1 pour une espèce qui ne dépend pas du champ nourricier (le phage) : jamais rendue affamée
@@ -198,6 +199,17 @@ void main(){
     col += vec3(1.0,0.86,0.58) * cone * (0.16 + 0.30/(1.0+dl*0.012)) * dust * shadow * min(uLightB[i].y,1.0);
   }
 
+  // --- la vapeur : un mur blanc qui avance, bouillonnant, bordé d'un liseré brûlant ---
+  if(uFront.y > 0.0){
+    float edge = uFront.x + 14.0*sin(w.y*0.035 + uTime*1.3) + 9.0*sin(w.y*0.11 - uTime*2.1);
+    float inS = smoothstep(edge, edge - 70.0, w.x);
+    float boil = fbm(vec2(w.x*0.012 - uTime*0.35, w.y*0.012 + uTime*0.1));
+    vec3 steam = vec3(0.62,0.66,0.70)*(0.45 + 0.75*boil);
+    col = mix(col, steam, inS*0.93);
+    float lip = exp(-abs(w.x - edge)*0.06);
+    col += vec3(1.0,0.82,0.6)*lip*(0.5 + 0.5*boil)*0.9;
+    col += vec3(1.0,0.9,0.75)*smoothstep(edge + 160.0, edge, w.x)*0.06;   // la chaleur se sent avant d'arriver
+  }
   col += uFlash*vec3(0.5,0.42,0.2)*cover;
   if(inside < 0.5) col = vec3(0.004,0.006,0.009);
   o = vec4(max(col, 0.0), 1.0);
@@ -461,6 +473,7 @@ export class Renderer {
     this.tint = new Float32Array([1, 1, 1]);
     this.fedFloor = new Float32Array(4);
     this.eyes = new Float32Array(18); this.eyeN = 0;
+    this.front = [0, 0];
     this.deep = new Float32Array(12); this.mid = new Float32Array(12); this.hot = new Float32Array(12);
   }
 
@@ -563,6 +576,7 @@ export class Renderer {
     gl.uniform4fv(pr.u.uCall, this.call);
     gl.uniform3fv(pr.u.uTint, this.tint);
     gl.uniform4fv(pr.u.uFedFloor, this.fedFloor);
+    gl.uniform2f(pr.u.uFront, this.front[0], this.front[1]);
     gl.uniform3fv(pr.u.uEye, this.eyes);
     gl.uniform1i(pr.u.uEyeN, this.eyeN);
     gl.drawArrays(gl.TRIANGLES, 0, 3);

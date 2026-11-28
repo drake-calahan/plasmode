@@ -29,6 +29,7 @@ uniform vec4 uDoom;   // faim supplémentaire par espèce (colonie décapitée)
 uniform vec4 uToxin[${MAX_TOX}]; // x, y, rayon, puissance (nuage toxique qui épargne l'espèce x de uToxinB)
 uniform vec4 uToxinB[${MAX_TOX}];
 uniform int uToxinN;
+uniform vec2 uFront;   // front de vapeur : abscisse, puissance (tout ce qui est à gauche est stérilisé)
 uniform vec4 uKind;    // nature de chaque espèce : 0 colonie, 1 phage (vit sur la piste des autres, convertit ce qu'il tue)
 uniform vec2 uPhage;   // probabilité de conversion, durée de vie d'un agent phage
 layout(location=0) out vec4 oA;
@@ -155,6 +156,7 @@ void main(){
       harm += uLightB[i].y * smoothstep(uLight[i].w, uLight[i].w*0.6, diff) / tc.z;
     }
   }
+  if(uFront.y > 0.0) harm += uFront.y * smoothstep(uFront.x, uFront.x - 36.0, np.x);
   for(int i=0;i<uToxinN;i++){
     if(int(uToxinB[i].x+0.5)==s) continue;
     float dl = distance(np, uToxin[i].xy);
@@ -546,6 +548,7 @@ export class Sim {
     gl.uniform1i(pr.u.uToxinN, P.toxinN);
     gl.uniform4fv(pr.u.uDoom, P.doom);
     gl.uniform4fv(pr.u.uKind, P.kind);
+    gl.uniform2f(pr.u.uFront, P.front[0], P.front[1]);
     gl.uniform2f(pr.u.uPhage, P.phageConv, P.phageLife);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     this.agents.swap();

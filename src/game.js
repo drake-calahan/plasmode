@@ -37,7 +37,7 @@ export class Game {
       wills: new Float32Array(MAX_WILL * 4), willsB: new Float32Array(MAX_WILL * 4), willN: 0,
       lights: new Float32Array(MAX_LIGHT * 4), lightsB: new Float32Array(MAX_LIGHT * 4), lightN: 0,
       toxins: new Float32Array(MAX_TOX * 4), toxinsB: new Float32Array(MAX_TOX * 4), toxinN: 0,
-      kind: new Float32Array(4), phageConv: 0.45, phageLife: 16, eyes: new Float32Array(18), eyeN: 0,
+      kind: new Float32Array(4), phageConv: 0.45, phageLife: 16, eyes: new Float32Array(18), eyeN: 0, front: [0, 0],
       doom: new Float32Array(4),
       src: new Float32Array(MAX_SRC * 4), srcN: 0,
       nodes: new Float32Array(MAX_SRC * 4), nodeN: 0,
@@ -104,7 +104,7 @@ export class Game {
       prog: 0, capBy: -1, connected: true, reserve: 1, phase: Math.random() * 6.28, dens: [0, 0, 0, 0] });
     // n.o : nœud déjà tenu par une colonie au début de la boîte
     for (const n of level.nodes) this.nodes.push({ x: n.x, y: n.y, r: n.r || 17, v: n.v || 16000, owner: n.o ?? -1, home: -1, isHeart: false,
-      prog: 0, capBy: -1, connected: n.o !== undefined, reserve: n.o !== undefined ? 1 : 0, pre: n.o !== undefined, exit: !!n.exit, phase: Math.random() * 6.28, dens: [0, 0, 0, 0] });
+      prog: 0, capBy: -1, connected: n.o !== undefined, reserve: n.o !== undefined ? 1 : 0, pre: n.o !== undefined, exit: !!n.exit, kyste: !!n.kyste, phase: Math.random() * 6.28, dens: [0, 0, 0, 0] });
     // level.pre : [x, y, espèce] désigne des nœuds déjà tenus au début de la boîte
     for (const [px, py, po] of (level.pre || [])) {
       const n = this.nodes.find(m => !m.isHeart && Math.abs(m.x - px) < 2 && Math.abs(m.y - py) < 2);
@@ -511,6 +511,15 @@ export class Game {
 
     this.updateOrgans(dt);
     this.updateAmoebas(dt);
+    // front de vapeur (boîte finale) : il part après un délai et avance à vitesse constante
+    const fr = this.level.front;
+    this.frontX = fr ? Math.max(-60, (this.time - fr.start) * fr.speed) : -1e9;
+    P.front[0] = this.frontX; P.front[1] = fr && this.time > fr.start - 4 ? fr.power : 0;
+    // exode : le cœur du joueur migre vers un kyste relié plus avancé que lui
+    if (fr && this.state === 'playing') {
+      const heart = this.nodes.find(n => n.isHeart && n.home === 0);
+      if (heart) for (const n of this.nodes) if ((n.kyste || n.exit) && n.owner === 0 && n.connected && n.reserve > 0.9 && n.x > heart.x + 40 && (n.mature ?? 1) > 0.45) { this.moveHeart(heart, n); break; }
+    }
     // yeux du joueur : ils éclairent le noir et dévoilent les courants ennemis
     let en = 0;
     for (const n of this.nodes) if (n.owner === 0 && n.organ === 'oeil' && n.growing <= 0 && en < 6) { P.eyes[en * 3] = n.x; P.eyes[en * 3 + 1] = n.y; P.eyes[en * 3 + 2] = 440; en++; }
@@ -621,6 +630,13 @@ export class Game {
   // trait de courant de (x0,y0) à (x1,y1) ; erase = gomme
   stroke(x0, y0, x1, y1, width, erase = false, s = 0) {
     if (this.P.strokes.length < 160) this.P.strokes.push([x0, y0, x1, y1, width, 1, erase ? 1 : 0, s]);
+  }
+
+  // le cœur change de nœud : l'ancien devient un nœud ordinaire, le nouveau porte désormais la colonie
+  moveHeart(from, to) {
+    from.isHeart = false; from.home = -1; from.r = 17;
+    to.isHeart = true; to.home = from.owner; to.r = 26; to.organ = null; to.memo = null; to.growing = 0; to.connected = true; to.reserve = 1;
+    this.emit('migrate', { from, to });
   }
 
   // ---- organes : un nœud tenu peut se spécialiser ----
