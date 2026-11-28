@@ -80,7 +80,7 @@ addEventListener('wheel', e => {
     const nz = Math.max(1, Math.min(3.2 * ((level && level.world) || 1), cam.z * (e.deltaY > 0 ? 0.87 : 1.15)));
     const sc = ren.baseScale() * nz;
     cam.x = before[0] - (e.clientX * dpr - canvas.width / 2) / sc; cam.y = before[1] - (e.clientY * dpr - canvas.height / 2) / sc; cam.z = nz;
-  } else input.radius = Math.max(45, Math.min(440, input.radius * (e.deltaY > 0 ? 0.88 : 1.14)));
+  } else input.radius = Math.max(45, Math.min(440 * ((level && level.world) || 1), input.radius * (e.deltaY > 0 ? 0.88 : 1.14)));
 }, { passive: false });
 addEventListener('keydown', e => {
   audio.start();
@@ -248,7 +248,7 @@ function begin(lv, idx) {
   game.load(lv, lv.run ? { ...playerTraits(save.run.picks), ...STRAINS[save.run.strain].traits } : playerTraits(save.picks));
   hintQueue = (lv.hints || []).slice(); hintShown = new Set(); asideQueue = (lv.asides || []).slice(); asideGap = 6;
   waves.length = 0; shake = 0; flash = 0;
-  input.radius = 150; input.l = input.r = false;
+  input.radius = 150 * (lv.world || 1); input.l = input.r = false;
   ui.hide(); ui.hudOn(lv, idx, game.unlock);
   document.body.classList.add('playing');
   audio.setKey(idx < 0 ? Math.floor(Math.random() * 10) : idx);

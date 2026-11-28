@@ -26,7 +26,7 @@ export default async (a) => {
       else if (best) {
         // chemin : on descend le champ de distance de la cible depuis le nœud d'origine ;
         // le trait part de la dernière zone tenue et s'arrête 170 px au-delà
-        const field = g.nodes[best.i].distField; const C = 8, LW = 215, LH = 90;
+        const field = g.nodes[best.i].distField; const C = 1720 * (g.level.world || 1) / 215, LW = 215, LH = 90;
         let ci = Math.floor(from.x / C), cj = Math.floor(from.y / C), gap = 0, startIdx = 0;
         const all = [[from.x, from.y]];
         for (let s = 0; s < 400; s++) {
@@ -62,7 +62,7 @@ export default async (a) => {
       if (phS && phS.count > 1500) {
         const D = g.sim.density; let sx = 0, sy = 0, sw = 0;
         for (let j = 0; j < 90; j++) for (let i = 0; i < 215; i++) { const k = (j * 215 + i) * 4; const v = D[k + phS.s]; if (v > 2 && D[k] > 1) { sx += i * v; sy += j * v; sw += v; } }
-        if (sw > 300) ph = G.ren.worldToScreen((sx / sw + 0.5) * 8, (sy / sw + 0.5) * 8);
+        if (sw > 300) { const C2 = 1720 * (g.level.world || 1) / 215; ph = G.ren.worldToScreen((sx / sw + 0.5) * C2, (sy / sw + 0.5) * C2); }
       }
       const scr = pt ? G.ren.worldToScreen(pt.x, pt.y) : null;
       return JSON.stringify({ mode: G.info().mode, state: g.state, t: g.time, pt, scr, path, cd: g.cd, unlock: g.unlock, combat: g.combat, organ, ph,

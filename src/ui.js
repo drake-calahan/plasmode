@@ -54,7 +54,7 @@ export class UI {
 
   title(save) {
     const started = save.unlocked > 0 || Object.keys(save.done).length > 0;
-    const finished = save.done.couvercle;
+    const finished = save.done.labo;
     this.show('title', `<div class="title" style="text-align:center">
         <h1>PLASMODE</h1>
         <div class="tag">Tu n'es pas un être. Tu es l'instinct d'une chose qui pousse.</div>
@@ -152,7 +152,7 @@ export class UI {
   // le carnet du laborantin : toutes les pages déjà lues
   carnet(save) {
     const pages = LEVELS.filter((l, i) => l.note && i <= save.unlocked).map(l => `<div class="note page"><b>${esc(l.day || '')}</b>${esc(l.note)}</div>`).join('');
-    const last = save.done.couvercle ? `<div class="note page"><b>Jour 18</b>Le bac est propre. Le siphon de l’évier, lui, est jaune.</div>` : '';
+    const last = save.done.labo ? `<div class="note page"><b>Jour 19</b>(La page est blanche. Un filament jaune la traverse, de la reliure jusqu’au bord.)</div>` : '';
     this.show('carnet', `<div class="panel" style="max-width:min(120vh,92vw)"><div class="kicker">Boîte 7</div><h2>Le carnet</h2>
       <div class="carnet">${pages}${last}</div>
       <div class="row" style="margin-top:2.5vh"><button class="btn primary" data-act="title">Retour</button></div></div>`, 'veil deep');
@@ -210,11 +210,13 @@ export class UI {
   }
 
   ending(save) {
-    this.show('ending', `<div class="panel"><div class="note"><b>Jour 18</b>Le bac est propre. Le siphon de l’évier, lui, est jaune.</div>
-      <div class="kicker">Fin de la culture</div><h2>Dehors</h2>
-      <div class="brief" style="margin-top:3vh">Quatorze boîtes. Un couvercle entrouvert. Une canalisation tiède, et au bout, la nuit.\nTu ne sais pas ce qu’est un laborantin, ni un carnet, ni la peur de quelqu’un qui te regarde pousser.\nTu sais seulement qu’il y a de la place. Beaucoup de place.</div>
+    this.show('ending', `<div class="panel"><div class="note"><b>Jour 19</b>(La page est blanche. Un filament jaune la traverse, de la reliure jusqu’au bord.)</div>
+      <div class="kicker">Fin de la culture</div><h2>Croissance absolue</h2>
+      <div class="brief" style="margin-top:3vh">Il n’y a plus de laboratoire. Il y a un couloir, un escalier, une rue, une ville qui dort.
+Tu ne sais pas ce qu’est une ville. Tu sais seulement que c’est tiède, que c’est humide par endroits, et que rien n’y pousse encore.
+Rien n’y pousse encore.</div>
       ${this.genome(save.picks)}
-      <div class="row" style="margin-top:3vh"><button class="btn primary" data-act="free">Culture libre</button><button class="btn" data-act="levels">Les boîtes</button><button class="btn" data-act="title">Retour au titre</button></div></div>`, 'veil deep');
+      <div class="row" style="margin-top:3vh"><button class="btn primary" data-act="free">Culture sans fin</button><button class="btn" data-act="carnet">Le carnet</button><button class="btn" data-act="title">Retour au titre</button></div></div>`, 'veil deep');
   }
 
   // ---- HUD ----
