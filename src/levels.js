@@ -25,6 +25,8 @@ function blobPath(ctx, x, y, r, rnd, lobes = 7, rough = 0.35) {
   ctx.closePath();
 }
 export function blob(ctx, x, y, r, rnd, lobes, rough) { blobPath(ctx, x, y, r, rnd, lobes, rough); ctx.fill(); }
+// anneau de verre (une autre boîte) avec une ouverture : centre, rayon, épaisseur, angle et largeur de l'ouverture
+function ring(ctx, x, y, R, thick, gapAt, gapW) { ctx.lineWidth = thick; ctx.lineCap = 'butt'; ctx.beginPath(); ctx.arc(x, y, R, gapAt + gapW / 2, gapAt - gapW / 2 + 6.2832); ctx.stroke(); ctx.lineCap = 'round'; }
 function line(ctx, pts, w) { ctx.lineWidth = w; ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); }
 // le sel se dessine en vert, par-dessus, sans effacer la roche
 export function salt(ctx, fn) {
@@ -277,7 +279,7 @@ export const LEVELS = [
   {
     id: 'noir', act: 2, tint: [0.6, 0.75, 1.25], name: 'Le noir', sub: 'Tu ne vois que ce que tu touches.', par: 330,
     day: 'Nuit 16', note: 'Coupure de courant dans tout le bâtiment. Les incubateurs sont à l\'arrêt. J\'ai laissé la boîte 7 ouverte sur la paillasse, je crois. Je vérifierai demain.',
-    dark: true, events: { amoeba: { at: 45, every: 70, max: 2 }, sugar: 70, sugarMax: 2 }, amoebas: [{ x: 760, y: 190 }],
+    dark: true, events: { amoeba: { at: 45, every: 70, max: 2 }, sugar: 70, sugarMax: 2 }, amoebas: [{ x: 930, y: 630 }],
     brief: 'Plus de lampe. Plus de couvercle. Plus de bords que tu connaisses.\nTu ne vois que ce que ta matière éclaire ; ce que tu as parcouru reste en pénombre, et la nourriture se devine à l\'odeur.\nQuelque chose d\'autre pousse ici. Et quelque chose rampe.',
     unlock: ALL,
     hints: [
@@ -286,14 +288,19 @@ export const LEVELS = [
     ],
     goalText: 'Trouve ce qui pousse dans le noir, et dévore-le.',
     walls(ctx) {
-      dish(ctx, 14, 60); const r = rng(202);
-      blob(ctx, 470, 330, 64, r); blob(ctx, 690, 560, 50, r); blob(ctx, 900, 300, 76, r); blob(ctx, 1120, 520, 58, r); blob(ctx, 1280, 220, 62, r);
-      blob(ctx, 620, 120, 40, r); blob(ctx, 1050, 110, 36, r); blob(ctx, 1460, 420, 44, r); blob(ctx, 330, 600, 34, r);
-      line(ctx, [[1000, 720], [1000, 600]], 30); line(ctx, [[760, 0], [760, 70]], 30);
+      // la paillasse, la nuit : ta boîte restée ouverte, une autre boîte au loin, un portoir à tubes, le pied d'une fiole, une règle
+      dish(ctx, 14, 46);
+      ring(ctx, 200, 210, 132, 16, 0.55, 1.0);
+      ring(ctx, 1470, 530, 152, 16, 3.3, 0.8);
+      for (const tx of [740, 815, 890, 965]) for (const ty of [310, 385]) { ctx.beginPath(); ctx.arc(tx, ty, 22, 0, 6.3); ctx.fill(); }
+      ctx.beginPath(); ctx.arc(1180, 220, 68, 0, 6.3); ctx.fill();
+      line(ctx, [[430, 540], [760, 600]], 26);
+      line(ctx, [[1040, 600], [1040, 720]], 28);
     },
-    hearts: [{ x: 170, y: 200, s: 0 }, { x: 1560, y: 600, s: 3 }],
-    nodes: [{ x: 330, y: 400 }, { x: 420, y: 150 }, { x: 600, y: 420 }, { x: 560, y: 640 }, { x: 800, y: 480 }, { x: 760, y: 190, v: 24000, r: 21 }, { x: 980, y: 150 },
-      { x: 1040, y: 400 }, { x: 900, y: 640 }, { x: 1180, y: 300 }, { x: 1230, y: 620 }, { x: 1380, y: 110 }, { x: 1420, y: 300, v: 24000, r: 21 }, { x: 1560, y: 180 }, { x: 1340, y: 480, o: 3 }, { x: 1480, y: 520, o: 3 }],
+    hearts: [{ x: 200, y: 210, s: 0 }, { x: 1500, y: 560, s: 3 }],
+    nodes: [{ x: 262, y: 160 }, { x: 420, y: 400 }, { x: 560, y: 160 }, { x: 330, y: 630 }, { x: 600, y: 660 }, { x: 850, y: 200, v: 24000, r: 21 }, { x: 850, y: 520 },
+      { x: 1040, y: 110 }, { x: 1130, y: 440 }, { x: 1180, y: 640 }, { x: 1380, y: 140 }, { x: 1560, y: 250, v: 24000, r: 21 }, { x: 1250, y: 360 },
+      { x: 1400, y: 470, o: 3 }, { x: 1550, y: 460, o: 3 }],
     rivals: { 3: rival('lichen', { aggression: 0.5, power: 0.52, delay: 10, tempo: 2.0, heartAfter: 150 }) },
   },
   {

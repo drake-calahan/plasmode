@@ -6,7 +6,7 @@ import { Game, PALETTES, PHAGE_PALETTE, makeAI } from './game.js';
 import { LEVELS, randomLevel, demoLevel, RIVALS } from './levels.js';
 import { MUTATIONS, playerTraits, draft } from './mutations.js';
 import { AudioEngine } from './audio.js';
-import { UI, ORGANS } from './ui.js';
+import { UI, ORGANS, stars } from './ui.js';
 
 window.__errs = [];
 addEventListener('error', e => window.__errs.push(String(e.message)));
@@ -14,7 +14,7 @@ addEventListener('unhandledrejection', e => window.__errs.push(String(e.reason))
 
 // ---- sauvegarde ----
 const SAVE_KEY = 'plasmode.save.v1';
-const defaults = () => ({ unlocked: 0, picks: {}, best: {}, done: {}, opts: { vol: 0.8, music: 0.8, diff: 1, quality: 2, bloom: 1, shake: 1, fps: 0 } });
+const defaults = () => ({ unlocked: 0, picks: {}, best: {}, done: {}, bestRun: 0, opts: { vol: 0.8, music: 0.8, diff: 1, quality: 2, bloom: 1, shake: 1, fps: 0 } });
 let save = defaults();
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) { save = { ...defaults(), ...s, opts: { ...defaults().opts, ...(s.opts || {}) } }; } } catch (e) { /* sauvegarde illisible : on repart de zéro */ }
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* stockage indisponible */ } };
@@ -86,7 +86,7 @@ addEventListener('keydown', e => {
   audio.start();
   if (e.key === 'Shift') input.shift = true;
   if (e.repeat) return;
-  if (e.code === 'Escape') { if (mode === 'watch') toTitle(); else if (mode === 'play') act('pause'); else if (mode === 'pause') act('resume'); else if (ui.current === 'options' || ui.current === 'help') act(optFrom); else if (['levels', 'brief', 'carnet'].includes(ui.current)) act('title'); }
+  if (e.code === 'Escape') { if (mode === 'watch') toTitle(); else if (mode === 'play') act('pause'); else if (mode === 'pause') act('resume'); else if (ui.current === 'options' || ui.current === 'help') act(optFrom); else if (['levels', 'brief', 'carnet', 'strains'].includes(ui.current)) act('title'); }
   if ((e.key || '').toLowerCase() === 'c' && (mode === 'play' || mode === 'watch' || mode === 'pause')) capture();
   if (mode === 'play') {
     const k = (e.key || '').toLowerCase();
@@ -204,6 +204,19 @@ game.on((type, d) => {
   else if (type === 'lost' && !demo) { mode = 'ending'; endTimer = 3.4; endWin = false; lostWhy = d.why || 'heart'; document.body.classList.remove('playing'); if (lostWhy === 'fail') { flash = 2.5; shake = 22; audio.play('dead'); ui.banner('Stérilisation', '#ffffff'); } }
 });
 
+// ---- culture sans fin : une suite de boîtes tirées au hasard, de plus en plus dures, avec son propre génome ----
+export const STRAINS = {
+  p7: { name: 'P-7', text: 'La souche du carnet. Équilibrée, patiente, sans faiblesse marquée.', traits: {}, need: null },
+  fouet: { name: 'Fouet', text: 'Rapide, mordante, fragile. Elle vit de vitesse et meurt de s’arrêter.', traits: { speed: 78, attack: 1.15, tough: 0.86, sat: 1.15, hunger: 0.1 }, need: 'carmin' },
+  cuirasse: { name: 'Cuirasse', text: 'Lente, épaisse, tenace. Elle avance comme une marée et ne recule pas.', traits: { speed: 50, tough: 1.45, sat: 1.7, attack: 0.95, capBase: 38000 }, need: 'sel' },
+};
+function runLevel() {
+  const r = save.run, d = r.depth;
+  const lv = randomLevel(r.seed + d * 7919, d < 3 ? 1 : d < 6 ? 2 : 3, Math.min(3, 1 + d / 4));
+  lv.run = true; lv.name = 'Boîte ' + d; lv.sub = 'Culture sans fin · souche ' + STRAINS[r.strain].name;
+  return lv;
+}
+
 // ---- actions de l'interface ----
 let optFrom = 'title';
 function startDemo() {
@@ -214,8 +227,8 @@ function startDemo() {
 function begin(lv, idx) {
   level = lv; levelIdx = idx;
   game.difficulty = save.opts.diff;
-  game.tier = lv.free ? Math.floor(Object.values(save.picks).reduce((a, b) => a + b, 0) / 1.5) : Math.max(0, idx - 2);
-  game.load(lv, playerTraits(save.picks));
+  game.tier = lv.run ? Math.min(12, save.run.depth - 1) : lv.free ? Math.floor(Object.values(save.picks).reduce((a, b) => a + b, 0) / 1.5) : Math.max(0, idx - 2);
+  game.load(lv, lv.run ? { ...playerTraits(save.run.picks), ...STRAINS[save.run.strain].traits } : playerTraits(save.picks));
   hintQueue = (lv.hints || []).slice(); hintShown = new Set(); asideQueue = (lv.asides || []).slice(); asideGap = 6;
   waves.length = 0; shake = 0; flash = 0;
   input.radius = 150; input.l = input.r = false;
@@ -239,9 +252,17 @@ function act(a, arg) {
     case 'continue': { const i = Math.min(save.unlocked, LEVELS.length - 1); pending = { lv: LEVELS[i], idx: i }; mode = 'brief'; ui.brief(LEVELS[i], i); break; }
     case 'levels': mode = 'title'; ui.levels(save); break;
     case 'play': { const i = Number(arg); pending = { lv: LEVELS[i], idx: i }; mode = 'brief'; ui.brief(LEVELS[i], i); break; }
-    case 'free': { const seed = 1000 + Math.floor(Math.random() * 9000); const lv = randomLevel(seed, Math.random() < 0.5 ? 2 : 3, 1 + Math.min(2, Object.keys(save.done).length / 5)); pending = { lv, idx: -1 }; mode = 'brief'; ui.hudOff(); ui.brief(lv, -1); break; }
+    case 'free': {
+      // culture sans fin : on reprend la culture en cours, sinon on choisit une souche
+      ui.hudOff();
+      if (save.run) { const lv = runLevel(); pending = { lv, idx: -1 }; mode = 'brief'; ui.brief(lv, -1, save.run); }
+      else { mode = 'title'; ui.strains(STRAINS, save); }
+      break;
+    }
+    case 'strain': { save.run = { depth: 1, picks: {}, strain: arg, seed: 1000 + Math.floor(Math.random() * 9000) }; persist(); act('free'); break; }
+    case 'endrun': { delete save.run; persist(); toTitle(); break; }
     case 'go': begin(pending.lv, pending.idx); break;
-    case 'retry': begin(level.free ? randomLevel(level.seed, Object.keys(level.rivals).length, 1) : level, levelIdx); break;
+    case 'retry': if (level.run) { if (save.run) act('free'); else toTitle(); } else begin(level, levelIdx); break;
     case 'next': { const i = levelIdx + 1; if (i < LEVELS.length) { pending = { lv: LEVELS[i], idx: i }; mode = 'brief'; ui.hudOff(); ui.brief(LEVELS[i], i); } else { ui.hudOff(); mode = 'title'; ui.ending(save); } break; }
     case 'pause': if (mode === 'play') { mode = 'pause'; document.body.classList.remove('playing'); ui.pause(level); } break;
     case 'resume': if (mode === 'pause') { mode = 'play'; document.body.classList.add('playing'); ui.hide(); } break;
@@ -251,7 +272,9 @@ function act(a, arg) {
     case 'help': optFrom = mode === 'pause' ? 'backpause' : 'title'; ui.help(optFrom); break;
     case 'opt': { const [k, v] = arg.split('='); save.opts[k] = Number(v); persist(); applyOpts(); if (!['vol', 'music'].includes(k)) ui.options(save.opts, optFrom); break; }
     case 'mutate': {
-      save.picks[arg] = (save.picks[arg] || 0) + 1; persist(); audio.play('mutate');
+      audio.play('mutate');
+      if (level.run && save.run) { save.run.picks[arg] = (save.run.picks[arg] || 0) + 1; persist(); ui.result(true, lastStats, null, save, level, false); break; }
+      save.picks[arg] = (save.picks[arg] || 0) + 1; persist();
       const hasNext = levelIdx >= 0 && levelIdx + 1 < LEVELS.length;
       if (levelIdx === LEVELS.length - 1) { ui.hudOff(); mode = 'title'; ui.ending(save); }
       else ui.result(true, lastStats, null, save, level, hasNext);
@@ -267,12 +290,19 @@ function finish() {
   const me = game.species[0];
   const st = { time: game.time, peak: me.peak, nodes: me.nodeCount || 0, record: false, why: endWin ? '' : lostWhy };
   let cards = null;
-  if (endWin && !level.free) {
+  if (level.run && save.run) {
+    // culture sans fin : une victoire fait descendre d'une boîte, une défaite clôt la culture
+    st.depth = save.run.depth;
+    if (endWin) { cards = draft(save.run.picks, game.unlock, Math.random, 3); save.run.depth++; }
+    else { st.reached = save.run.depth - 1; st.runRecord = st.reached > (save.bestRun || 0); save.bestRun = Math.max(save.bestRun || 0, st.reached); delete save.run; }
+    persist();
+  } else if (endWin && !level.free) {
     const first = !save.done[level.id];
     if (!save.best[level.id] || st.time < save.best[level.id]) { st.record = !!save.best[level.id]; save.best[level.id] = st.time; }
     save.done[level.id] = true;
     save.unlocked = Math.max(save.unlocked, Math.min(LEVELS.length - 1, levelIdx + 1));
-    if (first) { const nextUnlock = LEVELS[Math.min(LEVELS.length - 1, levelIdx + 1)].unlock; cards = draft(save.picks, nextUnlock); }
+    // trois étoiles : une quatrième mutation est proposée
+    if (first) { const nextUnlock = LEVELS[Math.min(LEVELS.length - 1, levelIdx + 1)].unlock; cards = draft(save.picks, nextUnlock, Math.random, stars(level, st.time) >= 3 ? 4 : 3); }
     persist();
   }
   lastStats = st;

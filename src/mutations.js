@@ -30,9 +30,9 @@ export function playerTraits(picks) {
 }
 
 // trois propositions distinctes, tirées parmi celles qui ne sont pas au maximum
-export function draft(picks, unlocked, rnd = Math.random) {
+export function draft(picks, unlocked, rnd = Math.random, n = 3) {
   const pool = MUTATIONS.filter(m => (picks[m.id] || 0) < m.max && (!m.needs || unlocked.includes(m.needs)));
   const out = [];
-  while (out.length < 3 && pool.length) out.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]);
+  while (out.length < n && pool.length) out.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]);
   return out;
 }

@@ -145,3 +145,5 @@ kbd { font-family: var(--sans); font-size: clamp(10px, 1.15vh, 17px); letter-spa
 .note.page { margin: 0; max-width: none; font-size: clamp(15px, 2vh, 31px); padding: 1.6vh 2.6vh; }
 .note.page:nth-child(even) { transform: rotate(.5deg); }
 .carnet::-webkit-scrollbar { width: 6px; } .carnet::-webkit-scrollbar-thumb { background: rgba(255,178,26,.35); border-radius: 3px; }
+.card.lockedc { opacity: .35; cursor: default; }
+.card.lockedc:hover { transform: none; box-shadow: none; border-color: rgba(255,178,26,.3); }

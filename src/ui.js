@@ -60,7 +60,7 @@ export class UI {
         <div class="menu">
           ${started ? `<button class="btn primary" data-act="continue">Continuer la culture</button>` : `<button class="btn primary" data-act="new">Ensemencer</button>`}
           ${started ? `<button class="btn" data-act="levels">Les boîtes</button>` : ''}
-          <button class="btn" data-act="free" ${save.unlocked >= 3 || finished ? '' : 'disabled'}>Culture libre${save.unlocked >= 3 || finished ? '' : ' · verrouillée'}</button>
+          <button class="btn" data-act="free" ${save.unlocked >= 4 || finished ? '' : 'disabled'}>${save.run ? 'Reprendre la culture sans fin · boîte ' + save.run.depth : 'Culture sans fin'}${save.unlocked >= 4 || finished ? '' : ' · verrouillée'}</button>
           ${started ? `<button class="btn" data-act="carnet">Le carnet</button>` : ''}
           <button class="btn" data-act="help">Comment jouer</button>
           <button class="btn" data-act="watch">Contempler</button>
@@ -95,14 +95,14 @@ export class UI {
     return `<div class="genome">Génome :${have.map(m => `<i>${m.glyph} ${esc(m.name)}${picks[m.id] > 1 ? ' ×' + picks[m.id] : ''}</i>`).join('')}</div>`;
   }
 
-  brief(level, idx) {
-    const kick = level.free ? 'Culture libre' : (level.act !== undefined ? 'Acte ' + ROMAN[level.act] + ' · ' : '') + 'Boîte ' + ROMAN[idx];
+  brief(level, idx, run) {
+    const kick = level.run ? 'Culture sans fin · profondeur ' + run.depth : level.free ? 'Culture libre' : (level.act !== undefined ? 'Acte ' + ROMAN[level.act] + ' · ' : '') + 'Boîte ' + ROMAN[idx];
     const note = level.note ? `<div class="note"><b>${esc(level.day || '')}</b>${esc(level.note)}</div>` : '';
     this.show('brief', `<div class="panel">${note}<div class="kicker">${kick}</div><h2>${esc(level.name)}</h2>
       <div class="sub">${esc(level.sub || '')}</div>
       ${level.brief ? `<div class="brief">${esc(level.brief)}</div>` : ''}
       <div><div class="goal">${esc(level.goalText || '')}</div></div>
-      <div class="row"><button class="btn primary" data-act="go">Germer</button>${level.free ? `<button class="btn" data-act="free">Autre souche</button>` : ''}<button class="btn" data-act="title">Retour</button></div></div>`, 'veil deep');
+      <div class="row"><button class="btn primary" data-act="go">Germer</button>${level.run ? `<button class="btn small" data-act="endrun">Abandonner cette culture</button>` : ''}<button class="btn" data-act="title">Retour</button></div>${level.run ? this.genome(run.picks) : ''}</div>`, 'veil deep');
   }
 
   pause(level) {
@@ -131,6 +131,19 @@ export class UI {
       <kbd>Maj</kbd>appel total &nbsp; <kbd>Espace</kbd>Sursaut &nbsp; <kbd>E</kbd>Toxine &nbsp; <kbd>A</kbd>Bourgeon &nbsp; <kbd>C</kbd>capture &nbsp; <kbd>H</kbd>interface &nbsp; <kbd>Échap</kbd>pause &nbsp; <kbd>F11</kbd>plein écran</div>
       <div class="row" style="margin-top:26px"><button class="btn primary" data-act="${from}">Retour</button></div>
       <div class="foot">La finesse de la matière s'applique au prochain lancement du jeu.</div></div>`, 'veil deep');
+  }
+
+  // culture sans fin : choix de la souche
+  strains(STRAINS, save) {
+    const cards = Object.entries(STRAINS).map(([k, st]) => {
+      const open = !st.need || save.done[st.need];
+      return `<button class="card ${open ? '' : 'lockedc'}" ${open ? `data-act="strain" data-arg="${k}"` : ''}><div class="gl">${k === 'p7' ? '◉' : k === 'fouet' ? '≋' : '◍'}</div><div class="nm">${esc(st.name)}</div>
+        <div class="tx">${esc(open ? st.text : 'Souche inconnue. Il te faut d’abord la dévorer dans la culture.')}</div></button>`;
+    }).join('');
+    this.show('strains', `<div class="panel" style="max-width:min(140vh,92vw)"><div class="kicker">Culture sans fin</div><h2>Choisis ta souche</h2>
+      <div class="sub">Des boîtes tirées au hasard, de plus en plus hostiles. Une mutation après chacune. Une seule vie.${save.bestRun ? ' Record : ' + save.bestRun + ' boîtes.' : ''}</div>
+      <div class="cards">${cards}</div>
+      <div class="row"><button class="btn" data-act="title">Retour</button></div></div>`, 'veil deep');
   }
 
   // le carnet du laborantin : toutes les pages déjà lues
@@ -163,6 +176,16 @@ export class UI {
     const margin = level.free ? '' : win ? ['', 'Elle a mis du temps. Mais elle y est arrivée.', 'Elle apprend. Chaque boîte un peu plus vite.', 'Trop rapide. Ce n’est pas normal. Ce n’est pas normal du tout.'][n3]
       : (st.why === 'fail' ? 'Bac stérile à l’ouverture. Enfin.' : 'Boîte 7 inerte ce matin. Dommage. Je réensemence.');
     const marginHtml = margin ? `<div class="note small"><b>En marge du carnet</b>${esc(margin)}</div>` : '';
+    if (level.run) {
+      const stats2 = `<div class="stats"><div class="stat"><b>${fmtTime(st.time)}</b><span>Durée</span></div><div class="stat"><b>${fmtMass(st.peak)}</b><span>Matière maximale</span></div><div class="stat"><b>${win ? st.depth : st.reached}</b><span>${win ? 'Boîte franchie' : 'Boîtes franchies'}</span></div></div>`;
+      if (!win) { this.show('result', `<div class="panel"><div class="kicker" style="color:#ff6a7a">Fin de la culture</div><h2 style="color:#ffd0d6;text-shadow:0 0 30px rgba(255,60,90,.6)">Dévoré</h2>
+          <div class="sub">${st.runRecord ? 'Aucune de tes cultures n’était allée aussi loin.' : 'La culture s’arrête ici. Record : ' + (save.bestRun || 0) + ' boîtes.'}</div>${stats2}
+          <div class="row" style="margin-top:3vh"><button class="btn primary" data-act="free">Nouvelle culture</button><button class="btn" data-act="title">Retour au titre</button></div></div>`, 'veil deep'); return; }
+      const pick2 = cards && cards.length ? `<div class="kicker" style="margin-top:3vh">Choisis une mutation</div><div class="cards">${cards.map(m => { const n = (save.run && save.run.picks[m.id]) || 0; return `<button class="card" data-act="mutate" data-arg="${m.id}"><div class="gl">${m.glyph}</div><div class="nm">${esc(m.name)}</div><div class="tx">${esc(m.text)}</div><div class="lv">${n ? 'Niveau ' + n + ' → ' + (n + 1) : 'Nouvelle'}</div></button>`; }).join('')}</div>`
+        : `<div class="row" style="margin-top:3.4vh"><button class="btn primary" data-act="free">Boîte suivante</button><button class="btn" data-act="title">Retour au titre</button></div>`;
+      this.show('result', `<div class="panel" style="max-width:min(150vh,94vw)"><div class="kicker">Culture sans fin</div><h2>Boîte ${st.depth} franchie</h2><div class="sub">Plus profond. Plus hostile.</div>${stats2}${pick2}</div>`, 'veil deep');
+      return;
+    }
     const stats = `<div class="stats"><div class="stat"><b>${fmtTime(st.time)}</b><span>Durée</span></div>
       <div class="stat"><b>${fmtMass(st.peak)}</b><span>Matière maximale</span></div>
       <div class="stat"><b>${st.nodes}</b><span>Nœuds tenus</span></div>${win && !level.free ? `<div class="stat"><b class="stb">${starStr(stars(level, st.time))}</b><span>${level.par ? 'Temps d’or ' + fmtTime(level.par) : 'Victoire'}${st.record ? ' · record' : ''}</span></div>` : ''}</div>`;
@@ -177,7 +200,7 @@ export class UI {
       return `<button class="card" data-act="mutate" data-arg="${m.id}"><div class="gl">${m.glyph}</div><div class="nm">${esc(m.name)}</div><div class="tx">${esc(m.text)}</div><div class="lv">${n ? 'Niveau ' + n + ' → ' + (n + 1) : 'Nouvelle'}</div></button>`;
     }).join('')}</div>` : `<div class="row" style="margin-top:34px">${hasNext ? `<button class="btn primary" data-act="next">Boîte suivante</button>` : ''}
         ${level.free ? `<button class="btn primary" data-act="free">Nouvelle souche</button>` : ''}<button class="btn" data-act="retry">Rejouer</button><button class="btn" data-act="title">Retour au titre</button></div>`;
-    this.show('result', `<div class="panel" style="max-width:1000px"><div class="kicker">${esc(level.name)}</div><h2>La boîte est à toi</h2>
+    this.show('result', `<div class="panel" style="max-width:min(150vh,94vw)"><div class="kicker">${esc(level.name)}</div><h2>La boîte est à toi</h2>
       <div class="sub">${esc(level.winText || 'Il ne reste qu’une couleur sur la gélose.')}</div>${stats}${marginHtml}${pick}</div>`, 'veil deep');
   }
 
