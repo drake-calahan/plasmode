@@ -4,7 +4,7 @@ import { Sim, SIM_W, SIM_H } from './sim.js';
 import { Renderer } from './render.js';
 import { Game, PALETTES, PHAGE_PALETTE, makeAI } from './game.js';
 import { LEVELS, randomLevel, demoLevel, RIVALS } from './levels.js';
-import { MUTATIONS, playerTraits, draft } from './mutations.js';
+import { MUTATIONS, playerTraits, playerPalette, draft } from './mutations.js';
 import { AudioEngine } from './audio.js';
 import { UI, ORGANS, stars } from './ui.js';
 
@@ -95,7 +95,7 @@ addEventListener('keydown', e => {
     if (k === 'a' || k === 'q') game.useBud(wx, wy);
     // organes : le curseur sur un de ses nœuds, puis 1, 2, 3 (ou X pour retirer)
     if (hoverNode) {
-      const pick = e.code === 'Digit1' ? 'epine' : e.code === 'Digit2' ? 'sporange' : e.code === 'Digit3' ? 'ganglion' : (k === 'x' || e.code === 'Digit0') ? null : undefined;
+      const pick = e.code === 'Digit1' ? 'epine' : e.code === 'Digit2' ? 'sporange' : e.code === 'Digit3' ? 'ganglion' : e.code === 'Digit4' ? 'oeil' : (k === 'x' || e.code === 'Digit0') ? null : undefined;
       if (pick !== undefined && (pick === null ? hoverNode.organ : game.unlock.includes(pick))) { if (!game.setOrgan(hoverNode, pick)) audio.play('deny'); }
     }
     if (k === 'p') act('pause');
@@ -228,6 +228,7 @@ function begin(lv, idx) {
   level = lv; levelIdx = idx;
   game.difficulty = save.opts.diff;
   game.tier = lv.run ? Math.min(12, save.run.depth - 1) : lv.free ? Math.floor(Object.values(save.picks).reduce((a, b) => a + b, 0) / 1.5) : Math.max(0, idx - 2);
+  game.playerPal = playerPalette(lv.run ? save.run.picks : save.picks);
   game.load(lv, lv.run ? { ...playerTraits(save.run.picks), ...STRAINS[save.run.strain].traits } : playerTraits(save.picks));
   hintQueue = (lv.hints || []).slice(); hintShown = new Set(); asideQueue = (lv.asides || []).slice(); asideGap = 6;
   waves.length = 0; shake = 0; flash = 0;
@@ -458,6 +459,7 @@ function render(rdt = 1 / 60) {
   for (let i = 0; i < 3; i++) ren.tint[i] += (tintTo[i] - ren.tint[i]) * Math.min(1, rdt * 1.5);
   callK += ((mode === 'play' ? input.mode : 0) - callK) * Math.min(1, rdt * 8);
   ren.call[0] = wx; ren.call[1] = wy; ren.call[2] = input.all ? Math.max(input.radius, 300) : input.radius; ren.call[3] = Math.abs(callK) < 0.02 ? 0 : callK;
+  ren.eyeN = game.P.eyeN; ren.eyes.set(game.P.eyes);
   ren.clearSprites();
   const demo = level && level.demo;
   for (const n of game.nodes) {
@@ -485,6 +487,7 @@ function render(rdt = 1 / 60) {
       ren.sprite(n.x, n.y, 46, 7, oc[0], oc[1], oc[2], gk, n.phase, 0);
       if (gk >= 1) ren.sprite(n.x, n.y, 100, 2, oc[0], oc[1], oc[2], 0, 0, 0.22);   // portée du nuage
     } else if (n.organ === 'sporange') ren.sprite(n.x, n.y, 44, 8, oc[0], oc[1], oc[2], gk, n.phase, Math.max(0, 1 - n.cdS / 13));
+    else if (n.organ === 'oeil') { ren.sprite(n.x, n.y, 44, 11, oc[0], oc[1], oc[2], gk, n.phase, 0); if (gk >= 1 && n.owner === 0) ren.sprite(n.x, n.y, 440, 2, oc[0], oc[1], oc[2], 0, 0, 0.1); }
     else ren.sprite(n.x, n.y, 44, 9, oc[0], oc[1], oc[2], gk, n.phase, n.memo ? 1 : 0);
   }
   // amibes
@@ -499,7 +502,7 @@ function render(rdt = 1 / 60) {
   }
   // survol d'un de ses nœuds : proposer les organes
   hoverNode = null;
-  if (mode === 'play' && ['epine', 'sporange', 'ganglion'].some(o => game.unlock.includes(o))) {
+  if (mode === 'play' && ['epine', 'sporange', 'ganglion', 'oeil'].some(o => game.unlock.includes(o))) {
     for (const n of game.nodes) if (n.owner === 0 && !n.isHeart && Math.hypot(n.x - wx, n.y - wy) < n.r * 2.2) { hoverNode = n; break; }
   }
   ui.organTip(hoverNode, hoverNode ? ren.worldToScreen(hoverNode.x, hoverNode.y).map(v => v * innerWidth / canvas.width) : null, game.unlock);

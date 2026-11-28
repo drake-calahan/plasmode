@@ -50,6 +50,7 @@ export const RIVALS = {
 const rival = (kind, ai = {}, traits = {}) => ({ kind, surge: RIVALS[kind].surge || 0, toxin: RIVALS[kind].toxin || 0, organs: RIVALS[kind].organs, ...ai, traits: { ...RIVALS[kind].traits, ...traits } });
 
 const ALL = ['attract', 'repel', 'surge', 'toxin', 'bud', 'epine', 'sporange', 'ganglion'];
+const ALL3 = [...ALL, 'oeil'];   // l'Œil s'ajoute à l'acte III
 
 export const ACTS = [
   { name: 'La boîte', sub: 'Jours 1 à 5' },
@@ -281,10 +282,11 @@ export const LEVELS = [
     day: 'Nuit 16', note: 'Coupure de courant dans tout le bâtiment. Les incubateurs sont à l\'arrêt. J\'ai laissé la boîte 7 ouverte sur la paillasse, je crois. Je vérifierai demain.',
     dark: true, events: { amoeba: { at: 45, every: 70, max: 2 }, sugar: 70, sugarMax: 2 }, amoebas: [{ x: 930, y: 630 }],
     brief: 'Plus de lampe. Plus de couvercle. Plus de bords que tu connaisses.\nTu ne vois que ce que ta matière éclaire ; ce que tu as parcouru reste en pénombre, et la nourriture se devine à l\'odeur.\nQuelque chose d\'autre pousse ici. Et quelque chose rampe.',
-    unlock: ALL,
+    unlock: ALL3,
     hints: [
       { at: 3, text: 'Avance à tâtons. Les lueurs pâles, au loin, c\'est de la nourriture.' },
-      { at: 60, text: 'Ce que tu ne vois pas te voit peut-être. Garde des Épines derrière toi.' },
+      { at: 22, text: 'Touche 4 sur un nœud : un Œil. Il éclaire loin autour de lui, et montre où les autres veulent aller.' },
+      { at: 70, text: 'Ce que tu ne vois pas te voit peut-être. Garde des Épines derrière toi.' },
     ],
     goalText: 'Trouve ce qui pousse dans le noir, et dévore-le.',
     walls(ctx) {
@@ -309,7 +311,7 @@ export const LEVELS = [
     events: { phage: { at: 55, every: 48, n: 2400, target: 'any' }, sugar: 60, sugarMax: 3 }, phage: { s: 3 }, shield: 90,
     palette: { 1: { name: 'ivoire', deep: [0.20, 0.17, 0.10], mid: [0.92, 0.84, 0.62], hot: [1.00, 0.98, 0.90], css: '#e9d9a8' } },
     brief: 'Il était là avant le laborantin. Il emplit presque toute la boîte, épais comme une chair, hérissé d\'épines.\nTu ne le vaincras pas de face. Tranche-le en morceaux. Et quand le phage viendra, souviens-toi que la fièvre court mieux dans un grand corps.',
-    unlock: ALL, organsAI: true,
+    unlock: ALL3, organsAI: true,
     hints: [
       { at: 3, text: 'Ne te jette pas sur lui. Prends ce qu\'il a laissé, et attends la fièvre.' },
       { at: 58, text: 'Le phage ravage les grands réseaux. Protège tes nœuds d\'Épines, et laisse-le courir chez lui.' },
@@ -327,7 +329,7 @@ export const LEVELS = [
     day: 'Jour 17', note: 'Le courant est revenu. La boîte 7 est vide. La boîte 0 aussi. J\'ai tout retrouvé dans le grand bac, avec les trois dernières souches. Je scelle le bac.',
     events: { sugar: 50, sugarMax: 4, antibiotic: 45, amoeba: { at: 80, every: 90, max: 2 } }, shield: 110,
     brief: 'Trois colonies déjà installées. Une lampe. Du sel. Et toi, avec tout ce que tu es devenu.',
-    unlock: ALL, organsAI: true,
+    unlock: ALL3, organsAI: true,
     hints: [{ at: 3, text: 'Tout ce que tu as appris. Tout ce que tu as muté.' }],
     goalText: 'Sois la dernière colonie.',
     walls(ctx) {
@@ -353,7 +355,7 @@ export const LEVELS = [
     day: 'Jour 17, le soir', note: 'Stérilisation du bac à vingt-deux heures. J\'ai laissé le couvercle entrouvert pour la vapeur. Quatre minutes trente. Rien ne survit à ça. Rien.',
     events: { antibiotic: 24, amoeba: { at: 40, every: 75, max: 2 }, phage: { at: 110, every: 80, n: 1800, target: 'player', max: 2 } }, phage: { s: 3 },
     brief: 'Le bac va être stérilisé. À l\'autre bout, le couvercle bâille : une fente, de l\'air, dehors.\nIl n\'y a plus de rivale. Il y a le sel, les lampes, les amibes, la fièvre, et le temps.\nAtteins la fente. Relie-la à ton cœur. Tiens vingt-cinq secondes, et tu passes.',
-    unlock: ALL,
+    unlock: ALL3,
     hints: [
       { at: 3, text: 'Avance par bonds : des nœuds, des Bourgeons, un Ganglion pour la route.' },
       { at: 150, text: 'Le temps presse. Tout ce qui n\'est pas la fente peut être abandonné.' },
@@ -442,7 +444,7 @@ export function randomLevel(seed, nRivals = 2, hard = 1, plain = false) {
   return {
     id: 'libre', name: 'Culture libre', sub: 'Souche n° ' + seed, free: true, seed,
     brief: 'Une boîte tirée au hasard. En face : ' + Object.values(rivals).map(v => RIVALS[v.kind].name).join(', ') + '.' + (twists.length ? '\nAu programme : ' + twists.join(', ') + '.' : ''),
-    unlock: ALL, organsAI: true, hints: [], goalText: 'Sois la dernière colonie.',
+    unlock: ALL3, organsAI: true, hints: [], goalText: 'Sois la dernière colonie.',
     walls(ctx) {
       dish(ctx, 22, 220);
       for (const k of rocks) blob(ctx, k.x, k.y, k.rad, rng(k.seed));

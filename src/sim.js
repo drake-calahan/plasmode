@@ -320,6 +320,8 @@ uniform sampler2D uV, uTrail;
 uniform vec2 uSim, uTexel;
 uniform vec4 uSrc[${MAX_SRC}];
 uniform int uSrcN;
+uniform vec3 uEye[6];
+uniform int uEyeN;
 out vec4 o;
 void main(){
   ivec2 p = ivec2(gl_FragCoord.xy);
@@ -330,6 +332,7 @@ void main(){
   float src = smoothstep(0.02, 0.2, tr);
   vec2 pos = vUv*uSim;
   for(int i=0;i<uSrcN;i++){ if(int(uSrc[i].w+0.5)==0 && distance(pos, uSrc[i].xy) < uSrc[i].z*2.2) src = 1.0; }
+  for(int i=0;i<uEyeN;i++){ if(distance(pos, uEye[i].xy) < uEye[i].z*0.55) src = 1.0; }
   float v = max(src, max(m*0.945, d*0.925));
   v = max(v, c.r*0.985);
   o = vec4(v, max(c.g, v), 0.0, 1.0);
@@ -473,6 +476,8 @@ export class Sim {
       gl.uniform2f(pr.u.uTexel, 1 / this.TW, 1 / this.TH);
       gl.uniform4fv(pr.u.uSrc, P.src);
       gl.uniform1i(pr.u.uSrcN, P.srcN);
+      gl.uniform3fv(pr.u.uEye, P.eyes);
+      gl.uniform1i(pr.u.uEyeN, P.eyeN);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       this.vision.swap();
     }

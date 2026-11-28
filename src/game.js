@@ -37,7 +37,7 @@ export class Game {
       wills: new Float32Array(MAX_WILL * 4), willsB: new Float32Array(MAX_WILL * 4), willN: 0,
       lights: new Float32Array(MAX_LIGHT * 4), lightsB: new Float32Array(MAX_LIGHT * 4), lightN: 0,
       toxins: new Float32Array(MAX_TOX * 4), toxinsB: new Float32Array(MAX_TOX * 4), toxinN: 0,
-      kind: new Float32Array(4), phageConv: 0.45, phageLife: 16,
+      kind: new Float32Array(4), phageConv: 0.45, phageLife: 16, eyes: new Float32Array(18), eyeN: 0,
       doom: new Float32Array(4),
       src: new Float32Array(MAX_SRC * 4), srcN: 0,
       nodes: new Float32Array(MAX_SRC * 4), nodeN: 0,
@@ -61,6 +61,7 @@ export class Game {
   // couleur et nom d'une espèce dans la boîte en cours (le phage et certaines boîtes ont les leurs)
   pal(s) {
     if (this.species[s] && this.species[s].phage) return PHAGE_PALETTE;
+    if (s === 0 && this.playerPal && !(this.level && this.level.demo)) return this.playerPal;   // la souche du joueur change de teinte en mutant
     return (this.level && this.level.palette && this.level.palette[s]) || PALETTES[s];
   }
   nameOf(s) {
@@ -507,6 +508,10 @@ export class Game {
 
     this.updateOrgans(dt);
     this.updateAmoebas(dt);
+    // yeux du joueur : ils éclairent le noir et dévoilent les courants ennemis
+    let en = 0;
+    for (const n of this.nodes) if (n.owner === 0 && n.organ === 'oeil' && n.growing <= 0 && en < 6) { P.eyes[en * 3] = n.x; P.eyes[en * 3 + 1] = n.y; P.eyes[en * 3 + 2] = 440; en++; }
+    P.eyeN = en;
 
     // toxines
     let tn = 0;

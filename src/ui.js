@@ -7,6 +7,7 @@ export const ORGANS = {
   epine: { key: '1', name: 'Épine', text: 'Un nuage corrosif autour du nœud. Deux fois plus long à prendre.' },
   sporange: { key: '2', name: 'Sporange', text: 'Bombarde de spores le nœud ennemi le plus proche.' },
   ganglion: { key: '3', name: 'Ganglion', text: 'Retient le courant tracé depuis lui et le rejoue sans fin.' },
+  oeil: { key: '4', name: 'Œil', text: 'Éclaire le noir alentour et dévoile les courants que tracent les rivales.' },
 };
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI'];
 const fmtTime = t => { t = Math.floor(t); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };

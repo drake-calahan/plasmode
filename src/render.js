@@ -25,6 +25,8 @@ uniform vec4 uPulse;     // intensité des pulsations par espèce
 uniform float uFlash;
 uniform vec4 uCall;      // appel du joueur : x, y, rayon, force signée
 uniform vec3 uTint;      // teinte de la gélose, propre à chaque boîte
+uniform vec3 uEye[6];     // yeux du joueur : x, y, portée
+uniform int uEyeN;
 uniform vec4 uFedFloor;  // 1 pour une espèce qui ne dépend pas du champ nourricier (le phage) : jamais rendue affamée
 out vec4 o;
 ${COMMON}
@@ -75,6 +77,24 @@ void main(){
     float thin = smoothstep(0.5, 0.1, abs(lf-0.5));
     float k = min(1.0, fl.z*1.3);
     col += vec3(1.0,0.80,0.34) * k * (0.022 + 0.20*dash*thin);
+  }
+
+  // --- un Œil dévoile les courants que tracent les rivales alentour ---
+  if(uEyeN > 0){
+    float em = 0.0;
+    for(int i=0;i<uEyeN;i++) em = max(em, smoothstep(uEye[i].z, uEye[i].z*0.6, distance(w, uEye[i].xy)));
+    if(em > 0.01){
+      vec2 quv = clamp(uv, 0.003, 0.997)*0.5;
+      for(int q=1;q<4;q++){
+        vec4 rf = texture(uFlow, quv + vec2(float(q & 1), float(q >> 1))*0.5);
+        if(rf.z < 0.03) continue;
+        vec2 rd = normalize(rf.xy + vec2(1e-5, 0.0));
+        float al = dot(w, rd), ac = dot(w, vec2(-rd.y, rd.x));
+        float ln = floor(ac/5.0), lh2 = hash21(vec2(ln, 9.1+float(q)));
+        float ds = smoothstep(0.55, 1.0, sin(al*0.085 + lh2*6.2832 - uTime*(5.0+3.0*lh2)));
+        col += uMid[q] * em * min(1.0, rf.z*1.3) * (0.03 + 0.22*ds*smoothstep(0.5, 0.1, abs(fract(ac/5.0)-0.5)));
+      }
+    }
   }
 
   // --- relief humide ---
@@ -342,6 +362,12 @@ void main(){
     float a1 = step(0.0, sin(ang*2.0 + uTime*1.1)), a2 = step(0.0, sin(ang*3.0 - uTime*0.8));
     col += c*ring(r, 0.72, 0.022)*a1*(0.5+0.5*prog);
     col += c*ring(r, 0.88, 0.018)*a2*(0.35+0.65*vC.y)*(0.5+0.5*prog);
+  } else if(kind==11){
+    // œil : une amande, une pupille qui respire ; prog = croissance
+    float lid = abs(vP.y) + 0.55*vP.x*vP.x;
+    col += c*smoothstep(0.06, 0.0, abs(lid-0.42))*0.9*(0.4+0.6*prog);
+    col += c*exp(-dot(vP,vP)*(26.0+10.0*sin(uTime*1.6+vC.x)))*1.2*prog;
+    col += c*ring(r, 0.2+0.02*sin(uTime*1.6+vC.x), 0.02)*0.7*prog;
   } else if(kind==10){
     // spore en vol
     col += c*exp(-r*r*6.0)*1.6 + vec3(1.0)*exp(-r*r*40.0)*0.8;
@@ -434,6 +460,7 @@ export class Renderer {
     this.call = new Float32Array(4);
     this.tint = new Float32Array([1, 1, 1]);
     this.fedFloor = new Float32Array(4);
+    this.eyes = new Float32Array(18); this.eyeN = 0;
     this.deep = new Float32Array(12); this.mid = new Float32Array(12); this.hot = new Float32Array(12);
   }
 
@@ -536,6 +563,8 @@ export class Renderer {
     gl.uniform4fv(pr.u.uCall, this.call);
     gl.uniform3fv(pr.u.uTint, this.tint);
     gl.uniform4fv(pr.u.uFedFloor, this.fedFloor);
+    gl.uniform3fv(pr.u.uEye, this.eyes);
+    gl.uniform1i(pr.u.uEyeN, this.eyeN);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     }
