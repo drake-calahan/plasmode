@@ -11,7 +11,7 @@ precision highp float;
 precision highp sampler2D;
 uniform sampler2D uA, uB, uTrail, uNutr, uWall, uSpawn, uScent;
 uniform vec2 uSim;
-uniform float uDt, uSpawnP, uTime, uSat;
+uniform float uDt, uSpawnP, uTime, uSat, uCombat;
 uniform uint uFrame;
 uniform vec4 uTraitA[4]; // vitesse, distance capteur, angle capteur, virage
 uniform vec4 uTraitB[4]; // attaque, robustesse, faim, répulsion des autres
@@ -113,7 +113,7 @@ void main(){
   vec4 t = textureLod(uTrail, uv, 0.0);
   float enemy = 0.0;
   for(int o=0;o<4;o++){ if(o!=s) enemy += t[o]*uTraitB[o].x; }
-  float dmg = enemy*0.42/tb.y;
+  float dmg = enemy*uCombat/tb.y;
   float harm = w.g*0.9/tc.z;
   for(int i=0;i<uLightN;i++){
     vec2 d = np - uLight[i].xy; float dl = length(d);
@@ -378,6 +378,7 @@ export class Sim {
     gl.uniform1f(pr.u.uTime, P.time);
     gl.uniform1f(pr.u.uSpawnP, P.spawnP);
     gl.uniform1f(pr.u.uSat, P.sat);
+    gl.uniform1f(pr.u.uCombat, P.combat);
     gl.uniform1ui(pr.u.uFrame, this.frame);
     gl.uniform4fv(pr.u.uTraitA, P.traitA);
     gl.uniform4fv(pr.u.uTraitB, P.traitB);

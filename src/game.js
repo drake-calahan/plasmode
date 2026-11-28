@@ -34,7 +34,7 @@ export class Game {
       src: new Float32Array(MAX_SRC * 4), srcN: 0,
       nodes: new Float32Array(MAX_SRC * 4), nodeN: 0,
       loss: new Float32Array(4), decay: new Float32Array(4), dep: new Float32Array(4),
-      diff: 0.42, scentRange: 48, nutrIters: 3, sat: 1.3,
+      diff: 0.42, scentRange: 48, nutrIters: 3, sat: 1.3, combat: 3.0,
     };
     this.reach = new Uint8Array(LOW_W * LOW_H);
     this.queue = new Int32Array(LOW_W * LOW_H);
@@ -59,10 +59,11 @@ export class Game {
       const heart = level.hearts.find(h => h.s === s);
       const tr = baseTraits();
       if (s === 0 && playerTraits) Object.assign(tr, playerTraits);
+      if (s === 0 && level.traits) Object.assign(tr, level.traits);
       const rv = level.rivals && level.rivals[s];
       if (rv && rv.traits) Object.assign(tr, rv.traits);
       this.species.push({ s, active: !!heart, alive: !!heart, traits: tr, count: 0, cap: 0, doom: 0,
-        ai: s > 0 && heart ? makeAI(rv || {}) : null, will: [], boost: 1, surge: 0 });
+        ai: (s > 0 || level.demo) && heart ? makeAI(rv || {}) : null, will: [], boost: 1, surge: 0, peak: 0 });
     }
     this.nodes = [];
     for (const h of level.hearts) this.nodes.push({ x: h.x, y: h.y, r: 26, v: h.v || 14000, owner: h.s, home: h.s, isHeart: true,
@@ -71,6 +72,9 @@ export class Game {
       prog: 0, capBy: -1, connected: false, reserve: 0, phase: Math.random() * 6.28, dens: [0, 0, 0, 0] });
     this.lights = (level.lights || []).map(l => ({ ...l }));
     this.toxins = [];
+    this.cd = { surge: 0, toxin: 0 };
+    this.combat = 0; this.danger = 0;
+    this.unlock = level.unlock || ['attract', 'repel', 'surge', 'toxin'];
     // murs
     const c = document.createElement('canvas'); c.width = SIM_W; c.height = SIM_H;
     const ctx = c.getContext('2d');
@@ -123,7 +127,11 @@ export class Game {
     const D = this.sim.density;
     const counts = [0, 0, 0, 0];
     for (let k = 0; k < D.length; k += 4) { counts[0] += D[k]; counts[1] += D[k + 1]; counts[2] += D[k + 2]; counts[3] += D[k + 3]; }
-    for (let s = 0; s < 4; s++) this.species[s].count = counts[s];
+    for (let s = 0; s < 4; s++) { this.species[s].count = counts[s]; if (counts[s] > this.species[s].peak) this.species[s].peak = counts[s]; }
+    // intensité des combats autour du joueur
+    let clash = 0;
+    for (let k = 0; k < D.length; k += 4) { const e = D[k + 1] + D[k + 2] + D[k + 3]; if (D[k] > 1 && e > 1) clash += Math.min(D[k], e); }
+    this.combat += (Math.min(1, clash / 2500) - this.combat) * 0.35;
 
     // connectivité
     for (const sp of this.species) {
@@ -197,6 +205,9 @@ export class Game {
     }
 
     this.updateCaps();
+    let danger = 0;
+    for (const n of this.nodes) if (n.owner === 0 && n.capBy > 0) danger = Math.max(danger, (n.isHeart ? 1 : 0.45) * (0.4 + 0.6 * n.prog));
+    this.danger = danger;
 
     // IA
     for (const sp of this.species) if (sp.ai && sp.alive) sp.ai.think(this, sp, dt);
@@ -219,7 +230,7 @@ export class Game {
       if (!sp.active) continue;
       let cap = sp.alive ? sp.traits.capBase : 0;
       for (const n of this.nodes) if (n.owner === sp.s && !n.isHeart && n.reserve > 0) cap += n.v * sp.traits.nodeBonus;
-      sp.cap = cap;
+      sp.cap = cap * (this.capScale || 1);
       sp.nodeCount = this.nodes.filter(n => n.owner === sp.s).length;
     }
   }
@@ -244,6 +255,7 @@ export class Game {
   step(dt) {
     const P = this.P, sim = this.sim;
     this.time += dt; this.tick++;
+    this.cd.surge = Math.max(0, this.cd.surge - dt); this.cd.toxin = Math.max(0, this.cd.toxin - dt);
     if (sim.densityFresh) { sim.densityFresh = false; this.analyse(5 / 60); }
 
     for (let s = 0; s < 4; s++) {
@@ -359,10 +371,22 @@ export class Game {
     this.toxins.push({ x, y, r, s, power, life, max: life });
     this.emit('toxin', { x, y, r, s });
   }
+  useSurge() {
+    if (this.state !== 'playing' || !this.unlock.includes('surge')) return false;
+    if (this.cd.surge > 0) { this.emit('deny', {}); return false; }
+    const t = this.species[0].traits;
+    this.cd.surge = t.surgeCd || 20; this.surge(0, t.surgeDur || 3.5); return true;
+  }
+  useToxin(x, y) {
+    if (this.state !== 'playing' || !this.unlock.includes('toxin')) return false;
+    if (this.cd.toxin > 0) { this.emit('deny', {}); return false; }
+    const t = this.species[0].traits;
+    this.cd.toxin = t.toxinCd || 26; this.toxin(x, y, t.toxinR || 95, 0, t.toxinPow || 2.4, 4.5); return true;
+  }
 }
 
 // ---- IA d'une colonie rivale ----
-function makeAI(cfg) {
+export function makeAI(cfg) {
   const ai = {
     persona: cfg.persona || 'balanced',
     aggression: cfg.aggression ?? 0.5,

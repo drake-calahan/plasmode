@@ -1,0 +1,194 @@
+// Interface : écrans (titre, boîtes, briefing, pause, résultat, options) et HUD.
+import { PALETTES } from './game.js';
+import { MUTATIONS } from './mutations.js';
+import { LEVELS } from './levels.js';
+
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+const fmtTime = t => { t = Math.floor(t); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+const fmtMass = n => n >= 1000 ? (n / 1000).toFixed(n >= 100000 ? 0 : 1).replace('.', ',') + ' k' : String(Math.round(n));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+export class UI {
+  constructor(root, act, sound) {
+    this.root = root; this.act = act; this.sound = sound;
+    root.innerHTML = `<div id="hud">
+        <div class="alert"></div>
+        <div class="goalh">Objectif<b></b></div>
+        <div class="top"><div class="bal"></div><div class="lvl"></div></div>
+        <div class="mass">Matière<b>0</b></div>
+        <div class="hint"></div>
+        <div class="abil"></div>
+        <div class="toasts"></div>
+      </div>
+      <div class="screen" id="scr"></div>`;
+    this.hud = root.querySelector('#hud');
+    this.scr = root.querySelector('#scr');
+    this.toasts = root.querySelector('.toasts');
+    this.hintEl = root.querySelector('.hint');
+    this.scr.addEventListener('click', e => {
+      const b = e.target.closest('[data-act]'); if (!b) return;
+      this.sound('click'); this.act(b.dataset.act, b.dataset.arg);
+    });
+    this.scr.addEventListener('mouseover', e => { const b = e.target.closest('[data-act]'); if (b && b !== this.lastHover) { this.lastHover = b; this.sound('hover'); } });
+    this.scr.addEventListener('input', e => { const b = e.target.closest('[data-opt]'); if (b) this.act('opt', b.dataset.opt + '=' + b.value); });
+    this.current = null;
+  }
+
+  show(name, html, cls = 'veil') {
+    this.current = name;
+    this.scr.className = 'screen ' + cls;
+    this.scr.innerHTML = html;
+    requestAnimationFrame(() => this.scr.classList.add('on'));
+  }
+  hide() { this.current = null; this.scr.classList.remove('on'); }
+
+  title(save) {
+    const started = save.unlocked > 0 || Object.keys(save.done).length > 0;
+    const finished = save.done.finale;
+    this.show('title', `<div class="title" style="text-align:center">
+        <h1>PLASMODE</h1>
+        <div class="tag">Tu n'es pas un être. Tu es l'instinct d'une chose qui pousse.</div>
+        <div class="menu">
+          ${started ? `<button class="btn primary" data-act="continue">Continuer la culture</button>` : `<button class="btn primary" data-act="new">Ensemencer</button>`}
+          ${started ? `<button class="btn" data-act="levels">Les boîtes</button>` : ''}
+          <button class="btn" data-act="free" ${save.unlocked >= 3 || finished ? '' : 'disabled'}>Culture libre${save.unlocked >= 3 || finished ? '' : ' · verrouillée'}</button>
+          <button class="btn" data-act="options">Réglages</button>
+          ${started ? `<button class="btn small" data-act="reset" style="margin-top:14px">Recommencer une souche vierge</button>` : ''}
+          <button class="btn small" data-act="quit">Quitter</button>
+        </div>
+      </div>
+      <div class="foot">Clic gauche attire · Clic droit repousse · Molette ajuste · F11 plein écran</div>`);
+  }
+
+  levels(save) {
+    const cells = LEVELS.map((l, i) => {
+      const done = save.done[l.id], locked = i > save.unlocked, next = i === save.unlocked && !done;
+      const best = save.best[l.id];
+      return `<button class="dishc ${done ? 'done' : ''} ${locked ? 'locked' : ''} ${next ? 'next' : ''}" data-act="play" data-arg="${i}">
+        <div class="ring">${ROMAN[i]}</div><div class="nm">${esc(locked ? '· · ·' : l.name)}</div><div class="bt">${best ? fmtTime(best) : ''}</div></button>`;
+    }).join('');
+    this.show('levels', `<div class="panel" style="max-width:1100px"><div class="kicker">La culture</div><h2>Les boîtes</h2>
+      <div class="dishes">${cells}</div>${this.genome(save.picks)}
+      <div class="row" style="margin-top:26px"><button class="btn" data-act="title">Retour</button></div></div>`, 'veil deep');
+  }
+
+  genome(picks) {
+    const have = MUTATIONS.filter(m => picks[m.id]);
+    if (!have.length) return '';
+    return `<div class="genome">Génome :${have.map(m => `<i>${m.glyph} ${esc(m.name)}${picks[m.id] > 1 ? ' ×' + picks[m.id] : ''}</i>`).join('')}</div>`;
+  }
+
+  brief(level, idx) {
+    const kick = level.free ? 'Culture libre' : 'Boîte ' + ROMAN[idx];
+    this.show('brief', `<div class="panel"><div class="kicker">${kick}</div><h2>${esc(level.name)}</h2>
+      <div class="sub">${esc(level.sub || '')}</div>
+      ${level.brief ? `<div class="brief">${esc(level.brief)}</div>` : ''}
+      <div><div class="goal">${esc(level.goalText || '')}</div></div>
+      <div class="row"><button class="btn primary" data-act="go">Germer</button><button class="btn" data-act="title">Retour</button></div></div>`, 'veil deep');
+  }
+
+  pause(level) {
+    this.show('pause', `<div class="panel"><div class="kicker">Culture suspendue</div><h2>Pause</h2>
+      <div class="sub">${esc(level.goalText || '')}</div>
+      <div class="menu"><button class="btn primary" data-act="resume">Reprendre</button>
+      <button class="btn" data-act="retry">Recommencer la boîte</button>
+      <button class="btn" data-act="options">Réglages</button>
+      <button class="btn" data-act="title">Abandonner</button></div></div>`, 'veil deep');
+  }
+
+  options(opts, from) {
+    const seg = (k, vals) => `<div class="seg">${vals.map(([v, n]) => `<button class="${String(opts[k]) === String(v) ? 'on' : ''}" data-act="opt" data-arg="${k}=${v}">${n}</button>`).join('')}</div>`;
+    this.show('options', `<div class="panel"><div class="kicker">Réglages</div><h2>Réglages</h2>
+      <div class="opts">
+        <label>Volume général</label><input type="range" min="0" max="1" step="0.01" value="${opts.vol}" data-opt="vol">
+        <label>Musique</label><input type="range" min="0" max="1" step="0.01" value="${opts.music}" data-opt="music">
+        <label>Densité de matière</label>${seg('quality', [[0, 'Légère'], [1, 'Normale'], [2, 'Extrême']])}
+        <label>Halo lumineux</label>${seg('bloom', [[0, 'Sobre'], [1, 'Normal'], [2, 'Intense']])}
+        <label>Secousses d'écran</label>${seg('shake', [[0, 'Non'], [1, 'Oui']])}
+        <label>Images par seconde</label>${seg('fps', [[0, 'Masquées'], [1, 'Affichées']])}
+      </div>
+      <div class="keys"><kbd>Clic gauche</kbd>attirer la matière &nbsp; <kbd>Clic droit</kbd>la repousser &nbsp; <kbd>Molette</kbd>taille de l'appel<br>
+      <kbd>Maj</kbd>appel total &nbsp; <kbd>Espace</kbd>Sursaut &nbsp; <kbd>E</kbd>Toxine &nbsp; <kbd>Échap</kbd>pause &nbsp; <kbd>F11</kbd>plein écran</div>
+      <div class="row" style="margin-top:26px"><button class="btn primary" data-act="${from}">Retour</button></div>
+      <div class="foot">La densité de matière s'applique au prochain lancement de boîte.</div></div>`, 'veil deep');
+  }
+
+  result(win, st, cards, save, level, hasNext) {
+    const stats = `<div class="stats"><div class="stat"><b>${fmtTime(st.time)}</b><span>Durée</span></div>
+      <div class="stat"><b>${fmtMass(st.peak)}</b><span>Matière maximale</span></div>
+      <div class="stat"><b>${st.nodes}</b><span>Nœuds tenus</span></div>${st.record ? `<div class="stat"><b>★</b><span>Record</span></div>` : ''}</div>`;
+    if (!win) {
+      this.show('result', `<div class="panel"><div class="kicker" style="color:#ff6a7a">Le cœur est tombé</div><h2 style="color:#ffd0d6;text-shadow:0 0 30px rgba(255,60,90,.6)">Dévoré</h2>
+        <div class="sub">La gélose se souvient de toi. Elle ne te regrette pas.</div>${stats}
+        <div class="row" style="margin-top:30px"><button class="btn primary" data-act="retry">Germer à nouveau</button><button class="btn" data-act="title">Retour au titre</button></div></div>`, 'veil deep');
+      return;
+    }
+    const pick = cards && cards.length ? `<div class="kicker" style="margin-top:30px">Choisis une mutation</div><div class="cards">${cards.map(m => {
+      const n = save.picks[m.id] || 0;
+      return `<button class="card" data-act="mutate" data-arg="${m.id}"><div class="gl">${m.glyph}</div><div class="nm">${esc(m.name)}</div><div class="tx">${esc(m.text)}</div><div class="lv">${n ? 'Niveau ' + n + ' → ' + (n + 1) : 'Nouvelle'}</div></button>`;
+    }).join('')}</div>` : `<div class="row" style="margin-top:34px">${hasNext ? `<button class="btn primary" data-act="next">Boîte suivante</button>` : ''}
+        ${level.free ? `<button class="btn primary" data-act="free">Nouvelle souche</button>` : ''}<button class="btn" data-act="retry">Rejouer</button><button class="btn" data-act="title">Retour au titre</button></div>`;
+    this.show('result', `<div class="panel" style="max-width:1000px"><div class="kicker">${esc(level.name)}</div><h2>La boîte est à toi</h2>
+      <div class="sub">Il ne reste qu'une couleur sur la gélose.</div>${stats}${pick}</div>`, 'veil deep');
+  }
+
+  ending(save) {
+    this.show('ending', `<div class="panel"><div class="kicker">Fin de la culture</div><h2>Souche dominante</h2>
+      <div class="brief" style="margin-top:26px">Dix boîtes. Dix géloses où il ne reste que de l'or.\nQuelqu'un, au-dessus de la lampe, note quelque chose dans un carnet, puis referme le couvercle.\n\nTu ne sais pas ce qu'est un carnet. Tu sais seulement qu'il reste de la place pour pousser.</div>
+      ${this.genome(save.picks)}
+      <div class="row" style="margin-top:30px"><button class="btn primary" data-act="free">Culture libre</button><button class="btn" data-act="title">Retour au titre</button></div></div>`, 'veil deep');
+  }
+
+  // ---- HUD ----
+  hudOn(level, idx, unlock) {
+    this.hud.classList.add('on');
+    this.hud.querySelector('.goalh b').textContent = level.goalText || '';
+    this.hud.querySelector('.lvl').innerHTML = `${level.free ? 'Culture libre' : 'Boîte ' + ROMAN[idx]} · <b>${esc(level.name)}</b> · <span class="tm">0:00</span>`;
+    const ab = [];
+    if (unlock.includes('attract')) ab.push(['attract', 'Clic gauche', 'Attirer']);
+    if (unlock.includes('repel')) ab.push(['repel', 'Clic droit', 'Repousser']);
+    if (unlock.includes('attract')) ab.push(['all', 'Maj', 'Appel total']);
+    if (unlock.includes('surge')) ab.push(['surge', 'Espace', 'Sursaut']);
+    if (unlock.includes('toxin')) ab.push(['toxin', 'E', 'Toxine']);
+    this.hud.querySelector('.abil').innerHTML = ab.map(a => `<div class="ab" data-ab="${a[0]}"><div class="k">${a[1]}</div><div class="n">${a[2]}</div><div class="cd" style="width:0"></div></div>`).join('');
+    this.abEls = {}; this.hud.querySelectorAll('.ab').forEach(e => this.abEls[e.dataset.ab] = e);
+    this.tm = this.hud.querySelector('.tm'); this.massEl = this.hud.querySelector('.mass b'); this.bal = this.hud.querySelector('.bal'); this.alertEl = this.hud.querySelector('.alert');
+    this.bal.innerHTML = '';
+    this.toasts.innerHTML = ''; this.hintEl.classList.remove('on');
+  }
+  hudOff() { this.hud.classList.remove('on'); }
+
+  hudUpdate(game, input) {
+    const sp = game.species.filter(s => s.active);
+    let tot = 0; for (const s of sp) tot += s.count;
+    if (this.bal.children.length !== sp.length) this.bal.innerHTML = sp.map(s => `<div style="color:${PALETTES[s.s].css};width:0"></div>`).join('');
+    sp.forEach((s, i) => { this.bal.children[i].style.width = (tot > 0 ? s.count / tot * 100 : 0).toFixed(1) + '%'; });
+    this.tm.textContent = fmtTime(game.time);
+    this.massEl.textContent = fmtMass(game.species[0].count);
+    const t = game.species[0].traits;
+    const set = (k, on, cd, max) => {
+      const e = this.abEls[k]; if (!e) return;
+      e.classList.toggle('active', !!on);
+      if (max) { e.classList.toggle('wait', cd > 0); e.classList.toggle('ready', cd <= 0); e.querySelector('.cd').style.width = (cd > 0 ? (1 - cd / max) * 100 : 0) + '%'; }
+    };
+    set('attract', input.mode > 0 && !input.all); set('repel', input.mode < 0); set('all', input.all && input.mode > 0);
+    set('surge', game.species[0].surge > 0, game.cd.surge, t.surgeCd || 20);
+    set('toxin', game.toxins.some(x => x.s === 0), game.cd.toxin, t.toxinCd || 26);
+    this.alertEl.style.boxShadow = `inset 0 0 ${120 + 120 * game.danger}px rgba(255,40,60,${(0.42 * game.danger).toFixed(3)})`;
+  }
+
+  hint(text, dur = 7000) {
+    clearTimeout(this.hintT);
+    this.hintEl.textContent = text; this.hintEl.classList.add('on');
+    this.hintT = setTimeout(() => this.hintEl.classList.remove('on'), dur);
+  }
+  toast(x, y, text, color) {
+    const e = document.createElement('div'); e.className = 'toast'; e.textContent = text;
+    e.style.left = x + 'px'; e.style.top = y + 'px'; e.style.color = color;
+    this.toasts.appendChild(e); setTimeout(() => e.remove(), 2700);
+  }
+  banner(text, color) {
+    const e = document.createElement('div'); e.className = 'banner'; e.textContent = text; e.style.color = color;
+    this.toasts.appendChild(e); setTimeout(() => e.remove(), 3500);
+  }
+}

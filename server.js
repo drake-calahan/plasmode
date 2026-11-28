@@ -6,8 +6,12 @@ const root = __dirname;
 const port = Number(process.env.PLASMODE_PORT || 47821);
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };
+// le jeu signale qu'il est ouvert ; sans nouvelles pendant 45 s après le premier signe, le serveur s'arrête seul
+let lastPing = 0;
+setInterval(() => { if (lastPing && Date.now() - lastPing > 45000) process.exit(0); }, 5000);
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split('?')[0]);
+  if (p === '/__alive') { lastPing = Date.now(); res.writeHead(204); return res.end(); }
   if (req.method === 'POST' && p.startsWith('/__shot/')) {
     // outil de développement : enregistre une capture envoyée par la page
     const name = p.slice(8).replace(/[^a-zA-Z0-9_-]/g, '');

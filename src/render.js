@@ -74,7 +74,7 @@ void main(){
     float dist = log(max(nut[s], 1e-4))/log(uLoss[s]);
     float pulse = pow(0.5+0.5*sin(dist*0.22 - uTime*3.3), 8.0) * fed * uPulse[s];
     vec3 c = mix(uDeep[s], uMid[s], smoothstep(0.05,0.7,d));
-    c = mix(c, uHot[s], smoothstep(0.78,1.0,d)*0.7);
+    c = mix(c, uHot[s], smoothstep(0.82,1.0,d)*0.55);
     float lum = dot(c, vec3(0.3,0.5,0.2));
     vec3 starving = mix(vec3(lum), c, 0.3)*vec3(0.20,0.17,0.23);
     c = mix(starving, c, fed);
@@ -91,13 +91,23 @@ void main(){
   col += vec3(0.42,0.34,0.52) * fx.g * 0.22;
   col += vec3(0.9,1.0,0.8) * fx.b * 0.05;
 
-  // --- sel ---
+  // --- sel : givre de cristaux pâles ---
   float salt = wl.g;
   if(salt > 0.01){
-    float cr = vnoise(w*0.5)*vnoise(w*0.17+3.0);
-    float glint = pow(vnoise(w*1.4 + uTime*0.4), 9.0);
-    col = mix(col, col*0.55 + vec3(0.30,0.33,0.38)*(0.25+cr), salt*0.75);
-    col += vec3(0.75,0.85,1.0)*glint*salt*0.8;
+    vec2 g = w*0.11; vec2 gi = floor(g), gf = fract(g);
+    float cry = 0.0, edge = 1.0;
+    for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
+      vec2 o = vec2(float(x),float(y));
+      vec2 pnt = o + vec2(hash21(gi+o), hash21(gi+o+7.7)) - gf;
+      float dd = dot(pnt,pnt);
+      if(dd < edge){ edge = dd; cry = hash21(gi+o+3.1); }
+    }
+    float facet = 0.35 + 0.65*cry;
+    float glint = pow(vnoise(w*0.9 + uTime*0.5), 10.0) + smoothstep(0.96,1.0,cry)*(0.5+0.5*sin(uTime*2.0+cry*40.0));
+    vec3 frost = vec3(0.055,0.07,0.09)*facet + vec3(0.03,0.04,0.05)*smoothstep(0.0,0.5,sqrt(edge));
+    col = mix(col, col*0.6 + frost, salt*0.9);
+    col += vec3(0.6,0.75,1.0)*glint*salt*0.35;
+    col += vec3(0.10,0.13,0.17)*smoothstep(0.0,0.5,salt)*smoothstep(1.0,0.5,salt);
   }
 
   // --- roche ---
@@ -123,7 +133,7 @@ void main(){
     float cone = smoothstep(uLight[i].w, uLight[i].w*0.55, da) * smoothstep(uLightB[i].x, uLightB[i].x*0.75, dl);
     float dust = 0.6 + 0.4*vnoise(w*0.05 + vec2(uTime*0.3, 0.0));
     float shadow = 1.0 - wallM;
-    col += vec3(1.0,0.86,0.58) * cone * (0.10 + 0.20/(1.0+dl*0.012)) * dust * shadow * min(uLightB[i].y,1.0);
+    col += vec3(1.0,0.86,0.58) * cone * (0.16 + 0.30/(1.0+dl*0.012)) * dust * shadow * min(uLightB[i].y,1.0);
   }
 
   col += uFlash*vec3(0.5,0.42,0.2)*cover;
@@ -159,20 +169,25 @@ void main(){
   vec3 c = vB.rgb; float prog = vB.a;
   vec3 col = vec3(0.0);
   if(kind==0 || kind==1){
-    // nœud nourricier (0) ou cœur (1). vC : x = phase, y = relié (0/1), z = couleur de capture mélangée, w = valeur
+    // nœud nourricier (0) ou cœur (1). vC : x = phase, y = relié (0/1), z = possédé (0/1), w = valeur
+    float owned = vC.z;
     float beat = kind==1 ? 0.5+0.5*pow(0.5+0.5*sin(uTime*2.4+vC.x), 3.0) : 0.5+0.5*sin(uTime*1.3+vC.x);
-    float core = exp(-r*r*(kind==1?7.0:11.0));
+    float core = exp(-r*r*(kind==1?9.0:14.0));
     float petals = 0.5+0.5*sin(ang*(kind==1?5.0:7.0) + uTime*0.5 + vC.x);
-    float halo = exp(-r*3.2)*(0.5+0.5*petals);
-    col += c*(core*(1.1+0.9*beat) + halo*0.5);
-    col += vec3(1.0)*exp(-r*r*60.0)*0.6;
-    // anneau de capture
+    float halo = exp(-r*3.4)*(0.45+0.55*petals);
+    float k = mix(1.0, 0.28, owned);
+    col += c*(core*(0.55+0.45*beat) + halo*0.3)*k;
+    col += vec3(1.0)*exp(-r*r*90.0)*mix(0.3, 0.12, owned);
+    // anneau : fin, toujours lisible ; l'arc de capture s'y dessine
     float a01 = fract(ang/6.2831853 + 0.25);
     float arc = step(a01, prog);
-    col += mix(c, vec3(1.0), 0.3) * ring(r, 0.62, 0.035) * (0.25 + 1.6*arc);
+    col += mix(c, vec3(1.0), 0.25) * ring(r, 0.62, 0.03) * (0.22 + 1.7*arc);
+    if(kind==1){
+      col += c*ring(r, 0.80+0.04*sin(uTime*2.4+vC.x), 0.022)*0.7;
+      col += c*ring(r, 0.93, 0.012)*0.35*(0.5+0.5*sin(ang*24.0 - uTime*1.5));
+    }
     // nœud isolé : clignote
-    if(vC.y < 0.5) col *= 0.35 + 0.3*step(0.5, fract(uTime*2.0));
-    if(kind==1) col += c*ring(r, 0.80+0.04*sin(uTime*2.4+vC.x), 0.02)*0.8;
+    if(vC.y < 0.5) col *= 0.3 + 0.9*step(0.5, fract(uTime*2.2));
   } else if(kind==2){
     // curseur : vC.x = mode (1 attire, -1 repousse, 0 repos), vC.y = intensité
     float m = vC.x;

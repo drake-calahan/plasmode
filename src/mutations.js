@@ -1,0 +1,34 @@
+// Mutations : améliorations choisies entre deux boîtes.
+import { baseTraits } from './game.js';
+
+export const MUTATIONS = [
+  { id: 'cils', name: 'Cils vibratiles', glyph: '≋', text: 'Ta matière se déplace 16 % plus vite.', max: 3, apply: (t, n) => { t.speed *= Math.pow(1.16, n); } },
+  { id: 'membrane', name: 'Membrane épaisse', glyph: '◍', text: 'Ta matière encaisse 28 % de morsures en plus.', max: 3, apply: (t, n) => { t.tough *= Math.pow(1.28, n); } },
+  { id: 'enzymes', name: 'Enzymes voraces', glyph: '✶', text: 'Ta matière dévore 25 % plus fort.', max: 3, apply: (t, n) => { t.attack *= Math.pow(1.25, n); } },
+  { id: 'veines', name: 'Veines profondes', glyph: '⟿', text: 'Le flux nourricier porte bien plus loin dans le réseau.', max: 2, apply: (t, n) => { t.loss = 1 - (1 - t.loss) * Math.pow(0.6, n); } },
+  { id: 'jeune', name: 'Jeûne', glyph: '◔', text: 'La matière isolée survit 45 % plus longtemps sans nourriture.', max: 2, apply: (t, n) => { t.hunger /= Math.pow(1.45, n); } },
+  { id: 'fertile', name: 'Sporulation', glyph: '⁂', text: 'L\'organisme se régénère 45 % plus vite.', max: 3, apply: (t, n) => { t.fertility *= Math.pow(1.45, n); } },
+  { id: 'coeur', name: 'Cœur vaste', glyph: '◉', text: 'Le cœur seul entretient 14 000 unités de matière en plus.', max: 3, apply: (t, n) => { t.capBase += 14000 * n; } },
+  { id: 'symbiose', name: 'Symbiose', glyph: '⚭', text: 'Chaque nœud relié rapporte 22 % de matière en plus.', max: 3, apply: (t, n) => { t.nodeBonus *= Math.pow(1.22, n); } },
+  { id: 'instinct', name: 'Instinct impérieux', glyph: '➶', text: 'Une plus grande part de la matière répond à ton appel, et plus fort.', max: 2, apply: (t, n) => { t.obedience = Math.min(0.95, t.obedience + 0.17 * n); t.willPower = Math.min(0.95, t.willPower + 0.1 * n); } },
+  { id: 'pigment', name: 'Pigment', glyph: '☼', text: 'La lumière et le sel te brûlent deux fois moins.', max: 2, apply: (t, n) => { t.resist *= Math.pow(2, n); } },
+  { id: 'flair', name: 'Flair', glyph: '❋', text: 'L\'organisme sent la nourriture de plus loin et y va seul.', max: 2, apply: (t, n) => { t.scent *= Math.pow(1.7, n); } },
+  { id: 'cicatrice', name: 'Cicatrisation', glyph: '✚', text: 'La matière nourrie récupère 60 % plus vite de ses blessures.', max: 2, apply: (t, n) => { t.regen *= Math.pow(1.6, n); } },
+  { id: 'sursaut', name: 'Sursaut prolongé', glyph: '⚡', text: 'Le Sursaut dure plus longtemps et revient plus vite.', max: 2, needs: 'surge', apply: (t, n) => { t.surgeDur = 3.5 + 1.5 * n; t.surgeCd = 20 - 4 * n; } },
+  { id: 'toxine', name: 'Toxine concentrée', glyph: '☣', text: 'Le nuage toxique est plus large, plus violent, plus fréquent.', max: 2, needs: 'toxin', apply: (t, n) => { t.toxinR = 95 + 28 * n; t.toxinPow = 2.4 + 0.9 * n; t.toxinCd = 26 - 5 * n; } },
+];
+
+export function playerTraits(picks) {
+  const t = baseTraits();
+  t.surgeDur = 3.5; t.surgeCd = 20; t.toxinR = 95; t.toxinPow = 2.4; t.toxinCd = 26;
+  for (const m of MUTATIONS) { const n = picks[m.id] || 0; if (n > 0) m.apply(t, n); }
+  return t;
+}
+
+// trois propositions distinctes, tirées parmi celles qui ne sont pas au maximum
+export function draft(picks, unlocked, rnd = Math.random) {
+  const pool = MUTATIONS.filter(m => (picks[m.id] || 0) < m.max && (!m.needs || unlocked.includes(m.needs)));
+  const out = [];
+  while (out.length < 3 && pool.length) out.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]);
+  return out;
+}
