@@ -171,6 +171,7 @@ export class UI {
         ${li('Spécialiser', 'Le curseur sur un de tes nœuds, puis 1, 2, 3 ou 4 : Épine, Sporange, Ganglion, Œil. Un organe coûte la moitié de ce que rapporte son nœud.')}
         ${li('Assiéger', 'Un cœur tient tant que ses nœuds sont reliés : tranche le corps avant la tête. Cerné, il cesse de se régénérer.')}
         ${li('Se méfier', 'Le phage dévore de proche en proche ce qui est relié. L’amibe dissout ce qu’elle touche, mais éclate si on la gave d’un coup.')}
+        ${li('Changer d’échelle', 'Au laboratoire, tout est plus loin. Ctrl + molette pour zoomer, la vue glisse aux bords. Le froid ralentit et conserve, le chaud accélère et affame. Le laborantin vise ta plus grosse masse.')}
         ${li('Muter', 'Chaque boîte gagnée offre une mutation, gardée pour toute la culture. Trois étoiles en offrent une de plus au choix.')}
       </div>
       <div class="row" style="margin-top:3vh"><button class="btn primary" data-act="${from}">Retour</button></div></div>`, 'veil deep');

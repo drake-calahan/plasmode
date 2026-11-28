@@ -101,7 +101,12 @@ function labPlan(ctx, shut = []) {
   ctx.fillStyle = '#ff0000'; ctx.strokeStyle = '#ff0000';
 }
 const labZones = ctx => { ctx.fillStyle = '#ff0000'; ctx.fillRect(30, 760, 870, 650); ctx.fillStyle = '#00ff00'; ctx.fillRect(1200, 700, 1100, 710); };
-const labLabels = (rooms) => rooms.map(k => ({ x: LAB.rooms[k].x + LAB.rooms[k].w / 2, y: LAB.rooms[k].y + LAB.rooms[k].h - 46, text: LAB.rooms[k].name }));
+const labLabels = (rooms) => [
+  ...rooms.map(k => ({ x: LAB.rooms[k].x + LAB.rooms[k].w / 2, y: LAB.rooms[k].y + LAB.rooms[k].h - 46, text: LAB.rooms[k].name })),
+  { x: 440, y: 103, text: 'évier' },
+  ...(rooms.includes('culture') ? [{ x: 1500, y: 210, text: '· boîte 7 ·' }, { x: 1900, y: 510, text: 'grand bac' }] : []),
+  ...(rooms.includes('bureau') ? [{ x: 2890, y: 935, text: 'le carnet' }, { x: 3320, y: 1110, text: 'porte' }] : []),
+];
 
 export const ACTS = [
   { name: 'La boîte', sub: 'Jours 1 à 5' },

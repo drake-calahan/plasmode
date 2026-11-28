@@ -2,7 +2,7 @@
 
 Tu n'es pas un être. Tu es l'instinct d'une chose qui pousse.
 
-Une souche de Physarum, la boîte 7, observée par un laborantin dont tu lis le carnet. Trois actes, quatorze boîtes, et un couvercle entrouvert.
+Une souche de Physarum, la boîte 7, observée par un laborantin dont tu lis le carnet. Quatre actes, dix-sept lieux : d'abord la boîte, puis ce qu'il y a autour, puis le laboratoire entier.
 
 ## Lancer le jeu
 
@@ -59,7 +59,8 @@ Pose le curseur sur un de tes nœuds et presse une touche. Un organe prend un pe
 
 ## Ce qu'il y a dedans
 
-- Une campagne en trois actes et quatorze boîtes, avec le carnet du laborantin, un boss (le Léviathan) et une évasion finale chronométrée.
+- Une campagne en quatre actes et dix-sept lieux, avec le carnet du laborantin, un boss (le Léviathan), une évasion sous un mur de vapeur où ton cœur migre de kyste en kyste.
+- Un changement d'échelle : au quatrième acte, le monde devient le plan du laboratoire, quatre fois plus vaste. Chambre froide qui engourdit, salle des machines qui excite, et le laborantin en personne, qui marche vers ta plus grosse masse et l'arrose de javel.
 - Trois rivales au caractère distinct : Azur l'équilibrée, Carmin la rapide qui sursaute, Lichen l'épais qui crache sa toxine. Elles tracent leurs propres courants et font pousser leurs propres organes.
 - Dix-huit mutations à accumuler, des étoiles à gagner sur chaque boîte.
 - Culture sans fin : des boîtes tirées au hasard, de plus en plus hostiles, un génome propre à chaque culture, trois souches jouables.
