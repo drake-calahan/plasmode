@@ -188,7 +188,7 @@ export const LEVELS = [
     hearts: [{ x: 200, y: 360, s: 0 }, { x: 1520, y: 360, s: 3 }],
     nodes: [{ x: 380, y: 250 }, { x: 380, y: 520 }, { x: 560, y: 325 }, { x: 760, y: 110 }, { x: 760, y: 620 }, { x: 860, y: 250, v: 24000, r: 21 }, { x: 860, y: 480, v: 24000, r: 21 },
       { x: 980, y: 110 }, { x: 980, y: 620 }, { x: 1155, y: 405 }, { x: 1340, y: 200, o: 3 }, { x: 1340, y: 470, o: 3 }],
-    rivals: { 3: rival('lichen', { aggression: 0.45, power: 0.5, delay: 8, tempo: 2.0, organs: { epine: 1 } }) },
+    rivals: { 3: rival('lichen', { aggression: 0.35, power: 0.48, delay: 9, tempo: 2.4, prongs: 1, heartAfter: 160, organs: { epine: 1 } }, { capBase: 36000, fertility: 0.075 }) },
   },
   {
     id: 'fievre', tier: 3, asides: [{ when: g => g.species[3].count > 4000, text: 'Le phage prend. Bien.' }, { when: g => g.ev.phageN >= 1 && g.time > 60 && g.species[3].count < 300, text: 'Elle s’est amputée. Toute seule. Elle a compris.' }], act: 1, tint: [1.15, 0.8, 1.3], name: 'La fièvre', sub: 'Quelque chose est entré dans tes veines.', par: 260,
@@ -223,10 +223,10 @@ export const LEVELS = [
     hearts: [{ x: 220, y: 540, s: 0 }, { x: 860, y: 110, s: 1 }, { x: 1500, y: 540, s: 2 }],
     nodes: [{ x: 300, y: 250 }, { x: 480, y: 500 }, { x: 560, y: 140 }, { x: 700, y: 380 }, { x: 860, y: 270, v: 24000, r: 21 }, { x: 860, y: 580, v: 30000, r: 23 },
       { x: 1020, y: 380 }, { x: 1160, y: 140 }, { x: 1240, y: 500 }, { x: 1420, y: 250 }, { x: 640, y: 250 }, { x: 1080, y: 250 }, { x: 420, y: 640 }, { x: 1300, y: 640 }],
-    rivals: { 1: rival('azur', { aggression: 0.55, power: 0.5, delay: 6, heartAfter: 150 }, { fertility: 0.105 }), 2: rival('carmin', { aggression: 0.8, power: 0.55, delay: 6, tempo: 1.4, heartAfter: 150 }, { fertility: 0.105 }) },
+    rivals: { 1: rival('azur', { aggression: 0.55, power: 0.5, delay: 6, heartAfter: 150 }, { fertility: 0.105 }), 2: rival('carmin', { aggression: 0.8, power: 0.55, delay: 6, tempo: 1.4, heartAfter: 150 }, { fertility: 0.096 }) },
   },
   {
-    id: 'dedale', tier: 4, asides: [{ when: g => g.nodes.some(n => n.owner === 0 && n.memo), text: 'Elle refait le même chemin. Exactement le même. Elle se souvient.' }], act: 1, tint: [0.7, 0.8, 1.1], name: 'Le dédale', sub: 'Des couloirs, des lampes, et quelque chose qui court dedans.', par: 330,
+    id: 'dedale', tier: 3, asides: [{ when: g => g.nodes.some(n => n.owner === 0 && n.memo), text: 'Elle refait le même chemin. Exactement le même. Elle se souvient.' }], act: 1, tint: [0.7, 0.8, 1.1], name: 'Le dédale', sub: 'Des couloirs, des lampes, et quelque chose qui court dedans.', par: 330,
     day: 'Jour 14', note: 'J\'ai construit un labyrinthe. On dit qu\'elles trouvent toujours le plus court chemin. Je veux voir combien de temps.',
     brief: 'La roche impose ses chemins. Trois passages seulement mènent en face, et chacun a sa lampe.\nTouche 3 sur un nœud : un Ganglion. Trace un courant en partant de lui, il le retient et le rejoue sans fin. Une route qui ne s\'oublie plus.',
     unlock: ALL,
@@ -253,7 +253,7 @@ export const LEVELS = [
       { x: 860, y: 660, angle: -1.5708, half: 0.5, range: 230, power: 1.4, update: blink(3, 6, 4.5, 1.4) },
       { x: 860, y: 360, angle: 0, half: 0.2, range: 170, power: 1.4, update: spin(0.55, 0.8) },
     ],
-    rivals: { 2: rival('carmin', { aggression: 0.7, power: 0.56, delay: 6, tempo: 1.4, organs: { sporange: 1 } }, { capBase: 30000, fertility: 0.1 }) },
+    rivals: { 2: rival('carmin', { aggression: 0.6, power: 0.54, delay: 7, tempo: 1.5, heartAfter: 200, organs: { sporange: 1 } }, { capBase: 28000, fertility: 0.09 }) },
   },
   {
     id: 'etau', tier: 5, asides: [{ at: 120, text: 'Deux minutes. Elle tient.' }, { at: 200, text: 'Elle tient encore.' }], act: 1, tint: [0.9, 1.2, 0.85], name: 'L\'étau', sub: 'Au milieu. Entre deux faims.', par: 240,
