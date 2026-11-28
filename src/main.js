@@ -227,6 +227,7 @@ function startDemo() {
 function begin(lv, idx) {
   level = lv; levelIdx = idx;
   game.difficulty = save.opts.diff;
+  game.ease = lv.run || lv.free ? 0 : ((save.fails || {})[lv.id] || 0);
   game.tier = lv.run ? Math.min(12, save.run.depth - 1) : lv.free ? Math.floor(Object.values(save.picks).reduce((a, b) => a + b, 0) / 1.5) : Math.max(0, idx - 2);
   game.playerPal = playerPalette(lv.run ? save.run.picks : save.picks);
   game.load(lv, lv.run ? { ...playerTraits(save.run.picks), ...STRAINS[save.run.strain].traits } : playerTraits(save.picks));
@@ -297,7 +298,10 @@ function finish() {
     if (endWin) { cards = draft(save.run.picks, game.unlock, Math.random, 3); save.run.depth++; }
     else { st.reached = save.run.depth - 1; st.runRecord = st.reached > (save.bestRun || 0); save.bestRun = Math.max(save.bestRun || 0, st.reached); delete save.run; }
     persist();
+  } else if (!endWin && !level.free) {
+    save.fails = save.fails || {}; save.fails[level.id] = (save.fails[level.id] || 0) + 1; persist();
   } else if (endWin && !level.free) {
+    if (save.fails) delete save.fails[level.id];
     const first = !save.done[level.id];
     if (!save.best[level.id] || st.time < save.best[level.id]) { st.record = !!save.best[level.id]; save.best[level.id] = st.time; }
     save.done[level.id] = true;

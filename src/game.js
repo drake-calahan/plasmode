@@ -87,6 +87,9 @@ export class Game {
       if (s > 0 && !level.demo) {
         const k = this.difficulty ?? 1;   // 0 douce, 1 normale, 2 féroce
         tr.fertility *= [0.78, 1, 1.2][k]; tr.attack *= [0.9, 1, 1.1][k]; tr.capBase *= [0.85, 1, 1.12][k];
+        // après chaque défaite sur une boîte, les rivales y sont un peu moins vives (jusqu'à quatre crans)
+        const ease = Math.min(4, this.ease || 0);
+        tr.fertility *= 1 - 0.07 * ease; tr.attack *= 1 - 0.05 * ease;
         // les rivales mutent elles aussi, boîte après boîte
         const tier = this.tier || 0;
         tr.attack *= 1 + 0.03 * tier; tr.tough *= 1 + 0.03 * tier; tr.fertility *= 1 + 0.035 * tier; tr.capBase *= 1 + 0.03 * tier;
@@ -220,7 +223,7 @@ export class Game {
         E.phageT = (ev.phage.every ?? 60) * (0.8 + Math.random() * 0.4);
         // le foyer naît sur une veine : de préférence chez le joueur, loin de son cœur
         const D = this.sim.density; let best = null, bs = -1;
-        const tgt = ev.phage.target === 'any' ? -1 : 0;
+        const tgt = (E.phageN === 0 && ev.phage.first === 'player') ? 0 : ev.phage.target === 'any' ? -1 : 0;
         for (let t = 0; t < 60; t++) {
           const x = 100 + Math.random() * (SIM_W - 200), y = 80 + Math.random() * (SIM_H - 160);
           const k = (Math.floor(y / CELL) * LOW_W + Math.floor(x / CELL)) * 4;
