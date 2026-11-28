@@ -13,7 +13,7 @@ const COMPOSE_FS = `#version 300 es
 precision highp float;
 precision highp sampler2D;
 in vec2 vUv;
-uniform sampler2D uTrail, uFx, uNutr, uWall, uScent;
+uniform sampler2D uTrail, uFx, uNutr, uWall, uScent, uFlow;
 uniform vec2 uSim, uRes, uTexel;
 uniform vec4 uView;      // centre x,y (px sim), échelle (px écran par px sim), -
 uniform float uTime;
@@ -60,6 +60,17 @@ void main(){
 
   // l'odeur de la nourriture libre affleure dans la gélose
   col += vec3(0.05,0.085,0.045) * min(sc.r, 1.4) * (0.55+0.45*n2) * 0.35;
+
+  // --- courants tracés : des tirets lumineux glissent dans le sens du trait ---
+  vec4 fl = texture(uFlow, uv);
+  if(fl.z > 0.02){
+    vec2 fd = normalize(fl.xy + vec2(1e-5, 0.0));
+    float along = dot(w, fd), across = dot(w, vec2(-fd.y, fd.x));
+    float dash = smoothstep(0.55, 0.95, 0.5+0.5*sin(along*0.16 - uTime*8.0));
+    float lane = 0.6+0.4*sin(across*0.55);
+    float k = min(1.0, fl.z*1.3);
+    col += vec3(1.0,0.78,0.30) * k * (0.035 + 0.16*dash*lane);
+  }
 
   // --- relief humide ---
   float e = 1.5;
@@ -163,6 +174,7 @@ void main(){
   }
 
   col += uFlash*vec3(0.5,0.42,0.2)*cover;
+  if(inside < 0.5) col = vec3(0.004,0.006,0.009);
   o = vec4(max(col, 0.0), 1.0);
 }`;
 
@@ -375,6 +387,7 @@ export class Renderer {
     bindTex(gl, 2, sim.nutr.a.t[0], pr.u.uNutr);
     bindTex(gl, 3, sim.wall, pr.u.uWall);
     bindTex(gl, 4, sim.scent.t[0], pr.u.uScent);
+    bindTex(gl, 5, sim.flow.t[0], pr.u.uFlow);
     gl.uniform2f(pr.u.uSim, SIM_W, SIM_H);
     gl.uniform2f(pr.u.uTexel, 1 / sim.TW, 1 / sim.TH);
     gl.uniform2f(pr.u.uRes, this.w, this.h);

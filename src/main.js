@@ -61,7 +61,8 @@ let hintQueue = [], hintShown = new Set();
 let demoTimer = 0;
 
 const input = { x: innerWidth / 2, y: innerHeight / 2, l: false, r: false, shift: false, radius: 150, mode: 0, all: false };
-let auto = null, wx = SIM_W / 2, wy = SIM_H / 2;
+let auto = null, wx = SIM_W / 2, wy = SIM_H / 2, pen = null;
+const cam = { x: SIM_W / 2, y: SIM_H / 2, z: 1 };
 
 canvas.addEventListener('mousemove', e => { input.x = e.clientX; input.y = e.clientY; });
 addEventListener('mousemove', e => { input.x = e.clientX; input.y = e.clientY; });
@@ -70,7 +71,17 @@ addEventListener('mousedown', () => audio.start(), { capture: true });
 addEventListener('mouseup', e => { if (e.button === 0) input.l = false; if (e.button === 2) input.r = false; });
 addEventListener('blur', () => { input.l = input.r = input.shift = false; if (mode === 'play' && !window.__noBlurPause) act('pause'); });
 addEventListener('contextmenu', e => e.preventDefault());
-addEventListener('wheel', e => { if (mode === 'play') input.radius = Math.max(45, Math.min(440, input.radius * (e.deltaY > 0 ? 0.88 : 1.14))); e.preventDefault(); }, { passive: false });
+addEventListener('wheel', e => {
+  e.preventDefault();
+  if (mode !== 'play' && mode !== 'watch') return;
+  if (e.ctrlKey || mode === 'watch') {
+    // zoom autour du curseur : le point sous la souris reste sous la souris
+    const dpr = canvas.width / innerWidth, before = ren.screenToWorld(e.clientX * dpr, e.clientY * dpr);
+    const nz = Math.max(1, Math.min(3.2, cam.z * (e.deltaY > 0 ? 0.87 : 1.15)));
+    const sc = ren.baseScale() * nz;
+    cam.x = before[0] - (e.clientX * dpr - canvas.width / 2) / sc; cam.y = before[1] - (e.clientY * dpr - canvas.height / 2) / sc; cam.z = nz;
+  } else input.radius = Math.max(45, Math.min(440, input.radius * (e.deltaY > 0 ? 0.88 : 1.14)));
+}, { passive: false });
 addEventListener('keydown', e => {
   audio.start();
   if (e.key === 'Shift') input.shift = true;
@@ -137,6 +148,7 @@ function startDemo() {
 function begin(lv, idx) {
   level = lv; levelIdx = idx;
   game.difficulty = save.opts.diff;
+  game.tier = lv.free ? Math.floor(Object.values(save.picks).reduce((a, b) => a + b, 0) / 1.5) : Math.max(0, idx - 2);
   game.load(lv, playerTraits(save.picks));
   hintQueue = (lv.hints || []).slice(); hintShown = new Set();
   waves.length = 0; shake = 0; flash = 0;
@@ -144,6 +156,7 @@ function begin(lv, idx) {
   ui.hide(); ui.hudOn(lv, idx, game.unlock);
   document.body.classList.add('playing');
   audio.setKey(idx < 0 ? Math.floor(Math.random() * 10) : idx);
+  cam.z = 1;
   mode = 'play'; ren.fade = 0; introT = 0; focus = null; alarmT = 0;
   audio.play('start');
 }
@@ -155,7 +168,7 @@ function toTitle() {
 function act(a, arg) {
   switch (a) {
     case 'title': toTitle(); break;
-    case 'watch': mode = 'watch'; ui.hide(); startDemo(); document.getElementById('hud').classList.add('on', 'bare'); document.body.classList.add('playing'); ui.hint('Échap pour revenir.', 5000); break;
+    case 'watch': mode = 'watch'; ui.hide(); startDemo(); document.getElementById('hud').classList.add('on', 'bare'); document.body.classList.add('playing'); ui.hint('Molette pour zoomer. Échap pour revenir.', 6000); break;
     case 'new': pending = { lv: LEVELS[0], idx: 0 }; mode = 'brief'; ui.brief(LEVELS[0], 0); break;
     case 'continue': { const i = Math.min(save.unlocked, LEVELS.length - 1); pending = { lv: LEVELS[i], idx: i }; mode = 'brief'; ui.brief(LEVELS[i], i); break; }
     case 'levels': mode = 'title'; ui.levels(save); break;
@@ -212,6 +225,16 @@ function update() {
   input.mode = canA && input.l ? 1 : canR && input.r ? -1 : 0;
   input.all = input.shift && input.mode > 0;
   game.setPlayerWill(wx, wy, input.mode, input.all ? Math.max(input.radius, 300) : input.radius, input.all);
+  // tracer : tant que le clic gauche est tenu et que la souris bouge, on peint un courant derrière elle
+  if (input.mode > 0) {
+    if (!pen) pen = { x: wx, y: wy };
+    const d = Math.hypot(wx - pen.x, wy - pen.y);
+    if (d > 4) {
+      if (d < 500) game.stroke(pen.x, pen.y, wx, wy, Math.max(16, Math.min(60, input.radius * 0.3)));
+      pen.x = wx; pen.y = wy;
+    }
+  } else pen = null;
+  if (input.mode < 0) game.stroke(wx, wy, wx + 0.01, wy, input.radius * 0.8, true);
   game.step(1 / 60);
 
   if (playing) {
@@ -219,6 +242,14 @@ function update() {
     alarmT -= 1 / 60;
     const heart = game.nodes.find(n => n.isHeart && n.home === 0);
     if (heart && heart.capBy > 0 && heart.prog > 0.05 && alarmT <= 0) { alarmT = 1.4; audio.play('alarm'); if (!hintShown.has('heart')) { hintShown.add('heart'); ui.hint("Ton cœur est attaqué. S'il tombe, tout est perdu."); } }
+    if (!hintShown.has('names') && game.time > 5.2) {
+      hintShown.add('names');
+      const kk = innerWidth / canvas.width;
+      for (const n of game.nodes) if (n.isHeart && n.home > 0 && level.rivals && level.rivals[n.home]) {
+        const [sx, sy] = ren.worldToScreen(n.x, n.y);
+        ui.toast(sx * kk, sy * kk - 60, RIVALS[level.rivals[n.home].kind].name, PALETTES[n.home].css);
+      }
+    }
     if (!hintShown.has('contact') && game.combat > 0.12 && game.time > 8) { hintShown.add('contact'); ui.banner('Contact', '#ffd9a0'); audio.play('alarm'); }
     // conseils
     for (let i = 0; i < hintQueue.length; i++) {
@@ -265,9 +296,18 @@ function render(rdt = 1 / 60) {
   const breathe = 1 + 0.004 * Math.sin(time * 0.5) + 0.012 * zoomPulse;
   const demo0 = level && level.demo;
   const menuZoom = demo0 && mode !== 'watch' ? 1.06 : 1;
-  ren.view[0] = SIM_W / 2 + (Math.random() - 0.5) * sk + ((level && level.demo) ? Math.sin(time * 0.05) * 30 : 0);
-  ren.view[1] = SIM_H / 2 + (Math.random() - 0.5) * sk;
-  ren.view[2] = base * breathe * menuZoom;
+  // caméra libre (Ctrl + molette) : glisse quand la souris touche un bord, reste dans la boîte
+  if (cam.z > 1.001 && (mode === 'play' || mode === 'watch')) {
+    const ex = input.x / innerWidth, ey = input.y / innerHeight, sp = 520 / cam.z * rdt;
+    if (ex < 0.04) cam.x -= sp; else if (ex > 0.96) cam.x += sp;
+    if (ey < 0.05) cam.y -= sp; else if (ey > 0.95) cam.y += sp;
+    const hw = canvas.width / (2 * base * cam.z), hh = canvas.height / (2 * base * cam.z);
+    cam.x = Math.max(Math.min(hw, SIM_W / 2), Math.min(Math.max(SIM_W - hw, SIM_W / 2), cam.x));
+    cam.y = Math.max(Math.min(hh, SIM_H / 2), Math.min(Math.max(SIM_H - hh, SIM_H / 2), cam.y));
+  } else { cam.x = SIM_W / 2; cam.y = SIM_H / 2; if (mode !== 'play' && mode !== 'watch' && mode !== 'pause') cam.z = 1; }
+  ren.view[0] = cam.x + (Math.random() - 0.5) * sk / cam.z + (demo0 && mode !== 'watch' ? Math.sin(time * 0.05) * 30 : 0);
+  ren.view[1] = cam.y + (Math.random() - 0.5) * sk / cam.z;
+  ren.view[2] = base * breathe * menuZoom * cam.z;
   // ouverture : on part du cœur, serré, et on recule jusqu'à voir toute la boîte
   if (!demo0 && introT < 4.5) {
     introT += rdt;
@@ -286,7 +326,7 @@ function render(rdt = 1 / 60) {
   if (devView) { ren.view[0] = devView[0]; ren.view[1] = devView[1]; ren.view[2] = base * devView[2]; }
   ren.flash = flash * 0.5;
   ren.fade += ((mode === 'pause' ? 0.55 : 1) - ren.fade) * Math.min(1, rdt * 2.5);
-  ren.aberr = 0.006 + 0.05 * Math.min(1, sk / 16) + 0.02 * game.danger;
+  ren.aberr = 0.003 + 0.04 * Math.min(1, sk / 16) + 0.012 * game.danger;
   const me = game.species[0];
   for (let s = 0; s < 4; s++) ren.pulse[s] = 1 + (game.species[s].surge > 0 ? 1.5 : 0);
 
@@ -353,6 +393,8 @@ window.__g = {
   view(x, y, z) { devView = x === undefined ? null : [x, y, z]; },
   size(w, h) { forced = w ? [w, h] : null; fit(); },
   auto(a) { auto = a; },
+  skipIntro() { introT = 9; },
+  cam,
   start(i, picks) { window.__noBlurPause = true; if (picks) save.picks = picks; begin(typeof i === 'number' ? LEVELS[i] : i, typeof i === 'number' ? i : -1); },
   bot(cfg) { game.species[0].ai = cfg ? makeAI(cfg) : null; },
   act,

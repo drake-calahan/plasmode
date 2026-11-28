@@ -10,6 +10,7 @@ export const MUTATIONS = [
   { id: 'fertile', name: 'Sporulation', glyph: '⁂', text: 'L\'organisme se régénère 45 % plus vite.', max: 3, apply: (t, n) => { t.fertility *= Math.pow(1.45, n); } },
   { id: 'coeur', name: 'Cœur vaste', glyph: '◉', text: 'Le cœur seul entretient 14 000 unités de matière en plus.', max: 3, apply: (t, n) => { t.capBase += 14000 * n; } },
   { id: 'symbiose', name: 'Symbiose', glyph: '⚭', text: 'Chaque nœud relié rapporte 22 % de matière en plus.', max: 3, apply: (t, n) => { t.nodeBonus *= Math.pow(1.22, n); } },
+  { id: 'sillon', name: 'Sillons profonds', glyph: '〰', text: 'Tes courants durent bien plus longtemps et entraînent plus de matière.', max: 2, apply: (t, n) => { t.flowLife = 9 * (1 + 0.8 * n); t.flowObey = Math.min(0.95, 0.7 + 0.12 * n); } },
   { id: 'instinct', name: 'Instinct impérieux', glyph: '➶', text: 'Une plus grande part de la matière répond à ton appel, et plus fort.', max: 2, apply: (t, n) => { t.obedience = Math.min(0.95, t.obedience + 0.17 * n); t.willPower = Math.min(0.95, t.willPower + 0.1 * n); } },
   { id: 'pigment', name: 'Pigment', glyph: '☼', text: 'La lumière et le sel te brûlent deux fois moins.', max: 2, apply: (t, n) => { t.resist *= Math.pow(2, n); } },
   { id: 'flair', name: 'Flair', glyph: '❋', text: 'L\'organisme sent la nourriture de plus loin et y va seul.', max: 2, apply: (t, n) => { t.scent *= Math.pow(1.7, n); } },

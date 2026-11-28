@@ -5,13 +5,15 @@ export const SIM_W = 1720, SIM_H = 720;
 export const NUT_W = 430, NUT_H = 180;     // champ nourricier (÷4)
 export const LOW_W = 215, LOW_H = 90;      // densité lue par le CPU (÷8)
 export const MAX_SRC = 40, MAX_WILL = 8, MAX_LIGHT = 4, SPAWN_N = 256;
+export const FLOW_W = 860, FLOW_H = 360;     // courants tracés par le joueur (÷2)
 
 const AGENT_FS = `#version 300 es
 precision highp float;
 precision highp sampler2D;
-uniform sampler2D uA, uB, uTrail, uNutr, uWall, uSpawn, uScent;
+uniform sampler2D uA, uB, uTrail, uNutr, uWall, uSpawn, uScent, uFlow;
 uniform vec2 uSim;
 uniform float uDt, uSpawnP, uTime, uSat, uCombat;
+uniform vec3 uFlowP;   // obéissance, force, accélération des courants (espèce 0)
 uniform uint uFrame;
 uniform vec4 uTraitA[4]; // vitesse, distance capteur, angle capteur, virage
 uniform vec4 uTraitB[4]; // attaque, robustesse, faim, répulsion des autres
@@ -70,6 +72,20 @@ void main(){
   vec2 p = A.xy; float h = A.z, e = A.w;
   float speed = ta.x * (0.85 + 0.3*B.w);
   bool steered = false;
+
+  // courants tracés par le joueur : la matière qui s'y trouve suit la direction dessinée
+  if(s == 0){
+    vec4 fl = textureLod(uFlow, p/uSim, 0.0);
+    if(fl.z > 0.04 && fract(B.w*3.713) < uFlowP.x){
+      speed *= 1.0 + (uFlowP.z-1.0)*min(1.0, fl.z*1.5);
+      if(rnd(seed) < min(1.0, fl.z*1.4)*uFlowP.y){
+        float want = atan(fl.y, fl.x);
+        float diff = mod(want - h + 3.14159265, 6.2831853) - 3.14159265;
+        h += clamp(diff, -ta.w*1.6, ta.w*1.6);
+        steered = true;
+      }
+    }
+  }
 
   for(int i=0;i<uWillN;i++){
     if(int(uWillB[i].x+0.5) != s) continue;
@@ -251,6 +267,28 @@ void main(){
   o = n;
 }`;
 
+// peinture d'un courant : un segment épais, direction et force écrites dans la texture
+const STROKE_FS = `#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform vec2 uSim;
+uniform vec4 uSeg;     // x0, y0, x1, y1
+uniform vec3 uPaint;   // largeur, force, mode (0 trace, 1 efface)
+out vec4 o;
+void main(){
+  vec2 p = vUv*uSim, a = uSeg.xy, b = uSeg.zw, ab = b-a;
+  float t = clamp(dot(p-a, ab)/max(dot(ab,ab), 1e-4), 0.0, 1.0);
+  float d = distance(p, a+ab*t);
+  if(d > uPaint.x) discard;
+  if(uPaint.z > 0.5){ o = vec4(0.0); return; }
+  vec2 dir = normalize(ab + vec2(1e-5, 0.0));
+  o = vec4(dir, uPaint.y, 1.0);
+}`;
+const FADE_FS = `#version 300 es
+precision highp float;
+uniform vec4 uK; out vec4 o;
+void main(){ o = uK; }`;
+
 const SCENT_FS = `#version 300 es
 precision highp float;
 in vec2 vUv;
@@ -282,6 +320,7 @@ export class Sim {
     this.nutr = double(gl, NUT_W, NUT_H, gl.RGBA16F, gl.RGBA, HF, LIN, 1);
     this.scent = target(gl, NUT_W, NUT_H, gl.RGBA16F, gl.RGBA, HF, LIN, 1);
     this.dens = target(gl, LOW_W, LOW_H, gl.RGBA32F, gl.RGBA, F, NEAR, 1);
+    this.flow = target(gl, FLOW_W, FLOW_H, gl.RGBA16F, gl.RGBA, HF, LIN, 1);
     this.wall = tex(gl, SIM_W, SIM_H, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, LIN);
     this.spawnTex = tex(gl, SPAWN_N, 1, gl.RGBA32F, gl.RGBA, F, NEAR);
     this.spawnData = new Float32Array(SPAWN_N * 4);
@@ -292,6 +331,8 @@ export class Sim {
     this.pDiff = program(gl, FULL_VS, DIFFUSE_FS, 'diffuse');
     this.pNutr = program(gl, FULL_VS, NUTR_FS, 'nutr');
     this.pScent = program(gl, FULL_VS, SCENT_FS, 'scent');
+    this.pStroke = program(gl, FULL_VS, STROKE_FS, 'stroke');
+    this.pFade = program(gl, FULL_VS, FADE_FS, 'fade');
     this.vao = gl.createVertexArray();
 
     this.frame = 0;
@@ -316,7 +357,7 @@ export class Sim {
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.AW, this.AH, gl.RGBA, gl.FLOAT, b);
     }
     gl.clearColor(0, 0, 0, 0);
-    for (const f of [this.trail.a.f, this.trail.b.f, this.nutr.a.f, this.nutr.b.f, this.scent.f, this.dens.f]) {
+    for (const f of [this.trail.a.f, this.trail.b.f, this.nutr.a.f, this.nutr.b.f, this.scent.f, this.dens.f, this.flow.f]) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.clear(gl.COLOR_BUFFER_BIT);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -372,6 +413,27 @@ export class Sim {
       this.nutr.swap();
     }
 
+    // courants : évaporation en place (mélange multiplicatif), puis nouveaux traits
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.flow.f);
+    gl.viewport(0, 0, FLOW_W, FLOW_H);
+    pr = this.pFade;
+    gl.useProgram(pr.p);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.SRC_COLOR);
+    gl.uniform4f(pr.u.uK, 1, 1, P.flowDecay, 1);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disable(gl.BLEND);
+    if (P.strokes.length) {
+      pr = this.pStroke;
+      gl.useProgram(pr.p);
+      gl.uniform2f(pr.u.uSim, SIM_W, SIM_H);
+      for (const k of P.strokes) {
+        gl.uniform4f(pr.u.uSeg, k[0], k[1], k[2], k[3]);
+        gl.uniform3f(pr.u.uPaint, k[4], k[5], k[6]);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+      P.strokes.length = 0;
+    }
+
     // agents
     pr = this.pAgent;
     gl.useProgram(pr.p);
@@ -384,6 +446,8 @@ export class Sim {
     bindTex(gl, 4, this.wall, pr.u.uWall);
     bindTex(gl, 5, this.spawnTex, pr.u.uSpawn);
     bindTex(gl, 6, this.scent.t[0], pr.u.uScent);
+    bindTex(gl, 7, this.flow.t[0], pr.u.uFlow);
+    gl.uniform3fv(pr.u.uFlowP, P.flowP);
     gl.uniform2f(pr.u.uSim, SIM_W, SIM_H);
     gl.uniform1f(pr.u.uDt, P.dt);
     gl.uniform1f(pr.u.uTime, P.time);

@@ -14,8 +14,10 @@ Pour quitter : bouton « Quitter » du menu, ou Alt+F4.
 | Action | Commande |
 |---|---|
 | Attirer la matière | Clic gauche maintenu |
-| Repousser la matière | Clic droit maintenu |
+| Tracer un courant que la matière suit | Clic gauche maintenu, en déplaçant la souris |
+| Repousser la matière, effacer les courants | Clic droit maintenu |
 | Taille de l'appel | Molette |
+| Zoom (la vue glisse quand la souris touche un bord) | Ctrl + molette |
 | Appel total (toute la matière répond) | Maj maintenu + clic gauche |
 | Sursaut | Espace |
 | Toxine | E |

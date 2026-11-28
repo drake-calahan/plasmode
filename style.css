@@ -112,3 +112,5 @@ kbd { font-family: var(--sans); font-size: clamp(10px, 1.15vh, 17px); letter-spa
 .gpb div { height: 100%; width: 0; background: var(--gold-hot); box-shadow: 0 0 10px var(--gold); transition: width .4s; }
 .gp span { margin-left: 1.2vh; color: var(--gold-hot); letter-spacing: .12em; vertical-align: middle; }
 #hud.bare > :not(.hint):not(.toasts) { display: none; }
+.leg { margin-top: .7vh; font-size: clamp(10px, 1.1vh, 16px); letter-spacing: .22em; text-transform: uppercase; display: flex; gap: 2.4vh; justify-content: center; }
+.leg b { font-weight: 500; color: var(--ink); margin-left: .3em; }

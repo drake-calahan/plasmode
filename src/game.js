@@ -34,6 +34,7 @@ export class Game {
       src: new Float32Array(MAX_SRC * 4), srcN: 0,
       nodes: new Float32Array(MAX_SRC * 4), nodeN: 0,
       loss: new Float32Array(4), decay: new Float32Array(4), dep: new Float32Array(4),
+      strokes: [], flowDecay: 0.994, flowP: new Float32Array([0.7, 0.85, 1.6]),
       diff: 0.42, scentRange: 48, nutrIters: 3, sat: 1.3, combat: 3.0,
     };
     this.reach = new Uint8Array(LOW_W * LOW_H);
@@ -66,9 +67,12 @@ export class Game {
       if (s > 0 && !level.demo) {
         const k = this.difficulty ?? 1;   // 0 douce, 1 normale, 2 féroce
         tr.fertility *= [0.78, 1, 1.2][k]; tr.attack *= [0.9, 1, 1.1][k]; tr.capBase *= [0.85, 1, 1.12][k];
+        // les rivales mutent elles aussi, boîte après boîte
+        const tier = this.tier || 0;
+        tr.attack *= 1 + 0.05 * tier; tr.tough *= 1 + 0.05 * tier; tr.fertility *= 1 + 0.04 * tier; tr.capBase *= 1 + 0.04 * tier;
       }
       this.species.push({ s, active: !!heart, alive: !!heart, traits: tr, count: 0, cap: 0, doom: 0,
-        ai: (s > 0 || level.demo) && heart ? makeAI({ ...(rv || {}), ...(s > 0 && !level.demo ? { delay: ((rv && rv.delay) ?? 6) + [5, 0, -2][this.difficulty ?? 1], heartAfter: ((rv && rv.heartAfter) ?? 75) + [45, 0, -30][this.difficulty ?? 1] } : {}) }) : null, will: [], boost: 1, surge: 0, peak: 0 });
+        ai: (s > 0 || level.demo) && heart ? makeAI({ ...(rv || {}), ...(s > 0 && !level.demo ? { delay: ((rv && rv.delay) ?? 6) + [5, 0, -2][this.difficulty ?? 1], heartAfter: ((rv && rv.heartAfter) ?? 75) + [45, 0, -30][this.difficulty ?? 1], ...((this.difficulty ?? 1) === 2 ? { push: { every: 42, dur: 11 } } : {}) } : {}) }) : null, will: [], boost: 1, surge: 0, peak: 0 });
     }
     this.nodes = [];
     for (const h of level.hearts) this.nodes.push({ x: h.x, y: h.y, r: 26, v: h.v || 14000, owner: h.s, home: h.s, isHeart: true,
@@ -460,8 +464,20 @@ export class Game {
     }
     for (; slot < SPAWN_N; slot++) sd[slot * 4 + 2] = -1;
 
+    {
+      const t = this.species[0].traits, all = this.playerWill.all;
+      P.flowP[0] = all ? 1 : (t.flowObey ?? 0.7); P.flowP[1] = t.flowPower ?? 0.85; P.flowP[2] = t.flowSpeed ?? 1.6;
+      // durée de vie d'un courant : la force tombe sous le seuil après flowLife secondes
+      P.flowDecay = Math.pow(0.04, 1 / (60 * (t.flowLife ?? 9)));
+    }
     P.dt = dt; P.time = this.time;
     sim.step(P);
+  }
+
+  // ---- courants tracés ----
+  // trait de courant de (x0,y0) à (x1,y1) ; erase = gomme
+  stroke(x0, y0, x1, y1, width, erase = false) {
+    if (this.P.strokes.length < 24) this.P.strokes.push([x0, y0, x1, y1, width, 1, erase ? 1 : 0]);
   }
 
   // matière d'une espèce autour d'un point (en unités de matière)

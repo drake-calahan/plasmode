@@ -14,7 +14,7 @@ export class UI {
     root.innerHTML = `<div id="hud">
         <div class="alert"></div>
         <div class="goalh">Objectif<b></b><div class="gp"><div class="gpb"><div></div></div><span></span></div></div>
-        <div class="top"><div class="bal"></div><div class="lvl"></div></div>
+        <div class="top"><div class="bal"></div><div class="lvl"></div><div class="leg"></div></div>
         <div class="mass">Matière<b>0</b></div>
         <div class="hint"></div>
         <div class="abil"></div>
@@ -58,7 +58,7 @@ export class UI {
           <button class="btn small" data-act="quit">Quitter</button>
         </div>
       </div>
-      <div class="foot">Clic gauche attire · Clic droit repousse · Molette ajuste · F11 plein écran</div>`);
+      <div class="foot">Clic gauche attire et trace · Clic droit repousse · Molette ajuste · F11 plein écran</div>`);
   }
 
   levels(save) {
@@ -109,7 +109,7 @@ export class UI {
         <label>Secousses d'écran</label>${seg('shake', [[0, 'Non'], [1, 'Oui']])}
         <label>Images par seconde</label>${seg('fps', [[0, 'Masquées'], [1, 'Affichées']])}
       </div>
-      <div class="keys"><kbd>Clic gauche</kbd>attirer la matière &nbsp; <kbd>Clic droit</kbd>la repousser &nbsp; <kbd>Molette</kbd>taille de l'appel<br>
+      <div class="keys"><kbd>Clic gauche</kbd>attirer, et tracer un courant en glissant &nbsp; <kbd>Clic droit</kbd>repousser, effacer &nbsp; <kbd>Molette</kbd>taille de l'appel &nbsp; <kbd>Ctrl + molette</kbd>zoom<br>
       <kbd>Maj</kbd>appel total &nbsp; <kbd>Espace</kbd>Sursaut &nbsp; <kbd>E</kbd>Toxine &nbsp; <kbd>A</kbd>Bourgeon &nbsp; <kbd>Échap</kbd>pause &nbsp; <kbd>F11</kbd>plein écran</div>
       <div class="row" style="margin-top:26px"><button class="btn primary" data-act="${from}">Retour</button></div>
       <div class="foot">La finesse de la matière s'applique au prochain lancement du jeu.</div></div>`, 'veil deep');
@@ -147,7 +147,7 @@ export class UI {
     this.hud.querySelector('.goalh b').textContent = level.goalText || '';
     this.hud.querySelector('.lvl').innerHTML = `${level.free ? 'Culture libre' : 'Boîte ' + ROMAN[idx]} · <b>${esc(level.name)}</b> · <span class="tm">0:00</span>`;
     const ab = [];
-    if (unlock.includes('attract')) ab.push(['attract', 'Clic gauche', 'Attirer']);
+    if (unlock.includes('attract')) ab.push(['attract', 'Clic gauche', 'Attirer · tracer']);
     if (unlock.includes('repel')) ab.push(['repel', 'Clic droit', 'Repousser']);
     if (unlock.includes('attract')) ab.push(['all', 'Maj', 'Appel total']);
     if (unlock.includes('surge')) ab.push(['surge', 'Espace', 'Sursaut']);
@@ -157,6 +157,7 @@ export class UI {
     this.abEls = {}; this.hud.querySelectorAll('.ab').forEach(e => this.abEls[e.dataset.ab] = e);
     this.tm = this.hud.querySelector('.tm'); this.massEl = this.hud.querySelector('.mass b'); this.bal = this.hud.querySelector('.bal'); this.alertEl = this.hud.querySelector('.alert');
     this.bal.innerHTML = '';
+    this.leg = this.hud.querySelector('.leg');
     this.gp = this.hud.querySelector('.gp'); this.gpBar = this.hud.querySelector('.gpb div'); this.gpTxt = this.hud.querySelector('.gp span'); this.gp.style.display = 'none';
     this.toasts.innerHTML = ''; this.hintEl.classList.remove('on');
   }
@@ -168,6 +169,10 @@ export class UI {
     if (this.bal.children.length !== sp.length) this.bal.innerHTML = sp.map(s => `<div style="color:${PALETTES[s.s].css};width:0"></div>`).join('');
     sp.forEach((s, i) => { this.bal.children[i].style.width = (tot > 0 ? s.count / tot * 100 : 0).toFixed(1) + '%'; });
     this.tm.textContent = fmtTime(game.time);
+    if (sp.length > 1) {
+      const names = ['Toi', 'Azur', 'Carmin', 'Lichen'];
+      this.leg.innerHTML = sp.map(s => `<span style="color:${PALETTES[s.s].css};opacity:${s.alive ? 1 : 0.3}">● ${names[s.s]} <b>${s.alive ? (s.nodeCount || 0) : '✕'}</b></span>`).join('');
+    } else this.leg.innerHTML = '';
     this.massEl.textContent = fmtMass(game.species[0].count);
     const t = game.species[0].traits;
     const set = (k, on, cd, max) => {
