@@ -8,6 +8,10 @@ import { MUTATIONS, playerTraits, draft } from './mutations.js';
 import { AudioEngine } from './audio.js';
 import { UI } from './ui.js';
 
+window.__errs = [];
+addEventListener('error', e => window.__errs.push(String(e.message)));
+addEventListener('unhandledrejection', e => window.__errs.push(String(e.reason)));
+
 // ---- sauvegarde ----
 const SAVE_KEY = 'plasmode.save.v1';
 const defaults = () => ({ unlocked: 0, picks: {}, best: {}, done: {}, opts: { vol: 0.8, music: 0.8, diff: 1, quality: 2, bloom: 1, shake: 1, fps: 0 } });
@@ -45,6 +49,7 @@ function fit() {
   ren.resize();
 }
 addEventListener('resize', fit); fit();
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); setTimeout(() => location.reload(), 600); });
 
 // ---- état ----
 let mode = 'title';            // title | brief | play | pause | ending | result
@@ -70,7 +75,7 @@ addEventListener('keydown', e => {
   audio.start();
   if (e.key === 'Shift') input.shift = true;
   if (e.repeat) return;
-  if (e.code === 'Escape') { if (mode === 'play') act('pause'); else if (mode === 'pause') act('resume'); else if (ui.current === 'options') act(optFrom); else if (['levels', 'brief'].includes(ui.current)) act('title'); }
+  if (e.code === 'Escape') { if (mode === 'watch') toTitle(); else if (mode === 'play') act('pause'); else if (mode === 'pause') act('resume'); else if (ui.current === 'options') act(optFrom); else if (['levels', 'brief'].includes(ui.current)) act('title'); }
   if (mode === 'play') {
     const k = (e.key || '').toLowerCase();
     if (e.code === 'Space') { e.preventDefault(); game.useSurge(); }
@@ -119,7 +124,7 @@ game.on((type, d) => {
 // ---- actions de l'interface ----
 let optFrom = 'title';
 function startDemo() {
-  level = demoLevel(); levelIdx = -1;
+  level = demoLevel(mode === 'watch' ? 3 : 2); levelIdx = -1;
   game.load(level, null);
   demoTimer = 0;
 }
@@ -132,17 +137,19 @@ function begin(lv, idx) {
   input.radius = 150; input.l = input.r = false;
   ui.hide(); ui.hudOn(lv, idx, game.unlock);
   document.body.classList.add('playing');
+  audio.setKey(idx < 0 ? Math.floor(Math.random() * 10) : idx);
   mode = 'play'; ren.fade = 0; introT = 0; focus = null; alarmT = 0;
   audio.play('start');
 }
 function toTitle() {
-  mode = 'title'; ui.hudOff(); document.body.classList.remove('playing');
+  mode = 'title'; ui.hudOff(); document.getElementById('hud').classList.remove('bare'); document.body.classList.remove('playing');
   if (!level || !level.demo) startDemo();
   ui.title(save);
 }
 function act(a, arg) {
   switch (a) {
     case 'title': toTitle(); break;
+    case 'watch': mode = 'watch'; ui.hide(); startDemo(); document.getElementById('hud').classList.add('on', 'bare'); document.body.classList.add('playing'); ui.hint('Échap pour revenir.', 5000); break;
     case 'new': pending = { lv: LEVELS[0], idx: 0 }; mode = 'brief'; ui.brief(LEVELS[0], 0); break;
     case 'continue': { const i = Math.min(save.unlocked, LEVELS.length - 1); pending = { lv: LEVELS[i], idx: i }; mode = 'brief'; ui.brief(LEVELS[i], i); break; }
     case 'levels': mode = 'title'; ui.levels(save); break;
@@ -240,6 +247,7 @@ function frame(now) {
   render(rdt);
   requestAnimationFrame(frame);
 }
+let callK = 0;
 let perfChecked = false, perfN = 0, perfSum = 0;
 let demoEnd = 0, devView = null, introT = 9, focus = null, focusK = 0, alarmT = 0;
 
@@ -250,7 +258,7 @@ function render(rdt = 1 / 60) {
   const base = ren.baseScale();
   const breathe = 1 + 0.004 * Math.sin(time * 0.5) + 0.012 * zoomPulse;
   const demo0 = level && level.demo;
-  const menuZoom = demo0 ? 1.06 : 1;
+  const menuZoom = demo0 && mode !== 'watch' ? 1.06 : 1;
   ren.view[0] = SIM_W / 2 + (Math.random() - 0.5) * sk + ((level && level.demo) ? Math.sin(time * 0.05) * 30 : 0);
   ren.view[1] = SIM_H / 2 + (Math.random() - 0.5) * sk;
   ren.view[2] = base * breathe * menuZoom;
@@ -276,6 +284,8 @@ function render(rdt = 1 / 60) {
   const me = game.species[0];
   for (let s = 0; s < 4; s++) ren.pulse[s] = 1 + (game.species[s].surge > 0 ? 1.5 : 0);
 
+  callK += ((mode === 'play' ? input.mode : 0) - callK) * Math.min(1, rdt * 8);
+  ren.call[0] = wx; ren.call[1] = wy; ren.call[2] = input.all ? Math.max(input.radius, 300) : input.radius; ren.call[3] = Math.abs(callK) < 0.02 ? 0 : callK;
   ren.clearSprites();
   const demo = level && level.demo;
   for (const n of game.nodes) {

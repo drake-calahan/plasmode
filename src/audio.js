@@ -1,6 +1,9 @@
 // Musique générative et bruitages : tout est synthétisé, rien n'est chargé.
 const SCALE = [0, 2, 3, 5, 7, 10];            // ré mineur pentatonique + seconde
-const ROOT = 38;                               // ré grave (MIDI)
+let ROOT = 38;                                 // tonique (MIDI), change d'une boîte à l'autre
+const KEYS = [38, 36, 41, 39, 34, 43, 37, 40, 35, 38];
+const MODES = [[0, 2, 3, 5, 7, 10], [0, 2, 3, 7, 8], [0, 3, 5, 7, 10], [0, 1, 5, 7, 8], [0, 2, 5, 7, 9], [0, 2, 3, 6, 7, 10]];
+let SCALE_NOW = MODES[0];
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 
 export class AudioEngine {
@@ -56,6 +59,14 @@ export class AudioEngine {
     this.timer = setInterval(() => this.schedule(), 60);
   }
 
+  // chaque boîte a sa tonalité et son mode
+  setKey(i) {
+    ROOT = KEYS[((i % KEYS.length) + KEYS.length) % KEYS.length]; SCALE_NOW = MODES[((i % MODES.length) + MODES.length) % MODES.length];
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime, sh = this.shift || 0;
+    for (const d of this.drones) d.o.frequency.setTargetAtTime(mtof(ROOT + sh + d.semi), now, 1.5);
+    this.tense.frequency.setTargetAtTime(mtof(ROOT + sh + 13), now, 1.5);
+  }
   level() {
     if (!this.an) return null;
     const d = new Float32Array(this.an.fftSize); this.an.getFloatTimeDomainData(d);
@@ -106,7 +117,7 @@ export class AudioEngine {
       if (this.nextNote[v] < now + 0.1) {
         const t = Math.max(now, this.nextNote[v]);
         const oct = [2, 3, 1, 2][v] + (Math.random() < 0.3 ? 1 : 0);
-        const deg = SCALE[Math.floor(Math.random() * SCALE.length)];
+        const deg = SCALE_NOW[Math.floor(Math.random() * SCALE_NOW.length)];
         const note = ROOT + (this.shift || 0) + 12 * oct + deg;
         this.pluck(t, note, v, (v === 0 ? 0.10 : 0.055) * (0.5 + 0.5 * m));
         const q = period / 4;

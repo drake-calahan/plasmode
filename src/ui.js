@@ -52,6 +52,7 @@ export class UI {
           ${started ? `<button class="btn primary" data-act="continue">Continuer la culture</button>` : `<button class="btn primary" data-act="new">Ensemencer</button>`}
           ${started ? `<button class="btn" data-act="levels">Les boîtes</button>` : ''}
           <button class="btn" data-act="free" ${save.unlocked >= 3 || finished ? '' : 'disabled'}>Culture libre${save.unlocked >= 3 || finished ? '' : ' · verrouillée'}</button>
+          <button class="btn" data-act="watch">Contempler</button>
           <button class="btn" data-act="options">Réglages</button>
           ${started ? `<button class="btn small" data-act="reset" style="margin-top:14px">Recommencer une souche vierge</button>` : ''}
           <button class="btn small" data-act="quit">Quitter</button>

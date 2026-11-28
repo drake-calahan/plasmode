@@ -75,13 +75,16 @@ void main(){
     if(int(uWillB[i].x+0.5) != s) continue;
     if(fract(B.w*7.137) > uWillB[i].w) continue;
     vec2 d = uWill[i].xy - p; float dl = length(d); float R = uWill[i].w;
-    if(dl < R){
-      float f = 1.0 - dl/R;
+    bool attract = uWill[i].z > 0.0;
+    // l'appel porte un peu au-delà de son cercle, en s'affaiblissant
+    float reach = attract ? R*2.5 : R;
+    if(dl < reach){
+      float f = dl < R ? 1.0 - dl/R : 0.0;
+      float k = dl < R ? 0.45+0.55*f : 0.2*(1.0-(dl-R)/(1.5*R));
       float str = abs(uWill[i].z);
-      bool attract = uWill[i].z > 0.0;
       speed *= mix(1.0, uWillB[i].y, smoothstep(0.0,0.3,f));
       if(attract && dl < uWillB[i].z) continue;
-      if(rnd(seed) < str*(0.45+0.55*f)){
+      if(rnd(seed) < str*k){
         float want = attract ? atan(d.y,d.x) : atan(-d.y,-d.x);
         float diff = mod(want - h + 3.14159265, 6.2831853) - 3.14159265;
         h += clamp(diff, -ta.w*1.6, ta.w*1.6);

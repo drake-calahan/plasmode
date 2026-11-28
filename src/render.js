@@ -23,6 +23,7 @@ uniform vec4 uLight[${MAX_LIGHT}], uLightB[${MAX_LIGHT}];
 uniform int uLightN;
 uniform vec4 uPulse;     // intensité des pulsations par espèce
 uniform float uFlash;
+uniform vec4 uCall;      // appel du joueur : x, y, rayon, force signée
 out vec4 o;
 ${COMMON}
 float height(vec2 uv){
@@ -84,6 +85,13 @@ void main(){
     vec3 starving = mix(vec3(lum), c, 0.3)*vec3(0.20,0.17,0.23);
     c = mix(starving, c, fed);
     c *= 0.35 + 0.5*d + 1.5*pulse*d;
+    if(s==0 && uCall.w != 0.0){
+      // la matière appelée frémit : des ondes courent vers le curseur (ou s'en éloignent)
+      float cd = distance(w, uCall.xy);
+      float inR = smoothstep(uCall.z, uCall.z*0.7, cd);
+      float wave = pow(0.5+0.5*sin(cd*0.16 + sign(uCall.w)*uTime*9.0), 4.0);
+      c *= 1.0 + inR*abs(uCall.w)*(0.10 + 0.55*wave);
+    }
     body += c * d;
     cover += d;
   }
@@ -193,7 +201,7 @@ void main(){
     float petals = 0.5+0.5*sin(ang*(kind==1?5.0:7.0) + uTime*0.5 + vC.x);
     float halo = exp(-r*3.4)*(0.45+0.55*petals);
     float k = mix(1.0, 0.28, owned);
-    col += c*(core*(0.55+0.45*beat) + halo*0.3)*k;
+    col += c*(core*(0.42+0.38*beat) + halo*0.24)*k;
     col += vec3(1.0)*exp(-r*r*90.0)*mix(0.3, 0.12, owned);
     // anneau : fin, toujours lisible ; l'arc de capture s'y dessine
     float a01 = fract(ang/6.2831853 + 0.25);
@@ -228,7 +236,8 @@ void main(){
   } else if(kind==5){
     // nuage toxique
     float n = fbm(vP*3.0 + vec2(uTime*0.4, vC.x));
-    col += c*smoothstep(1.0,0.2,r)*n*prog*0.9;
+    col += c*smoothstep(1.0,0.2,r)*n*n*prog*0.38;
+    col += c*ring(r, 0.9, 0.03)*prog*0.25;
   }
   col *= smoothstep(1.0, 0.9, r);
   o = vec4(col, 1.0);
@@ -310,6 +319,7 @@ export class Renderer {
     this.view = [SIM_W / 2, SIM_H / 2, 1, 0];
     this.fade = 1; this.flash = 0; this.bloomK = 0.55; this.aberr = 0.012;
     this.pulse = new Float32Array([1, 1, 1, 1]);
+    this.call = new Float32Array(4);
     this.deep = new Float32Array(12); this.mid = new Float32Array(12); this.hot = new Float32Array(12);
   }
 
@@ -379,6 +389,7 @@ export class Renderer {
     gl.uniform1i(pr.u.uLightN, lightN);
     gl.uniform4fv(pr.u.uPulse, this.pulse);
     gl.uniform1f(pr.u.uFlash, this.flash);
+    gl.uniform4fv(pr.u.uCall, this.call);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     // sprites

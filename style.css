@@ -111,3 +111,4 @@ kbd { font-family: var(--sans); font-size: clamp(10px, 1.15vh, 17px); letter-spa
 .gpb { width: 22vh; height: 3px; background: rgba(255,255,255,.12); border-radius: 2px; overflow: hidden; display: inline-block; vertical-align: middle; }
 .gpb div { height: 100%; width: 0; background: var(--gold-hot); box-shadow: 0 0 10px var(--gold); transition: width .4s; }
 .gp span { margin-left: 1.2vh; color: var(--gold-hot); letter-spacing: .12em; vertical-align: middle; }
+#hud.bare > :not(.hint):not(.toasts) { display: none; }
