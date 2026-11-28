@@ -19,6 +19,9 @@ export const MUTATIONS = [
   { id: 'toxine', name: 'Toxine concentrée', glyph: '☣', text: 'Le nuage toxique est plus large, plus violent, plus fréquent.', max: 2, needs: 'toxin', apply: (t, n) => { t.toxinR = 95 + 28 * n; t.toxinPow = 2.4 + 0.9 * n; t.toxinCd = 26 - 5 * n; } },
   { id: 'venin', name: 'Épines venimeuses', glyph: '✴', text: 'Le nuage de tes Épines ronge moitié plus fort.', max: 2, needs: 'epine', apply: (t, n) => { t.epinePow = 1 + 0.5 * n; } },
   { id: 'spores', name: 'Spores lourdes', glyph: '❂', text: 'Tes Sporanges tirent plus souvent, plus loin, et chaque volée porte plus de matière.', max: 2, needs: 'sporange', apply: (t, n) => { t.sporeMass = 1 + 0.4 * n; t.sporeCd = 1 - 0.18 * n; t.sporeRange = 1 + 0.15 * n; } },
+  { id: 'cordyceps', name: 'Cordyceps', glyph: '♆', text: 'La contamination gagne tes proies 30 % plus vite, des ouvrières jusqu’au plus grand des hôtes.', max: 2, needs: 'host', apply: (t, n) => { t.hostInfect = Math.pow(1.3, n); } },
+  { id: 'chitine', name: 'Chitine épaissie', glyph: '⬢', text: 'Tes hôtes ont moitié plus de vie et guérissent plus vite dans ta matière.', max: 2, needs: 'host', apply: (t, n) => { t.hostHp = Math.pow(1.5, n); } },
+  { id: 'pheromone', name: 'Phéromones entêtantes', glyph: '❦', text: 'Ta phéromone porte plus loin, dure plus longtemps et revient plus vite.', max: 2, needs: 'host', apply: (t, n) => { t.lureRange = 700 + 220 * n; t.lureCd = 16 - 4 * n; } },
   { id: 'bourgeon', name: 'Bourgeons vivaces', glyph: '❀', text: 'Les bourgeons vivent plus longtemps et repoussent plus vite.', max: 2, needs: 'bud', apply: (t, n) => { t.budLife = 22 + 9 * n; t.budCd = 34 - 7 * n; } },
 ];
 

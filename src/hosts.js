@@ -16,7 +16,7 @@ export class Hosts {
   constructor(game) { this.game = game; this.list = []; this.ctrl = null; this.order = 'follow'; this.had = false; this.move = [0, 0]; this.on = false; this.sprint = 0; }
 
   reset(level) {
-    this.list = []; this.ctrl = null; this.order = 'follow'; this.had = false; this.move = [0, 0]; this.sprint = 0; this.alarm = 0; this.kills = 0; this.taken = 0; this.heartHp = 100; this.alarmed = 0;
+    this.list = []; this.ctrl = null; this.order = 'follow'; this.had = false; this.move = [0, 0]; this.sprint = 0; this.alarm = 0; this.kills = 0; this.taken = 0; this.heartHp = 100; this.alarmed = 0; this.lure = null; this.lureCd = 0; this.lureMax = 16;
     this.on = !!level.host;
     if (!this.on) return;
     this.cfg = typeof level.host === 'object' ? level.host : {};
@@ -36,9 +36,9 @@ export class Hosts {
 
   spawn(kind, x, y, o = {}) {
     const K = KINDS[kind];
-    const c = { kind, x, y, a: o.a ?? Math.random() * 6.28, r: K.r, hp: K.hp, state: 'wild', inf: 0, leg: Math.random() * 6, home: { x, y }, route: o.route || null, ri: 0, rdir: 1,
+    const c = { kind, x, y, a: o.a ?? Math.random() * 6.28, r: K.r, hp: K.hp, maxHp: K.hp, state: 'wild', inf: 0, leg: Math.random() * 6, home: { x, y }, route: o.route || null, ri: 0, rdir: 1,
       goal: null, scare: 0, from: null, wait: Math.random() * 2, bite: 0, flee: 0, hold: null, born: 0, id: Math.random(), acid: 2 + Math.random() * 3, ft: 0, pf: null, stuck: 0, dens: 0, hurt: 0 };
-    if (o.mine) { c.state = 'mine'; c.inf = 1; }
+    if (o.mine) { c.state = 'mine'; c.inf = 1; c.maxHp = c.hp = K.hp * (this.game.species[0].traits.hostHp || 1); }
     this.list.push(c);
     return c;
   }
@@ -141,9 +141,10 @@ export class Hosts {
   // prendre le contrôle d'un corps contaminé
   take(c) {
     if (!c || c.state !== 'mine' || c.kind === 'queen') return false;
-    const prev = this.ctrl;
+    const prev = this.ctrl, wasHeld = !!c.hold;
     this.ctrl = c; c.hold = null; this.had = true; this.taken++; this.heartHp = 100;
-    if (prev && prev !== c && prev.state === 'mine' && this.order === 'hold') prev.hold = { x: prev.x, y: prev.y };
+    // on saute dans un corps posté : celui qu'on quitte reste posté là où il est
+    if (prev && prev !== c && prev.state === 'mine' && (wasHeld || Math.hypot(prev.x - c.x, prev.y - c.y) > 520)) prev.hold = { x: prev.x, y: prev.y };
     this.game.emit('hostTake', { host: c, prev });
     return true;
   }
@@ -152,16 +153,39 @@ export class Hosts {
     const i = b.indexOf(this.ctrl);
     return this.take(b[(i + 1) % b.length]);
   }
-  // ordre à l'essaim : suivre l'hôte piloté, ou rester postés là où ils sont
-  toggleOrder() {
-    this.order = this.order === 'follow' ? 'hold' : 'follow';
-    for (const c of this.list) if (c.state === 'mine' && c !== this.ctrl && c.kind !== 'queen') c.hold = this.order === 'hold' ? { x: c.x, y: c.y } : null;
-    this.game.emit('hostOrder', { order: this.order });
+  // phéromone : une goutte posée là où se tient l'hôte. Les ouvrières libres accourent, les soldats quittent leur poste pour voir
+  useLure() {
+    if (!this.ctrl || this.ctrl.kind === 'man' || this.game.state !== 'playing') return false;
+    if (this.lureCd > 0) { this.game.emit('deny', {}); return false; }
+    const T = this.game.species[0].traits;
+    this.lure = { x: this.ctrl.x, y: this.ctrl.y, t: 10 + 3 * ((T.lureRange || 700) > 700 ? 1 : 0), f: this.fieldTo(this.ctrl.x, this.ctrl.y, false) }; this.lureCd = this.lureMax = T.lureCd || 16;
+    this.game.emit('lure', { x: this.lure.x, y: this.lure.y });
+    return true;
   }
+  // poster un corps : le suiveur le plus proche reste là où il est, et garde le réseau vivant autour de lui
+  postOne() {
+    if (!this.ctrl) return false;
+    const f = this.bodies().filter(c => c !== this.ctrl && !c.hold).sort((p, q) => Math.hypot(p.x - this.ctrl.x, p.y - this.ctrl.y) - Math.hypot(q.x - this.ctrl.x, q.y - this.ctrl.y));
+    if (!f.length) { this.game.emit('deny', {}); return false; }
+    f[0].hold = { x: f[0].x, y: f[0].y };
+    this.game.emit('hostOrder', { order: 'hold', host: f[0] });
+    return true;
+  }
+  // rappeler la meute : tous les corps postés rejoignent l'hôte piloté
+  recall() {
+    let n = 0;
+    for (const c of this.bodies()) if (c.hold) { c.hold = null; n++; }
+    if (!n) { this.game.emit('deny', {}); return false; }
+    this.game.emit('hostOrder', { order: 'follow', n });
+    return true;
+  }
+  posted() { return this.bodies().filter(c => c.hold).length; }
 
   update(dt) {
     if (!this.on) return;
-    const g = this.game, playing = g.state === 'playing', cfg = this.cfg;
+    const g = this.game, playing = g.state === 'playing', cfg = this.cfg, T = g.species[0].traits;
+    this.lureCd = Math.max(0, this.lureCd - dt); if (this.lure && (this.lure.t -= dt) <= 0) this.lure = null;
+    const lure = this.lure;
     this.sprint = Math.max(0, this.sprint - dt); this.alarm = Math.max(0, this.alarm - dt); this.alarmed = Math.max(0, (this.alarmed || 0) - dt);
     // la meute suit l'hôte piloté par les galeries : un champ de distances rafraîchi souvent
     this.packT -= dt;
@@ -179,12 +203,12 @@ export class Hosts {
       const dens = c.dens = this.dens(c.x, c.y, c.r + 14);
       if (c.state === 'wild') {
         // contamination : assez de matière autour d'elle, assez longtemps
-        if (playing && dens > K.need) c.inf = Math.min(1, c.inf + dt / K.time); else c.inf = Math.max(0, c.inf - dt * (c.kind === 'ant' ? 0.35 : c.kind === 'queen' ? 0.03 : 0.12));
+        if (playing && dens > K.need) c.inf = Math.min(1, c.inf + dt / K.time * (T.hostInfect || 1)); else c.inf = Math.max(0, c.inf - dt * (c.kind === 'ant' ? 0.35 : c.kind === 'queen' ? 0.03 : 0.12));
         if (c.inf >= 1) {
-          c.state = 'mine'; c.hp = K.hp; c.hold = null; c.goal = null;
+          c.state = 'mine'; c.maxHp = c.hp = K.hp * (T.hostHp || 1); c.hold = null; c.goal = null;
           g.emit('infect', { host: c, first: !this.had });
           if (!this.ctrl && c.kind !== 'queen') this.take(c);
-          else if (this.order === 'hold' && c.kind !== 'queen') c.hold = { x: c.x, y: c.y };
+          else if (c.kind !== 'queen' && this.ctrl && Math.hypot(c.x - this.ctrl.x, c.y - this.ctrl.y) > 520) c.hold = { x: c.x, y: c.y };   // contaminée loin de l'hôte : elle reste postée
           continue;
         }
         const slow = Math.max(c.kind === 'soldier' ? 0.35 : 0.25, 1 - dens / (c.kind === 'soldier' ? 180 : 22));
@@ -197,6 +221,10 @@ export class Hosts {
             if (gl > 1) { vx = gx / gl * K.speed * 1.3 * slow; vy = gy / gl * K.speed * 1.3 * slow; }
             c.flee = 0.7; c.goal = null;
           } else if (c.flee > 0) { c.flee -= dt; vx = Math.cos(c.a) * K.speed * 1.2; vy = Math.sin(c.a) * K.speed * 1.2; }
+          else if (lure && Math.hypot(lure.x - c.x, lure.y - c.y) < (T.lureRange || 700)) {
+            c.goal = null;
+            if (Math.hypot(lure.x - c.x, lure.y - c.y) > 34) { const s = this.steer(c, lure.f, lure.x, lure.y); vx = s[0] * K.speed * 1.2 * slow; vy = s[1] * K.speed * 1.2 * slow; }
+          }
           else if (c.scare > 0 || (c.scare = this.scared(c, bodies)) > 0) {
             // un corps contaminé approche : elle le sent, et détale à l'opposé
             c.scare -= dt; c.goal = null;
@@ -211,7 +239,7 @@ export class Hosts {
             }
             const dl = Math.hypot(c.goal[0] - c.x, c.goal[1] - c.y);
             if (dl < 26) { c.wait -= dt; if (c.wait <= 0) { c.wait = 0.3 + Math.random() * 1.6; c.goal = null; } }
-            else { const s = this.steer(c, c.pf, c.goal[0], c.goal[1]); vx = s[0] * K.speed; vy = s[1] * K.speed; }
+            else { const s = this.steer(c, c.pf, c.goal[0], c.goal[1]); vx = s[0] * K.speed * slow; vy = s[1] * K.speed * slow; }
           }
         } else if (c.kind === 'soldier') {
           // le soldat garde son poste, charge tout corps contaminé qui approche, mord, et crache son acide sur la matière
@@ -234,6 +262,8 @@ export class Hosts {
               else { c.ft -= dt; if (c.ft <= 0 || !c.pf) { c.ft = 0.5; c.pf = this.fieldTo(prey.x, prey.y, false); } s = this.steer(c, c.pf, prey.x, prey.y); }
               vx = s[0] * K.speed * slow; vy = s[1] * K.speed * slow;
             } else { c.bite -= dt; if (c.bite <= 0) { c.bite = 0.45; if (prey.ground) this.heartHp -= K.bite * 0.75 + 2.5 * 0.45; else { prey.hp -= K.bite; prey.hurt = 1; } g.emit('bite', { host: prey, by: c, heart: !!prey.ground }); } this.face(c, dx, dy, dt); }
+          } else if (lure && Math.hypot(lure.x - c.home.x, lure.y - c.home.y) < (T.lureRange || 700) + 60) {
+            if (Math.hypot(lure.x - c.x, lure.y - c.y) > 40) { const s = this.steer(c, lure.f, lure.x, lure.y); vx = s[0] * K.speed * 0.8 * slow; vy = s[1] * K.speed * 0.8 * slow; }
           } else {
             const dl = Math.hypot(c.home.x - c.x, c.home.y - c.y);
             if (dl > 26) { const s = this.steer(c, this.fieldTo(c.home.x, c.home.y), c.home.x, c.home.y); vx = s[0] * K.speed * 0.6 * slow; vy = s[1] * K.speed * 0.6 * slow; }
@@ -257,7 +287,7 @@ export class Hosts {
           if (ml > 0.01) { const sp = K.ctrlSpeed * (this.sprint > 0 ? 1.7 : 1); vx = m[0] / ml * sp; vy = m[1] / ml * sp; }
         } else if (c.kind === 'queen') {
           // la reine contaminée pond pour le joueur
-          if (playing && cfg.layMine) { c.acid -= dt; if (c.acid <= 0) { c.acid = cfg.layMine; if (bodies.length < (cfg.layMineMax ?? 9)) { const n = this.spawn('ant', c.x + c.r + 12, c.y + (Math.random() - 0.5) * 40, { mine: true }); if (this.order === 'hold') n.hold = { x: n.x, y: n.y }; g.emit('lay', { host: n, mine: true }); } } }
+          if (playing && cfg.layMine) { c.acid -= dt; if (c.acid <= 0) { c.acid = cfg.layMine; if (bodies.length < (cfg.layMineMax ?? 9)) { const n = this.spawn('ant', c.x + c.r + 12, c.y + (Math.random() - 0.5) * 40, { mine: true }); if (this.ctrl && Math.hypot(n.x - this.ctrl.x, n.y - this.ctrl.y) > 900) n.hold = { x: n.x + 40, y: n.y }; g.emit('lay', { host: n, mine: true }); } } }
         } else {
           let tx, ty, f = null;
           if (c.hold) { tx = c.hold.x; ty = c.hold.y; if (Math.hypot(tx - c.x, ty - c.y) > 60) f = this.fieldTo(tx, ty); }
@@ -278,7 +308,7 @@ export class Hosts {
           break;
         }
         // la matière alentour le soigne lentement
-        if (dens > 5) c.hp = Math.min(K.hp, c.hp + dt * 4);
+        if (dens > 5) c.hp = Math.min(c.maxHp, c.hp + dt * 4 * (T.hostHp || 1));
       }
       if (c.hp <= 0) {
         this.list.splice(i, 1);

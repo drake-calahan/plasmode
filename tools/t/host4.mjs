@@ -36,6 +36,8 @@ export default async (a) => {
       else { tx = s.goal[0]; ty = s.goal[1]; const near = ants.filter(c => D(c) < 240)[0]; if (near) tg = near; if (s.goal.length > 2 && Math.hypot(s.goal[3] - x, s.goal[4] - y) < 260) tg = [0, s.goal[3], s.goal[4]]; }
       await a.eval(`window.__g.auto({ x: ${tg ? tg[1] : x}, y: ${tg ? tg[2] : y}, mode: 1, r: 170 }); ${away ? `window.__g.hostAuto([${away[0]}, ${away[1]}])` : `window.__g.hostGo(${tx}, ${ty})`}; 1`);
     }
+    // en passant par une salle, on y laisse un corps posté s'il n'y en a pas déjà un
+    await a.eval(`(() => { const g = window.__g.game, H = g.hosts, c = H.ctrl; if (!c) return 0; for (const r of (g.level.rooms || [])) if (Math.hypot(r[0] - c.x, r[1] - c.y) < 130) { const near = H.bodies().some(b => b.hold && Math.hypot(b.hold.x - r[0], b.hold.y - r[1]) < 400); if (!near && H.bodies().filter(b => !b.hold && b !== c).length >= 3) H.postOne(); } return 1; })()`);
     await a.sleep(250);
     if (Math.floor(s.t / 30) > shot) { shot = Math.floor(s.t / 30); await a.shot('host4-' + L + '-' + shot); delete s.rooms; s.wild = s.wild.filter(c => c[0] !== 'a' || c[3] > 5); console.log(JSON.stringify(s).slice(0, 400)); }
   }

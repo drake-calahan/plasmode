@@ -51,7 +51,7 @@ const rival = (kind, ai = {}, traits = {}) => ({ kind, surge: RIVALS[kind].surge
 
 const ALL = ['attract', 'repel', 'surge', 'toxin', 'bud', 'epine', 'sporange', 'ganglion'];
 const ALL3 = [...ALL, 'oeil'];   // l'Œil s'ajoute à l'acte III
-const HOSTK = ALL3.filter(k => k !== 'bud');   // acte V : le corps de l'hôte remplace le bourgeon
+const HOSTK = [...ALL3.filter(k => k !== 'bud'), 'host'];   // acte V : le corps de l'hôte remplace le bourgeon
 
 // ---- la fourmilière : des galeries creusées dans la terre, à l'échelle du laboratoire ----
 // rooms : [x, y, rayon] ; tunnels : [[points], largeur]
@@ -567,7 +567,8 @@ export const LEVELS = [
     hints: [
       { at: 2, text: 'Des fourmis longent les galeries. Étends ta matière sur leur passage. La vue glisse quand la souris touche un bord.' },
       { at: 26, text: 'Une fourmi prise dans ta matière ralentit. Tiens le clic gauche sur elle : la matière afflue, et elle devient tienne.' },
-      { when: g => g.hosts.ctrl && g.hosts.ctrl.x > 1380 && g.hosts.ctrl.x < 1800, text: 'La poussière de plâtre tue ta matière, pas ta fourmi. Traverse : de l’autre côté, ton cœur recommence à pousser.' },
+      { when: g => g.hosts.ctrl && g.hosts.ctrl.x > 1380 && g.hosts.ctrl.x < 1800, text: 'La poussière de plâtre tue ta matière, pas ta fourmi. Traverse : de l’autre côté, ton cœur recommence à pousser. Ce que tu laisses derrière, sans corps posté, mourra de faim.' },
+      { when: g => g.hosts.ctrl && g.hosts.ctrl.x > 1760, text: 'R : une goutte de phéromone. Les ouvrières accourent vers elle. Pose-la, recule, et laisse ta matière se refermer.' },
       { when: g => g.hosts.ctrl && g.hosts.ctrl.x > 2480, text: 'Un soldat garde l’entrée du nid. Ne te laisse pas mordre à découvert : attends-le dans ta matière, il s’y engluera.' },
     ],
     goalText: 'Gagne l’entrée du nid avec trois corps.',
@@ -599,8 +600,10 @@ export const LEVELS = [
     brief: 'Le nid. Des greniers, un couvain, des soldats à chaque carrefour. Et tout au fond, derrière la poussière, celle qui pond.\nTes corps mordent, ta matière englue. Poste une fourmi là où ta matière doit rester vivante.\nPrends la reine. Tout le reste suivra.',
     unlock: HOSTK, shield: 0,
     hints: [
-      { at: 3, text: 'Tu arrives à trois. Tab pour changer de corps, F pour poster la meute ou la rappeler.' },
+      { at: 3, text: 'Tu arrives à trois. Tab pour changer de corps, F pour en laisser un posté, G pour rappeler la meute.' },
+      { at: 22, text: 'Ce que ton cœur ne relie plus meurt de faim. Avant de t’éloigner ou de passer la poussière, laisse un corps posté près de tes nœuds : il nourrit le réseau autour de lui.' },
       { at: 40, text: 'Les soldats crachent leur acide sur ta matière et mordent tes corps. Englués assez longtemps, ils changent de camp.' },
+      { at: 75, text: 'La phéromone (R) attire aussi les soldats : pose-la d’un côté, passe de l’autre.' },
       { when: g => g.hosts.ctrl && g.hosts.ctrl.x > 2250, text: 'La chambre royale est derrière la poussière. Ta matière n’y entrera que portée par un corps.' },
       { when: g => { const q = g.hosts.list.find(c => c.kind === 'queen'); return q && g.hosts.ctrl && Math.hypot(q.x - g.hosts.ctrl.x, q.y - g.hosts.ctrl.y) < 320; }, text: 'La reine. Reste contre elle et appelle toute ta matière : il faut la noyer longtemps.' },
     ],

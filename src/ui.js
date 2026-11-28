@@ -173,7 +173,7 @@ export class UI {
         ${li('Assiéger', 'Un cœur tient tant que ses nœuds sont reliés : tranche le corps avant la tête. Cerné, il cesse de se régénérer.')}
         ${li('Se méfier', 'Le phage dévore de proche en proche ce qui est relié. L’amibe dissout ce qu’elle touche, mais éclate si on la gave d’un coup.')}
         ${li('Changer d’échelle', 'Au laboratoire, tout est plus loin. Ctrl + molette pour zoomer, la vue glisse aux bords. Le froid ralentit et conserve, le chaud accélère et affame. Le laborantin vise ta plus grosse masse.')}
-        ${li('Habiter', 'Dans les galeries, engloutis une fourmi : elle devient ton hôte, et ton cœur marche avec elle. Z Q S D ou les flèches pour marcher, Tab pour changer de corps, F pour poster la meute ou la rappeler. Les fourmis traversent la poussière qui te tue.')}
+        ${li('Habiter', 'Dans les galeries, engloutis une fourmi : elle devient ton hôte, et ton cœur marche avec elle. Z Q S D ou les flèches pour marcher, Tab pour changer de corps, F pour laisser un corps posté (il garde le réseau vivant autour de lui), G pour rappeler la meute, R pour poser une goutte de phéromone : les ouvrières accourent, les soldats quittent leur poste. Les fourmis traversent la poussière qui te tue.')}
         ${li('Muter', 'Chaque boîte gagnée offre une mutation, gardée pour toute la culture. Trois étoiles en offrent une de plus au choix.')}
       </div>
       <div class="row" style="margin-top:3vh"><button class="btn primary" data-act="${from}">Retour</button></div></div>`, 'veil deep');
@@ -234,7 +234,7 @@ Rien n’y pousse encore.</div>
     if (unlock.includes('surge')) ab.push(['surge', 'Espace', 'Sursaut']);
     if (unlock.includes('toxin')) ab.push(['toxin', 'E', 'Toxine']);
     if (unlock.includes('bud') && !level.host) ab.push(['bud', 'A', 'Bourgeon']);
-    if (level.host) { ab.push(['walk', 'Z Q S D', 'Marcher']); ab.push(['tab', 'Tab', 'Changer de corps']); ab.push(['order', 'F', 'Meute · postées']); }
+    if (level.host) { ab.push(['walk', 'Z Q S D', 'Marcher']); ab.push(['tab', 'Tab', 'Changer de corps']); ab.push(['order', 'F · G', 'Poster · rappeler']); ab.push(['lure', 'R', 'Phéromone']); ab.push(['map', 'V', 'Vue d’ensemble']); }
     this.hud.querySelector('.abil').innerHTML = ab.map(a => `<div class="ab" data-ab="${a[0]}"><div class="k">${a[1]}</div><div class="n">${a[2]}</div><div class="cd" style="width:0"></div></div>`).join('');
     this.abEls = {}; this.hud.querySelectorAll('.ab').forEach(e => this.abEls[e.dataset.ab] = e);
     this.tm = this.hud.querySelector('.tm'); this.massEl = this.hud.querySelector('.mass b'); this.bal = this.hud.querySelector('.bal'); this.alertEl = this.hud.querySelector('.alert');
@@ -272,17 +272,19 @@ Rien n’y pousse encore.</div>
     const H = game.hosts;
     if (H.on && H.had) {
       const c = H.ctrl, b = H.bodies(), css = game.pal(0).css;
-      const names = { ant: 'Ouvrière', soldier: 'Soldat', queen: 'Reine', man: 'Lui' }, maxHp = { ant: 60, soldier: 170, queen: 900, man: 520 };
-      const hp = c ? Math.max(0, Math.min(1, c.hp / maxHp[c.kind])) : Math.max(0, H.heartHp / 100);
-      const key = (c ? c.kind : '-') + b.length + H.order + Math.round(hp * 40);
+      const names = { ant: 'Ouvrière', soldier: 'Soldat', queen: 'Reine', man: 'Lui' };
+      const hp = c ? Math.max(0, Math.min(1, c.hp / c.maxHp)) : Math.max(0, H.heartHp / 100);
+      const np = H.posted();
+      const key = (c ? c.kind : '-') + b.length + ':' + np + ':' + b.indexOf(c) + Math.round(hp * 40);
       if (key !== this.hostKey) {
         this.hostKey = key;
         this.hostEl.innerHTML = `<div class="hk">Hôte</div><div class="hn" style="color:${css}">${c ? names[c.kind] : 'Cœur à terre'}</div><div class="hb"><div style="width:${(hp * 100).toFixed(0)}%;background:${hp < 0.35 ? '#ff5a6a' : css}"></div></div>
-          <div class="hc">${b.map(x => `<i class="${x === c ? 'me' : ''} ${x.kind}" style="background:${css}"></i>`).join('')}</div><div class="ho">${b.length > 1 ? (H.order === 'hold' ? 'Meute postée' : 'Meute en marche') : ''}</div>`;
+          <div class="hc">${b.map(x => `<i class="${x === c ? 'me' : ''} ${x.kind} ${x.hold ? 'held' : ''}" style="${x.hold ? 'border-color' : 'background'}:${css}"></i>`).join('')}</div><div class="ho">${np ? np + (np > 1 ? ' corps postés' : ' corps posté') : ''}</div>`;
       }
       this.hostEl.classList.add('on');
       this.abEls.walk && this.abEls.walk.classList.toggle('active', !!c && (H.move[0] !== 0 || H.move[1] !== 0));
-      this.abEls.order && this.abEls.order.classList.toggle('active', H.order === 'hold');
+      this.abEls.order && this.abEls.order.classList.toggle('active', np > 0);
+      set('lure', !!H.lure, H.lureCd, H.lureMax);
     } else if (this.hostEl) this.hostEl.classList.remove('on');
     if (game.level.progress) { const pr = game.level.progress(game); this.gp.style.display = 'block'; this.gpBar.style.width = Math.min(100, pr.k * 100).toFixed(1) + '%'; this.gpTxt.textContent = pr.text; }
     this.alertEl.style.boxShadow = `inset 0 0 ${120 + 120 * game.danger}px rgba(255,40,60,${(0.42 * game.danger).toFixed(3)})`;

@@ -101,7 +101,9 @@ addEventListener('keydown', e => {
     // hôtes : Tab change de corps, F poste ou rappelle la meute
     if (game.hosts.on) {
       if (e.code === 'Tab') { if (!game.hosts.switchNext()) audio.play('deny'); }
-      if (e.code === 'KeyF' && game.hosts.had) game.hosts.toggleOrder();
+      if (e.code === 'KeyF' && game.hosts.had) game.hosts.postOne();
+      if (e.code === 'KeyG' && game.hosts.had) game.hosts.recall();
+      if (e.code === 'KeyR') game.hosts.useLure();
     }
     // organes : le curseur sur un de ses nœuds, puis 1, 2, 3 (ou X pour retirer)
     if (hoverNode) {
@@ -236,8 +238,11 @@ game.on((type, d) => {
       ui.toast(...at(d.host), d.host.kind === 'queen' ? 'La reine est à toi' : d.host.kind === 'soldier' ? 'Soldat contaminé' : kd.name + ' contaminée', col(0));
       if (d.first) { ui.banner('Premier hôte', col(0)); slow = 1.2; ui.hint('Elle est à toi. Z Q S D ou les flèches : tu marches. Ton cœur est en elle : la matière naît là où tu vas.', 11000); asideQueue.unshift({ at: 0, text: 'Une fourmi marche de travers.' }); asideGap = 3; }
       else if (d.host.kind === 'queen') ui.banner('La reine', col(0));
-      else if (!hintShown.has('pack')) { hintShown.add('pack'); ui.hint('Un deuxième corps. Tab : passer de l’un à l’autre. F : la meute te suit, ou reste postée là où elle est. Un corps posté garde le réseau en vie autour de lui.', 12000); }
+      else if (!hintShown.has('pack')) { hintShown.add('pack'); ui.hint('Un deuxième corps. Tab : passer de l’un à l’autre. F : en laisser un posté ici, il garde ton réseau vivant autour de lui. G : rappeler la meute.', 12000); }
     }
+  } else if (type === 'lure') {
+    waves.push({ x: d.x, y: d.y, r: 700, c: [1.0, 0.62, 0.25], age: 0, dur: 1.6 }); waves.push({ x: d.x, y: d.y, r: 120, c: [1.0, 0.8, 0.4], age: 0, dur: 0.7 });
+    if (!demo) audio.play('bud');
   } else if (type === 'manPanic') {
     if (!demo) { audio.play('alarm'); shake = Math.max(shake, 9); ui.banner('Il lâche tout', col(0)); }
   } else if (type === 'manTaken') {
@@ -248,7 +253,7 @@ game.on((type, d) => {
     waves.push({ x: d.host.x, y: d.host.y, r: 90, c: game.pal(0).hot, age: 0, dur: 0.6 });
     if (!demo && d.prev) audio.play('reconnect');
   } else if (type === 'hostOrder') {
-    if (!demo) { audio.play('click'); ui.banner(d.order === 'hold' ? 'Postées' : 'En meute', col(0)); }
+    if (!demo) { audio.play('click'); if (d.host) { waves.push({ x: d.host.x, y: d.host.y, r: 70, c: game.pal(0).hot, age: 0, dur: 0.6 }); ui.toast(...at(d.host), 'Corps posté', col(0)); } else ui.banner('La meute revient', col(0)); }
   } else if (type === 'bite') {
     if (!demo && d.heart) { audio.play('alarm'); shake = Math.max(shake, 7); if (!hintShown.has('heartBit')) { hintShown.add('heartBit'); ui.hint('Un soldat déchire ton cœur à terre. Engloutis un corps, vite, ou noie le soldat.', 8000); } }
     else if (!demo) { audio.play('bite'); if (d.host.state === 'mine') { if (d.host === game.hosts.ctrl) { shake = Math.max(shake, 5); if (!hintShown.has('bitten')) { hintShown.add('bitten'); ui.hint('Un soldat te mord. Fuis, ou noie-le sous ta matière : englué assez longtemps, il devient tien. Ta meute mord aussi.', 9000); } } } }
@@ -520,10 +525,12 @@ function render(rdt = 1 / 60) {
   if (hc) {
     const mv = game.hosts.move, la = 90 / cam.hz;
     const tx = hc.x + mv[0] * la, ty = hc.y + mv[1] * la, e = cam.hk * cam.hk * (3 - 2 * cam.hk);
-    const hz = hc.kind === 'man' ? Math.min(cam.hz, 1.5) : cam.hz;
-    cam.z += (1 + (hz - 1) * e - cam.z) * Math.min(1, rdt * (hc.kind === 'man' ? 1.2 : 4));
+    // V maintenu : vue d'ensemble, le temps de s'orienter
+    const over = mode === 'play' && keys.has('KeyV');
+    const hz = over ? 1 : hc.kind === 'man' ? Math.min(cam.hz, 1.5) : cam.hz;
+    cam.z += (1 + (hz - 1) * e - cam.z) * Math.min(1, rdt * (hc.kind === 'man' && !over ? 1.2 : 4));
     const fl = Math.min(1, rdt * (2.2 + 4 * e));
-    cam.x += (tx - cam.x) * fl; cam.y += (ty - cam.y) * fl;
+    cam.x += ((over ? SIM_W / 2 : tx) - cam.x) * fl; cam.y += ((over ? SIM_H / 2 : ty) - cam.y) * fl;
     const hw = canvas.width / (2 * base * cam.z), hh = canvas.height / (2 * base * cam.z);
     cam.x = Math.max(Math.min(hw, SIM_W / 2), Math.min(Math.max(SIM_W - hw, SIM_W / 2), cam.x));
     cam.y = Math.max(Math.min(hh, SIM_H / 2), Math.min(Math.max(SIM_H - hh, SIM_H / 2), cam.y));
@@ -616,13 +623,14 @@ function render(rdt = 1 / 60) {
       const K = KINDS[c.kind], mine = c.state === 'mine', wild = c.kind === 'soldier' ? [1.0, 0.36, 0.16] : c.kind === 'queen' ? [1.0, 0.62, 0.30] : [0.95, 0.60, 0.26];
       const k = mine ? 1 : c.inf, jx = c.hurt > 0 ? (Math.random() - 0.5) * 3 * c.hurt : 0, jy = c.hurt > 0 ? (Math.random() - 0.5) * 3 * c.hurt : 0;
       ren.sprite(c.x + jx, c.y + jy, c.r * 2.15, 12, wild[0] + (pm[0] - wild[0]) * k, wild[1] + (pm[1] - wild[1]) * k, wild[2] + (pm[2] - wild[2]) * k,
-        Math.max(0, Math.min(1, c.hp / K.hp)) * (1 - 0.5 * c.hurt), c.a, c.leg, mine ? 1 : c.inf, c.kind === 'soldier' ? 1 : c.kind === 'queen' ? 2 : 0);
+        Math.max(0, Math.min(1, c.hp / c.maxHp)) * (1 - 0.5 * c.hurt), c.a, c.leg, mine ? 1 : c.inf, c.kind === 'soldier' ? 1 : c.kind === 'queen' ? 2 : 0);
       if (!mine && c.kind === 'soldier' && H.ctrl) { const dd = Math.hypot(H.ctrl.x - c.x, H.ctrl.y - c.y); if (dd < 760) { const al = H.alarm > 0 ? 1 : 0, k2 = Math.min(1, (760 - dd) / 300); ren.sprite(c.x, c.y, al ? 60 : 340, 2, 1.0, al ? 0.2 : 0.42, al ? 0.15 : 0.18, 0, al ? -1 : 0, (al ? 0.9 : 0.16) * k2); } }
       if (!mine && c.inf > 0.02) ren.sprite(c.x, c.y, c.r * 2.6, 0, pm[0], pm[1], pm[2], c.inf, c.id * 6, 1, 1, 0.2);   // arc de contamination
       if (c === H.ctrl) { ren.sprite(c.x, c.y, c.r * 2.4, 2, ph[0], ph[1], ph[2], 0, 1, 0.75); ren.sprite(c.x, c.y, c.r * 4.2, 1, pm[0], pm[1], pm[2], 0, c.id * 6, 1, 1, 1); }
       else if (mine && c.hold) ren.sprite(c.x, c.y, c.r * 2.0, 2, ph[0], ph[1], ph[2], 0, 0, 0.3);
     }
   }
+  if (game.hosts.on && game.hosts.lure) { const lu = game.hosts.lure, k = Math.min(1, lu.t / 1.5); ren.sprite(lu.x, lu.y, 46, 5, 1.0, 0.62, 0.25, k, lu.x * 0.01); ren.sprite(lu.x, lu.y, 30 + 90 * ((time * 0.7) % 1), 2, 1.0, 0.7, 0.3, 0, 0, 0.5 * k * (1 - (time * 0.7) % 1)); }
   // amibes
   for (const a of game.amoebas) ren.sprite(a.x, a.y, a.r * 1.35, 6, 0.45, 0.95, 0.85, Math.min(1, a.indig / 6), a.phase, 0);
   // spores en vol : une trajectoire en cloche

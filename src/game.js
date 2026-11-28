@@ -857,7 +857,7 @@ export class Game {
         if (touch > 0 && !m.flee && m.stomp <= 0) { m.stomp = 1.1; let vic = null, vd = 62; for (const c of this.hosts.list) if (c.state === 'mine' && c.kind !== 'man' && c.kind !== 'queen') { const d = Math.hypot(c.x - m.x, c.y - m.y); if (d < vd) { vd = d; vic = c; } } if (vic) { vic.hp -= 32; vic.hurt = 1; } this.emit('step', { x: m.x, y: m.y, stomp: true }); }
         // à moitié pris, il lâche son pulvérisateur et titube vers la porte : s'il sort avant la fin, tout est perdu
         if (!m.flee && (m.inf || 0) >= (cfg.panic ?? 0.5)) { m.flee = true; m.think = 0; m.spray = 0; this.emit('manPanic', { man: m }); }
-        m.inf = Math.max(0, Math.min(1, (m.inf || 0) + (add > 0.001 ? add : -0.006) * dt));
+        m.inf = Math.max(0, Math.min(1, (m.inf || 0) + (add > 0.001 ? add * (me.traits.hostInfect || 1) : -0.006) * dt));
         if (m.inf >= 1) {
           const c = this.hosts.spawn('man', m.x, m.y, { mine: true, a: m.angle });
           m.host = c; m.spray = 0;

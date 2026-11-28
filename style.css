@@ -97,6 +97,7 @@ kbd { font-family: var(--sans); font-size: clamp(10px, 1.15vh, 17px); letter-spa
 .hostp .hc { display: flex; gap: 5px; justify-content: flex-end; flex-wrap: wrap; max-width: 24vh; margin-left: auto; }
 .hostp .hc i { width: 1.1vh; height: 1.1vh; border-radius: 50%; opacity: .45; display: block; }
 .hostp .hc i.soldier { width: 1.5vh; height: 1.5vh; }
+.hostp .hc i.held { background: transparent; border: 2px solid; box-sizing: border-box; opacity: .8; }
 .hostp .hc i.me { opacity: 1; box-shadow: 0 0 10px currentColor, 0 0 0 2px rgba(255,255,255,.7); }
 .hostp .ho { margin-top: .7vh; font-size: clamp(9px, 1.0vh, 15px); color: var(--dim); }
 .abil { position: absolute; bottom: 2.2vh; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; }

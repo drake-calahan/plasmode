@@ -8,7 +8,7 @@ export default async (a) => {
   await a.eval(`window.__g.act('title'); window.__g.act('play', '19'); 1`); await a.sleep(1500); await a.shot('h6-brief19');
   await a.eval(`window.__g.act('title'); window.__g.act('play', '18'); 1`); await a.sleep(800);
   await a.eval(`window.__g.act('go'); 1`); await a.sleep(7000);
-  const pos = async () => JSON.parse(await a.eval(`(() => { const H = window.__g.game.hosts; return JSON.stringify({ c: [Math.round(H.ctrl.x), Math.round(H.ctrl.y)], id: H.ctrl.id, order: H.order, sprint: +H.sprint.toFixed(1), z: +window.__g.cam.z.toFixed(2) }); })()`));
+  const pos = async () => JSON.parse(await a.eval(`(() => { const H = window.__g.game.hosts; return JSON.stringify({ c: [Math.round(H.ctrl.x), Math.round(H.ctrl.y)], id: H.ctrl.id, posted: H.posted(), lure: !!H.lure, sprint: +H.sprint.toFixed(1), z: +window.__g.cam.z.toFixed(2) }); })()`));
   const p0 = await pos();
   await a.key('keyDown', 'd', 'KeyD', 68); await a.sleep(1200); await a.key('keyUp', 'd', 'KeyD', 68);
   const p1 = await pos();
@@ -21,6 +21,12 @@ export default async (a) => {
   await a.key('keyDown', ' ', 'Space', 32); await a.key('keyUp', ' ', 'Space', 32);
   await a.key('keyDown', 'q', 'KeyA', 65); await a.sleep(1000); await a.key('keyUp', 'q', 'KeyA', 65);
   const p5 = await pos();
+  await a.key('keyDown', 'r', 'KeyR', 82); await a.key('keyUp', 'r', 'KeyR', 82); await a.sleep(300);
+  const p6 = await pos();
+  await a.key('keyDown', 'v', 'KeyV', 86); await a.sleep(1500); await a.shot('h6-overview'); const p7 = await pos(); await a.key('keyUp', 'v', 'KeyV', 86);
+  await a.key('keyDown', 'g', 'KeyG', 71); await a.key('keyUp', 'g', 'KeyG', 71); await a.sleep(300);
+  const p8 = await pos();
+  console.log(JSON.stringify({ p6, p7, p8 }));
   await a.sleep(600); await a.shot('h6-play');
   console.log(JSON.stringify({ p0, p1, p2, p3, p4, p5, buds: await a.eval('window.__g.game.buds.length') }));
   await a.key('keyDown', 'Escape', 'Escape', 27); await a.key('keyUp', 'Escape', 'Escape', 27); await a.sleep(900); await a.shot('h6-pause');
