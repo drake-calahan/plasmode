@@ -5,3 +5,4 @@ node_modules/
 captures/
 .profil-test2/
 dist/
+.claude/
