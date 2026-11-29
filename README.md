@@ -29,6 +29,56 @@ Pas d'unités à sélectionner, pas de bâtiments à poser. Tu poses le doigt, o
 
 Au contact, la matière la plus dense dévore l'autre. Alors tu apprends à te concentrer pour percer et à t'étaler pour grandir, à trancher le corps d'une rivale avant de viser sa tête, à poser des organes sur tes nœuds (une épine corrosive, un sporange qui bombarde, un ganglion qui rejoue tes gestes, un œil qui voit dans le noir), et à choisir entre deux lieux l'une des vingt et une mutations qui changeront ta souche jusqu'à sa couleur.
 
+## Apprendre la souche, geste par geste
+
+Chaque boîte enseigne une seule idée, puis la retourne contre toi à la boîte suivante. Voici ce que tu apprends en chemin.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/media/lampe.gif" alt="La lampe : un faisceau tourne au centre de la boîte et brûle la matière qu'il touche" width="100%"></td>
+<td width="50%"><img src="docs/media/phage.gif" alt="La fièvre : un phage violet court le long des veines et les retourne" width="100%"></td>
+</tr>
+<tr>
+<td valign="top"><b>1. Le temps.</b> Le faisceau de la lampe tourne et brûle tout ce qu'il éclaire. Le nœud le plus riche est juste dessous. On ne le prend pas de force : on traverse derrière la lumière, jamais devant, et on tient.</td>
+<td valign="top"><b>2. Le sacrifice.</b> Le laborantin verse un phage. Il court le long de tes veines et retourne ta propre matière contre toi. La seule défense est de trancher devant lui, au clic droit : une souche qui sait s'amputer survit.</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/media/organes.gif" alt="Organes : un sporange et une épine poussent sur les nœuds de la ligne de front" width="100%"></td>
+<td width="50%"><img src="docs/media/trois-coeurs.gif" alt="Trois cœurs : la souche jaune s'enfonce entre une rivale bleue et une rivale rose" width="100%"></td>
+</tr>
+<tr>
+<td valign="top"><b>3. Les organes.</b> Survole un nœud, presse une touche : un sporange bombarde de spores l'arrière des lignes ennemies, une épine plante un nuage corrosif. Chaque organe se paie avec ce que rapporte le nœud.</td>
+<td valign="top"><b>4. La diplomatie sans mots.</b> Deux rivales qui se haïssent autant qu'elles te haïssent. Laisse-les s'user l'une contre l'autre, coupe la plus faible de son cœur, et fais-toi la plus petite possible au bon endroit.</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/media/mutation.gif" alt="Victoire puis choix d'une mutation parmi quatre cartes" width="100%"></td>
+<td width="50%"><img src="docs/media/zoom.gif" alt="Zoom au plus près des veines : on voit la matière couler, se tresser et mordre au contact" width="100%"></td>
+</tr>
+<tr>
+<td valign="top"><b>5. L'évolution.</b> Chaque victoire se paie d'un choix : quatre mutations, une seule. Cils vibratiles, sursaut prolongé, symbiose… Ta souche garde ce que tu as choisi jusqu'au bout de la culture, et sa couleur change avec.</td>
+<td valign="top"><b>6. Regarder de près.</b> Ctrl + molette, et la caméra plonge dans le réseau. Rien n'est une animation : chaque filament est fait d'agents qui sentent, tournent et avancent, et c'est leur densité qui décide qui mange qui.</td>
+</tr>
+</table>
+
+## Séquences extraordinaires
+
+Certains lieux ne ressemblent à rien de ce qui précède. Ce sont les moments où le jeu change de nature.
+
+<p align="center"><img src="docs/media/vapeur.gif" alt="Le couvercle : un mur de vapeur blanche entre par la gauche pendant que tout le réseau migre vers la droite" width="100%"></p>
+
+<p align="center"><sub><i><b>Le couvercle.</b> Plus de rivale : le bac va être stérilisé, et la vapeur entre par la gauche. Tout l'organisme doit migrer, le cœur compris, vers la fente du couvercle avant que le mur blanc ne l'atteigne.</i></sub></p>
+
+<table>
+<tr>
+<td width="50%"><img src="docs/media/leviathan.gif" alt="Le Léviathan : une souche ivoire colossale occupe la moitié de la boîte" width="100%"></td>
+<td width="50%"><img src="docs/media/laboratoire.gif" alt="Croissance absolue : trois souches se disputent le laboratoire pendant que le laborantin passe la javel" width="100%"></td>
+</tr>
+<tr>
+<td valign="top"><b>Le Léviathan.</b> Au fond de l'incubateur éteint, une boîte que personne n'ouvre. Une souche ivoire, lente, presque immortelle, qui ne cède rien. Il faut la dépecer veine par veine.</td>
+<td valign="top"><b>Croissance absolue.</b> Il n'y a plus de boîte. Trois souches se disputent le laboratoire, et le laborantin va de nœud en nœud avec sa javel. Reprends derrière lui, plus vite qu'il ne nettoie.</td>
+</tr>
+</table>
+
 ## Changement d'échelle
 
 La boîte de Petri n'était qu'un point sur la paillasse. Au quatrième acte, la caméra recule et le terrain de jeu devient le laboratoire entier : salle humide, chambre froide, couloir, salle des machines. Le laborantin, lui, fait sa ronde avec son pulvérisateur de javel.
