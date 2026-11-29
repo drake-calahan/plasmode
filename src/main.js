@@ -99,9 +99,9 @@ addEventListener('keydown', e => {
     const k = (e.key || '').toLowerCase();
     if (e.code === 'Space') { e.preventDefault(); game.useSurge(); }
     if (k === 'e') game.useToxin(wx, wy);
-    if ((k === 'a' || k === 'q') && !game.hosts.on) game.useBud(wx, wy);
+    if ((k === 'a' || k === 'q') && !(game.hosts.on && !game.hosts.passive)) game.useBud(wx, wy);
     // hôtes : Tab change de corps, F poste ou rappelle la meute
-    if (game.hosts.on) {
+    if (game.hosts.on && !game.hosts.passive) {
       if (e.code === 'Tab') { if (!game.hosts.switchNext()) audio.play('deny'); }
       if (e.code === 'KeyF' && game.hosts.had) game.hosts.postOne();
       if (e.code === 'KeyG' && game.hosts.had) game.hosts.recall();
@@ -238,7 +238,8 @@ game.on((type, d) => {
       const kd = KINDS[d.host.kind];
       audio.play(d.first || d.host.kind === 'queen' ? 'eliminated' : 'infect'); flash = Math.max(flash, d.first ? 1 : 0.35); shake = Math.max(shake, d.host.kind === 'queen' ? 14 : 4);
       ui.toast(...at(d.host), d.host.kind === 'queen' ? 'La reine est à toi' : d.host.kind === 'soldier' ? 'Soldat contaminé' : d.host.kind === 'person' ? 'Main serrée' : d.host.kind === 'agent' ? 'Agent contaminé' : kd.name + ' contaminée', col(0));
-      if (d.first) { ui.banner('Premier hôte', col(0)); slow = 1.2; ui.hint('Elle est à toi. Z Q S D ou les flèches : tu marches. Ton cœur est en elle : la matière naît là où tu vas.', 11000); asideQueue.unshift({ at: 0, text: 'Une fourmi marche de travers.' }); asideGap = 3; }
+      if (game.hosts.passive) { /* un foyer de plus dans la ville : le toast suffit */ }
+      else if (d.first) { ui.banner('Premier hôte', col(0)); slow = 1.2; ui.hint('Elle est à toi. Z Q S D ou les flèches : tu marches. Ton cœur est en elle : la matière naît là où tu vas.', 11000); asideQueue.unshift({ at: 0, text: 'Une fourmi marche de travers.' }); asideGap = 3; }
       else if (d.host.kind === 'queen') ui.banner('La reine', col(0));
       else if (d.host.kind === 'person' || d.host.kind === 'agent') { /* la rue a ses propres conseils */ }
       else if (!hintShown.has('pack')) { hintShown.add('pack'); ui.hint('Un deuxième corps. Tab : passer de l’un à l’autre. F : en laisser un posté ici, il garde ton réseau vivant autour de lui. G : rappeler la meute.', 12000); }
@@ -576,6 +577,7 @@ function render(rdt = 1 / 60) {
   for (let s = 0; s < 4; s++) ren.pulse[s] = 1 + (game.species[s].surge > 0 ? 1.5 : 0);
   if (mode === 'ending' && endWin) ren.pulse[0] = 4.5;
 
+  if (level && level.tintAt && (mode === 'play' || mode === 'ending')) tintTo = level.tintAt(game);
   for (let i = 0; i < 3; i++) ren.tint[i] += (tintTo[i] - ren.tint[i]) * Math.min(1, rdt * 1.5);
   callK += ((mode === 'play' ? input.mode : 0) - callK) * Math.min(1, rdt * 8);
   ren.call[0] = wx; ren.call[1] = wy; ren.call[2] = input.all ? Math.max(input.radius, 300) : input.radius; ren.call[3] = Math.abs(callK) < 0.02 ? 0 : callK;
@@ -588,6 +590,7 @@ function render(rdt = 1 / 60) {
   for (const n of game.nodes) {
     const col = n.owner >= 0 ? game.pal(n.owner).mid : n.exit ? [0.75, 0.9, 1.0] : [0.30, 0.52, 0.28];
     if (n.exit) { ren.sprite(n.x, n.y, n.r * 3.4, 1, 0.8, 0.92, 1.0, 0, n.phase, 1, 0, 1); }
+    if (n.station && !n.vent) { const lk = n.owner === 0 && game.linkedAt(n.x, n.y); ren.sprite(n.x, n.y, n.r * 2.7, 2, 0.8, 0.92, 1.0, 0, lk ? 1 : 0, lk ? 0.9 : 0.45); }
     if (n.vent) ren.sprite(n.x, n.y, n.r * 2.7, 2, 0.55, 0.85, 1.0, 0, n.owner === 0 ? 1 : 0, n.owner === 0 ? 0.9 : 0.45);   // bouche d'aération
     if (n.sterile > 0) ren.sprite(n.x, n.y, n.r * 2.6, 3, 0.55, 0.95, 0.9, 0.55 + 0.25 * Math.sin(time * 6 + n.phase));
     if (n.clean > 0.05 && n.owner === 0) ren.sprite(n.x, n.y, n.r * 3.0, 0, 0.6, 0.95, 0.9, n.clean, n.phase, 1, 1, 1);
@@ -695,7 +698,7 @@ function render(rdt = 1 / 60) {
   if (frameNo % 6 === 0) {
     if (mode === 'play' || mode === 'ending') ui.hudUpdate(game, input);
     const rv = [1, 2, 3].map(s => game.species[s].active && game.species[s].alive ? game.species[s].count / 250000 : 0);
-    audio.update({ mass: demo ? 0.35 : me.count / 250000, combat: demo ? 0 : game.combat, danger: demo ? 0 : Math.max(game.danger, game.men.length ? 0.35 + 0.25 * game.men.filter(m => m.spray > 0).length : 0), phage: demo ? 0 : (game.species.find(x => x.phage) || { count: 0 }).count / 20000, dark: !demo && !!level.dark, lab: !demo && (level.world || 1) > 1 && level.floor !== 'soil', will: mode === 'play' ? input.mode : 0, draw: mode === 'play' ? penSpeed : 0, rivals: demo ? [0.2, 0.2, 0.2] : rv, menu: demo });
+    audio.update({ mass: demo ? 0.35 : me.count / 250000, combat: demo ? 0 : game.combat, danger: demo ? 0 : Math.max(game.danger, game.men.length ? 0.35 + 0.25 * game.men.filter(m => m.spray > 0).length : 0), phage: demo ? 0 : (game.species.find(x => x.phage) || { count: 0 }).count / 20000, dark: !demo && !!level.dark, lab: !demo && (level.world || 1) > 1 && level.floor === true, rain: !demo && level.floor === 'road', soil: !demo && level.floor === 'soil', will: mode === 'play' ? input.mode : 0, draw: mode === 'play' ? penSpeed : 0, rivals: demo ? [0.2, 0.2, 0.2] : rv, menu: demo });
     if (save.opts.fps) dbg.textContent = `${fps.toFixed(0)} i/s  ` + game.species.filter(s => s.active).map(s => `${game.pal(s.s).name} ${Math.round(s.count / 1000)}k/${Math.round(s.cap / 1000)}k`).join('  ');
   }
 }

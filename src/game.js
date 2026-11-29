@@ -108,7 +108,7 @@ export class Game {
       prog: 0, capBy: -1, connected: true, reserve: 1, phase: Math.random() * 6.28, dens: [0, 0, 0, 0] });
     // n.o : nœud déjà tenu par une colonie au début de la boîte
     for (const n of level.nodes) this.nodes.push({ x: n.x, y: n.y, r: n.r || 17, v: n.v || 16000, owner: n.o ?? -1, home: -1, isHeart: false,
-      prog: 0, capBy: -1, connected: n.o !== undefined, reserve: n.o !== undefined ? 1 : 0, pre: n.o !== undefined, exit: !!n.exit, kyste: !!n.kyste, rack: !!n.rack, vent: n.vent || 0, carnet: !!n.carnet, phase: Math.random() * 6.28, dens: [0, 0, 0, 0] });
+      prog: 0, capBy: -1, connected: n.o !== undefined, reserve: n.o !== undefined ? 1 : 0, pre: n.o !== undefined, exit: !!n.exit, kyste: !!n.kyste, rack: !!n.rack, station: !!n.station, vent: n.vent || 0, carnet: !!n.carnet, phase: Math.random() * 6.28, dens: [0, 0, 0, 0] });
     // level.pre : [x, y, espèce] désigne des nœuds déjà tenus au début de la boîte
     for (const [px, py, po] of (level.pre || [])) {
       const n = this.nodes.find(m => !m.isHeart && Math.abs(m.x - px) < 2 && Math.abs(m.y - py) < 2);
@@ -121,7 +121,7 @@ export class Game {
     this.amoebas = (level.amoebas || []).map(a => ({ x: a.x, y: a.y, vx: 0, vy: 0, r: a.r || 34, indig: 0, phase: Math.random() * 6.28, t: 0 }));
     this.P.dark = !!level.dark;
     // le laborantin : il entre à level.man.at secondes par level.man.door, et traque ce que le joueur a de plus dense
-    this.men = []; this.menCfg = (level.men || (level.man ? [level.man] : [])).map(c => ({ ...c, came: false })); this.manGone = false; this.man = null; this.takenAt = undefined; this.escaped = false;
+    this.men = []; this.menCfg = (level.men || (level.man ? [level.man] : [])).map(c => ({ ...c, came: false })); this.manGone = false; this.man = null; this.takenAt = undefined; this.escaped = false; this._hrT = -9;
     this.flowDirty = [false, false, false, false]; this.memoT = 0;
     for (const n of this.nodes) { n.organ = null; n.growing = 0; n.cdS = 6; n.memo = null; }
     this.cd = { surge: 0, toxin: 0, bud: 0 };
@@ -171,6 +171,11 @@ export class Game {
       for (let y = 1; y < CELL; y += 3) for (let x = 1; x < CELL; x += 3)
         { const o = ((j * CELL + y) * SIM_W + i * CELL + x) * 4; if (this.wallData[o] > 127 || this.wallData[o + 1] > 127) n++; }   // roche ou sel : l'IA contourne
       g[j * LOW_W + i] = n >= 5 ? 1 : 0;
+    }
+    // les flaques de lumière fixes (réverbères) : la matière n'y passe pas, les chemins les contournent
+    for (const l of this.lights) if (l.half > 3 && !l.update) {
+      const rc = Math.ceil(l.range * 0.9 / CELL), ci = Math.floor(l.x / CELL), cj = Math.floor(l.y / CELL);
+      for (let dj = -rc; dj <= rc; dj++) for (let di = -rc; di <= rc; di++) { const i = ci + di, j = cj + dj; if (i >= 0 && j >= 0 && i < LOW_W && j < LOW_H && di * di + dj * dj <= rc * rc) g[j * LOW_W + i] = 1; }
     }
     this.buildPaths();
   }
@@ -1024,6 +1029,27 @@ export class Game {
   wipeFlows(s = 0) { if (!this.P.wipes.includes(s)) this.P.wipes.push(s); if (this.flowDirty) this.flowDirty[s] = true; }
 
   // matière d'une espèce autour d'un point (en unités de matière)
+  // ce qui tient au cœur du joueur, et à lui seul (sans les foyers des corps postés) : dit si l'organisme est d'un seul tenant
+  heartReach() {
+    if (this._hr && this.time - this._hrT >= 0 && this.time - this._hrT < 0.5) return this._hr;
+    const D = this.sim.density, r = this._hr || (this._hr = new Uint8Array(LOW_W * LOW_H)), q = this._hq || (this._hq = new Int32Array(LOW_W * LOW_H));
+    r.fill(0); this._hrT = this.time;
+    const heart = this.nodes.find(n => n.isHeart && n.home === 0); if (!heart) return r;
+    let qh = 0, qt = 0;
+    const seed = (x, y, R) => { const ci = Math.floor(x / CELL), cj = Math.floor(y / CELL); for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) { const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= LOW_W || j >= LOW_H) continue; const k = j * LOW_W + i; if (!r[k]) { r[k] = 1; q[qt++] = k; } } };
+    const flood = () => { while (qh < qt) { const k = q[qh++], i = k % LOW_W, j = (k - i) / LOW_W; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ni = i + di, nj = j + dj; if (ni < 0 || nj < 0 || ni >= LOW_W || nj >= LOW_H) continue; const nk = nj * LOW_W + ni; if (!r[nk] && D[nk * 4] >= 2.5) { r[nk] = 1; q[qt++] = nk; } } } };
+    const hit = n => { const ci = Math.floor(n.x / CELL), cj = Math.floor(n.y / CELL); for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { const k = (cj + dj) * LOW_W + ci + di; if (k >= 0 && k < r.length && r[k]) return true; } return false; };
+    seed(heart.x, heart.y, 2); flood();
+    const vents = this.nodes.filter(n => n.vent && n.owner === 0);
+    for (let pass = 0; pass < 4 && vents.length > 1; pass++) {
+      let grew = false;
+      for (const a of vents) for (const b of vents) if (a !== b && a.vent === b.vent && hit(a) && !hit(b)) { seed(b.x, b.y, 2); grew = true; }
+      if (!grew) break; flood();
+    }
+    return r;
+  }
+  linkedAt(x, y) { const r = this.heartReach(), ci = Math.floor(x / CELL), cj = Math.floor(y / CELL); for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { const k = (cj + dj) * LOW_W + ci + di; if (k >= 0 && k < r.length && r[k]) return true; } return false; }
+
   presence(s, x, y, r) {
     const D = this.sim.density, ci = Math.floor(x / CELL), cj = Math.floor(y / CELL), rc = Math.ceil(r / CELL);
     let sum = 0;

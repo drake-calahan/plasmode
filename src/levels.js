@@ -75,6 +75,37 @@ function cityPlan(ctx) {
   ctx.fillStyle = '#ff0000'; ctx.strokeStyle = '#ff0000';
 }
 
+// ---- la ville vue de haut : un quadrillage de rues, une avenue, un boulevard en biais, une place ----
+function cityGrid(ctx) {
+  const C = '#ff0080', M = '#000050';
+  const xs = [300, 860, 1420, 1980, 2540, 3100], ys = [200, 720, 1240];
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  // marquage : l'axe de l'avenue, les passages aux carrefours, le rond des stations
+  ctx.fillStyle = M; ctx.strokeStyle = M;
+  for (let x = 20; x < W; x += 120) ctx.fillRect(x, 716, 64, 8);
+  for (const x of xs) for (const y of ys) for (let k = 0; k < 5; k++) { ctx.fillRect(x - 100, y - 30 + k * 14, 26, 7); ctx.fillRect(x + 74, y - 30 + k * 14, 26, 7); }
+  ctx.lineWidth = 9;
+  for (const [x, y] of [[300, 200], [3100, 1240], [300, 1240], [3100, 200], [860, 200], [2540, 720], [1420, 1240], [1980, 1240], [1420, 720]]) { ctx.beginPath(); ctx.arc(x, y, 62, 0, 6.2832); ctx.stroke(); }
+  // pâtés de maisons entre les rues
+  ctx.fillStyle = C;
+  const bx = [[0, 252], [348, 812], [908, 1372], [1468, 1932], [2028, 2492], [2588, 3052], [3148, W]], by = [[0, 152], [248, 655], [785, 1192], [1288, H]];
+  for (const [x0, x1] of bx) for (const [y0, y1] of by) { rr(ctx, x0, y0, x1 - x0, y1 - y0, 14); ctx.fill(); }
+  // le boulevard en biais, de la station centrale vers le nord-est, et la place ronde à l'est
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.strokeStyle = '#000'; ctx.fillStyle = '#000'; ctx.lineCap = 'round';
+  line(ctx, [[1420, 720], [1980, 200]], 92);
+  ctx.beginPath(); ctx.arc(2540, 720, 150, 0, 6.2832); ctx.fill();
+  ctx.globalCompositeOperation = 'destination-over';
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'source-over';
+  // la fontaine de la place, un kiosque, quelques arbres le long de l'avenue
+  ctx.fillStyle = C;
+  ctx.beginPath(); ctx.arc(2540, 640, 30, 0, 6.2832); ctx.fill();
+  for (const x of [560, 1120, 2250, 2820]) { ctx.beginPath(); ctx.arc(x, 668, 13, 0, 6.2832); ctx.fill(); ctx.beginPath(); ctx.arc(x + 30, 772, 13, 0, 6.2832); ctx.fill(); }
+  ctx.fillStyle = '#ff0000'; ctx.strokeStyle = '#ff0000';
+}
+
 // ---- la fourmilière : des galeries creusées dans la terre, à l'échelle du laboratoire ----
 // rooms : [x, y, rayon] ; tunnels : [[points], largeur]
 function nest(ctx, rooms, tunnels, seed = 7, trails = []) {
@@ -731,6 +762,44 @@ export const LEVELS = [
       { kind: 'person', x: 1000, y: 566, route: [[40, 566], [3400, 566]] }, { kind: 'person', x: 1700, y: 566, route: [[3400, 566], [40, 566]] }, { kind: 'person', x: 2500, y: 566, route: [[40, 566], [3400, 566]] },
       { kind: 'person', x: 800, y: 874, route: [[3400, 874], [40, 874]] }, { kind: 'person', x: 1900, y: 874, route: [[40, 874], [3400, 874]] }, { kind: 'person', x: 3000, y: 874, route: [[3400, 874], [40, 874]] },
       { kind: 'person', x: 830, y: 200, route: [[830, 40], [830, 566], [1430, 874], [1430, 1400]] }, { kind: 'person', x: 2830, y: 1200, route: [[2830, 1400], [2830, 874], [2130, 566], [2130, 40]] },
+    ],
+  },
+  {
+    id: 'ville', tier: 4, act: 5, world: 2, floor: 'road', tint: [0.90, 1.0, 1.16], name: 'La ville', sub: 'C’est une boîte. Ce n’a jamais été qu’une boîte.', par: 380, organsAI: true, noRivalWin: true,
+    palette: { 3: { name: 'égout', deep: [0.02, 0.10, 0.08], mid: [0.25, 0.80, 0.60], hot: [0.85, 1.00, 0.92], css: '#58c9a0' } }, names: { 3: 'L’Égout' },
+    host: { passive: true, spawn: { kind: 'person', every: 6, max: 9, routes: [[[40, 720], [3400, 720]], [[300, 40], [300, 1400]], [[3100, 40], [3100, 1400]], [[40, 200], [3400, 200]], [[40, 1240], [3400, 1240]], [[860, 40], [860, 1400]], [[2540, 40], [2540, 1400]]] } },
+    day: 'Avant l’aube', note: '(La page est collée à la précédente. Entre les deux, un fil d’or.)',
+    brief: 'La ville dort. Ils sont descendus dans le métro ; ils ressortent partout, chacun avec un peu de toi.\nMais tu n’es pas la première chose à pousser sous ces rues : quelque chose de vert tient déjà l’est, depuis les égouts.\nRelie toutes les stations à ton cœur avant que le jour ne se lève. C’est une boîte. Ce n’a jamais été qu’une boîte.',
+    unlock: ALL3, shield: 80,
+    hints: [
+      { at: 3, text: 'Chaque corps sorti du métro est un foyer de ta matière. Relie-les à ton cœur, et prends les stations.' },
+      { at: 28, text: 'Les deux bouches d’une même ligne sont reliées par le tunnel : ce qui tient à l’une tient à l’autre.' },
+      { at: 60, text: 'Les réverbères brûlent toujours, et trois carrefours sont à eux. Passe par les rues voisines, ou par le métro.' },
+      { at: 95, text: 'L’Égout tient les stations de l’est. Tranche ses veines, puis dévore son cœur sur la place : la ville n’a de place que pour un seul.' },
+      { when: g => g.time > g.level.dawn(g) - 80, text: 'Le ciel pâlit. Ce qui ne sera pas relié au lever du jour séchera sur le trottoir.' },
+    ],
+    goalText: 'Dévore le cœur de l’Égout et relie toutes les stations à ton cœur, avant l’aube.',
+    winTitle: 'La ville est à toi',
+    winText: 'Le jour se lève. Sous les trottoirs, dans les rames, derrière chaque mur, quelque chose attend le soir.',
+    dawn: g => 600 + 25 * Math.min(4, g.ease || 0),
+    linked: g => g.nodes.filter(n => n.station && n.owner === 0 && g.linkedAt(n.x, n.y)).length,
+    goal(g) { return !g.species[3].alive && this.linked(g) >= g.nodes.filter(n => n.station).length; },
+    fail(g) { return g.time > this.dawn(g); },
+    failText: { banner: 'Le jour se lève', kicker: 'Le soleil est monté', title: 'Desséché', sub: 'Ce qui n’était pas relié a séché sur le trottoir. Le reste attendra une autre nuit.', margin: '(Une tache jaune pâle, au bord de la page. Elle s’effrite sous le doigt.)' },
+    progress(g) { const n = this.linked(g), N = g.nodes.filter(x => x.station).length, left = Math.max(0, this.dawn(g) - g.time); return { k: n / N * (g.species[3].alive ? 0.8 : 1), text: (g.species[3].alive ? '' : 'Égout dévoré · ') + n + ' stations sur ' + N + ' · l’aube dans ' + Math.floor(left / 60) + ':' + String(Math.floor(left % 60)).padStart(2, '0') }; },
+    // la nuit pâlit : le bleu du ciel vire au rose dans la dernière minute et demie
+    tintAt(g) { const k = Math.max(0, Math.min(1, 1 - (this.dawn(g) - g.time) / 90)); const e = k * k; return [0.90 + 0.80 * e, 1.0 + 0.24 * e, 1.16 - 0.22 * e]; },
+    walls(ctx) { cityGrid(ctx); },
+    labels: [{ x: 1420, y: 640, text: 'Tanneurs' }, { x: 300, y: 120, text: 'ligne 1' }, { x: 3100, y: 1320, text: 'ligne 1' }, { x: 300, y: 1320, text: 'ligne 2' }, { x: 3100, y: 120, text: 'ligne 2' }, { x: 2540, y: 900, text: 'la place' }],
+    lights: [{ x: 860, y: 720, angle: 0, half: 6, range: 118, power: 1.5 }, { x: 2540, y: 1240, angle: 0, half: 6, range: 104, power: 1.5 }, { x: 1420, y: 200, angle: 0, half: 6, range: 104, power: 1.5 }],
+    hearts: [{ x: 1420, y: 720, s: 0 }, { x: 2540, y: 760, s: 3 }],
+    nodes: [{ x: 300, y: 200, station: true, vent: 1, r: 21, v: 22000 }, { x: 3100, y: 1240, station: true, vent: 1, r: 21, v: 22000, o: 3 }, { x: 300, y: 1240, station: true, vent: 2, r: 21, v: 22000 }, { x: 3100, y: 200, station: true, vent: 2, r: 21, v: 22000, o: 3 },
+      { x: 860, y: 200, station: true, r: 21, v: 22000 }, { x: 2540, y: 200, station: true, r: 21, v: 22000, o: 3 }, { x: 1420, y: 1240, station: true, r: 21, v: 22000 }, { x: 1980, y: 1240, station: true, r: 21, v: 22000 },
+      { x: 300, y: 720 }, { x: 3100, y: 720, o: 3 }, { x: 1980, y: 200 }, { x: 860, y: 1240 }, { x: 1150, y: 720 }, { x: 1700, y: 460 }, { x: 2260, y: 720, o: 3 }, { x: 2540, y: 1000, o: 3 }],
+    rivals: { 3: rival('lichen', { aggression: 0.55, power: 0.54, delay: 8, tempo: 1.9, heartAfter: 200, toxin: 26, organs: { epine: 2, sporange: 1 } }, { capBase: 50000, fertility: 0.09, tough: 1.45 }) },
+    critters: [
+      { kind: 'person', x: 300, y: 740, mine: true }, { kind: 'person', x: 860, y: 1220, mine: true },
+      { kind: 'person', x: 700, y: 720, route: [[40, 720], [3400, 720]] }, { kind: 'person', x: 2300, y: 200, route: [[3400, 200], [40, 200]] }, { kind: 'person', x: 300, y: 500, route: [[300, 40], [300, 1400]] }, { kind: 'person', x: 2540, y: 1000, route: [[2540, 1400], [2540, 40]] },
     ],
   },
 ];

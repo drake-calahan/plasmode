@@ -213,10 +213,10 @@ export class UI {
   }
 
   ending(save) {
-    this.show('ending', `<div class="panel"><div class="note"><b>Nuit 24</b>(Plus d’écriture. Une empreinte de main, jaune, au milieu de la page.)</div>
+    this.show('ending', `<div class="panel"><div class="note"><b>Jour 25</b>(Plus d’écriture. Une empreinte de main, jaune, au milieu de la page.)</div>
       <div class="kicker">Fin de la culture</div><h2>Croissance absolue</h2>
-      <div class="brief" style="margin-top:3vh">La rame part à l’heure. Dans le wagon, personne ne parle. Tout le monde regarde dans la même direction.
-Tu ne sais pas ce qu’est une ville. Tu sais seulement que c’est tiède, que c’est plein de corps, et que rien n’y pousse encore.
+      <div class="brief" style="margin-top:3vh">Le jour se lève sur une ville qui ne sait pas encore. Les rames partent à l’heure. Dans les wagons, tout le monde regarde dans la même direction.
+Tu ne sais pas ce qu’est un pays. Tu sais seulement que c’est grand, que c’est tiède par endroits, et que rien n’y pousse encore.
 Rien n’y pousse encore.</div>
       ${this.genome(save.picks)}
       <div class="row" style="margin-top:3vh"><button class="btn primary" data-act="free">Culture sans fin</button><button class="btn" data-act="carnet">Le carnet</button><button class="btn" data-act="title">Retour au titre</button></div></div>`, 'veil deep');
@@ -233,8 +233,9 @@ Rien n’y pousse encore.</div>
     if (unlock.includes('attract')) ab.push(['all', 'Maj', 'Appel total']);
     if (unlock.includes('surge')) ab.push(['surge', 'Espace', 'Sursaut']);
     if (unlock.includes('toxin')) ab.push(['toxin', 'E', 'Toxine']);
-    if (unlock.includes('bud') && !level.host) ab.push(['bud', 'A', 'Bourgeon']);
-    if (level.host) { ab.push(['walk', 'Z Q S D', 'Marcher']); ab.push(['tab', 'Tab', 'Changer de corps']); ab.push(['order', 'F · G', 'Poster · rappeler']); if (!level.host.noLure) ab.push(['lure', 'R', 'Phéromone']); ab.push(['map', 'V', 'Vue d’ensemble']); }
+    const hostPlay = level.host && !level.host.passive;
+    if (unlock.includes('bud') && !hostPlay) ab.push(['bud', 'A', 'Bourgeon']);
+    if (hostPlay) { ab.push(['walk', 'Z Q S D', 'Marcher']); ab.push(['tab', 'Tab', 'Changer de corps']); ab.push(['order', 'F · G', 'Poster · rappeler']); if (!level.host.noLure) ab.push(['lure', 'R', 'Phéromone']); ab.push(['map', 'V', 'Vue d’ensemble']); }
     this.hud.querySelector('.abil').innerHTML = ab.map(a => `<div class="ab" data-ab="${a[0]}"><div class="k">${a[1]}</div><div class="n">${a[2]}</div><div class="cd" style="width:0"></div></div>`).join('');
     this.abEls = {}; this.hud.querySelectorAll('.ab').forEach(e => this.abEls[e.dataset.ab] = e);
     this.tm = this.hud.querySelector('.tm'); this.massEl = this.hud.querySelector('.mass b'); this.bal = this.hud.querySelector('.bal'); this.alertEl = this.hud.querySelector('.alert');

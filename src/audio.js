@@ -7,7 +7,7 @@ let SCALE_NOW = MODES[0];
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 
 export class AudioEngine {
-  constructor() { this.ctx = null; this.vol = 0.8; this.musicVol = 0.8; this.state = { mass: 0, combat: 0, danger: 0, will: 0, draw: 0, phage: 0, dark: false, lab: false, rivals: [0, 0, 0], menu: true }; }
+  constructor() { this.ctx = null; this.vol = 0.8; this.musicVol = 0.8; this.state = { mass: 0, combat: 0, danger: 0, will: 0, draw: 0, phage: 0, dark: false, lab: false, rain: false, soil: false, rivals: [0, 0, 0], menu: true }; }
 
   start() {
     if (this.muted) return;
@@ -58,6 +58,16 @@ export class AudioEngine {
     // ronflement du laboratoire : le secteur et sa première harmonique, à peine audibles
     this.humG = ctx.createGain(); this.humG.gain.value = 0; this.humG.connect(this.music);
     for (const [f, g] of [[50, 0.6], [100, 0.3], [150, 0.1]]) { const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f; const og = ctx.createGain(); og.gain.value = g; o.connect(og); og.connect(this.humG); o.start(); }
+    // la pluie sur la rue : un souffle aigu qui respire, et le grondement sourd de la ville derrière
+    const rs = ctx.createBufferSource(); rs.buffer = nb; rs.loop = true;
+    this.rainF = ctx.createBiquadFilter(); this.rainF.type = 'highpass'; this.rainF.frequency.value = 4200; this.rainF.Q.value = 0.4;
+    this.rainG = ctx.createGain(); this.rainG.gain.value = 0;
+    rs.connect(this.rainF); this.rainF.connect(this.rainG); this.rainG.connect(this.music); rs.start(0, 0.7);
+    // le sous-sol : un grondement très bas, celui de la terre (fourmilière) ou de la ville (rue)
+    const us = ctx.createBufferSource(); us.buffer = nb; us.loop = true;
+    this.underF = ctx.createBiquadFilter(); this.underF.type = 'lowpass'; this.underF.frequency.value = 95; this.underF.Q.value = 1.2;
+    this.underG = ctx.createGain(); this.underG.gain.value = 0;
+    us.connect(this.underF); this.underF.connect(this.underG); this.underG.connect(this.music); us.start(0, 1.3);
     // grésillement du phage
     const ps = ctx.createBufferSource(); ps.buffer = nb; ps.loop = true;
     this.phageF = ctx.createBiquadFilter(); this.phageF.type = 'highpass'; this.phageF.frequency.value = 5200; this.phageF.Q.value = 3;
@@ -101,6 +111,13 @@ export class AudioEngine {
     // dans le noir, le bourdon se referme ; le phage grésille d'autant plus qu'il est nombreux
     this.droneF.frequency.setTargetAtTime((s.dark ? 0.45 : 1) * (160 + 900 * mass * mass + 500 * s.combat), now, 0.6);
     this.humG.gain.setTargetAtTime(s.lab ? 0.05 : 0, now, 1.2);
+    this.rainG.gain.setTargetAtTime(s.rain ? 0.030 + 0.012 * Math.sin(now * 0.37) + 0.006 * Math.sin(now * 1.9) : 0, now, 0.9);
+    this.underG.gain.setTargetAtTime(s.soil ? 0.30 : s.rain ? 0.16 : 0, now, 1.5);
+    this.underF.frequency.setTargetAtTime(s.soil ? 80 + 25 * Math.sin(now * 0.21) : 120, now, 1.0);
+    // sous terre, de loin en loin, quelque chose gratte
+    if (s.soil && !s.menu && Math.random() < 0.004) { const t0 = now + 0.02; for (let i = 0; i < 2 + Math.floor(Math.random() * 4); i++) this.noise(t0 + i * (0.05 + Math.random() * 0.05), 0.02, 0.018 + 0.02 * Math.random(), 5200 + 2000 * Math.random(), 2600, 7); }
+    // sur la rue, une goutte tombe d'une gouttière
+    if (s.rain && !s.menu && Math.random() < 0.006) this.tone(now + 0.02, 1400 + 900 * Math.random(), 0.09, 0.018, 'sine', 700 + 300 * Math.random());
     const pk = Math.min(1, s.phage || 0);
     this.phageG.gain.setTargetAtTime(0.11 * Math.sqrt(pk) * (0.7 + 0.3 * Math.sin(now * 23)), now, 0.1);
     this.tenseG.gain.setTargetAtTime(0.10 * s.danger, now, 0.5);

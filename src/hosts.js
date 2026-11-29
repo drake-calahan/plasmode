@@ -16,9 +16,10 @@ export const KINDS = {
 const SLIDE = [0, 0.55, -0.55, 1.05, -1.05, 1.5, -1.5];
 
 export class Hosts {
-  constructor(game) { this.hurtK = 1; this.infK = 1; this.game = game; this.list = []; this.ctrl = null; this.order = 'follow'; this.had = false; this.move = [0, 0]; this.on = false; this.sprint = 0; }
+  constructor(game) { this.hurtK = 1; this.infK = 1; this.passive = false; this.game = game; this.list = []; this.ctrl = null; this.order = 'follow'; this.had = false; this.move = [0, 0]; this.on = false; this.sprint = 0; }
 
   reset(level) {
+    this.passive = false;
     this.list = []; this.ctrl = null; this.order = 'follow'; this.had = false; this.move = [0, 0]; this.sprint = 0; this.alarm = 0; this.kills = 0; this.taken = 0; this.heartHp = 100; this.alarmed = 0; this.lure = null; this.lureCd = 0; this.lureMax = 16; this.spawnT = undefined; this.laidSoldiers = 0;
     this.on = !!level.host;
     // après des défaites, ou en férocité basse, les morsures pèsent moins et la contamination va plus vite
@@ -27,6 +28,7 @@ export class Hosts {
     if (!this.on) return;
     this.cfg = typeof level.host === 'object' ? { ...level.host, waves: (level.host.waves || []).map(w => ({ ...w })) } : {};
     if (this.cfg.waves && !this.cfg.waves.length) delete this.cfg.waves;
+    this.passive = !!this.cfg.passive;   // une foule qui ne se pilote pas : chaque corps est un foyer posté
     const C = this.C = SIM_W / LOW_W, d = this.game.wallData, grid = this.grid = new Uint8Array(LOW_W * LOW_H);
     // grille praticable : la roche bloque, la poussière non (elles marchent dessus)
     for (let j = 0; j < LOW_H; j++) for (let i = 0; i < LOW_W; i++) {
@@ -38,7 +40,8 @@ export class Hosts {
     for (const c of (level.critters || [])) this.spawn(c.kind || 'ant', c.x, c.y, c);
     // des corps déjà contaminés au départ : le premier porte le cœur
     const first = this.list.find(c => c.state === 'mine' && c.kind !== 'queen');
-    if (first) { this.ctrl = first; this.had = true; }
+    if (first && !this.passive) { this.ctrl = first; this.had = true; }
+    if (this.passive) for (const c of this.list) if (c.state === 'mine') c.hold = { x: c.x, y: c.y };
   }
 
   spawn(kind, x, y, o = {}) {
@@ -156,7 +159,7 @@ export class Hosts {
     return true;
   }
   switchNext() {
-    const b = this.bodies(); if (b.length < 2) return false;
+    const b = this.bodies(); if (b.length < 2 || this.passive) return false;
     const i = b.indexOf(this.ctrl);
     return this.take(b[(i + 1) % b.length]);
   }
@@ -226,7 +229,8 @@ export class Hosts {
         if (c.inf >= 1) {
           c.state = 'mine'; c.maxHp = c.hp = K.hp * (T.hostHp || 1); c.hold = null; c.goal = null;
           g.emit('infect', { host: c, first: !this.had });
-          if (!this.ctrl && c.kind !== 'queen') this.take(c);
+          if (this.passive) c.hold = { x: c.x, y: c.y };
+          else if (!this.ctrl && c.kind !== 'queen') this.take(c);
           else if (c.kind !== 'queen' && this.ctrl && Math.hypot(c.x - this.ctrl.x, c.y - this.ctrl.y) > 520) c.hold = { x: c.x, y: c.y };   // contaminée loin de l'hôte : elle reste postée
           continue;
         }
