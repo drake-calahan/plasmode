@@ -252,8 +252,8 @@ game.on((type, d) => {
   const at = n => { const [sx, sy] = ren.worldToScreen(n.x, n.y); const k = innerWidth / canvas.width; return [sx * k, sy * k - 34]; };
   if (type === 'capture' && !demo && d.by === 0 && d.node.vent && !hintShown.has('vent')) {
     const pair = game.nodes.find(n => n !== d.node && n.vent === d.node.vent);
-    if (pair && pair.owner === 0) { hintShown.add('vent'); ui.banner('Conduit ouvert', game.pal(0).css); ui.hint('Les deux bouches d’aération sont à toi : elles sont reliées. Ce qui est nourri d’un côté l’est de l’autre.', 8000); }
-    else ui.hint('Une bouche d’aération. Tiens aussi l’autre bout, et les deux seront reliées par le conduit.', 7000);
+    if (pair && pair.owner === 0) { hintShown.add('vent'); ui.banner((level.ventWord && level.ventWord.open) || 'Conduit ouvert', game.pal(0).css); ui.hint((level.ventWord && level.ventWord.both) || 'Les deux bouches d’aération sont à toi : elles sont reliées. Ce qui est nourri d’un côté l’est de l’autre.', 8000); }
+    else ui.hint((level.ventWord && level.ventWord.one) || 'Une bouche d’aération. Tiens aussi l’autre bout, et les deux seront reliées par le conduit.', 7000);
   }
   if (type === 'capture' && !demo && d.by === 0 && d.node.carnet && !hintShown.has('carnet')) {
     hintShown.add('carnet'); ui.banner('Le carnet', '#e8dec4'); asideQueue.unshift({ at: 0, text: 'Elle est sur le bureau. Elle est sur le carnet. Elle' }); asideGap = 0.5;
@@ -298,10 +298,10 @@ game.on((type, d) => {
     waves.push({ x: d.x, y: d.y, r: 150, c: [0.6, 1.0, 0.6], age: 0, dur: 1.4 });
     if (!demo && !d.quiet) { audio.play('sugar'); const [sx, sy] = ren.worldToScreen(d.x, d.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k - 44, 'Goutte de sucre', '#b8ffb0'); if (!hintShown.has('sugar')) { hintShown.add('sugar'); ui.hint('Une goutte de sucre vient de tomber : un nœud riche, au premier qui le relie.', 6000); } }
   } else if (type === 'warn') {
-    if (!demo) { audio.play('warn'); const [sx, sy] = ren.worldToScreen(d.x, d.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k, (level.labNames && level.labNames.anti) || 'Antibiotique', '#ff6a7a'); if (!hintShown.has('anti')) { hintShown.add('anti'); ui.hint('Antibiotique : le cercle rouge va tout dissoudre. Clic droit pour retirer ta matière.', 6000); } }
+    if (!demo) { audio.play('warn'); const [sx, sy] = ren.worldToScreen(d.x, d.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k, (level.labNames && level.labNames.anti) || 'Antibiotique', '#ff6a7a'); if (!hintShown.has('anti')) { hintShown.add('anti'); ui.hint(((level.labNames && level.labNames.anti) || 'Antibiotique') + ' : le cercle rouge va tout dissoudre. Clic droit pour retirer ta matière.', 6000); } }
   }
   else if (type === 'man') {
-    if (!demo) { audio.play('dead'); shake = Math.max(shake, 10); ui.banner(d.first ? 'Il est entré' : (d.name || 'Un autre') + ' est là', '#dfe8f0'); if (d.first) ui.hint('Le laborantin. Il va de nœud en nœud et les javellise : un nœud arrosé redevient libre, et stérile un moment. Reprends derrière lui, plus vite qu’il ne nettoie.', 10000); }
+    if (!demo) { audio.play('dead'); shake = Math.max(shake, 10); ui.banner(d.first ? 'Il est entré' : (d.name || 'Un autre') + ' est là', '#dfe8f0'); if (d.first && !(game.menCfg[0] && game.menCfg[0].hunt)) ui.hint('Le laborantin. Il va de nœud en nœud et les javellise : un nœud arrosé redevient libre, et stérile un moment. Reprends derrière lui, plus vite qu’il ne nettoie.', 10000); }
   } else if (type === 'step') {
     if (d.stomp) waves.push({ x: d.x, y: d.y, r: 120, c: [0.85, 0.9, 1.0], age: 0, dur: 0.5 });
     if (!demo) { audio.play('step'); shake = Math.max(shake, d.stomp ? 7 : 1.6); }
@@ -315,7 +315,7 @@ game.on((type, d) => {
   } else if (type === 'manFlee') {
     if (!demo) { audio.play('eliminated'); ui.banner('Il s’enfuit', game.pal(0).css); asideQueue.unshift({ at: 0, text: 'Il y en a partout. Il y en a partout.' }); asideGap = 1; }
   } else if (type === 'manGone') {
-    if (!demo) { audio.play('sever'); shake = Math.max(shake, 12); ui.hint('La porte a claqué. Il a laissé le laboratoire derrière lui. Et la porte, entrouverte.', 8000); }
+    if (!demo) { audio.play('sever'); shake = Math.max(shake, 12); ui.hint('La porte a battu derrière lui, sans se refermer.', 8000); }
   }
   else if (type === 'migrate') {
     waves.push({ x: d.to.x, y: d.to.y, r: 260, c: game.pal(0).hot, age: 0, dur: 1.6 }); waves.push({ x: d.from.x, y: d.from.y, r: 120, c: game.pal(0).mid, age: 0, dur: 1.0 });
@@ -857,7 +857,7 @@ function render(rdt = 1 / 60) {
 // ---- diagnostic (?diag=1) : ce que la carte graphique sait faire, et ce que la simulation produit vraiment sur cet appareil ----
 async function diagnostic() {
   const L = [], add = (k, v) => L.push(k + ' : ' + v), tryIt = (k, f) => { try { add(k, f()); } catch (e) { add(k, 'ERREUR ' + e.message); } };
-  add('version', '1.4.1'); add('navigateur', navigator.userAgent);
+  add('version', '1.4.2'); add('navigateur', navigator.userAgent);
   add('écran', `${innerWidth}x${innerHeight} css, densité ${devicePixelRatio}, toile ${canvas.width}x${canvas.height}, doigt ${TOUCH}, téléphone ${PHONE}, finesse ${save.opts.quality}, profil ${PROF.name}, résolution ${Math.round(resK * 100)} %, halo ${ren.bloomMips}`);
   tryIt('carte', () => { const d = gl.getExtension('WEBGL_debug_renderer_info'); return d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); });
   tryIt('extensions', () => ['EXT_color_buffer_float', 'EXT_color_buffer_half_float', 'EXT_float_blend', 'OES_texture_float_linear'].map(x => x + '=' + (gl.getExtension(x) ? 'oui' : 'NON')).join(', '));

@@ -22,7 +22,7 @@ Pour quitter sur PC : bouton « Quitter » du menu, ou Alt+F4. Le petit serveur 
 - Une veine coupée, et tout ce qui est derrière dépérit. C'est vrai pour toi comme pour les rivales.
 - Au contact, la matière la plus dense dévore l'autre. Concentre-toi pour percer, étale-toi pour grandir.
 - Tu gagnes un lieu en remplissant son objectif (en haut à gauche). Tu le perds si ton cœur tombe.
-- Après chaque victoire, tu choisis une **mutation** qui te suit pour le reste de la culture.
+- À ta première victoire sur un lieu, tu choisis une **mutation** parmi trois (quatre si tu as fait trois étoiles). Elle te suit pour le reste de la culture.
 
 ## 3. Commandes au clavier et à la souris
 
@@ -34,7 +34,7 @@ Pour quitter sur PC : bouton « Quitter » du menu, ou Alt+F4. Le petit serveur 
 | Taille de l'appel, largeur des courants | Molette |
 | Zoom (la vue glisse quand la souris touche un bord) | Ctrl + molette |
 | Appel total | Maj maintenu + clic gauche |
-| Sursaut | Espace |
+| Sursaut (et course de l'hôte, à l'acte V et après) | Espace |
 | Toxine | E |
 | Bourgeon | A |
 | Organe sur le nœud survolé | 1, 2, 3, 4 (X pour résorber) |
@@ -66,22 +66,22 @@ Un organe se pose sur un de tes nœuds et prend un peu plus de la moitié de ce 
 
 ## 6. Ce que tu rencontreras
 
-- **Les rivales** Azur, Carmin, Lichen, puis le Léviathan : elles tracent leurs propres courants et font pousser leurs propres organes.
+- **Les rivales** Azur, Carmin, Lichen, puis le Léviathan ; plus loin la Moisissure et le Biofilm (le laboratoire), les globules (le pouce) et l'Égout (la ville) : elles tracent leurs propres courants et font pousser leurs propres organes.
 - **Le phage** court le long des veines et retourne ta matière contre toi : tranche devant lui.
 - **Les amibes** dissolvent ce qu'elles touchent, mais éclatent si on les gave d'un coup.
 - **La lampe, le sel, l'antibiotique, la vapeur** : les interventions du laborantin.
 - **Le laborantin lui-même**, à l'échelle du laboratoire : il javellise tes nœuds un à un.
 - **Les hôtes** (acte V) : une fourmi engluée dans ta matière devient ton corps. Les fourmis traversent la poussière qui te tue ; les soldats mordent tes corps et crachent leur acide sur ta matière. Un corps posté garde ton réseau vivant autour de lui.
-- **Le pouce et Lui** (acte VI) : d'abord la main et le bras du laborantin, avec des globules blancs pour rivales, des macrophages qui rampent, de l'antiseptique qui tombe, et son carnet qui s'écrit pendant que tu joues. Puis lui tout entier, revenu au laboratoire avec son pulvérisateur, et Mercier après lui.
+- **Le pouce et Lui** (acte VI) : d'abord la main et le bras du laborantin, avec des globules blancs pour rivales, des macrophages qui rampent, de l'antiseptique qui tombe, et son carnet qui s'écrit pendant que tu joues. Puis « Lui » tout entier, revenu au laboratoire avec son pulvérisateur, et son collègue Mercier, qu'il faut prendre aussi.
 - **La rue et la ville** (épilogue) : des passants à gagner d'une main serrée, des agents en combinaison, des réverbères qui brûlent, des stations de métro à relier avant l'aube.
 
 ## 7. Les fins
 
-Le jeu retient ce que ta souche a le plus fait pendant la campagne : dévorer ses rivales, mémoriser des courants avec ses Ganglions, ou trancher dans sa propre matière. La dernière page du carnet en dépend : il y a trois fins.
+Le jeu retient ce que ta souche a le plus fait pendant la campagne : dévorer ses rivales, mémoriser des courants avec ses Ganglions, ou trancher dans sa propre matière. La dernière page du carnet en dépend. Il y a trois fins : « Croissance absolue » si tu as surtout dévoré, « Symbiose » si tu as surtout mémorisé, « Mue » si tu as surtout tranché.
 
 ## 8. Réglages
 
-Dans le menu « Réglages » : volume, musique, férocité des rivales, finesse de la matière, halo, tremblement, compteur d'images. Si le jeu rame à l'écran-titre, il baisse lui-même la finesse d'un cran et se relance. Sur téléphone, la finesse part plus bas ; tu peux la remonter.
+Dans le menu « Réglages » : volume, musique, férocité des rivales, finesse de la matière, halo, tremblement, compteur d'images. Si la cadence chute pendant un lieu, le jeu réduit d'abord la résolution du dessin, puis baisse la finesse d'un cran au lieu suivant. Sur téléphone, la finesse part plus bas ; tu peux la remonter.
 
 Après chaque défaite sur un même lieu, le jeu s'adoucit un peu (jusqu'à quatre fois).
 

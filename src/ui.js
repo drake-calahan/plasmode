@@ -24,7 +24,7 @@ const DOIGT = [
   [/Déplace la souris sans lâcher/g, 'Glisse sans lever le doigt'], [/La molette change la taille de ton appel et la largeur de tes courants\./g, 'Deux doigts : écarte pour zoomer, glisse pour déplacer la vue.'],
   [/Ctrl \+ molette pour (t’approcher|zoomer)( ; la vue glisse quand la souris touche un bord)?/g, 'Deux doigts pour zoomer et déplacer la vue'], [/La vue glisse quand la souris touche un bord\./g, 'Deux doigts déplacent la vue.'],
   [/au clic droit/g, 'avec Repousser'], [/Clic droit : /g, 'Pastille Repousser : '], [/Maj \+ clic : appel total/g, 'Pastille Appel total'],
-  [/Espace : le Sursaut/g, 'Pastille Sursaut'], [/Espace pour bondir/g, 'Sursaut pour bondir'], [/E : la Toxine/g, 'Pastille Toxine'], [/E : Toxine, là où pointe ton curseur/g, 'Pastille Toxine, là où ton doigt s’est posé'],
+  [/Espace : le Sursaut/g, 'Pastille Sursaut'], [/Espace pour courir/g, 'Sursaut pour courir'], [/E : la Toxine/g, 'Pastille Toxine'], [/E : Toxine, là où pointe ton curseur/g, 'Pastille Toxine, là où ton doigt s’est posé'],
   [/A : (le )?Bourgeon/g, 'Pastille Bourgeon'], [/Touche ([1-4]) sur un nœud( proche de l'ennemi)? : (un|une|l’|l')\s?/g, 'Touche un de tes nœuds, puis choisis dans la bulle : '], [/presse 1 : une Épine/g, 'choisis l’Épine dans la bulle : elle'],
   [/Pose le curseur sur un de tes nœuds et/g, 'Touche un de tes nœuds et'], [/Nouvel organe, touche 4 : l’Œil/g, 'Nouvel organe : l’Œil'],
   [/Z Q S D ou les flèches : tu marches/g, 'Le pouce gauche tient le manche : tu marches'], [/Z Q S D : (tu marches|il marche)/g, 'Le manche, à gauche : $1'],
@@ -71,7 +71,7 @@ export class UI {
 
   title(save) {
     const started = save.unlocked > 0 || Object.keys(save.done).length > 0;
-    const finished = save.done.labo;
+    const finished = save.done.ville;
     this.show('title', `<div class="title" style="text-align:center">
         <h1>PLASMODE</h1>
         <div class="tag">Tu n'es pas un être. Tu es l'instinct d'une chose qui pousse.</div>
@@ -99,7 +99,7 @@ export class UI {
     };
     const acts = ACTS.map((a, ai) => {
       const first = LEVELS.findIndex(l => l.act === ai), open = first <= save.unlocked;
-      return `<div class="act ${open ? '' : 'shut'}"><div class="acth"><b>${ai === 6 ? 'Épilogue' : 'Acte ' + ROMAN[ai]}</b><span>${esc(open ? a.name : '· · ·')}</span><i>${esc(open ? a.sub : '')}</i></div>
+      return `<div class="act ${open ? '' : 'shut'}"><div class="acth"><b>${a.epilogue ? 'Épilogue' : 'Acte ' + ROMAN[ai]}</b><span>${esc(open ? a.name : '· · ·')}</span><i>${esc(open ? a.sub : '')}</i></div>
         <div class="dishes">${LEVELS.map((l, i) => l.act === ai ? cell(l, i) : '').join('')}</div></div>`;
     }).join('');
     this.show('levels', `<div class="panel" style="max-width:min(150vh,94vw)"><div class="kicker">La culture</div><h2>Les boîtes</h2>
@@ -114,10 +114,10 @@ export class UI {
   }
 
   brief(level, idx, run) {
-    const kick = level.run ? 'Culture sans fin · profondeur ' + run.depth : level.free ? 'Culture libre' : (level.act !== undefined ? (level.act === 6 ? 'Épilogue · ' : 'Acte ' + ROMAN[level.act] + ' · ') : '') + ((level.act || 0) >= 3 ? 'Lieu ' : 'Boîte ') + ROMAN[idx];
+    const kick = level.run ? 'Culture sans fin · profondeur ' + run.depth : level.free ? 'Culture libre' : (level.act !== undefined ? (ACTS[level.act].epilogue ? 'Épilogue · ' : 'Acte ' + ROMAN[level.act] + ' · ') : '') + ((level.act || 0) >= 3 ? 'Lieu ' : 'Boîte ') + ROMAN[idx];
     const note = level.note ? `<div class="note${level.penche ? ' penche' : ''}"><b>${esc(level.day || '')}</b>${esc(level.note)}</div>` : '';
     const opens = level.act !== undefined && LEVELS.findIndex(l => l.act === level.act) === idx;
-    const actCard = opens ? `<div class="actcard"><i>${level.act === 6 ? 'Épilogue' : 'Acte ' + ROMAN[level.act]}</i><b>${esc(ACTS[level.act].name)}</b></div>` : '';
+    const actCard = opens ? `<div class="actcard"><i>${ACTS[level.act].epilogue ? 'Épilogue' : 'Acte ' + ROMAN[level.act]}</i><b>${esc(ACTS[level.act].name)}</b></div>` : '';
     this.show('brief', `<div class="panel">${actCard}${note}<div class="kicker">${kick}</div><h2>${esc(level.name)}</h2>
       <div class="sub">${esc(level.sub || '')}</div>
       ${level.brief ? `<div class="brief">${esc(tactile(level.brief))}</div>` : ''}
@@ -171,7 +171,7 @@ export class UI {
   // page de carnet qui ouvre un acte : elle se tourne avant le premier lieu
   interlude(level) {
     const a = ACTS[level.act], pg = a.page;
-    this.show('interlude', `<div class="panel"><div class="actcard"><i>${level.act === 6 ? 'Épilogue' : 'Acte ' + ROMAN[level.act]}</i><b>${esc(a.name)}</b></div>
+    this.show('interlude', `<div class="panel"><div class="actcard"><i>${ACTS[level.act].epilogue ? 'Épilogue' : 'Acte ' + ROMAN[level.act]}</i><b>${esc(a.name)}</b></div>
       <div class="note inter${pg.penche ? ' penche' : ''}"><b>${esc(pg.day)}</b>${esc(pg.text)}</div>
       <div class="row" style="margin-top:4vh"><button class="btn primary" data-act="page">Tourner la page</button><button class="btn" data-act="title">Retour</button></div></div>`, 'veil deep');
   }
@@ -200,7 +200,7 @@ export class UI {
         ${li('Trancher', 'Une veine coupée éteint tout ce qui est derrière. Vise les veines ennemies plutôt que leur masse.')}
         ${li('Dévorer', 'Au contact, la matière la plus dense l’emporte. Concentre-toi pour percer, étale-toi pour grandir.')}
         ${li('Repousser', 'Clic droit : la matière fuit le curseur et les courants s’effacent. Contre la lampe, le sel, l’antibiotique, et pour couper la route au phage.')}
-        ${li('Spécialiser', 'Le curseur sur un de tes nœuds, puis 1, 2, 3 ou 4 : Épine, Sporange, Ganglion, Œil. Un organe coûte la moitié de ce que rapporte son nœud.')}
+        ${li('Spécialiser', 'Le curseur sur un de tes nœuds, puis 1, 2, 3 ou 4 : Épine, Sporange, Ganglion, Œil. Un organe prend un peu plus de la moitié (55 %) de ce que rapporte son nœud.')}
         ${li('Assiéger', 'Un cœur tient tant que ses nœuds sont reliés : tranche le corps avant la tête. Cerné, il cesse de se régénérer.')}
         ${li('Se méfier', 'Le phage dévore de proche en proche ce qui est relié. L’amibe dissout ce qu’elle touche, mais éclate si on la gave d’un coup.')}
         ${li('Changer d’échelle', 'Au laboratoire, tout est plus loin. Ctrl + molette pour zoomer, la vue glisse aux bords. Le froid ralentit et conserve, le chaud accélère et affame. Le laborantin vise ta plus grosse masse.')}
@@ -214,7 +214,7 @@ export class UI {
   result(win, st, cards, save, level, hasNext) {
     const n3 = win && !level.free ? stars(level, st.time) : 0;
     const margin = level.free ? '' : win ? ['', 'Elle a mis du temps. Mais elle y est arrivée.', 'Elle apprend. Chaque boîte un peu plus vite.', 'Trop rapide. Ce n’est pas normal. Ce n’est pas normal du tout.'][n3]
-      : (st.why === 'fail' ? ((level.failText && level.failText.margin) || 'Bac stérile à l’ouverture. Enfin.') : st.why === 'host' ? 'Plus rien ne bouge le long de la plinthe. J’ai dû rêver.' : level.act === 4 ? 'Plus de fourmis ce matin. Aucune.' : level.act === 5 ? 'Javel, garrot, antibiotiques. Le point jaune a pâli. Je crois.' : level.act === 6 ? '(La page est restée blanche.)' : level.act === 2 ? 'Le bac est propre. J’y ai presque cru.' : level.act === 3 ? 'Plus de jaune sous l’évier. J’ai repassé la javel, par précaution.' : 'Boîte 7 inerte ce matin. Dommage. Je réensemence.');
+      : (st.why === 'fail' ? ((level.failText && level.failText.margin) || 'Bac stérile à l’ouverture. Enfin.') : level.act === 4 ? (st.why === 'host' ? 'Plus rien ne bouge le long de la plinthe. J’ai dû rêver.' : 'Plus de fourmis ce matin. Aucune.') : level.act === 5 ? 'Javel, garrot, antibiotiques. Le point jaune a pâli. Je crois.' : level.act === 6 ? '(La page est restée blanche.)' : level.act === 2 ? 'Le bac est propre. J’y ai presque cru.' : level.act === 3 ? 'Plus de jaune sous l’évier. J’ai repassé la javel, par précaution.' : 'Boîte 7 inerte ce matin. Dommage. Je réensemence.');
     const marginHtml = margin ? `<div class="note small"><b>En marge du carnet</b>${esc(margin)}</div>` : '';
     if (level.run) {
       const stats2 = `<div class="stats"><div class="stat"><b>${fmtTime(st.time)}</b><span>Durée</span></div><div class="stat"><b>${fmtMass(st.peak)}</b><span>Matière maximale</span></div><div class="stat"><b>${win ? st.depth : st.reached}</b><span>${win ? 'Boîte franchie' : 'Boîtes franchies'}</span></div></div>`;
@@ -250,7 +250,7 @@ export class UI {
     const fin = Object.keys(sc).sort((x, y) => sc[y] - sc[x])[0];
     const F = {
       absorbe: { page: '(Plus d’écriture. Une empreinte de main, jaune, au milieu de la page.)', titre: 'Croissance absolue',
-        texte: 'Tu as tout dévoré, et lui avec. Il ne reste personne pour regarder par ses yeux : seulement une faim qui marche.\nLe jour se lève sur une ville qui ne sait pas encore. Les rames partent à l’heure. Dans les wagons, tout le monde regarde dans la même direction.\nTu ne sais pas ce qu’est un pays. Tu sais seulement que c’est grand, que c’est tiède par endroits, et que rien n’y pousse encore.' },
+        texte: 'Tu as tout dévoré, et lui avec. Il ne reste personne pour regarder par ses yeux : seulement une faim qui marche.\nLe jour se lève sur une ville qui ne sait pas encore. Les rames partent à l’heure. Dans les wagons, tout le monde regarde dans la même direction.\nTu ne sais pas ce qu’est un pays. Tu sais seulement que c’est grand, que c’est tiède par endroits, et que rien n’y pousse encore.\nRien n’y pousse encore.' },
       complice: { page: 'Je me souviens de tout. Elle aussi. Nous avons décidé ensemble de ne plus rien écrire ici.', titre: 'Symbiose',
         texte: 'Tu t’es souvenue de chaque chemin, et tu t’es souvenue de lui. Il est encore là, quelque part entre tes veines, lucide, d’accord. Il te montre les rues ; tu lui épargnes la peur.\nLe jour se lève. Il tient la porte du métro à une inconnue, et lui sourit, et lui serre la main.\nVous ne savez pas ce qu’est un pays. Vous savez seulement que c’est grand, et que vous avez le temps.' },
       seule: { page: '(La page est propre. Entre deux feuillets, une veine sèche, coupée net, qui s’effrite sous le doigt.)', titre: 'Mue',
@@ -262,8 +262,7 @@ export class UI {
     const F = this.fin(save);
     this.show('ending', `<div class="panel"><div class="note penche"><b>Jour 25</b>${esc(F.page)}</div>
       <div class="kicker">Fin de la culture</div><h2>${esc(F.titre)}</h2>
-      <div class="brief" style="margin-top:3vh">${esc(F.texte)}
-Rien n’y pousse encore.</div>
+      <div class="brief" style="margin-top:3vh">${esc(F.texte)}</div>
       <div class="rapport">RAPPORT D’INTERVENTION · 25 novembre<br>Laboratoire vide, porte fermée à clé de l’extérieur. Un carnet sur le bureau, pages collées entre elles. Prélèvements négatifs. Un second carnet, plus ancien, initiales R. D., versé au dossier.<br>L’agent rédacteur signale une démangeaison au pouce. Sans suite.</div>
       ${this.genome(save.picks)}
       <div class="row" style="margin-top:3vh"><button class="btn primary" data-act="free">Culture sans fin</button><button class="btn" data-act="carnet">Le carnet</button><button class="btn" data-act="title">Retour au titre</button></div></div>`, 'veil deep');
@@ -349,7 +348,7 @@ Rien n’y pousse encore.</div>
     if (key === this.tipKey) return;
     this.tipKey = key;
     const rows = Object.entries(ORGANS).filter(([k]) => unlock.includes(k)).map(([k, o]) => `<div data-organ="${k}" class="${node.organ === k ? 'cur' : ''}"><kbd>${o.key}</kbd><b>${o.name}</b><span>${o.text}</span></div>`).join('');
-    this.tipEl.innerHTML = `<i>${node.organ ? (node.growing > 0 ? ORGANS[node.organ].name + ' en croissance…' : ORGANS[node.organ].name) : 'Nœud nourricier'}</i>${rows}${node.organ ? '<div data-organ="x"><kbd>X</kbd><b>Résorber</b><span>Le nœud redevient nourricier.</span></div>' : ''}<em>Un organe prend 55 % de ce que rapporte son nœud.</em>`;
+    this.tipEl.innerHTML = `<i>${node.organ ? (node.growing > 0 ? ORGANS[node.organ].name + ' en croissance…' : ORGANS[node.organ].name) : 'Nœud nourricier'}</i>${rows}${node.organ ? '<div data-organ="x"><kbd>X</kbd><b>Résorber</b><span>Le nœud redevient nourricier.</span></div>' : ''}<em>Un organe prend un peu plus de la moitié (55 %) de ce que rapporte son nœud.</em>`;
     this.tipEl.classList.add('on');
   }
 

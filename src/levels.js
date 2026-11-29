@@ -1,4 +1,4 @@
-// Boîtes de Petri : la campagne en trois actes, la culture libre et la boîte d'ambiance du titre.
+// Les lieux : la campagne en six actes et un épilogue, la culture libre et la boîte d'ambiance du titre.
 import { SIM_W as W, SIM_H as H } from './sim.js';
 
 function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
@@ -186,22 +186,22 @@ const labLabels = (rooms) => [
   ...rooms.map(k => ({ x: LAB.rooms[k].x + LAB.rooms[k].w / 2, y: LAB.rooms[k].y + LAB.rooms[k].h - 46, text: LAB.rooms[k].name })),
   { x: 440, y: 103, text: 'évier' },
   ...(rooms.includes('culture') ? [{ x: 1500, y: 210, text: '· boîte 7 ·' }, { x: 1900, y: 510, text: 'grand bac' }] : []),
-  ...(rooms.includes('bureau') ? [{ x: 2890, y: 935, text: 'le carnet' }, { x: 3320, y: 1110, text: 'porte' }, { x: 210, y: 740, text: 'aération' }, { x: 3340, y: 890, text: 'aération' }] : []),
+  ...(rooms.includes('bureau') ? [{ x: 2890, y: 935, text: 'un vieux carnet' }, { x: 3320, y: 1110, text: 'porte' }, { x: 210, y: 740, text: 'aération' }, { x: 3340, y: 890, text: 'aération' }] : []),
 ];
 
 export const ACTS = [
   { name: 'La boîte', sub: 'Jours 1 à 5' },
-  { name: 'L\'incubateur', sub: 'Jours 7 à 15',
+  { name: 'L\'incubateur', sub: 'Jours 6 à 15',
     page: { day: 'Jour 6', text: 'J’ai déménagé la 7 dans l’incubateur, à trente degrés, dans le noir. C’est là qu’on met ce qu’on veut voir grandir. Je me suis coupé le pouce en refermant la porte. Rien de grave. J’ai remis un gant par-dessus.' } },
-  { name: 'Dehors', sub: 'Nuit 16 et après',
+  { name: 'Dehors', sub: 'Nuits 16 et 17',
     page: { day: 'Nuit 16', text: 'Plus de courant. L’incubateur a fait un bruit de frigo qui s’arrête. J’ai cherché la lampe de poche à tâtons, j’ai ouvert des boîtes pour vérifier, je ne sais plus lesquelles. Tout au fond, derrière les autres, il y en a une que je n’ai jamais ouverte. L’étiquette n’est pas de mon écriture.' } },
-  { name: 'Le laboratoire', sub: 'Changement d’échelle',
-    page: { day: 'Nuit 17, vingt-deux heures', text: 'La vapeur a tourné quarante minutes. J’ai regardé par le hublot : le bac est blanc, propre, mort. J’ai signé la fiche de stérilisation. Puis j’ai vu le couvercle, entrouvert d’un doigt, et une trace humide qui allait vers l’évier.' } },
-  { name: 'L’hôte', sub: 'Dans le mur',
-    page: { day: 'Nuit 18', text: 'Chez moi. En partant j’ai pris dans le bureau un vieux carnet, le même modèle que celui-ci. Initiales R. D., il a onze ans. Il parle d’une boîte 0, d’une souche qui « apprend ». La dernière page dit seulement : elle est dans l’évier. Je n’ai jamais su pourquoi le poste était libre. Mon pouce me lance, là où je m’étais coupé. La fatigue.' } },
-  { name: 'Lui', sub: 'Sous la peau',
+  { name: 'Le laboratoire', sub: 'Nuit 17 et Jour 18',
+    page: { day: 'Nuit 17, vingt-trois heures', text: 'La vapeur a tourné quarante minutes. J’ai regardé par le hublot : le bac est blanc, propre, mort. J’ai signé la fiche de stérilisation. Puis j’ai vu le couvercle, entrouvert d’un doigt. Je l’ai refermé.' } },
+  { name: 'L’hôte', sub: 'Jours 19 à 21',
+    page: { day: 'Nuit 18', text: 'Chez moi. J’ai scellé la porte du laboratoire avec du ruban. Du ruban. En partant j’ai pris dans le bureau un vieux carnet, le même modèle que celui-ci. Initiales R. D., il a onze ans. Il parle d’une boîte 0, d’une souche qui « apprend ». La dernière page dit seulement : elle est dans l’évier. Je n’ai jamais su pourquoi le poste était libre. Mon pouce me lance, là où je m’étais coupé. La fatigue.' } },
+  { name: 'Lui', sub: 'Jours 22 et 23',
     page: { day: 'Jour 22, au réveil', text: 'Sous l’ongle du pouce, là où je m’étais coupé le jour 6 : un point jaune. Seize jours qu’il attendait là. Il ne part pas. Il ne fait pas mal.' } },
-  { name: 'La ville', sub: 'Nuit 24',
+  { name: 'La ville', sub: 'Nuit 24', epilogue: true,
     page: { day: 'Nuit 24', penche: true, text: 'Nous avons fermé le laboratoire à clé, par habitude. Mercier marche devant. Nous n’avons pas froid. Nous ne nous souvenons plus du nom des rues, mais nous savons où elles descendent.' } },
 ];
 
@@ -274,7 +274,7 @@ export const LEVELS = [
     unlock: ['attract', 'repel', 'surge'],
     hints: [
       { at: 2, text: 'Le faisceau tourne. Traverse derrière lui, jamais devant.' },
-      { at: 18, text: 'Espace : Sursaut. Vitesse et morsure décuplées, un court instant.' },
+      { at: 18, text: 'Espace : Sursaut. Plus vite, plus fort, un court instant.' },
     ],
     goalText: 'Tiens le nœud sous la lampe 60 secondes. Ou dévore Azur.',
     winText: 'Sous la lampe, quelque chose tient. La lumière n’a pas suffi.',
@@ -293,7 +293,7 @@ export const LEVELS = [
     id: 'carmin', tier: 2, asides: [{ when: g => g.nodes.some(n => n.owner === 0 && n.organ), text: 'Une excroissance sur le nœud. Je n’ai jamais vu ça.' }, { at: 90, text: 'La rouge s’épuise. Elle, non.' }], act: 1, tint: [1.3, 0.8, 1.0], name: 'Carmin', sub: 'Elle est rapide. Elle ne s\'arrête jamais.', par: 240,
     day: 'Jour 7', note: 'Elle tient sous la lampe. Elle contourne le faisceau comme si elle le voyait venir. Je lui oppose la rouge, la plus vorace que j\'aie.',
     events: { sugar: 55, sugarMax: 3 },
-    brief: 'Carmin lance de longs fouets fragiles et frappe tôt.\nNouveau : les organes. Pose le curseur sur un de tes nœuds et presse 1 : une Épine y pousse, un nuage corrosif qui tient le nœud sans toi. Un organe coûte la moitié de ce que rapporte son nœud.',
+    brief: 'Carmin lance de longs fouets fragiles et frappe tôt.\nNouveau : les organes. Pose le curseur sur un de tes nœuds et presse 1 : une Épine y pousse, un nuage corrosif qui tient le nœud sans toi. Un organe prend un peu plus de la moitié (55 %) de ce que rapporte son nœud.',
     unlock: ['attract', 'repel', 'surge', 'epine'],
     hints: [
       { at: 3, text: 'Carmin attaque vite mais sa matière est fragile. Ne te disperse pas.' },
@@ -315,7 +315,7 @@ export const LEVELS = [
   },
   {
     id: 'sel', tier: 3, asides: [{ at: 40, text: 'La verte tient depuis des années. On verra bien.' }], act: 1, tint: [0.85, 1.0, 1.2], name: 'Mer de sel', sub: 'Lichen ne bouge presque pas. Lichen ne meurt presque pas.', par: 280,
-    day: 'Jour 9', note: 'J\'ai parlé de la 7 à Mercier. Il a ri. Je monte un bain de sel et j\'y mets la vieille souche verte, celle qui ne meurt jamais.',
+    day: 'Jour 9', note: 'J\'ai parlé de la 7 à Mercier. Il a ri. Je monte un bain de sel et j\'y mets la vieille souche verte, celle qui ne meurt jamais. Elle était déjà là quand je suis arrivé.',
     brief: 'Le sel découpe la boîte en gués étroits. En face, Lichen : lent, épais, patient. Il était là avant toi, tient déjà deux nœuds et sait faire pousser une épine.\nE : la Toxine. Un nuage qui dissout tout ce qui n\'est pas toi.',
     unlock: ['attract', 'repel', 'surge', 'epine', 'toxin'],
     hints: [
@@ -555,7 +555,7 @@ export const LEVELS = [
   // ===================== ACTE IV : LE LABORATOIRE =====================
   {
     id: 'siphon', tier: 2, act: 3, world: 2, floor: true, tint: [0.9, 1.0, 1.1], name: 'Le siphon', sub: 'La boîte n’était qu’un point sur la paillasse.', par: 420,
-    day: 'Nuit 17', note: 'Rentré tard. J’ai rincé le bac à grande eau, au-dessus de l’évier. Je n’aurais pas dû.',
+    day: 'Nuit 17', note: 'Minuit passé. J’ai rincé le bac à grande eau, au-dessus de l’évier. Je n’aurais pas dû.',
     zones: labZones, labels: labLabels(['humide', 'froide', 'couloir']),
     brief: 'Tu remontes par le siphon. Le monde a changé de taille : la boîte, le bac, tout ce que tu as traversé tient dans un coin de paillasse.\nIci, les distances se comptent en pas d’homme. Ctrl + molette pour t’approcher ; la vue glisse quand la souris touche un bord.\nLe froid t’engourdit mais t’épargne la faim. Dans la chambre froide, une vieille moisissure tient les rayonnages.',
     unlock: ALL3, organsAI: true,
@@ -564,7 +564,7 @@ export const LEVELS = [
       { at: 3, text: 'Ctrl + molette : zoom. Tout est plus loin qu’avant : pense Ganglions et Bourgeons.' },
       { at: 40, text: 'Dans le froid, ta matière ralentit mais ne meurt presque plus de faim.' },
     ],
-    goalText: 'Prends la salle humide et le couloir, puis dévore la moisissure de la chambre froide.',
+    goalText: 'Dévore la moisissure de la chambre froide.',
     winText: 'La salle humide est à toi. Le carrelage est tiède sous la veine.',
     walls(ctx) { labPlan(ctx, ['culture', 'machines']); },
     hearts: [{ x: 330, y: 270, s: 0 }, { x: 640, y: 1080, s: 1 }],
@@ -576,7 +576,7 @@ export const LEVELS = [
   },
   {
     id: 'reserve', tier: 4, act: 3, world: 2, floor: true, tint: [1.0, 1.0, 1.0], name: 'La réserve', sub: 'Du glucose. Des kilos de glucose.', par: 400,
-    asides: [{ at: 30, text: 'Du jaune sous l’évier. Du jaune dans le couloir.' }, { when: g => g.man && g.man.spray > 0, text: 'Javel. Partout où ça brille.' }, { when: g => g.nodes.some(n => n.sterile > 0), text: 'Un flocon de propre. Puis un autre. Je peux le faire.' }, { when: g => g.goalT > 10, text: 'Elle mange le glucose. Elle mange tout le glucose.' }],
+    asides: [{ at: 55, text: 'Dans le couloir, la photo de l’ancienne équipe. Un nommé R. D., un pansement au pouce.' }, { at: 30, text: 'Du jaune sous l’évier. Du jaune dans le couloir.' }, { when: g => g.man && g.man.spray > 0, text: 'Javel. Partout où ça brille.' }, { when: g => g.nodes.some(n => n.sterile > 0), text: 'Un flocon de propre. Puis un autre. Je peux le faire.' }, { when: g => g.goalT > 10, text: 'Elle mange le glucose. Elle mange tout le glucose.' }],
     day: 'Jour 18', note: 'Le siphon est jaune. La paillasse aussi. J’ai pris le pulvérisateur de javel. Ce n’est qu’une moisissure. Ce n’est qu’une moisissure.',
     zones: labZones, labels: labLabels(['humide', 'froide', 'couloir', 'culture', 'machines', 'reserve', 'bureau']),
     man: { at: 22, door: [3330, 1020], speed: 62, spray: 2.8, cd: 1.6, cleanTime: 2.4, sterile: 11 },
@@ -603,7 +603,7 @@ export const LEVELS = [
       { x: 210, y: 700, vent: 1 }, { x: 3340, y: 850, vent: 1 }],
   },
   {
-    id: 'labo', tier: 4, act: 3, world: 2, floor: true, tint: [1.1, 0.95, 0.9], name: 'Croissance absolue', sub: 'Il n’y a plus de boîte. Il n’y a que toi, et ce qui n’est pas encore toi.', par: 600,
+    id: 'labo', tier: 4, act: 3, world: 2, floor: true, tint: [1.1, 0.95, 0.9], name: 'Les murs', sub: 'Il n’y a plus de boîte. Il n’y a que toi, et ce qui n’est pas encore toi.', par: 600,
     asides: [{ at: 20, text: 'Si quelqu’un lit ceci : n’ouvrez pas.' }, { when: g => g.species[0].count > 200000, text: 'Elle est dans les murs.' }, { when: g => g.species[0].count > 380000, text: 'Je ne peux pas. Je ne peux plus.' }],
     day: 'Jour 18, plus tard', note: 'J’ai appelé Mercier. Il ne rit plus. Elle est dans la réserve, elle mange le glucose. Je ferme tout et je vide les flacons. Si quelqu’un lit ceci : n’ouvrez pas.',
     zones: labZones, labels: labLabels(['humide', 'froide', 'couloir', 'culture', 'machines', 'reserve', 'bureau']),
@@ -641,7 +641,7 @@ export const LEVELS = [
   // ===================== ACTE V : L'HÔTE =====================
   {
     id: 'hote', tier: 4, act: 4, world: 2, floor: 'soil', host: true, cam: { x: 1010, y: 720, z: 1.7 }, tint: [1.12, 1.0, 0.88], name: 'Sous la plinthe', sub: 'Derrière la porte, un mur. Dans le mur, quelque chose marche.', par: 240,
-    day: 'Jour 19', note: 'Rentré chez moi. Pas dormi. J’ai scellé la porte du laboratoire avec du ruban. Du ruban. Il y avait des fourmis dans ce couloir, l’été dernier. On n’a jamais trouvé le nid.',
+    day: 'Jour 19', note: 'Pas dormi. Il y avait des fourmis dans ce couloir, l’été dernier. On n’a jamais trouvé le nid.',
     asides: [{ at: 30, text: 'Du ruban adhésif. Contre ça.' }, { when: g => g.hosts.bodies().length >= 2, text: 'Elles marchent en file. Elles ne marchent jamais en file comme ça.' }, { when: g => g.hosts.bodies().length >= 3, text: 'On n’a jamais trouvé le nid.' }],
     brief: 'Le mur est sec. La poussière de plâtre te brûle : en rampant, tu n’iras pas plus loin.\nMais des fourmis passent. Laisse-les entrer dans ta matière, puis appelle-la sur elles. Engluées, elles deviennent tiennes.\nAlors ton cœur ira où elles marchent.',
     unlock: HOSTK, shield: 0,
@@ -717,7 +717,7 @@ export const LEVELS = [
     ],
   },
   {
-    id: 'pouce', tier: 4, act: 5, floor: 'chair', live: true, tint: [1.08, 0.96, 0.96], name: 'Le pouce', sub: 'Une coupure qui ne s’est jamais refermée sur rien.', par: 300, organsAI: true,
+    id: 'pouce', tier: 4, act: 5, floor: 'chair', live: true, tint: [1.08, 0.96, 0.96], name: 'Le pouce', sub: 'Une coupure qui s’est refermée sur quelque chose.', par: 300, organsAI: true,
     palette: { 1: { name: 'blanc', deep: [0.10, 0.10, 0.15], mid: [0.86, 0.89, 0.97], hot: [1.00, 1.00, 1.00], css: '#dfe6f2' } }, names: { 1: 'Les globules' },
     labNames: { amoeba: 'Macrophage', amoebaDead: 'Macrophage éclaté', anti: 'Antiseptique' },
     day: 'Jour 22, midi', note: 'Il y a un fil, maintenant, sous la peau, qui va de l’ongle vers la paume. Je le regarde écrire.',
@@ -741,7 +741,7 @@ export const LEVELS = [
       { at: 38, text: 'Un macrophage. Il rampe vers ta matière et la dissout ; gavé d’un coup par un courant épais, il éclate.' },
       { at: 70, text: 'Le creux du coude est chaud : la fièvre. Tu y vas plus vite, tu y as plus faim. Les globules y ont leur cœur.' },
     ],
-    goalText: 'Remonte le bras et tiens l’épaule.',
+    goalText: 'Remonte le bras jusqu’à l’épaule, ou dévore le cœur des globules.',
     winTitle: 'La main est à toi',
     winText: 'Il regarde sa main. Elle s’ouvre et se ferme sans qu’il l’ait demandé.',
     goal(g) { const d = g.nodes.find(n => n.exit); return !!d && d.owner === 0 && d.connected; },
@@ -760,7 +760,7 @@ export const LEVELS = [
   {
     id: 'lui', tier: 4, act: 5, world: 2, floor: true, tint: [1.06, 0.98, 0.94], name: 'Lui', sub: 'Il est revenu pour tout brûler. Il repartira autrement.', par: 300,
     host: { layMine: 9, layMineMax: 10 },
-    day: 'Jour 23', penche: true, note: 'Mercier ne répond plus. J’y retourne avec le pulvérisateur et vingt litres de javel. Je brûle tout : les paillasses, le mur du couloir, tout. Si cette page s’arrête ici, c’est que',
+    day: 'Jour 23', penche: true, note: 'Mercier a fini par rappeler. Il vient avec un second pulvérisateur. J’ai remis le carnet de R. D. sur le bureau. J’y retourne avec vingt litres de javel. Je brûle tout : les paillasses, le mur du couloir, tout. Si cette page s’arrête ici, c’est que',
     asides: [{ at: 52, text: 'Cette fois je brûle tout.' }, { when: g => g.men[0] && g.men[0].inf > 0.25, text: 'Ça gratte. Sous la blouse.' }, { when: g => g.men[0] && g.men[0].inf > 0.6, text: 'Je n’ai plus très envie de' },
       { when: g => g.takenAt !== undefined, text: 'Dehors. Il faut aller dehors.' }, { when: g => g.men.length > 1 && g.men[1].host, text: 'Mercier vient avec nous.' }],
     brief: 'Il est revenu. Seul, avec son pulvérisateur, pour tout brûler. Tu tiens déjà sa main ; il te manque le reste.\nIl écrase ce qu’il foule et brûle ce qu’il vise. Mais chaque corps qui le touche laisse quelque chose sous sa blouse.\nPasse dans son dos. Reste contre lui. Et quand il sera à toi, marche jusqu’à la porte.',
@@ -796,16 +796,16 @@ export const LEVELS = [
   },
   // ===================== ÉPILOGUE : LA VILLE =====================
   {
-    id: 'rue', tier: 4, act: 6, world: 2, floor: 'road', tint: [0.92, 1.0, 1.14], name: 'La rue', sub: 'Il fait bon dehors. Il y a des gens.', par: 300,
+    id: 'rue', tier: 4, act: 6, world: 2, floor: 'road', tint: [0.92, 1.0, 1.14], name: 'La rue', sub: 'Il pleut. Il fait bon quand même.', par: 300,
     host: { noLure: true, spawn: { kind: 'person', every: 7, max: 9, routes: [[[40, 566], [3400, 566]], [[40, 874], [3400, 874]], [[830, 40], [830, 566], [1430, 874], [1430, 1400]], [[2130, 40], [2130, 566], [2830, 874], [2830, 1400]]] },
       waves: [{ bodies: 5, kind: 'agent', n: 2, x: 3300, y: 700, route: [[3300, 700], [2500, 720], [1700, 720]] }, { bodies: 9, kind: 'agent', n: 3, x: 2130, y: 80, route: [[2130, 80], [2130, 700], [1200, 720]] },
         { bodies: 13, kind: 'agent', n: 3, x: 80, y: 700, route: [[80, 700], [1200, 720], [2400, 720]] }, { bodies: 15, kind: 'agent', n: 2, x: 3300, y: 740, route: [[3300, 740], [2500, 720]] }] },
-    day: 'Nuit 24, plus tard', penche: true, note: 'Il fait bon dehors. Il y a des gens. Je ne me souviens plus pourquoi j’avais peur. Je voudrais leur serrer la main, à tous.',
+    day: 'Nuit 24, plus tard', penche: true, note: 'Il pleut. Il fait bon quand même. Il y a des gens. Je ne me souviens plus pourquoi j’avais peur. Je voudrais leur serrer la main, à tous.',
     asides: [{ at: 12, text: 'Bonsoir.' }, { when: g => g.hosts.bodies().length >= 4, text: 'Vous permettez ?' }, { when: g => g.hosts.bodies().length >= 14, text: 'Nous descendons à la prochaine.' }],
     brief: 'La rue, la nuit, sous la pluie. Des passants, qui s’écartent sans savoir pourquoi.\nLa lumière des réverbères brûle encore ta matière, pas ceux qui te portent. Marche. Rattrape-les. Une main serrée suffit.\nPuis descendez, tous ensemble, là où il fait noir et humide.',
     unlock: HOSTK, shield: 0,
     hints: [
-      { at: 3, text: 'Z Q S D : tu marches. Rattrape un passant et reste contre lui : une main serrée, et il te suit. Espace pour bondir.' },
+      { at: 3, text: 'Z Q S D : tu marches. Rattrape un passant et reste contre lui : une main serrée, et il te suit. Espace pour courir.' },
       { at: 26, text: 'Les réverbères brûlent ta matière. Tes corps les traversent, et ton cœur repousse de l’autre côté.' },
       { when: g => g.hosts.bodies().length >= 4, text: 'Plus vous êtes nombreux contre quelqu’un, plus vite il cède. F laisse un corps posté : il garde ta matière vivante derrière toi.' },
       { when: g => g.hosts.bodies().length >= 16, text: 'Vous êtes seize. Le métro est au bout de la rue, à droite : que ta matière en prenne la bouche.' },
@@ -829,6 +829,7 @@ export const LEVELS = [
     ],
   },
   {
+    ventWord: { open: 'Ligne ouverte', both: 'Les deux bouches de la ligne sont à toi : le tunnel les relie. Ce qui est nourri d’un côté l’est de l’autre.', one: 'Une bouche de métro. Tiens aussi l’autre bout de la ligne, et le tunnel les reliera.' },
     id: 'ville', tier: 4, act: 6, world: 2, floor: 'road', tint: [0.90, 1.0, 1.16], name: 'La ville', sub: 'C’est une boîte. Ce n’a jamais été qu’une boîte.', par: 380, organsAI: true, noRivalWin: true,
     palette: { 3: { name: 'égout', deep: [0.02, 0.10, 0.08], mid: [0.25, 0.80, 0.60], hot: [0.85, 1.00, 0.92], css: '#58c9a0' } }, names: { 3: 'L’Égout' },
     host: { passive: true, spawn: { kind: 'person', every: 6, max: 9, routes: [[[40, 720], [3400, 720]], [[300, 40], [300, 1400]], [[3100, 40], [3100, 1400]], [[40, 200], [3400, 200]], [[40, 1240], [3400, 1240]], [[860, 40], [860, 1400]], [[2540, 40], [2540, 1400]]] } },

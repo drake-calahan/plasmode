@@ -50,7 +50,7 @@ Les capacités et les organes se débloquent au fil des boîtes. Un nouveau gest
 
 ## Les organes
 
-Pose le curseur sur un de tes nœuds et presse une touche. Un organe prend un peu plus de la moitié de ce que rapporte son nœud.
+Pose le curseur sur un de tes nœuds et presse une touche. Un organe prend un peu plus de la moitié (55 %) de ce que rapporte son nœud.
 
 - **Épine (1)** : un nuage corrosif permanent autour du nœud, deux fois plus long à prendre. Arrête le phage.
 - **Sporange (2)** : bombarde de spores le nœud ennemi le plus proche ; la matière éclot derrière les lignes.
