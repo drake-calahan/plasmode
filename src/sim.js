@@ -375,7 +375,9 @@ export class Sim {
     this.trail = double(gl, this.TW, this.TH, gl.RGBA16F, gl.RGBA, HF, LIN, 2); // [piste, fx]
     this.nutr = double(gl, NUT_W, NUT_H, gl.RGBA16F, gl.RGBA, HF, LIN, 1);
     this.scent = target(gl, NUT_W, NUT_H, gl.RGBA16F, gl.RGBA, HF, LIN, 1);
-    this.dens = target(gl, LOW_W, LOW_H, gl.RGBA32F, gl.RGBA, F, NEAR, 1);
+    // la densité s'accumule par mélange additif : en 32 bits cela demande EXT_float_blend, absent de bien des téléphones ; sinon 16 bits suffisent
+    const blendF = !!gl.getExtension('EXT_float_blend');
+    this.dens = target(gl, LOW_W, LOW_H, blendF ? gl.RGBA32F : gl.RGBA16F, gl.RGBA, blendF ? F : HF, NEAR, 1);
     this.vision = double(gl, NUT_W, NUT_H, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, LIN, 1);
     this.flow = target(gl, FLOW_W * 2, FLOW_H * 2, gl.RGBA16F, gl.RGBA, HF, LIN, 1);   // atlas 2x2 : espèce s dans le quadrant (s&1, s>>1)
     this.wall = tex(gl, BASE_W, BASE_H, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, LIN);

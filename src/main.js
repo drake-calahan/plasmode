@@ -830,6 +830,42 @@ function render(rdt = 1 / 60) {
   }
 }
 
+// ---- diagnostic (?diag=1) : ce que la carte graphique sait faire, et ce que la simulation produit vraiment sur cet appareil ----
+async function diagnostic() {
+  const L = [], add = (k, v) => L.push(k + ' : ' + v), tryIt = (k, f) => { try { add(k, f()); } catch (e) { add(k, 'ERREUR ' + e.message); } };
+  add('version', '1.1.1'); add('navigateur', navigator.userAgent);
+  add('écran', `${innerWidth}x${innerHeight} css, densité ${devicePixelRatio}, toile ${canvas.width}x${canvas.height}, doigt ${TOUCH}, téléphone ${PHONE}, finesse ${save.opts.quality}`);
+  tryIt('carte', () => { const d = gl.getExtension('WEBGL_debug_renderer_info'); return d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); });
+  tryIt('extensions', () => ['EXT_color_buffer_float', 'EXT_color_buffer_half_float', 'EXT_float_blend', 'OES_texture_float_linear'].map(x => x + '=' + (gl.getExtension(x) ? 'oui' : 'NON')).join(', '));
+  tryIt('limites', () => `texture ${gl.getParameter(gl.MAX_TEXTURE_SIZE)}, uniformes fragment ${gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS)}, sommet ${gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS)}, cibles ${gl.getParameter(gl.MAX_DRAW_BUFFERS)}, textures sommet ${gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS)}, point ${gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE).join('-')}`);
+  tryIt('précision', () => { const f = (sh, pr) => { const x = gl.getShaderPrecisionFormat(sh, pr); return x.precision + '/' + x.rangeMax; }; return `fragment haute ${f(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT)}, moyenne ${f(gl.FRAGMENT_SHADER, gl.MEDIUM_FLOAT)}, sommet haute ${f(gl.VERTEX_SHADER, gl.HIGH_FLOAT)}`; });
+  begin(LEVELS[0], 0); introT = 9;
+  while (gl.getError() !== gl.NO_ERROR) { /* on vide les erreurs anciennes */ }
+  const t0 = performance.now(); let frames = 0; await new Promise(r => { const f = () => { frames++; if (performance.now() - t0 < 4000) requestAnimationFrame(f); else r(); }; requestAnimationFrame(f); });
+  add('cadence', Math.round(frames / 4) + ' images/s');
+  tryIt('erreur GL après 4 s', () => { const e = gl.getError(); return e === gl.NO_ERROR ? 'aucune' : '0x' + e.toString(16); });
+  add('agents', `${sim.AW}x${sim.AH} = ${sim.N}, piste ${sim.TW}x${sim.TH}`);
+  tryIt('agents lus', () => {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sim.agents.a.f);
+    gl.readBuffer(gl.COLOR_ATTACHMENT0); const A = new Float32Array(sim.AW * sim.AH * 4); gl.readPixels(0, 0, sim.AW, sim.AH, gl.RGBA, gl.FLOAT, A);
+    gl.readBuffer(gl.COLOR_ATTACHMENT1); const B = new Float32Array(sim.AW * sim.AH * 4); gl.readPixels(0, 0, sim.AW, sim.AH, gl.RGBA, gl.FLOAT, B);
+    gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    let alive = 0, nan = 0, inside = 0, sx = 0, sy = 0; const ex = [];
+    for (let i = 0; i < sim.N; i++) { const sp = B[i * 4]; if (sp > -0.5) { alive++; const x = A[i * 4], y = A[i * 4 + 1]; if (!(x === x) || !(y === y)) nan++; else { sx += x; sy += y; if (x >= 0 && y >= 0 && x <= SIM_W && y <= SIM_H) inside++; } if (ex.length < 4) ex.push([x, y, A[i * 4 + 2], A[i * 4 + 3], sp].map(v => +(+v).toFixed(1)).join(' ')); } }
+    return `vivants ${alive}, hors valeur ${nan}, dans la boîte ${inside}, centre ${alive ? Math.round(sx / alive) + ',' + Math.round(sy / alive) : '-'}, erreur 0x${gl.getError().toString(16)} | ${ex.join(' | ')}`;
+  });
+  tryIt('densité lue', () => { const D = sim.density; let a = 0, mx = 0, cells = 0; for (let k = 0; k < D.length; k += 4) { a += D[k]; if (D[k] > mx) mx = D[k]; if (D[k] > 0) cells++; } return `somme ${Math.round(a)}, cases ${cells}, maximum ${Math.round(mx)}, compte affiché ${Math.round(game.species[0].count)}, plafond ${Math.round(game.species[0].cap)}`; });
+  tryIt('piste lue', () => { gl.bindFramebuffer(gl.FRAMEBUFFER, sim.trail.a.f); gl.readBuffer(gl.COLOR_ATTACHMENT0); const w = Math.min(256, sim.TW), h = Math.min(256, sim.TH), T = new Float32Array(w * h * 4); const hx = Math.round(260 / SIM_W * sim.TW - w / 2), hy = Math.round(360 / SIM_H * sim.TH - h / 2); gl.readPixels(Math.max(0, hx), Math.max(0, hy), w, h, gl.RGBA, gl.FLOAT, T); gl.bindFramebuffer(gl.FRAMEBUFFER, null); let a = 0, mx = 0; for (let k = 0; k < T.length; k += 4) { a += T[k]; if (T[k] > mx) mx = T[k]; } return `autour du cœur : somme ${a.toFixed(1)}, maximum ${mx.toFixed(2)}, erreur 0x${gl.getError().toString(16)}`; });
+  add('erreurs de page', window.__errs.length ? window.__errs.join(' | ') : 'aucune');
+  mode = 'pause';
+  const el = document.createElement('div'); el.id = 'diag';
+  el.innerHTML = '<b>PLASMODE · diagnostic</b><pre></pre><button>Copier</button>'; el.querySelector('pre').textContent = L.join(String.fromCharCode(10));
+  el.querySelector('button').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(L.join(String.fromCharCode(10))).then(() => { el.querySelector('button').textContent = 'Copié'; }).catch(() => {}); };
+  document.body.appendChild(el);
+  return L;
+}
+if (q.has('diag')) setTimeout(() => diagnostic().catch(e => { document.body.insertAdjacentHTML('beforeend', '<div id="diag"><pre>diagnostic impossible : ' + e.message + '</pre></div>'); }), 1500);
+
 if (LOCAL) setInterval(() => { fetch('/__alive').catch(() => {}); }, 4000);
 // en ligne : le jeu s'installe et se joue hors connexion
 if (!LOCAL && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
