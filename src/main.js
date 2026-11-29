@@ -8,6 +8,7 @@ import { LEVELS, ACTS, randomLevel, demoLevel, RIVALS } from './levels.js';
 import { MUTATIONS, playerTraits, playerPalette, draft } from './mutations.js';
 import { AudioEngine } from './audio.js';
 import { UI, ORGANS, stars } from './ui.js';
+import { pickProfile, Governor } from './quality.js';
 
 window.__errs = [];
 addEventListener('error', e => window.__errs.push(String(e.message)));
@@ -15,7 +16,7 @@ addEventListener('unhandledrejection', e => window.__errs.push(String(e.reason))
 
 // ---- sauvegarde ----
 const SAVE_KEY = 'plasmode.save.v1';
-const defaults = () => ({ unlocked: 0, picks: {}, best: {}, done: {}, bestRun: 0, opts: { vol: 0.8, music: 0.8, diff: 1, quality: 2, bloom: 1, shake: 1, fps: 0 } });
+const defaults = () => ({ unlocked: 0, picks: {}, best: {}, done: {}, bestRun: 0, opts: { vol: 0.8, music: 0.8, diff: 1, quality: 2, bloom: 1, shake: 1, fps: 0, profile: 0 } });
 let save = defaults();
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) { save = { ...defaults(), ...s, opts: { ...defaults().opts, ...(s.opts || {}) } }; } } catch (e) { /* sauvegarde illisible : on repart de zéro */ }
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* stockage indisponible */ } };
@@ -29,16 +30,19 @@ const q = new URLSearchParams(location.search);
 const LOCAL = ['127.0.0.1', 'localhost'].includes(location.hostname) && !q.has('enligne');
 const TOUCH = q.has('touch') || (!q.has('souris') && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
 if (TOUCH) document.body.classList.add('touch');
-// première visite sur un appareil tactile : on part d'une finesse plus basse, le réglage reste libre ensuite
 const PHONE = TOUCH && Math.min(innerWidth, innerHeight) < 600;
-if (TOUCH && !localStorage.getItem(SAVE_KEY)) save.opts.quality = PHONE ? 0 : 1;
+// profil de qualité (src/quality.js) : Éblouissant sur ordinateur, Fluide au doigt, ou celui choisi dans les Réglages
+let PROF = pickProfile(save.opts.profile, TOUCH);
+// première visite en profil Fluide : on part d'une finesse plus basse, le réglage reste libre ensuite
+if (PROF.key === 'mobile' && !localStorage.getItem(SAVE_KEY)) save.opts.quality = PHONE ? 0 : 1;
 let gl, sim, ren, game;
 try {
   gl = createGL(canvas);
   // qualité : [agents en largeur, en hauteur, finesse de la piste]
-  const AG = (TOUCH ? [[512, 256, 0.5], [512, 512, 0.75], [1024, 512, 1]] : [[1024, 1024, 1], [2048, 1024, 1.5], [2048, 1024, 2]])[save.opts.quality] || [2048, 1024, 2];
+  const AG = PROF.agents[save.opts.quality] || PROF.agents[2];
   sim = new Sim(gl, Number(q.get('aw') || AG[0]), Number(q.get('ah') || AG[1]), Number(q.get('r') || AG[2]));
   ren = new Renderer(gl, canvas);
+  ren.setLite(PROF.lite); ren.bloomMips = PROF.bloomMips;
   game = new Game(sim);
 } catch (e) {
   document.body.innerHTML = `<div style="padding:60px;font:18px/1.6 Segoe UI;color:#eee;max-width:760px">PLASMODE ne peut pas démarrer : ${e.message}.<br>Le jeu a besoin de WebGL2 avec rendu en virgule flottante. Mets à jour le pilote graphique ou lance le jeu dans Chrome ou Edge.</div>`;
@@ -54,8 +58,8 @@ const dbg = document.createElement('div'); dbg.id = 'dbg'; document.body.appendC
 let forced = null, resK = 1;   // resK : finesse du dessin, abaissée en jeu si la cadence chute
 function fit() {
   // on plafonne le nombre de pixels dessinés : un téléphone à très haute densité n'a pas à tout calculer
-  let dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const maxPx = (TOUCH ? 1.7e6 : 5.6e6) * resK * resK; if (innerWidth * innerHeight * dpr * dpr > maxPx) dpr = Math.sqrt(maxPx / (innerWidth * innerHeight));
+  let dpr = Math.min(window.devicePixelRatio || 1, PROF.dprCap);
+  const maxPx = PROF.maxPx * resK * resK; if (innerWidth * innerHeight * dpr * dpr > maxPx) dpr = Math.sqrt(maxPx / (innerWidth * innerHeight));
   const w = forced ? forced[0] : Math.round(innerWidth * dpr), h = forced ? forced[1] : Math.round(innerHeight * dpr);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   ren.resize();
@@ -437,7 +441,7 @@ function toTitle() {
 }
 // le premier lieu d'un acte s'ouvre sur une page du carnet, qu'on tourne avant la consigne
 function openBrief(i) {
-  if (needReload) { location.reload(); return; }   // un réglage de finesse attend : il s'applique entre deux lieux
+  if (needReload) { try { sessionStorage.setItem('plasmode.goto', String(i)); } catch (e) { /* tant pis : on reviendra au titre */ } location.reload(); return; }   // un réglage de finesse attend : il s'applique entre deux lieux, puis on rouvre ce lieu
   const lv = LEVELS[i]; pending = { lv, idx: i }; mode = 'brief';
   const opens = lv.act !== undefined && LEVELS.findIndex(l => l.act === lv.act) === i && ACTS[lv.act].page;
   if (opens) ui.interlude(lv); else ui.brief(lv, i);
@@ -469,7 +473,7 @@ function act(a, arg) {
     case 'backpause': ui.pause(level); break;
     case 'carnet': ui.carnet(save); break;
     case 'help': optFrom = mode === 'pause' ? 'backpause' : 'title'; ui.help(optFrom); break;
-    case 'opt': { const [k, v] = arg.split('='); save.opts[k] = Number(v); persist(); applyOpts(); if (!['vol', 'music'].includes(k)) ui.options(save.opts, optFrom); break; }
+    case 'opt': { const [k, v] = arg.split('='); save.opts[k] = Number(v); persist(); applyOpts(); if (k === 'profile' || k === 'quality') applyProfile(); if (!['vol', 'music'].includes(k)) ui.options(save.opts, optFrom); break; }
     case 'mutate': {
       audio.play('mutate');
       if (level.run && save.run) { save.run.picks[arg] = (save.run.picks[arg] || 0) + 1; persist(); ui.result(true, lastStats, null, save, level, false); break; }
@@ -603,14 +607,20 @@ function update() {
   }
 }
 
-let slowN = 0, slowSum = 0, lowered = false, gestureEnd = -9;
-function watchPace(rdt) {
-  if (mode !== 'play' || rdt > 0.09) return;
-  slowN++; slowSum += rdt;
-  if (slowN < 150) return;
-  const avg = slowSum / slowN; slowN = 0; slowSum = 0;
-  if (avg > 1 / 44 && resK > 0.56) { resK = Math.max(0.55, resK * 0.82); fit(); }
-  else if (avg > 1 / 34 && resK <= 0.56 && save.opts.quality > 0 && !lowered) { lowered = true; save.opts.quality--; persist(); needReload = true; ui.hint('La machine peine : la finesse de la matière baissera d’un cran au prochain lieu.', 6000); }
+let gestureEnd = -9;
+// régulateur de cadence : résolution, puis halo (profil Fluide), puis finesse de la matière au prochain lieu
+const gov = new Governor(PROF, {
+  res: k => { resK = k; fit(); },
+  fx: f => { ren.bloomMips = f >= 2 ? PROF.bloomMips : f === 1 ? Math.min(3, PROF.bloomMips) : 0; },
+  finesse: () => { if (save.opts.quality <= 0) return; save.opts.quality--; persist(); needReload = true; ui.hint('La machine peine : la finesse de la matière baissera d’un cran au prochain lieu.', 6000); },
+});
+function watchPace(rdt) { if (mode === 'play') gov.sample(rdt); }
+// changement de profil ou de finesse dans les Réglages : le dessin suit tout de suite, la simulation au prochain lieu
+function applyProfile() {
+  const np = pickProfile(save.opts.profile, TOUCH);
+  if (np !== PROF) { PROF = np; gov.setProfile(np); resK = 1; ren.setLite(np.lite); ren.bloomMips = np.bloomMips; fit(); }
+  const AG = PROF.agents[save.opts.quality] || PROF.agents[2];
+  needReload = !q.has('aw') && !q.has('r') && (AG[0] !== sim.AW || AG[1] !== sim.AH || AG[2] !== sim.R0);
 }
 let needReload = false;
 function frame(now) {
@@ -622,7 +632,7 @@ function frame(now) {
     slow = Math.max(0, slow - rdt);
     acc += rdt * (mode === 'ending' ? 0.55 : slow > 0 ? 0.3 : 1);
     let steps = 0;
-    while (acc >= 1 / 60 && steps < 3) { update(); acc -= 1 / 60; steps++; }
+    while (acc >= 1 / 60 && steps < PROF.maxSteps) { update(); acc -= 1 / 60; steps++; }
     if (acc > 0.1) acc = 0;
   }
   if (mode === 'ending') { endTimer -= rdt; if (endTimer <= 0) finish(); }
@@ -799,6 +809,7 @@ function render(rdt = 1 / 60) {
   for (const bd of game.buds) ren.sprite(bd.x, bd.y, 30, 0, 1.0, 0.85, 0.4, bd.life / bd.max, bd.x, 1, 0, 1);
   for (const l of game.lights) if (l.power > 0.05) ren.sprite(l.x, l.y, 46, 4, 1.0, 0.86, 0.55, 0, 0, 0);
   for (const x of game.toxins) { const tc = x.tint || (x.s === 0 ? [0.9, 1.0, 0.25] : x.s > 3 ? [1.0, 0.25, 0.3] : game.pal(x.s).mid); ren.sprite(x.x, x.y, x.r * 1.25, 5, tc[0], tc[1], tc[2], Math.min(1, x.life / 0.8), x.x * 0.01); }
+  if (waves.length > PROF.waves) waves.splice(0, waves.length - PROF.waves);   // profil Fluide : moins d'ondes à la fois, les plus anciennes partent
   for (let i = waves.length - 1; i >= 0; i--) {
     const w = waves[i]; w.age += rdt;
     if (w.age < 0) continue;
@@ -826,7 +837,7 @@ function render(rdt = 1 / 60) {
     if (mode === 'play' || mode === 'ending') ui.hudUpdate(game, input);
     const rv = [1, 2, 3].map(s => game.species[s].active && game.species[s].alive ? game.species[s].count / 250000 : 0);
     audio.update({ mass: demo ? 0.35 : me.count / 250000, combat: demo ? 0 : game.combat, danger: demo ? 0 : Math.max(game.danger, game.men.length ? 0.35 + 0.25 * game.men.filter(m => m.spray > 0).length : 0), phage: demo ? 0 : (game.species.find(x => x.phage) || { count: 0 }).count / 20000, dark: !demo && !!level.dark, lab: !demo && (level.world || 1) > 1 && level.floor === true, rain: !demo && level.floor === 'road', soil: !demo && level.floor === 'soil', will: mode === 'play' ? input.mode : 0, draw: mode === 'play' ? penSpeed : 0, rivals: demo ? [0.2, 0.2, 0.2] : rv, menu: demo });
-    if (save.opts.fps) dbg.textContent = `${fps.toFixed(0)} i/s  ` + game.species.filter(s => s.active).map(s => `${game.pal(s.s).name} ${Math.round(s.count / 1000)}k/${Math.round(s.cap / 1000)}k`).join('  ');
+    if (save.opts.fps) dbg.textContent = `${fps.toFixed(0)} i/s  ${PROF.name} ${Math.round(resK * 100)}%  ` + game.species.filter(s => s.active).map(s => `${game.pal(s.s).name} ${Math.round(s.count / 1000)}k/${Math.round(s.cap / 1000)}k`).join('  ');
   }
 }
 
@@ -834,7 +845,7 @@ function render(rdt = 1 / 60) {
 async function diagnostic() {
   const L = [], add = (k, v) => L.push(k + ' : ' + v), tryIt = (k, f) => { try { add(k, f()); } catch (e) { add(k, 'ERREUR ' + e.message); } };
   add('version', '1.1.1'); add('navigateur', navigator.userAgent);
-  add('écran', `${innerWidth}x${innerHeight} css, densité ${devicePixelRatio}, toile ${canvas.width}x${canvas.height}, doigt ${TOUCH}, téléphone ${PHONE}, finesse ${save.opts.quality}`);
+  add('écran', `${innerWidth}x${innerHeight} css, densité ${devicePixelRatio}, toile ${canvas.width}x${canvas.height}, doigt ${TOUCH}, téléphone ${PHONE}, finesse ${save.opts.quality}, profil ${PROF.name}, résolution ${Math.round(resK * 100)} %, halo ${ren.bloomMips}`);
   tryIt('carte', () => { const d = gl.getExtension('WEBGL_debug_renderer_info'); return d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); });
   tryIt('extensions', () => ['EXT_color_buffer_float', 'EXT_color_buffer_half_float', 'EXT_float_blend', 'OES_texture_float_linear'].map(x => x + '=' + (gl.getExtension(x) ? 'oui' : 'NON')).join(', '));
   tryIt('limites', () => `texture ${gl.getParameter(gl.MAX_TEXTURE_SIZE)}, uniformes fragment ${gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS)}, sommet ${gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS)}, cibles ${gl.getParameter(gl.MAX_DRAW_BUFFERS)}, textures sommet ${gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS)}, point ${gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE).join('-')}`);
@@ -871,6 +882,7 @@ if (LOCAL) setInterval(() => { fetch('/__alive').catch(() => {}); }, 4000);
 if (!LOCAL && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 applyOpts();
 toTitle();
+{ let g = null; try { g = sessionStorage.getItem('plasmode.goto'); sessionStorage.removeItem('plasmode.goto'); } catch (e) { /* stockage indisponible */ } if (g !== null && LEVELS[+g] && +g <= save.unlocked) openBrief(+g); }
 try { audio.start(); } catch (e) { /* le son démarrera au premier clic */ }
 requestAnimationFrame(frame);
 
@@ -900,5 +912,5 @@ window.__g = {
   act,
   async advance(sec) { const n = Math.round(sec * 60); for (let i = 0; i < n; i++) { update(); if (mode === 'ending') { endTimer -= 1 / 60; if (endTimer <= 0) finish(); } if (i % 4 === 3) { gl.flush(); await new Promise(r => setTimeout(r, 0)); } } time += sec; },
   async shot(name, qual = 0.9) { ren.fade = 1; render(); const b = await new Promise(r => canvas.toBlob(r, 'image/jpeg', qual)); await fetch('/__shot/' + name, { method: 'POST', body: b }); return name; },
-  info() { return { fps: Math.round(fps), mode, t: +game.time.toFixed(1), state: game.state, sp: game.species.filter(s => s.active).map(s => ({ s: s.s, n: Math.round(s.count), cap: Math.round(s.cap), nodes: s.nodeCount, alive: s.alive })) }; },
+  info() { return { fps: Math.round(fps), prof: PROF.key, resK: +resK.toFixed(2), fx: gov.fx, mode, t: +game.time.toFixed(1), state: game.state, sp: game.species.filter(s => s.active).map(s => ({ s: s.s, n: Math.round(s.count), cap: Math.round(s.cap), nodes: s.nodeCount, alive: s.alive })) }; },
 };

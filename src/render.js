@@ -6,7 +6,12 @@ const COMMON = `
 float hash21(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
 float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
   return mix(mix(hash21(i),hash21(i+vec2(1,0)),f.x), mix(hash21(i+vec2(0,1)),hash21(i+vec2(1,1)),f.x), f.y); }
-float fbm(vec2 p){ float a=0.5, s=0.0; for(int i=0;i<5;i++){ s+=a*vnoise(p); p=p*2.03+vec2(17.1,9.2); a*=0.5; } return s; }
+#ifdef LITE
+#define FBM_OCT 3
+#else
+#define FBM_OCT 5
+#endif
+float fbm(vec2 p){ float a=0.5, s=0.0; for(int i=0;i<FBM_OCT;i++){ s+=a*vnoise(p); p=p*2.03+vec2(17.1,9.2); a*=0.5; } return s; }
 float sdSeg(vec2 p, vec2 a, vec2 b){ vec2 pa=p-a, ba=b-a; return length(pa - ba*clamp(dot(pa,ba)/dot(ba,ba), 0.0, 1.0)); }
 `;
 
@@ -102,10 +107,12 @@ void main(){
   vec4 zn = texture(uZone, clamp(uv, 0.0, 1.0));
   if(zn.r > 0.02){ float fr = fbm(w*0.03); col = mix(col, vec3(0.045,0.085,0.13)*(0.6+0.8*fr), zn.r*0.75); col += vec3(0.5,0.75,1.0)*pow(vnoise(w*0.6 + uTime*0.2), 12.0)*zn.r*0.5; }
   if(zn.g > 0.02){ float hz = fbm(vec2(w.x*0.02, w.y*0.02 - uTime*0.25)); col += vec3(0.10,0.035,0.005)*zn.g*(0.4+0.9*hz); }
+#ifndef LITE
   vec2 dg = w*0.07 + vec2(uTime*0.06, uTime*0.025);
   vec2 dj = vec2(hash21(floor(dg)+2.0), hash21(floor(dg)+5.0))*0.6+0.2;
   float mote = step(0.93, hash21(floor(dg))) * smoothstep(0.16, 0.0, length(fract(dg)-dj));
   col += vec3(0.10,0.17,0.18)*mote*(0.5+0.5*sin(uTime*1.3+hash21(floor(dg)+1.0)*30.0));
+#endif
   vec2 cuv = uv-0.5;
   col *= 1.0 - (uFloor > 0.5 ? 0.25 : 0.75)*smoothstep(0.25, 0.72, length(cuv*vec2(1.0,0.82)));
 
@@ -185,12 +192,14 @@ void main(){
   }
   cover = clamp(cover, 0.0, 1.0);
   // l'organisme et les parois sont posés sur le sol : ils y portent une ombre douce, vers le bas à droite
+#ifndef LITE
   {
     vec4 s1 = texture(uTrail, uv - vec2(4.0, 6.0)*px), s2 = texture(uTrail, uv - vec2(9.0, 13.0)*px);
     float sh1 = 1.0 - exp(-(s1.r+s1.g+s1.b+s1.a)*0.9), sh2 = 1.0 - exp(-(s2.r+s2.g+s2.b+s2.a)*0.9);
     float wsh = smoothstep(0.42, 0.58, texture(uWall, uv - vec2(7.0, 10.0)*px).r);
     col *= 1.0 - 0.34*sh1 - 0.22*sh2 - 0.30*wsh*(uFloor > 0.5 ? 1.0 : 0.6);
   }
+#endif
   col = col*(1.0-cover*0.92) + body*(0.5 + 0.7*diff);
   col += vec3(1.0,0.97,0.9) * spec * cover * 0.35;
 
@@ -672,15 +681,21 @@ ${COMMON}
 vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); }
 void main(){
   vec2 c = vUv-0.5;
+#ifdef LITE
+  vec3 s = texture(uScene, vUv).rgb, b = texture(uBloom, vUv).rgb;
+#else
   vec2 off = c*dot(c,c)*uAberr;
   vec3 s = vec3(texture(uScene, vUv+off).r, texture(uScene, vUv).g, texture(uScene, vUv-off).b);
   vec3 b = vec3(texture(uBloom, vUv+off*2.0).r, texture(uBloom, vUv).g, texture(uBloom, vUv-off*2.0).b);
+#endif
   vec3 col = s + b*uBloomK;
   col *= 1.0 - 0.35*smoothstep(0.35, 0.95, length(c*vec2(1.0, 1.25)));
   col = aces(col*1.15);
   col = pow(col, vec3(1.0/2.2));
+#ifndef LITE
   float g = hash21(gl_FragCoord.xy + fract(uTime)*731.0) - 0.5;
   col += g*0.018;
+#endif
   col *= uFade;
   o = vec4(col, 1.0);
 }`;
@@ -690,11 +705,12 @@ const MAX_SPRITES = 256;
 export class Renderer {
   constructor(gl, canvas) {
     this.gl = gl; this.canvas = canvas;
-    this.pCompose = program(gl, FULL_VS, COMPOSE_FS, 'compose');
+    this.pCompose = this.pComposeFull = program(gl, FULL_VS, COMPOSE_FS, 'compose');
     this.pSprite = program(gl, SPRITE_VS, SPRITE_FS, 'sprite');
     this.pDown = program(gl, FULL_VS, DOWN_FS, 'down');
     this.pUp = program(gl, FULL_VS, UP_FS, 'up');
-    this.pFinal = program(gl, FULL_VS, FINAL_FS, 'final');
+    this.pFinal = this.pFinalFull = program(gl, FULL_VS, FINAL_FS, 'final');
+    this.lite = false; this.bloomMips = 6;   // profil de qualité : shaders allégés, nombre de niveaux du halo (0 : pas de halo)
     this.pLapse = program(gl, FULL_VS, LAPSE_FS, 'lapse');
     this.pDark = program(gl, FULL_VS, DARK_FS, 'dark');
     this.dark = false;
@@ -727,6 +743,18 @@ export class Renderer {
     this.floor = 0;
     this.man = new Float32Array(8); this.manWalk = [0, 0];
     this.deep = new Float32Array(12); this.mid = new Float32Array(12); this.hot = new Float32Array(12);
+  }
+
+  // shaders allégés (profil Fluide) : compilés à la première demande seulement
+  setLite(on) {
+    on = !!on; if (on === this.lite) return; this.lite = on;
+    if (on && !this.pComposeLite) {
+      const L = src => src.replace('#version 300 es\n', '#version 300 es\n#define LITE 1\n');
+      this.pComposeLite = program(this.gl, FULL_VS, L(COMPOSE_FS), 'compose-lite');
+      this.pFinalLite = program(this.gl, FULL_VS, L(FINAL_FS), 'final-lite');
+    }
+    this.pCompose = on ? this.pComposeLite : this.pComposeFull;
+    this.pFinal = on ? this.pFinalLite : this.pFinalFull;
   }
 
   resize() {
@@ -871,11 +899,12 @@ export class Renderer {
       gl.disable(gl.BLEND);
     }
 
-    // bloom
+    // bloom (sur bloomMips niveaux seulement ; aucun si le profil l'a éteint)
+    const nm = Math.max(0, Math.min(this.mips.length, this.bloomMips | 0));
     pr = this.pDown;
     gl.useProgram(pr.p);
     let src = this.scene;
-    for (let i = 0; i < this.mips.length; i++) {
+    for (let i = 0; i < nm; i++) {
       const m = this.mips[i];
       gl.bindFramebuffer(gl.FRAMEBUFFER, m.f);
       gl.viewport(0, 0, m.w, m.h);
@@ -888,7 +917,7 @@ export class Renderer {
     pr = this.pUp;
     gl.useProgram(pr.p);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
-    for (let i = this.mips.length - 1; i > 0; i--) {
+    for (let i = nm - 1; i > 0; i--) {
       const m = this.mips[i], d = this.mips[i - 1];
       gl.bindFramebuffer(gl.FRAMEBUFFER, d.f);
       gl.viewport(0, 0, d.w, d.h);
@@ -907,7 +936,7 @@ export class Renderer {
     bindTex(gl, 1, this.mips[0].t, pr.u.uBloom);
     gl.uniform2f(pr.u.uRes, this.w, this.h);
     gl.uniform1f(pr.u.uTime, time);
-    gl.uniform1f(pr.u.uBloomK, this.bloomK);
+    gl.uniform1f(pr.u.uBloomK, nm ? this.bloomK : 0);
     gl.uniform1f(pr.u.uFade, this.fade);
     gl.uniform1f(pr.u.uAberr, this.aberr);
     gl.drawArrays(gl.TRIANGLES, 0, 3);

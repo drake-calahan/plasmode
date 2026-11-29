@@ -56,6 +56,9 @@ Pour l'essai mobile, sers d'abord le site construit : `python -m http.server 479
 ## Portage : ce que le jeu demande à la machine
 
 - WebGL 2 avec l'extension `EXT_color_buffer_float` (rendu en virgule flottante). Sans elle, le jeu affiche un message clair au lieu de démarrer.
-- Trois niveaux de finesse sur ordinateur (1, 2 ou 2 millions d'agents avec une piste de plus en plus fine), trois plus légers au doigt (260 000, 520 000, 1 million). À l'écran-titre, si la cadence est mauvaise, le jeu descend d'un cran et se relance.
-- Le nombre de pixels dessinés est plafonné (5,6 millions sur ordinateur, 1,7 million au doigt) pour les écrans à très haute densité.
+- Deux profils de qualité (`src/quality.js`), choisis selon l'appareil ou dans les Réglages (« Profil graphique ») :
+  - **Éblouissant** (ordinateur) : 1, 2 ou 2 millions d'agents selon la finesse, jusqu'à 5,6 millions de pixels, densité d'écran jusqu'à 2, halo sur 6 niveaux, shaders complets (relief, ombres portées, poussières, grain, aberration chromatique), 3 pas de simulation rattrapés par image.
+  - **Fluide** (téléphone) : 130 000, 260 000 ou 520 000 agents, au plus 0,95 million de pixels et une densité de 1,5, halo sur 4 niveaux, shaders allégés (bruit à 3 octaves, sans ombres portées, poussières, grain ni aberration), 14 ondes de choc à la fois, 2 pas de simulation par image (sous 30 images/s le temps ralentit au lieu de s'effondrer).
+- Un régulateur suit la cadence en jeu, par fenêtres de 120 images : trop lent, la résolution baisse par crans de 18 % (plancher 60 % en Éblouissant, 50 % en Fluide), puis en Fluide le halo se réduit puis s'éteint, puis la finesse baisse d'un cran au lieu suivant (le jeu se recharge et rouvre ce lieu). Avec de la marge, il remonte d'un cran et revient en arrière si c'est de trop. Si deux baisses de résolution n'ont rien fait gagner, il rend la résolution et n'y touche plus. Le compteur d'images (Réglages) affiche le profil et la résolution en cours ; `?diag=1` aussi.
+- À l'écran-titre, si la cadence est mauvaise, le jeu descend d'un cran de finesse et se relance.
 - `?touch=1` force les commandes au doigt, `?souris=1` les interdit, `?mute=1` coupe le son, `?enligne=1` fait comme si le jeu était servi en ligne (pour essayer le service worker en local).
