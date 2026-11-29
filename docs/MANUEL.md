@@ -15,6 +15,20 @@ Il faut un navigateur récent et une carte graphique qui gère WebGL 2 (tout PC 
 
 Pour quitter sur PC : bouton « Quitter » du menu, ou Alt+F4. Le petit serveur local s'arrête seul.
 
+<!-- actes:debut -->
+## 1 bis. Les actes et leurs lieux
+
+| Acte | Quand | Lieux |
+|---|---|---|
+| I · La boîte | Jours 1 à 5 | Éveil, Le détour, Premier contact, La lampe |
+| II · L’incubateur | Jours 6 à 15 | Carmin, Mer de sel, La fièvre, Trois cœurs, Le dédale, L’étau |
+| III · Dehors | Nuits 16 et 17 | Le noir, Le Léviathan, Le grand bac, Le couvercle |
+| IV · Le laboratoire | Nuit 17 et Jour 18 | Le siphon, La réserve, Les murs |
+| V · L’hôte | Jours 19 à 21 | Sous la plinthe, La fourmilière |
+| VI · Lui | Jours 22 et 23 | Le pouce, Lui |
+| Épilogue · La ville | Nuit 24 | La rue, La ville |
+<!-- actes:fin -->
+
 ## 2. Le principe
 
 - Ton organisme est un réseau de veines fait d'agents simulés sur la carte graphique.
@@ -77,11 +91,11 @@ Un organe se pose sur un de tes nœuds et prend un peu plus de la moitié de ce 
 
 ## 7. Les fins
 
-Le jeu retient ce que ta souche a le plus fait pendant la campagne : dévorer ses rivales, mémoriser des courants avec ses Ganglions, ou trancher dans sa propre matière. La dernière page du carnet en dépend. Il y a trois fins : « Croissance absolue » si tu as surtout dévoré, « Symbiose » si tu as surtout mémorisé, « Mue » si tu as surtout tranché.
+Le jeu retient ce que ta souche a le plus fait à sa première victoire sur chaque lieu : dévorer ses rivales, mémoriser des courants avec ses Ganglions, ou trancher dans sa propre matière. La dernière page du carnet en dépend. Il y a trois fins : « Croissance absolue » si tu as surtout dévoré, « Symbiose » si tu as surtout mémorisé, « Mue » si tu as surtout tranché.
 
 ## 8. Réglages
 
-Dans le menu « Réglages » : volume, musique, férocité des rivales, finesse de la matière, halo, tremblement, compteur d'images. Si la cadence chute pendant un lieu, le jeu réduit d'abord la résolution du dessin, puis baisse la finesse d'un cran au lieu suivant. Sur téléphone, la finesse part plus bas ; tu peux la remonter.
+Dans le menu « Réglages » : Volume général, Musique, Rivales (douces, normales, féroces), Profil graphique (Auto, Fluide, Éblouissant), Finesse de la matière, Halo lumineux, Secousses d'écran, Images par seconde. Si la cadence chute pendant un lieu, le jeu réduit d'abord la résolution du dessin, puis baisse la finesse d'un cran au lieu suivant. Sur téléphone, la finesse part plus bas ; tu peux la remonter.
 
 Après chaque défaite sur un même lieu, le jeu s'adoucit un peu (jusqu'à quatre fois).
 

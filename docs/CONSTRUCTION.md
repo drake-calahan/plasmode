@@ -7,7 +7,8 @@ Le jeu n'a aucune dépendance : pas de `npm install`, pas de moteur, pas d'étap
 | Commande | Ce qu'elle fait |
 |---|---|
 | `npm start` | Sert le dossier sur http://127.0.0.1:47821 (c'est ce que fait `Jouer.bat`). |
-| `npm run verifier` | Vérifie la syntaxe de tous les modules et refuse tout import d'une adresse extérieure. |
+| `npm run verifier` | Vérifie la syntaxe de tous les modules, refuse tout import d'une adresse extérieure, et contrôle que le manuel, le LISEZMOI et le README annoncent le même nombre d'actes et de lieux que le jeu. |
+| `node tools/docs.mjs --ecrire` | Réécrit dans le manuel le tableau des actes et des lieux à partir de `src/levels.js`. À lancer après tout ajout ou renommage de lieu. |
 | `npm run construire` | Vérifie, refait les icônes, écrit `dist/web` et `dist/plasmode-<version>`. |
 | `npm run paquet` | Fait en plus `dist/plasmode-<version>.zip`. |
 

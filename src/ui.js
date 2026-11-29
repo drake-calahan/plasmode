@@ -203,7 +203,7 @@ export class UI {
         ${li('Spécialiser', 'Le curseur sur un de tes nœuds, puis 1, 2, 3 ou 4 : Épine, Sporange, Ganglion, Œil. Un organe prend un peu plus de la moitié (55 %) de ce que rapporte son nœud.')}
         ${li('Assiéger', 'Un cœur tient tant que ses nœuds sont reliés : tranche le corps avant la tête. Cerné, il cesse de se régénérer.')}
         ${li('Se méfier', 'Le phage dévore de proche en proche ce qui est relié. L’amibe dissout ce qu’elle touche, mais éclate si on la gave d’un coup.')}
-        ${li('Changer d’échelle', 'Au laboratoire, tout est plus loin. Ctrl + molette pour zoomer, la vue glisse aux bords. Le froid ralentit et conserve, le chaud accélère et affame. Le laborantin vise ta plus grosse masse.')}
+        ${li('Changer d’échelle', 'Au laboratoire, tout est plus loin. Ctrl + molette pour zoomer, la vue glisse aux bords. Le froid ralentit et conserve, le chaud accélère et affame. Le laborantin va vers tes nœuds les plus riches et ta matière la plus épaisse.')}
         ${li('Habiter', 'Dans les galeries, engloutis une fourmi : elle devient ton hôte, et ton cœur marche avec elle. Z Q S D ou les flèches pour marcher, Tab pour changer de corps, F pour laisser un corps posté (il garde le réseau vivant autour de lui), G pour rappeler la meute, R pour poser une goutte de phéromone : les ouvrières accourent, les soldats quittent leur poste. Les fourmis traversent la poussière qui te tue.')}
         ${li('Au doigt', 'Sur tablette ou téléphone : un doigt appelle et trace, deux doigts zooment et déplacent la vue. Les pastilles du bas se touchent : Repousser et Appel total s’arment, les autres se déclenchent là où ton doigt s’est posé en dernier. Touche un de tes nœuds, puis un organe dans la bulle. Dans un hôte, le pouce gauche tient le manche.')}
         ${li('Muter', 'Chaque boîte gagnée offre une mutation, gardée pour toute la culture. Trois étoiles en offrent une de plus au choix.')}
@@ -213,7 +213,8 @@ export class UI {
 
   result(win, st, cards, save, level, hasNext) {
     const n3 = win && !level.free ? stars(level, st.time) : 0;
-    const margin = level.free ? '' : win ? ['', 'Elle a mis du temps. Mais elle y est arrivée.', 'Elle apprend. Chaque boîte un peu plus vite.', 'Trop rapide. Ce n’est pas normal. Ce n’est pas normal du tout.'][n3]
+    // après l’acte V, ce n’est plus tout à fait lui qui note : le « nous » à l’acte VI, puis plus de mots du tout
+    const margin = level.free ? '' : win ? (level.act === 5 ? ['', 'Nous avons mis du temps.', 'Nous apprenons. Chaque fois un peu plus vite.', 'Nous allons vite, maintenant. Nous n’avons plus peur.'] : level.act === 6 ? ['', '(Un trait jaune, hésitant, en travers de la page.)', '(Deux traits jaunes, côte à côte.)', '(Trois traits jaunes, tirés d’un seul geste.)'] : ['', 'Elle a mis du temps. Mais elle y est arrivée.', 'Elle apprend. Chaque boîte un peu plus vite.', 'Trop rapide. Ce n’est pas normal. Ce n’est pas normal du tout.'])[n3]
       : (st.why === 'fail' ? ((level.failText && level.failText.margin) || 'Bac stérile à l’ouverture. Enfin.') : level.act === 4 ? (st.why === 'host' ? 'Plus rien ne bouge le long de la plinthe. J’ai dû rêver.' : 'Plus de fourmis ce matin. Aucune.') : level.act === 5 ? 'Javel, garrot, antibiotiques. Le point jaune a pâli. Je crois.' : level.act === 6 ? '(La page est restée blanche.)' : level.act === 2 ? 'Le bac est propre. J’y ai presque cru.' : level.act === 3 ? 'Plus de jaune sous l’évier. J’ai repassé la javel, par précaution.' : 'Boîte 7 inerte ce matin. Dommage. Je réensemence.');
     const marginHtml = margin ? `<div class="note small"><b>En marge du carnet</b>${esc(margin)}</div>` : '';
     if (level.run) {
@@ -246,14 +247,14 @@ export class UI {
 
   fin(save) {
     // trois fins, selon ce que la souche a le plus fait : dévorer, se souvenir, s'amputer
-    const t = save.trace || { devore: 0, memo: 0, tranche: 0 }, sc = { absorbe: t.devore * 1.0, complice: t.memo * 2.5 + 0.5, seule: t.tranche / 14 };
+    const t = save.trace || { devore: 0, memo: 0, tranche: 0 }, sc = { absorbe: t.devore * 1.0, complice: t.memo * 2.5 + 0.5, seule: t.tranche / 30 };
     const fin = Object.keys(sc).sort((x, y) => sc[y] - sc[x])[0];
     const F = {
-      absorbe: { page: '(Plus d’écriture. Une empreinte de main, jaune, au milieu de la page.)', titre: 'Croissance absolue',
+      absorbe: { fait: 'dévorer', page: '(Plus d’écriture. Une empreinte de main, jaune, au milieu de la page.)', titre: 'Croissance absolue',
         texte: 'Tu as tout dévoré, et lui avec. Il ne reste personne pour regarder par ses yeux : seulement une faim qui marche.\nLe jour se lève sur une ville qui ne sait pas encore. Les rames partent à l’heure. Dans les wagons, tout le monde regarde dans la même direction.\nTu ne sais pas ce qu’est un pays. Tu sais seulement que c’est grand, que c’est tiède par endroits, et que rien n’y pousse encore.\nRien n’y pousse encore.' },
-      complice: { page: 'Je me souviens de tout. Elle aussi. Nous avons décidé ensemble de ne plus rien écrire ici.', titre: 'Symbiose',
-        texte: 'Tu t’es souvenue de chaque chemin, et tu t’es souvenue de lui. Il est encore là, quelque part entre tes veines, lucide, d’accord. Il te montre les rues ; tu lui épargnes la peur.\nLe jour se lève. Il tient la porte du métro à une inconnue, et lui sourit, et lui serre la main.\nVous ne savez pas ce qu’est un pays. Vous savez seulement que c’est grand, et que vous avez le temps.' },
-      seule: { page: '(La page est propre. Entre deux feuillets, une veine sèche, coupée net, qui s’effrite sous le doigt.)', titre: 'Mue',
+      complice: { fait: 'se souvenir', page: 'Je me souviens de tout. Elle aussi. Nous avons décidé ensemble de ne plus rien écrire ici.', titre: 'Symbiose',
+        texte: 'Tu te souviens de chaque chemin, et tu te souviens de lui. Il est encore là, quelque part entre tes veines, lucide, d’accord. Il te montre les rues ; tu lui épargnes la peur.\nLe jour se lève. Il tient la porte du métro à une inconnue, et lui sourit, et lui serre la main.\nVous ne savez pas ce qu’est un pays. Vous savez seulement que c’est grand, et que vous avez le temps.' },
+      seule: { fait: 'trancher dans sa propre matière', page: '(La page est propre. Entre deux feuillets, une veine sèche, coupée net, qui s’effrite sous le doigt.)', titre: 'Mue',
         texte: 'Tu as toujours su lâcher ce qui te ronge. Au matin, tu le lâches aussi : il se réveille sur un banc, la main vide, sans rien se rappeler des deux derniers jours.\nToi, tu es déjà plus bas, dans le noir humide, sans corps à porter, sans carnet à tenir.\nTu ne sais pas ce qu’est un pays. Tu sais seulement que ça descend, et que rien n’y pousse encore.' },
     }[fin];
     return F;
@@ -262,6 +263,7 @@ export class UI {
     const F = this.fin(save);
     this.show('ending', `<div class="panel"><div class="note penche"><b>Jour 25</b>${esc(F.page)}</div>
       <div class="kicker">Fin de la culture</div><h2>${esc(F.titre)}</h2>
+      <div class="sub">Ce que ta souche a le plus fait : ${esc(F.fait)}.</div>
       <div class="brief" style="margin-top:3vh">${esc(F.texte)}</div>
       <div class="rapport">RAPPORT D’INTERVENTION · 25 novembre<br>Laboratoire vide, porte fermée à clé de l’extérieur. Un carnet sur le bureau, pages collées entre elles. Prélèvements négatifs. Un second carnet, plus ancien, initiales R. D., versé au dossier.<br>L’agent rédacteur signale une démangeaison au pouce. Sans suite.</div>
       ${this.genome(save.picks)}

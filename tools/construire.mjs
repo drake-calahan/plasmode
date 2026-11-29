@@ -26,6 +26,8 @@ for (const f of ['server.js']) { const r = spawnSync(process.execPath, ['--check
 // le jeu ne doit importer que ses propres modules : aucune adresse extérieure
 for (const f of readdirSync('src')) { const s = readFileSync('src/' + f, 'utf8'); if (/from\s+['"]https?:/.test(s) || /import\(\s*['"]https?:/.test(s)) { console.error('Import extérieur interdit dans src/' + f); process.exit(1); } }
 JSON.parse(readFileSync('manifest.webmanifest', 'utf8'));
+// les documents doivent dire la même chose que le jeu (nombre d'actes et de lieux, tableau des actes du manuel)
+{ const r = spawnSync(process.execPath, ['tools/docs.mjs'], { encoding: 'utf8' }); process.stdout.write(r.stdout); if (r.status !== 0) { console.error(r.stderr); process.exit(1); } }
 console.log(`vérification : ${n} fichiers, syntaxe correcte`);
 if (args.includes('--verifier')) process.exit(0);
 

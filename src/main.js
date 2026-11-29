@@ -499,7 +499,7 @@ const trace = { devore: 0, memo: 0, tranche: 0 };
 function finish() {
   const me = game.species[0];
   // ce que la souche a fait de sa partie s'ajoute à ce qu'elle est : la fin s'en souviendra
-  if (endWin && !level.free && !level.run) { save.trace = save.trace || { devore: 0, memo: 0, tranche: 0 }; save.trace.devore += trace.devore; save.trace.memo += trace.memo; save.trace.tranche += trace.tranche; }
+  if (endWin && !level.free && !level.run && !save.done[level.id]) { save.trace = save.trace || { devore: 0, memo: 0, tranche: 0 }; save.trace.devore += trace.devore; save.trace.memo += trace.memo; save.trace.tranche += trace.tranche; }
   trace.devore = trace.memo = trace.tranche = 0;
   const st = { time: game.time, peak: me.peak, nodes: me.nodeCount || 0, record: false, why: endWin ? '' : lostWhy, bodies: game.hosts.on ? game.hosts.bodies().length : undefined };
   let cards = null;

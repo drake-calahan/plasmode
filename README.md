@@ -81,7 +81,7 @@ Le jeu se souvient de la manière dont tu as grandi. Si tu as surtout dévoré, 
 | **V. L'hôte** | Dans le mur | Fourmis, soldats, la reine. Puis le pouce. Puis lui. |
 | **Épilogue. La ville** | Nuit 24 | La rue, les passants, et le quartier comme une dernière boîte avant l'aube. |
 
-Vingt-trois lieux en tout, puis la **culture sans fin** : des boîtes tirées au hasard, de plus en plus dures, avec trois souches au choix et leur propre génome.
+Six actes et un épilogue, vingt-trois lieux en tout, puis la **culture sans fin** : des boîtes tirées au hasard, de plus en plus dures, avec trois souches au choix et leur propre génome.
 
 ## Sous le capot
 
