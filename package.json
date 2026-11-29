@@ -1,0 +1,12 @@
+{
+  "name": "plasmode",
+  "version": "1.0.0",
+  "description": "PLASMODE : tu es l'instinct d'une chose qui pousse. Jeu solo, WebGL2, aucune dépendance.",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "verifier": "node tools/construire.mjs --verifier",
+    "construire": "node tools/construire.mjs",
+    "paquet": "node tools/construire.mjs --zip"
+  }
+}

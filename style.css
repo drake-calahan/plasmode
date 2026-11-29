@@ -164,3 +164,36 @@ kbd { font-family: var(--sans); font-size: clamp(10px, 1.15vh, 17px); letter-spa
 @keyframes actin { 0% { opacity: 0; letter-spacing: .6em; filter: blur(6px); } 100% { opacity: 1; filter: blur(0); } }
 .labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .labels span { position: absolute; left: 0; top: 0; font-size: clamp(10px, 1.15vh, 18px); letter-spacing: .5em; text-transform: uppercase; color: #9fb4c4; opacity: .42; white-space: nowrap; font-weight: 400; text-shadow: 0 0 10px #000; }
+
+/* ---- au doigt, et hors du grand écran ---- */
+#c { touch-action: none; }
+body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+.ab { pointer-events: auto; cursor: pointer; }
+.ab.armed { opacity: 1; border-color: var(--gold-hot); box-shadow: 0 0 22px rgba(255,170,30,.45), inset 0 0 0 1px rgba(255,178,26,.6); }
+.otip.on div[data-organ] { pointer-events: auto; cursor: pointer; }
+#stick { position: fixed; width: 22vh; height: 22vh; min-width: 92px; min-height: 92px; margin: 0; transform: translate(-50%, -50%); border-radius: 50%; border: 1px solid rgba(255,178,26,.35); background: rgba(6,12,18,.25); opacity: 0; pointer-events: none; transition: opacity .15s; z-index: 5; }
+#stick.on { opacity: 1; }
+#stick i { position: absolute; left: 50%; top: 50%; width: 38%; height: 38%; border-radius: 50%; background: rgba(255,178,26,.35); box-shadow: 0 0 18px rgba(255,170,30,.5); transform: translate(-50%, -50%); }
+body.touch .abil { gap: 8px; bottom: 1.6vh; flex-wrap: wrap; justify-content: center; max-width: 96vw; }
+body.touch .ab { min-width: max(13vh, 74px); padding: max(1.3vh, 8px) max(1.4vh, 8px); opacity: .92; }
+body.touch .ab .k { font-size: max(1.0vh, 8px); }
+body.touch .ab .n { font-size: max(1.25vh, 10px); letter-spacing: .14em; }
+body.touch .otip div { padding: max(.9vh, 7px) 0; }
+body.touch .btn { padding-top: max(1.4vh, 12px); padding-bottom: max(1.4vh, 12px); }
+/* petit écran couché (téléphone) : on grossit ce qui se lit */
+@media (max-height: 560px) {
+  .goalh, .mass, .hostp { font-size: 10px; }
+  .hint { font-size: 14px; }
+  .panel { transform: scale(.94); }
+}
+/* tenu debout : le jeu se joue couché */
+#tourne { display: none; position: fixed; inset: 0; z-index: 50; background: #04070b; color: #e8dec4; align-items: center; justify-content: center; text-align: center; font: 300 18px/1.6 'Segoe UI', system-ui, sans-serif; letter-spacing: .18em; padding: 10vw; }
+@media (orientation: portrait) and (pointer: coarse) { #tourne { display: flex; } }
+/* au doigt : une seule rangée de pastilles compactes, le conseil au-dessus */
+body.touch .abil { flex-wrap: nowrap; gap: 6px; bottom: max(1.2vh, 6px); }
+body.touch .ab { min-width: 0; padding: max(1.5vh, 9px) max(1.3vh, 9px); border-radius: 9px; white-space: nowrap; }
+body.touch .ab .k { display: none; }
+body.touch .ab .n { margin-top: 0; font-size: max(1.2vh, 10px); letter-spacing: .1em; }
+body.touch .ab[data-ab="attract"] { display: none; }
+body.touch .hint { bottom: max(9vh, 56px); }
+@media (max-height: 560px) { .hostp { top: 74px; } .hostp .hn { font-size: 14px; } .gp span { font-size: 10px; } }

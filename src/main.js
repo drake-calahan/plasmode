@@ -25,11 +25,17 @@ while (save.unlocked < LEVELS.length - 1 && save.done[LEVELS[save.unlocked].id])
 // ---- moteur ----
 const canvas = document.getElementById('c');
 const q = new URLSearchParams(location.search);
+// lancé par Jouer.bat (petit serveur local) ou servi en ligne ; souris ou doigts
+const LOCAL = ['127.0.0.1', 'localhost'].includes(location.hostname) && !q.has('enligne');
+const TOUCH = q.has('touch') || (!q.has('souris') && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
+if (TOUCH) document.body.classList.add('touch');
+// première visite sur un appareil tactile : on part d'une finesse plus basse, le réglage reste libre ensuite
+if (TOUCH && !localStorage.getItem(SAVE_KEY)) save.opts.quality = 1;
 let gl, sim, ren, game;
 try {
   gl = createGL(canvas);
   // qualité : [agents en largeur, en hauteur, finesse de la piste]
-  const AG = [[1024, 1024, 1], [2048, 1024, 1.5], [2048, 1024, 2]][save.opts.quality] || [2048, 1024, 2];
+  const AG = (TOUCH ? [[512, 512, 0.75], [1024, 512, 1], [1024, 1024, 1.25]] : [[1024, 1024, 1], [2048, 1024, 1.5], [2048, 1024, 2]])[save.opts.quality] || [2048, 1024, 2];
   sim = new Sim(gl, Number(q.get('aw') || AG[0]), Number(q.get('ah') || AG[1]), Number(q.get('r') || AG[2]));
   ren = new Renderer(gl, canvas);
   game = new Game(sim);
@@ -46,7 +52,9 @@ const dbg = document.createElement('div'); dbg.id = 'dbg'; document.body.appendC
 
 let forced = null;
 function fit() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  // on plafonne le nombre de pixels dessinés : un téléphone à très haute densité n'a pas à tout calculer
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const maxPx = TOUCH ? 1.7e6 : 5.6e6; if (innerWidth * innerHeight * dpr * dpr > maxPx) dpr = Math.sqrt(maxPx / (innerWidth * innerHeight));
   const w = forced ? forced[0] : Math.round(innerWidth * dpr), h = forced ? forced[1] : Math.round(innerHeight * dpr);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   ren.resize();
@@ -68,11 +76,13 @@ let auto = null, wx = SIM_W / 2, wy = SIM_H / 2, pen = null, penSpeed = 0, gestu
 const cam = { x: SIM_W / 2, y: SIM_H / 2, z: 1, hz: 2.1, hk: 0 };
 const keys = new Set();
 
-canvas.addEventListener('mousemove', e => { input.x = e.clientX; input.y = e.clientY; });
-addEventListener('mousemove', e => { input.x = e.clientX; input.y = e.clientY; });
-canvas.addEventListener('mousedown', e => { audio.start(); if (e.button === 0) input.l = true; if (e.button === 2) input.r = true; });
+let lastTouch = -1e9;
+const fromTouch = () => performance.now() - lastTouch < 900;
+canvas.addEventListener('mousemove', e => { if (fromTouch()) return; input.x = e.clientX; input.y = e.clientY; });
+addEventListener('mousemove', e => { if (fromTouch()) return; input.x = e.clientX; input.y = e.clientY; });
+canvas.addEventListener('mousedown', e => { if (fromTouch()) return; audio.start(); if (e.button === 0) input.l = true; if (e.button === 2) input.r = true; });
 addEventListener('mousedown', () => audio.start(), { capture: true });
-addEventListener('mouseup', e => { if (e.button === 0) input.l = false; if (e.button === 2) input.r = false; });
+addEventListener('mouseup', e => { if (fromTouch()) return; if (e.button === 0) input.l = false; if (e.button === 2) input.r = false; });
 addEventListener('blur', () => { input.l = input.r = input.shift = false; keys.clear(); if (mode === 'play' && !window.__noBlurPause) act('pause'); });
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('wheel', e => {
@@ -118,13 +128,89 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { if (e.key === 'Shift') input.shift = false; keys.delete(e.code); });
 
+// ---- au doigt ----
+// un doigt : appeler et tracer (ou repousser si la pastille Repousser est armée) ; deux doigts : zoomer et faire glisser la vue ;
+// dans le corps d'un hôte, le pouce gauche tient un manche virtuel
+const fingers = new Map();
+const touch = { repel: false, all: false, stick: null, pinch: null };
+const stickEl = document.createElement('div'); stickEl.id = 'stick'; stickEl.innerHTML = '<i></i>'; document.body.appendChild(stickEl);
+function syncFingers() {
+  const n = fingers.size, pts = [...fingers.values()];
+  if (n === 0) { input.l = input.r = false; touch.pinch = null; }
+  else if (n === 1) { input.x = pts[0].x; input.y = pts[0].y; input.l = !touch.repel; input.r = touch.repel; touch.pinch = null; }
+  else {
+    input.l = input.r = false;
+    const mx = (pts[0].x + pts[1].x) / 2, my = (pts[0].y + pts[1].y) / 2, d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+    const hosted = mode === 'play' && game.hosts.on && game.hosts.ctrl;
+    if (!touch.pinch) touch.pinch = { d, z: hosted ? cam.hz : cam.z, mx, my, cx: cam.x, cy: cam.y };
+    const k = d / touch.pinch.d, sc = ren.baseScale() * cam.z * innerWidth / canvas.width;
+    if (hosted) cam.hz = Math.max(1.2, Math.min(3.4, touch.pinch.z * k));
+    else if (mode === 'play' || mode === 'watch') { cam.z = Math.max(1, Math.min(3.2 * ((level && level.world) || 1), touch.pinch.z * k)); cam.x = touch.pinch.cx - (mx - touch.pinch.mx) / sc; cam.y = touch.pinch.cy - (my - touch.pinch.my) / sc; }
+  }
+}
+canvas.addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'touch') return;
+  lastTouch = performance.now(); audio.start();
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* sans capture, le doigt reste suivi tant qu'il est sur la toile */ }
+  const hosted = mode === 'play' && game.hosts.on && !game.hosts.passive && game.hosts.ctrl;
+  if (hosted && !touch.stick && e.clientX < innerWidth * 0.32 && e.clientY > innerHeight * 0.3) {
+    touch.stick = { id: e.pointerId, ox: e.clientX, oy: e.clientY, dx: 0, dy: 0 };
+    stickEl.style.left = e.clientX + 'px'; stickEl.style.top = e.clientY + 'px'; stickEl.classList.add('on'); stickEl.firstChild.style.transform = 'translate(-50%, -50%)';
+    return;
+  }
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); syncFingers();
+});
+canvas.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'touch') return;
+  lastTouch = performance.now();
+  if (touch.stick && touch.stick.id === e.pointerId) {
+    const R = Math.max(46, innerHeight * 0.11); let dx = (e.clientX - touch.stick.ox) / R, dy = (e.clientY - touch.stick.oy) / R; const l = Math.hypot(dx, dy);
+    if (l > 1) { dx /= l; dy /= l; }
+    touch.stick.dx = l < 0.18 ? 0 : dx; touch.stick.dy = l < 0.18 ? 0 : dy;
+    stickEl.firstChild.style.transform = `translate(calc(-50% + ${dx * R}px), calc(-50% + ${dy * R}px))`;
+    return;
+  }
+  if (fingers.has(e.pointerId)) { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); syncFingers(); }
+});
+const fingerUp = e => {
+  if (e.pointerType !== 'touch') return;
+  lastTouch = performance.now();
+  if (touch.stick && touch.stick.id === e.pointerId) { touch.stick = null; stickEl.classList.remove('on'); return; }
+  fingers.delete(e.pointerId); syncFingers();
+};
+canvas.addEventListener('pointerup', fingerUp); canvas.addEventListener('pointercancel', fingerUp);
+// les pastilles du bas et la bulle des organes répondent au doigt (et à la souris)
+document.getElementById('ui').addEventListener('click', e => {
+  const tip = e.target.closest('[data-organ]');
+  if (tip && mode === 'play' && hoverNode) { const o = tip.dataset.organ === 'x' ? null : tip.dataset.organ; if (o === null ? hoverNode.organ : game.unlock.includes(o)) { if (!game.setOrgan(hoverNode, o)) audio.play('deny'); } return; }
+  const ab = e.target.closest('.ab'); if (!ab) return;
+  const k = ab.dataset.ab;
+  if (k === 'pause') { if (mode === 'play') act('pause'); return; }
+  if (mode !== 'play') return;
+  if (k === 'attract') touch.repel = false;
+  else if (k === 'repel') touch.repel = !touch.repel;
+  else if (k === 'all') touch.all = !touch.all;
+  else if (k === 'surge') game.useSurge();
+  else if (k === 'toxin') game.useToxin(wx, wy);
+  else if (k === 'bud') game.useBud(wx, wy);
+  else if (k === 'tab') { if (!game.hosts.switchNext()) audio.play('deny'); }
+  else if (k === 'order') { if (game.hosts.had && !game.hosts.postOne()) game.hosts.recall(); }
+  else if (k === 'lure') game.hosts.useLure();
+  else if (k === 'map') { if (keys.has('KeyV')) keys.delete('KeyV'); else keys.add('KeyV'); }
+  for (const el of document.querySelectorAll('.ab')) { const a = el.dataset.ab; if (a === 'repel') el.classList.toggle('armed', touch.repel); if (a === 'all') el.classList.toggle('armed', touch.all); if (a === 'map') el.classList.toggle('armed', keys.has('KeyV')); }
+});
+
 // capture d'écran (touche C) : l'image du jeu, sans l'interface, enregistrée dans captures/
 let capturing = false;
 function capture() {
   if (capturing) return; capturing = true;
   render(0);
   canvas.toBlob(async b => {
-    try { const r = await fetch('/__capture', { method: 'POST', body: b }); const name = await r.text(); ui.hint('Capture enregistrée : captures/' + name, 3500); audio.play('click'); }
+    try {
+      if (LOCAL) { const r = await fetch('/__capture', { method: 'POST', body: b }); if (!r.ok) throw new Error('refus'); const name = await r.text(); ui.hint('Capture enregistrée : captures/' + name, 3500); }
+      else { const a = document.createElement('a'), d = new Date(), z = n => String(n).padStart(2, '0'); a.href = URL.createObjectURL(b); a.download = `plasmode-${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); ui.hint('Capture téléchargée.', 3000); }
+      audio.play('click');
+    }
     catch (e) { ui.hint('Capture impossible.', 2500); }
     capturing = false;
   }, 'image/png');
@@ -316,6 +402,7 @@ function begin(lv, idx) {
   game.tier = lv.run ? Math.min(12, save.run.depth - 1) : lv.tier !== undefined ? lv.tier : lv.free ? Math.floor(Object.values(save.picks).reduce((a, b) => a + b, 0) / 1.5) : Math.max(0, idx - 2);
   game.playerPal = playerPalette(lv.run ? save.run.picks : save.picks);
   game.load(lv, lv.run ? { ...playerTraits(save.run.picks), ...STRAINS[save.run.strain].traits } : playerTraits(save.picks));
+  touch.repel = touch.all = false; touch.stick = null; stickEl.classList.remove('on'); fingers.clear();
   hintQueue = (lv.hints || []).slice(); hintShown = new Set(); asideQueue = (lv.asides || []).slice(); asideGap = 6;
   waves.length = 0; shake = 0; flash = 0;
   input.radius = lv.host && game.hosts.ctrl ? 170 : 150 * (lv.world || 1); input.l = input.r = false;
@@ -412,7 +499,7 @@ function update() {
   const playing = mode === 'play';
   const canA = playing && game.unlock.includes('attract'), canR = playing && game.unlock.includes('repel');
   input.mode = canA && input.l ? 1 : canR && input.r ? -1 : 0;
-  input.all = input.shift && input.mode > 0;
+  input.all = (input.shift || touch.all) && input.mode > 0;
   game.setPlayerWill(wx, wy, input.mode, input.all ? Math.max(input.radius, 300) : input.radius, input.all);
   // tracer : tant que le clic gauche est tenu et que la souris bouge, on peint un courant derrière elle
   if (input.mode > 0) {
@@ -439,6 +526,7 @@ function update() {
         if (keys.has('KeyS') || keys.has('ArrowDown')) mv[1] += 1;
         if (keys.has('KeyA') || keys.has('ArrowLeft')) mv[0] -= 1;
         if (keys.has('KeyD') || keys.has('ArrowRight')) mv[0] += 1;
+        if (touch.stick) { mv[0] += touch.stick.dx; mv[1] += touch.stick.dy; }
       }
       // le petit bruit sec des pattes
       if ((mv[0] || mv[1]) && game.hosts.ctrl && (game.hosts.ctrl.kind === 'ant' || game.hosts.ctrl.kind === 'soldier')) { tickT -= 1 / 60; if (tickT <= 0) { tickT = game.hosts.sprint > 0 ? 0.05 : 0.085; audio.play('tick'); } }
@@ -703,7 +791,9 @@ function render(rdt = 1 / 60) {
   }
 }
 
-setInterval(() => { fetch('/__alive').catch(() => {}); }, 4000);
+if (LOCAL) setInterval(() => { fetch('/__alive').catch(() => {}); }, 4000);
+// en ligne : le jeu s'installe et se joue hors connexion
+if (!LOCAL && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 applyOpts();
 toTitle();
 try { audio.start(); } catch (e) { /* le son démarrera au premier clic */ }

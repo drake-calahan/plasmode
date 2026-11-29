@@ -4,3 +4,4 @@ node_modules/
 .profil-test/
 captures/
 .profil-test2/
+dist/

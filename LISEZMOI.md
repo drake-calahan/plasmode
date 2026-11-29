@@ -6,8 +6,8 @@ Une souche de Physarum, la boîte 7, observée par un laborantin dont tu lis le 
 
 ## Lancer le jeu
 
-Double-clique sur `Jouer.bat`. Le jeu s'ouvre en plein écran dans une fenêtre Chrome dédiée (ou Edge si Chrome est absent).
-Rien à installer : il faut seulement Node.js, déjà présent sur cette machine. Le petit serveur local s'arrête tout seul quand tu fermes le jeu.
+Double-clique sur `Jouer.bat`. Le jeu s’ouvre en plein écran dans une fenêtre Chrome dédiée (ou Edge si Chrome est absent). Sous Linux ou macOS : `./jouer.sh`. Sur téléphone et tablette, ou sans rien installer : https://drake-calahan.github.io/plasmode/ (voir `docs/MANUEL.md`).
+Rien à installer : si Node.js est absent, Windows sert le jeu tout seul. Le petit serveur local s'arrête tout seul quand tu fermes le jeu.
 
 Pour quitter : bouton « Quitter » du menu, ou Alt+F4.
 

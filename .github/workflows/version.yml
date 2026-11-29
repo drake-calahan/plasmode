@@ -1,0 +1,23 @@
+name: Version
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  livrer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Construire le paquet
+        run: PLASMODE_VERSION="${GITHUB_REF_NAME#v}" node tools/construire.mjs --zip
+      - name: Créer la version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/plasmode-*.zip \
+            --title "PLASMODE ${GITHUB_REF_NAME#v}" \
+            --notes "Décompresse l'archive, puis double-clique sur Jouer.bat (Windows) ou lance ./jouer.sh (Linux, macOS). Manuel : docs/MANUEL.md. En ligne et sur mobile : https://drake-calahan.github.io/plasmode/"

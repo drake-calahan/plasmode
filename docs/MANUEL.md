@@ -1,0 +1,92 @@
+# PLASMODE : manuel du joueur
+
+Tu n'es pas un être. Tu es l'instinct d'une chose qui pousse : une souche de *Physarum*, la boîte 7, observée par un laborantin dont tu lis le carnet. La campagne compte cinq actes et un épilogue, vingt-deux lieux, de la boîte de Petri jusqu'à la ville.
+
+## 1. Installer et lancer
+
+| Tu es sur… | Fais ceci |
+|---|---|
+| **Un PC Windows** | Télécharge `plasmode-<version>.zip` depuis la page des versions, décompresse-le, double-clique sur `Jouer.bat`. Rien d'autre à installer : si Node.js est absent, Windows sert le jeu tout seul. |
+| **Linux ou macOS** | Décompresse la même archive, puis lance `./jouer.sh` (il faut Node.js ou Python 3). |
+| **Un téléphone ou une tablette** | Ouvre https://drake-calahan.github.io/plasmode/ dans Chrome (Android) ou Safari (iPhone, iPad), puis « Ajouter à l'écran d'accueil » ou « Installer l'application ». Le jeu se lance alors en plein écran et fonctionne hors connexion. |
+| **N'importe quel ordinateur, sans rien télécharger** | Ouvre la même adresse dans Chrome, Edge ou Firefox. |
+
+Il faut un navigateur récent et une carte graphique qui gère WebGL 2 (tout PC ou téléphone de ces dernières années). Le jeu se joue couché sur téléphone.
+
+Pour quitter sur PC : bouton « Quitter » du menu, ou Alt+F4. Le petit serveur local s'arrête seul.
+
+## 2. Le principe
+
+- Ton organisme est un réseau de veines fait d'agents simulés sur la carte graphique.
+- Le **cœur** nourrit le réseau. Un **nœud** de nourriture relié au cœur par une veine devient une source : ta masse grandit.
+- Une veine coupée, et tout ce qui est derrière dépérit. C'est vrai pour toi comme pour les rivales.
+- Au contact, la matière la plus dense dévore l'autre. Concentre-toi pour percer, étale-toi pour grandir.
+- Tu gagnes un lieu en remplissant son objectif (en haut à gauche). Tu le perds si ton cœur tombe.
+- Après chaque victoire, tu choisis une **mutation** qui te suit pour le reste de la culture.
+
+## 3. Commandes au clavier et à la souris
+
+| Action | Commande |
+|---|---|
+| Attirer la matière | Clic gauche maintenu |
+| Tracer un courant que la matière suit | Clic gauche maintenu, en déplaçant la souris |
+| Repousser la matière, effacer les courants | Clic droit maintenu |
+| Taille de l'appel, largeur des courants | Molette |
+| Zoom (la vue glisse quand la souris touche un bord) | Ctrl + molette |
+| Appel total | Maj maintenu + clic gauche |
+| Sursaut | Espace |
+| Toxine | E |
+| Bourgeon | A |
+| Organe sur le nœud survolé | 1, 2, 3, 4 (X pour résorber) |
+| Marcher avec l'hôte (acte V) | Z Q S D ou les flèches |
+| Changer de corps | Tab |
+| Laisser un corps posté, rappeler la meute | F, G |
+| Phéromone | R |
+| Vue d'ensemble | V maintenu |
+| Capture d'écran | C |
+| Masquer l'interface | H |
+| Pause | Échap |
+
+## 4. Commandes au doigt
+
+- **Un doigt** : appeler la matière, et tracer un courant en glissant.
+- **Deux doigts** : écarter pour zoomer, glisser pour déplacer la vue.
+- **Les pastilles du bas** se touchent. « Repousser », « Appel total » et « Vue d'ensemble » s'arment et restent armées jusqu'au prochain toucher ; « Sursaut », « Toxine », « Bourgeon » se déclenchent là où ton doigt s'est posé en dernier.
+- **Organes** : touche un de tes nœuds, puis l'organe voulu dans la bulle qui s'ouvre.
+- **Dans un hôte** : le pouce gauche, posé dans le tiers gauche de l'écran, tient un manche virtuel ; l'autre main guide la matière.
+
+## 5. Les organes
+
+Un organe se pose sur un de tes nœuds et prend un peu plus de la moitié de ce que ce nœud rapporte.
+
+- **Épine** : un nuage corrosif permanent, et un nœud deux fois plus long à prendre.
+- **Sporange** : bombarde de spores le nœud ennemi le plus proche.
+- **Ganglion** : trace un courant en partant de lui, il le retient et le rejoue sans fin.
+- **Œil** : éclaire le noir et dévoile les courants des rivales.
+
+## 6. Ce que tu rencontreras
+
+- **Les rivales** Azur, Carmin, Lichen, puis le Léviathan : elles tracent leurs propres courants et font pousser leurs propres organes.
+- **Le phage** court le long des veines et retourne ta matière contre toi : tranche devant lui.
+- **Les amibes** dissolvent ce qu'elles touchent, mais éclatent si on les gave d'un coup.
+- **La lampe, le sel, l'antibiotique, la vapeur** : les interventions du laborantin.
+- **Le laborantin lui-même**, à l'échelle du laboratoire : il javellise tes nœuds un à un.
+- **Les hôtes** (acte V) : une fourmi engluée dans ta matière devient ton corps. Les fourmis traversent la poussière qui te tue ; les soldats mordent tes corps et crachent leur acide sur ta matière. Un corps posté garde ton réseau vivant autour de lui.
+- **La rue et la ville** (épilogue) : des passants à gagner d'une main serrée, des agents en combinaison, des réverbères qui brûlent, des stations de métro à relier avant l'aube.
+
+## 7. Réglages
+
+Dans le menu « Réglages » : volume, musique, férocité des rivales, finesse de la matière, halo, tremblement, compteur d'images. Si le jeu rame à l'écran-titre, il baisse lui-même la finesse d'un cran et se relance. Sur téléphone, la finesse part plus bas ; tu peux la remonter.
+
+Après chaque défaite sur un même lieu, le jeu s'adoucit un peu (jusqu'à quatre fois).
+
+## 8. Sauvegarde
+
+La progression est enregistrée par le navigateur. Sur PC avec `Jouer.bat`, elle vit dans le dossier `.profil` à côté du jeu : garde ce dossier si tu déplaces le jeu. En ligne ou sur téléphone, elle est liée au navigateur et à l'adresse du site.
+
+## 9. En cas de souci
+
+- **« PLASMODE ne peut pas démarrer »** : le navigateur ou la carte graphique ne gère pas WebGL 2 avec rendu en virgule flottante. Mets à jour le navigateur et le pilote graphique, ou essaie Chrome.
+- **Le jeu est lent** : Réglages, baisse la finesse de la matière ; ferme les autres onglets.
+- **Pas de son** : le son démarre au premier clic ou au premier toucher.
+- **Sur téléphone, l'écran dit de tourner l'appareil** : le jeu se joue couché.

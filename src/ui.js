@@ -174,6 +174,7 @@ export class UI {
         ${li('Se méfier', 'Le phage dévore de proche en proche ce qui est relié. L’amibe dissout ce qu’elle touche, mais éclate si on la gave d’un coup.')}
         ${li('Changer d’échelle', 'Au laboratoire, tout est plus loin. Ctrl + molette pour zoomer, la vue glisse aux bords. Le froid ralentit et conserve, le chaud accélère et affame. Le laborantin vise ta plus grosse masse.')}
         ${li('Habiter', 'Dans les galeries, engloutis une fourmi : elle devient ton hôte, et ton cœur marche avec elle. Z Q S D ou les flèches pour marcher, Tab pour changer de corps, F pour laisser un corps posté (il garde le réseau vivant autour de lui), G pour rappeler la meute, R pour poser une goutte de phéromone : les ouvrières accourent, les soldats quittent leur poste. Les fourmis traversent la poussière qui te tue.')}
+        ${li('Au doigt', 'Sur tablette ou téléphone : un doigt appelle et trace, deux doigts zooment et déplacent la vue. Les pastilles du bas se touchent : Repousser et Appel total s’arment, les autres se déclenchent là où ton doigt s’est posé en dernier. Touche un de tes nœuds, puis un organe dans la bulle. Dans un hôte, le pouce gauche tient le manche.')}
         ${li('Muter', 'Chaque boîte gagnée offre une mutation, gardée pour toute la culture. Trois étoiles en offrent une de plus au choix.')}
       </div>
       <div class="row" style="margin-top:3vh"><button class="btn primary" data-act="${from}">Retour</button></div></div>`, 'veil deep');
@@ -227,15 +228,17 @@ Rien n’y pousse encore.</div>
     this.hud.classList.add('on');
     this.hud.querySelector('.goalh b').textContent = level.goalText || '';
     this.hud.querySelector('.lvl').innerHTML = `${level.free ? 'Culture libre' : idx >= 0 ? ((level.act || 0) >= 3 ? 'Lieu ' : 'Boîte ') + ROMAN[idx] : 'Essai'} · <b>${esc(level.name)}</b> · <span class="tm">0:00</span>`;
-    const ab = [];
-    if (unlock.includes('attract')) ab.push(['attract', 'Clic gauche', 'Attirer · tracer']);
-    if (unlock.includes('repel')) ab.push(['repel', 'Clic droit', 'Repousser']);
-    if (unlock.includes('attract')) ab.push(['all', 'Maj', 'Appel total']);
-    if (unlock.includes('surge')) ab.push(['surge', 'Espace', 'Sursaut']);
-    if (unlock.includes('toxin')) ab.push(['toxin', 'E', 'Toxine']);
+    const ab = [], T = document.body.classList.contains('touch');   // au doigt, les pastilles se touchent : leurs libellés le disent
+    if (unlock.includes('attract')) ab.push(['attract', T ? 'Un doigt' : 'Clic gauche', 'Attirer · tracer']);
+    if (unlock.includes('repel')) ab.push(['repel', T ? 'Armer' : 'Clic droit', 'Repousser']);
+    if (unlock.includes('attract')) ab.push(['all', T ? 'Armer' : 'Maj', 'Appel total']);
+    if (unlock.includes('surge')) ab.push(['surge', T ? 'Toucher' : 'Espace', 'Sursaut']);
+    if (unlock.includes('toxin')) ab.push(['toxin', T ? 'Toucher' : 'E', 'Toxine']);
     const hostPlay = level.host && !level.host.passive;
-    if (unlock.includes('bud') && !hostPlay) ab.push(['bud', 'A', 'Bourgeon']);
-    if (hostPlay) { ab.push(['walk', 'Z Q S D', 'Marcher']); ab.push(['tab', 'Tab', 'Changer de corps']); ab.push(['order', 'F · G', 'Poster · rappeler']); if (!level.host.noLure) ab.push(['lure', 'R', 'Phéromone']); ab.push(['map', 'V', 'Vue d’ensemble']); }
+    if (unlock.includes('bud') && !hostPlay) ab.push(['bud', T ? 'Toucher' : 'A', 'Bourgeon']);
+    if (hostPlay) { if (T) { ab.push(['tab', 'Toucher', 'Changer de corps']); ab.push(['order', 'Toucher', 'Poster · rappeler']); if (!level.host.noLure) ab.push(['lure', 'Toucher', 'Phéromone']); ab.push(['map', 'Armer', 'Vue d’ensemble']); }
+      else { ab.push(['walk', 'Z Q S D', 'Marcher']); ab.push(['tab', 'Tab', 'Changer de corps']); ab.push(['order', 'F · G', 'Poster · rappeler']); if (!level.host.noLure) ab.push(['lure', 'R', 'Phéromone']); ab.push(['map', 'V', 'Vue d’ensemble']); } }
+    if (T) ab.push(['pause', 'Toucher', 'Pause']);
     this.hud.querySelector('.abil').innerHTML = ab.map(a => `<div class="ab" data-ab="${a[0]}"><div class="k">${a[1]}</div><div class="n">${a[2]}</div><div class="cd" style="width:0"></div></div>`).join('');
     this.abEls = {}; this.hud.querySelectorAll('.ab').forEach(e => this.abEls[e.dataset.ab] = e);
     this.tm = this.hud.querySelector('.tm'); this.massEl = this.hud.querySelector('.mass b'); this.bal = this.hud.querySelector('.bal'); this.alertEl = this.hud.querySelector('.alert');
@@ -299,8 +302,8 @@ Rien n’y pousse encore.</div>
     this.tipEl.style.left = pos[0] + 'px'; this.tipEl.style.top = pos[1] + 'px';
     if (key === this.tipKey) return;
     this.tipKey = key;
-    const rows = Object.entries(ORGANS).filter(([k]) => unlock.includes(k)).map(([k, o]) => `<div class="${node.organ === k ? 'cur' : ''}"><kbd>${o.key}</kbd><b>${o.name}</b><span>${o.text}</span></div>`).join('');
-    this.tipEl.innerHTML = `<i>${node.organ ? (node.growing > 0 ? ORGANS[node.organ].name + ' en croissance…' : ORGANS[node.organ].name) : 'Nœud nourricier'}</i>${rows}${node.organ ? '<div><kbd>X</kbd><b>Résorber</b><span>Le nœud redevient nourricier.</span></div>' : ''}<em>Un organe prend 55 % de ce que rapporte son nœud.</em>`;
+    const rows = Object.entries(ORGANS).filter(([k]) => unlock.includes(k)).map(([k, o]) => `<div data-organ="${k}" class="${node.organ === k ? 'cur' : ''}"><kbd>${o.key}</kbd><b>${o.name}</b><span>${o.text}</span></div>`).join('');
+    this.tipEl.innerHTML = `<i>${node.organ ? (node.growing > 0 ? ORGANS[node.organ].name + ' en croissance…' : ORGANS[node.organ].name) : 'Nœud nourricier'}</i>${rows}${node.organ ? '<div data-organ="x"><kbd>X</kbd><b>Résorber</b><span>Le nœud redevient nourricier.</span></div>' : ''}<em>Un organe prend 55 % de ce que rapporte son nœud.</em>`;
     this.tipEl.classList.add('on');
   }
 
