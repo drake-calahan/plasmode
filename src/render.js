@@ -264,12 +264,23 @@ void main(){
       vec4 near3 = texture(uTrail, uv - wn.xy*px*7.0);
       for(int s=0;s<4;s++) rock += uMid[s]*(1.0-exp(-near3[s]*0.8))*0.24*edgeK;
     } else {
-      float rn = fbm(w*0.035);
-      float fac = floor(rn*6.0)/6.0;
-      rock = vec3(0.016,0.020,0.030) + vec3(0.026,0.030,0.044)*fac;
+      // éclats de verre posés dans la gélose : des facettes qui prennent la lumière chacune à sa façon, des arêtes vives, un éclat qui passe
+      vec2 vg = w*0.024; vec2 vi = floor(vg), vf = fract(vg);
+      float v1 = 9.0, v2 = 9.0, vid = 0.0;
+      for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
+        vec2 o = vec2(float(x), float(y));
+        vec2 pnt = o + vec2(hash21(vi+o), hash21(vi+o+7.7)) - vf;
+        float dd = dot(pnt, pnt);
+        if(dd < v1){ v2 = v1; v1 = dd; vid = hash21(vi+o+3.1); } else if(dd < v2) v2 = dd;
+      }
+      float vedge = 1.0 - smoothstep(0.0, 0.07, sqrt(v2) - sqrt(v1));
+      vec3 fn = normalize(vec3(cos(vid*6.2832)*0.55, sin(vid*6.2832)*0.55, 1.0));
+      float fl = clamp(dot(fn, L), 0.0, 1.0);
+      rock = vec3(0.012,0.017,0.027) + vec3(0.030,0.042,0.062)*fl*fl + col*0.30;
+      rock += vec3(0.20,0.30,0.40)*vedge*0.20;
+      rock += vec3(0.55,0.75,1.0)*pow(fl, 30.0)*0.22*(0.6 + 0.4*sin(uTime*0.6 + vid*40.0));
       float rim = clamp(dot(wn, L), 0.0, 1.0) * edgeK;
-      rock += vec3(0.16,0.24,0.34)*rim*0.9;
-      rock += vec3(0.05,0.07,0.10)*pow(vnoise(w*0.9),10.0);
+      rock += vec3(0.20,0.30,0.42)*rim*0.9 + vec3(0.06,0.09,0.13)*edgeK*0.6;
       // la lueur de l'organisme voisin lèche la roche
       vec4 near = texture(uTrail, uv - wn.xy*px*7.0);
       for(int s=0;s<4;s++) rock += uMid[s]*(1.0-exp(-near[s]*0.8))*0.22*edgeK;
