@@ -854,10 +854,10 @@ export class Game {
         add = Math.min(0.036, touch) + manTouch + (touch > 0 ? Math.min(0.012, this.presence(0, m.x, m.y, 70) / 2600 * 0.012) : 0);
         // il se débat : ce qui s'accroche à lui est écrasé, par à-coups
         m.stomp = (m.stomp || 0) - dt;
-        if (touch > 0 && !m.flee && m.stomp <= 0) { m.stomp = 1.1; let vic = null, vd = 62; for (const c of this.hosts.list) if (c.state === 'mine' && c.kind !== 'man' && c.kind !== 'queen') { const d = Math.hypot(c.x - m.x, c.y - m.y); if (d < vd) { vd = d; vic = c; } } if (vic) { vic.hp -= 32; vic.hurt = 1; } this.emit('step', { x: m.x, y: m.y, stomp: true }); }
+        if (touch > 0 && !m.flee && m.stomp <= 0) { m.stomp = 1.1; let vic = null, vd = 62; for (const c of this.hosts.list) if (c.state === 'mine' && c.kind !== 'man' && c.kind !== 'queen') { const d = Math.hypot(c.x - m.x, c.y - m.y); if (d < vd) { vd = d; vic = c; } } if (vic) { vic.hp -= 32 * this.hosts.hurtK; vic.hurt = 1; } this.emit('step', { x: m.x, y: m.y, stomp: true }); }
         // à moitié pris, il lâche son pulvérisateur et titube vers la porte : s'il sort avant la fin, tout est perdu
         if (!m.flee && (m.inf || 0) >= (cfg.panic ?? 0.5)) { m.flee = true; m.think = 0; m.spray = 0; this.emit('manPanic', { man: m }); }
-        m.inf = Math.max(0, Math.min(1, (m.inf || 0) + (add > 0.001 ? add * (me.traits.hostInfect || 1) : -0.006) * dt));
+        m.inf = Math.max(0, Math.min(1, (m.inf || 0) + (add > 0.001 ? add * (me.traits.hostInfect || 1) * this.hosts.infK : -0.006) * dt));
         if (m.inf >= 1) {
           const c = this.hosts.spawn('man', m.x, m.y, { mine: true, a: m.angle });
           m.host = c; c.viaMan = true; m.spray = 0;
@@ -907,7 +907,7 @@ export class Game {
           const dx = c.x - m.x, dy = c.y - m.y, dl = Math.hypot(dx, dy);
           if (dl > (cfg.range ?? 420) * 0.85 || dl < 30) continue;
           const an = Math.abs((((Math.atan2(dy, dx) - m.angle) + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
-          if (an < (cfg.half ?? 0.36)) { c.hp -= (cfg.burn ?? 45) * dt; c.hurt = Math.max(c.hurt, 0.6); }
+          if (an < (cfg.half ?? 0.36)) { c.hp -= (cfg.burn ?? 45) * dt * this.hosts.hurtK; c.hurt = Math.max(c.hurt, 0.6); }
         }
         // ce qu'il arrose assez longtemps est javellisé : le nœud redevient libre et stérile un moment
         for (const n of this.nodes) {

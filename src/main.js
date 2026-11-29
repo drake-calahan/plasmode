@@ -246,7 +246,7 @@ game.on((type, d) => {
   } else if (type === 'wave') {
     if (!demo) { audio.play('dead'); shake = Math.max(shake, 10); ui.banner(d.first ? 'Ils arrivent' : 'D’autres arrivent', '#dff6f2'); if (d.first) ui.hint('Des agents en combinaison. Leur lance brûle tes corps et ta matière. Ils tournent lentement : contourne-les, et colle-toi à eux par l’arrière. À plusieurs contre un, il cède.', 11000); }
   } else if (type === 'lure') {
-    waves.push({ x: d.x, y: d.y, r: 700, c: [1.0, 0.62, 0.25], age: 0, dur: 1.6 }); waves.push({ x: d.x, y: d.y, r: 120, c: [1.0, 0.8, 0.4], age: 0, dur: 0.7 });
+    waves.push({ x: d.x, y: d.y, r: game.species[0].traits.lureRange || 700, c: [0.30, 0.18, 0.07], age: 0, dur: 1.3 }); waves.push({ x: d.x, y: d.y, r: 120, c: [1.0, 0.8, 0.4], age: 0, dur: 0.7 });
     if (!demo) audio.play('bud');
   } else if (type === 'manPanic') {
     if (!demo) { audio.play('alarm'); shake = Math.max(shake, 9); ui.banner('Il lâche tout', col(0)); }

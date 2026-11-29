@@ -16,11 +16,14 @@ export const KINDS = {
 const SLIDE = [0, 0.55, -0.55, 1.05, -1.05, 1.5, -1.5];
 
 export class Hosts {
-  constructor(game) { this.game = game; this.list = []; this.ctrl = null; this.order = 'follow'; this.had = false; this.move = [0, 0]; this.on = false; this.sprint = 0; }
+  constructor(game) { this.hurtK = 1; this.infK = 1; this.game = game; this.list = []; this.ctrl = null; this.order = 'follow'; this.had = false; this.move = [0, 0]; this.on = false; this.sprint = 0; }
 
   reset(level) {
     this.list = []; this.ctrl = null; this.order = 'follow'; this.had = false; this.move = [0, 0]; this.sprint = 0; this.alarm = 0; this.kills = 0; this.taken = 0; this.heartHp = 100; this.alarmed = 0; this.lure = null; this.lureCd = 0; this.lureMax = 16; this.spawnT = undefined; this.laidSoldiers = 0;
     this.on = !!level.host;
+    // après des défaites, ou en férocité basse, les morsures pèsent moins et la contamination va plus vite
+    const ease = Math.min(4, this.game.ease || 0), diff = this.game.difficulty ?? 1;
+    this.hurtK = (1 - 0.12 * ease) * [0.75, 1, 1.25][diff]; this.infK = (1 + 0.15 * ease) * [1.2, 1, 0.9][diff];
     if (!this.on) return;
     this.cfg = typeof level.host === 'object' ? { ...level.host, waves: (level.host.waves || []).map(w => ({ ...w })) } : {};
     if (this.cfg.waves && !this.cfg.waves.length) delete this.cfg.waves;
@@ -219,7 +222,7 @@ export class Hosts {
         // contamination : assez de matière autour d'elle, assez longtemps
         let gain = playing && dens > K.need ? 1 / K.time : 0;
         if (K.touch && playing) { let n = 0; for (const o of bodies) if (Math.hypot(o.x - c.x, o.y - c.y) < o.r + c.r + 14) n++; gain += Math.min(3, n) * K.touch; c.touched = n; }
-        if (gain > 0) c.inf = Math.min(1, c.inf + gain * dt * (T.hostInfect || 1)); else c.inf = Math.max(0, c.inf - dt * (c.kind === 'ant' ? 0.35 : c.kind === 'queen' ? 0.03 : c.kind === 'person' ? 0.2 : c.kind === 'agent' ? 0.02 : 0.12));
+        if (gain > 0) c.inf = Math.min(1, c.inf + gain * dt * (T.hostInfect || 1) * this.infK); else c.inf = Math.max(0, c.inf - dt * (c.kind === 'ant' ? 0.35 : c.kind === 'queen' ? 0.03 : c.kind === 'person' ? 0.2 : c.kind === 'agent' ? 0.02 : 0.12));
         if (c.inf >= 1) {
           c.state = 'mine'; c.maxHp = c.hp = K.hp * (T.hostHp || 1); c.hold = null; c.goal = null;
           g.emit('infect', { host: c, first: !this.had });
@@ -278,7 +281,7 @@ export class Hosts {
               if (dl < 110) s = [dx / dl, dy / dl];
               else { c.ft -= dt; if (c.ft <= 0 || !c.pf) { c.ft = 0.5; c.pf = this.fieldTo(prey.x, prey.y, false); } s = this.steer(c, c.pf, prey.x, prey.y); }
               vx = s[0] * K.speed * slow; vy = s[1] * K.speed * slow;
-            } else { c.bite -= dt; if (c.bite <= 0) { c.bite = 0.45; if (prey.ground) this.heartHp -= K.bite * 0.75 + 2.5 * 0.45; else { prey.hp -= K.bite; prey.hurt = 1; } g.emit('bite', { host: prey, by: c, heart: !!prey.ground }); } this.face(c, dx, dy, dt); }
+            } else { c.bite -= dt; if (c.bite <= 0) { c.bite = 0.45; if (prey.ground) this.heartHp -= (K.bite * 0.75 + 2.5 * 0.45) * this.hurtK; else { prey.hp -= K.bite * this.hurtK; prey.hurt = 1; } g.emit('bite', { host: prey, by: c, heart: !!prey.ground }); } this.face(c, dx, dy, dt); }
           } else if (lure && Math.hypot(lure.x - c.home.x, lure.y - c.home.y) < (T.lureRange || 700) + 60) {
             if (Math.hypot(lure.x - c.x, lure.y - c.y) > 40) { const s = this.steer(c, lure.f, lure.x, lure.y); vx = s[0] * K.speed * 0.8 * slow; vy = s[1] * K.speed * 0.8 * slow; }
           } else {
@@ -302,7 +305,7 @@ export class Hosts {
             for (const o of preys) {
               const dx = o.x - c.x, dy = o.y - c.y, dl = Math.hypot(dx, dy); if (dl > 300 || dl < 20) continue;
               const an = Math.abs((((Math.atan2(dy, dx) - c.a) + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
-              if (an < 0.36) { if (o.ground) this.heartHp -= 14 * dt; else { o.hp -= (o.kind === 'man' ? 36 : 30) * dt; o.hurt = Math.max(o.hurt, 0.6); } }
+              if (an < 0.36) { if (o.ground) this.heartHp -= 14 * dt * this.hurtK; else { o.hp -= (o.kind === 'man' ? 36 : 30) * dt * this.hurtK; o.hurt = Math.max(o.hurt, 0.6); } }
             }
             if (c.spray <= 0) c.sprayCd = 1.5;
           } else if (prey && playing) {
