@@ -5,7 +5,7 @@ export default async (a) => {
   await a.eval(`window.__g.start(18); window.__g.skipIntro(); 1`); await a.sleep(3000);
   await a.eval(`window.__g.game.level.goal = () => true; 1`); await a.sleep(7000); await a.shot('h8-bilan');
   await a.eval(`window.__g.act('title'); window.__g.act('carnet'); 1`); await a.sleep(1500); await a.shot('h8-carnet');
-  await a.eval(`window.__g.act('title'); window.__g.start(20); window.__g.skipIntro(); 1`); await a.sleep(3000);
+  await a.eval(`window.__g.act('title'); window.__g.start(22); window.__g.skipIntro(); 1`); await a.sleep(3000);
   await a.eval(`window.__g.game.level.goal = () => true; 1`); await a.sleep(7500); await a.shot('h8-fin');
   await a.send('Page.reload', { ignoreCache: true }); await a.sleep(3000);
   return await a.eval('window.__errs.join(" | ") || "aucune erreur"');

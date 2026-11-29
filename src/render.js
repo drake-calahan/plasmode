@@ -57,7 +57,18 @@ void main(){
   float caust = pow(abs(sin(n1*9.0 + uTime*0.12)*sin(n2*7.0 - uTime*0.09)), 3.0);
   vec3 col = vec3(0.012,0.021,0.030) + vec3(0.016,0.034,0.042)*n1 + vec3(0.010,0.026,0.030)*caust;
   col += vec3(0.02,0.012,0.03)*smoothstep(0.55,0.9,n2);
-  if(uFloor > 2.5){
+  if(uFloor > 3.5){
+    // la chair, vue de l'intérieur : un rouge sombre, des capillaires qui battent, des cellules en semis
+    float beat = 0.5 + 0.5*pow(0.5 + 0.5*sin(uTime*2.2), 4.0);
+    float f1 = fbm(w*0.012 + vec2(0.0, uTime*0.01)), f2 = fbm(w*0.045 + 7.0);
+    vec3 flesh = vec3(0.060,0.014,0.020)*(0.55 + 0.9*f1) + vec3(0.030,0.006,0.012)*f2;
+    float cap = smoothstep(0.035, 0.0, abs(fbm(w*0.009 + 3.0) - 0.5)) + 0.6*smoothstep(0.02, 0.0, abs(fbm(w*0.022 + 11.0) - 0.5));
+    flesh += vec3(0.16,0.022,0.030)*cap*(0.45 + 0.55*beat);
+    vec2 cg = w/30.0; vec2 ci = floor(cg); vec2 cj = vec2(hash21(ci+3.1), hash21(ci+7.7))*0.7+0.15;
+    float cell = step(0.72, hash21(ci))*smoothstep(0.035, 0.0, abs(length(fract(cg)-cj) - 0.16));
+    flesh += vec3(0.085,0.030,0.040)*cell;
+    col = flesh;
+  } else if(uFloor > 2.5){
     // bitume mouillé : grain fin, flaques qui reflètent le ciel, pluie fine
     float g1 = fbm(w*0.05), g2 = vnoise(w*0.9);
     vec3 road = vec3(0.017,0.020,0.027)*(0.65+0.7*g1) + vec3(0.009,0.010,0.013)*g2;
@@ -253,6 +264,14 @@ void main(){
       float rim = smoothstep(0.42,0.5,wl.r)*smoothstep(0.75,0.5,wl.r);
       rock += vec3(0.20,0.34,0.42)*rim*(0.55+0.45*sin(atan(gy,gx)*3.0+uTime*0.2));
       rock += vec3(0.05,0.08,0.10)*smoothstep(0.995,0.6,wl.r)*0.6;
+    } else if(uFloor > 3.5){
+      // os et tendons : ivoire sombre, fibres dans le sens de la longueur, bord rosé
+      float fib = fbm(vec2(w.x*0.012, w.y*0.09) + 2.0);
+      rock = vec3(0.060,0.050,0.046)*(0.5 + 0.8*fib) + vec3(0.020,0.012,0.012)*vnoise(w*0.5);
+      float rim = clamp(dot(wn, L), 0.0, 1.0) * edgeK;
+      rock += vec3(0.40,0.20,0.19)*rim*0.7 + vec3(0.12,0.03,0.04)*edgeK*0.7;
+      vec4 near4 = texture(uTrail, uv - wn.xy*px*7.0);
+      for(int s=0;s<4;s++) rock += uMid[s]*(1.0-exp(-near4[s]*0.8))*0.24*edgeK;
     } else if(uFloor > 1.5){
       // terre en coupe : strates, racines, bord chaud qui s'effrite
       float st = fbm(vec2(w.x*0.005, w.y*0.028)+5.0);

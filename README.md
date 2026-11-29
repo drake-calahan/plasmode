@@ -2,7 +2,7 @@
 
 Tu n'es pas un être. Tu es l'instinct d'une chose qui pousse.
 
-Un jeu solo : tu guides une souche de *Physarum*, deux millions d'agents simulés sur la carte graphique, de la boîte de Petri jusqu'à la ville. Cinq actes et un épilogue, vingt-deux lieux. WebGL 2 pur, aucun moteur, aucune dépendance, son synthétisé en direct.
+Un jeu solo : tu guides une souche de *Physarum*, deux millions d'agents simulés sur la carte graphique, de la boîte de Petri jusqu'à la ville. Cinq actes et un épilogue, vingt-trois lieux. WebGL 2 pur, aucun moteur, aucune dépendance, son synthétisé en direct.
 
 ![La ville](docs/img/apercu-ville.jpg)
 

@@ -1,7 +1,7 @@
 // épilogue : premier coup d'œil sur « La rue » (vue d'ensemble, puis vue de jeu), et un peu de marche
 export default async (a) => {
   await a.sleep(2500);
-  await a.eval(`window.__noBlurPause = true; window.__g.start(20); window.__g.skipIntro(); 1`);
+  await a.eval(`window.__noBlurPause = true; window.__g.start(21); window.__g.skipIntro(); 1`);
   await a.sleep(3000);
   await a.eval(`window.__g.view(1720, 720, 1)`); await a.sleep(400); await a.shot('rue-a');
   await a.eval(`window.__g.view()`);

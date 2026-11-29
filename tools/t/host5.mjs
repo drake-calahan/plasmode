@@ -1,6 +1,6 @@
 // acte V, « Lui » : joueur scripté. Il contourne le laborantin, se colle dans son dos, puis le mène à la porte.
 export default async (a) => {
-  const L = Number(process.env.LEVEL || 19), maxT = Number(process.env.MAXT || 500);
+  const L = Number(process.env.LEVEL || 20), maxT = Number(process.env.MAXT || 500);
   await a.send('Page.reload'); await a.sleep(3500);
   await a.eval(`window.__noBlurPause = true; window.__g.start(${L}); window.__g.skipIntro(); 1`);
   const st = async () => JSON.parse(await a.eval(`(() => { const G = window.__g, g = G.game, H = g.hosts;

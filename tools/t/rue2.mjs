@@ -2,7 +2,7 @@
 export default async (a) => {
   const maxT = Number(process.env.MAXT || 420);
   await a.send('Page.reload'); await a.sleep(3500);
-  await a.eval(`window.__noBlurPause = true; window.__g.start(20); window.__g.skipIntro(); 1`);
+  await a.eval(`window.__noBlurPause = true; window.__g.start(21); window.__g.skipIntro(); 1`);
   const st = async () => JSON.parse(await a.eval(`(() => { const G = window.__g, g = G.game, H = g.hosts;
     return JSON.stringify({ mode: G.info().mode, state: g.state, t: Math.round(g.time), n: Math.round(g.species[0].count / 1000), hh: Math.round(H.heartHp),
       ctrl: H.ctrl ? [H.ctrl.kind, Math.round(H.ctrl.x), Math.round(H.ctrl.y), Math.round(H.ctrl.hp)] : null, bodies: H.bodies().length,

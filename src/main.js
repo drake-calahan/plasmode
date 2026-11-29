@@ -236,7 +236,7 @@ function capture() {
 game.on((type, d) => {
   if (type === 'load') {
     const t = d.level.tint || [1, 1, 1]; tintTo = t;
-    ren.dark = !!d.level.dark; ren.floor = d.level.floor === 'road' ? 3 : d.level.floor === 'soil' ? 2 : d.level.floor ? 1 : 0;
+    ren.dark = !!d.level.dark; ren.floor = d.level.floor === 'chair' ? 4 : d.level.floor === 'road' ? 3 : d.level.floor === 'soil' ? 2 : d.level.floor ? 1 : 0;
     // couleurs : l'emplacement du phage prend sa teinte violette, les autres retrouvent la leur
     for (let k = 0; k < 4; k++) { const pal = game.pal(k); ren.deep.set(pal.deep, k * 3); ren.mid.set(pal.mid, k * 3); ren.hot.set(pal.hot, k * 3); ren.fedFloor[k] = game.species[k].phage ? 1 : 0; }
   }
@@ -273,6 +273,7 @@ game.on((type, d) => {
     shake = Math.max(shake, 16); flash = 1; slow = 1.3; audio.play(d.species === 0 ? 'dead' : 'eliminated');
     if (d.species !== 0 && d.by === 0 && level.act !== 2) { asideQueue.unshift({ at: 0, text: ['', 'La bleue ne répond plus.', 'La rouge ne répond plus.', 'La verte ne répond plus. La verte.'][d.species] || 'Elle ne répond plus.' }); asideGap = 2.5; }
     if (d.species !== 0) ui.banner(game.nameOf(d.species) + ' s’éteint', col(d.species));
+    if (d.species !== 0 && d.by === 0 && !level.free && !level.run) trace.devore++;
   } else if (type === 'surge') { if (d.s === 0 && !demo) { audio.play('surge'); flash = Math.max(flash, 0.5); zoomPulse = 1; game.hosts.sprint = 1.8; } }
   else if (type === 'toxin') { if (!demo) audio.play('toxin'); waves.push({ x: d.x, y: d.y, r: d.r * 1.3, c: d.s === 0 ? [0.9, 1.0, 0.3] : d.s > 3 ? [1.0, 0.25, 0.3] : game.pal(d.s).mid, age: 0, dur: 0.8 }); if (d.s !== 0 && d.s < 4 && !demo && !hintShown.has('rtox')) { hintShown.add('rtox'); ui.hint(game.nameOf(d.s) + ' crache sa toxine sur ce qu’il défend. Recule, puis reviens.', 5000); } }
   else if (type === 'falter') {
@@ -290,7 +291,7 @@ game.on((type, d) => {
     waves.push({ x: d.x, y: d.y, r: 150, c: [0.6, 1.0, 0.6], age: 0, dur: 1.4 });
     if (!demo && !d.quiet) { audio.play('sugar'); const [sx, sy] = ren.worldToScreen(d.x, d.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k - 44, 'Goutte de sucre', '#b8ffb0'); if (!hintShown.has('sugar')) { hintShown.add('sugar'); ui.hint('Une goutte de sucre vient de tomber : un nœud riche, au premier qui le relie.', 6000); } }
   } else if (type === 'warn') {
-    if (!demo) { audio.play('warn'); const [sx, sy] = ren.worldToScreen(d.x, d.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k, 'Antibiotique', '#ff6a7a'); if (!hintShown.has('anti')) { hintShown.add('anti'); ui.hint('Antibiotique : le cercle rouge va tout dissoudre. Clic droit pour retirer ta matière.', 6000); } }
+    if (!demo) { audio.play('warn'); const [sx, sy] = ren.worldToScreen(d.x, d.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k, (level.labNames && level.labNames.anti) || 'Antibiotique', '#ff6a7a'); if (!hintShown.has('anti')) { hintShown.add('anti'); ui.hint('Antibiotique : le cercle rouge va tout dissoudre. Clic droit pour retirer ta matière.', 6000); } }
   }
   else if (type === 'man') {
     if (!demo) { audio.play('dead'); shake = Math.max(shake, 10); ui.banner(d.first ? 'Il est entré' : (d.name || 'Un autre') + ' est là', '#dfe8f0'); if (d.first) ui.hint('Le laborantin. Il va de nœud en nœud et les javellise : un nœud arrosé redevient libre, et stérile un moment. Reprends derrière lui, plus vite qu’il ne nettoie.', 10000); }
@@ -321,6 +322,7 @@ game.on((type, d) => {
   } else if (type === 'organLost') {
     if (!demo && d.prev === 0) { const [sx, sy] = ren.worldToScreen(d.node.x, d.node.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k - 46, ORGANS[d.organ].name + ' détruit', '#ff6a7a'); }
   } else if (type === 'memo') {
+    if (!demo && !level.free && !level.run) trace.memo++;
     if (!demo) { audio.play('capture'); const [sx, sy] = ren.worldToScreen(d.node.x, d.node.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k - 46, 'Courant mémorisé', col(0)); }
   } else if (type === 'spore') {
     if (!demo) audio.play('spore');
@@ -329,10 +331,10 @@ game.on((type, d) => {
     if (!demo) audio.play('sporeLand');
   } else if (type === 'amoeba') {
     waves.push({ x: d.x, y: d.y, r: 120, c: [0.5, 0.9, 0.85], age: 0, dur: 1.2 });
-    if (!demo) { audio.play('warn'); const [sx, sy] = ren.worldToScreen(d.x, d.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k - 50, 'Amibe', '#8ff0e0'); if (!hintShown.has('amoeba')) { hintShown.add('amoeba'); ui.hint('Une amibe : elle rampe vers la matière et la dissout. Gave-la d’un seul coup, d’un courant épais, et elle éclate.', 9000); } }
+    if (!demo) { audio.play('warn'); const [sx, sy] = ren.worldToScreen(d.x, d.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k - 50, (level.labNames && level.labNames.amoeba) || 'Amibe', '#8ff0e0'); if (!hintShown.has('amoeba')) { hintShown.add('amoeba'); ui.hint('Une amibe : elle rampe vers la matière et la dissout. Gave-la d’un seul coup, d’un courant épais, et elle éclate.', 9000); } }
   } else if (type === 'amoebaDead') {
     waves.push({ x: d.x, y: d.y, r: 200, c: [0.6, 1.0, 0.9], age: 0, dur: 1.4 }); waves.push({ x: d.x, y: d.y, r: 90, c: [1.0, 1.0, 0.9], age: 0, dur: 0.7 });
-    if (!demo) { audio.play('eliminated'); shake = Math.max(shake, 8); const [sx, sy] = ren.worldToScreen(d.x, d.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k - 50, 'Amibe éclatée', '#8ff0e0'); }
+    if (!demo) { audio.play('eliminated'); shake = Math.max(shake, 8); const [sx, sy] = ren.worldToScreen(d.x, d.y), k = innerWidth / canvas.width; ui.toast(sx * k, sy * k - 50, (level.labNames && level.labNames.amoebaDead) || 'Amibe éclatée', '#8ff0e0'); }
   }
   else if (type === 'infect') {
     waves.push({ x: d.host.x, y: d.host.y, r: d.host.kind === 'queen' ? 420 : 150, c: game.pal(0).hot, age: 0, dur: d.host.kind === 'queen' ? 2.2 : 1.1 });
@@ -418,6 +420,7 @@ function begin(lv, idx) {
   game.tier = lv.run ? Math.min(12, save.run.depth - 1) : lv.tier !== undefined ? lv.tier : lv.free ? Math.floor(Object.values(save.picks).reduce((a, b) => a + b, 0) / 1.5) : Math.max(0, idx - 2);
   game.playerPal = playerPalette(lv.run ? save.run.picks : save.picks);
   game.load(lv, lv.run ? { ...playerTraits(save.run.picks), ...STRAINS[save.run.strain].traits } : playerTraits(save.picks));
+  trace.devore = trace.memo = trace.tranche = 0;
   touch.repel = touch.all = false; touch.stick = null; stickEl.classList.remove('on'); fingers.clear();
   hintQueue = (lv.hints || []).slice(); hintShown = new Set(); asideQueue = (lv.asides || []).slice(); asideGap = 6;
   waves.length = 0; shake = 0; flash = 0;
@@ -484,9 +487,13 @@ function act(a, arg) {
   }
 }
 let resetArmed = false, lastStats = null, lostWhy = 'heart';
+const trace = { devore: 0, memo: 0, tranche: 0 };
 
 function finish() {
   const me = game.species[0];
+  // ce que la souche a fait de sa partie s'ajoute à ce qu'elle est : la fin s'en souviendra
+  if (endWin && !level.free && !level.run) { save.trace = save.trace || { devore: 0, memo: 0, tranche: 0 }; save.trace.devore += trace.devore; save.trace.memo += trace.memo; save.trace.tranche += trace.tranche; }
+  trace.devore = trace.memo = trace.tranche = 0;
   const st = { time: game.time, peak: me.peak, nodes: me.nodeCount || 0, record: false, why: endWin ? '' : lostWhy, bodies: game.hosts.on ? game.hosts.bodies().length : undefined };
   let cards = null;
   if (level.run && save.run) {
@@ -544,7 +551,7 @@ function update() {
     if (pen) gestureEnd = time;
     pen = null; gesture = null; gestureFrom = null; penSpeed *= 0.8;
   }
-  if (input.mode < 0) game.stroke(wx, wy, wx + 0.01, wy, input.radius * 0.8, true);
+  if (input.mode < 0) { game.stroke(wx, wy, wx + 0.01, wy, input.radius * 0.8, true); if (playing && game.presence(0, wx, wy, input.radius * 0.6) > 60) trace.tranche += 1 / 60; }
   {
     const mv = game.hosts.move; mv[0] = 0; mv[1] = 0;
     if (playing && game.hosts.on) {
@@ -567,7 +574,7 @@ function update() {
     asideGap -= 1 / 60;
     if (asideGap <= 0) for (let i = 0; i < asideQueue.length; i++) {
       const h = asideQueue[i];
-      if ((h.at !== undefined && game.time >= h.at) || (h.when && h.when(game))) { asideQueue.splice(i, 1); ui.aside(h.text); asideGap = 10; break; }
+      if ((h.at !== undefined && game.time >= h.at) || (h.when && h.when(game))) { asideQueue.splice(i, 1); ui.aside(h.text, level.live ? 9000 : 7500, level.liveK ? level.liveK(game) : 0); asideGap = level.live ? 7 : 10; break; }
     }
     // premières boîtes : si rien ne se passe, on rappelle le geste
     if (input.mode !== 0) idleT = game.time;

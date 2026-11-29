@@ -1,6 +1,6 @@
 # PLASMODE : manuel du joueur
 
-Tu n'es pas un être. Tu es l'instinct d'une chose qui pousse : une souche de *Physarum*, la boîte 7, observée par un laborantin dont tu lis le carnet. La campagne compte cinq actes et un épilogue, vingt-deux lieux, de la boîte de Petri jusqu'à la ville.
+Tu n'es pas un être. Tu es l'instinct d'une chose qui pousse : une souche de *Physarum*, la boîte 7, observée par un laborantin dont tu lis le carnet. La campagne compte cinq actes et un épilogue, vingt-trois lieux, de la boîte de Petri jusqu'à la ville.
 
 ## 1. Installer et lancer
 
@@ -72,19 +72,24 @@ Un organe se pose sur un de tes nœuds et prend un peu plus de la moitié de ce 
 - **La lampe, le sel, l'antibiotique, la vapeur** : les interventions du laborantin.
 - **Le laborantin lui-même**, à l'échelle du laboratoire : il javellise tes nœuds un à un.
 - **Les hôtes** (acte V) : une fourmi engluée dans ta matière devient ton corps. Les fourmis traversent la poussière qui te tue ; les soldats mordent tes corps et crachent leur acide sur ta matière. Un corps posté garde ton réseau vivant autour de lui.
+- **Le pouce** (acte V) : la main et le bras du laborantin. Des globules blancs pour rivales, des macrophages qui rampent, de l'antiseptique qui tombe, et son carnet qui s'écrit pendant que tu joues.
 - **La rue et la ville** (épilogue) : des passants à gagner d'une main serrée, des agents en combinaison, des réverbères qui brûlent, des stations de métro à relier avant l'aube.
 
-## 7. Réglages
+## 7. Les fins
+
+Le jeu retient ce que ta souche a le plus fait pendant la campagne : dévorer ses rivales, mémoriser des courants avec ses Ganglions, ou trancher dans sa propre matière. La dernière page du carnet en dépend : il y a trois fins.
+
+## 8. Réglages
 
 Dans le menu « Réglages » : volume, musique, férocité des rivales, finesse de la matière, halo, tremblement, compteur d'images. Si le jeu rame à l'écran-titre, il baisse lui-même la finesse d'un cran et se relance. Sur téléphone, la finesse part plus bas ; tu peux la remonter.
 
 Après chaque défaite sur un même lieu, le jeu s'adoucit un peu (jusqu'à quatre fois).
 
-## 8. Sauvegarde
+## 9. Sauvegarde
 
 La progression est enregistrée par le navigateur. Sur PC avec `Jouer.bat`, elle vit dans le dossier `.profil` à côté du jeu : garde ce dossier si tu déplaces le jeu. En ligne ou sur téléphone, elle est liée au navigateur et à l'adresse du site.
 
-## 9. En cas de souci
+## 10. En cas de souci
 
 - **« PLASMODE ne peut pas démarrer »** : le navigateur ou la carte graphique ne gère pas WebGL 2 avec rendu en virgule flottante. Mets à jour le navigateur et le pilote graphique, ou essaie Chrome.
 - **Le jeu est lent** : Réglages, baisse la finesse de la matière ; ferme les autres onglets.

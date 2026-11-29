@@ -244,10 +244,20 @@ export class UI {
   }
 
   ending(save) {
-    this.show('ending', `<div class="panel"><div class="note penche"><b>Jour 25</b>(Plus d’écriture. Une empreinte de main, jaune, au milieu de la page.)</div>
-      <div class="kicker">Fin de la culture</div><h2>Croissance absolue</h2>
-      <div class="brief" style="margin-top:3vh">Le jour se lève sur une ville qui ne sait pas encore. Les rames partent à l’heure. Dans les wagons, tout le monde regarde dans la même direction.
-Tu ne sais pas ce qu’est un pays. Tu sais seulement que c’est grand, que c’est tiède par endroits, et que rien n’y pousse encore.
+    // trois fins, selon ce que la souche a le plus fait : dévorer, se souvenir, s'amputer
+    const t = save.trace || { devore: 0, memo: 0, tranche: 0 }, sc = { absorbe: t.devore * 1.0, complice: t.memo * 2.5 + 0.5, seule: t.tranche / 14 };
+    const fin = Object.keys(sc).sort((x, y) => sc[y] - sc[x])[0];
+    const F = {
+      absorbe: { page: '(Plus d’écriture. Une empreinte de main, jaune, au milieu de la page.)', titre: 'Croissance absolue',
+        texte: 'Tu as tout dévoré, et lui avec. Il ne reste personne pour regarder par ses yeux : seulement une faim qui marche.\nLe jour se lève sur une ville qui ne sait pas encore. Les rames partent à l’heure. Dans les wagons, tout le monde regarde dans la même direction.\nTu ne sais pas ce qu’est un pays. Tu sais seulement que c’est grand, que c’est tiède par endroits, et que rien n’y pousse encore.' },
+      complice: { page: 'Je me souviens de tout. Elle aussi. Nous avons décidé ensemble de ne plus rien écrire ici.', titre: 'Symbiose',
+        texte: 'Tu t’es souvenue de chaque chemin, et tu t’es souvenue de lui. Il est encore là, quelque part entre tes veines, lucide, d’accord. Il te montre les rues ; tu lui épargnes la peur.\nLe jour se lève. Il tient la porte du métro à une inconnue, et lui sourit, et lui serre la main.\nVous ne savez pas ce qu’est un pays. Vous savez seulement que c’est grand, et que vous avez le temps.' },
+      seule: { page: '(La page est propre. Entre deux feuillets, une veine sèche, coupée net, qui s’effrite sous le doigt.)', titre: 'Mue',
+        texte: 'Tu as toujours su lâcher ce qui te ronge. Au matin, tu le lâches aussi : il se réveille sur un banc, la main vide, sans rien se rappeler des deux derniers jours.\nToi, tu es déjà plus bas, dans le noir humide, sans corps à porter, sans carnet à tenir.\nTu ne sais pas ce qu’est un pays. Tu sais seulement que ça descend, et que rien n’y pousse encore.' },
+    }[fin];
+    this.show('ending', `<div class="panel"><div class="note penche"><b>Jour 25</b>${esc(F.page)}</div>
+      <div class="kicker">Fin de la culture</div><h2>${esc(F.titre)}</h2>
+      <div class="brief" style="margin-top:3vh">${esc(F.texte)}
 Rien n’y pousse encore.</div>
       <div class="rapport">RAPPORT D’INTERVENTION · 25 novembre<br>Laboratoire vide, porte fermée à clé de l’extérieur. Un carnet sur le bureau, pages collées entre elles. Prélèvements négatifs. Un second carnet, plus ancien, initiales R. D., versé au dossier.<br>L’agent rédacteur signale une démangeaison au pouce. Sans suite.</div>
       ${this.genome(save.picks)}
@@ -348,9 +358,16 @@ Rien n’y pousse encore.</div>
   }
 
   // aparté du laborantin, écrit à la main dans un coin de l'écran
-  aside(text, dur = 7500) {
+  // k (0..1) : à quel point la main qui écrit n'est plus tout à fait la sienne ; l'écriture penche, bégaie, s'effiloche
+  aside(text, dur = 7500, k = 0) {
     const e = this.hud.querySelector('.aside');
     clearTimeout(this.asideT);
+    if (k > 0.3) {
+      let out = '', seed = text.length * 7 + 3; const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+      for (const ch of text) { out += ch; if (/[a-zéèêàùç]/i.test(ch) && rnd() < (k - 0.3) * 0.22) out += ch; if (ch === ' ' && rnd() < (k - 0.5) * 0.3) out += ' '; }
+      text = k > 0.85 ? out.toLowerCase().replace(/[.,]/g, '') : out;
+    }
+    e.style.fontStyle = k > 0.3 ? 'italic' : ''; e.style.letterSpacing = k > 0.3 ? (k * 0.08).toFixed(3) + 'em' : ''; e.style.color = k > 0.3 ? `rgb(${Math.round(217 + 30 * k)}, ${Math.round(210 - 10 * k)}, ${Math.round(189 - 90 * k)})` : '';
     e.textContent = text; e.classList.add('on');
     this.asideT = setTimeout(() => e.classList.remove('on'), dur);
   }
