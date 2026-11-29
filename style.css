@@ -218,3 +218,7 @@ body.touch .screen.on { overflow-y: auto; justify-content: safe center; padding:
 #diag { position: fixed; inset: 3vh 3vw; z-index: 99; overflow: auto; padding: 14px 18px; background: rgba(4,8,12,.94); border: 1px solid rgba(255,178,26,.5); border-radius: 10px; color: #e8dec4; font: 12px/1.5 Consolas, monospace; -webkit-user-select: text; user-select: text; }
 #diag pre { white-space: pre-wrap; word-break: break-word; margin: 10px 0; }
 #diag button { font: inherit; padding: 8px 18px; background: none; color: #ffb21a; border: 1px solid #ffb21a; border-radius: 8px; }
+
+/* un écran plus haut que la fenêtre (sept rangées de lieux) défile au lieu de se couper */
+.screen.on { overflow-y: auto; justify-content: safe center; }
+.screen { scrollbar-width: none; } .screen::-webkit-scrollbar { display: none; }

@@ -1,6 +1,6 @@
 # PLASMODE : manuel du joueur
 
-Tu n'es pas un être. Tu es l'instinct d'une chose qui pousse : une souche de *Physarum*, la boîte 7, observée par un laborantin dont tu lis le carnet. La campagne compte cinq actes et un épilogue, vingt-trois lieux, de la boîte de Petri jusqu'à la ville.
+Tu n'es pas un être. Tu es l'instinct d'une chose qui pousse : une souche de *Physarum*, la boîte 7, observée par un laborantin dont tu lis le carnet. La campagne compte six actes et un épilogue, vingt-trois lieux, de la boîte de Petri jusqu'à la ville.
 
 ## 1. Installer et lancer
 
@@ -72,7 +72,7 @@ Un organe se pose sur un de tes nœuds et prend un peu plus de la moitié de ce 
 - **La lampe, le sel, l'antibiotique, la vapeur** : les interventions du laborantin.
 - **Le laborantin lui-même**, à l'échelle du laboratoire : il javellise tes nœuds un à un.
 - **Les hôtes** (acte V) : une fourmi engluée dans ta matière devient ton corps. Les fourmis traversent la poussière qui te tue ; les soldats mordent tes corps et crachent leur acide sur ta matière. Un corps posté garde ton réseau vivant autour de lui.
-- **Le pouce** (acte V) : la main et le bras du laborantin. Des globules blancs pour rivales, des macrophages qui rampent, de l'antiseptique qui tombe, et son carnet qui s'écrit pendant que tu joues.
+- **Le pouce et Lui** (acte VI) : d'abord la main et le bras du laborantin, avec des globules blancs pour rivales, des macrophages qui rampent, de l'antiseptique qui tombe, et son carnet qui s'écrit pendant que tu joues. Puis lui tout entier, revenu au laboratoire avec son pulvérisateur, et Mercier après lui.
 - **La rue et la ville** (épilogue) : des passants à gagner d'une main serrée, des agents en combinaison, des réverbères qui brûlent, des stations de métro à relier avant l'aube.
 
 ## 7. Les fins

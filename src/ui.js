@@ -99,7 +99,7 @@ export class UI {
     };
     const acts = ACTS.map((a, ai) => {
       const first = LEVELS.findIndex(l => l.act === ai), open = first <= save.unlocked;
-      return `<div class="act ${open ? '' : 'shut'}"><div class="acth"><b>${ai === 5 ? 'Épilogue' : 'Acte ' + ROMAN[ai]}</b><span>${esc(open ? a.name : '· · ·')}</span><i>${esc(open ? a.sub : '')}</i></div>
+      return `<div class="act ${open ? '' : 'shut'}"><div class="acth"><b>${ai === 6 ? 'Épilogue' : 'Acte ' + ROMAN[ai]}</b><span>${esc(open ? a.name : '· · ·')}</span><i>${esc(open ? a.sub : '')}</i></div>
         <div class="dishes">${LEVELS.map((l, i) => l.act === ai ? cell(l, i) : '').join('')}</div></div>`;
     }).join('');
     this.show('levels', `<div class="panel" style="max-width:min(150vh,94vw)"><div class="kicker">La culture</div><h2>Les boîtes</h2>
@@ -114,10 +114,10 @@ export class UI {
   }
 
   brief(level, idx, run) {
-    const kick = level.run ? 'Culture sans fin · profondeur ' + run.depth : level.free ? 'Culture libre' : (level.act !== undefined ? (level.act === 5 ? 'Épilogue · ' : 'Acte ' + ROMAN[level.act] + ' · ') : '') + ((level.act || 0) >= 3 ? 'Lieu ' : 'Boîte ') + ROMAN[idx];
+    const kick = level.run ? 'Culture sans fin · profondeur ' + run.depth : level.free ? 'Culture libre' : (level.act !== undefined ? (level.act === 6 ? 'Épilogue · ' : 'Acte ' + ROMAN[level.act] + ' · ') : '') + ((level.act || 0) >= 3 ? 'Lieu ' : 'Boîte ') + ROMAN[idx];
     const note = level.note ? `<div class="note${level.penche ? ' penche' : ''}"><b>${esc(level.day || '')}</b>${esc(level.note)}</div>` : '';
     const opens = level.act !== undefined && LEVELS.findIndex(l => l.act === level.act) === idx;
-    const actCard = opens ? `<div class="actcard"><i>${level.act === 5 ? 'Épilogue' : 'Acte ' + ROMAN[level.act]}</i><b>${esc(ACTS[level.act].name)}</b></div>` : '';
+    const actCard = opens ? `<div class="actcard"><i>${level.act === 6 ? 'Épilogue' : 'Acte ' + ROMAN[level.act]}</i><b>${esc(ACTS[level.act].name)}</b></div>` : '';
     this.show('brief', `<div class="panel">${actCard}${note}<div class="kicker">${kick}</div><h2>${esc(level.name)}</h2>
       <div class="sub">${esc(level.sub || '')}</div>
       ${level.brief ? `<div class="brief">${esc(tactile(level.brief))}</div>` : ''}
@@ -171,7 +171,7 @@ export class UI {
   // page de carnet qui ouvre un acte : elle se tourne avant le premier lieu
   interlude(level) {
     const a = ACTS[level.act], pg = a.page;
-    this.show('interlude', `<div class="panel"><div class="actcard"><i>${level.act === 5 ? 'Épilogue' : 'Acte ' + ROMAN[level.act]}</i><b>${esc(a.name)}</b></div>
+    this.show('interlude', `<div class="panel"><div class="actcard"><i>${level.act === 6 ? 'Épilogue' : 'Acte ' + ROMAN[level.act]}</i><b>${esc(a.name)}</b></div>
       <div class="note inter${pg.penche ? ' penche' : ''}"><b>${esc(pg.day)}</b>${esc(pg.text)}</div>
       <div class="row" style="margin-top:4vh"><button class="btn primary" data-act="page">Tourner la page</button><button class="btn" data-act="title">Retour</button></div></div>`, 'veil deep');
   }
@@ -184,7 +184,7 @@ export class UI {
       if (l.note) out.push(`<div class="note page${l.penche ? ' penche' : ''}"><b>${esc(l.day || '')}</b>${esc(l.note)}</div>`);
     });
     const pages = out.join('');
-    const last = save.done.ville ? `<div class="note page penche"><b>Jour 25</b>(Plus d’écriture. Une empreinte de main, jaune, au milieu de la page.)</div><div class="rapport page">RAPPORT D’INTERVENTION · 25 novembre<br>Laboratoire vide, porte fermée à clé de l’extérieur. Un carnet sur le bureau, pages collées entre elles. Prélèvements négatifs. Un second carnet, plus ancien, initiales R. D., versé au dossier.<br>L’agent rédacteur signale une démangeaison au pouce. Sans suite.</div>` : '';
+    const last = save.done.ville ? `<div class="note page penche"><b>Jour 25</b>${esc(this.fin(save).page)}</div><div class="rapport page">RAPPORT D’INTERVENTION · 25 novembre<br>Laboratoire vide, porte fermée à clé de l’extérieur. Un carnet sur le bureau, pages collées entre elles. Prélèvements négatifs. Un second carnet, plus ancien, initiales R. D., versé au dossier.<br>L’agent rédacteur signale une démangeaison au pouce. Sans suite.</div>` : '';
     this.show('carnet', `<div class="panel" style="max-width:min(120vh,92vw)"><div class="kicker">Boîte 7</div><h2>Le carnet</h2>
       <div class="carnet">${pages}${last}</div>
       <div class="row" style="margin-top:2.5vh"><button class="btn primary" data-act="title">Retour</button></div></div>`, 'veil deep');
@@ -214,7 +214,7 @@ export class UI {
   result(win, st, cards, save, level, hasNext) {
     const n3 = win && !level.free ? stars(level, st.time) : 0;
     const margin = level.free ? '' : win ? ['', 'Elle a mis du temps. Mais elle y est arrivée.', 'Elle apprend. Chaque boîte un peu plus vite.', 'Trop rapide. Ce n’est pas normal. Ce n’est pas normal du tout.'][n3]
-      : (st.why === 'fail' ? ((level.failText && level.failText.margin) || 'Bac stérile à l’ouverture. Enfin.') : st.why === 'host' ? 'Plus rien ne bouge le long de la plinthe. J’ai dû rêver.' : level.host ? 'Plus de fourmis ce matin. Aucune.' : level.act === 2 ? 'Le bac est propre. J’y ai presque cru.' : level.act === 3 ? 'Plus de jaune sous l’évier. J’ai repassé la javel, par précaution.' : level.act === 5 ? '(La page est restée blanche.)' : 'Boîte 7 inerte ce matin. Dommage. Je réensemence.');
+      : (st.why === 'fail' ? ((level.failText && level.failText.margin) || 'Bac stérile à l’ouverture. Enfin.') : st.why === 'host' ? 'Plus rien ne bouge le long de la plinthe. J’ai dû rêver.' : level.act === 4 ? 'Plus de fourmis ce matin. Aucune.' : level.act === 5 ? 'Javel, garrot, antibiotiques. Le point jaune a pâli. Je crois.' : level.act === 6 ? '(La page est restée blanche.)' : level.act === 2 ? 'Le bac est propre. J’y ai presque cru.' : level.act === 3 ? 'Plus de jaune sous l’évier. J’ai repassé la javel, par précaution.' : 'Boîte 7 inerte ce matin. Dommage. Je réensemence.');
     const marginHtml = margin ? `<div class="note small"><b>En marge du carnet</b>${esc(margin)}</div>` : '';
     if (level.run) {
       const stats2 = `<div class="stats"><div class="stat"><b>${fmtTime(st.time)}</b><span>Durée</span></div><div class="stat"><b>${fmtMass(st.peak)}</b><span>Matière maximale</span></div><div class="stat"><b>${win ? st.depth : st.reached}</b><span>${win ? 'Boîte franchie' : 'Boîtes franchies'}</span></div></div>`;
@@ -244,7 +244,7 @@ export class UI {
       <div class="sub">${esc(level.winText || 'Il ne reste qu’une couleur sur la gélose.')}</div>${stats}${marginHtml}${pick}</div>`, 'veil deep');
   }
 
-  ending(save) {
+  fin(save) {
     // trois fins, selon ce que la souche a le plus fait : dévorer, se souvenir, s'amputer
     const t = save.trace || { devore: 0, memo: 0, tranche: 0 }, sc = { absorbe: t.devore * 1.0, complice: t.memo * 2.5 + 0.5, seule: t.tranche / 14 };
     const fin = Object.keys(sc).sort((x, y) => sc[y] - sc[x])[0];
@@ -256,6 +256,10 @@ export class UI {
       seule: { page: '(La page est propre. Entre deux feuillets, une veine sèche, coupée net, qui s’effrite sous le doigt.)', titre: 'Mue',
         texte: 'Tu as toujours su lâcher ce qui te ronge. Au matin, tu le lâches aussi : il se réveille sur un banc, la main vide, sans rien se rappeler des deux derniers jours.\nToi, tu es déjà plus bas, dans le noir humide, sans corps à porter, sans carnet à tenir.\nTu ne sais pas ce qu’est un pays. Tu sais seulement que ça descend, et que rien n’y pousse encore.' },
     }[fin];
+    return F;
+  }
+  ending(save) {
+    const F = this.fin(save);
     this.show('ending', `<div class="panel"><div class="note penche"><b>Jour 25</b>${esc(F.page)}</div>
       <div class="kicker">Fin de la culture</div><h2>${esc(F.titre)}</h2>
       <div class="brief" style="margin-top:3vh">${esc(F.texte)}

@@ -835,7 +835,7 @@ export class Game {
     if (!this.menCfg.length || this.manGone) return;
     for (const cfg of this.menCfg) if (!cfg.came && (cfg.afterTaken !== undefined ? this.takenAt !== undefined && this.time >= this.takenAt + cfg.afterTaken : this.time >= (cfg.at ?? 30))) {
       cfg.came = true; this._manGrid = null;
-      this.men.push({ cfg, x: cfg.door[0], y: cfg.door[1] + (this.men.length ? 60 : 0), angle: Math.PI, think: this.men.length * 1.1, spray: 0, sprayMax: 2.8, cd: 2, field: null, tx: 0, ty: 0, step: 0, flee: false, walk: 0, name: cfg.name || 'Le laborantin' });
+      this.men.push({ inf: cfg.inf0 || 0, cfg, x: cfg.door[0], y: cfg.door[1] + (this.men.length ? 60 : 0), angle: Math.PI, think: this.men.length * 1.1, spray: 0, sprayMax: 2.8, cd: 2, field: null, tx: 0, ty: 0, step: 0, flee: false, walk: 0, name: cfg.name || 'Le laborantin' });
       this.emit('man', { x: cfg.door[0], y: cfg.door[1], name: cfg.name || null, first: this.men.length === 1 });
     }
     this.man = this.men[0] || null;

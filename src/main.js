@@ -275,7 +275,7 @@ game.on((type, d) => {
     waves.push({ x: d.node.x, y: d.node.y, r: 200, c: game.pal(d.by).mid, age: 0, dur: 1.2 });
     if (demo) return;
     shake = Math.max(shake, 16); flash = 1; slow = 1.3; audio.play(d.species === 0 ? 'dead' : 'eliminated');
-    if (d.species !== 0 && d.by === 0 && level.act !== 2) { asideQueue.unshift({ at: 0, text: ['', 'La bleue ne répond plus.', 'La rouge ne répond plus.', 'La verte ne répond plus. La verte.'][d.species] || 'Elle ne répond plus.' }); asideGap = 2.5; }
+    if (d.species !== 0 && d.by === 0 && level.act !== 2 && !(level.names && level.names[d.species])) { asideQueue.unshift({ at: 0, text: ['', 'La bleue ne répond plus.', 'La rouge ne répond plus.', 'La verte ne répond plus. La verte.'][d.species] || 'Elle ne répond plus.' }); asideGap = 2.5; }
     if (d.species !== 0) ui.banner(game.nameOf(d.species) + ' s’éteint', col(d.species));
     if (d.species !== 0 && d.by === 0 && !level.free && !level.run) trace.devore++;
   } else if (type === 'surge') { if (d.s === 0 && !demo) { audio.play('surge'); flash = Math.max(flash, 0.5); zoomPulse = 1; game.hosts.sprint = 1.8; } }
@@ -851,7 +851,7 @@ function render(rdt = 1 / 60) {
 // ---- diagnostic (?diag=1) : ce que la carte graphique sait faire, et ce que la simulation produit vraiment sur cet appareil ----
 async function diagnostic() {
   const L = [], add = (k, v) => L.push(k + ' : ' + v), tryIt = (k, f) => { try { add(k, f()); } catch (e) { add(k, 'ERREUR ' + e.message); } };
-  add('version', '1.3.1'); add('navigateur', navigator.userAgent);
+  add('version', '1.4.0'); add('navigateur', navigator.userAgent);
   add('écran', `${innerWidth}x${innerHeight} css, densité ${devicePixelRatio}, toile ${canvas.width}x${canvas.height}, doigt ${TOUCH}, téléphone ${PHONE}, finesse ${save.opts.quality}, profil ${PROF.name}, résolution ${Math.round(resK * 100)} %, halo ${ren.bloomMips}`);
   tryIt('carte', () => { const d = gl.getExtension('WEBGL_debug_renderer_info'); return d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); });
   tryIt('extensions', () => ['EXT_color_buffer_float', 'EXT_color_buffer_half_float', 'EXT_float_blend', 'OES_texture_float_linear'].map(x => x + '=' + (gl.getExtension(x) ? 'oui' : 'NON')).join(', '));
