@@ -40,7 +40,11 @@ layout(location=0) out vec4 oA;
 layout(location=1) out vec4 oB;
 
 uint hash(uint x){ x ^= x>>16; x*=0x7feb352dU; x^=x>>15; x*=0x846ca68bU; x^=x>>16; return x; }
-float rnd(inout uint s){ s = hash(s); return float(s)*(1.0/4294967295.0); }
+// Tirage au sort. Certaines cartes de téléphone (Adreno) rendent toujours 0 avec un entier passé en « inout » puis converti
+// en flottant sur 32 bits : tous les agents naissaient alors au même point et bougeaient d'un seul bloc. On garde donc la graine
+// dans une variable globale, on ne convertit que 24 bits, et on y mêle un sel flottant propre à chaque agent et à chaque image.
+uint gSeed; float gSalt;
+float rnd(){ gSeed = hash(gSeed); gSalt = fract(gSalt*1.6180339 + 0.7548776); return fract(float(gSeed >> 8u)*(1.0/16777216.0) + gSalt); }
 
 float sense(vec2 p, int s, float repel, float scentGain){
   vec2 uv = p/uSim;
@@ -60,17 +64,18 @@ float sense(vec2 p, int s, float repel, float scentGain){
 void main(){
   ivec2 id = ivec2(gl_FragCoord.xy);
   vec4 A = texelFetch(uA,id,0), B = texelFetch(uB,id,0);
-  uint seed = hash(uint(id.x)*1973u + uint(id.y)*9277u + uFrame*26699u);
+  gSeed = hash(uint(id.x)*1973u + uint(id.y)*9277u + uFrame*26699u);
+  gSalt = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)) + fract(uTime*0.137)*6.2831853)*43758.5453);
 
   if(B.x < -0.5){
     oA = A; oB = vec4(-1.0, 0.0, 0.0, B.w);
-    float r1 = rnd(seed), r2 = rnd(seed);
+    float r1 = rnd(), r2 = rnd();
     if(r2 < uSpawnP){
       vec4 e = texelFetch(uSpawn, ivec2(int(r1*${SPAWN_N}.0), 0), 0);
       if(e.z > -0.5){
-        float a = rnd(seed)*6.2831853, rr = sqrt(rnd(seed))*e.w;
-        oA = vec4(e.xy + vec2(cos(a),sin(a))*rr, rnd(seed)*6.2831853, 1.0);
-        oB = vec4(e.z, 3.0, 0.0, rnd(seed));
+        float a = rnd()*6.2831853, rr = sqrt(rnd())*e.w;
+        oA = vec4(e.xy + vec2(cos(a),sin(a))*rr, rnd()*6.2831853, 1.0);
+        oB = vec4(e.z, 3.0, 0.0, rnd());
       }
     }
     return;
@@ -90,7 +95,7 @@ void main(){
     vec4 fl = textureLod(uFlow, fuv, 0.0);
     if(fl.z > 0.04 && fract(B.w*3.713) < fp.x){
       speed *= 1.0 + (fp.z-1.0)*min(1.0, fl.z*1.5);
-      if(rnd(seed) < min(1.0, fl.z*1.4)*fp.y){
+      if(rnd() < min(1.0, fl.z*1.4)*fp.y){
         float want = atan(fl.y, fl.x);
         float diff = mod(want - h + 3.14159265, 6.2831853) - 3.14159265;
         h += clamp(diff, -ta.w*1.6, ta.w*1.6);
@@ -112,7 +117,7 @@ void main(){
       float str = abs(uWill[i].z);
       speed *= mix(1.0, uWillB[i].y, smoothstep(0.0,0.3,f));
       if(attract && dl < uWillB[i].z) continue;
-      if(rnd(seed) < str*k){
+      if(rnd() < str*k){
         float want = attract ? atan(d.y,d.x) : atan(-d.y,-d.x);
         float diff = mod(want - h + 3.14159265, 6.2831853) - 3.14159265;
         h += clamp(diff, -ta.w*1.6, ta.w*1.6);
@@ -127,18 +132,18 @@ void main(){
     float L = sense(p + vec2(cos(h+sa),sin(h+sa))*sd, s, tb.w, tc.x);
     float R = sense(p + vec2(cos(h-sa),sin(h-sa))*sd, s, tb.w, tc.x);
     if(F>L && F>R){ }
-    else if(F<L && F<R){ h += (rnd(seed)-0.5)*2.0*ta.w; }
+    else if(F<L && F<R){ h += (rnd()-0.5)*2.0*ta.w; }
     else if(L>R){ h += ta.w; }
     else { h -= ta.w; }
-    if(max(F,max(L,R)) < 0.03 && min(F,min(L,R)) > -1.0) h += (rnd(seed)-0.5)*0.8;
+    if(max(F,max(L,R)) < 0.03 && min(F,min(L,R)) > -1.0) h += (rnd()-0.5)*0.8;
   }
-  h += (rnd(seed)-0.5)*tc.y;
+  h += (rnd()-0.5)*tc.y;
 
   vec2 np = p + vec2(cos(h),sin(h))*speed*uDt;
   vec2 uv = np/uSim;
   vec4 w = textureLod(uWall, uv, 0.0);
   if(uv.x<0.0||uv.y<0.0||uv.x>1.0||uv.y>1.0||w.r>0.5){
-    np = p; h = rnd(seed)*6.2831853; uv = p/uSim; w = textureLod(uWall, uv, 0.0);
+    np = p; h = rnd()*6.2831853; uv = p/uSim; w = textureLod(uWall, uv, 0.0);
   }
 
   vec4 t = textureLod(uTrail, uv, 0.0);
@@ -179,7 +184,7 @@ void main(){
   float sp = float(s);
   float age = B.z + uDt;
   if(e <= 0.0){
-    if(!phage && phS >= 0 && dmgPh > 0.5*(dmg+harm) && rnd(seed) < uPhage.x){
+    if(!phage && phS >= 0 && dmgPh > 0.5*(dmg+harm) && rnd() < uPhage.x){
       // dévoré par le phage : la matière change de camp
       sp = float(phS); e = 1.0; flag = 3.0; age = 0.0;
     } else { sp = -1.0; flag = (dmg+harm > hunger) ? 1.0 : 2.0; }
