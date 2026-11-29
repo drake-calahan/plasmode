@@ -219,8 +219,9 @@ document.getElementById('ui').addEventListener('click', e => {
   else if (k === 'tab') { if (!game.hosts.switchNext()) audio.play('deny'); }
   else if (k === 'order') { if (game.hosts.had && !game.hosts.postOne()) game.hosts.recall(); }
   else if (k === 'lure') game.hosts.useLure();
+  else if (k === 'view') { cam.z = cam.z > 1.04 ? 1 : Math.max(fillZ, 1); }
   else if (k === 'map') { if (keys.has('KeyV')) keys.delete('KeyV'); else keys.add('KeyV'); }
-  for (const el of document.querySelectorAll('.ab')) { const a = el.dataset.ab; if (a === 'repel') el.classList.toggle('armed', touch.repel); if (a === 'all') el.classList.toggle('armed', touch.all); if (a === 'map') el.classList.toggle('armed', keys.has('KeyV')); }
+  for (const el of document.querySelectorAll('.ab')) { const a = el.dataset.ab; if (a === 'repel') el.classList.toggle('armed', touch.repel); if (a === 'all') el.classList.toggle('armed', touch.all); if (a === 'map') el.classList.toggle('armed', keys.has('KeyV')); if (a === 'view') el.classList.toggle('armed', cam.z <= 1.04); }
 });
 
 // capture d'écran (touche C) : l'image du jeu, sans l'interface, enregistrée dans captures/
@@ -420,6 +421,12 @@ function startDemo() {
   game.load(level, null);
   demoTimer = 0;
 }
+// rapprochement qui fait remplir à la boîte la hauteur utile de l'écran (entre le bandeau du haut et les pastilles du bas)
+let fillZ = 1, fillTold = false;
+function fillZoom() {
+  const dishH = ren.baseScale() * SIM_H * innerWidth / canvas.width, z = Math.min(2.2, innerHeight * 0.8 / dishH);
+  return z > 1.08 ? z : 1;
+}
 function begin(lv, idx) {
   level = lv; levelIdx = idx;
   game.difficulty = save.opts.diff;
@@ -432,10 +439,15 @@ function begin(lv, idx) {
   hintQueue = (lv.hints || []).slice(); hintShown = new Set(); asideQueue = (lv.asides || []).slice(); asideGap = 6;
   waves.length = 0; shake = 0; flash = 0;
   input.radius = (lv.host && game.hosts.ctrl ? 170 : 150 * (lv.world || 1)) * (TOUCH ? 1.35 : 1); input.l = input.r = false;
+  // écran presque carré (téléphone pliant, tablette) : la boîte, bien plus large que haute, n'y tenait qu'en bandeau ;
+  // au doigt, on s'approche pour qu'elle remplisse la hauteur, deux doigts font glisser la vue, une pastille montre toute la boîte
+  const fz = TOUCH && !lv.cam && !lv.demo && !lv.host ? fillZoom() : 1;
+  document.body.classList.toggle('remplit', fz > 1);
   ui.hide(); ui.hudOn(lv, idx, game.unlock);
   document.body.classList.add('playing');
   audio.setKey(idx < 0 ? Math.floor(Math.random() * 10) : idx);
   cam.z = 1; cam.x = SIM_W / 2; cam.y = SIM_H / 2; cam.hk = 0; cam.hz = 2.1;
+  if (fz > 1) { const h = game.nodes.find(n => n.isHeart && n.home === 0); cam.z = fillZ = fz; if (h) { cam.x = h.x; cam.y = h.y; } if (!fillTold) { fillTold = true; hintQueue.push({ at: 3, text: 'La boîte déborde de l’écran : deux doigts font glisser la vue, « Toute la boîte » la montre en entier.' }); } } else fillZ = 1;
   if (lv.cam) { cam.x = lv.cam.x; cam.y = lv.cam.y; cam.z = lv.cam.z; } idleT = 0; hostAuto = null; keys.clear();
   mode = 'play'; ren.fade = 0; introT = 0; focus = null; alarmT = 0;
   audio.play('start');
@@ -857,7 +869,7 @@ function render(rdt = 1 / 60) {
 // ---- diagnostic (?diag=1) : ce que la carte graphique sait faire, et ce que la simulation produit vraiment sur cet appareil ----
 async function diagnostic() {
   const L = [], add = (k, v) => L.push(k + ' : ' + v), tryIt = (k, f) => { try { add(k, f()); } catch (e) { add(k, 'ERREUR ' + e.message); } };
-  add('version', '1.4.2'); add('navigateur', navigator.userAgent);
+  add('version', '1.4.3'); add('navigateur', navigator.userAgent);
   add('écran', `${innerWidth}x${innerHeight} css, densité ${devicePixelRatio}, toile ${canvas.width}x${canvas.height}, doigt ${TOUCH}, téléphone ${PHONE}, finesse ${save.opts.quality}, profil ${PROF.name}, résolution ${Math.round(resK * 100)} %, halo ${ren.bloomMips}`);
   tryIt('carte', () => { const d = gl.getExtension('WEBGL_debug_renderer_info'); return d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); });
   tryIt('extensions', () => ['EXT_color_buffer_float', 'EXT_color_buffer_half_float', 'EXT_float_blend', 'OES_texture_float_linear'].map(x => x + '=' + (gl.getExtension(x) ? 'oui' : 'NON')).join(', '));
