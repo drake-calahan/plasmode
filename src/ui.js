@@ -283,6 +283,7 @@ export class UI {
     if (unlock.includes('bud') && !hostPlay) ab.push(['bud', T ? 'Toucher' : 'A', 'Bourgeon']);
     if (hostPlay) { if (T) { ab.push(['tab', 'Toucher', 'Changer de corps']); ab.push(['order', 'Toucher', 'Poster · rappeler']); if (!level.host.noLure) ab.push(['lure', 'Toucher', 'Phéromone']); ab.push(['map', 'Armer', 'Vue d’ensemble']); }
       else { ab.push(['walk', 'Z Q S D', 'Marcher']); ab.push(['tab', 'Tab', 'Changer de corps']); ab.push(['order', 'F · G', 'Poster · rappeler']); if (!level.host.noLure) ab.push(['lure', 'R', 'Phéromone']); ab.push(['map', 'V', 'Vue d’ensemble']); } }
+    if (T && !hostPlay && document.body.classList.contains('remplit')) ab.push(['view', 'Toucher', 'Toute la boîte']);
     if (T) ab.push(['pause', 'Toucher', 'Pause']);
     this.hud.querySelector('.abil').innerHTML = ab.map(a => `<div class="ab" data-ab="${a[0]}"><div class="k">${a[1]}</div><div class="n">${a[2]}</div><div class="cd" style="width:0"></div></div>`).join('');
     this.abEls = {}; this.hud.querySelectorAll('.ab').forEach(e => this.abEls[e.dataset.ab] = e);
