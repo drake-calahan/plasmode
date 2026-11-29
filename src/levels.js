@@ -191,11 +191,16 @@ const labLabels = (rooms) => [
 
 export const ACTS = [
   { name: 'La boîte', sub: 'Jours 1 à 5' },
-  { name: 'L\'incubateur', sub: 'Jours 7 à 15' },
-  { name: 'Dehors', sub: 'Nuit 16 et après' },
-  { name: 'Le laboratoire', sub: 'Changement d’échelle' },
-  { name: 'L’hôte', sub: 'Dans le mur' },
-  { name: 'La ville', sub: 'Nuit 24' },
+  { name: 'L\'incubateur', sub: 'Jours 7 à 15',
+    page: { day: 'Jour 6', text: 'J’ai déménagé la 7 dans l’incubateur, à trente degrés, dans le noir. C’est là qu’on met ce qu’on veut voir grandir. Je me suis coupé le pouce en refermant la porte. Rien de grave. J’ai remis un gant par-dessus.' } },
+  { name: 'Dehors', sub: 'Nuit 16 et après',
+    page: { day: 'Nuit 16', text: 'Plus de courant. L’incubateur a fait un bruit de frigo qui s’arrête. J’ai cherché la lampe de poche à tâtons, j’ai ouvert des boîtes pour vérifier, je ne sais plus lesquelles. Tout au fond, derrière les autres, il y en a une que je n’ai jamais ouverte. L’étiquette n’est pas de mon écriture.' } },
+  { name: 'Le laboratoire', sub: 'Changement d’échelle',
+    page: { day: 'Nuit 17, vingt-deux heures', text: 'La vapeur a tourné quarante minutes. J’ai regardé par le hublot : le bac est blanc, propre, mort. J’ai signé la fiche de stérilisation. Puis j’ai vu le couvercle, entrouvert d’un doigt, et une trace humide qui allait vers l’évier.' } },
+  { name: 'L’hôte', sub: 'Dans le mur',
+    page: { day: 'Nuit 18', text: 'Chez moi. En partant j’ai pris dans le bureau un vieux carnet, le même modèle que celui-ci. Initiales R. D., il a onze ans. Il parle d’une boîte 0, d’une souche qui « apprend ». La dernière page dit seulement : elle est dans l’évier. Je n’ai jamais su pourquoi le poste était libre. Sous l’ongle de mon pouce, là où je m’étais coupé, il reste un point jaune. Ça ne part pas. Ça ne fait pas mal.' } },
+  { name: 'La ville', sub: 'Nuit 24',
+    page: { day: 'Nuit 24', penche: true, text: 'Nous avons fermé le laboratoire à clé, par habitude. Mercier marche devant. Nous n’avons pas froid. Nous ne nous souvenons plus du nom des rues, mais nous savons où elles descendent.' } },
 ];
 
 export const LEVELS = [
@@ -212,6 +217,7 @@ export const LEVELS = [
       { when: g => g.species[0].nodeCount >= 3, text: 'Chaque nœud relié au cœur nourrit l\'organisme et le fait grandir.' },
     ],
     goalText: 'Relie tous les nœuds.',
+    winText: 'Cinq flocons, un seul réseau. La gélose est à toi.',
     walls(ctx) { dish(ctx); const r = rng(3); blob(ctx, 930, 150, 46, r); blob(ctx, 1130, 590, 54, r); },
     hearts: [{ x: 260, y: 360, s: 0 }],
     nodes: [{ x: 540, y: 250 }, { x: 760, y: 480 }, { x: 1010, y: 330, v: 22000, r: 20 }, { x: 1270, y: 200 }, { x: 1440, y: 440 }],
@@ -228,6 +234,7 @@ export const LEVELS = [
       { when: g => g.nodes.some(n => n.owner === 0 && !n.isHeart && !n.connected), text: 'Un nœud clignote : il n\'est plus relié au cœur. Rétablis la veine avant qu\'il ne s\'épuise.' },
     ],
     goalText: 'Relie tous les nœuds.',
+    winText: 'Tu as appris à lâcher ce qui te ronge.',
     walls(ctx) {
       dish(ctx);
       line(ctx, [[610, 0], [610, 430]], 46);
@@ -251,6 +258,7 @@ export const LEVELS = [
       { when: g => g.species[1].nodeCount >= 3 && g.time > 30, text: 'Ses veines sont son point faible. Trace un courant en travers : ses nœuds s\'éteindront.' },
     ],
     goalText: 'Dévore le cœur d\'Azur.',
+    winText: 'La bleue pâlit, puis se tait. Il ne reste que toi.',
     walls(ctx) { dish(ctx); const r = rng(7); blob(ctx, 620, 250, 66, r); blob(ctx, 860, 540, 84, r); blob(ctx, 1100, 230, 58, r); blob(ctx, 420, 570, 46, r); blob(ctx, 1320, 520, 52, r); },
     hearts: [{ x: 200, y: 360, s: 0 }, { x: 1520, y: 360, s: 1 }],
     nodes: [{ x: 420, y: 200 }, { x: 430, y: 420 }, { x: 700, y: 420 }, { x: 760, y: 140 }, { x: 860, y: 340, v: 26000, r: 22 },
@@ -267,6 +275,7 @@ export const LEVELS = [
       { at: 18, text: 'Espace : Sursaut. Vitesse et morsure décuplées, un court instant.' },
     ],
     goalText: 'Tiens le nœud sous la lampe 60 secondes. Ou dévore Azur.',
+    winText: 'Sous la lampe, quelque chose tient. La lumière n’a pas suffi.',
     goal(g, dt) { const n = g.nodes.find(k => k.v > 40000); if (n && n.owner === 0 && n.connected) g.goalT += dt; return g.goalT >= 60; },
     progress(g) { return { k: g.goalT / 60, text: Math.max(0, Math.ceil(60 - g.goalT)) + ' s' }; },
     walls(ctx) { dish(ctx); const r = rng(21); blob(ctx, 560, 160, 50, r); blob(ctx, 560, 560, 50, r); blob(ctx, 1160, 160, 50, r); blob(ctx, 1160, 560, 50, r); },
@@ -289,6 +298,7 @@ export const LEVELS = [
       { at: 20, text: 'Curseur sur un de tes nœuds, touche 1 : une Épine. Choisis un nœud de première ligne.' },
     ],
     goalText: 'Dévore le cœur de Carmin.',
+    winText: 'La rouge s’est épuisée à courir. Toi, tu es resté.',
     walls(ctx) {
       dish(ctx);
       line(ctx, [[520, 240], [1200, 240]], 40);
@@ -311,6 +321,7 @@ export const LEVELS = [
       { at: 20, text: 'E : Toxine, là où pointe ton curseur. Idéale pour trancher une veine épaisse.' },
     ],
     goalText: 'Dévore le cœur de Lichen.',
+    winText: 'La vieille souche verte, celle qui ne mourait jamais, est morte.',
     walls(ctx) {
       dish(ctx);
       const r = rng(31); blob(ctx, 860, 360, 60, r); blob(ctx, 300, 130, 40, r); blob(ctx, 1420, 590, 40, r);
@@ -338,6 +349,7 @@ export const LEVELS = [
     unlock: ['attract', 'repel', 'surge', 'epine', 'toxin'],
     hints: [{ at: 3, text: 'Étends-toi, mais garde un œil sur tes veines.' }],
     goalText: 'Dévore le cœur d\'Azur.',
+    winText: 'La fièvre est tombée. Elle n’a brûlé que ce que tu lui as laissé.',
     walls(ctx) { dish(ctx); const r = rng(41); blob(ctx, 600, 200, 52, r); blob(ctx, 1120, 520, 52, r); blob(ctx, 860, 360, 46, r); blob(ctx, 620, 560, 38, r); blob(ctx, 1100, 170, 38, r); },
     hearts: [{ x: 200, y: 360, s: 0 }, { x: 1520, y: 360, s: 1 }],
     nodes: [{ x: 400, y: 190 }, { x: 400, y: 530 }, { x: 620, y: 380 }, { x: 760, y: 170 }, { x: 760, y: 560 }, { x: 860, y: 110 }, { x: 860, y: 620, v: 24000, r: 21 },
@@ -356,6 +368,7 @@ export const LEVELS = [
       { at: 50, text: 'A : Bourgeon. Pose-le sur ta matière, loin du cœur : elle ne mourra plus de faim pendant un moment.' },
     ],
     goalText: 'Dévore les deux cœurs rivaux.',
+    winText: 'Deux cœurs éteints. Elles ne se sont jamais alliées.',
     walls(ctx) {
       dish(ctx, 22, 240); const r = rng(77);
       blob(ctx, 860, 400, 80, r); blob(ctx, 520, 300, 54, r); blob(ctx, 1200, 300, 54, r); blob(ctx, 700, 600, 40, r); blob(ctx, 1020, 600, 40, r);
@@ -375,6 +388,7 @@ export const LEVELS = [
       { at: 26, text: 'Touche 3 sur un nœud : un Ganglion. Puis trace depuis lui la route que tu veux garder.' },
     ],
     goalText: 'Dévore le cœur de Carmin.',
+    winText: 'Le plus court chemin : trouvé, retenu, rejoué.',
     walls(ctx) {
       dish(ctx, 22, 120);
       const w = 34;
@@ -403,6 +417,7 @@ export const LEVELS = [
     unlock: ALL,
     hints: [{ at: 3, text: 'Tu ne tiendras pas deux fronts longtemps. Frappe d\'un côté, tiens de l\'autre : des Épines, un Ganglion.' }],
     goalText: 'Survis quatre minutes. Ou dévore les deux cœurs.',
+    winText: 'Entre deux faims, tu as été la troisième.',
     goal(g) { return g.time >= 240; },
     progress(g) { const r = Math.max(0, 240 - g.time); return { k: g.time / 240, text: Math.floor(r / 60) + ':' + String(Math.floor(r % 60)).padStart(2, '0') }; },
     walls(ctx) {
@@ -429,6 +444,7 @@ export const LEVELS = [
       { at: 70, text: 'Ce que tu ne vois pas te voit peut-être. Garde des Épines derrière toi.' },
     ],
     goalText: 'Trouve ce qui pousse dans le noir, et dévore-le.',
+    winText: 'Dans le noir, il n’y a plus que ton odeur.',
     walls(ctx) {
       // la paillasse, la nuit : ta boîte restée ouverte, une autre boîte au loin, un portoir à tubes, le pied d'une fiole, une règle
       dish(ctx, 14, 46);
@@ -447,6 +463,7 @@ export const LEVELS = [
   },
   {
     id: 'leviathan', tier: 5, act: 2, tint: [0.95, 0.9, 0.7], name: 'Le Léviathan', sub: 'Au fond de l\'incubateur éteint, une boîte que personne n\'ouvre.', par: 420,
+    asides: [{ at: 30, text: 'Au dos de l’étiquette, au crayon : elle apprend. R. D.' }, { when: g => g.species[0].count > 150000, text: 'R. D. Onze ans que personne ne signe plus de ces initiales.' }],
     day: 'Étiquette', note: 'Boîte 0. Ne pas jeter. Ne pas ouvrir. (L\'écriture est ancienne, l\'encre a pâli.)',
     events: { phage: { at: 55, every: 44, n: 3000, target: 'any' }, sugar: 60, sugarMax: 3 }, phage: { s: 3, traits: { resist: 3 } }, shield: 90,
     palette: { 1: { name: 'ivoire', deep: [0.20, 0.17, 0.10], mid: [0.92, 0.84, 0.62], hot: [1.00, 0.98, 0.90], css: '#e9d9a8' } },
@@ -457,6 +474,7 @@ export const LEVELS = [
       { at: 58, text: 'Le phage ravage les grands réseaux. Protège tes nœuds d\'Épines, et laisse-le courir chez lui.' },
     ],
     goalText: 'Dévore le cœur du Léviathan.',
+    winText: 'La boîte 0 est vide. Ce qui l’emplissait est en toi, maintenant.',
     walls(ctx) { dish(ctx, 22, 260); const r = rng(909); blob(ctx, 520, 190, 46, r); blob(ctx, 520, 540, 46, r); blob(ctx, 900, 360, 54, r); blob(ctx, 1240, 150, 40, r); blob(ctx, 1240, 580, 40, r); },
     hearts: [{ x: 170, y: 360, s: 0 }, { x: 1500, y: 360, s: 1 }],
     nodes: [{ x: 330, y: 200 }, { x: 330, y: 520 }, { x: 420, y: 360 },
@@ -472,6 +490,7 @@ export const LEVELS = [
     unlock: ALL3, organsAI: true,
     hints: [{ at: 3, text: 'Tout ce que tu as appris. Tout ce que tu as muté.' }],
     goalText: 'Sois la dernière colonie.',
+    winText: 'Une seule souche sort du grand bac. Tu sais laquelle.',
     walls(ctx) {
       dish(ctx, 22, 200); const r = rng(101);
       blob(ctx, 480, 360, 56, r); blob(ctx, 1240, 360, 56, r); blob(ctx, 860, 160, 44, r); blob(ctx, 860, 560, 44, r);
@@ -544,6 +563,7 @@ export const LEVELS = [
       { at: 40, text: 'Dans le froid, ta matière ralentit mais ne meurt presque plus de faim.' },
     ],
     goalText: 'Prends la salle humide et le couloir, puis dévore la moisissure de la chambre froide.',
+    winText: 'La salle humide est à toi. Le carrelage est tiède sous la veine.',
     walls(ctx) { labPlan(ctx, ['culture', 'machines']); },
     hearts: [{ x: 330, y: 270, s: 0 }, { x: 640, y: 1080, s: 1 }],
     nodes: [{ x: 560, y: 300 }, { x: 800, y: 210 }, { x: 250, y: 470 }, { x: 590, y: 670, v: 22000, r: 20 }, { x: 800, y: 420 },
@@ -566,6 +586,7 @@ export const LEVELS = [
       { at: 120, text: 'La salle des machines est chaude : ta matière y court, mais y meurt de faim plus vite.' },
     ],
     goalText: 'Nourris-toi aux trois rayonnages de sucre de la réserve : chaque rayonnage relié remplit la jauge.',
+    winText: 'Le sucre coule dans tes veines jusqu’à l’autre bout du laboratoire.',
     goal(g, dt) { const racks = g.nodes.filter(n => n.rack); g.goalT += dt * racks.filter(n => n.owner === 0 && n.connected).length / 3; return g.goalT >= 40; },
     progress(g) { const racks = g.nodes.filter(n => n.rack), have = racks.filter(n => n.owner === 0 && n.connected).length; return { k: g.goalT / 40, text: have + ' / ' + racks.length + ' rayonnages · ' + Math.round(g.goalT / 40 * 100) + ' %' }; },
     walls(ctx) { labPlan(ctx, []); },
@@ -696,7 +717,7 @@ export const LEVELS = [
   {
     id: 'lui', tier: 4, act: 4, world: 2, floor: true, tint: [1.06, 0.98, 0.94], name: 'Lui', sub: 'Il est revenu pour tout brûler. Il repartira autrement.', par: 300,
     host: { layMine: 9, layMineMax: 10 },
-    day: 'Jour 23', note: 'Mercier ne répond plus. J’y retourne avec le pulvérisateur et vingt litres de javel. Je brûle tout : les paillasses, le mur du couloir, tout. Si cette page s’arrête ici, c’est que',
+    day: 'Jour 23', penche: true, note: 'Mercier ne répond plus. J’y retourne avec le pulvérisateur et vingt litres de javel. Je brûle tout : les paillasses, le mur du couloir, tout. Si cette page s’arrête ici, c’est que',
     asides: [{ at: 52, text: 'Cette fois je brûle tout.' }, { when: g => g.men[0] && g.men[0].inf > 0.25, text: 'Ça gratte. Sous la blouse.' }, { when: g => g.men[0] && g.men[0].inf > 0.6, text: 'Je n’ai plus très envie de' },
       { when: g => g.takenAt !== undefined, text: 'Dehors. Il faut aller dehors.' }, { when: g => g.men.length > 1 && g.men[1].host, text: 'Mercier vient avec nous.' }],
     brief: 'Il est revenu. Seul, avec son pulvérisateur, pour tout brûler.\nIl écrase ce qu’il foule et brûle ce qu’il vise. Mais chaque corps qui le touche laisse quelque chose sous sa blouse.\nPasse dans son dos. Reste contre lui. Et quand il sera à toi, marche jusqu’à la porte.',
@@ -736,7 +757,7 @@ export const LEVELS = [
     host: { noLure: true, spawn: { kind: 'person', every: 7, max: 9, routes: [[[40, 566], [3400, 566]], [[40, 874], [3400, 874]], [[830, 40], [830, 566], [1430, 874], [1430, 1400]], [[2130, 40], [2130, 566], [2830, 874], [2830, 1400]]] },
       waves: [{ bodies: 5, kind: 'agent', n: 2, x: 3300, y: 700, route: [[3300, 700], [2500, 720], [1700, 720]] }, { bodies: 9, kind: 'agent', n: 3, x: 2130, y: 80, route: [[2130, 80], [2130, 700], [1200, 720]] },
         { bodies: 13, kind: 'agent', n: 3, x: 80, y: 700, route: [[80, 700], [1200, 720], [2400, 720]] }, { bodies: 15, kind: 'agent', n: 2, x: 3300, y: 740, route: [[3300, 740], [2500, 720]] }] },
-    day: 'Nuit 24', note: 'Il fait bon dehors. Il y a des gens. Je ne me souviens plus pourquoi j’avais peur. Je voudrais leur serrer la main, à tous.',
+    day: 'Nuit 24', penche: true, note: 'Il fait bon dehors. Il y a des gens. Je ne me souviens plus pourquoi j’avais peur. Je voudrais leur serrer la main, à tous.',
     asides: [{ at: 12, text: 'Bonsoir.' }, { when: g => g.hosts.bodies().length >= 4, text: 'Vous permettez ?' }, { when: g => g.hosts.bodies().length >= 14, text: 'Nous descendons à la prochaine.' }],
     brief: 'La rue, la nuit, sous la pluie. Des passants, qui s’écartent sans savoir pourquoi.\nLa lumière des réverbères brûle encore ta matière, pas ceux qui te portent. Marche. Rattrape-les. Une main serrée suffit.\nPuis descendez, tous ensemble, là où il fait noir et humide.',
     unlock: HOSTK, shield: 0,

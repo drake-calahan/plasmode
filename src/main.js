@@ -4,7 +4,7 @@ import { Sim, SIM_W, SIM_H } from './sim.js';
 import { Renderer } from './render.js';
 import { Game, PALETTES, PHAGE_PALETTE, makeAI } from './game.js';
 import { KINDS } from './hosts.js';
-import { LEVELS, randomLevel, demoLevel, RIVALS } from './levels.js';
+import { LEVELS, ACTS, randomLevel, demoLevel, RIVALS } from './levels.js';
 import { MUTATIONS, playerTraits, playerPalette, draft } from './mutations.js';
 import { AudioEngine } from './audio.js';
 import { UI, ORGANS, stars } from './ui.js';
@@ -30,12 +30,13 @@ const LOCAL = ['127.0.0.1', 'localhost'].includes(location.hostname) && !q.has('
 const TOUCH = q.has('touch') || (!q.has('souris') && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
 if (TOUCH) document.body.classList.add('touch');
 // première visite sur un appareil tactile : on part d'une finesse plus basse, le réglage reste libre ensuite
-if (TOUCH && !localStorage.getItem(SAVE_KEY)) save.opts.quality = 1;
+const PHONE = TOUCH && Math.min(innerWidth, innerHeight) < 600;
+if (TOUCH && !localStorage.getItem(SAVE_KEY)) save.opts.quality = PHONE ? 0 : 1;
 let gl, sim, ren, game;
 try {
   gl = createGL(canvas);
   // qualité : [agents en largeur, en hauteur, finesse de la piste]
-  const AG = (TOUCH ? [[512, 512, 0.75], [1024, 512, 1], [1024, 1024, 1.25]] : [[1024, 1024, 1], [2048, 1024, 1.5], [2048, 1024, 2]])[save.opts.quality] || [2048, 1024, 2];
+  const AG = (TOUCH ? [[512, 256, 0.5], [512, 512, 0.75], [1024, 512, 1]] : [[1024, 1024, 1], [2048, 1024, 1.5], [2048, 1024, 2]])[save.opts.quality] || [2048, 1024, 2];
   sim = new Sim(gl, Number(q.get('aw') || AG[0]), Number(q.get('ah') || AG[1]), Number(q.get('r') || AG[2]));
   ren = new Renderer(gl, canvas);
   game = new Game(sim);
@@ -50,11 +51,11 @@ const ui = new UI(document.getElementById('ui'), act, n => audio.play(n));
 const applyOpts = () => { audio.setVolume(save.opts.vol); audio.setMusic(save.opts.music); ren.bloomK = [0.3, 0.55, 0.85][save.opts.bloom]; dbg.style.display = save.opts.fps ? 'block' : 'none'; };
 const dbg = document.createElement('div'); dbg.id = 'dbg'; document.body.appendChild(dbg);
 
-let forced = null;
+let forced = null, resK = 1;   // resK : finesse du dessin, abaissée en jeu si la cadence chute
 function fit() {
   // on plafonne le nombre de pixels dessinés : un téléphone à très haute densité n'a pas à tout calculer
   let dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const maxPx = TOUCH ? 1.7e6 : 5.6e6; if (innerWidth * innerHeight * dpr * dpr > maxPx) dpr = Math.sqrt(maxPx / (innerWidth * innerHeight));
+  const maxPx = (TOUCH ? 1.7e6 : 5.6e6) * resK * resK; if (innerWidth * innerHeight * dpr * dpr > maxPx) dpr = Math.sqrt(maxPx / (innerWidth * innerHeight));
   const w = forced ? forced[0] : Math.round(innerWidth * dpr), h = forced ? forced[1] : Math.round(innerHeight * dpr);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   ren.resize();
@@ -103,7 +104,7 @@ addEventListener('keydown', e => {
   keys.add(e.code);
   if (e.code === 'Tab' || (mode === 'play' && e.code.startsWith('Arrow'))) e.preventDefault();
   if (e.repeat) return;
-  if (e.code === 'Escape') { if (mode === 'watch') toTitle(); else if (mode === 'play') act('pause'); else if (mode === 'pause') act('resume'); else if (ui.current === 'options' || ui.current === 'help') act(optFrom); else if (['levels', 'brief', 'carnet', 'strains'].includes(ui.current)) act('title'); }
+  if (e.code === 'Escape') { if (mode === 'watch') toTitle(); else if (mode === 'play') act('pause'); else if (mode === 'pause') act('resume'); else if (ui.current === 'options' || ui.current === 'help') act(optFrom); else if (['levels', 'brief', 'interlude', 'carnet', 'strains'].includes(ui.current)) act('title'); }
   if ((e.key || '').toLowerCase() === 'c' && (mode === 'play' || mode === 'watch' || mode === 'pause')) capture();
   if (mode === 'play') {
     const k = (e.key || '').toLowerCase();
@@ -148,6 +149,15 @@ function syncFingers() {
     else if (mode === 'play' || mode === 'watch') { cam.z = Math.max(1, Math.min(3.2 * ((level && level.world) || 1), touch.pinch.z * k)); cam.x = touch.pinch.cx - (mx - touch.pinch.mx) / sc; cam.y = touch.pinch.cy - (my - touch.pinch.my) / sc; }
   }
 }
+// le navigateur ne doit rien faire de ces doigts : ni défilement, ni zoom de page, ni rafraîchissement
+for (const ev of ['touchstart', 'touchmove', 'touchend']) canvas.addEventListener(ev, e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+let askedFull = false;
+function goFull() {
+  if (askedFull || !TOUCH || document.fullscreenElement) return; askedFull = true;
+  const el = document.documentElement, rq = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (rq) Promise.resolve(rq.call(el, { navigationUI: 'hide' })).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {});
+}
+addEventListener('pointerup', e => { if (e.pointerType === 'touch') goFull(); }, { capture: true });
 canvas.addEventListener('pointerdown', e => {
   if (e.pointerType !== 'touch') return;
   lastTouch = performance.now(); audio.start();
@@ -158,6 +168,9 @@ canvas.addEventListener('pointerdown', e => {
     stickEl.style.left = e.clientX + 'px'; stickEl.style.top = e.clientY + 'px'; stickEl.classList.add('on'); stickEl.firstChild.style.transform = 'translate(-50%, -50%)';
     return;
   }
+  // un tracé en cours ne se laisse pas interrompre : un second contact (paume, autre pouce) est ignoré
+  if (fingers.size >= 1 && touch.drawing) return;
+  if (fingers.size === 0) { touch.drawing = false; touch.x0 = e.clientX; touch.y0 = e.clientY; }
   fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); syncFingers();
 });
 canvas.addEventListener('pointermove', e => {
@@ -170,13 +183,16 @@ canvas.addEventListener('pointermove', e => {
     stickEl.firstChild.style.transform = `translate(calc(-50% + ${dx * R}px), calc(-50% + ${dy * R}px))`;
     return;
   }
-  if (fingers.has(e.pointerId)) { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); syncFingers(); }
+  if (fingers.has(e.pointerId)) {
+    if (fingers.size === 1 && !touch.drawing && Math.hypot(e.clientX - touch.x0, e.clientY - touch.y0) > 14) touch.drawing = true;
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); syncFingers();
+  }
 });
 const fingerUp = e => {
   if (e.pointerType !== 'touch') return;
   lastTouch = performance.now();
   if (touch.stick && touch.stick.id === e.pointerId) { touch.stick = null; stickEl.classList.remove('on'); return; }
-  fingers.delete(e.pointerId); syncFingers();
+  fingers.delete(e.pointerId); if (fingers.size === 0) touch.drawing = false; syncFingers();
 };
 canvas.addEventListener('pointerup', fingerUp); canvas.addEventListener('pointercancel', fingerUp);
 // les pastilles du bas et la bulle des organes répondent au doigt (et à la souris)
@@ -405,7 +421,7 @@ function begin(lv, idx) {
   touch.repel = touch.all = false; touch.stick = null; stickEl.classList.remove('on'); fingers.clear();
   hintQueue = (lv.hints || []).slice(); hintShown = new Set(); asideQueue = (lv.asides || []).slice(); asideGap = 6;
   waves.length = 0; shake = 0; flash = 0;
-  input.radius = lv.host && game.hosts.ctrl ? 170 : 150 * (lv.world || 1); input.l = input.r = false;
+  input.radius = (lv.host && game.hosts.ctrl ? 170 : 150 * (lv.world || 1)) * (TOUCH ? 1.35 : 1); input.l = input.r = false;
   ui.hide(); ui.hudOn(lv, idx, game.unlock);
   document.body.classList.add('playing');
   audio.setKey(idx < 0 ? Math.floor(Math.random() * 10) : idx);
@@ -419,6 +435,13 @@ function toTitle() {
   if (!level || !level.demo) startDemo();
   ui.title(save);
 }
+// le premier lieu d'un acte s'ouvre sur une page du carnet, qu'on tourne avant la consigne
+function openBrief(i) {
+  if (needReload) { location.reload(); return; }   // un réglage de finesse attend : il s'applique entre deux lieux
+  const lv = LEVELS[i]; pending = { lv, idx: i }; mode = 'brief';
+  const opens = lv.act !== undefined && LEVELS.findIndex(l => l.act === lv.act) === i && ACTS[lv.act].page;
+  if (opens) ui.interlude(lv); else ui.brief(lv, i);
+}
 function act(a, arg) {
   switch (a) {
     case 'title': toTitle(); break;
@@ -426,7 +449,8 @@ function act(a, arg) {
     case 'new': pending = { lv: LEVELS[0], idx: 0 }; mode = 'brief'; ui.brief(LEVELS[0], 0); break;
     case 'continue': { const i = Math.min(save.unlocked, LEVELS.length - 1); pending = { lv: LEVELS[i], idx: i }; mode = 'brief'; ui.brief(LEVELS[i], i); break; }
     case 'levels': mode = 'title'; ui.levels(save); break;
-    case 'play': { const i = Number(arg); pending = { lv: LEVELS[i], idx: i }; mode = 'brief'; ui.brief(LEVELS[i], i); break; }
+    case 'play': openBrief(Number(arg)); break;
+    case 'page': if (pending) ui.brief(pending.lv, pending.idx); break;
     case 'free': {
       // culture sans fin : on reprend la culture en cours, sinon on choisit une souche
       ui.hudOff();
@@ -438,7 +462,7 @@ function act(a, arg) {
     case 'endrun': { delete save.run; persist(); toTitle(); break; }
     case 'go': begin(pending.lv, pending.idx); break;
     case 'retry': if (level.run) { if (save.run) act('free'); else toTitle(); } else begin(level, levelIdx); break;
-    case 'next': { const i = levelIdx + 1; if (i < LEVELS.length) { pending = { lv: LEVELS[i], idx: i }; mode = 'brief'; ui.hudOff(); ui.brief(LEVELS[i], i); } else { ui.hudOff(); mode = 'title'; ui.ending(save); } break; }
+    case 'next': { const i = levelIdx + 1; if (i < LEVELS.length) { ui.hudOff(); openBrief(i); } else { ui.hudOff(); mode = 'title'; ui.ending(save); } break; }
     case 'pause': if (mode === 'play') { mode = 'pause'; document.body.classList.remove('playing'); ui.pause(level); } break;
     case 'resume': if (mode === 'pause') { mode = 'play'; document.body.classList.add('playing'); ui.hide(); } break;
     case 'options': optFrom = mode === 'pause' ? 'backpause' : 'title'; ui.options(save.opts, optFrom); break;
@@ -503,17 +527,21 @@ function update() {
   game.setPlayerWill(wx, wy, input.mode, input.all ? Math.max(input.radius, 300) : input.radius, input.all);
   // tracer : tant que le clic gauche est tenu et que la souris bouge, on peint un courant derrière elle
   if (input.mode > 0) {
-    if (!pen) { pen = { x: wx, y: wy }; game.wipeFlows(); gesture = []; gestureFrom = game.nodes.find(n => n.owner === 0 && n.organ === 'ganglion' && n.growing <= 0 && Math.hypot(n.x - wx, n.y - wy) < 75) || null; }   // nouveau geste : l'ancien courant s'efface
+    // nouveau geste : l'ancien courant s'efface, mais seulement quand le nouveau commence vraiment à se tracer ;
+    // au doigt, un geste repris dans la seconde (doigt relevé, paume qui frôle) prolonge le courant au lieu de l'effacer
+    if (!pen) { pen = { x: wx, y: wy, wipe: !(TOUCH && time - gestureEnd < 1.2) }; gesture = []; gestureFrom = game.nodes.find(n => n.owner === 0 && n.organ === 'ganglion' && n.growing <= 0 && Math.hypot(n.x - wx, n.y - wy) < 75) || null; }   // nouveau geste : l'ancien courant s'efface
     const d = Math.hypot(wx - pen.x, wy - pen.y);
     penSpeed += (d * 60 - penSpeed) * 0.2;
     if (d > 4) {
-      const sw = Math.max(16, Math.min(60, input.radius * 0.3));
+      const sw = Math.max(16, Math.min(60, input.radius * 0.3)) * (TOUCH ? 1.5 : 1);
+      if (pen.wipe) { pen.wipe = false; game.wipeFlows(); }
       if (d < 500) { game.stroke(pen.x, pen.y, wx, wy, sw); if (gesture && gesture.length < 70) gesture.push([pen.x, pen.y, wx, wy, sw]); }
       pen.x = wx; pen.y = wy;
     }
   } else {
     // fin du geste : s'il est parti d'un ganglion, celui-ci le retient et le rejouera sans fin
     if (pen && gestureFrom && gesture && gesture.length >= 4) game.memorize(gestureFrom, gesture);
+    if (pen) gestureEnd = time;
     pen = null; gesture = null; gestureFrom = null; penSpeed *= 0.8;
   }
   if (input.mode < 0) game.stroke(wx, wy, wx + 0.01, wy, input.radius * 0.8, true);
@@ -575,8 +603,19 @@ function update() {
   }
 }
 
+let slowN = 0, slowSum = 0, lowered = false, gestureEnd = -9;
+function watchPace(rdt) {
+  if (mode !== 'play' || rdt > 0.09) return;
+  slowN++; slowSum += rdt;
+  if (slowN < 150) return;
+  const avg = slowSum / slowN; slowN = 0; slowSum = 0;
+  if (avg > 1 / 44 && resK > 0.56) { resK = Math.max(0.55, resK * 0.82); fit(); }
+  else if (avg > 1 / 34 && resK <= 0.56 && save.opts.quality > 0 && !lowered) { lowered = true; save.opts.quality--; persist(); needReload = true; ui.hint('La machine peine : la finesse de la matière baissera d’un cran au prochain lieu.', 6000); }
+}
+let needReload = false;
 function frame(now) {
   const rdt = Math.min(0.1, (now - last) / 1000); last = now;
+  watchPace(rdt);
   fps += (1 / Math.max(rdt, 1e-4) - fps) * 0.05;
   time += rdt; frameNo++;
   if (mode !== 'pause') {
@@ -633,8 +672,8 @@ function render(rdt = 1 / 60) {
   // caméra libre (Ctrl + molette) : glisse quand la souris touche un bord, reste dans la boîte
   if (cam.z > 1.001 && (mode === 'play' || mode === 'watch')) {
     const ex = input.x / innerWidth, ey = input.y / innerHeight, sp = 520 / cam.z * rdt;
-    if (ex < 0.04) cam.x -= sp; else if (ex > 0.96) cam.x += sp;
-    if (ey < 0.05) cam.y -= sp; else if (ey > 0.95) cam.y += sp;
+    // à la souris, la vue glisse aux bords ; au doigt non (deux doigts la déplacent), sinon le tracé décroche du doigt
+    if (!TOUCH) { if (ex < 0.04) cam.x -= sp; else if (ex > 0.96) cam.x += sp; if (ey < 0.05) cam.y -= sp; else if (ey > 0.95) cam.y += sp; }
     const hw = canvas.width / (2 * base * cam.z), hh = canvas.height / (2 * base * cam.z);
     cam.x = Math.max(Math.min(hw, SIM_W / 2), Math.min(Math.max(SIM_W - hw, SIM_W / 2), cam.x));
     cam.y = Math.max(Math.min(hh, SIM_H / 2), Math.min(Math.max(SIM_H - hh, SIM_H / 2), cam.y));

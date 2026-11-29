@@ -197,3 +197,20 @@ body.touch .ab .n { margin-top: 0; font-size: max(1.2vh, 10px); letter-spacing: 
 body.touch .ab[data-ab="attract"] { display: none; }
 body.touch .hint { bottom: max(9vh, 56px); }
 @media (max-height: 560px) { .hostp { top: 74px; } .hostp .hn { font-size: 14px; } .gp span { font-size: 10px; } }
+
+/* ---- le récit : page qui ouvre un acte, écriture qui penche à la fin, rapport tapé à la machine ---- */
+.note.inter { font-size: clamp(17px, 2.6vh, 40px); max-width: 96vh; margin-top: 3vh; padding: 2.6vh 3.4vh 3vh; transform: rotate(-.5deg); }
+.note.penche { transform: skewX(-9deg) rotate(.3deg); letter-spacing: .02em; color: #e3d8ac; }
+.note.page.penche { transform: skewX(-9deg); }
+.rapport { font-family: "Consolas", "Courier New", monospace; font-size: clamp(11px, 1.35vh, 20px); line-height: 1.7; letter-spacing: .06em; color: #9aa4ad; max-width: 92vh; margin: 3vh auto 0; padding: 1.6vh 2.4vh; border: 1px solid rgba(255,255,255,.12); border-left: 3px solid rgba(255,255,255,.3); text-align: left; background: rgba(255,255,255,.02); }
+.rapport.page { max-width: none; margin: 1vh 0 0; }
+
+/* téléphone : les écrans défilent si le texte dépasse, et tout ce qui se lit grossit */
+body.touch .screen.on { overflow-y: auto; justify-content: safe center; padding: 2vh 0; }
+@media (max-height: 560px) {
+  .goalh b { font-size: 12px; } .lvl { font-size: 11px; } .mass b { font-size: 26px; }
+  .hint { font-size: 16px; max-width: 92vw; } .aside { font-size: 15px; }
+  .brief { font-size: 14px; line-height: 1.55; } .sub { font-size: 15px; } .note { font-size: 16px; }
+  body.touch .ab .n { font-size: 11px; } .btn { font-size: 14px; }
+  .toasts > * { font-size: 11px; }
+}

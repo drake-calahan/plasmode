@@ -17,6 +17,22 @@ export const stars = (level, t) => !t ? 0 : !level.par ? 1 : t <= level.par ? 3 
 const starStr = n => '★'.repeat(n) + '☆'.repeat(3 - n);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+// au doigt, les conseils parlent de doigts et de pastilles, pas de souris ni de touches
+const DOIGT = [
+  [/Maintiens le clic gauche sur ta matière, puis (glisse|tire un trait) vers un nœud( sans lâcher)?\./g, 'Pose le doigt sur ta matière et glisse vers un nœud sans le lever.'],
+  [/Maintiens le clic gauche/g, 'Garde le doigt posé'], [/Tiens le clic gauche sur/g, 'Garde le doigt sur'], [/Clic gauche sur ta matière, puis glisse/g, 'Pose le doigt sur ta matière, puis glisse'],
+  [/Déplace la souris sans lâcher/g, 'Glisse sans lever le doigt'], [/La molette change la taille de ton appel et la largeur de tes courants\./g, 'Deux doigts : écarte pour zoomer, glisse pour déplacer la vue.'],
+  [/Ctrl \+ molette pour (t’approcher|zoomer)( ; la vue glisse quand la souris touche un bord)?/g, 'Deux doigts pour zoomer et déplacer la vue'], [/La vue glisse quand la souris touche un bord\./g, 'Deux doigts déplacent la vue.'],
+  [/au clic droit/g, 'avec Repousser'], [/Clic droit : /g, 'Pastille Repousser : '], [/Maj \+ clic : appel total/g, 'Pastille Appel total'],
+  [/Espace : le Sursaut/g, 'Pastille Sursaut'], [/Espace pour bondir/g, 'Sursaut pour bondir'], [/E : la Toxine/g, 'Pastille Toxine'], [/E : Toxine, là où pointe ton curseur/g, 'Pastille Toxine, là où ton doigt s’est posé'],
+  [/A : (le )?Bourgeon/g, 'Pastille Bourgeon'], [/Touche ([1-4]) sur un nœud( proche de l'ennemi)? : (un|une|l’|l')\s?/g, 'Touche un de tes nœuds, puis choisis dans la bulle : '], [/presse 1 : une Épine/g, 'choisis l’Épine dans la bulle : elle'],
+  [/Pose le curseur sur un de tes nœuds et/g, 'Touche un de tes nœuds et'], [/Nouvel organe, touche 4 : l’Œil/g, 'Nouvel organe : l’Œil'],
+  [/Z Q S D ou les flèches : tu marches/g, 'Le pouce gauche tient le manche : tu marches'], [/Z Q S D : (tu marches|il marche)/g, 'Le manche, à gauche : $1'],
+  [/Tab pour changer de corps, F pour en laisser un posté, G pour rappeler la meute/g, 'Les pastilles changent de corps, en postent un, ou rappellent la meute'], [/Tab : passer de l’un à l’autre\. F : en laisser un posté ici, il garde ton réseau vivant autour de lui\. G : rappeler la meute\./g, 'Les pastilles : changer de corps, en poster un (il garde ton réseau vivant autour de lui), rappeler la meute.'],
+  [/R : une goutte de phéromone/g, 'Pastille Phéromone : une goutte'], [/La phéromone \(R\)/g, 'La phéromone'], [/F laisse un corps posté/g, 'Poster laisse un corps'],
+];
+export const tactile = t => { if (typeof document === 'undefined' || !document.body.classList.contains('touch') || !t) return t; for (const [re, by] of DOIGT) t = t.replace(re, by); return t; };
+
 export class UI {
   constructor(root, act, sound) {
     this.root = root; this.act = act; this.sound = sound;
@@ -99,12 +115,12 @@ export class UI {
 
   brief(level, idx, run) {
     const kick = level.run ? 'Culture sans fin · profondeur ' + run.depth : level.free ? 'Culture libre' : (level.act !== undefined ? (level.act === 5 ? 'Épilogue · ' : 'Acte ' + ROMAN[level.act] + ' · ') : '') + ((level.act || 0) >= 3 ? 'Lieu ' : 'Boîte ') + ROMAN[idx];
-    const note = level.note ? `<div class="note"><b>${esc(level.day || '')}</b>${esc(level.note)}</div>` : '';
+    const note = level.note ? `<div class="note${level.penche ? ' penche' : ''}"><b>${esc(level.day || '')}</b>${esc(level.note)}</div>` : '';
     const opens = level.act !== undefined && LEVELS.findIndex(l => l.act === level.act) === idx;
     const actCard = opens ? `<div class="actcard"><i>${level.act === 5 ? 'Épilogue' : 'Acte ' + ROMAN[level.act]}</i><b>${esc(ACTS[level.act].name)}</b></div>` : '';
     this.show('brief', `<div class="panel">${actCard}${note}<div class="kicker">${kick}</div><h2>${esc(level.name)}</h2>
       <div class="sub">${esc(level.sub || '')}</div>
-      ${level.brief ? `<div class="brief">${esc(level.brief)}</div>` : ''}
+      ${level.brief ? `<div class="brief">${esc(tactile(level.brief))}</div>` : ''}
       <div><div class="goal">${esc(level.goalText || '')}</div></div>
       <div class="row"><button class="btn primary" data-act="go">Germer</button>${level.run ? `<button class="btn small" data-act="endrun">Abandonner cette culture</button>` : ''}<button class="btn" data-act="title">Retour</button></div>${level.run ? this.genome(run.picks) : ''}</div>`, 'veil deep');
   }
@@ -151,9 +167,23 @@ export class UI {
   }
 
   // le carnet du laborantin : toutes les pages déjà lues
+  // page de carnet qui ouvre un acte : elle se tourne avant le premier lieu
+  interlude(level) {
+    const a = ACTS[level.act], pg = a.page;
+    this.show('interlude', `<div class="panel"><div class="actcard"><i>${level.act === 5 ? 'Épilogue' : 'Acte ' + ROMAN[level.act]}</i><b>${esc(a.name)}</b></div>
+      <div class="note inter${pg.penche ? ' penche' : ''}"><b>${esc(pg.day)}</b>${esc(pg.text)}</div>
+      <div class="row" style="margin-top:4vh"><button class="btn primary" data-act="page">Tourner la page</button><button class="btn" data-act="title">Retour</button></div></div>`, 'veil deep');
+  }
   carnet(save) {
-    const pages = LEVELS.filter((l, i) => l.note && i <= save.unlocked).map(l => `<div class="note page"><b>${esc(l.day || '')}</b>${esc(l.note)}</div>`).join('');
-    const last = save.done.labo ? `<div class="note page"><b>Jour 19</b>(La page est blanche. Un filament jaune la traverse, de la reliure jusqu’au bord.)</div>` : '';
+    // le carnet se relit dans l'ordre : la page qui ouvre chaque acte, puis celles de ses lieux
+    const out = [];
+    LEVELS.forEach((l, i) => {
+      if (i > save.unlocked) return;
+      if (l.act !== undefined && LEVELS.findIndex(x => x.act === l.act) === i && ACTS[l.act].page) { const pg = ACTS[l.act].page; out.push(`<div class="note page${pg.penche ? ' penche' : ''}"><b>${esc(pg.day)}</b>${esc(pg.text)}</div>`); }
+      if (l.note) out.push(`<div class="note page${l.penche ? ' penche' : ''}"><b>${esc(l.day || '')}</b>${esc(l.note)}</div>`);
+    });
+    const pages = out.join('');
+    const last = save.done.ville ? `<div class="note page penche"><b>Jour 25</b>(Plus d’écriture. Une empreinte de main, jaune, au milieu de la page.)</div><div class="rapport page">RAPPORT D’INTERVENTION · 25 novembre<br>Laboratoire vide, porte fermée à clé de l’extérieur. Un carnet sur le bureau, pages collées entre elles. Prélèvements négatifs. Un second carnet, plus ancien, initiales R. D., versé au dossier.<br>L’agent rédacteur signale une démangeaison au pouce. Sans suite.</div>` : '';
     this.show('carnet', `<div class="panel" style="max-width:min(120vh,92vw)"><div class="kicker">Boîte 7</div><h2>Le carnet</h2>
       <div class="carnet">${pages}${last}</div>
       <div class="row" style="margin-top:2.5vh"><button class="btn primary" data-act="title">Retour</button></div></div>`, 'veil deep');
@@ -183,7 +213,7 @@ export class UI {
   result(win, st, cards, save, level, hasNext) {
     const n3 = win && !level.free ? stars(level, st.time) : 0;
     const margin = level.free ? '' : win ? ['', 'Elle a mis du temps. Mais elle y est arrivée.', 'Elle apprend. Chaque boîte un peu plus vite.', 'Trop rapide. Ce n’est pas normal. Ce n’est pas normal du tout.'][n3]
-      : (st.why === 'fail' ? ((level.failText && level.failText.margin) || 'Bac stérile à l’ouverture. Enfin.') : st.why === 'host' ? 'Plus rien ne bouge le long de la plinthe. J’ai dû rêver.' : level.host ? 'Plus de fourmis ce matin. Aucune.' : 'Boîte 7 inerte ce matin. Dommage. Je réensemence.');
+      : (st.why === 'fail' ? ((level.failText && level.failText.margin) || 'Bac stérile à l’ouverture. Enfin.') : st.why === 'host' ? 'Plus rien ne bouge le long de la plinthe. J’ai dû rêver.' : level.host ? 'Plus de fourmis ce matin. Aucune.' : level.act === 2 ? 'Le bac est propre. J’y ai presque cru.' : level.act === 3 ? 'Plus de jaune sous l’évier. J’ai repassé la javel, par précaution.' : level.act === 5 ? '(La page est restée blanche.)' : 'Boîte 7 inerte ce matin. Dommage. Je réensemence.');
     const marginHtml = margin ? `<div class="note small"><b>En marge du carnet</b>${esc(margin)}</div>` : '';
     if (level.run) {
       const stats2 = `<div class="stats"><div class="stat"><b>${fmtTime(st.time)}</b><span>Durée</span></div><div class="stat"><b>${fmtMass(st.peak)}</b><span>Matière maximale</span></div><div class="stat"><b>${win ? st.depth : st.reached}</b><span>${win ? 'Boîte franchie' : 'Boîtes franchies'}</span></div></div>`;
@@ -214,11 +244,12 @@ export class UI {
   }
 
   ending(save) {
-    this.show('ending', `<div class="panel"><div class="note"><b>Jour 25</b>(Plus d’écriture. Une empreinte de main, jaune, au milieu de la page.)</div>
+    this.show('ending', `<div class="panel"><div class="note penche"><b>Jour 25</b>(Plus d’écriture. Une empreinte de main, jaune, au milieu de la page.)</div>
       <div class="kicker">Fin de la culture</div><h2>Croissance absolue</h2>
       <div class="brief" style="margin-top:3vh">Le jour se lève sur une ville qui ne sait pas encore. Les rames partent à l’heure. Dans les wagons, tout le monde regarde dans la même direction.
 Tu ne sais pas ce qu’est un pays. Tu sais seulement que c’est grand, que c’est tiède par endroits, et que rien n’y pousse encore.
 Rien n’y pousse encore.</div>
+      <div class="rapport">RAPPORT D’INTERVENTION · 25 novembre<br>Laboratoire vide, porte fermée à clé de l’extérieur. Un carnet sur le bureau, pages collées entre elles. Prélèvements négatifs. Un second carnet, plus ancien, initiales R. D., versé au dossier.<br>L’agent rédacteur signale une démangeaison au pouce. Sans suite.</div>
       ${this.genome(save.picks)}
       <div class="row" style="margin-top:3vh"><button class="btn primary" data-act="free">Culture sans fin</button><button class="btn" data-act="carnet">Le carnet</button><button class="btn" data-act="title">Retour au titre</button></div></div>`, 'veil deep');
   }
@@ -325,6 +356,7 @@ Rien n’y pousse encore.</div>
   }
 
   hint(text, dur = 7000) {
+    text = tactile(text);
     clearTimeout(this.hintT);
     this.hintEl.textContent = text; this.hintEl.classList.add('on');
     this.hintT = setTimeout(() => this.hintEl.classList.remove('on'), dur);
