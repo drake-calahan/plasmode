@@ -19,7 +19,7 @@ export class Hosts {
   constructor(game) { this.game = game; this.list = []; this.ctrl = null; this.order = 'follow'; this.had = false; this.move = [0, 0]; this.on = false; this.sprint = 0; }
 
   reset(level) {
-    this.list = []; this.ctrl = null; this.order = 'follow'; this.had = false; this.move = [0, 0]; this.sprint = 0; this.alarm = 0; this.kills = 0; this.taken = 0; this.heartHp = 100; this.alarmed = 0; this.lure = null; this.lureCd = 0; this.lureMax = 16; this.spawnT = undefined;
+    this.list = []; this.ctrl = null; this.order = 'follow'; this.had = false; this.move = [0, 0]; this.sprint = 0; this.alarm = 0; this.kills = 0; this.taken = 0; this.heartHp = 100; this.alarmed = 0; this.lure = null; this.lureCd = 0; this.lureMax = 16; this.spawnT = undefined; this.laidSoldiers = 0;
     this.on = !!level.host;
     if (!this.on) return;
     this.cfg = typeof level.host === 'object' ? { ...level.host, waves: (level.host.waves || []).map(w => ({ ...w })) } : {};
@@ -308,7 +308,7 @@ export class Hosts {
           } else if (prey && playing) {
             const dx = prey.x - c.x, dy = prey.y - c.y, dl = Math.hypot(dx, dy) || 1;
             if (this.alarm <= 0) g.emit('alarm', { by: c, agent: true });
-            this.alarm = 4; c.alert = 8;
+            this.alarm = 4; c.alert = 8; c.goal = null;   // la patrouille reprendra son propre chemin
             if (dl > 240) { c.ft -= dt; if (c.ft <= 0 || !c.pf) { c.ft = 0.5; c.pf = this.fieldTo(prey.x, prey.y, false); } const st = this.steer(c, c.pf, prey.x, prey.y); vx = st[0] * K.speed * slow; vy = st[1] * K.speed * slow; }
             else { this.face(c, dx, dy, dt, 2.4); if (c.sprayCd <= 0) { const an = Math.abs((((Math.atan2(dy, dx) - c.a) + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (an < 0.3) { c.spray = 2.4; g.emit('spray', { by: c }); } } }
           } else if (c.route) {
@@ -323,7 +323,7 @@ export class Hosts {
           if (this.layT <= 0) {
             this.layT = cfg.lay;
             // en alerte, elle pond des soldats
-            if (cfg.laySoldier && this.alarmed > 0 && this.wild('soldier').length < cfg.laySoldier) { const n = this.spawn('soldier', c.x - c.r - 20, c.y + (Math.random() - 0.5) * 60); n.home = { x: c.x - 150 - Math.random() * 120, y: c.y + (Math.random() - 0.5) * 240 }; g.emit('lay', { host: n, mine: false, soldier: true }); }
+            if (cfg.laySoldier && this.alarmed > 0 && this.wild('soldier').length < cfg.laySoldier && this.laidSoldiers < (cfg.laySoldierMax ?? 6)) { this.laidSoldiers++; const n = this.spawn('soldier', c.x - c.r - 20, c.y + (Math.random() - 0.5) * 60); n.home = { x: c.x - 150 - Math.random() * 120, y: c.y + (Math.random() - 0.5) * 240 }; g.emit('lay', { host: n, mine: false, soldier: true }); }
             else if (this.wild('ant').length < (cfg.layMax ?? 6) && this.list.filter(o => o.kind === 'ant').length < (cfg.popMax ?? 13)) { const routes = cfg.routes || [null]; const n = this.spawn('ant', c.x + c.r + 12, c.y + (Math.random() - 0.5) * 40, { route: routes[(Math.random() * routes.length) | 0] }); g.emit('lay', { host: n, mine: false }); }
           }
         }
