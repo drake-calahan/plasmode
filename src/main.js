@@ -19,6 +19,8 @@ const defaults = () => ({ unlocked: 0, picks: {}, best: {}, done: {}, bestRun: 0
 let save = defaults();
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) { save = { ...defaults(), ...s, opts: { ...defaults().opts, ...(s.opts || {}) } }; } } catch (e) { /* sauvegarde illisible : on repart de zéro */ }
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* stockage indisponible */ } };
+// une campagne finie avant l'ajout de nouveaux lieux : le lieu suivant s'ouvre
+while (save.unlocked < LEVELS.length - 1 && save.done[LEVELS[save.unlocked].id]) save.unlocked++;
 
 // ---- moteur ----
 const canvas = document.getElementById('c');
@@ -634,7 +636,6 @@ function render(rdt = 1 / 60) {
         if (!mine && c.inf > 0.02) ren.sprite(c.x, c.y, c.r * 2.4, 0, pm[0], pm[1], pm[2], c.inf, c.id * 6, 1, 1, 0.2);
         if (c === H.ctrl) ren.sprite(c.x, c.y, c.r * 2.6, 2, ph[0], ph[1], ph[2], 0, 1, 0.6);
         else if (mine && c.hold) ren.sprite(c.x, c.y, c.r * 2.0, 2, ph[0], ph[1], ph[2], 0, 0, 0.3);
-        if (!mine && c.kind === 'agent' && c.spray > 0) ren.sprite(c.x + Math.cos(c.a) * 170, c.y + Math.sin(c.a) * 170, 150, 5, 0.6, 0.95, 0.88, 0.8, c.id * 9);
         continue;
       }
       if (ren.hostN < 16) { const b = ren.hostN++ * 3; ren.hosts[b] = c.x; ren.hosts[b + 1] = c.y; ren.hosts[b + 2] = c.r * (c.kind === 'queen' ? 1.7 : c === H.ctrl ? 2.6 : 1.5); }
@@ -667,7 +668,7 @@ function render(rdt = 1 / 60) {
   ui.organTip(hoverNode, hoverNode ? ren.worldToScreen(hoverNode.x, hoverNode.y).map(v => v * innerWidth / canvas.width) : null, game.unlock);
   for (const bd of game.buds) ren.sprite(bd.x, bd.y, 30, 0, 1.0, 0.85, 0.4, bd.life / bd.max, bd.x, 1, 0, 1);
   for (const l of game.lights) if (l.power > 0.05) ren.sprite(l.x, l.y, 46, 4, 1.0, 0.86, 0.55, 0, 0, 0);
-  for (const x of game.toxins) { const tc = x.s === 0 ? [0.9, 1.0, 0.25] : x.s > 3 ? [1.0, 0.25, 0.3] : game.pal(x.s).mid; ren.sprite(x.x, x.y, x.r * 1.25, 5, tc[0], tc[1], tc[2], Math.min(1, x.life / 0.8), x.x * 0.01); }
+  for (const x of game.toxins) { const tc = x.tint || (x.s === 0 ? [0.9, 1.0, 0.25] : x.s > 3 ? [1.0, 0.25, 0.3] : game.pal(x.s).mid); ren.sprite(x.x, x.y, x.r * 1.25, 5, tc[0], tc[1], tc[2], Math.min(1, x.life / 0.8), x.x * 0.01); }
   for (let i = waves.length - 1; i >= 0; i--) {
     const w = waves[i]; w.age += rdt;
     if (w.age < 0) continue;

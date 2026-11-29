@@ -298,7 +298,7 @@ export class Hosts {
             c.spray -= dt; c.puff = (c.puff || 0) - dt;
             if (prey) this.face(c, prey.x - c.x, prey.y - c.y, dt, 1.5);
             const fx = Math.cos(c.a), fy = Math.sin(c.a);
-            if (c.puff <= 0) { c.puff = 0.3; for (const k of [110, 210]) g.toxins.push({ x: c.x + fx * k, y: c.y + fy * k, r: 62 + k * 0.2, s: 9, power: 3.4, life: 0.75, max: 0.75 }); }
+            if (c.puff <= 0) { c.puff = 0.3; for (const k of [110, 210]) g.toxins.push({ x: c.x + fx * k, y: c.y + fy * k, r: 62 + k * 0.2, s: 9, power: 3.4, life: 0.75, max: 0.75, tint: [0.62, 0.95, 0.88] }); }
             for (const o of preys) {
               const dx = o.x - c.x, dy = o.y - c.y, dl = Math.hypot(dx, dy); if (dl > 300 || dl < 20) continue;
               const an = Math.abs((((Math.atan2(dy, dx) - c.a) + Math.PI * 3) % (Math.PI * 2)) - Math.PI);

@@ -408,7 +408,7 @@ export const LEVELS = [
     nodes: [{ x: 262, y: 160 }, { x: 420, y: 400 }, { x: 560, y: 160 }, { x: 330, y: 630 }, { x: 600, y: 660 }, { x: 850, y: 200, v: 24000, r: 21 }, { x: 850, y: 520 },
       { x: 1040, y: 110 }, { x: 1130, y: 440 }, { x: 1180, y: 640 }, { x: 1380, y: 140 }, { x: 1560, y: 250, v: 24000, r: 21 }, { x: 1250, y: 360 },
       { x: 1400, y: 470, o: 3 }, { x: 1550, y: 460, o: 3 }],
-    rivals: { 3: rival('lichen', { aggression: 0.4, power: 0.5, delay: 12, tempo: 2.2, heartAfter: 220, organs: { epine: 2 } }, { fertility: 0.078 }) },
+    rivals: { 3: rival('lichen', { aggression: 0.3, power: 0.45, delay: 12, tempo: 2.7, heartAfter: 220, organs: { epine: 2 } }, { fertility: 0.07, capBase: 34000, nodeBonus: 0.8, tough: 1.45 }) },
   },
   {
     id: 'leviathan', tier: 5, act: 2, tint: [0.95, 0.9, 0.7], name: 'Le Léviathan', sub: 'Au fond de l\'incubateur éteint, une boîte que personne n\'ouvre.', par: 420,
@@ -577,7 +577,7 @@ export const LEVELS = [
       { x: 210, y: 700, vent: 1 }, { x: 3340, y: 850, vent: 1 }, { x: 590, y: 1230, vent: 2 }, { x: 2230, y: 185, vent: 2 }],
     rivals: {
       1: rival('leviathan', { aggression: 0.4, power: 0.5, delay: 12, tempo: 2.4, prongs: 1, heartAfter: 400, organs: { epine: 2 } }, { capBase: 32000, sat: 1.6, speed: 44, tough: 1.4, fertility: 0.065 }),
-      2: rival('carmin', { aggression: 0.75, power: 0.56, delay: 8, tempo: 1.4, heartAfter: 400, organs: { sporange: 2 } }, { capBase: 30000, fertility: 0.1 }),
+      2: rival('carmin', { aggression: 0.5, power: 0.5, delay: 8, tempo: 1.9, heartAfter: 400, organs: { sporange: 2 } }, { capBase: 26000, fertility: 0.085, nodeBonus: 0.55 }),
     },
   },
   // ===================== ACTE V : L'HÔTE =====================

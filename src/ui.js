@@ -83,7 +83,7 @@ export class UI {
     };
     const acts = ACTS.map((a, ai) => {
       const first = LEVELS.findIndex(l => l.act === ai), open = first <= save.unlocked;
-      return `<div class="act ${open ? '' : 'shut'}"><div class="acth"><b>Acte ${ROMAN[ai]}</b><span>${esc(open ? a.name : '· · ·')}</span><i>${esc(open ? a.sub : '')}</i></div>
+      return `<div class="act ${open ? '' : 'shut'}"><div class="acth"><b>${ai === 5 ? 'Épilogue' : 'Acte ' + ROMAN[ai]}</b><span>${esc(open ? a.name : '· · ·')}</span><i>${esc(open ? a.sub : '')}</i></div>
         <div class="dishes">${LEVELS.map((l, i) => l.act === ai ? cell(l, i) : '').join('')}</div></div>`;
     }).join('');
     this.show('levels', `<div class="panel" style="max-width:min(150vh,94vw)"><div class="kicker">La culture</div><h2>Les boîtes</h2>
@@ -98,10 +98,10 @@ export class UI {
   }
 
   brief(level, idx, run) {
-    const kick = level.run ? 'Culture sans fin · profondeur ' + run.depth : level.free ? 'Culture libre' : (level.act !== undefined ? 'Acte ' + ROMAN[level.act] + ' · ' : '') + 'Boîte ' + ROMAN[idx];
+    const kick = level.run ? 'Culture sans fin · profondeur ' + run.depth : level.free ? 'Culture libre' : (level.act !== undefined ? (level.act === 5 ? 'Épilogue · ' : 'Acte ' + ROMAN[level.act] + ' · ') : '') + ((level.act || 0) >= 3 ? 'Lieu ' : 'Boîte ') + ROMAN[idx];
     const note = level.note ? `<div class="note"><b>${esc(level.day || '')}</b>${esc(level.note)}</div>` : '';
     const opens = level.act !== undefined && LEVELS.findIndex(l => l.act === level.act) === idx;
-    const actCard = opens ? `<div class="actcard"><i>Acte ${ROMAN[level.act]}</i><b>${esc(ACTS[level.act].name)}</b></div>` : '';
+    const actCard = opens ? `<div class="actcard"><i>${level.act === 5 ? 'Épilogue' : 'Acte ' + ROMAN[level.act]}</i><b>${esc(ACTS[level.act].name)}</b></div>` : '';
     this.show('brief', `<div class="panel">${actCard}${note}<div class="kicker">${kick}</div><h2>${esc(level.name)}</h2>
       <div class="sub">${esc(level.sub || '')}</div>
       ${level.brief ? `<div class="brief">${esc(level.brief)}</div>` : ''}
@@ -226,7 +226,7 @@ Rien n’y pousse encore.</div>
   hudOn(level, idx, unlock) {
     this.hud.classList.add('on');
     this.hud.querySelector('.goalh b').textContent = level.goalText || '';
-    this.hud.querySelector('.lvl').innerHTML = `${level.free ? 'Culture libre' : idx >= 0 ? 'Boîte ' + ROMAN[idx] : 'Essai'} · <b>${esc(level.name)}</b> · <span class="tm">0:00</span>`;
+    this.hud.querySelector('.lvl').innerHTML = `${level.free ? 'Culture libre' : idx >= 0 ? ((level.act || 0) >= 3 ? 'Lieu ' : 'Boîte ') + ROMAN[idx] : 'Essai'} · <b>${esc(level.name)}</b> · <span class="tm">0:00</span>`;
     const ab = [];
     if (unlock.includes('attract')) ab.push(['attract', 'Clic gauche', 'Attirer · tracer']);
     if (unlock.includes('repel')) ab.push(['repel', 'Clic droit', 'Repousser']);
