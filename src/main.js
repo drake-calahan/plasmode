@@ -137,14 +137,15 @@ addEventListener('keyup', e => { if (e.key === 'Shift') input.shift = false; key
 // un doigt : appeler et tracer (ou repousser si la pastille Repousser est armée) ; deux doigts : zoomer et faire glisser la vue ;
 // dans le corps d'un hôte, le pouce gauche tient un manche virtuel
 const fingers = new Map();
-const touch = { repel: false, all: false, stick: null, pinch: null };
+const touch = { repel: false, all: false, stick: null, pinch: null, pinched: false, t0: 0 };
 const stickEl = document.createElement('div'); stickEl.id = 'stick'; stickEl.innerHTML = '<i></i>'; document.body.appendChild(stickEl);
 function syncFingers() {
   const n = fingers.size, pts = [...fingers.values()];
-  if (n === 0) { input.l = input.r = false; touch.pinch = null; }
-  else if (n === 1) { input.x = pts[0].x; input.y = pts[0].y; input.l = !touch.repel; input.r = touch.repel; touch.pinch = null; }
+  if (n === 0) { input.l = input.r = false; touch.pinch = null; touch.pinched = false; }
+  // après un pincement, le doigt qui reste ne trace pas : il faut tout relever avant un nouveau geste
+  else if (n === 1) { input.x = pts[0].x; input.y = pts[0].y; input.l = !touch.repel && !touch.pinched; input.r = touch.repel && !touch.pinched; touch.pinch = null; }
   else {
-    input.l = input.r = false;
+    input.l = input.r = false; touch.pinched = true;
     const mx = (pts[0].x + pts[1].x) / 2, my = (pts[0].y + pts[1].y) / 2, d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
     const hosted = mode === 'play' && game.hosts.on && game.hosts.ctrl;
     if (!touch.pinch) touch.pinch = { d, z: hosted ? cam.hz : cam.z, mx, my, cx: cam.x, cy: cam.y };
@@ -172,9 +173,11 @@ canvas.addEventListener('pointerdown', e => {
     stickEl.style.left = e.clientX + 'px'; stickEl.style.top = e.clientY + 'px'; stickEl.classList.add('on'); stickEl.firstChild.style.transform = 'translate(-50%, -50%)';
     return;
   }
-  // un tracé en cours ne se laisse pas interrompre : un second contact (paume, autre pouce) est ignoré
-  if (fingers.size >= 1 && touch.drawing) return;
-  if (fingers.size === 0) { touch.drawing = false; touch.x0 = e.clientX; touch.y0 = e.clientY; }
+  // un geste en cours ne se laisse pas interrompre : un second contact (paume, autre pouce, bord de la main qui tient
+  // l'appareil) est ignoré dès que le premier doigt trace ou est posé depuis un instant, ou s'il est large comme une paume ;
+  // un pincement, ce sont deux doigts posés presque ensemble
+  if (fingers.size >= 1 && (touch.drawing || performance.now() - touch.t0 > 250 || (e.width || 0) > 60)) return;
+  if (fingers.size === 0) { touch.drawing = false; touch.x0 = e.clientX; touch.y0 = e.clientY; touch.t0 = performance.now(); }
   fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); syncFingers();
 });
 canvas.addEventListener('pointermove', e => {
@@ -539,11 +542,14 @@ function update() {
   // tracer : tant que le clic gauche est tenu et que la souris bouge, on peint un courant derrière elle
   if (input.mode > 0) {
     // nouveau geste : l'ancien courant s'efface, mais seulement quand le nouveau commence vraiment à se tracer ;
-    // au doigt, un geste repris dans la seconde (doigt relevé, paume qui frôle) prolonge le courant au lieu de l'effacer
-    if (!pen) { pen = { x: wx, y: wy, wipe: !(TOUCH && time - gestureEnd < 1.2) }; gesture = []; gestureFrom = game.nodes.find(n => n.owner === 0 && n.organ === 'ganglion' && n.growing <= 0 && Math.hypot(n.x - wx, n.y - wy) < 75) || null; }   // nouveau geste : l'ancien courant s'efface
+    // au doigt, un geste repris dans les trois secondes (doigt relevé pour voir, paume qui frôle) prolonge le courant au lieu de l'effacer
+    if (!pen) { pen = { x: wx, y: wy, wipe: !(TOUCH && time - gestureEnd < 3) }; gesture = []; gestureFrom = game.nodes.find(n => n.owner === 0 && n.organ === 'ganglion' && n.growing <= 0 && Math.hypot(n.x - wx, n.y - wy) < 75) || null; }   // nouveau geste : l'ancien courant s'efface
     const d = Math.hypot(wx - pen.x, wy - pen.y);
     penSpeed += (d * 60 - penSpeed) * 0.2;
-    if (d > 4) {
+    // au doigt, un pas minimal de 11 px à l'écran : le tremblement d'un doigt posé ou lent ne peint pas de courants
+    // dans tous les sens (ils repoussaient la matière et hachaient le tracé)
+    const minSeg = TOUCH ? Math.max(4, 11 * dpr / (ren.baseScale() * cam.z)) : 4;
+    if (d > minSeg) {
       const sw = Math.max(16, Math.min(60, input.radius * 0.3)) * (TOUCH ? 1.5 : 1);
       if (pen.wipe) { pen.wipe = false; game.wipeFlows(); }
       if (d < 500) { game.stroke(pen.x, pen.y, wx, wy, sw); if (gesture && gesture.length < 70) gesture.push([pen.x, pen.y, wx, wy, sw]); }
@@ -851,7 +857,7 @@ function render(rdt = 1 / 60) {
 // ---- diagnostic (?diag=1) : ce que la carte graphique sait faire, et ce que la simulation produit vraiment sur cet appareil ----
 async function diagnostic() {
   const L = [], add = (k, v) => L.push(k + ' : ' + v), tryIt = (k, f) => { try { add(k, f()); } catch (e) { add(k, 'ERREUR ' + e.message); } };
-  add('version', '1.4.0'); add('navigateur', navigator.userAgent);
+  add('version', '1.4.1'); add('navigateur', navigator.userAgent);
   add('écran', `${innerWidth}x${innerHeight} css, densité ${devicePixelRatio}, toile ${canvas.width}x${canvas.height}, doigt ${TOUCH}, téléphone ${PHONE}, finesse ${save.opts.quality}, profil ${PROF.name}, résolution ${Math.round(resK * 100)} %, halo ${ren.bloomMips}`);
   tryIt('carte', () => { const d = gl.getExtension('WEBGL_debug_renderer_info'); return d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); });
   tryIt('extensions', () => ['EXT_color_buffer_float', 'EXT_color_buffer_half_float', 'EXT_float_blend', 'OES_texture_float_linear'].map(x => x + '=' + (gl.getExtension(x) ? 'oui' : 'NON')).join(', '));

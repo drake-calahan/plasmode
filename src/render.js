@@ -780,6 +780,9 @@ export class Renderer {
     const gl = this.gl, c = this.canvas;
     const w = c.width, h = c.height;
     if ((w === this.w && h === this.h) || !w || !h) return;
+    // la vue suit la toile tout de suite : sans cela, entre ce changement de résolution (le régulateur en fait souvent
+    // sur téléphone) et la prochaine image, le doigt immobile désignait un autre point du monde et peignait un courant parasite
+    if (this.w && this.view[2]) this.view[2] *= Math.min(w / SIM_W, h / SIM_H) / Math.min(this.w / SIM_W, this.h / SIM_H);
     this.w = w; this.h = h;
     const mk = (tw, th) => {
       const t = tex(gl, tw, th, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.LINEAR);
