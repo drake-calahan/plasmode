@@ -96,7 +96,7 @@ void main(){
     col = tile;
   }
   // marquage au sol (bleu seul dans la carte des murs) : peinture usée
-  { vec4 mk = texture(uWall, clamp(uv, 0.0, 1.0)); if(mk.b > 0.2 && mk.r < 0.3) col += vec3(0.085,0.085,0.07)*(0.45+0.55*vnoise(w*0.35))*smoothstep(0.2, 0.3, mk.b); }
+  { vec4 mk = texture(uWall, clamp(uv, 0.0, 1.0)); if(mk.b > 0.2 && mk.r < 0.3) col += (uFloor > 1.5 && uFloor < 2.5 ? vec3(0.085,0.058,0.027) : vec3(0.085,0.085,0.07))*(0.45+0.55*vnoise(w*0.35))*smoothstep(0.2, 0.3, mk.b); }
   col *= uTint;
   // zones de température : givre bleu au froid, voile orangé au chaud
   vec4 zn = texture(uZone, clamp(uv, 0.0, 1.0));

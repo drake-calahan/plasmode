@@ -196,7 +196,7 @@ export class UI {
     }
     const stats = `<div class="stats"><div class="stat"><b>${fmtTime(st.time)}</b><span>Durée</span></div>
       <div class="stat"><b>${fmtMass(st.peak)}</b><span>Matière maximale</span></div>
-      <div class="stat"><b>${st.nodes}</b><span>Nœuds tenus</span></div>${win && !level.free ? `<div class="stat"><b class="stb">${starStr(stars(level, st.time))}</b><span>${level.par ? 'Temps d’or ' + fmtTime(level.par) : 'Victoire'}${st.record ? ' · record' : ''}</span></div>` : ''}</div>`;
+      <div class="stat"><b>${st.nodes}</b><span>Nœuds tenus</span></div>${st.bodies !== undefined ? `<div class="stat"><b>${st.bodies}</b><span>Corps</span></div>` : ''}${win && !level.free ? `<div class="stat"><b class="stb">${starStr(stars(level, st.time))}</b><span>${level.par ? 'Temps d’or ' + fmtTime(level.par) : 'Victoire'}${st.record ? ' · record' : ''}</span></div>` : ''}</div>`;
     if (!win) {
       this.show('result', `<div class="panel"><div class="kicker" style="color:#ff6a7a">${st.why === 'fail' ? ((level.failText && level.failText.kicker) || 'La vapeur est montée') : st.why === 'host' ? 'Le cœur gisait à terre' : 'Le cœur est tombé'}</div><h2 style="color:#ffd0d6;text-shadow:0 0 30px rgba(255,60,90,.6)">${st.why === 'fail' ? ((level.failText && level.failText.title) || 'Stérilisé') : st.why === 'host' ? 'Déchiré' : 'Dévoré'}</h2>
         <div class="sub">${st.why === 'fail' ? ((level.failText && level.failText.sub) || 'Il ne reste rien dans le bac. Presque rien.') : st.why === 'host' ? 'Sans corps, tu n’es qu’une tache sur la terre.' : 'La gélose se souvient de toi. Elle ne te regrette pas.'}</div>${stats}${marginHtml}

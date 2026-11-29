@@ -375,7 +375,7 @@ let resetArmed = false, lastStats = null, lostWhy = 'heart';
 
 function finish() {
   const me = game.species[0];
-  const st = { time: game.time, peak: me.peak, nodes: me.nodeCount || 0, record: false, why: endWin ? '' : lostWhy };
+  const st = { time: game.time, peak: me.peak, nodes: me.nodeCount || 0, record: false, why: endWin ? '' : lostWhy, bodies: game.hosts.on ? game.hosts.bodies().length : undefined };
   let cards = null;
   if (level.run && save.run) {
     // culture sans fin : une victoire fait descendre d'une boîte, une défaite clôt la culture
