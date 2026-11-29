@@ -206,9 +206,9 @@ export class UI {
     const pick = cards && cards.length ? `<div class="kicker" style="margin-top:30px">Choisis une mutation</div><div class="cards">${cards.map(m => {
       const n = save.picks[m.id] || 0;
       return `<button class="card" data-act="mutate" data-arg="${m.id}"><div class="gl">${m.glyph}</div><div class="nm">${esc(m.name)}</div><div class="tx">${esc(m.text)}</div><div class="lv">${n ? 'Niveau ' + n + ' → ' + (n + 1) : 'Nouvelle'}</div></button>`;
-    }).join('')}</div>` : `<div class="row" style="margin-top:34px">${hasNext ? `<button class="btn primary" data-act="next">Boîte suivante</button>` : ''}
+    }).join('')}</div>` : `<div class="row" style="margin-top:34px">${hasNext ? `<button class="btn primary" data-act="next">${(level.act || 0) >= 3 ? 'Lieu suivant' : 'Boîte suivante'}</button>` : ''}
         ${level.free ? `<button class="btn primary" data-act="free">Nouvelle souche</button>` : ''}<button class="btn" data-act="retry">Rejouer</button><button class="btn" data-act="title">Retour au titre</button></div>`;
-    this.show('result', `<div class="panel" style="max-width:min(150vh,94vw)"><div class="kicker">${esc(level.name)}</div><h2>La boîte est à toi</h2>
+    this.show('result', `<div class="panel" style="max-width:min(150vh,94vw)"><div class="kicker">${esc(level.name)}</div><h2>${esc(level.winTitle || ((level.act || 0) >= 3 ? 'Le lieu est à toi' : 'La boîte est à toi'))}</h2>
       <div class="sub">${esc(level.winText || 'Il ne reste qu’une couleur sur la gélose.')}</div>${stats}${marginHtml}${pick}</div>`, 'veil deep');
   }
 

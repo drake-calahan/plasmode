@@ -331,7 +331,7 @@ void main(){
   }
 
   // --- ombres des hôtes : la matière s'efface sous leurs pattes, ils se lisent même sur le réseau le plus vif ---
-  for(int hi=0; hi<16; hi++){ if(hi >= uHostN) break; vec3 hs = uHosts[hi]; float hd = length(w - hs.xy - vec2(2.0, 3.0))/hs.z; col *= 1.0 - 0.86*smoothstep(1.3, 0.45, hd); }
+  for(int hi=0; hi<16; hi++){ if(hi >= uHostN) break; vec3 hs = uHosts[hi]; float hd = length(w - hs.xy - vec2(2.0, 3.0))/hs.z; col *= 1.0 - 0.93*smoothstep(1.3, 0.5, hd); }
 
   // --- la vapeur : un mur blanc qui avance, bouillonnant, bordé d'un liseré brûlant ---
   if(uFront.y > 0.0){
