@@ -1,6 +1,6 @@
 {
   "name": "plasmode",
-  "version": "1.4.4",
+  "version": "1.5.0",
   "description": "PLASMODE : tu es l'instinct d'une chose qui pousse. Jeu solo, WebGL2, aucune dépendance.",
   "private": true,
   "scripts": {

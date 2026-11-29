@@ -24,6 +24,7 @@ uniform float uFloor;     // 0 : gélose d'une boîte ; 1 : sol carrelé du labo
 uniform vec2 uSim, uRes, uTexel;
 uniform vec4 uView;      // centre x,y (px sim), échelle (px écran par px sim), -
 uniform float uTime;
+uniform float uFlowVis;   // éclat des filets de courant (plus discret au doigt)
 uniform vec3 uDeep[4], uMid[4], uHot[4];
 uniform vec4 uLoss;
 uniform vec4 uLight[${MAX_LIGHT}], uLightB[${MAX_LIGHT}];
@@ -146,7 +147,7 @@ void main(){
     float dash = smoothstep(0.55, 1.0, sin(along*0.085 + lh*6.2832 - uTime*(5.0+3.0*lh)));
     float thin = smoothstep(0.5, 0.1, abs(lf-0.5));
     float k = min(1.0, fl.z*1.3);
-    col += vec3(1.0,0.80,0.34) * k * (0.022 + 0.20*dash*thin);
+    col += vec3(1.0,0.80,0.34) * k * (0.022 + 0.20*dash*thin) * uFlowVis;
   }
 
   // --- un Œil dévoile les courants que tracent les rivales alentour ---
@@ -752,7 +753,7 @@ export class Renderer {
     gl.bindVertexArray(null);
     this.w = 0; this.h = 0;
     this.view = [SIM_W / 2, SIM_H / 2, 1, 0];
-    this.fade = 1; this.flash = 0; this.bloomK = 0.55; this.aberr = 0.012;
+    this.fade = 1; this.flash = 0; this.bloomK = 0.55; this.aberr = 0.012; this.flowVis = 1;
     this.pulse = new Float32Array([1, 1, 1, 1]);
     this.call = new Float32Array(4);
     this.tint = new Float32Array([1, 1, 1]);
@@ -866,6 +867,7 @@ export class Renderer {
     gl.uniform2f(pr.u.uRes, this.w, this.h);
     gl.uniform4fv(pr.u.uView, this.view);
     gl.uniform1f(pr.u.uTime, time);
+    gl.uniform1f(pr.u.uFlowVis, this.flowVis);
     gl.uniform3fv(pr.u.uDeep, this.deep);
     gl.uniform3fv(pr.u.uMid, this.mid);
     gl.uniform3fv(pr.u.uHot, this.hot);

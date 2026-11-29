@@ -287,7 +287,11 @@ export class UI {
       else { ab.push(['walk', 'Z Q S D', 'Marcher']); ab.push(['tab', 'Tab', 'Changer de corps']); ab.push(['order', 'F · G', 'Poster · rappeler']); if (!level.host.noLure) ab.push(['lure', 'R', 'Phéromone']); ab.push(['map', 'V', 'Vue d’ensemble']); } }
     if (T && !hostPlay && document.body.classList.contains('remplit')) ab.push(['view', 'Toucher', 'Toute la boîte']);
     if (T) ab.push(['pause', 'Toucher', 'Pause']);
-    this.hud.querySelector('.abil').innerHTML = ab.map(a => `<div class="ab" data-ab="${a[0]}"><div class="k">${a[1]}</div><div class="n">${a[2]}</div><div class="cd" style="width:0"></div></div>`).join('');
+    document.body.classList.toggle('hote2', T && ab.length > 6);   // deux rangées de pastilles : le conseil monte d'autant
+    const abHtml = a => `<div class="ab" data-ab="${a[0]}"><div class="k">${a[1]}</div><div class="n">${a[2]}</div><div class="cd" style="width:0"></div></div>`;
+    // au doigt : ce qui s'arme sous le pouce gauche, ce qui agit sous le pouce droit
+    const LEFT = ['attract', 'repel', 'all', 'walk'];
+    this.hud.querySelector('.abil').innerHTML = T ? `<div class="grp">${ab.filter(a => LEFT.includes(a[0])).map(abHtml).join('')}</div><div class="grp">${ab.filter(a => !LEFT.includes(a[0])).map(abHtml).join('')}</div>` : ab.map(abHtml).join('');
     this.abEls = {}; this.hud.querySelectorAll('.ab').forEach(e => this.abEls[e.dataset.ab] = e);
     this.tm = this.hud.querySelector('.tm'); this.massEl = this.hud.querySelector('.mass b'); this.bal = this.hud.querySelector('.bal'); this.alertEl = this.hud.querySelector('.alert');
     this.bal.innerHTML = '';
@@ -386,9 +390,22 @@ export class UI {
     this.hintT = setTimeout(() => this.hintEl.classList.remove('on'), dur);
   }
   toast(x, y, text, color) {
+    // le même message au même endroit (des veines qui cèdent l'une après l'autre) ne s'empile pas : il se ravive et se compte
+    const now = performance.now();
+    this.recent = (this.recent || []).filter(r => r.e.isConnected && now - r.t < 2400);
+    const same = this.recent.find(r => r.text === text && Math.hypot(r.x - x, r.y - y) < 160);
+    if (same) {
+      same.n++; same.t = now; same.e.textContent = `${text} ×${same.n}`;
+      same.e.style.animation = 'none'; void same.e.offsetWidth; same.e.style.animation = '';
+      clearTimeout(same.k); same.k = setTimeout(() => same.e.remove(), 2700);
+      return;
+    }
+    // deux messages différents trop proches : le second se pose au-dessus
+    for (const r of this.recent) if (Math.abs(r.x - x) < 170 && Math.abs(r.y - y) < 26) y = r.y - 28;
     const e = document.createElement('div'); e.className = 'toast'; e.textContent = text;
     e.style.left = x + 'px'; e.style.top = y + 'px'; e.style.color = color;
-    this.toasts.appendChild(e); setTimeout(() => e.remove(), 2700);
+    this.toasts.appendChild(e);
+    const rec = { e, text, x, y, t: now, n: 1, k: setTimeout(() => e.remove(), 2700) }; this.recent.push(rec);
   }
   banner(text, color) {
     const e = document.createElement('div'); e.className = 'banner'; e.textContent = text; e.style.color = color;

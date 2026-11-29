@@ -28,6 +28,7 @@ const canvas = document.getElementById('c');
 const q = new URLSearchParams(location.search);
 // lancé par Jouer.bat (petit serveur local) ou servi en ligne ; souris ou doigts
 const LOCAL = ['127.0.0.1', 'localhost'].includes(location.hostname) && !q.has('enligne');
+const VERSION = '1.5.0';
 const TOUCH = q.has('touch') || (!q.has('souris') && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
 if (TOUCH) document.body.classList.add('touch');
 const PHONE = TOUCH && Math.min(innerWidth, innerHeight) < 600;
@@ -52,6 +53,7 @@ for (let s = 0; s < 4; s++) { ren.deep.set(game.pal(s).deep, s * 3); ren.mid.set
 const audio = new AudioEngine();
 audio.muted = q.has('mute');
 const ui = new UI(document.getElementById('ui'), act, n => audio.play(n));
+ren.flowVis = TOUCH ? 0.45 : 1;   // au doigt, les filets de courant restent discrets : la matière doit primer
 const applyOpts = () => { audio.setVolume(save.opts.vol); audio.setMusic(save.opts.music); ren.bloomK = [0.3, 0.55, 0.85][save.opts.bloom]; dbg.style.display = save.opts.fps ? 'block' : 'none'; };
 const dbg = document.createElement('div'); dbg.id = 'dbg'; document.body.appendChild(dbg);
 
@@ -64,7 +66,11 @@ function fit() {
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   ren.resize();
 }
-addEventListener('resize', fit); fit();
+addEventListener('resize', () => {
+  fit();
+  // l'écran change de taille (plein écran, pliage) : la boîte rapprochée se recadre
+  if (typeof fillZ !== 'undefined' && fillZ > 1 && mode === 'play' && Math.abs(cam.z - fillZ) < 0.02) { const z = fillZoom(); if (z > 1) cam.z = fillZ = z; }
+}); fit();
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); setTimeout(() => location.reload(), 600); });
 
 // ---- état ----
@@ -156,9 +162,10 @@ function syncFingers() {
 }
 // le navigateur ne doit rien faire de ces doigts : ni défilement, ni zoom de page, ni rafraîchissement
 for (const ev of ['touchstart', 'touchmove', 'touchend']) canvas.addEventListener(ev, e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+// plein écran : redemandé à chaque lieu (le doigt qui ouvre le lieu suffit), sinon la barre d'état chevauche le jeu
 let askedFull = false;
 function goFull() {
-  if (askedFull || !TOUCH || document.fullscreenElement) return; askedFull = true;
+  if (askedFull || !TOUCH || document.fullscreenElement || document.webkitFullscreenElement) return; askedFull = true;
   const el = document.documentElement, rq = el.requestFullscreen || el.webkitRequestFullscreen;
   if (rq) Promise.resolve(rq.call(el, { navigationUI: 'hide' })).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {});
 }
@@ -442,6 +449,7 @@ function begin(lv, idx) {
   // écran presque carré (téléphone pliant, tablette) : la boîte, bien plus large que haute, n'y tenait qu'en bandeau ;
   // au doigt, on s'approche pour qu'elle remplisse la hauteur, deux doigts font glisser la vue, une pastille montre toute la boîte
   const fz = TOUCH && !lv.cam && !lv.demo && !lv.host ? fillZoom() : 1;
+  askedFull = false;
   document.body.classList.toggle('remplit', fz > 1);
   ui.hide(); ui.hudOn(lv, idx, game.unlock);
   document.body.classList.add('playing');
@@ -453,6 +461,7 @@ function begin(lv, idx) {
   audio.play('start');
 }
 function toTitle() {
+  if (swReload) { location.reload(); return; }
   mode = 'title'; ui.hudOff(); document.getElementById('hud').classList.remove('bare'); document.body.classList.remove('playing');
   if (!level || !level.demo) startDemo();
   ui.title(save);
@@ -844,8 +853,10 @@ function render(rdt = 1 / 60) {
   if (mode === 'play') {
     const pc = input.mode < 0 ? [1.0, 0.45, 0.35] : game.pal(0).hot;
     const rad = input.all ? Math.max(input.radius, 300) : input.radius;
-    ren.sprite(wx, wy, rad, 2, pc[0], pc[1], pc[2], 0, input.mode, input.mode !== 0 ? 1 : 0.3);
-    ren.sprite(wx, wy, 7, 3, pc[0], pc[1], pc[2], 0.55);
+    // au doigt, pas de survol : rien quand le doigt est levé ; posé, le grand cercle d'appel reste à peine visible
+    // (il cachait la zone guidée) et seul le trait du courant se lit nettement
+    if (!TOUCH) { ren.sprite(wx, wy, rad, 2, pc[0], pc[1], pc[2], 0, input.mode, input.mode !== 0 ? 1 : 0.3); ren.sprite(wx, wy, 7, 3, pc[0], pc[1], pc[2], 0.55); }
+    else if (input.mode !== 0) ren.sprite(wx, wy, rad, 2, pc[0], pc[1], pc[2], 0, input.mode, 0.08);
     // la largeur du courant qu'on tracerait, visible dès que le clic gauche est tenu
     if (input.mode > 0) ren.sprite(wx, wy, Math.max(16, Math.min(60, input.radius * 0.3)), 2, pc[0], pc[1], pc[2], 0, 0, 0.9);
   }
@@ -869,7 +880,7 @@ function render(rdt = 1 / 60) {
 // ---- diagnostic (?diag=1) : ce que la carte graphique sait faire, et ce que la simulation produit vraiment sur cet appareil ----
 async function diagnostic() {
   const L = [], add = (k, v) => L.push(k + ' : ' + v), tryIt = (k, f) => { try { add(k, f()); } catch (e) { add(k, 'ERREUR ' + e.message); } };
-  add('version', '1.4.4'); add('navigateur', navigator.userAgent);
+  add('version', VERSION); add('navigateur', navigator.userAgent);
   add('écran', `${innerWidth}x${innerHeight} css, densité ${devicePixelRatio}, toile ${canvas.width}x${canvas.height}, doigt ${TOUCH}, téléphone ${PHONE}, finesse ${save.opts.quality}, profil ${PROF.name}, résolution ${Math.round(resK * 100)} %, halo ${ren.bloomMips}`);
   tryIt('carte', () => { const d = gl.getExtension('WEBGL_debug_renderer_info'); return d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); });
   tryIt('extensions', () => ['EXT_color_buffer_float', 'EXT_color_buffer_half_float', 'EXT_float_blend', 'OES_texture_float_linear'].map(x => x + '=' + (gl.getExtension(x) ? 'oui' : 'NON')).join(', '));
@@ -904,7 +915,15 @@ if (q.has('diag')) setTimeout(() => diagnostic().catch(e => { document.body.inse
 
 if (LOCAL) setInterval(() => { fetch('/__alive').catch(() => {}); }, 4000);
 // en ligne : le jeu s'installe et se joue hors connexion
-if (!LOCAL && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// le jeu installé se sert d'abord de son cache : une nouvelle version arrive en arrière-plan et ne prenait la main
+// qu'au lancement suivant. Dès qu'elle est là, on recharge (tout de suite hors d'un lieu, sinon au retour au menu).
+let swReload = false;
+if (!LOCAL && 'serviceWorker' in navigator) {
+  const had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) return; if (mode === 'play' || mode === 'pause' || mode === 'ending') swReload = true; else location.reload(); });
+}
+{ const v = document.createElement('div'); v.id = 'ver'; v.textContent = 'v' + VERSION; document.body.appendChild(v); }
 applyOpts();
 toTitle();
 { let g = null; try { g = sessionStorage.getItem('plasmode.goto'); sessionStorage.removeItem('plasmode.goto'); } catch (e) { /* stockage indisponible */ } if (g !== null && LEVELS[+g] && +g <= save.unlocked) openBrief(+g); }

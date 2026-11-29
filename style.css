@@ -222,3 +222,19 @@ body.touch .screen.on { overflow-y: auto; justify-content: safe center; padding:
 /* un écran plus haut que la fenêtre (sept rangées de lieux) défile au lieu de se couper */
 .screen.on { overflow-y: auto; justify-content: safe center; }
 .screen { scrollbar-width: none; } .screen::-webkit-scrollbar { display: none; }
+
+/* ---- au doigt (1.5) : interface pensée pour les pouces ----
+   les pastilles qui s'arment (Repousser, Appel total) sous le pouce gauche, celles qui agissent sous le pouce droit ;
+   des cibles d'au moins 46 px ; le bandeau du haut et les pastilles s'écartent de la barre d'état et des bords arrondis */
+body.touch #hud { inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+body.touch .abil { left: max(1.6vh, 10px); right: max(1.6vh, 10px); transform: none; max-width: none; justify-content: space-between; align-items: flex-end; bottom: max(1.4vh, 8px); }
+body.touch .abil .grp { display: flex; gap: 8px; }
+body.touch .ab { min-height: 46px; min-width: 64px; display: flex; align-items: center; justify-content: center; background: rgba(6,12,18,.62); backdrop-filter: blur(3px); }
+body.touch .ab[data-ab="pause"] { min-width: 46px; }
+body.touch .hint { bottom: max(11vh, 66px); }
+body.touch.hote2 .hint { bottom: max(18vh, 120px); }
+body.touch .toasts > * { font-size: max(1.5vh, 11px); }
+#ver { position: fixed; right: 10px; bottom: 6px; font: 11px/1 system-ui, sans-serif; letter-spacing: .12em; color: rgba(232,222,196,.35); pointer-events: none; z-index: 4; }
+body.playing #ver { display: none; }
+body.touch .abil .grp:last-child { flex-wrap: wrap-reverse; justify-content: flex-end; max-width: 74vw; }
+body.touch .abil .grp:first-child { flex-shrink: 0; }
