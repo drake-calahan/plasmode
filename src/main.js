@@ -28,7 +28,7 @@ const canvas = document.getElementById('c');
 const q = new URLSearchParams(location.search);
 // lancé par Jouer.bat (petit serveur local) ou servi en ligne ; souris ou doigts
 const LOCAL = ['127.0.0.1', 'localhost'].includes(location.hostname) && !q.has('enligne');
-const VERSION = '1.5.0';
+const VERSION = '1.5.1';
 const TOUCH = q.has('touch') || (!q.has('souris') && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
 if (TOUCH) document.body.classList.add('touch');
 const PHONE = TOUCH && Math.min(innerWidth, innerHeight) < 600;
@@ -897,9 +897,9 @@ async function diagnostic() {
     gl.readBuffer(gl.COLOR_ATTACHMENT0); const A = new Float32Array(sim.AW * sim.AH * 4); gl.readPixels(0, 0, sim.AW, sim.AH, gl.RGBA, gl.FLOAT, A);
     gl.readBuffer(gl.COLOR_ATTACHMENT1); const B = new Float32Array(sim.AW * sim.AH * 4); gl.readPixels(0, 0, sim.AW, sim.AH, gl.RGBA, gl.FLOAT, B);
     gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    let alive = 0, nan = 0, inside = 0, sx = 0, sy = 0; const ex = [];
-    for (let i = 0; i < sim.N; i++) { const sp = B[i * 4]; if (sp > -0.5) { alive++; const x = A[i * 4], y = A[i * 4 + 1]; if (!(x === x) || !(y === y)) nan++; else { sx += x; sy += y; if (x >= 0 && y >= 0 && x <= SIM_W && y <= SIM_H) inside++; } if (ex.length < 4) ex.push([x, y, A[i * 4 + 2], A[i * 4 + 3], sp].map(v => +(+v).toFixed(1)).join(' ')); } }
-    return `vivants ${alive}, hors valeur ${nan}, dans la boîte ${inside}, centre ${alive ? Math.round(sx / alive) + ',' + Math.round(sy / alive) : '-'}, erreur 0x${gl.getError().toString(16)} | ${ex.join(' | ')}`;
+    let alive = 0, nan = 0, inside = 0, sx = 0, sy = 0; const ex = [], hd = new Set();
+    for (let i = 0; i < sim.N; i++) { const sp = B[i * 4]; if (sp > -0.5) { alive++; const x = A[i * 4], y = A[i * 4 + 1]; if (!(x === x) || !(y === y)) nan++; else { sx += x; sy += y; if (x >= 0 && y >= 0 && x <= SIM_W && y <= SIM_H) inside++; } if (hd.size < 4000) hd.add(Math.round(A[i * 4 + 2] * 100)); if (ex.length < 4) ex.push([x, y, A[i * 4 + 2], A[i * 4 + 3], sp].map(v => +(+v).toFixed(1)).join(' ')); } }
+    return `vivants ${alive}, caps distincts ${hd.size} (tirage sain : des centaines), hors valeur ${nan}, dans la boîte ${inside}, centre ${alive ? Math.round(sx / alive) + ',' + Math.round(sy / alive) : '-'}, erreur 0x${gl.getError().toString(16)} | ${ex.join(' | ')}`;
   });
   tryIt('densité lue', () => { const D = sim.density; let a = 0, mx = 0, cells = 0; for (let k = 0; k < D.length; k += 4) { a += D[k]; if (D[k] > mx) mx = D[k]; if (D[k] > 0) cells++; } return `somme ${Math.round(a)}, cases ${cells}, maximum ${Math.round(mx)}, compte affiché ${Math.round(game.species[0].count)}, plafond ${Math.round(game.species[0].cap)}`; });
   tryIt('piste lue', () => { gl.bindFramebuffer(gl.FRAMEBUFFER, sim.trail.a.f); gl.readBuffer(gl.COLOR_ATTACHMENT0); const w = Math.min(256, sim.TW), h = Math.min(256, sim.TH), T = new Float32Array(w * h * 4); const hx = Math.round(260 / SIM_W * sim.TW - w / 2), hy = Math.round(360 / SIM_H * sim.TH - h / 2); gl.readPixels(Math.max(0, hx), Math.max(0, hy), w, h, gl.RGBA, gl.FLOAT, T); gl.bindFramebuffer(gl.FRAMEBUFFER, null); let a = 0, mx = 0; for (let k = 0; k < T.length; k += 4) { a += T[k]; if (T[k] > mx) mx = T[k]; } return `autour du cœur : somme ${a.toFixed(1)}, maximum ${mx.toFixed(2)}, erreur 0x${gl.getError().toString(16)}`; });

@@ -19,7 +19,7 @@ uniform vec2 uSim;
 uniform float uDt, uSpawnP, uTime, uCombat;
 uniform vec4 uSat;     // densité de saturation par espèce
 uniform vec3 uFlowP[4];   // obéissance, force, accélération des courants, par espèce
-uniform uint uFrame;
+uniform float uFrameF;   // numéro d'image, modulo 16384 (en flottant : pas d'entier non signé, voir rnd)
 uniform vec4 uTraitA[4]; // vitesse, distance capteur, angle capteur, virage
 uniform vec4 uTraitB[4]; // attaque, robustesse, faim, répulsion des autres
 uniform vec4 uTraitC[4]; // gain odeur, agitation, résistance sel/lumière, régénération
@@ -39,12 +39,22 @@ uniform vec2 uPhage;   // probabilité de conversion, durée de vie d'un agent p
 layout(location=0) out vec4 oA;
 layout(location=1) out vec4 oB;
 
-uint hash(uint x){ x ^= x>>16; x*=0x7feb352dU; x^=x>>15; x*=0x846ca68bU; x^=x>>16; return x; }
-// Tirage au sort. Certaines cartes de téléphone (Adreno) rendent toujours 0 avec un entier passé en « inout » puis converti
-// en flottant sur 32 bits : tous les agents naissaient alors au même point et bougeaient d'un seul bloc. On garde donc la graine
-// dans une variable globale, on ne convertit que 24 bits, et on y mêle un sel flottant propre à chaque agent et à chaque image.
-uint gSeed; float gSalt;
-float rnd(){ gSeed = hash(gSeed); gSalt = fract(gSalt*1.6180339 + 0.7548776); return fract(float(gSeed >> 8u)*(1.0/16777216.0) + gSalt); }
+// Tirage au sort, en flottants seulement. Sur Adreno (téléphones Snapdragon), les entiers non signés du shader rendent 0 ;
+// en 1.3.1 un sel flottant s'y ajoutait, mais tiré d'un sinus d'un grand nombre, presque le même pour tous les agents.
+// Tous tiraient alors les mêmes nombres : les naissances n'avaient lieu que de loin en loin et la matière s'éteignait.
+// Ici, le générateur de Wichmann et Hill (trois petites suites congruentielles, produits exacts sous 2^24 en précision haute),
+// amorcé par une permutation modulo 289 de la position de l'agent et par le numéro d'image (sans quoi la suite de chaque
+// agent se répétait toutes les 289 images et certaines places mortes ne renaissaient jamais), sans entier ni sinus.
+float md(float a, float b){ float v = a - b*floor(a/b); v += v < 0.0 ? b : 0.0; v -= v >= b ? b : 0.0; return v; }
+float perm(float x){ return md((x*34.0 + 1.0)*x, 289.0); }
+vec3 gS;
+float rnd(){ gS = vec3(md(gS.x*171.0, 30269.0), md(gS.y*172.0, 30307.0), md(gS.z*170.0, 30323.0)); return fract(gS.x/30269.0 + gS.y/30307.0 + gS.z/30323.0); }
+void seedRnd(){
+  float k = floor(gl_FragCoord.x) + floor(gl_FragCoord.y)*1024.0;
+  float a = perm(md(k, 289.0)), b = perm(md(floor(k/289.0) + a, 289.0)), c = perm(md(floor(k/83521.0) + b + uFrameF, 289.0)), d = perm(md(uFrameF*7.0 + c, 289.0));
+  gS = vec3(1.0 + md(a*289.0 + b + uFrameF*997.0, 30268.0), 1.0 + md(b*289.0 + c + uFrameF*911.0, 30306.0), 1.0 + md(c*289.0 + d + uFrameF*577.0, 30322.0));
+  rnd(); rnd();
+}
 
 float sense(vec2 p, int s, float repel, float scentGain){
   vec2 uv = p/uSim;
@@ -64,8 +74,7 @@ float sense(vec2 p, int s, float repel, float scentGain){
 void main(){
   ivec2 id = ivec2(gl_FragCoord.xy);
   vec4 A = texelFetch(uA,id,0), B = texelFetch(uB,id,0);
-  gSeed = hash(uint(id.x)*1973u + uint(id.y)*9277u + uFrame*26699u);
-  gSalt = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)) + fract(uTime*0.137)*6.2831853)*43758.5453);
+  seedRnd();
 
   if(B.x < -0.5){
     oA = A; oB = vec4(-1.0, 0.0, 0.0, B.w);
@@ -558,7 +567,7 @@ export class Sim {
     gl.uniform1f(pr.u.uSpawnP, P.spawnP);
     gl.uniform4fv(pr.u.uSat, P.sat);
     gl.uniform1f(pr.u.uCombat, P.combat);
-    gl.uniform1ui(pr.u.uFrame, this.frame);
+    gl.uniform1f(pr.u.uFrameF, this.frame % 16384);
     gl.uniform4fv(pr.u.uTraitA, P.traitA);
     gl.uniform4fv(pr.u.uTraitB, P.traitB);
     gl.uniform4fv(pr.u.uTraitC, P.traitC);
