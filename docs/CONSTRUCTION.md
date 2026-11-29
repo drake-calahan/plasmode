@@ -22,7 +22,7 @@ Le jeu n'a aucune dépendance : pas de `npm install`, pas de moteur, pas d'étap
 |---|---|---|
 | `.github/workflows/verification.yml` | chaque envoi, chaque demande de fusion | `npm run verifier` puis `npm run construire` |
 | `.github/workflows/publication.yml` | chaque envoi sur `main` | construit `dist/web` et le publie sur GitHub Pages : https://drake-calahan.github.io/plasmode/ |
-| `.github/workflows/version.yml` | chaque étiquette `v*` | construit le paquet, crée la version GitHub et y attache `plasmode-<version>.zip` |
+| `.github/workflows/version.yml` | chaque étiquette de la forme `v1.2.3` | construit le paquet, crée la version GitHub et y attache `plasmode-<version>.zip` |
 
 Réglage à faire une seule fois dans le dépôt : Settings, Pages, Source : « GitHub Actions ».
 
