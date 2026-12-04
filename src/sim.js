@@ -905,8 +905,9 @@ void main(){
   h += (rnd() - 0.5)*tc.x;
 
   vec2 np = p + (vec2(cos(h), sin(h))*speed + derive)*uDt;
-  // le bord du corps ne se franchit pas de l'intérieur
-  if(!dehors && textureLod(uCorps, np/uSim, 0.0).r < uMort.z){ np = p; h = rnd()*6.2831853; }
+  // le bord du corps ne se franchit pas de l'intérieur : l'agent fait demi-tour (un cap tiré au hasard le laissait
+  // buter plusieurs pas contre le bord, et la trace s'y accumulait en liseré)
+  if(!dehors && textureLod(uCorps, np/uSim, 0.0).r < uMort.z){ np = p; h += 3.14159265 + (rnd() - 0.5)*1.6; }
 
   if(dehors) hunger += uMort.x;
   e -= uDt*hunger;
