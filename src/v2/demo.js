@@ -453,11 +453,16 @@ window.__v2 = {
   // la hiérarchie : au milieu des 24 plus grosses veines montrées et de 24 capillaires (D de 1,5 à 4 fois le seuil), profil en
   // travers de la piste (cordons + voile : pic, largeur à mi-hauteur en unités de monde ; cordons seuls : largeur) et de l'image
   // (luminance 0..1 sur l'axe, moyenne sur 3 × 3 pixels ; largeur vue : à mi-hauteur au-dessus du fond pris à ±16 unités)
-  // isoles (piste C) : seulement les capillaires dont les deux bouts ne portent pas la crête d'une veine plus forte (amplitude de
-  // crête de la cellule au plus 1,5 fois celle du capillaire) : un capillaire couché dans le tube d'un tronc n'a pas de largeur à lui
+  // isoles (piste C) : seulement les capillaires loin de toute veine plus forte (aucune cellule à moins de deux cellules de leurs
+  // bouts dont l'amplitude de crête dépasse 1,5 fois la leur) : un capillaire couché dans le tube d'un tronc, ou dans l'évasement
+  // d'un tronc à un grain, n'a pas de largeur à lui ; la crête lissée d'une cellule porte à deux cellules ; et loin des grains
+  // (à plus de 2 cellules de leur bord : là, les veines s'évasent et le grain luit)
   hierarchie(isoles = false) {
     const W = M.W, DXk = [1, 0, 1, -1], DYk = [0, 1, 1, 1], L = lirePiste(), ar = aretesTriees(), Dv = peau.R.Dvis;
-    const seul = ([D, i, k]) => { if (!isoles) return true; const j = i + DXk[k] + W * DYk[k], A = 255 * peau.amplitude((peau.force(D) - 1) / 254); return peau.dentelle[4 * i + 1] <= 1.5 * A && peau.dentelle[4 * j + 1] <= 1.5 * A; };
+    const GR = sc.grains;
+    const seul = ([D, i, k]) => { if (!isoles) return true; const j = i + DXk[k] + W * DYk[k], A = 255 * peau.amplitude((peau.force(D) - 1) / 254);
+      for (const c of [i, j]) { const cx = c % W, cy = Math.floor(c / W); if (GR.some(([gx, gy, gr]) => Math.hypot(cx - gx, cy - gy) <= gr + 2)) return false; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const x = cx + dx, y = cy + dy; if (x < 0 || y < 0 || x >= W || y >= M.H) continue; if (peau.dentelle[4 * (y * W + x) + 1] > 1.5 * A) return false; } }
+      return true; };
     const fines = ar.filter(e => e[0] >= 1.5 * Dv && e[0] <= 4 * Dv && seul(e)), cap = [];
     for (let k = 0; k < Math.min(24, fines.length); k++) cap.push(fines[Math.floor(k * fines.length / Math.min(24, fines.length))]);
     rendre();
@@ -564,32 +569,49 @@ window.__v2 = {
     }
     return +(l / Math.max(1, n)).toFixed(4);
   },
-  // C6 : le long des 5 plus gros troncs (chemins de cellules), luminance de la matière seule moyennée en travers sur ±0,6 cellule,
-  // lissée sur ±3 px le long ; rapport du 95e au 5e centile (et max/min), loin des grains (> 2 cellules de leur bord)
+  // C6 (« la luminance lissée sur une cellule varie au plus de 1 à 1,6 hors carrefours ») : le long des 5 plus gros troncs (chemins
+  // de cellules), luminance de la matière seule moyennée en travers sur ±0,6 cellule, lissée le long sur une cellule (±0,5) ;
+  // carrefours exclus : à moins d'une cellule d'une cellule du chemin où se croisent au moins trois veines montrées (D ≥ Dvis), et
+  // loin des grains (> 2 cellules de leur bord). rapport : max/min de la luminance lissée ; rapport95 : 95e sur 5e centile
   chapelet(n = 5, detail = false) {
-    const I = lireImage(true), { px, w, h } = I, liste = troncs(n), out = [];
+    const I = lireImage(true), { px, w, h } = I, liste = troncs(n), out = [], W = M.W;
+    const DX = [1, 0, 1, -1, -1, 0, -1, 1], DY = [0, 1, 1, 1, 0, -1, -1, -1];
+    const montree = (i, d) => { if (d < 4) return M.D[4 * i + d] >= peau.R.Dvis && Math.floor(peau.aretes[4 * i + d]) > 0;
+      const j = i + DX[d] + W * DY[d]; return j >= 0 && j < W * M.H && M.D[4 * j + d - 4] >= peau.R.Dvis && Math.floor(peau.aretes[4 * j + d - 4]) > 0; };
+    const carrefour = i => { let v = 0; for (let d = 0; d < 8; d++) if (montree(i, d)) v++; return v >= 3; };
     const lumAt = (X, Y) => { const [sx, sy] = I.ecran(X, Y), x = Math.round(sx), y = Math.round(sy); if (x < 0 || y < 0 || x >= w || y >= h) return 0; return lumPx(px, I.at(x, y)); };
     const loinGrains = (X, Y) => sc.grains.every(([gx, gy, gr]) => Math.hypot(X / CELL - gx - 0.5, Y / CELL - gy - 0.5) > gr + 2);
     for (const t of liste) {
-      const prof = [];
+      const prof = [], pos = [], cf = [];
+      t.pts.forEach(([, , c], s) => { if (carrefour(c)) cf.push(s); });
       for (let s = 0; s + 1 < t.pts.length; s++) {
         const [ax, ay] = t.pts[s], [bx, by] = t.pts[s + 1];
         const A = peau.versEcran(ax, ay), B = peau.versEcran(bx, by), L = Math.hypot(B[0] - A[0], B[1] - A[1]), np = Math.max(1, Math.round(L * I.z));
         for (let q = 0; q < np; q++) {
           const u = q / np, lx = ax + (bx - ax) * u, ly = ay + (by - ay) * u;
+          pos.push(s + u);
           if (!loinGrains(lx, ly)) { prof.push(null); continue; }
           const [X, Y] = peau.versEcran(lx, ly), nx = -(B[1] - A[1]) / L, ny = (B[0] - A[0]) / L;
           let v = 0, m = 0; for (let k = -6; k <= 6; k++) { v += lumAt(X + nx * k * 0.1 * CELL, Y + ny * k * 0.1 * CELL); m++; }
           prof.push(v / m);
         }
       }
-      const lisse = []; for (let q = 0; q < prof.length; q++) { let v = 0, m = 0, ok = true; for (let k = -3; k <= 3; k++) { const e = prof[q + k]; if (e === null || e === undefined) { ok = false; break; } v += e; m++; } if (ok) lisse.push(v / m); }
-      if (lisse.length < 12) continue;
+      const lisse = [];
+      for (let q = 0; q < prof.length; q++) {
+        if (cf.some(j => Math.abs(pos[q] - j) < 1)) continue;
+        let v = 0, m = 0, ok = true;
+        for (let r = q; r >= 0 && pos[q] - pos[r] <= 0.5; r--) { if (prof[r] === null) { ok = false; break; } v += prof[r]; m++; }
+        for (let r = q + 1; ok && r < prof.length && pos[r] - pos[q] <= 0.5; r++) { if (prof[r] === null) { ok = false; break; } v += prof[r]; m++; }
+        if (ok && pos[q] >= 0.5 && pos[q] <= t.pts.length - 1.5) lisse.push(v / m);
+      }
+      if (lisse.length < 12) { out.push({ D: t.D, cellules: t.pts.length, carrefours: cf.length, px: lisse.length, rapport: null }); continue; }
       const tri = [...lisse].sort((u, v) => u - v), pc = f => tri[Math.min(tri.length - 1, Math.floor(f * tri.length))];
       const det = detail ? { lisse: lisse.map(v => +v.toFixed(3)), debut: peau.versEcran(t.pts[0][0], t.pts[0][1]), fin: peau.versEcran(t.pts[t.pts.length - 1][0], t.pts[t.pts.length - 1][1]), milieu: peau.versEcran(...t.pts[t.pts.length >> 1].slice(0, 2)) } : {};
-      out.push({ ...det, D: t.D, cellules: t.pts.length, px: lisse.length, rapport: +(pc(0.95) / Math.max(1e-3, pc(0.05))).toFixed(3), maxMin: +(tri[tri.length - 1] / Math.max(1e-3, tri[0])).toFixed(3), moyenne: +(lisse.reduce((u, v) => u + v, 0) / lisse.length).toFixed(3) });
+      out.push({ ...det, D: t.D, cellules: t.pts.length, carrefours: cf.length, px: lisse.length, part: +(lisse.length / prof.length).toFixed(2),
+        rapport: +(tri[tri.length - 1] / Math.max(1e-3, tri[0])).toFixed(3), rapport95: +(pc(0.95) / Math.max(1e-3, pc(0.05))).toFixed(3), moyenne: +(lisse.reduce((u, v) => u + v, 0) / lisse.length).toFixed(3) });
     }
-    return { phase: +peau.phase.toFixed(3), troncs: out, pire: out.length ? Math.max(...out.map(e => e.rapport)) : null };
+    const vus = out.filter(e => e.rapport !== null);
+    return { phase: +peau.phase.toFixed(3), troncs: out, pire: vus.length ? Math.max(...vus.map(e => e.rapport)) : null };
   },
   // C8 : profil de luminance (matière seule) le long du plus gros tronc, et sens du flux net sur ce chemin (+1 : du début vers la fin)
   profilTronc(rang = 0, cellules = null) {

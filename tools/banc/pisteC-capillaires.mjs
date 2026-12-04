@@ -14,7 +14,10 @@ export default async (a) => {
     for (let a = 0; a < M.n; a++) { const i = M.list[a]; for (let k = 0; k < 4; k++) if (M.D[4 * i + k] >= Dv && Math.floor(P.aretes[4 * i + k]) > 0) ar.push([M.D[4 * i + k], i, k]); }
     ar.sort((u, v) => v[0] - u[0]);
     const DX = [1, 0, 1, -1], DY = [0, 1, 1, 1];
-    const seul = ([D, i, k]) => { if (!${q.has('isoles')}) return true; const j = i + DX[k] + W * DY[k], A = 255 * P.amplitude((P.force(D) - 1) / 254); return P.dentelle[4 * i + 1] <= 1.5 * A && P.dentelle[4 * j + 1] <= 1.5 * A; };
+    const GR = __v2.scenario.grains;
+    const seul = ([D, i, k]) => { if (!${q.has('isoles')}) return true; const j = i + DX[k] + W * DY[k], A = 255 * P.amplitude((P.force(D) - 1) / 254);
+      for (const c of [i, j]) { const cx = c % W, cy = Math.floor(c / W); if (GR.some(([gx, gy, gr]) => Math.hypot(cx - gx, cy - gy) <= gr + 2)) return false; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const x = cx + dx, y = cy + dy; if (x < 0 || y < 0 || x >= W || y >= M.H) continue; if (P.dentelle[4 * (y * W + x) + 1] > 1.5 * A) return false; } }
+      return true; };
     const fines = ar.filter(e => e[0] >= 1.5 * Dv && e[0] <= 4 * Dv && seul(e)), cap = [];
     for (let k = 0; k < Math.min(24, fines.length); k++) cap.push(fines[Math.floor(k * fines.length / Math.min(24, fines.length))]);
     return cap.map(([D, i, k]) => ({ D: +D.toFixed(1), x: i % W, y: Math.floor(i / W), k, ecran: __v2.reel((i % W + 0.5 + DX[k] / 2) * 8, (Math.floor(i / W) + 0.5 + DY[k] / 2) * 8), amp: P.dentelle[4 * i + 1], tissu: P.dentelle[4 * i + 3] })); })()`);

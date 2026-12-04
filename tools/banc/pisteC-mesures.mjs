@@ -7,7 +7,8 @@
 //          (image complète) (__v2.couverture) à la phase 0,25 ;
 //   C5 largeur vue des troncs et des capillaires (__v2.hierarchie) aux phases 0, 0,25, 0,5, 0,75, à 300 et 577 s ; tous les
 //      capillaires de la mesure de la passe 2, et seulement ceux qui ne sont pas couchés dans le tube d'une veine plus forte ;
-//   C6 chapelet le long des 5 plus gros troncs (__v2.chapelet) aux phases 0,75, 0,80, 0,85, à 300, 420 et 577 s.
+//   C6 chapelet le long des 5 plus gros troncs (__v2.chapelet : lissé sur une cellule, carrefours exclus, max/min) aux phases
+//      0,75, 0,80, 0,85, à 300, 420 et 577 s ; par tronc [D, cellules, carrefours, part gardée, max/min, 95e/5e centile].
 import { outils } from './peau-outils.mjs';
 export default async (a) => {
   const { ev, pret, erreurs, resume, aller } = outils(a);
@@ -44,7 +45,7 @@ export default async (a) => {
     }
     if (t >= 300 && crit.includes('C6')) {
       r.C6 = [];
-      for (const p of [0.75, 0.8, 0.85]) { await phase(p); const ch = await ev('__v2.chapelet(5)'); r.C6.push({ phase: ch.phase, pire: ch.pire, troncs: ch.troncs.map(e => [e.D, e.cellules, e.rapport, e.maxMin]) }); }
+      for (const p of [0.75, 0.8, 0.85]) { await phase(p); const ch = await ev('__v2.chapelet(5)'); r.C6.push({ phase: ch.phase, pire: ch.pire, troncs: ch.troncs.map(e => [e.D, e.cellules, e.carrefours, e.part, e.rapport, e.rapport95]) }); }
     }
     out.instants[t] = r;
   }

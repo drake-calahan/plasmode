@@ -560,7 +560,7 @@ void main(){
     float sf = 0.0;
     if(jeune > 0.02){ float LF = 0.5*uDent.y; sf = brin(voronoi(gauchir(p/LF + 3.1, 0.5), uTime*0.9, 1.0), max(0.07, 0.9*px1/LF), px1/LF); }
     float tissu = smoothstep(0.10, 0.40, de.a)*(1.0 - cr);   // le tissu : les cellules vivantes que ne traverse aucune veine
-    T = tissu*((0.10 + 0.08*bm) + (0.60 + 0.60*bm)*st) + bordT*(1.0 - cr)*(0.55 + 0.45*bm) + env*jeune*(0.25 + 1.6*sf);
+    T = tissu*((0.07 + 0.05*bm) + (0.34 + 0.36*bm)*st) + bordT*(1.0 - cr)*(0.40 + 0.32*bm) + env*jeune*(0.25 + 1.6*sf);
     Tv = (cr*(0.22 + 2.4*sv)*(0.70 + 0.60*niv) + env*paroi*(1.3 + 1.2*niv))*(0.92 + 0.16*vague);
     T += Tv;
     chaud = cr*cr*niv*sv;
