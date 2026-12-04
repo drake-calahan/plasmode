@@ -6,7 +6,9 @@
 // shots/peau-7-<variante>-large.jpg (la boîte), -tronc.jpg (la plus grosse veine, ×5), -cordon.jpg (un cordon de tissu, ×4).
 import { outils } from './peau-outils.mjs';
 // les réglages par défaut du pilote (REGLAGES_PEAU) sont rétablis avant chaque variante
-// (variantes du dernier essai : le liseré de matière sur le bord du tissu, selon l'aversion du voile pour le bord)
+// (variantes du dernier essai : le liseré de matière sur le bord du tissu, selon l'aversion du voile pour le bord ;
+//  le pilote la multiplie par min(1, log2(agents / 262 144) / 3) : elle ne joue plus qu'au-delà de 262 144 agents.
+//  Les chiffres du téléphone cités dans docs/v2/peau.md viennent du commit où elle s'appliquait telle quelle.)
 const VARIANTES = [
   { nom: 'base' },
   { nom: 'bord03', regler: { bordVoile: 0.3 } },
