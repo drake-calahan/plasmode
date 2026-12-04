@@ -56,7 +56,7 @@ export const REGLAGES_PEAU = {
   plein: 0.85,        // au-delà de cette part des places occupées, la densité baisse et chaque agent dépose davantage
   marge: 1.4, margeFixe: 0.01,     // places actives : la population voulue × marge + une part fixe de toutes les places
   front: 12,          // sursaut de naissances sur les cellules jeunes (un front qui pousse s'allume en une seconde)
-  attraitFront: 0.8,  // et attrait de ces cellules pour le voile, qui y court
+  attraitFront: 0,    // et attrait de ces cellules pour le voile (0,8 l'y faisait courir, mais il désertait alors les cordons mûrs, éteints)
   // ---- agents : vitesse, capteurs (comme la v1 : distance, angle, virage), faim, goût pour sa propre piste (attrait), etc. ----
   transport: { vitesse: 46, capteur: 7, angle: 0.55, virage: 0.42, faim: 0.10, regen: 1.2, repulsion: 0.0, agitation: 0.10, saturation: 2.2, attrait: 1 },
   voile: { vitesse: 36, capteur: 4, angle: 0.60, virage: 0.50, faim: 0.10, regen: 1.0, repulsion: 0.35, agitation: 0.25, saturation: 0.55, attrait: 1 },
@@ -102,7 +102,7 @@ export class Peau {
       traitA: new Float32Array(8), traitB: new Float32Array(8), traitC: new Float32Array(8),
       cours: new Float32Array(4), mort: new Float32Array(4), hors: 0.8,
       actifs: agents,                         // places actives : SimPeau ne traite que les premières lignes qui les contiennent
-      front: 0.8,                             // attrait des cellules jeunes pour le voile
+      front: 0,                               // attrait des cellules jeunes pour le voile
       remplir: new Float32Array(4),           // aux carrefours : piste voulue sur l'axe d'un tronc franc, poids du remplissage, du hasard
       secours: 0.4,                           // éclat conseillé du trait de secours : d'autant plus fort que les agents sont rares
       dep: new Float32Array(4), decay: new Float32Array(4), diff: this.R.diff,
