@@ -427,18 +427,23 @@ vec4 lisse(sampler2D tx, vec2 uv, vec2 n){
   return g0.y*(g0.x*texture(tx, h0) + g1.x*texture(tx, vec2(h1.x, h0.y))) + g1.y*(g0.x*texture(tx, vec2(h0.x, h1.y)) + g1.x*texture(tx, h1));
 }
 float gLigne, gChaud;
-// une arête du carré dual, en trait doux (une lueur sans bord net, de demi-largeur ∝ D^(1/4)) ; code : force (partie entière)
-// et débit signé (partie décimale)
+// une arête du carré dual, en trait doux (une lueur sans bord net, de demi-largeur ∝ D^(1/4), plafonnée) ; code : force (partie
+// entière) et débit signé (partie décimale). Seules les six arêtes du carré où tombe le pixel sont lues : la lueur doit s'éteindre
+// avant le bord du carré voisin (0,35 cellule de l'axe d'une diagonale), sans quoi elle s'y couperait net, en marches de cellule.
+// D'où un profil compact (nul à 1,3 demi-largeur) et une demi-largeur plafonnée à 0,2 cellule : le trait n'est qu'un indice,
+// la largeur d'un tronc est celle de sa matière.
+float hwTrait(float st){ return min(max(uTrait.x + uTrait.y*st, uTrait.z), 0.2*uCell) + uTrait.w; }
+float profil(float d){ float u = max(0.0, 1.0 - d*d/1.69); return u*u; }
 void trait(vec2 f, vec2 a, vec2 b, float code){
   float A = floor(code);
   if(A < 0.5) return;
   float st = (A - 1.0)/254.0, q = (code - A - 0.5)/0.49;
-  float hw = max(uTrait.x + uTrait.y*st, uTrait.z) + uTrait.w;
+  float hw = hwTrait(st);
   vec2 ba = b - a, pa = f - a;
   float hh = clamp(dot(pa, ba)/dot(ba, ba), 0.0, 1.0);
   float d = length(pa - ba*hh)*uCell/hw;
-  if(d > 2.6) return;
-  float al = exp(-d*d);
+  if(d >= 1.3) return;
+  float al = profil(d);
   float onde = 0.5 + 0.5*cos(6.2831853*((q >= 0.0 ? hh : 1.0 - hh) - uPouls.z));   // une onde lente court vers l'aval
   gLigne = max(gLigne, al*(0.35 + 0.65*st)*(0.80 + 0.30*abs(q)*onde));
   gChaud = max(gChaud, al*st);
@@ -447,9 +452,8 @@ void trait(vec2 f, vec2 a, vec2 b, float code){
 void noeud(vec2 f, vec2 a, float A){
   if(A < 0.5) return;
   float st = (A - 1.0)/254.0;
-  float hw = max(uTrait.x + uTrait.y*st, uTrait.z) + uTrait.w;
-  float d = length(f - a)*uCell/hw;
-  float al = exp(-d*d);
+  float hw = hwTrait(st);
+  float al = profil(length(f - a)*uCell/hw);
   gLigne = max(gLigne, al*(0.35 + 0.65*st)*0.8);
   gChaud = max(gChaud, al*st);
 }

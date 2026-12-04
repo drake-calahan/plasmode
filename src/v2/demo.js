@@ -10,6 +10,7 @@
 //           &aw=512&ah=512&r=0.75 nombre d'agents (largeur × hauteur de leur texture) et finesse de la piste
 //           &f=0|1|2              cran de finesse du profil (défaut 1)
 //           &dpr=1.5              densité d'écran à simuler ; &t=300 : partir de la 300e seconde ; &pause
+//           &toile=823x707        impose la définition de la toile (pour comparer un coût à la v1 à définition égale)
 import { createGL } from '../gl.js';
 import { SimPeau, setWorldSize } from '../sim.js';
 import { Renderer } from '../render.js';
@@ -55,7 +56,9 @@ function fit() {
   const cw = canvas.clientWidth || innerWidth, ch = canvas.clientHeight || innerHeight;
   const px = cw * ch * dpr * dpr;
   if (px > PROF.maxPx) dpr *= Math.sqrt(PROF.maxPx / px);
-  const w = Math.max(2, Math.round(cw * dpr)), h = Math.max(2, Math.round(ch * dpr));
+  let w = Math.max(2, Math.round(cw * dpr)), h = Math.max(2, Math.round(ch * dpr));
+  const tq = /^(\d+)x(\d+)$/.exec(q.get('toile') || '');
+  if (tq) { w = Number(tq[1]); h = Number(tq[2]); }
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   ren.resize(); cadrer();
 }
@@ -194,6 +197,30 @@ function reel(x, y) {
   return [x + d(0) * CELL, y + d(1) * CELL];
 }
 const centre = i => reel((i % M.W + 0.5) * CELL, (Math.floor(i / M.W) + 0.5) * CELL);
+// la piste (cordons, voile) sur la boîte du corps élargie de deux cellules
+function lirePiste() {
+  const f = sim.finesse, b = peau.P.boite, m = 2 * CELL;
+  const x0 = Math.max(0, Math.floor((b[0] - m) * f)), y0 = Math.max(0, Math.floor((b[1] - m) * f));
+  const w = Math.min(sim.TW - x0, Math.ceil((b[2] + 2 * m) * f)), h = Math.min(sim.TH - y0, Math.ceil((b[3] + 2 * m) * f));
+  const px = new Float32Array(w * h * 4);
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, sim.trail.a.f); gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.readPixels(x0, y0, w, h, gl.RGBA, gl.FLOAT, px);
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+  // lecture bilinéaire en un point du monde affiché ; canaux : 0 cordons, 1 voile, -1 les deux
+  const lit = (X, Y, k = -1) => {
+    const tx = X * f - 0.5 - x0, ty = Y * f - 0.5 - y0, ix = Math.floor(tx), iy = Math.floor(ty);
+    if (ix < 0 || iy < 0 || ix >= w - 1 || iy >= h - 1) return 0;
+    const fx = tx - ix, fy = ty - iy, o = 4 * (iy * w + ix);
+    const v = c => px[o + c] * (1 - fx) * (1 - fy) + px[o + 4 + c] * fx * (1 - fy) + px[o + 4 * w + c] * (1 - fx) * fy + px[o + 4 * w + 4 + c] * fx * fy;
+    return k < 0 ? v(0) + v(1) : v(k);
+  };
+  return { px, x0, y0, w, h, f, lit };
+}
+// les arêtes du corps, de la plus forte à la plus faible : [D, i, k]
+function aretesTriees() {
+  const ar = [];
+  for (let a = 0; a < M.n; a++) { const i = M.list[a]; for (let k = 0; k < 4; k++) if (M.D[4 * i + k] >= peau.R.Dvis && Math.floor(peau.aretes[4 * i + k]) > 0) ar.push([M.D[4 * i + k], i, k]); }
+  return ar.sort((u, v) => v[0] - u[0]);
+}
 window.__v2 = {
   get monde() { return M; }, get scenario() { return sc; }, peau, sim, ren, gl,
   // fait tourner la logique et la peau pendant tant de secondes de jeu, sans attendre l'écran
@@ -345,4 +372,69 @@ window.__v2 = {
     return r;
   },
   autour(x, y, r) { return cellules(i => { const dx = i % M.W - x, dy = Math.floor(i / M.W) - y; return dx * dx + dy * dy <= r * r; }); },
+  // les directions de ce que montrent les cordons : orientation du gradient de leur piste (lissée deux fois sur 3 × 3 texels),
+  // pondérée par son carré, sur la boîte du corps. alignes : part à moins de 7,5° d'un axe ou d'une diagonale de la maille
+  // (une maille dessinée telle quelle s'en approche de 1 ; des directions quelconques donnent 1/3) ; histogramme par 10°
+  directions(canal = 0) {
+    const { px, w, h } = lirePiste();
+    let T = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) T[i] = px[4 * i + canal];
+    const flou = a => { const o = new Float32Array(w * h); for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { let s = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) s += a[(y + dy) * w + x + dx]; o[y * w + x] = s / 9; } return o; };
+    T = flou(flou(T));
+    const bins = new Float64Array(18), Q = Math.PI / 4;
+    let tot = 0, al = 0;
+    for (let y = 3; y < h - 3; y++) for (let x = 3; x < w - 3; x++) {
+      const gx = T[y * w + x + 1] - T[y * w + x - 1], gy = T[(y + 1) * w + x] - T[(y - 1) * w + x], g2 = gx * gx + gy * gy;
+      if (!(g2 > 0)) continue;
+      let a = Math.atan2(gy, gx); if (a < 0) a += Math.PI; if (a >= Math.PI) a -= Math.PI;
+      const d = Math.abs(((a + Q / 2) % Q) - Q / 2);
+      tot += g2; if (d < Math.PI / 24) al += g2;
+      bins[Math.min(17, Math.floor(a / (Math.PI / 18)))] += g2;
+    }
+    return { alignes: +(al / Math.max(1e-12, tot)).toFixed(3), histogramme: Array.from(bins, v => +(v / Math.max(1e-12, tot)).toFixed(3)) };
+  },
+  // la hiérarchie : profil en travers de la piste (cordons + voile) au milieu des 24 plus grosses veines montrées et de 24
+  // capillaires (D de 1,5 à 4 fois le seuil) : pic, largeur à mi-hauteur (unités de monde) ; et ce que l'on voit sur leur axe
+  // (luminance de l'image, 0..1, moyenne sur 3 × 3 pixels)
+  hierarchie() {
+    const W = M.W, DXk = [1, 0, 1, -1], DYk = [0, 1, 1, 1], L = lirePiste(), ar = aretesTriees(), Dv = peau.R.Dvis;
+    const fines = ar.filter(e => e[0] >= 1.5 * Dv && e[0] <= 4 * Dv), cap = [];
+    for (let k = 0; k < Math.min(24, fines.length); k++) cap.push(fines[Math.floor(k * fines.length / Math.min(24, fines.length))]);
+    rendre();
+    const sw = ren.w, sh = ren.h, img = new Uint8Array(sw * sh * 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, sw, sh, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    const vu = (X, Y) => { const [sx, sy] = ren.worldToScreen(X, Y), x = Math.round(sx), y = Math.round(sh - sy); let l = 0, n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const a = x + dx, b = y + dy; if (a < 0 || b < 0 || a >= sw || b >= sh) continue; const o = 4 * (b * sw + a); l += (0.3 * img[o] + 0.5 * img[o + 1] + 0.2 * img[o + 2]) / 255; n++; } return l / Math.max(1, n); };
+    const mesure = liste => {
+      let pic = 0, larg = 0, lum = 0;
+      for (const [, i, k] of liste) {
+        const ax = (i % W + 0.5) * CELL, ay = (Math.floor(i / W) + 0.5) * CELL, [rax, ray] = reel(ax, ay), [rbx, rby] = reel(ax + DXk[k] * CELL, ay + DYk[k] * CELL);
+        const mx = (rax + rbx) / 2, my = (ray + rby) / 2, l = Math.hypot(rbx - rax, rby - ray) || 1, nx = -(rby - ray) / l, ny = (rbx - rax) / l;
+        const pts = []; for (let s = -16; s <= 16; s += 0.5) pts.push(L.lit(mx + nx * s, my + ny * s));
+        const p = Math.max(...pts); let n = 0; for (const v of pts) if (v >= p / 2) n++;
+        pic += p; larg += n * 0.5; lum += vu(mx, my);
+      }
+      const m = Math.max(1, liste.length);
+      return { pic: +(pic / m).toFixed(3), largeur: +(larg / m).toFixed(2), vu: +(lum / m).toFixed(3), n: liste.length };
+    };
+    const tronc = mesure(ar.slice(0, 24)), capillaire = mesure(cap);
+    return { phase: +peau.phase.toFixed(3), tronc, capillaire, rapportLargeur: +(tronc.largeur / Math.max(0.01, capillaire.largeur)).toFixed(2), rapportVu: +(tronc.vu / Math.max(0.001, capillaire.vu)).toFixed(2) };
+  },
+  // la matière là où est le corps, et seulement là. tissuSansMatiere : part des cellules de tissu (biomasse affichée > 0,3) dont le
+  // centre affiché porte moins du dixième de la piste voulue (1,1 × rhoVoile × biomasse) ; horsCorps : part de la piste totale posée
+  // à plus d'une cellule de toute cellule vivante (la forme déplace de moins d'une demi-cellule), et le plus fort texel dehors
+  matiere() {
+    const L = lirePiste(), { px, x0, y0, w, h, f } = L, W = M.W, H = M.H, rho = 1.1 * peau.R.rhoVoile;
+    let tissu = 0, vide = 0;
+    for (let a = 0; a < M.n; a++) { const i = M.list[a], b = peau.mAff[i]; if (b <= 0.3) continue; tissu++; const [X, Y] = centre(i); let s = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) s += L.lit(X + dx / f, Y + dy / f); if (s / 9 < 0.1 * rho * b) vide++; }
+    let tot = 0, dehors = 0, maxDehors = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const o = 4 * (y * w + x), v = px[o] + px[o + 1]; if (!(v > 0)) continue;
+      tot += v;
+      const cx = Math.floor((x0 + x + 0.5) / f / CELL), cy = Math.floor((y0 + y + 0.5) / f / CELL);
+      let pres = false;
+      for (let dy = -1; dy <= 1 && !pres; dy++) for (let dx = -1; dx <= 1; dx++) { const X = cx + dx, Y = cy + dy; if (X >= 0 && Y >= 0 && X < W && Y < H && M.alive[Y * W + X]) { pres = true; break; } }
+      if (!pres) { dehors += v; if (v > maxDehors) maxDehors = v; }
+    }
+    return { tissu, tissuSansMatiere: +(vide / Math.max(1, tissu)).toFixed(3), horsCorps: +(dehors / Math.max(1e-9, tot)).toFixed(4), maxDehors: +maxDehors.toFixed(3) };
+  },
 };
