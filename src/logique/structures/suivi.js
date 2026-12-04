@@ -91,6 +91,7 @@ function apparier(X, org, ty) {
       }
     }
   }
+  if (npa > X.nPaires) X.nPaires = npa;                       // usage de la passe (le plus grand des types), pour la mesure des plafonds
   // tri par insertion, stable, par recouvrement décroissant ; puis appariement glouton
   for (let a = 1; a < npa; a++) {
     const v = paires[3 * a], c = paires[3 * a + 1], k = paires[3 * a + 2]; let b = a - 1;

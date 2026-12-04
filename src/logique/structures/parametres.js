@@ -76,20 +76,22 @@ export const PARAMETRES = {
   reprise: [0.3, '-', 'une structure tout juste confirmée reprend l\'identité d\'une latente du même type qu\'elle recouvre à cette part (0 : jamais)'],
   classeDelai: [3, 'passes', 'passes consécutives avant un changement de classe'],
   // --- tableau de bord ---
-  maxTerminaux: [32, 'gisements', 'gisements au plus dans les chemins du tableau de bord (les plus petits numéros d\'abord ; prototype : 64, voir docs/v2/structures.md)'],
+  maxTerminaux: [32, 'gisements', 'gisements au plus dans les chemins du tableau de bord (les plus petits numéros d\'abord ; prototype : 64) : borne voulue du coût, dépassée par le graphe maillé (89 gisements au pas 5), le dépassement est compté'],
   tableauPeriode: [5, 'passes', 'les chemins entre gisements sont recalculés au plus une passe sur tant, et seulement si l\'ossature a changé'],
   tableauDerive: [0.05, '-', 'dérive relative de la résistance totale de l\'ossature qui compte comme un changement'],
-  // --- capacités (mesurées, marge de 4 ; un débordement est compté, jamais fatal) ---
-  maxGisements: [512, 'gisements', 'gisements suivis (numéros 1 à maxGisements)'],
-  maxNoeuds: [4096, 'nœuds', 'nœuds et proto-nœuds du graphe d\'un organisme'],
-  maxSegments: [4096, 'segments', 'segments du graphe d\'un organisme'],
-  maxFaces: [2048, 'faces', 'faces (régions closes) du squelette'],
-  maxCandidats: [1024, 'candidats', 'candidats déposés par les détecteurs dans une passe'],
-  cellulesCandidats: [6, '× N', 'cellules des empreintes des candidats d\'une passe, en multiple de la maille'],
-  maxPistes: [512, 'pistes', 'pistes suivies par organisme (tous types)'],
-  cellulesPistes: [16384, 'cellules', 'cellules des empreintes des pistes d\'un organisme'],
-  maxPaires: [4096, 'paires', 'paires (candidat, piste) retenues par type dans une passe'],
-  maxNoyaux: [64, 'noyaux', 'noyaux du corps érodé retenus comme parts (isthme)'],
+  // --- capacités : dimensionnées d'après tools/plafonds-structures.mjs (plus grand usage vu dans les parties de référence,
+  //     la scène avec obstacle, la scène de croissance, un disque de 10 000 cellules et les graphes maillés du
+  //     contradicteur), avec une marge d'au moins 4 ; un débordement est compté dans l'état, jamais fatal ---
+  maxGisements: [512, 'gisements', 'gisements suivis (numéros 1 à maxGisements) ; au plus 89 vus (graphe maillé, pas 5)'],
+  maxNoeuds: [4096, 'nœuds', 'nœuds et proto-nœuds du graphe d\'un organisme ; au plus 377 vus'],
+  maxSegments: [4096, 'segments', 'segments du graphe d\'un organisme (avant les fusions) ; au plus 736 vus'],
+  maxFaces: [2048, 'faces', 'faces (régions closes) du squelette ; au plus 360 vues'],
+  maxCandidats: [2048, 'candidats', 'candidats déposés par les détecteurs dans une passe ; au plus 461 vus'],
+  cellulesCandidats: [6, '× N', 'cellules des empreintes des candidats d\'une passe, en multiple de la maille ; au plus 0,69 × N vu'],
+  maxPistes: [1536, 'pistes', 'pistes suivies par organisme (tous types) ; au plus 372 vues'],
+  cellulesPistes: [65536, 'cellules', 'cellules des empreintes des pistes d\'un organisme ; au plus 10 719 vues (disque de 10 000 cellules)'],
+  maxPaires: [4096, 'paires', 'paires (candidat, piste) retenues par type dans une passe ; au plus 187 vues'],
+  maxNoyaux: [64, 'noyaux', 'noyaux du corps érodé retenus comme parts (isthme) ; au plus 7 vus (scène de croissance)'],
 };
 
 /** Seuils de conductance, multipliés par Dmax / 400 de l'organisme. */

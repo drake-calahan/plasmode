@@ -66,7 +66,7 @@ export function preparer(monde, X, org) {
   X.debordeNoeuds = 0; X.debordeSegments = 0; X.debordeFaces = 0; X.debordeCandidats = 0; X.debordeCellulesCand = 0; X.debordeNoyaux = 0;
   X.debordePistes = 0; X.debordeCellulesPistes = 0; X.debordePaires = 0; X.debordeTerminaux = 0;
   const dT = X.debordeType; for (let t = 0; t < NT; t++) dT[t] = 0;
-  X.nCand2 = 0; X.cPos = 0; X.cPleine = false;
+  X.nCand2 = 0; X.cPos = 0; X.cPleine = false; X.nPaires = 0; X.nNoyaux = 0;
   // tampons : un compteur proche de la limite des entiers remet son tableau à zéro (jamais en pratique : moins de N par passe)
   if (X.stTampon > STAMP_MAX) { X.tampon.fill(0); X.stTampon = 0; }
   if (X.stVis > STAMP_MAX) { X.vis.fill(0); X.stVis = 0; }

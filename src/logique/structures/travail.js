@@ -72,7 +72,7 @@ export function creerTravail(monde, P) {
     hk: F(2 * CS + 16), hv: I(2 * CS + 16), dist: F(CN), dlen: F(CN), regle: U(CN), cible: I(CN),
     dRes: F(T * T), dLen: F(T * T), dArbre: F(T * T), term: I(T), termSite: I(T), dCoeurRes: F(T), primD: F(T), primP: I(T), primVu: U(T),
     // --- candidats d'une passe ---
-    nCand2: 0, cType: I(CC), cFort: U(CC), cDeb: I(CC), cN: I(CC), cCle: I(CC), cClasse: I(CC), cPris: U(CC), cA: F(CC * NA),
+    nCand2: 0, nPaires: 0, nNoyaux: 0, cType: I(CC), cFort: U(CC), cDeb: I(CC), cN: I(CC), cCle: I(CC), cClasse: I(CC), cPris: U(CC), cA: F(CC * NA),
     cPool: I(Math.max(16, Math.ceil(P.cellulesCandidats * N))), cPos: 0, cPleine: false,
     // --- suivi ---
     carteSt: I(N), carteVal: I(N), votes: I(TP + 1), votants: I(TP + 1), paires: I(3 * P.maxPaires), poolNeuf: I(P.cellulesPistes), listeType: I(TP),

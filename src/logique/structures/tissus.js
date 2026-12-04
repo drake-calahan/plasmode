@@ -126,6 +126,7 @@ function retenir(X, nNoy) {
   const nMasse = X.nMasse, MN = X.P.maxNoyaux, seuilNoyau = X.P.isthmeNoyau * X.biomasse; let nSig = 0, debord = 0;
   for (let k = 0; k < nNoy; k++) { const r = nMasse[k] >= seuilNoyau ? (nSig < MN ? -1 - nSig++ : (debord++, 0)) : 0; nMasse[k] = r; }
   if (debord) { X.debordeNoyaux += debord; X.debordeType[T_ISTHME] = 1; }
+  X.nNoyaux = nSig + debord;                                   // noyaux assez lourds (retenus ou non), pour la mesure des plafonds
   return nSig;
 }
 // Parts, frontières et isthmes quand il y a au moins deux noyaux retenus : une fonction à part, pour que le code
