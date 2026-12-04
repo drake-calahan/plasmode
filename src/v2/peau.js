@@ -67,8 +67,10 @@ export const REGLAGES_PEAU = {
   courbeSuit: 0.3,    // part du chemin faite par tic vers la nouvelle forme (pas de saut quand une veine naît ou meurt)
   // ---- le pouls ----
   periode: 360,       // pas de peau par battement (6 s)
-  biais: 0.6,         // dissymétrie du va-et-vient des grains de lumière : 0 = aller-retour égal, 1 = toujours vers l'aval
-  biaisFlux: 0.25,    // la même pour le gros de la matière : elle va et vient, mais avance vers l'aval
+  biais: 1.0,         // dissymétrie du va-et-vient des grains de lumière : 0 = aller-retour égal, 1 = toujours vers l'aval (ils
+                      // marquent le sens : ils filent à la systole et s'arrêtent presque au creux, sans jamais revenir)
+  biaisFlux: 0.6,     // la même pour le gros de la matière : elle bat, recule un peu au creux, mais avance vers l'aval (tools/banc/
+                      // peau-flux.mjs, 577 s, téléphone : part nette du déplacement 0,81 ; elle était de 0,30 avec 0,25)
   tirets: 0.9,        // vitesse de la vague du trait de secours, en arêtes par seconde au plus fort du battement
   // ---- la matière ----
   capacite: 200000,   // unités de matière que 2 097 152 agents savent représenter (fixe le nombre d'agents par unité de matière)
