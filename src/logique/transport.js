@@ -37,7 +37,7 @@ import { crediterTresor } from './coeur.js';
 export function installerTransport(monde) {
   const N = monde.N, T = monde.travail, f = () => new Float64Array(N);
   // système local d'un organisme : indices 0..n-1 dans l'ordre de org.liste
-  for (const nom of ['x', 'b', 'dg', 'sg', 'di', 'r', 'z', 'p', 'q', 'S', 'C', 'iK', 'd0', 'dT', 'aGk', 'kr', 'psi', 'J', 'w', 'fm', 'aG', 'pr', 'sigma']) T[nom] = f();
+  for (const nom of ['x', 'x0', 'b', 'dg', 'sg', 'di', 'r', 'z', 'p', 'q', 'S', 'C', 'iK', 'd0', 'dT', 'aGk', 'kr', 'psi', 'J', 'w', 'fm', 'aG', 'pr', 'sigma']) T[nom] = f();
   T.ea = new Int32Array(4 * N); T.eb = new Int32Array(4 * N); T.eg = new Float64Array(4 * N);
   // par cellule de la maille, lus par les étapes suivantes du même tic
   for (const nom of ['usageAvant', 'volA']) T[nom] = f();
@@ -51,11 +51,15 @@ export function installerTransport(monde) {
 /**
  * Gradient conjugué préconditionné (Jacobi) pour (diag(dg) + L)·x = b, où L est le laplacien des arêtes (ea, eb, eg) :
  * (L·x)_a = Σ_arêtes a–b eg·(x_a − x_b). `sg[a]` : somme des conductances des arêtes de a. Départ : x tel quel.
- * Arrêt quand le résidu préconditionné rᵀM⁻¹r passe sous tol²·bᵀM⁻¹b. Rend le nombre d'itérations.
+ * Arrêt quand le résidu préconditionné rᵀM⁻¹r passe sous tol² fois celui de `ref` (pour le transport : les
+ * concentrations d'avant le pas, dont le résidu est ce qui change en un tic ; rapporté à b, dominé par C/dt·φ, un
+ * résidu relatif de 1e-3 laissait une bonne part de ce changement), plancher compris : tol²·1e-12·bᵀM⁻¹b (quand plus
+ * rien ne change).
+ * Sans `ref`, la référence est 0 (résidu rapporté à b). Rend le nombre d'itérations.
  * Trois passes par itération : (cellules) nouvelle direction p et partie diagonale de q = A·p ; (arêtes) partie
  * laplacienne de q, avec pᵀA·p = Σ dg·p² + Σ_arêtes eg·(p_u − p_v)² ; (cellules) x, résidu, résidu préconditionné.
  */
-export function gradientConjugue(s, n, ne, tol, maxIt) {
+export function gradientConjugue(s, n, ne, tol, maxIt, ref = null) {
   const { x, b, dg, sg, di, r, z, p, q, ea, eb, eg } = s;
   for (let a = 0; a < n; a++) q[a] = dg[a] * x[a];
   for (let e = 0; e < ne; e++) { const u = ea[e], v = eb[e], f = eg[e] * (x[u] - x[v]); q[u] += f; q[v] -= f; }
@@ -64,7 +68,16 @@ export function gradientConjugue(s, n, ne, tol, maxIt) {
     const ia = 1 / (dg[a] + sg[a]); di[a] = ia;
     const ra = b[a] - q[a]; r[a] = ra; const za = ra * ia; z[a] = za; p[a] = za; rz += ra * za; bb += b[a] * b[a] * ia;
   }
-  const arret = tol * tol * (bb + 1e-30);
+  let rzRef = bb;
+  if (ref === x) rzRef = rz;
+  else if (ref) {
+    // résidu de la référence, calculé dans q (A·ref), libre jusqu'à la première itération
+    for (let a = 0; a < n; a++) q[a] = dg[a] * ref[a];
+    for (let e = 0; e < ne; e++) { const u = ea[e], v = eb[e], f = eg[e] * (ref[u] - ref[v]); q[u] += f; q[v] -= f; }
+    rzRef = 0;
+    for (let a = 0; a < n; a++) { const ra = b[a] - q[a]; rzRef += ra * ra * di[a]; }
+  }
+  const arret = tol * tol * (rzRef + 1e-12 * bb) + 1e-30;
   let it = 0, be = 0;
   while (it < maxIt && rz > arret) {
     let pq = 0;
@@ -156,7 +169,7 @@ function transporterOrganisme(monde, org) {
   const mNeuve = P.mNeuve, absorption = P.absorption * dt;
   const hc = E.coeur, coeurVivant = hc >= 0 && proprio[hc] === id, ondeCoeur = onde(tick % per, per);
   const extrap = P.departExtrapole === 1, L = monde.L;
-  const { x, b, dg, S, C, iK, d0: d0t, dT: dTt, aGk: aGkt, kr: krt, psi: psit, J: Jt } = T;
+  const { x, x0, b, dg, S, C, iK, d0: d0t, dT: dTt, aGk: aGkt, kr: krt, psi: psit, J: Jt } = T;
   let iterations = 0, baryP = 0, baryX = 0, baryY = 0;
   for (let k = 0; k < K; k++) {
     const phi = monde.phi[k], prov = monde.provision[k], chan = monde.chantier[k], phiFin = T.phiFin[k], sK = T.sK[k];
@@ -182,10 +195,11 @@ function transporterOrganisme(monde, org) {
       let diag = Ct + c + aG + kr, rhs = Ct * ph + aG * pr + kr * psi + gain * J;
       if (i === hc && coeurVivant && hKb > 0 && phr > phiC) { diag += hKb; rhs += hKb * phiC; aHeart = a; }
       dg[a] = diag; b[a] = rhs;
+      x0[a] = ph;
       if (extrap) { const v = ph + variation[i]; x[a] = v > 0 ? v : 0; } else x[a] = ph;
       iK[a] = ik; d0t[a] = d0; dTt[a] = dT; aGkt[a] = aG; krt[a] = kr; psit[a] = psi; Jt[a] = J;
     }
-    iterations += gradientConjugue(T, n, nE, P.tolerance, P.iterationsMax);
+    iterations += gradientConjugue(T, n, nE, P.tolerance, P.iterationsMax, extrap ? x0 : x);
 
     // transferts locaux, tirés de la solution ; contenu mobile provisoire de chaque cellule : C·φ* (négatif lu comme
     // zéro), et total attendu : contenu d'avant, moins ce qui sort du stock mobile, plus ce qui y entre

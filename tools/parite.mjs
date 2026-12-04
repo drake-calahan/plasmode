@@ -2,6 +2,7 @@
 //
 //   node tools/parite.mjs [dossier du prototype] [--pompes 0,0.25] [--secondes 60,180,360,600] [--S 5] [--graines 1,2,3]
 //   node tools/parite.mjs [dossier] --coupe 200,53,42,57,38   (la même coupe dans les deux modèles)
+//   --proto nom=valeur (paramètre du prototype, par exemple --proto tol=1e-6), --param nom=valeur (paramètre du portage)
 //
 // Joue la partie de référence (boîte ronde, 9 grains, joueur scripté, graine 7) dans le prototype et dans le portage,
 // avec leurs valeurs par défaut (les mêmes depuis l'alignement sur la version finale) ; --pompes impose la pompe aux deux.
@@ -22,7 +23,7 @@ import { sceneReference, creerJoueurPrototype } from '../src/logique/scenes.js';
 import { couperSegment } from '../src/logique/coupe.js';
 import { image, mosaique, ecrireImage } from './voir.mjs';
 
-const args = process.argv.slice(2), o = { dossier: '/tmp/proto-final', pompes: [null], secondes: [60, 180, 360, 600], S: 5, graines: null, coupe: null };
+const args = process.argv.slice(2), o = { dossier: '/tmp/proto-final', pompes: [null], secondes: [60, 180, 360, 600], S: 5, graines: null, coupe: null, proto: {}, param: {} };
 for (let a = 0; a < args.length; a++) {
   const v = args[a];
   if (v === '--pompes') o.pompes = args[++a].split(',').map(Number);   // imposées aux deux modèles
@@ -30,6 +31,8 @@ for (let a = 0; a < args.length; a++) {
   else if (v === '--S') o.S = Number(args[++a]);
   else if (v === '--graines') o.graines = args[++a].split(',').map(Number);
   else if (v === '--coupe') o.coupe = args[++a].split(',').map(Number);
+  else if (v === '--proto') { const [nom, x] = args[++a].split('='); o.proto[nom] = Number(x); }
+  else if (v === '--param') { const [nom, x] = args[++a].split('='); o.param[nom] = Number(x); }
   else o.dossier = v;
 }
 if (!existsSync(path.join(o.dossier, 'reseau.mjs'))) throw new Error(`parite : pas de prototype dans ${o.dossier} (copier sa version finale avec cp -r)`);
@@ -39,6 +42,7 @@ const rendu = await charger('rendu.mjs');
 const racine = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'shots');
 const SEUIL = rendu.SEUIL ?? 8;                              // veine « épaisse » : D ≥ SEUIL (20 dans la version finale)
 const surcharges = pompe => pompe === null ? {} : { pompe };   // null : les valeurs par défaut de chaque modèle
+const surchargesP = pompe => ({ ...surcharges(pompe), ...o.proto }), surchargesQ = pompe => ({ ...surcharges(pompe), ...o.param });
 const nomReglage = pompe => pompe === null ? 'defaut' : `pompe${pompe}`;
 
 // --- mesures du portage, dans les formes qu'attendent les mesures du prototype ---
@@ -79,11 +83,11 @@ function mesurerPortage(monde, org, hist) {
 
 /** Joue la partie de référence dans les deux modèles ; rend les mesures aux instants demandés (et les images si S > 0). */
 function jouer(pompe, graine, secondes, S, journal) {
-  const M = boiteRonde(surcharges(pompe), graine);
+  const M = boiteRonde(surchargesP(pompe), graine);
   for (const [gx, gy, gr, q] of GRAINS9) grain(M, gx, gy, gr, q);
   semer(M, 60, 45, 2);
   const J = new Joueur(M);
-  const { monde, org } = sceneReference({ graine, surcharges: surcharges(pompe) });
+  const { monde, org } = sceneReference({ graine, surcharges: surchargesQ(pompe) });
   const joueur = creerJoueurPrototype(monde, org);
   const images = [], mesures = [], fin = Math.max(...secondes) * 10, histP = [0], histQ = [0];
   for (let t = 1; t <= fin; t++) {
@@ -109,11 +113,11 @@ function jouer(pompe, graine, secondes, S, journal) {
 
 /** La même coupe dans les deux modèles (graine 7), puis 180 s de suivi : grains reliés au cœur, livraison au cœur. */
 function couper(pompe, [tc, x0, y0, x1, y1]) {
-  const M = boiteRonde(surcharges(pompe), 7);
+  const M = boiteRonde(surchargesP(pompe), 7);
   for (const [gx, gy, gr, q] of GRAINS9) grain(M, gx, gy, gr, q);
   semer(M, 60, 45, 2);
   const J = new Joueur(M);
-  const { monde, org } = sceneReference({ surcharges: surcharges(pompe) });
+  const { monde, org } = sceneReference({ surcharges: surchargesQ(pompe) });
   const joueur = creerJoueurPrototype(monde, org);
   const lP = [], lQ = [], images = [], moy = t => t.reduce((a, b) => a + b, 0) / t.length, T = tc * 10;
   const vue = (titre, tp, tq) => {

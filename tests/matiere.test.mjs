@@ -1,5 +1,5 @@
 // Test 2 du cahier des charges : la matière de chaque nutriment (sol + corps + brûlé − apporté) ne change pas, à
-// 1e-9 près en valeur relative, à CHAQUE tic, avec la tolérance de production du solveur (1e-3).
+// 1e-9 près en valeur relative, à CHAQUE tic, avec la tolérance de production du solveur (1e-2, rapportée à ce qui change).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { avancer, soumettre, matiere } from '../src/logique/monde.js';
@@ -11,7 +11,7 @@ function ecartRelatif(monde, k, depart) { return Math.abs(matiere(monde, k) - de
 
 test('matière : partie de référence, 3 000 tics, avec intentions (joueur scripté) et coupes', () => {
   const { monde, org, joueur } = reference();
-  assert.equal(monde.organismes[1].P.tolerance, 1e-3, 'tolérance de production du solveur');
+  assert.equal(monde.organismes[1].P.tolerance, 1e-2, 'tolérance de production du solveur');
   const depart = matiere(monde, 0);
   let pire = 0, coupes = 0, intentions = 0;
   for (let t = 0; t < 3000; t++) {

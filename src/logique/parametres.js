@@ -81,7 +81,7 @@ export const SCALAIRES = {
   porteeIntention: [60, 'cellules', 'portée de l\'attrait d\'une intention (décroît avec la distance géodésique)'],
   rayonCoupe: [1.5, 'cellules', 'une coupe détruit les cellules à moins de cette distance du segment'],
   // --- solveur ---
-  tolerance: [1e-3, '-', 'tolérance relative du gradient conjugué (plus large, l\'économie change : le prototype l\'a mesuré)'],
+  tolerance: [1e-2, '-', 'tolérance du gradient conjugué, rapportée au résidu des concentrations d\'avant le pas (ce qui change en un tic) : divisée par 10, les indicateurs bougent de moins de 5 % (tools/convergence.mjs)'],
   iterationsMax: [200, '-', 'itérations du gradient conjugué au plus (un garde-fou : le modèle exige un solveur convergé)'],
   departExtrapole: [1, '-', '1 : le gradient conjugué part de phi + la variation de sa solution au tic précédent (moins d\'itérations) ; 0 : de phi'],
 };
