@@ -50,9 +50,9 @@ export const REGLAGES_PEAU = {
   traitK: 0.11,       // demi-largeur du trait d'une veine, en cellules, par unité de D^(1/4) (comme le rendu du prototype)
   monte: 0.7, tombe: 0.6,   // lissage de la biomasse affichée, par tic : part du chemin faite en montant, part gardée en tombant
   jeune: 12,          // tics pendant lesquels une cellule neuve est « jeune » (le front s'allume)
-  barreau: 50,        // une arête en cul-de-sac (sa cellule du bout n'a pas d'autre veine) accrochée à un sommet dont la veine la plus
-                      // forte la dépasse tant de fois n'est pas montrée comme une veine : ce sont les capillaires de la gaine d'un tronc,
-                      // qui dessinaient les barreaux d'une échelle ; leurs cellules restent du tissu (0 : toutes les arêtes sont montrées)
+  barreau: 50,        // la gaine d'un tronc : une arête dont les deux bouts touchent (à une cellule près) une veine tant de fois plus forte
+                      // qu'elle n'est pas montrée comme une veine. Ce sont les capillaires qui doublent un tronc : barreaux d'une échelle,
+                      // rail parallèle. Leurs cellules restent du tissu, sous le voile (0 : toutes les arêtes sont montrées)
   // ---- la forme : la maille courbée à l'affichage ----
   courbe: 1,          // 0 : la maille telle quelle (huit directions, ce que montrait la passe 1) ; 1 : la forme courbée
   ondule: 0.30,       // ondulation lente (cellules) : un champ de bruit lisse de longueur d'onde onduleL, tiré à la graine
@@ -60,6 +60,8 @@ export const REGLAGES_PEAU = {
   tremble: 0.15,      // tremblé propre à chaque cellule (cellules) : casse la régularité des mailles et des deltas
   chaineK: 0.5,       // un sommet est sur une chaîne si ses deux plus fortes veines l'emportent (la troisième < chaineK × la deuxième)
   lisseIt: 3, lisseK: 0.5,   // lissage le long des chaînes : nombre de passes, part du chemin vers le milieu de ses deux voisines
+  rails: 0.4,         // deux chaînes parallèles à moins de 2,3 cellules l'une de l'autre se rapprochent chacune d'autant (cellules) : à
+                      // l'écran elles ne font plus qu'un tronc large, au lieu de deux traits côte à côte comme les pistes d'un circuit
   suitGaine: 0.6,     // les cellules qui bordent une chaîne suivent son lissage (la gaine suit le tronc)
   courbeMax: 0.4,     // déplacement maximal d'un centre de cellule (cellules)
   courbeSuit: 0.3,    // part du chemin faite par tic vers la nouvelle forme (pas de saut quand une veine naît ou meurt)
@@ -121,12 +123,12 @@ export class Peau {
     this.ne = new Int32Array(N).fill(-100000);
     this.sommet = new Uint8Array(N); this.fx = new Float32Array(N); this.fy = new Float32Array(N);
     this.qNet = new Float32Array(N * 4);      // débit signé moyen de chaque arête (le sens net)
-    this.deg = new Uint8Array(N); this.dmax = new Float32Array(N);   // veines de chaque sommet : nombre, conductance de la plus forte
+    this.dmax = new Float32Array(N); this.fort = new Float32Array(N);   // conductance de la plus forte veine d'un sommet, et de son voisinage
     // la forme : deux plus fortes veines de chaque sommet (pour les chaînes), déplacements
     this.v1 = new Int32Array(N); this.v2 = new Int32Array(N); this.w1 = new Float32Array(N); this.w2 = new Float32Array(N); this.w3 = new Float32Array(N);
     this.chaine = new Int32Array(N); this.estChaine = new Uint8Array(N);
     this.formeBase = new Float32Array(2 * N); this.lisse = new Float32Array(2 * N); this.lisseT = new Float32Array(2 * N);
-    this.gaine = new Float32Array(3 * N); this.formeAff = new Float32Array(2 * N);
+    this.gaine = new Float32Array(3 * N); this.formeAff = new Float32Array(2 * N); this.rail = new Float32Array(3 * N);
     this.tic0 = 0; this.sous = 0; this.phase = 0; this.tiret = 0;
     this.est = [0, 0];                        // agents que le pilote estime vivants, par classe (un modèle, pas une mesure)
     this.actifs = agents;                     // places actives (la fenêtre que SimPeau traite)
@@ -221,12 +223,17 @@ export class Peau {
     sommet.fill(0); fx.fill(0); fy.fill(0); this.w1.fill(0); this.w2.fill(0); this.w3.fill(0);
     const P = this.P, w0 = P.veine[0], w1 = P.veine[1], aF = net ? 1 : Math.min(1, 0.1 / Math.max(0.1, R.tauFlux));
     let veines = 0, surfV = 0, cellules = 0;
-    // 0. les veines de chaque sommet (pour reconnaître les barreaux)
-    const deg = this.deg, dmax = this.dmax, Dv = R.Dvis, kB = R.barreau;
-    deg.fill(0); dmax.fill(0);
+    // 0. la plus forte veine de chaque sommet, puis de son voisinage (3 × 3) : pour reconnaître la gaine des troncs
+    const dmax = this.dmax, fort = this.fort, Dv = R.Dvis, kB = R.barreau;
+    dmax.fill(0);
     for (let i = 0; i < N; i++) {
       if (!alive[i]) continue;
-      for (let k = 0; k < 4; k++) { const d = D[4 * i + k]; if (!(d >= Dv)) continue; const j = i + DX[k] + W * DY[k]; deg[i]++; deg[j]++; if (d > dmax[i]) dmax[i] = d; if (d > dmax[j]) dmax[j] = d; }
+      for (let k = 0; k < 4; k++) { const d = D[4 * i + k]; if (!(d >= Dv)) continue; const j = i + DX[k] + W * DY[k]; if (d > dmax[i]) dmax[i] = d; if (d > dmax[j]) dmax[j] = d; }
+    }
+    if (kB > 0) for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+      const i = y * W + x; let f = 0;
+      for (let dy = -W; dy <= W; dy += W) { const a = dmax[i + dy - 1], b = dmax[i + dy], c = dmax[i + dy + 1]; if (a > f) f = a; if (b > f) f = b; if (c > f) f = c; }
+      fort[i] = f;
     }
     // 1. les arêtes : force, débit net signé ; ce qu'elles donnent aux sommets, au flux des cellules et aux chaînes
     for (let i = 0; i < N; i++) {
@@ -241,7 +248,7 @@ export class Peau {
         const ux = DX[k] / LEN[k] * qs, uy = DY[k] / LEN[k] * qs;
         fx[i] += ux; fy[i] += uy; fx[j] += ux; fy[j] += uy;
         let A = this.force(d);
-        if (A > 0 && kB > 0) { const fort = dmax[i] >= dmax[j] ? i : j, bout = fort === i ? j : i; if (deg[bout] === 1 && dmax[fort] > kB * d) A = 0; }
+        if (A > 0 && kB > 0 && kB * d < (fort[i] < fort[j] ? fort[i] : fort[j])) A = 0;
         if (A === 0) { ta[e + k] = 0.5; continue; }
         const qa = qs < 0 ? -qs : qs;
         let qn = Math.sqrt(qa / R.Qref); if (qn > 1) qn = 1;
@@ -307,6 +314,25 @@ export class Peau {
         t[2 * i] = s[2 * i] + R.lisseK * (tx - s[2 * i]); t[2 * i + 1] = s[2 * i + 1] + R.lisseK * (ty - s[2 * i + 1]);
       }
       for (let a = 0; a < n; a++) { const i = ch[a]; s[2 * i] = t[2 * i]; s[2 * i + 1] = t[2 * i + 1]; }
+    }
+    // les rails : un sommet de chaîne qui a, côte à côte (à moins de 2,3 cellules en travers, d'une en long), un sommet non relié d'une
+    // chaîne parallèle s'en rapproche, en travers
+    if (R.rails > 0) {
+      const r = this.rail; r.fill(0);
+      const tan = i => { const p = v1[i], q = v2[i], tx = (q % W) - (p % W), ty = ((q - q % W) - (p - p % W)) / W, l = Math.sqrt(tx * tx + ty * ty) || 1; return [tx / l, ty / l]; };
+      for (let a = 0; a < n; a++) {
+        const i = ch[a], [tx, ty] = tan(i), xi = i % W;
+        for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+          if ((dx === 0 && dy === 0) || xi + dx < 0 || xi + dx >= W) continue;
+          const j = i + dx + W * dy;
+          if (j < 0 || j >= N || !est[j] || j === v1[i] || j === v2[i] || v1[j] === i || v2[j] === i) continue;
+          const al = dx * tx + dy * ty, px = dx - al * tx, py = dy - al * ty, pl = Math.sqrt(px * px + py * py);
+          if (pl < 0.5 || pl > 2.3 || Math.abs(al) > 1.01) continue;
+          const [ux, uy] = tan(j); if (Math.abs(tx * ux + ty * uy) < 0.85) continue;
+          r[3 * i] += px / pl; r[3 * i + 1] += py / pl; r[3 * i + 2]++;
+        }
+      }
+      for (let a = 0; a < n; a++) { const i = ch[a]; if (r[3 * i + 2] > 0) { const k = R.rails / r[3 * i + 2]; s[2 * i] += k * r[3 * i]; s[2 * i + 1] += k * r[3 * i + 1]; } }
     }
     // la gaine suit : une cellule hors chaîne reçoit suitGaine × la moyenne du lissage des sommets de chaîne voisins
     g.fill(0);

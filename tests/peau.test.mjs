@@ -37,15 +37,17 @@ test('textures du pilote : une valeur par arête, force selon D^(1/4), débit si
   const peau = new Peau({ W: M.W, H: M.H, cell: 8, agents: 1048576, finesse: 2 });
   peau.tic(M, true);
   assert.equal(peau.corps.length, N * 4); assert.equal(peau.aretes.length, N * 4); assert.equal(peau.flux.length, N * 4); assert.equal(peau.forme.length, N * 4);
-  // les barreaux (culs-de-sac accrochés à un tronc bien plus fort) ne sont pas montrés : on les recompte ici, indépendamment
-  const Dv = REGLAGES_PEAU.Dvis, deg = new Int32Array(N), dmax = new Float32Array(N);
-  for (let i = 0; i < N; i++) for (let k = 0; k < 4; k++) { const d = M.D[4 * i + k]; if (!M.alive[i] || !(d >= Dv)) continue; const j = i + DX[k] + W * DY[k]; deg[i]++; deg[j]++; dmax[i] = Math.max(dmax[i], d); dmax[j] = Math.max(dmax[j], d); }
+  // la gaine d'un tronc (une arête dont les deux bouts touchent, à une cellule près, une veine 50 fois plus forte) n'est pas montrée :
+  // on la recompte ici, indépendamment
+  const Dv = REGLAGES_PEAU.Dvis, dmax = new Float32Array(N), fort = new Float32Array(N);
+  for (let i = 0; i < N; i++) for (let k = 0; k < 4; k++) { const d = M.D[4 * i + k]; if (!M.alive[i] || !(d >= Dv)) continue; const j = i + DX[k] + W * DY[k]; dmax[i] = Math.max(dmax[i], d); dmax[j] = Math.max(dmax[j], d); }
+  for (let i = 0; i < N; i++) { const x = i % W; if (x === 0 || x === W - 1 || i < W || i >= N - W) continue; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) fort[i] = Math.max(fort[i], dmax[i + dx + W * dy]); }
   let veines = 0, barreaux = 0;
   for (let i = 0; i < N; i++) for (let k = 0; k < 4; k++) {
     const code = peau.aretes[4 * i + k], A = Math.floor(code), q = (code - A - 0.5) / 0.49, D = M.D[4 * i + k];
     if (!M.alive[i] || !(D >= Dv)) { assert.equal(A, 0); continue; }
-    const j0 = i + DX[k] + W * DY[k], fort = dmax[i] >= dmax[j0] ? i : j0, bout = fort === i ? j0 : i;
-    if (deg[bout] === 1 && dmax[fort] > REGLAGES_PEAU.barreau * D) { assert.equal(A, 0, 'un barreau n\'est pas montré'); barreaux++; continue; }
+    const j0 = i + DX[k] + W * DY[k];
+    if (REGLAGES_PEAU.barreau * D < Math.min(fort[i], fort[j0])) { assert.equal(A, 0, 'la gaine d\'un tronc n\'est pas montrée'); barreaux++; continue; }
     veines++;
     assert.equal(A, peau.force(D)); assert.ok(A >= 1 && A <= 255);
     const j = i + DX[k] + W * DY[k];
@@ -56,7 +58,7 @@ test('textures du pilote : une valeur par arête, force selon D^(1/4), débit si
     assert.ok(peau.corps[4 * i + 1] >= A && peau.corps[4 * j + 1] >= A);       // le sommet porte sa plus forte veine
   }
   assert.ok(veines > 50); assert.equal(veines, peau.mesures.veines);
-  assert.ok(barreaux > 0 && barreaux < 0.1 * veines, `barreaux ${barreaux} pour ${veines} veines`);
+  assert.ok(barreaux > 0 && barreaux < 0.25 * veines, `gaine ${barreaux} pour ${veines} veines`);
   // force monotone en D, 1 au seuil, 255 pour un tronc franc
   assert.equal(peau.force(REGLAGES_PEAU.Dvis * 0.99), 0); assert.equal(peau.force(REGLAGES_PEAU.Dvis), 1); assert.equal(peau.force(REGLAGES_PEAU.Dfort * 4), 255);
   for (let D = 3, p = 0; D < 200; D *= 1.3) { const f = peau.force(D); assert.ok(f >= p); p = f; }

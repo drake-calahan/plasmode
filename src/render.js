@@ -558,7 +558,7 @@ void main(){
   // --- grain nourricier : des cristaux vert pâle, qui s'éteignent à mesure qu'on les mange. Le corps est translucide : sous un
   // lobe, le grain teinte encore la matière et ses cristaux scintillent au travers ---
   if(cp.a > 0.004){
-    float cr = hash21(floor(w*0.19));
+    float cr = vnoise(w*0.33 + 11.0);              // des facettes douces (un damier de cristaux faisait des pixels sous la matière)
     float gl = pow(vnoise(w*0.8 + uTime*0.4), 6.0);
     float m = smoothstep(0.0, 0.5, cp.a)*(0.35 + 0.65*cp.a)*uVoir.w;
     col = mix(col, col*vec3(0.60, 0.95, 0.68), m*cover*0.6);
