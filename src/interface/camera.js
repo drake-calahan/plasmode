@@ -52,9 +52,11 @@ export function redimensionner(c, largeurEcran, hauteurEcran, marges) {
 
 /**
  * Fait tenir la boîte du monde `{ x0, y0, x1, y1 }` dans la zone utile, avec 4 % de marge. Un coin absent vient de la
- * maille (sans boîte : toute la maille, à l'échelle `echelleMin`) ; une boîte illisible ne change rien.
+ * maille (sans boîte : toute la maille, à l'échelle `echelleMin`) ; une boîte illisible (qui n'est pas un objet, ou dont
+ * un coin n'est pas un nombre fini) ne change rien.
  */
 export function cadrer(c, boite) {
+  if (boite !== undefined && boite !== null && (typeof boite !== 'object' || Array.isArray(boite))) return c;
   const b = boite ?? {};
   const x0 = b.x0 ?? 0, y0 = b.y0 ?? 0, x1 = b.x1 ?? c.largeur, y1 = b.y1 ?? c.hauteur;
   if (![x0, y0, x1, y1].every(Number.isFinite)) return c;

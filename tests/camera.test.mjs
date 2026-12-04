@@ -107,6 +107,18 @@ test('caméra : cadrer fait tenir une boîte du monde dans la zone utile avec 4 
   assert.deepEqual(c, avant);
 });
 
+test('caméra : une boîte qui n\'est pas un objet est illisible : cadrer n\'en fait rien', () => {
+  const c = telephone(); cadrer(c, { x0: 10, y0: 10, x1: 20, y1: 20 }); viser(c, { cx: 90 }); animer(c, 0.05);
+  const avant = structuredClone(c);
+  for (const boite of ['texte', '', 5, 0, NaN, true, false, [], [10, 10, 20, 20], () => {}, Symbol('boîte'), 10n]) cadrer(c, boite);
+  assert.deepEqual(c, avant, 'ni la vue ni la visée n\'ont changé');
+  // sans boîte (absente ou null), toute la maille ; un objet sans coin aussi, puisqu'un coin absent vient de la maille
+  for (const rien of [undefined, null, {}]) {
+    cadrer(c, { x0: 10, y0: 10, x1: 20, y1: 20 }); cadrer(c, rien);
+    assert.deepEqual([c.cx, c.cy, c.echelle], [65, 65, c.echelleMin], String(rien));
+  }
+});
+
 test('caméra : le point du monde sous le curseur ne bouge pas pendant un zoom', () => {
   const alea = creerAlea(7);
   for (const c of [telephone(), bureau()]) {
