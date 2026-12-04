@@ -107,6 +107,26 @@ test('gestes : sans option, la machine tourne — aucun point ne touche le corps
   assert.deepEqual(g.deplacement(), { x: 0, y: 0 });
 });
 
+test('gestes : une entrée nulle, ou qui n\'est pas un objet, est ignorée comme une entrée absente', () => {
+  const b = banc();
+  for (const entree of [undefined, null, 0, 7, NaN, '', 'bas', true, false]) {
+    assert.doesNotThrow(() => b.g.pointeur(entree), `pointeur(${String(entree)})`);
+    assert.doesNotThrow(() => b.g.molette(entree), `molette(${String(entree)})`);
+    assert.equal(b.g.touche(entree), false, `touche(${String(entree)}) : aucune touche connue`);
+  }
+  for (const rien of [undefined, null]) { b.g.tic(rien); b.g.annuler(rien); b.g.zoomer(rien, rien, rien); b.g.deplacer(rien, rien); }
+  assert.deepEqual(b.releve(), []); assert.equal(b.g.etat(), 'repos');
+  // au milieu d'un geste, elles ne le dérangent pas
+  b.doigt('bas', 1, 100, 100); b.doigt('bouge', 1, 200, 100); b.releve();
+  b.g.pointeur(null); b.g.molette(null); b.g.touche(null); b.g.tic(null);
+  assert.deepEqual(b.releve(), []); assert.equal(b.g.etat(), 'intention');
+  b.doigt('haut', 1, 200, 100); assert.deepEqual(types(b.releve()), ['intention:fin']);
+  // creerGestes(null) vaut creerGestes() : toutes les options par défaut
+  const g = creerGestes(null);
+  g.pointeur(null); g.pointeur({ phase: 'bas', id: 1, x: 10, y: 10, t: 0, genre: 'doigt', bouton: 0 }); assert.equal(g.etat(), 'appui');
+  g.pointeur({ phase: 'haut', id: 1, x: 10, y: 10, t: 20, genre: 'doigt', bouton: 0 }); assert.equal(g.etat(), 'repos');
+});
+
 // ---------------------------------------------------------------- un contact : toucher, intention, vue, lecture
 
 test('gestes : un appui bref est un toucher, au point d\'appui, qui dit s\'il touche le corps', () => {
@@ -934,7 +954,7 @@ function suite(alea) {
     else if (de < 0.96) entrees.push(chance(0.5) ? ['zoomer', un([1.25, 0.8, 0, -2, NaN, Infinity, 1, 1e9, 1e-9]), un([100, undefined, NaN]), un([100, undefined])]
       : ['deplacer', un([5, 0, -7, NaN, Infinity]), un([3, 0, undefined])]);
     else entrees.push(un([['pointeur', {}], ['molette', {}], ['touche', {}], ['pointeur'], ['molette'], ['touche'], ['tic'], ['annuler'],
-      ['pointeur', { phase: 'bas' }], ['pointeur', { phase: 'bouge', id: 2 }]]));
+      ['pointeur', { phase: 'bas' }], ['pointeur', { phase: 'bouge', id: 2 }], ['pointeur', null], ['molette', null], ['touche', null], ['tic', null]]));
   }
   return entrees;
 }

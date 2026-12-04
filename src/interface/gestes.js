@@ -25,6 +25,7 @@
 //   touche({ phase: 'bas' | 'haut', code, t, repete })                 rend true si la table connaît ce code
 //   tic(t)       à chaque image : lui seul constate l'appui long et le repos du survol
 //   annuler(t)   perte de focus, page cachée : tout se ferme, les contacts et les touches tenues sont oubliés
+// Une entrée qui n'est pas un objet (absente, null, un nombre…) est ignorée ; aucune entrée ne lève d'exception.
 // Les gestes d'une entrée sont livrés à emettre une fois l'entrée entièrement traitée : emettre peut donc rappeler la
 // machine (annuler(), zoomer()…) sans la surprendre au milieu d'une transition.
 
@@ -50,6 +51,8 @@ const CRAN = Math.exp(100 * ZOOM_PAR_PIXEL);    // ce que vaut une touche de zoo
 // ce qu'émet un geste que l'on quitte sans l'accomplir
 const FERMETURES = { intention: 'intention:annule', vue: 'vue:fin', pincement: 'vue:fin', lecture: 'lecture:fin' };
 const fini = Number.isFinite;
+// Une entrée (ou les options) est un objet ; toute autre valeur, null compris, compte pour une entrée absente.
+const objet = e => typeof e === 'object' && e !== null;
 
 /**
  * Crée la machine à gestes. Options : `surCorps(x, y, rayon)` dit si le point de l'écran touche le corps du joueur (par
@@ -60,10 +63,11 @@ const fini = Number.isFinite;
  * @returns {{ pointeur: Function, molette: Function, touche: Function, tic: Function, annuler: Function,
  *   zoomer: Function, deplacer: Function, deplacement: () => { x: number, y: number }, etat: () => string }}
  */
-export function creerGestes({
-  surCorps = () => false, emettre: livrer = () => {}, jeuDoigt = 10, jeuSouris = 4, dureeLecture = 350,
-  rayonDoigt = 14, rayonSouris = 3, dureeRepos = 350, touches = TOUCHES,
-} = {}) {
+export function creerGestes(options) {
+  const {
+    surCorps = () => false, emettre: livrer = () => {}, jeuDoigt = 10, jeuSouris = 4, dureeLecture = 350,
+    rayonDoigt = 14, rayonSouris = 3, dureeRepos = 350, touches = TOUCHES,
+  } = objet(options) ? options : {};
   let etat = 'repos';
   const contacts = new Map();   // les contacts suivis, deux au plus : id → { x, y }, leur dernière position
   let appui = null;             // l'appui qui a ouvert le geste : { x, y, t, jeu, corps, long }
@@ -192,7 +196,8 @@ export function creerGestes({
     }
   }
 
-  function pointeur(entree = {}) {
+  function pointeur(entree) {
+    if (!objet(entree)) return;
     const { phase, id } = entree, contact = contacts.get(id);
     if (phase === 'bas') poser(entree);
     else if (!contact) survoler(entree);
@@ -217,15 +222,17 @@ export function creerGestes({
 
   // Le facteur ne dépend que de dy ramené en pixels : ni la position, ni l'instant, ni ctrl (le pincement d'un pavé tactile
   // arrive en petits pas de molette avec ctrl) ne le changent.
-  function molette({ x, y, dy, mode } = {}) {
-    const pas = dy * (mode === 'ligne' ? LIGNE : mode === 'page' ? PAGE : 1);
+  function molette(entree) {
+    if (!objet(entree)) return;
+    const { x, y, dy, mode } = entree, pas = dy * (mode === 'ligne' ? LIGNE : mode === 'page' ? PAGE : 1);
     const cran = Math.exp(Math.min(CRAN_MAX, Math.abs(pas)) * ZOOM_PAR_PIXEL);
     zoomer(pas < 0 ? cran : 1 / cran, x, y);   // vers le haut on s'approche ; vers le bas, l'inverse exact
   }
 
   // Une répétition n'est jamais un appui : seul l'appui franc d'une touche non tenue compte.
-  function touche({ phase, code, repete } = {}) {
-    const nom = touches[code];
+  function touche(entree) {
+    if (!objet(entree)) return false;
+    const { phase, code, repete } = entree, nom = touches[code];
     if (typeof nom !== 'string') return false;
     if (phase === 'bas' && !repete && !tenues.has(code)) {
       if (nom.startsWith('deplacer:')) tenues.set(code, nom);
