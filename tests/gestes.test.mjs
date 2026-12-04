@@ -820,10 +820,11 @@ test('gestes : Escape annule le geste en cours ; sans geste, elle émet l\'actio
   b.touche('bas', 'Escape', true); b.touche('bas', 'Escape');   // la touche reste enfoncée : elle n'annule qu'une fois
   b.doigt('bouge', 1, 300, 100, 20); b.g.tic(9000); b.touche('haut', 'Escape'); b.doigt('haut', 1, 300, 100, 9010);
   assert.deepEqual(b.releve(), []); assert.equal(b.g.etat(), 'repos');
-  // un appui pas encore décidé : pas de toucher au relâchement
+  // un appui pas encore décidé : pas de toucher au relâchement ; aucun geste n'était ouvert pour l'appelant, l'action est émise
   b.souris('bas', 100, 100); b.touche('bas', 'Escape'); b.touche('haut', 'Escape'); assert.equal(b.g.etat(), 'attente');
   b.souris('bouge', 300, 100); b.souris('haut', 300, 100);
-  assert.deepEqual(b.releve(), []); assert.equal(b.g.etat(), 'repos');
+  assert.deepEqual(b.releve(), [{ type: 'action', nom: 'annuler', phase: 'bas' }, { type: 'action', nom: 'annuler', phase: 'haut' }]);
+  assert.equal(b.g.etat(), 'repos');
   // la vue, le pincement et la lecture se terminent
   b.doigt('bas', 1, 500, 100); b.doigt('bouge', 1, 600, 100); b.releve(); b.touche('bas', 'Escape'); b.touche('haut', 'Escape');
   assert.deepEqual(b.releve(), [{ type: 'vue:fin' }]); b.doigt('haut', 1, 600, 100);
@@ -841,6 +842,36 @@ test('gestes : Escape annule le geste en cours ; sans geste, elle émet l\'actio
   b.souris('bouge', 100, 100, 600); b.releve(); b.touche('bas', 'Escape'); b.touche('haut', 'Escape');
   assert.deepEqual(types(b.releve()), ['action', 'action']);
   b.g.tic(1000); assert.deepEqual(types(b.releve()), ['survol:repos']);
+});
+
+test('gestes : Escape pendant un appui pas encore décidé — l\'appui est abandonné, et l\'action annuler est émise', () => {
+  // l'appelant n'a rien vu commencer : c'est à lui de fermer ce qui est ouvert (la feuille du bas, une sélection)
+  const cas = [
+    ['souris', b => b.souris('bas', 500, 100, 0), b => b.souris('bouge', 700, 100, 20), b => b.souris('haut', 700, 100, 30)],
+    ['doigt', b => b.doigt('bas', 1, 100, 100, 0), b => b.doigt('bouge', 1, 300, 100, 20), b => b.doigt('haut', 1, 300, 100, 30)],
+    ['stylet', b => b.stylet('bas', 5, 500, 100, 0), b => b.stylet('bouge', 5, 700, 100, 20), b => b.stylet('haut', 5, 700, 100, 30)],
+  ];
+  for (const [nom, poser, bouger, lever] of cas) {
+    const b = banc();
+    poser(b); assert.equal(b.g.etat(), 'appui', nom);
+    b.touche('bas', 'Escape');
+    assert.deepEqual(b.releve(), [{ type: 'action', nom: 'annuler', phase: 'bas' }], nom); assert.equal(b.g.etat(), 'attente', nom);
+    b.touche('bas', 'Escape', true); b.touche('bas', 'Escape'); b.g.tic(5000);   // ni la répétition ni l'appui long ne font rien
+    b.touche('haut', 'Escape');
+    assert.deepEqual(b.releve(), [{ type: 'action', nom: 'annuler', phase: 'haut' }], nom);
+    // l'appui abandonné ne devient ni toucher, ni glisser, ni lecture
+    bouger(b); lever(b);
+    assert.deepEqual(b.releve(), [], nom); assert.equal(b.g.etat(), 'repos', nom);
+  }
+  // annuler() pendant que la touche est tenue : l'action reçoit son haut
+  const c = banc();
+  c.doigt('bas', 1, 100, 100, 0); c.touche('bas', 'Escape'); c.g.annuler(10); c.touche('haut', 'Escape');
+  assert.deepEqual(c.releve(), [{ type: 'action', nom: 'annuler', phase: 'bas' }, { type: 'action', nom: 'annuler', phase: 'haut' }]);
+  assert.equal(c.g.etat(), 'repos');
+  // une autre touche que la table associe à annuler fait de même
+  const d = banc({ touches: { Backspace: 'annuler' } });
+  d.doigt('bas', 1, 100, 100, 0); d.touche('bas', 'Backspace'); d.doigt('haut', 1, 100, 100, 50);
+  assert.deepEqual(d.releve(), [{ type: 'action', nom: 'annuler', phase: 'bas' }]);
 });
 
 // ---------------------------------------------------------------- annuler() et les actions directes

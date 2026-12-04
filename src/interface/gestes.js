@@ -12,7 +12,7 @@
 //   lecture    la loupe suit le contact jusqu'à sa levée (lecture:debut, lecture:bouge, lecture:fin)
 //   pincement  deux contacts : la vue suit leur milieu (vue:bouge) et zoome du rapport de leurs écarts (vue:zoom)
 //   attente    des contacts restent posés mais ne font plus rien tant que tous ne sont pas levés (après un pincement,
-//              après Escape)
+//              après Escape, qui ferme le geste ouvert ou, pendant un appui, l'abandonne et émet action annuler)
 // La molette, les touches de zoom et les actions directes émettent vue:zoom et vue:bouge sans ouvrir de geste.
 // vue:zoom { facteur, x, y } porte toujours un point de l'écran : celui du curseur, du milieu des doigts ou de l'action
 // directe, et, pour un zoom qui n'en a pas (touches, bouton, molette sans position), le centre que donne l'option centre().
@@ -238,6 +238,9 @@ export function creerGestes(options) {
   }
 
   // Une répétition n'est jamais un appui : seul l'appui franc d'une touche non tenue compte.
+  // Escape (l'action 'annuler') ferme d'abord le geste ouvert, celui dont l'appelant a reçu le debut ; s'il n'y en a pas, elle
+  // est émise comme les autres actions, pour que l'appelant ferme ce qui est ouvert chez lui. Un appui pas encore décidé
+  // est abandonné au passage : sa levée ne fera ni toucher, ni glisser, ni lecture.
   function touche(entree) {
     if (!objet(entree)) return false;
     const { phase, code, repete } = entree, nom = touches[code];
@@ -245,8 +248,11 @@ export function creerGestes(options) {
     if (phase === 'bas' && !repete && !tenues.has(code)) {
       if (nom.startsWith('deplacer:')) tenues.set(code, nom);
       else if (nom === 'zoom:plus' || nom === 'zoom:moins') { tenues.set(code, null); zoomer(nom === 'zoom:plus' ? CRAN : 1 / CRAN); }
-      else if (nom === 'annuler' && etat !== 'repos' && etat !== 'attente') { tenues.set(code, null); quitter('attente'); }   // d'abord le geste en cours
-      else { tenues.set(code, nom); emettre({ type: 'action', nom, phase: 'bas' }); }
+      else if (nom === 'annuler' && FERMETURES[etat]) { tenues.set(code, null); quitter('attente'); }   // d'abord le geste ouvert
+      else {
+        if (nom === 'annuler' && etat === 'appui') quitter('attente');   // l'appui pas encore décidé n'ouvrait rien : il est abandonné
+        tenues.set(code, nom); emettre({ type: 'action', nom, phase: 'bas' });
+      }
     } else if (phase === 'haut' && tenues.has(code)) {
       const tenue = tenues.get(code);
       tenues.delete(code);
