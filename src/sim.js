@@ -811,8 +811,9 @@ float sense(vec2 p, int s, float repel, float accroche){
   vec4 t = textureLod(uTrail, uv, 0.0);
   float own = t[s], oth = t[1 - s], sat = uTraitC[s].y;
   float v = uTraitC[s].w*log(1.0 + min(own, sat)) - 0.9*max(0.0, own - sat) - repel*log(1.0 + oth) + accroche*c.g;
-  // le voile : attrait des cellules jeunes ; aversion pour le bord du tissu (sans elle, la dentelle longe le bord et s'y épaissit en liseré)
-  if(s == 1) v += uFront.x*textureLod(uFlux, uv, 0.0).a - uFront.y*(1.0 - smoothstep(uMort.z, 0.4, c.r));
+  // le voile : attrait des cellules jeunes ; aversion pour le bord du tissu (sans elle, la dentelle longe le bord et s'y épaissit en liseré),
+  // dont les cellules jeunes sont exemptées (un front qui pousse est un bord, et doit s'allumer aussitôt)
+  if(s == 1){ float jeune = textureLod(uFlux, uv, 0.0).a; v += uFront.x*jeune - uFront.y*(1.0 - smoothstep(uMort.z, 0.4, c.r))*(1.0 - jeune); }
   return v;
 }
 
