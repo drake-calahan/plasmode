@@ -10,7 +10,9 @@
 //   intention  glisser parti du corps du joueur (intention:debut, intention:bouge, puis intention:fin ou intention:annule)
 //   vue        glisser parti du vide, ou bouton droit ou du milieu de la souris tenu (vue:debut, vue:bouge, vue:fin)
 //   lecture    la loupe suit le contact jusqu'à sa levée (lecture:debut, lecture:bouge, lecture:fin)
-//   pincement  deux contacts : la vue suit leur milieu (vue:bouge) et zoome du rapport de leurs écarts (vue:zoom)
+//   pincement  deux doigts, ou deux stylets : la vue suit leur milieu (vue:bouge) et zoome du rapport de leurs écarts
+//              (vue:zoom) ; tant qu'un contact est suivi, un contact d'un autre genre (la souris près d'un doigt, une paume
+//              sous le stylet) est ignoré
 //   attente    des contacts restent posés mais ne font plus rien tant que tous ne sont pas levés (après un pincement,
 //              après Escape, qui ferme le geste ouvert ou, pendant un appui, l'abandonne et émet action annuler)
 // La molette, les touches de zoom et les actions directes émettent vue:zoom et vue:bouge sans ouvrir de geste.
@@ -56,6 +58,8 @@ const FERMETURES = { intention: 'intention:annule', vue: 'vue:fin', pincement: '
 const fini = Number.isFinite;
 // Une entrée (ou les options) est un objet ; toute autre valeur, null compris, compte pour une entrée absente.
 const objet = e => typeof e === 'object' && e !== null;
+// Les genres qui pincent : deux doigts, ou deux stylets ; jamais la souris, qui n'a qu'un contact, ni un genre inconnu.
+const tactile = genre => genre === 'doigt' || genre === 'stylet';
 
 /**
  * Crée la machine à gestes. Options : `surCorps(x, y, rayon)` dit si le point de l'écran touche le corps du joueur (par
@@ -74,7 +78,7 @@ export function creerGestes(options) {
     rayonDoigt = 14, rayonSouris = 3, dureeRepos = 350, touches = TOUCHES, centre = () => ({ x: 0, y: 0 }),
   } = objet(options) ? options : {};
   let etat = 'repos';
-  const contacts = new Map();   // les contacts suivis, deux au plus : id → { x, y }, leur dernière position
+  const contacts = new Map();   // les contacts suivis, deux au plus : id → { x, y, genre }, leur dernière position
   let appui = null;             // l'appui qui a ouvert le geste : { x, y, t, jeu, corps, long }
   let survol = null;            // le pointeur qui survole : { id, x, y, t, repos }
   const tenues = new Map();     // les touches tenues : code → déplacement tenu ou action émise (null : rien à relâcher)
@@ -138,15 +142,17 @@ export function creerGestes(options) {
     if (contacts.has(id)) lever(id, true);   // la fin du contact précédent s'est perdue : il est annulé
     if (contacts.size === 2) return;         // deux contacts au plus sont suivis
     if (etat === 'repos' && souris && bouton !== 0) {   // bouton droit ou du milieu : la vue, d'où que l'on parte
-      contacts.set(id, { x, y });
+      contacts.set(id, { x, y, genre });
       etat = 'vue';
       emettre({ type: 'vue:debut' });
     } else if (etat === 'repos') {
       appui = { x, y, t, jeu: souris ? jeuSouris : jeuDoigt, corps: !!surCorps(x, y, souris ? rayonSouris : rayonDoigt), long: !souris };
-      contacts.set(id, { x, y });
+      contacts.set(id, { x, y, genre });
       etat = 'appui';
-    } else {                                            // un second contact
-      contacts.set(id, { x, y });
+    } else {                                            // un second contact : seuls deux doigts, ou deux stylets, pincent
+      const [premier] = contacts.values();
+      if (genre !== premier.genre || !tactile(genre)) return;   // la souris près d'un doigt, une paume sous le stylet : ignorés
+      contacts.set(id, { x, y, genre });
       if (etat === 'vue') etat = 'pincement';           // le glisser de la vue se poursuit à deux doigts
       else if (etat !== 'attente') { quitter('pincement'); emettre({ type: 'vue:debut' }); }
     }

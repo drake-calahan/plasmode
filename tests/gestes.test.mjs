@@ -383,9 +383,9 @@ test('gestes : un second doigt pendant un appui ouvre le pincement sans toucher 
   b.doigt('haut', 1, 600, 100, 6040);
   assert.deepEqual(b.releve(), [{ type: 'vue:fin' }]); assert.equal(b.g.etat(), 'attente');
   b.doigt('haut', 2, 800, 100, 6050); assert.deepEqual(b.releve(), []);
-  // de même pour la vue tenue au bouton droit de la souris
+  // la vue tenue au bouton droit de la souris continue aussi, mais seule : un doigt ne s'y joint pas (seuls deux doigts pincent)
   b.souris('bas', 100, 100, 7000, 2); b.doigt('bas', 2, 300, 100, 7010);
-  assert.deepEqual(b.releve(), [{ type: 'vue:debut' }]); assert.equal(b.g.etat(), 'pincement');
+  assert.deepEqual(b.releve(), [{ type: 'vue:debut' }]); assert.equal(b.g.etat(), 'vue');
   b.doigt('haut', 2, 300, 100, 7020); b.souris('haut', 100, 100, 7030);
   assert.deepEqual(b.releve(), [{ type: 'vue:fin' }]); assert.equal(b.g.etat(), 'repos');
 });
@@ -408,6 +408,49 @@ test('gestes : quand un doigt du pincement se lève, celui qui reste ne fait plu
     // tous levés : un nouvel appui joue de nouveau
     b.doigt('bas', reste, 100, 100, 9100); b.doigt('haut', reste, 100, 100, 9150);
     assert.deepEqual(b.releve(), [{ type: 'toucher', x: 100, y: 100, surCorps: true }]);
+  }
+});
+
+test('gestes : seuls deux doigts (ou deux stylets) pincent — un contact d\'un autre genre est ignoré tant qu\'un contact est suivi', () => {
+  // un clic droit de la souris pendant qu'un doigt est posé : ni pincement ni vue, le doigt garde son geste
+  const b = banc();
+  b.doigt('bas', 10, 100, 100, 0); b.souris('bas', 500, 100, 5, 2); b.souris('bouge', 700, 100, 10);
+  assert.deepEqual(b.releve(), []); assert.equal(b.g.etat(), 'appui');
+  b.souris('haut', 700, 100, 20); b.doigt('haut', 10, 100, 100, 30);
+  assert.deepEqual(b.releve(), [{ type: 'toucher', x: 100, y: 100, surCorps: true }]);
+  // une paume posée pendant que le stylet trace une intention : l'intention continue, la paume ne fait rien
+  b.stylet('bas', 5, 100, 100, 100); b.stylet('bouge', 5, 200, 100, 110); b.releve();
+  b.doigt('bas', 11, 600, 400, 120); b.doigt('bouge', 11, 650, 450, 130); b.stylet('bouge', 5, 300, 100, 140);
+  assert.deepEqual(b.releve(), [{ type: 'intention:bouge', x0: 100, y0: 100, x: 300, y: 100 }]);
+  b.doigt('haut', 11, 650, 450, 150); b.stylet('haut', 5, 300, 100, 160);
+  assert.deepEqual(b.releve(), [{ type: 'intention:fin', x0: 100, y0: 100, x: 300, y: 100 }]); assert.equal(b.g.etat(), 'repos');
+  // un stylet posé pendant que le doigt glisse la vue : ignoré
+  b.doigt('bas', 1, 500, 100, 200); b.doigt('bouge', 1, 600, 100, 210); b.releve();
+  b.stylet('bas', 5, 700, 300, 220); b.stylet('bouge', 5, 750, 300, 230);
+  assert.deepEqual(b.releve(), []); assert.equal(b.g.etat(), 'vue');
+  b.stylet('haut', 5, 750, 300, 240); b.doigt('haut', 1, 600, 100, 250);
+  assert.deepEqual(b.releve(), [{ type: 'vue:fin' }]);
+  // la souris tient la vue au bouton droit : un doigt ne s'y joint pas, la souris seule la mène
+  b.souris('bas', 100, 100, 300, 2); b.doigt('bas', 2, 300, 100, 310); b.doigt('bouge', 2, 400, 100, 320); b.souris('bouge', 120, 100, 330);
+  assert.deepEqual(b.releve(), [{ type: 'vue:debut' }, { type: 'vue:bouge', dx: 20, dy: 0 }]); assert.equal(b.g.etat(), 'vue');
+  b.doigt('haut', 2, 400, 100, 340); b.souris('haut', 120, 100, 350);
+  assert.deepEqual(b.releve(), [{ type: 'vue:fin' }]); assert.equal(b.g.etat(), 'repos');
+  // deux stylets pincent comme deux doigts
+  b.stylet('bas', 5, 100, 100, 400); b.stylet('bas', 6, 200, 100, 410); b.stylet('bouge', 6, 300, 100, 420);
+  assert.deepEqual(b.releve(), [{ type: 'vue:debut' }, { type: 'vue:bouge', dx: 50, dy: 0 }, { type: 'vue:zoom', facteur: 2, x: 200, y: 100 }]);
+  b.stylet('haut', 5, 100, 100, 430); b.stylet('haut', 6, 300, 100, 440); b.releve();
+  // pendant l'attente qui suit un pincement, la souris ne compte pas non plus : elle ne retient pas la machine
+  b.doigt('bas', 2, 100, 100, 500); b.doigt('bas', 3, 300, 100, 510); b.doigt('haut', 3, 300, 100, 520); b.releve(); assert.equal(b.g.etat(), 'attente');
+  b.souris('bas', 500, 100, 530); b.doigt('haut', 2, 100, 100, 540);
+  assert.equal(b.g.etat(), 'repos', 'la souris ignorée ne retient pas la machine');
+  b.souris('bouge', 600, 100, 550); b.souris('haut', 600, 100, 560);
+  assert.deepEqual(b.releve(), [], 'ni glisser ni toucher : son appui avait été ignoré');
+  // la souris et un genre inconnu ne pincent jamais, pas même avec un contact de leur genre
+  for (const genre of ['souris', 'griffe', undefined]) {
+    const c = banc();
+    c.g.pointeur({ phase: 'bas', id: 1, x: 100, y: 100, t: 0, genre, bouton: 0 });
+    c.g.pointeur({ phase: 'bas', id: 2, x: 300, y: 100, t: 5, genre, bouton: 0 }); c.g.pointeur({ phase: 'bas', id: 3, x: 300, y: 100, t: 5, genre: 'doigt', bouton: 0 });
+    assert.deepEqual(c.releve(), [], String(genre)); assert.equal(c.g.etat(), 'appui', String(genre));
   }
 });
 
