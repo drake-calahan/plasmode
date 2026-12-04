@@ -3,7 +3,7 @@
 //
 //   node tools/perf.mjs [--tailles 2000,5000,8000,10000,20000] [--nutriments 1,2] [--essais 3] [--chauffe 300] [--tics 200]
 //                       [--param nom=valeur]...   (paramètres de l'organisme, par exemple --param tolerance=0.001)
-//   node tools/perf.mjs --contre /tmp/proto-final [--rayons 25,50] [--scene gelose|reseau] [--essais 3]
+//   node tools/perf.mjs --contre /tmp/proto-final [--rayons 25,50] [--scene gelose|reseau] [--essais 3] [--proto tol=1e-5]
 //   node tools/perf.mjs --etapes [--rayons 50] [--scene gelose]
 //   node tools/perf.mjs --partie [--graines 7] [--essais 3]   (pire tic : moyenne, p99 et pire tic sur 6 000 tics)
 //   node tools/perf.mjs --partie --scene gelose --rayons 25   (le même sur une scène de tools/perf.mjs)
@@ -106,7 +106,7 @@ export function etapes(scene, chauffe, tics) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-const args = process.argv.slice(2), o = { tailles: [2000, 5000, 8000, 10000, 20000], nutriments: [1, 2], essais: 3, chauffe: null, tics: null, surcharges: {}, contre: null, etapes: false, rayons: [25, 50], scene: 'gelose', partie: false, graines: [7] };
+const args = process.argv.slice(2), o = { tailles: [2000, 5000, 8000, 10000, 20000], nutriments: [1, 2], essais: 3, chauffe: null, tics: null, surcharges: {}, proto: {}, contre: null, etapes: false, rayons: [25, 50], scene: 'gelose', partie: false, graines: [7] };
 for (let a = 0; a < args.length; a++) {
   const v = args[a], suite = () => args[++a];
   if (v === '--tailles') o.tailles = suite().split(',').map(Number);
@@ -119,6 +119,7 @@ for (let a = 0; a < args.length; a++) {
   else if (v === '--etapes') o.etapes = true;
   else if (v === '--rayons') o.rayons = suite().split(',').map(Number);
   else if (v === '--scene') { o.scene = suite(); o.sceneDonnee = true; }
+  else if (v === '--proto') { const [nom, x] = suite().split('='); o.proto[nom] = Number(x); }
   else if (v === '--partie') o.partie = true;
   else if (v === '--graines') o.graines = suite().split(',').map(Number);
   else throw new Error(`perf : option inconnue ${v}`);
@@ -140,9 +141,9 @@ if (o.partie) {
   // mesures entrelacées contre le prototype, sur ses propres scènes
   const { scene } = await import(pathToFileURL(path.join(path.resolve(o.contre), 'exp-perf.mjs')).href);
   const chauffe = o.chauffe ?? 100, tics = o.tics ?? 300, meilleur = {};
-  console.log(`scène ${o.scene}, chauffe ${chauffe} tics, mesure ${tics} tics, ${o.essais} tours entrelacés (meilleur tour gardé)${params}, Node ${process.version}`);
+  console.log(`scène ${o.scene}, chauffe ${chauffe} tics, mesure ${tics} tics, ${o.essais} tours entrelacés (meilleur tour gardé)${params}${Object.keys(o.proto).length ? ', prototype ' + JSON.stringify(o.proto) : ''}, Node ${process.version}`);
   for (let tour = 0; tour < o.essais; tour++) for (const R of o.rayons) {
-    const rP = mesurerPrototype(scene(R, o.scene, {}), chauffe, tics);
+    const rP = mesurerPrototype(scene(R, o.scene, { ...o.proto }), chauffe, tics);
     const rQ = mesurerMonde(sceneGelose(R, o.scene, o.surcharges), chauffe, tics);
     for (const [cle, r] of [[`P${R}`, rP], [`Q${R}`, rQ]]) if (!meilleur[cle] || r.moyenne < meilleur[cle].moyenne) meilleur[cle] = r;
     console.log(`  tour ${tour + 1}, R=${R} : prototype ${rP.moyenne.toFixed(3)} ms/tic, portage ${rQ.moyenne.toFixed(3)} ms/tic`);

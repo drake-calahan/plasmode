@@ -18,7 +18,7 @@
 import path from 'node:path';
 import { existsSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { avancer } from '../src/logique/monde.js';
+import { avancer, ouverte } from '../src/logique/monde.js';
 import { sceneReference, creerJoueurPrototype } from '../src/logique/scenes.js';
 import { couperSegment } from '../src/logique/coupe.js';
 import { image, mosaique, ecrireImage } from './voir.mjs';
@@ -50,7 +50,8 @@ const vueGraphe = (monde, org) => ({ W: monde.L, H: monde.H, N: monde.N, n: org.
 function grainsReliesPortage(monde, org) {
   const vu = new Uint8Array(monde.N), c = org.etat.coeur, pile = [];
   if (c >= 0 && monde.proprio[c] === org.id) { vu[c] = 1; pile.push(c); }
-  while (pile.length) { const i = pile.pop(); for (let d = 0; d < 8; d++) { const j = i + monde.voisin[d]; if (monde.proprio[j] === org.id && !vu[j]) { vu[j] = 1; pile.push(j); } } }
+  // (par des pas ouverts : une diagonale fermée par un mur ne relie pas)
+  while (pile.length) { const i = pile.pop(); for (let d = 0; d < 8; d++) { const j = i + monde.voisin[d]; if (monde.proprio[j] === org.id && !vu[j] && ouverte(monde, i, d)) { vu[j] = 1; pile.push(j); } } }
   const relies = [];
   for (const g of monde.etat.gisements) {
     if (!g) continue; let ok = false;
@@ -153,16 +154,25 @@ if (o.coupe) {
   }
 } else {
   // moyennes sur plusieurs graines (la dynamique est chaotique : une partie n'est qu'un tirage)
+  // (moyenne, puis minimum et maximum sur les graines de chaque grandeur)
   for (const pompe of o.pompes) {
-    const somme = new Map();
+    const valeurs = new Map();
     for (const graine of o.graines) {
       for (const { t, vP, vQ } of jouer(pompe, graine, o.secondes, 0, false).mesures) {
-        if (!somme.has(t)) somme.set(t, { vP: {}, vQ: {} });
-        const s = somme.get(t);
-        for (const [cle, v] of [['vP', vP], ['vQ', vQ]]) for (const nom of Object.keys(v)) s[cle][nom] = (s[cle][nom] || 0) + v[nom] / o.graines.length;
+        if (!valeurs.has(t)) valeurs.set(t, { vP: {}, vQ: {} });
+        const s = valeurs.get(t);
+        for (const [cle, v] of [['vP', vP], ['vQ', vQ]]) for (const nom of Object.keys(v)) (s[cle][nom] ||= []).push(v[nom]);
       }
     }
-    console.log(`\n=== ${nomReglage(pompe)}, moyenne sur les graines ${o.graines.join(',')} ===`);
-    for (const [t, s] of somme) { console.log(`t=${t}s`); console.log(ligne('prototype', s.vP)); console.log(ligne('portage', s.vQ)); }
+    const moyenne = l => l.reduce((a, b) => a + b, 0) / l.length;
+    const resume = v => Object.fromEntries(Object.entries(v).map(([nom, l]) => [nom, moyenne(l)]));
+    const etendue = v => Object.entries(v).map(([nom, l]) => `${nom} ${fmt(Math.min(...l))}–${fmt(Math.max(...l))}`).join('  ');
+    const fmt = x => Math.abs(x) >= 100 ? x.toFixed(0) : Math.abs(x) >= 10 ? x.toFixed(1) : x.toFixed(2);
+    console.log(`\n=== ${nomReglage(pompe)}, moyenne sur les graines ${o.graines.join(',')} (puis minimum–maximum) ===`);
+    for (const [t, s] of valeurs) {
+      console.log(`t=${t}s`);
+      console.log(ligne('prototype', resume(s.vP))); console.log(`          ${etendue(s.vP)}`);
+      console.log(ligne('portage', resume(s.vQ))); console.log(`          ${etendue(s.vQ)}`);
+    }
   }
 }
