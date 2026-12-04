@@ -11,12 +11,8 @@
 // famine : la même partie, à 420 s toute la nourriture disparaît et le joueur se tait (exp-famine.mjs) ; temps pour
 //   perdre la moitié des cellules.
 
-import { creerMonde, avancer, soumettre } from '../src/logique/monde.js';
-import { installerRegles } from '../src/logique/regles.js';
-import { creerCorps, naitre } from '../src/logique/corps.js';
-import { poserGisement } from '../src/logique/sol.js';
-import { placerCoeur } from '../src/logique/coeur.js';
-import { sceneReference, creerJoueurPrototype } from '../src/logique/scenes.js';
+import { avancer, soumettre } from '../src/logique/monde.js';
+import { sceneReference, creerJoueurPrototype, sceneCordon } from '../src/logique/scenes.js';
 
 const SEUIL = 20;
 
@@ -35,15 +31,7 @@ export function section(monde, org, x) {
 }
 
 export function cordon(graine, surcharges) {
-  const monde = creerMonde({ largeur: 90, hauteur: 40, graine });
-  installerRegles(monde);
-  poserGisement(monde, { k: 0, x: 68, y: 20, rayon: 3, quantite: 1e7, richesse: 1.5, odorat: 0 });
-  const org = creerCorps(monde, { nom: 'cordon', joueur: true, surcharges: { gExploratrice: 0, coeurMobile: 0, ...surcharges } });
-  for (let y = 15; y <= 25; y++) for (let x = 20; x <= 71; x++) {
-    const i = y * monde.L + x;
-    if (naitre(monde, org, i, 0.5)) { monde.phi[0][i] = 0.8; monde.provision[0][i] = org.P.capaciteReserve[0] * 0.5 * 0.8; }
-  }
-  placerCoeur(monde, org, 20 * monde.L + 22);
+  const { monde, org } = sceneCordon({ graine, surcharges });
   let une = 0, largeur60 = 0;
   for (let t = 1; t <= 1200; t++) {
     avancer(monde);

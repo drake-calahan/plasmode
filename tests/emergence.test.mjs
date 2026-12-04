@@ -1,0 +1,128 @@
+// Émergence (cahier des charges, § 6, test 4), sur les scènes de référence, 5 graines chacune. Les seuils viennent des
+// expériences du prototype « morphologie » (exp-cordon, exp-exploration, exp-famine), refaites sur 5 graines avec le
+// prototype lancé à la même convergence que le portage (P="tol=1e-5", consigne 10 e) ; chaque seuil cite la valeur du
+// prototype et laisse une marge. La coupe contournée par une boucle est dans coupe.test.mjs.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { avancer, soumettre } from '../src/logique/monde.js';
+import { sceneCordon, sceneReference, creerJoueurPrototype, sceneDeuxNutriments } from '../src/logique/scenes.js';
+import { section, dMax, reliesEpais, geodesique, partInterieure, SEUIL } from './mesures.mjs';
+
+const GRAINES = [1, 2, 3, 4, 5];
+const SECTIONS = [36, 45, 54];
+
+/**
+ * Joue 120 s d'une scène du cordon. `une` : l'instant à partir duquel chacune des trois sections n'est plus traversée
+ * que par une seule veine épaisse ; largeur moyenne des sections et cellules à 120 s ; ce que chaque gisement a perdu
+ * entre 110 et 120 s (sucre par seconde).
+ */
+function jouerCordon(scene) {
+  const { monde, org } = scene, L = monde.L;
+  const reste = (gx, gy) => { let s = 0; for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) s += monde.reserve[0][(gy + y) * L + gx + x]; return s; };
+  let une = 0, avantLoin = 0, avantCoeur = 0;
+  for (let t = 1; t <= 1200; t++) {
+    avancer(monde);
+    if (t % 10) continue;
+    const s = t / 10;
+    if (Math.max(...SECTIONS.map(x => section(monde, org, x).veines)) !== 1) une = s + 1;
+    if (s === 110) { avantLoin = reste(68, 20); avantCoeur = reste(22, 20); }
+  }
+  const largeur = SECTIONS.reduce((somme, x) => somme + section(monde, org, x).largeur, 0) / 3;
+  return { une, largeur, cellules: org.n, extraitLoin: (avantLoin - reste(68, 20)) / 10, extraitCoeur: (avantCoeur - reste(22, 20)) / 10 };
+}
+
+test('émergence : un tronc net relie deux gisements servis (bande de 11 cellules entre deux gisements, cœur sur l\'un)', () => {
+  for (const graine of GRAINES) {
+    const scene = sceneCordon({ graine, deuxGisements: true }), r = jouerCordon(scene), m = `graine ${graine} : ${JSON.stringify(r)}`;
+    // prototype : une seule veine épaisse sur les trois sections dès 80 s ; largeur 5,00 à 60 s, 3,67 à 120 s ;
+    // les deux gisements servis (2,3 et 2,6 de sucre par seconde à 120 s) ; 221 cellules sur 572 à 120 s
+    assert.ok(r.une <= 90, m);
+    assert.ok(r.largeur <= 5, m);
+    assert.ok(r.extraitLoin >= 1 && r.extraitCoeur >= 1, m);
+    assert.ok(r.cellules <= 0.45 * 572, m);
+    // le tronc est fait de veines épaisses d'un gisement à l'autre : depuis le cœur, il atteint le gisement lointain
+    assert.deepEqual(reliesEpais(scene.monde, scene.org).gisements, [1, 2], m);
+  }
+});
+
+test('émergence : le tissu inutile se résorbe (le cordon de 11 cellules de large devient un tronc et sa gaine)', () => {
+  for (const graine of GRAINES) {
+    const r = jouerCordon(sceneCordon({ graine })), m = `graine ${graine} : ${JSON.stringify(r)}`;
+    // prototype : une seule veine épaisse dès 81 s, largeur 3,33 à 120 s (≤ 3,5 dès 95 s), 175 cellules sur 572 à 120 s
+    assert.ok(r.une <= 90, m);
+    assert.ok(r.largeur <= 3.5, m);
+    assert.ok(r.cellules <= 0.35 * 572, m);
+  }
+});
+
+test('émergence : l\'exploration sans cible reste clairsemée (boîte ronde sans joueur, 600 s)', () => {
+  for (const graine of GRAINES) {
+    const { monde, org } = sceneReference({ graine });
+    let libres = 0; for (let i = 0; i < monde.N; i++) if (!monde.mur[i]) libres++;
+    for (const s of [300, 600]) {
+      for (let t = 0; t < 3000; t++) avancer(monde);
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (let a = 0; a < org.n; a++) { const i = org.liste[a], x = i % monde.L, y = (i / monde.L) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      const couverture = org.n / libres, interieure = partInterieure(monde, org), densite = org.n / ((x1 - x0 + 1) * (y1 - y0 + 1));
+      const m = `graine ${graine}, ${s} s : ${org.n} cellules, couverture ${couverture.toFixed(3)}, intérieures ${interieure.toFixed(2)}, densité ${densite.toFixed(2)}`;
+      // prototype (5 graines) : vivant, couverture au plus 2,9 % (4,1 % à son réglage par défaut, graine 7), au plus
+      // 11 % de cellules intérieures, au plus 16 % de son rectangle englobant occupé
+      assert.ok(org.n > 0, m);
+      assert.ok(couverture <= 0.06, m);
+      assert.ok(interieure <= 0.2, m);
+      assert.ok(densite <= 0.25, m);
+    }
+  }
+});
+
+test('émergence : la famine rétracte le corps depuis la périphérie (veines fines d\'abord, le tiers lointain avant le proche)', () => {
+  const loin = [], proche = [];
+  for (const graine of GRAINES) {
+    const { monde, org } = sceneReference({ graine }), joueur = creerJoueurPrototype(monde, org);
+    for (let t = 0; t < 4200; t++) { joueur.tic(); avancer(monde); }
+    // à 420 s, toute la nourriture disparaît et le joueur se tait (exp-famine.mjs)
+    soumettre(monde, { type: 'viser', org: org.id, x: -1, y: -1 });
+    for (let k = 0; k < monde.K; k++) monde.reserve[k].fill(0);
+    const n0 = org.n, cellules = Array.from(org.liste.subarray(0, n0)), geo = geodesique(monde, org, org.etat.coeur);
+    const dist = i => geo[i] < 0 ? Infinity : geo[i], tri = cellules.map(dist).sort((a, b) => a - b), d1 = tri[(n0 / 3) | 0], d2 = tri[(2 * n0 / 3) | 0];
+    const tiers = cellules.map(i => dist(i) <= d1 ? 0 : dist(i) <= d2 ? 1 : 2), epaisse = cellules.map(i => dMax(monde, i) >= SEUIL ? 1 : 0);
+    const survie = (groupes, g) => { let n = 0, v = 0; cellules.forEach((i, a) => { if (groupes[a] !== g) return; n++; if (monde.proprio[i] === org.id) v++; }); return v / n; };
+    let moitie = -1;
+    for (let t = 1; t <= 2400 && moitie < 0; t++) {
+      avancer(monde);
+      if (t % 10) continue;
+      if (org.n <= n0 / 2) moitie = t / 10;
+      if (t === 900) {
+        // prototype (5 graines), à +90 s : survie des cellules à veines fines 0,10 à 0,23, à veine épaisse 0,81 à 0,83
+        const fine = survie(epaisse, 0), epais = survie(epaisse, 1);
+        assert.ok(fine <= 0.4 * epais, `graine ${graine}, +90 s : survie veines fines ${fine.toFixed(2)}, veine épaisse ${epais.toFixed(2)}`);
+      }
+      if (t === 1800) {
+        // prototype (5 graines), à +180 s : survie du tiers lointain 0,24 à 0,43, du tiers proche 0,39 à 0,48
+        // (lointain en dessous dans chaque graine)
+        const l = survie(tiers, 2), p = survie(tiers, 0);
+        loin.push(l); proche.push(p);
+        assert.ok(l <= p, `graine ${graine}, +180 s : survie tiers lointain ${l.toFixed(2)}, proche ${p.toFixed(2)}`);
+      }
+    }
+    // prototype (5 graines) : moitié des cellules perdue en 168 à 185 s, une rétraction progressive
+    assert.ok(moitie >= 140 && moitie <= 220, `graine ${graine} : moitié des cellules perdue en ${moitie} s`);
+  }
+  const moy = l => l.reduce((s, v) => s + v, 0) / l.length;
+  // prototype : 0,36 contre 0,43 en moyenne sur les 5 graines
+  assert.ok(moy(loin) <= moy(proche) - 0.03, `survie moyenne à +180 s : lointain ${moy(loin).toFixed(3)}, proche ${moy(proche).toFixed(3)}`);
+});
+
+test('émergence : avec deux nutriments, le corps relie les gisements de l\'un à ceux de l\'autre (600 s)', () => {
+  for (const graine of GRAINES) {
+    const { monde, org, joueurs } = sceneDeuxNutriments({ graine });
+    for (let t = 0; t < 6000; t++) { for (const j of joueurs) j.tic(); avancer(monde); }
+    const nutriment = n => monde.etat.gisements[n].k, relies = reliesEpais(monde, org).gisements;
+    const sucre = relies.filter(n => nutriment(n) === 0).length, second = relies.filter(n => nutriment(n) === 1).length;
+    const m = `graine ${graine} : ${org.n} cellules, reliés au cœur par veines épaisses ${sucre} gisements de sucre et ${second} du second nutriment, extrait ${org.etat.bilan.extrait.map(v => v.toFixed(2))}`;
+    // (pas de prototype à deux nutriments : seuils pris sous les mesures du portage, 5 graines : 4 et 2 à 4 gisements
+    // reliés, extrait 5,7 à 8,3 et 1,9 à 3,2 par seconde)
+    assert.ok(sucre >= 3 && second >= 2, m);
+    assert.ok(org.etat.bilan.extrait[0] >= 1 && org.etat.bilan.extrait[1] >= 0.5, m);
+  }
+});

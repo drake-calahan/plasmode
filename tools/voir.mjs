@@ -21,7 +21,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ecrirePNG } from './png.mjs';
 import { avancer } from '../src/logique/monde.js';
-import { sceneReference, creerJoueurPrototype, sceneDeuxOrganismes, sceneDeuxNutriments } from '../src/logique/scenes.js';
+import { sceneReference, creerJoueurPrototype, sceneDeuxOrganismes, sceneDeuxNutriments, sceneCordon } from '../src/logique/scenes.js';
 
 const DX = [1, 0, 1, -1], DY = [0, 1, 1, 1];   // arête k d'une cellule : Est, Sud, Sud-Est, Sud-Ouest
 
@@ -213,6 +213,8 @@ export const SCENES = {
   },
   'deux-organismes': ({ graine, surcharges, regles }) => sceneDeuxOrganismes({ graine, surcharges, regles }),
   'deux-nutriments': ({ graine, surcharges, regles }) => sceneDeuxNutriments({ graine, surcharges, regles }),
+  cordon: ({ graine, surcharges, regles }) => ({ monde: sceneCordon({ graine, surcharges, regles }).monde, joueurs: [] }),
+  'cordon-deux-gisements': ({ graine, surcharges, regles }) => ({ monde: sceneCordon({ graine, deuxGisements: true, surcharges, regles }).monde, joueurs: [] }),
 };
 
 function lireArguments(argv) {

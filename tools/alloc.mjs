@@ -12,6 +12,8 @@
 //   2. avec le profil d'échantillonnage du tas de V8 (module inspector, objets ramassés compris) : octets alloués
 //      pendant le tic (hors du joueur scripté), par tic et par fonction.
 // Cible : aucun ramassage, rien d'alloué pendant le tic.
+// Sur une machine chargée, ajouter --no-concurrent-recompilation (ce que fait tests/tic.test.mjs) : le compilateur
+// optimisant tourne sinon dans un fil d'arrière-plan qui peut prendre du retard, et le code encore interprété alloue.
 
 import { Session } from 'node:inspector/promises';
 import { PerformanceObserver } from 'node:perf_hooks';

@@ -3,7 +3,7 @@
 // départ de 13 cellules au centre, et un joueur scripté qui vise le grain non touché le plus proche du corps.
 // Deux autres scènes : deux organismes qui se disputent les 9 grains de la même boîte, et un organisme à deux nutriments
 // dont les gisements de sucre sont loin de ceux du second nutriment ; leurs joueurs scriptés passent par la commande
-// appeler (creerJoueurIntentions).
+// appeler (creerJoueurIntentions). Et le cordon large de l'expérience 1a du prototype, qui se résorbe en un tronc.
 
 import { creerMonde, executeur, soumettre } from './monde.js';
 import { installerRegles } from './regles.js';
@@ -179,4 +179,26 @@ export function sceneDeuxNutriments({ graine = 7, surcharges = {}, regles = {} }
   semer(monde, org, 35, 35, 3);
   monde.etat.cadre = [0, 0, 140, 70];
   return { monde, org, joueurs: [creerJoueurIntentions(monde, org)] };
+}
+
+/**
+ * Le cordon large de l'expérience 1a du prototype : une bande de tissu de 11 × 52 cellules (x de 20 à 71, y de 15 à 25 ;
+ * biomasse 0,5, φ 0,8, réserve à 80 % de sa capacité) entre un gisement inépuisable en (68, 20) et le cœur, fixe, en
+ * (22, 20) ; pas d'exploratrice. `deuxGisements` : un second gisement inépuisable sous le cœur, si bien que la bande
+ * relie deux gisements servis.
+ * @returns {{ monde, org }}
+ */
+export function sceneCordon({ graine = 7, deuxGisements = false, surcharges = {}, regles = {} } = {}) {
+  const monde = creerMonde({ largeur: 90, hauteur: 40, graine, nutriments: 1 });
+  installerRegles(monde, regles);
+  poserGisement(monde, { k: 0, x: 68, y: 20, rayon: 3, quantite: 1e7, richesse: 1.5, odorat: 0 });
+  if (deuxGisements) poserGisement(monde, { k: 0, x: 22, y: 20, rayon: 3, quantite: 1e7, richesse: 1.5, odorat: 0 });
+  const org = creerCorps(monde, { nom: 'cordon', joueur: true, surcharges: { gExploratrice: 0, coeurMobile: 0, ...surcharges } });
+  for (let y = 15; y <= 25; y++) for (let x = 20; x <= 71; x++) {
+    const i = y * monde.L + x;
+    if (naitre(monde, org, i, 0.5)) { monde.phi[0][i] = 0.8; monde.provision[0][i] = org.P.capaciteReserve[0] * 0.5 * 0.8; }
+  }
+  placerCoeur(monde, org, 20 * monde.L + 22);
+  monde.etat.cadre = [14, 8, 78, 33];
+  return { monde, org };
 }

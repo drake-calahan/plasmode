@@ -15,8 +15,13 @@ test('désoptimisations : aucune après le 1 000e tic (partie de référence gra
   }
 });
 
+// La mesure des allocations se fait avec --no-concurrent-recompilation : le compilateur optimisant travaille alors au
+// moment où une fonction devient chaude, et non dans un fil d'arrière-plan qu'une machine chargée (les autres fichiers de
+// tests, qui tournent en même temps) retarde. Sinon, du code reste interprété plus longtemps et met des nombres en boîte :
+// six mesures lancées ensemble ont donné une fois 1,29 Mo de tas en plus pendant les 2 000 tics au lieu de 0,37 Mo, et
+// un ramassage dans une suite complète ; avec l'option, les six donnent 0,37 Mo à l'octet près.
 test('allocations : aucun ramassage pendant 2 000 tics de la partie de référence, et rien d\'alloué par cellule', () => {
-  const r = spawnSync(process.execPath, ['--expose-gc', ALLOC, '--scene', 'partie', '--graine', '1', '--chauffe', '2000', '--tics', '2000'], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, ['--expose-gc', '--no-concurrent-recompilation', ALLOC, '--scene', 'partie', '--graine', '1', '--chauffe', '2000', '--tics', '2000'], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   const ramassages = Number(r.stdout.match(/ramassages du tas : (\d+)/)[1]);
   const parTic = Number(r.stdout.match(/alloué pendant le tic : ([\d.]+) octets par tic/)[1]);

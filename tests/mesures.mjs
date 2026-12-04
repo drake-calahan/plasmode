@@ -1,0 +1,153 @@
+// Mesures de forme pour les tests d'émergence : les mêmes que celles des expériences du prototype « morphologie »
+// (scenes.mjs : sectionX, reliesEpais, zoneCoupe, geodesique, grandeComposante ; exp-coupe.mjs : candidats), lues sur un
+// monde du portage. Veine épaisse : D ≥ 20, le seuil du prototype.
+import { arete, ouverte } from '../src/logique/monde.js';
+
+export const SEUIL = 20;
+
+/** Section verticale x : largeur du corps et nombre de veines épaisses qui la traversent (vers x + 1). */
+export function section(monde, org, x) {
+  const L = monde.L, id = org.id, proprio = monde.proprio, D = monde.D;
+  let largeur = 0, veines = 0;
+  for (let y = 1; y < monde.H - 1; y++) {
+    const i = y * L + x; if (proprio[i] !== id) continue;
+    largeur++;
+    if (proprio[i + 1] === id && D[4 * i] >= SEUIL) veines++;                                       // Est
+    if (proprio[i + 1 + L] === id && D[4 * i + 2] >= SEUIL) veines++;                               // Sud-Est
+    if (proprio[i + 1] === id && proprio[i + L] === id && D[4 * (i + 1) + 3] >= SEUIL) veines++;    // Sud-Ouest de la voisine
+  }
+  return { largeur, veines };
+}
+
+/** Le plus gros calibre D des huit arêtes de la cellule i. */
+export function dMax(monde, i) {
+  let m = 0;
+  for (let d = 0; d < 8; d++) { const D = monde.D[arete(monde, i, d)]; if (D > m) m = D; }
+  return m;
+}
+
+/** Cellules de l'organisme à moins de `rayon` du segment (la géométrie de la coupe). Rend un masque. */
+export function zoneCoupe(monde, org, x0, y0, x1, y1, rayon) {
+  const L = monde.L, out = new Uint8Array(monde.N), dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy;
+  for (let a = 0; a < org.n; a++) {
+    const i = org.liste[a], x = i % L, y = (i / L) | 0;
+    let t = L2 > 0 ? ((x - x0) * dx + (y - y0) * dy) / L2 : 0; t = Math.max(0, Math.min(1, t));
+    const ex = x - x0 - t * dx, ey = y - y0 - t * dy;
+    if (ex * ex + ey * ey <= rayon * rayon) out[i] = 1;
+  }
+  return out;
+}
+
+/** Numéros des gisements dont une cellule (disque de rayon + `marge`) est marquée dans `vu`. */
+function gisementsTouches(monde, vu, marge, nutriment = -1) {
+  const out = [];
+  for (const g of monde.etat.gisements) {
+    if (!g || (nutriment >= 0 && g.k !== nutriment)) continue;
+    const R = g.rayon + marge; let ok = false;
+    for (let y = -R; y <= R && !ok; y++) for (let x = -R; x <= R; x++) {
+      const gx = g.x + x, gy = g.y + y;
+      if (x * x + y * y <= R * R && gx >= 0 && gy >= 0 && gx < monde.L && gy < monde.H && vu[gy * monde.L + gx]) { ok = true; break; }
+    }
+    if (ok) out.push(g.numero);
+  }
+  return out;
+}
+
+/**
+ * Gisements reliés au cœur par des veines épaisses : parcours depuis les cellules de l'organisme à moins de 2 cases du
+ * cœur, le long des arêtes de calibre D ≥ SEUIL, en ignorant les cellules du masque ; un gisement est relié quand une
+ * cellule parcourue est à moins de son rayon + 1 de son centre. Rend aussi le masque des cellules parcourues.
+ */
+export function reliesEpais(monde, org, masque = null) {
+  const L = monde.L, vu = new Uint8Array(monde.N), pile = [], c = org.etat.coeur, id = org.id, proprio = monde.proprio;
+  const libre = i => proprio[i] === id && !(masque && masque[i]);
+  if (c >= 0) {
+    const cx = c % L, cy = (c / L) | 0;
+    for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) { const i = (cy + y) * L + cx + x; if (libre(i)) { vu[i] = 1; pile.push(i); } }
+  }
+  while (pile.length) {
+    const i = pile.pop();
+    for (let d = 0; d < 8; d++) {
+      const j = i + monde.voisin[d];
+      if (vu[j] || !libre(j) || monde.D[arete(monde, i, d)] < SEUIL) continue;
+      vu[j] = 1; pile.push(j);
+    }
+  }
+  return { gisements: gisementsTouches(monde, vu, 1), vu };
+}
+
+/** Distance géodésique (chanfrein 5-7, en cellules) depuis la cellule i0 à travers le corps ; −1 hors d'atteinte. */
+export function geodesique(monde, org, i0) {
+  const d = new Int32Array(monde.N).fill(-1), out = new Float64Array(monde.N).fill(-1), id = org.id;
+  if (i0 < 0 || monde.proprio[i0] !== id) return out;
+  const file = [i0]; d[i0] = 0;
+  for (let h = 0; h < file.length; h++) {
+    const i = file[h];
+    for (let k = 0; k < 8; k++) {
+      const j = i + monde.voisin[k];
+      if (monde.proprio[j] !== id || !ouverte(monde, i, k)) continue;
+      const nd = d[i] + (k < 4 ? 5 : 7);
+      if (d[j] < 0 || nd < d[j]) { d[j] = nd; file.push(j); }
+    }
+  }
+  for (let i = 0; i < monde.N; i++) if (d[i] >= 0) out[i] = d[i] / 5;
+  return out;
+}
+
+/** Morceaux du corps (par des pas ouverts) : nombre, taille du plus grand, et gisements (disque) qu'il touche. */
+export function grandeComposante(monde, org, nutriment = -1) {
+  const comp = new Int32Array(monde.N).fill(-1), id = org.id, tailles = [];
+  let meilleur = -1;
+  for (let a = 0; a < org.n; a++) {
+    const i0 = org.liste[a]; if (comp[i0] >= 0) continue;
+    const c = tailles.length, pile = [i0]; comp[i0] = c; let t = 0;
+    while (pile.length) {
+      const i = pile.pop(); t++;
+      for (let k = 0; k < 8; k++) { const j = i + monde.voisin[k]; if (monde.proprio[j] === id && comp[j] < 0 && ouverte(monde, i, k)) { comp[j] = c; pile.push(j); } }
+    }
+    tailles.push(t); if (meilleur < 0 || t > tailles[meilleur]) meilleur = c;
+  }
+  const dans = new Uint8Array(monde.N);
+  for (let i = 0; i < monde.N; i++) if (comp[i] === meilleur && meilleur >= 0) dans[i] = 1;
+  return { morceaux: tailles.length, taille: meilleur >= 0 ? tailles[meilleur] : 0, gisements: gisementsTouches(monde, dans, 0, nutriment), dans };
+}
+
+/** Part des cellules dont les huit voisines sont aussi au corps (un corps clairsemé, fait de branches fines, en a peu). */
+export function partInterieure(monde, org) {
+  let n = 0;
+  for (let a = 0; a < org.n; a++) {
+    const i = org.liste[a]; let tous = 1;
+    for (let d = 0; d < 8; d++) if (monde.proprio[i + monde.voisin[d]] !== org.id) { tous = 0; break; }
+    n += tous;
+  }
+  return org.n ? n / org.n : 0;
+}
+
+/**
+ * Arêtes de tronc candidates à la coupe (expérience 5 du prototype) : veines épaisses hors des gisements et à plus de
+ * 3 cases du cœur, de la plus chargée à la moins chargée (flux net de sucre) ; la première « boucle » (une fois coupée
+ * avec le rayon `rayon`, tous les gisements restent reliés au cœur par des veines épaisses) et le premier « pont ».
+ */
+export function candidatsCoupe(monde, org, rayon) {
+  const L = monde.L, id = org.id, rel0 = reliesEpais(monde, org).gisements, c = org.etat.coeur, cx = c % L, cy = (c / L) | 0, l = [];
+  const nourrie = i => { for (let k = 0; k < monde.K; k++) if (monde.reserve[k][i] > 0) return true; return false; };
+  for (let a = 0; a < org.n; a++) {
+    const i = org.liste[a];
+    for (const d of [0, 2, 4, 6]) {     // les quatre arêtes que porte la cellule : Est, Sud, Sud-Est, Sud-Ouest
+      const j = i + monde.voisin[d], s = arete(monde, i, d);
+      if (monde.proprio[j] !== id || monde.D[s] < SEUIL || nourrie(i) || nourrie(j)) continue;
+      if (Math.max(Math.abs(i % L - cx), Math.abs(((i / L) | 0) - cy)) <= 3) continue;
+      l.push([Math.abs(monde.Qm[0][s]), i, j]);
+    }
+  }
+  l.sort((p, q) => q[0] - p[0] || p[1] - q[1] || p[2] - q[2]);
+  const out = { pont: null, boucle: null };
+  for (const [q, i, j] of l) {
+    if (out.pont && out.boucle) break;
+    const x0 = i % L, y0 = (i / L) | 0, x1 = j % L, y1 = (j / L) | 0;
+    const rel = reliesEpais(monde, org, zoneCoupe(monde, org, x0, y0, x1, y1, rayon)).gisements;
+    const classe = rel0.every(g => rel.includes(g)) ? 'boucle' : 'pont';
+    if (!out[classe]) out[classe] = { x0, y0, x1, y1, flux: q, perdus: rel0.filter(g => !rel.includes(g)).length };
+  }
+  return out;
+}
