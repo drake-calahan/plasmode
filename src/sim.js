@@ -680,6 +680,7 @@ uniform sampler2D uA, uB, uTrail, uCorps, uAretes, uFlux;
 uniform vec2 uSim, uMaille;      // taille du monde (unités), de la maille (cellules)
 uniform float uCell, uDt, uFrameF, uClasse;
 uniform float uLignes;           // lignes de places actives : au-delà, une place est libérée (la fenêtre rétrécit)
+uniform float uFront;            // attrait des cellules jeunes pour le voile
 uniform vec4 uBoite;             // boîte englobante du corps : x, y, largeur, hauteur
 uniform vec4 uNaitre;            // probabilité de naissance (transport, voile), sursaut au front, part des porteurs de grains
 uniform vec4 uVeine;             // tube : demi-largeur de base, pente (× force), densité relative de la veine la plus fine, portée
@@ -809,7 +810,9 @@ float sense(vec2 p, int s, float repel, float accroche){
   if(c.r < uMort.z) return -60.0;
   vec4 t = textureLod(uTrail, uv, 0.0);
   float own = t[s], oth = t[1 - s], sat = uTraitC[s].y;
-  return uTraitC[s].w*log(1.0 + min(own, sat)) - 0.9*max(0.0, own - sat) - repel*log(1.0 + oth) + accroche*c.g;
+  float v = uTraitC[s].w*log(1.0 + min(own, sat)) - 0.9*max(0.0, own - sat) - repel*log(1.0 + oth) + accroche*c.g;
+  if(s == 1) v += uFront*textureLod(uFlux, uv, 0.0).a;     // le voile court vers les cellules jeunes : le front s'allume aussitôt
+  return v;
 }
 
 void main(){
@@ -1061,6 +1064,7 @@ export class SimPeau {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.agents.b.f);
     gl.viewport(0, 0, this.AW, vues);
     gl.uniform1f(pr.u.uLignes, limite);
+    gl.uniform1f(pr.u.uFront, P.front);
     bindTex(gl, 0, this.agents.a.t[0], pr.u.uA);
     bindTex(gl, 1, this.agents.a.t[1], pr.u.uB);
     bindTex(gl, 2, this.trail.a.t[0], pr.u.uTrail);

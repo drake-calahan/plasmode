@@ -272,6 +272,19 @@ window.__v2 = {
   sonder(x, y, r) { return sim.sonder(x, y, r); },
   suivre(liste) { let a = 0, b = 0; for (const i of liste) { const s = sim.sonder((i % M.W + 0.5) * CELL, (Math.floor(i / M.W) + 0.5) * CELL, CELL / 2); a += s[0]; b += s[1]; } const n = Math.max(1, liste.length); return [+(a / n).toFixed(4), +(b / n).toFixed(4)]; },
   neesDepuis(tic) { return cellules(i => peau.ne[i] > tic); },
+  // ce que l'on voit : luminance moyenne de l'image (0..1) au centre de ces cellules (3 × 3 pixels chacune), et leur biomasse affichée
+  lumiere(liste) {
+    rendre();
+    const w = ren.w, h = ren.h, px = new Uint8Array(w * h * 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    let l = 0, n = 0, b = 0;
+    for (const i of liste) {
+      const [sx, sy] = ren.worldToScreen((i % M.W + 0.5) * CELL, (Math.floor(i / M.W) + 0.5) * CELL), x = Math.round(sx), y = Math.round(h - sy);
+      b += peau.mAff[i];
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const o = 4 * (Y * w + X); l += (0.3 * px[o] + 0.5 * px[o + 1] + 0.2 * px[o + 2]) / 255; n++; }
+    }
+    return [+(l / Math.max(1, n)).toFixed(4), +(b / Math.max(1, liste.length)).toFixed(3)];
+  },
   // quelques lieux remarquables du corps, en unités de monde : la plus grosse veine, la cellule la plus jeune, le grain le plus entouré
   reperes() {
     const W = M.W, DXk = [1, 0, 1, -1], DYk = [0, 1, 1, 1], c = i => [(i % W + 0.5) * CELL, (Math.floor(i / W) + 0.5) * CELL];
