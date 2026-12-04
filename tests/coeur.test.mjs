@@ -1,12 +1,12 @@
 // Règles de la version finale du prototype : déplacement du cœur affamé (trois règles), barycentre de l'absorption,
-// plaie sans mucus, départ extrapolé du solveur.
+// plaie sans mucus, départ extrapolé du solveur ; et le cœur séparé du gros du corps qui passe dans le plus grand morceau.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { creerMonde, avancer, matiere } from '../src/logique/monde.js';
 import { installerRegles } from '../src/logique/regles.js';
-import { creerCorps } from '../src/logique/corps.js';
+import { creerCorps, naitre } from '../src/logique/corps.js';
 import { poserGisement } from '../src/logique/sol.js';
-import { deplacerCoeurs } from '../src/logique/coeur.js';
+import { deplacerCoeurs, placerCoeur } from '../src/logique/coeur.js';
 import { couperSegment } from '../src/logique/coupe.js';
 import { semer, sceneReference, creerJoueurPrototype } from '../src/logique/scenes.js';
 
@@ -57,6 +57,41 @@ test('cœur : règle 1 (plus fort flux net entrant de sucre), règle 2 (voisine 
     deplacerCoeurs(monde); assert.equal(org.etat.coeur, c);
   }
   assert.throws(() => petitCorps({ coeurMobile: 4 }), RangeError);
+});
+
+// deux morceaux sur une maille de 30 × 12 : un petit (3 cellules, x 2 à 4) qui porte le cœur, un grand (x 10 à 19)
+function deuxMorceaux(surcharges = {}, grand = 10) {
+  const monde = creerMonde({ largeur: 30, hauteur: 12, graine: 3 });
+  installerRegles(monde);
+  const org = creerCorps(monde, { surcharges }), L = monde.L;
+  for (let x = 2; x <= 4; x++) naitre(monde, org, 5 * L + x, 0.6);
+  for (let x = 10; x < 10 + grand; x++) naitre(monde, org, 5 * L + x, 0.6);
+  for (let a = 0; a < org.n; a++) monde.phi[0][org.liste[a]] = 1;   // rassasié : la règle du cœur affamé ne joue pas
+  placerCoeur(monde, org, 5 * L + 3);
+  monde.vol[5 * L + 14] = 3; monde.vol[5 * L + 16] = 2;               // la cellule aux plus grosses veines du grand morceau
+  return { monde, org, L };
+}
+
+test('cœur : séparé du gros du corps (son morceau a moins de la moitié des cellules), il passe dans le plus grand morceau', () => {
+  const { monde, org, L } = deuxMorceaux();
+  assert.equal(org.P.coeurMorceau, 1);
+  deplacerCoeurs(monde);
+  assert.equal(org.etat.coeur, 5 * L + 14, 'sur la cellule aux plus grosses veines du plus grand morceau');
+  assert.equal(monde.tissu[5 * L + 14], 1); assert.equal(monde.tissu[5 * L + 3], 0);
+  assert.equal(monde.evenements.length, 0, 'aucun événement : coeurDeplace est réservé au cœur mort qui renaît');
+  deplacerCoeurs(monde);
+  assert.equal(org.etat.coeur, 5 * L + 14, 'il y reste');
+  // règle éteinte : il reste dans le petit morceau
+  const b = deuxMorceaux({ coeurMorceau: 0 });
+  deplacerCoeurs(b.monde); assert.equal(b.org.etat.coeur, 5 * b.L + 3);
+  // morceaux de même taille : il ne bouge pas (le sien n'a pas moins de la moitié des cellules)
+  const c = deuxMorceaux({}, 3);
+  deplacerCoeurs(c.monde); assert.equal(c.org.etat.coeur, 5 * c.L + 3);
+  // les deux morceaux rejoints : un seul morceau, il ne bouge pas
+  const d = deuxMorceaux();
+  for (let x = 5; x < 10; x++) naitre(d.monde, d.org, 5 * d.L + x, 0.6);
+  deplacerCoeurs(d.monde); assert.equal(d.org.etat.coeur, 5 * d.L + 3);
+  assert.throws(() => petitCorps({ coeurMorceau: 2 }), RangeError);
 });
 
 test('cœur : le barycentre lissé de l\'absorption rejoint la seule cellule qui absorbe', () => {

@@ -74,6 +74,7 @@ export const SCALAIRES = {
   modulationCoeur: [0.5, '-', 'modulation du prélèvement du cœur par le battement (collecte / relâche)'],
   coeurMobile: [3, '-', 'déplacement d\'un cœur affamé, une cellule par seconde à travers le corps : 3 vers le barycentre lissé de l\'absorption, 1 vers la voisine d\'où vient le plus fort flux net entrant de sucre, 2 vers la voisine la plus riche en sucre, 0 fixe'],
   tauBarycentre: [20, 's', 'lissage du barycentre de l\'absorption de nourriture (cible du cœur affamé)'],
+  coeurMorceau: [1, '-', '1 : un cœur dont le morceau (les cellules qui lui sont reliées par des pas ouverts) a moins de la moitié des cellules du corps passe, au plus une fois par seconde, dans le plus grand morceau, sur sa cellule aux plus grosses veines ; 0 : il y reste'],
   faimCoeur: [0.05, 'concentration', 'le cœur est affamé quand le surplus de sucre (phi − phiCoeur) passe sous ce seuil'],
   tauRevenu: [10, 's', 'lissage du revenu (prélèvement du cœur par seconde)'],
   // --- intentions et coupes (commandes) ---
@@ -129,6 +130,7 @@ export function parametres(surcharges = {}, K = 1) {
   if (huitiemes(P.mu) < 0) throw new RangeError('parametres : mu doit être un multiple de 1/8 entre 0 et 3');
   if (![0, 1, 2, 3].includes(P.coeurMobile)) throw new RangeError('parametres : coeurMobile vaut 0, 1, 2 ou 3');
   if (P.departExtrapole !== 0 && P.departExtrapole !== 1) throw new RangeError('parametres : departExtrapole vaut 0 ou 1');
+  if (P.coeurMorceau !== 0 && P.coeurMorceau !== 1) throw new RangeError('parametres : coeurMorceau vaut 0 ou 1');
   if (P.preconditionneur !== 0 && P.preconditionneur !== 1) throw new RangeError('parametres : preconditionneur vaut 0 ou 1');
   if (!(P.composition.some(c => c > 0))) throw new RangeError('parametres : le tissu doit contenir au moins un nutriment');
   // une copie littérale : l'objet construit propriété par propriété est un dictionnaire pour le moteur JavaScript, et ses

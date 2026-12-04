@@ -16,7 +16,7 @@ import { installerTransport, transporter } from './transport.js';
 import { installerVeines, adapterVeines } from './veines.js';
 import { ajusterTissu } from './tissu.js';
 import { installerCroissance, bourgeonner, releverMorts, enterrer } from './croissance.js';
-import { deplacerCoeurs } from './coeur.js';
+import { installerCoeur, deplacerCoeurs } from './coeur.js';
 import { installerIntention } from './intention.js';
 
 /** Options des règles (communes à tous les organismes, gardées dans monde.etat.regles). */
@@ -40,6 +40,7 @@ export function installerRegles(monde, options = {}) {
   installerVeines(monde);
   installerIntention(monde);
   installerCroissance(monde);
+  installerCoeur(monde);
   etape(monde, 'pouls', battre);
   etape(monde, 'pointes', evaluerPointes);
   etape(monde, 'transport', transporter);
