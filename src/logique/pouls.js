@@ -37,13 +37,16 @@ function battreOrganisme(monde, org) {
   const liste = org.liste, tFeu = monde.tFeu, proprio = monde.proprio, voisin = monde.voisin;
   let fA = monde.travail.frontA, fB = monde.travail.frontB, nA = 0;
   // front : les cellules allumées au tic précédent (sauf le cœur s'il venait de battre : ses voisines l'ont relayé)
-  const avant = tick - 1, coeurAvant = avant % per === 0 ? org.etat.coeur : -1;
+  const coeur = org.etat.coeur, avant = tick - 1, coeurAvant = avant % per === 0 ? coeur : -1;
   for (let a = 0; a < n; a++) { const i = liste[a]; if (tFeu[i] === avant && i !== coeurAvant) fA[nA++] = i; }
-  if (tick % per === 0) {
-    let c = org.etat.coeur;
-    if (c < 0 || proprio[c] !== id) c = replacerCoeur(monde, org);
-    if (c >= 0) { tFeu[c] = tick; fA[nA++] = c; }
-  }
+  // le cœur bat (un tic sur `per`) : tout ce que fait le battement est lu et écrit à chaque tic, hors des branches (la
+  // cellule 0, un mur, reçoit sa propre valeur quand rien ne s'allume) ; une version optimisée avant le premier
+  // battement ne garde ainsi aucun accès sans retour de type, que désoptimiserait le battement suivant (consigne 10 c)
+  const cv = coeur < 0 ? 0 : coeur, vivant = (coeur >= 0) & (proprio[cv] === id);
+  let c = -1;
+  if (tick % per === 0) c = vivant ? coeur : replacerCoeur(monde, org);
+  const allume = c >= 0, ci = allume ? c : 0;
+  tFeu[ci] = allume ? tick : tFeu[ci]; fA[nA] = ci; nA += allume ? 1 : 0;
   const couches = P.vitesseOnde;
   for (let s = 0; s < couches; s++) {
     let nB = 0;

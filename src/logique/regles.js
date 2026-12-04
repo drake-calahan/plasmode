@@ -3,7 +3,8 @@
 // ordre(monde), qui tourne d'un cran à chaque tic.
 //
 // Ordre du tic (après les commandes) :
-//   pouls → pointes → transport (et bilans locaux, épaississement) → veines → tissu → croissance → morts
+//   pouls → pointes → transport (et bilans locaux, épaississement) → veines → tissu → croissance → morts (relevé, puis
+//   enterrer)
 //   puis, une fois par seconde (tic de reste 9) : le mucus s'efface, les cœurs affamés se déplacent.
 
 import { etape } from './monde.js';
@@ -14,7 +15,7 @@ import { evaluerPointes } from './pointes.js';
 import { installerTransport, transporter } from './transport.js';
 import { installerVeines, adapterVeines } from './veines.js';
 import { ajusterTissu } from './tissu.js';
-import { bourgeonner, mourirDeMaigreur } from './croissance.js';
+import { installerCroissance, bourgeonner, releverMorts, enterrer } from './croissance.js';
 import { deplacerCoeurs } from './coeur.js';
 import { installerIntention } from './intention.js';
 
@@ -38,13 +39,15 @@ export function installerRegles(monde, options = {}) {
   installerTransport(monde);
   installerVeines(monde);
   installerIntention(monde);
+  installerCroissance(monde);
   etape(monde, 'pouls', battre);
   etape(monde, 'pointes', evaluerPointes);
   etape(monde, 'transport', transporter);
   etape(monde, 'veines', adapterVeines);
   etape(monde, 'tissu', ajusterTissu);
   etape(monde, 'croissance', bourgeonner);
-  etape(monde, 'morts', mourirDeMaigreur);
+  etape(monde, 'morts', releverMorts);
+  etape(monde, 'enterrer', enterrer);
   etape(monde, 'mucus', effacerMucus, { periode: 10, phase: 9 });
   etape(monde, 'coeurs', deplacerCoeurs, { periode: 10, phase: 9 });
   return monde;

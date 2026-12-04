@@ -5,6 +5,8 @@
 //                       [--param nom=valeur]...   (paramètres de l'organisme, par exemple --param tolerance=0.001)
 //   node tools/perf.mjs --contre /tmp/proto-final [--rayons 25,50] [--scene gelose|reseau] [--essais 3]
 //   node tools/perf.mjs --etapes [--rayons 50] [--scene gelose]
+//   node tools/perf.mjs --partie [--graines 7] [--essais 3]   (pire tic : moyenne, p99 et pire tic sur 6 000 tics)
+//   node tools/perf.mjs --partie --scene gelose --rayons 25   (le même sur une scène de tools/perf.mjs)
 //
 // Scène « disque » (première forme) : un disque plein de cellules nourries (le corps), six gisements dans le disque
 // (nutriments alternés), le cœur au centre, aucune intention ; on joue `chauffe` tics (les veines se forment), puis on
@@ -24,7 +26,7 @@ import { creerMonde, avancer } from '../src/logique/monde.js';
 import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps } from '../src/logique/corps.js';
 import { poserGisement } from '../src/logique/sol.js';
-import { semer, boiteRonde } from '../src/logique/scenes.js';
+import { semer, boiteRonde, sceneReference, creerJoueurPrototype } from '../src/logique/scenes.js';
 
 /** Un corps en disque d'environ `cellules` cellules dans une boîte ronde un peu plus grande. */
 export function sceneDisque(cellules, K, surcharges = {}) {
@@ -79,6 +81,19 @@ function mesurerPrototype(M, chauffe, tics) {
   return { moyenne: total / tics, pire, iterations: iterations / tics, cellules: cellules / tics };
 }
 
+/**
+ * Durée de chacun des 6 000 tics de la partie de référence (joueur scripté), ou d'une scène gelose/reseau de rayon R :
+ * moyenne, p99, pire, sur tous les tics et après le 1 000e.
+ */
+export function pireTic(graine, surcharges = {}, scene = 'partie', rayon = 25) {
+  const partie = scene === 'partie', { monde, org } = partie ? sceneReference({ graine, surcharges }) : sceneGelose(rayon, scene, surcharges);
+  const j = partie ? creerJoueurPrototype(monde, org) : { tic() {} }, d = new Float64Array(6000);
+  let cellules = 0;
+  for (let t = 0; t < 6000; t++) { j.tic(); const t0 = performance.now(); avancer(monde); d[t] = performance.now() - t0; cellules += org.n; }
+  const stats = l => { const s = Float64Array.from(l).sort(); let m = 0; for (const v of l) m += v; return { moyenne: m / l.length, p99: s[Math.floor(0.99 * (s.length - 1))], pire: s[s.length - 1] }; };
+  return { tous: stats(d), apres: stats(d.subarray(1000)), cellules: org.n, moyenneCellules: cellules / 6000 };
+}
+
 /** Part de chaque étape du tic du portage (chaque étape installée est enveloppée d'un chronomètre). */
 export function etapes(scene, chauffe, tics) {
   const { monde, org } = scene, temps = {};
@@ -91,7 +106,7 @@ export function etapes(scene, chauffe, tics) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-const args = process.argv.slice(2), o = { tailles: [2000, 5000, 8000, 10000, 20000], nutriments: [1, 2], essais: 3, chauffe: null, tics: null, surcharges: {}, contre: null, etapes: false, rayons: [25, 50], scene: 'gelose' };
+const args = process.argv.slice(2), o = { tailles: [2000, 5000, 8000, 10000, 20000], nutriments: [1, 2], essais: 3, chauffe: null, tics: null, surcharges: {}, contre: null, etapes: false, rayons: [25, 50], scene: 'gelose', partie: false, graines: [7] };
 for (let a = 0; a < args.length; a++) {
   const v = args[a], suite = () => args[++a];
   if (v === '--tailles') o.tailles = suite().split(',').map(Number);
@@ -103,12 +118,25 @@ for (let a = 0; a < args.length; a++) {
   else if (v === '--contre') o.contre = suite();
   else if (v === '--etapes') o.etapes = true;
   else if (v === '--rayons') o.rayons = suite().split(',').map(Number);
-  else if (v === '--scene') o.scene = suite();
+  else if (v === '--scene') { o.scene = suite(); o.sceneDonnee = true; }
+  else if (v === '--partie') o.partie = true;
+  else if (v === '--graines') o.graines = suite().split(',').map(Number);
   else throw new Error(`perf : option inconnue ${v}`);
 }
 const params = Object.keys(o.surcharges).length ? ', paramètres ' + JSON.stringify(o.surcharges) : '';
 
-if (o.contre) {
+if (o.partie) {
+  const f = x => x.toFixed(3);
+  const partie = !o.sceneDonnee, cas = partie ? o.graines.map(g => ({ graine: g, nom: `graine ${g}` })) : o.rayons.map(R => ({ graine: 7, rayon: R, nom: `R=${R}` }));
+  console.log(`${partie ? 'partie de référence' : 'scène ' + o.scene}, 6 000 tics, meilleur de ${o.essais} essais (plus petit p99)${params}`);
+  for (const c of cas) {
+    let best = null;
+    for (let e = 0; e < o.essais; e++) { const r = pireTic(c.graine, o.surcharges, partie ? 'partie' : o.scene, c.rayon); if (!best || r.tous.p99 < best.tous.p99) best = r; }
+    const { tous, apres } = best;
+    console.log(`${c.nom} (${best.cellules} cellules à la fin, ${best.moyenneCellules.toFixed(0)} en moyenne) : tous les tics moyenne ${f(tous.moyenne)} ms, p99 ${f(tous.p99)} ms (${(tous.p99 / tous.moyenne).toFixed(1)} × la moyenne), pire ${f(tous.pire)} ms ; ` +
+      `après le 1 000e tic moyenne ${f(apres.moyenne)}, p99 ${f(apres.p99)} (${(apres.p99 / apres.moyenne).toFixed(1)} ×), pire ${f(apres.pire)} ms`);
+  }
+} else if (o.contre) {
   // mesures entrelacées contre le prototype, sur ses propres scènes
   const { scene } = await import(pathToFileURL(path.join(path.resolve(o.contre), 'exp-perf.mjs')).href);
   const chauffe = o.chauffe ?? 100, tics = o.tics ?? 300, meilleur = {};

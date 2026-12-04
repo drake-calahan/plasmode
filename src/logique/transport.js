@@ -55,12 +55,14 @@ export function installerTransport(monde) {
  * concentrations d'avant le pas, dont le résidu est ce qui change en un tic ; rapporté à b, dominé par C/dt·φ, un
  * résidu relatif de 1e-3 laissait une bonne part de ce changement), plancher compris : tol²·1e-12·bᵀM⁻¹b (quand plus
  * rien ne change).
- * Sans `ref`, la référence est 0 (résidu rapporté à b). Rend le nombre d'itérations.
+ * Sans `ref`, la référence est 0 (résidu rapporté à b). `reglage` : { tolerance, iterationsMax } (les paramètres de
+ * l'organisme : un objet, pour qu'aucun nombre à virgule ne soit mis en boîte à chaque appel). Rend le nombre
+ * d'itérations.
  * Trois passes par itération : (cellules) nouvelle direction p et partie diagonale de q = A·p ; (arêtes) partie
  * laplacienne de q, avec pᵀA·p = Σ dg·p² + Σ_arêtes eg·(p_u − p_v)² ; (cellules) x, résidu, résidu préconditionné.
  */
-export function gradientConjugue(s, n, ne, tol, maxIt, ref = null) {
-  const { x, b, dg, sg, di, r, z, p, q, ea, eb, eg } = s;
+export function gradientConjugue(s, n, ne, reglage, ref = null) {
+  const { x, b, dg, sg, di, r, z, p, q, ea, eb, eg } = s, tol = reglage.tolerance, maxIt = reglage.iterationsMax;
   for (let a = 0; a < n; a++) q[a] = dg[a] * x[a];
   for (let e = 0; e < ne; e++) { const u = ea[e], v = eb[e], f = eg[e] * (x[u] - x[v]); q[u] += f; q[v] -= f; }
   let rz = 0, bb = 0;
@@ -129,8 +131,10 @@ function transporterOrganisme(monde, org) {
     const i = liste[a], mi = m[i], ph = phi0[i];
     // l'onde du pouls dans la cellule : la formule d'ondeCellule (pouls.js), écrite ici pour que sa valeur ne soit pas
     // mise en boîte par un appel de fonction (une allocation par cellule et par tic)
-    const age = tick - tFeu[i]; let wi = 0;
-    if (age < 2 * per) { const x = (age < per ? age : age - per) / per; wi = x < 0.5 ? 16 * x * (0.5 - x) : -16 * (x - 0.5) * (1 - x); }
+    // (les deux moitiés sont calculées pour toutes les cellules : une cellule que l'onde a manquée, rare, ne doit pas
+    // emprunter un chemin que la fonction optimisée n'a jamais vu)
+    const age = tick - tFeu[i], u = age - per, x = (u < 0 ? age : u) / per;
+    const w1 = 16 * x * (0.5 - x), w2 = -16 * (x - 0.5) * (1 - x), wi = age < 2 * per ? (x < 0.5 ? w1 : w2) : 0;
     w[a] = wi;
     let f = 0; if (mi > mP0 && wi !== 0) { f = (mi - mP0) * iMP; if (f > 1) f = 1; } fm[a] = f;
     let aG = 0, pr = 0;
@@ -199,7 +203,7 @@ function transporterOrganisme(monde, org) {
       if (extrap) { const v = ph + variation[i]; x[a] = v > 0 ? v : 0; } else x[a] = ph;
       iK[a] = ik; d0t[a] = d0; dTt[a] = dT; aGkt[a] = aG; krt[a] = kr; psit[a] = psi; Jt[a] = J;
     }
-    iterations += gradientConjugue(T, n, nE, P.tolerance, P.iterationsMax, extrap ? x0 : x);
+    iterations += gradientConjugue(T, n, nE, P, extrap ? x0 : x);
 
     // transferts locaux, tirés de la solution ; contenu mobile provisoire de chaque cellule : C·φ* (négatif lu comme
     // zéro), et total attendu : contenu d'avant, moins ce qui sort du stock mobile, plus ce qui y entre

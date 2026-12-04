@@ -75,7 +75,9 @@ const CUMULS = ['extrait', 'entretien', 'pompe', 'faim', 'pertes', 'perissable',
 
 /** État simple d'un organisme neuf (monde à K nutriments). */
 export function etatOrganisme(K) {
-  const zeros = () => Array.from({ length: K }, () => 0), cumul = {};
+  // tableaux de nombres à virgule dès le départ : un tableau d'entiers qui reçoit son premier nombre à virgule (le
+  // premier trop-plein du trésor, au bout de quelques minutes) désoptimise les fonctions qui l'écrivent
+  const zeros = () => Array.from({ length: K }, () => 0.5).fill(0), cumul = {};
   for (const c of CUMULS) cumul[c] = zeros();
   return {
     coeur: -1,             // cellule du cœur (-1 : aucune)

@@ -24,8 +24,12 @@ function bourgeonnerOrganisme(monde, org) {
     for (let k = 0; k < K; k++) if (comp[k] > 0 && monde.chantier[k][i] < comp[k] * mNeuve) { pret = false; break; }
     if (!pret) continue;
     const d = bdir[i], j = i + voisin[d];
-    if (mur[j] || proprio[j]) { front[i] = 0; continue; }
-    naitre(monde, org, j, mNeuve);
+    // la voisine visée a été prise : la pointe s'éteint (écrit à chaque fois, pour qu'un cas rare ne désoptimise pas)
+    const prise = mur[j] !== 0 || proprio[j] !== 0;
+    front[i] = prise ? 0 : 1;
+    if (prise) continue;
+    // (la biomasse est écrite ici : un nombre à virgule passé à une fonction non incorporée serait mis en boîte)
+    naitre(monde, org, j, 0); m[j] = mNeuve; monde.cible[j] = mNeuve;
     dir[j] = d;
     for (let k = 0; k < K; k++) {
       const prix = comp[k] * mNeuve, chi = monde.chantier[k];
@@ -36,11 +40,34 @@ function bourgeonnerOrganisme(monde, org) {
   }
 }
 
-/** Étape du tic : les cellules trop maigres meurent (parcours de la liste à rebours : chacune est vue une fois). */
-export function mourirDeMaigreur(monde) {
-  const orgs = ordre(monde);
+/** Déclare les tableaux de travail des morts. */
+export function installerCroissance(monde) {
+  monde.travail.morts = new Int32Array(monde.N);
+  monde.travail.mortsFin = new Int32Array(8);
+}
+
+/**
+ * Étape du tic : relevé des cellules trop maigres, sans branche, organisme par organisme et à rebours de chaque liste
+ * (l'ordre dans lequel elles meurent : une mort met la dernière cellule de la liste à sa place, déjà vue). Elles
+ * meurent à l'étape suivante (enterrer) : la mort d'une cellule ne change pas la biomasse des autres, le relevé est
+ * donc le même que si elles mouraient au fil du parcours. Les deux étapes sont séparées pour qu'un appel jamais vu ne
+ * désoptimise pas le relevé à la première mort, qui survient souvent après plusieurs minutes (consigne 10 c) :
+ * enterrer, appelée depuis la boucle des étapes, n'est pas incorporée au relevé et n'a presque rien à faire tant
+ * qu'aucune cellule ne meurt.
+ */
+export function releverMorts(monde) {
+  const orgs = ordre(monde), T = monde.travail, morts = T.morts, fin = T.mortsFin, m = monde.m;
+  let nM = 0;
   for (let o = 0; o < orgs.length; o++) {
-    const org = orgs[o], mMort = org.P.mMort, m = monde.m, liste = org.liste;
-    for (let a = org.n - 1; a >= 0; a--) { const i = liste[a]; if (m[i] > mMort) continue; mourir(monde, org, i); }
+    const org = orgs[o], mMort = org.P.mMort, liste = org.liste;
+    for (let a = org.n - 1; a >= 0; a--) { const i = liste[a]; morts[nM] = i; nM += m[i] > mMort ? 0 : 1; }
+    fin[o] = nM;
   }
+}
+
+/** Étape du tic : les cellules relevées par releverMorts meurent (corps.js). */
+export function enterrer(monde) {
+  const orgs = ordre(monde), T = monde.travail, morts = T.morts, fin = T.mortsFin;
+  let a = 0;
+  for (let o = 0; o < orgs.length; o++) { const org = orgs[o], f = fin[o]; for (; a < f; a++) mourir(monde, org, morts[a]); }
 }

@@ -68,7 +68,10 @@ export function crediterTresor(monde, org, k, quantite) {
   let t = e.tresor[k] + quantite;
   e.cumul.coeur[k] += quantite;
   const max = P.tresorMax[k];
-  if (t > max) { const trop = t - max; t = max; monde.brule[k] += trop; e.cumul.gaspille[k] += trop; }
+  // trop-plein (calculé à chaque appel, nul le plus souvent : un cas rare ne désoptimise pas le transport)
+  const exces = t - max, trop = exces > 0 ? exces : 0;
+  if (exces > 0) t = max;
+  monde.brule[k] += trop; e.cumul.gaspille[k] += trop;
   e.tresor[k] = t;
   const taux = quantite / dt;
   e.prelevement[k] = taux;

@@ -36,6 +36,7 @@ function pointesOrganisme(monde, org) {
   const { mur, proprio, voisin, odeur, mucus, gisement, front, score, bdir, dirige, dir, K } = monde;
   const reserve = monde.reserve;
   const wF = P.wNourriture, wO = P.wOdeur, wS = P.wMucus, wB = P.wBruit, wI = P.wInertie, sBloc = P.mucusBloquant;
+  const wI2 = 0.5 * wI, wIm = -wI;   // (calculés une fois : un bras de condition sans calcul ne désoptimise rien)
   const g = graineBruit(monde, org, tick);
   for (let a = tick & 3; a < n; a += 4) {
     const i = liste[a];
@@ -44,11 +45,13 @@ function pointesOrganisme(monde, org) {
     for (let d = 0; d < 8; d++) {
       const j = i + voisin[d]; if (mur[j] || proprio[j]) continue;
       let nourrit = false;
-      if (gisement[j]) for (let k = 0; k < K; k++) if (reserve[k][j] > 0) { nourrit = true; break; }
+      // (conditions évaluées en entier, sans court-circuit : un cas rare, comme un gisement épuisé ou du mucus frais
+      // sans odeur, ne désoptimise pas la fonction au bout de quelques minutes)
+      for (let k = 0; k < K; k++) if ((gisement[j] !== 0) & (reserve[k][j] > 0)) nourrit = true;
       const at = attrait[j];
-      if (mucus[j] > sBloc && at <= 0 && !nourrit && odeur[j] <= 0) continue;
-      let sc = at + wO * odeur[j] - wS * mucus[j] + wB * bruitPointe(j, g); if (nourrit) sc += wF;
-      if (ai >= 0) { let da = ANGLE[d] - ai; if (da < 0) da = -da; if (da > 4) da = 8 - da; sc += da === 0 ? wI : da === 1 ? 0.5 * wI : da >= 3 ? -wI : 0; }
+      if ((mucus[j] > sBloc) & (at <= 0) & !nourrit & (odeur[j] <= 0)) continue;
+      let sc = at + wO * odeur[j] - wS * mucus[j] + wB * bruitPointe(j, g); sc += nourrit ? wF : 0;
+      if (ai >= 0) { const da0 = Math.abs(ANGLE[d] - ai), dw = 8 - da0, da = da0 > 4 ? dw : da0; sc += da === 0 ? wI : da === 1 ? wI2 : da >= 3 ? wIm : 0; }
       if (sc > best) { best = sc; bd = d; }
     }
     if (best < -1e8) { front[i] = 0; continue; }

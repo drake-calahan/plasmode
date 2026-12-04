@@ -44,7 +44,7 @@ const ecart = (x, y) => { let num = 0, den = 0; for (let i = 0; i < x.length; i+
 test('solveur : même solution que Gauss sur des corps tirés au sort (conductances de 0,05 à 1 200)', () => {
   for (let graine = 1; graine <= 12; graine++) {
     const c = corps(graine, 20 + 15 * graine), s = systeme(c), ref = gauss(c);
-    const it = gradientConjugue(s, c.n, c.ne, 1e-12, 2000);
+    const it = gradientConjugue(s, c.n, c.ne, { tolerance: 1e-12, iterationsMax: 2000 });
     assert.ok(ecart(s.x, ref) < 1e-9, `graine ${graine} (${c.n} cellules) : écart ${ecart(s.x, ref)}`);
     assert.ok(it <= 3 * c.n, `graine ${graine} : ${it} itérations pour ${c.n} cellules`);
   }
@@ -53,7 +53,7 @@ test('solveur : même solution que Gauss sur des corps tirés au sort (conductan
 test('solveur : à la tolérance de production, la solution est juste à la tolérance près et les itérations restent bornées', () => {
   for (let graine = 20; graine < 30; graine++) {
     const c = corps(graine, 200), s = systeme(c), ref = gauss(c);
-    const it = gradientConjugue(s, c.n, c.ne, 1e-4, 200);
+    const it = gradientConjugue(s, c.n, c.ne, { tolerance: 1e-4, iterationsMax: 200 });
     assert.ok(ecart(s.x, ref) < 1e-3, `graine ${graine} : écart ${ecart(s.x, ref)}`);
     assert.ok(it < 200, `graine ${graine} : ${it} itérations (plafond atteint)`);
     // le résidu final respecte le critère d'arrêt : rᵀM⁻¹r ≤ tol²·bᵀM⁻¹b
@@ -65,14 +65,14 @@ test('solveur : à la tolérance de production, la solution est juste à la tol�
 test('solveur : le départ à chaud sert (solution exacte : aucune itération ; voisine : moins d\'itérations)', () => {
   const c = corps(77, 180), ref = gauss(c);
   const froid = systeme(c); froid.x.fill(0);
-  const itFroid = gradientConjugue(froid, c.n, c.ne, 1e-6, 500);
+  const itFroid = gradientConjugue(froid, c.n, c.ne, { tolerance: 1e-6, iterationsMax: 500 });
   const exact = systeme(c); exact.x.set(ref);
-  assert.equal(gradientConjugue(exact, c.n, c.ne, 1e-6, 500), 0);
+  assert.equal(gradientConjugue(exact, c.n, c.ne, { tolerance: 1e-6, iterationsMax: 500 }), 0);
   const chaud = systeme(c); for (let a = 0; a < c.n; a++) chaud.x[a] = ref[a] * (1 + 0.01 * Math.sin(a));
-  const itChaud = gradientConjugue(chaud, c.n, c.ne, 1e-6, 500);
+  const itChaud = gradientConjugue(chaud, c.n, c.ne, { tolerance: 1e-6, iterationsMax: 500 });
   assert.ok(itChaud < itFroid, `chaud ${itChaud} itérations, froid ${itFroid}`);
   assert.ok(ecart(chaud.x, ref) < 1e-4);
   // le plafond d'itérations est respecté
   const plafond = systeme(c); plafond.x.fill(0);
-  assert.equal(gradientConjugue(plafond, c.n, c.ne, 1e-14, 3), 3);
+  assert.equal(gradientConjugue(plafond, c.n, c.ne, { tolerance: 1e-14, iterationsMax: 3 }), 3);
 });

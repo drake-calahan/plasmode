@@ -54,5 +54,5 @@ export function solNourricier(monde, i) {
 /** Étape d'une fois par seconde : le mucus s'efface lentement. */
 export function effacerMucus(monde) {
   const mucus = monde.mucus, f = monde.etat.regles.effacementMucus, N = monde.N;
-  for (let i = 0; i < N; i++) if (mucus[i] > 0) mucus[i] *= f;
+  for (let i = 0; i < N; i++) mucus[i] *= f;   // sans condition (0·f = 0) : le premier mucus ne désoptimise pas l'étape
 }
