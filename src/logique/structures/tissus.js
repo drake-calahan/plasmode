@@ -69,11 +69,17 @@ export function fronts(monde, X) {
 }
 
 const I_PART = attribut(T_ISTHME, 'part'), I_MASSE = attribut(T_ISTHME, 'masse'), I_LARG = attribut(T_ISTHME, 'largeur'), I_X = attribut(T_ISTHME, 'x'), I_Y = attribut(T_ISTHME, 'y');
+// Les étapes sont des fonctions à part (voir lignes.js, empreintes : boucles chaudes et chemins rares séparés).
 export function isthmes(monde, X) {
-  const P = X.P, n = X.nCellules, masse = X.biomasse; if (n === 0 || !(masse > 0)) return;
-  const { cellules, erod, noyau, region, pile, vDecal, aDecal, dOx, dOy, nMasse, noyauMasse, regionMasse, noyauComp, cLab, pairesNoyaux, regVu, regPile, L } = X;
-  const proprio = monde.proprio, mur = monde.mur, D = monde.D, m = monde.m, id = X.id, MN = P.maxNoyaux;
-  // 1. érosion : erod = 1, 2… (couche où la cellule disparaît), 0 pour le noyau ; file des couches dans pile
+  const n = X.nCellules, masse = X.biomasse; if (n === 0 || !(masse > 0)) return;
+  if (eroder(monde, X) >= n) return;                         // tout est érodé : aucun noyau
+  const nSig = noyaux(monde, X);
+  if (nSig >= 2) partsIsthme(monde, X, nSig);
+}
+// 1. érosion : erod = 1, 2… (couche où la cellule disparaît), 0 pour le noyau ; file des couches dans pile ; rend le nombre
+//    de cellules érodées
+function eroder(monde, X) {
+  const P = X.P, n = X.nCellules, { cellules, erod, pile, vDecal, dOx, dOy } = X, proprio = monde.proprio, mur = monde.mur, id = X.id;
   let nq = 0;
   for (let a = 0; a < n; a++) erod[cellules[a]] = 0;
   for (let a = 0; a < n; a++) {
@@ -96,10 +102,15 @@ export function isthmes(monde, X) {
       }
     }
   }
-  if (nq >= n) return;                                       // tout est érodé : aucun noyau
-  // 2. noyaux : composantes du corps érodé (arêtes vivantes) ; ceux d'au moins isthmeNoyau de la biomasse sont des parts
+  return nq;
+}
+// 2. noyaux : composantes du corps érodé (arêtes vivantes) ; ceux d'au moins isthmeNoyau de la biomasse sont des parts.
+//    nMasse[k] devient −1 − r pour le noyau k retenu comme part r (dans l'ordre des noyaux), 0 sinon ; rend le nombre de
+//    parts
+function noyaux(monde, X) {
+  const P = X.P, n = X.nCellules, { cellules, erod, noyau, pile, vDecal, aDecal, nMasse } = X, proprio = monde.proprio, D = monde.D, m = monde.m, id = X.id;
   for (let a = 0; a < n; a++) noyau[cellules[a]] = -1;
-  let nNoy = 0, nSig = 0, debord = 0; const seuilNoyau = P.isthmeNoyau * masse;
+  let nNoy = 0;
   for (let a = 0; a < n; a++) {
     const i0 = cellules[a]; if (erod[i0] !== 0 || noyau[i0] !== -1) continue;
     const k = nNoy++; let sp = 0, mk = 0; noyau[i0] = k; pile[sp++] = i0;
@@ -109,10 +120,20 @@ export function isthmes(monde, X) {
     }
     nMasse[k] = mk;
   }
-  // indices des parts : noyau k → part r (−1 : trop léger), dans l'ordre des noyaux ; composante du corps de chaque part
-  for (let k = 0; k < nNoy; k++) { if (nMasse[k] >= seuilNoyau) { if (nSig < MN) nMasse[k] = -1 - nSig++; else { debord++; nMasse[k] = 0; } } else nMasse[k] = 0; }
+  return retenir(X, nNoy);
+}
+function retenir(X, nNoy) {
+  const nMasse = X.nMasse, MN = X.P.maxNoyaux, seuilNoyau = X.P.isthmeNoyau * X.biomasse; let nSig = 0, debord = 0;
+  for (let k = 0; k < nNoy; k++) { const r = nMasse[k] >= seuilNoyau ? (nSig < MN ? -1 - nSig++ : (debord++, 0)) : 0; nMasse[k] = r; }
   if (debord) { X.debordeNoyaux += debord; X.debordeType[T_ISTHME] = 1; }
-  if (nSig < 2) return;
+  return nSig;
+}
+// Parts, frontières et isthmes quand il y a au moins deux noyaux retenus : une fonction à part, pour que le code
+// optimisé de l'érosion et des noyaux (à chaque passe) ne contienne pas ce chemin rare.
+function partsIsthme(monde, X, nSig) {
+  const P = X.P, n = X.nCellules, masse = X.biomasse;
+  const { cellules, erod, noyau, region, pile, vDecal, aDecal, nMasse, noyauMasse, regionMasse, noyauComp, cLab, pairesNoyaux, regVu, regPile, L } = X;
+  const proprio = monde.proprio, D = monde.D, m = monde.m, id = X.id;
   // au moins deux parts dans une même composante ?
   for (let r = 0; r < nSig; r++) { noyauComp[r] = -1; noyauMasse[r] = 0; regionMasse[r] = 0; }
   for (let a = 0; a < n; a++) { const i = cellules[a], k = noyau[i]; if (k >= 0 && nMasse[k] < 0) { const r = -1 - nMasse[k]; if (noyauComp[r] < 0) noyauComp[r] = cLab[i]; } }

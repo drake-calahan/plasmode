@@ -97,16 +97,22 @@ export function tableau(monde, X, S) {
 
 // Chemins entre terminaux : moindre résistance (Σ L/D des liaisons) depuis chacun, longueur de ces chemins, passage
 // par le nœud du cœur ; arbre couvrant minimal des gisements (Prim) et distances le long de l'arbre. Garde leurs sommes.
+// Le parcours depuis le terminal a s'arrête dès que les terminaux suivants (b > a, les paires a < b sont les seules lues)
+// et le nœud du cœur sont fixés ; les distances d'une paire viennent donc du parcours de son plus petit terminal.
 function chemins(monde, X, S, nO, nt, coeurO) {
-  const { oDeb, oLien, oAutre, dist, dlen, dRes, dLen, dCoeurRes, hk, hv, term, termSite, lRes, lLen, primD, primP, primVu, dArbre } = X;
+  const { oDeb, oLien, oAutre, dist, dlen, dRes, dLen, dCoeurRes, hk, hv, term, termSite, lRes, lLen, primD, primP, primVu, dArbre, regle, cible } = X;
+  for (let x = 0; x < nO; x++) cible[x] = -1;
+  for (let b = 0; b < nt; b++) cible[term[b]] = b;
   for (let a = 0; a < nt; a++) {
-    for (let x = 0; x < nO; x++) { dist[x] = INF; dlen[x] = 0; }
+    let reste = nt - 1 - a + (coeurO >= 0 ? 1 : 0); if (!reste) break;
+    for (let x = 0; x < nO; x++) { dist[x] = INF; dlen[x] = 0; regle[x] = 0; }
     const src = term[a]; dist[src] = 0; let nh = tasPousser(X, 0, 0, src);
     while (nh) {
-      const k = hk[0], x = hv[0]; nh = tasTirer(X, nh); if (k > dist[x]) continue;
+      const k = hk[0], x = hv[0]; nh = tasTirer(X, nh); if (k > dist[x] || regle[x]) continue;
+      regle[x] = 1; if (cible[x] > a) reste--; if (x === coeurO) reste--; if (reste <= 0) break;
       for (let e = oDeb[x]; e < oDeb[x + 1]; e++) { const l = oLien[e], y = oAutre[e], nd = k + lRes[l]; if (nd < dist[y]) { dist[y] = nd; dlen[y] = dlen[x] + lLen[l]; nh = tasPousser(X, nh, nd, y); } }
     }
-    for (let b = 0; b < nt; b++) { dRes[a * nt + b] = dist[term[b]]; dLen[a * nt + b] = dlen[term[b]]; }
+    for (let b = a + 1; b < nt; b++) { dRes[a * nt + b] = dist[term[b]]; dLen[a * nt + b] = dlen[term[b]]; }
     dCoeurRes[a] = coeurO >= 0 ? dist[coeurO] : INF;
   }
   let acm = 0;

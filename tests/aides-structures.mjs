@@ -130,6 +130,21 @@ export function sceneObstacle({ graine = 7, bruitLongueur = 0, regles = {}, surc
   return { monde, org, joueur: creerJoueurPrototype(monde, org) };
 }
 
+/**
+ * Corps semé en disque (rayon `rayonSemis`) au centre d'une nappe de nourriture finie (rayon `rayonNappe`, `quantite` par
+ * cellule) dans une boîte ronde, sans joueur : il pousse, puis meurt quand la nappe est épuisée (graine 5, valeurs par
+ * défaut : plus de 7 000 cellules vers 5 000 tics, mort vers 13 500 tics). Rend { monde, org }.
+ */
+export function sceneCroissance({ graine = 5, quantite = 16, rayonNappe = 45, rayonSemis = 24, regles = {} } = {}) {
+  const cote = 2 * rayonNappe + 30, c = cote >> 1;
+  const monde = creerMonde({ largeur: cote, hauteur: cote, graine, nutriments: 1 });
+  installerRegles(monde, regles); boiteRonde(monde, c, c, rayonNappe + 12);
+  poserGisement(monde, { k: 0, x: c, y: c, rayon: rayonNappe, quantite, richesse: 1.5, odorat: 6 });
+  const org = creerCorps(monde, { nom: 'nappe', joueur: true });
+  semer(monde, org, c, c, rayonSemis, { phi: 1.2, psi: 1 });
+  return { monde, org };
+}
+
 /** La partie de référence (scène du prototype, joueur scripté). */
 export function sceneJeu({ graine = 7, bruitLongueur = 0, regles = {}, surcharges = {} } = {}) {
   const s = sceneReference({ graine, bruitLongueur, regles, surcharges });

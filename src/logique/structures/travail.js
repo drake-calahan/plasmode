@@ -18,6 +18,7 @@ export function creerTravail(monde, P) {
     // et l'ordre des entités (N, S, O, E, NO, NE, SO, SE)
     o8: Int32Array.of(-L, -L + 1, 1, L + 1, L, L - 1, -1, -L - 1),
     o4: Int32Array.of(-L, L, -1, 1),
+    oA: Int32Array.of(1, L, L + 1, L - 1),        // voisine au bout de l'arête 4·i + k (E, S, SE, SO)
     oEnt: Int32Array.of(-L, L, -1, 1, -L - 1, -L + 1, L - 1, L + 1),
     // arêtes des 8 voisines (ordre du monde : E, O, S, N, SE, NO, SO, NE) : arête = 4·i + aDecal[d] ; voisine = i + vDecal[d]
     vDecal: Int32Array.from(monde.voisin), aDecal: Int32Array.from(monde.voisin, (v, d) => (d & 1 ? 4 * v : 0) + (d >> 1)),
@@ -68,13 +69,13 @@ export function creerTravail(monde, P) {
     pairesNoyaux: I(2 * 4 * P.maxNoyaux), regVu: U(P.maxNoyaux + 1), regPile: I(P.maxNoyaux + 1),
     // --- tableau de bord ---
     oIdx: I(CN), oNoeud: I(CN), oDeb: I(CN + 1), oLien: I(2 * CS), oAutre: I(2 * CS), oPos: I(CN),
-    hk: F(2 * CS + 16), hv: I(2 * CS + 16), dist: F(CN), dlen: F(CN),
+    hk: F(2 * CS + 16), hv: I(2 * CS + 16), dist: F(CN), dlen: F(CN), regle: U(CN), cible: I(CN),
     dRes: F(T * T), dLen: F(T * T), dArbre: F(T * T), term: I(T), termSite: I(T), dCoeurRes: F(T), primD: F(T), primP: I(T), primVu: U(T),
     // --- candidats d'une passe ---
     nCand2: 0, cType: I(CC), cFort: U(CC), cDeb: I(CC), cN: I(CC), cCle: I(CC), cClasse: I(CC), cPris: U(CC), cA: F(CC * NA),
     cPool: I(Math.max(16, Math.ceil(P.cellulesCandidats * N))), cPos: 0, cPleine: false,
     // --- suivi ---
-    carteSt: I(N), carteVal: I(N), votes: I(TP + 1), paires: I(3 * P.maxPaires), poolNeuf: I(P.cellulesPistes), listeType: I(TP),
+    carteSt: I(N), carteVal: I(N), votes: I(TP + 1), votants: I(TP + 1), paires: I(3 * P.maxPaires), poolNeuf: I(P.cellulesPistes), listeType: I(TP),
   };
   return X;
 }

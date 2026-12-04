@@ -69,18 +69,19 @@ function majDeg(monde, X, q) {
 // ---------------------------------------------------------------------------------------------------------------------
 // 1. Balayage des cellules de l'organisme : force de veine (plus forte conductance incidente, si ≥ seuilBas), débit puisé.
 export function balayer(monde, X) {
-  const id = X.id, { s, cand, m, Lmask, cellules } = X, D = monde.D, proprio = monde.proprio, L = X.L, Tlo = X.Tlo, n = X.nCellules;
+  const id = X.id, { s, cand, m, Lmask, cellules } = X, D = monde.D, proprio = monde.proprio, Tlo = X.Tlo, n = X.nCellules;
   for (let k = 0; k < X.nMask; k++) m[Lmask[k]] = 0;          // efface le masque de la passe précédente (de n'importe quel organisme)
   X.nMask = 0;
-  let nc = 0; const L1 = L + 1, L0 = L - 1;
+  // les quatre arêtes portées par la cellule (vers E, S, SE, SO) dans une boucle : un seul chemin de code pour les quatre
+  // directions (voir lignes.js, empreintes : un chemin qui sert pour la première fois tard coûte cher au moteur)
+  let nc = 0; const oA = X.oA;
   for (let a = 0; a < n; a++) {
-    const i = cellules[a], e = 4 * i, d0 = D[e], d1 = D[e + 1], d2 = D[e + 2], d3 = D[e + 3];
-    if (!(d0 >= Tlo || d1 >= Tlo || d2 >= Tlo || d3 >= Tlo)) continue;
-    let q;
-    if (d0 >= Tlo && proprio[q = i + 1] === id) { if (s[i] === 0) cand[nc++] = i; if (d0 > s[i]) s[i] = d0; if (s[q] === 0) cand[nc++] = q; if (d0 > s[q]) s[q] = d0; }
-    if (d1 >= Tlo && proprio[q = i + L] === id) { if (s[i] === 0) cand[nc++] = i; if (d1 > s[i]) s[i] = d1; if (s[q] === 0) cand[nc++] = q; if (d1 > s[q]) s[q] = d1; }
-    if (d2 >= Tlo && proprio[q = i + L1] === id) { if (s[i] === 0) cand[nc++] = i; if (d2 > s[i]) s[i] = d2; if (s[q] === 0) cand[nc++] = q; if (d2 > s[q]) s[q] = d2; }
-    if (d3 >= Tlo && proprio[q = i + L0] === id) { if (s[i] === 0) cand[nc++] = i; if (d3 > s[i]) s[i] = d3; if (s[q] === 0) cand[nc++] = q; if (d3 > s[q]) s[q] = d3; }
+    const i = cellules[a], e = 4 * i;
+    for (let k = 0; k < 4; k++) {
+      const dk = D[e + k]; if (!(dk >= Tlo)) continue;
+      const q = i + oA[k]; if (proprio[q] !== id) continue;
+      if (s[i] === 0) cand[nc++] = i; if (dk > s[i]) s[i] = dk; if (s[q] === 0) cand[nc++] = q; if (dk > s[q]) s[q] = dk;
+    }
   }
   X.nCand = nc;
   X.fluxTotal = fluxSortant(monde, X);

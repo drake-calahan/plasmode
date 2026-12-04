@@ -53,15 +53,26 @@ const E_LONG = attribut(T_EMPREINTE, 'longueur'), E_EMP = attribut(T_EMPREINTE, 
 // empreinteSeuil et si sa plus forte conductance est sous le seuil d'entrée du masque ; une chaîne est une composante
 // 8-connexe de cellules qualifiées (sans passer en diagonale au coin d'un mur), d'au moins empreinteLong cellules
 // (empreinteLongBas au maintien).
+// La boucle des cellules et la recherche des chaînes (chemin rare) sont deux fonctions à part : le moteur JavaScript
+// compile une boucle chaude en cours d'exécution (OSR) et garde ce code ; un chemin qui n'avait jamais servi y est
+// compilé en sortie vers l'interpréteur, et cette sortie se répète à chaque passe qui l'emprunte.
 export function empreintes(monde, X) {
-  const P = X.P, { cellules, qual, imx, smx, pile, vDecal, aDecal, dOx, dOy } = X, n = X.nCellules, D = monde.D, emp = monde.empreinte, mur = monde.mur, L = X.L;
-  const seuil = P.empreinteSeuil, Thi = X.Thi, st = ++X.stTampon; let nq = 0;
+  const st = ++X.stTampon, nq = qualifierEmpreinte(monde, X, st);
+  if (nq >= X.P.empreinteLongBas) chainesEmpreinte(monde, X, st);
+}
+function qualifierEmpreinte(monde, X, st) {
+  const { cellules, qual, imx, smx, aDecal } = X, n = X.nCellules, D = monde.D, emp = monde.empreinte, seuil = X.P.empreinteSeuil, Thi = X.Thi;
+  let nq = 0;
   for (let a = 0; a < n; a++) {
     const i = cellules[a]; let im = 0, sm = 0;
     for (let d = 0; d < 8; d++) { const e = 4 * i + aDecal[d], v = emp[e], dv = D[e]; if (v > im) im = v; if (dv > sm) sm = dv; }
     if (im >= seuil && sm < Thi) { qual[i] = st; imx[i] = im; smx[i] = sm; nq++; }
   }
-  if (nq < P.empreinteLongBas) return;
+  return nq;
+}
+// composantes 8-connexes des cellules qualifiées (tampon st)
+function chainesEmpreinte(monde, X, st) {
+  const P = X.P, { cellules, qual, imx, smx, pile, vDecal, dOx, dOy } = X, n = X.nCellules, mur = monde.mur, L = X.L;
   const vis = X.vis, sv = ++X.stVis;
   for (let a = 0; a < n; a++) {
     const i0 = cellules[a]; if (qual[i0] !== st || vis[i0] === sv) continue;

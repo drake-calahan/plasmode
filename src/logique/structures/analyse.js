@@ -158,7 +158,7 @@ export function faces(monde, X) {
 // voisinage 8-connexe du prototype tant que toutes les arêtes entre cellules voisines d'un organisme vivent, et cela
 // reste juste si le corps ferme certaines arêtes (diagonales au coin d'un mur). Refait à chaque passe.
 export function corps(monde, X) {
-  const { cellules, cLab, pile, cTaille, cSx, cSy, vDecal, aDecal } = X, n = X.nCellules, D = monde.D, L = X.L;
+  const { cellules, cLab, pile, cTaille, cSx, cSy, vDecal, aDecal } = X, n = X.nCellules, D = monde.D, L = X.L, proprio = monde.proprio, id = X.id;
   for (let a = 0; a < n; a++) cLab[cellules[a]] = -1;
   let nc = 0, best = -1, masse = 0; const m = monde.m;
   for (let a = 0; a < n; a++) masse += m[cellules[a]];
@@ -167,7 +167,8 @@ export function corps(monde, X) {
     const c = nc++; let sp = 0, taille = 0, sx = 0, sy = 0; cLab[i0] = c; pile[sp++] = i0;
     while (sp) {
       const i = pile[--sp]; taille++; sx += i % L; sy += (i / L) | 0;
-      for (let d = 0; d < 8; d++) { if (!(D[4 * i + aDecal[d]] > 0)) continue; const j = i + vDecal[d]; if (cLab[j] === -1 && monde.proprio[j] === X.id) { cLab[j] = c; pile[sp++] = j; } }
+      const e = 4 * i;
+      for (let d = 0; d < 8; d++) { if (!(D[e + aDecal[d]] > 0)) continue; const j = i + vDecal[d]; if (cLab[j] === -1 && proprio[j] === id) { cLab[j] = c; pile[sp++] = j; } }
     }
     cTaille[c] = taille; cSx[c] = sx / taille; cSy[c] = sy / taille; if (best < 0 || taille > cTaille[best]) best = c;
   }

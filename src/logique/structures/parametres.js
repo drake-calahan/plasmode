@@ -76,7 +76,7 @@ export const PARAMETRES = {
   reprise: [0.3, '-', 'une structure tout juste confirmée reprend l\'identité d\'une latente du même type qu\'elle recouvre à cette part (0 : jamais)'],
   classeDelai: [3, 'passes', 'passes consécutives avant un changement de classe'],
   // --- tableau de bord ---
-  maxTerminaux: [64, 'gisements', 'gisements au plus dans les chemins du tableau de bord (les plus petits numéros d\'abord)'],
+  maxTerminaux: [32, 'gisements', 'gisements au plus dans les chemins du tableau de bord (les plus petits numéros d\'abord ; prototype : 64, voir docs/v2/structures.md)'],
   tableauPeriode: [5, 'passes', 'les chemins entre gisements sont recalculés au plus une passe sur tant, et seulement si l\'ossature a changé'],
   tableauDerive: [0.05, '-', 'dérive relative de la résistance totale de l\'ossature qui compte comme un changement'],
   // --- capacités (mesurées, marge de 4 ; un débordement est compté, jamais fatal) ---

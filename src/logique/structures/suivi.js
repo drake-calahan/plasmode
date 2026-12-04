@@ -63,7 +63,7 @@ function apparier(X, org, ty) {
   for (let k = 0; k < np; k++) if (Pi[k * NF + P_TYPE] === ty) lt[nT++] = k;
   for (let c = 0; c < nc; c++) if (cType[c] === ty) nC++;
   if (!nT || !nC) return;
-  const { cCle, cPris, cDeb, cN, cPool, carteSt, carteVal, votes, paires } = X;
+  const { cCle, cPris, cDeb, cN, cPool, carteSt, carteVal, votes, votants, paires } = X;
   if (TYPES[ty].cle) {
     for (let c = 0; c < nc; c++) {
       if (cType[c] !== ty) continue;
@@ -74,15 +74,16 @@ function apparier(X, org, ty) {
   // empreintes des pistes peintes (une piste plus récente recouvre une plus ancienne là où elles se touchent)
   const st = tamponCarte(X), r = TYPES[ty].dilate;
   for (let j = 0; j < nT; j++) { const b = lt[j] * NF, d0 = Pi[b + P_DEB], n = Pi[b + P_N]; for (let a = 0; a < n; a++) peindre(X, Ce[d0 + a], r, st, j + 1); }
-  // votes des candidats ; paires retenues
+  // votes des candidats (seules les pistes touchées sont lues puis remises à zéro, dans l'ordre des pistes) ; paires
   const PMAX = X.P.maxPaires, rec = X.P.recouvrement; let npa = 0;
+  for (let j = 0; j < nT; j++) votes[j] = 0;
   for (let c = 0; c < nc; c++) {
     if (cType[c] !== ty) continue;
-    for (let j = 0; j < nT; j++) votes[j] = 0;
-    const d0 = cDeb[c], n = cN[c];
-    for (let a = 0; a < n; a++) { const q = cPool[d0 + a]; if (carteSt[q] === st) votes[carteVal[q] - 1]++; }
-    for (let j = 0; j < nT; j++) {
-      const v = votes[j]; if (!v) continue;
+    const d0 = cDeb[c], n = cN[c]; let nv = 0;
+    for (let a = 0; a < n; a++) { const q = cPool[d0 + a]; if (carteSt[q] === st) { const j = carteVal[q] - 1; if (votes[j]++ === 0) votants[nv++] = j; } }
+    for (let a = 1; a < nv; a++) { const j = votants[a]; let b = a - 1; while (b >= 0 && votants[b] > j) { votants[b + 1] = votants[b]; b--; } votants[b + 1] = j; }
+    for (let a = 0; a < nv; a++) {
+      const j = votants[a], v = votes[j]; votes[j] = 0;
       const nk = Pi[lt[j] * NF + P_N], mn = n < nk ? n : nk;
       if (v >= rec * mn) {
         if (npa < PMAX) { paires[3 * npa] = v; paires[3 * npa + 1] = c; paires[3 * npa + 2] = lt[j]; npa++; }
