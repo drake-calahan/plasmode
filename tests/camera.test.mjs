@@ -314,6 +314,23 @@ test('caméra : l\'écart de la visée est une distance à l\'écran : en diagon
   assert.equal(arrets, 3000);
 });
 
+test('caméra : animer rend vrai si la vue a bougé (il faut redessiner), et seulement alors', () => {
+  const c = telephone(); cadrer(c, { x0: 10, y0: 10, x1: 40, y1: 40 });
+  const fige = structuredClone(c);
+  viser(c, { cx: c.cx, cy: c.cy, echelle: c.echelle });          // la cible est la vue du moment
+  assert.equal(animer(c, 0.016), false, 'rien n\'a bougé : rien à redessiner');
+  assert.deepEqual(c, fige, 'la visée, déjà au but, est finie sans rien changer');
+  // une visée en cours bouge la vue à chaque image, jusqu'à celle qui la pose sur sa cible
+  viser(c, { cx: 60, echelle: 20 });
+  let avant = { ...c }, images = 0;
+  while (animer(c, 1 / 60)) {
+    assert.ok(c.cx !== avant.cx || c.cy !== avant.cy || c.echelle !== avant.echelle, `image ${images} : vrai sans que la vue bouge`);
+    avant = { ...c }; images++;
+  }
+  assert.deepEqual([c.cx, c.echelle, c.cible], [60, 20, null]);
+  assert.ok(images > 10, `${images} images`);
+});
+
 test('caméra : viser borne sa cible et garde ce qui n\'est pas précisé', () => {
   const c = telephone(); cadrer(c, { x0: 10, y0: 10, x1: 40, y1: 40 });
   viser(c, { cx: -20, cy: 500, echelle: 1000 });

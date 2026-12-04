@@ -135,17 +135,19 @@ function ecart(c, cible) {
 
 /**
  * Rapproche la vue de sa cible pendant `secondes` : l'écart restant est multiplié par e^(−secondes / 0,12), quelle que
- * soit la cadence (l'échelle approche en proportion). Arrêt net sous un demi-pixel. Rend vrai si la vue a bougé.
+ * soit la cadence (l'échelle approche en proportion). Arrêt net quand plus aucun point de l'écran n'est à un demi-pixel
+ * de sa place finale. Rend vrai si la vue a bougé (il faut redessiner) ; la visée dure tant que `cible` n'est pas null.
  */
 export function animer(c, secondes) {
   const cible = c.cible;
   if (!cible || typeof secondes !== 'number' || !(secondes > 0)) return false;
+  const { cx, cy, echelle } = c;
   const k = Math.exp(-secondes / TEMPS_VISEE);   // la part de l'écart qui reste
-  c.cx = cible.cx + (c.cx - cible.cx) * k;
-  c.cy = cible.cy + (c.cy - cible.cy) * k;
-  c.echelle = borner(c.echelle * Math.pow(cible.echelle / c.echelle, 1 - k), c.echelleMin, ECHELLE_MAX);
+  c.cx = cible.cx + (cx - cible.cx) * k;
+  c.cy = cible.cy + (cy - cible.cy) * k;
+  c.echelle = borner(echelle * Math.pow(cible.echelle / echelle, 1 - k), c.echelleMin, ECHELLE_MAX);
   if (ecart(c, cible) < ARRET_VISEE) { c.cx = cible.cx; c.cy = cible.cy; c.echelle = cible.echelle; c.cible = null; }
-  return true;
+  return c.cx !== cx || c.cy !== cy || c.echelle !== echelle;
 }
 
 /**
