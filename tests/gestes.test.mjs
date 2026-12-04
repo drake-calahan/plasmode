@@ -650,6 +650,43 @@ test('gestes : souris — relâcher un autre bouton que celui qui a ouvert le ge
   assert.deepEqual(b.releve(), []); assert.equal(b.g.etat(), 'repos');
 });
 
+test('gestes : un contact de souris ou de stylet qui bouge sans aucun bouton tenu a perdu sa levée — il est annulé, puis le pointeur survole', () => {
+  // la levée s'est perdue (boîte de dialogue, capture perdue) : la vue ne suit pas un curseur dont aucun bouton n'est tenu
+  const cas = [
+    ['vue au bouton gauche', b => { b.souris('bas', 500, 100, 0); b.souris('bouge', 600, 100, 10); }, 'souris', 1, [{ type: 'vue:fin' }]],
+    ['vue au bouton droit', b => { b.souris('bas', 500, 100, 0, 2); b.souris('bouge', 600, 100, 10); }, 'souris', 1, [{ type: 'vue:fin' }]],
+    ['vue au bouton du milieu', b => b.souris('bas', 500, 100, 0, 1), 'souris', 1, [{ type: 'vue:fin' }]],
+    ['intention', b => { b.souris('bas', 100, 100, 0); b.souris('bouge', 200, 100, 10); }, 'souris', 1, [{ type: 'intention:annule' }]],
+    ['appui', b => b.souris('bas', 100, 100, 0), 'souris', 1, []],   // ni toucher ni glisser : on ne sait où le bouton s'est relâché
+    ['intention au stylet', b => { b.stylet('bas', 5, 100, 100, 0); b.stylet('bouge', 5, 200, 100, 10); }, 'stylet', 5, [{ type: 'intention:annule' }]],
+    ['lecture au stylet', b => { b.stylet('bas', 5, 500, 100, 0); b.g.tic(400); }, 'stylet', 5, [{ type: 'lecture:fin' }]],
+  ];
+  for (const [nom, ouvrir, genre, id, fermeture] of cas) {
+    const b = banc();
+    ouvrir(b); b.releve();
+    b.g.pointeur({ phase: 'bouge', id, x: 650, y: 300, t: 500, genre, bouton: -1 });
+    assert.deepEqual(b.releve(), [...fermeture, { type: 'survol', x: 650, y: 300 }], nom); assert.equal(b.g.etat(), 'repos', nom);
+    // la levée tardive ne fait plus rien ; le pointeur survole et se repose
+    b.g.pointeur({ phase: 'haut', id, x: 650, y: 300, t: 600, genre, bouton: 0 }); b.g.tic(850);
+    assert.deepEqual(b.releve(), [{ type: 'survol:repos', x: 650, y: 300 }], nom);
+  }
+  // pendant un pincement de deux stylets : la vue se termine, l'autre stylet attend d'être levé, personne ne survole
+  const c = banc();
+  c.stylet('bas', 5, 100, 100, 0); c.stylet('bas', 6, 300, 100, 5); c.releve();
+  c.stylet('bouge', 5, 120, 100, 10, -1);
+  assert.deepEqual(c.releve(), [{ type: 'vue:fin' }]); assert.equal(c.g.etat(), 'attente');
+  c.stylet('haut', 6, 300, 100, 20); assert.equal(c.g.etat(), 'repos');
+  // un doigt n'existe qu'au contact : son bouton n'est pas lu ; et un bouton qui n'est pas dit n'est pas « aucun bouton »
+  const d = banc();
+  d.doigt('bas', 2, 500, 100, 0); d.doigt('bouge', 2, 600, 100, 10, -1);
+  d.g.pointeur({ phase: 'bas', id: 1, x: 500, y: 100, t: 20, genre: 'souris', bouton: 0 });
+  assert.deepEqual(types(d.releve()), ['vue:debut', 'vue:bouge']); assert.equal(d.g.etat(), 'vue');
+  d.doigt('haut', 2, 600, 100, 30); d.releve();
+  d.g.pointeur({ phase: 'bas', id: 1, x: 500, y: 100, t: 40, genre: 'souris', bouton: 0 });
+  d.g.pointeur({ phase: 'bouge', id: 1, x: 600, y: 100, t: 50, genre: 'souris' });
+  assert.deepEqual(types(d.releve()), ['vue:debut', 'vue:bouge']); assert.equal(d.g.etat(), 'vue');
+});
+
 test('gestes : survol — la souris sans bouton survole, se repose après 350 ms d\'immobilité, puis s\'en va', () => {
   const b = banc();
   b.souris('bouge', 100, 100, 1000);

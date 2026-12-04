@@ -24,7 +24,9 @@
 //   pointeur({ phase: 'bas' | 'bouge' | 'haut' | 'annule', id, x, y, t, genre: 'doigt' | 'souris' | 'stylet', bouton })
 //     bouton : celui qui s'enfonce pour 'bas' (0 gauche, 1 milieu, 2 droit), celui qui est tenu pour 'bouge' (−1 : aucun).
 //     Un contact s'ouvre par 'bas' et se ferme par 'haut' ou 'annule', quel que soit le bouton relâché. Sans contact,
-//     'annule' dit que le pointeur qui survolait est parti.
+//     'annule' dit que le pointeur qui survolait est parti. La souris et le stylet bougent aussi sans contact : pour eux, un
+//     'bouge' sans aucun bouton tenu (−1) dit que la levée s'est perdue (boîte de dialogue, capture perdue) ; le contact est
+//     annulé, comme par 'annule', et le pointeur survole.
 //   molette({ x, y, dy, mode: 'pixel' | 'ligne' | 'page', t, ctrl })   zoome autour de (x, y), ou de centre() sans position
 //                                                                       finie ; t et ctrl ne comptent pas
 //   touche({ phase: 'bas' | 'haut', code, t, repete })                 rend true si la table connaît ce code
@@ -60,6 +62,8 @@ const fini = Number.isFinite;
 const objet = e => typeof e === 'object' && e !== null;
 // Les genres qui pincent : deux doigts, ou deux stylets ; jamais la souris, qui n'a qu'un contact, ni un genre inconnu.
 const tactile = genre => genre === 'doigt' || genre === 'stylet';
+// Les genres qui bougent aussi sans contact, et seuls à survoler : la souris et le stylet (un doigt n'existe qu'au contact).
+const survolant = genre => genre === 'souris' || genre === 'stylet';
 
 /**
  * Crée la machine à gestes. Options : `surCorps(x, y, rayon)` dit si le point de l'écran touche le corps du joueur (par
@@ -203,7 +207,7 @@ export function creerGestes(options) {
   function survoler({ phase, id, x, y, t, genre, bouton }) {
     if (phase === 'annule' || (phase === 'bouge' && bouton >= 0)) {   // il est parti, ou il tient un bouton
       if (survol && survol.id === id) finirSurvol();
-    } else if (phase === 'bouge' && etat === 'repos' && (genre === 'souris' || genre === 'stylet') && fini(x) && fini(y)
+    } else if (phase === 'bouge' && etat === 'repos' && survolant(genre) && fini(x) && fini(y)
       && !(survol && survol.id === id && survol.x === x && survol.y === y)) {
       survol = { id, x, y, t, repos: false };
       emettre({ type: 'survol', x, y });
@@ -215,6 +219,7 @@ export function creerGestes(options) {
     const { phase, id } = entree, contact = contacts.get(id);
     if (phase === 'bas') poser(entree);
     else if (!contact) survoler(entree);
+    else if (phase === 'bouge' && entree.bouton === -1 && survolant(contact.genre)) { lever(id, true); survoler(entree); }   // sa levée s'est perdue
     else if (phase === 'bouge') bouger(contact, entree);
     else if (phase === 'haut') { bouger(contact, entree); lever(id, false); }   // la levée porte le dernier pas
     else if (phase === 'annule') lever(id, true);

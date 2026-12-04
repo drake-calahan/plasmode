@@ -180,6 +180,19 @@ test('ecoute : la fonction rendue retire tous les écouteurs et annule le geste 
   s.retirer(); assert.deepEqual(s.releve(), [['annuler', undefined]], 'retirer deux fois ne casse rien');
 });
 
+test('ecoute : une levée perdue — le mouvement suivant, sans bouton, ferme le geste, puis le pointeur survole', () => {
+  const emis = [], gestes = creerGestes({ emettre: g => emis.push(g) }), s = scene(gestes), releve = () => emis.splice(0);
+  s.element.envoyer('pointerdown', souris(700, 300, 0, 0, 1)); s.element.envoyer('pointermove', souris(800, 300, 10, -1, 1));
+  // le bouton s'est relâché sans que pointerup arrive (boîte de dialogue, capture perdue) : buttons vaut 0 au mouvement suivant
+  s.element.envoyer('pointermove', souris(820, 300, 20, -1, 0));
+  assert.deepEqual(releve(), [{ type: 'vue:debut' }, { type: 'vue:bouge', dx: 100, dy: 0 }, { type: 'vue:fin' }, { type: 'survol', x: 720, y: 260 }]);
+  assert.equal(gestes.etat(), 'repos');
+  // de même pour un stylet relevé sans pointerup : il survole
+  s.element.envoyer('pointerdown', pointeur('pen', 4, 700, 300, 30, 0, 1)); s.element.envoyer('pointermove', pointeur('pen', 4, 800, 300, 40, -1, 1));
+  s.element.envoyer('pointermove', pointeur('pen', 4, 810, 300, 50, -1, 0));
+  assert.deepEqual(releve().map(g => g.type), ['survol:fin', 'vue:debut', 'vue:bouge', 'vue:fin', 'survol']); assert.equal(gestes.etat(), 'repos');
+});
+
 test('ecoute : de la page aux gestes, avec la vraie machine', () => {
   const emis = [], gestes = creerGestes({ surCorps: x => x < 400, emettre: g => emis.push(g) }), s = scene(gestes), releve = () => emis.splice(0);
   // un doigt touche le point (150, 240) de la page, soit (50, 200) de l'élément ; la page annonce ensuite son départ
