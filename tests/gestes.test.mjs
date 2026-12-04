@@ -1140,6 +1140,67 @@ test('gestes : etat() nomme l\'état courant', () => {
   assert.deepEqual(vu, ['repos', 'appui', 'intention', 'repos', 'appui', 'vue', 'pincement', 'attente', 'repos', 'appui', 'lecture', 'repos']);
 });
 
+// ---------------------------------------------------------------- la vitesse ne compte pas
+
+test('gestes : décision 1 — aucun geste ne dépend de la vitesse : ni balayage rapide, ni double appui, ni inertie', () => {
+  // le même tracé, joué à 1, 16 ou 100 ms entre deux points, donne exactement les mêmes gestes : une fois le jeu franchi, le
+  // temps ne compte plus ; un tic suit chaque point, comme dans la boucle, et deux secondes de tics suivent la levée
+  const chemin = [[12, 3], [40, 10], [90, 30], [150, 60], [151, 60], [260, 140], [300, 150]];
+  const tracer = (genre, x0, y0, bouton, pas) => {
+    const b = banc(), id = genre === 'souris' ? 1 : 2;
+    let t = 1000;
+    b.g.pointeur({ phase: 'bas', id, x: x0, y: y0, t, genre, bouton }); b.g.tic(t);
+    for (const [dx, dy] of chemin) { t += pas; b.g.pointeur({ phase: 'bouge', id, x: x0 + dx, y: y0 + dy, t, genre, bouton }); b.g.tic(t); }
+    t += pas; b.g.pointeur({ phase: 'haut', id, x: x0 + 300, y: y0 + 150, t, genre, bouton });
+    for (const fin = t + 2000; t <= fin; t += 16) b.g.tic(t);
+    return b.releve();
+  };
+  for (const [nom, genre, x0, y0, bouton, geste] of [['intention au doigt', 'doigt', 100, 100, 0, 'intention'], ['vue au doigt', 'doigt', 500, 100, 0, 'vue'],
+    ['intention à la souris', 'souris', 100, 100, 0, 'intention'], ['vue au bouton droit', 'souris', 100, 100, 2, 'vue'], ['vue au stylet', 'stylet', 500, 100, 0, 'vue']]) {
+    const lent = tracer(genre, x0, y0, bouton, 100);
+    assert.deepEqual(tracer(genre, x0, y0, bouton, 16), lent, `${nom}, 16 ms`); assert.deepEqual(tracer(genre, x0, y0, bouton, 1), lent, `${nom}, 1 ms`);
+    assert.equal(lent[0].type, `${geste}:debut`, nom);
+    assert.equal(lent.at(-1).type, geste === 'intention' ? 'intention:fin' : 'vue:fin', `${nom} : rien après la levée`);
+    if (geste === 'vue') {   // pas d'inertie : la vue a glissé du chemin du doigt, exactement
+      assert.deepEqual(lent.filter(g => g.type === 'vue:bouge').reduce(([sx, sy], g) => [sx + g.dx, sy + g.dy], [0, 0]), [300, 150], nom);
+    }
+  }
+  // deux appuis brefs rapprochés au même point : deux toucher, rien d'autre, comme deux appuis espacés de deux secondes
+  const taper = (genre, ecart) => {
+    const b = banc(), id = genre === 'souris' ? 1 : 2;
+    let t = 0;
+    for (let n = 0; n < 2; n++) {
+      b.g.pointeur({ phase: 'bas', id, x: 500, y: 300, t, genre, bouton: 0 }); b.g.tic(t + 20);
+      b.g.pointeur({ phase: 'haut', id, x: 500, y: 300, t: t + 40, genre, bouton: 0 }); t += 40 + ecart; b.g.tic(t);
+    }
+    for (const fin = t + 1000; t <= fin; t += 16) b.g.tic(t);
+    return b.releve();
+  };
+  for (const genre of ['doigt', 'souris', 'stylet']) {
+    assert.deepEqual(taper(genre, 30), Array(2).fill({ type: 'toucher', x: 500, y: 300, surCorps: false }), genre);
+    assert.deepEqual(taper(genre, 2000), taper(genre, 30), genre);
+  }
+  // un pincement, vif ou lent, donne les mêmes gestes
+  const pincer = pas => {
+    const b = banc();
+    let t = 0;
+    b.doigt('bas', 1, 300, 300, t); b.g.tic(t); b.doigt('bas', 2, 400, 300, t += pas); b.g.tic(t);
+    for (const x of [450, 520, 600]) { b.doigt('bouge', 2, x, 300 + x / 10, t += pas); b.g.tic(t); }
+    b.doigt('haut', 2, 600, 360, t += pas); b.doigt('haut', 1, 300, 300, t += pas);
+    for (const fin = t + 1000; t <= fin; t += 16) b.g.tic(t);
+    return b.releve();
+  };
+  assert.deepEqual(pincer(1), pincer(100));
+  // la molette n'accélère pas : cinq crans serrés valent cinq crans espacés
+  const rouler = ecart => { const b = banc(); for (let k = 0; k < 5; k++) b.g.molette({ x: 300, y: 200, dy: -100, mode: 'pixel', t: k * ecart, ctrl: false }); return b.releve(); };
+  assert.deepEqual(rouler(1), rouler(1000)); assert.equal(new Set(rouler(1).map(g => g.facteur)).size, 1);
+  // une touche de déplacement tenue cinq secondes ne va pas plus vite qu'au premier instant
+  const c = banc();
+  c.g.touche({ phase: 'bas', code: 'ArrowRight', t: 0, repete: false }); const d0 = c.g.deplacement();
+  for (let t = 30; t < 5000; t += 30) { c.g.touche({ phase: 'bas', code: 'ArrowRight', t, repete: true }); c.g.tic(t); }
+  assert.deepEqual(c.g.deplacement(), d0);
+});
+
 // ---------------------------------------------------------------- essai aléatoire
 
 // Une suite d'entrées tirée au hasard : quatre doigts, une souris (id 1) et un stylet (id 5) qui se posent, bougent, se lèvent
