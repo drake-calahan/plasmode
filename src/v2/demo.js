@@ -419,6 +419,18 @@ window.__v2 = {
     const tronc = mesure(ar.slice(0, 24)), capillaire = mesure(cap);
     return { phase: +peau.phase.toFixed(3), tronc, capillaire, rapportLargeur: +(tronc.largeur / Math.max(0.01, capillaire.largeur)).toFixed(2), rapportVu: +(tronc.vu / Math.max(0.001, capillaire.vu)).toFixed(2) };
   },
+  // le chapelet : sur l'axe des 24 plus grosses veines montrées, la piste (cordons + voile, moyenne sur 3 × 3 texels) aux sommets
+  // rapportée à celle du milieu des arêtes (1 : un tronc uniforme ; au-dessus, des perles à chaque cellule)
+  perles() {
+    const W = M.W, DXk = [1, 0, 1, -1], DYk = [0, 1, 1, 1], L = lirePiste(), ar = aretesTriees().slice(0, 24);
+    const lit3 = (X, Y) => { let v = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) v += L.lit(X + dx / L.f, Y + dy / L.f); return v / 9; };
+    let s = 0, m = 0;
+    for (const [, i, k] of ar) {
+      const ax = (i % W + 0.5) * CELL, ay = (Math.floor(i / W) + 0.5) * CELL, A = reel(ax, ay), B = reel(ax + DXk[k] * CELL, ay + DYk[k] * CELL);
+      s += (lit3(A[0], A[1]) + lit3(B[0], B[1])) / 2; m += lit3((A[0] + B[0]) / 2, (A[1] + B[1]) / 2);
+    }
+    return +(s / Math.max(1e-9, m)).toFixed(3);
+  },
   // la matière là où est le corps, et seulement là. tissuSansMatiere : part des cellules de tissu (biomasse affichée > 0,3) dont le
   // centre affiché porte moins du dixième de la piste voulue (1,1 × rhoVoile × biomasse) ; horsCorps : part de la piste totale posée
   // à plus d'une cellule de toute cellule vivante (la forme déplace de moins d'une demi-cellule), et le plus fort texel dehors
