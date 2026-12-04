@@ -37,6 +37,7 @@ export const REGLAGES_PEAU = {
   // ---- le pouls ----
   periode: 360,       // pas de peau par battement (6 s)
   biais: 0.45,        // dissymétrie du va-et-vient des grains de lumière : 0 = aller-retour égal, 1 = toujours vers l'aval
+  biaisFlux: 0.25,    // la même pour le gros de la matière : elle va et vient, mais avance vers l'aval
   tirets: 0.9,        // vitesse des tirets du trait de secours, en arêtes par seconde au plus fort du battement
   // ---- la matière ----
   capacite: 220000,   // unités de matière que la totalité des agents sait représenter (fixe le nombre d'agents par unité de matière)
@@ -46,6 +47,8 @@ export const REGLAGES_PEAU = {
   rhoVoile: 0.2,      // matière par unité de surface sur le tissu (biomasse 1)
   tubeK: 1.0, tubeM: 0.5,    // demi-largeur du tube que suivent les agents : tubeK × demi-largeur du trait + tubeM (unités de monde)
   portee: 2.4,        // un agent de transport s'accroche à une veine jusqu'à cette distance, en demi-largeurs de tube
+  remplirPoids: 1.5,  // aux carrefours : poids du remplissage de chaque veine (sa piste rapportée à la densité voulue)
+  remplirHasard: 0.35,     // et poids du tirage au sort qui départage
   vieTransport: 7, vieVoile: 9,    // durée de vie moyenne d'un agent (s) : la matière se renouvelle et suit le corps
   remplir: 0.6,       // temps (s) pour combler un manque d'agents (un front qui pousse, un départ)
   plein: 0.85,        // au-delà de cette part des places occupées, la densité baisse et chaque agent dépose davantage
@@ -93,6 +96,8 @@ export class Peau {
       pouls: new Float32Array(4),             // battement symétrique, battement des grains, phase des tirets, systole (0..1)
       traitA: new Float32Array(8), traitB: new Float32Array(8), traitC: new Float32Array(8),
       cours: new Float32Array(4), mort: new Float32Array(4), hors: 0.8,
+      remplir: new Float32Array(4),           // aux carrefours : piste voulue sur l'axe d'un tronc franc, poids du remplissage, du hasard
+      secours: 0.4,                           // éclat conseillé du trait de secours : d'autant plus fort que les agents sont rares
       dep: new Float32Array(4), decay: new Float32Array(4), diff: this.R.diff,
       fxDecay: new Float32Array(4), fxDiff: this.R.fxDiff, fxK: 1,
       grain: new Float32Array(4),             // part des porteurs, taille du point (texels), éclat, -
@@ -117,6 +122,9 @@ export class Peau {
       P.traitC[b] = t.agitation; P.traitC[b + 1] = t.saturation; P.traitC[b + 2] = s === 0 ? R.accroche : 0; P.traitC[b + 3] = t.attrait;
     }
     P.cours[0] = R.lent; P.cours[1] = R.cours; P.cours[2] = R.coursGrain; P.cours[3] = R.virageVeine;
+    P.remplir[0] = 1.1 * R.rhoVeine; P.remplir[1] = R.remplirPoids; P.remplir[2] = R.remplirHasard;
+    // le trait de secours : 0,62 avec 131 072 agents (téléphone, cran bas), 0,26 avec 2 097 152 (ordinateur)
+    { const k = 0.62 - 0.09 * Math.log2(Math.max(1, this.agents) / 131072); P.secours = k > 0.62 ? 0.62 : k < 0.22 ? 0.22 : k; }
     P.mort[0] = R.mortDehors; P.mort[1] = R.mortEgare; P.mort[2] = R.seuilCorps; P.mort[3] = R.balance; P.hors = R.hors;
     P.decay[0] = R.decay[0]; P.decay[1] = R.decay[1]; P.decay[2] = 0.9; P.decay[3] = 0.9; P.diff = R.diff;
     P.fxDecay.set(R.fxDecay); P.fxDiff = R.fxDiff;
@@ -156,7 +164,8 @@ export class Peau {
         if (A === 0) { ta[e + k] = 0.5; continue; }
         let qn = Math.sqrt(q / R.Qref); if (qn > 1) qn = 1;
         ta[e + k] = A + 0.5 + 0.49 * sg * qn;
-        if (A > sommet[i]) sommet[i] = A; if (A > sommet[j]) sommet[j] = A;
+        if (A > sommet[i]) sommet[i] = A;
+        if (A > sommet[j]) sommet[j] = A;
         const a = (A - 1) / 254;
         veines++; surfV += LEN[k] * c * 2 * (w0 + w1 * a) * (R.rhoFine + (1 - R.rhoFine) * a);
       }
@@ -236,7 +245,7 @@ export class Peau {
     this.sous++;
     this.phase = n / R.periode;
     const s = Math.sin(2 * Math.PI * this.phase);
-    P.pouls[0] = s;
+    P.pouls[0] = (R.biaisFlux + s) / (1 + R.biaisFlux);
     P.pouls[1] = (R.biais + s) / (1 + R.biais);
     this.tiret += P.pouls[1] * R.tirets / 60; this.tiret -= Math.floor(this.tiret);
     P.pouls[2] = this.tiret;

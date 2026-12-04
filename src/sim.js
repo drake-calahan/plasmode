@@ -683,6 +683,7 @@ uniform vec4 uNaitre;            // probabilité de naissance (transport, voile)
 uniform vec4 uVeine;             // tube : demi-largeur de base, pente (× force), densité relative de la veine la plus fine, portée
 uniform vec4 uPouls;             // battement symétrique, battement des grains, phase des tirets, systole
 uniform vec4 uCours;             // vitesse plancher, du gros des agents, des grains ; virage maximal sur une veine
+uniform vec4 uRemplir;           // aux carrefours : piste voulue sur l'axe d'un tronc franc, poids du remplissage, poids du hasard
 uniform vec4 uMort;              // faim hors du corps, faim d'un agent de transport égaré, seuil de biomasse, balancement du voile
 uniform vec4 uTraitA[2];         // vitesse, distance du capteur, angle du capteur, virage
 uniform vec4 uTraitB[2];         // faim, régénération, durée de vie, répulsion de l'autre classe
@@ -706,9 +707,11 @@ void seedRnd(){
 // ---- les veines : les six arêtes du carré dont les coins sont quatre centres de cellules voisins ----
 vec2 vT; float vLat;             // de la veine retenue : tangente (dans le sens de l'arête), écart signé à l'axe (unités)
 float gW, gT;                    // de l'agent : son tempérament, la moitié de battement en cours (pour son tirage aux carrefours)
+vec2 gO;                         // origine du repère de veine() : le centre du sommet le plus proche (unités de monde)
 // f : position dans le carré (en cellules) ; a → b : l'arête ; code : force (partie entière) et débit signé (partie décimale)
 // pl : battement vu par l'agent (0 : simple question de géométrie, pour une naissance) ; cap : sa direction
-void arete(vec2 f, vec2 a, vec2 b, float code, vec2 cap, float pl, inout vec4 best, inout float bs){
+// passe 0 : seulement les veines où l'agent est engagé ; passe 1 : seulement les départs possibles (un carrefour)
+void arete(vec2 f, vec2 a, vec2 b, float code, vec2 cap, float pl, int passe, inout vec4 best, inout float bs){
   float A = floor(code);
   if(A < 0.5) return;
   float st = (A - 1.0)/254.0, q = (code - A - 0.5)/0.49;
@@ -723,14 +726,20 @@ void arete(vec2 f, vec2 a, vec2 b, float code, vec2 cap, float pl, inout vec4 be
     float sg = q*pl >= 0.0 ? 1.0 : -1.0, av = sg > 0.0 ? hh : 1.0 - hh;
     if(av >= 0.9) return;                              // presque au bout : cette arête ne mène plus nulle part
     float droit = dot(cap, t*sg);
-    if(av >= 0.12 && d <= w) score += 3.0*(1.0 - droit);    // engagé dans une veine : on y reste, on ne saute pas sur celle qu'on croise
+    bool engage = av >= 0.12 && d <= w;
+    if(engage != (passe == 0)) return;
+    if(engage) score += 3.0*(1.0 - droit);             // engagé dans une veine : on y reste, on ne saute pas sur celle qu'on croise
     else {
-      // à un carrefour (on n'est encore engagé dans aucune veine) : tirage au sort pondéré par ce que chaque veine charrie
-      // (densité voulue × largeur × vitesse), le même tout le temps du passage. Sans lui, tout le monde prendrait la plus
-      // grosse et les capillaires se videraient ; pondéré par la seule capacité, les troncs se videraient dans les capillaires.
-      float W = (uVeine.z + (1.0 - uVeine.z)*st)*w*(uCours.x + uCours.y*abs(q))/((uVeine.x + uVeine.y)*(uCours.x + uCours.y));
+      score += 2.0 - 0.35*droit;
+      if(score >= bs) return;                          // ne peut plus l'emporter : inutile de regarder la piste
+      // à un carrefour : on prend de préférence la veine la moins remplie au regard de ce qu'elle doit porter (la piste des
+      // cordons, lue un peu plus loin sur l'arête, rapportée à la densité voulue pour sa force). La boucle se ferme sur la
+      // piste : chaque veine se remplit à sa mesure, quels que soient les vitesses, les naissances et le pouls. Le tirage
+      // au sort qui départage reste le même tout le temps du passage.
+      vec2 loin = gO + (a + ba*(sg > 0.0 ? 0.65 : 0.35))*uCell;
+      float plein = textureLod(uTrail, loin/uSim, 0.0).r/(uRemplir.x*(uVeine.z + (1.0 - uVeine.z)*st));
       float u = fract(gW*(53.1 + 17.3*(t.x*3.0 + t.y)*sg) + gT);
-      score += 2.0 - 0.35*droit + 0.5*min(8.0, -log(max(u, 1e-4))/W);
+      score += uRemplir.y*min(plein, 3.0) - uRemplir.z*log(max(u, 1e-4));
     }
   }
   if(score < bs){ bs = score; best = vec4(d, w, q, st); vT = t; vLat = dot(pa, vec2(-t.y, t.x))*uCell; }
@@ -745,12 +754,12 @@ vec4 veineIci(vec2 p){
   vec4 e10 = texelFetch(uAretes, clamp(ic + ivec2(1, 0), ivec2(0), mx), 0);
   vec4 e01 = texelFetch(uAretes, clamp(ic + ivec2(0, 1), ivec2(0), mx), 0);
   vec4 best = vec4(-1.0); float bs = 1e9;
-  arete(f, vec2(0.0, 0.0), vec2(1.0, 0.0), e00.r, vec2(0.0), 0.0, best, bs);
-  arete(f, vec2(0.0, 0.0), vec2(0.0, 1.0), e00.g, vec2(0.0), 0.0, best, bs);
-  arete(f, vec2(0.0, 0.0), vec2(1.0, 1.0), e00.b, vec2(0.0), 0.0, best, bs);
-  arete(f, vec2(1.0, 0.0), vec2(1.0, 1.0), e10.g, vec2(0.0), 0.0, best, bs);
-  arete(f, vec2(1.0, 0.0), vec2(0.0, 1.0), e10.a, vec2(0.0), 0.0, best, bs);
-  arete(f, vec2(0.0, 1.0), vec2(1.0, 1.0), e01.r, vec2(0.0), 0.0, best, bs);
+  arete(f, vec2(0.0, 0.0), vec2(1.0, 0.0), e00.r, vec2(0.0), 0.0, 0, best, bs);
+  arete(f, vec2(0.0, 0.0), vec2(0.0, 1.0), e00.g, vec2(0.0), 0.0, 0, best, bs);
+  arete(f, vec2(0.0, 0.0), vec2(1.0, 1.0), e00.b, vec2(0.0), 0.0, 0, best, bs);
+  arete(f, vec2(1.0, 0.0), vec2(1.0, 1.0), e10.g, vec2(0.0), 0.0, 0, best, bs);
+  arete(f, vec2(1.0, 0.0), vec2(0.0, 1.0), e10.a, vec2(0.0), 0.0, 0, best, bs);
+  arete(f, vec2(0.0, 1.0), vec2(1.0, 1.0), e01.r, vec2(0.0), 0.0, 0, best, bs);
   return best;
 }
 // Un agent en route doit aussi voir la suite : les huit arêtes qui partent du centre de cellule le plus proche (le sommet
@@ -767,20 +776,24 @@ vec4 veine(vec2 p, vec2 cap, float pl){
   vec4 e1 = texelFetch(uAretes, clamp(iv + ivec2(int(sx), int(ay)), ivec2(0), mx), 0);
   vec4 e2 = texelFetch(uAretes, clamp(iv + ivec2(int(ax), int(sy)), ivec2(0), mx), 0);
   vec4 best = vec4(-1.0); float bs = 1e9;
-  // les huit arêtes du sommet
-  arete(f, vec2(0.0, 0.0), vec2(1.0, 0.0), t0.r, cap, pl, best, bs);
-  arete(f, vec2(0.0, 0.0), vec2(0.0, 1.0), t0.g, cap, pl, best, bs);
-  arete(f, vec2(0.0, 0.0), vec2(1.0, 1.0), t0.b, cap, pl, best, bs);
-  arete(f, vec2(0.0, 0.0), vec2(-1.0, 1.0), t0.a, cap, pl, best, bs);
-  arete(f, vec2(-1.0, 0.0), vec2(0.0, 0.0), tW.r, cap, pl, best, bs);
-  arete(f, vec2(0.0, -1.0), vec2(0.0, 0.0), tN.g, cap, pl, best, bs);
-  arete(f, vec2(-1.0, -1.0), vec2(0.0, 0.0), tNW.b, cap, pl, best, bs);
-  arete(f, vec2(1.0, -1.0), vec2(0.0, 0.0), tNE.a, cap, pl, best, bs);
-  // les trois arêtes du carré qui ne touchent pas le sommet : les deux côtés d'en face, l'autre diagonale
-  arete(f, vec2(sx, ay), vec2(sx, ay + 1.0), e1.g, cap, pl, best, bs);
-  arete(f, vec2(ax, sy), vec2(ax + 1.0, sy), e2.r, cap, pl, best, bs);
-  if(sx*sy > 0.0){ vec2 P = vec2(max(0.0, sx), ay); arete(f, P, P + vec2(-1.0, 1.0), (sx > 0.0 ? e1 : tN).a, cap, pl, best, bs); }
-  else { vec2 P = vec2(ax, ay); arete(f, P, P + vec2(1.0, 1.0), (sx > 0.0 ? tN : tW).b, cap, pl, best, bs); }
+  gO = (v + 0.5)*uCell;
+  // deux passes : d'abord la veine où l'on est engagé, puis les départs possibles (qui ne lisent la piste que s'ils peuvent l'emporter)
+  for(int passe = 0; passe < 2; passe++){
+    // les huit arêtes du sommet
+    arete(f, vec2(0.0, 0.0), vec2(1.0, 0.0), t0.r, cap, pl, passe, best, bs);
+    arete(f, vec2(0.0, 0.0), vec2(0.0, 1.0), t0.g, cap, pl, passe, best, bs);
+    arete(f, vec2(0.0, 0.0), vec2(1.0, 1.0), t0.b, cap, pl, passe, best, bs);
+    arete(f, vec2(0.0, 0.0), vec2(-1.0, 1.0), t0.a, cap, pl, passe, best, bs);
+    arete(f, vec2(-1.0, 0.0), vec2(0.0, 0.0), tW.r, cap, pl, passe, best, bs);
+    arete(f, vec2(0.0, -1.0), vec2(0.0, 0.0), tN.g, cap, pl, passe, best, bs);
+    arete(f, vec2(-1.0, -1.0), vec2(0.0, 0.0), tNW.b, cap, pl, passe, best, bs);
+    arete(f, vec2(1.0, -1.0), vec2(0.0, 0.0), tNE.a, cap, pl, passe, best, bs);
+    // les trois arêtes du carré qui ne touchent pas le sommet : les deux côtés d'en face, l'autre diagonale
+    arete(f, vec2(sx, ay), vec2(sx, ay + 1.0), e1.g, cap, pl, passe, best, bs);
+    arete(f, vec2(ax, sy), vec2(ax + 1.0, sy), e2.r, cap, pl, passe, best, bs);
+    if(sx*sy > 0.0){ vec2 P = vec2(max(0.0, sx), ay); arete(f, P, P + vec2(-1.0, 1.0), (sx > 0.0 ? e1 : tN).a, cap, pl, passe, best, bs); }
+    else { vec2 P = vec2(ax, ay); arete(f, P, P + vec2(1.0, 1.0), (sx > 0.0 ? tN : tW).b, cap, pl, passe, best, bs); }
+  }
   return best;
 }
 
@@ -1040,6 +1053,7 @@ export class SimPeau {
     gl.uniform4fv(pr.u.uVeine, P.veine);
     gl.uniform4fv(pr.u.uPouls, P.pouls);
     gl.uniform4fv(pr.u.uCours, P.cours);
+    gl.uniform4fv(pr.u.uRemplir, P.remplir);
     gl.uniform4fv(pr.u.uMort, P.mort);
     gl.uniform4fv(pr.u.uTraitA, P.traitA);
     gl.uniform4fv(pr.u.uTraitB, P.traitB);

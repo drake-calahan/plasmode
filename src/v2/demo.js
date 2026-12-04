@@ -40,7 +40,7 @@ ren.hot.set([1.00, 0.95, 0.62, 1.00, 0.86, 0.50]);
 // la boîte ronde, en unités de monde ; la caméra la cadre
 const DISQUE = new Float32Array([(NEUF_GRAINS.centre[0] + 0.5) * CELL, (NEUF_GRAINS.centre[1] + 0.5) * CELL, (NEUF_GRAINS.rayon + 0.5) * CELL, 1]);
 const vue = { x: DISQUE[0], y: DISQUE[1], zoom: 1 };
-const E = { pouls: peau.P.pouls, trait: peau.P.trait, disque: DISQUE, cible: new Float32Array(4), voir: new Float32Array([0.55, 1, 1, 1]) };
+const E = { pouls: peau.P.pouls, trait: peau.P.trait, disque: DISQUE, cible: new Float32Array(4), voir: new Float32Array([peau.P.secours, 1, 1, 1]) };
 
 function cadrer() {
   const base = Math.min(canvas.width, canvas.height) / (2 * DISQUE[2] + 36);
@@ -148,7 +148,7 @@ canvas.addEventListener('wheel', ev => {
 const ACTIONS = {
   auto() { sc.scripte = !sc.scripte; if (sc.scripte) sc.relacher(); },
   couper() { couperMode = !couperMode; },
-  veines() { E.voir[0] = E.voir[0] > 0 ? 0 : 0.55; },
+  veines() { E.voir[0] = E.voir[0] > 0 ? 0 : peau.P.secours; },
   matiere() { E.voir[1] = E.voir[1] > 0 ? 0 : 1; },
   pause() { pause = !pause; },
 };
@@ -264,8 +264,11 @@ window.__v2 = {
     let bd = 0, bi = 0, bk = 0, jeune = M.list[0], grain = 0, gn = -1;
     for (let a = 0; a < M.n; a++) { const i = M.list[a]; for (let k = 0; k < 4; k++) if (M.D[4 * i + k] > bd) { bd = M.D[4 * i + k]; bi = i; bk = k; } if (peau.ne[i] > peau.ne[jeune]) jeune = i; }
     for (let g = 0; g < sc.grains.length; g++) { const n = cellules(i => { const dx = i % W - sc.grains[g][0], dy = Math.floor(i / W) - sc.grains[g][1]; return dx * dx + dy * dy <= 36 && peau.corps[4 * i + 1] > 0; }).length; if (n > gn) { gn = n; grain = g; } }
+    // le cordon : la cellule de tissu la plus éloignée de tout grain (le milieu d'un cordon entre deux grains, ou un bout)
+    let cordon = M.list[0], cd = -1;
+    for (let a = 0; a < M.n; a++) { const i = M.list[a]; if (peau.mAff[i] < 0.5) continue; let dm = 1e9; for (const [gx, gy] of sc.grains) { const dx = i % W - gx, dy = Math.floor(i / W) - gy; dm = Math.min(dm, dx * dx + dy * dy); } if (dm > cd) { cd = dm; cordon = i; } }
     const p = c(bi), p2 = c(bi + DXk[bk] + W * DYk[bk]);
-    return { tronc: [(p[0] + p2[0]) / 2, (p[1] + p2[1]) / 2, +bd.toFixed(1)], front: c(jeune), grain: [(sc.grains[grain][0] + 0.5) * CELL, (sc.grains[grain][1] + 0.5) * CELL, grain] };
+    return { tronc: [(p[0] + p2[0]) / 2, (p[1] + p2[1]) / 2, +bd.toFixed(1)], front: c(jeune), grain: [(sc.grains[grain][0] + 0.5) * CELL, (sc.grains[grain][1] + 0.5) * CELL, grain], cordon: c(cordon) };
   },
   // la matière se concentre-t-elle sur les grosses veines ? piste moyenne (cordons, voile) sur l'axe des 24 plus grosses veines,
   // des 24 plus fines, au centre de cellules sans veine (tissu), et hors du corps (à 3 cellules au moins de toute cellule vivante)

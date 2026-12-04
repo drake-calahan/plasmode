@@ -425,7 +425,7 @@ void trait(vec2 f, vec2 a, vec2 b, float code){
   float al = smoothstep(hw + uTrait.w, hw - uTrait.w, length(pa - ba*hh)*uCell);
   if(al <= 0.0) return;
   float tiret = 0.5 + 0.5*cos(6.2831853*((q >= 0.0 ? hh : 1.0 - hh) - uPouls.z));   // un tiret par arête, qui court vers l'aval
-  gLigne = max(gLigne, al*(0.30 + 0.70*st)*(0.75 + 0.9*abs(q)*tiret*tiret));
+  gLigne = max(gLigne, al*(0.30 + 0.70*st)*(0.85 + 0.45*abs(q)*tiret*tiret));
   gChaud = max(gChaud, al*st);
 }
 // le sommet d'une cellule : un disque du diamètre de sa plus grosse veine (raccorde les traits entre eux)
