@@ -2,11 +2,14 @@
 // (tools/banc/peau-6-profils.mjs : boucle serrée, puis lecture d'un texel pour attendre la fin de la carte graphique).
 //   ordinateur : powershell -ExecutionPolicy Bypass -File tools\banc.ps1 -Script tools\banc\peau-6-v1.mjs -Requete "mute&aw=2048&ah=1024&r=1.5"
 //   téléphone  : … -Requete "mute&touch&aw=512&ah=512&r=0.75" -Largeur 839 -Hauteur 802
+//   une scène chargée : &niveau=7&duree=40 (deux rivales : trois organismes en vie, mesurés après 40 s de jeu)
+// Le coût d'un pas de la v1 dépend du nombre d'agents en vie (info.vivants : la matière × agentScale).
 export default async (a) => {
   await a.sleep(1500);
   if (!(await a.eval('!!window.__g'))) return { erreurs: await a.eval('(window.__errs || []).join(" | ")') };
-  await a.eval('window.__noBlurPause = true; window.__g.start(0); window.__g.skipIntro(); 1');
-  await a.eval('window.__g.advance(10).then(() => 1)');
+  const q = new URLSearchParams(await a.eval('location.search')), niveau = Number(q.get('niveau') || 0), duree = Number(q.get('duree') || 10);
+  await a.eval(`window.__noBlurPause = true; window.__g.start(${niveau}); window.__g.skipIntro(); 1`);
+  await a.eval(`window.__g.advance(${duree}).then(() => 1)`);
   const r = await a.eval(`new Promise(res => {
     const g = window.__g, sim = g.sim, ren = g.ren, gl = g.gl, f4 = new Float32Array(4), u4 = new Uint8Array(4);
     let P = null, D = null;
@@ -28,6 +31,8 @@ export default async (a) => {
     attendre();
   })`);
   const out = JSON.parse(r);
+  out.niveau = niveau; out.duree = duree;
+  out.vivants = Math.round(out.info.sp.reduce((t, e) => t + e.n, 0) * out.agents / 1048576);
   out.erreurs = await a.eval('window.__errs.join(" | ")');
   return out;
 };
