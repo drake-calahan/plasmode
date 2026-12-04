@@ -19,7 +19,8 @@
 // la scène, une demi-seconde de calcul pur compte les trous de plus de 1 et de 3 ms entre deux lectures de l'horloge (le
 // système a donné le processeur à un autre : la machine est partagée). Le résultat donne, sur les essais, la médiane et
 // le meilleur de la moyenne par passe, du 99e centile et du pire passage, le pire passage de tous les essais et le nombre
-// de passes pendant lesquelles un ramassage a eu lieu.
+// de passes pendant lesquelles un ramassage a eu lieu ; puis, hors de ces passes, le nombre de passes de plus de 3 ms et la
+// plus longue (ce qui reste vient du code, de la compilation à la volée, ou du système qui a donné le processeur à un autre).
 
 import { execFileSync } from 'node:child_process';
 import { loadavg } from 'node:os';
@@ -42,8 +43,9 @@ for (let a = 0; a < args.length; a++) {
 // t : liste de [ms, début, fin] ; gcs : intervalles des ramassages
 const stats = (t, gcs) => {
   if (!t.length) return null; const u = t.map(p => p[0]).sort((a, b) => a - b);
-  const gc = t.filter(p => gcs.some(([g0, g1]) => g1 >= p[1] && g0 <= p[2])).length;
-  return { n: u.length, moy: u.reduce((a, b) => a + b, 0) / u.length, p99: u[Math.min(u.length - 1, Math.floor(0.99 * u.length))], pire: u[u.length - 1], gc, plus3: u.filter(x => x > 3).length };
+  const avecGC = p => gcs.some(([g0, g1]) => g1 >= p[1] && g0 <= p[2]), sans = t.filter(p => !avecGC(p)).map(p => p[0]);
+  return { n: u.length, moy: u.reduce((a, b) => a + b, 0) / u.length, p99: u[Math.min(u.length - 1, Math.floor(0.99 * u.length))], pire: u[u.length - 1], gc: u.length - sans.length,
+    plus3: u.filter(x => x > 3).length, plus3SansGC: sans.filter(x => x > 3).length, pireSansGC: sans.length ? Math.max(...sans) : 0 };
 };
 function chronometrer(monde) {
   const t = [], e = monde.etapes.find(x => x.nom === 'structures');
@@ -104,7 +106,8 @@ function repeter(titre, extra) {
     const v = res.map(r => r[cle]).filter(Boolean); if (!v.length) return '';
     const moy = v.map(s => s.moy), p99 = v.map(s => s.p99), pire = v.map(s => s.pire);
     return `${cle === 'tous' ? '' : cle + ' : '}${v[0].n} passes ; moyenne ${f(med(moy))} ms (meilleure ${f(mn(moy))}) ; 99e centile ${f(med(p99))} (meilleur ${f(mn(p99))}) ; ` +
-      `pire ${f(med(pire))} (meilleur ${f(mn(pire))}, ${f(mx(pire))} au pire des essais) ; passes de plus de 3 ms par essai ${v.map(s => s.plus3).join(', ')} ; passes avec ramassage ${v.map(s => s.gc).join(', ')}`;
+      `pire ${f(med(pire))} (meilleur ${f(mn(pire))}, ${f(mx(pire))} au pire des essais) ; passes de plus de 3 ms par essai ${v.map(s => s.plus3).join(', ')} ; passes avec ramassage ${v.map(s => s.gc).join(', ')} ; ` +
+      `sans ramassage : passes de plus de 3 ms ${v.map(s => s.plus3SansGC).join(', ')}, pire ${v.map(s => f(s.pireSansGC)).join(', ')}`;
   };
   const r0 = res[0], info = ['cellules', 'gisements', 'noeuds', 'segments', 'faces'].filter(k => r0[k] !== undefined).map(k => `${k} ${r0[k]}`).join(', ');
   console.log(`${titre} (${info}) — ${o.repetitions} essais`);

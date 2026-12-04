@@ -48,7 +48,7 @@ export function tableau(monde, X, S) {
   S[TB + M.noeudsPrincipale] = 0; S[TB + M.liaisons] = 0; S[TB + M.terminaux] = 0; S[TB + M.calculChemins] = S[E_C_TIC];
   for (let k = 0; k < INDEFINIES.length; k++) S[TB + INDEFINIES[k]] = -1;
   if (pr < 0) return;
-  // maillage α (Bebber 2007) de la composante principale : (E − V + 1) / (2V − 5)
+  // maillage α (indice de maillage des réseaux plans) de la composante principale : (E − V + 1) / (2V − 5)
   const V = compN[pr], Eg = compS[pr]; S[TB + M.noeudsPrincipale] = V; if (V >= 3) S[TB + M.maillage] = (Eg - V + 1) / (2 * V - 5);
   // ossature de la composante principale : nœuds, liaisons, fragilité
   const { oIdx, oNoeud, oDeb, oLien, oAutre, oPos } = X; let nO = 0, nLp = 0, lenOss = 0, lenPont = 0, nPont = 0;

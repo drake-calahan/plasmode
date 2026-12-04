@@ -106,11 +106,13 @@ function eroder(monde, X) {
 }
 // 2. noyaux : composantes du corps érodé (arêtes vivantes) ; ceux d'au moins isthmeNoyau de la biomasse sont des parts.
 //    nMasse[k] devient −1 − r pour le noyau k retenu comme part r (dans l'ordre des noyaux), 0 sinon ; rend le nombre de
-//    parts
+//    parts. Le tri se fait dans la boucle des noyaux (et non dans une boucle à part sur nMasse) : une fonction appelée une
+//    fois par passe n'est jamais optimisée par le moteur, qui y mettrait en boîte la masse lue de chaque noyau.
 function noyaux(monde, X) {
   const P = X.P, n = X.nCellules, { cellules, erod, noyau, pile, vDecal, aDecal, nMasse } = X, proprio = monde.proprio, D = monde.D, m = monde.m, id = X.id;
+  const MN = P.maxNoyaux, seuilNoyau = P.isthmeNoyau * X.biomasse;
   for (let a = 0; a < n; a++) noyau[cellules[a]] = -1;
-  let nNoy = 0;
+  let nNoy = 0, nSig = 0, debord = 0;
   for (let a = 0; a < n; a++) {
     const i0 = cellules[a]; if (erod[i0] !== 0 || noyau[i0] !== -1) continue;
     const k = nNoy++; let sp = 0, mk = 0; noyau[i0] = k; pile[sp++] = i0;
@@ -118,13 +120,8 @@ function noyaux(monde, X) {
       const i = pile[--sp]; mk += m[i];
       for (let d = 0; d < 8; d++) { if (!(D[4 * i + aDecal[d]] > 0)) continue; const j = i + vDecal[d]; if (erod[j] === 0 && noyau[j] === -1 && proprio[j] === id) { noyau[j] = k; pile[sp++] = j; } }
     }
-    nMasse[k] = mk;
+    nMasse[k] = mk >= seuilNoyau ? (nSig < MN ? -1 - nSig++ : (debord++, 0)) : 0;
   }
-  return retenir(X, nNoy);
-}
-function retenir(X, nNoy) {
-  const nMasse = X.nMasse, MN = X.P.maxNoyaux, seuilNoyau = X.P.isthmeNoyau * X.biomasse; let nSig = 0, debord = 0;
-  for (let k = 0; k < nNoy; k++) { const r = nMasse[k] >= seuilNoyau ? (nSig < MN ? -1 - nSig++ : (debord++, 0)) : 0; nMasse[k] = r; }
   if (debord) { X.debordeNoyaux += debord; X.debordeType[T_ISTHME] = 1; }
   X.nNoyaux = nSig + debord;                                   // noyaux assez lourds (retenus ou non), pour la mesure des plafonds
   return nSig;

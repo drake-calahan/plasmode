@@ -104,7 +104,7 @@ console.log('    ' + noms.map(k => [k, net(k)]).sort((a, b) => b[1] - a[1]).map(
 if (profil) {
   const par = new Map();
   (function parcourir(n, dansPasse) {
-    const p = dansPasse || n.callFrame.functionName === 'fonction' || n.callFrame.functionName === 'passeStructures';
+    const p = dansPasse || n.callFrame.functionName.endsWith('fonction') || n.callFrame.functionName === 'passeStructures';   // « etape.fonction » : la passe refaite ci-dessus
     if (n.selfSize && p) { const k = n.callFrame.functionName || '(anonyme)'; par.set(k, (par.get(k) || 0) + n.selfSize); }
     for (const c of n.children) parcourir(c, p);
   })(profil.head, false);
