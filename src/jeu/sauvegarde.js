@@ -4,7 +4,7 @@
 //   0    « PLSM »
 //   4    u32  numéro de version du format
 //   8    u32  taille totale du fichier, somme de contrôle comprise
-//   12   u32  taille de la description, en octets
+//   12   u32  taille de la description, en octets (au plus 8 Mio)
 //   16   la description : l'instantané en JSON (UTF-8), où chaque tableau typé est remplacé par un renvoi
 //        { "$tableau": { "type": "Float64Array", "longueur": 384, "position": 0 } } (longueur en éléments, position en
 //        octets depuis le début de la zone des tableaux), puis des zéros jusqu'au multiple de 8 suivant
@@ -19,6 +19,12 @@ import { empreinte } from '../logique/alea.js';
 const SIGNATURE = [0x50, 0x4C, 0x53, 0x4D], VERSION = 1, ENTETE = 16;
 const PROFONDEUR_MAX = 64;              // niveaux de listes et d'objets imbriqués, à l'écriture comme à la lecture
 const TAILLE_MAX = 256 * 1024 * 1024;   // octets : la plus grande partie écrite, et la borne par défaut de decomprimer
+// octets : la plus grande description, à l'écriture comme à la lecture. Les tableaux typés ne coûtent en mémoire que leur
+// taille, mais du JSON relu peut en coûter une vingtaine de fois la sienne (« [{},{},…] ») : sans borne à part, une
+// partie piégée sous TAILLE_MAX épuise le tas. La description d'une vraie partie, surtout faite du journal des commandes
+// (une cinquantaine d'octets par commande), pèse 28 Kio pour 600 commandes et 270 Kio pour 6 000 : la borne en laisse
+// passer 180 000 environ.
+const DESCRIPTION_MAX = 8 * 1024 * 1024;
 const TYPES = new Map([Int8Array, Uint8Array, Uint8ClampedArray, Int16Array, Uint16Array, Int32Array, Uint32Array, Float32Array,
   Float64Array, BigInt64Array, BigUint64Array, globalThis.Float16Array].filter(Boolean).map(Type => [Type.name, Type]));
 const NOMBRES = new Map([['NaN', NaN], ['Infinity', Infinity], ['-Infinity', -Infinity], ['-0', -0]]);
@@ -33,11 +39,12 @@ const genre = v => v !== null && typeof v === 'object' ? Object.getPrototypeOf(v
 const tronque = (n, total) => new Error(`sauvegarde : fichier tronqué (${n} octets${total ? ` sur ${total}` : ''})`);
 const incoherente = detail => new Error(`sauvegarde : description incohérente (${detail})`);
 const depasse = borne => new RangeError(`sauvegarde : plus de ${borne} octets une fois décomprimé`);
+const tropGrande = taille => `sauvegarde : description trop grande (${taille} octets, au plus ${DESCRIPTION_MAX})`;
 
 /**
  * Écrit un instantané (nombres, textes, booléens, null, listes, objets simples, tableaux typés) en octets. Refuse, en
- * disant où, ce qui ne s'écrit pas (TypeError), une imbrication de plus de 64 niveaux et une partie de plus de 256 Mio
- * (RangeError).
+ * disant où, ce qui ne s'écrit pas (TypeError), une imbrication de plus de 64 niveaux, une description de plus de 8 Mio
+ * et une partie de plus de 256 Mio (RangeError).
  */
 export function encoder(instantane) {
   if (!PETIT_BOUTISTE) throw new Error(GROS_BOUTISTE);
@@ -73,6 +80,7 @@ export function encoder(instantane) {
     throw new TypeError(`sauvegarde : valeur non enregistrable à ${lieu()} (${genre(v)})`);
   }
   const description = new TextEncoder().encode(JSON.stringify(decrire(instantane, 0)));
+  if (description.length > DESCRIPTION_MAX) throw new RangeError(tropGrande(description.length));
   const debut = aligner(ENTETE + description.length), fin = debut + zone, total = fin + 4;
   if (total > TAILLE_MAX) throw new RangeError(`sauvegarde : partie trop grande (${total} octets, au plus ${TAILLE_MAX})`);
   const octets = new Uint8Array(total), vue = new DataView(octets.buffer);
@@ -86,8 +94,9 @@ export function encoder(instantane) {
 
 /**
  * Relit des octets écrits par `encoder`. Refuse (Error, en français) une signature fausse, une version inconnue, un
- * fichier tronqué ou trop long, une somme de contrôle fausse, une description illisible ou incohérente ; ne rend jamais
- * une partie incomplète. Rien ne se réserve d'après une longueur annoncée : les tableaux relus tiennent dans le fichier.
+ * fichier tronqué ou trop long, une somme de contrôle fausse, une description trop grande (avant de la décoder),
+ * illisible ou incohérente ; ne rend jamais une partie incomplète. Rien ne se réserve d'après une longueur annoncée :
+ * les tableaux relus tiennent dans le fichier.
  */
 export function decoder(octets) {
   if (!estOctets(octets)) throw new TypeError('sauvegarde : decoder attend des octets (un Uint8Array)');
@@ -105,6 +114,7 @@ export function decoder(octets) {
   if (vue.getUint32(fin, true) !== empreinte(octets.subarray(0, fin))) throw new Error('sauvegarde : somme de contrôle fausse, le fichier est abîmé');
   const tailleDescription = vue.getUint32(12, true), debut = aligner(ENTETE + tailleDescription);
   if (debut > fin) throw new Error('sauvegarde : description hors du fichier');
+  if (tailleDescription > DESCRIPTION_MAX) throw new Error(tropGrande(tailleDescription));
   let valeur;
   try { valeur = JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(octets.subarray(ENTETE, ENTETE + tailleDescription))); }
   catch (e) { throw new Error('sauvegarde : description illisible (JSON ou UTF-8 invalide)', { cause: e }); }

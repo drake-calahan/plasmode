@@ -342,6 +342,29 @@ test('sauvegarde : contenus hostiles (longueurs géantes, positions hors du fich
   assert.deepEqual(decoder(fabriquer('{"a":1,"a":2,"b":1e999}')), { a: 2, b: Infinity });
 });
 
+test('sauvegarde : une description de plus de 8 Mio est refusée avant d\'être décodée, à la lecture comme à l\'écriture', () => {
+  const borne = 8 * 1024 * 1024;
+  // « [{},{},…] » est du JSON bien formé qui se déploie en mémoire en une vingtaine de fois sa taille : 128 Mio de ce
+  // texte, qui tiennent en 127 Kio comprimés et passent la borne de decomprimer, épuisaient le tas. Au-delà de la borne,
+  // le refus vient avant TextDecoder et JSON.parse, qu'on surveille ici
+  const { parse } = JSON, Decodeur = globalThis.TextDecoder;
+  let decodages = 0;
+  JSON.parse = (...args) => { decodages++; return parse(...args); };
+  globalThis.TextDecoder = class extends Decodeur { decode(...args) { decodages++; return super.decode(...args); } };
+  try {
+    for (const description of ['[' + '{},'.repeat((borne - 2) / 3 + 1) + '0]', '[' + ' '.repeat(borne - 1) + ']'])
+      assert.throws(() => decoder(fabriquer(description)), { name: 'Error', ...refus(`description trop grande \\(${description.length} octets, au plus ${borne}\\)`) });
+    assert.equal(decodages, 0, 'la description trop grande n\'a été ni décodée ni lue');
+  } finally { JSON.parse = parse; globalThis.TextDecoder = Decodeur; }
+  // juste à la borne, tout passe
+  assert.deepEqual(decoder(fabriquer('[' + ' '.repeat(borne - 2) + ']')), []);
+  // l'encodeur n'écrit pas ce que le décodeur refuserait
+  assert.throws(() => encoder({ texte: 'é'.repeat(borne / 2) }), { name: 'RangeError', ...refus(`description trop grande \\(${borne + 12} octets, au plus ${borne}\\)`) });
+  const juste = { t: 'x'.repeat(borne - 8) };
+  assert.equal(pieces(encoder(juste)).tailleDescription, borne);
+  assert.deepEqual(decoder(encoder(juste)), juste);
+});
+
 test('sauvegarde : essai aléatoire (500 instantanés tirés au sort, marques et pièges compris) : chacun revient identique', () => {
   const alea = creerAlea(2027);
   const types = [Int8Array, Uint8Array, Uint8ClampedArray, Int16Array, Uint16Array, Int32Array, Uint32Array, Float32Array, Float64Array, BigInt64Array, BigUint64Array];
