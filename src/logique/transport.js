@@ -22,7 +22,7 @@
 // (croissance.js). Ce qui dépasse le besoin (chantier devenu inutile) retourne au stock mobile.
 
 import { ordre } from './monde.js';
-import { ondeCellule, onde } from './pouls.js';
+import { onde } from './pouls.js';
 import { blocDe } from './pointes.js';
 import { crediterTresor } from './coeur.js';
 
@@ -106,7 +106,11 @@ function transporterOrganisme(monde, org) {
   let smax = -1e9, phiSomme = 0, mSomme = 0, pointes = 0, exploratrices = 0, nC = 0;
   for (let a = 0; a < n; a++) {
     const i = liste[a], mi = m[i], ph = phi0[i];
-    const wi = ondeCellule(tick, tFeu[i], per); w[a] = wi;
+    // l'onde du pouls dans la cellule : la formule d'ondeCellule (pouls.js), écrite ici pour que sa valeur ne soit pas
+    // mise en boîte par un appel de fonction (une allocation par cellule et par tic)
+    const age = tick - tFeu[i]; let wi = 0;
+    if (age < 2 * per) { const x = (age < per ? age : age - per) / per; wi = x < 0.5 ? 16 * x * (0.5 - x) : -16 * (x - 0.5) * (1 - x); }
+    w[a] = wi;
     let f = 0; if (mi > mP0 && wi !== 0) { f = (mi - mP0) * iMP; if (f > 1) f = 1; } fm[a] = f;
     let aG = 0, pr = 0;
     if (front[i] === 1) {

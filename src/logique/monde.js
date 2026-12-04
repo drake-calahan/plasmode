@@ -158,8 +158,9 @@ export function retirer(monde, i) {
  * le premier. Sans second argument, le même tableau est réutilisé d'un appel à l'autre (aucune allocation).
  */
 export function ordre(monde, sortie = monde.passage) {
-  const n = monde.organismes.length - 1; sortie.length = 0;
-  for (let a = 0; a < n; a++) sortie.push(monde.organismes[1 + (monde.tic + a) % n]);
+  const n = monde.organismes.length - 1;
+  if (sortie.length !== n) sortie.length = n;   // ne réalloue que si le nombre d'organismes a changé
+  for (let a = 0; a < n; a++) sortie[a] = monde.organismes[1 + (monde.tic + a) % n];
   return sortie;
 }
 
@@ -205,10 +206,12 @@ export function matiere(monde, k) {
 
 // ---------------------------------------------------------------- résumer, copier, restaurer
 
+// copie profonde de l'état simple ; un objet est rendu sous forme littérale ({ ...o }) pour que le moteur JavaScript
+// le range en propriétés rapides (un objet rempli clé par clé devient un dictionnaire, lent à lire dans les boucles)
 const copie = v => {
   if (ArrayBuffer.isView(v)) return v.slice();
   if (Array.isArray(v)) return v.map(copie);
-  if (v && typeof v === 'object') { const o = {}; for (const k of Object.keys(v)) o[k] = copie(v[k]); return o; }
+  if (v && typeof v === 'object') { const o = {}; for (const k of Object.keys(v)) o[k] = copie(v[k]); return { ...o }; }
   return v;
 };
 

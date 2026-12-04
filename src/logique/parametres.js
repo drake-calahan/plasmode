@@ -125,5 +125,7 @@ export function parametres(surcharges = {}, K = 1) {
   }
   if (huitiemes(P.mu) < 0) throw new RangeError('parametres : mu doit être un multiple de 1/8 entre 0 et 3');
   if (!(P.composition.some(c => c > 0))) throw new RangeError('parametres : le tissu doit contenir au moins un nutriment');
-  return P;
+  // une copie littérale : l'objet construit propriété par propriété est un dictionnaire pour le moteur JavaScript, et ses
+  // nombres, mêlés aux calculs des boucles chaudes, y seraient mis en boîte à chaque tic (allocations)
+  return { ...P };
 }
