@@ -2,15 +2,14 @@
 //   powershell -ExecutionPolicy Bypass -File tools\banc.ps1 -Script tools\banc\peau-7-reglages.mjs -Page v2.html -Requete "mute"
 // Pour chaque variante : on repart du début du scénario (la logique est déterministe : même corps pour toutes), on applique
 // les réglages du pilote (__v2.regler), la palette et l'éclat du trait de secours, on laisse la peau s'installer 5 s,
-// puis : contraste (piste moyenne sur les troncs, les capillaires, le tissu, hors du corps), population, et captures
+// puis : contraste (piste moyenne sur les troncs, les capillaires, le tissu, hors du corps), population, coût de chaque passe, et captures
 // shots/peau-7-<variante>-large.jpg (la boîte), -tronc.jpg (la plus grosse veine, ×5), -cordon.jpg (un cordon de tissu, ×4).
 import { outils } from './peau-outils.mjs';
 // les réglages par défaut du pilote (REGLAGES_PEAU) sont rétablis avant chaque variante
 const VARIANTES = [
-  { nom: 'd2' },
-  { nom: 'e', regler: { voile: { agitation: 0.35, saturation: 0.7 } } },
-  { nom: 'f', voir: { tissu: 1.7 } },
-  { nom: 'g', regler: { voile: { capteur: 3, angle: 0.5, agitation: 0.3 } }, voir: { tissu: 1.3 } },
+  { nom: 'cap110', regler: { capacite: 110000 } },
+  { nom: 'cap200', regler: { capacite: 200000 } },
+  { nom: 'cap260', regler: { capacite: 260000 } },
 ];
 export default async (a) => {
   const { ev, pret, erreurs, aller } = outils(a);
@@ -24,7 +23,7 @@ export default async (a) => {
     await ev('__v2.recommencer(true)');
     await aller(300, 5);
     const r = await ev('__v2.reperes()');
-    const o = out[v.nom] = { contraste: await ev('__v2.contraste()'), estimes: (await ev('__v2.info()')).estimes };
+    const o = out[v.nom] = { contraste: await ev('__v2.contraste()'), estimes: (await ev('__v2.info()')).estimes, passes: await ev('__v2.mesurerPasses(60)') };
     await ev('__v2.vue()');
     await ev(`__v2.capture("peau-7-${v.nom}-large")`);
     await ev(`__v2.vue(${r.tronc[0]}, ${r.tronc[1]}, 5)`);
