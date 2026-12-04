@@ -1,5 +1,7 @@
-// PLASMODE v2 — les veines s'adaptent au flux (Tero, à saturation). Le débit d'une arête au dernier transport,
-// Q = Σ_k poidsFlux[k]·|flux_k|, fixe la conductance visée T = Dmin + Dmax·u^mu / (1 + u^mu), u = Q / Qh.
+// PLASMODE v2 — les veines s'adaptent au flux (Tero, à saturation). Le flux de chaque nutriment dans une arête se lit
+// sur les concentrations de fin de transport (T.phiFin, avant que le tissu ne change les capacités) : flux_k =
+// g·(φ_i − φ_j), g = D / longueur ; il donne le flux net lissé Qm[k] et le débit Q = Σ_k poidsFlux[k]·|flux_k|, qui
+// fixe la conductance visée T = Dmin + Dmax·u^mu / (1 + u^mu), u = Q / Qh.
 // D monte vers T en tauMonte, descend en tauDescend, d'autant plus lentement que l'empreinte de la veine est forte ;
 // l'empreinte (mémoire de service) se marque lentement quand la veine est épaisse et s'oublie plus lentement encore.
 // L'étape refait aussi le volume des veines de chaque cellule, l'usage (flux net lissé qui la traverse), et la plus
@@ -25,26 +27,35 @@ export function adapterVeines(monde) {
 function veinesOrganisme(monde, org) {
   const n = org.n; if (n === 0) return;
   const P = org.P, dt = monde.dt, K = monde.K, id = org.id, liste = org.liste;
-  const { proprio, voisin, D, Q, empreinte, vol, usage, demiLongueur } = monde, Qm = monde.Qm, pF = P.poidsFlux;
-  const T = monde.travail, sup = T.sup, dmx = T.dmx, imx = T.imx, uA = T.usageAvant;
+  const { proprio, voisin, D, Q, empreinte, vol, usage, demiLongueur, inverseLongueur } = monde, Qm = monde.Qm, pF = P.poidsFlux;
+  const T = monde.travail, sup = T.sup, dmx = T.dmx, imx = T.imx, uA = T.usageAvant, phiFin = T.phiFin, kQ = dt / P.tauFluxNet;
   const kUp = dt / P.tauMonte, kDown = dt / P.tauDescend, kI = dt / P.tauMarquage, kO = dt / P.tauOubli, kImp = P.kEmpreinte, Dimp = P.Dempreinte;
   const Dmin = P.Dmin, Dmax = P.Dmax, iQh = 1 / P.Qh;
   let h8 = huitiemes(P.mu); if (h8 < 0) h8 = 8;
   const entier = h8 >> 3, racine = (h8 & 7) !== 0, demi = (h8 & 4) !== 0, quart = (h8 & 2) !== 0, huitieme = (h8 & 1) !== 0;
+  const un = K === 1, pf0 = phiFin[0], qm0 = Qm[0], pF0 = pF[0];   // un seul nutriment : sans boucle sur k (même calcul)
   for (let a = 0; a < n; a++) { const i = liste[a]; vol[i] = 0; dmx[i] = 0; imx[i] = 0; sup[i] = 0; }
   for (let a = 0; a < n; a++) {
     const i = liste[a];
     for (let k = 0; k < 4; k++) {
       const j = i + voisin[2 * k]; if (proprio[j] !== id) continue;
-      const e = 4 * i + k;
-      // usage : la moitié du flux net lissé passe dans chacune des deux cellules
-      let hf = 0;
-      for (let c = 0; c < K; c++) { const q = Qm[c][e]; hf += pF[c] * (q < 0 ? -q : q); }
+      const e = 4 * i + k, g = D[e] * inverseLongueur[e];
+      // flux de chaque nutriment : débit, flux net lissé ; usage : la moitié du flux net lissé passe dans chacune des
+      // deux cellules
+      let debit = 0, hf = 0;
+      if (un) {
+        const fr = g * (pf0[i] - pf0[j]), q0 = qm0[e], q = q0 + kQ * (fr - q0);
+        qm0[e] = q; debit = pF0 * (fr < 0 ? -fr : fr); hf = pF0 * (q < 0 ? -q : q);
+      } else for (let c = 0; c < K; c++) {
+        const pf = phiFin[c], fr = g * (pf[i] - pf[j]), qmc = Qm[c], q0 = qmc[e], q = q0 + kQ * (fr - q0);
+        qmc[e] = q; debit += pF[c] * (fr < 0 ? -fr : fr); hf += pF[c] * (q < 0 ? -q : q);
+      }
+      Q[e] = debit;
       hf *= 0.5; usage[i] += hf; usage[j] += hf;
       if (uA[j] > sup[i]) sup[i] = uA[j];
       if (uA[i] > sup[j]) sup[j] = uA[i];
       // conductance visée : u^mu par produits de racines carrées (mu multiple de 1/8)
-      const u = Q[e] * iQh;
+      const u = debit * iQh;
       let p = entier === 0 ? 1 : entier === 1 ? u : entier === 2 ? u * u : u * u * u;
       if (racine) { const r1 = Math.sqrt(u); if (demi) p *= r1; if (quart || huitieme) { const r2 = Math.sqrt(r1); if (quart) p *= r2; if (huitieme) p *= Math.sqrt(r2); } }
       const cible = Dmin + Dmax * p / (1 + p);

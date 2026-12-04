@@ -16,8 +16,8 @@
 // compte et ajouté à un autre ; le stock mobile est mis à jour par ces transferts, puis φ = stock / C. La matière est
 // donc conservée exactement, quelle que soit la tolérance du solveur (c'est la correction par le résidu du prototype :
 // φ + r·dt/C, écrite transfert par transfert). Un transfert qui sort d'une réserve ou d'un chantier est borné par leur
-// contenu ; une concentration négative (à peine, par la tolérance) se lit comme zéro. Le débit des arêtes que lisent
-// les veines se tire ensuite des concentrations de fin de transport.
+// contenu ; une concentration négative (à peine, par la tolérance) se lit comme zéro. Le débit des arêtes, qui fait
+// grossir les veines, se tire des concentrations de fin de transport (T.phiFin : voir veines.js).
 //
 // Construction (loi du minimum) : chaque cellule a un chantier par nutriment. Son appétit pour k (épaississement,
 // pointe) s'éteint quand le chantier couvre le besoin du prochain travail : épaissir jusqu'à la biomasse visée, plus,
@@ -35,10 +35,11 @@ export function installerTransport(monde) {
   const N = monde.N, T = monde.travail, f = () => new Float64Array(N);
   // système local d'un organisme : indices 0..n-1 dans l'ordre de org.liste
   for (const nom of ['x', 'b', 'dg', 'sg', 'di', 'r', 'z', 'p', 'q', 'S', 'C', 'iK', 'd0', 'dT', 'aGk', 'kr', 'psi', 'J', 'w', 'fm', 'aG', 'pr', 'sigma']) T[nom] = f();
-  T.ea = new Int32Array(4 * N); T.eb = new Int32Array(4 * N); T.ei = new Int32Array(4 * N); T.eg = new Float64Array(4 * N);
+  T.ea = new Int32Array(4 * N); T.eb = new Int32Array(4 * N); T.eg = new Float64Array(4 * N);
   // par cellule de la maille, lus par les étapes suivantes du même tic
   for (const nom of ['usageAvant', 'volA']) T[nom] = f();
   T.sK = Array.from({ length: monde.K }, f);               // satisfaction de chaque nutriment au dernier transport
+  T.phiFin = Array.from({ length: monde.K }, f);           // concentration de fin de transport (les veines en tirent le débit)
   // élection des exploratrices : meilleure note de chaque bloc (indices de bloc < N), candidates
   T.blocNote = new Float64Array(N).fill(-1e9); T.blocElu = new Int32Array(N).fill(-1);
   T.candidates = new Int32Array(N); T.candBloc = new Int32Array(N);
@@ -86,8 +87,8 @@ function transporterOrganisme(monde, org) {
   const T = monde.travail, P = org.P, E = org.etat, K = monde.K, dt = monde.dt, iDt = 1 / dt, tick = monde.tic, id = org.id;
   const liste = org.liste, pos = monde.pos, proprio = monde.proprio, voisin = monde.voisin;
   const m = monde.m, vol = monde.vol, cible = monde.cible, front = monde.front, score = monde.score, dirige = monde.dirige;
-  const elu = monde.elu, tFeu = monde.tFeu, ne_ = monde.ne, usage = monde.usage, sat = monde.sat, D = monde.D, Q = monde.Q;
-  const { ea, eb, eg, ei, sg } = T, inverseLongueur = monde.inverseLongueur;
+  const elu = monde.elu, tFeu = monde.tFeu, ne_ = monde.ne, usage = monde.usage, sat = monde.sat, D = monde.D;
+  const { ea, eb, eg, sg } = T, inverseLongueur = monde.inverseLongueur;
 
   // ---- 1. arêtes de l'organisme, dans l'ordre de la liste puis des 4 arêtes que possède chaque cellule ----
   for (let a = 0; a < n; a++) sg[a] = 0;
@@ -97,7 +98,7 @@ function transporterOrganisme(monde, org) {
     for (let k = 0; k < 4; k++) {
       const j = i + voisin[2 * k]; if (proprio[j] !== id) continue;
       const e = 4 * i + k, g = D[e] * inverseLongueur[e], bj = pos[j];
-      ea[nE] = a; eb[nE] = bj; eg[nE] = g; ei[nE] = e; nE++; sg[a] += g; sg[bj] += g;
+      ea[nE] = a; eb[nE] = bj; eg[nE] = g; nE++; sg[a] += g; sg[bj] += g;
     }
   }
 
@@ -149,13 +150,13 @@ function transporterOrganisme(monde, org) {
 
   // ---- 3. chaque nutriment : assemblage, gradient conjugué, transferts ----
   const iTauM = 1 / P.tauTissu, iTauIn = 1 / P.tauRemplissage, iTauOut = 1 / P.tauRestitution, pompe = P.pompe, aspire = P.aspiration, gain = 1 - P.coutPompe;
-  const mNeuve = P.mNeuve, absorption = P.absorption * dt, kQ = dt / P.tauFluxNet;
+  const mNeuve = P.mNeuve, absorption = P.absorption * dt;
   const hc = E.coeur, coeurVivant = hc >= 0 && proprio[hc] === id, ondeCoeur = onde(tick % per, per);
   const extrap = P.departExtrapole === 1, L = monde.L;
   const { x, b, dg, S, C, iK, d0: d0t, dT: dTt, aGk: aGkt, kr: krt, psi: psit, J: Jt } = T;
   let iterations = 0, baryP = 0, baryX = 0, baryY = 0;
   for (let k = 0; k < K; k++) {
-    const phi = monde.phi[k], prov = monde.provision[k], chan = monde.chantier[k], Qm = monde.Qm[k], sK = T.sK[k];
+    const phi = monde.phi[k], prov = monde.provision[k], chan = monde.chantier[k], phiFin = T.phiFin[k], sK = T.sK[k];
     const solution = monde.solution[k], variation = monde.variation[k];
     const sol = monde.reserve[k], richesse = monde.richesse[k];
     const cap = P.capacite[k], capV = P.capaciteVeine[k], capR = P.capaciteReserve[k], Kh = P.demiSaturation[k];
@@ -182,8 +183,6 @@ function transporterOrganisme(monde, org) {
       iK[a] = ik; d0t[a] = d0; dTt[a] = dT; aGkt[a] = aG; krt[a] = kr; psit[a] = psi; Jt[a] = J;
     }
     iterations += gradientConjugue(T, n, nE, P.tolerance, P.iterationsMax);
-    // pour le départ du prochain tic : variation de la solution, si la cellule en avait une au tic précédent (née avant)
-    if (extrap) for (let a = 0; a < n; a++) { const i = liste[a], v = x[a]; variation[i] = ne_[i] < tick - 1 ? v - solution[i] : 0; solution[i] = v; }
 
     // transferts : flux des arêtes
     for (let a = 0; a < n; a++) S[a] = C[a] * phi[liste[a]];
@@ -193,6 +192,8 @@ function transporterOrganisme(monde, org) {
     for (let a = 0; a < n; a++) {
       const i = liste[a], phn = x[a], phr = phn > 0 ? phn : 0, s = phr * iK[a];
       sK[i] = s;
+      // pour le départ du prochain tic : variation de la solution, si la cellule en avait une au tic précédent (née avant)
+      if (extrap) { variation[i] = ne_[i] < tick - 1 ? phn - solution[i] : 0; solution[i] = phn; }
       const brule = d0t[a] * s * dt;                       // entretien : brûle
       const epais = dTt[a] * s * dt;                       // épaississement : vers le chantier
       let ch = chan[i] + epais, u = 0, pointe = 0;
@@ -220,18 +221,9 @@ function transporterOrganisme(monde, org) {
         st -= ps; pv -= pp; brPerissable += ps + pp;
       }
       prov[i] = pv;
-      phi[i] = st / C[a];
+      const pf = st / C[a]; phi[i] = pf; phiFin[i] = pf;
       usage[i] += pF * u;
       brEntretien += brule; brPompe += pompeBrule;
-    }
-    // débit et flux net lissé de chaque arête, que lisent les veines et le tissu : tirés des concentrations de fin de
-    // transport (après tous les transferts), comme le prototype, qui les tire de phi corrigé par le résidu du solveur.
-    // Avec un solveur exact, ce sont les flux des transferts ; à la tolérance de production, l'écart compte (veines
-    // épaisses 20 % moins volumineuses avec les flux des transferts, mesuré par tools/parite.mjs).
-    for (let e = 0; e < nE; e++) {
-      const fr = eg[e] * (phi[liste[ea[e]]] - phi[liste[eb[e]]]), s = ei[e];
-      Q[s] = (k === 0 ? 0 : Q[s]) + pF * (fr < 0 ? -fr : fr);
-      const qm = Qm[s]; Qm[s] = qm + kQ * (fr - qm);
     }
     monde.brule[k] += brEntretien + brPompe + brPerissable;
     const cu = E.cumul;
@@ -245,6 +237,30 @@ function transporterOrganisme(monde, org) {
 
   // ---- 4. satisfaction, épaississement (loi du minimum), chantiers devenus inutiles ----
   const kM = dt * iTauM, cu = E.cumul;
+  if (K === 1) {
+    // un seul nutriment (le cas courant) : le même calcul que la boucle générale ci-dessous, sans les boucles sur k
+    // (le tissu contient forcément ce nutriment : composition[0] > 0)
+    const s0 = T.sK[0], chan0 = monde.chantier[0], phi0 = monde.phi[0], comp0 = P.composition[0], cap0 = P.capacite[0], capV0 = P.capaciteVeine[0];
+    const entretient0 = P.entretien[0] > 0 || P.entretienVeine[0] > 0, construit = cu.construit;
+    for (let a = 0; a < n; a++) {
+      const i = liste[a], sk = s0[i];
+      sat[i] = entretient0 && sk < 1 ? sk : 1;
+      let mi = m[i];
+      const manque = cible[i] - mi;
+      if (manque > 0) {
+        let dm = manque * kM * (sk > 0 ? sk : 0);
+        const q = chan0[i] / comp0; if (q < dm) dm = q;
+        if (dm > 0) {
+          const mAvant = mi, vi = vol[i]; mi += dm; m[i] = mi;
+          const qc = comp0 * dm; chan0[i] -= qc; construit[0] += qc;
+          phi0[i] *= (cap0 * mAvant + capV0 * vi) / (cap0 * mi + capV0 * vi);
+        }
+      }
+      const reste = cible[i] - mi, besoin = comp0 * ((reste > 0 ? reste : 0) + (front[i] !== 0 ? mNeuve : 0)), ch = chan0[i];
+      if (ch > besoin) { const Cm = cap0 * mi + capV0 * vol[i]; chan0[i] = besoin; phi0[i] += (ch - besoin) / Cm; }
+    }
+    return;
+  }
   for (let a = 0; a < n; a++) {
     const i = liste[a];
     let s = 1;
