@@ -41,8 +41,9 @@
 
 /**
  * La table par défaut des touches : `code` (la place de la touche, quelle que soit la disposition du clavier) → action.
- * La machine exécute elle-même 'deplacer:gauche|droite|haut|bas' (voir ce côté ; lues par deplacement()), 'zoom:plus|moins' (un cran de
- * vue:zoom autour de centre()) et 'annuler' (ferme le geste en cours) ; elle émet toutes les autres : action { nom, phase }.
+ * La machine exécute elle-même 'deplacer:gauche|droite|haut|bas' (faire voir ce côté du monde ; lues par deplacement()),
+ * 'zoom:plus|moins' (un cran de vue:zoom autour de centre()) et 'annuler' (ferme le geste ouvert, s'il y en a un) ; elle
+ * émet toutes les autres, et 'annuler' quand aucun geste n'est ouvert : action { nom, phase }.
  */
 export const TOUCHES = Object.freeze({
   ArrowLeft: 'deplacer:gauche', KeyA: 'deplacer:gauche', ArrowRight: 'deplacer:droite', KeyD: 'deplacer:droite',
