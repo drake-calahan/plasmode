@@ -192,6 +192,13 @@ export function soumettre(monde, commande) {
 /** Publie un événement ({ tic, type, … }) que l'interface, le carnet et le son consommeront. */
 export function publier(monde, type, donnees) { monde.evenements.push({ tic: monde.tic, type, ...donnees }); }
 
+/**
+ * Publie l'événement déjà préparé `e` si `oui` vaut 1, rien s'il vaut 0, sans branche : il est rangé au bout de la
+ * liste, que la longueur garde ou non. Sert aux annonces rares des étapes périodiques : un chemin jamais pris par une
+ * fonction déjà optimisée la désoptimiserait le jour où il l'est (consigne 10 c). Ne publier ainsi un objet qu'une fois.
+ */
+export function publierSi(monde, oui, e) { const ev = monde.evenements, n = ev.length; ev[n] = e; ev.length = n + oui; }
+
 /** Avance la partie d'un tic : commandes en attente, puis chaque étape installée, dans l'ordre d'installation. */
 export function avancer(monde) {
   const attente = monde.attente;

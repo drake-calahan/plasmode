@@ -73,16 +73,26 @@ function somme(m, t) {
   return s;
 }
 
-// cumuls par nutriment, depuis le début de la partie (les bilans en tirent les quantités de chaque seconde)
-const CUMULS = ['extrait', 'entretien', 'pompe', 'faim', 'pertes', 'perissable', 'recycle', 'construit', 'coeur', 'gaspille', 'detritus', 'depense'];
+/**
+ * Cumuls par nutriment, depuis le début de la partie (le bilan en tire les quantités de chaque seconde) : extrait du
+ * sol ; brûlé par l'entretien, le prix du pouls, la faim (autodigestion), les pertes (part brûlée du tissu résorbé ou
+ * mort), le périssable ; rendu à la réserve (recycle : tissu résorbé, mortes entourées) ; construit (épaississement et
+ * cellules neuves) ; prélevé par le cœur ; gaspillé (trop-plein du trésor, brûlé) ; laissé au sol (détritus) ; dépensé.
+ */
+export const CUMULS = ['extrait', 'entretien', 'pompe', 'faim', 'pertes', 'perissable', 'recycle', 'construit', 'coeur', 'gaspille', 'detritus', 'depense'];
+/** Stocks du bilan, par nutriment : stock mobile, réserve, chantier, tissu, trésor. */
+export const STOCKS = ['mobile', 'provision', 'chantier', 'tissu', 'tresor'];
 
 /** État simple d'un organisme neuf (monde à K nutriments). */
 export function etatOrganisme(K) {
   // tableaux de nombres à virgule dès le départ : un tableau d'entiers qui reçoit son premier nombre à virgule (le
   // premier trop-plein du trésor, au bout de quelques minutes) désoptimise les fonctions qui l'écrivent
-  const zeros = () => Array.from({ length: K }, () => 0.5).fill(0), cumul = {};
-  for (const c of CUMULS) cumul[c] = zeros();
-  return {
+  const zeros = () => Array.from({ length: K }, () => 0.5).fill(0), cumul = {}, vu = {}, bilan = {};
+  for (const c of CUMULS) { cumul[c] = zeros(); vu[c] = zeros(); bilan[c] = zeros(); }
+  bilan.brule = zeros();
+  for (const s of STOCKS) bilan[s] = zeros();
+  bilan.total = zeros();
+  const etat = {
     coeur: -1,             // cellule du cœur (-1 : aucune)
     tresor: zeros(),       // trésor de l'organisme, par nutriment (compte de matière)
     revenu: zeros(),       // prélèvement du cœur, par seconde, lissé
@@ -99,7 +109,15 @@ export function etatOrganisme(K) {
     // intentions (intention.js) : { numero, x, y } de la plus ancienne à la plus récente, dernier numéro donné, et cible
     // de scène (commande viser du joueur scripté, -1 : aucune)
     intentions: [], numeroIntention: 0, visee: -1,
+    // bilan de la dernière seconde (bilan.js), mis à jour une fois par seconde : tic de la mise à jour, cellules,
+    // biomasse, cellules nées et mortes pendant la seconde ; par nutriment, la différence de chaque cumul sur la
+    // seconde, le total brûlé, les stocks et leur total
+    bilan: { tic: -1, cellules: 0, biomasse: 0.5, nees: 0, mortes: 0, ...bilan },
+    vu: { nees: 0, mortes: 0, ...vu },   // les cumuls et les compteurs à la dernière mise à jour du bilan
+    mort: false,           // organismeMort a été publié
   };
+  etat.bilan.biomasse = 0;   // (créée avec un nombre à virgule, comme les tableaux ci-dessus)
+  return etat;
 }
 
 /** Crée un organisme avec ses paramètres (valeurs par défaut + surcharges) et son état initial. */

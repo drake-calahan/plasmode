@@ -5,10 +5,11 @@
 // Ordre du tic (après les commandes) :
 //   pouls → pointes → transport (et bilans locaux, épaississement) → veines → tissu → croissance → morts (relevé, puis
 //   enterrer)
-//   puis, une fois par seconde (tic de reste 9) : le mucus s'efface, les cœurs affamés se déplacent.
+//   puis, une fois par seconde (tic de reste 9) : le mucus s'efface, les cœurs se déplacent, les gisements sont
+//   recomptés (et annoncés), les intentions atteintes sont retirées, les bilans sont faits.
 
 import { etape } from './monde.js';
-import { installerSol, effacerMucus } from './sol.js';
+import { installerSol, effacerMucus, releverGisements } from './sol.js';
 import { installerCorps } from './corps.js';
 import { installerPouls, battre } from './pouls.js';
 import { evaluerPointes } from './pointes.js';
@@ -19,6 +20,7 @@ import { installerCroissance, bourgeonner, releverMorts, enterrer } from './croi
 import { installerCoeur, deplacerCoeurs } from './coeur.js';
 import { installerIntention, verifierIntentions } from './intention.js';
 import { installerCommandes } from './commandes.js';
+import { installerBilans, faireBilans } from './bilan.js';
 
 /** Options des règles (communes à tous les organismes, gardées dans monde.etat.regles). */
 export const REGLES = {
@@ -42,6 +44,7 @@ export function installerRegles(monde, options = {}) {
   installerIntention(monde);
   installerCroissance(monde);
   installerCoeur(monde);
+  installerBilans(monde);
   etape(monde, 'pouls', battre);
   etape(monde, 'pointes', evaluerPointes);
   etape(monde, 'transport', transporter);
@@ -52,7 +55,9 @@ export function installerRegles(monde, options = {}) {
   etape(monde, 'enterrer', enterrer);
   etape(monde, 'mucus', effacerMucus, { periode: 10, phase: 9 });
   etape(monde, 'coeurs', deplacerCoeurs, { periode: 10, phase: 9 });
+  etape(monde, 'gisements', releverGisements, { periode: 10, phase: 9 });
   etape(monde, 'intentions', verifierIntentions, { periode: 10, phase: 9 });
+  etape(monde, 'bilans', faireBilans, { periode: 10, phase: 9 });
   installerCommandes(monde);
   return monde;
 }
