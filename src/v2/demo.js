@@ -245,11 +245,11 @@ window.__v2 = {
   // où sont les agents : par classe, dans le corps ou dehors, sur une cellule à veine ou non
   compter() {
     const { A, B } = sim.lireAgents(), W = M.W, H = M.H;
-    const r = { transport: 0, voile: 0, dansCorps: 0, horsCorps: 0, transportSurVeine: 0, porteurs: 0 };
+    const r = { transport: 0, voile: 0, dansCorps: 0, horsCorps: 0, transportSurVeine: 0, porteurs: 0, egares: 0 };
     for (let i = 0; i < sim.N; i++) {
       const s = B[4 * i]; if (s < -0.5) continue;
       const x = Math.floor(A[4 * i] / CELL), y = Math.floor(A[4 * i + 1] / CELL), c = x >= 0 && y >= 0 && x < W && y < H ? y * W + x : -1;
-      if (s < 0.5) { r.transport++; if (c >= 0 && peau.corps[4 * c + 1] > 0) r.transportSurVeine++; if (B[4 * i + 1] > 3.5) r.porteurs++; } else r.voile++;
+      if (s < 0.5) { r.transport++; if (c >= 0 && peau.corps[4 * c + 1] > 0) r.transportSurVeine++; if (B[4 * i + 1] >= 16) r.porteurs++; if (Math.floor(B[4 * i + 1] / 8) % 2 === 1) r.egares++; } else r.voile++;
       if (c >= 0 && M.alive[c]) r.dansCorps++; else r.horsCorps++;
     }
     return r;

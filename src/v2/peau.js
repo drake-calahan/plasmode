@@ -32,7 +32,7 @@ export const REGLAGES_PEAU = {
   Qref: 2,            // débit qui donne la pleine vitesse d'écoulement
   grainMax: 60,       // quantité d'un grain plein, par cellule
   traitK: 0.11,       // demi-largeur du trait d'une veine, en cellules, par unité de D^(1/4) (comme le rendu du prototype)
-  monte: 0.5, tombe: 0.45,   // lissage de la biomasse affichée, par tic : part du chemin faite en montant, part gardée en tombant
+  monte: 0.7, tombe: 0.6,   // lissage de la biomasse affichée, par tic : part du chemin faite en montant, part gardée en tombant
   jeune: 12,          // tics pendant lesquels une cellule neuve est « jeune » (le front s'allume)
   // ---- le pouls ----
   periode: 360,       // pas de peau par battement (6 s)
@@ -41,29 +41,29 @@ export const REGLAGES_PEAU = {
   // ---- la matière ----
   capacite: 220000,   // unités de matière que la totalité des agents sait représenter (fixe le nombre d'agents par unité de matière)
   partTransport: 0.7, // part des places d'agents réservées au transport (les cordons) ; le reste fait le voile
-  rhoVeine: 2.6,      // matière par unité de surface dans le tube d'un tronc franc (la piste vaut environ 1,1 fois cette densité)
-  rhoFine: 0.25,      // part de cette densité dans la plus fine des veines
-  rhoVoile: 0.16,     // matière par unité de surface sur le tissu (biomasse 1)
+  rhoVeine: 2.2,      // matière par unité de surface dans le tube d'un tronc franc (la piste vaut environ 1,1 fois cette densité)
+  rhoFine: 0.14,      // part de cette densité dans la plus fine des veines
+  rhoVoile: 0.2,      // matière par unité de surface sur le tissu (biomasse 1)
   tubeK: 1.0, tubeM: 0.5,    // demi-largeur du tube que suivent les agents : tubeK × demi-largeur du trait + tubeM (unités de monde)
   portee: 2.4,        // un agent de transport s'accroche à une veine jusqu'à cette distance, en demi-largeurs de tube
   vieTransport: 7, vieVoile: 9,    // durée de vie moyenne d'un agent (s) : la matière se renouvelle et suit le corps
   remplir: 0.6,       // temps (s) pour combler un manque d'agents (un front qui pousse, un départ)
   plein: 0.85,        // au-delà de cette part des places occupées, la densité baisse et chaque agent dépose davantage
-  front: 3,           // sursaut de naissances sur les cellules jeunes
-  // ---- agents : vitesse, capteurs (comme la v1 : distance, angle, virage), faim, etc. ----
-  transport: { vitesse: 46, capteur: 7, angle: 0.55, virage: 0.42, faim: 0.10, regen: 1.2, repulsion: 0.0, agitation: 0.10, saturation: 2.2 },
-  voile: { vitesse: 44, capteur: 9, angle: 0.60, virage: 0.42, faim: 0.10, regen: 1.0, repulsion: 0.35, agitation: 0.22, saturation: 0.9 },
+  front: 12,          // sursaut de naissances sur les cellules jeunes (un front qui pousse s'allume en une seconde)
+  // ---- agents : vitesse, capteurs (comme la v1 : distance, angle, virage), faim, goût pour sa propre piste (attrait), etc. ----
+  transport: { vitesse: 46, capteur: 7, angle: 0.55, virage: 0.42, faim: 0.10, regen: 1.2, repulsion: 0.0, agitation: 0.10, saturation: 2.2, attrait: 1 },
+  voile: { vitesse: 36, capteur: 6, angle: 0.70, virage: 0.50, faim: 0.10, regen: 1.0, repulsion: 0.35, agitation: 0.6, saturation: 0.14, attrait: 0.2 },
   lent: 4, cours: 30, coursGrain: 95,   // sur une veine : vitesse plancher, vitesse du gros des agents et des grains au plein débit (unités/s)
   virageVeine: 0.9,   // virage maximal par pas pour suivre une veine
   accroche: 1.6,      // attrait des veines pour un agent de transport égaré
-  mortDehors: 1.5, mortEgare: 0.55, seuilCorps: 0.06,   // faim hors du corps, faim d'un agent de transport loin de toute veine, biomasse sous laquelle on est dehors
+  mortDehors: 1.0, mortEgare: 1.0, seuilCorps: 0.06,   // faim hors du corps, faim d'un agent de transport loin de toute veine, biomasse sous laquelle on est dehors
   balance: 10,        // vitesse à laquelle le flux du tissu balance le voile, au plus fort du battement (unités/s)
-  hors: 0.8,          // évaporation supplémentaire de la piste hors du corps, par pas
+  hors: 0.9,          // évaporation supplémentaire de la piste hors du corps, par pas
   // ---- piste ----
   decay: [0.90, 0.90], diff: 0.42,
   fxDecay: [0.84, 0.955, 0.90, 0.93], fxDiff: 0.45,
   // ---- grains de lumière ----
-  grainEcart: 16,     // distance moyenne entre deux grains sur un tronc franc (unités de monde)
+  grainEcart: 6,      // un porteur naît tous les grainEcart (unités de monde) le long d'un tronc franc ; il vit peu : il meurt une fois livré
   grainTaille: 1.5,   // diamètre d'un grain (unités de monde)
   grainEclat: 1.0,
 };
@@ -114,7 +114,7 @@ export class Peau {
       const t = cl[s], b = s * 4;
       P.traitA[b] = t.vitesse; P.traitA[b + 1] = t.capteur; P.traitA[b + 2] = t.angle; P.traitA[b + 3] = t.virage;
       P.traitB[b] = t.faim; P.traitB[b + 1] = t.regen; P.traitB[b + 2] = vie[s]; P.traitB[b + 3] = t.repulsion;
-      P.traitC[b] = t.agitation; P.traitC[b + 1] = t.saturation; P.traitC[b + 2] = s === 0 ? R.accroche : 0; P.traitC[b + 3] = 0;
+      P.traitC[b] = t.agitation; P.traitC[b + 1] = t.saturation; P.traitC[b + 2] = s === 0 ? R.accroche : 0; P.traitC[b + 3] = t.attrait;
     }
     P.cours[0] = R.lent; P.cours[1] = R.cours; P.cours[2] = R.coursGrain; P.cours[3] = R.virageVeine;
     P.mort[0] = R.mortDehors; P.mort[1] = R.mortEgare; P.mort[2] = R.seuilCorps; P.mort[3] = R.balance; P.hors = R.hors;

@@ -663,9 +663,14 @@ export class Sim {
 //
 // Deux classes d'agents, fixées par le tempérament (B.w) :
 //   transport (B.w < uClasse, espèce 0, canal R de la piste) : naît dans le tube d'une veine, la suit dans le sens du débit,
-//             va et vient avec le pouls ; quelques-uns portent un grain de lumière ;
-//   voile     (espèce 1, canal G) : naît sur le tissu, y erre à la manière de la v1, ne franchit pas le bord du corps.
+//             va et vient avec le pouls, fait demi-tour au bout d'une veine sans suite ; quelques-uns portent un grain de
+//             lumière, qui ne remonte guère le courant et s'éteint une fois livré ; égaré loin de toute veine, il ne dépose plus ;
+//   voile     (espèce 1, canal G) : naît sur le tissu, s'y étale en nappe (il fuit sa propre piste dès qu'elle sature),
+//             se balance avec le flux, ne franchit pas le bord du corps.
 // Hors du corps, tous s'éteignent en moins d'une seconde.
+// État d'un agent : A = x, y, cap, énergie ; B = espèce (−1 : place libre), drapeaux, âge, tempérament.
+// Drapeaux d'un agent en vie (somme) : 1 demi-tour pris pendant la systole, 2 pendant la diastole, 4 né sur une cellule jeune,
+// 8 égaré, 16 porteur de grain sur une veine (+ son éclat, en partie décimale). D'une place libre : 2 = mort hors du corps.
 // ======================================================================================================================
 const PEAU_AGENT_FS = `#version 300 es
 precision highp float;
@@ -681,7 +686,7 @@ uniform vec4 uCours;             // vitesse plancher, du gros des agents, des gr
 uniform vec4 uMort;              // faim hors du corps, faim d'un agent de transport égaré, seuil de biomasse, balancement du voile
 uniform vec4 uTraitA[2];         // vitesse, distance du capteur, angle du capteur, virage
 uniform vec4 uTraitB[2];         // faim, régénération, durée de vie, répulsion de l'autre classe
-uniform vec4 uTraitC[2];         // agitation, saturation, attrait des veines, -
+uniform vec4 uTraitC[2];         // agitation, saturation, attrait des veines, goût pour sa propre piste (1 : comme en v1 ; 0 : on s'étale)
 layout(location=0) out vec4 oA;
 layout(location=1) out vec4 oB;
 
@@ -715,7 +720,7 @@ void arete(vec2 f, vec2 a, vec2 b, float code, vec2 cap, float pl, inout vec4 be
   float score = d/w;
   if(pl != 0.0){
     float sg = q*pl >= 0.0 ? 1.0 : -1.0;
-    if((sg > 0.0 ? hh : 1.0 - hh) >= 1.0) return;      // arrivé au bout : cette arête ne mène plus nulle part
+    if((sg > 0.0 ? hh : 1.0 - hh) >= 0.85) return;     // presque au bout : cette arête ne mène plus nulle part
     score -= 0.35*dot(cap, t*sg) + 0.3*st;             // de préférence droit devant, et vers la plus grosse
   }
   if(score < bs){ bs = score; best = vec4(d, w, q, st); vT = t; vLat = dot(pa, vec2(-t.y, t.x))*uCell; }
@@ -737,14 +742,15 @@ vec4 veine(vec2 p, vec2 cap, float pl){
   return best;
 }
 
-// ce que flaire un capteur : sa propre piste (comme en v1), jamais hors du corps ; un agent de transport égaré sent les veines
+// ce que flaire un capteur : sa propre piste (comme en v1, mais le voile n'y prend guère goût et la fuit dès qu'elle sature :
+// il s'étale en nappe et gagne aussitôt les cellules neuves), jamais hors du corps ; un agent de transport égaré sent les veines
 float sense(vec2 p, int s, float repel, float accroche){
   vec2 uv = p/uSim;
   vec4 c = textureLod(uCorps, uv, 0.0);
   if(c.r < uMort.z) return -60.0;
   vec4 t = textureLod(uTrail, uv, 0.0);
   float own = t[s], oth = t[1 - s], sat = uTraitC[s].y;
-  return log(1.0 + min(own, sat)) - 0.9*max(0.0, own - sat) - repel*log(1.0 + oth) + accroche*c.g;
+  return uTraitC[s].w*log(1.0 + min(own, sat)) - 0.9*max(0.0, own - sat) - repel*log(1.0 + oth) + accroche*c.g;
 }
 
 void main(){
@@ -768,13 +774,13 @@ void main(){
       if(v.x >= 0.0 && v.x < v.y && u < uNaitre.x*(uVeine.z + (1.0 - uVeine.z)*v.w)*(1.0 + uNaitre.z*jeune)){
         float sg = v.z*pl >= 0.0 ? 1.0 : -1.0;
         oA = vec4(p, atan(vT.y*sg, vT.x*sg), 1.0);
-        oB = vec4(0.0, jeune > 0.3 ? 3.0 : 0.0, 0.0, B.w);
+        oB = vec4(0.0, jeune > 0.3 ? 4.0 : 0.0, 0.0, B.w);
       }
     } else {
       float bm = textureLod(uCorps, uv, 0.0).r;
       if(bm >= uMort.z && u < uNaitre.y*bm*(1.0 + uNaitre.z*jeune)){
         oA = vec4(p, rnd()*6.2831853, 1.0);
-        oB = vec4(1.0, jeune > 0.3 ? 3.0 : 0.0, 0.0, B.w);
+        oB = vec4(1.0, jeune > 0.3 ? 4.0 : 0.0, 0.0, B.w);
       }
     }
     return;
@@ -785,16 +791,19 @@ void main(){
   float bm = textureLod(uCorps, p/uSim, 0.0).r;
   bool dehors = bm < uMort.z;
   float speed = ta.x*(0.85 + 0.3*fract(B.w*13.7));
-  float hunger = tb.x, flag = 0.0;
-  bool guide = false;
+  float hunger = tb.x, flag = 0.0, bits = floor(B.y + 0.001);
+  bool guide = false, livre = false;
   vec2 derive = vec2(0.0);
 
   if(transport){
-    vec4 v = veine(p, vec2(cos(h), sin(h)), pl);
+    // le demi-tour pris au bout d'une veine ne vaut que pour la moitié de battement où il a été pris
+    bool contre = pl >= 0.0 ? mod(bits, 2.0) > 0.5 : mod(floor(bits/2.0), 2.0) > 0.5;
+    float pa = contre ? -pl : pl;
+    vec4 v = veine(p, vec2(cos(h), sin(h)), pa);
     if(v.x >= 0.0){
       // sur une veine : on la suit dans le sens du débit (que le pouls renverse), chacun sur sa file
       guide = true;
-      float sg = v.z*pl >= 0.0 ? 1.0 : -1.0;
+      float sg = v.z*pa >= 0.0 ? 1.0 : -1.0;
       vec2 n = vec2(-vT.y, vT.x);
       float file = (fract(B.w*53.17) - 0.5)*1.5*v.y;
       vec2 want = vT*sg - n*clamp((vLat - file)/max(v.y, 0.75), -1.5, 1.5)*0.9;
@@ -802,8 +811,13 @@ void main(){
       h += clamp(dh, -uCours.w, uCours.w);
       float fk = abs(v.z)*abs(pl);
       speed = (uCours.x + (porteur ? uCours.z : uCours.y)*fk)*(0.8 + 0.4*fract(B.w*29.3));
-      if(porteur) flag = 4.0 + min(1.0, 0.25 + fk*1.6);
-    } else hunger += uMort.y;
+      if(porteur) flag = 16.0 + 0.9*min(1.0, 0.25 + fk*1.6);
+    } else {
+      // plus de veine devant : au bout d'un cul-de-sac on fait demi-tour (le porteur, lui, a livré son grain) ; loin de tout, on est égaré
+      if(porteur) livre = true; else contre = !contre;
+      flag = 8.0; hunger += uMort.y;
+    }
+    if(contre) flag += pl >= 0.0 ? 1.0 : 2.0;
   } else {
     // le voile se balance avec le flux qui traverse le tissu
     vec4 fl = textureLod(uFlux, p/uSim, 0.0);
@@ -831,7 +845,7 @@ void main(){
   if(!dehors && (guide || !transport)) e += uDt*tb.y;
   e = min(e, 1.0);
   float age = B.z + uDt, sp = float(s);
-  if(e <= 0.0 || age > tb.z*(0.6 + 0.8*fract(B.w*17.31))){ sp = -1.0; flag = e <= 0.0 && dehors ? 2.0 : 0.0; }
+  if(e <= 0.0 || livre || age > tb.z*(0.6 + 0.8*fract(B.w*17.31))){ sp = -1.0; flag = e <= 0.0 && dehors ? 2.0 : 0.0; }
   oA = vec4(np, h, e);
   oB = vec4(sp, flag, age, B.w);
 }`;
@@ -854,9 +868,11 @@ void main(){
   vCol = vec4(0.0); vFx = vec4(0.0);
   float size = 1.0;
   if(B.x > -0.5){
+    float c = floor(B.y + 0.001);
+    if(mod(floor(c/8.0), 2.0) > 0.5) clip = vec2(-5.0);                 // égaré : ne dépose rien
     vCol[int(B.x + 0.5)] = uDep[int(B.x + 0.5)];
-    if(B.y > 3.5){ size = uGrain.y; vFx.r = uGrain.z*(B.y - 4.0); vCol /= size*size; }
-    else if(B.y > 2.5) vFx.b = 0.5*uFxK;       // né sur une cellule jeune : le front s'allume
+    if(c > 15.5){ size = uGrain.y; vFx.r = uGrain.z*(B.y - c)/0.9; vCol /= size*size; }   // porteur : un grain de lumière
+    else if(mod(floor(c/4.0), 2.0) > 0.5) vFx.b = 0.5*uFxK;             // né sur une cellule jeune : le front s'allume
   } else if(B.y > 1.5) vFx.g = uFxK;           // mort hors du corps : une braise
   else clip = vec2(-5.0);
   gl_Position = vec4(clip, 0.0, 1.0);
