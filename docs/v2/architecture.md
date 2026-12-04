@@ -1,0 +1,97 @@
+# PLASMODE 2.0 : architecture
+
+La v2 inverse l'architecture de la v1. Une **simulation logique** sur le processeur fait autorité : elle décide de tout ce qui compte dans une partie. Les agents sur la carte graphique ne sont plus que la **peau** : ils dessinent ce que la logique a décidé, et rien de ce qu'ils font n'y retourne.
+
+Ce document dit où va chaque chose et quelles règles le code doit respecter. Les règles du corps (transport, veines, croissance) sont décrites dans `docs/v2/modele.md`.
+
+## Les quatre couches
+
+| Dossier | Rôle | Dépend de | Se teste |
+|---|---|---|---|
+| `src/logique/` | L'état du monde et ses règles : corps, veines, nutriments, structures, rivales, lieux. Aucun accès au navigateur. | rien | sous Node (`npm test`) |
+| `src/peau/` | Le rendu : textures écrites depuis l'état logique, agents GPU, veines, lentilles. | `logique` (lecture seule) | sur une vraie carte graphique (`tools/banc.ps1`) |
+| `src/interface/` | Les entrées (souris, doigts, clavier), la caméra, le HUD, le carnet, les menus. | `logique` (lecture, commandes) | sous Node pour la traduction des gestes, au banc pour le reste |
+| `src/jeu/` | La boucle principale, la campagne, la sauvegarde, le son, les modes. | les trois autres | au banc |
+
+Une couche n'importe jamais une couche placée plus bas dans ce tableau. `src/logique/` n'importe que `src/logique/`.
+
+## La logique : un état, des fonctions
+
+L'état d'une partie est un seul objet, `monde`, fait de tableaux typés et de données simples. Les règles sont des fonctions qui prennent `monde` et le modifient. Il n'y a ni classe à état caché, ni fermeture qui retient une valeur de jeu : tout ce qui compte est dans `monde`, donc tout se sauvegarde, se compare et se rejoue.
+
+### La maille
+
+- Une grille de `L × H` cellules, 8 voisines par cellule. Le bord de la grille est toujours un mur : aucune boucle ne teste les limites.
+- Une cellule a au plus un propriétaire (`proprio[i]`, 0 = libre, 1 à 4 = organisme).
+- Chaque cellule possède quatre arêtes : Est, Sud, Sud-Est, Sud-Ouest (`4·i + k`). Les quatre autres appartiennent aux voisines. Une arête n'existe qu'entre deux cellules du même organisme. Sa conductance `D` est la veine.
+- Longueur d'une arête : 1 (droite) ou √2 (diagonale).
+
+### Ce que porte une cellule
+
+| Tableau | Type | Sens |
+|---|---|---|
+| `mur` | Uint8 | 1 : infranchissable |
+| `reserve[k]`, `richesse[k]` | Float64 | gisement du nutriment `k` : quantité restante, concentration qu'il peut imposer |
+| `proprio` | Uint8 | organisme propriétaire |
+| `m` | Float64 | biomasse de la cellule, de 0 à 1 |
+| `phi[k]` | Float64 | concentration du nutriment `k` dans la cellule |
+| `tissu` | Uint8 | vocation de la cellule (0 : tissu ordinaire) |
+| `D`, `Q` (4 par cellule) | Float64 | conductance et débit de chaque arête |
+
+Les autres tableaux (usage, satisfaction, mucus, empreintes, notes des pointes, tableaux de travail du solveur) sont décrits dans `modele.md`.
+
+### Les organismes
+
+`monde.organismes[id]` porte ce qui n'est pas par cellule : la liste de ses cellules (ordre stable, sauvegardé), ses paramètres de croissance (issus de son génome), ses appels en cours, son pouls, ses structures reconnues, ses statistiques. Le joueur est un organisme comme les autres : une rivale suit exactement les mêmes règles avec d'autres gènes.
+
+### Un tic
+
+`avancer(monde)` fait avancer la partie d'un dixième de seconde, toujours dans le même ordre :
+
+1. appliquer les commandes reçues (joueur, rivales) ;
+2. faire évoluer le lieu (aléas, lumière, apports) ;
+3. pour chaque organisme, dans l'ordre des identifiants : pointes, transport de chaque nutriment, bilans, veines, tissu, croissance, morts ;
+4. résoudre les contacts entre organismes ;
+5. une fois par seconde : reconnaître les structures, mettre à jour les statistiques, laisser décider les rivales, vérifier les objectifs ;
+6. publier les événements du tic.
+
+### Commandes et événements
+
+- Le joueur et les rivales n'écrivent jamais dans `monde`. Ils **soumettent des commandes** (`appeler`, `couper`, `vocation`, `regler`…), datées du tic où elles s'appliquent et gardées dans `monde.journal`. Une partie se rejoue à l'identique à partir de sa graine et de son journal.
+- La logique ne parle à l'interface que par des **événements** (`monde.evenements`) : structure reconnue, gisement épuisé, contact, objectif atteint. Le carnet, le son et le HUD les consomment.
+
+## Le déterminisme
+
+Deux machines qui partent de la même graine et du même journal obtiennent le même état, au bit près. C'est ce qui permet les tests, les parties rejouées, la boîte du jour et l'équilibrage par parties automatiques.
+
+Règles pour tout fichier de `src/logique/` (vérifiées par `npm run verifier`) :
+
+- seulement `+ − × ÷`, `Math.sqrt`, `Math.abs`, `Math.min`, `Math.max`, `Math.floor`, `Math.ceil`, `Math.round`, `Math.trunc`, `Math.imul`, `Math.fround` ;
+- jamais `Math.random`, `Date`, `performance.now`, ni `exp`, `pow`, `log`, `sin`, `cos`, `hypot`, `atan2`, ni l'opérateur `**` : leur dernier chiffre varie d'un navigateur à l'autre ;
+- le hasard vient de `alea.js` (générateur à graine, bruit par cellule) ; une puissance non entière passe par `puissance()` ;
+- aucune itération sur un `Map`, un `Set` ou les clés d'un objet dont l'ordre dépendrait de l'histoire de la partie ;
+- aucune allocation dans un tic (les tableaux de travail sont créés avec le monde).
+
+`empreinte()` (dans `alea.js`) résume un état en un entier : deux parties identiques ont la même empreinte à chaque tic.
+
+## Rien ne se crée
+
+La matière est comptée. Pour chaque nutriment, la somme « gisements + stocks du corps + matière des tissus + ce qui a été brûlé − ce que le lieu a apporté » reste constante pendant toute la partie. Seul l'entretien brûle de la matière. Un test le vérifie sur des parties entières ; une règle qui crée ou perd de la matière est un bogue.
+
+## Les tests
+
+| Niveau | Outil | Ce qu'il prouve |
+|---|---|---|
+| Règles | `npm test` (Node, sans dépendance) | solveur exact, matière conservée, déterminisme, chaque règle du modèle |
+| Émergence | `npm test` + `node tools/voir.mjs` | sur des cartes de référence, le corps forme bien des troncs, des deltas, des boucles ; les images se relisent dans `shots/` |
+| Équilibrage | `node tools/arene.mjs` | parties automatiques (organismes scriptés ou rivales entre elles) : durées, vainqueurs, stratégies dominantes |
+| Rendu et interface | `tools/banc.ps1` (Chrome sans fenêtre sur une vraie carte graphique) | le jeu démarre, la peau suit la logique, la cadence tient, les captures sont lisibles |
+
+Un changement de règle s'accompagne de son test. On ne désactive jamais un test pour faire passer une vérification.
+
+## Conventions
+
+- Français partout (noms, commentaires, documents), sans accent dans les identifiants.
+- Modules ES natifs, aucune dépendance, aucun outil de compilation.
+- Un fichier, une responsabilité ; les boucles chaudes restent compactes, le reste se lit.
+- Les unités de la logique : la cellule (longueur), la seconde (temps, 10 tics), l'unité de matière (ce que contient une unité de biomasse d'un nutriment est fixé par les gènes).
