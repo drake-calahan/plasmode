@@ -50,9 +50,9 @@ Les autres tableaux (usage, satisfaction, mucus, empreintes, notes des pointes, 
 
 1. appliquer les commandes reçues (joueur, rivales) ;
 2. faire évoluer le lieu (aléas, lumière, apports) ;
-3. les étapes du corps, dans cet ordre : pouls, pointes, transport de chaque nutriment (avec les bilans locaux et l'épaississement), veines, tissu, croissance, morts ; puis, une fois par seconde, l'effacement du mucus et le déplacement des cœurs affamés. Chaque étape traite tous les organismes, dans l'ordre que donne `ordre(monde)` : il tourne d'un cran à chaque tic, pour qu'aucun organisme ne soit toujours servi le premier (une cellule disputée va au premier servi) ;
+3. les étapes du corps, dans cet ordre : pouls, pointes, transport de chaque nutriment (avec les bilans locaux et l'épaississement), veines, tissu, croissance, morts (relevé, puis enterrement) ; puis, une fois par seconde (au dernier tic de chaque seconde), l'effacement du mucus, le déplacement des cœurs, le relevé des gisements, les intentions atteintes et les bilans des organismes. Les étapes de pouls à morts, et le déplacement des cœurs, traitent les organismes dans l'ordre que donne `ordre(monde)` : il tourne d'un cran à chaque tic, pour qu'aucun organisme ne soit toujours servi le premier (une cellule disputée va au premier servi). Le détail de chaque étape est dans `modele.md` ;
 4. résoudre les contacts entre organismes ;
-5. une fois par seconde : reconnaître les structures, mettre à jour les statistiques, laisser décider les rivales, vérifier les objectifs ;
+5. une fois par seconde : reconnaître les structures, mettre à jour les statistiques de la partie, laisser décider les rivales, vérifier les objectifs ;
 6. publier les événements du tic.
 
 ### Commandes et événements
@@ -82,7 +82,7 @@ Règles pour tout fichier de `src/logique/` (vérifiées par `npm run verifier`)
 
 ## Rien ne se crée
 
-La matière est comptée. Pour chaque nutriment, la somme « gisements + stocks du corps + matière des tissus + ce qui a été brûlé − ce que le lieu a apporté » reste constante pendant toute la partie. Seul l'entretien brûle de la matière. Un test le vérifie sur des parties entières ; une règle qui crée ou perd de la matière est un bogue.
+La matière est comptée. Pour chaque nutriment, la somme « sol (gisements et détritus) + stocks du corps (stock mobile, réserves, chantiers) + matière des tissus + trésors + ce qui a été brûlé − ce que le lieu a apporté » reste constante pendant toute la partie. Ne brûlent que l'entretien, le prix du pouls, la part non recyclée d'un tissu qui se résorbe ou meurt, l'autodigestion, le périssable, le trop-plein du trésor et ses dépenses (la liste et les transferts sont dans `modele.md`). Un test le vérifie à chaque tic de parties entières ; une règle qui crée ou perd de la matière est un bogue.
 
 ## Les tests
 
