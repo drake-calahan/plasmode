@@ -6,6 +6,8 @@ import { program, tex, fbo, target, double, FULL_VS, bindTex } from './gl.js';
 export const BASE_W = 1720, BASE_H = 720;
 export let SIM_W = BASE_W, SIM_H = BASE_H;
 export function setWorld(k = 1) { SIM_W = BASE_W * k; SIM_H = BASE_H * k; }
+// v2 : le monde est la maille du corps logique (cellules × unités par cellule), pas une boîte de 1720 × 720
+export function setWorldSize(w, h) { SIM_W = w; SIM_H = h; }
 export const NUT_W = 430, NUT_H = 180;     // champ nourricier (÷4)
 export const LOW_W = 215, LOW_H = 90;      // densité lue par le CPU (÷8)
 export const MAX_SRC = 64, MAX_WILL = 12, MAX_LIGHT = 4, SPAWN_N = 256, MAX_TOX = 12;
@@ -650,5 +652,397 @@ export class Sim {
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
     this.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
+  }
+}
+
+// ======================================================================================================================
+// v2 — LA PEAU. Les mêmes agents, la même piste, le même dépôt ; mais ils ne décident plus de rien : ils habillent
+// le corps logique (src/v2/reseau.js) que le pilote (src/v2/peau.js) leur décrit dans trois petites textures à la
+// résolution de la maille. Un pas = trois passes (agents, dépôt, diffusion) : ni odeurs, ni champ nourricier, ni courants
+// tracés, ni carte de densité relue par le processeur. Rien de ce que calcule la carte graphique ne retourne à la logique.
+//
+// Deux classes d'agents, fixées par le tempérament (B.w) :
+//   transport (B.w < uClasse, espèce 0, canal R de la piste) : naît dans le tube d'une veine, la suit dans le sens du débit,
+//             va et vient avec le pouls ; quelques-uns portent un grain de lumière ;
+//   voile     (espèce 1, canal G) : naît sur le tissu, y erre à la manière de la v1, ne franchit pas le bord du corps.
+// Hors du corps, tous s'éteignent en moins d'une seconde.
+// ======================================================================================================================
+const PEAU_AGENT_FS = `#version 300 es
+precision highp float;
+precision highp sampler2D;
+uniform sampler2D uA, uB, uTrail, uCorps, uAretes, uFlux;
+uniform vec2 uSim, uMaille;      // taille du monde (unités), de la maille (cellules)
+uniform float uCell, uDt, uFrameF, uClasse;
+uniform vec4 uBoite;             // boîte englobante du corps : x, y, largeur, hauteur
+uniform vec4 uNaitre;            // probabilité de naissance (transport, voile), sursaut au front, part des porteurs de grains
+uniform vec4 uVeine;             // tube : demi-largeur de base, pente (× force), densité relative de la veine la plus fine, portée
+uniform vec4 uPouls;             // battement symétrique, battement des grains, phase des tirets, systole
+uniform vec4 uCours;             // vitesse plancher, du gros des agents, des grains ; virage maximal sur une veine
+uniform vec4 uMort;              // faim hors du corps, faim d'un agent de transport égaré, seuil de biomasse, balancement du voile
+uniform vec4 uTraitA[2];         // vitesse, distance du capteur, angle du capteur, virage
+uniform vec4 uTraitB[2];         // faim, régénération, durée de vie, répulsion de l'autre classe
+uniform vec4 uTraitC[2];         // agitation, saturation, attrait des veines, -
+layout(location=0) out vec4 oA;
+layout(location=1) out vec4 oB;
+
+// Tirage au sort en flottants seulement (voir AGENT_FS : pas d'entier non signé sur Adreno). Le pas de 4096 évite
+// que deux agents d'une même ligne partagent leur suite quand la texture fait 2048 de large.
+float md(float a, float b){ float v = a - b*floor(a/b); v += v < 0.0 ? b : 0.0; v -= v >= b ? b : 0.0; return v; }
+float perm(float x){ return md((x*34.0 + 1.0)*x, 289.0); }
+vec3 gS;
+float rnd(){ gS = vec3(md(gS.x*171.0, 30269.0), md(gS.y*172.0, 30307.0), md(gS.z*170.0, 30323.0)); return fract(gS.x/30269.0 + gS.y/30307.0 + gS.z/30323.0); }
+void seedRnd(){
+  float k = floor(gl_FragCoord.x) + floor(gl_FragCoord.y)*4096.0;
+  float a = perm(md(k, 289.0)), b = perm(md(floor(k/289.0) + a, 289.0)), c = perm(md(floor(k/83521.0) + b + uFrameF, 289.0)), d = perm(md(uFrameF*7.0 + c, 289.0));
+  gS = vec3(1.0 + md(a*289.0 + b + uFrameF*997.0, 30268.0), 1.0 + md(b*289.0 + c + uFrameF*911.0, 30306.0), 1.0 + md(c*289.0 + d + uFrameF*577.0, 30322.0));
+  rnd(); rnd();
+}
+
+// ---- les veines : les six arêtes du carré dont les coins sont quatre centres de cellules voisins ----
+vec2 vT; float vLat;             // de la veine retenue : tangente (dans le sens de l'arête), écart signé à l'axe (unités)
+// f : position dans le carré (en cellules) ; a → b : l'arête ; code : force (partie entière) et débit signé (partie décimale)
+// pl : battement vu par l'agent (0 : simple question de géométrie, pour une naissance) ; cap : sa direction
+void arete(vec2 f, vec2 a, vec2 b, float code, vec2 cap, float pl, inout vec4 best, inout float bs){
+  float A = floor(code);
+  if(A < 0.5) return;
+  float st = (A - 1.0)/254.0, q = (code - A - 0.5)/0.49;
+  float w = uVeine.x + uVeine.y*st;
+  vec2 ba = b - a, pa = f - a;
+  float L2 = dot(ba, ba), hh = dot(pa, ba)/L2;
+  float d = length(pa - ba*clamp(hh, 0.0, 1.0))*uCell;
+  if(d > w*uVeine.w) return;
+  vec2 t = ba*inversesqrt(L2);
+  float score = d/w;
+  if(pl != 0.0){
+    float sg = q*pl >= 0.0 ? 1.0 : -1.0;
+    if((sg > 0.0 ? hh : 1.0 - hh) >= 1.0) return;      // arrivé au bout : cette arête ne mène plus nulle part
+    score -= 0.35*dot(cap, t*sg) + 0.3*st;             // de préférence droit devant, et vers la plus grosse
+  }
+  if(score < bs){ bs = score; best = vec4(d, w, q, st); vT = t; vLat = dot(pa, vec2(-t.y, t.x))*uCell; }
+}
+// rend (distance à l'axe, demi-largeur du tube, débit signé −1..1, force 0..1) ; x < 0 : aucune veine à portée
+vec4 veine(vec2 p, vec2 cap, float pl){
+  vec2 g = p/uCell - 0.5, c = floor(g), f = g - c;
+  ivec2 ic = ivec2(c), mx = ivec2(uMaille) - 1;
+  vec4 e00 = texelFetch(uAretes, clamp(ic, ivec2(0), mx), 0);
+  vec4 e10 = texelFetch(uAretes, clamp(ic + ivec2(1, 0), ivec2(0), mx), 0);
+  vec4 e01 = texelFetch(uAretes, clamp(ic + ivec2(0, 1), ivec2(0), mx), 0);
+  vec4 best = vec4(-1.0); float bs = 1e9;
+  arete(f, vec2(0.0, 0.0), vec2(1.0, 0.0), e00.r, cap, pl, best, bs);
+  arete(f, vec2(0.0, 0.0), vec2(0.0, 1.0), e00.g, cap, pl, best, bs);
+  arete(f, vec2(0.0, 0.0), vec2(1.0, 1.0), e00.b, cap, pl, best, bs);
+  arete(f, vec2(1.0, 0.0), vec2(1.0, 1.0), e10.g, cap, pl, best, bs);
+  arete(f, vec2(1.0, 0.0), vec2(0.0, 1.0), e10.a, cap, pl, best, bs);
+  arete(f, vec2(0.0, 1.0), vec2(1.0, 1.0), e01.r, cap, pl, best, bs);
+  return best;
+}
+
+// ce que flaire un capteur : sa propre piste (comme en v1), jamais hors du corps ; un agent de transport égaré sent les veines
+float sense(vec2 p, int s, float repel, float accroche){
+  vec2 uv = p/uSim;
+  vec4 c = textureLod(uCorps, uv, 0.0);
+  if(c.r < uMort.z) return -60.0;
+  vec4 t = textureLod(uTrail, uv, 0.0);
+  float own = t[s], oth = t[1 - s], sat = uTraitC[s].y;
+  return log(1.0 + min(own, sat)) - 0.9*max(0.0, own - sat) - repel*log(1.0 + oth) + accroche*c.g;
+}
+
+void main(){
+  ivec2 id = ivec2(gl_FragCoord.xy);
+  vec4 A = texelFetch(uA, id, 0), B = texelFetch(uB, id, 0);
+  seedRnd();
+  bool transport = B.w < uClasse;
+  int s = transport ? 0 : 1;
+  bool porteur = transport && fract(B.w*97.13) < uNaitre.w;
+  float pl = porteur ? uPouls.y : uPouls.x;
+
+  if(B.x < -0.5){
+    // place libre : un point tiré dans la boîte du corps ; on y naît si le corps logique y est (et selon ce qu'il y est)
+    oA = A; oB = vec4(-1.0, 0.0, 0.0, B.w);
+    vec2 p = uBoite.xy + vec2(rnd(), rnd())*uBoite.zw;
+    vec2 uv = p/uSim;
+    float jeune = textureLod(uFlux, uv, 0.0).a;
+    float u = rnd();
+    if(transport){
+      vec4 v = veine(p, vec2(0.0), 0.0);
+      if(v.x >= 0.0 && v.x < v.y && u < uNaitre.x*(uVeine.z + (1.0 - uVeine.z)*v.w)*(1.0 + uNaitre.z*jeune)){
+        float sg = v.z*pl >= 0.0 ? 1.0 : -1.0;
+        oA = vec4(p, atan(vT.y*sg, vT.x*sg), 1.0);
+        oB = vec4(0.0, jeune > 0.3 ? 3.0 : 0.0, 0.0, B.w);
+      }
+    } else {
+      float bm = textureLod(uCorps, uv, 0.0).r;
+      if(bm >= uMort.z && u < uNaitre.y*bm*(1.0 + uNaitre.z*jeune)){
+        oA = vec4(p, rnd()*6.2831853, 1.0);
+        oB = vec4(1.0, jeune > 0.3 ? 3.0 : 0.0, 0.0, B.w);
+      }
+    }
+    return;
+  }
+
+  vec4 ta = uTraitA[s], tb = uTraitB[s], tc = uTraitC[s];
+  vec2 p = A.xy; float h = A.z, e = A.w;
+  float bm = textureLod(uCorps, p/uSim, 0.0).r;
+  bool dehors = bm < uMort.z;
+  float speed = ta.x*(0.85 + 0.3*fract(B.w*13.7));
+  float hunger = tb.x, flag = 0.0;
+  bool guide = false;
+  vec2 derive = vec2(0.0);
+
+  if(transport){
+    vec4 v = veine(p, vec2(cos(h), sin(h)), pl);
+    if(v.x >= 0.0){
+      // sur une veine : on la suit dans le sens du débit (que le pouls renverse), chacun sur sa file
+      guide = true;
+      float sg = v.z*pl >= 0.0 ? 1.0 : -1.0;
+      vec2 n = vec2(-vT.y, vT.x);
+      float file = (fract(B.w*53.17) - 0.5)*1.5*v.y;
+      vec2 want = vT*sg - n*clamp((vLat - file)/max(v.y, 0.75), -1.5, 1.5)*0.9;
+      float dh = mod(atan(want.y, want.x) - h + 3.14159265, 6.2831853) - 3.14159265;
+      h += clamp(dh, -uCours.w, uCours.w);
+      float fk = abs(v.z)*abs(pl);
+      speed = (uCours.x + (porteur ? uCours.z : uCours.y)*fk)*(0.8 + 0.4*fract(B.w*29.3));
+      if(porteur) flag = 4.0 + min(1.0, 0.25 + fk*1.6);
+    } else hunger += uMort.y;
+  } else {
+    // le voile se balance avec le flux qui traverse le tissu
+    vec4 fl = textureLod(uFlux, p/uSim, 0.0);
+    derive = (fl.rg*255.0 - 128.0)/63.5*fl.b*pl*uMort.w;
+  }
+  if(!guide){
+    float sd = ta.y, sa = ta.z;
+    float F = sense(p + vec2(cos(h), sin(h))*sd, s, tb.w, tc.z);
+    float L = sense(p + vec2(cos(h + sa), sin(h + sa))*sd, s, tb.w, tc.z);
+    float R = sense(p + vec2(cos(h - sa), sin(h - sa))*sd, s, tb.w, tc.z);
+    if(F > L && F > R){ }
+    else if(F < L && F < R){ h += (rnd() - 0.5)*2.0*ta.w; }
+    else if(L > R){ h += ta.w; }
+    else { h -= ta.w; }
+    if(max(F, max(L, R)) < 0.03 && min(F, min(L, R)) > -1.0) h += (rnd() - 0.5)*0.8;
+  }
+  h += (rnd() - 0.5)*tc.x;
+
+  vec2 np = p + (vec2(cos(h), sin(h))*speed + derive)*uDt;
+  // le bord du corps ne se franchit pas de l'intérieur
+  if(!dehors && textureLod(uCorps, np/uSim, 0.0).r < uMort.z){ np = p; h = rnd()*6.2831853; }
+
+  if(dehors) hunger += uMort.x;
+  e -= uDt*hunger;
+  if(!dehors && (guide || !transport)) e += uDt*tb.y;
+  e = min(e, 1.0);
+  float age = B.z + uDt, sp = float(s);
+  if(e <= 0.0 || age > tb.z*(0.6 + 0.8*fract(B.w*17.31))){ sp = -1.0; flag = e <= 0.0 && dehors ? 2.0 : 0.0; }
+  oA = vec4(np, h, e);
+  oB = vec4(sp, flag, age, B.w);
+}`;
+
+// dépôt : un point par agent ; un porteur de grain dépose une tache ronde, plus large, dans le canal des grains de lumière
+const PEAU_POINT_VS = `#version 300 es
+precision highp float;
+precision highp sampler2D;
+uniform sampler2D uA, uB;
+uniform vec2 uSim;
+uniform int uAW;
+uniform vec4 uDep;       // dépôt par agent : transport, voile
+uniform float uFxK;
+uniform vec4 uGrain;     // part des porteurs, taille du point (texels), éclat, -
+out vec4 vCol; out vec4 vFx;
+void main(){
+  ivec2 id = ivec2(gl_VertexID % uAW, gl_VertexID / uAW);
+  vec4 A = texelFetch(uA, id, 0), B = texelFetch(uB, id, 0);
+  vec2 clip = A.xy/uSim*2.0 - 1.0;
+  vCol = vec4(0.0); vFx = vec4(0.0);
+  float size = 1.0;
+  if(B.x > -0.5){
+    vCol[int(B.x + 0.5)] = uDep[int(B.x + 0.5)];
+    if(B.y > 3.5){ size = uGrain.y; vFx.r = uGrain.z*(B.y - 4.0); vCol /= size*size; }
+    else if(B.y > 2.5) vFx.b = 0.5*uFxK;       // né sur une cellule jeune : le front s'allume
+  } else if(B.y > 1.5) vFx.g = uFxK;           // mort hors du corps : une braise
+  else clip = vec2(-5.0);
+  gl_Position = vec4(clip, 0.0, 1.0);
+  gl_PointSize = size;
+}`;
+const PEAU_POINT_FS = `#version 300 es
+precision highp float;
+in vec4 vCol; in vec4 vFx;
+layout(location=0) out vec4 o0;
+layout(location=1) out vec4 o1;
+void main(){
+  vec2 q = gl_PointCoord*2.0 - 1.0;
+  o0 = vCol; o1 = vFx*smoothstep(1.0, 0.25, length(q));
+}`;
+
+// diffusion et évaporation ; hors du corps la piste s'efface plus vite (un corps qui se rétracte ne laisse pas de fantôme)
+const PEAU_DIFFUSE_FS = `#version 300 es
+precision highp float;
+precision highp sampler2D;
+uniform sampler2D uTrail, uFx, uCorps;
+uniform vec4 uDecay, uFxDecay; uniform float uDiff, uFxDiff; uniform vec2 uInv; uniform vec2 uHors;   // seuil de biomasse, évaporation hors du corps
+layout(location=0) out vec4 o0;
+layout(location=1) out vec4 o1;
+void main(){
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec4 c = texelFetch(uTrail, p, 0), s = vec4(0.0);
+  vec4 fc = texelFetch(uFx, p, 0), fs = vec4(0.0);
+  for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
+    s += texelFetch(uTrail, p + ivec2(x, y), 0);
+    fs += texelFetch(uFx, p + ivec2(x, y), 0);
+  }
+  float dans = smoothstep(0.0, uHors.x, texture(uCorps, gl_FragCoord.xy*uInv).r);
+  o0 = mix(c, s/9.0, uDiff)*uDecay*mix(uHors.y, 1.0, dans);
+  o1 = mix(fc, fs/9.0, uFxDiff)*uFxDecay;
+}`;
+
+export class SimPeau {
+  // maille : { W, H, cell } (cellules, unités de monde par cellule). La piste a le même nombre de texels qu'en v1 pour
+  // la même finesse R (round(1720 R) × round(720 R)), répartis selon les proportions de la maille.
+  constructor(gl, agentsW, agentsH, R, maille) {
+    this.gl = gl;
+    this.W = maille.W; this.H = maille.H; this.cell = maille.cell || 8;
+    this.MW = this.W * this.cell; this.MH = this.H * this.cell;
+    const budget = Math.round(BASE_W * R) * Math.round(BASE_H * R), aspect = this.MW / this.MH;
+    this.R0 = R; this.TW = Math.round(Math.sqrt(budget * aspect)); this.TH = Math.round(this.TW / aspect);
+    this.finesse = this.TW / this.MW;         // texels de piste par unité de monde
+    this.AW = agentsW; this.AH = agentsH; this.N = agentsW * agentsH;
+    const F = gl.FLOAT, HF = gl.HALF_FLOAT, NEAR = gl.NEAREST, LIN = gl.LINEAR, UB = gl.UNSIGNED_BYTE;
+    this.agents = double(gl, agentsW, agentsH, gl.RGBA32F, gl.RGBA, F, NEAR, 2);
+    this.trail = double(gl, this.TW, this.TH, gl.RGBA16F, gl.RGBA, HF, LIN, 2);   // [piste (R cordons, G voile), fx (r grains, g braises, b naissances)]
+    // les trois textures du pilote, à la résolution de la maille
+    this.corps = tex(gl, this.W, this.H, gl.RGBA8, gl.RGBA, UB, LIN);
+    this.aretes = tex(gl, this.W, this.H, gl.RGBA32F, gl.RGBA, F, NEAR);
+    this.flux = tex(gl, this.W, this.H, gl.RGBA8, gl.RGBA, UB, LIN);
+    this.version = -1;
+    this.pAgent = program(gl, FULL_VS, PEAU_AGENT_FS, 'peau-agent');
+    this.pPoint = program(gl, PEAU_POINT_VS, PEAU_POINT_FS, 'peau-point');
+    this.pDiff = program(gl, FULL_VS, PEAU_DIFFUSE_FS, 'peau-diffuse');
+    this.vao = gl.createVertexArray();
+    this.frame = 0;
+    this.clear();
+  }
+
+  clear() {
+    const gl = this.gl;
+    const a = new Float32Array(this.N * 4), b = new Float32Array(this.N * 4);
+    // tempéraments : une suite fixe (deux lancements donnent la même peau au grain près du tirage de la carte)
+    let s = 0x2545F491;
+    for (let i = 0; i < this.N; i++) { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; b[i * 4] = -1; b[i * 4 + 3] = ((s >>> 0) % 16777216) / 16777216; }
+    for (const t of [this.agents.a, this.agents.b]) {
+      gl.bindTexture(gl.TEXTURE_2D, t.t[0]);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.AW, this.AH, gl.RGBA, gl.FLOAT, a);
+      gl.bindTexture(gl.TEXTURE_2D, t.t[1]);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.AW, this.AH, gl.RGBA, gl.FLOAT, b);
+    }
+    gl.clearColor(0, 0, 0, 0);
+    for (const f of [this.trail.a.f, this.trail.b.f]) { gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.clear(gl.COLOR_BUFFER_BIT); }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  // envoie les textures du pilote si elles ont changé (une fois par tic logique : 3 × W × H texels)
+  televerser(peau) {
+    if (peau.version === this.version) return false;
+    const gl = this.gl;
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.bindTexture(gl.TEXTURE_2D, this.corps);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.W, this.H, gl.RGBA, gl.UNSIGNED_BYTE, peau.corps);
+    gl.bindTexture(gl.TEXTURE_2D, this.aretes);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.W, this.H, gl.RGBA, gl.FLOAT, peau.aretes);
+    gl.bindTexture(gl.TEXTURE_2D, this.flux);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.W, this.H, gl.RGBA, gl.UNSIGNED_BYTE, peau.flux);
+    this.version = peau.version;
+    return true;
+  }
+
+  // un pas de peau ; P : les nombres du pilote (Peau.P)
+  step(P) {
+    const gl = this.gl;
+    gl.bindVertexArray(this.vao);
+    gl.disable(gl.BLEND);
+    this.frame++;
+
+    // agents
+    let pr = this.pAgent;
+    gl.useProgram(pr.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.agents.b.f);
+    gl.viewport(0, 0, this.AW, this.AH);
+    bindTex(gl, 0, this.agents.a.t[0], pr.u.uA);
+    bindTex(gl, 1, this.agents.a.t[1], pr.u.uB);
+    bindTex(gl, 2, this.trail.a.t[0], pr.u.uTrail);
+    bindTex(gl, 3, this.corps, pr.u.uCorps);
+    bindTex(gl, 4, this.aretes, pr.u.uAretes);
+    bindTex(gl, 5, this.flux, pr.u.uFlux);
+    gl.uniform2f(pr.u.uSim, this.MW, this.MH);
+    gl.uniform2f(pr.u.uMaille, this.W, this.H);
+    gl.uniform1f(pr.u.uCell, this.cell);
+    gl.uniform1f(pr.u.uDt, P.dt);
+    gl.uniform1f(pr.u.uFrameF, this.frame % 16384);
+    gl.uniform1f(pr.u.uClasse, P.classe);
+    gl.uniform4fv(pr.u.uBoite, P.boite);
+    gl.uniform4fv(pr.u.uNaitre, P.naitre);
+    gl.uniform4fv(pr.u.uVeine, P.veine);
+    gl.uniform4fv(pr.u.uPouls, P.pouls);
+    gl.uniform4fv(pr.u.uCours, P.cours);
+    gl.uniform4fv(pr.u.uMort, P.mort);
+    gl.uniform4fv(pr.u.uTraitA, P.traitA);
+    gl.uniform4fv(pr.u.uTraitB, P.traitB);
+    gl.uniform4fv(pr.u.uTraitC, P.traitC);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    this.agents.swap();
+
+    // dépôt
+    pr = this.pPoint;
+    gl.useProgram(pr.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.trail.a.f);
+    gl.viewport(0, 0, this.TW, this.TH);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+    bindTex(gl, 0, this.agents.a.t[0], pr.u.uA);
+    bindTex(gl, 1, this.agents.a.t[1], pr.u.uB);
+    gl.uniform2f(pr.u.uSim, this.MW, this.MH);
+    gl.uniform1i(pr.u.uAW, this.AW);
+    gl.uniform4fv(pr.u.uDep, P.dep);
+    gl.uniform1f(pr.u.uFxK, P.fxK);
+    gl.uniform4fv(pr.u.uGrain, P.grain);
+    gl.drawArrays(gl.POINTS, 0, this.N);
+    gl.disable(gl.BLEND);
+
+    // diffusion / évaporation
+    pr = this.pDiff;
+    gl.useProgram(pr.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.trail.b.f);
+    bindTex(gl, 0, this.trail.a.t[0], pr.u.uTrail);
+    bindTex(gl, 1, this.trail.a.t[1], pr.u.uFx);
+    bindTex(gl, 2, this.corps, pr.u.uCorps);
+    gl.uniform4fv(pr.u.uDecay, P.decay);
+    gl.uniform4fv(pr.u.uFxDecay, P.fxDecay);
+    gl.uniform2f(pr.u.uInv, 1 / this.TW, 1 / this.TH);
+    gl.uniform1f(pr.u.uDiff, P.diff);
+    gl.uniform1f(pr.u.uFxDiff, P.fxDiff);
+    gl.uniform2f(pr.u.uHors, P.mort[2], P.hors);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    this.trail.swap();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  // ---- outils de banc (diagnostic seulement : rien de ceci n'est lu par la logique ni par le pilote) ----
+  // état de tous les agents : { A: x, y, cap, énergie ; B: espèce (−1 mort), drapeau, âge, tempérament }
+  lireAgents() {
+    const gl = this.gl, A = new Float32Array(this.N * 4), B = new Float32Array(this.N * 4);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.agents.a.f);
+    gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.readPixels(0, 0, this.AW, this.AH, gl.RGBA, gl.FLOAT, A);
+    gl.readBuffer(gl.COLOR_ATTACHMENT1); gl.readPixels(0, 0, this.AW, this.AH, gl.RGBA, gl.FLOAT, B);
+    gl.readBuffer(gl.COLOR_ATTACHMENT0);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+    return { A, B };
+  }
+  // la piste autour d'un point du monde : moyenne par texel de chaque canal sur un carré de demi-côté r (unités)
+  sonder(x, y, r) {
+    const gl = this.gl, f = this.finesse;
+    const x0 = Math.max(0, Math.floor((x - r) * f)), y0 = Math.max(0, Math.floor((y - r) * f));
+    const w = Math.max(1, Math.min(this.TW - x0, Math.ceil(2 * r * f))), h = Math.max(1, Math.min(this.TH - y0, Math.ceil(2 * r * f)));
+    const px = new Float32Array(w * h * 4), s = [0, 0, 0, 0];
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.trail.a.f);
+    gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.readPixels(x0, y0, w, h, gl.RGBA, gl.FLOAT, px);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+    for (let i = 0; i < px.length; i += 4) { s[0] += px[i]; s[1] += px[i + 1]; }
+    return [s[0] / (w * h), s[1] / (w * h)];
   }
 }

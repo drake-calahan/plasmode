@@ -389,6 +389,180 @@ void main(){
   o = vec4(max(col, 0.0), 1.0);
 }`;
 
+// ======================================================================================================================
+// v2 — composition de la peau. Même gélose, même relief, même halo que la v1 ; mais sous la matière, le corps logique
+// est dessiné tel qu'il est : le tissu en voile sombre, les grains, et les veines en trait net (rendu de secours :
+// demi-largeur ∝ D^(1/4), tirets qui courent dans le sens du débit). Là où les agents sont denses, la matière le recouvre ;
+// là où ils sont rares (téléphone, capillaires), le trait reste lisible. Aucune passe de plus que la composition de la v1.
+// ======================================================================================================================
+const COMPOSE_PEAU_FS = `#version 300 es
+precision highp float;
+precision highp sampler2D;
+in vec2 vUv;
+uniform sampler2D uTrail, uFx, uCorps, uAretes, uFlux;
+uniform vec2 uSim, uRes, uTexel, uMaille;
+uniform float uCell, uTime, uFlash;
+uniform vec4 uView;       // centre x, y (unités de monde), échelle (pixels par unité), -
+uniform vec3 uDeep[2], uMid[2], uHot[2];   // palette : cordons (transport), voile
+uniform vec3 uTint;
+uniform vec4 uPouls;      // battement symétrique, battement des grains, phase des tirets, systole
+uniform vec4 uTrait;      // trait de secours : demi-largeur de base, pente (× force), plancher, demi-pixel (unités de monde)
+uniform vec4 uDisque;     // boîte ronde : centre x, y, rayon ; w = 1 si elle existe
+uniform vec4 uCible;      // cible de croissance : x, y, rayon, force
+uniform vec4 uVoir;       // éclat du trait de secours, de la matière, du tissu, des grains nourriciers
+out vec4 o;
+${COMMON}
+float height(vec2 uv){ vec2 d = 1.0 - exp(-texture(uTrail, uv).rg*0.9); return d.r + d.g; }
+float gLigne, gChaud;
+// une arête du carré dual, en trait net ; code : force (partie entière) et débit signé (partie décimale)
+void trait(vec2 f, vec2 a, vec2 b, float code){
+  float A = floor(code);
+  if(A < 0.5) return;
+  float st = (A - 1.0)/254.0, q = (code - A - 0.5)/0.49;
+  float hw = max(uTrait.x + uTrait.y*st, uTrait.z);
+  vec2 ba = b - a, pa = f - a;
+  float hh = clamp(dot(pa, ba)/dot(ba, ba), 0.0, 1.0);
+  float al = smoothstep(hw + uTrait.w, hw - uTrait.w, length(pa - ba*hh)*uCell);
+  if(al <= 0.0) return;
+  float tiret = 0.5 + 0.5*cos(6.2831853*((q >= 0.0 ? hh : 1.0 - hh) - uPouls.z));   // un tiret par arête, qui court vers l'aval
+  gLigne = max(gLigne, al*(0.30 + 0.70*st)*(0.75 + 0.9*abs(q)*tiret*tiret));
+  gChaud = max(gChaud, al*st);
+}
+// le sommet d'une cellule : un disque du diamètre de sa plus grosse veine (raccorde les traits entre eux)
+void noeud(vec2 f, vec2 a, float A){
+  if(A < 0.5) return;
+  float st = (A - 1.0)/254.0;
+  float hw = max(uTrait.x + uTrait.y*st, uTrait.z);
+  float al = smoothstep(hw + uTrait.w, hw - uTrait.w, length(f - a)*uCell);
+  gLigne = max(gLigne, al*(0.30 + 0.70*st)*0.75);
+  gChaud = max(gChaud, al*st);
+}
+void main(){
+  vec2 scr = (vUv-0.5)*uRes;
+  vec2 w = uView.xy + vec2(scr.x, -scr.y)/uView.z;
+  vec2 uv = w/uSim;
+  vec2 px = 1.0/uSim;
+  vec2 tx = uTexel;
+
+  // --- gélose (celle de la v1) ---
+  float n1 = fbm(w*0.006 + vec2(uTime*0.01, 0.0));
+  float n2 = fbm(w*0.021 - vec2(0.0, uTime*0.016));
+  float caust = pow(abs(sin(n1*9.0 + uTime*0.12)*sin(n2*7.0 - uTime*0.09)), 3.0);
+  vec3 col = vec3(0.012,0.021,0.030) + vec3(0.016,0.034,0.042)*n1 + vec3(0.010,0.026,0.030)*caust;
+  col += vec3(0.02,0.012,0.03)*smoothstep(0.55,0.9,n2);
+  col *= uTint;
+#ifndef LITE
+  vec2 dg = w*0.07 + vec2(uTime*0.06, uTime*0.025);
+  vec2 dj = vec2(hash21(floor(dg)+2.0), hash21(floor(dg)+5.0))*0.6+0.2;
+  float mote = step(0.93, hash21(floor(dg))) * smoothstep(0.16, 0.0, length(fract(dg)-dj));
+  col += vec3(0.10,0.17,0.18)*mote*(0.5+0.5*sin(uTime*1.3+hash21(floor(dg)+1.0)*30.0));
+#endif
+  vec2 dc = w - uDisque.xy;
+  float rd = length(dc)/max(uDisque.z, 1.0);
+  col *= 1.0 - 0.62*smoothstep(0.30, 1.02, rd)*uDisque.w;
+
+  // --- le corps logique, sous la matière : grains, tissu, veines en trait net ---
+  vec2 cuv = clamp(uv, 0.0, 1.0);
+  vec4 cp = texture(uCorps, cuv);
+  vec4 fl = texture(uFlux, cuv);
+  if(cp.a > 0.004){
+    // grain nourricier : des cristaux vert pâle, qui s'éteignent à mesure qu'on les mange
+    float cr = hash21(floor(w*0.19));
+    float gl = pow(vnoise(w*0.8 + uTime*0.4), 6.0);
+    col += (vec3(0.045,0.105,0.040)*(0.45 + 0.55*cr) + vec3(0.25,0.45,0.22)*gl*0.35)*smoothstep(0.0, 0.5, cp.a)*(0.35 + 0.65*cp.a)*uVoir.w;
+  }
+  float tis = smoothstep(0.02, 0.5, cp.r);
+  col = mix(col, vec3(0.070,0.030,0.006)*(0.75 + 0.5*n2), tis*0.5*uVoir.z);
+  col += vec3(0.10,0.05,0.01)*fl.a*tis*0.6*uVoir.z;       // cellules jeunes : le front
+  if(uVoir.x > 0.0){
+    vec2 g = w/uCell - 0.5, c0 = floor(g), f = g - c0;
+    ivec2 ic = ivec2(c0), mx = ivec2(uMaille) - 1;
+    if(ic.x >= -1 && ic.y >= -1 && ic.x <= mx.x && ic.y <= mx.y){
+      ivec2 i00 = clamp(ic, ivec2(0), mx), i10 = clamp(ic + ivec2(1, 0), ivec2(0), mx), i01 = clamp(ic + ivec2(0, 1), ivec2(0), mx), i11 = clamp(ic + ivec2(1, 1), ivec2(0), mx);
+      vec4 e00 = texelFetch(uAretes, i00, 0), e10 = texelFetch(uAretes, i10, 0), e01 = texelFetch(uAretes, i01, 0);
+      gLigne = 0.0; gChaud = 0.0;
+      trait(f, vec2(0.0, 0.0), vec2(1.0, 0.0), e00.r);
+      trait(f, vec2(0.0, 0.0), vec2(0.0, 1.0), e00.g);
+      trait(f, vec2(0.0, 0.0), vec2(1.0, 1.0), e00.b);
+      trait(f, vec2(1.0, 0.0), vec2(1.0, 1.0), e10.g);
+      trait(f, vec2(1.0, 0.0), vec2(0.0, 1.0), e10.a);
+      trait(f, vec2(0.0, 1.0), vec2(1.0, 1.0), e01.r);
+      noeud(f, vec2(0.0, 0.0), floor(texelFetch(uCorps, i00, 0).g*255.0 + 0.5));
+      noeud(f, vec2(1.0, 0.0), floor(texelFetch(uCorps, i10, 0).g*255.0 + 0.5));
+      noeud(f, vec2(0.0, 1.0), floor(texelFetch(uCorps, i01, 0).g*255.0 + 0.5));
+      noeud(f, vec2(1.0, 1.0), floor(texelFetch(uCorps, i11, 0).g*255.0 + 0.5));
+      col += mix(vec3(0.40,0.19,0.03), vec3(1.0,0.72,0.28), gChaud)*gLigne*uVoir.x;
+    }
+  }
+
+  // --- la matière : relief humide, cordons et voile ---
+  vec4 t = texture(uTrail, uv)*uVoir.y;
+  vec4 fx = texture(uFx, uv)*uVoir.y;
+  float e = 1.5;
+  float hx = (height(uv+vec2(tx.x*e,0.0)) - height(uv-vec2(tx.x*e,0.0)))*uVoir.y;
+  float hy = (height(uv+vec2(0.0,tx.y*e)) - height(uv-vec2(0.0,tx.y*e)))*uVoir.y;
+  vec3 nrm = normalize(vec3(-hx*2.2, -hy*2.2, 1.0));
+  vec3 L = normalize(vec3(-0.45, -0.6, 0.66));
+  float diff = clamp(dot(nrm, L), 0.0, 1.0);
+  float spec = pow(clamp(dot(reflect(-L, nrm), vec3(0.0,0.0,1.0)), 0.0, 1.0), 26.0);
+  float fed = smoothstep(0.12, 0.5, cp.b);
+  vec3 body = vec3(0.0);
+  float cover = 0.0;
+  for(int s=0;s<2;s++){
+    float ts = t[s];
+    if(ts < 0.0005) continue;
+    float d = 1.0 - exp(-ts*0.9);
+    vec3 c = mix(uDeep[s], uMid[s], smoothstep(0.05,0.7,d));
+    c = mix(c, uHot[s], smoothstep(0.82,1.0,d)*0.55);
+    float lum = dot(c, vec3(0.3,0.5,0.2));
+    c = mix(mix(vec3(lum), c, 0.3)*vec3(0.20,0.17,0.23), c, fed);
+    c *= 0.35 + 0.5*d + (s == 0 ? 0.60 : 0.30)*uPouls.w*d;      // la systole : tout le réseau s'éclaire au plus fort du flux
+    if(uCible.w != 0.0){
+      // la matière frémit vers la cible de croissance
+      float cd = distance(w, uCible.xy);
+      float wave = pow(0.5+0.5*sin(cd*0.16 + uTime*9.0), 4.0);
+      c *= 1.0 + smoothstep(uCible.z, uCible.z*0.5, cd)*abs(uCible.w)*(0.10 + 0.55*wave);
+    }
+    body += c*d;
+    cover += d;
+  }
+  cover = clamp(cover, 0.0, 1.0);
+#ifndef LITE
+  {
+    // la matière et le bord de la boîte portent une ombre douce, vers le bas à droite
+    vec2 s1 = texture(uTrail, uv - vec2(3.0, 4.5)*px).rg*uVoir.y, s2 = texture(uTrail, uv - vec2(7.0, 10.0)*px).rg*uVoir.y;
+    float sh1 = 1.0 - exp(-(s1.r+s1.g)*0.9), sh2 = 1.0 - exp(-(s2.r+s2.g)*0.9);
+    float wsh = smoothstep(-3.0, 5.0, length(dc - vec2(6.0, 9.0)) - uDisque.z)*uDisque.w;
+    col *= 1.0 - 0.34*sh1 - 0.22*sh2 - 0.18*wsh;
+  }
+#endif
+  col = col*(1.0-cover*0.92) + body*(0.5 + 0.7*diff);
+  col += vec3(1.0,0.97,0.9) * spec * cover * 0.35;
+
+  // --- effets : grains de lumière qui filent dans les veines, braises de ce qui meurt, naissances du front ---
+  col += vec3(1.0,0.84,0.52) * min(fx.r, 2.5) * 0.85;
+  col += vec3(0.42,0.34,0.52) * fx.g * 0.22;
+  col += vec3(0.9,1.0,0.8) * fx.b * 0.09;
+
+  // --- le verre de la boîte ronde ---
+  if(uDisque.w > 0.5){
+    float ed = length(dc) - uDisque.z;       // > 0 : dans le verre
+    float wallM = smoothstep(-1.0/uView.z, 1.0/uView.z, ed);
+    if(wallM > 0.0){
+      vec3 rock = vec3(0.004,0.006,0.009) + vec3(0.010,0.016,0.022)*fbm(w*0.004+3.0);
+      float rim = smoothstep(0.0, 2.5, ed)*smoothstep(11.0, 2.5, ed);
+      rock += vec3(0.20,0.34,0.42)*rim*(0.55+0.45*sin(atan(dc.y, dc.x)*3.0+uTime*0.2));
+      rock += vec3(0.05,0.08,0.10)*smoothstep(70.0, 0.0, ed)*0.6;
+      // la lueur de l'organisme voisin lèche le verre
+      vec2 near = texture(uTrail, (w - dc/max(length(dc), 1.0)*(ed + 7.0))/uSim).rg*uVoir.y;
+      rock += (uMid[0]*(1.0-exp(-near.r*0.8)) + uMid[1]*(1.0-exp(-near.g*0.8)))*0.22*smoothstep(26.0, 0.0, ed);
+      col = mix(col, rock, wallM);
+    }
+  } else if(uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) col = vec3(0.004,0.006,0.009);
+  col += uFlash*vec3(0.5,0.42,0.2)*cover;
+  o = vec4(max(col, 0.0), 1.0);
+}`;
+
 // accéléré de fin de boîte : la carte de densité, basse résolution, rendue comme des nappes lumineuses
 const LAPSE_FS = `#version 300 es
 precision highp float;
@@ -721,11 +895,13 @@ void main(){
 }`;
 
 const MAX_SPRITES = 256;
+const LITE = src => src.replace('#version 300 es\n', '#version 300 es\n#define LITE 1\n');
 
 export class Renderer {
-  constructor(gl, canvas) {
+  // options.peau : la page ne dessine que la peau de la v2 (drawPeau) ; la composition de la v1 n'est alors pas compilée
+  constructor(gl, canvas, options = {}) {
     this.gl = gl; this.canvas = canvas;
-    this.pCompose = this.pComposeFull = program(gl, FULL_VS, COMPOSE_FS, 'compose');
+    this.pCompose = this.pComposeFull = options.peau ? null : program(gl, FULL_VS, COMPOSE_FS, 'compose');
     this.pSprite = program(gl, SPRITE_VS, SPRITE_FS, 'sprite');
     this.pDown = program(gl, FULL_VS, DOWN_FS, 'down');
     this.pUp = program(gl, FULL_VS, UP_FS, 'up');
@@ -768,10 +944,9 @@ export class Renderer {
   // shaders allégés (profil Fluide) : compilés à la première demande seulement
   setLite(on) {
     on = !!on; if (on === this.lite) return; this.lite = on;
-    if (on && !this.pComposeLite) {
-      const L = src => src.replace('#version 300 es\n', '#version 300 es\n#define LITE 1\n');
-      this.pComposeLite = program(this.gl, FULL_VS, L(COMPOSE_FS), 'compose-lite');
-      this.pFinalLite = program(this.gl, FULL_VS, L(FINAL_FS), 'final-lite');
+    if (on && !this.pFinalLite) {
+      if (this.pComposeFull) this.pComposeLite = program(this.gl, FULL_VS, LITE(COMPOSE_FS), 'compose-lite');
+      this.pFinalLite = program(this.gl, FULL_VS, LITE(FINAL_FS), 'final-lite');
     }
     this.pCompose = on ? this.pComposeLite : this.pComposeFull;
     this.pFinal = on ? this.pFinalLite : this.pFinalFull;
@@ -891,6 +1066,52 @@ export class Renderer {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     }
+    this._suite(sim, time, lapse);
+  }
+
+  // v2 : la peau. sim : SimPeau ; E : { pouls, trait (Peau.P), disque [x, y, rayon, 1], cible [x, y, rayon, force], voir [trait, matière, tissu, grains] }
+  drawPeau(sim, time, E) {
+    const gl = this.gl;
+    this.resize();
+    if (!this.scene) return;
+    gl.disable(gl.BLEND);
+    gl.bindVertexArray(this.vao);
+    const cle = this.lite ? 'pPeauLite' : 'pPeauFull';
+    if (!this[cle]) this[cle] = program(gl, FULL_VS, this.lite ? LITE(COMPOSE_PEAU_FS) : COMPOSE_PEAU_FS, 'compose-peau');
+    const pr = this[cle], z = this.view[2];
+    gl.useProgram(pr.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.scene.f);
+    gl.viewport(0, 0, this.w, this.h);
+    bindTex(gl, 0, sim.trail.a.t[0], pr.u.uTrail);
+    bindTex(gl, 1, sim.trail.a.t[1], pr.u.uFx);
+    bindTex(gl, 2, sim.corps, pr.u.uCorps);
+    bindTex(gl, 3, sim.aretes, pr.u.uAretes);
+    bindTex(gl, 4, sim.flux, pr.u.uFlux);
+    gl.uniform2f(pr.u.uSim, sim.MW, sim.MH);
+    gl.uniform2f(pr.u.uMaille, sim.W, sim.H);
+    gl.uniform1f(pr.u.uCell, sim.cell);
+    gl.uniform2f(pr.u.uTexel, 1 / sim.TW, 1 / sim.TH);
+    gl.uniform2f(pr.u.uRes, this.w, this.h);
+    gl.uniform4fv(pr.u.uView, this.view);
+    gl.uniform1f(pr.u.uTime, time);
+    gl.uniform3fv(pr.u.uDeep, this.deep.subarray(0, 6));
+    gl.uniform3fv(pr.u.uMid, this.mid.subarray(0, 6));
+    gl.uniform3fv(pr.u.uHot, this.hot.subarray(0, 6));
+    gl.uniform3fv(pr.u.uTint, this.tint);
+    gl.uniform4fv(pr.u.uPouls, E.pouls);
+    gl.uniform4f(pr.u.uTrait, E.trait[0], E.trait[1], 0.55 / z, 0.6 / z);     // jamais plus fin qu'un pixel, bord lissé sur un pixel
+    gl.uniform4fv(pr.u.uDisque, E.disque);
+    gl.uniform4fv(pr.u.uCible, E.cible);
+    gl.uniform4fv(pr.u.uVoir, E.voir);
+    gl.uniform1f(pr.u.uFlash, this.flash);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    this._suite(sim, time, null);
+  }
+
+  // la suite commune aux deux compositions : sprites, obscurité, halo, étalonnage final
+  _suite(sim, time, lapse) {
+    const gl = this.gl;
+    let pr;
 
     // sprites
     if (!lapse && this.spriteN > 0) {

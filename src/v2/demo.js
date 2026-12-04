@@ -1,0 +1,255 @@
+// Page d'essai de la peau (v2.html) : le corps logique du prototype (src/v2/reseau.js, scénario des neuf grains) tourne
+// à 10 tics par seconde dans une boîte ronde ; le pilote (src/v2/peau.js) le décrit à la carte graphique ; les agents
+// (SimPeau, src/sim.js) l'habillent ; la composition (Renderer.drawPeau, src/render.js) dessine le tout.
+//
+// Sens unique : logique → pilote → carte graphique. Les seules lectures de la carte graphique sont les outils de banc
+// en bas de ce fichier (compter, sonder, mesurer), et rien de ce qu'ils lisent ne retourne à la logique.
+//
+// Adresse : v2.html?auto          le joueur scripté du prototype tient la barre (sinon : un clic pose la cible)
+//           &touch | &profil=1|2  profil téléphone (Fluide) ou ordinateur (Éblouissant) ; par défaut selon l'appareil
+//           &aw=512&ah=512&r=0.75 nombre d'agents (largeur × hauteur de leur texture) et finesse de la piste
+//           &f=0|1|2              cran de finesse du profil (défaut 1)
+//           &dpr=1.5              densité d'écran à simuler ; &t=300 : partir de la 300e seconde ; &pause
+import { createGL } from '../gl.js';
+import { SimPeau, setWorldSize } from '../sim.js';
+import { Renderer } from '../render.js';
+import { pickProfile } from '../quality.js';
+import { creerScenario, NEUF_GRAINS } from './scenario.js';
+import { Peau } from './peau.js';
+
+const q = new URLSearchParams(location.search);
+const num = (k, d) => (q.has(k) && q.get(k) !== '' && isFinite(Number(q.get(k))) ? Number(q.get(k)) : d);
+const TOUCH = q.has('touch') || (!q.has('pc') && matchMedia('(pointer: coarse)').matches);
+const PROF = pickProfile(num('profil', 0), TOUCH);
+const AG = PROF.agents[Math.max(0, Math.min(2, num('f', 1)))];
+const CELL = 8;                               // unités de monde par cellule de la maille
+
+const canvas = document.getElementById('c');
+const gl = createGL(canvas);
+const sc = creerScenario(NEUF_GRAINS), M = sc.monde;
+sc.scripte = q.has('auto');
+setWorldSize(M.W * CELL, M.H * CELL);
+const sim = new SimPeau(gl, num('aw', AG[0]), num('ah', AG[1]), num('r', AG[2]), { W: M.W, H: M.H, cell: CELL });
+const peau = new Peau({ W: M.W, H: M.H, cell: CELL, agents: sim.N, finesse: sim.finesse });
+const ren = new Renderer(gl, canvas, { peau: true });
+ren.setLite(PROF.lite); ren.bloomMips = PROF.bloomMips;
+ren.deep.set([0.26, 0.09, 0.00, 0.20, 0.07, 0.00]);      // cordons, voile : l'or de la v1
+ren.mid.set([1.00, 0.60, 0.05, 0.90, 0.50, 0.05]);
+ren.hot.set([1.00, 0.95, 0.62, 1.00, 0.86, 0.50]);
+
+// la boîte ronde, en unités de monde ; la caméra la cadre
+const DISQUE = new Float32Array([(NEUF_GRAINS.centre[0] + 0.5) * CELL, (NEUF_GRAINS.centre[1] + 0.5) * CELL, (NEUF_GRAINS.rayon + 0.5) * CELL, 1]);
+const vue = { x: DISQUE[0], y: DISQUE[1], zoom: 1 };
+const E = { pouls: peau.P.pouls, trait: peau.P.trait, disque: DISQUE, cible: new Float32Array(4), voir: new Float32Array([0.55, 1, 1, 1]) };
+
+function cadrer() {
+  const base = Math.min(canvas.width, canvas.height) / (2 * DISQUE[2] + 36);
+  ren.view[0] = vue.x; ren.view[1] = vue.y; ren.view[2] = base * vue.zoom;
+  sale = true;
+}
+function fit() {
+  let dpr = Math.min(num('dpr', window.devicePixelRatio || 1), PROF.dprCap);
+  const cw = canvas.clientWidth || innerWidth, ch = canvas.clientHeight || innerHeight;
+  const px = cw * ch * dpr * dpr;
+  if (px > PROF.maxPx) dpr *= Math.sqrt(PROF.maxPx / px);
+  const w = Math.max(2, Math.round(cw * dpr)), h = Math.max(2, Math.round(ch * dpr));
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  ren.resize(); cadrer();
+}
+
+// ---- le temps : un pas de peau tous les 1/60 s, un tic logique tous les 6 pas ----
+let temps = 0, sous = 0, pause = q.has('pause'), pilote = false, acc = 0, dernier = 0, ips = 60, sale = true, images = 0, pasFaits = 0;
+function pas() {
+  if (sous === 0) { sc.tic(); peau.tic(M); }
+  sous = (sous + 1) % 6;
+  peau.pas(); sim.televerser(peau); sim.step(peau.P);
+  temps += 1 / 60; pasFaits++;
+}
+// saute dans le temps : la logique seule avance, puis la peau repart de zéro sur le corps tel qu'il est devenu
+function sauter(secondes) {
+  const n = Math.round(secondes * 10);
+  for (let i = 0; i < n; i++) sc.tic();
+  sim.clear(); peau.tic(M, true); sim.televerser(peau);
+  sous = 0; temps += n / 10; sale = true;
+  return M.tick;
+}
+
+function rendre() {
+  ren.clearSprites();
+  for (let g = 0; g < sc.grains.length; g++) {
+    const [gx, gy, gr] = sc.grains[g], reste = sc.reste(g), touche = sc.touche(g);
+    const k = 0.25 + 0.75 * reste;
+    ren.sprite((gx + 0.5) * CELL, (gy + 0.5) * CELL, (gr + 2.4) * CELL, 0, 0.30 * k, 0.52 * k, 0.28 * k, 1 - reste, g * 1.7, 1, touche ? 1 : 0, 0);
+  }
+  const c = sc.visee ? sc.visee : sc.cible >= 0 ? sc.grains[sc.cible] : null;
+  if (c) {
+    const x = (c[0] + 0.5) * CELL, y = (c[1] + 0.5) * CELL;
+    ren.sprite(x, y, sc.visee ? 15 : 34, 2, 1.0, 0.78, 0.36, 0, 1, 0.7);
+    E.cible[0] = x; E.cible[1] = y; E.cible[2] = 110; E.cible[3] = 0.6;
+  } else E.cible[3] = 0;
+  ren.drawPeau(sim, temps, E);
+  images++;
+}
+
+const hud = document.getElementById('hud');
+function ecrire() {
+  if (!hud) return;
+  const m = peau.mesures, n = v => Math.round(v).toLocaleString('fr-FR');
+  hud.textContent = `PLASMODE v2 · la peau — ${PROF.name}\n` +
+    `t ${temps.toFixed(0)} s · tic ${M.tick} · ${M.n} cellules · ${m.veines} veines\n` +
+    `${n(sim.N)} agents (≈ ${n(peau.est[0] + peau.est[1])} en vie) · piste ${sim.TW}×${sim.TH} · ${Math.round(ips)} images/s` +
+    (sc.scripte ? '\njoueur scripté' + (sc.cible >= 0 ? ' → grain ' + sc.cible : '') : sc.visee ? '\ncible posée' : '\nclique pour poser une cible');
+}
+function image(now) {
+  requestAnimationFrame(image);
+  const rdt = Math.min(0.1, (now - dernier) / 1000 || 0); dernier = now;
+  if (rdt > 0) ips += (1 / rdt - ips) * 0.05;
+  let n = 0;
+  if (!pause && !pilote) {
+    acc += rdt;
+    while (acc >= 1 / 60 && n < PROF.maxSteps) { pas(); acc -= 1 / 60; n++; }
+    if (acc > 0.1) acc = 0;
+  }
+  if (n || (sale && !pilote)) { rendre(); sale = false; }
+  if (images % 20 === 0 || n === 0) ecrire();
+}
+
+// ---- les gestes : un clic pose la cible ; clic droit, Maj+clic ou mode « couper » : la matière meurt sous le doigt ----
+let couperMode = false, appui = null;
+const monde = ev => { const r = canvas.getBoundingClientRect(), k = canvas.width / r.width; return ren.screenToWorld((ev.clientX - r.left) * k, (ev.clientY - r.top) * k); };
+function agir(ev, couper) {
+  const [x, y] = monde(ev), cx = x / CELL - 0.5, cy = y / CELL - 0.5;
+  if (couper) sc.couper(cx, cy, 4); else { sc.scripte = false; sc.viser(cx, cy); }
+  sale = true; boutons();
+}
+canvas.addEventListener('pointerdown', ev => { appui = { x: ev.clientX, y: ev.clientY, vx: vue.x, vy: vue.y, glisse: false, droit: ev.button === 2 || ev.shiftKey }; canvas.setPointerCapture(ev.pointerId); });
+canvas.addEventListener('pointermove', ev => {
+  if (!appui) return;
+  const dx = ev.clientX - appui.x, dy = ev.clientY - appui.y;
+  if (!appui.glisse && dx * dx + dy * dy > 64 && vue.zoom > 1.01) appui.glisse = true;
+  if (appui.glisse) { const k = canvas.width / canvas.getBoundingClientRect().width / ren.view[2]; vue.x = appui.vx - dx * k; vue.y = appui.vy - dy * k; cadrer(); }
+});
+canvas.addEventListener('pointerup', ev => { if (appui && !appui.glisse) agir(ev, appui.droit || couperMode); appui = null; });
+canvas.addEventListener('pointercancel', () => { appui = null; });
+canvas.addEventListener('contextmenu', ev => ev.preventDefault());
+canvas.addEventListener('wheel', ev => {
+  ev.preventDefault();
+  const [x, y] = monde(ev), z = Math.max(1, Math.min(10, vue.zoom * Math.exp(-ev.deltaY * 0.0015))), k = vue.zoom / z;
+  vue.x = x + (vue.x - x) * k; vue.y = y + (vue.y - y) * k; vue.zoom = z;
+  if (z <= 1.001) { vue.x = DISQUE[0]; vue.y = DISQUE[1]; }
+  cadrer();
+}, { passive: false });
+const ACTIONS = {
+  auto() { sc.scripte = !sc.scripte; if (sc.scripte) sc.relacher(); },
+  couper() { couperMode = !couperMode; },
+  veines() { E.voir[0] = E.voir[0] > 0 ? 0 : 0.55; },
+  matiere() { E.voir[1] = E.voir[1] > 0 ? 0 : 1; },
+  pause() { pause = !pause; },
+};
+function boutons() {
+  const etat = { auto: sc.scripte, couper: couperMode, veines: E.voir[0] > 0, matiere: E.voir[1] > 0, pause };
+  for (const b of document.querySelectorAll('#boutons button')) b.classList.toggle('actif', !!etat[b.dataset.a]);
+}
+for (const b of document.querySelectorAll('#boutons button')) b.addEventListener('click', () => { ACTIONS[b.dataset.a](); sale = true; boutons(); });
+addEventListener('keydown', ev => {
+  const a = { a: 'auto', x: 'couper', v: 'veines', m: 'matiere', ' ': 'pause' }[ev.key.toLowerCase()];
+  if (a) { ACTIONS[a](); sale = true; boutons(); ev.preventDefault(); }
+});
+addEventListener('resize', fit);
+
+// ---- départ ----
+fit();
+peau.tic(M, true); sim.televerser(peau);
+if (num('t', 0) > 0) sauter(num('t', 0));
+boutons();
+requestAnimationFrame(image);
+if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') setInterval(() => { fetch('/__alive').catch(() => {}); }, 4000);
+
+// ---- pour le banc d'essai (tools/banc/peau-*.mjs) ----
+const f4 = new Float32Array(4), u4 = new Uint8Array(4);
+// attend que la carte graphique ait vraiment fini (lecture d'un texel de la piste)
+function finir() {
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, sim.trail.a.f); gl.readBuffer(gl.COLOR_ATTACHMENT0);
+  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, f4);
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+}
+const cellules = pred => { const l = []; for (let a = 0; a < M.n; a++) if (pred(M.list[a])) l.push(M.list[a]); return l; };
+window.__v2 = {
+  monde: M, scenario: sc, peau, sim, ren, gl,
+  // fait tourner la logique et la peau pendant tant de secondes de jeu, sans attendre l'écran
+  async avancer(secondes) {
+    pilote = true;
+    const n = Math.round(secondes * 60);
+    for (let i = 0; i < n; i++) { pas(); if (i % 4 === 3) { gl.flush(); await new Promise(r => setTimeout(r, 0)); } }
+    return M.tick;
+  },
+  sauter(secondes) { pilote = true; return sauter(secondes); },
+  libre(on = true) { pilote = !on; acc = 0; },
+  async capture(nom, qualite = 0.9) {
+    rendre();
+    const b = await new Promise(r => canvas.toBlob(r, 'image/jpeg', qualite));
+    await fetch('/__shot/' + nom, { method: 'POST', body: b });
+    return nom;
+  },
+  info() {
+    const d = gl.getExtension('WEBGL_debug_renderer_info'), m = peau.mesures;
+    return {
+      tic: M.tick, t: +temps.toFixed(2), cellules: M.n, veines: m.veines, cible: sc.cible, visee: sc.visee, scripte: sc.scripte,
+      agents: sim.N, estimes: peau.est.map(Math.round), demande: m.demande.map(Math.round), echelle: m.echelle.map(v => +v.toFixed(3)),
+      profil: PROF.key, toile: [canvas.width, canvas.height], piste: [sim.TW, sim.TH], finesse: +sim.finesse.toFixed(3),
+      ips: Math.round(ips), erreurs: window.__errs || [], carte: d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : 'inconnue',
+    };
+  },
+  vue(x, y, zoom = 1) { if (x === undefined) { vue.x = DISQUE[0]; vue.y = DISQUE[1]; vue.zoom = 1; } else { vue.x = x; vue.y = y; vue.zoom = zoom; } cadrer(); },
+  voir(o) { if ('secours' in o) E.voir[0] = o.secours; if ('matiere' in o) E.voir[1] = o.matiere; if ('tissu' in o) E.voir[2] = o.tissu; if ('grains' in o) E.voir[3] = o.grains; sale = true; },
+  regler(o) { peau.regler(o); return peau.R; },
+  auto(on = true) { sc.scripte = !!on; if (on) sc.relacher(); },
+  viser(x, y) { sc.scripte = false; sc.viser(x, y); return sc.visee; },
+  couper(x, y, r) { return sc.couper(x, y, r); },
+  // ---- diagnostics (lectures de la carte graphique : jamais pour la logique) ----
+  // coût d'un pas de peau et d'une image, carte graphique comprise
+  mesurer(n = 120) {
+    pilote = true;
+    finir(); let t0 = performance.now();
+    for (let i = 0; i < n; i++) pas();
+    finir(); const msPas = (performance.now() - t0) / n;
+    t0 = performance.now();
+    for (let i = 0; i < n; i++) rendre();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, u4);
+    const msImage = (performance.now() - t0) / n;
+    t0 = performance.now();
+    for (let i = 0; i < 50; i++) peau.tic(M);
+    const msPilote = (performance.now() - t0) / 50;
+    t0 = performance.now();
+    for (let i = 0; i < 20; i++) sc.tic();
+    const msLogique = (performance.now() - t0) / 20;
+    return { msPas: +msPas.toFixed(3), msImage: +msImage.toFixed(3), msPilote: +msPilote.toFixed(3), msLogique: +msLogique.toFixed(3) };
+  },
+  // cadence réelle : la page tourne seule pendant tant de secondes d'horloge
+  async cadence(secondes = 4) {
+    pilote = false; pause = false; acc = 0;
+    await new Promise(r => setTimeout(r, 500));
+    const i0 = images, p0 = pasFaits, t0 = performance.now();
+    await new Promise(r => setTimeout(r, secondes * 1000));
+    const dt = (performance.now() - t0) / 1000;
+    pilote = true;
+    return { imagesParSeconde: +((images - i0) / dt).toFixed(1), pasParSeconde: +((pasFaits - p0) / dt).toFixed(1) };
+  },
+  // où sont les agents : par classe, dans le corps ou dehors, sur une cellule à veine ou non
+  compter() {
+    const { A, B } = sim.lireAgents(), W = M.W, H = M.H;
+    const r = { transport: 0, voile: 0, dansCorps: 0, horsCorps: 0, transportSurVeine: 0, porteurs: 0 };
+    for (let i = 0; i < sim.N; i++) {
+      const s = B[4 * i]; if (s < -0.5) continue;
+      const x = Math.floor(A[4 * i] / CELL), y = Math.floor(A[4 * i + 1] / CELL), c = x >= 0 && y >= 0 && x < W && y < H ? y * W + x : -1;
+      if (s < 0.5) { r.transport++; if (c >= 0 && peau.corps[4 * c + 1] > 0) r.transportSurVeine++; if (B[4 * i + 1] > 3.5) r.porteurs++; } else r.voile++;
+      if (c >= 0 && M.alive[c]) r.dansCorps++; else r.horsCorps++;
+    }
+    return r;
+  },
+  // piste moyenne (cordons, voile) autour d'un point du monde, ou sur une liste de cellules
+  sonder(x, y, r) { return sim.sonder(x, y, r); },
+  suivre(liste) { let a = 0, b = 0; for (const i of liste) { const s = sim.sonder((i % M.W + 0.5) * CELL, (Math.floor(i / M.W) + 0.5) * CELL, CELL / 2); a += s[0]; b += s[1]; } const n = Math.max(1, liste.length); return [+(a / n).toFixed(4), +(b / n).toFixed(4)]; },
+  neesDepuis(tic) { return cellules(i => peau.ne[i] > tic); },
+  autour(x, y, r) { return cellules(i => { const dx = i % M.W - x, dy = Math.floor(i / M.W) - y; return dx * dx + dy * dy <= r * r; }); },
+};

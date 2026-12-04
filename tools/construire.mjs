@@ -29,7 +29,9 @@ for (const f of ['server.js']) { const r = spawnSync(process.execPath, ['--check
 // le jeu ne doit importer que ses propres modules : aucune adresse extérieure
 for (const f of sources) { const s = readFileSync(f, 'utf8'); if (/from\s+['"]https?:/.test(s) || /import\(\s*['"]https?:/.test(s)) { console.error('Import extérieur interdit dans ' + f); process.exit(1); } }
 // la logique doit donner la même partie sur toutes les machines : ni hasard du moteur, ni horloge, ni fonctions de Math au résultat approché
-for (const f of sources.filter(f => f.startsWith('src/logique/'))) {
+// (le corps logique de la v2 et son scénario, dans src/v2/, suivent la même règle ; la peau et la page d'essai, non)
+const LOGIQUE_V2 = ['src/v2/reseau.js', 'src/v2/scenario.js'];
+for (const f of sources.filter(f => f.startsWith('src/logique/') || LOGIQUE_V2.includes(f))) {
   const code = readFileSync(f, 'utf8').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
   const interdit = code.match(/Math\.(random|exp|expm1|pow|log|log2|log10|log1p|sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|asinh|acosh|atanh|cbrt|hypot)\b|\*\*|\bDate\b|performance\.now/);
   if (interdit) { console.error(`Non déterministe dans ${f} : ${interdit[0]} (voir src/logique/alea.js)`); process.exit(1); }
