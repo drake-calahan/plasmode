@@ -6,10 +6,11 @@
 // shots/peau-7-<variante>-large.jpg (la boîte), -tronc.jpg (la plus grosse veine, ×5), -cordon.jpg (un cordon de tissu, ×4).
 import { outils } from './peau-outils.mjs';
 // les réglages par défaut du pilote (REGLAGES_PEAU) sont rétablis avant chaque variante
+// (variantes du dernier essai : d'où vient le liseré de matière sur le bord du tissu ? les naissances du front, l'attrait du front, ou ni l'un ni l'autre)
 const VARIANTES = [
-  { nom: 'cap110', regler: { capacite: 110000 } },
-  { nom: 'cap200', regler: { capacite: 200000 } },
-  { nom: 'cap260', regler: { capacite: 260000 } },
+  { nom: 'base' },
+  { nom: 'sansAttrait', regler: { attraitFront: 0 } },
+  { nom: 'sansFront', regler: { front: 1, attraitFront: 0 } },
 ];
 export default async (a) => {
   const { ev, pret, erreurs, aller } = outils(a);
