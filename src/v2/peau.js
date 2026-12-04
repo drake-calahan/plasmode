@@ -40,7 +40,9 @@ export const REGLAGES_PEAU = {
   biaisFlux: 0.25,    // la même pour le gros de la matière : elle va et vient, mais avance vers l'aval
   tirets: 0.9,        // vitesse des tirets du trait de secours, en arêtes par seconde au plus fort du battement
   // ---- la matière ----
-  capacite: 200000,   // unités de matière que la totalité des agents sait représenter (fixe le nombre d'agents par unité de matière)
+  capacite: 200000,   // unités de matière que 2 097 152 agents savent représenter (fixe le nombre d'agents par unité de matière)
+  capaciteExposant: 0.3,   // avec moins d'agents, chacun représente moins de matière que la simple règle de trois : la capacité
+                           // suit (agents / 2 097 152)^0,3 ; un téléphone garde assez d'agents par unité de surface pour tisser sa dentelle
   partTransport: 0.7, // part des places d'agents réservées au transport (les cordons) ; le reste fait le voile
   rhoVeine: 2.2,      // matière par unité de surface dans le tube d'un tronc franc (la piste vaut environ 1,1 fois cette densité)
   rhoFine: 0.35,      // part de cette densité dans la plus fine des veines
@@ -134,7 +136,8 @@ export class Peau {
     P.mort[0] = R.mortDehors; P.mort[1] = R.mortEgare; P.mort[2] = R.seuilCorps; P.mort[3] = R.balance; P.hors = R.hors;
     P.decay[0] = R.decay[0]; P.decay[1] = R.decay[1]; P.decay[2] = 0.9; P.decay[3] = 0.9; P.diff = R.diff;
     P.fxDecay.set(R.fxDecay); P.fxDiff = R.fxDiff;
-    this.agentsParMatiere = this.agents / R.capacite;
+    this.capacite = R.capacite * Math.pow(Math.max(1, this.agents) / 2097152, R.capaciteExposant);
+    this.agentsParMatiere = this.agents / this.capacite;
     this._naissances();
   }
 
