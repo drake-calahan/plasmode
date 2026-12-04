@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { phraseStructure, decrireStructure, entier, decimal, pourcent } from '../src/interface/textes/structures.js';
 import { avancer } from '../src/logique/monde.js';
-import { lireStructures } from '../src/logique/structures/index.js';
+import { lireStructures, PARAMETRES } from '../src/logique/structures/index.js';
 import { mondeDessin, grain, veine, coeur, passer, poserArete, sceneJeu } from './aides-structures.mjs';
 
 const N = ' ';
@@ -23,7 +23,7 @@ test('textes des structures : une phrase pour chaque genre d\'événement publi�
   const d = mondeDessin(); grain(d, 10, 12); grain(d, 45, 12); grain(d, 10, 45); grain(d, 45, 45); coeur(d, 10, 12);
   const A = veine(d, [[10, 12], [45, 12]], 40, 1), B = veine(d, [[10, 45], [45, 45]], 40, 3);
   passer(d, 12); regler(d, B, 40, 0.5); passer(d, 14);
-  regler(d, A, 0, 0); passer(d, 10); regler(d, A, 40, 1); passer(d, 2);
+  regler(d, A, 0, 0); passer(d, PARAMETRES.sursis[0] + 2); regler(d, A, 40, 1); passer(d, 2);
   const ph = d.evenements.map(e => phraseStructure(gele(e)));
   const trouve = (genre, id) => phraseStructure(d.evenements.find(e => e.genre === genre && (id === undefined || e.id === id)));
   assert.equal(trouve('premier', 'T1'), `premier tronc (T1 : longueur 35, 13${N}% du flux)`);

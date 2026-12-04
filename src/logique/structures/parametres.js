@@ -69,7 +69,7 @@ export const PARAMETRES = {
   dureeMin: [5, 's', '…et durée minimale d\'observation'],
   tenue: [8, 's', 'durée minimale d\'observation des types « lents » (pont, point d\'articulation, plexus, Steiner, étoile, isthme)'],
   finCourte: [30, 's', 'la fin d\'une structure qui a vécu moins longtemps est un détail (poids 3)'],
-  sursis: [8, 'passes', 'passes d\'absence pendant lesquelles une structure annoncée reste visible (prototype : 3, voir docs/v2/structures.md)'],
+  sursis: [10, 'passes', 'passes d\'absence pendant lesquelles une structure annoncée reste visible, sans événement (prototype : 3 ; 10 ramène les retours d\'un tronc dans la liste visible sous 0,2 par tronc annoncé, voir docs/v2/structures.md)'],
   memoire: [15, 'passes', 'passes de mémoire latente après le sursis (cachée, elle garde son identité si elle revient)'],
   memoireCoupe: [45, 'passes', 'mémoire latente des ponts et points d\'articulation'],
   recouvrement: [0.5, '-', 'part de cellules communes (sur la plus petite empreinte) pour garder l\'identité'],
