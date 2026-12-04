@@ -40,7 +40,7 @@ export const REGLAGES_PEAU = {
   biaisFlux: 0.25,    // la même pour le gros de la matière : elle va et vient, mais avance vers l'aval
   tirets: 0.9,        // vitesse des tirets du trait de secours, en arêtes par seconde au plus fort du battement
   // ---- la matière ----
-  capacite: 110000,   // unités de matière que la totalité des agents sait représenter (fixe le nombre d'agents par unité de matière)
+  capacite: 200000,   // unités de matière que la totalité des agents sait représenter (fixe le nombre d'agents par unité de matière)
   partTransport: 0.7, // part des places d'agents réservées au transport (les cordons) ; le reste fait le voile
   rhoVeine: 2.2,      // matière par unité de surface dans le tube d'un tronc franc (la piste vaut environ 1,1 fois cette densité)
   rhoFine: 0.35,      // part de cette densité dans la plus fine des veines
