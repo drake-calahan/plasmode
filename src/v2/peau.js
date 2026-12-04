@@ -58,7 +58,8 @@ export const REGLAGES_PEAU = {
   front: 12,          // sursaut de naissances sur les cellules jeunes (un front qui pousse s'allume en une seconde)
   attraitFront: 0,    // et attrait de ces cellules pour le voile (0,8 l'y faisait courir, mais il désertait alors les cordons mûrs, éteints)
   bordVoile: 0.3,     // aversion du voile pour le bord du tissu (biomasse affichée sous 0,4) : la dentelle ne longe plus le bord en liseré
-                      // et remplit les lobes (banc peau-7, téléphone : +61 % de piste de voile sur le tissu) ; à 0,8 les cordons fins s'éteignent
+                      // et remplit les lobes ; à 0,8 les cordons fins s'éteignent. Elle croît avec le nombre d'agents : nulle à 262 144 et
+                      // moins (avec si peu d'agents, ce sont les brins qui longent le bord qui dessinent les cordons fins), pleine à 2 097 152
   // ---- agents : vitesse, capteurs (comme la v1 : distance, angle, virage), faim, goût pour sa propre piste (attrait), etc. ----
   transport: { vitesse: 46, capteur: 7, angle: 0.55, virage: 0.42, faim: 0.10, regen: 1.2, repulsion: 0.0, agitation: 0.10, saturation: 2.2, attrait: 1 },
   voile: { vitesse: 36, capteur: 4, angle: 0.60, virage: 0.50, faim: 0.10, regen: 1.0, repulsion: 0.35, agitation: 0.25, saturation: 0.55, attrait: 1 },
@@ -134,7 +135,7 @@ export class Peau {
     P.remplir[0] = 1.1 * R.rhoVeine; P.remplir[1] = R.remplirPoids; P.remplir[2] = R.remplirHasard;
     // le trait de secours : 0,62 avec 131 072 agents (téléphone, cran bas), 0,26 avec 2 097 152 (ordinateur)
     { const k = 0.62 - 0.09 * Math.log2(Math.max(1, this.agents) / 131072); P.secours = k > 0.62 ? 0.62 : k < 0.22 ? 0.22 : k; }
-    P.front = R.attraitFront; P.bord = R.bordVoile;
+    P.front = R.attraitFront; P.bord = R.bordVoile * Math.min(1, Math.max(0, Math.log2(Math.max(1, this.agents) / 262144) / 3));
     P.mort[0] = R.mortDehors; P.mort[1] = R.mortEgare; P.mort[2] = R.seuilCorps; P.mort[3] = R.balance; P.hors = R.hors;
     P.decay[0] = R.decay[0]; P.decay[1] = R.decay[1]; P.decay[2] = 0.9; P.decay[3] = 0.9; P.diff = R.diff;
     P.fxDecay.set(R.fxDecay); P.fxDiff = R.fxDiff;
