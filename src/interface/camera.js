@@ -2,7 +2,8 @@
 // Le monde se compte en cellules (flottants, origine en haut à gauche de la maille, y vers le bas), l'écran en pixels CSS.
 // (cx, cy) est le point du monde montré au centre de la zone utile (l'écran moins les marges que prend l'interface) ;
 // une cellule y mesure `echelle` pixels, entre `echelleMin` (toute la maille dans la zone utile) et `echelleMax` (48 à la
-// création ; c'est ce champ qui fait la borne, on peut le changer : redimensionner garde alors echelleMin en deçà).
+// création ; c'est ce champ qui fait la borne, on peut le changer : la vue et la cible s'y plient dès l'image suivante,
+// redimensionner remet echelleMin en deçà ; une valeur qui n'est pas un nombre fini positif compte pour 48).
 // La caméra est un objet simple (des nombres, `marges`, `cible` ou null) : aucune fonction ne modifie `marges` ni
 // `cible` en place, elles les remplacent, donc une copie superficielle suffit.
 // Une entrée illisible (NaN, infini, texte) est ignorée ou remplacée par sa valeur par défaut (une dimension : 0, un point
@@ -16,6 +17,8 @@ const MESURE_MAX = 1e5;      // pixels : une dimension d'écran ou de marge au-d
 const DENSITE_MAX = 64;      // pixels physiques par pixel CSS : au-delà (ou en deçà de 1/64), absurde
 
 const borner = (v, min, max) => Math.min(max, Math.max(min, v));
+// la borne haute en vigueur : echelleMax s'il est lisible (nombre fini positif), sinon la valeur de départ
+const maxi = c => typeof c.echelleMax === 'number' && c.echelleMax > 0 && c.echelleMax <= MESURE_MAX ? c.echelleMax : ECHELLE_MAX;
 const mesure = v => Number.isFinite(v) && v > 0 ? Math.min(v, MESURE_MAX) : 0;
 // le centre de la zone utile (des marges qui se croisent le mettent à mi-chemin entre elles)
 const centreX = c => c.marges.gauche + (c.largeurEcran - c.marges.gauche - c.marges.droite) / 2;
@@ -46,9 +49,9 @@ export function redimensionner(c, largeurEcran, hauteurEcran, marges) {
   const m = marges ?? {};
   c.largeurEcran = mesure(largeurEcran); c.hauteurEcran = mesure(hauteurEcran);
   c.marges = { haut: mesure(m.haut), bas: mesure(m.bas), gauche: mesure(m.gauche), droite: mesure(m.droite) };
-  c.echelleMin = Math.min(c.echelleMax, echellePour(c, c.largeur, c.hauteur));
-  c.echelle = borner(c.echelle, c.echelleMin, c.echelleMax);
-  if (c.cible) c.cible = { ...c.cible, echelle: borner(c.cible.echelle, c.echelleMin, c.echelleMax) };
+  c.echelleMin = Math.min(maxi(c), echellePour(c, c.largeur, c.hauteur));
+  c.echelle = borner(c.echelle, c.echelleMin, maxi(c));
+  if (c.cible) c.cible = { ...c.cible, echelle: borner(c.cible.echelle, c.echelleMin, maxi(c)) };
   return c;
 }
 
@@ -62,7 +65,7 @@ export function cadrer(c, boite) {
   const b = boite ?? {};
   const x0 = b.x0 ?? 0, y0 = b.y0 ?? 0, x1 = b.x1 ?? c.largeur, y1 = b.y1 ?? c.hauteur;
   if (![x0, y0, x1, y1].every(Number.isFinite)) return c;
-  c.echelle = borner(echellePour(c, Math.abs(x1 - x0), Math.abs(y1 - y0)), c.echelleMin, c.echelleMax);
+  c.echelle = borner(echellePour(c, Math.abs(x1 - x0), Math.abs(y1 - y0)), c.echelleMin, maxi(c));
   c.cx = borner((x0 + x1) / 2, 0, c.largeur); c.cy = borner((y0 + y1) / 2, 0, c.hauteur);
   c.cible = null;
   return c;
@@ -75,7 +78,7 @@ export function cadrer(c, boite) {
 export function zoomer(c, facteur, xEcran, yEcran) {
   if (!(Number.isFinite(facteur) && facteur > 0)) return c;
   const x = Number.isFinite(xEcran) ? xEcran : centreX(c), y = Number.isFinite(yEcran) ? yEcran : centreY(c);
-  const echelle = borner(c.echelle * facteur, c.echelleMin, c.echelleMax);
+  const echelle = borner(c.echelle * facteur, c.echelleMin, maxi(c));
   // seul le zoom réellement appliqué déplace le centre : à la borne, k vaut 0 et rien ne glisse
   const k = 1 / c.echelle - 1 / echelle;
   c.cx = borner(c.cx + (x - centreX(c)) * k, 0, c.largeur);
@@ -123,7 +126,7 @@ export function viser(c, but) {
   const b = but ?? {}, depart = c.cible ?? c;
   const lire = (v, defaut) => Number.isFinite(v) ? v : defaut;
   c.cible = { cx: borner(lire(b.cx, depart.cx), 0, c.largeur), cy: borner(lire(b.cy, depart.cy), 0, c.hauteur),
-    echelle: borner(lire(b.echelle, depart.echelle), c.echelleMin, c.echelleMax) };
+    echelle: borner(lire(b.echelle, depart.echelle), c.echelleMin, maxi(c)) };
   return c;
 }
 
@@ -143,13 +146,16 @@ function ecart(c, cible) {
  * de sa place finale. Rend vrai si la vue a bougé (il faut redessiner) ; la visée dure tant que `cible` n'est pas null.
  */
 export function animer(c, secondes) {
-  const cible = c.cible;
+  let cible = c.cible;
   if (!cible || typeof secondes !== 'number' || !(secondes > 0)) return false;
+  // une borne changée pendant la visée : la cible s'y plie, sinon la vue (bornée) ne la rejoindrait jamais
+  const fin = borner(cible.echelle, c.echelleMin, maxi(c));
+  if (fin !== cible.echelle) cible = c.cible = { ...cible, echelle: fin };
   const { cx, cy, echelle } = c;
   const k = Math.exp(-secondes / TEMPS_VISEE);   // la part de l'écart qui reste
   c.cx = cible.cx + (cx - cible.cx) * k;
   c.cy = cible.cy + (cy - cible.cy) * k;
-  c.echelle = borner(echelle * Math.pow(cible.echelle / echelle, 1 - k), c.echelleMin, c.echelleMax);
+  c.echelle = borner(echelle * Math.pow(cible.echelle / echelle, 1 - k), c.echelleMin, maxi(c));
   if (ecart(c, cible) < ARRET_VISEE) { c.cx = cible.cx; c.cy = cible.cy; c.echelle = cible.echelle; c.cible = null; }
   return c.cx !== cx || c.cy !== cy || c.echelle !== echelle;
 }

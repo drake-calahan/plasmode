@@ -596,3 +596,34 @@ test('caméra : essai aléatoire (2 000 suites de gestes, valeurs folles compris
     }
   }
 });
+
+test('caméra : echelleMax abaissé pendant une visée : la visée finit, dans la nouvelle borne', () => {
+  for (const nouvelle of [10, 29.9]) {
+    const c = camera(120, 120, 800, 600);
+    viser(c, { cx: 60, cy: 60, echelle: 40 });
+    for (let n = 0; n < 10; n++) animer(c, 1 / 60);
+    c.echelleMax = nouvelle;
+    let n = 0;
+    while (c.cible && n < 2000) { animer(c, 1 / 60); n++; }
+    assert.equal(c.cible, null, `la visée ne finit pas (echelleMax ${nouvelle})`);
+    assert.ok(c.echelle <= nouvelle, `échelle ${c.echelle} au-delà de ${nouvelle}`);
+    saine(c);
+  }
+});
+
+test('caméra : echelleMax illisible (NaN, infini, 0, négatif, texte) : la borne de départ compte, tout reste fini', () => {
+  for (const v of [NaN, Infinity, 0, -5, '20', null]) {
+    const c = camera(120, 120, 800, 600);
+    c.echelleMax = v; redimensionner(c, 800, 600);
+    for (let n = 0; n < 2000; n++) zoomer(c, 1.22, 400, 300);
+    assert.ok(Number.isFinite(c.echelle) && c.echelle > 0 && c.echelle <= 48, `${String(v)} : échelle ${c.echelle}`);
+    assert.ok(Number.isFinite(c.echelleMin) && c.echelleMin > 0 && c.echelleMin <= c.echelle, `${String(v)} : echelleMin ${c.echelleMin}`);
+    assert.ok(Number.isFinite(c.cx) && Number.isFinite(c.cy), `${String(v)} : centre`);
+    for (const x of Object.values(projection(c, 2))) assert.ok(Number.isFinite(x), `${String(v)} : projection`);
+    viser(c, { echelle: 1e9 });
+    let n = 0;
+    while (c.cible && n < 600) { animer(c, 1 / 60); n++; }
+    assert.equal(c.cible, null, `${String(v)} : la visée ne finit pas`);
+    assert.ok(Number.isFinite(c.echelle) && c.echelle <= 48, `${String(v)} : échelle après visée ${c.echelle}`);
+  }
+});

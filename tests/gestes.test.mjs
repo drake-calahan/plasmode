@@ -1287,3 +1287,17 @@ test('gestes : les mêmes entrées donnent les mêmes gestes', () => {
   assert.notEqual(ga, gestes(c), 'd\'autres entrées, d\'autres gestes');
   assert.ok(ga.length > 100000);
 });
+
+test('gestes : après de petits pas sous le jeu, le premier pas de la vue part du point d\'appui', () => {
+  const b = banc();
+  b.doigt('bas', 1, 500, 100, 0); b.doigt('bouge', 1, 504, 103, 10); b.doigt('bouge', 1, 507, 105, 20);
+  assert.deepEqual(b.releve(), [], 'sous le jeu de 10 px, rien');
+  b.doigt('bouge', 1, 515, 110, 30);
+  assert.deepEqual(b.releve(), [{ type: 'vue:debut' }, { type: 'vue:bouge', dx: 15, dy: 10 }], 'la vue rattrape le doigt depuis l\'appui, pas depuis le dernier point');
+  // même chose à la souris (jeu de 4 px)
+  const s = banc();
+  s.souris('bas', 500, 100, 0); s.souris('bouge', 502, 101, 10); s.souris('bouge', 503, 102, 20);
+  assert.deepEqual(s.releve(), [], 'sous le jeu de 4 px, rien');
+  s.souris('bouge', 510, 104, 30);
+  assert.deepEqual(s.releve(), [{ type: 'vue:debut' }, { type: 'vue:bouge', dx: 10, dy: 4 }]);
+});
