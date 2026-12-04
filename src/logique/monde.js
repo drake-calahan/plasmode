@@ -1,0 +1,240 @@
+// PLASMODE v2 — le monde logique : une maille de cellules, des arêtes entre voisines, des organismes.
+// Ce fichier ne connaît aucune règle du jeu. Il tient l'état (des tableaux typés que les modules de règles déclarent),
+// ajoute et retire des cellules, reçoit les commandes, publie les événements, et sait résumer, copier et restaurer
+// une partie. Les règles s'installent par-dessus (voir regles.js) : champs, étapes du tic, exécuteurs de commandes.
+
+import { creerAlea, empreinte } from './alea.js';
+
+// Les 8 voisines d'une cellule, numérotées de sorte que la direction d et la direction d ^ 1 soient opposées :
+// 0 Est, 1 Ouest, 2 Sud, 3 Nord, 4 Sud-Est, 5 Nord-Ouest, 6 Sud-Ouest, 7 Nord-Est.
+export const VX = [1, -1, 0, 0, 1, -1, -1, 1], VY = [0, 0, 1, -1, 1, -1, 1, -1];
+// Chaque cellule possède 4 arêtes, vers les directions paires : k = d >> 1, soit 0 Est, 1 Sud, 2 Sud-Est, 3 Sud-Ouest.
+export const LONGUEUR = [1, 1, Math.SQRT2, Math.SQRT2];
+export const INVERSE = [1, 1, Math.SQRT1_2, Math.SQRT1_2];
+export const ORGANISMES_MAX = 4;
+
+/**
+ * Crée un monde vide, bordé de murs. Les règles s'installent ensuite, puis les organismes se créent.
+ * @param {{ largeur: number, hauteur: number, graine?: number, nutriments?: number, dt?: number }} o
+ */
+export function creerMonde({ largeur, hauteur, graine = 1, nutriments = 1, dt = 0.1 }) {
+  const L = largeur | 0, H = hauteur | 0, N = L * H, K = nutriments | 0;
+  if (L < 3 || H < 3) throw new RangeError('monde : la maille doit faire au moins 3 × 3 cellules');
+  if (K < 1) throw new RangeError('monde : il faut au moins un nutriment');
+  const monde = {
+    L, H, N, K, dt, graine: graine | 0, tic: 0,
+    voisin: Int32Array.from(VX, (vx, d) => vx + L * VY[d]),   // décalage d'indice vers la voisine d
+    champs: [], champsOrganisme: [],                           // registres des tableaux d'état
+    organismes: [null],                                        // l'organisme d'identifiant id est organismes[id]
+    etat: {},                                                  // état simple (nombres, textes, listes) des modules et du lieu
+    alea: creerAlea(graine),
+    // matière : ce qui a été brûlé (entretien), ce que le lieu a apporté en cours de partie, par nutriment
+    brule: new Float64Array(K), apporte: new Float64Array(K), comptes: [],
+    // commandes et événements
+    attente: [], journal: [], evenements: [],
+    // ce que les règles installent (jamais sauvegardé : réinstallé à l'identique)
+    etapes: [], executeurs: Object.create(null), naissances: [], deces: [], restaurations: [], installe: [], passage: [],
+  };
+  champ(monde, 'mur', { type: Uint8Array, vivant: false });
+  champ(monde, 'proprio', { type: Uint8Array, vivant: false });   // remis à zéro par retirer()
+  champ(monde, 'pos', { type: Int32Array, defaut: -1, vivant: false });
+  const mur = monde.mur;
+  for (let x = 0; x < L; x++) { mur[x] = 1; mur[(H - 1) * L + x] = 1; }
+  for (let y = 0; y < H; y++) { mur[y * L] = 1; mur[y * L + L - 1] = 1; }
+  return monde;
+}
+
+/**
+ * Déclare un tableau d'état du monde : `monde[nom]`. À appeler pendant l'installation des règles.
+ * @param {object} monde
+ * @param {string} nom
+ * @param {{ type?: Function, par?: 'cellule' | 'arete', nutriment?: boolean, defaut?: number, vivant?: boolean }} [o]
+ *   par : une valeur par cellule (N) ou par arête (4·N). nutriment : un tableau par nutriment (`monde[nom][k]`).
+ *   vivant : le champ appartient à la cellule vivante ; il revient à `defaut` quand elle meurt (pour une arête :
+ *   quand l'une de ses deux cellules meurt). Mettre false pour ce qui appartient au sol (murs, gisements, mucus).
+ */
+export function champ(monde, nom, { type = Float64Array, par = 'cellule', nutriment = false, defaut = 0, vivant = true } = {}) {
+  if (nom in monde) throw new Error(`monde : le champ « ${nom} » existe déjà`);
+  if (monde.organismes.length > 1) throw new Error('monde : les champs se déclarent avant de créer les organismes');
+  const taille = par === 'arete' ? 4 * monde.N : monde.N;
+  const creer = () => { const t = new type(taille); if (defaut) t.fill(defaut); return t; };
+  monde[nom] = nutriment ? Array.from({ length: monde.K }, creer) : creer();
+  monde.champs.push({ nom, par, nutriment, defaut, vivant });
+  return monde[nom];
+}
+
+/** Déclare un tableau d'état propre à chaque organisme : `organisme[nom]` (une valeur par cellule de la maille). */
+export function champOrganisme(monde, nom, { type = Float64Array, defaut = 0 } = {}) {
+  if (monde.organismes.length > 1) throw new Error('monde : les champs se déclarent avant de créer les organismes');
+  if (monde.champsOrganisme.some(c => c.nom === nom)) throw new Error(`monde : le champ d'organisme « ${nom} » existe déjà`);
+  monde.champsOrganisme.push({ nom, type, defaut });
+}
+
+/** Ajoute une étape au tic. `periode` : une fois tous les `periode` tics (10 = une fois par seconde), au tic de reste `phase`. */
+export function etape(monde, nom, fonction, { periode = 1, phase = 0 } = {}) { monde.etapes.push({ nom, fonction, periode, phase }); }
+/** Enregistre la fonction qui applique les commandes de ce type : `fonction(monde, commande)`. */
+export function executeur(monde, type, fonction) { if (monde.executeurs[type]) throw new Error(`monde : la commande « ${type} » a déjà un exécuteur`); monde.executeurs[type] = fonction; }
+/** `fonction(monde, organisme, i)` appelée après la naissance de la cellule i (ses arêtes n'ont pas encore de valeur). */
+export function aLaNaissance(monde, fonction) { monde.naissances.push(fonction); }
+/** `fonction(monde, organisme, i)` appelée juste avant que la cellule i soit retirée (ses champs sont encore lisibles). */
+export function auDeces(monde, fonction) { monde.deces.push(fonction); }
+/** `fonction(monde)` appelée à la fin de restaurer() : pour refaire ce qui se déduit de l'état (tables, index) sans être sauvegardé. */
+export function apresRestauration(monde, fonction) { monde.restaurations.push(fonction); }
+/** Déclare un compte de matière : `total(monde, k)` renvoie la quantité du nutriment k qu'il détient. */
+export function compte(monde, nom, total) { monde.comptes.push({ nom, total }); }
+
+/**
+ * Crée un organisme. `parametres` : ses constantes de croissance (issues de son génome). `etat` : son état simple.
+ * @returns l'organisme : { id, nom, joueur, P, etat, liste, n } plus ses champs déclarés.
+ */
+export function creerOrganisme(monde, { nom = '', joueur = false, parametres = {}, etat = {} } = {}) {
+  const id = monde.organismes.length;
+  if (id > ORGANISMES_MAX) throw new RangeError(`monde : pas plus de ${ORGANISMES_MAX} organismes`);
+  const org = { id, nom, joueur, P: parametres, etat, liste: new Int32Array(monde.N), n: 0 };
+  for (const c of monde.champsOrganisme) { const t = new c.type(monde.N); if (c.defaut) t.fill(c.defaut); org[c.nom] = t; }
+  monde.organismes.push(org);
+  return org;
+}
+
+/** Indice de l'arête qui relie la cellule i à sa voisine de direction d (0 à 7). */
+export function arete(monde, i, d) { return (d & 1 ? 4 * (i + monde.voisin[d]) : 4 * i) + (d >> 1); }
+
+/**
+ * Fait naître la cellule i dans l'organisme `org`. Refusé (false) si la cellule est un mur ou déjà occupée.
+ * Les champs de la cellule sont à leur valeur par défaut ; les règles installées les complètent (aLaNaissance).
+ */
+export function ajouter(monde, org, i) {
+  if (monde.mur[i] || monde.proprio[i]) return false;
+  monde.proprio[i] = org.id; monde.pos[i] = org.n; org.liste[org.n++] = i;
+  const f = monde.naissances; for (let a = 0; a < f.length; a++) f[a](monde, org, i);
+  return true;
+}
+
+/** Retire la cellule i de son organisme. Ses champs « vivants » et ceux de ses 8 arêtes reviennent à leur valeur par défaut. */
+export function retirer(monde, i) {
+  const id = monde.proprio[i]; if (!id) return false;
+  const org = monde.organismes[id];
+  const f = monde.deces; for (let a = 0; a < f.length; a++) f[a](monde, org, i);
+  const p = monde.pos[i], dernier = org.liste[--org.n];
+  org.liste[p] = dernier; monde.pos[dernier] = p; monde.pos[i] = -1; monde.proprio[i] = 0;
+  const { champs, voisin, K } = monde;
+  for (let c = 0; c < champs.length; c++) {
+    const ch = champs[c]; if (!ch.vivant) continue;
+    const tableaux = ch.nutriment ? monde[ch.nom] : null, nb = tableaux ? K : 1;
+    for (let k = 0; k < nb; k++) {
+      const t = tableaux ? tableaux[k] : monde[ch.nom];
+      if (ch.par === 'arete') for (let d = 0; d < 8; d++) t[(d & 1 ? 4 * (i + voisin[d]) : 4 * i) + (d >> 1)] = ch.defaut;
+      else t[i] = ch.defaut;
+    }
+  }
+  return true;
+}
+
+/**
+ * Ordre de passage des organismes pour ce tic : il tourne d'un cran à chaque tic, pour qu'aucun ne soit toujours servi
+ * le premier. Sans second argument, le même tableau est réutilisé d'un appel à l'autre (aucune allocation).
+ */
+export function ordre(monde, sortie = monde.passage) {
+  const n = monde.organismes.length - 1; sortie.length = 0;
+  for (let a = 0; a < n; a++) sortie.push(monde.organismes[1 + (monde.tic + a) % n]);
+  return sortie;
+}
+
+// ---------------------------------------------------------------- commandes et événements
+
+/**
+ * Soumet une commande ({ type, org, … }, données simples). Elle s'appliquera au début du prochain tic, dans l'ordre
+ * de soumission, et sera gardée dans le journal : graine + journal suffisent à rejouer la partie.
+ */
+export function soumettre(monde, commande) {
+  if (!commande || typeof commande.type !== 'string') throw new TypeError('monde : une commande a un type');
+  monde.attente.push(commande);
+}
+
+/** Publie un événement ({ tic, type, … }) que l'interface, le carnet et le son consommeront. */
+export function publier(monde, type, donnees) { monde.evenements.push({ tic: monde.tic, type, ...donnees }); }
+
+/** Avance la partie d'un tic : commandes en attente, puis chaque étape installée, dans l'ordre d'installation. */
+export function avancer(monde) {
+  const attente = monde.attente;
+  if (attente.length) {
+    for (let a = 0; a < attente.length; a++) {
+      const c = attente[a], f = monde.executeurs[c.type];
+      if (!f) throw new Error(`monde : aucune règle ne sait appliquer la commande « ${c.type} »`);
+      monde.journal.push({ ...c, tic: monde.tic });
+      f(monde, c);
+    }
+    attente.length = 0;
+  }
+  const etapes = monde.etapes, tic = monde.tic;
+  for (let a = 0; a < etapes.length; a++) { const e = etapes[a]; if (e.periode === 1 || tic % e.periode === e.phase) e.fonction(monde); }
+  monde.tic = tic + 1;
+}
+
+// ---------------------------------------------------------------- matière
+
+/** Quantité totale du nutriment k dans le monde, plus ce qui a été brûlé, moins ce qui a été apporté : constante d'une partie. */
+export function matiere(monde, k) {
+  let s = monde.brule[k] - monde.apporte[k];
+  for (const c of monde.comptes) s += c.total(monde, k);
+  return s;
+}
+
+// ---------------------------------------------------------------- résumer, copier, restaurer
+
+const copie = v => {
+  if (ArrayBuffer.isView(v)) return v.slice();
+  if (Array.isArray(v)) return v.map(copie);
+  if (v && typeof v === 'object') { const o = {}; for (const k of Object.keys(v)) o[k] = copie(v[k]); return o; }
+  return v;
+};
+
+/** Résume tout l'état du monde en un entier de 32 bits : deux parties identiques ont la même empreinte à chaque tic. */
+export function empreinteMonde(monde) {
+  const parties = [monde.tic, monde.alea.etat, monde.brule, monde.apporte, monde.etat];
+  for (const c of monde.champs) { if (c.nutriment) parties.push(...monde[c.nom]); else parties.push(monde[c.nom]); }
+  for (let id = 1; id < monde.organismes.length; id++) {
+    const org = monde.organismes[id];
+    parties.push(org.n, org.liste.subarray(0, org.n), org.P, org.etat);
+    for (const c of monde.champsOrganisme) parties.push(org[c.nom]);
+  }
+  return empreinte(...parties);
+}
+
+/** Copie complète de l'état (à garder en mémoire ou à sauvegarder). Les règles installées n'en font pas partie. */
+export function instantane(monde) {
+  const champs = {}; for (const c of monde.champs) champs[c.nom] = copie(monde[c.nom]);
+  const organismes = monde.organismes.slice(1).map(org => {
+    const o = { id: org.id, nom: org.nom, joueur: org.joueur, P: copie(org.P), etat: copie(org.etat), n: org.n, liste: org.liste.slice(0, org.n) };
+    for (const c of monde.champsOrganisme) o[c.nom] = org[c.nom].slice();
+    return o;
+  });
+  return {
+    L: monde.L, H: monde.H, K: monde.K, dt: monde.dt, graine: monde.graine, tic: monde.tic, alea: monde.alea.etat,
+    brule: monde.brule.slice(), apporte: monde.apporte.slice(), etat: copie(monde.etat),
+    champs, organismes, attente: copie(monde.attente), journal: copie(monde.journal),
+  };
+}
+
+/**
+ * Remet dans `monde` l'état d'un instantané. `monde` doit avoir été créé aux mêmes dimensions, avec les mêmes règles
+ * installées et le même nombre d'organismes (c'est ce que fait le chargement d'un lieu).
+ */
+export function restaurer(monde, s) {
+  if (s.L !== monde.L || s.H !== monde.H || s.K !== monde.K) throw new Error('monde : instantané d\'une autre maille');
+  if (s.organismes.length !== monde.organismes.length - 1) throw new Error('monde : instantané d\'un autre nombre d\'organismes');
+  monde.dt = s.dt; monde.graine = s.graine; monde.tic = s.tic; monde.alea.etat = s.alea;
+  monde.brule.set(s.brule); monde.apporte.set(s.apporte); monde.etat = copie(s.etat);
+  for (const c of monde.champs) {
+    const src = s.champs[c.nom]; if (!src) throw new Error(`monde : l'instantané n'a pas le champ « ${c.nom} »`);
+    if (c.nutriment) for (let k = 0; k < monde.K; k++) monde[c.nom][k].set(src[k]); else monde[c.nom].set(src);
+  }
+  s.organismes.forEach((o, a) => {
+    const org = monde.organismes[a + 1];
+    org.nom = o.nom; org.joueur = o.joueur; org.P = copie(o.P); org.etat = copie(o.etat); org.n = o.n; org.liste.set(o.liste);
+    for (const c of monde.champsOrganisme) org[c.nom].set(o[c.nom]);
+  });
+  monde.attente = copie(s.attente); monde.journal = copie(s.journal); monde.evenements.length = 0;
+  const f = monde.restaurations; for (let a = 0; a < f.length; a++) f[a](monde);
+  return monde;
+}

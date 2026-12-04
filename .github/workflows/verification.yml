@@ -4,6 +4,7 @@ on:
   pull_request:
 permissions:
   contents: read
+  actions: write
 jobs:
   verifier:
     runs-on: ubuntu-latest
@@ -13,4 +14,12 @@ jobs:
         with:
           node-version: 22
       - run: npm run verifier
+      - run: npm test
       - run: npm run construire
+      # La branche v2 se regarde en ligne sous /v2/ : le site est publié depuis main, on lui demande de se republier.
+      - name: Aperçu de la v2
+        if: github.event_name == 'push' && github.ref == 'refs/heads/v2'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run publication.yml --ref main

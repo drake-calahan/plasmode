@@ -5,6 +5,7 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
+    "test": "node --test \"tests/**/*.test.mjs\"",
     "verifier": "node tools/construire.mjs --verifier",
     "construire": "node tools/construire.mjs",
     "paquet": "node tools/construire.mjs --zip"
