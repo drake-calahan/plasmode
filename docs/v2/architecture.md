@@ -60,6 +60,12 @@ Les autres tableaux (usage, satisfaction, mucus, empreintes, notes des pointes, 
 - Le joueur et les rivales n'écrivent jamais dans `monde`. Ils **soumettent des commandes** (`appeler`, `couper`, `vocation`, `regler`…), datées du tic où elles s'appliquent et gardées dans `monde.journal`. Une partie se rejoue à l'identique à partir de sa graine et de son journal.
 - La logique ne parle à l'interface que par des **événements** (`monde.evenements`) : structure reconnue, gisement épuisé, contact, objectif atteint. Le carnet, le son et le HUD les consomment.
 
+### Tableaux de travail, instantanés, Worker
+
+- `monde.travail` rassemble les tableaux de travail des règles (système du solveur, concentrations de fin de transport que lisent les veines, plus grosse veine de chaque cellule que lit le tissu…). Ils sont créés avec le monde et ne portent rien d'un tic à l'autre : ce qu'une étape y écrit est lu plus loin dans le même tic. Tout ce qui sert au tic suivant est un champ déclaré (`champ`, `champOrganisme`) ou une donnée simple de `monde.etat` ou `org.etat`.
+- `instantane(monde)` rend donc tout l'état en données simples (il passe par JSON) et `restaurer(monde, s)` le remet : la partie continue à l'identique, au bit près.
+- Rien de `src/logique/` ne touche au navigateur : la simulation peut tourner dans un Web Worker, qui reçoit les commandes et renvoie les événements et ce que la peau doit dessiner.
+
 ## Le déterminisme
 
 Deux machines qui partent de la même graine et du même journal obtiennent le même état, au bit près. C'est ce qui permet les tests, les parties rejouées, la boîte du jour et l'équilibrage par parties automatiques.
