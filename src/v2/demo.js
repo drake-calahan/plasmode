@@ -26,7 +26,7 @@ const CELL = 8;                               // unités de monde par cellule de
 
 const canvas = document.getElementById('c');
 const gl = createGL(canvas);
-const sc = creerScenario(NEUF_GRAINS), M = sc.monde;
+let sc = creerScenario(NEUF_GRAINS), M = sc.monde;
 sc.scripte = q.has('auto');
 setWorldSize(M.W * CELL, M.H * CELL);
 const sim = new SimPeau(gl, num('aw', AG[0]), num('ah', AG[1]), num('r', AG[2]), { W: M.W, H: M.H, cell: CELL });
@@ -72,6 +72,12 @@ function sauter(secondes) {
   sim.clear(); peau.tic(M, true); sim.televerser(peau);
   sous = 0; temps += n / 10; sale = true;
   return M.tick;
+}
+// repart du début du scénario (pour des essais rejouables : la logique est déterministe, deux départs donnent la même partie)
+function recommencer(auto = sc.scripte) {
+  sc = creerScenario(NEUF_GRAINS); M = sc.monde; sc.scripte = !!auto;
+  sim.clear(); peau.vivant.fill(0); peau.tic(M, true); sim.televerser(peau);
+  temps = 0; sous = 0; sale = true;
 }
 
 function rendre() {
@@ -175,7 +181,7 @@ function finir() {
 }
 const cellules = pred => { const l = []; for (let a = 0; a < M.n; a++) if (pred(M.list[a])) l.push(M.list[a]); return l; };
 window.__v2 = {
-  monde: M, scenario: sc, peau, sim, ren, gl,
+  get monde() { return M; }, get scenario() { return sc; }, peau, sim, ren, gl,
   // fait tourner la logique et la peau pendant tant de secondes de jeu, sans attendre l'écran
   async avancer(secondes) {
     pilote = true;
@@ -185,6 +191,7 @@ window.__v2 = {
   },
   sauter(secondes) { pilote = true; return sauter(secondes); },
   libre(on = true) { pilote = !on; acc = 0; },
+  recommencer(auto = true) { pilote = true; recommencer(auto); return M.tick; },
   async capture(nom, qualite = 0.9) {
     rendre();
     const b = await new Promise(r => canvas.toBlob(r, 'image/jpeg', qualite));
@@ -251,5 +258,47 @@ window.__v2 = {
   sonder(x, y, r) { return sim.sonder(x, y, r); },
   suivre(liste) { let a = 0, b = 0; for (const i of liste) { const s = sim.sonder((i % M.W + 0.5) * CELL, (Math.floor(i / M.W) + 0.5) * CELL, CELL / 2); a += s[0]; b += s[1]; } const n = Math.max(1, liste.length); return [+(a / n).toFixed(4), +(b / n).toFixed(4)]; },
   neesDepuis(tic) { return cellules(i => peau.ne[i] > tic); },
+  // quelques lieux remarquables du corps, en unités de monde : la plus grosse veine, la cellule la plus jeune, le grain le plus entouré
+  reperes() {
+    const W = M.W, DXk = [1, 0, 1, -1], DYk = [0, 1, 1, 1], c = i => [(i % W + 0.5) * CELL, (Math.floor(i / W) + 0.5) * CELL];
+    let bd = 0, bi = 0, bk = 0, jeune = M.list[0], grain = 0, gn = -1;
+    for (let a = 0; a < M.n; a++) { const i = M.list[a]; for (let k = 0; k < 4; k++) if (M.D[4 * i + k] > bd) { bd = M.D[4 * i + k]; bi = i; bk = k; } if (peau.ne[i] > peau.ne[jeune]) jeune = i; }
+    for (let g = 0; g < sc.grains.length; g++) { const n = cellules(i => { const dx = i % W - sc.grains[g][0], dy = Math.floor(i / W) - sc.grains[g][1]; return dx * dx + dy * dy <= 36 && peau.corps[4 * i + 1] > 0; }).length; if (n > gn) { gn = n; grain = g; } }
+    const p = c(bi), p2 = c(bi + DXk[bk] + W * DYk[bk]);
+    return { tronc: [(p[0] + p2[0]) / 2, (p[1] + p2[1]) / 2, +bd.toFixed(1)], front: c(jeune), grain: [(sc.grains[grain][0] + 0.5) * CELL, (sc.grains[grain][1] + 0.5) * CELL, grain] };
+  },
+  // la matière se concentre-t-elle sur les grosses veines ? piste moyenne (cordons, voile) sur l'axe des 24 plus grosses veines,
+  // des 24 plus fines, au centre de cellules sans veine (tissu), et hors du corps (à 3 cellules au moins de toute cellule vivante)
+  contraste() {
+    const W = M.W, H = M.H, DXk = [1, 0, 1, -1], DYk = [0, 1, 1, 1], ar = [];
+    for (let a = 0; a < M.n; a++) { const i = M.list[a]; for (let k = 0; k < 4; k++) if (M.D[4 * i + k] >= peau.R.Dvis) ar.push([M.D[4 * i + k], i, k]); }
+    ar.sort((u, v) => v[0] - u[0]);
+    const moy = pts => { let r = 0, g = 0; for (const [x, y] of pts) { const s = sim.sonder(x, y, 1.2); r += s[0]; g += s[1]; } const n = Math.max(1, pts.length); return { cordons: +(r / n).toFixed(3), voile: +(g / n).toFixed(3), n: pts.length }; };
+    const milieu = ([, i, k]) => [(i % W + 0.5 + DXk[k] / 2) * CELL, (Math.floor(i / W) + 0.5 + DYk[k] / 2) * CELL];
+    const tissu = [], hors = [];
+    for (let a = 0; a < M.n && tissu.length < 60; a += 3) { const i = M.list[a]; if (peau.corps[4 * i + 1] === 0 && peau.mAff[i] > 0.3) tissu.push([(i % W + 0.5) * CELL, (Math.floor(i / W) + 0.5) * CELL]); }
+    for (let y = 3; y < H - 3 && hors.length < 60; y += 4) for (let x = 3; x < W - 3 && hors.length < 60; x += 4) {
+      let seul = !M.wall[y * W + x];
+      for (let dy = -3; dy <= 3 && seul; dy++) for (let dx = -3; dx <= 3; dx++) if (peau.mAff[(y + dy) * W + x + dx] > 0) { seul = false; break; }
+      if (seul) hors.push([(x + 0.5) * CELL, (y + 0.5) * CELL]);
+    }
+    return { Dfort: ar.slice(0, 24).map(e => e[0]).reduce((u, v) => u + v, 0) / Math.max(1, Math.min(24, ar.length)), tronc: moy(ar.slice(0, 24).map(milieu)), capillaire: moy(ar.slice(-24).map(milieu)), tissu: moy(tissu), hors: moy(hors) };
+  },
+  // le courant : déplacement moyen des agents de transport le long du flux local (unités/s, positif vers l'aval) pendant `pas` pas de peau,
+  // pour le gros des agents et pour les porteurs de grains de lumière
+  async courant(pas = 30) {
+    const W = M.W, a = sim.lireAgents(), fx = Float32Array.from(peau.fx), fy = Float32Array.from(peau.fy), phase = peau.phase;
+    await this.avancer(pas / 60);
+    const b = sim.lireAgents(), part = peau.P.naitre[3], r = { phase: +phase.toFixed(3), agents: 0, n: 0, porteurs: 0, np: 0 };
+    for (let i = 0; i < sim.N; i++) {
+      if (a.B[4 * i] !== 0 || b.B[4 * i] !== 0 || b.B[4 * i + 2] < a.B[4 * i + 2]) continue;      // agent de transport resté en vie
+      const x = Math.floor(a.A[4 * i] / CELL), y = Math.floor(a.A[4 * i + 1] / CELL), c = y * W + x, f = Math.hypot(fx[c], fy[c]);
+      if (!(f > 0.02) || peau.corps[4 * c + 1] === 0) continue;
+      const d = ((b.A[4 * i] - a.A[4 * i]) * fx[c] + (b.A[4 * i + 1] - a.A[4 * i + 1]) * fy[c]) / f * 60 / pas, w = a.B[4 * i + 3] * 97.13;
+      if (w - Math.floor(w) < part) { r.porteurs += d; r.np++; } else { r.agents += d; r.n++; }
+    }
+    r.agents = +(r.agents / Math.max(1, r.n)).toFixed(2); r.porteurs = +(r.porteurs / Math.max(1, r.np)).toFixed(2);
+    return r;
+  },
   autour(x, y, r) { return cellules(i => { const dx = i % M.W - x, dy = Math.floor(i / M.W) - y; return dx * dx + dy * dy <= r * r; }); },
 };
