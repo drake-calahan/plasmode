@@ -1,0 +1,268 @@
+// PLASMODE v2 — la traduction des gestes : une machine à états pure.
+// Elle reçoit des entrées normalisées (pointeurs, molette, touches, tic de chaque image) et émet des gestes : des objets
+// simples { type, … } en pixels CSS de l'écran. Aucun accès au navigateur ni à une horloge : toutes les durées viennent
+// des horodatages reçus (millisecondes), et les mêmes entrées donnent toujours les mêmes gestes.
+//
+// Les états (un seul geste de pointeur à la fois ; un debut reçoit toujours exactement une fin ou un annule) :
+//   repos      aucun contact suivi ; une souris ou un stylet sans bouton y survole (survol, survol:repos, survol:fin)
+//   appui      un contact posé, pas encore décidé : relâché, c'est un toucher ; sorti du jeu, un glisser ; tenu jusqu'à
+//              dureeLecture (doigt et stylet, constaté par tic), une lecture
+//   intention  glisser parti du corps du joueur (intention:debut, intention:bouge, puis intention:fin ou intention:annule)
+//   vue        glisser parti du vide, ou bouton droit ou du milieu de la souris tenu (vue:debut, vue:bouge, vue:fin)
+//   lecture    la loupe suit le contact jusqu'à sa levée (lecture:debut, lecture:bouge, lecture:fin)
+//   pincement  deux contacts : la vue suit leur milieu (vue:bouge) et zoome du rapport de leurs écarts (vue:zoom)
+//   attente    des contacts restent posés mais ne font plus rien tant que tous ne sont pas levés (après un pincement,
+//              après Escape)
+// La molette, les touches de zoom et les actions directes émettent vue:zoom et vue:bouge sans ouvrir de geste.
+// vue:bouge { dx, dy } est le glissement de l'image à l'écran : le point saisi suit le doigt.
+//
+// Les entrées :
+//   pointeur({ phase: 'bas' | 'bouge' | 'haut' | 'annule', id, x, y, t, genre: 'doigt' | 'souris' | 'stylet', bouton })
+//     bouton : celui qui s'enfonce pour 'bas' (0 gauche, 1 milieu, 2 droit), celui qui est tenu pour 'bouge' (−1 : aucun).
+//     Un contact s'ouvre par 'bas' et se ferme par 'haut' ou 'annule', quel que soit le bouton relâché. Sans contact,
+//     'annule' dit que le pointeur qui survolait est parti.
+//   molette({ x, y, dy, mode: 'pixel' | 'ligne' | 'page', t, ctrl })   zoome autour de (x, y) ; t et ctrl ne comptent pas
+//   touche({ phase: 'bas' | 'haut', code, t, repete })                 rend true si la table connaît ce code
+//   tic(t)       à chaque image : lui seul constate l'appui long et le repos du survol
+//   annuler(t)   perte de focus, page cachée : tout se ferme, les contacts et les touches tenues sont oubliés
+// Les gestes d'une entrée sont livrés à emettre une fois l'entrée entièrement traitée : emettre peut donc rappeler la
+// machine (annuler(), zoomer()…) sans la surprendre au milieu d'une transition.
+
+/**
+ * La table par défaut des touches : `code` (la place de la touche, quelle que soit la disposition du clavier) → action.
+ * La machine exécute elle-même 'deplacer:gauche|droite|haut|bas' (lues par deplacement()), 'zoom:plus|moins' (un cran de
+ * vue:zoom) et 'annuler' (ferme le geste en cours) ; elle émet toutes les autres : action { nom, phase }.
+ */
+export const TOUCHES = Object.freeze({
+  ArrowLeft: 'deplacer:gauche', KeyA: 'deplacer:gauche', ArrowRight: 'deplacer:droite', KeyD: 'deplacer:droite',
+  ArrowUp: 'deplacer:haut', KeyW: 'deplacer:haut', ArrowDown: 'deplacer:bas', KeyS: 'deplacer:bas',
+  Equal: 'zoom:plus', NumpadAdd: 'zoom:plus', Minus: 'zoom:moins', NumpadSubtract: 'zoom:moins',
+  Space: 'pause', Escape: 'annuler', Tab: 'lentille:suivante',
+  Digit1: 'raccourci:1', Digit2: 'raccourci:2', Digit3: 'raccourci:3', Digit4: 'raccourci:4', Digit5: 'raccourci:5',
+  Digit6: 'raccourci:6', Digit7: 'raccourci:7', Digit8: 'raccourci:8', Digit9: 'raccourci:9',
+});
+
+const ECART_MIN = 8;                            // px : en deçà, l'écart d'un pincement compte pour 8
+const ZOOM_MAX = 4;                             // un vue:zoom ne dépasse jamais × 4 ni ÷ 4
+const LIGNE = 16, PAGE = 400, CRAN_MAX = 400;   // px : ce que valent une ligne et une page de molette, et la borne d'un cran
+const ZOOM_PAR_PIXEL = 0.002;                   // un cran ordinaire de 100 px zoome de exp(0,2), soit 22 %
+const CRAN = Math.exp(100 * ZOOM_PAR_PIXEL);    // ce que vaut une touche de zoom
+// ce qu'émet un geste que l'on quitte sans l'accomplir
+const FERMETURES = { intention: 'intention:annule', vue: 'vue:fin', pincement: 'vue:fin', lecture: 'lecture:fin' };
+const fini = Number.isFinite;
+
+/**
+ * Crée la machine à gestes. Options : `surCorps(x, y, rayon)` dit si le point de l'écran touche le corps du joueur (par
+ * défaut : jamais) ; `emettre(geste)` reçoit chaque geste ; `jeuDoigt` (10 px) et `jeuSouris` (4 px), déplacement en deçà
+ * duquel un appui n'est pas un glisser ; `dureeLecture` (350 ms) ; `rayonDoigt` (14 px) et `rayonSouris` (3 px), passés à
+ * surCorps ; `dureeRepos` (350 ms) d'immobilité avant survol:repos ; `touches` (table code → action). Le stylet prend le
+ * jeu et le rayon du doigt.
+ * @returns {{ pointeur: Function, molette: Function, touche: Function, tic: Function, annuler: Function,
+ *   zoomer: Function, deplacer: Function, deplacement: () => { x: number, y: number }, etat: () => string }}
+ */
+export function creerGestes({
+  surCorps = () => false, emettre: livrer = () => {}, jeuDoigt = 10, jeuSouris = 4, dureeLecture = 350,
+  rayonDoigt = 14, rayonSouris = 3, dureeRepos = 350, touches = TOUCHES,
+} = {}) {
+  let etat = 'repos';
+  const contacts = new Map();   // les contacts suivis, deux au plus : id → { x, y }, leur dernière position
+  let appui = null;             // l'appui qui a ouvert le geste : { x, y, t, jeu, corps, long }
+  let survol = null;            // le pointeur qui survole : { id, x, y, t, repos }
+  const tenues = new Map();     // les touches tenues : code → déplacement tenu ou action émise (null : rien à relâcher)
+  const file = [];              // les gestes émis, pas encore livrés
+  let enLivraison = false;
+
+  const emettre = geste => { file.push(geste); };
+
+  // Livre les gestes en attente, dans l'ordre. Un rappel venu de emettre ajoute les siens au bout de la file en cours.
+  // Une exception de emettre remonte à l'appelant ; ce qui n'était pas encore livré l'est à l'entrée suivante.
+  function livrerFile() {
+    if (enLivraison) return;
+    enLivraison = true;
+    let n = 0;
+    try { while (n < file.length) livrer(file[n++]); } finally { file.splice(0, n); enLivraison = false; }
+  }
+
+  // ---------------------------------------------------------------- la vue
+
+  // Les deux actions directes, pour les boutons de l'interface ; tout vue:zoom et tout vue:bouge passe par elles.
+  // Sans point (x, y), le zoom n'a pas d'ancrage (x et y valent null) : à l'appelant de prendre le centre de sa zone utile.
+  function zoomer(facteur, x, y) {
+    if (!(facteur > 0)) return;
+    const borne = Math.min(ZOOM_MAX, Math.max(1 / ZOOM_MAX, facteur)), ancre = fini(x) && fini(y);
+    if (borne !== 1) emettre({ type: 'vue:zoom', facteur: borne, x: ancre ? x : null, y: ancre ? y : null });
+  }
+
+  // (dx, dy) : le glissement de l'image à l'écran, celui du doigt qui la tire.
+  function deplacer(dx, dy) {
+    if (fini(dx) && fini(dy) && (dx !== 0 || dy !== 0)) emettre({ type: 'vue:bouge', dx, dy });
+  }
+
+  // ---------------------------------------------------------------- les pointeurs
+
+  // Quitte le geste en cours sans l'accomplir : l'intention est annulée, la vue ou la lecture se termine.
+  function quitter(vers) {
+    const fermeture = FERMETURES[etat];
+    etat = vers;
+    if (fermeture) emettre({ type: fermeture });
+  }
+
+  function finirSurvol() {
+    if (!survol) return;
+    survol = null;
+    emettre({ type: 'survol:fin' });
+  }
+
+  // Le milieu et l'écart des deux contacts d'un pincement.
+  function pince() {
+    const [a, b] = contacts.values();
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, ecart: Math.max(ECART_MIN, Math.hypot(b.x - a.x, b.y - a.y)) };
+  }
+
+  function poser({ id, x, y, t, genre, bouton = 0 }) {
+    const souris = genre === 'souris';
+    finirSurvol();
+    if (!fini(x) || !fini(y) || (souris && bouton !== 0 && bouton !== 1 && bouton !== 2)) return;
+    if (contacts.has(id)) lever(id, true);   // la fin du contact précédent s'est perdue : il est annulé
+    if (contacts.size === 2) return;         // deux contacts au plus sont suivis
+    if (etat === 'repos' && souris && bouton !== 0) {   // bouton droit ou du milieu : la vue, d'où que l'on parte
+      contacts.set(id, { x, y });
+      etat = 'vue';
+      emettre({ type: 'vue:debut' });
+    } else if (etat === 'repos') {
+      appui = { x, y, t, jeu: souris ? jeuSouris : jeuDoigt, corps: !!surCorps(x, y, souris ? rayonSouris : rayonDoigt), long: !souris };
+      contacts.set(id, { x, y });
+      etat = 'appui';
+    } else {                                            // un second contact
+      contacts.set(id, { x, y });
+      if (etat === 'vue') etat = 'pincement';           // le glisser de la vue se poursuit à deux doigts
+      else if (etat !== 'attente') { quitter('pincement'); emettre({ type: 'vue:debut' }); }
+    }
+  }
+
+  function bouger(contact, { x, y }) {
+    if (!fini(x) || !fini(y) || (x === contact.x && y === contact.y)) return;
+    if (etat === 'pincement') {
+      const avant = pince();
+      contact.x = x; contact.y = y;
+      const apres = pince();
+      deplacer(apres.x - avant.x, apres.y - avant.y);        // le milieu emmène la vue,
+      zoomer(apres.ecart / avant.ecart, apres.x, apres.y);   // puis le zoom se fait autour de lui : il reste sous les doigts
+      return;
+    }
+    const dx = x - contact.x, dy = y - contact.y;
+    contact.x = x; contact.y = y;
+    if (etat === 'intention') emettre({ type: 'intention:bouge', x0: appui.x, y0: appui.y, x, y });
+    else if (etat === 'vue') deplacer(dx, dy);
+    else if (etat === 'lecture') emettre({ type: 'lecture:bouge', x, y });
+    else if (etat === 'appui' && Math.hypot(x - appui.x, y - appui.y) >= appui.jeu) {   // le jeu se mesure depuis le point d'appui
+      if (appui.corps) {
+        etat = 'intention';
+        emettre({ type: 'intention:debut', x: appui.x, y: appui.y });
+        emettre({ type: 'intention:bouge', x0: appui.x, y0: appui.y, x, y });
+      } else {
+        etat = 'vue';
+        emettre({ type: 'vue:debut' });
+        deplacer(x - appui.x, y - appui.y);   // le premier pas rattrape le doigt : le point saisi reste sous lui
+      }
+    }
+  }
+
+  // Un contact suivi s'en va : son geste s'accomplit (levée) ou se ferme sans s'accomplir (annulation).
+  function lever(id, annule) {
+    const { x, y } = contacts.get(id);
+    contacts.delete(id);
+    if (etat === 'appui' && !annule) {
+      etat = 'repos';
+      emettre({ type: 'toucher', x: appui.x, y: appui.y, surCorps: appui.corps });
+    } else if (etat === 'intention' && !annule && Math.hypot(x - appui.x, y - appui.y) >= appui.jeu) {
+      etat = 'repos';
+      emettre({ type: 'intention:fin', x0: appui.x, y0: appui.y, x, y });
+    } else quitter(contacts.size ? 'attente' : 'repos');   // d'un pincement, le doigt qui reste ne fait plus rien
+  }
+
+  // Un pointeur sans contact suivi : seuls la souris et le stylet survolent, sans bouton tenu, et seulement au repos.
+  function survoler({ phase, id, x, y, t, genre, bouton }) {
+    if (phase === 'annule' || (phase === 'bouge' && bouton >= 0)) {   // il est parti, ou il tient un bouton
+      if (survol && survol.id === id) finirSurvol();
+    } else if (phase === 'bouge' && etat === 'repos' && (genre === 'souris' || genre === 'stylet') && fini(x) && fini(y)
+      && !(survol && survol.id === id && survol.x === x && survol.y === y)) {
+      survol = { id, x, y, t, repos: false };
+      emettre({ type: 'survol', x, y });
+    }
+  }
+
+  function pointeur(entree = {}) {
+    const { phase, id } = entree, contact = contacts.get(id);
+    if (phase === 'bas') poser(entree);
+    else if (!contact) survoler(entree);
+    else if (phase === 'bouge') bouger(contact, entree);
+    else if (phase === 'haut') { bouger(contact, entree); lever(id, false); }   // la levée porte le dernier pas
+    else if (phase === 'annule') lever(id, true);
+  }
+
+  function tic(t) {
+    if (etat === 'appui' && appui.long && t - appui.t >= dureeLecture) {
+      const [{ x, y }] = contacts.values();
+      etat = 'lecture';
+      emettre({ type: 'lecture:debut', x, y });
+    }
+    if (survol && !survol.repos && t - survol.t >= dureeRepos) {
+      survol.repos = true;
+      emettre({ type: 'survol:repos', x: survol.x, y: survol.y });
+    }
+  }
+
+  // ---------------------------------------------------------------- la molette et le clavier
+
+  // Le facteur ne dépend que de dy ramené en pixels : ni la position, ni l'instant, ni ctrl (le pincement d'un pavé tactile
+  // arrive en petits pas de molette avec ctrl) ne le changent.
+  function molette({ x, y, dy, mode } = {}) {
+    const pas = dy * (mode === 'ligne' ? LIGNE : mode === 'page' ? PAGE : 1);
+    const cran = Math.exp(Math.min(CRAN_MAX, Math.abs(pas)) * ZOOM_PAR_PIXEL);
+    zoomer(pas < 0 ? cran : 1 / cran, x, y);   // vers le haut on s'approche ; vers le bas, l'inverse exact
+  }
+
+  // Une répétition n'est jamais un appui : seul l'appui franc d'une touche non tenue compte.
+  function touche({ phase, code, repete } = {}) {
+    const nom = touches[code];
+    if (typeof nom !== 'string') return false;
+    if (phase === 'bas' && !repete && !tenues.has(code)) {
+      if (nom.startsWith('deplacer:')) tenues.set(code, nom);
+      else if (nom === 'zoom:plus' || nom === 'zoom:moins') { tenues.set(code, null); zoomer(nom === 'zoom:plus' ? CRAN : 1 / CRAN); }
+      else if (nom === 'annuler' && etat !== 'repos' && etat !== 'attente') { tenues.set(code, null); quitter('attente'); }   // d'abord le geste en cours
+      else { tenues.set(code, nom); emettre({ type: 'action', nom, phase: 'bas' }); }
+    } else if (phase === 'haut' && tenues.has(code)) {
+      const tenue = tenues.get(code);
+      tenues.delete(code);
+      if (tenue && !tenue.startsWith('deplacer:')) emettre({ type: 'action', nom: tenue, phase: 'haut' });
+    }
+    return true;
+  }
+
+  // Le sens où la vue doit aller d'après les touches tenues : x vers la droite, y vers le bas, de longueur 0 ou 1.
+  function deplacement() {
+    let gauche = 0, droite = 0, haut = 0, bas = 0;
+    for (const nom of tenues.values()) {
+      if (nom === 'deplacer:gauche') gauche = 1; else if (nom === 'deplacer:droite') droite = 1;
+      else if (nom === 'deplacer:haut') haut = 1; else if (nom === 'deplacer:bas') bas = 1;
+    }
+    const x = droite - gauche, y = bas - haut, norme = x && y ? Math.SQRT1_2 : 1;
+    return { x: x * norme, y: y * norme };
+  }
+
+  // Les levées et les relâchements peuvent ne jamais arriver : rien n'attend, tout est oublié.
+  function annuler() {
+    contacts.clear();
+    quitter('repos');
+    finirSurvol();
+    for (const code of [...tenues.keys()]) touche({ phase: 'haut', code });
+  }
+
+  // Une entrée publique : la traiter entièrement, puis livrer ses gestes.
+  const traiter = f => (...args) => { try { return f(...args); } finally { livrerFile(); } };
+  return {
+    pointeur: traiter(pointeur), molette: traiter(molette), touche: traiter(touche), tic: traiter(tic), annuler: traiter(annuler),
+    zoomer: traiter(zoomer), deplacer: traiter(deplacer), deplacement, etat: () => etat,
+  };
+}
