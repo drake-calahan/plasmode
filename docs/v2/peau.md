@@ -228,6 +228,9 @@ du plus gros tronc), `peau-hierarchie-<profil>-<agents>-577-0/25/50/75` (les qua
   à plus de 2,3 cellules restent deux traits.
 - Le tube d'un tronc (jusqu'à 9,3 unités de demi-largeur) déborde d'une cellule de large : la matière peut dépasser de quelques
   unités le bord dessiné du tissu (jamais de plus d'une cellule : mesure « hors du corps »).
+- Le verre de la boîte reprend la lueur de la matière qui passe à moins de 7 unités de la paroi (effet de la composition de la
+  v1) : en face d'une veine qui longe la paroi, une tache floue étirée vers l'extérieur se voit sur le verre (captures à 577 s).
+  Ce n'est pas de la matière, mais l'œil peut la prendre pour de la lumière hors du corps.
 - Le pilote coûte environ 1 ms par tic sur le processeur du banc (la forme et ses rails comptent pour beaucoup) : sur un
   téléphone, plusieurs fois plus, toutes les 100 ms.
 - Mesures faites sur une seule carte de bureau ; le téléphone y est simulé, aucun vrai téléphone n'a été mesuré. Les scènes de
