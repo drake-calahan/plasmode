@@ -7,7 +7,7 @@
 // Ce qui se voit est fidèle (mêmes shaders, mêmes textures, même logique) ; les durées ne le sont pas : un rendu logiciel ne dit
 // rien du coût sur une vraie carte graphique. Les mesures de coût et de cadence se font au banc du PC (tools/banc.ps1).
 import { createRequire } from 'node:module';
-import { mkdirSync, writeFileSync, readFile } from 'node:fs';
+import { mkdirSync, writeFileSync, readFile, readdirSync, readFileSync } from 'node:fs';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { createServer } from 'node:http';
 import { setPriority } from 'node:os';
@@ -17,6 +17,28 @@ const require = createRequire(import.meta.url);
 // priorité la plus basse (le navigateur l'hérite) : un rendu logiciel occupe tous les cœurs, il ne doit pas fausser les mesures
 // de temps que d'autres travaux font sur la même machine
 try { setPriority(19); } catch { /* sans droit de changer la priorité : tant pis */ }
+// Chromium remonte lui-même la priorité de certains fils (le compositeur passe à -8) : chaque seconde, tous les fils de tous
+// les processus descendants repassent à 19
+function rabaisser() {
+  let enfants;
+  try {
+    const parents = new Map();
+    for (const d of readdirSync('/proc')) {
+      if (!/^\d+$/.test(d)) continue;
+      try { const st = readFileSync(`/proc/${d}/stat`, 'utf8'); parents.set(+d, +st.slice(st.lastIndexOf(')') + 2).split(' ')[1]); } catch { /* processus fini */ }
+    }
+    enfants = new Set([process.pid]);
+    for (let change = true; change;) { change = false; for (const [p, pp] of parents) if (!enfants.has(p) && enfants.has(pp)) { enfants.add(p); change = true; } }
+    enfants.delete(process.pid);
+  } catch { return; }   // pas de /proc : rien à faire
+  for (const p of enfants) {
+    let fils = [];
+    try { fils = readdirSync(`/proc/${p}/task`); } catch { continue; }
+    for (const t of fils) try { setPriority(+t, 19); } catch { /* fil fini */ }
+  }
+}
+const surveillance = setInterval(rabaisser, 1000);
+surveillance.unref();
 const racine = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const options = { page: '', requete: 'mute', largeur: '1280', hauteur: '720', attente: '1500' };
@@ -96,6 +118,7 @@ try {
   try { const out = await mod.default(api); if (out !== undefined) console.log(typeof out === 'string' ? out : JSON.stringify(out)); }
   catch (e) { console.error('ERREUR', e.message); code = 1; }
 } finally {
+  clearInterval(surveillance);
   await navigateur.close();
   serveur.close();
 }
