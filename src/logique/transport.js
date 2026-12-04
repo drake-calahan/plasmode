@@ -11,13 +11,16 @@
 // plus la variation de la solution d'un tic à l'autre (champs `solution` et `variation`, déclarés : un instantané
 // restauré repart du même point). Une cellule qui n'avait pas de solution au tic précédent part de sa concentration.
 //
-// Mise à jour en forme de flux : des concentrations φ' on tire chaque transfert (flux de chaque arête, entretien,
-// appétits, échange avec la réserve, pompe, prélèvement du cœur, absorption du sol, périssable), chacun retiré d'un
-// compte et ajouté à un autre ; le stock mobile est mis à jour par ces transferts, puis φ = stock / C. La matière est
-// donc conservée exactement, quelle que soit la tolérance du solveur (c'est la correction par le résidu du prototype :
-// φ + r·dt/C, écrite transfert par transfert). Un transfert qui sort d'une réserve ou d'un chantier est borné par leur
-// contenu ; une concentration négative (à peine, par la tolérance) se lit comme zéro. Le débit des arêtes, qui fait
-// grossir les veines, se tire des concentrations de fin de transport (T.phiFin : voir veines.js).
+// Mise à jour : des concentrations φ' on tire chaque transfert local (entretien, appétits, échange avec la réserve,
+// pompe, prélèvement du cœur, absorption du sol), chacun retiré d'un compte et ajouté à un autre ; un transfert qui sort
+// d'une réserve ou d'un chantier est borné par leur contenu. Le contenu mobile de chaque cellule devient C·φ'
+// (concentration négative mise à zéro), puis une seule correction par organisme et par nutriment, au prorata du
+// contenu, rend exact le total attendu (contenu d'avant, moins les sorties, plus les entrées) ; enfin le périssable.
+// La matière est ainsi comptée exactement et une résolution inachevée ne peut pas diverger : rendre le résidu à chaque
+// cellule (φ + r·dt/C, ce que fait le prototype, et la forme de flux arête par arête, qui lui est équivalente)
+// amplifie l'erreur d'un facteur de l'ordre de dt·g/C, des centaines sur une grosse veine (tests/plafond.test.mjs).
+// Le débit des arêtes, qui fait grossir les veines, se tire des concentrations de fin de transport (T.phiFin : voir
+// veines.js).
 //
 // Construction (loi du minimum) : chaque cellule a un chantier par nutriment. Son appétit pour k (épaississement,
 // pointe) s'éteint quand le chantier couvre le besoin du prochain travail : épaissir jusqu'à la biomasse visée, plus,
@@ -184,11 +187,9 @@ function transporterOrganisme(monde, org) {
     }
     iterations += gradientConjugue(T, n, nE, P.tolerance, P.iterationsMax);
 
-    // transferts : flux des arêtes
-    for (let a = 0; a < n; a++) S[a] = C[a] * phi[liste[a]];
-    for (let e = 0; e < nE; e++) { const u = ea[e], v = eb[e], fd = eg[e] * (x[u] - x[v]) * dt; S[u] -= fd; S[v] += fd; }
-    // transferts locaux
-    let brEntretien = 0, brPompe = 0, brPerissable = 0, extrait = 0, preleve = 0;
+    // transferts locaux, tirés de la solution ; contenu mobile provisoire de chaque cellule : C·φ* (négatif lu comme
+    // zéro), et total attendu : contenu d'avant, moins ce qui sort du stock mobile, plus ce qui y entre
+    let brEntretien = 0, brPompe = 0, brPerissable = 0, extrait = 0, preleve = 0, attendu = 0, provisoire = 0;
     for (let a = 0; a < n; a++) {
       const i = liste[a], phn = x[a], phr = phn > 0 ? phn : 0, s = phr * iK[a];
       sK[i] = s;
@@ -215,15 +216,28 @@ function transporterOrganisme(monde, org) {
       // prélèvement du cœur : seulement le surplus au-dessus de phiCoeur
       let up = 0;
       if (a === aHeart) { up = hKb * (phr - phiC) * dt; if (up < 0) up = 0; preleve = up; if (up > 0) u += up * iDt; }
-      let st = S[a] - brule - epais - pointe - ech + pompeMobile - up;
-      if (perte > 0) {
-        const ps = st > 0 ? perte * st : 0, pp = pv > 0 ? perte * pv : 0;
-        st -= ps; pv -= pp; brPerissable += ps + pp;
-      }
+      attendu += C[a] * phi[i] - brule - epais - pointe - ech + pompeMobile - up;
+      const c = C[a] * phr; S[a] = c; provisoire += c;
       prov[i] = pv;
-      const pf = st / C[a]; phi[i] = pf; phiFin[i] = pf;
       usage[i] += pF * u;
       brEntretien += brule; brPompe += pompeBrule;
+    }
+    // une seule correction par organisme rend le total exact : l'écart (résidu du solveur, valeurs négatives mises à
+    // zéro, transferts bornés) est réparti au prorata du contenu. Une résolution inachevée ne peut donc pas diverger.
+    // Si aucune cellule n'a de contenu, le total attendu est réparti selon les capacités ; s'il était négatif (une
+    // sortie plus grande que tout le stock, jamais observée), le stock mobile est vidé et l'écart compté comme brûlé.
+    if (!(provisoire > 0)) { provisoire = 0; for (let a = 0; a < n; a++) { S[a] = C[a]; provisoire += C[a]; } }
+    let facteur = 0;
+    if (attendu > 0) facteur = attendu / provisoire; else brEntretien += attendu;
+    for (let a = 0; a < n; a++) {
+      const i = liste[a];
+      let st = S[a] * facteur;
+      if (perte > 0) {
+        let pv = prov[i];
+        const ps = st > 0 ? perte * st : 0, pp = pv > 0 ? perte * pv : 0;
+        st -= ps; pv -= pp; brPerissable += ps + pp; prov[i] = pv;
+      }
+      const pf = st / C[a]; phi[i] = pf; phiFin[i] = pf;
     }
     monde.brule[k] += brEntretien + brPompe + brPerissable;
     const cu = E.cumul;
