@@ -2,21 +2,39 @@
 // peut allouer et se servir de Math.cos ; rien de ce qu'il fait ne retourne dans le monde).
 //
 //   module :  image(monde, options) → { w, h, px }   mosaique(images, colonnes)   texte(img, x, y, s)   ecrireImage(chemin, img)
-//   commande : node tools/voir.mjs [scène] [--secondes 60,180,360,600] [--prefixe nom] [--S 6] [--onde]
+//             imageStructures(monde, org, options) → { w, h, px }
+//   commande : node tools/voir.mjs [scène] [--secondes 60,180,360,600] [--prefixe nom] [--S 6] [--onde] [--structures]
 //                                  [--param nom=valeur]... [--regle nom=valeur]... [--monde nom=valeur]...
 //              rejoue la scène (avec son joueur scripté) et écrit shots/<prefixe>-tSSS.png et shots/<prefixe>-mosaique.png.
-//              Scènes : reference (la partie de référence du prototype, boîte ronde aux 9 grains).
+//              Scènes : reference (la partie de référence du prototype, boîte ronde aux 9 grains), obstacle (la même
+//              boîte avec un disque de mur au centre, tests/aides-structures.mjs). --structures : images des structures
+//              du réseau (imageStructures) au lieu de celles du corps ; préfixe par défaut <scène>-structures.
+//              --monde graine=8 : autre graine (--monde bruitLongueur=0.15, etc.).
 //
 // Couleurs (celles du prototype pour l'organisme 1) : fond sombre, murs gris, mucus bleuté, gisements verts (nutriment 0)
 // ou violets (nutriment 1), cellules dans la teinte de leur organisme (plus claires quand la biomasse et la réserve sont
 // pleines), capillaires fins, veines épaisses (D ≥ seuil) d'un trait ∝ D^(1/4) coloré par le débit (bleu : épaisse mais
 // sans débit, l'empreinte), anneau rose du cœur, croix blanche sur chaque cible d'intention, anneau autour des gisements.
+//
+// Structures (imageStructures, couleurs et marques de dessin.mjs du prototype) : fond sombre, murs gris, cellules de
+// gisement nourries en vert, corps brun (plus clair quand la biomasse est pleine) ; graphe des veines de la dernière passe
+// en gris (segments, trait plus épais si la conductance moyenne atteint 40 × Dmax/400) ; structures visibles, une couleur
+// par type ou par classe : tronc orange (artère rouge, trait double), delta cyan (éventail bleu) en carrés sur ses
+// cellules hors du gisement, boucle rose (anneau violet) en trait épais, pont jaune en tirets, point d'articulation
+// losange jaune, plexus double cercle rose, fragment teinte bleue sur ses cellules, front points verts, jonction de
+// Steiner triangle blanc, étoile or ; les deux types nouveaux : empreinte en pointillés bleu pâle, isthme teinte vert
+// d'eau sur sa bande et sablier ; nœuds (jonction : carré blanc, bout : point gris, gisement relié : cercle vert), cœur :
+// croix rouge ; identifiants à côté des structures (sauf les ponts, trop nombreux) ; panneau à droite : titre, comptes du
+// graphe, tableau de bord, légende avec le nombre de structures visibles de chaque sorte.
 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ecrirePNG } from './png.mjs';
 import { avancer } from '../src/logique/monde.js';
 import { sceneReference, creerJoueurPrototype } from '../src/logique/scenes.js';
+import { lireStructures, tableauDeBord } from '../src/logique/structures/index.js';
+import { BOUT, JONCTION, GISEMENT } from '../src/logique/structures/extraction.js';
+import { sceneObstacle } from '../tests/aides-structures.mjs';
 
 const DX = [1, 0, 1, -1], DY = [0, 1, 1, 1];   // arête k d'une cellule : Est, Sud, Sud-Est, Sud-Ouest
 
@@ -159,6 +177,120 @@ export function legende(monde, org) {
   return `cellules ${org.n}  biomasse ${bio.toFixed(1)}  tresor ${org.etat.tresor.map(v => v.toFixed(0)).join('/')}`;
 }
 
+// ---------- structures du réseau ----------
+/** Couleurs des structures (celles de dessin.mjs du prototype ; empreinte et isthme sont nouveaux). */
+export const COULEURS_STRUCTURES = {
+  veine: [150, 160, 175], tronc: [255, 150, 40], artere: [255, 60, 50], delta: [70, 220, 255], eventail: [90, 150, 255],
+  boucle: [255, 90, 220], anneau: [185, 120, 255], pont: [255, 235, 70], articulation: [255, 235, 70], plexus: [255, 140, 190],
+  fragment: [70, 100, 230], front: [150, 255, 90], steiner: [255, 255, 255], etoile: [255, 200, 0], empreinte: [170, 205, 235],
+  isthme: [0, 190, 140], coeur: [255, 40, 40],
+};
+const LEGENDE = [['veine', 'veine (segment)'], ['tronc', 'tronc  T'], ['artere', 'artere  T'], ['delta', 'delta  D'], ['eventail', 'eventail  D'],
+  ['boucle', 'boucle  B'], ['anneau', 'anneau  B'], ['pont', 'pont (tirets)  P'], ['articulation', 'articulation  PA'], ['plexus', 'plexus  PX'],
+  ['fragment', 'fragment  F'], ['front', 'front  FR'], ['steiner', 'steiner  S'], ['etoile', 'etoile  E'], ['empreinte', 'empreinte  EM'],
+  ['isthme', 'isthme  I'], ['coeur', 'coeur']];
+const DECALAGE = { tronc: [6, -14], boucle: [-8, -6], delta: [8, 8], pont: [6, 6], articulation: [9, -4], plexus: [11, -4], fragment: [-10, -18],
+  front: [6, -12], steiner: [8, 4], etoile: [8, -16], empreinte: [6, 8], isthme: [10, -10] };
+
+/**
+ * Image des structures du réseau d'un organisme, à la légende du prototype (voir l'en-tête). options : S (pixels par
+ * cellule, 6), cadre [x0, y0, x1, y1] (monde.etat.cadre ou toute la maille), titre (une ligne ou une liste), tout
+ * (étiqueter aussi les ponts). Le graphe dessiné est celui de la mémoire de travail des structures, s'il est celui de
+ * cet organisme (dernier organisme passé) ; les structures et le tableau de bord sont lus par l'API.
+ * @returns {{ w: number, h: number, px: Uint8Array }}
+ */
+export function imageStructures(monde, org, opts = {}) {
+  const S = opts.S || 6, L = monde.L, C = COULEURS_STRUCTURES, [cx0, cy0, cx1, cy1] = opts.cadre || monde.etat.cadre || [0, 0, monde.L, monde.H];
+  const W = cx1 - cx0, H = cy1 - cy0, PAN = 250, w = W * S + PAN, h = Math.max(H * S, 640), px = new Uint8Array(w * h * 3), img = { w, h, px };
+  const set = (x, y, c, a = 1) => { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= w || y >= h) return; const o = (y * w + x) * 3; px[o] = px[o] * (1 - a) + c[0] * a; px[o + 1] = px[o + 1] * (1 - a) + c[1] * a; px[o + 2] = px[o + 2] * (1 - a) + c[2] * a; };
+  const rect = (x0, y0, x1, y1, c, a = 1) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) set(x, y, c, a); };
+  const ligne = (x0, y0, x1, y1, c, ep = 0) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) | 0 || 1; for (let t = 0; t <= n; t++) { const X = Math.round(x0 + (x1 - x0) * t / n), Y = Math.round(y0 + (y1 - y0) * t / n); for (let i = -ep; i <= ep; i++) for (let j = -ep; j <= ep; j++) set(X + i, Y + j, c); } };
+  const disque = (cx, cy, r, c, plein = true) => { for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) { const d = x * x + y * y; if (d <= r * r && (plein || d >= (r - 1.5) * (r - 1.5))) set(cx + x, cy + y, c); } };
+  const losange = (cx, cy, r, c) => { for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) { const d = Math.abs(x) + Math.abs(y); if (d <= r && d >= r - 1.6) set(cx + x, cy + y, c); } };
+  const triangle = (cx, cy, r, c) => { for (let y = 0; y <= 2 * r; y++) { const half = y / 2; for (let x = -half; x <= half; x++) if (y === 2 * r || Math.abs(Math.abs(x) - half) < 1.2) set(cx + x, cy - r + y, c); } };
+  const sablier = (cx, cy, r, c) => { for (let y = -r; y <= r; y++) { const half = Math.abs(y); for (let x = -half; x <= half; x++) if (Math.abs(y) === r || Math.abs(Math.abs(x) - half) < 1.2) set(cx + x, cy + y, c); } };
+  const etiquette = (x, y, s, c) => { const l = String(s).length * 8 + 3; rect(x - 2, y - 2, x + l, y + 12, [0, 0, 0], 0.65); texte(img, x, y, s, 2, c); };
+  const cxy = i => [(i % L - cx0 + 0.5) * S, (((i / L) | 0) - cy0 + 0.5) * S];
+  const carre = (i, c, a) => { const x = (i % L - cx0) * S, y = (((i / L) | 0) - cy0) * S; rect(x, y, x + S, y + S, c, a); };
+  // 1. fond : murs, vide, gisements nourris, corps (brun selon la biomasse), autres organismes (gris bleuté)
+  const { mur, proprio, m, gisement } = monde, K = monde.K;
+  for (let cy = cy0; cy < cy1; cy++) for (let cx = cx0; cx < cx1; cx++) {
+    const i = cy * L + cx; let c = [7, 10, 16], nourri = false;
+    if (gisement[i] > 0) for (let k = 0; k < K; k++) if (monde.reserve[k][i] > 0) nourri = true;
+    if (mur[i]) c = [34, 38, 48]; else if (nourri) c = [18, 86, 40];
+    if (proprio[i] === org.id) { const k = Math.min(1, m[i]); c = [36 + 34 * k, 28 + 22 * k, 16]; if (nourri) c[1] += 55; } else if (proprio[i]) c = [30, 40, 60];
+    rect((cx - cx0) * S, (cy - cy0) * S, (cx - cx0 + 1) * S, (cy - cy0 + 1) * S, c);
+  }
+  const sortie = [], n = lireStructures(monde, org, sortie), visibles = sortie.slice(0, n), parType = {};
+  for (const st of visibles) (parType[st.type] ||= []).push(st);
+  const cellules = (st, f) => { for (let k = 0; k < st.nCellules; k++) f(st.cellules[k], k); };
+  const centre = st => { let sx = 0, sy = 0; cellules(st, i => { sx += i % L; sy += (i / L) | 0; }); return [(sx / st.nCellules - cx0 + 0.5) * S, (sy / st.nCellules - cy0 + 0.5) * S]; };
+  // 2. teintes et points sur les cellules : fragments, isthmes, fronts
+  for (const st of parType.fragment || []) cellules(st, i => carre(i, C.fragment, 0.45));
+  for (const st of parType.isthme || []) cellules(st, i => carre(i, C.isthme, 0.45));
+  for (const st of parType.front || []) cellules(st, i => { const [x, y] = cxy(i); rect(x - 1, y - 1, x + 2, y + 2, C.front); });
+  // 3. graphe des veines de la dernière passe (s'il est celui de cet organisme)
+  const X = monde.travail.structures, ech = (org.P && org.P.Dmax > 0 ? org.P.Dmax : 400) / 400, aGraphe = !!X && X.id === org.id;
+  const pn = v => [(X.nX[v] - cx0 + 0.5) * S, (X.nY[v] - cy0 + 0.5) * S];
+  if (aGraphe) for (let sg = 0; sg < X.nS; sg++) {
+    const ep = X.sD[sg] >= 40 * ech ? 1 : 0, a = X.sA[sg], b = X.sB[sg], vide = X.scFin[sg] === X.scDeb[sg];
+    let prev = X.nSite[a] < 0 || vide ? pn(a) : null;
+    for (let c = X.scDeb[sg]; c < X.scFin[sg]; c++) { const p = cxy(X.segCells[c]); if (prev) ligne(prev[0], prev[1], p[0], p[1], C.veine, ep); prev = p; }
+    if (prev && (X.nSite[b] < 0 || vide)) { const q = pn(b); ligne(prev[0], prev[1], q[0], q[1], C.veine, ep); }
+  }
+  // 4. structures linéaires, tracées cellule à cellule (deux cellules consécutives de l'empreinte qui se touchent sont reliées)
+  const trace = (st, c, ep, tirets = 0) => { let prev = -1; cellules(st, (i, k) => { const [x, y] = cxy(i); if (prev >= 0) { const dx = Math.abs(i % L - prev % L), dy = Math.abs(((i / L) | 0) - ((prev / L) | 0)); if (dx <= 1 && dy <= 1 && (!tirets || (k % tirets) < tirets / 2)) { const [a, b] = cxy(prev); ligne(a, b, x, y, c, ep); } } else rect(x - ep, y - ep, x + ep + 1, y + ep + 1, c); prev = i; }); };
+  for (const st of parType.boucle || []) trace(st, C[st.classe] || C.boucle, 3);
+  for (const st of parType.etoile || []) trace(st, C.etoile, 2);
+  for (const st of parType.empreinte || []) trace(st, C.empreinte, 0, 2);
+  for (const st of parType.tronc || []) trace(st, C[st.classe] || C.tronc, st.classe === 'artere' ? 2 : 1);
+  for (const st of parType.pont || []) trace(st, C.pont, 0, 4);
+  for (const st of parType.delta || []) cellules(st, i => { if (gisement[i] > 0) return; const [x, y] = cxy(i); rect(x - 1, y - 1, x + 2, y + 2, C[st.classe] || C.delta); });
+  // 5. nœuds et cœur
+  if (aGraphe) for (let v = 0; v < X.nN; v++) {
+    const [x, y] = pn(v), t = X.nType[v], Xr = Math.round(x), Yr = Math.round(y);
+    if (t === GISEMENT) disque(Xr, Yr, 5, [90, 255, 120], false); else if (t === JONCTION) rect(Xr - 1, Yr - 1, Xr + 2, Yr + 2, [235, 235, 235]); else if (t === BOUT) rect(Xr - 1, Yr - 1, Xr + 1, Yr + 1, [120, 130, 140]);
+  }
+  const coeur = org.etat ? org.etat.coeur : -1;
+  if (coeur >= 0 && proprio[coeur] === org.id) { const [x, y] = cxy(coeur); ligne(x - 5, y, x + 5, y, C.coeur, 1); ligne(x, y - 5, x, y + 5, C.coeur, 1); }
+  // 6. marques ponctuelles
+  for (const st of parType.articulation || []) { const [x, y] = centre(st); losange(x | 0, y | 0, 7, C.articulation); }
+  for (const st of parType.plexus || []) { const [x, y] = centre(st); disque(x | 0, y | 0, 9, C.plexus, false); disque(x | 0, y | 0, 7, C.plexus, false); }
+  for (const st of parType.steiner || []) { const [x, y] = centre(st); triangle(x | 0, y | 0, 6, C.steiner); }
+  for (const st of parType.isthme || []) { const [x, y] = centre(st); sablier(x | 0, y | 0, 6, C.isthme); }
+  // 7. étiquettes
+  for (const st of visibles) {
+    if (st.type === 'pont' && !opts.tout) continue;
+    let [x, y] = centre(st); if (st.type === 'tronc' || st.type === 'pont') [x, y] = cxy(st.cellules[st.nCellules >> 1]);
+    const d = DECALAGE[st.type] || [6, 6];
+    etiquette(Math.min(W * S - 30, Math.max(2, x + d[0])) | 0, Math.min(H * S - 12, Math.max(2, y + d[1])) | 0, st.id, C[st.classe] || C[st.type] || [255, 255, 255]);
+  }
+  // 8. panneau : titre, comptes, tableau de bord, légende
+  const X0 = W * S + 10, tb = tableauDeBord(monde, org, {}), f = (v, k = 2) => v === null || v === undefined ? '-' : v.toFixed(k); let y = 8;
+  rect(W * S, 0, w, h, [16, 18, 24]);
+  const lg = (s, c = [220, 220, 220]) => { texte(img, X0, y, s, 2, c); y += 14; };
+  for (const l of (opts.titre ? (Array.isArray(opts.titre) ? opts.titre : [opts.titre]) : [])) lg(l, [255, 255, 255]);
+  y += 4;
+  lg(`t=${(monde.tic * monde.dt).toFixed(0)} s  cellules ${tb.cellules ?? org.n}`); lg(`flux puise ${f(tb.fluxTotal, 1)}`);
+  lg(`noeuds ${tb.noeuds ?? '-'}  segments ${tb.segments ?? '-'}`); lg(`bouts ${tb.bouts ?? '-'}  jonctions ${tb.jonctions ?? '-'}`);
+  lg(`cycles ${tb.cycles ?? '-'}  composantes ${tb.composantes ?? '-'}`); lg(`gisements ${tb.gisementsRelies ?? '-'}/${tb.gisementsTouches ?? '-'}/${tb.gisementsVivants ?? '-'}`);
+  y += 4; lg('tableau de bord', [255, 255, 255]);
+  lg(`cout ${f(tb.cout)}  longueur ${f(tb.longueur)}`); lg(`detour ${f(tb.detour)}  hydr. ${f(tb.detourHydraulique)}`); lg(`fragilite ${f(tb.fragilite)}`);
+  lg(`maillage ${f(tb.maillage, 3)}`); lg(`dependance coeur ${f(tb.dependanceCoeur)}`);
+  y += 4; lg('legende', [255, 255, 255]);
+  for (const [k, nom] of LEGENDE) {
+    const c = C[k], nb = visibles.filter(st => st.classe === k || (st.type === k && !C[st.classe])).length;
+    if (k === 'articulation') losange(X0 + 7, y + 5, 6, c); else if (k === 'plexus') disque(X0 + 7, y + 5, 6, c, false); else if (k === 'steiner') triangle(X0 + 7, y + 5, 5, c);
+    else if (k === 'isthme') sablier(X0 + 7, y + 5, 5, c);
+    else if (k === 'coeur') { ligne(X0 + 2, y + 5, X0 + 12, y + 5, c, 1); ligne(X0 + 7, y, X0 + 7, y + 10, c, 1); }
+    else if (k === 'pont') { rect(X0, y + 3, X0 + 4, y + 7, c); rect(X0 + 8, y + 3, X0 + 12, y + 7, c); }
+    else if (k === 'empreinte') { rect(X0, y + 4, X0 + 2, y + 6, c); rect(X0 + 6, y + 4, X0 + 8, y + 6, c); rect(X0 + 12, y + 4, X0 + 14, y + 6, c); }
+    else rect(X0, y + 2, X0 + 14, y + 8, c);
+    texte(img, X0 + 20, y, nom + (k === 'veine' || k === 'coeur' ? '' : `  (${nb})`), 2, [210, 210, 210]); y += 15;
+  }
+  return img;
+}
+
 // ---------- scènes rejouables ----------
 /** Scènes de la ligne de commande : chacune rend { monde, joueurs } (joueurs : objets à tic() appelé avant chaque tic). */
 export const SCENES = {
@@ -166,10 +298,14 @@ export const SCENES = {
     const s = sceneReference({ surcharges, regles, ...optionsMonde });
     return { monde: s.monde, joueurs: [creerJoueurPrototype(s.monde, s.org)] };
   },
+  obstacle: ({ surcharges, regles, monde: optionsMonde }) => {
+    const s = sceneObstacle({ surcharges, regles, ...optionsMonde });
+    return { monde: s.monde, joueurs: [s.joueur] };
+  },
 };
 
 function lireArguments(argv) {
-  const o = { scene: 'reference', secondes: [60, 180, 360, 600], prefixe: null, S: 6, onde: false, surcharges: {}, regles: {}, monde: {} };
+  const o = { scene: 'reference', secondes: [60, 180, 360, 600], prefixe: null, S: 6, onde: false, structures: false, surcharges: {}, regles: {}, monde: {} };
   const paire = (v, cible) => { const [k, x] = v.split('='); cible[k] = Number(x); };
   for (let a = 0; a < argv.length; a++) {
     const v = argv[a];
@@ -177,13 +313,14 @@ function lireArguments(argv) {
     else if (v === '--prefixe') o.prefixe = argv[++a];
     else if (v === '--S') o.S = Number(argv[++a]);
     else if (v === '--onde') o.onde = true;
+    else if (v === '--structures') o.structures = true;
     else if (v === '--param') paire(argv[++a], o.surcharges);
     else if (v === '--regle') paire(argv[++a], o.regles);
     else if (v === '--monde') paire(argv[++a], o.monde);
     else if (!v.startsWith('--')) o.scene = v;
     else throw new Error(`voir : option inconnue ${v}`);
   }
-  o.prefixe ??= o.scene;
+  o.prefixe ??= o.structures ? `${o.scene}-structures` : o.scene;
   return o;
 }
 
@@ -196,10 +333,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     for (const j of joueurs) j.tic();
     avancer(monde);
     if (t % 10 === 0 && o.secondes.includes(t / 10)) {
-      const titre = [`${o.prefixe}  t=${t / 10}s`, ...monde.organismes.slice(1).map(org => legende(monde, org))];
-      const img = image(monde, { S: o.S, titre, onde: o.onde }), chemin = path.join(racine, `${o.prefixe}-t${String(t / 10).padStart(3, '0')}.png`);
+      const titre = o.structures ? [`${o.prefixe}`, `t=${t / 10}s`] : [`${o.prefixe}  t=${t / 10}s`, ...monde.organismes.slice(1).map(org => legende(monde, org))];
+      const img = o.structures ? imageStructures(monde, monde.organismes[1], { S: o.S, titre }) : image(monde, { S: o.S, titre, onde: o.onde });
+      const chemin = path.join(racine, `${o.prefixe}-t${String(t / 10).padStart(3, '0')}.png`);
       ecrireImage(chemin, img); images.push(img); console.log(chemin, titre.join(' | '));
     }
   }
-  if (images.length > 1) { const chemin = path.join(racine, `${o.prefixe}-mosaique.png`); ecrireImage(chemin, mosaique(images, Math.min(4, images.length))); console.log(chemin); }
+  if (images.length > 1) { const chemin = path.join(racine, `${o.prefixe}-mosaique.png`); ecrireImage(chemin, mosaique(images, Math.min(o.structures ? 2 : 4, images.length))); console.log(chemin); }
 }
