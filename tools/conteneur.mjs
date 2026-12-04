@@ -6,14 +6,17 @@
 // vont dans shots/, celles que la page envoie à /__shot/ aussi (server.js les range).
 // Ce qui se voit est fidèle (mêmes shaders, mêmes textures, même logique) ; les durées ne le sont pas : un rendu logiciel ne dit
 // rien du coût sur une vraie carte graphique. Les mesures de coût et de cadence se font au banc du PC (tools/banc.ps1).
-import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readFile } from 'node:fs';
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { createServer } from 'node:net';
+import { createServer } from 'node:http';
+import { setPriority } from 'node:os';
 import path from 'node:path';
 
 const require = createRequire(import.meta.url);
+// priorité la plus basse (le navigateur l'hérite) : un rendu logiciel occupe tous les cœurs, il ne doit pas fausser les mesures
+// de temps que d'autres travaux font sur la même machine
+try { setPriority(19); } catch { /* sans droit de changer la priorité : tant pis */ }
 const racine = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const options = { page: '', requete: 'mute', largeur: '1280', hauteur: '720', attente: '1500' };
@@ -32,18 +35,31 @@ if (!script) { console.error('usage : node tools/conteneur.mjs <script.mjs> [--p
 const largeur = Number(options.largeur), hauteur = Number(options.hauteur), attente = Number(options.attente);
 if (!(largeur > 0 && hauteur > 0 && attente >= 0)) { console.error('largeur, hauteur et attente : des nombres positifs'); process.exit(2); }
 
-// un port libre pour le serveur du jeu
-const port = await new Promise((ok, ko) => {
-  const s = createServer();
-  s.once('error', ko);
-  s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); });
+// le serveur du jeu : celui de server.js (fichiers du dépôt, captures envoyées à /__shot/), sans son arrêt automatique (il
+// s'arrête 45 s après le dernier signe de la page, ce qu'un long essai en rendu logiciel peut dépasser)
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
+const serveur = createServer((req, res) => {
+  let p = decodeURIComponent(req.url.split('?')[0]);
+  if (p === '/__alive') { res.writeHead(204); return res.end(); }
+  if (req.method === 'POST' && p.startsWith('/__shot/')) {
+    const name = p.slice(8).replace(/[^a-zA-Z0-9_-]/g, ''), morceaux = [];
+    req.on('data', c => morceaux.push(c));
+    req.on('end', () => { mkdirSync(path.join(racine, 'shots'), { recursive: true }); writeFileSync(path.join(racine, 'shots', name + '.jpg'), Buffer.concat(morceaux)); res.writeHead(200); res.end('ok'); });
+    return;
+  }
+  if (req.method === 'POST') { req.resume(); res.writeHead(204); return res.end(); }
+  if (p === '/') p = '/index.html';
+  const fichier = path.normalize(path.join(racine, p));
+  if (!fichier.startsWith(racine + path.sep)) { res.writeHead(403); return res.end(); }
+  readFile(fichier, (err, data) => {
+    if (err) { res.writeHead(404); return res.end('404'); }
+    res.writeHead(200, { 'Content-Type': types[path.extname(fichier)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+    res.end(data);
+  });
 });
-const serveur = spawn(process.execPath, [path.join(racine, 'server.js')], { cwd: racine, env: { ...process.env, PLASMODE_PORT: String(port) }, stdio: ['ignore', 'pipe', 'inherit'] });
-await new Promise((ok, ko) => {
-  const minuterie = setTimeout(() => ko(new Error('le serveur du jeu ne répond pas')), 10000);
-  serveur.stdout.on('data', d => { if (String(d).includes('PLASMODE sur')) { clearTimeout(minuterie); ok(); } });
-  serveur.once('exit', c => { clearTimeout(minuterie); ko(new Error(`le serveur du jeu s'est arrêté (code ${c})`)); });
-});
+const port = await new Promise((ok, ko) => { serveur.once('error', ko); serveur.listen(0, '127.0.0.1', () => ok(serveur.address().port)); });
 
 const { chromium } = require('playwright');
 const navigateur = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio'] });
@@ -81,6 +97,6 @@ try {
   catch (e) { console.error('ERREUR', e.message); code = 1; }
 } finally {
   await navigateur.close();
-  serveur.kill();
+  serveur.close();
 }
 process.exitCode = code;
