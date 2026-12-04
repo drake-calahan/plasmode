@@ -720,25 +720,57 @@ void arete(vec2 f, vec2 a, vec2 b, float code, vec2 cap, float pl, inout vec4 be
   float score = d/w;
   if(pl != 0.0){
     float sg = q*pl >= 0.0 ? 1.0 : -1.0;
-    if((sg > 0.0 ? hh : 1.0 - hh) >= 0.85) return;     // presque au bout : cette arête ne mène plus nulle part
+    if((sg > 0.0 ? hh : 1.0 - hh) >= 0.9) return;      // presque au bout : cette arête ne mène plus nulle part
     score -= 0.35*dot(cap, t*sg) + 0.3*st;             // de préférence droit devant, et vers la plus grosse
   }
   if(score < bs){ bs = score; best = vec4(d, w, q, st); vT = t; vLat = dot(pa, vec2(-t.y, t.x))*uCell; }
 }
+// Une place libre demande seulement : ce point est-il dans le tube d'une veine ? Les six arêtes du carré dont les coins
+// sont les quatre centres de cellules voisins suffisent (3 lectures).
 // rend (distance à l'axe, demi-largeur du tube, débit signé −1..1, force 0..1) ; x < 0 : aucune veine à portée
-vec4 veine(vec2 p, vec2 cap, float pl){
+vec4 veineIci(vec2 p){
   vec2 g = p/uCell - 0.5, c = floor(g), f = g - c;
   ivec2 ic = ivec2(c), mx = ivec2(uMaille) - 1;
   vec4 e00 = texelFetch(uAretes, clamp(ic, ivec2(0), mx), 0);
   vec4 e10 = texelFetch(uAretes, clamp(ic + ivec2(1, 0), ivec2(0), mx), 0);
   vec4 e01 = texelFetch(uAretes, clamp(ic + ivec2(0, 1), ivec2(0), mx), 0);
   vec4 best = vec4(-1.0); float bs = 1e9;
-  arete(f, vec2(0.0, 0.0), vec2(1.0, 0.0), e00.r, cap, pl, best, bs);
-  arete(f, vec2(0.0, 0.0), vec2(0.0, 1.0), e00.g, cap, pl, best, bs);
-  arete(f, vec2(0.0, 0.0), vec2(1.0, 1.0), e00.b, cap, pl, best, bs);
-  arete(f, vec2(1.0, 0.0), vec2(1.0, 1.0), e10.g, cap, pl, best, bs);
-  arete(f, vec2(1.0, 0.0), vec2(0.0, 1.0), e10.a, cap, pl, best, bs);
-  arete(f, vec2(0.0, 1.0), vec2(1.0, 1.0), e01.r, cap, pl, best, bs);
+  arete(f, vec2(0.0, 0.0), vec2(1.0, 0.0), e00.r, vec2(0.0), 0.0, best, bs);
+  arete(f, vec2(0.0, 0.0), vec2(0.0, 1.0), e00.g, vec2(0.0), 0.0, best, bs);
+  arete(f, vec2(0.0, 0.0), vec2(1.0, 1.0), e00.b, vec2(0.0), 0.0, best, bs);
+  arete(f, vec2(1.0, 0.0), vec2(1.0, 1.0), e10.g, vec2(0.0), 0.0, best, bs);
+  arete(f, vec2(1.0, 0.0), vec2(0.0, 1.0), e10.a, vec2(0.0), 0.0, best, bs);
+  arete(f, vec2(0.0, 1.0), vec2(1.0, 1.0), e01.r, vec2(0.0), 0.0, best, bs);
+  return best;
+}
+// Un agent en route doit aussi voir la suite : les huit arêtes qui partent du centre de cellule le plus proche (le sommet
+// qu'il approche), en plus des trois autres arêtes du carré où il se trouve. Onze arêtes, sept lectures.
+vec4 veine(vec2 p, vec2 cap, float pl){
+  vec2 g = p/uCell - 0.5, v = floor(g + 0.5), f = g - v;      // f : position autour du sommet, de −0,5 à 0,5
+  ivec2 iv = ivec2(v), mx = ivec2(uMaille) - 1;
+  float sx = f.x < 0.0 ? -1.0 : 1.0, sy = f.y < 0.0 ? -1.0 : 1.0, ax = min(0.0, sx), ay = min(0.0, sy);
+  vec4 t0 = texelFetch(uAretes, clamp(iv, ivec2(0), mx), 0);
+  vec4 tW = texelFetch(uAretes, clamp(iv + ivec2(-1, 0), ivec2(0), mx), 0);
+  vec4 tN = texelFetch(uAretes, clamp(iv + ivec2(0, -1), ivec2(0), mx), 0);
+  vec4 tNW = texelFetch(uAretes, clamp(iv + ivec2(-1, -1), ivec2(0), mx), 0);
+  vec4 tNE = texelFetch(uAretes, clamp(iv + ivec2(1, -1), ivec2(0), mx), 0);
+  vec4 e1 = texelFetch(uAretes, clamp(iv + ivec2(int(sx), int(ay)), ivec2(0), mx), 0);
+  vec4 e2 = texelFetch(uAretes, clamp(iv + ivec2(int(ax), int(sy)), ivec2(0), mx), 0);
+  vec4 best = vec4(-1.0); float bs = 1e9;
+  // les huit arêtes du sommet
+  arete(f, vec2(0.0, 0.0), vec2(1.0, 0.0), t0.r, cap, pl, best, bs);
+  arete(f, vec2(0.0, 0.0), vec2(0.0, 1.0), t0.g, cap, pl, best, bs);
+  arete(f, vec2(0.0, 0.0), vec2(1.0, 1.0), t0.b, cap, pl, best, bs);
+  arete(f, vec2(0.0, 0.0), vec2(-1.0, 1.0), t0.a, cap, pl, best, bs);
+  arete(f, vec2(-1.0, 0.0), vec2(0.0, 0.0), tW.r, cap, pl, best, bs);
+  arete(f, vec2(0.0, -1.0), vec2(0.0, 0.0), tN.g, cap, pl, best, bs);
+  arete(f, vec2(-1.0, -1.0), vec2(0.0, 0.0), tNW.b, cap, pl, best, bs);
+  arete(f, vec2(1.0, -1.0), vec2(0.0, 0.0), tNE.a, cap, pl, best, bs);
+  // les trois arêtes du carré qui ne touchent pas le sommet : les deux côtés d'en face, l'autre diagonale
+  arete(f, vec2(sx, ay), vec2(sx, ay + 1.0), e1.g, cap, pl, best, bs);
+  arete(f, vec2(ax, sy), vec2(ax + 1.0, sy), e2.r, cap, pl, best, bs);
+  if(sx*sy > 0.0){ vec2 P = vec2(max(0.0, sx), ay); arete(f, P, P + vec2(-1.0, 1.0), (sx > 0.0 ? e1 : tN).a, cap, pl, best, bs); }
+  else { vec2 P = vec2(ax, ay); arete(f, P, P + vec2(1.0, 1.0), (sx > 0.0 ? tN : tW).b, cap, pl, best, bs); }
   return best;
 }
 
@@ -770,7 +802,7 @@ void main(){
     float jeune = textureLod(uFlux, uv, 0.0).a;
     float u = rnd();
     if(transport){
-      vec4 v = veine(p, vec2(0.0), 0.0);
+      vec4 v = veineIci(p);
       if(v.x >= 0.0 && v.x < v.y && u < uNaitre.x*(uVeine.z + (1.0 - uVeine.z)*v.w)*(1.0 + uNaitre.z*jeune)){
         float sg = v.z*pl >= 0.0 ? 1.0 : -1.0;
         oA = vec4(p, atan(vT.y*sg, vT.x*sg), 1.0);
