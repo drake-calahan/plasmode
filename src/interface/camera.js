@@ -123,12 +123,14 @@ export function viser(c, but) {
   return c;
 }
 
-// Le plus grand déplacement, en pixels et sur un axe, d'un point de l'écran entre la vue du moment et la cible. Ce
-// déplacement est affine dans la position du point : il est le plus grand sur un bord de l'écran.
+// Le plus grand déplacement (sa longueur à l'écran, en pixels) d'un point de l'écran entre la vue du moment et la cible.
+// Ce déplacement est affine dans la position du point, sa longueur est donc la plus grande à un coin de l'écran ; et
+// comme chaque axe ne dépend que de sa coordonnée, ce coin réunit le plus grand déplacement de chaque axe.
 function ecart(c, cible) {
   const r = cible.echelle / c.echelle - 1, xc = centreX(c), yc = centreY(c);
   const ax = (c.cx - cible.cx) * cible.echelle, ay = (c.cy - cible.cy) * cible.echelle;
-  return Math.max(Math.abs(ax - xc * r), Math.abs(ax + (c.largeurEcran - xc) * r), Math.abs(ay - yc * r), Math.abs(ay + (c.hauteurEcran - yc) * r));
+  return Math.hypot(Math.max(Math.abs(ax - xc * r), Math.abs(ax + (c.largeurEcran - xc) * r)),
+    Math.max(Math.abs(ay - yc * r), Math.abs(ay + (c.hauteurEcran - yc) * r)));
 }
 
 /**

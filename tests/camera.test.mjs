@@ -257,10 +257,16 @@ test('caméra : la visée s\'arrête net quand l\'écart passe sous un demi-pixe
   assert.equal(animer(c, 1e-6), true);
   assert.deepEqual([c.cx, c.cible], [x + 0.4 / e, null]);
   assert.equal(animer(c, 0.016), false, 'au repos, animer ne fait plus rien');
-  // l'échelle compte aussi : l'écart se mesure là où il est le plus grand, au bord de l'écran (ici à 493,5 px du centre de la zone utile)
+  // l'échelle compte aussi : l'écart se mesure là où il est le plus grand, au coin de l'écran le plus loin du centre de
+  // la zone utile (ici à 411,5 px de lui en largeur et 493,5 px en hauteur, soit 642,6 px)
+  const coin = Math.hypot(411.5, 493.5);
   viser(c, { echelle: e * (1 + 0.6 / 493.5) }); animer(c, 1e-6); assert.ok(c.cible);
   cadrer(c, { x0: 10, y0: 10, x1: 40, y1: 40 });
-  viser(c, { echelle: e * (1 + 0.4 / 493.5) }); animer(c, 1e-6); assert.equal(c.cible, null); assert.equal(c.echelle, e * (1 + 0.4 / 493.5));
+  viser(c, { echelle: e * (1 + 0.4 / 493.5) }); animer(c, 1e-6); assert.ok(c.cible, 'le bord du bas bouge de 0,4 px, mais le coin de 0,52 px');
+  cadrer(c, { x0: 10, y0: 10, x1: 40, y1: 40 });
+  viser(c, { echelle: e * (1 + 0.6 / coin) }); animer(c, 1e-6); assert.ok(c.cible);
+  cadrer(c, { x0: 10, y0: 10, x1: 40, y1: 40 });
+  viser(c, { echelle: e * (1 + 0.4 / coin) }); animer(c, 1e-6); assert.equal(c.cible, null); assert.equal(c.echelle, e * (1 + 0.4 / coin));
   // une approche complète : l'écart ne fait que diminuer, puis la caméra est exactement sur sa cible
   viser(c, { cx: 100, cy: 100, echelle: 30 });
   let images = 0, ecart = Infinity;
@@ -271,6 +277,41 @@ test('caméra : la visée s\'arrête net quand l\'écart passe sous un demi-pixe
   }
   assert.deepEqual([c.cx, c.cy, c.echelle, c.cible], [100, 100, 30, null]);
   assert.ok(images > 30 && images < 100, `${images} images à 60 par seconde`);
+});
+
+test('caméra : l\'écart de la visée est une distance à l\'écran : en diagonale, il compte pour sa vraie longueur', () => {
+  const c = telephone(); cadrer(c, { x0: 10, y0: 10, x1: 40, y1: 40 });
+  const e = c.echelle, { cx, cy } = c;
+  viser(c, { cx: cx + 0.45 / e, cy: cy + 0.45 / e });            // 0,45 px sur chaque axe : 0,64 px en diagonale, pas encore
+  animer(c, 1e-6); assert.ok(c.cible, 'la vue sauterait de 0,64 px');
+  cadrer(c, { x0: 10, y0: 10, x1: 40, y1: 40 });
+  viser(c, { cx: cx + 0.35 / e, cy: cy - 0.35 / e });            // 0,35 px sur chaque axe : 0,49 px, on y est
+  animer(c, 1e-6); assert.deepEqual([c.cx, c.cy, c.cible], [cx + 0.35 / e, cy - 0.35 / e, null]);
+  // visées tirées au sort (marges comprises) : à l'image où la visée s'arrête, aucun point de l'écran ne saute de plus
+  // d'un demi-pixel entre la place où l'amorti l'aurait mis et sa place finale. Le saut est affine dans la position du
+  // point : il est le plus grand à un coin de l'écran.
+  const alea = creerAlea(42);
+  let arrets = 0;
+  for (let n = 0; n < 3000; n++) {
+    const L = 20 + alea.entier(300), H = 20 + alea.entier(300), W = 300 + alea.entier(1700), Hh = 300 + alea.entier(1100);
+    const v = camera(L, H, W, Hh, { haut: alea.entier(80), bas: alea.entier(300), gauche: alea.entier(50), droite: alea.entier(50) });
+    zoomer(v, Math.exp(3 * alea.suivant()), alea.suivant() * W, alea.suivant() * Hh);
+    viser(v, { cx: alea.suivant() * L, cy: alea.suivant() * H, echelle: v.echelleMin * Math.exp(3 * alea.suivant()) });
+    const but = v.cible, pas = 1 / (20 + alea.entier(130)), k = Math.exp(-pas / 0.12);
+    for (let image = 0; v.cible; image++) {
+      assert.ok(image < 10000, 'la visée ne finit pas');
+      const avant = { ...v };
+      animer(v, pas);
+      if (v.cible) continue;
+      const amortie = { ...avant, cx: but.cx + (avant.cx - but.cx) * k, cy: but.cy + (avant.cy - but.cy) * k, echelle: avant.echelle * (but.echelle / avant.echelle) ** (1 - k) };
+      for (const [x, y] of [[0, 0], [W, 0], [0, Hh], [W, Hh]]) {
+        const m = versMonde(amortie, x, y), p = versEcran(v, m.x, m.y);
+        assert.ok(Math.hypot(p.x - x, p.y - y) < 0.5 + 1e-9, `visée ${n} : le coin (${x}, ${y}) saute de ${Math.hypot(p.x - x, p.y - y)} px`);
+      }
+      arrets++;
+    }
+  }
+  assert.equal(arrets, 3000);
 });
 
 test('caméra : viser borne sa cible et garde ce qui n\'est pas précisé', () => {
