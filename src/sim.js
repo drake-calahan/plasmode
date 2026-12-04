@@ -820,12 +820,16 @@ void main(){
   gW = B.w; gT = pl >= 0.0 ? 0.0 : 0.37;
 
   if(B.x < -0.5){
-    // place libre : un point tiré dans la boîte du corps ; on y naît si le corps logique y est (et selon ce qu'il y est)
+    // place libre : un point tiré dans la boîte du corps ; on y naît si le corps logique y est (et selon ce qu'il y est).
+    // Chance de naître : k × poids du lieu (≤ 1) × (1 + sursaut × jeunesse (≤ 1)). On tire d'abord, on lit ensuite :
+    // la plupart des places libres renoncent sans rien lire, et seules celles qui ne peuvent naître que sur le front lisent sa jeunesse.
     oA = A; oB = vec4(-1.0, 0.0, 0.0, B.w);
+    float u = rnd(), kx = transport ? uNaitre.x : uNaitre.y;
+    if(u >= kx*(1.0 + uNaitre.z)) return;
     vec2 p = uBoite.xy + vec2(rnd(), rnd())*uBoite.zw;
     vec2 uv = p/uSim;
     float jeune = textureLod(uFlux, uv, 0.0).a;
-    float u = rnd();
+    if(u >= kx*(1.0 + uNaitre.z*jeune)) return;
     if(transport){
       vec4 v = veineIci(p);
       if(v.x >= 0.0 && v.x < v.y && u < uNaitre.x*(uVeine.z + (1.0 - uVeine.z)*v.w)*(1.0 + uNaitre.z*jeune)){
@@ -1025,15 +1029,17 @@ export class SimPeau {
     return true;
   }
 
-  // un pas de peau ; P : les nombres du pilote (Peau.P)
-  step(P) {
+  // un pas de peau ; P : les nombres du pilote (Peau.P). passes : 1 agents, 2 dépôt, 4 diffusion (7 en jeu ; le reste pour le banc)
+  step(P, passes = 7) {
     const gl = this.gl;
     gl.bindVertexArray(this.vao);
     gl.disable(gl.BLEND);
     this.frame++;
+    let pr;
 
     // agents
-    let pr = this.pAgent;
+    if (passes & 1) {
+    pr = this.pAgent;
     gl.useProgram(pr.p);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.agents.b.f);
     gl.viewport(0, 0, this.AW, this.AH);
@@ -1061,8 +1067,10 @@ export class SimPeau {
     gl.uniform4fv(pr.u.uTraitC, P.traitC);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     this.agents.swap();
+    }
 
     // dépôt
+    if (passes & 2) {
     pr = this.pPoint;
     gl.useProgram(pr.p);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.trail.a.f);
@@ -1077,8 +1085,10 @@ export class SimPeau {
     gl.uniform4fv(pr.u.uGrain, P.grain);
     gl.drawArrays(gl.POINTS, 0, this.N);
     gl.disable(gl.BLEND);
+    }
 
     // diffusion / évaporation
+    if (passes & 4) {
     pr = this.pDiff;
     gl.useProgram(pr.p);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.trail.b.f);
@@ -1093,6 +1103,7 @@ export class SimPeau {
     gl.uniform2f(pr.u.uHors, P.mort[2], P.hors);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     this.trail.swap();
+    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 

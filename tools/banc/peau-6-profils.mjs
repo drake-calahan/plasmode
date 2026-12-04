@@ -19,6 +19,7 @@ export default async (a) => {
   await ev('__v2.avancer(5)'); await ev('__v2.sonder(4, 4, 1)');
   out.ms_pour_5s_de_jeu = Date.now() - t0;
   out.mesure = await ev('__v2.mesurer(120)');
+  out.passes = await ev('__v2.mesurerPasses(120)');
   out.ou = await ev('__v2.compter()');
   out.contraste = await ev('__v2.contraste()');
   out.cadence = await ev('__v2.cadence(4)');

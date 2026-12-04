@@ -62,8 +62,9 @@ function fit() {
 
 // ---- le temps : un pas de peau tous les 1/60 s, un tic logique tous les 6 pas ----
 let temps = 0, sous = 0, pause = q.has('pause'), pilote = false, acc = 0, dernier = 0, ips = 60, sale = true, images = 0, pasFaits = 0;
+const cpu = { logique: 0, pilote: 0, tics: 0 };     // temps passé par le processeur dans la logique et dans le pilote
 function pas() {
-  if (sous === 0) { sc.tic(); peau.tic(M); }
+  if (sous === 0) { const t0 = performance.now(); sc.tic(); const t1 = performance.now(); peau.tic(M); cpu.logique += t1 - t0; cpu.pilote += performance.now() - t1; cpu.tics++; }
   sous = (sous + 1) % 6;
   peau.pas(); sim.televerser(peau); sim.step(peau.P);
   temps += 1 / 60; pasFaits++;
@@ -229,13 +230,21 @@ window.__v2 = {
     for (let i = 0; i < n; i++) rendre();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, u4);
     const msImage = (performance.now() - t0) / n;
-    t0 = performance.now();
-    for (let i = 0; i < 50; i++) peau.tic(M);
-    const msPilote = (performance.now() - t0) / 50;
-    t0 = performance.now();
-    for (let i = 0; i < 20; i++) sc.tic();
-    const msLogique = (performance.now() - t0) / 20;
-    return { msPas: +msPas.toFixed(3), msImage: +msImage.toFixed(3), msPilote: +msPilote.toFixed(3), msLogique: +msLogique.toFixed(3) };
+    // la logique et le pilote : leur temps moyen par tic depuis le dernier appel (mesuré pendant le jeu, sans rien rejouer)
+    const n2 = Math.max(1, cpu.tics), msLogique = cpu.logique / n2, msPilote = cpu.pilote / n2;
+    cpu.logique = cpu.pilote = cpu.tics = 0;
+    return { msPas: +msPas.toFixed(3), msImage: +msImage.toFixed(3), msPilote: +msPilote.toFixed(3), msLogique: +msLogique.toFixed(3), tics: n2 };
+  },
+  // coût de chaque passe du pas de peau (agents, dépôt, diffusion), carte graphique comprise, sur l'état présent
+  mesurerPasses(n = 120) {
+    pilote = true;
+    const r = {};
+    for (const [nom, bits] of [['agents', 1], ['depot', 2], ['diffusion', 4], ['pas', 7]]) {
+      finir(); const t0 = performance.now();
+      for (let i = 0; i < n; i++) { peau.pas(); sim.step(peau.P, bits); }
+      finir(); r[nom] = +((performance.now() - t0) / n).toFixed(3);
+    }
+    return r;
   },
   // cadence réelle : la page tourne seule pendant tant de secondes d'horloge
   async cadence(secondes = 4) {
@@ -276,7 +285,7 @@ window.__v2 = {
     return { tronc: [(p[0] + p2[0]) / 2, (p[1] + p2[1]) / 2, +bd.toFixed(1)], front: c(jeune), grain: [(sc.grains[grain][0] + 0.5) * CELL, (sc.grains[grain][1] + 0.5) * CELL, grain], cordon: c(cordon) };
   },
   // la matière se concentre-t-elle sur les grosses veines ? piste moyenne (cordons, voile) sur l'axe des 24 plus grosses veines,
-  // des 24 plus fines, au centre de cellules sans veine (tissu), et hors du corps (à 3 cellules au moins de toute cellule vivante)
+  // de 24 capillaires, au centre de cellules sans veine (tissu), et hors du corps (à 3 cellules au moins de toute cellule vivante)
   contraste() {
     const W = M.W, H = M.H, DXk = [1, 0, 1, -1], DYk = [0, 1, 1, 1], ar = [];
     for (let a = 0; a < M.n; a++) { const i = M.list[a]; for (let k = 0; k < 4; k++) if (M.D[4 * i + k] >= peau.R.Dvis) ar.push([M.D[4 * i + k], i, k]); }
@@ -290,7 +299,10 @@ window.__v2 = {
       for (let dy = -3; dy <= 3 && seul; dy++) for (let dx = -3; dx <= 3; dx++) if (peau.mAff[(y + dy) * W + x + dx] > 0) { seul = false; break; }
       if (seul) hors.push([(x + 0.5) * CELL, (y + 0.5) * CELL]);
     }
-    return { Dfort: ar.slice(0, 24).map(e => e[0]).reduce((u, v) => u + v, 0) / Math.max(1, Math.min(24, ar.length)), tronc: moy(ar.slice(0, 24).map(milieu)), capillaire: moy(ar.slice(-24).map(milieu)), tissu: moy(tissu), hors: moy(hors) };
+    // capillaires : des veines installées mais fines (D de 1,5 à 4 fois le seuil), 24 prises à intervalles réguliers dans cette bande
+    const Dv = peau.R.Dvis, fines = ar.filter(e => e[0] >= 1.5 * Dv && e[0] <= 4 * Dv), cap = [];
+    for (let k = 0; k < Math.min(24, fines.length); k++) cap.push(fines[Math.floor(k * fines.length / Math.min(24, fines.length))]);
+    return { Dfort: ar.slice(0, 24).map(e => e[0]).reduce((u, v) => u + v, 0) / Math.max(1, Math.min(24, ar.length)), tronc: moy(ar.slice(0, 24).map(milieu)), capillaire: moy(cap.map(milieu)), tissu: moy(tissu), hors: moy(hors) };
   },
   // le courant : déplacement moyen des agents de transport le long du flux local (unités/s, positif vers l'aval) pendant `pas` pas de peau,
   // pour le gros des agents et pour les porteurs de grains de lumière
