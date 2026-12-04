@@ -159,6 +159,22 @@ test('caméra : l\'échelle reste entre echelleMin (toute la maille dans la zone
   assert.deepEqual(c, avant);
 });
 
+test('caméra : echelleMax est la borne que suivent zoomer, cadrer, viser, animer et redimensionner', () => {
+  const c = telephone();
+  c.echelleMax = 10;                                             // une vue qui ne s'approche pas à plus de 10 px par cellule
+  for (let n = 0; n < 50; n++) zoomer(c, 1.5, 400, 300);
+  assert.equal(c.echelle, 10, 'zoomer'); saine(c);
+  cadrer(c, { x0: 30, y0: 30, x1: 31, y1: 31 }); assert.equal(c.echelle, 10, 'cadrer');
+  cadrer(c); viser(c, { cx: 30, echelle: 1000 }); assert.equal(c.cible.echelle, 10, 'viser');
+  while (c.cible) animer(c, 1 / 60);
+  assert.equal(c.echelle, 10, 'animer'); saine(c);
+  // un écran assez grand pour montrer toute la maille à plus de 10 px par cellule : echelleMin s'arrête à echelleMax
+  redimensionner(c, 4000, 4000); assert.deepEqual([c.echelleMin, c.echelle, c.echelleMax], [10, 10, 10]); saine(c);
+  // et plus près que 48, si on le veut
+  const d = telephone(); d.echelleMax = 64;
+  zoomer(d, 1e9, 400, 300); assert.equal(d.echelle, 64); saine(d);
+});
+
 test('caméra : à la borne, zoomer encore ne fait rien glisser ; un facteur qui dépasse la borne garde le point sous le curseur', () => {
   const c = telephone();
   cadrer(c, { x0: 60, y0: 62, x1: 70, y1: 71 }); zoomer(c, 100, 411.5, 213.5);

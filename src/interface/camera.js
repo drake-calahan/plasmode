@@ -1,12 +1,14 @@
 // PLASMODE v2 — la caméra : quelle partie de la maille l'écran montre, et de quelle taille.
 // Le monde se compte en cellules (flottants, origine en haut à gauche de la maille, y vers le bas), l'écran en pixels CSS.
 // (cx, cy) est le point du monde montré au centre de la zone utile (l'écran moins les marges que prend l'interface) ;
-// une cellule y mesure `echelle` pixels. La caméra est un objet simple (des nombres, `marges`, `cible` ou null) : aucune
-// fonction ne modifie `marges` ni `cible` en place, elles les remplacent, donc une copie superficielle suffit.
+// une cellule y mesure `echelle` pixels, entre `echelleMin` (toute la maille dans la zone utile) et `echelleMax` (48 à la
+// création ; c'est ce champ qui fait la borne, on peut le changer : redimensionner garde alors echelleMin en deçà).
+// La caméra est un objet simple (des nombres, `marges`, `cible` ou null) : aucune fonction ne modifie `marges` ni
+// `cible` en place, elles les remplacent, donc une copie superficielle suffit.
 // Une entrée illisible (NaN, infini, texte) est ignorée ou remplacée par sa valeur par défaut (une dimension : 0, un point
 // de zoom : le centre de la zone utile) : la caméra reste toujours faite de nombres finis.
 
-const ECHELLE_MAX = 48;      // pixels par cellule, au plus près
+const ECHELLE_MAX = 48;      // pixels par cellule, au plus près : la valeur de départ de camera.echelleMax
 const CADRAGE = 0.96;        // une boîte cadrée occupe 96 % de la zone utile : 4 % de marge, la moitié de chaque côté
 const TEMPS_VISEE = 0.12;    // secondes : constante de temps de l'approche amortie
 const ARRET_VISEE = 0.5;     // pixels : la visée s'arrête net quand plus rien à l'écran n'est à un demi-pixel de sa place finale
@@ -44,9 +46,9 @@ export function redimensionner(c, largeurEcran, hauteurEcran, marges) {
   const m = marges ?? {};
   c.largeurEcran = mesure(largeurEcran); c.hauteurEcran = mesure(hauteurEcran);
   c.marges = { haut: mesure(m.haut), bas: mesure(m.bas), gauche: mesure(m.gauche), droite: mesure(m.droite) };
-  c.echelleMin = Math.min(ECHELLE_MAX, echellePour(c, c.largeur, c.hauteur));
-  c.echelle = borner(c.echelle, c.echelleMin, ECHELLE_MAX);
-  if (c.cible) c.cible = { ...c.cible, echelle: borner(c.cible.echelle, c.echelleMin, ECHELLE_MAX) };
+  c.echelleMin = Math.min(c.echelleMax, echellePour(c, c.largeur, c.hauteur));
+  c.echelle = borner(c.echelle, c.echelleMin, c.echelleMax);
+  if (c.cible) c.cible = { ...c.cible, echelle: borner(c.cible.echelle, c.echelleMin, c.echelleMax) };
   return c;
 }
 
@@ -60,7 +62,7 @@ export function cadrer(c, boite) {
   const b = boite ?? {};
   const x0 = b.x0 ?? 0, y0 = b.y0 ?? 0, x1 = b.x1 ?? c.largeur, y1 = b.y1 ?? c.hauteur;
   if (![x0, y0, x1, y1].every(Number.isFinite)) return c;
-  c.echelle = borner(echellePour(c, Math.abs(x1 - x0), Math.abs(y1 - y0)), c.echelleMin, ECHELLE_MAX);
+  c.echelle = borner(echellePour(c, Math.abs(x1 - x0), Math.abs(y1 - y0)), c.echelleMin, c.echelleMax);
   c.cx = borner((x0 + x1) / 2, 0, c.largeur); c.cy = borner((y0 + y1) / 2, 0, c.hauteur);
   c.cible = null;
   return c;
@@ -73,7 +75,7 @@ export function cadrer(c, boite) {
 export function zoomer(c, facteur, xEcran, yEcran) {
   if (!(Number.isFinite(facteur) && facteur > 0)) return c;
   const x = Number.isFinite(xEcran) ? xEcran : centreX(c), y = Number.isFinite(yEcran) ? yEcran : centreY(c);
-  const echelle = borner(c.echelle * facteur, c.echelleMin, ECHELLE_MAX);
+  const echelle = borner(c.echelle * facteur, c.echelleMin, c.echelleMax);
   // seul le zoom réellement appliqué déplace le centre : à la borne, k vaut 0 et rien ne glisse
   const k = 1 / c.echelle - 1 / echelle;
   c.cx = borner(c.cx + (x - centreX(c)) * k, 0, c.largeur);
@@ -121,7 +123,7 @@ export function viser(c, but) {
   const b = but ?? {}, depart = c.cible ?? c;
   const lire = (v, defaut) => Number.isFinite(v) ? v : defaut;
   c.cible = { cx: borner(lire(b.cx, depart.cx), 0, c.largeur), cy: borner(lire(b.cy, depart.cy), 0, c.hauteur),
-    echelle: borner(lire(b.echelle, depart.echelle), c.echelleMin, ECHELLE_MAX) };
+    echelle: borner(lire(b.echelle, depart.echelle), c.echelleMin, c.echelleMax) };
   return c;
 }
 
@@ -147,7 +149,7 @@ export function animer(c, secondes) {
   const k = Math.exp(-secondes / TEMPS_VISEE);   // la part de l'écart qui reste
   c.cx = cible.cx + (cx - cible.cx) * k;
   c.cy = cible.cy + (cy - cible.cy) * k;
-  c.echelle = borner(echelle * Math.pow(cible.echelle / echelle, 1 - k), c.echelleMin, ECHELLE_MAX);
+  c.echelle = borner(echelle * Math.pow(cible.echelle / echelle, 1 - k), c.echelleMin, c.echelleMax);
   if (ecart(c, cible) < ARRET_VISEE) { c.cx = cible.cx; c.cy = cible.cy; c.echelle = cible.echelle; c.cible = null; }
   return c.cx !== cx || c.cy !== cy || c.echelle !== echelle;
 }
