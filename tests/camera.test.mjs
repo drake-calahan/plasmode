@@ -436,24 +436,54 @@ test('caméra : la projection envoie le monde dans l\'espace de la carte graphiq
     const p = projection(c, densite);
     assert.deepEqual(Object.keys(p).sort(), ['sx', 'sy', 'tx', 'ty']);
     proche(p.sx, 2 * c.echelle / 823, 1e-12); proche(p.sy, -2 * c.echelle / 707, 1e-12);   // une cellule fait `echelle` pixels CSS
-    // la toile compte `densite` pixels physiques par pixel CSS : l'origine du monde y tombe sur un pixel entier...
+    // la toile compte Math.round(823 × densite) × Math.round(707 × densite) pixels physiques (2 160 × 1 856 à la densité
+    // 2,625) : l'origine du monde y tombe sur un pixel entier...
+    const parCssX = Math.round(823 * densite) / 823, parCssY = Math.round(707 * densite) / 707;   // pixels de la toile par pixel CSS
     const origine = ecran(p, 0, 0);
-    proche(origine.x * densite, Math.round(origine.x * densite), 1e-6); proche(origine.y * densite, Math.round(origine.y * densite), 1e-6);
-    // ... et chaque point du monde est à moins d'un demi-pixel physique de là où versEcran le place
+    proche(origine.x * parCssX, Math.round(origine.x * parCssX), 1e-6); proche(origine.y * parCssY, Math.round(origine.y * parCssY), 1e-6);
+    // ... et chaque point du monde est à moins d'un demi-pixel de la toile de là où versEcran le place
     for (const [x, y] of [[0, 0], [130, 130], [64.2, 17.9], [-3, 140]]) {
       const e = versEcran(c, x, y), q = ecran(p, x, y);
-      assert.ok(Math.abs(q.x - e.x) <= 0.5 / densite + 1e-9 && Math.abs(q.y - e.y) <= 0.5 / densite + 1e-9, `densité ${densite}, (${x}, ${y})`);
+      assert.ok(Math.abs(q.x - e.x) * parCssX <= 0.5 + 1e-9 && Math.abs(q.y - e.y) * parCssY <= 0.5 + 1e-9, `densité ${densite}, (${x}, ${y})`);
     }
   }
-  // quand la vue glisse, l'image glisse d'un nombre entier de pixels physiques sans changer d'échelle : la peau ne scintille pas
+  // quand la vue glisse, l'image glisse d'un nombre entier de pixels de la toile sans changer d'échelle : la peau ne scintille pas
   const avant = projection(c, 2.625);
   deplacer(c, 0.37, -0.81);
-  const apres = projection(c, 2.625), pas = (ecran(apres, 0, 0).x - ecran(avant, 0, 0).x) * 2.625;
+  const apres = projection(c, 2.625), pas = (ecran(apres, 0, 0).x - ecran(avant, 0, 0).x) * Math.round(823 * 2.625) / 823;
   assert.deepEqual([apres.sx, apres.sy], [avant.sx, avant.sy]);
   proche(pas, Math.round(pas), 1e-6);
   // une densité absente, illisible ou absurde compte pour 1
   for (const densite of [undefined, 0, -2, NaN, Infinity, '2', 1e6, 1e-6, 5e-324]) assert.deepEqual(projection(c, densite), projection(c, 1), String(densite));
   for (const densite of [0.25, 10]) assert.notDeepEqual(projection(c, densite), projection(c, 1), `densité ${densite} prise en compte`);
+});
+
+test('caméra : la toile compte un nombre entier de pixels physiques, Math.round(largeurEcran × densité) : l\'origine du monde tombe sur l\'un d\'eux', () => {
+  // 823 px CSS à la densité 2,625 font une toile de 2 160 pixels (pas 2 160,375) ; 707 px CSS en font 1 856 (pas 1 855,875)
+  const alea = creerAlea(5);
+  for (const densite of [1, 1.25, 2, 2.625, 2.75, 3, 3.5, 0.6]) {
+    const toileX = Math.round(823 * densite), toileY = Math.round(707 * densite);
+    const pixel = (p, x, y) => ({ x: (x * p.sx + p.tx + 1) / 2 * toileX, y: (1 - (y * p.sy + p.ty)) / 2 * toileY });   // en pixels de la toile
+    const vues = [c => { zoomer(c, 2.5, 300, 100); deplacer(c, -40.3, 25.7); },
+      c => { cadrer(c, { x0: 125, y0: 125, x1: 130, y1: 130 }); zoomer(c, 100, 411, 213); },   // au plus près, au bout de la maille : l'origine est à 15 000 pixels
+      ...Array.from({ length: 50 }, () => { const f = Math.exp(3 * alea.suivant()), x = 823 * alea.suivant(), y = 427 * alea.suivant(), dx = 2000 * alea.suivant() - 1000, dy = 2000 * alea.suivant() - 1000; return c => { zoomer(c, f, x, y); deplacer(c, dx, dy); }; })];
+    for (const vue of vues) {
+      const c = telephone(); vue(c);
+      const p = projection(c, densite), o = pixel(p, 0, 0);
+      proche(o.x, Math.round(o.x), 1e-6, `densité ${densite} : origine en x`); proche(o.y, Math.round(o.y), 1e-6, `densité ${densite} : origine en y`);
+      proche(p.sx, 2 * c.echelle / 823, 1e-12); proche(p.sy, -2 * c.echelle / 707, 1e-12);   // une cellule fait toujours `echelle` pixels CSS
+      // chaque point du monde reste à moins d'un demi-pixel de la toile de là où versEcran le place
+      for (const [x, y] of [[0, 0], [130, 130], [64.2, 17.9], [c.cx, c.cy]]) {
+        const e = versEcran(c, x, y), q = pixel(p, x, y);
+        assert.ok(Math.abs(q.x - e.x * toileX / 823) <= 0.5 + 1e-6 && Math.abs(q.y - e.y * toileY / 707) <= 0.5 + 1e-6, `densité ${densite}, (${x}, ${y})`);
+      }
+      // la vue glisse d'une fraction de pixel : l'image glisse d'un nombre entier de pixels de la toile, à la même échelle
+      deplacer(c, 0.37, -0.81);
+      const r = projection(c, densite), b = pixel(r, 0, 0);
+      assert.deepEqual([r.sx, r.sy], [p.sx, p.sy]);
+      proche(b.x - o.x, Math.round(b.x - o.x), 1e-6); proche(b.y - o.y, Math.round(b.y - o.y), 1e-6);
+    }
+  }
 });
 
 test('caméra : zone utile nulle ou marges plus grandes que l\'écran : ni division par zéro, ni NaN', () => {

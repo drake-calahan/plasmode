@@ -155,14 +155,17 @@ export function animer(c, secondes) {
 }
 
 /**
- * Pour le rendu : `{ sx, sy, tx, ty }` tels que clip = monde × s + t (y vers le haut sur la carte graphique). L'origine
- * du monde tombe sur un pixel physique entier de la toile (`pixelsParPixelCss` par pixel CSS, 1 par défaut) : quand la vue
- * glisse, l'image glisse d'un nombre entier de pixels et la peau ne scintille pas. L'écart avec `versEcran` reste sous
- * un demi-pixel physique.
+ * Pour le rendu : `{ sx, sy, tx, ty }` tels que clip = monde × s + t (y vers le haut sur la carte graphique). La toile
+ * couvre l'écran et compte un nombre entier de pixels physiques : Math.round(largeurEcran × pixelsParPixelCss) de large
+ * et Math.round(hauteurEcran × pixelsParPixelCss) de haut (densité de 1 par défaut). Le rendu doit la dimensionner
+ * ainsi. L'origine du monde tombe sur un pixel entier de cette toile : quand la vue glisse, l'image glisse d'un nombre
+ * entier de pixels et la peau ne scintille pas. L'écart avec `versEcran` reste sous un demi-pixel de la toile.
  */
 export function projection(c, pixelsParPixelCss) {
   const d = typeof pixelsParPixelCss === 'number' && pixelsParPixelCss >= 1 / DENSITE_MAX && pixelsParPixelCss <= DENSITE_MAX ? pixelsParPixelCss : 1;
-  const largeur = Math.max(1, c.largeurEcran) * d, hauteur = Math.max(1, c.hauteurEcran) * d;   // la toile, en pixels physiques
-  const ox = Math.round((centreX(c) - c.cx * c.echelle) * d), oy = Math.round((centreY(c) - c.cy * c.echelle) * d);
-  return { sx: 2 * c.echelle * d / largeur, sy: -2 * c.echelle * d / hauteur, tx: 2 * ox / largeur - 1, ty: 1 - 2 * oy / hauteur };
+  const largeur = Math.max(1, c.largeurEcran), hauteur = Math.max(1, c.hauteurEcran);                  // l'écran, en pixels CSS
+  const toileX = Math.max(1, Math.round(largeur * d)), toileY = Math.max(1, Math.round(hauteur * d));   // la toile, en pixels physiques
+  // l'origine du monde, en pixels de la toile (chaque axe a son rapport : la toile arrondit chacune de ses dimensions)
+  const ox = Math.round((centreX(c) - c.cx * c.echelle) * toileX / largeur), oy = Math.round((centreY(c) - c.cy * c.echelle) * toileY / hauteur);
+  return { sx: 2 * c.echelle / largeur, sy: -2 * c.echelle / hauteur, tx: 2 * ox / toileX - 1, ty: 1 - 2 * oy / toileY };
 }
