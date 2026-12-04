@@ -52,6 +52,7 @@ export const REGLAGES_PEAU = {
   vieTransport: 7, vieVoile: 9,    // durée de vie moyenne d'un agent (s) : la matière se renouvelle et suit le corps
   remplir: 0.6,       // temps (s) pour combler un manque d'agents (un front qui pousse, un départ)
   plein: 0.85,        // au-delà de cette part des places occupées, la densité baisse et chaque agent dépose davantage
+  marge: 1.4, margeFixe: 0.01,     // places actives : la population voulue × marge + une part fixe de toutes les places
   front: 12,          // sursaut de naissances sur les cellules jeunes (un front qui pousse s'allume en une seconde)
   // ---- agents : vitesse, capteurs (comme la v1 : distance, angle, virage), faim, goût pour sa propre piste (attrait), etc. ----
   transport: { vitesse: 46, capteur: 7, angle: 0.55, virage: 0.42, faim: 0.10, regen: 1.2, repulsion: 0.0, agitation: 0.10, saturation: 2.2, attrait: 1 },
@@ -86,6 +87,7 @@ export class Peau {
     this.sommet = new Uint8Array(N); this.fx = new Float32Array(N); this.fy = new Float32Array(N);
     this.tic0 = 0; this.sous = 0; this.phase = 0; this.tiret = 0;
     this.est = [0, 0];                        // agents que le pilote estime vivants, par classe (un modèle, pas une mesure)
+    this.actifs = agents;                     // places actives (la fenêtre que SimPeau traite)
     this.mesures = { cellules: 0, veines: 0, surfaceVeines: 0, surfaceTissu: 0, demande: [0, 0], echelle: [1, 1], k: [0, 0] };
     this.P = {
       dt: 1 / 60, classe: this.R.partTransport,
@@ -96,6 +98,7 @@ export class Peau {
       pouls: new Float32Array(4),             // battement symétrique, battement des grains, phase des tirets, systole (0..1)
       traitA: new Float32Array(8), traitB: new Float32Array(8), traitC: new Float32Array(8),
       cours: new Float32Array(4), mort: new Float32Array(4), hors: 0.8,
+      actifs: agents,                         // places actives : SimPeau ne traite que les premières lignes qui les contiennent
       remplir: new Float32Array(4),           // aux carrefours : piste voulue sur l'axe d'un tronc franc, poids du remplissage, du hasard
       secours: 0.4,                           // éclat conseillé du trait de secours : d'autant plus fort que les agents sont rares
       dep: new Float32Array(4), decay: new Float32Array(4), diff: this.R.diff,
@@ -207,14 +210,20 @@ export class Peau {
   // k est réglé pour que les naissances compensent les morts de vieillesse et comblent un manque en « remplir » secondes.
   _naissances(dt = 0) {
     const R = this.R, P = this.P, M = this.mesures, apm = this.agentsParMatiere;
-    const places = [this.agents * R.partTransport, this.agents * (1 - R.partTransport)];
     const surface = [M.surfaceVeines, M.surfaceTissu], rho = [R.rhoVeine, R.rhoVoile], vie = [R.vieTransport, R.vieVoile];
     const boite = P.boite[2] * P.boite[3], f2 = this.finesse * this.finesse;
+    // la fenêtre de places actives (SimPeau ne traite que celles-là) : de quoi loger la population voulue de chaque classe, avec
+    // une marge ; elle s'élargit aussitôt et ne rétrécit qu'au-delà de 15 %. Un petit corps coûte peu à la carte graphique.
+    const brut = [rho[0] * surface[0] * apm, rho[1] * surface[1] * apm];
+    const voulu = Math.min(this.agents, R.marge * Math.max(brut[0] / R.partTransport, brut[1] / (1 - R.partTransport)) + R.margeFixe * this.agents);
+    if (voulu > this.actifs || voulu < 0.85 * this.actifs) this.actifs = voulu;
+    P.actifs = this.actifs;
+    const places = [this.actifs * R.partTransport, this.actifs * (1 - R.partTransport)];
     for (let s = 0; s < 2; s++) {
-      let demande = rho[s] * surface[s] * apm, echelle = 1;
+      let demande = brut[s], echelle = 1;
       // trop de matière pour les places : la densité baisse, chaque agent dépose davantage, l'éclat reste
       if (demande > R.plein * places[s]) { echelle = R.plein * places[s] / demande; demande = R.plein * places[s]; }
-      let est = Math.min(this.est[s], demande * 1.1);
+      let est = Math.min(this.est[s], demande * 1.1, places[s]);
       const mortes = Math.max(places[s] - est, 0.05 * places[s]);
       const naissances = demande / (vie[s] * 60) + Math.max(0, demande - est) / (R.remplir * 60);    // par pas
       // par pas, une place morte tombe sur un lieu de poids p avec la probabilité (surface pondérée / boîte)

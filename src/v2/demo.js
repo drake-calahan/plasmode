@@ -206,7 +206,7 @@ window.__v2 = {
     const d = gl.getExtension('WEBGL_debug_renderer_info'), m = peau.mesures;
     return {
       tic: M.tick, t: +temps.toFixed(2), cellules: M.n, veines: m.veines, cible: sc.cible, visee: sc.visee, scripte: sc.scripte,
-      agents: sim.N, estimes: peau.est.map(Math.round), demande: m.demande.map(Math.round), echelle: m.echelle.map(v => +v.toFixed(3)),
+      agents: sim.N, actives: sim.lignes * sim.AW, estimes: peau.est.map(Math.round), demande: m.demande.map(Math.round), echelle: m.echelle.map(v => +v.toFixed(3)),
       profil: PROF.key, toile: [canvas.width, canvas.height], piste: [sim.TW, sim.TH], finesse: +sim.finesse.toFixed(3),
       ips: Math.round(ips), erreurs: window.__errs || [], carte: d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : 'inconnue',
     };

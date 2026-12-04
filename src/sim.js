@@ -679,6 +679,7 @@ precision highp sampler2D;
 uniform sampler2D uA, uB, uTrail, uCorps, uAretes, uFlux;
 uniform vec2 uSim, uMaille;      // taille du monde (unités), de la maille (cellules)
 uniform float uCell, uDt, uFrameF, uClasse;
+uniform float uLignes;           // lignes de places actives : au-delà, une place est libérée (la fenêtre rétrécit)
 uniform vec4 uBoite;             // boîte englobante du corps : x, y, largeur, hauteur
 uniform vec4 uNaitre;            // probabilité de naissance (transport, voile), sursaut au front, part des porteurs de grains
 uniform vec4 uVeine;             // tube : demi-largeur de base, pente (× force), densité relative de la veine la plus fine, portée
@@ -778,9 +779,10 @@ vec4 veine(vec2 p, vec2 cap, float pl){
   vec4 e2 = texelFetch(uAretes, clamp(iv + ivec2(int(ax), int(sy)), ivec2(0), mx), 0);
   vec4 best = vec4(-1.0); float bs = 1e9;
   gO = (v + 0.5)*uCell;
-  // deux passes : d'abord la veine où l'on est engagé, puis les départs possibles (qui ne lisent la piste que s'ils peuvent l'emporter)
+  // d'abord la veine où l'on est engagé (les onze arêtes), puis, seulement si elle ne l'emporte pas d'avance (on arrive au
+  // bout, ou l'on n'est engagé nulle part), les départs : les huit arêtes du sommet, qui ne lisent la piste que s'ils peuvent gagner
   for(int passe = 0; passe < 2; passe++){
-    // les huit arêtes du sommet
+    if(passe == 1 && bs < 1.6) break;                  // un départ coûte au moins 2 − 0,35 : il ne peut plus l'emporter
     arete(f, vec2(0.0, 0.0), vec2(1.0, 0.0), t0.r, cap, pl, passe, best, bs);
     arete(f, vec2(0.0, 0.0), vec2(0.0, 1.0), t0.g, cap, pl, passe, best, bs);
     arete(f, vec2(0.0, 0.0), vec2(1.0, 1.0), t0.b, cap, pl, passe, best, bs);
@@ -789,7 +791,8 @@ vec4 veine(vec2 p, vec2 cap, float pl){
     arete(f, vec2(0.0, -1.0), vec2(0.0, 0.0), tN.g, cap, pl, passe, best, bs);
     arete(f, vec2(-1.0, -1.0), vec2(0.0, 0.0), tNW.b, cap, pl, passe, best, bs);
     arete(f, vec2(1.0, -1.0), vec2(0.0, 0.0), tNE.a, cap, pl, passe, best, bs);
-    // les trois arêtes du carré qui ne touchent pas le sommet : les deux côtés d'en face, l'autre diagonale
+    if(passe == 1) break;
+    // les trois arêtes du carré qui ne touchent pas le sommet (les deux côtés d'en face, l'autre diagonale) : on peut y être engagé
     arete(f, vec2(sx, ay), vec2(sx, ay + 1.0), e1.g, cap, pl, passe, best, bs);
     arete(f, vec2(ax, sy), vec2(ax + 1.0, sy), e2.r, cap, pl, passe, best, bs);
     if(sx*sy > 0.0){ vec2 P = vec2(max(0.0, sx), ay); arete(f, P, P + vec2(-1.0, 1.0), (sx > 0.0 ? e1 : tN).a, cap, pl, passe, best, bs); }
@@ -812,6 +815,7 @@ float sense(vec2 p, int s, float repel, float accroche){
 void main(){
   ivec2 id = ivec2(gl_FragCoord.xy);
   vec4 A = texelFetch(uA, id, 0), B = texelFetch(uB, id, 0);
+  if(gl_FragCoord.y >= uLignes){ oA = A; oB = vec4(-1.0, 0.0, 0.0, B.w); return; }
   seedRnd();
   bool transport = B.w < uClasse;
   int s = transport ? 0 : 1;
@@ -924,9 +928,12 @@ uniform vec4 uGrain;     // part des porteurs, taille du point (texels), éclat,
 out vec4 vCol; out vec4 vFx;
 void main(){
   ivec2 id = ivec2(gl_VertexID % uAW, gl_VertexID / uAW);
-  vec4 A = texelFetch(uA, id, 0), B = texelFetch(uB, id, 0);
-  vec2 clip = A.xy/uSim*2.0 - 1.0;
+  vec4 B = texelFetch(uB, id, 0);
   vCol = vec4(0.0); vFx = vec4(0.0);
+  gl_PointSize = 1.0;
+  if(B.x < -0.5 && B.y < 1.5){ gl_Position = vec4(-5.0, -5.0, 0.0, 1.0); return; }     // place libre : rien à déposer
+  vec4 A = texelFetch(uA, id, 0);
+  vec2 clip = A.xy/uSim*2.0 - 1.0;
   float size = 1.0;
   if(B.x > -0.5){
     float c = floor(B.y + 0.001);
@@ -994,6 +1001,8 @@ export class SimPeau {
     this.pDiff = program(gl, FULL_VS, PEAU_DIFFUSE_FS, 'peau-diffuse');
     this.vao = gl.createVertexArray();
     this.frame = 0;
+    this.lignes = agentsH;      // lignes de places traitées à chaque pas (la fenêtre suit la population voulue par le pilote)
+    this.retrecir = 0;          // pas restant pendant lesquels les lignes qui sortent de la fenêtre sont libérées (deux : les deux textures)
     this.clear();
   }
 
@@ -1037,12 +1046,21 @@ export class SimPeau {
     this.frame++;
     let pr;
 
+    // la fenêtre de places actives : elle s'élargit aussitôt ; quand elle rétrécit, les lignes qui en sortent sont d'abord
+    // libérées pendant deux pas (une fois dans chaque texture), puis ne sont plus traitées du tout
+    const voulu = Math.max(1, Math.min(this.AH, Math.ceil((P.actifs || this.N) / this.AW)));
+    if (voulu >= this.lignes) { this.lignes = voulu; this.retrecir = 0; }
+    else if (this.retrecir === 0) { this.retrecir = 2; this.cible = voulu; }
+    const vues = this.lignes, limite = this.retrecir > 0 ? this.cible : this.lignes;
+    if (this.retrecir > 0 && (passes & 1) && --this.retrecir === 0) this.lignes = this.cible;
+
     // agents
     if (passes & 1) {
     pr = this.pAgent;
     gl.useProgram(pr.p);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.agents.b.f);
-    gl.viewport(0, 0, this.AW, this.AH);
+    gl.viewport(0, 0, this.AW, vues);
+    gl.uniform1f(pr.u.uLignes, limite);
     bindTex(gl, 0, this.agents.a.t[0], pr.u.uA);
     bindTex(gl, 1, this.agents.a.t[1], pr.u.uB);
     bindTex(gl, 2, this.trail.a.t[0], pr.u.uTrail);
@@ -1083,7 +1101,7 @@ export class SimPeau {
     gl.uniform4fv(pr.u.uDep, P.dep);
     gl.uniform1f(pr.u.uFxK, P.fxK);
     gl.uniform4fv(pr.u.uGrain, P.grain);
-    gl.drawArrays(gl.POINTS, 0, this.N);
+    gl.drawArrays(gl.POINTS, 0, vues * this.AW);
     gl.disable(gl.BLEND);
     }
 
