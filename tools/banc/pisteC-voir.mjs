@@ -2,7 +2,8 @@
 // boîte entière et des gros plans à la phase voulue du pouls.
 //   node tools/conteneur.mjs tools/banc/pisteC-voir.mjs --page v2.html --requete "mute&touch&dpr=2.6&instants=300,577&zooms=tronc,grain" --largeur 839 --hauteur 802
 //   options de la requête : instants (s), zooms (tronc, grain, front, cordon), zoom (×, défaut 4), phase (défaut 0,25), pose (s, défaut 2),
-//   regler (réglages du pilote en clé=valeur séparées par des virgules), nom (préfixe des captures, défaut pisteC)
+//   regler (réglages du pilote en clé=valeur séparées par des virgules), nom (préfixe des captures, défaut pisteC),
+//   seule (la matière seule sur fond noir : sans gélose, halo, grains, cible ni verre)
 // Captures : shots/<nom>-<profil>-<agents>-<t>.jpg et -<t>-<zoom>.jpg
 import { outils } from './peau-outils.mjs';
 export default async (a) => {
@@ -24,12 +25,14 @@ export default async (a) => {
     await aller(t, pose);
     await phase(ph);
     await ev('__v2.vue()');
+    if (q.has('seule')) await ev('__v2.seule(true)');
     await ev(`__v2.capture("${nom}-${t}")`);
     out.instants[t] = { ...(await resume()), phase: await ev('+__v2.peau.phase.toFixed(3)'), plafond: await ev('(({ actives, demande, echelle }) => ({ actives, demande, echelle }))(__v2.info())') };
-    if (!zooms.length) continue;
+    if (!zooms.length) { if (q.has('seule')) await ev('__v2.seule(false)'); continue; }
     const r = await ev('__v2.reperes()');
     for (const z of zooms) { const p = r[z]; if (!p) continue; await ev(`__v2.vue(${p[0]}, ${p[1]}, ${zoom})`); await ev(`__v2.capture("${nom}-${t}-${z}")`); }
     await ev('__v2.vue()');
+    if (q.has('seule')) await ev('__v2.seule(false)');
   }
   out.erreurs = await erreurs();
   return out;
