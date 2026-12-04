@@ -4,6 +4,9 @@
 // vérifie ce qui entre et ce qui sort, et copie les octets dans les deux sens : rien n'est partagé avec l'appelant.
 
 const estOctets = v => ArrayBuffer.isView(v) && v[Symbol.toStringTag] === 'Uint8Array';   // un Buffer de Node en est un
+// Un tableau dont le tampon a été transféré (à un worker, par exemple) reste un tableau, mais vide et sans octet lisible :
+// toute vue sur ce tampon lève une erreur du moteur. On le reconnaît à cela, sur tous les moteurs.
+const detache = t => { try { new Uint8Array(t.buffer, 0, 0); return false; } catch { return true; } };
 function verifierCle(cle) {
   if (typeof cle !== 'string' || cle === '') throw new TypeError('stockage : une clé est un texte non vide');
 }
@@ -15,6 +18,7 @@ export function creerStockage(support) {
     async ecrire(cle, octets) {
       verifierCle(cle);
       if (!estOctets(octets)) throw new TypeError('stockage : on ne range que des octets (un Uint8Array)');
+      if (detache(octets)) throw new TypeError('stockage : ces octets sont illisibles (leur tampon a été transféré)');
       await support.ecrire(cle, new Uint8Array(octets));
     },
     /** Les octets rangés sous `cle`, ou null. */
@@ -23,6 +27,7 @@ export function creerStockage(support) {
       const octets = await support.lire(cle);
       if (octets === undefined || octets === null) return null;
       if (!estOctets(octets)) throw new Error(`stockage : ce qui est rangé sous « ${cle} » n'est pas une suite d'octets`);
+      if (detache(octets)) throw new Error(`stockage : ce qui est rangé sous « ${cle} » est illisible (son tampon a été transféré)`);
       return new Uint8Array(octets);
     },
     /** Retire ce qui est rangé sous `cle` ; ne fait rien s'il n'y a rien. */

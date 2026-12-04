@@ -253,6 +253,19 @@ test('sauvegarde : ce qui ne peut pas s\'écrire est refusé en disant où', () 
   assert.throws(() => encoder(profond), { name: 'RangeError', ...refus('imbrication') });
 });
 
+// Transfère le tampon d'un tableau (à un worker, par exemple) : le tableau reste, détaché, sans plus aucun octet lisible.
+const detacher = t => { structuredClone(t.buffer, { transfer: [t.buffer] }); return t; };
+
+test('sauvegarde : un tableau dont le tampon a été transféré est refusé clairement, à l\'écriture, à la lecture et à la compression', async () => {
+  assert.throws(() => encoder({ etat: { champ: detacher(new Float64Array(4)) } }), { name: 'TypeError', ...refus('non enregistrable à etat\\.champ \\(Float64Array détaché') });
+  assert.throws(() => encoder([1, detacher(new Uint8Array(0))]), { name: 'TypeError', ...refus('à \\[1\\] \\(Uint8Array détaché') }, 'même vide');
+  assert.throws(() => decoder(detacher(encoder({ a: 1 }))), { name: 'TypeError', ...refus('decoder .*transféré') });
+  await assert.rejects(comprimer(detacher(new Uint8Array(8))), { name: 'TypeError', ...refus('comprimer .*transféré') });
+  await assert.rejects(decomprimer(detacher(Uint8Array.of(0, 1, 2))), { name: 'TypeError', ...refus('decomprimer .*transféré') });
+  // un tableau sur un tampon partagé ne se transfère pas : il s'écrit comme les autres
+  assert.deepEqual(decoder(encoder({ p: new Uint8Array(new SharedArrayBuffer(2)) })), { p: new Uint8Array(2) });
+});
+
 test('sauvegarde : une partie de plus de 256 Mio est refusée avant toute copie', () => {
   // le même tableau d'un mégaoctet, renvoyé 257 fois : 257 Mio à écrire, mais un seul mégaoctet réservé par l'essai
   const morceau = new Uint8Array(1 << 20);
@@ -546,6 +559,11 @@ test('stockage : clés et octets invalides refusés, support défaillant signal�
   // une panne du support remonte telle quelle
   const panne = creerStockage({ ...supportMemoire(), ecrire: async () => { throw new Error('disque plein'); } });
   await assert.rejects(panne.ecrire('a', Uint8Array.of(1)), /disque plein/);
+  // des octets dont le tampon a été transféré ne se rangent pas, et ne se rendent pas
+  await assert.rejects(stockage.ecrire('a', detacher(Uint8Array.of(1, 2))), { name: 'TypeError', message: /^stockage : .*transféré/ });
+  assert.deepEqual(await stockage.lister(), []);
+  const transfere = creerStockage({ ...supportMemoire(), lire: async () => detacher(Uint8Array.of(1)) });
+  await assert.rejects(transfere.lire('a'), { name: 'Error', message: /^stockage : .*« a ».*transféré/ });
 });
 
 test('stockage : seul supportNavigateur touche à indexedDB', async () => {

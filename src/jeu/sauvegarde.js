@@ -35,6 +35,14 @@ const GROS_BOUTISTE = 'sauvegarde : cette machine range ses nombres en gros-bout
 
 const aligner = n => n + (-n & 7);
 const estOctets = v => ArrayBuffer.isView(v) && v[Symbol.toStringTag] === 'Uint8Array';   // un Buffer de Node en est un
+// Un tableau dont le tampon a été transféré (à un worker, par exemple) reste un tableau, mais vide et sans octet lisible :
+// toute vue sur ce tampon lève une erreur du moteur. On le reconnaît à cela, sur tous les moteurs.
+const detache = t => { try { new Uint8Array(t.buffer, 0, 0); return false; } catch { return true; } };
+// Les octets que reçoit `fonction` : un Uint8Array dont le tampon est lisible.
+function verifierOctets(octets, fonction) {
+  if (!estOctets(octets)) throw new TypeError(`sauvegarde : ${fonction} attend des octets (un Uint8Array)`);
+  if (detache(octets)) throw new TypeError(`sauvegarde : ${fonction} a reçu des octets illisibles (leur tampon a été transféré)`);
+}
 const genre = v => v !== null && typeof v === 'object' ? Object.getPrototypeOf(v)?.constructor?.name ?? 'objet' : typeof v;
 const tronque = (n, total) => new Error(`sauvegarde : fichier tronqué (${n} octets${total ? ` sur ${total}` : ''})`);
 const incoherente = detail => new Error(`sauvegarde : description incohérente (${detail})`);
@@ -57,6 +65,7 @@ export function encoder(instantane) {
     if (typeof v === 'number') return Number.isFinite(v) && !Object.is(v, -0) ? v : { $nombre: Object.is(v, -0) ? '-0' : String(v) };
     if (typeof v === 'object') {
       if (ArrayBuffer.isView(v) && TYPES.has(v[Symbol.toStringTag])) {
+        if (detache(v)) throw new TypeError(`sauvegarde : valeur non enregistrable à ${lieu()} (${genre(v)} détaché : son tampon a été transféré)`);
         const renvoi = { $tableau: { type: v[Symbol.toStringTag], longueur: v.length, position: zone } };
         tableaux.push({ octets: new Uint8Array(v.buffer, v.byteOffset, v.byteLength), position: zone });
         zone = aligner(zone + v.byteLength);
@@ -99,7 +108,7 @@ export function encoder(instantane) {
  * les tableaux relus tiennent dans le fichier.
  */
 export function decoder(octets) {
-  if (!estOctets(octets)) throw new TypeError('sauvegarde : decoder attend des octets (un Uint8Array)');
+  verifierOctets(octets, 'decoder');
   if (!PETIT_BOUTISTE) throw new Error(GROS_BOUTISTE);
   const n = octets.length, vue = new DataView(octets.buffer, octets.byteOffset, n);
   for (let i = 0; i < 4 && i < n; i++) if (octets[i] !== SIGNATURE[i]) throw new Error('sauvegarde : signature fausse, ce n\'est pas une partie de PLASMODE');
@@ -180,7 +189,7 @@ async function transformer(octets, flux, borne, entete) {
  * quels (premier octet : 0).
  */
 export async function comprimer(octets) {
-  if (!estOctets(octets)) throw new TypeError('sauvegarde : comprimer attend des octets (un Uint8Array)');
+  verifierOctets(octets, 'comprimer');
   let flux = null;
   try { flux = new globalThis.CompressionStream('deflate-raw'); } catch { /* absent, ou sans « deflate-raw » : tels quels */ }
   if (!flux) { const sortie = new Uint8Array(1 + octets.length); sortie.set(octets, 1); return sortie; }
@@ -194,7 +203,7 @@ export async function comprimer(octets) {
  * qu'`encoder` écrit) : une archive piégée est refusée (RangeError) sans faire réserver la mémoire sans fin.
  */
 export async function decomprimer(octets, borne = TAILLE_MAX) {
-  if (!estOctets(octets)) throw new TypeError('sauvegarde : decomprimer attend des octets (un Uint8Array)');
+  verifierOctets(octets, 'decomprimer');
   if (!Number.isSafeInteger(borne) || borne < 1) throw new RangeError('sauvegarde : la borne de décompression est un nombre entier d\'octets, au moins 1');
   if (octets.length === 0) throw new Error('sauvegarde : rien à décomprimer');
   const mode = octets[0], donnees = octets.subarray(1);
