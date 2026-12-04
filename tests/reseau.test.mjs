@@ -1,35 +1,38 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { creerScenario, NEUF_GRAINS } from '../src/v2/scenario.js';
-import { empreinte } from '../src/logique/alea.js';
 
-const etat = M => empreinte(M.alive, M.m, M.phi, M.D, M.Q, M.G, M.food, M.slime);
-
-test('le corps logique porté dans src/v2 rejoue exactement le prototype de base', () => {
-  // valeurs tirées du prototype d'origine (reseau.mjs et essai2.mjs non modifiés, mêmes réglages, joueur scripté)
+test('le corps logique porté dans src/v2 rejoue exactement le prototype « morphologie »', () => {
+  // empreintes tirées du prototype lui-même (prototype/morphologie/exp-determinisme.mjs, non modifié : partie de référence,
+  // graine 7, joueur scripté, une coupe à t = 300 s, la famine à t = 480 s), aux mêmes secondes que son tableau
   const reference = [
-    { tic: 600, n: 160, nees: 160, mortes: 0, cible: 6, empreinte: 253280735 },
-    { tic: 1500, n: 399, nees: 399, mortes: 0, cible: 7, empreinte: 1701354174 },
-    { tic: 3000, n: 1305, nees: 1305, mortes: 0, cible: -1, empreinte: 2527684244 },
-    { tic: 4500, n: 4305, nees: 4687, mortes: 382, cible: -1, empreinte: 1488396545 },
-    { tic: 5000, n: 2298, nees: 4737, mortes: 2439, cible: -1, empreinte: 3900014265 },
+    [1, 13, 'f5514194'], [10, 23, '2f5229cb'], [60, 65, 'c7a06ead'], [120, 118, '1ef57379'], [180, 195, '0b8a98c7'],
+    [240, 297, 'cdc03828'], [299, 403, '38561768'], [300, 403, '1dcfbef5'], [301, 403, '5bbcd994'], [360, 530, '0acad549'],
+    [420, 651, 'e265331f'], [479, 779, '2cf87318'], [480, 781, '8bfb84aa'], [481, 784, '321fa273'], [540, 717, '3005f6c9'],
+    [600, 497, '91f20503'],
   ];
   const sc = creerScenario(); sc.scripte = true; const M = sc.monde;
-  for (const r of reference) {
-    while (M.tick < r.tic) sc.tic();
-    assert.deepEqual({ tic: M.tick, n: M.n, nees: M.born, mortes: M.dead, cible: sc.cible, empreinte: etat(M) }, r);
+  const vu = [];
+  for (let k = 1; k <= 6000; k++) {
+    sc.tic();
+    if (k === 3000) M.couper(48, 36, 52, 40, 1.6);                                      // une coupe en cours de partie
+    if (k === 4800) { sc.scripte = false; M.pref.fill(0); M.food.fill(0); }            // famine
+    if (k % 10 === 0 && reference.some(r => r[0] === k / 10)) vu.push([k / 10, M.n, M.empreinte().toString(16).padStart(8, '0')]);
   }
+  assert.deepEqual(vu, reference);
 });
 
-test('le scénario des neuf grains : boîte ronde, grains pleins, goutte au centre', () => {
+test('le scénario des neuf grains : boîte ronde, grains pleins et odorants, corps semé au centre', () => {
   const sc = creerScenario(), M = sc.monde, { W } = NEUF_GRAINS;
   assert.equal(M.n, 13);
+  assert.equal(M.coeur, 45 * W + 60);
   assert.equal(sc.grains.length, 9);
   for (let g = 0; g < 9; g++) assert.equal(sc.reste(g), 1);
   assert.equal(sc.touche(0), true);
   assert.equal(sc.touche(1), false);
   assert.equal(M.wall[0], 1);
   assert.equal(M.wall[45 * W + 60], 0);
+  assert.ok(M.odeur[30 * W + 38 + 4] > 0 && M.odeur[30 * W + 38 + 4] < 1);           // l'odeur du grain [38, 30] porte au-delà de son bord
   // sans cible ni joueur scripté, aucune intention
   assert.equal(M.pref.every(v => v === 0), true);
 });
@@ -48,8 +51,9 @@ test('une cible posée à la main attire la croissance, même visée hors de la 
 test('couper tue les cellules visées et rien d’autre', () => {
   const sc = creerScenario(); sc.scripte = true; const M = sc.monde;
   for (let k = 0; k < 600; k++) sc.tic();
-  const avant = M.n, tues = sc.couper(60, 45, 2.5);
+  const i0 = M.list[0], x0 = i0 % 120, y0 = (i0 / 120) | 0;
+  const avant = M.n, tues = sc.couper(x0, y0, 1.5);
   assert.ok(tues > 0);
   assert.equal(M.n, avant - tues);
-  assert.equal(M.alive[45 * 120 + 60], 0);
+  assert.equal(M.alive[i0], 0);
 });
