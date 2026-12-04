@@ -54,29 +54,47 @@ export function supportMemoire() {
 }
 
 /**
- * Le support du navigateur : la base IndexedDB « plasmode », magasin « parties », ouverte au premier usage. C'est le
- * seul endroit du jeu qui touche à `indexedDB`. Reste à valider sur une vraie page.
+ * Le support du navigateur : la base IndexedDB « plasmode », magasin « parties », ouverte au premier usage, et rouverte
+ * à l'usage suivant quand elle s'est fermée. C'est le seul endroit du jeu qui touche à `indexedDB`. Reste à valider sur
+ * une vraie page.
  */
 export function supportNavigateur() {
-  let ouverture = null;   // la base, une fois ouverte ; un échec d'ouverture n'est pas retenu : l'usage suivant réessaie
-  const base = () => ouverture ??= new Promise((resoudre, rejeter) => {
-    const requete = indexedDB.open('plasmode', 1);
-    requete.onupgradeneeded = () => requete.result.createObjectStore('parties');
-    requete.onsuccess = () => {
-      const bd = requete.result;
-      bd.onversionchange = () => { bd.close(); ouverture = null; };   // une autre page met la base à jour : lui laisser la place
-      resoudre(bd);
-    };
-    requete.onerror = () => rejeter(requete.error);
-  }).catch(erreur => { ouverture = null; throw erreur; });
-  // une requête sur le magasin ; son résultat une fois la transaction achevée (donc les écritures faites)
+  // La base, une fois ouverte. Elle est oubliée quand son ouverture échoue et quand elle se ferme (une autre page la met
+  // à jour ; le navigateur la ferme de force, par exemple quand l'utilisateur efface les données du site) : l'usage
+  // suivant la rouvre. Une fermeture déjà oubliée n'oublie pas la base rouverte depuis.
+  let ouverture = null;
+  const oublier = promesse => { if (ouverture === promesse) ouverture = null; };
+  function base() {
+    if (ouverture) return ouverture;
+    const promesse = ouverture = new Promise((resoudre, rejeter) => {
+      if (!globalThis.indexedDB) throw new Error('stockage : ce navigateur ne donne pas accès à IndexedDB (navigation privée ? stockage désactivé ?)');
+      const requete = indexedDB.open('plasmode', 1);
+      requete.onupgradeneeded = () => requete.result.createObjectStore('parties');
+      requete.onsuccess = () => {
+        const bd = requete.result;
+        bd.onversionchange = () => { bd.close(); oublier(promesse); };   // une autre page met la base à jour : lui laisser la place
+        bd.onclose = () => oublier(promesse);                            // fermée de force par le navigateur
+        resoudre(bd);
+      };
+      requete.onerror = () => rejeter(requete.error);
+    }).catch(erreur => { oublier(promesse); throw erreur; });
+    return promesse;
+  }
+  // Une requête sur le magasin ; son résultat une fois la transaction achevée (donc les écritures faites). Entre la
+  // fermeture forcée et l'événement « close », la base refuse déjà toute transaction (InvalidStateError) : on l'oublie
+  // et on la rouvre, une fois.
   async function faire(mode, requete) {
-    const bd = await base();
-    return new Promise((resoudre, rejeter) => {
-      const transaction = bd.transaction('parties', mode), r = requete(transaction.objectStore('parties'));
-      transaction.oncomplete = () => resoudre(r.result);
-      transaction.onerror = transaction.onabort = () => rejeter(r.error ?? transaction.error);
-    });
+    for (let essai = 0; ; essai++) {
+      const promesse = base(), bd = await promesse;
+      let transaction;
+      try { transaction = bd.transaction('parties', mode); }
+      catch (erreur) { if (erreur?.name !== 'InvalidStateError' || essai > 0) throw erreur; oublier(promesse); continue; }
+      return new Promise((resoudre, rejeter) => {
+        const r = requete(transaction.objectStore('parties'));
+        transaction.oncomplete = () => resoudre(r.result);
+        transaction.onerror = transaction.onabort = () => rejeter(r.error ?? transaction.error);
+      });
+    }
   }
   return {
     async ecrire(cle, octets) { await faire('readwrite', magasin => magasin.put(octets, cle)); },
