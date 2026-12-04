@@ -1,0 +1,255 @@
+// PLASMODE v2 — structures du réseau : le suivi d'identité (port de suivre, detecter.mjs § 5) et ses événements.
+// Une piste est une structure suivie d'une passe à l'autre ; elle vit dans org.structPistes (NF champs, ordre de
+// création) et son empreinte dans org.structCellules. Pour chaque type, dans l'ordre du registre :
+//   1. appariement des candidats de la passe aux pistes : par clé (delta : son gisement), sinon par recouvrement — les
+//      empreintes des pistes sont peintes dans une carte (dilatées de 0 à 2 cellules selon le type), chaque candidat
+//      compte ses cellules sur chaque piste, une paire est retenue si ce compte atteint `recouvrement` × la plus petite des
+//      deux empreintes, et les paires sont prises par recouvrement décroissant (tri stable : à égalité, ordre des
+//      candidats puis des pistes) ;
+//   2. les candidats forts restants ouvrent des pistes ;
+//   3. bilan de chaque piste : confirmation (annonce) après `confirme` observations fortes et la tenue du type, sursis,
+//      mémoire latente, reprise d'identité, changement de classe, fin.
+// Puis les pistes finies sont retirées et les empreintes rangées de nouveau, sans trou (ordre de création conservé).
+// Une passe où une capacité a débordé pour un type n'annonce rien de neuf pour lui : les pistes appariées sont mises à
+// jour, aucune n'est ouverte, confirmée, perdue ni terminée, et aucun événement de ce type n'est publié.
+
+import { publier } from '../monde.js';
+import { NA, NT, TYPES, T_TRONC, T_FRAGMENT, valeurAttribut, attribut } from './types.js';
+import {
+  E_NPISTES, E_NCELLULES, E_COMPTEUR, E_PREMIER, E_TRONQUE, NF, P_TYPE, P_NUM, P_T0, P_TVU, P_VUES, P_FORTES, P_MANQUES, P_CONFIRME,
+  P_LATENT, P_VU, P_ABSORBE, P_FINI, P_CLE, P_CLASSE, P_CLASSE_VUE, P_CLASSE_N, P_CLASSE_OBS, P_PART, P_FLUX, P_FLUX_REF, P_TABSENT,
+  P_DEB, P_N, P_FORT, P_CAND, P_A,
+} from './etat.js';
+
+const STAMP_MAX = 1 << 30;
+const A_FLUX = attribut(T_TRONC, 'flux'), A_PART = attribut(T_TRONC, 'part');
+
+/** Le suivi de l'organisme en cours (X.id) pour cette passe. */
+export function suivre(monde, X, org) {
+  const S = org.structEtat, Pi = org.structPistes, np = S[E_NPISTES];
+  for (let k = 0; k < np; k++) { const b = k * NF; Pi[b + P_VU] = 0; Pi[b + P_CAND] = -1; Pi[b + P_ABSORBE] = 0; Pi[b + P_FINI] = 0; }
+  for (let ty = 0; ty < NT; ty++) {
+    if (S[E_TRONQUE + ty]) X.debordeType[ty] = 1;
+    apparier(X, org, ty);
+    ouvrir(X, org, ty);
+    bilan(monde, X, org, ty);
+  }
+  compacter(X, org);
+}
+
+// ------------------------------------------------------------------------------------------------- appariement
+
+/** Lie la piste k au candidat c : observation de la passe (attributs, force, classe) ; l'empreinte est rangée à la fin. */
+function lier(X, Pi, k, c) {
+  const b = k * NF, a = c * NA, cA = X.cA;
+  Pi[b + P_VU] = 1; Pi[b + P_CAND] = c; X.cPris[c] = 1; Pi[b + P_FORT] = X.cFort[c]; Pi[b + P_CLASSE_OBS] = X.cClasse[c];
+  for (let r = 0; r < NA; r++) Pi[b + P_A + r] = cA[a + r];
+}
+
+/** Peint la cellule q dilatée de r (0 : elle seule ; 1 : ses 8 voisines ; 2 : le carré 5 × 5) avec le tampon st. */
+function peindre(X, q, r, st, val) {
+  const carteSt = X.carteSt, carteVal = X.carteVal;
+  if (r === 0) { carteSt[q] = st; carteVal[q] = val; return; }
+  if (r === 1) { const o8 = X.o8; carteSt[q] = st; carteVal[q] = val; for (let d = 0; d < 8; d++) { const z = q + o8[d]; carteSt[z] = st; carteVal[z] = val; } return; }
+  const L = X.L, H = X.H, x = q % L, y = (q / L) | 0;
+  const xa = x - r < 0 ? 0 : x - r, xb = x + r > L - 1 ? L - 1 : x + r, ya = y - r < 0 ? 0 : y - r, yb = y + r > H - 1 ? H - 1 : y + r;
+  for (let yy = ya; yy <= yb; yy++) for (let xx = xa; xx <= xb; xx++) { const z = yy * L + xx; carteSt[z] = st; carteVal[z] = val; }
+}
+function tamponCarte(X) { let st = ++X.stCarte; if (st >= STAMP_MAX) { X.carteSt.fill(0); st = X.stCarte = 1; } return st; }
+
+function apparier(X, org, ty) {
+  const S = org.structEtat, Pi = org.structPistes, Ce = org.structCellules, np = S[E_NPISTES], nc = X.nCand2, cType = X.cType, lt = X.listeType;
+  let nT = 0, nC = 0;
+  for (let k = 0; k < np; k++) if (Pi[k * NF + P_TYPE] === ty) lt[nT++] = k;
+  for (let c = 0; c < nc; c++) if (cType[c] === ty) nC++;
+  if (!nT || !nC) return;
+  const { cCle, cPris, cDeb, cN, cPool, carteSt, carteVal, votes, paires } = X;
+  if (TYPES[ty].cle) {
+    for (let c = 0; c < nc; c++) {
+      if (cType[c] !== ty) continue;
+      for (let j = 0; j < nT; j++) { const k = lt[j], b = k * NF; if (Pi[b + P_CLE] === cCle[c] && !Pi[b + P_VU]) { lier(X, Pi, k, c); break; } }
+    }
+    return;
+  }
+  // empreintes des pistes peintes (une piste plus récente recouvre une plus ancienne là où elles se touchent)
+  const st = tamponCarte(X), r = TYPES[ty].dilate;
+  for (let j = 0; j < nT; j++) { const b = lt[j] * NF, d0 = Pi[b + P_DEB], n = Pi[b + P_N]; for (let a = 0; a < n; a++) peindre(X, Ce[d0 + a], r, st, j + 1); }
+  // votes des candidats ; paires retenues
+  const PMAX = X.P.maxPaires, rec = X.P.recouvrement; let npa = 0;
+  for (let c = 0; c < nc; c++) {
+    if (cType[c] !== ty) continue;
+    for (let j = 0; j < nT; j++) votes[j] = 0;
+    const d0 = cDeb[c], n = cN[c];
+    for (let a = 0; a < n; a++) { const q = cPool[d0 + a]; if (carteSt[q] === st) votes[carteVal[q] - 1]++; }
+    for (let j = 0; j < nT; j++) {
+      const v = votes[j]; if (!v) continue;
+      const nk = Pi[lt[j] * NF + P_N], mn = n < nk ? n : nk;
+      if (v >= rec * mn) {
+        if (npa < PMAX) { paires[3 * npa] = v; paires[3 * npa + 1] = c; paires[3 * npa + 2] = lt[j]; npa++; }
+        else { X.debordePaires++; X.debordeType[ty] = 1; }
+      }
+    }
+  }
+  // tri par insertion, stable, par recouvrement décroissant ; puis appariement glouton
+  for (let a = 1; a < npa; a++) {
+    const v = paires[3 * a], c = paires[3 * a + 1], k = paires[3 * a + 2]; let b = a - 1;
+    while (b >= 0 && paires[3 * b] < v) { paires[3 * b + 3] = paires[3 * b]; paires[3 * b + 4] = paires[3 * b + 1]; paires[3 * b + 5] = paires[3 * b + 2]; b--; }
+    paires[3 * b + 3] = v; paires[3 * b + 4] = c; paires[3 * b + 5] = k;
+  }
+  for (let a = 0; a < npa; a++) { const c = paires[3 * a + 1], k = paires[3 * a + 2]; if (cPris[c] || Pi[k * NF + P_VU]) continue; lier(X, Pi, k, c); }
+}
+
+/** Les candidats forts restants ouvrent des pistes (sauf passe débordée pour ce type ; table pleine : compté). */
+function ouvrir(X, org, ty) {
+  if (X.debordeType[ty]) return;
+  const S = org.structEtat, Pi = org.structPistes, nc = X.nCand2, { cType, cPris, cFort, cCle, cClasse, cN } = X, T = X.tic;
+  let np = S[E_NPISTES];
+  for (let c = 0; c < nc; c++) {
+    if (cType[c] !== ty || cPris[c] || !cFort[c]) continue;
+    if (np >= X.TP) { X.debordePistes++; continue; }
+    const b = np * NF; for (let f = 0; f < NF; f++) Pi[b + f] = 0;
+    Pi[b + P_TYPE] = ty; Pi[b + P_T0] = T; Pi[b + P_TVU] = T; Pi[b + P_CLE] = cCle[c]; Pi[b + P_CLASSE] = cClasse[c]; Pi[b + P_CLASSE_VUE] = -1;
+    Pi[b + P_N] = cN[c];
+    lier(X, Pi, np, c); np++;
+  }
+  S[E_NPISTES] = np;
+}
+
+// ------------------------------------------------------------------------------------------------- bilan
+
+/** Empreinte de la piste k : celle de son candidat si elle a été vue à cette passe, sinon celle qui est rangée. */
+function empreinteDe(X, org, k, sortie) {
+  const b = k * NF, c = org.structPistes[b + P_CAND];
+  if (c >= 0) { sortie.t = X.cPool; sortie.deb = X.cDeb[c]; sortie.n = X.cN[c]; }
+  else { sortie.t = org.structCellules; sortie.deb = org.structPistes[b + P_DEB]; sortie.n = org.structPistes[b + P_N]; }
+}
+const EMP_P = { t: null, deb: 0, n: 0 }, EMP_Q = { t: null, deb: 0, n: 0 };
+
+// Reprise d'identité : piste latente du même type (confirmée, absente depuis plus que le sursis, pas revenue d'elle-même
+// à cette passe) dont l'empreinte dilatée couvre au moins `reprise` des cellules de la piste k (sur la plus petite des
+// deux) ; rend la meilleure (le plus de cellules communes ; à égalité, la plus ancienne) ou −1. Rare : appelée quand une
+// piste est confirmée.
+function reprendre(X, org, ty, k) {
+  const S = org.structEtat, Pi = org.structPistes, np = S[E_NPISTES], r = TYPES[ty].dilate, rep = X.P.reprise, carteSt = X.carteSt;
+  empreinteDe(X, org, k, EMP_P);
+  const tp = EMP_P.t, dp = EMP_P.deb, npc = EMP_P.n;
+  let meilleure = -1, meilleurV = 0;
+  for (let q = 0; q < np; q++) {
+    const b = q * NF;
+    if (q === k || Pi[b + P_TYPE] !== ty || !Pi[b + P_CONFIRME] || !Pi[b + P_LATENT] || Pi[b + P_VU] || Pi[b + P_ABSORBE] || Pi[b + P_FINI]) continue;
+    empreinteDe(X, org, q, EMP_Q);
+    const st = tamponCarte(X), tq = EMP_Q.t, dq = EMP_Q.deb, nq = EMP_Q.n;
+    for (let a = 0; a < nq; a++) peindre(X, tq[dq + a], r, st, 1);
+    let n = 0; for (let a = 0; a < npc; a++) if (carteSt[tp[dp + a]] === st) n++;
+    const mn = npc < nq ? npc : nq;
+    if (n >= rep * mn && n > meilleurV) { meilleure = q; meilleurV = n; }
+  }
+  return meilleure;
+}
+
+function bilan(monde, X, org, ty) {
+  const P = X.P, S = org.structEtat, Pi = org.structPistes, np = S[E_NPISTES], T = X.tic, dt = monde.dt, Ty = TYPES[ty];
+  const grace = P.sursis, limite = grace + (Ty.coupe ? P.memoireCoupe : P.memoire), tenue = Math.round((Ty.lent ? P.tenue : P.dureeMin) / dt);
+  const finCourte = Math.round(P.finCourte / dt), deborde = X.debordeType[ty] !== 0, lam = P.troncLissage;
+  for (let k = 0; k < np; k++) {
+    const b = k * NF; if (Pi[b + P_TYPE] !== ty || Pi[b + P_ABSORBE] || Pi[b + P_FINI]) continue;
+    let vu = Pi[b + P_VU] !== 0;
+    // tronc : part et flux lissés ; un tronc n'est perdu que si sa part lissée passe sous troncPartBas, sauf s'il porte
+    // encore troncGarde du flux qu'il portait à sa confirmation
+    if (vu && ty === T_TRONC) {
+      const part = Pi[b + P_A + A_PART], flux = Pi[b + P_A + A_FLUX];
+      if (Pi[b + P_VUES] === 0) { Pi[b + P_PART] = part; Pi[b + P_FLUX] = flux; }
+      else { Pi[b + P_PART] = (1 - lam) * Pi[b + P_PART] + lam * part; Pi[b + P_FLUX] = (1 - lam) * Pi[b + P_FLUX] + lam * flux; }
+      if (!deborde && Pi[b + P_PART] < P.troncPartBas && !(Pi[b + P_CONFIRME] && Pi[b + P_FLUX] >= P.troncGarde * Pi[b + P_FLUX_REF])) { vu = false; Pi[b + P_VU] = 0; }
+    }
+    if (vu) { Pi[b + P_TVU] = T; Pi[b + P_VUES]++; if (Pi[b + P_FORT]) Pi[b + P_FORTES]++; Pi[b + P_MANQUES] = 0; }
+    if (deborde) continue;
+    if (vu && Pi[b + P_LATENT]) { Pi[b + P_LATENT] = 0; evenement(monde, X, org, 'retour', 3, ty, b, Pi[b + P_TVU], null, 'absence', (T - Pi[b + P_TABSENT]) * dt); }
+    if (!vu) {
+      Pi[b + P_MANQUES]++;
+      if (Pi[b + P_CONFIRME] && Pi[b + P_MANQUES] > grace && !Pi[b + P_LATENT]) { Pi[b + P_LATENT] = 1; Pi[b + P_TABSENT] = Pi[b + P_TVU]; }
+      if (!Pi[b + P_CONFIRME] || Pi[b + P_MANQUES] > limite) {
+        if (Pi[b + P_CONFIRME]) {        // la fin est datée de la dernière observation, et sa durée aussi
+          const vie = Pi[b + P_TVU] - Pi[b + P_T0];
+          evenement(monde, X, org, 'fin', vie < finCourte ? 3 : Ty.poids, ty, b, Pi[b + P_TVU], vie * dt, 'cause', ty === T_FRAGMENT ? causeFragment(monde, X, org, k) : null);
+        }
+        Pi[b + P_FINI] = 1; continue;
+      }
+      continue;
+    }
+    // vue à cette passe : classe observée (tronc : d'après sa part lissée, avec hystérésis)
+    let cl = Pi[b + P_CLASSE_OBS];
+    if (ty === T_TRONC) cl = Pi[b + P_CLASSE] === 1 ? (Pi[b + P_PART] < P.arterePartBas ? 0 : 1) : (Pi[b + P_PART] >= P.arterePart ? 1 : 0);
+    if (!Pi[b + P_CONFIRME]) {
+      Pi[b + P_CLASSE] = cl;
+      if (Pi[b + P_FORTES] >= P.confirme && T - Pi[b + P_T0] >= tenue) {
+        Pi[b + P_CONFIRME] = 1; Pi[b + P_FLUX_REF] = Pi[b + P_FLUX];
+        const q = Ty.cle || !(P.reprise > 0) ? -1 : reprendre(X, org, ty, k);
+        if (q >= 0) {                   // même identité, même naissance : « T3 réapparaît » plutôt que « nouveau tronc T7 »
+          const bq = q * NF; Pi[b + P_NUM] = Pi[bq + P_NUM]; Pi[b + P_T0] = Pi[bq + P_T0]; Pi[bq + P_ABSORBE] = 1;
+          evenement(monde, X, org, 'retour', 3, ty, b, T, null, 'absence', (T - Pi[bq + P_TABSENT]) * dt);
+          continue;
+        }
+        Pi[b + P_NUM] = ++S[E_COMPTEUR + ty];
+        if (S[E_PREMIER + ty] < 0) { S[E_PREMIER + ty] = T; evenement(monde, X, org, 'premier', 1, ty, b, T, null, null, null); }
+        else evenement(monde, X, org, 'naissance', Ty.poids, ty, b, T, null, null, null);
+      }
+    } else if (cl !== Pi[b + P_CLASSE]) {
+      if (Pi[b + P_CLASSE_VUE] === cl) Pi[b + P_CLASSE_N]++; else { Pi[b + P_CLASSE_VUE] = cl; Pi[b + P_CLASSE_N] = 1; }
+      if (Pi[b + P_CLASSE_N] >= P.classeDelai) {
+        const avant = Pi[b + P_CLASSE]; Pi[b + P_CLASSE] = cl; Pi[b + P_CLASSE_VUE] = -1; Pi[b + P_CLASSE_N] = 0;
+        evenement(monde, X, org, 'classe', Ty.poidsClasse[cl], ty, b, T, null, 'avant', Ty.classes[avant]);
+      }
+    } else { Pi[b + P_CLASSE_VUE] = -1; Pi[b + P_CLASSE_N] = 0; }
+  }
+}
+
+/** Fin d'un fragment : « reuni » si au moins la moitié de ses cellules sont encore à l'organisme, sinon « mort ». */
+function causeFragment(monde, X, org, k) {
+  empreinteDe(X, org, k, EMP_Q);
+  const t = EMP_Q.t, d = EMP_Q.deb, n = EMP_Q.n, proprio = monde.proprio, id = X.id; let viv = 0;
+  for (let a = 0; a < n; a++) if (proprio[t[d + a]] === id) viv++;
+  return 2 * viv >= n ? 'reuni' : 'mort';
+}
+
+/**
+ * Publie un événement de structure. `date` : le tic auquel il se rapporte (la dernière observation pour une fin, la passe
+ * sinon) ; `depuis` : le tic de naissance de la structure ; `duree` : sa durée de vie en secondes (fin) ou null.
+ * `valeurs` : les attributs de la dernière observation (et, pour un tronc, sa part lissée), plus une valeur propre au
+ * genre (absence d'un retour en secondes, cause de la fin d'un fragment, classe d'avant un changement).
+ */
+function evenement(monde, X, org, genre, poids, ty, b, date, duree, cle, valeur) {
+  const Pi = org.structPistes, Ty = TYPES[ty], valeurs = {};
+  for (let r = 0; r < Ty.attributs.length; r++) valeurs[Ty.attributs[r]] = valeurAttribut(ty, r, Pi[b + P_A + r]);
+  if (ty === T_TRONC) valeurs.partLissee = Pi[b + P_PART];
+  if (cle !== null && valeur !== null) valeurs[cle] = valeur;
+  publier(monde, 'structure', {
+    genre, org: X.id, id: Ty.prefixe + Pi[b + P_NUM], numero: Pi[b + P_NUM], structure: Ty.nom, classe: Ty.classes[Pi[b + P_CLASSE]], poids,
+    depuis: Pi[b + P_T0], date, duree, valeurs,
+  });
+}
+
+// ------------------------------------------------------------------------------------------------- rangement
+
+// Retire les pistes finies ou absorbées et range de nouveau les empreintes, sans trou, dans l'ordre des pistes : celle
+// du candidat pour une piste vue à cette passe, l'ancienne sinon. Réserve pleine : l'empreinte est tronquée, le
+// débordement compté, et le type suspendu (E_TRONQUE) jusqu'au prochain rangement complet.
+function compacter(X, org) {
+  const S = org.structEtat, Pi = org.structPistes, Ce = org.structCellules, neuf = X.poolNeuf, cap = neuf.length, np = S[E_NPISTES], usage = S[E_NCELLULES];
+  for (let t = 0; t < NT; t++) S[E_TRONQUE + t] = 0;
+  let w = 0, pos = 0;
+  for (let k = 0; k < np; k++) {
+    const b = k * NF; if (Pi[b + P_FINI] || Pi[b + P_ABSORBE]) continue;
+    const c = Pi[b + P_CAND], src = c >= 0 ? X.cPool : Ce, d0 = c >= 0 ? X.cDeb[c] : Pi[b + P_DEB];
+    let n = c >= 0 ? X.cN[c] : Pi[b + P_N];
+    if (pos + n > cap) { X.debordeCellulesPistes += pos + n - cap; S[E_TRONQUE + Pi[b + P_TYPE]] = 1; n = cap - pos; }
+    for (let a = 0; a < n; a++) neuf[pos + a] = src[d0 + a];
+    Pi[b + P_DEB] = pos; Pi[b + P_N] = n; pos += n;
+    if (w !== k) { const bw = w * NF; for (let f = 0; f < NF; f++) Pi[bw + f] = Pi[b + f]; }
+    w++;
+  }
+  for (let f = w * NF; f < np * NF; f++) Pi[f] = 0;
+  for (let a = 0; a < pos; a++) Ce[a] = neuf[a];
+  for (let a = pos; a < usage; a++) Ce[a] = 0;
+  S[E_NPISTES] = w; S[E_NCELLULES] = pos;
+}

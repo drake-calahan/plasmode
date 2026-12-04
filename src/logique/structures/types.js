@@ -1,0 +1,71 @@
+// PLASMODE v2 — structures du réseau : le registre des types. Chaque type a un préfixe d'identité, un rayon de dilatation
+// de son empreinte pour l'appariement, un poids dans le journal (1 majeur, 2 normal, 3 détail), ses classes (la première
+// est le type lui-même), les noms des attributs de son observation (rangés dans cet ordre dans les tableaux typés),
+// le poids d'un changement de classe, et ses particularités du suivi : lent (tenue de 8 s avant l'annonce), coupe
+// (mémoire latente longue), cle (apparié par une clé, son gisement, et non par recouvrement). graphe : le type se lit sur
+// le graphe des veines (un débordement des nœuds ou des segments le suspend) ; sites : il dépend des gisements (un
+// gisement ignoré faute de place le suspend).
+// Ajouter un type : une entrée ici, un détecteur dans detecteurs.js ; ni les autres détecteurs ni le suivi ne changent.
+
+export const NA = 10;   // attributs au plus par observation
+
+export const TYPES = [
+  { nom: 'tronc', prefixe: 'T', dilate: 1, poids: 2, graphe: true, sites: true, classes: ['tronc', 'artere'], poidsClasse: [3, 1],
+    attributs: ['longueur', 'flux', 'part', 'conductance', 'conductanceMoy', 'largeur', 'segments', 'de', 'vers'] },
+  { nom: 'delta', prefixe: 'D', dilate: 0, poids: 2, cle: true, sites: true, classes: ['delta', 'eventail'], poidsClasse: [3, 3],
+    attributs: ['gisement', 'rayons', 'concentration'] },
+  { nom: 'boucle', prefixe: 'B', dilate: 1, poids: 2, graphe: true, sites: true, classes: ['boucle', 'anneau'], poidsClasse: [1, 1],
+    attributs: ['aire', 'perimetre', 'enferme', 'murs', 'nourriture', 'tissu', 'vide', 'x', 'y', 'segments'] },
+  { nom: 'pont', prefixe: 'P', dilate: 1, poids: 3, lent: true, coupe: true, graphe: true, sites: true, classes: ['pont'], poidsClasse: [3],
+    attributs: ['isole', 'longueur', 'conductance', 'flux', 'de', 'vers', 'principal'] },
+  { nom: 'articulation', prefixe: 'PA', dilate: 2, poids: 3, lent: true, coupe: true, graphe: true, sites: true, classes: ['articulation'], poidsClasse: [3],
+    attributs: ['groupes', 'gisement', 'degre', 'x', 'y', 'principal'] },
+  { nom: 'plexus', prefixe: 'PX', dilate: 2, poids: 2, lent: true, graphe: true, classes: ['carrefour', 'amas'], poidsClasse: [3, 3],
+    attributs: ['jonctions', 'branches', 'x', 'y'] },
+  { nom: 'fragment', prefixe: 'F', dilate: 1, poids: 1, sites: true, classes: ['bouture', 'lambeau'], poidsClasse: [2, 2],
+    attributs: ['taille', 'nourri', 'x', 'y'] },
+  { nom: 'front', prefixe: 'FR', dilate: 1, poids: 3, classes: ['front'], poidsClasse: [3],
+    attributs: ['taille', 'rythme', 'x', 'y', 'dx', 'dy', 'cap'] },
+  { nom: 'steiner', prefixe: 'S', dilate: 2, poids: 3, lent: true, graphe: true, classes: ['steiner'], poidsClasse: [3],
+    attributs: ['x', 'y', 'cosMin', 'cosMax'] },
+  { nom: 'etoile', prefixe: 'E', dilate: 2, poids: 2, lent: true, graphe: true, sites: true, classes: ['etoile'], poidsClasse: [3],
+    attributs: ['branches', 'gisement', 'x', 'y'] },
+  { nom: 'empreinte', prefixe: 'EM', dilate: 1, poids: 3, classes: ['empreinte'], poidsClasse: [3],
+    attributs: ['longueur', 'empreinte', 'conductance', 'x', 'y'] },
+  { nom: 'isthme', prefixe: 'I', dilate: 2, poids: 2, lent: true, classes: ['isthme'], poidsClasse: [3],
+    attributs: ['part', 'masse', 'largeur', 'x', 'y'] },
+];
+
+export const NT = TYPES.length;
+/** Indice d'un type d'après son nom (−1 s'il n'existe pas). */
+export function typeDe(nom) { for (let t = 0; t < NT; t++) if (TYPES[t].nom === nom) return t; return -1; }
+export const T_TRONC = typeDe('tronc'), T_DELTA = typeDe('delta'), T_BOUCLE = typeDe('boucle'), T_PONT = typeDe('pont'), T_ARTIC = typeDe('articulation'),
+  T_PLEXUS = typeDe('plexus'), T_FRAGMENT = typeDe('fragment'), T_FRONT = typeDe('front'), T_STEINER = typeDe('steiner'), T_ETOILE = typeDe('etoile'),
+  T_EMPREINTE = typeDe('empreinte'), T_ISTHME = typeDe('isthme');
+
+/** Rang d'un attribut dans l'observation d'un type (lève une erreur s'il n'existe pas : faute de frappe d'un détecteur). */
+export function attribut(type, nom) {
+  const r = TYPES[type].attributs.indexOf(nom);
+  if (r < 0) throw new Error(`structures : le type ${TYPES[type].nom} n'a pas d'attribut « ${nom} »`);
+  return r;
+}
+
+// valeurs codées des attributs non numériques (l'API les rend en texte)
+export const ENFERME = ['tissu', 'obstacle', 'gisement', 'vide'];
+export const CAPS = ['', 'E', 'O', 'S', 'N', 'SE', 'SO', 'NE', 'NO'];
+
+/**
+ * Valeur d'un attribut telle que la rendent l'API et les événements : les codes deviennent leur nom (enferme, cap),
+ * les drapeaux des booléens (nourri, principal), un numéro de gisement absent (0) devient null.
+ */
+export function valeurAttribut(type, rang, v) {
+  const nom = TYPES[type].attributs[rang];
+  switch (nom) {
+    case 'enferme': return ENFERME[v] ?? null;
+    case 'cap': return CAPS[v] ?? '';
+    case 'nourri': case 'principal': return v !== 0;
+    case 'gisement': return v > 0 ? v : null;
+    default: return v;
+  }
+}
+

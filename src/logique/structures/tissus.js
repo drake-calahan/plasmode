@@ -1,0 +1,170 @@
+// PLASMODE v2 — structures du réseau : détecteurs du corps (et non des veines).
+//   Fragment (bouture ou lambeau) : composante du corps, hors la plus grande, d'au moins fragmentTaille cellules ; bouture
+//   si elle porte une cellule nourrie d'un gisement vivant.
+//   Front de croissance : amas de cellules nées depuis moins de frontAge passes ; cap = direction des plus jeunes.
+//   Isthme (nouveau) : après une érosion de isthmeErosion cellules (8-connexe ; un mur n'érode pas, et l'érosion ne passe
+//   pas en diagonale au coin d'un mur), une composante du corps se scinde en parts dont la plus petite pèse au moins
+//   isthmePart de la biomasse (isthmePartBas au maintien). Les parts : chaque noyau (composante du corps érodé) d'au moins
+//   isthmeNoyau de la biomasse, avec les cellules du corps les plus proches de lui (parcours en largeur depuis tous les
+//   noyaux). Un isthme est une frontière entre deux parts dont la coupe sépare la composante ; son empreinte est la bande
+//   des cellules érodées de part et d'autre de cette frontière. Une porte remplie par le corps n'est pas un isthme : les
+//   murs n'érodent pas.
+
+import { NA, T_FRAGMENT, T_FRONT, T_ISTHME, attribut } from './types.js';
+import { pousser, deposer, deposerBloc, abandonner } from './candidats.js';
+import { celluleNourrie } from './sites.js';
+
+export const PERIODE = 10;   // tics entre deux passes (la passe des structures a lieu une fois par seconde)
+
+const F_TAILLE = attribut(T_FRAGMENT, 'taille'), F_NOURRI = attribut(T_FRAGMENT, 'nourri'), F_X = attribut(T_FRAGMENT, 'x'), F_Y = attribut(T_FRAGMENT, 'y');
+export function fragments(monde, X) {
+  if (X.nCompCorps <= 1) return;
+  const P = X.P, { cellules, cLab, cTaille, cSx, cSy, fragDeb, fragPos, fragNourri, gVivant } = X, nc = X.nCompCorps, pr = X.corpsPrincipal, gis = monde.gisement;
+  let pos = X.cPos;
+  for (let c = 0; c < nc; c++) { fragNourri[c] = 0; if (c === pr || cTaille[c] < P.fragmentTailleBas) { fragDeb[c] = -1; continue; } fragDeb[c] = pos; fragPos[c] = pos; pos += cTaille[c]; }
+  if (pos > X.cPool.length) { X.debordeCellulesCand++; X.debordeType[T_FRAGMENT] = 1; return; }
+  const cPool = X.cPool; X.cPos = pos;
+  for (let a = 0; a < X.nCellules; a++) {
+    const i = cellules[a], c = cLab[i]; if (fragDeb[c] < 0) continue;
+    cPool[fragPos[c]++] = i;
+    const g = gis[i]; if (g > 0 && g <= X.nSites && gVivant[g - 1] && celluleNourrie(monde, i)) fragNourri[c] = 1;
+  }
+  for (let c = 0; c < nc; c++) {
+    if (fragDeb[c] < 0) continue;
+    const k = deposerBloc(X, T_FRAGMENT, cTaille[c] >= P.fragmentTaille, fragDeb[c], cTaille[c], -1, fragNourri[c] ? 0 : 1); if (k < 0) continue;
+    const B = k * NA, A = X.cA; A[B + F_TAILLE] = cTaille[c]; A[B + F_NOURRI] = fragNourri[c]; A[B + F_X] = cSx[c]; A[B + F_Y] = cSy[c];
+  }
+}
+
+const R_TAILLE = attribut(T_FRONT, 'taille'), R_RYTHME = attribut(T_FRONT, 'rythme'), R_X = attribut(T_FRONT, 'x'), R_Y = attribut(T_FRONT, 'y'),
+  R_DX = attribut(T_FRONT, 'dx'), R_DY = attribut(T_FRONT, 'dy'), R_CAP = attribut(T_FRONT, 'cap');
+// cap en 8 directions (codes de types.js : CAPS) ; tan 22,5° = 0,41421356
+function cap8(dx, dy) {
+  if (dx === 0 && dy === 0) return 0; const ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy, t = 0.41421356;
+  if (ay <= t * ax) return dx > 0 ? 1 : 2; if (ax <= t * ay) return dy > 0 ? 3 : 4;
+  return dy > 0 ? (dx > 0 ? 5 : 6) : (dx > 0 ? 7 : 8);
+}
+// Une cellule est jeune si elle est née depuis moins de frontAge passes, après la première passe de l'organisme ; elle
+// est « de cette passe » si elle est née depuis la passe précédente. Amas : liaisons par les arêtes vivantes (D > 0).
+export function fronts(monde, X) {
+  const P = X.P, { cellules, tampon, vis, pile, vDecal, aDecal, L } = X, n = X.nCellules, ne = monde.ne, D = monde.D, T = X.tic, t0 = X.premiereTic;
+  const age = P.frontAge * PERIODE, st = ++X.stTampon; let nj = 0;
+  for (let a = 0; a < n; a++) { const i = cellules[a], b = ne[i]; if (T - b < age && b > t0) { tampon[i] = st; nj++; } }
+  if (nj < P.frontTailleBas) return;
+  const sv = ++X.stVis, duree = P.frontAge * PERIODE * monde.dt;
+  for (let a = 0; a < n; a++) {
+    const i0 = cellules[a]; if (tampon[i0] !== st || vis[i0] === sv) continue;
+    const deb = X.cPos; let sp = 0, nb = 0, sx = 0, sy = 0, nx = 0, ny = 0, nn = 0, ox = 0, oy = 0, on = 0; vis[i0] = sv; pile[sp++] = i0;
+    while (sp) {
+      const i = pile[--sp], x = i % L, y = (i / L) | 0; pousser(X, i); nb++; sx += x; sy += y;
+      if (T - ne[i] < PERIODE) { nx += x; ny += y; nn++; } else { ox += x; oy += y; on++; }
+      for (let d = 0; d < 8; d++) { if (!(D[4 * i + aDecal[d]] > 0)) continue; const j = i + vDecal[d]; if (tampon[j] === st && vis[j] !== sv) { vis[j] = sv; pile[sp++] = j; } }
+    }
+    if (nb < P.frontTailleBas) { abandonner(X, deb); continue; }
+    let dx = 0, dy = 0; if (nn && on) { dx = nx / nn - ox / on; dy = ny / nn - oy / on; const l = Math.sqrt(dx * dx + dy * dy); if (l > 0) { dx /= l; dy /= l; } }
+    const c = deposer(X, T_FRONT, nb >= P.frontTaille, deb, -1, 0); if (c < 0) continue;
+    const B = c * NA, A = X.cA; A[B + R_TAILLE] = nb; A[B + R_RYTHME] = nb / duree; A[B + R_X] = sx / nb; A[B + R_Y] = sy / nb;
+    A[B + R_DX] = dx + 0; A[B + R_DY] = dy + 0; A[B + R_CAP] = cap8(dx, dy);
+  }
+}
+
+const I_PART = attribut(T_ISTHME, 'part'), I_MASSE = attribut(T_ISTHME, 'masse'), I_LARG = attribut(T_ISTHME, 'largeur'), I_X = attribut(T_ISTHME, 'x'), I_Y = attribut(T_ISTHME, 'y');
+export function isthmes(monde, X) {
+  const P = X.P, n = X.nCellules, masse = X.biomasse; if (n === 0 || !(masse > 0)) return;
+  const { cellules, erod, noyau, region, pile, vDecal, aDecal, dOx, dOy, nMasse, noyauMasse, regionMasse, noyauComp, cLab, pairesNoyaux, regVu, regPile, L } = X;
+  const proprio = monde.proprio, mur = monde.mur, D = monde.D, m = monde.m, id = X.id, MN = P.maxNoyaux;
+  // 1. érosion : erod = 1, 2… (couche où la cellule disparaît), 0 pour le noyau ; file des couches dans pile
+  let nq = 0;
+  for (let a = 0; a < n; a++) erod[cellules[a]] = 0;
+  for (let a = 0; a < n; a++) {
+    const i = cellules[a];
+    for (let d = 0; d < 8; d++) {
+      const j = i + vDecal[d]; if (mur[j] || proprio[j] === id) continue;
+      if (d >= 4 && (mur[i + dOx[d]] || mur[i + dOy[d]])) continue;
+      erod[i] = 1; pile[nq++] = i; break;
+    }
+  }
+  let h = 0;
+  for (let k = 2; k <= P.isthmeErosion; k++) {
+    const fin = nq;
+    for (; h < fin; h++) {
+      const i = pile[h];
+      for (let d = 0; d < 8; d++) {
+        const j = i + vDecal[d]; if (proprio[j] !== id || erod[j] !== 0) continue;
+        if (d >= 4 && (mur[i + dOx[d]] || mur[i + dOy[d]])) continue;
+        erod[j] = k; pile[nq++] = j;
+      }
+    }
+  }
+  if (nq >= n) return;                                       // tout est érodé : aucun noyau
+  // 2. noyaux : composantes du corps érodé (arêtes vivantes) ; ceux d'au moins isthmeNoyau de la biomasse sont des parts
+  for (let a = 0; a < n; a++) noyau[cellules[a]] = -1;
+  let nNoy = 0, nSig = 0, debord = 0; const seuilNoyau = P.isthmeNoyau * masse;
+  for (let a = 0; a < n; a++) {
+    const i0 = cellules[a]; if (erod[i0] !== 0 || noyau[i0] !== -1) continue;
+    const k = nNoy++; let sp = 0, mk = 0; noyau[i0] = k; pile[sp++] = i0;
+    while (sp) {
+      const i = pile[--sp]; mk += m[i];
+      for (let d = 0; d < 8; d++) { if (!(D[4 * i + aDecal[d]] > 0)) continue; const j = i + vDecal[d]; if (erod[j] === 0 && noyau[j] === -1 && proprio[j] === id) { noyau[j] = k; pile[sp++] = j; } }
+    }
+    nMasse[k] = mk;
+  }
+  // indices des parts : noyau k → part r (−1 : trop léger), dans l'ordre des noyaux ; composante du corps de chaque part
+  for (let k = 0; k < nNoy; k++) { if (nMasse[k] >= seuilNoyau) { if (nSig < MN) nMasse[k] = -1 - nSig++; else { debord++; nMasse[k] = 0; } } else nMasse[k] = 0; }
+  if (debord) { X.debordeNoyaux += debord; X.debordeType[T_ISTHME] = 1; }
+  if (nSig < 2) return;
+  // au moins deux parts dans une même composante ?
+  for (let r = 0; r < nSig; r++) { noyauComp[r] = -1; noyauMasse[r] = 0; regionMasse[r] = 0; }
+  for (let a = 0; a < n; a++) { const i = cellules[a], k = noyau[i]; if (k >= 0 && nMasse[k] < 0) { const r = -1 - nMasse[k]; if (noyauComp[r] < 0) noyauComp[r] = cLab[i]; } }
+  let deux = false;
+  for (let r = 1; r < nSig && !deux; r++) for (let q = 0; q < r; q++) if (noyauComp[q] === noyauComp[r]) { deux = true; break; }
+  if (!deux) return;
+  // 3. parts : parcours en largeur depuis toutes les cellules des noyaux retenus (dans l'ordre des indices)
+  let qt = 0, qh = 0;
+  for (let a = 0; a < n; a++) {
+    const i = cellules[a], k = noyau[i]; region[i] = -1;
+    if (k >= 0 && nMasse[k] < 0) { region[i] = -1 - nMasse[k]; pile[qt++] = i; }
+  }
+  while (qh < qt) {
+    const i = pile[qh++], r = region[i];
+    for (let d = 0; d < 8; d++) { if (!(D[4 * i + aDecal[d]] > 0)) continue; const j = i + vDecal[d]; if (region[j] === -1 && proprio[j] === id) { region[j] = r; pile[qt++] = j; } }
+  }
+  // cellules d'une composante sans noyau retenu : jamais atteintes (region reste −1)
+  for (let a = 0; a < n; a++) { const i = cellules[a], r = region[i]; if (r >= 0) regionMasse[r] += m[i]; }
+  // 4. frontières entre parts (paires r < r2), dans l'ordre des cellules
+  let np = 0; const PMAX = pairesNoyaux.length >> 1;
+  for (let a = 0; a < n; a++) {
+    const i = cellules[a], r = region[i]; if (r < 0) continue;
+    for (let d = 0; d < 8; d++) {
+      if (!(D[4 * i + aDecal[d]] > 0)) continue; const r2 = region[i + vDecal[d]]; if (r2 <= r) continue;
+      let p = 0; for (; p < np; p++) if (pairesNoyaux[2 * p] === r && pairesNoyaux[2 * p + 1] === r2) break;
+      if (p === np) { if (np < PMAX) { pairesNoyaux[2 * np] = r; pairesNoyaux[2 * np + 1] = r2; np++; } else { X.debordeNoyaux++; X.debordeType[T_ISTHME] = 1; } }
+    }
+  }
+  // 5. chaque frontière qui coupe le graphe des parts de sa composante : la plus petite des deux moitiés
+  for (let p = 0; p < np; p++) {
+    const A0 = pairesNoyaux[2 * p], B0 = pairesNoyaux[2 * p + 1], comp = noyauComp[A0];
+    for (let r = 0; r < nSig; r++) regVu[r] = 0;
+    let sp = 0, cote = 0, total = 0, coupe = true; regPile[sp++] = A0; regVu[A0] = 1;
+    while (sp) {
+      const r = regPile[--sp]; cote += regionMasse[r];
+      for (let q = 0; q < np; q++) {
+        if (q === p) continue; const u = pairesNoyaux[2 * q], v = pairesNoyaux[2 * q + 1], w = u === r ? v : v === r ? u : -1;
+        if (w < 0 || regVu[w]) continue; if (w === B0) { coupe = false; sp = 0; break; } regVu[w] = 1; regPile[sp++] = w;
+      }
+    }
+    if (!coupe) continue;
+    for (let r = 0; r < nSig; r++) if (noyauComp[r] === comp) total += regionMasse[r];
+    const petit = cote < total - cote ? cote : total - cote, part = petit / masse;
+    if (part < P.isthmePartBas) continue;
+    // empreinte : cellules érodées de A0 qui touchent B0, et de B0 qui touchent A0
+    const deb = X.cPos; let nb = 0, sx = 0, sy = 0;
+    for (let a = 0; a < n; a++) {
+      const i = cellules[a], r = region[i]; if ((r !== A0 && r !== B0) || erod[i] === 0) continue; const autre = r === A0 ? B0 : A0;
+      for (let d = 0; d < 8; d++) { if (!(D[4 * i + aDecal[d]] > 0)) continue; if (region[i + vDecal[d]] === autre) { pousser(X, i); nb++; sx += i % L; sy += (i / L) | 0; break; } }
+    }
+    if (nb === 0) { abandonner(X, deb); continue; }
+    const c = deposer(X, T_ISTHME, part >= P.isthmePart, deb, -1, 0); if (c < 0) continue;
+    const B = c * NA, A = X.cA; A[B + I_PART] = part; A[B + I_MASSE] = petit; A[B + I_LARG] = nb / 2; A[B + I_X] = sx / nb; A[B + I_Y] = sy / nb;
+  }
+}

@@ -1,0 +1,271 @@
+// Essais de la reconnaissance des structures (cahier des charges des structures, § 5.1) : cas dessinés du prototype
+// (chaque détecteur, positif et négatif ; fermeture ; hystérésis ; reprise d'identité), les deux détecteurs nouveaux,
+// le suivi et ses événements, le tableau de bord, les plafonds (chacun débordé exprès), les points du contradicteur.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  mondeDessin, vivant, poserArete, veine, grain, mur, tissu, tuer, coeur, passer, lire, parType,
+} from './aides-structures.mjs';
+
+const proche = (v, attendu, tol, texte) => assert.ok(v !== null && Math.abs(v - attendu) <= tol, `${texte} (obtenu ${v}, attendu ${attendu} ± ${tol})`);
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+// ---------------------------------------------------------------------------------------------- cas dessinés
+
+test('structures : veine droite entre deux gisements', () => {
+  const d = mondeDessin(); grain(d, 15, 30); grain(d, 55, 30); coeur(d, 15, 30); veine(d, [[15, 30], [55, 30]], 40, 2);
+  const r = passer(d), X = d.X, S = r.tableau;
+  assert.equal(X.nN, 2, 'deux nœuds'); assert.equal(X.nS, 1, 'un segment');
+  proche(X.sLen[0], 40, 0.01, 'longueur du segment = distance entre les centres');
+  proche(X.sD[0], 40, 0.01, 'conductance moyenne du segment'); proche(X.sQ[0], 2, 0.01, 'débit moyen du segment');
+  assert.ok(S.cycles === 0 && S.composantes === 1 && S.gisementsRelies === 2, 'un arbre, deux gisements reliés');
+  proche(S.longueur, 1, 0.01, 'longueur relative = 1'); proche(S.detour, 1, 0.01, 'détour = 1'); proche(S.fragilite, 1, 1e-9, 'fragilité = 1');
+  proche(S.cout, Math.sqrt(40) / Math.sqrt(8), 0.12, 'coût = √D / √seuilHaut');
+  const P = parType(r, 'pont'); assert.equal(P.length, 1, 'un pont'); assert.equal(P[0].a.isole, 1, 'sa coupe isole un gisement');
+  const T = parType(r, 'tronc'); assert.equal(T.length, 1, 'un tronc');
+  proche(T[0].a.longueur, 40, 0.01, 'longueur du tronc'); proche(T[0].a.part, 2 / S.fluxTotal, 0.01, 'part de débit du tronc');
+  proche(S.fluxTotal, 4, 1e-6, 'débit puisé = débit qui sort des deux gisements');
+  assert.equal(S.dependanceCoeur, null, 'dépendance au cœur indéfinie (aucune paire de gisements hors du cœur)');
+});
+
+test('structures : anneau autour d\'un obstacle', () => {
+  const d = mondeDessin(), c = [40, 30], R = 14, pts = []; mur(d, 40, 30, 6);
+  for (let k = 0; k <= 48; k++) { const a = 2 * Math.PI * k / 48; pts.push([Math.round(c[0] + R * Math.cos(a)), Math.round(c[1] + R * Math.sin(a))]); }
+  const G = [0, 16, 32].map(k => pts[k]); for (const g of G) grain(d, g[0], g[1]); veine(d, pts, 30, 1); coeur(d, G[0][0], G[0][1]);
+  const r = passer(d), X = d.X, S = r.tableau, B = parType(r, 'boucle'), L = d.monde.L;
+  assert.equal(S.cycles, 1, 'un cycle'); assert.equal(B.length, 1, 'une boucle');
+  const b = B[0]; assert.equal(b.classe, 'anneau'); assert.equal(b.a.enferme, 'obstacle');
+  // aire attendue : cellules du complément du squelette atteintes depuis le centre (remplissage indépendant)
+  const vu = new Uint8Array(d.monde.N), pile = [c[1] * L + c[0]]; vu[pile[0]] = 1; let aire = 0;
+  while (pile.length) { const i = pile.pop(); aire++; for (const o of [1, -1, L, -L]) { const j = i + o; if (!vu[j] && !X.m[j]) { vu[j] = 1; pile.push(j); } } }
+  assert.equal(b.a.aire, aire, 'aire enclose = remplissage indépendant');
+  proche(b.a.aire, Math.PI * R * R, 0.12 * Math.PI * R * R, 'aire ≈ πR² à 12 % près');
+  proche(b.a.perimetre, 2 * Math.PI * R, 0.15 * 2 * Math.PI * R, 'périmètre ≈ 2πR à 15 % près');
+  assert.equal(b.a.murs, 113, 'cellules de mur encloses = disque de rayon 6');
+  assert.ok(X.nN === 3 && X.nS === 3, `trois nœuds, trois segments (${X.nN}, ${X.nS})`);
+  proche(S.maillage, 1, 1e-9, 'maillage α = (3 − 3 + 1) / (2·3 − 5) = 1'); proche(S.fragilite, 0, 1e-9, 'fragilité = 0');
+  assert.equal(parType(r, 'pont').length + parType(r, 'articulation').length, 0, 'ni pont ni point d\'articulation');
+  const c3 = 2 * R * Math.sin(Math.PI / 3), arc = 2 * Math.PI * R / 3;
+  proche(S.longueur, 3 * arc / (2 * c3), 0.12, 'longueur relative = 3 arcs / 2 cordes'); proche(S.detour, 3 * arc / (4 * c3), 0.08, 'détour = 3 arcs / 4 cordes');
+  proche(S.dependanceCoeur, 0, 1e-9, 'dépendance au cœur = 0');
+});
+
+test('structures : réseau en étoile (gisement central, cinq feuilles)', () => {
+  const d = mondeDessin(), c = [40, 30]; grain(d, 40, 30, 2); coeur(d, 40, 30);
+  for (let k = 0; k < 5; k++) { const a = 2 * Math.PI * k / 5 + 0.3, g = [Math.round(40 + 22 * Math.cos(a)), Math.round(30 + 22 * Math.sin(a))]; grain(d, g[0], g[1]); veine(d, [c, g], 25, 1); }
+  const r = passer(d), X = d.X, S = r.tableau;
+  assert.ok(X.nN === 6 && X.nS === 5, `six nœuds, cinq segments (${X.nN}, ${X.nS})`);
+  const E = parType(r, 'etoile'); assert.ok(E.length === 1 && E[0].a.branches === 5, 'une étoile à cinq branches');
+  assert.equal(parType(r, 'pont').length, 5, 'cinq ponts');
+  const A = parType(r, 'articulation'); assert.ok(A.length === 1 && A[0].a.groupes === 5, 'un point d\'articulation qui sépare cinq groupes');
+  proche(S.longueur, 1, 0.02, 'longueur relative = 1'); proche(S.detour, 1, 0.02, 'détour = 1');
+  proche(S.fragilite, 1, 1e-9, 'fragilité = 1'); proche(S.maillage, 0, 1e-9, 'maillage = 0');
+  proche(S.dependanceCoeur, 1, 1e-9, 'dépendance au cœur = 1');
+  const D = parType(r, 'delta'); assert.ok(D.length === 1 && D[0].a.rayons === 5 && D[0].classe === 'delta', 'le gisement central porte un delta à 5 rayons');
+});
+
+test('structures : delta (6 rayons), éventail (5 rayons serrés), 4 rayons sans delta', () => {
+  const d = mondeDessin(); const g1 = grain(d, 22, 30, 2), g2 = grain(d, 58, 30, 3);
+  for (let k = 0; k < 6; k++) { const a = 2 * Math.PI * k / 6; veine(d, [[22, 30], [Math.round(22 + 10 * Math.cos(a)), Math.round(30 + 10 * Math.sin(a))]], 20, 0.5); }
+  for (let k = 0; k < 5; k++) { const a = -1.1 + 0.55 * k; veine(d, [[58, 30], [Math.round(58 + 13 * Math.cos(a)), Math.round(30 + 13 * Math.sin(a))]], 20, 0.5); }
+  const r = passer(d), D = parType(r, 'delta');
+  assert.equal(D.length, 2, 'deux deltas');
+  const d1 = D.find(x => x.a.gisement === g1), d2 = D.find(x => x.a.gisement === g2);
+  assert.ok(d1 && d1.a.rayons === 6 && d1.classe === 'delta', 'gauche : 6 rayons, delta');
+  assert.ok(d2 && d2.a.rayons === 5 && d2.classe === 'eventail', `droite : 5 rayons sur 126°, éventail (${d2 && d2.a.concentration})`);
+  const e = mondeDessin(); grain(e, 40, 30, 2);
+  for (let k = 0; k < 4; k++) { const a = Math.PI * k / 2; veine(e, [[40, 30], [Math.round(40 + 10 * Math.cos(a)), Math.round(30 + 10 * Math.sin(a))]], 20, 0.5); }
+  assert.equal(parType(passer(e), 'delta').length, 0, 'quatre rayons : pas de delta');
+});
+
+test('structures : deux mailles, un pont, deux points d\'articulation', () => {
+  const d = mondeDessin(), g = [[12, 20], [12, 40], [28, 30], [52, 30], [68, 20], [68, 40]]; for (const p of g) grain(d, p[0], p[1]); coeur(d, 28, 30);
+  veine(d, [g[0], g[1]]); veine(d, [g[1], g[2]]); veine(d, [g[2], g[0]]); veine(d, [g[2], g[3]]); veine(d, [g[3], g[4]]); veine(d, [g[4], g[5]]); veine(d, [g[5], g[3]]);
+  const r = passer(d), X = d.X, S = r.tableau;
+  assert.ok(S.cycles === 2 && X.nN === 6 && X.nS === 7, `six nœuds, sept segments, deux cycles (${X.nN}, ${X.nS}, ${S.cycles})`);
+  const P = parType(r, 'pont'); assert.ok(P.length === 1 && P[0].a.isole === 3, 'un seul pont, dont la coupe isole trois gisements');
+  proche(P[0].a.longueur, 24, 0.01, 'longueur du pont');
+  const A = parType(r, 'articulation'); assert.ok(A.length === 2 && A.every(a => a.a.groupes === 2), 'deux points d\'articulation (les bouts du pont)');
+  assert.equal(parType(r, 'boucle').length, 2, 'deux boucles'); proche(S.maillage, 2 / 7, 1e-9, 'maillage α = 2/7');
+  const Ls = [dist(g[0], g[1]), dist(g[1], g[2]), dist(g[2], g[0]), 24, dist(g[3], g[4]), dist(g[4], g[5]), dist(g[5], g[3])], tot = Ls.reduce((a, b) => a + b, 0);
+  proche(S.fragilite, 24 / tot, 0.01, 'fragilité = longueur du pont / longueur totale'); proche(S.fragiliteLiaisons, 1 / 7, 1e-9, 'fragilité en liaisons = 1/7');
+  proche(S.dependanceCoeur, 6 / 10, 1e-9, 'dépendance au cœur (gisement 3) = 6 paires sur 10');
+  assert.ok(parType(r, 'boucle').every(b => b.classe === 'anneau' && b.a.enferme === 'vide'), 'les deux mailles enferment du vide (anneaux)');
+});
+
+test('structures : plexus (carrefour de quatre veines épaisses, amas de jonctions)', () => {
+  const d = mondeDessin(); for (const p of [[20, 10], [20, 50], [5, 30], [35, 30]]) { grain(d, p[0], p[1]); veine(d, [[20, 30], p], 30, 1); }
+  const q = [[58, 28], [62, 28], [62, 32], [58, 32]], ext = [[48, 18], [72, 18], [72, 42], [48, 42]];
+  for (let k = 0; k < 4; k++) { veine(d, [q[k], q[(k + 1) % 4]], 12, 0.3); grain(d, ext[k][0], ext[k][1]); veine(d, [q[k], ext[k]], 12, 0.3); }
+  const r = passer(d), P = parType(r, 'plexus');
+  assert.ok(P.some(p => p.classe === 'carrefour' && p.a.branches === 4), 'carrefour de 4 veines épaisses');
+  assert.ok(P.some(p => p.classe === 'amas'), `amas de jonctions (${P.map(p => p.classe + ':' + p.a.jonctions).join(' ')})`);
+  assert.equal(P.length, 2, 'deux plexus en tout');
+});
+
+test('structures : fragment isolé (bouture)', () => {
+  const d = mondeDessin(); tissu(d, 10, 10, 40, 30); tissu(d, 55, 40, 60, 44); grain(d, 20, 20); grain(d, 58, 42, 1);
+  const r = passer(d), F = parType(r, 'fragment');
+  assert.ok(F.length === 1 && F[0].a.taille === 30 && F[0].classe === 'bouture', 'un fragment de 30 cellules, nourri par un gisement');
+  assert.equal(r.tableau.fragments, 1, 'tableau : un fragment');
+});
+
+test('structures : front de croissance (taille, cap, rythme)', () => {
+  const d = mondeDessin(); tissu(d, 10, 20, 30, 40); let x = 31;
+  const r = passer(d, 9, k => { if (k >= 1) { for (let y = 26; y <= 34; y++) vivant(d, x, y); x++; } }), F = parType(r, 'front');
+  assert.equal(F.length, 1, 'un front');
+  assert.equal(F[0].a.taille, 27, 'taille = 3 colonnes de 9 cellules'); assert.equal(F[0].a.cap, 'E', 'cap à l\'est'); proche(F[0].a.rythme, 9, 1e-9, 'rythme = 9 cellules par seconde');
+});
+
+test('structures : jonction de Steiner (120°) et jonction en T', () => {
+  const d = mondeDessin(), c = [25, 30];
+  for (let k = 0; k < 3; k++) { const a = 2 * Math.PI * k / 3 + 0.2, g = [Math.round(c[0] + 16 * Math.cos(a)), Math.round(c[1] + 16 * Math.sin(a))]; grain(d, g[0], g[1]); veine(d, [c, g], 20, 1); }
+  for (const g of [[45, 45], [75, 45], [60, 25]]) grain(d, g[0], g[1]); veine(d, [[45, 45], [75, 45]], 20, 1); veine(d, [[60, 45], [60, 25]], 20, 1);
+  const r = passer(d), S = parType(r, 'steiner');
+  assert.equal(S.length, 1, 'une seule jonction de Steiner (pas la jonction en T)');
+  assert.ok(Math.abs(S[0].a.x - 25) <= 1.5 && Math.abs(S[0].a.y - 30) <= 1.5, `à l'endroit attendu (${S[0].a.x}, ${S[0].a.y})`);
+  assert.ok(S[0].a.cosMin >= -0.766 && S[0].a.cosMax <= -0.174, 'cosinus des angles dans la fourchette d\'entrée');
+});
+
+test('structures : fermeture et pelage', () => {
+  // deux brins parallèles séparés par une rangée de tissu, joints aux deux bouts par les gisements
+  let d = mondeDessin(); grain(d, 15, 30); grain(d, 55, 30); tissu(d, 17, 29, 53, 31);
+  veine(d, [[15, 30], [17, 29], [53, 29], [55, 30]], 20, 1); veine(d, [[15, 30], [17, 31], [53, 31], [55, 30]], 20, 1);
+  let r = passer(d, 1); assert.ok(d.X.nS === 1 && r.tableau.cycles === 0, `brins séparés par du tissu : un seul segment (${d.X.nS}, ${r.tableau.cycles} cycles)`);
+  proche(d.X.sD[0], 40, 1.5, 'sa conductance est la somme des deux brins');
+  // mêmes brins séparés par une fente vide, fermée aux deux bouts
+  d = mondeDessin(); grain(d, 15, 30); grain(d, 55, 30);
+  veine(d, [[15, 30], [17, 29], [53, 29], [55, 30]], 20, 1); veine(d, [[15, 30], [17, 31], [53, 31], [55, 30]], 20, 1);
+  r = passer(d, 1); assert.ok(d.X.nS === 1 && r.tableau.cycles === 0, `brins séparés par une fente vide : un seul segment (${d.X.nS}, ${r.tableau.cycles} cycles)`);
+  // un bout de veine qui s'arrête à une case vide d'une autre veine : pas de liaison
+  const trois = options => { const e = mondeDessin({ options }); grain(e, 15, 20); grain(e, 65, 20); grain(e, 40, 45); veine(e, [[15, 20], [65, 20]], 20, 1); veine(e, [[40, 45], [40, 22]], 20, 1); return e; };
+  d = trois({}); r = passer(d, 1); assert.ok(r.tableau.composantes === 2 && r.tableau.gisementsRelies === 2, `pas de liaison inventée (${r.tableau.composantes} composantes)`);
+  r = passer(trois({ pelage: 0 }), 1); assert.equal(r.tableau.composantes, 1, 'sans pelage, la fermeture invente la liaison (le défaut corrigé)');
+  vivant(d, 40, 21); r = passer(d, 1); assert.ok(r.tableau.composantes === 1 && r.tableau.gisementsRelies === 3, 'le même écart rempli de tissu : liaison');
+});
+
+test('structures : fermeture qui ne traverse pas un mur', () => {
+  // deux veines parallèles à deux cellules d'écart, séparées par un mur : la fermeture 3 × 3 ne les soude pas
+  const d = mondeDessin(); for (let x = 16; x <= 54; x++) d.monde.mur[30 * d.monde.L + x] = 1;
+  grain(d, 15, 29, 1); grain(d, 55, 29, 1); grain(d, 15, 31, 1); grain(d, 55, 31, 1);
+  veine(d, [[15, 29], [55, 29]], 20, 1); veine(d, [[15, 31], [55, 31]], 20, 1);
+  passer(d, 1); const X = d.X;
+  for (let x = 16; x <= 54; x++) assert.equal(X.m[30 * d.monde.L + x], 0, 'aucune cellule de mur dans le masque');
+  assert.equal(X.nS, 2, 'deux segments distincts de part et d\'autre du mur');
+});
+
+test('structures : hystérésis du masque (veine qui oscille autour du seuil)', () => {
+  const sans = mondeDessin({ options: { seuilBas: 8 } }), avec = mondeDessin();
+  const pose = d => { grain(d, 15, 30); grain(d, 55, 30); return veine(d, [[15, 30], [55, 30]], 9, 1); };
+  const cs = pose(sans), ca = pose(avec); let nSans = 0, nAvec = 0, avS = -1, avA = -1;
+  for (let k = 0; k < 40; k++) {
+    const D = k % 2 ? 6.5 : 9.5;
+    for (let a = 0; a + 1 < cs.length; a++) poserArete(sans, cs[a], cs[a + 1], D, 1);
+    for (let a = 0; a + 1 < ca.length; a++) poserArete(avec, ca[a], ca[a + 1], D, 1);
+    passer(sans, 1); passer(avec, 1);
+    if (avS >= 0 && sans.X.nS !== avS) nSans++; if (avA >= 0 && avec.X.nS !== avA) nAvec++; avS = sans.X.nS; avA = avec.X.nS;
+  }
+  assert.equal(nSans, 39, 'sans hystérésis, la veine clignote à chaque passe'); assert.equal(nAvec, 0, 'avec hystérésis 8 / 4, elle reste');
+});
+
+test('structures : reprise d\'identité (un tronc disparaît puis revient décalé)', () => {
+  const essai = reprise => {
+    const d = mondeDessin({ options: { reprise, sursis: 3 } }); grain(d, 15, 30); grain(d, 55, 30); grain(d, 55, 46);
+    const avant = veine(d, [[15, 30], [55, 30]], 40, 2);
+    let r = passer(d, 12); const id0 = parType(r, 'tronc').map(s => s.id).join(',');
+    for (let a = 0; a + 1 < avant.length; a++) poserArete(d, avant[a], avant[a + 1], 0, 0);
+    r = passer(d, 8); const pendant = parType(r, 'tronc').length;
+    const apres = veine(d, [[15, 30], [29, 30], [55, 46]], 40, 2); r = passer(d, 12);
+    const L = d.monde.L, vieux = new Set(avant), commun = apres.filter(i => vieux.has(i) || vieux.has(i - L) || vieux.has(i + L)).length;
+    return { id0, pendant, id1: parType(r, 'tronc').map(s => s.id).join(','), part: commun / Math.min(avant.length, apres.length), ev: d.evenements.filter(e => e.structure === 'tronc') };
+  };
+  const a = essai(0.3), b = essai(0);
+  assert.ok(a.part > 0.3 && a.part < 0.5, `recouvrement entre 30 et 50 % (${a.part})`);
+  assert.ok(a.id0 === 'T1' && a.pendant === 0, `T1 annoncé, puis caché pendant son absence (${a.id0}, ${a.pendant})`);
+  assert.ok(a.id1 === 'T1' && a.ev.some(e => e.genre === 'retour' && e.id === 'T1') && !a.ev.some(e => e.genre === 'naissance'), `reprise 0,3 : T1 réapparaît (${a.id1})`);
+  assert.ok(b.id1 === 'T2' && b.ev.some(e => e.genre === 'naissance' && e.id === 'T2'), `reprise 0 : nouvelle identité T2 (${b.id1})`);
+});
+
+// ---------------------------------------------------------------------------------------------- détecteurs nouveaux
+
+test('structures : empreinte (veine qui a servi, maigre, ne porte plus) et ses cas négatifs', () => {
+  const essai = (n, D, emp) => {
+    const d = mondeDessin(); tissu(d, 10, 20, 50, 40); const L = d.monde.L;
+    for (let x = 15; x < 15 + n - 1; x++) { const e = poserArete(d, 30 * L + x, 30 * L + x + 1, D, 0); d.monde.empreinte[e] = emp; }
+    return parType(passer(d), 'empreinte');
+  };
+  const E = essai(12, 2, 0.8);
+  assert.equal(E.length, 1, 'une empreinte');
+  assert.equal(E[0].a.longueur, 12, 'chaîne de 12 cellules'); proche(E[0].a.empreinte, 0.8, 1e-12, 'empreinte moyenne'); assert.equal(E[0].nCellules, 12);
+  assert.equal(essai(12, 40, 0.8).length, 0, 'veine qui porte encore (conductance au-dessus du seuil) : pas une empreinte');
+  assert.equal(essai(12, 2, 0.3).length, 0, 'empreinte faible : rien');
+  assert.equal(essai(7, 2, 0.8).length, 0, 'chaîne de 7 cellules (entrée à 8) : rien');
+});
+
+test('structures : isthme (corps qui se scinde à l\'érosion) ; porte remplie par le corps, appendice léger : non', () => {
+  // deux carrés de 15 × 15 reliés par un couloir de 3 cellules de large
+  const d = mondeDessin(); tissu(d, 5, 10, 19, 24); tissu(d, 40, 10, 54, 24); tissu(d, 20, 16, 39, 18);
+  const r = passer(d), I = parType(r, 'isthme');
+  assert.equal(I.length, 1, 'un isthme');
+  assert.ok(I[0].a.part >= 0.4 && I[0].a.part <= 0.5, `deux moitiés presque égales (${I[0].a.part})`);
+  const L = d.monde.L; for (const i of I[0].cellules) { const x = i % L; assert.ok(x >= 18 && x <= 41, `empreinte dans la bande du couloir (x = ${x})`); }
+  // la même forme, mais le couloir passe une porte dans un mur qu'il remplit : les murs n'érodent pas
+  const p = mondeDessin(); for (let y = 5; y <= 30; y++) for (let x = 20; x <= 39; x++) if (y < 16 || y > 18) p.monde.mur[y * p.monde.L + x] = 1;
+  tissu(p, 5, 10, 19, 24); tissu(p, 40, 10, 54, 24); tissu(p, 20, 16, 39, 18);
+  assert.equal(parType(passer(p), 'isthme').length, 0, 'porte remplie par le corps : pas un isthme');
+  // appendice de 3 × 3 au bout d'un couloir : moins de 3 % de la biomasse
+  const a = mondeDessin(); tissu(a, 5, 5, 34, 34); tissu(a, 35, 19, 44, 21); tissu(a, 45, 17, 49, 23);
+  assert.equal(parType(passer(a), 'isthme').length, 0, 'appendice léger : pas un isthme');
+});
+
+// ---------------------------------------------------------------------------------------------- Tarjan, ossature, faces
+
+import { creerMonde } from '../src/logique/monde.js';
+import { installerRegles } from '../src/logique/regles.js';
+import { creerCorps } from '../src/logique/corps.js';
+import { tarjan, ossature } from '../src/logique/structures/analyse.js';
+import { groupesSepares } from '../src/logique/structures/coupes.js';
+import { creerAlea } from '../src/logique/alea.js';
+
+// ponts et points d'articulation par force brute, avec la définition retenue (docs/v2/structures.md) : un point
+// d'articulation est un nœud de l'ossature qui termine une liaison (bout2) et dont le retrait sépare les gisements de sa
+// composante (lui excepté) en au moins deux groupes
+function forceBrute(X) {
+  const nn = X.nN, ns = X.nS, comps = (sansSeg, sansNoeud) => {
+    const uf = Int32Array.from({ length: nn }, (_, i) => i), f = x => { while (uf[x] !== x) x = uf[x] = uf[uf[x]]; return x; };
+    for (let s = 0; s < ns; s++) { if (s === sansSeg || X.sA[s] === sansNoeud || X.sB[s] === sansNoeud) continue; uf[f(X.sA[s])] = f(X.sB[s]); }
+    return f;
+  };
+  let nc0 = 0; { const f = comps(-1, -1); for (let v = 0; v < nn; v++) if (f(v) === v) nc0++; }
+  const ponts = [], groupes = [];
+  for (let s = 0; s < ns; s++) { const f = comps(s, -1); let nc = 0; for (let v = 0; v < nn; v++) if (f(v) === v) nc++; ponts.push(nc > nc0 ? 1 : 0); }
+  for (let v = 0; v < nn; v++) {
+    if (!X.bout2[v]) { groupes.push(0); continue; }
+    const f = comps(-1, v), g = new Set(); for (let u = 0; u < nn; u++) if (u !== v && X.nSite[u] >= 0 && X.comp[u] === X.comp[v]) g.add(f(u));
+    groupes.push(g.size);
+  }
+  return { ponts, groupes };
+}
+function comparerTarjan(X, quoi) {
+  const b = forceBrute(X);
+  for (let s = 0; s < X.nS; s++) assert.equal(X.pont[s], b.ponts[s], `${quoi} : pont du segment ${s}`);
+  for (let v = 0; v < X.nN; v++) assert.equal(groupesSepares(X, v), b.groupes[v], `${quoi} : groupes séparés par le nœud ${v}`);
+}
+
+test('structures : Tarjan contre la force brute sur des graphes tirés au sort (boucles, arêtes multiples, gisements)', () => {
+  const monde = creerMonde({ largeur: 8, hauteur: 8 }); installerRegles(monde, { structures: { maxNoeuds: 64, maxSegments: 128 } });
+  const X = monde.travail.structures, alea = creerAlea(2024);
+  for (let essai = 0; essai < 300; essai++) {
+    const nn = 2 + alea.entier(30), ns = alea.entier(2 * nn);
+    X.nN = nn; X.nS = ns; X.noeudCoeur = alea.suivant() < 0.5 ? alea.entier(nn) : -1;
+    for (let v = 0; v < nn; v++) { X.nSite[v] = alea.suivant() < 0.3 ? v : -1; X.nVol[v] = 1; X.nDeg[v] = 0; }
+    for (let s = 0; s < ns; s++) {
+      const a = alea.entier(nn), b = alea.suivant() < 0.05 ? a : alea.entier(nn);
+      X.sA[s] = a; X.sB[s] = b; X.sLen[s] = 1 + alea.entier(9); X.sDs[s] = 10; X.sQ[s] = 1; X.sVol[s] = 1; X.nDeg[a]++; X.nDeg[b]++;
+    }
+    let acc = 0; for (let v = 0; v < nn; v++) { X.adjDeb[v] = acc; acc += X.nDeg[v]; X.nNb[v] = X.adjDeb[v]; } X.adjDeb[nn] = acc;
+    for (let s = 0; s < ns; s++) { const a = X.sA[s], b = X.sB[s]; X.adjSeg[X.nNb[a]] = s; X.adjAutre[X.nNb[a]++] = b; X.adjSeg[X.nNb[b]] = s; X.adjAutre[X.nNb[b]++] = a; }
+    tarjan(X); ossature(X);
+    comparerTarjan(X, `graphe ${essai}`);
+  }
+});
