@@ -234,7 +234,7 @@ test('ecoute : de la page aux gestes, avec la vraie machine', () => {
   // le clavier : une touche du jeu est retirée au navigateur, une touche tenue ne survit pas à la perte de focus
   assert.equal(s.fenetre.envoyer('keydown', { code: 'KeyD', repeat: false }).defaultPrevented, true);
   assert.equal(s.fenetre.envoyer('keydown', { code: 'F12', repeat: false }).defaultPrevented, false);
-  assert.deepEqual(gestes.deplacement(), { x: 1, y: 0 });
+  assert.deepEqual(gestes.deplacement(), { x: -1, y: 0 }, 'KeyD fait voir à droite : l\'image glisse vers la gauche');
   s.element.envoyer('pointerdown', doigt(7, 150, 240, 6000)); s.element.envoyer('pointermove', doigt(7, 300, 240, 6010, -1)); releve();
   s.fenetre.envoyer('blur', { timeStamp: 6020 });
   assert.deepEqual(releve(), [{ type: 'intention:annule' }]); assert.deepEqual(gestes.deplacement(), { x: 0, y: 0 }); assert.equal(gestes.etat(), 'repos');

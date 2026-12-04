@@ -850,30 +850,53 @@ test('gestes : molette — avec ctrl (pincement d\'un pavé tactile), le même f
 
 // ---------------------------------------------------------------- le clavier
 
-test('gestes : clavier — deplacement() rend la direction des touches tenues, normalisée en diagonale', () => {
+test('gestes : clavier — deplacement() rend le glissement de l\'image que demandent les touches tenues, normalisé en diagonale', () => {
+  // la convention de deplacer() et de vue:bouge : pour voir plus haut, l'image descend (y > 0) ; pour voir à droite, elle va à gauche
   const b = banc(), d = () => b.g.deplacement();
   assert.deepEqual(d(), { x: 0, y: 0 });
-  for (const [code, x, y] of [['ArrowRight', 1, 0], ['KeyD', 1, 0], ['ArrowLeft', -1, 0], ['KeyA', -1, 0], ['ArrowUp', 0, -1], ['KeyW', 0, -1], ['ArrowDown', 0, 1], ['KeyS', 0, 1]]) {
+  for (const [code, x, y] of [['ArrowRight', -1, 0], ['KeyD', -1, 0], ['ArrowLeft', 1, 0], ['KeyA', 1, 0], ['ArrowUp', 0, 1], ['KeyW', 0, 1], ['ArrowDown', 0, -1], ['KeyS', 0, -1]]) {
     assert.equal(b.touche('bas', code), true); assert.deepEqual(d(), { x, y }, code);
     b.touche('haut', code); assert.deepEqual(d(), { x: 0, y: 0 }, code);
   }
   b.touche('bas', 'KeyD'); b.touche('bas', 'KeyS');
-  assert.deepEqual(d(), { x: Math.SQRT1_2, y: Math.SQRT1_2 }, 'en diagonale, la longueur reste 1');
-  b.touche('haut', 'KeyD'); assert.deepEqual(d(), { x: 0, y: 1 });
+  assert.deepEqual(d(), { x: -Math.SQRT1_2, y: -Math.SQRT1_2 }, 'en diagonale, la longueur reste 1');
+  b.touche('haut', 'KeyD'); assert.deepEqual(d(), { x: 0, y: -1 });
   b.touche('bas', 'ArrowUp'); assert.deepEqual(d(), { x: 0, y: 0 }, 'deux sens opposés s\'annulent');
-  b.touche('bas', 'KeyA'); assert.deepEqual(d(), { x: -1, y: 0 });
-  b.touche('haut', 'KeyS'); assert.deepEqual(d(), { x: -Math.SQRT1_2, y: -Math.SQRT1_2 });
+  b.touche('bas', 'KeyA'); assert.deepEqual(d(), { x: 1, y: 0 });
+  b.touche('haut', 'KeyS'); assert.deepEqual(d(), { x: Math.SQRT1_2, y: Math.SQRT1_2 });
   // deux touches du même sens ne font pas aller deux fois plus vite, et il faut les relâcher toutes les deux
-  b.touche('haut', 'ArrowUp'); b.touche('bas', 'ArrowLeft'); assert.deepEqual(d(), { x: -1, y: 0 });
-  b.touche('haut', 'KeyA'); assert.deepEqual(d(), { x: -1, y: 0 });
+  b.touche('haut', 'ArrowUp'); b.touche('bas', 'ArrowLeft'); assert.deepEqual(d(), { x: 1, y: 0 });
+  b.touche('haut', 'KeyA'); assert.deepEqual(d(), { x: 1, y: 0 });
   b.touche('haut', 'ArrowLeft'); assert.deepEqual(d(), { x: 0, y: 0 });
   assert.deepEqual(b.releve(), [], 'les touches de déplacement n\'émettent rien : la boucle lit deplacement()');
+});
+
+test('gestes : une seule convention pour déplacer la vue — deplacement(), deplacer() et vue:bouge disent tous le glissement de l\'image', () => {
+  // un doigt tire l'image vers le bas pour voir plus haut : vue:bouge dy > 0
+  const b = banc();
+  b.doigt('bas', 1, 500, 100); b.doigt('bouge', 1, 500, 150); b.doigt('haut', 1, 500, 150);
+  assert.deepEqual(b.releve(), [{ type: 'vue:debut' }, { type: 'vue:bouge', dx: 0, dy: 50 }, { type: 'vue:fin' }]);
+  // la flèche du haut fait voir plus haut, elle aussi : deplacement().y > 0, que la boucle (ou un bouton « haut ») passe tel quel à deplacer()
+  b.touche('bas', 'ArrowUp');
+  const d = b.g.deplacement(); assert.deepEqual(d, { x: 0, y: 1 });
+  b.g.deplacer(d.x * 50, d.y * 50);
+  assert.deepEqual(b.releve(), [{ type: 'vue:bouge', dx: 0, dy: 50 }], 'le même geste que le doigt');
+  // chaque touche, appliquée par la boucle (deplacer(deplacement() × vitesse × durée), dix images de 16 ms à 600 px/s) à une
+  // caméra qui suit vue:bouge, fait voir du côté qu'elle montre : le point du monde au centre de l'écran s'y déplace de 96 px
+  for (const [code, sx, sy] of [['ArrowUp', 0, -1], ['KeyW', 0, -1], ['ArrowDown', 0, 1], ['KeyS', 0, 1], ['ArrowLeft', -1, 0], ['KeyA', -1, 0], ['ArrowRight', 1, 0], ['KeyD', 1, 0]]) {
+    const c = banc(), camera = cameraJouet(), avant = camera.monde(411.5, 353.5);
+    c.touche('bas', code);
+    for (let image = 0; image < 10; image++) { const v = c.g.deplacement(); c.g.deplacer(v.x * 600 * 0.016, v.y * 600 * 0.016); }
+    c.releve().forEach(camera.suivre);
+    const apres = camera.monde(411.5, 353.5);
+    assert.ok(Math.abs(apres[0] - avant[0] - 96 * sx) < 1e-9 && Math.abs(apres[1] - avant[1] - 96 * sy) < 1e-9, `${code} : ${avant} → ${apres}`);
+  }
 });
 
 test('gestes : clavier — les touches répétées ne comptent qu\'une fois', () => {
   const b = banc();
   b.touche('bas', 'KeyD'); b.touche('bas', 'KeyD', true); b.touche('bas', 'KeyD', true); b.touche('bas', 'KeyD');   // la dernière : répétée sans le dire
-  assert.deepEqual(b.g.deplacement(), { x: 1, y: 0 });
+  assert.deepEqual(b.g.deplacement(), { x: -1, y: 0 });
   b.touche('haut', 'KeyD'); assert.deepEqual(b.g.deplacement(), { x: 0, y: 0 }, 'un seul relâchement suffit');
   b.touche('haut', 'KeyD'); b.touche('haut', 'KeyW'); assert.deepEqual(b.g.deplacement(), { x: 0, y: 0 }, 'relâcher une touche non tenue ne fait rien');
   // une répétition dont l'appui a été manqué n'est pas un appui
@@ -922,7 +945,7 @@ test('gestes : clavier — la table des touches se remplace', () => {
   assert.deepEqual(b.releve(), []); assert.deepEqual(b.g.deplacement(), { x: 0, y: 0 });
   b.touche('bas', 'KeyP'); b.touche('bas', 'KeyM'); b.touche('bas', 'KeyJ'); b.touche('bas', 'KeyI');
   assert.deepEqual(b.releve().map(g => g.nom ?? g.type), ['pause', 'carte', 'vue:zoom']);
-  assert.deepEqual(b.g.deplacement(), { x: -1, y: 0 });
+  assert.deepEqual(b.g.deplacement(), { x: 1, y: 0 });
   b.doigt('bas', 1, 100, 100); b.doigt('bouge', 1, 200, 100); b.releve(); b.touche('bas', 'Backspace');
   assert.deepEqual(b.releve(), [{ type: 'intention:annule' }]);
   // la table par défaut est celle du cahier des charges, et ne se modifie pas
@@ -1030,7 +1053,7 @@ test('gestes : annuler() ferme le geste en cours et oublie les contacts', () => 
 test('gestes : annuler() relâche les touches tenues — deplacement() revient à zéro', () => {
   const b = banc();
   b.touche('bas', 'KeyW'); b.touche('bas', 'ArrowRight'); b.touche('bas', 'Space'); b.touche('bas', 'Equal'); b.releve();
-  assert.deepEqual(b.g.deplacement(), { x: Math.SQRT1_2, y: -Math.SQRT1_2 });
+  assert.deepEqual(b.g.deplacement(), { x: -Math.SQRT1_2, y: Math.SQRT1_2 });
   b.g.annuler(100);   // la fenêtre perd le focus, les touches restent enfoncées
   assert.deepEqual(b.g.deplacement(), { x: 0, y: 0 });
   assert.deepEqual(b.releve(), [{ type: 'action', nom: 'pause', phase: 'haut' }], 'une action tenue reçoit son haut');
@@ -1040,10 +1063,10 @@ test('gestes : annuler() relâche les touches tenues — deplacement() revient �
   b.touche('haut', 'KeyW'); b.touche('haut', 'Space'); b.touche('haut', 'ArrowRight'); b.touche('haut', 'Equal');
   assert.deepEqual(b.releve(), []);
   // un appui franc la reprend
-  b.touche('bas', 'KeyW'); assert.deepEqual(b.g.deplacement(), { x: 0, y: -1 });
+  b.touche('bas', 'KeyW'); assert.deepEqual(b.g.deplacement(), { x: 0, y: 1 });
   b.touche('bas', 'Space'); assert.deepEqual(types(b.releve()), ['action']);
   // Escape, elle, ne relâche pas les touches
-  b.touche('bas', 'Escape'); b.touche('haut', 'Escape'); assert.deepEqual(b.g.deplacement(), { x: 0, y: -1 });
+  b.touche('bas', 'Escape'); b.touche('haut', 'Escape'); assert.deepEqual(b.g.deplacement(), { x: 0, y: 1 });
 });
 
 test('gestes : actions directes — zoomer et deplacer émettent les gestes de vue que les boutons demandent', () => {

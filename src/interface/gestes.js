@@ -19,7 +19,9 @@
 // La molette, les touches de zoom et les actions directes émettent vue:zoom et vue:bouge sans ouvrir de geste.
 // vue:zoom { facteur, x, y } porte toujours un point de l'écran : celui du curseur, du milieu des doigts ou de l'action
 // directe, et, pour un zoom qui n'en a pas (touches, bouton, molette sans position), le centre que donne l'option centre().
-// vue:bouge { dx, dy } est le glissement de l'image à l'écran : le point saisi suit le doigt.
+// Une seule convention pour déplacer la vue : vue:bouge { dx, dy }, deplacer(dx, dy) et deplacement() disent tous le
+// glissement de l'image à l'écran (le point saisi suit le doigt) ; pour voir plus haut, au doigt comme à la flèche du
+// haut, l'image descend : dy > 0.
 //
 // Les entrées :
 //   pointeur({ phase: 'bas' | 'bouge' | 'haut' | 'annule', id, x, y, t, genre: 'doigt' | 'souris' | 'stylet', bouton })
@@ -39,7 +41,7 @@
 
 /**
  * La table par défaut des touches : `code` (la place de la touche, quelle que soit la disposition du clavier) → action.
- * La machine exécute elle-même 'deplacer:gauche|droite|haut|bas' (lues par deplacement()), 'zoom:plus|moins' (un cran de
+ * La machine exécute elle-même 'deplacer:gauche|droite|haut|bas' (voir ce côté ; lues par deplacement()), 'zoom:plus|moins' (un cran de
  * vue:zoom autour de centre()) et 'annuler' (ferme le geste en cours) ; elle émet toutes les autres : action { nom, phase }.
  */
 export const TOUCHES = Object.freeze({
@@ -114,7 +116,7 @@ export function creerGestes(options) {
     if (objet(point) && fini(point.x) && fini(point.y)) emettre({ type: 'vue:zoom', facteur: borne, x: point.x, y: point.y });
   }
 
-  // (dx, dy) : le glissement de l'image à l'écran, celui du doigt qui la tire.
+  // (dx, dy) : le glissement de l'image à l'écran, celui du doigt qui la tire (dy > 0 : l'image descend, on voit plus haut).
   function deplacer(dx, dy) {
     if (fini(dx) && fini(dy) && (dx !== 0 || dy !== 0)) emettre({ type: 'vue:bouge', dx, dy });
   }
@@ -280,14 +282,16 @@ export function creerGestes(options) {
     return true;
   }
 
-  // Le sens où la vue doit aller d'après les touches tenues : x vers la droite, y vers le bas, de longueur 0 ou 1.
+  // Le glissement de l'image que demandent les touches tenues, de longueur 0 ou 1, dans la convention de deplacer() et de
+  // vue:bouge : la flèche du haut fait voir plus haut, donc l'image descend (y = +1), comme sous un doigt qui la tire vers
+  // le bas. La boucle le passe tel quel : deplacer(x × vitesse × durée, y × vitesse × durée).
   function deplacement() {
     let gauche = 0, droite = 0, haut = 0, bas = 0;
     for (const nom of tenues.values()) {
       if (nom === 'deplacer:gauche') gauche = 1; else if (nom === 'deplacer:droite') droite = 1;
       else if (nom === 'deplacer:haut') haut = 1; else if (nom === 'deplacer:bas') bas = 1;
     }
-    const x = droite - gauche, y = bas - haut, norme = x && y ? Math.SQRT1_2 : 1;
+    const x = gauche - droite, y = haut - bas, norme = x && y ? Math.SQRT1_2 : 1;
     return { x: x * norme, y: y * norme };
   }
 
