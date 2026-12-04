@@ -4,7 +4,8 @@
 // des horodatages reçus (millisecondes), et les mêmes entrées donnent toujours les mêmes gestes.
 //
 // Les états (un seul geste de pointeur à la fois ; un debut reçoit toujours exactement une fin ou un annule) :
-//   repos      aucun contact suivi ; une souris ou un stylet sans bouton y survole (survol, survol:repos, survol:fin)
+//   repos      aucun contact suivi ; une souris ou un stylet sans bouton y survole (survol, survol:repos, survol:fin) ; le
+//              repos du survol, comme l'appui long, tolère un déplacement sous le jeu
 //   appui      un contact posé, pas encore décidé : relâché, c'est un toucher ; sorti du jeu, un glisser ; tenu jusqu'à
 //              dureeLecture (doigt et stylet, constaté par tic), une lecture
 //   intention  glisser parti du corps du joueur (intention:debut, intention:bouge, puis intention:fin ou intention:annule)
@@ -84,7 +85,7 @@ export function creerGestes(options) {
   let etat = 'repos';
   const contacts = new Map();   // les contacts suivis, deux au plus : id → { x, y, genre }, leur dernière position
   let appui = null;             // l'appui qui a ouvert le geste : { x, y, t, jeu, corps, long }
-  let survol = null;            // le pointeur qui survole : { id, x, y, t, repos }
+  let survol = null;            // le pointeur qui survole : { id, x, y, x0, y0, t, repos }
   const tenues = new Map();     // les touches tenues : code → déplacement tenu ou action émise (null : rien à relâcher)
   const file = [];              // les gestes émis, pas encore livrés
   let enLivraison = false;
@@ -204,12 +205,19 @@ export function creerGestes(options) {
   }
 
   // Un pointeur sans contact suivi : seuls la souris et le stylet survolent, sans bouton tenu, et seulement au repos.
+  // Comme l'appui long, le repos se mesure depuis le point où l'immobilité a commencé, au jeu près (celui de la souris, ou
+  // du doigt pour le stylet, qui tremble) : en deçà, le survol suit le curseur sans repousser le délai, et une fois le repos
+  // annoncé, plus rien n'est émis (un tremblement ne l'interrompt pas) ; au-delà, c'est un mouvement, le délai repart de là.
   function survoler({ phase, id, x, y, t, genre, bouton }) {
     if (phase === 'annule' || (phase === 'bouge' && bouton >= 0)) {   // il est parti, ou il tient un bouton
       if (survol && survol.id === id) finirSurvol();
-    } else if (phase === 'bouge' && etat === 'repos' && survolant(genre) && fini(x) && fini(y)
-      && !(survol && survol.id === id && survol.x === x && survol.y === y)) {
-      survol = { id, x, y, t, repos: false };
+    } else if (phase === 'bouge' && etat === 'repos' && survolant(genre) && fini(x) && fini(y)) {
+      const meme = survol && survol.id === id;
+      if (meme && survol.x === x && survol.y === y) return;   // aucun déplacement
+      if (meme && Math.hypot(x - survol.x0, y - survol.y0) < (genre === 'souris' ? jeuSouris : jeuDoigt)) {
+        if (survol.repos) return;   // le repos annoncé tient
+        survol.x = x; survol.y = y;
+      } else survol = { id, x, y, x0: x, y0: y, t, repos: false };   // (x0, y0, t) : où et quand l'immobilité a commencé
       emettre({ type: 'survol', x, y });
     }
   }

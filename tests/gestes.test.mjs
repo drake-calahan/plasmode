@@ -698,9 +698,9 @@ test('gestes : survol — la souris sans bouton survole, se repose après 350 ms
   b.souris('bouge', 120, 100, 9200);
   assert.deepEqual(b.releve(), [{ type: 'survol', x: 120, y: 100 }]);
   b.g.tic(9500); assert.deepEqual(b.releve(), [], '300 ms : pas encore');
-  b.souris('bouge', 121, 100, 9500); b.releve();   // le moindre mouvement repousse le repos
+  b.souris('bouge', 124, 100, 9500); b.releve();   // un mouvement d'au moins le jeu de la souris (4 px) repousse le repos
   b.g.tic(9849); assert.deepEqual(b.releve(), []);
-  b.g.tic(9850); assert.deepEqual(b.releve(), [{ type: 'survol:repos', x: 121, y: 100 }]);
+  b.g.tic(9850); assert.deepEqual(b.releve(), [{ type: 'survol:repos', x: 124, y: 100 }]);
   b.souris('annule', 0, 0, 9900);                  // le curseur quitte l'élément
   assert.deepEqual(b.releve(), [{ type: 'survol:fin' }]);
   b.souris('annule', 0, 0, 9910); b.g.tic(20000);
@@ -710,6 +710,49 @@ test('gestes : survol — la souris sans bouton survole, se repose après 350 ms
   const c = banc({ dureeRepos: 50 });
   c.souris('bouge', 10, 10, 0); c.g.tic(49); assert.deepEqual(types(c.releve()), ['survol']);
   c.g.tic(50); assert.deepEqual(types(c.releve()), ['survol:repos']);
+});
+
+test('gestes : survol — le repos tolère le jeu (4 px à la souris, 10 px au stylet), mesuré depuis le point où l\'immobilité a commencé', () => {
+  // un stylet tenu au-dessus de l'écran tremble d'un tiers de pixel à chaque image : il se repose quand même, une fois
+  const a = banc();
+  for (let t = 0; t <= 3000; t += 16) { a.stylet('bouge', 4, 200 + ((t / 16) % 2) * 0.3, 200, t, -1); a.g.tic(t); }
+  const vus = a.releve();
+  assert.deepEqual(vus.filter(g => g.type === 'survol:repos'), [{ type: 'survol:repos', x: 200, y: 200 }]);
+  assert.equal(vus.at(-1).type, 'survol:repos', 'une fois le repos annoncé, le tremblement n\'émet plus rien');
+  // pas à pas : sous le jeu du stylet, le survol suit le stylet, mais le délai court depuis le premier point
+  const b = banc();
+  b.stylet('bouge', 4, 200, 200, 0, -1);
+  for (const [t, x, y] of [[100, 200.3, 200], [200, 206, 203], [300, 193, 204]]) { b.stylet('bouge', 4, x, y, t, -1); b.g.tic(t); }
+  assert.deepEqual(b.releve(), [{ type: 'survol', x: 200, y: 200 }, { type: 'survol', x: 200.3, y: 200 }, { type: 'survol', x: 206, y: 203 }, { type: 'survol', x: 193, y: 204 }]);
+  b.g.tic(349); assert.deepEqual(b.releve(), []);
+  b.g.tic(350); assert.deepEqual(b.releve(), [{ type: 'survol:repos', x: 193, y: 204 }], 'là où est le stylet');
+  // le repos annoncé tient : un tremblement dans le jeu n'émet plus rien
+  b.stylet('bouge', 4, 209, 200, 400, -1); b.stylet('bouge', 4, 200, 209.9, 500, -1); b.g.tic(2000);
+  assert.deepEqual(b.releve(), []);
+  // à 10 px du point de départ, c'est un mouvement : le survol reprend, et le délai repart de ce point
+  b.stylet('bouge', 4, 210, 200, 2100, -1);
+  assert.deepEqual(b.releve(), [{ type: 'survol', x: 210, y: 200 }]);
+  b.stylet('bouge', 4, 215, 205, 2200, -1); b.g.tic(2449);   // à 7 px de (210, 200) : toujours immobile
+  assert.deepEqual(b.releve(), [{ type: 'survol', x: 215, y: 205 }]);
+  b.g.tic(2450); assert.deepEqual(b.releve(), [{ type: 'survol:repos', x: 215, y: 205 }]);
+  // la souris a le sien : 4 px
+  const c = banc();
+  c.souris('bouge', 100, 100, 0); c.souris('bouge', 103, 100, 100); c.souris('bouge', 100, 103.9, 200); c.releve();
+  c.g.tic(350); assert.deepEqual(c.releve(), [{ type: 'survol:repos', x: 100, y: 103.9 }]);
+  c.souris('bouge', 104, 100, 400); assert.deepEqual(c.releve(), [{ type: 'survol', x: 104, y: 100 }], 'à 4 px : un mouvement');
+  c.g.tic(749); assert.deepEqual(c.releve(), []); c.g.tic(750); assert.deepEqual(types(c.releve()), ['survol:repos']);
+  // une dérive lente sort du jeu toutes les 400 ms : le délai repart chaque fois, le repos ne vient pas
+  const d = banc();
+  for (let k = 0; k <= 30; k++) { d.souris('bouge', 100 + k, 100, 100 * k); d.g.tic(100 * k); }
+  assert.ok(!d.releve().some(g => g.type === 'survol:repos'), 'un pixel toutes les 100 ms n\'est pas l\'immobilité');
+  // les deux jeux se règlent
+  const e = banc({ jeuSouris: 1, jeuDoigt: 30 });
+  e.souris('bouge', 100, 100, 0); e.souris('bouge', 101, 100, 300); e.g.tic(350);
+  assert.deepEqual(types(e.releve()), ['survol', 'survol']);
+  e.g.tic(650); assert.deepEqual(types(e.releve()), ['survol:repos']);
+  e.souris('annule', 0, 0, 700); e.releve();
+  e.stylet('bouge', 4, 100, 100, 1000, -1); e.stylet('bouge', 4, 129, 100, 1300, -1); e.g.tic(1350);
+  assert.deepEqual(types(e.releve()), ['survol', 'survol', 'survol:repos']);
 });
 
 test('gestes : survol — il cesse à l\'appui et ne reprend qu\'au premier mouvement sans bouton', () => {
