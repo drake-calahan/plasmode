@@ -44,6 +44,8 @@ export function installerTransport(monde) {
  * Gradient conjugué préconditionné (Jacobi) pour (diag(dg) + L)·x = b, où L est le laplacien des arêtes (ea, eb, eg) :
  * (L·x)_a = Σ_arêtes a–b eg·(x_a − x_b). `sg[a]` : somme des conductances des arêtes de a. Départ : x tel quel.
  * Arrêt quand le résidu préconditionné rᵀM⁻¹r passe sous tol²·bᵀM⁻¹b. Rend le nombre d'itérations.
+ * Trois passes par itération : (cellules) nouvelle direction p et partie diagonale de q = A·p ; (arêtes) partie
+ * laplacienne de q, avec pᵀA·p = Σ dg·p² + Σ_arêtes eg·(p_u − p_v)² ; (cellules) x, résidu, résidu préconditionné.
  */
 export function gradientConjugue(s, n, ne, tol, maxIt) {
   const { x, b, dg, sg, di, r, z, p, q, ea, eb, eg } = s;
@@ -55,17 +57,15 @@ export function gradientConjugue(s, n, ne, tol, maxIt) {
     const ra = b[a] - q[a]; r[a] = ra; const za = ra * ia; z[a] = za; p[a] = za; rz += ra * za; bb += b[a] * b[a] * ia;
   }
   const arret = tol * tol * (bb + 1e-30);
-  let it = 0;
+  let it = 0, be = 0;
   while (it < maxIt && rz > arret) {
-    // q = A·p, et pᵀA·p = Σ dg·p² + Σ_arêtes eg·(p_u − p_v)²
     let pq = 0;
-    for (let a = 0; a < n; a++) { const pa = p[a], v = dg[a] * pa; q[a] = v; pq += v * pa; }
+    for (let a = 0; a < n; a++) { const pa = z[a] + be * p[a]; p[a] = pa; const v = dg[a] * pa; q[a] = v; pq += v * pa; }
     for (let e = 0; e < ne; e++) { const u = ea[e], v = eb[e], dp = p[u] - p[v], f = eg[e] * dp; q[u] += f; q[v] -= f; pq += f * dp; }
     const al = rz / pq;
     let rz2 = 0;
     for (let a = 0; a < n; a++) { x[a] += al * p[a]; const ra = r[a] - al * q[a]; r[a] = ra; const za = ra * di[a]; z[a] = za; rz2 += ra * za; }
-    const be = rz2 / rz; rz = rz2;
-    for (let a = 0; a < n; a++) p[a] = z[a] + be * p[a];
+    be = rz2 / rz; rz = rz2;
     it++;
   }
   return it;
