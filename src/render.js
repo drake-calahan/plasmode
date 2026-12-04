@@ -413,6 +413,16 @@ uniform vec4 uVoir;       // éclat du trait de secours, de la matière, du tiss
 out vec4 o;
 ${COMMON}
 float height(vec2 uv){ vec2 d = 1.0 - exp(-texture(uTrail, uv).rg*0.9); return d.r + d.g; }
+// lecture lisse d'une texture à la résolution de la maille (B-spline cubique en quatre lectures bilinéaires) :
+// le bord du tissu suit des courbes, pas l'escalier des cellules
+vec4 lisse(sampler2D tx, vec2 uv, vec2 n){
+  vec2 st = uv*n - 0.5, i = floor(st), f = st - i;
+  vec2 w0 = (1.0 - f)*(1.0 - f)*(1.0 - f)/6.0, w1 = (4.0 - 6.0*f*f + 3.0*f*f*f)/6.0;
+  vec2 w2 = (1.0 + 3.0*f + 3.0*f*f - 3.0*f*f*f)/6.0, w3 = f*f*f/6.0;
+  vec2 g0 = w0 + w1, g1 = w2 + w3;
+  vec2 h0 = (i - 0.5 + w1/g0)/n, h1 = (i + 1.5 + w3/g1)/n;
+  return g0.y*(g0.x*texture(tx, h0) + g1.x*texture(tx, vec2(h1.x, h0.y))) + g1.y*(g0.x*texture(tx, vec2(h0.x, h1.y)) + g1.x*texture(tx, h1));
+}
 float gLigne, gChaud;
 // une arête du carré dual, en trait net ; code : force (partie entière) et débit signé (partie décimale)
 void trait(vec2 f, vec2 a, vec2 b, float code){
@@ -463,7 +473,7 @@ void main(){
 
   // --- le corps logique, sous la matière : grains, tissu, veines en trait net ---
   vec2 cuv = clamp(uv, 0.0, 1.0);
-  vec4 cp = texture(uCorps, cuv);
+  vec4 cp = lisse(uCorps, cuv, uMaille);
   vec4 fl = texture(uFlux, cuv);
   if(cp.a > 0.004){
     // grain nourricier : des cristaux vert pâle, qui s'éteignent à mesure qu'on les mange
