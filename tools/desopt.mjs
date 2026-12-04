@@ -1,16 +1,18 @@
 // PLASMODE v2 — désoptimisations du tic (consigne 10 c) : aucune fonction du tic ne doit être désoptimisée après le
 // 1 000e tic (une version optimisée qui rencontre un cas jamais vu repasse par l'interpréteur : tic lent, allocations).
 //
-//   node tools/desopt.mjs [--scene partie|explo|gelose|reseau] [--graine 1] [--rayon 35] [--tics 6000] [--apres 1000]
+//   node tools/desopt.mjs [--scene partie|explo|gelose|reseau|deux-organismes|deux-nutriments] [--graine 1] [--rayon 35]
+//                         [--tics 6000] [--apres 1000]
 //
 // partie : partie de référence avec son joueur scripté ; explo : la même sans joueur (le corps ne fait qu'explorer) ;
-// gelose, reseau : scènes de tools/perf.mjs (disque de rayon R). L'outil se relance avec `node --trace-deopt`, marque
+// gelose, reseau : scènes de tools/perf.mjs (disque de rayon R) ; deux-organismes, deux-nutriments : les scènes de
+// scenes.js, avec leurs joueurs scriptés à intentions (commandes appeler et rappeler). L'outil se relance avec `node --trace-deopt`, marque
 // les tics sur sa sortie et rend chaque désoptimisation survenue après le tic `apres` : tic, fonction, raison.
 
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { avancer } from '../src/logique/monde.js';
-import { sceneReference, creerJoueurPrototype } from '../src/logique/scenes.js';
+import { sceneReference, creerJoueurPrototype, sceneDeuxOrganismes, sceneDeuxNutriments } from '../src/logique/scenes.js';
 import { sceneGelose } from './perf.mjs';
 
 const CHEMIN = fileURLToPath(import.meta.url);
@@ -37,6 +39,10 @@ function enfant(scene, graine, rayon, tics) {
     const s = sceneReference({ graine });
     monde = s.monde;
     if (scene === 'partie') j = creerJoueurPrototype(s.monde, s.org);
+  } else if (scene === 'deux-organismes' || scene === 'deux-nutriments') {
+    const s = (scene === 'deux-organismes' ? sceneDeuxOrganismes : sceneDeuxNutriments)({ graine });
+    monde = s.monde;
+    j = { tic() { for (const joueur of s.joueurs) joueur.tic(); } };
   } else ({ monde } = sceneGelose(rayon, scene));
   // le numéro de tic précède les tics qu'il couvre : une désoptimisation lue après « @@ tic 1000 » survient au tic 1001 ou après
   for (let t = 0; t < tics; t++) { if (t % 100 === 0) process.stdout.write(`@@ tic ${t}\n`); j.tic(); avancer(monde); }
@@ -53,7 +59,7 @@ if (process.argv[1] === CHEMIN) {
       o[cle] = cle === 'scene' ? args[++a] : Number(args[++a]);
     }
     const liste = desoptimisations(o);
-    console.log(`${o.scene}${o.scene === 'partie' || o.scene === 'explo' ? ' graine ' + o.graine : ' rayon ' + o.rayon}, ${o.tics} tics : ` +
+    console.log(`${o.scene}${['gelose', 'reseau'].includes(o.scene) ? ' rayon ' + o.rayon : ' graine ' + o.graine}, ${o.tics} tics : ` +
       `${liste.length} désoptimisation(s) après le tic ${o.apres}`);
     for (const d of liste) console.log(`  vers le tic ${d.tic} : ${d.fonction} (${d.raison})`);
   }

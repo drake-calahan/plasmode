@@ -199,21 +199,29 @@ export function publier(monde, type, donnees) { monde.evenements.push({ tic: mon
  */
 export function publierSi(monde, oui, e) { const ev = monde.evenements, n = ev.length; ev[n] = e; ev.length = n + oui; }
 
-/** Avance la partie d'un tic : commandes en attente, puis chaque étape installée, dans l'ordre d'installation. */
+/**
+ * Avance la partie d'un tic : commandes en attente, puis chaque étape installée, dans l'ordre d'installation.
+ * Les commandes sont appliquées par une fonction à part : leurs objets n'ont pas tous la même forme (une par type de
+ * commande), et la première commande d'une forme nouvelle désoptimiserait la fonction qui les lit (consigne 10 c) ;
+ * avancer() ne lit ainsi que la longueur de la file.
+ */
 export function avancer(monde) {
-  const attente = monde.attente;
-  if (attente.length) {
-    for (let a = 0; a < attente.length; a++) {
-      const c = attente[a], f = monde.executeurs[c.type];
-      if (!f) throw new Error(`monde : aucune règle ne sait appliquer la commande « ${c.type} »`);
-      monde.journal.push({ ...c, tic: monde.tic });
-      f(monde, c);
-    }
-    attente.length = 0;
-  }
+  if (monde.attente.length) appliquerCommandes(monde);
   const etapes = monde.etapes, tic = monde.tic;
   for (let a = 0; a < etapes.length; a++) { const e = etapes[a]; if (e.periode === 1 || tic % e.periode === e.phase) e.fonction(monde); }
   monde.tic = tic + 1;
+}
+
+/** Applique les commandes en attente, dans l'ordre de soumission, et les garde au journal (avec leur tic). */
+function appliquerCommandes(monde) {
+  const attente = monde.attente;
+  for (let a = 0; a < attente.length; a++) {
+    const c = attente[a], f = monde.executeurs[c.type];
+    if (!f) throw new Error(`monde : aucune règle ne sait appliquer la commande « ${c.type} »`);
+    monde.journal.push({ ...c, tic: monde.tic });
+    f(monde, c);
+  }
+  attente.length = 0;
 }
 
 // ---------------------------------------------------------------- matière

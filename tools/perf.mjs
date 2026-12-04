@@ -17,9 +17,14 @@
 // (tissu 0,5, phi 0,8, réserve 0,8) dans une boîte carrée, cœur au centre, graine 7 ; « gelose » : tout le disque sur de
 // la nourriture inépuisable (nombre de cellules stable) ; « reseau » : 12 grains inépuisables sur un anneau de rayon
 // 0,7·R — 100 tics de chauffe, 300 tics mesurés. Les mesures sont ENTRELACÉES (prototype, portage, prototype, …) et
-// chacune garde le meilleur de `essais` tours. --etapes : la part de chaque étape du tic du portage sur ces scènes.
+// chacune garde le meilleur de `essais` tours ; le rapport portage / prototype de chaque tour est aussi donné en médiane
+// et en pire cas (consigne 11 : au moins 5 tours). --etapes : la part de chaque étape du tic du portage sur ces scènes.
+// La machine est partagée (consigne 11) : chaque mesure est précédée de la charge (moyenne sur une minute et processus
+// les plus actifs), à noter avec le chiffre.
 
 import path from 'node:path';
+import os from 'node:os';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { creerMonde, avancer } from '../src/logique/monde.js';
@@ -27,6 +32,16 @@ import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps } from '../src/logique/corps.js';
 import { poserGisement } from '../src/logique/sol.js';
 import { semer, boiteRonde, sceneReference, creerJoueurPrototype } from '../src/logique/scenes.js';
+
+/** La charge de la machine : moyenne sur une minute et les trois processus les plus actifs (priorité, % d'un cœur). */
+export function charge() {
+  let top = '';
+  try {
+    top = execFileSync('ps', ['-eo', 'ni,pcpu,comm', '--sort=-pcpu'], { encoding: 'utf8' }).split('\n').slice(1, 4)
+      .map(l => l.trim().split(/\s+/)).map(([ni, pcpu, ...nom]) => `${nom.join(' ')} ${pcpu} % (ni ${ni})`).join(', ');
+  } catch { top = 'ps indisponible'; }
+  return `charge ${os.loadavg()[0].toFixed(2)} sur ${os.availableParallelism()} cœurs ; ${top}`;
+}
 
 /** Un corps en disque d'environ `cellules` cellules dans une boîte ronde un peu plus grande. */
 export function sceneDisque(cellules, K, surcharges = {}) {
@@ -131,6 +146,7 @@ if (o.partie) {
   const partie = !o.sceneDonnee, cas = partie ? o.graines.map(g => ({ graine: g, nom: `graine ${g}` })) : o.rayons.map(R => ({ graine: 7, rayon: R, nom: `R=${R}` }));
   console.log(`${partie ? 'partie de référence' : 'scène ' + o.scene}, 6 000 tics, meilleur de ${o.essais} essais (plus petit p99)${params}`);
   for (const c of cas) {
+    console.log(`  ${charge()}`);
     let best = null;
     for (let e = 0; e < o.essais; e++) { const r = pireTic(c.graine, o.surcharges, partie ? 'partie' : o.scene, c.rayon); if (!best || r.tous.p99 < best.tous.p99) best = r; }
     const { tous, apres } = best;
@@ -140,23 +156,27 @@ if (o.partie) {
 } else if (o.contre) {
   // mesures entrelacées contre le prototype, sur ses propres scènes
   const { scene } = await import(pathToFileURL(path.join(path.resolve(o.contre), 'exp-perf.mjs')).href);
-  const chauffe = o.chauffe ?? 100, tics = o.tics ?? 300, meilleur = {};
+  const chauffe = o.chauffe ?? 100, tics = o.tics ?? 300, meilleur = {}, rapports = {};
   console.log(`scène ${o.scene}, chauffe ${chauffe} tics, mesure ${tics} tics, ${o.essais} tours entrelacés (meilleur tour gardé)${params}${Object.keys(o.proto).length ? ', prototype ' + JSON.stringify(o.proto) : ''}, Node ${process.version}`);
   for (let tour = 0; tour < o.essais; tour++) for (const R of o.rayons) {
     const rP = mesurerPrototype(scene(R, o.scene, { ...o.proto }), chauffe, tics);
     const rQ = mesurerMonde(sceneGelose(R, o.scene, o.surcharges), chauffe, tics);
     for (const [cle, r] of [[`P${R}`, rP], [`Q${R}`, rQ]]) if (!meilleur[cle] || r.moyenne < meilleur[cle].moyenne) meilleur[cle] = r;
-    console.log(`  tour ${tour + 1}, R=${R} : prototype ${rP.moyenne.toFixed(3)} ms/tic, portage ${rQ.moyenne.toFixed(3)} ms/tic`);
+    (rapports[R] ??= []).push(rQ.moyenne / rP.moyenne);
+    console.log(`  tour ${tour + 1}, R=${R} : prototype ${rP.moyenne.toFixed(3)} ms/tic, portage ${rQ.moyenne.toFixed(3)} ms/tic, rapport ${(rQ.moyenne / rP.moyenne).toFixed(3)} (${charge()})`);
   }
   for (const R of o.rayons) {
     const p = meilleur[`P${R}`], q = meilleur[`Q${R}`];
     console.log(`R=${R}  prototype ${p.cellules.toFixed(0)} cellules ${p.moyenne.toFixed(3)} ms/tic (pire ${p.pire.toFixed(2)}) ${p.iterations.toFixed(1)} itérations` +
-      `  |  portage ${q.cellules.toFixed(0)} cellules ${q.moyenne.toFixed(3)} ms/tic (pire ${q.pire.toFixed(2)}) ${q.iterations.toFixed(1)} itérations  |  rapport ${(q.moyenne / p.moyenne).toFixed(3)}`);
+      `  |  portage ${q.cellules.toFixed(0)} cellules ${q.moyenne.toFixed(3)} ms/tic (pire ${q.pire.toFixed(2)}) ${q.iterations.toFixed(1)} itérations  |  rapport des meilleurs ${(q.moyenne / p.moyenne).toFixed(3)}`);
+    const l = rapports[R].slice().sort((a, b) => a - b), mediane = l.length % 2 ? l[l.length >> 1] : (l[l.length / 2 - 1] + l[l.length / 2]) / 2;
+    console.log(`       rapport tour par tour (${l.length} tours) : médiane ${mediane.toFixed(3)}, pire ${l[l.length - 1].toFixed(3)}, meilleur ${l[0].toFixed(3)}`);
   }
 } else if (o.etapes) {
   const chauffe = o.chauffe ?? 100, tics = o.tics ?? 300;
   for (const R of o.rayons) {
     let best = null;
+    console.log(charge());
     for (let e = 0; e < o.essais; e++) { const r = etapes(sceneGelose(R, o.scene, o.surcharges), chauffe, tics); if (!best || r.total < best.total) best = r; }
     console.log(`R=${R} ${o.scene} : ${best.cellules} cellules, ${best.total.toFixed(3)} ms/tic, ${best.iterations.toFixed(1)} itérations (meilleur de ${o.essais})${params}`);
     for (const [nom, t] of Object.entries(best.temps)) console.log(`  ${nom.padEnd(10)} ${t.toFixed(3)} ms  ${(100 * t / best.total).toFixed(1)} %`);
@@ -166,6 +186,7 @@ if (o.partie) {
   console.log(`chauffe ${chauffe} tics, mesure ${tics} tics, meilleur de ${o.essais} essais${params}`);
   for (const K of o.nutriments) for (const cellules of o.tailles) {
     let meilleur = null;
+    console.log(`  ${charge()}`);
     for (let e = 0; e < o.essais; e++) { const r = mesurerMonde(sceneDisque(cellules, K, o.surcharges), chauffe, tics); if (!meilleur || r.moyenne < meilleur.moyenne) meilleur = r; }
     const r = meilleur;
     console.log(`K=${K}  ~${String(cellules).padStart(5)} cellules (${r.n0} → ${r.n1})  ${r.moyenne.toFixed(3)} ms/tic  pire ${r.pire.toFixed(2)} ms  ` +

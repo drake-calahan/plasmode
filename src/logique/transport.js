@@ -262,11 +262,13 @@ function transporterOrganisme(monde, org) {
       const brule = d0t[a] * s * dt;                       // entretien : brûle
       const epais = dTt[a] * s * dt;                       // épaississement : vers le chantier
       let ch = chan[i] + epais, u = 0, pointe = 0;
-      if (aGkt[a] > 0) { pointe = aGkt[a] * (phr - prt[a]) * dt; if (pointe < -ch) pointe = -ch; ch += pointe; if (pointe > 0) u += pointe * iDt; }
+      // (les bornes sont calculées avant la condition : un bras qui calculerait, jamais pris, désoptimiserait la fonction
+      // le jour où il l'est)
+      if (aGkt[a] > 0) { pointe = aGkt[a] * (phr - prt[a]) * dt; const bas = -ch; if (pointe < bas) pointe = bas; ch += pointe; if (pointe > 0) u += pointe * iDt; }
       chan[i] = ch;
       let pv = prov[i];
       let ech = krt[a] * (phr - psit[a]) * dt;             // échange avec la réserve (négatif : la réserve rend)
-      if (ech < 0) { const lim = pv > 0 ? pv : 0; if (ech < -lim) ech = -lim; }
+      if (ech < 0) { const bas = -(pv > 0 ? pv : 0); if (ech < bas) ech = bas; }
       pv += ech;
       let Jd = Jt[a] * dt; if (Jd > 0) { if (Jd > pv) Jd = pv > 0 ? pv : 0; pv -= Jd; }
       const pompeMobile = gain * Jd, pompeBrule = Jd - pompeMobile;
@@ -291,8 +293,8 @@ function transporterOrganisme(monde, org) {
     // Si aucune cellule n'a de contenu, le total attendu est réparti selon les capacités ; s'il était négatif (une
     // sortie plus grande que tout le stock, jamais observée), le stock mobile est vidé et l'écart compté comme brûlé.
     if (!(provisoire > 0)) { provisoire = 0; for (let a = 0; a < n; a++) { S[a] = C[a]; provisoire += C[a]; } }
-    let facteur = 0;
-    if (attendu > 0) facteur = attendu / provisoire; else brEntretien += attendu;
+    const rapport = attendu / provisoire, positif = attendu > 0, facteur = positif ? rapport : 0;
+    brEntretien += positif ? 0 : attendu;
     for (let a = 0; a < n; a++) {
       const i = liste[a];
       let st = S[a] * facteur;

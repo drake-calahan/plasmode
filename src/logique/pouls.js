@@ -44,6 +44,9 @@ function battreOrganisme(monde, org) {
   // battement ne garde ainsi aucun accès sans retour de type, que désoptimiserait le battement suivant (consigne 10 c)
   const cv = coeur < 0 ? 0 : coeur, vivant = (coeur >= 0) & (proprio[cv] === id);
   let c = -1;
+  // (seul écart à cette règle : l'appel qui fait renaître un cœur mort ; la première mort d'un cœur désoptimise donc cette
+  // fonction une fois, puis la version réoptimisée connaît l'appel ; mesuré : tools/desopt.mjs --scene deux-nutriments
+  // --graine 2, cœur mort vers le tic 1 700)
   if (tick % per === 0) c = vivant ? coeur : replacerCoeur(monde, org);
   const allume = c >= 0, ci = allume ? c : 0;
   tFeu[ci] = allume ? tick : tFeu[ci]; fA[nA] = ci; nA += allume ? 1 : 0;
