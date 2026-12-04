@@ -10,6 +10,9 @@
 //        octets depuis le début de la zone des tableaux), puis des zéros jusqu'au multiple de 8 suivant
 //   la zone des tableaux : leurs octets bout à bout, dans l'ordre de la description, chacun à partir d'un multiple de 8
 //   les 4 derniers octets : u32  somme de contrôle de tout ce qui précède (l'empreinte FNV-1a de logique/alea.js)
+// Le bourrage (après la description, après chaque tableau) s'écrit à zéro et ne se lit pas : il ne porte rien, pas plus
+// que les espaces ou l'écriture des nombres que le JSON permet. Le décodeur vérifie la structure (chaque octet a sa
+// place, les tableaux se suivent sans trou ni chevauchement), pas que le fichier soit celui qu'encoder aurait écrit.
 // Ce que JSON ne sait pas écrire porte une marque : { "$nombre": "NaN" | "Infinity" | "-Infinity" | "-0" } garde les
 // nombres non finis et −0 des données simples (JSON les changerait en null ou en 0), et un objet de l'instantané dont la
 // seule clé commence par « $ » s'écrit { "$objet": { … } }, pour ne pas passer pour une marque.
