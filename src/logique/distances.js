@@ -1,4 +1,5 @@
-// PLASMODE v2 — distances géodésiques sur la maille : le chemin le plus court qui contourne les murs.
+// PLASMODE v2 — distances géodésiques sur la maille : le chemin le plus court qui contourne les murs (sans passer entre
+// deux murs qui se touchent par un coin).
 // Sert aux appels du joueur (l'intention décroît avec la distance à parcourir, pas à vol d'oiseau), aux odeurs
 // de nourriture et à la portée du pouls. Métrique de chanfrein 5-7 : un pas droit vaut 5, un pas en diagonale 7
 // (erreur de moins de 5 % sur la distance vraie). Tout est entier : le résultat est le même sur toutes les machines.
@@ -23,6 +24,9 @@ export function creerDistances(largeur, hauteur) {
   // file à seaux (algorithme de Dial) : huit seaux tournants, un par reste de la distance modulo 8
   const seaux = Array.from({ length: 8 }, () => new Int32Array(N)), taille = new Int32Array(8);
   const decalage = [1, -1, L, -L, L + 1, L - 1, -L + 1, -L - 1], cout = [PAS, PAS, PAS, PAS, DIAGONALE, DIAGONALE, DIAGONALE, DIAGONALE];
+  // composantes horizontale et verticale du pas v : un pas en diagonale dont une cellule de coin est bloquée est fermé
+  // (un mur en diagonale ne se traverse pas par les coins) ; pour un pas droit, ce sont la voisine elle-même et i
+  const coinX = [1, -1, 0, 0, 1, -1, 1, -1], coinY = [0, 0, L, -L, L, L, -L, -L];
   // arête du pas v depuis la cellule i : 4·(i + depart[v]) + sorte[v] (Est 0, Sud 1, Sud-Est 2, Sud-Ouest 3)
   const depart = [0, -1, 0, -L, 0, 0, -L + 1, -L - 1], sorte = [0, 0, 1, 1, 2, 3, 3, 2];
   // tas binaire indexé (Dijkstra) : tas[0..nTas-1] des cellules, place[i] = rang de i dans le tas (-1 : absente)
@@ -53,7 +57,7 @@ export function creerDistances(largeur, hauteur) {
       if (--nTas > 0) { tas[0] = tas[nTas]; descendre(0); }
       const di = dist[i];
       for (let v = 0; v < 8; v++) {
-        const j = i + decalage[v]; if (bloque[j]) continue;
+        const j = i + decalage[v]; if ((bloque[j] | bloque[i + coinX[v]] | bloque[i + coinY[v]]) !== 0) continue;
         const nd = di + cout[v] * facteur[4 * (i + depart[v]) + sorte[v]];
         if (nd >= dist[j] || nd > max) continue;
         dist[j] = nd;
@@ -76,7 +80,7 @@ export function creerDistances(largeur, hauteur) {
         atteintes++;
         for (let v = 0; v < 8; v++) {
           const j = i + decalage[v], nd = d + cout[v];
-          if (bloque[j] || nd >= dist[j] || nd > max) continue;
+          if ((bloque[j] | bloque[i + coinX[v]] | bloque[i + coinY[v]]) !== 0 || nd >= dist[j] || nd > max) continue;
           dist[j] = nd; const t = nd & 7; seaux[t][taille[t]++] = j; attente++;
         }
       }

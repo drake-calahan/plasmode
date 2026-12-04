@@ -34,7 +34,7 @@ export function battre(monde) {
 function battreOrganisme(monde, org) {
   const n = org.n; if (n === 0) return;
   const P = org.P, per = P.periodePouls | 0, refract = P.refractaire, tick = monde.tic, id = org.id;
-  const liste = org.liste, tFeu = monde.tFeu, proprio = monde.proprio, voisin = monde.voisin;
+  const liste = org.liste, tFeu = monde.tFeu, proprio = monde.proprio, voisin = monde.voisin, mur = monde.mur, pasX = monde.pasX, pasY = monde.pasY;
   let fA = monde.travail.frontA, fB = monde.travail.frontB, nA = 0;
   // front : les cellules allumées au tic précédent (sauf le cœur s'il venait de battre : ses voisines l'ont relayé)
   const coeur = org.etat.coeur, avant = tick - 1, coeurAvant = avant % per === 0 ? coeur : -1;
@@ -52,7 +52,10 @@ function battreOrganisme(monde, org) {
     let nB = 0;
     for (let a = 0; a < nA; a++) {
       const i = fA[a];
-      for (let d = 0; d < 8; d++) { const j = i + voisin[d]; if (proprio[j] === id && tick - tFeu[j] >= refract) { tFeu[j] = tick; fB[nB++] = j; } }
+      for (let d = 0; d < 8; d++) {
+        const j = i + voisin[d];   // (pas par une diagonale fermée par un mur : monde.js, ouverte)
+        if (proprio[j] === id && (mur[i + pasX[d]] | mur[i + pasY[d]]) === 0 && tick - tFeu[j] >= refract) { tFeu[j] = tick; fB[nB++] = j; }
+      }
     }
     const t = fA; fA = fB; fB = t; nA = nB;
   }

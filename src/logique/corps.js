@@ -4,7 +4,7 @@
 // côté pour construire), le tissu (composition × biomasse) et le trésor de l'organisme. Une cellule qui meurt la
 // rend toute : aux voisines de son organisme (moins la part brûlée du tissu), ou au sol si elle meurt seule.
 
-import { champ, champOrganisme, compte, aLaNaissance, ajouter, retirer, arete, creerOrganisme } from './monde.js';
+import { champ, champOrganisme, compte, aLaNaissance, ajouter, retirer, arete, ouverte, creerOrganisme } from './monde.js';
 import { parametres } from './parametres.js';
 import { deposerDetritus } from './sol.js';
 
@@ -42,7 +42,7 @@ export function installerCorps(monde) {
 
   aLaNaissance(monde, (m, org, i) => {
     const D0 = org.P.D0, proprio = m.proprio, voisin = m.voisin, D = m.D;
-    for (let d = 0; d < 8; d++) if (proprio[i + voisin[d]] === org.id) D[arete(m, i, d)] = D0;
+    for (let d = 0; d < 8; d++) if (proprio[i + voisin[d]] === org.id && ouverte(m, i, d)) D[arete(m, i, d)] = D0;
     m.ne[i] = m.tic; m.front[i] = 2;
   });
 
@@ -114,15 +114,16 @@ export function naitre(monde, org, i, m) {
  */
 export function mourir(monde, org, i) {
   const { proprio, voisin, K } = monde, id = org.id;
+  // les voisines de son organisme qui la touchent par un pas ouvert (une diagonale fermée par un mur ne compte pas)
   let nb = 0;
-  for (let d = 0; d < 8; d++) if (proprio[i + voisin[d]] === id) nb++;
+  for (let d = 0; d < 8; d++) if (proprio[i + voisin[d]] === id && ouverte(monde, i, d)) nb++;
   if (nb === 0) { mourirAuSol(monde, org, i, 1); return; }
   const P = org.P, mi = monde.m[i], vi = monde.vol[i], recy = P.recyclage, cumul = org.etat.cumul;
   for (let k = 0; k < K; k++) {
     const bio = P.composition[k] * mi, stock = (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.phi[k][i];
     const total = recy * bio + stock + monde.provision[k][i] + monde.chantier[k][i], part = total / nb, prov = monde.provision[k];
     let reste = total, vus = 0;
-    for (let d = 0; d < 8; d++) { const j = i + voisin[d]; if (proprio[j] !== id) continue; vus++; const q = vus < nb ? part : reste; prov[j] += q; reste -= q; }
+    for (let d = 0; d < 8; d++) { const j = i + voisin[d]; if (proprio[j] !== id || !ouverte(monde, i, d)) continue; vus++; const q = vus < nb ? part : reste; prov[j] += q; reste -= q; }
     const brule = bio - recy * bio;
     monde.brule[k] += brule; cumul.pertes[k] += brule; cumul.recycle[k] += recy * bio;
   }

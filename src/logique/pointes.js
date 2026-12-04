@@ -33,7 +33,7 @@ export function evaluerPointes(monde) {
 function pointesOrganisme(monde, org) {
   const n = org.n; if (n === 0) return;
   const P = org.P, tick = monde.tic, liste = org.liste, attrait = org.attrait;
-  const { mur, proprio, voisin, odeur, mucus, gisement, front, score, bdir, dirige, dir, K } = monde;
+  const { mur, proprio, voisin, pasX, pasY, odeur, mucus, gisement, front, score, bdir, dirige, dir, K } = monde;
   const reserve = monde.reserve;
   const wF = P.wNourriture, wO = P.wOdeur, wS = P.wMucus, wB = P.wBruit, wI = P.wInertie, sBloc = P.mucusBloquant;
   const wI2 = 0.5 * wI, wIm = -wI;   // (calculés une fois : un bras de condition sans calcul ne désoptimise rien)
@@ -43,7 +43,8 @@ function pointesOrganisme(monde, org) {
     let best = -1e9, bd = 0;
     const di = dir[i], ai = di < 8 ? ANGLE[di] : -1;
     for (let d = 0; d < 8; d++) {
-      const j = i + voisin[d]; if (mur[j] || proprio[j]) continue;
+      // (une diagonale dont une cellule de coin est un mur est fermée : monde.js, ouverte)
+      const j = i + voisin[d]; if ((mur[j] | proprio[j] | mur[i + pasX[d]] | mur[i + pasY[d]]) !== 0) continue;
       let nourrit = false;
       // (conditions évaluées en entier, sans court-circuit : un cas rare, comme un gisement épuisé ou du mucus frais
       // sans odeur, ne désoptimise pas la fonction au bout de quelques minutes)

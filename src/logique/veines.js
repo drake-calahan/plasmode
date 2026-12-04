@@ -27,7 +27,7 @@ export function adapterVeines(monde) {
 function veinesOrganisme(monde, org) {
   const n = org.n; if (n === 0) return;
   const P = org.P, dt = monde.dt, K = monde.K, id = org.id, liste = org.liste;
-  const { proprio, voisin, D, Q, empreinte, vol, usage, demiLongueur, inverseLongueur } = monde, Qm = monde.Qm, pF = P.poidsFlux;
+  const { proprio, voisin, mur, pasX, pasY, D, Q, empreinte, vol, usage, demiLongueur, inverseLongueur } = monde, Qm = monde.Qm, pF = P.poidsFlux;
   const T = monde.travail, sup = T.sup, dmx = T.dmx, imx = T.imx, uA = T.usageAvant, phiFin = T.phiFin, kQ = dt / P.tauFluxNet;
   const kUp = dt / P.tauMonte, kDown = dt / P.tauDescend, kI = dt / P.tauMarquage, kO = dt / P.tauOubli, kImp = P.kEmpreinte, Dimp = P.Dempreinte;
   const Dmin = P.Dmin, Dmax = P.Dmax, iQh = 1 / P.Qh;
@@ -38,7 +38,8 @@ function veinesOrganisme(monde, org) {
   for (let a = 0; a < n; a++) {
     const i = liste[a];
     for (let k = 0; k < 4; k++) {
-      const j = i + voisin[2 * k]; if (proprio[j] !== id) continue;
+      // (diagonale fermée par un mur à l'un de ses coins : pas d'arête, sa veine reste à 0 ; monde.js, ouverte)
+      const j = i + voisin[2 * k]; if ((proprio[j] !== id) | ((mur[i + pasX[2 * k]] | mur[i + pasY[2 * k]]) !== 0)) continue;
       const e = 4 * i + k, g = D[e] * inverseLongueur[e];
       // flux de chaque nutriment : débit, flux net lissé ; usage : la moitié du flux net lissé passe dans chacune des
       // deux cellules

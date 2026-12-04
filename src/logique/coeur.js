@@ -6,7 +6,7 @@
 // cellule par seconde à travers le corps, par défaut vers le barycentre de l'absorption de nourriture (il suit le corps
 // qui migre ; les deux autres règles du prototype le ramenaient vers les zones épuisées, d'où vient le sucre recyclé).
 
-import { ordre, publier } from './monde.js';
+import { ordre, publier, ouverte } from './monde.js';
 
 /** Place le cœur de `org` sur la cellule i (elle doit appartenir à l'organisme). */
 export function placerCoeur(monde, org, i) {
@@ -44,18 +44,18 @@ export function deplacerCoeurs(monde) {
       const tx = E.baryX / E.baryPoids, ty = E.baryY / E.baryPoids, cx = c % L - tx, cy = ((c / L) | 0) - ty;
       let bd = cx * cx + cy * cy;
       for (let d = 0; d < 8; d++) {
-        const j = c + voisin[d]; if (proprio[j] !== id) continue;
+        const j = c + voisin[d]; if (proprio[j] !== id || !ouverte(monde, c, d)) continue;
         const dx = j % L - tx, dy = ((j / L) | 0) - ty, dd = dx * dx + dy * dy; if (dd < bd) { bd = dd; b = j; }
       }
     } else if (regle === 2) {
       let bp = phi[c];
-      for (let d = 0; d < 8; d++) { const j = c + voisin[d]; if (proprio[j] === id && phi[j] > bp) { bp = phi[j]; b = j; } }
+      for (let d = 0; d < 8; d++) { const j = c + voisin[d]; if (proprio[j] === id && ouverte(monde, c, d) && phi[j] > bp) { bp = phi[j]; b = j; } }
     } else {
       // l'arête k de c mène à j (flux signé de c vers j) ; l'arête k de h mène à c (flux signé de h vers c)
       const Qm = monde.Qm[0]; let bq = 0;
       for (let k = 0; k < 4; k++) {
-        const j = c + voisin[2 * k], qj = -Qm[4 * c + k]; if (proprio[j] === id && qj > bq) { bq = qj; b = j; }
-        const h = c + voisin[2 * k + 1], qh = Qm[4 * h + k]; if (proprio[h] === id && qh > bq) { bq = qh; b = h; }
+        const j = c + voisin[2 * k], qj = -Qm[4 * c + k]; if (proprio[j] === id && ouverte(monde, c, 2 * k) && qj > bq) { bq = qj; b = j; }
+        const h = c + voisin[2 * k + 1], qh = Qm[4 * h + k]; if (proprio[h] === id && ouverte(monde, c, 2 * k + 1) && qh > bq) { bq = qh; b = h; }
       }
     }
     if (b !== c) placerCoeur(monde, org, b);

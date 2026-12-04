@@ -29,6 +29,10 @@ export function creerMonde({ largeur, hauteur, graine = 1, nutriments = 1, dt = 
   const monde = {
     L, H, N, K, dt, graine: graine | 0, tic: 0, bruitLongueur,
     voisin: Int32Array.from(VX, (vx, d) => vx + L * VY[d]),   // décalage d'indice vers la voisine d
+    // composantes horizontale et verticale de ce décalage : un pas (une arête) de i dans la direction d est fermé si la
+    // cellule i + pasX[d] ou i + pasY[d] est un mur — pour une diagonale, ses deux cellules de coin (un mur en
+    // diagonale ne se traverse pas par les coins) ; pour une direction droite, la voisine elle-même ou i
+    pasX: Int32Array.from(VX), pasY: Int32Array.from(VY, vy => L * vy),
     // géométrie des arêtes (arête 4·i + k), tirée de la graine et de bruitLongueur : jamais sauvegardée, recalculée
     facteurLongueur: new Float64Array(4 * N),   // facteur de longueur, dans [1 − b, 1 + b]
     inverseLongueur: new Float64Array(4 * N),   // 1 / longueur : la conductance d'une veine est D / longueur
@@ -117,6 +121,16 @@ export function creerOrganisme(monde, { nom = '', joueur = false, parametres = {
   for (const c of monde.champsOrganisme) { const t = new c.type(monde.N); if (c.defaut) t.fill(c.defaut); org[c.nom] = t; }
   monde.organismes.push(org);
   return org;
+}
+
+/**
+ * Le pas de la cellule i vers sa voisine de direction d est-il ouvert ? (la voisine n'est pas un mur et, pour une
+ * diagonale, aucune de ses deux cellules de coin n'en est un). Vaut pour tout ce qui passe d'une cellule à sa voisine :
+ * arêtes du transport et des veines, croissance, onde du pouls, partage de la matière d'une morte, cœur, distances.
+ */
+export function ouverte(monde, i, d) {
+  const mur = monde.mur;
+  return (mur[i + monde.voisin[d]] | mur[i + monde.pasX[d]] | mur[i + monde.pasY[d]]) === 0;
 }
 
 /** Indice de l'arête qui relie la cellule i à sa voisine de direction d (0 à 7). */

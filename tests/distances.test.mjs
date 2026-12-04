@@ -9,12 +9,14 @@ function maille(L, H, graine, densite) {
   for (let y = 0; y < H; y++) for (let x = 0; x < L; x++) bloque[y * L + x] = (x === 0 || y === 0 || x === L - 1 || y === H - 1 || alea.suivant() < densite) ? 1 : 0;
   return bloque;
 }
+// un pas en diagonale est fermé si l'une de ses deux cellules de coin est bloquée (consigne 10 d)
+const coinFerme = (L, bloque, i, v) => v >= 4 && (bloque[i + [1, -1, 1, -1][v - 4]] || bloque[i + [L, L, -L, -L][v - 4]]);
 // référence lente : relaxations répétées jusqu'à stabilité
 function reference(L, H, bloque, sources) {
   const d = new Int32Array(L * H).fill(LOIN); for (const s of sources) if (!bloque[s]) d[s] = 0;
   const dec = [1, -1, L, -L, L + 1, L - 1, -L + 1, -L - 1], c = [PAS, PAS, PAS, PAS, DIAGONALE, DIAGONALE, DIAGONALE, DIAGONALE];
   for (let change = true; change;) { change = false;
-    for (let i = 0; i < L * H; i++) { if (bloque[i] || d[i] === LOIN) continue; for (let v = 0; v < 8; v++) { const j = i + dec[v]; if (!bloque[j] && d[i] + c[v] < d[j]) { d[j] = d[i] + c[v]; change = true; } } } }
+    for (let i = 0; i < L * H; i++) { if (bloque[i] || d[i] === LOIN) continue; for (let v = 0; v < 8; v++) { const j = i + dec[v]; if (!bloque[j] && !coinFerme(L, bloque, i, v) && d[i] + c[v] < d[j]) { d[j] = d[i] + c[v]; change = true; } } } }
   return d;
 }
 
@@ -63,7 +65,7 @@ function referencePonderee(L, H, bloque, sources, facteur) {
   const depart = [0, -1, 0, -L, 0, 0, -L + 1, -L - 1], sorte = [0, 0, 1, 1, 2, 3, 3, 2];
   for (let change = true; change;) { change = false;
     for (let i = 0; i < L * H; i++) { if (bloque[i] || d[i] === LOIN) continue;
-      for (let v = 0; v < 8; v++) { const j = i + dec[v]; if (bloque[j]) continue; const nd = d[i] + c[v] * facteur[4 * (i + depart[v]) + sorte[v]]; if (nd < d[j]) { d[j] = nd; change = true; } } } }
+      for (let v = 0; v < 8; v++) { const j = i + dec[v]; if (bloque[j] || coinFerme(L, bloque, i, v)) continue; const nd = d[i] + c[v] * facteur[4 * (i + depart[v]) + sorte[v]]; if (nd < d[j]) { d[j] = nd; change = true; } } } }
   return d;
 }
 

@@ -38,7 +38,7 @@ export function installerTransport(monde) {
   const N = monde.N, T = monde.travail, f = () => new Float64Array(N);
   // système local d'un organisme : indices 0..n-1 dans l'ordre de org.liste
   for (const nom of ['x', 'x0', 'b', 'dg', 'sg', 'di', 'r', 'z', 'p', 'q', 'S', 'C', 'iK', 'd0', 'dT', 'aGk', 'kr', 'psi', 'J', 'w', 'fm', 'aG', 'pr', 'sigma']) T[nom] = f();
-  T.ea = new Int32Array(4 * N); T.eb = new Int32Array(4 * N); T.eg = new Float64Array(4 * N);
+  T.ea = new Int32Array(4 * N); T.eb = new Int32Array(4 * N); T.eg = new Float64Array(4 * N); T.n = 0; T.nE = 0;
   // par cellule de la maille, lus par les étapes suivantes du même tic
   for (const nom of ['usageAvant', 'volA']) T[nom] = f();
   T.sK = Array.from({ length: monde.K }, f);               // satisfaction de chaque nutriment au dernier transport
@@ -103,22 +103,24 @@ export function transporter(monde) {
 function transporterOrganisme(monde, org) {
   const n = org.n; if (n === 0) return;
   const T = monde.travail, P = org.P, E = org.etat, K = monde.K, dt = monde.dt, iDt = 1 / dt, tick = monde.tic, id = org.id;
-  const liste = org.liste, pos = monde.pos, proprio = monde.proprio, voisin = monde.voisin;
+  const liste = org.liste, pos = monde.pos, proprio = monde.proprio, voisin = monde.voisin, mur = monde.mur, pasX = monde.pasX, pasY = monde.pasY;
   const m = monde.m, vol = monde.vol, cible = monde.cible, front = monde.front, score = monde.score, dirige = monde.dirige;
   const elu = monde.elu, tFeu = monde.tFeu, ne_ = monde.ne, usage = monde.usage, sat = monde.sat, D = monde.D;
   const { ea, eb, eg, sg } = T, inverseLongueur = monde.inverseLongueur;
 
   // ---- 1. arêtes de l'organisme, dans l'ordre de la liste puis des 4 arêtes que possède chaque cellule ----
+  // (une diagonale dont une cellule de coin est un mur est fermée : monde.js, ouverte)
   for (let a = 0; a < n; a++) sg[a] = 0;
   let nE = 0;
   for (let a = 0; a < n; a++) {
     const i = liste[a];
     for (let k = 0; k < 4; k++) {
-      const j = i + voisin[2 * k]; if (proprio[j] !== id) continue;
+      const j = i + voisin[2 * k]; if ((proprio[j] !== id) | ((mur[i + pasX[2 * k]] | mur[i + pasY[2 * k]]) !== 0)) continue;
       const e = 4 * i + k, g = D[e] * inverseLongueur[e], bj = pos[j];
       ea[nE] = a; eb[nE] = bj; eg[nE] = g; nE++; sg[a] += g; sg[bj] += g;
     }
   }
+  T.n = n; T.nE = nE;   // (lus par les tests : taille du système du dernier organisme résolu)
 
   // ---- 2. ce qui ne dépend pas du nutriment : onde, pointes servies, élection des exploratrices ----
   const per = P.periodePouls | 0, mP0 = P.mPompe0, iMP = 1 / (P.mPompe1 - P.mPompe0);
