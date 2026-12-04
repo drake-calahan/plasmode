@@ -7,7 +7,8 @@ import { installerRegles } from './regles.js';
 import { creerCorps, naitre } from './corps.js';
 import { poserGisement } from './sol.js';
 import { placerCoeur } from './coeur.js';
-import { viserCellule } from './intention.js';
+import { recalculerAttrait } from './intention.js';
+import { organismeDe, celluleValide, refuser } from './commandes.js';
 
 /** Les 9 grains de la partie de référence : [x, y, rayon, quantité par cellule]. */
 export const GRAINS9 = [[60, 45, 2, 60], [38, 30, 3, 60], [84, 28, 3, 60], [88, 62, 3, 60], [40, 66, 3, 60], [60, 14, 2, 50], [26, 48, 2, 50], [62, 78, 2, 50], [96, 44, 2, 50]];
@@ -34,16 +35,18 @@ export function semer(monde, org, cx, cy, r, { phi = 1.2, m = 1, psi = 1 } = {})
 }
 
 /**
- * Commande de scène `{ type: 'viser', org, x, y }` : la cible unique du joueur scripté (x < 0 : plus de cible).
- * Elle remplace l'intention précédente ; une commande invalide ne fait rien.
+ * Commande de scène `{ type: 'viser', org, x, y }` : la cible unique du joueur scripté du prototype (x < 0 : plus de
+ * cible). Elle remplace la cible précédente et s'ajoute aux intentions de l'organisme dans son attrait ; à la
+ * différence d'une intention, elle n'est pas retirée quand le corps l'atteint (le joueur scripté choisit lui-même
+ * quand changer de cible, comme dans le prototype). Refus : ceux de la commande appeler, sauf le mur.
  */
 export function installerVisee(monde) {
   executeur(monde, 'viser', (m, c) => {
-    const org = Number.isInteger(c.org) ? m.organismes[c.org] : null; if (!org) return;
-    if (c.x < 0) { org.etat.visee = -1; org.attrait.fill(0); return; }
-    if (!Number.isInteger(c.x) || !Number.isInteger(c.y) || c.x >= m.L || c.y < 0 || c.y >= m.H) return;
-    org.etat.visee = c.y * m.L + c.x;
-    viserCellule(m, org, c.x, c.y);
+    const org = organismeDe(m, c); if (!org) return;
+    if (typeof c.x === 'number' && c.x < 0) org.etat.visee = -1;
+    else if (celluleValide(m, c.x, c.y)) org.etat.visee = c.y * m.L + c.x;
+    else { refuser(m, c, org.id, 'coordonnées invalides'); return; }
+    recalculerAttrait(m, org);
   });
 }
 
@@ -59,7 +62,6 @@ export function sceneReference({ graine = 7, surcharges = {}, quota = 1, regles 
   boiteRonde(monde, 60, 45, 42);
   for (const [x, y, rayon, q] of GRAINS9) poserGisement(monde, { k: 0, x, y, rayon, quantite: q * quota, richesse: 1.5, odorat: 6 });
   const org = creerCorps(monde, { nom: 'joueur', joueur: true, surcharges });
-  org.etat.visee = -1;
   semer(monde, org, 60, 45, 2);
   monde.etat.cadre = [16, 1, 105, 90];   // la partie utile de la maille, pour les images
   return { monde, org };

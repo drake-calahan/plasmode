@@ -1,20 +1,15 @@
 // Aides des tests des règles du corps : parties à graine (deux organismes, deux nutriments, commandes tirées au sort).
 import { creerMonde, executeur, soumettre, avancer } from '../src/logique/monde.js';
 import { creerAlea } from '../src/logique/alea.js';
+import { REGLABLES } from '../src/logique/parametres.js';
 import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps } from '../src/logique/corps.js';
 import { poserGisement } from '../src/logique/sol.js';
-import { couperSegment } from '../src/logique/coupe.js';
 import { depenser } from '../src/logique/coeur.js';
 import { semer, installerVisee, sceneReference, creerJoueurPrototype } from '../src/logique/scenes.js';
 
-/** Commandes d'essai (en attendant les commandes du joueur) : couper et dépenser, qui valident leurs arguments. */
+/** Commande d'essai (en attendant les actes du joueur, hors de ce lot) : dépenser le trésor, qui valide ses arguments. */
 export function installerCommandesEssai(monde) {
-  executeur(monde, 'essai.couper', (m, c) => {
-    const org = Number.isInteger(c.org) ? m.organismes[c.org] : null;
-    if (!org || ![c.x0, c.y0, c.x1, c.y1].every(Number.isFinite)) return;
-    couperSegment(m, org, c.x0, c.y0, c.x1, c.y1);
-  });
   executeur(monde, 'essai.depenser', (m, c) => {
     const org = Number.isInteger(c.org) ? m.organismes[c.org] : null;
     depenser(m, org, c.k, c.quantite);
@@ -52,14 +47,30 @@ export function mondeAleatoire(graine, { L = 64, H = 48, K = 2 } = {}) {
   return { monde, alea, orgs: [a, b] };
 }
 
-/** Une commande tirée au sort, valide ou non (organisme inconnu, coordonnées hors maille ou non entières…). */
+const NOMS_REGLABLES = Object.keys(REGLABLES);
+
+/**
+ * Une commande tirée au sort, valide ou non (organisme inconnu, coordonnées hors maille ou non entières, numéro
+ * d'intention inconnu, paramètre non réglable ou hors de ses bornes…) : viser, appeler, rappeler, couper, regler, et la
+ * commande d'essai essai.depenser.
+ */
 export function commandeAuHasard(monde, alea) {
   const { L, H } = monde, org = alea.suivant() < 0.9 ? 1 + alea.entier(2) : [0, 7, -1, 1.5, '1'][alea.entier(5)];
   const x = () => alea.suivant() < 0.9 ? alea.entier(L) : [-3, L + 2, 2.5, NaN][alea.entier(4)];
   const y = () => alea.suivant() < 0.9 ? alea.entier(H) : [-3, H + 2, 0.5, Infinity][alea.entier(4)];
   const r = alea.suivant();
-  if (r < 0.5) return { type: 'viser', org, x: alea.suivant() < 0.15 ? -1 : x(), y: y() };
-  if (r < 0.8) return { type: 'essai.couper', org, x0: x(), y0: y(), x1: x(), y1: y() };
+  if (r < 0.3) return { type: 'viser', org, x: alea.suivant() < 0.15 ? -1 : x(), y: y() };
+  if (r < 0.45) return { type: 'appeler', org, x: x(), y: y() };
+  if (r < 0.55) return alea.suivant() < 0.3 ? { type: 'rappeler', org, tout: true } : { type: 'rappeler', org, numero: alea.entier(8) };
+  if (r < 0.75) return { type: 'couper', org, x0: x(), y0: y(), x1: x(), y1: y() };
+  if (r < 0.9) {
+    // un paramètre réglable (parfois un autre nom), une valeur dans ses bornes ou un peu au-delà, au pas du paramètre
+    const nom = alea.suivant() < 0.9 ? NOMS_REGLABLES[alea.entier(NOMS_REGLABLES.length)] : ['tolerance', 'inconnu', '__proto__'][alea.entier(3)];
+    const b = REGLABLES[nom] ?? { min: 0, max: 1, pas: 0 }, u = -0.1 + 1.2 * alea.suivant();
+    let valeur = b.min + u * (b.max - b.min);
+    if (b.pas > 0) valeur = Math.round(valeur / b.pas) * b.pas;
+    return { type: 'regler', org, nom, valeur, ...(b.parNutriment ? { k: alea.entier(monde.K + 1) } : {}) };
+  }
   return { type: 'essai.depenser', org, k: alea.suivant() < 0.9 ? alea.entier(monde.K) : [5, -1, 0.5][alea.entier(3)], quantite: alea.suivant() < 0.9 ? alea.suivant() * 20 : [-1, NaN, Infinity][alea.entier(3)] };
 }
 

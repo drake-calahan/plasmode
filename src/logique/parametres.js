@@ -104,7 +104,72 @@ export const PAR_NUTRIMENT = {
   poidsFlux: [1, 1, '-', 'poids du flux de ce nutriment dans le flux qui fait grossir les veines et dans l\'usage du tissu'],
 };
 
+/**
+ * Paramètres que la commande `regler` peut changer en cours de partie (le joueur, et plus tard les rivales) : bornes
+ * comprises et pas (0 : toute valeur ; 1 : un entier ; 1/8 : un multiple de 1/8). Un paramètre par nutriment se règle
+ * nutriment par nutriment. N'y sont pas : le solveur (tolérance, itérations, préconditionneur, départ extrapolé : le
+ * modèle exige un solveur convergé), la taille des blocs et du tissu neuf, les capacités, la composition, l'entretien
+ * et le trésor (ce que l'organisme est, pas ce qu'il fait), et les seuils de mort et de famine.
+ */
+export const REGLABLES = {
+  // veines
+  Qh: { min: 1, max: 40, pas: 0 },
+  mu: { min: 0.5, max: 2, pas: 1 / 8 },
+  tauMonte: { min: 0.5, max: 20, pas: 0 },
+  tauDescend: { min: 1, max: 40, pas: 0 },
+  // empreinte
+  tauMarquage: { min: 10, max: 300, pas: 0 },
+  tauOubli: { min: 20, max: 1000, pas: 0 },
+  kEmpreinte: { min: 0, max: 20, pas: 0 },
+  pEmpreinte: { min: 0, max: 1, pas: 0 },
+  // croissance dirigée et exploration
+  gPointe: { min: 0, max: 10, pas: 0 },
+  phiPointe: { min: 0, max: 1.5, pas: 0 },
+  largeur0: { min: 0, max: 5, pas: 0 },
+  largeur1: { min: 0, max: 10, pas: 0 },
+  gExploratrice: { min: 0, max: 2, pas: 0 },
+  phiExploratrice: { min: 0, max: 1.5, pas: 0 },
+  mucusBloquant: { min: 0, max: 1, pas: 0 },
+  wNourriture: { min: 0, max: 10, pas: 0 },
+  wOdeur: { min: 0, max: 10, pas: 0 },
+  wMucus: { min: 0, max: 10, pas: 0 },
+  wBruit: { min: 0, max: 5, pas: 0 },
+  wInertie: { min: 0, max: 10, pas: 0 },
+  wJeune: { min: 0, max: 10, pas: 0 },
+  // pouls
+  pompe: { min: 0, max: 1, pas: 0 },
+  aspiration: { min: 0, max: 5, pas: 0 },
+  coutPompe: { min: 0, max: 0.5, pas: 0 },
+  // cœur
+  prelevement: { min: 0, max: 40, pas: 0, parNutriment: true },
+  phiCoeur: { min: 0, max: 2, pas: 0, parNutriment: true },
+  modulationCoeur: { min: 0, max: 1, pas: 0 },
+  coeurMobile: { min: 0, max: 3, pas: 1 },
+  coeurMorceau: { min: 0, max: 1, pas: 1 },
+  faimCoeur: { min: 0, max: 0.5, pas: 0 },
+  // intentions et coupes
+  intentionsMax: { min: 1, max: 8, pas: 1 },
+  porteeIntention: { min: 10, max: 200, pas: 0 },
+  rayonCoupe: { min: 0.5, max: 5, pas: 0 },
+};
+
+/**
+ * Pourquoi la valeur `valeur` (au nutriment `k` pour un paramètre par nutriment) ne peut pas être réglée : 'paramètre
+ * non réglable', 'nutriment invalide', 'valeur invalide' ; null si elle peut l'être. Ne lève jamais d'exception.
+ */
+export function refusReglage(nom, valeur, k, K) {
+  if (typeof nom !== 'string' || !Object.hasOwn(REGLABLES, nom)) return 'paramètre non réglable';
+  const r = REGLABLES[nom];
+  if (r.parNutriment === true ? !(Number.isInteger(k) && k >= 0 && k < K) : k !== undefined) return 'nutriment invalide';
+  if (!(typeof valeur === 'number' && Number.isFinite(valeur) && valeur >= r.min && valeur <= r.max)) return 'valeur invalide';
+  if (r.pas > 0 && !Number.isInteger(valeur / r.pas)) return 'valeur invalide';
+  return null;
+}
+
 const NOMBRE = v => typeof v === 'number' && Number.isFinite(v);
+// un tableau de nombres rangés « à virgule » dès sa création (le moteur JavaScript change la représentation d'un tableau
+// d'entiers qui reçoit son premier nombre à virgule, et désoptimise les fonctions qui le lisent)
+const aVirgule = valeurs => { const t = Array.from(valeurs, () => 0.5); for (let a = 0; a < t.length; a++) t[a] = valeurs[a]; return t; };
 
 /**
  * Paramètres d'un organisme pour un monde à K nutriments : les valeurs par défaut, remplacées par `surcharges`.
@@ -134,6 +199,13 @@ export function parametres(surcharges = {}, K = 1) {
   if (P.preconditionneur !== 0 && P.preconditionneur !== 1) throw new RangeError('parametres : preconditionneur vaut 0 ou 1');
   if (!(P.composition.some(c => c > 0))) throw new RangeError('parametres : le tissu doit contenir au moins un nutriment');
   // une copie littérale : l'objet construit propriété par propriété est un dictionnaire pour le moteur JavaScript, et ses
-  // nombres, mêlés aux calculs des boucles chaudes, y seraient mis en boîte à chaque tic (allocations)
-  return { ...P };
+  // nombres, mêlés aux calculs des boucles chaudes, y seraient mis en boîte à chaque tic (allocations). La copie est faite
+  // d'un gabarit dont chaque nombre est « à virgule », puis reçoit les vraies valeurs : un champ créé avec un entier
+  // (Qh = 9) qui recevrait plus tard une valeur à virgule (commande regler) changerait de représentation, et les
+  // fonctions optimisées du tic qui lisent ces paramètres seraient désoptimisées.
+  const gabarit = {};
+  for (const nom of Object.keys(P)) gabarit[nom] = Array.isArray(P[nom]) ? aVirgule(P[nom]) : 0.5;
+  const Q = { ...gabarit };
+  for (const nom of Object.keys(P)) if (!Array.isArray(P[nom])) Q[nom] = P[nom];
+  return Q;
 }

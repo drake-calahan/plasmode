@@ -67,7 +67,7 @@ test('longueurs : la matière reste comptée à chaque tic (bruitLongueur = 0,15
   let pire = 0;
   for (let t = 0; t < 2000; t++) {
     joueur.tic();
-    if (t === 1200) { const c = org.etat.coeur, x = c % monde.L, y = (c / monde.L) | 0; soumettre(monde, { type: 'essai.couper', org: org.id, x0: x - 6, y0: y + 3, x1: x + 6, y1: y + 5 }); }
+    if (t === 1200) { const c = org.etat.coeur, x = c % monde.L, y = (c / monde.L) | 0; soumettre(monde, { type: 'couper', org: org.id, x0: x - 6, y0: y + 3, x1: x + 6, y1: y + 5 }); }
     avancer(monde);
     const e = Math.abs(matiere(monde, 0) - depart) / depart; if (e > pire) pire = e;
     assert.ok(e <= 1e-9, `tic ${monde.tic} : écart relatif ${e}`);

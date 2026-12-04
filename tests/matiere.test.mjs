@@ -20,7 +20,7 @@ test('matière : partie de référence, 3 000 tics, avec intentions (joueur scri
     // une coupe à travers le corps, près du cœur, toutes les 50 s (à partir de 100 s)
     if (t >= 1000 && t % 500 === 0) {
       const c = org.etat.coeur, L = monde.L, x = c % L, y = (c / L) | 0;
-      soumettre(monde, { type: 'essai.couper', org: org.id, x0: x - 6, y0: y + 3, x1: x + 6, y1: y + 5 }); coupes++;
+      soumettre(monde, { type: 'couper', org: org.id, x0: x - 6, y0: y + 3, x1: x + 6, y1: y + 5 }); coupes++;
     }
     const avant = org.n;
     avancer(monde);

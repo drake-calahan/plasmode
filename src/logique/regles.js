@@ -17,7 +17,8 @@ import { installerVeines, adapterVeines } from './veines.js';
 import { ajusterTissu } from './tissu.js';
 import { installerCroissance, bourgeonner, releverMorts, enterrer } from './croissance.js';
 import { installerCoeur, deplacerCoeurs } from './coeur.js';
-import { installerIntention } from './intention.js';
+import { installerIntention, verifierIntentions } from './intention.js';
+import { installerCommandes } from './commandes.js';
 
 /** Options des règles (communes à tous les organismes, gardées dans monde.etat.regles). */
 export const REGLES = {
@@ -51,5 +52,7 @@ export function installerRegles(monde, options = {}) {
   etape(monde, 'enterrer', enterrer);
   etape(monde, 'mucus', effacerMucus, { periode: 10, phase: 9 });
   etape(monde, 'coeurs', deplacerCoeurs, { periode: 10, phase: 9 });
+  etape(monde, 'intentions', verifierIntentions, { periode: 10, phase: 9 });
+  installerCommandes(monde);
   return monde;
 }

@@ -221,10 +221,15 @@ export function matiere(monde, k) {
 // ---------------------------------------------------------------- résumer, copier, restaurer
 
 // copie profonde de l'état simple ; un objet est rendu sous forme littérale ({ ...o }) pour que le moteur JavaScript
-// le range en propriétés rapides (un objet rempli clé par clé devient un dictionnaire, lent à lire dans les boucles)
+// le range en propriétés rapides (un objet rempli clé par clé devient un dictionnaire, lent à lire dans les boucles) ;
+// une liste de nombres est rangée « à virgule » (une liste d'entiers qui reçoit son premier nombre à virgule change de
+// représentation, et les fonctions optimisées qui l'écrivent sont désoptimisées)
 const copie = v => {
   if (ArrayBuffer.isView(v)) return v.slice();
-  if (Array.isArray(v)) return v.map(copie);
+  if (Array.isArray(v)) {
+    if (v.length > 0 && v.every(x => typeof x === 'number')) { const t = Array.from(v, () => 0.5); for (let a = 0; a < v.length; a++) t[a] = v[a]; return t; }
+    return v.map(copie);
+  }
   if (v && typeof v === 'object') { const o = {}; for (const k of Object.keys(v)) o[k] = copie(v[k]); return { ...o }; }
   return v;
 };

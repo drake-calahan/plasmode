@@ -12,7 +12,7 @@ function partieReference(tics, o = {}) {
   const { monde, org, joueur } = reference(o), empreintes = [];
   for (let t = 0; t < tics; t++) {
     joueur.tic();
-    if (t === 1500) soumettre(monde, { type: 'essai.couper', org: org.id, x0: 50, y0: 40, x1: 70, y1: 50 });
+    if (t === 1500) soumettre(monde, { type: 'couper', org: org.id, x0: 50, y0: 40, x1: 70, y1: 50 });
     avancer(monde);
     if (monde.tic % 10 === 0) empreintes.push(empreinteMonde(monde));
   }
@@ -40,15 +40,15 @@ test('déterminisme : parties à graine (deux organismes, deux nutriments, comma
 
 test('déterminisme : un instantané restauré dans un monde neuf continue à l\'identique pendant 500 tics', () => {
   const { monde, org, joueur } = reference();
-  for (let t = 0; t < 1600; t++) { joueur.tic(); if (t === 1200) soumettre(monde, { type: 'essai.couper', org: 1, x0: 40, y0: 30, x1: 60, y1: 45 }); avancer(monde); }
+  for (let t = 0; t < 1600; t++) { joueur.tic(); if (t === 1200) soumettre(monde, { type: 'couper', org: 1, x0: 40, y0: 30, x1: 60, y1: 45 }); avancer(monde); }
   const photo = versJSON(instantane(monde)), avant = empreinteMonde(monde);
   const suite = [];
-  for (let t = 0; t < 500; t++) { joueur.tic(); if (t === 250) soumettre(monde, { type: 'essai.couper', org: 1, x0: 55, y0: 40, x1: 65, y1: 50 }); avancer(monde); if (monde.tic % 10 === 0 || t === 499) suite.push(empreinteMonde(monde)); }
+  for (let t = 0; t < 500; t++) { joueur.tic(); if (t === 250) soumettre(monde, { type: 'couper', org: 1, x0: 55, y0: 40, x1: 65, y1: 50 }); avancer(monde); if (monde.tic % 10 === 0 || t === 499) suite.push(empreinteMonde(monde)); }
   const neuf = reference({ graine: 99 });          // un monde neuf, avec les mêmes règles
   restaurer(neuf.monde, depuisJSON(photo));
   assert.equal(empreinteMonde(neuf.monde), avant);
   const joueur2 = creerJoueurPrototype(neuf.monde, neuf.monde.organismes[1]), suite2 = [];
-  for (let t = 0; t < 500; t++) { joueur2.tic(); if (t === 250) soumettre(neuf.monde, { type: 'essai.couper', org: 1, x0: 55, y0: 40, x1: 65, y1: 50 }); avancer(neuf.monde); if (neuf.monde.tic % 10 === 0 || t === 499) suite2.push(empreinteMonde(neuf.monde)); }
+  for (let t = 0; t < 500; t++) { joueur2.tic(); if (t === 250) soumettre(neuf.monde, { type: 'couper', org: 1, x0: 55, y0: 40, x1: 65, y1: 50 }); avancer(neuf.monde); if (neuf.monde.tic % 10 === 0 || t === 499) suite2.push(empreinteMonde(neuf.monde)); }
   assert.ok(suite.length >= 50);
   assert.deepEqual(suite2, suite);
   assert.ok(org.n > 100);

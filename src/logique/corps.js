@@ -4,7 +4,7 @@
 // côté pour construire), le tissu (composition × biomasse) et le trésor de l'organisme. Une cellule qui meurt la
 // rend toute : aux voisines de son organisme (moins la part brûlée du tissu), ou au sol si elle meurt seule.
 
-import { champ, champOrganisme, compte, aLaNaissance, ajouter, retirer, arete, ouverte, creerOrganisme } from './monde.js';
+import { champ, champOrganisme, compte, aLaNaissance, apresRestauration, ajouter, retirer, arete, ouverte, creerOrganisme } from './monde.js';
 import { parametres } from './parametres.js';
 import { deposerDetritus } from './sol.js';
 
@@ -45,6 +45,9 @@ export function installerCorps(monde) {
     for (let d = 0; d < 8; d++) if (proprio[i + voisin[d]] === org.id && ouverte(m, i, d)) D[arete(m, i, d)] = D0;
     m.ne[i] = m.tic; m.front[i] = 2;
   });
+
+  // les paramètres d'un organisme restauré sont refaits par parametres() : mêmes valeurs, rangées comme à la création
+  apresRestauration(monde, m => { for (let id = 1; id < m.organismes.length; id++) { const org = m.organismes[id]; org.P = parametres(org.P, m.K); } });
 
   compte(monde, 'mobile', (m, k) => {
     let s = 0;
@@ -93,6 +96,9 @@ export function etatOrganisme(K) {
     baryPoids: 0, baryX: 0, baryY: 0,
     nees: 0, mortes: 0,    // cellules nées et mortes depuis le début
     cumul,
+    // intentions (intention.js) : { numero, x, y } de la plus ancienne à la plus récente, dernier numéro donné, et cible
+    // de scène (commande viser du joueur scripté, -1 : aucune)
+    intentions: [], numeroIntention: 0, visee: -1,
   };
 }
 
