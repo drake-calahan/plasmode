@@ -79,10 +79,11 @@ test('biomasse, grains, boîte englobante et naissances', () => {
   }
   const b = peau.P.boite;
   assert.ok(b[0] <= x0 * c && b[1] <= y0 * c && b[0] + b[2] >= (x1 + 1) * c && b[1] + b[3] >= (y1 + 1) * c);
-  assert.ok(b[2] <= (x1 - x0 + 3) * c && b[3] <= (y1 - y0 + 3) * c);
+  assert.ok(b[2] <= (x1 - x0 + 5) * c && b[3] <= (y1 - y0 + 5) * c);      // deux cellules de marge : la crête lissée déborde d'autant
   for (let t = 0; t < 30; t++) {
     sc.tic(); peau.tic(M);
-    for (let s = 0; s < 2; s++) { assert.ok(peau.P.naitre[s] >= 0 && peau.P.naitre[s] <= 1); assert.ok(peau.P.dep[s] > 0 && isFinite(peau.P.dep[s])); }
+    // les agents ne portent que la lumière (la dentelle est dessinée par la composition) : ils ne déposent rien dans la piste
+    for (let s = 0; s < 2; s++) { assert.ok(peau.P.naitre[s] >= 0 && peau.P.naitre[s] <= 1); assert.ok(peau.P.dep[s] >= 0 && isFinite(peau.P.dep[s])); }
     for (let k = 0; k < 6; k++) { const P = peau.pas(); assert.ok(Math.abs(P.pouls[0]) <= 1 && P.pouls[1] <= 1 && P.pouls[3] >= 0 && P.pouls[3] <= 1 && P.pouls[2] >= 0 && P.pouls[2] < 1); }
   }
   // après 3 s sans à-coup, le modèle de population a rejoint la demande
@@ -106,24 +107,62 @@ test('le pouls bat en 6 s, calé sur les tics de la logique', () => {
   assert.ok(Math.abs(phases[90] - phases[0] - 0.25) < 1e-9);
 });
 
-test('la forme : déplacements bornés, tirés à la graine, chaînes lissées ; courbe 0 rend la maille telle quelle', () => {
-  const sc = corpsA(3000), M = sc.monde, { N } = M;
-  const a = new Peau({ W: M.W, H: M.H, graine: 3 }), b = new Peau({ W: M.W, H: M.H, graine: 3 }), c = new Peau({ W: M.W, H: M.H, graine: 4 }), plat = new Peau({ W: M.W, H: M.H }, { courbe: 0 });
-  for (const p of [a, b, c, plat]) p.tic(M, true);
-  assert.deepEqual(a.forme, b.forme);                                  // la même graine, la même forme
-  let diff = 0, chaines = 0, max = 0;
-  for (let i = 0; i < N; i++) {
-    const dx = (a.forme[4 * i] - 128) / 254, dy = (a.forme[4 * i + 1] - 128) / 254;
-    max = Math.max(max, Math.hypot(dx, dy));
-    if (a.forme[4 * i] !== c.forme[4 * i]) diff++;
-    if (a.forme[4 * i + 2] === 255) chaines++;
-    assert.equal(plat.forme[4 * i], 128); assert.equal(plat.forme[4 * i + 1], 128);
+test('les ondes : écart borné et tiré à la graine, versEcran et versLogique inverses l\'un de l\'autre, courbe 0 : la maille telle quelle', () => {
+  const W = 120, H = 90, c = 8;
+  const a = new Peau({ W, H, graine: 3 }), b = new Peau({ W, H, graine: 3 }), d = new Peau({ W, H, graine: 4 }), plat = new Peau({ W, H }, { courbe: 0 });
+  assert.deepEqual(Array.from(a.P.ondes), Array.from(b.P.ondes));              // la même graine, les mêmes ondes
+  assert.notDeepEqual(Array.from(a.P.ondes), Array.from(d.P.ondes));           // une autre graine, d'autres ondes
+  let max = 0, detMin = 9, aller = 0, retour = 0, moy = 0;
+  const e = new Float64Array(6);
+  for (let n = 0; n < 4000; n++) {
+    const x = ((n * 0.6180339887) % 1) * W * c, y = ((n * 0.7548776662) % 1) * H * c;
+    a.ecart(x, y, e);
+    const l = Math.hypot(e[0], e[1]); max = Math.max(max, l); moy += l / 4000;
+    detMin = Math.min(detMin, (1 + e[2]) * (1 + e[5]) - e[3] * e[4]);          // le pli : jamais (Jacobien de versLogique > 0)
+    const [lx, ly] = a.versLogique(x, y), [ex, ey] = a.versEcran(lx, ly);
+    aller = Math.max(aller, Math.hypot(ex - x, ey - y));
+    const [sx, sy] = a.versEcran(x, y), [rx, ry] = a.versLogique(sx, sy);
+    retour = Math.max(retour, Math.hypot(rx - x, ry - y));
+    const [px, py] = plat.versEcran(x, y), [qx, qy] = plat.versLogique(x, y);
+    assert.ok(px === x && py === y && qx === x && qy === y);
   }
-  assert.ok(max <= REGLAGES_PEAU.courbeMax + 0.005, 'déplacement ' + max);   // deux centres voisins ne se croisent jamais
-  assert.ok(diff > N / 2);                                             // une autre graine, une autre forme
-  assert.equal(chaines, a.mesures.chaines); assert.ok(chaines > 100);
-  // sans saut, la forme rejoint la nouvelle forme en douceur (pas de saut quand une veine naît ou meurt)
-  const avant = Uint8Array.from(a.forme); sc.tic(); a.tic(M);
-  let saut = 0; for (let i = 0; i < 4 * N; i += 4) saut = Math.max(saut, Math.abs(a.forme[i] - avant[i]) / 254);
-  assert.ok(saut <= REGLAGES_PEAU.courbeSuit * 2 * REGLAGES_PEAU.courbeMax + 0.01, 'saut ' + saut);
+  assert.ok(aller < 1e-6 && retour < 1e-6, `aller ${aller}, retour ${retour}`);
+  assert.ok(detMin > 0.15, 'Jacobien ' + detMin);
+  // chaque onde cisaille de ondeK au plus (amplitude × nombre d'onde) : l'écart reste sous 2,5 cellules, et courbe vraiment les droites
+  for (let j = 0; j < 4; j++) { const o = a.P.ondes.subarray(4 * j, 4 * j + 4); assert.ok(Math.abs(o[3] * Math.hypot(o[0], o[1]) - REGLAGES_PEAU.ondeK) < 1e-6); }
+  assert.ok(max < 2.5 * c && moy > 0.25 * c, `écart max ${max}, moyen ${moy}`);
+  // la dérivée analytique est celle de l'écart (différences finies)
+  const h = 1e-3, f = (x, y) => Array.from(a.ecart(x, y)).slice(0, 2);
+  for (const [x, y] of [[100, 200], [517.3, 341.9], [800, 60]]) {
+    a.ecart(x, y, e); const gx = f(x + h, y), gx0 = f(x - h, y), gy = f(x, y + h), gy0 = f(x, y - h);
+    assert.ok(Math.abs((gx[0] - gx0[0]) / (2 * h) - e[2]) < 1e-6 && Math.abs((gy[0] - gy0[0]) / (2 * h) - e[3]) < 1e-6);
+    assert.ok(Math.abs((gx[1] - gx0[1]) / (2 * h) - e[4]) < 1e-6 && Math.abs((gy[1] - gy0[1]) / (2 * h) - e[5]) < 1e-6);
+  }
+});
+
+test('la dentelle : présence de toute cellule vivante, crête des veines (demi-largeur voulue), tissu hors des veines', () => {
+  const sc = corpsA(1500), M = sc.monde, { W, N } = M;
+  const peau = new Peau({ W: M.W, H: M.H, cell: 8, agents: 262144, finesse: 1 });
+  peau.tic(M, true);
+  assert.equal(peau.dentelle.length, N * 4); assert.equal(peau.orient.length, N * 4);
+  let veines = 0, tissu = 0;
+  for (let i = 0; i < N; i++) {
+    const p = peau.dentelle[4 * i], A = peau.dentelle[4 * i + 1], B = peau.dentelle[4 * i + 2], T = peau.dentelle[4 * i + 3];
+    if (!M.alive[i]) { assert.equal(p, 0); assert.equal(T, 0); continue; }
+    assert.equal(p, 255, 'toute cellule vivante est présente, quelle que soit sa biomasse');
+    assert.ok(B <= A + 1);
+    if (peau.corps[4 * i + 1] > 0) assert.ok(A > 0, 'une cellule à veine porte la crête');
+    if (A > 0) { veines++; assert.equal(T, 0); const so = peau.orient[4 * i] + peau.orient[4 * i + 1] + peau.orient[4 * i + 2] + peau.orient[4 * i + 3]; assert.ok(Math.abs(so - A) <= 3, `orientations ${so} pour ${A}`); }
+    else { tissu++; assert.equal(T, 255); }
+  }
+  assert.ok(veines > 50 && tissu > 3, `${veines} veines, ${tissu} tissu`);
+  // l'amplitude croît avec la force ; la ligne de niveau seuilCrete d'une rangée droite de cellules passe à la demi-largeur voulue
+  const R = REGLAGES_PEAU, bs = x => { x = Math.abs(x); return x < 1 ? 2 / 3 - x * x + 0.5 * x ** 3 : x < 2 ? (2 - x) ** 3 / 6 : 0; };
+  let prec = 0;
+  for (let a = 0; a <= 1.0001; a += 0.05) {
+    const A = peau.amplitude(a), h = R.creteMin + (R.creteMax - R.creteMin) * Math.pow(Math.min(a, 1), R.creteExp);
+    assert.ok(A >= prec - 1e-12); prec = A;
+    assert.ok(Math.abs(A * bs(h) - peau.seuilCrete) < 1e-9, 'a = ' + a);
+  }
+  assert.ok(Math.abs(peau.amplitude(1) - 1) < 1e-12);
 });
