@@ -38,7 +38,7 @@ export function ecouter(element, gestes, { fenetre }) {
     [element, 'pointermove', pointeur('bouge')],
     [element, 'pointerup', pointeur('haut')],
     [element, 'pointercancel', pointeur('annule')],
-    [element, 'pointerleave', pointeur('annule')],   // un pointeur sans contact qui sort : fin du survol
+    [element, 'pointerleave', pointeur('annule')],   // fin du survol, et fermeture du geste d'un pointeur non capturé qui sort
     [element, 'wheel', e => {
       e.preventDefault();   // ni défilement de la page, ni zoom du navigateur (ctrl + molette, pincement d'un pavé tactile)
       const cadre = element.getBoundingClientRect();

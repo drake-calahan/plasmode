@@ -180,6 +180,26 @@ test('ecoute : la fonction rendue retire tous les écouteurs et annule le geste 
   s.retirer(); assert.deepEqual(s.releve(), [['annuler', undefined]], 'retirer deux fois ne casse rien');
 });
 
+test('ecoute : pointerleave — fin du survol, et fermeture du geste d\'un pointeur non capturé qui sort ; son commentaire dit les deux', () => {
+  const emis = [], gestes = creerGestes({ surCorps: x => x < 400, emettre: g => emis.push(g) }), s = scene(gestes), releve = () => emis.splice(0);
+  // un pointeur sans contact qui sort : fin du survol
+  s.element.envoyer('pointermove', souris(700, 300, 0, -1, 0)); s.element.envoyer('pointerleave', souris(950, 300, 10, -1, 0));
+  assert.deepEqual(releve(), [{ type: 'survol', x: 600, y: 260 }, { type: 'survol:fin' }]);
+  // un contact suivi dont la capture a échoué : sa sortie ferme son geste, puisque sa levée n'arriverait pas à l'élément
+  s.element.setPointerCapture = () => { throw new Error('capture refusée'); };
+  s.element.envoyer('pointerdown', doigt(3, 150, 240, 20)); s.element.envoyer('pointermove', doigt(3, 250, 240, 30, -1));
+  s.element.envoyer('pointerleave', doigt(3, 50, 240, 40, -1));
+  assert.deepEqual(releve().map(g => g.type), ['intention:debut', 'intention:bouge', 'intention:annule']); assert.equal(gestes.etat(), 'repos');
+  s.element.envoyer('pointerup', doigt(3, 50, 240, 50, 0, 0)); assert.deepEqual(releve(), [], 'la levée tardive ne fait plus rien');
+  // le commentaire de l'écouteur dit ces deux effets : qui le croirait réservé au survol pourrait le retirer
+  const lignes = readFileSync(new URL('../src/interface/ecoute.js', import.meta.url), 'utf8').split('\n');
+  let i = lignes.findIndex(l => l.includes("'pointerleave'"));
+  const k = lignes[i].indexOf('//');
+  let commentaire = k < 0 ? '' : lignes[i].slice(k);
+  while (i > 0 && lignes[i - 1].trim().startsWith('//')) commentaire = `${lignes[--i]} ${commentaire}`;
+  assert.match(commentaire, /survol/); assert.match(commentaire, /geste/); assert.match(commentaire, /captur/);
+});
+
 test('ecoute : une levée perdue — le mouvement suivant, sans bouton, ferme le geste, puis le pointeur survole', () => {
   const emis = [], gestes = creerGestes({ emettre: g => emis.push(g) }), s = scene(gestes), releve = () => emis.splice(0);
   s.element.envoyer('pointerdown', souris(700, 300, 0, 0, 1)); s.element.envoyer('pointermove', souris(800, 300, 10, -1, 1));
