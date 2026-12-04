@@ -57,7 +57,8 @@ export const REGLAGES_PEAU = {
   marge: 1.4, margeFixe: 0.01,     // places actives : la population voulue × marge + une part fixe de toutes les places
   front: 12,          // sursaut de naissances sur les cellules jeunes (un front qui pousse s'allume en une seconde)
   attraitFront: 0,    // et attrait de ces cellules pour le voile (0,8 l'y faisait courir, mais il désertait alors les cordons mûrs, éteints)
-  bordVoile: 0,       // aversion du voile pour le bord du tissu (biomasse affichée sous 0,4) : moins de liseré sur le bord
+  bordVoile: 0.3,     // aversion du voile pour le bord du tissu (biomasse affichée sous 0,4) : la dentelle ne longe plus le bord en liseré
+                      // et remplit les lobes (banc peau-7, téléphone : +61 % de piste de voile sur le tissu) ; à 0,8 les cordons fins s'éteignent
   // ---- agents : vitesse, capteurs (comme la v1 : distance, angle, virage), faim, goût pour sa propre piste (attrait), etc. ----
   transport: { vitesse: 46, capteur: 7, angle: 0.55, virage: 0.42, faim: 0.10, regen: 1.2, repulsion: 0.0, agitation: 0.10, saturation: 2.2, attrait: 1 },
   voile: { vitesse: 36, capteur: 4, angle: 0.60, virage: 0.50, faim: 0.10, regen: 1.0, repulsion: 0.35, agitation: 0.25, saturation: 0.55, attrait: 1 },
