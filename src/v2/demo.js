@@ -393,9 +393,9 @@ window.__v2 = {
     }
     return { alignes: +(al / Math.max(1e-12, tot)).toFixed(3), histogramme: Array.from(bins, v => +(v / Math.max(1e-12, tot)).toFixed(3)) };
   },
-  // la hiérarchie : profil en travers de la piste (cordons + voile) au milieu des 24 plus grosses veines montrées et de 24
-  // capillaires (D de 1,5 à 4 fois le seuil) : pic, largeur à mi-hauteur (unités de monde) ; et ce que l'on voit sur leur axe
-  // (luminance de l'image, 0..1, moyenne sur 3 × 3 pixels)
+  // la hiérarchie : au milieu des 24 plus grosses veines montrées et de 24 capillaires (D de 1,5 à 4 fois le seuil), profil en
+  // travers de la piste (cordons + voile : pic, largeur à mi-hauteur en unités de monde ; cordons seuls : largeur) et de l'image
+  // (luminance 0..1 sur l'axe, moyenne sur 3 × 3 pixels ; largeur vue : à mi-hauteur au-dessus du fond pris à ±16 unités)
   hierarchie() {
     const W = M.W, DXk = [1, 0, 1, -1], DYk = [0, 1, 1, 1], L = lirePiste(), ar = aretesTriees(), Dv = peau.R.Dvis;
     const fines = ar.filter(e => e[0] >= 1.5 * Dv && e[0] <= 4 * Dv), cap = [];
@@ -405,19 +405,24 @@ window.__v2 = {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, sw, sh, gl.RGBA, gl.UNSIGNED_BYTE, img);
     const vu = (X, Y) => { const [sx, sy] = ren.worldToScreen(X, Y), x = Math.round(sx), y = Math.round(sh - sy); let l = 0, n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const a = x + dx, b = y + dy; if (a < 0 || b < 0 || a >= sw || b >= sh) continue; const o = 4 * (b * sw + a); l += (0.3 * img[o] + 0.5 * img[o + 1] + 0.2 * img[o + 2]) / 255; n++; } return l / Math.max(1, n); };
     const mesure = liste => {
-      let pic = 0, larg = 0, lum = 0;
+      let pic = 0, larg = 0, largC = 0, lum = 0, largV = 0;
+      const mi = (pts, pas, fond = 0) => { const p = Math.max(...pts); let n = 0; for (const v of pts) if (v - fond >= (p - fond) / 2) n++; return [p, n * pas]; };
       for (const [, i, k] of liste) {
         const ax = (i % W + 0.5) * CELL, ay = (Math.floor(i / W) + 0.5) * CELL, [rax, ray] = reel(ax, ay), [rbx, rby] = reel(ax + DXk[k] * CELL, ay + DYk[k] * CELL);
         const mx = (rax + rbx) / 2, my = (ray + rby) / 2, l = Math.hypot(rbx - rax, rby - ray) || 1, nx = -(rby - ray) / l, ny = (rbx - rax) / l;
-        const pts = []; for (let s = -16; s <= 16; s += 0.5) pts.push(L.lit(mx + nx * s, my + ny * s));
-        const p = Math.max(...pts); let n = 0; for (const v of pts) if (v >= p / 2) n++;
-        pic += p; larg += n * 0.5; lum += vu(mx, my);
+        const pts = [], ptc = [], ptv = [];
+        for (let s = -16; s <= 16; s += 0.5) { pts.push(L.lit(mx + nx * s, my + ny * s)); ptc.push(L.lit(mx + nx * s, my + ny * s, 0)); }
+        for (let s = -16; s <= 16; s += 1) ptv.push(vu(mx + nx * s, my + ny * s));
+        const [p, lg] = mi(pts, 0.5); pic += p; larg += lg; largC += mi(ptc, 0.5)[1];
+        largV += mi(ptv, 1, Math.min((ptv[0] + ptv[1]) / 2, (ptv[ptv.length - 1] + ptv[ptv.length - 2]) / 2))[1];
+        lum += vu(mx, my);
       }
       const m = Math.max(1, liste.length);
-      return { pic: +(pic / m).toFixed(3), largeur: +(larg / m).toFixed(2), vu: +(lum / m).toFixed(3), n: liste.length };
+      return { pic: +(pic / m).toFixed(3), largeur: +(larg / m).toFixed(2), largeurCordons: +(largC / m).toFixed(2), vu: +(lum / m).toFixed(3), largeurVue: +(largV / m).toFixed(2), n: liste.length };
     };
     const tronc = mesure(ar.slice(0, 24)), capillaire = mesure(cap);
-    return { phase: +peau.phase.toFixed(3), tronc, capillaire, rapportLargeur: +(tronc.largeur / Math.max(0.01, capillaire.largeur)).toFixed(2), rapportVu: +(tronc.vu / Math.max(0.001, capillaire.vu)).toFixed(2) };
+    const r = (a, b) => +(a / Math.max(0.001, b)).toFixed(2);
+    return { phase: +peau.phase.toFixed(3), tronc, capillaire, rapportLargeur: r(tronc.largeur, capillaire.largeur), rapportCordons: r(tronc.largeurCordons, capillaire.largeurCordons), rapportVue: r(tronc.largeurVue, capillaire.largeurVue), rapportVu: r(tronc.vu, capillaire.vu) };
   },
   // le chapelet : sur l'axe des 24 plus grosses veines montrées, la piste (cordons + voile, moyenne sur 3 × 3 texels) aux sommets
   // rapportée à celle du milieu des arêtes (1 : un tronc uniforme ; au-dessus, des perles à chaque cellule)
