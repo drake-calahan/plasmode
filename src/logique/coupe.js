@@ -1,14 +1,14 @@
 // PLASMODE v2 — la coupe : détruit les cellules d'un organisme à moins de `rayon` du segment (x0, y0)–(x1, y1).
-// Leur matière reste au sol, comme détritus (corps.js : mourirAuSol). La commande `couper` (validation, événement)
-// se construit par-dessus.
+// Leur matière reste au sol, comme détritus (corps.js : mourirAuSol) ; la plaie ne laisse pas de mucus (une pointe
+// peut y repousser tout de suite). La commande `couper` (validation, événement) se construit par-dessus.
 
 import { mourirAuSol } from './corps.js';
 
 /**
- * Coupe le corps de `org` le long du segment. `mucus` : le mucus laissé par la plaie.
+ * Coupe le corps de `org` le long du segment. `mucus` : le mucus laissé par la plaie (aucun par défaut).
  * @returns le nombre de cellules détruites.
  */
-export function couperSegment(monde, org, x0, y0, x1, y1, rayon = org.P.rayonCoupe, mucus = 1) {
+export function couperSegment(monde, org, x0, y0, x1, y1, rayon = org.P.rayonCoupe, mucus = 0) {
   const L = monde.L, liste = org.liste, dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy, r2 = rayon * rayon;
   let tues = 0;
   // à rebours : une cellule retirée est remplacée à sa place par la dernière de la liste, déjà vue

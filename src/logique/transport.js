@@ -7,13 +7,17 @@
 //                   − kr·(φ' − ψ) + (1 − coût)·J           échange avec la réserve locale, systole de la pompe
 //                   − hK·(φ' − phiCoeur)                   prélèvement du cœur (vers le trésor)
 // C = capacite·m + capaciteVeine·vol. Le système (diagonale + laplacien pondéré, symétrique défini positif) est
-// résolu par gradient conjugué préconditionné (Jacobi), en partant des concentrations du tic précédent.
+// résolu par gradient conjugué préconditionné (Jacobi). Départ extrapolé (departExtrapole) : les concentrations du tic
+// plus la variation de la solution d'un tic à l'autre (champs `solution` et `variation`, déclarés : un instantané
+// restauré repart du même point). Une cellule qui n'avait pas de solution au tic précédent part de sa concentration.
 //
 // Mise à jour en forme de flux : des concentrations φ' on tire chaque transfert (flux de chaque arête, entretien,
 // appétits, échange avec la réserve, pompe, prélèvement du cœur, absorption du sol, périssable), chacun retiré d'un
 // compte et ajouté à un autre ; le stock mobile est mis à jour par ces transferts, puis φ = stock / C. La matière est
-// donc conservée exactement, quelle que soit la tolérance du solveur. Un transfert qui sort d'une réserve ou d'un
-// chantier est borné par leur contenu ; une concentration négative (à peine, par la tolérance) se lit comme zéro.
+// donc conservée exactement, quelle que soit la tolérance du solveur (c'est la correction par le résidu du prototype :
+// φ + r·dt/C, écrite transfert par transfert). Un transfert qui sort d'une réserve ou d'un chantier est borné par leur
+// contenu ; une concentration négative (à peine, par la tolérance) se lit comme zéro. Le débit des arêtes que lisent
+// les veines se tire ensuite des concentrations de fin de transport.
 //
 // Construction (loi du minimum) : chaque cellule a un chantier par nutriment. Son appétit pour k (épaississement,
 // pointe) s'éteint quand le chantier couvre le besoin du prochain travail : épaissir jusqu'à la biomasse visée, plus,
@@ -147,10 +151,12 @@ function transporterOrganisme(monde, org) {
   const iTauM = 1 / P.tauTissu, iTauIn = 1 / P.tauRemplissage, iTauOut = 1 / P.tauRestitution, pompe = P.pompe, aspire = P.aspiration, gain = 1 - P.coutPompe;
   const mNeuve = P.mNeuve, absorption = P.absorption * dt, kQ = dt / P.tauFluxNet;
   const hc = E.coeur, coeurVivant = hc >= 0 && proprio[hc] === id, ondeCoeur = onde(tick % per, per);
+  const extrap = P.departExtrapole === 1, L = monde.L;
   const { x, b, dg, S, C, iK, d0: d0t, dT: dTt, aGk: aGkt, kr: krt, psi: psit, J: Jt } = T;
-  let iterations = 0;
+  let iterations = 0, baryP = 0, baryX = 0, baryY = 0;
   for (let k = 0; k < K; k++) {
     const phi = monde.phi[k], prov = monde.provision[k], chan = monde.chantier[k], Qm = monde.Qm[k], sK = T.sK[k];
+    const solution = monde.solution[k], variation = monde.variation[k];
     const sol = monde.reserve[k], richesse = monde.richesse[k];
     const cap = P.capacite[k], capV = P.capaciteVeine[k], capR = P.capaciteReserve[k], Kh = P.demiSaturation[k];
     const u0 = P.entretien[k], u1 = P.entretienVeine[k], comp = P.composition[k], pF = P.poidsFlux[k], perte = P.perte[k] * dt;
@@ -171,19 +177,17 @@ function transporterOrganisme(monde, org) {
       if (f > 0) { if (wi > 0) J = pompe * (pv > 0 ? pv : 0) * wi * f; else kr -= cR * aspire * wi * f; }
       let diag = Ct + c + aG + kr, rhs = Ct * ph + aG * pr + kr * psi + gain * J;
       if (i === hc && coeurVivant && hKb > 0 && phr > phiC) { diag += hKb; rhs += hKb * phiC; aHeart = a; }
-      dg[a] = diag; b[a] = rhs; x[a] = ph;
+      dg[a] = diag; b[a] = rhs;
+      if (extrap) { const v = ph + variation[i]; x[a] = v > 0 ? v : 0; } else x[a] = ph;
       iK[a] = ik; d0t[a] = d0; dTt[a] = dT; aGkt[a] = aG; krt[a] = kr; psit[a] = psi; Jt[a] = J;
     }
     iterations += gradientConjugue(T, n, nE, P.tolerance, P.iterationsMax);
+    // pour le départ du prochain tic : variation de la solution, si la cellule en avait une au tic précédent (née avant)
+    if (extrap) for (let a = 0; a < n; a++) { const i = liste[a], v = x[a]; variation[i] = ne_[i] < tick - 1 ? v - solution[i] : 0; solution[i] = v; }
 
-    // transferts : flux des arêtes (et débit, flux net lissé)
+    // transferts : flux des arêtes
     for (let a = 0; a < n; a++) S[a] = C[a] * phi[liste[a]];
-    for (let e = 0; e < nE; e++) {
-      const u = ea[e], v = eb[e], fr = eg[e] * (x[u] - x[v]), fd = fr * dt, s = ei[e];
-      S[u] -= fd; S[v] += fd;
-      Q[s] = (k === 0 ? 0 : Q[s]) + pF * (fr < 0 ? -fr : fr);
-      const qm = Qm[s]; Qm[s] = qm + kQ * (fr - qm);
-    }
+    for (let e = 0; e < nE; e++) { const u = ea[e], v = eb[e], fd = eg[e] * (x[u] - x[v]) * dt; S[u] -= fd; S[v] += fd; }
     // transferts locaux
     let brEntretien = 0, brPompe = 0, brPerissable = 0, extrait = 0, preleve = 0;
     for (let a = 0; a < n; a++) {
@@ -205,7 +209,7 @@ function transporterOrganisme(monde, org) {
       if (rs > 0) {
         const ri = richesse[i];
         let xa = ri > 0 ? absorption * (1 - psit[a] / ri) : 0;
-        if (xa > 0) { if (xa > rs) xa = rs; sol[i] = rs - xa; pv += xa; extrait += xa; u += xa * iDt; }
+        if (xa > 0) { if (xa > rs) xa = rs; sol[i] = rs - xa; pv += xa; extrait += xa; u += xa * iDt; baryP += xa; baryX += xa * (i % L); baryY += xa * ((i / L) | 0); }
       }
       // prélèvement du cœur : seulement le surplus au-dessus de phiCoeur
       let up = 0;
@@ -220,12 +224,24 @@ function transporterOrganisme(monde, org) {
       usage[i] += pF * u;
       brEntretien += brule; brPompe += pompeBrule;
     }
+    // débit et flux net lissé de chaque arête, que lisent les veines et le tissu : tirés des concentrations de fin de
+    // transport (après tous les transferts), comme le prototype, qui les tire de phi corrigé par le résidu du solveur.
+    // Avec un solveur exact, ce sont les flux des transferts ; à la tolérance de production, l'écart compte (veines
+    // épaisses 20 % moins volumineuses avec les flux des transferts, mesuré par tools/parite.mjs).
+    for (let e = 0; e < nE; e++) {
+      const fr = eg[e] * (phi[liste[ea[e]]] - phi[liste[eb[e]]]), s = ei[e];
+      Q[s] = (k === 0 ? 0 : Q[s]) + pF * (fr < 0 ? -fr : fr);
+      const qm = Qm[s]; Qm[s] = qm + kQ * (fr - qm);
+    }
     monde.brule[k] += brEntretien + brPompe + brPerissable;
     const cu = E.cumul;
     cu.entretien[k] += brEntretien; cu.pompe[k] += brPompe; cu.perissable[k] += brPerissable; cu.extrait[k] += extrait;
     crediterTresor(monde, org, k, preleve);
   }
   E.iterations = iterations;
+  // barycentre de l'absorption, lissé en tauBarycentre (moments lissés : leur rapport est le barycentre)
+  const kB = dt / P.tauBarycentre;
+  E.baryPoids += kB * (baryP - E.baryPoids); E.baryX += kB * (baryX - E.baryX); E.baryY += kB * (baryY - E.baryY);
 
   // ---- 4. satisfaction, épaississement (loi du minimum), chantiers devenus inutiles ----
   const kM = dt * iTauM, cu = E.cumul;

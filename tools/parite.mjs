@@ -1,17 +1,18 @@
 // PLASMODE v2 — parité du portage avec le prototype « morphologie » (cahier des charges, § 7). Outil hors logique.
 //
 //   node tools/parite.mjs [dossier du prototype] [--pompes 0,0.25] [--secondes 60,180,360,600] [--S 5] [--graines 1,2,3]
-//   node tools/parite.mjs [dossier] --coupe 200,53,42,57,38 [--pompes 0]   (la même coupe dans les deux modèles)
+//   node tools/parite.mjs [dossier] --coupe 200,53,42,57,38   (la même coupe dans les deux modèles)
 //
 // Joue la partie de référence (boîte ronde, 9 grains, joueur scripté, graine 7) dans le prototype et dans le portage,
-// avec les mêmes paramètres (la pompe est la seule valeur par défaut qui diffère : 0,25 dans le code du prototype, éteinte
-// dans le portage, voir docs/v2/notes-portage.md ; on mesure donc à chaque valeur de --pompes). À chaque instant : cellules,
-// biomasse, sucre extrait, prélèvement du cœur, grains reliés au cœur, longueur des veines épaisses, boucles, L/ACM, avec
-// les mesures de graphe du prototype (rendu.mjs : mesures, acm) appliquées aux deux. Images côte à côte (prototype à
-// gauche, portage à droite) dans shots/parite-pompe<p>.png. Avec --graines : moyennes sur ces graines, sans images (la
-// dynamique est chaotique, une partie n'est qu'un tirage). Avec --coupe t,x0,y0,x1,y1 : à t secondes, la même coupe (rayon 1,6)
-// dans les deux modèles, puis 180 s de suivi (grains reliés au cœur, livraison au cœur lissée sur 12 s) : le reroutage ;
-// images dans shots/parite-coupe-pompe<p>.png. Le dossier du prototype est une copie (cp -r) de l'instantané.
+// avec leurs valeurs par défaut (les mêmes depuis l'alignement sur la version finale) ; --pompes impose la pompe aux deux.
+// À chaque instant : cellules, biomasse, sucre extrait, prélèvement du cœur (cumul, et livraison moyenne des 60 dernières
+// secondes), grains reliés au cœur, longueur et volume des veines épaisses (D ≥ SEUIL du prototype : 20), boucles, part
+// des ponts, L/ACM, avec les mesures de graphe du prototype (rendu.mjs : mesures, acm) appliquées aux deux. Images côte
+// à côte (prototype à gauche, portage à droite) dans shots/parite-defaut.png (ou parite-pompe<p>.png). Avec --graines :
+// moyennes sur ces graines, sans images (la dynamique est chaotique, une partie n'est qu'un tirage). Avec --coupe
+// t,x0,y0,x1,y1 : à t secondes, la même coupe (rayon 1,6) dans les deux modèles, puis 180 s de suivi (grains reliés au
+// cœur, livraison au cœur lissée sur 12 s) : le reroutage ; images dans shots/parite-coupe-defaut.png. Le dossier du
+// prototype est une copie (cp -r) de sa version finale (/tmp/proto-final par défaut).
 
 import path from 'node:path';
 import { existsSync } from 'node:fs';
@@ -21,21 +22,24 @@ import { sceneReference, creerJoueurPrototype } from '../src/logique/scenes.js';
 import { couperSegment } from '../src/logique/coupe.js';
 import { image, mosaique, ecrireImage } from './voir.mjs';
 
-const args = process.argv.slice(2), o = { dossier: '/tmp/proto-corps', pompes: [0, 0.25], secondes: [60, 180, 360, 600], S: 5, graines: null, coupe: null };
+const args = process.argv.slice(2), o = { dossier: '/tmp/proto-final', pompes: [null], secondes: [60, 180, 360, 600], S: 5, graines: null, coupe: null };
 for (let a = 0; a < args.length; a++) {
   const v = args[a];
-  if (v === '--pompes') o.pompes = args[++a].split(',').map(Number);
+  if (v === '--pompes') o.pompes = args[++a].split(',').map(Number);   // imposées aux deux modèles
   else if (v === '--secondes') o.secondes = args[++a].split(',').map(Number);
   else if (v === '--S') o.S = Number(args[++a]);
   else if (v === '--graines') o.graines = args[++a].split(',').map(Number);
   else if (v === '--coupe') o.coupe = args[++a].split(',').map(Number);
   else o.dossier = v;
 }
-if (!existsSync(path.join(o.dossier, 'reseau.mjs'))) throw new Error(`parite : pas de prototype dans ${o.dossier} (copier l'instantané avec cp -r)`);
+if (!existsSync(path.join(o.dossier, 'reseau.mjs'))) throw new Error(`parite : pas de prototype dans ${o.dossier} (copier sa version finale avec cp -r)`);
 const charger = f => import(pathToFileURL(path.join(path.resolve(o.dossier), f)).href);
 const { boiteRonde, grain, semer, Joueur, GRAINS9, grainsRelies } = await charger('scenes.mjs');
 const rendu = await charger('rendu.mjs');
 const racine = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'shots');
+const SEUIL = rendu.SEUIL ?? 8;                              // veine « épaisse » : D ≥ SEUIL (20 dans la version finale)
+const surcharges = pompe => pompe === null ? {} : { pompe };   // null : les valeurs par défaut de chaque modèle
+const nomReglage = pompe => pompe === null ? 'defaut' : `pompe${pompe}`;
 
 // --- mesures du portage, dans les formes qu'attendent les mesures du prototype ---
 const vueGraphe = (monde, org) => ({ W: monde.L, H: monde.H, N: monde.N, n: org.n, list: org.liste, D: monde.D });
@@ -55,46 +59,49 @@ const somme = (t, liste, n) => { let s = 0; for (let a = 0; a < n; a++) s += t[l
 
 function ligne(nom, v) {
   return `${nom.padEnd(9)} cellules ${v.cellules.toFixed(0).padStart(4)}  biomasse ${v.biomasse.toFixed(1).padStart(6)}  extrait ${v.extrait.toFixed(0).padStart(5)}  coeur ${v.coeur.toFixed(0).padStart(4)}` +
-    `  nees ${v.nees.toFixed(0).padStart(4)}  mortes ${v.mortes.toFixed(0).padStart(4)}  relies ${v.relies.toFixed(1)}  L ${v.longueur.toFixed(0).padStart(4)}  boucles ${v.boucles.toFixed(1).padStart(4)}` +
-    `  L/ACM ${v.lacm.toFixed(2)}  its ${v.its.toFixed(0)}  coeur a ${v.depl.toFixed(1)} cases`;
+    `  livre ${v.livre.toFixed(2)}  nees ${v.nees.toFixed(0).padStart(4)}  mortes ${v.mortes.toFixed(0).padStart(4)}  relies ${v.relies.toFixed(1)}  L ${v.longueur.toFixed(0).padStart(4)}` +
+    `  vol ${v.volume.toFixed(0).padStart(4)}  boucles ${v.boucles.toFixed(1).padStart(4)}  ponts ${v.ponts.toFixed(2)}  L/ACM ${v.lacm.toFixed(2)}  its ${v.its.toFixed(0)}  coeur a ${v.depl.toFixed(1)} cases`;
 }
 
 // Mesures d'un instant, dans le prototype (M) et dans le portage (monde, org).
-function mesurerPrototype(M) {
-  const g = rendu.mesures(M), r = grainsRelies(M).map(i => M.grains[i]), a = rendu.acm(r), c = M.coeur;
-  return { cellules: M.n, biomasse: somme(M.m, M.list, M.n), extrait: M.aExt, coeur: M.aCoeur, nees: M.born, mortes: M.dead, relies: r.length,
-    longueur: g.longueur, boucles: g.boucles, lacm: a > 0 ? g.longueur / a : 0, its: M.its, depl: Math.hypot(c % M.W - 60, ((c / M.W) | 0) - 45) };
+// `livre` : prélèvement moyen du cœur (sucre/s) sur les 60 secondes qui précèdent (cumuls de chaque seconde dans `hist`).
+const livraison = (hist, s) => s >= 60 ? (hist[s] - hist[s - 60]) / 60 : hist[s] / Math.max(1, s);
+function mesurerPrototype(M, hist) {
+  const g = rendu.mesures(M, SEUIL), r = grainsRelies(M).map(i => M.grains[i]), a = rendu.acm(r), c = M.coeur;
+  return { cellules: M.n, biomasse: somme(M.m, M.list, M.n), extrait: M.aExt, coeur: M.aCoeur, livre: livraison(hist, hist.length - 1), nees: M.born, mortes: M.dead, relies: r.length,
+    longueur: g.longueur, volume: g.volume, boucles: g.boucles, ponts: g.ponts, lacm: a > 0 ? g.longueur / a : 0, its: M.its, depl: Math.hypot(c % M.W - 60, ((c / M.W) | 0) - 45) };
 }
-function mesurerPortage(monde, org) {
-  const g = rendu.mesures(vueGraphe(monde, org)), r = grainsReliesPortage(monde, org), a = rendu.acm(r), cu = org.etat.cumul, c = org.etat.coeur;
-  return { cellules: org.n, biomasse: somme(monde.m, org.liste, org.n), extrait: cu.extrait[0], coeur: cu.coeur[0], nees: org.etat.nees, mortes: org.etat.mortes, relies: r.length,
-    longueur: g.longueur, boucles: g.boucles, lacm: a > 0 ? g.longueur / a : 0, its: org.etat.iterations, depl: Math.hypot(c % monde.L - 60, ((c / monde.L) | 0) - 45) };
+function mesurerPortage(monde, org, hist) {
+  const g = rendu.mesures(vueGraphe(monde, org), SEUIL), r = grainsReliesPortage(monde, org), a = rendu.acm(r), cu = org.etat.cumul, c = org.etat.coeur;
+  return { cellules: org.n, biomasse: somme(monde.m, org.liste, org.n), extrait: cu.extrait[0], coeur: cu.coeur[0], livre: livraison(hist, hist.length - 1), nees: org.etat.nees, mortes: org.etat.mortes, relies: r.length,
+    longueur: g.longueur, volume: g.volume, boucles: g.boucles, ponts: g.ponts, lacm: a > 0 ? g.longueur / a : 0, its: org.etat.iterations, depl: Math.hypot(c % monde.L - 60, ((c / monde.L) | 0) - 45) };
 }
 
 /** Joue la partie de référence dans les deux modèles ; rend les mesures aux instants demandés (et les images si S > 0). */
 function jouer(pompe, graine, secondes, S, journal) {
-  const M = boiteRonde({ pompe }, graine);
+  const M = boiteRonde(surcharges(pompe), graine);
   for (const [gx, gy, gr, q] of GRAINS9) grain(M, gx, gy, gr, q);
   semer(M, 60, 45, 2);
   const J = new Joueur(M);
-  const { monde, org } = sceneReference({ graine, surcharges: { pompe } });
+  const { monde, org } = sceneReference({ graine, surcharges: surcharges(pompe) });
   const joueur = creerJoueurPrototype(monde, org);
-  const images = [], mesures = [], fin = Math.max(...secondes) * 10;
+  const images = [], mesures = [], fin = Math.max(...secondes) * 10, histP = [0], histQ = [0];
   for (let t = 1; t <= fin; t++) {
     J.tic(); M.step();
     joueur.tic(); avancer(monde);
+    if (t % 10 === 0) { histP.push(M.aCoeur); histQ.push(org.etat.cumul.coeur[0]); }
     if (t === 2 && journal) {   // l'attrait de la première intention (choisie au tic 1) : le même champ des deux côtés
       let ecart = 0, pos = 0; for (let i = 0; i < M.N; i++) { const e = Math.abs(M.pref[i] - org.attrait[i]); if (e > ecart) ecart = e; if (org.attrait[i] > 0) pos++; }
       console.log(`attrait de la première intention : ${pos} cellules > 0, écart maximal au prototype ${ecart}`);
     }
     if (t % 10 || !secondes.includes(t / 10)) continue;
-    const vP = mesurerPrototype(M), vQ = mesurerPortage(monde, org);
+    const vP = mesurerPrototype(M, histP), vQ = mesurerPortage(monde, org, histQ);
     mesures.push({ t: t / 10, vP, vQ });
     if (journal) { console.log(`t=${t / 10}s`); console.log(ligne('prototype', vP)); console.log(ligne('portage', vQ)); }
     if (S > 0) {
       const titre = v => [`t=${t / 10}s cellules ${v.cellules} biomasse ${v.biomasse.toFixed(0)}`, `relies ${v.relies}  L ${v.longueur.toFixed(0)}  boucles ${v.boucles}`];
       images.push(rendu.image(M, { S, cadre: M.cadre, grains: M.grains, titre: ['prototype', ...titre(vP)] }));
-      images.push(image(monde, { S, titre: ['portage', ...titre(vQ)] }));
+      images.push(image(monde, { S, seuil: SEUIL, titre: ['portage', ...titre(vQ)] }));
     }
   }
   return { mesures, images };
@@ -102,16 +109,16 @@ function jouer(pompe, graine, secondes, S, journal) {
 
 /** La même coupe dans les deux modèles (graine 7), puis 180 s de suivi : grains reliés au cœur, livraison au cœur. */
 function couper(pompe, [tc, x0, y0, x1, y1]) {
-  const M = boiteRonde({ pompe }, 7);
+  const M = boiteRonde(surcharges(pompe), 7);
   for (const [gx, gy, gr, q] of GRAINS9) grain(M, gx, gy, gr, q);
   semer(M, 60, 45, 2);
   const J = new Joueur(M);
-  const { monde, org } = sceneReference({ surcharges: { pompe } });
+  const { monde, org } = sceneReference({ surcharges: surcharges(pompe) });
   const joueur = creerJoueurPrototype(monde, org);
   const lP = [], lQ = [], images = [], moy = t => t.reduce((a, b) => a + b, 0) / t.length, T = tc * 10;
   const vue = (titre, tp, tq) => {
     images.push(rendu.image(M, { S: 4, cadre: M.cadre, grains: M.grains, titre: [`prototype ${titre}`, `livre ${moy(lP).toFixed(2)}  relies ${grainsRelies(M).length}`] }));
-    images.push(image(monde, { S: 4, titre: [`portage ${titre}`, `livre ${moy(lQ).toFixed(2)}  relies ${grainsReliesPortage(monde, org).length}`] }));
+    images.push(image(monde, { S: 4, seuil: SEUIL, titre: [`portage ${titre}`, `livre ${moy(lQ).toFixed(2)}  relies ${grainsReliesPortage(monde, org).length}`] }));
   };
   for (let t = 1; t <= T + 1800; t++) {
     J.tic(); M.step(); joueur.tic(); avancer(monde);
@@ -127,17 +134,17 @@ function couper(pompe, [tc, x0, y0, x1, y1]) {
       if ([300, 900, 1800].includes(t - T)) vue(`+${(t - T) / 10}s`);
     }
   }
-  const chemin = path.join(racine, `parite-coupe-pompe${pompe}.png`);
+  const chemin = path.join(racine, `parite-coupe-${nomReglage(pompe)}.png`);
   ecrireImage(chemin, mosaique(images, 2)); console.log(chemin);
 }
 
 if (o.coupe) {
-  for (const pompe of o.pompes) { console.log(`\n=== coupe, pompe ${pompe}, graine 7 ===`); couper(pompe, o.coupe); }
+  for (const pompe of o.pompes) { console.log(`\n=== coupe, ${nomReglage(pompe)}, graine 7 ===`); couper(pompe, o.coupe); }
 } else if (!o.graines) {
   for (const pompe of o.pompes) {
-    console.log(`\n=== pompe ${pompe}, graine 7 ===`);
+    console.log(`\n=== ${nomReglage(pompe)}, graine 7 ===`);
     const { images } = jouer(pompe, 7, o.secondes, o.S, true);
-    const chemin = path.join(racine, `parite-pompe${pompe}.png`);
+    const chemin = path.join(racine, `parite-${nomReglage(pompe)}.png`);
     ecrireImage(chemin, mosaique(images, 2)); console.log(chemin);
   }
 } else {
@@ -151,7 +158,7 @@ if (o.coupe) {
         for (const [cle, v] of [['vP', vP], ['vQ', vQ]]) for (const nom of Object.keys(v)) s[cle][nom] = (s[cle][nom] || 0) + v[nom] / o.graines.length;
       }
     }
-    console.log(`\n=== pompe ${pompe}, moyenne sur les graines ${o.graines.join(',')} ===`);
+    console.log(`\n=== ${nomReglage(pompe)}, moyenne sur les graines ${o.graines.join(',')} ===`);
     for (const [t, s] of somme) { console.log(`t=${t}s`); console.log(ligne('prototype', s.vP)); console.log(ligne('portage', s.vQ)); }
   }
 }

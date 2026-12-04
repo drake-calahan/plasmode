@@ -1,7 +1,7 @@
 // PLASMODE v2 — anisotropie de la maille : la partie de référence sans et avec bruit des longueurs d'arêtes, et
 // l'histogramme des directions des veines épaisses dans les deux cas (outil hors logique).
 //
-//   node tools/anisotropie.mjs [--bruit 0.15] [--secondes 600] [--graines 7,1,2,3] [--seuil 8] [--rayon 3]
+//   node tools/anisotropie.mjs [--bruit 0.15] [--secondes 600] [--graines 7,1,2,3] [--seuil 20] [--rayon 3]
 //
 // Pour chaque veine épaisse (D ≥ seuil), deux mesures de direction :
 //  - la direction de ses arêtes (Est-Ouest, Nord-Sud, deux diagonales), pondérée par la longueur ;
@@ -18,7 +18,7 @@ import { avancer } from '../src/logique/monde.js';
 import { sceneReference, creerJoueurPrototype } from '../src/logique/scenes.js';
 import { image, mosaique, ecrireImage, texte } from './voir.mjs';
 
-const args = process.argv.slice(2), o = { bruit: 0.15, secondes: 600, graines: [7, 1, 2, 3], seuil: 8, rayon: 3 };
+const args = process.argv.slice(2), o = { bruit: 0.15, secondes: 600, graines: [7, 1, 2, 3], seuil: 20, rayon: 3 };
 for (let a = 0; a < args.length; a++) {
   const v = args[a];
   if (v === '--bruit') o.bruit = Number(args[++a]);

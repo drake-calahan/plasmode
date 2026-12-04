@@ -2,7 +2,9 @@
 // part de lui. Il prélève le surplus qui lui parvient (voir transport.js : un puits proportionnel à ce qui dépasse
 // `phiCoeur`, modulé par le battement) ; ce prélèvement tire des troncs vers lui et entre dans le TRÉSOR de
 // l'organisme (`org.etat.tresor[k]`, un compte de matière), plafonné par `tresorMax[k]` : le trop-plein brûle.
-// Un cœur mort renaît au battement suivant sur la cellule aux plus grosses veines ; un cœur affamé remonte le courant.
+// Un cœur mort renaît au battement suivant sur la cellule aux plus grosses veines ; un cœur affamé se déplace d'une
+// cellule par seconde à travers le corps, par défaut vers le barycentre de l'absorption de nourriture (il suit le corps
+// qui migre ; les deux autres règles du prototype le ramenaient vers les zones épuisées, d'où vient le sucre recyclé).
 
 import { ordre, publier } from './monde.js';
 
@@ -24,16 +26,38 @@ export function replacerCoeur(monde, org) {
   return b;
 }
 
-/** Étape d'une fois par seconde : un cœur affamé (presque plus de surplus de sucre) passe sur la voisine la plus riche. */
+/**
+ * Étape d'une fois par seconde : un cœur affamé (presque plus de surplus de sucre) passe sur une voisine de son corps,
+ * selon `coeurMobile` : 3, la plus proche du barycentre lissé de l'absorption (org.etat.baryX / baryPoids, baryY /
+ * baryPoids : voir transport.js), s'il est plus proche qu'elle ; 1, celle d'où vient le plus fort flux net entrant de
+ * sucre (flux lissé Qm de l'arête) ; 2, la plus riche en sucre ; 0, il ne bouge pas. Égalité : la première voisine.
+ */
 export function deplacerCoeurs(monde) {
-  const orgs = ordre(monde);
+  const orgs = ordre(monde), { L, voisin, proprio } = monde, phi = monde.phi[0];
   for (let o = 0; o < orgs.length; o++) {
-    const org = orgs[o], P = org.P, c = org.etat.coeur, id = org.id;
-    if (c < 0 || monde.proprio[c] !== id || !P.coeurMobile) continue;
-    const phi = monde.phi[0];
+    const org = orgs[o], P = org.P, E = org.etat, c = E.coeur, id = org.id, regle = P.coeurMobile;
+    if (c < 0 || proprio[c] !== id || regle === 0) continue;
     if (phi[c] - P.phiCoeur[0] >= P.faimCoeur) continue;
-    let b = c, bp = phi[c];
-    for (let d = 0; d < 8; d++) { const j = c + monde.voisin[d]; if (monde.proprio[j] === id && phi[j] > bp) { bp = phi[j]; b = j; } }
+    let b = c;
+    if (regle === 3) {
+      if (!(E.baryPoids > 0)) continue;
+      const tx = E.baryX / E.baryPoids, ty = E.baryY / E.baryPoids, cx = c % L - tx, cy = ((c / L) | 0) - ty;
+      let bd = cx * cx + cy * cy;
+      for (let d = 0; d < 8; d++) {
+        const j = c + voisin[d]; if (proprio[j] !== id) continue;
+        const dx = j % L - tx, dy = ((j / L) | 0) - ty, dd = dx * dx + dy * dy; if (dd < bd) { bd = dd; b = j; }
+      }
+    } else if (regle === 2) {
+      let bp = phi[c];
+      for (let d = 0; d < 8; d++) { const j = c + voisin[d]; if (proprio[j] === id && phi[j] > bp) { bp = phi[j]; b = j; } }
+    } else {
+      // l'arête k de c mène à j (flux signé de c vers j) ; l'arête k de h mène à c (flux signé de h vers c)
+      const Qm = monde.Qm[0]; let bq = 0;
+      for (let k = 0; k < 4; k++) {
+        const j = c + voisin[2 * k], qj = -Qm[4 * c + k]; if (proprio[j] === id && qj > bq) { bq = qj; b = j; }
+        const h = c + voisin[2 * k + 1], qh = Qm[4 * h + k]; if (proprio[h] === id && qh > bq) { bq = qh; b = h; }
+      }
+    }
     if (b !== c) placerCoeur(monde, org, b);
   }
 }

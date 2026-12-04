@@ -56,12 +56,12 @@ const COS96 = Array.from({ length: 96 }, (_, k) => Math.cos(2 * Math.PI * k / 96
 
 /**
  * Image d'un monde. options : S (pixels par cellule, 6), cadre [x0, y0, x1, y1] en cellules (monde.etat.cadre ou toute
- * la maille), titre (une ligne ou une liste), seuil (conductance d'une veine épaisse, 8), onde (montrer le pouls),
+ * la maille), titre (une ligne ou une liste), seuil (conductance d'une veine épaisse, 20 comme le prototype), onde (montrer le pouls),
  * gisements (anneaux, oui par défaut), intentions (croix, oui par défaut).
  * @returns {{ w: number, h: number, px: Uint8Array }} pixels RVB, ligne par ligne
  */
 export function image(monde, opts = {}) {
-  const S = opts.S || 6, seuil = opts.seuil || 8, L = monde.L;
+  const S = opts.S || 6, seuil = opts.seuil || 20, L = monde.L;
   const [cx0, cy0, cx1, cy1] = opts.cadre || monde.etat.cadre || [0, 0, monde.L, monde.H];
   const lignes = opts.titre ? (Array.isArray(opts.titre) ? opts.titre : [opts.titre]) : [], bandeau = lignes.length ? 6 + 14 * lignes.length : 0;
   const w = (cx1 - cx0) * S, h = (cy1 - cy0) * S + bandeau, px = new Uint8Array(w * h * 3), img = { w, h, px };

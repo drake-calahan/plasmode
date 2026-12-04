@@ -1,6 +1,6 @@
 // PLASMODE v2 — paramètres d'un organisme (`org.P`) : les constantes de ses règles, issues plus tard de son génome.
-// Les valeurs par défaut sont celles du prototype « morphologie » (instantané du 04/12) ; à un nutriment, elles redonnent
-// son comportement. Unités : la cellule (longueur), la seconde (temps), l'unité de matière (quantité d'un nutriment).
+// Les valeurs par défaut sont celles de la version finale du prototype « morphologie » (04/12) ; à un nutriment, elles
+// redonnent son comportement. Unités : la cellule (longueur), la seconde (temps), l'unité de matière (quantité d'un nutriment).
 // Un paramètre qui dépend du nutriment est un tableau de longueur K (nutriment 0 : le sucre).
 
 import { huitiemes } from './alea.js';
@@ -18,14 +18,14 @@ export const SCALAIRES = {
   Dmax: [3600, 'conductance', 'conductance plafond (au-dessus de Dmin)'],
   Qh: [9, 'matière/s', 'flux de demi-saturation de la veine'],
   mu: [1.25, '-', 'exposant de renforcement (multiple de 1/8 entre 0 et 3) : au-dessus de 1, les troncs gagnent sur les capillaires'],
-  tauMonte: [4, 's', 'temps de croissance d\'une veine'],
-  tauDescend: [8, 's', 'temps de décroissance d\'une veine sans empreinte'],
+  tauMonte: [2, 's', 'temps de croissance d\'une veine'],
+  tauDescend: [4, 's', 'temps de décroissance d\'une veine sans empreinte (court : les veines parallèles se résorbent en un tronc)'],
   // --- empreinte (mémoire de service d'une veine) ---
   tauMarquage: [60, 's', 'temps de marquage : une veine doit servir longtemps pour être marquée'],
   tauOubli: [150, 's', 'temps d\'oubli de l\'empreinte'],
   kEmpreinte: [8, '-', 'une empreinte pleine ralentit la décroissance de la veine d\'un facteur 1 + kEmpreinte'],
-  Dempreinte: [50, 'conductance', 'conductance de demi-marquage'],
-  pEmpreinte: [0, '-', 'l\'empreinte protège le tissu : biomasse visée au moins pEmpreinte × empreinte (0 : règle éteinte)'],
+  Dempreinte: [150, 'conductance', 'conductance de demi-marquage'],
+  pEmpreinte: [0.6, 'biomasse', 'l\'empreinte protège le tissu : biomasse visée au moins pEmpreinte × empreinte (le tracé d\'un ancien tronc survit un temps ; 0 : règle éteinte)'],
   // --- tissu ---
   mNeuve: [0.5, 'biomasse', 'biomasse d\'une cellule neuve (son prix : composition × mNeuve)'],
   tauTissu: [10, 's', 'temps d\'ajustement du tissu vers sa biomasse visée'],
@@ -35,8 +35,8 @@ export const SCALAIRES = {
   kGaine: [0.3, '-', 'gaine : la voisine d\'un tronc est entretenue comme si elle portait kGaine × (usage du tronc − qGaine)'],
   qGaine: [0.1, 'matière/s', 'usage d\'une voisine au-dessus duquel la gaine joue'],
   pVeine: [0.6, 'biomasse', 'biomasse visée maximale que donne la protection par une grosse veine'],
-  Dprotege: [8, 'conductance', 'une veine plus épaisse que Dprotege protège sa cellule même sans flux net'],
-  DprotegeDemi: [30, 'conductance', 'excès de conductance de demi-protection'],
+  Dprotege: [25, 'conductance', 'une veine plus épaisse que Dprotege protège sa cellule même sans flux net'],
+  DprotegeDemi: [90, 'conductance', 'excès de conductance de demi-protection'],
   mNourrie: [0.8, 'biomasse', 'le tissu posé sur un gisement est entretenu au moins à ce niveau'],
   mMort: [0.08, 'biomasse', 'seuil de mort d\'une cellule'],
   recyclage: [0.6, '-', 'part de la matière du tissu rendue (à la réserve) quand il se résorbe ou qu\'une cellule meurt entourée ; le reste brûle'],
@@ -50,29 +50,30 @@ export const SCALAIRES = {
   largeur1: [2, 'note', 'élargissement du front par unité de concentration moyenne (riche : front large)'],
   // --- exploration sans cible (financée par le surplus) ---
   gExploratrice: [0.3, 'conductance', 'appétit d\'une pointe exploratrice'],
-  phiExploratrice: [0.7, 'concentration', 'une exploratrice ne puise qu\'au-dessus de ce niveau (surplus)'],
-  bloc: [10, 'cellules', 'une seule exploratrice par bloc de bloc × bloc cellules (inhibition latérale)'],
+  phiExploratrice: [0.4, 'concentration', 'une exploratrice ne puise qu\'au-dessus de ce niveau (surplus)'],
+  bloc: [16, 'cellules', 'une seule exploratrice par bloc de bloc × bloc cellules (inhibition latérale)'],
   mucusBloquant: [0.5, '-', 'une pointe n\'entre pas dans le mucus plus frais que ce niveau (sauf attrait, gisement ou odeur)'],
   wNourriture: [3, 'note', 'prime d\'une cellule libre posée sur un gisement'],
   wOdeur: [2, 'note', 'poids de l\'odeur des gisements'],
   wMucus: [2, 'note', 'pénalité du mucus (mémoire externe des lieux déjà parcourus)'],
-  wBruit: [1.5, 'note', 'poids du bruit fixe (retiré à chaque époque)'],
-  wInertie: [1, 'note', 'prime à la direction de naissance de la cellule (pénalité si demi-tour)'],
-  wJeune: [0, 'note', 'prime à la jeunesse dans l\'élection de l\'exploratrice d\'un bloc (0 : règle éteinte)'],
+  wBruit: [1, 'note', 'poids du bruit fixe (retiré à chaque époque)'],
+  wInertie: [2, 'note', 'prime à la direction de naissance de la cellule (pénalité si demi-tour)'],
+  wJeune: [3, 'note', 'prime à la jeunesse dans l\'élection de l\'exploratrice d\'un bloc : le pseudopode qui avance garde le rôle (0 : règle éteinte)'],
   ageJeune: [200, 'tics', 'âge auquel la prime à la jeunesse s\'annule'],
-  epoqueBruit: [300, 'tics', 'le bruit d\'exploration est retiré toutes les epoqueBruit tics'],
+  epoqueBruit: [1200, 'tics', 'le bruit d\'exploration est retiré toutes les epoqueBruit tics'],
   // --- pouls ---
   periodePouls: [60, 'tics', 'tics entre deux battements du cœur'],
   refractaire: [30, 'tics', 'période réfractaire d\'une cellule'],
   vitesseOnde: [1, 'cellules/tic', 'couches de cellules franchies par l\'onde à chaque tic'],
-  pompe: [0, '1/s', 'systole (essai, éteinte) : part de sa réserve qu\'une masse injecte dans les veines par seconde au pic de l\'onde'],
-  aspiration: [1.5, '1/s', 'diastole : la masse aspire les veines vers sa réserve (conductance par unité de capacité, au creux de l\'onde)'],
+  pompe: [0.15, '1/s', 'systole : part de sa réserve qu\'une masse injecte dans les veines par seconde au pic de l\'onde (force du pouls : stable = arbres, fort = boucles)'],
+  aspiration: [1, '1/s', 'diastole : la masse aspire les veines vers sa réserve (conductance par unité de capacité, au creux de l\'onde)'],
   mPompe0: [0.4, 'biomasse', 'seules les masses pompent : facteur 0 sous mPompe0'],
   mPompe1: [0.8, 'biomasse', '… et 1 au-dessus de mPompe1'],
   coutPompe: [0.03, '-', 'part de la matière pompée qui brûle (prix du pouls)'],
   // --- cœur ---
   modulationCoeur: [0.5, '-', 'modulation du prélèvement du cœur par le battement (collecte / relâche)'],
-  coeurMobile: [1, '-', '1 : un cœur affamé remonte le courant (vers la voisine la plus riche), une cellule par seconde'],
+  coeurMobile: [3, '-', 'déplacement d\'un cœur affamé, une cellule par seconde à travers le corps : 3 vers le barycentre lissé de l\'absorption, 1 vers la voisine d\'où vient le plus fort flux net entrant de sucre, 2 vers la voisine la plus riche en sucre, 0 fixe'],
+  tauBarycentre: [20, 's', 'lissage du barycentre de l\'absorption de nourriture (cible du cœur affamé)'],
   faimCoeur: [0.05, 'concentration', 'le cœur est affamé quand le surplus de sucre (phi − phiCoeur) passe sous ce seuil'],
   tauRevenu: [10, 's', 'lissage du revenu (prélèvement du cœur par seconde)'],
   // --- intentions et coupes (commandes) ---
@@ -80,8 +81,9 @@ export const SCALAIRES = {
   porteeIntention: [60, 'cellules', 'portée de l\'attrait d\'une intention (décroît avec la distance géodésique)'],
   rayonCoupe: [1.5, 'cellules', 'une coupe détruit les cellules à moins de cette distance du segment'],
   // --- solveur ---
-  tolerance: [1e-4, '-', 'tolérance relative du gradient conjugué'],
-  iterationsMax: [200, '-', 'itérations du gradient conjugué au plus'],
+  tolerance: [1e-3, '-', 'tolérance relative du gradient conjugué (plus large, l\'économie change : le prototype l\'a mesuré)'],
+  iterationsMax: [200, '-', 'itérations du gradient conjugué au plus (un garde-fou : le modèle exige un solveur convergé)'],
+  departExtrapole: [1, '-', '1 : le gradient conjugué part de phi + la variation de sa solution au tic précédent (moins d\'itérations) ; 0 : de phi'],
 };
 
 /** Paramètres par nutriment : [valeur du sucre (k = 0), valeur des autres nutriments, unité, effet]. */
@@ -124,6 +126,8 @@ export function parametres(surcharges = {}, K = 1) {
     } else throw new RangeError(`parametres : paramètre inconnu « ${nom} »`);
   }
   if (huitiemes(P.mu) < 0) throw new RangeError('parametres : mu doit être un multiple de 1/8 entre 0 et 3');
+  if (![0, 1, 2, 3].includes(P.coeurMobile)) throw new RangeError('parametres : coeurMobile vaut 0, 1, 2 ou 3');
+  if (P.departExtrapole !== 0 && P.departExtrapole !== 1) throw new RangeError('parametres : departExtrapole vaut 0 ou 1');
   if (!(P.composition.some(c => c > 0))) throw new RangeError('parametres : le tissu doit contenir au moins un nutriment');
   // une copie littérale : l'objet construit propriété par propriété est un dictionnaire pour le moteur JavaScript, et ses
   // nombres, mêlés aux calculs des boucles chaudes, y seraient mis en boîte à chaque tic (allocations)

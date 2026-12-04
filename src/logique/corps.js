@@ -18,6 +18,8 @@ export function installerCorps(monde) {
   champ(monde, 'phi', { nutriment: true });                 // concentration du stock mobile
   champ(monde, 'provision', { nutriment: true });           // réserve locale (quantité)
   champ(monde, 'chantier', { nutriment: true });            // matière mise de côté pour construire (quantité)
+  champ(monde, 'solution', { nutriment: true });            // concentration rendue par le gradient conjugué au dernier tic
+  champ(monde, 'variation', { nutriment: true });           // sa variation d'un tic à l'autre (départ extrapolé du solveur)
   champ(monde, 'vol');                                      // volume des veines de la cellule : Σ L·√D / 2 sur ses 8 arêtes
   champ(monde, 'usage');                                    // usage du tissu au dernier tic (flux net, appétits, absorption)
   champ(monde, 'sat', { defaut: 1 });                       // satisfaction de l'entretien au dernier tic, de 0 à 1
@@ -84,6 +86,9 @@ export function etatOrganisme(K) {
     phiMoy: 0,             // concentration moyenne du sucre, pondérée par la biomasse, au dernier tic
     pointes: 0, exploratrices: 0,   // pointes servies au dernier tic
     iterations: 0,         // itérations du gradient conjugué au dernier tic (somme sur les nutriments)
+    // absorption de nourriture lissée (tous nutriments) et ses moments en x et en y : leur rapport est le barycentre de
+    // l'absorption, vers lequel se déplace un cœur affamé (coeur.js)
+    baryPoids: 0, baryX: 0, baryY: 0,
     nees: 0, mortes: 0,    // cellules nées et mortes depuis le début
     cumul,
   };
