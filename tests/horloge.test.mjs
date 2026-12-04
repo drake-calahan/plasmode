@@ -152,6 +152,24 @@ test('horloge : une image très longue ne provoque pas de rattrapage, l\'excéde
   assert.equal(avancerHorloge(creerHorloge({ ticsMax: 100 }), 5), 50);
 });
 
+test('horloge : sous la cadence plancher vitesse / (ticsMax · dt), le plafond l\'emporte sur le compte (limite déclarée)', () => {
+  // « au plus ticsMax tics par image » et « vitesse × temps / dt tics à un tic près, quelle que soit la cadence » ne
+  // tiennent ensemble qu'au-dessus de vitesse / (ticsMax · dt) images par seconde. Au plancher, le compte tient ; en
+  // deçà, chaque image joue le plafond, le plus qu'une horloge puisse jouer sans le dépasser, et le reste est abandonné.
+  for (const vitesse of [1, 2, 4]) {
+    const plancher = vitesse / (5 * 0.1);                        // 2, 4 et 8 images par seconde
+    const h = creerHorloge({}); regler(h, vitesse);
+    assert.ok(Math.abs(passer(h, 10 * plancher, 1 / plancher) - 100 * vitesse) <= 1, `vitesse ${vitesse}, au plancher de ${plancher} images par seconde`);
+    for (const cadence of [plancher * 0.95, plancher * 7 / 8, plancher / 2]) {
+      const g = creerHorloge({}); regler(g, vitesse);
+      for (let image = 0; image < 40; image++) assert.equal(avancerHorloge(g, 1 / cadence), 5, `vitesse ${vitesse}, ${cadence} images par seconde, image ${image}`);
+    }
+  }
+  // l'exemple relevé : à la vitesse 4 et 7 images par seconde, 350 tics en 10 s au lieu de 400 (70 images, 5 tics chacune)
+  const h = creerHorloge({}); regler(h, 4);
+  assert.equal(passer(h, 70, 1 / 7), 350);
+});
+
 test('horloge : durées nulles, négatives, illisibles ou énormes', () => {
   const h = creerHorloge({}); avancerHorloge(h, 0.03);
   const alpha = h.alpha; assert.ok(Math.abs(alpha - 0.3) < 1e-9);
