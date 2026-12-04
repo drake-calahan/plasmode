@@ -705,6 +705,7 @@ void seedRnd(){
 
 // ---- les veines : les six arêtes du carré dont les coins sont quatre centres de cellules voisins ----
 vec2 vT; float vLat;             // de la veine retenue : tangente (dans le sens de l'arête), écart signé à l'axe (unités)
+float gW, gT;                    // de l'agent : son tempérament, la moitié de battement en cours (pour son tirage aux carrefours)
 // f : position dans le carré (en cellules) ; a → b : l'arête ; code : force (partie entière) et débit signé (partie décimale)
 // pl : battement vu par l'agent (0 : simple question de géométrie, pour une naissance) ; cap : sa direction
 void arete(vec2 f, vec2 a, vec2 b, float code, vec2 cap, float pl, inout vec4 best, inout float bs){
@@ -719,9 +720,16 @@ void arete(vec2 f, vec2 a, vec2 b, float code, vec2 cap, float pl, inout vec4 be
   vec2 t = ba*inversesqrt(L2);
   float score = d/w;
   if(pl != 0.0){
-    float sg = q*pl >= 0.0 ? 1.0 : -1.0;
-    if((sg > 0.0 ? hh : 1.0 - hh) >= 0.9) return;      // presque au bout : cette arête ne mène plus nulle part
-    score -= 0.35*dot(cap, t*sg) + 0.3*st;             // de préférence droit devant, et vers la plus grosse
+    float sg = q*pl >= 0.0 ? 1.0 : -1.0, av = sg > 0.0 ? hh : 1.0 - hh;
+    if(av >= 0.9) return;                              // presque au bout : cette arête ne mène plus nulle part
+    score -= 0.35*dot(cap, t*sg);                      // de préférence droit devant
+    if(av < 0.12 || d > w){
+      // à un carrefour (on n'est encore engagé dans aucune veine) : tirage au sort pondéré par la capacité de chaque veine,
+      // le même tout le temps du passage. Sans lui, tout le monde prendrait la plus grosse : les capillaires se videraient.
+      float W = (uVeine.z + (1.0 - uVeine.z)*st)*w/(uVeine.x + uVeine.y);
+      float u = fract(gW*(53.1 + 17.3*(t.x*3.0 + t.y)*sg) + gT);
+      score += 2.0 + 0.5*min(8.0, -log(max(u, 1e-4))/W);
+    }
   }
   if(score < bs){ bs = score; best = vec4(d, w, q, st); vT = t; vLat = dot(pa, vec2(-t.y, t.x))*uCell; }
 }
@@ -793,6 +801,7 @@ void main(){
   int s = transport ? 0 : 1;
   bool porteur = transport && fract(B.w*97.13) < uNaitre.w;
   float pl = porteur ? uPouls.y : uPouls.x;
+  gW = B.w; gT = pl >= 0.0 ? 0.0 : 0.37;
 
   if(B.x < -0.5){
     // place libre : un point tiré dans la boîte du corps ; on y naît si le corps logique y est (et selon ce qu'il y est)
