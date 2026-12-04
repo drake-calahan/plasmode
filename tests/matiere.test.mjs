@@ -11,7 +11,8 @@ function ecartRelatif(monde, k, depart) { return Math.abs(matiere(monde, k) - de
 
 test('matière : partie de référence, 3 000 tics, avec intentions (joueur scripté) et coupes', () => {
   const { monde, org, joueur } = reference();
-  assert.equal(monde.organismes[1].P.tolerance, 1e-2, 'tolérance de production du solveur');
+  assert.equal(monde.organismes[1].P.tolerance, 1e-3, 'tolérance de production du solveur');
+  assert.equal(monde.organismes[1].P.preconditionneur, 1, 'préconditionneur de production du solveur (DIC)');
   const depart = matiere(monde, 0);
   let pire = 0, coupes = 0, intentions = 0;
   for (let t = 0; t < 3000; t++) {

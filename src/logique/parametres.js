@@ -81,9 +81,10 @@ export const SCALAIRES = {
   porteeIntention: [60, 'cellules', 'portée de l\'attrait d\'une intention (décroît avec la distance géodésique)'],
   rayonCoupe: [1.5, 'cellules', 'une coupe détruit les cellules à moins de cette distance du segment'],
   // --- solveur ---
-  tolerance: [1e-2, '-', 'tolérance du gradient conjugué, rapportée au résidu des concentrations d\'avant le pas (ce qui change en un tic) : divisée par 10, les indicateurs bougent de moins de 5 % (tools/convergence.mjs)'],
+  tolerance: [1e-3, '-', 'tolérance du gradient conjugué, rapportée au résidu des concentrations d\'avant le pas (ce qui change en un tic) : divisée par 10, les indicateurs bougent de moins de 5 % (tools/convergence.mjs ; à 1e-2, la résorption du cordon avance de 81 à 76 s avec le DIC)'],
   iterationsMax: [200, '-', 'itérations du gradient conjugué au plus (un garde-fou : le modèle exige un solveur convergé)'],
   departExtrapole: [1, '-', '1 : le gradient conjugué part de phi + la variation de sa solution au tic précédent (moins d\'itérations) ; 0 : de phi'],
+  preconditionneur: [1, '-', '1 : Cholesky incomplet sans remplissage, sur la diagonale (DIC), cellules dans l\'ordre de la maille : 3 à 4 fois moins d\'itérations que Jacobi, à critère d\'arrêt égal ; 0 : Jacobi (la diagonale)'],
 };
 
 /** Paramètres par nutriment : [valeur du sucre (k = 0), valeur des autres nutriments, unité, effet]. */
@@ -128,6 +129,7 @@ export function parametres(surcharges = {}, K = 1) {
   if (huitiemes(P.mu) < 0) throw new RangeError('parametres : mu doit être un multiple de 1/8 entre 0 et 3');
   if (![0, 1, 2, 3].includes(P.coeurMobile)) throw new RangeError('parametres : coeurMobile vaut 0, 1, 2 ou 3');
   if (P.departExtrapole !== 0 && P.departExtrapole !== 1) throw new RangeError('parametres : departExtrapole vaut 0 ou 1');
+  if (P.preconditionneur !== 0 && P.preconditionneur !== 1) throw new RangeError('parametres : preconditionneur vaut 0 ou 1');
   if (!(P.composition.some(c => c > 0))) throw new RangeError('parametres : le tissu doit contenir au moins un nutriment');
   // une copie littérale : l'objet construit propriété par propriété est un dictionnaire pour le moteur JavaScript, et ses
   // nombres, mêlés aux calculs des boucles chaudes, y seraient mis en boîte à chaque tic (allocations)

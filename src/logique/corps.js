@@ -110,22 +110,28 @@ export function naitre(monde, org, i, m) {
 
 /**
  * Mort naturelle de la cellule i : si elle a des voisines de son organisme, sa matière (le tissu, moins la part brûlée,
- * et tous ses stocks) passe à leurs réserves ; sinon tout reste au sol. Elle laisse du mucus.
+ * et tous ses stocks) passe à leurs réserves ; sinon tout reste au sol, comme détritus (ce que fait mourirAuSol). Elle
+ * laisse du mucus. Le cas sans voisine est écrit dans le même chemin, sans appel ni branche (le reste à déposer vaut 0
+ * quand tout est passé aux voisines) : la première mort isolée, rare, ne doit pas emprunter un chemin que la version
+ * optimisée de la fonction n'a jamais vu (une désoptimisation).
  */
 export function mourir(monde, org, i) {
   const { proprio, voisin, K } = monde, id = org.id;
   // les voisines de son organisme qui la touchent par un pas ouvert (une diagonale fermée par un mur ne compte pas)
   let nb = 0;
   for (let d = 0; d < 8; d++) if (proprio[i + voisin[d]] === id && ouverte(monde, i, d)) nb++;
-  if (nb === 0) { mourirAuSol(monde, org, i, 1); return; }
-  const P = org.P, mi = monde.m[i], vi = monde.vol[i], recy = P.recyclage, cumul = org.etat.cumul;
+  const seule = nb === 0, P = org.P, mi = monde.m[i], vi = monde.vol[i], recy0 = P.recyclage, recy = seule ? 1 : recy0;
+  const cumul = org.etat.cumul, rDet = monde.etat.regles.richesseDetritus;
   for (let k = 0; k < K; k++) {
     const bio = P.composition[k] * mi, stock = (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.phi[k][i];
     const total = recy * bio + stock + monde.provision[k][i] + monde.chantier[k][i], part = total / nb, prov = monde.provision[k];
     let reste = total, vus = 0;
     for (let d = 0; d < 8; d++) { const j = i + voisin[d]; if (proprio[j] !== id || !ouverte(monde, i, d)) continue; vus++; const q = vus < nb ? part : reste; prov[j] += q; reste -= q; }
-    const brule = bio - recy * bio;
-    monde.brule[k] += brule; cumul.pertes[k] += brule; cumul.recycle[k] += recy * bio;
+    // reste : 0 quand la dernière voisine a pris ce qui restait, tout quand il n'y a pas de voisine (au sol)
+    const sol = monde.reserve[k], richesse = monde.richesse[k], ri = richesse[i];
+    sol[i] += reste; richesse[i] = seule & (ri < rDet) ? rDet : ri;
+    const brule = bio - recy * bio, rb = recy * bio, recycle = seule ? 0 : rb;
+    monde.brule[k] += brule; cumul.pertes[k] += brule; cumul.recycle[k] += recycle; cumul.detritus[k] += reste;
   }
   retirer(monde, i);
   monde.mucus[i] = 1; org.etat.mortes++;

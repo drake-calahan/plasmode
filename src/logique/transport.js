@@ -7,7 +7,9 @@
 //                   − kr·(φ' − ψ) + (1 − coût)·J           échange avec la réserve locale, systole de la pompe
 //                   − hK·(φ' − phiCoeur)                   prélèvement du cœur (vers le trésor)
 // C = capacite·m + capaciteVeine·vol. Le système (diagonale + laplacien pondéré, symétrique défini positif) est
-// résolu par gradient conjugué préconditionné (Jacobi). Départ extrapolé (departExtrapole) : les concentrations du tic
+// résolu par gradient conjugué préconditionné par un Cholesky incomplet sans remplissage, sur la diagonale (DIC), les
+// cellules prises dans l'ordre de la maille (paramètre preconditionneur ; 0 : Jacobi, 3 à 4 fois plus d'itérations
+// pour le même critère d'arrêt). Départ extrapolé (departExtrapole) : les concentrations du tic
 // plus la variation de la solution d'un tic à l'autre (champs `solution` et `variation`, déclarés : un instantané
 // restauré repart du même point). Une cellule qui n'avait pas de solution au tic précédent part de sa concentration.
 //
@@ -37,8 +39,10 @@ import { crediterTresor } from './coeur.js';
 export function installerTransport(monde) {
   const N = monde.N, T = monde.travail, f = () => new Float64Array(N);
   // système local d'un organisme : indices 0..n-1 dans l'ordre de org.liste
-  for (const nom of ['x', 'x0', 'b', 'dg', 'sg', 'di', 'r', 'z', 'p', 'q', 'S', 'C', 'iK', 'd0', 'dT', 'aGk', 'kr', 'psi', 'J', 'w', 'fm', 'aG', 'pr', 'sigma']) T[nom] = f();
+  for (const nom of ['x', 'x0', 'b', 'dg', 'sg', 'di', 'rD', 'r', 'z', 'p', 'q', 'S', 'C', 'iK', 'd0', 'dT', 'aGk', 'kr', 'psi', 'J', 'w', 'fm', 'aG', 'pr', 'sigma']) T[nom] = f();
   T.ea = new Int32Array(4 * N); T.eb = new Int32Array(4 * N); T.eg = new Float64Array(4 * N); T.n = 0; T.nE = 0;
+  // cellules de l'organisme dans l'ordre de la maille (tri par comptage : par colonne, puis par ligne)
+  T.tri = new Int32Array(N); T.triX = new Int32Array(N); T.compteX = new Int32Array(monde.L + 1); T.compteY = new Int32Array(monde.H + 1);
   // par cellule de la maille, lus par les étapes suivantes du même tic
   for (const nom of ['usageAvant', 'volA']) T[nom] = f();
   T.sK = Array.from({ length: monde.K }, f);               // satisfaction de chaque nutriment au dernier transport
@@ -49,49 +53,80 @@ export function installerTransport(monde) {
 }
 
 /**
- * Gradient conjugué préconditionné (Jacobi) pour (diag(dg) + L)·x = b, où L est le laplacien des arêtes (ea, eb, eg) :
+ * Gradient conjugué préconditionné pour (diag(dg) + L)·x = b, où L est le laplacien des arêtes (ea, eb, eg) :
  * (L·x)_a = Σ_arêtes a–b eg·(x_a − x_b). `sg[a]` : somme des conductances des arêtes de a. Départ : x tel quel.
- * Arrêt quand le résidu préconditionné rᵀM⁻¹r passe sous tol² fois celui de `ref` (pour le transport : les
- * concentrations d'avant le pas, dont le résidu est ce qui change en un tic ; rapporté à b, dominé par C/dt·φ, un
- * résidu relatif de 1e-3 laissait une bonne part de ce changement), plancher compris : tol²·1e-12·bᵀM⁻¹b (quand plus
- * rien ne change).
- * Sans `ref`, la référence est 0 (résidu rapporté à b). `reglage` : { tolerance, iterationsMax } (les paramètres de
- * l'organisme : un objet, pour qu'aucun nombre à virgule ne soit mis en boîte à chaque appel). Rend le nombre
- * d'itérations.
- * Trois passes par itération : (cellules) nouvelle direction p et partie diagonale de q = A·p ; (arêtes) partie
- * laplacienne de q, avec pᵀA·p = Σ dg·p² + Σ_arêtes eg·(p_u − p_v)² ; (cellules) x, résidu, résidu préconditionné.
+ * Préconditionneur (`reglage.preconditionneur`) : 1, Cholesky incomplet sans remplissage, sur la diagonale (DIC :
+ * factoriser, balayer), qui suppose chaque arête ea → eb orientée dans le sens d'un ordre d'élimination des cellules et
+ * les arêtes rangées dans l'ordre de leur cellule de départ (le transport prend l'ordre de la maille) ; 0, Jacobi.
+ * Arrêt quand le résidu rᵀD⁻¹r (D : diagonale de la matrice, quel que soit le préconditionneur, pour que la tolérance
+ * dise la même chose) passe sous tol² fois celui de `ref` (pour le transport : les concentrations d'avant le pas, dont
+ * le résidu est ce qui change en un tic ; rapporté à b, dominé par C/dt·φ, un résidu relatif de 1e-3 laissait une bonne
+ * part de ce changement), plancher compris : tol²·1e-12·bᵀD⁻¹b (quand plus rien ne change).
+ * Sans `ref`, la référence est 0 (résidu rapporté à b). `reglage` : { tolerance, iterationsMax, preconditionneur } (les
+ * paramètres de l'organisme : un objet, pour qu'aucun nombre à virgule ne soit mis en boîte à chaque appel). Rend le
+ * nombre d'itérations.
+ * Par itération : (cellules) nouvelle direction p et partie diagonale de q = A·p ; (arêtes) partie laplacienne de q,
+ * avec pᵀA·p = Σ dg·p² + Σ_arêtes eg·(p_u − p_v)² ; (cellules) x, résidu, z = M⁻¹·r pour Jacobi ou sa partie
+ * diagonale pour le DIC ; pour le DIC, (arêtes) descente puis remontée, et (cellules) rᵀz.
  */
 export function gradientConjugue(s, n, ne, reglage, ref = null) {
-  const { x, b, dg, sg, di, r, z, p, q, ea, eb, eg } = s, tol = reglage.tolerance, maxIt = reglage.iterationsMax;
-  for (let a = 0; a < n; a++) q[a] = dg[a] * x[a];
+  const { x, b, dg, sg, di, rD, r, z, p, q, ea, eb, eg } = s, tol = reglage.tolerance, maxIt = reglage.iterationsMax;
+  const ic = reglage.preconditionneur === 1, M = ic ? rD : di;
+  for (let a = 0; a < n; a++) { di[a] = 1 / (dg[a] + sg[a]); q[a] = dg[a] * x[a]; }
+  if (ic) factoriser(s, n, ne);
   for (let e = 0; e < ne; e++) { const u = ea[e], v = eb[e], f = eg[e] * (x[u] - x[v]); q[u] += f; q[v] -= f; }
-  let rz = 0, bb = 0;
+  let rr = 0, rz = 0, bb = 0;
   for (let a = 0; a < n; a++) {
-    const ia = 1 / (dg[a] + sg[a]); di[a] = ia;
-    const ra = b[a] - q[a]; r[a] = ra; const za = ra * ia; z[a] = za; p[a] = za; rz += ra * za; bb += b[a] * b[a] * ia;
+    const ia = di[a], ra = b[a] - q[a]; r[a] = ra; const za = ra * M[a]; z[a] = za; rr += ra * ra * ia; rz += ra * za; bb += b[a] * b[a] * ia;
   }
-  let rzRef = bb;
-  if (ref === x) rzRef = rz;
+  if (ic) { balayer(s, ne); rz = 0; for (let a = 0; a < n; a++) rz += r[a] * z[a]; }
+  for (let a = 0; a < n; a++) p[a] = z[a];
+  let rrRef = bb;
+  if (ref === x) rrRef = rr;
   else if (ref) {
     // résidu de la référence, calculé dans q (A·ref), libre jusqu'à la première itération
     for (let a = 0; a < n; a++) q[a] = dg[a] * ref[a];
     for (let e = 0; e < ne; e++) { const u = ea[e], v = eb[e], f = eg[e] * (ref[u] - ref[v]); q[u] += f; q[v] -= f; }
-    rzRef = 0;
-    for (let a = 0; a < n; a++) { const ra = b[a] - q[a]; rzRef += ra * ra * di[a]; }
+    rrRef = 0;
+    for (let a = 0; a < n; a++) { const ra = b[a] - q[a]; rrRef += ra * ra * di[a]; }
   }
-  const arret = tol * tol * (rzRef + 1e-12 * bb) + 1e-30;
+  const arret = tol * tol * (rrRef + 1e-12 * bb) + 1e-30;
   let it = 0, be = 0;
-  while (it < maxIt && rz > arret) {
+  while (it < maxIt && rr > arret) {
     let pq = 0;
     for (let a = 0; a < n; a++) { const pa = z[a] + be * p[a]; p[a] = pa; const v = dg[a] * pa; q[a] = v; pq += v * pa; }
     for (let e = 0; e < ne; e++) { const u = ea[e], v = eb[e], dp = p[u] - p[v], f = eg[e] * dp; q[u] += f; q[v] -= f; pq += f * dp; }
     const al = rz / pq;
-    let rz2 = 0;
-    for (let a = 0; a < n; a++) { x[a] += al * p[a]; const ra = r[a] - al * q[a]; r[a] = ra; const za = ra * di[a]; z[a] = za; rz2 += ra * za; }
+    let rz2 = 0; rr = 0;
+    for (let a = 0; a < n; a++) {
+      x[a] += al * p[a]; const ra = r[a] - al * q[a]; r[a] = ra; const za = ra * M[a]; z[a] = za; rr += ra * ra * di[a]; rz2 += ra * za;
+    }
+    if (ic) { balayer(s, ne); rz2 = 0; for (let a = 0; a < n; a++) rz2 += r[a] * z[a]; }
     be = rz2 / rz; rz = rz2;
     it++;
   }
   return it;
+}
+
+/**
+ * DIC : M = (Δ + Lᵢ)·Δ⁻¹·(Δ + Lᵢᵀ), Lᵢ la partie de la matrice sous la diagonale dans l'ordre d'élimination, Δ diagonale
+ * telle que M et la matrice aient la même diagonale : δ_v = A_vv − Σ_{arêtes u → v} g²/δ_u. Pour cette matrice (M-matrice
+ * à diagonale strictement dominante), δ_v ≥ dg_v + Σ des conductances vers les cellules suivantes > 0 : la factorisation
+ * existe toujours. Rend rD = 1/δ. Les arêtes sont rangées dans l'ordre de leur cellule de départ : δ_u est complet quand
+ * on lit l'arête u → v.
+ */
+function factoriser(s, n, ne) {
+  const { dg, sg, rD, ea, eb, eg } = s;
+  for (let a = 0; a < n; a++) rD[a] = dg[a] + sg[a];
+  for (let e = 0; e < ne; e++) { const g = eg[e]; rD[eb[e]] -= g * g / rD[ea[e]]; }
+  for (let a = 0; a < n; a++) rD[a] = 1 / rD[a];
+}
+
+/** z ← M⁻¹·r, z valant déjà Δ⁻¹·r : descente (Δ + Lᵢ), puis remontée (Δ + Lᵢᵀ), arête par arête. */
+function balayer(s, ne) {
+  const { rD, z, ea, eb, eg } = s;
+  for (let e = 0; e < ne; e++) { const v = eb[e]; z[v] += rD[v] * eg[e] * z[ea[e]]; }
+  for (let e = ne - 1; e >= 0; e--) { const u = ea[e]; z[u] += rD[u] * eg[e] * z[eb[e]]; }
 }
 
 /** Étape du tic : transport de chaque nutriment et bilans locaux, organisme par organisme. */
@@ -108,12 +143,21 @@ function transporterOrganisme(monde, org) {
   const elu = monde.elu, tFeu = monde.tFeu, ne_ = monde.ne, usage = monde.usage, sat = monde.sat, D = monde.D;
   const { ea, eb, eg, sg } = T, inverseLongueur = monde.inverseLongueur;
 
-  // ---- 1. arêtes de l'organisme, dans l'ordre de la liste puis des 4 arêtes que possède chaque cellule ----
+  // ---- 1. arêtes de l'organisme : les cellules dans l'ordre de la maille, puis les 4 arêtes que possède chaque
+  // cellule (vers l'est, le sud, le sud-est et le sud-ouest : vers des cellules plus loin dans cet ordre), l'ordre
+  // d'élimination du préconditionneur (gradientConjugue) ; tri par comptage, par colonne puis, stable, par ligne ----
   // (une diagonale dont une cellule de coin est un mur est fermée : monde.js, ouverte)
-  for (let a = 0; a < n; a++) sg[a] = 0;
+  const largeur = monde.L, hauteur = monde.H, tri = T.tri, triX = T.triX, cX = T.compteX, cY = T.compteY;
+  for (let v = 0; v <= largeur; v++) cX[v] = 0;
+  for (let v = 0; v <= hauteur; v++) cY[v] = 0;
+  for (let a = 0; a < n; a++) { const i = liste[a], y = (i / largeur) | 0; cX[i - y * largeur + 1]++; cY[y + 1]++; sg[a] = 0; }
+  for (let v = 0; v < largeur; v++) cX[v + 1] += cX[v];
+  for (let v = 0; v < hauteur; v++) cY[v + 1] += cY[v];
+  for (let a = 0; a < n; a++) { const i = liste[a], y = (i / largeur) | 0; triX[cX[i - y * largeur]++] = a; }
+  for (let c = 0; c < n; c++) { const a = triX[c]; tri[cY[(liste[a] / largeur) | 0]++] = a; }
   let nE = 0;
-  for (let a = 0; a < n; a++) {
-    const i = liste[a];
+  for (let c = 0; c < n; c++) {
+    const a = tri[c], i = liste[a];
     for (let k = 0; k < 4; k++) {
       const j = i + voisin[2 * k]; if ((proprio[j] !== id) | ((mur[i + pasX[2 * k]] | mur[i + pasY[2 * k]]) !== 0)) continue;
       const e = 4 * i + k, g = D[e] * inverseLongueur[e], bj = pos[j];

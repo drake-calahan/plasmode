@@ -77,14 +77,17 @@ test('coupe : la plaie ne laisse pas de mucus, la matière va au sol', () => {
   assert.ok(Math.abs(matiere(monde, 0) - avant) <= 1e-12 * avant);
 });
 
-test('solveur : le départ extrapolé économise des itérations, sans toucher à la matière', () => {
-  const iterations = ex => {
-    const { monde, org } = sceneReference({ surcharges: { departExtrapole: ex } }), j = creerJoueurPrototype(monde, org), depart = matiere(monde, 0);
+test('solveur : le départ extrapolé économise des itérations (avec Jacobi comme avec le DIC), sans toucher à la matière', () => {
+  const iterations = (ex, preconditionneur) => {
+    const { monde, org } = sceneReference({ surcharges: { departExtrapole: ex, preconditionneur } }), j = creerJoueurPrototype(monde, org), depart = matiere(monde, 0);
     let it = 0;
     for (let t = 0; t < 1500; t++) { j.tic(); avancer(monde); if (t >= 300) it += org.etat.iterations; }
     assert.ok(Math.abs(matiere(monde, 0) - depart) <= 1e-9 * depart);
     return it / 1200;
   };
-  const avec = iterations(1), sans = iterations(0);
-  assert.ok(avec < 0.95 * sans, `itérations par tic : ${avec.toFixed(2)} avec, ${sans.toFixed(2)} sans`);
+  const avecJ = iterations(1, 0), sansJ = iterations(0, 0), avec = iterations(1, 1), sans = iterations(0, 1);
+  // (à la tolérance de production, 1e-3 : environ 22,2 contre 23,4 avec Jacobi, 6,15 contre 6,31 avec le DIC)
+  assert.ok(avecJ < sansJ, `Jacobi, itérations par tic : ${avecJ.toFixed(2)} avec, ${sansJ.toFixed(2)} sans`);
+  assert.ok(avec < sans, `DIC, itérations par tic : ${avec.toFixed(2)} avec, ${sans.toFixed(2)} sans`);
+  assert.ok(avec < 0.5 * avecJ, `départ extrapolé, itérations par tic : DIC ${avec.toFixed(2)}, Jacobi ${avecJ.toFixed(2)}`);
 });
