@@ -50,7 +50,7 @@ Les autres tableaux (usage, satisfaction, mucus, empreintes, notes des pointes, 
 
 1. appliquer les commandes reçues (joueur, rivales) ;
 2. faire évoluer le lieu (aléas, lumière, apports) ;
-3. pour chaque organisme, dans l'ordre des identifiants : pointes, transport de chaque nutriment, bilans, veines, tissu, croissance, morts ;
+3. les étapes du corps, dans cet ordre : pouls, pointes, transport de chaque nutriment (avec les bilans locaux et l'épaississement), veines, tissu, croissance, morts ; puis, une fois par seconde, l'effacement du mucus et le déplacement des cœurs affamés. Chaque étape traite tous les organismes, dans l'ordre que donne `ordre(monde)` : il tourne d'un cran à chaque tic, pour qu'aucun organisme ne soit toujours servi le premier (une cellule disputée va au premier servi) ;
 4. résoudre les contacts entre organismes ;
 5. une fois par seconde : reconnaître les structures, mettre à jour les statistiques, laisser décider les rivales, vérifier les objectifs ;
 6. publier les événements du tic.
