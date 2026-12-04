@@ -18,7 +18,7 @@ import { empreinte } from '../logique/alea.js';
 
 const SIGNATURE = [0x50, 0x4C, 0x53, 0x4D], VERSION = 1, ENTETE = 16;
 const PROFONDEUR_MAX = 64;              // niveaux de listes et d'objets imbriqués, à l'écriture comme à la lecture
-const TAILLE_MAX = 256 * 1024 * 1024;   // octets : la plus grande partie écrite, et la borne par défaut de decomprimer
+const TAILLE_MAX = 256 * 1024 * 1024;   // octets : la plus grande partie écrite, la plus grande entrée de comprimer, et la borne par défaut de decomprimer
 // octets : la plus grande description, à l'écriture comme à la lecture. Les tableaux typés ne coûtent en mémoire que leur
 // taille, mais du JSON relu peut en coûter une vingtaine de fois la sienne (« [{},{},…] ») : sans borne à part, une
 // partie piégée sous TAILLE_MAX épuise le tas. La description d'une vraie partie, surtout faite du journal des commandes
@@ -186,14 +186,16 @@ async function transformer(octets, flux, borne, entete) {
 
 /**
  * Comprime des octets avec CompressionStream('deflate-raw') quand il existe (premier octet : 1), sinon les rend tels
- * quels (premier octet : 0).
+ * quels (premier octet : 0). Refuse (RangeError) plus de 256 Mio, que `decomprimer` refuserait avec sa borne par défaut :
+ * tout ce qu'il écrit se relit.
  */
 export async function comprimer(octets) {
   verifierOctets(octets, 'comprimer');
+  if (octets.length > TAILLE_MAX) throw new RangeError(`sauvegarde : plus de ${TAILLE_MAX} octets à comprimer (decomprimer ne les relirait pas)`);
   let flux = null;
   try { flux = new globalThis.CompressionStream('deflate-raw'); } catch { /* absent, ou sans « deflate-raw » : tels quels */ }
   if (!flux) { const sortie = new Uint8Array(1 + octets.length); sortie.set(octets, 1); return sortie; }
-  const sortie = await transformer(octets, flux, Infinity, 1);
+  const sortie = await transformer(octets, flux, Infinity, 1);   // deflate ne grossit presque pas une entrée déjà bornée
   sortie[0] = 1;
   return sortie;
 }

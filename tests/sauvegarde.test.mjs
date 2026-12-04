@@ -501,6 +501,16 @@ test('sauvegarde : une archive piégée ne fait pas réserver la mémoire sans b
   assert.deepEqual(await decomprimer(Uint8Array.of(0, 1, 2, 3), 3), Uint8Array.of(1, 2, 3));
 });
 
+test('sauvegarde : comprimer refuse plus de 256 Mio, comme decomprimer : tout ce qu\'il écrit se relit', async () => {
+  // le tableau n'est jamais lu : le refus vient avant, et ses pages restent sans mémoire derrière elles
+  const trop = new Uint8Array(256 * 1024 * 1024 + 1), { CompressionStream: Compression } = globalThis;
+  await assert.rejects(comprimer(trop), { name: 'RangeError', ...refus('plus de 268435456 octets à comprimer') });
+  try {
+    globalThis.CompressionStream = undefined;                    // tels quels, la borne est la même
+    await assert.rejects(comprimer(trop), { name: 'RangeError', ...refus('plus de 268435456 octets à comprimer') });
+  } finally { globalThis.CompressionStream = Compression; }
+});
+
 // ---------------------------------------------------------------- ranger
 
 test('stockage : écrire, lire, lister, supprimer', async () => {
