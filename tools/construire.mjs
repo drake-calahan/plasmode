@@ -53,8 +53,11 @@ cpSync('icons', path.join(web, 'icons'), { recursive: true });
 const fichiers = ['./', ...liste(web).map(f => path.relative(web, f).split(path.sep).join('/'))];
 // la version du cache porte l'empreinte du contenu : le moindre fichier changé fait une nouvelle version, et le téléphone se met à jour
 const empreinte = createHash('sha1'); for (const f of liste(web).sort()) empreinte.update(readFileSync(f));
-const cache = `plasmode-${version}-${empreinte.digest('hex').slice(0, 10)}`;
-writeFileSync(path.join(web, 'sw.js'), readFileSync('tools/sw.modele.js', 'utf8').replace('__VERSION__', cache).replace('__FICHIERS__', JSON.stringify(fichiers)));
+// un aperçu (PLASMODE_APERCU=1) est servi dans un sous-dossier du site publié : il a sa propre famille de caches et son propre nom d'application
+const apercu = !!process.env.PLASMODE_APERCU, famille = apercu ? 'plasmode-apercu-' : '';
+const cache = `${apercu ? famille : 'plasmode-'}${version}-${empreinte.digest('hex').slice(0, 10)}`;
+writeFileSync(path.join(web, 'sw.js'), readFileSync('tools/sw.modele.js', 'utf8').replace('__VERSION__', cache).replace('__FAMILLE__', famille).replace('__FICHIERS__', JSON.stringify(fichiers)));
+if (apercu) { const m = JSON.parse(readFileSync('manifest.webmanifest', 'utf8')); m.name = 'PLASMODE (aperçu)'; m.short_name = 'PLASMODE aperçu'; writeFileSync(path.join(web, 'manifest.webmanifest'), JSON.stringify(m, null, 2) + '\n'); }
 writeFileSync(path.join(web, '.nojekyll'), '');
 writeFileSync(path.join(web, 'version.json'), JSON.stringify({ version, commit: sha, date: new Date().toISOString() }) + '\n');
 console.log(`site : ${fichiers.length} fichiers dans ${web} (cache ${cache}, commit ${sha})`);
