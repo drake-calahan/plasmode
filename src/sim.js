@@ -722,13 +722,15 @@ void arete(vec2 f, vec2 a, vec2 b, float code, vec2 cap, float pl, inout vec4 be
   if(pl != 0.0){
     float sg = q*pl >= 0.0 ? 1.0 : -1.0, av = sg > 0.0 ? hh : 1.0 - hh;
     if(av >= 0.9) return;                              // presque au bout : cette arête ne mène plus nulle part
-    score -= 0.35*dot(cap, t*sg);                      // de préférence droit devant
-    if(av < 0.12 || d > w){
-      // à un carrefour (on n'est encore engagé dans aucune veine) : tirage au sort pondéré par la capacité de chaque veine,
-      // le même tout le temps du passage. Sans lui, tout le monde prendrait la plus grosse : les capillaires se videraient.
-      float W = (uVeine.z + (1.0 - uVeine.z)*st)*w/(uVeine.x + uVeine.y);
+    float droit = dot(cap, t*sg);
+    if(av >= 0.12 && d <= w) score += 3.0*(1.0 - droit);    // engagé dans une veine : on y reste, on ne saute pas sur celle qu'on croise
+    else {
+      // à un carrefour (on n'est encore engagé dans aucune veine) : tirage au sort pondéré par ce que chaque veine charrie
+      // (densité voulue × largeur × vitesse), le même tout le temps du passage. Sans lui, tout le monde prendrait la plus
+      // grosse et les capillaires se videraient ; pondéré par la seule capacité, les troncs se videraient dans les capillaires.
+      float W = (uVeine.z + (1.0 - uVeine.z)*st)*w*(uCours.x + uCours.y*abs(q))/((uVeine.x + uVeine.y)*(uCours.x + uCours.y));
       float u = fract(gW*(53.1 + 17.3*(t.x*3.0 + t.y)*sg) + gT);
-      score += 2.0 + 0.5*min(8.0, -log(max(u, 1e-4))/W);
+      score += 2.0 - 0.35*droit + 0.5*min(8.0, -log(max(u, 1e-4))/W);
     }
   }
   if(score < bs){ bs = score; best = vec4(d, w, q, st); vT = t; vLat = dot(pa, vec2(-t.y, t.x))*uCell; }
