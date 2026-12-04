@@ -58,7 +58,7 @@ function creerTemoin() {
       case 'vue:bouge': point(g, 'dx', 'dy'); assert.ok(g.dx !== 0 || g.dy !== 0, 'vue:bouge nul'); break;   // permis hors d'un geste (boutons, clavier)
       case 'vue:zoom':
         assert.ok(g.facteur >= 0.25 && g.facteur <= 4 && g.facteur !== 1, `vue:zoom : facteur = ${g.facteur}`);
-        if (g.x !== null || g.y !== null) point(g, 'x', 'y');
+        point(g, 'x', 'y');   // toujours un point de l'écran, jamais null
         break;
       case 'vue:fin': fermer('vue', g.type); break;
       case 'lecture:debut': point(g, 'x', 'y'); ouvrir('lecture', g.type); break;
@@ -781,13 +781,13 @@ test('gestes : clavier — actions de la table (pause, lentille, raccourcis) et 
   b.touche('zzz', 'Space'); assert.deepEqual(b.releve(), []);
 });
 
-test('gestes : clavier — les touches de zoom valent un cran de molette, sans point d\'ancrage', () => {
-  const b = banc();
+test('gestes : clavier — les touches de zoom valent un cran de molette, autour du point que donne centre()', () => {
+  const b = banc({ centre: () => ({ x: 411.5, y: 353.5 }) });
   b.g.molette({ x: 0, y: 0, dy: -100, mode: 'pixel', t: 0, ctrl: false });
   const cran = b.releve()[0].facteur;
   for (const [code, facteur] of [['Equal', cran], ['NumpadAdd', cran], ['Minus', 1 / cran], ['NumpadSubtract', 1 / cran]]) {
     assert.equal(b.touche('bas', code), true);
-    assert.deepEqual(b.releve(), [{ type: 'vue:zoom', facteur, x: null, y: null }], code);
+    assert.deepEqual(b.releve(), [{ type: 'vue:zoom', facteur, x: 411.5, y: 353.5 }], code);
     b.touche('bas', code, true); b.touche('bas', code); b.touche('haut', code);
     assert.deepEqual(b.releve(), [], `${code} : un cran par appui, rien à la répétition ni au relâchement`);
   }
@@ -893,9 +893,9 @@ test('gestes : annuler() relâche les touches tenues — deplacement() revient �
 });
 
 test('gestes : actions directes — zoomer et deplacer émettent les gestes de vue que les boutons demandent', () => {
-  const b = banc();
+  const b = banc({ centre: () => ({ x: 411.5, y: 353.5 }) });
   b.g.zoomer(1.5, 40, 50); b.g.zoomer(0.8); b.g.deplacer(5, -3);
-  assert.deepEqual(b.releve(), [{ type: 'vue:zoom', facteur: 1.5, x: 40, y: 50 }, { type: 'vue:zoom', facteur: 0.8, x: null, y: null }, { type: 'vue:bouge', dx: 5, dy: -3 }]);
+  assert.deepEqual(b.releve(), [{ type: 'vue:zoom', facteur: 1.5, x: 40, y: 50 }, { type: 'vue:zoom', facteur: 0.8, x: 411.5, y: 353.5 }, { type: 'vue:bouge', dx: 5, dy: -3 }]);
   assert.equal(b.g.etat(), 'repos', 'sans ouvrir de geste');
   // un facteur borné, jamais nul ni infini ; rien d'émis quand il n'y a rien à faire
   b.g.zoomer(100); b.g.zoomer(0.001); b.g.zoomer(Infinity);
@@ -904,11 +904,53 @@ test('gestes : actions directes — zoomer et deplacer émettent les gestes de v
   b.g.deplacer(0, 0); b.g.deplacer(NaN, 1); b.g.deplacer(1); b.g.deplacer(Infinity, 0);
   assert.deepEqual(b.releve(), []);
   b.g.zoomer(2, NaN, 5); b.g.zoomer(2, 5);
-  assert.deepEqual(b.releve(), [{ type: 'vue:zoom', facteur: 2, x: null, y: null }, { type: 'vue:zoom', facteur: 2, x: null, y: null }], 'un point incomplet n\'est pas un point');
+  assert.deepEqual(b.releve(), [{ type: 'vue:zoom', facteur: 2, x: 411.5, y: 353.5 }, { type: 'vue:zoom', facteur: 2, x: 411.5, y: 353.5 }],
+    'un point incomplet n\'est pas un point : le zoom se fait autour de centre()');
   // pendant un geste, elles ne le dérangent pas
   b.doigt('bas', 1, 100, 100); b.doigt('bouge', 1, 200, 100); b.releve();
   b.g.zoomer(2, 10, 10); b.g.deplacer(1, 1);
   assert.deepEqual(types(b.releve()), ['vue:zoom', 'vue:bouge']); assert.equal(b.g.etat(), 'intention');
+});
+
+test('gestes : tout vue:zoom porte un point de l\'écran — le sien, ou celui que donne centre() quand il n\'en a pas', () => {
+  // centre() : le centre de la zone utile, que seul l'appelant connaît (ici l'écran de 823 × 707 moins une feuille de 280 px)
+  let zone = { x: 411.5, y: 213.5 };
+  const b = banc({ centre: () => zone });
+  b.touche('bas', 'Equal'); b.touche('haut', 'Equal'); b.touche('bas', 'Minus'); b.touche('haut', 'Minus');
+  b.g.zoomer(1.5); b.g.zoomer(1.5, NaN, 5); b.g.zoomer(1.5, 5);
+  b.g.molette({ x: NaN, y: 5, dy: -100, mode: 'pixel', t: 0, ctrl: false }); b.g.molette({ dy: 100 });
+  assert.deepEqual(b.releve().map(z => [z.type, z.x, z.y]), Array(7).fill(['vue:zoom', 411.5, 213.5]));
+  // centre() est relu à chaque zoom : la zone utile change (feuille refermée, écran tourné)
+  zone = { x: 411.5, y: 353.5 }; b.g.zoomer(2);
+  assert.deepEqual(b.releve(), [{ type: 'vue:zoom', facteur: 2, x: 411.5, y: 353.5 }]);
+  // un point valable reste le sien : celui de l'action directe, du curseur, du milieu des doigts
+  b.g.zoomer(2, 40, 50); b.g.molette({ x: 10, y: 20, dy: -100, mode: 'pixel' });
+  b.doigt('bas', 1, 100, 100); b.doigt('bas', 2, 200, 100); b.doigt('bouge', 2, 300, 100); b.doigt('haut', 1, 100, 100); b.doigt('haut', 2, 300, 100);
+  assert.deepEqual(b.releve().filter(g => g.type === 'vue:zoom').map(z => [z.x, z.y]), [[40, 50], [10, 20], [200, 100]]);
+  // une caméra écrite d'après le cahier des charges (le point du monde sous (x, y) reste sous ce point) : après les touches de
+  // zoom, le point du monde sous le centre de la zone utile n'a pas bougé
+  const camera = cameraJouet(); b.g.deplacer(-37, 12); b.releve().forEach(camera.suivre);
+  const avant = camera.monde(411.5, 353.5);
+  for (const code of ['NumpadAdd', 'Minus', 'Equal', 'Equal']) { b.touche('bas', code); b.touche('haut', code); }
+  const zooms = b.releve(); zooms.forEach(camera.suivre);
+  const apres = camera.monde(411.5, 353.5);
+  assert.equal(zooms.length, 4); assert.ok(camera.echelle > 1.4);
+  assert.ok(Math.abs(apres[0] - avant[0]) < 1e-9 && Math.abs(apres[1] - avant[1]) < 1e-9, `le centre a glissé de ${avant} à ${apres}`);
+  // par défaut, sans centre() : le coin haut-gauche de l'écran, (0, 0) — des coordonnées, jamais null
+  const d = banc();
+  d.touche('bas', 'Equal'); d.g.zoomer(1.5); d.g.molette({ x: undefined, y: 5, dy: -3, mode: 'ligne' });
+  assert.deepEqual(d.releve().map(z => [z.x, z.y]), [[0, 0], [0, 0], [0, 0]]);
+  // un centre() qui ne rend pas de point (zone pas encore connue) : aucun zoom sans point, rien d'inventé ; un zoom qui a son point passe
+  for (const mauvais of [() => null, () => undefined, () => ({ x: NaN, y: 0 }), () => ({ x: 1 }), () => 'milieu', () => [0, 0]]) {
+    const e = banc({ centre: mauvais });
+    e.touche('bas', 'Equal'); e.g.zoomer(2); e.g.molette({ x: NaN, y: 0, dy: -100, mode: 'pixel' });
+    assert.deepEqual(e.releve(), [], String(mauvais));
+    e.g.zoomer(2, 3, 4); assert.deepEqual(e.releve(), [{ type: 'vue:zoom', facteur: 2, x: 3, y: 4 }]);
+  }
+  // centre() n'est consulté que pour un zoom qui n'a pas de point à lui
+  let appels = 0; const f = banc({ centre: () => { appels++; return zone; } });
+  f.g.zoomer(2, 1, 1); f.g.molette({ x: 1, y: 1, dy: -100 }); f.g.zoomer(1); f.g.zoomer(NaN); f.touche('bas', 'KeyW'); f.g.molette({ x: NaN, y: 1, dy: 0 });
+  assert.equal(appels, 0); assert.equal(f.releve().length, 2);
 });
 
 test('gestes : etat() nomme l\'état courant', () => {

@@ -14,6 +14,8 @@
 //   attente    des contacts restent posés mais ne font plus rien tant que tous ne sont pas levés (après un pincement,
 //              après Escape)
 // La molette, les touches de zoom et les actions directes émettent vue:zoom et vue:bouge sans ouvrir de geste.
+// vue:zoom { facteur, x, y } porte toujours un point de l'écran : celui du curseur, du milieu des doigts ou de l'action
+// directe, et, pour un zoom qui n'en a pas (touches, bouton, molette sans position), le centre que donne l'option centre().
 // vue:bouge { dx, dy } est le glissement de l'image à l'écran : le point saisi suit le doigt.
 //
 // Les entrées :
@@ -21,7 +23,8 @@
 //     bouton : celui qui s'enfonce pour 'bas' (0 gauche, 1 milieu, 2 droit), celui qui est tenu pour 'bouge' (−1 : aucun).
 //     Un contact s'ouvre par 'bas' et se ferme par 'haut' ou 'annule', quel que soit le bouton relâché. Sans contact,
 //     'annule' dit que le pointeur qui survolait est parti.
-//   molette({ x, y, dy, mode: 'pixel' | 'ligne' | 'page', t, ctrl })   zoome autour de (x, y) ; t et ctrl ne comptent pas
+//   molette({ x, y, dy, mode: 'pixel' | 'ligne' | 'page', t, ctrl })   zoome autour de (x, y), ou de centre() sans position
+//                                                                       finie ; t et ctrl ne comptent pas
 //   touche({ phase: 'bas' | 'haut', code, t, repete })                 rend true si la table connaît ce code
 //   tic(t)       à chaque image : lui seul constate l'appui long et le repos du survol
 //   annuler(t)   perte de focus, page cachée : tout se ferme, les contacts et les touches tenues sont oubliés
@@ -32,7 +35,7 @@
 /**
  * La table par défaut des touches : `code` (la place de la touche, quelle que soit la disposition du clavier) → action.
  * La machine exécute elle-même 'deplacer:gauche|droite|haut|bas' (lues par deplacement()), 'zoom:plus|moins' (un cran de
- * vue:zoom) et 'annuler' (ferme le geste en cours) ; elle émet toutes les autres : action { nom, phase }.
+ * vue:zoom autour de centre()) et 'annuler' (ferme le geste en cours) ; elle émet toutes les autres : action { nom, phase }.
  */
 export const TOUCHES = Object.freeze({
   ArrowLeft: 'deplacer:gauche', KeyA: 'deplacer:gauche', ArrowRight: 'deplacer:droite', KeyD: 'deplacer:droite',
@@ -58,15 +61,17 @@ const objet = e => typeof e === 'object' && e !== null;
  * Crée la machine à gestes. Options : `surCorps(x, y, rayon)` dit si le point de l'écran touche le corps du joueur (par
  * défaut : jamais) ; `emettre(geste)` reçoit chaque geste ; `jeuDoigt` (10 px) et `jeuSouris` (4 px), déplacement en deçà
  * duquel un appui n'est pas un glisser ; `dureeLecture` (350 ms) ; `rayonDoigt` (14 px) et `rayonSouris` (3 px), passés à
- * surCorps ; `dureeRepos` (350 ms) d'immobilité avant survol:repos ; `touches` (table code → action). Le stylet prend le
- * jeu et le rayon du doigt.
+ * surCorps ; `dureeRepos` (350 ms) d'immobilité avant survol:repos ; `touches` (table code → action) ; `centre()` rend
+ * `{ x, y }`, le point de l'écran autour duquel se fait un zoom qui n'a pas de point à lui (touches de zoom, zoomer() sans
+ * point, molette sans position) : le centre de la zone utile, que seul l'appelant connaît (par défaut le coin haut-gauche,
+ * (0, 0)) ; s'il ne rend pas de point fini, un tel zoom n'est pas émis. Le stylet prend le jeu et le rayon du doigt.
  * @returns {{ pointeur: Function, molette: Function, touche: Function, tic: Function, annuler: Function,
  *   zoomer: Function, deplacer: Function, deplacement: () => { x: number, y: number }, etat: () => string }}
  */
 export function creerGestes(options) {
   const {
     surCorps = () => false, emettre: livrer = () => {}, jeuDoigt = 10, jeuSouris = 4, dureeLecture = 350,
-    rayonDoigt = 14, rayonSouris = 3, dureeRepos = 350, touches = TOUCHES,
+    rayonDoigt = 14, rayonSouris = 3, dureeRepos = 350, touches = TOUCHES, centre = () => ({ x: 0, y: 0 }),
   } = objet(options) ? options : {};
   let etat = 'repos';
   const contacts = new Map();   // les contacts suivis, deux au plus : id → { x, y }, leur dernière position
@@ -90,11 +95,14 @@ export function creerGestes(options) {
   // ---------------------------------------------------------------- la vue
 
   // Les deux actions directes, pour les boutons de l'interface ; tout vue:zoom et tout vue:bouge passe par elles.
-  // Sans point (x, y), le zoom n'a pas d'ancrage (x et y valent null) : à l'appelant de prendre le centre de sa zone utile.
+  // Tout vue:zoom porte son point en pixels de l'écran : (x, y) s'il est fini, sinon celui que rend centre() ; sans l'un ni
+  // l'autre, rien n'est émis (une caméra prendrait un point absent pour le coin (0, 0) sans le savoir).
   function zoomer(facteur, x, y) {
     if (!(facteur > 0)) return;
-    const borne = Math.min(ZOOM_MAX, Math.max(1 / ZOOM_MAX, facteur)), ancre = fini(x) && fini(y);
-    if (borne !== 1) emettre({ type: 'vue:zoom', facteur: borne, x: ancre ? x : null, y: ancre ? y : null });
+    const borne = Math.min(ZOOM_MAX, Math.max(1 / ZOOM_MAX, facteur));
+    if (borne === 1) return;
+    const point = fini(x) && fini(y) ? { x, y } : centre();
+    if (objet(point) && fini(point.x) && fini(point.y)) emettre({ type: 'vue:zoom', facteur: borne, x: point.x, y: point.y });
   }
 
   // (dx, dy) : le glissement de l'image à l'écran, celui du doigt qui la tire.
