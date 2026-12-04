@@ -673,10 +673,20 @@ export class Sim {
 // Drapeaux d'un agent en vie (somme) : 1 demi-tour pris pendant la systole, 2 pendant la diastole, 4 né sur une cellule jeune,
 // 8 égaré, 16 porteur de grain sur une veine (+ son éclat, en partie décimale). D'une place libre : 2 = mort hors du corps.
 // ======================================================================================================================
+// La forme (Peau.forme) : le déplacement affiché de chaque centre de cellule, lu en bilinéaire entre les centres. Les agents
+// vivent dans la maille logique (ils y lisent le corps et les veines telles quelles) ; seule leur trace est déplacée : ils
+// déposent en p + depl(p), et flairent la piste au même endroit. La composition et la diffusion, qui partent d'un point
+// affiché, reviennent à la maille par l'inverse (deux pas de point fixe : le déplacement varie lentement, moins d'une
+// demi-cellule). Demande uForme, uSim et uCell.
+export const FORME_GLSL = `
+vec2 depl(vec2 p){ return (textureLod(uForme, p/uSim, 0.0).rg*255.0 - 128.0)/254.0*uCell; }
+vec2 logique(vec2 q){ vec2 p = q - depl(q); return q - depl(p); }
+`;
+
 const PEAU_AGENT_FS = `#version 300 es
 precision highp float;
 precision highp sampler2D;
-uniform sampler2D uA, uB, uTrail, uCorps, uAretes, uFlux;
+uniform sampler2D uA, uB, uTrail, uCorps, uAretes, uFlux, uForme;
 uniform vec2 uSim, uMaille;      // taille du monde (unités), de la maille (cellules)
 uniform float uCell, uDt, uFrameF, uClasse;
 uniform float uLignes;           // lignes de places actives : au-delà, une place est libérée (la fenêtre rétrécit)
@@ -693,7 +703,7 @@ uniform vec4 uTraitB[2];         // faim, régénération, durée de vie, répul
 uniform vec4 uTraitC[2];         // agitation, saturation, attrait des veines, goût pour sa propre piste (1 : comme en v1 ; 0 : on s'étale)
 layout(location=0) out vec4 oA;
 layout(location=1) out vec4 oB;
-
+${FORME_GLSL}
 // Tirage au sort en flottants seulement (voir AGENT_FS : pas d'entier non signé sur Adreno). Le pas de 4096 évite
 // que deux agents d'une même ligne partagent leur suite quand la texture fait 2048 de large.
 float md(float a, float b){ float v = a - b*floor(a/b); v += v < 0.0 ? b : 0.0; v -= v >= b ? b : 0.0; return v; }
@@ -740,7 +750,7 @@ void arete(vec2 f, vec2 a, vec2 b, float code, vec2 cap, float pl, int passe, in
       // piste : chaque veine se remplit à sa mesure, quels que soient les vitesses, les naissances et le pouls. Le tirage
       // au sort qui départage reste le même tout le temps du passage.
       vec2 loin = gO + (a + ba*(sg > 0.0 ? 0.65 : 0.35))*uCell;
-      float plein = textureLod(uTrail, loin/uSim, 0.0).r/(uRemplir.x*(uVeine.z + (1.0 - uVeine.z)*st));
+      float plein = textureLod(uTrail, (loin + depl(loin))/uSim, 0.0).r/(uRemplir.x*(uVeine.z + (1.0 - uVeine.z)*st));
       float u = fract(gW*(53.1 + 17.3*(t.x*3.0 + t.y)*sg) + gT);
       score += uRemplir.y*min(plein, 3.0) - uRemplir.z*log(max(u, 1e-4));
     }
@@ -808,7 +818,7 @@ float sense(vec2 p, int s, float repel, float accroche){
   vec2 uv = p/uSim;
   vec4 c = textureLod(uCorps, uv, 0.0);
   if(c.r < uMort.z) return -60.0;
-  vec4 t = textureLod(uTrail, uv, 0.0);
+  vec4 t = textureLod(uTrail, (p + depl(p))/uSim, 0.0);      // la piste est tracée dans la forme affichée
   float own = t[s], oth = t[1 - s], sat = uTraitC[s].y;
   float v = uTraitC[s].w*log(1.0 + min(own, sat)) - 0.9*max(0.0, own - sat) - repel*log(1.0 + oth) + accroche*c.g;
   // le voile : attrait des cellules jeunes ; aversion pour le bord du tissu (sans elle, la dentelle longe le bord et s'y épaissit en liseré),
@@ -925,13 +935,15 @@ void main(){
 const PEAU_POINT_VS = `#version 300 es
 precision highp float;
 precision highp sampler2D;
-uniform sampler2D uA, uB;
+uniform sampler2D uA, uB, uForme;
 uniform vec2 uSim;
+uniform float uCell;
 uniform int uAW;
 uniform vec4 uDep;       // dépôt par agent : transport, voile
 uniform float uFxK;
 uniform vec4 uGrain;     // part des porteurs, taille du point (texels), éclat, -
 out vec4 vCol; out vec4 vFx;
+${FORME_GLSL}
 void main(){
   ivec2 id = ivec2(gl_VertexID % uAW, gl_VertexID / uAW);
   vec4 B = texelFetch(uB, id, 0);
@@ -939,7 +951,7 @@ void main(){
   gl_PointSize = 1.0;
   if(B.x < -0.5 && B.y < 1.5){ gl_Position = vec4(-5.0, -5.0, 0.0, 1.0); return; }     // place libre : rien à déposer
   vec4 A = texelFetch(uA, id, 0);
-  vec2 clip = A.xy/uSim*2.0 - 1.0;
+  vec2 clip = (A.xy + depl(A.xy))/uSim*2.0 - 1.0;      // la trace est déposée dans la forme affichée
   float size = 1.0;
   if(B.x > -0.5){
     float c = floor(B.y + 0.001);
@@ -966,10 +978,12 @@ void main(){
 const PEAU_DIFFUSE_FS = `#version 300 es
 precision highp float;
 precision highp sampler2D;
-uniform sampler2D uTrail, uFx, uCorps;
+uniform sampler2D uTrail, uFx, uCorps, uForme;
 uniform vec4 uDecay, uFxDecay; uniform float uDiff, uFxDiff; uniform vec2 uInv; uniform vec2 uHors;   // seuil de biomasse, évaporation hors du corps
+uniform vec2 uSim; uniform float uCell;
 layout(location=0) out vec4 o0;
 layout(location=1) out vec4 o1;
+${FORME_GLSL}
 void main(){
   ivec2 p = ivec2(gl_FragCoord.xy);
   vec4 c = texelFetch(uTrail, p, 0), s = vec4(0.0);
@@ -978,7 +992,7 @@ void main(){
     s += texelFetch(uTrail, p + ivec2(x, y), 0);
     fs += texelFetch(uFx, p + ivec2(x, y), 0);
   }
-  float dans = smoothstep(0.0, uHors.x, texture(uCorps, gl_FragCoord.xy*uInv).r);
+  float dans = smoothstep(0.0, uHors.x, textureLod(uCorps, logique(gl_FragCoord.xy*uInv*uSim)/uSim, 0.0).r);
   o0 = mix(c, s/9.0, uDiff)*uDecay*mix(uHors.y, 1.0, dans);
   o1 = mix(fc, fs/9.0, uFxDiff)*uFxDecay;
 }`;
@@ -997,10 +1011,11 @@ export class SimPeau {
     const F = gl.FLOAT, HF = gl.HALF_FLOAT, NEAR = gl.NEAREST, LIN = gl.LINEAR, UB = gl.UNSIGNED_BYTE;
     this.agents = double(gl, agentsW, agentsH, gl.RGBA32F, gl.RGBA, F, NEAR, 2);
     this.trail = double(gl, this.TW, this.TH, gl.RGBA16F, gl.RGBA, HF, LIN, 2);   // [piste (R cordons, G voile), fx (r grains, g braises, b naissances)]
-    // les trois textures du pilote, à la résolution de la maille
+    // les quatre textures du pilote, à la résolution de la maille
     this.corps = tex(gl, this.W, this.H, gl.RGBA8, gl.RGBA, UB, LIN);
     this.aretes = tex(gl, this.W, this.H, gl.RGBA32F, gl.RGBA, F, NEAR);
     this.flux = tex(gl, this.W, this.H, gl.RGBA8, gl.RGBA, UB, LIN);
+    this.forme = tex(gl, this.W, this.H, gl.RGBA8, gl.RGBA, UB, LIN, new Uint8Array(this.W * this.H * 4).fill(128));
     this.version = -1;
     this.pAgent = program(gl, FULL_VS, PEAU_AGENT_FS, 'peau-agent');
     this.pPoint = program(gl, PEAU_POINT_VS, PEAU_POINT_FS, 'peau-point');
@@ -1029,7 +1044,7 @@ export class SimPeau {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
-  // envoie les textures du pilote si elles ont changé (une fois par tic logique : 3 × W × H texels)
+  // envoie les textures du pilote si elles ont changé (une fois par tic logique : 4 × W × H texels)
   televerser(peau) {
     if (peau.version === this.version) return false;
     const gl = this.gl;
@@ -1040,6 +1055,7 @@ export class SimPeau {
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.W, this.H, gl.RGBA, gl.FLOAT, peau.aretes);
     gl.bindTexture(gl.TEXTURE_2D, this.flux);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.W, this.H, gl.RGBA, gl.UNSIGNED_BYTE, peau.flux);
+    if (peau.forme) { gl.bindTexture(gl.TEXTURE_2D, this.forme); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.W, this.H, gl.RGBA, gl.UNSIGNED_BYTE, peau.forme); }
     this.version = peau.version;
     return true;
   }
@@ -1074,6 +1090,7 @@ export class SimPeau {
     bindTex(gl, 3, this.corps, pr.u.uCorps);
     bindTex(gl, 4, this.aretes, pr.u.uAretes);
     bindTex(gl, 5, this.flux, pr.u.uFlux);
+    bindTex(gl, 6, this.forme, pr.u.uForme);
     gl.uniform2f(pr.u.uSim, this.MW, this.MH);
     gl.uniform2f(pr.u.uMaille, this.W, this.H);
     gl.uniform1f(pr.u.uCell, this.cell);
@@ -1103,7 +1120,9 @@ export class SimPeau {
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     bindTex(gl, 0, this.agents.a.t[0], pr.u.uA);
     bindTex(gl, 1, this.agents.a.t[1], pr.u.uB);
+    bindTex(gl, 2, this.forme, pr.u.uForme);
     gl.uniform2f(pr.u.uSim, this.MW, this.MH);
+    gl.uniform1f(pr.u.uCell, this.cell);
     gl.uniform1i(pr.u.uAW, this.AW);
     gl.uniform4fv(pr.u.uDep, P.dep);
     gl.uniform1f(pr.u.uFxK, P.fxK);
@@ -1120,6 +1139,9 @@ export class SimPeau {
     bindTex(gl, 0, this.trail.a.t[0], pr.u.uTrail);
     bindTex(gl, 1, this.trail.a.t[1], pr.u.uFx);
     bindTex(gl, 2, this.corps, pr.u.uCorps);
+    bindTex(gl, 3, this.forme, pr.u.uForme);
+    gl.uniform2f(pr.u.uSim, this.MW, this.MH);
+    gl.uniform1f(pr.u.uCell, this.cell);
     gl.uniform4fv(pr.u.uDecay, P.decay);
     gl.uniform4fv(pr.u.uFxDecay, P.fxDecay);
     gl.uniform2f(pr.u.uInv, 1 / this.TW, 1 / this.TH);

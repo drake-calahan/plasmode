@@ -1,44 +1,73 @@
-// Pilote de peau de la v2 : à chaque tic logique, il traduit le corps logique en trois petites textures à la
+// Pilote de peau de la v2 : à chaque tic logique, il traduit le corps logique en quatre petites textures à la
 // résolution de la maille, que la matière lumineuse (les agents de src/sim.js, SimPeau) vient habiller.
 //
 // Sens unique : la peau lit la logique, la logique ne lit jamais la peau. Rien ici ne lit la carte graphique,
 // et rien ici n'écrit dans le corps logique (tests/peau.test.mjs le vérifie). Ce module n'a pas besoin de WebGL :
 // il remplit des tableaux, que SimPeau.televerser() envoie tels quels.
 //
-// Ce que le pilote lit du corps (et rien d'autre) :
+// Ce que le pilote lit du corps (et rien d'autre ; voir docs/v2/peau.md, « le corps vu par la peau ») :
 //   W, H        taille de la maille
 //   tick        numéro du tic (cale le pouls : 60 tics = 6 s)
-//   alive[i]    1 si la cellule i = y × W + x est vivante
+//   alive[i]    non nul si la cellule i = y × W + x est vivante (un drapeau 0/1 ou le numéro de son organisme)
 //   m[i]        biomasse de la cellule, 0 à 1
 //   D[4i + k]   conductance des 4 arêtes « avant » de la cellule : k = 0 est, 1 sud, 2 sud-est, 3 sud-ouest (0 = pas d'arête)
-//   Q[4i + k]   débit de l'arête (≥ 0)
+//   Q[4i + k]   débit de l'arête (≥ 0) ; son sens se lit sur phi
 //   phi[i]      concentration : le débit va de la cellule la plus concentrée vers la moins concentrée
 //   sat[i]      satisfaction de la cellule, 0 à 1 (facultatif)
-//   food[i]     grain restant sur la cellule (facultatif)
+//   food[i]     nourriture restante sur la cellule (facultatif)
 //
 // Ce qu'il écrit (W × H texels chacune, une ligne de texture par ligne de cellules) :
-//   corps   RGBA8   R biomasse affichée · G force de veine au sommet (la plus forte arête qui touche la cellule) · B satisfaction · A grain restant
+//   corps   RGBA8   R biomasse affichée · G force de veine au sommet (la plus forte arête qui touche la cellule) · B satisfaction · A nourriture restante
 //   aretes  RGBA32F une valeur par arête avant (est, sud, sud-est, sud-ouest) : partie entière = force (0 : pas une veine ; 1 à 255 : D^(1/4)
-//                   de Dvis à Dfort), partie décimale = débit signé (0,5 : nul ; au-dessus : de la cellule vers sa voisine)
+//                   de Dvis à Dfort), partie décimale = débit net signé (0,5 : nul ; au-dessus : de la cellule vers sa voisine)
 //   flux    RGBA8   RG direction du flux net qui traverse la cellule (128 = nul) · B son intensité · A jeunesse (255 à la naissance, 0 après)
+//   forme   RGBA8   RG déplacement affiché du centre de la cellule (128 = aucun ; ±127 = ±0,5 cellule) : la maille n'a que huit directions,
+//                   la peau courbe ce qu'elle montre (veines lissées le long de leurs chaînes, ondulation et tremblé tirés à la graine) ;
+//                   tout ce qui est dessiné (tissu, veines, nourriture) et tout ce que les agents lisent passe par la même forme
 // plus quelques nombres par pas (this.P) : boîte englobante, probabilités de naissance, dépôts, pouls.
+//
+// Le débit affiché est un débit net : la moyenne glissante (tauFlux) du débit signé de chaque arête. Le corps du prototype bat
+// (son pouls pousse et aspire le sucre dans les troncs) : le signe instantané d'un tronc près du cœur change presque à chaque tic,
+// alors que son sens net est stable. La peau montre le sens net, et bat à son propre pouls (60 tics, calé sur tick).
 
 const DX = [1, 0, 1, -1], DY = [0, 1, 1, 1], LEN = [1, 1, Math.SQRT2, Math.SQRT2];
+const VX = [1, -1, 0, 0, 1, -1, -1, 1], VY = [0, 0, 1, -1, 1, -1, 1, -1];
+
+// hachage entier → [0, 1) (le hasard de la forme : tiré à la graine, le même d'un lancement à l'autre)
+function hache(x, y, s) {
+  let h = Math.imul((x * 374761393 + y * 668265263) ^ s, 0x9E3779B1);
+  h ^= h >>> 15; h = Math.imul(h, 0x85EBCA77); h ^= h >>> 13; h = Math.imul(h, 0xC2B2AE3D); h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
 
 export const REGLAGES_PEAU = {
   // ---- lecture du corps ----
   Dvis: 3,            // conductance à partir de laquelle une arête est une veine (trait de secours, agents de transport)
-  Dfort: 150,         // conductance d'un tronc franc : force 1
-  Qref: 2,            // débit qui donne la pleine vitesse d'écoulement
+  Dfort: 1500,        // conductance d'un tronc franc : force 1 (le prototype « morphologie » va jusqu'à Dmax = 3 600 ; ses troncs passent 1 000)
+  Qref: 3,            // débit net qui donne la pleine vitesse d'écoulement
+  tauFlux: 2,         // temps (s) de la moyenne glissante du débit signé (le sens net d'une veine)
   grainMax: 60,       // quantité d'un grain plein, par cellule
   traitK: 0.11,       // demi-largeur du trait d'une veine, en cellules, par unité de D^(1/4) (comme le rendu du prototype)
   monte: 0.7, tombe: 0.6,   // lissage de la biomasse affichée, par tic : part du chemin faite en montant, part gardée en tombant
   jeune: 12,          // tics pendant lesquels une cellule neuve est « jeune » (le front s'allume)
+  barreau: 50,        // une arête en cul-de-sac (sa cellule du bout n'a pas d'autre veine) accrochée à un sommet dont la veine la plus
+                      // forte la dépasse tant de fois n'est pas montrée comme une veine : ce sont les capillaires de la gaine d'un tronc,
+                      // qui dessinaient les barreaux d'une échelle ; leurs cellules restent du tissu (0 : toutes les arêtes sont montrées)
+  // ---- la forme : la maille courbée à l'affichage ----
+  courbe: 1,          // 0 : la maille telle quelle (huit directions, ce que montrait la passe 1) ; 1 : la forme courbée
+  ondule: 0.30,       // ondulation lente (cellules) : un champ de bruit lisse de longueur d'onde onduleL, tiré à la graine
+  onduleL: 10,        // longueur d'onde de l'ondulation (cellules) : les longues droites de la maille deviennent des courbes lâches
+  tremble: 0.15,      // tremblé propre à chaque cellule (cellules) : casse la régularité des mailles et des deltas
+  chaineK: 0.5,       // un sommet est sur une chaîne si ses deux plus fortes veines l'emportent (la troisième < chaineK × la deuxième)
+  lisseIt: 3, lisseK: 0.5,   // lissage le long des chaînes : nombre de passes, part du chemin vers le milieu de ses deux voisines
+  suitGaine: 0.6,     // les cellules qui bordent une chaîne suivent son lissage (la gaine suit le tronc)
+  courbeMax: 0.4,     // déplacement maximal d'un centre de cellule (cellules)
+  courbeSuit: 0.3,    // part du chemin faite par tic vers la nouvelle forme (pas de saut quand une veine naît ou meurt)
   // ---- le pouls ----
   periode: 360,       // pas de peau par battement (6 s)
-  biais: 0.45,        // dissymétrie du va-et-vient des grains de lumière : 0 = aller-retour égal, 1 = toujours vers l'aval
+  biais: 0.6,         // dissymétrie du va-et-vient des grains de lumière : 0 = aller-retour égal, 1 = toujours vers l'aval
   biaisFlux: 0.25,    // la même pour le gros de la matière : elle va et vient, mais avance vers l'aval
-  tirets: 0.9,        // vitesse des tirets du trait de secours, en arêtes par seconde au plus fort du battement
+  tirets: 0.9,        // vitesse de la vague du trait de secours, en arêtes par seconde au plus fort du battement
   // ---- la matière ----
   capacite: 200000,   // unités de matière que 2 097 152 agents savent représenter (fixe le nombre d'agents par unité de matière)
   capaciteExposant: 0.3,   // avec moins d'agents, chacun représente moins de matière que la simple règle de trois : la capacité
@@ -79,29 +108,36 @@ export const REGLAGES_PEAU = {
 };
 
 export class Peau {
-  // maille : { W, H, cell } ; agents : nombre de places ; finesse : texels de piste par unité de monde
-  constructor({ W, H, cell = 8, agents = 1048576, finesse = 1 }, reglages = {}) {
+  // maille : { W, H, cell } ; agents : nombre de places ; finesse : texels de piste par unité de monde ; graine : le hasard de la forme
+  constructor({ W, H, cell = 8, agents = 1048576, finesse = 1, graine = 1 }, reglages = {}) {
     this.W = W; this.H = H; this.N = W * H; this.cell = cell;
-    this.agents = agents; this.finesse = finesse;
+    this.agents = agents; this.finesse = finesse; this.graine = graine | 0;
     this.R = { ...REGLAGES_PEAU, ...reglages, transport: { ...REGLAGES_PEAU.transport, ...(reglages.transport || {}) }, voile: { ...REGLAGES_PEAU.voile, ...(reglages.voile || {}) } };
     const N = this.N;
-    this.corps = new Uint8Array(N * 4); this.aretes = new Float32Array(N * 4); this.flux = new Uint8Array(N * 4);
+    this.corps = new Uint8Array(N * 4); this.aretes = new Float32Array(N * 4); this.flux = new Uint8Array(N * 4); this.forme = new Uint8Array(N * 4);
     this.version = 0;                         // augmente à chaque tic : SimPeau sait qu'il faut téléverser
     this.mAff = new Float32Array(N);          // biomasse affichée (lissée)
     this.vivant = new Uint8Array(N);          // état au tic précédent, pour dater les naissances
     this.ne = new Int32Array(N).fill(-100000);
     this.sommet = new Uint8Array(N); this.fx = new Float32Array(N); this.fy = new Float32Array(N);
+    this.qNet = new Float32Array(N * 4);      // débit signé moyen de chaque arête (le sens net)
+    this.deg = new Uint8Array(N); this.dmax = new Float32Array(N);   // veines de chaque sommet : nombre, conductance de la plus forte
+    // la forme : deux plus fortes veines de chaque sommet (pour les chaînes), déplacements
+    this.v1 = new Int32Array(N); this.v2 = new Int32Array(N); this.w1 = new Float32Array(N); this.w2 = new Float32Array(N); this.w3 = new Float32Array(N);
+    this.chaine = new Int32Array(N); this.estChaine = new Uint8Array(N);
+    this.formeBase = new Float32Array(2 * N); this.lisse = new Float32Array(2 * N); this.lisseT = new Float32Array(2 * N);
+    this.gaine = new Float32Array(3 * N); this.formeAff = new Float32Array(2 * N);
     this.tic0 = 0; this.sous = 0; this.phase = 0; this.tiret = 0;
     this.est = [0, 0];                        // agents que le pilote estime vivants, par classe (un modèle, pas une mesure)
     this.actifs = agents;                     // places actives (la fenêtre que SimPeau traite)
-    this.mesures = { cellules: 0, veines: 0, surfaceVeines: 0, surfaceTissu: 0, demande: [0, 0], echelle: [1, 1], k: [0, 0] };
+    this.mesures = { cellules: 0, veines: 0, chaines: 0, surfaceVeines: 0, surfaceTissu: 0, demande: [0, 0], echelle: [1, 1], k: [0, 0] };
     this.P = {
       dt: 1 / 60, classe: this.R.partTransport,
       boite: new Float32Array([0, 0, W * cell, H * cell]),
       naitre: new Float32Array(4),            // probabilité de naissance : transport, voile ; sursaut au front ; part des porteurs de grains
       veine: new Float32Array(4),             // tube : demi-largeur de base, pente (× force), densité relative de la veine la plus fine, portée d'accroche
       trait: new Float32Array(4),             // trait de secours : demi-largeur de base, pente (× force)
-      pouls: new Float32Array(4),             // battement symétrique, battement des grains, phase des tirets, systole (0..1)
+      pouls: new Float32Array(4),             // battement du gros de la matière, battement des grains, phase de la vague du trait, systole (0..1)
       traitA: new Float32Array(8), traitB: new Float32Array(8), traitC: new Float32Array(8),
       cours: new Float32Array(4), mort: new Float32Array(4), hors: 0.8,
       actifs: agents,                         // places actives : SimPeau ne traite que les premières lignes qui les contiennent
@@ -112,6 +148,7 @@ export class Peau {
       fxDecay: new Float32Array(4), fxDiff: this.R.fxDiff, fxK: 1,
       grain: new Float32Array(4),             // part des porteurs, taille du point (texels), éclat, -
     };
+    this._formeBase();
     this.regler();
   }
 
@@ -119,6 +156,7 @@ export class Peau {
   regler(reglages) {
     if (reglages) { for (const k of Object.keys(reglages)) { if (k === 'transport' || k === 'voile') Object.assign(this.R[k], reglages[k]); else this.R[k] = reglages[k]; } }
     const R = this.R, P = this.P, c = this.cell;
+    if (reglages && ('ondule' in reglages || 'onduleL' in reglages || 'tremble' in reglages)) this._formeBase();
     this.rVis = Math.sqrt(Math.sqrt(R.Dvis)); this.rFort = Math.sqrt(Math.sqrt(R.Dfort));
     // demi-largeur du trait (unités de monde) : traitK × cell × D^(1/4), D^(1/4) = rVis + force × (rFort − rVis)
     P.trait[0] = R.traitK * c * this.rVis; P.trait[1] = R.traitK * c * (this.rFort - this.rVis);
@@ -151,41 +189,74 @@ export class Peau {
     return 1 + Math.round(254 * (a > 1 ? 1 : a));
   }
 
-  // Un tic logique vient de passer : relit le corps et refait les trois textures.
+  // la part de la forme qui ne dépend que de la graine : une ondulation lente (bruit de valeur lissé) et un tremblé par cellule
+  _formeBase() {
+    const { W, H, R } = this, L = Math.max(1, R.onduleL), s = this.graine, f = this.formeBase;
+    const lisse = t => t * t * (3 - 2 * t);
+    const val = (gx, gy, k) => 2 * hache(gx, gy, s * 31 + k) - 1;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x, u = x / L, v = y / L, ix = Math.floor(u), iy = Math.floor(v), fx = lisse(u - ix), fy = lisse(v - iy);
+      for (let k = 0; k < 2; k++) {
+        const a = val(ix, iy, k), b = val(ix + 1, iy, k), c = val(ix, iy + 1, k), d = val(ix + 1, iy + 1, k);
+        const n = a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+        f[2 * i + k] = 1.4 * R.ondule * n + R.tremble * (2 * hache(x, y, s * 131 + 7 + k) - 1);
+      }
+    }
+  }
+
+  // retient les deux plus fortes veines de chaque sommet, et la force de la troisième
+  _voisin(i, j, w) {
+    if (w > this.w1[i]) { this.w3[i] = this.w2[i]; this.w2[i] = this.w1[i]; this.v2[i] = this.v1[i]; this.w1[i] = w; this.v1[i] = j; }
+    else if (w > this.w2[i]) { this.w3[i] = this.w2[i]; this.w2[i] = w; this.v2[i] = j; }
+    else if (w > this.w3[i]) this.w3[i] = w;
+  }
+
+  // Un tic logique vient de passer : relit le corps et refait les quatre textures.
   // net : sans lissage (départ, saut dans le temps) ; la matière se remet alors en place d'un coup.
   tic(corps, net = false) {
     const { W, H, N, R } = this, c = this.cell;
     const alive = corps.alive, m = corps.m, D = corps.D, Q = corps.Q, phi = corps.phi, sat = corps.sat, food = corps.food;
     const tick = corps.tick | 0;
-    const tc = this.corps, ta = this.aretes, tf = this.flux, mAff = this.mAff, sommet = this.sommet, fx = this.fx, fy = this.fy;
-    sommet.fill(0); fx.fill(0); fy.fill(0);
-    const P = this.P, w0 = P.veine[0], w1 = P.veine[1];
+    const tc = this.corps, ta = this.aretes, tf = this.flux, mAff = this.mAff, sommet = this.sommet, fx = this.fx, fy = this.fy, qNet = this.qNet;
+    sommet.fill(0); fx.fill(0); fy.fill(0); this.w1.fill(0); this.w2.fill(0); this.w3.fill(0);
+    const P = this.P, w0 = P.veine[0], w1 = P.veine[1], aF = net ? 1 : Math.min(1, 0.1 / Math.max(0.1, R.tauFlux));
     let veines = 0, surfV = 0, cellules = 0;
-    // 1. les arêtes : force, débit signé ; ce qu'elles donnent aux sommets et au flux des cellules
+    // 0. les veines de chaque sommet (pour reconnaître les barreaux)
+    const deg = this.deg, dmax = this.dmax, Dv = R.Dvis, kB = R.barreau;
+    deg.fill(0); dmax.fill(0);
+    for (let i = 0; i < N; i++) {
+      if (!alive[i]) continue;
+      for (let k = 0; k < 4; k++) { const d = D[4 * i + k]; if (!(d >= Dv)) continue; const j = i + DX[k] + W * DY[k]; deg[i]++; deg[j]++; if (d > dmax[i]) dmax[i] = d; if (d > dmax[j]) dmax[j] = d; }
+    }
+    // 1. les arêtes : force, débit net signé ; ce qu'elles donnent aux sommets, au flux des cellules et aux chaînes
     for (let i = 0; i < N; i++) {
       const e = 4 * i;
-      if (!alive[i]) { ta[e] = ta[e + 1] = ta[e + 2] = ta[e + 3] = 0.5; continue; }
+      if (!alive[i]) { ta[e] = ta[e + 1] = ta[e + 2] = ta[e + 3] = 0.5; qNet[e] = qNet[e + 1] = qNet[e + 2] = qNet[e + 3] = 0; continue; }
       cellules++;
       for (let k = 0; k < 4; k++) {
         const d = D[e + k];
-        if (!(d > 0)) { ta[e + k] = 0.5; continue; }
-        const j = i + DX[k] + W * DY[k], q = Q[e + k], sg = phi[i] >= phi[j] ? 1 : -1;
-        const ux = DX[k] / LEN[k] * sg * q, uy = DY[k] / LEN[k] * sg * q;
+        if (!(d > 0)) { ta[e + k] = 0.5; qNet[e + k] = 0; continue; }
+        const j = i + DX[k] + W * DY[k], inst = phi[i] >= phi[j] ? Q[e + k] : -Q[e + k];
+        let qs = qNet[e + k]; qs = qs === 0 ? inst : qs + aF * (inst - qs); qNet[e + k] = qs;
+        const ux = DX[k] / LEN[k] * qs, uy = DY[k] / LEN[k] * qs;
         fx[i] += ux; fy[i] += uy; fx[j] += ux; fy[j] += uy;
-        const A = this.force(d);
+        let A = this.force(d);
+        if (A > 0 && kB > 0) { const fort = dmax[i] >= dmax[j] ? i : j, bout = fort === i ? j : i; if (deg[bout] === 1 && dmax[fort] > kB * d) A = 0; }
         if (A === 0) { ta[e + k] = 0.5; continue; }
-        let qn = Math.sqrt(q / R.Qref); if (qn > 1) qn = 1;
-        ta[e + k] = A + 0.5 + 0.49 * sg * qn;
+        const qa = qs < 0 ? -qs : qs;
+        let qn = Math.sqrt(qa / R.Qref); if (qn > 1) qn = 1;
+        ta[e + k] = A + 0.5 + 0.49 * (qs < 0 ? -qn : qn);
         if (A > sommet[i]) sommet[i] = A;
         if (A > sommet[j]) sommet[j] = A;
         const a = (A - 1) / 254;
+        this._voisin(i, j, a + 0.02); this._voisin(j, i, a + 0.02);
         veines++; surfV += LEN[k] * c * 2 * (w0 + w1 * a) * (R.rhoFine + (1 - R.rhoFine) * a);
       }
     }
     // 2. les cellules : biomasse affichée, sommet, satisfaction, grain ; flux net, jeunesse ; boîte englobante
     let x0 = W, y0 = H, x1 = -1, y1 = -1, surfT = 0;
     for (let i = 0; i < N; i++) {
-      const b = 4 * i, v = alive[i];
+      const b = 4 * i, v = alive[i] ? 1 : 0;
       if (v && !this.vivant[i]) this.ne[i] = net ? -100000 : tick;
       this.vivant[i] = v;
       let a = mAff[i];
@@ -204,7 +275,9 @@ export class Peau {
       tf[b + 3] = v && age < R.jeune ? Math.round(255 * (1 - age / R.jeune)) : 0;
       if (a > 0.02) { const x = i % W, y = (i - x) / W; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; surfT += a * c * c; }
     }
-    // la boîte englobante du corps, élargie d'une cellule (les naissances y sont tirées)
+    // 3. la forme
+    this._forme(net);
+    // la boîte englobante du corps, élargie d'une cellule (les naissances y sont tirées ; la forme déplace de moins d'une demi-cellule)
     if (x1 < 0) { P.boite[0] = 0; P.boite[1] = 0; P.boite[2] = c; P.boite[3] = c; }
     else { const bx0 = Math.max(0, x0 - 1), by0 = Math.max(0, y0 - 1), bx1 = Math.min(W, x1 + 2), by1 = Math.min(H, y1 + 2); P.boite[0] = bx0 * c; P.boite[1] = by0 * c; P.boite[2] = (bx1 - bx0) * c; P.boite[3] = (by1 - by0) * c; }
     const M = this.mesures; M.cellules = cellules; M.veines = veines; M.surfaceVeines = surfV; M.surfaceTissu = surfT;
@@ -212,6 +285,47 @@ export class Peau {
     if (net) { this.est[0] = 0; this.est[1] = 0; }
     this._naissances(0.1);
     this.version++;
+  }
+
+  // La forme affichée : chaque centre de cellule est déplacé de l'ondulation et du tremblé tirés à la graine ; un sommet de chaîne
+  // (ses deux plus fortes veines l'emportent) est en plus lissé vers le milieu de ses deux voisines de chaîne, quelques passes :
+  // l'escalier des diagonales devient une droite de biais, un coin droit s'arrondit, et le tremblé des chaînes s'efface (il reste
+  // dans les mailles et les deltas, dont il casse la régularité). Les cellules qui bordent une chaîne suivent son lissage.
+  _forme(net) {
+    const { W, N, R } = this, base = this.formeBase, s = this.lisse, t = this.lisseT, ch = this.chaine, est = this.estChaine;
+    const v1 = this.v1, v2 = this.v2, w2 = this.w2, w3 = this.w3, g = this.gaine;
+    let n = 0;
+    est.fill(0);
+    for (let i = 0; i < N; i++) if (w2[i] > 0 && w3[i] < R.chaineK * w2[i]) { ch[n++] = i; est[i] = 1; }
+    this.mesures.chaines = n;
+    s.fill(0);
+    for (let it = 0; it < R.lisseIt; it++) {
+      for (let a = 0; a < n; a++) {
+        const i = ch[a], p = v1[i], q = v2[i], xi = i % W, yi = (i - xi) / W, xp = p % W, yp = (p - xp) / W, xq = q % W, yq = (q - xq) / W;
+        const tx = 0.5 * ((xp - xi) + base[2 * p] + s[2 * p] + (xq - xi) + base[2 * q] + s[2 * q]) - base[2 * i];
+        const ty = 0.5 * ((yp - yi) + base[2 * p + 1] + s[2 * p + 1] + (yq - yi) + base[2 * q + 1] + s[2 * q + 1]) - base[2 * i + 1];
+        t[2 * i] = s[2 * i] + R.lisseK * (tx - s[2 * i]); t[2 * i + 1] = s[2 * i + 1] + R.lisseK * (ty - s[2 * i + 1]);
+      }
+      for (let a = 0; a < n; a++) { const i = ch[a]; s[2 * i] = t[2 * i]; s[2 * i + 1] = t[2 * i + 1]; }
+    }
+    // la gaine suit : une cellule hors chaîne reçoit suitGaine × la moyenne du lissage des sommets de chaîne voisins
+    g.fill(0);
+    for (let a = 0; a < n; a++) {
+      const i = ch[a], sx = s[2 * i], sy = s[2 * i + 1];
+      for (let d = 0; d < 8; d++) { const j = i + VX[d] + W * VY[d]; if (j < 0 || j >= N || est[j]) continue; g[3 * j] += sx; g[3 * j + 1] += sy; g[3 * j + 2]++; }
+    }
+    const k = net ? 1 : R.courbeSuit, cmax = R.courbeMax, cb = R.courbe, aff = this.formeAff, fo = this.forme;
+    for (let i = 0; i < N; i++) {
+      let dx = base[2 * i] + s[2 * i], dy = base[2 * i + 1] + s[2 * i + 1];
+      if (g[3 * i + 2] > 0) { dx += R.suitGaine * g[3 * i] / g[3 * i + 2]; dy += R.suitGaine * g[3 * i + 1] / g[3 * i + 2]; }
+      dx *= cb; dy *= cb;
+      const l = Math.sqrt(dx * dx + dy * dy); if (l > cmax) { dx *= cmax / l; dy *= cmax / l; }
+      const ax = aff[2 * i] + (dx - aff[2 * i]) * k, ay = aff[2 * i + 1] + (dy - aff[2 * i + 1]) * k;
+      aff[2 * i] = ax; aff[2 * i + 1] = ay;
+      fo[4 * i] = Math.max(1, Math.min(255, Math.round(128 + 254 * ax)));
+      fo[4 * i + 1] = Math.max(1, Math.min(255, Math.round(128 + 254 * ay)));
+      fo[4 * i + 2] = est[i] ? 255 : 0; fo[4 * i + 3] = 0;
+    }
   }
 
   // Modèle de population (aucune mesure : le pilote ne sait que ce que dit la logique).
@@ -265,7 +379,7 @@ export class Peau {
     const s = Math.sin(2 * Math.PI * this.phase);
     P.pouls[0] = (R.biaisFlux + s) / (1 + R.biaisFlux);
     P.pouls[1] = (R.biais + s) / (1 + R.biais);
-    this.tiret += P.pouls[1] * R.tirets / 60; this.tiret -= Math.floor(this.tiret);
+    this.tiret += (0.5 + 0.5 * s) * R.tirets / 60; this.tiret -= Math.floor(this.tiret);
     P.pouls[2] = this.tiret;
     P.pouls[3] = 0.5 + 0.5 * s;
     return P;

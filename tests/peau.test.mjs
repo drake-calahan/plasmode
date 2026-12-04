@@ -36,11 +36,16 @@ test('textures du pilote : une valeur par arête, force selon D^(1/4), débit si
   const sc = corpsA(1500), M = sc.monde, { W, N } = M;
   const peau = new Peau({ W: M.W, H: M.H, cell: 8, agents: 1048576, finesse: 2 });
   peau.tic(M, true);
-  assert.equal(peau.corps.length, N * 4); assert.equal(peau.aretes.length, N * 4); assert.equal(peau.flux.length, N * 4);
-  let veines = 0;
+  assert.equal(peau.corps.length, N * 4); assert.equal(peau.aretes.length, N * 4); assert.equal(peau.flux.length, N * 4); assert.equal(peau.forme.length, N * 4);
+  // les barreaux (culs-de-sac accrochés à un tronc bien plus fort) ne sont pas montrés : on les recompte ici, indépendamment
+  const Dv = REGLAGES_PEAU.Dvis, deg = new Int32Array(N), dmax = new Float32Array(N);
+  for (let i = 0; i < N; i++) for (let k = 0; k < 4; k++) { const d = M.D[4 * i + k]; if (!M.alive[i] || !(d >= Dv)) continue; const j = i + DX[k] + W * DY[k]; deg[i]++; deg[j]++; dmax[i] = Math.max(dmax[i], d); dmax[j] = Math.max(dmax[j], d); }
+  let veines = 0, barreaux = 0;
   for (let i = 0; i < N; i++) for (let k = 0; k < 4; k++) {
     const code = peau.aretes[4 * i + k], A = Math.floor(code), q = (code - A - 0.5) / 0.49, D = M.D[4 * i + k];
-    if (!M.alive[i] || !(D >= REGLAGES_PEAU.Dvis)) { assert.equal(A, 0); continue; }
+    if (!M.alive[i] || !(D >= Dv)) { assert.equal(A, 0); continue; }
+    const j0 = i + DX[k] + W * DY[k], fort = dmax[i] >= dmax[j0] ? i : j0, bout = fort === i ? j0 : i;
+    if (deg[bout] === 1 && dmax[fort] > REGLAGES_PEAU.barreau * D) { assert.equal(A, 0, 'un barreau n\'est pas montré'); barreaux++; continue; }
     veines++;
     assert.equal(A, peau.force(D)); assert.ok(A >= 1 && A <= 255);
     const j = i + DX[k] + W * DY[k];
@@ -51,6 +56,7 @@ test('textures du pilote : une valeur par arête, force selon D^(1/4), débit si
     assert.ok(peau.corps[4 * i + 1] >= A && peau.corps[4 * j + 1] >= A);       // le sommet porte sa plus forte veine
   }
   assert.ok(veines > 50); assert.equal(veines, peau.mesures.veines);
+  assert.ok(barreaux > 0 && barreaux < 0.1 * veines, `barreaux ${barreaux} pour ${veines} veines`);
   // force monotone en D, 1 au seuil, 255 pour un tronc franc
   assert.equal(peau.force(REGLAGES_PEAU.Dvis * 0.99), 0); assert.equal(peau.force(REGLAGES_PEAU.Dvis), 1); assert.equal(peau.force(REGLAGES_PEAU.Dfort * 4), 255);
   for (let D = 3, p = 0; D < 200; D *= 1.3) { const f = peau.force(D); assert.ok(f >= p); p = f; }
@@ -96,4 +102,26 @@ test('le pouls bat en 6 s, calé sur les tics de la logique', () => {
   assert.equal(REGLAGES_PEAU.periode, 360);
   for (let i = 360; i < phases.length; i++) assert.ok(Math.abs(phases[i] - phases[i - 360]) < 1e-9);
   assert.ok(Math.abs(phases[90] - phases[0] - 0.25) < 1e-9);
+});
+
+test('la forme : déplacements bornés, tirés à la graine, chaînes lissées ; courbe 0 rend la maille telle quelle', () => {
+  const sc = corpsA(3000), M = sc.monde, { N } = M;
+  const a = new Peau({ W: M.W, H: M.H, graine: 3 }), b = new Peau({ W: M.W, H: M.H, graine: 3 }), c = new Peau({ W: M.W, H: M.H, graine: 4 }), plat = new Peau({ W: M.W, H: M.H }, { courbe: 0 });
+  for (const p of [a, b, c, plat]) p.tic(M, true);
+  assert.deepEqual(a.forme, b.forme);                                  // la même graine, la même forme
+  let diff = 0, chaines = 0, max = 0;
+  for (let i = 0; i < N; i++) {
+    const dx = (a.forme[4 * i] - 128) / 254, dy = (a.forme[4 * i + 1] - 128) / 254;
+    max = Math.max(max, Math.hypot(dx, dy));
+    if (a.forme[4 * i] !== c.forme[4 * i]) diff++;
+    if (a.forme[4 * i + 2] === 255) chaines++;
+    assert.equal(plat.forme[4 * i], 128); assert.equal(plat.forme[4 * i + 1], 128);
+  }
+  assert.ok(max <= REGLAGES_PEAU.courbeMax + 0.005, 'déplacement ' + max);   // deux centres voisins ne se croisent jamais
+  assert.ok(diff > N / 2);                                             // une autre graine, une autre forme
+  assert.equal(chaines, a.mesures.chaines); assert.ok(chaines > 100);
+  // sans saut, la forme rejoint la nouvelle forme en douceur (pas de saut quand une veine naît ou meurt)
+  const avant = Uint8Array.from(a.forme); sc.tic(); a.tic(M);
+  let saut = 0; for (let i = 0; i < 4 * N; i += 4) saut = Math.max(saut, Math.abs(a.forme[i] - avant[i]) / 254);
+  assert.ok(saut <= REGLAGES_PEAU.courbeSuit * 2 * REGLAGES_PEAU.courbeMax + 0.01, 'saut ' + saut);
 });

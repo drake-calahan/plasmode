@@ -1,6 +1,6 @@
 // Rendu : composition HDR de l'organisme, sprites (nœuds, curseur), bloom, étalonnage final.
 import { program, tex, fbo, FULL_VS, bindTex } from './gl.js';
-import { SIM_W, SIM_H, MAX_LIGHT } from './sim.js';
+import { SIM_W, SIM_H, MAX_LIGHT, FORME_GLSL } from './sim.js';
 
 const COMMON = `
 float hash21(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
@@ -391,15 +391,17 @@ void main(){
 
 // ======================================================================================================================
 // v2 — composition de la peau. Même gélose, même relief, même halo que la v1 ; mais sous la matière, le corps logique
-// est dessiné tel qu'il est : le tissu en voile sombre, les grains, et les veines en trait net (rendu de secours :
-// demi-largeur ∝ D^(1/4), tirets qui courent dans le sens du débit). Là où les agents sont denses, la matière le recouvre ;
-// là où ils sont rares (téléphone, capillaires), le trait reste lisible. Aucune passe de plus que la composition de la v1.
+// est dessiné : le tissu en membrane sombre et les veines en trait doux (rendu de secours : une lueur de demi-largeur
+// ∝ D^(1/4), sans bord net, où court une onde lente vers l'aval). Là où les agents sont denses, la matière le recouvre ;
+// là où ils sont rares (téléphone, capillaires), il se devine. Les grains nourriciers se voient au travers de la matière.
+// Tout ce qui vient de la maille est lu à travers la forme (Peau.forme) : un pixel montre le point logique(w).
+// Aucune passe de plus que la composition de la v1.
 // ======================================================================================================================
 const COMPOSE_PEAU_FS = `#version 300 es
 precision highp float;
 precision highp sampler2D;
 in vec2 vUv;
-uniform sampler2D uTrail, uFx, uCorps, uAretes, uFlux;
+uniform sampler2D uTrail, uFx, uCorps, uAretes, uFlux, uForme;
 uniform vec2 uSim, uRes, uTexel, uMaille;
 uniform float uCell, uTime, uFlash;
 uniform vec4 uView;       // centre x, y (unités de monde), échelle (pixels par unité), -
@@ -412,6 +414,7 @@ uniform vec4 uCible;      // cible de croissance : x, y, rayon, force
 uniform vec4 uVoir;       // éclat du trait de secours, de la matière, du tissu, des grains nourriciers
 out vec4 o;
 ${COMMON}
+${FORME_GLSL}
 float height(vec2 uv){ vec2 d = 1.0 - exp(-texture(uTrail, uv).rg*0.9); return d.r + d.g; }
 // lecture lisse d'une texture à la résolution de la maille (B-spline cubique en quatre lectures bilinéaires) :
 // le bord du tissu suit des courbes, pas l'escalier des cellules
@@ -424,27 +427,30 @@ vec4 lisse(sampler2D tx, vec2 uv, vec2 n){
   return g0.y*(g0.x*texture(tx, h0) + g1.x*texture(tx, vec2(h1.x, h0.y))) + g1.y*(g0.x*texture(tx, vec2(h0.x, h1.y)) + g1.x*texture(tx, h1));
 }
 float gLigne, gChaud;
-// une arête du carré dual, en trait net ; code : force (partie entière) et débit signé (partie décimale)
+// une arête du carré dual, en trait doux (une lueur sans bord net, de demi-largeur ∝ D^(1/4)) ; code : force (partie entière)
+// et débit signé (partie décimale)
 void trait(vec2 f, vec2 a, vec2 b, float code){
   float A = floor(code);
   if(A < 0.5) return;
   float st = (A - 1.0)/254.0, q = (code - A - 0.5)/0.49;
-  float hw = max(uTrait.x + uTrait.y*st, uTrait.z);
+  float hw = max(uTrait.x + uTrait.y*st, uTrait.z) + uTrait.w;
   vec2 ba = b - a, pa = f - a;
   float hh = clamp(dot(pa, ba)/dot(ba, ba), 0.0, 1.0);
-  float al = smoothstep(hw + uTrait.w, hw - uTrait.w, length(pa - ba*hh)*uCell);
-  if(al <= 0.0) return;
-  float tiret = 0.5 + 0.5*cos(6.2831853*((q >= 0.0 ? hh : 1.0 - hh) - uPouls.z));   // un tiret par arête, qui court vers l'aval
-  gLigne = max(gLigne, al*(0.30 + 0.70*st)*(0.85 + 0.45*abs(q)*tiret*tiret));
+  float d = length(pa - ba*hh)*uCell/hw;
+  if(d > 2.6) return;
+  float al = exp(-d*d);
+  float onde = 0.5 + 0.5*cos(6.2831853*((q >= 0.0 ? hh : 1.0 - hh) - uPouls.z));   // une onde lente court vers l'aval
+  gLigne = max(gLigne, al*(0.35 + 0.65*st)*(0.80 + 0.30*abs(q)*onde));
   gChaud = max(gChaud, al*st);
 }
-// le sommet d'une cellule : un disque du diamètre de sa plus grosse veine (raccorde les traits entre eux)
+// le sommet d'une cellule : une lueur du diamètre de sa plus grosse veine (raccorde les traits entre eux)
 void noeud(vec2 f, vec2 a, float A){
   if(A < 0.5) return;
   float st = (A - 1.0)/254.0;
-  float hw = max(uTrait.x + uTrait.y*st, uTrait.z);
-  float al = smoothstep(hw + uTrait.w, hw - uTrait.w, length(f - a)*uCell);
-  gLigne = max(gLigne, al*(0.30 + 0.70*st)*0.75);
+  float hw = max(uTrait.x + uTrait.y*st, uTrait.z) + uTrait.w;
+  float d = length(f - a)*uCell/hw;
+  float al = exp(-d*d);
+  gLigne = max(gLigne, al*(0.35 + 0.65*st)*0.8);
   gChaud = max(gChaud, al*st);
 }
 void main(){
@@ -471,22 +477,17 @@ void main(){
   float rd = length(dc)/max(uDisque.z, 1.0);
   col *= 1.0 - 0.62*smoothstep(0.30, 1.02, rd)*uDisque.w;
 
-  // --- le corps logique, sous la matière : grains, tissu, veines en trait net ---
-  vec2 cuv = clamp(uv, 0.0, 1.0);
+  // --- le corps logique, sous la matière : tissu, veines en trait doux (les grains viennent après la matière) ---
+  vec2 wl = logique(w);           // le point de la maille que montre ce pixel
+  vec2 cuv = clamp(wl/uSim, 0.0, 1.0);
   vec4 cp = lisse(uCorps, cuv, uMaille);
   vec4 fl = texture(uFlux, cuv);
-  if(cp.a > 0.004){
-    // grain nourricier : des cristaux vert pâle, qui s'éteignent à mesure qu'on les mange
-    float cr = hash21(floor(w*0.19));
-    float gl = pow(vnoise(w*0.8 + uTime*0.4), 6.0);
-    col += (vec3(0.045,0.105,0.040)*(0.45 + 0.55*cr) + vec3(0.25,0.45,0.22)*gl*0.35)*smoothstep(0.0, 0.5, cp.a)*(0.35 + 0.65*cp.a)*uVoir.w;
-  }
   float tis = smoothstep(0.02, 0.5, cp.r);
   // le tissu : une membrane ambrée et translucide, qui luit doucement entre les mailles de la dentelle (le voile)
   col = mix(col, vec3(0.15,0.065,0.012)*(0.7 + 0.6*n2), tis*0.5*uVoir.z);
   col += vec3(0.10,0.05,0.01)*fl.a*tis*0.6*uVoir.z;       // cellules jeunes : le front
   if(uVoir.x > 0.0){
-    vec2 g = w/uCell - 0.5, c0 = floor(g), f = g - c0;
+    vec2 g = wl/uCell - 0.5, c0 = floor(g), f = g - c0;
     ivec2 ic = ivec2(c0), mx = ivec2(uMaille) - 1;
     if(ic.x >= -1 && ic.y >= -1 && ic.x <= mx.x && ic.y <= mx.y){
       ivec2 i00 = clamp(ic, ivec2(0), mx), i10 = clamp(ic + ivec2(1, 0), ivec2(0), mx), i01 = clamp(ic + ivec2(0, 1), ivec2(0), mx), i11 = clamp(ic + ivec2(1, 1), ivec2(0), mx);
@@ -532,7 +533,7 @@ void main(){
       // la matière frémit vers la cible de croissance
       float cd = distance(w, uCible.xy);
       float wave = pow(0.5+0.5*sin(cd*0.16 + uTime*9.0), 4.0);
-      c *= 1.0 + smoothstep(uCible.z, uCible.z*0.5, cd)*abs(uCible.w)*(0.10 + 0.55*wave);
+      c *= 1.0 + smoothstep(uCible.z*5.0, uCible.z*2.5, cd)*abs(uCible.w)*0.6*(0.10 + 0.55*wave);
     }
     body += c*d;
     cover += d;
@@ -549,6 +550,24 @@ void main(){
 #endif
   col = col*(1.0-cover*0.92) + body*(0.5 + 0.7*diff);
   col += vec3(1.0,0.97,0.9) * spec * cover * 0.35;
+
+  // --- grain nourricier : des cristaux vert pâle, qui s'éteignent à mesure qu'on les mange. Le corps est translucide : sous un
+  // lobe, le grain teinte encore la matière et ses cristaux scintillent au travers ---
+  if(cp.a > 0.004){
+    float cr = hash21(floor(w*0.19));
+    float gl = pow(vnoise(w*0.8 + uTime*0.4), 6.0);
+    float m = smoothstep(0.0, 0.5, cp.a)*(0.35 + 0.65*cp.a)*uVoir.w;
+    col = mix(col, col*vec3(0.60, 0.95, 0.68), m*cover*0.6);
+    col += (vec3(0.045,0.105,0.040)*(0.45 + 0.55*cr) + vec3(0.25,0.45,0.22)*gl*0.35)*m*(1.0 + 1.5*cover);
+  }
+
+  // --- la cible : un anneau froid qui respire, d'au moins 1,6 pixel d'épaisseur, par-dessus la matière ---
+  if(uCible.w > 0.0){
+    float cd = distance(w, uCible.xy), r0 = uCible.z*(1.0 + 0.07*sin(uTime*3.2));
+    float an = exp(-pow((cd - r0)*uView.z/max(1.6, 0.06*uCible.z*uView.z), 2.0));
+    col = mix(col, vec3(0.62, 0.95, 1.0), clamp(an*uCible.w, 0.0, 1.0)*0.9);
+    col += vec3(0.10, 0.26, 0.32)*smoothstep(r0, 0.0, cd)*uCible.w*(0.6 + 0.4*sin(uTime*3.2));
+  }
 
   // --- effets : grains de lumière qui filent dans les veines, braises de ce qui meurt, naissances du front ---
   col += vec3(1.0,0.84,0.52) * min(fx.r, 2.5) * 0.85;
@@ -1098,6 +1117,7 @@ export class Renderer {
     bindTex(gl, 2, sim.corps, pr.u.uCorps);
     bindTex(gl, 3, sim.aretes, pr.u.uAretes);
     bindTex(gl, 4, sim.flux, pr.u.uFlux);
+    bindTex(gl, 5, sim.forme, pr.u.uForme);
     gl.uniform2f(pr.u.uSim, sim.MW, sim.MH);
     gl.uniform2f(pr.u.uMaille, sim.W, sim.H);
     gl.uniform1f(pr.u.uCell, sim.cell);

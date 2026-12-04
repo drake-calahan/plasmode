@@ -91,11 +91,12 @@ function rendre() {
     const k = 0.25 + 0.75 * reste;
     ren.sprite((gx + 0.5) * CELL, (gy + 0.5) * CELL, (gr + 2.4) * CELL, 0, 0.30 * k, 0.52 * k, 0.28 * k, 1 - reste, g * 1.7, 1, touche ? 1 : 0, 0);
   }
+  // la cible : un anneau froid (la composition le trace par-dessus la matière, sur 1,6 pixel au moins), qui tranche sur l'or
   const c = sc.visee ? sc.visee : sc.cible >= 0 ? sc.grains[sc.cible] : null;
   if (c) {
-    const x = (c[0] + 0.5) * CELL, y = (c[1] + 0.5) * CELL;
-    ren.sprite(x, y, sc.visee ? 15 : 34, 2, 1.0, 0.78, 0.36, 0, 1, 0.7);
-    E.cible[0] = x; E.cible[1] = y; E.cible[2] = 110; E.cible[3] = 0.6;
+    const x = (c[0] + 0.5) * CELL, y = (c[1] + 0.5) * CELL, r = sc.visee ? 2.6 * CELL : (sc.grains[sc.cible][2] + 3.2) * CELL;
+    ren.sprite(x, y, r * 1.25, 2, 0.45, 0.85, 1.0, 0, 1, sc.visee ? 0.8 : 0.3);
+    E.cible[0] = x; E.cible[1] = y; E.cible[2] = r; E.cible[3] = sc.visee ? 1 : 0.35;
   } else E.cible[3] = 0;
   ren.drawPeau(sim, temps, E);
   images++;
@@ -184,6 +185,15 @@ function finir() {
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
 }
 const cellules = pred => { const l = []; for (let a = 0; a < M.n; a++) if (pred(M.list[a])) l.push(M.list[a]); return l; };
+// la forme : où s'affiche un point de la maille logique (unités de monde), par la même lecture bilinéaire que la carte graphique
+function reel(x, y) {
+  const W = M.W, H = M.H, f = peau.forme, gx = x / CELL - 0.5, gy = y / CELL - 0.5;
+  const x0 = Math.max(0, Math.min(W - 1, Math.floor(gx))), y0 = Math.max(0, Math.min(H - 1, Math.floor(gy)));
+  const x1 = Math.min(W - 1, x0 + 1), y1 = Math.min(H - 1, y0 + 1), fx = Math.max(0, Math.min(1, gx - x0)), fy = Math.max(0, Math.min(1, gy - y0));
+  const d = k => { const v = i => (f[4 * i + k] - 128) / 254; return (v(y0 * W + x0) * (1 - fx) + v(y0 * W + x1) * fx) * (1 - fy) + (v(y1 * W + x0) * (1 - fx) + v(y1 * W + x1) * fx) * fy; };
+  return [x + d(0) * CELL, y + d(1) * CELL];
+}
+const centre = i => reel((i % M.W + 0.5) * CELL, (Math.floor(i / M.W) + 0.5) * CELL);
 window.__v2 = {
   get monde() { return M; }, get scenario() { return sc; }, peau, sim, ren, gl,
   // fait tourner la logique et la peau pendant tant de secondes de jeu, sans attendre l'écran
@@ -270,7 +280,8 @@ window.__v2 = {
   },
   // piste moyenne (cordons, voile) autour d'un point du monde, ou sur une liste de cellules
   sonder(x, y, r) { return sim.sonder(x, y, r); },
-  suivre(liste) { let a = 0, b = 0; for (const i of liste) { const s = sim.sonder((i % M.W + 0.5) * CELL, (Math.floor(i / M.W) + 0.5) * CELL, CELL / 2); a += s[0]; b += s[1]; } const n = Math.max(1, liste.length); return [+(a / n).toFixed(4), +(b / n).toFixed(4)]; },
+  suivre(liste) { let a = 0, b = 0; for (const i of liste) { const s = sim.sonder(...centre(i), CELL / 2); a += s[0]; b += s[1]; } const n = Math.max(1, liste.length); return [+(a / n).toFixed(4), +(b / n).toFixed(4)]; },
+  reel,
   neesDepuis(tic) { return cellules(i => peau.ne[i] > tic); },
   // ce que l'on voit : luminance moyenne de l'image (0..1) au centre de ces cellules (3 × 3 pixels chacune), et leur biomasse affichée
   lumiere(liste) {
@@ -279,7 +290,7 @@ window.__v2 = {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
     let l = 0, n = 0, b = 0;
     for (const i of liste) {
-      const [sx, sy] = ren.worldToScreen((i % M.W + 0.5) * CELL, (Math.floor(i / M.W) + 0.5) * CELL), x = Math.round(sx), y = Math.round(h - sy);
+      const [sx, sy] = ren.worldToScreen(...centre(i)), x = Math.round(sx), y = Math.round(h - sy);
       b += peau.mAff[i];
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const o = 4 * (Y * w + X); l += (0.3 * px[o] + 0.5 * px[o + 1] + 0.2 * px[o + 2]) / 255; n++; }
     }
@@ -303,7 +314,7 @@ window.__v2 = {
     const W = M.W, H = M.H, DXk = [1, 0, 1, -1], DYk = [0, 1, 1, 1], ar = [];
     for (let a = 0; a < M.n; a++) { const i = M.list[a]; for (let k = 0; k < 4; k++) if (M.D[4 * i + k] >= peau.R.Dvis) ar.push([M.D[4 * i + k], i, k]); }
     ar.sort((u, v) => v[0] - u[0]);
-    const moy = pts => { let r = 0, g = 0; for (const [x, y] of pts) { const s = sim.sonder(x, y, 1.2); r += s[0]; g += s[1]; } const n = Math.max(1, pts.length); return { cordons: +(r / n).toFixed(3), voile: +(g / n).toFixed(3), n: pts.length }; };
+    const moy = pts => { let r = 0, g = 0; for (const [x, y] of pts) { const s = sim.sonder(...reel(x, y), 1.2); r += s[0]; g += s[1]; } const n = Math.max(1, pts.length); return { cordons: +(r / n).toFixed(3), voile: +(g / n).toFixed(3), n: pts.length }; };
     const milieu = ([, i, k]) => [(i % W + 0.5 + DXk[k] / 2) * CELL, (Math.floor(i / W) + 0.5 + DYk[k] / 2) * CELL];
     const tissu = [], hors = [];
     for (let a = 0; a < M.n && tissu.length < 60; a += 3) { const i = M.list[a]; if (peau.corps[4 * i + 1] === 0 && peau.mAff[i] > 0.3) tissu.push([(i % W + 0.5) * CELL, (Math.floor(i / W) + 0.5) * CELL]); }
