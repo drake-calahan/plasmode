@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { creerMonde, champ, champOrganisme, etape, executeur, aLaNaissance, auDeces, compte, creerOrganisme, arete, ajouter, retirer, ordre,
+import { creerMonde, champ, champOrganisme, etape, executeur, aLaNaissance, auDeces, apresRestauration, compte, creerOrganisme, arete, ajouter, retirer, ordre,
   soumettre, publier, avancer, matiere, empreinteMonde, instantane, restaurer, VX, VY, LONGUEUR, INVERSE } from '../src/logique/monde.js';
 import { creerAlea } from '../src/logique/alea.js';
 
@@ -146,4 +146,18 @@ test('monde : un instantané restauré dans un monde neuf continue la partie à 
   // l'instantané est une copie : modifier le monde ne le change pas
   const p2 = instantane(n), v = p2.champs.charge[0][5 * n.L + 5]; n.charge[0][5 * n.L + 5] += 1; assert.equal(p2.champs.charge[0][5 * n.L + 5], v);
   assert.throws(() => restaurer(creerMonde({ largeur: 10, hauteur: 10 }), photo), /autre maille/);
+});
+
+test('monde : l\'empreinte couvre l\'état simple du monde et des organismes, et la restauration rappelle les règles', () => {
+  const m = mondeJouet(3); jouer(m, 40, 5);
+  const e = empreinteMonde(m);
+  m.etat.secondes += 1; assert.notEqual(empreinteMonde(m), e); m.etat.secondes -= 1;
+  m.organismes[2].etat.humeur = 'calme'; assert.notEqual(empreinteMonde(m), e); delete m.organismes[2].etat.humeur;
+  m.organismes[1].P.a = 2; assert.notEqual(empreinteMonde(m), e); m.organismes[1].P.a = 1;
+  assert.equal(empreinteMonde(m), e);
+  const n = mondeJouet(4); let rappels = 0;
+  apresRestauration(n, monde => { rappels++; assert.equal(monde.tic, 40, 'l\'état est déjà restauré quand la règle est rappelée'); });
+  restaurer(n, instantane(m));
+  assert.equal(rappels, 1);
+  assert.equal(empreinteMonde(n), e);
 });

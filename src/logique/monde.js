@@ -33,7 +33,7 @@ export function creerMonde({ largeur, hauteur, graine = 1, nutriments = 1, dt = 
     // commandes et événements
     attente: [], journal: [], evenements: [],
     // ce que les règles installent (jamais sauvegardé : réinstallé à l'identique)
-    etapes: [], executeurs: Object.create(null), naissances: [], deces: [], installe: [], passage: [],
+    etapes: [], executeurs: Object.create(null), naissances: [], deces: [], restaurations: [], installe: [], passage: [],
   };
   champ(monde, 'mur', { type: Uint8Array, vivant: false });
   champ(monde, 'proprio', { type: Uint8Array, vivant: false });   // remis à zéro par retirer()
@@ -78,6 +78,8 @@ export function executeur(monde, type, fonction) { if (monde.executeurs[type]) t
 export function aLaNaissance(monde, fonction) { monde.naissances.push(fonction); }
 /** `fonction(monde, organisme, i)` appelée juste avant que la cellule i soit retirée (ses champs sont encore lisibles). */
 export function auDeces(monde, fonction) { monde.deces.push(fonction); }
+/** `fonction(monde)` appelée à la fin de restaurer() : pour refaire ce qui se déduit de l'état (tables, index) sans être sauvegardé. */
+export function apresRestauration(monde, fonction) { monde.restaurations.push(fonction); }
 /** Déclare un compte de matière : `total(monde, k)` renvoie la quantité du nutriment k qu'il détient. */
 export function compte(monde, nom, total) { monde.comptes.push({ nom, total }); }
 
@@ -189,11 +191,11 @@ const copie = v => {
 
 /** Résume tout l'état du monde en un entier de 32 bits : deux parties identiques ont la même empreinte à chaque tic. */
 export function empreinteMonde(monde) {
-  const parties = [monde.tic, monde.alea.etat, monde.brule, monde.apporte];
+  const parties = [monde.tic, monde.alea.etat, monde.brule, monde.apporte, monde.etat];
   for (const c of monde.champs) { if (c.nutriment) parties.push(...monde[c.nom]); else parties.push(monde[c.nom]); }
   for (let id = 1; id < monde.organismes.length; id++) {
     const org = monde.organismes[id];
-    parties.push(org.n, org.liste.subarray(0, org.n));
+    parties.push(org.n, org.liste.subarray(0, org.n), org.P, org.etat);
     for (const c of monde.champsOrganisme) parties.push(org[c.nom]);
   }
   return empreinte(...parties);
@@ -233,5 +235,6 @@ export function restaurer(monde, s) {
     for (const c of monde.champsOrganisme) org[c.nom].set(o[c.nom]);
   });
   monde.attente = copie(s.attente); monde.journal = copie(s.journal); monde.evenements.length = 0;
+  const f = monde.restaurations; for (let a = 0; a < f.length; a++) f[a](monde);
   return monde;
 }

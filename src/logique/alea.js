@@ -31,16 +31,25 @@ export function melanger(tableau, alea) {
   return tableau;
 }
 
-// Empreinte (FNV-1a, 32 bits) d'une suite de tableaux typés ou de nombres : sert à prouver que deux parties sont identiques.
+// Empreinte (FNV-1a, 32 bits) d'une suite de données : sert à prouver que deux parties sont identiques.
+// Accepte des nombres, des tableaux typés et des données simples (booléens, textes, listes, objets, null) ; les clés d'un
+// objet sont parcourues dans l'ordre alphabétique, pour que l'empreinte ne dépende pas de l'ordre où elles ont été posées.
 export function empreinte(...parties) {
   let h = 0x811C9DC5;
   const octets = u8 => { for (let i = 0; i < u8.length; i++) { h ^= u8[i]; h = Math.imul(h, 0x01000193); } };
   const nombre = new Float64Array(1), vueNombre = new Uint8Array(nombre.buffer);
-  for (const p of parties) {
+  const marque = m => { h ^= m; h = Math.imul(h, 0x01000193); };
+  const ajoute = p => {
     if (typeof p === 'number') { nombre[0] = p; octets(vueNombre); }
     else if (ArrayBuffer.isView(p)) octets(new Uint8Array(p.buffer, p.byteOffset, p.byteLength));
-    else throw new TypeError('empreinte : tableau typé ou nombre attendu');
-  }
+    else if (typeof p === 'boolean') marque(p ? 0xB1 : 0xB0);
+    else if (p === null || p === undefined) marque(0xA0);
+    else if (typeof p === 'string') { marque(0xC0); ajoute(p.length); for (let i = 0; i < p.length; i++) { const c = p.charCodeAt(i); marque(c & 255); marque(c >>> 8); } }
+    else if (Array.isArray(p)) { marque(0xD0); ajoute(p.length); for (let i = 0; i < p.length; i++) ajoute(p[i]); }
+    else if (typeof p === 'object') { marque(0xE0); const cles = Object.keys(p).sort(); ajoute(cles.length); for (const c of cles) { ajoute(c); ajoute(p[c]); } }
+    else throw new TypeError('empreinte : donnée simple attendue (nombre, tableau typé, booléen, texte, liste, objet)');
+  };
+  for (const p of parties) ajoute(p);
   return h >>> 0;
 }
 

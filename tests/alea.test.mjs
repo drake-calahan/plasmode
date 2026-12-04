@@ -51,6 +51,18 @@ test("l'empreinte change au moindre écart", () => {
   assert.notEqual(empreinte(a), empreinte(b));
 });
 
+test("l'empreinte prend aussi les données simples, sans dépendre de l'ordre des clés", () => {
+  const a = { nom: 'cœur', n: 3, liste: [1, 2, { x: true }], vide: null, t: new Int32Array([4, 5]) };
+  const b = { t: new Int32Array([4, 5]), vide: null, liste: [1, 2, { x: true }], n: 3, nom: 'cœur' };
+  assert.equal(empreinte(a), empreinte(b));
+  assert.notEqual(empreinte(a), empreinte({ ...a, n: 4 }));
+  assert.notEqual(empreinte(a), empreinte({ ...a, nom: 'coeur' }));
+  assert.notEqual(empreinte(a), empreinte({ ...a, liste: [1, 2, { x: false }] }));
+  assert.notEqual(empreinte([1, [2]]), empreinte([[1], 2]), 'la forme compte, pas seulement les valeurs');
+  assert.notEqual(empreinte(['ab', 'c']), empreinte(['a', 'bc']));
+  assert.throws(() => empreinte(() => 1), TypeError);
+});
+
 test('les puissances permises sont exactes aux entiers et refusent le reste', () => {
   assert.equal(puissance(1.5)(4), 8);
   assert.equal(puissance(1.25)(16), 32);
