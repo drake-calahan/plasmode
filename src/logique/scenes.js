@@ -49,10 +49,11 @@ export function installerVisee(monde) {
 
 /**
  * La scène de référence du prototype : boîte ronde 120 × 90 (rayon 42), 9 grains, corps de 13 cellules, graine 7.
+ * `bruitLongueur` : bruit des longueurs d'arêtes du monde (0 : la maille exacte du prototype).
  * @returns {{ monde, org }} le monde (règles installées, commande `viser` comprise) et l'organisme du joueur.
  */
-export function sceneReference({ graine = 7, surcharges = {}, quota = 1, regles = {} } = {}) {
-  const monde = creerMonde({ largeur: 120, hauteur: 90, graine, nutriments: 1 });
+export function sceneReference({ graine = 7, surcharges = {}, quota = 1, regles = {}, bruitLongueur = 0 } = {}) {
+  const monde = creerMonde({ largeur: 120, hauteur: 90, graine, nutriments: 1, bruitLongueur });
   installerRegles(monde, regles);
   installerVisee(monde);
   boiteRonde(monde, 60, 45, 42);

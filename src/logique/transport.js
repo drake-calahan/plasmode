@@ -26,8 +26,6 @@ import { ondeCellule, onde } from './pouls.js';
 import { blocDe } from './pointes.js';
 import { crediterTresor } from './coeur.js';
 
-const RACINE_DEMI = Math.SQRT1_2;
-
 /** Tableaux de travail du transport (remplis puis lus dans le même tic). */
 export function installerTransport(monde) {
   const N = monde.N, T = monde.travail, f = () => new Float64Array(N);
@@ -85,7 +83,7 @@ function transporterOrganisme(monde, org) {
   const liste = org.liste, pos = monde.pos, proprio = monde.proprio, voisin = monde.voisin;
   const m = monde.m, vol = monde.vol, cible = monde.cible, front = monde.front, score = monde.score, dirige = monde.dirige;
   const elu = monde.elu, tFeu = monde.tFeu, ne_ = monde.ne, usage = monde.usage, sat = monde.sat, D = monde.D, Q = monde.Q;
-  const { ea, eb, eg, ei, sg } = T;
+  const { ea, eb, eg, ei, sg } = T, inverseLongueur = monde.inverseLongueur;
 
   // ---- 1. arêtes de l'organisme, dans l'ordre de la liste puis des 4 arêtes que possède chaque cellule ----
   for (let a = 0; a < n; a++) sg[a] = 0;
@@ -94,7 +92,7 @@ function transporterOrganisme(monde, org) {
     const i = liste[a];
     for (let k = 0; k < 4; k++) {
       const j = i + voisin[2 * k]; if (proprio[j] !== id) continue;
-      const e = 4 * i + k, g = k < 2 ? D[e] : D[e] * RACINE_DEMI, bj = pos[j];
+      const e = 4 * i + k, g = D[e] * inverseLongueur[e], bj = pos[j];
       ea[nE] = a; eb[nE] = bj; eg[nE] = g; ei[nE] = e; nE++; sg[a] += g; sg[bj] += g;
     }
   }

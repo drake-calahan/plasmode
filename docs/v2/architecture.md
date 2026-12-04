@@ -24,7 +24,7 @@ L'état d'une partie est un seul objet, `monde`, fait de tableaux typés et de d
 - Une grille de `L × H` cellules, 8 voisines par cellule. Le bord de la grille est toujours un mur : aucune boucle ne teste les limites.
 - Une cellule a au plus un propriétaire (`proprio[i]`, 0 = libre, 1 à 4 = organisme).
 - Chaque cellule possède quatre arêtes : Est, Sud, Sud-Est, Sud-Ouest (`4·i + k`). Les quatre autres appartiennent aux voisines. Une arête n'existe qu'entre deux cellules du même organisme. Sa conductance `D` est la veine.
-- Longueur d'une arête : 1 (droite) ou √2 (diagonale).
+- Longueur d'une arête : 1 (droite) ou √2 (diagonale), multipliée, si le monde a un `bruitLongueur` b > 0, par un facteur tiré une fois à la graine dans [1 − b, 1 + b] (tables `facteurLongueur`, `inverseLongueur`, `demiLongueur`, recalculées depuis la graine, jamais sauvegardées). Elle sert à la conductance (D / longueur), au volume et donc au coût des veines, et aux distances de l'attrait. b = 0 par défaut : longueurs exactes.
 
 ### Ce que porte une cellule
 

@@ -3,7 +3,7 @@
 // ajoute et retire des cellules, reçoit les commandes, publie les événements, et sait résumer, copier et restaurer
 // une partie. Les règles s'installent par-dessus (voir regles.js) : champs, étapes du tic, exécuteurs de commandes.
 
-import { creerAlea, empreinte } from './alea.js';
+import { creerAlea, empreinte, bruit } from './alea.js';
 
 // Les 8 voisines d'une cellule, numérotées de sorte que la direction d et la direction d ^ 1 soient opposées :
 // 0 Est, 1 Ouest, 2 Sud, 3 Nord, 4 Sud-Est, 5 Nord-Ouest, 6 Sud-Ouest, 7 Nord-Est.
@@ -11,19 +11,28 @@ export const VX = [1, -1, 0, 0, 1, -1, -1, 1], VY = [0, 0, 1, -1, 1, -1, 1, -1];
 // Chaque cellule possède 4 arêtes, vers les directions paires : k = d >> 1, soit 0 Est, 1 Sud, 2 Sud-Est, 3 Sud-Ouest.
 export const LONGUEUR = [1, 1, Math.SQRT2, Math.SQRT2];
 export const INVERSE = [1, 1, Math.SQRT1_2, Math.SQRT1_2];
+const SEL_LONGUEUR = 0x2545F491;   // sel du tirage des longueurs (pour ne pas recopier un autre bruit de la même graine)
 export const ORGANISMES_MAX = 4;
 
 /**
  * Crée un monde vide, bordé de murs. Les règles s'installent ensuite, puis les organismes se créent.
- * @param {{ largeur: number, hauteur: number, graine?: number, nutriments?: number, dt?: number }} o
+ * `bruitLongueur` (b, de 0 à moins de 1) : la longueur de chaque arête est multipliée par un facteur tiré une fois, à la
+ * graine, dans [1 − b, 1 + b] ; il casse l'anisotropie de la maille carrée (des veines alignées sur les axes et les
+ * diagonales). 0 par défaut : longueurs exactes, 1 et √2.
+ * @param {{ largeur: number, hauteur: number, graine?: number, nutriments?: number, dt?: number, bruitLongueur?: number }} o
  */
-export function creerMonde({ largeur, hauteur, graine = 1, nutriments = 1, dt = 0.1 }) {
+export function creerMonde({ largeur, hauteur, graine = 1, nutriments = 1, dt = 0.1, bruitLongueur = 0 }) {
   const L = largeur | 0, H = hauteur | 0, N = L * H, K = nutriments | 0;
   if (L < 3 || H < 3) throw new RangeError('monde : la maille doit faire au moins 3 × 3 cellules');
   if (K < 1) throw new RangeError('monde : il faut au moins un nutriment');
+  if (!(typeof bruitLongueur === 'number' && bruitLongueur >= 0 && bruitLongueur < 1)) throw new RangeError('monde : bruitLongueur va de 0 à moins de 1');
   const monde = {
-    L, H, N, K, dt, graine: graine | 0, tic: 0,
+    L, H, N, K, dt, graine: graine | 0, tic: 0, bruitLongueur,
     voisin: Int32Array.from(VX, (vx, d) => vx + L * VY[d]),   // décalage d'indice vers la voisine d
+    // géométrie des arêtes (arête 4·i + k), tirée de la graine et de bruitLongueur : jamais sauvegardée, recalculée
+    facteurLongueur: new Float64Array(4 * N),   // facteur de longueur, dans [1 − b, 1 + b]
+    inverseLongueur: new Float64Array(4 * N),   // 1 / longueur : la conductance d'une veine est D / longueur
+    demiLongueur: new Float64Array(4 * N),      // longueur / 2 : le volume d'une veine est √D · longueur / 2 par cellule
     champs: [], champsOrganisme: [],                           // registres des tableaux d'état
     organismes: [null],                                        // l'organisme d'identifiant id est organismes[id]
     etat: {},                                                  // état simple (nombres, textes, listes) des modules et du lieu
@@ -41,7 +50,21 @@ export function creerMonde({ largeur, hauteur, graine = 1, nutriments = 1, dt = 
   const mur = monde.mur;
   for (let x = 0; x < L; x++) { mur[x] = 1; mur[(H - 1) * L + x] = 1; }
   for (let y = 0; y < H; y++) { mur[y * L] = 1; mur[y * L + L - 1] = 1; }
+  calculerLongueurs(monde);
   return monde;
+}
+
+/**
+ * Longueur de chaque arête : LONGUEUR[k] × facteur, le facteur tiré du bruit fixe de l'arête (graine du monde) dans
+ * [1 − b, 1 + b]. Une arête n'est rangée qu'une fois (chez sa cellule de départ) : les deux sens ont la même longueur.
+ * Avec b = 0, le facteur vaut exactement 1 et les tables redonnent 1, √2, 1/√2, 1/2 et √2/2 au bit près.
+ */
+function calculerLongueurs(monde) {
+  const b = monde.bruitLongueur, g = monde.graine ^ SEL_LONGUEUR, f = monde.facteurLongueur, inv = monde.inverseLongueur, demi = monde.demiLongueur;
+  for (let e = 0; e < 4 * monde.N; e++) {
+    const k = e & 3, x = 1 + b * (2 * bruit(e, g) - 1);
+    f[e] = x; inv[e] = INVERSE[k] / x; demi[e] = 0.5 * LONGUEUR[k] * x;
+  }
 }
 
 /**
@@ -210,7 +233,7 @@ export function instantane(monde) {
     return o;
   });
   return {
-    L: monde.L, H: monde.H, K: monde.K, dt: monde.dt, graine: monde.graine, tic: monde.tic, alea: monde.alea.etat,
+    L: monde.L, H: monde.H, K: monde.K, dt: monde.dt, graine: monde.graine, bruitLongueur: monde.bruitLongueur, tic: monde.tic, alea: monde.alea.etat,
     brule: monde.brule.slice(), apporte: monde.apporte.slice(), etat: copie(monde.etat),
     champs, organismes, attente: copie(monde.attente), journal: copie(monde.journal),
   };
@@ -224,6 +247,7 @@ export function restaurer(monde, s) {
   if (s.L !== monde.L || s.H !== monde.H || s.K !== monde.K) throw new Error('monde : instantané d\'une autre maille');
   if (s.organismes.length !== monde.organismes.length - 1) throw new Error('monde : instantané d\'un autre nombre d\'organismes');
   monde.dt = s.dt; monde.graine = s.graine; monde.tic = s.tic; monde.alea.etat = s.alea;
+  monde.bruitLongueur = s.bruitLongueur ?? 0; calculerLongueurs(monde);   // la géométrie des arêtes suit la graine
   monde.brule.set(s.brule); monde.apporte.set(s.apporte); monde.etat = copie(s.etat);
   for (const c of monde.champs) {
     const src = s.champs[c.nom]; if (!src) throw new Error(`monde : l'instantané n'a pas le champ « ${c.nom} »`);

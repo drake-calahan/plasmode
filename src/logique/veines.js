@@ -8,8 +8,6 @@
 import { ordre } from './monde.js';
 import { huitiemes } from './alea.js';
 
-const RACINE_DEMI = Math.SQRT1_2;
-
 /** Tableaux de travail des veines (remplis ici, lus par l'étape du tissu du même tic). */
 export function installerVeines(monde) {
   const N = monde.N, T = monde.travail;
@@ -27,7 +25,7 @@ export function adapterVeines(monde) {
 function veinesOrganisme(monde, org) {
   const n = org.n; if (n === 0) return;
   const P = org.P, dt = monde.dt, K = monde.K, id = org.id, liste = org.liste;
-  const { proprio, voisin, D, Q, empreinte, vol, usage } = monde, Qm = monde.Qm, pF = P.poidsFlux;
+  const { proprio, voisin, D, Q, empreinte, vol, usage, demiLongueur } = monde, Qm = monde.Qm, pF = P.poidsFlux;
   const T = monde.travail, sup = T.sup, dmx = T.dmx, imx = T.imx, uA = T.usageAvant;
   const kUp = dt / P.tauMonte, kDown = dt / P.tauDescend, kI = dt / P.tauMarquage, kO = dt / P.tauOubli, kImp = P.kEmpreinte, Dimp = P.Dempreinte;
   const Dmin = P.Dmin, Dmax = P.Dmax, iQh = 1 / P.Qh;
@@ -54,7 +52,7 @@ function veinesOrganisme(monde, org) {
       if (cible > Dv) Dv += kUp * (cible - Dv); else Dv += kDown * (cible - Dv) / (1 + kImp * im);
       const xm = Dv / (Dv + Dimp); im += (xm > im ? kI : kO) * (xm - im);
       empreinte[e] = im; D[e] = Dv;
-      const sq = Math.sqrt(Dv) * (k < 2 ? 0.5 : RACINE_DEMI); vol[i] += sq; vol[j] += sq;
+      const sq = Math.sqrt(Dv) * demiLongueur[e]; vol[i] += sq; vol[j] += sq;
       if (Dv > dmx[i]) dmx[i] = Dv; if (Dv > dmx[j]) dmx[j] = Dv;
       if (im > imx[i]) imx[i] = im; if (im > imx[j]) imx[j] = im;
     }
