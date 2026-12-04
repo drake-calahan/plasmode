@@ -77,9 +77,20 @@ export function preparer(monde, X, org) {
 }
 
 function passeOrganisme(monde, X, org) {
-  const S = org.structEtat, dT = X.debordeType;
   preparer(monde, X, org);
-  extraire(monde, X); tarjan(X); ossature(X); faces(monde, X); corps(monde, X);
+  extraire(monde, X); analyser(monde, X);
+  reconnaitre(monde, X, org);
+}
+
+/** Analyse du graphe extrait : ponts et composantes (Tarjan), ossature, faces, composantes du corps. */
+export function analyser(monde, X) { tarjan(X); ossature(X); faces(monde, X); corps(monde, X); }
+
+/**
+ * Fin de la passe de l'organisme, après l'extraction et l'analyse : détecteurs, tableau de bord, suivi et événements,
+ * records du réseau, débordements. Exportée pour les essais (qui font les étapes précédentes une à une).
+ */
+export function reconnaitre(monde, X, org) {
+  const S = org.structEtat, dT = X.debordeType;
   // capacités du graphe et des gisements : les types qui en dépendent n'annoncent rien de neuf à cette passe
   const grapheDeborde = X.debordeNoeuds > 0 || X.debordeSegments > 0, sitesDeborde = X.sitesIgnores > 0;
   for (let t = 0; t < NT; t++) if ((grapheDeborde && TYPES[t].graphe) || (sitesDeborde && TYPES[t].sites)) dT[t] = 1;

@@ -8,6 +8,8 @@ import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps, naitre, mourir } from '../src/logique/corps.js';
 import { poserGisement } from '../src/logique/sol.js';
 import { passeStructures, lireStructures, tableauDeBord } from '../src/logique/structures/index.js';
+import { groupesSepares } from '../src/logique/structures/coupes.js';
+import assert from 'node:assert/strict';
 
 /** Un monde dessiné : { monde, org, X (tableaux de travail des structures), evenements (structures, cumulés) }. */
 export function mondeDessin({ L = 80, H = 60, options = {}, Dmax = 400 } = {}) {
@@ -132,4 +134,30 @@ export function sceneObstacle({ graine = 7, bruitLongueur = 0, regles = {}, surc
 export function sceneJeu({ graine = 7, bruitLongueur = 0, regles = {}, surcharges = {} } = {}) {
   const s = sceneReference({ graine, bruitLongueur, regles, surcharges });
   return { ...s, joueur: creerJoueurPrototype(s.monde, s.org) };
+}
+
+// ponts et points d'articulation par force brute, avec la définition retenue (docs/v2/structures.md) : un point
+// d'articulation est un nœud de l'ossature qui termine une liaison (bout2) et dont le retrait sépare les gisements de sa
+// composante (lui excepté) en au moins deux groupes
+export function forceBrute(X) {
+  const nn = X.nN, ns = X.nS, comps = (sansSeg, sansNoeud) => {
+    const uf = Int32Array.from({ length: nn }, (_, i) => i), f = x => { while (uf[x] !== x) x = uf[x] = uf[uf[x]]; return x; };
+    for (let s = 0; s < ns; s++) { if (s === sansSeg || X.sA[s] === sansNoeud || X.sB[s] === sansNoeud) continue; uf[f(X.sA[s])] = f(X.sB[s]); }
+    return f;
+  };
+  let nc0 = 0; { const f = comps(-1, -1); for (let v = 0; v < nn; v++) if (f(v) === v) nc0++; }
+  const ponts = [], groupes = [];
+  for (let s = 0; s < ns; s++) { const f = comps(s, -1); let nc = 0; for (let v = 0; v < nn; v++) if (f(v) === v) nc++; ponts.push(nc > nc0 ? 1 : 0); }
+  for (let v = 0; v < nn; v++) {
+    if (!X.bout2[v]) { groupes.push(0); continue; }
+    const f = comps(-1, v), g = new Set(); for (let u = 0; u < nn; u++) if (u !== v && X.nSite[u] >= 0 && X.comp[u] === X.comp[v]) g.add(f(u));
+    groupes.push(g.size);
+  }
+  return { ponts, groupes };
+}
+/** Compare les ponts et les groupes séparés par chaque nœud (calculés par Tarjan) à la force brute. */
+export function comparerTarjan(X, quoi) {
+  const b = forceBrute(X);
+  for (let s = 0; s < X.nS; s++) assert.equal(X.pont[s], b.ponts[s], `${quoi} : pont du segment ${s}`);
+  for (let v = 0; v < X.nN; v++) assert.equal(groupesSepares(X, v), b.groupes[v], `${quoi} : groupes séparés par le nœud ${v}`);
 }
