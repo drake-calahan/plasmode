@@ -59,7 +59,7 @@ function directions(monde, org, seuil, aretes, cordes) {
 }
 
 function partie(graine, bruit) {
-  const { monde, org } = sceneReference({ graine, bruitLongueur: bruit });
+  const { monde, org } = sceneReference({ graine, bruitLongueur: bruit, regles: { structures: false } });
   const joueur = creerJoueurPrototype(monde, org);
   for (let t = 0; t < o.secondes * 10; t++) { joueur.tic(); avancer(monde); }
   return { monde, org };

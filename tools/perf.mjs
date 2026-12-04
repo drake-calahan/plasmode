@@ -5,6 +5,8 @@
 //                       [--param nom=valeur]...   (paramètres de l'organisme, par exemple --param tolerance=0.001)
 //   node tools/perf.mjs --contre /tmp/proto-final [--rayons 25,50] [--scene gelose|reseau] [--essais 3]
 //   node tools/perf.mjs --etapes [--rayons 50] [--scene gelose]
+//   --structures : avec la reconnaissance des structures (par défaut le corps seul, comme le prototype du corps ; le coût
+//   des structures se mesure avec tools/cout-structures.mjs)
 //
 // Scène « disque » (première forme) : un disque plein de cellules nourries (le corps), six gisements dans le disque
 // (nutriments alternés), le cœur au centre, aucune intention ; on joue `chauffe` tics (les veines se forment), puis on
@@ -26,11 +28,13 @@ import { creerCorps } from '../src/logique/corps.js';
 import { poserGisement } from '../src/logique/sol.js';
 import { semer, boiteRonde } from '../src/logique/scenes.js';
 
+const REGLES = process.argv.includes('--structures') ? {} : { structures: false };
+
 /** Un corps en disque d'environ `cellules` cellules dans une boîte ronde un peu plus grande. */
 export function sceneDisque(cellules, K, surcharges = {}) {
   const R = Math.round(Math.sqrt(cellules / Math.PI)), cote = 2 * R + 24, c = cote >> 1;
   const monde = creerMonde({ largeur: cote, hauteur: cote, graine: 11, nutriments: K });
-  installerRegles(monde);
+  installerRegles(monde, REGLES);
   boiteRonde(monde, c, c, R + 10);
   for (let g = 0; g < 6; g++) {
     const a = g * Math.PI / 3, x = Math.round(c + 0.6 * R * Math.cos(a)), y = Math.round(c + 0.6 * R * Math.sin(a));
@@ -45,7 +49,7 @@ export function sceneDisque(cellules, K, surcharges = {}) {
 export function sceneGelose(R, mode = 'gelose', surcharges = {}) {
   const c = R + 6, cote = 2 * c + 1;
   const monde = creerMonde({ largeur: cote, hauteur: cote, graine: 7 });
-  installerRegles(monde);
+  installerRegles(monde, REGLES);
   if (mode === 'gelose') poserGisement(monde, { k: 0, x: c, y: c, rayon: R, quantite: 1e6, richesse: 1.5, odorat: 0 });
   else {
     const ra = Math.round(0.7 * R);   // anneau() du prototype : 12 grains de rayon 2, angle 2π·k/12

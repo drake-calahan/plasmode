@@ -83,7 +83,7 @@ function jouer(pompe, graine, secondes, S, journal) {
   for (const [gx, gy, gr, q] of GRAINS9) grain(M, gx, gy, gr, q);
   semer(M, 60, 45, 2);
   const J = new Joueur(M);
-  const { monde, org } = sceneReference({ graine, surcharges: surcharges(pompe) });
+  const { monde, org } = sceneReference({ graine, surcharges: surcharges(pompe), regles: { structures: false } });
   const joueur = creerJoueurPrototype(monde, org);
   const images = [], mesures = [], fin = Math.max(...secondes) * 10, histP = [0], histQ = [0];
   for (let t = 1; t <= fin; t++) {
@@ -113,7 +113,7 @@ function couper(pompe, [tc, x0, y0, x1, y1]) {
   for (const [gx, gy, gr, q] of GRAINS9) grain(M, gx, gy, gr, q);
   semer(M, 60, 45, 2);
   const J = new Joueur(M);
-  const { monde, org } = sceneReference({ surcharges: surcharges(pompe) });
+  const { monde, org } = sceneReference({ surcharges: surcharges(pompe), regles: { structures: false } });
   const joueur = creerJoueurPrototype(monde, org);
   const lP = [], lQ = [], images = [], moy = t => t.reduce((a, b) => a + b, 0) / t.length, T = tc * 10;
   const vue = (titre, tp, tq) => {
