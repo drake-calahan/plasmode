@@ -1,6 +1,8 @@
 // Peau, étape 5 : un front qui pousse s'allume (~1 s), un corps qui se rétracte s'éteint (~2 s). Chronométrage.
 //   powershell -ExecutionPolicy Bypass -File tools\banc.ps1 -Script tools\banc\peau-5-front.mjs -Page v2.html -Requete "mute"
-// Allumage : à t = 297 s le corps pousse vite (une cinquantaine de cellules par seconde) ; on suit les cellules nées pendant
+//   autre départ : &debut=358 (seconde où commence la poussée suivie ; défaut 331)
+// Allumage : de t = 331 à 332 s le corps du prototype « morphologie » pousse le plus vite de la partie (11 cellules en une seconde,
+// autant qu'à 337 et 358 s) ; on suit les cellules nées pendant
 // une seconde, de 0,5 s à 4 s d'âge moyen : leur piste (cordons + voile) rapportée à la piste voulue pour leur biomasse
 // affichée (1,1 × rhoVoile × biomasse), et ce que l'on voit (luminance de l'image à leur centre) rapportée à celle d'un tissu
 // mûr sans veine. Extinction : on coupe un disque de corps de 4 cellules de rayon sur un cordon de tissu, loin des grains ; on
@@ -13,7 +15,8 @@ export default async (a) => {
   if (!(await pret())) return { erreurs: await erreurs() };
   const out = {};
   await ev('__v2.recommencer(true)');
-  await aller(292, 5);
+  const debut = Number(new URLSearchParams(await a.eval('location.search')).get('debut') || 331);
+  await aller(debut - 5, 5);
   out.etat = await resume();
   const rho = (await ev('__v2.regler({})')).rhoVoile;
   // --- allumage ---
