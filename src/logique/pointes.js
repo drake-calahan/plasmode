@@ -1,0 +1,57 @@
+// PLASMODE v2 — les pointes : une cellule du bord qui a une voisine libre note ses voisines libres et retient la
+// meilleure. Note = attrait des intentions + odeur des gisements − mucus + bruit fixe (+ prime de gisement,
+// + inertie de la direction de naissance). Une cellule d'un autre organisme est un obstacle, comme un mur.
+// Un quart des cellules est évalué à chaque tic (selon la position dans org.liste) ; les autres gardent leur note.
+// Le service des pointes (qui puise, et combien) se décide dans transport.js, la naissance dans croissance.js.
+
+import { ordre } from './monde.js';
+import { hache } from './alea.js';
+
+// angle de chaque direction d (en huitièmes de tour, sens horaire, y vers le bas)
+const ANGLE = [0, 4, 2, 6, 1, 5, 3, 7];
+
+/** Graine du bruit fixe d'un organisme pendant l'époque du tic `tick` (le bruit est retiré à chaque époque). */
+export function graineBruit(monde, org, tick) {
+  return ((monde.graine + Math.imul(org.id - 1, 0x9E3779B9)) | 0) ^ Math.imul(((tick / org.P.epoqueBruit) | 0) + 1, 0x632BE5AB);
+}
+
+/** Bruit fixe de la cellule i pour la graine d'époque `g`, dans [0, 1) (16 bits). */
+export function bruitPointe(i, g) { return (hache(i, g) & 65535) / 65536; }
+
+/** Bloc d'inhibition latérale de la cellule i (une exploratrice au plus par bloc de `taille` × `taille` cellules). */
+export function blocDe(monde, i, taille) {
+  const L = monde.L, x = i % L, y = (i / L) | 0, nbx = ((L + taille - 1) / taille) | 0;
+  return ((y / taille) | 0) * nbx + ((x / taille) | 0);
+}
+
+/** Étape du tic : évaluation des pointes de chaque organisme. */
+export function evaluerPointes(monde) {
+  const orgs = ordre(monde);
+  for (let o = 0; o < orgs.length; o++) pointesOrganisme(monde, orgs[o]);
+}
+
+function pointesOrganisme(monde, org) {
+  const n = org.n; if (n === 0) return;
+  const P = org.P, tick = monde.tic, liste = org.liste, attrait = org.attrait;
+  const { mur, proprio, voisin, odeur, mucus, gisement, front, score, bdir, dirige, dir, K } = monde;
+  const reserve = monde.reserve;
+  const wF = P.wNourriture, wO = P.wOdeur, wS = P.wMucus, wB = P.wBruit, wI = P.wInertie, sBloc = P.mucusBloquant;
+  const g = graineBruit(monde, org, tick);
+  for (let a = tick & 3; a < n; a += 4) {
+    const i = liste[a];
+    let best = -1e9, bd = 0;
+    const di = dir[i], ai = di < 8 ? ANGLE[di] : -1;
+    for (let d = 0; d < 8; d++) {
+      const j = i + voisin[d]; if (mur[j] || proprio[j]) continue;
+      let nourrit = false;
+      if (gisement[j]) for (let k = 0; k < K; k++) if (reserve[k][j] > 0) { nourrit = true; break; }
+      const at = attrait[j];
+      if (mucus[j] > sBloc && at <= 0 && !nourrit && odeur[j] <= 0) continue;
+      let sc = at + wO * odeur[j] - wS * mucus[j] + wB * bruitPointe(j, g); if (nourrit) sc += wF;
+      if (ai >= 0) { let da = ANGLE[d] - ai; if (da < 0) da = -da; if (da > 4) da = 8 - da; sc += da === 0 ? wI : da === 1 ? 0.5 * wI : da >= 3 ? -wI : 0; }
+      if (sc > best) { best = sc; bd = d; }
+    }
+    if (best < -1e8) { front[i] = 0; continue; }
+    front[i] = 1; score[i] = best; bdir[i] = bd; dirige[i] = attrait[i + voisin[bd]] > 0 ? 1 : 0;
+  }
+}

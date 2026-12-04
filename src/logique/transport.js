@@ -1,0 +1,261 @@
+// PLASMODE v2 — le transport des nutriments dans les veines, et les bilans locaux qui en découlent.
+//
+// Pour chaque organisme et chaque nutriment k, un pas implicite en phi (concentration du stock mobile) :
+//   C·(φ' − φ)/dt = − Σ_voisines g·(φ'_i − φ'_j)          flux dans les arêtes, g = D / longueur
+//                   − (d0 + dT)·φ'/(K½ + φ)               entretien (brûle) et épaississement (vers le chantier)
+//                   − aG·(φ' − pr)                         appétit d'une pointe servie (vers le chantier)
+//                   − kr·(φ' − ψ) + (1 − coût)·J           échange avec la réserve locale, systole de la pompe
+//                   − hK·(φ' − phiCoeur)                   prélèvement du cœur (vers le trésor)
+// C = capacite·m + capaciteVeine·vol. Le système (diagonale + laplacien pondéré, symétrique défini positif) est
+// résolu par gradient conjugué préconditionné (Jacobi), en partant des concentrations du tic précédent.
+//
+// Mise à jour en forme de flux : des concentrations φ' on tire chaque transfert (flux de chaque arête, entretien,
+// appétits, échange avec la réserve, pompe, prélèvement du cœur, absorption du sol, périssable), chacun retiré d'un
+// compte et ajouté à un autre ; le stock mobile est mis à jour par ces transferts, puis φ = stock / C. La matière est
+// donc conservée exactement, quelle que soit la tolérance du solveur. Un transfert qui sort d'une réserve ou d'un
+// chantier est borné par leur contenu ; une concentration négative (à peine, par la tolérance) se lit comme zéro.
+//
+// Construction (loi du minimum) : chaque cellule a un chantier par nutriment. Son appétit pour k (épaississement,
+// pointe) s'éteint quand le chantier couvre le besoin du prochain travail : épaissir jusqu'à la biomasse visée, plus,
+// pour une pointe, le prix d'une cellule neuve. L'épaississement avance de min_k(chantier[k] / composition[k]),
+// borné par la vitesse du tissu, et prélève composition[k]·Δm dans chaque chantier ; le reste attend le bourgeon
+// (croissance.js). Ce qui dépasse le besoin (chantier devenu inutile) retourne au stock mobile.
+
+import { ordre } from './monde.js';
+import { ondeCellule, onde } from './pouls.js';
+import { blocDe } from './pointes.js';
+import { crediterTresor } from './coeur.js';
+
+const RACINE_DEMI = Math.SQRT1_2;
+
+/** Tableaux de travail du transport (remplis puis lus dans le même tic). */
+export function installerTransport(monde) {
+  const N = monde.N, T = monde.travail, f = () => new Float64Array(N);
+  // système local d'un organisme : indices 0..n-1 dans l'ordre de org.liste
+  for (const nom of ['x', 'b', 'dg', 'sg', 'di', 'r', 'z', 'p', 'q', 'S', 'C', 'iK', 'd0', 'dT', 'aGk', 'kr', 'psi', 'J', 'w', 'fm', 'aG', 'pr', 'sigma']) T[nom] = f();
+  T.ea = new Int32Array(4 * N); T.eb = new Int32Array(4 * N); T.ei = new Int32Array(4 * N); T.eg = new Float64Array(4 * N);
+  // par cellule de la maille, lus par les étapes suivantes du même tic
+  for (const nom of ['usageAvant', 'volA']) T[nom] = f();
+  T.sK = Array.from({ length: monde.K }, f);               // satisfaction de chaque nutriment au dernier transport
+  // élection des exploratrices : meilleure note de chaque bloc (indices de bloc < N), candidates
+  T.blocNote = new Float64Array(N).fill(-1e9); T.blocElu = new Int32Array(N).fill(-1);
+  T.candidates = new Int32Array(N); T.candBloc = new Int32Array(N);
+}
+
+/**
+ * Gradient conjugué préconditionné (Jacobi) pour (diag(dg) + L)·x = b, où L est le laplacien des arêtes (ea, eb, eg) :
+ * (L·x)_a = Σ_arêtes a–b eg·(x_a − x_b). `sg[a]` : somme des conductances des arêtes de a. Départ : x tel quel.
+ * Arrêt quand le résidu préconditionné rᵀM⁻¹r passe sous tol²·bᵀM⁻¹b. Rend le nombre d'itérations.
+ */
+export function gradientConjugue(s, n, ne, tol, maxIt) {
+  const { x, b, dg, sg, di, r, z, p, q, ea, eb, eg } = s;
+  for (let a = 0; a < n; a++) q[a] = dg[a] * x[a];
+  for (let e = 0; e < ne; e++) { const u = ea[e], v = eb[e], f = eg[e] * (x[u] - x[v]); q[u] += f; q[v] -= f; }
+  let rz = 0, bb = 0;
+  for (let a = 0; a < n; a++) {
+    const ia = 1 / (dg[a] + sg[a]); di[a] = ia;
+    const ra = b[a] - q[a]; r[a] = ra; const za = ra * ia; z[a] = za; p[a] = za; rz += ra * za; bb += b[a] * b[a] * ia;
+  }
+  const arret = tol * tol * (bb + 1e-30);
+  let it = 0;
+  while (it < maxIt && rz > arret) {
+    // q = A·p, et pᵀA·p = Σ dg·p² + Σ_arêtes eg·(p_u − p_v)²
+    let pq = 0;
+    for (let a = 0; a < n; a++) { const pa = p[a], v = dg[a] * pa; q[a] = v; pq += v * pa; }
+    for (let e = 0; e < ne; e++) { const u = ea[e], v = eb[e], dp = p[u] - p[v], f = eg[e] * dp; q[u] += f; q[v] -= f; pq += f * dp; }
+    const al = rz / pq;
+    let rz2 = 0;
+    for (let a = 0; a < n; a++) { x[a] += al * p[a]; const ra = r[a] - al * q[a]; r[a] = ra; const za = ra * di[a]; z[a] = za; rz2 += ra * za; }
+    const be = rz2 / rz; rz = rz2;
+    for (let a = 0; a < n; a++) p[a] = z[a] + be * p[a];
+    it++;
+  }
+  return it;
+}
+
+/** Étape du tic : transport de chaque nutriment et bilans locaux, organisme par organisme. */
+export function transporter(monde) {
+  const orgs = ordre(monde);
+  for (let o = 0; o < orgs.length; o++) transporterOrganisme(monde, orgs[o]);
+}
+
+function transporterOrganisme(monde, org) {
+  const n = org.n; if (n === 0) return;
+  const T = monde.travail, P = org.P, E = org.etat, K = monde.K, dt = monde.dt, iDt = 1 / dt, tick = monde.tic, id = org.id;
+  const liste = org.liste, pos = monde.pos, proprio = monde.proprio, voisin = monde.voisin;
+  const m = monde.m, vol = monde.vol, cible = monde.cible, front = monde.front, score = monde.score, dirige = monde.dirige;
+  const elu = monde.elu, tFeu = monde.tFeu, ne_ = monde.ne, usage = monde.usage, sat = monde.sat, D = monde.D, Q = monde.Q;
+  const { ea, eb, eg, ei, sg } = T;
+
+  // ---- 1. arêtes de l'organisme, dans l'ordre de la liste puis des 4 arêtes que possède chaque cellule ----
+  for (let a = 0; a < n; a++) sg[a] = 0;
+  let nE = 0;
+  for (let a = 0; a < n; a++) {
+    const i = liste[a];
+    for (let k = 0; k < 4; k++) {
+      const j = i + voisin[2 * k]; if (proprio[j] !== id) continue;
+      const e = 4 * i + k, g = k < 2 ? D[e] : D[e] * RACINE_DEMI, bj = pos[j];
+      ea[nE] = a; eb[nE] = bj; eg[nE] = g; ei[nE] = e; nE++; sg[a] += g; sg[bj] += g;
+    }
+  }
+
+  // ---- 2. ce qui ne dépend pas du nutriment : onde, pointes servies, élection des exploratrices ----
+  const per = P.periodePouls | 0, mP0 = P.mPompe0, iMP = 1 / (P.mPompe1 - P.mPompe0);
+  const seuil = E.smax - (P.largeur0 + P.largeur1 * E.phiMoy), phiG = P.phiPointe, phiX = P.phiExploratrice, gG = P.gPointe, gX = P.gExploratrice;
+  const taille = P.bloc | 0, wJ = P.wJeune, ageJ = P.ageJeune;
+  const blocNote = T.blocNote, blocElu = T.blocElu, cand = T.candidates, candBloc = T.candBloc;
+  const phi0 = monde.phi[0], w = T.w, fm = T.fm, aGt = T.aG, prt = T.pr, volA = T.volA, uA = T.usageAvant;
+  let smax = -1e9, phiSomme = 0, mSomme = 0, pointes = 0, exploratrices = 0, nC = 0;
+  for (let a = 0; a < n; a++) {
+    const i = liste[a], mi = m[i], ph = phi0[i];
+    const wi = ondeCellule(tick, tFeu[i], per); w[a] = wi;
+    let f = 0; if (mi > mP0 && wi !== 0) { f = (mi - mP0) * iMP; if (f > 1) f = 1; } fm[a] = f;
+    let aG = 0, pr = 0;
+    if (front[i] === 1) {
+      const sc = score[i];
+      if (dirige[i]) { if (sc > smax) smax = sc; if (sc >= seuil && ph > phiG) { aG = gG; pr = phiG; pointes++; } }
+      else if (ph > phiX) {
+        if (elu[i]) { aG = gX; pr = phiX; exploratrices++; }
+        const age = tick - ne_[i], note = age < ageJ ? sc + wJ * (1 - age / ageJ) : sc, bloc = blocDe(monde, i, taille);
+        if (note > blocNote[bloc]) { blocNote[bloc] = note; blocElu[bloc] = i; }
+        cand[nC] = i; candBloc[nC] = bloc; nC++;
+      }
+    }
+    aGt[a] = aG; prt[a] = pr;
+    phiSomme += ph * mi; mSomme += mi;
+    volA[i] = vol[i]; uA[i] = usage[i]; usage[i] = 0;
+  }
+  // les élues de ce tic serviront au prochain
+  for (let a = 0; a < n; a++) elu[liste[a]] = 0;
+  for (let c = 0; c < nC; c++) if (blocElu[candBloc[c]] === cand[c]) elu[cand[c]] = 1;
+  for (let c = 0; c < nC; c++) { blocNote[candBloc[c]] = -1e9; blocElu[candBloc[c]] = -1; }
+  E.smax = smax; E.phiMoy = mSomme > 0 ? phiSomme / mSomme : 0; E.pointes = pointes; E.exploratrices = exploratrices;
+
+  // couplage retardé de l'entretien : si plusieurs nutriments entretiennent le tissu, la consommation de chacun est
+  // ramenée à la satisfaction du plus rare, lue sur l'état du début du tic
+  let nEntretien = 0; for (let k = 0; k < K; k++) if (P.entretien[k] > 0 || P.entretienVeine[k] > 0) nEntretien++;
+  const sigma = T.sigma;
+  if (nEntretien > 1) for (let a = 0; a < n; a++) {
+    const i = liste[a]; let s = 1;
+    for (let k = 0; k < K; k++) { if (!(P.entretien[k] > 0 || P.entretienVeine[k] > 0)) continue; const ph = monde.phi[k][i], phr = ph > 0 ? ph : 0, sk = phr / (P.demiSaturation[k] + phr); if (sk < s) s = sk; }
+    sigma[a] = s;
+  }
+
+  // ---- 3. chaque nutriment : assemblage, gradient conjugué, transferts ----
+  const iTauM = 1 / P.tauTissu, iTauIn = 1 / P.tauRemplissage, iTauOut = 1 / P.tauRestitution, pompe = P.pompe, aspire = P.aspiration, gain = 1 - P.coutPompe;
+  const mNeuve = P.mNeuve, absorption = P.absorption * dt, kQ = dt / P.tauFluxNet;
+  const hc = E.coeur, coeurVivant = hc >= 0 && proprio[hc] === id, ondeCoeur = onde(tick % per, per);
+  const { x, b, dg, S, C, iK, d0: d0t, dT: dTt, aGk: aGkt, kr: krt, psi: psit, J: Jt } = T;
+  let iterations = 0;
+  for (let k = 0; k < K; k++) {
+    const phi = monde.phi[k], prov = monde.provision[k], chan = monde.chantier[k], Qm = monde.Qm[k], sK = T.sK[k];
+    const sol = monde.reserve[k], richesse = monde.richesse[k];
+    const cap = P.capacite[k], capV = P.capaciteVeine[k], capR = P.capaciteReserve[k], Kh = P.demiSaturation[k];
+    const u0 = P.entretien[k], u1 = P.entretienVeine[k], comp = P.composition[k], pF = P.poidsFlux[k], perte = P.perte[k] * dt;
+    const entretient = u0 > 0 || u1 > 0, phiC = P.phiCoeur[k], hKb = P.prelevement[k] * (1 + P.modulationCoeur * ondeCoeur);
+    let aHeart = -1;
+    for (let a = 0; a < n; a++) {
+      const i = liste[a], mi = m[i], vi = vol[i], Cm = cap * mi + capV * vi, Ct = Cm * iDt; C[a] = Cm;
+      const ph = phi[i], phr = ph > 0 ? ph : 0;
+      let d0 = u0 * mi + u1 * vi;
+      if (nEntretien > 1 && entretient) { const sk = phr / (Kh + phr); if (sk > 0) d0 *= sigma[a] / sk; }
+      const manque = cible[i] - mi, besoin = comp * ((manque > 0 ? manque : 0) + (front[i] !== 0 ? mNeuve : 0)), ouvert = chan[i] < besoin;
+      const dT = manque > 0 && ouvert ? comp * manque * iTauM : 0;
+      const ik = 1 / (Kh + phr), c = (d0 + dT) * ik;
+      const aG = aGt[a] > 0 && phr > prt[a] && ouvert ? aGt[a] : 0, pr = prt[a];
+      const cR = capR * mi, pv = prov[i], psi = pv > 0 ? pv / cR : 0;
+      let kr = cR * (phr < psi ? iTauOut : iTauIn), J = 0;
+      const wi = w[a], f = fm[a];
+      if (f > 0) { if (wi > 0) J = pompe * (pv > 0 ? pv : 0) * wi * f; else kr -= cR * aspire * wi * f; }
+      let diag = Ct + c + aG + kr, rhs = Ct * ph + aG * pr + kr * psi + gain * J;
+      if (i === hc && coeurVivant && hKb > 0 && phr > phiC) { diag += hKb; rhs += hKb * phiC; aHeart = a; }
+      dg[a] = diag; b[a] = rhs; x[a] = ph;
+      iK[a] = ik; d0t[a] = d0; dTt[a] = dT; aGkt[a] = aG; krt[a] = kr; psit[a] = psi; Jt[a] = J;
+    }
+    iterations += gradientConjugue(T, n, nE, P.tolerance, P.iterationsMax);
+
+    // transferts : flux des arêtes (et débit, flux net lissé)
+    for (let a = 0; a < n; a++) S[a] = C[a] * phi[liste[a]];
+    for (let e = 0; e < nE; e++) {
+      const u = ea[e], v = eb[e], fr = eg[e] * (x[u] - x[v]), fd = fr * dt, s = ei[e];
+      S[u] -= fd; S[v] += fd;
+      Q[s] = (k === 0 ? 0 : Q[s]) + pF * (fr < 0 ? -fr : fr);
+      const qm = Qm[s]; Qm[s] = qm + kQ * (fr - qm);
+    }
+    // transferts locaux
+    let brEntretien = 0, brPompe = 0, brPerissable = 0, extrait = 0, preleve = 0;
+    for (let a = 0; a < n; a++) {
+      const i = liste[a], phn = x[a], phr = phn > 0 ? phn : 0, s = phr * iK[a];
+      sK[i] = s;
+      const brule = d0t[a] * s * dt;                       // entretien : brûle
+      const epais = dTt[a] * s * dt;                       // épaississement : vers le chantier
+      let ch = chan[i] + epais, u = 0, pointe = 0;
+      if (aGkt[a] > 0) { pointe = aGkt[a] * (phr - prt[a]) * dt; if (pointe < -ch) pointe = -ch; ch += pointe; if (pointe > 0) u += pointe * iDt; }
+      chan[i] = ch;
+      let pv = prov[i];
+      let ech = krt[a] * (phr - psit[a]) * dt;             // échange avec la réserve (négatif : la réserve rend)
+      if (ech < 0) { const lim = pv > 0 ? pv : 0; if (ech < -lim) ech = -lim; }
+      pv += ech;
+      let Jd = Jt[a] * dt; if (Jd > 0) { if (Jd > pv) Jd = pv > 0 ? pv : 0; pv -= Jd; }
+      const pompeMobile = gain * Jd, pompeBrule = Jd - pompeMobile;
+      // absorption : le tissu posé sur un sol riche remplit sa réserve, d'autant moins vite qu'elle est pleine
+      const rs = sol[i];
+      if (rs > 0) {
+        const ri = richesse[i];
+        let xa = ri > 0 ? absorption * (1 - psit[a] / ri) : 0;
+        if (xa > 0) { if (xa > rs) xa = rs; sol[i] = rs - xa; pv += xa; extrait += xa; u += xa * iDt; }
+      }
+      // prélèvement du cœur : seulement le surplus au-dessus de phiCoeur
+      let up = 0;
+      if (a === aHeart) { up = hKb * (phr - phiC) * dt; if (up < 0) up = 0; preleve = up; if (up > 0) u += up * iDt; }
+      let st = S[a] - brule - epais - pointe - ech + pompeMobile - up;
+      if (perte > 0) {
+        const ps = st > 0 ? perte * st : 0, pp = pv > 0 ? perte * pv : 0;
+        st -= ps; pv -= pp; brPerissable += ps + pp;
+      }
+      prov[i] = pv;
+      phi[i] = st / C[a];
+      usage[i] += pF * u;
+      brEntretien += brule; brPompe += pompeBrule;
+    }
+    monde.brule[k] += brEntretien + brPompe + brPerissable;
+    const cu = E.cumul;
+    cu.entretien[k] += brEntretien; cu.pompe[k] += brPompe; cu.perissable[k] += brPerissable; cu.extrait[k] += extrait;
+    crediterTresor(monde, org, k, preleve);
+  }
+  E.iterations = iterations;
+
+  // ---- 4. satisfaction, épaississement (loi du minimum), chantiers devenus inutiles ----
+  const kM = dt * iTauM, cu = E.cumul;
+  for (let a = 0; a < n; a++) {
+    const i = liste[a];
+    let s = 1;
+    for (let k = 0; k < K; k++) if (P.entretien[k] > 0 || P.entretienVeine[k] > 0) { const sk = T.sK[k][i]; if (sk < s) s = sk; }
+    sat[i] = s;
+    let mi = m[i];
+    const manque = cible[i] - mi;
+    if (manque > 0) {
+      let sMax = 0; for (let k = 0; k < K; k++) if (P.composition[k] > 0 && T.sK[k][i] > sMax) sMax = T.sK[k][i];
+      let dm = manque * kM * sMax;
+      for (let k = 0; k < K; k++) { const c = P.composition[k]; if (c > 0) { const q = monde.chantier[k][i] / c; if (q < dm) dm = q; } }
+      if (dm > 0) {
+        const mAvant = mi, vi = vol[i]; mi += dm; m[i] = mi;
+        for (let k = 0; k < K; k++) {
+          const c = P.composition[k]; if (c > 0) { const q = c * dm; monde.chantier[k][i] -= q; cu.construit[k] += q; }
+          // la capacité a changé : la concentration suit, pour que le stock mobile reste le même
+          const cap = P.capacite[k], capV = P.capaciteVeine[k];
+          monde.phi[k][i] *= (cap * mAvant + capV * vi) / (cap * mi + capV * vi);
+        }
+      }
+    }
+    const reste = cible[i] - mi, prix = front[i] !== 0 ? mNeuve : 0;
+    for (let k = 0; k < K; k++) {
+      const besoin = P.composition[k] * ((reste > 0 ? reste : 0) + prix), ch = monde.chantier[k][i];
+      if (ch > besoin) {
+        const trop = ch - besoin, Cm = P.capacite[k] * mi + P.capaciteVeine[k] * vol[i];
+        monde.chantier[k][i] = besoin; monde.phi[k][i] += trop / Cm;
+      }
+    }
+  }
+  // le prélèvement du cœur compte dans l'usage de sa cellule (déjà ajouté dans la boucle des transferts)
+}
