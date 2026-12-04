@@ -1,6 +1,9 @@
 // PLASMODE v2 — scènes de référence : des mondes tout prêts pour les tests, les mesures et les images.
 // La scène de référence est celle du prototype « morphologie » : une boîte ronde, 9 grains de sucre, un corps de
 // départ de 13 cellules au centre, et un joueur scripté qui vise le grain non touché le plus proche du corps.
+// Deux autres scènes : deux organismes qui se disputent les 9 grains de la même boîte, et un organisme à deux nutriments
+// dont les gisements de sucre sont loin de ceux du second nutriment ; leurs joueurs scriptés passent par la commande
+// appeler (creerJoueurIntentions).
 
 import { creerMonde, executeur, soumettre } from './monde.js';
 import { installerRegles } from './regles.js';
@@ -96,4 +99,84 @@ export function creerJoueurPrototype(monde, org) {
       else if (v >= 0) soumettre(monde, { type: 'viser', org: org.id, x: -1, y: -1 });
     },
   };
+}
+
+/**
+ * Joueur scripté à intentions, pour les scènes à plusieurs organismes ou nutriments : toutes les 2 s (tic de reste
+ * `phase`), si l'organisme n'a plus d'intention, il appelle le gisement non épuisé le plus proche d'une de ses cellules
+ * dont le centre n'est occupé par aucun organisme. Avec plusieurs nutriments, il va d'abord chercher ceux qu'il n'a
+ * encore jamais extraits, puis celui qui lui manque le plus (réserve et stock mobile de son dernier bilan, rapportés à
+ * la composition du tissu). Son intention est rappelée si le gisement s'épuise ou si un autre organisme en occupe le
+ * centre. Il ne garde rien : il lit le monde.
+ */
+export function creerJoueurIntentions(monde, org, { phase = 1 } = {}) {
+  const L = monde.L, centre = g => g.y * L + g.x;
+  const distance2 = g => {
+    let d = 1e18;
+    for (let a = 0; a < org.n; a++) { const i = org.liste[a], dx = i % L - g.x, dy = ((i / L) | 0) - g.y, dd = dx * dx + dy * dy; if (dd < d) d = dd; }
+    return d;
+  };
+  const libre = g => g && !g.epuise && g.reste > 0 && monde.proprio[centre(g)] === 0;
+  return {
+    tic() {
+      if (monde.tic % 20 !== phase || org.n === 0) return;
+      const E = org.etat, G = monde.etat.gisements;
+      if (E.intentions.length > 0) {
+        const t = E.intentions[0], g = G.find(g => g && g.x === t.x && g.y === t.y);
+        const perdue = !g || g.epuise || (monde.proprio[t.y * L + t.x] !== 0 && monde.proprio[t.y * L + t.x] !== org.id);
+        if (perdue) soumettre(monde, { type: 'rappeler', org: org.id, tout: true });
+        return;
+      }
+      const P = org.P, B = E.bilan;
+      const manque = k => E.cumul.extrait[k] === 0 ? -1e18 + k : P.composition[k] > 0 ? (B.provision[k] + B.mobile[k]) / P.composition[k] : 1e18;
+      const nutriments = [...Array(monde.K).keys()].filter(k => G.some(g => libre(g) && g.k === k)).sort((a, b) => manque(a) - manque(b) || a - b);
+      if (nutriments.length === 0) return;
+      let best = null, bd = 1e18;
+      for (const g of G) { if (!libre(g) || g.k !== nutriments[0]) continue; const d = distance2(g); if (d < bd) { bd = d; best = g; } }
+      if (best) soumettre(monde, { type: 'appeler', org: org.id, x: best.x, y: best.y });
+    },
+  };
+}
+
+/**
+ * Deux organismes dans la boîte ronde aux 9 grains de la partie de référence : l'un part de l'ouest, l'autre de l'est,
+ * chacun avec son joueur scripté à intentions. Une cellule de l'autre organisme est un obstacle, comme un mur.
+ * `surcharges2` : paramètres du second (les mêmes que le premier par défaut).
+ * @returns {{ monde, orgs, joueurs }}
+ */
+export function sceneDeuxOrganismes({ graine = 7, surcharges = {}, surcharges2 = surcharges, regles = {} } = {}) {
+  const monde = creerMonde({ largeur: 120, hauteur: 90, graine, nutriments: 1 });
+  installerRegles(monde, regles);
+  boiteRonde(monde, 60, 45, 42);
+  for (const [x, y, rayon, q] of GRAINS9) poserGisement(monde, { k: 0, x, y, rayon, quantite: q, richesse: 1.5, odorat: 6 });
+  const a = creerCorps(monde, { nom: 'ouest', joueur: true, surcharges }), b = creerCorps(monde, { nom: 'est', surcharges: surcharges2 });
+  semer(monde, a, 32, 40, 2); semer(monde, b, 88, 50, 2);
+  monde.etat.cadre = [16, 1, 105, 90];
+  return { monde, orgs: [a, b], joueurs: [creerJoueurIntentions(monde, a, { phase: 1 }), creerJoueurIntentions(monde, b, { phase: 11 })] };
+}
+
+/** Gisements de la scène à deux nutriments : [nutriment, x, y, rayon, quantité par cellule]. Le sucre à l'ouest, le second nutriment à l'est. */
+export const GISEMENTS2 = [
+  [0, 35, 35, 2, 60], [0, 14, 18, 3, 60], [0, 16, 54, 3, 60], [0, 30, 10, 2, 50],
+  [1, 64, 34, 3, 30], [1, 90, 48, 3, 30], [1, 106, 22, 3, 30], [1, 116, 52, 2, 30],
+];
+
+/**
+ * Un organisme et deux nutriments : une boîte de 140 × 70, les gisements de sucre (nutriment 0) à l'ouest, ceux du
+ * second nutriment (nutriment 1) à l'est (le plus proche à 29 cellules du corps de départ, les autres de 55 à 85). Le
+ * tissu contient les deux (composition 1,5 et 0,5 : construire exige les deux parts), seul le sucre l'entretient. Le
+ * corps de départ, posé sur un gisement de sucre, a 29 cellules (disque de rayon 3) : c'est ce qu'il lui faut de second
+ * nutriment en réserve pour pousser jusqu'au premier gisement de l'est (avec 13 cellules, il s'arrête en chemin, faute
+ * de quoi construire). Son joueur scripté appelle d'abord un gisement du nutriment qu'il n'a jamais extrait, puis celui
+ * qui lui manque le plus.
+ * @returns {{ monde, org, joueurs }}
+ */
+export function sceneDeuxNutriments({ graine = 7, surcharges = {}, regles = {} } = {}) {
+  const monde = creerMonde({ largeur: 140, hauteur: 70, graine, nutriments: 2 });
+  installerRegles(monde, regles);
+  for (const [k, x, y, rayon, q] of GISEMENTS2) poserGisement(monde, { k, x, y, rayon, quantite: q, richesse: 1.5, odorat: 6 });
+  const org = creerCorps(monde, { nom: 'joueur', joueur: true, surcharges });
+  semer(monde, org, 35, 35, 3);
+  monde.etat.cadre = [0, 0, 140, 70];
+  return { monde, org, joueurs: [creerJoueurIntentions(monde, org)] };
 }

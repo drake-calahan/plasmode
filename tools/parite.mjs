@@ -106,7 +106,7 @@ function jouer(pompe, graine, secondes, S, journal) {
     if (S > 0) {
       const titre = v => [`t=${t / 10}s cellules ${v.cellules} biomasse ${v.biomasse.toFixed(0)}`, `relies ${v.relies}  L ${v.longueur.toFixed(0)}  boucles ${v.boucles}`];
       images.push(rendu.image(M, { S, cadre: M.cadre, grains: M.grains, titre: ['prototype', ...titre(vP)] }));
-      images.push(image(monde, { S, seuil: SEUIL, titre: ['portage', ...titre(vQ)] }));
+      images.push(image(monde, { S, seuil: SEUIL, style: 'prototype', titre: ['portage', ...titre(vQ)] }));
     }
   }
   return { mesures, images };
@@ -123,7 +123,7 @@ function couper(pompe, [tc, x0, y0, x1, y1]) {
   const lP = [], lQ = [], images = [], moy = t => t.reduce((a, b) => a + b, 0) / t.length, T = tc * 10;
   const vue = (titre, tp, tq) => {
     images.push(rendu.image(M, { S: 4, cadre: M.cadre, grains: M.grains, titre: [`prototype ${titre}`, `livre ${moy(lP).toFixed(2)}  relies ${grainsRelies(M).length}`] }));
-    images.push(image(monde, { S: 4, seuil: SEUIL, titre: [`portage ${titre}`, `livre ${moy(lQ).toFixed(2)}  relies ${grainsReliesPortage(monde, org).length}`] }));
+    images.push(image(monde, { S: 4, seuil: SEUIL, style: 'prototype', titre: [`portage ${titre}`, `livre ${moy(lQ).toFixed(2)}  relies ${grainsReliesPortage(monde, org).length}`] }));
   };
   for (let t = 1; t <= T + 1800; t++) {
     J.tic(); M.step(); joueur.tic(); avancer(monde);
