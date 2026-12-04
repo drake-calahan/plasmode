@@ -20,8 +20,13 @@ export default async (a) => {
   await ev('__v2.avancer(0.5)');
   const nees = await ev(`__v2.neesDepuis(${tic0})`);
   out.nees = nees.length;
-  // centre du front (affiché) : le barycentre des cellules nées
-  const c = await ev(`(() => { let x = 0, y = 0; for (const i of ${JSON.stringify(nees)}) { const p = __v2.reel((i % __v2.monde.W + 0.5) * 8, (Math.floor(i / __v2.monde.W) + 0.5) * 8); x += p[0]; y += p[1]; } return [x / ${Math.max(1, nees.length)}, y / ${Math.max(1, nees.length)}]; })()`);
+  // centre du gros plan (affiché) : la pointe la plus fournie (la cellule née qui a le plus de sœurs à moins de 4 cellules, et le
+  // barycentre de ce groupe) ; le barycentre de toutes tomberait dans le vide entre deux pointes
+  const c = await ev(`(() => { const W = __v2.monde.W, l = ${JSON.stringify(nees)}, xy = i => [i % W, Math.floor(i / W)];
+    let best = l[0], bn = -1; for (const i of l) { const [x, y] = xy(i); const n = l.filter(j => { const [u, v] = xy(j); return Math.max(Math.abs(u - x), Math.abs(v - y)) <= 4; }).length; if (n > bn) { bn = n; best = i; } }
+    const [bx, by] = xy(best), g = l.filter(j => { const [u, v] = xy(j); return Math.max(Math.abs(u - bx), Math.abs(v - by)) <= 4; });
+    let x = 0, y = 0; for (const i of g) { const p = __v2.reel((i % W + 0.5) * 8, (Math.floor(i / W) + 0.5) * 8); x += p[0]; y += p[1]; } return [x / g.length, y / g.length, g.length]; })()`);
+  out.groupe = c[2];
   out.serie = [];
   let age = 0.25;                                  // âge moyen des cellules suivies (nées de 0 à 0,5 s avant)
   for (const cible of [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0]) {
