@@ -665,7 +665,8 @@ export class Sim {
 //   transport (B.w < uClasse, espèce 0, canal R de la piste) : naît dans le tube d'une veine, la suit dans le sens du débit,
 //             va et vient avec le pouls, fait demi-tour au bout d'une veine sans suite ; quelques-uns portent un grain de
 //             lumière, qui ne remonte guère le courant et s'éteint une fois livré ; égaré loin de toute veine, il ne dépose plus ;
-//   voile     (espèce 1, canal G) : naît sur le tissu, s'y étale en nappe (il fuit sa propre piste dès qu'elle sature),
+//   voile     (espèce 1, canal G) : naît sur le tissu et y tisse une dentelle à la façon de la v1 (il suit sa propre piste,
+//             mais la fuit dès qu'elle sature : des mailles fines, jamais de faux cordons aussi épais que les veines),
 //             se balance avec le flux, ne franchit pas le bord du corps.
 // Hors du corps, tous s'éteignent en moins d'une seconde.
 // État d'un agent : A = x, y, cap, énergie ; B = espèce (−1 : place libre), drapeaux, âge, tempérament.
@@ -797,8 +798,8 @@ vec4 veine(vec2 p, vec2 cap, float pl){
   return best;
 }
 
-// ce que flaire un capteur : sa propre piste (comme en v1, mais le voile n'y prend guère goût et la fuit dès qu'elle sature :
-// il s'étale en nappe et gagne aussitôt les cellules neuves), jamais hors du corps ; un agent de transport égaré sent les veines
+// ce que flaire un capteur : sa propre piste (comme en v1, mais au-delà de la saturation l'agent la fuit : la dentelle du voile
+// garde des mailles fines et gagne aussitôt les cellules neuves), jamais hors du corps ; un agent de transport égaré sent les veines
 float sense(vec2 p, int s, float repel, float accroche){
   vec2 uv = p/uSim;
   vec4 c = textureLod(uCorps, uv, 0.0);

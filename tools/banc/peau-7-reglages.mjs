@@ -5,17 +5,19 @@
 // puis : contraste (piste moyenne sur les troncs, les capillaires, le tissu, hors du corps), population, et captures
 // shots/peau-7-<variante>-large.jpg (la boîte), -tronc.jpg (la plus grosse veine, ×5), -cordon.jpg (un cordon de tissu, ×4).
 import { outils } from './peau-outils.mjs';
+// les réglages par défaut du pilote (REGLAGES_PEAU) sont rétablis avant chaque variante
 const VARIANTES = [
-  { nom: 'a', regler: { capacite: 220000, rhoFine: 0.14, rhoVoile: 0.2 } },
-  { nom: 'b', regler: { capacite: 110000, rhoFine: 0.35, rhoVoile: 0.32 } },
-  { nom: 'c', regler: { capacite: 110000, rhoFine: 0.35, rhoVoile: 0.32, voile: { attrait: 1, saturation: 0.55, agitation: 0.25 } } },
-  { nom: 'd', regler: { capacite: 110000, rhoFine: 0.35, rhoVoile: 0.32, voile: { attrait: 1, saturation: 0.55, agitation: 0.25, capteur: 4, angle: 0.6 } } },
+  { nom: 'd2' },
+  { nom: 'e', regler: { voile: { agitation: 0.35, saturation: 0.7 } } },
+  { nom: 'f', voir: { tissu: 1.7 } },
+  { nom: 'g', regler: { voile: { capteur: 3, angle: 0.5, agitation: 0.3 } }, voir: { tissu: 1.3 } },
 ];
 export default async (a) => {
   const { ev, pret, erreurs, aller } = outils(a);
   if (!(await pret())) return { erreurs: await erreurs() };
   const out = {};
   for (const v of VARIANTES) {
+    await ev(`__v2.defaut()`);
     await ev(`__v2.regler(${JSON.stringify(v.regler || {})})`);
     if (v.palette) await ev(`(p => { for (const k of ['deep', 'mid', 'hot']) if (p[k]) __v2.ren[k].set(p[k]); })(${JSON.stringify(v.palette)})`);
     if (v.voir) await ev(`__v2.voir(${JSON.stringify(v.voir)})`);

@@ -40,11 +40,11 @@ export const REGLAGES_PEAU = {
   biaisFlux: 0.25,    // la même pour le gros de la matière : elle va et vient, mais avance vers l'aval
   tirets: 0.9,        // vitesse des tirets du trait de secours, en arêtes par seconde au plus fort du battement
   // ---- la matière ----
-  capacite: 220000,   // unités de matière que la totalité des agents sait représenter (fixe le nombre d'agents par unité de matière)
+  capacite: 110000,   // unités de matière que la totalité des agents sait représenter (fixe le nombre d'agents par unité de matière)
   partTransport: 0.7, // part des places d'agents réservées au transport (les cordons) ; le reste fait le voile
   rhoVeine: 2.2,      // matière par unité de surface dans le tube d'un tronc franc (la piste vaut environ 1,1 fois cette densité)
-  rhoFine: 0.14,      // part de cette densité dans la plus fine des veines
-  rhoVoile: 0.2,      // matière par unité de surface sur le tissu (biomasse 1)
+  rhoFine: 0.35,      // part de cette densité dans la plus fine des veines
+  rhoVoile: 0.32,     // matière par unité de surface sur le tissu (biomasse 1)
   tubeK: 1.0, tubeM: 0.5,    // demi-largeur du tube que suivent les agents : tubeK × demi-largeur du trait + tubeM (unités de monde)
   portee: 2.4,        // un agent de transport s'accroche à une veine jusqu'à cette distance, en demi-largeurs de tube
   remplirPoids: 1.5,  // aux carrefours : poids du remplissage de chaque veine (sa piste rapportée à la densité voulue)
@@ -55,7 +55,7 @@ export const REGLAGES_PEAU = {
   front: 12,          // sursaut de naissances sur les cellules jeunes (un front qui pousse s'allume en une seconde)
   // ---- agents : vitesse, capteurs (comme la v1 : distance, angle, virage), faim, goût pour sa propre piste (attrait), etc. ----
   transport: { vitesse: 46, capteur: 7, angle: 0.55, virage: 0.42, faim: 0.10, regen: 1.2, repulsion: 0.0, agitation: 0.10, saturation: 2.2, attrait: 1 },
-  voile: { vitesse: 36, capteur: 6, angle: 0.70, virage: 0.50, faim: 0.10, regen: 1.0, repulsion: 0.35, agitation: 0.6, saturation: 0.14, attrait: 0.2 },
+  voile: { vitesse: 36, capteur: 4, angle: 0.60, virage: 0.50, faim: 0.10, regen: 1.0, repulsion: 0.35, agitation: 0.25, saturation: 0.55, attrait: 1 },
   lent: 4, cours: 30, coursGrain: 95,   // sur une veine : vitesse plancher, vitesse du gros des agents et des grains au plein débit (unités/s)
   virageVeine: 0.9,   // virage maximal par pas pour suivre une veine
   accroche: 1.6,      // attrait des veines pour un agent de transport égaré

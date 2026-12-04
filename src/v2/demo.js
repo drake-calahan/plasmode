@@ -15,7 +15,7 @@ import { SimPeau, setWorldSize } from '../sim.js';
 import { Renderer } from '../render.js';
 import { pickProfile } from '../quality.js';
 import { creerScenario, NEUF_GRAINS } from './scenario.js';
-import { Peau } from './peau.js';
+import { Peau, REGLAGES_PEAU } from './peau.js';
 
 const q = new URLSearchParams(location.search);
 const num = (k, d) => (q.has(k) && q.get(k) !== '' && isFinite(Number(q.get(k))) ? Number(q.get(k)) : d);
@@ -33,9 +33,12 @@ const sim = new SimPeau(gl, num('aw', AG[0]), num('ah', AG[1]), num('r', AG[2]),
 const peau = new Peau({ W: M.W, H: M.H, cell: CELL, agents: sim.N, finesse: sim.finesse });
 const ren = new Renderer(gl, canvas, { peau: true });
 ren.setLite(PROF.lite); ren.bloomMips = PROF.bloomMips;
-ren.deep.set([0.26, 0.09, 0.00, 0.20, 0.07, 0.00]);      // cordons, voile : l'or de la v1
-ren.mid.set([1.00, 0.60, 0.05, 0.90, 0.50, 0.05]);
-ren.hot.set([1.00, 0.95, 0.62, 1.00, 0.86, 0.50]);
+function palette() {
+  ren.deep.set([0.26, 0.09, 0.00, 0.20, 0.07, 0.00]);      // cordons, voile : l'or de la v1
+  ren.mid.set([1.00, 0.60, 0.05, 0.90, 0.50, 0.05]);
+  ren.hot.set([1.00, 0.95, 0.62, 1.00, 0.86, 0.50]);
+}
+palette();
 
 // la boîte ronde, en unités de monde ; la caméra la cadre
 const DISQUE = new Float32Array([(NEUF_GRAINS.centre[0] + 0.5) * CELL, (NEUF_GRAINS.centre[1] + 0.5) * CELL, (NEUF_GRAINS.rayon + 0.5) * CELL, 1]);
@@ -210,6 +213,8 @@ window.__v2 = {
   vue(x, y, zoom = 1) { if (x === undefined) { vue.x = DISQUE[0]; vue.y = DISQUE[1]; vue.zoom = 1; } else { vue.x = x; vue.y = y; vue.zoom = zoom; } cadrer(); },
   voir(o) { if ('secours' in o) E.voir[0] = o.secours; if ('matiere' in o) E.voir[1] = o.matiere; if ('tissu' in o) E.voir[2] = o.tissu; if ('grains' in o) E.voir[3] = o.grains; sale = true; },
   regler(o) { peau.regler(o); return peau.R; },
+  // rétablit les réglages par défaut du pilote, l'éclat des couches et la palette
+  defaut() { peau.regler(JSON.parse(JSON.stringify(REGLAGES_PEAU))); E.voir.set([peau.P.secours, 1, 1, 1]); palette(); sale = true; return peau.R; },
   auto(on = true) { sc.scripte = !!on; if (on) sc.relacher(); },
   viser(x, y) { sc.scripte = false; sc.viser(x, y); return sc.visee; },
   couper(x, y, r) { return sc.couper(x, y, r); },

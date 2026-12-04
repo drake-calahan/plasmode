@@ -472,7 +472,8 @@ void main(){
     col += (vec3(0.045,0.105,0.040)*(0.45 + 0.55*cr) + vec3(0.25,0.45,0.22)*gl*0.35)*smoothstep(0.0, 0.5, cp.a)*(0.35 + 0.65*cp.a)*uVoir.w;
   }
   float tis = smoothstep(0.02, 0.5, cp.r);
-  col = mix(col, vec3(0.070,0.030,0.006)*(0.75 + 0.5*n2), tis*0.5*uVoir.z);
+  // le tissu : une membrane ambrée et translucide, qui luit doucement entre les mailles de la dentelle (le voile)
+  col = mix(col, vec3(0.15,0.065,0.012)*(0.7 + 0.6*n2), tis*0.5*uVoir.z);
   col += vec3(0.10,0.05,0.01)*fl.a*tis*0.6*uVoir.z;       // cellules jeunes : le front
   if(uVoir.x > 0.0){
     vec2 g = w/uCell - 0.5, c0 = floor(g), f = g - c0;
