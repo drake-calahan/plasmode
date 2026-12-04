@@ -78,9 +78,11 @@ export const REGLAGES_PEAU = {
                            // suit (agents / 2 097 152)^0,3 ; un téléphone garde assez d'agents par unité de surface pour tisser sa dentelle
   partTransport: 0.7, // part des places d'agents réservées au transport (les cordons) ; le reste fait le voile
   rhoVeine: 2.2,      // matière par unité de surface dans le tube d'un tronc franc (la piste vaut environ 1,1 fois cette densité)
-  rhoFine: 0.35,      // part de cette densité dans la plus fine des veines
-  rhoVoile: 0.32,     // matière par unité de surface sur le tissu (biomasse 1)
-  tubeK: 1.0, tubeM: 0.5,    // demi-largeur du tube que suivent les agents : tubeK × demi-largeur du trait + tubeM (unités de monde)
+  rhoFine: 0.12,      // part de cette densité dans la plus fine des veines
+  rhoVoile: 0.20,     // matière par unité de surface sur le tissu (biomasse 1)
+  tubeK: 1.6, tubeM: 0.5,    // demi-largeur du tube que suivent les agents : tubeK × demi-largeur du trait + tubeM (unités de monde)
+                      // Ces trois-là font la hiérarchie : un tronc large et plein, un capillaire fin et pâle, un tissu en membrane
+                      // (tools/banc/peau-hierarchie.mjs, 577 s, téléphone : largeur vue tronc / capillaire 1,24 à 1,29 avec 0,35 / 0,32 / 1,0)
   portee: 2.4,        // un agent de transport s'accroche à une veine jusqu'à cette distance, en demi-largeurs de tube
   remplirPoids: 1.5,  // aux carrefours : poids du remplissage de chaque veine (sa piste rapportée à la densité voulue)
   remplirHasard: 0.35,     // et poids du tirage au sort qui départage
