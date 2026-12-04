@@ -1,0 +1,404 @@
+# Structures du réseau (v2)
+
+Les structures sont ce que le joueur peut nommer dans le réseau de veines de son organisme : un tronc qui porte le
+débit, un delta qui draine un gisement, une boucle, un pont dont la coupe isolerait un gisement, etc. Elles servent au
+journal (« nouveau tronc T4 »), aux objectifs (première boucle, réseau qui se décentralise), aux lieux et, plus tard, à
+la lentille de solidité de l'interface. La reconnaissance ne change jamais le monde : elle lit les champs du corps et
+des veines, garde sa propre mémoire (déclarée, sauvegardée avec le monde) et publie des événements.
+
+Le code est dans `src/logique/structures/` (portage de `detecter.mjs` et `extraire.mjs` du prototype « structures »).
+Les textes (noms, descriptions, phrases du journal) sont dans `src/interface/textes/structures.js`.
+
+## 1. La passe
+
+`installerStructures(monde, options)` (appelée par `installerRegles` ; `regles.structures = false` la retire) déclare :
+
+| champ | type | contenu |
+|---|---|---|
+| `masqueVeine` (champ du monde) | `Uint8Array` | masque brut des veines de la dernière passe (hystérésis) ; 0 à la mort de la cellule |
+| `structEtat` (par organisme) | `Float64Array(112)` | compteurs, numéros, records, débordements, tableau de bord, cache des chemins |
+| `structPistes` (par organisme) | `Float64Array(maxPistes × 35)` | les pistes (structures suivies), 35 champs chacune |
+| `structCellules` (par organisme) | `Int32Array(cellulesPistes)` | les empreintes des pistes, rangées sans trou |
+
+Tout le reste est une mémoire de travail (`monde.travail.structures`, `travail.js`) créée une fois, partagée par les
+organismes, réécrite à chaque passe et jamais lue d'une passe à l'autre (sauf les caches des gisements et des
+distances entre gisements, refaits quand les murs ou les gisements changent, et après une restauration).
+
+La passe a lieu une fois par seconde (étape `structures`, période 10 tics, phase 9). Pour chaque organisme, dans l'ordre
+stable du monde : `preparer` (seuils à l'échelle de son Dmax, liste de ses cellules **par indice**, cœur, compteurs de
+débordement à zéro), l'extraction (9 étapes), l'analyse (4), les détecteurs (12, dans l'ordre du registre `types.js`),
+le tableau de bord, le suivi, les records du réseau. Les seuils de conductance (seuilHaut, seuilBas, plexusEpais,
+plexusEpaisBas) sont donnés pour Dmax = 400 et multipliés par Dmax / 400 de l'organisme.
+
+## 2. Extraction du graphe des veines (`extraction.js`)
+
+Indices du monde (i = y·L + x) ; la maille est bordée de murs. Arêtes rangées 4·i + (E, S, SE, SO), comme le prototype.
+
+1. **Balayage** : pour chaque cellule de l'organisme, chacune de ses quatre arêtes de conductance D ≥ seuilBas vers une
+   cellule du même organisme donne aux deux cellules la force max(force, D). Débit puisé : somme des |Qm| des arêtes
+   qui sortent des gisements vivants touchés (d'une cellule de l'organisme du site vers une cellule hors du site).
+2. **Masque brut** (hystérésis temporelle) : une cellule y entre si sa force atteint seuilHaut, y reste tant qu'elle
+   atteint seuilBas et qu'elle était dans le masque brut de la passe précédente (`masqueVeine`).
+3. **Fermeture 3 × 3** (dilatation puis érosion, jamais sur un mur) : soude les brins parallèles d'un même cordon et
+   bouche les petits trous.
+4. **Ancrage** : tout gisement vivant touché par le masque devient un nœud plein (m = 2), jamais aminci. **Pelage** : une
+   cellule ajoutée par la fermeture hors du tissu de l'organisme n'est gardée que si ses 4 voisines sont dans le masque
+   (itéré) : la fermeture ne jette pas de pont à travers le vide.
+5. **Sections** : chaque cellule du masque apporte la demi-somme de ses arêtes de veine (conductance, débit, volume
+   2·demi-longueur·√D) et de ses arêtes de simple tissu ; une cellule qui n'est pas à l'organisme n'apporte qu'elle-même.
+6. **Amincissement** homotope 8-connexe, couche par couche (sous-passes N, S, O, E) ; une cellule supprimée lègue sa
+   section à une voisine restée dans le masque. L'ordre des cellules (par indice) fixe le tracé là où deux tracés sont
+   possibles.
+7. **Élagage** : une branche pendante de moins de `eperon` cellules et un brin isolé de moins de `brinIsole` cellules
+   sont retirés (deux tours). **Ajout du portage** (`reamincir`) : après une coupe, les cellules voisines de l'éperon
+   retiré et de sa cellule d'attache qui sont devenues simples sont amincies à leur tour (même règle de legs), pour que
+   le squelette reste mince — sans quoi une petite boucle sans aire collée à un site compterait comme un cycle sans
+   face. Le cœur et les bouts ne sont jamais retirés.
+8. **Proto-nœuds** : un par site ancré, un par cellule de degré ≠ 2 (adjacence réduite : une diagonale ne compte pas si
+   l'un des deux 4-voisins qu'elle longe est présent) et le cœur.
+9. **Segments** : marche le long des cellules de degré 2 entre deux proto-nœuds ; longueur par cordes (un point d'appui
+   toutes les 4 cellules, et aux bouts ; un segment qui touche un site est mesuré jusqu'à son centre) ; puis
+   **assemblage** : deux nœuds reliés par au plus `fusion` cellules sont fusionnés, et chaque segment reçoit sa
+   conductance moyenne, sa conductance harmonique, son débit, son volume et sa largeur.
+
+Types de nœuds : bout, jonction, gisement, passage (cœur de degré 2), isolé.
+
+## 3. Analyse (`analyse.js`)
+
+- **Tarjan** (itératif) : composantes, ponts, points de coupe, et pour chaque coupe le nombre de gisements de part et
+  d'autre.
+- **Ossature** : le graphe sans les branches pendantes qui ne mènent à aucun gisement ; ses chaînes de nœuds de degré 2
+  sont soudées en **liaisons** entre extrémités (gisements, carrefours, cœur). Une liaison est un pont si l'un de ses
+  segments l'est ; `isole` compte les gisements qu'isole sa coupe.
+- **Faces** : seulement si le graphe a un cycle, remplissage 4-connexe du complément dans la boîte des segments qui sont
+  sur un cycle ; une face est une région close (aire, murs, nourriture, tissu, vide enfermés, centre).
+- **Corps** : composantes du corps de l'organisme ; deux cellules sont liées si l'arête qui les joint vit (D > 0).
+
+## 4. Les détecteurs
+
+Chaque détecteur dépose des **candidats** : une empreinte (cellules), des attributs (au plus 10), et un drapeau
+**fort** (seuil d'entrée atteint) ; un candidat faible (seuil de maintien seulement) ne fait que garder une piste
+existante : il n'ouvre pas de piste et ne compte pas pour la confirmation. Ajouter un type : une entrée dans `types.js`,
+un détecteur dans `detecteurs.js`.
+
+| type (préfixe) | définition | entrée | maintien | classes | attributs rendus |
+|---|---|---|---|---|---|
+| tronc (T) | chaîne de segments qui se prolongent : à une jonction hors gisement, les deux segments les plus conducteurs se prolongent si le nœud est de degré 2, ou si le 2e fait au moins `troncProlonge` (0,4) du 1er et le 3e moins de `troncRival` (0,8) du 2e ; part = (débit moyen le long de la chaîne) / débit puisé | longueur ≥ 14 cellules et part ≥ 0,10 | longueur ≥ 10 et part ≥ 0,02 (candidat) ; puis la **part lissée** (poids 0,25 par passe) ≥ 0,04, sauf si le tronc confirmé porte encore la moitié du débit lissé de sa confirmation | tronc, artère (part lissée ≥ 0,30, le reste jusqu'à 0,20) | longueur, flux, part, conductance, conductanceMoy, largeur, segments, de, vers ; partLissee |
+| delta (D) | rayons du masque brut qui traversent la couronne ]r + 1,5 ; r + 4,5] d'un gisement vivant, touché et ancré (rayon : composante 8-connexe du masque dans la couronne, présente dans ses deux anneaux) ; apparié par son gisement | ≥ 5 rayons | ≥ 4 rayons | delta, éventail (concentration \|Σ vecteurs unitaires\| / n ≥ 0,6) | gisement, rayons, concentration |
+| boucle (B) | face du graphe ; empreinte : les segments de son bord | aire ≥ 9 cellules | aire ≥ 5 | boucle, anneau (≥ 3 cellules de mur enfermées, ou une cellule nourrie d'un gisement, ou aire ≥ 16 au moins à moitié vide) | aire, perimetre, enferme (tissu, obstacle, gisement, vide), murs, nourriture, tissu, vide, x, y, segments |
+| pont (P) | liaison de l'ossature dont la coupe isole au moins un gisement du reste de sa composante | toujours fort | — | pont | isole, longueur, conductance, flux, de, vers, principal |
+| articulation (PA) | voir § 4.1 | toujours fort | — | articulation | groupes, gisement, degre, x, y, principal |
+| plexus (PX) | carrefour : jonction d'au moins `plexusBranches` (4) segments épais ; amas : jonctions reliées par des segments d'au plus 6 cellules, dans un rayon de 5 cellules | carrefour : 4 segments de conductance ≥ 16 ; amas : ≥ 4 jonctions | carrefour : conductance ≥ 11 ; amas : ≥ 3 jonctions | carrefour, amas | jonctions, branches, x, y |
+| fragment (F) | composante du corps hors la plus grande | ≥ 5 cellules | ≥ 3 cellules | bouture (porte une cellule nourrie d'un gisement vivant), lambeau | taille, nourri, x, y |
+| front (FR) | amas de cellules nées depuis moins de `frontAge` (3) passes ; cap : direction des plus jeunes | ≥ 6 cellules | ≥ 4 cellules | front | taille, rythme, x, y, dx, dy, cap |
+| steiner (S) | jonction de degré 3 hors gisement, trois branches d'au moins 5 cellules, angles deux à deux proches de 120° (direction : la cellule à 5 pas du nœud le long de la branche ; testés par leur cosinus) | cosinus entre −0,766 et −0,174 (140° à 100°) | cosinus entre −0,866 et 0 (150° à 90°) | steiner | x, y, cosMin, cosMax |
+| étoile (E) | nœud de l'ossature relié directement (une liaison) à au moins 3 gisements feuilles | toujours fort | — | etoile | branches, gisement, x, y |
+| empreinte (EM), nouveau | chaîne de cellules (composante 8-connexe, sans passer en diagonale au coin d'un mur) dont la plus forte empreinte de veine (mémoire de service) atteint 0,5 alors que la plus forte conductance est sous le seuil d'entrée : une veine qui a servi, maigrit et ne porte plus | ≥ 8 cellules | ≥ 6 cellules | empreinte | longueur, empreinte, conductance, x, y |
+| isthme (I), nouveau | après une érosion de 2 cellules (8-connexe ; un mur n'érode pas), une composante du corps se scinde en parts : chaque noyau (composante du corps érodé) d'au moins 1 % de la biomasse, avec les cellules les plus proches de lui ; un isthme est une frontière entre deux parts dont la coupe sépare la composante ; empreinte : la bande des cellules érodées de part et d'autre | plus petite part ≥ 5 % de la biomasse | ≥ 3 % | isthme | part, masse, largeur, x, y |
+
+Les types « lents » (pont, point d'articulation, plexus, Steiner, étoile, isthme) attendent `tenue` (8 s) d'observation
+avant l'annonce, les autres `dureeMin` (5 s). Les ponts et points d'articulation ont une mémoire latente longue
+(`memoireCoupe`, 45 passes) : ils cessent d'en être dès qu'une liaison se ferme ailleurs, puis le redeviennent.
+
+### 4.1 Point d'articulation : la définition retenue
+
+Un point d'articulation est un nœud de l'ossature **qui termine une liaison** (gisement, carrefour, cœur) et dont le
+retrait sépare les gisements de sa composante en au moins deux groupes non vides ; le gisement du nœud retiré, s'il en
+porte un, ne compte pas. Un nœud de passage de degré 2 n'est pas candidat, même si son retrait coupe aussi : il est déjà
+dans un pont. Les essais comparent Tarjan à une force brute qui applique cette définition mot pour mot (retrait de
+chaque nœud, composantes recomptées : `forceBrute` dans `tests/aides-structures.mjs`) sur des parties et des graphes
+maillés.
+
+## 5. Le suivi d'identité (`suivi.js`)
+
+Une piste est une structure suivie d'une passe à l'autre. Pour chaque type, dans l'ordre du registre :
+
+1. **Appariement** des candidats aux pistes : par clé (delta : son gisement), sinon par recouvrement — les empreintes
+   des pistes sont peintes dans une carte, dilatées de 0 à 2 cellules selon le type ; chaque candidat compte ses
+   cellules sur chaque piste (seules les pistes touchées reçoivent des votes) ; une paire est retenue si ce compte
+   atteint `recouvrement` (0,5) de la plus petite des deux empreintes ; les paires sont prises par recouvrement
+   décroissant (à égalité : ordre des candidats, puis des pistes).
+2. Les candidats **forts** restants ouvrent des pistes.
+3. **Bilan** : une piste est **confirmée** (annoncée) après `confirme` (3) observations fortes et la tenue de son type,
+   comptée en tics entiers. Si elle recouvre alors à 30 % (`reprise`) une piste latente du même type, elle en reprend
+   l'identité et la date de naissance (événement « retour »). Absente, une piste confirmée reste **visible** pendant
+   `sursis` (10) passes sans événement, puis devient **latente** (cachée, elle garde son identité si elle revient) pendant
+   `memoire` (15) passes (45 pour les ponts et points d'articulation), puis elle **finit** ; une piste non confirmée
+   absente finit tout de suite. Un changement de classe demande `classeDelai` (3) passes consécutives.
+4. Les pistes finies sont retirées et les empreintes rangées de nouveau, sans trou, dans l'ordre de création.
+
+**Sursis de 10 passes** (prototype : 3) : avec 3, un tronc annoncé sortait de la liste visible et y revenait souvent
+(retours par tronc annoncé au-dessus de 0,2 dans les parties de référence) ; avec 10, 0,09 à 0,20 (§ 10.4).
+
+**Débordement** : une passe où une capacité a débordé pour un type n'annonce rien de neuf pour lui (les pistes appariées
+sont mises à jour ; aucune n'est ouverte, confirmée, perdue ni terminée ; aucun événement de ce type). Les types « du
+graphe » sont suspendus par un débordement des nœuds ou des segments, ceux « des gisements » par un gisement ignoré
+faute de place ; une réserve d'empreintes pleine suspend le type dont l'empreinte a été tronquée jusqu'au prochain
+rangement complet. Chaque débordement est compté dans l'état (cumul et dernière passe, `tableauDeBord().debordements`).
+
+## 6. Le tableau de bord (`tableau.js`)
+
+À chaque passe : cellules, débit puisé, nœuds, segments, bouts, jonctions, composantes, cycles (segments − nœuds +
+composantes), longueur et volume des veines, gisements vivants, touchés et reliés (dans la composante principale),
+fragments (composantes du corps moins une ; **0 quand le corps est mort**), cœur sur le réseau, maillage α de la
+composante principale ((E − V + 1) / (2V − 5)) et de son ossature, fragilité (part de la longueur de l'ossature dans
+des ponts qui isolent un gisement) et fragilité des liaisons.
+
+Les **chemins entre gisements** (plus courts chemins de moindre résistance Σ L/D sur l'ossature de la composante
+principale, depuis chaque terminal ; arbre couvrant minimal des terminaux sur les distances entre gisements) donnent le
+coût, la longueur, le détour, le détour hydraulique, la résistance moyenne et la **dépendance au cœur** (part des paires
+de gisements dont le plus court chemin passe par le nœud du cœur). Ils ne sont recalculés que si l'ossature a changé
+(signature de sa forme, de ses terminaux, du nœud du cœur et des murs, ou dérive de sa résistance totale de plus de
+`tableauDerive`, 5 %) **et** au plus une passe sur `tableauPeriode` (5) ; entre deux calculs, leurs sommes gardées dans
+l'état servent avec les grandeurs courantes (`calculChemins` : tic du dernier calcul). Le parcours depuis un terminal
+s'arrête dès que les terminaux suivants et le cœur sont fixés. Terminaux : les gisements de la composante principale,
+au plus `maxTerminaux` (32), les plus petits numéros d'abord ; les autres sont comptés en débordement (le graphe maillé
+au pas 5 en a 89).
+
+Une mesure indéfinie vaut −1 dans l'état et `null` dans l'API : moins de deux gisements reliés ; pour la dépendance au
+cœur, cœur hors de l'ossature de la composante principale (hors du réseau, ou sur une branche élaguée) — elle ne
+déclenche alors aucun événement.
+
+## 7. Les événements
+
+Publiés par `publier(monde, 'structure', …)`. Données : `{ genre, org, id, numero, structure, classe, poids, depuis,
+date, duree, valeurs }` ; `depuis` et `date` en tics, `duree` en secondes ou `null`, `valeurs` = attributs de la dernière
+observation (et `partLissee` pour un tronc), plus une valeur propre au genre.
+
+| genre | quand | poids | `date` | valeur propre |
+|---|---|---|---|---|
+| premier | première confirmation d'un type pour l'organisme | 1 | la passe | — |
+| naissance | confirmation suivante | poids du type (1 à 3) | la passe | — |
+| retour | une piste latente revient, ou une confirmée reprend l'identité d'une latente | 3 | la passe | `absence` (s) |
+| classe | changement de classe tenu `classeDelai` passes | poids de la classe | la passe | `avant` (classe d'avant) |
+| fin | une confirmée finit (après sursis et mémoire) | 3 si elle a vécu moins de `finCourte` (30 s), sinon poids du type | **la dernière observation** | `cause` pour un fragment : `reuni` (au moins la moitié de ses cellules encore à l'organisme) ou `mort` ; `duree` = dernière observation − naissance |
+| reseau | record du tableau de bord (`structure`, `id` : null) | 1 | la passe | `valeurs = { mesure, niveau, valeur }` |
+
+Records du réseau, avec hystérésis : gisements reliés (au moins 2, nouveau maximum tenu 3 passes) ; décentralisation
+(dépendance au cœur sous 0,70 puis sous 0,55, tenue 5 passes, au moins 4 gisements reliés ; jamais si elle est
+indéfinie) ; maillage (α ≥ 0,05, 0,1, 0,2, tenu 5 passes, au moins 8 nœuds dans la composante principale).
+
+## 8. L'API en lecture (`api.js`, exportée par `structures/index.js`)
+
+- `lireStructures(monde, org, sortie)` : remplit `sortie` (objets réutilisés) avec les structures visibles (confirmées,
+  y compris en sursis ; pas les latentes), dans l'ordre des types puis de création : `{ id, numero, type, classe, depuis,
+  vu, age, manques, fort, partLissee, nCellules, cellules (vue sur les indices de l'empreinte), a (attributs) }` ; rend
+  leur nombre.
+- `tableauDeBord(monde, org, sortie)` : les mesures (`MESURES`), `null` si indéfinies ou avant la première passe, et les
+  débordements (cumul, dernière passe).
+- `structureSous(monde, org, x, y, rayon)` : la structure visible dont une cellule est la plus proche de (x, y), à
+  distance au plus `rayon` (égalités : plus petite empreinte, puis plus petit numéro), ou `null`.
+- `premiereStructure(monde, org, type)` : tic de la première confirmation d'un type (−1 si jamais).
+- `installerStructures`, `passeStructures` (§ 1), `TYPES`, `typeDe`, `ENFERME`, `CAPS`, `PARAMETRES`,
+  `parametresStructures`, `MESURES`, `DEBORDEMENTS`.
+
+Textes (`src/interface/textes/structures.js`) : `CLASSES` (pour chaque classe : nom, nom avec l'article, genre), `entier`, `decimal`,
+`pourcent` (nombres à la française), `decrire(type, classe, attributs, partLissee)`, `decrireStructure(s)`,
+`phraseStructure(événement)` (la phrase du journal).
+
+## 9. Capacités
+
+Toutes dans `parametres.js`, dimensionnées d'après `node tools/plafonds-structures.mjs` (plus grand usage vu dans les
+parties de référence, la scène avec obstacle, la scène de croissance jusqu'à plus de 7 000 cellules, un disque de
+10 000 cellules et les graphes maillés aux pas 8, 6 et 5), avec une marge d'au moins 4 ; chaque débordement est compté
+et un essai déborde exprès chacune.
+
+| capacité | valeur | plus grand usage vu |
+|---|---|---|
+| maxGisements | 512 | 89 (graphe maillé, pas 5) |
+| maxNoeuds | 4 096 | 377 |
+| maxSegments | 4 096 | 736 |
+| maxFaces | 2 048 | 360 |
+| maxCandidats | 2 048 | 461 |
+| cellulesCandidats | 6 × N | 0,69 × N |
+| maxPistes | 1 536 | 372 |
+| cellulesPistes | 65 536 | 10 719 (disque de 10 000 cellules) |
+| maxPaires | 4 096 | 187 |
+| maxNoyaux | 64 | 7 (scène de croissance) |
+| maxTerminaux | 32 | borne voulue du coût, dépassée par le graphe maillé (37, 61 et 89 gisements aux pas 8, 6, 5) |
+
+## 10. Mesures
+
+Toutes les commandes sont rejouables (`node tools/…`, graine et durée en arguments) et durent moins de deux minutes.
+Machine partagée : 4 cœurs, avec des rendus `chrome-headless` (priorité 19) qui en occupent 1 à 3 ; la charge est notée
+avec chaque chiffre de coût.
+
+### 10.1 Parité avec le prototype — `node tools/parite-structures.mjs [--details]`
+
+À chaque passe de la partie de référence (graines 7 à 11, 600 s, 3 000 passes), `detecter` du prototype reçoit les
+champs du monde porté (adaptateur de noms) et l'on compare les graphes, les structures visibles (nombre par type,
+empreintes appariées) et les événements. Par défaut, le portage tourne avec les réglages du prototype là où ils
+diffèrent (sursis 3, cosinus arrondis, 64 terminaux, tableau recalculé à chaque passe) et le prototype reçoit les
+cellules dans l'ordre des indices.
+
+- Graphe : nœuds et segments identiques à 98,7 % des passes (un nœud et un segment de moins dans 38 et 39 passes),
+  faces et composantes à 100 %.
+- Structures : pour chacun des dix types, même nombre dans au moins 99,9 % des passes ; toutes les paires appariées sont
+  égales à une cellule près, identiques à 99,2 % (troncs), 99,0 % (ponts), 100 % (les autres) ; sans pendant : 3
+  présences d'un tronc dans le prototype, 4 d'une jonction de Steiner, 1 d'un pont et 1 d'un point d'articulation dans
+  le portage.
+- Événements : 476 de chaque côté, 473 en commun (genre, type, identifiant, poids) ; 16 événements d'empreinte en plus.
+
+Chaque écart a sa cause, vérifiée en la retirant :
+
+1. **`reamincir`** (§ 2, étape 7) : tous les écarts de graphe et d'empreinte, le tronc sans pendant et la jonction de
+   Steiner (annoncée 4 passes plus tôt dans le portage). Sur une copie du portage sans cet ajout, graphes, nombres et
+   empreintes sont identiques à 100 % sur les 3 000 passes.
+2. **Le temps en secondes du prototype** : il compare `t − t0 ≥ tenue` en décimales (259,9 − 251,9 = 7,999999999999972
+   < 8) ; le portage compte en tics entiers. Le pont et le point d'articulation de la graine 11 sont annoncés une passe
+   plus tôt dans le portage (tic 2 599 au lieu de 2 609).
+3. **L'ordre des cellules** (`--liste corps` : le prototype lit la liste du corps, ordre des naissances) : l'ordre de
+   l'amincissement change le tracé du squelette dans 526 passes sur 3 000 (une à quatre cellules), d'où 438 événements
+   en commun seulement. Le portage lit toujours les cellules par indice : le résultat ne dépend que de l'état du monde.
+4. Un événement « classe » du prototype ne porte pas le type de sa structure ; l'outil le lit dans le préfixe.
+
+Avec les réglages du portage (`--reglages portage`), chaque écart vient d'un réglage (`--regle` pour l'attribuer) :
+**sursis 10** (structures visibles plus longtemps : 9 401 présences de troncs au lieu de 9 090, 39 retours au lieu de
+60, 303 événements en commun) ; **cosinus de Steiner arrondis** : aucun effet sur ces parties ; **tableau de bord
+recalculé au plus une passe sur 5, 32 terminaux** : trois records du réseau décalés (graine 10 : 4 passes, graine 11 :
+2 passes, graine 7 : 31 passes — la dépendance au cœur gardée en cache baisse 4 passes plus tard, le cœur quitte
+l'ossature avant la 5e passe de suite sous 0,55, et le record attend son retour). Avec bruitLongueur 0,15, mêmes causes :
+un tronc de la graine 11 (205 passes) existe dans le portage seul parce que `reamincir` raccourcit sa chaîne d'une
+cellule, ce qui fait passer sa part au-dessus de 0,10 trois fois au lieu d'une ; sans `reamincir`, il ne reste que trois
+annonces une passe plus tôt (temps en secondes).
+
+### 10.2 Déterminisme — `node tools/determinisme-structures.mjs --graine 7` (et `--graine 9 --bruit 0.15`)
+
+Deux processus jouent la même partie : empreinte de l'état des structures et événements identiques à chaque seconde
+(600 s ; 85 événements, 99 avec la graine 9 et bruitLongueur 0,15). Vingt instantanés pris à toutes les phases de la
+période de 10 tics, restaurés dans des mondes neufs (créés avec une autre graine) avec un joueur scripté neuf : 20 sur
+20 identiques à l'original pendant 600 tics (événements, cellules et hasard à chaque tic, état des structures à chaque
+passe, empreinte du monde entier tous les 50 tics et au dernier ; 174 et 195 événements comparés).
+
+### 10.3 Mémoire allouée — `node tools/alloc-structures.mjs [--scene croissance|gelose|jeu]`
+
+La passe est refaite étape par étape et `heapUsed` est relevé autour de chacune (relevé à vide déduit, étapes avec
+ramassage écartées). Le code de la passe ne crée aucun tableau ni objet en dehors des événements (aucun `new`, littéral,
+fermeture, `push` ou `slice` dans les étapes). Ce qui reste est le fait du moteur, qui met en boîte chaque nombre décimal
+calculé dans une fonction qu'il n'a pas encore optimisée, ou qu'il vient de désoptimiser :
+
+- Scène de croissance (`--quantite 10 --chauffe 500 --passes 1400` : de 2 027 à 5 447 cellules, puis mort jusqu'à 123 ;
+  416 événements) : 29 689 octets par passe en moyenne, dont 25 800 hors du tableau de bord, du suivi et des événements
+  (assemblage 13 817, delta 5 270, isthme 1 476, faces 1 472…) ; le tableau, le suivi et les événements : 3 889, dont
+  3 263 dans les 1 062 passes sans événement. Pendant la croissance, le moteur désoptimise des fonctions de la passe
+  (`node --trace-deopt` : `tracer` 28 fois, `balayer` 17, `corps` 13, `noyaux` 12, `elaguer` 12, `bilan` 10,
+  `assembler` 4, surtout « type feedback insuffisant » à la même position du même code compilé en cours de boucle).
+- Disque sur gélose (`--scene gelose --passes 300`, de 3 760 à 3 975 cellules) : après 4 000 tics de chauffe, 15 025
+  octets par passe, dont 6 212 hors du tableau, du suivi et des événements, presque tout dans l'isthme (6 335) :
+  `partsIsthme`, appelée une fois par passe, n'est optimisée qu'entre 5 000 et 6 000 tics, puis désoptimisée sept fois
+  (« lost precision ») et recompilée (`node --trace-opt --trace-deopt` sur la même scène, 7 000 tics). Après 6 000 tics
+  de chauffe (`--chauffe 6000`) : 3 859 octets par passe ; l'extraction, l'analyse et les douze détecteurs, −131 en tout
+  (chaque étape entre −11 et +6 octets, le relevé à vide déduit en valant 57, sauf `tracer`, 103) : rien, à la
+  précision du relevé près, hors de `tracer` ; le tableau, le suivi et les événements, 3 990, dont 2 583 dans les 119
+  passes sans événement (`tableau` et `evenementsReseau` ne sont jamais optimisées : état lu avec
+  `%GetOptimizationStatus` après 4 500 tics).
+
+La cible « rien hors des événements » n'est donc atteinte que par l'extraction, l'analyse et les détecteurs, une fois
+leur code optimisé (disque sur gélose après 6 000 tics) ; restent de 2,6 à 3,3 Kio par passe sans événement dans le
+tableau de bord et le suivi, et, tant que le moteur compile ou désoptimise, jusqu'à 26 Kio par passe ailleurs (le
+prototype : 25,8 Kio en médiane en cours de partie dans ses mesures).
+
+### 10.4 Stabilité — `node tools/stabilite-structures.mjs --scene jeu|obstacle [--bruit 0.15]`
+
+Mesures après 30 s, à chaque passe ; persistance du squelette dans les deux sens (cellules de t + 1 présentes à une
+cellule près dans t, et l'inverse), contre la base « seuil seul » (sans hystérésis, fermeture, élagage ni fusion).
+
+| scène | nœuds par passe (variation) | persistance t→t+1 / t+1→t | base seuil seul | troncs < 15 s | renaissances troncs / ponts | retours par tronc annoncé | événements / min |
+|---|---|---|---|---|---|---|---|
+| jeu, 5 graines, bruit 0 | 15,3 (0,20, 1,3 %) | 99,60 / 99,89 % | 99,39 / 99,76 % | 0 % | 2,4 / 12,3 % | 0,15 | 9,3 (1,76 majeurs) |
+| jeu, 5 graines, bruit 0,15 | 13,5 (0,17, 1,3 %) | 99,64 / 99,92 % | 99,40 / 99,77 % | 0 % | 0 / 5,0 % | 0,14 | 8,5 |
+| obstacle, 3 graines, bruit 0 | 12,2 (0,15, 1,3 %) | 99,64 / 99,90 % | 99,30 / 99,65 % | 0 % | 4,0 / 0 % | 0,20 | 7,8 |
+| obstacle, 3 graines, bruit 0,15 | 11,4 (0,14, 1,2 %) | 99,63 / 99,91 % | 99,55 / 99,86 % | 0 % | 4,5 / 0 % | 0,09 | 6,9 |
+
+Repères du prototype : persistance ≥ 99 % (tenu), troncs de moins de 15 s ≤ 12 % (tenu), renaissances ≤ 6 % (tenu pour
+les troncs ; pas pour les ponts de la partie de référence sans bruit, 12,3 %, ni les points d'articulation, 10,2 %). Les
+renaissances de ponts suivent des changements de l'ossature : quand une liaison se soude ou se scinde (un nœud de
+jonction disparaît ou apparaît parce qu'une branche est élaguée ou pousse, ou qu'un gisement rejoint le réseau),
+l'empreinte du pont change de plus de la moitié et l'identité n'est pas gardée (graine 11, 212 à 213 s : les liaisons
+G6–n et G1–n deviennent G6–G2 quand le gisement 8 rejoint le réseau, les ponts P1, P3 et P5 sont absents). Avec les
+réglages du prototype, le portage donne les mêmes ponts et les mêmes événements que lui (§ 10.1) : c'est la définition
+du prototype, pas un écart du portage.
+
+### 10.5 Coût d'une passe — `node tools/cout-structures.mjs --scenes jeu|gelose|maille [--tailles …] [--pas …]`
+
+Seule la passe est chronométrée (ramassages compris). Chaque mesure : 5 essais, chacun dans un processus neuf ; on donne
+la médiane des essais et, entre parenthèses, le meilleur.
+
+| scène | cellules | moyenne (ms) | 99e centile | pire | charge, rendus |
+|---|---|---|---|---|---|
+| partie de référence, graine 7, 600 s, 1re série | 436 en moyenne, 918 au plus | 0,442 (0,372) | 3,52 (1,75) | 6,60 (4,18) | 3,5 ; trois chrome-headless près de 100 % |
+| — 2e série | | 0,470 (0,383) | 3,74 (2,92) | 6,08 (4,77) | 3,2–3,3 ; chrome-headless ≈ 210 % |
+| — 2e série, première minute (60 passes) | | 0,599 (0,495) | 4,77 (4,07) | 4,77 (4,07) | |
+| — 2e série, suite (540 passes) | | 0,465 (0,371) | 2,97 (1,19) | 6,08 (4,43) | |
+| — 3e série (code final) | | 0,462 (0,445) | 4,18 (3,67) | 7,93 (7,16) | 3,7–3,8 ; chrome-headless ≈ 218 % et un autre processus `node` à 111 % |
+| — 3e série, première minute | | 0,533 (0,365) | 5,35 (4,02) | 5,35 (4,02) | |
+| — 3e série, suite | | 0,465 (0,450) | 3,79 (2,80) | 7,93 (6,66) | |
+| disque sur gélose | 2 217 | 1,53 (1,07) | 3,55 (2,62) | 3,55 (2,62) | 3,2 ; ≈ 203 % |
+| disque sur gélose | 5 502 | 2,68 (2,59) | 10,9 (8,5) | 10,9 (8,5) | 3,1–3,6 ; ≈ 202 % |
+| disque sur gélose | 10 518 | 4,99 (4,07) | 24,0 (9,5) | 24,0 (9,5) | 3,4–3,6 ; ≈ 200 % |
+| graphe maillé, pas 8 (37 gisements) | 9 845 | 2,83 (2,45) | 10,7 (6,8) | 22,9 (9,3) | 3,8–4,5 ; ≈ 300 % |
+| graphe maillé, pas 6 (61 gisements) | 9 845 | 3,31 (2,72) | 8,95 (6,18) | 10,9 (7,9) | 4,2–4,5 ; ≈ 200 % |
+| graphe maillé, pas 5 (89 gisements), 1re série | 9 845 | 4,31 (2,95) | 9,95 (4,58) | 14,8 (5,4) | 3,8–4,4 ; ≈ 200 % et un autre processus `node` à 94 % |
+| graphe maillé, pas 5, 2e série | 9 845 | 3,54 (3,16) | 9,46 (8,85) | 11,9 (9,3) | 3,8 ; ≈ 205 % |
+
+Cibles : partie de référence, moyenne ≤ 0,6 ms (tenue) et pire ≤ 3 ms (non tenue : 4,2, 4,8 et 7,2 ms au meilleur
+essai des trois séries, la 3e sur une machine saturée) ;
+vers 2 000 cellules (disque compact sur gélose, le corps de la partie de référence n'en a que 900), moyenne ≤ 0,6 ms
+(non tenue : 1,07 au meilleur essai) ; graphe maillé de 10 000 cellules au pas 5, moyenne ≤ 3 ms et 99e centile ≤ 6 ms
+(tenues au meilleur essai de la 1re série seulement : 2,95 et 4,58).
+
+D'où viennent les passes longues :
+
+- **La compilation à la volée.** `node --trace-opt --trace-deopt` sur la partie de référence : des 16 passes de plus de
+  3 ms, 11 tombent sur la première optimisation (ou une désoptimisation) d'une fonction de la passe (`preparer` au tic
+  319, `corps` 379, `tracer` 1 079, `amincir` 1 729, `suivre` 2 829, `bilan` 3 009, `tarjan` 3 059…), une au démarrage,
+  et 5 sans événement du moteur. Une fonction qui ne sert qu'à partir d'une certaine forme du réseau n'est compilée que
+  tard : la partie de référence a encore des passes de compilation après 5 minutes. Le prototype réchauffait ses
+  fonctions au démarrage (`prechauffer`) ; le portage ne le fait pas (§ 12).
+- **Le système** : la demi-seconde de calcul pur qui précède chaque essai voit jusqu'à 30 trous de plus de 1 ms (jusqu'à
+  8 ms) quand les rendus tournent.
+- **Le tableau de bord** sur le graphe maillé : les passes qui recalculent les chemins (une sur 5, l'ossature change à
+  chaque passe) coûtent environ 1 ms de plus (médiane 3,7 à 4,2 ms contre 2,8 à 3,1 ms sans recalcul, trois séries).
+- Les ramassages : 10 à 17 passes sur 600 dans la partie de référence ; hors de ces passes, il reste presque autant de
+  passes de plus de 3 ms (l'outil les compte à part).
+
+### 10.6 Images — `node tools/voir.mjs reference --structures --secondes 120,240,360,600` et `node tools/voir.mjs obstacle --structures`
+
+`imageStructures` (légende du prototype) écrit `shots/reference-structures-t120.png` … `-t600.png`,
+`shots/obstacle-structures-t*.png` et leurs mosaïques (le dossier `shots/` n'est pas suivi par git).
+
+## 11. Écarts au prototype
+
+| écart | raison |
+|---|---|
+| sursis 10 passes au lieu de 3 | retours d'un tronc dans la liste visible sous 0,2 par tronc annoncé (§ 5, § 10.4) |
+| `reamincir` après l'élagage | squelette mince : pas de boucle sans aire comptée comme un cycle sans face (§ 2, § 10.1) |
+| cellules lues par indice | le résultat ne dépend que de l'état du monde, pas de l'ordre des naissances (§ 10.1) |
+| temps compté en tics entiers | les durées (tenue, fins, absences) n'ont pas d'erreur d'arrondi (§ 10.1) |
+| corps : cellules liées par une arête vivante (D > 0) | même résultat que le 8-voisinage du prototype tant que toutes les arêtes entre voisines vivent ; juste aussi quand le corps en ferme (coin d'un mur) |
+| fragments = 0 quand le corps est mort ; dépendance au cœur `null` quand le cœur est hors de l'ossature, sans événement | consigne 5 e |
+| une fin est datée de sa dernière observation, sa durée aussi | consigne 5 f |
+| une passe débordée suspend le type (rien de neuf, rien de fini, aucun événement) | un débordement ne doit jamais inventer ni effacer une structure |
+| tableau de bord : chemins recalculés si l'ossature change, au plus une passe sur 5 ; 32 terminaux au plus, les plus petits numéros ; Dijkstra arrêté une fois les terminaux utiles fixés | coût borné (consigne 5 a) ; décale parfois un record du réseau (§ 10.1) |
+| cosinus de Steiner −0,766, −0,174, −0,866 au lieu de −0,77, −0,17, −0,87 | cosinus exacts de 140°, 100°, 150° ; sans effet mesuré (§ 10.1) |
+| volume des segments avec la longueur réelle des arêtes | juste avec bruitLongueur > 0 ; identique sans bruit |
+| empreinte et isthme | types nouveaux du cahier des structures |
+| plusieurs organismes, tout l'état dans des tableaux typés déclarés | sauvegarde, instantanés et déterminisme du monde v2 |
+
+## 12. Notes sur le moteur JavaScript
+
+- Le moteur compile une boucle chaude en cours d'exécution (OSR) et garde ce code d'une passe à l'autre ; un chemin qui
+  n'avait jamais servi au moment de la compilation y devient une sortie vers l'interpréteur, et cette sortie se répète à
+  chaque passe qui l'emprunte (même code, même position). Les boucles chaudes et les chemins rares sont donc séparés en
+  fonctions (`empreintes` → `qualifierEmpreinte` + `chainesEmpreinte` ; `isthmes` → `eroder`, `noyaux`,
+  `partsIsthme`) et le balayage n'a qu'un chemin pour ses quatre directions. La scène de croissance montre qu'il en
+  reste (`tracer`, `balayer`, `noyaux`, `corps`).
+- Un code non optimisé met en boîte chaque nombre décimal : c'est ce que mesure `heapUsed` dans les fonctions appelées
+  une fois par passe. Une boucle courte sur des décimaux est donc mise dans la boucle chaude voisine plutôt que dans une
+  fonction à part : le tri des noyaux de l'isthme se fait dans la boucle des noyaux (une fonction `retenir` à part,
+  jamais optimisée, mettait en boîte la masse de chaque noyau : environ 850 octets par passe sur la gélose).
+- Le profil d'échantillonnage du tas (`--profil` de `alloc-structures.mjs`) change la compilation (des fonctions qui
+  rendent un décimal ne sont plus intégrées à leur appelant) : il montre des allocations qui n'existent pas sans lui.
+- Ce qui reste à faire pour le pire passage : réchauffer les fonctions de la passe au démarrage sur des scènes qui
+  empruntent tous les chemins (comme `prechauffer` du prototype), et séparer encore les chemins rares de `tracer`,
+  `balayer`, `noyaux` et `corps`.
