@@ -22,6 +22,15 @@ jobs:
         with:
           node-version: 22
       - run: npm run construire
+      # La version en préparation (branche v2) se regarde sous /v2/. Si elle ne se construit pas, le site publié reste intact.
+      - name: Aperçu de la v2
+        continue-on-error: true
+        run: |
+          if git ls-remote --exit-code --heads origin v2 > /dev/null; then
+            git clone --quiet --depth 1 --branch v2 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" ../apercu-v2
+            (cd ../apercu-v2 && PLASMODE_APERCU=1 npm run construire)
+            mkdir -p dist/web/v2 && cp -r ../apercu-v2/dist/web/. dist/web/v2/
+          fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
