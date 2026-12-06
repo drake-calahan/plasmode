@@ -416,7 +416,7 @@ uniform vec4 uCible;      // cible de croissance : x, y, rayon, force
 uniform vec4 uVoir;       // éclat du trait de secours, de la matière, -, des grains nourriciers
 uniform vec4 uMatiere;    // plancher des veines (la corde), plancher du tissu (part de la densité voulue entre les brins), seuil des brins, mode (1 : matière seule)
 uniform vec4 uMoyenne;    // niveau de la pyramide de la piste pour sa moyenne locale, confiance (de x à y, en part de la piste attendue), douceur du bord des brins
-uniform vec4 uBord;       // le contour vivant : part dont la dentelle déplace le bord des veines, du tissu ; -, -
+uniform vec4 uBord;       // le contour vivant : de combien (en cellules, au plus) la dentelle déplace le bord des veines, du tissu ; -, -
 out vec4 o;
 ${COMMON}
 ${ONDES_GLSL}
@@ -487,16 +487,22 @@ void main(){
   float G = max(mo.r/max(mo.g, 0.05), 1e-3);
   float tx = lisse(uTrail, uv, 1.0/uTexel).r/G;
   float aa = fwidth(tx);
+  // la pente de la crête et des présences, par cellule (à l'écran, à travers les ondes) : de quoi déplacer leurs lignes de niveau
+  // d'une distance donnée ; lue hors de toute branche, comme aa
+  float pc = length(vec2(dFdx(F.crete), dFdy(F.crete)))*uView.z*uCell;
+  float pp = length(vec2(dFdx(F.pres), dFdy(F.pres)))*uView.z*uCell;
+  float pt = length(vec2(dFdx(F.ptissu), dFdy(F.ptissu)))*uView.z*uCell;
   float T = 0.0, Tv = 0.0, chaud = 0.0, hx = 0.0, hy = 0.0;
   if(F.dens > 0.0005){
     // là où les tisserands manquent encore (le front, une cellule neuve), la texture s'efface : un remplissage uni
     float conf = smoothstep(uMoyenne.y, uMoyenne.z, G)*(1.0 - F.jeune);
     // le contour vit : le bord des veines et du tissu avance là où les tisserands se pressent contre lui, recule là où ils
-    // manquent (la crête et la présence, rapportées à leur ligne de niveau, glissent avec la dentelle) ; pas de trait vectoriel
+    // manquent, de la même distance quelle que soit la veine (la ligne de niveau glisse de uBord × vb cellules : valeur + pente ×
+    // distance). L'axe d'une veine (pente nulle) ne bouge pas : une veine fine s'amincit par endroits, jamais ne se rompt
     float vb = clamp(tx - 1.0, -0.8, 0.8)*conf;
-    float cr = smoothstep(0.80*uDent.x, 1.7*uDent.x, F.crete*(1.0 + uBord.x*vb));
-    float env = smoothstep(0.10, 0.40, F.pres*(1.0 + uBord.y*vb));
-    float tis = smoothstep(0.10, 0.40, F.ptissu*(1.0 + uBord.y*vb))*(1.0 - cr);
+    float cr = smoothstep(0.80*uDent.x, 1.7*uDent.x, F.crete + uBord.x*vb*pc);
+    float env = smoothstep(0.10, 0.40, F.pres + uBord.y*vb*pp);
+    float tis = smoothstep(0.10, 0.40, F.ptissu + uBord.y*vb*pt)*(1.0 - cr);
     float dV = cr*(uLitK.y + (1.0 - uLitK.y)*F.niv)*uLitK.x, dT = tis*uLitK.z*(0.55 + 0.45*F.bm);
     float k = 1.0 + uLitK.w*F.jeune*env;
     float m = mix(1.0, motif(tx, aa, cr), conf);

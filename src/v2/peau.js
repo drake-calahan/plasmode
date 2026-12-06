@@ -112,8 +112,8 @@ export const REGLAGES_PEAU = {
   douceur: 0.18,      // demi-largeur du bord des brins (en part de la moyenne locale), en plus de l'anticrénelage
   moyenne: 14,        // échelle (unités de monde) de la moyenne locale de la piste
   confiance: [0.05, 0.22],   // moyenne locale (en part de la piste attendue) sous laquelle la texture s'efface au profit d'un remplissage uni
-  bordVeine: 0.45, bordTissu: 0.45,   // le contour vivant : la crête (veines) et la présence (tissu) sont multipliées par 1 + bord × (piste
-                                      // rapportée à sa moyenne − 1) avant leur ligne de niveau : le bord suit la dentelle
+  bordVeine: 0.35, bordTissu: 0.35,   // le contour vivant : le bord des veines et du tissu glisse d'au plus 0,8 × bord cellules, vers
+                                      // l'extérieur là où la piste dépasse sa moyenne locale, vers l'intérieur là où elle lui manque
 };
 
 export class Peau {
@@ -163,7 +163,7 @@ export class Peau {
       secours: 0,
       matiere: new Float32Array(4),           // composition : plancher des veines, du tissu, seuil des brins, mode (1 : matière seule, outil de banc)
       moyenne: new Float32Array(4),           // composition : niveau de la pyramide de la moyenne locale, confiance (de x à y), douceur des brins
-      bord: new Float32Array(4),              // composition : part dont la dentelle déplace le bord des veines, du tissu ; -, -
+      bord: new Float32Array(4),              // composition : déplacement du bord des veines, du tissu par la dentelle (cellules) ; -, -
     };
     this._ondes();
     this.regler();
