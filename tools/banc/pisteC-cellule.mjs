@@ -14,7 +14,7 @@ export default async (a) => {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const i = (${y} + dy) * W + ${x} + dx;
       r[(${x} + dx) + ',' + (${y} + dy)] = { vivante: M.alive[i], m: +M.m[i].toFixed(3), D: Array.from(M.D.subarray(4 * i, 4 * i + 4), v => +v.toFixed(2)),
         aretes: Array.from(P.aretes.subarray(4 * i, 4 * i + 4), v => +v.toFixed(2)), corps: Array.from(P.corps.subarray(4 * i, 4 * i + 4)),
-        dentelle: Array.from(P.dentelle.subarray(4 * i, 4 * i + 4)), orient: Array.from(P.orient.subarray(4 * i, 4 * i + 4)) }; }
+        dentelle: Array.from(P.dentelle.subarray(4 * i, 4 * i + 4)) }; }
     return r; })()`);
   const [X, Y] = await ev(`__v2.reel((${x} + 0.5) * 8, (${y} + 0.5) * 8)`);
   await ev(`__v2.vue(${X}, ${Y}, ${zoom})`);

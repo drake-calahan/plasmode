@@ -414,7 +414,7 @@ uniform vec4 uTrait;      // trait de secours (débogage) : demi-largeur de base
 uniform vec4 uDisque;     // boîte ronde : centre x, y, rayon ; w = 1 si elle existe
 uniform vec4 uCible;      // cible de croissance : x, y, rayon, force
 uniform vec4 uVoir;       // éclat du trait de secours, de la matière, -, des grains nourriciers
-uniform vec4 uMatiere;    // plancher des veines, plancher du tissu (part de la densité voulue entre les brins), seuil des brins, mode (1 : matière seule)
+uniform vec4 uMatiere;    // plancher des veines (la corde), plancher du tissu (part de la densité voulue entre les brins), seuil des brins, mode (1 : matière seule)
 uniform vec4 uMoyenne;    // niveau de la pyramide de la piste pour sa moyenne locale, confiance (de x à y, en part de la piste attendue), douceur du bord des brins
 out vec4 o;
 ${COMMON}
@@ -428,9 +428,14 @@ float brin(float tx, float aa, float fl){
   float s = smoothstep(uMatiere.z - b, uMatiere.z + b, tx);
   return fl + (1.0 - fl)*s*(0.45 + 0.55*clamp(tx/uMatiere.z, 1.0, 3.0));
 }
+// Dans les veines, la piste telle quelle (comme la v1) : le maillage serré que tissent les tisserands, une corde tressée, sans
+// trou franc (plancher des veines), plus vif sur ses nœuds. Moyenne voisine de 1
+float fibre(float tx){ return uMatiere.x + (1.0 - uMatiere.x)*clamp(tx, 0.0, 2.6); }
+// le motif de la matière : la corde dans les veines, la dentelle sur le tissu
+float motif(float tx, float aa, float cr){ return mix(brin(tx, aa, uMatiere.y), fibre(tx), cr); }
 // la hauteur de la matière (comme la v1 : 1 − exp(−0,9 × densité))
-float haut(float tx, float aa, float conf, float fl, float dens){
-  return 1.0 - exp(-0.9*uVoir.y*dens*mix(1.0, brin(tx, aa, fl), conf));
+float haut(float tx, float aa, float conf, float cr, float dens){
+  return 1.0 - exp(-0.9*uVoir.y*dens*mix(1.0, motif(tx, aa, cr), conf));
 }
 float gLigne, gChaud;
 float hwTrait(float st){ return min(max(uTrait.x + uTrait.y*st, uTrait.z), 0.2*uCell) + uTrait.w; }
@@ -485,16 +490,15 @@ void main(){
   if(F.dens > 0.0005){
     // là où les tisserands manquent encore (le front, une cellule neuve), la texture s'efface : un remplissage uni
     float conf = smoothstep(uMoyenne.y, uMoyenne.z, G)*(1.0 - F.jeune);
-    float fl = mix(uMatiere.y, uMatiere.x, F.cr);
-    float m = mix(1.0, brin(tx, aa, fl), conf);
+    float m = mix(1.0, motif(tx, aa, F.cr), conf);
     float k = 1.0 + uLitK.w*F.jeune*F.env;
     T = F.dens*m;
     Tv = F.dV*k*m;
     chaud = F.cr*F.niv*smoothstep(1.5, 3.0, tx)*conf;
     // relief humide : la pente de la hauteur sur trois texels de piste, comme la v1
     vec2 e = 1.5*uTexel;
-    hx = haut(texture(uTrail, uv + vec2(e.x, 0.0)).r/G, aa, conf, fl, F.dens) - haut(texture(uTrail, uv - vec2(e.x, 0.0)).r/G, aa, conf, fl, F.dens);
-    hy = haut(texture(uTrail, uv + vec2(0.0, e.y)).r/G, aa, conf, fl, F.dens) - haut(texture(uTrail, uv - vec2(0.0, e.y)).r/G, aa, conf, fl, F.dens);
+    hx = haut(texture(uTrail, uv + vec2(e.x, 0.0)).r/G, aa, conf, F.cr, F.dens) - haut(texture(uTrail, uv - vec2(e.x, 0.0)).r/G, aa, conf, F.cr, F.dens);
+    hy = haut(texture(uTrail, uv + vec2(0.0, e.y)).r/G, aa, conf, F.cr, F.dens) - haut(texture(uTrail, uv - vec2(0.0, e.y)).r/G, aa, conf, F.cr, F.dens);
   }
 
   // --- trait de secours (débogage, bouton « Veines ») ---
