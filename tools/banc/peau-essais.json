@@ -392,5 +392,54 @@
     }
    }
   }
+ ],
+ "g": [
+  {
+   "nom": "base",
+   "r": {}
+  },
+  {
+   "nom": "pl80",
+   "r": {
+    "attrait": {
+     "plateau": 0.8
+    }
+   }
+  },
+  {
+   "nom": "pl90",
+   "r": {
+    "attrait": {
+     "plateau": 0.9
+    }
+   }
+  },
+  {
+   "nom": "pl80-l70",
+   "r": {
+    "attrait": {
+     "plateau": 0.8,
+     "largeur": 0.7
+    }
+   }
+  },
+  {
+   "nom": "pl90-l70",
+   "r": {
+    "attrait": {
+     "plateau": 0.9,
+     "largeur": 0.7
+    }
+   }
+  },
+  {
+   "nom": "pl80-p3",
+   "r": {
+    "attrait": {
+     "plateau": 0.8,
+     "poids": 0.3
+    }
+   }
+  }
  ]
 }
