@@ -3,7 +3,7 @@
 // ajoute et retire des cellules, reçoit les commandes, publie les événements, et sait résumer, copier et restaurer
 // une partie. Les règles s'installent par-dessus (voir regles.js) : champs, étapes du tic, exécuteurs de commandes.
 
-import { creerAlea, empreinte } from './alea.js';
+import { creerAlea, empreinte, bruit } from './alea.js';
 
 // Les 8 voisines d'une cellule, numérotées de sorte que la direction d et la direction d ^ 1 soient opposées :
 // 0 Est, 1 Ouest, 2 Sud, 3 Nord, 4 Sud-Est, 5 Nord-Ouest, 6 Sud-Ouest, 7 Nord-Est.
@@ -11,19 +11,33 @@ export const VX = [1, -1, 0, 0, 1, -1, -1, 1], VY = [0, 0, 1, -1, 1, -1, 1, -1];
 // Chaque cellule possède 4 arêtes, vers les directions paires : k = d >> 1, soit 0 Est, 1 Sud, 2 Sud-Est, 3 Sud-Ouest.
 export const LONGUEUR = [1, 1, Math.SQRT2, Math.SQRT2];
 export const INVERSE = [1, 1, Math.SQRT1_2, Math.SQRT1_2];
+const SEL_LONGUEUR = 0x2545F491;   // sel du tirage des longueurs (pour ne pas recopier un autre bruit de la même graine)
 export const ORGANISMES_MAX = 4;
 
 /**
  * Crée un monde vide, bordé de murs. Les règles s'installent ensuite, puis les organismes se créent.
- * @param {{ largeur: number, hauteur: number, graine?: number, nutriments?: number, dt?: number }} o
+ * `bruitLongueur` (b, de 0 à moins de 1) : la longueur de chaque arête est multipliée par un facteur tiré une fois, à la
+ * graine, dans [1 − b, 1 + b] ; il casse l'anisotropie de la maille carrée (des veines alignées sur les axes et les
+ * diagonales). 0 par défaut : longueurs exactes, 1 et √2.
+ * @param {{ largeur: number, hauteur: number, graine?: number, nutriments?: number, dt?: number, bruitLongueur?: number }} o
  */
-export function creerMonde({ largeur, hauteur, graine = 1, nutriments = 1, dt = 0.1 }) {
-  const L = largeur | 0, H = hauteur | 0, N = L * H, K = nutriments | 0;
+export function creerMonde({ largeur, hauteur, graine = 1, nutriments = 1, dt = 0.1, bruitLongueur = 0 }) {
+  const L = largeur | 0, H = hauteur | 0, N = L * H, K = nutriments;
   if (L < 3 || H < 3) throw new RangeError('monde : la maille doit faire au moins 3 × 3 cellules');
-  if (K < 1) throw new RangeError('monde : il faut au moins un nutriment');
+  // (de 1 à 4, comme parametres() : un monde qu'aucun organisme ne pourrait habiter est refusé dès sa création)
+  if (!(Number.isInteger(K) && K >= 1 && K <= 4)) throw new RangeError(`monde : de 1 à 4 nutriments (${nutriments})`);
+  if (!(typeof bruitLongueur === 'number' && bruitLongueur >= 0 && bruitLongueur < 1)) throw new RangeError('monde : bruitLongueur va de 0 à moins de 1');
   const monde = {
-    L, H, N, K, dt, graine: graine | 0, tic: 0,
+    L, H, N, K, dt, graine: graine | 0, tic: 0, bruitLongueur,
     voisin: Int32Array.from(VX, (vx, d) => vx + L * VY[d]),   // décalage d'indice vers la voisine d
+    // composantes horizontale et verticale de ce décalage : un pas (une arête) de i dans la direction d est fermé si la
+    // cellule i + pasX[d] ou i + pasY[d] est un mur — pour une diagonale, ses deux cellules de coin (un mur en
+    // diagonale ne se traverse pas par les coins) ; pour une direction droite, la voisine elle-même ou i
+    pasX: Int32Array.from(VX), pasY: Int32Array.from(VY, vy => L * vy),
+    // géométrie des arêtes (arête 4·i + k), tirée de la graine et de bruitLongueur : jamais sauvegardée, recalculée
+    facteurLongueur: new Float64Array(4 * N),   // facteur de longueur, dans [1 − b, 1 + b]
+    inverseLongueur: new Float64Array(4 * N),   // 1 / longueur : la conductance d'une veine est D / longueur
+    demiLongueur: new Float64Array(4 * N),      // longueur / 2 : le volume d'une veine est √D · longueur / 2 par cellule
     champs: [], champsOrganisme: [],                           // registres des tableaux d'état
     organismes: [null],                                        // l'organisme d'identifiant id est organismes[id]
     etat: {},                                                  // état simple (nombres, textes, listes) des modules et du lieu
@@ -31,17 +45,35 @@ export function creerMonde({ largeur, hauteur, graine = 1, nutriments = 1, dt = 
     // matière : ce qui a été brûlé (entretien), ce que le lieu a apporté en cours de partie, par nutriment
     brule: new Float64Array(K), apporte: new Float64Array(K), comptes: [],
     // commandes et événements
-    attente: [], journal: [], evenements: [],
+    attente: listeObjets(), journal: listeObjets(), evenements: listeObjets(),
     // ce que les règles installent (jamais sauvegardé : réinstallé à l'identique)
     etapes: [], executeurs: Object.create(null), naissances: [], deces: [], restaurations: [], installe: [], passage: [],
   };
+  // la première étape du tic applique les commandes en attente ; sa période est 1 tant que la file n'est pas vide, et
+  // A_LA_DEMANDE sinon (voir avancer)
+  monde.etapeCommandes = { nom: 'commandes', fonction: appliquerCommandes, periode: A_LA_DEMANDE, phase: -1 };
+  monde.etapes.push(monde.etapeCommandes);
   champ(monde, 'mur', { type: Uint8Array, vivant: false });
   champ(monde, 'proprio', { type: Uint8Array, vivant: false });   // remis à zéro par retirer()
   champ(monde, 'pos', { type: Int32Array, defaut: -1, vivant: false });
   const mur = monde.mur;
   for (let x = 0; x < L; x++) { mur[x] = 1; mur[(H - 1) * L + x] = 1; }
   for (let y = 0; y < H; y++) { mur[y * L] = 1; mur[y * L + L - 1] = 1; }
+  calculerLongueurs(monde);
   return monde;
+}
+
+/**
+ * Longueur de chaque arête : LONGUEUR[k] × facteur, le facteur tiré du bruit fixe de l'arête (graine du monde) dans
+ * [1 − b, 1 + b]. Une arête n'est rangée qu'une fois (chez sa cellule de départ) : les deux sens ont la même longueur.
+ * Avec b = 0, le facteur vaut exactement 1 et les tables redonnent 1, √2, 1/√2, 1/2 et √2/2 au bit près.
+ */
+function calculerLongueurs(monde) {
+  const b = monde.bruitLongueur, g = monde.graine ^ SEL_LONGUEUR, f = monde.facteurLongueur, inv = monde.inverseLongueur, demi = monde.demiLongueur;
+  for (let e = 0; e < 4 * monde.N; e++) {
+    const k = e & 3, x = 1 + b * (2 * bruit(e, g) - 1);
+    f[e] = x; inv[e] = INVERSE[k] / x; demi[e] = 0.5 * LONGUEUR[k] * x;
+  }
 }
 
 /**
@@ -96,16 +128,71 @@ export function creerOrganisme(monde, { nom = '', joueur = false, parametres = {
   return org;
 }
 
+/**
+ * Rend « variables » pour l'optimiseur les champs simples (nombres, booléens) de l'objet `o`, en écrivant une autre
+ * valeur puis la sienne ; rend `o`. V8 tient pour constant un champ qui n'a jamais été réécrit, et désoptimise le code
+ * qui l'a lu le jour où il change : la première mort d'une cellule (org.etat.mortes), au bout de plusieurs minutes,
+ * désoptimisait ainsi le bilan (consigne 10 c). À appeler sur l'état neuf des organismes et des gisements.
+ */
+export function variables(o) {
+  for (const cle of Object.keys(o)) {
+    const v = o[cle];
+    if (typeof v === 'number') { o[cle] = v + 1; o[cle] = v; } else if (typeof v === 'boolean') { o[cle] = !v; o[cle] = v; }
+  }
+  return o;
+}
+
+/**
+ * Le pas de la cellule i vers sa voisine de direction d est-il ouvert ? La voisine n'est ni un mur ni une cellule d'un
+ * autre organisme que celui de i et, pour une diagonale, aucune de ses deux cellules de coin n'en est une : une cellule
+ * d'un autre organisme est un obstacle, comme un mur (cahier § 3.1 ; consigne 10 d pour les murs), si bien que deux
+ * corps ne se croisent pas par les coins. Vaut pour tout ce qui passe d'une cellule à sa voisine : arêtes du transport
+ * et des veines, croissance, onde du pouls, partage de la matière d'une morte, cœur, morceaux. (Les distances de
+ * l'attrait ne contournent que les murs : intention.js.)
+ */
+export function ouverte(monde, i, d) {
+  const mur = monde.mur, proprio = monde.proprio, id = proprio[i], a = i + monde.pasX[d], b = i + monde.pasY[d], pa = proprio[a], pb = proprio[b];
+  return (mur[i + monde.voisin[d]] | mur[a] | mur[b] | ((pa !== 0) & (pa !== id)) | ((pb !== 0) & (pb !== id))) === 0;
+}
+
+/**
+ * La cellule i vient d'être prise par l'organisme `id` : chacune des quatre diagonales dont elle est une cellule de coin
+ * se ferme si ses deux bouts sont à un même autre organisme (ouverte), et ses champs d'arête reviennent à leur valeur
+ * par défaut : la veine est coupée, comme celles d'une cellule morte (retirer). Rouverte, la diagonale repart de zéro.
+ * Sans branche et sans lire de nombre à virgule (une naissance reste longtemps interprétée) : fill écrit 0 ou 1 valeur.
+ */
+function fermerCoins(monde, i, id) {
+  const { proprio, L, champs, K } = monde;
+  const pO = proprio[i - 1], pE = proprio[i + 1], pN = proprio[i - L], pS = proprio[i + L];
+  // les quatre diagonales qui ont i pour coin : Sud-Est de i − 1 (vers i + L), Sud-Ouest de i + 1 (vers i + L),
+  // Sud-Est de i − L (vers i + 1), Sud-Ouest de i − L (vers i − 1) ; (une cellule n'est jamais au bord : murs)
+  const f1 = (pO === pS) & (pO !== 0) & (pO !== id), e1 = 4 * (i - 1) + 2;
+  const f2 = (pE === pS) & (pE !== 0) & (pE !== id), e2 = 4 * (i + 1) + 3;
+  const f3 = (pN === pE) & (pN !== 0) & (pN !== id), e3 = 4 * (i - L) + 2;
+  const f4 = (pN === pO) & (pN !== 0) & (pN !== id), e4 = 4 * (i - L) + 3;
+  for (let c = 0; c < champs.length; c++) {
+    const ch = champs[c]; if (ch.par !== 'arete' || !ch.vivant) continue;
+    const tableaux = ch.nutriment ? monde[ch.nom] : null, nb = tableaux ? K : 1, v = ch.defaut;
+    for (let k = 0; k < nb; k++) {
+      const t = tableaux ? tableaux[k] : monde[ch.nom];
+      t.fill(v, e1, e1 + f1); t.fill(v, e2, e2 + f2); t.fill(v, e3, e3 + f3); t.fill(v, e4, e4 + f4);
+    }
+  }
+}
+
 /** Indice de l'arête qui relie la cellule i à sa voisine de direction d (0 à 7). */
 export function arete(monde, i, d) { return (d & 1 ? 4 * (i + monde.voisin[d]) : 4 * i) + (d >> 1); }
 
 /**
- * Fait naître la cellule i dans l'organisme `org`. Refusé (false) si la cellule est un mur ou déjà occupée.
- * Les champs de la cellule sont à leur valeur par défaut ; les règles installées les complètent (aLaNaissance).
+ * Fait naître la cellule i dans l'organisme `org`. Refusé (false) si i n'est pas un entier de la maille (0 à N − 1), ou
+ * si la cellule est un mur ou déjà occupée. Les champs de la cellule sont à leur valeur par défaut ; les règles
+ * installées les complètent (aLaNaissance). Les diagonales d'un autre organisme dont elle devient un coin se ferment
+ * (fermerCoins).
  */
 export function ajouter(monde, org, i) {
-  if (monde.mur[i] || monde.proprio[i]) return false;
+  if ((i | 0) !== i || i < 0 || i >= monde.N || monde.mur[i] || monde.proprio[i]) return false;
   monde.proprio[i] = org.id; monde.pos[i] = org.n; org.liste[org.n++] = i;
+  fermerCoins(monde, i, org.id);
   const f = monde.naissances; for (let a = 0; a < f.length; a++) f[a](monde, org, i);
   return true;
 }
@@ -135,41 +222,113 @@ export function retirer(monde, i) {
  * le premier. Sans second argument, le même tableau est réutilisé d'un appel à l'autre (aucune allocation).
  */
 export function ordre(monde, sortie = monde.passage) {
-  const n = monde.organismes.length - 1; sortie.length = 0;
-  for (let a = 0; a < n; a++) sortie.push(monde.organismes[1 + (monde.tic + a) % n]);
+  const n = monde.organismes.length - 1;
+  if (sortie.length !== n) sortie.length = n;   // ne réalloue que si le nombre d'organismes a changé
+  for (let a = 0; a < n; a++) sortie[a] = monde.organismes[1 + (monde.tic + a) % n];
   return sortie;
 }
 
 // ---------------------------------------------------------------- commandes et événements
 
 /**
- * Soumet une commande ({ type, org, … }, données simples). Elle s'appliquera au début du prochain tic, dans l'ordre
- * de soumission, et sera gardée dans le journal : graine + journal suffisent à rejouer la partie.
+ * Soumet une commande ({ type, org, … }). Elle s'appliquera au début du prochain tic, dans l'ordre de soumission, et
+ * sera gardée dans le journal : graine + journal suffisent à rejouer la partie. La file en garde une copie en données
+ * simples (`donneesSimples`) : l'objet soumis peut changer ensuite, et ni une boucle, ni un BigInt, ni un accesseur
+ * n'entrent dans la file, le journal ou un instantané. Une commande sans type (ce n'est pas un objet, ou son type n'est
+ * pas une chaîne) est une erreur de programmation : TypeError, et rien n'entre dans la file.
  */
 export function soumettre(monde, commande) {
-  if (!commande || typeof commande.type !== 'string') throw new TypeError('monde : une commande a un type');
-  monde.attente.push(commande);
+  let type; try { type = commande?.type; } catch { type = undefined; }
+  if (typeof type !== 'string') throw new TypeError('monde : une commande a un type');
+  monde.attente.push(donneesSimples(commande));
+  monde.etapeCommandes.periode = 1;
+}
+
+/**
+ * Copie d'une commande en données simples : chaque champ propre et énumérable qui est une chaîne, un booléen ou un
+ * nombre fini est gardé ; tout autre valeur (objet, tableau, fonction, BigInt, nombre non fini, accesseur qui lève)
+ * devient null, que l'exécuteur refuse comme une valeur invalide. Une clé « __proto__ » est ignorée.
+ */
+function donneesSimples(commande) {
+  const copie = {};
+  for (const cle of Object.keys(commande)) {
+    if (cle === '__proto__') continue;
+    let v; try { v = commande[cle]; } catch { v = null; }
+    copie[cle] = typeof v === 'string' || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)) ? v : null;
+  }
+  return copie;
 }
 
 /** Publie un événement ({ tic, type, … }) que l'interface, le carnet et le son consommeront. */
 export function publier(monde, type, donnees) { monde.evenements.push({ tic: monde.tic, type, ...donnees }); }
 
-/** Avance la partie d'un tic : commandes en attente, puis chaque étape installée, dans l'ordre d'installation. */
+/**
+ * Publie l'événement déjà préparé `e` si `oui` vaut 1, rien s'il vaut 0, sans branche : il est rangé au bout de la
+ * liste des événements, ou dans la première case d'une liste écartée qui ne sert qu'à cela (une seule écriture, sur la
+ * même sorte de tableau, au même endroit du code). Sert aux annonces rares des étapes périodiques : un chemin jamais pris
+ * par une fonction déjà optimisée la désoptimiserait le jour où il l'est (consigne 10 c). Ne publier ainsi un objet
+ * qu'une fois. (L'ancienne écriture, ranger au bout puis raccourcir la liste, faisait réallouer son stockage à chaque
+ * appel tant que la liste était vide : V8 le libère quand la longueur revient à 0.)
+ */
+export function publierSi(monde, oui, e) {
+  const ev = monde.evenements, p = (oui | 0) === 1, liste = p ? ev : ECARTES, i = p ? ev.length : 0;
+  liste[i] = e;
+}
+const ECARTES = listeObjets();
+
+/**
+ * Un tableau vide fait pour recevoir des objets (V8 : éléments quelconques dès le départ), avec les objets de `depuis`.
+ * Un tableau créé vide (`[]`) change de forme quand il reçoit son premier objet, et le code optimisé qui le lit est
+ * désoptimisé : la première commande (file d'attente, journal) ou la première intention d'une partie, au bout de
+ * plusieurs minutes, désoptimisait ainsi tout le tic (consigne 10 c). La liste des événements et celle de publierSi ont
+ * aussi cette forme : la première vraie annonce ne désoptimise pas publierSi.
+ */
+export function listeObjets(depuis = []) { const t = [null]; t.length = 0; for (let a = 0; a < depuis.length; a++) t.push(depuis[a]); return t; }
+
+/**
+ * Avance la partie d'un tic : chaque étape, dans l'ordre d'installation ; la première applique les commandes en
+ * attente. Elle est appelée, comme les autres, par l'appel commun de la boucle, qui en voit passer des dizaines : la
+ * première commande d'une partie, souvent tardive, n'y est pas un appel jamais vu, qui désoptimiserait avancer() (consigne
+ * 10 c). Sa période dit si la file a quelque chose : 1, ou A_LA_DEMANDE (un tic n'a jamais le reste -1).
+ */
 export function avancer(monde) {
-  const attente = monde.attente;
-  if (attente.length) {
-    for (let a = 0; a < attente.length; a++) {
-      const c = attente[a], f = monde.executeurs[c.type];
-      if (!f) throw new Error(`monde : aucune règle ne sait appliquer la commande « ${c.type} »`);
-      monde.journal.push({ ...c, tic: monde.tic });
-      f(monde, c);
-    }
-    attente.length = 0;
-  }
   const etapes = monde.etapes, tic = monde.tic;
   for (let a = 0; a < etapes.length; a++) { const e = etapes[a]; if (e.periode === 1 || tic % e.periode === e.phase) e.fonction(monde); }
   monde.tic = tic + 1;
 }
+const A_LA_DEMANDE = 0x3fffffff;
+
+/**
+ * Applique les commandes en attente, dans l'ordre de soumission, et les garde au journal (avec leur tic).
+ * Une commande qu'aucune règle ne sait appliquer (une règle non installée : une erreur de programmation) lève avant
+ * que rien ne s'applique : elle quitte la file, rien n'est appliqué ni gardé au journal et la partie reste au même tic ;
+ * les autres commandes s'appliqueront, une seule fois, au prochain appel. Si un exécuteur lève, les commandes déjà
+ * appliquées (et la sienne, gardée au journal) quittent la file : aucune ne s'applique deux fois.
+ */
+function appliquerCommandes(monde) {
+  const attente = monde.attente, executeurs = monde.executeurs;
+  let inconnue = -1;
+  for (let a = 0; a < attente.length; a++) if (inconnue < 0 && executeurs[attente[a].type] === undefined) inconnue = a;
+  if (inconnue >= 0) {
+    const type = attente[inconnue].type;
+    let b = 0; for (let a = 0; a < attente.length; a++) if (executeurs[attente[a].type] !== undefined) attente[b++] = attente[a];
+    attente.length = b; suivreFile(monde);
+    throw new Error(`monde : aucune règle ne sait appliquer la commande « ${type} » (retirée de la file, rien n'a été appliqué)`);
+  }
+  let a = 0;
+  try {
+    for (; a < attente.length; a++) { const c = attente[a]; monde.journal.push({ ...c, tic: monde.tic }); executeurs[c.type](monde, c); }
+  } catch (e) {
+    const reste = attente.length - a - 1;
+    for (let b = 0; b < reste; b++) attente[b] = attente[a + 1 + b];
+    attente.length = reste; suivreFile(monde);
+    throw e;
+  }
+  attente.length = 0; suivreFile(monde);
+}
+
+/** La période de l'étape des commandes suit la file : 1 si elle a quelque chose, A_LA_DEMANDE sinon (voir avancer). */
+function suivreFile(monde) { monde.etapeCommandes.periode = monde.attente.length > 0 ? 1 : A_LA_DEMANDE; }
 
 // ---------------------------------------------------------------- matière
 
@@ -182,10 +341,17 @@ export function matiere(monde, k) {
 
 // ---------------------------------------------------------------- résumer, copier, restaurer
 
+// copie profonde de l'état simple ; un objet est rendu sous forme littérale ({ ...o }) pour que le moteur JavaScript
+// le range en propriétés rapides (un objet rempli clé par clé devient un dictionnaire, lent à lire dans les boucles) ;
+// une liste de nombres est rangée « à virgule » (une liste d'entiers qui reçoit son premier nombre à virgule change de
+// représentation, et les fonctions optimisées qui l'écrivent sont désoptimisées)
 const copie = v => {
   if (ArrayBuffer.isView(v)) return v.slice();
-  if (Array.isArray(v)) return v.map(copie);
-  if (v && typeof v === 'object') { const o = {}; for (const k of Object.keys(v)) o[k] = copie(v[k]); return o; }
+  if (Array.isArray(v)) {
+    if (v.length > 0 && v.every(x => typeof x === 'number')) { const t = Array.from(v, () => 0.5); for (let a = 0; a < v.length; a++) t[a] = v[a]; return t; }
+    return v.map(copie);
+  }
+  if (v && typeof v === 'object') { const o = {}; for (const k of Object.keys(v)) o[k] = copie(v[k]); return { ...o }; }
   return v;
 };
 
@@ -201,32 +367,87 @@ export function empreinteMonde(monde) {
   return empreinte(...parties);
 }
 
-/** Copie complète de l'état (à garder en mémoire ou à sauvegarder). Les règles installées n'en font pas partie. */
+/**
+ * Copie complète de l'état (à garder en mémoire ou à sauvegarder), en données simples : nombres, textes, booléens,
+ * listes et objets, sans tableau typé (les champs deviennent des listes de nombres). Elle passe telle quelle par
+ * JSON.stringify et JSON.parse. Les règles installées n'en font pas partie.
+ */
 export function instantane(monde) {
-  const champs = {}; for (const c of monde.champs) champs[c.nom] = copie(monde[c.nom]);
+  const champs = {}; for (const c of monde.champs) champs[c.nom] = c.nutriment ? monde[c.nom].map(liste) : liste(monde[c.nom]);
   const organismes = monde.organismes.slice(1).map(org => {
-    const o = { id: org.id, nom: org.nom, joueur: org.joueur, P: copie(org.P), etat: copie(org.etat), n: org.n, liste: org.liste.slice(0, org.n) };
-    for (const c of monde.champsOrganisme) o[c.nom] = org[c.nom].slice();
+    const o = { id: org.id, nom: org.nom, joueur: org.joueur, P: copie(org.P), etat: copie(org.etat), n: org.n, liste: liste(org.liste.subarray(0, org.n)) };
+    for (const c of monde.champsOrganisme) o[c.nom] = liste(org[c.nom]);
     return o;
   });
   return {
-    L: monde.L, H: monde.H, K: monde.K, dt: monde.dt, graine: monde.graine, tic: monde.tic, alea: monde.alea.etat,
-    brule: monde.brule.slice(), apporte: monde.apporte.slice(), etat: copie(monde.etat),
+    L: monde.L, H: monde.H, K: monde.K, dt: monde.dt, graine: monde.graine, bruitLongueur: monde.bruitLongueur, tic: monde.tic, alea: monde.alea.etat,
+    brule: liste(monde.brule), apporte: liste(monde.apporte), etat: copie(monde.etat),
     champs, organismes, attente: copie(monde.attente), journal: copie(monde.journal),
   };
+}
+const liste = t => Array.from(t);
+
+/** Lève une erreur claire si `src` n'est pas une liste (ou un tableau typé) de `n` valeurs que `cible` sait garder. */
+function verifierListe(src, n, cible, chemin) {
+  if (!(Array.isArray(src) || ArrayBuffer.isView(src))) throw new TypeError(`monde : instantané invalide, ${chemin} n'est pas une liste de nombres`);
+  if (src.length !== n) throw new RangeError(`monde : instantané invalide, ${chemin} a ${src.length} valeurs au lieu de ${n}`);
+  // une valeur est valide si le tableau typé de destination la garde telle quelle (entier du bon intervalle pour un
+  // tableau d'entiers, nombre fini pour un tableau à virgule)
+  const sonde = new cible.constructor(1);
+  for (let i = 0; i < n; i++) {
+    const v = src[i]; sonde[0] = v;
+    if (!(typeof v === 'number' && Number.isFinite(v) && sonde[0] === v)) throw new RangeError(`monde : instantané invalide, ${chemin}[${i}] = ${v} (${cible.constructor.name})`);
+  }
+}
+
+/** Vérifie tout l'instantané avant que restaurer ne touche au monde : une erreur claire, et le monde reste tel quel. */
+function verifierInstantane(monde, s) {
+  if (!s || typeof s !== 'object') throw new TypeError('monde : instantané invalide (pas un objet)');
+  if (s.L !== monde.L || s.H !== monde.H || s.K !== monde.K) throw new Error('monde : instantané d\'une autre maille');
+  if (!Array.isArray(s.organismes) || s.organismes.length !== monde.organismes.length - 1) throw new Error('monde : instantané d\'un autre nombre d\'organismes');
+  const N = monde.N, K = monde.K;
+  if (!(Number.isInteger(s.tic) && s.tic >= 0)) throw new RangeError(`monde : instantané invalide, tic = ${s.tic}`);
+  if (!(typeof s.dt === 'number' && s.dt > 0 && Number.isFinite(s.dt))) throw new RangeError(`monde : instantané invalide, dt = ${s.dt}`);
+  if (!Number.isInteger(s.alea) || !Number.isInteger(s.graine)) throw new RangeError('monde : instantané invalide, graine ou état du générateur');
+  if (s.bruitLongueur !== undefined && !(typeof s.bruitLongueur === 'number' && s.bruitLongueur >= 0 && Number.isFinite(s.bruitLongueur))) throw new RangeError(`monde : instantané invalide, bruitLongueur = ${s.bruitLongueur}`);
+  verifierListe(s.brule, K, monde.brule, 'brule'); verifierListe(s.apporte, K, monde.apporte, 'apporte');
+  if (!s.etat || typeof s.etat !== 'object' || !s.champs || typeof s.champs !== 'object') throw new TypeError('monde : instantané invalide, etat ou champs');
+  for (const c of monde.champs) {
+    const src = s.champs[c.nom]; if (src === undefined) throw new Error(`monde : instantané invalide, le champ « ${c.nom} » manque`);
+    const n = c.par === 'arete' ? 4 * N : N;
+    if (c.nutriment) {
+      if (!Array.isArray(src) || src.length !== K) throw new RangeError(`monde : instantané invalide, le champ « ${c.nom} » n'a pas ${K} nutriment(s)`);
+      for (let k = 0; k < K; k++) verifierListe(src[k], n, monde[c.nom][k], `champs.${c.nom}[${k}]`);
+    } else verifierListe(src, n, monde[c.nom], `champs.${c.nom}`);
+  }
+  const proprio = s.champs.proprio, pos = s.champs.pos;
+  s.organismes.forEach((o, a) => {
+    const id = a + 1, chemin = `organismes[${a}]`, org = monde.organismes[id];
+    if (!o || typeof o !== 'object' || !o.P || typeof o.P !== 'object' || !o.etat || typeof o.etat !== 'object') throw new TypeError(`monde : instantané invalide, ${chemin}`);
+    if (!(Number.isInteger(o.n) && o.n >= 0 && o.n <= N)) throw new RangeError(`monde : instantané invalide, ${chemin}.n = ${o.n}`);
+    verifierListe(o.liste, o.n, org.liste, `${chemin}.liste`);
+    for (let b = 0; b < o.n; b++) {
+      const i = o.liste[b];
+      if (!(i >= 0 && i < N) || (proprio && proprio[i] !== id) || (pos && pos[i] !== b)) throw new RangeError(`monde : instantané invalide, ${chemin}.liste[${b}] = ${i} ne dit pas comme proprio et pos`);
+    }
+    for (const c of monde.champsOrganisme) verifierListe(o[c.nom], N, org[c.nom], `${chemin}.${c.nom}`);
+  });
+  if (!Array.isArray(s.attente) || !Array.isArray(s.journal)) throw new TypeError('monde : instantané invalide, attente ou journal');
 }
 
 /**
  * Remet dans `monde` l'état d'un instantané. `monde` doit avoir été créé aux mêmes dimensions, avec les mêmes règles
- * installées et le même nombre d'organismes (c'est ce que fait le chargement d'un lieu).
+ * installées et le même nombre d'organismes (c'est ce que fait le chargement d'un lieu). L'instantané est vérifié en
+ * entier d'abord (type, longueur et valeurs de chaque champ, listes des organismes) : s'il est faux, une erreur claire
+ * est levée et le monde n'a pas changé. Les tableaux typés d'un ancien instantané sont acceptés comme des listes.
  */
 export function restaurer(monde, s) {
-  if (s.L !== monde.L || s.H !== monde.H || s.K !== monde.K) throw new Error('monde : instantané d\'une autre maille');
-  if (s.organismes.length !== monde.organismes.length - 1) throw new Error('monde : instantané d\'un autre nombre d\'organismes');
+  verifierInstantane(monde, s);
   monde.dt = s.dt; monde.graine = s.graine; monde.tic = s.tic; monde.alea.etat = s.alea;
+  monde.bruitLongueur = s.bruitLongueur ?? 0; calculerLongueurs(monde);   // la géométrie des arêtes suit la graine
   monde.brule.set(s.brule); monde.apporte.set(s.apporte); monde.etat = copie(s.etat);
   for (const c of monde.champs) {
-    const src = s.champs[c.nom]; if (!src) throw new Error(`monde : l'instantané n'a pas le champ « ${c.nom} »`);
+    const src = s.champs[c.nom];
     if (c.nutriment) for (let k = 0; k < monde.K; k++) monde[c.nom][k].set(src[k]); else monde[c.nom].set(src);
   }
   s.organismes.forEach((o, a) => {
@@ -234,7 +455,8 @@ export function restaurer(monde, s) {
     org.nom = o.nom; org.joueur = o.joueur; org.P = copie(o.P); org.etat = copie(o.etat); org.n = o.n; org.liste.set(o.liste);
     for (const c of monde.champsOrganisme) org[c.nom].set(o[c.nom]);
   });
-  monde.attente = copie(s.attente); monde.journal = copie(s.journal); monde.evenements.length = 0;
+  monde.attente = listeObjets(copie(s.attente)); monde.journal = listeObjets(copie(s.journal)); monde.evenements.length = 0;
+  suivreFile(monde);
   const f = monde.restaurations; for (let a = 0; a < f.length; a++) f[a](monde);
   return monde;
 }

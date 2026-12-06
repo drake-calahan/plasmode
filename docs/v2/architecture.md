@@ -24,7 +24,7 @@ L'état d'une partie est un seul objet, `monde`, fait de tableaux typés et de d
 - Une grille de `L × H` cellules, 8 voisines par cellule. Le bord de la grille est toujours un mur : aucune boucle ne teste les limites.
 - Une cellule a au plus un propriétaire (`proprio[i]`, 0 = libre, 1 à 4 = organisme).
 - Chaque cellule possède quatre arêtes : Est, Sud, Sud-Est, Sud-Ouest (`4·i + k`). Les quatre autres appartiennent aux voisines. Une arête n'existe qu'entre deux cellules du même organisme. Sa conductance `D` est la veine.
-- Longueur d'une arête : 1 (droite) ou √2 (diagonale).
+- Longueur d'une arête : 1 (droite) ou √2 (diagonale), multipliée, si le monde a un `bruitLongueur` b > 0, par un facteur tiré une fois à la graine dans [1 − b, 1 + b] (tables `facteurLongueur`, `inverseLongueur`, `demiLongueur`, recalculées depuis la graine, jamais sauvegardées). Elle sert à la conductance (D / longueur), au volume et donc au coût des veines, et aux distances de l'attrait. b = 0 par défaut : longueurs exactes.
 
 ### Ce que porte une cellule
 
@@ -50,15 +50,21 @@ Les autres tableaux (usage, satisfaction, mucus, empreintes, notes des pointes, 
 
 1. appliquer les commandes reçues (joueur, rivales) ;
 2. faire évoluer le lieu (aléas, lumière, apports) ;
-3. pour chaque organisme, dans l'ordre des identifiants : pointes, transport de chaque nutriment, bilans, veines, tissu, croissance, morts ;
+3. les étapes du corps, dans cet ordre : pouls, pointes, transport de chaque nutriment (avec les bilans locaux et l'épaississement), veines, tissu, croissance, morts (relevé, puis enterrement) ; puis, une fois par seconde (au dernier tic de chaque seconde), l'effacement du mucus, le déplacement des cœurs, le relevé des gisements, les intentions atteintes et les bilans des organismes. Les étapes de pouls à morts, et le déplacement des cœurs, traitent les organismes dans l'ordre que donne `ordre(monde)` : il tourne d'un cran à chaque tic, pour qu'aucun organisme ne soit toujours servi le premier (une cellule disputée va au premier servi). Le détail de chaque étape est dans `modele.md` ;
 4. résoudre les contacts entre organismes ;
-5. une fois par seconde : reconnaître les structures, mettre à jour les statistiques, laisser décider les rivales, vérifier les objectifs ;
+5. une fois par seconde : reconnaître les structures, mettre à jour les statistiques de la partie, laisser décider les rivales, vérifier les objectifs ;
 6. publier les événements du tic.
 
 ### Commandes et événements
 
 - Le joueur et les rivales n'écrivent jamais dans `monde`. Ils **soumettent des commandes** (`appeler`, `couper`, `vocation`, `regler`…), datées du tic où elles s'appliquent et gardées dans `monde.journal`. Une partie se rejoue à l'identique à partir de sa graine et de son journal.
 - La logique ne parle à l'interface que par des **événements** (`monde.evenements`) : structure reconnue, gisement épuisé, contact, objectif atteint. Le carnet, le son et le HUD les consomment.
+
+### Tableaux de travail, instantanés, Worker
+
+- `monde.travail` rassemble les tableaux de travail des règles (système du solveur, concentrations de fin de transport que lisent les veines, plus grosse veine de chaque cellule que lit le tissu…). Ils sont créés avec le monde et ne portent rien d'un tic à l'autre : ce qu'une étape y écrit est lu plus loin dans le même tic. Tout ce qui sert au tic suivant est un champ déclaré (`champ`, `champOrganisme`) ou une donnée simple de `monde.etat` ou `org.etat`.
+- `instantane(monde)` rend donc tout l'état en données simples (nombres, textes, booléens, listes et objets, sans tableau typé : il passe tel quel par `JSON.stringify` et `JSON.parse`) et `restaurer(monde, s)` le remet : la partie continue à l'identique, au bit près. `restaurer` vérifie d'abord tout l'instantané (type, longueur et valeurs de chaque champ, listes des organismes) : s'il est faux, il lève une erreur claire et le monde n'a pas changé. (JSON écrit −0 comme 0, ce qui changerait l'empreinte : aucune des quatre scènes de `scenes.js` n'en garde, relevé toutes les 5 s pendant 150 s.)
+- Rien de `src/logique/` ne touche au navigateur : la simulation peut tourner dans un Web Worker, qui reçoit les commandes et renvoie les événements et ce que la peau doit dessiner.
 
 ## Le déterminisme
 
@@ -76,7 +82,7 @@ Règles pour tout fichier de `src/logique/` (vérifiées par `npm run verifier`)
 
 ## Rien ne se crée
 
-La matière est comptée. Pour chaque nutriment, la somme « gisements + stocks du corps + matière des tissus + ce qui a été brûlé − ce que le lieu a apporté » reste constante pendant toute la partie. Seul l'entretien brûle de la matière. Un test le vérifie sur des parties entières ; une règle qui crée ou perd de la matière est un bogue.
+La matière est comptée. Pour chaque nutriment, la somme « sol (gisements et détritus) + stocks du corps (stock mobile, réserves, chantiers) + matière des tissus + trésors + ce qui a été brûlé − ce que le lieu a apporté » reste constante pendant toute la partie. Ne brûlent que l'entretien, le prix du pouls, la part non recyclée d'un tissu qui se résorbe ou meurt, l'autodigestion, le périssable, le trop-plein du trésor et ses dépenses (la liste et les transferts sont dans `modele.md`). Un test le vérifie à chaque tic de parties entières ; une règle qui crée ou perd de la matière est un bogue.
 
 ## Les tests
 

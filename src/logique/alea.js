@@ -18,12 +18,15 @@ export function creerAlea(graine) {
   return alea;
 }
 
-// Bruit fixe : une valeur dans [0, 1) attachée à un entier (une cellule, une arête) et à une graine. Ne consomme pas le générateur.
-export function bruit(i, graine) {
+// Hachage entier : 32 bits non signés attachés à un entier (une cellule, une arête) et à une graine.
+export function hache(i, graine) {
   let h = Math.imul((i | 0) ^ (graine | 0), 0x9E3779B1);
   h ^= h >>> 15; h = Math.imul(h, 0x85EBCA77); h ^= h >>> 13; h = Math.imul(h, 0xC2B2AE3D); h ^= h >>> 16;
-  return (h >>> 0) / 4294967296;
+  return h >>> 0;
 }
+
+// Bruit fixe : une valeur dans [0, 1) attachée à un entier et à une graine. Ne consomme pas le générateur.
+export function bruit(i, graine) { return hache(i, graine) / 4294967296; }
 
 // Mélange en place (Fisher-Yates) avec le générateur donné.
 export function melanger(tableau, alea) {
@@ -53,17 +56,27 @@ export function empreinte(...parties) {
   return h >>> 0;
 }
 
-// Puissances permises : seulement les exposants qui s'écrivent avec des produits et des racines carrées.
-export const PUISSANCES = {
-  0.5: u => Math.sqrt(u),
-  0.75: u => { const r = Math.sqrt(u); return r * Math.sqrt(r); },
-  1: u => u,
-  1.25: u => u * Math.sqrt(Math.sqrt(u)),
-  1.5: u => u * Math.sqrt(u),
-  2: u => u * u,
-};
+// Puissances permises : les exposants multiples de 1/8 entre 0 et 3, qui s'écrivent avec des produits et des racines
+// carrées : u^(a + b/2 + c/4 + e/8) = u^a · √u^b · ⁴√u^c · ⁸√u^e. `h8` = 8 × exposant, entier de 0 à 24.
+export function puissanceHuitiemes(u, h8) {
+  const entier = h8 >> 3;
+  let p = entier === 0 ? 1 : entier === 1 ? u : entier === 2 ? u * u : u * u * u;
+  if (h8 & 7) {
+    const r1 = Math.sqrt(u);
+    if (h8 & 4) p *= r1;
+    if (h8 & 3) { const r2 = Math.sqrt(r1); if (h8 & 2) p *= r2; if (h8 & 1) p *= Math.sqrt(r2); }
+  }
+  return p;
+}
+/** 8 × exposant si l'exposant est un multiple de 1/8 entre 0 et 3, sinon -1. */
+export function huitiemes(exposant) {
+  const h = exposant * 8;
+  return typeof exposant === 'number' && h === Math.round(h) && h >= 0 && h <= 24 ? h : -1;
+}
+// une fonction par exposant permis, créée une fois pour toutes (puissance() n'alloue rien)
+const PUISSANCES = Array.from({ length: 25 }, (_, h) => u => puissanceHuitiemes(u, h));
 export function puissance(exposant) {
-  const f = PUISSANCES[exposant];
-  if (!f) throw new RangeError(`exposant ${exposant} non permis (permis : ${Object.keys(PUISSANCES).join(', ')})`);
-  return f;
+  const h = huitiemes(exposant);
+  if (h < 0) throw new RangeError(`exposant ${exposant} non permis (permis : les multiples de 1/8 entre 0 et 3)`);
+  return PUISSANCES[h];
 }

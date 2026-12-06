@@ -47,6 +47,9 @@ test('monde : la maille est bordée de murs et les constantes de voisinage sont 
   }
   assert.throws(() => creerMonde({ largeur: 2, hauteur: 9 }), RangeError);
   assert.throws(() => creerMonde({ largeur: 9, hauteur: 9, nutriments: 0 }), RangeError);
+  // de 1 à 4 nutriments, comme parametres() : un monde qu'aucun organisme ne pourrait habiter est refusé dès sa création
+  for (const nutriments of [5, 2.5, '2', NaN]) assert.throws(() => creerMonde({ largeur: 9, hauteur: 9, nutriments }), RangeError, String(nutriments));
+  for (const nutriments of [1, 4]) assert.equal(creerMonde({ largeur: 9, hauteur: 9, nutriments }).K, nutriments);
 });
 
 test('monde : une arête a le même indice vue de ses deux cellules, et deux arêtes distinctes ont deux indices', () => {
@@ -160,4 +163,13 @@ test('monde : l\'empreinte couvre l\'état simple du monde et des organismes, et
   restaurer(n, instantane(m));
   assert.equal(rappels, 1);
   assert.equal(empreinteMonde(n), e);
+});
+
+test('monde : ajouter refuse un indice qui n\'est pas un entier de la maille (rien ne change)', () => {
+  const m = mondeJouet(1), org = m.organismes[1], avant = empreinteMonde(m);
+  for (const i of [-1, m.N, m.N + 7, 1e6, 2.5, NaN, Infinity, -Infinity, '30', null, undefined, 2 ** 32 + 30]) {
+    assert.equal(ajouter(m, org, i), false, `ajouter(${String(i)})`);
+  }
+  assert.equal(org.n, 0); assert.equal(empreinteMonde(m), avant);
+  assert.equal(ajouter(m, org, 3 * m.L + 3), true, 'une cellule libre de la maille naît');
 });

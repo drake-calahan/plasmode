@@ -70,3 +70,21 @@ test('les puissances permises sont exactes aux entiers et refusent le reste', ()
   assert.equal(puissance(2)(3), 9);
   assert.throws(() => puissance(1.3), RangeError);
 });
+
+test('toutes les puissances multiples de 1/8 entre 0 et 3 sont permises et justes', async () => {
+  const { puissanceHuitiemes, huitiemes, hache } = await import('../src/logique/alea.js');
+  for (let h = 0; h <= 24; h++) {
+    const f = puissance(h / 8);
+    for (const u of [0, 1e-6, 0.37, 1, 2.5, 9, 400]) {
+      const attendu = Math.pow(u, h / 8), v = f(u);
+      assert.ok(Math.abs(v - attendu) <= 1e-13 * Math.max(1, attendu), `u=${u} exposant=${h / 8} : ${v} au lieu de ${attendu}`);
+      assert.equal(puissanceHuitiemes(u, h), v);
+    }
+    assert.equal(huitiemes(h / 8), h);
+  }
+  assert.equal(puissance(3)(2), 8);
+  assert.equal(puissance(0)(7), 1);
+  for (const x of [-0.125, 3.125, 0.1, NaN, '1']) { assert.equal(huitiemes(x), -1); assert.throws(() => puissance(x), RangeError); }
+  // le hachage est celui du bruit fixe
+  assert.equal(hache(12345, 7) / 4294967296, bruit(12345, 7));
+});

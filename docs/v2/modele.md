@@ -1,0 +1,829 @@
+# PLASMODE v2 : le modèle du corps
+
+Ce document dit ce que fait le code de `src/logique/` pour le corps : ce que porte le monde, l'ordre du tic, chaque
+règle avec ses équations, les commandes, les événements, les comptes de matière et les paramètres. Il décrit le code tel
+qu'il est : quand une règle change, ce document change avec elle. Le tableau des paramètres et l'ordre du tic sont
+vérifiés par `tests/modele.test.mjs` (et `node tools/modele.mjs`). Les couches, le déterminisme et les conventions sont
+dans `architecture.md`.
+
+Unités : la cellule (longueur), la seconde (temps ; un tic dure dt = 0,1 s), l'unité de matière (quantité d'un
+nutriment). Une concentration φ est une quantité de matière par unité de capacité. Notation : x⁺ = max(x, 0) ; un
+paramètre de l'organisme s'écrit `ainsi` (il est dans `org.P`) ; un paramètre par nutriment se lit au nutriment en
+cours (`capacite` pour `capacite[k]`). Le nutriment 0 est le sucre.
+
+## 1. Ce que porte le monde
+
+### La maille et les arêtes
+
+Une grille de L × H cellules bordée de murs. Les 8 voisines d'une cellule sont numérotées de sorte que d et d xor 1
+soient opposées : 0 Est, 1 Ouest, 2 Sud, 3 Nord, 4 Sud-Est, 5 Nord-Ouest, 6 Sud-Ouest, 7 Nord-Est. Chaque cellule i
+possède 4 arêtes, vers l'Est, le Sud, le Sud-Est et le Sud-Ouest, d'indice 4·i + k (k = 0 à 3) ; les 4 autres
+appartiennent aux voisines.
+
+- **Pas ouvert** (`ouverte`) : le pas de i vers sa voisine de direction d est ouvert si la voisine n'est ni un mur ni
+  une cellule d'un autre organisme que celui de i et, pour une diagonale, si aucune de ses deux cellules de coin n'en
+  est une : un mur en diagonale ne se traverse pas par les coins (consigne 10 d), et une cellule d'un autre organisme
+  est un obstacle comme un mur (cahier § 3.1), si bien que deux corps ne se croisent jamais par les coins. La règle
+  vaut pour tout ce qui passe d'une cellule à sa voisine : arêtes du transport et des veines, croissance, onde du pouls,
+  partage de la matière d'une morte, cœur, morceaux du corps. Les distances de l'attrait ne contournent que les murs
+  (§ 3.10).
+- **Diagonale qui se ferme** : quand une cellule naît à un coin d'une diagonale dont les deux bouts sont à un autre
+  organisme (`fermerCoins`, à chaque naissance), cette diagonale se ferme et ses champs d'arête (D, Q, Qm, empreinte)
+  reviennent à leur valeur par défaut : la veine est coupée, comme celles d'une cellule morte. Rouverte (la cellule du
+  coin meurt), elle repart de zéro. Une diagonale fermée n'a donc jamais de veine (`tests/organismes.test.mjs`).
+- **Arête** : elle n'existe qu'entre deux cellules du même organisme, par un pas ouvert. Sa conductance D est la veine.
+- **Longueur** ℓ d'une arête : 1 (droite) ou √2 (diagonale), multipliée par un facteur tiré une fois de la graine dans
+  [1 − b, 1 + b] si le monde a un `bruitLongueur` b > 0 (0 par défaut). Conductance g = D / ℓ ; volume de la veine
+  √D · ℓ, compté pour moitié dans chacune de ses deux cellules.
+
+### Champs par cellule et par arête
+
+Ce sont des champs déclarés (`champ`) : sauvegardés par les instantanés et résumés par `empreinteMonde`. Les champs
+« vivants » d'une cellule (et ceux de ses 8 arêtes) reviennent à leur valeur par défaut quand elle meurt ; ceux du sol
+restent.
+
+| Champ | Par | Sens |
+|---|---|---|
+| `mur`, `proprio`, `pos` | cellule (sol) | mur ; organisme propriétaire (0 : libre) ; place de la cellule dans `org.liste` |
+| `reserve[k]`, `richesse[k]` | cellule (sol) | matière du nutriment k dans le sol ; concentration de réserve jusqu'à laquelle le tissu posé dessus y puise |
+| `gisement` | cellule (sol) | numéro du gisement posé sur la cellule (0 : aucun, détritus compris) |
+| `odeur`, `mucus` | cellule (sol) | odeur des gisements, de 0 à 1 ; mucus laissé par les cellules mortes, de 0 à 1 |
+| `m`, `cible` | cellule | biomasse ; biomasse visée par le tissu |
+| `phi[k]` | cellule | concentration du stock mobile (dans les veines et le cytoplasme) |
+| `provision[k]` | cellule | réserve locale (quantité) |
+| `chantier[k]` | cellule | matière mise de côté pour construire (quantité) |
+| `solution[k]`, `variation[k]` | cellule | solution du gradient conjugué au dernier tic et sa variation d'un tic à l'autre (départ du solveur) |
+| `vol` | cellule | volume des veines de la cellule : Σ √D · ℓ / 2 sur ses 8 arêtes |
+| `usage` | cellule | usage du tissu au dernier tic (flux net qui la traverse, appétits, absorption, prélèvement du cœur) |
+| `sat` | cellule | satisfaction de l'entretien au dernier tic, de 0 à 1 (1 par défaut) |
+| `tissu` | cellule | vocation : 0 tissu ordinaire, 1 cœur |
+| `front`, `score`, `bdir`, `dirige` | cellule | pointe (0 non, 1 oui, 2 née et pas encore évaluée) ; note, direction et attrait (1 : attirée par une intention) de sa meilleure voisine libre |
+| `dir` | cellule | direction dans laquelle la cellule est née (255 : aucune) |
+| `elu` | cellule | 1 : exploratrice élue de son bloc au dernier tic |
+| `tFeu` | cellule | tic du dernier passage de l'onde du pouls (−2³⁰ : jamais) |
+| `ne` | cellule | tic de naissance |
+| `D` | arête | conductance (la veine) |
+| `Q` | arête | débit du dernier tic : Σ_k `poidsFlux` · \|flux_k\| |
+| `Qm[k]` | arête | flux net lissé de chaque nutriment (signé, de la cellule de départ vers l'autre) |
+| `empreinte` | arête | mémoire de service de la veine, de 0 à 1 |
+| `attrait` | cellule, par organisme | attrait des intentions de l'organisme pour ses pointes (`champOrganisme`) |
+
+### L'état simple
+
+- `org` : `id`, `nom`, `joueur`, `P` (paramètres, § 7), `liste` et `n` (ses cellules, dans un ordre stable et sauvegardé :
+  une naissance ajoute au bout, une mort met la dernière cellule à la place de la morte), `etat`.
+- `org.etat` : `coeur` (cellule du cœur, −1 : aucune), `tresor[k]`, `revenu[k]`, `prelevement[k]` (§ 3.9) ; `smax`,
+  `phiMoy` (sélection du front des pointes, § 3.3) ; `pointes`, `exploratrices` (pointes servies au dernier tic) ;
+  `iterations` (du gradient conjugué au dernier tic, somme sur les nutriments) ; `reduction` (part des sorties du
+  transport retirée au dernier tic faute de contenu, 0 quand le solveur a convergé, § 3.3) ; `baryPoids`, `baryX`, `baryY`
+  (absorption lissée et ses moments) ; `nees`, `mortes` ; `cumul` (cumuls par nutriment depuis le début, § 3.11) ;
+  `intentions`, `numeroIntention`, `visee` (§ 3.10) ; `bilan`, `vu` (§ 3.11) ; `mort` (organismeMort publié).
+- `monde.etat` : `gisements` (fiches, § 3.8 ; `gisements[0]` est vide), `regles` (options des règles, § 7), `cadre`
+  (la partie utile de la maille, pour les images).
+- `monde.brule[k]`, `monde.apporte[k]` : ce qui a été brûlé, ce que le lieu a apporté en cours de partie (§ 6).
+- `monde.travail` : les tableaux de travail des règles, créés à l'installation, jamais sauvegardés : ce qu'une étape y
+  écrit est lu plus loin dans le même tic (`phiFin`, `sK`, `usageAvant`, `volA` du transport aux veines et au tissu ;
+  `sup`, `dmx`, `imx` des veines au tissu ; `morts` du relevé à l'enterrement ; le système du solveur).
+
+## 2. L'ordre du tic
+
+`avancer(monde)` passe les étapes dans cet ordre (« 1/s » : une fois par seconde). La première, posée par `creerMonde`,
+applique les commandes en attente, dans l'ordre de soumission (§ 4), et ne joue que si la file n'est pas vide ; les
+autres sont celles que pose `installerRegles` :
+
+Ordre du tic : `commandes` (si la file n'est pas vide) → `pouls` → `pointes` → `transport` → `veines` → `tissu` → `croissance` → `morts` → `enterrer` → `mucus` (1/s) → `morceaux` (1/s) → `coeurs` → `gisements` (1/s) → `intentions` (1/s) → `bilans`
+
+puis le numéro du tic augmente de 1. Une étape d'une fois par seconde tourne au tic dont le numéro (avant l'incrément)
+a pour reste 9 modulo 10 : le dernier tic de chaque seconde (tics 9, 19, 29…). `coeurs` et `bilans` tournent à chaque
+tic mais n'agissent qu'à ce tic-là (le cœur affamé ne bouge, le bilan n'est écrit qu'une fois par seconde) : leurs
+calculs sont faits à chaque tic pour qu'ils soient optimisés tôt (§ 11).
+
+| Étape | Fonction | Ce qu'elle fait | § |
+|---|---|---|---|
+| `commandes` | `appliquerCommandes` (`monde.js`) | les commandes en attente, gardées au journal | 4 |
+| `pouls` | `battre` (`pouls.js`) | le cœur bat (renaît s'il est mort), l'onde avance d'une couche | 3.1 |
+| `pointes` | `evaluerPointes` (`pointes.js`) | un quart des cellules note ses voisines libres | 3.2 |
+| `transport` | `transporter` (`transport.js`) | pointes servies, pas implicite de chaque nutriment, transferts, épaississement | 3.3 |
+| `veines` | `adapterVeines` (`veines.js`) | flux des arêtes, conductances, empreinte, volume, usage | 3.4 |
+| `tissu` | `ajusterTissu` (`tissu.js`) | biomasse visée, résorption, autodigestion | 3.5 |
+| `croissance` | `bourgeonner` (`croissance.js`) | les pointes prêtes font naître une cellule | 3.6 |
+| `morts` | `releverMorts` (`croissance.js`) | relevé des cellules trop maigres | 3.7 |
+| `enterrer` | `enterrer` (`croissance.js`) | elles meurent | 3.7 |
+| `mucus` | `effacerMucus` (`sol.js`) | le mucus s'efface | 3.8 |
+| `morceaux` | `rassemblerCoeurs` (`coeur.js`) | le cœur séparé du gros du corps passe dans le plus grand morceau | 3.9 |
+| `coeurs` | `suivreCoeurs` (`coeur.js`) | le cœur affamé se déplace (au tic de reste 9) | 3.9 |
+| `gisements` | `releverGisements` (`sol.js`) | reste des gisements, annonces, odeur | 3.8 |
+| `intentions` | `verifierIntentions` (`intention.js`) | intentions atteintes retirées | 3.10 |
+| `bilans` | `faireBilans` (`bilan.js`) | bilan de la seconde, organisme mort | 3.11 |
+
+Les étapes `pouls` à `enterrer`, `morceaux` et `coeurs` traitent les organismes dans l'ordre de `ordre(monde)` : au tic t, avec n
+organismes, le a-ième servi est `organismes[1 + (t + a) mod n]`. L'ordre tourne d'un cran à chaque tic, pour qu'aucun
+organisme ne soit toujours servi le premier. `intentions` et `bilans` vont par identifiant, `mucus` par cellule de la
+maille, `gisements` par numéro.
+
+## 3. Les règles
+
+### 3.1 Le pouls (`pouls.js`)
+
+Une onde excitable part du cœur. À chaque tic, pour chaque organisme :
+
+1. Le front est l'ensemble des cellules de l'organisme allumées au tic précédent (`tFeu` = tic − 1), sans le cœur s'il
+   a battu au tic précédent.
+2. Si le tic est un multiple de `periodePouls`, le cœur bat : `tFeu[cœur]` = tic et il rejoint le front. S'il est mort,
+   il renaît d'abord (§ 3.9).
+3. L'onde avance de `vitesseOnde` couches : chaque cellule du front allume ses voisines de l'organisme, par un pas
+   ouvert, qui ne sont plus réfractaires (tic − `tFeu` ≥ `refractaire`) ; elles forment le front suivant. Le long d'une
+   bande, la couche r (r ≥ 1) s'allume au tic du battement + ⌈r / `vitesseOnde`⌉ − 1, et une onde qui trouve la première
+   couche réfractaire meurt au cœur (`tests/regles.test.mjs`).
+
+Valeur de l'onde dans une cellule, avec a = tic − `tFeu` et T = `periodePouls` : w = f(a / T) si a < T,
+f(a / T − 1) si T ≤ a < 2T, 0 au-delà, où f(x) = 16·x·(0,5 − x) pour x < 0,5 et f(x) = −16·(x − 0,5)·(1 − x) sinon :
+une arche positive (systole, jusqu'à 1) puis négative (diastole, jusqu'à −1). Le cœur module son prélèvement par
+f((tic mod T) / T), la phase de son battement.
+
+### 3.2 Les pointes (`pointes.js`)
+
+Une pointe est une cellule qui a au moins une voisine libre où pousser. À chaque tic, un quart des cellules est évalué :
+celles dont la place a dans `org.liste` vérifie a ≡ tic (mod 4) ; les autres gardent leur note.
+
+Pour la cellule i, chaque direction d dont la voisine j est libre (ni mur, ni cellule d'un organisme quelconque : une
+cellule d'un autre organisme est un obstacle) par un pas ouvert reçoit la note :
+
+note = `attrait`[j] + `wOdeur`·odeur[j] − `wMucus`·mucus[j] + `wBruit`·bruit(j) + `wNourriture` (si j porte un
+gisement non vide) + inertie
+
+- gisement non vide : numéro de gisement ≠ 0 et réserve d'un nutriment > 0 ;
+- inertie, si la cellule est née d'une pointe (direction de naissance `dir`), selon l'écart d'angle entre d et `dir`
+  en huitièmes de tour : 0 → + `wInertie`, 1 → + `wInertie` / 2, 2 → 0, 3 ou 4 → − `wInertie` ;
+- bruit fixe : bruit(j) = (hache(j, g) et 65535) / 65536, dans [0, 1), avec la graine d'époque
+  g = (graine du monde + 0x9E3779B9·(id − 1)) xor (0x632BE5AB·(⌊tic / `epoqueBruit`⌋ + 1)) (en entiers de 32 bits) :
+  il change toutes les `epoqueBruit` tics et diffère d'un organisme à l'autre ;
+- une voisine couverte de mucus frais (mucus > `mucusBloquant`) n'est pas notée, sauf si elle a un attrait (> 0), un
+  gisement non vide ou une odeur (> 0) (`tests/regles.test.mjs`).
+
+Si aucune voisine n'est notée, `front` = 0. Sinon `front` = 1, `score` = la meilleure note (la première direction en cas
+d'égalité), `bdir` = sa direction, `dirige` = 1 si cette voisine a un attrait > 0. Une cellule née a `front` = 2
+jusqu'à sa première évaluation.
+
+### 3.3 Le transport (`transport.js`)
+
+Pour chaque organisme : les pointes servies, puis, pour chaque nutriment, un pas implicite de dt et les transferts qui
+en découlent, puis l'épaississement.
+
+**Arêtes.** Les cellules de l'organisme sont prises dans l'ordre de la maille (ligne par ligne, de gauche à droite, par
+un tri par comptage refait à chaque tic) ; pour chacune, ses 4 arêtes vers une cellule du même organisme par un pas
+ouvert, de conductance g = D / ℓ. C'est aussi l'ordre d'élimination du préconditionneur.
+
+**Onde et pompe.** Pour chaque cellule : l'onde w (§ 3.1) et le facteur de pompe
+f = min(1, (m − `mPompe0`) / (`mPompe1` − `mPompe0`)) si m > `mPompe0` et w ≠ 0, sinon 0 : seules les masses pompent.
+
+**Pointes servies.** Elles se décident sur le sucre (φ = φ[0] au début du tic).
+
+- Seuil du front : S = smax − (`largeur0` + `largeur1`·φmoy), où smax est la meilleure note d'une pointe dirigée et φmoy
+  la concentration du sucre moyenne pondérée par la biomasse, toutes deux relevées au tic précédent (`org.etat.smax`,
+  `org.etat.phiMoy`). Riche, le front est large ; pauvre, seules les meilleures pointes avancent
+  (`tests/regles.test.mjs`).
+- Une pointe dirigée (`front` = 1, `dirige` = 1) est servie si sa note ≥ S et φ > `phiPointe` : appétit a₀ = `gPointe`,
+  seuil p = `phiPointe`.
+- Une pointe non dirigée avec φ > `phiExploratrice` est servie si elle a été élue au tic précédent (`elu` = 1) :
+  a₀ = `gExploratrice`, p = `phiExploratrice`. Elle est aussi candidate à l'élection de ce tic, avec sa note augmentée de
+  `wJeune`·(1 − âge / `ageJeune`) si son âge (tics depuis sa naissance) est inférieur à `ageJeune`. Dans chaque bloc de
+  `bloc` × `bloc` cellules de la maille, la meilleure candidate (la première de `org.liste` en cas d'égalité) est élue
+  pour le tic suivant : une seule exploratrice par bloc (inhibition latérale), et le pseudopode qui avance garde le rôle
+  (`tests/regles.test.mjs`).
+- smax et φmoy de ce tic sont gardés pour le suivant ; `org.etat.pointes` et `org.etat.exploratrices` comptent les
+  pointes servies.
+
+**Couplage de l'entretien.** Si plus d'un nutriment entretient le tissu (`entretien` ou `entretienVeine` > 0),
+σ = min, sur ces nutriments, de φ⁺ / (`demiSaturation` + φ⁺), au début du tic : la consommation de chacun sera ramenée à
+la satisfaction du plus rare, celle du début du tic (un couplage retardé, donc stable).
+
+**Le système de chaque nutriment.** Pour chaque cellule, avec φ, la réserve, m et vol du début du tic :
+
+- capacité C = `capacite`·m + `capaciteVeine`·vol ;
+- entretien d₀ = `entretien`·m + `entretienVeine`·vol ; avec le couplage, si ce nutriment entretient le tissu, d₀ est
+  multiplié par σ / s₀, s₀ = φ⁺ / (`demiSaturation` + φ⁺) (si s₀ > 0) ;
+- chantier : manque = cible − m ; besoin = `composition`·(manque⁺ + `mNeuve` si `front` ≠ 0) ; le chantier est ouvert si
+  chantier < besoin : l'appétit pour ce nutriment s'éteint quand le chantier couvre le prochain travail (épaissir
+  jusqu'à la cible, plus, pour une pointe, le prix d'une cellule neuve) ;
+- épaississement dT = `composition`·manque / `tauTissu` si manque > 0 et chantier ouvert, sinon 0 ;
+- consommation (Michaelis-Menten linéarisé) : c = (d₀ + dT) / (`demiSaturation` + φ⁺) ;
+- appétit de pointe a = a₀ si a₀ > 0, φ⁺ > p et chantier ouvert, sinon 0 ;
+- réserve : capacité cR = `capaciteReserve`·m, niveau ψ = réserve / cR (0 si la réserve est vide) ; échange
+  kr = cR / `tauRestitution` si φ⁺ < ψ, cR / `tauRemplissage` sinon ;
+- pompe, si f > 0 : en systole (w > 0), injection J = `pompe`·réserve⁺·w·f, au plus réserve⁺ / dt (la pompe ne tire
+  jamais plus que la réserve ne contient : une source fixe, bornée avant la résolution) ; en diastole (w < 0),
+  aspiration : kr augmente de cR·`aspiration`·|w|·f ;
+- cœur : dans la cellule du cœur, s'il est vivant, si h = `prelevement`·(1 + `modulationCoeur`·onde du battement)·F
+  > 0 et si φ⁺ > `phiCoeur`, un puits h vers `phiCoeur`. F est le facteur de la loi du minimum : avec rₖ =
+  `prelevement`[k]·(φₖ − `phiCoeur`[k])⁺ / `composition`[k], lus au début du tic dans la cellule du cœur, F = min(1,
+  min des rⱼ / rₖ sur les autres nutriments j du tissu) (1 si rₖ = 0). Le cœur ne prend donc d'un nutriment du tissu
+  que dans la proportion de la composition, à hauteur de celui qu'il prendrait le moins : il ne thésaurise pas ce que
+  le corps ne pourrait pas employer faute d'un autre nutriment, qui reste au corps et au sol pour l'entretien et la
+  famine. F vaut 1 à un nutriment (la partie de référence n'en change pas d'un bit) et pour un nutriment hors du tissu
+  (`composition` 0).
+
+L'inconnue est φ', la concentration de fin de pas. Pour chaque cellule :
+
+C·(φ' − φ) / dt = − Σ_arêtes g·(φ' − φ'_voisine) − c·φ' − a·(φ' − p) − kr·(φ' − ψ) + (1 − `coutPompe`)·J − h·(φ' − `phiCoeur`)
+
+soit A·φ' = b, avec A = diag(C / dt + c + a + kr + h) plus le laplacien pondéré par les g (symétrique, définie positive,
+à diagonale strictement dominante) et b = C / dt·φ + a·p + kr·ψ + (1 − `coutPompe`)·J + h·`phiCoeur`.
+
+**Le gradient conjugué** (`gradientConjugue`), préconditionné :
+
+- `preconditionneur` = 1 : Cholesky incomplet sans remplissage, sur la diagonale (DIC) :
+  M = (Δ + Lᵢ)·Δ⁻¹·(Δ + Lᵢᵀ), où Lᵢ est la partie de A sous la diagonale dans l'ordre d'élimination et
+  δ_v = A_vv − Σ_{arêtes u → v} g² / δ_u (pour cette matrice, δ_v ≥ C / dt + c + a + kr + h + Σ des conductances vers
+  les cellules suivantes > 0 : la factorisation existe toujours) ; `preconditionneur` = 0 : Jacobi (la diagonale) ;
+- départ (`departExtrapole` = 1) : x₀ = (φ + variation)⁺, où variation est la variation de la solution entre les deux
+  tics précédents (0 pour une cellule née il y a deux tics ou moins : il lui faut une solution aux deux tics
+  précédents) ; avec 0 : x₀ = φ ;
+- arrêt dès que rᵀD⁻¹r ≤ `tolerance`²·(r₀ᵀD⁻¹r₀ + 10⁻¹²·bᵀD⁻¹b) + 10⁻³⁰, où D est la diagonale de A (quel que soit le
+  préconditionneur) et r₀ = b − A·φ le résidu des concentrations du début du tic, c'est-à-dire ce qui change en un tic ;
+  ou après `iterationsMax` itérations (un garde-fou : le modèle exige un solveur convergé).
+
+**Les termes bornés.** Trois termes du système peuvent devenir des sources quand la solution passe sous leur cible,
+alors que leur compte ne peut pas les payer : le puits du cœur (actif selon la concentration du début du tic) ferait
+rendre au trésor ; l'appétit d'une pointe ferait rendre au chantier plus qu'il ne contient ; l'échange ferait rendre à
+la réserve plus qu'elle ne contient. Après chaque résolution, pour chaque cellule (`retenir`) :
+
+- cœur : si φ⁺ < `phiCoeur`, le puits est retiré (h ôté de la diagonale, h·`phiCoeur` du second membre) ;
+- chantier : si a·(φ⁺ − p)·dt < −(chantier + dT·φ⁺ / (`demiSaturation` + φ⁺)·dt), le chantier rend tout ce qu'il
+  contient, épaississement du tic compris : a et dT / (`demiSaturation` + φ⁺) sont ôtés de la diagonale, et le second
+  membre reçoit chantier / dt au lieu de a·p ;
+- réserve : si kr·(φ⁺ − ψ)·dt < −(réserve⁺ − min(J·dt, réserve⁺)), la réserve rend tout ce que la pompe n'en tire pas :
+  kr est ôté de la diagonale, et le second membre reçoit (réserve⁺ − min(J·dt, réserve⁺)) / dt au lieu de kr·ψ.
+
+Si un terme a été retenu, le système est résolu de nouveau (au plus 4 fois de plus ; chaque terme retenu était une
+source plus forte que ce qui le remplace : la solution suivante est plus basse partout, et un terme retenu le reste
+jusqu'à la fin du tic). Les transferts tirés de la solution sont alors ceux qu'elle a supposés. En 10 minutes de la
+partie de référence, le cœur est retenu de 5 à 13 fois (graines 1, 2, 3 et 7), le chantier et la réserve jamais ; dans
+les parties tirées au sort de `tests/sorties.test.mjs` (24 000 tics), le cœur 876 fois, le chantier 19 fois (pointes
+d'un corps maigre), la réserve jamais.
+
+La solution est φ*. Pour le tic suivant : variation = φ* − solution (si la cellule est née avant le tic précédent,
+sinon 0), puis solution = φ*.
+
+**Les transferts.** Cellule par cellule, dans l'ordre de `org.liste`, avec s = φ*⁺ / (`demiSaturation` + φ⁺) (la
+satisfaction de ce nutriment, gardée dans `sK`) :
+
+| Transfert | Quantité pendant le tic | De → vers |
+|---|---|---|
+| entretien | d₀·s·dt | stock mobile → brûlé (`cumul.entretien`) |
+| épaississement | dT·s·dt | stock mobile → chantier |
+| appétit de pointe | a·(φ*⁺ − p)·dt, au moins − (chantier + épaississement du tic) ; − (chantier + épaississement) si le chantier est retenu | stock mobile → chantier (négatif : le chantier rend) |
+| échange avec la réserve | kr·(φ*⁺ − ψ)·dt, au moins − (réserve⁺ − pompe) ; − (réserve⁺ − pompe) si la réserve est retenue | stock mobile → réserve (négatif : la réserve rend) |
+| pompe | min(J·dt, réserve⁺) | réserve → stock mobile pour la part (1 − `coutPompe`), brûlé pour la part `coutPompe` (`cumul.pompe`) |
+| absorption | `absorption`·dt·(1 − ψ / richesse), au plus la réserve du sol ; seulement si le sol de la cellule a de la réserve et une richesse > 0 et si la quantité est positive | sol → réserve (`cumul.extrait`) |
+| prélèvement du cœur | h·(φ*⁺ − `phiCoeur`)·dt, au moins 0 ; 0 si le cœur est retenu | stock mobile → trésor (§ 3.9) |
+
+L'usage de la cellule, remis à 0 au début de l'étape, reçoit `poidsFlux`·(appétit de pointe⁺ + absorption +
+prélèvement du cœur) / dt pour chaque nutriment ; les veines y ajouteront le flux net (§ 3.4). L'absorption de tous les
+nutriments, et ses moments en x et en y, nourrissent le barycentre de l'absorption :
+baryPoids += (dt / `tauBarycentre`)·(absorption du tic − baryPoids), de même pour baryX et baryY avec Σ absorption·x et
+Σ absorption·y ; leur rapport (baryX / baryPoids, baryY / baryPoids) est le barycentre lissé.
+
+**Les sorties bornées.** Aucune sortie ne dépasse ce que l'organisme contient. Ses sorties sont l'entretien, l'échange
+vers la réserve quand il est positif, le prélèvement du cœur, et l'épaississement plus l'appétit de pointe quand leur
+somme est positive ; sa base B est Σ C·φ plus ce que rendent les chantiers et les réserves plus la part mobile de la
+pompe. Si les sorties dépassent B, elles sont toutes multipliées par θ = B / sorties (θ = 1 sinon). Avec un solveur
+convergé, cela n'arrive pas (les termes bornés y pourvoient : aucune partie de référence ni aucune des parties tirées au
+sort de `tests/sorties.test.mjs`) ; un solveur arrêté trop tôt (`iterationsMax` 0) y conduit. `org.etat.reduction` garde
+1 − θ du dernier tic (le plus grand sur les nutriments).
+
+**La correction par organisme.** Le contenu mobile attendu de l'organisme est E = Σ (C·φ − entretien − épaississement −
+appétit de pointe − échange + part mobile de la pompe − prélèvement du cœur), sur ses cellules, les sorties multipliées
+par θ : E ≥ 0. Le contenu provisoire de chaque cellule est Sᵢ = Cᵢ·φ*ᵢ⁺ (si Σ Sᵢ ≤ 0 : Sᵢ = Cᵢ). Le facteur
+F = E / Σ Sᵢ ; le contenu de chaque cellule devient Sᵢ·F. Le total de l'organisme est ainsi exactement le total attendu,
+quel que soit le résidu laissé par le solveur : une résolution inachevée ne peut pas diverger. Rien n'est jamais compté
+comme un brûlé négatif ni laissé en stock négatif : le transport ne crée pas de matière (`tests/sorties.test.mjs` : à
+chaque tic, le brûlé du monde et chaque cumul des organismes ne décroissent jamais, aucun compte n'est négatif).
+
+**Le périssable** (si `perte` > 0) : `perte`·dt de la part positive du contenu mobile et de la réserve brûle
+(`cumul.perissable`). Enfin φ = contenu / C, recopié dans `phiFin` (que lisent les veines).
+
+**Épaississement, satisfaction, chantiers.** Après tous les nutriments, cellule par cellule :
+
+- satisfaction `sat` = min(1, min des s des nutriments qui entretiennent le tissu) (1 s'il n'y en a aucun) ;
+- si m < cible : Δm = (cible − m)·dt / `tauTissu`·s_max, s_max étant la plus grande satisfaction parmi les nutriments du
+  tissu (`composition` > 0), puis Δm ≤ chantier / `composition` pour chacun d'eux (loi du minimum) ; si Δm > 0, m += Δm
+  et chaque chantier perd `composition`·Δm, qui devient du tissu (`cumul.construit`) ;
+- chantier devenu inutile : ce qui dépasse besoin = `composition`·((cible − m)⁺ + `mNeuve` si `front` ≠ 0) retourne au
+  stock mobile.
+
+Chaque fois que la capacité C d'une cellule change, ici comme dans les étapes suivantes, φ est multiplié par l'ancienne
+capacité sur la nouvelle : le stock mobile de la cellule ne change pas (le prototype fait de même).
+
+### 3.4 Les veines (`veines.js`)
+
+Pour chaque arête de l'organisme, de i vers j, de conductance g = D / ℓ, avec les concentrations de fin de transport
+(`phiFin`) :
+
+- flux de chaque nutriment : q = g·(φ[i] − φ[j]) ;
+- flux net lissé : `Qm` += (dt / `tauFluxNet`)·(q − `Qm`) ;
+- débit : Q = Σ_k `poidsFlux`·|q| ;
+- usage : i et j reçoivent chacune ½·Σ_k `poidsFlux`·|`Qm`| ;
+- gaine : sup[i] = le plus fort usage du tic précédent parmi les voisines reliées à i par une arête (de même pour j) ;
+- conductance visée : u = Q / `Qh`, cible = `Dmin` + `Dmax`·u^μ / (1 + u^μ), μ = `mu` (un multiple de 1/8 : u^μ est un
+  produit de 1, u, u² ou u³ et de u^(1/2), u^(1/4), u^(1/8), des racines carrées successives) ;
+- D monte vers la cible en `tauMonte` : D += (dt / `tauMonte`)·(cible − D) si cible > D ; il descend en `tauDescend`,
+  d'autant plus lentement que l'empreinte e est forte : D += (dt / `tauDescend`)·(cible − D) / (1 + `kEmpreinte`·e)
+  sinon ;
+- empreinte : x = D / (D + `Dempreinte`) (avec le nouveau D), e += (dt / `tauMarquage`)·(x − e) si x > e,
+  e += (dt / `tauOubli`)·(x − e) sinon : une veine doit servir longtemps pour être marquée, et l'oubli est plus lent
+  encore ;
+- volume : `vol`[i] et `vol`[j] reçoivent chacun √D·ℓ / 2 ; dmx et imx : la plus grosse conductance et la plus forte
+  empreinte des arêtes de chaque cellule (lues par le tissu).
+
+Puis la concentration de chaque cellule dont le volume a changé suit sa capacité. Une arête neuve vaut `D0` : à la
+naissance d'une cellule, ses arêtes vers les cellules de son organisme par un pas ouvert reçoivent `D0`. À la mort
+d'une cellule, ses 8 arêtes reviennent à 0. Entre deux organismes ou par un pas fermé, il n'y a pas d'arête : rien n'y
+passe et sa veine reste à 0.
+
+### 3.5 Le tissu (`tissu.js`)
+
+Pour chaque cellule :
+
+- usage effectif s = max(`usage`, `kGaine`·(sup − `qGaine`)) − `usage0` ; cible t = s / (`usageDemi` + s) si s > 0,
+  sinon 0. L'usage est celui du tic : appétits, absorption et prélèvement du cœur (transport), flux net (veines) ;
+- protection par une grosse veine : avec v = dmx − `Dprotege`, si v > 0, t = max(t, `pVeine`·v / (`DprotegeDemi` + v)) ;
+- protection par l'empreinte (si `pEmpreinte` > 0) : t = max(t, `pEmpreinte`·imx) ;
+- nourriture : si t < `mNourrie` et que la cellule porte un gisement non vide, t = `mNourrie` ;
+- `cible` = t (elle sert à l'épaississement du tic suivant, § 3.3) ;
+- résorption : si t < m, Δm = (m − t)·dt / `tauTissu` ; m −= Δm ; pour chaque nutriment, `recyclage`·`composition`·Δm
+  va à la réserve de la cellule (`cumul.recycle`), le reste brûle (`cumul.pertes`) ;
+- autodigestion (la famine) : Δm = `kFaim`·dt·(1 − `sat` / `sFaim`)⁺·m ; m −= Δm ; pour chaque nutriment,
+  `composition`·Δm brûle (`cumul.faim`) si ce nutriment entretient le tissu et que sa satisfaction s < `sFaim` ; sinon
+  il va à la réserve de la cellule.
+
+### 3.6 La croissance (`croissance.js`)
+
+Pour chaque cellule présente au début de l'étape (celles qui naissent pendant l'étape attendent le tic suivant), dans
+l'ordre de `org.liste`, si `front` = 1 et si chaque chantier contient le prix d'une cellule neuve
+(chantier ≥ `composition`·`mNeuve` pour chaque nutriment du tissu) :
+
+- j = la voisine de direction `bdir` ; si j n'est plus libre (un mur, ou une cellule de n'importe quel organisme), ou
+  si le pas vers j s'est fermé depuis l'évaluation (une pointe d'un autre organisme, servie avant, a pris une de ses
+  cellules de coin), `front` = 0 et rien d'autre ;
+- sinon j naît : m = cible = `mNeuve`, `dir` = `bdir`, `ne` = tic, `front` = 2, ses arêtes vers les cellules de son
+  organisme par un pas ouvert valent `D0` ; pour chaque nutriment, le prix `composition`·`mNeuve` devient son tissu
+  (`cumul.construit`), le reste du chantier de la mère passe au chantier de j et celui de la mère est vidé ; la mère et
+  j se partagent le stock mobile de la mère à concentration égale : φ = C_mère·φ_mère / (C_mère + `capacite`·`mNeuve`).
+
+Les organismes passent dans l'ordre de `ordre(monde)` : quand deux pointes de deux organismes visent la même cellule
+libre, la première servie l'obtient.
+
+Ni la naissance ni l'épaississement (§ 3.3) ne vident un chantier au-delà de ce qu'il contient : aucun chantier n'est
+jamais négatif, et le corps ne construit d'un nutriment que ce qu'il en a de libre, plus ce que son tissu lui rend
+(`cumul.recycle`), plus ce qu'il extrait. `tests/minimum.test.mjs` le vérifie à chaque tic à deux nutriments : sans
+second nutriment nulle part, aucune naissance et jamais plus de tissu qu'au départ ; sans gisement du second, le corps
+pousse de son stock de départ puis s'arrête ; le second retiré du sol, la construction ne dépasse plus le stock du corps.
+
+### 3.7 Les morts (`croissance.js`, `corps.js`)
+
+Relevé (`morts`) : pour chaque organisme, de la fin de `org.liste` au début, les cellules dont m ≤ `mMort`.
+Enterrement (`enterrer`) : elles meurent, dans cet ordre (`mourir`). Pour une cellule de biomasse m qui a nb voisines
+de son organisme par un pas ouvert, et pour chaque nutriment :
+
+- total = r·`composition`·m + C·φ + réserve + chantier, avec r = `recyclage` si nb > 0 et r = 1 si nb = 0 ;
+- si nb > 0, chaque voisine reçoit total / nb dans sa réserve (la dernière reçoit ce qui reste, pour que la somme soit
+  exacte) ; (1 − `recyclage`)·`composition`·m brûle (`cumul.pertes`), `recyclage`·`composition`·m est compté comme
+  rendu (`cumul.recycle`) ;
+- si nb = 0, tout va au sol de la cellule, comme détritus : réserve du sol += total, richesse portée au moins à
+  `richesseDetritus` (`cumul.detritus` ; `tests/regles.test.mjs`).
+
+La cellule est retirée (ses champs vivants et ses 8 arêtes reviennent à leur valeur par défaut), laisse du mucus
+(mucus = 1) et `org.etat.mortes` augmente. Une coupe (§ 4) tue par `mourirAuSol` : toute la matière de la cellule
+(tissu, stock mobile, réserve, chantier) va au sol comme détritus, et la plaie ne laisse pas de mucus. Les détritus
+n'ont pas de numéro de gisement : ils nourrissent le tissu posé dessus (absorption), mais ne comptent pas comme
+gisement pour les pointes ni pour `mNourrie`.
+
+### 3.8 Le sol (`sol.js`)
+
+`poserGisement(monde, { k, x, y, rayon, quantite, richesse = 1,5, odorat = 6 })` : chaque cellule du disque de rayon
+`rayon` autour de (x, y), dans la maille et sauf les murs, reçoit `quantite` de réserve du nutriment k, une richesse au
+moins égale à `richesse`, et le numéro du gisement (une cellule déjà prise par un gisement passe au nouveau). Seule la
+matière posée est comptée : avant le premier tic, elle fait partie du total initial ; après, elle est comptée dans
+`monde.apporte[k]`. Fiche : `monde.etat.gisements[numero]` = { numero, k, x, y, rayon, richesse, odorat, initial
+(matière posée), reste, atteint, atteintPar (le premier organisme posé dessus), epuise }. Un gisement qui ne pose rien
+(tout son disque dans les murs) est épuisé dès sa pose, sans odeur ni `gisementEpuise`. Arguments invalides (k qui
+n'est pas un nutriment, x, y ou `rayon` non entiers, `rayon` négatif, `quantite`, `richesse` ou `odorat` négatifs ou
+non finis) : RangeError, et rien n'est posé.
+
+Odeur : pour chaque gisement non épuisé dont l'odorat est positif, o = min(1, 1 − (distance au centre − rayon) /
+odorat) sur le carré de demi-côté rayon + ⌊odorat⌋ ; `odeur` est le maximum de o sur les gisements, 0 ailleurs.
+
+Une fois par seconde :
+
+- `mucus` : mucus ·= `effacementMucus`, partout ;
+- `gisements` : le reste de chaque gisement est recompté (la réserve de son nutriment sur les cellules de son disque qui
+  portent encore son numéro) ; la première fois qu'une cellule d'un organisme est posée dessus, `gisementAtteint` est
+  publié, avec le plus petit identifiant des organismes présents ; la première fois que le reste est nul (ou négatif),
+  `gisementEpuise` ; puis l'odeur est refaite avec les seuls gisements non épuisés.
+
+### 3.9 Le cœur et le trésor (`coeur.js`)
+
+Le cœur est la cellule `org.etat.coeur`, dont `tissu` vaut 1 (`placerCoeur` remet à 0 celle de l'ancien cœur, et lève
+une erreur si la cellule n'est pas à l'organisme : le cœur n'est jamais posé sur un mur ni sur un autre organisme).
+
+- **Prélèvement** : le puits h·(φ' − `phiCoeur`) du transport (§ 3.3), réduit à plusieurs nutriments par la loi du
+  minimum (facteur F, `tests/minimum.test.mjs` : sans second nutriment, le trésor reste vide et le sucre au corps et
+  au sol ; avant cette règle, il tenait 607 à 688 de sucre à 600 s, le gisement sous le corps était épuisé et le corps
+  mourait de faim à côté). La quantité prise q entre au trésor
+  (`crediterTresor`) : trésor += q, `cumul.coeur` += q ; ce qui dépasse `tresorMax` brûle (`cumul.gaspille`).
+  `prelevement` = q / dt ; `revenu` += (q / dt − `revenu`)·dt / `tauRevenu`, à chaque tic.
+- **Dépense** : `depenser(monde, org, k, quantite)` débite le trésor de `quantite`, qui brûle (`cumul.depense`), et rend
+  true ; si le trésor ne suffit pas, si k n'est pas un nutriment ou si `quantite` n'est pas un nombre fini positif ou
+  nul, elle rend false sans rien débiter.
+- **Cœur mort** : quand la cellule du cœur meurt (mort naturelle ou coupe), le cœur est marqué mort sur-le-champ
+  (`org.etat.coeur` = −1, la cellule gardée dans `org.etat.coeurMort`) : une cellule de l'organisme qui naîtrait
+  ensuite sur sa case n'a pas sa vocation et n'est pas un cœur. Au battement suivant (tic multiple de `periodePouls`),
+  il renaît sur la cellule vivante au plus grand volume de veines (la première de `org.liste` en cas d'égalité), ce
+  qu'annonce `coeurDeplace` (cause « mort », `de` : la cellule où il est mort). Jusque-là, le corps n'a ni battement
+  ni prélèvement. Un cœur vivant (`org.etat.coeur` ≥ 0) est donc toujours sur une cellule de son organisme, de
+  `tissu` 1.
+- **Une fois par seconde**, pour chaque organisme dont le cœur est vivant :
+  1. (`morceaux`) si `coeurMorceau` = 1 : les morceaux du corps (cellules reliées par des pas ouverts) sont étiquetés,
+     celui du cœur d'abord ; si le morceau du cœur a moins de la moitié des cellules (2 × t₀ < n) et que le plus grand
+     morceau (le premier trouvé en cas d'égalité) en a au moins 1,5 fois plus (2 × t_grand ≥ 3 × t₀, en entiers), le
+     cœur passe dans le plus grand, sur sa cellule au plus grand volume de veines, ce qu'annonce `coeurDeplace` (cause
+     « morceau »), et ne bouge plus pendant cette seconde. Le rapport fait une hystérésis : deux morceaux de tailles
+     voisines dont les tailles se croisent ne se renvoient pas le cœur (pour revenir, l'ancien morceau devrait être à
+     son tour 1,5 fois plus grand que le nouveau) ;
+  2. (`coeurs`, au tic de reste 9) sinon, si `coeurMobile` ≠ 0 et si le cœur est affamé (φ_sucre − `phiCoeur` du sucre
+     < `faimCoeur`), il passe sur une voisine de son organisme, par un pas ouvert : règle 3, la voisine la plus proche du
+     barycentre lissé de l'absorption, si elle est strictement plus proche que lui (rien si baryPoids ≤ 0) ; règle 2,
+     la voisine la plus riche en sucre, si elle l'est strictement plus que lui ; règle 1, la voisine d'où vient le plus
+     fort flux net de sucre entrant (`Qm` du sucre sur l'arête, > 0). En cas d'égalité, la première dans l'ordre des
+     directions.
+
+  Le pas du cœur affamé, d'une case, ne publie pas d'événement (l'interface le voit dans `org.etat.coeur`) ; les deux
+  sauts, mort et morceau, sont annoncés.
+
+### 3.10 Les intentions (`intention.js`)
+
+Les cibles d'un organisme sont ses intentions (`org.etat.intentions`, de la plus ancienne à la plus récente, chacune
+{ numero, x, y }) et sa cible de scène (`org.etat.visee`, commande `viser`, −1 : aucune). L'attrait de la cellule i est
+`attrait`[i] = (`porteeIntention` − d(i) / 5)⁺, où d(i) est la distance de chanfrein 5-7 de i à la cible la plus proche
+(un pas droit vaut 5, un pas en diagonale 7, chacun multiplié par le facteur de longueur de son arête si
+`bruitLongueur` > 0), en contournant les murs par des pas ouverts ; les cellules des organismes ne l'arrêtent pas ;
+au-delà de la portée, l'attrait est nul. Sans cible, il est nul partout. (Choix : l'attrait n'est recalculé que quand
+les cibles changent, et un autre organisme bouge ; s'il arrêtait l'attrait, son ombre y resterait après son départ.
+L'obstacle est tenu là où il agit : une pointe ne pousse ni dans une cellule d'un autre organisme ni par une diagonale
+qu'il ferme, § 3.2 et § 3.6 ; `tests/organismes.test.mjs`.)
+
+L'attrait est recalculé quand les cibles changent (`appeler`, `rappeler`, `regler` de `porteeIntention` ou
+`intentionsMax`, `viser`, intention atteinte), jamais à chaque tic. Une fois par seconde (`intentions`), les intentions
+dont la cible est occupée par une cellule de l'organisme sont retirées et publient `intentionAtteinte`.
+
+`appeler` refuse une cible qui n'attirerait aucune cellule de l'organisme (« hors de portée ») : même calcul que
+l'attrait, pour cette seule cible (`aPortee`), et la plus proche des cellules de l'organisme est à `porteeIntention` ou
+plus. Le joueur l'apprend tout de suite, au lieu d'une intention qui garde une place sans rien tirer
+(`tests/commandes.test.mjs`). Une intention déjà posée reste si le corps s'en éloigne ensuite ou si un réglage raccourcit
+la portée : elle n'attire alors plus rien, jusqu'à ce que le corps revienne à portée. (Le joueur scripté à intentions
+des scènes n'appelle jamais hors de portée : graines 1 à 5, 600 s, scènes à deux organismes et à deux nutriments, sa
+cible la plus lointaine est à 31,6 du corps en distance géodésique ; la commande de scène `viser` n'a pas ce refus,
+comme la cible du joueur scripté du prototype.)
+
+### 3.11 Les bilans (`bilan.js`)
+
+`org.etat.cumul` cumule, par nutriment et depuis le début de la partie : `extrait` (du sol), `entretien`, `pompe`,
+`faim`, `pertes` (part brûlée du tissu résorbé ou mort), `perissable`, `recycle` (rendu à la réserve), `construit`
+(épaississement et cellules neuves), `coeur` (prélevé), `gaspille` (trop-plein du trésor), `detritus` (laissé au sol),
+`depense`.
+
+Une fois par seconde (`bilans`, organismes par identifiant), `org.etat.bilan` reçoit, pour chaque nutriment, la
+différence de chaque cumul depuis le bilan précédent, et `brule` = entretien + pompe + faim + pertes + perissable +
+gaspille ; les stocks à cet instant : `mobile`, `provision`, `chantier`, `tissu` (`composition` × biomasse), `tresor` et
+leur somme `total` ; et `cellules`, `biomasse`, `nees`, `mortes` (pendant la seconde), `tic`. La matière de l'organisme
+se conserve d'un bilan au suivant :
+
+total(t) − total(t − 1 s) = extrait − brule − depense − detritus
+
+Puis chaque organisme qui n'a plus aucune cellule publie `organismeMort`, une seule fois.
+
+## 4. Les commandes (`commandes.js`)
+
+`soumettre(monde, commande)` : la commande ({ type, org, … }) s'applique au début du prochain tic (étape `commandes`,
+§ 2), dans l'ordre de soumission, et elle est gardée dans `monde.journal` avec son tic : la graine et le journal
+suffisent à rejouer la partie. La file en garde une copie en données simples : chaque champ propre qui est une chaîne, un booléen ou un nombre
+fini est copié, tout autre valeur (objet, tableau, fonction, BigInt, nombre non fini, accesseur qui lève) devient null,
+une clé `__proto__` est ignorée ; l'objet soumis peut changer ensuite sans effet. Chaque exécuteur valide ses
+arguments ; une commande invalide ne change rien et publie `refus` { commande, org, raison } (org = 0 quand l'organisme
+n'est pas valide) : elle ne lève jamais d'exception. Deux erreurs de programmation lèvent une exception :
+
+- une commande sans type (ce n'est pas un objet, ou son type n'est pas une chaîne) : `soumettre` lève une TypeError et
+  rien n'entre dans la file ;
+- une commande d'un type qu'aucune règle ne sait appliquer (une règle non installée) : `avancer` lève avant
+  d'appliquer quoi que ce soit ; la commande quitte la file, rien n'est appliqué ni gardé au journal et la partie reste
+  au même tic ; les autres commandes de la file s'appliquent, une seule fois, à l'appel suivant.
+
+Si un exécuteur lève (une erreur dans une règle), les commandes déjà appliquées et la sienne, gardée au journal,
+quittent la file : aucune ne s'applique deux fois.
+
+Deux refus valent pour toutes les commandes : « organisme inconnu » (`org` n'est pas un entier de 1 au nombre
+d'organismes) et « organisme mort » (il n'a plus aucune cellule).
+
+| Commande | Effet | Autres refus | Événement |
+|---|---|---|---|
+| `{ type: 'appeler', org, x, y }` | pose une intention à la cellule (x, y), avec le numéro suivant de l'organisme ; au-delà de `intentionsMax`, la plus ancienne est retirée ; si une cellule de l'organisme occupe déjà la cible, l'intention est atteinte tout de suite et rien n'est ajouté | « coordonnées invalides » (x et y ne sont pas deux entiers de la maille), « mur », « hors de portée » (aucune cellule de l'organisme n'est à moins de `porteeIntention` de la cible, murs contournés : § 3.10) | `intentionAtteinte` si la cible est déjà occupée |
+| `{ type: 'rappeler', org, numero }`, `{ type: 'rappeler', org, tout: true }` | retire l'intention de ce numéro ; avec `tout: true`, les retire toutes | « intention inconnue » | — |
+| `{ type: 'couper', org, x0, y0, x1, y1 }` | tue les cellules de l'organisme à une distance au plus `rayonCoupe` du segment ; leur matière va au sol (détritus), sans mucus | « coordonnées invalides » (les extrémités ne sont pas deux points de la maille : x de 0 à L − 1, y de 0 à H − 1, pas forcément entiers) | `coupe` |
+| `{ type: 'regler', org, nom, valeur }` (et `k`, le nutriment, pour un paramètre par nutriment) | `org.P[nom]` (ou `org.P[nom][k]`) = valeur ; `intentionsMax` : les intentions en trop, les plus anciennes, partent ; `porteeIntention` : l'attrait est refait | « paramètre non réglable » (hors de la colonne « Réglable » du § 7), « nutriment invalide » (k absent pour un paramètre par nutriment, ou donné pour un autre), « valeur invalide » (pas un nombre fini entre les bornes, ou pas un multiple du pas) | — |
+| `{ type: 'viser', org, x, y }` (commande de scène, `scenes.js`) | la cible unique du joueur scripté du prototype, qui remplace la précédente ; x < 0 : plus de cible ; elle n'est pas retirée quand le corps l'atteint | « coordonnées invalides » (ni le mur ni la portée ne sont refusés) | — |
+
+## 5. Les événements
+
+Ils s'ajoutent à `monde.evenements`, que la logique ne vide jamais (l'interface les consomme ; `restaurer` repart d'une
+liste vide). Chacun porte `tic` et `type`.
+
+| Type | Champs | Quand |
+|---|---|---|
+| `gisementAtteint` | numero, k, x, y, org | une fois par gisement : la première seconde où une cellule d'un organisme est posée dessus (org : le plus petit identifiant présent) |
+| `gisementEpuise` | numero, k, x, y | une fois par gisement : la première seconde où son reste est nul |
+| `intentionAtteinte` | org, numero, x, y | une cellule de l'organisme occupe la cible de l'intention (vérifié à l'appel, puis une fois par seconde) |
+| `coupe` | org, cellules, x0, y0, x1, y1 | après chaque commande `couper` valide (cellules : le nombre de cellules tuées, 0 compris) |
+| `coeurDeplace` | org, de, vers, cause = 'mort' ou 'morceau' | 'mort' : le cœur mort renaît (de : la cellule où il est mort) ; 'morceau' : le cœur passe dans le plus grand morceau du corps (§ 3.9) |
+| `refus` | commande, org, raison | une commande invalide (§ 4) |
+| `organismeMort` | org | une fois : la première seconde où l'organisme n'a plus aucune cellule |
+
+## 6. Les comptes de matière
+
+Pour chaque nutriment k, `matiere(monde, k)` = Σ des comptes + `monde.brule[k]` − `monde.apporte[k]` ne change jamais
+(`tests/matiere.test.mjs` l'exige à 10⁻⁹ près en relatif, à chaque tic). Les comptes :
+
+| Compte | Ce qu'il contient |
+|---|---|
+| `sol` | la réserve du sol sur toute la maille : gisements et détritus |
+| `mobile` | Σ (`capacite`·m + `capaciteVeine`·vol)·φ sur les cellules des organismes |
+| `provisions` | Σ des réserves locales |
+| `chantiers` | Σ des chantiers |
+| `tissus` | `composition` × Σ des biomasses |
+| `tresors` | Σ des trésors des organismes |
+
+Toute règle déplace la matière en forme de flux : chaque transfert est retiré d'un compte et ajouté à un autre, et un
+transfert qui sort d'une réserve, d'un chantier ou du sol est borné par son contenu. Le stock mobile, que le solveur
+recalcule, est rendu exact par la correction par organisme, et ses sorties ensemble ne dépassent jamais ce qu'il
+contient (§ 3.3) : aucun compte ne reçoit une quantité négative de ce qui brûle, et le brûlé ne décroît jamais. Un stock n'est jamais « rogné » à zéro : une
+concentration à peine négative est lue comme zéro par les règles, et la diffusion la comble.
+
+| Transfert | De → vers | § |
+|---|---|---|
+| absorption | sol → réserve | 3.3 |
+| échange avec la réserve, pompe | stock mobile ↔ réserve | 3.3 |
+| épaississement, appétit de pointe, chantier inutile | stock mobile ↔ chantier | 3.3 |
+| construction (épaississement, cellule neuve) | chantier → tissu | 3.3, 3.6 |
+| résorption (part recyclée), autodigestion (nutriments qui ne manquent pas) | tissu → réserve | 3.5 |
+| prélèvement du cœur | stock mobile → trésor | 3.3, 3.9 |
+| mort entourée | toute la matière de la morte (moins la part brûlée du tissu) → réserves des voisines | 3.7 |
+| mort seule, coupe | toute la matière de la cellule → sol (détritus) | 3.7 |
+| partage au bourgeon | stock mobile de la mère → stock mobile de la neuve | 3.6 |
+
+Seuls brûlent (`monde.brule[k]`) : l'entretien du tissu et des veines, la part de la pompe (`coutPompe`), la part non
+recyclée du tissu qui se résorbe ou d'une cellule qui meurt entourée, l'autodigestion du nutriment qui manque, le
+périssable, le trop-plein du trésor et ce que `depenser` débite. Le corps de départ et les gisements posés avant le
+premier tic font partie du total initial ; ce que le lieu ajoute ensuite passe par `monde.apporte[k]`.
+
+## 7. Les paramètres
+
+Valeurs par défaut de `org.P` (`parametres.js`) : à un nutriment, celles de la version finale du prototype
+« morphologie ». `parametres(surcharges, K)` les remplace par des surcharges (pour un paramètre par nutriment : un nombre
+pour tous les nutriments, ou un tableau de K nombres) ; un nom inconnu ou une valeur invalide lève une exception (c'est
+une erreur de programmation, pas une commande). Contraintes : de 1 à 4 nutriments, `mu` multiple de 1/8 entre 0 et 3,
+`coeurMobile` = 0, 1, 2 ou 3, `departExtrapole`, `coeurMorceau` et `preconditionneur` = 0 ou 1, au moins un nutriment
+dans la composition du tissu. Paramètres du monde (`creerMonde`) : `dt` (0,1 s), `nutriments` (K, 1 ; un entier de 1 à
+4, sinon `RangeError`, comme `parametres`), `graine` (1), `bruitLongueur` (0). La colonne « Réglable » donne les bornes (comprises) et le pas que la commande `regler` accepte.
+
+Ce tableau est écrit par `node tools/modele.mjs --ecrire` à partir de `parametres.js` et de `regles.js` ;
+`tests/modele.test.mjs` vérifie qu'il est à jour.
+
+<!-- parametres:debut -->
+| Paramètre | Valeur | Unité | Effet | Réglable (`regler`) |
+|---|---|---|---|---|
+| `absorption` | 0,3 | matière/s | absorption par une cellule posée sur un sol riche, réserve vide (diminue quand la réserve approche la richesse du sol) | non |
+| `tauRemplissage` | 20 | s | temps de remplissage passif de la réserve quand les veines sont plus riches qu'elle | non |
+| `tauRestitution` | 4 | s | temps de restitution de la réserve quand les veines sont plus pauvres qu'elle | non |
+| `D0` | 1 | conductance | conductance d'une arête neuve (capillaire) | non |
+| `Dmin` | 0,05 | conductance | conductance plancher d'une arête sans flux | non |
+| `Dmax` | 3600 | conductance | conductance plafond (au-dessus de Dmin) | non |
+| `Qh` | 9 | matière/s | flux de demi-saturation de la veine | 1 à 40 |
+| `mu` | 1,25 | - | exposant de renforcement (multiple de 1/8 entre 0 et 3) : au-dessus de 1, les troncs gagnent sur les capillaires | 0,5 à 2, pas 1/8 |
+| `tauMonte` | 2 | s | temps de croissance d'une veine | 0,5 à 20 |
+| `tauDescend` | 4 | s | temps de décroissance d'une veine sans empreinte (court : les veines parallèles se résorbent en un tronc) | 1 à 40 |
+| `tauMarquage` | 60 | s | temps de marquage : une veine doit servir longtemps pour être marquée | 10 à 300 |
+| `tauOubli` | 150 | s | temps d'oubli de l'empreinte | 20 à 1000 |
+| `kEmpreinte` | 8 | - | une empreinte pleine ralentit la décroissance de la veine d'un facteur 1 + kEmpreinte | 0 à 20 |
+| `Dempreinte` | 150 | conductance | conductance de demi-marquage | non |
+| `pEmpreinte` | 0,6 | biomasse | l'empreinte protège le tissu : biomasse visée au moins pEmpreinte × empreinte (le tracé d'un ancien tronc survit un temps ; 0 : règle éteinte) | 0 à 1 |
+| `mNeuve` | 0,5 | biomasse | biomasse d'une cellule neuve (son prix : composition × mNeuve) | non |
+| `tauTissu` | 10 | s | temps d'ajustement du tissu vers sa biomasse visée | non |
+| `tauFluxNet` | 6 | s | lissage du flux net : l'usage du tissu est le flux net, pas le va-et-vient du pouls | non |
+| `usage0` | 0,05 | matière/s | usage (flux net) en dessous duquel le tissu n'est pas entretenu | non |
+| `usageDemi` | 0,1 | matière/s | usage de demi-saturation de la biomasse visée | non |
+| `kGaine` | 0,3 | - | gaine : la voisine d'un tronc est entretenue comme si elle portait kGaine × (usage du tronc − qGaine) | non |
+| `qGaine` | 0,1 | matière/s | usage d'une voisine au-dessus duquel la gaine joue | non |
+| `pVeine` | 0,6 | biomasse | biomasse visée maximale que donne la protection par une grosse veine | non |
+| `Dprotege` | 25 | conductance | une veine plus épaisse que Dprotege protège sa cellule même sans flux net | non |
+| `DprotegeDemi` | 90 | conductance | excès de conductance de demi-protection | non |
+| `mNourrie` | 0,8 | biomasse | le tissu posé sur un gisement est entretenu au moins à ce niveau | non |
+| `mMort` | 0,08 | biomasse | seuil de mort d'une cellule | non |
+| `recyclage` | 0,6 | - | part de la matière du tissu rendue (à la réserve) quand il se résorbe ou qu'une cellule meurt entourée ; le reste brûle | non |
+| `sFaim` | 0,3 | - | satisfaction en dessous de laquelle la cellule se digère | non |
+| `kFaim` | 0,02 | 1/s | vitesse d'autodigestion à jeun complet | non |
+| `gPointe` | 2 | conductance | appétit d'une pointe dirigée servie | 0 à 10 |
+| `phiPointe` | 0,25 | concentration | une pointe dirigée ne puise qu'au-dessus de cette concentration | 0 à 1,5 |
+| `largeur0` | 0,5 | note | largeur de sélection du front des pointes dirigées (à richesse nulle) | 0 à 5 |
+| `largeur1` | 2 | note | élargissement du front par unité de concentration moyenne (riche : front large) | 0 à 10 |
+| `gExploratrice` | 0,3 | conductance | appétit d'une pointe exploratrice | 0 à 2 |
+| `phiExploratrice` | 0,4 | concentration | une exploratrice ne puise qu'au-dessus de ce niveau (surplus) | 0 à 1,5 |
+| `bloc` | 16 | cellules | une seule exploratrice par bloc de bloc × bloc cellules (inhibition latérale) | non |
+| `mucusBloquant` | 0,5 | - | une pointe n'entre pas dans le mucus plus frais que ce niveau (sauf attrait, gisement ou odeur) | 0 à 1 |
+| `wNourriture` | 3 | note | prime d'une cellule libre posée sur un gisement | 0 à 10 |
+| `wOdeur` | 2 | note | poids de l'odeur des gisements | 0 à 10 |
+| `wMucus` | 2 | note | pénalité du mucus (mémoire externe des lieux déjà parcourus) | 0 à 10 |
+| `wBruit` | 1 | note | poids du bruit fixe (retiré à chaque époque) | 0 à 5 |
+| `wInertie` | 2 | note | prime à la direction de naissance de la cellule : + wInertie dans cette direction, + wInertie / 2 à 45°, − wInertie à 135° et au-delà | 0 à 10 |
+| `wJeune` | 3 | note | prime à la jeunesse dans l'élection de l'exploratrice d'un bloc : le pseudopode qui avance garde le rôle (0 : règle éteinte) | 0 à 10 |
+| `ageJeune` | 200 | tics | âge auquel la prime à la jeunesse s'annule | non |
+| `epoqueBruit` | 1200 | tics | le bruit d'exploration est retiré toutes les epoqueBruit tics | non |
+| `periodePouls` | 60 | tics | tics entre deux battements du cœur | non |
+| `refractaire` | 30 | tics | période réfractaire d'une cellule | non |
+| `vitesseOnde` | 1 | cellules/tic | couches de cellules franchies par l'onde à chaque tic | non |
+| `pompe` | 0,15 | 1/s | systole : part de sa réserve qu'une masse injecte dans les veines par seconde au pic de l'onde (force du pouls : stable = arbres, fort = boucles) | 0 à 1 |
+| `aspiration` | 1 | 1/s | diastole : la masse aspire les veines vers sa réserve (conductance par unité de capacité, au creux de l'onde) | 0 à 5 |
+| `mPompe0` | 0,4 | biomasse | seules les masses pompent : facteur 0 sous mPompe0 | non |
+| `mPompe1` | 0,8 | biomasse | … et 1 au-dessus de mPompe1 | non |
+| `coutPompe` | 0,03 | - | part de la matière pompée qui brûle (prix du pouls) | 0 à 0,5 |
+| `modulationCoeur` | 0,5 | - | modulation du prélèvement du cœur par le battement (collecte / relâche) | 0 à 1 |
+| `coeurMobile` | 3 | - | déplacement d'un cœur affamé, une cellule par seconde à travers le corps : 3 vers le barycentre lissé de l'absorption, 1 vers la voisine d'où vient le plus fort flux net entrant de sucre, 2 vers la voisine la plus riche en sucre, 0 fixe | 0 à 3, entier |
+| `tauBarycentre` | 20 | s | lissage du barycentre de l'absorption de nourriture (cible du cœur affamé) | non |
+| `coeurMorceau` | 1 | - | 1 : un cœur dont le morceau (les cellules qui lui sont reliées par des pas ouverts) a moins de la moitié des cellules du corps passe, au plus une fois par seconde, dans le plus grand morceau si celui-ci a au moins 1,5 fois plus de cellules que le sien, sur sa cellule aux plus grosses veines (annoncé : coeurDeplace, cause « morceau ») ; 0 : il y reste | 0 à 1, entier |
+| `faimCoeur` | 0,05 | concentration | le cœur est affamé quand le surplus de sucre (phi − phiCoeur) passe sous ce seuil | 0 à 0,5 |
+| `tauRevenu` | 10 | s | lissage du revenu (prélèvement du cœur par seconde) | non |
+| `intentionsMax` | 3 | - | intentions posées en même temps au plus | 1 à 8, entier |
+| `porteeIntention` | 60 | cellules | portée de l'attrait d'une intention (décroît avec la distance géodésique) | 10 à 200 |
+| `rayonCoupe` | 1,5 | cellules | une coupe détruit les cellules à moins de cette distance du segment | 0,5 à 5 |
+| `tolerance` | 0,001 | - | tolérance du gradient conjugué, rapportée au résidu des concentrations d'avant le pas (ce qui change en un tic) : divisée par 10, les indicateurs bougent de moins de 5 % (tools/convergence.mjs ; à 1e-2, la résorption du cordon avance de 81 à 76 s avec le DIC) | non |
+| `iterationsMax` | 200 | - | itérations du gradient conjugué au plus (un garde-fou : le modèle exige un solveur convergé) | non |
+| `departExtrapole` | 1 | - | 1 : le gradient conjugué part de phi + la variation de sa solution au tic précédent (moins d'itérations) ; 0 : de phi | non |
+| `preconditionneur` | 1 | - | 1 : Cholesky incomplet sans remplissage, sur la diagonale (DIC), cellules dans l'ordre de la maille : 3 à 4 fois moins d'itérations que Jacobi, à critère d'arrêt égal ; 0 : Jacobi (la diagonale) | non |
+
+Par nutriment (un tableau de longueur K ; valeur du sucre, nutriment 0 ; valeur des autres nutriments) :
+
+| Paramètre | Sucre ; autres | Unité | Effet | Réglable (`regler`) |
+|---|---|---|---|---|
+| `capacite` | 0,2 ; 0,2 | matière/(biomasse·concentration) | stock mobile par unité de biomasse et par unité de concentration | non |
+| `capaciteVeine` | 0,05 ; 0,05 | matière/(volume·concentration) | stock mobile par unité de volume de veine (Σ L·√D / 2) : les troncs contiennent du nutriment | non |
+| `capaciteReserve` | 1 ; 1 | matière/(biomasse·concentration) | capacité de la réserve locale par unité de biomasse | non |
+| `demiSaturation` | 0,2 ; 0,2 | concentration | demi-saturation de la consommation (Michaelis-Menten linéarisé) | non |
+| `entretien` | 0,01 ; 0 | matière/(biomasse·s) | entretien du tissu : brûle ce nutriment (0 : le nutriment n'entretient pas) | non |
+| `entretienVeine` | 0,001 ; 0 | matière/(volume·s) | entretien des veines (× volume de veine) | non |
+| `composition` | 1,5 ; 0,5 | matière/biomasse | matière de ce nutriment dans une unité de biomasse (construire en exige toutes les parts) | non |
+| `prelevement` | 8 ; 8 | conductance | appétit du cœur : il prend prelevement × (1 + modulationCoeur × onde du battement) × (phi − phiCoeur) par seconde ; à plusieurs nutriments, dans la proportion de la composition (loi du minimum) | 0 à 40, par nutriment |
+| `phiCoeur` | 0,6 ; 0,6 | concentration | le cœur ne prend que le surplus au-dessus de cette concentration | 0 à 2, par nutriment |
+| `tresorMax` | 1000 ; 1000 | matière | plafond du trésor ; ce qui dépasse brûle (gaspillage) | non |
+| `perte` | 0 ; 0 | 1/s | périssable : part du stock mobile et des réserves qui périt par seconde | non |
+| `poidsFlux` | 1 ; 1 | - | poids du flux de ce nutriment dans le flux qui fait grossir les veines et dans l'usage du tissu | non |
+
+Options des règles (communes à tous les organismes, `installerRegles(monde, options)`, gardées dans `monde.etat.regles`) :
+
+| Option | Valeur |
+|---|---|
+| `richesseDetritus` | 1 |
+| `effacementMucus` | 0,995 |
+<!-- parametres:fin -->
+
+## 8. Les scènes de référence (`scenes.js`)
+
+- `sceneReference({ graine = 7 })` : la partie de référence du prototype. Boîte ronde de rayon 42 dans une maille de
+  120 × 90, 9 grains de sucre (`GRAINS9` : richesse 1,5, odorat 6), corps de départ de 13 cellules (disque de rayon 2,
+  m = 1, φ = 1,2, réserve au niveau ψ = 1) avec le cœur au centre, commande de scène `viser`. `creerJoueurPrototype` : toutes
+  les 2 s (tic de reste 1 modulo 20), si sa cible est atteinte (une cellule sur le centre du grain), épuisée ou absente,
+  le joueur vise le grain non touché le plus proche d'une cellule du corps.
+- `sceneDeuxOrganismes` : la même boîte et les mêmes grains, un organisme à l'ouest, l'autre à l'est, chacun avec un
+  joueur scripté à intentions (`creerJoueurIntentions` : il appelle le gisement libre le plus proche quand il n'a plus
+  d'intention, et la rappelle si le gisement s'épuise ou si un autre organisme en occupe le centre).
+- `sceneDeuxNutriments` : maille de 140 × 70, 4 gisements de sucre à l'ouest, 4 du second nutriment à l'est
+  (`GISEMENTS2`), corps de départ de 29 cellules sur un gisement de sucre ; le tissu contient les deux nutriments
+  (`composition` 1,5 et 0,5), seul le sucre l'entretient ; le joueur scripté va d'abord chercher le nutriment qu'il n'a
+  jamais extrait, puis celui qui lui manque le plus.
+- `semer(monde, org, cx, cy, r, { phi, m, psi })`, le corps de départ de ces scènes : un disque de rayon r, rogné à la
+  maille (ni mur ni cellule déjà prise), cœur au centre ; le centre doit être une cellule libre de la maille et r un
+  entier positif ou nul, sinon une erreur est levée et rien n'est semé.
+- `sceneCordon({ deuxGisements })` : l'expérience 1a du prototype, une bande de tissu de 11 × 52 cellules entre un
+  gisement inépuisable et le cœur fixe, sans exploratrice ; avec `deuxGisements`, un second gisement sous le cœur.
+
+## 9. Écarts au prototype « morphologie »
+
+Le portage garde les règles et les valeurs par défaut de la version finale du prototype. Il s'en écarte ici :
+
+1. **Un schéma qui ne diverge pas.** Le contenu mobile devient C·φ*⁺, puis une seule correction par organisme rend le
+   total exact (§ 3.3). Le prototype rend le résidu à chaque cellule (φ + r·dt / C), ce qui amplifie l'erreur d'une
+   résolution inachevée d'un facteur de l'ordre de dt·g / C, et compte la matière créée à part (`aRogne`).
+2. **Les termes bornés.** Le puits du cœur est retiré du système quand la solution passe sous `phiCoeur`, et un
+   chantier ou une réserve qui rendraient plus qu'ils ne contiennent sont remplacés par ce qu'ils peuvent donner, puis le
+   système est résolu de nouveau (§ 3.3). Le prototype garde le puits, qui devient une source payée par son compteur du
+   cœur (`liv` < 0), et rogne le chantier et la réserve à zéro en comptant la matière créée à part (`aRogne`).
+3. **Un solveur convergé.** Arrêt rapporté au résidu des concentrations d'avant le pas, et non à b (dominé par
+   C / dt·φ, il laissait une bonne part du changement d'un tic) ; préconditionneur DIC dans l'ordre de la maille au lieu
+   de Jacobi. À sa tolérance par défaut, le prototype n'est pas convergé : les comparaisons se font contre lui lancé à
+   10⁻⁵.
+4. **Les détritus.** Une cellule qui meurt seule ou qui est coupée laisse toute sa matière au sol ; le prototype la perd.
+5. **La construction par chantiers**, un par nutriment (loi du minimum) ; un chantier devenu inutile retourne au stock
+   mobile (le prototype le garde). À un nutriment, l'épaississement va à la même vitesse.
+6. **Le trésor.** Le prélèvement du cœur entre au trésor, plafonné, et le trop-plein brûle ; le prototype le compte à
+   part (`aCoeur`). Le prélèvement n'est jamais négatif.
+7. **Le départ extrapolé** ne prend la variation que d'une cellule qui avait une solution au tic précédent ; le
+   prototype la calcule sur la solution laissée par l'occupante précédente de la case. Seul le point de départ du
+   solveur change.
+8. **Plusieurs nutriments** : le barycentre de l'absorption les somme tous ; les règles 1 et 2 du cœur lisent le sucre ;
+   le prélèvement du cœur suit la loi du minimum (§ 3.3 ; facteur 1 à un nutriment).
+9. **Plusieurs organismes** : étapes en ordre tournant ; une cellule d'un autre organisme est un obstacle, et ferme
+   comme un mur les diagonales dont elle est un coin (deux corps ne se croisent pas par les coins) ; une cellule
+   disputée va au premier servi. Deux corps au contact ne s'échangent jamais de cellule (`tests/organismes.test.mjs`).
+10. **Le front du pouls** est relu dans `tFeu` à chaque tic (le prototype garde une liste) : même onde, rien de caché.
+11. **L'ordre des sommes** suit l'ordre de la maille et des organismes : au bit près, les deux modèles divergent vite
+    (dynamique chaotique) ; la parité se mesure en moyenne, minimum et maximum sur plusieurs graines.
+12. **Les murs en diagonale** ferment les pas par les coins ; le prototype laisse passer le transport et la croissance.
+13. **Le cœur séparé du gros du corps** passe dans le plus grand morceau (`coeurMorceau` = 1) ; règle absente du
+    prototype, où le cœur reste sur un petit morceau, nourri, tant que les morceaux ne se rejoignent pas.
+
+Non portées : les options d'optimisation de la version finale (`demiVeines`, veines adaptées un tic sur deux ; `f32`,
+solveur en simple précision), éteintes dans le prototype : elles changent une règle ou la précision. La pompe, un essai
+dans les premières versions du prototype, est portée telle quelle (`pompe` 0,15) ; sa part brûlée est comptée
+(`cumul.pompe`).
+
+## 10. Les noms du prototype et ceux du portage
+
+Champs : `alive` → `proprio` (≠ 0) ; `list`, `n` → `org.liste`, `org.n` ; `wall` → `mur` ; `food`, `foodP` →
+`reserve[k]`, `richesse[k]` ; `slime` → `mucus` ; `res` → `provision[k]` ; `G` → `chantier[k]` ; `mC` → `cible` ;
+`use` → `usage` ; `imp` → `empreinte` ; `Qm` → `Qm[k]` ; `ne0` → `ne` ; `pref` → `org.attrait` ; `phiS`, `dphi` →
+`solution[k]`, `variation[k]` ; `coeur` → `org.etat.coeur` (et `tissu` = 1) ; `bx`, `by`, `bw` → `org.etat.baryX`,
+`baryY`, `baryPoids` ; `uP`, `sup`, `dmx`, `imx` → `monde.travail.usageAvant`, `sup`, `dmx`, `imx` ; `phi`, `m`, `vol`,
+`sat`, `front`, `score`, `bdir`, `dirige`, `dir`, `tFeu`, `D`, `Q` gardent leur nom. Le bruit et les blocs se calculent
+à la demande (`bruitPointe`, `blocDe`).
+
+Compteurs : `aExt` → `cumul.extrait` ; `aBrule` → `cumul.entretien` (et `cumul.pompe`) ; `aPerte` → `cumul.pertes` et
+`cumul.faim` ; `aRecycle` → `cumul.recycle` ; `aCoeur` → `cumul.coeur` (et le trésor) ; `livre` →
+`etat.prelevement[k]` ; `tips`, `tipsX` → `etat.pointes`, `etat.exploratrices` ; `its` → `etat.iterations` ; `born`,
+`dead` → `etat.nees`, `etat.mortes`.
+
+Paramètres : `cap` → `capacite`, `capV` → `capaciteVeine`, `K` → `demiSaturation`, `u0` → `entretien`, `u1` →
+`entretienVeine`, `ext` → `absorption`, `tauUp` → `tauMonte`, `tauDown` → `tauDescend`, `tauImp` → `tauMarquage`,
+`kImp` → `kEmpreinte`, `Dimp` → `Dempreinte`, `pI` → `pEmpreinte`, `eM` → `composition`, `m0` → `mNeuve`, `tauM` →
+`tauTissu`, `tauQ` → `tauFluxNet`, `use0` → `usage0`, `useH` → `usageDemi`, `pV` → `pVeine`, `Dprot` → `Dprotege`,
+`DprotH` → `DprotegeDemi`, `mAlim` → `mNourrie`, `recycle` → `recyclage`, `capR` → `capaciteReserve`, `tauRin` →
+`tauRemplissage`, `tauRout` → `tauRestitution`, `sLow` → `sFaim`, `gRate` → `gPointe`, `phiG` → `phiPointe`,
+`width0`, `width1` → `largeur0`, `largeur1`, `gX` → `gExploratrice`, `phiX` → `phiExploratrice`, `blocX` → `bloc`,
+`sBloc` → `mucusBloquant`, `wFood` → `wNourriture`, `wSlime` → `wMucus`, `epoque` → `epoqueBruit`, `periode` →
+`periodePouls`, `refract` → `refractaire`, `vOnde` → `vitesseOnde`, `aspire` → `aspiration`, `mP0`, `mP1` → `mPompe0`,
+`mPompe1`, `gCoeur` → `prelevement`, `phiC` → `phiCoeur`, `pCoeur` → `modulationCoeur`, `tauBary` → `tauBarycentre`,
+`tol` → `tolerance` (critère d'arrêt différent : § 9, 3), `maxIt` → `iterationsMax`, `extrap` → `departExtrapole`. Les
+autres gardent leur nom. Absents du prototype : `tresorMax`, `perte`, `poidsFlux`, `tauRevenu`, `coeurMorceau`,
+`intentionsMax`, `porteeIntention`, `rayonCoupe`, `preconditionneur`, les options des règles et `bruitLongueur`.
+
+## 11. Ce que le code garantit en plus des règles
+
+- **Déterminisme** : seulement + − × ÷ et les fonctions de `Math` que permet `architecture.md` ; le hasard vient du bruit
+  fixe de `alea.js` ; l'ordre de toute boucle dont le résultat dépend de l'ordre se déduit de l'état sauvegardé
+  (`org.liste`, puis les 4 arêtes de chaque cellule ; l'ordre de la maille du transport est refait à chaque tic).
+  `tests/determinisme.test.mjs` : mêmes empreintes à chaque seconde, instantané restauré qui continue à l'identique,
+  journal rejoué.
+- **Indices de la maille** : `ajouter` (et `naitre`, qui l'appelle) refuse un indice qui n'est pas un entier de 0 à
+  N − 1, comme un mur ou une cellule déjà prise (`tests/monde.test.mjs`).
+- **Rien de caché** : tout ce qui passe d'un tic au suivant est un champ déclaré, `monde.etat`, `org.etat` ou `org.P` ;
+  `instantane` le copie en données simples (les champs en listes de nombres : l'instantané passe tel quel par JSON) et
+  `restaurer` le remet après l'avoir vérifié en entier (type, longueur et valeurs de chaque champ, listes des organismes
+  d'accord avec `proprio` et `pos`), ou lève une erreur claire sans toucher au monde (les tableaux de travail et la
+  géométrie des arêtes se refont). `tests/determinisme.test.mjs` : un instantané passé par JSON brut continue la partie.
+- **Aucune allocation dans un tic**, sauf les événements publiés et ce que crée une commande (son entrée au journal,
+  l'intention qu'elle pose), que personne ne vide dans la logique. Mesure (`node --expose-gc tools/alloc.mjs`) : la
+  croissance de l'espace des objets jeunes de V8 pendant le tic seul, qui compte tout objet qu'alloue le code
+  JavaScript (nombre mis en boîte, tableau, objet, fermeture, chaîne). Sur 5 000 tics après 2 000 de chauffe, le tic
+  alloue quelques kilo-octets en tout : les événements, la place que prend leur liste, et quelques centaines d'octets
+  chaque fois que le moteur installe le code d'une fonction qu'il vient d'optimiser (relevé tic par tic ; tout tic qui
+  alloue sans publier suit l'installation d'un code optimisé). Avant correction : 0,7 Mo (exploration, graine 8) et
+  1,4 Mo (partie, graine 1). `tests/tic.test.mjs` : aucun ramassage et moins de 16 Ko sur 5 000 tics, sans option qui
+  change le compilateur ; `tests/memoire.test.mjs` : le tas ne grandit pas sur 3 000 tics. Ce qui le permet : V8 met
+  en boîte chaque nombre à virgule que manipule le code encore interprété (lecture d'un tableau à virgule, d'un champ à
+  virgule, résultat d'un calcul) ; tout le tic est donc fait pour être optimisé tôt et le rester :
+  - les étapes d'une fois par seconde qui calculent à virgule (cœur affamé, bilans) sont appelées à chaque tic, par le
+    même chemin, et n'écrivent leur résultat qu'au tic de reste 9 ; celles qui restent d'une fois par seconde
+    (`morceaux`, `mucus`, `gisements`, `intentions`) ne manient que des entiers, ou font leur travail à virgule par des
+    fonctions courtes appelées des centaines de fois par appel (`effacerBloc`) ;
+  - les chemins rares sont essayés à chaque tic sans effet (`leguer` à vide pour les morts, `plusGrossesVeines` pour le
+    cœur, `attraitBloc` sur une case de travail pour le premier calcul d'attrait) ; les distances sans facteur de
+    longueur sont calculées en entiers ;
+  - les paramètres entiers (`coeurMobile`, `coeurMorceau`, `departExtrapole`, `preconditionneur`) sont rangés en
+    entiers, les champs à virgule de `org.etat` créés avec un nombre à virgule (à la création comme à la restauration),
+    les listes d'objets (file, journal, intentions, événements) créées pour des objets : un champ ou une liste qui
+    change de représentation change la forme de l'objet, et toutes les fonctions qui le lisent sont désoptimisées.
+- **Types stables** : les étapes sont faites de fonctions courtes, écrites sans branche jamais prise (une version
+  optimisée qui rencontre un cas jamais vu repasse par l'interpréteur) : la première commande d'une partie passe par
+  l'appel commun des étapes, la mort d'un cœur et son saut de morceau sont calculés à chaque battement ou à chaque
+  seconde, et seule la création de leur annonce est sous condition (un objet littéral jamais créé ne désoptimise rien).
+  `node tools/desopt.mjs` le vérifie (`--appel t` : une première commande au tic t), `tests/tic.test.mjs` sur la
+  partie, l'exploration et une première commande au tic 3 000 de l'exploration. Seule exception connue : la première
+  mort d'une cellule désoptimise une fois l'étape `enterrer` (vers le tic 2 100 de l'exploration, graine 7), une
+  fonction courte qui ne manie que des entiers (rien n'est alloué pendant qu'elle est réinterprétée).
