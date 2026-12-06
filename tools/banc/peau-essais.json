@@ -1,0 +1,12 @@
+{
+  "a": [
+    { "nom": "base", "r": {} },
+    { "nom": "d10", "r": { "densite": 0.1 } },
+    { "nom": "d06", "r": { "densite": 0.06 } },
+    { "nom": "t3", "r": { "densite": 0.15, "poids": { "tronc": 3 } } },
+    { "nom": "larg", "r": { "masque": { "cellule": 0.7, "lien": 0.65, "tronc": 2.2 } } },
+    { "nom": "larg-d10", "r": { "densite": 0.1, "masque": { "cellule": 0.7, "lien": 0.65, "tronc": 2.2 } } },
+    { "nom": "dif02-d10", "r": { "densite": 0.1, "diff": 0.2 } },
+    { "nom": "att0-d10", "r": { "densite": 0.1, "attrait": { "poids": 0 } } }
+  ]
+}

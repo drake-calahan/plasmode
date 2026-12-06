@@ -291,6 +291,13 @@ window.__v2 = {
     return M.tick;
   },
   sauter(secondes) { pilote = true; return sauter(secondes); },
+  // banc : la peau seule tourne pendant tant de secondes, le corps logique figé (pour comparer des réglages sur le même corps)
+  async figer(secondes) {
+    pilote = true;
+    const n = Math.round(secondes * 60);
+    for (let i = 0; i < n; i++) { peau.pas(); sim.televerser(peau); sim.step(peau.P); temps += 1 / 60; if (i % 4 === 3) { gl.flush(); await new Promise(r => setTimeout(r, 0)); } }
+    return M.tick;
+  },
   libre(on = true) { pilote = !on; acc = 0; },
   recommencer(auto = true) { pilote = true; recommencer(auto); return M.tick; },
   async capture(nom, qualite = 0.9) {
