@@ -297,33 +297,87 @@ export function empreinteMonde(monde) {
   return empreinte(...parties);
 }
 
-/** Copie complète de l'état (à garder en mémoire ou à sauvegarder). Les règles installées n'en font pas partie. */
+/**
+ * Copie complète de l'état (à garder en mémoire ou à sauvegarder), en données simples : nombres, textes, booléens,
+ * listes et objets, sans tableau typé (les champs deviennent des listes de nombres). Elle passe telle quelle par
+ * JSON.stringify et JSON.parse. Les règles installées n'en font pas partie.
+ */
 export function instantane(monde) {
-  const champs = {}; for (const c of monde.champs) champs[c.nom] = copie(monde[c.nom]);
+  const champs = {}; for (const c of monde.champs) champs[c.nom] = c.nutriment ? monde[c.nom].map(liste) : liste(monde[c.nom]);
   const organismes = monde.organismes.slice(1).map(org => {
-    const o = { id: org.id, nom: org.nom, joueur: org.joueur, P: copie(org.P), etat: copie(org.etat), n: org.n, liste: org.liste.slice(0, org.n) };
-    for (const c of monde.champsOrganisme) o[c.nom] = org[c.nom].slice();
+    const o = { id: org.id, nom: org.nom, joueur: org.joueur, P: copie(org.P), etat: copie(org.etat), n: org.n, liste: liste(org.liste.subarray(0, org.n)) };
+    for (const c of monde.champsOrganisme) o[c.nom] = liste(org[c.nom]);
     return o;
   });
   return {
     L: monde.L, H: monde.H, K: monde.K, dt: monde.dt, graine: monde.graine, bruitLongueur: monde.bruitLongueur, tic: monde.tic, alea: monde.alea.etat,
-    brule: monde.brule.slice(), apporte: monde.apporte.slice(), etat: copie(monde.etat),
+    brule: liste(monde.brule), apporte: liste(monde.apporte), etat: copie(monde.etat),
     champs, organismes, attente: copie(monde.attente), journal: copie(monde.journal),
   };
+}
+const liste = t => Array.from(t);
+
+/** Lève une erreur claire si `src` n'est pas une liste (ou un tableau typé) de `n` valeurs que `cible` sait garder. */
+function verifierListe(src, n, cible, chemin) {
+  if (!(Array.isArray(src) || ArrayBuffer.isView(src))) throw new TypeError(`monde : instantané invalide, ${chemin} n'est pas une liste de nombres`);
+  if (src.length !== n) throw new RangeError(`monde : instantané invalide, ${chemin} a ${src.length} valeurs au lieu de ${n}`);
+  // une valeur est valide si le tableau typé de destination la garde telle quelle (entier du bon intervalle pour un
+  // tableau d'entiers, nombre fini pour un tableau à virgule)
+  const sonde = new cible.constructor(1);
+  for (let i = 0; i < n; i++) {
+    const v = src[i]; sonde[0] = v;
+    if (!(typeof v === 'number' && Number.isFinite(v) && sonde[0] === v)) throw new RangeError(`monde : instantané invalide, ${chemin}[${i}] = ${v} (${cible.constructor.name})`);
+  }
+}
+
+/** Vérifie tout l'instantané avant que restaurer ne touche au monde : une erreur claire, et le monde reste tel quel. */
+function verifierInstantane(monde, s) {
+  if (!s || typeof s !== 'object') throw new TypeError('monde : instantané invalide (pas un objet)');
+  if (s.L !== monde.L || s.H !== monde.H || s.K !== monde.K) throw new Error('monde : instantané d\'une autre maille');
+  if (!Array.isArray(s.organismes) || s.organismes.length !== monde.organismes.length - 1) throw new Error('monde : instantané d\'un autre nombre d\'organismes');
+  const N = monde.N, K = monde.K;
+  if (!(Number.isInteger(s.tic) && s.tic >= 0)) throw new RangeError(`monde : instantané invalide, tic = ${s.tic}`);
+  if (!(typeof s.dt === 'number' && s.dt > 0 && Number.isFinite(s.dt))) throw new RangeError(`monde : instantané invalide, dt = ${s.dt}`);
+  if (!Number.isInteger(s.alea) || !Number.isInteger(s.graine)) throw new RangeError('monde : instantané invalide, graine ou état du générateur');
+  if (s.bruitLongueur !== undefined && !(typeof s.bruitLongueur === 'number' && s.bruitLongueur >= 0 && Number.isFinite(s.bruitLongueur))) throw new RangeError(`monde : instantané invalide, bruitLongueur = ${s.bruitLongueur}`);
+  verifierListe(s.brule, K, monde.brule, 'brule'); verifierListe(s.apporte, K, monde.apporte, 'apporte');
+  if (!s.etat || typeof s.etat !== 'object' || !s.champs || typeof s.champs !== 'object') throw new TypeError('monde : instantané invalide, etat ou champs');
+  for (const c of monde.champs) {
+    const src = s.champs[c.nom]; if (src === undefined) throw new Error(`monde : instantané invalide, le champ « ${c.nom} » manque`);
+    const n = c.par === 'arete' ? 4 * N : N;
+    if (c.nutriment) {
+      if (!Array.isArray(src) || src.length !== K) throw new RangeError(`monde : instantané invalide, le champ « ${c.nom} » n'a pas ${K} nutriment(s)`);
+      for (let k = 0; k < K; k++) verifierListe(src[k], n, monde[c.nom][k], `champs.${c.nom}[${k}]`);
+    } else verifierListe(src, n, monde[c.nom], `champs.${c.nom}`);
+  }
+  const proprio = s.champs.proprio, pos = s.champs.pos;
+  s.organismes.forEach((o, a) => {
+    const id = a + 1, chemin = `organismes[${a}]`, org = monde.organismes[id];
+    if (!o || typeof o !== 'object' || !o.P || typeof o.P !== 'object' || !o.etat || typeof o.etat !== 'object') throw new TypeError(`monde : instantané invalide, ${chemin}`);
+    if (!(Number.isInteger(o.n) && o.n >= 0 && o.n <= N)) throw new RangeError(`monde : instantané invalide, ${chemin}.n = ${o.n}`);
+    verifierListe(o.liste, o.n, org.liste, `${chemin}.liste`);
+    for (let b = 0; b < o.n; b++) {
+      const i = o.liste[b];
+      if (!(i >= 0 && i < N) || (proprio && proprio[i] !== id) || (pos && pos[i] !== b)) throw new RangeError(`monde : instantané invalide, ${chemin}.liste[${b}] = ${i} ne dit pas comme proprio et pos`);
+    }
+    for (const c of monde.champsOrganisme) verifierListe(o[c.nom], N, org[c.nom], `${chemin}.${c.nom}`);
+  });
+  if (!Array.isArray(s.attente) || !Array.isArray(s.journal)) throw new TypeError('monde : instantané invalide, attente ou journal');
 }
 
 /**
  * Remet dans `monde` l'état d'un instantané. `monde` doit avoir été créé aux mêmes dimensions, avec les mêmes règles
- * installées et le même nombre d'organismes (c'est ce que fait le chargement d'un lieu).
+ * installées et le même nombre d'organismes (c'est ce que fait le chargement d'un lieu). L'instantané est vérifié en
+ * entier d'abord (type, longueur et valeurs de chaque champ, listes des organismes) : s'il est faux, une erreur claire
+ * est levée et le monde n'a pas changé. Les tableaux typés d'un ancien instantané sont acceptés comme des listes.
  */
 export function restaurer(monde, s) {
-  if (s.L !== monde.L || s.H !== monde.H || s.K !== monde.K) throw new Error('monde : instantané d\'une autre maille');
-  if (s.organismes.length !== monde.organismes.length - 1) throw new Error('monde : instantané d\'un autre nombre d\'organismes');
+  verifierInstantane(monde, s);
   monde.dt = s.dt; monde.graine = s.graine; monde.tic = s.tic; monde.alea.etat = s.alea;
   monde.bruitLongueur = s.bruitLongueur ?? 0; calculerLongueurs(monde);   // la géométrie des arêtes suit la graine
   monde.brule.set(s.brule); monde.apporte.set(s.apporte); monde.etat = copie(s.etat);
   for (const c of monde.champs) {
-    const src = s.champs[c.nom]; if (!src) throw new Error(`monde : l'instantané n'a pas le champ « ${c.nom} »`);
+    const src = s.champs[c.nom];
     if (c.nutriment) for (let k = 0; k < monde.K; k++) monde[c.nom][k].set(src[k]); else monde[c.nom].set(src);
   }
   s.organismes.forEach((o, a) => {

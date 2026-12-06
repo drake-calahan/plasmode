@@ -74,3 +74,48 @@ test('déterminisme : rejouer le journal d\'une partie redonne la partie', () =>
   for (let t = 0; t < 1800; t++) { while (r < jr.length && jr[r].tic === t) { const { tic, ...commande } = jr[r++]; soumettre(rj, commande); } avancer(rj); }
   assert.equal(empreinteMonde(rj), empreinteMonde(ref.monde));
 });
+
+test('déterminisme : un instantané est fait de données simples ; passé par JSON brut, il continue la partie à l\'identique (300 tics)', () => {
+  const { monde, joueur } = reference();
+  for (let t = 0; t < 900; t++) { joueur.tic(); avancer(monde); }
+  const s = instantane(monde);
+  const typés = []; const parcourir = (v, chemin) => { if (ArrayBuffer.isView(v)) typés.push(chemin); else if (Array.isArray(v)) v.forEach((x, i) => parcourir(x, `${chemin}[${i}]`)); else if (v && typeof v === 'object') for (const c of Object.keys(v)) parcourir(v[c], `${chemin}.${c}`); };
+  parcourir(s, 's');
+  assert.deepEqual(typés.slice(0, 5), [], 'aucun tableau typé dans un instantané');
+  const texte = JSON.stringify(s), avant = empreinteMonde(monde);
+  const suite = [];
+  for (let t = 0; t < 300; t++) { joueur.tic(); avancer(monde); suite.push(empreinteMonde(monde)); }
+  const neuf = reference({ graine: 99 });
+  restaurer(neuf.monde, JSON.parse(texte));
+  assert.equal(empreinteMonde(neuf.monde), avant);
+  const joueur2 = creerJoueurPrototype(neuf.monde, neuf.monde.organismes[1]), suite2 = [];
+  for (let t = 0; t < 300; t++) { joueur2.tic(); avancer(neuf.monde); suite2.push(empreinteMonde(neuf.monde)); }
+  assert.deepEqual(suite2, suite);
+});
+
+test('déterminisme : restaurer refuse un instantané faux (type, longueur, valeur) avec une erreur claire, sans toucher au monde', () => {
+  const { monde, joueur } = reference();
+  for (let t = 0; t < 300; t++) { joueur.tic(); avancer(monde); }
+  const bon = JSON.stringify(instantane(monde));
+  const cible = reference({ graine: 3 }).monde, empreinteCible = empreinteMonde(cible);
+  const fautes = [
+    ['champ en objet (tableau typé passé par JSON)', s => { s.champs.m = Object.fromEntries(s.champs.m.map((v, i) => [i, v])); }],
+    ['champ trop court', s => { s.champs.m.pop(); }],
+    ['valeur non finie', s => { s.champs.m[5] = null; }],
+    ['entier attendu', s => { s.champs.tissu[7] = 0.5; }],
+    ['entier hors du type', s => { s.champs.proprio[7] = 300; }],
+    ['champ par nutriment absent', s => { s.champs.phi = [s.champs.phi[0].slice(0, 3)]; }],
+    ['champ manquant', s => { delete s.champs.vol; }],
+    ['liste hors de la maille', s => { s.organismes[0].liste[0] = -4; }],
+    ['liste qui ne dit pas comme proprio', s => { const i = s.organismes[0].liste[0]; s.champs.proprio[i] = 0; }],
+    ['nombre de cellules faux', s => { s.organismes[0].n += 1; }],
+    ['brûlé faux', s => { s.brule = 'beaucoup'; }],
+    ['tic faux', s => { s.tic = -1; }],
+  ];
+  for (const [quoi, abimer] of fautes) {
+    const s = JSON.parse(bon); abimer(s);
+    assert.throws(() => restaurer(cible, s), /instantané/, quoi);
+    assert.equal(empreinteMonde(cible), empreinteCible, `${quoi} : le monde n'a pas changé`);
+  }
+  assert.doesNotThrow(() => restaurer(cible, JSON.parse(bon)));
+});

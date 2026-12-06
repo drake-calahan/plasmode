@@ -730,7 +730,10 @@ autres gardent leur nom. Absents du prototype : `tresorMax`, `perte`, `poidsFlux
   `tests/determinisme.test.mjs` : mêmes empreintes à chaque seconde, instantané restauré qui continue à l'identique,
   journal rejoué.
 - **Rien de caché** : tout ce qui passe d'un tic au suivant est un champ déclaré, `monde.etat`, `org.etat` ou `org.P` ;
-  `instantane` et `restaurer` le copient (les tableaux de travail et la géométrie des arêtes se refont).
+  `instantane` le copie en données simples (les champs en listes de nombres : l'instantané passe tel quel par JSON) et
+  `restaurer` le remet après l'avoir vérifié en entier (type, longueur et valeurs de chaque champ, listes des organismes
+  d'accord avec `proprio` et `pos`), ou lève une erreur claire sans toucher au monde (les tableaux de travail et la
+  géométrie des arêtes se refont). `tests/determinisme.test.mjs` : un instantané passé par JSON brut continue la partie.
 - **Aucune allocation dans un tic**, sauf les événements publiés et les entrées du journal (une par commande), que
   personne ne vide dans la logique : `tests/tic.test.mjs` (aucun ramassage) et `tests/memoire.test.mjs` (le tas ne
   grandit pas sur 3 000 tics).

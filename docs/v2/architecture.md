@@ -63,7 +63,7 @@ Les autres tableaux (usage, satisfaction, mucus, empreintes, notes des pointes, 
 ### Tableaux de travail, instantanés, Worker
 
 - `monde.travail` rassemble les tableaux de travail des règles (système du solveur, concentrations de fin de transport que lisent les veines, plus grosse veine de chaque cellule que lit le tissu…). Ils sont créés avec le monde et ne portent rien d'un tic à l'autre : ce qu'une étape y écrit est lu plus loin dans le même tic. Tout ce qui sert au tic suivant est un champ déclaré (`champ`, `champOrganisme`) ou une donnée simple de `monde.etat` ou `org.etat`.
-- `instantane(monde)` rend donc tout l'état en données simples (il passe par JSON) et `restaurer(monde, s)` le remet : la partie continue à l'identique, au bit près.
+- `instantane(monde)` rend donc tout l'état en données simples (nombres, textes, booléens, listes et objets, sans tableau typé : il passe tel quel par `JSON.stringify` et `JSON.parse`) et `restaurer(monde, s)` le remet : la partie continue à l'identique, au bit près. `restaurer` vérifie d'abord tout l'instantané (type, longueur et valeurs de chaque champ, listes des organismes) : s'il est faux, il lève une erreur claire et le monde n'a pas changé. (JSON écrit −0 comme 0, ce qui changerait l'empreinte : aucune des quatre scènes de `scenes.js` n'en garde, relevé toutes les 5 s pendant 150 s.)
 - Rien de `src/logique/` ne touche au navigateur : la simulation peut tourner dans un Web Worker, qui reçoit les commandes et renvoie les événements et ce que la peau doit dessiner.
 
 ## Le déterminisme
