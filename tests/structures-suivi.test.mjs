@@ -277,6 +277,13 @@ test('structures : un pont en sursis n\'est jamais affiché sur une boucle obser
   assert.equal(duo, 0, 'cycle rompu : pont et boucle jamais affichés ensemble');
   assert.equal(d.evenements.filter(e => e.structure === 'pont' && (e.genre === 'fin' || e.genre === 'retour')).length, 0, 'ni fin ni retour du pont : il est revenu pendant son sursis');
 });
+test('structures : sans démentis (réglage dementis 0, le prototype), le pont en sursis reste affiché sur la boucle', () => {
+  const d = mondeDessin({ options: { dementis: 0 } }); grain(d, 15, 30); grain(d, 55, 30); coeur(d, 15, 30); veine(d, [[15, 30], [55, 30]], 40, 1);
+  let r = passer(d, 15); assert.equal(parType(r, 'pont').length, 1, 'un pont');
+  veine(d, [[15, 30], [20, 40], [50, 40], [55, 30]], 40, 1);
+  let duo = 0; for (let k = 0; k < 20; k++) { r = passer(d, 1); duo += ensemble(r); }
+  assert.ok(duo > 0, 'pont et boucle affichés ensemble pendant le sursis du pont');
+});
 test('structures : une charnière en sursis n\'est pas affichée sur les boucles qui la contournent', () => {
   // une jonction J relie trois gisements (charnière) ; deux veines G1 – G2 et G2 – G3 ferment deux faces autour d'elle
   const d = mondeDessin(); const G = [[15, 30], [40, 8], [65, 30]], J = [40, 38];

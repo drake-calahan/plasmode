@@ -71,6 +71,7 @@ export const PARAMETRES = {
   finCourte: [30, 's', 'la fin d\'une structure qui a vécu moins longtemps est un détail (poids 3)'],
   sursis: [10, 'passes', 'passes d\'absence pendant lesquelles une structure annoncée d\'un type à éclipses (tronc, pont, charnière) reste visible, sans événement (prototype : 3 ; 10 ramène les retours d\'un tronc dans la liste visible sous 0,2 par tronc annoncé, voir docs/v2/structures.md)'],
   sursisCourt: [4, 'passes', 'le même sursis pour les autres types (leur absence est presque toujours réelle : un sursis long les montre sans les observer, sans réduire leurs retours)'],
+  dementis: [1, '0 ou 1', 'une structure en sursis devient latente quand une structure contraire (coupe et boucle, tronc et empreinte) observée et visible est sur ses cellules (prototype : 0, pas de démentis)'],
   memoire: [15, 'passes', 'passes de mémoire latente après le sursis (cachée, elle garde son identité si elle revient)'],
   memoireCoupe: [45, 'passes', 'mémoire latente des ponts et charnières'],
   recouvrement: [0.5, '-', 'part de cellules communes (sur la plus petite empreinte) pour garder l\'identité'],

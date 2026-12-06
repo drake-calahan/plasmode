@@ -12,8 +12,8 @@
 // l'une à au plus une case, en 8-voisinage, d'une cellule de l'autre), et les événements de chaque passe (genre, type,
 // identifiant, poids). Empreinte et isthme n'existent pas dans le prototype.
 // --reglages prototype (par défaut) : le portage tourne avec les valeurs du prototype là où elles diffèrent (sursis 3,
-// cosinus de Steiner arrondis, 64 terminaux, tableau de bord recalculé à chaque passe) : les écarts restants viennent du
-// code. --reglages portage : valeurs par défaut des deux côtés. --liste indice (par défaut) : le prototype reçoit les
+// pas de démentis, cosinus de Steiner arrondis, 64 terminaux, tableau de bord recalculé à chaque passe) : les écarts
+// restants viennent du code. --reglages portage : valeurs par défaut des deux côtés. --liste indice (par défaut) : le prototype reçoit les
 // cellules de l'organisme dans l'ordre des indices, celui dans lequel le portage les lit (preparer) ; --liste corps : la
 // liste du corps (org.liste, ordre des naissances), celle que lisait le prototype dans son jeu — l'ordre des cellules
 // décide de l'ordre de l'amincissement, donc du tracé exact du squelette là où deux tracés sont possibles.
@@ -37,7 +37,7 @@ for (let a = 0; a < args.length; a++) {
   else if (v === '--regle') for (const kv of x.split(',')) { const [k, w] = kv.split('='); o.regle[k] = +w; } else throw new Error(`option inconnue ${v}`);
 }
 const { detecter, DEFAUTS } = await import(pathToFileURL(path.join(path.resolve(o.proto), 'detecter.mjs')).href);
-const REGLAGES_PROTOTYPE = { sursis: DEFAUTS.grace, sursisCourt: DEFAUTS.grace, fourcheCosMin: DEFAUTS.steinerCosMin, fourcheCosMax: DEFAUTS.steinerCosMax, fourcheCosMinBas: DEFAUTS.steinerCosMinBas, maxTerminaux: DEFAUTS.maxTerminaux, tableauPeriode: 1, tableauDerive: 0 };
+const REGLAGES_PROTOTYPE = { sursis: DEFAUTS.grace, sursisCourt: DEFAUTS.grace, dementis: 0, fourcheCosMin: DEFAUTS.steinerCosMin, fourcheCosMax: DEFAUTS.steinerCosMax, fourcheCosMinBas: DEFAUTS.steinerCosMinBas, maxTerminaux: DEFAUTS.maxTerminaux, tableauPeriode: 1, tableauDerive: 0 };
 const TYPES = ['tronc', 'delta', 'boucle', 'pont', 'charniere', 'plexus', 'fragment', 'avancee', 'fourche', 'etoile'];
 // lexique unique (consigne 7) : le prototype garde ses noms et ses préfixes ; on les traduit ici dans ceux du portage
 const NOM_PORTAGE = { articulation: 'charniere', front: 'avancee', steiner: 'fourche' }, PREFIXE_PORTAGE = { PA: 'CH', FR: 'AV', S: 'FO' };

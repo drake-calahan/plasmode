@@ -40,7 +40,7 @@ export function suivre(monde, X, org) {
     ouvrir(X, org, ty);
     bilan(monde, X, org, ty);
   }
-  dementir(X, org);
+  if (X.P.dementis) dementir(X, org);
   compacter(X, org);
 }
 

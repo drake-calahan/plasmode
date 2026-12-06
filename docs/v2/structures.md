@@ -89,7 +89,18 @@ Types de nœuds : bout, jonction, gisement, passage (cœur de degré 2), isolé.
 - **Faces** : seulement si le graphe a un cycle, remplissage 4-connexe du complément dans la boîte des segments qui sont
   sur un cycle — plus les brèches : là où deux cellules du masque en diagonale ne sont pas adjacentes (coin d'un mur,
   § 2), le fond passe entre elles ; une face est une région close (aire, murs, nourriture, tissu de l'organisme, corps
-  des autres organismes — compté à part du vide —, vide enfermés, centre).
+  des autres organismes — compté à part du vide —, vide enfermés, centre). Le pourtour de la boîte compte comme
+  l'extérieur : la boîte contient donc toutes les cellules qui peuvent border une face — les cellules des segments, tout
+  le disque d'un gisement, et **toutes les cellules d'un nœud fusionné** (ses proto-nœuds ; la cellule qui les joignait
+  est entre elles). Le prototype n'y met que la cellule centrale du nœud : quand un proto-nœud fusionné dépasse la boîte
+  des segments, la face qui le longe touche le pourtour et se perd dans l'extérieur. Effet mesuré (graine 13, bruit
+  0,15) : un anneau réel de 65 cellules autour de vide (B2) est vu par le portage du tic 5 409 au tic 5 689 et pas par le
+  prototype (une face de plus pendant 28 passes) ; sans les cellules des proto-nœuds dans la boîte, le portage le perd
+  aussi (faces identiques à 100 % des passes). L'aire d'une face compte les cellules du fond enfermées par le squelette :
+  une cellule de veine que l'amincissement a retirée y entre (la cellule de jonction d'un cadre de veine : intérieur de
+  3 × 3, aire 10). Au coin d'un mur, la diagonale coupée (§ 2) garde le coin du cadre et c'est la cellule de jonction qui
+  passe dans la face (cadre dont l'intérieur de 4 × 2 a un mur : aire 9, boucle annoncée ; le prototype retire le coin et
+  compte 8, sous le seuil de 9).
 - **Corps** : composantes du corps de l'organisme ; deux cellules sont liées si l'arête qui les joint vit (D > 0).
 
 ## 4. Les détecteurs
@@ -154,7 +165,8 @@ Une piste est une structure suivie d'une passe à l'autre. Pour chaque type, dan
    l'unique cellule est celle de son nœud), celle en sursis devient latente aussitôt. Une structure
    observée mais pas encore annoncée ne dément rien : invisible, elle ne contredit pas l'affichage (une boucle qui ne
    fait que clignoter ne cache pas les ponts qu'elle double). Une structure cachée par un démenti qui revient avant la
-   fin de son sursis revient sans événement, comme si elle était restée en sursis.
+   fin de son sursis revient sans événement, comme si elle était restée en sursis. Réglage `dementis` (1 ; 0 : pas de
+   démentis, comme le prototype — l'outil de parité le met à 0 avec les réglages du prototype).
 5. Les pistes finies sont retirées et les empreintes rangées de nouveau, sans trou, dans l'ordre de création.
 
 **Sursis par type.** La conception écrit « visible tant que l'absence ne dépasse pas 5 passes », mais le critère qui fait
@@ -294,8 +306,8 @@ avec chaque chiffre de coût.
 À chaque passe de la partie de référence (graines 7 à 11, 600 s, 3 000 passes), `detecter` du prototype reçoit les
 champs du monde porté (adaptateur de noms) et l'on compare les graphes, les structures visibles (nombre par type,
 empreintes appariées) et les événements. Par défaut, le portage tourne avec les réglages du prototype là où ils
-diffèrent (sursis 3, cosinus arrondis, 64 terminaux, tableau recalculé à chaque passe) et le prototype reçoit les
-cellules dans l'ordre des indices.
+diffèrent (sursis 3 pour tous les types, pas de démentis, cosinus arrondis, 64 terminaux, tableau recalculé à chaque
+passe) et le prototype reçoit les cellules dans l'ordre des indices.
 
 - Graphe : nœuds et segments identiques à 98,7 % des passes (un nœud et un segment de moins dans 38 et 39 passes),
   faces et composantes à 100 %.
@@ -307,9 +319,9 @@ cellules dans l'ordre des indices.
 
 Chaque écart a sa cause, vérifiée en la retirant :
 
-1. **`reamincir`** (§ 2, étape 7) : tous les écarts de graphe et d'empreinte, le tronc sans pendant et la fourche
-   (annoncée 4 passes plus tôt dans le portage). Sur une copie du portage sans cet ajout, graphes, nombres et
-   empreintes sont identiques à 100 % sur les 3 000 passes.
+1. **`reamincir`** (§ 2, étape 7) : sur ces cinq graines, tous les écarts de graphe et d'empreinte, le tronc sans
+   pendant et la fourche (annoncée 4 passes plus tôt dans le portage). Sur une copie du portage sans cet ajout,
+   graphes, nombres et empreintes sont identiques à 100 % sur les 3 000 passes.
 2. **Le temps en secondes du prototype** : il compare `t − t0 ≥ tenue` en décimales (259,9 − 251,9 = 7,999999999999972
    < 8) ; le portage compte en tics entiers. Le pont et la charnière de la graine 11 sont annoncés une passe
    plus tôt dans le portage (tic 2 599 au lieu de 2 609).
@@ -317,6 +329,12 @@ Chaque écart a sa cause, vérifiée en la retirant :
    l'amincissement change le tracé du squelette dans 526 passes sur 3 000 (une à quatre cellules), d'où 438 événements
    en commun seulement. Le portage lit toujours les cellules par indice : le résultat ne dépend que de l'état du monde.
 4. Un événement « classe » du prototype ne porte pas le type de sa structure ; l'outil le lit dans le préfixe.
+5. **La boîte des faces** (§ 3 : elle contient toutes les cellules d'un nœud fusionné, le prototype n'y met que sa
+   cellule centrale) : aucun écart sur ces cinq graines, mais un sur la graine 13 avec bruitLongueur 0,15
+   (`--graines 13 --bruit 0.15`) : une face de plus pendant 28 passes et une boucle du portage seul (B2, anneau de 65
+   cellules autour de vide, 29 passes, tics 5 409 à 5 689), que le prototype annonce 29 s plus tard (tic 5 699). Sans
+   `reamincir`, l'écart reste ; avec la boîte du prototype, il disparaît (faces et boucles identiques à 100 % des
+   passes). La boîte est gardée : la face est réelle.
 
 Avec les réglages du portage (`--reglages portage`), chaque écart vient d'un réglage (`--regle` pour l'attribuer) :
 **sursis 10** (structures visibles plus longtemps : 9 401 présences de troncs au lieu de 9 090, 39 retours au lieu de
@@ -437,8 +455,14 @@ D'où viennent les passes longues :
 
 | écart | raison |
 |---|---|
-| sursis 10 passes au lieu de 3 | retours d'un tronc dans la liste visible sous 0,2 par tronc annoncé (§ 5, § 10.4) |
+| sursis 10 passes au lieu de 3 pour les types à éclipses (tronc, pont, charnière), `sursisCourt` 4 pour les autres | retours d'un tronc dans la liste visible sous 0,2 par tronc annoncé ; les autres types n'ont aucun retour de moins avec un sursis long et sont montrés plus longtemps sans être observés (§ 5, § 10.4) |
+| démentis : une coupe (pont, charnière) et une boucle, un tronc et une empreinte, visibles, jamais affichés sur les mêmes cellules ; celle qui est en sursis devient latente | deux affirmations contraires à l'écran (partie 24, obstacle 137 passes × paires coupe et boucle → 0) ; prix : retours de ponts dans l'obstacle 0,12 → 0,39 (§ 5) |
 | `reamincir` après l'élagage | squelette mince : pas de boucle sans aire comptée comme un cycle sans face (§ 2, § 10.1) |
+| fermeture : une cellule d'un autre organisme compte comme un mur ; une face compte le corps d'un rival à part du vide | deux veines de part et d'autre d'un brin d'un rival ne se soudent pas en un cordon qui l'englobe (§ 2, § 3) |
+| diagonale du masque coupée au coin d'un mur, sauf si l'arête est une veine | consigne 4 : rien ne passe en diagonale entre deux murs (§ 2, § 3) ; un cadre de veine au coin d'un mur garde son coin (aire 9 au lieu de 8, § 3) |
+| lien site–site entre deux gisements ancrés qui se touchent | deux gisements collés sont reliés comme deux nœuds voisins (§ 2) |
+| boîte des faces : toutes les cellules d'un nœud fusionné | une face qui longe un proto-nœud fusionné n'est pas perdue dans l'extérieur : graine 13, bruit 0,15, un anneau de 65 cellules vu pendant 28 passes par le portage seul (§ 3, § 10.1) |
+| suivi : cellules propres des pistes peintes par-dessus leurs dilatations | deux pistes voisines (deux troncs de part et d'autre d'un mur mince) ne se volent plus leurs votes (§ 5) |
 | cellules lues par indice | le résultat ne dépend que de l'état du monde, pas de l'ordre des naissances (§ 10.1) |
 | temps compté en tics entiers | les durées (tenue, fins, absences) n'ont pas d'erreur d'arrondi (§ 10.1) |
 | corps : cellules liées par une arête vivante (D > 0) | même résultat que le 8-voisinage du prototype tant que toutes les arêtes entre voisines vivent ; juste aussi quand le corps en ferme (coin d'un mur) |
