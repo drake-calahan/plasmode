@@ -21,7 +21,7 @@ import { outils } from './peau-outils.mjs';
 
 // le cœur de la mesure, injecté dans la page : px (RGBA, lignes de haut en bas), classe (Int8Array : −1 hors de l'enveloppe, sinon
 // la classe de la cellule montrée ; null : l'enveloppe est la matière et ses trous)
-const ANALYSE = `window.__trous = function(px, w, h, classe, nClasses, amin, cellulePx){
+export const ANALYSE = `window.__trous = function(px, w, h, classe, nClasses, amin, cellulePx){
   const N = w*h, M = new Uint8Array(N);
   for(let i = 0; i < N; i++){ const r = px[4*i], b = px[4*i + 2]; M[i] = (r - b > 25.5 && r > 30.6) ? 1 : 0; }
   // fond : les pixels non dorés reliés au bord
@@ -67,7 +67,7 @@ const ANALYSE = `window.__trous = function(px, w, h, classe, nClasses, amin, cel
 };`;
 
 // image du résultat : matière en or, trous en cyan, enveloppe (v2) en gris sombre
-const IMAGE = `window.__imageTrous = function(r, w, h, classe){
+export const IMAGE = `window.__imageTrous = function(r, w, h, classe){
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d'), im = g.createImageData(w, h), grand = new Uint8Array(r.lab.length);
   for(let i = 0; i < w*h; i++){
@@ -81,15 +81,26 @@ const IMAGE = `window.__imageTrous = function(r, w, h, classe){
   return c;
 };`;
 
-export default async (a) => {
-  const { ev, erreurs } = outils(a);
-  for (let i = 0; i < 40 && !(await a.eval('!!(window.__v2 || window.__g)')); i++) await a.sleep(250);
-  const v2 = await a.eval('!!window.__v2');
-  await a.eval(ANALYSE); await a.eval(IMAGE);
-  const q = new URLSearchParams(await a.eval('location.search'));
-  const amin = Number(q.get('amin') || 4);
-  // saisit les pixels de la toile au moment où la page l'envoie à toBlob (juste après son rendu), et dépose aussi l'image des trous
-  const saisir = (appel, nom, classeExpr, nClasses, cellulePx) => a.eval(`(async () => {
+// classe de la cellule que montre chaque pixel de la toile (v2) : −1 morte, 0 tissu, 1 veine, 2 tronc (D ≥ 200)
+export const CLASSE = `(() => {
+    const V = window.__v2, M = V.monde, P = V.peau, R = V.ren, C = P.cell, z = R.view[2], vx = R.view[0], vy = R.view[1];
+    const W = M.W, cl = new Int8Array(M.W*M.H).fill(-1), DXk = [1, 0, 1, -1], DYk = [0, 1, 1, 1], dmax = new Float32Array(M.W*M.H);
+    for(let a = 0; a < M.n; a++){ const i = M.list[a]; for(let k = 0; k < 4; k++){ const d = M.D[4*i + k]; if(!(d >= P.R.Dvis) || Math.floor(P.aretes[4*i + k]) < 1) continue; const j = i + DXk[k] + W*DYk[k]; if(d > dmax[i]) dmax[i] = d; if(d > dmax[j]) dmax[j] = d; } }
+    for(let a = 0; a < M.n; a++){ const i = M.list[a]; cl[i] = dmax[i] >= 200 ? 2 : dmax[i] > 0 ? 1 : 0; }
+    const c = document.querySelector('canvas'), w = c.width, h = c.height, out = new Int8Array(w*h);
+    for(let y = 0; y < h; y++) for(let x = 0; x < w; x++){
+      const X = vx + (x + 0.5 - w/2)/z, Y = vy + (y + 0.5 - h/2)/z, l = P.versLogique(X, Y), cx = Math.floor(l[0]/C), cy = Math.floor(l[1]/C);
+      out[y*w + x] = cx >= 0 && cy >= 0 && cx < W && cy < M.H ? cl[cy*W + cx] : -1;
+    }
+    return out;
+  })()`;
+// nombre de cellules vivantes de chaque classe (tissu, veine, tronc)
+export const NCEL = `(() => { const V = window.__v2, M = V.monde, P = V.peau, W = M.W, DXk = [1, 0, 1, -1], DYk = [0, 1, 1, 1], dmax = new Float32Array(M.W*M.H);
+        for(let a = 0; a < M.n; a++){ const i = M.list[a]; for(let k = 0; k < 4; k++){ const d = M.D[4*i + k]; if(!(d >= P.R.Dvis) || Math.floor(P.aretes[4*i + k]) < 1) continue; const j = i + DXk[k] + W*DYk[k]; if(d > dmax[i]) dmax[i] = d; if(d > dmax[j]) dmax[j] = d; } }
+        const n = [0, 0, 0]; for(let a = 0; a < M.n; a++){ const i = M.list[a]; n[dmax[i] >= 200 ? 2 : dmax[i] > 0 ? 1 : 0]++; } return n; })()`;
+// saisit les pixels de la toile au moment où la page l'envoie à toBlob (juste après son rendu), mesure les trous et dépose l'image
+// des trous (shots/<nom>-trous.jpg). appel : une expression qui fait la capture ; classeExpr : CLASSE ou 'null'
+export const saisir = (a, appel, nom, classeExpr, nClasses, amin, cellulePx) => a.eval(`(async () => {
     const c = document.querySelector('canvas'), orig = c.toBlob;
     let px = null;
     c.toBlob = function(cb, type, qual){ const t = document.createElement('canvas'); t.width = c.width; t.height = c.height; const g = t.getContext('2d'); g.drawImage(c, 0, 0); px = g.getImageData(0, 0, t.width, t.height).data; return orig.call(c, cb, type, qual); };
@@ -103,6 +114,30 @@ export default async (a) => {
     r.toile = [w, h];
     return JSON.stringify(r);
   })()`).then(JSON.parse);
+// la mesure de la v2 sur l'image présente (capture nom) : par classe (tissu, veines, troncs) et en tout
+export async function mesurerV2(a, ev, nom, amin = 4) {
+  const arr = x => +x.toFixed(4);
+  const cellulePx = (8 * (await ev('__v2.ren.view[2]'))) ** 2;
+  const r = await saisir(a, `__v2.capture("${nom}")`, nom, CLASSE, 3, amin, cellulePx);
+  const nCel = await ev(NCEL);
+  const cl = (k, nom2) => ({ classe: nom2, cellules: nCel[k], enveloppe: r.env[k], trous: r.nTrous[k], aireTrous: r.aireTrous[k],
+    partTrous: arr(r.aireTrous[k] / Math.max(1, r.env[k])), trousParCellule: arr(r.nTrous[k] / Math.max(1, nCel[k])) });
+  const veines = { classe: 'veines (veine et tronc)', cellules: nCel[1] + nCel[2], enveloppe: r.env[1] + r.env[2], trous: r.nTrous[1] + r.nTrous[2], aireTrous: r.aireTrous[1] + r.aireTrous[2] };
+  veines.partTrous = arr(veines.aireTrous / Math.max(1, veines.enveloppe)); veines.trousParCellule = arr(veines.trous / Math.max(1, veines.cellules));
+  const nTot = nCel[0] + nCel[1] + nCel[2], tT = r.nTrous[0] + r.nTrous[1] + r.nTrous[2], aTT = r.aireTrous[0] + r.aireTrous[1] + r.aireTrous[2];
+  return { tic: await ev('__v2.monde.tick'), phase: await ev('+__v2.peau.phase.toFixed(3)'), cellulePx: arr(cellulePx), toile: r.toile,
+    total: { cellules: nTot, enveloppe: r.envTot, trous: tT, aireTrous: aTT, partTrous: arr(aTT / Math.max(1, r.envTot)), trousParCellule: arr(tT / Math.max(1, nTot)),
+      partTrousCorps: arr(r.aireTrousTot / Math.max(1, r.corps)), trousHorsEnveloppe: r.trousHors, medianeTrou: r.medianeTrou },
+    tissu: cl(0, 'tissu'), veines, troncs: cl(2, 'troncs (D ≥ 200)') };
+}
+
+export default async (a) => {
+  const { ev, erreurs } = outils(a);
+  for (let i = 0; i < 40 && !(await a.eval('!!(window.__v2 || window.__g)')); i++) await a.sleep(250);
+  const v2 = await a.eval('!!window.__v2');
+  await a.eval(ANALYSE); await a.eval(IMAGE);
+  const q = new URLSearchParams(await a.eval('location.search'));
+  const amin = Number(q.get('amin') || 4);
   const arr = x => +x.toFixed(4);
   if (!v2) {
     // la v1, dans l'état de fumee.mjs
@@ -116,7 +151,7 @@ export default async (a) => {
     // côté de la toile
     const zV2 = Math.min(toile[0], toile[1]) / 716, cellulePx = (8 * zV2) ** 2;
     const nom = `dentelle-v1-${info.prof}`;
-    const r = await saisir(`window.__g.shot("${nom}")`, nom, 'null', 1, cellulePx);
+    const r = await saisir(a, `window.__g.shot("${nom}")`, nom, 'null', 1, amin, cellulePx);
     const cellules = r.envTot / cellulePx;
     return { page: 'v1', info, toile, cellulePx: arr(cellulePx), enveloppe: r.envTot, matiere: r.matTot, trous: r.trousTot, aireTrous: r.aireTrousTot,
       partTrous: arr(r.aireTrousTot / Math.max(1, r.envTot)), trousParCellule: arr(r.trousTot / Math.max(1e-9, cellules)), medianeTrou: r.medianeTrou, erreurs: await erreurs() };
@@ -131,40 +166,14 @@ export default async (a) => {
   const info = await ev('__v2.info()');
   delete info.erreurs; delete info.carte;
   const phase = async p => { const n = await ev(`Math.round((((${p} - __v2.peau.phase) % 1 + 1) % 1) * 360)`); if (n > 0) await ev(`__v2.avancer(${n} / 60)`); return ev('+__v2.peau.phase.toFixed(3)'); };
-  // classe de la cellule que montre chaque pixel : −1 morte, 0 tissu, 1 veine, 2 tronc (D ≥ 200)
-  const CLASSE = `(() => {
-    const V = window.__v2, M = V.monde, P = V.peau, R = V.ren, C = P.cell, z = R.view[2], vx = R.view[0], vy = R.view[1];
-    const W = M.W, cl = new Int8Array(M.W*M.H).fill(-1), DXk = [1, 0, 1, -1], DYk = [0, 1, 1, 1], dmax = new Float32Array(M.W*M.H);
-    for(let a = 0; a < M.n; a++){ const i = M.list[a]; for(let k = 0; k < 4; k++){ const d = M.D[4*i + k]; if(!(d >= P.R.Dvis) || Math.floor(P.aretes[4*i + k]) < 1) continue; const j = i + DXk[k] + W*DYk[k]; if(d > dmax[i]) dmax[i] = d; if(d > dmax[j]) dmax[j] = d; } }
-    for(let a = 0; a < M.n; a++){ const i = M.list[a]; cl[i] = dmax[i] >= 200 ? 2 : dmax[i] > 0 ? 1 : 0; }
-    const c = document.querySelector('canvas'), w = c.width, h = c.height, out = new Int8Array(w*h);
-    for(let y = 0; y < h; y++) for(let x = 0; x < w; x++){
-      const X = vx + (x + 0.5 - w/2)/z, Y = vy + (y + 0.5 - h/2)/z, l = P.versLogique(X, Y), cx = Math.floor(l[0]/C), cy = Math.floor(l[1]/C);
-      out[y*w + x] = cx >= 0 && cy >= 0 && cx < W && cy < M.H ? cl[cy*W + cx] : -1;
-    }
-    return out;
-  })()`;
   const out = { page: 'v2', info, instants: {} };
   for (const t of instants) {
     await aller(t, 4);
     for (const p of phases) {
-      const ph = await phase(p);
+      await phase(p);
       await ev('__v2.vue()');
       const nom = `dentelle-v2-${info.profil}-${info.agents}-${t}` + (phases.length > 1 ? `-${Math.round(p * 100)}` : '');
-      const cellulePx = (8 * (await ev('__v2.ren.view[2]'))) ** 2;
-      const r = await saisir(`__v2.capture("${nom}")`, nom, CLASSE, 3, cellulePx);
-      const nCel = await ev(`(() => { const V = window.__v2, M = V.monde, P = V.peau, W = M.W, DXk = [1, 0, 1, -1], DYk = [0, 1, 1, 1], dmax = new Float32Array(M.W*M.H);
-        for(let a = 0; a < M.n; a++){ const i = M.list[a]; for(let k = 0; k < 4; k++){ const d = M.D[4*i + k]; if(!(d >= P.R.Dvis) || Math.floor(P.aretes[4*i + k]) < 1) continue; const j = i + DXk[k] + W*DYk[k]; if(d > dmax[i]) dmax[i] = d; if(d > dmax[j]) dmax[j] = d; } }
-        const n = [0, 0, 0]; for(let a = 0; a < M.n; a++){ const i = M.list[a]; n[dmax[i] >= 200 ? 2 : dmax[i] > 0 ? 1 : 0]++; } return n; })()`);
-      const cl = (k, nom2) => ({ classe: nom2, cellules: nCel[k], enveloppe: r.env[k], trous: r.nTrous[k], aireTrous: r.aireTrous[k],
-        partTrous: arr(r.aireTrous[k] / Math.max(1, r.env[k])), trousParCellule: arr(r.nTrous[k] / Math.max(1, nCel[k])) });
-      const veines = { classe: 'veines (veine et tronc)', cellules: nCel[1] + nCel[2], enveloppe: r.env[1] + r.env[2], trous: r.nTrous[1] + r.nTrous[2], aireTrous: r.aireTrous[1] + r.aireTrous[2] };
-      veines.partTrous = arr(veines.aireTrous / Math.max(1, veines.enveloppe)); veines.trousParCellule = arr(veines.trous / Math.max(1, veines.cellules));
-      const nTot = nCel[0] + nCel[1] + nCel[2], tT = r.nTrous[0] + r.nTrous[1] + r.nTrous[2], aTT = r.aireTrous[0] + r.aireTrous[1] + r.aireTrous[2];
-      out.instants[`${t}-${p}`] = { tic: await ev('__v2.monde.tick'), phase: ph, cellulePx: arr(cellulePx), toile: r.toile,
-        total: { cellules: nTot, enveloppe: r.envTot, trous: tT, aireTrous: aTT, partTrous: arr(aTT / Math.max(1, r.envTot)), trousParCellule: arr(tT / Math.max(1, nTot)),
-          partTrousCorps: arr(r.aireTrousTot / Math.max(1, r.corps)), trousHorsEnveloppe: r.trousHors, medianeTrou: r.medianeTrou },
-        tissu: cl(0, 'tissu'), veines, troncs: cl(2, 'troncs (D ≥ 200)') };
+      out.instants[`${t}-${p}`] = await mesurerV2(a, ev, nom, amin);
     }
   }
   out.erreurs = await erreurs();
