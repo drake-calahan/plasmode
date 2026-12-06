@@ -8,7 +8,7 @@
 //     -Requete "mute&touch&dpr=2.6&toile=823x707&serie=a~densite=0.3;b~densite=0.2,agent.capteur=3" -Largeur 839 -Hauteur 802
 // La série : des réglages séparés par « ; », chacun « nom~clé=valeur,clé=valeur » (clé pointée pour un réglage imbriqué :
 // agent.capteur, masque.tronc ; un nom seul : les réglages par défaut). Options : tt (300), pose (3), phase, zoom (1), mesures
-// (« trous,c3,c5,c6 » : celles à faire).
+// (« trous,c3,c5,c6 » : celles à faire ; c6d : en plus, le profil lissé du pire tronc et un gros plan sur son milieu).
 import { outils } from './peau-outils.mjs';
 import { ANALYSE, IMAGE, mesurerV2 } from './peau-dentelle.mjs';
 
@@ -55,7 +55,16 @@ export default async (a) => {
       r.c3 = { vides: c.vides, partVides: c.partVides, tissu: nt, videsTissu: vt, partTissu: +(1 - vt / Math.max(1, nt)).toFixed(4), veines: c.vivantes - nt, videsVeines: c.vides - vt, partVeines: +(1 - (c.vides - vt) / Math.max(1, c.vivantes - nt)).toFixed(4), partHors: c.partHors, horsMax: c.horsMax };
     }
     if (faire.has('c5')) { const h = await ev('__v2.hierarchie(false)'); r.c5 = { rapportVue: h.rapportVue, tronc: h.tronc.largeurVue, capillaire: h.capillaire.largeurVue, n: h.capillaire.n }; }
-    if (faire.has('c6')) { const c = await ev('__v2.chapelet(5)'); r.c6 = { pire: c.pire, troncs: c.troncs.map(t => t.rapport) }; }
+    if (faire.has('c6')) {
+      const c = await ev('__v2.chapelet(5, true)'), vus = c.troncs.filter(t => t.rapport !== null);
+      r.c6 = { pire: c.pire, troncs: c.troncs.map(t => t.rapport) };
+      if (faire.has('c6d') && vus.length) {
+        // le pire tronc : son profil lissé (un point sur quatre) et un gros plan sur son milieu (shots/serie-<nom>-c6.jpg)
+        const t = vus.reduce((u, v) => v.rapport > u.rapport ? v : u);
+        r.c6.detail = { cellules: t.cellules, carrefours: t.carrefours, px: t.px, moyenne: t.moyenne, lisse: t.lisse.filter((_, k) => k % 4 === 0) };
+        await ev(`__v2.vue(${t.milieu[0]}, ${t.milieu[1]}, 3)`); await ev(`__v2.capture("${nom}-c6")`); await ev('__v2.vue()');
+      }
+    }
     r.agents = await ev('(({ estimes, actives, k }) => ({ estimes, actives, k }))(__v2.info())');
     if (zoom) {
       const p = await ev('__v2.reperes()');
