@@ -1,6 +1,6 @@
 // Rendu : composition HDR de l'organisme, sprites (nœuds, curseur), bloom, étalonnage final.
 import { program, tex, fbo, FULL_VS, bindTex } from './gl.js';
-import { SIM_W, SIM_H, MAX_LIGHT, ONDES_GLSL, FORME_GLSL } from './sim.js';
+import { SIM_W, SIM_H, MAX_LIGHT, ONDES_GLSL } from './sim.js';
 
 const COMMON = `
 float hash21(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
@@ -390,54 +390,33 @@ void main(){
 }`;
 
 // ======================================================================================================================
-// v2 — composition de la peau (« dentelle vivante sous enveloppe »). Même gélose, même ombrage, même halo que la v1. La matière
-// est le produit de deux choses : la densité voulue du corps logique (le lit, recalculé ici au pixel près : FORME_GLSL, lu à
-// travers les ondes qui courbent la maille), qui fixe la forme, la hiérarchie et l'éclat moyen ; et la dentelle des tisserands
-// (la piste des agents Physarum de SimPeau), rapportée à sa moyenne locale sur le lit, qui n'en donne que la texture : des brins
-// et des trous qui naissent et meurent, une membrane ambrée entre eux. Là où les tisserands manquent encore (une cellule neuve
-// au front, une poignée d'agents), la texture s'efface au profit d'un remplissage uni : aucune cellule vivante n'est vide, le
-// front s'allume aussitôt. La densité de matière passe par l'ombrage de la v1 (rampe de couleur, relief humide tiré de la piste
-// sur trois texels, reflet, halo). Les grains de lumière des porteurs s'ajoutent par la piste des effets.
+// v2 — composition de la peau. La matière est la piste des agents (SimPeau) telle quelle, avec l'ombrage de la v1 : la même
+// rampe de couleur sur 1 − exp(−0,9 × piste), le même relief humide tiré de la piste sur trois texels, le même reflet, la même
+// ombre douce (ses décalages ramenés à l'échelle de l'écran de la v2), le même halo. La pulsation de la v1 (1,5 × pulsation ×
+// densité) est ici l'onde du pouls qui descend le flux net. Rien n'est peint là où il n'y a pas de piste. Par-dessus : les grains
+// nourriciers (le corps est translucide), la cible, le verre de la boîte ronde.
 // ======================================================================================================================
 const COMPOSE_PEAU_FS = `#version 300 es
 precision highp float;
 precision highp sampler2D;
 in vec2 vUv;
-uniform sampler2D uTrail, uFx, uCorps, uAretes, uFlux, uDentelle;
+uniform sampler2D uTrail, uChamp1, uCorps, uAretes;
 uniform vec2 uSim, uRes, uTexel, uMaille;
 uniform float uCell, uTime, uFlash;
 uniform vec4 uView;       // centre x, y (unités de monde), échelle (pixels par unité), -
-uniform vec3 uDeep[2], uMid[2], uHot[2];   // palette : veines, tissu
+uniform vec3 uDeep, uMid, uHot;   // palette (celle de la v1)
 uniform vec3 uTint;
-uniform vec4 uPouls;      // battement de la dentelle, battement des porteurs, -, systole (0..1)
+uniform vec4 uPulsation;  // l'onde du pouls : nombre d'onde, phase (ω t), netteté, amplitude
+uniform vec4 uPulsK;      // -, éclat de l'onde (la v1 : 1,5), -, -
 uniform vec4 uTrait;      // trait de secours (débogage) : demi-largeur de base, pente (× force), plancher, demi-pixel (unités de monde)
 uniform vec4 uDisque;     // boîte ronde : centre x, y, rayon ; w = 1 si elle existe
 uniform vec4 uCible;      // cible de croissance : x, y, rayon, force
 uniform vec4 uVoir;       // éclat du trait de secours, de la matière, -, des grains nourriciers
-uniform vec4 uMatiere;    // plancher des veines (la corde), plancher du tissu (part de la densité voulue entre les brins), seuil des brins, mode (1 : matière seule)
-uniform vec4 uMoyenne;    // niveau de la pyramide de la piste pour sa moyenne locale, confiance (de x à y, en part de la piste attendue), douceur du bord des brins
-uniform vec4 uBord;       // le contour vivant : de combien (en cellules, au plus) la dentelle déplace le bord des veines, du tissu ; niveau de la pyramide de la piste pour sa moyenne proche ; -
+uniform vec4 uMatiere;    // -, -, -, mode (1 : matière seule, sur fond noir, sans halo ni grain : outil de banc)
 out vec4 o;
 ${COMMON}
 ${ONDES_GLSL}
-${FORME_GLSL}
-// La dentelle : la piste des tisserands rapportée à sa moyenne locale (tx), seuillée. Un brin là où elle passe le seuil, au bord net à
-// toute échelle (anticrénelé sur aa, la variation de tx d'un pixel au suivant : la piste n'a qu'un texel par unité de monde au
-// téléphone, un gros plan sans seuil serait flou), plus vif en son cœur ; entre les brins, la membrane (fl). Moyenne voisine de 1.
-float brin(float tx, float aa, float fl){
-  float b = uMoyenne.w + aa;
-  float s = smoothstep(uMatiere.z - b, uMatiere.z + b, tx);
-  return fl + (1.0 - fl)*s*(0.45 + 0.55*clamp(tx/uMatiere.z, 1.0, 3.0));
-}
-// Dans les veines, la piste telle quelle (comme la v1) : le maillage serré que tissent les tisserands, une corde tressée, sans
-// trou franc (plancher des veines), plus vif sur ses nœuds. Moyenne voisine de 1
-float fibre(float tx){ return uMatiere.x + (1.0 - uMatiere.x)*clamp(tx, 0.0, 2.6); }
-// le motif de la matière : la corde dans les veines, la dentelle sur le tissu
-float motif(float tx, float aa, float cr){ return mix(brin(tx, aa, uMatiere.y), fibre(tx), cr); }
-// la hauteur de la matière (comme la v1 : 1 − exp(−0,9 × densité))
-float haut(float tx, float aa, float conf, float cr, float dens){
-  return 1.0 - exp(-0.9*uVoir.y*dens*mix(1.0, motif(tx, aa, cr), conf));
-}
+float height(vec2 uv){ return 1.0 - exp(-texture(uTrail, uv).r*uVoir.y*0.9); }
 float gLigne, gChaud;
 float hwTrait(float st){ return min(max(uTrait.x + uTrait.y*st, uTrait.z), 0.2*uCell) + uTrait.w; }
 float profil(float d){ float u = max(0.0, 1.0 - d*d/1.69); return u*u; }
@@ -458,7 +437,8 @@ void main(){
   vec2 scr = (vUv-0.5)*uRes;
   vec2 w = uView.xy + vec2(scr.x, -scr.y)/uView.z;
   vec2 uv = w/uSim;
-  bool seule = uMatiere.w > 0.5;    // outil de banc : la matière seule, sur fond noir, sans halo ni grain
+  vec2 px = 1.0/uSim;
+  bool seule = uMatiere.w > 0.5;
 
   // --- gélose (celle de la v1) ---
   float n1 = fbm(w*0.006 + vec2(uTime*0.01, 0.0));
@@ -478,49 +458,9 @@ void main(){
   col *= 1.0 - 0.62*smoothstep(0.30, 1.02, rd)*uDisque.w;
   if(seule) col = vec3(0.0);
 
-  // --- le corps logique, lu à travers les ondes : p est le point de la maille que montre ce pixel ---
+  // --- le corps logique sous ce pixel (les ondes courbent la maille) : la satisfaction, les grains, le trait de secours ---
   vec2 p = logique(w);
-  Forme F = forme(p);
-  // la dentelle des tisserands, rapportée à sa moyenne locale sur le lit (R / G dans la pyramide) : elle ne donne que la texture.
-  // Lue partout (ses dérivées à l'écran servent à l'anticrénelage), lisse (B-spline : pas de losanges de texels en gros plan)
-  vec4 mo = textureLod(uTrail, uv, uMoyenne.x);
-  float G = max(mo.r/max(mo.g, 0.05), 1e-3);
-  float tx = lisse(uTrail, uv, 1.0/uTexel).r/G;
-  float aa = fwidth(tx);
-  float T = 0.0, Tv = 0.0, chaud = 0.0, hx = 0.0, hy = 0.0;
-  // (la présence déborde un peu la matière : le bord vivant peut avancer jusque-là sans être coupé net)
-  if(F.dens > 0.0005 || F.pres > 0.02){
-    // là où les tisserands manquent encore (le front, une cellule neuve), la texture s'efface : un remplissage uni
-    float conf = smoothstep(uMoyenne.y, uMoyenne.z, G)*(1.0 - F.jeune);
-    // le contour vit : le bord des veines et du tissu avance là où les tisserands se pressent contre lui, recule là où ils
-    // manquent, de la même distance quelle que soit la veine (la ligne de niveau glisse de uBord × vb cellules : valeur + pente ×
-    // distance). L'axe d'une veine (pente nulle) ne bouge pas : une veine fine s'amincit par endroits, jamais ne se rompt. vb : la
-    // piste moins sa moyenne sur quelques unités (uBord.z : niveau de la pyramide), nulle en moyenne au bord d'une veine (où la
-    // piste décroît) : le bord ondule sans que la veine s'amincisse ni s'épaississe en moyenne
-    float vb = clamp(tx - textureLod(uTrail, uv, uBord.z).r/G, -0.8, 0.8)*conf;
-    // la pente de la crête et des présences, par cellule de la maille : différences sur un quart de cellule (et non les dérivées
-    // d'écran, constantes par bloc de 2 × 2 pixels : le bord s'y découpait en damier)
-    vec4 d0 = vec4(F.pres, F.crete, 0.0, F.ptissu);
-    vec4 gx = (lisse(uDentelle, clamp((p + vec2(0.25*uCell, 0.0))/uSim, 0.0, 1.0), uMaille) - d0)*4.0;
-    vec4 gy = (lisse(uDentelle, clamp((p + vec2(0.0, 0.25*uCell))/uSim, 0.0, 1.0), uMaille) - d0)*4.0;
-    float pc = length(vec2(gx.g, gy.g)), pp = length(vec2(gx.r, gy.r)), pt = length(vec2(gx.a, gy.a));
-    // dans les veines, le déplacement est en part de la demi-largeur de la veine (uBord.x pour la plus grosse) : un tronc ondule, un
-    // capillaire garde sa finesse
-    float hv = (uDent.y + (uDent.z - uDent.y)*pow(F.niv, uDent.w))/uDent.z;
-    float cr = smoothstep(0.80*uDent.x, 1.7*uDent.x, F.crete + uBord.x*hv*vb*pc);
-    float env = smoothstep(0.10, 0.40, F.pres + uBord.y*vb*pp);
-    float tis = smoothstep(0.10, 0.40, F.ptissu + uBord.y*vb*pt)*(1.0 - cr);
-    float dV = cr*(uLitK.y + (1.0 - uLitK.y)*F.niv)*uLitK.x, dT = tis*uLitK.z*(0.55 + 0.45*F.bm);
-    float k = 1.0 + uLitK.w*F.jeune*env;
-    float m = mix(1.0, motif(tx, aa, cr), conf);
-    T = (dV + dT)*k*m;
-    Tv = dV*k*m;
-    chaud = F.cr*F.niv*smoothstep(1.5, 3.0, tx)*conf;
-    // relief humide : la pente de la hauteur sur trois texels de piste, comme la v1
-    vec2 e = 1.5*uTexel;
-    hx = haut(texture(uTrail, uv + vec2(e.x, 0.0)).r/G, aa, conf, F.cr, F.dens) - haut(texture(uTrail, uv - vec2(e.x, 0.0)).r/G, aa, conf, F.cr, F.dens);
-    hy = haut(texture(uTrail, uv + vec2(0.0, e.y)).r/G, aa, conf, F.cr, F.dens) - haut(texture(uTrail, uv - vec2(0.0, e.y)).r/G, aa, conf, F.cr, F.dens);
-  }
+  vec4 cp = texture(uCorps, clamp(p/uSim, 0.0, 1.0));
 
   // --- trait de secours (débogage, bouton « Veines ») ---
   if(uVoir.x > 0.0){
@@ -540,25 +480,30 @@ void main(){
     }
   }
 
-  // --- la matière : ombrage de la v1 (rampe de couleur, relief humide, reflet) ---
-  T *= uVoir.y; Tv *= uVoir.y;
-  float d = 1.0 - exp(-T*0.9);
+  // --- la matière : la piste des agents, ombrée comme la v1 ---
+  float t = texture(uTrail, uv).r*uVoir.y;
+  vec2 tx = uTexel; float e = 1.5;
+  float hx = height(uv+vec2(tx.x*e,0.0)) - height(uv-vec2(tx.x*e,0.0));
+  float hy = height(uv+vec2(0.0,tx.y*e)) - height(uv-vec2(0.0,tx.y*e));
   vec3 nrm = normalize(vec3(-hx*2.2, -hy*2.2, 1.0));
   vec3 L = normalize(vec3(-0.45, -0.6, 0.66));
   float diff = clamp(dot(nrm, L), 0.0, 1.0);
   float spec = pow(clamp(dot(reflect(-L, nrm), vec3(0.0,0.0,1.0)), 0.0, 1.0), 26.0);
-  float fed = smoothstep(0.12, 0.5, F.sat);
   vec3 body = vec3(0.0);
   float cover = 0.0;
-  if(d > 0.0005){
-    float kv = clamp(Tv/max(T, 1e-4), 0.0, 1.0);     // part des veines dans la matière : leur palette
-    vec3 dp = mix(uDeep[1], uDeep[0], kv), mp = mix(uMid[1], uMid[0], kv), hp = mix(uHot[1], uHot[0], kv);
-    vec3 c = mix(dp, mp, smoothstep(0.05,0.7,d));
-    c = mix(c, hp, clamp(smoothstep(0.82,1.0,d)*0.55 + 0.35*chaud, 0.0, 1.0));
+  if(t > 0.0005){
+    float d = 1.0 - exp(-t*0.9);
+    float fed = smoothstep(0.12, 0.5, cp.b);
+    vec4 c1 = texture(uChamp1, uv);
+    float pulse = uPulsation.w > 0.0 ? pow(0.5 + 0.5*sin(c1.b*uPulsation.x - uPulsation.y), uPulsation.z)*uPulsation.w*c1.a : 0.0;
+    vec3 c = mix(uDeep, uMid, smoothstep(0.05,0.7,d));
+    c = mix(c, uHot, smoothstep(0.82,1.0,d)*0.55);
     float lum = dot(c, vec3(0.3,0.5,0.2));
-    c = mix(mix(vec3(lum), c, 0.3)*vec3(0.20,0.17,0.23), c, fed);
-    c *= 0.38 + 0.7*d + 0.35*uPouls.w*d;
+    vec3 starving = mix(vec3(lum), c, 0.3)*vec3(0.20,0.17,0.23);
+    c = mix(starving, c, fed);
+    c *= 0.35 + 0.5*d + uPulsK.y*pulse*d;
     if(uCible.w != 0.0){
+      // la matière frémit vers la cible de croissance (comme la matière appelée de la v1)
       float cd = distance(w, uCible.xy);
       float wave = pow(0.5+0.5*sin(cd*0.16 + uTime*9.0), 4.0);
       c *= 1.0 + smoothstep(uCible.z*5.0, uCible.z*2.5, cd)*abs(uCible.w)*0.6*(0.10 + 0.55*wave);
@@ -568,9 +513,11 @@ void main(){
   }
 #ifndef LITE
   if(!seule){
-    // le bord de la boîte porte une ombre douce, vers le bas à droite (la piste des effets fait l'ombre des porteurs)
+    // la matière et le bord de la boîte portent une ombre douce, vers le bas à droite (décalages de la v1 ramenés à l'écran de la v2)
+    float s1 = texture(uTrail, uv - vec2(1.8, 2.6)*px).r*uVoir.y, s2 = texture(uTrail, uv - vec2(4.0, 5.7)*px).r*uVoir.y;
+    float sh1 = 1.0 - exp(-s1*0.9), sh2 = 1.0 - exp(-s2*0.9);
     float wsh = smoothstep(-3.0, 5.0, length(dc - vec2(6.0, 9.0)) - uDisque.z)*uDisque.w;
-    col *= 1.0 - 0.18*wsh;
+    col *= 1.0 - 0.34*sh1 - 0.22*sh2 - 0.18*wsh;
   }
 #endif
   col = col*(1.0-cover*0.92) + body*(0.5 + 0.7*diff);
@@ -578,10 +525,10 @@ void main(){
 
   // --- grain nourricier : des cristaux vert pâle, qui s'éteignent à mesure qu'on les mange. Le corps est translucide : sous la
   // matière, le grain teinte encore la matière et ses cristaux scintillent au travers ---
-  if(F.grain > 0.004 && !seule){
+  if(cp.a > 0.004 && !seule){
     float cr2 = vnoise(w*0.33 + 11.0);
     float gl = pow(vnoise(w*0.8 + uTime*0.4), 6.0);
-    float m = smoothstep(0.0, 0.5, F.grain)*(0.35 + 0.65*F.grain)*uVoir.w;
+    float m = smoothstep(0.0, 0.5, cp.a)*(0.35 + 0.65*cp.a)*uVoir.w;
     col = mix(col, col*vec3(0.60, 0.95, 0.68), m*cover*0.6);
     col += (vec3(0.045,0.105,0.040)*(0.45 + 0.55*cr2) + vec3(0.25,0.45,0.22)*gl*0.35)*m*(1.0 + 1.5*cover);
   }
@@ -593,11 +540,6 @@ void main(){
     col = mix(col, vec3(0.62, 0.95, 1.0), clamp(an*uCible.w, 0.0, 1.0)*0.9);
     col += vec3(0.10, 0.26, 0.32)*smoothstep(r0, 0.0, cd)*uCible.w*(0.6 + 0.4*sin(uTime*3.2));
   }
-
-  // --- les grains de lumière des porteurs qui filent dans les veines (piste des effets) ---
-  vec4 fx = texture(uFx, uv)*uVoir.y;
-  col += vec3(1.0,0.76,0.36) * min(fx.r, 1.6) * 0.55;
-  col += vec3(0.42,0.34,0.52) * fx.g * 0.22;
 
   // --- le verre de la boîte ronde : rien de la matière n'y paraît ---
   if(uDisque.w > 0.5){
@@ -1125,13 +1067,13 @@ export class Renderer {
     this._suite(sim, time, lapse);
   }
 
-  // v2 : la peau. sim : SimPeau ; E : { pouls, ondes, dent, litK, matiere, moyenne (Peau.P), trait, disque [x, y, rayon, 1],
+  // v2 : la peau. sim : SimPeau ; E : { pulsation, pulsK, ondes, matiere (Peau.P), trait, disque [x, y, rayon, 1],
   // cible [x, y, rayon, force], voir [trait, matière, -, grains] }
   drawPeau(sim, time, E) {
     const gl = this.gl;
     this.resize();
     if (!this.scene) return;
-    sim.preparerImage();            // la pyramide de la piste : sa moyenne locale
+    sim.preparerImage();
     gl.disable(gl.BLEND);
     gl.bindVertexArray(this.vao);
     const cle = this.lite ? 'pPeauLite' : 'pPeauFull';
@@ -1141,11 +1083,9 @@ export class Renderer {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.scene.f);
     gl.viewport(0, 0, this.w, this.h);
     bindTex(gl, 0, sim.trail.a.t[0], pr.u.uTrail);
-    bindTex(gl, 1, sim.trail.a.t[1], pr.u.uFx);
+    bindTex(gl, 1, sim.champ.t[1], pr.u.uChamp1);
     bindTex(gl, 2, sim.corps, pr.u.uCorps);
     bindTex(gl, 3, sim.aretes, pr.u.uAretes);
-    bindTex(gl, 4, sim.flux, pr.u.uFlux);
-    bindTex(gl, 5, sim.dentelle, pr.u.uDentelle);
     gl.uniform2f(pr.u.uSim, sim.MW, sim.MH);
     gl.uniform2f(pr.u.uMaille, sim.W, sim.H);
     gl.uniform1f(pr.u.uCell, sim.cell);
@@ -1153,17 +1093,14 @@ export class Renderer {
     gl.uniform2f(pr.u.uRes, this.w, this.h);
     gl.uniform4fv(pr.u.uView, this.view);
     gl.uniform1f(pr.u.uTime, time);
-    gl.uniform3fv(pr.u.uDeep, this.deep.subarray(0, 6));
-    gl.uniform3fv(pr.u.uMid, this.mid.subarray(0, 6));
-    gl.uniform3fv(pr.u.uHot, this.hot.subarray(0, 6));
+    gl.uniform3fv(pr.u.uDeep, this.deep.subarray(0, 3));
+    gl.uniform3fv(pr.u.uMid, this.mid.subarray(0, 3));
+    gl.uniform3fv(pr.u.uHot, this.hot.subarray(0, 3));
     gl.uniform3fv(pr.u.uTint, this.tint);
-    gl.uniform4fv(pr.u.uPouls, E.pouls);
+    gl.uniform4fv(pr.u.uPulsation, E.pulsation);
+    gl.uniform4fv(pr.u.uPulsK, E.pulsK);
     gl.uniform4fv(pr.u.uOndes, E.ondes);
-    gl.uniform4fv(pr.u.uDent, E.dent);
-    gl.uniform4fv(pr.u.uLitK, E.litK);
     gl.uniform4fv(pr.u.uMatiere, E.matiere);
-    gl.uniform4fv(pr.u.uMoyenne, E.moyenne);
-    gl.uniform4fv(pr.u.uBord, E.bord);
     gl.uniform4f(pr.u.uTrait, E.trait[0], E.trait[1], 0.55 / z, 0.6 / z);     // jamais plus fin qu'un pixel, bord lissé sur un pixel
     gl.uniform4fv(pr.u.uDisque, E.disque);
     gl.uniform4fv(pr.u.uCible, E.cible);

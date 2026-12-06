@@ -82,13 +82,13 @@ test('biomasse, grains, boîte englobante et naissances', () => {
   assert.ok(b[2] <= (x1 - x0 + 5) * c && b[3] <= (y1 - y0 + 5) * c);      // deux cellules de marge : la crête lissée déborde d'autant
   for (let t = 0; t < 30; t++) {
     sc.tic(); peau.tic(M);
-    // deux classes d'agents (tisserands, porteurs) : des probabilités de naissance, un dépôt fini ; la fenêtre active tient dans les places
-    for (let s = 0; s < 2; s++) { assert.ok(peau.P.naitre[s] >= 0 && peau.P.naitre[s] * (1 + peau.P.naitre[2]) <= 1); assert.ok(peau.P.dep[s] >= 0 && isFinite(peau.P.dep[s])); }
+    // une seule sorte d'agents : une probabilité de naissance (sursaut du front compris), un dépôt fini ; la fenêtre active tient dans les places
+    assert.ok(peau.P.naitre[0] >= 0 && peau.P.naitre[0] < 1 && peau.P.naitre[2] >= 0); assert.ok(peau.P.dep[0] > 0 && isFinite(peau.P.dep[0]));
     assert.ok(peau.P.actifs > 0 && peau.P.actifs <= 262144);
     for (let k = 0; k < 6; k++) { const P = peau.pas(); assert.ok(Math.abs(P.pouls[0]) <= 1 && P.pouls[1] <= 1 && P.pouls[3] >= 0 && P.pouls[3] <= 1 && P.pouls[2] >= 0 && P.pouls[2] < 1); }
   }
   // après 3 s sans à-coup, le modèle de population a rejoint la demande
-  for (let s = 0; s < 2; s++) assert.ok(Math.abs(peau.est[s] - peau.mesures.demande[s]) < 0.12 * peau.mesures.demande[s] + 5, 'classe ' + s);
+  assert.ok(peau.mesures.demande > 0 && Math.abs(peau.est - peau.mesures.demande) < 0.12 * peau.mesures.demande + 5, `${peau.est} pour ${peau.mesures.demande}`);
   // un corps qui meurt : la biomasse affichée retombe sous le seuil en moins d'une seconde, les veines disparaissent au tic suivant
   const vivantes = []; for (let a = 0; a < M.n; a++) vivantes.push(M.list[a]);
   sc.couper(60, 45, 200);
@@ -129,8 +129,15 @@ test('les ondes : écart borné et tiré à la graine, versEcran et versLogique 
   }
   assert.ok(aller < 1e-6 && retour < 1e-6, `aller ${aller}, retour ${retour}`);
   assert.ok(detMin > 0.15, 'Jacobien ' + detMin);
-  // chaque onde cisaille de ondeK au plus (amplitude × nombre d'onde) : l'écart reste sous 2,5 cellules, et courbe vraiment les droites
-  for (let j = 0; j < 4; j++) { const o = a.P.ondes.subarray(4 * j, 4 * j + 4); assert.ok(Math.abs(o[3] * Math.hypot(o[0], o[1]) - REGLAGES_PEAU.ondeK) < 1e-6); }
+  // deux ondes d'axe (0°, 90°) et deux de diagonale (45°, 135°), à ondeBiais près ; chacune cisaille de ce que disent ses réglages
+  // (amplitude × nombre d'onde), sa longueur d'onde est dans l'intervalle voulu ; l'écart reste sous 2,5 cellules
+  for (let j = 0; j < 4; j++) {
+    const o = a.P.ondes.subarray(4 * j, 4 * j + 4), [l0, l1, s] = j % 2 ? REGLAGES_PEAU.ondeDiag : REGLAGES_PEAU.ondeAxe, k = Math.hypot(o[0], o[1]);
+    assert.ok(Math.abs(o[3] * k - s) < 1e-6);
+    assert.ok(2 * Math.PI / k >= l0 * c - 1e-9 && 2 * Math.PI / k <= l1 * c + 1e-9);
+    const th = Math.atan2(o[1], o[0]) * 180 / Math.PI;
+    assert.ok(Math.abs(th - 45 * j) <= REGLAGES_PEAU.ondeBiais + 1e-9, `onde ${j} : ${th}°`);
+  }
   assert.ok(max < 2.5 * c && moy > 0.25 * c, `écart max ${max}, moyen ${moy}`);
   // la dérivée analytique est celle de l'écart (différences finies)
   const h = 1e-3, f = (x, y) => Array.from(a.ecart(x, y)).slice(0, 2);
@@ -139,6 +146,25 @@ test('les ondes : écart borné et tiré à la graine, versEcran et versLogique 
     assert.ok(Math.abs((gx[0] - gx0[0]) / (2 * h) - e[2]) < 1e-6 && Math.abs((gy[0] - gy0[0]) / (2 * h) - e[3]) < 1e-6);
     assert.ok(Math.abs((gx[1] - gx0[1]) / (2 * h) - e[4]) < 1e-6 && Math.abs((gy[1] - gy0[1]) / (2 * h) - e[5]) < 1e-6);
   }
+});
+
+test('C1 : la graine du jeu courbe toute course droite de 5 pas de la maille (axes, diagonales) de plus de 0,25 cellule dans la boîte', () => {
+  // la course logique de 5 pas, du centre d'une cellule au centre de la cinquième suivante, montrée par versEcran : son plus grand écart
+  // à sa corde. Partout dans la boîte ronde de la partie (centre 60, 45 ; rayon 42 cellules), dans les 4 directions
+  const c = 8, peau = new Peau({ W: 120, H: 90, cell: c, graine: 1 }), SUB = 6;
+  let pire = 9, n = 0;
+  for (const [ux, uy] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+    for (let y = 3; y <= 87; y++) for (let x = 18; x <= 102; x++) {
+      if (Math.hypot(x - 60, y - 45) > 41 || Math.hypot(x + 5 * ux - 60, y + 5 * uy - 45) > 41) continue;
+      const pts = [];
+      for (let k = 0; k <= 5 * SUB; k++) pts.push(peau.versEcran((x + 0.5 + k / SUB * ux) * c, (y + 0.5 + k / SUB * uy) * c));
+      const [ax, ay] = pts[0], [bx, by] = pts[pts.length - 1], L = Math.hypot(bx - ax, by - ay);
+      let m = 0; for (const [px, py] of pts) m = Math.max(m, Math.abs((px - ax) * (by - ay) - (py - ay) * (bx - ax)) / L);
+      pire = Math.min(pire, m / c); n++;
+    }
+  }
+  assert.ok(n > 18000, n + ' courses');
+  assert.ok(pire > 0.25, `la course la plus droite s'écarte de ${pire.toFixed(3)} cellule de sa corde`);
 });
 
 test('la dentelle : présence de toute cellule vivante, crête des veines (demi-largeur voulue), tissu hors des veines', () => {

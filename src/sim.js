@@ -656,26 +656,24 @@ export class Sim {
 }
 
 // ======================================================================================================================
-// v2 — LA PEAU : « dentelle vivante sous enveloppe ». Le corps logique (src/v2/reseau.js) décide de tout ; le pilote
-// (src/v2/peau.js) le décrit dans de petites textures à la résolution de la maille. La carte graphique en tire :
-//   le lit     une fois par tic, dans le plan affiché (4 texels par cellule) : où la matière doit être et combien (crête des
-//              veines dont la demi-largeur suit D^(1/4), tissu, front), le flux net, l'axe des veines. C'est une fonction
-//              déterministe du corps : la forme, la hiérarchie et la couverture ne dépendent d'aucun agent ;
-//   les tisserands  des agents Physarum à la façon de la v1 (trois capteurs, rotation vers la piste la plus forte, fuite au-delà
-//              de la saturation, dépôt, diffusion, évaporation) qui vivent dans le lit et y tissent la dentelle : des brins
-//              et des trous qui naissent et meurent sans cesse, des faisceaux dans les troncs, un brin seul dans un
-//              capillaire, des mailles sur le tissu. Le lit est leur mur (ils n'en sortent pas) ; le flux net biaise leur cap
-//              et fait dériver la dentelle vers l'aval au rythme du pouls ;
-//   les porteurs   de rares agents qui filent sur l'axe des veines vers l'aval, chacun un grain de lumière (piste des effets).
-// La composition (src/render.js, drawPeau) dessine la matière : la densité voulue (le lit, recalculé au pixel près) modulée par
-// la dentelle des tisserands rapportée à sa propre moyenne locale (prise dans la pyramide de la piste, sur le lit seulement) : la
-// forme et l'éclat moyen restent ceux du corps logique, les agents ne donnent que la texture (pas de perles, pas de hiérarchie
-// qui flotte, pas de cellule vide là où ils manquent encore).
-// Rien de ce que calcule la carte graphique ne retourne à la logique.
+// v2 — LA PEAU : la matière visible est la traînée d'agents Physarum libres, ceux de la v1 (trois capteurs, rotation vers la
+// piste la plus forte, fuite au-delà de la saturation, dépôt, diffusion, évaporation). Le corps logique (src/v2/reseau.js) ne
+// leur sert qu'à trois choses, que le pilote (src/v2/peau.js) décrit dans de petites textures à la résolution de la maille :
+//   le masque   aucun agent ni dépôt hors des cellules vivantes (union de disques autour des cellules et de bandes entre deux
+//               cellules vivantes voisines, diagonales comprises, un peu plus larges le long des grosses veines) ; les agents
+//               naissent dans le corps, et seulement là ;
+//   l'attrait   un faible biais vers l'axe des veines, qui croît avec D (une colline basse, invisible, que flairent les capteurs) ;
+//               avec un poids de naissance qui croît de même : les troncs sont des faisceaux denses, les capillaires des réseaux
+//               fins, le tissu une dentelle sans direction ;
+//   le flux     il module la vitesse des agents (plus vite vers l'aval, au rythme du pouls) et leur dépôt (une onde part de
+//               l'amont à chaque battement et avive le dépôt sur son passage).
+// Une passe « champ », une fois par tic logique, tire du corps ces trois choses dans le plan affiché (4 texels par cellule) ; un pas
+// de peau fait trois passes (agents, dépôt, diffusion), comme la v1. La composition (src/render.js) montre la piste telle quelle,
+// avec la courbe de tons de la v1. Rien de ce que calcule la carte graphique ne retourne à la logique.
 //
 // Les ondes (Peau.P.ondes) : l'affichage courbe la maille par quatre vagues transverses tirées à la graine. Un point affiché q
-// montre le point logique logique(q) = q + ecart(q) ; ecran(p) en est l'inverse (Newton, trois pas). Le lit, la piste et les
-// agents sont dans le plan affiché ; seul le lit lit le corps, en logique(q). Le pilote fait exactement les mêmes calculs
+// montre le point logique logique(q) = q + ecart(q) ; ecran(p) en est l'inverse (Newton, trois pas). Le champ, la piste et les
+// agents sont dans le plan affiché ; seul le champ lit le corps, en logique(q). Le pilote fait exactement les mêmes calculs
 // (versLogique, versEcran) pour l'interface. Demande uOndes.
 export const ONDES_GLSL = `
 uniform vec4 uOndes[4];          // nombre d'onde (x, y, par unité de monde), phase, amplitude (unités de monde) ; déplacement transverse
@@ -701,7 +699,7 @@ mat2 jacLogique(vec2 q){
   return J;
 }
 vec2 ecran(vec2 p){
-  vec2 q = p;
+  vec2 q = p - ecart(p);
   for(int it = 0; it < 3; it++){
     vec2 d = vec2(0.0); mat2 J = mat2(1.0);
     for(int j = 0; j < 4; j++){
@@ -718,88 +716,107 @@ vec2 ecran(vec2 p){
 }
 `;
 
-// La forme du corps en un point logique p (unités de monde), commune au lit et à la composition : enveloppe (toute cellule
-// vivante), intérieur des veines (la crête au-dessus de sa ligne de niveau : demi-largeur selon D^(1/4)), niveau de la veine,
-// tissu, jeunesse, biomasse, et la densité de matière voulue (l'éclat moyen : tronc franc, veine la plus fine, tissu, front).
-// Demande uCorps, uDentelle, uFlux, uMaille, uSim, uDent (x : seuil de crête), uLitK.
-export const FORME_GLSL = `
-uniform vec4 uDent;      // seuil de crête (B-spline), demi-largeur de la veine la plus fine (cellules), de la plus forte, exposant
-uniform vec4 uLitK;      // densité voulue : tronc franc, part de la veine la plus fine, tissu, sursaut du front
-// lecture lisse d'une texture à la résolution de la maille (B-spline cubique en quatre lectures bilinéaires)
-vec4 lisse(sampler2D tx, vec2 uv, vec2 n){
-  vec2 st = uv*n - 0.5, i = floor(st), f = st - i;
-  vec2 w0 = (1.0 - f)*(1.0 - f)*(1.0 - f)/6.0, w1 = (4.0 - 6.0*f*f + 3.0*f*f*f)/6.0;
-  vec2 w2 = (1.0 + 3.0*f + 3.0*f*f - 3.0*f*f*f)/6.0, w3 = f*f*f/6.0;
-  vec2 g0 = w0 + w1, g1 = w2 + w3;
-  vec2 h0 = (i - 0.5 + w1/g0)/n, h1 = (i + 1.5 + w3/g1)/n;
-  return g0.y*(g0.x*texture(tx, h0) + g1.x*texture(tx, vec2(h1.x, h0.y))) + g1.y*(g0.x*texture(tx, vec2(h0.x, h1.y)) + g1.x*texture(tx, h1));
-}
-struct Forme { float env, cr, niv, tissu, jeune, bm, sat, grain, crete, pres, ptissu, dV, dT, dens; vec2 flux; };
-Forme forme(vec2 p){
-  Forme F;
-  vec2 cuv = clamp(p/uSim, 0.0, 1.0);
-  vec4 cp = lisse(uCorps, cuv, uMaille);           // biomasse, force au sommet, satisfaction, grain
-  vec4 de = lisse(uDentelle, cuv, uMaille);        // présence, amplitude de crête, amplitude × niveau, présence du tissu
-  vec4 fl = texture(uFlux, cuv);
-  float sc = uDent.x;
-  F.env = smoothstep(0.10, 0.40, de.r);            // l'enveloppe : toute cellule vivante, quelle que soit sa biomasse
-  F.cr = smoothstep(0.80*sc, 1.7*sc, de.g);        // l'intérieur des veines : le bord est à la ligne de niveau sc
-  F.niv = clamp(de.b/max(de.g, 1e-3), 0.0, 1.0);
-  F.tissu = smoothstep(0.10, 0.40, de.a)*(1.0 - F.cr);
-  F.jeune = fl.a;
-  F.bm = clamp(cp.r, 0.0, 1.0);
-  F.sat = cp.b; F.grain = cp.a; F.crete = de.g; F.pres = de.r; F.ptissu = de.a;
-  F.flux = (fl.rg*255.0 - 128.0)/63.5*fl.b;
-  F.dV = F.cr*(uLitK.y + (1.0 - uLitK.y)*F.niv)*uLitK.x;
-  F.dT = F.tissu*uLitK.z*(0.55 + 0.45*F.bm);
-  F.dens = (F.dV + F.dT)*(1.0 + uLitK.w*F.jeune*F.env);
-  return F;
-}
-`;
-
-// le lit : une fois par tic, pour chaque texel du plan affiché (4 par cellule), ce que montre le corps logique en ce point
-const PEAU_LIT_FS = `#version 300 es
+// La passe « champ » : pour chaque texel du plan affiché (4 par cellule), le point logique p qu'il montre, puis, à partir des
+// cellules d'un carré de 4 × 4 autour de p : la distance signée au masque (disques des cellules vivantes, bandes entre voisines
+// vivantes), l'attrait de la veine la plus attirante à portée (profil (1 − u²)², hauteur selon son niveau), le poids de naissance,
+// la jeunesse ; le flux net (direction affichée, intensité) et la distance de l'onde du pouls, pondérés par la présence des cellules.
+const PEAU_CHAMP_FS = `#version 300 es
 precision highp float;
 precision highp sampler2D;
 in vec2 vUv;
-uniform sampler2D uCorps, uDentelle, uFlux;
+uniform sampler2D uCorps, uAretes, uFlux, uDentelle, uOnde;
 uniform vec2 uSim, uMaille;
-uniform vec4 uLitP;              // densité voulue la plus forte (le lit est rapporté à elle : de 0 à 1), part des porteurs dans la veine la plus fine, -, -
-layout(location=0) out vec4 o0;  // R densité voulue (0..1) · G dedans (le mur des agents) · BA flux net affiché (direction × intensité)
-layout(location=1) out vec4 o1;  // R crête (l'axe des veines) · G jeunesse · B naissance d'un porteur (par unité de longueur de veine) · A intérieur des veines
+uniform float uCell;
+uniform vec4 uMasque;    // rayon d'une cellule, demi-largeur d'un lien, élargissement d'un tronc franc (cellules), douceur du bord (cellules)
+uniform vec4 uAttrait;   // hauteur de la veine la plus fine, demi-largeur du profil (cellules), -, -
+uniform vec4 uPoids;     // poids de naissance : tissu, veine la plus fine, tronc franc, -
+layout(location=0) out vec4 o0;   // R masque · G attrait · B poids de naissance · A jeunesse
+layout(location=1) out vec4 o1;   // RG flux net affiché (direction × intensité, 0..1) · B distance de l'onde (unités) · A intensité du flux
 ${ONDES_GLSL}
-${FORME_GLSL}
+float gSd, gAtt, gPr, gNiv;
+void attire(float d, float niv){
+  float hw = uAttrait.y + uMasque.z*niv, u = d/hw;
+  if(u >= 1.0) return;
+  float pr = (1.0 - u*u)*(1.0 - u*u), h = uAttrait.x + (1.0 - uAttrait.x)*niv;
+  if(pr*h > gAtt){ gAtt = pr*h; gPr = pr; gNiv = niv; }
+}
+void lien(vec2 g, vec2 a, vec2 b, float pa, float pb, float code){
+  if(pa < 0.02 || pb < 0.02) return;
+  vec2 ba = b - a, ga = g - a;
+  float d = length(ga - ba*clamp(dot(ga, ba)/dot(ba, ba), 0.0, 1.0));
+  float A = floor(code), niv = A > 0.5 ? (A - 1.0)/254.0 : -1.0;
+  gSd = min(gSd, d - (uMasque.y*min(pa, pb) + max(niv, 0.0)*uMasque.z));
+  if(niv >= 0.0) attire(d, niv);
+}
 void main(){
   vec2 q = vUv*uSim, p = logique(q);
-  Forme F = forme(p);
+  vec2 g = p/uCell - 0.5;
+  ivec2 c0 = ivec2(floor(g)), mx = ivec2(uMaille) - 1;
+  // presque tout le plan est hors du corps : quatre lectures bilinéaires de la présence couvrent le carré de 4 × 4 cellules
+  vec2 iu = 1.0/uMaille;
+  float tot = texture(uDentelle, (vec2(c0) + vec2(0.0, 0.0))*iu).r + texture(uDentelle, (vec2(c0) + vec2(2.0, 0.0))*iu).r
+            + texture(uDentelle, (vec2(c0) + vec2(0.0, 2.0))*iu).r + texture(uDentelle, (vec2(c0) + vec2(2.0, 2.0))*iu).r;
+  if(tot < 0.004){ o0 = vec4(0.0); o1 = vec4(0.0); return; }
+  float P[25];
+  for(int y = 0; y < 5; y++) for(int x = 0; x < 5; x++){
+    ivec2 c = c0 + ivec2(x - 1, y - 1);
+    P[y*5 + x] = (c.x < 0 || c.y < 0 || c.x > mx.x || c.y > mx.y) ? 0.0 : texelFetch(uDentelle, c, 0).r;
+  }
+  gSd = 9.0; gAtt = 0.0; gPr = 0.0; gNiv = 0.0;
+  for(int y = 0; y < 4; y++) for(int x = 0; x < 4; x++){
+    float pc = P[y*5 + x];
+    if(pc < 0.02) continue;
+    ivec2 c = c0 + ivec2(x - 1, y - 1);
+    vec2 a = vec2(c);
+    float S = texelFetch(uCorps, c, 0).g*255.0, niv = S > 0.5 ? (S - 1.0)/254.0 : -1.0;
+    float dn = length(g - a);
+    gSd = min(gSd, dn - (uMasque.x*pc + max(niv, 0.0)*uMasque.z));
+    if(niv >= 0.0) attire(dn, niv);
+    vec4 e = texelFetch(uAretes, c, 0);
+    lien(g, a, a + vec2(1.0, 0.0), pc, P[y*5 + x + 1], e.r);
+    lien(g, a, a + vec2(0.0, 1.0), pc, P[(y + 1)*5 + x], e.g);
+    lien(g, a, a + vec2(1.0, 1.0), pc, P[(y + 1)*5 + x + 1], e.b);
+    if(x > 0) lien(g, a, a + vec2(-1.0, 1.0), pc, P[(y + 1)*5 + x - 1], e.a);      // (depuis la colonne de gauche, trop loin pour compter)
+  }
+  float m = smoothstep(uMasque.w, -uMasque.w, gSd);
+  // poids de naissance : le tissu, et au-dessus le profil de la veine la plus attirante
+  float vw = uPoids.y + (uPoids.z - uPoids.y)*gNiv;
+  float w = m*(uPoids.x + max(0.0, vw - uPoids.x)*gPr);
+  // les quatre cellules autour de p, pondérées par la présence (une cellule morte ne tire pas l'onde ni le flux vers zéro)
+  vec2 f = g - vec2(c0);
+  float w00 = (1.0 - f.x)*(1.0 - f.y)*P[6], w10 = f.x*(1.0 - f.y)*P[7], w01 = (1.0 - f.x)*f.y*P[11], w11 = f.x*f.y*P[12];
+  float ws = w00 + w10 + w01 + w11;
+  vec4 fl = vec4(0.0); float od = 0.0;
+  if(ws > 1e-4){
+    ivec2 c10 = min(c0 + ivec2(1, 0), mx), c01 = min(c0 + ivec2(0, 1), mx), c11 = min(c0 + ivec2(1, 1), mx), cc = max(c0, ivec2(0));
+    fl = (w00*texelFetch(uFlux, cc, 0) + w10*texelFetch(uFlux, c10, 0) + w01*texelFetch(uFlux, c01, 0) + w11*texelFetch(uFlux, c11, 0))/ws;
+    od = (w00*texelFetch(uOnde, cc, 0).r + w10*texelFetch(uOnde, c10, 0).r + w01*texelFetch(uOnde, c01, 0).r + w11*texelFetch(uOnde, c11, 0).r)/ws;
+  }
+  vec2 fd = (fl.rg*255.0 - 128.0)/63.5;
+  float fk = length(fd);
+  vec2 dir = fk > 1e-3 ? fd/fk : vec2(0.0);
   // une direction logique v s'affiche selon J⁻¹ v (J : jacobienne de logique)
-  vec2 f = inverse(jacLogique(q))*F.flux;
-  float lf = length(f); if(lf > 1.0) f /= lf;
-  float dedans = max(F.env, F.cr);
-  // un porteur par unité de longueur de veine, quelle que soit sa largeur : le poids de naissance est inverse de la demi-largeur
-  float h = uDent.y + (uDent.z - uDent.y)*pow(F.niv, uDent.w);
-  o0 = vec4(F.dens/uLitP.x, dedans, f);
-  o1 = vec4(F.crete, F.jeune*F.env, F.cr*uDent.y/h*(uLitP.y + (1.0 - uLitP.y)*F.niv), F.cr);
+  vec2 da = inverse(jacLogique(q))*dir; float la = length(da); if(la > 1e-4) da /= la;
+  o0 = vec4(m, gAtt*m, w, fl.a*m);
+  o1 = vec4(da*fl.b, od, fl.b);
 }`;
 
-// Les agents. État : A = x, y (plan affiché, unités de monde), cap, énergie ; B = espèce (−1 place libre, 0 tisserand, 1 porteur),
-// drapeaux (4 né sur une cellule jeune ; porteur : 16 + éclat en partie décimale), âge, tempérament. La classe d'une place est
-// fixée par son tempérament : B.w ≥ uClasse, porteur.
+// Les agents. État : A = x, y (plan affiché, unités de monde), cap, -; B = état (−1 place libre, 0 en vie), drapeaux (4 né sur une
+// cellule jeune), âge, tempérament (fixe, tiré à la création : il varie la vitesse et la durée de vie de chaque place).
 const PEAU_AGENT_FS = `#version 300 es
 precision highp float;
 precision highp sampler2D;
-uniform sampler2D uA, uB, uTrail, uLit0, uLit1;
+uniform sampler2D uA, uB, uTrail, uChamp0, uChamp1;
 uniform vec2 uSim;               // taille du monde (unités)
-uniform float uDt, uFrameF, uClasse;
+uniform float uDt, uFrameF;
 uniform float uLignes;           // lignes de places actives : au-delà, une place est libérée (la fenêtre rétrécit)
 uniform vec4 uBoite;             // boîte englobante du corps affiché : x, y, largeur, hauteur
-uniform vec4 uNaitre;            // probabilité de naissance : tisserands, porteurs ; sursaut au front ; -
-uniform vec4 uPouls;             // battement de la dentelle, battement des porteurs, -, systole (0..1)
-uniform vec4 uTisse;             // tisserands : vitesse, distance du capteur, angle du capteur, virage
-uniform vec4 uTisse2;            // tisserands : agitation, saturation, attrait du lit, durée de vie (s)
-uniform vec4 uTisse3;            // tisserands : alignement sur l'axe des veines (part du virage par pas), -, -, -
-uniform vec4 uCourant;           // biais de cap vers l'aval, dérive vers l'aval (unités/s), vitesse des porteurs (unités/s), durée de vie des porteurs (s)
-uniform vec4 uPorte;             // porteurs : distance du capteur de crête, angle, virage, part de l'intérieur des veines sous laquelle le grain est livré
+uniform vec4 uNaitre;            // probabilité de naissance, -, sursaut au front, -
+uniform vec4 uPouls;             // battement du courant (−1..1), -, -, systole
+uniform vec4 uAgent;             // vitesse, distance du capteur, angle du capteur, virage
+uniform vec4 uAgent2;            // agitation, saturation, durée de vie (s), -
+uniform vec4 uAttrait;           // -, -, poids de l'attrait dans ce que flaire un agent, -
+uniform vec4 uCourant;           // biais de cap vers l'aval, élan vers l'aval, -, -
 layout(location=0) out vec4 oA;
 layout(location=1) out vec4 oB;
 // Tirage au sort en flottants seulement (voir AGENT_FS : pas d'entier non signé sur certaines puces de téléphone). Le pas de 4096 évite
@@ -814,158 +831,112 @@ void seedRnd(){
   gS = vec3(1.0 + md(a*289.0 + b + uFrameF*997.0, 30268.0), 1.0 + md(b*289.0 + c + uFrameF*911.0, 30306.0), 1.0 + md(c*289.0 + d + uFrameF*577.0, 30322.0));
   rnd(); rnd();
 }
-// ce que flaire un tisserand : sa piste, comme en v1 (au-delà de la saturation il la fuit : des mailles, pas des boudins), et un
-// peu le lit (la densité voulue) ; hors du lit, un mur
+// ce que flaire un capteur : sa piste, comme en v1 (au-delà de la saturation il la fuit : des mailles, pas des boudins), et un peu
+// l'attrait des veines ; hors du masque, un mur
 float sense(vec2 p){
   vec2 uv = p/uSim;
-  vec4 l = textureLod(uLit0, uv, 0.0);
-  if(l.g < 0.25) return -60.0;
-  float own = textureLod(uTrail, uv, 0.0).r, sat = uTisse2.y;
-  return log(1.0 + min(own, sat)) - 0.9*max(0.0, own - sat) + uTisse2.z*l.r;
+  vec4 c = textureLod(uChamp0, uv, 0.0);
+  if(c.r < 0.5) return -60.0;
+  float own = textureLod(uTrail, uv, 0.0).r, sat = uAgent2.y;
+  return log(1.0 + min(own, sat)) - 0.9*max(0.0, own - sat) + uAttrait.z*c.g;
 }
-float crete(vec2 p){ return textureLod(uLit1, p/uSim, 0.0).r; }
 void main(){
   ivec2 id = ivec2(gl_FragCoord.xy);
   vec4 A = texelFetch(uA, id, 0), B = texelFetch(uB, id, 0);
   if(gl_FragCoord.y >= uLignes){ oA = A; oB = vec4(-1.0, 0.0, 0.0, B.w); return; }
   seedRnd();
-  bool porteur = B.w >= uClasse;
-  float pl = porteur ? uPouls.y : uPouls.x;
 
   if(B.x < -0.5){
-    // place libre : un point tiré dans la boîte du corps ; on y naît selon ce que le lit y veut (et sa jeunesse). On tire
-    // d'abord, on lit ensuite : la plupart des places libres renoncent sans rien lire
+    // place libre : un point tiré dans la boîte du corps ; on y naît selon le poids de naissance du point (nul hors du masque) et sa
+    // jeunesse. On tire d'abord, on lit ensuite : la plupart des places libres renoncent sans rien lire
     oA = A; oB = vec4(-1.0, 0.0, 0.0, B.w);
-    float u = rnd(), k = porteur ? uNaitre.y : uNaitre.x;
+    float u = rnd(), k = uNaitre.x;
     if(u >= k*(1.0 + uNaitre.z)) return;
     vec2 p = uBoite.xy + vec2(rnd(), rnd())*uBoite.zw;
-    vec2 uv = p/uSim;
-    vec4 l0 = textureLod(uLit0, uv, 0.0), l1 = textureLod(uLit1, uv, 0.0);
-    float w = porteur ? l1.b : smoothstep(0.25, 0.6, l0.g);
-    if(u < k*w*(1.0 + uNaitre.z*l1.g)){
-      vec2 f = l0.ba;
-      float h = rnd()*6.2831853;
-      if(porteur) h = atan(f.y, f.x);
-      else if(dot(f, f) > 0.0025 && rnd() < 0.5) h = atan(f.y, f.x) + (pl < 0.0 ? 3.14159265 : 0.0) + (rnd() - 0.5)*1.4;
-      oA = vec4(p, h, 1.0);
-      oB = vec4(porteur ? 1.0 : 0.0, l1.g > 0.3 ? 4.0 : 0.0, 0.0, B.w);
+    vec4 c = textureLod(uChamp0, p/uSim, 0.0);
+    if(c.r >= 0.5 && u < k*c.b*(1.0 + uNaitre.z*c.a)){
+      oA = vec4(p, rnd()*6.2831853, 1.0);
+      oB = vec4(0.0, c.a > 0.3 ? 4.0 : 0.0, 0.0, B.w);
     }
     return;
   }
 
-  vec2 p = A.xy; float h = A.z, e = A.w;
-  vec4 l0 = textureLod(uLit0, p/uSim, 0.0), l1 = textureLod(uLit1, p/uSim, 0.0);
-  bool dehors = l0.g < 0.25;
+  vec2 p = A.xy; float h = A.z;
   float flag = mod(floor(B.y + 0.001), 8.0) >= 4.0 ? 4.0 : 0.0;
-  vec2 f = l0.ba; float fk = length(f), kq = min(1.0, fk*1.5);
-  float speed; vec2 derive = vec2(0.0); bool livre = false;
-  if(porteur){
-    // le porteur file vers l'aval sur l'axe de sa veine : il remonte la crête (trois capteurs) et garde le cap du flux ; il ne
-    // revient jamais en arrière (au creux du pouls il ralentit seulement)
-    float sd = uPorte.x, sa = uPorte.y;
-    float F = crete(p + vec2(cos(h), sin(h))*sd), L = crete(p + vec2(cos(h + sa), sin(h + sa))*sd), R = crete(p + vec2(cos(h - sa), sin(h - sa))*sd);
-    if(L > F && L >= R) h += uPorte.z; else if(R > F && R > L) h -= uPorte.z;
-    if(fk > 0.02){ float dh = mod(atan(f.y, f.x) - h + 3.14159265, 6.2831853) - 3.14159265; h += clamp(dh, -0.6*uPorte.z, 0.6*uPorte.z); }
-    else livre = true;
-    speed = 3.0 + uCourant.z*max(pl, 0.0)*kq;
-    if(l1.a < uPorte.w) livre = true;
-    flag = 16.0 + 0.9*min(1.0, 0.3 + kq);
-  } else {
-    // physarum, comme la v1 : trois capteurs, on tourne vers le plus fort
-    float sd = uTisse.y, sa = uTisse.z, tw = uTisse.w;
-    float F = sense(p + vec2(cos(h), sin(h))*sd);
-    float L = sense(p + vec2(cos(h + sa), sin(h + sa))*sd);
-    float R = sense(p + vec2(cos(h - sa), sin(h - sa))*sd);
-    if(F > L && F > R){ }
-    else if(F < L && F < R){ h += (rnd() - 0.5)*2.0*tw; }
-    else if(L > R){ h += tw; }
-    else { h -= tw; }
-    if(max(F, max(L, R)) < 0.03 && min(F, min(L, R)) > -1.0) h += (rnd() - 0.5)*0.8;
-    h += (rnd() - 0.5)*uTisse2.x;
-    // dans les veines, les brins se couchent le long de l'axe (dans un sens ou dans l'autre) : des faisceaux, des tresses ; le
-    // tissu garde une dentelle sans direction
-    if(fk > 0.02 && uTisse3.x > 0.0){
-      float da = mod(atan(f.y, f.x) - h + 3.14159265, 6.2831853) - 3.14159265;
-      if(da > 1.5707963) da -= 3.14159265; else if(da < -1.5707963) da += 3.14159265;
-      h += clamp(da, -tw, tw)*uTisse3.x*l1.a;
-    }
-    speed = uTisse.x*(0.85 + 0.3*fract(B.w*13.7));
-    // le flux, au rythme du pouls : un léger biais de cap, et toute la dentelle dérive vers l'aval sans que les agents perdent
-    // leur cap (ils continuent de tisser) ; au creux, elle recule un peu
-    if(fk > 0.02){
-      float dh = mod(atan(f.y, f.x) + (pl < 0.0 ? 3.14159265 : 0.0) - h + 3.14159265, 6.2831853) - 3.14159265;
-      h += clamp(dh, -tw, tw)*uCourant.x*abs(pl)*kq;
-      derive = f/fk*kq*pl*uCourant.y;
-    }
+  // physarum, comme la v1 : trois capteurs, on tourne vers le plus fort
+  float sd = uAgent.y, sa = uAgent.z, tw = uAgent.w;
+  float F = sense(p + vec2(cos(h), sin(h))*sd);
+  float L = sense(p + vec2(cos(h + sa), sin(h + sa))*sd);
+  float R = sense(p + vec2(cos(h - sa), sin(h - sa))*sd);
+  if(F > L && F > R){ }
+  else if(F < L && F < R){ h += (rnd() - 0.5)*2.0*tw; }
+  else if(L > R){ h += tw; }
+  else { h -= tw; }
+  if(max(F, max(L, R)) < 0.03 && min(F, min(L, R)) > -1.0) h += (rnd() - 0.5)*0.8;
+  h += (rnd() - 0.5)*uAgent2.x;
+  // le flux net, au rythme du pouls : un léger biais de cap vers l'aval, et l'élan (plus vite vers l'aval, moins vite vers l'amont)
+  float speed = uAgent.x*(0.85 + 0.3*fract(B.w*13.7));
+  vec4 c1 = textureLod(uChamp1, p/uSim, 0.0);
+  float fk = length(c1.rg);
+  if(fk > 0.02){
+    float kq = min(1.0, fk*1.5), fa = atan(c1.g, c1.r);
+    float dh = mod(fa - h + 3.14159265, 6.2831853) - 3.14159265;
+    h += clamp(dh, -tw, tw)*uCourant.x*max(uPouls.x, 0.0)*kq;
+    speed *= max(0.2, 1.0 + uCourant.y*kq*uPouls.x*cos(fa - h));
   }
-  vec2 np = p + (vec2(cos(h), sin(h))*speed + derive)*uDt;
-  // le bord du lit ne se franchit pas de l'intérieur : demi-tour (un porteur, lui, a livré son grain)
-  if(!dehors && textureLod(uLit0, np/uSim, 0.0).g < 0.25){ np = p; h += 3.14159265 + (rnd() - 0.5)*1.6; if(porteur) livre = true; }
-  if(dehors) e -= uDt*4.0;
-  float age = B.z + uDt, sp = porteur ? 1.0 : 0.0, vie = porteur ? uCourant.w : uTisse2.w;
-  if(e <= 0.0 || livre || age > vie*(0.6 + 0.8*fract(B.w*17.31))){ sp = -1.0; flag = 0.0; }
-  oA = vec4(np, h, e);
+  vec2 np = p + vec2(cos(h), sin(h))*speed*uDt;
+  // le bord du masque, comme un mur de la v1 : on reste sur place et on repart dans une direction tirée au sort
+  if(textureLod(uChamp0, np/uSim, 0.0).r < 0.5){ np = p; h = rnd()*6.2831853; }
+  float age = B.z + uDt, sp = 0.0;
+  // hors du masque (le corps s'est retiré de sous l'agent), passé son temps : la place se libère, sans rien déposer
+  if(textureLod(uChamp0, np/uSim, 0.0).r < 0.5 || age > uAgent2.z*(0.6 + 0.8*fract(B.w*17.31))){ sp = -1.0; flag = 0.0; }
+  oA = vec4(np, h, 1.0);
   oB = vec4(sp, flag, age, B.w);
 }`;
 
-// dépôt : un point par tisserand dans sa piste ; un porteur dépose une tache ronde dans le canal des grains de lumière
+// dépôt : un point par agent en vie, avivé par l'onde du pouls là où elle passe
 const PEAU_POINT_VS = `#version 300 es
 precision highp float;
 precision highp sampler2D;
-uniform sampler2D uA, uB;
+uniform sampler2D uA, uB, uChamp1;
 uniform vec2 uSim;
 uniform int uAW;
-uniform vec4 uDep;       // dépôt d'un tisserand, -, -, -
-uniform float uFxK;
-uniform vec4 uGrain;     // -, taille du grain (texels), éclat, -
-out vec4 vCol; out vec4 vFx;
+uniform vec4 uDep;        // dépôt d'un agent, -, -, -
+uniform vec4 uPulsation;  // l'onde du pouls : nombre d'onde, phase (ω t), netteté, amplitude
+uniform vec4 uPulsK;      // surcroît de dépôt sur l'onde, -, -, -
+out float vDep;
 void main(){
   ivec2 id = ivec2(gl_VertexID % uAW, gl_VertexID / uAW);
   vec4 B = texelFetch(uB, id, 0);
-  vCol = vec4(0.0); vFx = vec4(0.0);
+  vDep = 0.0;
   gl_PointSize = 1.0;
   if(B.x < -0.5){ gl_Position = vec4(-5.0, -5.0, 0.0, 1.0); return; }     // place libre : rien à déposer
   vec4 A = texelFetch(uA, id, 0);
-  float size = 1.0;
-  if(B.x > 0.5){ float c = floor(B.y + 0.001); size = uGrain.y; vFx.r = uGrain.z*(B.y - c)/0.9; }
-  else { vCol.r = uDep.x; if(mod(floor(B.y/4.0 + 0.001), 2.0) > 0.5) vFx.b = 0.5*uFxK; }
+  vec4 c1 = textureLod(uChamp1, A.xy/uSim, 0.0);
+  float pu = uPulsation.w > 0.0 ? pow(0.5 + 0.5*sin(c1.b*uPulsation.x - uPulsation.y), uPulsation.z)*uPulsation.w*c1.a : 0.0;
+  vDep = uDep.x*(1.0 + uPulsK.x*pu);
   gl_Position = vec4(A.xy/uSim*2.0 - 1.0, 0.0, 1.0);
-  gl_PointSize = size;
 }`;
 const PEAU_POINT_FS = `#version 300 es
 precision highp float;
-in vec4 vCol; in vec4 vFx;
-layout(location=0) out vec4 o0;
-layout(location=1) out vec4 o1;
-void main(){
-  vec2 q = gl_PointCoord*2.0 - 1.0;
-  o0 = vCol; o1 = vFx*smoothstep(1.0, 0.25, length(q));
-}`;
+in float vDep;
+out vec4 o;
+void main(){ o = vec4(vDep, 0.0, 0.0, 0.0); }`;
 
-// diffusion et évaporation. R : la piste des tisserands (diffusion et évaporation de la v1) ; G : l'intérieur du lit. La
-// composition prend la moyenne locale de la piste dans la pyramide de la texture (generateMipmap, une fois par image) : R / G
-// y est la moyenne de la piste sur le lit seulement, et la piste rapportée à elle ne garde que la texture. Hors du lit, tout
-// s'efface vite (un corps qui se rétracte ne laisse pas de fantôme)
+// diffusion et évaporation (celles de la v1). R : la piste ; G : le masque (pour les outils de banc). Hors du masque, la piste
+// garde uHors par pas (0 : rien ne reste hors du corps)
 const PEAU_DIFFUSE_FS = `#version 300 es
 precision highp float;
 precision highp sampler2D;
-uniform sampler2D uTrail, uFx, uLit0;
-uniform vec4 uDecay, uFxDecay; uniform float uDiff, uFxDiff, uHors; uniform vec2 uInv;
-layout(location=0) out vec4 o0;
-layout(location=1) out vec4 o1;
+uniform sampler2D uTrail, uChamp0;
+uniform float uDecay, uDiff, uHors; uniform vec2 uInv;
+out vec4 o;
 void main(){
   ivec2 p = ivec2(gl_FragCoord.xy);
-  vec4 c = texelFetch(uTrail, p, 0), s = vec4(0.0);
-  vec4 fc = texelFetch(uFx, p, 0), fs = vec4(0.0);
-  for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
-    s += texelFetch(uTrail, p + ivec2(x, y), 0);
-    fs += texelFetch(uFx, p + ivec2(x, y), 0);
-  }
-  s /= 9.0;
-  float dedans = textureLod(uLit0, gl_FragCoord.xy*uInv, 0.0).g;
-  float k = mix(uHors, 1.0, smoothstep(0.05, 0.3, dedans));
-  o0 = vec4(mix(c.r, s.r, uDiff)*uDecay.x*k, dedans, 0.0, 0.0);
-  o1 = mix(fc, fs/9.0, uFxDiff)*uFxDecay;
+  float c = texelFetch(uTrail, p, 0).r, s = 0.0;
+  for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++) s += texelFetch(uTrail, p + ivec2(x, y), 0).r;
+  float m = textureLod(uChamp0, gl_FragCoord.xy*uInv, 0.0).r;
+  o = vec4(mix(c, s/9.0, uDiff)*uDecay*mix(uHors, 1.0, smoothstep(0.35, 0.65, m)), m, 0.0, 0.0);
 }`;
 
 export class SimPeau {
@@ -981,22 +952,18 @@ export class SimPeau {
     this.AW = agentsW; this.AH = agentsH; this.N = agentsW * agentsH;
     const F = gl.FLOAT, HF = gl.HALF_FLOAT, NEAR = gl.NEAREST, LIN = gl.LINEAR, UB = gl.UNSIGNED_BYTE;
     this.agents = double(gl, agentsW, agentsH, gl.RGBA32F, gl.RGBA, F, NEAR, 2);
-    this.trail = double(gl, this.TW, this.TH, gl.RGBA16F, gl.RGBA, HF, LIN, 2);   // [piste (R tisserands, G intérieur du lit), fx (r grains, b naissances)]
-    // la piste a sa pyramide (la moyenne locale que lit la composition) : allouée ici une fois pour toutes, refaite à chaque image
-    for (const t of [this.trail.a.t[0], this.trail.b.t[0]]) {
-      gl.bindTexture(gl.TEXTURE_2D, t); gl.generateMipmap(gl.TEXTURE_2D);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    }
+    this.trail = double(gl, this.TW, this.TH, gl.RGBA16F, gl.RGBA, HF, LIN, 1);   // R la piste, G le masque
     // les textures du pilote, à la résolution de la maille
     this.corps = tex(gl, this.W, this.H, gl.RGBA8, gl.RGBA, UB, LIN);
     this.aretes = tex(gl, this.W, this.H, gl.RGBA32F, gl.RGBA, F, NEAR);
     this.flux = tex(gl, this.W, this.H, gl.RGBA8, gl.RGBA, UB, LIN);
-    this.dentelle = tex(gl, this.W, this.H, gl.RGBA8, gl.RGBA, UB, LIN);    // présence, crête des veines, niveau, présence du tissu
-    // le lit, dans le plan affiché, à LK texels par cellule (deux cibles : voir PEAU_LIT_FS), refait à chaque tic
+    this.dentelle = tex(gl, this.W, this.H, gl.RGBA8, gl.RGBA, UB, LIN);    // présence, amplitude de veine, niveau, présence du tissu
+    this.onde = tex(gl, this.W, this.H, gl.R32F, gl.RED, F, NEAR);          // distance de l'onde du pouls (unités)
+    // le champ, dans le plan affiché, à LK texels par cellule (deux cibles : voir PEAU_CHAMP_FS), refait à chaque tic
     this.LK = 4; this.LW = this.W * this.LK; this.LH = this.H * this.LK;
-    this.lit = target(gl, this.LW, this.LH, gl.RGBA16F, gl.RGBA, HF, LIN, 2);
+    this.champ = target(gl, this.LW, this.LH, gl.RGBA16F, gl.RGBA, HF, LIN, 2);
     this.version = -1;
-    this.pLit = program(gl, FULL_VS, PEAU_LIT_FS, 'peau-lit');
+    this.pChamp = program(gl, FULL_VS, PEAU_CHAMP_FS, 'peau-champ');
     this.pAgent = program(gl, FULL_VS, PEAU_AGENT_FS, 'peau-agent');
     this.pPoint = program(gl, PEAU_POINT_VS, PEAU_POINT_FS, 'peau-point');
     this.pDiff = program(gl, FULL_VS, PEAU_DIFFUSE_FS, 'peau-diffuse');
@@ -1021,12 +988,12 @@ export class SimPeau {
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.AW, this.AH, gl.RGBA, gl.FLOAT, b);
     }
     gl.clearColor(0, 0, 0, 0);
-    for (const f of [this.trail.a.f, this.trail.b.f, this.lit.f]) { gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.clear(gl.COLOR_BUFFER_BIT); }
+    for (const f of [this.trail.a.f, this.trail.b.f, this.champ.f]) { gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.clear(gl.COLOR_BUFFER_BIT); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     this.version = -1;
   }
 
-  // envoie les textures du pilote si elles ont changé (une fois par tic logique : 4 × W × H texels), puis refait le lit
+  // envoie les textures du pilote si elles ont changé (une fois par tic logique : 4 × W × H texels, plus l'onde), puis refait le champ
   televerser(peau) {
     if (peau.version === this.version) return false;
     const gl = this.gl;
@@ -1039,31 +1006,37 @@ export class SimPeau {
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.W, this.H, gl.RGBA, gl.UNSIGNED_BYTE, peau.flux);
     gl.bindTexture(gl.TEXTURE_2D, this.dentelle);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.W, this.H, gl.RGBA, gl.UNSIGNED_BYTE, peau.dentelle);
+    gl.bindTexture(gl.TEXTURE_2D, this.onde);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.W, this.H, gl.RED, gl.FLOAT, peau.onde);
     this.version = peau.version;
-    this.faireLit(peau.P);
+    this.faireChamp(peau.P);
     return true;
   }
 
-  // la passe du lit (une fois par tic) : ce que montre le corps, dans le plan affiché
-  faireLit(P) {
-    const gl = this.gl, pr = this.pLit;
+  // la passe du champ (une fois par tic) : le masque, l'attrait, les naissances, le flux et l'onde, dans le plan affiché
+  faireChamp(P) {
+    const gl = this.gl, pr = this.pChamp;
     gl.bindVertexArray(this.vao);
     gl.disable(gl.BLEND);
     gl.useProgram(pr.p);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.lit.f);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.champ.f);
     gl.viewport(0, 0, this.LW, this.LH);
     bindTex(gl, 0, this.corps, pr.u.uCorps);
-    bindTex(gl, 1, this.dentelle, pr.u.uDentelle);
+    bindTex(gl, 1, this.aretes, pr.u.uAretes);
     bindTex(gl, 2, this.flux, pr.u.uFlux);
+    bindTex(gl, 3, this.dentelle, pr.u.uDentelle);
+    bindTex(gl, 4, this.onde, pr.u.uOnde);
     gl.uniform2f(pr.u.uSim, this.MW, this.MH);
     gl.uniform2f(pr.u.uMaille, this.W, this.H);
+    gl.uniform1f(pr.u.uCell, this.cell);
     gl.uniform4fv(pr.u.uOndes, P.ondes);
-    gl.uniform4fv(pr.u.uDent, P.dent);
-    gl.uniform4fv(pr.u.uLitK, P.litK);
-    gl.uniform4fv(pr.u.uLitP, P.litP);
+    gl.uniform4f(pr.u.uMasque, P.masque[0], P.masque[1], P.masque[2], 0.6 / this.cell);    // bord du masque adouci sur ±0,6 unité
+    gl.uniform4fv(pr.u.uAttrait, P.attrait);
+    gl.uniform4fv(pr.u.uPoids, P.poids);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
+  faireLit(P) { this.faireChamp(P); }     // (l'ancien nom, pour les outils de banc)
 
   // un pas de peau ; P : les nombres du pilote (Peau.P). passes : 1 agents, 2 dépôt, 4 diffusion (7 en jeu ; le reste pour le banc)
   step(P, passes = 7) {
@@ -1091,20 +1064,18 @@ export class SimPeau {
       bindTex(gl, 0, this.agents.a.t[0], pr.u.uA);
       bindTex(gl, 1, this.agents.a.t[1], pr.u.uB);
       bindTex(gl, 2, this.trail.a.t[0], pr.u.uTrail);
-      bindTex(gl, 3, this.lit.t[0], pr.u.uLit0);
-      bindTex(gl, 4, this.lit.t[1], pr.u.uLit1);
+      bindTex(gl, 3, this.champ.t[0], pr.u.uChamp0);
+      bindTex(gl, 4, this.champ.t[1], pr.u.uChamp1);
       gl.uniform2f(pr.u.uSim, this.MW, this.MH);
       gl.uniform1f(pr.u.uDt, P.dt);
       gl.uniform1f(pr.u.uFrameF, this.frame % 16384);
-      gl.uniform1f(pr.u.uClasse, P.classe);
       gl.uniform4fv(pr.u.uBoite, P.boite);
       gl.uniform4fv(pr.u.uNaitre, P.naitre);
       gl.uniform4fv(pr.u.uPouls, P.pouls);
-      gl.uniform4fv(pr.u.uTisse, P.tisse);
-      gl.uniform4fv(pr.u.uTisse2, P.tisse2);
-      gl.uniform4fv(pr.u.uTisse3, P.tisse3);
+      gl.uniform4fv(pr.u.uAgent, P.agent);
+      gl.uniform4fv(pr.u.uAgent2, P.agent2);
+      gl.uniform4fv(pr.u.uAttrait, P.attrait);
       gl.uniform4fv(pr.u.uCourant, P.courant);
-      gl.uniform4fv(pr.u.uPorte, P.porte);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       this.agents.swap();
     }
@@ -1118,11 +1089,12 @@ export class SimPeau {
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
       bindTex(gl, 0, this.agents.a.t[0], pr.u.uA);
       bindTex(gl, 1, this.agents.a.t[1], pr.u.uB);
+      bindTex(gl, 2, this.champ.t[1], pr.u.uChamp1);
       gl.uniform2f(pr.u.uSim, this.MW, this.MH);
       gl.uniform1i(pr.u.uAW, this.AW);
       gl.uniform4fv(pr.u.uDep, P.dep);
-      gl.uniform1f(pr.u.uFxK, P.fxK);
-      gl.uniform4fv(pr.u.uGrain, P.grain);
+      gl.uniform4fv(pr.u.uPulsation, P.pulsation);
+      gl.uniform4fv(pr.u.uPulsK, P.pulsK);
       gl.drawArrays(gl.POINTS, 0, vues * this.AW);
       gl.disable(gl.BLEND);
     }
@@ -1134,13 +1106,10 @@ export class SimPeau {
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.trail.b.f);
       gl.viewport(0, 0, this.TW, this.TH);
       bindTex(gl, 0, this.trail.a.t[0], pr.u.uTrail);
-      bindTex(gl, 1, this.trail.a.t[1], pr.u.uFx);
-      bindTex(gl, 2, this.lit.t[0], pr.u.uLit0);
-      gl.uniform4fv(pr.u.uDecay, P.decay);
-      gl.uniform4fv(pr.u.uFxDecay, P.fxDecay);
+      bindTex(gl, 1, this.champ.t[0], pr.u.uChamp0);
+      gl.uniform1f(pr.u.uDecay, P.decay[0]);
       gl.uniform2f(pr.u.uInv, 1 / this.TW, 1 / this.TH);
       gl.uniform1f(pr.u.uDiff, P.diff);
-      gl.uniform1f(pr.u.uFxDiff, P.fxDiff);
       gl.uniform1f(pr.u.uHors, P.hors);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       this.trail.swap();
@@ -1148,15 +1117,11 @@ export class SimPeau {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
-  // avant de composer une image : la pyramide de la piste (sa moyenne locale à toutes les échelles)
-  preparerImage() {
-    const gl = this.gl;
-    gl.bindTexture(gl.TEXTURE_2D, this.trail.a.t[0]);
-    gl.generateMipmap(gl.TEXTURE_2D);
-  }
+  // avant de composer une image : rien (la composition lit la piste telle quelle)
+  preparerImage() {}
 
   // ---- outils de banc (diagnostic seulement : rien de ceci n'est lu par la logique ni par le pilote) ----
-  // état de tous les agents : { A: x, y, cap, énergie ; B: espèce (−1 libre, 0 tisserand, 1 porteur), drapeau, âge, tempérament }
+  // état de tous les agents : { A: x, y, cap, - ; B: état (−1 libre, 0 en vie), drapeau, âge, tempérament }
   lireAgents() {
     const gl = this.gl, A = new Float32Array(this.N * 4), B = new Float32Array(this.N * 4);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.agents.a.f);
@@ -1166,8 +1131,7 @@ export class SimPeau {
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
     return { A, B };
   }
-  // la piste autour d'un point du monde affiché : moyenne par texel de chaque canal (R tisserands, G intérieur du lit) sur un
-  // carré de demi-côté r (unités)
+  // la piste autour d'un point du monde affiché : moyenne par texel de chaque canal (R piste, G masque) sur un carré de demi-côté r (unités)
   sonder(x, y, r) {
     const gl = this.gl, f = this.finesse;
     const x0 = Math.max(0, Math.floor((x - r) * f)), y0 = Math.max(0, Math.floor((y - r) * f));
