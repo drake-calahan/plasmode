@@ -5,7 +5,7 @@
 
 import { executeur, publier } from './monde.js';
 import { refusReglage } from './parametres.js';
-import { poserIntention, rappelerIntention, rappelerIntentions, limiterIntentions, recalculerAttrait } from './intention.js';
+import { poserIntention, rappelerIntention, rappelerIntentions, limiterIntentions, recalculerAttrait, aPortee } from './intention.js';
 import { couperSegment } from './coupe.js';
 
 /** Publie le refus de la commande `c` pour la raison `raison` ; `org` : l'organisme s'il est valide, sinon 0. */
@@ -38,12 +38,15 @@ function pointValide(monde, x, y) {
 /**
  * `{ type: 'appeler', org, x, y }` : pose une intention à la cellule (x, y) (intention.js : numéro, au plus
  * P.intentionsMax, la plus ancienne remplacée, atteinte tout de suite si le corps occupe déjà la cible).
- * Refus : 'organisme inconnu', 'organisme mort', 'coordonnées invalides', 'mur'.
+ * Refus : 'organisme inconnu', 'organisme mort', 'coordonnées invalides', 'mur', 'hors de portée' (la cible
+ * n'attirerait aucune cellule de l'organisme : toutes sont à P.porteeIntention ou plus, murs contournés ; intention.js,
+ * aPortee).
  */
 function appeler(monde, c) {
   const org = organismeDe(monde, c); if (!org) return;
   if (!celluleValide(monde, c.x, c.y)) { refuser(monde, c, org.id, 'coordonnées invalides'); return; }
   if (monde.mur[c.y * monde.L + c.x]) { refuser(monde, c, org.id, 'mur'); return; }
+  if (!aPortee(monde, org, c.x, c.y)) { refuser(monde, c, org.id, 'hors de portée'); return; }
   poserIntention(monde, org, c.x, c.y);
 }
 

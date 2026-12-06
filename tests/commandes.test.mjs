@@ -86,6 +86,43 @@ test('appeler : refus (organisme inconnu ou mort, coordonnées hors de la maille
   assert.equal(refus(jouer(monde, { type: 'appeler', org: 2, x: 5, y: 5 }))[0].raison, 'organisme mort');
 });
 
+// Une intention qui n'attirerait aucune cellule du corps (plus de porteeIntention pas jusqu'à lui, en contournant les
+// murs) est refusée : le joueur l'apprend tout de suite, au lieu qu'elle garde une place sans rien tirer.
+test('appeler : refus « hors de portée » si aucune cellule de l\'organisme n\'est à moins de porteeIntention de la cible, murs contournés', () => {
+  const monde0 = (mur) => {
+    const monde = creerMonde({ largeur: 120, hauteur: 70, graine: 1 });
+    installerRegles(monde);
+    if (mur) for (let y = 1; y <= mur; y++) monde.mur[y * 120 + 40] = 1;
+    const org = creerCorps(monde, { nom: 'joueur', joueur: true });
+    semer(monde, org, 20, 35, 2);
+    return { monde, org };
+  };
+  const accepte = (monde, org, x, y) => {
+    const e = jouer(monde, { type: 'appeler', org: 1, x, y });
+    assert.deepEqual(refus(e), [], `(${x}, ${y})`);
+    assert.deepEqual(org.etat.intentions.map(t => [t.x, t.y]).at(-1), [x, y]);
+    let tire = 0; for (let a = 0; a < org.n; a++) if (org.attrait[org.liste[a]] > 0) tire++;
+    assert.ok(tire > 0, `(${x}, ${y}) : aucune cellule du corps n'est attirée`);
+  };
+  const refuse = (monde, org, x, y) => {
+    const avant = JSON.stringify(org.etat.intentions), attrait = org.attrait.slice();
+    const e = jouer(monde, { type: 'appeler', org: 1, x, y });
+    assert.equal(e.length, 1, `(${x}, ${y})`);
+    assert.deepEqual({ type: e[0].type, commande: e[0].commande, org: e[0].org, raison: e[0].raison }, { type: 'refus', commande: 'appeler', org: 1, raison: 'hors de portée' }, `(${x}, ${y})`);
+    assert.equal(JSON.stringify(org.etat.intentions), avant);
+    assert.deepEqual(org.attrait, attrait);
+  };
+  {
+    const { monde, org } = monde0(0);
+    accepte(monde, org, 60, 35);          // 38 pas du bord du corps
+    refuse(monde, org, 100, 35);          // 78 pas
+    jouer(monde, { type: 'regler', org: 1, nom: 'porteeIntention', valeur: 100 });
+    accepte(monde, org, 100, 35);         // à portée une fois la portée allongée
+  }
+  { const { monde, org } = monde0(50); accepte(monde, org, 60, 35); }   // détour d'environ 52 pas par le haut du mur
+  { const { monde, org } = monde0(62); refuse(monde, org, 60, 35); }    // détour d'environ 70 pas : hors de portée
+});
+
 test('intention atteinte : retirée dès qu\'une cellule de l\'organisme occupe la cible, événement intentionAtteinte', () => {
   const { monde, a } = petitMonde();
   jouer(monde, { type: 'appeler', org: 1, x: 20, y: 5 });

@@ -48,7 +48,7 @@ export function semer(monde, org, cx, cy, r, { phi = 1.2, m = 1, psi = 1 } = {})
  * Commande de scène `{ type: 'viser', org, x, y }` : la cible unique du joueur scripté du prototype (x < 0 : plus de
  * cible). Elle remplace la cible précédente et s'ajoute aux intentions de l'organisme dans son attrait ; à la
  * différence d'une intention, elle n'est pas retirée quand le corps l'atteint (le joueur scripté choisit lui-même
- * quand changer de cible, comme dans le prototype). Refus : ceux de la commande appeler, sauf le mur.
+ * quand changer de cible, comme dans le prototype). Refus : ceux de la commande appeler, sauf le mur et la portée.
  */
 export function installerVisee(monde) {
   executeur(monde, 'viser', (m, c) => {

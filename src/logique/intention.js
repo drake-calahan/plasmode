@@ -3,15 +3,19 @@
 // portée ; les murs se contournent (distances.js, métrique de chanfrein 5-7, chaque pas allongé par le facteur de
 // longueur de son arête quand le monde a un bruitLongueur).
 // Les cibles sont les intentions de l'organisme (`org.etat.intentions`, posées par la commande appeler, au plus
-// P.intentionsMax, chacune avec son numéro), plus la cible de scène `org.etat.visee` (commande viser du joueur scripté
-// des scènes de référence, -1 : aucune). L'attrait est recalculé quand elles changent, jamais à chaque tic. Une
-// intention est atteinte quand une cellule de l'organisme occupe sa cible : vérifié à l'appel, puis une fois par
-// seconde ; elle est alors retirée et l'événement `intentionAtteinte` est publié.
+// P.intentionsMax, chacune avec son numéro ; refusées si elles n'attireraient aucune cellule : aPortee), plus la cible
+// de scène `org.etat.visee` (commande viser du joueur scripté des scènes de référence, -1 : aucune). L'attrait est
+// recalculé quand elles changent, jamais à chaque tic. Une intention est atteinte quand une cellule de l'organisme
+// occupe sa cible : vérifié à l'appel, puis une fois par seconde ; elle est alors retirée et l'événement
+// `intentionAtteinte` est publié.
 
 import { publier } from './monde.js';
 import { creerDistances, PAS, LOIN } from './distances.js';
 
-/** Déclare les tableaux de travail : le calculateur de distances, la liste des cibles et la case de l'essai d'attrait. */
+/**
+ * Déclare les tableaux de travail : le calculateur de distances, la liste des cibles et une case de travail (l'essai
+ * d'attrait du tic, la plus petite distance de aPortee).
+ */
 export function installerIntention(monde) {
   monde.travail.distances = creerDistances(monde.L, monde.H);
   monde.travail.cibles = new Int32Array(64);
@@ -40,12 +44,47 @@ function attraitBloc(att, dist, portee, a, b) {
 }
 
 /**
- * L'essai du tic (evaluerPointes l'appelle) : attraitBloc sur une seule cellule, écrite dans une case de travail. La
- * fonction est ainsi optimisée bien avant le premier calcul d'attrait d'une partie, souvent tardif (la première commande
- * appeler) : interprété, ce calcul mettrait en boîte chaque nombre à virgule (environ 0,3 Mo sur une maille de 10 800
- * cellules).
+ * L'essai du tic (evaluerPointes l'appelle) : attraitBloc et plusProcheBloc sur une seule cellule, écrite dans une case
+ * de travail. Les deux fonctions sont ainsi optimisées bien avant le premier calcul d'attrait d'une partie, souvent
+ * tardif (la première commande appeler) : interprété, ce calcul mettrait en boîte chaque nombre à virgule (environ
+ * 0,3 Mo sur une maille de 10 800 cellules ; aPortee, 16 octets par cellule du corps). La case vaut 0,5 avant
+ * plusProcheBloc : sa comparaison voit un nombre à virgule dès l'essai, et sa version optimisée ne suppose pas des
+ * distances entières (elles ne le sont plus avec un bruitLongueur).
  */
-export function essayerAttrait(monde) { attraitBloc(monde.travail.essaiAttrait, monde.travail.distances.dist, 1, 0, 1); }
+export function essayerAttrait(monde) {
+  const T = monde.travail, dist = T.distances.dist, e = T.essaiAttrait;
+  attraitBloc(e, dist, 1, 0, 1);
+  e[0] = 0.5;
+  plusProcheBloc(e, T.cibles, dist, 0, 1);
+}
+
+/**
+ * La cible (x, y) attirerait-elle au moins une cellule de `org` ? Même calcul et même critère que l'attrait
+ * (calculerAttrait, attraitBloc) pour cette seule cible : oui si une cellule de l'organisme est à moins de
+ * P.porteeIntention de la cible, en contournant les murs. Comme l'attrait décroît avec la distance, il suffit de juger
+ * la plus proche. Ne change que les tableaux de travail (ni l'attrait ni les intentions) ; n'alloue que les quelques
+ * nombres qu'elle met en boîte tant qu'elle est interprétée (80 octets par appel sur la partie de référence).
+ */
+export function aPortee(monde, org, x, y) {
+  const T = monde.travail, c = T.cibles, m = T.essaiAttrait, portee = org.P.porteeIntention, calc = T.distances;
+  c[0] = y * monde.L + x;
+  calc.calculer(monde.mur, c, 1, Math.ceil(portee * PAS), monde.bruitLongueur > 0 ? monde.facteurLongueur : null);
+  const dist = calc.dist, liste = org.liste, n = org.n;
+  m[0] = LOIN;
+  for (let a = 0; a < n; a += BLOC_ATTRAIT) plusProcheBloc(m, liste, dist, a, a + BLOC_ATTRAIT < n ? a + BLOC_ATTRAIT : n);
+  const d = m[0];
+  return d < LOIN && portee - d / PAS > 0;
+}
+
+/**
+ * m[0] ← la plus petite de m[0] et des distances dist[liste[a..b − 1]] (par blocs courts, comme attraitBloc, et le
+ * résultat dans une case : rien n'est mis en boîte, même quand l'appelant est interprété).
+ */
+function plusProcheBloc(m, liste, dist, a, b) {
+  let d = m[0];
+  for (let i = a; i < b; i++) { const e = dist[liste[i]]; if (e < d) d = e; }
+  m[0] = d;
+}
 
 /** Recalcule l'attrait de `org` pour toutes ses cibles : ses intentions et sa cible de scène. */
 export function recalculerAttrait(monde, org) {

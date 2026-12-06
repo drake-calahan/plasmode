@@ -473,6 +473,15 @@ L'attrait est recalculé quand les cibles changent (`appeler`, `rappeler`, `regl
 `intentionsMax`, `viser`, intention atteinte), jamais à chaque tic. Une fois par seconde (`intentions`), les intentions
 dont la cible est occupée par une cellule de l'organisme sont retirées et publient `intentionAtteinte`.
 
+`appeler` refuse une cible qui n'attirerait aucune cellule de l'organisme (« hors de portée ») : même calcul que
+l'attrait, pour cette seule cible (`aPortee`), et la plus proche des cellules de l'organisme est à `porteeIntention` ou
+plus. Le joueur l'apprend tout de suite, au lieu d'une intention qui garde une place sans rien tirer
+(`tests/commandes.test.mjs`). Une intention déjà posée reste si le corps s'en éloigne ensuite ou si un réglage raccourcit
+la portée : elle n'attire alors plus rien, jusqu'à ce que le corps revienne à portée. (Le joueur scripté à intentions
+des scènes n'appelle jamais hors de portée : graines 1 à 5, 600 s, scènes à deux organismes et à deux nutriments, sa
+cible la plus lointaine est à 31,6 du corps en distance géodésique ; la commande de scène `viser` n'a pas ce refus,
+comme la cible du joueur scripté du prototype.)
+
 ### 3.11 Les bilans (`bilan.js`)
 
 `org.etat.cumul` cumule, par nutriment et depuis le début de la partie : `extrait` (du sol), `entretien`, `pompe`,
@@ -514,11 +523,11 @@ d'organismes) et « organisme mort » (il n'a plus aucune cellule).
 
 | Commande | Effet | Autres refus | Événement |
 |---|---|---|---|
-| `{ type: 'appeler', org, x, y }` | pose une intention à la cellule (x, y), avec le numéro suivant de l'organisme ; au-delà de `intentionsMax`, la plus ancienne est retirée ; si une cellule de l'organisme occupe déjà la cible, l'intention est atteinte tout de suite et rien n'est ajouté | « coordonnées invalides » (x et y ne sont pas deux entiers de la maille), « mur » | `intentionAtteinte` si la cible est déjà occupée |
+| `{ type: 'appeler', org, x, y }` | pose une intention à la cellule (x, y), avec le numéro suivant de l'organisme ; au-delà de `intentionsMax`, la plus ancienne est retirée ; si une cellule de l'organisme occupe déjà la cible, l'intention est atteinte tout de suite et rien n'est ajouté | « coordonnées invalides » (x et y ne sont pas deux entiers de la maille), « mur », « hors de portée » (aucune cellule de l'organisme n'est à moins de `porteeIntention` de la cible, murs contournés : § 3.10) | `intentionAtteinte` si la cible est déjà occupée |
 | `{ type: 'rappeler', org, numero }`, `{ type: 'rappeler', org, tout: true }` | retire l'intention de ce numéro ; avec `tout: true`, les retire toutes | « intention inconnue » | — |
 | `{ type: 'couper', org, x0, y0, x1, y1 }` | tue les cellules de l'organisme à une distance au plus `rayonCoupe` du segment ; leur matière va au sol (détritus), sans mucus | « coordonnées invalides » (les extrémités ne sont pas deux points de la maille : x de 0 à L − 1, y de 0 à H − 1, pas forcément entiers) | `coupe` |
 | `{ type: 'regler', org, nom, valeur }` (et `k`, le nutriment, pour un paramètre par nutriment) | `org.P[nom]` (ou `org.P[nom][k]`) = valeur ; `intentionsMax` : les intentions en trop, les plus anciennes, partent ; `porteeIntention` : l'attrait est refait | « paramètre non réglable » (hors de la colonne « Réglable » du § 7), « nutriment invalide » (k absent pour un paramètre par nutriment, ou donné pour un autre), « valeur invalide » (pas un nombre fini entre les bornes, ou pas un multiple du pas) | — |
-| `{ type: 'viser', org, x, y }` (commande de scène, `scenes.js`) | la cible unique du joueur scripté du prototype, qui remplace la précédente ; x < 0 : plus de cible ; elle n'est pas retirée quand le corps l'atteint | « coordonnées invalides » (le mur n'est pas refusé) | — |
+| `{ type: 'viser', org, x, y }` (commande de scène, `scenes.js`) | la cible unique du joueur scripté du prototype, qui remplace la précédente ; x < 0 : plus de cible ; elle n'est pas retirée quand le corps l'atteint | « coordonnées invalides » (ni le mur ni la portée ne sont refusés) | — |
 
 ## 5. Les événements
 
