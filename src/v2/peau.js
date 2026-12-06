@@ -91,11 +91,13 @@ export const REGLAGES_PEAU = {
                       // tronc × niveau le long des veines ; le rayon est borné à 1,95 cellule (la passe champ) : un tronc franc fait
                       // presque 4 cellules de large et ne déborde jamais de plus de 1,45 cellule du carré de sa cellule (C4 : 1,5)
   // ---- l'attrait des veines (invisible : il oriente les agents) ----
-  attrait: { fine: 0, largeur: 0.55, poids: 0.6, plateau: 0.6 },
+  attrait: { fine: 0, largeur: 0.7, poids: 0.6, plateau: 0.8 },
                       // hauteur sur l'axe de la veine la plus fine (1 pour un tronc franc), demi-largeur du profil (cellules, plus
                       // tronc × niveau), poids dans ce que flaire un agent (sa piste y vaut au plus log(1 + saturation) ≈ 0,83),
                       // plateau : part de la demi-largeur où le profil est plat (0 : une cloche (1 − u²)², qui rassemble les agents sur
-                      // l'axe ; au-dessus, une bande à bords raides : les agents y restent sans converger, la dentelle s'y forme)
+                      // l'axe ; au-dessus, une bande à bords raides : les agents y restent sans converger, la dentelle s'y forme).
+                      // Passe 5 (essais l) : une bande plus large et plus plate (0,7 et 0,8 au lieu de 0,55 et 0,6) étale les agents
+                      // jusqu'au bord du masque ; les cellules au flanc des troncs portent alors de la matière (C3)
   // ---- les naissances : la densité d'agents voulue ----
   densite: 0.25,      // agents par texel de piste là où le poids de naissance vaut 1 (la piste a le texel de la v1 à l'écran)
   poids: { tissu: 2.2, fine: 1.5, tronc: 6 },
