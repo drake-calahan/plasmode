@@ -580,6 +580,7 @@ window.__v2 = {
   // touchent pas le bord de l'image) d'au plus 6 cellules d'aire. Tissu (aucune veine montrée ne touche la cellule) et veines comptés
   // à part ; et la distance de chaque cellule vivante au pixel doré le plus proche (transformée de distance exacte, en cellules).
   // C4 : matière (luminance > 0,06, matière seule) à plus de 1,5 cellule du carré de toute cellule vivante ; pixels dorés sur le verre.
+  // Listes : [x, y, biomasse affichée, sommet, satisfaction, présence, âge en tics, sous un grain ou la cible].
   couverture(seule = true) {
     const I = lireImage(seule), { px, w, h } = I, W = M.W, N = w * h, cel = CELL * I.z, aireMax = 6 * cel * cel, INF = 1e20;
     const G = new Uint8Array(N);
@@ -613,13 +614,21 @@ window.__v2 = {
       if (cx >= 0 && cy >= 0 && cx < W && cy < M.H) { const c = cy * W + cx; if (G[i]) dores[c]++; else if (!(aires[lab[i]] <= aireMax)) horsTrou[c] = 1; if (D[i] < dmin[c]) dmin[c] = D[i]; }
       if (seule && lumPx(px, o) > 0.06) { mat++; const dc = distCorps(lx, ly); if (dc > 1.5) { hors++; horsMax = Math.max(horsMax, dc); } }
     }
+    // sous un grain ou la cible (image entière) : le grain teinte la matière de vert et la cible d'un froid bleu, que le test de
+    // l'or ne lit plus ; ces cellules sont comptées à part (hg : hors grains et cible)
+    const sousGrain = i => { const x = i % W, y = Math.floor(i / W);
+      return sc.grains.some(([gx, gy, gr], g) => { const dg = Math.hypot(x - gx, y - gy); return dg <= gr + 3 || (g === sc.cible && dg <= (gr + 3.2) * 1.25 + 1); })
+        || (!!sc.visee && Math.hypot(x - sc.visee[0], y - sc.visee[1]) <= 2.6 * 1.25 + 1); };
     let vivantes = 0, tissu = 0, vides = 0, videsTissu = 0, nonPortees = 0, nonPorteesTissu = 0, loin = 0, loinTissu = 0, distMax = 0; const listeVides = [], listeLoin = [];
+    let tissuHg = 0, veinesHg = 0, nonTissuHg = 0, nonVeinesHg = 0;
     for (let a = 0; a < M.n; a++) {
-      const i = M.list[a], t = peau.corps[4 * i + 1] === 0, dc = Math.sqrt(dmin[i]) / cel; vivantes++; if (t) tissu++;
-      if (dmin[i] < INF) { if (dc > distMax) distMax = dc; if (dc > 1.5) { loin++; if (t) loinTissu++; if (listeLoin.length < 30) listeLoin.push([i % W, Math.floor(i / W), +dc.toFixed(2), peau.corps[4 * i + 1]]); } }
+      const i = M.list[a], t = peau.corps[4 * i + 1] === 0, dc = Math.sqrt(dmin[i]) / cel, sg = sousGrain(i); vivantes++; if (t) tissu++;
+      if (!sg) { if (t) tissuHg++; else veinesHg++; }
+      if (dmin[i] < INF) { if (dc > distMax) distMax = dc; if (dc > 1.5) { loin++; if (t) loinTissu++; if (listeLoin.length < 30) listeLoin.push([i % W, Math.floor(i / W), +dc.toFixed(2), peau.corps[4 * i + 1], sg ? 1 : 0]); } }
       if (dores[i]) continue;
       vides++; if (t) videsTissu++;
-      if (horsTrou[i] || dmin[i] >= INF) { nonPortees++; if (t) nonPorteesTissu++; if (listeVides.length < 60) listeVides.push([i % W, Math.floor(i / W), +peau.mAff[i].toFixed(2), peau.corps[4 * i + 1], M.sat ? +M.sat[i].toFixed(2) : null, +peau.pres[i].toFixed(2), M.tick - peau.ne[i]]); }
+      if (horsTrou[i] || dmin[i] >= INF) { nonPortees++; if (t) nonPorteesTissu++; if (!sg) { if (t) nonTissuHg++; else nonVeinesHg++; }
+        if (listeVides.length < 60) listeVides.push([i % W, Math.floor(i / W), +peau.mAff[i].toFixed(2), peau.corps[4 * i + 1], M.sat ? +M.sat[i].toFixed(2) : null, +peau.pres[i].toFixed(2), M.tick - peau.ne[i], sg ? 1 : 0]); }
     }
     const veines = vivantes - tissu;
     let verre = 0;
@@ -630,6 +639,7 @@ window.__v2 = {
     return { seule, phase: +peau.phase.toFixed(3), vivantes, tissu, veines, vides, partVides: +(vides / Math.max(1, vivantes)).toFixed(4),
       videsTissu, videsVeines: vides - videsTissu, nonPortees, nonPorteesTissu, nonPorteesVeines: nonPortees - nonPorteesTissu,
       partTissu: +(1 - nonPorteesTissu / Math.max(1, tissu)).toFixed(4), partVeines: +(1 - (nonPortees - nonPorteesTissu) / Math.max(1, veines)).toFixed(4),
+      partTissuHg: +(1 - nonTissuHg / Math.max(1, tissuHg)).toFixed(4), partVeinesHg: +(1 - nonVeinesHg / Math.max(1, veinesHg)).toFixed(4), nonPorteesHg: [nonTissuHg, nonVeinesHg],
       distMax: +distMax.toFixed(2), loin, loinTissu, listeLoin, listeVides, matiere: mat, hors, partHors: +(hors / Math.max(1, mat)).toFixed(5), horsMax: +horsMax.toFixed(2), verre };
   },
   // C7 : luminance moyenne (0..1) de tous les pixels qui montrent ces cellules (versLogique du pixel tombe dans la cellule) ;

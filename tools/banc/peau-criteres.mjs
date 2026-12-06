@@ -7,7 +7,8 @@
 //   C1 directions du gradient de luminance de la matière seule (__v2.directionsImage) à la phase 0,25, à 300 s et après ;
 //   C3 (redéfini le 6 décembre) une cellule vivante porte de la matière si un pixel doré la montre ou si elle est dans un trou de
 //      la dentelle d'au plus 6 cellules (__v2.couverture) ; tissu et veines à part ; distance de chaque cellule vivante au pixel doré
-//      le plus proche ; sur la matière seule et sur l'image entière, aux phases phasesC3 ; et la part des agents hors du corps ;
+//      le plus proche ; sur la matière seule et sur l'image entière (et sur l'image entière hors grains et cible, qui changent la
+//      teinte que lit le test de l'or), aux phases phasesC3 ; et la part des agents hors du corps ;
 //   C4 matière (luminance > 0,06, matière seule) à plus de 1,5 cellule du carré de toute cellule vivante ; pixels dorés sur le verre ;
 //   C5 largeur vue des troncs et des capillaires (__v2.hierarchie(false) : tous les capillaires), phases 0, 0,25, 0,5, 0,75, à 300 et
 //      577 s ; pour mémoire, les capillaires isolés (hierarchie(true)) ;
@@ -33,9 +34,9 @@ export default async (a) => {
       for (const p of phasesC3) {
         const ph = await phase(p), c1 = await ev('__v2.couverture(true)'), c2 = await ev('__v2.couverture(false)'), ag = await ev('__v2.compter()');
         const res = c => ({ vides: c.vides, nonPortees: c.nonPortees, tissu: c.nonPorteesTissu, veines: c.nonPorteesVeines, partTissu: c.partTissu, partVeines: c.partVeines,
-          distMax: c.distMax, loin: c.loin, loinTissu: c.loinTissu });
+          partTissuHg: c.partTissuHg, partVeinesHg: c.partVeinesHg, distMax: c.distMax, loin: c.loin, loinTissu: c.loinTissu });
         r.C3.push({ phase: ph, vivantes: c1.vivantes, tissu: c1.tissu, veines: c1.veines, seule: res(c1), image: res(c2),
-          exemples: c2.listeVides.slice(0, 8), loinExemples: c2.listeLoin.slice(0, 8),
+          exemples: c2.listeVides.slice(0, 8), exemplesSeule: c1.listeVides.slice(0, 8), loinExemples: c2.listeLoin.slice(0, 8),
           agents: { vivants: ag.vivants, horsCorps: ag.horsCorps, partHorsCorps: +(ag.horsCorps / Math.max(1, ag.vivants)).toFixed(4) },
           C4: { matiere: c1.matiere, hors: c1.hors, partHors: c1.partHors, horsMax: c1.horsMax, verre: c2.verre } });
       }
@@ -63,9 +64,12 @@ export default async (a) => {
     for (const [t, v] of Object.entries(out.instants)) {
       const e = {};
       if (v.C3) { const mn = (k, c) => Math.min(...v.C3.map(x => x[k][c])), mx = (k, c) => Math.max(...v.C3.map(x => x[k][c]));
-        e.C3 = { image: [mn('image', 'partTissu'), mn('image', 'partVeines'), mx('image', 'distMax')], seule: [mn('seule', 'partTissu'), mn('seule', 'partVeines'), mx('seule', 'distMax')],
+        e.C3 = { n: [Math.min(...v.C3.map(x => x.tissu)), Math.min(...v.C3.map(x => x.veines))],
+          image: [mn('image', 'partTissu'), mn('image', 'partVeines'), mx('image', 'distMax')], imageHg: [mn('image', 'partTissuHg'), mn('image', 'partVeinesHg')],
+          seule: [mn('seule', 'partTissu'), mn('seule', 'partVeines'), mx('seule', 'distMax')],
           horsCorps: Math.max(...v.C3.map(x => x.agents.partHorsCorps)), C4: [Math.max(...v.C3.map(x => x.C4.partHors)), Math.max(...v.C3.map(x => x.C4.verre))],
-          vides: v.C3.map(x => [x.phase, x.image.tissu, x.image.veines, x.seule.tissu, x.seule.veines]) }; }
+          vides: v.C3.map(x => [x.phase, x.image.tissu, x.image.veines, x.seule.tissu, x.seule.veines]),
+          seuleEx: v.C3.flatMap(x => x.exemplesSeule.map(c => [x.phase, ...c])).slice(0, 6) }; }
       if (v.C1) e.C1 = v.C1.image.alignes;
       if (v.C5) e.C5 = v.C5.map(x => x.rapportVue);
       if (v.C6) e.C6 = v.C6.map(x => [x.phase, x.pire, x.periodiqueMax, x.troncs.filter(u => u[5] !== null).length]);
