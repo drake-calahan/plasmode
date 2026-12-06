@@ -494,5 +494,50 @@
     }
    }
   }
+ ],
+ "i": [
+  {
+   "nom": "tr4",
+   "r": {
+    "poids": {
+     "tronc": 4
+    }
+   }
+  },
+  {
+   "nom": "tr3",
+   "r": {
+    "poids": {
+     "tronc": 3
+    }
+   }
+  },
+  {
+   "nom": "tr4-d30",
+   "r": {
+    "poids": {
+     "tronc": 4
+    },
+    "densite": 0.3
+   }
+  },
+  {
+   "nom": "tr3-d30",
+   "r": {
+    "poids": {
+     "tronc": 3
+    },
+    "densite": 0.3
+   }
+  },
+  {
+   "nom": "tr35-d28",
+   "r": {
+    "poids": {
+     "tronc": 3.5
+    },
+    "densite": 0.28
+   }
+  }
  ]
 }
