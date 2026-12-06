@@ -442,3 +442,28 @@ test('structures : API (structureSous : la plus proche, puis la plus petite empr
   const s2 = structureSous(d.monde, d.org, 25, 30, 12), courte = Math.min(...T.map(t => t.nCellules));
   assert.equal(s2.nCellules <= courte, true, `la plus petite empreinte (${s2.type} ${s2.id}, ${s2.nCellules} cellules)`);
 });
+test('structures : API, entrées refusées et objets réutilisés (rien d\'une passe précédente dans la sortie ; rayon et type vérifiés)', () => {
+  const d = mondeDessin(); grain(d, 10, 20); grain(d, 40, 20); grain(d, 10, 40); grain(d, 60, 40); coeur(d, 10, 20);
+  veine(d, [[10, 20], [40, 20]], 40, 1); const bas = veine(d, [[10, 40], [60, 40]], 40, 1);
+  passer(d, 12);
+  const sortie = [], n1 = lireStructures(d.monde, d.org, sortie), objets = sortie.slice();
+  assert.ok(n1 >= 3, `structures visibles (${n1})`); assert.equal(sortie.length, n1);
+  // la veine du bas s'éteint : ses structures quittent la liste ; la sortie ne garde rien d'avant
+  regler(d, bas, 0, 0); passer(d, SURSIS + 2);
+  const n2 = lireStructures(d.monde, d.org, sortie);
+  assert.ok(n2 < n1, `moins de structures (${n1} → ${n2})`);
+  assert.equal(sortie.length, n2, 'sortie ramenée au nombre rendu'); assert.deepEqual([...sortie].map(s => s.id), sortie.slice(0, n2).map(s => s.id));
+  assert.ok(sortie.every(o => objets.includes(o)), 'objets réutilisés');
+  // elle revient : les objets mis de côté resservent
+  regler(d, bas, 40, 1); passer(d, 12);
+  const n3 = lireStructures(d.monde, d.org, sortie);
+  assert.equal(sortie.length, n3); assert.ok(n3 > n2); assert.ok(sortie.every(o => objets.includes(o)), 'aucun objet neuf tant que la réserve suffit');
+  // structureSous : rayon négatif, NaN ou absent, coordonnées non finies : RangeError ; rayon infini : la plus proche
+  for (const r of [-3, NaN, undefined, '5']) assert.throws(() => structureSous(d.monde, d.org, 25, 23, r), RangeError, `rayon ${r}`);
+  assert.throws(() => structureSous(d.monde, d.org, NaN, 23, 5), RangeError);
+  assert.equal(structureSous(d.monde, d.org, 25, 23, Infinity).id, structureSous(d.monde, d.org, 25, 23, 5).id);
+  const o = {}, s = structureSous(d.monde, d.org, 25, 23, 5, o); assert.equal(s, o, 'objet de sortie facultatif');
+  assert.equal(structureSous(d.monde, d.org, 25, 23, 5, o), o, 'réutilisé');
+  // premiereStructure : type non entier ou hors bornes : RangeError
+  for (const t of [1.5, -1, TYPES.length, NaN]) assert.throws(() => premiereStructure(d.monde, d.org, t), RangeError, `type ${t}`);
+});

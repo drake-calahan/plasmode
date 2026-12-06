@@ -1,5 +1,6 @@
 // PLASMODE v2 — structures du réseau : l'API en lecture, pour l'interface et les lieux. Rien ici n'écrit dans le monde ;
-// les objets rendus sont ceux de l'appelant (réutilisés d'un appel à l'autre), complétés au besoin.
+// les objets rendus sont ceux de l'appelant (réutilisés d'un appel à l'autre), complétés au besoin. Une entrée invalide
+// (rayon négatif ou NaN, coordonnée non finie, type inconnu, non entier ou hors bornes) lève une RangeError.
 
 import { NT, TYPES, T_TRONC, typeDe, valeurAttribut } from './types.js';
 import {
@@ -25,17 +26,27 @@ function remplir(monde, org, b, o) {
   return o;
 }
 
+// objets mis de côté quand une sortie raccourcit, pour resservir quand elle rallonge (par tableau de sortie)
+const RESERVES = new WeakMap();
+
 /**
  * Remplit `sortie` avec les structures visibles de l'organisme (confirmées, y compris en sursis ; pas les latentes), dans
  * l'ordre des types puis de création : { id, numero, type, classe, depuis, vu (tics), age (s), manques, fort, partLissee,
- * nCellules, cellules (vue sur les indices de l'empreinte), a (attributs de la dernière observation) }. Rend leur nombre.
+ * nCellules, cellules (vue sur les indices de l'empreinte), a (attributs de la dernière observation) }. Rend leur nombre ;
+ * `sortie.length` vaut ce nombre (rien d'un appel précédent n'y reste : les objets en trop sont mis de côté et
+ * resservent quand la liste rallonge).
  */
 export function lireStructures(monde, org, sortie) {
-  const S = org.structEtat, Pi = org.structPistes, np = S[E_NPISTES]; let n = 0;
+  const S = org.structEtat, Pi = org.structPistes, np = S[E_NPISTES]; let n = 0, reserve = RESERVES.get(sortie);
   for (let ty = 0; ty < NT; ty++) for (let k = 0; k < np; k++) {
     const b = k * NF; if (Pi[b + P_TYPE] !== ty || !visible(Pi, b)) continue;
-    if (!sortie[n]) sortie[n] = {};
+    if (!sortie[n]) sortie[n] = reserve && reserve.length ? reserve.pop() : {};
     remplir(monde, org, b, sortie[n]); n++;
+  }
+  if (sortie.length > n) {
+    if (!reserve) { reserve = []; RESERVES.set(sortie, reserve); }
+    for (let k = sortie.length - 1; k >= n; k--) if (sortie[k] && typeof sortie[k] === 'object') reserve.push(sortie[k]);
+    sortie.length = n;
   }
   return n;
 }
@@ -55,11 +66,13 @@ export function tableauDeBord(monde, org, sortie) {
 }
 
 /**
- * La structure visible dont une cellule de l'empreinte est la plus proche de (x, y), à distance au plus `rayon` ; à
- * égalité, la plus petite empreinte, puis le plus petit numéro (puis l'ordre des types). Rend un objet comme ceux de
- * lireStructures, ou null.
+ * La structure visible dont une cellule de l'empreinte est la plus proche de (x, y), à distance au plus `rayon` (un
+ * nombre positif ou nul, éventuellement infini) ; à égalité, la plus petite empreinte, puis le plus petit numéro (puis
+ * l'ordre des types). Rend un objet comme ceux de lireStructures — `sortie` s'il est donné, réutilisé — ou null.
  */
-export function structureSous(monde, org, x, y, rayon) {
+export function structureSous(monde, org, x, y, rayon, sortie = null) {
+  if (typeof rayon !== 'number' || !(rayon >= 0)) throw new RangeError(`structures : rayon invalide « ${rayon} »`);
+  if (typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y)) throw new RangeError(`structures : point invalide (${x}, ${y})`);
   const S = org.structEtat, Pi = org.structPistes, Ce = org.structCellules, np = S[E_NPISTES], L = monde.L, r2 = rayon * rayon;
   let meilleure = -1, bd = Infinity, bn = 0, bnum = 0;
   for (let ty = 0; ty < NT; ty++) for (let k = 0; k < np; k++) {
@@ -70,12 +83,12 @@ export function structureSous(monde, org, x, y, rayon) {
     const num = Pi[b + P_NUM];
     if (meilleure < 0 || d < bd || (d === bd && (n < bn || (n === bn && num < bnum)))) { meilleure = b; bd = d; bn = n; bnum = num; }
   }
-  return meilleure < 0 ? null : remplir(monde, org, meilleure, {});
+  return meilleure < 0 ? null : remplir(monde, org, meilleure, sortie || {});
 }
 
-/** Tic de la première confirmation d'une structure de ce type pour l'organisme (−1 si jamais). */
+/** Tic de la première confirmation d'une structure de ce type (nom, ou rang entier) pour l'organisme (−1 si jamais). */
 export function premiereStructure(monde, org, type) {
   const t = typeof type === 'number' ? type : typeDe(type);
-  if (t < 0 || t >= NT) throw new RangeError(`structures : type inconnu « ${type} »`);
+  if (!Number.isInteger(t) || t < 0 || t >= NT) throw new RangeError(`structures : type inconnu « ${type} »`);
   const S = org.structEtat; return S[E_INIT] ? S[E_PREMIER + t] : -1;
 }

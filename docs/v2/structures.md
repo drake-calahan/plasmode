@@ -274,12 +274,16 @@ des gisements que touche l'organisme, les gisements reliés et la dépendance ; 
 - `lireStructures(monde, org, sortie)` : remplit `sortie` (objets réutilisés) avec les structures visibles (confirmées,
   y compris en sursis ; pas les latentes), dans l'ordre des types puis de création : `{ id, numero, type, classe, depuis,
   vu, age, manques, fort, partLissee, nCellules, cellules (vue sur les indices de l'empreinte), a (attributs) }` ; rend
-  leur nombre.
+  leur nombre, et `sortie.length` vaut ce nombre : rien d'un appel précédent n'y reste (les objets en trop sont mis de
+  côté et resservent quand la liste rallonge).
 - `tableauDeBord(monde, org, sortie)` : les mesures (`MESURES`), `null` si indéfinies ou avant la première passe, et les
   débordements (cumul, dernière passe).
-- `structureSous(monde, org, x, y, rayon)` : la structure visible dont une cellule est la plus proche de (x, y), à
-  distance au plus `rayon` (égalités : plus petite empreinte, puis plus petit numéro), ou `null`.
-- `premiereStructure(monde, org, type)` : tic de la première confirmation d'un type (−1 si jamais).
+- `structureSous(monde, org, x, y, rayon, sortie)` : la structure visible dont une cellule est la plus proche de
+  (x, y), à distance au plus `rayon` (positif ou nul, éventuellement infini ; égalités : plus petite empreinte, puis
+  plus petit numéro), ou `null` ; `sortie` (facultatif) est l'objet rempli et rendu, réutilisable d'un survol à l'autre.
+  Rayon négatif, NaN ou absent, coordonnée non finie : `RangeError`.
+- `premiereStructure(monde, org, type)` : tic de la première confirmation d'un type, par nom ou par rang entier (−1 si
+  jamais) ; nom inconnu, rang non entier ou hors bornes : `RangeError`.
 - `installerStructures`, `passeStructures` (§ 1), `TYPES`, `typeDe`, `ENFERME`, `CAPS`, `PARAMETRES`,
   `parametresStructures`, `MESURES`, `DEBORDEMENTS`.
 
