@@ -142,13 +142,40 @@ Une piste est une structure suivie d'une passe à l'autre. Pour chaque type, dan
 3. **Bilan** : une piste est **confirmée** (annoncée) après `confirme` (3) observations fortes et la tenue de son type,
    comptée en tics entiers. Si elle recouvre alors à 30 % (`reprise`) une piste latente du même type, elle en reprend
    l'identité et la date de naissance (événement « retour »). Absente, une piste confirmée reste **visible** pendant
-   `sursis` (10) passes sans événement, puis devient **latente** (cachée, elle garde son identité si elle revient) pendant
+   son sursis — `sursis` (10) passes pour les types à éclipses (tronc, pont, charnière), `sursisCourt` (4) pour les
+   autres — sans événement, puis devient **latente** (cachée, elle garde son identité si elle revient) pendant
    `memoire` (15) passes (45 pour les ponts et charnières), puis elle **finit** ; une piste non confirmée
    absente finit tout de suite. Un changement de classe demande `classeDelai` (3) passes consécutives.
-4. Les pistes finies sont retirées et les empreintes rangées de nouveau, sans trou, dans l'ordre de création.
+4. **Démentis**, après le bilan de tous les types : une coupe (pont, charnière) et une boucle visibles ne sont jamais
+   affichées l'une sur l'autre. Quand l'une est observée à la passe et que l'autre, en sursis, est sur ses cellules (une
+   cellule commune — une cellule de segment est sur un cycle ou sur un pont, jamais les deux —, ou l'empreinte en sursis,
+   dilatée comme pour l'appariement, couvre la moitié de la plus petite des deux : squelette décalé d'une cellule, ou
+   charnière, dont l'unique cellule est celle de son nœud), celle en sursis devient latente aussitôt. Une structure
+   observée mais pas encore annoncée ne dément rien : invisible, elle ne contredit pas l'affichage (une boucle qui ne
+   fait que clignoter ne cache pas les ponts qu'elle double). Une structure cachée par un démenti qui revient avant la
+   fin de son sursis revient sans événement, comme si elle était restée en sursis.
+5. Les pistes finies sont retirées et les empreintes rangées de nouveau, sans trou, dans l'ordre de création.
 
-**Sursis de 10 passes** (prototype : 3) : avec 3, un tronc annoncé sortait de la liste visible et y revenait souvent
-(retours par tronc annoncé au-dessus de 0,2 dans les parties de référence) ; avec 10, 0,09 à 0,20 (§ 10.4).
+**Sursis par type.** La conception écrit « visible tant que l'absence ne dépasse pas 5 passes », mais le critère qui fait
+foi est d'au plus 0,2 retour à l'écran par tronc annoncé. Retours par tronc annoncé (`node tools/stabilite-structures.mjs
+--param sursis=N`, cinq graines de la partie, trois de l'obstacle ; partie, obstacle, partie avec `bruitLongueur` 0,15,
+obstacle avec 0,15) : sursis 3 (prototype) 0,46, 0,27, 0,49, 0,87 ; **sursis 5 : 0,34, 0,19, 0,26, 0,43** ; **sursis
+10 : 0,15, 0,20, 0,14, 0,09**. Seul 10 tient le critère dans les quatre configurations : c'est la valeur gardée pour les
+troncs. Les ponts et charnières la gardent aussi (avec 3, leurs retours montent de 0,26 et 0,24 à 0,32 et 0,27 dans la
+partie).
+Pour les autres types, un sursis long n'ôte aucun retour et montre longtemps ce qui n'est plus observé (part des passes
+d'affichage sans observation, sursis 10 : avancées 45,5 % dans la partie et 52,9 % dans l'obstacle, plexus 52,6 %,
+empreintes 16,9 %, boucles 14,8 %, deltas 14,2 %, contre 5,5 % pour les troncs). `sursisCourt` vaut 4, la plus petite
+valeur pour laquelle aucun de ces types ne dépasse 0,2 retour par structure annoncée dans les trois configurations
+mesurées d'abord (avec 3, deux avancées sur six reviennent dans l'obstacle, 0,33) ; avec 4, les avancées sont affichées
+sans être observées 28,2 % du temps dans la partie, 41,8 % dans l'obstacle, 23,9 % avec le bruit, les plexus 30,8 %, les
+empreintes 7,7 %, les boucles 5,3 %, les deltas 5,6 % (§ 10.4).
+
+**Démentis : effet mesuré.** Coupe et boucle visibles sur des cellules communes (passes × paires) : partie 24 → 0,
+obstacle 137 → 0, aux deux bruits. Le prix : dans l'obstacle, l'anneau qui ferme le tour du mur clignote ; quand il est
+annoncé, les ponts qu'il double s'effacent, et ils reviennent (sans événement) quand il se rouvre — les retours de ponts
+dans la liste visible passent de 0,12 à 0,39 par pont annoncé dans l'obstacle (partie : 0,25 → 0,26). L'affichage suit la
+topologie observée au lieu de montrer deux affirmations contraires.
 
 **Débordement** : une passe où la détection d'un type est incomplète n'annonce rien de neuf pour lui : les pistes
 appariées sont mises à jour ; aucune n'est ouverte, confirmée, ne revient ni ne change de classe ; aucun événement de ce
