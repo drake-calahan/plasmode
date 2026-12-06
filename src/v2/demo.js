@@ -44,7 +44,7 @@ palette();
 // la boîte ronde, en unités de monde ; la caméra la cadre
 const DISQUE = new Float32Array([(NEUF_GRAINS.centre[0] + 0.5) * CELL, (NEUF_GRAINS.centre[1] + 0.5) * CELL, (NEUF_GRAINS.rayon + 0.5) * CELL, 1]);
 const vue = { x: DISQUE[0], y: DISQUE[1], zoom: 1 };
-const E = { pouls: peau.P.pouls, ondes: peau.P.ondes, dent: peau.P.dent, litK: peau.P.litK, matiere: peau.P.matiere, moyenne: peau.P.moyenne, trait: peau.P.trait, disque: DISQUE, cible: new Float32Array(4), voir: new Float32Array([peau.P.secours, 1, 1, 1]) };
+const E = { pouls: peau.P.pouls, ondes: peau.P.ondes, dent: peau.P.dent, litK: peau.P.litK, matiere: peau.P.matiere, moyenne: peau.P.moyenne, bord: peau.P.bord, trait: peau.P.trait, disque: DISQUE, cible: new Float32Array(4), voir: new Float32Array([peau.P.secours, 1, 1, 1]) };
 
 function cadrer() {
   const base = Math.min(canvas.width, canvas.height) / (2 * DISQUE[2] + 36);

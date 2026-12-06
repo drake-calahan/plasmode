@@ -416,6 +416,7 @@ uniform vec4 uCible;      // cible de croissance : x, y, rayon, force
 uniform vec4 uVoir;       // éclat du trait de secours, de la matière, -, des grains nourriciers
 uniform vec4 uMatiere;    // plancher des veines (la corde), plancher du tissu (part de la densité voulue entre les brins), seuil des brins, mode (1 : matière seule)
 uniform vec4 uMoyenne;    // niveau de la pyramide de la piste pour sa moyenne locale, confiance (de x à y, en part de la piste attendue), douceur du bord des brins
+uniform vec4 uBord;       // le contour vivant : part dont la dentelle déplace le bord des veines, du tissu ; -, -
 out vec4 o;
 ${COMMON}
 ${ONDES_GLSL}
@@ -490,10 +491,17 @@ void main(){
   if(F.dens > 0.0005){
     // là où les tisserands manquent encore (le front, une cellule neuve), la texture s'efface : un remplissage uni
     float conf = smoothstep(uMoyenne.y, uMoyenne.z, G)*(1.0 - F.jeune);
-    float m = mix(1.0, motif(tx, aa, F.cr), conf);
-    float k = 1.0 + uLitK.w*F.jeune*F.env;
-    T = F.dens*m;
-    Tv = F.dV*k*m;
+    // le contour vit : le bord des veines et du tissu avance là où les tisserands se pressent contre lui, recule là où ils
+    // manquent (la crête et la présence, rapportées à leur ligne de niveau, glissent avec la dentelle) ; pas de trait vectoriel
+    float vb = clamp(tx - 1.0, -0.8, 0.8)*conf;
+    float cr = smoothstep(0.80*uDent.x, 1.7*uDent.x, F.crete*(1.0 + uBord.x*vb));
+    float env = smoothstep(0.10, 0.40, F.pres*(1.0 + uBord.y*vb));
+    float tis = smoothstep(0.10, 0.40, F.ptissu*(1.0 + uBord.y*vb))*(1.0 - cr);
+    float dV = cr*(uLitK.y + (1.0 - uLitK.y)*F.niv)*uLitK.x, dT = tis*uLitK.z*(0.55 + 0.45*F.bm);
+    float k = 1.0 + uLitK.w*F.jeune*env;
+    float m = mix(1.0, motif(tx, aa, cr), conf);
+    T = (dV + dT)*k*m;
+    Tv = dV*k*m;
     chaud = F.cr*F.niv*smoothstep(1.5, 3.0, tx)*conf;
     // relief humide : la pente de la hauteur sur trois texels de piste, comme la v1
     vec2 e = 1.5*uTexel;
@@ -1142,6 +1150,7 @@ export class Renderer {
     gl.uniform4fv(pr.u.uLitK, E.litK);
     gl.uniform4fv(pr.u.uMatiere, E.matiere);
     gl.uniform4fv(pr.u.uMoyenne, E.moyenne);
+    gl.uniform4fv(pr.u.uBord, E.bord);
     gl.uniform4f(pr.u.uTrait, E.trait[0], E.trait[1], 0.55 / z, 0.6 / z);     // jamais plus fin qu'un pixel, bord lissé sur un pixel
     gl.uniform4fv(pr.u.uDisque, E.disque);
     gl.uniform4fv(pr.u.uCible, E.cible);

@@ -734,7 +734,7 @@ vec4 lisse(sampler2D tx, vec2 uv, vec2 n){
   vec2 h0 = (i - 0.5 + w1/g0)/n, h1 = (i + 1.5 + w3/g1)/n;
   return g0.y*(g0.x*texture(tx, h0) + g1.x*texture(tx, vec2(h1.x, h0.y))) + g1.y*(g0.x*texture(tx, vec2(h0.x, h1.y)) + g1.x*texture(tx, h1));
 }
-struct Forme { float env, cr, niv, tissu, jeune, bm, sat, grain, crete, dV, dT, dens; vec2 flux; };
+struct Forme { float env, cr, niv, tissu, jeune, bm, sat, grain, crete, pres, ptissu, dV, dT, dens; vec2 flux; };
 Forme forme(vec2 p){
   Forme F;
   vec2 cuv = clamp(p/uSim, 0.0, 1.0);
@@ -748,7 +748,7 @@ Forme forme(vec2 p){
   F.tissu = smoothstep(0.10, 0.40, de.a)*(1.0 - F.cr);
   F.jeune = fl.a;
   F.bm = clamp(cp.r, 0.0, 1.0);
-  F.sat = cp.b; F.grain = cp.a; F.crete = de.g;
+  F.sat = cp.b; F.grain = cp.a; F.crete = de.g; F.pres = de.r; F.ptissu = de.a;
   F.flux = (fl.rg*255.0 - 128.0)/63.5*fl.b;
   F.dV = F.cr*(uLitK.y + (1.0 - uLitK.y)*F.niv)*uLitK.x;
   F.dT = F.tissu*uLitK.z*(0.55 + 0.45*F.bm);

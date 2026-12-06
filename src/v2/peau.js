@@ -112,6 +112,8 @@ export const REGLAGES_PEAU = {
   douceur: 0.18,      // demi-largeur du bord des brins (en part de la moyenne locale), en plus de l'anticrénelage
   moyenne: 14,        // échelle (unités de monde) de la moyenne locale de la piste
   confiance: [0.05, 0.22],   // moyenne locale (en part de la piste attendue) sous laquelle la texture s'efface au profit d'un remplissage uni
+  bordVeine: 0.45, bordTissu: 0.45,   // le contour vivant : la crête (veines) et la présence (tissu) sont multipliées par 1 + bord × (piste
+                                      // rapportée à sa moyenne − 1) avant leur ligne de niveau : le bord suit la dentelle
 };
 
 export class Peau {
@@ -161,6 +163,7 @@ export class Peau {
       secours: 0,
       matiere: new Float32Array(4),           // composition : plancher des veines, du tissu, seuil des brins, mode (1 : matière seule, outil de banc)
       moyenne: new Float32Array(4),           // composition : niveau de la pyramide de la moyenne locale, confiance (de x à y), douceur des brins
+      bord: new Float32Array(4),              // composition : part dont la dentelle déplace le bord des veines, du tissu ; -, -
     };
     this._ondes();
     this.regler();
@@ -192,6 +195,7 @@ export class Peau {
     P.grain[0] = 0; P.grain[1] = Math.max(1, Math.min(8, Math.round(R.grainTaille * f))); P.grain[2] = R.grainEclat; P.grain[3] = 0;
     P.matiere[0] = R.plancherVeine; P.matiere[1] = R.plancherTissu; P.matiere[2] = R.seuil;
     P.moyenne[0] = Math.max(0, Math.log2(R.moyenne * f)); P.moyenne[1] = R.confiance[0]; P.moyenne[2] = R.confiance[1]; P.moyenne[3] = R.douceur;
+    P.bord[0] = R.bordVeine; P.bord[1] = R.bordTissu; P.bord[2] = 0; P.bord[3] = 0;
     this._naissances();
   }
 
