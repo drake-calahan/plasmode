@@ -73,22 +73,43 @@ test('émergence : le tissu inutile se résorbe (le cordon de 11 cellules de lar
   }
 });
 
-test('émergence : l\'exploration sans cible reste clairsemée (boîte ronde sans joueur, 600 s)', () => {
+// L'exploration sans cible, graine par graine contre le prototype à la même convergence (cellules à 300 s et à 600 s,
+// graines 1 à 5), puis des seuils proches des mesures des deux modèles.
+// Jusqu'à 300 s, les deux modèles jouent la même partie : cellules à 8 % près, même morceau du cœur (62 et 67 cellules
+// pour les graines 1 et 2 dans l'un comme dans l'autre), cœur sur la même case. À 600 s, les graines 3, 4 et 5 restent à
+// 7 % près ; les graines 1 et 2 ne se comparent plus une à une : leur partie se partage entre deux issues selon des
+// détails de calcul qui ne changent aucune règle. Le portage lui-même finit la graine 2 à 156 cellules (2,8 %) avec le
+// préconditionneur de Jacobi, à 237 (4,3 %) sans départ extrapolé, à 212 (3,8 %) par défaut ; le prototype finit la
+// graine 1 à 247 cellules (4,5 %) à sa tolérance par défaut, à 156 à 162 de 10⁻⁶ à 3·10⁻⁴. Le portage y prend l'issue
+// large (253 et 212 cellules, contre 162 et 145). Ni les détritus repris (richesseDetritus 0 : mêmes nombres) ni le
+// passage du cœur dans le plus grand morceau (coeurMorceau 0 : 233 et 209) n'en sont la cause.
+// Contre-épreuve : des blocs d'inhibition de 11 cellules au lieu de 16 (deux fois plus d'exploratrices) passaient les
+// anciens seuils (couverture ≤ 0,06, intérieures ≤ 0,2, densité ≤ 0,25) ; ils échouent ici (graine 2 à −16 % à 300 s,
+// graines 4 et 5 à +28 % et +31 %, 184 et 164 cellules à 600 s).
+// [cellules à 300 s, cellules à 600 s] du prototype final, P="tol=1e-5", graines 1 à 5 (boîte ronde, 9 grains, sans joueur)
+const EXPLO_PROTO = { 1: [63, 162], 2: [76, 145], 3: [52, 15], 4: [61, 115], 5: [52, 95] };
+const ISSUES_PARTAGEES = [1, 2];
+test('émergence : l\'exploration sans cible reste clairsemée, graine par graine comme le prototype (boîte ronde sans joueur, 600 s)', () => {
   for (const graine of GRAINES) {
-    const { monde, org } = sceneReference({ graine });
+    const { monde, org } = sceneReference({ graine }), proto = EXPLO_PROTO[graine];
     let libres = 0; for (let i = 0; i < monde.N; i++) if (!monde.mur[i]) libres++;
     for (const s of [300, 600]) {
       for (let t = 0; t < 3000; t++) avancer(monde);
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
       for (let a = 0; a < org.n; a++) { const i = org.liste[a], x = i % monde.L, y = (i / monde.L) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
       const couverture = org.n / libres, interieure = partInterieure(monde, org), densite = org.n / ((x1 - x0 + 1) * (y1 - y0 + 1));
-      const m = `graine ${graine}, ${s} s : ${org.n} cellules, couverture ${couverture.toFixed(3)}, intérieures ${interieure.toFixed(2)}, densité ${densite.toFixed(2)}`;
-      // prototype (5 graines) : vivant, couverture au plus 2,9 % (4,1 % à son réglage par défaut, graine 7), au plus
-      // 11 % de cellules intérieures, au plus 16 % de son rectangle englobant occupé
+      const m = `graine ${graine}, ${s} s : ${org.n} cellules (prototype ${proto[s / 300 - 1]}), couverture ${couverture.toFixed(4)}, intérieures ${interieure.toFixed(3)}, densité ${densite.toFixed(3)}`;
       assert.ok(org.n > 0, m);
-      assert.ok(couverture <= 0.06, m);
-      assert.ok(interieure <= 0.2, m);
-      assert.ok(densite <= 0.25, m);
+      // la même partie que le prototype à 300 s (portage : de −3 % à +8 %), et à 600 s quand l'issue n'est pas partagée
+      // (portage : de 0 à +7 %)
+      if (s === 300) assert.ok(Math.abs(org.n - proto[0]) <= 0.15 * proto[0], m);
+      else if (!ISSUES_PARTAGEES.includes(graine)) assert.ok(org.n <= 1.5 * proto[1], m);
+      // prototype à la même convergence : couverture au plus 2,9 % (4,5 % à sa tolérance par défaut), au plus 11 % de
+      // cellules intérieures (13 %), au plus 16 % de son rectangle englobant occupé (18 %) ; portage : au plus 4,6 %,
+      // 10 % et 18 % (4,8 %, 10 % et 18 % avec Jacobi ou sans départ extrapolé)
+      assert.ok(couverture <= 0.05, m);
+      assert.ok(interieure <= 0.15, m);
+      assert.ok(densite <= 0.22, m);
     }
   }
 });

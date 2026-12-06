@@ -47,8 +47,10 @@ test('émergence : une coupe de tronc est contournée s\'il existe une boucle (p
     assert.deepEqual(apres, avant, m);
     // (un témoin qui ne livre rien sur une fenêtre est un échec explicite, et non un rapport 0/0)
     for (const [a, b] of FENETRES) assert.ok(moyenne(temoin, a, b) > 0, `${m} : le témoin ne livre rien au cœur de ${a} à ${b} s`);
+    // prototype à la même convergence : au moins 0,99 sur chaque fenêtre ; portage : de 0,979 à 1,035 (graines 1 à 5 ;
+    // de 0,979 à 1,057 sur les graines 1 à 10). Le seuil était 0,9 : une perte de 10 % de la livraison passait.
     const rapports = FENETRES.map(([a, b]) => moyenne(livre, a, b) / moyenne(temoin, a, b));
-    assert.ok(rapports.every(r => r >= 0.9), `${m} : livraison / témoin ${rapports.map(r => r.toFixed(2)).join(' / ')}`);
+    assert.ok(rapports.every(r => r >= 0.97), `${m} : livraison / témoin ${rapports.map(r => r.toFixed(3)).join(' / ')}`);
   }
 });
 
