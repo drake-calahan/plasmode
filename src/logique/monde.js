@@ -22,9 +22,10 @@ export const ORGANISMES_MAX = 4;
  * @param {{ largeur: number, hauteur: number, graine?: number, nutriments?: number, dt?: number, bruitLongueur?: number }} o
  */
 export function creerMonde({ largeur, hauteur, graine = 1, nutriments = 1, dt = 0.1, bruitLongueur = 0 }) {
-  const L = largeur | 0, H = hauteur | 0, N = L * H, K = nutriments | 0;
+  const L = largeur | 0, H = hauteur | 0, N = L * H, K = nutriments;
   if (L < 3 || H < 3) throw new RangeError('monde : la maille doit faire au moins 3 × 3 cellules');
-  if (K < 1) throw new RangeError('monde : il faut au moins un nutriment');
+  // (de 1 à 4, comme parametres() : un monde qu'aucun organisme ne pourrait habiter est refusé dès sa création)
+  if (!(Number.isInteger(K) && K >= 1 && K <= 4)) throw new RangeError(`monde : de 1 à 4 nutriments (${nutriments})`);
   if (!(typeof bruitLongueur === 'number' && bruitLongueur >= 0 && bruitLongueur < 1)) throw new RangeError('monde : bruitLongueur va de 0 à moins de 1');
   const monde = {
     L, H, N, K, dt, graine: graine | 0, tic: 0, bruitLongueur,

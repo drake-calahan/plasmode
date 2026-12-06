@@ -47,6 +47,9 @@ test('monde : la maille est bordée de murs et les constantes de voisinage sont 
   }
   assert.throws(() => creerMonde({ largeur: 2, hauteur: 9 }), RangeError);
   assert.throws(() => creerMonde({ largeur: 9, hauteur: 9, nutriments: 0 }), RangeError);
+  // de 1 à 4 nutriments, comme parametres() : un monde qu'aucun organisme ne pourrait habiter est refusé dès sa création
+  for (const nutriments of [5, 2.5, '2', NaN]) assert.throws(() => creerMonde({ largeur: 9, hauteur: 9, nutriments }), RangeError, String(nutriments));
+  for (const nutriments of [1, 4]) assert.equal(creerMonde({ largeur: 9, hauteur: 9, nutriments }).K, nutriments);
 });
 
 test('monde : une arête a le même indice vue de ses deux cellules, et deux arêtes distinctes ont deux indices', () => {

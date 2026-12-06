@@ -578,8 +578,8 @@ Valeurs par défaut de `org.P` (`parametres.js`) : à un nutriment, celles de la
 pour tous les nutriments, ou un tableau de K nombres) ; un nom inconnu ou une valeur invalide lève une exception (c'est
 une erreur de programmation, pas une commande). Contraintes : de 1 à 4 nutriments, `mu` multiple de 1/8 entre 0 et 3,
 `coeurMobile` = 0, 1, 2 ou 3, `departExtrapole`, `coeurMorceau` et `preconditionneur` = 0 ou 1, au moins un nutriment
-dans la composition du tissu. Paramètres du monde (`creerMonde`) : `dt` (0,1 s), `nutriments` (K, 1), `graine` (1),
-`bruitLongueur` (0). La colonne « Réglable » donne les bornes (comprises) et le pas que la commande `regler` accepte.
+dans la composition du tissu. Paramètres du monde (`creerMonde`) : `dt` (0,1 s), `nutriments` (K, 1 ; un entier de 1 à
+4, sinon `RangeError`, comme `parametres`), `graine` (1), `bruitLongueur` (0). La colonne « Réglable » donne les bornes (comprises) et le pas que la commande `regler` accepte.
 
 Ce tableau est écrit par `node tools/modele.mjs --ecrire` à partir de `parametres.js` et de `regles.js` ;
 `tests/modele.test.mjs` vérifie qu'il est à jour.
