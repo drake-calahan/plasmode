@@ -91,7 +91,7 @@ restent.
 applique les commandes en attente, dans l'ordre de soumission (§ 4), et ne joue que si la file n'est pas vide ; les
 autres sont celles que pose `installerRegles` :
 
-Ordre du tic : `commandes` (si la file n'est pas vide) → `pouls` → `pointes` → `transport` → `veines` → `tissu` → `croissance` → `morts` → `enterrer` → `mucus` (1/s) → `morceaux` (1/s) → `coeurs` → `gisements` (1/s) → `intentions` (1/s) → `bilans`
+Ordre du tic : `commandes` (si la file n'est pas vide) → `pouls` → `pointes` → `transport` → `veines` → `tissu` → `croissance` → `morts` → `enterrer` → `mucus` (1/s) → `morceaux` (1/s) → `coeurs` → `gisements` (1/s) → `intentions` (1/s) → `bilans` → `structures` (1/s)
 
 puis le numéro du tic augmente de 1. Une étape d'une fois par seconde tourne au tic dont le numéro (avant l'incrément)
 a pour reste 9 modulo 10 : le dernier tic de chaque seconde (tics 9, 19, 29…). `coeurs` et `bilans` tournent à chaque
@@ -115,6 +115,7 @@ calculs sont faits à chaque tic pour qu'ils soient optimisés tôt (§ 11).
 | `gisements` | `releverGisements` (`sol.js`) | reste des gisements, annonces, odeur | 3.8 |
 | `intentions` | `verifierIntentions` (`intention.js`) | intentions atteintes retirées | 3.10 |
 | `bilans` | `faireBilans` (`bilan.js`) | bilan de la seconde, organisme mort | 3.11 |
+| `structures` | `passeStructures` (`structures/`) | reconnaissance des structures du réseau, sans effet sur le corps ; absente si `installerRegles` reçoit `structures: false` | [structures.md](structures.md) |
 
 Les étapes `pouls` à `enterrer`, `morceaux` et `coeurs` traitent les organismes dans l'ordre de `ordre(monde)` : au tic t, avec n
 organismes, le a-ième servi est `organismes[1 + (t + a) mod n]`. L'ordre tourne d'un cran à chaque tic, pour qu'aucun

@@ -95,6 +95,9 @@ export function champ(monde, nom, { type = Float64Array, par = 'cellule', nutrim
   return monde[nom];
 }
 
+/** Propriétés que creerOrganisme donne à tout organisme : aucun champ déclaré ne peut porter l'un de ces noms. */
+const CHAMPS_DE_L_ORGANISME = ['id', 'nom', 'joueur', 'P', 'etat', 'liste', 'n'];
+
 /**
  * Déclare un tableau d'état propre à chaque organisme : `organisme[nom]`. Par défaut une valeur par cellule de la maille ;
  * `taille` : un tableau de taille fixe (par exemple une table de pistes), créé avec l'organisme, sauvegardé et restauré
@@ -103,6 +106,7 @@ export function champ(monde, nom, { type = Float64Array, par = 'cellule', nutrim
 export function champOrganisme(monde, nom, { type = Float64Array, defaut = 0, taille = monde.N } = {}) {
   if (monde.organismes.length > 1) throw new Error('monde : les champs se déclarent avant de créer les organismes');
   if (monde.champsOrganisme.some(c => c.nom === nom)) throw new Error(`monde : le champ d'organisme « ${nom} » existe déjà`);
+  if (CHAMPS_DE_L_ORGANISME.includes(nom)) throw new Error(`monde : « ${nom} » est un nom réservé de l'organisme`);
   if (!Number.isInteger(taille) || taille < 1) throw new RangeError(`monde : taille du champ d'organisme « ${nom} » invalide`);
   monde.champsOrganisme.push({ nom, type, defaut, taille });
 }
@@ -437,7 +441,7 @@ function verifierInstantane(monde, s) {
       const i = o.liste[b];
       if (!(i >= 0 && i < N) || (proprio && proprio[i] !== id) || (pos && pos[i] !== b)) throw new RangeError(`monde : instantané invalide, ${chemin}.liste[${b}] = ${i} ne dit pas comme proprio et pos`);
     }
-    for (const c of monde.champsOrganisme) verifierListe(o[c.nom], N, org[c.nom], `${chemin}.${c.nom}`);
+    for (const c of monde.champsOrganisme) verifierListe(o[c.nom], c.taille, org[c.nom], `${chemin}.${c.nom}`);
   });
   if (!Array.isArray(s.attente) || !Array.isArray(s.journal)) throw new TypeError('monde : instantané invalide, attente ou journal');
 }
@@ -460,10 +464,7 @@ export function restaurer(monde, s) {
   s.organismes.forEach((o, a) => {
     const org = monde.organismes[a + 1];
     org.nom = o.nom; org.joueur = o.joueur; org.P = copie(o.P); org.etat = copie(o.etat); org.n = o.n; org.liste.set(o.liste);
-    for (const c of monde.champsOrganisme) {
-      if (!o[c.nom] || o[c.nom].length !== c.taille) throw new Error(`monde : le champ d'organisme « ${c.nom} » de l'instantané n'a pas la taille déclarée`);
-      org[c.nom].set(o[c.nom]);
-    }
+    for (const c of monde.champsOrganisme) org[c.nom].set(o[c.nom]);   // tailles vérifiées par verifierInstantane
   });
   monde.attente = listeObjets(copie(s.attente)); monde.journal = listeObjets(copie(s.journal)); monde.evenements.length = 0;
   suivreFile(monde);

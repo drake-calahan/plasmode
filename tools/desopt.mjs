@@ -2,12 +2,13 @@
 // 1 000e tic (une version optimisée qui rencontre un cas jamais vu repasse par l'interpréteur : tic lent, allocations).
 //
 //   node tools/desopt.mjs [--scene partie|explo|gelose|reseau|deux-organismes|deux-nutriments] [--graine 1] [--rayon 35]
-//                         [--tics 6000] [--apres 1000] [--appel 3000]
+//                         [--tics 6000] [--apres 1000] [--appel 3000] [--structures]
 //
 // partie : partie de référence avec son joueur scripté ; explo : la même sans joueur (le corps ne fait qu'explorer) ;
 // gelose, reseau : scènes de tools/perf.mjs (disque de rayon R) ; deux-organismes, deux-nutriments : les scènes de
 // scenes.js, avec leurs joueurs scriptés à intentions (commandes appeler et rappeler). --appel t (partie, explo) : au tic t,
 // l'organisme appelle le gisement le plus loin de son cœur (la première commande de l'exploration, qui n'en a aucune).
+// --structures : avec la passe des structures (par défaut le corps seul, comme les consignes du corps).
 // L'outil se relance avec `node --trace-deopt`, marque les tics sur sa sortie et rend chaque désoptimisation survenue
 // après le tic `apres` : tic, fonction, raison.
 
@@ -20,8 +21,8 @@ import { sceneGelose } from './perf.mjs';
 const CHEMIN = fileURLToPath(import.meta.url);
 
 /** Lance la scène dans un processus `node --trace-deopt` et rend les désoptimisations survenues après le tic `apres`. */
-export function desoptimisations({ scene = 'partie', graine = 1, rayon = 35, tics = 6000, apres = 1000, appel = -1 } = {}) {
-  const r = spawnSync(process.execPath, ['--trace-deopt', CHEMIN, '--enfant', scene, String(graine), String(rayon), String(tics), String(appel)],
+export function desoptimisations({ scene = 'partie', graine = 1, rayon = 35, tics = 6000, apres = 1000, appel = -1, structures = false } = {}) {
+  const r = spawnSync(process.execPath, ['--trace-deopt', CHEMIN, '--enfant', scene, String(graine), String(rayon), String(tics), String(appel), structures ? '1' : '0'],
     { encoding: 'utf8', maxBuffer: 1 << 28 });
   if (r.status !== 0) throw new Error(`desopt : le processus enfant a échoué (${r.status}) ${r.stderr}`);
   const liste = []; let tic = 0;
@@ -35,10 +36,11 @@ export function desoptimisations({ scene = 'partie', graine = 1, rayon = 35, tic
   return liste;
 }
 
-function enfant(scene, graine, rayon, tics, appel) {
+function enfant(scene, graine, rayon, tics, appel, structures) {
   let monde, j = { tic() {} };
+  const regles = structures ? {} : { structures: false };
   if (scene === 'partie' || scene === 'explo') {
-    const s = sceneReference({ graine });
+    const s = sceneReference({ graine, regles });
     monde = s.monde;
     if (scene === 'partie') j = creerJoueurPrototype(s.monde, s.org);
     const appeler = j;
@@ -51,21 +53,22 @@ function enfant(scene, graine, rayon, tics, appel) {
       soumettre(monde, { type: 'appeler', org: s.org.id, x: g.x, y: g.y });
     } };
   } else if (scene === 'deux-organismes' || scene === 'deux-nutriments') {
-    const s = (scene === 'deux-organismes' ? sceneDeuxOrganismes : sceneDeuxNutriments)({ graine });
+    const s = (scene === 'deux-organismes' ? sceneDeuxOrganismes : sceneDeuxNutriments)({ graine, regles });
     monde = s.monde;
     j = { tic() { for (const joueur of s.joueurs) joueur.tic(); } };
-  } else ({ monde } = sceneGelose(rayon, scene));
+  } else ({ monde } = sceneGelose(rayon, scene, {}, regles));
   // le numéro de tic précède les tics qu'il couvre : une désoptimisation lue après « @@ tic 1000 » survient au tic 1001 ou après
   for (let t = 0; t < tics; t++) { if (t % 100 === 0) process.stdout.write(`@@ tic ${t}\n`); j.tic(); avancer(monde); }
 }
 
 if (process.argv[1] === CHEMIN) {
   const args = process.argv.slice(2);
-  if (args[0] === '--enfant') enfant(args[1], Number(args[2]), Number(args[3]), Number(args[4]), Number(args[5]));
+  if (args[0] === '--enfant') enfant(args[1], Number(args[2]), Number(args[3]), Number(args[4]), Number(args[5]), args[6] === '1');
   else {
-    const o = { scene: 'partie', graine: 1, rayon: 35, tics: 6000, apres: 1000, appel: -1 };
+    const o = { scene: 'partie', graine: 1, rayon: 35, tics: 6000, apres: 1000, appel: -1, structures: false };
     for (let a = 0; a < args.length; a++) {
       const cle = args[a].replace(/^--/, '');
+      if (cle === 'structures') { o.structures = true; continue; }
       if (!(cle in o)) throw new Error(`desopt : option inconnue ${args[a]}`);
       o[cle] = cle === 'scene' ? args[++a] : Number(args[++a]);
     }

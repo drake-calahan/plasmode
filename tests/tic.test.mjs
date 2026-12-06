@@ -1,5 +1,8 @@
 // Le tic n'alloue rien par cellule et ne déclenche aucun ramassage (consigne 10 b) ; aucune de ses fonctions n'est
 // désoptimisée après le 1 000e tic (consigne 10 c). Les deux mesures tournent dans un processus à part (options de V8).
+// Le tic mesuré ici est celui du corps, sans la passe des structures (tools/alloc.mjs et tools/desopt.mjs, sans
+// --structures) : la passe a ses propres essais d'allocation (tests/structures-moteur.test.mjs) ; sa chauffe au démarrage,
+// qui doit faire passer ces essais avec elle, est la tâche 12 du lot 0 du jalon 1.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

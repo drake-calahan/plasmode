@@ -2,6 +2,8 @@
 //
 //   node --expose-gc tools/alloc.mjs [--scene gelose|reseau|partie|explo] [--rayon 35] [--graine 1] [--chauffe 2000] [--tics 2000]
 //                                    [--profil 0 : sans la mesure 3]
+//                                    [--structures : avec la passe des structures ; par défaut le corps seul, comme les
+//                                    consignes du corps ; la passe se mesure seule avec tools/alloc-structures.mjs]
 //
 // Scènes de tools/perf.mjs : « gelose » (disque de rayon R posé sur un gisement inépuisable ; au rayon 35, de 5 000 à
 // 5 400 cellules entre les tics 2 000 et 4 000, avec des naissances au bord et des morts dans le tissu inutile) ou
@@ -92,15 +94,17 @@ export async function echantillonner(pas, tics, intervalle = 64) {
 }
 
 if (process.argv[1] && process.argv[1].endsWith('alloc.mjs')) {
-  const args = process.argv.slice(2), o = { scene: 'gelose', rayon: 35, graine: 1, chauffe: 2000, tics: 2000, profil: 1 };
+  const args = process.argv.slice(2), o = { scene: 'gelose', rayon: 35, graine: 1, chauffe: 2000, tics: 2000, profil: 1, structures: false };
   for (let a = 0; a < args.length; a++) {
     const v = args[a], cle = v.replace(/^--/, '');
+    if (cle === 'structures') { o.structures = true; continue; }
     if (!(cle in o)) throw new Error(`alloc : option inconnue ${v}`);
     o[cle] = cle === 'scene' ? args[++a] : Number(args[++a]);
   }
   if (!['gelose', 'reseau', 'partie', 'explo'].includes(o.scene)) throw new Error(`alloc : scène inconnue ${o.scene}`);
   const reference = o.scene === 'partie' || o.scene === 'explo';
-  const { monde, org } = reference ? sceneReference({ graine: o.graine }) : sceneGelose(o.rayon, o.scene);
+  const regles = o.structures ? {} : { structures: false };
+  const { monde, org } = reference ? sceneReference({ graine: o.graine, regles }) : sceneGelose(o.rayon, o.scene, {}, regles);
   const j = o.scene === 'partie' ? creerJoueurPrototype(monde, org) : { tic() {} };
   function joueur() { j.tic(); }
   for (let t = 0; t < o.chauffe; t++) { joueur(); avancer(monde); }
