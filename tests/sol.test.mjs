@@ -84,3 +84,32 @@ test('sol : le mucus s\'efface lentement (facteur effacementMucus chaque seconde
     assert.equal(monde.mucus[i], attendu, `${s} s`);
   }
 });
+
+test('sol : poserGisement refuse des arguments invalides (rien n\'est posé ni compté) et ne compte que ce qu\'il pose', () => {
+  const { monde } = scene();
+  for (let t = 0; t < 5; t++) avancer(monde);
+  const avant = matiere(monde, 0), apporte = monde.apporte[0], n = monde.etat.gisements.length, odeur = monde.odeur.slice();
+  const base = { k: 0, x: 20, y: 6, rayon: 2, quantite: 10, richesse: 1.5, odorat: 3 };
+  for (const faux of [{ rayon: 1.5 }, { rayon: 2.5 }, { rayon: -1 }, { x: 20.5 }, { y: NaN }, { x: '20' }, { quantite: -10 }, { quantite: NaN }, { quantite: Infinity },
+    { richesse: -1 }, { richesse: NaN }, { odorat: -2 }, { odorat: Infinity }, { k: 1 }, { k: 0.5 }, { k: -1 }]) {
+    assert.throws(() => poserGisement(monde, { ...base, ...faux }), RangeError, JSON.stringify(faux));
+  }
+  assert.equal(monde.etat.gisements.length, n); assert.equal(monde.apporte[0], apporte); assert.equal(matiere(monde, 0), avant);
+  assert.deepEqual(monde.odeur, odeur, 'aucune odeur peinte');
+  // un disque qui déborde sur la bordure de murs : seules les cellules posées sont comptées
+  const g = poserGisement(monde, { ...base, x: 1, y: 1, rayon: 2 });
+  let pose = 0; for (let i = 0; i < monde.N; i++) if (monde.gisement[i] === g) pose += monde.reserve[0][i];
+  assert.equal(monde.etat.gisements[g].initial, pose); assert.equal(monde.apporte[0] - apporte, pose);
+  assert.ok(pose > 0 && pose < 13 * 10);
+  assert.ok(Math.abs(matiere(monde, 0) - avant) <= 1e-12 * avant, 'la matière reste comptée');
+  // une odeur de portée non entière se peint aussi (sa décroissance est continue)
+  const h = poserGisement(monde, { ...base, x: 30, y: 18, rayon: 1, odorat: 2.5 });
+  assert.ok(monde.odeur[18 * L + 33] > 0, 'odeur peinte à 2 cellules du bord');
+  // un gisement qui ne pose rien (tout dans les murs) est vide dès sa pose : ni odeur, ni gisementEpuise
+  const odeur2 = monde.odeur.slice(), vide = poserGisement(monde, { ...base, x: 0, y: 0, rayon: 0 });
+  assert.equal(monde.etat.gisements[vide].initial, 0); assert.equal(monde.etat.gisements[vide].epuise, true);
+  assert.deepEqual(monde.odeur, odeur2);
+  for (let t = 0; t < 20; t++) avancer(monde);
+  assert.deepEqual(evenements(monde, 'gisementEpuise', vide), []);
+  assert.equal(monde.etat.gisements[h].epuise, false);
+});

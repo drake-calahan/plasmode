@@ -27,15 +27,23 @@ export function installerSol(monde, regles) {
 }
 
 /**
- * Pose un gisement du nutriment k : un disque de rayon `rayon` autour de (x, y) dont chaque cellule libre reçoit
- * `quantite` (matière par cellule) et la richesse `richesse` ; son odeur porte à `odorat` cellules du bord (elle décroît
- * de 1 à 0). Avant le premier tic, la matière fait partie du total initial ; ensuite elle est comptée comme apportée.
- * Une cellule déjà prise par un gisement passe au nouveau (sa matière avec elle).
+ * Pose un gisement du nutriment k : un disque de rayon `rayon` autour de (x, y) dont chaque cellule libre de la maille
+ * (ni mur ni bordure) reçoit `quantite` (matière par cellule) et la richesse `richesse` ; son odeur porte à `odorat`
+ * cellules du bord (elle décroît de 1 à 0). Seul ce qui est posé est compté : avant le premier tic, la matière fait
+ * partie du total initial ; ensuite elle est comptée comme apportée. Une cellule déjà prise par un gisement passe au
+ * nouveau (sa matière avec elle). Un gisement qui ne pose rien est vide dès sa pose (épuisé, sans odeur ni annonce).
+ * Arguments invalides (k qui n'est pas un nutriment, centre ou rayon non entiers, rayon négatif, quantité, richesse ou
+ * odorat négatifs ou non finis) : RangeError, et rien n'est posé.
  * @returns le numéro du gisement : sa fiche est monde.etat.gisements[numero] = { numero, k, x, y, rayon, richesse,
  *   odorat, initial (matière posée), reste (recompté chaque seconde), atteint, atteintPar (le premier organisme posé
  *   dessus, 0 : aucun), epuise }.
  */
 export function poserGisement(monde, { k = 0, x, y, rayon, quantite, richesse = 1.5, odorat = 6 }) {
+  const positif = v => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+  if (!(Number.isInteger(k) && k >= 0 && k < monde.K)) throw new RangeError(`poserGisement : nutriment ${k} (un entier de 0 à ${monde.K - 1})`);
+  if (!(Number.isInteger(x) && Number.isInteger(y))) throw new RangeError(`poserGisement : centre (${x}, ${y}) (deux entiers)`);
+  if (!(Number.isInteger(rayon) && rayon >= 0)) throw new RangeError(`poserGisement : rayon ${rayon} (un entier positif ou nul)`);
+  if (!positif(quantite) || !positif(richesse) || !positif(odorat)) throw new RangeError(`poserGisement : quantité ${quantite}, richesse ${richesse}, odorat ${odorat} (des nombres finis positifs ou nuls)`);
   const { L, H, mur, gisement } = monde, reserve = monde.reserve[k], rich = monde.richesse[k];
   const numero = monde.etat.gisements.length;
   let total = 0;
@@ -47,10 +55,10 @@ export function poserGisement(monde, { k = 0, x, y, rayon, quantite, richesse = 
   if (monde.tic > 0) monde.apporte[k] += total;
   // (initial et reste sont créés avec un nombre à virgule : le relevé de chaque seconde y écrit des nombres à virgule)
   const fiche = { numero, k, x, y, rayon, richesse, odorat, initial: 0.5, reste: 0.5, atteint: false, atteintPar: 0, epuise: false };
-  fiche.initial = total; fiche.reste = total;
+  fiche.initial = total; fiche.reste = total; fiche.epuise = total === 0;
   monde.etat.gisements.push(fiche);
   preparerAnnonces(monde, fiche);
-  peindreOdeur(monde, fiche);
+  if (!fiche.epuise) peindreOdeur(monde, fiche);
   return numero;
 }
 
@@ -64,7 +72,7 @@ function preparerAnnonces(monde, fiche) {
 
 /** Ajoute l'odeur du gisement `g` au champ odeur (le maximum de l'odeur de chaque gisement, de 1 au bord à 0). */
 function peindreOdeur(monde, g) {
-  const { L, H, odeur } = monde, { x, y, rayon, odorat } = g, R = rayon + odorat;
+  const { L, H, odeur } = monde, { x, y, rayon, odorat } = g, R = rayon + Math.floor(odorat);   // (des pas entiers)
   if (!(odorat > 0)) return;
   for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
     const X = x + dx, Y = y + dy; if (X < 1 || Y < 1 || X >= L - 1 || Y >= H - 1) continue;

@@ -372,14 +372,17 @@ gisement pour les pointes ni pour `mNourrie`.
 ### 3.8 Le sol (`sol.js`)
 
 `poserGisement(monde, { k, x, y, rayon, quantite, richesse = 1,5, odorat = 6 })` : chaque cellule du disque de rayon
-`rayon` autour de (x, y), sauf les murs, reçoit `quantite` de réserve du nutriment k, une richesse au moins égale à
-`richesse`, et le numéro du gisement (une cellule déjà prise par un gisement passe au nouveau). Avant le premier tic,
-cette matière fait partie du total initial ; après, elle est comptée dans `monde.apporte[k]`. Fiche :
-`monde.etat.gisements[numero]` = { numero, k, x, y, rayon, richesse, odorat, initial (matière posée), reste, atteint,
-atteintPar (le premier organisme posé dessus), epuise }.
+`rayon` autour de (x, y), dans la maille et sauf les murs, reçoit `quantite` de réserve du nutriment k, une richesse au
+moins égale à `richesse`, et le numéro du gisement (une cellule déjà prise par un gisement passe au nouveau). Seule la
+matière posée est comptée : avant le premier tic, elle fait partie du total initial ; après, elle est comptée dans
+`monde.apporte[k]`. Fiche : `monde.etat.gisements[numero]` = { numero, k, x, y, rayon, richesse, odorat, initial
+(matière posée), reste, atteint, atteintPar (le premier organisme posé dessus), epuise }. Un gisement qui ne pose rien
+(tout son disque dans les murs) est épuisé dès sa pose, sans odeur ni `gisementEpuise`. Arguments invalides (k qui
+n'est pas un nutriment, x, y ou `rayon` non entiers, `rayon` négatif, `quantite`, `richesse` ou `odorat` négatifs ou
+non finis) : RangeError, et rien n'est posé.
 
 Odeur : pour chaque gisement non épuisé dont l'odorat est positif, o = min(1, 1 − (distance au centre − rayon) /
-odorat) sur le carré de demi-côté rayon + odorat ; `odeur` est le maximum de o sur les gisements, 0 ailleurs.
+odorat) sur le carré de demi-côté rayon + ⌊odorat⌋ ; `odeur` est le maximum de o sur les gisements, 0 ailleurs.
 
 Une fois par seconde :
 
