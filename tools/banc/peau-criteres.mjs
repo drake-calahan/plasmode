@@ -52,7 +52,7 @@ export default async (a) => {
     }
     if (t >= 300 && crit.includes('C6')) {
       r.C6 = [];
-      for (const p of [0.75, 0.8, 0.85]) { await phase(p); const ch = await ev('__v2.chapelet(5)'); r.C6.push({ phase: ch.phase, pire: ch.pire, periodiqueMax: ch.periodiqueMax, troncs: ch.troncs.map(e => [e.D, e.cellules, e.carrefours, e.largeur, e.part, e.rapport, e.rapport95, e.periodique]) }); }
+      for (const p of [0.75, 0.8, 0.85]) { await phase(p); const ch = await ev('__v2.chapelet(5)'); r.C6.push({ phase: ch.phase, pire: ch.pire, periodiqueMax: ch.periodiqueMax, troncs: ch.troncs.map(e => [e.D, e.cellules, e.carrefours, e.largeur, e.part, e.rapport, e.rapport95, e.periodique, e.periode]) }); }
     }
     out.instants[t] = r;
   }

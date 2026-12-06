@@ -652,9 +652,8 @@ window.__v2 = {
   // moyennée en travers sur ±0,6 cellule ; la largeur affichée du tronc est la médiane, le long du chemin, de la largeur de matière
   // (luminance > 0,06) en travers ; la luminance est lissée le long sur cette largeur (au moins 2 cellules). Carrefours exclus : un
   // point dont la fenêtre touche une cellule du chemin où se croisent au moins trois veines montrées (D ≥ Dvis) ; et loin des grains
-  // (> 2 cellules de leur bord). rapport : max/min de la luminance lissée ; rapport95 : 95e sur 5e centile. periodique : le plus fort
-  // coefficient d'autocorrélation du profil brut (hors carrefours, moyenne ôtée) pour un décalage de 0,75 à 4 cellules (des grains
-  // régulièrement espacés le font monter vers 1 ; une matière sans motif le laisse près de 0)
+  // (> 2 cellules de leur bord). rapport : max/min de la luminance lissée ; rapport95 : 95e sur 5e centile. periodique et periode :
+  // le pic d'autocorrélation du profil brut sans sa dérive (voir plus bas) et son décalage en cellules
   chapelet(n = 5, detail = false, fenetreMin = 2) {
     const I = lireImage(true), { px, w, h } = I, liste = troncs(n), out = [], W = M.W;
     const DX = [1, 0, 1, -1, -1, 0, -1, 1], DY = [0, 1, 1, 1, 0, -1, -1, -1];
@@ -692,22 +691,32 @@ window.__v2 = {
         for (let r = q + 1; ok && r < prof.length && pos[r] - pos[q] <= demi; r++) { if (prof[r] === null) { ok = false; break; } v += prof[r]; m++; }
         if (ok && pos[q] >= demi && pos[q] <= t.pts.length - 1 - demi) lisse.push(v / m);
       }
-      // autocorrélation du profil brut, par tronçons continus (pas d'un pixel), moyenne ôtée
-      let periodique = null;
+      // périodicité : le profil brut (un échantillon par pixel ; carrefours et abords des grains ôtés) moins sa moyenne glissante
+      // sur ±4 cellules (la lente dérive de la luminance le long du tronc), puis son autocorrélation r ; periodique est le plus haut
+      // maximum local de r entre 0,75 et 4 cellules de décalage, borné par sa hauteur au-dessus du creux qui le précède (des grains
+      // régulièrement espacés en font un pic net, vers 1 ; une matière sans motif ou une simple dérive n'en font pas : près de 0)
+      let periodique = null, periode = null;
       if (brut.length > 40) {
-        const moy = brut.reduce((u, e) => u + e[1], 0) / brut.length, z = I.z * CELL; let best = 0;
-        const var0 = brut.reduce((u, e) => u + (e[1] - moy) ** 2, 0) / brut.length;
-        for (let lag = Math.round(0.75 * z); lag <= Math.round(4 * z); lag++) {
-          let sxy = 0, k = 0; for (let q = 0; q + lag < brut.length; q++) { if (Math.abs(brut[q + lag][0] - brut[q][0] - lag / z) > 0.5) continue; sxy += (brut[q][1] - moy) * (brut[q + lag][1] - moy); k++; }
-          if (k > 20 && var0 > 0) best = Math.max(best, sxy / k / var0);
+        const z = I.z * CELL, N = prof.length, v = new Float64Array(N).fill(NaN), d = new Float64Array(N).fill(NaN), R4 = Math.round(4 * z);
+        for (let q = 0; q < N; q++) if (prof[q] !== null && !cf.some(j => Math.abs(pos[q] - j) < demi + 0.5)) v[q] = prof[q];
+        for (let q = 0; q < N; q++) { if (Number.isNaN(v[q])) continue; let sm = 0, m = 0; for (let r = Math.max(0, q - R4); r <= Math.min(N - 1, q + R4); r++) if (!Number.isNaN(v[r])) { sm += v[r]; m++; } if (m > R4) d[q] = v[q] - sm / m; }
+        let var0 = 0, n0 = 0; for (let q = 0; q < N; q++) if (!Number.isNaN(d[q])) { var0 += d[q] * d[q]; n0++; }
+        var0 /= Math.max(1, n0);
+        const L1 = Math.round(0.75 * z), L2 = Math.round(4 * z), r = new Float64Array(L2 + 2);
+        r[0] = 1;
+        for (let lag = 1; lag <= L2 + 1; lag++) { let sxy = 0, k = 0; for (let q = 0; q + lag < N; q++) { if (Number.isNaN(d[q]) || Number.isNaN(d[q + lag])) continue; sxy += d[q] * d[q + lag]; k++; } r[lag] = k > 20 && var0 > 0 ? sxy / k / var0 : 0; }
+        let best = 0, creux = 1;
+        for (let lag = 1; lag <= L2; lag++) {
+          creux = Math.min(creux, r[lag]);
+          if (lag >= L1 && r[lag] > 0 && r[lag] >= r[lag - 1] && r[lag] >= r[lag + 1]) { const h = Math.min(r[lag], r[lag] - creux); if (h > best) { best = h; periode = +(lag / z).toFixed(2); } }
         }
-        periodique = +best.toFixed(3);
+        if (n0 > 40) periodique = +best.toFixed(3);
       }
-      if (lisse.length < 12) { out.push({ D: t.D, cellules: t.pts.length, carrefours: cf.length, largeur: +largeur.toFixed(2), px: lisse.length, rapport: null, periodique }); continue; }
+      if (lisse.length < 12) { out.push({ D: t.D, cellules: t.pts.length, carrefours: cf.length, largeur: +largeur.toFixed(2), px: lisse.length, rapport: null, periodique, periode }); continue; }
       const tri = [...lisse].sort((u, v) => u - v), pc = f => tri[Math.min(tri.length - 1, Math.floor(f * tri.length))];
       const det = detail ? { lisse: lisse.map(v => +v.toFixed(3)), debut: peau.versEcran(t.pts[0][0], t.pts[0][1]), fin: peau.versEcran(t.pts[t.pts.length - 1][0], t.pts[t.pts.length - 1][1]), milieu: peau.versEcran(...t.pts[t.pts.length >> 1].slice(0, 2)) } : {};
       out.push({ ...det, D: t.D, cellules: t.pts.length, carrefours: cf.length, largeur: +largeur.toFixed(2), px: lisse.length, part: +(lisse.length / prof.length).toFixed(2),
-        rapport: +(tri[tri.length - 1] / Math.max(1e-3, tri[0])).toFixed(3), rapport95: +(pc(0.95) / Math.max(1e-3, pc(0.05))).toFixed(3), moyenne: +(lisse.reduce((u, v) => u + v, 0) / lisse.length).toFixed(3), periodique });
+        rapport: +(tri[tri.length - 1] / Math.max(1e-3, tri[0])).toFixed(3), rapport95: +(pc(0.95) / Math.max(1e-3, pc(0.05))).toFixed(3), moyenne: +(lisse.reduce((u, v) => u + v, 0) / lisse.length).toFixed(3), periodique, periode });
     }
     const vus = out.filter(e => e.rapport !== null), per = out.filter(e => e.periodique !== null);
     return { phase: +peau.phase.toFixed(3), troncs: out, pire: vus.length ? Math.max(...vus.map(e => e.rapport)) : null, periodiqueMax: per.length ? Math.max(...per.map(e => e.periodique)) : null };
