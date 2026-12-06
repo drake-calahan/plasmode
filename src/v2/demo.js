@@ -479,7 +479,7 @@ window.__v2 = {
   // bouts dont l'amplitude de crête dépasse 1,5 fois la leur) : un capillaire couché dans le tube d'un tronc, ou dans l'évasement
   // d'un tronc à un grain, n'a pas de largeur à lui ; la crête lissée d'une cellule porte à deux cellules ; et loin des grains
   // (à plus de 2 cellules de leur bord : là, les veines s'évasent et le grain luit)
-  hierarchie(isoles = false) {
+  hierarchie(isoles = false, seule = false) {
     const W = M.W, DXk = [1, 0, 1, -1], DYk = [0, 1, 1, 1], L = lirePiste(), ar = aretesTriees(), Dv = peau.R.Dvis;
     const GR = sc.grains;
     const seul = ([D, i, k]) => { if (!isoles) return true; const j = i + DXk[k] + W * DYk[k], A = 255 * peau.amplitude((peau.force(D) - 1) / 254);
@@ -487,9 +487,11 @@ window.__v2 = {
       return true; };
     const fines = ar.filter(e => e[0] >= 1.5 * Dv && e[0] <= 4 * Dv && seul(e)), cap = [];
     for (let k = 0; k < Math.min(24, fines.length); k++) cap.push(fines[Math.floor(k * fines.length / Math.min(24, fines.length))]);
-    rendre();
-    const sw = ren.w, sh = ren.h, img = new Uint8Array(sw * sh * 4);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, sw, sh, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    // l'image telle qu'affichée (halo compris) ; seule : la matière seule (sans halo, gélose ni grains)
+    const sw = ren.w, sh = ren.h;
+    let img;
+    if (seule) img = lireImage(true).px;
+    else { rendre(); img = new Uint8Array(sw * sh * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, sw, sh, gl.RGBA, gl.UNSIGNED_BYTE, img); }
     const vu = (X, Y) => { const [sx, sy] = ren.worldToScreen(X, Y), x = Math.round(sx), y = Math.round(sh - sy); let l = 0, n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const a = x + dx, b = y + dy; if (a < 0 || b < 0 || a >= sw || b >= sh) continue; const o = 4 * (b * sw + a); l += (0.3 * img[o] + 0.5 * img[o + 1] + 0.2 * img[o + 2]) / 255; n++; } return l / Math.max(1, n); };
     const mesure = liste => {
       let pic = 0, larg = 0, largC = 0, lum = 0, largV = 0, largVC = 0;

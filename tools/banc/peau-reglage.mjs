@@ -6,7 +6,8 @@
 //   C3 cellules vivantes sans pixel doré (__v2.couverture, matière seule) au creux du pouls (phase 0,8).
 //   node tools/conteneur.mjs tools/banc/peau-reglage.mjs --page v2.html --requete "mute&touch&dpr=2.6&instants=300,577&essais=litTissu=0.5;litTissu=0.4" --largeur 839 --hauteur 802
 //   essais : jeux séparés par « ; », chacun en clé=valeur séparées par des virgules (clé pointée : tisse.aligne=0.2) ; un jeu
-//   vide : les réglages par défaut. capture : 1 pour une vue entière par jeu (shots/<nom><jeu>-<t>.jpg)
+//   vide : les réglages par défaut. capture : 1 pour une vue entière par jeu (shots/<nom><jeu>-<t>.jpg). vue=seule : C5 mesuré sur
+//   la matière seule (sans halo) au lieu de l'image affichée
 import { outils } from './peau-outils.mjs';
 export default async (a) => {
   const { ev, pret, erreurs, resume, aller } = outils(a);
@@ -30,7 +31,8 @@ export default async (a) => {
       const r = { essai: essais[e] || 'defaut', C5: [], C6: [] };
       for (const p of [0, 0.25, 0.5, 0.75]) {
         await phase(p);
-        const hi = await ev('__v2.hierarchie()'), hs = await ev('__v2.hierarchie(true)');
+        const sl = q.get('vue') === 'seule';
+        const hi = await ev(`__v2.hierarchie(false, ${sl})`), hs = await ev(`__v2.hierarchie(true, ${sl})`);
         r.C5.push([hi.phase, hi.rapportVue, hi.rapportVueC, hs.rapportVue, hs.rapportVueC, hi.tronc.largeurVue, hi.capillaire.largeurVue, hs.capillaire.largeurVue, hs.capillaire.n]);
         if (p === 0.25 && q.get('capture') === '1') await ev(`__v2.capture("${nom}${e}-${t}")`);
       }
