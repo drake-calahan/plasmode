@@ -97,9 +97,11 @@ export const REGLAGES_PEAU = {
                       // plateau : part de la demi-largeur où le profil est plat (0 : une cloche (1 − u²)², qui rassemble les agents sur
                       // l'axe ; au-dessus, une bande à bords raides : les agents y restent sans converger, la dentelle s'y forme)
   // ---- les naissances : la densité d'agents voulue ----
-  densite: 0.25,      // agents par texel de piste là où le poids de naissance vaut 1 (la piste a le texel de la v1 à l'écran)
-  poids: { tissu: 2.2, fine: 1.5, tronc: 6 },
-                      // poids de naissance : sur le tissu, sur l'axe de la veine la plus fine, d'un tronc franc (selon l'attrait)
+  densite: 0.3,       // agents par texel de piste là où le poids de naissance vaut 1 (la piste a le texel de la v1 à l'écran)
+  poids: { tissu: 2.5, fine: 1.5, tronc: 3 },
+                      // poids de naissance : sur le tissu, sur l'axe de la veine la plus fine, d'un tronc franc (selon l'attrait). Un tronc
+                      // peu peuplé garde un profil plat, large à mi-hauteur (C5), et des mailles (essais h et i : poids 6 → 3, C5 de
+                      // 1,5 à 1,7 à 300 s au creux, trous des troncs de 0,3 % à 4 % de leur enveloppe)
   // ---- les agents : ceux de la v1 (src/game.js, baseTraits ; src/sim.js), mesurés à l'écran. Vitesse (unités par seconde) et
   // portée du capteur sont en unités de la v1 : le pilote les multiplie par ech (la longueur de la v2 qui fait à l'écran les pixels
   // d'une unité de la v1, voir src/v2/demo.js), et la piste de la v2 a le texel de la v1 à l'écran. Angle, virage, agitation,
