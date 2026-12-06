@@ -21,7 +21,8 @@
 // (sousLeDoigt de selection.js) ; sans forme sous le doigt, le toucher vaut celui du sol, du flocon ou de la tache.
 // Toucher son propre corps hors de toute cible ne produit rien : sur son corps, seule une cellule d'un flocon révélé est
 // une cible (l'Appel sur lui), et l'aimant n'y attire pas. Une puce ouvre son candidat ; toucher la puce ouverte passe au
-// suivant. Échap ferme l'état le plus haut.
+// suivant. Échap ferme l'état le plus haut. Les boutons de l'écran (hud.js) passent par bouton(nom, k) : en plus des
+// boutons de coin et de la feuille, l'épingle choisie dans la question et la puce qui nomme une structure.
 import { creerGestes, TOUCHES_J1 } from './gestes.js';
 import {
   versMonde, versEcran, zoomer as zoomerCamera, deplacer as deplacerCamera, changerPalier, allerAuPalier, palierProche, dansMarges,
@@ -255,7 +256,10 @@ export function creerControle({ camera, soumettre = () => {}, regler = () => {},
   /**
    * Les boutons de l'interface : 'plus', 'moins' (paliers), 'pause' et 'vitesse' (les deux moitiés du bouton Temps),
    * 'lentille', 'lever' (le bouton de la feuille d'une épingle), 'bilan' (toucher l'addition), 'puce' (k : la puce k de la
-   * rangée ; la puce ouverte, ou k omis : la suivante), 'fermer'. Rend vrai si le bouton a agi.
+   * rangée ; la puce ouverte, ou k omis : la suivante), 'remplacer' (k : le numéro d'une épingle posée, dans la question :
+   * remplacer cette épingle par la cible du glisser), 'structure' (k : le numéro d'une structure, la puce qui la nomme à
+   * sa première apparition : elle vaut un toucher sur la structure, hors loupe — sa feuille si rien n'est ouvert, sinon
+   * l'état le plus haut se ferme, sans commande), 'fermer'. Rend vrai si le bouton a agi.
    */
   function bouton(nom, k) {
     switch (nom) {
@@ -280,6 +284,20 @@ export function creerControle({ camera, soumettre = () => {}, regler = () => {},
         const c = trouver(p);
         if (!c) return false;
         feuille = { genre: c.genre, ...(c.genre === 'coeur' ? {} : { numero: c.numero }), rang: c.rang, x: c.x, y: c.y, leve: false, puces };
+        return true;
+      }
+      case 'remplacer': {
+        if (!question || !vue || !cherche(vue.epingles, EP_LIGNES, EP_LARGEUR, EP_NUMERO, k)) return false;
+        const q = question;
+        question = null;
+        soumettre({ type: 'remplacer', epingle: k, x: q.x, y: q.y }); compte.remplacements++;
+        return true;
+      }
+      case 'structure': {
+        const c = vue ? trouver({ genre: 'structure', numero: k }) : null;
+        if (!c) return false;
+        if (ouvert()) fermerHaut();
+        else ouvrirFeuille(c, [c]);
         return true;
       }
       case 'fermer': return fermerHaut();

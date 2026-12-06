@@ -65,6 +65,9 @@ function textesDesModeles() {
   for (const cause of ['objectif', 'finDatee', 'plusDeCellule', 'plusDeCoeur']) t.push(...chaines(T.carteFin({ cause, tics: 2380, pic: 812, tenus: 3, cible: 3 })));
   t.push(...chaines(T.carteTitre({ sauvegarde: true })), ...chaines(T.carteTitre({ sauvegarde: false })));
   t.push(T.vitesse(4, null), T.vitesse(4, 2.6), T.vitesse(0.5, 0.5), T.vitesse(0, null));
+  t.push(...chaines(T.feuilleBilan({ revenu: 74, entretien: -60, pertes: -12, echanges: 0, surplus: 2, arrondi: 1, ecart: 0 }, [70.3, 4.1, -57.2, -2.9, -6, -3.5, 0, -2.5])));
+  t.push(T.dixieme(-57.24), T.etiquetteFaim(true), T.etiquetteFaim(false));
+  for (const nom of ['Tronc', 'Artère', 'Delta', 'Éventail', 'Étoile', 'Avancée', 'Fragment']) t.push(T.lignePlanche(nom, 1234));
   return t;
 }
 

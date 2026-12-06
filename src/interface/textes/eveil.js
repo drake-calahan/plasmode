@@ -43,6 +43,9 @@ export const ETIQUETTES = gele({
   commencer: 'Commencer', continuer: 'Continuer', rejouer: 'Rejouer', fermer: 'Fermer', question: 'Remplacer quelle épingle ?',
   vu: 'Vu', pourquoi: 'Pourquoi', decision: 'Décision', annonceVerrou: 'jeton libre dans 1 pouls', repu: 'repu', pause: 'pause',
   plus: '+', moins: '−', aucuneLentille: 'aucune',
+  // la carte de titre, les puces, la planche, le ruban et les jetons du bandeau (noms lus par un lecteur d'écran)
+  jeu: 'PLASMODE', lieu: 'Éveil', epingle: 'Épingle', coeur: 'Cœur', planche: 'Planche datée', appel: 'Appel',
+  jetonLibre: 'jeton libre', jetonPris: 'jeton pris', jetonVerrouille: 'jeton verrouillé', reprendre: 'reprendre',
 });
 
 /** Les calibres d'une veine, d'après son D (seuils des tronçons, § 3.5) : capillaire < 16, veine < 100, tronc < 900. */
@@ -125,6 +128,25 @@ export function vitesse(choisie, effective) {
   return effective === null || effective === undefined ? v(choisie) : `${v(choisie)} → ${v(effective)}`;
 }
 
+/**
+ * La feuille du bilan (§ 5.1, toucher l'addition) : `bilan` = { revenu, entretien, pertes, echanges, surplus, arrondi,
+ * ecart } (champ 12, bloc S), `lignes` = L0 à L7 (champ 18, bloc S). Vu : les quatre termes et le surplus, en entiers,
+ * chaque terme suivi de ses lignes au dixième de S ; Pourquoi : les compteurs « écart » et « arrondi » ; aucun bouton.
+ */
+export function feuilleBilan({ revenu = 0, entretien = 0, pertes = 0, echanges = 0, surplus = 0, arrondi = 0, ecart = 0 } = {}, lignes = []) {
+  const L = k => `· ${BILAN.lignes[k]} ${dixieme(lignes[k] ?? 0)} S`, terme = (k, v) => `${BILAN.termes[k]} ${signe(rnd(v))} S`;
+  return {
+    vu: [terme(0, revenu), L(0), L(1), terme(1, entretien), L(2), L(3), terme(2, pertes), L(4), L(5), L(6), L(7), terme(3, echanges), terme(4, surplus)],
+    pourquoi: [`${BILAN.ecart} ${dixieme(ecart)} S`, `${BILAN.arrondi} ${dixieme(arrondi)} S`],
+    decision: null,
+  };
+}
+/** Une valeur au dixième, toujours avec sa décimale, signe moins typographique : « −57,2 », « 0,0 ». */
+export function dixieme(x) {
+  const n = Math.round((Number.isFinite(x) ? x : 0) * 10), a = Math.abs(n);
+  return `${n < 0 ? '−' : ''}${entier(Math.floor(a / 10))},${a % 10}`;
+}
+
 // ---------------------------------------------------------------- la lentille Flux
 
 /** Le débit d'un tronçon épais, en S par pouls, en entier. */
@@ -194,6 +216,11 @@ export function carteLecture({ biomasse = 0, concentration = 0, stock = 0, calib
   else if (reste !== null && reste !== undefined) lignes.push(`reste ${entier(reste)} S`);
   return lignes;
 }
+
+/** La flèche du cœur affamé (§ 1, 4) : « Cœur affamé → flocon » vers un flocon révélé, « Cœur affamé » ailleurs. */
+export const etiquetteFaim = versFlocon => (versFlocon ? `${ETIQUETTES.coeurAffame} → flocon` : ETIQUETTES.coeurAffame);
+/** Une entrée de la planche datée : le nom de la structure et l'heure de sa première apparition (m:ss de jeu). */
+export const lignePlanche = (nom, tic) => `${nom} · ${duree(tic)}`;
 
 /** La carte de titre : la page Jour 1 et ses boutons ([Continuer] seulement s'il y a une sauvegarde). */
 export const carteTitre = ({ sauvegarde = false } = {}) => ({ page: pageJour1(), boutons: sauvegarde ? [ETIQUETTES.continuer, ETIQUETTES.commencer] : [ETIQUETTES.commencer] });
