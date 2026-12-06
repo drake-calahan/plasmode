@@ -110,7 +110,7 @@ function siteDe(monde, X, i) { const g = monde.gisement[i]; return g > 0 && g <=
 /** Grandeur du débit lissé d'une arête : somme des |Qm[k]| (sens : celui du nutriment qui pèse le plus, non utilisé ici). */
 export function debit(monde, e) {
   const Qm = monde.Qm, K = monde.K; let q = 0;
-  for (let k = 0; k < K; k++) { const v = Qm[k][e]; q += v < 0 ? -v : v; }
+  for (let k = 0; k < K; k++) q += Math.abs(Qm[k][e]);   // sans branche sur le signe (un signe jamais vu désoptimisait)
   return q;
 }
 
@@ -237,7 +237,7 @@ export function sections(monde, X) {
     let cd = 0, cq = 0, cv = 0, cf = 0;
     if (proprio[q] === id) for (let r = 0; r < 8; r++) {
       const e = 4 * q + aDecal[ORDRE_ARETES[r]], d = D[e];
-      if (d >= Tlo) { cd += d; if (un) { const v = qm0[e]; cq += v < 0 ? -v : v; } else cq += debit(monde, e); cv += 2 * demi[e] * Math.sqrt(d); } else cf += d;
+      if (d >= Tlo) { cd += d; if (un) cq += Math.abs(qm0[e]); else cq += debit(monde, e); cv += 2 * demi[e] * Math.sqrt(d); } else cf += d;
     }
     X5[b] = 0.5 * cd; X5[b + 1] = 0.5 * cq; X5[b + 2] = 0.5 * cv; X5[b + 3] = 1; X5[b + 4] = 0.5 * cf;
   }
@@ -431,17 +431,62 @@ function lieSites(X, g, h) {
 
 function trouver(uf, x) { while (uf[x] !== x) { uf[x] = uf[uf[x]]; x = uf[x]; } return x; }
 
+// Les calculs décimaux de l'assemblage sont faits par élément (proto-nœud, nœud, segment) dans les fonctions qui suivent :
+// appelées des centaines de fois par passe, elles sont compilées dès les premières passes et le restent ; assembler,
+// appelée une fois par passe, ne manie que des entiers, et ne met donc rien en boîte sur le tas quand le moteur la
+// désoptimise (un nombre décimal lu ou calculé hors du code compilé est mis en boîte).
+// Proto-nœud de cellule q fusionné dans le nœud r : position (somme), nombre, matière.
+function ajouterAuNoeud(X, r, q) { const L = X.L; X.nX[r] += q % L; X.nY[r] += (q / L) | 0; X.nNb[r]++; X.nVol[r] += X.X5[5 * q + 2]; }
+// Nœud v, de site g (−1 : aucun) : un site est au centre du gisement et porte la matière de ses cellules ; un autre
+// nœud est au barycentre de ses proto-nœuds.
+function fixerNoeud(X, v, g) {
+  const { nX, nY, nVol, X5, gX, gY, siteDeb, siteCells } = X;
+  if (g >= 0) {
+    nX[v] = gX[g]; nY[v] = gY[g]; X.gNoeud[g] = v; let vol = nVol[v];
+    for (let k = siteDeb[g]; k < siteDeb[g + 1]; k++) vol += X5[5 * siteCells[k] + 2];
+    nVol[v] = vol; X.nCell[v] = Math.round(gY[g]) * X.L + Math.round(gX[g]);
+  } else { nX[v] /= X.nNb[v]; nY[v] /= X.nNb[v]; }
+}
+// Matière des cellules d0..d1 d'un segment retiré, versée au nœud a.
+function verser(X, a, d0, d1) { const { nVol, X5, segCells } = X; for (let c = d0; c < d1; c++) nVol[a] += X5[5 * segCells[c] + 2]; }
+// Attributs du segment k rangé à la place w (extrémités pa, pb devenues a, b ; cellules d0..d1) : section moyenne,
+// conductance harmonique, débit, largeur, volume, longueur prolongée jusqu'au centre d'un site.
+function sectionSegment(X, k, w, pa, pb, a, b, d0, d1) {
+  const { pnCell, pnSite, nSite, segCells, X5, sD, sDs, sQ, sLarg, sVol, sLen, gX, gY } = X, Tlo = X.Tlo, L = X.L;
+  let xd = 0, xi = 0, xq = 0, xl = 0, xv = 0, nh = 0; const nb = d1 - d0;
+  // section d'une cellule du squelette : sa conductance de veine ; à défaut (tissu sans veine, poche bouchée par la
+  // fermeture), celle du tissu ; une cellule sans aucune conductance est sautée
+  if (nb > 0) {
+    for (let c = d0; c < d1; c++) { const o = 5 * segCells[c], xv0 = X5[o], xt = X5[o + 4], x = xv0 > 0 ? xv0 : xt; xd += x; if (x > 0) { xi += 1 / x; nh++; } xq += X5[o + 1]; xv += X5[o + 2]; xl += X5[o + 3]; }
+    sD[w] = xd / nb; sQ[w] = xq / nb; sLarg[w] = xl / nb;
+  }
+  if (nh) sDs[w] = nh / xi;
+  else if (k >= X.nsSite0 && k < X.nsSite1) { const dv = X.sLienD[k] > 0 ? X.sLienD[k] : Tlo; sDs[w] = dv; sD[w] = dv; sQ[w] = X.sLienQ[k]; sLarg[w] = 1; }
+  else {      // lien direct, ou segment dont aucune cellule n'a de section : celle des cellules des nœuds
+    const qa = pnCell[pa], qb = pnCell[pb]; let c2 = 0, yd = 0, yq = 0;
+    if (qa >= 0 && X5[5 * qa] > 0) { yd += X5[5 * qa]; yq += X5[5 * qa + 1]; c2++; } if (qb >= 0 && X5[5 * qb] > 0) { yd += X5[5 * qb]; yq += X5[5 * qb + 1]; c2++; }
+    sDs[w] = c2 ? yd / c2 : Tlo; if (nb === 0) { sD[w] = sDs[w]; sQ[w] = c2 ? yq / c2 : 0; sLarg[w] = 1; }
+  }
+  // un bout arrêté sur une cellule-nœud fusionnée dans un site est prolongé jusqu'au centre du site (auCentre, écrit ici :
+  // une fonction qui rend un nombre décimal le met en boîte quand elle n'est pas fondue dans son appelante)
+  let len = sLen[k];
+  if (nSite[a] >= 0 && pnSite[pa] < 0) { const g = nSite[a], q = pnCell[pa], dx = q % L - gX[g], dy = ((q / L) | 0) - gY[g]; len += Math.sqrt(dx * dx + dy * dy); }
+  if (nSite[b] >= 0 && pnSite[pb] < 0) { const g = nSite[b], q = pnCell[pb], dx = q % L - gX[g], dy = ((q / L) | 0) - gY[g]; len += Math.sqrt(dx * dx + dy * dy); }
+  sVol[w] = xv; sLen[w] = len;
+}
+
 // 10. Fusion des proto-nœuds reliés par un segment court (jamais deux sites, jamais un bout), nœuds et segments
 //     définitifs avec leurs attributs de section, listes d'adjacence.
 export function assembler(monde, X) {
-  const { deg, pnCell, pnSite, uf, pnId, nX, nY, nType, nSite, nDeg, nCell, nVol, nNb, sA, sB, sLen, scDeb, scFin, segCells, X5, gX, gY, siteDeb, siteCells, gNoeud, noeud } = X;
-  const np = X.nProto, L = X.L, coeurSq = X.coeurSq, coeurSite = X.coeurSite, Lfus = X.P.fusion, Tlo = X.Tlo; let ns = X.nS;
+  const { deg, pnCell, pnSite, uf, pnId, nX, nY, nType, nSite, nDeg, nCell, nVol, nNb, sA, sB, scDeb, scFin, noeud } = X;
+  const np = X.nProto, coeurSq = X.coeurSq, coeurSite = X.coeurSite, Lfus = X.P.fusion; let ns = X.nS;
   for (let k = 0; k < ns; k++) {
     if (scFin[k] - scDeb[k] > Lfus) continue; let a = trouver(uf, sA[k]), b = trouver(uf, sB[k]); if (a === b) continue;
     const ca = pnCell[sA[k]], cb = pnCell[sB[k]];
     if ((ca >= 0 && deg[ca] === 1 && ca !== coeurSq) || (cb >= 0 && deg[cb] === 1 && cb !== coeurSq)) continue;         // un bout reste un bout
-    if (pnSite[a] >= 0 && pnSite[b] >= 0) continue;
-    if (pnSite[b] >= 0 || (pnSite[a] < 0 && b < a)) { const t = a; a = b; b = t; }                                     // racine : le site, sinon le plus petit indice
+    const sa = pnSite[a] >= 0, sb = pnSite[b] >= 0, inf = b < a;    // comparaisons faites à chaque fois (aucune branche apprise à demi)
+    if (sa && sb) continue;
+    if (sb || (!sa && inf)) { const t = a; a = b; b = t; }                                                              // racine : le site, sinon le plus petit indice
     uf[b] = a;
   }
   // nœuds définitifs
@@ -449,48 +494,21 @@ export function assembler(monde, X) {
   for (let a = 0; a < np; a++) if (uf[a] === a) { pnId[a] = nn; nX[nn] = 0; nY[nn] = 0; nNb[nn] = 0; nDeg[nn] = 0; nVol[nn] = 0; nSite[nn] = pnSite[a]; nCell[nn] = pnCell[a]; nn++; }
   for (let a = 0; a < np; a++) {
     const r = pnId[trouver(uf, a)]; pnId[a] = r; const q = pnCell[a];
-    if (q >= 0) { nX[r] += q % L; nY[r] += (q / L) | 0; nNb[r]++; nVol[r] += X5[5 * q + 2]; if (q === coeurSq || nCell[r] < 0) nCell[r] = q; }
+    if (q >= 0) { ajouterAuNoeud(X, r, q); if (q === coeurSq || nCell[r] < 0) nCell[r] = q; }
   }
   X.noeudCoeur = -1;
-  for (let v = 0; v < nn; v++) {
-    const g = nSite[v];
-    if (g >= 0) {
-      nX[v] = gX[g]; nY[v] = gY[g]; gNoeud[g] = v; let vol = nVol[v];
-      for (let k = siteDeb[g]; k < siteDeb[g + 1]; k++) vol += X5[5 * siteCells[k] + 2];
-      nVol[v] = vol; if (g === coeurSite) X.noeudCoeur = v;
-      nCell[v] = Math.round(gY[g]) * L + Math.round(gX[g]);
-    } else { nX[v] /= nNb[v]; nY[v] /= nNb[v]; }
-  }
+  for (let v = 0; v < nn; v++) { const g = nSite[v]; fixerNoeud(X, v, g); if (g >= 0 && g === coeurSite) X.noeudCoeur = v; }
   if (coeurSq >= 0 && noeud[coeurSq] >= 0) X.noeudCoeur = pnId[noeud[coeurSq]];
   // segments définitifs : on retire ceux qui sont internes à un nœud fusionné ; attributs de section
-  const { sD, sDs, sQ, sLarg, sVol } = X; let w = 0;
+  let w = 0;
   for (let k = 0; k < ns; k++) {
     const pa = sA[k], pb = sB[k], a = pnId[pa], b = pnId[pb], d0 = scDeb[k], d1 = scFin[k];
-    if (a === b && d1 - d0 <= Lfus) { for (let c = d0; c < d1; c++) nVol[a] += X5[5 * segCells[c] + 2]; continue; }
+    if (a === b && d1 - d0 <= Lfus) { verser(X, a, d0, d1); continue; }
     // un segment court entre deux sites collés (cellule voisine des deux, ou cellule-nœud fusionnée dans l'un) double leur
     // lien site–site, sans face entre eux : retiré, sa matière va au premier nœud
-    if (d1 - d0 <= Lfus && (k < X.nsSite0 || k >= X.nsSite1) && nSite[a] >= 0 && nSite[b] >= 0 && X.nsSite1 > X.nsSite0 && lieSites(X, nSite[a], nSite[b])) {
-      for (let c = d0; c < d1; c++) nVol[a] += X5[5 * segCells[c] + 2]; continue;
-    }
-    let xd = 0, xi = 0, xq = 0, xl = 0, xv = 0, nh = 0; const nb = d1 - d0;
-    // section d'une cellule du squelette : sa conductance de veine ; à défaut (tissu sans veine, poche bouchée par la
-    // fermeture), celle du tissu ; une cellule sans aucune conductance est sautée
-    if (nb > 0) {
-      for (let c = d0; c < d1; c++) { const o = 5 * segCells[c]; let x = X5[o]; if (!(x > 0)) x = X5[o + 4]; xd += x; if (x > 0) { xi += 1 / x; nh++; } xq += X5[o + 1]; xv += X5[o + 2]; xl += X5[o + 3]; }
-      sD[w] = xd / nb; sQ[w] = xq / nb; sLarg[w] = xl / nb;
-    }
-    if (nh) sDs[w] = nh / xi;
-    else if (k >= X.nsSite0 && k < X.nsSite1) { const dv = X.sLienD[k] > 0 ? X.sLienD[k] : Tlo; sDs[w] = dv; sD[w] = dv; sQ[w] = X.sLienQ[k]; sLarg[w] = 1; }
-    else {      // lien direct, ou segment dont aucune cellule n'a de section : celle des cellules des nœuds
-      const qa = pnCell[pa], qb = pnCell[pb]; let c2 = 0, yd = 0, yq = 0;
-      if (qa >= 0 && X5[5 * qa] > 0) { yd += X5[5 * qa]; yq += X5[5 * qa + 1]; c2++; } if (qb >= 0 && X5[5 * qb] > 0) { yd += X5[5 * qb]; yq += X5[5 * qb + 1]; c2++; }
-      sDs[w] = c2 ? yd / c2 : Tlo; if (nb === 0) { sD[w] = sDs[w]; sQ[w] = c2 ? yq / c2 : 0; sLarg[w] = 1; }
-    }
-    // un bout arrêté sur une cellule-nœud fusionnée dans un site est prolongé jusqu'au centre du site
-    let len = sLen[k];
-    if (nSite[a] >= 0 && pnSite[pa] < 0) len += auCentre(X, nSite[a], pnCell[pa]);
-    if (nSite[b] >= 0 && pnSite[pb] < 0) len += auCentre(X, nSite[b], pnCell[pb]);
-    sVol[w] = xv; sA[w] = a; sB[w] = b; sLen[w] = len; scDeb[w] = d0; scFin[w] = d1; nDeg[a]++; nDeg[b]++; w++;
+    if (d1 - d0 <= Lfus && (k < X.nsSite0 || k >= X.nsSite1) && nSite[a] >= 0 && nSite[b] >= 0 && X.nsSite1 > X.nsSite0 && lieSites(X, nSite[a], nSite[b])) { verser(X, a, d0, d1); continue; }
+    sectionSegment(X, k, w, pa, pb, a, b, d0, d1);
+    sA[w] = a; sB[w] = b; scDeb[w] = d0; scFin[w] = d1; nDeg[a]++; nDeg[b]++; w++;
   }
   ns = w; X.nS = ns; X.nN = nn;
   for (let v = 0; v < nn; v++) nType[v] = nSite[v] >= 0 ? GISEMENT : nDeg[v] === 1 ? BOUT : nDeg[v] >= 3 ? JONCTION : nDeg[v] === 2 ? PASSAGE : ISOLE;

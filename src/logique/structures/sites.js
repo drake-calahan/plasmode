@@ -67,32 +67,43 @@ export function celluleNourrie(monde, c) {
 }
 
 /**
- * Distance entre les centres des sites a et b, pour l'arbre couvrant minimal : euclidienne si aucun mur ne coupe la
- * ligne droite, sinon géodésique (distances.js : chanfrein 5-7 autour des murs, facteurs de longueur des arêtes quand le
- * monde a un bruit de longueur). La géodésique d'une paire est toujours calculée depuis le site de plus petit indice
- * (une somme de flottants dépend de son sens) : le résultat ne dépend pas de l'ordre des demandes. Les deux tables
- * (ligne libre ou non, géodésique) sont des caches de valeurs déduites des murs et des sites.
+ * Distances entre les centres des sites des terminaux, pour l'arbre couvrant minimal, écrites dans dTerm (nt × nt,
+ * symétrique) : euclidienne si aucun mur ne coupe la ligne droite, sinon géodésique (distances.js : chanfrein 5-7 autour
+ * des murs, facteurs de longueur des arêtes quand le monde a un bruit de longueur). La géodésique d'une paire est
+ * toujours calculée depuis le site de plus petit indice (une somme de flottants dépend de son sens) : le résultat ne
+ * dépend pas de l'ordre des demandes. Les deux tables (ligne libre ou non, géodésique) sont des caches de valeurs
+ * déduites des murs et des sites. Toutes les paires sont faites ici, dans une boucle : l'arbre couvrant les demande
+ * toutes, et une fonction appelée une fois par paire n'était compilée par le moteur qu'après des centaines de passes
+ * (chaque nombre décimal qu'elle calculait d'ici là était mis en boîte sur le tas).
  */
-export function distanceSites(monde, X, a, b) {
-  if (a === b) return 0;
-  const G = X.G, vm = X.mursEmpreinte;        // empreinte des murs lue par le tableau de bord à cette passe
-  if (!X.dGeoValide || X.dGeoMurs !== vm) { X.dGeo.fill(-1); X.dLibre.fill(-1); X.dGeoMurs = vm; X.dGeoValide = true; }
-  const s = a < b ? a : b, t = a < b ? b : a, gX = X.gX, gY = X.gY;
-  let libre = X.dLibre[s * G + t];
-  if (libre < 0) {
-    const L = X.L, mur = monde.mur, x0 = Math.round(gX[s]), y0 = Math.round(gY[s]), x1 = Math.round(gX[t]), y1 = Math.round(gY[t]), dx = x1 - x0, dy = y1 - y0;
-    const n = Math.max(Math.abs(dx), Math.abs(dy)); libre = 1;
-    for (let k = 1; k < n; k++) { const x = Math.round(x0 + dx * k / n), y = Math.round(y0 + dy * k / n); if (mur[y * L + x]) { libre = 0; break; } }
-    X.dLibre[s * G + t] = libre;
+export function distancesSites(monde, X, termSite, nt, dTerm) {
+  if (!X.dGeoValide || X.dGeoMurs !== X.mursEmpreinte) oublierDistances(X);   // empreinte des murs lue par le tableau de bord
+  const G = X.G, gX = X.gX, gY = X.gY, dLibre = X.dLibre, dGeo = X.dGeo;
+  for (let a = 0; a < nt; a++) {
+    dTerm[a * nt + a] = 0;
+    for (let b = a + 1; b < nt; b++) {
+      const sa = termSite[a], sb = termSite[b], s = sa < sb ? sa : sb, t = sa < sb ? sb : sa, i = s * G + t; let d = 0;
+      if (s !== t) {
+        if (dLibre[i] < 0) dLibre[i] = ligneLibre(monde, X, s, t);
+        if (dLibre[i]) { const ex = gX[s] - gX[t], ey = gY[s] - gY[t]; d = Math.sqrt(ex * ex + ey * ey); }
+        else { if (dGeo[i] < 0) geodesiques(monde, X, s); d = dGeo[i]; }
+      }
+      dTerm[a * nt + b] = d; dTerm[b * nt + a] = d;
+    }
   }
-  if (libre) { const ex = gX[s] - gX[t], ey = gY[s] - gY[t]; return Math.sqrt(ex * ex + ey * ey); }
-  const dGeo = X.dGeo;
-  if (dGeo[s * G + t] < 0) {
-    // géodésique depuis le centre de s : remplit la ligne de s pour tous les sites d'indice plus grand
-    const L = X.L, D = X.distances, src = X.sourceGeo; src[0] = Math.round(gY[s]) * L + Math.round(gX[s]);
-    D.calculer(monde.mur, src, 1, LOIN, monde.bruitLongueur > 0 ? monde.facteurLongueur : null);
-    const dist = D.dist;
-    for (let g = s + 1; g < X.nSites; g++) { const v = dist[Math.round(gY[g]) * L + Math.round(gX[g])]; dGeo[s * G + g] = v < LOIN ? v / 5 : 1e6; }
-  }
-  return dGeo[s * G + t];
+}
+function oublierDistances(X) { X.dGeo.fill(-1); X.dLibre.fill(-1); X.dGeoMurs = X.mursEmpreinte; X.dGeoValide = true; }
+// 1 si aucun mur ne coupe la ligne droite entre les centres (arrondis) des sites s et t
+function ligneLibre(monde, X, s, t) {
+  const L = X.L, mur = monde.mur, gX = X.gX, gY = X.gY, x0 = Math.round(gX[s]), y0 = Math.round(gY[s]), x1 = Math.round(gX[t]), y1 = Math.round(gY[t]), dx = x1 - x0, dy = y1 - y0;
+  const n = Math.max(Math.abs(dx), Math.abs(dy));
+  for (let k = 1; k < n; k++) { const x = Math.round(x0 + dx * k / n), y = Math.round(y0 + dy * k / n); if (mur[y * L + x]) return 0; }
+  return 1;
+}
+// géodésiques depuis le centre du site s : remplit la ligne de s pour tous les sites d'indice plus grand
+function geodesiques(monde, X, s) {
+  const L = X.L, G = X.G, gX = X.gX, gY = X.gY, D = X.distances, src = X.sourceGeo, dGeo = X.dGeo; src[0] = Math.round(gY[s]) * L + Math.round(gX[s]);
+  D.calculer(monde.mur, src, 1, LOIN, monde.bruitLongueur > 0 ? monde.facteurLongueur : null);
+  const dist = D.dist;
+  for (let g = s + 1; g < X.nSites; g++) { const v = dist[Math.round(gY[g]) * L + Math.round(gX[g])]; dGeo[s * G + g] = v < LOIN ? v / 5 : 1e6; }
 }

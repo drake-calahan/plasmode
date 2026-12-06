@@ -38,11 +38,14 @@ export function fragments(monde, X) {
 
 const R_TAILLE = attribut(T_AVANCEE, 'taille'), R_RYTHME = attribut(T_AVANCEE, 'rythme'), R_X = attribut(T_AVANCEE, 'x'), R_Y = attribut(T_AVANCEE, 'y'),
   R_DX = attribut(T_AVANCEE, 'dx'), R_DY = attribut(T_AVANCEE, 'dy'), R_CAP = attribut(T_AVANCEE, 'cap');
-// cap en 8 directions (codes de types.js : CAPS) ; tan 22,5° = 0,41421356
+// cap en 8 directions (codes de types.js : CAPS) ; tan 22,5° = 0,41421356. Toutes les comparaisons sont faites à chaque
+// appel et le code est lu dans une table : une direction qu'une partie prend pour la première fois ne désoptimise rien.
+// Rang dans CAP8 : secteur (0 horizontal, 1 vertical, 2 diagonal) × 4 + (dy ≤ 0) × 2 + (dx ≤ 0).
+const CAP8 = Int8Array.of(1, 2, 1, 2, 3, 3, 4, 4, 5, 6, 7, 8);
 function cap8(dx, dy) {
-  if (dx === 0 && dy === 0) return 0; const ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy, t = 0.41421356;
-  if (ay <= t * ax) return dx > 0 ? 1 : 2; if (ax <= t * ay) return dy > 0 ? 3 : 4;
-  return dy > 0 ? (dx > 0 ? 5 : 6) : (dx > 0 ? 7 : 8);
+  const ax = Math.abs(dx), ay = Math.abs(dy), t = 0.41421356, h = ay <= t * ax, v = ax <= t * ay, nul = dx === 0 && dy === 0;
+  const r = (h ? 0 : v ? 4 : 8) + (dy > 0 ? 0 : 2) + (dx > 0 ? 0 : 1);
+  return nul ? 0 : CAP8[r];
 }
 // Une cellule est jeune si elle est née depuis moins de avanceeAge passes, après la première passe de l'organisme ; elle
 // est « de cette passe » si elle est née depuis la passe précédente. Amas : liaisons par les arêtes vivantes (D > 0).

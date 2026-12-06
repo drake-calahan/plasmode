@@ -19,6 +19,7 @@ import { tarjan, ossature, faces, corps } from './analyse.js';
 import { DETECTEURS } from './detecteurs.js';
 import { tableau, evenementsReseau } from './tableau.js';
 import { suivre } from './suivi.js';
+import { prechaufferStructures } from './chauffe.js';
 
 const STAMP_MAX = 1 << 30;
 
@@ -29,6 +30,8 @@ const STAMP_MAX = 1 << 30;
  */
 export function installerStructures(monde, options = {}) {
   const P = parametresStructures(options);
+  // une fois par processus, avant de créer les tableaux de travail (ils prennent les formes d'objets que la chauffe a fixées)
+  if (P.chauffe) prechaufferStructures(monde);
   champ(monde, 'masqueVeine', { type: Uint8Array });        // masque brut de la dernière passe (hystérésis) ; 0 à la mort de la cellule
   champOrganisme(monde, 'structEtat', { type: Float64Array, taille: NE });
   champOrganisme(monde, 'structPistes', { type: Float64Array, taille: P.maxPistes * NF });

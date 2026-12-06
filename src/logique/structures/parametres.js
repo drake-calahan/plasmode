@@ -83,6 +83,8 @@ export const PARAMETRES = {
   maxTerminaux: [128, 'gisements', 'gisements au plus dans les chemins du tableau de bord : borne voulue du coût (prototype : 64) ; au plus 89 vus (graphe maillé, pas 5, un gisement tous les deux croisements : 1,8 à 2,6 ms par calcul des chemins, 8,7 à 9,5 ms pour 341) ; au-delà, les mesures des chemins restent indéfinies et leurs records suspendus, le dépassement est compté'],
   tableauPeriode: [5, 'passes', 'les chemins entre gisements sont recalculés au plus une passe sur tant, et seulement si l\'ossature a changé'],
   tableauDerive: [0.05, '-', 'dérive relative de la résistance totale de l\'ossature qui compte comme un changement'],
+  // --- moteur ---
+  chauffe: [1, '0 ou 1', 'à la première installation dans un processus, la passe tourne d\'abord sur un monde dessiné, jeté ensuite (chauffe.js) : le moteur JavaScript l\'a compilée avant la première seconde de jeu (0 : pas de chauffe, pour mesurer un démarrage à froid)'],
   // --- capacités : dimensionnées d'après tools/plafonds-structures.mjs (plus grand usage vu dans les parties de référence,
   //     la scène avec obstacle, la scène de croissance, un disque de 10 000 cellules et les graphes maillés du
   //     contradicteur), avec une marge d'au moins 4 ; un débordement est compté dans l'état, jamais fatal ---

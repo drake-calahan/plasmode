@@ -20,8 +20,11 @@ Les textes (noms, descriptions, phrases du journal) sont dans `src/interface/tex
 | `structPistes` (par organisme) | `Float64Array(maxPistes × 37)` | les pistes (structures suivies, y compris les éteintes : noms réservés, § 5), 37 champs chacune |
 | `structCellules` (par organisme) | `Int32Array(cellulesPistes)` | les empreintes des pistes, rangées sans trou |
 
-Tout le reste est une mémoire de travail (`monde.travail.structures`, `travail.js`) créée une fois, partagée par les
-organismes, réécrite à chaque passe et jamais lue d'une passe à l'autre (sauf les caches des gisements et des
+À la première installation dans un processus, `chauffe.js` fait d'abord tourner la passe sur un petit monde dessiné,
+jeté ensuite (réglage `chauffe`, § 10.3) : le moteur JavaScript a compilé la passe avant la première seconde de jeu.
+
+Tout le reste est une mémoire de travail (`monde.travail.structures`, `travail.js`, une classe : une seule forme
+d'objet pour tous les mondes) créée une fois, partagée par les organismes, réécrite à chaque passe et jamais lue d'une passe à l'autre (sauf les caches des gisements et des
 distances entre gisements, refaits quand les murs ou les gisements changent, et après une restauration : les murs
 sont lus par leur empreinte, § 6, aucun compteur n'est à tenir par qui pose ou retire un mur).
 
@@ -375,29 +378,65 @@ passe, empreinte du monde entier tous les 50 tics et au dernier ; 174 et 195 év
 
 La passe est refaite étape par étape et `heapUsed` est relevé autour de chacune (relevé à vide déduit, étapes avec
 ramassage écartées). Le code de la passe ne crée aucun tableau ni objet en dehors des événements (aucun `new`, littéral,
-fermeture, `push` ou `slice` dans les étapes). Ce qui reste est le fait du moteur, qui met en boîte chaque nombre décimal
-calculé dans une fonction qu'il n'a pas encore optimisée, ou qu'il vient de désoptimiser :
+fermeture, `push` ou `slice` dans les étapes). Ce qui restait était le fait du moteur, qui met en boîte sur le tas
+chaque nombre décimal lu ou calculé dans une fonction qu'il n'a pas encore compilée, ou qu'il vient de désoptimiser.
+Trois causes, et leur correction :
 
-- Scène de croissance (`--quantite 10 --chauffe 500 --passes 1400` : de 2 027 à 5 447 cellules, puis mort jusqu'à 123 ;
-  416 événements) : 29 689 octets par passe en moyenne, dont 25 800 hors du tableau de bord, du suivi et des événements
-  (assemblage 13 817, delta 5 270, isthme 1 476, faces 1 472…) ; le tableau, le suivi et les événements : 3 889, dont
-  3 263 dans les 1 062 passes sans événement. Pendant la croissance, le moteur désoptimise des fonctions de la passe
-  (`node --trace-deopt` : `tracer` 28 fois, `balayer` 17, `corps` 13, `noyaux` 12, `elaguer` 12, `bilan` 10,
-  `assembler` 4, surtout « type feedback insuffisant » à la même position du même code compilé en cours de boucle).
-- Disque sur gélose (`--scene gelose --passes 300`, de 3 760 à 3 975 cellules) : après 4 000 tics de chauffe, 15 025
-  octets par passe, dont 6 212 hors du tableau, du suivi et des événements, presque tout dans l'isthme (6 335) :
-  `partsIsthme`, appelée une fois par passe, n'est optimisée qu'entre 5 000 et 6 000 tics, puis désoptimisée sept fois
-  (« lost precision ») et recompilée (`node --trace-opt --trace-deopt` sur la même scène, 7 000 tics). Après 6 000 tics
-  de chauffe (`--chauffe 6000`) : 3 859 octets par passe ; l'extraction, l'analyse et les douze détecteurs, −131 en tout
-  (chaque étape entre −11 et +6 octets, le relevé à vide déduit en valant 57, sauf `tracer`, 103) : rien, à la
-  précision du relevé près, hors de `tracer` ; le tableau, le suivi et les événements, 3 990, dont 2 583 dans les 119
-  passes sans événement (`tableau` et `evenementsReseau` ne sont jamais optimisées : état lu avec
-  `%GetOptimizationStatus` après 4 500 tics).
+- **Une forme d'objet neuve par monde.** Les tableaux de travail étaient un littéral de 266 propriétés ; au-delà de 127,
+  le moteur donne à chaque littéral créé une forme neuve : tout le code compilé pour le premier monde se désoptimisait
+  sur le suivant (« wrong map » dans toutes les étapes). Ils sont désormais une classe (`travail.js`) : tous les mondes
+  partagent une forme (`%HaveSameMap`, essai). De même, les entrées de `TYPES` ont toutes les mêmes propriétés dans le
+  même ordre (le suivi lisait `TYPES[t].dilate` sur huit formes et se désoptimisait au premier type nouveau).
+- **Du code jamais compilé au début d'une partie.** `chauffe.js` fait tourner la passe, une fois par processus, à la
+  première installation, sur un petit monde dessiné et jeté ensuite (boucle autour d'un mur, rival enclos, delta, pont,
+  étoile, fourche, plexus, cordon, tissu à empreinte, isthme rompu, fragment sur un gisement en partie épuisé, avancée,
+  cœur qui change de place, mur posé puis retiré, débits des deux signes, structures qui naissent, s'éclipsent, finissent
+  et reviennent, rival puis corps qui meurent), puis sur le même dessin avec des capacités minuscules (débordements).
+  Le tableau de bord et les records, presque sans boucle, y sont appelés quatre fois par passe (le moteur ne compile une
+  telle fonction qu'après quelques centaines d'appels). Coût : de 230 à 390 ms au chargement (cinq essais, meilleur
+  230 ms, médiane 279 ms ; réglage `chauffe` : 0 la retire). Rien n'en reste dans le monde réel (essai : mêmes événements et même état, avec ou
+  sans chauffe).
+- **Des branches qu'une partie prend pour la première fois.** Le moteur compile une fonction d'après ce qu'il a vu passer ;
+  une branche jamais prise y devient une sortie vers l'interpréteur. Le code évite ces branches là où une partie les prend
+  à coup sûr : grandeur d'un débit par `Math.abs` (le signe d'un débit, jamais négatif dans le premier dessin, faisait
+  sortir `balayer` du code compilé à chaque passe, 202 fois en 400 passes, et le code compilé d'une boucle chaude est
+  gardé d'un appel à l'autre), cap d'une avancée lu dans une table, comparaisons de l'assemblage et du suivi faites à
+  chaque fois, première piste de même clé cherchée sans sortie de boucle. Les calculs décimaux répétés sont dans des
+  boucles ou dans des fonctions appelées des centaines de fois par passe (sections des segments, sommes du tableau de
+  bord, toutes les distances entre terminaux dans une seule boucle) : elles sont compilées tôt et le restent.
 
-La cible « rien hors des événements » n'est donc atteinte que par l'extraction, l'analyse et les détecteurs, une fois
-leur code optimisé (disque sur gélose après 6 000 tics) ; restent de 2,6 à 3,3 Kio par passe sans événement dans le
-tableau de bord et le suivi, et, tant que le moteur compile ou désoptimise, jusqu'à 26 Kio par passe ailleurs (le
-prototype : 25,8 Kio en médiane en cours de partie dans ses mesures).
+Mesures (meilleur et pire de trois essais pour la partie neuve, un essai ailleurs ; charge de 0,2 à 1,6) :
+
+- **Partie de référence neuve** (graine 7, joueur scripté, les 1 000 premières passes, passes sans événement, sonde
+  `heapUsed` autour de chaque partie de la passe) : 1 810 Kio en tout, contre 27 948 Kio avant ces corrections ; par
+  tranche de 100 passes, 1 114, 9 822, 5 902, 2 180, 721, 467, 213, 226, 480, 264 octets par passe (avant : 44 775,
+  57 361, 97 325, 26 342, 20 493, 10 852, 4 246, 53 660, 10 660, 1 264). Sur les 300 premières passes : 2,1 Mio contre
+  18,0 Mio (essai : au plus 4 Mio).
+- **Après 3 000 tics** (reproduction du défaut, `alloc-passe-jeu.mjs 3000 1000`) : 256 Kio pour 1 000 passes contre
+  14 002 Kio ; passes sans événement : moyenne 56 octets (13 931 avant), médiane 22 (2 954) ; par tranche : 369, 56, 41,
+  −4, 10, 263, 46, 33, −108, −129. `alloc-structures.mjs --scene jeu --chauffe 3000 --passes 1000` : rien à la précision
+  du relevé (−526 octets par passe, relevé à vide surestimé).
+- **Scène de croissance** (`--quantite 10 --chauffe 500 --passes 1400`, de 2 027 à 5 447 cellules puis mort jusqu'à
+  123) : 2 769 octets par passe en moyenne (29 689 avant), dont 1 349 hors du tableau, du suivi et des événements
+  (isthme 812, Tarjan 134, ossature 112, boucle 94, plexus 91) ; par tranche de 100 passes, la sonde donne 994,
+  11 433, 7 712, 2 425 et 625 octets par passe de la 50e à la 550e passe, de 80 à 134 de la 550e à la 1 150e, puis de
+  592 à 799 pendant la mort.
+- **Mondes successifs** (graphes maillés de 120 × 100, trois dans le même processus, passes sans événement après la
+  dixième) : médiane de 144 à 192 octets par passe sur les deuxième et troisième mondes (essai : au plus 256).
+
+La cible « 0 octet hors des événements dès la première passe et après une désoptimisation » n'est pas atteinte, et ne
+peut pas l'être dans ce moteur : tant qu'une fonction n'est pas compilée, chaque lecture d'un `Float64Array` qui ne
+tient pas dans un petit entier crée un objet sur le tas, et le moteur ne compile une fonction appelée une fois par passe
+qu'après quelques centaines d'appels. Ce qui reste vient de là : des fonctions d'une fois par passe ou d'une fois par
+type compilées tard (`suivre`, `bilan`, `renommer` dans les 200 premières passes de la partie neuve), et des branches
+rares qu'aucun dessin de la chauffe ne prend encore. Dans la partie de référence neuve (10 000 tics), 11 désoptimisations
+des structures après la chauffe (`node --trace-deopt-verbose`), chacune une seule fois par processus : l'état d'un
+organisme de la partie, d'une autre forme que celui du dessin (`preparer`, polymorphe ensuite), une perte de précision
+des avancées (`avancees`), un nom repris (`bilan`), une coupe diagonale au coin d'un mur (`coupesDe`, `amincir`,
+`majDeg`), une empreinte trop courte abandonnée (`chainesEmpreinte`), un renommage par clé (`renommer`), un raccord de
+`tracer`, une cellule isolée à l'élagage (`elaguer`), une liaison de plexus (`plexus`) ; dans la croissance, 19, dont
+les brèches des faces (`breches`) et les parts de l'isthme (`partsIsthme`). Le prototype : 25,8 Kio par passe en
+médiane en cours de partie dans ses mesures.
 
 ### 10.4 Stabilité — `node tools/stabilite-structures.mjs --scene jeu|obstacle [--bruit 0.15]`
 
@@ -511,17 +550,26 @@ D'où viennent les passes longues :
 ## 12. Notes sur le moteur JavaScript
 
 - Le moteur compile une boucle chaude en cours d'exécution (OSR) et garde ce code d'une passe à l'autre ; un chemin qui
-  n'avait jamais servi au moment de la compilation y devient une sortie vers l'interpréteur, et cette sortie se répète à
-  chaque passe qui l'emprunte (même code, même position). Les boucles chaudes et les chemins rares sont donc séparés en
-  fonctions (`empreintes` → `qualifierEmpreinte` + `chainesEmpreinte` ; `isthmes` → `eroder`, `noyaux`,
-  `partsIsthme`) et le balayage n'a qu'un chemin pour ses quatre directions. La scène de croissance montre qu'il en
-  reste (`tracer`, `balayer`, `noyaux`, `corps`).
-- Un code non optimisé met en boîte chaque nombre décimal : c'est ce que mesure `heapUsed` dans les fonctions appelées
-  une fois par passe. Une boucle courte sur des décimaux est donc mise dans la boucle chaude voisine plutôt que dans une
-  fonction à part : le tri des noyaux de l'isthme se fait dans la boucle des noyaux (une fonction `retenir` à part,
-  jamais optimisée, mettait en boîte la masse de chaque noyau : environ 850 octets par passe sur la gélose).
+  n'avait jamais servi au moment de la compilation y devient une sortie vers l'interpréteur, et cette sortie peut se
+  répéter à chaque passe qui l'emprunte (même code, même position : 202 sorties de `balayer` en 400 passes sur le signe
+  d'un débit). Les boucles chaudes et les chemins rares sont donc séparés en fonctions (`empreintes` →
+  `qualifierEmpreinte` + `chainesEmpreinte` ; `isthmes` → `eroder`, `noyaux`, `partsIsthme`), le balayage n'a qu'un
+  chemin pour ses quatre directions, et les branches dont une partie décide (signe, direction, rang dans une liste) sont
+  écrites sans branche (`Math.abs`, table, comparaisons faites à chaque fois).
+- Un code non compilé met en boîte chaque nombre décimal : c'est ce que mesure `heapUsed` dans les fonctions appelées
+  une fois par passe, que le moteur ne compile qu'après quelques centaines d'appels. Les décimaux répétés vont donc dans
+  une boucle ou dans une fonction appelée des centaines de fois par passe ; la fonction d'une fois par passe ne manie
+  presque que des entiers. Une fonction qui rend un décimal sans être fondue dans son appelante le met en boîte : un
+  résultat décimal est écrit dans un tableau typé (`X.somme`, `dTerm`).
+- Une forme d'objet par structure de données : les tableaux de travail sont une classe (un littéral de plus de 127
+  propriétés reçoit une forme neuve à chaque création), les entrées de `TYPES` ont les mêmes propriétés. Une sonde qui
+  ajoute une propriété aux tableaux de travail change leur forme et désoptimise toute la passe : les outils n'y écrivent
+  rien.
+- Une branche prise une seule fois par monde (le premier calcul des distances entre gisements) ne laisse aucune trace
+  dans le moteur si elle passe avant qu'il ait commencé à noter : la chauffe pose et retire un mur en cours de route pour
+  que ce chemin soit appris, sans quoi le calcul des chemins se désoptimisait au monde suivant et n'était recompilé
+  qu'après 650 passes.
 - Le profil d'échantillonnage du tas (`--profil` de `alloc-structures.mjs`) change la compilation (des fonctions qui
   rendent un décimal ne sont plus intégrées à leur appelant) : il montre des allocations qui n'existent pas sans lui.
-- Ce qui reste à faire pour le pire passage : réchauffer les fonctions de la passe au démarrage sur des scènes qui
-  empruntent tous les chemins (comme `prechauffer` du prototype), et séparer encore les chemins rares de `tracer`,
-  `balayer`, `noyaux` et `corps`.
+- `node --trace-deopt-verbose` donne, pour chaque sortie du code compilé, la fonction, la raison et la position
+  (fichier, ligne, colonne) de la branche jamais prise : c'est ainsi que les causes du § 10.3 ont été trouvées.

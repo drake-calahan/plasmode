@@ -12,7 +12,7 @@
 
 import { publier } from '../monde.js';
 import { BOUT, JONCTION } from './extraction.js';
-import { distanceSites, empreinteMurs } from './sites.js';
+import { distancesSites, empreinteMurs } from './sites.js';
 import {
   E_PASSE, E_TB, M, E_C_SIG, E_C_RES, E_C_PASSE, E_C_TIC, E_C_ACM, E_C_ARB, E_C_SLEN, E_C_SRES, E_C_NP, E_C_DEP,
   E_R_RELIES, E_R_ATTENTE, E_R_ATTENTE_N, E_R_COEUR, E_R_COEUR_N, E_R_COEUR_VU, E_R_MAILLAGE, E_R_MAIL_N, E_R_MAIL_VU,
@@ -36,14 +36,17 @@ const melanger = (h, x) => Math.imul(h ^ (x | 0), 16777619);
 
 export function tableau(monde, X, S) {
   const P = X.P, nn = X.nN, ns = X.nS, TB = E_TB, pr = X.principale;
-  const { nType, nVol, sLen, sVol, gVivant, gTouche, comp, compT, compVol, compN, compS, bout2, lA, lB, lLen, lRes, lPont, lIsole, lDeb, nCell } = X;
-  let bouts = 0, jonctions = 0, longueur = 0, volume = 0, viv = 0, touches = 0;
-  for (let v = 0; v < nn; v++) { if (nType[v] === BOUT) bouts++; else if (nType[v] === JONCTION) jonctions++; volume += nVol[v]; }
-  for (let s = 0; s < ns; s++) { longueur += sLen[s]; volume += sVol[s]; }
+  const { nType, gVivant, gTouche, comp, compT, compVol, compN, compS, bout2, lA, lB, nCell } = X;
+  // sommes décimales par élément, dans les fonctions qui suivent tableau (voir leur commentaire) : 0 volume, 1 longueur,
+  // 2 longueur de l'ossature, 3 longueur des ponts, 4 résistance totale ; signature dans X.sig[0]
+  const som = X.somme; som[0] = 0; som[1] = 0; som[2] = 0; som[3] = 0; som[4] = 0;
+  let bouts = 0, jonctions = 0, viv = 0, touches = 0;
+  for (let v = 0; v < nn; v++) { if (nType[v] === BOUT) bouts++; else if (nType[v] === JONCTION) jonctions++; sommerNoeud(X, v); }
+  for (let s = 0; s < ns; s++) sommerSegment(X, s);
   for (let g = 0; g < X.nSites; g++) if (gVivant[g]) { viv++; if (gTouche[g]) touches++; }
   S[TB + M.cellules] = X.nCellules; S[TB + M.fluxTotal] = X.fluxTotal; S[TB + M.noeuds] = nn; S[TB + M.segments] = ns; S[TB + M.bouts] = bouts;
-  S[TB + M.jonctions] = jonctions; S[TB + M.composantes] = X.nComp; S[TB + M.cycles] = ns - nn + X.nComp; S[TB + M.longueurVeines] = longueur;
-  S[TB + M.volumeVeines] = volume; S[TB + M.gisementsVivants] = viv; S[TB + M.gisementsTouches] = touches;
+  S[TB + M.jonctions] = jonctions; S[TB + M.composantes] = X.nComp; S[TB + M.cycles] = ns - nn + X.nComp; S[TB + M.longueurVeines] = som[1];
+  S[TB + M.volumeVeines] = som[0]; S[TB + M.gisementsVivants] = viv; S[TB + M.gisementsTouches] = touches;
   S[TB + M.fragments] = X.nCompCorps > 1 ? X.nCompCorps - 1 : 0;           // corps mort : 0 fragment
   S[TB + M.gisementsRelies] = pr >= 0 ? compT[pr] : 0; S[TB + M.coeurSurReseau] = X.noeudCoeur >= 0 ? 1 : 0;
   S[TB + M.noeudsPrincipale] = 0; S[TB + M.liaisons] = 0; S[TB + M.terminaux] = 0; S[TB + M.calculChemins] = S[E_C_TIC];
@@ -52,10 +55,10 @@ export function tableau(monde, X, S) {
   // maillage α (indice de maillage des réseaux plans) de la composante principale : (E − V + 1) / (2V − 5)
   const V = compN[pr], Eg = compS[pr]; S[TB + M.noeudsPrincipale] = V; if (V >= 3) S[TB + M.maillage] = (Eg - V + 1) / (2 * V - 5);
   // ossature de la composante principale : nœuds, liaisons, fragilité
-  const { oIdx, oNoeud, oDeb, oLien, oAutre, oPos } = X; let nO = 0, nLp = 0, lenOss = 0, lenPont = 0, nPont = 0;
+  const { oIdx, oNoeud, oDeb, oLien, oAutre, oPos } = X; let nO = 0, nLp = 0, nPont = 0;
   for (let v = 0; v < nn; v++) { oIdx[v] = -1; if (bout2[v] && comp[v] === pr) { oIdx[v] = nO; oNoeud[nO] = v; oPos[nO] = 0; nO++; } }
   for (let k = 0; k < X.nL; k++) {
-    if (comp[lA[k]] !== pr) continue; nLp++; lenOss += lLen[k]; if (lPont[k] && lIsole[k] >= 1) { lenPont += lLen[k]; nPont++; }
+    if (comp[lA[k]] !== pr) continue; nLp++; nPont += sommerLiaison(X, k);
     oPos[oIdx[lA[k]]]++; oPos[oIdx[lB[k]]]++;
   }
   if (nO >= 3) S[TB + M.maillageOssature] = (nLp - nO + 1) / (2 * nO - 5);
@@ -69,7 +72,7 @@ export function tableau(monde, X, S) {
   if (horsT) X.debordeTerminaux += horsT;
   S[TB + M.terminaux] = nt;
   if (nt < 2 || nLp === 0) return;
-  S[TB + M.fragilite] = lenOss > 0 ? lenPont / lenOss : -1; S[TB + M.fragiliteLiaisons] = nPont / nLp;
+  fragilite(X, S, nPont, nLp);
   if (horsT) { S[E_C_SIG] = -1; S[E_C_PASSE] = -1; return; }      // terminaux en débordement : chemins indéfinis, cache oublié
   let acc = 0; for (let a = 0; a < nO; a++) { oDeb[a] = acc; acc += oPos[a]; oPos[a] = oDeb[a]; } oDeb[nO] = acc;
   for (let k = 0; k < X.nL; k++) {
@@ -80,33 +83,46 @@ export function tableau(monde, X, S) {
   // signature de l'ossature : forme (extrémités et nombre de segments de chaque liaison, longueur au huitième de cellule),
   // terminaux, nœud du cœur, empreinte des murs (lue seulement quand les chemins peuvent être refaits) ; et résistance
   // totale
-  let h = melanger(melanger(0x811c9dc5 | 0, nO), nLp), Rtot = 0;
-  for (let k = 0; k < X.nL; k++) {
-    if (comp[lA[k]] !== pr) continue; Rtot += lRes[k];
-    h = melanger(melanger(melanger(melanger(h, nCell[lA[k]]), nCell[lB[k]]), lDeb[k + 1] - lDeb[k]), Math.round(lLen[k] * 8));
-  }
-  for (let a = 0; a < nt; a++) h = melanger(h, termSite[a]);
-  h = melanger(h, coeurO >= 0 ? nCell[X.noeudCoeur] : -1);
+  const sig = X.sig; sig[0] = melanger(melanger(0x811c9dc5 | 0, nO), nLp);
+  for (let k = 0; k < X.nL; k++) if (comp[lA[k]] === pr) signerLiaison(X, k);
+  for (let a = 0; a < nt; a++) signer(sig, termSite[a]);
+  signer(sig, coeurO >= 0 ? nCell[X.noeudCoeur] : -1);
   const jamais = S[E_C_PASSE] < 0, due = jamais || S[E_PASSE] - S[E_C_PASSE] >= P.tableauPeriode;
   if (due) {
-    X.mursEmpreinte = empreinteMurs(monde); h = melanger(h, X.mursEmpreinte);
-    const change = jamais || h !== S[E_C_SIG] || Math.abs(Rtot - S[E_C_RES]) > P.tableauDerive * S[E_C_RES];
-    if (change) { chemins(monde, X, S, nO, nt, coeurO); S[E_C_SIG] = h; S[E_C_RES] = Rtot; S[E_C_PASSE] = S[E_PASSE]; S[E_C_TIC] = X.tic; }
+    X.mursEmpreinte = empreinteMurs(monde); signer(sig, X.mursEmpreinte);
+    if (jamais || cheminsChanges(X, S, P.tableauDerive)) { chemins(monde, X, S, nO, nt, coeurO); S[E_C_SIG] = sig[0]; S[E_C_RES] = som[4]; S[E_C_PASSE] = S[E_PASSE]; S[E_C_TIC] = X.tic; }
   }
   S[TB + M.calculChemins] = S[E_C_TIC];
   const acm = S[E_C_ACM], sArb = S[E_C_ARB];
   S[TB + M.acm] = acm;
-  if (acm > 0) { S[TB + M.cout] = compVol[pr] / (acm * Math.sqrt(X.Thi)); S[TB + M.longueur] = lenOss / acm; }
+  if (acm > 0) { S[TB + M.cout] = compVol[pr] / (acm * Math.sqrt(X.Thi)); S[TB + M.longueur] = som[2] / acm; }
   if (sArb > 0) { S[TB + M.detour] = S[E_C_SLEN] / sArb; S[TB + M.detourHydraulique] = S[E_C_SRES] * X.Thi / sArb; S[TB + M.resistanceMoyenne] = S[E_C_SRES] / S[E_C_NP]; }
   S[TB + M.dependanceCoeur] = coeurO < 0 ? -1 : S[E_C_DEP];
 }
+
+// Les sommes décimales du tableau de bord sont faites par élément dans les fonctions qui suivent : appelées des centaines de
+// fois par passe, elles sont compilées dès les premières passes et le restent ; tableau, appelée une fois par passe, ne
+// manie presque que des entiers, et ne met donc presque rien en boîte sur le tas quand elle n'est pas compilée (un nombre
+// décimal lu ou calculé hors du code compilé est mis en boîte). L'ordre des additions est celui d'une boucle unique.
+function sommerNoeud(X, v) { X.somme[0] += X.nVol[v]; }
+function sommerSegment(X, s) { const som = X.somme; som[1] += X.sLen[s]; som[0] += X.sVol[s]; }
+// liaison k de la composante principale : longueur de l'ossature, et des ponts (rend 1 pour un pont qui isole un gisement)
+function sommerLiaison(X, k) { const som = X.somme, l = X.lLen[k]; som[2] += l; if (X.lPont[k] && X.lIsole[k] >= 1) { som[3] += l; return 1; } return 0; }
+function fragilite(X, S, nPont, nLp) { const som = X.somme; S[E_TB + M.fragilite] = som[2] > 0 ? som[3] / som[2] : -1; S[E_TB + M.fragiliteLiaisons] = nPont / nLp; }
+// signature de la liaison k (forme : extrémités, nombre de segments, longueur au huitième de cellule) et résistance totale
+function signerLiaison(X, k) {
+  const sig = X.sig, lA = X.lA, lB = X.lB, nCell = X.nCell; X.somme[4] += X.lRes[k];
+  sig[0] = melanger(melanger(melanger(melanger(sig[0], nCell[lA[k]]), nCell[lB[k]]), X.lDeb[k + 1] - X.lDeb[k]), Math.round(X.lLen[k] * 8));
+}
+function signer(sig, x) { sig[0] = melanger(sig[0], x); }
+function cheminsChanges(X, S, derive) { const r = X.somme[4]; return X.sig[0] !== S[E_C_SIG] || Math.abs(r - S[E_C_RES]) > derive * S[E_C_RES]; }
 
 // Chemins entre terminaux : moindre résistance (Σ L/D des liaisons) depuis chacun, longueur de ces chemins, passage
 // par le nœud du cœur ; arbre couvrant minimal des gisements (Prim) et distances le long de l'arbre. Garde leurs sommes.
 // Le parcours depuis le terminal a s'arrête dès que les terminaux suivants (b > a, les paires a < b sont les seules lues)
 // et le nœud du cœur sont fixés ; les distances d'une paire viennent donc du parcours de son plus petit terminal.
 function chemins(monde, X, S, nO, nt, coeurO) {
-  const { oDeb, oLien, oAutre, dist, dlen, dRes, dLen, dCoeurRes, hk, hv, term, termSite, lRes, lLen, primD, primP, primVu, dArbre, regle, cible } = X;
+  const { oDeb, oLien, oAutre, dist, dlen, dRes, dLen, dCoeurRes, hk, hv, term, termSite, lRes, lLen, primD, primP, primVu, dArbre, regle, cible, dTerm } = X;
   for (let x = 0; x < nO; x++) cible[x] = -1;
   for (let b = 0; b < nt; b++) cible[term[b]] = b;
   for (let a = 0; a < nt; a++) {
@@ -121,6 +137,7 @@ function chemins(monde, X, S, nO, nt, coeurO) {
     for (let b = a + 1; b < nt; b++) { dRes[a * nt + b] = dist[term[b]]; dLen[a * nt + b] = dlen[term[b]]; }
     dCoeurRes[a] = coeurO >= 0 ? dist[coeurO] : INF;
   }
+  distancesSites(monde, X, termSite, nt, dTerm);
   let acm = 0;
   for (let a = 0; a < nt; a++) { primD[a] = INF; primP[a] = -1; primVu[a] = 0; for (let b = 0; b < nt; b++) dArbre[a * nt + b] = a === b ? 0 : -1; }
   primD[0] = 0;
@@ -131,7 +148,7 @@ function chemins(monde, X, S, nO, nt, coeurO) {
       const p = primP[u], w = primD[u]; acm += w;
       for (let a = 0; a < nt; a++) if (primVu[a] && a !== u) { const d = dArbre[p * nt + a] + w; dArbre[u * nt + a] = d; dArbre[a * nt + u] = d; }
     }
-    for (let a = 0; a < nt; a++) if (!primVu[a]) { const d = distanceSites(monde, X, termSite[u], termSite[a]); if (d < primD[a]) { primD[a] = d; primP[a] = u; } }
+    for (let a = 0; a < nt; a++) if (!primVu[a]) { const d = dTerm[u * nt + a]; if (d < primD[a]) { primD[a] = d; primP[a] = u; } }
   }
   let sRes = 0, sLen = 0, sArb = 0, np = 0, parCoeur = 0, npc = 0;
   for (let a = 0; a < nt; a++) for (let b = a + 1; b < nt; b++) {

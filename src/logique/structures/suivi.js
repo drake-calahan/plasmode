@@ -76,7 +76,11 @@ function apparier(X, org, ty) {
   if (TYPES[ty].cle) {
     for (let c = 0; c < nc; c++) {
       if (cType[c] !== ty) continue;
-      for (let j = 0; j < nT; j++) { const k = lt[j], b = k * NF; if (Pi[b + P_CLE] === cCle[c] && !Pi[b + P_VU]) { lier(X, Pi, k, c); break; } }
+      // la première piste libre de même clé ; la liste est lue en entier (sans sortie de boucle à la première trouvée : un
+      // deuxième delta qu'une partie fait naître ne désoptimise pas la boucle que la chauffe a apprise avec un seul)
+      let m = -1;
+      for (let j = 0; j < nT; j++) { const k = lt[j], b = k * NF; if (m < 0 && Pi[b + P_CLE] === cCle[c] && !Pi[b + P_VU]) m = k; }
+      if (m >= 0) lier(X, Pi, m, c);
     }
     return;
   }
@@ -200,7 +204,10 @@ function bilan(monde, X, org, ty) {
       const part = Pi[b + P_A + A_PART], flux = Pi[b + P_A + A_FLUX];
       if (Pi[b + P_VUES] === 0) { Pi[b + P_PART] = part; Pi[b + P_FLUX] = flux; }
       else { Pi[b + P_PART] = (1 - lam) * Pi[b + P_PART] + lam * part; Pi[b + P_FLUX] = (1 - lam) * Pi[b + P_FLUX] + lam * flux; }
-      if (!deborde && Pi[b + P_PART] < P.troncPartBas && !(Pi[b + P_CONFIRME] && Pi[b + P_FLUX] >= P.troncGarde * Pi[b + P_FLUX_REF])) { vu = false; Pi[b + P_VU] = 0; }
+      // les trois termes sont lus à chaque passe (une part qui passe sous le seuil pour la première fois ne désoptimise rien)
+      const bas = Pi[b + P_PART] < P.troncPartBas, confirme = Pi[b + P_CONFIRME] !== 0, garde = Pi[b + P_FLUX] >= P.troncGarde * Pi[b + P_FLUX_REF];
+      const perdu = !deborde && bas && !(confirme && garde); if (perdu) vu = false;
+      Pi[b + P_VU] = perdu ? 0 : Pi[b + P_VU];
     }
     if (vu) { Pi[b + P_TVU] = T; Pi[b + P_VUES]++; if (Pi[b + P_FORT]) Pi[b + P_FORTES]++; Pi[b + P_MANQUES] = 0; }
     if (deborde) {                      // détection incomplète : l'absence d'une structure annoncée compte (elle quitte la

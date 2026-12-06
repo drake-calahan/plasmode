@@ -11,6 +11,12 @@
 
 export const NA = 11;   // attributs au plus par observation
 
+// Toutes les entrées ont la même forme d'objet (mêmes propriétés dans le même ordre, particularités absentes à false) :
+// le moteur JavaScript lit TYPES[t].dilate ou TYPES[t].coupe par un seul chemin, au lieu de désoptimiser le suivi au
+// premier type qu'il n'avait pas encore vu passer à cet endroit.
+const uniforme = d => ({ nom: d.nom, prefixe: d.prefixe, dilate: d.dilate, poids: d.poids, lent: !!d.lent, coupe: !!d.coupe, eclipses: !!d.eclipses,
+  cle: !!d.cle, graphe: !!d.graphe, sites: !!d.sites, classes: d.classes, poidsClasse: d.poidsClasse, attributs: d.attributs });
+
 export const TYPES = [
   { nom: 'tronc', prefixe: 'T', dilate: 1, poids: 2, eclipses: true, graphe: true, sites: true, classes: ['tronc', 'artere'], poidsClasse: [3, 1],
     attributs: ['longueur', 'flux', 'part', 'conductance', 'conductanceMoy', 'largeur', 'segments', 'de', 'vers'] },
@@ -36,7 +42,7 @@ export const TYPES = [
     attributs: ['longueur', 'empreinte', 'conductance', 'x', 'y'] },
   { nom: 'isthme', prefixe: 'I', dilate: 2, poids: 2, lent: true, classes: ['isthme'], poidsClasse: [3],
     attributs: ['part', 'masse', 'largeur', 'x', 'y'] },
-];
+].map(uniforme);
 
 export const NT = TYPES.length;
 /** Indice d'un type d'après son nom (−1 s'il n'existe pas). */
