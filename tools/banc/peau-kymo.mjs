@@ -11,7 +11,9 @@
 // moins 2 unités/s, au moins 60 % des paires dans le bon sens et un rapport aval/amont d'au moins 1,3 (une pente nulle échoue).
 //   node tools/conteneur.mjs tools/banc/peau-kymo.mjs --page v2.html --requete "mute&touch&dpr=2.6&t=300" --largeur 839 --hauteur 802
 //   options : t (s, défaut 300), lignes (défaut 720), pas (pas de peau entre deux rangées, défaut 1), nom (défaut peau-kymo),
-//   ecart (rangées entre les deux d'une paire, défaut 3), temps (passe-haut dans le temps sur ±N rangées, défaut 0 : aucun), regler (réglages du pilote, clé=valeur séparées par des virgules :
+//   ecart (rangées entre les deux d'une paire, défaut 3), temps (passe-haut dans le temps sur ±N rangées, défaut 0 : aucun),
+//   lisse (passe-bande le long du chemin, ±N pixels moins ±4N, au lieu du passe-haut ±12 : l'onde du pouls plutôt que la
+//   dentelle ; défaut 0), regler (réglages du pilote, clé=valeur séparées par des virgules :
 //   &regler=derive=0,biaisFlux=1)
 // Captures : shots/<nom>-<profil>-<t>.jpg (kymographe, temps vers le bas ; à gauche brut, à droite ce qui bouge),
 // shots/<nom>-<profil>-<t>-tronc.jpg (le tronc cadré)
@@ -48,7 +50,13 @@ export default async (a) => {
   const nT = Number(q.get('temps') || 0);
   const moyG = Array.from({ length: L }, (_, i) => R.reduce((u, r) => u + r[i], 0) / R.length);
   const moyK = k => { if (!nT) return moyG; const a = Math.max(0, k - nT), b = Math.min(R.length - 1, k + nT); return Array.from({ length: L }, (_, i) => { let s = 0; for (let j = a; j <= b; j++) s += R[j][i]; return s / (b - a + 1); }); };
-  const hp = (r, k) => { const moy = moyK(k); return r.map((v, i) => { let s = 0, n = 0; for (let j = i - 12; j <= i + 12; j++) if (j >= 0 && j < r.length) { s += r[j] - moy[j]; n++; } return v - moy[i] - s / n; }); };
+  // avec &lisse=N, un passe-bande au lieu du passe-haut : moyenne sur ±N pixels moins moyenne sur ±4N (le détail fin de la
+  // dentelle s'efface, ce qui bouge en grand reste : l'onde du pouls, longue de 40 unités, soit 68 pixels au téléphone)
+  const nL = Number(q.get('lisse') || 0);
+  const boite = (u, m) => u.map((_, i) => { let s = 0, n = 0; for (let j = i - m; j <= i + m; j++) if (j >= 0 && j < u.length) { s += u[j]; n++; } return s / n; });
+  const hp = (r, k) => { const moy = moyK(k), e = r.map((v, i) => v - moy[i]);
+    if (!nL) { const b = boite(e, 12); return e.map((v, i) => v - b[i]); }
+    const a = boite(e, nL), b = boite(e, 4 * nL); return a.map((v, i) => v - b[i]); };
   const H = R.map(hp), cumul = new Float64Array(33), hist = {};
   let somme = 0, poids = 0, bons = 0, mauvais = 0;
   const sf = Math.sign(flux);
@@ -72,5 +80,5 @@ export default async (a) => {
   const accord = Math.sign(vitesse) === sf && sf !== 0 && Math.abs(vitesse) >= 2 && part >= 0.6 && rapport >= 1.3;
   return { t, profil: info.profil, agents: info.agents, D: p0.D, cellules: p0.cellules.length, pixels: L, lignes, dt: +(pas / 60).toFixed(4), duree: +(lignes * pas / 60).toFixed(1),
     debut: deb.map(v => +v.toFixed(1)), fin: fin.map(v => +v.toFixed(1)), fluxLogique: +flux.toFixed(2), signeFlux: sf,
-    ecartPaire: +(d * pas / 60).toFixed(4), regler: reg, pente: +pente.toFixed(3), vitesse: +vitesse.toFixed(2), partDansLeSens: +part.toFixed(3), paires: bons + mauvais, rapportAvalAmont: +rapport.toFixed(2), histogramme: hist, accord, erreurs: await erreurs() };
+    ecartPaire: +(d * pas / 60).toFixed(4), temps: nT, lisse: nL, regler: reg, pente: +pente.toFixed(3), vitesse: +vitesse.toFixed(2), partDansLeSens: +part.toFixed(3), paires: bons + mauvais, rapportAvalAmont: +rapport.toFixed(2), histogramme: hist, accord, erreurs: await erreurs() };
 };
