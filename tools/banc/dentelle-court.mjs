@@ -6,7 +6,8 @@
 //          -Requete "mute&touch&dpr=2.6&toile=823x707&tirage=0" -Largeur 839 -Hauteur 802      (options : instants, phases)
 //   v1 : … -Page index.html -Requete "mute&touch&dpr=2.6&durees=5,7" -Largeur 839 -Hauteur 802
 // Chaque mesure : [luminance moyenne de l'or, part des pixels dorés très clairs (> 0,75), épaisseur médiane des parois (px), part des
-// trous (amin 4 px, plafond 10 cellules), taille médiane pondérée des trous (px)].
+// trous (amin 4 px, plafond 10 cellules), taille médiane pondérée des trous (px)] ; p32 et sansPlafond : [part, taille médiane
+// pondérée, nombre] des trous sous un plafond de 32 cellules et sans plafond (une boucle du réseau y compte comme un trou).
 // Captures : shots/court-v2-<profil>-<agents>-<t>-<phase × 100>-<tirage>.jpg ; v1 : shots/moi-v1-<prof>-n<niveau>-<durée>.jpg
 import { readFileSync } from 'node:fs';
 import { outils } from './peau-outils.mjs';
@@ -27,16 +28,19 @@ const MESURE = nom => `(async () => {
   c.toBlob = function(cb, type, qual){ const t = document.createElement('canvas'); t.width = c.width; t.height = c.height; const g = t.getContext('2d'); g.drawImage(c, 0, 0); px = g.getImageData(0, 0, t.width, t.height).data; return orig.call(c, cb, type, qual); };
   try { await __v2.capture(${JSON.stringify(nom)}); } finally { c.toBlob = orig; }
   const cl = ${CARTE}, cellPx = (8*__v2.ren.view[2])**2;
-  const r = window.__moi(px, c.width, c.height, cl, cellPx, [4], [10]), m = r.mesures['4-10'], k = window.__parClasses(px, c.width, c.height, cl, cellPx, 4, 10);
-  const f = o => [o.lumMoy, o.partClaire, o.epMed, o.part, o.pond];
-  return { tout: [r.lumMoy, r.partClaire, r.epaisseurPx[1], m.part, m.aireMedianePonderee], trous: m.trous, tissu: f(k.tissu), veines: f(k.veines), troncs: f(k.troncs), franc: f(k.franc) };
+  const r = window.__moi(px, c.width, c.height, cl, cellPx, [4], [10, 32, 0]), m = r.mesures['4-10'], k = window.__parClasses(px, c.width, c.height, cl, cellPx, 4, 10);
+  const f = o => [o.lumMoy, o.partClaire, o.epMed, o.part, o.pond], g = x => [x.part, x.aireMedianePonderee, x.trous];
+  return { tout: [r.lumMoy, r.partClaire, r.epaisseurPx[1], m.part, m.aireMedianePonderee], trous: m.trous, p32: g(r.mesures['4-32']), sansPlafond: g(r.mesures['4-inf']),
+    tissu: f(k.tissu), veines: f(k.veines), troncs: f(k.troncs), franc: f(k.franc) };
 })()`;
 
 export default async (a) => {
   for (let i = 0; i < 40 && !(await a.eval('!!(window.__v2 || window.__g)')); i++) await a.sleep(250);
   if (!(await a.eval('!!window.__v2'))) {
     const out = await moi(a), etats = {};
-    for (const [d, e] of Object.entries(out.etats || {})) { const m = e.mesures['4-10']; etats[d] = { tout: [e.lumMoy, e.partClaire, e.epaisseurPx[1], m.part, m.aireMedianePonderee], trous: m.trous }; }
+    const g = x => [x.part, x.aireMedianePonderee, x.trous];
+    for (const [d, e] of Object.entries(out.etats || {})) { const m = e.mesures['4-10']; etats[d] = { tout: [e.lumMoy, e.partClaire, e.epaisseurPx[1], m.part, m.aireMedianePonderee], trous: m.trous,
+      p32: g(e.mesures['4-32']), sansPlafond: g(e.mesures['4-inf']), plusGrands: e.plusGrands.slice(0, 6) }; }
     return { page: 'v1', toile: out.toile, cellPx: out.cellPx, etats, erreurs: out.erreurs };
   }
   const { ev, pret, erreurs, aller } = outils(a);
