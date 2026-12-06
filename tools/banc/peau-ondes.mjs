@@ -1,6 +1,7 @@
-// C12 sur la carte graphique : la carte et le pilote placent la maille au même endroit. Le lit (une passe par tic) est calculé
+// C12 sur la carte graphique : la carte et le pilote placent la maille au même endroit. Le champ (une passe par tic) est calculé
 // par la carte au point logique logique(q) de chaque texel affiché q ; le pilote dit où s'affiche le centre de chaque cellule
-// (peau.versEcran). On lit le lit (canal G : l'intérieur du corps) au point que donne le pilote :
+// (peau.versEcran). On lit le masque du champ (cible 0, canal R : là où les agents ont le droit d'être) au point que donne le
+// pilote (passe 4 : le champ remplace le lit, dont le canal G disait l'intérieur du corps) :
 //   - au centre affiché de chaque cellule vivante, il doit valoir 1 (> 0,9) ;
 //   - au centre affiché de chaque cellule morte à plus de deux cellules de toute cellule vivante, 0 (< 0,05).
 // Témoin : les mêmes lectures sans les ondes (le centre logique pris pour le point affiché) doivent échouer souvent, sinon le
@@ -20,9 +21,9 @@ export default async (a) => {
     out[t] = { etat: await resume(), ...(await ev(`(() => {
       const s = __v2.sim, gl = __v2.gl, P = __v2.peau, M = __v2.monde, W = M.W, H = M.H, LW = s.LW, LH = s.LH, c = 8;
       const px = new Float32Array(LW * LH * 4);
-      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, s.lit.f); gl.readBuffer(gl.COLOR_ATTACHMENT0);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, s.champ.f); gl.readBuffer(gl.COLOR_ATTACHMENT0);
       gl.readPixels(0, 0, LW, LH, gl.RGBA, gl.FLOAT, px); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
-      const at = (X, Y) => { const x = Math.floor(X / s.MW * LW), y = Math.floor(Y / s.MH * LH); return x < 0 || y < 0 || x >= LW || y >= LH ? 0 : px[4 * (y * LW + x) + 1]; };
+      const at = (X, Y) => { const x = Math.floor(X / s.MW * LW), y = Math.floor(Y / s.MH * LH); return x < 0 || y < 0 || x >= LW || y >= LH ? 0 : px[4 * (y * LW + x)]; };
       const loin = i => { const x = i % W, y = (i - x) / W; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const u = x + dx, v = y + dy; if (u >= 0 && v >= 0 && u < W && v < H && M.alive[v * W + u]) return false; } return true; };
       const r = { vivantes: 0, vivantesOk: 0, mortes: 0, mortesOk: 0, temoinVivantesOk: 0, temoinMortesOk: 0, ecartMoyen: 0, ecartMax: 0 };
       for (let i = 0; i < W * H; i++) {
