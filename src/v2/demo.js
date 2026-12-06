@@ -619,7 +619,7 @@ window.__v2 = {
       if (dmin[i] < INF) { if (dc > distMax) distMax = dc; if (dc > 1.5) { loin++; if (t) loinTissu++; if (listeLoin.length < 30) listeLoin.push([i % W, Math.floor(i / W), +dc.toFixed(2), peau.corps[4 * i + 1]]); } }
       if (dores[i]) continue;
       vides++; if (t) videsTissu++;
-      if (horsTrou[i] || dmin[i] >= INF) { nonPortees++; if (t) nonPorteesTissu++; if (listeVides.length < 60) listeVides.push([i % W, Math.floor(i / W), +peau.mAff[i].toFixed(2), peau.corps[4 * i + 1]]); }
+      if (horsTrou[i] || dmin[i] >= INF) { nonPortees++; if (t) nonPorteesTissu++; if (listeVides.length < 60) listeVides.push([i % W, Math.floor(i / W), +peau.mAff[i].toFixed(2), peau.corps[4 * i + 1], M.sat ? +M.sat[i].toFixed(2) : null, +peau.pres[i].toFixed(2), M.tick - peau.ne[i]]); }
     }
     const veines = vivantes - tissu;
     let verre = 0;

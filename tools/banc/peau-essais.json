@@ -291,5 +291,56 @@
     }
    }
   }
+ ],
+ "e": [
+  {
+   "nom": "t16",
+   "r": {}
+  },
+  {
+   "nom": "t12",
+   "r": {
+    "masque": {
+     "tronc": 1.2
+    },
+    "attrait": {
+     "largeur": 0.55
+    }
+   }
+  },
+  {
+   "nom": "t08",
+   "r": {
+    "masque": {
+     "tronc": 0.8
+    }
+   }
+  },
+  {
+   "nom": "t04",
+   "r": {
+    "masque": {
+     "tronc": 0.4
+    }
+   }
+  },
+  {
+   "nom": "t00",
+   "r": {
+    "masque": {
+     "tronc": 0
+    }
+   }
+  },
+  {
+   "nom": "t08-c35",
+   "r": {
+    "masque": {
+     "tronc": 0.8,
+     "cellule": 0.35,
+     "lien": 0.3
+    }
+   }
+  }
  ]
 }

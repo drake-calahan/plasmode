@@ -52,10 +52,11 @@ export default async (a) => {
     if (n > 0) await ev(`__v2.figer(${n} / 60)`);
     await ev('__v2.vue()');
     const r = await ev(MESURE(`essai-${liste}-${e.nom}`));
-    r.vivants = await ev('__v2.compter ? __v2.compter().vivants : null');
+    const ag = await ev('__v2.compter()'), hi = await ev('__v2.hierarchie(false)');
+    r.vivants = ag.vivants; r.partHorsCorps = +(ag.horsCorps / Math.max(1, ag.vivants)).toFixed(3); r.C5 = hi.rapportVue;
     r.phase = await ev('+__v2.peau.phase.toFixed(3)');
     const f = o => `lum ${o.lumMoy} clair ${o.partClaire} ep ${o.epMed} part ${o.part} pond ${o.pond}`;
-    out.essais[e.nom] = { court: `tout ${f(r.classes.tout)} | tissu ${f(r.classes.tissu)} | troncs ${f(r.classes.troncs)} | agents ${r.vivants}`, ...r };
+    out.essais[e.nom] = { court: `tout ${f(r.classes.tout)} | tissu ${f(r.classes.tissu)} | troncs ${f(r.classes.troncs)} | agents ${r.vivants} hors ${r.partHorsCorps} C5 ${r.C5}`, ...r };
   }
   await ev('__v2.defaut()');
   out.erreurs = await erreurs();
