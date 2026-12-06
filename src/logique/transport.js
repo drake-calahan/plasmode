@@ -13,14 +13,22 @@
 // plus la variation de la solution d'un tic à l'autre (champs `solution` et `variation`, déclarés : un instantané
 // restauré repart du même point). Une cellule qui n'avait pas de solution au tic précédent part de sa concentration.
 //
+// Termes bornés : un terme dont l'activité se décide au début du tic (puits du cœur, appétit d'une pointe) ou qui puise
+// dans un compte (chantier, réserve) deviendrait une source si la solution passait sous sa cible : le cœur ne rend
+// jamais, un chantier ou une réserve rendent au plus ce qu'ils contiennent. Un tel terme est remplacé par ce que son
+// compte peut donner et le système résolu de nouveau (retenir) : les transferts sont ceux que la solution a supposés.
+//
 // Mise à jour : des concentrations φ' on tire chaque transfert local (entretien, appétits, échange avec la réserve,
 // pompe, prélèvement du cœur, absorption du sol), chacun retiré d'un compte et ajouté à un autre ; un transfert qui sort
-// d'une réserve ou d'un chantier est borné par leur contenu. Le contenu mobile de chaque cellule devient C·φ'
-// (concentration négative mise à zéro), puis une seule correction par organisme et par nutriment, au prorata du
-// contenu, rend exact le total attendu (contenu d'avant, moins les sorties, plus les entrées) ; enfin le périssable.
-// La matière est ainsi comptée exactement et une résolution inachevée ne peut pas diverger : rendre le résidu à chaque
-// cellule (φ + r·dt/C, ce que fait le prototype, et la forme de flux arête par arête, qui lui est équivalente)
-// amplifie l'erreur d'un facteur de l'ordre de dt·g/C, des centaines sur une grosse veine (tests/plafond.test.mjs).
+// d'une réserve ou d'un chantier est borné par leur contenu, et le total des sorties d'un organisme par ce qu'il
+// contient (sinon elles sont réduites ensemble, au prorata : theta, org.etat.reduction ; seulement si le solveur n'a pas
+// convergé). Le contenu mobile de chaque cellule devient C·φ' (concentration négative mise à zéro), puis une seule
+// correction par organisme et par nutriment, au prorata du contenu, rend exact le total attendu (contenu d'avant, moins
+// les sorties, plus les entrées, jamais négatif) ; enfin le périssable. Rien n'est compté comme un brûlé négatif : le
+// transport ne crée pas de matière (tests/sorties.test.mjs). Une résolution inachevée ne peut pas diverger : rendre le
+// résidu à chaque cellule (φ + r·dt/C, ce que fait le prototype, et la forme de flux arête par arête, qui lui est
+// équivalente) amplifie l'erreur d'un facteur de l'ordre de dt·g/C, des centaines sur une grosse veine
+// (tests/plafond.test.mjs).
 // Le débit des arêtes, qui fait grossir les veines, se tire des concentrations de fin de transport (T.phiFin : voir
 // veines.js).
 //
@@ -39,7 +47,8 @@ import { crediterTresor } from './coeur.js';
 export function installerTransport(monde) {
   const N = monde.N, T = monde.travail, f = () => new Float64Array(N);
   // système local d'un organisme : indices 0..n-1 dans l'ordre de org.liste
-  for (const nom of ['x', 'x0', 'b', 'dg', 'sg', 'di', 'rD', 'r', 'z', 'p', 'q', 'S', 'C', 'iK', 'd0', 'dT', 'aGk', 'kr', 'psi', 'J', 'w', 'fm', 'aG', 'pr', 'sigma']) T[nom] = f();
+  for (const nom of ['x', 'x0', 'b', 'dg', 'sg', 'di', 'rD', 'r', 'z', 'p', 'q', 'S', 'C', 'iK', 'd0', 'dT', 'aGk', 'kr', 'psi', 'J', 'w', 'fm', 'aG', 'pr', 'sigma', 'qP', 'qR']) T[nom] = f();
+  T.vide = new Uint8Array(N);   // termes bornés retenus de chaque cellule (retenir) : 1 chantier, 2 réserve, 4 cœur
   T.ea = new Int32Array(4 * N); T.eb = new Int32Array(4 * N); T.eg = new Float64Array(4 * N); T.n = 0; T.nE = 0;
   // cellules de l'organisme dans l'ordre de la maille (tri par comptage : par colonne, puis par ligne)
   T.tri = new Int32Array(N); T.triX = new Int32Array(N); T.compteX = new Int32Array(monde.L + 1); T.compteY = new Int32Array(monde.H + 1);
@@ -127,6 +136,48 @@ function balayer(s, ne) {
   const { rD, z, ea, eb, eg } = s;
   for (let e = 0; e < ne; e++) { const v = eb[e]; z[v] += rD[v] * eg[e] * z[ea[e]]; }
   for (let e = ne - 1; e >= 0; e--) { const u = ea[e]; z[u] += rD[u] * eg[e] * z[eb[e]]; }
+}
+
+// résolutions supplémentaires au plus, quand des termes bornés sont retenus (retenir) ; chaque terme retenu abaisse la
+// solution, si bien qu'il le reste : il en faut une, rarement deux. Au-delà, les bornes des transferts et la réduction
+// des sorties au prorata (theta) gardent la matière exacte et rien ne se crée.
+const PASSES_BORNES = 4;
+
+/**
+ * Termes bornés du transport, après une résolution : repère chaque cellule dont un terme « rendrait » au stock mobile
+ * plus que son compte ne contient, et le remplace par ce que le compte peut donner, dans la matrice et le second membre
+ * (dg, b) :
+ * - le cœur (puits vers phiCoeur, actif selon la concentration du début du tic) ne rend jamais : si la solution passe
+ *   sous phiCoeur, son puits est retiré pour ce tic ;
+ * - l'appétit d'une pointe vers son seuil fait rendre le chantier sous ce seuil, au plus ce qu'il contient avec
+ *   l'épaississement du tic : au-delà, le chantier rend tout (l'épaississement, qui y entre et en ressort, s'annule) ;
+ * - l'échange avec la réserve la fait rendre sous son niveau, au plus ce qu'elle contient moins ce qu'en tire la
+ *   pompe : au-delà, elle rend tout.
+ * Une cellule retenue le reste jusqu'à la fin du tic (vide[a] : 1 chantier, 2 réserve, 4 cœur). Chaque terme remplacé
+ * était une source plus forte que ce qui la remplace : la solution suivante est plus basse partout, et une borne atteinte
+ * le reste. Rend le nombre de termes retenus. (Tout est calculé pour chaque cellule, hors des conditions : un cas rare
+ * ne désoptimise pas la fonction.)
+ */
+function retenir(T, n, liste, chan, prov, aHeart, hKb, phiC, dt) {
+  const { x, dg, b, aGk, pr, dT, iK, kr, psi, J, vide } = T, iDt = 1 / dt, hPhi = hKb * phiC;
+  let nouveaux = 0;
+  for (let a = 0; a < n; a++) {
+    const i = liste[a], phn = x[a], phr = phn > 0 ? phn : 0, marque = vide[a], ag = aGk[a], dTi = dT[a] * iK[a], agT = ag + dTi;
+    // le cœur
+    const coeur = (a === aHeart) & (phr < phiC) & ((marque & 4) === 0);
+    // le chantier
+    const ch = chan[i], pointe = ag * (phr - pr[a]) * dt, rendC = ch * iDt - ag * pr[a];
+    const chantier = (ag > 0) & (pointe < -(ch + dTi * phr * dt)) & ((marque & 1) === 0);
+    // la réserve
+    const pv = prov[i], pvp = pv > 0 ? pv : 0, Jd0 = J[a] * dt, dispo = pvp - (Jd0 < pvp ? Jd0 : pvp);
+    const kra = kr[a], ech = kra * (phr - psi[a]) * dt, rendR = dispo * iDt - kra * psi[a];
+    const reserve = (ech < -dispo) & ((marque & 2) === 0);
+    dg[a] -= coeur * hKb + chantier * agT + reserve * kra;
+    b[a] += chantier * rendC + reserve * rendR - coeur * hPhi;
+    vide[a] = marque | chantier | (reserve << 1) | (coeur << 2);
+    nouveaux += coeur + chantier + reserve;
+  }
+  return nouveaux;
 }
 
 /** Étape du tic : transport de chaque nutriment et bilans locaux, organisme par organisme. */
@@ -219,8 +270,8 @@ function transporterOrganisme(monde, org) {
   const mNeuve = P.mNeuve, absorption = P.absorption * dt;
   const hc = E.coeur, coeurVivant = hc >= 0 && proprio[hc] === id, ondeCoeur = onde(tick % per, per);
   const extrap = P.departExtrapole === 1, L = monde.L;
-  const { x, x0, b, dg, S, C, iK, d0: d0t, dT: dTt, aGk: aGkt, kr: krt, psi: psit, J: Jt } = T;
-  let iterations = 0, baryP = 0, baryX = 0, baryY = 0;
+  const { x, x0, b, dg, S, C, iK, d0: d0t, dT: dTt, aGk: aGkt, kr: krt, psi: psit, J: Jt, qP, qR, vide } = T;
+  let iterations = 0, baryP = 0, baryX = 0, baryY = 0, reduction = 0;
   for (let k = 0; k < K; k++) {
     const phi = monde.phi[k], prov = monde.provision[k], chan = monde.chantier[k], phiFin = T.phiFin[k], sK = T.sK[k];
     const solution = monde.solution[k], variation = monde.variation[k];
@@ -242,36 +293,81 @@ function transporterOrganisme(monde, org) {
       let kr = cR * (phr < psi ? iTauOut : iTauIn), J = 0;
       const wi = w[a], f = fm[a];
       if (f > 0) { if (wi > 0) J = pompe * (pv > 0 ? pv : 0) * wi * f; else kr -= cR * aspire * wi * f; }
+      // la pompe tire de la réserve au plus ce qu'elle contient : une source fixe, bornée avant la résolution
+      const Jmax = (pv > 0 ? pv : 0) * iDt; J = J < Jmax ? J : Jmax;
       let diag = Ct + c + aG + kr, rhs = Ct * ph + aG * pr + kr * psi + gain * J;
       if (i === hc && coeurVivant && hKb > 0 && phr > phiC) { diag += hKb; rhs += hKb * phiC; aHeart = a; }
       dg[a] = diag; b[a] = rhs;
       x0[a] = ph;
       if (extrap) { const v = ph + variation[i]; x[a] = v > 0 ? v : 0; } else x[a] = ph;
-      iK[a] = ik; d0t[a] = d0; dTt[a] = dT; aGkt[a] = aG; krt[a] = kr; psit[a] = psi; Jt[a] = J;
+      iK[a] = ik; d0t[a] = d0; dTt[a] = dT; aGkt[a] = aG; krt[a] = kr; psit[a] = psi; Jt[a] = J; vide[a] = 0;
     }
-    iterations += gradientConjugue(T, n, nE, P, extrap ? x0 : x);
+    // résolution, puis termes bornés : un terme dont l'activité se décide au début du tic (le puits du cœur, l'appétit
+    // d'une pointe) ou qui puise dans un compte (chantier, réserve) devient une source quand la concentration de fin de
+    // pas passe sous sa cible. S'il « rendrait » plus que son compte ne contient (le cœur ne rend jamais ; un chantier ou
+    // une réserve rendent au plus leur contenu), il est remplacé par ce que le compte peut donner (retenir) et le système
+    // est résolu de nouveau : les transferts sont alors ceux que le solveur a supposés, et la solution ne garde aucune
+    // matière fantôme que d'autres sorties emporteraient (une cellule maigre dont la pointe vidait le stock que le
+    // puits du cœur, devenu source, y maintenait).
+    // (le compteur avance à chaque résolution, la première comprise : une opération qui ne s'exécuterait qu'à la
+    // seconde, rare, désoptimiserait la fonction le jour où elle l'est)
+    for (let passe = 0; ; ) {
+      iterations += gradientConjugue(T, n, nE, P, extrap ? x0 : x);
+      passe = passe + 1;
+      if (passe > PASSES_BORNES || retenir(T, n, liste, chan, prov, aHeart, hKb, phiC, dt) === 0) break;
+    }
 
-    // transferts locaux, tirés de la solution ; contenu mobile provisoire de chaque cellule : C·φ* (négatif lu comme
-    // zéro), et total attendu : contenu d'avant, moins ce qui sort du stock mobile, plus ce qui y entre
-    let brEntretien = 0, brPompe = 0, brPerissable = 0, extrait = 0, preleve = 0, attendu = 0, provisoire = 0;
+    // transferts locaux, tirés de la solution : ce qui sort du stock mobile de chaque cellule (entretien,
+    // épaississement, appétit de pointe, échange vers la réserve, prélèvement du cœur) et ce qui y entre (chantier ou
+    // réserve qui rendent, pompe) ; total attendu : contenu d'avant, moins les sorties, plus les entrées ; contenu
+    // provisoire de chaque cellule : C·φ* (négatif lu comme zéro)
+    let attendu = 0, base = 0, sorties = 0, provisoire = 0, upCoeur = 0;
     for (let a = 0; a < n; a++) {
-      const i = liste[a], phn = x[a], phr = phn > 0 ? phn : 0, s = phr * iK[a];
+      const i = liste[a], phn = x[a], phr = phn > 0 ? phn : 0, s = phr * iK[a], marque = vide[a];
       sK[i] = s;
       // pour le départ du prochain tic : variation de la solution, si la cellule en avait une au tic précédent (née avant)
       if (extrap) { variation[i] = ne_[i] < tick - 1 ? phn - solution[i] : 0; solution[i] = phn; }
       const brule = d0t[a] * s * dt;                       // entretien : brûle
       const epais = dTt[a] * s * dt;                       // épaississement : vers le chantier
-      let ch = chan[i] + epais, u = 0, pointe = 0;
-      // (les bornes sont calculées avant la condition : un bras qui calculerait, jamais pris, désoptimiserait la fonction
-      // le jour où il l'est)
-      if (aGkt[a] > 0) { pointe = aGkt[a] * (phr - prt[a]) * dt; const bas = -ch; if (pointe < bas) pointe = bas; ch += pointe; if (pointe > 0) u += pointe * iDt; }
-      chan[i] = ch;
-      let pv = prov[i];
-      let ech = krt[a] * (phr - psit[a]) * dt;             // échange avec la réserve (négatif : la réserve rend)
-      if (ech < 0) { const bas = -(pv > 0 ? pv : 0); if (ech < bas) ech = bas; }
-      pv += ech;
-      let Jd = Jt[a] * dt; if (Jd > 0) { if (Jd > pv) Jd = pv > 0 ? pv : 0; pv -= Jd; }
-      const pompeMobile = gain * Jd, pompeBrule = Jd - pompeMobile;
+      // (toutes les bornes sont calculées hors des conditions : un bras qui calculerait, jamais pris, désoptimiserait la
+      // fonction le jour où il l'est)
+      // appétit de pointe (négatif : le chantier rend, au plus ce qu'il contient avec l'épaississement du tic)
+      const basP = -(chan[i] + epais), linP = aGkt[a] * (phr - prt[a]) * dt;
+      const pointe = (marque & 1) !== 0 ? basP : aGkt[a] > 0 ? (linP < basP ? basP : linP) : 0;
+      // échange avec la réserve (négatif : la réserve rend, au plus ce qu'elle contient moins ce qu'en tire la pompe)
+      const pv = prov[i], pvp = pv > 0 ? pv : 0, Jd0 = Jt[a] * dt, Jd = Jd0 < pvp ? Jd0 : pvp, basR = Jd - pvp;
+      const linR = krt[a] * (phr - psit[a]) * dt, ech = (marque & 2) !== 0 ? basR : linR < basR ? basR : linR;
+      // prélèvement du cœur : seulement le surplus au-dessus de phiCoeur
+      const linC = hKb * (phr - phiC) * dt, up = (a === aHeart) & ((marque & 4) === 0) ? (linC > 0 ? linC : 0) : 0;
+      const pompeMobile = gain * Jd, netC = epais + pointe, rendC = -netC, rendR = -ech;
+      attendu += C[a] * phi[i] - brule - epais - pointe - ech + pompeMobile - up;
+      base += C[a] * phi[i] + (rendC > 0 ? rendC : 0) + (rendR > 0 ? rendR : 0) + pompeMobile;
+      sorties += brule + (netC > 0 ? netC : 0) + (ech > 0 ? ech : 0) + up;
+      upCoeur += up;
+      qP[a] = pointe; qR[a] = ech;
+      const c = C[a] * phr; S[a] = c; provisoire += c;
+    }
+    // aucune sortie ne dépasse ce que l'organisme contient : si leur total dépasse le contenu d'avant plus les entrées
+    // (une résolution inachevée), elles sont réduites ensemble, au prorata (theta), et le total attendu reste positif.
+    // Rien n'est jamais compté comme un brûlé négatif.
+    const trop = sorties > base, rap = base / sorties, theta = trop ? (base > 0 ? rap : 0) : 1, ajuste = base - theta * sorties;
+    attendu = trop ? ajuste : attendu;
+    // une seule correction par organisme rend le total exact : l'écart (résidu du solveur, valeurs négatives mises à
+    // zéro) est réparti au prorata du contenu. Une résolution inachevée ne peut donc pas diverger. Si aucune cellule n'a
+    // de contenu, le total attendu est réparti selon les capacités.
+    if (!(provisoire > 0)) { provisoire = 0; for (let a = 0; a < n; a++) { S[a] = C[a]; provisoire += C[a]; } }
+    const facteur = attendu / provisoire, upTheta = theta * upCoeur, uCoeur = upTheta * iDt, retire = 1 - theta;
+    reduction = retire > reduction ? retire : reduction;
+    let brEntretien = 0, brPompe = 0, brPerissable = 0, extrait = 0;
+    for (let a = 0; a < n; a++) {
+      const i = liste[a], s = sK[i], pointe = qP[a], ech = qR[a];
+      // les transferts, appliqués (les sorties multipliées par theta)
+      const brule = theta * d0t[a] * s * dt, epais = dTt[a] * s * dt, sortC = epais + pointe > 0;
+      const tE = theta * epais, tP = theta * pointe, tR = theta * ech, uP = tP * iDt;
+      chan[i] = chan[i] + (sortC ? tE : epais) + (sortC ? tP : pointe);
+      let u = pointe > 0 ? uP : 0;
+      const pv0 = prov[i], pvp = pv0 > 0 ? pv0 : 0, Jd0 = Jt[a] * dt, Jd = Jd0 < pvp ? Jd0 : pvp;
+      let pv = pv0 + (ech > 0 ? tR : ech) - Jd;
       // absorption : le tissu posé sur un sol riche remplit sa réserve, d'autant moins vite qu'elle est pleine
       const rs = sol[i];
       if (rs > 0) {
@@ -279,38 +375,25 @@ function transporterOrganisme(monde, org) {
         let xa = ri > 0 ? absorption * (1 - psit[a] / ri) : 0;
         if (xa > 0) { if (xa > rs) xa = rs; sol[i] = rs - xa; pv += xa; extrait += xa; u += xa * iDt; baryP += xa; baryX += xa * (i % L); baryY += xa * ((i / L) | 0); }
       }
-      // prélèvement du cœur : seulement le surplus au-dessus de phiCoeur
-      let up = 0;
-      if (a === aHeart) { up = hKb * (phr - phiC) * dt; if (up < 0) up = 0; preleve = up; if (up > 0) u += up * iDt; }
-      attendu += C[a] * phi[i] - brule - epais - pointe - ech + pompeMobile - up;
-      const c = C[a] * phr; S[a] = c; provisoire += c;
+      u += a === aHeart ? uCoeur : 0;
       prov[i] = pv;
       usage[i] += pF * u;
-      brEntretien += brule; brPompe += pompeBrule;
-    }
-    // une seule correction par organisme rend le total exact : l'écart (résidu du solveur, valeurs négatives mises à
-    // zéro, transferts bornés) est réparti au prorata du contenu. Une résolution inachevée ne peut donc pas diverger.
-    // Si aucune cellule n'a de contenu, le total attendu est réparti selon les capacités ; s'il était négatif (une
-    // sortie plus grande que tout le stock, jamais observée), le stock mobile est vidé et l'écart compté comme brûlé.
-    if (!(provisoire > 0)) { provisoire = 0; for (let a = 0; a < n; a++) { S[a] = C[a]; provisoire += C[a]; } }
-    const rapport = attendu / provisoire, positif = attendu > 0, facteur = positif ? rapport : 0;
-    brEntretien += positif ? 0 : attendu;
-    for (let a = 0; a < n; a++) {
-      const i = liste[a];
+      brEntretien += brule; brPompe += Jd - gain * Jd;
+      // contenu mobile : le contenu provisoire, corrigé
       let st = S[a] * facteur;
+      // le périssable : une part du stock mobile et de la réserve périt (brûle)
       if (perte > 0) {
-        let pv = prov[i];
         const ps = st > 0 ? perte * st : 0, pp = pv > 0 ? perte * pv : 0;
-        st -= ps; pv -= pp; brPerissable += ps + pp; prov[i] = pv;
+        st -= ps; brPerissable += ps + pp; prov[i] = pv - pp;
       }
       const pf = st / C[a]; phi[i] = pf; phiFin[i] = pf;
     }
     monde.brule[k] += brEntretien + brPompe + brPerissable;
     const cu = E.cumul;
     cu.entretien[k] += brEntretien; cu.pompe[k] += brPompe; cu.perissable[k] += brPerissable; cu.extrait[k] += extrait;
-    crediterTresor(monde, org, k, preleve);
+    crediterTresor(monde, org, k, upTheta);
   }
-  E.iterations = iterations;
+  E.iterations = iterations; E.reduction = reduction;
   // barycentre de l'absorption, lissé en tauBarycentre (moments lissés : leur rapport est le barycentre)
   const kB = dt / P.tauBarycentre;
   E.baryPoids += kB * (baryP - E.baryPoids); E.baryX += kB * (baryX - E.baryX); E.baryY += kB * (baryY - E.baryY);

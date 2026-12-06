@@ -101,6 +101,9 @@ export function etatOrganisme(K) {
     phiMoy: 0,             // concentration moyenne du sucre, pondérée par la biomasse, au dernier tic
     pointes: 0, exploratrices: 0,   // pointes servies au dernier tic
     iterations: 0,         // itérations du gradient conjugué au dernier tic (somme sur les nutriments)
+    // part des sorties du transport retirée au dernier tic faute de contenu (1 − theta, la plus grande sur les
+    // nutriments : transport.js) ; 0 quand le solveur a convergé. Créée avec un nombre à virgule, comme les tableaux.
+    reduction: 0.5,
     // absorption de nourriture lissée (tous nutriments) et ses moments en x et en y : leur rapport est le barycentre de
     // l'absorption, vers lequel se déplace un cœur affamé (coeur.js)
     baryPoids: 0, baryX: 0, baryY: 0,
@@ -116,7 +119,7 @@ export function etatOrganisme(K) {
     vu: { nees: 0, mortes: 0, ...vu },   // les cumuls et les compteurs à la dernière mise à jour du bilan
     mort: false,           // organismeMort a été publié
   };
-  etat.bilan.biomasse = 0;   // (créée avec un nombre à virgule, comme les tableaux ci-dessus)
+  etat.bilan.biomasse = 0; etat.reduction = 0;   // (créés avec un nombre à virgule, comme les tableaux ci-dessus)
   return etat;
 }
 

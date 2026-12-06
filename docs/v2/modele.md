@@ -67,7 +67,8 @@ restent.
   une naissance ajoute au bout, une mort met la dernière cellule à la place de la morte), `etat`.
 - `org.etat` : `coeur` (cellule du cœur, −1 : aucune), `tresor[k]`, `revenu[k]`, `prelevement[k]` (§ 3.9) ; `smax`,
   `phiMoy` (sélection du front des pointes, § 3.3) ; `pointes`, `exploratrices` (pointes servies au dernier tic) ;
-  `iterations` (du gradient conjugué au dernier tic, somme sur les nutriments) ; `baryPoids`, `baryX`, `baryY`
+  `iterations` (du gradient conjugué au dernier tic, somme sur les nutriments) ; `reduction` (part des sorties du
+  transport retirée au dernier tic faute de contenu, 0 quand le solveur a convergé, § 3.3) ; `baryPoids`, `baryX`, `baryY`
   (absorption lissée et ses moments) ; `nees`, `mortes` ; `cumul` (cumuls par nutriment depuis le début, § 3.11) ;
   `intentions`, `numeroIntention`, `visee` (§ 3.10) ; `bilan`, `vu` (§ 3.11) ; `mort` (organismeMort publié).
 - `monde.etat` : `gisements` (fiches, § 3.8 ; `gisements[0]` est vide), `regles` (options des règles, § 7), `cadre`
@@ -194,8 +195,9 @@ la satisfaction du plus rare, celle du début du tic (un couplage retardé, donc
 - appétit de pointe a = a₀ si a₀ > 0, φ⁺ > p et chantier ouvert, sinon 0 ;
 - réserve : capacité cR = `capaciteReserve`·m, niveau ψ = réserve / cR (0 si la réserve est vide) ; échange
   kr = cR / `tauRestitution` si φ⁺ < ψ, cR / `tauRemplissage` sinon ;
-- pompe, si f > 0 : en systole (w > 0), injection J = `pompe`·réserve⁺·w·f ; en diastole (w < 0), aspiration : kr
-  augmente de cR·`aspiration`·|w|·f ;
+- pompe, si f > 0 : en systole (w > 0), injection J = `pompe`·réserve⁺·w·f, au plus réserve⁺ / dt (la pompe ne tire
+  jamais plus que la réserve ne contient : une source fixe, bornée avant la résolution) ; en diastole (w < 0),
+  aspiration : kr augmente de cR·`aspiration`·|w|·f ;
 - cœur : dans la cellule du cœur, s'il est vivant, si h = `prelevement`·(1 + `modulationCoeur`·onde du battement) > 0
   et si φ⁺ > `phiCoeur`, un puits h vers `phiCoeur`.
 
@@ -218,6 +220,25 @@ soit A·φ' = b, avec A = diag(C / dt + c + a + kr + h) plus le laplacien pondé
   préconditionneur) et r₀ = b − A·φ le résidu des concentrations du début du tic, c'est-à-dire ce qui change en un tic ;
   ou après `iterationsMax` itérations (un garde-fou : le modèle exige un solveur convergé).
 
+**Les termes bornés.** Trois termes du système peuvent devenir des sources quand la solution passe sous leur cible,
+alors que leur compte ne peut pas les payer : le puits du cœur (actif selon la concentration du début du tic) ferait
+rendre au trésor ; l'appétit d'une pointe ferait rendre au chantier plus qu'il ne contient ; l'échange ferait rendre à
+la réserve plus qu'elle ne contient. Après chaque résolution, pour chaque cellule (`retenir`) :
+
+- cœur : si φ⁺ < `phiCoeur`, le puits est retiré (h ôté de la diagonale, h·`phiCoeur` du second membre) ;
+- chantier : si a·(φ⁺ − p)·dt < −(chantier + dT·φ⁺ / (`demiSaturation` + φ⁺)·dt), le chantier rend tout ce qu'il
+  contient, épaississement du tic compris : a et dT / (`demiSaturation` + φ⁺) sont ôtés de la diagonale, et le second
+  membre reçoit chantier / dt au lieu de a·p ;
+- réserve : si kr·(φ⁺ − ψ)·dt < −(réserve⁺ − min(J·dt, réserve⁺)), la réserve rend tout ce que la pompe n'en tire pas :
+  kr est ôté de la diagonale, et le second membre reçoit (réserve⁺ − min(J·dt, réserve⁺)) / dt au lieu de kr·ψ.
+
+Si un terme a été retenu, le système est résolu de nouveau (au plus 4 fois de plus ; chaque terme retenu était une
+source plus forte que ce qui le remplace : la solution suivante est plus basse partout, et un terme retenu le reste
+jusqu'à la fin du tic). Les transferts tirés de la solution sont alors ceux qu'elle a supposés. En 10 minutes de la
+partie de référence, le cœur est retenu de 5 à 13 fois (graines 1, 2, 3 et 7), le chantier et la réserve jamais ; dans
+les parties tirées au sort de `tests/sorties.test.mjs` (24 000 tics), le cœur 876 fois, le chantier 19 fois (pointes
+d'un corps maigre), la réserve jamais.
+
 La solution est φ*. Pour le tic suivant : variation = φ* − solution (si la cellule est née avant le tic précédent,
 sinon 0), puis solution = φ*.
 
@@ -228,11 +249,11 @@ satisfaction de ce nutriment, gardée dans `sK`) :
 |---|---|---|
 | entretien | d₀·s·dt | stock mobile → brûlé (`cumul.entretien`) |
 | épaississement | dT·s·dt | stock mobile → chantier |
-| appétit de pointe | a·(φ*⁺ − p)·dt, au moins − chantier | stock mobile → chantier (négatif : le chantier rend) |
-| échange avec la réserve | kr·(φ*⁺ − ψ)·dt, au moins − réserve⁺ | stock mobile → réserve (négatif : la réserve rend) |
-| pompe | J·dt, au plus la réserve après l'échange | réserve → stock mobile pour (1 − `coutPompe`)·J·dt, brûlé pour `coutPompe`·J·dt (`cumul.pompe`) |
+| appétit de pointe | a·(φ*⁺ − p)·dt, au moins − (chantier + épaississement du tic) ; − (chantier + épaississement) si le chantier est retenu | stock mobile → chantier (négatif : le chantier rend) |
+| échange avec la réserve | kr·(φ*⁺ − ψ)·dt, au moins − (réserve⁺ − pompe) ; − (réserve⁺ − pompe) si la réserve est retenue | stock mobile → réserve (négatif : la réserve rend) |
+| pompe | min(J·dt, réserve⁺) | réserve → stock mobile pour la part (1 − `coutPompe`), brûlé pour la part `coutPompe` (`cumul.pompe`) |
 | absorption | `absorption`·dt·(1 − ψ / richesse), au plus la réserve du sol ; seulement si le sol de la cellule a de la réserve et une richesse > 0 et si la quantité est positive | sol → réserve (`cumul.extrait`) |
-| prélèvement du cœur | h·(φ*⁺ − `phiCoeur`)·dt, au moins 0 | stock mobile → trésor (§ 3.9) |
+| prélèvement du cœur | h·(φ*⁺ − `phiCoeur`)·dt, au moins 0 ; 0 si le cœur est retenu | stock mobile → trésor (§ 3.9) |
 
 L'usage de la cellule, remis à 0 au début de l'étape, reçoit `poidsFlux`·(appétit de pointe⁺ + absorption +
 prélèvement du cœur) / dt pour chaque nutriment ; les veines y ajouteront le flux net (§ 3.4). L'absorption de tous les
@@ -240,12 +261,21 @@ nutriments, et ses moments en x et en y, nourrissent le barycentre de l'absorpti
 baryPoids += (dt / `tauBarycentre`)·(absorption du tic − baryPoids), de même pour baryX et baryY avec Σ absorption·x et
 Σ absorption·y ; leur rapport (baryX / baryPoids, baryY / baryPoids) est le barycentre lissé.
 
+**Les sorties bornées.** Aucune sortie ne dépasse ce que l'organisme contient. Ses sorties sont l'entretien, l'échange
+vers la réserve quand il est positif, le prélèvement du cœur, et l'épaississement plus l'appétit de pointe quand leur
+somme est positive ; sa base B est Σ C·φ plus ce que rendent les chantiers et les réserves plus la part mobile de la
+pompe. Si les sorties dépassent B, elles sont toutes multipliées par θ = B / sorties (θ = 1 sinon). Avec un solveur
+convergé, cela n'arrive pas (les termes bornés y pourvoient : aucune partie de référence ni aucune des parties tirées au
+sort de `tests/sorties.test.mjs`) ; un solveur arrêté trop tôt (`iterationsMax` 0) y conduit. `org.etat.reduction` garde
+1 − θ du dernier tic (le plus grand sur les nutriments).
+
 **La correction par organisme.** Le contenu mobile attendu de l'organisme est E = Σ (C·φ − entretien − épaississement −
-appétit de pointe − échange + part mobile de la pompe − prélèvement du cœur), sur ses cellules. Le contenu provisoire de
-chaque cellule est Sᵢ = Cᵢ·φ*ᵢ⁺ (si Σ Sᵢ ≤ 0 : Sᵢ = Cᵢ). Le facteur F = E / Σ Sᵢ (F = 0 si E ≤ 0, et E, négatif, est
-alors compté dans l'entretien brûlé : une sortie plus grande que tout le stock, jamais observée). Le contenu de chaque
-cellule devient Sᵢ·F. Le total de l'organisme est ainsi exactement le total attendu, quel que soit le résidu laissé par
-le solveur : une résolution inachevée ne peut ni créer de la matière ni diverger.
+appétit de pointe − échange + part mobile de la pompe − prélèvement du cœur), sur ses cellules, les sorties multipliées
+par θ : E ≥ 0. Le contenu provisoire de chaque cellule est Sᵢ = Cᵢ·φ*ᵢ⁺ (si Σ Sᵢ ≤ 0 : Sᵢ = Cᵢ). Le facteur
+F = E / Σ Sᵢ ; le contenu de chaque cellule devient Sᵢ·F. Le total de l'organisme est ainsi exactement le total attendu,
+quel que soit le résidu laissé par le solveur : une résolution inachevée ne peut pas diverger. Rien n'est jamais compté
+comme un brûlé négatif ni laissé en stock négatif : le transport ne crée pas de matière (`tests/sorties.test.mjs` : à
+chaque tic, le brûlé du monde et chaque cumul des organismes ne décroissent jamais, aucun compte n'est négatif).
 
 **Le périssable** (si `perte` > 0) : `perte`·dt de la part positive du contenu mobile et de la réserve brûle
 (`cumul.perissable`). Enfin φ = contenu / C, recopié dans `phiFin` (que lisent les veines).
@@ -466,7 +496,8 @@ Pour chaque nutriment k, `matiere(monde, k)` = Σ des comptes + `monde.brule[k]`
 
 Toute règle déplace la matière en forme de flux : chaque transfert est retiré d'un compte et ajouté à un autre, et un
 transfert qui sort d'une réserve, d'un chantier ou du sol est borné par son contenu. Le stock mobile, que le solveur
-recalcule, est rendu exact par la correction par organisme (§ 3.3). Un stock n'est jamais « rogné » à zéro : une
+recalcule, est rendu exact par la correction par organisme, et ses sorties ensemble ne dépassent jamais ce qu'il
+contient (§ 3.3) : aucun compte ne reçoit une quantité négative de ce qui brûle, et le brûlé ne décroît jamais. Un stock n'est jamais « rogné » à zéro : une
 concentration à peine négative est lue comme zéro par les règles, et la diffusion la comble.
 
 | Transfert | De → vers | § |
@@ -619,28 +650,32 @@ Le portage garde les règles et les valeurs par défaut de la version finale du 
 1. **Un schéma qui ne diverge pas.** Le contenu mobile devient C·φ*⁺, puis une seule correction par organisme rend le
    total exact (§ 3.3). Le prototype rend le résidu à chaque cellule (φ + r·dt / C), ce qui amplifie l'erreur d'une
    résolution inachevée d'un facteur de l'ordre de dt·g / C, et compte la matière créée à part (`aRogne`).
-2. **Un solveur convergé.** Arrêt rapporté au résidu des concentrations d'avant le pas, et non à b (dominé par
+2. **Les termes bornés.** Le puits du cœur est retiré du système quand la solution passe sous `phiCoeur`, et un
+   chantier ou une réserve qui rendraient plus qu'ils ne contiennent sont remplacés par ce qu'ils peuvent donner, puis le
+   système est résolu de nouveau (§ 3.3). Le prototype garde le puits, qui devient une source payée par son compteur du
+   cœur (`liv` < 0), et rogne le chantier et la réserve à zéro en comptant la matière créée à part (`aRogne`).
+3. **Un solveur convergé.** Arrêt rapporté au résidu des concentrations d'avant le pas, et non à b (dominé par
    C / dt·φ, il laissait une bonne part du changement d'un tic) ; préconditionneur DIC dans l'ordre de la maille au lieu
    de Jacobi. À sa tolérance par défaut, le prototype n'est pas convergé : les comparaisons se font contre lui lancé à
    10⁻⁵.
-3. **La concentration suit la capacité** quand celle-ci change (épaississement, résorption, volume des veines, partage
+4. **La concentration suit la capacité** quand celle-ci change (épaississement, résorption, volume des veines, partage
    au bourgeon) ; le prototype garde φ, et crée ou détruit un peu de matière.
-4. **Les détritus.** Une cellule qui meurt seule ou qui est coupée laisse toute sa matière au sol ; le prototype la perd.
-5. **La construction par chantiers**, un par nutriment (loi du minimum) ; un chantier devenu inutile retourne au stock
+5. **Les détritus.** Une cellule qui meurt seule ou qui est coupée laisse toute sa matière au sol ; le prototype la perd.
+6. **La construction par chantiers**, un par nutriment (loi du minimum) ; un chantier devenu inutile retourne au stock
    mobile (le prototype le garde). À un nutriment, l'épaississement va à la même vitesse.
-6. **Le trésor.** Le prélèvement du cœur entre au trésor, plafonné, et le trop-plein brûle ; le prototype le compte à
+7. **Le trésor.** Le prélèvement du cœur entre au trésor, plafonné, et le trop-plein brûle ; le prototype le compte à
    part (`aCoeur`). Le prélèvement n'est jamais négatif.
-7. **Le départ extrapolé** ne prend la variation que d'une cellule qui avait une solution au tic précédent ; le
+8. **Le départ extrapolé** ne prend la variation que d'une cellule qui avait une solution au tic précédent ; le
    prototype la calcule sur la solution laissée par l'occupante précédente de la case. Seul le point de départ du
    solveur change.
-8. **Plusieurs nutriments** : le barycentre de l'absorption les somme tous ; les règles 1 et 2 du cœur lisent le sucre.
-9. **Plusieurs organismes** : étapes en ordre tournant ; une cellule d'un autre organisme est un obstacle ; une cellule
-   disputée va au premier servi.
-10. **Le front du pouls** est relu dans `tFeu` à chaque tic (le prototype garde une liste) : même onde, rien de caché.
-11. **L'ordre des sommes** suit l'ordre de la maille et des organismes : au bit près, les deux modèles divergent vite
+9. **Plusieurs nutriments** : le barycentre de l'absorption les somme tous ; les règles 1 et 2 du cœur lisent le sucre.
+10. **Plusieurs organismes** : étapes en ordre tournant ; une cellule d'un autre organisme est un obstacle ; une cellule
+    disputée va au premier servi.
+11. **Le front du pouls** est relu dans `tFeu` à chaque tic (le prototype garde une liste) : même onde, rien de caché.
+12. **L'ordre des sommes** suit l'ordre de la maille et des organismes : au bit près, les deux modèles divergent vite
     (dynamique chaotique) ; la parité se mesure en moyenne, minimum et maximum sur plusieurs graines.
-12. **Les murs en diagonale** ferment les pas par les coins ; le prototype laisse passer le transport et la croissance.
-13. **Le cœur séparé du gros du corps** passe dans le plus grand morceau (`coeurMorceau` = 1) ; règle absente du
+13. **Les murs en diagonale** ferment les pas par les coins ; le prototype laisse passer le transport et la croissance.
+14. **Le cœur séparé du gros du corps** passe dans le plus grand morceau (`coeurMorceau` = 1) ; règle absente du
     prototype, où le cœur reste sur un petit morceau, nourri, tant que les morceaux ne se rejoignent pas.
 
 Non portées : les options d'optimisation de la version finale (`demiVeines`, veines adaptées un tic sur deux ; `f32`,
@@ -673,7 +708,7 @@ Paramètres : `cap` → `capacite`, `capV` → `capaciteVeine`, `K` → `demiSat
 `sBloc` → `mucusBloquant`, `wFood` → `wNourriture`, `wSlime` → `wMucus`, `epoque` → `epoqueBruit`, `periode` →
 `periodePouls`, `refract` → `refractaire`, `vOnde` → `vitesseOnde`, `aspire` → `aspiration`, `mP0`, `mP1` → `mPompe0`,
 `mPompe1`, `gCoeur` → `prelevement`, `phiC` → `phiCoeur`, `pCoeur` → `modulationCoeur`, `tauBary` → `tauBarycentre`,
-`tol` → `tolerance` (critère d'arrêt différent : § 9, 2), `maxIt` → `iterationsMax`, `extrap` → `departExtrapole`. Les
+`tol` → `tolerance` (critère d'arrêt différent : § 9, 3), `maxIt` → `iterationsMax`, `extrap` → `departExtrapole`. Les
 autres gardent leur nom. Absents du prototype : `tresorMax`, `perte`, `poidsFlux`, `tauRevenu`, `coeurMorceau`,
 `intentionsMax`, `porteeIntention`, `rayonCoupe`, `preconditionneur`, les options des règles et `bruitLongueur`.
 
