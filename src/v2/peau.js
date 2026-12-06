@@ -97,14 +97,15 @@ export const REGLAGES_PEAU = {
                       // plateau : part de la demi-largeur où le profil est plat (0 : une cloche (1 − u²)², qui rassemble les agents sur
                       // l'axe ; au-dessus, une bande à bords raides : les agents y restent sans converger, la dentelle s'y forme)
   // ---- les naissances : la densité d'agents voulue ----
-  densite: 0.15,      // agents par texel de piste là où le poids de naissance vaut 1 (la piste a 2 texels par unité au téléphone 262 144)
+  densite: 0.2,       // agents par texel de piste là où le poids de naissance vaut 1 (la piste a le texel de la v1 à l'écran)
   poids: { tissu: 2.2, fine: 1.5, tronc: 6 },
                       // poids de naissance : sur le tissu, sur l'axe de la veine la plus fine, d'un tronc franc (selon l'attrait)
-  // ---- les agents : ceux de la v1 (trois capteurs, angle, virage, agitation, saturation, évaporation), mais à l'échelle du corps :
-  // la v1 montre son monde à 0,58 pixel par unité au téléphone, la v2 à 1,33 ; un capteur de 1,5 unité (2 pixels) et des agents lents
-  // laissent des trous polygonaux de la taille de ceux de la v1 à l'écran, une diffusion faible garde les brins nets ----
-  agent: { vitesse: 9, capteur: 1.5, angle: 0.55, virage: 0.42, agitation: 0.12, saturation: 1.3, vie: 6 },
-  decay: 0.90, diff: 0.05,   // évaporation (celle de la v1) et diffusion de leur piste, par pas
+  // ---- les agents : ceux de la v1 (src/game.js, baseTraits ; src/sim.js), à la même taille à l'écran. Vitesse (unités par seconde)
+  // et portée du capteur sont en unités de la v1 : le pilote les multiplie par ech (la longueur de la v2 qui fait à l'écran les
+  // pixels d'une unité de la v1, voir src/v2/demo.js), et la piste de la v2 a le texel de la v1 à l'écran ; angle, virage,
+  // agitation, saturation, évaporation et diffusion sont ceux de la v1, par pas de 1/60 s ----
+  agent: { vitesse: 62, capteur: 11, angle: 0.55, virage: 0.42, agitation: 0.12, saturation: 1.3, vie: 6 },
+  decay: 0.90, diff: 0.42,   // évaporation et diffusion de la piste, par pas (celles de la v1)
   hors: 0,            // hors du masque, la piste garde cette part par pas (0 : rien ne reste hors du corps)
   depot: 0.15,        // dépôt d'un agent par pas, en part de la saturation
   depotFlux: 0,       // le flux module le dépôt : au plein débit net, un agent dépose (1 + depotFlux) fois plus (les troncs luisent)
@@ -119,10 +120,11 @@ export const REGLAGES_PEAU = {
 };
 
 export class Peau {
-  // maille : { W, H, cell } ; agents : nombre de places ; finesse : texels de piste par unité de monde ; graine : le hasard de la forme
-  constructor({ W, H, cell = 8, agents = 1048576, finesse = 1, graine = 1 }, reglages = {}) {
+  // maille : { W, H, cell } ; agents : nombre de places ; finesse : texels de piste par unité de monde ; graine : le hasard de la forme ;
+  // ech : longueur (unités de la v2) qui fait à l'écran les pixels d'une unité de la v1 (vitesse et capteur des agents)
+  constructor({ W, H, cell = 8, agents = 1048576, finesse = 1, graine = 1, ech = 1 }, reglages = {}) {
     this.W = W; this.H = H; this.N = W * H; this.cell = cell;
-    this.agents = agents; this.finesse = finesse; this.graine = graine | 0;
+    this.agents = agents; this.finesse = finesse; this.graine = graine | 0; this.ech = ech > 0 ? ech : 1;
     this.R = JSON.parse(JSON.stringify(REGLAGES_PEAU));
     this._fondre(reglages);
     const N = this.N;
@@ -165,7 +167,7 @@ export class Peau {
       actifs: agents,
       trait: new Float32Array(4),             // trait de secours (débogage) : demi-largeur de base, pente (× force)
       secours: 0,
-      matiere: new Float32Array(4),           // composition : -, -, -, mode (1 : matière seule, outil de banc)
+      matiere: new Float32Array(4),           // composition : échelle de la v1 (ech, les ombres), -, -, mode (1 : matière seule, outil de banc)
     };
     this._ondes();
     this.regler();
@@ -190,7 +192,7 @@ export class Peau {
     P.masque[0] = R.masque.cellule; P.masque[1] = R.masque.lien; P.masque[2] = R.masque.tronc; P.masque[3] = 0;
     P.attrait[0] = R.attrait.fine; P.attrait[1] = R.attrait.largeur; P.attrait[2] = R.attrait.poids; P.attrait[3] = R.attrait.plateau;
     P.poids[0] = R.poids.tissu; P.poids[1] = R.poids.fine; P.poids[2] = R.poids.tronc; P.poids[3] = 0;
-    P.agent[0] = a.vitesse; P.agent[1] = a.capteur; P.agent[2] = a.angle; P.agent[3] = a.virage;
+    P.agent[0] = a.vitesse * this.ech; P.agent[1] = a.capteur * this.ech; P.agent[2] = a.angle; P.agent[3] = a.virage;
     P.agent2[0] = a.agitation; P.agent2[1] = a.saturation; P.agent2[2] = a.vie; P.agent2[3] = 0;
     P.courant[0] = R.biaisCap; P.courant[1] = R.elan; P.courant[2] = 0; P.courant[3] = 0;
     P.pulsation[0] = 2 * Math.PI / R.onde.longueur; P.pulsation[2] = R.onde.nettete;
@@ -199,6 +201,7 @@ export class Peau {
     // depot × saturation × densite / (1 − decay)
     P.dep[0] = R.depot * a.saturation; P.dep[1] = R.depotFlux; P.dep[2] = P.dep[3] = 0;
     P.decay[0] = R.decay; P.decay[1] = 0; P.decay[2] = 0; P.decay[3] = 0; P.diff = R.diff; P.hors = R.hors;
+    P.matiere[0] = this.ech;
     this._naissances();
   }
 

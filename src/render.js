@@ -412,7 +412,7 @@ uniform vec4 uTrait;      // trait de secours (débogage) : demi-largeur de base
 uniform vec4 uDisque;     // boîte ronde : centre x, y, rayon ; w = 1 si elle existe
 uniform vec4 uCible;      // cible de croissance : x, y, rayon, force
 uniform vec4 uVoir;       // éclat du trait de secours, de la matière, -, des grains nourriciers
-uniform vec4 uMatiere;    // -, -, -, mode (1 : matière seule, sur fond noir, sans halo ni grain : outil de banc)
+uniform vec4 uMatiere;    // échelle de la v1 (unités de la v2 par unité de la v1, à l'écran), -, -, mode (1 : matière seule, sur fond noir, sans halo ni grain : outil de banc)
 out vec4 o;
 ${COMMON}
 ${ONDES_GLSL}
@@ -513,8 +513,9 @@ void main(){
   }
 #ifndef LITE
   if(!seule){
-    // la matière et le bord de la boîte portent une ombre douce, vers le bas à droite (décalages de la v1 ramenés à l'écran de la v2)
-    float s1 = texture(uTrail, uv - vec2(1.8, 2.6)*px).r*uVoir.y, s2 = texture(uTrail, uv - vec2(4.0, 5.7)*px).r*uVoir.y;
+    // la matière et le bord de la boîte portent une ombre douce, vers le bas à droite : les décalages de la v1 (4, 6) et (9, 13) unités,
+    // × uMatiere.x (l'échelle de la v1 : les mêmes pixels à l'écran)
+    float s1 = texture(uTrail, uv - vec2(4.0, 6.0)*uMatiere.x*px).r*uVoir.y, s2 = texture(uTrail, uv - vec2(9.0, 13.0)*uMatiere.x*px).r*uVoir.y;
     float sh1 = 1.0 - exp(-s1*0.9), sh2 = 1.0 - exp(-s2*0.9);
     float wsh = smoothstep(-3.0, 5.0, length(dc - vec2(6.0, 9.0)) - uDisque.z)*uDisque.w;
     col *= 1.0 - 0.34*sh1 - 0.22*sh2 - 0.18*wsh;

@@ -7,7 +7,7 @@
 //
 // Adresse : v2.html?auto          le joueur scripté du prototype tient la barre (sinon : un clic pose la cible)
 //           &touch | &profil=1|2  profil téléphone (Fluide) ou ordinateur (Éblouissant) ; par défaut selon l'appareil
-//           &aw=512&ah=512&r=1.5  nombre d'agents (largeur × hauteur de leur texture) et finesse de la piste (R_PEAU)
+//           &aw=512&ah=512     nombre d'agents (largeur × hauteur de leur texture) ; &fin=0.94 texels de piste par unité
 //           &f=0|1|2              cran de finesse du profil (défaut 1)
 //           &dpr=1.5              densité d'écran à simuler ; &t=300 : partir de la 300e seconde ; &pause
 //           &toile=823x707        impose la définition de la toile (pour comparer un coût à la v1 à définition égale)
@@ -23,10 +23,14 @@ const num = (k, d) => (q.has(k) && q.get(k) !== '' && isFinite(Number(q.get(k)))
 const TOUCH = q.has('touch') || (!q.has('pc') && matchMedia('(pointer: coarse)').matches);
 const PROF = pickProfile(num('profil', 0), TOUCH);
 const CRAN = Math.max(0, Math.min(2, num('f', 1))), AG = PROF.agents[CRAN];
-// la finesse de la piste (R : round(1720 R) × round(720 R) texels) : la dentelle de la v2 veut 2 texels par unité de monde (R = 1,5)
-// au téléphone 262 144 comme à l'ordinateur ; le cran bas du téléphone (131 072) a R = 1 (1,33 texel par unité). Les profils de
-// src/quality.js, communs à la v1, ne changent pas ; &r= impose une autre finesse
-const R_PEAU = { mobile: [1.0, 1.5, 1.5], pc: [1.5, 1.5, 2.0] };
+// L'échelle de la v1 à l'écran. À la même définition, la v1 montre son monde à z1 pixels par unité, la v2 le sien à z2 (sa boîte
+// ronde remplit la toile) : 0,786 contre 0,987 au téléphone (toile 823 × 707), 0,735 contre 0,873 à l'ordinateur (1264 × 625).
+// ECH = z1/z2 convertit une longueur de la v1 en unités de la v2 qui font les mêmes pixels. La piste de la v2 prend, à l'écran, le
+// texel de la v1 du même cran (R de src/quality.js, texels par unité de la v1) : finesse = R / ECH texels par unité de la v2 ; les
+// agents prennent la vitesse et la portée de capteur de la v1 × ECH (src/v2/peau.js). Les profils de src/quality.js, communs à la
+// v1, ne changent pas ; &fin= impose une finesse (texels par unité), &r= l'ancien budget de texels de la v1, &ech= une autre échelle
+const ECH_V1 = { mobile: 0.786 / 0.987, pc: 0.735 / 0.873 };
+const ECH = num('ech', ECH_V1[PROF.key] || ECH_V1.pc);
 const CELL = 8;                               // unités de monde par cellule de la maille
 
 const canvas = document.getElementById('c');
@@ -34,8 +38,8 @@ const gl = createGL(canvas);
 let sc = creerScenario(NEUF_GRAINS), M = sc.monde;
 sc.scripte = q.has('auto');
 setWorldSize(M.W * CELL, M.H * CELL);
-const sim = new SimPeau(gl, num('aw', AG[0]), num('ah', AG[1]), num('r', (R_PEAU[PROF.key] || R_PEAU.pc)[CRAN]), { W: M.W, H: M.H, cell: CELL });
-const peau = new Peau({ W: M.W, H: M.H, cell: CELL, agents: sim.N, finesse: sim.finesse });
+const sim = new SimPeau(gl, num('aw', AG[0]), num('ah', AG[1]), num('r', 1.5), { W: M.W, H: M.H, cell: CELL, finesse: q.has('r') ? 0 : num('fin', AG[2] / ECH) });
+const peau = new Peau({ W: M.W, H: M.H, cell: CELL, agents: sim.N, finesse: sim.finesse, ech: ECH });
 const ren = new Renderer(gl, canvas, { peau: true });
 ren.setLite(PROF.lite); ren.bloomMips = PROF.bloomMips;
 function palette() {

@@ -944,14 +944,17 @@ void main(){
 }`;
 
 export class SimPeau {
-  // maille : { W, H, cell } (cellules, unités de monde par cellule). La piste a le même nombre de texels qu'en v1 pour
-  // la même finesse R (round(1720 R) × round(720 R)), répartis selon les proportions de la maille.
+  // maille : { W, H, cell, finesse } (cellules, unités de monde par cellule, texels de piste par unité de monde). Avec finesse,
+  // la piste a round(W·cell·finesse) × round(H·cell·finesse) texels ; sans elle, autant de texels qu'en v1 pour la même finesse R
+  // (round(1720 R) × round(720 R)), répartis selon les proportions de la maille.
   constructor(gl, agentsW, agentsH, R, maille) {
     this.gl = gl;
     this.W = maille.W; this.H = maille.H; this.cell = maille.cell || 8;
     this.MW = this.W * this.cell; this.MH = this.H * this.cell;
     const budget = Math.round(BASE_W * R) * Math.round(BASE_H * R), aspect = this.MW / this.MH;
-    this.R0 = R; this.TW = Math.round(Math.sqrt(budget * aspect)); this.TH = Math.round(this.TW / aspect);
+    this.R0 = R;
+    if (maille.finesse > 0) { this.TW = Math.max(16, Math.round(this.MW * maille.finesse)); this.TH = Math.max(16, Math.round(this.MH * maille.finesse)); }
+    else { this.TW = Math.round(Math.sqrt(budget * aspect)); this.TH = Math.round(this.TW / aspect); }
     this.finesse = this.TW / this.MW;         // texels de piste par unité de monde
     this.AW = agentsW; this.AH = agentsH; this.N = agentsW * agentsH;
     const F = gl.FLOAT, HF = gl.HALF_FLOAT, NEAR = gl.NEAREST, LIN = gl.LINEAR, UB = gl.UNSIGNED_BYTE;
