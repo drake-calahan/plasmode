@@ -151,3 +151,80 @@ export function candidatsCoupe(monde, org, rayon) {
   }
   return out;
 }
+
+/** Flux net lissé de sucre de la cellule x vers sa voisine de direction d (signé : positif de x vers la voisine). */
+export function fluxVers(monde, x, d) { const e = arete(monde, x, d); return (d & 1) === 0 ? monde.Qm[0][e] : -monde.Qm[0][e]; }
+
+/** Route de veines épaisses de a à b hors du masque (la plus courte en pas) : liste des pas [x, d], ou null. */
+export function routeEpaisse(monde, org, a, b, masque) {
+  const prec = new Int32Array(monde.N).fill(-2), pd = new Int8Array(monde.N), file = [a]; prec[a] = -1;
+  for (let h = 0; h < file.length && prec[b] === -2; h++) {
+    const i = file[h];
+    for (let d = 0; d < 8; d++) {
+      const j = i + monde.voisin[d];
+      if (prec[j] !== -2 || monde.proprio[j] !== org.id || masque[j] || monde.D[arete(monde, i, d)] < SEUIL) continue;
+      prec[j] = i; pd[j] = d; file.push(j);
+    }
+  }
+  if (prec[b] === -2) return null;
+  const pas = []; for (let j = b; j !== a; j = prec[j]) pas.push([prec[j], pd[j]]);
+  return pas.reverse();
+}
+
+/**
+ * Les deux bouts, hors de la zone de coupe (masque), du tronc qui passe par l'arête i → j : depuis son extrémité amont
+ * (d'où vient le flux net), on remonte le flux de veine épaisse en veine épaisse ; depuis l'aval, on le descend.
+ * Rend { amont, aval } (−1 si le tronc s'arrête dans la zone).
+ */
+export function boutsDuTronc(monde, org, i, j, masque) {
+  let d0 = -1; for (let d = 0; d < 8; d++) if (i + monde.voisin[d] === j) d0 = d;
+  const q = fluxVers(monde, i, d0), haut = q > 0 ? i : j, bas = q > 0 ? j : i;
+  const suivre = (k, exclu, monte) => {
+    let cur = k; const vu = new Set([k, exclu]);
+    for (let s = 0; s < 8 && masque[cur]; s++) {
+      let best = -1, bq = 0;
+      for (let d = 0; d < 8; d++) {
+        const v = cur + monde.voisin[d];
+        if (monde.proprio[v] !== org.id || vu.has(v) || monde.D[arete(monde, cur, d)] < SEUIL) continue;
+        const f = monte ? -fluxVers(monde, cur, d) : fluxVers(monde, cur, d); if (f > bq) { bq = f; best = v; }
+      }
+      if (best < 0) return -1;
+      vu.add(best); cur = best;
+    }
+    return masque[cur] ? -1 : cur;
+  };
+  return { amont: suivre(haut, bas, true), aval: suivre(bas, haut, false) };
+}
+
+/**
+ * Une vraie boucle et un pont, sur le même instantané (veines épaisses hors des gisements et à plus de 3 cases du cœur,
+ * de la plus chargée à la moins chargée) : la « boucle » est la première dont la veine est sur un cycle de veines
+ * épaisses (une fois la zone de coupe ôtée, une route de veines épaisses relie encore les deux bouts du tronc : la route
+ * de contournement, rendue avec elle) et qui ne délie aucun gisement ; le « pont », la première dont la coupe délie au
+ * moins un gisement. Une coupe qui ne délie rien sans être sur un cycle (une branche sans issue) n'est ni l'une ni l'autre.
+ */
+export function boucleEtPont(monde, org, rayon, routeMax = Infinity) {
+  const L = monde.L, id = org.id, rel0 = reliesEpais(monde, org).gisements, c = org.etat.coeur, cx = c % L, cy = (c / L) | 0, l = [];
+  const nourrie = i => { for (let k = 0; k < monde.K; k++) if (monde.reserve[k][i] > 0) return true; return false; };
+  for (let a = 0; a < org.n; a++) {
+    const i = org.liste[a];
+    for (const d of [0, 2, 4, 6]) {
+      const j = i + monde.voisin[d], s = arete(monde, i, d);
+      if (monde.proprio[j] !== id || monde.D[s] < SEUIL || nourrie(i) || nourrie(j)) continue;
+      if (Math.max(Math.abs(i % L - cx), Math.abs(((i / L) | 0) - cy)) <= 3) continue;
+      l.push([Math.abs(monde.Qm[0][s]), i, j]);
+    }
+  }
+  l.sort((p, q) => q[0] - p[0] || p[1] - q[1] || p[2] - q[2]);
+  const out = { pont: null, boucle: null };
+  for (const [q, i, j] of l) {
+    if (out.pont && out.boucle) break;
+    const x0 = i % L, y0 = (i / L) | 0, x1 = j % L, y1 = (j / L) | 0, masque = zoneCoupe(monde, org, x0, y0, x1, y1, rayon);
+    const rel = reliesEpais(monde, org, masque).gisements, perdus = rel0.filter(g => !rel.includes(g)).length;
+    const b = boutsDuTronc(monde, org, i, j, masque);
+    const route = b.amont >= 0 && b.aval >= 0 ? routeEpaisse(monde, org, b.amont, b.aval, masque) : null;
+    const classe = perdus > 0 ? 'pont' : route && route.length <= routeMax ? 'boucle' : null;
+    if (classe && !out[classe]) out[classe] = { x0, y0, x1, y1, flux: q, perdus, route };
+  }
+  return out;
+}
