@@ -131,6 +131,7 @@ export const REGLAGES_PEAU = {
   marge: 1.25, margeFixe: 0.004,   // places actives : la population voulue × marge + une part fixe de toutes les places
   pleine: 0,                       // banc : 1 rend toutes les places actives (le pire cas du coût) ; les naissances suivent, la population reste la même
   sursautNaissance: 60,            // les naissances sont jusqu'à tant de fois plus probables sur une cellule jeune : une pointe neuve s'allume en 1 s
+  eclatFront: 0, dureeFront: 1.2,  // un agent né sur une cellule jeune dépose (1 + eclatFront × (1 − âge / dureeFront)) fois plus : la pointe s'allume
 };
 
 export class Peau {
@@ -215,7 +216,7 @@ export class Peau {
     P.pulsK[0] = R.onde.depot; P.pulsK[1] = R.onde.eclat;
     // dépôt d'un agent par pas : à la densité voulue (densite agents par texel, poids 1) et sans diffusion, la piste vaudrait
     // depot × saturation × densite / (1 − decay)
-    P.dep[0] = R.depot * a.saturation; P.dep[1] = R.depotFlux; P.dep[2] = P.dep[3] = 0;
+    P.dep[0] = R.depot * a.saturation; P.dep[1] = R.depotFlux; P.dep[2] = R.eclatFront || 0; P.dep[3] = R.dureeFront || 1;
     P.decay[0] = R.decay; P.decay[1] = 0; P.decay[2] = 0; P.decay[3] = 0; P.diff = R.diff; P.hors = R.hors;
     P.matiere[0] = this.ech;
     this._naissances();

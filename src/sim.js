@@ -910,7 +910,8 @@ precision highp sampler2D;
 uniform sampler2D uA, uB, uChamp1;
 uniform vec2 uSim;
 uniform int uAW;
-uniform vec4 uDep;        // dépôt d'un agent, surcroît au plein débit (le flux net de la cellule), -, -
+uniform vec4 uDep;        // dépôt d'un agent, surcroît au plein débit (le flux net de la cellule), surcroît d'un agent né sur une cellule
+                          // jeune (il décroît avec son âge), durée de ce surcroît (s)
 uniform vec4 uPulsation;  // l'onde du pouls : nombre d'onde, phase (ω t), netteté, amplitude
 uniform vec4 uPulsK;      // surcroît de dépôt sur l'onde, -, -, -
 out float vDep;
@@ -923,7 +924,9 @@ void main(){
   vec4 A = texelFetch(uA, id, 0);
   vec4 c1 = textureLod(uChamp1, A.xy/uSim, 0.0);
   float pu = uPulsation.w > 0.0 ? pow(0.5 + 0.5*sin(c1.b*uPulsation.x - uPulsation.y), uPulsation.z)*uPulsation.w*c1.a : 0.0;
-  vDep = uDep.x*(1.0 + uDep.y*c1.a)*(1.0 + uPulsK.x*pu);
+  // un agent né sur une cellule jeune (drapeau 4) dépose davantage le temps de sa jeunesse : la pointe qui pousse s'allume (C7)
+  float jeune = mod(floor(B.y + 0.001), 8.0) >= 4.0 ? max(0.0, 1.0 - B.z/max(uDep.w, 1e-3)) : 0.0;
+  vDep = uDep.x*(1.0 + uDep.y*c1.a)*(1.0 + uPulsK.x*pu)*(1.0 + uDep.z*jeune);
   gl_Position = vec4(A.xy/uSim*2.0 - 1.0, 0.0, 1.0);
 }`;
 const PEAU_POINT_FS = `#version 300 es
