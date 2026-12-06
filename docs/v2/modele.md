@@ -363,6 +363,12 @@ l'ordre de `org.liste`, si `front` = 1 et si chaque chantier contient le prix d'
 Les organismes passent dans l'ordre de `ordre(monde)` : quand deux pointes de deux organismes visent la même cellule
 libre, la première servie l'obtient.
 
+Ni la naissance ni l'épaississement (§ 3.3) ne vident un chantier au-delà de ce qu'il contient : aucun chantier n'est
+jamais négatif, et le corps ne construit d'un nutriment que ce qu'il en a de libre, plus ce que son tissu lui rend
+(`cumul.recycle`), plus ce qu'il extrait. `tests/minimum.test.mjs` le vérifie à chaque tic à deux nutriments : sans
+second nutriment nulle part, aucune naissance et jamais plus de tissu qu'au départ ; sans gisement du second, le corps
+pousse de son stock de départ puis s'arrête ; le second retiré du sol, la construction ne dépasse plus le stock du corps.
+
 ### 3.7 Les morts (`croissance.js`, `corps.js`)
 
 Relevé (`morts`) : pour chaque organisme, de la fin de `org.liste` au début, les cellules dont m ≤ `mMort`.
