@@ -210,8 +210,14 @@ la satisfaction du plus rare, celle du début du tic (un couplage retardé, donc
 - pompe, si f > 0 : en systole (w > 0), injection J = `pompe`·réserve⁺·w·f, au plus réserve⁺ / dt (la pompe ne tire
   jamais plus que la réserve ne contient : une source fixe, bornée avant la résolution) ; en diastole (w < 0),
   aspiration : kr augmente de cR·`aspiration`·|w|·f ;
-- cœur : dans la cellule du cœur, s'il est vivant, si h = `prelevement`·(1 + `modulationCoeur`·onde du battement) > 0
-  et si φ⁺ > `phiCoeur`, un puits h vers `phiCoeur`.
+- cœur : dans la cellule du cœur, s'il est vivant, si h = `prelevement`·(1 + `modulationCoeur`·onde du battement)·F
+  > 0 et si φ⁺ > `phiCoeur`, un puits h vers `phiCoeur`. F est le facteur de la loi du minimum : avec rₖ =
+  `prelevement`[k]·(φₖ − `phiCoeur`[k])⁺ / `composition`[k], lus au début du tic dans la cellule du cœur, F = min(1,
+  min des rⱼ / rₖ sur les autres nutriments j du tissu) (1 si rₖ = 0). Le cœur ne prend donc d'un nutriment du tissu
+  que dans la proportion de la composition, à hauteur de celui qu'il prendrait le moins : il ne thésaurise pas ce que
+  le corps ne pourrait pas employer faute d'un autre nutriment, qui reste au corps et au sol pour l'entretien et la
+  famine. F vaut 1 à un nutriment (la partie de référence n'en change pas d'un bit) et pour un nutriment hors du tissu
+  (`composition` 0).
 
 L'inconnue est φ', la concentration de fin de pas. Pour chaque cellule :
 
@@ -416,7 +422,10 @@ Une fois par seconde :
 Le cœur est la cellule `org.etat.coeur`, dont `tissu` vaut 1 (`placerCoeur` remet à 0 celle de l'ancien cœur, et lève
 une erreur si la cellule n'est pas à l'organisme : le cœur n'est jamais posé sur un mur ni sur un autre organisme).
 
-- **Prélèvement** : le puits h·(φ' − `phiCoeur`) du transport (§ 3.3). La quantité prise q entre au trésor
+- **Prélèvement** : le puits h·(φ' − `phiCoeur`) du transport (§ 3.3), réduit à plusieurs nutriments par la loi du
+  minimum (facteur F, `tests/minimum.test.mjs` : sans second nutriment, le trésor reste vide et le sucre au corps et
+  au sol ; avant cette règle, il tenait 607 à 688 de sucre à 600 s, le gisement sous le corps était épuisé et le corps
+  mourait de faim à côté). La quantité prise q entre au trésor
   (`crediterTresor`) : trésor += q, `cumul.coeur` += q ; ce qui dépasse `tresorMax` brûle (`cumul.gaspille`).
   `prelevement` = q / dt ; `revenu` += (q / dt − `revenu`)·dt / `tauRevenu`, à chaque tic.
 - **Dépense** : `depenser(monde, org, k, quantite)` débite le trésor de `quantite`, qui brûle (`cumul.depense`), et rend
@@ -657,7 +666,7 @@ Par nutriment (un tableau de longueur K ; valeur du sucre, nutriment 0 ; valeur 
 | `entretien` | 0,01 ; 0 | matière/(biomasse·s) | entretien du tissu : brûle ce nutriment (0 : le nutriment n'entretient pas) | non |
 | `entretienVeine` | 0,001 ; 0 | matière/(volume·s) | entretien des veines (× volume de veine) | non |
 | `composition` | 1,5 ; 0,5 | matière/biomasse | matière de ce nutriment dans une unité de biomasse (construire en exige toutes les parts) | non |
-| `prelevement` | 8 ; 8 | conductance | appétit du cœur : il prend prelevement × (1 + modulationCoeur × onde du battement) × (phi − phiCoeur) par seconde | 0 à 40, par nutriment |
+| `prelevement` | 8 ; 8 | conductance | appétit du cœur : il prend prelevement × (1 + modulationCoeur × onde du battement) × (phi − phiCoeur) par seconde ; à plusieurs nutriments, dans la proportion de la composition (loi du minimum) | 0 à 40, par nutriment |
 | `phiCoeur` | 0,6 ; 0,6 | concentration | le cœur ne prend que le surplus au-dessus de cette concentration | 0 à 2, par nutriment |
 | `tresorMax` | 1000 ; 1000 | matière | plafond du trésor ; ce qui dépasse brûle (gaspillage) | non |
 | `perte` | 0 ; 0 | 1/s | périssable : part du stock mobile et des réserves qui périt par seconde | non |

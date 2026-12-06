@@ -10,8 +10,9 @@
 // - le second nutriment retiré du sol à 240 s, une fois les gisements atteints : la construction ne dépasse plus le
 //   stock du corps au retrait.
 // Contre-épreuves (copies cassées, non gardées) : bourgeonner en n'exigeant que le sucre fait pousser le corps du premier
-// cas à 246 et 286 cellules en 180 s (graines 1 et 2), chantier du second nutriment jusqu'à −5,2 ; épaissir en ne
-// bornant que par le chantier de sucre fait passer ce chantier à −0,05 et −0,33, sans aucune naissance.
+// cas à 226 à 255 cellules en 180 s (graines 1 à 5), chantier du second nutriment jusqu'à −6,1 ; épaissir en ne bornant
+// que par le chantier de sucre fait passer ce chantier à −0,5 à −0,9, sans aucune naissance. Les deux copies échouent
+// aux trois premiers tests.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { creerMonde, avancer } from '../src/logique/monde.js';
@@ -85,8 +86,8 @@ test('loi du minimum : sans second nutriment nulle part, ni naissance ni tissu g
       verifier(monde, org, 1, ref, m);
       if (org.etat.nees !== ref.nees || org.n > ref.n) assert.fail(`${m}, tic ${monde.tic} : ${org.etat.nees - ref.nees} naissance(s), ${org.n} cellules`);
     }
-    // (mesuré : le corps se résorbe de 29 à 15 à 22 cellules, et ses survivantes s'épaississent un peu de ce que rend
-    // le tissu des autres : 1,9 à 4,4 du second nutriment construit pour 6,2 à 6,7 rendu)
+    // (mesuré : le corps se résorbe de 29 à 21 ou 22 cellules, et ses survivantes s'épaississent un peu de ce que rend
+    // le tissu des autres : 3,9 à 4,5 du second nutriment construit pour 6,0 à 6,3 rendu)
     assert.ok(org.etat.cumul.construit[1] <= org.etat.cumul.recycle[1], `${m} : construit ${org.etat.cumul.construit[1]}, rendu ${org.etat.cumul.recycle[1]}`);
   }
 });
@@ -94,16 +95,18 @@ test('loi du minimum : sans second nutriment nulle part, ni naissance ni tissu g
 test('loi du minimum : sans gisement du second nutriment, le corps pousse de son stock de départ puis s\'arrête (600 s, 5 graines)', () => {
   for (const graine of GRAINES) {
     const { monde, org, joueur } = sansSecond(graine, false), ref = releve(monde, org, 1), m = `graine ${graine}`;
-    let pic = 0, tard = 0;
+    let tot = 0, tard = 0;
     for (let t = 0; t < 6000; t++) {
       joueur.tic(); avancer(monde);
       verifier(monde, org, 1, ref, m);
-      if (t < 1200) pic = Math.max(pic, org.n); else if (t >= 3000) tard = Math.max(tard, org.n);
+      if (t === 1199) tot = org.etat.nees - ref.nees;
+      if (t === 2999) tard = org.etat.nees;
     }
-    // (mesuré : 29 cellules au départ, un pic de 61 à 63 avant 120 s, au plus 56 à 60 après 300 s, 45 à 58 à 600 s ; le
-    // stock libre du second nutriment passe de 36 à 15 à 18)
-    assert.ok(pic > ref.n, `${m} : le corps n'a pas poussé de son stock (${pic} cellules)`);
-    assert.ok(tard < pic, `${m} : ${tard} cellules après 300 s, autant que le pic de ${pic} avant 120 s`);
+    tard = org.etat.nees - tard;
+    // (mesuré : 43 à 52 naissances dans les 120 premières secondes, 0 à 4 après 300 s ; le stock libre du second
+    // nutriment passe de 36 à 10 à 12)
+    assert.ok(tot >= 30, `${m} : le corps n'a pas poussé de son stock (${tot} naissances en 120 s)`);
+    assert.ok(tard <= 10, `${m} : ${tard} naissances après 300 s, le stock de départ épuisé`);
   }
 });
 
@@ -119,5 +122,24 @@ test('loi du minimum : le second nutriment retiré du sol à 240 s, la construct
     for (let i = 0; i < monde.N; i++) sol[i] = 0;
     const ref = releve(monde, org, 1);
     for (let t = 2400; t < 6000; t++) { for (const j of joueurs) j.tic(); avancer(monde); verifier(monde, org, 1, ref, m); }
+  }
+});
+
+// Le prélèvement du cœur suit aussi la loi du minimum (modele.md § 3.3) : à plusieurs nutriments, il ne prend d'un
+// nutriment du tissu que dans la proportion de la composition, à hauteur de celui qu'il prendrait le moins. Un nutriment
+// que le corps ne peut pas employer faute d'un autre reste donc au corps et au sol, pour l'entretien et la famine à
+// venir, au lieu de dormir au trésor. Avant cette règle, à 600 s : sans second nutriment nulle part, trésor de 607 à 688
+// de sucre, gisement sous le corps épuisé, stock de sucre de 4 à 7 et 3 à 6 morts dans la dernière minute ; avec le seul
+// second nutriment du corps de départ, trésor de 582 à 670. Avec elle : trésor de 0 à 0,2, stock de sucre de 27 à 47
+// (de 78 à 96 avec le stock de départ), 207 à 573 du gisement sous le corps encore au sol.
+test('loi du minimum : un nutriment absent, le cœur ne thésaurise pas le sucre que le corps ne peut pas employer (600 s, 5 graines)', () => {
+  for (const vide of [true, false]) for (const graine of GRAINES) {
+    const { monde, org, joueur } = sansSecond(graine, vide), E = org.etat, m = `graine ${graine}, ${vide ? 'aucun second nutriment' : 'second nutriment du corps de départ seulement'}`;
+    for (let t = 0; t < 6000; t++) { joueur.tic(); avancer(monde); }
+    const B = E.bilan, sucre = B.mobile[0] + B.provision[0], g = monde.etat.gisements[1];
+    const r = `${m} : trésor ${E.tresor.map(v => v.toFixed(1))}, stock de sucre ${sucre.toFixed(1)}, gisement sous le corps ${g.reste.toFixed(0)} sur ${g.initial}, ${org.n} cellules`;
+    assert.ok(E.tresor[0] <= 5, r);
+    assert.ok(sucre >= 15, r);
+    assert.ok(g.reste > 0, r);
   }
 });

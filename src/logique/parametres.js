@@ -97,7 +97,7 @@ export const PAR_NUTRIMENT = {
   entretien: [0.01, 0, 'matière/(biomasse·s)', 'entretien du tissu : brûle ce nutriment (0 : le nutriment n\'entretient pas)'],
   entretienVeine: [0.001, 0, 'matière/(volume·s)', 'entretien des veines (× volume de veine)'],
   composition: [1.5, 0.5, 'matière/biomasse', 'matière de ce nutriment dans une unité de biomasse (construire en exige toutes les parts)'],
-  prelevement: [8, 8, 'conductance', 'appétit du cœur : il prend prelevement × (1 + modulationCoeur × onde du battement) × (phi − phiCoeur) par seconde'],
+  prelevement: [8, 8, 'conductance', 'appétit du cœur : il prend prelevement × (1 + modulationCoeur × onde du battement) × (phi − phiCoeur) par seconde ; à plusieurs nutriments, dans la proportion de la composition (loi du minimum)'],
   phiCoeur: [0.6, 0.6, 'concentration', 'le cœur ne prend que le surplus au-dessus de cette concentration'],
   tresorMax: [1000, 1000, 'matière', 'plafond du trésor ; ce qui dépasse brûle (gaspillage)'],
   perte: [0, 0, '1/s', 'périssable : part du stock mobile et des réserves qui périt par seconde'],

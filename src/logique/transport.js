@@ -52,6 +52,7 @@ export function installerTransport(monde) {
   // puits du cœur, phiCoeur et dt du nutriment en cours, que lit retenir (un nombre à virgule passé en argument à une
   // fonction que l'optimiseur n'incorpore pas serait mis en boîte : une allocation par appel)
   T.bornes = new Float64Array(3);
+  T.fCoeur = new Float64Array(4);   // facteur du prélèvement du cœur de chaque nutriment (loi du minimum, au plus 4 nutriments)
   T.ea = new Int32Array(4 * N); T.eb = new Int32Array(4 * N); T.eg = new Float64Array(4 * N); T.n = 0; T.nE = 0;
   // cellules de l'organisme dans l'ordre de la maille (tri par comptage : par colonne, puis par ligne)
   T.tri = new Int32Array(N); T.triX = new Int32Array(N); T.compteX = new Int32Array(monde.L + 1); T.compteY = new Int32Array(monde.H + 1);
@@ -280,6 +281,21 @@ function transporterOrganisme(monde, org) {
   const mNeuve = P.mNeuve, absorption = P.absorption * dt;
   const hc = E.coeur, coeurVivant = hc >= 0 && proprio[hc] === id, ondeCoeur = onde(tick % per, per);
   const extrap = P.departExtrapole === 1, L = monde.L;
+  // prélèvement du cœur selon la loi du minimum : il ne prend d'un nutriment du tissu que dans la proportion de la
+  // composition, à hauteur de celui qu'il prendrait le moins (prelevement × surplus au-dessus de phiCoeur, divisé par la
+  // composition ; lu au début du tic, à la cellule du cœur) ; il ne thésaurise pas ce que le corps ne pourrait pas
+  // employer faute d'un autre nutriment. Facteur 1 à un nutriment, et pour un nutriment hors du tissu.
+  const fC = T.fCoeur, ic = coeurVivant ? hc : 0;
+  for (let k = 0; k < K; k++) {
+    const ck = P.composition[k], ek = monde.phi[k][ic] - P.phiCoeur[k], rk = ck > 0 && ek > 0 ? P.prelevement[k] * ek / ck : 0;
+    let f = 1;
+    for (let j = 0; j < K; j++) {
+      const cj = P.composition[j]; if (j === k || !(cj > 0)) continue;
+      const ej = monde.phi[j][ic] - P.phiCoeur[j], rj = ej > 0 ? P.prelevement[j] * ej / cj : 0, r = rk > 0 ? rj / rk : 1;
+      if (r < f) f = r;
+    }
+    fC[k] = f;
+  }
   const { x, x0, b, dg, S, C, iK, d0: d0t, dT: dTt, aGk: aGkt, kr: krt, psi: psit, J: Jt, qP, qR, vide } = T;
   let iterations = 0, baryP = 0, baryX = 0, baryY = 0, reduction = 0;
   for (let k = 0; k < K; k++) {
@@ -288,7 +304,7 @@ function transporterOrganisme(monde, org) {
     const sol = monde.reserve[k], richesse = monde.richesse[k];
     const cap = P.capacite[k], capV = P.capaciteVeine[k], capR = P.capaciteReserve[k], Kh = P.demiSaturation[k];
     const u0 = P.entretien[k], u1 = P.entretienVeine[k], comp = P.composition[k], pF = P.poidsFlux[k], perte = P.perte[k] * dt;
-    const entretient = u0 > 0 || u1 > 0, phiC = P.phiCoeur[k], hKb = P.prelevement[k] * (1 + P.modulationCoeur * ondeCoeur);
+    const entretient = u0 > 0 || u1 > 0, phiC = P.phiCoeur[k], hKb = P.prelevement[k] * (1 + P.modulationCoeur * ondeCoeur) * fC[k];
     let aHeart = -1;
     T.bornes[0] = hKb; T.bornes[1] = phiC; T.bornes[2] = dt;
     for (let a = 0; a < n; a++) {
