@@ -59,5 +59,6 @@ export default async (a) => {
   }
   await ev('__v2.defaut()');
   out.erreurs = await erreurs();
+  if (q.has('court')) return { info: out.info, tic: out.tic, essais: Object.fromEntries(Object.entries(out.essais).map(([k, v]) => [k, v.court])), erreurs: out.erreurs };
   return out;
 };

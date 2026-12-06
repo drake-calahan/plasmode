@@ -1,12 +1,136 @@
 {
-  "a": [
-    { "nom": "base", "r": {} },
-    { "nom": "d10", "r": { "densite": 0.1 } },
-    { "nom": "d06", "r": { "densite": 0.06 } },
-    { "nom": "t3", "r": { "densite": 0.15, "poids": { "tronc": 3 } } },
-    { "nom": "larg", "r": { "masque": { "cellule": 0.7, "lien": 0.65, "tronc": 2.2 } } },
-    { "nom": "larg-d10", "r": { "densite": 0.1, "masque": { "cellule": 0.7, "lien": 0.65, "tronc": 2.2 } } },
-    { "nom": "dif02-d10", "r": { "densite": 0.1, "diff": 0.2 } },
-    { "nom": "att0-d10", "r": { "densite": 0.1, "attrait": { "poids": 0 } } }
-  ]
+ "a": [
+  {
+   "nom": "base",
+   "r": {}
+  },
+  {
+   "nom": "d10",
+   "r": {
+    "densite": 0.1
+   }
+  },
+  {
+   "nom": "d06",
+   "r": {
+    "densite": 0.06
+   }
+  },
+  {
+   "nom": "t3",
+   "r": {
+    "densite": 0.15,
+    "poids": {
+     "tronc": 3
+    }
+   }
+  },
+  {
+   "nom": "larg",
+   "r": {
+    "masque": {
+     "cellule": 0.7,
+     "lien": 0.65,
+     "tronc": 2.2
+    }
+   }
+  },
+  {
+   "nom": "larg-d10",
+   "r": {
+    "densite": 0.1,
+    "masque": {
+     "cellule": 0.7,
+     "lien": 0.65,
+     "tronc": 2.2
+    }
+   }
+  },
+  {
+   "nom": "dif02-d10",
+   "r": {
+    "densite": 0.1,
+    "diff": 0.2
+   }
+  },
+  {
+   "nom": "att0-d10",
+   "r": {
+    "densite": 0.1,
+    "attrait": {
+     "poids": 0
+    }
+   }
+  }
+ ],
+ "b": [
+  {
+   "nom": "base",
+   "r": {}
+  },
+  {
+   "nom": "rail",
+   "r": {
+    "attrait": {
+     "plateau": -0.7
+    }
+   }
+  },
+  {
+   "nom": "rail-larg",
+   "r": {
+    "attrait": {
+     "plateau": -0.7
+    },
+    "masque": {
+     "cellule": 0.6,
+     "lien": 0.55,
+     "tronc": 2.2
+    }
+   }
+  },
+  {
+   "nom": "rail-dif02",
+   "r": {
+    "attrait": {
+     "plateau": -0.7
+    },
+    "diff": 0.2
+   }
+  },
+  {
+   "nom": "rail-d14",
+   "r": {
+    "attrait": {
+     "plateau": -0.7
+    },
+    "densite": 0.14
+   }
+  },
+  {
+   "nom": "rail-ag3",
+   "r": {
+    "attrait": {
+     "plateau": -0.7
+    },
+    "agent": {
+     "agitation": 0.3
+    }
+   }
+  },
+  {
+   "nom": "sat09",
+   "r": {
+    "agent": {
+     "saturation": 0.9
+    }
+   }
+  },
+  {
+   "nom": "dif02",
+   "r": {
+    "diff": 0.2
+   }
+  }
+ ]
 }

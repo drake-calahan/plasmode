@@ -740,8 +740,11 @@ void attire(float d, float niv){
   float hw = uAttrait.y + uMasque.z*niv, u = d/hw;
   if(u >= 1.0) return;
   // une cloche (1 − u²)², qui rassemble les agents sur l'axe ; ou une bande plate à bords raides (plateau > 0), où ils restent
-  // sans converger : la veine devient un faisceau de brins, pas un fil
-  float pr = uAttrait.w > 0.0 ? 1.0 - smoothstep(uAttrait.w, 1.0, u) : (1.0 - u*u)*(1.0 - u*u), h = uAttrait.x + (1.0 - uAttrait.x)*niv;
+  // sans converger : la veine devient un faisceau de brins, pas un fil ; ou (plateau < 0) deux rails à u = −plateau de part et
+  // d'autre de l'axe : une veine large devient une échelle (deux brins et des barreaux), une veine étroite un seul brin
+  float pr = uAttrait.w > 0.0 ? 1.0 - smoothstep(uAttrait.w, 1.0, u)
+           : uAttrait.w < 0.0 ? 1.0 - smoothstep(0.0, 0.4, abs(u + uAttrait.w)) : (1.0 - u*u)*(1.0 - u*u);
+  float h = uAttrait.x + (1.0 - uAttrait.x)*niv;
   if(pr*h > gAtt){ gAtt = pr*h; gPr = pr; gNiv = niv; }
 }
 void lien(vec2 g, vec2 a, vec2 b, float pa, float pb, float code){
