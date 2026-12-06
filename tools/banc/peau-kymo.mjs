@@ -13,7 +13,7 @@
 //   options : t (s, défaut 300), lignes (défaut 720), pas (pas de peau entre deux rangées, défaut 1), nom (défaut peau-kymo),
 //   ecart (rangées entre les deux d'une paire, défaut 3), temps (passe-haut dans le temps sur ±N rangées, défaut 0 : aucun),
 //   lisse (passe-bande le long du chemin, ±N pixels moins ±4N, au lieu du passe-haut ±12 : l'onde du pouls plutôt que la
-//   dentelle ; défaut 0), regler (réglages du pilote, clé=valeur séparées par des virgules :
+//   dentelle ; défaut 0), rang (−1, défaut : le plus long des cinq plus gros troncs ; 0 : le plus gros), regler (réglages du pilote, clé=valeur séparées par des virgules :
 //   &regler=derive=0,biaisFlux=1)
 // Captures : shots/<nom>-<profil>-<t>.jpg (kymographe, temps vers le bas ; à gauche brut, à droite ce qui bouge),
 // shots/<nom>-<profil>-<t>-tronc.jpg (le tronc cadré)
@@ -29,7 +29,8 @@ export default async (a) => {
   if (Object.keys(reg).length) await ev(`__v2.regler(${JSON.stringify(reg)})`);
   await aller(t, 4);
   const info = await ev('__v2.info()');
-  const p0 = await ev('__v2.profilTronc(-1)');
+  const rang = Number(q.get('rang') || -1);                                  // −1 : le plus long des cinq plus gros troncs ; 0 : le plus gros
+  const p0 = await ev(`__v2.profilTronc(${rang})`);
   const cel = JSON.stringify(p0.cellules);
   // le débit signé de la logique le long du chemin (de la cellule k vers la cellule k + 1)
   await ev(`(window.__debit = () => { const M = __v2.monde, W = M.W, c = ${cel}, DX = [1, 0, 1, -1], DY = [0, 1, 1, 1]; let s = 0;
@@ -44,6 +45,9 @@ export default async (a) => {
     for (let s = 0; s < pas; s++) { await ev('__v2.avancer(1 / 60)'); const tk = await ev('__v2.monde.tick'); if (tk !== tic) { flux += await ev('window.__debit()'); tic = tk; } }
   }
   const L = Math.min(...rows.map(r => r.length)), R = rows.map(r => r.slice(0, L));
+  // le pouls dans l'éclat : la luminance moyenne du chemin, rangée par rangée, lissée sur ±15 rangées (un quart de seconde)
+  const mr = R.map(r => r.reduce((u, v) => u + v, 0) / L), ml = mr.map((_, k) => { let s = 0, n = 0; for (let j = k - 15; j <= k + 15; j++) if (j >= 0 && j < mr.length) { s += mr[j]; n++; } return s / n; });
+  const eclat = { min: +Math.min(...ml).toFixed(4), max: +Math.max(...ml).toFixed(4), parSeconde: ml.filter((_, k) => k % 60 === 0).map(v => +v.toFixed(4)) };
   // ce qui bouge : chaque rangée moins la moyenne de sa colonne, sur tout l'enregistrement (défaut) ou, avec &temps=N, sur les
   // ±N rangées voisines (un passe-haut dans le temps : la dentelle, qui ne change qu'en quelques secondes, s'efface, et ce qui
   // court le long du tronc reste) ; puis un passe-haut le long du chemin (±12 pixels)
@@ -80,5 +84,5 @@ export default async (a) => {
   const accord = Math.sign(vitesse) === sf && sf !== 0 && Math.abs(vitesse) >= 2 && part >= 0.6 && rapport >= 1.3;
   return { t, profil: info.profil, agents: info.agents, D: p0.D, cellules: p0.cellules.length, pixels: L, lignes, dt: +(pas / 60).toFixed(4), duree: +(lignes * pas / 60).toFixed(1),
     debut: deb.map(v => +v.toFixed(1)), fin: fin.map(v => +v.toFixed(1)), fluxLogique: +flux.toFixed(2), signeFlux: sf,
-    ecartPaire: +(d * pas / 60).toFixed(4), temps: nT, lisse: nL, regler: reg, pente: +pente.toFixed(3), vitesse: +vitesse.toFixed(2), partDansLeSens: +part.toFixed(3), paires: bons + mauvais, rapportAvalAmont: +rapport.toFixed(2), histogramme: hist, accord, erreurs: await erreurs() };
+    ecartPaire: +(d * pas / 60).toFixed(4), temps: nT, lisse: nL, rang, eclat, regler: reg, pente: +pente.toFixed(3), vitesse: +vitesse.toFixed(2), partDansLeSens: +part.toFixed(3), paires: bons + mauvais, rapportAvalAmont: +rapport.toFixed(2), histogramme: hist, accord, erreurs: await erreurs() };
 };
