@@ -326,9 +326,10 @@ window.__v2 = {
     cpu.logique = cpu.pilote = cpu.tics = 0;
     return { msPas: +msPas.toFixed(3), msImage: +msImage.toFixed(3), msPilote: +msPilote.toFixed(3), msLogique: +msLogique.toFixed(3), tics: n2 };
   },
-  // coût de chaque passe du pas de peau (agents, dépôt, diffusion), carte graphique comprise, sur l'état présent ; lit : la passe
-  // du lit (une par tic logique, soit un pas sur six) ; parImage : ce que coûte en moyenne la peau à chaque image de jeu
-  // (un pas, un sixième de lit), à quoi s'ajoute l'image elle-même (mesurer : msImage, pyramide de la piste comprise)
+  // coût de chaque passe du pas de peau (agents, dépôt, diffusion), carte graphique comprise, sur l'état présent (la logique
+  // n'avance pas) ; lit : la passe du lit (une par tic logique, soit un pas sur six) ; parImage : ce que coûte en moyenne la peau
+  // à chaque image de jeu (un pas, un sixième de lit) ; image : une image (pyramide de la piste, composition, halo) ;
+  // peauParImage = parImage + image, ce qui se compare au pas et à l'image de la v1
   mesurerPasses(n = 120) {
     pilote = true;
     const r = {};
@@ -337,10 +338,16 @@ window.__v2 = {
       for (let i = 0; i < n; i++) { peau.pas(); sim.step(peau.P, bits); }
       finir(); r[nom] = +((performance.now() - t0) / n).toFixed(3);
     }
-    finir(); const t0 = performance.now();
+    finir(); let t0 = performance.now();
     for (let i = 0; i < n; i++) sim.faireLit(peau.P);
     finir(); r.lit = +((performance.now() - t0) / n).toFixed(3);
     r.parImage = +(r.pas + r.lit / 6).toFixed(3);
+    // l'image seule (pyramide de la piste, composition, halo), sans faire avancer la peau ni la logique
+    t0 = performance.now();
+    for (let i = 0; i < n; i++) rendre();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, u4);
+    r.image = +((performance.now() - t0) / n).toFixed(3);
+    r.peauParImage = +(r.parImage + r.image).toFixed(3);
     r.lignes = sim.lignes; r.places = sim.lignes * sim.AW; r.pleine = sim.pleine;
     return r;
   },
