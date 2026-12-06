@@ -1,7 +1,8 @@
 // PLASMODE v2 — structures du réseau : les gisements vus par la reconnaissance (les « grains » du prototype).
 // Un site est un gisement posé par poserGisement : les cellules dont monde.gisement vaut son numéro. Le site d'indice s
 // est le gisement de numéro s + 1 ; au-delà de maxGisements, un gisement est ignoré et compté. Son centre est le
-// barycentre de ses cellules, son rayon la plus grande distance d'une cellule au centre. Il est vivant tant qu'il lui
+// barycentre de ses cellules (gCentre : la cellule qui le contient, centre arrondi, celle du nœud du site), son rayon la
+// plus grande distance d'une cellule au centre. Il est vivant tant qu'il lui
 // reste de la matière (somme des réserves de ses cellules, tous nutriments) ; il est touché par un organisme si une
 // de ses cellules appartient à cet organisme.
 // L'index se déduit de monde.gisement : il est refait quand le nombre de gisements change (un gisement posé en cours de
@@ -26,7 +27,7 @@ export function majSites(monde, X) {
   const liste = monde.etat.gisements, nG = liste ? liste.length - 1 : 0;
   if (nG === X.sitesVersion) return;
   X.sitesVersion = nG;
-  const G = X.G, n = nG < G ? nG : G, gis = monde.gisement, N = X.N, L = X.L, { siteDeb, siteCells, gX, gY, gRayon, gTaille } = X;
+  const G = X.G, n = nG < G ? nG : G, gis = monde.gisement, N = X.N, L = X.L, { siteDeb, siteCells, gX, gY, gRayon, gTaille, gCentre } = X;
   X.nSites = n; X.sitesIgnores = nG - n;
   // cellules de chaque site, par numéro puis par indice (deux passages : compte, puis rangement)
   for (let s = 0; s <= n; s++) siteDeb[s] = 0;
@@ -40,7 +41,7 @@ export function majSites(monde, X) {
     for (let k = a; k < b; k++) { const c = siteCells[k]; sx += c % L; sy += (c / L) | 0; }
     const cx = b > a ? sx / (b - a) : 0, cy = b > a ? sy / (b - a) : 0; let r2 = 0;
     for (let k = a; k < b; k++) { const c = siteCells[k], dx = c % L - cx, dy = ((c / L) | 0) - cy, d = dx * dx + dy * dy; if (d > r2) r2 = d; }
-    gX[s] = cx; gY[s] = cy; gRayon[s] = Math.sqrt(r2);
+    gX[s] = cx; gY[s] = cy; gRayon[s] = Math.sqrt(r2); gCentre[s] = Math.round(cy) * L + Math.round(cx);
   }
   X.dGeo.fill(-1); X.dLibre.fill(-1);   // les distances entre gisements dépendent des sites et des murs
 }
@@ -102,8 +103,8 @@ function ligneLibre(monde, X, s, t) {
 }
 // géodésiques depuis le centre du site s : remplit la ligne de s pour tous les sites d'indice plus grand
 function geodesiques(monde, X, s) {
-  const L = X.L, G = X.G, gX = X.gX, gY = X.gY, D = X.distances, src = X.sourceGeo, dGeo = X.dGeo; src[0] = Math.round(gY[s]) * L + Math.round(gX[s]);
+  const G = X.G, D = X.distances, src = X.sourceGeo, dGeo = X.dGeo; src[0] = X.gCentre[s];
   D.calculer(monde.mur, src, 1, LOIN, monde.bruitLongueur > 0 ? monde.facteurLongueur : null);
   const dist = D.dist;
-  for (let g = s + 1; g < X.nSites; g++) { const v = dist[Math.round(gY[g]) * L + Math.round(gX[g])]; dGeo[s * G + g] = v < LOIN ? v / 5 : 1e6; }
+  for (let g = s + 1; g < X.nSites; g++) { const v = dist[X.gCentre[g]]; dGeo[s * G + g] = v < LOIN ? v / 5 : 1e6; }
 }

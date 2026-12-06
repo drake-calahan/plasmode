@@ -44,7 +44,7 @@ class Travail {
     this.segCells = I(N); this.nSegCells = 0; this.zone = U(N);
     this.coeurMasque = false; this.coeurSq = -1; this.coeurSite = -1; this.noeudCoeur = -1; this.fluxTotal = 0; this.nSitesGraphe = 0;
     // --- gisements (sites) : index déduit de monde.gisement, refait quand le nombre de gisements ou les murs changent ---
-    this.sitesVersion = -1; this.nSites = 0; this.sitesIgnores = 0; this.siteDeb = I(G + 1); this.siteCells = I(N); this.gX = F(G); this.gY = F(G); this.gRayon = F(G); this.gTaille = I(G);
+    this.sitesVersion = -1; this.nSites = 0; this.sitesIgnores = 0; this.siteDeb = I(G + 1); this.siteCells = I(N); this.gX = F(G); this.gY = F(G); this.gRayon = F(G); this.gTaille = I(G); this.gCentre = I(G);
     this.coupe = U(N); this.gVivant = U(G); this.gTouche = U(G); this.gNoeud = I(G).fill(-1); this.gMarque = I(G); this.gListe = I(G); this.gLien = I(G); this.lienDe = I(Math.max(G, CS)); this.stLien = 0;
     // distances entre gisements (arbre couvrant minimal) : −1 = pas encore calculée ; refaites avec les murs et les gisements
     this.dGeo = new Float32Array(G * G).fill(-1); this.dLibre = new Int8Array(G * G).fill(-1); this.dGeoMurs = 0; this.dGeoValide = false; this.mursEmpreinte = 0; this.distances = creerDistances(L, H); this.sourceGeo = I(1);

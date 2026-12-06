@@ -16,8 +16,12 @@
 //     après la fin) ; à part, les noms repris après la fin (la même structure revient : « retour » après « fin », nom
 //     réservé par memoireNom) et leur absence ; part des passes d'affichage où la structure n'est pas observée (en
 //     sursis) ;
-//   - contradictions affichées : une coupe (pont, charnière) et une boucle visibles qui partagent des cellules ; un tronc
-//     et une empreinte visibles qui partagent des cellules (passes × paires) ;
+//   - contradictions affichées (passes × paires) : un pont et une boucle visibles qui partagent des cellules ; une
+//     charnière et une boucle visibles dont l'une est en sursis, la boucle passant par le nœud de la charnière (une de ses
+//     cellules à au plus 2 cellules de la cellule de la charnière ou, sur un gisement, de l'une des cellules du gisement :
+//     la cellule du nœud d'un gisement est le centre du disque, les segments d'une boucle qui le traverse commencent à son
+//     bord) ; un tronc et une empreinte visibles qui partagent des cellules. Une charnière et une boucle observées toutes
+//     deux ne se contredisent pas (un nœud peut séparer des gisements et être sur un cycle) : comptées à part ;
 //   - événements par minute, par poids.
 // Les fins sont lues dans les événements (durée = dernière observation − naissance).
 
@@ -69,7 +73,15 @@ function jouer(graine) {
   const pR = persistance(monde.N, monde.L), pB = persistance(monde.N, monde.L);
   const st = TYPES.map(() => ({ annoncees: 0, fins: 0, courtes: 0, vies: 0, renaissances: 0, sorties: 0, retours: 0, absences: [], affiche: 0, sursis: 0, noms: 0, absencesNoms: [] }));
   const ev = [0, 0, 0, 0], recentes = [], dernieres = new Map(), vus = new Map(), sortie = [];
-  const marque = new Int32Array(monde.N), contra = { coupeBoucle: 0, troncEmpreinte: 0 }; let tampon = 0;
+  const marque = new Int32Array(monde.N), contra = { coupeBoucle: 0, charniereBoucle: 0, charniereBoucleObservees: 0, troncEmpreinte: 0 }; let tampon = 0;
+  // cellules du gisement d'une cellule (index refait quand le nombre de gisements change), null hors des gisements
+  const L = monde.L, H = monde.H, parGisement = new Map(); let nGis = -1;
+  const gisementDe = q => {
+    const g = monde.gisement[q]; if (!g) return null;
+    const nG = monde.etat.gisements ? monde.etat.gisements.length : 0; if (nG !== nGis) { parGisement.clear(); nGis = nG; }
+    let c = parGisement.get(g); if (!c) { c = []; for (let i = 0; i < monde.N; i++) if (monde.gisement[i] === g) c.push(i); parGisement.set(g, c); }
+    return c;
+  };
   let passes = 0, nN = 0, dN = 0, nPrec = -1, nb = 0;
   for (let t = 1; t <= o.secondes * 10; t++) {
     joueur.tic(); avancer(monde);
@@ -94,9 +106,25 @@ function jouer(graine) {
       v.dernier = passes;
     }
     for (const [id, v] of vus) if (!ici.has(id) && !v.dehors && v.dernier === passes - 1) { v.dehors = true; st[v.ty].sorties++; }
-    // contradictions affichées : coupe et boucle, tronc et empreinte, visibles ensemble sur des cellules communes
+    // contradictions affichées : pont et boucle, tronc et empreinte, visibles ensemble sur des cellules communes ; charnière
+    // et boucle, l'une en sursis, la boucle passant par le nœud de la charnière (étendu à son gisement)
     if (compter) for (let k = 0; k < n; k++) {
-      const p = sortie[k], autre = p.type === 'pont' || p.type === 'charniere' ? 'boucle' : p.type === 'tronc' ? 'empreinte' : null; if (!autre) continue;
+      const p = sortie[k];
+      if (p.type === 'charniere') {
+        tampon++; const q = p.cellules[0], ext = gisementDe(q) || [q];
+        for (const z of ext) {
+          const x = z % L, y = (z / L) | 0;
+          for (let yy = Math.max(0, y - 2); yy <= Math.min(H - 1, y + 2); yy++) for (let xx = Math.max(0, x - 2); xx <= Math.min(L - 1, x + 2); xx++) marque[yy * L + xx] = tampon;
+        }
+        for (let j = 0; j < n; j++) {
+          const b = sortie[j]; if (b.type !== 'boucle') continue;
+          let pres = false; for (const i of b.cellules) if (marque[i] === tampon) { pres = true; break; }
+          if (!pres) continue;
+          if (p.manques > 0 || b.manques > 0) { contra.coupeBoucle++; contra.charniereBoucle++; } else contra.charniereBoucleObservees++;
+        }
+        continue;
+      }
+      const autre = p.type === 'pont' ? 'boucle' : p.type === 'tronc' ? 'empreinte' : null; if (!autre) continue;
       tampon++; for (const i of p.cellules) marque[i] = tampon;
       for (let j = 0; j < n; j++) {
         const b = sortie[j]; if (b.type !== autre) continue;
@@ -132,7 +160,7 @@ function jouer(graine) {
 const pc = (a, b) => (b ? `${(100 * a / b).toFixed(1)} %` : '–').padStart(8);
 const med = a => { if (!a.length) return '–'; const s = a.slice().sort((x, y) => x - y); return s[s.length >> 1]; };
 const tot = TYPES.map(() => ({ annoncees: 0, fins: 0, courtes: 0, vies: 0, renaissances: 0, sorties: 0, retours: 0, absences: [], affiche: 0, sursis: 0, noms: 0, absencesNoms: [] }));
-const T = { ev: [0, 0, 0, 0], minutes: 0, nN: 0, dN: 0, pRav: 0, pRar: 0, pBav: 0, pBar: 0, n: 0, coupeBoucle: 0, troncEmpreinte: 0 };
+const T = { ev: [0, 0, 0, 0], minutes: 0, nN: 0, dN: 0, pRav: 0, pRar: 0, pBav: 0, pBar: 0, n: 0, coupeBoucle: 0, charniereBoucle: 0, charniereBoucleObservees: 0, troncEmpreinte: 0 };
 const params = Object.entries(o.param).map(([k, v]) => `${k}=${v}`).join(' ');
 console.log(`stabilité des structures : scène ${o.scene}, bruitLongueur ${o.bruit}, ${o.secondes} s, mesures après ${o.debut} s${params ? ', ' + params : ''}`);
 for (const g of o.graines) {
@@ -141,7 +169,7 @@ for (const g of o.graines) {
   T.pRav += r.pR.av / r.pR.n; T.pRar += r.pR.ar / r.pR.n; T.pBav += r.pB.av / r.pB.n; T.pBar += r.pB.ar / r.pB.n;
   r.ev.forEach((v, i) => { T.ev[i] += v; });
   r.st.forEach((s, i) => { const x = tot[i]; for (const k of ['annoncees', 'fins', 'courtes', 'vies', 'renaissances', 'sorties', 'retours', 'affiche', 'sursis', 'noms']) x[k] += s[k]; x.absences.push(...s.absences); x.absencesNoms.push(...s.absencesNoms); });
-  T.coupeBoucle += r.contra.coupeBoucle; T.troncEmpreinte += r.contra.troncEmpreinte;
+  T.coupeBoucle += r.contra.coupeBoucle; T.charniereBoucle += r.contra.charniereBoucle; T.charniereBoucleObservees += r.contra.charniereBoucleObservees; T.troncEmpreinte += r.contra.troncEmpreinte;
   const tr = r.st[iType('tronc')];
   console.log(`graine ${g} : ${r.cellules} cellules à la fin ; nœuds ${r.nN.toFixed(1)} (Δ ${r.dN.toFixed(2)} par passe) ; squelette persistant t→t+1 ${pc(r.pR.av, r.pR.n)}, t+1→t ${pc(r.pR.ar, r.pR.n)} (base seuil seul ${pc(r.pB.av, r.pB.n)}, ${pc(r.pB.ar, r.pB.n)}) ; troncs annoncés ${tr.annoncees}, retours ${tr.retours} ; événements/min ${((r.ev[1] + r.ev[2] + r.ev[3]) / r.minutes).toFixed(2)}`);
 }
@@ -153,5 +181,5 @@ TYPES.forEach((ty, i) => {
   const vies = x.annoncees + x.noms;
   console.log(`${ty.nom.padEnd(14)} ${String(x.annoncees).padStart(9)} ${String(x.fins).padStart(7)} ${pc(x.courtes, x.fins)} ${pc(x.renaissances, x.annoncees)} ${(x.fins ? x.vies / x.fins : 0).toFixed(0).padStart(8)} s | ${String(x.sorties).padStart(7)} ${String(x.retours).padStart(7)} ${String(med(x.absences)).padStart(12)}   ${(vies ? x.retours / vies : 0).toFixed(2).padStart(10)} | ${String(x.noms).padStart(11)} (${String(med(x.absencesNoms)).padStart(4)})       | ${pc(x.sursis, x.affiche)}`);
 });
-console.log(`contradictions affichées (passes × paires) : coupe (pont, charnière) et boucle ${T.coupeBoucle} ; tronc et empreinte ${T.troncEmpreinte}`);
+console.log(`contradictions affichées (passes × paires) : coupe (pont, charnière) et boucle ${T.coupeBoucle} (dont charnière ${T.charniereBoucle}) ; tronc et empreinte ${T.troncEmpreinte} ; pour mémoire, charnière et boucle observées toutes deux ${T.charniereBoucleObservees}`);
 console.log(`événements par minute : ${(T.ev[1] / T.minutes).toFixed(2)} majeurs (poids 1), ${(T.ev[2] / T.minutes).toFixed(2)} normaux, ${(T.ev[3] / T.minutes).toFixed(2)} détails ; ${((T.ev[1] + T.ev[2] + T.ev[3]) / T.minutes).toFixed(2)} en tout`);

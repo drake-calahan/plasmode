@@ -444,7 +444,7 @@ function fixerNoeud(X, v, g) {
   if (g >= 0) {
     nX[v] = gX[g]; nY[v] = gY[g]; X.gNoeud[g] = v; let vol = nVol[v];
     for (let k = siteDeb[g]; k < siteDeb[g + 1]; k++) vol += X5[5 * siteCells[k] + 2];
-    nVol[v] = vol; X.nCell[v] = Math.round(gY[g]) * X.L + Math.round(gX[g]);
+    nVol[v] = vol; X.nCell[v] = X.gCentre[g];
   } else { nX[v] /= X.nNb[v]; nY[v] /= X.nNb[v]; }
 }
 // Matière des cellules d0..d1 d'un segment retiré, versée au nœud a.

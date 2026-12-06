@@ -42,7 +42,7 @@ export function suivre(monde, X, org) {
     ouvrir(X, org, ty);
     bilan(monde, X, org, ty);
   }
-  if (X.P.dementis) dementir(X, org);
+  if (X.P.dementis) dementir(monde, X, org);
   compacter(X, org);
 }
 
@@ -273,16 +273,22 @@ function bilan(monde, X, org, ty) {
 // sursis, est sur ses cellules, celle en sursis quitte la liste aussitôt (latente, comme au bout du sursis ; elle garde son
 // identité, sans événement). « Sur ses cellules » : une cellule commune, ou bien l'empreinte rangée, dilatée comme pour
 // l'appariement, couvre au moins `recouvrement` de la plus petite des deux empreintes (squelette décalé d'une cellule ;
-// une charnière n'a qu'une cellule, celle de son nœud, qui n'est la cellule d'aucun segment). Une structure observée mais
-// pas encore annoncée ne dément rien : invisible, elle ne contredit pas l'affichage, et une boucle qui ne fait que
-// clignoter ne cache pas les ponts qu'elle double.
+// une charnière n'a qu'une cellule, celle de son nœud, qui n'est la cellule d'aucun segment). La cellule du nœud d'un
+// gisement (son centre arrondi) tient lieu du nœud, c'est-à-dire du disque entier : c'est lui que traverse une boucle,
+// dont les segments commencent au bord du disque, à plus de deux cellules du centre dès le rayon 2 ; elle est couverte
+// (ou commune) dès qu'une cellule du disque l'est. Une charnière et une boucle observées toutes deux restent affichées
+// toutes deux (un nœud peut séparer des gisements et être sur un cycle) : seule celle qui est en sursis est démentie.
+// Une structure observée mais pas encore annoncée ne dément rien : invisible, elle ne contredit pas l'affichage, et une
+// boucle qui ne fait que clignoter ne cache pas les ponts qu'elle double.
 const visible = (Pi, b) => Pi[b + P_CONFIRME] !== 0 && Pi[b + P_LATENT] === 0 && Pi[b + P_FINI] === 0 && Pi[b + P_ABSORBE] === 0 && Pi[b + P_ETEINTE] === 0;
 const contraire = (ta, tb) => (ta === T_BOUCLE && TYPES[tb].coupe === true) || (tb === T_BOUCLE && TYPES[ta].coupe === true)
   || (ta === T_TRONC && tb === T_EMPREINTE) || (ta === T_EMPREINTE && tb === T_TRONC);
 const dementissable = ty => ty === T_BOUCLE || ty === T_TRONC || ty === T_EMPREINTE || TYPES[ty].coupe === true;
-function dementir(X, org) {
+// Site dont la cellule z est la cellule du nœud (son centre arrondi), ou −1.
+function siteDuNoeud(X, gis, z) { const g = gis[z] - 1; return g >= 0 && g < X.nSites && X.gCentre[g] === z ? g : -1; }
+function dementir(monde, X, org) {
   const S = org.structEtat, Pi = org.structPistes, Ce = org.structCellules, np = S[E_NPISTES], rec = X.P.recouvrement;
-  const carteSt = X.carteSt, carteVal = X.carteVal, { cDeb, cN, cPool } = X;
+  const carteSt = X.carteSt, carteVal = X.carteVal, { cDeb, cN, cPool, siteDeb, siteCells } = X, gis = monde.gisement;
   for (let k = 0; k < np; k++) {
     const b = k * NF, ty = Pi[b + P_TYPE];
     if (!dementissable(ty) || Pi[b + P_VU] || !visible(Pi, b)) continue;
@@ -291,13 +297,26 @@ function dementir(X, org) {
     if (q === np) continue;
     const d0 = Pi[b + P_DEB], n = Pi[b + P_N]; if (n === 0) continue;
     const st = tamponCarte(X), r = TYPES[ty].dilate;
-    for (let a = 0; a < n; a++) peindre(X, Ce[d0 + a], r, st, 1);
-    for (let a = 0; a < n; a++) { const z = Ce[d0 + a]; carteSt[z] = st; carteVal[z] = 2; }
+    // l'empreinte en sursis, dilatée (1), puis elle-même (2) ; la cellule du nœud d'un gisement vaut tout le disque
+    for (let a = 0; a < n; a++) {
+      const z = Ce[d0 + a], g = siteDuNoeud(X, gis, z);
+      if (g < 0) peindre(X, z, r, st, 1); else for (let j = siteDeb[g]; j < siteDeb[g + 1]; j++) peindre(X, siteCells[j], r, st, 1);
+    }
+    for (let a = 0; a < n; a++) {
+      const z = Ce[d0 + a], g = siteDuNoeud(X, gis, z);
+      if (g < 0) { carteSt[z] = st; carteVal[z] = 2; } else for (let j = siteDeb[g]; j < siteDeb[g + 1]; j++) { const y = siteCells[j]; carteSt[y] = st; carteVal[y] = 2; }
+    }
     let dementie = false;
     for (; q < np && !dementie; q++) {
       const bq = q * NF; if (!Pi[bq + P_VU] || Pi[bq + P_CAND] < 0 || !visible(Pi, bq) || !contraire(ty, Pi[bq + P_TYPE])) continue;
       const c = Pi[bq + P_CAND], e = cDeb[c], m = cN[c]; let v = 0;
-      for (let a = 0; a < m; a++) { const z = cPool[e + a]; if (carteSt[z] === st) { if (carteVal[z] === 2) { dementie = true; break; } v++; } }
+      for (let a = 0; a < m; a++) {
+        const z = cPool[e + a], g = siteDuNoeud(X, gis, z); let t = 0;      // 0 libre, 1 couverte, 2 commune
+        if (g < 0) { if (carteSt[z] === st) t = carteVal[z]; }
+        else for (let j = siteDeb[g]; j < siteDeb[g + 1] && t < 2; j++) { const y = siteCells[j]; if (carteSt[y] === st && carteVal[y] > t) t = carteVal[y]; }
+        if (t === 2) { dementie = true; break; }
+        if (t === 1) v++;
+      }
       if (v > 0 && v >= rec * (n < m ? n : m)) dementie = true;
     }
     if (dementie) { Pi[b + P_LATENT] = 1; Pi[b + P_TABSENT] = Pi[b + P_TVU]; }

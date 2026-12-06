@@ -334,6 +334,40 @@ test('structures : une charnière en sursis n\'est pas affichée sur les boucles
   }
   assert.equal(boucles, 2, 'deux boucles annoncées'); assert.equal(duo, 0, 'jamais affichées ensemble');
 });
+// une charnière posée sur un gisement n'a qu'une cellule, le centre du disque : à plus de deux cellules des boucles qui
+// passent par le gisement dès le rayon 2 ; c'est le nœud (le disque entier) que la boucle traverse
+test('structures : une charnière sur un gisement (rayon 0 à 3) et une boucle par ce gisement : celle qui est en sursis quitte la liste quand l\'autre est observée, dans les deux sens', () => {
+  // sens 1 : J relie trois gisements (charnière) ; deux veines G1 – G2 et G2 – G3 ferment deux boucles par J
+  for (const rj of [0, 1, 2, 3]) {
+    const d = mondeDessin(); const G = [[15, 30], [40, 8], [65, 30]], J = [40, 38];
+    if (rj) grain(d, ...J, rj);
+    for (const g of G) { grain(d, ...g); veine(d, [J, g], 40, 1); } coeur(d, ...G[0]);
+    let r = passer(d, 15); assert.equal(parType(r, 'charniere').length, 1, `rayon ${rj} : une charnière`);
+    veine(d, [G[0], G[1]], 40, 1); veine(d, [G[1], G[2]], 40, 1);
+    let duo = 0, boucles = 0;
+    for (let k = 0; k < 20; k++) {
+      r = passer(d, 1); const B = parType(r, 'boucle'); boucles = Math.max(boucles, B.length);
+      if (B.length && parType(r, 'charniere').length) duo++;
+    }
+    assert.equal(boucles, 2, `rayon ${rj} : deux boucles annoncées`);
+    assert.equal(duo, 0, `rayon ${rj} : la charnière en sursis n'est jamais affichée avec les boucles observées`);
+  }
+  // sens 2 : J relie G1 et G4 (charnière) et une veine part de J pour y revenir (une boucle par J). Observées toutes deux,
+  // elles sont affichées toutes deux (un nœud peut séparer des gisements et être sur un cycle) ; la veine est coupée : la
+  // boucle en sursis quitte la liste dès la passe suivante, la charnière est observée
+  for (const rj of [1, 2, 3]) {
+    const d = mondeDessin(); const J = [40, 34], G1 = [12, 34], G4 = [68, 34];
+    grain(d, ...J, rj); grain(d, ...G1); grain(d, ...G4); veine(d, [G1, J], 40, 1); veine(d, [J, G4], 40, 1); coeur(d, ...G1);
+    const lasso = veine(d, [J, [30, 20], [30, 8], [50, 8], [50, 20], J], 40, 1);
+    let r = passer(d, 15);
+    assert.equal(parType(r, 'charniere').length, 1, `rayon ${rj} : une charnière`); assert.equal(parType(r, 'boucle').length, 1, `rayon ${rj} : une boucle, affichée avec la charnière`);
+    regler(d, lasso.slice(8, 12), 0, 0);
+    for (let k = 1; k <= 6; k++) {
+      r = passer(d, 1); assert.equal(parType(r, 'charniere').length, 1, `rayon ${rj} : charnière observée (passe ${k})`);
+      assert.equal(parType(r, 'boucle').length, 0, `rayon ${rj} : boucle en sursis affichée sur la charnière observée (passe ${k})`);
+    }
+  }
+});
 
 test('structures : une empreinte n\'est jamais sur une veine encore dans le masque, ni affichée avec le tronc de la même veine', () => {
   // un tronc dont la conductance retombe dans la bande d'hystérésis (entre les seuils de sortie et d'entrée) en gardant

@@ -169,12 +169,20 @@ Une piste est une structure suivie d'une passe à l'autre. Pour chaque type, dan
    précédente). Avec les vivantes, les éteintes n'occupent jamais plus de la moitié de la table des pistes ni de la
    réserve des empreintes : au-delà, la plus longtemps absente est oubliée d'abord (sans débordement compté). Au plus 95
    éteintes vues (scène de croissance, 1 456 cellules ; `node tools/plafonds-structures.mjs`).
-4. **Démentis**, après le bilan de tous les types : deux structures contraires visibles ne sont jamais affichées l'une
-   sur l'autre — une coupe (pont, charnière) et une boucle (une cellule de segment est sur un cycle ou sur un pont,
-   jamais les deux), un tronc et une empreinte (une veine porte, ou ne porte plus). Quand l'une est observée à la passe et
-   que l'autre, en sursis, est sur ses cellules (une cellule commune, ou l'empreinte en sursis, dilatée comme pour
-   l'appariement, couvre la moitié de la plus petite des deux : squelette décalé d'une cellule, ou charnière, dont
-   l'unique cellule est celle de son nœud), celle en sursis devient latente aussitôt. Une structure
+4. **Démentis**, après le bilan de tous les types : une structure en sursis n'est jamais affichée sur une structure
+   contraire observée — une coupe (pont, charnière) et une boucle (une cellule de segment est sur un cycle ou sur un
+   pont, jamais les deux ; un nœud que traverse une boucle peut ne plus rien séparer), un tronc et une empreinte (une
+   veine porte, ou ne porte plus). Quand l'une est observée à la passe et que l'autre, en sursis, est sur ses cellules
+   (une cellule commune, ou l'empreinte en sursis, dilatée comme pour l'appariement, couvre la moitié de la plus petite
+   des deux : squelette décalé d'une cellule, ou charnière, dont l'unique cellule est celle de son nœud), celle en sursis
+   devient latente aussitôt. La cellule du nœud d'un gisement (son centre arrondi : l'unique cellule d'une charnière
+   posée sur lui) tient lieu du disque entier, des deux côtés : c'est le disque qu'une boucle traverse, et ses segments
+   commencent à son bord, à plus de deux cellules du centre dès le rayon 2 ; cette cellule est couverte (ou commune) dès
+   qu'une cellule du disque l'est (défaut 11 : sans cela, des charnières en sursis restaient affichées sur la boucle
+   observée qui passait par leur gisement, et une boucle en sursis sur la charnière observée de son gisement). Un pont et
+   une boucle ne sont jamais observés sur les mêmes cellules ; une charnière et une boucle observées toutes deux restent
+   affichées toutes deux (un nœud peut séparer des gisements et être sur un cycle : boucle qui revient sur la charnière,
+   figure en huit) : seule une structure en sursis est démentie. Une structure
    observée mais pas encore annoncée ne dément rien : invisible, elle ne contredit pas l'affichage (une boucle qui ne
    fait que clignoter ne cache pas les ponts qu'elle double). Une structure cachée par un démenti qui revient avant la
    fin de son sursis revient sans événement, comme si elle était restée en sursis. Réglage `dementis` (1 ; 0 : pas de
@@ -454,8 +462,11 @@ Définitions de l'outil : une **renaissance** est l'annonce, sous un nom neuf, d
 à 30 % (à une cellule près) la dernière empreinte d'une structure finie au plus 20 s plus tôt ; un **retour** est la
 réapparition d'une identité dans la liste visible avant sa fin (le clignotement de la consigne 5 f), compté par vie
 (une vie : une annonce, ou un nom repris) ; un **nom repris** est un retour après la fin (nom réservé, § 5) ; une
-**contradiction affichée** est une paire coupe et boucle, ou tronc et empreinte, visibles ensemble sur une cellule
-commune (passes × paires).
+**contradiction affichée** est une paire pont et boucle, ou tronc et empreinte, visibles ensemble sur une cellule
+commune, ou une paire charnière et boucle visibles dont l'une est en sursis, la boucle passant par le nœud de la
+charnière (une cellule de la boucle à au plus 2 cellules de celle de la charnière ou, sur un gisement, d'une cellule du
+gisement) (passes × paires ; une charnière et une boucle observées toutes deux sont comptées à part, elles ne se
+contredisent pas).
 
 | scène | nœuds par passe (variation) | persistance t→t+1 / t+1→t | base seuil seul | troncs < 15 s | renaissances troncs / ponts / charnières | noms repris troncs / ponts / charnières | retours par vie de tronc | contradictions affichées | événements / min |
 |---|---|---|---|---|---|---|---|---|---|
