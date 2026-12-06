@@ -9,7 +9,7 @@
 //           &touch | &profil=1|2  profil téléphone (Fluide) ou ordinateur (Éblouissant) ; par défaut selon l'appareil
 //           &aw=512&ah=512     nombre d'agents (largeur × hauteur de leur texture) ; &fin=0.94 texels de piste par unité
 //           &f=0|1|2              cran de finesse du profil (défaut 1)
-//           &dpr=1.5              densité d'écran à simuler ; &t=300 : partir de la 300e seconde ; &pause
+//           &dpr=1.5              densité d'écran à simuler ; &t=300 : partir de la 300e seconde ; &pause ; &tirage=1 : autre hasard des agents
 //           &toile=823x707        impose la définition de la toile (pour comparer un coût à la v1 à définition égale)
 import { createGL } from '../gl.js';
 import { SimPeau, setWorldSize } from '../sim.js';
@@ -40,6 +40,7 @@ sc.scripte = q.has('auto');
 setWorldSize(M.W * CELL, M.H * CELL);
 const sim = new SimPeau(gl, num('aw', AG[0]), num('ah', AG[1]), num('r', 1.5), { W: M.W, H: M.H, cell: CELL, finesse: q.has('r') ? 0 : num('fin', AG[2] / ECH) });
 const peau = new Peau({ W: M.W, H: M.H, cell: CELL, agents: sim.N, finesse: sim.finesse, ech: ECH });
+sim.frame = 4099 * Math.max(0, Math.floor(num('tirage', 0)));   // &tirage=n : une autre suite de hasard des agents (même corps, même affichage)
 const ren = new Renderer(gl, canvas, { peau: true });
 ren.setLite(PROF.lite); ren.bloomMips = PROF.bloomMips;
 function palette() {
@@ -574,23 +575,62 @@ window.__v2 = {
   // C3 et C4 : pour chaque cellule vivante, les pixels qui la montrent (versLogique du pixel tombe dans la cellule) ; vide : aucun
   // pixel doré (R − B > 0,10 et R > 0,12). hors : pixels de matière visible (luminance > 0,06 sur fond noir) à plus de 1,5 cellule
   // du carré de toute cellule vivante. verre : pixels dorés sur le verre de la boîte, image complète (halo compris)
+  // C3 (redéfini le 6 décembre, 23 h) et C4. Une cellule vivante porte de la matière si un pixel doré la montre, ou si elle est dans
+  // un trou de la dentelle : tous ses pixels non dorés appartiennent à des trous (composantes 4-connexes de pixels non dorés qui ne
+  // touchent pas le bord de l'image) d'au plus 6 cellules d'aire. Tissu (aucune veine montrée ne touche la cellule) et veines comptés
+  // à part ; et la distance de chaque cellule vivante au pixel doré le plus proche (transformée de distance exacte, en cellules).
+  // C4 : matière (luminance > 0,06, matière seule) à plus de 1,5 cellule du carré de toute cellule vivante ; pixels dorés sur le verre.
   couverture(seule = true) {
-    const I = lireImage(seule), { px, w, h } = I, W = M.W, vus = new Uint8Array(M.W * M.H), dores = new Uint16Array(M.W * M.H);
+    const I = lireImage(seule), { px, w, h } = I, W = M.W, N = w * h, cel = CELL * I.z, aireMax = 6 * cel * cel, INF = 1e20;
+    const G = new Uint8Array(N);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (dore(px, I.at(x, y))) G[y * w + x] = 1;
+    // les trous : composantes de pixels non dorés ; celles qui touchent le bord sont le fond (aire infinie)
+    const lab = new Int32Array(N).fill(-1), pile = new Int32Array(N), aires = [];
+    for (let i0 = 0; i0 < N; i0++) {
+      if (G[i0] || lab[i0] >= 0) continue;
+      const k = aires.length; let sp = 0, aire = 0, bord = false; lab[i0] = k; pile[sp++] = i0;
+      while (sp > 0) { const i = pile[--sp], x = i % w, y = (i - x) / w; aire++; if (x === 0 || y === 0 || x === w - 1 || y === h - 1) bord = true;
+        if (x > 0 && !G[i - 1] && lab[i - 1] < 0) { lab[i - 1] = k; pile[sp++] = i - 1; }
+        if (x < w - 1 && !G[i + 1] && lab[i + 1] < 0) { lab[i + 1] = k; pile[sp++] = i + 1; }
+        if (y > 0 && !G[i - w] && lab[i - w] < 0) { lab[i - w] = k; pile[sp++] = i - w; }
+        if (y < h - 1 && !G[i + w] && lab[i + w] < 0) { lab[i + w] = k; pile[sp++] = i + w; } }
+      aires.push(bord ? Infinity : aire);
+    }
+    // distance (pixels) au pixel doré le plus proche : Felzenszwalb et Huttenlocher, colonnes puis lignes
+    const D = new Float64Array(N); for (let i = 0; i < N; i++) D[i] = G[i] ? 0 : INF;
+    const n0 = Math.max(w, h), f = new Float64Array(n0), d = new Float64Array(n0), v = new Int32Array(n0), zz = new Float64Array(n0 + 1);
+    const ligne = n => { let k = 0; v[0] = 0; zz[0] = -INF; zz[1] = INF;
+      for (let q = 1; q < n; q++) { let s2; for (;;) { const p = v[k]; s2 = ((f[q] + q * q) - (f[p] + p * p)) / (2 * q - 2 * p); if (s2 <= zz[k] && k > 0) k--; else break; }
+        if (s2 <= zz[k]) { v[0] = q; zz[0] = -INF; zz[1] = INF; k = 0; continue; } k++; v[k] = q; zz[k] = s2; zz[k + 1] = INF; }
+      k = 0; for (let q = 0; q < n; q++) { while (zz[k + 1] < q) k++; const p = v[k]; d[q] = (q - p) * (q - p) + f[p]; } };
+    for (let x = 0; x < w; x++) { for (let y = 0; y < h; y++) f[y] = D[y * w + x]; ligne(h); for (let y = 0; y < h; y++) D[y * w + x] = d[y]; }
+    for (let y = 0; y < h; y++) { for (let x = 0; x < w; x++) f[x] = D[y * w + x]; ligne(w); for (let x = 0; x < w; x++) D[y * w + x] = d[x]; }
+    const dores = new Uint16Array(M.W * M.H), horsTrou = new Uint8Array(M.W * M.H), dmin = new Float64Array(M.W * M.H).fill(INF);
     const [x0, y0] = I.ecran(peau.P.boite[0] - 5 * CELL, peau.P.boite[1] - 5 * CELL), [x1, y1] = I.ecran(peau.P.boite[0] + peau.P.boite[2] + 5 * CELL, peau.P.boite[1] + peau.P.boite[3] + 5 * CELL);
     let mat = 0, hors = 0, horsMax = 0;
     for (let y = Math.max(0, Math.floor(y0)); y < Math.min(h, Math.ceil(y1)); y++) for (let x = Math.max(0, Math.floor(x0)); x < Math.min(w, Math.ceil(x1)); x++) {
-      const [X, Y] = I.monde(x, y), [lx, ly] = peau.versLogique(X, Y), cx = Math.floor(lx / CELL), cy = Math.floor(ly / CELL), o = I.at(x, y);
-      if (cx >= 0 && cy >= 0 && cx < W && cy < M.H) { const c = cy * W + cx; vus[c] = 1; if (dore(px, o)) dores[c]++; }
-      if (seule && lumPx(px, o) > 0.06) { mat++; const d = distCorps(lx, ly); if (d > 1.5) { hors++; horsMax = Math.max(horsMax, d); } }
+      const [X, Y] = I.monde(x, y), [lx, ly] = peau.versLogique(X, Y), cx = Math.floor(lx / CELL), cy = Math.floor(ly / CELL), o = I.at(x, y), i = y * w + x;
+      if (cx >= 0 && cy >= 0 && cx < W && cy < M.H) { const c = cy * W + cx; if (G[i]) dores[c]++; else if (!(aires[lab[i]] <= aireMax)) horsTrou[c] = 1; if (D[i] < dmin[c]) dmin[c] = D[i]; }
+      if (seule && lumPx(px, o) > 0.06) { mat++; const dc = distCorps(lx, ly); if (dc > 1.5) { hors++; horsMax = Math.max(horsMax, dc); } }
     }
-    let vivantes = 0, vides = 0; const listeVides = [];
-    for (let a = 0; a < M.n; a++) { const i = M.list[a]; vivantes++; if (!dores[i]) { vides++; if (listeVides.length < 60) listeVides.push([i % W, Math.floor(i / W), +peau.mAff[i].toFixed(2), peau.corps[4 * i + 1]]); } }
+    let vivantes = 0, tissu = 0, vides = 0, videsTissu = 0, nonPortees = 0, nonPorteesTissu = 0, loin = 0, loinTissu = 0, distMax = 0; const listeVides = [], listeLoin = [];
+    for (let a = 0; a < M.n; a++) {
+      const i = M.list[a], t = peau.corps[4 * i + 1] === 0, dc = Math.sqrt(dmin[i]) / cel; vivantes++; if (t) tissu++;
+      if (dmin[i] < INF) { if (dc > distMax) distMax = dc; if (dc > 1.5) { loin++; if (t) loinTissu++; if (listeLoin.length < 30) listeLoin.push([i % W, Math.floor(i / W), +dc.toFixed(2), peau.corps[4 * i + 1]]); } }
+      if (dores[i]) continue;
+      vides++; if (t) videsTissu++;
+      if (horsTrou[i] || dmin[i] >= INF) { nonPortees++; if (t) nonPorteesTissu++; if (listeVides.length < 60) listeVides.push([i % W, Math.floor(i / W), +peau.mAff[i].toFixed(2), peau.corps[4 * i + 1]]); }
+    }
+    const veines = vivantes - tissu;
     let verre = 0;
     if (!seule) {
       const [cx, cy] = I.ecran(DISQUE[0], DISQUE[1]), R = DISQUE[2] * I.z;
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const r = Math.hypot(x - cx, y - cy); if (r > R + 1.5 && r < R + 40 && dore(px, I.at(x, y))) verre++; }
     }
-    return { seule, phase: +peau.phase.toFixed(3), vivantes, vides, partVides: +(vides / Math.max(1, vivantes)).toFixed(4), listeVides, matiere: mat, hors, partHors: +(hors / Math.max(1, mat)).toFixed(5), horsMax: +horsMax.toFixed(2), verre };
+    return { seule, phase: +peau.phase.toFixed(3), vivantes, tissu, veines, vides, partVides: +(vides / Math.max(1, vivantes)).toFixed(4),
+      videsTissu, videsVeines: vides - videsTissu, nonPortees, nonPorteesTissu, nonPorteesVeines: nonPortees - nonPorteesTissu,
+      partTissu: +(1 - nonPorteesTissu / Math.max(1, tissu)).toFixed(4), partVeines: +(1 - (nonPortees - nonPorteesTissu) / Math.max(1, veines)).toFixed(4),
+      distMax: +distMax.toFixed(2), loin, loinTissu, listeLoin, listeVides, matiere: mat, hors, partHors: +(hors / Math.max(1, mat)).toFixed(5), horsMax: +horsMax.toFixed(2), verre };
   },
   // C7 : luminance moyenne (0..1) de tous les pixels qui montrent ces cellules (versLogique du pixel tombe dans la cellule) ;
   // seule : la matière seule sur fond noir (sans gélose, halo ni grains)
@@ -607,11 +647,15 @@ window.__v2 = {
     }
     return +(l / Math.max(1, n)).toFixed(4);
   },
-  // C6 (« la luminance lissée sur une cellule varie au plus de 1 à 1,6 hors carrefours ») : le long des 5 plus gros troncs (chemins
-  // de cellules), luminance de la matière seule moyennée en travers sur ±0,6 cellule, lissée le long sur une cellule (±0,5) ;
-  // carrefours exclus : à moins d'une cellule d'une cellule du chemin où se croisent au moins trois veines montrées (D ≥ Dvis), et
-  // loin des grains (> 2 cellules de leur bord). rapport : max/min de la luminance lissée ; rapport95 : 95e sur 5e centile
-  chapelet(n = 5, detail = false) {
+  // C6 (redéfini le 6 décembre, 23 h : « la luminance lissée sur une fenêtre égale à la largeur affichée du tronc, au moins 2 cellules,
+  // varie au plus de 1 à 1,6 hors carrefours ») : le long des 5 plus gros troncs (chemins de cellules), luminance de la matière seule
+  // moyennée en travers sur ±0,6 cellule ; la largeur affichée du tronc est la médiane, le long du chemin, de la largeur de matière
+  // (luminance > 0,06) en travers ; la luminance est lissée le long sur cette largeur (au moins 2 cellules). Carrefours exclus : un
+  // point dont la fenêtre touche une cellule du chemin où se croisent au moins trois veines montrées (D ≥ Dvis) ; et loin des grains
+  // (> 2 cellules de leur bord). rapport : max/min de la luminance lissée ; rapport95 : 95e sur 5e centile. periodique : le plus fort
+  // coefficient d'autocorrélation du profil brut (hors carrefours, moyenne ôtée) pour un décalage de 0,75 à 4 cellules (des grains
+  // régulièrement espacés le font monter vers 1 ; une matière sans motif le laisse près de 0)
+  chapelet(n = 5, detail = false, fenetreMin = 2) {
     const I = lireImage(true), { px, w, h } = I, liste = troncs(n), out = [], W = M.W;
     const DX = [1, 0, 1, -1, -1, 0, -1, 1], DY = [0, 1, 1, 1, 0, -1, -1, -1];
     const montree = (i, d) => { if (d < 4) return M.D[4 * i + d] >= peau.R.Dvis && Math.floor(peau.aretes[4 * i + d]) > 0;
@@ -620,7 +664,7 @@ window.__v2 = {
     const lumAt = (X, Y) => { const [sx, sy] = I.ecran(X, Y), x = Math.round(sx), y = Math.round(sy); if (x < 0 || y < 0 || x >= w || y >= h) return 0; return lumPx(px, I.at(x, y)); };
     const loinGrains = (X, Y) => sc.grains.every(([gx, gy, gr]) => Math.hypot(X / CELL - gx - 0.5, Y / CELL - gy - 0.5) > gr + 2);
     for (const t of liste) {
-      const prof = [], pos = [], cf = [];
+      const prof = [], pos = [], cf = [], larg = [];
       t.pts.forEach(([, , c], s) => { if (carrefour(c)) cf.push(s); });
       for (let s = 0; s + 1 < t.pts.length; s++) {
         const [ax, ay] = t.pts[s], [bx, by] = t.pts[s + 1];
@@ -632,24 +676,41 @@ window.__v2 = {
           const [X, Y] = peau.versEcran(lx, ly), nx = -(B[1] - A[1]) / L, ny = (B[0] - A[0]) / L;
           let v = 0, m = 0; for (let k = -6; k <= 6; k++) { v += lumAt(X + nx * k * 0.1 * CELL, Y + ny * k * 0.1 * CELL); m++; }
           prof.push(v / m);
+          // largeur de matière en travers : de part et d'autre de l'axe, jusqu'au premier pas sans matière (2,5 cellules au plus)
+          let g = 0, dd = 0; for (let k = 0; k <= 25; k++) { if (lumAt(X + nx * k * 0.1 * CELL, Y + ny * k * 0.1 * CELL) > 0.06) g = k; else if (k > g + 2) break; }
+          for (let k = 0; k <= 25; k++) { if (lumAt(X - nx * k * 0.1 * CELL, Y - ny * k * 0.1 * CELL) > 0.06) dd = k; else if (k > dd + 2) break; }
+          larg.push((g + dd + 1) * 0.1);
         }
       }
-      const lisse = [];
+      const lt = [...larg].sort((u, v) => u - v), largeur = lt.length ? lt[lt.length >> 1] : 0, demi = Math.max(fenetreMin, largeur) / 2;
+      const lisse = [], brut = [];
       for (let q = 0; q < prof.length; q++) {
-        if (cf.some(j => Math.abs(pos[q] - j) < 1)) continue;
+        if (cf.some(j => Math.abs(pos[q] - j) < demi + 0.5)) continue;
+        if (prof[q] !== null) brut.push([pos[q], prof[q]]);
         let v = 0, m = 0, ok = true;
-        for (let r = q; r >= 0 && pos[q] - pos[r] <= 0.5; r--) { if (prof[r] === null) { ok = false; break; } v += prof[r]; m++; }
-        for (let r = q + 1; ok && r < prof.length && pos[r] - pos[q] <= 0.5; r++) { if (prof[r] === null) { ok = false; break; } v += prof[r]; m++; }
-        if (ok && pos[q] >= 0.5 && pos[q] <= t.pts.length - 1.5) lisse.push(v / m);
+        for (let r = q; r >= 0 && pos[q] - pos[r] <= demi; r--) { if (prof[r] === null) { ok = false; break; } v += prof[r]; m++; }
+        for (let r = q + 1; ok && r < prof.length && pos[r] - pos[q] <= demi; r++) { if (prof[r] === null) { ok = false; break; } v += prof[r]; m++; }
+        if (ok && pos[q] >= demi && pos[q] <= t.pts.length - 1 - demi) lisse.push(v / m);
       }
-      if (lisse.length < 12) { out.push({ D: t.D, cellules: t.pts.length, carrefours: cf.length, px: lisse.length, rapport: null }); continue; }
+      // autocorrélation du profil brut, par tronçons continus (pas d'un pixel), moyenne ôtée
+      let periodique = null;
+      if (brut.length > 40) {
+        const moy = brut.reduce((u, e) => u + e[1], 0) / brut.length, z = I.z * CELL; let best = 0;
+        const var0 = brut.reduce((u, e) => u + (e[1] - moy) ** 2, 0) / brut.length;
+        for (let lag = Math.round(0.75 * z); lag <= Math.round(4 * z); lag++) {
+          let sxy = 0, k = 0; for (let q = 0; q + lag < brut.length; q++) { if (Math.abs(brut[q + lag][0] - brut[q][0] - lag / z) > 0.5) continue; sxy += (brut[q][1] - moy) * (brut[q + lag][1] - moy); k++; }
+          if (k > 20 && var0 > 0) best = Math.max(best, sxy / k / var0);
+        }
+        periodique = +best.toFixed(3);
+      }
+      if (lisse.length < 12) { out.push({ D: t.D, cellules: t.pts.length, carrefours: cf.length, largeur: +largeur.toFixed(2), px: lisse.length, rapport: null, periodique }); continue; }
       const tri = [...lisse].sort((u, v) => u - v), pc = f => tri[Math.min(tri.length - 1, Math.floor(f * tri.length))];
       const det = detail ? { lisse: lisse.map(v => +v.toFixed(3)), debut: peau.versEcran(t.pts[0][0], t.pts[0][1]), fin: peau.versEcran(t.pts[t.pts.length - 1][0], t.pts[t.pts.length - 1][1]), milieu: peau.versEcran(...t.pts[t.pts.length >> 1].slice(0, 2)) } : {};
-      out.push({ ...det, D: t.D, cellules: t.pts.length, carrefours: cf.length, px: lisse.length, part: +(lisse.length / prof.length).toFixed(2),
-        rapport: +(tri[tri.length - 1] / Math.max(1e-3, tri[0])).toFixed(3), rapport95: +(pc(0.95) / Math.max(1e-3, pc(0.05))).toFixed(3), moyenne: +(lisse.reduce((u, v) => u + v, 0) / lisse.length).toFixed(3) });
+      out.push({ ...det, D: t.D, cellules: t.pts.length, carrefours: cf.length, largeur: +largeur.toFixed(2), px: lisse.length, part: +(lisse.length / prof.length).toFixed(2),
+        rapport: +(tri[tri.length - 1] / Math.max(1e-3, tri[0])).toFixed(3), rapport95: +(pc(0.95) / Math.max(1e-3, pc(0.05))).toFixed(3), moyenne: +(lisse.reduce((u, v) => u + v, 0) / lisse.length).toFixed(3), periodique });
     }
-    const vus = out.filter(e => e.rapport !== null);
-    return { phase: +peau.phase.toFixed(3), troncs: out, pire: vus.length ? Math.max(...vus.map(e => e.rapport)) : null };
+    const vus = out.filter(e => e.rapport !== null), per = out.filter(e => e.periodique !== null);
+    return { phase: +peau.phase.toFixed(3), troncs: out, pire: vus.length ? Math.max(...vus.map(e => e.rapport)) : null, periodiqueMax: per.length ? Math.max(...per.map(e => e.periodique)) : null };
   },
   // C8 : profil de luminance (matière seule) le long du plus gros tronc, et sens du flux net sur ce chemin (+1 : du début vers la fin)
   profilTronc(rang = 0, cellules = null) {

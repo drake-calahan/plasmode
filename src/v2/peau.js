@@ -97,15 +97,18 @@ export const REGLAGES_PEAU = {
                       // plateau : part de la demi-largeur où le profil est plat (0 : une cloche (1 − u²)², qui rassemble les agents sur
                       // l'axe ; au-dessus, une bande à bords raides : les agents y restent sans converger, la dentelle s'y forme)
   // ---- les naissances : la densité d'agents voulue ----
-  densite: 0.2,       // agents par texel de piste là où le poids de naissance vaut 1 (la piste a le texel de la v1 à l'écran)
+  densite: 0.25,      // agents par texel de piste là où le poids de naissance vaut 1 (la piste a le texel de la v1 à l'écran)
   poids: { tissu: 2.2, fine: 1.5, tronc: 6 },
                       // poids de naissance : sur le tissu, sur l'axe de la veine la plus fine, d'un tronc franc (selon l'attrait)
-  // ---- les agents : ceux de la v1 (src/game.js, baseTraits ; src/sim.js), à la même taille à l'écran. Vitesse (unités par seconde)
-  // et portée du capteur sont en unités de la v1 : le pilote les multiplie par ech (la longueur de la v2 qui fait à l'écran les
-  // pixels d'une unité de la v1, voir src/v2/demo.js), et la piste de la v2 a le texel de la v1 à l'écran ; angle, virage,
-  // agitation, saturation, évaporation et diffusion sont ceux de la v1, par pas de 1/60 s ----
-  agent: { vitesse: 62, capteur: 11, angle: 0.55, virage: 0.42, agitation: 0.12, saturation: 1.3, vie: 6 },
-  decay: 0.90, diff: 0.42,   // évaporation et diffusion de la piste, par pas (celles de la v1)
+  // ---- les agents : ceux de la v1 (src/game.js, baseTraits ; src/sim.js), mesurés à l'écran. Vitesse (unités par seconde) et
+  // portée du capteur sont en unités de la v1 : le pilote les multiplie par ech (la longueur de la v2 qui fait à l'écran les pixels
+  // d'une unité de la v1, voir src/v2/demo.js), et la piste de la v2 a le texel de la v1 à l'écran. Angle, virage, agitation,
+  // saturation et évaporation sont ceux de la v1. La v1 telle quelle (vitesse 62, capteur 11, diffusion 0,42) remplit les veines
+  // de la v2, qui n'ont que 1 à 4 cellules de large, d'un boudin plein (essais c et d, tools/banc/peau-essais.json : trous des troncs
+  // 4,6 % de leur enveloppe contre 6,5 % ici, tissu à 0,54 de luminance contre 0,59) ; un capteur et une vitesse moitié moindres,
+  // une diffusion de 0,1, gardent des mailles dans ces veines étroites, avec les murs et la lumière de la v1 ----
+  agent: { vitesse: 29, capteur: 5, angle: 0.55, virage: 0.42, agitation: 0.12, saturation: 1.3, vie: 6 },
+  decay: 0.90, diff: 0.1,    // évaporation (celle de la v1) et diffusion de la piste, par pas
   hors: 0,            // hors du masque, la piste garde cette part par pas (0 : rien ne reste hors du corps)
   depot: 0.15,        // dépôt d'un agent par pas, en part de la saturation
   depotFlux: 0,       // le flux module le dépôt : au plein débit net, un agent dépose (1 + depotFlux) fois plus (les troncs luisent)
