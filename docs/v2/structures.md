@@ -111,7 +111,7 @@ un détecteur dans `detecteurs.js`.
 | avancee (AV) | amas de cellules nées depuis moins de `avanceeAge` (3) passes ; cap : direction des plus jeunes | ≥ 6 cellules | ≥ 4 cellules | avancee | taille, rythme, x, y, dx, dy, cap |
 | fourche (FO) | jonction de degré 3 hors gisement, trois branches d'au moins 5 cellules, angles deux à deux proches de 120° (direction : la cellule à 5 pas du nœud le long de la branche ; testés par leur cosinus) | cosinus entre −0,766 et −0,174 (140° à 100°) | cosinus entre −0,866 et 0 (150° à 90°) | fourche | x, y, cosMin, cosMax |
 | étoile (E) | nœud de l'ossature relié directement (une liaison) à au moins 3 gisements feuilles | toujours fort | — | etoile | branches, gisement, x, y |
-| empreinte (EM), nouveau | chaîne de cellules (composante 8-connexe, sans passer en diagonale au coin d'un mur) dont la plus forte empreinte de veine (mémoire de service) atteint 0,5 alors que la plus forte conductance est sous le seuil d'entrée : une veine qui a servi, maigrit et ne porte plus | ≥ 8 cellules | ≥ 6 cellules | empreinte | longueur, empreinte, conductance, x, y |
+| empreinte (EM), nouveau | chaîne de cellules (composante 8-connexe, sans passer en diagonale au coin d'un mur) dont la plus forte empreinte de veine (mémoire de service) atteint 0,5 alors que la plus forte conductance est sous le seuil d'entrée et que la cellule est hors des veines de la passe — ni dans le masque brut (une veine que l'hystérésis garde entre les deux seuils porte encore : un tronc peut y passer), ni dans le squelette (cellule ajoutée par la fermeture) : une veine qui a servi, maigrit et ne porte plus ; une empreinte observée ne partage donc jamais une cellule avec un tronc, un pont ou une boucle observés | ≥ 8 cellules | ≥ 6 cellules | empreinte | longueur, empreinte, conductance, x, y |
 | isthme (I), nouveau | après une érosion de 2 cellules (8-connexe ; tout ce qui n'est pas le corps érode, mur compris, et l'érosion ne passe que par le corps : elle ne traverse pas un mur), une composante du corps se scinde en parts : chaque noyau (composante du corps érodé) d'au moins 1 % de la biomasse, avec les cellules les plus proches de lui ; un isthme est une frontière entre deux parts dont la coupe sépare la composante ; empreinte : la bande des cellules érodées de part et d'autre ; largeur : le plus petit des deux côtés de la bande. Une porte de 1 à 4 cellules remplie par le corps est un isthme, comme un couloir de même largeur en plein vide (à 5 cellules, le noyau passe) | plus petite part ≥ 5 % de la biomasse | ≥ 3 % | isthme | part, masse, largeur, x, y |
 
 Les types « lents » (pont, charnière, plexus, fourche, étoile, isthme) attendent `tenue` (8 s) d'observation
@@ -146,11 +146,12 @@ Une piste est une structure suivie d'une passe à l'autre. Pour chaque type, dan
    autres — sans événement, puis devient **latente** (cachée, elle garde son identité si elle revient) pendant
    `memoire` (15) passes (45 pour les ponts et charnières), puis elle **finit** ; une piste non confirmée
    absente finit tout de suite. Un changement de classe demande `classeDelai` (3) passes consécutives.
-4. **Démentis**, après le bilan de tous les types : une coupe (pont, charnière) et une boucle visibles ne sont jamais
-   affichées l'une sur l'autre. Quand l'une est observée à la passe et que l'autre, en sursis, est sur ses cellules (une
-   cellule commune — une cellule de segment est sur un cycle ou sur un pont, jamais les deux —, ou l'empreinte en sursis,
-   dilatée comme pour l'appariement, couvre la moitié de la plus petite des deux : squelette décalé d'une cellule, ou
-   charnière, dont l'unique cellule est celle de son nœud), celle en sursis devient latente aussitôt. Une structure
+4. **Démentis**, après le bilan de tous les types : deux structures contraires visibles ne sont jamais affichées l'une
+   sur l'autre — une coupe (pont, charnière) et une boucle (une cellule de segment est sur un cycle ou sur un pont,
+   jamais les deux), un tronc et une empreinte (une veine porte, ou ne porte plus). Quand l'une est observée à la passe et
+   que l'autre, en sursis, est sur ses cellules (une cellule commune, ou l'empreinte en sursis, dilatée comme pour
+   l'appariement, couvre la moitié de la plus petite des deux : squelette décalé d'une cellule, ou charnière, dont
+   l'unique cellule est celle de son nœud), celle en sursis devient latente aussitôt. Une structure
    observée mais pas encore annoncée ne dément rien : invisible, elle ne contredit pas l'affichage (une boucle qui ne
    fait que clignoter ne cache pas les ponts qu'elle double). Une structure cachée par un démenti qui revient avant la
    fin de son sursis revient sans événement, comme si elle était restée en sursis.
@@ -172,7 +173,8 @@ sans être observées 28,2 % du temps dans la partie, 41,8 % dans l'obstacle, 23
 empreintes 7,7 %, les boucles 5,3 %, les deltas 5,6 % (§ 10.4).
 
 **Démentis : effet mesuré.** Coupe et boucle visibles sur des cellules communes (passes × paires) : partie 24 → 0,
-obstacle 137 → 0, aux deux bruits. Le prix : dans l'obstacle, l'anneau qui ferme le tour du mur clignote ; quand il est
+obstacle 137 → 0, aux deux bruits ; tronc et empreinte : obstacle 20, partie avec bruit 0,15 28 → 0 partout (avec l'empreinte hors des
+veines de la passe, § 4). Le prix : dans l'obstacle, l'anneau qui ferme le tour du mur clignote ; quand il est
 annoncé, les ponts qu'il double s'effacent, et ils reviennent (sans événement) quand il se rouvre — les retours de ponts
 dans la liste visible passent de 0,12 à 0,39 par pont annoncé dans l'obstacle (partie : 0,25 → 0,26). L'affichage suit la
 topologie observée au lieu de montrer deux affirmations contraires.

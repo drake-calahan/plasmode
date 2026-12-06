@@ -292,6 +292,21 @@ test('structures : une charnière en sursis n\'est pas affichée sur les boucles
   assert.equal(boucles, 2, 'deux boucles annoncées'); assert.equal(duo, 0, 'jamais affichées ensemble');
 });
 
+test('structures : une empreinte n\'est jamais sur une veine encore dans le masque, ni affichée avec le tronc de la même veine', () => {
+  // un tronc dont la conductance retombe dans la bande d'hystérésis (entre les seuils de sortie et d'entrée) en gardant
+  // son débit, sur une veine qui a servi (empreinte 0,8) : il porte encore, ce n'est pas une empreinte
+  const d = ligne(); let r = passer(d, 12); const T = parType(r, 'tronc'); assert.equal(T.length, 1, 'un tronc');
+  const aretes = []; for (let k = 0; k + 1 < d.cells.length; k++) { const e = poserArete(d, d.cells[k], d.cells[k + 1], 6, 2); d.monde.empreinte[e] = 0.8; aretes.push(e); }
+  for (let k = 0; k < 12; k++) { r = passer(d, 1); assert.equal(parType(r, 'empreinte').length, 0, `veine gardée par l'hystérésis : pas une empreinte (passe ${k + 1})`); }
+  assert.deepEqual(parType(r, 'tronc').map(s => s.id), [T[0].id], 'le tronc porte encore');
+  // la conductance passe sous le seuil de sortie : la veine ne porte plus ; quand l'empreinte est annoncée, le tronc en
+  // sursis sur ses cellules s'efface
+  for (const e of aretes) d.monde.D[e] = 2;
+  let duo = 0, vue = false;
+  for (let k = 0; k < 20; k++) { r = passer(d, 1); const E = parType(r, 'empreinte'); if (E.length) { vue = true; if (parType(r, 'tronc').length) duo++; } }
+  assert.ok(vue, 'une empreinte est annoncée'); assert.equal(duo, 0, 'tronc et empreinte jamais affichés ensemble');
+});
+
 // ------------------------------------------------------------------------------------------------- événements
 
 test('structures : événements (premier puis naissance, champs, fin courte et fin, changement de classe, records du réseau)', () => {

@@ -1,7 +1,8 @@
 // PLASMODE v2 — structures du réseau : détecteurs de lignes.
 //   Tronc (classe artère) : chaîne de segments qui se prolongent, longue, qui porte une part du débit puisé.
 //   Empreinte : chaîne de cellules dont l'empreinte de veine est forte mais la conductance sous le seuil d'entrée du
-//   masque — une veine qui a servi, qui maigrit lentement et ne porte plus.
+//   masque, hors des veines de la passe (ni dans le masque brut, que l'hystérésis garde, ni dans le squelette) — une
+//   veine qui a servi, qui maigrit lentement et ne porte plus.
 
 import { NA, T_TRONC, T_EMPREINTE, attribut } from './types.js';
 import { pousser, deposer, abandonner, empreinteSegment } from './candidats.js';
@@ -60,11 +61,16 @@ export function empreintes(monde, X) {
   const st = ++X.stTampon, nq = qualifierEmpreinte(monde, X, st);
   if (nq >= X.P.empreinteLongBas) chainesEmpreinte(monde, X, st);
 }
+// cellules qualifiées : empreinte de veine ≥ empreinteSeuil, conductance sous le seuil d'entrée du masque, et hors des
+// veines de la passe — ni dans le masque brut (une veine que l'hystérésis garde porte encore), ni dans le squelette
+// (une cellule ajoutée par la fermeture entre deux brins du cordon) : une empreinte ne partage jamais une cellule avec
+// un tronc, un pont ou une boucle observés
 function qualifierEmpreinte(monde, X, st) {
-  const { cellules, qual, imx, smx, aDecal } = X, n = X.nCellules, D = monde.D, emp = monde.empreinte, seuil = X.P.empreinteSeuil, Thi = X.Thi;
+  const { cellules, qual, imx, smx, aDecal, m } = X, n = X.nCellules, D = monde.D, emp = monde.empreinte, mv = monde.masqueVeine, seuil = X.P.empreinteSeuil, Thi = X.Thi;
   let nq = 0;
   for (let a = 0; a < n; a++) {
-    const i = cellules[a]; let im = 0, sm = 0;
+    const i = cellules[a]; if (mv[i] !== 0 || m[i] !== 0) continue;
+    let im = 0, sm = 0;
     for (let d = 0; d < 8; d++) { const e = 4 * i + aDecal[d], v = emp[e], dv = D[e]; if (v > im) im = v; if (dv > sm) sm = dv; }
     if (im >= seuil && sm < Thi) { qual[i] = st; imx[i] = im; smx[i] = sm; nq++; }
   }

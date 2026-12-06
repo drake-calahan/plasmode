@@ -9,8 +9,8 @@
 //   2. les candidats forts restants ouvrent des pistes ;
 //   3. bilan de chaque piste : confirmation (annonce) après `confirme` observations fortes et la tenue du type, sursis
 //      (long pour les types à éclipses, court sinon), mémoire latente, reprise d'identité, changement de classe, fin.
-// Puis les démentis (une coupe et une boucle visibles ne sont jamais affichées l'une sur l'autre : celle qui est en sursis
-// quitte la liste quand l'autre est observée).
+// Puis les démentis (deux structures contraires visibles — coupe et boucle, tronc et empreinte — ne sont jamais
+// affichées l'une sur l'autre : celle qui est en sursis quitte la liste quand l'autre est observée).
 // Enfin les pistes finies sont retirées et les empreintes rangées de nouveau, sans trou (ordre de création conservé).
 // Une passe où la détection d'un type est incomplète (capacité débordée : graphe, gisements que touche l'organisme,
 // faces, candidats, paires) n'annonce rien de neuf pour lui : les pistes appariées sont mises à jour ; aucune n'est
@@ -20,7 +20,7 @@
 // elle revient. Une piste non confirmée (invisible) attend telle quelle.
 
 import { publier } from '../monde.js';
-import { NA, NT, TYPES, T_TRONC, T_BOUCLE, T_PONT, T_CHARNIERE, T_FRAGMENT, valeurAttribut, attribut } from './types.js';
+import { NA, NT, TYPES, T_TRONC, T_BOUCLE, T_EMPREINTE, T_FRAGMENT, valeurAttribut, attribut } from './types.js';
 import {
   E_NPISTES, E_NCELLULES, E_COMPTEUR, E_PREMIER, NF, P_TYPE, P_NUM, P_T0, P_TVU, P_VUES, P_FORTES, P_MANQUES, P_CONFIRME,
   P_LATENT, P_VU, P_ABSORBE, P_FINI, P_CLE, P_CLASSE, P_CLASSE_VUE, P_CLASSE_N, P_CLASSE_OBS, P_PART, P_FLUX, P_FLUX_REF, P_TABSENT,
@@ -225,22 +225,25 @@ function bilan(monde, X, org, ty) {
   }
 }
 
-// Démentis, après le bilan de tous les types : une coupe (pont, charnière) et une boucle visibles ne sont jamais affichées
-// l'une sur l'autre. Quand l'une est observée à cette passe et que l'autre, en sursis, est sur ses cellules, celle en
-// sursis quitte la liste aussitôt (latente, comme au bout du sursis ; elle garde son identité, sans événement). « Sur ses
-// cellules » : une cellule commune (une cellule de segment est sur un cycle ou sur un pont, jamais les deux), ou bien
-// l'empreinte rangée, dilatée comme pour l'appariement, couvre au moins `recouvrement` de la plus petite des deux
-// empreintes (squelette décalé d'une cellule ; une charnière n'a qu'une cellule, celle de son nœud, qui n'est la cellule
-// d'aucun segment). Une structure observée mais pas encore annoncée ne dément rien : invisible, elle ne contredit pas
-// l'affichage, et une boucle qui ne fait que clignoter ne cache pas les ponts qu'elle double.
+// Démentis, après le bilan de tous les types : deux structures contraires visibles ne sont jamais affichées l'une sur
+// l'autre — une coupe (pont, charnière) et une boucle (une cellule est sur un cycle ou sur un pont, jamais les deux), un
+// tronc et une empreinte (une veine porte, ou ne porte plus). Quand l'une est observée à cette passe et que l'autre, en
+// sursis, est sur ses cellules, celle en sursis quitte la liste aussitôt (latente, comme au bout du sursis ; elle garde son
+// identité, sans événement). « Sur ses cellules » : une cellule commune, ou bien l'empreinte rangée, dilatée comme pour
+// l'appariement, couvre au moins `recouvrement` de la plus petite des deux empreintes (squelette décalé d'une cellule ;
+// une charnière n'a qu'une cellule, celle de son nœud, qui n'est la cellule d'aucun segment). Une structure observée mais
+// pas encore annoncée ne dément rien : invisible, elle ne contredit pas l'affichage, et une boucle qui ne fait que
+// clignoter ne cache pas les ponts qu'elle double.
 const visible = (Pi, b) => Pi[b + P_CONFIRME] !== 0 && Pi[b + P_LATENT] === 0 && Pi[b + P_FINI] === 0 && Pi[b + P_ABSORBE] === 0;
-const contraire = (ta, tb) => (ta === T_BOUCLE && TYPES[tb].coupe === true) || (tb === T_BOUCLE && TYPES[ta].coupe === true);
+const contraire = (ta, tb) => (ta === T_BOUCLE && TYPES[tb].coupe === true) || (tb === T_BOUCLE && TYPES[ta].coupe === true)
+  || (ta === T_TRONC && tb === T_EMPREINTE) || (ta === T_EMPREINTE && tb === T_TRONC);
+const dementissable = ty => ty === T_BOUCLE || ty === T_TRONC || ty === T_EMPREINTE || TYPES[ty].coupe === true;
 function dementir(X, org) {
   const S = org.structEtat, Pi = org.structPistes, Ce = org.structCellules, np = S[E_NPISTES], rec = X.P.recouvrement;
   const carteSt = X.carteSt, carteVal = X.carteVal, { cDeb, cN, cPool } = X;
   for (let k = 0; k < np; k++) {
     const b = k * NF, ty = Pi[b + P_TYPE];
-    if (!(ty === T_BOUCLE || TYPES[ty].coupe === true) || Pi[b + P_VU] || !visible(Pi, b)) continue;
+    if (!dementissable(ty) || Pi[b + P_VU] || !visible(Pi, b)) continue;
     let q = 0;                                      // une structure contraire visible et observée à cette passe ?
     for (; q < np; q++) { const bq = q * NF; if (Pi[bq + P_VU] && Pi[bq + P_CAND] >= 0 && visible(Pi, bq) && contraire(ty, Pi[bq + P_TYPE])) break; }
     if (q === np) continue;
