@@ -2,7 +2,7 @@
 // Une commande invalide ne fait rien et publie un événement `refus` ; elle ne lève jamais d'exception.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { creerMonde, avancer, soumettre, matiere, empreinteMonde } from '../src/logique/monde.js';
+import { creerMonde, avancer, soumettre, matiere, empreinteMonde, executeur, instantane } from '../src/logique/monde.js';
 import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps } from '../src/logique/corps.js';
 import { poserGisement } from '../src/logique/sol.js';
@@ -211,4 +211,62 @@ test('commandes : aucune exception, même sur des commandes mal formées ; la pa
   for (let t = 0; t < 400; t++) { while (c < j.length && j[c].tic === t) { const { tic, ...commande } = j[c++]; soumettre(r, commande); } avancer(r); }
   assert.equal(empreinteMonde(r), empreinteMonde(m));
   assert.deepEqual(r.evenements, m.evenements);
+});
+
+test('commandes : un type qu\'aucune règle ne sait appliquer lève avant que rien ne s\'applique ; il quitte la file, les autres s\'appliquent une fois', () => {
+  for (const type of ['voler', '', 'APPELER', '__proto__', 'constructor', 'toString', 'hasOwnProperty', 'valueOf']) {
+    const { monde, a } = petitMonde(), tic = monde.tic, journal = monde.journal.length;
+    soumettre(monde, { type: 'appeler', org: 1, x: 36, y: 15 }); soumettre(monde, { type }); soumettre(monde, { type: 'appeler', org: 1, x: 5, y: 5 });
+    assert.throws(() => avancer(monde), /aucune règle/, `type « ${type} »`);
+    // rien n'a été appliqué ni gardé au journal, la partie n'a pas avancé ; la commande inconnue a quitté la file
+    assert.equal(monde.tic, tic); assert.equal(monde.journal.length, journal); assert.deepEqual(numeros(a), []);
+    assert.deepEqual(monde.attente.map(c => c.type), ['appeler', 'appeler'], `type « ${type} »`);
+    avancer(monde);
+    assert.equal(monde.tic, tic + 1); assert.deepEqual(monde.journal.slice(journal).map(c => [c.type, c.tic]), [['appeler', tic], ['appeler', tic]]);
+    assert.deepEqual(numeros(a), [1, 2]); assert.equal(monde.attente.length, 0);
+    avancer(monde); avancer(monde);
+    assert.equal(monde.journal.length, journal + 2, 'rien ne se rejoue'); assert.deepEqual(numeros(a), [1, 2]);
+  }
+});
+
+test('commandes : un exécuteur qui lève ne laisse pas la file à moitié appliquée (les commandes déjà appliquées la quittent)', () => {
+  const { monde, a } = petitMonde();
+  executeur(monde, 'essai.casse', () => { throw new Error('exécuteur cassé'); });
+  soumettre(monde, { type: 'appeler', org: 1, x: 36, y: 15 }); soumettre(monde, { type: 'essai.casse' }); soumettre(monde, { type: 'appeler', org: 1, x: 5, y: 5 });
+  assert.throws(() => avancer(monde), /exécuteur cassé/);
+  assert.deepEqual(numeros(a), [1]); assert.deepEqual(monde.attente.map(c => c.type), ['appeler']);
+  assert.deepEqual(monde.journal.map(c => c.type), ['appeler', 'essai.casse']);
+  avancer(monde); avancer(monde);
+  assert.deepEqual(numeros(a), [1, 2], 'chaque commande s\'applique une fois'); assert.equal(monde.attente.length, 0);
+  assert.deepEqual(monde.journal.map(c => c.type), ['appeler', 'essai.casse', 'appeler']);
+});
+
+test('commandes : soumettre garde une copie en données simples (nombres finis, chaînes, booléens ; le reste devient null, que l\'exécuteur refuse)', () => {
+  const { monde, a } = petitMonde();
+  // une commande qui se contient elle-même : la boucle ne passe pas dans la file
+  const boucle = { type: 'appeler', org: 1, x: 36, y: 15 }; boucle.boucle = boucle;
+  soumettre(monde, boucle); avancer(monde);
+  assert.deepEqual(numeros(a), [1]);
+  assert.doesNotThrow(() => JSON.stringify(monde.journal)); assert.doesNotThrow(() => JSON.stringify(instantane(monde), (k, v) => ArrayBuffer.isView(v) ? Array.from(v) : v));
+  assert.equal(monde.journal.at(-1).boucle, null);
+  // un BigInt, un accesseur qui lève, un nombre non fini, un objet, un tableau, une fonction : refusés par l'exécuteur, sans exception
+  const accesseur = { type: 'appeler', x: 5, y: 5 }; Object.defineProperty(accesseur, 'org', { enumerable: true, get() { throw new Error('accesseur'); } });
+  const cas = [
+    [{ type: 'appeler', org: 1n, x: 5, y: 5 }, 'organisme inconnu'], [accesseur, 'organisme inconnu'],
+    [{ type: 'appeler', org: 1, x: Infinity, y: 5 }, 'coordonnées invalides'], [{ type: 'appeler', org: 1, x: { valueOf: () => 5 }, y: 5 }, 'coordonnées invalides'],
+    [{ type: 'appeler', org: [1], x: 5, y: 5 }, 'organisme inconnu'], [{ type: 'appeler', org: () => 1, x: 5, y: 5 }, 'organisme inconnu'],
+  ];
+  for (const [c, raison] of cas) {
+    let e; assert.doesNotThrow(() => { e = jouer(monde, c); });
+    assert.deepEqual(e.map(v => [v.type, v.raison]), [['refus', raison]]);
+  }
+  assert.doesNotThrow(() => JSON.stringify(monde.journal));
+  // la commande gardée ne suit pas l'objet soumis s'il change ensuite
+  const c = { type: 'appeler', org: 1, x: 20, y: 27 }; soumettre(monde, c); c.x = 0; avancer(monde);
+  assert.deepEqual(a.etat.intentions.map(t => [t.x, t.y]).at(-1), [20, 27]);
+  // une clé « __proto__ » (venue de JSON.parse) ne change pas le prototype de la copie
+  soumettre(monde, JSON.parse('{ "type": "appeler", "__proto__": { "org": 1, "x": 5, "y": 5 } }'));
+  const n = monde.evenements.length; avancer(monde);
+  assert.deepEqual(monde.evenements.slice(n).map(v => [v.type, v.raison]), [['refus', 'organisme inconnu']]);
+  assert.equal(Object.getPrototypeOf(monde.journal.at(-1)), Object.prototype);
 });

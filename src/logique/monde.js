@@ -181,12 +181,31 @@ export function ordre(monde, sortie = monde.passage) {
 // ---------------------------------------------------------------- commandes et événements
 
 /**
- * Soumet une commande ({ type, org, … }, données simples). Elle s'appliquera au début du prochain tic, dans l'ordre
- * de soumission, et sera gardée dans le journal : graine + journal suffisent à rejouer la partie.
+ * Soumet une commande ({ type, org, … }). Elle s'appliquera au début du prochain tic, dans l'ordre de soumission, et
+ * sera gardée dans le journal : graine + journal suffisent à rejouer la partie. La file en garde une copie en données
+ * simples (`donneesSimples`) : l'objet soumis peut changer ensuite, et ni une boucle, ni un BigInt, ni un accesseur
+ * n'entrent dans la file, le journal ou un instantané. Une commande sans type (ce n'est pas un objet, ou son type n'est
+ * pas une chaîne) est une erreur de programmation : TypeError, et rien n'entre dans la file.
  */
 export function soumettre(monde, commande) {
-  if (!commande || typeof commande.type !== 'string') throw new TypeError('monde : une commande a un type');
-  monde.attente.push(commande);
+  let type; try { type = commande?.type; } catch { type = undefined; }
+  if (typeof type !== 'string') throw new TypeError('monde : une commande a un type');
+  monde.attente.push(donneesSimples(commande));
+}
+
+/**
+ * Copie d'une commande en données simples : chaque champ propre et énumérable qui est une chaîne, un booléen ou un
+ * nombre fini est gardé ; tout autre valeur (objet, tableau, fonction, BigInt, nombre non fini, accesseur qui lève)
+ * devient null, que l'exécuteur refuse comme une valeur invalide. Une clé « __proto__ » est ignorée.
+ */
+function donneesSimples(commande) {
+  const copie = {};
+  for (const cle of Object.keys(commande)) {
+    if (cle === '__proto__') continue;
+    let v; try { v = commande[cle]; } catch { v = null; }
+    copie[cle] = typeof v === 'string' || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)) ? v : null;
+  }
+  return copie;
 }
 
 /** Publie un événement ({ tic, type, … }) que l'interface, le carnet et le son consommeront. */
@@ -212,14 +231,31 @@ export function avancer(monde) {
   monde.tic = tic + 1;
 }
 
-/** Applique les commandes en attente, dans l'ordre de soumission, et les garde au journal (avec leur tic). */
+/**
+ * Applique les commandes en attente, dans l'ordre de soumission, et les garde au journal (avec leur tic).
+ * Une commande qu'aucune règle ne sait appliquer (une règle non installée : une erreur de programmation) lève avant
+ * que rien ne s'applique : elle quitte la file, rien n'est appliqué ni gardé au journal et la partie reste au même tic ;
+ * les autres commandes s'appliqueront, une seule fois, au prochain appel. Si un exécuteur lève, les commandes déjà
+ * appliquées (et la sienne, gardée au journal) quittent la file : aucune ne s'applique deux fois.
+ */
 function appliquerCommandes(monde) {
-  const attente = monde.attente;
-  for (let a = 0; a < attente.length; a++) {
-    const c = attente[a], f = monde.executeurs[c.type];
-    if (!f) throw new Error(`monde : aucune règle ne sait appliquer la commande « ${c.type} »`);
-    monde.journal.push({ ...c, tic: monde.tic });
-    f(monde, c);
+  const attente = monde.attente, executeurs = monde.executeurs;
+  let inconnue = -1;
+  for (let a = 0; a < attente.length; a++) if (inconnue < 0 && executeurs[attente[a].type] === undefined) inconnue = a;
+  if (inconnue >= 0) {
+    const type = attente[inconnue].type;
+    let b = 0; for (let a = 0; a < attente.length; a++) if (executeurs[attente[a].type] !== undefined) attente[b++] = attente[a];
+    attente.length = b;
+    throw new Error(`monde : aucune règle ne sait appliquer la commande « ${type} » (retirée de la file, rien n'a été appliqué)`);
+  }
+  let a = 0;
+  try {
+    for (; a < attente.length; a++) { const c = attente[a]; monde.journal.push({ ...c, tic: monde.tic }); executeurs[c.type](monde, c); }
+  } catch (e) {
+    const reste = attente.length - a - 1;
+    for (let b = 0; b < reste; b++) attente[b] = attente[a + 1 + b];
+    attente.length = reste;
+    throw e;
   }
   attente.length = 0;
 }

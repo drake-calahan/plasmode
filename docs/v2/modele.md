@@ -447,12 +447,22 @@ Puis chaque organisme qui n'a plus aucune cellule publie `organismeMort`, une se
 
 ## 4. Les commandes (`commandes.js`)
 
-`soumettre(monde, commande)` : la commande ({ type, org, … }, des données simples) s'applique au début du prochain tic,
-dans l'ordre de soumission, et elle est gardée dans `monde.journal` avec son tic : la graine et le journal suffisent à
-rejouer la partie. Chaque exécuteur valide ses arguments ; une commande invalide ne change rien et publie `refus`
-{ commande, org, raison } (org = 0 quand l'organisme n'est pas valide) : elle ne lève jamais d'exception. Une commande
-sans type, ou d'un type qu'aucune règle ne connaît, est une erreur de programmation : `soumettre` ou `avancer` lève une
-exception, et le journal ne la garde pas.
+`soumettre(monde, commande)` : la commande ({ type, org, … }) s'applique au début du prochain tic, dans l'ordre de
+soumission, et elle est gardée dans `monde.journal` avec son tic : la graine et le journal suffisent à rejouer la
+partie. La file en garde une copie en données simples : chaque champ propre qui est une chaîne, un booléen ou un nombre
+fini est copié, tout autre valeur (objet, tableau, fonction, BigInt, nombre non fini, accesseur qui lève) devient null,
+une clé `__proto__` est ignorée ; l'objet soumis peut changer ensuite sans effet. Chaque exécuteur valide ses
+arguments ; une commande invalide ne change rien et publie `refus` { commande, org, raison } (org = 0 quand l'organisme
+n'est pas valide) : elle ne lève jamais d'exception. Deux erreurs de programmation lèvent une exception :
+
+- une commande sans type (ce n'est pas un objet, ou son type n'est pas une chaîne) : `soumettre` lève une TypeError et
+  rien n'entre dans la file ;
+- une commande d'un type qu'aucune règle ne sait appliquer (une règle non installée) : `avancer` lève avant
+  d'appliquer quoi que ce soit ; la commande quitte la file, rien n'est appliqué ni gardé au journal et la partie reste
+  au même tic ; les autres commandes de la file s'appliquent, une seule fois, à l'appel suivant.
+
+Si un exécuteur lève (une erreur dans une règle), les commandes déjà appliquées et la sienne, gardée au journal,
+quittent la file : aucune ne s'applique deux fois.
 
 Deux refus valent pour toutes les commandes : « organisme inconnu » (`org` n'est pas un entier de 1 au nombre
 d'organismes) et « organisme mort » (il n'a plus aucune cellule).
