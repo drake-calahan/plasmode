@@ -4,8 +4,15 @@
 // Une fois par seconde : le reste de chaque gisement est recompté ; gisementAtteint (première cellule d'un organisme
 // posée dessus) et gisementEpuise (reste nul) sont publiés une seule fois ; l'odeur d'un gisement épuisé s'éteint ;
 // le mucus s'efface lentement.
+// La pénombre (cahier du jalon 1, § 4.4) : chaque organisme ne connaît du sol que ce qu'il a révélé. revele[o][i] devient
+// vrai pour toujours quand une cellule de o naît à distance ≤ 60 de i (12 cellules ; distance du § 0 du modèle : pas de
+// 5·f ou 7·f, f le facteur de longueur de l'arête ; seuls les murs arrêtent la recherche, un pas en diagonale est fermé
+// par un mur de coin ; une cellule étrangère ne cache rien). Un gisement est révélé à un organisme dès qu'une de ses
+// cellules l'est (gisementRevele, une fois). Un gisement non révélé se montre en tache floue (tache, fonction pure).
 
-import { champ, compte, publierSi, apresRestauration, variables } from './monde.js';
+import { champ, champOrganisme, compte, publier, publierSi, aLaNaissance, apresRestauration, variables } from './monde.js';
+import { hache } from './alea.js';
+import { LOIN } from './distances.js';
 
 /** Déclare les champs du sol et son compte de matière. `regles` : options des règles (richesse des détritus, mucus). */
 export function installerSol(monde, regles) {
@@ -15,6 +22,11 @@ export function installerSol(monde, regles) {
   champ(monde, 'mucus', { vivant: false });                       // mucus des cellules mortes, de 0 à 1
   champ(monde, 'gisement', { type: Int32Array, vivant: false });  // numéro du gisement posé sur la cellule (0 : aucun)
   monde.etat.gisements = [null];                                  // monde.etat.gisements[numero], le premier numéro est 1
+  // pénombre : revele[o][i] (1 : la cellule i est révélée à l'organisme o, pour toujours) ; gisementsReveles[numero] :
+  // les organismes à qui le gisement est révélé, un bit par organisme (bit id − 1 ; l'entrée 0, sans gisement, vaut 0)
+  champOrganisme(monde, 'revele', { type: Uint8Array });
+  monde.etat.gisementsReveles = [0];
+  installerRevelation(monde);
   // travail du relevé des gisements : plus petit organisme posé sur un gisement, annonces préparées de chaque gisement
   // (atteint, épuisé : un objet chacune, publié au plus une fois) et brouillons qui reçoivent les écritures non publiées
   const T = monde.travail;
@@ -57,8 +69,14 @@ export function poserGisement(monde, { k = 0, x, y, rayon, quantite, richesse = 
   const fiche = variables({ numero, k, x, y, rayon, richesse, odorat, initial: 0.5, reste: 0.5, atteint: false, atteintPar: 0, epuise: false });
   fiche.initial = total; fiche.reste = total; fiche.epuise = total === 0;
   monde.etat.gisements.push(fiche);
+  monde.etat.gisementsReveles.push(0);
   preparerAnnonces(monde, fiche);
   if (!fiche.epuise) peindreOdeur(monde, fiche);
+  // un gisement posé sur des cellules déjà révélées à un organisme lui est révélé à sa pose
+  for (let o = 1; o < monde.organismes.length; o++) {
+    const org = monde.organismes[o], revele = org.revele;
+    for (let i = 0; i < monde.N; i++) if (gisement[i] === numero && revele[i] === 1) { annoncerGisement(monde, org, numero); break; }
+  }
   return numero;
 }
 
@@ -165,4 +183,150 @@ function recompterGisement(monde, fiche, premier) {
   premier[0] = p === 255 ? 0 : p;
   fiche.reste = s;
   return s <= 0 ? 1 : 0;
+}
+
+// ---------------------------------------------------------------- pénombre
+
+/** Rayon de la révélation autour d'une cellule née, en unités du chanfrein (12 cellules : § 4.4). */
+export const RAYON_REVELATION = 60;
+
+/** Le gisement `numero` est-il révélé à l'organisme `org` ? */
+export function gisementRevele(monde, numero, org) {
+  return ((monde.etat.gisementsReveles[numero] ?? 0) & (1 << (org.id - 1))) !== 0;
+}
+
+/** Révèle le gisement `numero` à l'organisme `org` s'il ne l'est pas encore, et publie gisementRevele { gisement, org }. */
+function annoncerGisement(monde, org, numero) {
+  const r = monde.etat.gisementsReveles, bit = 1 << (org.id - 1);
+  if ((r[numero] & bit) !== 0) return;
+  r[numero] |= bit;
+  publier(monde, 'gisementRevele', { gisement: numero, org: org.id });
+}
+
+/**
+ * Tableaux de travail de la recherche bornée (sans allocation pendant le tic, remis à zéro cellule touchée par cellule
+ * touchée) et crochet de naissance : chaque cellule née révèle ce qui l'entoure.
+ */
+function installerRevelation(monde) {
+  const N = monde.N, T = monde.travail;
+  T.eRev = new Int32Array(N).fill(LOIN);          // distances entières (b = 0, algorithme de Dial)
+  T.dRev = new Float64Array(N).fill(LOIN);        // distances à virgule (b > 0, Dijkstra à tas indexé)
+  T.tasRev = new Int32Array(N); T.placeRev = new Int32Array(N).fill(-1);
+  T.vusRev = new Int32Array(N);                    // cellules touchées par la recherche en cours
+  T.seauxRev = Array.from({ length: 8 }, () => new Int32Array(N)); T.tailleRev = new Int32Array(8);
+  T.gisRev = new Int32Array(N);                    // gisements rencontrés qui ne sont pas encore révélés (doublons permis)
+  T.nRev = new Int32Array(2);                      // taille du tas, cellules touchées
+  aLaNaissance(monde, revelerAutour);
+}
+
+/**
+ * Révèle à l'organisme `org` les cellules à distance ≤ RAYON_REVELATION de la cellule i (crochet de naissance) : recherche
+ * bornée depuis i, que seuls les murs arrêtent ; algorithme de Dial sur des distances entières à b = 0, Dijkstra à tas
+ * indexé sur les pas 5·f et 7·f sinon (additions et comparaisons seules, départage par indice : au bit près partout).
+ * Les gisements rencontrés qui ne lui étaient pas révélés le deviennent (gisementRevele).
+ */
+export function revelerAutour(monde, org, i) {
+  const n = monde.bruitLongueur > 0 ? revelerDijkstra(monde, monde.travail, org, i) : revelerDial(monde, monde.travail, org, i);
+  for (let a = 0; a < n; a++) annoncerGisement(monde, org, monde.travail.gisRev[a]);
+}
+
+/** Recherche de Dial (pas entiers 5 et 7) depuis `source` ; rend le nombre de gisements candidats rangés dans gisRev. */
+function revelerDial(monde, T, org, source) {
+  const { voisin, pasX, pasY, mur, gisement } = monde, de = T.eRev, vus = T.vusRev, seaux = T.seauxRev, taille = T.tailleRev, gis = T.gisRev;
+  const revele = org.revele, rp = monde.etat.gisementsReveles, bit = 1 << (org.id - 1);
+  let nv = 1, ng = 0, attente = 1;
+  de[source] = 0; vus[0] = source; seaux[0][0] = source; taille[0] = 1;
+  for (let d = 0; attente > 0; d++) {
+    const s = d & 7, seau = seaux[s], n = taille[s]; taille[s] = 0; attente -= n;
+    for (let a = 0; a < n; a++) {
+      const i = seau[a]; if (de[i] !== d) continue;   // entrée périmée : la cellule a été atteinte par plus court
+      revele[i] = 1;
+      // (sans branche : le gisement est rangé à chaque fois, la place n'est gardée que s'il n'est pas encore révélé)
+      const g = gisement[i]; gis[ng] = g; ng += (g !== 0) & ((rp[g] & bit) === 0);
+      for (let v = 0; v < 8; v++) {
+        const j = i + voisin[v], nd = d + (v < 4 ? 5 : 7);
+        if (((mur[j] | mur[i + pasX[v]] | mur[i + pasY[v]]) !== 0) | (nd > RAYON_REVELATION) | (nd >= de[j])) continue;
+        if (de[j] === LOIN) vus[nv++] = j;
+        de[j] = nd; const t = nd & 7; seaux[t][taille[t]++] = j; attente++;
+      }
+    }
+  }
+  for (let a = 0; a < nv; a++) de[vus[a]] = LOIN;
+  return ng;
+}
+
+/** a passe-t-il avant b dans le tas ? (distance, puis indice) : 1 ou 0 */
+function avantR(dist, a, b) { const da = dist[a], db = dist[b]; return (da < db) | ((da === db) & (a < b)); }
+
+function monterR(T, r) {
+  const tas = T.tasRev, place = T.placeRev, dist = T.dRev, i = tas[r];
+  while (r > 0) { const p = (r - 1) >> 1, j = tas[p]; if (avantR(dist, i, j) === 0) break; tas[r] = j; place[j] = r; r = p; }
+  tas[r] = i; place[i] = r;
+}
+
+function descendreR(T, r, n) {
+  const tas = T.tasRev, place = T.placeRev, dist = T.dRev, i = tas[r];
+  for (;;) {
+    let c = 2 * r + 1; if (c >= n) break;
+    if (c + 1 < n && avantR(dist, tas[c + 1], tas[c]) === 1) c++;
+    const j = tas[c]; if (avantR(dist, j, i) === 0) break;
+    tas[r] = j; place[j] = r; r = c;
+  }
+  tas[r] = i; place[i] = r;
+}
+
+/** La cellule i, tirée du tas, rapproche ses voisines (murs seuls, diagonale fermée par un mur de coin). */
+function relacherR(monde, T, i) {
+  const { voisin, pasX, pasY, mur } = monde, f = monde.facteurLongueur, dist = T.dRev, place = T.placeRev, tas = T.tasRev, vus = T.vusRev, nR = T.nRev;
+  const di = dist[i];
+  for (let v = 0; v < 8; v++) {
+    const j = i + voisin[v];
+    if ((mur[j] | mur[i + pasX[v]] | mur[i + pasY[v]]) !== 0) continue;
+    const e = (v & 1) !== 0 ? 4 * j + (v >> 1) : 4 * i + (v >> 1), nd = di + (v < 4 ? 5 : 7) * f[e], dj = dist[j];
+    if ((nd >= dj) | (nd > RAYON_REVELATION)) continue;
+    dist[j] = nd;
+    if (dj >= LOIN) vus[nR[1]++] = j;
+    const pj = place[j], entre = pj < 0 ? 1 : 0, r0 = nR[0], r = entre === 1 ? r0 : pj;
+    nR[0] = r0 + entre; tas[r] = j; monterR(T, r);
+  }
+}
+
+/** Recherche de Dijkstra (pas 5·f et 7·f) depuis `source` ; rend le nombre de gisements candidats rangés dans gisRev. */
+function revelerDijkstra(monde, T, org, source) {
+  const dist = T.dRev, place = T.placeRev, tas = T.tasRev, vus = T.vusRev, nR = T.nRev, gis = T.gisRev, gisement = monde.gisement;
+  const revele = org.revele, rp = monde.etat.gisementsReveles, bit = 1 << (org.id - 1);
+  let ng = 0;
+  nR[0] = 1; nR[1] = 1; dist[source] = 0; vus[0] = source; tas[0] = source; place[source] = 0;
+  while (nR[0] > 0) {
+    const i = tas[0], n = nR[0] - 1; place[i] = -1; nR[0] = n;
+    if (n > 0) { tas[0] = tas[n]; descendreR(T, 0, n); }
+    revele[i] = 1;
+    const g = gisement[i]; gis[ng] = g; ng += (g !== 0) & ((rp[g] & bit) === 0);
+    relacherR(monde, T, i);
+  }
+  const nv = nR[1];
+  for (let a = 0; a < nv; a++) { dist[vus[a]] = LOIN; place[vus[a]] = -1; }
+  return ng;
+}
+
+// les 113 vecteurs entiers (dx, dy) de dx² + dy² ≤ 36, rangés par (dy, dx) croissant : décalage du centre d'une tache
+const VECTEURS_TACHE = (() => {
+  const v = [];
+  for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) if (dx * dx + dy * dy <= 36) v.push(dx, dy);
+  return Int32Array.from(v);
+})();
+
+/**
+ * La tache floue du gisement `numero` (numéro du monde, à partir de 1 ; son numéro dans le lieu est numero − 1) : un disque
+ * de rayon r + 6, centré sur le centre du gisement décalé du vecteur de rang hache(numero − 1, graine) mod 113, et la
+ * classe de sa matière de départ (0 petite, sous 200 ; 1 moyenne, sous 1 000 ; 2 riche). Fonction pure de l'état déclaré :
+ * la même après restauration. Remplit et rend `sortie` : { cx, cy, rayon, classe }.
+ */
+export function tache(monde, numero, sortie = {}) {
+  const G = monde.etat.gisements;
+  if (!(Number.isInteger(numero) && numero >= 1 && numero < G.length)) throw new RangeError(`tache : gisement ${numero} inconnu`);
+  const f = G[numero], r = hache(numero - 1, monde.graine) % 113;
+  sortie.cx = f.x + VECTEURS_TACHE[2 * r]; sortie.cy = f.y + VECTEURS_TACHE[2 * r + 1]; sortie.rayon = f.rayon + 6;
+  sortie.classe = f.initial < 200 ? 0 : f.initial < 1000 ? 1 : 2;
+  return sortie;
 }

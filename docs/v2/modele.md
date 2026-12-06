@@ -69,6 +69,7 @@ restent.
 | `Qm[k]` | arête | flux net lissé de chaque nutriment (signé, de la cellule de départ vers l'autre) |
 | `empreinte` | arête | mémoire de service de la veine, de 0 à 1 |
 | `attrait` | cellule, par organisme | attrait des intentions de l'organisme pour ses pointes (`champOrganisme`) |
+| `revele` | cellule, par organisme (Uint8) | 1 : la cellule est révélée à l'organisme, pour toujours (pénombre, § 3.8) |
 
 ### L'état simple
 
@@ -82,7 +83,8 @@ restent.
   transport retirée au dernier tic faute de contenu, 0 quand le solveur a convergé, § 3.3) ; `baryPoids`, `baryX`, `baryY`
   (absorption lissée et ses moments) ; `nees`, `mortes` ; `cumul` (cumuls par nutriment depuis le début, § 3.11) ;
   `intentions`, `numeroIntention`, `visee` (§ 3.10) ; `bilan`, `vu` (§ 3.11) ; `mort` (organismeMort publié).
-- `monde.etat` : `gisements` (fiches, § 3.8 ; `gisements[0]` est vide), `regles` (options des règles, § 7), `cadre`
+- `monde.etat` : `gisements` (fiches, § 3.8 ; `gisements[0]` est vide), `gisementsReveles` (un entier par gisement,
+  un bit par organisme : le gisement lui est révélé, § 3.8), `regles` (options des règles, § 7), `cadre`
   (la partie utile de la maille, pour les images), `acte` (l'acte du lieu, qui donne les plafonds du trésor, § 3.9 ;
   0 hors d'un lieu).
 - `monde.brule[k]`, `monde.apporte[k]` : ce qui a été brûlé, ce que le lieu a apporté en cours de partie (§ 6).
@@ -160,16 +162,18 @@ Pour la cellule i, chaque direction d dont la voisine j est libre (ni mur, ni ce
 cellule d'un autre organisme est un obstacle) par un pas ouvert reçoit la note :
 
 note = `attrait`[j] + `wOdeur`·odeur[j] − `wMucus`·mucus[j] + `wBruit`·bruit(j) + `wNourriture` (si j porte un
-gisement non vide) + inertie
+gisement révélé à l'organisme et non vide) + inertie
 
-- gisement non vide : numéro de gisement ≠ 0 et réserve d'un nutriment > 0 ;
+- gisement non vide : numéro de gisement ≠ 0 et réserve d'un nutriment > 0 sur la cellule j ; révélé : son bit dans
+  `monde.etat.gisementsReveles` (§ 3.8, pénombre ; cahier du jalon 1, § 4.4 : « 3·[voisine dans un gisement révélé non
+  vide] », lu cellule par cellule pour « non vide », comme avant la pénombre) ;
 - inertie, si la cellule est née d'une pointe (direction de naissance `dir`), selon l'écart d'angle entre d et `dir`
   en huitièmes de tour : 0 → + `wInertie`, 1 → + `wInertie` / 2, 2 → 0, 3 ou 4 → − `wInertie` ;
 - bruit fixe : bruit(j) = (hache(j, g) et 65535) / 65536, dans [0, 1), avec la graine d'époque
   g = (graine du monde + 0x9E3779B9·(id − 1)) xor (0x632BE5AB·(⌊tic / `epoqueBruit`⌋ + 1)) (en entiers de 32 bits) :
   il change toutes les `epoqueBruit` tics et diffère d'un organisme à l'autre ;
 - une voisine couverte de mucus frais (mucus > `mucusBloquant`) n'est pas notée, sauf si elle a un attrait (> 0), un
-  gisement non vide ou une odeur (> 0) (`tests/regles.test.mjs`).
+  gisement non vide (révélé ou non) ou une odeur (> 0) (`tests/regles.test.mjs`).
 
 Si aucune voisine n'est notée, `front` = 0. Sinon `front` = 1, `score` = la meilleure note (la première direction en cas
 d'égalité), `bdir` = sa direction, `dirige` = 1 si cette voisine a un attrait > 0. Une cellule née a `front` = 2
@@ -463,6 +467,27 @@ Une fois par seconde :
   publié, avec le plus petit identifiant des organismes présents ; la première fois que le reste est nul (ou négatif),
   `gisementEpuise` ; puis l'odeur est refaite avec les seuls gisements non épuisés.
 
+**Pénombre** (cahier du jalon 1, § 4.4 ; `tests/penombre.test.mjs`). Chaque organisme o a un champ déclaré `revele`
+(Uint8, une valeur par cellule) : revele[o][i] devient 1, pour toujours, quand une cellule de o naît à distance ≤ 60 de
+i (`RAYON_REVELATION`, 12 cellules). La distance est celle des appels : pas de 5·f (droit) ou 7·f (diagonale), f le
+facteur de longueur de l'arête ; seuls les murs arrêtent la recherche (une cellule étrangère ne cache rien), un pas en
+diagonale est fermé par un mur de coin. `revelerAutour(monde, org, i)`, au crochet de naissance (toute naissance : semis,
+croissance), fait cette recherche bornée depuis la cellule née : algorithme de Dial sur des distances entières à b = 0,
+Dijkstra à tas indexé sinon (additions et comparaisons seules, départage par indice) ; ses tableaux de travail sont
+remis à zéro cellule touchée par cellule touchée, sans allocation. Les cellules de départ révèlent donc leur entourage
+au chargement.
+
+Un gisement est révélé à o dès qu'une de ses cellules l'est : son bit (id − 1) s'allume dans
+`monde.etat.gisementsReveles[numero]` (état déclaré) et `gisementRevele` { gisement, org } est publié, une seule fois par
+gisement et par organisme. Un gisement posé plus tard sur des cellules déjà révélées est révélé à sa pose.
+`gisementRevele(monde, numero, org)` le lit.
+
+**Tache floue.** `tache(monde, numero, sortie)`, fonction pure de l'état déclaré (la même après restauration), remplit
+et rend `sortie` = { cx, cy, rayon, classe } : un disque de rayon r + 6, centré sur le centre du gisement décalé du
+vecteur entier (dx² + dy² ≤ 36 ; ces 113 vecteurs rangés par (dy, dx) croissant) de rang hache(numero − 1, graine)
+mod 113 (numero − 1 : le numéro du gisement dans le lieu ; le monde numérote à partir de 1) ; classe de la matière de
+départ (`initial`) : 0 petite (< 200), 1 moyenne (< 1 000), 2 riche. Elle contient toujours le gisement (|décalage| ≤ 6).
+
 ### 3.9 Les cœurs et le trésor (`coeur.js`)
 
 Chaque organisme porte ses cœurs, quatre au plus, dans `org.etat.coeurs` (cahier du jalon 1, § 7.3, tâche 2).
@@ -650,6 +675,7 @@ liste vide). Chacun porte `tic` et `type`.
 |---|---|---|
 | `gisementAtteint` | numero, k, x, y, org | une fois par gisement : la première seconde où une cellule d'un organisme est posée dessus (org : le plus petit identifiant présent) |
 | `gisementEpuise` | numero, k, x, y | une fois par gisement : la première seconde où son reste est nul |
+| `gisementRevele` | gisement, org | une fois par gisement et par organisme : une cellule du gisement est révélée à l'organisme (naissance à 12 cellules au plus, § 3.8 ; dès le chargement pour les cellules de départ), ou le gisement est posé sur une cellule déjà révélée |
 | `intentionAtteinte` | org, numero, x, y | une cellule de l'organisme occupe la cible de l'intention (vérifié à l'appel, puis une fois par seconde) |
 | `coupe` | org, cellules, x0, y0, x1, y1, partiel | après chaque commande `couper` valide (cellules : le nombre de cellules tuées, 0 compris ; partiel : 1 si un cœur a arrêté la coupe, § 4, 0 sinon) |
 | `coeurRepu` | org, coeur, k | le cœur devient repu du nutriment k (§ 3.9) ; coeur : son rang dans les cœurs de l'organisme (0 : le cœur de départ) |
@@ -759,7 +785,7 @@ Ce tableau est écrit par `node tools/modele.mjs --ecrire` à partir de `paramet
 | `phiExploratrice` | 0,4 | concentration | une exploratrice ne puise qu'au-dessus de ce niveau (surplus) | 0 à 1,5 |
 | `bloc` | 16 | cellules | une seule exploratrice par bloc de bloc × bloc cellules (inhibition latérale) | non |
 | `mucusBloquant` | 0,5 | - | une pointe n'entre pas dans le mucus plus frais que ce niveau (sauf attrait, gisement ou odeur) | 0 à 1 |
-| `wNourriture` | 3 | note | prime d'une cellule libre posée sur un gisement | 0 à 10 |
+| `wNourriture` | 3 | note | prime d'une cellule libre posée sur un gisement révélé à l'organisme et non vide | 0 à 10 |
 | `wOdeur` | 2 | note | poids de l'odeur des gisements | 0 à 10 |
 | `wMucus` | 2 | note | pénalité du mucus (mémoire externe des lieux déjà parcourus) | 0 à 10 |
 | `wBruit` | 1 | note | poids du bruit fixe (retiré à chaque époque) | 0 à 5 |

@@ -53,7 +53,7 @@ export const SCALAIRES = {
   phiExploratrice: [0.4, 'concentration', 'une exploratrice ne puise qu\'au-dessus de ce niveau (surplus)'],
   bloc: [16, 'cellules', 'une seule exploratrice par bloc de bloc × bloc cellules (inhibition latérale)'],
   mucusBloquant: [0.5, '-', 'une pointe n\'entre pas dans le mucus plus frais que ce niveau (sauf attrait, gisement ou odeur)'],
-  wNourriture: [3, 'note', 'prime d\'une cellule libre posée sur un gisement'],
+  wNourriture: [3, 'note', 'prime d\'une cellule libre posée sur un gisement révélé à l\'organisme et non vide'],
   wOdeur: [2, 'note', 'poids de l\'odeur des gisements'],
   wMucus: [2, 'note', 'pénalité du mucus (mémoire externe des lieux déjà parcourus)'],
   wBruit: [1, 'note', 'poids du bruit fixe (retiré à chaque époque)'],
