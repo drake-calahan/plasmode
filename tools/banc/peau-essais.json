@@ -204,5 +204,92 @@
     }
    }
   }
+ ],
+ "d": [
+  {
+   "nom": "s1-d20",
+   "r": {
+    "agent": {
+     "capteur": 4,
+     "vitesse": 24
+    },
+    "diff": 0.05,
+    "densite": 0.2
+   }
+  },
+  {
+   "nom": "s1-d20-dif10",
+   "r": {
+    "agent": {
+     "capteur": 4,
+     "vitesse": 24
+    },
+    "diff": 0.1,
+    "densite": 0.2
+   }
+  },
+  {
+   "nom": "s1-d20-nb",
+   "r": {
+    "agent": {
+     "capteur": 4,
+     "vitesse": 24
+    },
+    "diff": 0.05,
+    "densite": 0.2,
+    "biaisCap": 0,
+    "elan": 0
+   }
+  },
+  {
+   "nom": "s1-d20-att0",
+   "r": {
+    "agent": {
+     "capteur": 4,
+     "vitesse": 24
+    },
+    "diff": 0.05,
+    "densite": 0.2,
+    "attrait": {
+     "poids": 0
+    }
+   }
+  },
+  {
+   "nom": "s15-d20",
+   "r": {
+    "agent": {
+     "capteur": 5,
+     "vitesse": 29
+    },
+    "diff": 0.1,
+    "densite": 0.2
+   }
+  },
+  {
+   "nom": "s15-d25",
+   "r": {
+    "agent": {
+     "capteur": 5,
+     "vitesse": 29
+    },
+    "diff": 0.1,
+    "densite": 0.25
+   }
+  },
+  {
+   "nom": "s1-d20-t9",
+   "r": {
+    "agent": {
+     "capteur": 4,
+     "vitesse": 24
+    },
+    "diff": 0.05,
+    "densite": 0.2,
+    "poids": {
+     "tronc": 9
+    }
+   }
+  }
  ]
 }
