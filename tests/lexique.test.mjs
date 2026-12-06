@@ -11,11 +11,88 @@ import { avancer } from '../src/logique/monde.js';
 import { lireStructures, TYPES, CAPS } from '../src/logique/structures/index.js';
 import { sceneJeu } from './aides-structures.mjs';
 
-const FAMILLES = ['Structures', 'Formes du corps', 'Organes et tissus', 'Tableau de bord', 'Commandes et boutons',
-  'Actes propres à un lieu', 'Lentilles', 'Bandeau, feuille du bilan et états du cœur', 'Feuille du bas et carte de lecture',
-  'Écrans', 'Crans et réglages', 'Classes de tache', 'Nutriments et sources', 'Lieux', 'Rivales et souches',
-  'Pulsions des rivales', 'Observateurs et interventions', 'Relations', 'Victoires', 'Fins de campagne',
-  'Catégories de marques', 'Locus', 'Allèles', 'Héritages', 'Modes', 'Archétypes'];
+// Copie figée de la conception (révision 3), écrite à part de lexique.js, qui doit lui être identique : l'annexe
+// [lexique] (chaque cellule coupée aux virgules et aux points-virgules ; les trois cellules dépliées selon l'en-tête de
+// lexique.js), la table de renommage de [controles] (avec « Steiner » et « articulation », que le cahier du premier lieu
+// jouable refuse aussi, § 5.2) et les termes que le carnet n'emploie jamais. La liste est close : on ne retouche ni cette
+// copie ni lexique.js pour faire passer un texte. Un nom qui manque se signale au rapport du lot, et la conception tranche.
+const ANNEXE = {
+  'Structures': ['Tronc', 'Artère', 'Delta', 'Éventail', 'Étoile', 'Avancée', 'Boucle', 'Anneau', 'Fourche',
+    'Empreinte', 'Veine en déclin', 'Pont', 'Charnière', 'Isthme', 'Fragment', 'Plexus', 'Bassin'],
+  'Formes du corps': ['Filet', 'Archipel', 'Harpon', 'Bulbe'],
+  'Organes et tissus': ['Citerne', 'Sphincter', 'Cœur relais', 'Cœur provisoire', 'Bouche', 'Jardin', 'Enclos', 'Œil',
+    'Blindage', 'Siège', 'Glande', 'Sporange', 'Ganglion', 'Nerf', 'Cuirasse', 'Grenier', 'kyste', 'spore',
+    'Lobe gras'],
+  'Tableau de bord': ['Coût', 'Longueur', 'Détour', 'Fragilité', 'Maillage', 'Dépendance au cœur'],
+  'Commandes et boutons': ['Appel', 'Appel de route', 'Morsure', 'Nourrir d\'abord', 'Lever', 'Poussée', 'Trancher',
+    'Lame', 'Rétracter', 'Vouer', 'Fermer', 'Ouvrir', 'Enkyster', 'Déplacer le cœur', 'Traiter', 'Troc', 'Accepter',
+    'Semer', 'Réflexe', 'SI', 'ALORS', 'Écrire', 'Route', 'Charger', 'Décharger', 'Corps actif', 'Échelle',
+    'Exprimer', 'Ambition', 'Remplacer', 'Confirmer', 'Passer', 'Pouls', 'Temps', 'Lentille', 'Lire', 'Commencer',
+    'Continuer', 'Rejouer'],
+  'Actes propres à un lieu': ['Dévorer', 'Épargner', 'Tribut', 'Pacte', 'Fusionner', 'Amputation', 'Prise',
+    'Détourner une piste', 'Partage'],
+  'Lentilles': ['Flux', 'Solidité', 'Besoins', 'Traces', 'Signaux'],
+  'Bandeau, feuille du bilan et états du cœur': ['Revenu', 'Entretien', 'Pertes', 'Échanges', 'Surplus', 'Trésor',
+    'jetons', 'Cœur repu', 'Cœur affamé', 'Délié', 'Objectif', 'écart', 'arrondi'],
+  'Feuille du bas et carte de lecture': ['Vu', 'Pourquoi', 'Décision', 'Branche', 'biomasse', 'concentration',
+    'Stock', 'calibre', 'débit', 'reste'],
+  'Écrans': ['carte de titre', 'carte de fin', 'planche datée', 'carte de lecture', 'pioche', 'carnet', 'Jour',
+    'aparté', 'conseil', 'puce', 'épingle', 'ruban', 'loupe', 'feuille'],
+  'Crans et réglages': ['Calme', 'Franc', 'Fort', 'Curiosité', 'Curiosité 0', 'Curiosité 1', 'Curiosité 2', 'Garde',
+    'Garde Forte', 'Garde Moyenne', 'Garde Faible', 'Forte', 'Moyenne', 'Faible', 'Retenue', 'Retenue Cueillir',
+    'Retenue Récolter', 'Retenue Piller', 'Cueillir', 'Récolter', 'Piller', 'Phase des relais'],
+  'Classes de tache': ['petite', 'moyenne', 'riche'],
+  'Nutriments et sources': ['S', 'P', 'M', 'sucre', 'protéines', 'minéraux', 'flocon', 'miette', 'détritus', 'lysat',
+    'colonie', 'carcasse', 'calcite', 'glucose', 'lumière'],
+  'Lieux': ['Éveil', 'Le détour', 'Premier contact', 'La lampe', 'Carmin', 'Mer de sel', 'La fièvre', 'Trois cœurs',
+    'Le dédale', 'L\'étau', 'Le noir', 'Le Léviathan', 'Le grand bac', 'Le couvercle', 'Le siphon', 'La réserve',
+    'Les murs', 'Sous la plinthe', 'La fourmilière', 'Le pouce', 'Lui', 'La rue', 'La ville'],
+  'Rivales et souches': ['Azur', 'Carmin', 'Lichen', 'Léviathan', 'Moisissure', 'Biofilm', 'Égout', 'Phage'],
+  'Pulsions des rivales': ['Voracité', 'Expansion', 'Prudence', 'Rancune', 'Flair'],
+  'Observateurs et interventions': ['laborantin', 'scalpel', 'vapeur', 'Vigilance', 'Lampe', 'Sel', 'Antibiotique',
+    'Javel', 'Chaleur', 'Alarme des fourmis', 'Alerte', 'Globules', 'pulvérisateur'],
+  'Relations': ['Humeur', 'Front commun', 'territoire', 'glyphe'],
+  'Victoires': ['Domination', 'Concorde', 'Ouvrage', 'Verdict', 'Évasion'],
+  'Fins de campagne': ['Croissance absolue', 'Symbiose', 'Mue', 'Dissémination'],
+  'Catégories de marques': ['Réseau', 'Organes', 'Apprentissage', 'Prédation', 'Alliance', 'Exploration', 'Sobriété'],
+  'Locus': ['Plasticité', 'Rythme', 'Largeur', 'Paroi', 'Métabolisme', 'Mémoire', 'Conduction', 'Reproduction'],
+  'Allèles': ['Maillée', 'Fidèle', 'Tranchante', 'Tachycarde', 'Bradycarde', 'Arythmie', 'Filamenteuse', 'Nappe',
+    'Éclaireuse', 'Chitineuse', 'Mucilage', 'Pigmentée', 'Fermentation', 'Phototrophe', 'Charognard',
+    'Empreintes longues', 'Horloge interne', 'Accoutumance vive', 'Myéline', 'Réflexe médullaire', 'Quorum',
+    'Anastomose', 'Sporulation aisée', 'Autotomie'],
+  'Héritages': ['Graine riche', 'Provision', 'Souvenir du sel', 'Greffe', 'Jeton'],
+  'Modes': ['Campagne', 'Boîte du jour', 'Lignée', 'Culture libre', 'Protocoles du laborantin'],
+  'Archétypes': ['Prédateur', 'Bâtisseur', 'Symbiote', 'Sobre'],
+};
+const TABLE = [
+  { ancien: 'Muer', unique: 'Exprimer', refuses: ['Muer'] },
+  { ancien: 'Jonction de Steiner ; point d\'articulation ; front (structure)', unique: 'Fourche ; Charnière ; Avancée',
+    refuses: ['Jonction de Steiner', 'point d\'articulation', { forme: 'Front', sauf: ['Front commun'] }, 'Steiner',
+      'articulation'] },
+  { ancien: 'Marque Symbiose ; victoire Symbiose ; victoire Réseau', unique: 'Alliance ; Concorde ; Ouvrage',
+    refuses: ['marque Symbiose', 'victoire Symbiose', 'victoire Réseau'] },
+  { ancien: 'Locus Front ; Pouls ; Signal', unique: 'Largeur ; Rythme ; Conduction',
+    refuses: ['locus Front', 'locus Pouls', 'locus Signal'] },
+  { ancien: 'Héritage Réserve ; Accoutumance', unique: 'Provision ; Souvenir du sel',
+    refuses: ['héritage Réserve', { forme: 'Accoutumance', sauf: ['Accoutumance vive'] }] },
+  { ancien: 'Autotomie (La fièvre)', unique: 'Amputation : un Trancher de tes propres veines à La fièvre, sans commande propre',
+    refuses: [{ forme: 'Autotomie', cartes: true }] },
+  { ancien: 'Épargne (cran du cœur)', unique: 'Garde : Forte, Moyenne, Faible', refuses: ['Épargne'] },
+  { ancien: 'Échange (acte) ; Échange (La rue) ; échange d\'hôte', unique: 'Troc ; Partage ; Charger et Décharger',
+    refuses: ['Échange', 'échange d\'hôte'] },
+  { ancien: 'Lentilles Faim ; Mémoire', unique: 'Besoins ; Traces', refuses: ['lentille Faim', 'lentille Mémoire'] },
+  { ancien: 'Catégorie de marques Mémoire', unique: 'Apprentissage', refuses: ['marques Mémoire'] },
+  { ancien: 'Pulsions Faim ; Territoire ; Curiosité', unique: 'Voracité ; Expansion ; Flair',
+    refuses: ['pulsion Faim', 'pulsion Territoire', 'pulsion Curiosité'] },
+  { ancien: 'Lobe de réserve (tissu passif)', unique: 'Grenier (le Lobe gras reste celui du cœur)', refuses: ['Lobe de réserve'] },
+  { ancien: 'Réserve d\'une cellule, à l\'écran', unique: 'Stock', refuses: [{ forme: 'Réserve', sauf: ['La réserve'] }] },
+  { ancien: 'Étage Réseau', unique: 'Veines', refuses: ['étage Réseau'] },
+  { ancien: 'Mode Souche', unique: 'Lignée', refuses: ['mode Souche'] },
+  { ancien: 'Morceau', unique: 'Fragment', refuses: ['Morceau'] },
+];
+const INTERDITS = ['jeton', 'marque', 'Vigilance', 'vocation', 'site', 'ronde', 'objectif', 'allèle', 'pioche', 'lentille',
+  'cran', 'Fourche', 'Charnière', 'ACM', 'Citerne', 'bandeau'];
+
 const conforme = (texte, options) => { const m = relever(texte, options); assert.equal(m.length, 0, decrireManques(texte, m)); };
 function refuse(texte, regle, forme, options) {
   const m = relever(texte, options);
@@ -40,44 +117,39 @@ const CONSEILS_EVEIL = [
   'Tab ou le bouton Lentille : voir ce que portent les veines.',
 ];
 
-test('lexique : la liste close de l\'annexe, 26 familles dans son ordre, figée, sans doublon dans une famille', () => {
-  assert.deepEqual(Object.keys(LEXIQUE), FAMILLES);
-  for (const [f, termes] of Object.entries(LEXIQUE)) {
-    assert.ok(termes.length > 0 && new Set(termes).size === termes.length, `${f} : des termes, chacun une fois`);
-    for (const t of termes) assert.ok(typeof t === 'string' && t === t.trim() && !/\s{2}/.test(t), `${f} : « ${t} »`);
-  }
+test('lexique : la liste close de l\'annexe, famille par famille et terme par terme, figée', () => {
+  assert.deepEqual(LEXIQUE, ANNEXE);
   assert.ok(Object.isFrozen(LEXIQUE) && Object.isFrozen(LEXIQUE.Structures) && Object.isFrozen(TERMES)
     && Object.isFrozen(RENOMMAGE) && Object.isFrozen(RENOMMAGE[1].refuses[2]) && Object.isFrozen(INTERDITS_CARNET), 'figé');
   assert.throws(() => LEXIQUE.Structures.push('Morceau'), TypeError);
-  assert.equal(new Set(TERMES).size, TERMES.length);
-  assert.deepEqual([...TERMES].sort(), [...new Set(Object.values(LEXIQUE).flat())].sort(), 'TERMES est l\'union des familles');
-  assert.equal(LEXIQUE.Structures.length, 17, 'les dix-sept structures de la conception');
-  for (const t of ['Tronc', 'Avancée', 'Fourche', 'Charnière', 'Fragment', 'Appel', 'Lever', 'Remplacer', 'Lentille', 'Flux',
-    'Trésor', 'Cœur repu', 'Cœur affamé', 'Stock', 'Grenier', 'Lobe gras', 'Éveil', 'flocon', 'épingle', 'Jour', 'Commencer',
-    'Continuer', 'Temps', 'Pouls', 'carte de lecture', 'Objectif']) assert.ok(TERMES.includes(t), `terme du J1 : ${t}`);
+  assert.deepEqual(TERMES, [...new Set(Object.values(ANNEXE).flat())], 'TERMES : chaque terme une fois, dans l\'ordre de sa première famille');
   for (const ancien of ['Muer', 'Morceau', 'Épargne', 'Échange', 'Steiner', 'articulation', 'Front', 'Réserve', 'Souche'])
     assert.ok(!TERMES.includes(ancien), `ancien nom absent : ${ancien}`);
 });
 
-test('lexique : les termes uniques de la table de renommage sont des termes de la liste', () => {
-  // « Veines » (ancien étage Réseau) manque à l'annexe de la conception : les étages viennent avec les organes, et l'annexe
-  // l'aura avec eux ; c'est le seul terme unique qui y manque
+test('lexique : la table de renommage et les termes interdits au carnet, tels que la conception les écrit', () => {
+  assert.deepEqual(RENOMMAGE, TABLE);
+  assert.deepEqual(INTERDITS_CARNET, INTERDITS);
+  // les termes uniques sont des termes de la liste ; « Veines » (ancien étage Réseau) manque à l'annexe de la conception :
+  // les étages viennent avec les organes, et l'annexe l'aura avec eux ; c'est le seul terme unique qui y manque
   const manquants = [];
-  for (const r of RENOMMAGE) for (const morceau of r.unique.split(' ; ')) {
+  for (const r of TABLE) for (const morceau of r.unique.split(' ; ')) {
     for (const t of morceau.replace(/\s*\(.*$/, '').replace(/\s*:.*$/, '').split(' et ')) if (!TERMES.includes(t)) manquants.push(t);
   }
   assert.deepEqual(manquants, ['Veines']);
-  assert.equal(RENOMMAGE.length, 16);
 });
 
-test('lexique : chaque forme refusée par la table de renommage l\'est en mot entier, dans les deux casses de la première lettre', () => {
-  for (const r of RENOMMAGE) for (const f of r.refuses) {
+test('lexique : chaque forme refusée par la table de renommage l\'est en mot entier, dans les deux casses, au singulier et au pluriel', () => {
+  for (const r of TABLE) for (const f of r.refuses) {
     const forme = typeof f === 'string' ? f : f.forme;
     refuse(forme, 'renommage', forme);
     refuse(`Une ${forme} ici.`, 'renommage', forme);
     refuse(`Une ${autreCasse(forme)} ici.`, 'renommage', autreCasse(forme));
-    for (const voisin of [`une ${forme}x ici`, `une x${forme} ici`])
-      assert.ok(!relever(voisin).some(m => m.regle === 'renommage' && m.forme.toLowerCase() === forme.toLowerCase()), `mot entier seulement : « ${voisin} »`);
+    // collée à une lettre, la forme n'est pas relevée (une forme plus courte qu'elle contient peut l'être)
+    for (const [voisin, debut] of [[`une ${forme}e ici`, 4], [`une x${forme} ici`, 5]])
+      assert.ok(!relever(voisin).some(m => m.regle === 'renommage' && m.position >= debut - 1 && m.position <= debut
+        && m.forme.length >= forme.length),
+        `mot entier seulement : « ${voisin} »`);
   }
   // les tournures permises, et Autotomie sur les cartes de la pioche et du génome
   conforme('Le Front commun tient.');
@@ -88,11 +160,30 @@ test('lexique : chaque forme refusée par la table de renommage l\'est en mot en
   refuse('Le Front avance, pas le Front commun.', 'renommage', 'Front');
   refuse('la réserve de la cellule', 'renommage', 'réserve');
   refuse('Accoutumance, puis Accoutumance vive.', 'renommage', 'Accoutumance');
-  conforme('Les Échanges du pouls.');   // le pluriel est la ligne du bandeau
+  conforme('Les Échanges du pouls.');   // écrit comme dans la liste, le pluriel est la ligne du bandeau
   conforme('La Mémoire, la Curiosité et le Réseau restent permis seuls.');
+  // un s ne contourne pas le renommage : pluriel d'une forme, premier mot d'une forme de plusieurs mots
+  for (const [texte, forme] of [['deux fronts', 'fronts'], ['en morceaux', 'morceaux'], ['Morceaux épars.', 'Morceaux'],
+    ['Réserves pleines.', 'Réserves'], ['Les épargnes.', 'épargnes'], ['les points d\'articulation', 'points d\'articulation'],
+    ['Les lentilles Mémoire et Flux.', 'lentilles Mémoire'], ['Une marque Mémoire.', 'marque Mémoire'],
+    ['Les pulsions Curiosité.', 'pulsions Curiosité'], ['Les victoires Réseau.', 'victoires Réseau'],
+    ['Les étages Réseau.', 'étages Réseau'], ['Les marques Symbiose.', 'marques Symbiose'],
+    ['Les échanges d\'hôte.', 'échanges d\'hôte'], ['les échanges du pouls', 'échanges'], ['Des Accoutumances.', 'Accoutumances'],
+    ['deux Autotomies', 'Autotomies'], ['les Jonctions de Steiner', 'Jonctions de Steiner'], ['des articulations', 'articulations']])
+    refuse(texte, 'renommage', forme);
+  conforme('Deux Fronts communs tiennent.');   // les tournures permises, au pluriel
+  conforme('Deux Accoutumances vives.');
+  conforme('deux Autotomies', { cartes: true });
+  // « Steiner » et « articulation » en mots entiers (cahier, § 5.2) ; une forme relevée dans une autre ne l'est qu'une fois
+  refuse('une articulation', 'renommage', 'articulation');
+  refuse('Steiner a vu juste.', 'renommage', 'Steiner');
+  const renommes = texte => relever(texte).filter(m => m.regle === 'renommage').map(m => m.forme);
+  assert.deepEqual(renommes('la Jonction de Steiner'), ['Jonction de Steiner']);
+  assert.deepEqual(renommes('le point d\'articulation'), ['point d\'articulation']);
+  assert.deepEqual(renommes('Les échanges d\'hôte.'), ['échanges d\'hôte']);
   // blancs insécables, apostrophe courbe
-  refuse('le point d’articulation', 'renommage');
-  refuse('la Jonction\u00a0de Steiner', 'renommage');
+  refuse('le point d’articulation', 'renommage', 'point d’articulation');
+  refuse('la Jonction\u00a0de Steiner', 'renommage', 'Jonction\u00a0de Steiner');
 });
 
 test('lexique : un mot à majuscule au milieu d\'une phrase est un terme de la liste, les termes de plusieurs mots lus d\'abord', () => {
@@ -108,11 +199,24 @@ test('lexique : un mot à majuscule au milieu d\'une phrase est un terme de la l
   refuse('Le corps du PLASMODE pousse.', 'hors-lexique', 'PLASMODE');
   refuse('cap NE', 'hors-lexique', 'NE');
   refuse('Un flocon Nord-Est.', 'hors-lexique', 'Nord');
-  refuse('Il pousse : Vite.', 'hors-lexique', 'Vite');   // deux-points ne termine pas une phrase
+  // où commence une phrase : au début, après un retour à la ligne, après . ! ? … suivis d'un blanc, à un guillemet ouvrant
+  // après un deux-points ; jamais après une virgule, un point-virgule, un tiret, ni un deux-points sans guillemet
+  refuse('Il pousse : Vite.', 'hors-lexique', 'Vite');
+  refuse('Le corps, Vite, pousse.', 'hors-lexique', 'Vite');
+  refuse('Le corps ; Vite, il pousse.', 'hors-lexique', 'Vite');
+  refuse('Jour 1 — Boîte 7, premier jour.', 'hors-lexique', 'Boîte');
+  conforme('Jour 1\nBoîte 7, premier jour.');   // un titre et son texte se séparent par un retour à la ligne
+  conforme('Écart 0,0\nArrondi +2');   // même après un nombre
+  conforme('Elle note : « Elle pousse. »');
+  conforme('Elle note\u00a0: «\u00a0Elle pousse.\u00a0»');
+  refuse('Fin.Vite', 'hors-lexique', 'Vite');
+  refuse('Oui…Vite', 'hors-lexique', 'Vite');
+  refuse('L\'Ennemi pousse.', 'hors-lexique', 'Ennemi');   // seul le premier morceau d'un mot ouvre la phrase
+  refuse('Appuie sur Espace.', 'hors-lexique', 'Espace');   // un nom de touche se met en tête de phrase
 });
 
 test('lexique : la voix du carnet n\'emploie aucun terme interdit, au singulier ni au pluriel ; les textes d\'Éveil passent', () => {
-  for (const t of INTERDITS_CARNET) {
+  for (const t of INTERDITS) {
     const pl = t.endsWith('eau') ? t + 'x' : t + 's';
     for (const forme of [t, pl, autreCasse(t)]) refuse(`Ce matin, ${forme} encore.`, 'carnet', forme, { carnet: true });
     assert.ok(!relever(`Ce matin, ${t} encore.`).some(m => m.regle === 'carnet'), `hors du carnet, « ${t} » n'est pas un interdit`);
