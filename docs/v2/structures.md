@@ -217,7 +217,8 @@ Une piste est une structure suivie d'une passe à l'autre. Pour chaque type, dan
 5. Les pistes finies sont retirées et les empreintes rangées de nouveau, sans trou, dans l'ordre de création.
 
 **Sursis par type.** La conception écrit « visible tant que l'absence ne dépasse pas 5 passes », mais le critère qui fait
-foi est d'au plus 0,2 retour à l'écran par tronc annoncé. Retours par tronc annoncé (`node tools/stabilite-structures.mjs
+foi est d'au plus 0,2 retour à l'écran par tronc annoncé (décision 8 d du directeur : les retours avant la fin, le
+clignotement ; un nom repris après une fin publiée et une absence d'au moins 30 s est une vie neuve, § 10.4). Retours par tronc annoncé (`node tools/stabilite-structures.mjs
 --param sursis=N`, cinq graines de la partie, trois de l'obstacle ; partie, obstacle, partie avec `bruitLongueur` 0,15,
 obstacle avec 0,15) : sursis 3 (prototype) 0,46, 0,27, 0,49, 0,87 ; **sursis 5 : 0,34, 0,19, 0,26, 0,43** ; **sursis
 10 : 0,15, 0,20, 0,14, 0,09**. Seul 10 tient le critère dans les quatre configurations : c'est la valeur gardée pour les
@@ -231,12 +232,18 @@ mesurées d'abord (avec 3, deux avancées sur six reviennent dans l'obstacle, 0,
 sans être observées 28,2 % du temps dans la partie, 41,8 % dans l'obstacle, 23,9 % avec le bruit, les plexus 30,8 %, les
 empreintes 7,7 %, les boucles 5,3 %, les deltas 5,6 % (§ 10.4).
 
-**Démentis : effet mesuré.** Coupe et boucle visibles sur des cellules communes (passes × paires) : partie 24 → 0,
-obstacle 137 → 0, aux deux bruits ; tronc et empreinte : obstacle 20, partie avec bruit 0,15 28 → 0 partout (avec l'empreinte hors des
-veines de la passe, § 4). Le prix : dans l'obstacle, l'anneau qui ferme le tour du mur clignote ; quand il est
-annoncé, les ponts qu'il double s'effacent, et ils reviennent (sans événement) quand il se rouvre — les retours de ponts
-dans la liste visible passent de 0,12 à 0,39 par pont annoncé dans l'obstacle (partie : 0,25 → 0,26). L'affichage suit la
-topologie observée au lieu de montrer deux affirmations contraires.
+**Démentis : effet mesuré** (`node tools/stabilite-structures.mjs … --param dementis=0` contre le réglage par défaut,
+mesure des contradictions du § 10.4 refaite au tour 2 : la charnière et la boucle sont aussi comptées quand la boucle
+passe par le gisement de la charnière ; cinq graines de la partie, trois de l'obstacle). Contradictions affichées entre
+une coupe et une boucle (passes × paires) : partie 56 → 0 (dont charnière et boucle 47), obstacle 126 → 0 (dont charnière et boucle
+57) ; avec `bruitLongueur` 0,15, aucune, avec ou sans démentis. Tronc et empreinte : aucune sans démentis dans les quatre
+configurations (l'empreinte est hors des veines de la passe, § 4 ; avant ce changement, obstacle 20 et partie avec bruit
+0,15 28). Le prix : quand l'anneau qui ferme le tour du mur est annoncé, les ponts et charnières en sursis qu'il double
+s'effacent, et ils reviennent (sans événement) s'il se rouvre — retours dans la liste visible par vie, sans puis avec les
+démentis : obstacle, ponts 0,12 → 0,39 et charnières 0,03 → 0,19 ; partie, ponts 0,25 → 0,26 et charnières 0,19 →
+0,24 ; inchangés avec le bruit 0,15 ; troncs inchangés partout (partie 0,15, et 0,14 avec le bruit ; obstacle 0,20,
+et 0,09 avec le bruit). L'affichage suit la topologie
+observée au lieu de montrer deux affirmations contraires.
 
 **Débordement** : une passe où la détection d'un type est incomplète n'annonce rien de neuf pour lui : les pistes
 appariées sont mises à jour ; aucune n'est ouverte, confirmée, ne revient ni ne change de classe ; aucun événement de ce
@@ -372,6 +379,10 @@ passe, pas de nom réservé après la fin) et le prototype reçoit les cellules 
   présences d'un tronc dans le prototype, 4 d'une fourche, 1 d'un pont et 1 d'une charnière dans
   le portage.
 - Événements : 476 de chaque côté, 471 en commun (genre, type, identifiant, poids) ; 9 événements d'empreinte en plus.
+- Refaite au tour 2, après les défauts 11, 2 et 3 et la décision 8 e : tous ces chiffres inchangés (l'outil met les
+  démentis à 0 avec les réglages du prototype ; aucune partie n'a de gisements collés ni de cadre au coin d'un mur) ;
+  `--reglages portage` : 452 contre 476, 238 en commun, comme avant ; `--bruit 0.15` : 432 événements dans le prototype,
+  433 dans le portage, 426 en commun.
 
 Chaque écart a sa cause, vérifiée en la retirant :
 
@@ -531,12 +542,24 @@ charnière (une cellule de la boucle à au plus 2 cellules de celle de la charni
 gisement) (passes × paires ; une charnière et une boucle observées toutes deux sont comptées à part, elles ne se
 contredisent pas).
 
-| scène | nœuds par passe (variation) | persistance t→t+1 / t+1→t | base seuil seul | troncs < 15 s | renaissances troncs / ponts / charnières | noms repris troncs / ponts / charnières | retours par vie de tronc | contradictions affichées | événements / min |
+**Retours et noms repris : décision 8 d du directeur** (06/12). Le critère de 0,2 par tronc compte les retours avant la
+fin (le clignotement) ; un nom repris après une fin publiée et une absence d'au moins 30 s est une vie neuve, pas un
+clignotement ; la table garde les deux colonnes. L'outil compte l'absence d'un nom repris de deux façons : depuis la
+dernière observation (l'absence que publie l'événement « retour ») et hors de la liste visible (plus courte du sursis,
+quand la structure a été montrée en sursis). Depuis la dernière observation, aucun nom n'est repris en moins de 30 s dans
+les quatre configurations : tous sont des vies neuves, et les retours par vie de tronc sont ceux de la table (0,15, 0,14,
+0,20, 0,09). Hors de la liste, un tronc de la partie et un de l'obstacle (graine 7, 25 s) reviennent en moins de 30 s ;
+comptés comme des retours, les retours par vie de tronc seraient de 0,17 et 0,25 (entre parenthèses dans la table) :
+lu ainsi, l'obstacle sans bruit dépasse 0,2 (6 retours pour 24 vies au lieu de 5 pour 25). La colonne « < 30 s liste,
+vue » de l'outil donne les deux comptes, par type ; ponts et charnières n'ont aucun nom repris en moins de 30 s (leur fin
+vient 55 passes après la dernière observation).
+
+| scène | nœuds par passe (variation) | persistance t→t+1 / t+1→t | base seuil seul | troncs < 15 s | renaissances troncs / ponts / charnières | noms repris troncs / ponts / charnières | retours par vie de tronc (absence hors de la liste) | contradictions affichées (charnière et boucle observées toutes deux) | événements / min |
 |---|---|---|---|---|---|---|---|---|---|
-| jeu, 5 graines, bruit 0 | 15,3 (0,20, 1,3 %) | 99,60 / 99,89 % | 99,39 / 99,76 % | 0 % | 0 / 0 / 0 % | 3 / 19 / 15 | 0,15 | 0 | 9,2 (1,74 majeurs) |
-| jeu, 5 graines, bruit 0,15 | 13,5 (0,17, 1,3 %) | 99,64 / 99,92 % | 99,40 / 99,77 % | 0 % | 0 / 0 / 0 % | 5 / 9 / 7 | 0,14 | 0 | 8,3 |
-| obstacle, 3 graines, bruit 0 | 12,2 (0,15, 1,3 %) | 99,64 / 99,90 % | 99,30 / 99,65 % | 0 % | 0 / 0 / 0 % | 4 / 5 / 7 | 0,20 | 0 | 7,7 |
-| obstacle, 3 graines, bruit 0,15 | 11,4 (0,14, 1,2 %) | 99,63 / 99,91 % | 99,55 / 99,86 % | 0 % | 0 / 0 / 0 % | 2 / 1 / 1 | 0,09 | 0 | 6,7 |
+| jeu, 5 graines, bruit 0 | 15,3 (0,20, 1,3 %) | 99,60 / 99,89 % | 99,39 / 99,76 % | 0 % | 0 / 0 / 0 % | 3 / 19 / 15 | 0,15 (0,17) | 0 (257) | 9,2 (1,74 majeurs) |
+| jeu, 5 graines, bruit 0,15 | 13,5 (0,17, 1,3 %) | 99,64 / 99,92 % | 99,40 / 99,77 % | 0 % | 0 / 0 / 0 % | 5 / 9 / 7 | 0,14 (0,14) | 0 (3) | 8,3 |
+| obstacle, 3 graines, bruit 0 | 12,2 (0,15, 1,3 %) | 99,64 / 99,90 % | 99,30 / 99,65 % | 0 % | 0 / 0 / 0 % | 4 / 5 / 7 | 0,20 (0,25) | 0 (91) | 7,7 |
+| obstacle, 3 graines, bruit 0,15 | 11,4 (0,14, 1,2 %) | 99,63 / 99,91 % | 99,55 / 99,86 % | 0 % | 0 / 0 / 0 % | 2 / 1 / 1 | 0,09 (0,09) | 0 (0) | 6,7 |
 
 Repères du prototype : persistance ≥ 99 % (tenu), troncs de moins de 15 s ≤ 12 % (tenu), renaissances ≤ 6 % (tenu,
 tous les types, quatre configurations). La part des passes d'affichage sans observation (sursis) est donnée au § 5.
@@ -564,6 +587,53 @@ première minute (60 passes) est aussi donnée à part, puis la suite (l'outil �
 passes du graphe maillé). Les mesures ci-dessous sont faites avec la chauffe du § 10.3 (code de la passe compilé avant
 la première seconde de jeu).
 
+**Cibles : décision 8 b du directeur (06/12), qui reprend la directive D12 de la conception finale** et remplace les
+cibles du cahier et de la consigne 6 : passe d'un seul tenant, au plus 1,5 ms en moyenne et 5 ms au pire vers 2 000
+cellules ; au plus 4 ms en moyenne et 99e centile au plus 10 ms sur le graphe maillé au pas 5 ; chauffe des fonctions au
+démarrage (`chauffe.js`, § 10.3) ; le décalage entre organismes reste. Rien n'est étalé sur plusieurs passes :
+l'étalement est le repli du J2, seulement si le budget du fil principal casse. Les mesures du contrôle du tour 1 tiennent
+ces cibles (graphe maillé : moyenne 3,78 ms, 99e centile 7,88 ms ; disque de 2 217 cellules : moyenne 0,99 ms, pire
+1,71 ms) ; le code ne change que si une correction du tour 2 fait repasser une mesure au-dessus d'une cible.
+
+**Tour 2 : aucune correction ne fait repasser une mesure au-dessus d'une cible.** Mesures entrelacées
+(`node tools/cout-entrelace.mjs --base <arbre de fbc3da8> --scene maille|gelose|jeu --essais 5`) de la base (fbc3da8,
+avant le tour) et de l'état final (après la décision 8 e) : un essai de chacune à tour de rôle, chacun dans un processus
+neuf (`cout-structures.mjs --une` de son arbre), 5 essais de chaque par série, charge relevée avant chaque essai (des rendus chrome-headless,
+priorité 19, prenaient 1,6 cœur sur 4 pendant les deux séries, et d'autres processus un cœur de plus pendant la
+première) ; médiane des 5 essais, entre parenthèses le meilleur, puis le pire des 5 :
+
+| scène | série, charge | version | moyenne (ms) | 99e centile | pire passe |
+|---|---|---|---|---|---|
+| graphe maillé, pas 5, 300 passes (9 845 cellules) | 1re, 5,9–6,3 | base | 4,36 (3,78) | 16,3 (13,2) | 33,3 (26,1) ; 55,8 |
+| | | final | 4,28 (3,75) | 11,4 (9,89) | 20,3 (12,8) ; 24,0 |
+| | 2e, 3,5–3,6 | base | 4,12 (3,86) | 13,6 (12,3) | 23,9 (16,0) ; 29,6 |
+| | | final | 4,10 (3,00) | 8,17 (7,08) | 14,4 (12,9) ; 15,0 |
+| — 2e série après la première minute (240 passes) | | base | 3,94 (3,65) | 8,25 (6,43) | 9,52 (6,58) ; 10,7 |
+| | | final | 4,00 (2,91) | 7,63 (5,27) | 8,17 (5,36) ; 10,1 |
+| disque sur gélose, 2 217 cellules | 1re, 4,5–4,9 | base | 0,973 (0,903) | 5,06 (1,71) | 5,06 (1,71) ; 9,63 |
+| | | final | 0,904 (0,792) | 1,64 (1,60) | 1,64 (1,60) ; 9,35 |
+| | 2e, 3,1–3,5 | base | 1,13 (0,969) | 2,27 (1,56) | 2,27 (1,56) ; 6,05 |
+| | | final | 0,909 (0,902) | 1,86 (1,65) | 1,86 (1,65) ; 3,11 |
+| partie de référence, graine 7, 600 s (436 cellules en moyenne, 918 au plus) | 1re, 4,5–5,0 | base | 0,353 (0,326) | 2,29 (0,815) | 5,25 (2,53) ; 8,53 |
+| | | final | 0,290 (0,275) | 0,802 (0,572) | 3,75 (0,637) ; 9,53 |
+| | 2e, 3,3–3,5 | base | 0,374 (0,317) | 0,855 (0,697) | 4,22 (3,65) ; 19,1 |
+| | | final | 0,340 (0,318) | 0,844 (0,562) | 4,34 (1,99) ; 5,67 |
+
+- Vers 2 000 cellules (disque de 2 217 cellules) : moyenne ≤ 1,5 ms **tenue** (0,90 et 0,91 en médiane) ; pire ≤ 5 ms
+  **tenu** en médiane des essais (1,64 et 1,86 ms) et dans les 5 essais de la 2e série (3,11 au plus) ; dans la 1re
+  série, un essai sur 5 a une passe de 9,35 ms, comme la base (9,63), pendant que d'autres processus prenaient un cœur
+  entier et que le calcul pur témoin de l'essai voyait des trous de 2,4 ms.
+- Graphe maillé au pas 5 : 99e centile ≤ 10 ms **tenu** dans la 2e série (8,17 en médiane, aucun essai au-dessus :
+  9,70 au plus), pas en médiane dans la 1re, sous une charge de 6 (11,4 ; 9,89 au meilleur) ; moyenne ≤ 4 ms **à la
+  limite** : 4,10 et 4,28 en médiane, 3,00 et 3,75 au meilleur essai, 2 essais sur 5 sous 4 ms dans la 2e série — la base
+  fait de même (4,12 et 4,36) : c'est la charge, pas une correction du tour (mesure du contrôle : 3,78).
+- Partie de référence (436 cellules en moyenne : sous la taille des cibles) : moyenne 0,29 à 0,34 ms, 99e centile 0,80
+  à 0,84, pire passe 3,75 et 4,34 ms en médiane des essais (9,53 et 5,67 au pire), quand le calcul pur témoin voit des
+  trous de 1,6 à 8,6 ms ; à charge 1,5 à 1,7, au tour 1 : 0,86 à 1,56 ms (tableau ci-dessous).
+
+Le code n'a pas changé pour le coût au tour 2 (décision 8 b). Mesures du tour 1, même outil, sans entrelacement, avec
+les cibles du cahier alors en vigueur :
+
 | scène | cellules | moyenne (ms) | 99e centile | pire | charge, rendus |
 |---|---|---|---|---|---|
 | partie de référence, graine 7, 600 s, 1re série | 436 en moyenne, 918 au plus | 0,370 (0,320) | 0,898 (0,805) | 1,56 (1,36) ; 10,7 au pire des essais | 1,5–1,7 ; six chrome-headless à 103 % |
@@ -581,26 +651,20 @@ Avec l'outil du défaut (`cout.mjs`, meilleur, médiane et pire de 5 essais, cha
 graphe maillé (3 essais, charge 1,9) : moyenne 4,21 / 4,34 / 4,50 ms, 99e centile 8,98 / 11,2 / 15,5, première minute
 4,39 / 6,02 / 6,09 ms de moyenne et 20,1 / 20,5 / 27,2 ms au pire.
 
-Cibles :
-
-- partie de référence, moyenne ≤ 0,6 ms : **tenue** (0,31 à 0,37 en médiane des essais, première minute comprise) ;
-  pire ≤ 3 ms : **tenue en médiane** des essais (0,86 à 1,56 ms) et au meilleur essai (0,62 à 1,36), **pas dans tous les
-  essais** : dans chaque série, un essai sur cinq a une passe au-dessus (3,59 ms ; 10,7 ms dans la série où six rendus
-  tournaient, le calcul pur témoin de cet essai voyant lui-même un trou de 4,1 ms). Avant la chauffe : 6,1 à 7,9 ms en
-  médiane, la première minute de 4,8 à 5,4 ms ;
-- vers 2 000 cellules (disque compact sur gélose, le corps de la partie de référence n'en a que 900), moyenne ≤ 0,6 ms :
-  **non tenue** (0,99, meilleur 0,91) ;
-- graphe maillé de 10 000 cellules au pas 5, moyenne ≤ 3 ms et 99e centile ≤ 6 ms : **non tenues** (4,53 et 11,0 en
-  médiane, 3,98 et 8,72 au meilleur essai ; après la première minute 4,44 et 9,13). La chauffe a retiré les passes de
-  compilation (99e centile de la première minute : 15,9 ms contre 48,9 et 37,7 dans le défaut), pas le coût du travail.
+Avec les cibles du cahier (partie de référence 0,6 et 3 ms ; 0,6 ms vers 2 000 cellules ; graphe maillé 3 et 6 ms),
+ces mesures du tour 1 n'étaient pas toutes tenues ; avec celles de D12, elles le sont, sauf le graphe maillé en médiane
+des essais (moyenne 4,53 ms et 99e centile 11,0, avec six rendus en cours ; 3,98 et 8,72 au meilleur essai). La chauffe
+a retiré les passes de compilation (99e centile de la première minute du graphe maillé : 15,9 ms au tour 1 contre 48,9
+et 37,7 dans le défaut), pas le coût du travail.
 
 D'où vient le coût du graphe maillé (temps par étape d'une passe moyenne, relevé avant les corrections du § 10.3 ; la
 moyenne de la passe n'a pas bougé depuis, 4,51 ms alors et 4,53 ms ici, et les résultats sont les mêmes) : tableau de bord 0,79 ms (4,6 au pire : les passes qui
 recalculent les chemins entre les 89 terminaux, une sur 5, 1,8 à 2,6 ms), isthme 0,58, suivi 0,46, composantes du corps
 0,46, faces 0,37, deltas 0,29, sections 0,27, élagage 0,22, balayage 0,21, fermeture 0,19, empreintes 0,18, tracé
-0,17. Pour tenir la cible, il faudrait retirer un tiers du travail : étaler le calcul des chemins sur la période (il
-coûte autant qu'une passe entière quand il tombe) et partager entre les étapes les parcours du corps (composantes,
-érosion de l'isthme, avancées, qui balaient chacun les cellules de l'organisme). Ce n'est pas fait.
+0,17. Ce qui pourrait encore être retiré si le budget du fil principal cassait (repli du J2, D12) : étaler le calcul des
+chemins sur la période (il coûte autant qu'une passe entière quand il tombe) et partager entre les étapes les parcours
+du corps (composantes, érosion de l'isthme, avancées, qui balaient chacun les cellules de l'organisme). Rien n'est étalé
+(décision 8 b : passe d'un seul tenant).
 
 D'où viennent les passes longues qui restent :
 
@@ -623,7 +687,7 @@ D'où viennent les passes longues qui restent :
 |---|---|
 | sursis 10 passes au lieu de 3 pour les types à éclipses (tronc, pont, charnière), `sursisCourt` 4 pour les autres | retours d'un tronc dans la liste visible sous 0,2 par tronc annoncé ; les autres types n'ont aucun retour de moins avec un sursis long et sont montrés plus longtemps sans être observés (§ 5, § 10.4) |
 | nom réservé après la fin (`memoireNom`, 300 passes) : la même structure qui revient reprend son nom (« retour ») | le nom ne change plus sur une veine immobile : renaissances de ponts 12,3 % → 0, de charnières 10,2 % → 0 (§ 5, § 10.4) |
-| démentis : une coupe (pont, charnière) et une boucle, un tronc et une empreinte, visibles, jamais affichés sur les mêmes cellules ; celle qui est en sursis devient latente | deux affirmations contraires à l'écran (partie 24, obstacle 137 passes × paires coupe et boucle → 0) ; prix : retours de ponts dans l'obstacle 0,12 → 0,39 (§ 5) |
+| démentis : une coupe (pont, charnière) et une boucle, un tronc et une empreinte, visibles, jamais affichés sur les mêmes cellules ; celle qui est en sursis devient latente | deux affirmations contraires à l'écran (partie 56, obstacle 126 passes × paires coupe et boucle → 0, mesure du § 10.4) ; prix : retours de ponts dans l'obstacle 0,12 → 0,39, de charnières 0,03 → 0,19 (§ 5) |
 | `reamincir` après l'élagage | squelette mince : pas de boucle sans aire comptée comme un cycle sans face (§ 2, § 10.1) |
 | fermeture : une cellule d'un autre organisme compte comme un mur ; une face compte le corps d'un rival à part du vide | deux veines de part et d'autre d'un brin d'un rival ne se soudent pas en un cordon qui l'englobe (§ 2, § 3) |
 | diagonale du masque coupée au coin d'un mur, sauf si l'arête est une veine ou si l'autre cellule de coin est dans le masque | consigne 4 : rien ne passe en diagonale entre deux murs (§ 2, § 3) ; là où le masque passe par l'autre coin, l'amincissement reste celui du prototype (décision 8 e : cadre de 4 × 2 avec un mur au coin, aire 8 et pas de boucle ; mur d'une cellule dans un cordon de 3, pas de cycle) |

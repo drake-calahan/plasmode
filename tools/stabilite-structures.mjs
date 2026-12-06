@@ -15,7 +15,11 @@
 //     (sursis, mémoire latente), durée des absences (passes), retours par vie (une vie : une annonce, ou un nom repris
 //     après la fin) ; à part, les noms repris après la fin (la même structure revient : « retour » après « fin », nom
 //     réservé par memoireNom) et leur absence ; part des passes d'affichage où la structure n'est pas observée (en
-//     sursis) ;
+//     sursis). Décision 8 d du directeur : un nom repris après une fin publiée et une absence d'au moins 30 s est une
+//     vie neuve, pas un clignotement ; un nom repris après moins de 30 s d'absence compte donc comme un retour. L'absence
+//     est comptée de deux façons : hors de la liste visible (« liste ») et depuis la dernière observation (« vue », celle
+//     de l'événement « retour », plus longue du sursis) ; retours/vie suit l'absence publiée (vue), entre parenthèses
+//     la lecture la plus stricte (liste) ;
 //   - contradictions affichées (passes × paires) : un pont et une boucle visibles qui partagent des cellules ; une
 //     charnière et une boucle visibles dont l'une est en sursis, la boucle passant par le nœud de la charnière (une de ses
 //     cellules à au plus 2 cellules de la cellule de la charnière ou, sur un gisement, de l'une des cellules du gisement :
@@ -45,7 +49,7 @@ for (let a = 0; a < args.length; a++) {
   else throw new Error(`option inconnue ${v}`);
 }
 const BASE = { seuilBas: o.param.seuilHaut ?? PARAMETRES.seuilHaut[0], fermeture: 0, pelage: 0, eperon: 0, brinIsole: 0, fusion: -1 };
-const DELAI = 200, RECOUVRE = 0.3, iType = nom => TYPES.findIndex(t => t.nom === nom);
+const DELAI = 200, RECOUVRE = 0.3, NOUVELLE_VIE = 30, iType = nom => TYPES.findIndex(t => t.nom === nom);
 
 // persistance du squelette entre deux passes, dans les deux sens (à une cellule près)
 function persistance(N, L) {
@@ -71,7 +75,7 @@ function jouer(graine) {
   const X = monde.travail.structures, Xb = creerTravail(monde, parametresStructures({ ...o.param, ...BASE }));
   const orgB = { id: org.id, P: org.P, etat: org.etat, structEtat: new Float64Array(NE) }, mvB = new Uint8Array(monde.N);
   const pR = persistance(monde.N, monde.L), pB = persistance(monde.N, monde.L);
-  const st = TYPES.map(() => ({ annoncees: 0, fins: 0, courtes: 0, vies: 0, renaissances: 0, sorties: 0, retours: 0, absences: [], affiche: 0, sursis: 0, noms: 0, absencesNoms: [] }));
+  const st = TYPES.map(() => ({ annoncees: 0, fins: 0, courtes: 0, vies: 0, renaissances: 0, sorties: 0, retours: 0, absences: [], affiche: 0, sursis: 0, noms: 0, nomsCourts: 0, nomsCourtsVus: 0, absencesNoms: [] }));
   const ev = [0, 0, 0, 0], recentes = [], dernieres = new Map(), vus = new Map(), sortie = [];
   const marque = new Int32Array(monde.N), contra = { coupeBoucle: 0, charniereBoucle: 0, charniereBoucleObservees: 0, troncEmpreinte: 0 }; let tampon = 0;
   // cellules du gisement d'une cellule (index refait quand le nombre de gisements change), null hors des gisements
@@ -97,13 +101,17 @@ function jouer(graine) {
       const s = sortie[k], ty = iType(s.type); ici.add(s.id); dernieres.set(s.id, Int32Array.from(s.cellules));
       if (compter) { st[ty].affiche++; if (s.manques > 0) st[ty].sursis++; }
       const v = vus.get(s.id);
-      if (!v) { vus.set(s.id, { ty, dernier: passes, dehors: false }); continue; }
+      if (!v) { vus.set(s.id, { ty, dernier: passes, vu: passes, dehors: false }); continue; }
       if (v.dehors) {
-        if (v.fini) { st[ty].noms++; st[ty].absencesNoms.push(passes - v.dernier - 1); v.fini = false; }   // nom repris après la fin
+        if (v.fini) {   // nom repris après la fin ; moins de 30 s d'absence de la liste : un retour (décision 8 d)
+          const a = passes - v.dernier - 1, av = passes - v.vu - 1; st[ty].noms++; st[ty].absencesNoms.push(a); v.fini = false;
+          if (a * 10 * monde.dt < NOUVELLE_VIE) st[ty].nomsCourts++;
+          if (av * 10 * monde.dt < NOUVELLE_VIE) st[ty].nomsCourtsVus++;
+        }
         else { st[ty].retours++; st[ty].absences.push(passes - v.dernier - 1); }
         v.dehors = false;
       }
-      v.dernier = passes;
+      v.dernier = passes; if (s.manques === 0) v.vu = passes;
     }
     for (const [id, v] of vus) if (!ici.has(id) && !v.dehors && v.dernier === passes - 1) { v.dehors = true; st[v.ty].sorties++; }
     // contradictions affichées : pont et boucle, tronc et empreinte, visibles ensemble sur des cellules communes ; charnière
@@ -159,7 +167,7 @@ function jouer(graine) {
 
 const pc = (a, b) => (b ? `${(100 * a / b).toFixed(1)} %` : '–').padStart(8);
 const med = a => { if (!a.length) return '–'; const s = a.slice().sort((x, y) => x - y); return s[s.length >> 1]; };
-const tot = TYPES.map(() => ({ annoncees: 0, fins: 0, courtes: 0, vies: 0, renaissances: 0, sorties: 0, retours: 0, absences: [], affiche: 0, sursis: 0, noms: 0, absencesNoms: [] }));
+const tot = TYPES.map(() => ({ annoncees: 0, fins: 0, courtes: 0, vies: 0, renaissances: 0, sorties: 0, retours: 0, absences: [], affiche: 0, sursis: 0, noms: 0, nomsCourts: 0, nomsCourtsVus: 0, absencesNoms: [] }));
 const T = { ev: [0, 0, 0, 0], minutes: 0, nN: 0, dN: 0, pRav: 0, pRar: 0, pBav: 0, pBar: 0, n: 0, coupeBoucle: 0, charniereBoucle: 0, charniereBoucleObservees: 0, troncEmpreinte: 0 };
 const params = Object.entries(o.param).map(([k, v]) => `${k}=${v}`).join(' ');
 console.log(`stabilité des structures : scène ${o.scene}, bruitLongueur ${o.bruit}, ${o.secondes} s, mesures après ${o.debut} s${params ? ', ' + params : ''}`);
@@ -168,18 +176,20 @@ for (const g of o.graines) {
   T.minutes += r.minutes; T.nN += r.nN; T.dN += r.dN; T.n++;
   T.pRav += r.pR.av / r.pR.n; T.pRar += r.pR.ar / r.pR.n; T.pBav += r.pB.av / r.pB.n; T.pBar += r.pB.ar / r.pB.n;
   r.ev.forEach((v, i) => { T.ev[i] += v; });
-  r.st.forEach((s, i) => { const x = tot[i]; for (const k of ['annoncees', 'fins', 'courtes', 'vies', 'renaissances', 'sorties', 'retours', 'affiche', 'sursis', 'noms']) x[k] += s[k]; x.absences.push(...s.absences); x.absencesNoms.push(...s.absencesNoms); });
+  r.st.forEach((s, i) => { const x = tot[i]; for (const k of ['annoncees', 'fins', 'courtes', 'vies', 'renaissances', 'sorties', 'retours', 'affiche', 'sursis', 'noms', 'nomsCourts', 'nomsCourtsVus']) x[k] += s[k]; x.absences.push(...s.absences); x.absencesNoms.push(...s.absencesNoms); });
   T.coupeBoucle += r.contra.coupeBoucle; T.charniereBoucle += r.contra.charniereBoucle; T.charniereBoucleObservees += r.contra.charniereBoucleObservees; T.troncEmpreinte += r.contra.troncEmpreinte;
   const tr = r.st[iType('tronc')];
   console.log(`graine ${g} : ${r.cellules} cellules à la fin ; nœuds ${r.nN.toFixed(1)} (Δ ${r.dN.toFixed(2)} par passe) ; squelette persistant t→t+1 ${pc(r.pR.av, r.pR.n)}, t+1→t ${pc(r.pR.ar, r.pR.n)} (base seuil seul ${pc(r.pB.av, r.pB.n)}, ${pc(r.pB.ar, r.pB.n)}) ; troncs annoncés ${tr.annoncees}, retours ${tr.retours} ; événements/min ${((r.ev[1] + r.ev[2] + r.ev[3]) / r.minutes).toFixed(2)}`);
 }
 console.log(`\nTOTAL : ${o.graines.length} parties, ${T.minutes.toFixed(0)} min de jeu`);
 console.log(`nœuds par passe ${(T.nN / T.n).toFixed(1)}, variation ${(T.dN / T.n).toFixed(2)} (${(100 * T.dN / T.nN).toFixed(1)} %) ; squelette persistant t→t+1 ${(100 * T.pRav / T.n).toFixed(2)} %, t+1→t ${(100 * T.pRar / T.n).toFixed(2)} % ; base seuil seul ${(100 * T.pBav / T.n).toFixed(2)} %, ${(100 * T.pBar / T.n).toFixed(2)} %`);
-console.log('type           annoncées  finies  < 15 s   renaiss.   vie moy. | sorties retours  absence méd.  retours/vie | noms repris (absence méd.) | affichée sans observation');
+console.log('type           annoncées  finies  < 15 s   renaiss.   vie moy. | sorties retours  absence méd.  retours/vie | noms repris (absence méd.) < 30 s liste, vue | affichée sans observation');
 TYPES.forEach((ty, i) => {
   const x = tot[i]; if (!x.annoncees && !x.fins) return;
-  const vies = x.annoncees + x.noms;
-  console.log(`${ty.nom.padEnd(14)} ${String(x.annoncees).padStart(9)} ${String(x.fins).padStart(7)} ${pc(x.courtes, x.fins)} ${pc(x.renaissances, x.annoncees)} ${(x.fins ? x.vies / x.fins : 0).toFixed(0).padStart(8)} s | ${String(x.sorties).padStart(7)} ${String(x.retours).padStart(7)} ${String(med(x.absences)).padStart(12)}   ${(vies ? x.retours / vies : 0).toFixed(2).padStart(10)} | ${String(x.noms).padStart(11)} (${String(med(x.absencesNoms)).padStart(4)})       | ${pc(x.sursis, x.affiche)}`);
+  // décision 8 d : un nom repris après moins de 30 s d'absence est un retour (absence publiée ; entre parenthèses, hors de la liste)
+  const rv = (x.retours + x.nomsCourtsVus) / Math.max(1, x.annoncees + x.noms - x.nomsCourtsVus);
+  const rl = (x.retours + x.nomsCourts) / Math.max(1, x.annoncees + x.noms - x.nomsCourts);
+  console.log(`${ty.nom.padEnd(14)} ${String(x.annoncees).padStart(9)} ${String(x.fins).padStart(7)} ${pc(x.courtes, x.fins)} ${pc(x.renaissances, x.annoncees)} ${(x.fins ? x.vies / x.fins : 0).toFixed(0).padStart(8)} s | ${String(x.sorties).padStart(7)} ${String(x.retours).padStart(7)} ${String(med(x.absences)).padStart(12)}   ${rv.toFixed(2).padStart(4)} (${rl.toFixed(2)}) | ${String(x.noms).padStart(11)} (${String(med(x.absencesNoms)).padStart(4)}) ${String(x.nomsCourts).padStart(8)}, ${String(x.nomsCourtsVus).padStart(3)} | ${pc(x.sursis, x.affiche)}`);
 });
 console.log(`contradictions affichées (passes × paires) : coupe (pont, charnière) et boucle ${T.coupeBoucle} (dont charnière ${T.charniereBoucle}) ; tronc et empreinte ${T.troncEmpreinte} ; pour mémoire, charnière et boucle observées toutes deux ${T.charniereBoucleObservees}`);
 console.log(`événements par minute : ${(T.ev[1] / T.minutes).toFixed(2)} majeurs (poids 1), ${(T.ev[2] / T.minutes).toFixed(2)} normaux, ${(T.ev[3] / T.minutes).toFixed(2)} détails ; ${((T.ev[1] + T.ev[2] + T.ev[3]) / T.minutes).toFixed(2)} en tout`);
