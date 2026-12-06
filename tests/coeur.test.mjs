@@ -126,3 +126,30 @@ test('solveur : le départ extrapolé économise des itérations (avec Jacobi co
   assert.ok(avec < sans, `DIC, itérations par tic : ${avec.toFixed(2)} avec, ${sans.toFixed(2)} sans`);
   assert.ok(avec < 0.5 * avecJ, `départ extrapolé, itérations par tic : DIC ${avec.toFixed(2)}, Jacobi ${avecJ.toFixed(2)}`);
 });
+
+test('semer : le disque est rogné à la maille ; centre hors de la maille, sur un mur ou déjà pris, ou rayon invalide : erreur, rien n\'est semé', () => {
+  const monde = creerMonde({ largeur: 10, hauteur: 10, graine: 1 });
+  installerRegles(monde);
+  const a = creerCorps(monde, { nom: 'a' }), b = creerCorps(monde, { nom: 'b' }), depart = matiere(monde, 0);
+  semer(monde, a, 5, 7, 3);   // le disque déborde sous la maille (y = 10) et sur la bordure de murs
+  const liste = Array.from(a.liste.subarray(0, a.n));
+  assert.ok(liste.every(i => Number.isInteger(i) && i >= 0 && i < monde.N && !monde.mur[i]), 'rien hors de la maille');
+  assert.ok(Number.isFinite(matiere(monde, 0)) && matiere(monde, 0) > depart);
+  assert.equal(monde.proprio[a.etat.coeur], a.id); assert.equal(monde.tissu[a.etat.coeur], 1);
+  avancer(monde); assert.ok(Number.isFinite(matiere(monde, 0)));
+  const avant = matiere(monde, 0);
+  for (const [cx, cy, r, quoi] of [[0, 5, 1, 'mur'], [5, 7, 1, 'cellule déjà prise'], [-3, 5, 1, 'hors de la maille'], [12, 5, 0, 'hors de la maille'], [2.5, 3, 1, 'non entier'], [2, 3, -1, 'rayon négatif'], [2, 3, 1.5, 'rayon non entier']]) {
+    assert.throws(() => semer(monde, b, cx, cy, r), /semer/, quoi);
+    assert.equal(b.n, 0, quoi); assert.equal(b.etat.coeur, -1, quoi);
+  }
+  assert.equal(matiere(monde, 0), avant);
+});
+
+test('placerCoeur : refuse une cellule qui n\'est pas à l\'organisme (mur, autre organisme, vide)', () => {
+  const { monde, org } = petitCorps(), c = org.etat.coeur;
+  for (const i of [0, 3 * monde.L + 3, monde.N + 5]) {
+    assert.throws(() => placerCoeur(monde, org, i), /placerCoeur/, `cellule ${i}`);
+    assert.equal(org.etat.coeur, c); assert.equal(monde.tissu[i] | 0, 0);
+  }
+  assert.equal(monde.tissu[c], 1);
+});

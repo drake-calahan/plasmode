@@ -24,17 +24,24 @@ export function boiteRonde(monde, cx, cy, R) {
 
 /**
  * Corps de départ : un disque de rayon r autour de (cx, cy), de biomasse m, nourri (concentration phi, réserve remplie
- * au niveau psi pour chaque nutriment) ; le cœur est au centre. À faire avant le premier tic (matière initiale).
+ * au niveau psi pour chaque nutriment) ; le cœur est au centre. À faire avant le premier tic (matière initiale). Le
+ * disque est rogné à la maille (ni mur ni cellule déjà prise). Le centre doit être une cellule libre de la maille et r un
+ * entier positif ou nul : sinon une erreur est levée et rien n'est semé.
  */
 export function semer(monde, org, cx, cy, r, { phi = 1.2, m = 1, psi = 1 } = {}) {
-  const P = org.P;
+  const P = org.P, L = monde.L, H = monde.H;
+  if (!(Number.isInteger(r) && r >= 0)) throw new RangeError(`semer : rayon ${r} (un entier positif ou nul)`);
+  if (!celluleValide(monde, cx, cy)) throw new RangeError(`semer : centre (${cx}, ${cy}) hors de la maille`);
+  const centre = cy * L + cx;
+  if (monde.mur[centre] || monde.proprio[centre]) throw new Error(`semer : le centre (${cx}, ${cy}) est un mur ou une cellule déjà prise`);
   for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
-    if (x * x + y * y > r * r) continue;
-    const i = (cy + y) * monde.L + cx + x;
+    const X = cx + x, Y = cy + y;
+    if (x * x + y * y > r * r || X < 0 || Y < 0 || X >= L || Y >= H) continue;
+    const i = Y * L + X;
     if (!naitre(monde, org, i, m)) continue;
     for (let k = 0; k < monde.K; k++) { monde.phi[k][i] = phi; monde.provision[k][i] = P.capaciteReserve[k] * m * psi; }
   }
-  placerCoeur(monde, org, cy * monde.L + cx);
+  placerCoeur(monde, org, centre);
 }
 
 /**

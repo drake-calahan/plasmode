@@ -137,11 +137,12 @@ export function ouverte(monde, i, d) {
 export function arete(monde, i, d) { return (d & 1 ? 4 * (i + monde.voisin[d]) : 4 * i) + (d >> 1); }
 
 /**
- * Fait naître la cellule i dans l'organisme `org`. Refusé (false) si la cellule est un mur ou déjà occupée.
- * Les champs de la cellule sont à leur valeur par défaut ; les règles installées les complètent (aLaNaissance).
+ * Fait naître la cellule i dans l'organisme `org`. Refusé (false) si i n'est pas un entier de la maille (0 à N − 1), ou
+ * si la cellule est un mur ou déjà occupée. Les champs de la cellule sont à leur valeur par défaut ; les règles
+ * installées les complètent (aLaNaissance).
  */
 export function ajouter(monde, org, i) {
-  if (monde.mur[i] || monde.proprio[i]) return false;
+  if ((i | 0) !== i || i < 0 || i >= monde.N || monde.mur[i] || monde.proprio[i]) return false;
   monde.proprio[i] = org.id; monde.pos[i] = org.n; org.liste[org.n++] = i;
   const f = monde.naissances; for (let a = 0; a < f.length; a++) f[a](monde, org, i);
   return true;

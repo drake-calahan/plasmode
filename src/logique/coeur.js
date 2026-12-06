@@ -10,8 +10,12 @@
 
 import { ordre, publier, ouverte } from './monde.js';
 
-/** Place le cœur de `org` sur la cellule i (elle doit appartenir à l'organisme). */
+/**
+ * Place le cœur de `org` sur la cellule i, qui doit lui appartenir (sinon une erreur : le cœur n'est jamais posé sur un
+ * mur ni sur un autre organisme) ; i = -1 : plus de cœur.
+ */
 export function placerCoeur(monde, org, i) {
+  if (i >= 0 && monde.proprio[i] !== org.id) throw new Error(`placerCoeur : la cellule ${i} n'est pas à l'organisme ${org.id}`);
   const c = org.etat.coeur;
   if (c >= 0 && monde.proprio[c] === org.id) monde.tissu[c] = 0;
   org.etat.coeur = i;

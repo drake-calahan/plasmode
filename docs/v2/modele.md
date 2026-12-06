@@ -391,7 +391,8 @@ Une fois par seconde :
 
 ### 3.9 Le cœur et le trésor (`coeur.js`)
 
-Le cœur est la cellule `org.etat.coeur`, dont `tissu` vaut 1 (`placerCoeur` remet à 0 celle de l'ancien cœur).
+Le cœur est la cellule `org.etat.coeur`, dont `tissu` vaut 1 (`placerCoeur` remet à 0 celle de l'ancien cœur, et lève
+une erreur si la cellule n'est pas à l'organisme : le cœur n'est jamais posé sur un mur ni sur un autre organisme).
 
 - **Prélèvement** : le puits h·(φ' − `phiCoeur`) du transport (§ 3.3). La quantité prise q entre au trésor
   (`crediterTresor`) : trésor += q, `cumul.coeur` += q ; ce qui dépasse `tresorMax` brûle (`cumul.gaspille`).
@@ -650,6 +651,9 @@ Options des règles (communes à tous les organismes, `installerRegles(monde, op
   (`GISEMENTS2`), corps de départ de 29 cellules sur un gisement de sucre ; le tissu contient les deux nutriments
   (`composition` 1,5 et 0,5), seul le sucre l'entretient ; le joueur scripté va d'abord chercher le nutriment qu'il n'a
   jamais extrait, puis celui qui lui manque le plus.
+- `semer(monde, org, cx, cy, r, { phi, m, psi })`, le corps de départ de ces scènes : un disque de rayon r, rogné à la
+  maille (ni mur ni cellule déjà prise), cœur au centre ; le centre doit être une cellule libre de la maille et r un
+  entier positif ou nul, sinon une erreur est levée et rien n'est semé.
 - `sceneCordon({ deuxGisements })` : l'expérience 1a du prototype, une bande de tissu de 11 × 52 cellules entre un
   gisement inépuisable et le cœur fixe, sans exploratrice ; avec `deuxGisements`, un second gisement sous le cœur.
 
@@ -729,6 +733,8 @@ autres gardent leur nom. Absents du prototype : `tresorMax`, `perte`, `poidsFlux
   (`org.liste`, puis les 4 arêtes de chaque cellule ; l'ordre de la maille du transport est refait à chaque tic).
   `tests/determinisme.test.mjs` : mêmes empreintes à chaque seconde, instantané restauré qui continue à l'identique,
   journal rejoué.
+- **Indices de la maille** : `ajouter` (et `naitre`, qui l'appelle) refuse un indice qui n'est pas un entier de 0 à
+  N − 1, comme un mur ou une cellule déjà prise (`tests/monde.test.mjs`).
 - **Rien de caché** : tout ce qui passe d'un tic au suivant est un champ déclaré, `monde.etat`, `org.etat` ou `org.P` ;
   `instantane` le copie en données simples (les champs en listes de nombres : l'instantané passe tel quel par JSON) et
   `restaurer` le remet après l'avoir vérifié en entier (type, longueur et valeurs de chaque champ, listes des organismes
