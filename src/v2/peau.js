@@ -109,7 +109,7 @@ export const REGLAGES_PEAU = {
   // de la v2, qui n'ont que 1 à 4 cellules de large, d'un boudin plein (essais c et d, tools/banc/peau-essais.json : trous des troncs
   // 4,6 % de leur enveloppe contre 6,5 % ici, tissu à 0,54 de luminance contre 0,59) ; un capteur et une vitesse moitié moindres,
   // une diffusion de 0,1, gardent des mailles dans ces veines étroites, avec les murs et la lumière de la v1 ----
-  agent: { vitesse: 29, capteur: 5, angle: 0.55, virage: 0.42, agitation: 0.12, saturation: 1.3, vie: 6 },
+  agent: { vitesse: 29, capteur: 5, angle: 0.55, virage: 0.42, agitation: 0.12, saturation: 1.3, vie: 6, mur: -60 },
   decay: 0.90, diff: 0.1,    // évaporation (celle de la v1) et diffusion de la piste, par pas
   hors: 0,            // hors du masque, la piste garde cette part par pas (0 : rien ne reste hors du corps)
   depot: 0.15,        // dépôt d'un agent par pas, en part de la saturation
@@ -164,7 +164,7 @@ export class Peau {
       attrait: new Float32Array(4),           // hauteur de la veine la plus fine, demi-largeur du profil (cellules), poids, -
       poids: new Float32Array(4),             // poids de naissance : tissu, veine la plus fine, tronc franc, -
       agent: new Float32Array(4),             // vitesse, distance du capteur, angle du capteur, virage
-      agent2: new Float32Array(4),            // agitation, saturation, durée de vie, -
+      agent2: new Float32Array(4),            // agitation, saturation, durée de vie, ce que lit un capteur hors du masque
       courant: new Float32Array(4),           // biais de cap vers l'aval, élan vers l'aval, -, -
       pulsation: new Float32Array(4),         // l'onde du pouls : nombre d'onde (par unité), phase (ω t), netteté, amplitude (0 au creux)
       pulsK: new Float32Array(4),             // surcroît de dépôt sur l'onde, éclat dans la composition, -, -
@@ -198,7 +198,7 @@ export class Peau {
     P.attrait[0] = R.attrait.fine; P.attrait[1] = R.attrait.largeur; P.attrait[2] = R.attrait.poids; P.attrait[3] = R.attrait.plateau;
     P.poids[0] = R.poids.tissu; P.poids[1] = R.poids.fine; P.poids[2] = R.poids.tronc; P.poids[3] = 0;
     P.agent[0] = a.vitesse * this.ech; P.agent[1] = a.capteur * this.ech; P.agent[2] = a.angle; P.agent[3] = a.virage;
-    P.agent2[0] = a.agitation; P.agent2[1] = a.saturation; P.agent2[2] = a.vie; P.agent2[3] = 0;
+    P.agent2[0] = a.agitation; P.agent2[1] = a.saturation; P.agent2[2] = a.vie; P.agent2[3] = a.mur ?? -60;
     P.courant[0] = R.biaisCap; P.courant[1] = R.elan; P.courant[2] = 0; P.courant[3] = 0;
     P.pulsation[0] = 2 * Math.PI / R.onde.longueur; P.pulsation[2] = R.onde.nettete;
     P.pulsK[0] = R.onde.depot; P.pulsK[1] = R.onde.eclat;

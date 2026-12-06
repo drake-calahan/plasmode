@@ -821,7 +821,7 @@ uniform vec4 uBoite;             // boîte englobante du corps affiché : x, y, 
 uniform vec4 uNaitre;            // probabilité de naissance, -, sursaut au front, -
 uniform vec4 uPouls;             // battement du courant (−1..1), -, -, systole
 uniform vec4 uAgent;             // vitesse, distance du capteur, angle du capteur, virage
-uniform vec4 uAgent2;            // agitation, saturation, durée de vie (s), -
+uniform vec4 uAgent2;            // agitation, saturation, durée de vie (s), ce que lit un capteur hors du masque
 uniform vec4 uAttrait;           // -, -, poids de l'attrait dans ce que flaire un agent, -
 uniform vec4 uCourant;           // biais de cap vers l'aval, élan vers l'aval, -, -
 layout(location=0) out vec4 oA;
@@ -839,11 +839,11 @@ void seedRnd(){
   rnd(); rnd();
 }
 // ce que flaire un capteur : sa piste, comme en v1 (au-delà de la saturation il la fuit : des mailles, pas des boudins), et un peu
-// l'attrait des veines ; hors du masque, un mur
+// l'attrait des veines ; hors du masque, uAgent2.w (un mur qu'on fuit de loin s'il est très négatif ; 0 : un vide qu'on longe)
 float sense(vec2 p){
   vec2 uv = p/uSim;
   vec4 c = textureLod(uChamp0, uv, 0.0);
-  if(c.r < 0.5) return -60.0;
+  if(c.r < 0.5) return uAgent2.w;
   float own = textureLod(uTrail, uv, 0.0).r, sat = uAgent2.y;
   return log(1.0 + min(own, sat)) - 0.9*max(0.0, own - sat) + uAttrait.z*c.g;
 }

@@ -5,6 +5,8 @@
 //     -Requete "mute&touch&dpr=2.6&toile=823x707&liste=a&t=577&phase=0.25" -Largeur 839 -Hauteur 802
 //   liste : le nom d'une liste de tools/banc/peau-essais.json (chaque essai : { nom, r } ; r passe à __v2.regler après __v2.defaut()) ;
 //   t : la seconde de jeu ; phase : la phase du pouls de la mesure ; pose : secondes de peau avant la mesure (défaut 5)
+// Chaque essai rend aussi C5 (hierarchie), C3 (couverture : tissu et veines, matière seule ; puis image entière hors grains et cible),
+// C4 (part de matière hors du corps, pixels dorés sur le verre) et la part des agents hors des cellules vivantes.
 // Captures : shots/essai-<liste>-<nom>.jpg
 import { readFileSync } from 'node:fs';
 import { outils } from './peau-outils.mjs';
@@ -52,11 +54,12 @@ export default async (a) => {
     if (n > 0) await ev(`__v2.figer(${n} / 60)`);
     await ev('__v2.vue()');
     const r = await ev(MESURE(`essai-${liste}-${e.nom}`));
-    const ag = await ev('__v2.compter()'), hi = await ev('__v2.hierarchie(false)');
+    const ag = await ev('__v2.compter()'), hi = await ev('__v2.hierarchie(false)'), c1 = await ev('__v2.couverture(true)'), c2 = await ev('__v2.couverture(false)');
     r.vivants = ag.vivants; r.partHorsCorps = +(ag.horsCorps / Math.max(1, ag.vivants)).toFixed(3); r.C5 = hi.rapportVue;
+    r.C3 = [c1.partTissu, c1.partVeines, c2.partTissuHg, c2.partVeinesHg]; r.C4 = [c1.partHors, c2.verre];
     r.phase = await ev('+__v2.peau.phase.toFixed(3)');
     const f = o => `lum ${o.lumMoy} clair ${o.partClaire} ep ${o.epMed} part ${o.part} pond ${o.pond}`;
-    out.essais[e.nom] = { court: `tout ${f(r.classes.tout)} | tissu ${f(r.classes.tissu)} | troncs ${f(r.classes.troncs)} | agents ${r.vivants} hors ${r.partHorsCorps} C5 ${r.C5}`, ...r };
+    out.essais[e.nom] = { court: `tout ${f(r.classes.tout)} | tissu ${f(r.classes.tissu)} | troncs ${f(r.classes.troncs)} | agents ${r.vivants} hors ${r.partHorsCorps} C5 ${r.C5} C3 ${r.C3.join(' ')} C4 ${r.C4.join(' ')}`, ...r };
   }
   await ev('__v2.defaut()');
   out.erreurs = await erreurs();
