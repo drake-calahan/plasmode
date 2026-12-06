@@ -11,7 +11,7 @@
 // moins 2 unités/s, au moins 60 % des paires dans le bon sens et un rapport aval/amont d'au moins 1,3 (une pente nulle échoue).
 //   node tools/conteneur.mjs tools/banc/peau-kymo.mjs --page v2.html --requete "mute&touch&dpr=2.6&t=300" --largeur 839 --hauteur 802
 //   options : t (s, défaut 300), lignes (défaut 720), pas (pas de peau entre deux rangées, défaut 1), nom (défaut peau-kymo),
-//   ecart (rangées entre les deux d'une paire, défaut 3), regler (réglages du pilote, clé=valeur séparées par des virgules :
+//   ecart (rangées entre les deux d'une paire, défaut 3), temps (passe-haut dans le temps sur ±N rangées, défaut 0 : aucun), regler (réglages du pilote, clé=valeur séparées par des virgules :
 //   &regler=derive=0,biaisFlux=1)
 // Captures : shots/<nom>-<profil>-<t>.jpg (kymographe, temps vers le bas ; à gauche brut, à droite ce qui bouge),
 // shots/<nom>-<profil>-<t>-tronc.jpg (le tronc cadré)
@@ -42,8 +42,13 @@ export default async (a) => {
     for (let s = 0; s < pas; s++) { await ev('__v2.avancer(1 / 60)'); const tk = await ev('__v2.monde.tick'); if (tk !== tic) { flux += await ev('window.__debit()'); tic = tk; } }
   }
   const L = Math.min(...rows.map(r => r.length)), R = rows.map(r => r.slice(0, L));
-  const moy = Array.from({ length: L }, (_, i) => R.reduce((u, r) => u + r[i], 0) / R.length);
-  const hp = r => r.map((v, i) => { let s = 0, n = 0; for (let j = i - 12; j <= i + 12; j++) if (j >= 0 && j < r.length) { s += r[j] - moy[j]; n++; } return v - moy[i] - s / n; });
+  // ce qui bouge : chaque rangée moins la moyenne de sa colonne, sur tout l'enregistrement (défaut) ou, avec &temps=N, sur les
+  // ±N rangées voisines (un passe-haut dans le temps : la dentelle, qui ne change qu'en quelques secondes, s'efface, et ce qui
+  // court le long du tronc reste) ; puis un passe-haut le long du chemin (±12 pixels)
+  const nT = Number(q.get('temps') || 0);
+  const moyG = Array.from({ length: L }, (_, i) => R.reduce((u, r) => u + r[i], 0) / R.length);
+  const moyK = k => { if (!nT) return moyG; const a = Math.max(0, k - nT), b = Math.min(R.length - 1, k + nT); return Array.from({ length: L }, (_, i) => { let s = 0; for (let j = a; j <= b; j++) s += R[j][i]; return s / (b - a + 1); }); };
+  const hp = (r, k) => { const moy = moyK(k); return r.map((v, i) => { let s = 0, n = 0; for (let j = i - 12; j <= i + 12; j++) if (j >= 0 && j < r.length) { s += r[j] - moy[j]; n++; } return v - moy[i] - s / n; }); };
   const H = R.map(hp), cumul = new Float64Array(33), hist = {};
   let somme = 0, poids = 0, bons = 0, mauvais = 0;
   const sf = Math.sign(flux);
