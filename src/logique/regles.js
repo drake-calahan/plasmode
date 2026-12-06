@@ -7,7 +7,8 @@
 //   enterrer) → (une fois par seconde : le mucus s'efface, le cœur séparé du gros du corps change de morceau) → cœurs
 //   (cœur affamé : choix calculé à chaque tic, déplacement une fois par seconde) → (une fois par seconde : les gisements
 //   sont recomptés et annoncés, les intentions atteintes sont retirées) → bilans (sommes faites à chaque tic, écrites une
-//   fois par seconde).
+//   fois par seconde) → (une fois par seconde, après les autres étapes de ce tic : la reconnaissance des structures du
+//   réseau fait sa passe, structures/).
 // « Une fois par seconde » : au tic de reste 9. Une étape d'une fois par seconde reste interprétée pendant des milliers de
 // tics, et l'interpréteur met en boîte chaque nombre à virgule qu'il calcule (une allocation) : celles qui calculent avec
 // des nombres à virgule (cœurs, bilans) sont appelées à chaque tic et n'écrivent qu'une fois par seconde ; les autres
@@ -27,6 +28,7 @@ import { installerCoeur, rassemblerCoeurs, suivreCoeurs } from './coeur.js';
 import { installerIntention, verifierIntentions } from './intention.js';
 import { installerCommandes } from './commandes.js';
 import { installerBilans, faireBilans } from './bilan.js';
+import { installerStructures } from './structures/index.js';
 
 /** Options des règles (communes à tous les organismes, gardées dans monde.etat.regles). */
 export const REGLES = {
@@ -36,13 +38,16 @@ export const REGLES = {
 
 /**
  * Installe les règles du corps. À appeler sur un monde neuf, avant de créer les organismes.
+ * `options.structures` : paramètres de la reconnaissance des structures (structures/parametres.js), ou false pour ne pas
+ * l'installer (mesures du corps seul).
  * @param {object} monde
- * @param {Partial<typeof REGLES>} [options]
+ * @param {Partial<typeof REGLES> & { structures?: object | false }} [options]
  */
 export function installerRegles(monde, options = {}) {
-  for (const nom of Object.keys(options)) if (!(nom in REGLES)) throw new RangeError(`installerRegles : option inconnue « ${nom} »`);
+  const { structures = {}, ...regles } = options;
+  for (const nom of Object.keys(regles)) if (!(nom in REGLES)) throw new RangeError(`installerRegles : option inconnue « ${nom} »`);
   monde.travail = {};
-  installerSol(monde, { ...REGLES, ...options });
+  installerSol(monde, { ...REGLES, ...regles });
   installerCorps(monde);
   installerPouls(monde);
   installerTransport(monde);
@@ -67,6 +72,7 @@ export function installerRegles(monde, options = {}) {
   etape(monde, 'intentions', verifierIntentions, { periode: 10, phase: 9 });
   // les bilans ne sont écrits qu'une fois par seconde (tic de reste 9), mais leurs sommes sont faites à chaque tic (bilan.js)
   etape(monde, 'bilans', m => faireBilans(m, m.tic % 10 === 9));
+  if (structures !== false) installerStructures(monde, structures);
   installerCommandes(monde);
   return monde;
 }

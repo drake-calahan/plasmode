@@ -1,0 +1,503 @@
+// Essais du suivi d'identité, des événements, du tableau de bord et de l'API des structures, sur des mondes dessinés :
+// plafonds (chacun débordé exprès, signal compté, types suspendus), gisement posé en cours de partie (consigne d),
+// fragments et dépendance au cœur indéfinie (consigne e), sursis et datation des fins (consigne f), poids des
+// événements, calcul des chemins du tableau de bord (seulement si le graphe a changé, au plus une passe sur cinq), API.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { poserGisement } from '../src/logique/sol.js';
+import { instantane, restaurer } from '../src/logique/monde.js';
+import { lireStructures, structureSous, premiereStructure, PARAMETRES, MESURES, TYPES } from '../src/logique/structures/index.js';
+import { evenementsReseau } from '../src/logique/structures/tableau.js';
+import { initialiserEtat, NE, E_TB, M, E_R_RELIES } from '../src/logique/structures/etat.js';
+import { mondeDessin, vivant, poserArete, veine, grain, tissu, tuer, coeur, passer, lire, parType, mondeMaille } from './aides-structures.mjs';
+import { E_NCELLULES } from '../src/logique/structures/etat.js';
+
+const annonces = (d, types) => d.evenements.filter(e => (e.genre === 'premier' || e.genre === 'naissance') && types.includes(e.structure)).length;
+const reseau = (d, mesure) => d.evenements.filter(e => e.genre === 'reseau' && e.valeurs.mesure === mesure);
+// coupe (D = 0) ou rétablit les arêtes d'une veine (cellules consécutives rendues par veine())
+const regler = (d, cells, D, Q) => { for (let k = 0; k + 1 < cells.length; k++) poserArete(d, cells[k], cells[k + 1], D, Q); };
+const SURSIS = PARAMETRES.sursis[0], MEMOIRE = PARAMETRES.memoire[0];
+
+// deux gisements reliés par une veine droite, cœur sur le premier
+function ligne(options = {}, y = 30, Q = 2) {
+  const d = mondeDessin({ options }); grain(d, 15, y); grain(d, 55, y); coeur(d, 15, y);
+  d.cells = veine(d, [[15, y], [55, y]], 40, Q); return d;
+}
+// étoile : gisement central, cinq feuilles
+function etoile(options = {}) {
+  const d = mondeDessin({ options }), c = [40, 30]; grain(d, ...c, 3); coeur(d, ...c);
+  for (let k = 0; k < 5; k++) { const a = 2 * Math.PI * k / 5, f = [Math.round(40 + 22 * Math.cos(a)), Math.round(30 + 22 * Math.sin(a))]; grain(d, ...f); veine(d, [c, f], 40, 1); }
+  return d;
+}
+// corps en haltère : deux carrés reliés par un couloir étroit (isthme)
+function haltere(options = {}) {
+  const d = mondeDessin({ options }); tissu(d, 5, 20, 19, 34); tissu(d, 20, 26, 29, 28); tissu(d, 30, 20, 44, 34); coeur(d, 12, 27);
+  for (let y = 20; y <= 34; y++) for (let x = 5; x < 44; x++) { const i = y * d.monde.L + x; if (d.monde.proprio[i] && d.monde.proprio[i + 1]) poserArete(d, i, i + 1, 1, 0); }
+  return d;
+}
+
+// ------------------------------------------------------------------------------------------------- plafonds
+
+test('structures : chaque plafond débordé exprès est compté (cumul et dernière passe) et suspend les annonces de ses types', () => {
+  const cas = [
+    ['gisements', () => ligne({ maxGisements: 1 }), ['tronc', 'pont', 'delta', 'boucle', 'charniere', 'fragment', 'etoile']],
+    ['noeuds', () => etoile({ maxNoeuds: 3 }), ['tronc', 'pont', 'etoile', 'charniere', 'fourche', 'plexus', 'boucle']],
+    ['segments', () => etoile({ maxSegments: 2 }), ['tronc', 'pont', 'etoile', 'charniere', 'fourche', 'plexus', 'boucle']],
+    ['faces', () => mondeMaille({ L: 100, H: 80, R: 22, S: 6, options: { maxFaces: 2 } }), ['boucle']],
+    ['candidats', () => etoile({ maxCandidats: 1 }), ['pont', 'etoile']],
+    ['cellulesCandidats', () => ligne({ cellulesCandidats: 0.001 }), ['tronc']],
+    ['pistes', () => etoile({ maxPistes: 1 }), []],
+    ['cellulesPistes', () => ligne({ cellulesPistes: 12 }), ['tronc', 'pont']],
+    ['paires', () => etoile({ maxPaires: 1 }), ['tronc', 'pont']],
+    ['noyaux', () => haltere({ maxNoyaux: 1 }), ['isthme']],
+    ['terminaux', () => etoile({ maxTerminaux: 2 }), []],
+  ];
+  for (const [nom, faire, suspendus] of cas) {
+    const d = faire(), r = passer(d, 14), D = r.tableau.debordements, Dp = r.tableau.debordementsPasse;
+    assert.ok(D[nom] > 0 && Dp[nom] > 0, `${nom} : débordement compté (cumul ${D[nom]}, dernière passe ${Dp[nom]})`);
+    for (const autre of Object.keys(D)) if (autre !== nom) assert.equal(D[autre], 0, `${nom} : pas d'autre débordement (${autre})`);
+    assert.equal(annonces(d, suspendus), 0, `${nom} : aucune annonce pour ${suspendus.join(', ')}`);
+  }
+  // les mêmes mondes, aux capacités par défaut : rien ne déborde et les structures sont annoncées
+  for (const [nom, faire, attendus] of [['ligne', () => ligne(), ['tronc', 'pont']], ['étoile', () => etoile(), ['pont', 'etoile']], ['haltère', () => haltere(), ['isthme']]]) {
+    const d = faire(), r = passer(d, 14);
+    assert.ok(Object.values(r.tableau.debordements).every(v => v === 0), `${nom} : aucun débordement aux capacités par défaut`);
+    for (const t of attendus) assert.ok(annonces(d, [t]) >= 1, `${nom} : ${t} annoncé aux capacités par défaut`);
+  }
+  // le plafond des terminaux : les chemins du tableau de bord n'en prennent que maxTerminaux
+  assert.equal(passer(etoile({ maxTerminaux: 2 }), 2).tableau.terminaux, 2);
+  // pistes : la piste de trop n'est pas suivie ; réserve des empreintes trop petite : la piste qui n'y tient pas n'est pas
+  // suivie (aucune empreinte n'est tronquée)
+  const p = etoile({ maxPistes: 1 }); passer(p, 14);
+  assert.equal(lireStructures(p.monde, p.org, []), 1, 'une seule piste suivie, donc une seule structure visible');
+  const c = ligne({ cellulesPistes: 12 }); passer(c, 14);
+  assert.deepEqual(c.evenements.map(e => e.genre), ['reseau'], 'réserve trop petite : ni annonce, ni perte, ni fin (seul le record des gisements reliés)');
+});
+
+// ------------------------------------------------------------------------------------------------- débordements : la politique
+
+// croix : gisement du cœur au centre, trois gisements en file sur la branche est (numéros 2 à 4), un au bout de chaque autre
+// branche (5 à 7) ; 12 des 15 paires de gisements (hors cœur) passent par le cœur : dépendance 0,8
+function croix(options = {}) {
+  const d = mondeDessin({ options }); grain(d, 40, 30); coeur(d, 40, 30);
+  for (const x of [52, 63, 74]) grain(d, x, 30);
+  grain(d, 6, 30); grain(d, 40, 5); grain(d, 40, 55);
+  for (const bout of [[74, 30], [6, 30], [40, 5], [40, 55]]) veine(d, [[40, 30], bout], 40, 1);
+  return d;
+}
+const CHEMINS = ['cout', 'longueur', 'detour', 'detourHydraulique', 'resistanceMoyenne', 'acm', 'dependanceCoeur'];
+const finies = (d, r) => {
+  const S = d.org.structEtat; for (let k = 0; k < S.length; k++) assert.ok(Number.isFinite(S[k]), `structEtat[${k}] = ${S[k]}`);
+  for (const [k, v] of Object.entries(r.tableau)) if (typeof v === 'number') assert.ok(Number.isFinite(v), `tableau.${k} = ${v}`);
+  const X = d.X; for (let s = 0; s < X.nS; s++) assert.ok(Number.isFinite(X.sLen[s]) && Number.isInteger(X.sA[s]) && Number.isInteger(X.sB[s]) && X.sA[s] >= 0 && X.sB[s] >= 0 && X.sA[s] < X.nN && X.sB[s] < X.nN, `segment ${s} : ${X.sA[s]} → ${X.sB[s]}, longueur ${X.sLen[s]}`);
+};
+
+test('structures : terminaux au-delà de maxTerminaux : mesures des chemins nulles, aucun record qui en dérive ; le plafond par défaut couvre le graphe maillé', () => {
+  const a = croix(), ra = passer(a, 14);
+  assert.equal(ra.tableau.terminaux, 7); assert.ok(Math.abs(ra.tableau.dependanceCoeur - 0.8) < 1e-9, `dépendance ${ra.tableau.dependanceCoeur}`);
+  for (const m of CHEMINS) assert.notEqual(ra.tableau[m], null, `${m} défini sans débordement`);
+  assert.equal(reseau(a, 'dependanceCoeur').length, 0, 'dépendance 0,8 : pas de record');
+  const b = croix({ maxTerminaux: 4 }), rb = passer(b, 14);
+  assert.ok(rb.tableau.debordementsPasse.terminaux > 0, 'débordement des terminaux compté');
+  for (const m of CHEMINS) assert.equal(rb.tableau[m], null, `${m} : nul quand les terminaux débordent (les 4 plus petits numéros donneraient une dépendance de 0)`);
+  assert.equal(reseau(b, 'dependanceCoeur').length, 0, 'aucun record de dépendance tiré d\'une partie des gisements');
+  assert.ok(rb.tableau.fragilite !== null && rb.tableau.maillage === ra.tableau.maillage, 'les mesures linéaires restent');
+  const m = mondeMaille({ S: 5, G: 2 }), rm = passer(m, 3);
+  assert.ok(rm.tableau.gisementsRelies >= 89 && rm.tableau.terminaux === rm.tableau.gisementsRelies && rm.tableau.debordements.terminaux === 0, `graphe maillé au pas 5 : ${rm.tableau.terminaux} terminaux pour ${rm.tableau.gisementsRelies} gisements reliés, débordement ${rm.tableau.debordements.terminaux}`);
+  assert.ok(PARAMETRES.maxTerminaux[0] >= 1.4 * 89, `marge sur les 89 gisements du graphe maillé (${PARAMETRES.maxTerminaux[0]})`);
+});
+
+test('structures : débordement des nœuds : un segment vers un proto-nœud sans nœud est abandonné (aucune valeur non finie) et aucun record n\'est annoncé', () => {
+  const d = mondeDessin({ options: { maxNoeuds: 4 } }); grain(d, 15, 30); grain(d, 60, 30); coeur(d, 15, 30);
+  veine(d, [[15, 30], [60, 30]], 40, 2); veine(d, [[25, 30], [25, 40]], 40, 1); veine(d, [[35, 30], [35, 20]], 40, 1); veine(d, [[45, 30], [45, 42]], 40, 1);
+  for (let k = 0; k < 14; k++) { const r = passer(d, 1); assert.ok(r.tableau.debordementsPasse.noeuds > 0); finies(d, r); }
+  assert.equal(reseau(d, 'gisementsRelies').length + reseau(d, 'dependanceCoeur').length + reseau(d, 'maillage').length, 0, 'aucun record pendant le débordement');
+  // un débordement qui soude deux composantes : 3 gisements reliés au lieu de 2, jamais annoncé
+  const e = mondeDessin({ options: { maxNoeuds: 7 } }); grain(e, 15, 15); grain(e, 60, 15); grain(e, 15, 45); coeur(e, 15, 15);
+  veine(e, [[15, 15], [60, 15]], 40, 2); veine(e, [[30, 15], [30, 25]], 40, 1); veine(e, [[45, 15], [45, 5]], 40, 1); veine(e, [[15, 45], [55, 45]], 40, 1);
+  const re = passer(e, 10); assert.ok(re.tableau.debordements.noeuds > 0); finies(e, re);
+  assert.equal(reseau(e, 'gisementsRelies').length, 0, `aucun record des gisements reliés pendant le débordement (${reseau(e, 'gisementsRelies').map(x => x.valeurs.valeur)})`);
+});
+
+test('structures : une passe où une mesure est indéfinie interrompt la tenue de son record', () => {
+  const S = new Float64Array(NE); initialiserEtat(S);
+  const monde = { evenements: [], tic: 0 }, X = { id: 1, tic: 0 }; S[E_TB + M.gisementsRelies] = 5; S[E_R_RELIES] = 5;
+  const jouer = (mesure, suite, avant = () => {}) => { monde.evenements.length = 0; for (const v of suite) { X.tic = monde.tic += 10; avant(); S[E_TB + M[mesure]] = v; evenementsReseau(monde, X, S); } return monde.evenements.filter(e => e.valeurs.mesure === mesure).length; };
+  assert.equal(jouer('dependanceCoeur', [0.5, 0.5, 0.5, 0.5, -1, 0.5]), 0, 'dépendance : 4 passes sous 0,55, une indéfinie, une sous 0,55 : pas de record');
+  assert.equal(jouer('dependanceCoeur', [0.5, 0.5, 0.5, 0.5, 0.5]), 1, 'cinq passes de suite : le record');
+  S[E_TB + M.noeudsPrincipale] = 12;
+  assert.equal(jouer('maillage', [0.25, 0.25, 0.25, 0.25, -1, 0.25]), 0, 'maillage : une passe indéfinie interrompt la tenue');
+  assert.equal(jouer('maillage', [0.25, 0.25, 0.3]), 0, 'il faut cinq passes de suite après l\'interruption (une, puis trois)…');
+  assert.equal(jouer('maillage', [0.25]), 1, '…la cinquième donne le record');
+});
+
+test('structures : débordement durable des gisements : les structures détruites quittent la liste visible ; un gisement ignoré hors du corps ne suspend rien', () => {
+  for (const loin of [true, false]) {
+    const d = mondeDessin({ options: { maxGisements: 2 } }); grain(d, 15, 30); grain(d, 55, 30); coeur(d, 15, 30);
+    const v = veine(d, [[15, 30], [55, 30]], 40, 2); tissu(d, 30, 45, 34, 49);
+    passer(d, 14); assert.deepEqual(lire(d).structures.filter(s => s.type === 'tronc' || s.type === 'pont').map(s => s.id).sort(), ['P1', 'T1']);
+    poserGisement(d.monde, { k: 0, x: loin ? 70 : 32, y: loin ? 52 : 47, rayon: 1, quantite: 50, odorat: 0 });   // 3e gisement : ignoré
+    for (const i of v.slice(5, -5)) tuer(d, i);
+    const r = passer(d, SURSIS + 3);
+    assert.ok(r.tableau.debordements.gisements > 0, 'le gisement ignoré est compté');
+    assert.deepEqual(r.structures.filter(s => s.type === 'tronc' || s.type === 'pont').map(s => s.id), [], `${loin ? 'loin du corps' : 'sous le corps'} : le tronc et le pont détruits ne sont plus visibles`);
+    passer(d, MEMOIRE * 3 + 5);
+    const fins = d.evenements.filter(e => e.genre === 'fin' && (e.structure === 'tronc' || e.structure === 'pont')).map(e => e.id).sort();
+    assert.deepEqual(fins, loin ? ['P1', 'T1'] : [], loin ? 'hors du corps, rien n\'est suspendu : les fins sont annoncées' : 'sous le corps : la fin attend la fin du débordement');
+  }
+});
+
+test('structures : réserve des empreintes pleine : aucune empreinte vide, une piste garde son identité et son ancienne empreinte', () => {
+  const d = mondeDessin({ L: 100, H: 70, options: { cellulesPistes: 80 } }), L = d.monde.L;
+  const bloc = (x0, y0, x1, y1) => { tissu(d, x0, y0, x1, y1); for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { if (x < x1) poserArete(d, y * L + x, y * L + x + 1, 1, 0); if (y < y1) poserArete(d, y * L + x, (y + 1) * L + x, 1, 0); } };
+  bloc(5, 5, 40, 30); bloc(60, 5, 64, 10); passer(d, 10);
+  grain(d, 8, 20); grain(d, 37, 20); coeur(d, 8, 20); veine(d, [[8, 20], [37, 20]], 40, 2); passer(d, 12);
+  const avant = lire(d).structures.map(s => s.id).sort(); assert.deepEqual(avant, ['F1', 'P1', 'T1']);
+  bloc(60, 5, 69, 17); let deb = 0;
+  for (let k = 0; k < 4; k++) {
+    const r = passer(d, 1); deb += r.tableau.debordementsPasse.cellulesPistes;
+    assert.deepEqual(r.structures.map(s => s.id).sort(), avant, 'mêmes identités');
+    for (const s of r.structures) assert.ok(s.nCellules > 0, `${s.id} : empreinte vide`);
+    assert.ok(d.org.structEtat[E_NCELLULES] <= 80);
+  }
+  assert.ok(deb > 0, 'le débordement est compté');
+  for (let y = 5; y <= 17; y++) for (let x = 60; x <= 69; x++) if (x > 64 || y > 10) tuer(d, y * L + x);
+  const r = passer(d, 20);
+  assert.deepEqual(r.structures.map(s => s.id).sort(), avant, 'après le débordement : toujours F1, T1, P1');
+  assert.deepEqual(d.evenements.filter(e => e.genre === 'naissance' || e.genre === 'fin').map(e => e.id), [], 'ni naissance ni fin');
+});
+
+// ------------------------------------------------------------------------------------------------- consignes d, e, f
+
+test('structures : un gisement posé en cours de partie, sous le corps vivant, compte dès la passe suivante', () => {
+  const d = ligne(); let r = passer(d, 6);
+  assert.equal(r.tableau.gisementsVivants, 2); assert.equal(d.X.nN, 2);
+  poserGisement(d.monde, { k: 0, x: 35, y: 30, rayon: 1, quantite: 50, richesse: 1.5, odorat: 0 });
+  r = passer(d, 1);
+  assert.equal(r.tableau.gisementsVivants, 3, 'trois gisements vivants'); assert.equal(r.tableau.gisementsTouches, 3, 'le nouveau est sous le corps');
+  assert.equal(d.X.nN, 3, 'il est un nœud du graphe'); assert.equal(r.tableau.gisementsRelies, 3, 'relié aux deux autres');
+});
+
+test('structures : corps mort, fragments = 0 ; cœur hors de la composante principale ou sur une branche élaguée, dépendance indéfinie et aucun événement', () => {
+  // corps mort : 0 fragment (et non −1), aucune cellule
+  const m = ligne(); passer(m, 3); for (let i = 0; i < m.monde.N; i++) tuer(m, i);
+  const rm = passer(m, 1); assert.equal(rm.tableau.fragments, 0); assert.equal(rm.tableau.cellules, 0); assert.equal(rm.tableau.gisementsRelies, 0);
+  // quatre gisements en ligne (composante principale)
+  const quatre = () => { const d = mondeDessin(); for (const x of [8, 26, 44, 62]) grain(d, x, 20); veine(d, [[8, 20], [62, 20]], 40, 1); return d; };
+  // cœur sur une veine à part, sans gisement
+  const a = quatre(); veine(a, [[10, 45], [40, 45]], 40, 1); coeur(a, 25, 45);
+  const ra = passer(a, 15);
+  assert.equal(ra.tableau.gisementsRelies, 4); assert.equal(ra.tableau.coeurSurReseau, true, 'le cœur est sur une veine');
+  assert.equal(ra.tableau.dependanceCoeur, null, 'cœur hors de la composante principale : dépendance indéfinie');
+  assert.equal(reseau(a, 'dependanceCoeur').length, 0, 'aucun événement « cœur plus indispensable »');
+  // cœur au bout d'une branche pendante sans gisement (élaguée de l'ossature)
+  const b = quatre(); veine(b, [[35, 20], [35, 44]], 40, 1); coeur(b, 35, 44);
+  const rb = passer(b, 15);
+  assert.equal(rb.tableau.coeurSurReseau, true); assert.equal(rb.tableau.gisementsRelies, 4);
+  assert.equal(rb.tableau.dependanceCoeur, null, 'cœur sur une branche élaguée : dépendance indéfinie');
+  assert.equal(reseau(b, 'dependanceCoeur').length, 0, 'aucun événement « cœur plus indispensable »');
+  // témoin : cœur sur le gisement d'un bout ; aucun chemin entre les trois autres ne passe par lui
+  const c = quatre(); coeur(c, 8, 20);
+  const rc = passer(c, 15); assert.equal(rc.tableau.dependanceCoeur, 0);
+  const ev = reseau(c, 'dependanceCoeur'); assert.equal(ev.length, 1, 'un événement de décentralisation'); assert.equal(ev[0].valeurs.niveau, 2);
+});
+
+test('structures : sursis (une structure annoncée reste visible sans « retour »), retour après la mémoire latente, fin datée de la dernière observation', () => {
+  const d = ligne(); let r = passer(d, 12);
+  const T = parType(r, 'tronc'); assert.equal(T.length, 1); const id = T[0].id, depuis = T[0].depuis;
+  // absente pendant le sursis : toujours visible, même identité, pas de retour
+  for (let k = 1; k <= SURSIS; k++) {
+    r = passer(d, 1, () => { if (k === 1) regler(d, d.cells, 0, 0); });
+    assert.deepEqual(parType(r, 'tronc').map(s => s.id), [id], `visible après ${k} passe(s) d'absence`);
+    assert.equal(parType(r, 'tronc')[0].manques, k);
+  }
+  regler(d, d.cells, 40, 2); r = passer(d, 2);
+  assert.deepEqual(parType(r, 'tronc').map(s => s.id), [id]); assert.equal(parType(r, 'tronc')[0].manques, 0);
+  assert.equal(d.evenements.filter(e => e.structure === 'tronc' && e.genre === 'retour').length, 0, 'aucun retour pendant le sursis');
+  // absente plus longtemps que le sursis : cachée (latente), puis retour annoncé avec la durée de l'absence
+  const vu = d.monde.tic;
+  regler(d, d.cells, 0, 0); r = passer(d, SURSIS + 1);
+  assert.equal(parType(r, 'tronc').length, 0, 'latente : plus visible');
+  regler(d, d.cells, 40, 2); r = passer(d, 1);
+  const ret = d.evenements.filter(e => e.structure === 'tronc' && e.genre === 'retour');
+  assert.equal(ret.length, 1); assert.equal(ret[0].id, id); assert.equal(ret[0].poids, 3);
+  assert.equal(ret[0].valeurs.absence, (d.monde.tic - vu) * d.monde.dt, 'absence : depuis la dernière observation');
+  // disparue pour de bon : la fin est datée de la dernière observation, sa durée aussi
+  const dernier = d.monde.tic;
+  regler(d, d.cells, 0, 0); passer(d, SURSIS + MEMOIRE + 2);
+  const fin = d.evenements.filter(e => e.structure === 'tronc' && e.genre === 'fin');
+  assert.equal(fin.length, 1); assert.equal(fin[0].id, id);
+  assert.equal(fin[0].date, dernier, 'datée de la dernière observation'); assert.equal(fin[0].depuis, depuis);
+  assert.equal(fin[0].duree, (dernier - depuis) * d.monde.dt, 'durée jusqu\'à la dernière observation');
+  assert.ok(d.monde.tic - dernier > (SURSIS + MEMOIRE) * 10, 'publiée après la mémoire latente');
+});
+
+test('structures : sursis par type, long pour les types à éclipses (tronc, pont, charnière), court pour les autres', () => {
+  const SC = PARAMETRES.sursisCourt[0]; assert.ok(SC < SURSIS);
+  assert.deepEqual(TYPES.filter(t => t.eclipses).map(t => t.nom), ['tronc', 'pont', 'charniere']);
+  // un tronc et une empreinte (chaîne de 12 cellules maigres qui ont servi), annoncés, disparaissent à la même passe
+  const d = ligne(), L = d.monde.L; tissu(d, 10, 42, 50, 48); const emp = [];
+  for (let x = 15; x < 27; x++) { const e = poserArete(d, 45 * L + x, 45 * L + x + 1, 2, 0); d.monde.empreinte[e] = 0.8; emp.push(e); }
+  let r = passer(d, 12); assert.equal(parType(r, 'tronc').length, 1, 'un tronc'); assert.equal(parType(r, 'empreinte').length, 1, 'une empreinte');
+  regler(d, d.cells, 0, 0); for (const e of emp) d.monde.empreinte[e] = 0;
+  for (let k = 1; k <= SURSIS + 1; k++) {
+    r = passer(d, 1);
+    assert.equal(parType(r, 'tronc').length, k <= SURSIS ? 1 : 0, `tronc après ${k} passe(s) d'absence`);
+    assert.equal(parType(r, 'empreinte').length, k <= SC ? 1 : 0, `empreinte après ${k} passe(s) d'absence`);
+  }
+});
+
+// une coupe (pont, charnière) et une boucle visibles se démentent : celle que la passe observe l'emporte, celle qui est
+// en sursis quitte la liste aussitôt ; « affichées ensemble » : une coupe visible à au plus 2 cellules d'une boucle visible
+const ensemble = r => {
+  let n = 0; const B = parType(r, 'boucle'), L = 80;
+  for (const p of r.structures) if (p.type === 'pont' || p.type === 'charniere') for (const b of B) if (b.cellules.some(i => p.cellules.some(j => Math.abs(i % L - j % L) <= 2 && Math.abs(((i / L) | 0) - ((j / L) | 0)) <= 2))) n++;
+  return n;
+};
+test('structures : un pont en sursis n\'est jamais affiché sur une boucle observée, ni une boucle en sursis sur un pont observé', () => {
+  // G1 – G2 par une veine droite (un pont), puis un second chemin la double (un cycle), puis ce chemin est coupé
+  const d = mondeDessin(); grain(d, 15, 30); grain(d, 55, 30); coeur(d, 15, 30); veine(d, [[15, 30], [55, 30]], 40, 1);
+  let r = passer(d, 15); const P = parType(r, 'pont'); assert.equal(P.length, 1, 'un pont'); const idP = P[0].id;
+  const second = veine(d, [[15, 30], [20, 40], [50, 40], [55, 30]], 40, 1);
+  let duo = 0, idB = null, k = 0;
+  for (; k < 20 && !idB; k++) {
+    r = passer(d, 1); duo += ensemble(r);
+    if (parType(r, 'boucle').length) {
+      idB = parType(r, 'boucle')[0].id; assert.ok(k + 3 < SURSIS, `boucle annoncée pendant le sursis du pont (passe ${k + 1})`);
+      assert.equal(parType(r, 'pont').length, 0, 'le pont quitte la liste dès que la boucle est affichée, avant la fin de son sursis');
+    }
+  }
+  r = passer(d, 2); duo += ensemble(r);
+  assert.ok(idB, 'la boucle est annoncée'); assert.equal(duo, 0, 'cycle fermé : pont et boucle jamais affichés ensemble');
+  // le second chemin est coupé avant la fin du sursis du pont : la boucle s'efface, le pont revient sans événement
+  regler(d, second, 0, 0);
+  for (let j = 0; j < 20; j++) {
+    r = passer(d, 1); duo += ensemble(r);
+    if (j === 0) { assert.equal(parType(r, 'boucle').length, 0, 'la boucle quitte la liste dès que le pont est de nouveau observé'); assert.deepEqual(parType(r, 'pont').map(p => p.id), [idP], 'le pont revient sous son nom'); }
+  }
+  assert.equal(duo, 0, 'cycle rompu : pont et boucle jamais affichés ensemble');
+  assert.equal(d.evenements.filter(e => e.structure === 'pont' && (e.genre === 'fin' || e.genre === 'retour')).length, 0, 'ni fin ni retour du pont : il est revenu pendant son sursis');
+});
+// G1 – G2 par une veine droite (un pont) ; un détour ferme un cycle assez longtemps pour que le pont finisse ; puis
+// l'une des deux veines est coupée : le pont revient sur la veine droite, ou naît sur le détour
+function pontQuiRevient(options, couper, attente) {
+  const LIMITE = SURSIS + PARAMETRES.memoireCoupe[0];
+  const d = mondeDessin({ options }); grain(d, 15, 30); grain(d, 55, 30); coeur(d, 15, 30);
+  const droite = veine(d, [[15, 30], [55, 30]], 40, 1);
+  let r = passer(d, 15); const P = parType(r, 'pont'); assert.equal(P.length, 1, 'un pont');
+  const detour = veine(d, [[15, 30], [20, 40], [50, 40], [55, 30]], 40, 1);
+  passer(d, LIMITE + 5 + attente);
+  assert.equal(d.evenements.filter(e => e.genre === 'fin' && e.id === P[0].id).length, 1, 'le cycle dure : fin du pont');
+  const n0 = d.evenements.length;
+  regler(d, couper === 'detour' ? detour : droite, 0, 0);
+  r = passer(d, 15);
+  const apres = d.evenements.slice(n0).filter(e => e.structure === 'pont');
+  return { id: P[0].id, ponts: parType(r, 'pont').map(p => p.id), genres: apres.map(e => e.genre + ' ' + e.id), debordements: r.tableau.debordements };
+}
+test('structures : la même veine qui redevient un pont après sa fin reprend son nom ; une autre veine, ou une absence au-delà de memoireNom, prend un nom neuf', () => {
+  const meme = pontQuiRevient({}, 'detour', 0);
+  assert.deepEqual(meme.ponts, [meme.id], 'la veine droite redevient un pont : même nom');
+  assert.deepEqual(meme.genres, ['retour ' + meme.id], 'un retour, pas une naissance');
+  const autre = pontQuiRevient({}, 'droite', 0);
+  assert.equal(autre.ponts.length, 1); assert.notEqual(autre.ponts[0], autre.id, 'le pont du détour est une autre structure');
+  assert.deepEqual(autre.genres, ['naissance ' + autre.ponts[0]]);
+  const tard = pontQuiRevient({ memoireNom: 5 }, 'detour', 10);
+  assert.equal(tard.ponts.length, 1); assert.notEqual(tard.ponts[0], tard.id, 'au-delà de memoireNom, le nom est oublié');
+  assert.deepEqual(tard.genres, ['naissance ' + tard.ponts[0]]);
+});
+test('structures : une piste éteinte (nom réservé) cède sa place aux pistes vivantes, sans débordement', () => {
+  // table de 8 pistes : quand le pont revient, deux troncs, la boucle et le pont vivants en occupent plus de la moitié ;
+  // le nom réservé est oublié plutôt que de prendre la place d'une piste vivante
+  const petite = pontQuiRevient({ maxPistes: 8 }, 'detour', 0);
+  assert.equal(petite.ponts.length, 1); assert.notEqual(petite.ponts[0], petite.id, 'nom oublié faute de place');
+  assert.equal(petite.debordements.pistes, 0, 'aucune piste vivante sans place');
+  assert.equal(petite.debordements.cellulesPistes, 0);
+});
+test('structures : sans démentis (réglage dementis 0, le prototype), le pont en sursis reste affiché sur la boucle', () => {
+  const d = mondeDessin({ options: { dementis: 0 } }); grain(d, 15, 30); grain(d, 55, 30); coeur(d, 15, 30); veine(d, [[15, 30], [55, 30]], 40, 1);
+  let r = passer(d, 15); assert.equal(parType(r, 'pont').length, 1, 'un pont');
+  veine(d, [[15, 30], [20, 40], [50, 40], [55, 30]], 40, 1);
+  let duo = 0; for (let k = 0; k < 20; k++) { r = passer(d, 1); duo += ensemble(r); }
+  assert.ok(duo > 0, 'pont et boucle affichés ensemble pendant le sursis du pont');
+});
+test('structures : une charnière en sursis n\'est pas affichée sur les boucles qui la contournent', () => {
+  // une jonction J relie trois gisements (charnière) ; deux veines G1 – G2 et G2 – G3 ferment deux faces autour d'elle
+  const d = mondeDessin(); const G = [[15, 30], [40, 8], [65, 30]], J = [40, 38];
+  for (const g of G) { grain(d, ...g); veine(d, [J, g], 40, 1); } coeur(d, ...G[0]);
+  let r = passer(d, 15); const C = parType(r, 'charniere'); assert.equal(C.length, 1, 'une charnière'); assert.equal(C[0].a.groupes, 3);
+  veine(d, [G[0], G[1]], 40, 1); veine(d, [G[1], G[2]], 40, 1);
+  let duo = 0, boucles = 0;
+  for (let k = 0; k < 20; k++) {
+    r = passer(d, 1); duo += ensemble(r);
+    if (!boucles && parType(r, 'boucle').length) { assert.ok(k < SURSIS); assert.equal(parType(r, 'charniere').length, 0, 'la charnière quitte la liste dès que les boucles sont affichées, avant la fin de son sursis'); }
+    boucles = Math.max(boucles, parType(r, 'boucle').length);
+  }
+  assert.equal(boucles, 2, 'deux boucles annoncées'); assert.equal(duo, 0, 'jamais affichées ensemble');
+});
+// une charnière posée sur un gisement n'a qu'une cellule, le centre du disque : à plus de deux cellules des boucles qui
+// passent par le gisement dès le rayon 2 ; c'est le nœud (le disque entier) que la boucle traverse
+test('structures : une charnière sur un gisement (rayon 0 à 3) et une boucle par ce gisement : celle qui est en sursis quitte la liste quand l\'autre est observée, dans les deux sens', () => {
+  // sens 1 : J relie trois gisements (charnière) ; deux veines G1 – G2 et G2 – G3 ferment deux boucles par J
+  for (const rj of [0, 1, 2, 3]) {
+    const d = mondeDessin(); const G = [[15, 30], [40, 8], [65, 30]], J = [40, 38];
+    if (rj) grain(d, ...J, rj);
+    for (const g of G) { grain(d, ...g); veine(d, [J, g], 40, 1); } coeur(d, ...G[0]);
+    let r = passer(d, 15); assert.equal(parType(r, 'charniere').length, 1, `rayon ${rj} : une charnière`);
+    veine(d, [G[0], G[1]], 40, 1); veine(d, [G[1], G[2]], 40, 1);
+    let duo = 0, boucles = 0;
+    for (let k = 0; k < 20; k++) {
+      r = passer(d, 1); const B = parType(r, 'boucle'); boucles = Math.max(boucles, B.length);
+      if (B.length && parType(r, 'charniere').length) duo++;
+    }
+    assert.equal(boucles, 2, `rayon ${rj} : deux boucles annoncées`);
+    assert.equal(duo, 0, `rayon ${rj} : la charnière en sursis n'est jamais affichée avec les boucles observées`);
+  }
+  // sens 2 : J relie G1 et G4 (charnière) et une veine part de J pour y revenir (une boucle par J). Observées toutes deux,
+  // elles sont affichées toutes deux (un nœud peut séparer des gisements et être sur un cycle) ; la veine est coupée : la
+  // boucle en sursis quitte la liste dès la passe suivante, la charnière est observée
+  for (const rj of [1, 2, 3]) {
+    const d = mondeDessin(); const J = [40, 34], G1 = [12, 34], G4 = [68, 34];
+    grain(d, ...J, rj); grain(d, ...G1); grain(d, ...G4); veine(d, [G1, J], 40, 1); veine(d, [J, G4], 40, 1); coeur(d, ...G1);
+    const lasso = veine(d, [J, [30, 20], [30, 8], [50, 8], [50, 20], J], 40, 1);
+    let r = passer(d, 15);
+    assert.equal(parType(r, 'charniere').length, 1, `rayon ${rj} : une charnière`); assert.equal(parType(r, 'boucle').length, 1, `rayon ${rj} : une boucle, affichée avec la charnière`);
+    regler(d, lasso.slice(8, 12), 0, 0);
+    for (let k = 1; k <= 6; k++) {
+      r = passer(d, 1); assert.equal(parType(r, 'charniere').length, 1, `rayon ${rj} : charnière observée (passe ${k})`);
+      assert.equal(parType(r, 'boucle').length, 0, `rayon ${rj} : boucle en sursis affichée sur la charnière observée (passe ${k})`);
+    }
+  }
+});
+
+test('structures : une empreinte n\'est jamais sur une veine encore dans le masque, ni affichée avec le tronc de la même veine', () => {
+  // un tronc dont la conductance retombe dans la bande d'hystérésis (entre les seuils de sortie et d'entrée) en gardant
+  // son débit, sur une veine qui a servi (empreinte 0,8) : il porte encore, ce n'est pas une empreinte
+  const d = ligne(); let r = passer(d, 12); const T = parType(r, 'tronc'); assert.equal(T.length, 1, 'un tronc');
+  const aretes = []; for (let k = 0; k + 1 < d.cells.length; k++) { const e = poserArete(d, d.cells[k], d.cells[k + 1], 6, 2); d.monde.empreinte[e] = 0.8; aretes.push(e); }
+  for (let k = 0; k < 12; k++) { r = passer(d, 1); assert.equal(parType(r, 'empreinte').length, 0, `veine gardée par l'hystérésis : pas une empreinte (passe ${k + 1})`); }
+  assert.deepEqual(parType(r, 'tronc').map(s => s.id), [T[0].id], 'le tronc porte encore');
+  // la conductance passe sous le seuil de sortie : la veine ne porte plus ; quand l'empreinte est annoncée, le tronc en
+  // sursis sur ses cellules s'efface
+  for (const e of aretes) d.monde.D[e] = 2;
+  let duo = 0, vue = false;
+  for (let k = 0; k < 20; k++) { r = passer(d, 1); const E = parType(r, 'empreinte'); if (E.length) { vue = true; if (parType(r, 'tronc').length) duo++; } }
+  assert.ok(vue, 'une empreinte est annoncée'); assert.equal(duo, 0, 'tronc et empreinte jamais affichés ensemble');
+});
+
+// ------------------------------------------------------------------------------------------------- événements
+
+test('structures : événements (premier puis naissance, champs, fin courte et fin, changement de classe, records du réseau)', () => {
+  const d = mondeDessin(); grain(d, 10, 12); grain(d, 45, 12); grain(d, 10, 45); grain(d, 45, 45); coeur(d, 10, 12);
+  const A = veine(d, [[10, 12], [45, 12]], 40, 1), B = veine(d, [[10, 45], [45, 45]], 40, 3);
+  passer(d, 12);
+  const nais = d.evenements.filter(e => e.structure === 'tronc' && (e.genre === 'premier' || e.genre === 'naissance'));
+  assert.deepEqual(nais.map(e => [e.genre, e.poids, e.id]), [['premier', 1, 'T1'], ['naissance', 2, 'T2']], 'le premier tronc, puis un tronc de plus');
+  const e1 = nais[0];
+  assert.equal(e1.org, d.org.id); assert.equal(e1.numero, 1); assert.equal(e1.duree, null); assert.ok(e1.depuis < e1.date, 'née avant d\'être annoncée');
+  assert.equal(e1.date - e1.depuis, 50, 'annoncée après la durée minimale (5 s)');
+  for (const k of ['longueur', 'flux', 'part', 'conductance', 'conductanceMoy', 'largeur', 'segments', 'de', 'vers', 'partLissee']) assert.ok(k in e1.valeurs, `valeur ${k}`);
+  assert.equal(e1.classe, 'tronc', 'part 1/8 : un tronc'); assert.equal(nais[1].classe, 'artere', 'part 3/8 : une artère');
+  // la veine B s'affaiblit : la part de A monte au-dessus de 0,30, A devient une artère (poids 1), B redevient un tronc
+  regler(d, B, 40, 0.5); passer(d, 14);
+  const cl = d.evenements.filter(e => e.genre === 'classe');
+  const clA = cl.find(e => e.id === 'T1'), clB = cl.find(e => e.id === 'T2');
+  assert.ok(clA && clA.classe === 'artere' && clA.valeurs.avant === 'tronc' && clA.poids === 1, 'T1 : tronc → artère, poids 1');
+  assert.ok(clB && clB.classe === 'tronc' && clB.valeurs.avant === 'artere' && clB.poids === 3, 'T2 : artère → tronc, poids 3');
+  // records du réseau : gisements reliés (deux), tenus trois passes
+  const rel = reseau(d, 'gisementsRelies'); assert.equal(rel.length, 1); assert.equal(rel[0].valeurs.valeur, 2);
+  assert.equal(rel[0].id, null); assert.equal(rel[0].poids, 1);
+  // fin d'un tronc qui a vécu plus de 30 s : poids du type ; fin d'un tronc né tard et coupé vite : poids 3 (détail)
+  passer(d, 8); regler(d, A, 0, 0); passer(d, SURSIS + MEMOIRE + 2);
+  const finA = d.evenements.find(e => e.genre === 'fin' && e.id === 'T1'); assert.ok(finA && finA.duree >= 30 && finA.poids === 2, `fin de T1 : poids 2 (${finA && finA.duree} s)`);
+  const g = grain(d, 70, 12); const C = veine(d, [[45, 12], [70, 12]], 40, 2); passer(d, 8);
+  const T3 = d.evenements.find(e => e.genre === 'naissance' && e.structure === 'tronc' && e.numero === 3); assert.ok(T3, 'troisième tronc annoncé');
+  regler(d, C, 0, 0); passer(d, SURSIS + MEMOIRE + 2);
+  const finC = d.evenements.find(e => e.genre === 'fin' && e.id === 'T3'); assert.ok(finC && finC.duree < 30 && finC.poids === 3, 'fin courte : poids 3');
+  assert.ok(g > 0);
+});
+
+// ------------------------------------------------------------------------------------------------- tableau de bord
+
+test('structures : un mur posé en cours de partie compte dans les distances entre gisements ; l\'original égale sa copie restaurée', () => {
+  function faire() {
+    const d = mondeDessin({ options: { tableauPeriode: 1 } });
+    grain(d, 10, 20); grain(d, 40, 20); grain(d, 25, 56); coeur(d, 25, 56);
+    veine(d, [[10, 20], [25, 56]], 40, 1); d.v2 = veine(d, [[25, 56], [40, 20]], 40, 1);
+    return d;
+  }
+  const A = faire(), acm0 = passer(A, 8).tableau.acm;
+  // mur vertical x = 25, y de 1 à 45 : coupe la ligne droite G1–G2 (y = 20), ne touche ni le corps ni les veines
+  for (let y = 1; y <= 45; y++) A.monde.mur[y * A.monde.L + 25] = 1;
+  const B = faire(); restaurer(B.monde, instantane(A.monde));
+  // même changement du graphe dans les deux mondes : une veine coupée puis rétablie (les chemins sont refaits)
+  const couper = (d, D) => { for (let k = 6; k < 12; k++) poserArete(d, d.v2[k], d.v2[k + 1], D, 1); };
+  for (const d of [A, B]) { couper(d, 0); passer(d, 2); couper(d, 40); passer(d, 3); }
+  const tA = passer(A, 1).tableau, tB = passer(B, 1).tableau;
+  assert.ok(tA.acm > acm0, `l'arbre couvrant contourne le mur (${acm0} → ${tA.acm})`);
+  for (const m of ['acm', 'cout', 'detour', 'longueur']) assert.equal(tA[m], tB[m], m);
+  assert.ok(A.org.structEtat.every((v, i) => Object.is(v, B.org.structEtat[i])), 'même état des structures');
+});
+test('structures : chemins du tableau de bord recalculés seulement si l\'ossature change, au plus une passe sur cinq', () => {
+  const d = mondeDessin(); for (const x of [10, 30, 50]) grain(d, x, 20); const V = veine(d, [[10, 20], [50, 20]], 40, 1); coeur(d, 10, 20);
+  const tics = []; let r;
+  for (let k = 0; k < 20; k++) { r = passer(d, 1); tics.push(r.tableau.calculChemins); }
+  assert.ok(tics.every(t => t === tics[0]) && tics[0] === 10, `graphe immobile : un seul calcul, à la première passe (${[...new Set(tics)]})`);
+  const R0 = r.tableau.resistanceMoyenne;
+  // une branche vers un quatrième gisement : recalcul à la passe suivante (plus de cinq passes depuis le dernier)
+  grain(d, 30, 45); const B = veine(d, [[30, 20], [30, 45]], 40, 1);
+  r = passer(d, 1); assert.equal(r.tableau.calculChemins, d.monde.tic, 'recalcul quand l\'ossature change'); assert.equal(r.tableau.terminaux, 4);
+  const t1 = d.monde.tic;
+  // un nouveau changement tout de suite après : attendu cinq passes après le dernier calcul
+  regler(d, B, 0, 0);
+  for (let k = 1; k <= 4; k++) { r = passer(d, 1); assert.equal(r.tableau.calculChemins, t1, `pas de recalcul ${k} passe(s) après`); }
+  r = passer(d, 1); assert.equal(r.tableau.calculChemins, t1 + 50, 'recalcul cinq passes après'); assert.equal(r.tableau.terminaux, 3);
+  // même forme, conductances plus fortes de 20 % (résistance −17 %) : recalcul ; dérive de 2 % : non
+  const t2 = d.monde.tic; regler(d, V, 40 * 1.02, 1); for (let k = 0; k < 6; k++) r = passer(d, 1);
+  assert.equal(r.tableau.calculChemins, t2, 'dérive de 2 % : pas de recalcul');
+  regler(d, V, 48, 1); r = passer(d, 1);
+  assert.equal(r.tableau.calculChemins, d.monde.tic, 'dérive de 17 % : recalcul');
+  assert.ok(r.tableau.resistanceMoyenne < R0, 'résistance moyenne plus faible');
+});
+
+// ------------------------------------------------------------------------------------------------- API
+
+test('structures : API (structureSous : la plus proche, puis la plus petite empreinte ; premiereStructure)', () => {
+  const d = mondeDessin(); grain(d, 10, 20); grain(d, 40, 20); grain(d, 10, 40); grain(d, 60, 40); coeur(d, 10, 20);
+  veine(d, [[10, 20], [40, 20]], 40, 1); veine(d, [[10, 40], [60, 40]], 40, 1);
+  assert.equal(premiereStructure(d.monde, d.org, 'tronc'), -1, 'avant toute passe');
+  const r = passer(d, 12), T = parType(r, 'tronc'); assert.equal(T.length, 2);
+  assert.equal(premiereStructure(d.monde, d.org, 'tronc'), T[0].depuis + 50); assert.equal(premiereStructure(d.monde, d.org, 0), T[0].depuis + 50);
+  assert.equal(premiereStructure(d.monde, d.org, 'boucle'), -1);
+  assert.throws(() => premiereStructure(d.monde, d.org, 'arbre'), RangeError);
+  assert.equal(structureSous(d.monde, d.org, 70, 5, 4), null, 'rien à moins de 4 cellules');
+  const s1 = structureSous(d.monde, d.org, 25, 23, 5); assert.ok(s1 && s1.a.de !== undefined, 'une structure sous le point');
+  assert.ok(s1.cellules.some(i => i === 20 * d.monde.L + 25), 'la plus proche : celle de la veine du haut');
+  // à égale distance (y = 30, entre les deux veines) : la plus petite empreinte (la veine courte, du haut)
+  const s2 = structureSous(d.monde, d.org, 25, 30, 12), courte = Math.min(...T.map(t => t.nCellules));
+  assert.equal(s2.nCellules <= courte, true, `la plus petite empreinte (${s2.type} ${s2.id}, ${s2.nCellules} cellules)`);
+});
+test('structures : API, entrées refusées et objets réutilisés (rien d\'une passe précédente dans la sortie ; rayon et type vérifiés)', () => {
+  const d = mondeDessin(); grain(d, 10, 20); grain(d, 40, 20); grain(d, 10, 40); grain(d, 60, 40); coeur(d, 10, 20);
+  veine(d, [[10, 20], [40, 20]], 40, 1); const bas = veine(d, [[10, 40], [60, 40]], 40, 1);
+  passer(d, 12);
+  const sortie = [], n1 = lireStructures(d.monde, d.org, sortie), objets = sortie.slice();
+  assert.ok(n1 >= 3, `structures visibles (${n1})`); assert.equal(sortie.length, n1);
+  // la veine du bas s'éteint : ses structures quittent la liste ; la sortie ne garde rien d'avant
+  regler(d, bas, 0, 0); passer(d, SURSIS + 2);
+  const n2 = lireStructures(d.monde, d.org, sortie);
+  assert.ok(n2 < n1, `moins de structures (${n1} → ${n2})`);
+  assert.equal(sortie.length, n2, 'sortie ramenée au nombre rendu'); assert.deepEqual([...sortie].map(s => s.id), sortie.slice(0, n2).map(s => s.id));
+  assert.ok(sortie.every(o => objets.includes(o)), 'objets réutilisés');
+  // elle revient : les objets mis de côté resservent
+  regler(d, bas, 40, 1); passer(d, 12);
+  const n3 = lireStructures(d.monde, d.org, sortie);
+  assert.equal(sortie.length, n3); assert.ok(n3 > n2); assert.ok(sortie.every(o => objets.includes(o)), 'aucun objet neuf tant que la réserve suffit');
+  // structureSous : rayon négatif, NaN ou absent, coordonnées non finies : RangeError ; rayon infini : la plus proche
+  for (const r of [-3, NaN, undefined, '5']) assert.throws(() => structureSous(d.monde, d.org, 25, 23, r), RangeError, `rayon ${r}`);
+  assert.throws(() => structureSous(d.monde, d.org, NaN, 23, 5), RangeError);
+  assert.equal(structureSous(d.monde, d.org, 25, 23, Infinity).id, structureSous(d.monde, d.org, 25, 23, 5).id);
+  const o = {}, s = structureSous(d.monde, d.org, 25, 23, 5, o); assert.equal(s, o, 'objet de sortie facultatif');
+  assert.equal(structureSous(d.monde, d.org, 25, 23, 5, o), o, 'réutilisé');
+  // premiereStructure : type non entier ou hors bornes : RangeError
+  for (const t of [1.5, -1, TYPES.length, NaN]) assert.throws(() => premiereStructure(d.monde, d.org, t), RangeError, `type ${t}`);
+});

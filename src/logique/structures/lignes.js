@@ -1,0 +1,98 @@
+// PLASMODE v2 — structures du réseau : détecteurs de lignes.
+//   Tronc (classe artère) : chaîne de segments qui se prolongent, longue, qui porte une part du débit puisé.
+//   Empreinte : chaîne de cellules dont l'empreinte de veine est forte mais la conductance sous le seuil d'entrée du
+//   masque, hors des veines de la passe (ni dans le masque brut, que l'hystérésis garde, ni dans le squelette) — une
+//   veine qui a servi, qui maigrit lentement et ne porte plus.
+
+import { NA, T_TRONC, T_EMPREINTE, attribut } from './types.js';
+import { pousser, deposer, abandonner, empreinteSegment } from './candidats.js';
+
+const EPS = 1e-9;
+const A_LONG = attribut(T_TRONC, 'longueur'), A_FLUX = attribut(T_TRONC, 'flux'), A_PART = attribut(T_TRONC, 'part'), A_COND = attribut(T_TRONC, 'conductance'),
+  A_CMOY = attribut(T_TRONC, 'conductanceMoy'), A_LARG = attribut(T_TRONC, 'largeur'), A_SEGS = attribut(T_TRONC, 'segments'), A_DE = attribut(T_TRONC, 'de'), A_VERS = attribut(T_TRONC, 'vers');
+
+// chaîne qui part du segment s0 en entrant par le nœud v0
+function chaine(X, s0, v0, st) {
+  const P = X.P, { sA, sB, sD, sDs, sQ, sLen, sLarg, suivA, suivB, segVu } = X, flux = X.fluxTotal, deb = X.cPos;
+  let cur = s0, entree = v0, len = 0, q = 0, res = 0, d = 0, larg = 0, nseg = 0, vFin = v0;
+  for (;;) {
+    segVu[cur] = st; const l = sLen[cur]; len += l; q += l * sQ[cur]; d += l * sD[cur]; res += l / (sDs[cur] > EPS ? sDs[cur] : EPS); larg += l * sLarg[cur]; nseg++;
+    empreinteSegment(X, cur);
+    const w = sA[cur] === entree ? sB[cur] : sA[cur], nx = w === sA[cur] ? suivA[cur] : suivB[cur]; vFin = w;
+    if (nx < 0 || segVu[nx] === st) break;
+    entree = w; cur = nx;
+  }
+  const part = flux > EPS ? (q / len) / flux : 0;
+  if (len >= P.troncLongBas && part >= P.troncPartMin && X.cPos > deb) {
+    const c = deposer(X, T_TRONC, len >= P.troncLong && part >= P.troncPart, deb, -1, 0); if (c < 0) return;
+    const b = c * NA, A = X.cA;
+    A[b + A_LONG] = len; A[b + A_FLUX] = q / len; A[b + A_PART] = part; A[b + A_COND] = len / res; A[b + A_CMOY] = d / len;
+    A[b + A_LARG] = larg / len; A[b + A_SEGS] = nseg; A[b + A_DE] = X.nCell[v0]; A[b + A_VERS] = X.nCell[vFin];
+  } else abandonner(X, deb);
+}
+export function troncs(monde, X) {
+  const P = X.P, nn = X.nN, ns = X.nS, { adjDeb, adjSeg, nSite, nDeg, sA, sB, sD, suivA, suivB, segVu } = X;
+  for (let s = 0; s < ns; s++) { suivA[s] = -1; suivB[s] = -1; }
+  for (let v = 0; v < nn; v++) {
+    if (nSite[v] >= 0 || nDeg[v] < 2) continue; let b1 = -1, b2 = -1, D1 = -1, D2 = -1, D3 = -1;
+    for (let k = adjDeb[v]; k < adjDeb[v + 1]; k++) {
+      const s = adjSeg[k]; if (sA[s] === sB[s]) continue; const d = sD[s];
+      if (d > D1) { D3 = D2; D2 = D1; b2 = b1; D1 = d; b1 = s; } else if (d > D2) { D3 = D2; D2 = d; b2 = s; } else if (d > D3) D3 = d;
+    }
+    if (b2 < 0) continue; if (nDeg[v] > 2 && (D2 < P.troncProlonge * D1 || D3 > P.troncRival * D2)) continue;
+    if (sA[b1] === v) suivA[b1] = b2; else suivB[b1] = b2; if (sA[b2] === v) suivA[b2] = b1; else suivB[b2] = b1;
+  }
+  const st = ++X.stSeg;
+  for (let s = 0; s < ns; s++) { if (segVu[s] === st || sA[s] === sB[s]) continue; if (suivA[s] < 0) chaine(X, s, sA[s], st); else if (suivB[s] < 0) chaine(X, s, sB[s], st); }
+  for (let s = 0; s < ns; s++) if (segVu[s] !== st && sA[s] !== sB[s]) chaine(X, s, sA[s], st);         // chaînes fermées
+}
+
+const E_LONG = attribut(T_EMPREINTE, 'longueur'), E_EMP = attribut(T_EMPREINTE, 'empreinte'), E_COND = attribut(T_EMPREINTE, 'conductance'),
+  E_X = attribut(T_EMPREINTE, 'x'), E_Y = attribut(T_EMPREINTE, 'y');
+
+// Empreinte : une cellule de l'organisme est qualifiée si la plus forte empreinte de ses arêtes vaut au moins
+// empreinteSeuil et si sa plus forte conductance est sous le seuil d'entrée du masque ; une chaîne est une composante
+// 8-connexe de cellules qualifiées (sans passer en diagonale au coin d'un mur), d'au moins empreinteLong cellules
+// (empreinteLongBas au maintien).
+// La boucle des cellules et la recherche des chaînes (chemin rare) sont deux fonctions à part : le moteur JavaScript
+// compile une boucle chaude en cours d'exécution (OSR) et garde ce code ; un chemin qui n'avait jamais servi y est
+// compilé en sortie vers l'interpréteur, et cette sortie se répète à chaque passe qui l'emprunte.
+export function empreintes(monde, X) {
+  const st = ++X.stTampon, nq = qualifierEmpreinte(monde, X, st);
+  if (nq >= X.P.empreinteLongBas) chainesEmpreinte(monde, X, st);
+}
+// cellules qualifiées : empreinte de veine ≥ empreinteSeuil, conductance sous le seuil d'entrée du masque, et hors des
+// veines de la passe — ni dans le masque brut (une veine que l'hystérésis garde porte encore), ni dans le squelette
+// (une cellule ajoutée par la fermeture entre deux brins du cordon) : une empreinte ne partage jamais une cellule avec
+// un tronc, un pont ou une boucle observés
+function qualifierEmpreinte(monde, X, st) {
+  const { cellules, qual, imx, smx, aDecal, m } = X, n = X.nCellules, D = monde.D, emp = monde.empreinte, mv = monde.masqueVeine, seuil = X.P.empreinteSeuil, Thi = X.Thi;
+  let nq = 0;
+  for (let a = 0; a < n; a++) {
+    const i = cellules[a]; if (mv[i] !== 0 || m[i] !== 0) continue;
+    let im = 0, sm = 0;
+    for (let d = 0; d < 8; d++) { const e = 4 * i + aDecal[d], v = emp[e], dv = D[e]; if (v > im) im = v; if (dv > sm) sm = dv; }
+    if (im >= seuil && sm < Thi) { qual[i] = st; imx[i] = im; smx[i] = sm; nq++; }
+  }
+  return nq;
+}
+// composantes 8-connexes des cellules qualifiées (tampon st)
+function chainesEmpreinte(monde, X, st) {
+  const P = X.P, { cellules, qual, imx, smx, pile, vDecal, dOx, dOy } = X, n = X.nCellules, mur = monde.mur, L = X.L;
+  const vis = X.vis, sv = ++X.stVis;
+  for (let a = 0; a < n; a++) {
+    const i0 = cellules[a]; if (qual[i0] !== st || vis[i0] === sv) continue;
+    const deb = X.cPos; let sp = 0, nb = 0, se = 0, sc = 0, sx = 0, sy = 0; vis[i0] = sv; pile[sp++] = i0;
+    while (sp) {
+      const i = pile[--sp]; pousser(X, i); nb++; se += imx[i]; sc += smx[i]; sx += i % L; sy += (i / L) | 0;
+      for (let d = 0; d < 8; d++) {
+        const j = i + vDecal[d]; if (qual[j] !== st || vis[j] === sv) continue;
+        if (d >= 4 && (mur[i + dOx[d]] || mur[i + dOy[d]])) continue;          // pas de diagonale au coin d'un mur
+        vis[j] = sv; pile[sp++] = j;
+      }
+    }
+    if (nb < P.empreinteLongBas) { abandonner(X, deb); continue; }
+    const c = deposer(X, T_EMPREINTE, nb >= P.empreinteLong, deb, -1, 0); if (c < 0) continue;
+    const b = c * NA, A = X.cA; A[b + E_LONG] = nb; A[b + E_EMP] = se / nb; A[b + E_COND] = sc / nb; A[b + E_X] = sx / nb; A[b + E_Y] = sy / nb;
+  }
+}

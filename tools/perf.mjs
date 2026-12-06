@@ -7,6 +7,8 @@
 //   node tools/perf.mjs --etapes [--rayons 50] [--scene gelose]
 //   node tools/perf.mjs --partie [--graines 7] [--essais 3]   (pire tic : moyenne, p99 et pire tic sur 6 000 tics)
 //   node tools/perf.mjs --partie --scene gelose --rayons 25   (le même sur une scène de tools/perf.mjs)
+//   --structures : avec la reconnaissance des structures (par défaut le corps seul, comme le prototype du corps ; le coût
+//   des structures se mesure avec tools/cout-structures.mjs)
 //
 // Scène « disque » (première forme) : un disque plein de cellules nourries (le corps), six gisements dans le disque
 // (nutriments alternés), le cœur au centre, aucune intention ; on joue `chauffe` tics (les veines se forment), puis on
@@ -43,11 +45,13 @@ export function charge() {
   return `charge ${os.loadavg()[0].toFixed(2)} sur ${os.availableParallelism()} cœurs ; ${top}`;
 }
 
-/** Un corps en disque d'environ `cellules` cellules dans une boîte ronde un peu plus grande. */
-export function sceneDisque(cellules, K, surcharges = {}) {
+const REGLES = process.argv.includes('--structures') ? {} : { structures: false };
+
+/** Un corps en disque d'environ `cellules` cellules dans une boîte ronde un peu plus grande (`regles` : options d'installerRegles). */
+export function sceneDisque(cellules, K, surcharges = {}, regles = REGLES) {
   const R = Math.round(Math.sqrt(cellules / Math.PI)), cote = 2 * R + 24, c = cote >> 1;
   const monde = creerMonde({ largeur: cote, hauteur: cote, graine: 11, nutriments: K });
-  installerRegles(monde);
+  installerRegles(monde, regles);
   boiteRonde(monde, c, c, R + 10);
   for (let g = 0; g < 6; g++) {
     const a = g * Math.PI / 3, x = Math.round(c + 0.6 * R * Math.cos(a)), y = Math.round(c + 0.6 * R * Math.sin(a));
@@ -59,10 +63,10 @@ export function sceneDisque(cellules, K, surcharges = {}) {
 }
 
 /** Les scènes de exp-perf.mjs du prototype : disque de rayon R sur gélose (« gelose ») ou nourri par 12 grains (« reseau »). */
-export function sceneGelose(R, mode = 'gelose', surcharges = {}) {
+export function sceneGelose(R, mode = 'gelose', surcharges = {}, regles = REGLES) {
   const c = R + 6, cote = 2 * c + 1;
   const monde = creerMonde({ largeur: cote, hauteur: cote, graine: 7 });
-  installerRegles(monde);
+  installerRegles(monde, regles);
   if (mode === 'gelose') poserGisement(monde, { k: 0, x: c, y: c, rayon: R, quantite: 1e6, richesse: 1.5, odorat: 0 });
   else {
     const ra = Math.round(0.7 * R);   // anneau() du prototype : 12 grains de rayon 2, angle 2π·k/12

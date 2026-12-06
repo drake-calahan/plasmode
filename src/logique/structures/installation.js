@@ -1,0 +1,120 @@
+// PLASMODE v2 — structures du réseau : installation et passe. Une passe par seconde (période 10, au tic de reste 9,
+// après les autres étapes d'une fois par seconde) ; elle traite les organismes dans l'ordre de ordre(monde). Pour chaque
+// organisme : extraction du graphe des veines, analyse (Tarjan, ossature, faces, composantes du corps), détecteurs dans
+// l'ordre du registre, tableau de bord, suivi d'identité et événements, records du réseau.
+// État déclaré (instantane et restaurer le portent sans code à part) : le champ de cellule masqueVeine et, par organisme,
+// structEtat, structPistes, structCellules (voir etat.js). Les tableaux de travail sont créés ici, une fois.
+
+import { champ, champOrganisme, etape, apresRestauration, ordre } from '../monde.js';
+import { parametresStructures } from './parametres.js';
+import { TYPES, NT, T_BOUCLE } from './types.js';
+import {
+  NE, NF, E_INIT, E_PASSE, E_PREMIERE, E_DEBORDE, E_DEBORDE_PASSE, initialiserEtat, D_GISEMENTS, D_NOEUDS, D_SEGMENTS, D_FACES,
+  D_CANDIDATS, D_CELLULES_CAND, D_PISTES, D_CELLULES_PISTES, D_PAIRES, D_NOYAUX, D_TERMINAUX,
+} from './etat.js';
+import { creerTravail } from './travail.js';
+import { majSites, etatSites } from './sites.js';
+import { extraire } from './extraction.js';
+import { tarjan, ossature, faces, corps } from './analyse.js';
+import { DETECTEURS } from './detecteurs.js';
+import { tableau, evenementsReseau } from './tableau.js';
+import { suivre } from './suivi.js';
+import { prechaufferStructures } from './chauffe.js';
+
+const STAMP_MAX = 1 << 30;
+
+/**
+ * Installe la reconnaissance des structures sur un monde neuf, après les règles du corps et avant les organismes.
+ * @param {object} monde
+ * @param {object} [options] paramètres nommés (parametres.js : seuils, suivi, capacités)
+ */
+export function installerStructures(monde, options = {}) {
+  const P = parametresStructures(options);
+  // une fois par processus, avant de créer les tableaux de travail (ils prennent les formes d'objets que la chauffe a fixées)
+  if (P.chauffe) prechaufferStructures(monde);
+  champ(monde, 'masqueVeine', { type: Uint8Array });        // masque brut de la dernière passe (hystérésis) ; 0 à la mort de la cellule
+  champOrganisme(monde, 'structEtat', { type: Float64Array, taille: NE });
+  champOrganisme(monde, 'structPistes', { type: Float64Array, taille: P.maxPistes * NF });
+  champOrganisme(monde, 'structCellules', { type: Int32Array, taille: P.cellulesPistes });
+  if (!monde.travail) monde.travail = {};
+  const X = creerTravail(monde, P);
+  monde.travail.structures = X;
+  // les caches déduits des murs et des gisements sont refaits après une restauration
+  apresRestauration(monde, () => { X.sitesVersion = -1; X.dGeoValide = false; });
+  etape(monde, 'structures', passeStructures, { periode: 10, phase: 9 });
+  return monde;
+}
+
+/** Étape d'une fois par seconde : une passe pour chaque organisme, dans l'ordre de passage. */
+export function passeStructures(monde) {
+  const X = monde.travail.structures, orgs = ordre(monde);
+  for (let a = 0; a < orgs.length; a++) passeOrganisme(monde, X, orgs[a]);
+}
+
+/**
+ * Prépare la passe de l'organisme `org` : son état (première passe), les seuils à l'échelle de son Dmax, la liste de ses
+ * cellules par indice, son cœur, les compteurs de débordement, l'index et l'état des gisements. Exportée pour les essais
+ * (qui enchaînent ensuite les étapes de l'extraction une à une).
+ */
+export function preparer(monde, X, org) {
+  const S = org.structEtat, P = X.P, id = org.id, proprio = monde.proprio, N = monde.N, cellules = X.cellules;
+  if (!S[E_INIT]) initialiserEtat(S);
+  if (S[E_PREMIERE] < 0) S[E_PREMIERE] = monde.tic;
+  X.id = id; X.tic = monde.tic; X.passe = S[E_PASSE]; X.premiereTic = S[E_PREMIERE];
+  const ech = (org.P && org.P.Dmax > 0 ? org.P.Dmax : 400) / 400;
+  X.Thi = P.seuilHaut * ech; X.Tlo = P.seuilBas * ech; X.epais = P.plexusEpais * ech; X.epaisBas = P.plexusEpaisBas * ech;
+  let n = 0; for (let i = 0; i < N; i++) if (proprio[i] === id) cellules[n++] = i;
+  X.nCellules = n;
+  const c = org.etat ? org.etat.coeur : -1; X.coeur = Number.isInteger(c) && c >= 0 && c < N && proprio[c] === id ? c : -1;
+  X.debordeNoeuds = 0; X.debordeSegments = 0; X.debordeFaces = 0; X.debordeCandidats = 0; X.debordeCellulesCand = 0; X.debordeNoyaux = 0;
+  X.debordePistes = 0; X.debordeCellulesPistes = 0; X.debordePaires = 0; X.debordeTerminaux = 0;
+  const dT = X.debordeType; for (let t = 0; t < NT; t++) dT[t] = 0;
+  X.nCand2 = 0; X.cPos = 0; X.cPleine = false; X.nPaires = 0; X.nNoyaux = 0;
+  // tampons : un compteur proche de la limite des entiers remet son tableau à zéro (jamais en pratique : moins de N par passe)
+  if (X.stTampon > STAMP_MAX) { X.tampon.fill(0); X.stTampon = 0; }
+  if (X.stVis > STAMP_MAX) { X.vis.fill(0); X.stVis = 0; }
+  if (X.stSeg > STAMP_MAX) { X.segVu.fill(0); X.stSeg = 0; }
+  if (X.stPasse > STAMP_MAX) { X.gMarque.fill(0); X.stPasse = 0; }
+  X.stPasse++;
+  majSites(monde, X); etatSites(monde, X);
+}
+
+function passeOrganisme(monde, X, org) {
+  preparer(monde, X, org);
+  extraire(monde, X); analyser(monde, X);
+  reconnaitre(monde, X, org);
+}
+
+/** Analyse du graphe extrait : ponts et composantes (Tarjan), ossature, faces, composantes du corps. */
+export function analyser(monde, X) { tarjan(X); ossature(X); faces(monde, X); corps(monde, X); }
+
+/**
+ * Fin de la passe de l'organisme, après l'extraction et l'analyse : détecteurs, tableau de bord, suivi et événements,
+ * records du réseau, débordements. Exportée pour les essais (qui font les étapes précédentes une à une).
+ */
+export function reconnaitre(monde, X, org) {
+  const S = org.structEtat, dT = X.debordeType;
+  // capacités du graphe et des gisements : les types qui en dépendent n'annoncent rien de neuf à cette passe. Un gisement
+  // ignoré (numéro au-delà de maxGisements) ne compte que s'il est sous une cellule de l'organisme ou de son masque des
+  // veines : ailleurs, il ne change rien à ce que l'organisme montre (le débordement est compté dans tous les cas).
+  const grapheDeborde = X.debordeNoeuds > 0 || X.debordeSegments > 0;
+  let sitesDeborde = 0;
+  if (X.sitesIgnores > 0) {
+    const gis = monde.gisement, ns = X.nGisIndex, cel = X.cellules, Lm = X.Lmask;
+    for (let a = 0; a < X.nCellules && !sitesDeborde; a++) if (gis[cel[a]] > ns) sitesDeborde = 1;
+    for (let k = 0; k < X.nMask && !sitesDeborde; k++) if (gis[Lm[k]] > ns) sitesDeborde = 1;
+  }
+  X.sitesDebordeOrg = sitesDeborde;
+  for (let t = 0; t < NT; t++) if ((grapheDeborde && TYPES[t].graphe) || (sitesDeborde && TYPES[t].sites)) dT[t] = 1;
+  if (X.debordeFaces > 0) dT[T_BOUCLE] = 1;
+  for (let k = 0; k < DETECTEURS.length; k++) DETECTEURS[k](monde, X);
+  tableau(monde, X, S);
+  suivre(monde, X, org);
+  evenementsReseau(monde, X, S);
+  noterDebordement(S, D_GISEMENTS, X.sitesIgnores); noterDebordement(S, D_NOEUDS, X.debordeNoeuds); noterDebordement(S, D_SEGMENTS, X.debordeSegments);
+  noterDebordement(S, D_FACES, X.debordeFaces); noterDebordement(S, D_CANDIDATS, X.debordeCandidats); noterDebordement(S, D_CELLULES_CAND, X.debordeCellulesCand);
+  noterDebordement(S, D_PISTES, X.debordePistes); noterDebordement(S, D_CELLULES_PISTES, X.debordeCellulesPistes); noterDebordement(S, D_PAIRES, X.debordePaires);
+  noterDebordement(S, D_NOYAUX, X.debordeNoyaux); noterDebordement(S, D_TERMINAUX, X.debordeTerminaux);
+  S[E_PASSE]++;
+}
+function noterDebordement(S, d, n) { S[E_DEBORDE_PASSE + d] = n; S[E_DEBORDE + d] += n; }

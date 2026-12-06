@@ -95,11 +95,16 @@ export function champ(monde, nom, { type = Float64Array, par = 'cellule', nutrim
   return monde[nom];
 }
 
-/** Déclare un tableau d'état propre à chaque organisme : `organisme[nom]` (une valeur par cellule de la maille). */
-export function champOrganisme(monde, nom, { type = Float64Array, defaut = 0 } = {}) {
+/**
+ * Déclare un tableau d'état propre à chaque organisme : `organisme[nom]`. Par défaut une valeur par cellule de la maille ;
+ * `taille` : un tableau de taille fixe (par exemple une table de pistes), créé avec l'organisme, sauvegardé et restauré
+ * comme les autres.
+ */
+export function champOrganisme(monde, nom, { type = Float64Array, defaut = 0, taille = monde.N } = {}) {
   if (monde.organismes.length > 1) throw new Error('monde : les champs se déclarent avant de créer les organismes');
   if (monde.champsOrganisme.some(c => c.nom === nom)) throw new Error(`monde : le champ d'organisme « ${nom} » existe déjà`);
-  monde.champsOrganisme.push({ nom, type, defaut });
+  if (!Number.isInteger(taille) || taille < 1) throw new RangeError(`monde : taille du champ d'organisme « ${nom} » invalide`);
+  monde.champsOrganisme.push({ nom, type, defaut, taille });
 }
 
 /** Ajoute une étape au tic. `periode` : une fois tous les `periode` tics (10 = une fois par seconde), au tic de reste `phase`. */
@@ -123,7 +128,7 @@ export function creerOrganisme(monde, { nom = '', joueur = false, parametres = {
   const id = monde.organismes.length;
   if (id > ORGANISMES_MAX) throw new RangeError(`monde : pas plus de ${ORGANISMES_MAX} organismes`);
   const org = { id, nom, joueur, P: parametres, etat, liste: new Int32Array(monde.N), n: 0 };
-  for (const c of monde.champsOrganisme) { const t = new c.type(monde.N); if (c.defaut) t.fill(c.defaut); org[c.nom] = t; }
+  for (const c of monde.champsOrganisme) { const t = new c.type(c.taille); if (c.defaut) t.fill(c.defaut); org[c.nom] = t; }
   monde.organismes.push(org);
   return org;
 }
@@ -455,7 +460,10 @@ export function restaurer(monde, s) {
   s.organismes.forEach((o, a) => {
     const org = monde.organismes[a + 1];
     org.nom = o.nom; org.joueur = o.joueur; org.P = copie(o.P); org.etat = copie(o.etat); org.n = o.n; org.liste.set(o.liste);
-    for (const c of monde.champsOrganisme) org[c.nom].set(o[c.nom]);
+    for (const c of monde.champsOrganisme) {
+      if (!o[c.nom] || o[c.nom].length !== c.taille) throw new Error(`monde : le champ d'organisme « ${c.nom} » de l'instantané n'a pas la taille déclarée`);
+      org[c.nom].set(o[c.nom]);
+    }
   });
   monde.attente = listeObjets(copie(s.attente)); monde.journal = listeObjets(copie(s.journal)); monde.evenements.length = 0;
   suivreFile(monde);

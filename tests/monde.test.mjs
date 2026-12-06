@@ -173,3 +173,27 @@ test('monde : ajouter refuse un indice qui n\'est pas un entier de la maille (ri
   assert.equal(org.n, 0); assert.equal(empreinteMonde(m), avant);
   assert.equal(ajouter(m, org, 3 * m.L + 3), true, 'une cellule libre de la maille naît');
 });
+
+test('monde : un champ d\'organisme de taille fixe est créé avec l\'organisme, résumé, sauvegardé et restauré', () => {
+  const fabrique = () => {
+    const m = creerMonde({ largeur: 10, hauteur: 8 });
+    champOrganisme(m, 'table', { taille: 37, defaut: -1 });
+    champOrganisme(m, 'liste', { type: Int32Array, taille: 5 });
+    creerOrganisme(m, {}); creerOrganisme(m, {});
+    return m;
+  };
+  const m = fabrique(), org = m.organismes[2];
+  assert.equal(org.table.length, 37); assert.equal(org.table[36], -1); assert.ok(org.liste instanceof Int32Array); assert.equal(org.liste.length, 5);
+  assert.throws(() => champOrganisme(creerMonde({ largeur: 5, hauteur: 5 }), 'nul', { taille: 0 }), RangeError);
+  const e0 = empreinteMonde(m);
+  org.table[3] = 2.5; org.liste[4] = 7;
+  assert.notEqual(empreinteMonde(m), e0, 'l\'empreinte couvre les tableaux de taille fixe');
+  const photo = instantane(m), e1 = empreinteMonde(m);
+  org.table[3] = 0; org.liste[4] = 0;
+  const n = restaurer(fabrique(), JSON.parse(JSON.stringify(photo, (k, v) => ArrayBuffer.isView(v) ? { __t: v.constructor.name, v: Array.from(v) } : v),
+    (k, v) => v && v.__t ? new globalThis[v.__t](v.v) : v));
+  assert.equal(n.organismes[2].table[3], 2.5); assert.equal(n.organismes[2].liste[4], 7); assert.equal(empreinteMonde(n), e1);
+  // un instantané dont le tableau n'a pas la taille déclarée est refusé
+  photo.organismes[1].table = photo.organismes[1].table.slice(0, 36);
+  assert.throws(() => restaurer(fabrique(), photo), /taille déclarée/);
+});

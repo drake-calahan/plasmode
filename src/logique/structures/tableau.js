@@ -1,0 +1,196 @@
+// PLASMODE v2 — structures du réseau : le tableau de bord (port de tableau, detecter.mjs § 4) et les records du réseau.
+// À chaque passe : les comptes du graphe et du corps, le maillage, la fragilité (tout cela est linéaire). Les chemins
+// entre gisements — plus courts chemins de moindre résistance (Dijkstra depuis chaque terminal sur l'ossature de la
+// composante principale) et arbre couvrant minimal des terminaux (Prim, distances de sites.js) — ne sont refaits que si
+// l'ossature a changé (signature de sa forme, de ses terminaux et du nœud du cœur ; ou sa résistance totale a dérivé de
+// plus de tableauDerive) et au plus une passe sur tableauPeriode ; entre deux calculs, leurs sommes gardées dans l'état
+// servent avec les grandeurs courantes. Terminaux : les gisements de la composante principale, au plus maxTerminaux ; au-delà
+// (débordement compté), les chemins entre une partie des gisements mentiraient sur le réseau : les mesures qui en dérivent
+// (coût, longueur, détours, résistance moyenne, acm, dépendance au cœur) restent indéfinies et leurs records suspendus.
+// Une mesure indéfinie vaut −1 dans l'état (null dans l'API) : moins de deux gisements reliés, ou, pour la dépendance au
+// cœur, cœur hors de l'ossature de la composante principale (hors du réseau, ailleurs, ou sur une branche élaguée).
+
+import { publier } from '../monde.js';
+import { BOUT, JONCTION } from './extraction.js';
+import { distancesSites, empreinteMurs } from './sites.js';
+import {
+  E_PASSE, E_TB, M, E_C_SIG, E_C_RES, E_C_PASSE, E_C_TIC, E_C_ACM, E_C_ARB, E_C_SLEN, E_C_SRES, E_C_NP, E_C_DEP,
+  E_R_RELIES, E_R_ATTENTE, E_R_ATTENTE_N, E_R_COEUR, E_R_COEUR_N, E_R_COEUR_VU, E_R_MAILLAGE, E_R_MAIL_N, E_R_MAIL_VU,
+} from './etat.js';
+
+const INF = 1e300;
+const INDEFINIES = ['cout', 'longueur', 'detour', 'detourHydraulique', 'fragilite', 'fragiliteLiaisons', 'maillage', 'maillageOssature', 'dependanceCoeur',
+  'acm', 'resistanceMoyenne'].map(n => M[n]);
+
+function tasPousser(X, n, k, v) {
+  const { hk, hv } = X; let i = n;
+  while (i > 0) { const p = (i - 1) >> 1; if (hk[p] <= k) break; hk[i] = hk[p]; hv[i] = hv[p]; i = p; }
+  hk[i] = k; hv[i] = v; return n + 1;
+}
+function tasTirer(X, n) {
+  const { hk, hv } = X; n--; const k = hk[n], v = hv[n]; let i = 0;
+  for (;;) { let c = 2 * i + 1; if (c >= n) break; if (c + 1 < n && hk[c + 1] < hk[c]) c++; if (hk[c] >= k) break; hk[i] = hk[c]; hv[i] = hv[c]; i = c; }
+  hk[i] = k; hv[i] = v; return n;
+}
+const melanger = (h, x) => Math.imul(h ^ (x | 0), 16777619);
+
+export function tableau(monde, X, S) {
+  const P = X.P, nn = X.nN, ns = X.nS, TB = E_TB, pr = X.principale;
+  const { nType, gVivant, gTouche, comp, compT, compVol, compN, compS, bout2, lA, lB, nCell } = X;
+  // sommes décimales par élément, dans les fonctions qui suivent tableau (voir leur commentaire) : 0 volume, 1 longueur,
+  // 2 longueur de l'ossature, 3 longueur des ponts, 4 résistance totale ; signature dans X.sig[0]
+  const som = X.somme; som[0] = 0; som[1] = 0; som[2] = 0; som[3] = 0; som[4] = 0;
+  let bouts = 0, jonctions = 0, viv = 0, touches = 0;
+  for (let v = 0; v < nn; v++) { if (nType[v] === BOUT) bouts++; else if (nType[v] === JONCTION) jonctions++; sommerNoeud(X, v); }
+  for (let s = 0; s < ns; s++) sommerSegment(X, s);
+  for (let g = 0; g < X.nSites; g++) if (gVivant[g]) { viv++; if (gTouche[g]) touches++; }
+  S[TB + M.cellules] = X.nCellules; S[TB + M.fluxTotal] = X.fluxTotal; S[TB + M.noeuds] = nn; S[TB + M.segments] = ns; S[TB + M.bouts] = bouts;
+  S[TB + M.jonctions] = jonctions; S[TB + M.composantes] = X.nComp; S[TB + M.cycles] = ns - nn + X.nComp; S[TB + M.longueurVeines] = som[1];
+  S[TB + M.volumeVeines] = som[0]; S[TB + M.gisementsVivants] = viv; S[TB + M.gisementsTouches] = touches;
+  S[TB + M.fragments] = X.nCompCorps > 1 ? X.nCompCorps - 1 : 0;           // corps mort : 0 fragment
+  S[TB + M.gisementsRelies] = pr >= 0 ? compT[pr] : 0; S[TB + M.coeurSurReseau] = X.noeudCoeur >= 0 ? 1 : 0;
+  S[TB + M.noeudsPrincipale] = 0; S[TB + M.liaisons] = 0; S[TB + M.terminaux] = 0; S[TB + M.calculChemins] = S[E_C_TIC];
+  for (let k = 0; k < INDEFINIES.length; k++) S[TB + INDEFINIES[k]] = -1;
+  if (pr < 0) return;
+  // maillage α (indice de maillage des réseaux plans) de la composante principale : (E − V + 1) / (2V − 5)
+  const V = compN[pr], Eg = compS[pr]; S[TB + M.noeudsPrincipale] = V; if (V >= 3) S[TB + M.maillage] = (Eg - V + 1) / (2 * V - 5);
+  // ossature de la composante principale : nœuds, liaisons, fragilité
+  const { oIdx, oNoeud, oDeb, oLien, oAutre, oPos } = X; let nO = 0, nLp = 0, nPont = 0;
+  for (let v = 0; v < nn; v++) { oIdx[v] = -1; if (bout2[v] && comp[v] === pr) { oIdx[v] = nO; oNoeud[nO] = v; oPos[nO] = 0; nO++; } }
+  for (let k = 0; k < X.nL; k++) {
+    if (comp[lA[k]] !== pr) continue; nLp++; nPont += sommerLiaison(X, k);
+    oPos[oIdx[lA[k]]]++; oPos[oIdx[lB[k]]]++;
+  }
+  if (nO >= 3) S[TB + M.maillageOssature] = (nLp - nO + 1) / (2 * nO - 5);
+  S[TB + M.liaisons] = nLp;
+  // terminaux : les gisements de la composante principale, par numéro
+  const term = X.term, termSite = X.termSite, gNoeud = X.gNoeud, TMAX = X.T; let nt = 0, horsT = 0;
+  for (let g = 0; g < X.nSites; g++) {
+    const v = gNoeud[g]; if (v < 0 || comp[v] !== pr || oIdx[v] < 0) continue;
+    if (nt < TMAX) { term[nt] = oIdx[v]; termSite[nt] = g; nt++; } else horsT++;
+  }
+  if (horsT) X.debordeTerminaux += horsT;
+  S[TB + M.terminaux] = nt;
+  if (nt < 2 || nLp === 0) return;
+  fragilite(X, S, nPont, nLp);
+  if (horsT) { S[E_C_SIG] = -1; S[E_C_PASSE] = -1; return; }      // terminaux en débordement : chemins indéfinis, cache oublié
+  let acc = 0; for (let a = 0; a < nO; a++) { oDeb[a] = acc; acc += oPos[a]; oPos[a] = oDeb[a]; } oDeb[nO] = acc;
+  for (let k = 0; k < X.nL; k++) {
+    if (comp[lA[k]] !== pr) continue; const a = oIdx[lA[k]], b = oIdx[lB[k]];
+    oLien[oPos[a]] = k; oAutre[oPos[a]++] = b; oLien[oPos[b]] = k; oAutre[oPos[b]++] = a;
+  }
+  const coeurO = X.noeudCoeur >= 0 ? oIdx[X.noeudCoeur] : -1;
+  // signature de l'ossature : forme (extrémités et nombre de segments de chaque liaison, longueur au huitième de cellule),
+  // terminaux, nœud du cœur, empreinte des murs (lue seulement quand les chemins peuvent être refaits) ; et résistance
+  // totale
+  const sig = X.sig; sig[0] = melanger(melanger(0x811c9dc5 | 0, nO), nLp);
+  for (let k = 0; k < X.nL; k++) if (comp[lA[k]] === pr) signerLiaison(X, k);
+  for (let a = 0; a < nt; a++) signer(sig, termSite[a]);
+  signer(sig, coeurO >= 0 ? nCell[X.noeudCoeur] : -1);
+  const jamais = S[E_C_PASSE] < 0, due = jamais || S[E_PASSE] - S[E_C_PASSE] >= P.tableauPeriode;
+  if (due) {
+    X.mursEmpreinte = empreinteMurs(monde); signer(sig, X.mursEmpreinte);
+    if (X.mursEmpreinte !== X.sitesMurs) X.sitesVersion = -1;     // les amas de gisements dépendent des murs : index refait à la passe suivante
+    if (jamais || cheminsChanges(X, S, P.tableauDerive)) { chemins(monde, X, S, nO, nt, coeurO); S[E_C_SIG] = sig[0]; S[E_C_RES] = som[4]; S[E_C_PASSE] = S[E_PASSE]; S[E_C_TIC] = X.tic; }
+  }
+  S[TB + M.calculChemins] = S[E_C_TIC];
+  const acm = S[E_C_ACM], sArb = S[E_C_ARB];
+  S[TB + M.acm] = acm;
+  if (acm > 0) { S[TB + M.cout] = compVol[pr] / (acm * Math.sqrt(X.Thi)); S[TB + M.longueur] = som[2] / acm; }
+  if (sArb > 0) { S[TB + M.detour] = S[E_C_SLEN] / sArb; S[TB + M.detourHydraulique] = S[E_C_SRES] * X.Thi / sArb; S[TB + M.resistanceMoyenne] = S[E_C_SRES] / S[E_C_NP]; }
+  S[TB + M.dependanceCoeur] = coeurO < 0 ? -1 : S[E_C_DEP];
+}
+
+// Les sommes décimales du tableau de bord sont faites par élément dans les fonctions qui suivent : appelées des centaines de
+// fois par passe, elles sont compilées dès les premières passes et le restent ; tableau, appelée une fois par passe, ne
+// manie presque que des entiers, et ne met donc presque rien en boîte sur le tas quand elle n'est pas compilée (un nombre
+// décimal lu ou calculé hors du code compilé est mis en boîte). L'ordre des additions est celui d'une boucle unique.
+function sommerNoeud(X, v) { X.somme[0] += X.nVol[v]; }
+function sommerSegment(X, s) { const som = X.somme; som[1] += X.sLen[s]; som[0] += X.sVol[s]; }
+// liaison k de la composante principale : longueur de l'ossature, et des ponts (rend 1 pour un pont qui isole un gisement)
+function sommerLiaison(X, k) { const som = X.somme, l = X.lLen[k]; som[2] += l; if (X.lPont[k] && X.lIsole[k] >= 1) { som[3] += l; return 1; } return 0; }
+function fragilite(X, S, nPont, nLp) { const som = X.somme; S[E_TB + M.fragilite] = som[2] > 0 ? som[3] / som[2] : -1; S[E_TB + M.fragiliteLiaisons] = nPont / nLp; }
+// signature de la liaison k (forme : extrémités, nombre de segments, longueur au huitième de cellule) et résistance totale
+function signerLiaison(X, k) {
+  const sig = X.sig, lA = X.lA, lB = X.lB, nCell = X.nCell; X.somme[4] += X.lRes[k];
+  sig[0] = melanger(melanger(melanger(melanger(sig[0], nCell[lA[k]]), nCell[lB[k]]), X.lDeb[k + 1] - X.lDeb[k]), Math.round(X.lLen[k] * 8));
+}
+function signer(sig, x) { sig[0] = melanger(sig[0], x); }
+function cheminsChanges(X, S, derive) { const r = X.somme[4]; return X.sig[0] !== S[E_C_SIG] || Math.abs(r - S[E_C_RES]) > derive * S[E_C_RES]; }
+
+// Chemins entre terminaux : moindre résistance (Σ L/D des liaisons) depuis chacun, longueur de ces chemins, passage
+// par le nœud du cœur ; arbre couvrant minimal des gisements (Prim) et distances le long de l'arbre. Garde leurs sommes.
+// Le parcours depuis le terminal a s'arrête dès que les terminaux suivants (b > a, les paires a < b sont les seules lues)
+// et le nœud du cœur sont fixés ; les distances d'une paire viennent donc du parcours de son plus petit terminal.
+function chemins(monde, X, S, nO, nt, coeurO) {
+  const { oDeb, oLien, oAutre, dist, dlen, dRes, dLen, dCoeurRes, hk, hv, term, termSite, lRes, lLen, primD, primP, primVu, dArbre, regle, cible, dTerm } = X;
+  for (let x = 0; x < nO; x++) cible[x] = -1;
+  for (let b = 0; b < nt; b++) cible[term[b]] = b;
+  for (let a = 0; a < nt; a++) {
+    let reste = nt - 1 - a + (coeurO >= 0 ? 1 : 0); if (!reste) break;
+    for (let x = 0; x < nO; x++) { dist[x] = INF; dlen[x] = 0; regle[x] = 0; }
+    const src = term[a]; dist[src] = 0; let nh = tasPousser(X, 0, 0, src);
+    while (nh) {
+      const k = hk[0], x = hv[0]; nh = tasTirer(X, nh); if (k > dist[x] || regle[x]) continue;
+      regle[x] = 1; if (cible[x] > a) reste--; if (x === coeurO) reste--; if (reste <= 0) break;
+      for (let e = oDeb[x]; e < oDeb[x + 1]; e++) { const l = oLien[e], y = oAutre[e], nd = k + lRes[l]; if (nd < dist[y]) { dist[y] = nd; dlen[y] = dlen[x] + lLen[l]; nh = tasPousser(X, nh, nd, y); } }
+    }
+    for (let b = a + 1; b < nt; b++) { dRes[a * nt + b] = dist[term[b]]; dLen[a * nt + b] = dlen[term[b]]; }
+    dCoeurRes[a] = coeurO >= 0 ? dist[coeurO] : INF;
+  }
+  distancesSites(monde, X, termSite, nt, dTerm);
+  let acm = 0;
+  for (let a = 0; a < nt; a++) { primD[a] = INF; primP[a] = -1; primVu[a] = 0; for (let b = 0; b < nt; b++) dArbre[a * nt + b] = a === b ? 0 : -1; }
+  primD[0] = 0;
+  for (let it = 0; it < nt; it++) {
+    let u = -1; for (let a = 0; a < nt; a++) if (!primVu[a] && (u < 0 || primD[a] < primD[u])) u = a;
+    primVu[u] = 1;
+    if (primP[u] >= 0) {
+      const p = primP[u], w = primD[u]; acm += w;
+      for (let a = 0; a < nt; a++) if (primVu[a] && a !== u) { const d = dArbre[p * nt + a] + w; dArbre[u * nt + a] = d; dArbre[a * nt + u] = d; }
+    }
+    for (let a = 0; a < nt; a++) if (!primVu[a]) { const d = dTerm[u * nt + a]; if (d < primD[a]) { primD[a] = d; primP[a] = u; } }
+  }
+  let sRes = 0, sLen = 0, sArb = 0, np = 0, parCoeur = 0, npc = 0;
+  for (let a = 0; a < nt; a++) for (let b = a + 1; b < nt; b++) {
+    sRes += dRes[a * nt + b]; sLen += dLen[a * nt + b]; sArb += dArbre[a * nt + b]; np++;
+    if (coeurO >= 0 && term[a] !== coeurO && term[b] !== coeurO) { npc++; if (dCoeurRes[a] + dCoeurRes[b] <= dRes[a * nt + b] * (1 + 1e-9)) parCoeur++; }
+  }
+  S[E_C_ACM] = acm; S[E_C_ARB] = sArb; S[E_C_SLEN] = sLen; S[E_C_SRES] = sRes; S[E_C_NP] = np;
+  S[E_C_DEP] = coeurO >= 0 && npc > 0 ? parCoeur / npc : -1;
+}
+
+// Records du tableau de bord, avec hystérésis : gisements reliés (au moins 2, tenu 3 passes), décentralisation (dépendance
+// au cœur sous 0,70 puis 0,55, tenue 5 passes, au moins 4 gisements reliés), maillage (α au-dessus de 0,05, 0,1, 0,2, tenu
+// 5 passes, au moins 8 nœuds dans la composante principale). Une passe où la mesure est indéfinie (ou sous son minimum
+// de gisements ou de nœuds) interrompt sa tenue. Un débordement rend les mesures partielles : celui du graphe (nœuds,
+// segments) suspend les trois records, celui des gisements que touche l'organisme les deux premiers, celui des terminaux
+// la dépendance au cœur ; leur tenue recommence après.
+export function evenementsReseau(monde, X, S) {
+  const TB = E_TB, relies = S[TB + M.gisementsRelies], T = X.tic;
+  const graphe = X.debordeNoeuds > 0 || X.debordeSegments > 0, sites = X.sitesDebordeOrg > 0, chemins = X.debordeTerminaux > 0;
+  if (!graphe && !sites && relies > S[E_R_RELIES] && relies >= 2) {
+    S[E_R_ATTENTE] = S[E_R_ATTENTE_N] === relies ? S[E_R_ATTENTE] + 1 : 1; S[E_R_ATTENTE_N] = relies;
+    if (S[E_R_ATTENTE] >= 3) { S[E_R_RELIES] = relies; S[E_R_ATTENTE] = 0; reseau(monde, X, T, 'gisementsRelies', 0, relies); }
+  } else S[E_R_ATTENTE] = 0;
+  const d = S[TB + M.dependanceCoeur];
+  if (!graphe && !sites && !chemins && d >= 0 && relies >= 4) {
+    const niveau = d < 0.55 ? 2 : d < 0.70 ? 1 : 0;
+    if (niveau > S[E_R_COEUR]) {
+      S[E_R_COEUR_N] = S[E_R_COEUR_VU] === niveau ? S[E_R_COEUR_N] + 1 : 1; S[E_R_COEUR_VU] = niveau;
+      if (S[E_R_COEUR_N] >= 5) { S[E_R_COEUR] = niveau; reseau(monde, X, T, 'dependanceCoeur', niveau, d); }
+    } else S[E_R_COEUR_N] = 0;
+  } else S[E_R_COEUR_N] = 0;
+  const a = S[TB + M.maillage];
+  if (!graphe && a >= 0 && S[TB + M.noeudsPrincipale] >= 8) {
+    const niveau = a >= 0.2 ? 3 : a >= 0.1 ? 2 : a >= 0.05 ? 1 : 0;
+    if (niveau > S[E_R_MAILLAGE]) {
+      S[E_R_MAIL_N] = S[E_R_MAIL_VU] === niveau ? S[E_R_MAIL_N] + 1 : 1; S[E_R_MAIL_VU] = niveau;
+      if (S[E_R_MAIL_N] >= 5) { S[E_R_MAILLAGE] = niveau; reseau(monde, X, T, 'maillage', niveau, a); }
+    } else S[E_R_MAIL_N] = 0;
+  } else S[E_R_MAIL_N] = 0;
+}
+function reseau(monde, X, T, mesure, niveau, valeur) {
+  publier(monde, 'structure', { genre: 'reseau', org: X.id, id: null, numero: 0, structure: null, classe: null, poids: 1, depuis: T, date: T, duree: null,
+    valeurs: { mesure, niveau, valeur } });
+}
