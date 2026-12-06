@@ -7,7 +7,9 @@
 // signe du flux, rapport des corrélations vers l'aval et vers l'amont. Verdict « accord » : même signe que le flux, vitesse d'au
 // moins 2 unités/s, au moins 60 % des paires dans le bon sens et un rapport aval/amont d'au moins 1,3 (une pente nulle échoue).
 //   node tools/conteneur.mjs tools/banc/peau-kymo.mjs --page v2.html --requete "mute&touch&dpr=2.6&t=300" --largeur 839 --hauteur 802
-//   options : t (s, défaut 300), lignes (défaut 180), pas (pas de peau entre deux rangées, défaut 4), nom (défaut peau-kymo)
+//   options : t (s, défaut 300), lignes (défaut 180), pas (pas de peau entre deux rangées, défaut 4), nom (défaut peau-kymo),
+//   ecart (rangées entre les deux d'une paire, défaut 3), regler (réglages du pilote, clé=valeur séparées par des virgules :
+//   &regler=derive=0,biaisFlux=1)
 // Captures : shots/<nom>-<profil>-<t>.jpg (kymographe, temps vers le bas, deux pixels par rangée ; à gauche brut, à droite ce qui
 // bouge), shots/<nom>-<profil>-<t>-tronc.jpg (le tronc cadré)
 import { outils } from './peau-outils.mjs';
@@ -16,7 +18,10 @@ export default async (a) => {
   if (!(await pret())) return { erreurs: await erreurs() };
   const q = new URLSearchParams(await a.eval('location.search'));
   const t = Number(q.get('t') || 300), lignes = Number(q.get('lignes') || 180), pas = Number(q.get('pas') || 4), nom = q.get('nom') || 'peau-kymo';
+  const d = Number(q.get('ecart') || 3), reg = {};
+  for (const kv of (q.get('regler') || '').split(',').filter(x => x.includes('='))) { const [k, v] = kv.split('='); reg[k] = Number(v); }
   await ev('__v2.recommencer(true)');
+  if (Object.keys(reg).length) await ev(`__v2.regler(${JSON.stringify(reg)})`);
   await aller(t, 4);
   const info = await ev('__v2.info()');
   const p0 = await ev('__v2.profilTronc(-1)');
@@ -36,7 +41,7 @@ export default async (a) => {
   const L = Math.min(...rows.map(r => r.length)), R = rows.map(r => r.slice(0, L));
   const moy = Array.from({ length: L }, (_, i) => R.reduce((u, r) => u + r[i], 0) / R.length);
   const hp = r => r.map((v, i) => { let s = 0, n = 0; for (let j = i - 12; j <= i + 12; j++) if (j >= 0 && j < r.length) { s += r[j] - moy[j]; n++; } return v - moy[i] - s / n; });
-  const H = R.map(hp), d = 3, cumul = new Float64Array(33), hist = {};
+  const H = R.map(hp), cumul = new Float64Array(33), hist = {};
   let somme = 0, poids = 0, bons = 0, mauvais = 0;
   const sf = Math.sign(flux);
   for (let k = 0; k + d < H.length; k++) {
@@ -46,11 +51,11 @@ export default async (a) => {
     if (bv > 0) { somme += best * bv; poids += bv; if (best !== 0) { if (Math.sign(best) === sf) bons++; else mauvais++; } }
   }
   let av = 0, am = 0; for (let s = 2; s <= 16; s++) { av += Math.max(0, cumul[s + 16]); am += Math.max(0, cumul[16 - s]); }
-  const pente = somme / Math.max(1e-9, poids);                               // pixels par 0,2 s, positif : vers la fin du chemin
+  const pente = somme / Math.max(1e-9, poids);                               // pixels par paire (d × pas / 60 s), positif : vers la fin du chemin
   const z = await ev('__v2.ren.view[2]');                                    // pixels par unité de monde
   const vitesse = pente / z / (d * pas / 60);
   const part = bons / Math.max(1, bons + mauvais), rapport = sf >= 0 ? av / Math.max(1e-9, am) : am / Math.max(1e-9, av);
-  const mx = Math.max(...R.flat()), mh = Math.max(1e-9, ...H.flat().map(Math.abs));
+  let mx = 0, mh = 1e-9; for (const r of R) for (const v of r) mx = Math.max(mx, v); for (const r of H) for (const v of r) mh = Math.max(mh, Math.abs(v));
   const img = R.map((r, k) => [...r.map(v => { const g = Math.min(1, v / mx * 1.2); return [g, g * 0.85, g * 0.5]; }), ...Array(6).fill([0, 0, 0]), ...H[k].map(v => { const g = 0.5 + 0.5 * Math.max(-1, Math.min(1, 2 * v / mh)); return [g, g, g]; })]);
   await ev(`__v2.deposer("${nom}-${info.profil}-${t}", ${JSON.stringify(img.map(r => r.map(c => c.map(v => +v.toFixed(3)))))}, 2)`);
   const deb = await ev(`__v2.reel((${p0.cellules[0]} % __v2.monde.W + 0.5) * 8, (Math.floor(${p0.cellules[0]} / __v2.monde.W) + 0.5) * 8)`);
@@ -59,5 +64,5 @@ export default async (a) => {
   const accord = Math.sign(vitesse) === sf && sf !== 0 && Math.abs(vitesse) >= 2 && part >= 0.6 && rapport >= 1.3;
   return { t, profil: info.profil, agents: info.agents, D: p0.D, cellules: p0.cellules.length, pixels: L, lignes, dt: +(pas / 60).toFixed(4), duree: +(lignes * pas / 60).toFixed(1),
     debut: deb.map(v => +v.toFixed(1)), fin: fin.map(v => +v.toFixed(1)), fluxLogique: +flux.toFixed(2), signeFlux: sf,
-    pente: +pente.toFixed(3), vitesse: +vitesse.toFixed(2), partDansLeSens: +part.toFixed(3), paires: bons + mauvais, rapportAvalAmont: +rapport.toFixed(2), histogramme: hist, accord, erreurs: await erreurs() };
+    ecartPaire: +(d * pas / 60).toFixed(4), regler: reg, pente: +pente.toFixed(3), vitesse: +vitesse.toFixed(2), partDansLeSens: +part.toFixed(3), paires: bons + mauvais, rapportAvalAmont: +rapport.toFixed(2), histogramme: hist, accord, erreurs: await erreurs() };
 };
