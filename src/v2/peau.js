@@ -81,7 +81,8 @@ export const REGLAGES_PEAU = {
   litFine: 0.75,      // la veine la plus fine, en part du tronc franc (le niveau de la veine passe de l'un à l'autre)
   litTissu: 0.3,      // le tissu (biomasse pleine ; 55 % à biomasse nulle : une cellule vivante n'est jamais vide) : une membrane sombre,
                       // pour que la largeur vue d'une veine soit la sienne (l'écran comprime les écarts d'éclat : gamma 1/2,2)
-  sursaut: 0.8,       // le front : une cellule neuve s'allume d'autant de plus (sa jeunesse s'éteint en `jeune` tics)
+  sursaut: 1.6,       // le front : une cellule neuve s'allume d'autant de plus (sa jeunesse s'éteint en `jeune` tics) ; à 0,8, une pointe
+                      // neuve plafonnait à 76 % de l'éclat d'un tissu mûr au rendu logiciel (85 % sur la carte graphique)
   // ---- les tisserands (agents Physarum, comme la v1) ----
   tisseDensite: 2.0,  // tisserands par texel de piste dans le lit (la v1 en a de l'ordre de 1 à 2 par texel dans son corps)
   tisse: { vitesse: 50, capteur: 4, angle: 0.65, virage: 0.45, agitation: 0.15, saturation: 0.7, attrait: 0, vie: 6, aligne: 0.12 },
