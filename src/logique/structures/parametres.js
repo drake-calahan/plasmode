@@ -76,7 +76,7 @@ export const PARAMETRES = {
   reprise: [0.3, '-', 'une structure tout juste confirmée reprend l\'identité d\'une latente du même type qu\'elle recouvre à cette part (0 : jamais)'],
   classeDelai: [3, 'passes', 'passes consécutives avant un changement de classe'],
   // --- tableau de bord ---
-  maxTerminaux: [32, 'gisements', 'gisements au plus dans les chemins du tableau de bord (les plus petits numéros d\'abord ; prototype : 64) : borne voulue du coût, dépassée par le graphe maillé (89 gisements au pas 5), le dépassement est compté'],
+  maxTerminaux: [128, 'gisements', 'gisements au plus dans les chemins du tableau de bord : borne voulue du coût (prototype : 64) ; au plus 89 vus (graphe maillé, pas 5, un gisement tous les deux croisements : 1,8 à 2,6 ms par calcul des chemins, 8,7 à 9,5 ms pour 341) ; au-delà, les mesures des chemins restent indéfinies et leurs records suspendus, le dépassement est compté'],
   tableauPeriode: [5, 'passes', 'les chemins entre gisements sont recalculés au plus une passe sur tant, et seulement si l\'ossature a changé'],
   tableauDerive: [0.05, '-', 'dérive relative de la résistance totale de l\'ossature qui compte comme un changement'],
   // --- capacités : dimensionnées d'après tools/plafonds-structures.mjs (plus grand usage vu dans les parties de référence,

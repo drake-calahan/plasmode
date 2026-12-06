@@ -22,9 +22,6 @@ export const E_R_RELIES = rang(), E_R_ATTENTE = rang(), E_R_ATTENTE_N = rang(), 
 // débordements des capacités : cumul depuis le début de la partie, et nombre à la dernière passe
 export const DEBORDEMENTS = ['gisements', 'noeuds', 'segments', 'faces', 'candidats', 'cellulesCandidats', 'pistes', 'cellulesPistes', 'paires', 'noyaux', 'terminaux'];
 export const E_DEBORDE = rang(DEBORDEMENTS.length), E_DEBORDE_PASSE = rang(DEBORDEMENTS.length);
-// types dont une empreinte de piste a été tronquée au dernier rangement (réserve des cellules pleine) : leur suivi
-// n'annonce rien de neuf tant que cela dure
-export const E_TRONQUE = rang(NT);
 export const D_GISEMENTS = 0, D_NOEUDS = 1, D_SEGMENTS = 2, D_FACES = 3, D_CANDIDATS = 4, D_CELLULES_CAND = 5, D_PISTES = 6, D_CELLULES_PISTES = 7,
   D_PAIRES = 8, D_NOYAUX = 9, D_TERMINAUX = 10;
 // tableau de bord de la dernière passe (rangs dans l'ordre de MESURES)

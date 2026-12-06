@@ -10,13 +10,17 @@
 //   3. bilan de chaque piste : confirmation (annonce) après `confirme` observations fortes et la tenue du type, sursis,
 //      mémoire latente, reprise d'identité, changement de classe, fin.
 // Puis les pistes finies sont retirées et les empreintes rangées de nouveau, sans trou (ordre de création conservé).
-// Une passe où une capacité a débordé pour un type n'annonce rien de neuf pour lui : les pistes appariées sont mises à
-// jour, aucune n'est ouverte, confirmée, perdue ni terminée, et aucun événement de ce type n'est publié.
+// Une passe où la détection d'un type est incomplète (capacité débordée : graphe, gisements que touche l'organisme,
+// faces, candidats, paires) n'annonce rien de neuf pour lui : les pistes appariées sont mises à jour ; aucune n'est
+// ouverte, confirmée, ne revient ni ne change de classe, et aucun événement de ce type n'est publié. Une structure
+// annoncée et absente compte pourtant son absence : après le sursis elle quitte la liste visible (latente) ; sa fin
+// attend une passe complète (le débordement peut la cacher sans qu'elle ait disparu), elle garde donc son identité si
+// elle revient. Une piste non confirmée (invisible) attend telle quelle.
 
 import { publier } from '../monde.js';
 import { NA, NT, TYPES, T_TRONC, T_FRAGMENT, valeurAttribut, attribut } from './types.js';
 import {
-  E_NPISTES, E_NCELLULES, E_COMPTEUR, E_PREMIER, E_TRONQUE, NF, P_TYPE, P_NUM, P_T0, P_TVU, P_VUES, P_FORTES, P_MANQUES, P_CONFIRME,
+  E_NPISTES, E_NCELLULES, E_COMPTEUR, E_PREMIER, NF, P_TYPE, P_NUM, P_T0, P_TVU, P_VUES, P_FORTES, P_MANQUES, P_CONFIRME,
   P_LATENT, P_VU, P_ABSORBE, P_FINI, P_CLE, P_CLASSE, P_CLASSE_VUE, P_CLASSE_N, P_CLASSE_OBS, P_PART, P_FLUX, P_FLUX_REF, P_TABSENT,
   P_DEB, P_N, P_FORT, P_CAND, P_A,
 } from './etat.js';
@@ -28,8 +32,8 @@ const A_FLUX = attribut(T_TRONC, 'flux'), A_PART = attribut(T_TRONC, 'part');
 export function suivre(monde, X, org) {
   const S = org.structEtat, Pi = org.structPistes, np = S[E_NPISTES];
   for (let k = 0; k < np; k++) { const b = k * NF; Pi[b + P_VU] = 0; Pi[b + P_CAND] = -1; Pi[b + P_ABSORBE] = 0; Pi[b + P_FINI] = 0; }
+  X.npAvant = np;                       // les pistes de rang ≥ npAvant sont ouvertes à cette passe (rangement)
   for (let ty = 0; ty < NT; ty++) {
-    if (S[E_TRONQUE + ty]) X.debordeType[ty] = 1;
     apparier(X, org, ty);
     ouvrir(X, org, ty);
     bilan(monde, X, org, ty);
@@ -165,7 +169,13 @@ function bilan(monde, X, org, ty) {
       if (!deborde && Pi[b + P_PART] < P.troncPartBas && !(Pi[b + P_CONFIRME] && Pi[b + P_FLUX] >= P.troncGarde * Pi[b + P_FLUX_REF])) { vu = false; Pi[b + P_VU] = 0; }
     }
     if (vu) { Pi[b + P_TVU] = T; Pi[b + P_VUES]++; if (Pi[b + P_FORT]) Pi[b + P_FORTES]++; Pi[b + P_MANQUES] = 0; }
-    if (deborde) continue;
+    if (deborde) {                      // détection incomplète : l'absence d'une structure annoncée compte (elle quitte la
+      if (!vu && Pi[b + P_CONFIRME]) {  // liste visible après le sursis), sa fin attend une passe complète ; une piste non
+        Pi[b + P_MANQUES]++;            // confirmée (invisible) attend telle quelle
+        if (Pi[b + P_MANQUES] > grace && !Pi[b + P_LATENT]) { Pi[b + P_LATENT] = 1; Pi[b + P_TABSENT] = Pi[b + P_TVU]; }
+      }
+      continue;
+    }
     if (vu && Pi[b + P_LATENT]) { Pi[b + P_LATENT] = 0; evenement(monde, X, org, 'retour', 3, ty, b, Pi[b + P_TVU], null, 'absence', (T - Pi[b + P_TABSENT]) * dt); }
     if (!vu) {
       Pi[b + P_MANQUES]++;
@@ -234,17 +244,24 @@ function evenement(monde, X, org, genre, poids, ty, b, date, duree, cle, valeur)
 // ------------------------------------------------------------------------------------------------- rangement
 
 // Retire les pistes finies ou absorbées et range de nouveau les empreintes, sans trou, dans l'ordre des pistes : celle
-// du candidat pour une piste vue à cette passe, l'ancienne sinon. Réserve pleine : l'empreinte est tronquée, le
-// débordement compté, et le type suspendu (E_TRONQUE) jusqu'au prochain rangement complet.
+// du candidat pour une piste vue à cette passe, l'ancienne sinon. Une empreinte n'est jamais tronquée. Réserve trop
+// petite (débordement compté) : une piste ancienne vue à cette passe garde la plus petite de ses deux empreintes (les
+// anciennes tenaient dans la réserve, la somme tient donc encore) ; une piste ouverte à cette passe (pas encore
+// confirmée, invisible) qui ne tient pas est abandonnée, sans événement — elle sera rouverte quand la place reviendra.
 function compacter(X, org) {
-  const S = org.structEtat, Pi = org.structPistes, Ce = org.structCellules, neuf = X.poolNeuf, cap = neuf.length, np = S[E_NPISTES], usage = S[E_NCELLULES];
-  for (let t = 0; t < NT; t++) S[E_TRONQUE + t] = 0;
+  const S = org.structEtat, Pi = org.structPistes, Ce = org.structCellules, neuf = X.poolNeuf, cap = neuf.length, np = S[E_NPISTES], usage = S[E_NCELLULES], n0 = X.npAvant;
+  let besoin = 0;
+  for (let k = 0; k < np; k++) { const b = k * NF; if (Pi[b + P_FINI] || Pi[b + P_ABSORBE]) continue; const c = Pi[b + P_CAND]; besoin += c >= 0 ? X.cN[c] : Pi[b + P_N]; }
+  const plein = besoin > cap; if (plein) X.debordeCellulesPistes += besoin - cap;
   let w = 0, pos = 0;
   for (let k = 0; k < np; k++) {
     const b = k * NF; if (Pi[b + P_FINI] || Pi[b + P_ABSORBE]) continue;
-    const c = Pi[b + P_CAND], src = c >= 0 ? X.cPool : Ce, d0 = c >= 0 ? X.cDeb[c] : Pi[b + P_DEB];
-    let n = c >= 0 ? X.cN[c] : Pi[b + P_N];
-    if (pos + n > cap) { X.debordeCellulesPistes += pos + n - cap; S[E_TRONQUE + Pi[b + P_TYPE]] = 1; n = cap - pos; }
+    const c = Pi[b + P_CAND]; let src = Ce, d0 = Pi[b + P_DEB], n = Pi[b + P_N];
+    if (c >= 0) {
+      const nc = X.cN[c];
+      if (k >= n0) { if (pos + nc > cap) continue; src = X.cPool; d0 = X.cDeb[c]; n = nc; }
+      else if (!plein || nc <= n) { src = X.cPool; d0 = X.cDeb[c]; n = nc; }
+    }
     for (let a = 0; a < n; a++) neuf[pos + a] = src[d0 + a];
     Pi[b + P_DEB] = pos; Pi[b + P_N] = n; pos += n;
     if (w !== k) { const bw = w * NF; for (let f = 0; f < NF; f++) Pi[bw + f] = Pi[b + f]; }

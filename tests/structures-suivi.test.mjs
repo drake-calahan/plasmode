@@ -5,8 +5,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { poserGisement } from '../src/logique/sol.js';
-import { lireStructures, structureSous, premiereStructure, PARAMETRES } from '../src/logique/structures/index.js';
+import { lireStructures, structureSous, premiereStructure, PARAMETRES, MESURES } from '../src/logique/structures/index.js';
+import { evenementsReseau } from '../src/logique/structures/tableau.js';
+import { initialiserEtat, NE, E_TB, M, E_R_RELIES } from '../src/logique/structures/etat.js';
 import { mondeDessin, vivant, poserArete, veine, grain, tissu, tuer, coeur, passer, lire, parType, mondeMaille } from './aides-structures.mjs';
+import { E_NCELLULES } from '../src/logique/structures/etat.js';
 
 const annonces = (d, types) => d.evenements.filter(e => (e.genre === 'premier' || e.genre === 'naissance') && types.includes(e.structure)).length;
 const reseau = (d, mesure) => d.evenements.filter(e => e.genre === 'reseau' && e.valeurs.mesure === mesure);
@@ -62,11 +65,105 @@ test('structures : chaque plafond débordé exprès est compté (cumul et derni�
   }
   // le plafond des terminaux : les chemins du tableau de bord n'en prennent que maxTerminaux
   assert.equal(passer(etoile({ maxTerminaux: 2 }), 2).tableau.terminaux, 2);
-  // pistes : la piste de trop n'est pas suivie ; empreintes tronquées : le type reste suspendu (aucune fin, aucune perte)
+  // pistes : la piste de trop n'est pas suivie ; réserve des empreintes trop petite : la piste qui n'y tient pas n'est pas
+  // suivie (aucune empreinte n'est tronquée)
   const p = etoile({ maxPistes: 1 }); passer(p, 14);
   assert.equal(lireStructures(p.monde, p.org, []), 1, 'une seule piste suivie, donc une seule structure visible');
   const c = ligne({ cellulesPistes: 12 }); passer(c, 14);
-  assert.deepEqual(c.evenements.map(e => e.genre), ['reseau'], 'empreintes tronquées : ni annonce, ni perte, ni fin (seul le record des gisements reliés)');
+  assert.deepEqual(c.evenements.map(e => e.genre), ['reseau'], 'réserve trop petite : ni annonce, ni perte, ni fin (seul le record des gisements reliés)');
+});
+
+// ------------------------------------------------------------------------------------------------- débordements : la politique
+
+// croix : gisement du cœur au centre, trois gisements en file sur la branche est (numéros 2 à 4), un au bout de chaque autre
+// branche (5 à 7) ; 12 des 15 paires de gisements (hors cœur) passent par le cœur : dépendance 0,8
+function croix(options = {}) {
+  const d = mondeDessin({ options }); grain(d, 40, 30); coeur(d, 40, 30);
+  for (const x of [52, 63, 74]) grain(d, x, 30);
+  grain(d, 6, 30); grain(d, 40, 5); grain(d, 40, 55);
+  for (const bout of [[74, 30], [6, 30], [40, 5], [40, 55]]) veine(d, [[40, 30], bout], 40, 1);
+  return d;
+}
+const CHEMINS = ['cout', 'longueur', 'detour', 'detourHydraulique', 'resistanceMoyenne', 'acm', 'dependanceCoeur'];
+const finies = (d, r) => {
+  const S = d.org.structEtat; for (let k = 0; k < S.length; k++) assert.ok(Number.isFinite(S[k]), `structEtat[${k}] = ${S[k]}`);
+  for (const [k, v] of Object.entries(r.tableau)) if (typeof v === 'number') assert.ok(Number.isFinite(v), `tableau.${k} = ${v}`);
+  const X = d.X; for (let s = 0; s < X.nS; s++) assert.ok(Number.isFinite(X.sLen[s]) && Number.isInteger(X.sA[s]) && Number.isInteger(X.sB[s]) && X.sA[s] >= 0 && X.sB[s] >= 0 && X.sA[s] < X.nN && X.sB[s] < X.nN, `segment ${s} : ${X.sA[s]} → ${X.sB[s]}, longueur ${X.sLen[s]}`);
+};
+
+test('structures : terminaux au-delà de maxTerminaux : mesures des chemins nulles, aucun record qui en dérive ; le plafond par défaut couvre le graphe maillé', () => {
+  const a = croix(), ra = passer(a, 14);
+  assert.equal(ra.tableau.terminaux, 7); assert.ok(Math.abs(ra.tableau.dependanceCoeur - 0.8) < 1e-9, `dépendance ${ra.tableau.dependanceCoeur}`);
+  for (const m of CHEMINS) assert.notEqual(ra.tableau[m], null, `${m} défini sans débordement`);
+  assert.equal(reseau(a, 'dependanceCoeur').length, 0, 'dépendance 0,8 : pas de record');
+  const b = croix({ maxTerminaux: 4 }), rb = passer(b, 14);
+  assert.ok(rb.tableau.debordementsPasse.terminaux > 0, 'débordement des terminaux compté');
+  for (const m of CHEMINS) assert.equal(rb.tableau[m], null, `${m} : nul quand les terminaux débordent (les 4 plus petits numéros donneraient une dépendance de 0)`);
+  assert.equal(reseau(b, 'dependanceCoeur').length, 0, 'aucun record de dépendance tiré d\'une partie des gisements');
+  assert.ok(rb.tableau.fragilite !== null && rb.tableau.maillage === ra.tableau.maillage, 'les mesures linéaires restent');
+  const m = mondeMaille({ S: 5, G: 2 }), rm = passer(m, 3);
+  assert.ok(rm.tableau.gisementsRelies >= 89 && rm.tableau.terminaux === rm.tableau.gisementsRelies && rm.tableau.debordements.terminaux === 0, `graphe maillé au pas 5 : ${rm.tableau.terminaux} terminaux pour ${rm.tableau.gisementsRelies} gisements reliés, débordement ${rm.tableau.debordements.terminaux}`);
+  assert.ok(PARAMETRES.maxTerminaux[0] >= 1.4 * 89, `marge sur les 89 gisements du graphe maillé (${PARAMETRES.maxTerminaux[0]})`);
+});
+
+test('structures : débordement des nœuds : un segment vers un proto-nœud sans nœud est abandonné (aucune valeur non finie) et aucun record n\'est annoncé', () => {
+  const d = mondeDessin({ options: { maxNoeuds: 4 } }); grain(d, 15, 30); grain(d, 60, 30); coeur(d, 15, 30);
+  veine(d, [[15, 30], [60, 30]], 40, 2); veine(d, [[25, 30], [25, 40]], 40, 1); veine(d, [[35, 30], [35, 20]], 40, 1); veine(d, [[45, 30], [45, 42]], 40, 1);
+  for (let k = 0; k < 14; k++) { const r = passer(d, 1); assert.ok(r.tableau.debordementsPasse.noeuds > 0); finies(d, r); }
+  assert.equal(reseau(d, 'gisementsRelies').length + reseau(d, 'dependanceCoeur').length + reseau(d, 'maillage').length, 0, 'aucun record pendant le débordement');
+  // un débordement qui soude deux composantes : 3 gisements reliés au lieu de 2, jamais annoncé
+  const e = mondeDessin({ options: { maxNoeuds: 7 } }); grain(e, 15, 15); grain(e, 60, 15); grain(e, 15, 45); coeur(e, 15, 15);
+  veine(e, [[15, 15], [60, 15]], 40, 2); veine(e, [[30, 15], [30, 25]], 40, 1); veine(e, [[45, 15], [45, 5]], 40, 1); veine(e, [[15, 45], [55, 45]], 40, 1);
+  const re = passer(e, 10); assert.ok(re.tableau.debordements.noeuds > 0); finies(e, re);
+  assert.equal(reseau(e, 'gisementsRelies').length, 0, `aucun record des gisements reliés pendant le débordement (${reseau(e, 'gisementsRelies').map(x => x.valeurs.valeur)})`);
+});
+
+test('structures : une passe où une mesure est indéfinie interrompt la tenue de son record', () => {
+  const S = new Float64Array(NE); initialiserEtat(S);
+  const monde = { evenements: [], tic: 0 }, X = { id: 1, tic: 0 }; S[E_TB + M.gisementsRelies] = 5; S[E_R_RELIES] = 5;
+  const jouer = (mesure, suite, avant = () => {}) => { monde.evenements.length = 0; for (const v of suite) { X.tic = monde.tic += 10; avant(); S[E_TB + M[mesure]] = v; evenementsReseau(monde, X, S); } return monde.evenements.filter(e => e.valeurs.mesure === mesure).length; };
+  assert.equal(jouer('dependanceCoeur', [0.5, 0.5, 0.5, 0.5, -1, 0.5]), 0, 'dépendance : 4 passes sous 0,55, une indéfinie, une sous 0,55 : pas de record');
+  assert.equal(jouer('dependanceCoeur', [0.5, 0.5, 0.5, 0.5, 0.5]), 1, 'cinq passes de suite : le record');
+  S[E_TB + M.noeudsPrincipale] = 12;
+  assert.equal(jouer('maillage', [0.25, 0.25, 0.25, 0.25, -1, 0.25]), 0, 'maillage : une passe indéfinie interrompt la tenue');
+  assert.equal(jouer('maillage', [0.25, 0.25, 0.3]), 0, 'il faut cinq passes de suite après l\'interruption (une, puis trois)…');
+  assert.equal(jouer('maillage', [0.25]), 1, '…la cinquième donne le record');
+});
+
+test('structures : débordement durable des gisements : les structures détruites quittent la liste visible ; un gisement ignoré hors du corps ne suspend rien', () => {
+  for (const loin of [true, false]) {
+    const d = mondeDessin({ options: { maxGisements: 2 } }); grain(d, 15, 30); grain(d, 55, 30); coeur(d, 15, 30);
+    const v = veine(d, [[15, 30], [55, 30]], 40, 2); tissu(d, 30, 45, 34, 49);
+    passer(d, 14); assert.deepEqual(lire(d).structures.filter(s => s.type === 'tronc' || s.type === 'pont').map(s => s.id).sort(), ['P1', 'T1']);
+    poserGisement(d.monde, { k: 0, x: loin ? 70 : 32, y: loin ? 52 : 47, rayon: 1, quantite: 50, odorat: 0 });   // 3e gisement : ignoré
+    for (const i of v.slice(5, -5)) tuer(d, i);
+    const r = passer(d, SURSIS + 3);
+    assert.ok(r.tableau.debordements.gisements > 0, 'le gisement ignoré est compté');
+    assert.deepEqual(r.structures.filter(s => s.type === 'tronc' || s.type === 'pont').map(s => s.id), [], `${loin ? 'loin du corps' : 'sous le corps'} : le tronc et le pont détruits ne sont plus visibles`);
+    passer(d, MEMOIRE * 3 + 5);
+    const fins = d.evenements.filter(e => e.genre === 'fin' && (e.structure === 'tronc' || e.structure === 'pont')).map(e => e.id).sort();
+    assert.deepEqual(fins, loin ? ['P1', 'T1'] : [], loin ? 'hors du corps, rien n\'est suspendu : les fins sont annoncées' : 'sous le corps : la fin attend la fin du débordement');
+  }
+});
+
+test('structures : réserve des empreintes pleine : aucune empreinte vide, une piste garde son identité et son ancienne empreinte', () => {
+  const d = mondeDessin({ L: 100, H: 70, options: { cellulesPistes: 80 } }), L = d.monde.L;
+  const bloc = (x0, y0, x1, y1) => { tissu(d, x0, y0, x1, y1); for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { if (x < x1) poserArete(d, y * L + x, y * L + x + 1, 1, 0); if (y < y1) poserArete(d, y * L + x, (y + 1) * L + x, 1, 0); } };
+  bloc(5, 5, 40, 30); bloc(60, 5, 64, 10); passer(d, 10);
+  grain(d, 8, 20); grain(d, 37, 20); coeur(d, 8, 20); veine(d, [[8, 20], [37, 20]], 40, 2); passer(d, 12);
+  const avant = lire(d).structures.map(s => s.id).sort(); assert.deepEqual(avant, ['F1', 'P1', 'T1']);
+  bloc(60, 5, 69, 17); let deb = 0;
+  for (let k = 0; k < 4; k++) {
+    const r = passer(d, 1); deb += r.tableau.debordementsPasse.cellulesPistes;
+    assert.deepEqual(r.structures.map(s => s.id).sort(), avant, 'mêmes identités');
+    for (const s of r.structures) assert.ok(s.nCellules > 0, `${s.id} : empreinte vide`);
+    assert.ok(d.org.structEtat[E_NCELLULES] <= 80);
+  }
+  assert.ok(deb > 0, 'le débordement est compté');
+  for (let y = 5; y <= 17; y++) for (let x = 60; x <= 69; x++) if (x > 64 || y > 10) tuer(d, y * L + x);
+  const r = passer(d, 20);
+  assert.deepEqual(r.structures.map(s => s.id).sort(), avant, 'après le débordement : toujours F1, T1, P1');
+  assert.deepEqual(d.evenements.filter(e => e.genre === 'naissance' || e.genre === 'fin').map(e => e.id), [], 'ni naissance ni fin');
 });
 
 // ------------------------------------------------------------------------------------------------- consignes d, e, f

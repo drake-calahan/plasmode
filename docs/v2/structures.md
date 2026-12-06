@@ -130,11 +130,20 @@ Une piste est une structure suivie d'une passe à l'autre. Pour chaque type, dan
 **Sursis de 10 passes** (prototype : 3) : avec 3, un tronc annoncé sortait de la liste visible et y revenait souvent
 (retours par tronc annoncé au-dessus de 0,2 dans les parties de référence) ; avec 10, 0,09 à 0,20 (§ 10.4).
 
-**Débordement** : une passe où une capacité a débordé pour un type n'annonce rien de neuf pour lui (les pistes appariées
-sont mises à jour ; aucune n'est ouverte, confirmée, perdue ni terminée ; aucun événement de ce type). Les types « du
-graphe » sont suspendus par un débordement des nœuds ou des segments, ceux « des gisements » par un gisement ignoré
-faute de place ; une réserve d'empreintes pleine suspend le type dont l'empreinte a été tronquée jusqu'au prochain
-rangement complet. Chaque débordement est compté dans l'état (cumul et dernière passe, `tableauDeBord().debordements`).
+**Débordement** : une passe où la détection d'un type est incomplète n'annonce rien de neuf pour lui : les pistes
+appariées sont mises à jour ; aucune n'est ouverte, confirmée, ne revient ni ne change de classe ; aucun événement de ce
+type. Mais une structure annoncée et absente compte son absence : après le sursis, elle **quitte la liste visible**
+(latente) ; sa **fin attend une passe complète** (le débordement peut la cacher sans qu'elle ait disparu : elle garde
+son identité si elle revient). Une piste non confirmée, invisible, attend telle quelle. Un débordement durable ne gèle
+donc plus rien à l'écran. Les types « du graphe » sont suspendus par un débordement des nœuds ou des segments ; ceux
+« des gisements » par un gisement ignoré faute de place **sous une cellule de l'organisme ou de son masque des veines**
+(ailleurs il ne change rien à ce que l'organisme montre ; il est compté dans tous les cas) ; la boucle par celui des
+faces ; un type par celui de ses candidats ou de ses paires. Un segment dont l'autre bout est un proto-nœud resté sans
+nœud (capacité des nœuds pleine) est abandonné. La **réserve des empreintes** ne tronque jamais une empreinte : si elle
+est trop petite, une piste ancienne vue à la passe garde la plus petite de ses deux empreintes (les anciennes tenaient,
+la somme tient encore) et une piste ouverte à la passe qui ne tient pas est abandonnée sans événement. Chaque
+débordement est compté dans l'état (cumul et dernière passe, `tableauDeBord().debordements` et `debordementsPasse`) ; un
+essai déborde exprès chaque capacité (`tests/structures-suivi.test.mjs`).
 
 ## 6. Le tableau de bord (`tableau.js`)
 
@@ -152,8 +161,13 @@ de gisements dont le plus court chemin passe par le nœud du cœur). Ils ne sont
 `tableauDerive`, 5 %) **et** au plus une passe sur `tableauPeriode` (5) ; entre deux calculs, leurs sommes gardées dans
 l'état servent avec les grandeurs courantes (`calculChemins` : tic du dernier calcul). Le parcours depuis un terminal
 s'arrête dès que les terminaux suivants et le cœur sont fixés. Terminaux : les gisements de la composante principale,
-au plus `maxTerminaux` (32), les plus petits numéros d'abord ; les autres sont comptés en débordement (le graphe maillé
-au pas 5 en a 89).
+au plus `maxTerminaux` (128 : le graphe maillé au pas 5 en a 89 ; un calcul des chemins y coûte 1,8 à 2,6 ms, et 8,7 à
+9,5 ms pour 341 gisements, d'où la borne). **Au-delà**, les chemins entre une partie des gisements mentiraient sur le
+réseau (sur 4 terminaux pris parmi 7, la dépendance au cœur tombait de 0,8 à 0 et déclenchait un faux record) : le
+coût, la longueur, les détours, la résistance moyenne, `acm` et la dépendance au cœur restent **indéfinis**, leur cache
+est oublié, et le débordement des terminaux est compté ; les mesures linéaires (maillage, fragilité…) restent.
+Pendant un débordement du graphe ou des gisements de l'organisme, les mesures portent sur la partie retenue
+(`debordementsPasse` le dit).
 
 Une mesure indéfinie vaut −1 dans l'état et `null` dans l'API : moins de deux gisements reliés ; pour la dépendance au
 cœur, cœur hors de l'ossature de la composante principale (hors du réseau, ou sur une branche élaguée) — elle ne
@@ -175,8 +189,11 @@ observation (et `partLissee` pour un tronc), plus une valeur propre au genre.
 | reseau | record du tableau de bord (`structure`, `id` : null) | 1 | la passe | `valeurs = { mesure, niveau, valeur }` |
 
 Records du réseau, avec hystérésis : gisements reliés (au moins 2, nouveau maximum tenu 3 passes) ; décentralisation
-(dépendance au cœur sous 0,70 puis sous 0,55, tenue 5 passes, au moins 4 gisements reliés ; jamais si elle est
-indéfinie) ; maillage (α ≥ 0,05, 0,1, 0,2, tenu 5 passes, au moins 8 nœuds dans la composante principale).
+(dépendance au cœur sous 0,70 puis sous 0,55, tenue 5 passes, au moins 4 gisements reliés) ; maillage (α ≥ 0,05, 0,1,
+0,2, tenu 5 passes, au moins 8 nœuds dans la composante principale). Une passe où la mesure est indéfinie, ou sous son
+minimum de gisements ou de nœuds, **interrompt** la tenue (elle recommence à zéro). Un débordement rend les mesures
+partielles, donc suspend leurs records et interrompt leur tenue : celui du graphe (nœuds, segments), les trois ; celui
+des gisements que touche l'organisme, les gisements reliés et la dépendance ; celui des terminaux, la dépendance.
 
 ## 8. L'API en lecture (`api.js`, exportée par `structures/index.js`)
 
@@ -215,7 +232,7 @@ et un essai déborde exprès chacune.
 | cellulesPistes | 65 536 | 10 719 (disque de 10 000 cellules) |
 | maxPaires | 4 096 | 187 |
 | maxNoyaux | 64 | 7 (scène de croissance) |
-| maxTerminaux | 32 | borne voulue du coût, dépassée par le graphe maillé (37, 61 et 89 gisements aux pas 8, 6, 5) |
+| maxTerminaux | 128 | 89 (graphe maillé, pas 5) ; borne du coût plutôt que marge de 4 : 341 gisements (un à chaque croisement) coûteraient 8,7 à 9,5 ms par calcul des chemins, ils débordent (mesures des chemins indéfinies, § 6) |
 
 ## 10. Mesures
 
@@ -379,7 +396,7 @@ D'où viennent les passes longues :
 | fragments = 0 quand le corps est mort ; dépendance au cœur `null` quand le cœur est hors de l'ossature, sans événement | consigne 5 e |
 | une fin est datée de sa dernière observation, sa durée aussi | consigne 5 f |
 | une passe débordée suspend le type (rien de neuf, rien de fini, aucun événement) | un débordement ne doit jamais inventer ni effacer une structure |
-| tableau de bord : chemins recalculés si l'ossature change, au plus une passe sur 5 ; 32 terminaux au plus, les plus petits numéros ; Dijkstra arrêté une fois les terminaux utiles fixés | coût borné (consigne 5 a) ; décale parfois un record du réseau (§ 10.1) |
+| tableau de bord : chemins recalculés si l'ossature change, au plus une passe sur 5 ; 128 terminaux au plus (au-delà, mesures des chemins indéfinies) ; Dijkstra arrêté une fois les terminaux utiles fixés | coût borné (consigne 5 a) ; décale parfois un record du réseau (§ 10.1) |
 | cosinus de la fourche −0,766, −0,174, −0,866 au lieu de −0,77, −0,17, −0,87 | cosinus exacts de 140°, 100°, 150° ; sans effet mesuré (§ 10.1) |
 | volume des segments avec la longueur réelle des arêtes | juste avec bruitLongueur > 0 ; identique sans bruit |
 | empreinte et isthme | types nouveaux du cahier des structures |

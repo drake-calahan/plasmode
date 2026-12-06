@@ -263,20 +263,22 @@ function auCentre(X, g, q) { const L = X.L, dx = q % L - X.gX[g], dy = ((q / L) 
 const CORDE = 4;
 function marcher(monde, X, A0, entA, q0) {
   const ns = X.nS; if (ns >= X.CS) { X.debordeSegments++; return; }
-  const { ent0, ent1, noeud, vis, segCells, gX, gY } = X, L = X.L, stv = X.stVis; let pos = X.nSegCells;
+  const { ent0, ent1, deg, noeud, vis, segCells, gX, gY } = X, L = X.L, stv = X.stVis, coeurSq = X.coeurSq; let pos = X.nSegCells;
   let ax, ay; if (entA >= 0) { ax = entA % L; ay = (entA / L) | 0; } else { ax = gX[-entA - 1]; ay = gY[-entA - 1]; }
   let prev = entA, cur = q0, len = 0, cnt = 0, Bn = -1, bx = 0, by = 0; X.scDeb[ns] = pos;
   for (;;) {
     vis[cur] = stv; segCells[pos++] = cur;
     if (++cnt === CORDE) { const x = cur % L, y = (cur / L) | 0; len += Math.sqrt((x - ax) * (x - ax) + (y - ay) * (y - ay)); ax = x; ay = y; cnt = 0; }
     const nx = ent0[cur] === prev ? ent1[cur] : ent0[cur];
+    if (nx === AUCUN) break;                                                  // pas de suite : bout sans nœud (capacité débordée)
     if (nx < 0) { Bn = X.gNoeud[-nx - 1]; bx = gX[-nx - 1]; by = gY[-nx - 1]; break; }
     if (noeud[nx] >= 0 || vis[nx] === stv) { Bn = noeud[nx] >= 0 ? noeud[nx] : A0; bx = nx % L; by = (nx / L) | 0; break; }      // nœud, ou (sécurité) boucle refermée
+    if (deg[nx] !== 2 || nx === coeurSq) break;                               // proto-nœud resté sans nœud (capacité débordée)
     prev = cur; cur = nx;
   }
   len += Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
   X.nSegCells = pos;
-  if (Bn < 0) return;                     // l'autre bout n'a pas de nœud (capacité des nœuds débordée)
+  if (Bn < 0) return;                     // l'autre bout n'a pas de nœud (capacité des nœuds débordée) : segment abandonné
   X.scFin[ns] = pos; X.sA[ns] = A0; X.sB[ns] = Bn; X.sLen[ns] = len; X.nS = ns + 1;
 }
 

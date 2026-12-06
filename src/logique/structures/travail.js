@@ -29,7 +29,7 @@ export function creerTravail(monde, P) {
     // débordements de la passe en cours (recopiés dans l'état de l'organisme à la fin de sa passe) ; debordeType[t] = 1 :
     // une capacité a débordé pour le type t, le suivi n'annonce rien de neuf pour lui à cette passe
     debordeNoeuds: 0, debordeSegments: 0, debordeFaces: 0, debordeCandidats: 0, debordeCellulesCand: 0, debordeNoyaux: 0,
-    debordePistes: 0, debordeCellulesPistes: 0, debordePaires: 0, debordeTerminaux: 0, debordeType: new Uint8Array(NT),
+    debordePistes: 0, debordeCellulesPistes: 0, debordePaires: 0, debordeTerminaux: 0, debordeType: new Uint8Array(NT), sitesDebordeOrg: 0, npAvant: 0,
     cellules: I(N),                     // cellules de l'organisme, par indice croissant
     // tampons (compteurs monotones : jamais remis à zéro, même après une restauration)
     stTampon: 0, stVis: 0, stSeg: 0, stCarte: 0, stPasse: 0,

@@ -4,8 +4,9 @@
 // composante principale) et arbre couvrant minimal des terminaux (Prim, distances de sites.js) — ne sont refaits que si
 // l'ossature a changé (signature de sa forme, de ses terminaux et du nœud du cœur ; ou sa résistance totale a dérivé de
 // plus de tableauDerive) et au plus une passe sur tableauPeriode ; entre deux calculs, leurs sommes gardées dans l'état
-// servent avec les grandeurs courantes. Terminaux : les gisements de la composante principale, au plus maxTerminaux, les
-// plus petits numéros d'abord (les autres sont comptés en débordement).
+// servent avec les grandeurs courantes. Terminaux : les gisements de la composante principale, au plus maxTerminaux ; au-delà
+// (débordement compté), les chemins entre une partie des gisements mentiraient sur le réseau : les mesures qui en dérivent
+// (coût, longueur, détours, résistance moyenne, acm, dépendance au cœur) restent indéfinies et leurs records suspendus.
 // Une mesure indéfinie vaut −1 dans l'état (null dans l'API) : moins de deux gisements reliés, ou, pour la dépendance au
 // cœur, cœur hors de l'ossature de la composante principale (hors du réseau, ailleurs, ou sur une branche élaguée).
 
@@ -69,6 +70,7 @@ export function tableau(monde, X, S) {
   S[TB + M.terminaux] = nt;
   if (nt < 2 || nLp === 0) return;
   S[TB + M.fragilite] = lenOss > 0 ? lenPont / lenOss : -1; S[TB + M.fragiliteLiaisons] = nPont / nLp;
+  if (horsT) { S[E_C_SIG] = -1; S[E_C_PASSE] = -1; return; }      // terminaux en débordement : chemins indéfinis, cache oublié
   let acc = 0; for (let a = 0; a < nO; a++) { oDeb[a] = acc; acc += oPos[a]; oPos[a] = oDeb[a]; } oDeb[nO] = acc;
   for (let k = 0; k < X.nL; k++) {
     if (comp[lA[k]] !== pr) continue; const a = oIdx[lA[k]], b = oIdx[lB[k]];
@@ -137,30 +139,34 @@ function chemins(monde, X, S, nO, nt, coeurO) {
 }
 
 // Records du tableau de bord, avec hystérésis : gisements reliés (au moins 2, tenu 3 passes), décentralisation (dépendance
-// au cœur sous 0,70 puis 0,55, tenue 5 passes, au moins 4 gisements reliés ; jamais quand la dépendance est indéfinie),
-// maillage (α au-dessus de 0,05, 0,1, 0,2, tenu 5 passes, au moins 8 nœuds dans la composante principale).
+// au cœur sous 0,70 puis 0,55, tenue 5 passes, au moins 4 gisements reliés), maillage (α au-dessus de 0,05, 0,1, 0,2, tenu
+// 5 passes, au moins 8 nœuds dans la composante principale). Une passe où la mesure est indéfinie (ou sous son minimum
+// de gisements ou de nœuds) interrompt sa tenue. Un débordement rend les mesures partielles : celui du graphe (nœuds,
+// segments) suspend les trois records, celui des gisements que touche l'organisme les deux premiers, celui des terminaux
+// la dépendance au cœur ; leur tenue recommence après.
 export function evenementsReseau(monde, X, S) {
   const TB = E_TB, relies = S[TB + M.gisementsRelies], T = X.tic;
-  if (relies > S[E_R_RELIES] && relies >= 2) {
+  const graphe = X.debordeNoeuds > 0 || X.debordeSegments > 0, sites = X.sitesDebordeOrg > 0, chemins = X.debordeTerminaux > 0;
+  if (!graphe && !sites && relies > S[E_R_RELIES] && relies >= 2) {
     S[E_R_ATTENTE] = S[E_R_ATTENTE_N] === relies ? S[E_R_ATTENTE] + 1 : 1; S[E_R_ATTENTE_N] = relies;
     if (S[E_R_ATTENTE] >= 3) { S[E_R_RELIES] = relies; S[E_R_ATTENTE] = 0; reseau(monde, X, T, 'gisementsRelies', 0, relies); }
   } else S[E_R_ATTENTE] = 0;
   const d = S[TB + M.dependanceCoeur];
-  if (d >= 0 && relies >= 4) {
+  if (!graphe && !sites && !chemins && d >= 0 && relies >= 4) {
     const niveau = d < 0.55 ? 2 : d < 0.70 ? 1 : 0;
     if (niveau > S[E_R_COEUR]) {
       S[E_R_COEUR_N] = S[E_R_COEUR_VU] === niveau ? S[E_R_COEUR_N] + 1 : 1; S[E_R_COEUR_VU] = niveau;
       if (S[E_R_COEUR_N] >= 5) { S[E_R_COEUR] = niveau; reseau(monde, X, T, 'dependanceCoeur', niveau, d); }
     } else S[E_R_COEUR_N] = 0;
-  }
+  } else S[E_R_COEUR_N] = 0;
   const a = S[TB + M.maillage];
-  if (a >= 0 && S[TB + M.noeudsPrincipale] >= 8) {
+  if (!graphe && a >= 0 && S[TB + M.noeudsPrincipale] >= 8) {
     const niveau = a >= 0.2 ? 3 : a >= 0.1 ? 2 : a >= 0.05 ? 1 : 0;
     if (niveau > S[E_R_MAILLAGE]) {
       S[E_R_MAIL_N] = S[E_R_MAIL_VU] === niveau ? S[E_R_MAIL_N] + 1 : 1; S[E_R_MAIL_VU] = niveau;
       if (S[E_R_MAIL_N] >= 5) { S[E_R_MAILLAGE] = niveau; reseau(monde, X, T, 'maillage', niveau, a); }
     } else S[E_R_MAIL_N] = 0;
-  }
+  } else S[E_R_MAIL_N] = 0;
 }
 function reseau(monde, X, T, mesure, niveau, valeur) {
   publier(monde, 'structure', { genre: 'reseau', org: X.id, id: null, numero: 0, structure: null, classe: null, poids: 1, depuis: T, date: T, duree: null,

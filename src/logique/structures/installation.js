@@ -91,8 +91,17 @@ export function analyser(monde, X) { tarjan(X); ossature(X); faces(monde, X); co
  */
 export function reconnaitre(monde, X, org) {
   const S = org.structEtat, dT = X.debordeType;
-  // capacités du graphe et des gisements : les types qui en dépendent n'annoncent rien de neuf à cette passe
-  const grapheDeborde = X.debordeNoeuds > 0 || X.debordeSegments > 0, sitesDeborde = X.sitesIgnores > 0;
+  // capacités du graphe et des gisements : les types qui en dépendent n'annoncent rien de neuf à cette passe. Un gisement
+  // ignoré (numéro au-delà de maxGisements) ne compte que s'il est sous une cellule de l'organisme ou de son masque des
+  // veines : ailleurs, il ne change rien à ce que l'organisme montre (le débordement est compté dans tous les cas).
+  const grapheDeborde = X.debordeNoeuds > 0 || X.debordeSegments > 0;
+  let sitesDeborde = 0;
+  if (X.sitesIgnores > 0) {
+    const gis = monde.gisement, ns = X.nSites, cel = X.cellules, Lm = X.Lmask;
+    for (let a = 0; a < X.nCellules && !sitesDeborde; a++) if (gis[cel[a]] > ns) sitesDeborde = 1;
+    for (let k = 0; k < X.nMask && !sitesDeborde; k++) if (gis[Lm[k]] > ns) sitesDeborde = 1;
+  }
+  X.sitesDebordeOrg = sitesDeborde;
   for (let t = 0; t < NT; t++) if ((grapheDeborde && TYPES[t].graphe) || (sitesDeborde && TYPES[t].sites)) dT[t] = 1;
   if (X.debordeFaces > 0) dT[T_BOUCLE] = 1;
   for (let k = 0; k < DETECTEURS.length; k++) DETECTEURS[k](monde, X);
