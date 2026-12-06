@@ -90,9 +90,11 @@ export const REGLAGES_PEAU = {
                       // vivantes voisines (diagonales comprises : les chaînes en escalier sont des cordons, pas des perles), élargie de
                       // tronc × niveau le long des veines (un tronc franc : 1,44 cellule de large)
   // ---- l'attrait des veines (invisible : il oriente les agents) ----
-  attrait: { fine: 0.3, largeur: 0.55, poids: 0.45 },
+  attrait: { fine: 0.3, largeur: 0.55, poids: 0.45, plateau: 0 },
                       // hauteur sur l'axe de la veine la plus fine (1 pour un tronc franc), demi-largeur du profil (cellules, plus
-                      // tronc × niveau), poids dans ce que flaire un agent (sa piste y vaut au plus log(1 + saturation) ≈ 0,83)
+                      // tronc × niveau), poids dans ce que flaire un agent (sa piste y vaut au plus log(1 + saturation) ≈ 0,83),
+                      // plateau : part de la demi-largeur où le profil est plat (0 : une cloche (1 − u²)², qui rassemble les agents sur
+                      // l'axe ; au-dessus, une bande à bords raides : les agents y restent sans converger, la dentelle s'y forme)
   // ---- les naissances : la densité d'agents voulue ----
   densite: 1.0,       // agents par texel de piste là où le poids de naissance vaut 1
   poids: { tissu: 0.55, fine: 0.8, tronc: 3.2 },
@@ -183,7 +185,7 @@ export class Peau {
     P.trait[0] = R.traitK * c * this.rVis; P.trait[1] = R.traitK * c * (this.rFort - this.rVis);
     this.seuilCrete = bspline(R.creteMax);
     P.masque[0] = R.masque.cellule; P.masque[1] = R.masque.lien; P.masque[2] = R.masque.tronc; P.masque[3] = 0;
-    P.attrait[0] = R.attrait.fine; P.attrait[1] = R.attrait.largeur; P.attrait[2] = R.attrait.poids; P.attrait[3] = 0;
+    P.attrait[0] = R.attrait.fine; P.attrait[1] = R.attrait.largeur; P.attrait[2] = R.attrait.poids; P.attrait[3] = R.attrait.plateau;
     P.poids[0] = R.poids.tissu; P.poids[1] = R.poids.fine; P.poids[2] = R.poids.tronc; P.poids[3] = 0;
     P.agent[0] = a.vitesse; P.agent[1] = a.capteur; P.agent[2] = a.angle; P.agent[3] = a.virage;
     P.agent2[0] = a.agitation; P.agent2[1] = a.saturation; P.agent2[2] = a.vie; P.agent2[3] = 0;
@@ -280,7 +282,7 @@ export class Peau {
       fort[i] = f;
     }
     // 1. les arêtes : force, débit net signé ; ce qu'elles donnent aux sommets, au flux des cellules et à l'amplitude de veine
-    const att = R.attrait, ms = R.masque, pw = R.poids;
+    const att = R.attrait, ms = R.masque, pw = R.poids, intProfil = att.plateau > 0 ? 1 + Math.min(att.plateau, 1) : 16 / 15;
     for (let i = 0; i < N; i++) {
       const e = 4 * i;
       if (!alive[i]) { ta[e] = ta[e + 1] = ta[e + 2] = ta[e + 3] = 0.5; qNet[e] = qNet[e + 1] = qNet[e + 2] = qNet[e + 3] = 0; continue; }
@@ -305,10 +307,10 @@ export class Peau {
         if (Am > amp[i]) { amp[i] = Am; niv[i] = a; }
         if (Am > amp[j]) { amp[j] = Am; niv[j] = a; }
         veines++;
-        // le poids de naissance que porte la veine au-dessus du tissu : son profil d'attrait (∫ (1 − u²)² du = 16/15 × demi-largeur)
-        // sur sa longueur
-        const h = att.fine + (1 - att.fine) * a, hw = att.largeur + ms.tronc * a;
-        poidsVeines += LEN[k] * c * c * 16 / 15 * hw * h * Math.max(0, pw.fine + (pw.tronc - pw.fine) * a - pw.tissu);
+        // le poids de naissance que porte la veine au-dessus du tissu : son profil d'attrait sur sa longueur (∫ (1 − u²)² du = 16/15
+        // × demi-largeur ; un plateau pl : (1 + pl) × demi-largeur)
+        const hw = att.largeur + ms.tronc * a;
+        poidsVeines += LEN[k] * c * c * intProfil * hw * Math.max(0, pw.fine + (pw.tronc - pw.fine) * a - pw.tissu);
       }
     }
     // 2. les cellules : biomasse et présence affichées, sommet, satisfaction, grain ; flux net, jeunesse ; amplitude ; boîte englobante

@@ -48,7 +48,12 @@ export default async (a) => {
       const m = await mesurerV2(a, ev, nom);
       Object.assign(r, { tic: m.tic, phase: m.phase, total: m.total, tissu: m.tissu, troncs: m.troncs, veines: m.veines });
     } else { await ev(`__v2.capture("${nom}")`); r.tic = await ev('__v2.monde.tick'); r.phase = await ev('+__v2.peau.phase.toFixed(3)'); }
-    if (faire.has('c3')) { const c = await ev('__v2.couverture(true)'); r.c3 = { vides: c.vides, partVides: c.partVides, partHors: c.partHors, horsMax: c.horsMax }; }
+    if (faire.has('c3')) {
+      // C3, le tissu (cellules vivantes que ne traverse aucune veine montrée) et les veines comptés à part
+      const c = await ev('__v2.couverture(true)'), nt = await ev('(() => { const p = __v2.peau; let n = 0; for (let i = 0; i < p.vivant.length; i++) if (p.vivant[i] && p.corps[4 * i + 1] === 0) n++; return n; })()');
+      const vt = c.listeVides.filter(v => v[3] === 0).length;
+      r.c3 = { vides: c.vides, partVides: c.partVides, tissu: nt, videsTissu: vt, partTissu: +(1 - vt / Math.max(1, nt)).toFixed(4), veines: c.vivantes - nt, videsVeines: c.vides - vt, partVeines: +(1 - (c.vides - vt) / Math.max(1, c.vivantes - nt)).toFixed(4), partHors: c.partHors, horsMax: c.horsMax };
+    }
     if (faire.has('c5')) { const h = await ev('__v2.hierarchie(false)'); r.c5 = { rapportVue: h.rapportVue, tronc: h.tronc.largeurVue, capillaire: h.capillaire.largeurVue, n: h.capillaire.n }; }
     if (faire.has('c6')) { const c = await ev('__v2.chapelet(5)'); r.c6 = { pire: c.pire, troncs: c.troncs.map(t => t.rapport) }; }
     r.agents = await ev('(({ estimes, actives, k }) => ({ estimes, actives, k }))(__v2.info())');

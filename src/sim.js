@@ -728,7 +728,7 @@ uniform sampler2D uCorps, uAretes, uFlux, uDentelle, uOnde;
 uniform vec2 uSim, uMaille;
 uniform float uCell;
 uniform vec4 uMasque;    // rayon d'une cellule, demi-largeur d'un lien, élargissement d'un tronc franc (cellules), douceur du bord (cellules)
-uniform vec4 uAttrait;   // hauteur de la veine la plus fine, demi-largeur du profil (cellules), -, -
+uniform vec4 uAttrait;   // hauteur de la veine la plus fine, demi-largeur du profil (cellules), -, plateau (0 : une cloche)
 uniform vec4 uPoids;     // poids de naissance : tissu, veine la plus fine, tronc franc, -
 layout(location=0) out vec4 o0;   // R masque · G attrait · B poids de naissance · A jeunesse
 layout(location=1) out vec4 o1;   // RG flux net affiché (direction × intensité, 0..1) · B distance de l'onde (unités) · A intensité du flux
@@ -737,7 +737,9 @@ float gSd, gAtt, gPr, gNiv;
 void attire(float d, float niv){
   float hw = uAttrait.y + uMasque.z*niv, u = d/hw;
   if(u >= 1.0) return;
-  float pr = (1.0 - u*u)*(1.0 - u*u), h = uAttrait.x + (1.0 - uAttrait.x)*niv;
+  // une cloche (1 − u²)², qui rassemble les agents sur l'axe ; ou une bande plate à bords raides (plateau > 0), où ils restent
+  // sans converger : la veine devient un faisceau de brins, pas un fil
+  float pr = uAttrait.w > 0.0 ? 1.0 - smoothstep(uAttrait.w, 1.0, u) : (1.0 - u*u)*(1.0 - u*u), h = uAttrait.x + (1.0 - uAttrait.x)*niv;
   if(pr*h > gAtt){ gAtt = pr*h; gPr = pr; gNiv = niv; }
 }
 void lien(vec2 g, vec2 a, vec2 b, float pa, float pb, float code){
