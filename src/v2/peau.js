@@ -131,7 +131,8 @@ export const REGLAGES_PEAU = {
   marge: 1.25, margeFixe: 0.004,   // places actives : la population voulue × marge + une part fixe de toutes les places
   pleine: 0,                       // banc : 1 rend toutes les places actives (le pire cas du coût) ; les naissances suivent, la population reste la même
   sursautNaissance: 60,            // les naissances sont jusqu'à tant de fois plus probables sur une cellule jeune : une pointe neuve s'allume en 1 s
-  eclatFront: 0, dureeFront: 1.2,  // un agent né sur une cellule jeune dépose (1 + eclatFront × (1 − âge / dureeFront)) fois plus : la pointe s'allume
+  eclatFront: 3, dureeFront: 1.2,  // un agent né sur une cellule jeune dépose (1 + eclatFront × (1 − âge / dureeFront)) fois plus : la pointe s'allume
+                                   // à 80 % du tissu mûr en 0,5 s (C7 ; à 0, 0,72 à 0,76 à 1 s : les agents de la passe 5 vont trois fois plus vite)
 };
 
 export class Peau {
