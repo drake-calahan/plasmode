@@ -12,7 +12,7 @@
 
 import { publier } from '../monde.js';
 import { BOUT, JONCTION } from './extraction.js';
-import { distanceSites, versionMurs } from './sites.js';
+import { distanceSites, empreinteMurs } from './sites.js';
 import {
   E_PASSE, E_TB, M, E_C_SIG, E_C_RES, E_C_PASSE, E_C_TIC, E_C_ACM, E_C_ARB, E_C_SLEN, E_C_SRES, E_C_NP, E_C_DEP,
   E_R_RELIES, E_R_ATTENTE, E_R_ATTENTE_N, E_R_COEUR, E_R_COEUR_N, E_R_COEUR_VU, E_R_MAILLAGE, E_R_MAIL_N, E_R_MAIL_VU,
@@ -78,17 +78,21 @@ export function tableau(monde, X, S) {
   }
   const coeurO = X.noeudCoeur >= 0 ? oIdx[X.noeudCoeur] : -1;
   // signature de l'ossature : forme (extrémités et nombre de segments de chaque liaison, longueur au huitième de cellule),
-  // terminaux, nœud du cœur, version des murs ; et résistance totale
+  // terminaux, nœud du cœur, empreinte des murs (lue seulement quand les chemins peuvent être refaits) ; et résistance
+  // totale
   let h = melanger(melanger(0x811c9dc5 | 0, nO), nLp), Rtot = 0;
   for (let k = 0; k < X.nL; k++) {
     if (comp[lA[k]] !== pr) continue; Rtot += lRes[k];
     h = melanger(melanger(melanger(melanger(h, nCell[lA[k]]), nCell[lB[k]]), lDeb[k + 1] - lDeb[k]), Math.round(lLen[k] * 8));
   }
   for (let a = 0; a < nt; a++) h = melanger(h, termSite[a]);
-  h = melanger(melanger(h, coeurO >= 0 ? nCell[X.noeudCoeur] : -1), versionMurs(monde));
+  h = melanger(h, coeurO >= 0 ? nCell[X.noeudCoeur] : -1);
   const jamais = S[E_C_PASSE] < 0, due = jamais || S[E_PASSE] - S[E_C_PASSE] >= P.tableauPeriode;
-  const change = jamais || h !== S[E_C_SIG] || Math.abs(Rtot - S[E_C_RES]) > P.tableauDerive * S[E_C_RES];
-  if (due && change) { chemins(monde, X, S, nO, nt, coeurO); S[E_C_SIG] = h; S[E_C_RES] = Rtot; S[E_C_PASSE] = S[E_PASSE]; S[E_C_TIC] = X.tic; }
+  if (due) {
+    X.mursEmpreinte = empreinteMurs(monde); h = melanger(h, X.mursEmpreinte);
+    const change = jamais || h !== S[E_C_SIG] || Math.abs(Rtot - S[E_C_RES]) > P.tableauDerive * S[E_C_RES];
+    if (change) { chemins(monde, X, S, nO, nt, coeurO); S[E_C_SIG] = h; S[E_C_RES] = Rtot; S[E_C_PASSE] = S[E_PASSE]; S[E_C_TIC] = X.tic; }
+  }
   S[TB + M.calculChemins] = S[E_C_TIC];
   const acm = S[E_C_ACM], sArb = S[E_C_ARB];
   S[TB + M.acm] = acm;

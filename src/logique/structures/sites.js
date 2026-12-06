@@ -6,12 +6,20 @@
 // de ses cellules appartient à cet organisme.
 // L'index se déduit de monde.gisement : il est refait quand le nombre de gisements change (un gisement posé en cours de
 // partie compte dès la passe suivante, même sous le corps) et après une restauration ; les distances entre sites sont
-// refaites aussi quand les murs changent.
+// refaites aussi quand les murs changent (empreinte des murs : aucun compteur à tenir par qui pose ou retire un mur).
 
 import { LOIN } from '../distances.js';
 
-/** Version des murs : quiconque change les murs après l'installation incrémente monde.etat.versionMurs. */
-export const versionMurs = monde => monde.etat.versionMurs || 0;
+/**
+ * Empreinte des murs : les indices des cellules murées, mélangés (FNV-1a). Elle change dès qu'un mur est posé ou retiré,
+ * par n'importe quel code, et ne dépend que des murs : un monde et sa copie restaurée ont la même. Un balayage de la
+ * maille : le tableau de bord ne la lit que quand il peut refaire ses chemins (au plus une passe sur tableauPeriode).
+ */
+export function empreinteMurs(monde) {
+  const mur = monde.mur, N = mur.length; let h = 0x811c9dc5 | 0;
+  for (let i = 0; i < N; i++) if (mur[i] !== 0) h = Math.imul(h ^ i, 16777619);
+  return h;
+}
 
 /** Refait l'index des sites si le nombre de gisements a changé (ou après une restauration : sitesVersion = −1). */
 export function majSites(monde, X) {
@@ -67,8 +75,8 @@ export function celluleNourrie(monde, c) {
  */
 export function distanceSites(monde, X, a, b) {
   if (a === b) return 0;
-  const G = X.G, vm = versionMurs(monde);
-  if (X.dGeoMurs !== vm) { X.dGeo.fill(-1); X.dLibre.fill(-1); X.dGeoMurs = vm; }
+  const G = X.G, vm = X.mursEmpreinte;        // empreinte des murs lue par le tableau de bord à cette passe
+  if (!X.dGeoValide || X.dGeoMurs !== vm) { X.dGeo.fill(-1); X.dLibre.fill(-1); X.dGeoMurs = vm; X.dGeoValide = true; }
   const s = a < b ? a : b, t = a < b ? b : a, gX = X.gX, gY = X.gY;
   let libre = X.dLibre[s * G + t];
   if (libre < 0) {

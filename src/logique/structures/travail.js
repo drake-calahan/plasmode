@@ -2,7 +2,7 @@
 // les organismes. Rien n'y passe d'une passe à la suivante : chaque passe d'un organisme les remplit avant de les lire
 // (les tampons « st » ne servent qu'à éviter des remises à zéro : un tampon neuf ne peut égaler aucun tampon ancien).
 // Seuls les caches déduits des murs et des gisements (index des gisements, distances entre gisements) survivent d'une
-// passe à l'autre ; ils sont refaits quand les murs (monde.etat.versionMurs) ou les gisements changent, et après
+// passe à l'autre ; ils sont refaits quand les murs (leur empreinte) ou les gisements changent, et après
 // une restauration.
 
 import { creerDistances } from '../distances.js';
@@ -44,7 +44,7 @@ export function creerTravail(monde, P) {
     sitesVersion: -1, nSites: 0, sitesIgnores: 0, siteDeb: I(G + 1), siteCells: I(N), gX: F(G), gY: F(G), gRayon: F(G), gTaille: I(G),
     coupe: U(N), gVivant: U(G), gTouche: U(G), gNoeud: I(G).fill(-1), gMarque: I(G), gListe: I(G), gLien: I(G), lienDe: I(G), stLien: 0,
     // distances entre gisements (arbre couvrant minimal) : −1 = pas encore calculée ; refaites avec les murs et les gisements
-    dGeo: new Float32Array(G * G).fill(-1), dLibre: new Int8Array(G * G).fill(-1), dGeoMurs: -1, distances: creerDistances(L, H), sourceGeo: I(1),
+    dGeo: new Float32Array(G * G).fill(-1), dLibre: new Int8Array(G * G).fill(-1), dGeoMurs: 0, dGeoValide: false, mursEmpreinte: 0, distances: creerDistances(L, H), sourceGeo: I(1),
     // --- graphe : proto-nœuds, nœuds, segments ---
     pnCell: I(CN), pnSite: I(CN), uf: I(CN), pnId: I(CN), nProto: 0,
     nN: 0, nX: F(CN), nY: F(CN), nType: U(CN), nSite: I(CN), nDeg: I(CN), nCell: I(CN), nVol: F(CN), nNb: I(CN),

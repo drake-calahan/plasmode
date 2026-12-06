@@ -37,7 +37,7 @@ export function installerStructures(monde, options = {}) {
   const X = creerTravail(monde, P);
   monde.travail.structures = X;
   // les caches déduits des murs et des gisements sont refaits après une restauration
-  apresRestauration(monde, () => { X.sitesVersion = -1; X.dGeoMurs = -1; });
+  apresRestauration(monde, () => { X.sitesVersion = -1; X.dGeoValide = false; });
   etape(monde, 'structures', passeStructures, { periode: 10, phase: 9 });
   return monde;
 }

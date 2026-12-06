@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { poserGisement } from '../src/logique/sol.js';
+import { instantane, restaurer } from '../src/logique/monde.js';
 import { lireStructures, structureSous, premiereStructure, PARAMETRES, MESURES, TYPES } from '../src/logique/structures/index.js';
 import { evenementsReseau } from '../src/logique/structures/tableau.js';
 import { initialiserEtat, NE, E_TB, M, E_R_RELIES } from '../src/logique/structures/etat.js';
@@ -383,6 +384,25 @@ test('structures : événements (premier puis naissance, champs, fin courte et f
 
 // ------------------------------------------------------------------------------------------------- tableau de bord
 
+test('structures : un mur posé en cours de partie compte dans les distances entre gisements ; l\'original égale sa copie restaurée', () => {
+  function faire() {
+    const d = mondeDessin({ options: { tableauPeriode: 1 } });
+    grain(d, 10, 20); grain(d, 40, 20); grain(d, 25, 56); coeur(d, 25, 56);
+    veine(d, [[10, 20], [25, 56]], 40, 1); d.v2 = veine(d, [[25, 56], [40, 20]], 40, 1);
+    return d;
+  }
+  const A = faire(), acm0 = passer(A, 8).tableau.acm;
+  // mur vertical x = 25, y de 1 à 45 : coupe la ligne droite G1–G2 (y = 20), ne touche ni le corps ni les veines
+  for (let y = 1; y <= 45; y++) A.monde.mur[y * A.monde.L + 25] = 1;
+  const B = faire(); restaurer(B.monde, instantane(A.monde));
+  // même changement du graphe dans les deux mondes : une veine coupée puis rétablie (les chemins sont refaits)
+  const couper = (d, D) => { for (let k = 6; k < 12; k++) poserArete(d, d.v2[k], d.v2[k + 1], D, 1); };
+  for (const d of [A, B]) { couper(d, 0); passer(d, 2); couper(d, 40); passer(d, 3); }
+  const tA = passer(A, 1).tableau, tB = passer(B, 1).tableau;
+  assert.ok(tA.acm > acm0, `l'arbre couvrant contourne le mur (${acm0} → ${tA.acm})`);
+  for (const m of ['acm', 'cout', 'detour', 'longueur']) assert.equal(tA[m], tB[m], m);
+  assert.ok(A.org.structEtat.every((v, i) => Object.is(v, B.org.structEtat[i])), 'même état des structures');
+});
 test('structures : chemins du tableau de bord recalculés seulement si l\'ossature change, au plus une passe sur cinq', () => {
   const d = mondeDessin(); for (const x of [10, 30, 50]) grain(d, x, 20); const V = veine(d, [[10, 20], [50, 20]], 40, 1); coeur(d, 10, 20);
   const tics = []; let r;

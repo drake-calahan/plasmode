@@ -16,13 +16,14 @@ Les textes (noms, descriptions, phrases du journal) sont dans `src/interface/tex
 | champ | type | contenu |
 |---|---|---|
 | `masqueVeine` (champ du monde) | `Uint8Array` | masque brut des veines de la dernière passe (hystérésis) ; 0 à la mort de la cellule |
-| `structEtat` (par organisme) | `Float64Array(112)` | compteurs, numéros, records, débordements, tableau de bord, cache des chemins |
-| `structPistes` (par organisme) | `Float64Array(maxPistes × 35)` | les pistes (structures suivies), 35 champs chacune |
+| `structEtat` (par organisme) | `Float64Array(100)` | compteurs, numéros, records, débordements, tableau de bord, cache des chemins |
+| `structPistes` (par organisme) | `Float64Array(maxPistes × 37)` | les pistes (structures suivies, y compris les éteintes : noms réservés, § 5), 37 champs chacune |
 | `structCellules` (par organisme) | `Int32Array(cellulesPistes)` | les empreintes des pistes, rangées sans trou |
 
 Tout le reste est une mémoire de travail (`monde.travail.structures`, `travail.js`) créée une fois, partagée par les
 organismes, réécrite à chaque passe et jamais lue d'une passe à l'autre (sauf les caches des gisements et des
-distances entre gisements, refaits quand les murs ou les gisements changent, et après une restauration).
+distances entre gisements, refaits quand les murs ou les gisements changent, et après une restauration : les murs
+sont lus par leur empreinte, § 6, aucun compteur n'est à tenir par qui pose ou retire un mur).
 
 La passe a lieu une fois par seconde (étape `structures`, période 10 tics, phase 9). Pour chaque organisme, dans l'ordre
 stable du monde : `preparer` (seuils à l'échelle de son Dmax, liste de ses cellules **par indice**, cœur, compteurs de
@@ -226,8 +227,12 @@ Les **chemins entre gisements** (plus courts chemins de moindre résistance Σ L
 principale, depuis chaque terminal ; arbre couvrant minimal des terminaux sur les distances entre gisements) donnent le
 coût, la longueur, le détour, le détour hydraulique, la résistance moyenne et la **dépendance au cœur** (part des paires
 de gisements dont le plus court chemin passe par le nœud du cœur). Ils ne sont recalculés que si l'ossature a changé
-(signature de sa forme, de ses terminaux, du nœud du cœur et des murs, ou dérive de sa résistance totale de plus de
-`tableauDerive`, 5 %) **et** au plus une passe sur `tableauPeriode` (5) ; entre deux calculs, leurs sommes gardées dans
+(signature de sa forme, de ses terminaux, du nœud du cœur et de l'empreinte des murs, ou dérive de sa résistance
+totale de plus de `tableauDerive`, 5 %) **et** au plus une passe sur `tableauPeriode` (5) ; l'empreinte des murs (indices
+des cellules murées, mélangés : un balayage de la maille) n'est lue que les passes où le calcul est dû, et les
+distances entre gisements gardées en cache sont refaites quand elle change — un mur posé ou retiré en cours de partie,
+par n'importe quel code, compte au plus `tableauPeriode` passes plus tard, et un monde et sa copie restaurée calculent
+les mêmes chemins ; entre deux calculs, leurs sommes gardées dans
 l'état servent avec les grandeurs courantes (`calculChemins` : tic du dernier calcul). Le parcours depuis un terminal
 s'arrête dès que les terminaux suivants et le cœur sont fixés. Terminaux : les gisements de la composante principale,
 au plus `maxTerminaux` (128 : le graphe maillé au pas 5 en a 89 ; un calcul des chemins y coûte 1,8 à 2,6 ms, et 8,7 à
