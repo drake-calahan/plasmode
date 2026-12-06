@@ -115,7 +115,7 @@ export const REGLAGES_PEAU = {
   plein: 0.9,         // au-delà de cette part des places, la demande est réduite (et le pilote le dit : mesures.echelle)
   marge: 1.25, margeFixe: 0.004,   // places actives : la population voulue × marge + une part fixe de toutes les places
   pleine: 0,                       // banc : 1 rend toutes les places actives (le pire cas du coût) ; les naissances suivent, la population reste la même
-  sursautNaissance: 12,            // les naissances sont jusqu'à tant de fois plus probables sur une cellule jeune (le front se peuple vite)
+  sursautNaissance: 60,            // les naissances sont jusqu'à tant de fois plus probables sur une cellule jeune : une pointe neuve s'allume en 1 s
 };
 
 export class Peau {
