@@ -2,13 +2,13 @@
 //   Fragment (bouture ou lambeau) : composante du corps, hors la plus grande, d'au moins fragmentTaille cellules ; bouture
 //   si elle porte une cellule nourrie d'un gisement vivant.
 //   Avancée : amas de cellules nées depuis moins de avanceeAge passes ; cap = direction des plus jeunes.
-//   Isthme (nouveau) : après une érosion de isthmeErosion cellules (8-connexe ; un mur n'érode pas, et l'érosion ne passe
-//   pas en diagonale au coin d'un mur), une composante du corps se scinde en parts dont la plus petite pèse au moins
-//   isthmePart de la biomasse (isthmePartBas au maintien). Les parts : chaque noyau (composante du corps érodé) d'au moins
-//   isthmeNoyau de la biomasse, avec les cellules du corps les plus proches de lui (parcours en largeur depuis tous les
-//   noyaux). Un isthme est une frontière entre deux parts dont la coupe sépare la composante ; son empreinte est la bande
-//   des cellules érodées de part et d'autre de cette frontière. Une porte remplie par le corps n'est pas un isthme : les
-//   murs n'érodent pas.
+//   Isthme (nouveau) : après une érosion de isthmeErosion cellules (8-connexe ; tout ce qui n'est pas le corps érode, mur,
+//   vide ou rival, et l'érosion ne traverse pas un mur), une composante du corps se scinde en parts dont la plus petite
+//   pèse au moins isthmePart de la biomasse (isthmePartBas au maintien). Les parts : chaque noyau (composante du corps
+//   érodé) d'au moins isthmeNoyau de la biomasse, avec les cellules du corps les plus proches de lui (parcours en largeur
+//   depuis tous les noyaux). Un isthme est une frontière entre deux parts dont la coupe sépare la composante ; son
+//   empreinte est la bande des cellules érodées de part et d'autre de cette frontière. Une porte étroite remplie par le
+//   corps est donc un isthme (si la porte se ferme, le corps est coupé), comme un couloir de même largeur en plein vide.
 
 import { NA, T_FRAGMENT, T_AVANCEE, T_ISTHME, attribut } from './types.js';
 import { pousser, deposer, deposerBloc, abandonner } from './candidats.js';
@@ -77,29 +77,24 @@ export function isthmes(monde, X) {
   if (nSig >= 2) partsIsthme(monde, X, nSig);
 }
 // 1. érosion : erod = 1, 2… (couche où la cellule disparaît), 0 pour le noyau ; file des couches dans pile ; rend le nombre
-//    de cellules érodées
+//    de cellules érodées. Première couche : les cellules dont une des 8 voisines n'est pas le corps (mur, vide ou rival :
+//    le mur érode comme le vide). Couches suivantes : les voisines (8-connexes) de la couche précédente, par le corps
+//    seulement ; l'érosion n'entre donc jamais dans un mur, et ne le traverse pas en diagonale à son coin (une cellule qui
+//    touche le coin d'un mur par un côté est déjà dans la première couche).
 function eroder(monde, X) {
-  const P = X.P, n = X.nCellules, { cellules, erod, pile, vDecal, dOx, dOy } = X, proprio = monde.proprio, mur = monde.mur, id = X.id;
+  const P = X.P, n = X.nCellules, { cellules, erod, pile, vDecal } = X, proprio = monde.proprio, id = X.id;
   let nq = 0;
   for (let a = 0; a < n; a++) erod[cellules[a]] = 0;
   for (let a = 0; a < n; a++) {
     const i = cellules[a];
-    for (let d = 0; d < 8; d++) {
-      const j = i + vDecal[d]; if (mur[j] || proprio[j] === id) continue;
-      if (d >= 4 && (mur[i + dOx[d]] || mur[i + dOy[d]])) continue;
-      erod[i] = 1; pile[nq++] = i; break;
-    }
+    for (let d = 0; d < 8; d++) if (proprio[i + vDecal[d]] !== id) { erod[i] = 1; pile[nq++] = i; break; }
   }
   let h = 0;
   for (let k = 2; k <= P.isthmeErosion; k++) {
     const fin = nq;
     for (; h < fin; h++) {
       const i = pile[h];
-      for (let d = 0; d < 8; d++) {
-        const j = i + vDecal[d]; if (proprio[j] !== id || erod[j] !== 0) continue;
-        if (d >= 4 && (mur[i + dOx[d]] || mur[i + dOy[d]])) continue;
-        erod[j] = k; pile[nq++] = j;
-      }
+      for (let d = 0; d < 8; d++) { const j = i + vDecal[d]; if (proprio[j] === id && erod[j] === 0) { erod[j] = k; pile[nq++] = j; } }
     }
   }
   return nq;
@@ -176,14 +171,15 @@ function partsIsthme(monde, X, nSig) {
     for (let r = 0; r < nSig; r++) if (noyauComp[r] === comp) total += regionMasse[r];
     const petit = cote < total - cote ? cote : total - cote, part = petit / masse;
     if (part < P.isthmePartBas) continue;
-    // empreinte : cellules érodées de A0 qui touchent B0, et de B0 qui touchent A0
-    const deb = X.cPos; let nb = 0, sx = 0, sy = 0;
+    // empreinte : cellules érodées de A0 qui touchent B0, et de B0 qui touchent A0 ; largeur du passage : le plus petit des
+    // deux côtés (dans un couloir, les deux côtés ont sa largeur ; à une porte, la frontière s'évase d'un côté)
+    const deb = X.cPos; let nb = 0, nA = 0, sx = 0, sy = 0;
     for (let a = 0; a < n; a++) {
       const i = cellules[a], r = region[i]; if ((r !== A0 && r !== B0) || erod[i] === 0) continue; const autre = r === A0 ? B0 : A0;
-      for (let d = 0; d < 8; d++) { if (!(D[4 * i + aDecal[d]] > 0)) continue; if (region[i + vDecal[d]] === autre) { pousser(X, i); nb++; sx += i % L; sy += (i / L) | 0; break; } }
+      for (let d = 0; d < 8; d++) { if (!(D[4 * i + aDecal[d]] > 0)) continue; if (region[i + vDecal[d]] === autre) { pousser(X, i); nb++; if (r === A0) nA++; sx += i % L; sy += (i / L) | 0; break; } }
     }
     if (nb === 0) { abandonner(X, deb); continue; }
     const c = deposer(X, T_ISTHME, part >= P.isthmePart, deb, -1, 0); if (c < 0) continue;
-    const B = c * NA, A = X.cA; A[B + I_PART] = part; A[B + I_MASSE] = petit; A[B + I_LARG] = nb / 2; A[B + I_X] = sx / nb; A[B + I_Y] = sy / nb;
+    const B = c * NA, A = X.cA; A[B + I_PART] = part; A[B + I_MASSE] = petit; A[B + I_LARG] = nA < nb - nA ? nA : nb - nA; A[B + I_X] = sx / nb; A[B + I_Y] = sy / nb;
   }
 }

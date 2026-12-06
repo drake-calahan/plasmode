@@ -204,17 +204,20 @@ test('structures : empreinte (veine qui a servi, maigre, ne porte plus) et ses c
   assert.equal(essai(7, 2, 0.8).length, 0, 'chaîne de 7 cellules (entrée à 8) : rien');
 });
 
-test('structures : isthme (corps qui se scinde à l\'érosion) ; porte remplie par le corps, appendice léger : non', () => {
+test('structures : isthme (corps qui se scinde à l\'érosion), aussi dans une porte remplie par le corps ; appendice léger : non', () => {
   // deux carrés de 15 × 15 reliés par un couloir de 3 cellules de large
   const d = mondeDessin(); tissu(d, 5, 10, 19, 24); tissu(d, 40, 10, 54, 24); tissu(d, 20, 16, 39, 18);
   const r = passer(d), I = parType(r, 'isthme');
   assert.equal(I.length, 1, 'un isthme');
-  assert.ok(I[0].a.part >= 0.4 && I[0].a.part <= 0.5, `deux moitiés presque égales (${I[0].a.part})`);
+  assert.ok(I[0].a.part >= 0.4 && I[0].a.part <= 0.5, `deux moitiés presque égales (${I[0].a.part})`); assert.equal(I[0].a.largeur, 3, 'couloir de 3 cellules');
   const L = d.monde.L; for (const i of I[0].cellules) { const x = i % L; assert.ok(x >= 18 && x <= 41, `empreinte dans la bande du couloir (x = ${x})`); }
-  // la même forme, mais le couloir passe une porte dans un mur qu'il remplit : les murs n'érodent pas
+  // la même forme, mais le couloir passe une porte dans un mur qu'il remplit : le mur érode comme le vide, c'est le même isthme
   const p = mondeDessin(); for (let y = 5; y <= 30; y++) for (let x = 20; x <= 39; x++) if (y < 16 || y > 18) p.monde.mur[y * p.monde.L + x] = 1;
   tissu(p, 5, 10, 19, 24); tissu(p, 40, 10, 54, 24); tissu(p, 20, 16, 39, 18);
-  assert.equal(parType(passer(p), 'isthme').length, 0, 'porte remplie par le corps : pas un isthme');
+  const Ip = parType(passer(p), 'isthme');
+  assert.equal(Ip.length, 1, 'porte remplie par le corps : un isthme'); assert.ok(Ip[0].a.part >= 0.4 && Ip[0].a.part <= 0.5, `deux moitiés presque égales (${Ip[0].a.part})`);
+  assert.equal(Ip[0].a.largeur, 3, 'porte de 3 cellules');
+  for (const i of Ip[0].cellules) { const x = i % L; assert.ok(x >= 18 && x <= 41, `empreinte dans la bande de la porte (x = ${x})`); }
   // appendice de 3 × 3 au bout d'un couloir : moins de 3 % de la biomasse
   const a = mondeDessin(); tissu(a, 5, 5, 34, 34); tissu(a, 35, 19, 44, 21); tissu(a, 45, 17, 49, 23);
   assert.equal(parType(passer(a), 'isthme').length, 0, 'appendice léger : pas un isthme');
@@ -306,6 +309,22 @@ test('structures : la fermeture ne soude pas deux veines à travers le corps d\'
   const re = passer(e, 14), Be = parType(re, 'boucle');
   assert.equal(Be.length, 1); assert.equal(Be[0].a.rival, 16, 'seize cellules du rival'); assert.equal(Be[0].a.vide, 0, 'aucune cellule vide');
   assert.equal(Be[0].a.enferme, 'rival');
+});
+
+// deux blocs du corps (35 × 41 et 10 × 21) que relie seule une porte de w cellules percée dans une ligne de mur : couper la
+// porte coupe le corps. Le mur érode comme le vide (sans être traversé) : une porte étroite est un isthme, une large non.
+test('structures : une porte étroite dans un mur est un isthme, une porte large non (le mur érode comme le vide)', () => {
+  for (const w of [1, 3, 4, 5, 7]) {
+    const d = mondeDessin({ L: 90, H: 60 }), L = d.monde.L;
+    for (let y = 5; y < 55; y++) if (y < 30 || y >= 30 + w) d.monde.mur[y * L + 45] = 1;
+    tissu(d, 10, 10, 44, 50); tissu(d, 46, 20, 55, 40); tissu(d, 45, 30, 45, 30 + w - 1);
+    const I = parType(passer(d, 14), 'isthme');
+    if (w >= 5) { assert.equal(I.length, 0, `porte de ${w} cellules : pas un isthme`); continue; }
+    assert.equal(I.length, 1, `porte de ${w} cellules : un isthme`);
+    assert.ok(I[0].a.part > 0.11 && I[0].a.part < 0.15, `porte de ${w} : la petite part est le bloc de droite (${I[0].a.part})`);
+    assert.equal(I[0].a.largeur, w, `porte de ${w} : largeur du passage`);
+    for (const i of I[0].cellules) { const x = i % L, y = (i / L) | 0; assert.ok(x >= 42 && x <= 48 && y >= 27 && y <= 36, `porte de ${w} : empreinte autour de la porte (${x}, ${y})`); }
+  }
 });
 
 // ---------------------------------------------------------------------------------------------- Tarjan, ossature, faces
