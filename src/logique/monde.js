@@ -371,8 +371,11 @@ export function empreinteMonde(monde) {
  * Copie complète de l'état (à garder en mémoire ou à sauvegarder), en données simples : nombres, textes, booléens,
  * listes et objets, sans tableau typé (les champs deviennent des listes de nombres). Elle passe telle quelle par
  * JSON.stringify et JSON.parse. Les règles installées n'en font pas partie.
+ * `{ tableaux: true }` : les champs restent des tableaux typés (des copies), la forme compacte que la sauvegarde encode
+ * (src/jeu/sauvegarde.js) ; celle-là ne passe pas par JSON brut. restaurer accepte les deux formes.
  */
-export function instantane(monde) {
+export function instantane(monde, { tableaux = false } = {}) {
+  const liste = tableaux ? t => t.slice() : t => Array.from(t);
   const champs = {}; for (const c of monde.champs) champs[c.nom] = c.nutriment ? monde[c.nom].map(liste) : liste(monde[c.nom]);
   const organismes = monde.organismes.slice(1).map(org => {
     const o = { id: org.id, nom: org.nom, joueur: org.joueur, P: copie(org.P), etat: copie(org.etat), n: org.n, liste: liste(org.liste.subarray(0, org.n)) };
@@ -385,7 +388,6 @@ export function instantane(monde) {
     champs, organismes, attente: copie(monde.attente), journal: copie(monde.journal),
   };
 }
-const liste = t => Array.from(t);
 
 /** Lève une erreur claire si `src` n'est pas une liste (ou un tableau typé) de `n` valeurs que `cible` sait garder. */
 function verifierListe(src, n, cible, chemin) {

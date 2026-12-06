@@ -38,8 +38,10 @@ function jouer(monde, tics, graineJoueur) {
 }
 // la partie de référence des essais : le monde jouet joué 200 tics, et son instantané encodé (calculé une fois)
 const partieJouee = () => { const m = mondeJouet(2); jouer(m, 200, 6); return m; };
+// la sauvegarde encode la forme compacte de l'instantané : ses champs restent des tableaux typés (monde.js, instantane)
+const COMPACT = { tableaux: true };
 let memoire;
-const octetsPartie = () => memoire ??= encoder(instantane(partieJouee()));
+const octetsPartie = () => memoire ??= encoder(instantane(partieJouee(), COMPACT));
 
 // ---------------------------------------------------------------- outils
 
@@ -88,7 +90,7 @@ const hexa = octets => Array.from(octets, o => o.toString(16).padStart(2, '0')).
 // ---------------------------------------------------------------- la partie écrite et relue
 
 test('sauvegarde : une partie de 200 tics, écrite puis relue dans un monde neuf, continue à l\'identique', () => {
-  const m = partieJouee(), photo = instantane(m), octets = encoder(photo);
+  const m = partieJouee(), photo = instantane(m, COMPACT), octets = encoder(photo);
   assert.ok(octets instanceof Uint8Array && octets.length > 30000, `${octets.length} octets`);
   const relue = decoder(octets);
   identiques(relue, photo);
@@ -98,7 +100,7 @@ test('sauvegarde : une partie de 200 tics, écrite puis relue dans un monde neuf
   assert.deepEqual(jouer(n, 200, 12), jouer(m, 200, 12), 'les deux mondes continuent à l\'identique pendant 200 tics');
   assert.equal(n.tic, 400); assert.deepEqual(n.journal, m.journal); assert.deepEqual(n.etat, m.etat);
   assert.deepEqual(n.organismes[2].etat, m.organismes[2].etat);
-  assert.deepEqual(encoder(instantane(n)), encoder(instantane(m)), 'et leurs sauvegardes sont les mêmes, octet pour octet');
+  assert.deepEqual(encoder(instantane(n, COMPACT)), encoder(instantane(m, COMPACT)), 'et leurs sauvegardes sont les mêmes, octet pour octet');
 });
 
 test('sauvegarde : le fichier suit le format annoncé (signature, version, tailles, description, tableaux alignés sur 8, somme)', () => {
@@ -124,7 +126,7 @@ test('sauvegarde : le fichier suit le format annoncé (signature, version, taill
 });
 
 test('sauvegarde : deux encodages du même instantané sont identiques, et rien n\'est partagé avec l\'instantané ni avec le fichier', () => {
-  const photo = instantane(partieJouee()), octets = encoder(photo);
+  const photo = instantane(partieJouee(), COMPACT), octets = encoder(photo);
   assert.deepEqual(encoder(photo), octets);
   const relue = decoder(octets), temoin = decoder(octets);
   octets.fill(0xAA);                                             // le fichier peut être écrasé : l'instantané relu n'en dépend pas
@@ -432,7 +434,7 @@ test('sauvegarde : comprimer puis décomprimer rend les mêmes octets ; un octet
   t.diagnostic(`partie jouet de 24 × 16 cellules, 200 tics : ${octets.length} octets, ${comprimes.length} une fois comprimés (${(100 * comprimes.length / octets.length).toFixed(1)} %)`);
   // une maille de la taille d'un vrai lieu, peu peuplée : de longues plages de zéros
   const grand = mondeJouet(5, 130, 130); jouer(grand, 200, 9);
-  const brut = encoder(instantane(grand)), serre = await comprimer(brut);
+  const brut = encoder(instantane(grand, COMPACT)), serre = await comprimer(brut);
   assert.deepEqual(await decomprimer(serre), brut);
   assert.ok(serre.length < brut.length / 20, `${brut.length} octets comprimés en ${serre.length}`);
   t.diagnostic(`partie jouet de 130 × 130 cellules, 200 tics : ${brut.length} octets, ${serre.length} une fois comprimés (${(100 * serre.length / brut.length).toFixed(1)} %)`);
@@ -589,7 +591,7 @@ test('stockage : seul supportNavigateur touche à indexedDB', async () => {
 
 test('sauvegarde et stockage : de la partie à la partie, en passant par les octets comprimés et rangés', async () => {
   const m = partieJouee(), stockage = creerStockage(supportMemoire());
-  await stockage.ecrire('partie en cours', await comprimer(encoder(instantane(m))));
+  await stockage.ecrire('partie en cours', await comprimer(encoder(instantane(m, COMPACT))));
   const n = restaurer(mondeJouet(1), decoder(await decomprimer(await stockage.lire('partie en cours'))));
   assert.equal(empreinteMonde(n), empreinteMonde(m));
   assert.deepEqual(jouer(n, 50, 3), jouer(m, 50, 3));
