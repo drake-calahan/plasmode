@@ -102,6 +102,7 @@ export const REGLAGES_PEAU = {
   remplir: 0.6,       // temps (s) pour combler un manque
   plein: 0.9,         // au-delà de cette part des places d'une classe, la demande est réduite (et le pilote le dit : mesures.echelle)
   marge: 1.25, margeFixe: 0.004,   // places actives : la population voulue × marge + une part fixe de toutes les places
+  pleine: 0,                       // banc : 1 rend toutes les places actives (le pire cas du coût) ; les naissances suivent, la population reste la même
   sursautNaissance: 2,             // les naissances sont tant de fois plus probables sur une cellule jeune (le front se peuple vite)
   // ---- la composition ----
   plancherVeine: 0.18, plancherTissu: 0.22,   // part de la densité voulue qui reste entre les brins (veines, tissu) : la membrane
@@ -363,7 +364,7 @@ export class Peau {
     const R = this.R, P = this.P, M = this.mesures, f2 = this.finesse * this.finesse;
     const boite = P.boite[2] * P.boite[3], pc = R.partPorteurs;
     const demande = [R.tisseDensite * f2 * M.surfaceLit, M.longueurVeines / R.porteurEcart];
-    const voulu = Math.min(this.agents, Math.max(R.marge * demande[0] / (1 - pc), R.marge * demande[1] / pc) + R.margeFixe * this.agents);
+    const voulu = R.pleine ? this.agents : Math.min(this.agents, Math.max(R.marge * demande[0] / (1 - pc), R.marge * demande[1] / pc) + R.margeFixe * this.agents);
     if (voulu > this.actifs || voulu < 0.85 * this.actifs) this.actifs = voulu;
     P.actifs = this.actifs;
     const places = [this.actifs * (1 - pc), this.actifs * pc], surf = [M.surfaceLit, M.surfaceNaissance], vie = [R.tisse.vie, R.viePorteur];

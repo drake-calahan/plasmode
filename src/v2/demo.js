@@ -351,8 +351,9 @@ window.__v2 = {
     r.lignes = sim.lignes; r.places = sim.lignes * sim.AW; r.pleine = sim.pleine;
     return r;
   },
-  // banc : impose la fenêtre de places actives pleine (toutes les places traitées à chaque pas : le pire cas du coût)
-  pleine(on = true) { sim.pleine = !!on; return sim.pleine; },
+  // banc : toutes les places actives (traitées à chaque pas : le pire cas du coût). Le pilote le sait (réglage pleine) : ses
+  // naissances sont réglées pour toutes ces places, la population reste celle de la partie
+  pleine(on = true) { peau.regler({ pleine: on ? 1 : 0 }); peau._naissances(); return peau.P.actifs; },
   // cadence réelle : la page tourne seule pendant tant de secondes d'horloge
   async cadence(secondes = 4) {
     pilote = false; pause = false; acc = 0;

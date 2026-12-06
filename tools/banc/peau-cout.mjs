@@ -3,8 +3,9 @@
 //   ordinateur : powershell -ExecutionPolicy Bypass -File tools\banc.ps1 -Script tools\banc\peau-cout.mjs -Page v2.html -Requete "mute&pleine"
 //   téléphone  : … -Requete "mute&touch&dpr=2.6&toile=823x707&pleine" -Largeur 839 -Hauteur 802   (la toile de la v1 sur le même écran)
 //   téléphone, cran bas : … -Requete "mute&touch&f=0&dpr=2.6&toile=823x707&pleine" -Largeur 839 -Hauteur 802
-//   &pleine : la fenêtre de places actives est imposée pleine (toutes les places traitées à chaque pas, quelle que soit la
-//             population voulue) : le pire cas, qu'aucune partie n'atteint d'elle-même ; sans elle, la fenêtre de la partie
+//   &pleine : toutes les places sont actives (traitées à chaque pas) : le pire cas, qu'aucune partie n'atteint d'elle-même ; le
+//             pilote le sait (réglage pleine) et règle ses naissances pour toutes ces places : la population reste celle de la
+//             partie (compte). Sans elle, la fenêtre de la partie
 // La v1 se mesure de la même façon avec tools/banc/peau-6-v1.mjs (chauffe de 2 s, 5 tours, médiane).
 // Mesures : mesure = un pas de jeu et une image, carte graphique comprise, et le temps du pilote et de la logique par tic
 // pendant le jeu (__v2.mesurer) ; puis 2 s de chauffe et 5 tours de __v2.mesurerPasses (agents, dépôt, diffusion, pas, lit,
@@ -32,6 +33,7 @@ export default async (a) => {
   out.passes.places = tours[0].places; out.passes.pleine = tours[0].pleine;
   out.tours = tours.map(t => [t.pas, t.lit, t.image, t.peauParImage]);
   out.peauParImage = out.passes.peauParImage;
+  out.compte = await ev('__v2.compter()');      // les agents en vie pendant la mesure (lecture de toutes les places : hors chrono)
   out.cadence = await ev('__v2.cadence(4)');
   out.apres = await resume();
   await ev(`__v2.capture("peau-cout-${info.profil}-${info.agents}${q.has('pleine') ? '-pleine' : ''}")`);
