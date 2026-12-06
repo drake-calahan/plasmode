@@ -477,45 +477,58 @@ par vie : 0,15 par tronc, 0,26 par pont, 0,24 par charnière), seuls les noms ch
 ### 10.5 Coût d'une passe — `node tools/cout-structures.mjs --scenes jeu|gelose|maille [--tailles …] [--pas …]`
 
 Seule la passe est chronométrée (ramassages compris). Chaque mesure : 5 essais, chacun dans un processus neuf ; on donne
-la médiane des essais et, entre parenthèses, le meilleur.
+la médiane des essais et, entre parenthèses, le meilleur. **Toutes les passes comptent**, la première comprise ; la
+première minute (60 passes) est aussi donnée à part, puis la suite (l'outil écartait auparavant les 30 premières
+passes du graphe maillé). Les mesures ci-dessous sont faites avec la chauffe du § 10.3 (code de la passe compilé avant
+la première seconde de jeu).
 
 | scène | cellules | moyenne (ms) | 99e centile | pire | charge, rendus |
 |---|---|---|---|---|---|
-| partie de référence, graine 7, 600 s, 1re série | 436 en moyenne, 918 au plus | 0,442 (0,372) | 3,52 (1,75) | 6,60 (4,18) | 3,5 ; trois chrome-headless près de 100 % |
-| — 2e série | | 0,470 (0,383) | 3,74 (2,92) | 6,08 (4,77) | 3,2–3,3 ; chrome-headless ≈ 210 % |
-| — 2e série, première minute (60 passes) | | 0,599 (0,495) | 4,77 (4,07) | 4,77 (4,07) | |
-| — 2e série, suite (540 passes) | | 0,465 (0,371) | 2,97 (1,19) | 6,08 (4,43) | |
-| — 3e série (code final) | | 0,462 (0,445) | 4,18 (3,67) | 7,93 (7,16) | 3,7–3,8 ; chrome-headless ≈ 218 % et un autre processus `node` à 111 % |
-| — 3e série, première minute | | 0,533 (0,365) | 5,35 (4,02) | 5,35 (4,02) | |
-| — 3e série, suite | | 0,465 (0,450) | 3,79 (2,80) | 7,93 (6,66) | |
-| disque sur gélose | 2 217 | 1,53 (1,07) | 3,55 (2,62) | 3,55 (2,62) | 3,2 ; ≈ 203 % |
-| disque sur gélose | 5 502 | 2,68 (2,59) | 10,9 (8,5) | 10,9 (8,5) | 3,1–3,6 ; ≈ 202 % |
-| disque sur gélose | 10 518 | 4,99 (4,07) | 24,0 (9,5) | 24,0 (9,5) | 3,4–3,6 ; ≈ 200 % |
-| graphe maillé, pas 8 (37 gisements) | 9 845 | 2,83 (2,45) | 10,7 (6,8) | 22,9 (9,3) | 3,8–4,5 ; ≈ 300 % |
-| graphe maillé, pas 6 (61 gisements) | 9 845 | 3,31 (2,72) | 8,95 (6,18) | 10,9 (7,9) | 4,2–4,5 ; ≈ 200 % |
-| graphe maillé, pas 5 (89 gisements), 1re série | 9 845 | 4,31 (2,95) | 9,95 (4,58) | 14,8 (5,4) | 3,8–4,4 ; ≈ 200 % et un autre processus `node` à 94 % |
-| graphe maillé, pas 5, 2e série | 9 845 | 3,54 (3,16) | 9,46 (8,85) | 11,9 (9,3) | 3,8 ; ≈ 205 % |
+| partie de référence, graine 7, 600 s, 1re série | 436 en moyenne, 918 au plus | 0,370 (0,320) | 0,898 (0,805) | 1,56 (1,36) ; 10,7 au pire des essais | 1,5–1,7 ; six chrome-headless à 103 % |
+| — 1re série, première minute | | 0,156 (0,152) | 0,757 (0,698) | 0,757 (0,698) ; 2,85 au pire | |
+| — 2e série | | 0,308 (0,277) | 0,699 (0,568) | 0,864 (0,620) ; 3,59 au pire | 1,6–1,7 ; aucun rendu |
+| — 2e série, première minute | | 0,121 (0,096) | 0,577 (0,483) | 0,577 (0,483) ; 1,02 au pire | |
+| disque sur gélose | 2 217 | 0,992 (0,910) | 1,76 (1,53) | 1,76 (1,53) ; 2,32 au pire | 1,3–1,4 ; aucun rendu |
+| disque sur gélose | 10 518 | 4,27 (4,10) | 7,88 (6,65) | 7,88 (6,65) ; 9,67 au pire | 1,2–1,4 ; aucun rendu |
+| graphe maillé, pas 5 (89 gisements), 300 passes | 9 845 | 4,53 (3,98) | 11,0 (8,72) | 15,9 (15,1) ; 45,1 au pire | 1,5 ; six chrome-headless à 103 % |
+| — première minute (60 passes) | | 4,79 (4,19) | 15,9 (15,1) | 15,9 (15,1) | |
+| — suite (240 passes) | | 4,44 (3,93) | 9,13 (7,77) | 9,93 (8,57) ; 11,0 au pire | |
 
-Cibles : partie de référence, moyenne ≤ 0,6 ms (tenue) et pire ≤ 3 ms (non tenue : 4,2, 4,8 et 7,2 ms au meilleur
-essai des trois séries, la 3e sur une machine saturée) ;
-vers 2 000 cellules (disque compact sur gélose, le corps de la partie de référence n'en a que 900), moyenne ≤ 0,6 ms
-(non tenue : 1,07 au meilleur essai) ; graphe maillé de 10 000 cellules au pas 5, moyenne ≤ 3 ms et 99e centile ≤ 6 ms
-(tenues au meilleur essai de la 1re série seulement : 2,95 et 4,58).
+Avec l'outil du défaut (`cout.mjs`, meilleur, médiane et pire de 5 essais, charge 2,0) : partie de référence, moyenne
+0,331 / 0,346 / 0,369 ms, pire passe 0,81 / 0,91 / 1,60 ms (une série de 3 essais juste avant : 1,85 / 2,22 / 3,29) ;
+graphe maillé (3 essais, charge 1,9) : moyenne 4,21 / 4,34 / 4,50 ms, 99e centile 8,98 / 11,2 / 15,5, première minute
+4,39 / 6,02 / 6,09 ms de moyenne et 20,1 / 20,5 / 27,2 ms au pire.
 
-D'où viennent les passes longues :
+Cibles :
 
-- **La compilation à la volée.** `node --trace-opt --trace-deopt` sur la partie de référence : des 16 passes de plus de
-  3 ms, 11 tombent sur la première optimisation (ou une désoptimisation) d'une fonction de la passe (`preparer` au tic
-  319, `corps` 379, `tracer` 1 079, `amincir` 1 729, `suivre` 2 829, `bilan` 3 009, `tarjan` 3 059…), une au démarrage,
-  et 5 sans événement du moteur. Une fonction qui ne sert qu'à partir d'une certaine forme du réseau n'est compilée que
-  tard : la partie de référence a encore des passes de compilation après 5 minutes. Le prototype réchauffait ses
-  fonctions au démarrage (`prechauffer`) ; le portage ne le fait pas (§ 12).
-- **Le système** : la demi-seconde de calcul pur qui précède chaque essai voit jusqu'à 30 trous de plus de 1 ms (jusqu'à
-  8 ms) quand les rendus tournent.
-- **Le tableau de bord** sur le graphe maillé : les passes qui recalculent les chemins (une sur 5, l'ossature change à
-  chaque passe) coûtent environ 1 ms de plus (médiane 3,7 à 4,2 ms contre 2,8 à 3,1 ms sans recalcul, trois séries).
-- Les ramassages : 10 à 17 passes sur 600 dans la partie de référence ; hors de ces passes, il reste presque autant de
-  passes de plus de 3 ms (l'outil les compte à part).
+- partie de référence, moyenne ≤ 0,6 ms : **tenue** (0,31 à 0,37 en médiane des essais, première minute comprise) ;
+  pire ≤ 3 ms : **tenue en médiane** des essais (0,86 à 1,56 ms) et au meilleur essai (0,62 à 1,36), **pas dans tous les
+  essais** : dans chaque série, un essai sur cinq a une passe au-dessus (3,59 ms ; 10,7 ms dans la série où six rendus
+  tournaient, le calcul pur témoin de cet essai voyant lui-même un trou de 4,1 ms). Avant la chauffe : 6,1 à 7,9 ms en
+  médiane, la première minute de 4,8 à 5,4 ms ;
+- vers 2 000 cellules (disque compact sur gélose, le corps de la partie de référence n'en a que 900), moyenne ≤ 0,6 ms :
+  **non tenue** (0,99, meilleur 0,91) ;
+- graphe maillé de 10 000 cellules au pas 5, moyenne ≤ 3 ms et 99e centile ≤ 6 ms : **non tenues** (4,53 et 11,0 en
+  médiane, 3,98 et 8,72 au meilleur essai ; après la première minute 4,44 et 9,13). La chauffe a retiré les passes de
+  compilation (99e centile de la première minute : 15,9 ms contre 48,9 et 37,7 dans le défaut), pas le coût du travail.
+
+D'où vient le coût du graphe maillé (temps par étape d'une passe moyenne, relevé avant les corrections du § 10.3 ; la
+moyenne de la passe n'a pas bougé depuis, 4,51 ms alors et 4,53 ms ici, et les résultats sont les mêmes) : tableau de bord 0,79 ms (4,6 au pire : les passes qui
+recalculent les chemins entre les 89 terminaux, une sur 5, 1,8 à 2,6 ms), isthme 0,58, suivi 0,46, composantes du corps
+0,46, faces 0,37, deltas 0,29, sections 0,27, élagage 0,22, balayage 0,21, fermeture 0,19, empreintes 0,18, tracé
+0,17. Pour tenir la cible, il faudrait retirer un tiers du travail : étaler le calcul des chemins sur la période (il
+coûte autant qu'une passe entière quand il tombe) et partager entre les étapes les parcours du corps (composantes,
+érosion de l'isthme, avancées, qui balaient chacun les cellules de l'organisme). Ce n'est pas fait.
+
+D'où viennent les passes longues qui restent :
+
+- **Le système** : la demi-seconde de calcul pur qui précède chaque essai voit des trous de plus de 1 ms (jusqu'à 4 ms)
+  quand les rendus tournent ; la passe de 10,7 ms tombe dans un tel essai.
+- **Les chemins du tableau de bord** sur le graphe maillé (ci-dessus) ; dans la partie de référence, un calcul des
+  chemins coûte moins de 0,2 ms.
+- **Les ramassages** : 0 à 3 passes sur 600 dans la partie de référence, 3 à 5 sur 300 dans le graphe maillé, presque
+  toutes dans sa première minute (l'outil les compte à part).
+- **Les désoptimisations** qui restent (§ 10.3), une fois chacune par processus.
 
 ### 10.6 Images — `node tools/voir.mjs reference --structures --secondes 120,240,360,600` et `node tools/voir.mjs obstacle --structures`
 

@@ -13,7 +13,8 @@
 //           300 tics de chauffe (les veines se forment), puis 100 passes ;
 //   maille  le graphe maillé du contradicteur (dense.mjs, porté dans tests/aides-structures.mjs : mondeMaille) : corps en
 //           disque de près de 10 000 cellules, veines en quadrillage de pas S, un gisement tous les deux croisements,
-//           40 arêtes basculées à chaque passe ; `passes` passes dont les 30 premières ne comptent pas.
+//           40 arêtes basculées à chaque passe ; `passes` passes, toutes comptées (la première minute, 60 passes, aussi
+//           donnée à part, puis la suite).
 // Chaque mesure est faite `repetitions` fois, chacune dans un processus neuf, l'une après l'autre. Avant chacune : la
 // charge de la machine (moyenne sur une minute, processus qui prennent le plus de processeur) ; dans chaque essai, avant
 // la scène, une demi-seconde de calcul pur compte les trous de plus de 1 et de 3 ms entre deux lectures de l'horloge (le
@@ -78,10 +79,10 @@ async function essai() {
     const d = mondeMaille({ S: o.S }), t = [];
     for (let p = 0; p < o.passes; p++) {
       d.monde.tic += 10; d.basculer(40);
-      const a = performance.now(); passeStructures(d.monde); const b = performance.now(); if (p >= 30) t.push([b - a, a, b]); d.monde.evenements.length = 0;
+      const a = performance.now(); passeStructures(d.monde); const b = performance.now(); t.push([b - a, a, b]); d.monde.evenements.length = 0;
     }
     const X = d.X;
-    r = () => ({ cellules: d.org.n, gisements: d.nGisements, noeuds: X.nN, segments: X.nS, faces: X.nF, tous: stats(t, gcs) });
+    r = () => ({ cellules: d.org.n, gisements: d.nGisements, noeuds: X.nN, segments: X.nS, faces: X.nF, tous: stats(t, gcs), premiere: stats(t.slice(0, 60), gcs), suite: stats(t.slice(60), gcs) });
   } else throw new Error(`scène inconnue ${o.une}`);
   await new Promise(res => setTimeout(res, 50)); obs.disconnect();   // les ramassages sont livrés après coup
   return { ...r(), bruit };
