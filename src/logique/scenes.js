@@ -192,11 +192,12 @@ export function sceneDeuxNutriments({ graine = 7, surcharges = {}, regles = {} }
  * Le cordon large de l'expérience 1a du prototype : une bande de tissu de 11 × 52 cellules (x de 20 à 71, y de 15 à 25 ;
  * biomasse 0,5, φ 0,8, réserve à 80 % de sa capacité) entre un gisement inépuisable en (68, 20) et le cœur, fixe, en
  * (22, 20) ; pas d'exploratrice. `deuxGisements` : un second gisement inépuisable sous le cœur, si bien que la bande
- * relie deux gisements servis.
+ * relie deux gisements servis. Sans exploratrice, la partie ne tire rien au hasard : la graine n'y change rien, sauf
+ * avec `bruitLongueur` > 0 (bruit des longueurs d'arêtes, tiré à la graine ; 0 : la maille exacte du prototype).
  * @returns {{ monde, org }}
  */
-export function sceneCordon({ graine = 7, deuxGisements = false, surcharges = {}, regles = {} } = {}) {
-  const monde = creerMonde({ largeur: 90, hauteur: 40, graine, nutriments: 1 });
+export function sceneCordon({ graine = 7, deuxGisements = false, surcharges = {}, regles = {}, bruitLongueur = 0 } = {}) {
+  const monde = creerMonde({ largeur: 90, hauteur: 40, graine, nutriments: 1, bruitLongueur });
   installerRegles(monde, regles);
   poserGisement(monde, { k: 0, x: 68, y: 20, rayon: 3, quantite: 1e7, richesse: 1.5, odorat: 0 });
   if (deuxGisements) poserGisement(monde, { k: 0, x: 22, y: 20, rayon: 3, quantite: 1e7, richesse: 1.5, odorat: 0 });

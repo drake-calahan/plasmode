@@ -31,9 +31,27 @@ function jouerCordon(scene) {
   return { une, largeur, cellules: org.n, extraitLoin: (avantLoin - reste(68, 20)) / 10, extraitCoeur: (avantCoeur - reste(22, 20)) / 10 };
 }
 
+// La scène du cordon ne tire rien au hasard qui compte (aucune pointe servie, maille exacte) : toutes les graines y
+// donnent la même partie, au bit près (test suivant). Les deux tests du cordon jouent donc une seule partie (graine 7), comme
+// l'expérience 1a du prototype. Avec le bruit des longueurs d'arêtes tiré à la graine (bruitLongueur 0,15, graines 1 à
+// 5), les parties varient, mais les sections gardent plus d'une veine épaisse au-delà de 120 s dans 9 parties sur 10 :
+// les seuils du prototype, mesurés sur la maille exacte, ne s'y appliquent pas.
+test('émergence : la scène du cordon ne dépend pas de la graine (mêmes mesures et même corps au bit près à 120 s, graines 1, 2 et 7)', () => {
+  // (la note des pointes, elle, dépend de la graine, mais aucune pointe n'est servie dans le cordon)
+  const corps = monde => [monde.proprio, monde.m, monde.D, monde.empreinte, monde.phi[0], monde.provision[0], monde.reserve[0]];
+  for (const deuxGisements of [false, true]) {
+    const s7 = sceneCordon({ graine: 7, deuxGisements }), r7 = jouerCordon(s7);
+    for (const graine of [1, 2]) {
+      const s = sceneCordon({ graine, deuxGisements }), r = jouerCordon(s);
+      assert.deepEqual(r, r7, `graine ${graine}`);
+      assert.deepEqual(corps(s.monde), corps(s7.monde), `graine ${graine}`);
+    }
+  }
+});
+
 test('émergence : un tronc net relie deux gisements servis (bande de 11 cellules entre deux gisements, cœur sur l\'un)', () => {
-  for (const graine of GRAINES) {
-    const scene = sceneCordon({ graine, deuxGisements: true }), r = jouerCordon(scene), m = `graine ${graine} : ${JSON.stringify(r)}`;
+  {
+    const graine = 7, scene = sceneCordon({ graine, deuxGisements: true }), r = jouerCordon(scene), m = `graine ${graine} : ${JSON.stringify(r)}`;
     // prototype : une seule veine épaisse sur les trois sections dès 80 s ; largeur 5,00 à 60 s, 3,67 à 120 s ;
     // les deux gisements servis (2,3 et 2,6 de sucre par seconde à 120 s) ; 221 cellules sur 572 à 120 s
     assert.ok(r.une <= 90, m);
@@ -46,8 +64,8 @@ test('émergence : un tronc net relie deux gisements servis (bande de 11 cellule
 });
 
 test('émergence : le tissu inutile se résorbe (le cordon de 11 cellules de large devient un tronc et sa gaine)', () => {
-  for (const graine of GRAINES) {
-    const r = jouerCordon(sceneCordon({ graine })), m = `graine ${graine} : ${JSON.stringify(r)}`;
+  {
+    const graine = 7, r = jouerCordon(sceneCordon({ graine })), m = `graine ${graine} : ${JSON.stringify(r)}`;
     // prototype : une seule veine épaisse dès 81 s, largeur 3,33 à 120 s (≤ 3,5 dès 95 s), 175 cellules sur 572 à 120 s
     assert.ok(r.une <= 90, m);
     assert.ok(r.largeur <= 3.5, m);
