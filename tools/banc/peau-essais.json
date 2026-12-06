@@ -342,5 +342,55 @@
     }
    }
   }
+ ],
+ "f": [
+  {
+   "nom": "base",
+   "r": {}
+  },
+  {
+   "nom": "fin10",
+   "r": {
+    "poids": {
+     "fine": 1.0
+    }
+   }
+  },
+  {
+   "nom": "tr8",
+   "r": {
+    "poids": {
+     "tronc": 8
+    }
+   }
+  },
+  {
+   "nom": "fin10-tr8",
+   "r": {
+    "poids": {
+     "fine": 1.0,
+     "tronc": 8
+    }
+   }
+  },
+  {
+   "nom": "t18",
+   "r": {
+    "masque": {
+     "tronc": 1.8
+    }
+   }
+  },
+  {
+   "nom": "fin10-t18",
+   "r": {
+    "poids": {
+     "fine": 1.0
+    },
+    "masque": {
+     "tronc": 1.8
+    }
+   }
+  }
  ]
 }
