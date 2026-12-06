@@ -113,7 +113,8 @@ export const REGLAGES_PEAU = {
   moyenne: 14,        // échelle (unités de monde) de la moyenne locale de la piste
   confiance: [0.05, 0.22],   // moyenne locale (en part de la piste attendue) sous laquelle la texture s'efface au profit d'un remplissage uni
   bordVeine: 0.35, bordTissu: 0.35,   // le contour vivant : le bord des veines et du tissu glisse d'au plus 0,8 × bord cellules, vers
-                                      // l'extérieur là où la piste dépasse sa moyenne locale, vers l'intérieur là où elle lui manque
+                                      // l'extérieur là où la piste dépasse sa moyenne proche, vers l'intérieur là où elle lui manque
+  bordEchelle: 4,                     // échelle (unités de monde) de cette moyenne proche
 };
 
 export class Peau {
@@ -163,7 +164,7 @@ export class Peau {
       secours: 0,
       matiere: new Float32Array(4),           // composition : plancher des veines, du tissu, seuil des brins, mode (1 : matière seule, outil de banc)
       moyenne: new Float32Array(4),           // composition : niveau de la pyramide de la moyenne locale, confiance (de x à y), douceur des brins
-      bord: new Float32Array(4),              // composition : déplacement du bord des veines, du tissu par la dentelle (cellules) ; -, -
+      bord: new Float32Array(4),              // composition : déplacement du bord des veines, du tissu par la dentelle (cellules) ; niveau de la moyenne proche ; -
     };
     this._ondes();
     this.regler();
@@ -195,7 +196,7 @@ export class Peau {
     P.grain[0] = 0; P.grain[1] = Math.max(1, Math.min(8, Math.round(R.grainTaille * f))); P.grain[2] = R.grainEclat; P.grain[3] = 0;
     P.matiere[0] = R.plancherVeine; P.matiere[1] = R.plancherTissu; P.matiere[2] = R.seuil;
     P.moyenne[0] = Math.max(0, Math.log2(R.moyenne * f)); P.moyenne[1] = R.confiance[0]; P.moyenne[2] = R.confiance[1]; P.moyenne[3] = R.douceur;
-    P.bord[0] = R.bordVeine; P.bord[1] = R.bordTissu; P.bord[2] = 0; P.bord[3] = 0;
+    P.bord[0] = R.bordVeine; P.bord[1] = R.bordTissu; P.bord[2] = Math.max(0, Math.log2(R.bordEchelle * f)); P.bord[3] = 0;
     this._naissances();
   }
 

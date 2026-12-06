@@ -416,7 +416,7 @@ uniform vec4 uCible;      // cible de croissance : x, y, rayon, force
 uniform vec4 uVoir;       // éclat du trait de secours, de la matière, -, des grains nourriciers
 uniform vec4 uMatiere;    // plancher des veines (la corde), plancher du tissu (part de la densité voulue entre les brins), seuil des brins, mode (1 : matière seule)
 uniform vec4 uMoyenne;    // niveau de la pyramide de la piste pour sa moyenne locale, confiance (de x à y, en part de la piste attendue), douceur du bord des brins
-uniform vec4 uBord;       // le contour vivant : de combien (en cellules, au plus) la dentelle déplace le bord des veines, du tissu ; -, -
+uniform vec4 uBord;       // le contour vivant : de combien (en cellules, au plus) la dentelle déplace le bord des veines, du tissu ; niveau de la pyramide de la piste pour sa moyenne proche ; -
 out vec4 o;
 ${COMMON}
 ${ONDES_GLSL}
@@ -494,8 +494,10 @@ void main(){
     float conf = smoothstep(uMoyenne.y, uMoyenne.z, G)*(1.0 - F.jeune);
     // le contour vit : le bord des veines et du tissu avance là où les tisserands se pressent contre lui, recule là où ils
     // manquent, de la même distance quelle que soit la veine (la ligne de niveau glisse de uBord × vb cellules : valeur + pente ×
-    // distance). L'axe d'une veine (pente nulle) ne bouge pas : une veine fine s'amincit par endroits, jamais ne se rompt
-    float vb = clamp(tx - 1.0, -0.8, 0.8)*conf;
+    // distance). L'axe d'une veine (pente nulle) ne bouge pas : une veine fine s'amincit par endroits, jamais ne se rompt. vb : la
+    // piste moins sa moyenne sur quelques unités (uBord.z : niveau de la pyramide), nulle en moyenne au bord d'une veine (où la
+    // piste décroît) : le bord ondule sans que la veine s'amincisse ni s'épaississe en moyenne
+    float vb = clamp(tx - textureLod(uTrail, uv, uBord.z).r/G, -0.8, 0.8)*conf;
     // la pente de la crête et des présences, par cellule de la maille : différences sur un quart de cellule (et non les dérivées
     // d'écran, constantes par bloc de 2 × 2 pixels : le bord s'y découpait en damier)
     vec4 d0 = vec4(F.pres, F.crete, 0.0, F.ptissu);
