@@ -98,7 +98,7 @@ export const REGLAGES_PEAU = {
                       // l'axe ; au-dessus, une bande à bords raides : les agents y restent sans converger, la dentelle s'y forme)
   // ---- les naissances : la densité d'agents voulue ----
   densite: 0.15,      // agents par texel de piste là où le poids de naissance vaut 1 (la piste a 2 texels par unité au téléphone 262 144)
-  poids: { tissu: 1.5, fine: 1.5, tronc: 6 },
+  poids: { tissu: 2.2, fine: 1.5, tronc: 6 },
                       // poids de naissance : sur le tissu, sur l'axe de la veine la plus fine, d'un tronc franc (selon l'attrait)
   // ---- les agents : ceux de la v1 (trois capteurs, angle, virage, agitation, saturation, évaporation), mais à l'échelle du corps :
   // la v1 montre son monde à 0,58 pixel par unité au téléphone, la v2 à 1,33 ; un capteur de 1,5 unité (2 pixels) et des agents lents
