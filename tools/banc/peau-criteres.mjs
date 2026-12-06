@@ -37,8 +37,9 @@ export default async (a) => {
           image: { ...im, partTissu: +(1 - im.tissu / Math.max(1, nt)).toFixed(4), partVeines: +(1 - im.veines / Math.max(1, c1.vivantes - nt)).toFixed(4) },
           exemples: c1.listeVides.slice(0, 8),
           // les cellules sans or sur l'image entière : x, y, biomasse affichée, sommet (0 : tissu), distance au grain le plus proche
-          // (cellules), âge (tics logiques depuis la naissance ; 10 tics = 1 s)
-          exemplesImage: await ev(`(() => { const g = __v2.scenario.grains, M = __v2.monde, P = __v2.peau; return ${JSON.stringify(c2.listeVides.slice(0, 8))}.map(([x, y, m, s]) => [x, y, m, s, +Math.min(...g.map(([gx, gy]) => Math.hypot(x - gx, y - gy))).toFixed(1), M.tick - P.ne[y * M.W + x]]); })()`),
+          // (cellules), âge (tics logiques depuis la naissance ; 10 tics = 1 s ; au-delà de 100 000 : née avant que la peau reparte),
+          // satisfaction de la logique (sous 0,12 l'affichage la montre affamée, grise comme la v1)
+          exemplesImage: await ev(`(() => { const g = __v2.scenario.grains, M = __v2.monde, P = __v2.peau; return ${JSON.stringify(c2.listeVides.slice(0, 8))}.map(([x, y, m, s]) => { const i = y * M.W + x; return [x, y, m, s, +Math.min(...g.map(([gx, gy]) => Math.hypot(x - gx, y - gy))).toFixed(1), M.tick - P.ne[i], M.sat ? +M.sat[i].toFixed(3) : null]; }); })()`),
           C4: { matiere: c1.matiere, hors: c1.hors, partHors: c1.partHors, horsMax: c1.horsMax, verre: c2.verre } });
       }
     }
