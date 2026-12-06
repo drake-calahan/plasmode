@@ -75,9 +75,12 @@ function apparier(X, org, ty) {
     }
     return;
   }
-  // empreintes des pistes peintes (une piste plus récente recouvre une plus ancienne là où elles se touchent)
+  // empreintes des pistes peintes, dilatées (une piste plus récente recouvre une plus ancienne là où leurs dilatations se
+  // touchent), puis leurs cellules propres par-dessus : deux structures parallèles à deux cellules l'une de l'autre (de
+  // part et d'autre d'un mur mince) gardent chacune les votes de leurs propres cellules
   const st = tamponCarte(X), r = TYPES[ty].dilate;
   for (let j = 0; j < nT; j++) { const b = lt[j] * NF, d0 = Pi[b + P_DEB], n = Pi[b + P_N]; for (let a = 0; a < n; a++) peindre(X, Ce[d0 + a], r, st, j + 1); }
+  if (r > 0) for (let j = 0; j < nT; j++) { const b = lt[j] * NF, d0 = Pi[b + P_DEB], n = Pi[b + P_N]; for (let a = 0; a < n; a++) { const q = Ce[d0 + a]; carteSt[q] = st; carteVal[q] = j + 1; } }
   // votes des candidats (seules les pistes touchées sont lues puis remises à zéro, dans l'ordre des pistes) ; paires
   const PMAX = X.P.maxPaires, rec = X.P.recouvrement; let npa = 0;
   for (let j = 0; j < nT; j++) votes[j] = 0;

@@ -42,7 +42,7 @@ export function creerTravail(monde, P) {
     coeurMasque: false, coeurSq: -1, coeurSite: -1, noeudCoeur: -1, fluxTotal: 0, nSitesGraphe: 0,
     // --- gisements (sites) : index déduit de monde.gisement, refait quand le nombre de gisements ou les murs changent ---
     sitesVersion: -1, nSites: 0, sitesIgnores: 0, siteDeb: I(G + 1), siteCells: I(N), gX: F(G), gY: F(G), gRayon: F(G), gTaille: I(G),
-    gVivant: U(G), gTouche: U(G), gNoeud: I(G).fill(-1), gMarque: I(G), gListe: I(G), gLien: I(G), lienDe: I(G), stLien: 0,
+    coupe: U(N), gVivant: U(G), gTouche: U(G), gNoeud: I(G).fill(-1), gMarque: I(G), gListe: I(G), gLien: I(G), lienDe: I(G), stLien: 0,
     // distances entre gisements (arbre couvrant minimal) : −1 = pas encore calculée ; refaites avec les murs et les gisements
     dGeo: new Float32Array(G * G).fill(-1), dLibre: new Int8Array(G * G).fill(-1), dGeoMurs: -1, distances: creerDistances(L, H), sourceGeo: I(1),
     // --- graphe : proto-nœuds, nœuds, segments ---

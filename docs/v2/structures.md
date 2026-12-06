@@ -48,7 +48,15 @@ Indices du monde (i = y·L + x) ; la maille est bordée de murs. Arêtes rangée
    2·demi-longueur·√D) et de ses arêtes de simple tissu ; une cellule qui n'est pas à l'organisme n'apporte qu'elle-même.
 6. **Amincissement** homotope 8-connexe, couche par couche (sous-passes N, S, O, E) ; une cellule supprimée lègue sa
    section à une voisine restée dans le masque. L'ordre des cellules (par indice) fixe le tracé là où deux tracés sont
-   possibles.
+   possibles. **Diagonales au coin d'un mur** (consigne 4, défaut relevé par le contradicteur : deux veines de part et
+   d'autre d'un mur mince en escalier se soudaient en une, avec un faux pont) : une adjacence diagonale entre deux
+   cellules du masque ne compte pas quand l'une des deux cellules de coin est un mur et que l'arête qui les joint n'est
+   pas une veine (D < seuilBas : fermée, D = 0, comme le corps les fermera, ou de simple tissu) ; une veine qui passe au
+   coin (corps actuel, arête diagonale ≥ seuilBas) garde son adjacence, de sorte que le résultat est juste avec ou sans
+   la fermeture des diagonales par le corps. Huit bits par cellule du masque près d'un mur (diagonales centre–coin et
+   entre voisines) indexent des tables de voisinage généralisées (65 536 entrées, calculées à la première demande) :
+   point simple (le fond passe par la brèche), degré et voisines en adjacence réduite. Les mêmes coupes valent pour les
+   liens nœud–site et site–site, et les faces (§ 3).
 7. **Élagage** : une branche pendante de moins de `eperon` cellules et un brin isolé de moins de `brinIsole` cellules
    sont retirés (deux tours). **Ajout du portage** (`reamincir`) : après une coupe, les cellules voisines de l'éperon
    retiré et de sa cellule d'attache qui sont devenues simples sont amincies à leur tour (même règle de legs), pour que
@@ -77,7 +85,8 @@ Types de nœuds : bout, jonction, gisement, passage (cœur de degré 2), isolé.
   sont soudées en **liaisons** entre extrémités (gisements, carrefours, cœur). Une liaison est un pont si l'un de ses
   segments l'est ; `isole` compte les gisements qu'isole sa coupe.
 - **Faces** : seulement si le graphe a un cycle, remplissage 4-connexe du complément dans la boîte des segments qui sont
-  sur un cycle ; une face est une région close (aire, murs, nourriture, tissu, vide enfermés, centre).
+  sur un cycle — plus les brèches : là où deux cellules du masque en diagonale ne sont pas adjacentes (coin d'un mur,
+  § 2), le fond passe entre elles ; une face est une région close (aire, murs, nourriture, tissu, vide enfermés, centre).
 - **Corps** : composantes du corps de l'organisme ; deux cellules sont liées si l'arête qui les joint vit (D > 0).
 
 ## 4. Les détecteurs
@@ -120,7 +129,9 @@ maillés.
 Une piste est une structure suivie d'une passe à l'autre. Pour chaque type, dans l'ordre du registre :
 
 1. **Appariement** des candidats aux pistes : par clé (delta : son gisement), sinon par recouvrement — les empreintes
-   des pistes sont peintes dans une carte, dilatées de 0 à 2 cellules selon le type ; chaque candidat compte ses
+   des pistes sont peintes dans une carte, dilatées de 0 à 2 cellules selon le type, puis leurs cellules propres
+   par-dessus (ajout du portage : deux troncs parallèles à deux cellules l'un de l'autre, de part et d'autre d'un mur
+   mince, se volaient leurs votes et renaissaient à chaque passe) ; chaque candidat compte ses
    cellules sur chaque piste (seules les pistes touchées reçoivent des votes) ; une paire est retenue si ce compte
    atteint `recouvrement` (0,5) de la plus petite des deux empreintes ; les paires sont prises par recouvrement
    décroissant (à égalité : ordre des candidats, puis des pistes).

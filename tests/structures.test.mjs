@@ -249,6 +249,38 @@ test('structures : deux gisements collés sont reliés (cycle gardé, ni pont ni
   }
 });
 
+// deux veines de part et d'autre d'un mur mince en diagonale (escalier x + y = 90) : leurs cellules se touchent en
+// diagonale au coin du mur, par des arêtes fermées (D = 0, comme le corps les fermera) ou de simple tissu (D = 1, corps
+// actuel) ; chaque veine longe le mur par des pas diagonaux de veine (D = 40) qui passent eux aussi au coin du mur
+function diagonaleMur(D) {
+  const d = mondeDessin({ L: 100, H: 80 }), L = d.monde.L;
+  for (let k = 0; k <= 30; k++) d.monde.mur[(60 - k) * L + 30 + k] = 1;
+  const A = veine(d, [[58, 31], [32, 57]], 40, 1); veine(d, [[58, 31], [58, 13]], 40, 1); grain(d, 58, 13);
+  veine(d, [[59, 32], [33, 58]], 40, 1); veine(d, [[33, 58], [33, 75]], 40, 1); grain(d, 33, 75);
+  for (const a of A) { const b = a + L + 1; if (d.monde.proprio[b] === d.org.id) poserArete(d, a, b, D, 0); }
+  return d;
+}
+test('structures : une diagonale au coin d\'un mur sans veine qui la traverse ne relie pas (amincissement, degrés, faces)', () => {
+  for (const D of [0, 1]) {
+    const d = diagonaleMur(D), r = passer(d, 14);
+    assert.equal(r.tableau.composantes, 2, `diagonales à D = ${D} : deux composantes`);
+    assert.equal(parType(r, 'tronc').length, 2, `D = ${D} : deux troncs`); assert.equal(parType(r, 'pont').length, 0, `D = ${D} : aucun pont`);
+    for (const t of parType(r, 'tronc')) assert.ok(t.a.longueur > 50, `D = ${D} : chaque veine reste entière le long du mur (pas diagonaux de veine) : ${t.a.longueur}`);
+  }
+  // anneau dont un coin est un pas diagonal au coin d'un mur, sans arête : pas de cycle, l'intérieur fuit par la brèche
+  const d = mondeDessin(), L = d.monde.L; d.monde.mur[20 * L + 41] = 1;
+  veine(d, [[30, 20], [40, 20]], 40, 1); veine(d, [[41, 21], [41, 30], [30, 30], [30, 20]], 40, 1); grain(d, 30, 30);
+  poserArete(d, 20 * L + 40, 21 * L + 41, 0, 0);
+  const r = passer(d, 6);
+  assert.equal(r.tableau.cycles, 0, 'pas de cycle à travers le coin du mur'); assert.equal(d.X.nF, 0, 'pas de face'); assert.equal(parType(r, 'boucle').length, 0);
+  // la même brèche franchie par une veine (arête diagonale de veine) : le cycle et sa face
+  const e = mondeDessin(); e.monde.mur[20 * L + 41] = 1;
+  veine(e, [[30, 20], [40, 20]], 40, 1); veine(e, [[41, 21], [41, 30], [30, 30], [30, 20]], 40, 1); grain(e, 30, 30);
+  poserArete(e, 20 * L + 40, 21 * L + 41, 40, 1);
+  const re = passer(e, 6);
+  assert.equal(re.tableau.cycles, 1, 'une veine passe au coin du mur : un cycle'); assert.equal(e.X.nF, 1, 'et sa face');
+});
+
 // ---------------------------------------------------------------------------------------------- Tarjan, ossature, faces
 
 import { creerMonde } from '../src/logique/monde.js';

@@ -75,8 +75,21 @@ export function ossature(X) {
   for (let s = 0; s < ns; s++) if (!segHors[s] && lienDe[s] < 0) { bout2[sA[s]] = 1; liaison(X, sA[s], s); }       // cycle pur, sans gisement ni carrefour
 }
 
+// Pas diagonaux du fond par une brèche : là où deux cellules du masque en diagonale ne sont pas adjacentes (diagonale
+// coupée au coin d'un mur, extraction.js), le fond passe entre elles : ses deux cellules de coin c et c2 (dont au moins un
+// mur) sont voisines. Rend la nouvelle hauteur de la pile.
+function breches(monde, X, c, f, sp) {
+  const m = X.m, face = X.face, pile = X.pile, mur = monde.mur, D = monde.D, L = X.L, T = X.Tlo, mc = mur[c];
+  let c2 = c - L + 1; if ((mc || mur[c2]) && !m[c2] && !face[c2] && m[c + 1] && m[c - L] && !(D[4 * (c - L) + 2] >= T)) { face[c2] = f; pile[sp++] = c2; }   // NE
+  c2 = c + L + 1; if ((mc || mur[c2]) && !m[c2] && !face[c2] && m[c + 1] && m[c + L] && !(D[4 * (c + 1) + 3] >= T)) { face[c2] = f; pile[sp++] = c2; }      // SE
+  c2 = c + L - 1; if ((mc || mur[c2]) && !m[c2] && !face[c2] && m[c - 1] && m[c + L] && !(D[4 * (c - 1) + 2] >= T)) { face[c2] = f; pile[sp++] = c2; }      // SO
+  c2 = c - L - 1; if ((mc || mur[c2]) && !m[c2] && !face[c2] && m[c - 1] && m[c - L] && !(D[4 * (c - L) + 3] >= T)) { face[c2] = f; pile[sp++] = c2; }      // NO
+  return sp;
+}
+
 // Faces : seulement quand le graphe a un cycle, et seulement dans la boîte englobante des segments qui sont sur un cycle
-// (les ponts n'enferment rien). Étiquettes entières : 0 non vu, −1 extérieur, 1..maxFaces faces.
+// (les ponts n'enferment rien). Étiquettes entières : 0 non vu, −1 extérieur, 1..maxFaces faces. Le fond est 4-connexe,
+// plus les brèches des diagonales coupées au coin d'un mur.
 export function faces(monde, X) {
   const ns = X.nS, { sF1, sF2, pont } = X; X.nF = 0; X.debordeFaces = 0;
   for (let s = 0; s < ns; s++) { sF1[s] = 0; sF2[s] = 0; }
@@ -115,6 +128,7 @@ export function faces(monde, X) {
     r = c + L; if (!m[r] && !face[r]) { face[r] = EXT; pile[sp++] = r; }
     r = c - 1; if (!m[r] && !face[r]) { face[r] = EXT; pile[sp++] = r; }
     r = c + 1; if (!m[r] && !face[r]) { face[r] = EXT; pile[sp++] = r; }
+    sp = breches(monde, X, c, EXT, sp);
   }
   // faces : régions non extérieures au contact (4-voisinage) d'une cellule d'un segment qui est sur un cycle
   let nF = 0; const MF = X.CF;
@@ -135,6 +149,7 @@ export function faces(monde, X) {
           r = c + L; if (!m[r] && !face[r]) { face[r] = f; pile[sp++] = r; }
           r = c - 1; if (!m[r] && !face[r]) { face[r] = f; pile[sp++] = r; }
           r = c + 1; if (!m[r] && !face[r]) { face[r] = f; pile[sp++] = r; }
+          sp = breches(monde, X, c, f, sp);
         }
         fAire[f] = aire; fMur[f] = nmur; fFood[f] = fd; fCorps[f] = corps; fVide[f] = vide; fSx[f] = sx / aire; fSy[f] = sy / aire;
       }

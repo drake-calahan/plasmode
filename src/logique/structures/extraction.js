@@ -35,6 +35,72 @@ export const SUPPR = new Uint8Array(256), DEG = new Uint8Array(256), ENT0 = new 
   }
 })();
 
+// Diagonales coupées au coin d'un mur (consigne 4 : le corps fermera les arêtes diagonales au coin d'un mur) : une
+// adjacence diagonale entre deux cellules du masque ne compte pas quand l'une des deux cellules de coin est un mur et
+// que l'arête qui les joint n'est pas une veine (D < seuilBas) — fermée (D = 0) ou de simple tissu. Une veine qui passe au
+// coin (corps actuel) garde son adjacence. Huit bits par cellule du masque (X.coupe, posés par ancrer) : 0..3 diagonales
+// centre–coin NE, SE, SO, NO ; 4..7 diagonales entre voisines N–E, E–S, S–O, O–N (coins : le centre et NE, SE, SO, NO).
+// Tables des voisinages coupés, indice code | coupes << 8, calculées à la première demande : SUPPRC, DEGC, ENT0C, ENT1C
+// généralisent SUPPR, DEG, ENT0, ENT1 (une voisine en diagonale coupée n'est pas adjacente au centre ; le fond passe par
+// la brèche : ses deux cellules de coin deviennent adjacentes).
+const SUPPRC = new Uint8Array(65536), DEGC = new Uint8Array(65536), ENT0C = new Int8Array(65536), ENT1C = new Int8Array(65536), FAITC = new Uint8Array(65536);
+const TDX = [0, 1, 1, 1, 0, -1, -1, -1], TDY = [-1, -1, 0, 1, 1, 1, 0, -1], TLAB = new Int8Array(8), TPILE = new Int8Array(16);
+const BIT_DIAG = [-1, 0, -1, 1, -1, 2, -1, 3];                 // bit de coupe de la diagonale centre–voisine k (k impair)
+function paireCoupee(a, b, cp) {                                // diagonale entre voisines a et b (N–E, E–S, S–O, O–N) coupée ?
+  const lo = a < b ? a : b, hi = a < b ? b : a;
+  if (lo === 0 && hi === 2) return (cp & 16) !== 0; if (lo === 2 && hi === 4) return (cp & 32) !== 0;
+  if (lo === 4 && hi === 6) return (cp & 64) !== 0; if (lo === 0 && hi === 6) return (cp & 128) !== 0;
+  return false;
+}
+function calculerC(idx) {
+  const c = idx & 255, cp = idx >> 8, adj = k => (c >> k & 1) && (!(k & 1) || !(cp >> BIT_DIAG[k] & 1));
+  let B = 0; for (let k = 0; k < 8; k++) if (adj(k)) B++;
+  TLAB.fill(-1); let T8 = 0;                                    // composantes du masque (adjacence coupée) qui touchent le centre
+  for (let k = 0; k < 8; k++) {
+    if (!(c >> k & 1) || TLAB[k] >= 0) continue; let sp = 0, touche = false; TPILE[sp++] = k; TLAB[k] = 1;
+    while (sp) {
+      const a = TPILE[--sp]; if (adj(a)) touche = true;
+      for (let b = 0; b < 8; b++) if ((c >> b & 1) && TLAB[b] < 0 && Math.max(Math.abs(TDX[a] - TDX[b]), Math.abs(TDY[a] - TDY[b])) <= 1 && !paireCoupee(a, b, cp)) { TLAB[b] = 1; TPILE[sp++] = b; }
+    }
+    if (touche) T8++;
+  }
+  TLAB.fill(-1); let T4 = 0;                                    // composantes 4-connexes du fond (plus les brèches) qui touchent un 4-voisin
+  const fondLie = (a, b) => {
+    if (Math.abs(TDX[a] - TDX[b]) + Math.abs(TDY[a] - TDY[b]) === 1) return true;
+    const lo = a < b ? a : b, hi = a < b ? b : a;              // coins d'une diagonale centre–coin coupée : N–E (NE), E–S (SE), S–O (SO), O–N (NO)
+    return (lo === 0 && hi === 2 && (c & 2) && (cp & 1)) || (lo === 2 && hi === 4 && (c & 8) && (cp & 2)) || (lo === 4 && hi === 6 && (c & 32) && (cp & 4)) || (lo === 0 && hi === 6 && (c & 128) && (cp & 8));
+  };
+  for (let k = 0; k < 8; k += 2) {
+    if ((c >> k & 1) || TLAB[k] >= 0) continue; T4++; let sp = 0; TPILE[sp++] = k; TLAB[k] = 1;
+    while (sp) { const a = TPILE[--sp]; for (let b = 0; b < 8; b++) if (!(c >> b & 1) && TLAB[b] < 0 && fondLie(a, b)) { TLAB[b] = 1; TPILE[sp++] = b; } }
+  }
+  SUPPRC[idx] = (T8 === 1 && T4 === 1 && B >= 2) ? 1 : 0;
+  const N = c & 1, Ea = c & 4, S = c & 16, O = c & 64;
+  const pres = [N, S, O, Ea, adj(7) && !N && !O, adj(1) && !N && !Ea, adj(5) && !S && !O, adj(3) && !S && !Ea]; let n = 0; ENT0C[idx] = -1; ENT1C[idx] = -1;
+  for (let r = 0; r < 8; r++) if (pres[r]) { if (n === 0) ENT0C[idx] = r; else if (n === 1) ENT1C[idx] = r; n++; }
+  DEGC[idx] = n; FAITC[idx] = 1;
+}
+const supprC = idx => { if (!FAITC[idx]) calculerC(idx); return SUPPRC[idx]; };
+/** La cellule q du masque est-elle supprimable (point simple, pas un bout), coupes au coin des murs comprises ? */
+function simple(X, m, q, L) { const c = code8(m, q, L), k = X.coupe[q]; return k === 0 ? SUPPR[c] : supprC(c | k << 8); }
+// rangs (ordre N S O E NO NE SO SE) → bit de coupe de la diagonale, −1 pour une 4-voisine
+const COUPE_RANG = Int8Array.of(-1, -1, -1, -1, 8, 1, 4, 2);
+/** Bits de coupe de la cellule q du masque (0 loin des murs). */
+function coupesDe(monde, X, q) {
+  const mur = monde.mur, L = X.L;
+  if (!(mur[q - L] | mur[q + L] | mur[q - 1] | mur[q + 1] | mur[q - L - 1] | mur[q - L + 1] | mur[q + L - 1] | mur[q + L + 1])) return 0;
+  const D = monde.D, T = X.Tlo; let k = 0;
+  if ((mur[q - L] || mur[q + 1]) && !(D[4 * (q - L + 1) + 3] >= T)) k |= 1;      // NE : arête SO de q − L + 1
+  if ((mur[q + 1] || mur[q + L]) && !(D[4 * q + 2] >= T)) k |= 2;               // SE : arête SE de q
+  if ((mur[q + L] || mur[q - 1]) && !(D[4 * q + 3] >= T)) k |= 4;               // SO : arête SO de q
+  if ((mur[q - 1] || mur[q - L]) && !(D[4 * (q - L - 1) + 2] >= T)) k |= 8;     // NO : arête SE de q − L − 1
+  if (mur[q - L + 1] && !(D[4 * (q - L) + 2] >= T)) k |= 16;                    // N–E : arête SE de N
+  if (mur[q + L + 1] && !(D[4 * (q + 1) + 3] >= T)) k |= 32;                    // E–S : arête SO de E
+  if (mur[q + L - 1] && !(D[4 * (q - 1) + 2] >= T)) k |= 64;                    // S–O : arête SE de O
+  if (mur[q - L - 1] && !(D[4 * (q - L) + 3] >= T)) k |= 128;                   // O–N : arête SO de N
+  return k;
+}
+
 /** Code de voisinage (bits N, NE, E, SE, S, SO, O, NO) de la cellule q dans le masque m. */
 function code8(m, q, L) {
   return (m[q - L] ? 1 : 0) | (m[q - L + 1] ? 2 : 0) | (m[q + 1] ? 4 : 0) | (m[q + L + 1] ? 8 : 0) | (m[q + L] ? 16 : 0) | (m[q + L - 1] ? 32 : 0) | (m[q - 1] ? 64 : 0) | (m[q - L - 1] ? 128 : 0);
@@ -51,10 +117,10 @@ export function debit(monde, e) {
 // Entités voisines d'une cellule du squelette, en adjacence réduite. Une entité est une cellule (indice ≥ 0) ou un
 // site ancré (−1 − s). Chemin lent, seulement au contact d'un site ; ailleurs les tables DEG/ENT0/ENT1 suffisent.
 function entites(monde, X, q) {
-  const m = X.m, L = X.L, ent = X.ent, oEnt = X.oEnt, gis = monde.gisement; let n = 0;
+  const m = X.m, L = X.L, ent = X.ent, oEnt = X.oEnt, gis = monde.gisement, cp = X.coupe[q]; let n = 0;
   for (let k = 0; k < 8; k++) {
     const r = q + oEnt[k], v = m[r]; if (!v) continue;
-    if (k >= 4) { const dy = k < 6 ? -L : L, dx = (k & 1) ? 1 : -1; if (m[q + dy] || m[q + dx]) continue; }
+    if (k >= 4) { const dy = k < 6 ? -L : L, dx = (k & 1) ? 1 : -1; if (m[q + dy] || m[q + dx] || (cp & COUPE_RANG[k])) continue; }
     if (v === 2) { const g = -gis[r]; let a = 0; for (; a < n; a++) if (ent[a] === g) break; if (a === n) ent[n++] = g; } else ent[n++] = r;
   }
   return n;
@@ -62,7 +128,12 @@ function entites(monde, X, q) {
 function majDeg(monde, X, q) {
   const m = X.m, L = X.L, a = m[q - L], b = m[q - L + 1], c = m[q + 1], d = m[q + L + 1], e = m[q + L], f = m[q + L - 1], g = m[q - 1], h = m[q - L - 1];
   if ((a | b | c | d | e | f | g | h) & 2) { const n = entites(monde, X, q); X.deg[q] = n; X.ent0[q] = n > 0 ? X.ent[0] : AUCUN; X.ent1[q] = n > 1 ? X.ent[1] : AUCUN; return n; }
-  const code = (a ? 1 : 0) | (b ? 2 : 0) | (c ? 4 : 0) | (d ? 8 : 0) | (e ? 16 : 0) | (f ? 32 : 0) | (g ? 64 : 0) | (h ? 128 : 0), n = DEG[code];
+  const code = (a ? 1 : 0) | (b ? 2 : 0) | (c ? 4 : 0) | (d ? 8 : 0) | (e ? 16 : 0) | (f ? 32 : 0) | (g ? 64 : 0) | (h ? 128 : 0), cp = X.coupe[q];
+  if (cp !== 0) {
+    const idx = code | cp << 8; if (!FAITC[idx]) calculerC(idx); const n = DEGC[idx];
+    X.deg[q] = n; X.ent0[q] = n > 0 ? q + X.oEnt[ENT0C[idx]] : AUCUN; X.ent1[q] = n > 1 ? q + X.oEnt[ENT1C[idx]] : AUCUN; return n;
+  }
+  const n = DEG[code];
   X.deg[q] = n; X.ent0[q] = n > 0 ? q + X.oEnt[ENT0[code]] : AUCUN; X.ent1[q] = n > 1 ? q + X.oEnt[ENT1[code]] : AUCUN; return n;
 }
 
@@ -153,6 +224,7 @@ export function ancrer(monde, X) {
   }
   X.nPeles = npele;
   X.coeurMasque = X.coeur >= 0 && m[X.coeur] !== 0;
+  const coupe = X.coupe; for (let k = 0; k < nmask; k++) { const q = Lmask[k]; if (m[q]) coupe[q] = coupesDe(monde, X, q); }
 }
 
 // 5. Sections : chaque cellule du masque apporte à la cellule du squelette qui l'absorbera la demi-somme de ses
@@ -180,16 +252,16 @@ const ORDRE_ARETES = Int32Array.of(0, 2, 4, 6, 1, 3, 5, 7);
 //    suivies ; une cellule supprimée lègue sa section à une voisine restée dans le masque.
 export function amincir(monde, X) {
   const { m, par, X5, Lmask, o4, o8, C, sup, tampon, L } = X, nmask = X.nMask, L1 = L + 1, L0 = L - 1; let A = X.act, B = X.act2, na = 0;
-  for (let k = 0; k < nmask; k++) { const q = Lmask[k]; if (m[q] !== 1) continue; if (SUPPR[code8(m, q, L)]) A[na++] = q; }
+  for (let k = 0; k < nmask; k++) { const q = Lmask[k]; if (m[q] !== 1) continue; if (simple(X, m, q, L)) A[na++] = q; }
   while (na > 0) {
     let nsup = 0;
     for (let d = 0; d < 4; d++) {
       const od = o4[d]; let ncd = 0;
-      for (let k = 0; k < na; k++) { const q = A[k]; if (m[q] !== 1 || m[q + od]) continue; if (SUPPR[code8(m, q, L)]) C[ncd++] = q; }
+      for (let k = 0; k < na; k++) { const q = A[k]; if (m[q] !== 1 || m[q + od]) continue; if (simple(X, m, q, L)) C[ncd++] = q; }
       for (let k = 0; k < ncd; k++) {
         const q = C[k], c = code8(m, q, L);
-        if (!SUPPR[c]) continue;
-        let r = q - od; if (!m[r]) r = (c & 1) ? q - L : (c & 16) ? q + L : (c & 64) ? q - 1 : (c & 4) ? q + 1 : (c & 128) ? q - L1 : (c & 2) ? q - L0 : (c & 32) ? q + L0 : q + L1;
+        if (!simple(X, m, q, L)) continue;
+        let r = q - od; if (!m[r]) r = legataire(X, q, c, L);
         const bq = 5 * q, br = 5 * r;
         m[q] = 0; par[q] = r; X5[br] += X5[bq]; X5[br + 1] += X5[bq + 1]; X5[br + 2] += X5[bq + 2]; X5[br + 3] += X5[bq + 3]; X5[br + 4] += X5[bq + 4]; sup[nsup++] = q;
       }
@@ -198,7 +270,7 @@ export function amincir(monde, X) {
     const st = ++X.stTampon; let nb = 0;
     for (let k = 0; k < nsup; k++) {
       const q0 = sup[k];
-      for (let d = 0; d < 8; d++) { const q = q0 + o8[d]; if (m[q] !== 1 || tampon[q] === st) continue; tampon[q] = st; if (SUPPR[code8(m, q, L)]) B[nb++] = q; }
+      for (let d = 0; d < 8; d++) { const q = q0 + o8[d]; if (m[q] !== 1 || tampon[q] === st) continue; tampon[q] = st; if (simple(X, m, q, L)) B[nb++] = q; }
     }
     const T = A; A = B; B = T; na = nb;
   }
@@ -206,6 +278,15 @@ export function amincir(monde, X) {
   let coeurSq = -1, coeurSite = -1;
   if (X.coeurMasque) { coeurSq = X.coeur; while (m[coeurSq] === 0) coeurSq = par[coeurSq]; if (m[coeurSq] === 2) { coeurSite = siteDe(monde, X, coeurSq); coeurSq = -1; } }
   X.coeurSq = coeurSq; X.coeurSite = coeurSite;
+}
+
+// Voisine qui reçoit la section d'une cellule supprimée : la première voisine du masque, 4-voisines d'abord (N, S, O, E,
+// puis NO, NE, SO, SE), jamais par une diagonale coupée au coin d'un mur.
+function legataire(X, q, c, L) {
+  const L1 = L + 1, L0 = L - 1, cp = X.coupe[q];
+  if (c & 1) return q - L; if (c & 16) return q + L; if (c & 64) return q - 1; if (c & 4) return q + 1;
+  if ((c & 128) && !(cp & 8)) return q - L1; if ((c & 2) && !(cp & 1)) return q - L0; if ((c & 32) && !(cp & 4)) return q + L0; if ((c & 8) && !(cp & 2)) return q + L1;
+  return (c & 128) ? q - L1 : (c & 2) ? q - L0 : (c & 32) ? q + L0 : q + L1;
 }
 
 // 7. Squelette, degrés en adjacence réduite, élagage des éperons et des brins isolés trop courts.
@@ -248,8 +329,8 @@ function reamincir(monde, X, q0) {
   while (sp > 0) {
     const q = C[--sp]; tampon[q] = 0;
     if (m[q] !== 1 || q === coeurSq) continue;
-    const c = code8(m, q, L); if (!SUPPR[c]) continue;
-    const r = (c & 1) ? q - L : (c & 16) ? q + L : (c & 64) ? q - 1 : (c & 4) ? q + 1 : (c & 128) ? q - L1 : (c & 2) ? q - L0 : (c & 32) ? q + L0 : q + L1;
+    const c = code8(m, q, L); if (!simple(X, m, q, L)) continue;
+    const r = legataire(X, q, c, L);
     const bq = 5 * q, br = 5 * r;
     m[q] = 0; deg[q] = 0; par[q] = r; X5[br] += X5[bq]; X5[br + 1] += X5[bq + 1]; X5[br + 2] += X5[bq + 2]; X5[br + 3] += X5[bq + 3]; X5[br + 4] += X5[bq + 4];
     for (let d = 0; d < 8; d++) { const n = q + o8[d]; if (m[n] !== 1) continue; majDeg(monde, X, n); if (tampon[n] !== st) { tampon[n] = st; C[sp++] = n; } }
@@ -332,8 +413,8 @@ export function tracer(monde, X) {
       for (let dd = 0; dd < 8; dd++) {
         const r = p + vDecal[dd]; if (m[r] !== 2) continue;
         const h = gis[r] - 1; if (h <= g || h >= nSites || gNoeud[h] < 0) continue;
-        if (dd >= 4 && (mur[p + dOx[dd]] || mur[p + dOy[dd]])) continue;
         const e = 4 * p + aDecal[dd], dv = proprio[p] === id && proprio[r] === id ? D[e] : 0;
+        if (dd >= 4 && (mur[p + dOx[dd]] || mur[p + dOy[dd]]) && !(dv >= X.Tlo)) continue;      // diagonale coupée au coin d'un mur
         if (gLien[h] !== stl) {
           if (ns >= X.CS) { X.debordeSegments++; continue; }
           gLien[h] = stl; lienDe[h] = ns; const ex = gX[g] - gX[h], ey = gY[g] - gY[h];
