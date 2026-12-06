@@ -7,7 +7,7 @@
 //
 // Adresse : v2.html?auto          le joueur scripté du prototype tient la barre (sinon : un clic pose la cible)
 //           &touch | &profil=1|2  profil téléphone (Fluide) ou ordinateur (Éblouissant) ; par défaut selon l'appareil
-//           &aw=512&ah=512&r=0.75 nombre d'agents (largeur × hauteur de leur texture) et finesse de la piste
+//           &aw=512&ah=512&r=1.5  nombre d'agents (largeur × hauteur de leur texture) et finesse de la piste (R_PEAU)
 //           &f=0|1|2              cran de finesse du profil (défaut 1)
 //           &dpr=1.5              densité d'écran à simuler ; &t=300 : partir de la 300e seconde ; &pause
 //           &toile=823x707        impose la définition de la toile (pour comparer un coût à la v1 à définition égale)
@@ -22,7 +22,11 @@ const q = new URLSearchParams(location.search);
 const num = (k, d) => (q.has(k) && q.get(k) !== '' && isFinite(Number(q.get(k))) ? Number(q.get(k)) : d);
 const TOUCH = q.has('touch') || (!q.has('pc') && matchMedia('(pointer: coarse)').matches);
 const PROF = pickProfile(num('profil', 0), TOUCH);
-const AG = PROF.agents[Math.max(0, Math.min(2, num('f', 1)))];
+const CRAN = Math.max(0, Math.min(2, num('f', 1))), AG = PROF.agents[CRAN];
+// la finesse de la piste (R : round(1720 R) × round(720 R) texels) : la dentelle de la v2 veut 2 texels par unité de monde (R = 1,5)
+// au téléphone 262 144 comme à l'ordinateur ; le cran bas du téléphone (131 072) a R = 1 (1,33 texel par unité). Les profils de
+// src/quality.js, communs à la v1, ne changent pas ; &r= impose une autre finesse
+const R_PEAU = { mobile: [1.0, 1.5, 1.5], pc: [1.5, 1.5, 2.0] };
 const CELL = 8;                               // unités de monde par cellule de la maille
 
 const canvas = document.getElementById('c');
@@ -30,7 +34,7 @@ const gl = createGL(canvas);
 let sc = creerScenario(NEUF_GRAINS), M = sc.monde;
 sc.scripte = q.has('auto');
 setWorldSize(M.W * CELL, M.H * CELL);
-const sim = new SimPeau(gl, num('aw', AG[0]), num('ah', AG[1]), num('r', AG[2]), { W: M.W, H: M.H, cell: CELL });
+const sim = new SimPeau(gl, num('aw', AG[0]), num('ah', AG[1]), num('r', (R_PEAU[PROF.key] || R_PEAU.pc)[CRAN]), { W: M.W, H: M.H, cell: CELL });
 const peau = new Peau({ W: M.W, H: M.H, cell: CELL, agents: sim.N, finesse: sim.finesse });
 const ren = new Renderer(gl, canvas, { peau: true });
 ren.setLite(PROF.lite); ren.bloomMips = PROF.bloomMips;

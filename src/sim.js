@@ -734,6 +734,8 @@ layout(location=0) out vec4 o0;   // R masque · G attrait · B poids de naissan
 layout(location=1) out vec4 o1;   // RG flux net affiché (direction × intensité, 0..1) · B distance de l'onde (unités) · A intensité du flux
 ${ONDES_GLSL}
 float gSd, gAtt, gPr, gNiv;
+// le rayon du masque (cellules) est borné : rien ne déborde de plus de RMAX − 0,5 = 1,45 cellule du carré d'une cellule vivante (C4)
+const float RMAX = 1.95;
 void attire(float d, float niv){
   float hw = uAttrait.y + uMasque.z*niv, u = d/hw;
   if(u >= 1.0) return;
@@ -747,7 +749,7 @@ void lien(vec2 g, vec2 a, vec2 b, float pa, float pb, float code){
   vec2 ba = b - a, ga = g - a;
   float d = length(ga - ba*clamp(dot(ga, ba)/dot(ba, ba), 0.0, 1.0));
   float A = floor(code), niv = A > 0.5 ? (A - 1.0)/254.0 : -1.0;
-  gSd = min(gSd, d - (uMasque.y*min(pa, pb) + max(niv, 0.0)*uMasque.z));
+  gSd = min(gSd, d - min(uMasque.y*min(pa, pb) + max(niv, 0.0)*uMasque.z, RMAX));
   if(niv >= 0.0) attire(d, niv);
 }
 void main(){
@@ -772,7 +774,7 @@ void main(){
     vec2 a = vec2(c);
     float S = texelFetch(uCorps, c, 0).g*255.0, niv = S > 0.5 ? (S - 1.0)/254.0 : -1.0;
     float dn = length(g - a);
-    gSd = min(gSd, dn - (uMasque.x*pc + max(niv, 0.0)*uMasque.z));
+    gSd = min(gSd, dn - min(uMasque.x*pc + max(niv, 0.0)*uMasque.z, RMAX));
     if(niv >= 0.0) attire(dn, niv);
     vec4 e = texelFetch(uAretes, c, 0);
     lien(g, a, a + vec2(1.0, 0.0), pc, P[y*5 + x + 1], e.r);

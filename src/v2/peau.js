@@ -85,25 +85,28 @@ export const REGLAGES_PEAU = {
                       // netteté (exposant : des fronts brefs), surcroît de dépôt des agents sur son passage, éclat dans la composition
                       // (comme la v1 : 1,5 × pulsation × densité) ; elle s'éteint au creux du battement
   // ---- le masque : où la matière peut être ----
-  masque: { cellule: 0.5, lien: 0.5, tronc: 0.22 },
+  masque: { cellule: 0.45, lien: 0.4, tronc: 1.6 },
                       // disque de rayon cellule (cellules) autour de chaque cellule vivante, bande de demi-largeur lien entre deux cellules
                       // vivantes voisines (diagonales comprises : les chaînes en escalier sont des cordons, pas des perles), élargie de
-                      // tronc × niveau le long des veines (un tronc franc : 1,44 cellule de large)
+                      // tronc × niveau le long des veines ; le rayon est borné à 1,95 cellule (la passe champ) : un tronc franc fait
+                      // presque 4 cellules de large et ne déborde jamais de plus de 1,45 cellule du carré de sa cellule (C4 : 1,5)
   // ---- l'attrait des veines (invisible : il oriente les agents) ----
-  attrait: { fine: 0.3, largeur: 0.55, poids: 0.45, plateau: 0 },
+  attrait: { fine: 0, largeur: 0.55, poids: 0.6, plateau: 0.6 },
                       // hauteur sur l'axe de la veine la plus fine (1 pour un tronc franc), demi-largeur du profil (cellules, plus
                       // tronc × niveau), poids dans ce que flaire un agent (sa piste y vaut au plus log(1 + saturation) ≈ 0,83),
                       // plateau : part de la demi-largeur où le profil est plat (0 : une cloche (1 − u²)², qui rassemble les agents sur
                       // l'axe ; au-dessus, une bande à bords raides : les agents y restent sans converger, la dentelle s'y forme)
   // ---- les naissances : la densité d'agents voulue ----
-  densite: 1.0,       // agents par texel de piste là où le poids de naissance vaut 1
-  poids: { tissu: 0.55, fine: 0.8, tronc: 3.2 },
+  densite: 0.15,      // agents par texel de piste là où le poids de naissance vaut 1 (la piste a 2 texels par unité au téléphone 262 144)
+  poids: { tissu: 1.5, fine: 1.5, tronc: 6 },
                       // poids de naissance : sur le tissu, sur l'axe de la veine la plus fine, d'un tronc franc (selon l'attrait)
-  // ---- les agents (ceux de la v1, à l'échelle de l'écran : la v1 montre son monde à 0,58 pixel par unité au téléphone, la v2 à 1,33) ----
-  agent: { vitesse: 30, capteur: 5, angle: 0.55, virage: 0.42, agitation: 0.12, saturation: 1.3, vie: 6 },
-  decay: 0.90, diff: 0.42,   // évaporation et diffusion de leur piste, par pas (celles de la v1)
+  // ---- les agents : ceux de la v1 (trois capteurs, angle, virage, agitation, saturation, évaporation), mais à l'échelle du corps :
+  // la v1 montre son monde à 0,58 pixel par unité au téléphone, la v2 à 1,33 ; un capteur de 1,5 unité (2 pixels) et des agents lents
+  // laissent des trous polygonaux de la taille de ceux de la v1 à l'écran, une diffusion faible garde les brins nets ----
+  agent: { vitesse: 9, capteur: 1.5, angle: 0.55, virage: 0.42, agitation: 0.12, saturation: 1.3, vie: 6 },
+  decay: 0.90, diff: 0.05,   // évaporation (celle de la v1) et diffusion de leur piste, par pas
   hors: 0,            // hors du masque, la piste garde cette part par pas (0 : rien ne reste hors du corps)
-  depot: 0.12,        // dépôt d'un agent par pas, en part de la saturation
+  depot: 0.15,        // dépôt d'un agent par pas, en part de la saturation
   depotFlux: 0,       // le flux module le dépôt : au plein débit net, un agent dépose (1 + depotFlux) fois plus (les troncs luisent)
   biaisCap: 0.2,      // le flux net tire le cap des agents vers l'aval (au plus fort du battement, en part du virage)
   elan: 0.45,         // un agent qui va vers l'aval va d'autant plus vite (au plein débit, au plus fort du battement), vers l'amont moins vite
