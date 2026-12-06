@@ -1,23 +1,26 @@
 // Peau : le sens du flux se voit (C8). Kymographe le long d'un tronc, à la définition de l'écran : la luminance de la matière
-// seule en chaque pixel du chemin du tronc (moyennée en travers sur ±0,4 cellule), une rangée tous les 4 pas de peau (1/15 s)
-// pendant deux battements (12 s). Ce qui bouge : chaque rangée moins la moyenne de sa colonne sur l'enregistrement, puis un
-// passe-haut le long du chemin ; pour chaque paire de rangées distantes de 0,2 s, le décalage le plus corrélé (−16 à 16 pixels).
+// seule en chaque pixel du chemin du tronc (moyennée en travers sur ±0,4 cellule), une rangée à chaque pas de peau (1/60 s : ce
+// que voit l'œil) pendant deux battements (12 s). Ce qui bouge : chaque rangée moins la moyenne de sa colonne sur l'enregistrement,
+// puis un passe-haut le long du chemin ; pour chaque paire de rangées distantes de 0,05 s, le décalage le plus corrélé (−16 à 16
+// pixels). Une rangée tous les 4 pas (15 par seconde) ne suffit pas : les traînées des tisserands, à 5 pixels environ l'une de
+// l'autre, avancent de 4 pixels d'une rangée à la suivante et se replient en un recul apparent (l'effet de roue de chariot) que
+// l'œil, à 60 images par seconde, ne voit pas (à 300 s : 54 % des paires dans le sens du flux au lieu de 100 %).
 // Le flux de référence vient de la logique seule : le débit signé (Q, sens donné par phi) le long du chemin, relu à chaque tic.
 // Chiffres : vitesse apparente (unités de monde par seconde, positive vers la fin du chemin), part des paires dont le décalage a le
 // signe du flux, rapport des corrélations vers l'aval et vers l'amont. Verdict « accord » : même signe que le flux, vitesse d'au
 // moins 2 unités/s, au moins 60 % des paires dans le bon sens et un rapport aval/amont d'au moins 1,3 (une pente nulle échoue).
 //   node tools/conteneur.mjs tools/banc/peau-kymo.mjs --page v2.html --requete "mute&touch&dpr=2.6&t=300" --largeur 839 --hauteur 802
-//   options : t (s, défaut 300), lignes (défaut 180), pas (pas de peau entre deux rangées, défaut 4), nom (défaut peau-kymo),
+//   options : t (s, défaut 300), lignes (défaut 720), pas (pas de peau entre deux rangées, défaut 1), nom (défaut peau-kymo),
 //   ecart (rangées entre les deux d'une paire, défaut 3), regler (réglages du pilote, clé=valeur séparées par des virgules :
 //   &regler=derive=0,biaisFlux=1)
-// Captures : shots/<nom>-<profil>-<t>.jpg (kymographe, temps vers le bas, deux pixels par rangée ; à gauche brut, à droite ce qui
-// bouge), shots/<nom>-<profil>-<t>-tronc.jpg (le tronc cadré)
+// Captures : shots/<nom>-<profil>-<t>.jpg (kymographe, temps vers le bas ; à gauche brut, à droite ce qui bouge),
+// shots/<nom>-<profil>-<t>-tronc.jpg (le tronc cadré)
 import { outils } from './peau-outils.mjs';
 export default async (a) => {
   const { ev, pret, erreurs, aller } = outils(a);
   if (!(await pret())) return { erreurs: await erreurs() };
   const q = new URLSearchParams(await a.eval('location.search'));
-  const t = Number(q.get('t') || 300), lignes = Number(q.get('lignes') || 180), pas = Number(q.get('pas') || 4), nom = q.get('nom') || 'peau-kymo';
+  const t = Number(q.get('t') || 300), lignes = Number(q.get('lignes') || 720), pas = Number(q.get('pas') || 1), nom = q.get('nom') || 'peau-kymo';
   const d = Number(q.get('ecart') || 3), reg = {};
   for (const kv of (q.get('regler') || '').split(',').filter(x => x.includes('='))) { const [k, v] = kv.split('='); reg[k] = Number(v); }
   await ev('__v2.recommencer(true)');
