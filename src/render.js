@@ -487,19 +487,21 @@ void main(){
   float G = max(mo.r/max(mo.g, 0.05), 1e-3);
   float tx = lisse(uTrail, uv, 1.0/uTexel).r/G;
   float aa = fwidth(tx);
-  // la pente de la crête et des présences, par cellule (à l'écran, à travers les ondes) : de quoi déplacer leurs lignes de niveau
-  // d'une distance donnée ; lue hors de toute branche, comme aa
-  float pc = length(vec2(dFdx(F.crete), dFdy(F.crete)))*uView.z*uCell;
-  float pp = length(vec2(dFdx(F.pres), dFdy(F.pres)))*uView.z*uCell;
-  float pt = length(vec2(dFdx(F.ptissu), dFdy(F.ptissu)))*uView.z*uCell;
   float T = 0.0, Tv = 0.0, chaud = 0.0, hx = 0.0, hy = 0.0;
-  if(F.dens > 0.0005){
+  // (la présence déborde un peu la matière : le bord vivant peut avancer jusque-là sans être coupé net)
+  if(F.dens > 0.0005 || F.pres > 0.02){
     // là où les tisserands manquent encore (le front, une cellule neuve), la texture s'efface : un remplissage uni
     float conf = smoothstep(uMoyenne.y, uMoyenne.z, G)*(1.0 - F.jeune);
     // le contour vit : le bord des veines et du tissu avance là où les tisserands se pressent contre lui, recule là où ils
     // manquent, de la même distance quelle que soit la veine (la ligne de niveau glisse de uBord × vb cellules : valeur + pente ×
     // distance). L'axe d'une veine (pente nulle) ne bouge pas : une veine fine s'amincit par endroits, jamais ne se rompt
     float vb = clamp(tx - 1.0, -0.8, 0.8)*conf;
+    // la pente de la crête et des présences, par cellule de la maille : différences sur un quart de cellule (et non les dérivées
+    // d'écran, constantes par bloc de 2 × 2 pixels : le bord s'y découpait en damier)
+    vec4 d0 = vec4(F.pres, F.crete, 0.0, F.ptissu);
+    vec4 gx = (lisse(uDentelle, clamp((p + vec2(0.25*uCell, 0.0))/uSim, 0.0, 1.0), uMaille) - d0)*4.0;
+    vec4 gy = (lisse(uDentelle, clamp((p + vec2(0.0, 0.25*uCell))/uSim, 0.0, 1.0), uMaille) - d0)*4.0;
+    float pc = length(vec2(gx.g, gy.g)), pp = length(vec2(gx.r, gy.r)), pt = length(vec2(gx.a, gy.a));
     float cr = smoothstep(0.80*uDent.x, 1.7*uDent.x, F.crete + uBord.x*vb*pc);
     float env = smoothstep(0.10, 0.40, F.pres + uBord.y*vb*pp);
     float tis = smoothstep(0.10, 0.40, F.ptissu + uBord.y*vb*pt)*(1.0 - cr);
