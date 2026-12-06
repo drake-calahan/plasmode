@@ -628,5 +628,44 @@
     }
    }
   }
+ ],
+ "l": [
+  {
+   "nom": "base",
+   "r": {}
+  },
+  {
+   "nom": "pl80",
+   "r": {
+    "attrait": {
+     "plateau": 0.8
+    }
+   }
+  },
+  {
+   "nom": "pl90",
+   "r": {
+    "attrait": {
+     "plateau": 0.9
+    }
+   }
+  },
+  {
+   "nom": "lg70",
+   "r": {
+    "attrait": {
+     "largeur": 0.7
+    }
+   }
+  },
+  {
+   "nom": "pl80-lg70",
+   "r": {
+    "attrait": {
+     "plateau": 0.8,
+     "largeur": 0.7
+    }
+   }
+  }
  ]
 }
