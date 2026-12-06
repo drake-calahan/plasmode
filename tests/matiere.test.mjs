@@ -1,5 +1,5 @@
 // Test 2 du cahier des charges : la matière de chaque nutriment (sol + corps + brûlé − apporté) ne change pas, à
-// 1e-9 près en valeur relative, à CHAQUE tic, avec la tolérance de production du solveur (1e-2, rapportée à ce qui change).
+// 1e-9 près en valeur relative, à CHAQUE tic, avec la tolérance de production du solveur (1e-3, rapportée à ce qui change).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { avancer, soumettre, matiere } from '../src/logique/monde.js';

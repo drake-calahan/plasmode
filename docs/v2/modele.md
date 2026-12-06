@@ -233,7 +233,8 @@ soit A·φ' = b, avec A = diag(C / dt + c + a + kr + h) plus le laplacien pondé
   δ_v = A_vv − Σ_{arêtes u → v} g² / δ_u (pour cette matrice, δ_v ≥ C / dt + c + a + kr + h + Σ des conductances vers
   les cellules suivantes > 0 : la factorisation existe toujours) ; `preconditionneur` = 0 : Jacobi (la diagonale) ;
 - départ (`departExtrapole` = 1) : x₀ = (φ + variation)⁺, où variation est la variation de la solution entre les deux
-  tics précédents (0 pour une cellule née au tic précédent ou après) ; avec 0 : x₀ = φ ;
+  tics précédents (0 pour une cellule née il y a deux tics ou moins : il lui faut une solution aux deux tics
+  précédents) ; avec 0 : x₀ = φ ;
 - arrêt dès que rᵀD⁻¹r ≤ `tolerance`²·(r₀ᵀD⁻¹r₀ + 10⁻¹²·bᵀD⁻¹b) + 10⁻³⁰, où D est la diagonale de A (quel que soit le
   préconditionneur) et r₀ = b − A·φ le résidu des concentrations du début du tic, c'est-à-dire ce qui change en un tic ;
   ou après `iterationsMax` itérations (un garde-fou : le modèle exige un solveur convergé).
@@ -308,7 +309,7 @@ chaque tic, le brûlé du monde et chaque cumul des organismes ne décroissent j
   stock mobile.
 
 Chaque fois que la capacité C d'une cellule change, ici comme dans les étapes suivantes, φ est multiplié par l'ancienne
-capacité sur la nouvelle : le stock mobile de la cellule ne change pas.
+capacité sur la nouvelle : le stock mobile de la cellule ne change pas (le prototype fait de même).
 
 ### 3.4 Les veines (`veines.js`)
 
@@ -715,25 +716,24 @@ Le portage garde les règles et les valeurs par défaut de la version finale du 
    C / dt·φ, il laissait une bonne part du changement d'un tic) ; préconditionneur DIC dans l'ordre de la maille au lieu
    de Jacobi. À sa tolérance par défaut, le prototype n'est pas convergé : les comparaisons se font contre lui lancé à
    10⁻⁵.
-4. **La concentration suit la capacité** quand celle-ci change (épaississement, résorption, volume des veines, partage
-   au bourgeon) ; le prototype garde φ, et crée ou détruit un peu de matière.
-5. **Les détritus.** Une cellule qui meurt seule ou qui est coupée laisse toute sa matière au sol ; le prototype la perd.
-6. **La construction par chantiers**, un par nutriment (loi du minimum) ; un chantier devenu inutile retourne au stock
+4. **Les détritus.** Une cellule qui meurt seule ou qui est coupée laisse toute sa matière au sol ; le prototype la perd.
+5. **La construction par chantiers**, un par nutriment (loi du minimum) ; un chantier devenu inutile retourne au stock
    mobile (le prototype le garde). À un nutriment, l'épaississement va à la même vitesse.
-7. **Le trésor.** Le prélèvement du cœur entre au trésor, plafonné, et le trop-plein brûle ; le prototype le compte à
+6. **Le trésor.** Le prélèvement du cœur entre au trésor, plafonné, et le trop-plein brûle ; le prototype le compte à
    part (`aCoeur`). Le prélèvement n'est jamais négatif.
-8. **Le départ extrapolé** ne prend la variation que d'une cellule qui avait une solution au tic précédent ; le
+7. **Le départ extrapolé** ne prend la variation que d'une cellule qui avait une solution au tic précédent ; le
    prototype la calcule sur la solution laissée par l'occupante précédente de la case. Seul le point de départ du
    solveur change.
-9. **Plusieurs nutriments** : le barycentre de l'absorption les somme tous ; les règles 1 et 2 du cœur lisent le sucre.
-10. **Plusieurs organismes** : étapes en ordre tournant ; une cellule d'un autre organisme est un obstacle, et ferme
-    comme un mur les diagonales dont elle est un coin (deux corps ne se croisent pas par les coins) ; une cellule
-    disputée va au premier servi.
-11. **Le front du pouls** est relu dans `tFeu` à chaque tic (le prototype garde une liste) : même onde, rien de caché.
-12. **L'ordre des sommes** suit l'ordre de la maille et des organismes : au bit près, les deux modèles divergent vite
+8. **Plusieurs nutriments** : le barycentre de l'absorption les somme tous ; les règles 1 et 2 du cœur lisent le sucre ;
+   le prélèvement du cœur suit la loi du minimum (§ 3.3 ; facteur 1 à un nutriment).
+9. **Plusieurs organismes** : étapes en ordre tournant ; une cellule d'un autre organisme est un obstacle, et ferme
+   comme un mur les diagonales dont elle est un coin (deux corps ne se croisent pas par les coins) ; une cellule
+   disputée va au premier servi.
+10. **Le front du pouls** est relu dans `tFeu` à chaque tic (le prototype garde une liste) : même onde, rien de caché.
+11. **L'ordre des sommes** suit l'ordre de la maille et des organismes : au bit près, les deux modèles divergent vite
     (dynamique chaotique) ; la parité se mesure en moyenne, minimum et maximum sur plusieurs graines.
-13. **Les murs en diagonale** ferment les pas par les coins ; le prototype laisse passer le transport et la croissance.
-14. **Le cœur séparé du gros du corps** passe dans le plus grand morceau (`coeurMorceau` = 1) ; règle absente du
+12. **Les murs en diagonale** ferment les pas par les coins ; le prototype laisse passer le transport et la croissance.
+13. **Le cœur séparé du gros du corps** passe dans le plus grand morceau (`coeurMorceau` = 1) ; règle absente du
     prototype, où le cœur reste sur un petit morceau, nourri, tant que les morceaux ne se rejoignent pas.
 
 Non portées : les options d'optimisation de la version finale (`demiVeines`, veines adaptées un tic sur deux ; `f32`,
