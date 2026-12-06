@@ -1,20 +1,20 @@
 // PLASMODE v2 — structures du réseau : détecteurs de coupe et d'étoile, sur l'ossature.
 //   Pont : liaison de l'ossature dont la coupe isole au moins un gisement du reste de sa composante.
-//   Point d'articulation : nœud de l'ossature (extrémité de liaison) dont le retrait sépare les gisements de sa
+//   Charnière : nœud de l'ossature (extrémité de liaison) dont le retrait sépare les gisements de sa
 //   composante en au moins deux groupes non vides. Définition retenue (docs/v2/structures.md) : seuls les nœuds de
 //   l'ossature qui terminent une liaison (gisements, carrefours, cœur) sont candidats ; un nœud de passage de degré 2 ne
 //   l'est pas, même si son retrait coupe aussi, car il est déjà dans un pont. Le gisement du nœud retiré, s'il en porte
 //   un, ne compte pas : on compte les groupes que forment les autres gisements de la composante.
 //   Étoile : nœud de l'ossature relié directement (une liaison, sans carrefour) à au moins 3 gisements feuilles.
 
-import { NA, T_PONT, T_ARTIC, T_ETOILE, attribut } from './types.js';
+import { NA, T_PONT, T_CHARNIERE, T_ETOILE, attribut } from './types.js';
 import { deposer, empreinteSegment, empreinteNoeud } from './candidats.js';
 
 const EPS = 1e-9;
 const P_ISOLE = attribut(T_PONT, 'isole'), P_LONG = attribut(T_PONT, 'longueur'), P_COND = attribut(T_PONT, 'conductance'), P_FLUX = attribut(T_PONT, 'flux'),
   P_DE = attribut(T_PONT, 'de'), P_VERS = attribut(T_PONT, 'vers'), P_PRINC = attribut(T_PONT, 'principal');
-const A_GROUPES = attribut(T_ARTIC, 'groupes'), A_GIS = attribut(T_ARTIC, 'gisement'), A_DEG = attribut(T_ARTIC, 'degre'), A_X = attribut(T_ARTIC, 'x'),
-  A_Y = attribut(T_ARTIC, 'y'), A_PRINC = attribut(T_ARTIC, 'principal');
+const A_GROUPES = attribut(T_CHARNIERE, 'groupes'), A_GIS = attribut(T_CHARNIERE, 'gisement'), A_DEG = attribut(T_CHARNIERE, 'degre'), A_X = attribut(T_CHARNIERE, 'x'),
+  A_Y = attribut(T_CHARNIERE, 'y'), A_PRINC = attribut(T_CHARNIERE, 'principal');
 const E_BR = attribut(T_ETOILE, 'branches'), E_GIS = attribut(T_ETOILE, 'gisement'), E_X = attribut(T_ETOILE, 'x'), E_Y = attribut(T_ETOILE, 'y');
 
 export function ponts(monde, X) {
@@ -36,12 +36,12 @@ export function groupesSepares(X, v) {
   const T = X.compT[X.comp[v]], reste = T - X.sepT[v] - (X.nSite[v] >= 0 ? 1 : 0);
   return X.sepN[v] + (reste > 0 ? 1 : 0);
 }
-export function articulations(monde, X) {
+export function charnieres(monde, X) {
   const { nSite, nDeg, comp } = X;
   for (let v = 0; v < X.nN; v++) {
     const groupes = groupesSepares(X, v); if (groupes < 2) continue;
     const deb = X.cPos; empreinteNoeud(X, v);
-    const c = deposer(X, T_ARTIC, true, deb, -1, 0); if (c < 0) continue;
+    const c = deposer(X, T_CHARNIERE, true, deb, -1, 0); if (c < 0) continue;
     const B = c * NA, A = X.cA;
     A[B + A_GROUPES] = groupes; A[B + A_GIS] = nSite[v] >= 0 ? nSite[v] + 1 : 0; A[B + A_DEG] = nDeg[v]; A[B + A_X] = X.nX[v]; A[B + A_Y] = X.nY[v];
     A[B + A_PRINC] = comp[v] === X.principale ? 1 : 0;

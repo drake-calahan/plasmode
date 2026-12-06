@@ -6,10 +6,10 @@
 import { troncs, empreintes } from './lignes.js';
 import { deltas } from './deltas.js';
 import { boucles } from './mailles.js';
-import { ponts, articulations, etoiles } from './coupes.js';
-import { plexus, steiner } from './carrefours.js';
-import { fragments, fronts, isthmes } from './tissus.js';
+import { ponts, charnieres, etoiles } from './coupes.js';
+import { plexus, fourches } from './carrefours.js';
+import { fragments, avancees, isthmes } from './tissus.js';
 import { TYPES } from './types.js';
 
-export const DETECTEURS = [troncs, deltas, boucles, ponts, articulations, plexus, fragments, fronts, steiner, etoiles, empreintes, isthmes];
+export const DETECTEURS = [troncs, deltas, boucles, ponts, charnieres, plexus, fragments, avancees, fourches, etoiles, empreintes, isthmes];
 if (DETECTEURS.length !== TYPES.length) throw new Error('structures : un détecteur par type');

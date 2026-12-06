@@ -36,9 +36,9 @@ function haltere(options = {}) {
 
 test('structures : chaque plafond débordé exprès est compté (cumul et dernière passe) et suspend les annonces de ses types', () => {
   const cas = [
-    ['gisements', () => ligne({ maxGisements: 1 }), ['tronc', 'pont', 'delta', 'boucle', 'articulation', 'fragment', 'etoile']],
-    ['noeuds', () => etoile({ maxNoeuds: 3 }), ['tronc', 'pont', 'etoile', 'articulation', 'steiner', 'plexus', 'boucle']],
-    ['segments', () => etoile({ maxSegments: 2 }), ['tronc', 'pont', 'etoile', 'articulation', 'steiner', 'plexus', 'boucle']],
+    ['gisements', () => ligne({ maxGisements: 1 }), ['tronc', 'pont', 'delta', 'boucle', 'charniere', 'fragment', 'etoile']],
+    ['noeuds', () => etoile({ maxNoeuds: 3 }), ['tronc', 'pont', 'etoile', 'charniere', 'fourche', 'plexus', 'boucle']],
+    ['segments', () => etoile({ maxSegments: 2 }), ['tronc', 'pont', 'etoile', 'charniere', 'fourche', 'plexus', 'boucle']],
     ['faces', () => mondeMaille({ L: 100, H: 80, R: 22, S: 6, options: { maxFaces: 2 } }), ['boucle']],
     ['candidats', () => etoile({ maxCandidats: 1 }), ['pont', 'etoile']],
     ['cellulesCandidats', () => ligne({ cellulesCandidats: 0.001 }), ['tronc']],

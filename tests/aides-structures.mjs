@@ -151,8 +151,8 @@ export function sceneJeu({ graine = 7, bruitLongueur = 0, regles = {}, surcharge
   return { ...s, joueur: creerJoueurPrototype(s.monde, s.org) };
 }
 
-// ponts et points d'articulation par force brute, avec la définition retenue (docs/v2/structures.md) : un point
-// d'articulation est un nœud de l'ossature qui termine une liaison (bout2) et dont le retrait sépare les gisements de sa
+// ponts et charnières par force brute, avec la définition retenue (docs/v2/structures.md) : une
+// charnière est un nœud de l'ossature qui termine une liaison (bout2) et dont le retrait sépare les gisements de sa
 // composante (lui excepté) en au moins deux groupes
 export function forceBrute(X) {
   const nn = X.nN, ns = X.nS, comps = (sansSeg, sansNoeud) => {

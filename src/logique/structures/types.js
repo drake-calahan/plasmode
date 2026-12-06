@@ -18,15 +18,15 @@ export const TYPES = [
     attributs: ['aire', 'perimetre', 'enferme', 'murs', 'nourriture', 'tissu', 'vide', 'x', 'y', 'segments'] },
   { nom: 'pont', prefixe: 'P', dilate: 1, poids: 3, lent: true, coupe: true, graphe: true, sites: true, classes: ['pont'], poidsClasse: [3],
     attributs: ['isole', 'longueur', 'conductance', 'flux', 'de', 'vers', 'principal'] },
-  { nom: 'articulation', prefixe: 'PA', dilate: 2, poids: 3, lent: true, coupe: true, graphe: true, sites: true, classes: ['articulation'], poidsClasse: [3],
+  { nom: 'charniere', prefixe: 'CH', dilate: 2, poids: 3, lent: true, coupe: true, graphe: true, sites: true, classes: ['charniere'], poidsClasse: [3],
     attributs: ['groupes', 'gisement', 'degre', 'x', 'y', 'principal'] },
   { nom: 'plexus', prefixe: 'PX', dilate: 2, poids: 2, lent: true, graphe: true, classes: ['carrefour', 'amas'], poidsClasse: [3, 3],
     attributs: ['jonctions', 'branches', 'x', 'y'] },
   { nom: 'fragment', prefixe: 'F', dilate: 1, poids: 1, sites: true, classes: ['bouture', 'lambeau'], poidsClasse: [2, 2],
     attributs: ['taille', 'nourri', 'x', 'y'] },
-  { nom: 'front', prefixe: 'FR', dilate: 1, poids: 3, classes: ['front'], poidsClasse: [3],
+  { nom: 'avancee', prefixe: 'AV', dilate: 1, poids: 3, classes: ['avancee'], poidsClasse: [3],
     attributs: ['taille', 'rythme', 'x', 'y', 'dx', 'dy', 'cap'] },
-  { nom: 'steiner', prefixe: 'S', dilate: 2, poids: 3, lent: true, graphe: true, classes: ['steiner'], poidsClasse: [3],
+  { nom: 'fourche', prefixe: 'FO', dilate: 2, poids: 3, lent: true, graphe: true, classes: ['fourche'], poidsClasse: [3],
     attributs: ['x', 'y', 'cosMin', 'cosMax'] },
   { nom: 'etoile', prefixe: 'E', dilate: 2, poids: 2, lent: true, graphe: true, sites: true, classes: ['etoile'], poidsClasse: [3],
     attributs: ['branches', 'gisement', 'x', 'y'] },
@@ -39,8 +39,8 @@ export const TYPES = [
 export const NT = TYPES.length;
 /** Indice d'un type d'après son nom (−1 s'il n'existe pas). */
 export function typeDe(nom) { for (let t = 0; t < NT; t++) if (TYPES[t].nom === nom) return t; return -1; }
-export const T_TRONC = typeDe('tronc'), T_DELTA = typeDe('delta'), T_BOUCLE = typeDe('boucle'), T_PONT = typeDe('pont'), T_ARTIC = typeDe('articulation'),
-  T_PLEXUS = typeDe('plexus'), T_FRAGMENT = typeDe('fragment'), T_FRONT = typeDe('front'), T_STEINER = typeDe('steiner'), T_ETOILE = typeDe('etoile'),
+export const T_TRONC = typeDe('tronc'), T_DELTA = typeDe('delta'), T_BOUCLE = typeDe('boucle'), T_PONT = typeDe('pont'), T_CHARNIERE = typeDe('charniere'),
+  T_PLEXUS = typeDe('plexus'), T_FRAGMENT = typeDe('fragment'), T_AVANCEE = typeDe('avancee'), T_FOURCHE = typeDe('fourche'), T_ETOILE = typeDe('etoile'),
   T_EMPREINTE = typeDe('empreinte'), T_ISTHME = typeDe('isthme');
 
 /** Rang d'un attribut dans l'observation d'un type (lève une erreur s'il n'existe pas : faute de frappe d'un détecteur). */

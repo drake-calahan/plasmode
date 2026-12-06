@@ -1,7 +1,7 @@
 // PLASMODE v2 — structures du réseau : détecteurs du corps (et non des veines).
 //   Fragment (bouture ou lambeau) : composante du corps, hors la plus grande, d'au moins fragmentTaille cellules ; bouture
 //   si elle porte une cellule nourrie d'un gisement vivant.
-//   Front de croissance : amas de cellules nées depuis moins de frontAge passes ; cap = direction des plus jeunes.
+//   Avancée : amas de cellules nées depuis moins de avanceeAge passes ; cap = direction des plus jeunes.
 //   Isthme (nouveau) : après une érosion de isthmeErosion cellules (8-connexe ; un mur n'érode pas, et l'érosion ne passe
 //   pas en diagonale au coin d'un mur), une composante du corps se scinde en parts dont la plus petite pèse au moins
 //   isthmePart de la biomasse (isthmePartBas au maintien). Les parts : chaque noyau (composante du corps érodé) d'au moins
@@ -10,7 +10,7 @@
 //   des cellules érodées de part et d'autre de cette frontière. Une porte remplie par le corps n'est pas un isthme : les
 //   murs n'érodent pas.
 
-import { NA, T_FRAGMENT, T_FRONT, T_ISTHME, attribut } from './types.js';
+import { NA, T_FRAGMENT, T_AVANCEE, T_ISTHME, attribut } from './types.js';
 import { pousser, deposer, deposerBloc, abandonner } from './candidats.js';
 import { celluleNourrie } from './sites.js';
 
@@ -36,22 +36,22 @@ export function fragments(monde, X) {
   }
 }
 
-const R_TAILLE = attribut(T_FRONT, 'taille'), R_RYTHME = attribut(T_FRONT, 'rythme'), R_X = attribut(T_FRONT, 'x'), R_Y = attribut(T_FRONT, 'y'),
-  R_DX = attribut(T_FRONT, 'dx'), R_DY = attribut(T_FRONT, 'dy'), R_CAP = attribut(T_FRONT, 'cap');
+const R_TAILLE = attribut(T_AVANCEE, 'taille'), R_RYTHME = attribut(T_AVANCEE, 'rythme'), R_X = attribut(T_AVANCEE, 'x'), R_Y = attribut(T_AVANCEE, 'y'),
+  R_DX = attribut(T_AVANCEE, 'dx'), R_DY = attribut(T_AVANCEE, 'dy'), R_CAP = attribut(T_AVANCEE, 'cap');
 // cap en 8 directions (codes de types.js : CAPS) ; tan 22,5° = 0,41421356
 function cap8(dx, dy) {
   if (dx === 0 && dy === 0) return 0; const ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy, t = 0.41421356;
   if (ay <= t * ax) return dx > 0 ? 1 : 2; if (ax <= t * ay) return dy > 0 ? 3 : 4;
   return dy > 0 ? (dx > 0 ? 5 : 6) : (dx > 0 ? 7 : 8);
 }
-// Une cellule est jeune si elle est née depuis moins de frontAge passes, après la première passe de l'organisme ; elle
+// Une cellule est jeune si elle est née depuis moins de avanceeAge passes, après la première passe de l'organisme ; elle
 // est « de cette passe » si elle est née depuis la passe précédente. Amas : liaisons par les arêtes vivantes (D > 0).
-export function fronts(monde, X) {
+export function avancees(monde, X) {
   const P = X.P, { cellules, tampon, vis, pile, vDecal, aDecal, L } = X, n = X.nCellules, ne = monde.ne, D = monde.D, T = X.tic, t0 = X.premiereTic;
-  const age = P.frontAge * PERIODE, st = ++X.stTampon; let nj = 0;
+  const age = P.avanceeAge * PERIODE, st = ++X.stTampon; let nj = 0;
   for (let a = 0; a < n; a++) { const i = cellules[a], b = ne[i]; if (T - b < age && b > t0) { tampon[i] = st; nj++; } }
-  if (nj < P.frontTailleBas) return;
-  const sv = ++X.stVis, duree = P.frontAge * PERIODE * monde.dt;
+  if (nj < P.avanceeTailleBas) return;
+  const sv = ++X.stVis, duree = P.avanceeAge * PERIODE * monde.dt;
   for (let a = 0; a < n; a++) {
     const i0 = cellules[a]; if (tampon[i0] !== st || vis[i0] === sv) continue;
     const deb = X.cPos; let sp = 0, nb = 0, sx = 0, sy = 0, nx = 0, ny = 0, nn = 0, ox = 0, oy = 0, on = 0; vis[i0] = sv; pile[sp++] = i0;
@@ -60,9 +60,9 @@ export function fronts(monde, X) {
       if (T - ne[i] < PERIODE) { nx += x; ny += y; nn++; } else { ox += x; oy += y; on++; }
       for (let d = 0; d < 8; d++) { if (!(D[4 * i + aDecal[d]] > 0)) continue; const j = i + vDecal[d]; if (tampon[j] === st && vis[j] !== sv) { vis[j] = sv; pile[sp++] = j; } }
     }
-    if (nb < P.frontTailleBas) { abandonner(X, deb); continue; }
+    if (nb < P.avanceeTailleBas) { abandonner(X, deb); continue; }
     let dx = 0, dy = 0; if (nn && on) { dx = nx / nn - ox / on; dy = ny / nn - oy / on; const l = Math.sqrt(dx * dx + dy * dy); if (l > 0) { dx /= l; dy /= l; } }
-    const c = deposer(X, T_FRONT, nb >= P.frontTaille, deb, -1, 0); if (c < 0) continue;
+    const c = deposer(X, T_AVANCEE, nb >= P.avanceeTaille, deb, -1, 0); if (c < 0) continue;
     const B = c * NA, A = X.cA; A[B + R_TAILLE] = nb; A[B + R_RYTHME] = nb / duree; A[B + R_X] = sx / nb; A[B + R_Y] = sy / nb;
     A[B + R_DX] = dx + 0; A[B + R_DY] = dy + 0; A[B + R_CAP] = cap8(dx, dy);
   }

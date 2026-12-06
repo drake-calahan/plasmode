@@ -1,16 +1,16 @@
 // PLASMODE v2 — structures du réseau : détecteurs de carrefours.
 //   Plexus : carrefour (jonction d'au moins plexusBranches segments épais) ou amas (au moins plexusAmas jonctions reliées
 //   par des segments d'au plus plexusLien cellules, dans un rayon de plexusRayon).
-//   Jonction de Steiner : jonction de degré 3 hors gisement, trois branches d'au moins steinerLong cellules, dont les
+//   Fourche : jonction de degré 3 hors gisement, trois branches d'au moins fourcheLong cellules, dont les
 //   angles deux à deux sont tous proches de 120° — testés par leur cosinus, jamais par une fonction trigonométrique.
 
-import { NA, T_PLEXUS, T_STEINER, attribut } from './types.js';
+import { NA, T_PLEXUS, T_FOURCHE, attribut } from './types.js';
 import { JONCTION } from './extraction.js';
 import { deposer, abandonner, empreinteSegment, empreinteNoeud } from './candidats.js';
 
 const EPS = 1e-9;
 const X_JONC = attribut(T_PLEXUS, 'jonctions'), X_BR = attribut(T_PLEXUS, 'branches'), X_X = attribut(T_PLEXUS, 'x'), X_Y = attribut(T_PLEXUS, 'y');
-const S_X = attribut(T_STEINER, 'x'), S_Y = attribut(T_STEINER, 'y'), S_CMIN = attribut(T_STEINER, 'cosMin'), S_CMAX = attribut(T_STEINER, 'cosMax');
+const S_X = attribut(T_FOURCHE, 'x'), S_Y = attribut(T_FOURCHE, 'y'), S_CMIN = attribut(T_FOURCHE, 'cosMin'), S_CMAX = attribut(T_FOURCHE, 'cosMax');
 const CARREFOUR = 0, AMAS = 1;
 
 function racine(uf, x) { while (uf[x] !== x) { uf[x] = uf[uf[x]]; x = uf[x]; } return x; }
@@ -51,12 +51,12 @@ export function plexus(monde, X) {
   }
 }
 
-export function steiner(monde, X) {
+export function fourches(monde, X) {
   const P = X.P, { adjDeb, adjSeg, nType, nDeg, nX, nY, sA, sB, sLen, segCells, scDeb, scFin, L } = X, ux = X.ux, uy = X.uy;
   for (let v = 0; v < X.nN; v++) {
     if (nType[v] !== JONCTION || nDeg[v] !== 3) continue; let ok = true, nb = 0;
     for (let k = adjDeb[v]; k < adjDeb[v + 1] && ok; k++) {
-      const s = adjSeg[k]; if (sA[s] === sB[s] || sLen[s] < P.steinerLong) { ok = false; break; }
+      const s = adjSeg[k]; if (sA[s] === sB[s] || sLen[s] < P.fourcheLong) { ok = false; break; }
       const nc = scFin[s] - scDeb[s]; let x, y;                      // direction : vers la cellule à 5 pas du nœud le long de la branche (ou l'autre bout)
       if (nc > 0) { const pas = Math.min(4, nc - 1), c = sA[s] === v ? scDeb[s] + pas : scFin[s] - 1 - pas, i = segCells[c]; x = i % L; y = (i / L) | 0; }
       else { const w = sA[s] === v ? sB[s] : sA[s]; x = nX[w]; y = nY[w]; }
@@ -66,9 +66,9 @@ export function steiner(monde, X) {
     if (!ok || nb !== 3) continue;
     const c01 = ux[0] * ux[1] + uy[0] * uy[1], c12 = ux[1] * ux[2] + uy[1] * uy[2], c02 = ux[0] * ux[2] + uy[0] * uy[2];
     const lo = Math.min(c01, c12, c02), hi = Math.max(c01, c12, c02);
-    if (lo < P.steinerCosMinBas || hi > P.steinerCosMaxBas) continue;
+    if (lo < P.fourcheCosMinBas || hi > P.fourcheCosMaxBas) continue;
     const deb = X.cPos; empreinteNoeud(X, v);
-    const c = deposer(X, T_STEINER, lo >= P.steinerCosMin && hi <= P.steinerCosMax, deb, -1, 0); if (c < 0) continue;
+    const c = deposer(X, T_FOURCHE, lo >= P.fourcheCosMin && hi <= P.fourcheCosMax, deb, -1, 0); if (c < 0) continue;
     const B = c * NA, A = X.cA; A[B + S_X] = nX[v]; A[B + S_Y] = nY[v]; A[B + S_CMIN] = lo; A[B + S_CMAX] = hi;
   }
 }

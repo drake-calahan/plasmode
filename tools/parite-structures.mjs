@@ -37,8 +37,11 @@ for (let a = 0; a < args.length; a++) {
   else if (v === '--regle') for (const kv of x.split(',')) { const [k, w] = kv.split('='); o.regle[k] = +w; } else throw new Error(`option inconnue ${v}`);
 }
 const { detecter, DEFAUTS } = await import(pathToFileURL(path.join(path.resolve(o.proto), 'detecter.mjs')).href);
-const REGLAGES_PROTOTYPE = { sursis: DEFAUTS.grace, steinerCosMin: DEFAUTS.steinerCosMin, steinerCosMax: DEFAUTS.steinerCosMax, steinerCosMinBas: DEFAUTS.steinerCosMinBas, maxTerminaux: DEFAUTS.maxTerminaux, tableauPeriode: 1, tableauDerive: 0 };
-const TYPES = ['tronc', 'delta', 'boucle', 'pont', 'articulation', 'plexus', 'fragment', 'front', 'steiner', 'etoile'];
+const REGLAGES_PROTOTYPE = { sursis: DEFAUTS.grace, fourcheCosMin: DEFAUTS.steinerCosMin, fourcheCosMax: DEFAUTS.steinerCosMax, fourcheCosMinBas: DEFAUTS.steinerCosMinBas, maxTerminaux: DEFAUTS.maxTerminaux, tableauPeriode: 1, tableauDerive: 0 };
+const TYPES = ['tronc', 'delta', 'boucle', 'pont', 'charniere', 'plexus', 'fragment', 'avancee', 'fourche', 'etoile'];
+// lexique unique (consigne 7) : le prototype garde ses noms et ses préfixes ; on les traduit ici dans ceux du portage
+const NOM_PORTAGE = { articulation: 'charniere', front: 'avancee', steiner: 'fourche' }, PREFIXE_PORTAGE = { PA: 'CH', FR: 'AV', S: 'FO' };
+const nomPortage = t => NOM_PORTAGE[t] || t, idPortage = id => (typeof id === 'string' ? id.replace(/^[A-Z]+/, p => PREFIXE_PORTAGE[p] || p) : id);
 
 // bilan global
 const B = { passes: 0, graphe: { nN: 0, nS: 0, nF: 0, nComp: 0 }, ecartsGraphe: { nN: [], nS: [], nF: [], nComp: [] }, types: {}, evP: 0, evQ: 0, evEgaux: 0, evNouveaux: { empreinte: 0, isthme: 0 }, passesEvEgales: 0, passesEv: 0, genres: {}, details: [] };
@@ -49,7 +52,7 @@ const seules = new Map(), seule = (cote, type, id, tic) => { const k = `${cote} 
 const noter = (cle, txt) => { if (!o.details) return; const n = B.details.filter(d => d[0] === cle).length; if (n < 10) B.details.push([cle, `graine ${graineCourante}, ${txt}`]); };
 // un événement « classe » du prototype ne porte pas le type de sa structure (le portage, si) : on le lit dans le préfixe
 const PREFIXES = { T: 'tronc', D: 'delta', B: 'boucle', P: 'pont', PA: 'articulation', PX: 'plexus', F: 'fragment', FR: 'front', S: 'steiner', E: 'etoile' };
-const typeProto = e => e.type || (e.id ? PREFIXES[/^[A-Z]+/.exec(e.id)[0]] : null) || '-';
+const typeProto = e => nomPortage(e.type || (e.id ? PREFIXES[/^[A-Z]+/.exec(e.id)[0]] : null) || '-');
 
 function comparerPasse(monde, org, E, res, evQ, stamp, st) {
   const X = monde.travail.structures, L = monde.L;
@@ -62,7 +65,7 @@ function comparerPasse(monde, org, E, res, evQ, stamp, st) {
   const nq = lireStructures(monde, org, comparerPasse.sortie || (comparerPasse.sortie = []));
   const q = comparerPasse.sortie.slice(0, nq), p = res.structures;
   for (const t of TYPES) {
-    const A = p.filter(s => s.type === t), Q = q.filter(s => s.type === t), bt = B.types[t];
+    const A = p.filter(s => nomPortage(s.type) === t), Q = q.filter(s => s.type === t), bt = B.types[t];
     bt.proto += A.length; bt.portage += Q.length; if (A.length === Q.length) bt.passesEgales++;
     else noter('nombre ' + t, `tic ${monde.tic} : ${A.length} dans le prototype (${A.map(s => s.id).join(' ')}), ${Q.length} dans le portage (${Q.map(s => s.id).join(' ')})`);
     // appariement glouton par cellules communes
@@ -85,7 +88,7 @@ function comparerPasse(monde, org, E, res, evQ, stamp, st) {
   }
   // événements de la passe
   // les événements des deux types nouveaux (empreinte, isthme) sont comptés à part
-  const evP = res.evenements.map(e => `${e.genre}|${typeProto(e)}|${e.id}|${e.poids}`).sort(), evQs = [];
+  const evP = res.evenements.map(e => `${e.genre}|${typeProto(e)}|${idPortage(e.id)}|${e.poids}`).sort(), evQs = [];
   for (const e of evQ) { if (e.structure === 'empreinte' || e.structure === 'isthme') B.evNouveaux[e.structure]++; else evQs.push(`${e.genre}|${e.structure || '-'}|${e.id}|${e.poids}`); }
   evQs.sort();
   B.evP += evP.length; B.evQ += evQs.length;

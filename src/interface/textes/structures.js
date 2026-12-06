@@ -10,10 +10,10 @@ export const CLASSES = {
   tronc: ['tronc', 'le tronc', 'm'], artere: ['artère', 'l\'artère', 'f'],
   delta: ['delta', 'le delta', 'm'], eventail: ['éventail', 'l\'éventail', 'm'],
   boucle: ['boucle', 'la boucle', 'f'], anneau: ['anneau', 'l\'anneau', 'm'],
-  pont: ['pont', 'le pont', 'm'], articulation: ['point d\'articulation', 'le point d\'articulation', 'm'],
+  pont: ['pont', 'le pont', 'm'], charniere: ['charnière', 'la charnière', 'f'],
   carrefour: ['plexus', 'le plexus', 'm'], amas: ['plexus', 'le plexus', 'm'],
-  bouture: ['fragment isolé', 'le fragment', 'm'], lambeau: ['fragment isolé', 'le fragment', 'm'],
-  front: ['front de croissance', 'le front', 'm'], steiner: ['jonction de Steiner', 'la jonction de Steiner', 'f'],
+  bouture: ['fragment', 'le fragment', 'm'], lambeau: ['fragment', 'le fragment', 'm'],
+  avancee: ['avancée', 'l\'avancée', 'f'], fourche: ['fourche', 'la fourche', 'f'],
   etoile: ['étoile', 'l\'étoile', 'f'], empreinte: ['empreinte', 'l\'empreinte', 'f'], isthme: ['isthme', 'l\'isthme', 'm'],
 };
 const nom = cl => (CLASSES[cl] || [cl])[0];
@@ -49,11 +49,11 @@ export function decrire(type, classe, a, partLissee = null) {
       return `aire ${entier(a.aire)}, périmètre ${decimal(a.perimetre)}${classe === 'anneau' && enferme ? ', enferme ' + enferme : ''}`;
     }
     case 'pont': return `longueur ${decimal(a.longueur)}, sa coupe isolerait ${pluriel(a.isole, 'gisement')}`;
-    case 'articulation': return `${entier(a.groupes)} groupes de gisements séparés${a.gisement ? ', sur le gisement ' + a.gisement : ''}`;
+    case 'charniere': return `${entier(a.groupes)} groupes de gisements séparés${a.gisement ? ', sur le gisement ' + a.gisement : ''}`;
     case 'plexus': return classe === 'amas' ? `amas de ${entier(a.jonctions)} jonctions` : `carrefour de ${entier(a.branches)} veines épaisses`;
     case 'fragment': return `${pluriel(a.taille, 'cellule')}, ${a.nourri ? 'nourri par un gisement (bouture)' : 'sans gisement (lambeau)'}`;
-    case 'front': return `${pluriel(a.taille, 'cellule')} jeunes, ${decimal(a.rythme)} par seconde${a.cap ? ', cap ' + a.cap : ''}`;
-    case 'steiner': return 'trois branches à environ 120°';
+    case 'avancee': return `${pluriel(a.taille, 'cellule')} jeunes, ${decimal(a.rythme)} par seconde${a.cap ? ', cap ' + a.cap : ''}`;
+    case 'fourche': return 'trois branches à environ 120°';
     case 'etoile': return `${entier(a.branches)} gisements reliés à un même nœud`;
     case 'empreinte': return `longueur ${entier(a.longueur)}, empreinte ${pourcent(a.empreinte)}, veine presque éteinte`;
     case 'isthme': return `la plus petite part pèse ${pourcent(a.part)} du corps, passage de ${decimal(a.largeur)} cellules`;

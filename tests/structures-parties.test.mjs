@@ -1,7 +1,7 @@
 // Essais des structures sur des parties du corps porté (partie de référence, scène avec obstacle ; bruitLongueur 0 et
 // 0,15) et sur des graphes maillés : invariants de l'extraction étape par étape (topologie gardée par l'amincissement et
-// l'élagage, squelette mince, sections conservées, degrés et segments), faces = cycles du squelette, ponts et points
-// d'articulation contre la force brute ; déterminisme des événements (deux parties, instantané restauré) ; les
+// l'élagage, squelette mince, sections conservées, degrés et segments), faces = cycles du squelette, ponts et
+// charnières contre la force brute ; déterminisme des événements (deux parties, instantané restauré) ; les
 // structures ne changent rien au corps.
 import test from 'node:test';
 import assert from 'node:assert/strict';

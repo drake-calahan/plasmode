@@ -44,7 +44,7 @@ test('structures : anneau autour d\'un obstacle', () => {
   assert.equal(b.a.murs, 113, 'cellules de mur encloses = disque de rayon 6');
   assert.ok(X.nN === 3 && X.nS === 3, `trois nœuds, trois segments (${X.nN}, ${X.nS})`);
   proche(S.maillage, 1, 1e-9, 'maillage α = (3 − 3 + 1) / (2·3 − 5) = 1'); proche(S.fragilite, 0, 1e-9, 'fragilité = 0');
-  assert.equal(parType(r, 'pont').length + parType(r, 'articulation').length, 0, 'ni pont ni point d\'articulation');
+  assert.equal(parType(r, 'pont').length + parType(r, 'charniere').length, 0, 'ni pont ni charnière');
   const c3 = 2 * R * Math.sin(Math.PI / 3), arc = 2 * Math.PI * R / 3;
   proche(S.longueur, 3 * arc / (2 * c3), 0.12, 'longueur relative = 3 arcs / 2 cordes'); proche(S.detour, 3 * arc / (4 * c3), 0.08, 'détour = 3 arcs / 4 cordes');
   proche(S.dependanceCoeur, 0, 1e-9, 'dépendance au cœur = 0');
@@ -57,7 +57,7 @@ test('structures : réseau en étoile (gisement central, cinq feuilles)', () => 
   assert.ok(X.nN === 6 && X.nS === 5, `six nœuds, cinq segments (${X.nN}, ${X.nS})`);
   const E = parType(r, 'etoile'); assert.ok(E.length === 1 && E[0].a.branches === 5, 'une étoile à cinq branches');
   assert.equal(parType(r, 'pont').length, 5, 'cinq ponts');
-  const A = parType(r, 'articulation'); assert.ok(A.length === 1 && A[0].a.groupes === 5, 'un point d\'articulation qui sépare cinq groupes');
+  const A = parType(r, 'charniere'); assert.ok(A.length === 1 && A[0].a.groupes === 5, 'une charnière qui sépare cinq groupes');
   proche(S.longueur, 1, 0.02, 'longueur relative = 1'); proche(S.detour, 1, 0.02, 'détour = 1');
   proche(S.fragilite, 1, 1e-9, 'fragilité = 1'); proche(S.maillage, 0, 1e-9, 'maillage = 0');
   proche(S.dependanceCoeur, 1, 1e-9, 'dépendance au cœur = 1');
@@ -78,14 +78,14 @@ test('structures : delta (6 rayons), éventail (5 rayons serrés), 4 rayons sans
   assert.equal(parType(passer(e), 'delta').length, 0, 'quatre rayons : pas de delta');
 });
 
-test('structures : deux mailles, un pont, deux points d\'articulation', () => {
+test('structures : deux mailles, un pont, deux charnières', () => {
   const d = mondeDessin(), g = [[12, 20], [12, 40], [28, 30], [52, 30], [68, 20], [68, 40]]; for (const p of g) grain(d, p[0], p[1]); coeur(d, 28, 30);
   veine(d, [g[0], g[1]]); veine(d, [g[1], g[2]]); veine(d, [g[2], g[0]]); veine(d, [g[2], g[3]]); veine(d, [g[3], g[4]]); veine(d, [g[4], g[5]]); veine(d, [g[5], g[3]]);
   const r = passer(d), X = d.X, S = r.tableau;
   assert.ok(S.cycles === 2 && X.nN === 6 && X.nS === 7, `six nœuds, sept segments, deux cycles (${X.nN}, ${X.nS}, ${S.cycles})`);
   const P = parType(r, 'pont'); assert.ok(P.length === 1 && P[0].a.isole === 3, 'un seul pont, dont la coupe isole trois gisements');
   proche(P[0].a.longueur, 24, 0.01, 'longueur du pont');
-  const A = parType(r, 'articulation'); assert.ok(A.length === 2 && A.every(a => a.a.groupes === 2), 'deux points d\'articulation (les bouts du pont)');
+  const A = parType(r, 'charniere'); assert.ok(A.length === 2 && A.every(a => a.a.groupes === 2), 'deux charnières (les bouts du pont)');
   assert.equal(parType(r, 'boucle').length, 2, 'deux boucles'); proche(S.maillage, 2 / 7, 1e-9, 'maillage α = 2/7');
   const Ls = [dist(g[0], g[1]), dist(g[1], g[2]), dist(g[2], g[0]), 24, dist(g[3], g[4]), dist(g[4], g[5]), dist(g[5], g[3])], tot = Ls.reduce((a, b) => a + b, 0);
   proche(S.fragilite, 24 / tot, 0.01, 'fragilité = longueur du pont / longueur totale'); proche(S.fragiliteLiaisons, 1 / 7, 1e-9, 'fragilité en liaisons = 1/7');
@@ -110,19 +110,19 @@ test('structures : fragment isolé (bouture)', () => {
   assert.equal(r.tableau.fragments, 1, 'tableau : un fragment');
 });
 
-test('structures : front de croissance (taille, cap, rythme)', () => {
+test('structures : avancée (taille, cap, rythme)', () => {
   const d = mondeDessin(); tissu(d, 10, 20, 30, 40); let x = 31;
-  const r = passer(d, 9, k => { if (k >= 1) { for (let y = 26; y <= 34; y++) vivant(d, x, y); x++; } }), F = parType(r, 'front');
-  assert.equal(F.length, 1, 'un front');
+  const r = passer(d, 9, k => { if (k >= 1) { for (let y = 26; y <= 34; y++) vivant(d, x, y); x++; } }), F = parType(r, 'avancee');
+  assert.equal(F.length, 1, 'une avancée');
   assert.equal(F[0].a.taille, 27, 'taille = 3 colonnes de 9 cellules'); assert.equal(F[0].a.cap, 'E', 'cap à l\'est'); proche(F[0].a.rythme, 9, 1e-9, 'rythme = 9 cellules par seconde');
 });
 
-test('structures : jonction de Steiner (120°) et jonction en T', () => {
+test('structures : fourche (120°) et jonction en T', () => {
   const d = mondeDessin(), c = [25, 30];
   for (let k = 0; k < 3; k++) { const a = 2 * Math.PI * k / 3 + 0.2, g = [Math.round(c[0] + 16 * Math.cos(a)), Math.round(c[1] + 16 * Math.sin(a))]; grain(d, g[0], g[1]); veine(d, [c, g], 20, 1); }
   for (const g of [[45, 45], [75, 45], [60, 25]]) grain(d, g[0], g[1]); veine(d, [[45, 45], [75, 45]], 20, 1); veine(d, [[60, 45], [60, 25]], 20, 1);
-  const r = passer(d), S = parType(r, 'steiner');
-  assert.equal(S.length, 1, 'une seule jonction de Steiner (pas la jonction en T)');
+  const r = passer(d), S = parType(r, 'fourche');
+  assert.equal(S.length, 1, 'une seule fourche (pas la jonction en T)');
   assert.ok(Math.abs(S[0].a.x - 25) <= 1.5 && Math.abs(S[0].a.y - 30) <= 1.5, `à l'endroit attendu (${S[0].a.x}, ${S[0].a.y})`);
   assert.ok(S[0].a.cosMin >= -0.766 && S[0].a.cosMax <= -0.174, 'cosinus des angles dans la fourchette d\'entrée');
 });

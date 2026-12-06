@@ -12,7 +12,7 @@ export const PARAMETRES = {
   eperon: [4, 'cellules', 'une branche pendante plus courte est élaguée'],
   brinIsole: [5, 'cellules', 'un brin isolé (deux bouts) plus court est ignoré'],
   fusion: [1, 'cellules', 'deux nœuds reliés par au plus autant de cellules sont fusionnés (−1 : jamais)'],
-  frontAge: [3, 'passes', 'une cellule est jeune pendant ce nombre de passes après sa naissance (fronts)'],
+  avanceeAge: [3, 'passes', 'une cellule est jeune pendant ce nombre de passes après sa naissance (avancées)'],
   // --- tronc (classe artère) ---
   troncProlonge: [0.4, '-', 'à une jonction, le 2e segment prolonge le 1er si sa conductance en fait au moins cette part…'],
   troncRival: [0.8, '-', '…et si le 3e en fait moins de cette part du 2e (sinon : fourche)'],
@@ -42,17 +42,17 @@ export const PARAMETRES = {
   plexusAmasBas: [3, 'jonctions', 'au maintien'],
   plexusLien: [6, 'cellules', 'longueur maximale d\'un segment qui lie deux jonctions d\'un amas'],
   plexusRayon: [5, 'cellules', 'rayon maximal d\'un amas'],
-  // --- fragment (bouture ou lambeau), front ---
+  // --- fragment (bouture ou lambeau), avancée ---
   fragmentTaille: [5, 'cellules', 'taille d\'un fragment, à l\'entrée'],
   fragmentTailleBas: [3, 'cellules', 'au maintien'],
-  frontTaille: [6, 'cellules', 'taille d\'un front de croissance, à l\'entrée'],
-  frontTailleBas: [4, 'cellules', 'au maintien'],
-  // --- jonction de Steiner : angles testés par leur cosinus ---
-  steinerLong: [5, 'cellules', 'longueur minimale de chacune des trois branches'],
-  steinerCosMin: [-0.766, '-', 'cosinus de 140° : plus petit cosinus permis entre deux branches, à l\'entrée'],
-  steinerCosMax: [-0.174, '-', 'cosinus de 100° : plus grand cosinus permis, à l\'entrée'],
-  steinerCosMinBas: [-0.866, '-', 'cosinus de 150°, au maintien'],
-  steinerCosMaxBas: [0, '-', 'cosinus de 90°, au maintien'],
+  avanceeTaille: [6, 'cellules', 'taille d\'une avancée, à l\'entrée'],
+  avanceeTailleBas: [4, 'cellules', 'au maintien'],
+  // --- fourche : angles testés par leur cosinus ---
+  fourcheLong: [5, 'cellules', 'longueur minimale de chacune des trois branches'],
+  fourcheCosMin: [-0.766, '-', 'cosinus de 140° : plus petit cosinus permis entre deux branches, à l\'entrée'],
+  fourcheCosMax: [-0.174, '-', 'cosinus de 100° : plus grand cosinus permis, à l\'entrée'],
+  fourcheCosMinBas: [-0.866, '-', 'cosinus de 150°, au maintien'],
+  fourcheCosMaxBas: [0, '-', 'cosinus de 90°, au maintien'],
   // --- étoile ---
   etoileBranches: [3, 'gisements', 'gisements feuilles reliés directement à un même nœud'],
   // --- empreinte (nouveau) ---
@@ -67,11 +67,11 @@ export const PARAMETRES = {
   // --- suivi d'identité ---
   confirme: [3, 'passes', 'observations fortes avant l\'annonce…'],
   dureeMin: [5, 's', '…et durée minimale d\'observation'],
-  tenue: [8, 's', 'durée minimale d\'observation des types « lents » (pont, point d\'articulation, plexus, Steiner, étoile, isthme)'],
+  tenue: [8, 's', 'durée minimale d\'observation des types « lents » (pont, charnière, plexus, fourche, étoile, isthme)'],
   finCourte: [30, 's', 'la fin d\'une structure qui a vécu moins longtemps est un détail (poids 3)'],
   sursis: [10, 'passes', 'passes d\'absence pendant lesquelles une structure annoncée reste visible, sans événement (prototype : 3 ; 10 ramène les retours d\'un tronc dans la liste visible sous 0,2 par tronc annoncé, voir docs/v2/structures.md)'],
   memoire: [15, 'passes', 'passes de mémoire latente après le sursis (cachée, elle garde son identité si elle revient)'],
-  memoireCoupe: [45, 'passes', 'mémoire latente des ponts et points d\'articulation'],
+  memoireCoupe: [45, 'passes', 'mémoire latente des ponts et charnières'],
   recouvrement: [0.5, '-', 'part de cellules communes (sur la plus petite empreinte) pour garder l\'identité'],
   reprise: [0.3, '-', 'une structure tout juste confirmée reprend l\'identité d\'une latente du même type qu\'elle recouvre à cette part (0 : jamais)'],
   classeDelai: [3, 'passes', 'passes consécutives avant un changement de classe'],

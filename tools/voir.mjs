@@ -20,9 +20,9 @@
 // gisement nourries en vert, corps brun (plus clair quand la biomasse est pleine) ; graphe des veines de la dernière passe
 // en gris (segments, trait plus épais si la conductance moyenne atteint 40 × Dmax/400) ; structures visibles, une couleur
 // par type ou par classe : tronc orange (artère rouge, trait double), delta cyan (éventail bleu) en carrés sur ses
-// cellules hors du gisement, boucle rose (anneau violet) en trait épais, pont jaune en tirets, point d'articulation
-// losange jaune, plexus double cercle rose, fragment teinte bleue sur ses cellules, front points verts, jonction de
-// Steiner triangle blanc, étoile or ; les deux types nouveaux : empreinte en pointillés bleu pâle, isthme teinte vert
+// cellules hors du gisement, boucle rose (anneau violet) en trait épais, pont jaune en tirets, charnière
+// losange jaune, plexus double cercle rose, fragment teinte bleue sur ses cellules, avancée points verts, fourche
+// triangle blanc, étoile or ; les deux types nouveaux : empreinte en pointillés bleu pâle, isthme teinte vert
 // d'eau sur sa bande et sablier ; nœuds (jonction : carré blanc, bout : point gris, gisement relié : cercle vert), cœur :
 // croix rouge ; identifiants à côté des structures (sauf les ponts, trop nombreux) ; panneau à droite : titre, comptes du
 // graphe, tableau de bord, légende avec le nombre de structures visibles de chaque sorte.
@@ -181,16 +181,16 @@ export function legende(monde, org) {
 /** Couleurs des structures (celles de dessin.mjs du prototype ; empreinte et isthme sont nouveaux). */
 export const COULEURS_STRUCTURES = {
   veine: [150, 160, 175], tronc: [255, 150, 40], artere: [255, 60, 50], delta: [70, 220, 255], eventail: [90, 150, 255],
-  boucle: [255, 90, 220], anneau: [185, 120, 255], pont: [255, 235, 70], articulation: [255, 235, 70], plexus: [255, 140, 190],
-  fragment: [70, 100, 230], front: [150, 255, 90], steiner: [255, 255, 255], etoile: [255, 200, 0], empreinte: [170, 205, 235],
+  boucle: [255, 90, 220], anneau: [185, 120, 255], pont: [255, 235, 70], charniere: [255, 235, 70], plexus: [255, 140, 190],
+  fragment: [70, 100, 230], avancee: [150, 255, 90], fourche: [255, 255, 255], etoile: [255, 200, 0], empreinte: [170, 205, 235],
   isthme: [0, 190, 140], coeur: [255, 40, 40],
 };
 const LEGENDE = [['veine', 'veine (segment)'], ['tronc', 'tronc  T'], ['artere', 'artere  T'], ['delta', 'delta  D'], ['eventail', 'eventail  D'],
-  ['boucle', 'boucle  B'], ['anneau', 'anneau  B'], ['pont', 'pont (tirets)  P'], ['articulation', 'articulation  PA'], ['plexus', 'plexus  PX'],
-  ['fragment', 'fragment  F'], ['front', 'front  FR'], ['steiner', 'steiner  S'], ['etoile', 'etoile  E'], ['empreinte', 'empreinte  EM'],
+  ['boucle', 'boucle  B'], ['anneau', 'anneau  B'], ['pont', 'pont (tirets)  P'], ['charniere', 'charniere  CH'], ['plexus', 'plexus  PX'],
+  ['fragment', 'fragment  F'], ['avancee', 'avancee  AV'], ['fourche', 'fourche  FO'], ['etoile', 'etoile  E'], ['empreinte', 'empreinte  EM'],
   ['isthme', 'isthme  I'], ['coeur', 'coeur']];
-const DECALAGE = { tronc: [6, -14], boucle: [-8, -6], delta: [8, 8], pont: [6, 6], articulation: [9, -4], plexus: [11, -4], fragment: [-10, -18],
-  front: [6, -12], steiner: [8, 4], etoile: [8, -16], empreinte: [6, 8], isthme: [10, -10] };
+const DECALAGE = { tronc: [6, -14], boucle: [-8, -6], delta: [8, 8], pont: [6, 6], charniere: [9, -4], plexus: [11, -4], fragment: [-10, -18],
+  avancee: [6, -12], fourche: [8, 4], etoile: [8, -16], empreinte: [6, 8], isthme: [10, -10] };
 
 /**
  * Image des structures du réseau d'un organisme, à la légende du prototype (voir l'en-tête). options : S (pixels par
@@ -225,10 +225,10 @@ export function imageStructures(monde, org, opts = {}) {
   for (const st of visibles) (parType[st.type] ||= []).push(st);
   const cellules = (st, f) => { for (let k = 0; k < st.nCellules; k++) f(st.cellules[k], k); };
   const centre = st => { let sx = 0, sy = 0; cellules(st, i => { sx += i % L; sy += (i / L) | 0; }); return [(sx / st.nCellules - cx0 + 0.5) * S, (sy / st.nCellules - cy0 + 0.5) * S]; };
-  // 2. teintes et points sur les cellules : fragments, isthmes, fronts
+  // 2. teintes et points sur les cellules : fragments, isthmes, avancées
   for (const st of parType.fragment || []) cellules(st, i => carre(i, C.fragment, 0.45));
   for (const st of parType.isthme || []) cellules(st, i => carre(i, C.isthme, 0.45));
-  for (const st of parType.front || []) cellules(st, i => { const [x, y] = cxy(i); rect(x - 1, y - 1, x + 2, y + 2, C.front); });
+  for (const st of parType.avancee || []) cellules(st, i => { const [x, y] = cxy(i); rect(x - 1, y - 1, x + 2, y + 2, C.avancee); });
   // 3. graphe des veines de la dernière passe (s'il est celui de cet organisme)
   const X = monde.travail.structures, ech = (org.P && org.P.Dmax > 0 ? org.P.Dmax : 400) / 400, aGraphe = !!X && X.id === org.id;
   const pn = v => [(X.nX[v] - cx0 + 0.5) * S, (X.nY[v] - cy0 + 0.5) * S];
@@ -254,9 +254,9 @@ export function imageStructures(monde, org, opts = {}) {
   const coeur = org.etat ? org.etat.coeur : -1;
   if (coeur >= 0 && proprio[coeur] === org.id) { const [x, y] = cxy(coeur); ligne(x - 5, y, x + 5, y, C.coeur, 1); ligne(x, y - 5, x, y + 5, C.coeur, 1); }
   // 6. marques ponctuelles
-  for (const st of parType.articulation || []) { const [x, y] = centre(st); losange(x | 0, y | 0, 7, C.articulation); }
+  for (const st of parType.charniere || []) { const [x, y] = centre(st); losange(x | 0, y | 0, 7, C.charniere); }
   for (const st of parType.plexus || []) { const [x, y] = centre(st); disque(x | 0, y | 0, 9, C.plexus, false); disque(x | 0, y | 0, 7, C.plexus, false); }
-  for (const st of parType.steiner || []) { const [x, y] = centre(st); triangle(x | 0, y | 0, 6, C.steiner); }
+  for (const st of parType.fourche || []) { const [x, y] = centre(st); triangle(x | 0, y | 0, 6, C.fourche); }
   for (const st of parType.isthme || []) { const [x, y] = centre(st); sablier(x | 0, y | 0, 6, C.isthme); }
   // 7. étiquettes
   for (const st of visibles) {
@@ -280,7 +280,7 @@ export function imageStructures(monde, org, opts = {}) {
   y += 4; lg('legende', [255, 255, 255]);
   for (const [k, nom] of LEGENDE) {
     const c = C[k], nb = visibles.filter(st => st.classe === k || (st.type === k && !C[st.classe])).length;
-    if (k === 'articulation') losange(X0 + 7, y + 5, 6, c); else if (k === 'plexus') disque(X0 + 7, y + 5, 6, c, false); else if (k === 'steiner') triangle(X0 + 7, y + 5, 5, c);
+    if (k === 'charniere') losange(X0 + 7, y + 5, 6, c); else if (k === 'plexus') disque(X0 + 7, y + 5, 6, c, false); else if (k === 'fourche') triangle(X0 + 7, y + 5, 5, c);
     else if (k === 'isthme') sablier(X0 + 7, y + 5, 5, c);
     else if (k === 'coeur') { ligne(X0 + 2, y + 5, X0 + 12, y + 5, c, 1); ligne(X0 + 7, y, X0 + 7, y + 10, c, 1); }
     else if (k === 'pont') { rect(X0, y + 3, X0 + 4, y + 7, c); rect(X0 + 8, y + 3, X0 + 12, y + 7, c); }

@@ -3,9 +3,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { phraseStructure, decrireStructure, entier, decimal, pourcent } from '../src/interface/textes/structures.js';
+import { phraseStructure, decrireStructure, decrire, entier, decimal, pourcent, CLASSES } from '../src/interface/textes/structures.js';
 import { avancer } from '../src/logique/monde.js';
-import { lireStructures, PARAMETRES } from '../src/logique/structures/index.js';
+import { lireStructures, PARAMETRES, TYPES, typeDe } from '../src/logique/structures/index.js';
 import { mondeDessin, grain, veine, coeur, passer, poserArete, sceneJeu } from './aides-structures.mjs';
 
 const N = ' ';
@@ -56,6 +56,22 @@ test('textes des structures : phrases et descriptions de toute une partie (sans 
   assert.ok(n >= 20 && vus.size >= 6, `${n} événements de ${vus.size} sortes`);
   const s = [], nv = lireStructures(monde, org, s); assert.ok(nv >= 3, `${nv} structures visibles`);
   for (let i = 0; i < nv; i++) { const t = decrireStructure(s[i]); assert.ok(t.length > 5 && !/undefined|NaN|null|\d\.\d/.test(t), `${s[i].id} : « ${t} »`); }
+});
+
+test('lexique unique (consigne 7) : Charnière, Fourche, Avancée et Fragment, dans les types, les préfixes, les réglages et les noms montrés', () => {
+  const noms = TYPES.map(t => t.nom), classes = TYPES.flatMap(t => t.classes);
+  for (const ancien of ['articulation', 'steiner', 'front']) assert.ok(!noms.includes(ancien) && !classes.includes(ancien), `plus de type ni de classe « ${ancien} »`);
+  assert.deepEqual(['charniere', 'fourche', 'avancee'].map(n => TYPES[typeDe(n)]?.prefixe), ['CH', 'FO', 'AV'], 'préfixes d\'identité');
+  assert.deepEqual(['charniere', 'fourche', 'avancee', 'bouture', 'lambeau'].map(c => CLASSES[c]?.[0]), ['charnière', 'fourche', 'avancée', 'fragment', 'fragment'], 'noms montrés');
+  for (const [cl, v] of Object.entries(CLASSES)) assert.ok(!/articulation|steiner|front|morceau/i.test(v.join(' ')), `${cl} : « ${v.join(' ')} »`);
+  for (const k of Object.keys(PARAMETRES)) assert.ok(!/steiner|front|artic/i.test(k), `réglage ${k}`);
+  for (const k of ['fourcheLong', 'fourcheCosMin', 'fourcheCosMax', 'fourcheCosMinBas', 'fourcheCosMaxBas', 'avanceeAge', 'avanceeTaille', 'avanceeTailleBas']) assert.ok(k in PARAMETRES, `réglage ${k}`);
+  assert.match(decrire('charniere', 'charniere', { groupes: 3, gisement: 2 }), /^3 groupes de gisements séparés, sur le gisement 2$/);
+  assert.match(decrire('avancee', 'avancee', { taille: 7, rythme: 1.25, cap: 'NE' }), /^7 cellules jeunes, 1,3 par seconde, cap NE$/);
+  assert.equal(decrire('fourche', 'fourche', {}), 'trois branches à environ 120°');
+  assert.equal(phraseStructure({ genre: 'naissance', id: 'CH2', structure: 'charniere', classe: 'charniere', valeurs: { groupes: 2, gisement: 0 } }), 'nouvelle charnière CH2 (2 groupes de gisements séparés)');
+  assert.equal(phraseStructure({ genre: 'naissance', id: 'AV1', structure: 'avancee', classe: 'avancee', valeurs: { taille: 6, rythme: 2, cap: '' } }), 'nouvelle avancée AV1 (6 cellules jeunes, 2 par seconde)');
+  assert.equal(phraseStructure({ genre: 'fin', id: 'FO3', structure: 'fourche', classe: 'fourche', duree: 9, valeurs: {} }), `la fourche FO3 disparaît (durée 9${N}s)`);
 });
 
 test('textes des structures : module pur (aucun import, aucun accès au monde)', () => {

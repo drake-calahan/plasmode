@@ -87,22 +87,22 @@ un détecteur dans `detecteurs.js`.
 | delta (D) | rayons du masque brut qui traversent la couronne ]r + 1,5 ; r + 4,5] d'un gisement vivant, touché et ancré (rayon : composante 8-connexe du masque dans la couronne, présente dans ses deux anneaux) ; apparié par son gisement | ≥ 5 rayons | ≥ 4 rayons | delta, éventail (concentration \|Σ vecteurs unitaires\| / n ≥ 0,6) | gisement, rayons, concentration |
 | boucle (B) | face du graphe ; empreinte : les segments de son bord | aire ≥ 9 cellules | aire ≥ 5 | boucle, anneau (≥ 3 cellules de mur enfermées, ou une cellule nourrie d'un gisement, ou aire ≥ 16 au moins à moitié vide) | aire, perimetre, enferme (tissu, obstacle, gisement, vide), murs, nourriture, tissu, vide, x, y, segments |
 | pont (P) | liaison de l'ossature dont la coupe isole au moins un gisement du reste de sa composante | toujours fort | — | pont | isole, longueur, conductance, flux, de, vers, principal |
-| articulation (PA) | voir § 4.1 | toujours fort | — | articulation | groupes, gisement, degre, x, y, principal |
+| charniere (CH) | voir § 4.1 | toujours fort | — | charniere | groupes, gisement, degre, x, y, principal |
 | plexus (PX) | carrefour : jonction d'au moins `plexusBranches` (4) segments épais ; amas : jonctions reliées par des segments d'au plus 6 cellules, dans un rayon de 5 cellules | carrefour : 4 segments de conductance ≥ 16 ; amas : ≥ 4 jonctions | carrefour : conductance ≥ 11 ; amas : ≥ 3 jonctions | carrefour, amas | jonctions, branches, x, y |
 | fragment (F) | composante du corps hors la plus grande | ≥ 5 cellules | ≥ 3 cellules | bouture (porte une cellule nourrie d'un gisement vivant), lambeau | taille, nourri, x, y |
-| front (FR) | amas de cellules nées depuis moins de `frontAge` (3) passes ; cap : direction des plus jeunes | ≥ 6 cellules | ≥ 4 cellules | front | taille, rythme, x, y, dx, dy, cap |
-| steiner (S) | jonction de degré 3 hors gisement, trois branches d'au moins 5 cellules, angles deux à deux proches de 120° (direction : la cellule à 5 pas du nœud le long de la branche ; testés par leur cosinus) | cosinus entre −0,766 et −0,174 (140° à 100°) | cosinus entre −0,866 et 0 (150° à 90°) | steiner | x, y, cosMin, cosMax |
+| avancee (AV) | amas de cellules nées depuis moins de `avanceeAge` (3) passes ; cap : direction des plus jeunes | ≥ 6 cellules | ≥ 4 cellules | avancee | taille, rythme, x, y, dx, dy, cap |
+| fourche (FO) | jonction de degré 3 hors gisement, trois branches d'au moins 5 cellules, angles deux à deux proches de 120° (direction : la cellule à 5 pas du nœud le long de la branche ; testés par leur cosinus) | cosinus entre −0,766 et −0,174 (140° à 100°) | cosinus entre −0,866 et 0 (150° à 90°) | fourche | x, y, cosMin, cosMax |
 | étoile (E) | nœud de l'ossature relié directement (une liaison) à au moins 3 gisements feuilles | toujours fort | — | etoile | branches, gisement, x, y |
 | empreinte (EM), nouveau | chaîne de cellules (composante 8-connexe, sans passer en diagonale au coin d'un mur) dont la plus forte empreinte de veine (mémoire de service) atteint 0,5 alors que la plus forte conductance est sous le seuil d'entrée : une veine qui a servi, maigrit et ne porte plus | ≥ 8 cellules | ≥ 6 cellules | empreinte | longueur, empreinte, conductance, x, y |
 | isthme (I), nouveau | après une érosion de 2 cellules (8-connexe ; un mur n'érode pas), une composante du corps se scinde en parts : chaque noyau (composante du corps érodé) d'au moins 1 % de la biomasse, avec les cellules les plus proches de lui ; un isthme est une frontière entre deux parts dont la coupe sépare la composante ; empreinte : la bande des cellules érodées de part et d'autre | plus petite part ≥ 5 % de la biomasse | ≥ 3 % | isthme | part, masse, largeur, x, y |
 
-Les types « lents » (pont, point d'articulation, plexus, Steiner, étoile, isthme) attendent `tenue` (8 s) d'observation
-avant l'annonce, les autres `dureeMin` (5 s). Les ponts et points d'articulation ont une mémoire latente longue
+Les types « lents » (pont, charnière, plexus, fourche, étoile, isthme) attendent `tenue` (8 s) d'observation
+avant l'annonce, les autres `dureeMin` (5 s). Les ponts et charnières ont une mémoire latente longue
 (`memoireCoupe`, 45 passes) : ils cessent d'en être dès qu'une liaison se ferme ailleurs, puis le redeviennent.
 
-### 4.1 Point d'articulation : la définition retenue
+### 4.1 Charnière : la définition retenue
 
-Un point d'articulation est un nœud de l'ossature **qui termine une liaison** (gisement, carrefour, cœur) et dont le
+Une charnière est un nœud de l'ossature **qui termine une liaison** (gisement, carrefour, cœur) et dont le
 retrait sépare les gisements de sa composante en au moins deux groupes non vides ; le gisement du nœud retiré, s'il en
 porte un, ne compte pas. Un nœud de passage de degré 2 n'est pas candidat, même si son retrait coupe aussi : il est déjà
 dans un pont. Les essais comparent Tarjan à une force brute qui applique cette définition mot pour mot (retrait de
@@ -123,7 +123,7 @@ Une piste est une structure suivie d'une passe à l'autre. Pour chaque type, dan
    comptée en tics entiers. Si elle recouvre alors à 30 % (`reprise`) une piste latente du même type, elle en reprend
    l'identité et la date de naissance (événement « retour »). Absente, une piste confirmée reste **visible** pendant
    `sursis` (10) passes sans événement, puis devient **latente** (cachée, elle garde son identité si elle revient) pendant
-   `memoire` (15) passes (45 pour les ponts et points d'articulation), puis elle **finit** ; une piste non confirmée
+   `memoire` (15) passes (45 pour les ponts et charnières), puis elle **finit** ; une piste non confirmée
    absente finit tout de suite. Un changement de classe demande `classeDelai` (3) passes consécutives.
 4. Les pistes finies sont retirées et les empreintes rangées de nouveau, sans trou, dans l'ordre de création.
 
@@ -235,17 +235,17 @@ cellules dans l'ordre des indices.
   faces et composantes à 100 %.
 - Structures : pour chacun des dix types, même nombre dans au moins 99,9 % des passes ; toutes les paires appariées sont
   égales à une cellule près, identiques à 99,2 % (troncs), 99,0 % (ponts), 100 % (les autres) ; sans pendant : 3
-  présences d'un tronc dans le prototype, 4 d'une jonction de Steiner, 1 d'un pont et 1 d'un point d'articulation dans
+  présences d'un tronc dans le prototype, 4 d'une fourche, 1 d'un pont et 1 d'une charnière dans
   le portage.
 - Événements : 476 de chaque côté, 473 en commun (genre, type, identifiant, poids) ; 16 événements d'empreinte en plus.
 
 Chaque écart a sa cause, vérifiée en la retirant :
 
-1. **`reamincir`** (§ 2, étape 7) : tous les écarts de graphe et d'empreinte, le tronc sans pendant et la jonction de
-   Steiner (annoncée 4 passes plus tôt dans le portage). Sur une copie du portage sans cet ajout, graphes, nombres et
+1. **`reamincir`** (§ 2, étape 7) : tous les écarts de graphe et d'empreinte, le tronc sans pendant et la fourche
+   (annoncée 4 passes plus tôt dans le portage). Sur une copie du portage sans cet ajout, graphes, nombres et
    empreintes sont identiques à 100 % sur les 3 000 passes.
 2. **Le temps en secondes du prototype** : il compare `t − t0 ≥ tenue` en décimales (259,9 − 251,9 = 7,999999999999972
-   < 8) ; le portage compte en tics entiers. Le pont et le point d'articulation de la graine 11 sont annoncés une passe
+   < 8) ; le portage compte en tics entiers. Le pont et la charnière de la graine 11 sont annoncés une passe
    plus tôt dans le portage (tic 2 599 au lieu de 2 609).
 3. **L'ordre des cellules** (`--liste corps` : le prototype lit la liste du corps, ordre des naissances) : l'ordre de
    l'amincissement change le tracé du squelette dans 526 passes sur 3 000 (une à quatre cellules), d'où 438 événements
@@ -254,7 +254,7 @@ Chaque écart a sa cause, vérifiée en la retirant :
 
 Avec les réglages du portage (`--reglages portage`), chaque écart vient d'un réglage (`--regle` pour l'attribuer) :
 **sursis 10** (structures visibles plus longtemps : 9 401 présences de troncs au lieu de 9 090, 39 retours au lieu de
-60, 303 événements en commun) ; **cosinus de Steiner arrondis** : aucun effet sur ces parties ; **tableau de bord
+60, 303 événements en commun) ; **cosinus de la fourche arrondis** : aucun effet sur ces parties ; **tableau de bord
 recalculé au plus une passe sur 5, 32 terminaux** : trois records du réseau décalés (graine 10 : 4 passes, graine 11 :
 2 passes, graine 7 : 31 passes — la dépendance au cœur gardée en cache baisse 4 passes plus tard, le cœur quitte
 l'ossature avant la 5e passe de suite sous 0,55, et le record attend son retour). Avec bruitLongueur 0,15, mêmes causes :
@@ -311,7 +311,7 @@ cellule près dans t, et l'inverse), contre la base « seuil seul » (sans hyst�
 | obstacle, 3 graines, bruit 0,15 | 11,4 (0,14, 1,2 %) | 99,63 / 99,91 % | 99,55 / 99,86 % | 0 % | 4,5 / 0 % | 0,09 | 6,9 |
 
 Repères du prototype : persistance ≥ 99 % (tenu), troncs de moins de 15 s ≤ 12 % (tenu), renaissances ≤ 6 % (tenu pour
-les troncs ; pas pour les ponts de la partie de référence sans bruit, 12,3 %, ni les points d'articulation, 10,2 %). Les
+les troncs ; pas pour les ponts de la partie de référence sans bruit, 12,3 %, ni les charnières, 10,2 %). Les
 renaissances de ponts suivent des changements de l'ossature : quand une liaison se soude ou se scinde (un nœud de
 jonction disparaît ou apparaît parce qu'une branche est élaguée ou pousse, ou qu'un gisement rejoint le réseau),
 l'empreinte du pont change de plus de la moitié et l'identité n'est pas gardée (graine 11, 212 à 213 s : les liaisons
@@ -380,7 +380,7 @@ D'où viennent les passes longues :
 | une fin est datée de sa dernière observation, sa durée aussi | consigne 5 f |
 | une passe débordée suspend le type (rien de neuf, rien de fini, aucun événement) | un débordement ne doit jamais inventer ni effacer une structure |
 | tableau de bord : chemins recalculés si l'ossature change, au plus une passe sur 5 ; 32 terminaux au plus, les plus petits numéros ; Dijkstra arrêté une fois les terminaux utiles fixés | coût borné (consigne 5 a) ; décale parfois un record du réseau (§ 10.1) |
-| cosinus de Steiner −0,766, −0,174, −0,866 au lieu de −0,77, −0,17, −0,87 | cosinus exacts de 140°, 100°, 150° ; sans effet mesuré (§ 10.1) |
+| cosinus de la fourche −0,766, −0,174, −0,866 au lieu de −0,77, −0,17, −0,87 | cosinus exacts de 140°, 100°, 150° ; sans effet mesuré (§ 10.1) |
 | volume des segments avec la longueur réelle des arêtes | juste avec bruitLongueur > 0 ; identique sans bruit |
 | empreinte et isthme | types nouveaux du cahier des structures |
 | plusieurs organismes, tout l'état dans des tableaux typés déclarés | sauvegarde, instantanés et déterminisme du monde v2 |
