@@ -98,7 +98,10 @@ function somme(m, t) {
  * mort), le périssable ; rendu à la réserve (recycle : tissu résorbé, mortes entourées) ; construit (épaississement et
  * cellules neuves) ; prélevé par le cœur ; gaspillé (trop-plein du trésor, brûlé) ; laissé au sol (détritus) ; dépensé.
  */
-export const CUMULS = ['extrait', 'entretien', 'pompe', 'faim', 'pertes', 'perissable', 'recycle', 'construit', 'coeur', 'gaspille', 'detritus', 'depense'];
+// (extraitGisement : la part de extrait prise sur une cellule de gisement, ligne L0 du bilan du pouls ; tropPlein : le trésor
+// d'un cœur fondu qui ne trouve place ni dans l'autre cœur ni dans son Lobe gras, L6 ; pertesDelie : les pertes, entretien,
+// pompe, périssable, résorption, famine et morts, des cellules d'un corps délié : bilan.js, bilanPouls)
+export const CUMULS = ['extrait', 'entretien', 'pompe', 'faim', 'pertes', 'perissable', 'recycle', 'construit', 'coeur', 'gaspille', 'detritus', 'depense', 'extraitGisement', 'tropPlein', 'pertesDelie'];
 /** Stocks du bilan, par nutriment : stock mobile, réserve, chantier, tissu, trésor. */
 export const STOCKS = ['mobile', 'provision', 'chantier', 'tissu', 'tresor'];
 
@@ -132,7 +135,7 @@ for (let n = 0; n < 2; n++) { const c = nouveauCoeur(1); variables(c); variables
 export function etatOrganisme(K) {
   // tableaux de nombres à virgule dès le départ : un tableau d'entiers qui reçoit son premier nombre à virgule (le
   // premier trop-plein du trésor, au bout de quelques minutes) désoptimise les fonctions qui l'écrivent
-  const zeros = () => Array.from({ length: K }, () => 0.5).fill(0), cumul = {}, vu = {}, bilan = {};
+  const zerosN = n => Array.from({ length: n }, () => 0.5).fill(0), zeros = () => zerosN(K), cumul = {}, vu = {}, bilan = {};
   for (const c of CUMULS) { cumul[c] = zeros(); vu[c] = zeros(); bilan[c] = zeros(); }
   bilan.brule = zeros();
   for (const s of STOCKS) bilan[s] = zeros();
@@ -161,7 +164,19 @@ export function etatOrganisme(K) {
     // bilan de la dernière seconde (bilan.js), mis à jour une fois par seconde : tic de la mise à jour, cellules,
     // biomasse, cellules nées et mortes pendant la seconde ; par nutriment, la différence de chaque cumul sur la
     // seconde, le total brûlé, les stocks et leur total
-    bilan: { tic: -1, cellules: 0, biomasse: 0.5, nees: 0, mortes: 0, ...bilan },
+    bilan: {
+      tic: -1, cellules: 0, biomasse: 0.5, nees: 0, mortes: 0, ...bilan,
+      // bilan du pouls (cahier du jalon 1, § 5.1 et § 7.3, tâche 5 ; bilan.js, bilanPouls), par nutriment k : cumul,
+      // les lignes L0 à L7 depuis le départ (indice 8k + ligne) ; cumulPouls, les quatre termes exacts (Revenu,
+      // Entretien, Pertes, Échanges ; indice 4k + terme) à la dernière fin de pouls ; lignesPouls, les lignes à la
+      // dernière fin de pouls ; cumulDelie et deliePouls, les pertes des corps déliés ; ecart, la somme des R ; arrondi,
+      // la somme des surplus affichés (affiche) moins la variation de matière depuis le départ (matiere − matiere0) ;
+      // et ce qu'affiche le dernier pouls (ticPouls) : termes (entiers), surplus, lignes (non arrondies), echanges
+      // (exacts), delie (entier). depart : le tic du premier bilan (−1 : pas encore)
+      depart: -1, ticPouls: -1, cumul: zerosN(8 * K), cumulPouls: zerosN(4 * K), lignesPouls: zerosN(8 * K),
+      cumulDelie: zeros(), deliePouls: zeros(), ecart: zeros(), arrondi: zeros(), affiche: zeros(), matiere: zeros(),
+      matiere0: zeros(), termes: zerosN(4 * K), surplus: zeros(), lignes: zerosN(8 * K), echanges: zeros(), delie: zeros(),
+    },
     vu: { nees: 0, mortes: 0, ...vu },   // les cumuls et les compteurs à la dernière mise à jour du bilan
     mort: false,           // organismeMort a été publié
   };
@@ -236,7 +251,7 @@ export function leguer(monde, org, i, ecrire) {
   let nb = 0;
   for (let d = 0; d < 8; d++) nb += (proprio[i + voisin[d]] === id) & ouverte(monde, i, d);
   const seule = nb === 0, P = org.P, mi = monde.m[i], vi = monde.vol[i], recy0 = P.recyclage, recy = seule ? 1 : recy0;
-  const cumul = org.etat.cumul, rDet = monde.etat.regles.richesseDetritus;
+  const cumul = org.etat.cumul, rDet = monde.etat.regles.richesseDetritus, delie = monde.tDelie[i] >= 0;
   for (let k = 0; k < K; k++) {
     const bio = P.composition[k] * mi, stock = (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.phi[k][i];
     const total = recy * bio + stock + monde.provision[k][i] + monde.chantier[k][i], part = total / nb, prov = monde.provision[k];
@@ -249,9 +264,10 @@ export function leguer(monde, org, i, ecrire) {
     const sol = monde.reserve[k], richesse = monde.richesse[k], ri = richesse[i], s = sol[i], s1 = s + reste;
     sol[i] = e ? s1 : s; richesse[i] = e & seule & (ri < rDet) ? rDet : ri;
     const brule = bio - recy * bio, rb = recy * bio, recycle = seule ? 0 : rb;
-    const b0 = monde.brule[k], p0 = cumul.pertes[k], r0 = cumul.recycle[k], d0 = cumul.detritus[k];
-    const b1 = b0 + brule, p1 = p0 + brule, r1 = r0 + recycle, d1 = d0 + reste;
+    const b0 = monde.brule[k], p0 = cumul.pertes[k], r0 = cumul.recycle[k], d0 = cumul.detritus[k], q0 = cumul.pertesDelie[k];
+    const perdu = brule + reste, b1 = b0 + brule, p1 = p0 + brule, r1 = r0 + recycle, d1 = d0 + reste, q1 = q0 + (delie ? perdu : 0);
     monde.brule[k] = e ? b1 : b0; cumul.pertes[k] = e ? p1 : p0; cumul.recycle[k] = e ? r1 : r0; cumul.detritus[k] = e ? d1 : d0;
+    cumul.pertesDelie[k] = e ? q1 : q0;
   }
 }
 
@@ -260,10 +276,10 @@ export function leguer(monde, org, i, ecrire) {
  * comme détritus. `mucus` : le mucus laissé (1 pour une mort naturelle). Sert aux morts sans voisine et aux coupes.
  */
 export function mourirAuSol(monde, org, i, mucus = 1) {
-  const P = org.P, mi = monde.m[i], vi = monde.vol[i], cumul = org.etat.cumul;
+  const P = org.P, mi = monde.m[i], vi = monde.vol[i], cumul = org.etat.cumul, delie = monde.tDelie[i] >= 0;
   for (let k = 0; k < monde.K; k++) {
     const q = P.composition[k] * mi + (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.phi[k][i] + monde.provision[k][i] + monde.chantier[k][i];
-    deposerDetritus(monde, i, k, q); cumul.detritus[k] += q;
+    deposerDetritus(monde, i, k, q); cumul.detritus[k] += q; cumul.pertesDelie[k] += delie ? q : 0;
   }
   retirer(monde, i);
   monde.mucus[i] = mucus; org.etat.mortes++;

@@ -384,7 +384,7 @@ function fondreCoeur(monde, org, p, r) {
     const t = Pc.tresor[k], place = plafondCoeur(monde, org, k, r) - R.tresor[k], vers = t < place ? t : place > 0 ? place : 0;
     R.tresor[k] += vers;
     const brule = verserAuLobe(monde, org, k, t - vers, liste, n, 1);
-    monde.brule[k] += brule; E.cumul.pertes[k] += brule;
+    monde.brule[k] += brule; E.cumul.tropPlein[k] += brule;
     Pc.tresor[k] = 0;
   }
   monde.tissu[Pc.cellule] = 0;

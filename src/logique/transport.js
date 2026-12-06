@@ -324,7 +324,7 @@ function transporterOrganisme(monde, org) {
   for (let k = 0; k < K; k++) {
     const phi = monde.phi[k], prov = monde.provision[k], chan = monde.chantier[k], phiFin = T.phiFin[k], sK = T.sK[k];
     const solution = monde.solution[k], variation = monde.variation[k];
-    const sol = monde.reserve[k], richesse = monde.richesse[k];
+    const sol = monde.reserve[k], richesse = monde.richesse[k], gis = monde.gisement;
     const cap = P.capacite[k], capV = P.capaciteVeine[k], capR = P.capaciteReserve[k], Kh = P.demiSaturation[k];
     const u0 = P.entretien[k], u1 = P.entretienVeine[k], comp = P.composition[k], pF = P.poidsFlux[k], perte = P.perte[k] * dt;
     const entretient = u0 > 0 || u1 > 0, phiC = P.phiCoeur[k], gC = P.prelevement[k];
@@ -418,7 +418,12 @@ function transporterOrganisme(monde, org) {
     if (!(provisoire > 0)) { provisoire = 0; for (let a = 0; a < n; a++) { S[a] = C[a]; provisoire += C[a]; } }
     const facteur = attendu / provisoire, retire = 1 - theta;
     reduction = retire > reduction ? retire : reduction;
-    let brEntretien = 0, brPompe = 0, brPerissable = 0, extrait = 0;
+    // (extraitG : l'absorption sur les cellules de gisement, ligne L0 du bilan du pouls ; brDelie : les pertes des cellules
+    // d'un corps délié, entretien, pompe et périssable : bilan.js, bilanPouls)
+    // (extraitG et brDelie partent de −0, un nombre à virgule : partis de l'entier 0 et ne recevant que des 0 tant qu'aucune
+    // cellule ne mange sur un gisement ou n'est déliée, ils seraient compilés en entiers, et le premier nombre à virgule
+    // désoptimiserait la fonction ; −0 + 0 = +0, rien ne change aux sommes)
+    let brEntretien = 0, brPompe = 0, brPerissable = 0, extrait = 0, extraitG = -0, brDelie = -0;
     for (let a = 0; a < n; a++) {
       const i = liste[a], s = sK[i], pointe = qP[a], ech = qR[a];
       // les transferts, appliqués (les sorties multipliées par theta)
@@ -433,7 +438,7 @@ function transporterOrganisme(monde, org) {
       if (rs > 0) {
         const ri = richesse[i];
         let xa = ri > 0 ? absorption * (1 - psit[a] / ri) : 0;
-        if (xa > 0) { if (xa > rs) xa = rs; sol[i] = rs - xa; pv += xa; extrait += xa; u += xa * iDt; baryP += xa; baryX += xa * (i % L); baryY += xa * ((i / L) | 0); }
+        if (xa > 0) { if (xa > rs) xa = rs; sol[i] = rs - xa; pv += xa; extrait += xa; extraitG += gis[i] !== 0 ? xa : 0; u += xa * iDt; baryP += xa; baryX += xa * (i % L); baryY += xa * ((i / L) | 0); }
       }
       u += theta * qC[a] * iDt;
       prov[i] = pv;
@@ -442,15 +447,20 @@ function transporterOrganisme(monde, org) {
       // contenu mobile : le contenu provisoire, corrigé
       let st = S[a] * facteur;
       // le périssable : une part du stock mobile et de la réserve périt (brûle)
+      let perC = 0;
       if (perte > 0) {
         const ps = st > 0 ? perte * st : 0, pp = pv > 0 ? perte * pv : 0;
-        st -= ps; brPerissable += ps + pp; prov[i] = pv - pp;
+        st -= ps; brPerissable += ps + pp; prov[i] = pv - pp; perC = ps + pp;
       }
+      // (la somme est faite pour toute cellule : faite dans la seule branche d'un corps délié, elle désoptimiserait la
+      // fonction le jour du premier corps délié)
+      const pd = brule + (Jd - gain * Jd) + perC; brDelie += tDelie[i] >= 0 ? pd : 0;
       const pf = st / C[a]; phi[i] = pf; phiFin[i] = pf;
     }
     monde.brule[k] += brEntretien + brPompe + brPerissable;
     const cu = E.cumul;
     cu.entretien[k] += brEntretien; cu.pompe[k] += brPompe; cu.perissable[k] += brPerissable; cu.extrait[k] += extrait;
+    cu.extraitGisement[k] += extraitG; cu.pertesDelie[k] += brDelie;
     // le prélèvement de chaque cœur (les sorties multipliées par theta), à son trésor ; celui de l'organisme, leur somme
     let preleve = 0;
     for (let h = 0; h < nH; h++) { const q = theta * upH[h + 1]; crediterTresor(monde, org, k, q, h); preleve += q; }

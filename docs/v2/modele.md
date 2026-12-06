@@ -555,14 +555,31 @@ comme la cible du joueur scripté du prototype.)
 
 ### 3.11 Les bilans (`bilan.js`)
 
-`org.etat.cumul` cumule, par nutriment et depuis le début de la partie : `extrait` (du sol), `entretien`, `pompe`,
-`faim`, `pertes` (part brûlée du tissu résorbé ou mort), `perissable`, `recycle` (rendu à la réserve), `construit`
-(épaississement et cellules neuves), `coeur` (prélevé), `gaspille` (toujours nul : rien ne brûle au cœur, § 3.9), `detritus` (laissé au sol),
-`depense`.
+`org.etat.cumul` cumule, par nutriment et depuis le début de la partie : `extrait` (du sol), `extraitGisement` (la part
+de `extrait` prise sur une cellule de gisement), `entretien`, `pompe`, `faim`, `pertes` (part brûlée du tissu résorbé ou
+mort), `perissable`, `recycle` (rendu à la réserve), `construit` (épaississement et cellules neuves), `coeur` (prélevé),
+`gaspille` (toujours nul : rien ne brûle au cœur, § 3.9), `tropPlein` (le trésor d'un cœur fondu qui ne trouve place ni
+dans l'autre cœur ni dans son Lobe gras), `detritus` (laissé au sol), `depense`, et `pertesDelie` : les pertes des
+cellules d'un corps délié (entretien, pompe, périssable, résorption, famine, morts), comptées aussi à leur cause.
 
-Une fois par seconde (`bilans`, organismes par identifiant), `org.etat.bilan` reçoit, pour chaque nutriment, la
-différence de chaque cumul depuis le bilan précédent, et `brule` = entretien + pompe + faim + pertes + perissable +
-gaspille ; les stocks à cet instant : `mobile`, `provision`, `chantier`, `tissu` (`composition` × biomasse), `tresor` (les
+**Le bilan du pouls** (cahier du jalon 1, § 5.1 et § 7.3, tâche 5 ; `bilanPouls`, à chaque tic, écrit à la fin de chaque
+pouls, tic ≡ 59 mod `periodePouls`). Par nutriment k, `bilan.cumul[8k + l]` porte la ligne Ll depuis le départ, tirée des
+cumuls ci-dessus : L0 = `extraitGisement`, L1 = `extrait` − `extraitGisement` (détritus repris : absorption sur une
+cellule sans gisement), L2 = `entretien`, L3 = `pompe`, L4 = `pertes`, L5 = `faim` + `perissable`, L6 = `tropPlein` +
+`gaspille`, L7 = `detritus`. Les quatre termes : Revenu = L0 + L1, Entretien = −(L2 + L3), Pertes = −(L4 + … + L7),
+Échanges = −`depense` (aucune ligne ; nul dans Éveil). La variation de la matière de l'organisme (stocks, réserves,
+chantiers, tissu, trésors) est la somme exacte des quatre termes. À chaque fin de pouls : terme affiché = rnd(terme) −
+rnd(`cumulPouls`[terme]), rnd(x) = signe(x)·⌊|x| + 0,5⌋, puis `cumulPouls`[terme] ← terme ; `surplus` = somme des quatre
+termes affichés (`termes[4k + t]`), donc l'addition affichée est toujours juste ; `lignes[8k + l]` : les lignes du pouls,
+non arrondies ; `echanges` : les échanges exacts du pouls ; `affiche` : la somme des surplus affichés depuis le départ ;
+`arrondi` = `affiche` − (`matiere` − `matiere0`), où `matiere0` est la matière de l'organisme avant son premier tic
+(déduite au premier bilan, `depart`), dans [−2 ; 2] ; `cumulDelie` (les pertes des corps déliés) et `delie` (celles du
+pouls, à la même règle d'arrondi). `ecart` (la somme des R de l'identité du transport, tâche 8) reste nul : la tâche 8 n'est
+pas faite. `ticPouls` : le tic du dernier pouls écrit.
+
+Une fois par seconde (`bilans`, organismes par identifiant), le compte rendu de la seconde (outils et essais ; le jeu lit le
+bilan du pouls) : `org.etat.bilan` reçoit, pour chaque nutriment, la différence de chaque cumul depuis le bilan précédent,
+et `brule` = entretien + pompe + faim + pertes + perissable + gaspille + tropPlein ; les stocks à cet instant : `mobile`, `provision`, `chantier`, `tissu` (`composition` × biomasse), `tresor` (les
 trésors de ses cœurs ensemble) et leur somme `total` ; et `cellules`, `biomasse`, `nees`, `mortes` (pendant la seconde), `tic`. La matière de l'organisme
 se conserve d'un bilan au suivant :
 
