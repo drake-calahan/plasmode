@@ -12,8 +12,9 @@
 // l'une à au plus une case, en 8-voisinage, d'une cellule de l'autre), et les événements de chaque passe (genre, type,
 // identifiant, poids). Empreinte et isthme n'existent pas dans le prototype.
 // --reglages prototype (par défaut) : le portage tourne avec les valeurs du prototype là où elles diffèrent (sursis 3,
-// pas de démentis ni de nom réservé après la fin, cosinus de Steiner arrondis, 64 terminaux, tableau de bord recalculé
-// à chaque passe) : les écarts restants viennent du code. --reglages portage : valeurs par défaut des deux côtés.
+// pas de démentis ni de nom réservé après la fin, cosinus de la fourche arrondis — steinerCos… du prototype —, 64
+// terminaux, tableau de bord recalculé à chaque passe) : les écarts restants viennent du code. --reglages portage :
+// valeurs par défaut des deux côtés.
 // --liste indice (par défaut) : le prototype reçoit les cellules de l'organisme dans l'ordre des indices, celui dans
 // lequel le portage les lit (preparer) ; --liste corps : la liste du corps (org.liste, ordre des naissances), celle que
 // lisait le prototype dans son jeu — l'ordre des cellules décide de l'ordre de l'amincissement, donc du tracé exact du

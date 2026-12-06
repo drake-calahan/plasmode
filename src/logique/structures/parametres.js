@@ -94,9 +94,9 @@ export const PARAMETRES = {
   maxFaces: [2048, 'faces', 'faces (régions closes) du squelette ; au plus 360 vues'],
   maxCandidats: [2048, 'candidats', 'candidats déposés par les détecteurs dans une passe ; au plus 461 vus'],
   cellulesCandidats: [6, '× N', 'cellules des empreintes des candidats d\'une passe, en multiple de la maille ; au plus 0,69 × N vu'],
-  maxPistes: [1536, 'pistes', 'pistes suivies par organisme (tous types) ; au plus 372 vues'],
-  cellulesPistes: [65536, 'cellules', 'cellules des empreintes des pistes d\'un organisme ; au plus 10 719 vues (disque de 10 000 cellules)'],
-  maxPaires: [4096, 'paires', 'paires (candidat, piste) retenues par type dans une passe ; au plus 187 vues'],
+  maxPistes: [1536, 'pistes', 'pistes suivies par organisme (tous types) ; au plus 373 vues, et 95 éteintes'],
+  cellulesPistes: [65536, 'cellules', 'cellules des empreintes des pistes d\'un organisme ; au plus 10 712 vues (disque de 10 000 cellules)'],
+  maxPaires: [4096, 'paires', 'paires (candidat, piste) retenues par type dans une passe ; au plus 271 vues (graphe maillé, pas 5)'],
   maxNoyaux: [64, 'noyaux', 'noyaux du corps érodé retenus comme parts (isthme) ; au plus 7 vus (scène de croissance)'],
 };
 

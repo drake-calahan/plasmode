@@ -309,9 +309,9 @@ et un essai déborde exprès chacune.
 | maxFaces | 2 048 | 360 |
 | maxCandidats | 2 048 | 461 |
 | cellulesCandidats | 6 × N | 0,69 × N |
-| maxPistes | 1 536 | 372 |
-| cellulesPistes | 65 536 | 10 719 (disque de 10 000 cellules) |
-| maxPaires | 4 096 | 187 |
+| maxPistes | 1 536 | 373 (et 95 éteintes, scène de croissance) |
+| cellulesPistes | 65 536 | 10 712 (disque de 10 000 cellules) |
+| maxPaires | 4 096 | 271 |
 | maxNoyaux | 64 | 7 (scène de croissance) |
 | maxTerminaux | 128 | 89 (graphe maillé, pas 5) ; borne du coût plutôt que marge de 4 : 341 gisements (un à chaque croisement) coûteraient 8,7 à 9,5 ms par calcul des chemins, ils débordent (mesures des chemins indéfinies, § 6) |
 
@@ -327,7 +327,7 @@ avec chaque chiffre de coût.
 champs du monde porté (adaptateur de noms) et l'on compare les graphes, les structures visibles (nombre par type,
 empreintes appariées) et les événements. Par défaut, le portage tourne avec les réglages du prototype là où ils
 diffèrent (sursis 3 pour tous les types, pas de démentis, cosinus arrondis, 64 terminaux, tableau recalculé à chaque
-passe) et le prototype reçoit les cellules dans l'ordre des indices.
+passe, pas de nom réservé après la fin) et le prototype reçoit les cellules dans l'ordre des indices.
 
 - Graphe : nœuds et segments identiques à 98,7 % des passes (un nœud et un segment de moins dans 38 et 39 passes),
   faces et composantes à 100 %.
@@ -335,7 +335,7 @@ passe) et le prototype reçoit les cellules dans l'ordre des indices.
   égales à une cellule près, identiques à 99,2 % (troncs), 99,0 % (ponts), 100 % (les autres) ; sans pendant : 3
   présences d'un tronc dans le prototype, 4 d'une fourche, 1 d'un pont et 1 d'une charnière dans
   le portage.
-- Événements : 476 de chaque côté, 473 en commun (genre, type, identifiant, poids) ; 16 événements d'empreinte en plus.
+- Événements : 476 de chaque côté, 471 en commun (genre, type, identifiant, poids) ; 9 événements d'empreinte en plus.
 
 Chaque écart a sa cause, vérifiée en la retirant :
 
@@ -355,13 +355,21 @@ Chaque écart a sa cause, vérifiée en la retirant :
    cellules autour de vide, 29 passes, tics 5 409 à 5 689), que le prototype annonce 29 s plus tard (tic 5 699). Sans
    `reamincir`, l'écart reste ; avec la boîte du prototype, il disparaît (faces et boucles identiques à 100 % des
    passes). La boîte est gardée : la face est réelle.
+6. **Les cellules propres des pistes peintes par-dessus leurs dilatations** (§ 5, défaut 14 : deux structures voisines ne
+   se volent plus leurs votes) : graine 9, deux ponts voisins échangent leurs noms (fin de P5 au lieu de P1 au tic
+   1 709, retour de P1 au lieu de P5 au tic 1 929), soit 2 événements en commun de moins ; sans cette peinture, 473 en
+   commun.
 
-Avec les réglages du portage (`--reglages portage`), chaque écart vient d'un réglage (`--regle` pour l'attribuer) :
-**sursis 10** (structures visibles plus longtemps : 9 401 présences de troncs au lieu de 9 090, 39 retours au lieu de
-60, 303 événements en commun) ; **cosinus de la fourche arrondis** : aucun effet sur ces parties ; **tableau de bord
-recalculé au plus une passe sur 5, 32 terminaux** : trois records du réseau décalés (graine 10 : 4 passes, graine 11 :
+Avec les réglages du portage (`--reglages portage` : 452 événements contre 476, 238 en commun), chaque écart vient d'un
+réglage (`--regle` pour l'attribuer) : **sursis 10 et sursisCourt 4** (structures visibles plus longtemps : 9 401
+présences de troncs au lieu de 9 090 ; avec le seul nom réservé retiré, 37 retours au lieu de 60 et 302 événements en
+commun) ; **nom réservé après la fin** (`memoireNom` 300 : la même structure revenue reprend son nom ; avec les seuls
+sursis du prototype, 138 naissances au lieu de 179, 101 retours au lieu de 60, 360 en commun) ; **démentis** : aucun
+effet sur ces parties ; sursis, nom réservé et démentis du prototype : 468 en commun ; **tableau de bord recalculé au
+plus une passe sur 5, 128 terminaux** : les 3 derniers écarts (de 468 à 471), des records du réseau décalés (graine 10 : 4 passes, graine 11 :
 2 passes, graine 7 : 31 passes — la dépendance au cœur gardée en cache baisse 4 passes plus tard, le cœur quitte
-l'ossature avant la 5e passe de suite sous 0,55, et le record attend son retour). Avec bruitLongueur 0,15, mêmes causes :
+l'ossature avant la 5e passe de suite sous 0,55, et le record attend son retour) ; **cosinus de la fourche arrondis** :
+aucun effet. Avec bruitLongueur 0,15, mêmes causes :
 un tronc de la graine 11 (205 passes) existe dans le portage seul parce que `reamincir` raccourcit sa chaîne d'une
 cellule, ce qui fait passer sa part au-dessus de 0,10 trois fois au lieu d'une ; sans `reamincir`, il ne reste que trois
 annonces une passe plus tôt (temps en secondes).
