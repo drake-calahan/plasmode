@@ -1,0 +1,245 @@
+// Fabrique de trames pour les tests (cahier du J1, § 7.6, B0) : une trame du § 3.5 écrite depuis une description, sans
+// monde ni logique. Elle écrit par un DataView, octet par octet en petit-boutiste, aux décalages et colonnes de
+// src/logique/trame-format.js : elle ne partage avec le lecteur que cette disposition.
+//
+// fabriquerTrame(description, tampon?) rend l'ArrayBuffer écrit (celui donné, s'il est assez grand, sinon un neuf de la
+// taille de la trame ; la zone de la trame est d'abord remise à zéro). Description (tout est facultatif sauf la maille) :
+// - maille : `W` et `H` (pairs), ou `carte` : des chaînes de même longueur, une par rangée ('#' mur, '.' libre, '1' à
+//   '4' organisme) ; ou `proprio` : N valeurs (0 libre, 1 à 4, 255 mur). Par défaut : bord en murs, intérieur libre ;
+// - en-tête : `tic` (0), `pouls` (floor(tic/60)), `vivantes` (les cellules des organismes 1 à 4 du propriétaire) ;
+// - par cellule du joueur (organisme 1 ; 0 ailleurs) : `m` (1), `sat` (1), `jeunesse` (0), `stock` (0), `phi` (0,5),
+//   chacun un nombre ou une fonction (x, y, i) ; un tableau de N valeurs est écrit tel quel, sur toutes les cellules ;
+// - `structure` : rang par cellule (nombre, fonction ou tableau ; toutes les cellules ; 0) ;
+// - `revele` : true (tout), une fonction (x, y, i) → booléen ou un tableau de N (rien par défaut) ; `resteSol` : nombre
+//   ou fonction, écrit sur les cellules révélées seulement, ou tableau de N tel quel ;
+// - veines : `relier` (true par défaut ; un nombre : la valeur de D) pose D = 1 sur chaque pas ouvert entre deux
+//   cellules du joueur (une diagonale est fermée si un de ses coins est un mur ou une cellule étrangère) ; `coupees` :
+//   [[x0, y0, x1, y1]], arêtes remises à 0 ; `aretes` : [{ x, y, k, D, Qm }] (k : 0 E, 1 S, 2 SE, 3 SO), valeurs posées ;
+//   ou `veines` : 8·N valeurs écrites telles quelles ;
+// - `gisements` : [{ numero, x, y, reste, resteInitial = reste, debit = 0, tenu = 0, rayon = 2 }] (32 au plus) ;
+// - `taches` : [{ numero, cx, cy, rayon = 8, classe = 1 }] (classe : code ou nom, 32 au plus) ;
+// - `epingles` : [{ numero, x, y, type = 1, t0 = 0 }] (type : code ou nom, 6 au plus) ;
+// - `jetons` : { libres, verrous : [{ fin = -1, x = -1, y = -1, type = 0 }] } (6 au plus ; libres par défaut :
+//   2 − épingles − jetons verrouillés, au moins 0) ;
+// - `coeurs` : [{ x, y, tresor = [0, 0, 0], plafond = [60, 0, 0], repu (bits, ou trois booléens), provisoire = false,
+//   faim = 0, cible = [-1, -1] }] (4 au plus) ;
+// - `bilan` : { S, P, M }, chacun { revenu, entretien, pertes, echanges, surplus, arrondi, ecart } ; `lignes` :
+//   { S, P, M }, chacun 8 valeurs ; `delie` : { n, x } ; `objectif` : { id = 0, progres = 0, cible = 0, fin = -1 } ;
+// - `structures` : [{ numero, t, c = 0, x, y, sursis = false, longueur = 0 }] (t et c : rangs ou noms ; 64 au plus,
+//   dans l'ordre donné) ; `troncons` : [{ x0, y0, x1, y1, debit = 0, classe = 1 }] (256 au plus) ;
+// - `evenements` : [{ type, a1 = 0, a2 = 0, a3 = 0 }] (type : code ou nom ; 32 au plus).
+// Une liste trop longue, une carte mal formée ou un nom inconnu lèvent une RangeError.
+//
+// descriptionDuMonde(monde) rend la description de l'état d'un monde que la distance d'écran lit : maille, tic,
+// propriétaire (255 aux murs) et D des arêtes du joueur.
+import {
+  disposition, CE_M, CE_SAT, CE_JEUNESSE, CE_STOCK, VE_D, VE_QM, ARETE_DX, ARETE_DY, GI_LIGNES, TA_LIGNES, EP_LIGNES, JE_PREMIER,
+  JE_LARGEUR, JE_LIGNES, CO_LIGNES, ST_LIGNES, TR_LIGNES, EV_LIGNES, PROPRIO_MUR, JOUEUR, VIDE, REPU_PROVISOIRE, EVENEMENTS,
+  TYPES_EPINGLE, CLASSES_TACHE, CLASSES_TRONCON, TYPES_STRUCTURE, CLASSES_STRUCTURE, NUTRIMENTS, coderTenu, coderStructure, coderEtat,
+} from '../../src/logique/trame-format.js';
+
+const BILAN = ['revenu', 'entretien', 'pertes', 'echanges', 'surplus', 'arrondi', 'ecart'];
+
+function code(table, v, quoi) {
+  if (typeof v === 'number') return v;
+  if (typeof v === 'string' && Object.hasOwn(table, v)) return table[v];
+  throw new RangeError(`fabrique : ${quoi} inconnu : ${v}`);
+}
+
+function liste(l, max, quoi) {
+  const t = l ?? [];
+  if (t.length > max) throw new RangeError(`fabrique : ${t.length} ${quoi}, ${max} au plus`);
+  return t;
+}
+
+const estTableau = v => Array.isArray(v) || ArrayBuffer.isView(v);
+const valeur = (v, x, y, i) => (typeof v === 'function' ? v(x, y, i) : v);
+
+function lireCarte(carte, W, H) {
+  const h = carte.length, w = h > 0 ? carte[0].length : 0;
+  if ((W !== undefined && W !== w) || (H !== undefined && H !== h)) throw new RangeError(`fabrique : carte de ${w} × ${h}, maille ${W} × ${H}`);
+  const proprio = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    if (carte[y].length !== w) throw new RangeError(`fabrique : la rangée ${y} de la carte n'a pas ${w} caractères`);
+    for (let x = 0; x < w; x++) {
+      const c = carte[y][x];
+      if (c === '#') proprio[y * w + x] = PROPRIO_MUR;
+      else if (c === '.') proprio[y * w + x] = 0;
+      else if (c >= '1' && c <= '4') proprio[y * w + x] = c.charCodeAt(0) - 48;
+      else throw new RangeError(`fabrique : caractère inconnu dans la carte : « ${c} »`);
+    }
+  }
+  return { W: w, H: h, proprio };
+}
+
+/** Écrit la trame décrite par `d` dans `tampon` (ou un ArrayBuffer neuf) et le rend. */
+export function fabriquerTrame(d, tampon) {
+  let W = d.W, H = d.H, proprio;
+  if (d.carte) ({ W, H, proprio } = lireCarte(d.carte, W, H));
+  const D = disposition(W, H), N = D.N, P = D.parties;
+  if (!proprio) {
+    proprio = new Uint8Array(N);
+    if (d.proprio) {
+      if (d.proprio.length !== N) throw new RangeError(`fabrique : proprio de ${d.proprio.length} valeurs, N = ${N}`);
+      proprio.set(d.proprio);
+    } else {
+      for (let x = 0; x < W; x++) { proprio[x] = PROPRIO_MUR; proprio[(H - 1) * W + x] = PROPRIO_MUR; }
+      for (let y = 0; y < H; y++) { proprio[y * W] = PROPRIO_MUR; proprio[y * W + W - 1] = PROPRIO_MUR; }
+    }
+  }
+  const t = tampon ?? new ArrayBuffer(D.taille);
+  if (!(t instanceof ArrayBuffer)) throw new TypeError('fabrique : le tampon est un ArrayBuffer');
+  if (t.byteLength < D.taille) throw new RangeError(`fabrique : tampon de ${t.byteLength} octets, la trame en fait ${D.taille}`);
+  new Uint8Array(t, 0, D.taille).fill(0);
+  const o = new DataView(t);
+  const u8 = (p, r, v) => o.setUint8(P[p].decalage + r, v);
+  const i16 = (p, r, v) => o.setInt16(P[p].decalage + 2 * r, v, true);
+  const i32 = (p, r, v) => o.setInt32(P[p].decalage + 4 * r, v, true);
+  const u32 = (p, r, v) => o.setUint32(P[p].decalage + 4 * r, v, true);
+  const f32 = (p, r, v) => o.setFloat32(P[p].decalage + 4 * r, v, true);
+
+  // 1. En-tête.
+  let vivantes = 0;
+  for (let i = 0; i < N; i++) if (proprio[i] >= 1 && proprio[i] <= 4) vivantes++;
+  const tic = d.tic ?? 0;
+  u32('entete', 0, tic); u32('entete', 1, d.pouls ?? Math.floor(tic / 60)); u32('entete', 2, W); u32('entete', 3, H);
+  u32('entete', 4, d.vivantes ?? vivantes);
+
+  // 2, 3, 4, 6, 19. Champs par cellule.
+  const joueur = i => proprio[i] === JOUEUR;
+  const parJoueur = (v, defaut, ecrire) => {
+    for (let i = 0; i < N; i++) {
+      const x = i % W, y = (i - x) / W;
+      if (estTableau(v)) ecrire(i, v[i]);
+      else if (joueur(i)) ecrire(i, v === undefined ? defaut : valeur(v, x, y, i));
+    }
+  };
+  parJoueur(d.m, 1, (i, v) => f32('cellules', 4 * i + CE_M, v));
+  parJoueur(d.sat, 1, (i, v) => f32('cellules', 4 * i + CE_SAT, v));
+  parJoueur(d.jeunesse, 0, (i, v) => f32('cellules', 4 * i + CE_JEUNESSE, v));
+  parJoueur(d.stock, 0, (i, v) => f32('cellules', 4 * i + CE_STOCK, v));
+  parJoueur(d.phi, 0.5, (i, v) => f32('phi', i, v));
+  const revele = new Uint8Array(N);
+  for (let i = 0; i < N; i++) {
+    const x = i % W, y = (i - x) / W;
+    u8('proprio', i, proprio[i]);
+    if (d.structure !== undefined) u8('structure', i, estTableau(d.structure) ? d.structure[i] : valeur(d.structure, x, y, i));
+    revele[i] = d.revele === true ? 1 : estTableau(d.revele) ? (d.revele[i] ? 1 : 0) : typeof d.revele === 'function' ? (d.revele(x, y, i) ? 1 : 0) : 0;
+    u8('revele', i, revele[i]);
+    if (estTableau(d.resteSol)) f32('resteSol', i, d.resteSol[i]);
+    else if (d.resteSol !== undefined && revele[i]) f32('resteSol', i, valeur(d.resteSol, x, y, i));
+  }
+
+  // 5. Veines.
+  if (d.veines) {
+    if (d.veines.length !== 8 * N) throw new RangeError(`fabrique : veines de ${d.veines.length} valeurs, 8·N = ${8 * N}`);
+    for (let r = 0; r < 8 * N; r++) f32('veines', r, d.veines[r]);
+  } else {
+    const relier = d.relier ?? true, Dr = typeof relier === 'number' ? relier : 1;
+    const bloque = (x, y) => proprio[y * W + x] === PROPRIO_MUR || (proprio[y * W + x] !== 0 && proprio[y * W + x] !== JOUEUR);
+    if (relier !== false) for (let i = 0; i < N; i++) {
+      if (!joueur(i)) continue;
+      const x = i % W, y = (i - x) / W;
+      for (let k = 0; k < 4; k++) {
+        const nx = x + ARETE_DX[k], ny = y + ARETE_DY[k];
+        if (nx < 0 || nx >= W || ny >= H || !joueur(ny * W + nx)) continue;
+        if (k >= 2 && (bloque(nx, y) || bloque(x, ny))) continue;
+        f32('veines', 8 * i + VE_D + k, Dr);
+      }
+    }
+    for (const [x0, y0, x1, y1] of d.coupees ?? []) {
+      let [ax, ay, bx, by] = [x0, y0, x1, y1];
+      if (by < ay || (by === ay && bx < ax)) [ax, ay, bx, by] = [x1, y1, x0, y0];
+      const k = [0, 1, 2, 3].find(k => bx - ax === ARETE_DX[k] && by - ay === ARETE_DY[k]);
+      if (k === undefined) throw new RangeError(`fabrique : (${x0}, ${y0}) et (${x1}, ${y1}) ne sont pas voisines`);
+      f32('veines', 8 * (ay * W + ax) + VE_D + k, 0); f32('veines', 8 * (ay * W + ax) + VE_QM + k, 0);
+    }
+    for (const a of d.aretes ?? []) {
+      const i = a.y * W + a.x;
+      if (a.D !== undefined) f32('veines', 8 * i + VE_D + a.k, a.D);
+      if (a.Qm !== undefined) f32('veines', 8 * i + VE_QM + a.k, a.Qm);
+    }
+  }
+
+  // 7. Gisements révélés.
+  const gisements = liste(d.gisements, GI_LIGNES, 'gisements');
+  for (let r = 0; r < GI_LIGNES; r++) {
+    const g = gisements[r], b = 7 * r;
+    if (!g) { f32('gisements', b, VIDE); continue; }
+    const reste = g.reste ?? 0;
+    [g.numero, g.x, g.y, reste, g.resteInitial ?? reste, g.debit ?? 0, coderTenu(g.tenu ?? 0, g.rayon ?? 2)].forEach((v, c) => f32('gisements', b + c, v));
+  }
+  // 8. Taches floues.
+  const taches = liste(d.taches, TA_LIGNES, 'taches');
+  for (let r = 0; r < TA_LIGNES; r++) {
+    const a = taches[r], b = 5 * r;
+    if (!a) { i16('taches', b, VIDE); continue; }
+    [a.numero, a.cx, a.cy, a.rayon ?? 8, code(CLASSES_TACHE, a.classe ?? 1, 'classe de tache')].forEach((v, c) => i16('taches', b + c, v));
+  }
+  // 9. Épingles.
+  const epingles = liste(d.epingles, EP_LIGNES, 'épingles');
+  for (let r = 0; r < EP_LIGNES; r++) {
+    const e = epingles[r], b = 5 * r;
+    if (!e) { i32('epingles', b, VIDE); continue; }
+    [e.numero, e.x, e.y, code(TYPES_EPINGLE, e.type ?? 1, 'type d\'épingle'), e.t0 ?? 0].forEach((v, c) => i32('epingles', b + c, v));
+  }
+  // 10. Jetons.
+  const jetons = d.jetons ?? {}, verrous = liste(jetons.verrous, JE_LIGNES, 'jetons');
+  const verrouilles = verrous.filter(v => (v.fin ?? -1) >= 0).length;
+  i32('jetons', 0, jetons.libres ?? Math.max(0, 2 - epingles.length - verrouilles));
+  for (let j = 0; j < JE_LIGNES; j++) {
+    const v = verrous[j] ?? {}, b = JE_PREMIER + j * JE_LARGEUR;
+    [v.fin ?? -1, v.x ?? -1, v.y ?? -1, code(TYPES_EPINGLE, v.type ?? 0, 'type de cible')].forEach((w, c) => i32('jetons', b + c, w));
+  }
+  // 11. Cœurs.
+  const coeurs = liste(d.coeurs, CO_LIGNES, 'cœurs');
+  for (let r = 0; r < CO_LIGNES; r++) {
+    const c = coeurs[r], b = 12 * r;
+    if (!c) { f32('coeurs', b, VIDE); continue; }
+    const tresor = c.tresor ?? [0, 0, 0], plafond = c.plafond ?? [60, 0, 0], cible = c.cible ?? [-1, -1];
+    let repu = Array.isArray(c.repu) ? c.repu.reduce((s, v, k) => s + (v ? 1 << k : 0), 0) : (c.repu ?? 0);
+    if (c.provisoire) repu |= REPU_PROVISOIRE;
+    [c.x, c.y, ...tresor, ...plafond, repu, c.faim ?? 0, ...cible].forEach((v, k) => f32('coeurs', b + k, v));
+  }
+  // 12, 18. Bilan du pouls et lignes du bilan.
+  NUTRIMENTS.forEach((n, k) => {
+    const bl = d.bilan?.[n] ?? {}, li = d.lignes?.[n] ?? [];
+    BILAN.forEach((nom, c) => f32('bilan', 7 * k + c, bl[nom] ?? 0));
+    for (let c = 0; c < 8; c++) f32('lignes', 8 * k + c, li[c] ?? 0);
+  });
+  // 13, 14. Délié et objectif.
+  i32('delieN', 0, d.delie?.n ?? 0); f32('delieX', 0, d.delie?.x ?? 0);
+  const ob = d.objectif ?? {};
+  [ob.id ?? 0, ob.progres ?? 0, ob.cible ?? 0, ob.fin ?? -1].forEach((v, c) => i32('objectif', c, v));
+  // 15. Structures visibles.
+  const structures = liste(d.structures, ST_LIGNES, 'structures');
+  for (let r = 0; r < ST_LIGNES; r++) {
+    const s = structures[r], b = 5 * r;
+    if (!s) { i32('structures', b, VIDE); continue; }
+    const ty = code(TYPES_STRUCTURE, s.t, 'type de structure');
+    const cl = typeof s.c === 'string' ? CLASSES_STRUCTURE[ty].indexOf(s.c) : (s.c ?? 0);
+    if (cl < 0 || cl >= CLASSES_STRUCTURE[ty].length) throw new RangeError(`fabrique : classe ${s.c} du type ${s.t}`);
+    [s.numero, coderStructure(ty, cl), s.x, s.y, coderEtat(!!s.sursis, s.longueur ?? 0)].forEach((v, c) => i32('structures', b + c, v));
+  }
+  // 16. Tronçons épais.
+  const troncons = liste(d.troncons, TR_LIGNES, 'tronçons');
+  for (let r = 0; r < TR_LIGNES; r++) {
+    const a = troncons[r], b = 6 * r;
+    if (!a) { f32('troncons', b, VIDE); continue; }
+    [a.x0, a.y0, a.x1, a.y1, a.debit ?? 0, code(CLASSES_TRONCON, a.classe ?? 1, 'classe de tronçon')].forEach((v, c) => f32('troncons', b + c, v));
+  }
+  // 17. Événements du tic (une ligne vide a le type 0).
+  const evenements = liste(d.evenements, EV_LIGNES, 'événements');
+  evenements.forEach((e, r) => [code(EVENEMENTS, e.type, 'événement'), e.a1 ?? 0, e.a2 ?? 0, e.a3 ?? 0].forEach((v, c) => i32('evenements', 4 * r + c, v)));
+  return t;
+}
+
+/** La description d'un monde (src/logique/monde.js) pour fabriquerTrame : maille, tic, propriétaire, D des arêtes du joueur. */
+export function descriptionDuMonde(monde) {
+  const W = monde.L, H = monde.H, N = W * H, proprio = new Uint8Array(N), veines = new Float32Array(8 * N);
+  for (let i = 0; i < N; i++) {
+    proprio[i] = monde.mur[i] ? PROPRIO_MUR : monde.proprio[i];
+    if (proprio[i] === JOUEUR) for (let k = 0; k < 4; k++) veines[8 * i + VE_D + k] = monde.D[4 * i + k];
+  }
+  return { W, H, tic: monde.tic, proprio, veines };
+}
