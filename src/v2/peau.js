@@ -66,7 +66,7 @@ export const REGLAGES_PEAU = {
   barreau: 50,        // la gaine d'un tronc : une arête dont les deux bouts touchent (à une cellule près) une veine tant de fois plus forte
                       // qu'elle n'est pas montrée comme une veine (les capillaires qui doublent un tronc) ; leurs cellules restent du tissu
   // ---- la crête des veines (dentelle.G) : demi-largeur vue, en cellules, d'une veine de force a : creteMin + (creteMax − creteMin) × a^creteExp ----
-  creteMin: 0.34, creteMax: 0.9, creteExp: 1.1,
+  creteMin: 0.3, creteMax: 1.3, creteExp: 1.1,
   creteDiag: 0.32,    // une veine en diagonale prête cette part de son amplitude aux deux coins de son carré (sans quoi la B-spline l'amincit)
   // ---- les ondes : la maille courbée à l'affichage ----
   courbe: 1,          // 0 : la maille telle quelle ; 1 : courbée
@@ -78,8 +78,9 @@ export const REGLAGES_PEAU = {
   biaisFlux: 0.6,     // la même pour la dérive de la dentelle : elle bat, recule un peu au creux, mais avance vers l'aval
   // ---- le lit : la densité de matière voulue (l'éclat moyen ; la dentelle des tisserands n'en donne que la texture) ----
   litTronc: 1.8,      // un tronc franc
-  litFine: 0.5,       // la veine la plus fine, en part du tronc franc (le niveau de la veine passe de l'un à l'autre)
-  litTissu: 1.0,      // le tissu (biomasse pleine ; 55 % à biomasse nulle : une cellule vivante n'est jamais vide)
+  litFine: 0.75,      // la veine la plus fine, en part du tronc franc (le niveau de la veine passe de l'un à l'autre)
+  litTissu: 0.3,      // le tissu (biomasse pleine ; 55 % à biomasse nulle : une cellule vivante n'est jamais vide) : une membrane sombre,
+                      // pour que la largeur vue d'une veine soit la sienne (l'écran comprime les écarts d'éclat : gamma 1/2,2)
   sursaut: 0.8,       // le front : une cellule neuve s'allume d'autant de plus (sa jeunesse s'éteint en `jeune` tics)
   // ---- les tisserands (agents Physarum, comme la v1) ----
   tisseDensite: 2.0,  // tisserands par texel de piste dans le lit (la v1 en a de l'ordre de 1 à 2 par texel dans son corps)
@@ -105,7 +106,8 @@ export const REGLAGES_PEAU = {
   pleine: 0,                       // banc : 1 rend toutes les places actives (le pire cas du coût) ; les naissances suivent, la population reste la même
   sursautNaissance: 2,             // les naissances sont tant de fois plus probables sur une cellule jeune (le front se peuple vite)
   // ---- la composition ----
-  plancherVeine: 0.18, plancherTissu: 0.22,   // part de la densité voulue qui reste entre les brins (veines, tissu) : la membrane
+  plancherVeine: 0.4, plancherTissu: 0.22,    // part de la densité voulue qui reste là où la piste est nulle (veines : la corde)
+                                              // et entre les brins (tissu : la membrane)
   seuil: 0.65,        // un brin : là où la piste passe tant de fois sa moyenne locale
   douceur: 0.18,      // demi-largeur du bord des brins (en part de la moyenne locale), en plus de l'anticrénelage
   moyenne: 14,        // échelle (unités de monde) de la moyenne locale de la piste
