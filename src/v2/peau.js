@@ -108,8 +108,11 @@ export const REGLAGES_PEAU = {
   // saturation et évaporation sont ceux de la v1. La v1 telle quelle (vitesse 62, capteur 11, diffusion 0,42) remplit les veines
   // de la v2, qui n'ont que 1 à 4 cellules de large, d'un boudin plein (essais c et d, tools/banc/peau-essais.json : trous des troncs
   // 4,6 % de leur enveloppe contre 6,5 % ici, tissu à 0,54 de luminance contre 0,59) ; un capteur et une vitesse moitié moindres,
-  // une diffusion de 0,1, gardent des mailles dans ces veines étroites, avec les murs et la lumière de la v1 ----
-  agent: { vitesse: 29, capteur: 5, angle: 0.55, virage: 0.42, agitation: 0.12, saturation: 1.3, vie: 6, mur: -60 },
+  // une diffusion de 0,1, gardent des mailles dans ces veines étroites, avec les murs et la lumière de la v1. mur : ce que lit un
+  // capteur hors du masque ; à −60 (un mur qu'on fuit de loin) les agents désertent la demi-cellule du bord du masque et les cellules
+  // de tissu au bord du corps restent vides (C3) ; à −0,3 ils longent le bord comme un vide et l'y tapissent (essais j et k :
+  // tissu porté de 0,973 à 0,991 au pire de trois essais, C5 inchangé) ----
+  agent: { vitesse: 29, capteur: 5, angle: 0.55, virage: 0.42, agitation: 0.12, saturation: 1.3, vie: 6, mur: -0.3 },
   decay: 0.90, diff: 0.1,    // évaporation (celle de la v1) et diffusion de la piste, par pas
   hors: 0,            // hors du masque, la piste garde cette part par pas (0 : rien ne reste hors du corps)
   depot: 0.15,        // dépôt d'un agent par pas, en part de la saturation
