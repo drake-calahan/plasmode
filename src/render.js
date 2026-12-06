@@ -556,7 +556,8 @@ void main(){
     }
   } else if(uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) col = vec3(0.004,0.006,0.009);
   col += uFlash*vec3(0.5,0.42,0.2)*cover;
-  o = vec4(max(col, 0.0), 1.0);
+  // alpha : la proximité du corps (la piste, canal B : 1 dans le masque, 0 à la portée du halo) ; l'étalonnage final y borne le halo
+  o = vec4(max(col, 0.0), seule ? 1.0 : clamp(texture(uTrail, uv).b, 0.0, 1.0));
 }`;
 
 // accéléré de fin de boîte : la carte de densité, basse résolution, rendue comme des nappes lumineuses
@@ -867,6 +868,7 @@ const FINAL_FS = `#version 300 es
 precision highp float;
 in vec2 vUv; uniform sampler2D uScene, uBloom; uniform vec2 uRes; uniform float uTime, uBloomK, uFade, uAberr;
 uniform vec4 uMasque;   // peau v2 : le halo s'arrête au verre de la boîte ronde (centre et rayon en pixels de la toile ; w = 1) ; v1 : 0
+uniform float uProche;  // peau v2 : 1, le halo est multiplié par l'alpha de la scène (la proximité du corps) ; v1 : 0
 out vec4 o;
 ${COMMON}
 vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); }
@@ -880,6 +882,7 @@ void main(){
   vec3 b = vec3(texture(uBloom, vUv+off*2.0).r, texture(uBloom, vUv).g, texture(uBloom, vUv-off*2.0).b);
 #endif
   if(uMasque.w > 0.5) b *= 1.0 - smoothstep(-1.0, 2.0, length(gl_FragCoord.xy - uMasque.xy) - uMasque.z);
+  if(uProche > 0.5) b *= clamp(texture(uScene, vUv).a, 0.0, 1.0);
   vec3 col = s + b*uBloomK;
   col *= 1.0 - 0.35*smoothstep(0.35, 0.95, length(c*vec2(1.0, 1.25)));
   col = aces(col*1.15);
@@ -938,6 +941,7 @@ export class Renderer {
     this.man = new Float32Array(8); this.manWalk = [0, 0];
     this.deep = new Float32Array(12); this.mid = new Float32Array(12); this.hot = new Float32Array(12);
     this.masque = new Float32Array(4);     // peau v2 : disque hors duquel le halo s'éteint (rempli par drawPeau ; nul pour la v1)
+    this.proche = 0;                       // peau v2 : 1 le temps de drawPeau (le halo borné par l'alpha de la scène) ; v1 : 0
   }
 
   // shaders allégés (profil Fluide) : compilés à la première demande seulement
@@ -1114,7 +1118,9 @@ export class Renderer {
     else this.masque.fill(0);
     const seule = E.matiere && E.matiere[3] > 0.5;      // outil de banc : la matière seule (ni sprites ni halo)
     if (seule) this.spriteN = 0;
+    this.proche = 1;                                     // le halo s'arrête à la portée que dit l'alpha de la scène (C4)
     this._suite(sim, time, null, seule);
+    this.proche = 0;
   }
 
   // la suite commune aux deux compositions : sprites, obscurité, halo, étalonnage final
@@ -1194,6 +1200,7 @@ export class Renderer {
     gl.uniform1f(pr.u.uFade, this.fade);
     gl.uniform1f(pr.u.uAberr, this.aberr);
     gl.uniform4fv(pr.u.uMasque, this.masque);
+    gl.uniform1f(pr.u.uProche, this.proche ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 }

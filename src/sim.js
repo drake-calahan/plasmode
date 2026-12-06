@@ -935,20 +935,26 @@ in float vDep;
 out vec4 o;
 void main(){ o = vec4(vDep, 0.0, 0.0, 0.0); }`;
 
-// diffusion et évaporation (celles de la v1). R : la piste ; G : le masque (pour les outils de banc). Hors du masque, la piste
-// garde uHors par pas (0 : rien ne reste hors du corps)
+// diffusion et évaporation (celles de la v1). R : la piste ; G : le masque (pour les outils de banc) ; B : la proximité du corps,
+// 1 dans le masque et décroissant d'uProche par texel au-dehors (une dilatation qui avance d'un texel par pas, en octogone : les
+// voisins en diagonale comptent √2), nulle à la portée du halo ; la composition la passe au halo, qui s'arrête là (C4). Hors du
+// masque, la piste garde uHors par pas (0 : rien ne reste hors du corps)
 const PEAU_DIFFUSE_FS = `#version 300 es
 precision highp float;
 precision highp sampler2D;
 uniform sampler2D uTrail, uChamp0;
-uniform float uDecay, uDiff, uHors; uniform vec2 uInv;
+uniform float uDecay, uDiff, uHors, uProche; uniform vec2 uInv;
 out vec4 o;
 void main(){
   ivec2 p = ivec2(gl_FragCoord.xy);
-  float c = texelFetch(uTrail, p, 0).r, s = 0.0;
-  for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++) s += texelFetch(uTrail, p + ivec2(x, y), 0).r;
-  float m = textureLod(uChamp0, gl_FragCoord.xy*uInv, 0.0).r;
-  o = vec4(mix(c, s/9.0, uDiff)*uDecay*mix(uHors, 1.0, smoothstep(0.35, 0.65, m)), m, 0.0, 0.0);
+  float c = texelFetch(uTrail, p, 0).r, s = 0.0, b = 0.0;
+  for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
+    vec4 t = texelFetch(uTrail, p + ivec2(x, y), 0);
+    s += t.r;
+    b = max(b, t.b - uProche*(x != 0 && y != 0 ? 1.4142 : x != 0 || y != 0 ? 1.0 : 0.0));
+  }
+  float m = textureLod(uChamp0, gl_FragCoord.xy*uInv, 0.0).r, dans = smoothstep(0.35, 0.65, m);
+  o = vec4(mix(c, s/9.0, uDiff)*uDecay*mix(uHors, 1.0, dans), m, clamp(max(dans, b), 0.0, 1.0), 0.0);
 }`;
 
 export class SimPeau {
@@ -1127,6 +1133,8 @@ export class SimPeau {
       gl.uniform2f(pr.u.uInv, 1 / this.TW, 1 / this.TH);
       gl.uniform1f(pr.u.uDiff, P.diff);
       gl.uniform1f(pr.u.uHors, P.hors);
+      // la portée du halo hors du masque (cellules) : la proximité y tombe à 0 ; 0 ou moins : le halo ne sort pas du masque
+      gl.uniform1f(pr.u.uProche, P.halo > 0 ? 1 / (P.halo * this.cell * this.finesse) : 1);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       this.trail.swap();
     }

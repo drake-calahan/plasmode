@@ -121,6 +121,7 @@ export const REGLAGES_PEAU = {
   agent: { vitesse: 29, capteur: 5, angle: 0.55, virage: 0.42, agitation: 0.12, saturation: 1.3, vie: 6, mur: -0.3 },
   decay: 0.90, diff: 0.1,    // évaporation (celle de la v1) et diffusion de la piste, par pas
   hors: 0,            // hors du masque, la piste garde cette part par pas (0 : rien ne reste hors du corps)
+  halo: 1,            // portée du halo hors du masque (cellules) : il s'y éteint peu à peu, et rien au-delà (C4 : 1,5 cellule au plus)
   depot: 0.15,        // dépôt d'un agent par pas, en part de la saturation
   depotFlux: 0,       // le flux module le dépôt : au plein débit net, un agent dépose (1 + depotFlux) fois plus (les troncs luisent)
   biaisCap: 0.2,      // le flux net tire le cap des agents vers l'aval (au plus fort du battement, en part du virage)
@@ -180,7 +181,7 @@ export class Peau {
       courant: new Float32Array(4),           // biais de cap vers l'aval, élan vers l'aval, -, -
       pulsation: new Float32Array(4),         // l'onde du pouls : nombre d'onde (par unité), phase (ω t), netteté, amplitude (0 au creux)
       pulsK: new Float32Array(4),             // surcroît de dépôt sur l'onde, éclat dans la composition, -, -
-      dep: new Float32Array(4), decay: new Float32Array(4), diff: this.R.diff, hors: this.R.hors,
+      dep: new Float32Array(4), decay: new Float32Array(4), diff: this.R.diff, hors: this.R.hors, halo: this.R.halo,
       actifs: agents,
       trait: new Float32Array(4),             // trait de secours (débogage) : demi-largeur de base, pente (× force)
       secours: 0,
@@ -218,7 +219,7 @@ export class Peau {
     // dépôt d'un agent par pas : à la densité voulue (densite agents par texel, poids 1) et sans diffusion, la piste vaudrait
     // depot × saturation × densite / (1 − decay)
     P.dep[0] = R.depot * a.saturation; P.dep[1] = R.depotFlux; P.dep[2] = R.eclatFront || 0; P.dep[3] = R.dureeFront || 1;
-    P.decay[0] = R.decay; P.decay[1] = 0; P.decay[2] = 0; P.decay[3] = 0; P.diff = R.diff; P.hors = R.hors;
+    P.decay[0] = R.decay; P.decay[1] = 0; P.decay[2] = 0; P.decay[3] = 0; P.diff = R.diff; P.hors = R.hors; P.halo = R.halo ?? 1;
     P.matiere[0] = this.ech;
     this._naissances();
   }
