@@ -57,9 +57,15 @@ Indices du monde (i = y·L + x) ; la maille est bordée de murs. Arêtes rangée
 8. **Proto-nœuds** : un par site ancré, un par cellule de degré ≠ 2 (adjacence réduite : une diagonale ne compte pas si
    l'un des deux 4-voisins qu'elle longe est présent) et le cœur.
 9. **Segments** : marche le long des cellules de degré 2 entre deux proto-nœuds ; longueur par cordes (un point d'appui
-   toutes les 4 cellules, et aux bouts ; un segment qui touche un site est mesuré jusqu'à son centre) ; puis
-   **assemblage** : deux nœuds reliés par au plus `fusion` cellules sont fusionnés, et chaque segment reçoit sa
-   conductance moyenne, sa conductance harmonique, son débit, son volume et sa largeur.
+   toutes les 4 cellules, et aux bouts ; un segment qui touche un site est mesuré jusqu'à son centre) ; liens directs
+   entre nœuds voisins et entre un nœud et un site voisin. **Liens site–site** (ajout du portage, défaut relevé par le
+   contradicteur : deux gisements collés n'étaient pas reliés, d'où de faux ponts et un cycle perdu) : deux sites ancrés
+   qui se touchent (une cellule de l'un voisine d'une cellule de l'autre ; une diagonale au coin d'un mur ne compte pas)
+   reçoivent un lien sans cellule, un seul par paire, long de la distance entre leurs centres, de la conductance et du
+   débit de la plus forte arête du corps qui traverse le contact (seuilBas à défaut). Puis **assemblage** : deux nœuds
+   reliés par au plus `fusion` cellules sont fusionnés (jamais deux sites), un segment d'au plus `fusion` cellules qui
+   double le lien de deux sites collés est retiré (il n'enferme aucune face), et chaque segment reçoit sa conductance
+   moyenne, sa conductance harmonique, son débit, son volume et sa largeur.
 
 Types de nœuds : bout, jonction, gisement, passage (cœur de degré 2), isolé.
 

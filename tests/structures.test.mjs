@@ -151,7 +151,9 @@ test('structures : fermeture qui ne traverse pas un mur', () => {
   veine(d, [[15, 29], [55, 29]], 20, 1); veine(d, [[15, 31], [55, 31]], 20, 1);
   passer(d, 1); const X = d.X;
   for (let x = 16; x <= 54; x++) assert.equal(X.m[30 * d.monde.L + x], 0, 'aucune cellule de mur dans le masque');
-  assert.equal(X.nS, 2, 'deux segments distincts de part et d\'autre du mur');
+  let veines = 0; for (let s = 0; s < X.nS; s++) if (X.scFin[s] > X.scDeb[s]) veines++;
+  assert.equal(veines, 2, 'deux segments de veine distincts de part et d\'autre du mur');
+  assert.equal(X.nS - veines, 2, 'aux deux bouts du mur, les gisements se touchent : deux liens site–site (un cycle autour du mur)');
 });
 
 test('structures : hystérésis du masque (veine qui oscille autour du seuil)', () => {
@@ -216,6 +218,35 @@ test('structures : isthme (corps qui se scinde à l\'érosion) ; porte remplie p
   // appendice de 3 × 3 au bout d'un couloir : moins de 3 % de la biomasse
   const a = mondeDessin(); tissu(a, 5, 5, 34, 34); tissu(a, 35, 19, 44, 21); tissu(a, 45, 17, 49, 23);
   assert.equal(parType(passer(a), 'isthme').length, 0, 'appendice léger : pas un isthme');
+});
+
+// ---------------------------------------------------------------------------------------------- points des contradicteurs
+
+// deux gisements collés (G1, G2), chacun relié par sa veine à un troisième (G3, le cœur) ; `bord` : une veine longe aussi
+// le contact des deux gisements
+function colles({ ecart = 4, bord = false } = {}) {
+  const d = mondeDessin(); grain(d, 20, 20); grain(d, 20 + ecart, 20); grain(d, 40, 45); coeur(d, 40, 45);
+  veine(d, [[20, 20], [20, 45], [40, 45]], 40, 1); veine(d, [[20 + ecart, 20], [36 + ecart, 20], [40, 45]], 40, 1); veine(d, [[20, 20], [20 + ecart, 20]], 40, 1);
+  if (bord) veine(d, [[12, 23], [34, 23]], 40, 1);
+  return d;
+}
+test('structures : deux gisements collés sont reliés (cycle gardé, ni pont ni charnière) ; faces = cycles', () => {
+  for (const ecart of [10, 4, 3]) {
+    const d = colles({ ecart }), r = passer(d, 14), X = d.X;
+    const n1 = X.gNoeud[0], n2 = X.gNoeud[1]; let lien = -1;
+    for (let s = 0; s < X.nS; s++) if ((X.sA[s] === n1 && X.sB[s] === n2) || (X.sA[s] === n2 && X.sB[s] === n1)) lien = s;
+    assert.ok(lien >= 0, `écart ${ecart} : un segment relie G1 et G2`);
+    assert.equal(r.tableau.cycles, 1, `écart ${ecart} : un cycle`); assert.equal(X.nF, 1, `écart ${ecart} : une face`);
+    assert.equal(parType(r, 'pont').length + parType(r, 'charniere').length, 0, `écart ${ecart} : ni pont ni charnière (${r.structures.map(s => s.id)})`);
+    assert.equal(parType(r, 'boucle').length, 1, `écart ${ecart} : une boucle`); assert.equal(r.tableau.fragilite, 0);
+    if (ecart <= 4) { proche(X.sLen[lien], Math.hypot(X.gX[0] - X.gX[1], X.gY[0] - X.gY[1]), 1e-9, 'longueur du lien : distance entre les centres (barycentres)'); proche(X.sD[lien], 40, 0.01, 'conductance du lien : la veine qui traverse le contact'); }
+  }
+  // une veine longe le contact : les cellules voisines des deux gisements ne doublent pas le lien
+  for (const ecart of [4, 3]) {
+    const d = colles({ ecart, bord: true }), r = passer(d, 14), X = d.X;
+    assert.equal(X.nF, r.tableau.cycles, `écart ${ecart}, veine le long du contact : faces (${X.nF}) = cycles (${r.tableau.cycles})`);
+    assert.equal(parType(r, 'pont').filter(p => p.a.isole > 0 && (p.a.de === 1 || p.a.vers === 1 || p.a.de === 2 || p.a.vers === 2)).length, 0, 'aucun pont entre G1 et G2');
+  }
 });
 
 // ---------------------------------------------------------------------------------------------- Tarjan, ossature, faces

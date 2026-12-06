@@ -42,13 +42,13 @@ export function creerTravail(monde, P) {
     coeurMasque: false, coeurSq: -1, coeurSite: -1, noeudCoeur: -1, fluxTotal: 0, nSitesGraphe: 0,
     // --- gisements (sites) : index déduit de monde.gisement, refait quand le nombre de gisements ou les murs changent ---
     sitesVersion: -1, nSites: 0, sitesIgnores: 0, siteDeb: I(G + 1), siteCells: I(N), gX: F(G), gY: F(G), gRayon: F(G), gTaille: I(G),
-    gVivant: U(G), gTouche: U(G), gNoeud: I(G).fill(-1), gMarque: I(G), gListe: I(G),
+    gVivant: U(G), gTouche: U(G), gNoeud: I(G).fill(-1), gMarque: I(G), gListe: I(G), gLien: I(G), lienDe: I(G), stLien: 0,
     // distances entre gisements (arbre couvrant minimal) : −1 = pas encore calculée ; refaites avec les murs et les gisements
     dGeo: new Float32Array(G * G).fill(-1), dLibre: new Int8Array(G * G).fill(-1), dGeoMurs: -1, distances: creerDistances(L, H), sourceGeo: I(1),
     // --- graphe : proto-nœuds, nœuds, segments ---
     pnCell: I(CN), pnSite: I(CN), uf: I(CN), pnId: I(CN), nProto: 0,
     nN: 0, nX: F(CN), nY: F(CN), nType: U(CN), nSite: I(CN), nDeg: I(CN), nCell: I(CN), nVol: F(CN), nNb: I(CN),
-    nS: 0, sA: I(CS), sB: I(CS), sLen: F(CS), sD: F(CS), sDs: F(CS), sQ: F(CS), sLarg: F(CS), sVol: F(CS), scDeb: I(CS), scFin: I(CS),
+    nS: 0, nsSite0: 0, nsSite1: 0, sLienD: F(CS), sLienQ: F(CS), sA: I(CS), sB: I(CS), sLen: F(CS), sD: F(CS), sDs: F(CS), sQ: F(CS), sLarg: F(CS), sVol: F(CS), scDeb: I(CS), scFin: I(CS),
     adjDeb: I(CN + 1), adjSeg: I(2 * CS), adjAutre: I(2 * CS),
     // --- analyse ---
     comp: I(CN), disc: I(CN), low: I(CN), parSeg: I(CN), it: I(CN), pileT: I(CN), cnt: I(CN), sepN: I(CN), sepT: I(CN),

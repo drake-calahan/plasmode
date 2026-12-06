@@ -318,7 +318,37 @@ export function tracer(monde, X) {
       scDeb[ns] = pos; scFin[ns] = pos; sA[ns] = a; sB[ns] = Bn; sLen[ns] = len; ns++;
     }
   }
-  X.nS = ns; X.nProto = np;
+  // liens site–site : deux sites ancrés qui se touchent (une cellule de l'un voisine d'une cellule de l'autre ; une
+  // diagonale au coin d'un mur ne compte pas), sans cellule entre eux ; un seul lien par paire, long de la distance entre
+  // les centres ; conductance et débit : ceux de la plus forte arête du corps qui traverse le contact (assembler)
+  X.nsSite0 = ns;
+  const gis = monde.gisement, D = monde.D, mur = monde.mur, proprio = monde.proprio, id = X.id, nSites = X.nSites;
+  const { siteDeb, siteCells, vDecal, aDecal, dOx, dOy, gLien, lienDe, sLienD, sLienQ, gX, gY } = X;
+  for (let a = 0; a < ngl; a++) {
+    const g = gListe[a], A = gNoeud[g]; if (A < 0) continue;
+    const stl = ++X.stLien;
+    for (let k = siteDeb[g]; k < siteDeb[g + 1]; k++) {
+      const p = siteCells[k];
+      for (let dd = 0; dd < 8; dd++) {
+        const r = p + vDecal[dd]; if (m[r] !== 2) continue;
+        const h = gis[r] - 1; if (h <= g || h >= nSites || gNoeud[h] < 0) continue;
+        if (dd >= 4 && (mur[p + dOx[dd]] || mur[p + dOy[dd]])) continue;
+        const e = 4 * p + aDecal[dd], dv = proprio[p] === id && proprio[r] === id ? D[e] : 0;
+        if (gLien[h] !== stl) {
+          if (ns >= X.CS) { X.debordeSegments++; continue; }
+          gLien[h] = stl; lienDe[h] = ns; const ex = gX[g] - gX[h], ey = gY[g] - gY[h];
+          scDeb[ns] = pos; scFin[ns] = pos; sA[ns] = A; sB[ns] = gNoeud[h]; sLen[ns] = Math.sqrt(ex * ex + ey * ey); sLienD[ns] = dv; sLienQ[ns] = dv > 0 ? debit(monde, e) : 0; ns++;
+        } else { const s2 = lienDe[h]; if (dv > sLienD[s2]) { sLienD[s2] = dv; sLienQ[s2] = debit(monde, e); } }
+      }
+    }
+  }
+  X.nS = ns; X.nsSite1 = ns; X.nProto = np;
+}
+// Les sites g et h ont-ils un lien site–site à cette passe ?
+function lieSites(X, g, h) {
+  const { sA, sB, pnSite } = X;
+  for (let k = X.nsSite0; k < X.nsSite1; k++) { const a = pnSite[sA[k]], b = pnSite[sB[k]]; if ((a === g && b === h) || (a === h && b === g)) return true; }
+  return false;
 }
 
 function trouver(uf, x) { while (uf[x] !== x) { uf[x] = uf[uf[x]]; x = uf[x]; } return x; }
@@ -359,6 +389,11 @@ export function assembler(monde, X) {
   for (let k = 0; k < ns; k++) {
     const pa = sA[k], pb = sB[k], a = pnId[pa], b = pnId[pb], d0 = scDeb[k], d1 = scFin[k];
     if (a === b && d1 - d0 <= Lfus) { for (let c = d0; c < d1; c++) nVol[a] += X5[5 * segCells[c] + 2]; continue; }
+    // un segment court entre deux sites collés (cellule voisine des deux, ou cellule-nœud fusionnée dans l'un) double leur
+    // lien site–site, sans face entre eux : retiré, sa matière va au premier nœud
+    if (d1 - d0 <= Lfus && (k < X.nsSite0 || k >= X.nsSite1) && nSite[a] >= 0 && nSite[b] >= 0 && X.nsSite1 > X.nsSite0 && lieSites(X, nSite[a], nSite[b])) {
+      for (let c = d0; c < d1; c++) nVol[a] += X5[5 * segCells[c] + 2]; continue;
+    }
     let xd = 0, xi = 0, xq = 0, xl = 0, xv = 0, nh = 0; const nb = d1 - d0;
     // section d'une cellule du squelette : sa conductance de veine ; à défaut (tissu sans veine, poche bouchée par la
     // fermeture), celle du tissu ; une cellule sans aucune conductance est sautée
@@ -367,6 +402,7 @@ export function assembler(monde, X) {
       sD[w] = xd / nb; sQ[w] = xq / nb; sLarg[w] = xl / nb;
     }
     if (nh) sDs[w] = nh / xi;
+    else if (k >= X.nsSite0 && k < X.nsSite1) { const dv = X.sLienD[k] > 0 ? X.sLienD[k] : Tlo; sDs[w] = dv; sD[w] = dv; sQ[w] = X.sLienQ[k]; sLarg[w] = 1; }
     else {      // lien direct, ou segment dont aucune cellule n'a de section : celle des cellules des nœuds
       const qa = pnCell[pa], qb = pnCell[pb]; let c2 = 0, yd = 0, yq = 0;
       if (qa >= 0 && X5[5 * qa] > 0) { yd += X5[5 * qa]; yq += X5[5 * qa + 1]; c2++; } if (qb >= 0 && X5[5 * qb] > 0) { yd += X5[5 * qb]; yq += X5[5 * qb + 1]; c2++; }
