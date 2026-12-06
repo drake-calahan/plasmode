@@ -6,18 +6,19 @@
 // La passe est refaite avec les fonctions exportées, dans l'ordre exact de passeStructures, pour lire l'usage de chaque
 // capacité au moment où il est le plus grand : proto-nœuds et segments à la fin du tracé (avant les fusions), faces,
 // candidats et cellules de leurs empreintes après les détecteurs, pistes et cellules de leurs empreintes après le suivi
-// (cellules vivantes et réserve occupée), paires de votes (le plus grand des types), noyaux du corps érodé assez lourds
-// pour être des parts (isthme), gisements, terminaux du tableau de bord. Scènes : la partie de référence (`graines`), la
-// scène avec obstacle (graines 7, 8, 9), la scène de croissance (sceneCroissance : jusqu'à plus de 7 000 cellules,
-// 8 000 tics), un disque d'environ 10 000 cellules sur gélose (1 300 tics), les graphes maillés du contradicteur aux pas
-// 8, 6 et 5 (100 passes chacun). Le résultat donne le plus grand usage de chaque capacité et la scène où il a été vu.
+// (pistes vivantes ; les pistes éteintes, noms réservés, comptées à part), paires de votes (le plus grand des types),
+// noyaux du corps érodé assez lourds pour être des parts (isthme), gisements, terminaux du tableau de bord. Scènes : la
+// partie de référence (`graines`), la scène avec obstacle (graines 7, 8, 9), la scène de croissance (sceneCroissance :
+// jusqu'à plus de 7 000 cellules, 8 000 tics), un disque d'environ 10 000 cellules sur gélose (1 300 tics), les graphes
+// maillés du contradicteur aux pas 8, 6 et 5 (100 passes chacun). Le résultat donne le plus grand usage de chaque
+// capacité et la scène où il a été vu.
 
 import { avancer, ordre } from '../src/logique/monde.js';
 import { preparer, reconnaitre } from '../src/logique/structures/installation.js';
 import { balayer, masqueBrut, fermer, ancrer, sections, amincir, elaguer, tracer, assembler } from '../src/logique/structures/extraction.js';
 import { tarjan, ossature, faces, corps } from '../src/logique/structures/analyse.js';
 import { PARAMETRES } from '../src/logique/structures/parametres.js';
-import { E_NPISTES, E_NCELLULES, E_TB, M, NF, P_N } from '../src/logique/structures/etat.js';
+import { E_NPISTES, E_NCELLULES, E_TB, M, NF, P_N, P_ETEINTE } from '../src/logique/structures/etat.js';
 import { sceneJeu, sceneObstacle, sceneCroissance, mondeMaille } from '../tests/aides-structures.mjs';
 import { sceneGelose } from './perf.mjs';
 
@@ -29,7 +30,7 @@ for (let a = 0; a < args.length; a++) {
 }
 
 const CAP = ['maxGisements', 'maxNoeuds', 'maxSegments', 'maxFaces', 'maxCandidats', 'cellulesCandidats', 'maxPistes', 'cellulesPistes', 'maxPaires', 'maxNoyaux', 'maxTerminaux'];
-const max = Object.fromEntries(CAP.map(c => [c, { v: 0, ou: '' }])), vivantes = { v: 0, ou: '' };
+const max = Object.fromEntries(CAP.map(c => [c, { v: 0, ou: '' }])), eteintes = { n: 0, c: 0, ou: '' };
 const noter = (cap, v, ou) => { if (v > max[cap].v) max[cap] = { v, ou }; };
 
 function passe(monde, ou) {
@@ -44,9 +45,13 @@ function passe(monde, ou) {
     reconnaitre(monde, X, org);
     const S = org.structEtat, Pi = org.structPistes;
     noter('maxCandidats', X.nCand2 + X.debordeCandidats, ou); noter('cellulesCandidats', X.cPos / monde.N, ou);
-    noter('maxPistes', S[E_NPISTES], ou); noter('cellulesPistes', S[E_NCELLULES], ou); noter('maxPaires', X.nPaires, ou);
+    // pistes et cellules hors pistes éteintes (noms réservés : au plus la moitié de la table et de la réserve, cédées aux
+    // pistes vivantes quand la place manque), comptées à part
+    let nv = 0, cv = 0, ne = 0, ce = 0;
+    for (let k = 0; k < S[E_NPISTES]; k++) { const n = Pi[k * NF + P_N]; if (Pi[k * NF + P_ETEINTE]) { ne++; ce += n; } else { nv++; cv += n; } }
+    noter('maxPistes', nv, ou); noter('cellulesPistes', cv, ou); noter('maxPaires', X.nPaires, ou);
     noter('maxNoyaux', X.nNoyaux, ou); noter('maxTerminaux', Math.max(0, S[E_TB + M.terminaux]) + X.debordeTerminaux, ou);
-    let v = 0; for (let k = 0; k < S[E_NPISTES]; k++) v += Pi[k * NF + P_N]; if (v > vivantes.v) vivantes.v = v, vivantes.ou = ou;
+    if (ne > eteintes.n) eteintes.n = ne, eteintes.ou = ou; if (ce > eteintes.c) eteintes.c = ce;
   }
 }
 function jouer(s, tics, ou) {
@@ -69,4 +74,4 @@ for (const c of CAP) {
   const val = PARAMETRES[c][0], u = max[c];
   console.log(`  ${c.padEnd(18)} ${String(val).padStart(6)} ${PARAMETRES[c][1].padEnd(10)} plus grand usage ${(c === 'cellulesCandidats' ? u.v.toFixed(2) : String(u.v)).padStart(7)} (${(100 * u.v / val).toFixed(1)} %) — ${u.ou}`);
 }
-console.log(`  (cellules vivantes des empreintes des pistes, au plus : ${vivantes.v} — ${vivantes.ou})`);
+console.log(`  (pistes éteintes, noms réservés, au plus : ${eteintes.n} pistes — ${eteintes.ou} ; ${eteintes.c} cellules)`);

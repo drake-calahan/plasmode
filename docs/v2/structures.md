@@ -157,6 +157,14 @@ Une piste est une structure suivie d'une passe à l'autre. Pour chaque type, dan
    autres — sans événement, puis devient **latente** (cachée, elle garde son identité si elle revient) pendant
    `memoire` (15) passes (45 pour les ponts et charnières), puis elle **finit** ; une piste non confirmée
    absente finit tout de suite. Un changement de classe demande `classeDelai` (3) passes consécutives.
+   **Nom réservé** (ajout du portage) : une structure finie devient une piste **éteinte** — invisible, jamais appariée —
+   qui garde son nom, son empreinte et sa dernière observation pendant `memoireNom` (300) passes. Une piste confirmée
+   sans reprise qui est la même structure (même type ; même clé pour un delta, sinon au moins `renom` (80 %) des
+   cellules de chacune des deux empreintes à une cellule près de l'autre) reprend ce nom : événement « retour », absence
+   comptée depuis la dernière observation, vie neuve (sa naissance est la sienne : la fin a déjà publié la durée de la
+   précédente). Avec les vivantes, les éteintes n'occupent jamais plus de la moitié de la table des pistes ni de la
+   réserve des empreintes : au-delà, la plus longtemps absente est oubliée d'abord (sans débordement compté). Au plus 95
+   éteintes vues (scène de croissance, 1 456 cellules ; `node tools/plafonds-structures.mjs`).
 4. **Démentis**, après le bilan de tous les types : deux structures contraires visibles ne sont jamais affichées l'une
    sur l'autre — une coupe (pont, charnière) et une boucle (une cellule de segment est sur un cycle ou sur un pont,
    jamais les deux), un tronc et une empreinte (une veine porte, ou ne porte plus). Quand l'une est observée à la passe et
@@ -244,7 +252,7 @@ observation (et `partLissee` pour un tronc), plus une valeur propre au genre.
 |---|---|---|---|---|
 | premier | première confirmation d'un type pour l'organisme | 1 | la passe | — |
 | naissance | confirmation suivante | poids du type (1 à 3) | la passe | — |
-| retour | une piste latente revient, ou une confirmée reprend l'identité d'une latente | 3 | la passe | `absence` (s) |
+| retour | une piste latente revient, ou une confirmée reprend l'identité d'une latente, ou le nom réservé d'une structure finie (§ 5) | 3 | la passe | `absence` (s, depuis la dernière observation) |
 | classe | changement de classe tenu `classeDelai` passes | poids de la classe | la passe | `avant` (classe d'avant) |
 | fin | une confirmée finit (après sursis et mémoire) | 3 si elle a vécu moins de `finCourte` (30 s), sinon poids du type | **la dernière observation** | `cause` pour un fragment : `reuni` (au moins la moitié de ses cellules encore à l'organisme) ou `mort` ; `duree` = dernière observation − naissance |
 | reseau | record du tableau de bord (`structure`, `id` : null) | 1 | la passe | `valeurs = { mesure, niveau, valeur }` |
@@ -386,22 +394,37 @@ prototype : 25,8 Kio en médiane en cours de partie dans ses mesures).
 
 Mesures après 30 s, à chaque passe ; persistance du squelette dans les deux sens (cellules de t + 1 présentes à une
 cellule près dans t, et l'inverse), contre la base « seuil seul » (sans hystérésis, fermeture, élagage ni fusion).
+Définitions de l'outil : une **renaissance** est l'annonce, sous un nom neuf, d'une structure du même type qui recouvre
+à 30 % (à une cellule près) la dernière empreinte d'une structure finie au plus 20 s plus tôt ; un **retour** est la
+réapparition d'une identité dans la liste visible avant sa fin (le clignotement de la consigne 5 f), compté par vie
+(une vie : une annonce, ou un nom repris) ; un **nom repris** est un retour après la fin (nom réservé, § 5) ; une
+**contradiction affichée** est une paire coupe et boucle, ou tronc et empreinte, visibles ensemble sur une cellule
+commune (passes × paires).
 
-| scène | nœuds par passe (variation) | persistance t→t+1 / t+1→t | base seuil seul | troncs < 15 s | renaissances troncs / ponts | retours par tronc annoncé | événements / min |
-|---|---|---|---|---|---|---|---|
-| jeu, 5 graines, bruit 0 | 15,3 (0,20, 1,3 %) | 99,60 / 99,89 % | 99,39 / 99,76 % | 0 % | 2,4 / 12,3 % | 0,15 | 9,3 (1,76 majeurs) |
-| jeu, 5 graines, bruit 0,15 | 13,5 (0,17, 1,3 %) | 99,64 / 99,92 % | 99,40 / 99,77 % | 0 % | 0 / 5,0 % | 0,14 | 8,5 |
-| obstacle, 3 graines, bruit 0 | 12,2 (0,15, 1,3 %) | 99,64 / 99,90 % | 99,30 / 99,65 % | 0 % | 4,0 / 0 % | 0,20 | 7,8 |
-| obstacle, 3 graines, bruit 0,15 | 11,4 (0,14, 1,2 %) | 99,63 / 99,91 % | 99,55 / 99,86 % | 0 % | 4,5 / 0 % | 0,09 | 6,9 |
+| scène | nœuds par passe (variation) | persistance t→t+1 / t+1→t | base seuil seul | troncs < 15 s | renaissances troncs / ponts / charnières | noms repris troncs / ponts / charnières | retours par vie de tronc | contradictions affichées | événements / min |
+|---|---|---|---|---|---|---|---|---|---|
+| jeu, 5 graines, bruit 0 | 15,3 (0,20, 1,3 %) | 99,60 / 99,89 % | 99,39 / 99,76 % | 0 % | 0 / 0 / 0 % | 3 / 19 / 15 | 0,15 | 0 | 9,2 (1,74 majeurs) |
+| jeu, 5 graines, bruit 0,15 | 13,5 (0,17, 1,3 %) | 99,64 / 99,92 % | 99,40 / 99,77 % | 0 % | 0 / 0 / 0 % | 5 / 9 / 7 | 0,14 | 0 | 8,3 |
+| obstacle, 3 graines, bruit 0 | 12,2 (0,15, 1,3 %) | 99,64 / 99,90 % | 99,30 / 99,65 % | 0 % | 0 / 0 / 0 % | 4 / 5 / 7 | 0,20 | 0 | 7,7 |
+| obstacle, 3 graines, bruit 0,15 | 11,4 (0,14, 1,2 %) | 99,63 / 99,91 % | 99,55 / 99,86 % | 0 % | 0 / 0 / 0 % | 2 / 1 / 1 | 0,09 | 0 | 6,7 |
 
-Repères du prototype : persistance ≥ 99 % (tenu), troncs de moins de 15 s ≤ 12 % (tenu), renaissances ≤ 6 % (tenu pour
-les troncs ; pas pour les ponts de la partie de référence sans bruit, 12,3 %, ni les charnières, 10,2 %). Les
-renaissances de ponts suivent des changements de l'ossature : quand une liaison se soude ou se scinde (un nœud de
-jonction disparaît ou apparaît parce qu'une branche est élaguée ou pousse, ou qu'un gisement rejoint le réseau),
-l'empreinte du pont change de plus de la moitié et l'identité n'est pas gardée (graine 11, 212 à 213 s : les liaisons
-G6–n et G1–n deviennent G6–G2 quand le gisement 8 rejoint le réseau, les ponts P1, P3 et P5 sont absents). Avec les
-réglages du prototype, le portage donne les mêmes ponts et les mêmes événements que lui (§ 10.1) : c'est la définition
-du prototype, pas un écart du portage.
+Repères du prototype : persistance ≥ 99 % (tenu), troncs de moins de 15 s ≤ 12 % (tenu), renaissances ≤ 6 % (tenu,
+tous les types, quatre configurations). La part des passes d'affichage sans observation (sursis) est donnée au § 5.
+
+**Renaissances de ponts et de charnières : la cause.** Sans le nom réservé (`--param memoireNom=0`), elles étaient de
+12,3 % (9 sur 73) et 10,2 % (6 sur 59) dans la partie de référence sans bruit, dont 8 sur 9 et 6 sur 6 sur les mêmes
+cellules (au moins 80 % de chaque empreinte à une cellule près de l'autre), après une absence plus longue que le sursis
+et la mémoire des coupes (10 + 45 passes). Exemple, graine 11 : la veine du gisement G1 reste dans le squelette mais
+n'est plus reliée au réseau du tic 2 129 au tic 2 759 (le nœud qui la reliait devient un bout, la liaison sort de
+l'ossature) ; P1, vu pour la dernière fois au tic 2 119, finit (fin publiée au tic 2 679), et la même veine redevient un
+pont, annoncé P10 au tic 2 839 sur les mêmes 10 cellules. Pour le joueur, le nom changeait sur une veine immobile. Ces
+taux dépendent aussi de la fenêtre de mesure : la fin est publiée sursis + mémoire après la dernière observation, et
+une renaissance n'est comptée que si l'annonce suit la fin de moins de 20 s ; avec un sursis de 3, la fin est publiée 7
+passes plus tôt, les mêmes retours tombent hors de la fenêtre et les taux sont de 4,1 % et 3,4 % (outil
+`renaissances.mjs` du contradicteur, `--param memoireNom=0 --param sursis=3`). Avec le nom réservé (§ 5), la même veine
+reprend son nom (« le pont P1 réapparaît ») : 19 noms de ponts et 15 de charnières repris dans la partie de référence
+(absence médiane 69 et 75 passes), aucune renaissance ; la liste visible ne change pas (mêmes sorties, mêmes retours
+par vie : 0,15 par tronc, 0,26 par pont, 0,24 par charnière), seuls les noms changent.
 
 ### 10.5 Coût d'une passe — `node tools/cout-structures.mjs --scenes jeu|gelose|maille [--tailles …] [--pas …]`
 
@@ -456,6 +479,7 @@ D'où viennent les passes longues :
 | écart | raison |
 |---|---|
 | sursis 10 passes au lieu de 3 pour les types à éclipses (tronc, pont, charnière), `sursisCourt` 4 pour les autres | retours d'un tronc dans la liste visible sous 0,2 par tronc annoncé ; les autres types n'ont aucun retour de moins avec un sursis long et sont montrés plus longtemps sans être observés (§ 5, § 10.4) |
+| nom réservé après la fin (`memoireNom`, 300 passes) : la même structure qui revient reprend son nom (« retour ») | le nom ne change plus sur une veine immobile : renaissances de ponts 12,3 % → 0, de charnières 10,2 % → 0 (§ 5, § 10.4) |
 | démentis : une coupe (pont, charnière) et une boucle, un tronc et une empreinte, visibles, jamais affichés sur les mêmes cellules ; celle qui est en sursis devient latente | deux affirmations contraires à l'écran (partie 24, obstacle 137 passes × paires coupe et boucle → 0) ; prix : retours de ponts dans l'obstacle 0,12 → 0,39 (§ 5) |
 | `reamincir` après l'élagage | squelette mince : pas de boucle sans aire comptée comme un cycle sans face (§ 2, § 10.1) |
 | fermeture : une cellule d'un autre organisme compte comme un mur ; une face compte le corps d'un rival à part du vide | deux veines de part et d'autre d'un brin d'un rival ne se soudent pas en un cordon qui l'englobe (§ 2, § 3) |

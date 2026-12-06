@@ -74,6 +74,8 @@ export const PARAMETRES = {
   dementis: [1, '0 ou 1', 'une structure en sursis devient latente quand une structure contraire (coupe et boucle, tronc et empreinte) observée et visible est sur ses cellules (prototype : 0, pas de démentis)'],
   memoire: [15, 'passes', 'passes de mémoire latente après le sursis (cachée, elle garde son identité si elle revient)'],
   memoireCoupe: [45, 'passes', 'mémoire latente des ponts et charnières'],
+  memoireNom: [300, 'passes', 'après sa fin, le nom d\'une structure reste réservé pendant ce nombre de passes : la même structure qui revient (même type, même clé ou au moins `renom` de ses cellules à une cellule près, dans les deux sens) le reprend (« retour ») au lieu d\'un nom neuf (prototype : 0)'],
+  renom: [0.8, '-', 'part des cellules de chaque empreinte, à une cellule près, que la structure revenue doit partager avec la structure finie pour reprendre son nom'],
   recouvrement: [0.5, '-', 'part de cellules communes (sur la plus petite empreinte) pour garder l\'identité'],
   reprise: [0.3, '-', 'une structure tout juste confirmée reprend l\'identité d\'une latente du même type qu\'elle recouvre à cette part (0 : jamais)'],
   classeDelai: [3, 'passes', 'passes consécutives avant un changement de classe'],

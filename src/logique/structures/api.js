@@ -4,10 +4,10 @@
 import { NT, TYPES, T_TRONC, typeDe, valeurAttribut } from './types.js';
 import {
   E_INIT, E_NPISTES, E_PREMIER, E_TB, MESURES, M, DEBORDEMENTS, E_DEBORDE, E_DEBORDE_PASSE, NF, P_TYPE, P_NUM, P_T0, P_TVU, P_MANQUES,
-  P_CONFIRME, P_LATENT, P_CLASSE, P_PART, P_DEB, P_N, P_FORT, P_A,
+  P_CONFIRME, P_LATENT, P_ETEINTE, P_CLASSE, P_PART, P_DEB, P_N, P_FORT, P_A,
 } from './etat.js';
 
-const visible = (Pi, b) => Pi[b + P_CONFIRME] !== 0 && Pi[b + P_LATENT] === 0;
+const visible = (Pi, b) => Pi[b + P_CONFIRME] !== 0 && Pi[b + P_LATENT] === 0 && Pi[b + P_ETEINTE] === 0;
 
 // remplit o avec la piste de rang b (objet réutilisé : l'identifiant n'est refait que s'il change, les attributs sont
 // dans o.a, refait seulement si le type change)

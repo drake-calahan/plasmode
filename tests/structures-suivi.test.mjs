@@ -277,6 +277,41 @@ test('structures : un pont en sursis n\'est jamais affiché sur une boucle obser
   assert.equal(duo, 0, 'cycle rompu : pont et boucle jamais affichés ensemble');
   assert.equal(d.evenements.filter(e => e.structure === 'pont' && (e.genre === 'fin' || e.genre === 'retour')).length, 0, 'ni fin ni retour du pont : il est revenu pendant son sursis');
 });
+// G1 – G2 par une veine droite (un pont) ; un détour ferme un cycle assez longtemps pour que le pont finisse ; puis
+// l'une des deux veines est coupée : le pont revient sur la veine droite, ou naît sur le détour
+function pontQuiRevient(options, couper, attente) {
+  const LIMITE = SURSIS + PARAMETRES.memoireCoupe[0];
+  const d = mondeDessin({ options }); grain(d, 15, 30); grain(d, 55, 30); coeur(d, 15, 30);
+  const droite = veine(d, [[15, 30], [55, 30]], 40, 1);
+  let r = passer(d, 15); const P = parType(r, 'pont'); assert.equal(P.length, 1, 'un pont');
+  const detour = veine(d, [[15, 30], [20, 40], [50, 40], [55, 30]], 40, 1);
+  passer(d, LIMITE + 5 + attente);
+  assert.equal(d.evenements.filter(e => e.genre === 'fin' && e.id === P[0].id).length, 1, 'le cycle dure : fin du pont');
+  const n0 = d.evenements.length;
+  regler(d, couper === 'detour' ? detour : droite, 0, 0);
+  r = passer(d, 15);
+  const apres = d.evenements.slice(n0).filter(e => e.structure === 'pont');
+  return { id: P[0].id, ponts: parType(r, 'pont').map(p => p.id), genres: apres.map(e => e.genre + ' ' + e.id), debordements: r.tableau.debordements };
+}
+test('structures : la même veine qui redevient un pont après sa fin reprend son nom ; une autre veine, ou une absence au-delà de memoireNom, prend un nom neuf', () => {
+  const meme = pontQuiRevient({}, 'detour', 0);
+  assert.deepEqual(meme.ponts, [meme.id], 'la veine droite redevient un pont : même nom');
+  assert.deepEqual(meme.genres, ['retour ' + meme.id], 'un retour, pas une naissance');
+  const autre = pontQuiRevient({}, 'droite', 0);
+  assert.equal(autre.ponts.length, 1); assert.notEqual(autre.ponts[0], autre.id, 'le pont du détour est une autre structure');
+  assert.deepEqual(autre.genres, ['naissance ' + autre.ponts[0]]);
+  const tard = pontQuiRevient({ memoireNom: 5 }, 'detour', 10);
+  assert.equal(tard.ponts.length, 1); assert.notEqual(tard.ponts[0], tard.id, 'au-delà de memoireNom, le nom est oublié');
+  assert.deepEqual(tard.genres, ['naissance ' + tard.ponts[0]]);
+});
+test('structures : une piste éteinte (nom réservé) cède sa place aux pistes vivantes, sans débordement', () => {
+  // table de 8 pistes : quand le pont revient, deux troncs, la boucle et le pont vivants en occupent plus de la moitié ;
+  // le nom réservé est oublié plutôt que de prendre la place d'une piste vivante
+  const petite = pontQuiRevient({ maxPistes: 8 }, 'detour', 0);
+  assert.equal(petite.ponts.length, 1); assert.notEqual(petite.ponts[0], petite.id, 'nom oublié faute de place');
+  assert.equal(petite.debordements.pistes, 0, 'aucune piste vivante sans place');
+  assert.equal(petite.debordements.cellulesPistes, 0);
+});
 test('structures : sans démentis (réglage dementis 0, le prototype), le pont en sursis reste affiché sur la boucle', () => {
   const d = mondeDessin({ options: { dementis: 0 } }); grain(d, 15, 30); grain(d, 55, 30); coeur(d, 15, 30); veine(d, [[15, 30], [55, 30]], 40, 1);
   let r = passer(d, 15); assert.equal(parType(r, 'pont').length, 1, 'un pont');

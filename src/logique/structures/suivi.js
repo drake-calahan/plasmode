@@ -8,7 +8,9 @@
 //      candidats puis des pistes) ;
 //   2. les candidats forts restants ouvrent des pistes ;
 //   3. bilan de chaque piste : confirmation (annonce) après `confirme` observations fortes et la tenue du type, sursis
-//      (long pour les types à éclipses, court sinon), mémoire latente, reprise d'identité, changement de classe, fin.
+//      (long pour les types à éclipses, court sinon), mémoire latente, reprise d'identité, changement de classe, fin ;
+//      une structure finie reste une piste éteinte (invisible, jamais appariée) dont le nom est réservé `memoireNom`
+//      passes : la même structure qui revient (même clé, ou `renom` de chaque empreinte à une cellule près) le reprend.
 // Puis les démentis (deux structures contraires visibles — coupe et boucle, tronc et empreinte — ne sont jamais
 // affichées l'une sur l'autre : celle qui est en sursis quitte la liste quand l'autre est observée).
 // Enfin les pistes finies sont retirées et les empreintes rangées de nouveau, sans trou (ordre de création conservé).
@@ -24,7 +26,7 @@ import { NA, NT, TYPES, T_TRONC, T_BOUCLE, T_EMPREINTE, T_FRAGMENT, valeurAttrib
 import {
   E_NPISTES, E_NCELLULES, E_COMPTEUR, E_PREMIER, NF, P_TYPE, P_NUM, P_T0, P_TVU, P_VUES, P_FORTES, P_MANQUES, P_CONFIRME,
   P_LATENT, P_VU, P_ABSORBE, P_FINI, P_CLE, P_CLASSE, P_CLASSE_VUE, P_CLASSE_N, P_CLASSE_OBS, P_PART, P_FLUX, P_FLUX_REF, P_TABSENT,
-  P_DEB, P_N, P_FORT, P_CAND, P_A,
+  P_DEB, P_N, P_FORT, P_CAND, P_ETEINTE, P_A,
 } from './etat.js';
 
 const STAMP_MAX = 1 << 30;
@@ -67,7 +69,7 @@ function tamponCarte(X) { let st = ++X.stCarte; if (st >= STAMP_MAX) { X.carteSt
 function apparier(X, org, ty) {
   const S = org.structEtat, Pi = org.structPistes, Ce = org.structCellules, np = S[E_NPISTES], nc = X.nCand2, cType = X.cType, lt = X.listeType;
   let nT = 0, nC = 0;
-  for (let k = 0; k < np; k++) if (Pi[k * NF + P_TYPE] === ty) lt[nT++] = k;
+  for (let k = 0; k < np; k++) if (Pi[k * NF + P_TYPE] === ty && !Pi[k * NF + P_ETEINTE]) lt[nT++] = k;   // une piste éteinte n'est jamais appariée
   for (let c = 0; c < nc; c++) if (cType[c] === ty) nC++;
   if (!nT || !nC) return;
   const { cCle, cPris, cDeb, cN, cPool, carteSt, carteVal, votes, votants, paires } = X;
@@ -148,7 +150,7 @@ function reprendre(X, org, ty, k) {
   let meilleure = -1, meilleurV = 0;
   for (let q = 0; q < np; q++) {
     const b = q * NF;
-    if (q === k || Pi[b + P_TYPE] !== ty || !Pi[b + P_CONFIRME] || !Pi[b + P_LATENT] || Pi[b + P_VU] || Pi[b + P_ABSORBE] || Pi[b + P_FINI]) continue;
+    if (q === k || Pi[b + P_TYPE] !== ty || !Pi[b + P_CONFIRME] || !Pi[b + P_LATENT] || Pi[b + P_VU] || Pi[b + P_ABSORBE] || Pi[b + P_FINI] || Pi[b + P_ETEINTE]) continue;
     empreinteDe(X, org, q, EMP_Q);
     const st = tamponCarte(X), tq = EMP_Q.t, dq = EMP_Q.deb, nq = EMP_Q.n;
     for (let a = 0; a < nq; a++) peindre(X, tq[dq + a], r, st, 1);
@@ -159,12 +161,38 @@ function reprendre(X, org, ty, k) {
   return meilleure;
 }
 
+// Nom réservé : piste éteinte du même type (structure finie depuis au plus memoireNom passes) qui est la même structure
+// que la piste k — même clé pour un type à clé (delta : son gisement), sinon au moins `renom` des cellules de chacune
+// des deux empreintes à une cellule près de l'autre ; rend la meilleure (le plus de cellules communes ; à égalité, la
+// plus ancienne) ou −1. Rare : appelée quand une piste est confirmée sans reprise.
+function renommer(X, org, ty, k) {
+  const S = org.structEtat, Pi = org.structPistes, np = S[E_NPISTES], ren = X.P.renom, carteSt = X.carteSt, cle = TYPES[ty].cle === true;
+  empreinteDe(X, org, k, EMP_P);
+  const tp = EMP_P.t, dp = EMP_P.deb, npc = EMP_P.n;
+  let meilleure = -1, meilleurV = -1;
+  for (let q = 0; q < np; q++) {
+    const b = q * NF;
+    if (q === k || Pi[b + P_TYPE] !== ty || !Pi[b + P_ETEINTE] || Pi[b + P_ABSORBE] || Pi[b + P_FINI]) continue;
+    if (cle) { if (Pi[b + P_CLE] === Pi[k * NF + P_CLE]) { meilleure = q; break; } continue; }
+    empreinteDe(X, org, q, EMP_Q);
+    const tq = EMP_Q.t, dq = EMP_Q.deb, nq = EMP_Q.n;
+    let st = tamponCarte(X); for (let a = 0; a < nq; a++) peindre(X, tq[dq + a], 1, st, 1);
+    let n = 0; for (let a = 0; a < npc; a++) if (carteSt[tp[dp + a]] === st) n++;
+    if (n < ren * npc) continue;
+    st = tamponCarte(X); for (let a = 0; a < npc; a++) peindre(X, tp[dp + a], 1, st, 1);
+    let m = 0; for (let a = 0; a < nq; a++) if (carteSt[tq[dq + a]] === st) m++;
+    if (m >= ren * nq && n > meilleurV) { meilleure = q; meilleurV = n; }
+  }
+  return meilleure;
+}
+
 function bilan(monde, X, org, ty) {
   const P = X.P, S = org.structEtat, Pi = org.structPistes, np = S[E_NPISTES], T = X.tic, dt = monde.dt, Ty = TYPES[ty];
   const grace = Ty.eclipses ? P.sursis : P.sursisCourt, limite = grace + (Ty.coupe ? P.memoireCoupe : P.memoire), tenue = Math.round((Ty.lent ? P.tenue : P.dureeMin) / dt);
   const finCourte = Math.round(P.finCourte / dt), deborde = X.debordeType[ty] !== 0, lam = P.troncLissage;
   for (let k = 0; k < np; k++) {
     const b = k * NF; if (Pi[b + P_TYPE] !== ty || Pi[b + P_ABSORBE] || Pi[b + P_FINI]) continue;
+    if (Pi[b + P_ETEINTE]) { if (++Pi[b + P_MANQUES] > limite + P.memoireNom) Pi[b + P_FINI] = 1; continue; }   // nom oublié
     let vu = Pi[b + P_VU] !== 0; const manques = Pi[b + P_MANQUES];
     // tronc : part et flux lissés ; un tronc n'est perdu que si sa part lissée passe sous troncPartBas, sauf s'il porte
     // encore troncGarde du flux qu'il portait à sa confirmation
@@ -193,6 +221,7 @@ function bilan(monde, X, org, ty) {
         if (Pi[b + P_CONFIRME]) {        // la fin est datée de la dernière observation, et sa durée aussi
           const vie = Pi[b + P_TVU] - Pi[b + P_T0];
           evenement(monde, X, org, 'fin', vie < finCourte ? 3 : Ty.poids, ty, b, Pi[b + P_TVU], vie * dt, 'cause', ty === T_FRAGMENT ? causeFragment(monde, X, org, k) : null);
+          if (P.memoireNom > 0) { Pi[b + P_ETEINTE] = 1; continue; }   // éteinte : son nom reste réservé
         }
         Pi[b + P_FINI] = 1; continue;
       }
@@ -208,6 +237,12 @@ function bilan(monde, X, org, ty) {
         const q = Ty.cle || !(P.reprise > 0) ? -1 : reprendre(X, org, ty, k);
         if (q >= 0) {                   // même identité, même naissance : « T3 réapparaît » plutôt que « nouveau tronc T7 »
           const bq = q * NF; Pi[b + P_NUM] = Pi[bq + P_NUM]; Pi[b + P_T0] = Pi[bq + P_T0]; Pi[bq + P_ABSORBE] = 1;
+          evenement(monde, X, org, 'retour', 3, ty, b, T, null, 'absence', (T - Pi[bq + P_TABSENT]) * dt);
+          continue;
+        }
+        const qn = P.memoireNom > 0 ? renommer(X, org, ty, k) : -1;
+        if (qn >= 0) {                  // la même structure revient après sa fin : son nom, une vie neuve (naissance à cette piste)
+          const bq = qn * NF; Pi[b + P_NUM] = Pi[bq + P_NUM]; Pi[bq + P_ABSORBE] = 1;
           evenement(monde, X, org, 'retour', 3, ty, b, T, null, 'absence', (T - Pi[bq + P_TABSENT]) * dt);
           continue;
         }
@@ -234,7 +269,7 @@ function bilan(monde, X, org, ty) {
 // une charnière n'a qu'une cellule, celle de son nœud, qui n'est la cellule d'aucun segment). Une structure observée mais
 // pas encore annoncée ne dément rien : invisible, elle ne contredit pas l'affichage, et une boucle qui ne fait que
 // clignoter ne cache pas les ponts qu'elle double.
-const visible = (Pi, b) => Pi[b + P_CONFIRME] !== 0 && Pi[b + P_LATENT] === 0 && Pi[b + P_FINI] === 0 && Pi[b + P_ABSORBE] === 0;
+const visible = (Pi, b) => Pi[b + P_CONFIRME] !== 0 && Pi[b + P_LATENT] === 0 && Pi[b + P_FINI] === 0 && Pi[b + P_ABSORBE] === 0 && Pi[b + P_ETEINTE] === 0;
 const contraire = (ta, tb) => (ta === T_BOUCLE && TYPES[tb].coupe === true) || (tb === T_BOUCLE && TYPES[ta].coupe === true)
   || (ta === T_TRONC && tb === T_EMPREINTE) || (ta === T_EMPREINTE && tb === T_TRONC);
 const dementissable = ty => ty === T_BOUCLE || ty === T_TRONC || ty === T_EMPREINTE || TYPES[ty].coupe === true;
@@ -289,13 +324,28 @@ function evenement(monde, X, org, genre, poids, ty, b, date, duree, cle, valeur)
 
 // ------------------------------------------------------------------------------------------------- rangement
 
-// Retire les pistes finies ou absorbées et range de nouveau les empreintes, sans trou, dans l'ordre des pistes : celle
-// du candidat pour une piste vue à cette passe, l'ancienne sinon. Une empreinte n'est jamais tronquée. Réserve trop
-// petite (débordement compté) : une piste ancienne vue à cette passe garde la plus petite de ses deux empreintes (les
-// anciennes tenaient dans la réserve, la somme tient donc encore) ; une piste ouverte à cette passe (pas encore
-// confirmée, invisible) qui ne tient pas est abandonnée, sans événement — elle sera rouverte quand la place reviendra.
+// Retire les pistes finies ou absorbées (les éteintes restent, dans la limite de la moitié de la place) et range de
+// nouveau les empreintes, sans trou, dans l'ordre des pistes : celle du candidat pour une piste vue à cette passe,
+// l'ancienne sinon. Une empreinte n'est jamais tronquée. Réserve trop petite (débordement compté) : une piste ancienne
+// vue à cette passe garde la plus petite de ses deux empreintes (les anciennes tenaient dans la réserve, la somme tient
+// donc encore) ; une piste ouverte à cette passe (pas encore confirmée, invisible) qui ne tient pas est abandonnée, sans
+// événement — elle sera rouverte quand la place reviendra.
 function compacter(X, org) {
   const S = org.structEtat, Pi = org.structPistes, Ce = org.structCellules, neuf = X.poolNeuf, cap = neuf.length, np = S[E_NPISTES], usage = S[E_NCELLULES], n0 = X.npAvant;
+  // une piste éteinte ne prend jamais la place d'une piste vivante : avec les vivantes, les éteintes occupent au plus la
+  // moitié de la table et de la réserve des empreintes ; au-delà, la plus longtemps absente est oubliée d'abord (sans
+  // débordement : ce n'est qu'un nom réservé)
+  let nv = 0, cv = 0, ne = 0, ce = 0;
+  for (let k = 0; k < np; k++) {
+    const b = k * NF; if (Pi[b + P_FINI] || Pi[b + P_ABSORBE]) continue;
+    const c = Pi[b + P_CAND], n = c >= 0 ? X.cN[c] : Pi[b + P_N];
+    if (Pi[b + P_ETEINTE]) { ne++; ce += n; } else { nv++; cv += n; }
+  }
+  while (ne > 0 && (2 * (nv + ne) > X.TP || 2 * (cv + ce) > cap)) {
+    let kx = -1, mx = -1;
+    for (let k = 0; k < np; k++) { const b = k * NF; if (Pi[b + P_ETEINTE] && !Pi[b + P_FINI] && !Pi[b + P_ABSORBE] && Pi[b + P_MANQUES] > mx) { mx = Pi[b + P_MANQUES]; kx = k; } }
+    Pi[kx * NF + P_FINI] = 1; ne--; ce -= Pi[kx * NF + P_N];
+  }
   let besoin = 0;
   for (let k = 0; k < np; k++) { const b = k * NF; if (Pi[b + P_FINI] || Pi[b + P_ABSORBE]) continue; const c = Pi[b + P_CAND]; besoin += c >= 0 ? X.cN[c] : Pi[b + P_N]; }
   const plein = besoin > cap; if (plein) X.debordeCellulesPistes += besoin - cap;
