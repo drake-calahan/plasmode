@@ -9,7 +9,7 @@ import { SCALAIRES, PAR_NUTRIMENT, REGLABLES } from '../src/logique/parametres.j
 import { CUMULS, STOCKS } from '../src/logique/corps.js';
 import { avancer, ouverte, arete } from '../src/logique/monde.js';
 import { sceneReference, creerJoueurPrototype } from '../src/logique/scenes.js';
-import { plafondCoeur } from '../src/logique/coeur.js';
+import { plafondCoeur, celluleCoeur } from '../src/logique/coeur.js';
 
 const texte = readFileSync(FICHIER, 'utf8');
 
@@ -46,7 +46,8 @@ test('modele.md : cinq équations (veines, tissu, absorption, cœur et trésor, 
     const avant = {
       vivant: Uint8Array.from(monde.proprio, p => p === org.id ? 1 : 0), D: monde.D.slice(), e: monde.empreinte.slice(), Qm: monde.Qm[0].slice(),
       m: monde.m.slice(), prov: monde.provision[0].slice(), sol: monde.reserve[0].slice(), phi: monde.phi[0].slice(),
-      coeur: org.etat.coeur, tresor: org.etat.tresor[0], revenu: org.etat.revenu[0], tic: monde.tic,
+      coeur: celluleCoeur(org), tresor: org.etat.coeurs.length > 0 ? org.etat.coeurs[0].tresor[0] : 0,
+      prochain: org.etat.coeurs.length > 0 ? org.etat.coeurs[0].prochain : 0, revenu: org.etat.revenu[0], tic: monde.tic,
     };
     avancer(monde);
     const garde = i => avant.vivant[i] === 1 && monde.proprio[i] === org.id && monde.ne[i] < avant.tic;   // vivante avant et après, pas née pendant le tic
@@ -80,14 +81,15 @@ test('modele.md : cinq équations (veines, tissu, absorption, cœur et trésor, 
         vus.absorption++;
       }
     }
-    // § 3.3 et 3.9 : prélèvement du cœur, trésor, revenu
+    // § 3.3 et 3.9 : prélèvement du cœur (le cœur de départ, seul), trésor, revenu ; w_c lue sur la phase du cœur (l'âge
+    // de son dernier battement : prochain − période)
     const c = avant.coeur;
-    if (c >= 0 && c === org.etat.coeur && garde(c)) {
-      const per = P.periodePouls, h = P.prelevement[0] * (1 + P.modulationCoeur * f((avant.tic % per) / per));
+    if (c >= 0 && c === celluleCoeur(org) && org.etat.coeurs.length === 1 && garde(c)) {
+      const per = P.periodePouls, h = P.prelevement[0] * (1 + P.modulationCoeur * f((((avant.tic - avant.prochain) % per + per) % per) / per));
       const phiEtoile = monde.solution[0][c], puits = h > 0 && Math.max(avant.phi[c], 0) > P.phiCoeur[0];
       const q = puits ? Math.max(h * (Math.max(phiEtoile, 0) - P.phiCoeur[0]) * dt, 0) : 0;
       assert.ok(proche(org.etat.prelevement[0], q / dt), `prélèvement au tic ${avant.tic} : ${org.etat.prelevement[0]} contre ${q / dt}`);
-      assert.ok(proche(org.etat.tresor[0], Math.min(avant.tresor + q, plafondCoeur(monde, org, 0))), `trésor au tic ${avant.tic}`);
+      assert.ok(proche(org.etat.coeurs[0].tresor[0], Math.min(avant.tresor + q, plafondCoeur(monde, org, 0))), `trésor au tic ${avant.tic}`);
       assert.ok(proche(org.etat.revenu[0], avant.revenu + (q / dt - avant.revenu) * dt / P.tauRevenu), `revenu au tic ${avant.tic}`);
       if (q > 0) vus.coeur++;
     }

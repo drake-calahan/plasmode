@@ -4,6 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { avancer, soumettre } from '../src/logique/monde.js';
 import { CUMULS } from '../src/logique/corps.js';
+import { celluleCoeur } from '../src/logique/coeur.js';
+import { couperSegment } from '../src/logique/coupe.js';
 import { reference, mondeAleatoire, jouerAuHasard } from './aides.mjs';
 
 const BRULES = ['entretien', 'pompe', 'faim', 'pertes', 'perissable', 'gaspille'];
@@ -19,7 +21,7 @@ function verifier(monde, org, avant, message) {
   for (let k = 0; k < K; k++) {
     let mobile = 0, provision = 0, chantier = 0;
     for (let a = 0; a < org.n; a++) { const i = org.liste[a]; mobile += (P.capacite[k] * monde.m[i] + P.capaciteVeine[k] * monde.vol[i]) * monde.phi[k][i]; provision += monde.provision[k][i]; chantier += monde.chantier[k][i]; }
-    const attendu = { mobile, provision, chantier, tissu: P.composition[k] * bio, tresor: org.etat.tresor[k] };
+    const attendu = { mobile, provision, chantier, tissu: P.composition[k] * bio, tresor: org.etat.coeurs.reduce((t, H) => t + H.tresor[k], 0) };
     for (const s of STOCKS) assert.ok(Math.abs(B[s][k] - attendu[s]) <= 1e-9 * Math.max(1, Math.abs(attendu[s])), `${message} : ${s}[${k}] ${B[s][k]} au lieu de ${attendu[s]}`);
     assert.ok(Math.abs(B.total[k] - STOCKS.reduce((t, s) => t + B[s][k], 0)) <= 1e-12 * Math.max(1, B.total[k]), message);
     assert.equal(B.brule[k], BRULES.reduce((t, c) => t + B[c][k], 0), message);
@@ -39,7 +41,7 @@ test('bilan : une fois par seconde, la dernière seconde (extrait, brûlé, pré
   let avant = null, dernier = -1;
   for (let t = 0; t < 1500; t++) {
     joueur.tic();
-    if (t === 900) { const c = org.etat.coeur, x = c % monde.L, y = (c / monde.L) | 0; soumettre(monde, { type: 'couper', org: 1, x0: x - 6, y0: y + 3, x1: x + 6, y1: y + 5 }); }
+    if (t === 900) { const c = celluleCoeur(org), x = c % monde.L, y = (c / monde.L) | 0; soumettre(monde, { type: 'couper', org: 1, x0: x - 6, y0: y + 3, x1: x + 6, y1: y + 5 }); }
     avancer(monde);
     if (monde.tic % 10 !== 0) { assert.equal(org.etat.bilan.tic, dernier, 'entre deux secondes, le bilan ne bouge pas'); continue; }
     dernier = monde.tic - 1;
@@ -68,8 +70,9 @@ test('bilan : deux organismes et deux nutriments, commandes tirées au sort', ()
 test('bilan : organismeMort une seule fois quand l\'organisme n\'a plus aucune cellule ; le bilan dit 0 cellule', () => {
   const { monde, org, joueur } = reference();
   for (let t = 0; t < 300; t++) { joueur.tic(); avancer(monde); }
-  soumettre(monde, { type: 'couper', org: 1, x0: 10, y0: 45, x1: 110, y1: 45 });
-  monde.organismes[1].P.rayonCoupe = 50;
+  // tout le corps coupé, cœur compris : la commande couper épargne le cœur (cahier du jalon 1, § 7.3, tâche 2), la coupe
+  // entière passe donc par couperSegment (sans arrêt en deçà d'un cœur), au même tic que la commande d'avant
+  couperSegment(monde, org, 10, 45, 110, 45, 50);
   for (let t = 0; t < 60; t++) avancer(monde);
   const morts = monde.evenements.filter(e => e.type === 'organismeMort');
   assert.equal(org.n, 0);

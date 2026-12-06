@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { avancer, soumettre } from '../src/logique/monde.js';
 import { sceneCordon, sceneReference, creerJoueurPrototype, sceneDeuxNutriments } from '../src/logique/scenes.js';
 import { section, dMax, reliesEpais, geodesique, partInterieure, SEUIL } from './mesures.mjs';
+import { celluleCoeur } from '../src/logique/coeur.js';
 
 const GRAINES = [1, 2, 3, 4, 5];
 const SECTIONS = [36, 45, 54];
@@ -121,49 +122,82 @@ test('émergence : l\'exploration sans cible reste clairsemée, graine par grain
 // (écart 0,05 à 0,08), mais pas dans les graines 7, 8 et 9 (0,41 contre 0,38, 0,42 contre 0,35, 0,44 contre 0,43), ni
 // dans le prototype sur la graine 7 (0,44 contre 0,41) ; en moyenne sur 5 graines, à +210 et +240 s, le tiers lointain
 // est sous le proche sur les graines 1 à 5 comme sur les graines 6 à 10.
-test('émergence : la famine rétracte d\'abord les veines fines, et vide le tiers lointain avant le proche (240 s joués en entier, 5 graines)', () => {
-  const loin = [], proche = [], tard = { 2100: [[], []], 2400: [[], []] };
-  for (const graine of GRAINES) {
+// Reste du contrôle du corps (cahier du jalon 1, § 7.3) : l'essai passe aux graines 1 à 20 sans s'affaiblir ; un critère qui
+// n'y tient pas devient une mesure publiée au rapport du lot 0a (docs/v2/j1/lot-0a.md), et le directeur tranche. Sur 20
+// graines, la base du lot (ac0e1e2) manque déjà « le tiers lointain sous le proche à +180 s, graine par graine » (graines 7,
+// 8, 9, 13, 17 et 19) ; avec les cœurs du jalon 1 (migration de faim, cœur tué qui ne renaît pas : 15 cœurs sur 20 meurent
+// pendant la famine), elle manque aussi l'écart moyen de 0,03 à +180 s (0,021). Sur les graines 1 à 20, ces deux critères
+// sont écrits à part, tels quels, en mesure publiée (essai « todo » : joué et affiché à chaque fois, sans arrêter la
+// suite) ; l'essai d'avant le lot, sur les graines 1 à 5, reste une assertion entière (aucun critère n'est affaibli), comme
+// tous les autres critères, sur les 20 graines et sur les 5 premières.
+const GRAINES_FAMINE = Array.from({ length: 20 }, (_, a) => a + 1);
+let famine = null;
+/** Joue la famine de chaque graine (une fois pour les deux essais qui suivent) ; rend les survies mesurées. */
+function mesurerFamine() {
+  if (famine) return famine;
+  famine = [];
+  for (const graine of GRAINES_FAMINE) {
     const { monde, org } = sceneReference({ graine }), joueur = creerJoueurPrototype(monde, org);
     for (let t = 0; t < 4200; t++) { joueur.tic(); avancer(monde); }
     // à 420 s, toute la nourriture disparaît et le joueur se tait (exp-famine.mjs)
     soumettre(monde, { type: 'viser', org: org.id, x: -1, y: -1 });
     for (let k = 0; k < monde.K; k++) monde.reserve[k].fill(0);
-    const n0 = org.n, cellules = Array.from(org.liste.subarray(0, n0)), geo = geodesique(monde, org, org.etat.coeur);
+    const n0 = org.n, cellules = Array.from(org.liste.subarray(0, n0)), geo = geodesique(monde, org, celluleCoeur(org));
     const dist = i => geo[i] < 0 ? Infinity : geo[i], tri = cellules.map(dist).sort((a, b) => a - b), d1 = tri[(n0 / 3) | 0], d2 = tri[(2 * n0 / 3) | 0];
     const tiers = cellules.map(i => dist(i) <= d1 ? 0 : dist(i) <= d2 ? 1 : 2), epaisse = cellules.map(i => dMax(monde, i) >= SEUIL ? 1 : 0);
     const survie = (groupes, g) => { let n = 0, v = 0; cellules.forEach((i, a) => { if (groupes[a] !== g) return; n++; if (monde.proprio[i] === org.id) v++; }); return v / n; };
-    let moitie = -1, vus = 0;
+    const r = { graine, moitie: -1, vus: 0, tard: {} };
     for (let t = 1; t <= 2400; t++) {
       avancer(monde);
       if (t % 10) continue;
-      if (moitie < 0 && org.n <= n0 / 2) moitie = t / 10;
-      if (t === 900) {
-        // prototype (5 graines), à +90 s : survie des cellules à veines fines 0,10 à 0,23, à veine épaisse 0,81 à 0,83
-        const fine = survie(epaisse, 0), epais = survie(epaisse, 1); vus++;
-        assert.ok(fine <= 0.4 * epais, `graine ${graine}, +90 s : survie veines fines ${fine.toFixed(2)}, veine épaisse ${epais.toFixed(2)}`);
-      }
-      if (t === 1800) {
-        // prototype (5 graines), à +180 s : survie du tiers lointain 0,24 à 0,43, du tiers proche 0,39 à 0,48
-        // (lointain en dessous dans chaque graine)
-        const l = survie(tiers, 2), p = survie(tiers, 0); vus++;
-        loin.push(l); proche.push(p);
-        assert.ok(l <= p, `graine ${graine}, +180 s : survie tiers lointain ${l.toFixed(2)}, proche ${p.toFixed(2)}`);
-      }
-      if (t in tard) { tard[t][0].push(survie(tiers, 2)); tard[t][1].push(survie(tiers, 0)); vus++; }
+      if (r.moitie < 0 && org.n <= n0 / 2) r.moitie = t / 10;
+      // prototype (5 graines), à +90 s : survie des cellules à veines fines 0,10 à 0,23, à veine épaisse 0,81 à 0,83
+      if (t === 900) { r.fine = survie(epaisse, 0); r.epais = survie(epaisse, 1); r.vus++; }
+      // prototype (5 graines), à +180 s : survie du tiers lointain 0,24 à 0,43, du tiers proche 0,39 à 0,48
+      // (lointain en dessous dans chaque graine)
+      if (t === 1800) { r.loin = survie(tiers, 2); r.proche = survie(tiers, 0); r.vus++; }
+      if (t === 2100 || t === 2400) { r.tard[t] = [survie(tiers, 2), survie(tiers, 0)]; r.vus++; }
     }
-    assert.equal(vus, 4, `graine ${graine} : chaque mesure est faite`);
-    // prototype (5 graines) : moitié des cellules perdue en 168 à 185 s, une rétraction progressive
-    assert.ok(moitie >= 140 && moitie <= 220, `graine ${graine} : moitié des cellules perdue en ${moitie} s`);
+    famine.push(r);
   }
-  const moy = l => l.reduce((s, v) => s + v, 0) / l.length;
-  assert.equal(loin.length, GRAINES.length);
+  return famine;
+}
+const moy = l => l.reduce((s, v) => s + v, 0) / l.length;
+
+test('émergence : la famine rétracte d\'abord les veines fines, et vide le tiers lointain avant le proche en moyenne à +210 et +240 s (240 s joués en entier, graines 1 à 20)', () => {
+  const r = mesurerFamine();
+  assert.equal(r.length, GRAINES_FAMINE.length);
+  for (const x of r) {
+    assert.equal(x.vus, 4, `graine ${x.graine} : chaque mesure est faite`);
+    assert.ok(x.fine <= 0.4 * x.epais, `graine ${x.graine}, +90 s : survie veines fines ${x.fine.toFixed(2)}, veine épaisse ${x.epais.toFixed(2)}`);
+    // prototype (5 graines) : moitié des cellules perdue en 168 à 185 s, une rétraction progressive
+    assert.ok(x.moitie >= 140 && x.moitie <= 220, `graine ${x.graine} : moitié des cellules perdue en ${x.moitie} s`);
+  }
+  for (const t of [2100, 2400]) for (const groupe of [r, r.filter(x => GRAINES.includes(x.graine))]) {
+    const l = moy(groupe.map(x => x.tard[t][0])), p = moy(groupe.map(x => x.tard[t][1]));
+    assert.ok(l < p, `survie moyenne à +${t / 10} s, graines ${groupe.map(x => x.graine).join(',')} : lointain ${l.toFixed(3)}, proche ${p.toFixed(3)}`);
+  }
+});
+
+// L'essai d'avant le lot, tel quel, sur ses graines (1 à 5) : à +180 s, le tiers lointain survit au plus comme le proche
+// dans chaque graine, et 0,03 au moins sous lui en moyenne.
+test('émergence : famine, à +180 s, le tiers lointain survit au plus comme le proche dans chaque graine, et 0,03 au moins sous lui en moyenne (graines 1 à 5)', () => {
+  const r = mesurerFamine().filter(x => GRAINES.includes(x.graine)), loin = r.map(x => x.loin), proche = r.map(x => x.proche);
+  assert.equal(r.length, GRAINES.length);
+  for (const x of r) assert.ok(x.loin <= x.proche, `graine ${x.graine}, +180 s : survie tiers lointain ${x.loin.toFixed(3)}, proche ${x.proche.toFixed(3)}`);
   // prototype : 0,36 contre 0,43 en moyenne sur les 5 graines
   assert.ok(moy(loin) <= moy(proche) - 0.03, `survie moyenne à +180 s : lointain ${moy(loin).toFixed(3)}, proche ${moy(proche).toFixed(3)}`);
-  for (const t of [2100, 2400]) {
-    const [l, p] = tard[t];
-    assert.ok(moy(l) < moy(p), `survie moyenne à +${t / 10} s : lointain ${moy(l).toFixed(3)}, proche ${moy(p).toFixed(3)}`);
-  }
+});
+
+test('émergence : famine, à +180 s, le tiers lointain survit au plus comme le proche dans chaque graine, et 0,03 au moins sous lui en moyenne (graines 1 à 20)', {
+  todo: 'critère qui ne tient pas sur les graines 1 à 20 : mesure publiée au rapport du lot 0a (docs/v2/j1/lot-0a.md), le directeur tranche (cahier du jalon 1, § 7.3, restes du contrôle du corps)',
+}, () => {
+  const r = mesurerFamine(), loin = r.map(x => x.loin), proche = r.map(x => x.proche);
+  // la mesure publiée : survie des deux tiers à +180 s, graine par graine, et l'écart moyen
+  console.log(`famine, +180 s (lointain / proche) : ${r.map(x => `${x.graine} : ${x.loin.toFixed(3)} / ${x.proche.toFixed(3)}`).join(' ; ')} ; moyennes ${moy(loin).toFixed(3)} / ${moy(proche).toFixed(3)}`);
+  for (const x of r) assert.ok(x.loin <= x.proche, `graine ${x.graine}, +180 s : survie tiers lointain ${x.loin.toFixed(2)}, proche ${x.proche.toFixed(2)}`);
+  // prototype : 0,36 contre 0,43 en moyenne sur les 5 graines
+  assert.ok(moy(loin) <= moy(proche) - 0.03, `survie moyenne à +180 s : lointain ${moy(loin).toFixed(3)}, proche ${moy(proche).toFixed(3)}`);
 });
 
 test('émergence : avec deux nutriments, le corps relie les gisements de l\'un à ceux de l\'autre (600 s)', () => {

@@ -4,8 +4,10 @@
 //
 // Ordre du tic (après les commandes) :
 //   pouls → pointes → transport (et bilans locaux, épaississement) → veines → tissu → croissance → morts (relevé, puis
-//   enterrer) → (une fois par seconde : le mucus s'efface, le cœur séparé du gros du corps change de morceau) → cœurs
-//   (cœur affamé : choix calculé à chaque tic, déplacement une fois par seconde) → (une fois par seconde : les gisements
+//   enterrer) → (une fois par seconde : le mucus s'efface ; outils de mesure seulement, coeurMorceau : le cœur séparé du
+//   gros du corps change de morceau) → cœurs (une fois par seconde, les corps et le statut délié ; à chaque tic, la
+//   migration de faim, qui fait ses pas aux tics ≡ 59 mod 60 ; une fois par seconde, cœurs provisoires et fontes :
+//   coeur.js, etapeCoeurs) → (une fois par seconde : les gisements
 //   sont recomptés et annoncés, les intentions atteintes sont retirées) → bilans (sommes faites à chaque tic, écrites une
 //   fois par seconde) → (une fois par seconde, après les autres étapes de ce tic : la reconnaissance des structures du
 //   réseau fait sa passe, structures/).
@@ -24,7 +26,7 @@ import { installerTransport, transporter } from './transport.js';
 import { installerVeines, adapterVeines } from './veines.js';
 import { ajusterTissu } from './tissu.js';
 import { installerCroissance, bourgeonner, releverMorts, enterrer } from './croissance.js';
-import { installerCoeur, rassemblerCoeurs, suivreCoeurs } from './coeur.js';
+import { installerCoeur, rassemblerCoeurs, etapeCoeurs } from './coeur.js';
 import { installerIntention, verifierIntentions } from './intention.js';
 import { installerCommandes } from './commandes.js';
 import { installerBilans, faireBilans } from './bilan.js';
@@ -66,8 +68,8 @@ export function installerRegles(monde, options = {}) {
   etape(monde, 'enterrer', enterrer);
   etape(monde, 'mucus', effacerMucus, { periode: 10, phase: 9 });
   etape(monde, 'morceaux', rassemblerCoeurs, { periode: 10, phase: 9 });
-  // le cœur affamé ne bouge qu'une fois par seconde (tic de reste 9), mais son choix est calculé à chaque tic (coeur.js)
-  etape(monde, 'coeurs', m => suivreCoeurs(m, m.tic % 10 === 9));
+  // la migration de faim ne fait un pas qu'aux tics ≡ 59 (mod 60), mais son choix est calculé à chaque tic (coeur.js)
+  etape(monde, 'coeurs', etapeCoeurs);
   etape(monde, 'gisements', releverGisements, { periode: 10, phase: 9 });
   etape(monde, 'intentions', verifierIntentions, { periode: 10, phase: 9 });
   // les bilans ne sont écrits qu'une fois par seconde (tic de reste 9), mais leurs sommes sont faites à chaque tic (bilan.js)

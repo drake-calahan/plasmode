@@ -43,7 +43,7 @@ function surveillant(monde, message, { converge = true } = {}) {
     // cellule (stock mobile, réserve, chantier) ni aucun trésor n'est négatif au-delà de l'arrondi (un chantier vidé par
     // l'épaississement peut finir à −10⁻¹⁹)
     for (const o of monde.organismes.slice(1)) for (let k = 0; k < K; k++) {
-      if (!(o.etat.tresor[k] >= 0)) assert.fail(`${message}, tic ${monde.tic}, organisme ${o.id}, nutriment ${k} : trésor ${o.etat.tresor[k]}`);
+      for (const H of o.etat.coeurs) if (!(H.tresor[k] >= 0)) assert.fail(`${message}, tic ${monde.tic}, organisme ${o.id}, nutriment ${k} : trésor ${H.tresor[k]}`);
       for (let a = 0; a < o.n; a++) for (const nom of ['phi', 'provision', 'chantier']) {
         const i = o.liste[a], v = monde[nom][k][i];
         if (!(v >= -1e-12)) assert.fail(`${message}, tic ${monde.tic}, organisme ${o.id}, nutriment ${k}, cellule ${i} : ${nom} ${v}`);

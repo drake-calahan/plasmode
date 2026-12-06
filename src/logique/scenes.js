@@ -201,7 +201,7 @@ export function sceneCordon({ graine = 7, deuxGisements = false, surcharges = {}
   installerRegles(monde, regles);
   poserGisement(monde, { k: 0, x: 68, y: 20, rayon: 3, quantite: 1e7, richesse: 1.5, odorat: 0 });
   if (deuxGisements) poserGisement(monde, { k: 0, x: 22, y: 20, rayon: 3, quantite: 1e7, richesse: 1.5, odorat: 0 });
-  const org = creerCorps(monde, { nom: 'cordon', joueur: true, surcharges: { gExploratrice: 0, coeurMobile: 0, ...surcharges } });
+  const org = creerCorps(monde, { nom: 'cordon', joueur: true, surcharges: { gExploratrice: 0, faimCoeur: -1, ...surcharges } });
   for (let y = 15; y <= 25; y++) for (let x = 20; x <= 71; x++) {
     const i = y * monde.L + x;
     if (naitre(monde, org, i, 0.5)) { monde.phi[0][i] = 0.8; monde.provision[0][i] = org.P.capaciteReserve[0] * 0.5 * 0.8; }

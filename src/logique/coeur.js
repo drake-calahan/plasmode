@@ -1,16 +1,19 @@
-// PLASMODE v2 — le cœur et le trésor. Le cœur est une cellule ordinaire dont la vocation (`tissu`) vaut 1 ; le pouls
-// part de lui. Il prélève le surplus qui lui parvient (voir transport.js : un puits proportionnel à ce qui dépasse
-// `phiCoeur`, modulé par le battement) ; ce prélèvement tire des troncs vers lui et entre dans le TRÉSOR de
-// l'organisme (`org.etat.tresor[k]`, un compte de matière), plafonné par `tresorMax[k]` : le trop-plein brûle.
-// Le cœur meurt avec sa cellule (il est marqué mort sur-le-champ) et renaît au battement suivant sur la cellule aux plus
-// grosses veines ; un cœur affamé se déplace d'une cellule par seconde à travers le corps, par défaut vers le barycentre
-// de l'absorption de nourriture (il suit le corps qui migre ; les deux autres règles du prototype le ramenaient vers les
-// zones épuisées, d'où vient le sucre recyclé). Un cœur resté sur un petit morceau quand le corps s'est coupé (moins de
-// la moitié des cellules) passe dans le plus grand morceau s'il a au moins 1,5 fois plus de cellules que le sien : sinon
-// le gros du corps n'a plus ni pouls ni puits qui y tire des troncs ; le rapport évite que deux morceaux de tailles
-// voisines se renvoient le cœur. Ses deux sauts, mort et morceau, sont annoncés (coeurDeplace).
+// PLASMODE v2 — les cœurs et leurs trésors (cahier du jalon 1, § 7.3, tâches 1 et 2). Chaque organisme porte au plus
+// quatre cœurs (org.etat.coeurs, nouveauCoeur : corps.js) ; coeurs[0] est le cœur de départ (placerCoeur). Un cœur est une
+// cellule dont la vocation (`tissu`) vaut 1 : le pouls part de lui (pouls.js : chaque cœur bat à son tic `prochain`), et
+// il prélève le surplus qui lui parvient (transport.js : un puits proportionnel à ce qui dépasse `phiCoeur`, modulé par
+// l'onde sur sa cellule). Ce prélèvement remplit son TRÉSOR (un compte de matière) jusqu'au plafond de l'acte ; le reste
+// va aux réserves de son Lobe gras, où rien ne brûle.
+// Un cœur vivant ne change jamais de corps : il ne change de cellule que par la migration de faim (migrerCoeurs), un pas
+// gratuit par pouls vers l'absorption, le long d'un plus court chemin dans son corps. Le corps (composerCorps, une fois
+// par seconde) est la composante connexe des arêtes d'un organisme ; un corps sans cœur est délié (pointes gelées, puits
+// nul) et reçoit, au bout de 180 tics, un cœur provisoire s'il est assez grand et touche un gisement ; un cœur provisoire
+// fond quand son corps rejoint celui d'un autre cœur. Un cœur dont la cellule meurt est tué (tuerCoeur) : son trésor
+// tombe au sol, et aucun cœur mort ne renaît. coeurMorceau (outils de mesure seulement) fait passer le cœur de départ
+// séparé du gros du corps dans le plus grand morceau (rassemblerCoeurs).
 
-import { ordre, publierSi, ouverte, auDeces, VX, VY } from './monde.js';
+import { publierSi, publier, auDeces, champ, ordre, VX, VY } from './monde.js';
+import { nouveauCoeur } from './corps.js';
 
 // ---------------------------------------------------------------- trésor, Lobe gras, repu (cahier du jalon 1, § 7.3)
 
@@ -21,14 +24,16 @@ import { ordre, publierSi, ouverte, auDeces, VX, VY } from './monde.js';
  * trésor n'a pas de plafond (Infinity : le cœur n'est jamais repu).
  */
 export const PLAFONDS = [null, [60, 0, 0], [120, 60, 0], [200, 80, 45]];
-/** Plafond d'un relais ou d'un cœur provisoire. */
+/** Plafond d'un relais ou d'un cœur provisoire, à tout acte (hors d'un lieu : pas de plafond). */
 export const PLAFOND_PROVISOIRE = [40, 20, 15];
 
-/** Plafond du trésor du nutriment k pour le cœur de `org` (voir PLAFONDS). */
-export function plafondCoeur(monde, org, k) {
+/** Plafond du trésor du nutriment k pour le cœur c (rang dans coeurs[], 0 par défaut) de `org` (voir PLAFONDS). */
+export function plafondCoeur(monde, org, k, c = 0) {
   const acte = monde.etat.acte | 0;
   if (acte < 1) return Infinity;
   if (k > 2) return 0;
+  const H = org.etat.coeurs[c];
+  if (H !== undefined && H.provisoire === 1) return PLAFOND_PROVISOIRE[k];
   if (acte === 1) return k === 0 ? org.P.plafondActeI : 0;
   return PLAFONDS[acte < 3 ? acte : 3][k];
 }
@@ -100,92 +105,519 @@ export function verserAuLobe(monde, org, k, q, liste, n, bruler) {
 }
 
 /**
- * Réévalue repu de chaque nutriment pour le cœur de `org`, après les transferts : il devient vrai quand le trésor atteint
+ * Réévalue repu de chaque nutriment pour chaque cœur de `org`, après les transferts du transport (son Lobe gras est celui
+ * que le transport vient de calculer : monde.travail.lobeListes[c], lobeN[c]) : il devient vrai quand le trésor atteint
  * son plafond et que les réserves du Lobe gras atteignent 0,95 de leur capacité (Σ res ≥ 0,95·Σ Rc), ce qu'annonce
  * coeurRepu { coeur, k } ; il redevient faux dès que le trésor passe sous 0,9 du plafond (le transport éteint le puits
  * d'un cœur repu, et le rallume au tic qui suit une dépense sous ce seuil). Tout est calculé à chaque appel, sans branche
  * (seule la création de l'annonce est sous condition).
  */
 export function evaluerRepu(monde, org) {
-  const E = org.etat, T = monde.travail, liste = T.lobeRepu, c = E.coeur, id = org.id, P = org.P, m = monde.m;
-  const vivant = (c >= 0) & (monde.proprio[c >= 0 ? c : 0] === id), n = lobeGras(monde, vivant === 1 ? c : -1, liste), tic = monde.tic;
-  for (let k = 0; k < monde.K; k++) {
-    const prov = monde.provision[k], capR2 = 2 * P.capaciteReserve[k];
-    let res = 0, rc = 0;
-    for (let a = 0; a < n; a++) { const i = liste[a]; res += prov[i]; rc += capR2 * m[i]; }
-    const plafond = plafondCoeur(monde, org, k), t = E.tresor[k], avant = E.repu[k];
-    const plein = vivant & (t >= plafond) & (res >= 0.95 * rc), devient = (avant === 0) & plein, garde = (avant === 1) & (t >= 0.9 * plafond);
-    E.repu[k] = devient | garde;
-    publierSi(monde, devient, devient === 1 ? { tic, type: 'coeurRepu', org: id, coeur: 0, k } : SANS_ANNONCE);
+  const E = org.etat, T = monde.travail, coeurs = E.coeurs, id = org.id, P = org.P, m = monde.m, tic = monde.tic, essai = T.essaiAnnonces[ESSAI_REPU] > 0 ? 1 : 0;
+  for (let c = 0; c < coeurs.length; c++) {
+    const H = coeurs[c], liste = T.lobeListes[c & 3], n = T.lobeN[c & 3];
+    for (let k = 0; k < monde.K; k++) {
+      const prov = monde.provision[k], capR2 = 2 * P.capaciteReserve[k];
+      let res = 0, rc = 0;
+      for (let a = 0; a < n; a++) { const i = liste[a]; res += prov[i]; rc += capR2 * m[i]; }
+      const plafond = plafondCoeur(monde, org, k, c), t = H.tresor[k], avant = H.repu[k];
+      const plein = (t >= plafond) & (res >= 0.95 * rc), devient = (avant === 0) & plein, garde = (avant === 1) & (t >= 0.9 * plafond);
+      H.repu[k] = devient | garde;
+      const cree = devient | essai;
+      publierSi(monde, devient, cree === 1 ? { tic, type: 'coeurRepu', org: id, coeur: c, k } : SANS_ANNONCE);
+    }
   }
+  T.essaiAnnonces[ESSAI_REPU] -= essai & (coeurs.length > 0 ? 1 : 0);
+}
+const SANS_ANNONCE = {};   // (ce que publierSi range à l'écart quand il n'y a rien à annoncer)
+// Les annonces rares (cœur repu, tué, corps délié, pas de faim) : une fonction optimisée qui crée pour la première fois
+// l'objet d'une annonce (un littéral jamais exécuté jusque-là) est désoptimisée ce jour-là, souvent tard dans la partie.
+// Chacune de ces fonctions crée donc son annonce, sans la publier (publierSi la range à l'écart), à chacun de ses
+// ESSAIS_ANNONCE premiers appels où elle le peut : le moteur ne donne à une fonction son vecteur de retour de types
+// qu'après quelques appels, et une annonce créée avant n'y laisse aucune trace. monde.travail.essaiAnnonces, une case par
+// fonction : les essais qui restent.
+const ESSAI_REPU = 0, ESSAI_TUER = 1, ESSAI_CORPS = 2, ESSAI_MIGRER = 3, ESSAIS_ANNONCE = 16;
+
+/**
+ * Crédite le prélèvement du cœur c de `org` (`quantite` du nutriment k pendant ce tic) : il remplit d'abord son trésor
+ * jusqu'à son plafond (plafondCoeur), le reste va aux réserves de son Lobe gras que le transport vient de calculer
+ * (monde.travail.lobeListes[c] : verserAuLobe, sans rien brûler). Rien ne brûle au cœur. Le prélèvement de l'organisme
+ * (etat.prelevement, etat.revenu) est noté par le transport, sur la somme de ses cœurs.
+ */
+export function crediterTresor(monde, org, k, quantite, c = 0) {
+  const e = org.etat, T = monde.travail, H = e.coeurs[c];
+  const t0 = H.tresor[k], place = plafondCoeur(monde, org, k, c) - t0, vers = quantite < place ? quantite : place > 0 ? place : 0;
+  H.tresor[k] = t0 + vers;
+  e.cumul.coeur[k] += quantite;
+  verserAuLobe(monde, org, k, quantite - vers, T.lobeListes[c & 3], T.lobeN[c & 3], 0);
 }
 
 /**
- * Place le cœur de `org` sur la cellule i, qui doit lui appartenir (sinon une erreur : le cœur n'est jamais posé sur un
- * mur ni sur un autre organisme) ; i = -1 : plus de cœur.
+ * Dépense `quantite` du nutriment k du trésor du cœur c (0 par défaut) de `org` (elle brûle : c'est le prix d'un acte).
+ * Rend false, sans rien débiter, si ce cœur n'existe pas, si son trésor ne suffit pas ou si la quantité n'est pas un nombre
+ * positif.
+ */
+export function depenser(monde, org, k, quantite, c = 0) {
+  if (!org || (k | 0) !== k || k < 0 || k >= monde.K || typeof quantite !== 'number' || !(quantite >= 0) || quantite === Infinity) return false;
+  const H = org.etat.coeurs[c];
+  if (H === undefined || H.tresor[k] < quantite) return false;
+  H.tresor[k] -= quantite; monde.brule[k] += quantite; org.etat.cumul.depense[k] += quantite;
+  return true;
+}
+
+// ---------------------------------------------------------------- les cœurs d'un organisme
+
+/** La cellule du cœur c (rang dans coeurs[], 0 par défaut : le cœur de départ) de `org`, ou -1 s'il n'existe pas. */
+export function celluleCoeur(org, c = 0) {
+  const coeurs = org.etat.coeurs;
+  return c >= 0 && c < coeurs.length ? coeurs[c].cellule : -1;
+}
+
+/**
+ * Place le cœur de départ (coeurs[0]) de `org` sur la cellule i, qui doit lui appartenir (sinon une erreur : le cœur n'est
+ * jamais posé sur un mur ni sur un autre organisme). S'il n'existe pas, il naît là, avec son premier battement au premier
+ * tic multiple de la période du pouls à partir de maintenant (0 dans une scène qu'on prépare : « au départ, prochain = 0 ») ;
+ * sinon il change de cellule, et garde son trésor et son battement. i = -1 : plus de cœur de départ (les suivants avancent
+ * d'un rang).
  */
 export function placerCoeur(monde, org, i) {
   if (i >= 0 && monde.proprio[i] !== org.id) throw new Error(`placerCoeur : la cellule ${i} n'est pas à l'organisme ${org.id}`);
-  const c = org.etat.coeur;
-  if (c >= 0 && monde.proprio[c] === org.id) monde.tissu[c] = 0;
-  org.etat.coeur = i;
-  if (i >= 0) monde.tissu[i] = 1;
+  const coeurs = org.etat.coeurs, per = org.P.periodePouls | 0, tic = monde.tic;
+  if (coeurs.length > 0) { const c = coeurs[0].cellule; if (c >= 0 && monde.proprio[c] === org.id) monde.tissu[c] = 0; }
+  if (i < 0) { if (coeurs.length > 0) { for (let a = 0; a + 1 < coeurs.length; a++) coeurs[a] = coeurs[a + 1]; coeurs.length--; } return; }
+  if (coeurs.length === 0) coeurs.push(nouveauCoeur(monde.K, i, tic % per === 0 ? tic : tic - tic % per + per));
+  else coeurs[0].cellule = i;
+  monde.tissu[i] = 1;
 }
 
 /**
- * Au battement : un cœur vivant reste où il est ; un cœur mort (etat.coeur = -1 depuis la mort de sa cellule : voir
- * installerCoeur) renaît sur la cellule vivante aux plus grosses veines (la première en cas d'égalité), ce qu'annonce
- * coeurDeplace (cause « mort », de : la cellule où il est mort). Tout est calculé et écrit à chaque battement, sans
- * branche (seule la création de l'annonce est sous condition : un objet littéral jamais créé ne désoptimise pas) : la
- * première mort d'un cœur, souvent tardive, ne rencontre aucun accès ni appel jamais vu (consigne 10 c).
- * @returns la cellule du cœur après le battement.
+ * La cellule de `org` aux plus grosses veines (vol ; la plus petite en indice en cas d'égalité) parmi celles dont
+ * l'étiquette (`etiquette[i]`) vaut `e` ; `defaut` si aucune. Sert au cœur provisoire (étiquettes : monde.corps) et au saut
+ * de morceau des outils (monde.travail.morceau). Les nombres à virgule des appelants d'une fois par seconde passent par
+ * elle : migrerCoeurs l'appelle à chaque tic (un essai dont le résultat ne sert pas), elle est donc optimisée tôt, et ces
+ * appelants, qui restent longtemps interprétés, ne manipulent que des entiers (l'interpréteur met en boîte chaque nombre à
+ * virgule qu'il calcule : une allocation). Tout est lu et comparé pour chaque cellule, sans branche.
  */
-export function replacerCoeur(monde, org) {
-  const E = org.etat, c = E.coeur, cv = c < 0 ? 0 : c, id = org.id;
-  const vivant = (c >= 0) & (monde.proprio[cv] === id) & (monde.tissu[cv] === 1), b = plusGrossesVeines(monde, org, -1, -1);
-  const vers = vivant === 1 ? c : b, annonce = (vivant ^ 1) & (b >= 0), de = c >= 0 ? c : E.coeurMort, tic = monde.tic;
-  placerCoeur(monde, org, vers);   // (sur place quand il vit)
-  publierSi(monde, annonce, annonce === 1 ? { tic, type: 'coeurDeplace', org: id, de, vers, cause: 'mort' } : SANS_ANNONCE);
-  E.coeurMort = annonce === 1 ? -1 : E.coeurMort;
-  return vers;
-}
-const SANS_ANNONCE = {};   // (ce que publierSi range à l'écart quand il n'y a rien à annoncer)
-
-/**
- * La cellule de `org` aux plus grosses veines (la première de org.liste en cas d'égalité), parmi celles du morceau
- * `morceau` (étiquettes de rassemblerCoeur) ou parmi toutes si `morceau` < 0 ; `defaut` si aucune. Les nombres à virgule
- * des appelants d'une fois par seconde (rassemblerCoeur) passent par elle : suivreCoeurs l'appelle à chaque tic (un essai
- * dont le résultat ne sert pas) et replacerCoeur à chaque battement, elle est donc optimisée tôt, et rassemblerCoeur, qui
- * reste longtemps interprétée, ne manipule que des entiers (l'interpréteur met en boîte chaque nombre à virgule qu'il
- * calcule : une allocation). Tout est lu et comparé pour chaque cellule, sans branche.
- */
-function plusGrossesVeines(monde, org, morceau, defaut) {
-  const liste = org.liste, n = org.n, vol = monde.vol, etiquette = monde.travail.morceau, tous = morceau < 0;
+export function plusGrossesVeines(monde, org, etiquette, e, defaut) {
+  const liste = org.liste, n = org.n, vol = monde.vol;
   let b = defaut, bv = -1;
   for (let a = 0; a < n; a++) {
-    const i = liste[a], v = vol[i], p = (tous | (etiquette[i] === morceau)) & (v > bv);
+    const i = liste[a], v = vol[i], p = (etiquette[i] === e) & ((v > bv) | ((v === bv) & (i < b)));
     bv = p ? v : bv; b = p ? i : b;
   }
   return b;
 }
 
+const LOIN = 1e300;   // distance d'une cellule que le plus court chemin n'a pas atteinte
+// borne des distances d'un vrai pas de migration : un entier (une borne à virgule passée en argument serait mise en boîte),
+// bien au-delà de toute distance dans la maille (au plus 7 × facteur de longueur par cellule)
+const SANS_BORNE = 0x3fffffff;
+
 /**
- * Tableaux de travail du cœur : morceau de chaque cellule (étiquette), pile du parcours, taille de chaque morceau, saut
- * de morceau de chaque organisme (par identifiant : moins de 256 organismes, monde.proprio).
+ * Champs et tableaux de travail des cœurs : corps de chaque cellule et tic où il est devenu délié (champs déclarés) ;
+ * Lobe gras, corps, plus courts chemins de la migration, morceaux des outils (tableaux d'un tic). Le cœur meurt avec sa
+ * cellule, sur-le-champ (crochet auDeces : tuerCoeur).
  */
 export function installerCoeur(monde) {
   const N = monde.N, T = monde.travail;
-  // Lobe gras : relaxation des distances (lobeGras), listes du transport et de evaluerRepu, marque des cellules du Lobe
+  champ(monde, 'corps', { type: Int32Array });               // corps de la cellule (composerCorps) ; 0 avant son premier calcul
+  champ(monde, 'tDelie', { type: Int32Array, defaut: -1 });   // tic où son corps est devenu délié ; -1 : pas délié
+  // Lobe gras : relaxation des distances (lobeGras), listes de chaque cœur (transport, evaluerRepu, crediterTresor), liste
+  // d'un calcul de passage (fonte, transport), marque des cellules du Lobe (rang du cœur + 1)
   T.lobeDist = new Int32Array(NL); T.lobeCellule = new Int32Array(NL); T.lobeBloque = new Uint8Array(NL);
-  T.lobeListe = new Int32Array(NL); T.lobeRepu = new Int32Array(NL); T.lobeN = new Int32Array(4); T.lobeMarque = new Uint8Array(N);
+  T.lobeListes = Array.from({ length: 4 }, () => new Int32Array(NL)); T.lobeTmp = new Int32Array(NL); T.lobeN = new Int32Array(4);
+  T.lobeMarque = new Uint8Array(N);
   if (monde.etat.acte === undefined) monde.etat.acte = 0;   // acte du lieu (plafondCoeur) ; 0 hors d'un lieu
+  // corps (composerCorps) : pile du parcours ; par étiquette : taille, cœur, cellules nouvellement déliées, plus petit
+  // tDelie, organisme
+  T.pileCorps = new Int32Array(N); T.corpsTaille = new Int32Array(N + 1); T.corpsCoeur = new Uint8Array(N + 1);
+  T.corpsNouveaux = new Int32Array(N + 1); T.corpsDepuis = new Int32Array(N + 1); T.corpsOrg = new Uint8Array(N + 1); T.nCorps = 0;
+  // plus court chemin dans un corps (migration de faim) : distances, tas indexé, cellules touchées, [taille du tas, touchées]
+  T.dCoeur = new Float64Array(N).fill(LOIN); T.tasC = new Int32Array(N); T.placeC = new Int32Array(N).fill(-1);
+  T.vusC = new Int32Array(N); T.nC = new Int32Array(2);
+  // morceaux (rassemblerCoeurs, outils seulement)
   T.morceau = new Int32Array(N).fill(-1); T.pileMorceau = new Int32Array(N); T.tailleMorceau = new Int32Array(N);
-  T.sautCoeur = new Uint8Array(256);   // 1 : le cœur de cet organisme vient de changer de morceau (rassemblerCoeurs)
-  // le cœur meurt avec sa cellule, sur-le-champ (etat.coeur = -1 ; la cellule est gardée dans etat.coeurMort pour
-  // l'annonce) : il renaît au battement suivant (replacerCoeur), même si une cellule de l'organisme naît entre-temps sur
-  // sa case (elle n'a pas la vocation du cœur) ; sans branche
-  auDeces(monde, (m, org, i) => { const E = org.etat, mort = E.coeur === i; E.coeurMort = mort ? i : E.coeurMort; E.coeur = mort ? -1 : E.coeur; });
+  T.essaiAnnonces = new Int32Array(4).fill(ESSAIS_ANNONCE);   // (annonces rares : voir ESSAI_REPU)
+  auDeces(monde, siCoeurMeurt);
 }
+
+// ---------------------------------------------------------------- cœur tué
+
+/**
+ * Crochet auDeces : la cellule i de `org` meurt ; si un de ses cœurs y bat, il est tué (tuerCoeur). Sans branche : le cœur
+ * est cherché, et tuerCoeur appelé, à chaque mort (et à chaque tic par etapeCoeurs, en essai : i = -1) ; tuerCoeur est
+ * ainsi optimisée avant la mort d'un cœur, souvent tardive.
+ */
+function siCoeurMeurt(monde, org, i) {
+  const coeurs = org.etat.coeurs;
+  let h = -1;
+  for (let a = 0; a < coeurs.length; a++) h = coeurs[a].cellule === i ? a : h;
+  tuerCoeur(monde, org, h);
+}
+
+/**
+ * Le trésor du cœur h de `org` tombe au sol de sa cellule : réserve du sol += trésor, richesse portée à 2 au moins pour
+ * chaque nutriment dont il avait du trésor ; c'est compté parmi les pertes de l'organisme vers le sol (cumul.detritus :
+ * ligne L7), jamais comme apporté ; la matière reste exacte. `e` : 1 pour le faire, 0 pour un essai qui récrit chaque valeur
+ * telle qu'elle était (h valide quand même, s'il y a un cœur).
+ */
+export function deposerTresor(monde, org, h, e) {
+  const H = org.etat.coeurs[h], c = H.cellule, cumul = org.etat.cumul;
+  for (let k = 0; k < monde.K; k++) {
+    const t = H.tresor[k], q = e === 1 ? t : 0, sol = monde.reserve[k], ri = monde.richesse[k], r0 = ri[c];
+    sol[c] = sol[c] + q;
+    ri[c] = (e === 1) & (t > 0) & (r0 < 2) ? 2 : r0;
+    cumul.detritus[k] += q;
+    H.tresor[k] = e === 1 ? 0 : t;
+  }
+}
+
+/**
+ * Tue le cœur h de `org`, dont la cellule meurt (hors de Traiter, qui n'existe pas au J1) : son trésor tombe au sol
+ * (deposerTresor), il quitte coeurs[] (les suivants avancent d'un rang : si c'était coeurs[0], le premier cœur restant
+ * devient coeurs[0] ; au J1, aucun relais) et coeurPerdu { coeur, cellule } est publié. Son corps devient délié s'il n'y
+ * reste aucun cœur, au prochain calcul des corps (composerCorps). Aucun cœur mort ne renaît. h hors de coeurs[] : un essai
+ * (rien ne change). Sans branche, comme son appelant (siCoeurMeurt), hors la création de l'annonce.
+ */
+export function tuerCoeur(monde, org, h) {
+  const coeurs = org.etat.coeurs, n = coeurs.length;
+  if (n === 0) return;
+  const e = (h >= 0) & (h < n), hv = e === 1 ? h : 0, c = coeurs[hv].cellule, tic = monde.tic, essais = monde.travail.essaiAnnonces;
+  deposerTresor(monde, org, hv, e);
+  // (le rang lu est choisi avant la lecture : une lecture faite dans une seule des deux branches, celle du dernier rang
+  // d'une vraie mort, désoptimiserait la fonction le jour de la première mort d'un cœur)
+  for (let a = 0; a < n; a++) { const s = a + ((e === 1) & (a >= hv) ? 1 : 0), lu = s < n ? s : a; coeurs[a] = coeurs[lu]; }
+  coeurs.length = n - e;
+  const essai = essais[ESSAI_TUER] > 0 ? 1 : 0, cree = e | essai;
+  publierSi(monde, e, cree === 1 ? { tic, type: 'coeurPerdu', org: org.id, coeur: h, cellule: c } : SANS_ANNONCE);
+  essais[ESSAI_TUER] -= essai;
+}
+
+// ---------------------------------------------------------------- corps, délié
+
+/**
+ * Étape d'une fois par seconde (tic ≡ 9 mod 10), pour tous les organismes, après les morts : les corps, composantes
+ * connexes des arêtes de chaque organisme (pas ouverts entre ses cellules : monde.js, ouverte), étiquetés de 1 à n dans
+ * l'ordre des organismes puis de leurs listes (champ `corps`). Un corps sans cœur est délié : ses cellules sans tDelie
+ * prennent tDelie = tic, et delie { corps, cellules } (cellules : la taille du corps) est publié quand il en a de
+ * nouvelles ; un corps qui a un cœur remet tDelie à -1. Garde, pour le reste du tic, la taille, le cœur et le plus petit
+ * tDelie de chaque corps (coeursProvisoires). Sans nombre à virgule (une étape d'une fois par seconde reste longtemps
+ * interprétée) ; les écritures du statut délié sont faites pour chaque cellule, sans branche.
+ */
+export function composerCorps(monde) {
+  const T = monde.travail, { proprio, voisin, mur, pasX, pasY } = monde, corps = monde.corps, tDelie = monde.tDelie, tic = monde.tic;
+  const pile = T.pileCorps, taille = T.corpsTaille, avecCoeur = T.corpsCoeur, nouveaux = T.corpsNouveaux, depuis = T.corpsDepuis, orgDe = T.corpsOrg;
+  const orgs = monde.organismes, essai = T.essaiAnnonces[ESSAI_CORPS] > 0 ? 1 : 0;
+  let nb = 0;
+  for (let id = 1; id < orgs.length; id++) { const org = orgs[id], liste = org.liste; for (let a = 0; a < org.n; a++) corps[liste[a]] = 0; }
+  for (let id = 1; id < orgs.length; id++) {
+    const org = orgs[id], liste = org.liste, n = org.n, coeurs = org.etat.coeurs, premier = nb + 1;
+    for (let a = 0; a < n; a++) {
+      const i0 = liste[a]; if (corps[i0] !== 0) continue;
+      nb++; corps[i0] = nb;
+      let h = 0, t = 0; pile[h++] = i0;
+      while (h > 0) {
+        const i = pile[--h]; t++;
+        for (let d = 0; d < 8; d++) {
+          const j = i + voisin[d], ca = i + pasX[d], cb = i + pasY[d], pa = proprio[ca], pb = proprio[cb];
+          const ouvert = ((mur[ca] | mur[cb]) === 0) & ((pa === 0) | (pa === id)) & ((pb === 0) | (pb === id));
+          if (proprio[j] === id && corps[j] === 0 && ouvert === 1) { corps[j] = nb; pile[h++] = j; }
+        }
+      }
+      taille[nb] = t; avecCoeur[nb] = 0; nouveaux[nb] = 0; depuis[nb] = 0x3fffffff; orgDe[nb] = id;
+    }
+    for (let q = 0; q < coeurs.length; q++) avecCoeur[corps[coeurs[q].cellule]] = 1;
+    for (let a = 0; a < n; a++) {
+      const i = liste[a], lab = corps[i], avec = avecCoeur[lab], t0 = tDelie[i], neuf = (avec === 0) & (t0 < 0);
+      // (chaque comparaison est faite à chaque tour : celle d'une branche jamais prise avant le premier corps délié
+      // désoptimiserait la fonction ce jour-là)
+      const tn = neuf === 1 ? tic : t0, t1 = avec === 1 ? -1 : tn;
+      tDelie[i] = t1; nouveaux[lab] += neuf;
+      depuis[lab] = (avec === 0) & (t1 < depuis[lab]) ? t1 : depuis[lab];
+    }
+    for (let lab = premier; lab <= nb; lab++) {
+      const oui = nouveaux[lab] > 0 ? 1 : 0, cree = oui | essai;
+      publierSi(monde, oui, cree === 1 ? { tic, type: 'delie', org: id, corps: lab, cellules: taille[lab] } : SANS_ANNONCE);
+    }
+  }
+  T.nCorps = nb;
+  T.essaiAnnonces[ESSAI_CORPS] -= essai & (nb > 0 ? 1 : 0);
+}
+
+// ---------------------------------------------------------------- cœur provisoire et fonte
+
+/** Une cellule du corps `lab` de `org` touche-t-elle un gisement non vide ? (entiers seulement) */
+function surGisement(monde, org, lab) {
+  const corps = monde.corps, gis = monde.gisement, G = monde.etat.gisements, liste = org.liste;
+  for (let a = 0; a < org.n; a++) { const i = liste[a], g = gis[i]; if (corps[i] === lab && g !== 0 && !G[g].epuise) return true; }
+  return false;
+}
+
+/**
+ * Le corps délié `lab` de `org` reçoit un cœur provisoire, sur sa cellule de plus grand vol (la plus petite en indice en cas
+ * d'égalité) : trésor 0, plafond [40, 20, 15] (plafondCoeur), le prochain battement et la phase de coeurs[0] (sans cœur
+ * de départ : le prochain multiple de la période), aucun jeton. Son corps n'est plus délié. Annonce coeurProvisoire
+ * { coeur, cellule }.
+ */
+function naitreProvisoire(monde, org, lab) {
+  const coeurs = org.etat.coeurs, corps = monde.corps, tDelie = monde.tDelie, liste = org.liste, per = org.P.periodePouls | 0, tic = monde.tic;
+  const c = plusGrossesVeines(monde, org, corps, lab, -1);
+  if (c < 0) return;
+  const avec = coeurs.length > 0, prochain = avec ? coeurs[0].prochain : tic - tic % per + per, phase = avec ? coeurs[0].phase : 0;
+  coeurs.push(nouveauCoeur(monde.K, c, prochain, 1, phase));
+  monde.tissu[c] = 1;
+  for (let a = 0; a < org.n; a++) { const i = liste[a]; if (corps[i] === lab) tDelie[i] = -1; }
+  monde.travail.corpsCoeur[lab] = 1;
+  publier(monde, 'coeurProvisoire', { org: org.id, coeur: coeurs.length - 1, cellule: c });
+}
+
+/**
+ * Le cœur provisoire p de `org` fond dans le cœur r : sa cellule redevient tissu ; son trésor passe à r jusqu'au plafond
+ * de r, l'excédent va au Lobe gras de r, et ce qui n'y trouve pas place brûle (pertes, ligne L6). Il quitte coeurs[] (les
+ * suivants avancent d'un rang). Annonce coeurFondu { coeur, recoit } (rangs avant le départ de p ; r < p ou r cœur de
+ * départ).
+ */
+function fondreCoeur(monde, org, p, r) {
+  const T = monde.travail, E = org.etat, coeurs = E.coeurs, Pc = coeurs[p], R = coeurs[r], liste = T.lobeTmp;
+  const n = (monde.etat.acte | 0) >= 1 ? lobeGras(monde, R.cellule, liste) : 0;
+  for (let k = 0; k < monde.K; k++) {
+    const t = Pc.tresor[k], place = plafondCoeur(monde, org, k, r) - R.tresor[k], vers = t < place ? t : place > 0 ? place : 0;
+    R.tresor[k] += vers;
+    const brule = verserAuLobe(monde, org, k, t - vers, liste, n, 1);
+    monde.brule[k] += brule; E.cumul.pertes[k] += brule;
+    Pc.tresor[k] = 0;
+  }
+  monde.tissu[Pc.cellule] = 0;
+  for (let a = p; a + 1 < coeurs.length; a++) coeurs[a] = coeurs[a + 1];
+  coeurs.length--;
+  publier(monde, 'coeurFondu', { org: org.id, coeur: p, recoit: r });
+}
+
+/**
+ * Étape d'une fois par seconde (tic ≡ 9 mod 10), après les corps et la migration. Fontes d'abord : un cœur provisoire dont
+ * le corps est celui d'un autre cœur fond, dans le premier cœur non provisoire de ce corps (rang dans coeurs[]), sinon
+ * dans le provisoire de plus petit rang (entre deux provisoires, celui de plus grand rang fond) ; du plus grand rang au plus
+ * petit. Puis naissances : un corps délié depuis 180 tics au moins (tic − tDelie ≥ 180, le plus petit tDelie du corps),
+ * d'au moins 30 cellules, dont une touche un gisement non vide, reçoit un cœur provisoire (naitreProvisoire) ; jamais de
+ * cinquième cœur.
+ */
+export function coeursProvisoires(monde) {
+  const T = monde.travail, corps = monde.corps, tic = monde.tic, orgs = monde.organismes, nb = T.nCorps;
+  for (let id = 1; id < orgs.length; id++) {
+    const org = orgs[id], coeurs = org.etat.coeurs;
+    for (let p = coeurs.length - 1; p >= 0; p--) {
+      if (coeurs[p].provisoire !== 1) continue;
+      const lp = corps[coeurs[p].cellule];
+      let r = -1;
+      for (let q = 0; q < coeurs.length; q++) {
+        const Q = coeurs[q], meme = q !== p && corps[Q.cellule] === lp;
+        if (meme && Q.provisoire === 0) { r = q; break; }
+        if (meme && q < p && r < 0) r = q;
+      }
+      if (r >= 0) fondreCoeur(monde, org, p, r);
+    }
+    for (let lab = 1; lab <= nb; lab++) {
+      if (T.corpsOrg[lab] !== id || T.corpsCoeur[lab] === 1 || coeurs.length >= 4) continue;
+      if (tic - T.corpsDepuis[lab] < 180 || T.corpsTaille[lab] < 30 || !surGisement(monde, org, lab)) continue;
+      naitreProvisoire(monde, org, lab);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- migration de faim
+
+// plus court chemin dans un corps (pas du chanfrein 5-7, chacun multiplié par le facteur de longueur de son arête :
+// monde.facteurLongueur), Dijkstra à tas indexé, départage par indice ; le travail à virgule est fait par des fonctions
+// courtes, appelées à chaque tic par l'essai de migrerCoeurs : elles sont optimisées avant le premier vrai pas
+
+/** a passe-t-il avant b dans le tas ? (distance, puis indice) : 1 ou 0 */
+function avantC(dist, a, b) { const da = dist[a], db = dist[b]; return (da < db) | ((da === db) & (a < b)); }
+
+function monterC(T, r) {
+  const tas = T.tasC, place = T.placeC, dist = T.dCoeur, i = tas[r];
+  while (r > 0) { const p = (r - 1) >> 1, j = tas[p]; if (avantC(dist, i, j) === 0) break; tas[r] = j; place[j] = r; r = p; }
+  tas[r] = i; place[i] = r;
+}
+
+function descendreC(T, r, n) {
+  const tas = T.tasC, place = T.placeC, dist = T.dCoeur, i = tas[r];
+  for (;;) {
+    let c = 2 * r + 1; if (c >= n) break;
+    if (c + 1 < n && avantC(dist, tas[c + 1], tas[c]) === 1) c++;
+    const j = tas[c]; if (avantC(dist, j, i) === 0) break;
+    tas[r] = j; place[j] = r; r = c;
+  }
+  tas[r] = i; place[i] = r;
+}
+
+/** La cellule i, tirée du tas, rapproche ses voisines de l'organisme `id` (pas ouverts), jusqu'à la distance `max`. */
+function relacherC(monde, T, i, id, max) {
+  const { proprio, voisin, mur, pasX, pasY } = monde, f = monde.facteurLongueur, dist = T.dCoeur, place = T.placeC, tas = T.tasC, nC = T.nC, vus = T.vusC;
+  const di = dist[i];
+  for (let d = 0; d < 8; d++) {
+    const j = i + voisin[d], ca = i + pasX[d], cb = i + pasY[d], pa = proprio[ca], pb = proprio[cb];
+    const ouvert = (proprio[j] === id) & ((mur[ca] | mur[cb]) === 0) & ((pa === 0) | (pa === id)) & ((pb === 0) | (pb === id));
+    if (ouvert === 0) continue;
+    const e = (d & 1) !== 0 ? 4 * j + (d >> 1) : 4 * i + (d >> 1), nd = di + (d < 4 ? 5 : 7) * f[e], dj = dist[j];
+    if (nd >= dj || nd > max) continue;
+    dist[j] = nd;
+    if (dj >= LOIN) vus[nC[1]++] = j;
+    // entrée dans le tas ou rapprochement d'une cellule qui y est déjà (place[j] = r, et alors tas[r] = j) : un seul chemin,
+    // sans lecture propre à l'un des deux cas (le rapprochement n'arrive pas dans l'essai borné à deux couches : une
+    // lecture faite seulement dans sa branche désoptimiserait la fonction au premier vrai pas)
+    const pj = place[j], entre = pj < 0 ? 1 : 0, r0 = nC[0], r = entre === 1 ? r0 : pj;
+    nC[0] = r0 + entre; tas[r] = j; monterC(T, r);
+  }
+}
+
+/**
+ * Distances dans le corps de l'organisme `id` depuis la cellule `source` (monde.travail.dCoeur), jusqu'à ce que la cellule
+ * `arret` soit tirée (-1 : jusqu'au bout) et sans dépasser `max`. Les distances se remettent à LOIN par effacerC.
+ */
+function distancesCorps(monde, T, id, source, arret, max) {
+  const dist = T.dCoeur, place = T.placeC, tas = T.tasC, vus = T.vusC, nC = T.nC;
+  nC[0] = 1; nC[1] = 1; dist[source] = 0; vus[0] = source; tas[0] = source; place[source] = 0;
+  while (nC[0] > 0) {
+    const i = tas[0], n = nC[0] - 1; place[i] = -1; nC[0] = n;
+    if (n > 0) { tas[0] = tas[n]; descendreC(T, 0, n); }
+    if (i === arret) break;
+    relacherC(monde, T, i, id, max);
+  }
+  // les cellules restées dans le tas (arrêt à `arret`) en sortent : remise à -1 de chaque cellule touchée (au moins la
+  // source : la boucle tourne à chaque appel, l'essai compris)
+  for (let a = 0; a < nC[1]; a++) place[vus[a]] = -1;
+}
+
+function effacerC(T) { const dist = T.dCoeur, vus = T.vusC, n = T.nC[1]; for (let a = 0; a < n; a++) dist[vus[a]] = LOIN; }
+
+/**
+ * Le pas de la cellule c vers la source des distances : la voisine de l'organisme `id` (pas ouvert, atteinte) qui minimise
+ * sa distance plus le pas qui l'en sépare, la plus petite en indice en cas d'égalité ; c si aucune.
+ */
+function pasDepuis(monde, T, id, c) {
+  const { proprio, voisin, mur, pasX, pasY } = monde, f = monde.facteurLongueur, dist = T.dCoeur;
+  let b = c, bv = LOIN;
+  for (let d = 0; d < 8; d++) {
+    const j = c + voisin[d], ca = c + pasX[d], cb = c + pasY[d], pa = proprio[ca], pb = proprio[cb];
+    const ouvert = (proprio[j] === id) & ((mur[ca] | mur[cb]) === 0) & ((pa === 0) | (pa === id)) & ((pb === 0) | (pb === id));
+    const e = (d & 1) !== 0 ? 4 * j + (d >> 1) : 4 * c + (d >> 1), dj = dist[j], v = dj + (d < 4 ? 5 : 7) * f[e];
+    const p = ouvert & (dj < LOIN) & ((v < bv) | ((v === bv) & (j < b)));
+    bv = p === 1 ? v : bv; b = p === 1 ? j : b;
+  }
+  return b;
+}
+
+/**
+ * La cellule du corps `lab` de `org` la plus proche du barycentre de son absorption (tx, ty : baryX / baryPoids,
+ * baryY / baryPoids), par dx² + dy², la plus petite en indice en cas d'égalité ; `defaut` si aucune. (Le barycentre est
+ * calculé ici : un nombre à virgule passé en argument à une fonction que le compilateur n'a pas incorporée est mis en
+ * boîte, une allocation à chaque appel.)
+ */
+function cibleMigration(monde, org, lab, defaut) {
+  const liste = org.liste, n = org.n, corps = monde.corps, L = monde.L, E = org.etat, bp = E.baryPoids, tx = E.baryX / bp, ty = E.baryY / bp;
+  let b = defaut, bd = LOIN;
+  for (let a = 0; a < n; a++) {
+    const i = liste[a], dx = i % L - tx, dy = ((i / L) | 0) - ty, d = dx * dx + dy * dy;
+    const p = (corps[i] === lab) & ((d < bd) | ((d === bd) & (i < b)));
+    bd = p === 1 ? d : bd; b = p === 1 ? i : b;
+  }
+  return b;
+}
+
+/** Une cellule d'un autre organisme est-elle à 6 cellules au plus de la cellule c (dx² + dy² ≤ 36) ? 1 ou 0 (entiers seulement). */
+function corpsEtranger(monde, c, id) {
+  const L = monde.L, H = monde.H, proprio = monde.proprio, cx = c % L, cy = (c / L) | 0;
+  const x0 = cx > 6 ? cx - 6 : 0, x1 = cx + 6 < L ? cx + 6 : L - 1, y0 = cy > 6 ? cy - 6 : 0, y1 = cy + 6 < H ? cy + 6 : H - 1;
+  let e = 0;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const p = proprio[y * L + x], dx = x - cx, dy = y - cy;
+    e |= (p !== 0) & (p !== id) & (dx * dx + dy * dy <= 36);
+  }
+  return e;
+}
+
+/**
+ * Étape de chaque tic : la migration de faim (cahier du jalon 1, § 7.3, tâche 2), qui a lieu au tic ≡ 59 (mod 60). À la
+ * fin de chaque pouls (tic ≡ periodePouls − 1), la faim de chaque cœur augmente de 1 si le surplus de sucre de sa cellule
+ * (φ_c − phiCoeur) est sous faimCoeur, et revient à 0 sinon. Aux tics des pas (≡ pasFaim − 1 mod pasFaim : 59, ou 29 et 59),
+ * un cœur dont la faim atteint 3, dans un organisme qui absorbe (baryPoids > 0), fait un pas gratuit vers sa cible, la
+ * cellule de son corps la plus proche du barycentre de l'absorption (baryX / baryPoids, baryY / baryPoids ; dx² + dy²,
+ * départage par indice), le long d'un plus court chemin dans son corps (départage par indice) ; il ne bouge pas si une
+ * cellule d'un autre organisme est à 6 cellules au plus, ni pendant un deplacerCoeur actif (commande fermée au J1).
+ * Annonces : coeurAffame { coeur, cible } au premier pas d'un épisode (faim revenue à 0 : l'épisode finit, cible = -1),
+ * coeurDeplace { coeur, vers, cause : 'faim' } à chaque pas. La cible, les distances (un essai borné à deux couches quand
+ * il n'y a pas de pas) et le pas sont calculés à chaque tic, et le cœur replacé (sur lui-même le plus souvent), sans
+ * branche : une fonction appelée une fois par pouls resterait interprétée, et l'interpréteur met en boîte chaque nombre à
+ * virgule qu'il calcule ; appelée à chaque tic par le même chemin, elle est optimisée tôt, sans accès ni appel qu'elle
+ * n'aurait jamais vu le jour du premier pas. Les essais de plusGrossesVeines et de tuerCoeur sont faits ici.
+ */
+/**
+ * Repli « mort avec un trésor » (interrupteur rendreTresor, éteint par défaut ; cahier du jalon 1, § 7.3, tâche 1) : un cœur
+ * affamé depuis 3 pouls au moins (oui = 1) rend, à chaque tic, au plus prelevement_k·(phiCoeur_k − φ_k)⁺·dt de son trésor de
+ * chaque nutriment au stock mobile de sa cellule c (φ_k += q / C, C = capacite·m + capaciteVeine·vol : la matière reste
+ * exacte). La quantité est celle du pas implicite de la cellule seule, q = (phiCoeur − φ)⁺·g·dt·C / (C + g·dt), qui ne
+ * porte jamais φ au-dessus de phiCoeur : le pas explicite g·(phiCoeur − φ)⁺·dt, quatre fois la place sous phiCoeur aux
+ * valeurs par défaut (g·dt / C = 0,8 / 0,2), la dépasserait, et le cœur reprendrait au tic suivant ce qu'il vient de rendre.
+ * Calculé à chaque tic pour chaque cœur, sans branche : oui = 0 n'écrit que les valeurs inchangées.
+ */
+function rendreTresor(monde, org, H, c, oui) {
+  const P = org.P, dt = monde.dt, m = monde.m[c], vol = monde.vol[c], tresor = H.tresor;
+  for (let k = 0; k < monde.K; k++) {
+    const phik = monde.phi[k], t = tresor[k], manque = P.phiCoeur[k] - phik[c], cap = P.capacite[k] * m + P.capaciteVeine[k] * vol;
+    // (la comparaison est faite à chaque tic, interrupteur éteint compris : faite dans la seule branche du rendu, elle
+    // désoptimiserait la fonction le jour où l'interrupteur s'allume)
+    const gdt = P.prelevement[k] * dt, q0 = (manque > 0 ? manque : 0) * gdt * cap / (cap + gdt), qm = q0 < t ? q0 : t;
+    const q = (oui === 1) & (cap > 0) ? qm : 0;
+    tresor[k] = t - q; phik[c] = phik[c] + (cap > 0 ? q / cap : 0);
+  }
+}
+
+export function migrerCoeurs(monde) {
+  const T = monde.travail, tic = monde.tic, phi0 = monde.phi[0], corps = monde.corps, tissu = monde.tissu, orgs = monde.organismes;
+  const essai = T.essaiAnnonces[ESSAI_MIGRER] > 0 ? 1 : 0;
+  let vus = 0;
+  for (let id = 1; id < orgs.length; id++) {
+    const org = orgs[id], P = org.P, E = org.etat, coeurs = E.coeurs, per = P.periodePouls | 0, pas = P.pasFaim | 0;
+    const faimTic = tic % per === per - 1 ? 1 : 0, agir = tic % pas === pas - 1 ? 1 : 0;
+    const nourri = E.baryPoids > 0 ? 1 : 0, phiC = P.phiCoeur[0], seuil = P.faimCoeur, rendre = P.rendreTresor === 1 ? 1 : 0;
+    for (let h = 0; h < coeurs.length; h++) {
+      const H = coeurs[h], c = H.cellule, affame = phi0[c] - phiC < seuil ? 1 : 0, f0 = H.faim, f1 = f0 + 1;
+      const fa = affame === 1 ? f1 : 0, f = faimTic === 1 ? fa : f0;
+      H.faim = f;
+      rendreTresor(monde, org, H, c, (rendre === 1) & (f >= 3) ? 1 : 0);
+      const t = cibleMigration(monde, org, corps[c], c), etranger = corpsEtranger(monde, c, id);
+      const veut = agir & (f >= 3 ? 1 : 0) & nourri & (etranger ^ 1) & (H.deplacement.actif === 0 ? 1 : 0) & (t !== c ? 1 : 0);
+      distancesCorps(monde, T, id, veut === 1 ? t : c, veut === 1 ? c : -1, veut === 1 ? SANS_BORNE : 14);
+      const j = pasDepuis(monde, T, id, c);
+      effacerC(T);
+      const bouge = veut & (j !== c ? 1 : 0), vers = bouge === 1 ? j : c, premier = bouge & (H.cible < 0 ? 1 : 0);
+      const cv = bouge === 1 ? t : H.cible;   // (comparaison faite à chaque tic, comme les autres)
+      H.cible = f < 3 ? -1 : cv;
+      tissu[c] = bouge === 1 ? 0 : tissu[c]; tissu[vers] = 1; H.cellule = vers;
+      const cree1 = premier | essai, cree2 = bouge | essai;
+      publierSi(monde, premier, cree1 === 1 ? { tic, type: 'coeurAffame', org: id, coeur: h, cible: t } : SANS_ANNONCE);
+      publierSi(monde, bouge, cree2 === 1 ? { tic, type: 'coeurDeplace', org: id, coeur: h, vers, cause: 'faim' } : SANS_ANNONCE);
+      vus++;
+    }
+    plusGrossesVeines(monde, org, corps, -2, -1);   // l'essai du tic (résultat inutile : voir plusGrossesVeines)
+    siCoeurMeurt(monde, org, -1);                    // l'essai du tic (aucune cellule -1 : rien ne change)
+  }
+  T.essaiAnnonces[ESSAI_MIGRER] -= essai & (vus > 0 ? 1 : 0);
+}
+
+/**
+ * L'étape des cœurs, à chaque tic, après les morts : au tic ≡ 9 (mod 10), les corps et le statut délié (composerCorps) ;
+ * la migration de faim (migrerCoeurs, à chaque tic : elle n'agit qu'aux tics de ses pas) ; au tic ≡ 9, les cœurs
+ * provisoires et les fontes (coeursProvisoires).
+ */
+export function etapeCoeurs(monde) {
+  const neuf = monde.tic % 10 === 9;
+  if (neuf) composerCorps(monde);
+  migrerCoeurs(monde);
+  if (neuf) coeursProvisoires(monde);
+}
+
+// ---------------------------------------------------------------- morceaux (outils de mesure seulement : coeurMorceau = 1)
 
 /** Étiquette `e` le morceau de la cellule `depart` (cellules de l'organisme reliées par des pas ouverts) ; rend sa taille. */
 function etiqueter(monde, org, depart, e) {
@@ -206,19 +638,15 @@ function etiqueter(monde, org, depart, e) {
 }
 
 /**
- * Si le morceau du cœur a moins de la moitié des cellules du corps et que le plus grand morceau (le premier trouvé dans
- * l'ordre de org.liste en cas d'égalité) en a au moins RAPPORT_MORCEAU fois plus, le cœur passe dans le plus grand, sur
- * sa cellule aux plus grosses veines, comme un cœur mort qui renaît. Rend true s'il a bougé. Le rapport fait une
- * hystérésis : deux morceaux de tailles voisines dont les tailles se croisent ne se renvoient pas le cœur à chaque
- * seconde (pour revenir, l'ancien morceau devrait devenir à son tour 1,5 fois plus grand que le nouveau), alors qu'un
- * cœur resté sur un petit bout passe tout de suite dans le gros du corps. Tous les morceaux sont étiquetés, la cellule
- * visée est cherchée et le cœur est placé à chaque appel, par le même chemin qu'il bouge ou non (le morceau du cœur passe
- * le premier ; il est replacé sur lui-même quand il ne bouge pas) : le jour où le corps se coupe, la version optimisée de
- * la fonction ne rencontre aucun accès ni appel qu'elle n'aurait jamais vu (une désoptimisation). L'événement du saut
- * est publié par l'appelant (rassemblerCoeurs).
+ * Outils de mesure seulement (coeurMorceau = 1 ; en jeu, un cœur vivant ne change jamais de corps) : si le morceau du cœur
+ * de départ a moins de la moitié des cellules du corps et que le plus grand morceau (le premier trouvé dans l'ordre de
+ * org.liste en cas d'égalité) en a au moins RAPPORT_MORCEAU fois plus, le cœur passe dans le plus grand, sur sa cellule aux
+ * plus grosses veines. Rend true s'il a bougé. Le rapport fait une hystérésis : deux morceaux de tailles voisines dont les
+ * tailles se croisent ne se renvoient pas le cœur à chaque seconde. L'événement du saut est publié par l'appelant
+ * (rassemblerCoeurs).
  */
 export function rassemblerCoeur(monde, org) {
-  const n = org.n, c = org.etat.coeur, id = org.id;
+  const n = org.n, c = celluleCoeur(org), id = org.id;
   if (c < 0 || monde.proprio[c] !== id) return false;
   const T = monde.travail, etiquette = T.morceau, taille = T.tailleMorceau, liste = org.liste;
   for (let a = 0; a < n; a++) etiquette[liste[a]] = -1;
@@ -231,10 +659,10 @@ export function rassemblerCoeur(monde, org) {
     if (t > tGrand) { tGrand = t; grand = nb; }
     nb++;
   }
-  const b = plusGrossesVeines(monde, org, grand, c);
-  // (comparaisons sans court-circuit : la seconde n'est jamais sautée ; le rapport 3/2 en entiers : RAPPORT_MORCEAU)
-  const t0 = taille[0], bouge = ((2 * t0 < n) & (2 * tGrand >= 3 * t0)) === 1, vers = bouge ? b : c;
-  placerCoeur(monde, org, vers);   // (sur place quand il ne bouge pas)
+  const b = plusGrossesVeines(monde, org, etiquette, grand, c);
+  // (le rapport 3/2 en entiers : RAPPORT_MORCEAU)
+  const t0 = taille[0], bouge = ((2 * t0 < n) & (2 * tGrand >= 3 * t0)) === 1;
+  if (bouge) placerCoeur(monde, org, b);
   return bouge;
 }
 
@@ -242,92 +670,16 @@ export function rassemblerCoeur(monde, org) {
 export const RAPPORT_MORCEAU = 3 / 2;
 
 /**
- * Étape d'une fois par seconde : le cœur de chaque organisme (`coeurMorceau` = 1) séparé du gros du corps passe dans le
- * plus grand morceau (rassemblerCoeur), ce qu'annonce coeurDeplace avec la cause « morceau » ; au même tic, il ne bouge
- * pas en plus parce qu'il a faim (monde.travail.sautCoeur, que lit suivreCoeurs). Sans nombre à virgule (une fonction
- * d'une fois par seconde reste longtemps interprétée, et l'interpréteur met en boîte chaque nombre à virgule qu'il
- * manipule) et sans branche jamais prise avant le premier saut (l'annonce est publiée par publierSi ; seule sa création
- * est sous condition, comme dans replacerCoeur).
+ * Étape d'une fois par seconde, qui n'agit que dans les outils de mesure (coeurMorceau = 1 ; 0 en jeu) : le cœur de départ
+ * de chaque organisme séparé du gros du corps passe dans le plus grand morceau (rassemblerCoeur), ce qu'annonce
+ * coeurDeplace { coeur : 0, de, vers, cause : 'morceau' }.
  */
 export function rassemblerCoeurs(monde) {
-  const orgs = ordre(monde), saut = monde.travail.sautCoeur, tic = monde.tic;
+  const orgs = ordre(monde), tic = monde.tic;
   for (let o = 0; o < orgs.length; o++) {
     const org = orgs[o], id = org.id;
     if (org.P.coeurMorceau !== 1) continue;
-    const de = org.etat.coeur, bouge = rassemblerCoeur(monde, org) ? 1 : 0, vers = org.etat.coeur;
-    saut[id] = bouge;
-    publierSi(monde, bouge, bouge === 1 ? { tic, type: 'coeurDeplace', org: id, de, vers, cause: 'morceau' } : SANS_ANNONCE);
+    const de = celluleCoeur(org);
+    if (rassemblerCoeur(monde, org)) publier(monde, 'coeurDeplace', { org: id, coeur: 0, de, vers: celluleCoeur(org), cause: 'morceau' });
   }
-}
-
-/**
- * Étape de chaque tic ; le cœur ne bouge qu'une fois par seconde (`agir`, le tic de reste 9 : voir regles.js). Un cœur
- * affamé (presque plus de surplus de sucre) passe sur une voisine de son corps, selon `coeurMobile` : 3, la plus proche
- * du barycentre lissé de l'absorption (org.etat.baryX / baryPoids, baryY / baryPoids : voir transport.js), s'il est plus
- * proche qu'elle ; 1, celle d'où vient le plus fort flux net entrant de sucre (flux lissé Qm de l'arête) ; 2, la plus
- * riche en sucre ; 0, il ne bouge pas. Égalité : la première voisine. Pas au tic où il vient de changer de morceau.
- * Le choix des trois règles et la faim sont calculés à chaque tic, sans branche, et le cœur est replacé (sur lui-même
- * le plus souvent) : une fonction appelée une fois par seconde resterait interprétée pendant des milliers de tics, et
- * l'interpréteur met en boîte chaque nombre à virgule qu'il calcule (une allocation) ; appelée à chaque tic par le même
- * chemin, elle est optimisée tôt, sans accès ni appel qu'elle n'aurait jamais vu le jour où le cœur a faim.
- */
-export function suivreCoeurs(monde, agir) {
-  const orgs = ordre(monde), { L, voisin, proprio } = monde, phi = monde.phi[0], Qm = monde.Qm[0], saut = monde.travail.sautCoeur;
-  for (let o = 0; o < orgs.length; o++) {
-    const org = orgs[o], P = org.P, E = org.etat, c = E.coeur, id = org.id, regle = P.coeurMobile, saute = saut[id];
-    saut[id] = 0;
-    if (c < 0 || proprio[c] !== id) continue;
-    // règle 3 (barycentre : sans absorption, baryPoids = 0, les distances ne sont pas des nombres et ne gagnent jamais),
-    // règle 2 (sucre), règle 1 (flux net entrant : l'arête d/2 de c, pour d pair, mène à la voisine, flux signé de c
-    // vers elle ; pour d impair, l'arête d/2 de la voisine mène à c, flux signé de la voisine vers c)
-    const bp = E.baryPoids, tx = E.baryX / bp, ty = E.baryY / bp, cx = c % L - tx, cy = ((c / L) | 0) - ty;
-    let b3 = c, bd = cx * cx + cy * cy, b2 = c, bphi = phi[c], b1 = c, bq = 0;
-    for (let d = 0; d < 8; d++) {
-      const j = c + voisin[d], dedans = (proprio[j] === id) & ouverte(monde, c, d), k = d >> 1;
-      const dx = j % L - tx, dy = ((j / L) | 0) - ty, dd = dx * dx + dy * dy, pj = phi[j];
-      const qa = -Qm[4 * c + k], qb = Qm[4 * j + k], q = (d & 1) === 0 ? qa : qb;
-      const p3 = dedans & (dd < bd), p2 = dedans & (pj > bphi), p1 = dedans & (q > bq);
-      bd = p3 ? dd : bd; b3 = p3 ? j : b3; bphi = p2 ? pj : bphi; b2 = p2 ? j : b2; bq = p1 ? q : bq; b1 = p1 ? j : b1;
-    }
-    const vise = regle === 3 ? (bp > 0 ? b3 : c) : regle === 2 ? b2 : regle === 1 ? b1 : c;
-    const affame = !(phi[c] - P.phiCoeur[0] >= P.faimCoeur);
-    placerCoeur(monde, org, agir & affame & (saute === 0) ? vise : c);   // (sur place le plus souvent)
-    plusGrossesVeines(monde, org, -2, c);   // l'essai du tic (résultat inutile : voir plusGrossesVeines)
-  }
-}
-
-/**
- * Une seconde de déplacement des cœurs, d'un seul appel : saut de morceau (rassemblerCoeurs), puis cœur affamé
- * (suivreCoeurs). La partie appelle les deux étapes séparément (regles.js).
- */
-export function deplacerCoeurs(monde) {
-  rassemblerCoeurs(monde);
-  suivreCoeurs(monde, true);
-}
-
-/**
- * Crédite le prélèvement du cœur (`quantite` du nutriment k pendant ce tic) : il remplit d'abord le trésor jusqu'à son
- * plafond (plafondCoeur), le reste va aux réserves du Lobe gras que le transport vient de calculer (monde.travail.lobeListe :
- * verserAuLobe, sans rien brûler). Rien ne brûle au cœur.
- */
-export function crediterTresor(monde, org, k, quantite) {
-  const e = org.etat, P = org.P, dt = monde.dt, T = monde.travail;
-  const t0 = e.tresor[k], place = plafondCoeur(monde, org, k) - t0, vers = quantite < place ? quantite : place > 0 ? place : 0;
-  e.tresor[k] = t0 + vers;
-  e.cumul.coeur[k] += quantite;
-  verserAuLobe(monde, org, k, quantite - vers, T.lobeListe, T.lobeN[0], 0);
-  const taux = quantite / dt;
-  e.prelevement[k] = taux;
-  e.revenu[k] += (taux - e.revenu[k]) * dt / P.tauRevenu;
-}
-
-/**
- * Dépense `quantite` du nutriment k du trésor de `org` (elle brûle : c'est le prix d'un acte). Rend false, sans rien
- * débiter, si le trésor ne suffit pas ou si la quantité n'est pas un nombre positif.
- */
-export function depenser(monde, org, k, quantite) {
-  if (!org || (k | 0) !== k || k < 0 || k >= monde.K || typeof quantite !== 'number' || !(quantite >= 0) || quantite === Infinity) return false;
-  if (org.etat.tresor[k] < quantite) return false;
-  org.etat.tresor[k] -= quantite; monde.brule[k] += quantite; org.etat.cumul.depense[k] += quantite;
-  return true;
 }

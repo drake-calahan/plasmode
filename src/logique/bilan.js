@@ -66,7 +66,9 @@ export function bilanOrganisme(monde, org, agir = true) {
     const phi = monde.phi[k], prov = monde.provision[k], chan = monde.chantier[k], cap = P.capacite[k], capV = P.capaciteVeine[k];
     let mobile = 0, provision = 0, chantier = 0;
     for (let a = 0; a < n; a++) { const i = liste[a]; mobile += (cap * m[i] + capV * vol[i]) * phi[i]; provision += prov[i]; chantier += chan[i]; }
-    const tissu = P.composition[k] * bio, tresor = E.tresor[k], total = mobile + provision + chantier + tissu + tresor;
+    let tresor = 0;
+    for (let h = 0; h < E.coeurs.length; h++) tresor += E.coeurs[h].tresor[k];
+    const tissu = P.composition[k] * bio, total = mobile + provision + chantier + tissu + tresor;
     const s0 = B.mobile[k], s1 = B.provision[k], s2 = B.chantier[k], s3 = B.tissu[k], s4 = B.tresor[k], s5 = B.total[k];
     B.mobile[k] = e ? mobile : s0; B.provision[k] = e ? provision : s1; B.chantier[k] = e ? chantier : s2;
     B.tissu[k] = e ? tissu : s3; B.tresor[k] = e ? tresor : s4; B.total[k] = e ? total : s5;

@@ -18,22 +18,22 @@ const PLAFOND = 60, GRAINES = [1, 2, 3, 4, 5], SURCHARGES = { retenueLobe: 1 };
  * tic qui suit une dépense de 15 % du plafond, plus grand écart relatif de matière.
  */
 function jouerDisque(graine) {
-  const { monde, org } = sceneDisqueNourri({ graine, surcharges: SURCHARGES }), E = org.etat, P = org.P, depart = matiere(monde, 0), sortie = new Int32Array(64);
+  const { monde, org } = sceneDisqueNourri({ graine, surcharges: SURCHARGES }), E = org.etat, H = E.coeurs[0], P = org.P, depart = matiere(monde, 0), sortie = new Int32Array(64);
   const r = { tPlein: -1, tRepu: -1, annonces: [], prisRepu: 0, ticsRepu: 0, lobe: 0, apresDepense: -1, ecart: 0, gaspille: 0 };
   let vus = 0, tDepense = -1;
   for (let t = 0; t < 4000 && (tDepense < 0 || monde.tic <= tDepense + 1); t++) {
-    const pris0 = E.cumul.coeur[0], repuAvant = E.repu[0];
+    const pris0 = E.cumul.coeur[0], repuAvant = H.repu[0];
     avancer(monde);
     const e = Math.abs(matiere(monde, 0) - depart) / Math.abs(depart); if (e > r.ecart) r.ecart = e;
     for (; vus < monde.evenements.length; vus++) if (monde.evenements[vus].type === 'coeurRepu') r.annonces.push(monde.evenements[vus]);
     const pris = E.cumul.coeur[0] - pris0;
-    if (r.tPlein < 0 && E.tresor[0] >= PLAFOND) r.tPlein = monde.tic;
-    if (r.tRepu < 0 && E.repu[0] === 1) r.tRepu = monde.tic;
+    if (r.tPlein < 0 && H.tresor[0] >= PLAFOND) r.tPlein = monde.tic;
+    if (r.tRepu < 0 && H.repu[0] === 1) r.tRepu = monde.tic;
     if (tDepense >= 0 && monde.tic === tDepense + 1) r.apresDepense = pris;
-    if (repuAvant === 1 && E.repu[0] === 1 && tDepense < 0) {
+    if (repuAvant === 1 && H.repu[0] === 1 && tDepense < 0) {
       // repu pendant tout ce tic : le puits est éteint, et le Lobe gras est mesuré
       r.prisRepu += pris; r.ticsRepu++;
-      const n = lobeGras(monde, E.coeur, sortie);
+      const n = lobeGras(monde, H.cellule, sortie);
       let res = 0, rc = 0;
       for (let a = 0; a < n; a++) { const i = sortie[a]; res += monde.provision[0][i]; rc += 2 * P.capaciteReserve[0] * monde.m[i]; }
       r.lobe += res / rc;
@@ -83,7 +83,8 @@ test('trésor : à deux nutriments, le cœur prélève chacun pour lui-même ; �
   for (const graine of [1, 2, 3]) {
     const { monde, org, joueurs } = sceneDeuxNutriments({ graine });
     for (let t = 0; t < 6000; t++) { for (const j of joueurs) j.tic(); avancer(monde); }
-    const tresor = org.etat.tresor, m = `graine ${graine} : trésor ${tresor.map(v => v.toFixed(2))}, avant 7b0a447 ${avant[graine]}`;
+    // (le trésor de l'organisme : la somme de ses cœurs)
+    const tresor = [0, 1].map(k => org.etat.coeurs.reduce((t, H) => t + H.tresor[k], 0)), m = `graine ${graine} : trésor ${tresor.map(v => v.toFixed(2))}, avant 7b0a447 ${avant[graine]}`;
     console.log(`reste du contrôle, ${m}`);
     assert.ok(tresor[0] >= avant[graine][0] - 0.05 && tresor[1] >= avant[graine][1] - 0.05, m);
   }

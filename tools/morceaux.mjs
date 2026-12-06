@@ -13,6 +13,7 @@
 
 import { avancer, ouverte } from '../src/logique/monde.js';
 import { sceneReference, creerJoueurPrototype } from '../src/logique/scenes.js';
+import { celluleCoeur } from '../src/logique/coeur.js';
 
 /** Morceaux du corps (étiquette de chaque cellule dans `comp`, -1 hors du corps) ; rend le nombre de morceaux. */
 export function morceaux(monde, org, comp, pile) {
@@ -35,7 +36,7 @@ export function morceaux(monde, org, comp, pile) {
 
 /** Grains reliés au cœur : ceux dont une cellule est dans le morceau du cœur. */
 export function grainsRelies(monde, org, comp) {
-  const c = org.etat.coeur;
+  const c = celluleCoeur(org);
   if (c < 0 || monde.proprio[c] !== org.id) return 0;
   const etiquette = comp[c];
   let n = 0;

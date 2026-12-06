@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { avancer, soumettre } from '../src/logique/monde.js';
 import { sceneReference, creerJoueurPrototype, sceneDeuxOrganismes, sceneDeuxNutriments } from '../src/logique/scenes.js';
 import { sceneGelose } from './perf.mjs';
+import { celluleCoeur } from '../src/logique/coeur.js';
 
 const CHEMIN = fileURLToPath(import.meta.url);
 
@@ -47,7 +48,7 @@ function enfant(scene, graine, rayon, tics, appel, structures) {
     j = { tic() {
       appeler.tic();
       if (monde.tic !== appel) return;
-      const c = s.org.etat.coeur, L = monde.L;
+      const c = celluleCoeur(s.org), L = monde.L;
       const loin = g => { const dx = g.x - c % L, dy = g.y - ((c / L) | 0); return dx * dx + dy * dy; };
       const g = monde.etat.gisements.slice(1).sort((a, b) => loin(b) - loin(a))[0];
       soumettre(monde, { type: 'appeler', org: s.org.id, x: g.x, y: g.y });

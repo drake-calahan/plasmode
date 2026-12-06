@@ -20,6 +20,7 @@ import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps } from '../src/logique/corps.js';
 import { poserGisement } from '../src/logique/sol.js';
 import { semer, creerJoueurIntentions, sceneDeuxNutriments, GISEMENTS2 } from '../src/logique/scenes.js';
+import { plafondCoeur } from '../src/logique/coeur.js';
 
 const GRAINES = [1, 2, 3, 4, 5];
 // un chantier que l'épaississement vide entièrement peut finir à −2e−19 (l'arrondi de chantier − composition ×
@@ -145,8 +146,10 @@ test('trésor plafonné : un nutriment absent, le cœur s\'arrête au plafond de
     const { monde, org, joueur } = sansSecond(graine, vide, 1), E = org.etat, m = `graine ${graine}, ${vide ? 'aucun second nutriment' : 'second nutriment du corps de départ seulement'}`;
     for (let t = 0; t < 6000; t++) { joueur.tic(); avancer(monde); }
     const B = E.bilan, sucre = B.mobile[0] + B.provision[0], g = monde.etat.gisements[1];
-    const r = `${m} : trésor ${E.tresor.map(v => v.toFixed(1))}, stock de sucre ${sucre.toFixed(1)}, gisement sous le corps ${g.reste.toFixed(0)} sur ${g.initial}, ${org.n} cellules`;
-    assert.ok(E.tresor[0] <= 60 && E.tresor[1] <= 0, r);
+    // (chaque cœur : le cœur de départ, plafond [60, 0] ; un cœur provisoire, [40, 20])
+    const r = `${m} : trésors ${E.coeurs.map(H => H.tresor.map(v => v.toFixed(1)).join('/')).join(', ')}, stock de sucre ${sucre.toFixed(1)}, gisement sous le corps ${g.reste.toFixed(0)} sur ${g.initial}, ${org.n} cellules`;
+    assert.ok(E.coeurs.length > 0 && E.coeurs[0].tresor[0] <= 60 && E.coeurs[0].tresor[1] <= 0, r);
+    assert.ok(E.coeurs.every((H, h) => H.tresor[0] <= plafondCoeur(monde, org, 0, h) && H.tresor[1] <= plafondCoeur(monde, org, 1, h)), r);
     assert.ok(sucre >= 15, r);
     assert.ok(g.reste > 0, r);
   }

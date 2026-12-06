@@ -7,6 +7,8 @@ import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps } from '../src/logique/corps.js';
 import { poserGisement } from '../src/logique/sol.js';
 import { semer } from '../src/logique/scenes.js';
+import { couperSegment } from '../src/logique/coupe.js';
+import { placerCoeur } from '../src/logique/coeur.js';
 import { creerDistances, LOIN, PAS } from '../src/logique/distances.js';
 import { REGLABLES } from '../src/logique/parametres.js';
 
@@ -79,9 +81,9 @@ test('appeler : refus (organisme inconnu ou mort, coordonnées hors de la maille
   }
   assert.deepEqual(a.attrait, attrait);
   assert.equal(refus(monde.evenements).at(-1).org, 1, 'le refus nomme l\'organisme quand il est valide');
-  // organisme mort
+  // organisme mort (tout le corps coupé, cœur compris : la commande couper épargne le cœur, cahier du jalon 1, § 7.3, tâche 2)
   const b = monde.organismes[2];
-  jouer(monde, { type: 'couper', org: 2, x0: 20, y0: 15, x1: 24, y1: 15 });
+  couperSegment(monde, b, 20, 15, 24, 15);
   assert.equal(b.n, 0);
   assert.equal(refus(jouer(monde, { type: 'appeler', org: 2, x: 5, y: 5 }))[0].raison, 'organisme mort');
 });
@@ -166,10 +168,13 @@ test('rappeler : par numéro ou toutes ; refus d\'un numéro inconnu', () => {
 test('couper : les cellules à moins de rayonCoupe du segment meurent, leur matière va au sol ; événement coupe ; refus', () => {
   const { monde, a } = petitMonde(), depart = matiere(monde, 0), sol0 = monde.reserve[0].reduce((s, v) => s + v, 0);
   assert.equal(a.P.rayonCoupe, 1.5);
+  // le cœur loin du segment (à 2 cellules) : rien n'arrête la coupe (la coupe qui atteint un cœur : tests/coeurs.test.mjs)
+  placerCoeur(monde, a, 13 * L + 10);
   const n0 = a.n, e = jouer(monde, { type: 'couper', org: 1, x0: 8, y0: 15, x1: 12, y1: 15 });
   const coupes = e.filter(v => v.type === 'coupe');
   assert.equal(coupes.length, 1);
   assert.equal(coupes[0].org, 1);
+  assert.equal(coupes[0].partiel, 0); assert.deepEqual(refus(e), []);
   assert.ok(coupes[0].cellules >= 9, `${coupes[0].cellules} cellules`);
   assert.equal(n0 - a.n >= coupes[0].cellules - 0, true);
   for (let x = 8; x <= 12; x++) for (let y = 14; y <= 16; y++) assert.equal(monde.proprio[y * L + x], 0, `(${x}, ${y})`);
@@ -195,7 +200,7 @@ test('regler : un paramètre de la liste blanche, bornes vérifiées ; refus de 
   assert.equal(a.P.pompe, 0.3); assert.equal(b.P.pompe, 0.15, 'l\'autre organisme garde le sien');
   jouer(monde, { type: 'regler', org: 1, nom: 'mu', valeur: 1.5 }); assert.equal(a.P.mu, 1.5);
   jouer(monde, { type: 'regler', org: 1, nom: 'prelevement', k: 0, valeur: 4 }); assert.deepEqual(a.P.prelevement, [4]);
-  jouer(monde, { type: 'regler', org: 1, nom: 'coeurMobile', valeur: 1 }); assert.equal(a.P.coeurMobile, 1);
+  jouer(monde, { type: 'regler', org: 1, nom: 'intentionsMax', valeur: 4 }); assert.equal(a.P.intentionsMax, 4);
   // la portée de l'attrait change : l'attrait est recalculé
   jouer(monde, { type: 'appeler', org: 1, x: 36, y: 15 });
   jouer(monde, { type: 'regler', org: 1, nom: 'porteeIntention', valeur: 20 });
@@ -211,7 +216,9 @@ test('regler : un paramètre de la liste blanche, bornes vérifiées ; refus de 
     [{ nom: 'inconnu', valeur: 1 }, 'paramètre non réglable'], [{ valeur: 1 }, 'paramètre non réglable'], [{ nom: 'toString', valeur: 1 }, 'paramètre non réglable'],
     [{ nom: 'mu', valeur: 1.3 }, 'valeur invalide'], [{ nom: 'mu', valeur: 3 }, 'valeur invalide'], [{ nom: 'pompe', valeur: -0.1 }, 'valeur invalide'],
     [{ nom: 'pompe', valeur: NaN }, 'valeur invalide'], [{ nom: 'pompe', valeur: '0.2' }, 'valeur invalide'], [{ nom: 'pompe' }, 'valeur invalide'],
-    [{ nom: 'coeurMobile', valeur: 2.5 }, 'valeur invalide'], [{ nom: 'intentionsMax', valeur: 0 }, 'valeur invalide'],
+    [{ nom: 'intentionsMax', valeur: 2.5 }, 'valeur invalide'], [{ nom: 'intentionsMax', valeur: 0 }, 'valeur invalide'],
+    // retirés du jeu (coeurMobile) ou réservés aux outils de mesure (coeurMorceau) : cahier du jalon 1, § 7.2
+    [{ nom: 'coeurMobile', valeur: 1 }, 'paramètre non réglable'], [{ nom: 'coeurMorceau', valeur: 1 }, 'paramètre non réglable'],
     [{ nom: 'prelevement', valeur: 4 }, 'nutriment invalide'], [{ nom: 'prelevement', k: 1, valeur: 4 }, 'nutriment invalide'],
     [{ nom: 'prelevement', k: 0.5, valeur: 4 }, 'nutriment invalide'], [{ nom: 'pompe', k: 0, valeur: 0.2 }, 'nutriment invalide'],
   ];
@@ -240,7 +247,9 @@ test('commandes : aucune exception, même sur des commandes mal formées ; la pa
     return monde;
   };
   const m = jouerTout();
-  assert.equal(refus(m.evenements).length, 7);
+  // (la dernière coupe passe sur le cœur : coupe partielle, refus « cœur », cahier du jalon 1, § 7.3, tâche 2)
+  assert.equal(refus(m.evenements).length, 8);
+  assert.deepEqual([refus(m.evenements).at(-1).commande, refus(m.evenements).at(-1).raison], ['couper', 'cœur']);
   assert.equal(m.organismes[2].P.Qh, 6.24);
   // rejeu depuis le journal : même empreinte
   const r = petitMonde().monde, j = m.journal;

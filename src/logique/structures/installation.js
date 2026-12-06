@@ -65,7 +65,8 @@ export function preparer(monde, X, org) {
   X.Thi = P.seuilHaut * ech; X.Tlo = P.seuilBas * ech; X.epais = P.plexusEpais * ech; X.epaisBas = P.plexusEpaisBas * ech;
   let n = 0; for (let i = 0; i < N; i++) if (proprio[i] === id) cellules[n++] = i;
   X.nCellules = n;
-  const c = org.etat ? org.etat.coeur : -1; X.coeur = Number.isInteger(c) && c >= 0 && c < N && proprio[c] === id ? c : -1;
+  const cs = org.etat ? org.etat.coeurs : null, c = cs && cs.length > 0 ? cs[0].cellule : -1;   // le cœur de départ (coeurs[0])
+  X.coeur = Number.isInteger(c) && c >= 0 && c < N && proprio[c] === id ? c : -1;
   X.debordeNoeuds = 0; X.debordeSegments = 0; X.debordeFaces = 0; X.debordeCandidats = 0; X.debordeCellulesCand = 0; X.debordeNoyaux = 0;
   X.debordePistes = 0; X.debordeCellulesPistes = 0; X.debordePaires = 0; X.debordeTerminaux = 0;
   const dT = X.debordeType; for (let t = 0; t < NT; t++) dT[t] = 0;

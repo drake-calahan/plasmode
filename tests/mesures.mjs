@@ -2,6 +2,7 @@
 // (scenes.mjs : sectionX, reliesEpais, zoneCoupe, geodesique, grandeComposante ; exp-coupe.mjs : candidats), lues sur un
 // monde du portage. Veine épaisse : D ≥ 20, le seuil du prototype.
 import { arete, ouverte } from '../src/logique/monde.js';
+import { celluleCoeur } from '../src/logique/coeur.js';
 
 export const SEUIL = 20;
 
@@ -59,7 +60,7 @@ function gisementsTouches(monde, vu, marge, nutriment = -1) {
  * cellule parcourue est à moins de son rayon + 1 de son centre. Rend aussi le masque des cellules parcourues.
  */
 export function reliesEpais(monde, org, masque = null) {
-  const L = monde.L, vu = new Uint8Array(monde.N), pile = [], c = org.etat.coeur, id = org.id, proprio = monde.proprio;
+  const L = monde.L, vu = new Uint8Array(monde.N), pile = [], c = celluleCoeur(org), id = org.id, proprio = monde.proprio;
   const libre = i => proprio[i] === id && !(masque && masque[i]);
   if (c >= 0) {
     const cx = c % L, cy = (c / L) | 0;
@@ -129,7 +130,7 @@ export function partInterieure(monde, org) {
  * avec le rayon `rayon`, tous les gisements restent reliés au cœur par des veines épaisses) et le premier « pont ».
  */
 export function candidatsCoupe(monde, org, rayon) {
-  const L = monde.L, id = org.id, rel0 = reliesEpais(monde, org).gisements, c = org.etat.coeur, cx = c % L, cy = (c / L) | 0, l = [];
+  const L = monde.L, id = org.id, rel0 = reliesEpais(monde, org).gisements, c = celluleCoeur(org), cx = c % L, cy = (c / L) | 0, l = [];
   const nourrie = i => { for (let k = 0; k < monde.K; k++) if (monde.reserve[k][i] > 0) return true; return false; };
   for (let a = 0; a < org.n; a++) {
     const i = org.liste[a];
@@ -204,7 +205,7 @@ export function boutsDuTronc(monde, org, i, j, masque) {
  * moins un gisement. Une coupe qui ne délie rien sans être sur un cycle (une branche sans issue) n'est ni l'une ni l'autre.
  */
 export function boucleEtPont(monde, org, rayon, routeMax = Infinity) {
-  const L = monde.L, id = org.id, rel0 = reliesEpais(monde, org).gisements, c = org.etat.coeur, cx = c % L, cy = (c / L) | 0, l = [];
+  const L = monde.L, id = org.id, rel0 = reliesEpais(monde, org).gisements, c = celluleCoeur(org), cx = c % L, cy = (c / L) | 0, l = [];
   const nourrie = i => { for (let k = 0; k < monde.K; k++) if (monde.reserve[k][i] > 0) return true; return false; };
   for (let a = 0; a < org.n; a++) {
     const i = org.liste[a];

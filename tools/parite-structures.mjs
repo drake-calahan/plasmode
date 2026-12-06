@@ -27,6 +27,7 @@ import { pathToFileURL } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { avancer } from '../src/logique/monde.js';
 import { lireStructures } from '../src/logique/structures/index.js';
+import { celluleCoeur } from '../src/logique/coeur.js';
 import { sceneJeu } from '../tests/aides-structures.mjs';
 
 const args = process.argv.slice(2), o = { graines: [7, 8, 9, 10, 11], secondes: 600, bruit: 0, proto: '/tmp/proto-structures', reglages: 'prototype', regle: {}, liste: 'indice', details: false };
@@ -114,7 +115,7 @@ for (const graine of o.graines) {
     const proprio = m.proprio, id = org.id, gis = m.gisement, res0 = m.reserve[0], X = m.travail.structures;
     for (let i = 0; i < N; i++) { M.alive[i] = proprio[i] === id ? 1 : 0; M.food[i] = gis[i] > 0 ? res0[i] : 0; }
     if (o.liste === 'corps') { M.n = org.n; M.list = org.liste; } else { M.n = X.nCellules; M.list = X.cellules; }
-    M.t = m.tic * m.dt; M.coeur = org.etat.coeur >= 0 ? org.etat.coeur : -1;
+    M.t = m.tic * m.dt; M.coeur = celluleCoeur(org);
     const res = detecter(M, E); E = res.etat;
     comparerPasse(m, org, E, res, evQ, stamp, st);
   };

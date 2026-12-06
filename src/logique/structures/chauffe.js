@@ -16,7 +16,7 @@
 
 import { creerMonde, arete, retirer, VX, VY } from '../monde.js';
 import { installerRegles } from '../regles.js';
-import { creerCorps, naitre } from '../corps.js';
+import { creerCorps, naitre, nouveauCoeur } from '../corps.js';
 import { poserGisement } from '../sol.js';
 import { passeStructures } from './installation.js';
 import { tableau, evenementsReseau } from './tableau.js';
@@ -115,7 +115,8 @@ function jouer(modele, options, passes) {
     if (t >= 12 && t < 24) for (let y = 11; y < 40; y++) { const i = y * L + 10; for (let d = 0; d < 8; d++) D[arete(monde, i, d)] = 0; }   // boucle coupée
     if (t >= 20 && t < 26) for (let y = 51; y <= 52; y++) tuer(14, y);                              // isthme rompu : deux fragments
     else for (let y = 51; y <= 52; y++) vivant(A, 14, y);
-    A.etat.coeur = coeur[(k / 25 | 0) & 1];
+    if (A.etat.coeurs.length === 0) A.etat.coeurs.push(nouveauCoeur(monde.K));   // le cœur de départ, sans battement
+    A.etat.coeurs[0].cellule = coeur[(k / 25 | 0) & 1];
     if (k === passes - 8) for (let y = 25; y <= 27; y++) for (let x = 24; x <= 26; x++) tuer(x, y);   // le rival meurt
     // un mur posé puis retiré loin du corps : les caches déduits des murs sont refaits en cours de partie (et pas seulement
     // à la première passe, quand le moteur n'a encore rien noté), comme après une restauration ou un mur posé par le joueur

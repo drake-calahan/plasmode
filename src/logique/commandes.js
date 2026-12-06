@@ -6,7 +6,7 @@
 import { executeur, publier } from './monde.js';
 import { refusReglage } from './parametres.js';
 import { poserIntention, rappelerIntention, rappelerIntentions, limiterIntentions, recalculerAttrait, aPortee } from './intention.js';
-import { couperSegment } from './coupe.js';
+import { couperSegment, projectionCoeur } from './coupe.js';
 
 /** Publie le refus de la commande `c` pour la raison `raison` ; `org` : l'organisme s'il est valide, sinon 0. */
 export function refuser(monde, c, org, raison) {
@@ -62,15 +62,21 @@ function rappeler(monde, c) {
 
 /**
  * `{ type: 'couper', org, x0, y0, x1, y1 }` : détruit les cellules de l'organisme à moins de P.rayonCoupe du segment
- * (coupe.js) ; leur matière va au sol. Publie `coupe` { org, cellules, x0, y0, x1, y1 } (cellules : le nombre de
- * cellules détruites, 0 compris). Refus : 'organisme inconnu', 'organisme mort', 'coordonnées invalides'.
+ * (coupe.js) ; leur matière va au sol. Jamais un cœur : si une cellule de cœur est à portée du segment, seules les
+ * cellules dont la projection sur le segment est avant t* (la plus petite projection d'une telle cellule : coupe.js,
+ * projectionCoeur) sont coupées, et la coupe est partielle. Publie `coupe` { org, cellules, x0, y0, x1, y1, partiel }
+ * (cellules : le nombre de cellules détruites, 0 compris ; partiel : 1 ou 0), puis, si elle est partielle, le refus
+ * 'cœur'. Refus : 'organisme inconnu', 'organisme mort', 'coordonnées invalides', 'cœur' (partiel : la coupe a eu lieu en
+ * deçà du cœur).
  */
 function couper(monde, c) {
   const org = organismeDe(monde, c); if (!org) return;
   const { x0, y0, x1, y1 } = c;
   if (!(pointValide(monde, x0, y0) && pointValide(monde, x1, y1))) { refuser(monde, c, org.id, 'coordonnées invalides'); return; }
-  const cellules = couperSegment(monde, org, x0, y0, x1, y1);
-  publier(monde, 'coupe', { org: org.id, cellules, x0, y0, x1, y1 });
+  const tStar = projectionCoeur(monde, org, x0, y0, x1, y1), partiel = tStar <= 1 ? 1 : 0;
+  const cellules = couperSegment(monde, org, x0, y0, x1, y1, org.P.rayonCoupe, 0, tStar);
+  publier(monde, 'coupe', { org: org.id, cellules, x0, y0, x1, y1, partiel });
+  if (partiel === 1) refuser(monde, c, org.id, 'cœur');
 }
 
 /**

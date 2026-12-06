@@ -72,15 +72,15 @@ export const SCALAIRES = {
   coutPompe: [0.03, '-', 'part de la matière pompée qui brûle (prix du pouls)'],
   // --- cœur ---
   modulationCoeur: [0.5, '-', 'modulation du prélèvement du cœur par le battement (collecte / relâche)'],
-  coeurMobile: [3, '-', 'déplacement d\'un cœur affamé, une cellule par seconde à travers le corps : 3 vers le barycentre lissé de l\'absorption, 1 vers la voisine d\'où vient le plus fort flux net entrant de sucre, 2 vers la voisine la plus riche en sucre, 0 fixe'],
-  tauBarycentre: [20, 's', 'lissage du barycentre de l\'absorption de nourriture (cible du cœur affamé)'],
-  coeurMorceau: [1, '-', '1 : un cœur dont le morceau (les cellules qui lui sont reliées par des pas ouverts) a moins de la moitié des cellules du corps passe, au plus une fois par seconde, dans le plus grand morceau si celui-ci a au moins 1,5 fois plus de cellules que le sien, sur sa cellule aux plus grosses veines (annoncé : coeurDeplace, cause « morceau ») ; 0 : il y reste'],
-  faimCoeur: [0.05, 'concentration', 'le cœur est affamé quand le surplus de sucre (phi − phiCoeur) passe sous ce seuil'],
+  tauBarycentre: [20, 's', 'lissage du barycentre de l\'absorption de nourriture (cible de la migration de faim)'],
+  coeurMorceau: [0, '-', '0 en jeu : un cœur vivant ne change jamais de corps. 1, permis dans les seuls outils de mesure : un cœur dont le morceau (les cellules qui lui sont reliées par des pas ouverts) a moins de la moitié des cellules du corps passe, au plus une fois par seconde, dans le plus grand morceau si celui-ci a au moins 1,5 fois plus de cellules que le sien, sur sa cellule aux plus grosses veines (annoncé : coeurDeplace, cause « morceau »)'],
+  faimCoeur: [0.05, 'concentration', 'à chaque fin de pouls, la faim d\'un cœur augmente de 1 si le surplus de sucre de sa cellule (phi − phiCoeur) est sous ce seuil, et revient à 0 sinon ; à 3 pouls de faim, il migre vers l\'absorption (migration de faim)'],
   tauRevenu: [10, 's', 'lissage du revenu (prélèvement du cœur par seconde)'],
   // --- interrupteurs des replis (cahier du jalon 1, § 2.4 ; éteints par défaut) ---
   plafondActeI: [60, 'matière', 'plafond du trésor de sucre d\'un cœur à l\'acte I : 60, ou 120 (repli « puits éteint »)'],
   retenueLobe: [0, '-', '1 : une cellule du Lobe gras ne rend rien de sa réserve tant que le trésor de son cœur est à 0,9 de son plafond ou plus, sauf en famine (satisfaction sous sFaim) (repli « repu ») ; 0 : éteint'],
   rendreTresor: [0, '-', '1 : après 3 pouls de faim, le cœur rend au stock de sa cellule au plus prelevement × (phiCoeur − phi)⁺ par seconde de son trésor (repli « mort avec un trésor ») ; 0 : éteint'],
+  pasFaim: [60, 'tics', 'un pas de migration de faim tous les pasFaim tics : 60, un pas par pouls (tic ≡ 59 mod 60) ; 30, deux (tics ≡ 29 et ≡ 59 mod 60 : repli « cœur relié »)'],
   // --- intentions et coupes (commandes) ---
   intentionsMax: [3, '-', 'intentions posées en même temps au plus'],
   porteeIntention: [60, 'cellules', 'portée de l\'attrait d\'une intention (décroît avec la distance géodésique)'],
@@ -147,8 +147,6 @@ export const REGLABLES = {
   prelevement: { min: 0, max: 40, pas: 0, parNutriment: true },
   phiCoeur: { min: 0, max: 2, pas: 0, parNutriment: true },
   modulationCoeur: { min: 0, max: 1, pas: 0 },
-  coeurMobile: { min: 0, max: 3, pas: 1 },
-  coeurMorceau: { min: 0, max: 1, pas: 1 },
   faimCoeur: { min: 0, max: 0.5, pas: 0 },
   // intentions et coupes
   intentionsMax: { min: 1, max: 8, pas: 1 },
@@ -172,7 +170,7 @@ export function refusReglage(nom, valeur, k, K) {
 const NOMBRE = v => typeof v === 'number' && Number.isFinite(v);
 // les paramètres qui ne prennent que des valeurs entières, validées par parametres() et par regler (pas de 1) : les
 // interrupteurs
-const ENTIERS = new Set(['coeurMobile', 'departExtrapole', 'coeurMorceau', 'preconditionneur', 'plafondActeI', 'retenueLobe', 'rendreTresor']);
+const ENTIERS = new Set(['departExtrapole', 'coeurMorceau', 'preconditionneur', 'plafondActeI', 'retenueLobe', 'rendreTresor', 'pasFaim']);
 // un tableau de nombres rangés « à virgule » dès sa création (le moteur JavaScript change la représentation d'un tableau
 // d'entiers qui reçoit son premier nombre à virgule, et désoptimise les fonctions qui le lisent)
 const aVirgule = valeurs => { const t = Array.from(valeurs, () => 0.5); for (let a = 0; a < t.length; a++) t[a] = valeurs[a]; return t; };
@@ -199,13 +197,13 @@ export function parametres(surcharges = {}, K = 1) {
     } else throw new RangeError(`parametres : paramètre inconnu « ${nom} »`);
   }
   if (huitiemes(P.mu) < 0) throw new RangeError('parametres : mu doit être un multiple de 1/8 entre 0 et 3');
-  if (![0, 1, 2, 3].includes(P.coeurMobile)) throw new RangeError('parametres : coeurMobile vaut 0, 1, 2 ou 3');
   if (P.departExtrapole !== 0 && P.departExtrapole !== 1) throw new RangeError('parametres : departExtrapole vaut 0 ou 1');
   if (P.coeurMorceau !== 0 && P.coeurMorceau !== 1) throw new RangeError('parametres : coeurMorceau vaut 0 ou 1');
   if (P.preconditionneur !== 0 && P.preconditionneur !== 1) throw new RangeError('parametres : preconditionneur vaut 0 ou 1');
   if (P.plafondActeI !== 60 && P.plafondActeI !== 120) throw new RangeError('parametres : plafondActeI vaut 60 ou 120');
   if (P.retenueLobe !== 0 && P.retenueLobe !== 1) throw new RangeError('parametres : retenueLobe vaut 0 ou 1');
   if (P.rendreTresor !== 0 && P.rendreTresor !== 1) throw new RangeError('parametres : rendreTresor vaut 0 ou 1');
+  if (P.pasFaim !== 60 && P.pasFaim !== 30) throw new RangeError('parametres : pasFaim vaut 60 ou 30');
   if (!(P.composition.some(c => c > 0))) throw new RangeError('parametres : le tissu doit contenir au moins un nutriment');
   // une copie littérale : l'objet construit propriété par propriété est un dictionnaire pour le moteur JavaScript, et ses
   // nombres, mêlés aux calculs des boucles chaudes, y seraient mis en boîte à chaque tic (allocations). La copie est faite
@@ -214,7 +212,7 @@ export function parametres(surcharges = {}, K = 1) {
   // fonctions optimisées du tic qui lisent ces paramètres seraient désoptimisées. Les interrupteurs (ENTIERS) sont au
   // contraire créés entiers : ils ne reçoivent jamais que des entiers (validés ici, et par regler), et un champ entier se
   // lit sans allocation, même par l'interpréteur, alors qu'un champ à virgule y est mis en boîte à chaque lecture (une
-  // étape d'une fois par seconde, longtemps interprétée, lit coeurMorceau : rassemblerCoeurs).
+  // étape d'une fois par seconde, longtemps interprétée, lit coeurMorceau : rassemblerCoeurs ; et pasFaim : migrerCoeurs).
   const gabarit = {};
   for (const nom of Object.keys(P)) gabarit[nom] = Array.isArray(P[nom]) ? aVirgule(P[nom]) : ENTIERS.has(nom) ? 0 : 0.5;
   const Q = { ...gabarit };

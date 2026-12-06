@@ -41,6 +41,7 @@ import { sceneReference, creerJoueurPrototype, sceneDeuxOrganismes, sceneDeuxNut
 import { lireStructures, tableauDeBord } from '../src/logique/structures/index.js';
 import { BOUT, JONCTION, GISEMENT } from '../src/logique/structures/extraction.js';
 import { sceneObstacle } from '../tests/aides-structures.mjs';
+import { celluleCoeur } from '../src/logique/coeur.js';
 
 const DX = [1, 0, 1, -1], DY = [0, 1, 1, 1];   // arête k d'une cellule : Est, Sud, Sud-Est, Sud-Ouest
 
@@ -171,8 +172,10 @@ export function image(monde, opts = {}) {
   }
   // cœurs et cibles des intentions
   for (let id = 1; id < monde.organismes.length; id++) {
-    const org = monde.organismes[id], c = org.etat.coeur;
-    if (c >= 0 && proprio[c] === id) {
+    const org = monde.organismes[id];
+    for (const H of org.etat.coeurs) {
+      const c = H.cellule;
+      if (!(c >= 0 && proprio[c] === id)) continue;
       const X = (c % L - cx0 + 0.5) * S, Y = (((c / L) | 0) - cy0 + 0.5) * S, R = S * 1.1;
       for (let k = 0; k < 96; k++) for (let e = 0; e < 2; e++) pose(Math.round(X + (R + e) * COS96[k]), Math.round(Y + (R + e) * COS96[(k + 72) % 96]), 255, 70, 110, 1);
     }
@@ -220,7 +223,7 @@ export function ecrireImage(chemin, img) { ecrirePNG(chemin, img.w, img.h, img.p
 export function legende(monde, org) {
   let bio = 0; for (let a = 0; a < org.n; a++) bio += monde.m[org.liste[a]];
   const B = org.etat.bilan, extrait = B ? `  extrait/s ${B.extrait.map(v => v.toFixed(2)).join('/')}` : '';
-  return `${org.nom ? org.nom + '  ' : ''}cellules ${org.n}  biomasse ${bio.toFixed(1)}  tresor ${org.etat.tresor.map(v => v.toFixed(0)).join('/')}${extrait}`;
+  return `${org.nom ? org.nom + '  ' : ''}cellules ${org.n}  biomasse ${bio.toFixed(1)}  tresor ${Array.from({ length: monde.K }, (_, k) => org.etat.coeurs.reduce((s, H) => s + H.tresor[k], 0).toFixed(0)).join('/')}${extrait}`;
 }
 
 // ---------- structures du réseau ----------
@@ -297,7 +300,7 @@ export function imageStructures(monde, org, opts = {}) {
     const [x, y] = pn(v), t = X.nType[v], Xr = Math.round(x), Yr = Math.round(y);
     if (t === GISEMENT) disque(Xr, Yr, 5, [90, 255, 120], false); else if (t === JONCTION) rect(Xr - 1, Yr - 1, Xr + 2, Yr + 2, [235, 235, 235]); else if (t === BOUT) rect(Xr - 1, Yr - 1, Xr + 1, Yr + 1, [120, 130, 140]);
   }
-  const coeur = org.etat ? org.etat.coeur : -1;
+  const coeur = org.etat ? celluleCoeur(org) : -1;
   if (coeur >= 0 && proprio[coeur] === org.id) { const [x, y] = cxy(coeur); ligne(x - 5, y, x + 5, y, C.coeur, 1); ligne(x, y - 5, x, y + 5, C.coeur, 1); }
   // 6. marques ponctuelles
   for (const st of parType.charniere || []) { const [x, y] = centre(st); losange(x | 0, y | 0, 7, C.charniere); }

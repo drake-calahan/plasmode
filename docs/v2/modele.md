@@ -62,6 +62,8 @@ restent.
 | `elu` | cellule | 1 : exploratrice élue de son bloc au dernier tic |
 | `tFeu` | cellule | tic du dernier passage de l'onde du pouls (−2³⁰ : jamais) |
 | `ne` | cellule | tic de naissance |
+| `corps` | cellule | corps de la cellule au dernier calcul des corps (composantes connexes des arêtes de son organisme, § 3.9) ; 0 avant le premier |
+| `tDelie` | cellule | tic où son corps est devenu délié, sans cœur (§ 3.9) ; −1 : pas délié |
 | `D` | arête | conductance (la veine) |
 | `Q` | arête | débit du dernier tic : Σ_k `poidsFlux` · \|flux_k\| |
 | `Qm[k]` | arête | flux net lissé de chaque nutriment (signé, de la cellule de départ vers l'autre) |
@@ -72,8 +74,9 @@ restent.
 
 - `org` : `id`, `nom`, `joueur`, `P` (paramètres, § 7), `liste` et `n` (ses cellules, dans un ordre stable et sauvegardé :
   une naissance ajoute au bout, une mort met la dernière cellule à la place de la morte), `etat`.
-- `org.etat` : `coeur` (cellule du cœur, −1 : aucune), `tresor[k]`, `repu[k]` (0 ou 1), `revenu[k]`, `prelevement[k]`
-  (§ 3.9) ; `smax`,
+- `org.etat` : `coeurs`, les cœurs de l'organisme, quatre au plus, chacun { `cellule`, `tresor[k]`, `phase`, `prochain`,
+  `rang`, `repu[k]` (0 ou 1), `faim`, `provisoire` (0 ou 1), `cible`, `deplacement` { x, y, actif } } (§ 3.9 ; `coeurs[0]` :
+  le cœur de départ) ; `revenu[k]`, `prelevement[k]` (ceux de ses cœurs ensemble, § 3.9) ; `smax`,
   `phiMoy` (sélection du front des pointes, § 3.3) ; `pointes`, `exploratrices` (pointes servies au dernier tic) ;
   `iterations` (du gradient conjugué au dernier tic, somme sur les nutriments) ; `reduction` (part des sorties du
   transport retirée au dernier tic faute de contenu, 0 quand le solveur a convergé, § 3.3) ; `baryPoids`, `baryX`, `baryY`
@@ -96,14 +99,16 @@ autres sont celles que pose `installerRegles` :
 Ordre du tic : `commandes` (si la file n'est pas vide) → `pouls` → `pointes` → `transport` → `veines` → `tissu` → `croissance` → `morts` → `enterrer` → `mucus` (1/s) → `morceaux` (1/s) → `coeurs` → `gisements` (1/s) → `intentions` (1/s) → `bilans` → `structures` (1/s)
 
 puis le numéro du tic augmente de 1. Une étape d'une fois par seconde tourne au tic dont le numéro (avant l'incrément)
-a pour reste 9 modulo 10 : le dernier tic de chaque seconde (tics 9, 19, 29…). `coeurs` et `bilans` tournent à chaque
-tic mais n'agissent qu'à ce tic-là (le cœur affamé ne bouge, le bilan n'est écrit qu'une fois par seconde) : leurs
-calculs sont faits à chaque tic pour qu'ils soient optimisés tôt (§ 11).
+a pour reste 9 modulo 10 : le dernier tic de chaque seconde (tics 9, 19, 29…). `bilans` tourne à chaque tic mais n'écrit
+le bilan qu'à ce tic-là ; `coeurs` tourne à chaque tic : il calcule les corps et fait naître ou fondre les cœurs
+provisoires à ce tic-là, et la migration de faim, calculée à chaque tic, ne fait ses pas qu'aux tics de reste
+`pasFaim` − 1 modulo `pasFaim` (59 modulo 60). Leurs calculs sont faits à chaque tic pour qu'ils soient optimisés tôt
+(§ 11).
 
 | Étape | Fonction | Ce qu'elle fait | § |
 |---|---|---|---|
 | `commandes` | `appliquerCommandes` (`monde.js`) | les commandes en attente, gardées au journal | 4 |
-| `pouls` | `battre` (`pouls.js`) | le cœur bat (renaît s'il est mort), l'onde avance d'une couche | 3.1 |
+| `pouls` | `battre` (`pouls.js`) | chaque cœur bat à son tic `prochain`, l'onde avance d'une couche | 3.1 |
 | `pointes` | `evaluerPointes` (`pointes.js`) | un quart des cellules note ses voisines libres | 3.2 |
 | `transport` | `transporter` (`transport.js`) | pointes servies, pas implicite de chaque nutriment, transferts, épaississement | 3.3 |
 | `veines` | `adapterVeines` (`veines.js`) | flux des arêtes, conductances, empreinte, volume, usage | 3.4 |
@@ -112,8 +117,8 @@ calculs sont faits à chaque tic pour qu'ils soient optimisés tôt (§ 11).
 | `morts` | `releverMorts` (`croissance.js`) | relevé des cellules trop maigres | 3.7 |
 | `enterrer` | `enterrer` (`croissance.js`) | elles meurent | 3.7 |
 | `mucus` | `effacerMucus` (`sol.js`) | le mucus s'efface | 3.8 |
-| `morceaux` | `rassemblerCoeurs` (`coeur.js`) | le cœur séparé du gros du corps passe dans le plus grand morceau | 3.9 |
-| `coeurs` | `suivreCoeurs` (`coeur.js`) | le cœur affamé se déplace (au tic de reste 9) | 3.9 |
+| `morceaux` | `rassemblerCoeurs` (`coeur.js`) | outils de mesure seulement (`coeurMorceau` = 1) : le cœur séparé du gros du corps passe dans le plus grand morceau | 3.9 |
+| `coeurs` | `etapeCoeurs` (`coeur.js`) | les corps et le statut délié (au tic de reste 9), la migration de faim (ses pas aux tics de reste 59 modulo 60), les cœurs provisoires et les fontes (au tic de reste 9) | 3.9 |
 | `gisements` | `releverGisements` (`sol.js`) | reste des gisements, annonces, odeur | 3.8 |
 | `intentions` | `verifierIntentions` (`intention.js`) | intentions atteintes retirées | 3.10 |
 | `bilans` | `faireBilans` (`bilan.js`) | bilan de la seconde, organisme mort | 3.11 |
@@ -128,12 +133,14 @@ maille, `gisements` par numéro.
 
 ### 3.1 Le pouls (`pouls.js`)
 
-Une onde excitable part du cœur. À chaque tic, pour chaque organisme :
+Une onde excitable part des cœurs (§ 3.9). À chaque tic, pour chaque organisme :
 
-1. Le front est l'ensemble des cellules de l'organisme allumées au tic précédent (`tFeu` = tic − 1), sans le cœur s'il
-   a battu au tic précédent.
-2. Si le tic est un multiple de `periodePouls`, le cœur bat : `tFeu[cœur]` = tic et il rejoint le front. S'il est mort,
-   il renaît d'abord (§ 3.9).
+1. Le front est l'ensemble des cellules de l'organisme allumées au tic précédent (`tFeu` = tic − 1), sans les cœurs qui
+   ont battu au tic précédent.
+2. Chaque cœur c bat quand tic ≥ `prochain`_c et que sa cellule est à l'organisme : `tFeu` de sa cellule = tic, elle
+   rejoint le front, `rang`_c augmente de 1 et `prochain`_c = tic + `periodePouls` (cahier du jalon 1, § 7.3, tâche 2 :
+   ce battement par cœur remplace le battement global aux tics multiples de `periodePouls` ; au départ, `prochain` = 0,
+   et un cœur né en cours de partie prend le prochain battement de `coeurs[0]`). Un cœur mort ne renaît jamais.
 3. L'onde avance de `vitesseOnde` couches : chaque cellule du front allume ses voisines de l'organisme, par un pas
    ouvert, qui ne sont plus réfractaires (tic − `tFeu` ≥ `refractaire`) ; elles forment le front suivant. Le long d'une
    bande, la couche r (r ≥ 1) s'allume au tic du battement + ⌈r / `vitesseOnde`⌉ − 1, et une onde qui trouve la première
@@ -141,8 +148,8 @@ Une onde excitable part du cœur. À chaque tic, pour chaque organisme :
 
 Valeur de l'onde dans une cellule, avec a = tic − `tFeu` et T = `periodePouls` : w = f(a / T) si a < T,
 f(a / T − 1) si T ≤ a < 2T, 0 au-delà, où f(x) = 16·x·(0,5 − x) pour x < 0,5 et f(x) = −16·(x − 0,5)·(1 − x) sinon :
-une arche positive (systole, jusqu'à 1) puis négative (diastole, jusqu'à −1). Le cœur module son prélèvement par
-f((tic mod T) / T), la phase de son battement.
+une arche positive (systole, jusqu'à 1) puis négative (diastole, jusqu'à −1). Chaque cœur module son prélèvement par
+f(a_c / T), a_c = (tic − `prochain`_c) mod T, l'âge de son dernier battement : la phase de son battement.
 
 ### 3.2 Les pointes (`pointes.js`)
 
@@ -180,7 +187,9 @@ ouvert, de conductance g = D / ℓ. C'est aussi l'ordre d'élimination du préco
 **Onde et pompe.** Pour chaque cellule : l'onde w (§ 3.1) et le facteur de pompe
 f = min(1, (m − `mPompe0`) / (`mPompe1` − `mPompe0`)) si m > `mPompe0` et w ≠ 0, sinon 0 : seules les masses pompent.
 
-**Pointes servies.** Elles se décident sur le sucre (φ = φ[0] au début du tic).
+**Pointes servies.** Elles se décident sur le sucre (φ = φ[0] au début du tic). Un corps délié (§ 3.9) a ses pointes
+gelées : `front` est remis à 0 sur ses cellules (`tDelie` ≥ 0) à chaque tic, avant le service des pointes ; elles ne
+sont ni servies, ni candidates à l'élection, ni prêtes à bourgeonner.
 
 - Seuil du front : S = smax − (`largeur0` + `largeur1`·φmoy), où smax est la meilleure note d'une pointe dirigée et φmoy
   la concentration du sucre moyenne pondérée par la biomasse, toutes deux relevées au tic précédent (`org.etat.smax`,
@@ -212,21 +221,22 @@ la satisfaction du plus rare, celle du début du tic (un couplage retardé, donc
 - épaississement dT = `composition`·manque / `tauTissu` si manque > 0 et chantier ouvert, sinon 0 ;
 - consommation (Michaelis-Menten linéarisé) : c = (d₀ + dT) / (`demiSaturation` + φ⁺) ;
 - appétit de pointe a = a₀ si a₀ > 0, φ⁺ > p et chantier ouvert, sinon 0 ;
-- réserve : capacité cR = `capaciteReserve`·m, doublée dans le Lobe gras du cœur (Rc = 2·`capaciteReserve`·m, § 3.9),
+- réserve : capacité cR = `capaciteReserve`·m, doublée dans le Lobe gras d'un cœur (Rc = 2·`capaciteReserve`·m, § 3.9),
   niveau ψ = réserve / cR (0 si la réserve est vide) ; échange kr = cR / `tauRestitution` si φ⁺ < ψ, cR /
   `tauRemplissage` sinon ;
 - pompe, si f > 0 : en systole (w > 0), injection J = `pompe`·réserve⁺·w·f, au plus réserve⁺ / dt (la pompe ne tire
   jamais plus que la réserve ne contient : une source fixe, bornée avant la résolution) ; en diastole (w < 0),
   aspiration : kr augmente de cR·`aspiration`·|w|·f ;
-- retenue du Lobe (repli `retenueLobe` = 1, § 3.9) : dans le Lobe gras, tant que le trésor du nutriment est à 0,9 de son
-  plafond ou plus, kr = 0 quand φ⁺ < ψ (la réserve ne rend rien, diastole comprise ; la systole injecte toujours), sauf
+- retenue du Lobe (repli `retenueLobe` = 1, § 3.9) : dans le Lobe gras d'un cœur, tant que le trésor du nutriment de ce
+  cœur est à 0,9 de son plafond ou plus, kr = 0 quand φ⁺ < ψ (la réserve ne rend rien, diastole comprise ; la systole injecte toujours), sauf
   en famine (s₀ = φ⁺ / (`demiSaturation` + φ⁺) < `sFaim`) ;
-- cœur : dans la cellule du cœur, s'il est vivant, si le cœur n'est pas repu de ce nutriment (§ 3.9) et si φ⁺ >
-  `phiCoeur`, un puits h = `prelevement`·(1 + `modulationCoeur`·w_c) vers `phiCoeur`. w_c est l'onde du pouls sur la
-  cellule du cœur, lue sur la phase du cœur (onde(tic mod `periodePouls`), § 3.1) : c'est celle de sa cellule tant qu'il
-  n'en a pas changé depuis son battement ; un cœur qui vient de passer sur une voisine, que l'onde a allumée un tic ou
-  deux après le battement, garde sa phase. Le cœur prélève chaque nutriment pour lui-même : la loi du minimum ne porte
-  que sur la construction (§ 3.6).
+- cœurs : dans la cellule de chaque cœur c (§ 3.9), si elle est à l'organisme, si ce cœur n'est pas repu de ce nutriment
+  (§ 3.9) et si φ⁺ > `phiCoeur`, un puits h = `prelevement`·(1 + `modulationCoeur`·w_c) vers `phiCoeur`. w_c est l'onde du
+  pouls sur la cellule du cœur, lue sur la phase du cœur (onde((tic − `prochain`_c) mod `periodePouls`), § 3.1) : c'est
+  celle de sa cellule tant qu'il n'en a pas changé depuis son battement ; un cœur qui vient de passer sur une voisine, que
+  l'onde a allumée un tic ou deux après le battement, garde sa phase. Un corps délié n'a pas de cœur, donc pas de puits
+  (h = 0). Chaque cœur prélève chaque nutriment pour lui-même : la loi du minimum ne porte que sur la construction
+  (§ 3.6).
 
 L'inconnue est φ', la concentration de fin de pas. Pour chaque cellule :
 
@@ -253,7 +263,8 @@ alors que leur compte ne peut pas les payer : le puits du cœur (actif selon la 
 rendre au trésor ; l'appétit d'une pointe ferait rendre au chantier plus qu'il ne contient ; l'échange ferait rendre à
 la réserve plus qu'elle ne contient. Après chaque résolution, pour chaque cellule (`retenir`) :
 
-- cœur : si φ⁺ < `phiCoeur`, le puits est retiré (h ôté de la diagonale, h·`phiCoeur` du second membre) ;
+- cœur : si φ⁺ < `phiCoeur` sur la cellule d'un cœur, son puits est retiré (h ôté de la diagonale, h·`phiCoeur` du
+  second membre) ;
 - chantier : si a·(φ⁺ − p)·dt < −(chantier + dT·φ⁺ / (`demiSaturation` + φ⁺)·dt), le chantier rend tout ce qu'il
   contient, épaississement du tic compris : a et dT / (`demiSaturation` + φ⁺) sont ôtés de la diagonale, et le second
   membre reçoit chantier / dt au lieu de a·p ;
@@ -281,7 +292,7 @@ satisfaction de ce nutriment, gardée dans `sK`) :
 | échange avec la réserve | kr·(φ*⁺ − ψ)·dt, au moins − (réserve⁺ − pompe) ; − (réserve⁺ − pompe) si la réserve est retenue | stock mobile → réserve (négatif : la réserve rend) |
 | pompe | min(J·dt, réserve⁺) | réserve → stock mobile pour la part (1 − `coutPompe`), brûlé pour la part `coutPompe` (`cumul.pompe`) |
 | absorption | `absorption`·dt·(1 − ψ / richesse), au plus la réserve du sol ; seulement si le sol de la cellule a de la réserve et une richesse > 0 et si la quantité est positive | sol → réserve (`cumul.extrait`) |
-| prélèvement du cœur | h·(φ*⁺ − `phiCoeur`)·dt, au moins 0 ; 0 si le cœur est retenu | stock mobile → trésor jusqu'à son plafond, le reste aux réserves du Lobe gras (§ 3.9) |
+| prélèvement d'un cœur | h·(φ*⁺ − `phiCoeur`)·dt sur sa cellule, au moins 0 ; 0 si le cœur est retenu | stock mobile → trésor de ce cœur jusqu'à son plafond, le reste aux réserves de son Lobe gras (§ 3.9) |
 
 L'usage de la cellule, remis à 0 au début de l'étape, reçoit `poidsFlux`·(appétit de pointe⁺ + absorption +
 prélèvement du cœur) / dt pour chaque nutriment ; les veines y ajouteront le flux net (§ 3.4). L'absorption de tous les
@@ -399,7 +410,9 @@ de son organisme par un pas ouvert, et pour chaque nutriment :
   `richesseDetritus` (`cumul.detritus` ; `tests/regles.test.mjs`).
 
 La cellule est retirée (ses champs vivants et ses 8 arêtes reviennent à leur valeur par défaut), laisse du mucus
-(mucus = 1) et `org.etat.mortes` augmente. Une coupe (§ 4) tue par `mourirAuSol` : toute la matière de la cellule
+(mucus = 1) et `org.etat.mortes` augmente ; si un cœur y battait, il est tué (§ 3.9). Les morts d'un tic se font une à
+une, dans l'ordre du relevé : une voisine qui meurt au même tic, plus loin dans l'ordre, reçoit sa part et la rend à son
+tour (les morts en deux phases, où elle ne reçoit rien, sont la tâche 6 du lot 0b : cahier du jalon 1, § 7.4). Une coupe (§ 4) tue par `mourirAuSol` : toute la matière de la cellule
 (tissu, stock mobile, réserve, chantier) va au sol comme détritus, et la plaie ne laisse pas de mucus. Les détritus
 n'ont pas de numéro de gisement : ils nourrissent le tissu posé dessus (absorption), mais ne comptent pas comme
 gisement pour les pointes ni pour `mNourrie`.
@@ -427,61 +440,93 @@ Une fois par seconde :
   publié, avec le plus petit identifiant des organismes présents ; la première fois que le reste est nul (ou négatif),
   `gisementEpuise` ; puis l'odeur est refaite avec les seuls gisements non épuisés.
 
-### 3.9 Le cœur et le trésor (`coeur.js`)
+### 3.9 Les cœurs et le trésor (`coeur.js`)
 
-Le cœur est la cellule `org.etat.coeur`, dont `tissu` vaut 1 (`placerCoeur` remet à 0 celle de l'ancien cœur, et lève
-une erreur si la cellule n'est pas à l'organisme : le cœur n'est jamais posé sur un mur ni sur un autre organisme).
+Chaque organisme porte ses cœurs, quatre au plus, dans `org.etat.coeurs` (cahier du jalon 1, § 7.3, tâche 2).
+`coeurs[0]` est le cœur de départ, que pose `placerCoeur(monde, org, i)` (il naît là s'il n'existe pas, son premier
+battement au premier tic multiple de `periodePouls` à partir de maintenant ; une erreur si la cellule n'est pas à
+l'organisme : un cœur n'est jamais posé sur un mur ni sur un autre organisme). La cellule d'un cœur a `tissu` = 1. Un
+cœur : `cellule` ; `tresor[k]`, un compte de matière ; `phase` (0 au J1) ; `prochain`, le tic de son prochain battement,
+et `rang`, ses battements depuis sa naissance (§ 3.1) ; `repu[k]` ; `faim`, ses pouls de faim d'affilée ; `provisoire`
+(1 : né sur un corps délié) ; `cible`, la cellule que vise sa migration de faim (−1 hors d'un épisode) ; `deplacement`
+{ x, y, actif }, la cible d'un `deplacerCoeur` (commande fermée au J1 : jamais actif). `celluleCoeur(org, c = 0)` rend la
+cellule du cœur c, −1 s'il n'existe pas. Le cœur que lisent les structures est `coeurs[0]`.
 
-- **Prélèvement** : le puits h·(φ' − `phiCoeur`) du transport (§ 3.3), chaque nutriment pour lui-même. La quantité
-  prise q (`crediterTresor`) remplit d'abord le trésor jusqu'au plafond du nutriment : trésor += min(q, (plafond −
-  trésor)⁺). Le reste va aux réserves du Lobe gras (`verserAuLobe`) au prorata de la place libre (Rc − réserve)⁺ de
-  chaque cellule, et, au-delà de la place libre totale, au prorata de Rc. Rien ne brûle au cœur : `cumul.gaspille`
-  reste nul. `cumul.coeur` += q ; `prelevement` = q / dt ; `revenu` += (q / dt − `revenu`)·dt / `tauRevenu`, à chaque
-  tic.
-- **Plafond** (`plafondCoeur(monde, org, k)`) : il vient de l'acte du lieu, `monde.etat.acte`. Il vaut [`plafondActeI`,
-  0, 0] à l'acte I (`plafondActeI` = 60, ou 120 au repli « puits éteint »), [120, 60, 0] à l'acte II et [200, 80, 45] à
-  l'acte III et après ; 0 pour un quatrième nutriment. Hors d'un lieu (acte 0 : les scènes du corps, ses essais et ses
-  outils), le trésor n'a pas de plafond et le cœur n'a pas de Lobe gras.
-- **Lobe gras** (`lobeGras(monde, c, sortie)`, à chaque tic, dans le transport) : les cellules du corps à distance ≤ 15
-  du cœur c, au plus 29. La distance est celle du chanfrein, pas droits 5 et diagonaux 7, sans le facteur de longueur
-  des arêtes ; un mur ou une cellule d'un autre organisme bloque, et ferme une diagonale dont elle est une cellule de
-  coin. La réserve d'une cellule du Lobe a une capacité doublée, Rc = 2·`capaciteReserve`·m, qui entre dans ψ comme
-  dans kr (§ 3.3). Une cellule qui sort du Lobe garde sa réserve, que l'échange ordinaire rend ensuite.
-- **Repu** (`evaluerRepu(monde, org)`, après les transferts du transport) : `repu[k]` passe à 1 si trésor_k ≥
-  plafond_k et si Σ réserve_k du Lobe ≥ 0,95·Σ Rc du Lobe, ce qu'annonce `coeurRepu` ; il repasse à 0 dès que trésor_k
-  < 0,9·plafond_k. Le cœur repu d'un nutriment ne le prélève plus : le puits est éteint tant que repu vaut 1 et que le
-  trésor est à 0,9 du plafond ou plus, si bien qu'une dépense qui le fait passer sous ce seuil rallume le puits au tic
-  suivant.
+- **Prélèvement** : le puits h·(φ' − `phiCoeur`) du transport sur la cellule de chaque cœur (§ 3.3), chaque nutriment pour
+  lui-même. La quantité q que prend le cœur c (`crediterTresor(monde, org, k, q, c)`) remplit d'abord son trésor jusqu'à
+  son plafond : trésor += min(q, (plafond − trésor)⁺). Le reste va aux réserves de son Lobe gras (`verserAuLobe`) au
+  prorata de la place libre (Rc − réserve)⁺ de chaque cellule, et, au-delà de la place libre totale, au prorata de Rc.
+  Rien ne brûle au cœur : `cumul.gaspille` reste nul. `cumul.coeur` += q ; pour l'organisme, `prelevement` = Σ q / dt sur
+  ses cœurs et `revenu` += (`prelevement` − `revenu`)·dt / `tauRevenu`, à chaque tic.
+- **Plafond** (`plafondCoeur(monde, org, k, c = 0)`) : il vient de l'acte du lieu, `monde.etat.acte`. Il vaut
+  [`plafondActeI`, 0, 0] à l'acte I (`plafondActeI` = 60, ou 120 au repli « puits éteint »), [120, 60, 0] à l'acte II et
+  [200, 80, 45] à l'acte III et après ; [40, 20, 15] pour un cœur provisoire, à tout acte ; 0 pour un quatrième nutriment.
+  Hors d'un lieu (acte 0 : les scènes du corps, ses essais et ses outils), le trésor n'a pas de plafond et les cœurs n'ont
+  pas de Lobe gras.
+- **Lobe gras** (`lobeGras(monde, c, sortie)`, à chaque tic, dans le transport, pour chaque cœur) : les cellules du corps
+  à distance ≤ 15 de la cellule c du cœur, au plus 29. La distance est celle du chanfrein, pas droits 5 et diagonaux 7,
+  sans le facteur de longueur des arêtes ; un mur ou une cellule d'un autre organisme bloque, et ferme une diagonale dont
+  elle est une cellule de coin. Une cellule à portée de deux cœurs va au premier de `coeurs[]`. La réserve d'une cellule
+  du Lobe a une capacité doublée, Rc = 2·`capaciteReserve`·m, qui entre dans ψ comme dans kr (§ 3.3). Une cellule qui sort
+  du Lobe garde sa réserve, que l'échange ordinaire rend ensuite.
+- **Repu** (`evaluerRepu(monde, org)`, après les transferts du transport, pour chaque cœur) : `repu[k]` passe à 1 si
+  trésor_k ≥ plafond_k et si Σ réserve_k de son Lobe ≥ 0,95·Σ Rc de son Lobe, ce qu'annonce `coeurRepu` ; il repasse à 0
+  dès que trésor_k < 0,9·plafond_k. Le cœur repu d'un nutriment ne le prélève plus : son puits est éteint tant que repu
+  vaut 1 et que son trésor est à 0,9 du plafond ou plus, si bien qu'une dépense qui le fait passer sous ce seuil rallume
+  le puits au tic suivant.
 - **Interrupteurs des replis** (cahier du jalon 1, § 2.4 ; éteints par défaut) : `plafondActeI` (ci-dessus),
-  `retenueLobe` (§ 3.3) et `rendreTresor` (le cœur affamé rend son trésor au stock de sa cellule ; sans effet tant que
-  la faim du cœur n'est pas comptée par pouls).
-- **Dépense** : `depenser(monde, org, k, quantite)` débite le trésor de `quantite`, qui brûle (`cumul.depense`), et rend
-  true ; si le trésor ne suffit pas, si k n'est pas un nutriment ou si `quantite` n'est pas un nombre fini positif ou
-  nul, elle rend false sans rien débiter.
-- **Cœur mort** : quand la cellule du cœur meurt (mort naturelle ou coupe), le cœur est marqué mort sur-le-champ
-  (`org.etat.coeur` = −1, la cellule gardée dans `org.etat.coeurMort`) : une cellule de l'organisme qui naîtrait
-  ensuite sur sa case n'a pas sa vocation et n'est pas un cœur. Au battement suivant (tic multiple de `periodePouls`),
-  il renaît sur la cellule vivante au plus grand volume de veines (la première de `org.liste` en cas d'égalité), ce
-  qu'annonce `coeurDeplace` (cause « mort », `de` : la cellule où il est mort). Jusque-là, le corps n'a ni battement
-  ni prélèvement. Un cœur vivant (`org.etat.coeur` ≥ 0) est donc toujours sur une cellule de son organisme, de
-  `tissu` 1.
-- **Une fois par seconde**, pour chaque organisme dont le cœur est vivant :
-  1. (`morceaux`) si `coeurMorceau` = 1 : les morceaux du corps (cellules reliées par des pas ouverts) sont étiquetés,
-     celui du cœur d'abord ; si le morceau du cœur a moins de la moitié des cellules (2 × t₀ < n) et que le plus grand
-     morceau (le premier trouvé en cas d'égalité) en a au moins 1,5 fois plus (2 × t_grand ≥ 3 × t₀, en entiers), le
-     cœur passe dans le plus grand, sur sa cellule au plus grand volume de veines, ce qu'annonce `coeurDeplace` (cause
-     « morceau »), et ne bouge plus pendant cette seconde. Le rapport fait une hystérésis : deux morceaux de tailles
-     voisines dont les tailles se croisent ne se renvoient pas le cœur (pour revenir, l'ancien morceau devrait être à
-     son tour 1,5 fois plus grand que le nouveau) ;
-  2. (`coeurs`, au tic de reste 9) sinon, si `coeurMobile` ≠ 0 et si le cœur est affamé (φ_sucre − `phiCoeur` du sucre
-     < `faimCoeur`), il passe sur une voisine de son organisme, par un pas ouvert : règle 3, la voisine la plus proche du
-     barycentre lissé de l'absorption, si elle est strictement plus proche que lui (rien si baryPoids ≤ 0) ; règle 2,
-     la voisine la plus riche en sucre, si elle l'est strictement plus que lui ; règle 1, la voisine d'où vient le plus
-     fort flux net de sucre entrant (`Qm` du sucre sur l'arête, > 0). En cas d'égalité, la première dans l'ordre des
-     directions.
-
-  Le pas du cœur affamé, d'une case, ne publie pas d'événement (l'interface le voit dans `org.etat.coeur`) ; les deux
-  sauts, mort et morceau, sont annoncés.
+  `retenueLobe` (§ 3.3), `rendreTresor` et `pasFaim` (ci-dessous). Avec `rendreTresor` = 1, un cœur dont la faim vaut 3 ou
+  plus (migration de faim, ci-dessous) rend à chaque tic, dans l'étape des cœurs, au stock mobile de sa cellule c une part
+  de son trésor de chaque nutriment : q = min(trésor_k, (`phiCoeur`_k − φ_k(c))⁺·g·dt·C/(C + g·dt)), g = `prelevement`_k,
+  C = `capacite`_k·m + `capaciteVeine`_k·vol, et φ_k(c) += q/C. C'est au plus g·(`phiCoeur` − φ)⁺·dt, la borne du cahier :
+  la quantité du pas implicite de la cellule seule, qui ne porte jamais φ au-dessus de `phiCoeur` (le pas explicite, quatre
+  fois la place sous `phiCoeur` aux valeurs par défaut, la dépasserait et le cœur reprendrait au tic suivant ce qu'il vient
+  de rendre).
+- **Dépense** : `depenser(monde, org, k, quantite, c = 0)` débite le trésor du cœur c de `quantite`, qui brûle
+  (`cumul.depense`), et rend true ; si ce cœur n'existe pas, si son trésor ne suffit pas, si k n'est pas un nutriment ou si
+  `quantite` n'est pas un nombre fini positif ou nul, elle rend false sans rien débiter.
+- **Corps et délié** (`composerCorps`, au tic de reste 9 modulo 10, pour tous les organismes, après les morts) : les corps
+  sont les composantes connexes des arêtes de chaque organisme (cellules reliées par des pas ouverts), numérotés de 1 à n
+  dans l'ordre des organismes puis de leurs listes (champ `corps`). Un corps sans cœur est délié : ses cellules sans
+  `tDelie` prennent `tDelie` = tic, et `delie` { corps, cellules } (cellules : la taille du corps) est publié quand il en a
+  de nouvelles ; un corps qui a un cœur remet `tDelie` à −1. Un corps délié a ses pointes gelées et pas de puits (§ 3.3).
+  (Le compte de ses pertes, cumulDelie, vient avec le bilan à quatre termes : tâche 5 du lot 0a.)
+- **Migration de faim** (`migrerCoeurs`, à chaque tic, après les corps) : à la fin de chaque pouls (tic de reste
+  `periodePouls` − 1), la faim de chaque cœur augmente de 1 si le surplus de sucre de sa cellule, φ − `phiCoeur` (sucre),
+  est sous `faimCoeur`, et revient à 0 sinon. Aux tics de reste `pasFaim` − 1 modulo `pasFaim` (59 ; 29 et 59 au repli
+  « cœur relié », `pasFaim` = 30), un cœur dont la faim atteint 3, dans un organisme qui absorbe (baryPoids > 0), fait un
+  pas gratuit vers sa cible : la cellule de son corps la plus proche du barycentre lissé de l'absorption (baryX /
+  baryPoids, baryY / baryPoids, § 3.3), par dx² + dy², la plus petite en indice en cas d'égalité. Le pas suit un plus
+  court chemin dans son corps (pas ouverts entre ses cellules, pas droits 5 et diagonaux 7 multipliés chacun par le
+  facteur de longueur de son arête ; à distance égale, la voisine de plus petit indice). Il ne bouge pas si une cellule
+  d'un autre organisme est à 6 cellules au plus (dx² + dy² ≤ 36), ni pendant un `deplacerCoeur` actif. Annonces :
+  `coeurAffame` { coeur, cible } au premier pas d'un épisode (la faim revenue sous 3 le finit : `cible` = −1),
+  `coeurDeplace` { coeur, vers, cause : 'faim' } à chaque pas. Elle remplace le cœur affamé du prototype (`coeurMobile`,
+  retiré) : un cœur ne bouge plus d'une case par seconde, mais d'un pas par pouls au plus, après trois pouls de faim.
+- **Cœur provisoire et fonte** (`coeursProvisoires`, au tic de reste 9 modulo 10, après les corps et la migration).
+  Fontes d'abord, du plus grand rang au plus petit : un cœur provisoire dont le corps est celui d'un autre cœur fond dans
+  le premier cœur non provisoire de ce corps (rang dans `coeurs[]`), sinon dans le provisoire de plus petit rang (entre
+  deux provisoires, celui de plus grand rang fond) : sa cellule redevient tissu ; son trésor passe à l'autre cœur jusqu'au
+  plafond de celui-ci, l'excédent va au Lobe gras de l'autre cœur, et ce qui n'y trouve pas place brûle (`cumul.pertes`) ;
+  il quitte `coeurs[]` (les suivants avancent d'un rang) ; `coeurFondu` { coeur, recoit } (rangs d'avant son départ).
+  Puis naissances : un corps délié depuis 180 tics au moins (tic − le plus petit `tDelie` du corps ≥ 180), d'au moins
+  30 cellules, dont une porte un gisement non épuisé, reçoit un cœur provisoire sur sa cellule de plus grand `vol` (la plus
+  petite en indice en cas d'égalité) : trésor 0, plafond [40, 20, 15], le prochain battement et la phase de `coeurs[0]`
+  (sans cœur de départ : le prochain multiple de `periodePouls`), aucun jeton ; son corps n'est plus délié ;
+  `coeurProvisoire` { coeur, cellule }. Jamais de cinquième cœur.
+- **Cœur tué** (`tuerCoeur`, au moment où meurt la cellule d'un cœur : mort naturelle ou coupe, hors de Traiter, qui
+  n'existe pas au J1) : son trésor tombe au sol de sa cellule (`deposerTresor`) : réserve du sol += trésor, richesse
+  portée à 2 au moins pour chaque nutriment dont il avait du trésor ; c'est compté parmi les pertes de l'organisme vers le
+  sol (`cumul.detritus`), jamais comme apporté, et la matière reste exacte. Il quitte `coeurs[]` (les suivants avancent
+  d'un rang : au J1, aucun relais ne remplace `coeurs[0]`) ; `coeurPerdu` { coeur, cellule }. Son corps devient délié
+  s'il n'y reste aucun cœur, au calcul des corps suivant. Un cœur mort ne renaît jamais : sans cœur, l'organisme n'a ni
+  battement ni prélèvement, et ses pointes sont gelées.
+- **Morceaux** (`morceaux`, une fois par seconde) : `coeurMorceau` = 0 en jeu, un cœur vivant ne change jamais de corps.
+  À 1, valeur permise aux seuls outils de mesure : les morceaux du corps (cellules reliées par des pas ouverts) sont
+  étiquetés, celui de `coeurs[0]` d'abord ; si le morceau du cœur a moins de la moitié des cellules (2 × t₀ < n) et que le
+  plus grand morceau (le premier trouvé en cas d'égalité) en a au moins 1,5 fois plus (2 × t_grand ≥ 3 × t₀, en entiers),
+  le cœur passe dans le plus grand, sur sa cellule au plus grand volume de veines, ce qu'annonce `coeurDeplace`
+  { coeur : 0, de, vers, cause : 'morceau' }.
 
 ### 3.10 Les intentions (`intention.js`)
 
@@ -517,8 +562,8 @@ comme la cible du joueur scripté du prototype.)
 
 Une fois par seconde (`bilans`, organismes par identifiant), `org.etat.bilan` reçoit, pour chaque nutriment, la
 différence de chaque cumul depuis le bilan précédent, et `brule` = entretien + pompe + faim + pertes + perissable +
-gaspille ; les stocks à cet instant : `mobile`, `provision`, `chantier`, `tissu` (`composition` × biomasse), `tresor` et
-leur somme `total` ; et `cellules`, `biomasse`, `nees`, `mortes` (pendant la seconde), `tic`. La matière de l'organisme
+gaspille ; les stocks à cet instant : `mobile`, `provision`, `chantier`, `tissu` (`composition` × biomasse), `tresor` (les
+trésors de ses cœurs ensemble) et leur somme `total` ; et `cellules`, `biomasse`, `nees`, `mortes` (pendant la seconde), `tic`. La matière de l'organisme
 se conserve d'un bilan au suivant :
 
 total(t) − total(t − 1 s) = extrait − brule − depense − detritus
@@ -551,7 +596,7 @@ d'organismes) et « organisme mort » (il n'a plus aucune cellule).
 |---|---|---|---|
 | `{ type: 'appeler', org, x, y }` | pose une intention à la cellule (x, y), avec le numéro suivant de l'organisme ; au-delà de `intentionsMax`, la plus ancienne est retirée ; si une cellule de l'organisme occupe déjà la cible, l'intention est atteinte tout de suite et rien n'est ajouté | « coordonnées invalides » (x et y ne sont pas deux entiers de la maille), « mur », « hors de portée » (aucune cellule de l'organisme n'est à moins de `porteeIntention` de la cible, murs contournés : § 3.10) | `intentionAtteinte` si la cible est déjà occupée |
 | `{ type: 'rappeler', org, numero }`, `{ type: 'rappeler', org, tout: true }` | retire l'intention de ce numéro ; avec `tout: true`, les retire toutes | « intention inconnue » | — |
-| `{ type: 'couper', org, x0, y0, x1, y1 }` | tue les cellules de l'organisme à une distance au plus `rayonCoupe` du segment ; leur matière va au sol (détritus), sans mucus | « coordonnées invalides » (les extrémités ne sont pas deux points de la maille : x de 0 à L − 1, y de 0 à H − 1, pas forcément entiers) | `coupe` |
+| `{ type: 'couper', org, x0, y0, x1, y1 }` | tue les cellules de l'organisme à une distance au plus `rayonCoupe` du segment ; leur matière va au sol (détritus), sans mucus. Jamais un cœur : t* est la plus petite projection sur le segment (bornée à [0, 1]) d'une cellule de cœur à au plus `rayonCoupe` du segment ; s'il y en a une, seules les cellules dont la projection est strictement avant t* sont coupées (la cellule du cœur, de projection t*, ne l'est jamais) et la coupe est partielle | « coordonnées invalides » (les extrémités ne sont pas deux points de la maille : x de 0 à L − 1, y de 0 à H − 1, pas forcément entiers) ; « cœur » quand la coupe est partielle (elle a eu lieu en deçà du cœur) | `coupe` (partiel = 1, puis le refus « cœur », si un cœur l'a arrêtée) |
 | `{ type: 'regler', org, nom, valeur }` (et `k`, le nutriment, pour un paramètre par nutriment) | `org.P[nom]` (ou `org.P[nom][k]`) = valeur ; `intentionsMax` : les intentions en trop, les plus anciennes, partent ; `porteeIntention` : l'attrait est refait | « paramètre non réglable » (hors de la colonne « Réglable » du § 7), « nutriment invalide » (k absent pour un paramètre par nutriment, ou donné pour un autre), « valeur invalide » (pas un nombre fini entre les bornes, ou pas un multiple du pas) | — |
 | `{ type: 'viser', org, x, y }` (commande de scène, `scenes.js`) | la cible unique du joueur scripté du prototype, qui remplace la précédente ; x < 0 : plus de cible ; elle n'est pas retirée quand le corps l'atteint | « coordonnées invalides » (ni le mur ni la portée ne sont refusés) | — |
 
@@ -565,9 +610,14 @@ liste vide). Chacun porte `tic` et `type`.
 | `gisementAtteint` | numero, k, x, y, org | une fois par gisement : la première seconde où une cellule d'un organisme est posée dessus (org : le plus petit identifiant présent) |
 | `gisementEpuise` | numero, k, x, y | une fois par gisement : la première seconde où son reste est nul |
 | `intentionAtteinte` | org, numero, x, y | une cellule de l'organisme occupe la cible de l'intention (vérifié à l'appel, puis une fois par seconde) |
-| `coupe` | org, cellules, x0, y0, x1, y1 | après chaque commande `couper` valide (cellules : le nombre de cellules tuées, 0 compris) |
+| `coupe` | org, cellules, x0, y0, x1, y1, partiel | après chaque commande `couper` valide (cellules : le nombre de cellules tuées, 0 compris ; partiel : 1 si un cœur a arrêté la coupe, § 4, 0 sinon) |
 | `coeurRepu` | org, coeur, k | le cœur devient repu du nutriment k (§ 3.9) ; coeur : son rang dans les cœurs de l'organisme (0 : le cœur de départ) |
-| `coeurDeplace` | org, de, vers, cause = 'mort' ou 'morceau' | 'mort' : le cœur mort renaît (de : la cellule où il est mort) ; 'morceau' : le cœur passe dans le plus grand morceau du corps (§ 3.9) |
+| `coeurAffame` | org, coeur, cible | au premier pas d'un épisode de faim du cœur (rang dans coeurs[]) ; cible : la cellule du corps visée (§ 3.9, migration de faim) |
+| `coeurDeplace` | org, coeur, vers, cause = 'faim' ; org, coeur = 0, de, vers, cause = 'morceau' | 'faim' : à chaque pas de la migration de faim (vers : la nouvelle cellule du cœur ; la cellule de départ se lit dans l'état d'avant) ; 'morceau' : outils de mesure seulement (coeurMorceau = 1), le cœur de départ passe dans le plus grand morceau du corps (§ 3.9) |
+| `coeurPerdu` | org, coeur, cellule | la cellule du cœur meurt : son trésor tombe au sol, il quitte coeurs[] et ne renaît jamais (§ 3.9) ; coeur : son rang avant sa mort |
+| `delie` | org, corps, cellules | un corps (composante connexe, étiquette `corps`) se retrouve sans cœur au calcul des corps (§ 3.9) ; cellules : sa taille |
+| `coeurProvisoire` | org, coeur, cellule | un corps délié depuis 180 tics, d'au moins 30 cellules et touchant un gisement non vide reçoit un cœur provisoire (§ 3.9) ; coeur : son rang dans coeurs[] |
+| `coeurFondu` | org, coeur, recoit | un cœur provisoire dont le corps rejoint celui d'un autre cœur fond dans celui-ci (rangs avant le départ du cœur fondu, § 3.9) |
 | `refus` | commande, org, raison | une commande invalide (§ 4) |
 | `organismeMort` | org | une fois : la première seconde où l'organisme n'a plus aucune cellule |
 
@@ -583,7 +633,7 @@ Pour chaque nutriment k, `matiere(monde, k)` = Σ des comptes + `monde.brule[k]`
 | `provisions` | Σ des réserves locales |
 | `chantiers` | Σ des chantiers |
 | `tissus` | `composition` × Σ des biomasses |
-| `tresors` | Σ des trésors des organismes |
+| `tresors` | Σ des trésors des cœurs de tous les organismes (`coeurs[c].tresor`) |
 
 Toute règle déplace la matière en forme de flux : chaque transfert est retiré d'un compte et ajouté à un autre, et un
 transfert qui sort d'une réserve, d'un chantier ou du sol est borné par son contenu. Le stock mobile, que le solveur
@@ -598,7 +648,10 @@ concentration à peine négative est lue comme zéro par les règles, et la diff
 | épaississement, appétit de pointe, chantier inutile | stock mobile ↔ chantier | 3.3 |
 | construction (épaississement, cellule neuve) | chantier → tissu | 3.3, 3.6 |
 | résorption (part recyclée), autodigestion (nutriments qui ne manquent pas) | tissu → réserve | 3.5 |
-| prélèvement du cœur | stock mobile → trésor | 3.3, 3.9 |
+| prélèvement d'un cœur | stock mobile → trésor du cœur ; au-delà de son plafond, → réserves de son Lobe gras (au prorata de la place libre, puis de la capacité : rien ne brûle) | 3.3, 3.9 |
+| cœur tué | trésor du cœur → sol de sa cellule (détritus, pertes L7) | 3.9 |
+| rendu du trésor (`rendreTresor` = 1) | trésor d'un cœur affamé → stock mobile de sa cellule | 3.9 |
+| fonte d'un cœur provisoire | trésor du provisoire → trésor du cœur qui le reçoit, jusqu'à son plafond ; l'excédent → réserves de son Lobe gras, puis brûlé (pertes L6) | 3.9 |
 | mort entourée | toute la matière de la morte (moins la part brûlée du tissu) → réserves des voisines | 3.7 |
 | mort seule, coupe | toute la matière de la cellule → sol (détritus) | 3.7 |
 | partage au bourgeon | stock mobile de la mère → stock mobile de la neuve | 3.6 |
@@ -614,7 +667,8 @@ Valeurs par défaut de `org.P` (`parametres.js`) : à un nutriment, celles de la
 « morphologie ». `parametres(surcharges, K)` les remplace par des surcharges (pour un paramètre par nutriment : un nombre
 pour tous les nutriments, ou un tableau de K nombres) ; un nom inconnu ou une valeur invalide lève une exception (c'est
 une erreur de programmation, pas une commande). Contraintes : de 1 à 4 nutriments, `mu` multiple de 1/8 entre 0 et 3,
-`coeurMobile` = 0, 1, 2 ou 3, `departExtrapole`, `coeurMorceau` et `preconditionneur` = 0 ou 1, au moins un nutriment
+`pasFaim` = 60 ou 30, `departExtrapole`, `coeurMorceau` (outils de mesure seulement), `preconditionneur`, `retenueLobe` et
+`rendreTresor` = 0 ou 1, `plafondActeI` = 60 ou 120, au moins un nutriment
 dans la composition du tissu. Paramètres du monde (`creerMonde`) : `dt` (0,1 s), `nutriments` (K, 1 ; un entier de 1 à
 4, sinon `RangeError`, comme `parametres`), `graine` (1), `bruitLongueur` (0). La colonne « Réglable » donne les bornes (comprises) et le pas que la commande `regler` accepte.
 
@@ -679,14 +733,14 @@ Ce tableau est écrit par `node tools/modele.mjs --ecrire` à partir de `paramet
 | `mPompe1` | 0,8 | biomasse | … et 1 au-dessus de mPompe1 | non |
 | `coutPompe` | 0,03 | - | part de la matière pompée qui brûle (prix du pouls) | 0 à 0,5 |
 | `modulationCoeur` | 0,5 | - | modulation du prélèvement du cœur par le battement (collecte / relâche) | 0 à 1 |
-| `coeurMobile` | 3 | - | déplacement d'un cœur affamé, une cellule par seconde à travers le corps : 3 vers le barycentre lissé de l'absorption, 1 vers la voisine d'où vient le plus fort flux net entrant de sucre, 2 vers la voisine la plus riche en sucre, 0 fixe | 0 à 3, entier |
-| `tauBarycentre` | 20 | s | lissage du barycentre de l'absorption de nourriture (cible du cœur affamé) | non |
-| `coeurMorceau` | 1 | - | 1 : un cœur dont le morceau (les cellules qui lui sont reliées par des pas ouverts) a moins de la moitié des cellules du corps passe, au plus une fois par seconde, dans le plus grand morceau si celui-ci a au moins 1,5 fois plus de cellules que le sien, sur sa cellule aux plus grosses veines (annoncé : coeurDeplace, cause « morceau ») ; 0 : il y reste | 0 à 1, entier |
-| `faimCoeur` | 0,05 | concentration | le cœur est affamé quand le surplus de sucre (phi − phiCoeur) passe sous ce seuil | 0 à 0,5 |
+| `tauBarycentre` | 20 | s | lissage du barycentre de l'absorption de nourriture (cible de la migration de faim) | non |
+| `coeurMorceau` | 0 | - | 0 en jeu : un cœur vivant ne change jamais de corps. 1, permis dans les seuls outils de mesure : un cœur dont le morceau (les cellules qui lui sont reliées par des pas ouverts) a moins de la moitié des cellules du corps passe, au plus une fois par seconde, dans le plus grand morceau si celui-ci a au moins 1,5 fois plus de cellules que le sien, sur sa cellule aux plus grosses veines (annoncé : coeurDeplace, cause « morceau ») | non |
+| `faimCoeur` | 0,05 | concentration | à chaque fin de pouls, la faim d'un cœur augmente de 1 si le surplus de sucre de sa cellule (phi − phiCoeur) est sous ce seuil, et revient à 0 sinon ; à 3 pouls de faim, il migre vers l'absorption (migration de faim) | 0 à 0,5 |
 | `tauRevenu` | 10 | s | lissage du revenu (prélèvement du cœur par seconde) | non |
 | `plafondActeI` | 60 | matière | plafond du trésor de sucre d'un cœur à l'acte I : 60, ou 120 (repli « puits éteint ») | non |
 | `retenueLobe` | 0 | - | 1 : une cellule du Lobe gras ne rend rien de sa réserve tant que le trésor de son cœur est à 0,9 de son plafond ou plus, sauf en famine (satisfaction sous sFaim) (repli « repu ») ; 0 : éteint | non |
 | `rendreTresor` | 0 | - | 1 : après 3 pouls de faim, le cœur rend au stock de sa cellule au plus prelevement × (phiCoeur − phi)⁺ par seconde de son trésor (repli « mort avec un trésor ») ; 0 : éteint | non |
+| `pasFaim` | 60 | tics | un pas de migration de faim tous les pasFaim tics : 60, un pas par pouls (tic ≡ 59 mod 60) ; 30, deux (tics ≡ 29 et ≡ 59 mod 60 : repli « cœur relié ») | non |
 | `intentionsMax` | 3 | - | intentions posées en même temps au plus | 1 à 8, entier |
 | `porteeIntention` | 60 | cellules | portée de l'attrait d'une intention (décroît avec la distance géodésique) | 10 à 200 |
 | `rayonCoupe` | 1,5 | cellules | une coupe détruit les cellules à moins de cette distance du segment | 0,5 à 5 |
@@ -767,8 +821,8 @@ Le portage garde les règles et les valeurs par défaut de la version finale du 
 7. **Le départ extrapolé** ne prend la variation que d'une cellule qui avait une solution au tic précédent ; le
    prototype la calcule sur la solution laissée par l'occupante précédente de la case. Seul le point de départ du
    solveur change.
-8. **Plusieurs nutriments** : le barycentre de l'absorption les somme tous ; les règles 1 et 2 du cœur lisent le sucre ;
-   le cœur prélève chaque nutriment pour lui-même, avec son plafond (§ 3.9).
+8. **Plusieurs nutriments** : le barycentre de l'absorption les somme tous ; la faim du cœur lit le sucre ; chaque cœur
+   prélève chaque nutriment pour lui-même, avec son plafond (§ 3.9).
 9. **Plusieurs organismes** : étapes en ordre tournant ; une cellule d'un autre organisme est un obstacle, et ferme
    comme un mur les diagonales dont elle est un coin (deux corps ne se croisent pas par les coins) ; une cellule
    disputée va au premier servi. Deux corps au contact ne s'échangent jamais de cellule (`tests/organismes.test.mjs`).
@@ -776,8 +830,11 @@ Le portage garde les règles et les valeurs par défaut de la version finale du 
 11. **L'ordre des sommes** suit l'ordre de la maille et des organismes : au bit près, les deux modèles divergent vite
     (dynamique chaotique) ; la parité se mesure en moyenne, minimum et maximum sur plusieurs graines.
 12. **Les murs en diagonale** ferment les pas par les coins ; le prototype laisse passer le transport et la croissance.
-13. **Le cœur séparé du gros du corps** passe dans le plus grand morceau (`coeurMorceau` = 1) ; règle absente du
-    prototype, où le cœur reste sur un petit morceau, nourri, tant que les morceaux ne se rejoignent pas.
+13. **Les cœurs du jalon 1** (§ 3.9) : plusieurs cœurs par organisme (`coeurs[]`), chacun avec son battement ; la
+    migration de faim remplace le cœur affamé du prototype (`coeurMobile`, retiré) ; un corps sans cœur est délié
+    (pointes gelées, aucun appétit du pouls) et peut recevoir un cœur provisoire ; un cœur tué met son trésor au sol et ne
+    renaît jamais ; un cœur vivant ne change jamais de corps (`coeurMorceau` = 0 en jeu ; 1, la règle d'avant le jalon 1,
+    dans les seuls outils de mesure). Le prototype n'a qu'un cœur, ni corps délié ni cœur provisoire.
 
 Non portées : les options d'optimisation de la version finale (`demiVeines`, veines adaptées un tic sur deux ; `f32`,
 solveur en simple précision), éteintes dans le prototype : elles changent une règle ou la précision. La pompe, un essai
@@ -789,7 +846,7 @@ dans les premières versions du prototype, est portée telle quelle (`pompe` 0,1
 Champs : `alive` → `proprio` (≠ 0) ; `list`, `n` → `org.liste`, `org.n` ; `wall` → `mur` ; `food`, `foodP` →
 `reserve[k]`, `richesse[k]` ; `slime` → `mucus` ; `res` → `provision[k]` ; `G` → `chantier[k]` ; `mC` → `cible` ;
 `use` → `usage` ; `imp` → `empreinte` ; `Qm` → `Qm[k]` ; `ne0` → `ne` ; `pref` → `org.attrait` ; `phiS`, `dphi` →
-`solution[k]`, `variation[k]` ; `coeur` → `org.etat.coeur` (et `tissu` = 1) ; `bx`, `by`, `bw` → `org.etat.baryX`,
+`solution[k]`, `variation[k]` ; `coeur` → `org.etat.coeurs[0].cellule` (et `tissu` = 1) ; `bx`, `by`, `bw` → `org.etat.baryX`,
 `baryY`, `baryPoids` ; `uP`, `sup`, `dmx`, `imx` → `monde.travail.usageAvant`, `sup`, `dmx`, `imx` ; `phi`, `m`, `vol`,
 `sat`, `front`, `score`, `bdir`, `dirige`, `dir`, `tFeu`, `D`, `Q` gardent leur nom. Le bruit et les blocs se calculent
 à la demande (`bruitPointe`, `blocDe`).
@@ -810,7 +867,7 @@ Paramètres : `cap` → `capacite`, `capV` → `capaciteVeine`, `K` → `demiSat
 `periodePouls`, `refract` → `refractaire`, `vOnde` → `vitesseOnde`, `aspire` → `aspiration`, `mP0`, `mP1` → `mPompe0`,
 `mPompe1`, `gCoeur` → `prelevement`, `phiC` → `phiCoeur`, `pCoeur` → `modulationCoeur`, `tauBary` → `tauBarycentre`,
 `tol` → `tolerance` (critère d'arrêt différent : § 9, 3), `maxIt` → `iterationsMax`, `extrap` → `departExtrapole`. Les
-autres gardent leur nom. Absents du prototype : `perte`, `poidsFlux`, `tauRevenu`, `coeurMorceau`,
+autres gardent leur nom. Absents du prototype : `perte`, `poidsFlux`, `tauRevenu`, `coeurMorceau`, `pasFaim`,
 `intentionsMax`, `porteeIntention`, `rayonCoupe`, `preconditionneur`, les interrupteurs des replis (`plafondActeI`,
 `retenueLobe`, `rendreTresor`), les options des règles et `bruitLongueur`.
 
@@ -839,21 +896,25 @@ autres gardent leur nom. Absents du prototype : `perte`, `poidsFlux`, `tauRevenu
   change le compilateur ; `tests/memoire.test.mjs` : le tas ne grandit pas sur 3 000 tics. Ce qui le permet : V8 met
   en boîte chaque nombre à virgule que manipule le code encore interprété (lecture d'un tableau à virgule, d'un champ à
   virgule, résultat d'un calcul) ; tout le tic est donc fait pour être optimisé tôt et le rester :
-  - les étapes d'une fois par seconde qui calculent à virgule (cœur affamé, bilans) sont appelées à chaque tic, par le
-    même chemin, et n'écrivent leur résultat qu'au tic de reste 9 ; celles qui restent d'une fois par seconde
+  - les étapes d'une fois par seconde ou par pouls qui calculent à virgule (migration de faim, bilans) sont appelées à
+    chaque tic, par le même chemin, et n'écrivent leur résultat qu'à leur tic ; celles qui restent d'une fois par seconde
     (`morceaux`, `mucus`, `gisements`, `intentions`) ne manient que des entiers, ou font leur travail à virgule par des
     fonctions courtes appelées des centaines de fois par appel (`effacerBloc`) ;
-  - les chemins rares sont essayés à chaque tic sans effet (`leguer` à vide pour les morts, `plusGrossesVeines` pour le
-    cœur, `attraitBloc` sur une case de travail pour le premier calcul d'attrait) ; les distances sans facteur de
+  - les chemins rares sont essayés à chaque tic sans effet (`leguer` à vide pour les morts, `plusGrossesVeines` et
+    `siCoeurMeurt` pour les cœurs, `attraitBloc` sur une case de travail pour le premier calcul d'attrait), et les annonces
+    rares (`coeurPerdu`, `coeurAffame`, `coeurDeplace`, `delie`, `coeurRepu`) sont créées 16 fois à vide au début d'une
+    partie (`monde.travail.essaiAnnonces`), le temps que le moteur en apprenne la forme ; les tableaux d'un cœur neuf sont
+    écrits case à case à sa création, et deux cœurs jetés au chargement de `corps.js` fixent leurs formes ; les distances sans facteur de
     longueur sont calculées en entiers ;
-  - les paramètres entiers (`coeurMobile`, `coeurMorceau`, `departExtrapole`, `preconditionneur`) sont rangés en
+  - les paramètres entiers (`pasFaim`, `coeurMorceau`, `departExtrapole`, `preconditionneur`, les interrupteurs des
+    replis) sont rangés en
     entiers, les champs à virgule de `org.etat` créés avec un nombre à virgule (à la création comme à la restauration),
     les listes d'objets (file, journal, intentions, événements) créées pour des objets : un champ ou une liste qui
     change de représentation change la forme de l'objet, et toutes les fonctions qui le lisent sont désoptimisées.
 - **Types stables** : les étapes sont faites de fonctions courtes, écrites sans branche jamais prise (une version
   optimisée qui rencontre un cas jamais vu repasse par l'interpréteur) : la première commande d'une partie passe par
-  l'appel commun des étapes, la mort d'un cœur et son saut de morceau sont calculés à chaque battement ou à chaque
-  seconde, et seule la création de leur annonce est sous condition (un objet littéral jamais créé ne désoptimise rien).
+  l'appel commun des étapes, la mort d'un cœur, la migration de faim et le rendu du trésor sont calculés à chaque tic, et
+  seule la création de leur annonce est sous condition (un objet littéral jamais créé ne désoptimise rien).
   `node tools/desopt.mjs` le vérifie (`--appel t` : une première commande au tic t), `tests/tic.test.mjs` sur la
   partie, l'exploration et une première commande au tic 3 000 de l'exploration. Seule exception connue : la première
   mort d'une cellule désoptimise une fois l'étape `enterrer` (vers le tic 2 100 de l'exploration, graine 7), une
