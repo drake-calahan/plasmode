@@ -16,13 +16,13 @@
 // Captures : shots/<nom>-<profil>-<t>.jpg (kymographe, temps vers le bas ; à gauche brut, à droite ce qui bouge),
 // shots/<nom>-<profil>-<t>-tronc.jpg (le tronc cadré)
 import { outils } from './peau-outils.mjs';
+import { lireSerie } from './peau-serie.mjs';
 export default async (a) => {
   const { ev, pret, erreurs, aller } = outils(a);
   if (!(await pret())) return { erreurs: await erreurs() };
   const q = new URLSearchParams(await a.eval('location.search'));
   const t = Number(q.get('t') || 300), lignes = Number(q.get('lignes') || 720), pas = Number(q.get('pas') || 1), nom = q.get('nom') || 'peau-kymo';
-  const d = Number(q.get('ecart') || 3), reg = {};
-  for (const kv of (q.get('regler') || '').split(',').filter(x => x.includes('='))) { const [k, v] = kv.split('='); reg[k] = Number(v); }
+  const d = Number(q.get('ecart') || 3), reg = lireSerie('r~' + (q.get('regler') || ''))[0].reglages;   // clés pointées : onde.eclat=3
   await ev('__v2.recommencer(true)');
   if (Object.keys(reg).length) await ev(`__v2.regler(${JSON.stringify(reg)})`);
   await aller(t, 4);
