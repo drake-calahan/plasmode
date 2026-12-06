@@ -112,8 +112,9 @@ export const REGLAGES_PEAU = {
   douceur: 0.18,      // demi-largeur du bord des brins (en part de la moyenne locale), en plus de l'anticrénelage
   moyenne: 14,        // échelle (unités de monde) de la moyenne locale de la piste
   confiance: [0.05, 0.22],   // moyenne locale (en part de la piste attendue) sous laquelle la texture s'efface au profit d'un remplissage uni
-  bordVeine: 0.35, bordTissu: 0.35,   // le contour vivant : le bord des veines et du tissu glisse d'au plus 0,8 × bord cellules, vers
-                                      // l'extérieur là où la piste dépasse sa moyenne proche, vers l'intérieur là où elle lui manque
+  bordVeine: 0.35, bordTissu: 0.35,   // le contour vivant : le bord du tissu glisse d'au plus 0,8 × bord cellules (celui des veines, en part
+                                      // de leur demi-largeur : 0,8 × bord cellules pour la plus grosse), vers l'extérieur là où la piste
+                                      // dépasse sa moyenne proche, vers l'intérieur là où elle lui manque
   bordEchelle: 4,                     // échelle (unités de monde) de cette moyenne proche
 };
 

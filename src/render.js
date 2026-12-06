@@ -504,7 +504,10 @@ void main(){
     vec4 gx = (lisse(uDentelle, clamp((p + vec2(0.25*uCell, 0.0))/uSim, 0.0, 1.0), uMaille) - d0)*4.0;
     vec4 gy = (lisse(uDentelle, clamp((p + vec2(0.0, 0.25*uCell))/uSim, 0.0, 1.0), uMaille) - d0)*4.0;
     float pc = length(vec2(gx.g, gy.g)), pp = length(vec2(gx.r, gy.r)), pt = length(vec2(gx.a, gy.a));
-    float cr = smoothstep(0.80*uDent.x, 1.7*uDent.x, F.crete + uBord.x*vb*pc);
+    // dans les veines, le déplacement est en part de la demi-largeur de la veine (uBord.x pour la plus grosse) : un tronc ondule, un
+    // capillaire garde sa finesse
+    float hv = (uDent.y + (uDent.z - uDent.y)*pow(F.niv, uDent.w))/uDent.z;
+    float cr = smoothstep(0.80*uDent.x, 1.7*uDent.x, F.crete + uBord.x*hv*vb*pc);
     float env = smoothstep(0.10, 0.40, F.pres + uBord.y*vb*pp);
     float tis = smoothstep(0.10, 0.40, F.ptissu + uBord.y*vb*pt)*(1.0 - cr);
     float dV = cr*(uLitK.y + (1.0 - uLitK.y)*F.niv)*uLitK.x, dT = tis*uLitK.z*(0.55 + 0.45*F.bm);
