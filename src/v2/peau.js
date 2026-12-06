@@ -66,7 +66,7 @@ export const REGLAGES_PEAU = {
   barreau: 50,        // la gaine d'un tronc : une arête dont les deux bouts touchent (à une cellule près) une veine tant de fois plus forte
                       // qu'elle n'est pas montrée comme une veine (les capillaires qui doublent un tronc) ; leurs cellules restent du tissu
   // ---- la crête des veines (dentelle.G) : demi-largeur vue, en cellules, d'une veine de force a : creteMin + (creteMax − creteMin) × a^creteExp ----
-  creteMin: 0.3, creteMax: 1.3, creteExp: 1.1,
+  creteMin: 0.3, creteMax: 1.45, creteExp: 1.1,
   creteDiag: 0.32,    // une veine en diagonale prête cette part de son amplitude aux deux coins de son carré (sans quoi la B-spline l'amincit)
   // ---- les ondes : la maille courbée à l'affichage ----
   courbe: 1,          // 0 : la maille telle quelle ; 1 : courbée
