@@ -132,5 +132,77 @@
     "diff": 0.2
    }
   }
+ ],
+ "c": [
+  {
+   "nom": "v1",
+   "r": {}
+  },
+  {
+   "nom": "s1",
+   "r": {
+    "agent": {
+     "capteur": 4,
+     "vitesse": 24
+    },
+    "diff": 0.05,
+    "densite": 0.15
+   }
+  },
+  {
+   "nom": "s1-d25",
+   "r": {
+    "agent": {
+     "capteur": 4,
+     "vitesse": 24
+    },
+    "diff": 0.05,
+    "densite": 0.25
+   }
+  },
+  {
+   "nom": "s2",
+   "r": {
+    "agent": {
+     "capteur": 6,
+     "vitesse": 34
+    },
+    "diff": 0.15
+   }
+  },
+  {
+   "nom": "s2-d14",
+   "r": {
+    "agent": {
+     "capteur": 6,
+     "vitesse": 34
+    },
+    "diff": 0.15,
+    "densite": 0.14
+   }
+  },
+  {
+   "nom": "s3",
+   "r": {
+    "agent": {
+     "capteur": 8,
+     "vitesse": 45
+    },
+    "diff": 0.25
+   }
+  },
+  {
+   "nom": "s2-rail",
+   "r": {
+    "agent": {
+     "capteur": 6,
+     "vitesse": 34
+    },
+    "diff": 0.15,
+    "attrait": {
+     "plateau": -0.7
+    }
+   }
+  }
  ]
 }
