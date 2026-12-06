@@ -85,20 +85,23 @@ export const REGLAGES_PEAU = {
                       // netteté (exposant : des fronts brefs), surcroît de dépôt des agents sur son passage, éclat dans la composition
                       // (comme la v1 : 1,5 × pulsation × densité) ; elle s'éteint au creux du battement
   // ---- le masque : où la matière peut être ----
-  masque: { cellule: 0.45, lien: 0.4, tronc: 1.6, seuils: [0, 0] },
+  masque: { cellule: 0.45, lien: 0.4, tronc: 1.6, seuils: [0.08, 0.6] },
                       // disque de rayon cellule (cellules) autour de chaque cellule vivante, bande de demi-largeur lien entre deux cellules
                       // vivantes voisines (diagonales comprises : les chaînes en escalier sont des cordons, pas des perles), élargie de
                       // tronc × niveau le long des veines ; le rayon est borné à 1,95 cellule (la passe champ) : un tronc franc fait
                       // presque 4 cellules de large et ne déborde jamais de plus de 1,45 cellule du carré de sa cellule (C4 : 1,5).
-                      // seuils [a, b] : l'élargissement vaut 0 sous le niveau a et tout au-dessus de b (en douceur) ; [0, 0] : le niveau
+                      // seuils [a, b] : l'élargissement vaut 0 sous le niveau a et tout au-dessus de b (en douceur) ; [0, 0] : le niveau.
+                      // [0,08 ; 0,6] (essais m) : les capillaires ne s'élargissent plus, les troncs de 300 s (niveau 0,4 à 0,6)
+                      // presque tout de suite (C5 à 300 s)
   // ---- l'attrait des veines (invisible : il oriente les agents) ----
-  attrait: { fine: 0, largeur: 0.7, poids: 0.6, plateau: 0.8 },
+  attrait: { fine: 0, largeur: 0.55, poids: 0.6, plateau: 0.8 },
                       // hauteur sur l'axe de la veine la plus fine (1 pour un tronc franc), demi-largeur du profil (cellules, plus
                       // tronc × niveau), poids dans ce que flaire un agent (sa piste y vaut au plus log(1 + saturation) ≈ 0,83),
                       // plateau : part de la demi-largeur où le profil est plat (0 : une cloche (1 − u²)², qui rassemble les agents sur
                       // l'axe ; au-dessus, une bande à bords raides : les agents y restent sans converger, la dentelle s'y forme).
-                      // Passe 5 (essais l) : une bande plus large et plus plate (0,7 et 0,8 au lieu de 0,55 et 0,6) étale les agents
-                      // jusqu'au bord du masque ; les cellules au flanc des troncs portent alors de la matière (C3)
+                      // Passe 5 (essais l) : une bande plus plate (0,8 au lieu de 0,6) étale les agents jusqu'au bord du masque ;
+                      // les cellules au flanc des troncs portent alors de la matière (C3). Plus large (0,7), elle élargit aussi les
+                      // capillaires et C5 tombe à 1,2 à 300 s
   // ---- les naissances : la densité d'agents voulue ----
   densite: 0.25,      // agents par texel de piste là où le poids de naissance vaut 1 (la piste a le texel de la v1 à l'écran)
   poids: { tissu: 2.2, fine: 1.5, tronc: 6 },
