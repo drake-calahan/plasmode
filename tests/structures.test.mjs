@@ -149,11 +149,17 @@ test('structures : fermeture qui ne traverse pas un mur', () => {
   const d = mondeDessin(); for (let x = 16; x <= 54; x++) d.monde.mur[30 * d.monde.L + x] = 1;
   grain(d, 15, 29, 1); grain(d, 55, 29, 1); grain(d, 15, 31, 1); grain(d, 55, 31, 1);
   veine(d, [[15, 29], [55, 29]], 20, 1); veine(d, [[15, 31], [55, 31]], 20, 1);
-  passer(d, 1); const X = d.X;
+  const r = passer(d, 1), X = d.X;
   for (let x = 16; x <= 54; x++) assert.equal(X.m[30 * d.monde.L + x], 0, 'aucune cellule de mur dans le masque');
   let veines = 0; for (let s = 0; s < X.nS; s++) if (X.scFin[s] > X.scDeb[s]) veines++;
   assert.equal(veines, 2, 'deux segments de veine distincts de part et d\'autre du mur');
-  assert.equal(X.nS - veines, 2, 'aux deux bouts du mur, les gisements se touchent : deux liens site–site (un cycle autour du mur)');
+  // aux deux bouts du mur, les gisements se touchent (leurs disques se recouvrent) : un seul site de chaque côté, que les
+  // deux veines relient deux fois (un cycle autour du mur)
+  assert.equal(X.nSites, 2, 'les deux gisements de chaque bout du mur ne font qu\'un site');
+  assert.equal(X.nS, veines, 'aucun autre segment que les deux veines');
+  const nA = X.gNoeud[0], nB = X.gNoeud[1];
+  for (let s = 0; s < X.nS; s++) assert.ok((X.sA[s] === nA && X.sB[s] === nB) || (X.sA[s] === nB && X.sB[s] === nA), 'chaque veine relie les deux sites');
+  assert.equal(r.tableau.cycles, 1, 'un cycle autour du mur');
 });
 
 test('structures : hystérésis du masque (veine qui oscille autour du seuil)', () => {
@@ -233,16 +239,21 @@ function colles({ ecart = 4, bord = false } = {}) {
   if (bord) veine(d, [[12, 23], [34, 23]], 40, 1);
   return d;
 }
-test('structures : deux gisements collés sont reliés (cycle gardé, ni pont ni charnière) ; faces = cycles', () => {
+test('structures : deux gisements collés sont un seul site, un seul nœud (cycle gardé, ni pont ni charnière) ; faces = cycles', () => {
   for (const ecart of [10, 4, 3]) {
-    const d = colles({ ecart }), r = passer(d, 14), X = d.X;
-    const n1 = X.gNoeud[0], n2 = X.gNoeud[1]; let lien = -1;
-    for (let s = 0; s < X.nS; s++) if ((X.sA[s] === n1 && X.sB[s] === n2) || (X.sA[s] === n2 && X.sB[s] === n1)) lien = s;
-    assert.ok(lien >= 0, `écart ${ecart} : un segment relie G1 et G2`);
+    const d = colles({ ecart }), r = passer(d, 14), X = d.X, s1 = X.siteGis[1], s2 = X.siteGis[2], L = d.monde.L;
+    if (ecart > 4) {
+      const n1 = X.gNoeud[s1], n2 = X.gNoeud[s2]; let lien = -1;
+      for (let s = 0; s < X.nS; s++) if ((X.sA[s] === n1 && X.sB[s] === n2) || (X.sA[s] === n2 && X.sB[s] === n1)) lien = s;
+      assert.ok(lien >= 0, `écart ${ecart} : un segment relie G1 et G2`);
+    } else {
+      assert.equal(s1, s2, `écart ${ecart} : G1 et G2 se touchent, un seul site`);
+      let sx = 0, sy = 0, n = 0; for (let i = 0; i < d.monde.N; i++) if (d.monde.gisement[i] === 1 || d.monde.gisement[i] === 2) { sx += i % L; sy += (i / L) | 0; n++; }
+      const v = X.gNoeud[s1]; proche(X.nX[v], sx / n, 1e-9, `écart ${ecart} : le nœud du site est au barycentre des cellules des deux gisements (x)`); proche(X.nY[v], sy / n, 1e-9, '(y)');
+    }
     assert.equal(r.tableau.cycles, 1, `écart ${ecart} : un cycle`); assert.equal(X.nF, 1, `écart ${ecart} : une face`);
     assert.equal(parType(r, 'pont').length + parType(r, 'charniere').length, 0, `écart ${ecart} : ni pont ni charnière (${r.structures.map(s => s.id)})`);
     assert.equal(parType(r, 'boucle').length, 1, `écart ${ecart} : une boucle`); assert.equal(r.tableau.fragilite, 0);
-    if (ecart <= 4) { proche(X.sLen[lien], Math.hypot(X.gX[0] - X.gX[1], X.gY[0] - X.gY[1]), 1e-9, 'longueur du lien : distance entre les centres (barycentres)'); proche(X.sD[lien], 40, 0.01, 'conductance du lien : la veine qui traverse le contact'); }
   }
   // une veine longe le contact : les cellules voisines des deux gisements ne doublent pas le lien
   for (const ecart of [4, 3]) {
@@ -250,6 +261,52 @@ test('structures : deux gisements collés sont reliés (cycle gardé, ni pont ni
     assert.equal(X.nF, r.tableau.cycles, `écart ${ecart}, veine le long du contact : faces (${X.nF}) = cycles (${r.tableau.cycles})`);
     assert.equal(parType(r, 'pont').filter(p => p.a.isole > 0 && (p.a.de === 1 || p.a.vers === 1 || p.a.de === 2 || p.a.vers === 2)).length, 0, 'aucun pont entre G1 et G2');
   }
+});
+
+// gisements collés sans veine propre ou par un seul coin : des gisements qui se touchent (une cellule de l'un voisine
+// d'une cellule de l'autre, en 8-connexité) sont un seul site, un seul nœud — les grains du prototype — même quand l'un
+// d'eux n'est pas ancré ; une diagonale au coin d'un mur ne les colle pas
+const types = r => r.structures.map(s => s.id.replace(/[0-9]+$/, '')).sort().join(' ');
+test('structures : gisements collés (chaîne de trois sans veine au milieu, contact par un coin) : un seul site, le cycle passe par eux, ni pont ni charnière', () => {
+  // chaîne G1 – G2 – G3 collés, G2 sans veine ; G1 et G3 reliés à G4 : un cycle G1 G2 G3 G4
+  let d = mondeDessin(); grain(d, 20, 20); grain(d, 24, 20); grain(d, 28, 20); grain(d, 24, 50); coeur(d, 24, 50);
+  veine(d, [[20, 20], [10, 35], [24, 50]], 40, 1); veine(d, [[28, 20], [38, 35], [24, 50]], 40, 1);
+  let r = passer(d, 14);
+  assert.equal(r.tableau.cycles, 1, 'chaîne de trois collés : un cycle'); assert.equal(d.X.nF, 1, 'une face');
+  assert.equal(types(r), 'B T T', `chaîne de trois collés : deux troncs et une boucle (${r.structures.map(s => s.id)})`);
+  assert.equal(r.tableau.gisementsRelies, 2, 'deux sites reliés : la chaîne et G4');
+  // disques de rayon 1 qui se touchent par un coin (G2 au sud-est de G1), la veine de G1 longe G2
+  d = mondeDessin(); grain(d, 20, 20, 1); grain(d, 22, 22, 1); grain(d, 50, 45); coeur(d, 50, 45);
+  veine(d, [[20, 20], [20, 45], [50, 45]], 40, 1); veine(d, [[22, 22], [50, 22], [50, 45]], 40, 1);
+  r = passer(d, 14);
+  assert.equal(r.tableau.cycles, 1, 'contact par un coin : un cycle');
+  assert.equal(types(r), 'B T T', `contact par un coin : ni pont ni charnière (${r.structures.map(s => s.id)})`);
+  // les mêmes disques écartés d'une cellule ne se touchent pas : deux sites, deux ponts et la charnière de G3
+  d = mondeDessin(); grain(d, 20, 20, 1); grain(d, 23, 23, 1); grain(d, 50, 45); coeur(d, 50, 45);
+  veine(d, [[20, 20], [20, 45], [50, 45]], 40, 1); veine(d, [[23, 23], [50, 23], [50, 45]], 40, 1);
+  r = passer(d, 14); assert.equal(types(r), 'CH P P T T', `disques écartés : ${r.structures.map(s => s.id)}`);
+  // G2 pendu à G1 par le seul contact, G1 relié à G3 : un pont (le site G1 G2 et G3)
+  d = mondeDessin(); grain(d, 20, 20); grain(d, 24, 20); grain(d, 40, 45); coeur(d, 40, 45); veine(d, [[20, 20], [20, 45], [40, 45]], 40, 1);
+  r = passer(d, 14); assert.equal(types(r), 'P T', `G2 pendu à G1 : ${r.structures.map(s => s.id)}`); assert.equal(r.tableau.gisementsRelies, 2);
+  // contact par un coin au coin d'un mur (le mur en (21, 21), coin des deux diagonales qui joignent les disques ; la
+  // veine de G1 part vers l'ouest, loin de G2) : la diagonale ne colle pas (le corps fermera ces arêtes) : deux sites ; un
+  // mur posé ou retiré en cours de partie défait ou refait l'amas (index refait à la passe qui suit la lecture de
+  // l'empreinte des murs par le tableau de bord)
+  const coin = avecMur => {
+    const e = mondeDessin(); if (avecMur) e.monde.mur[21 * e.monde.L + 21] = 1;
+    grain(e, 20, 20, 1); grain(e, 22, 22, 1); grain(e, 50, 45); coeur(e, 50, 45);
+    veine(e, [[20, 20], [10, 20], [10, 45], [50, 45]], 40, 1); veine(e, [[22, 22], [50, 22], [50, 45]], 40, 1);
+    return e;
+  };
+  d = coin(true); r = passer(d, 14);
+  assert.notEqual(d.X.siteGis[1], d.X.siteGis[2], 'coin d\'un mur : deux sites');
+  assert.equal(r.tableau.cycles, 0, 'coin d\'un mur : pas de cycle'); assert.equal(types(r), 'CH P P T T', `coin d'un mur : ${r.structures.map(s => s.id)}`);
+  d.monde.mur[21 * d.monde.L + 21] = 0; r = passer(d, 25);
+  assert.equal(d.X.siteGis[1], d.X.siteGis[2], 'mur retiré : un seul site'); assert.equal(r.tableau.cycles, 1, 'mur retiré : le cycle');
+  assert.equal(types(r), 'B T T', `mur retiré : ${r.structures.map(s => s.id)}`);
+  d = coin(false); r = passer(d, 14); assert.equal(types(r), 'B T T');
+  d.monde.mur[21 * d.monde.L + 21] = 1; r = passer(d, 6);
+  assert.notEqual(d.X.siteGis[1], d.X.siteGis[2], 'mur posé : deux sites'); assert.equal(r.tableau.cycles, 0, 'mur posé : plus de cycle');
 });
 
 // deux veines de part et d'autre d'un mur mince en diagonale (escalier x + y = 90) : leurs cellules se touchent en

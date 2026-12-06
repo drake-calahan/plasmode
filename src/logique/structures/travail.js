@@ -43,15 +43,18 @@ class Travail {
     this.deg = U(N); this.ent0 = I(N); this.ent1 = I(N); this.noeud = I(N).fill(-1); this.vis = I(N); this.K = I(N); this.nK = 0; this.pile = I(Math.max(N, 64)); this.ent = I(8); this.chemin = I(64);
     this.segCells = I(N); this.nSegCells = 0; this.zone = U(N);
     this.coeurMasque = false; this.coeurSq = -1; this.coeurSite = -1; this.noeudCoeur = -1; this.fluxTotal = 0; this.nSitesGraphe = 0;
-    // --- gisements (sites) : index déduit de monde.gisement, refait quand le nombre de gisements ou les murs changent ---
-    this.sitesVersion = -1; this.nSites = 0; this.sitesIgnores = 0; this.siteDeb = I(G + 1); this.siteCells = I(N); this.gX = F(G); this.gY = F(G); this.gRayon = F(G); this.gTaille = I(G); this.gCentre = I(G);
-    this.coupe = U(N); this.gVivant = U(G); this.gTouche = U(G); this.gNoeud = I(G).fill(-1); this.gMarque = I(G); this.gListe = I(G); this.gLien = I(G); this.lienDe = I(Math.max(G, CS)); this.stLien = 0;
+    // --- sites (amas de gisements collés) : index déduit de monde.gisement, refait quand le nombre de gisements ou les murs
+    //     changent ; siteGis[numéro] : site du gisement (numéros 1..nGisIndex), gNumero[s] : plus petit numéro de son amas,
+    //     siteCentre[cellule] : site dont c'est la cellule centrale (gCentre), −1 ailleurs ---
+    this.sitesVersion = -1; this.nSites = 0; this.nGisIndex = 0; this.sitesIgnores = 0; this.sitesMurs = 0; this.siteGis = I(G + 1); this.gNumero = I(G); this.ufGis = I(G + 1);
+    this.siteDeb = I(G + 1); this.siteCells = I(N); this.gX = F(G); this.gY = F(G); this.gRayon = F(G); this.gTaille = I(G); this.gCentre = I(G); this.siteCentre = I(N).fill(-1);
+    this.coupe = U(N); this.gVivant = U(G); this.gTouche = U(G); this.gNoeud = I(G).fill(-1); this.gMarque = I(G); this.gListe = I(G); this.lienDe = I(Math.max(G, CS));
     // distances entre gisements (arbre couvrant minimal) : −1 = pas encore calculée ; refaites avec les murs et les gisements
     this.dGeo = new Float32Array(G * G).fill(-1); this.dLibre = new Int8Array(G * G).fill(-1); this.dGeoMurs = 0; this.dGeoValide = false; this.mursEmpreinte = 0; this.distances = creerDistances(L, H); this.sourceGeo = I(1);
     // --- graphe : proto-nœuds, nœuds, segments ---
     this.pnCell = I(CN); this.pnSite = I(CN); this.uf = I(CN); this.pnId = I(CN); this.nProto = 0;
     this.nN = 0; this.nX = F(CN); this.nY = F(CN); this.nType = U(CN); this.nSite = I(CN); this.nDeg = I(CN); this.nCell = I(CN); this.nVol = F(CN); this.nNb = I(CN);
-    this.nS = 0; this.nsSite0 = 0; this.nsSite1 = 0; this.sLienD = F(CS); this.sLienQ = F(CS); this.sA = I(CS); this.sB = I(CS); this.sLen = F(CS); this.sD = F(CS); this.sDs = F(CS); this.sQ = F(CS); this.sLarg = F(CS); this.sVol = F(CS); this.scDeb = I(CS); this.scFin = I(CS);
+    this.nS = 0; this.sA = I(CS); this.sB = I(CS); this.sLen = F(CS); this.sD = F(CS); this.sDs = F(CS); this.sQ = F(CS); this.sLarg = F(CS); this.sVol = F(CS); this.scDeb = I(CS); this.scFin = I(CS);
     this.adjDeb = I(CN + 1); this.adjSeg = I(2 * CS); this.adjAutre = I(2 * CS);
     // --- analyse ---
     this.comp = I(CN); this.disc = I(CN); this.low = I(CN); this.parSeg = I(CN); this.it = I(CN); this.pileT = I(CN); this.cnt = I(CN); this.sepN = I(CN); this.sepT = I(CN);

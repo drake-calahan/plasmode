@@ -42,7 +42,7 @@ export function suivre(monde, X, org) {
     ouvrir(X, org, ty);
     bilan(monde, X, org, ty);
   }
-  if (X.P.dementis) dementir(monde, X, org);
+  if (X.P.dementis) dementir(X, org);
   compacter(X, org);
 }
 
@@ -284,11 +284,12 @@ const visible = (Pi, b) => Pi[b + P_CONFIRME] !== 0 && Pi[b + P_LATENT] === 0 &&
 const contraire = (ta, tb) => (ta === T_BOUCLE && TYPES[tb].coupe === true) || (tb === T_BOUCLE && TYPES[ta].coupe === true)
   || (ta === T_TRONC && tb === T_EMPREINTE) || (ta === T_EMPREINTE && tb === T_TRONC);
 const dementissable = ty => ty === T_BOUCLE || ty === T_TRONC || ty === T_EMPREINTE || TYPES[ty].coupe === true;
-// Site dont la cellule z est la cellule du nœud (son centre arrondi), ou −1.
-function siteDuNoeud(X, gis, z) { const g = gis[z] - 1; return g >= 0 && g < X.nSites && X.gCentre[g] === z ? g : -1; }
-function dementir(monde, X, org) {
+// Site dont la cellule z est la cellule du nœud (son centre arrondi ; pour des gisements collés, elle peut n'être sur aucun
+// d'eux), ou −1.
+function siteDuNoeud(X, z) { return X.siteCentre[z]; }
+function dementir(X, org) {
   const S = org.structEtat, Pi = org.structPistes, Ce = org.structCellules, np = S[E_NPISTES], rec = X.P.recouvrement;
-  const carteSt = X.carteSt, carteVal = X.carteVal, { cDeb, cN, cPool, siteDeb, siteCells } = X, gis = monde.gisement;
+  const carteSt = X.carteSt, carteVal = X.carteVal, { cDeb, cN, cPool, siteDeb, siteCells } = X;
   for (let k = 0; k < np; k++) {
     const b = k * NF, ty = Pi[b + P_TYPE];
     if (!dementissable(ty) || Pi[b + P_VU] || !visible(Pi, b)) continue;
@@ -299,11 +300,11 @@ function dementir(monde, X, org) {
     const st = tamponCarte(X), r = TYPES[ty].dilate;
     // l'empreinte en sursis, dilatée (1), puis elle-même (2) ; la cellule du nœud d'un gisement vaut tout le disque
     for (let a = 0; a < n; a++) {
-      const z = Ce[d0 + a], g = siteDuNoeud(X, gis, z);
+      const z = Ce[d0 + a], g = siteDuNoeud(X, z);
       if (g < 0) peindre(X, z, r, st, 1); else for (let j = siteDeb[g]; j < siteDeb[g + 1]; j++) peindre(X, siteCells[j], r, st, 1);
     }
     for (let a = 0; a < n; a++) {
-      const z = Ce[d0 + a], g = siteDuNoeud(X, gis, z);
+      const z = Ce[d0 + a], g = siteDuNoeud(X, z);
       if (g < 0) { carteSt[z] = st; carteVal[z] = 2; } else for (let j = siteDeb[g]; j < siteDeb[g + 1]; j++) { const y = siteCells[j]; carteSt[y] = st; carteVal[y] = 2; }
     }
     let dementie = false;
@@ -311,7 +312,7 @@ function dementir(monde, X, org) {
       const bq = q * NF; if (!Pi[bq + P_VU] || Pi[bq + P_CAND] < 0 || !visible(Pi, bq) || !contraire(ty, Pi[bq + P_TYPE])) continue;
       const c = Pi[bq + P_CAND], e = cDeb[c], m = cN[c]; let v = 0;
       for (let a = 0; a < m; a++) {
-        const z = cPool[e + a], g = siteDuNoeud(X, gis, z); let t = 0;      // 0 libre, 1 couverte, 2 commune
+        const z = cPool[e + a], g = siteDuNoeud(X, z); let t = 0;      // 0 libre, 1 couverte, 2 commune
         if (g < 0) { if (carteSt[z] === st) t = carteVal[z]; }
         else for (let j = siteDeb[g]; j < siteDeb[g + 1] && t < 2; j++) { const y = siteCells[j]; if (carteSt[y] === st && carteVal[y] > t) t = carteVal[y]; }
         if (t === 2) { dementie = true; break; }

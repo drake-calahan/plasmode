@@ -95,7 +95,7 @@ export function faces(monde, X) {
   for (let s = 0; s < ns; s++) { sF1[s] = 0; sF2[s] = 0; }
   if (ns - X.nN + X.nComp <= 0 || X.nK === 0) return;
   const { face, m, L, pile, segCells, scDeb, scFin, sA, sB, nCell, nSite, siteDeb, siteCells, fAire, fMur, fFood, fCorps, fVide, fSx, fSy, o4 } = X;
-  const mur = monde.mur, gis = monde.gisement, proprio = monde.proprio, id = X.id, nSites = X.nSites, gVivant = X.gVivant, K = monde.K, reserve = monde.reserve;
+  const mur = monde.mur, gis = monde.gisement, proprio = monde.proprio, id = X.id, nIdx = X.nGisIndex, siteGis = X.siteGis, gVivant = X.gVivant, K = monde.K, reserve = monde.reserve;
   // boîte : cellules des segments hors ponts et de leurs nœuds — toutes les cellules d'un nœud fusionné (ses proto-nœuds ;
   // la cellule qui les joignait est entre elles), tout le disque d'un gisement
   let x0 = 1 << 30, x1 = -1, y0 = 1 << 30, y1 = -1; const marque = X.it;
@@ -143,7 +143,7 @@ export function faces(monde, X) {
         while (sp) {
           const c = pile[--sp]; aire++; sx += c % L; sy += (c / L) | 0;
           if (mur[c]) nmur++; else if (proprio[c] === id) corps++; else if (proprio[c] !== 0) rival++; else vide++;
-          const g = gis[c]; if (g > 0 && g <= nSites && gVivant[g - 1]) { for (let qq = 0; qq < K; qq++) if (reserve[qq][c] > 0) { fd++; break; } }
+          const g = gis[c]; if (g > 0 && g <= nIdx && gVivant[siteGis[g]]) { for (let qq = 0; qq < K; qq++) if (reserve[qq][c] > 0) { fd++; break; } }
           let r;
           r = c - L; if (!m[r] && !face[r]) { face[r] = f; pile[sp++] = r; }
           r = c + L; if (!m[r] && !face[r]) { face[r] = f; pile[sp++] = r; }

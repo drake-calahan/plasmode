@@ -90,6 +90,7 @@ export function tableau(monde, X, S) {
   const jamais = S[E_C_PASSE] < 0, due = jamais || S[E_PASSE] - S[E_C_PASSE] >= P.tableauPeriode;
   if (due) {
     X.mursEmpreinte = empreinteMurs(monde); signer(sig, X.mursEmpreinte);
+    if (X.mursEmpreinte !== X.sitesMurs) X.sitesVersion = -1;     // les amas de gisements dépendent des murs : index refait à la passe suivante
     if (jamais || cheminsChanges(X, S, P.tableauDerive)) { chemins(monde, X, S, nO, nt, coeurO); S[E_C_SIG] = sig[0]; S[E_C_RES] = som[4]; S[E_C_PASSE] = S[E_PASSE]; S[E_C_TIC] = X.tic; }
   }
   S[TB + M.calculChemins] = S[E_C_TIC];

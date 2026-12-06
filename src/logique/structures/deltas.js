@@ -3,7 +3,8 @@
 // gisement vivant, touché par l'organisme et ancré dans son graphe (r : rayon du gisement). Rayon : composante 8-connexe
 // du masque brut dans la couronne, présente dans ses deux anneaux (jusqu'à r + 3, puis au-delà) ; deux veines qui se
 // touchent dans la couronne ne font qu'un rayon. Éventail : |Σ vecteurs unitaires des rayons| / n ≥ eventail.
-// La couronne est relue à chaque passe (aucune table gardée) ; le delta est apparié par son gisement.
+// La couronne est relue à chaque passe (aucune table gardée) ; le delta est apparié par son gisement (le plus petit numéro
+// de l'amas du site : il ne change pas quand l'index des sites est refait).
 
 import { NA, T_DELTA, attribut } from './types.js';
 import { pousser, deposer, abandonner } from './candidats.js';
@@ -39,7 +40,7 @@ export function deltas(monde, X) {
     if (nr < P.deltaRayonsBas) { abandonner(X, deb); continue; }
     const conc = Math.sqrt(rx * rx + ry * ry) / nr;
     for (let k = siteDeb[g]; k < siteDeb[g + 1]; k++) pousser(X, siteCells[k]);
-    const c = deposer(X, T_DELTA, nr >= P.deltaRayons, deb, g + 1, conc >= P.eventail ? 1 : 0); if (c < 0) continue;
-    const B = c * NA, A = X.cA; A[B + A_GIS] = g + 1; A[B + A_RAYONS] = nr; A[B + A_CONC] = conc;
+    const num = X.gNumero[g], c = deposer(X, T_DELTA, nr >= P.deltaRayons, deb, num, conc >= P.eventail ? 1 : 0); if (c < 0) continue;
+    const B = c * NA, A = X.cA; A[B + A_GIS] = num; A[B + A_RAYONS] = nr; A[B + A_CONC] = conc;
   }
 }

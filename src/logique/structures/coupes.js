@@ -43,7 +43,7 @@ export function charnieres(monde, X) {
     const deb = X.cPos; empreinteNoeud(X, v);
     const c = deposer(X, T_CHARNIERE, true, deb, -1, 0); if (c < 0) continue;
     const B = c * NA, A = X.cA;
-    A[B + A_GROUPES] = groupes; A[B + A_GIS] = nSite[v] >= 0 ? nSite[v] + 1 : 0; A[B + A_DEG] = nDeg[v]; A[B + A_X] = X.nX[v]; A[B + A_Y] = X.nY[v];
+    A[B + A_GROUPES] = groupes; A[B + A_GIS] = nSite[v] >= 0 ? X.gNumero[nSite[v]] : 0; A[B + A_DEG] = nDeg[v]; A[B + A_X] = X.nX[v]; A[B + A_Y] = X.nY[v];
     A[B + A_PRINC] = comp[v] === X.principale ? 1 : 0;
   }
 }
@@ -64,6 +64,6 @@ export function etoiles(monde, X) {
       if ((a === v && fb) || (b === v && fa)) for (let j = lDeb[k]; j < lDeb[k + 1]; j++) empreinteSegment(X, lSegs[j]);
     }
     const c = deposer(X, T_ETOILE, true, deb, -1, 0); if (c < 0) continue;
-    const B = c * NA, A = X.cA; A[B + E_BR] = nb[v]; A[B + E_GIS] = nSite[v] >= 0 ? nSite[v] + 1 : 0; A[B + E_X] = X.nX[v]; A[B + E_Y] = X.nY[v];
+    const B = c * NA, A = X.cA; A[B + E_BR] = nb[v]; A[B + E_GIS] = nSite[v] >= 0 ? X.gNumero[nSite[v]] : 0; A[B + E_X] = X.nX[v]; A[B + E_Y] = X.nY[v];
   }
 }

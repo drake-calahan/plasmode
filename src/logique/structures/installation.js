@@ -100,7 +100,7 @@ export function reconnaitre(monde, X, org) {
   const grapheDeborde = X.debordeNoeuds > 0 || X.debordeSegments > 0;
   let sitesDeborde = 0;
   if (X.sitesIgnores > 0) {
-    const gis = monde.gisement, ns = X.nSites, cel = X.cellules, Lm = X.Lmask;
+    const gis = monde.gisement, ns = X.nGisIndex, cel = X.cellules, Lm = X.Lmask;
     for (let a = 0; a < X.nCellules && !sitesDeborde; a++) if (gis[cel[a]] > ns) sitesDeborde = 1;
     for (let k = 0; k < X.nMask && !sitesDeborde; k++) if (gis[Lm[k]] > ns) sitesDeborde = 1;
   }

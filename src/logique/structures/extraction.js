@@ -4,6 +4,10 @@
 // jonctions, bouts) et segments (chaînes compressées : longueur par cordes, conductance, débit, volume, largeur).
 // Indices : ceux du monde (i = y·L + x). La maille est bordée de murs : une cellule du masque n'est jamais au bord, ses
 // 8 voisines sont dans la maille. Tout tableau est dans le contexte de travail X (travail.js) ; rien n'est alloué.
+// Un site est un amas de gisements collés (sites.js) : un seul nœud, quelle que soit la façon dont ses gisements se
+// touchent ; il n'y a donc jamais de lien entre deux sites sans cellule entre eux.
+
+import { siteDe } from './sites.js';
 
 export const BOUT = 0, JONCTION = 1, GISEMENT = 2, PASSAGE = 3, ISOLE = 4;
 const R2 = 1.4142135623730951, AUCUN = -(1 << 30);
@@ -105,8 +109,6 @@ function coupesDe(monde, X, q) {
 function code8(m, q, L) {
   return (m[q - L] ? 1 : 0) | (m[q - L + 1] ? 2 : 0) | (m[q + 1] ? 4 : 0) | (m[q + L + 1] ? 8 : 0) | (m[q + L] ? 16 : 0) | (m[q + L - 1] ? 32 : 0) | (m[q - 1] ? 64 : 0) | (m[q - L - 1] ? 128 : 0);
 }
-/** Site (indice) d'une cellule, ou −1. */
-function siteDe(monde, X, i) { const g = monde.gisement[i]; return g > 0 && g <= X.nSites ? g - 1 : -1; }
 /** Grandeur du débit lissé d'une arête : somme des |Qm[k]| (sens : celui du nutriment qui pèse le plus, non utilisé ici). */
 export function debit(monde, e) {
   const Qm = monde.Qm, K = monde.K; let q = 0;
@@ -115,13 +117,14 @@ export function debit(monde, e) {
 }
 
 // Entités voisines d'une cellule du squelette, en adjacence réduite. Une entité est une cellule (indice ≥ 0) ou un
-// site ancré (−1 − s). Chemin lent, seulement au contact d'un site ; ailleurs les tables DEG/ENT0/ENT1 suffisent.
+// site ancré (−1 − s ; une cellule à 2 est toujours celle d'un site ancré, dont le gisement est dans l'index). Chemin
+// lent, seulement au contact d'un site ; ailleurs les tables DEG/ENT0/ENT1 suffisent.
 function entites(monde, X, q) {
-  const m = X.m, L = X.L, ent = X.ent, oEnt = X.oEnt, gis = monde.gisement, cp = X.coupe[q]; let n = 0;
+  const m = X.m, L = X.L, ent = X.ent, oEnt = X.oEnt, gis = monde.gisement, siteGis = X.siteGis, cp = X.coupe[q]; let n = 0;
   for (let k = 0; k < 8; k++) {
     const r = q + oEnt[k], v = m[r]; if (!v) continue;
     if (k >= 4) { const dy = k < 6 ? -L : L, dx = (k & 1) ? 1 : -1; if (m[q + dy] || m[q + dx] || (cp & COUPE_RANG[k])) continue; }
-    if (v === 2) { const g = -gis[r]; let a = 0; for (; a < n; a++) if (ent[a] === g) break; if (a === n) ent[n++] = g; } else ent[n++] = r;
+    if (v === 2) { const g = -1 - siteGis[gis[r]]; let a = 0; for (; a < n; a++) if (ent[a] === g) break; if (a === n) ent[n++] = g; } else ent[n++] = r;
   }
   return n;
 }
@@ -158,14 +161,15 @@ export function balayer(monde, X) {
   X.fluxTotal = fluxSortant(monde, X);
 }
 // Débit puisé : somme des |débit| des arêtes qui sortent des sites vivants touchés (d'une cellule de l'organisme du
-// site vers une cellule hors du site). Une arête vers une cellule morte vaut 0.
+// site vers une cellule hors du site : une arête entre deux gisements collés est intérieure). Une arête vers une cellule
+// morte vaut 0.
 function fluxSortant(monde, X) {
-  const { siteDeb, siteCells, gVivant, gTouche, vDecal, aDecal } = X, gis = monde.gisement, proprio = monde.proprio, id = X.id; let flux = 0;
+  const { siteDeb, siteCells, gVivant, gTouche, vDecal, aDecal, siteGis } = X, gis = monde.gisement, proprio = monde.proprio, id = X.id, nIdx = X.nGisIndex; let flux = 0;
   for (let s = 0; s < X.nSites; s++) {
-    if (!gVivant[s] || !gTouche[s]) continue; const num = s + 1;
+    if (!gVivant[s] || !gTouche[s]) continue;
     for (let k = siteDeb[s]; k < siteDeb[s + 1]; k++) {
       const c = siteCells[k]; if (proprio[c] !== id) continue;
-      for (let r = 0; r < 8; r++) { const d = ORDRE_ARETES[r]; if (gis[c + vDecal[d]] === num) continue; flux += debit(monde, 4 * c + aDecal[d]); }
+      for (let r = 0; r < 8; r++) { const d = ORDRE_ARETES[r], h = gis[c + vDecal[d]]; if (h > 0 && h <= nIdx && siteGis[h] === s) continue; flux += debit(monde, 4 * c + aDecal[d]); }
     }
   }
   return flux;
@@ -396,37 +400,7 @@ export function tracer(monde, X) {
       scDeb[ns] = pos; scFin[ns] = pos; sA[ns] = a; sB[ns] = Bn; sLen[ns] = len; ns++;
     }
   }
-  // liens site–site : deux sites ancrés qui se touchent (une cellule de l'un voisine d'une cellule de l'autre ; une
-  // diagonale au coin d'un mur ne compte pas), sans cellule entre eux ; un seul lien par paire, long de la distance entre
-  // les centres ; conductance et débit : ceux de la plus forte arête du corps qui traverse le contact (assembler)
-  X.nsSite0 = ns;
-  const gis = monde.gisement, D = monde.D, mur = monde.mur, proprio = monde.proprio, id = X.id, nSites = X.nSites;
-  const { siteDeb, siteCells, vDecal, aDecal, dOx, dOy, gLien, lienDe, sLienD, sLienQ, gX, gY } = X;
-  for (let a = 0; a < ngl; a++) {
-    const g = gListe[a], A = gNoeud[g]; if (A < 0) continue;
-    const stl = ++X.stLien;
-    for (let k = siteDeb[g]; k < siteDeb[g + 1]; k++) {
-      const p = siteCells[k];
-      for (let dd = 0; dd < 8; dd++) {
-        const r = p + vDecal[dd]; if (m[r] !== 2) continue;
-        const h = gis[r] - 1; if (h <= g || h >= nSites || gNoeud[h] < 0) continue;
-        const e = 4 * p + aDecal[dd], dv = proprio[p] === id && proprio[r] === id ? D[e] : 0;
-        if (dd >= 4 && (mur[p + dOx[dd]] || mur[p + dOy[dd]]) && !(dv >= X.Tlo)) continue;      // diagonale coupée au coin d'un mur
-        if (gLien[h] !== stl) {
-          if (ns >= X.CS) { X.debordeSegments++; continue; }
-          gLien[h] = stl; lienDe[h] = ns; const ex = gX[g] - gX[h], ey = gY[g] - gY[h];
-          scDeb[ns] = pos; scFin[ns] = pos; sA[ns] = A; sB[ns] = gNoeud[h]; sLen[ns] = Math.sqrt(ex * ex + ey * ey); sLienD[ns] = dv; sLienQ[ns] = dv > 0 ? debit(monde, e) : 0; ns++;
-        } else { const s2 = lienDe[h]; if (dv > sLienD[s2]) { sLienD[s2] = dv; sLienQ[s2] = debit(monde, e); } }
-      }
-    }
-  }
-  X.nS = ns; X.nsSite1 = ns; X.nProto = np;
-}
-// Les sites g et h ont-ils un lien site–site à cette passe ?
-function lieSites(X, g, h) {
-  const { sA, sB, pnSite } = X;
-  for (let k = X.nsSite0; k < X.nsSite1; k++) { const a = pnSite[sA[k]], b = pnSite[sB[k]]; if ((a === g && b === h) || (a === h && b === g)) return true; }
-  return false;
+  X.nS = ns; X.nProto = np;
 }
 
 function trouver(uf, x) { while (uf[x] !== x) { uf[x] = uf[uf[x]]; x = uf[x]; } return x; }
@@ -461,7 +435,6 @@ function sectionSegment(X, k, w, pa, pb, a, b, d0, d1) {
     sD[w] = xd / nb; sQ[w] = xq / nb; sLarg[w] = xl / nb;
   }
   if (nh) sDs[w] = nh / xi;
-  else if (k >= X.nsSite0 && k < X.nsSite1) { const dv = X.sLienD[k] > 0 ? X.sLienD[k] : Tlo; sDs[w] = dv; sD[w] = dv; sQ[w] = X.sLienQ[k]; sLarg[w] = 1; }
   else {      // lien direct, ou segment dont aucune cellule n'a de section : celle des cellules des nœuds
     const qa = pnCell[pa], qb = pnCell[pb]; let c2 = 0, yd = 0, yq = 0;
     if (qa >= 0 && X5[5 * qa] > 0) { yd += X5[5 * qa]; yq += X5[5 * qa + 1]; c2++; } if (qb >= 0 && X5[5 * qb] > 0) { yd += X5[5 * qb]; yq += X5[5 * qb + 1]; c2++; }
@@ -504,9 +477,6 @@ export function assembler(monde, X) {
   for (let k = 0; k < ns; k++) {
     const pa = sA[k], pb = sB[k], a = pnId[pa], b = pnId[pb], d0 = scDeb[k], d1 = scFin[k];
     if (a === b && d1 - d0 <= Lfus) { verser(X, a, d0, d1); continue; }
-    // un segment court entre deux sites collés (cellule voisine des deux, ou cellule-nœud fusionnée dans l'un) double leur
-    // lien site–site, sans face entre eux : retiré, sa matière va au premier nœud
-    if (d1 - d0 <= Lfus && (k < X.nsSite0 || k >= X.nsSite1) && nSite[a] >= 0 && nSite[b] >= 0 && X.nsSite1 > X.nsSite0 && lieSites(X, nSite[a], nSite[b])) { verser(X, a, d0, d1); continue; }
     sectionSegment(X, k, w, pa, pb, a, b, d0, d1);
     sA[w] = a; sB[w] = b; scDeb[w] = d0; scFin[w] = d1; nDeg[a]++; nDeg[b]++; w++;
   }

@@ -38,6 +38,22 @@ plexusEpaisBas) sont donnés pour Dmax = 400 et multipliés par Dmax / 400 de l'
 
 Indices du monde (i = y·L + x) ; la maille est bordée de murs. Arêtes rangées 4·i + (E, S, SE, SO), comme le prototype.
 
+**Sites** (`sites.js`) : un site est un **amas de gisements collés** — deux gisements sont collés quand une cellule de
+l'un est voisine (8-connexité) d'une cellule de l'autre, sauf par une diagonale au coin d'un mur (que le corps fermera,
+consigne 4) ; un gisement seul est un site. C'est le grain du prototype (composante 8-connexe des cellules
+nourricières) : des gisements collés sont un seul nœud, même si l'un d'eux n'a pas de veine (défaut 2, relevé par le
+contradicteur : avec un nœud par gisement et un lien entre deux gisements ancrés qui se touchent, une chaîne G1 – G2 – G3
+dont G2 n'a pas de veine perdait son cycle — tronc, tronc, deux ponts et une charnière au lieu de tronc, tronc, boucle —
+et deux disques qui se touchent par un coin donnaient un faux pont et une fausse charnière à côté de la boucle). Les
+sites sont numérotés dans l'ordre du plus petit numéro de gisement de leur amas, le numéro montré (« sur le gisement 3 ») et
+la clé d'un delta : ils ne changent pas quand un gisement posé en cours de partie colle deux amas. Le centre d'un site
+est le barycentre de toutes ses cellules ; il est vivant s'il reste de la matière sur l'une d'elles, touché si l'une est
+à l'organisme ; les compteurs de gisements du tableau de bord comptent des sites. L'index est refait quand le nombre de
+gisements change, après une restauration, et à la passe qui suit un changement des murs (les amas en dépendent ; le
+tableau de bord lit l'empreinte des murs, § 6). Aucune des scènes de référence n'a de gisements collés : leurs résultats
+sont identiques avec et sans les amas (empreinte de tous les événements, structures visibles et tableaux de bord de
+chaque passe, partie graines 7 à 11, bruit 0,15, obstacle, graphe maillé, croissance).
+
 1. **Balayage** : pour chaque cellule de l'organisme, chacune de ses quatre arêtes de conductance D ≥ seuilBas vers une
    cellule du même organisme donne aux deux cellules la force max(force, D). Débit puisé : somme des |Qm| des arêtes
    qui sortent des gisements vivants touchés (d'une cellule de l'organisme du site vers une cellule hors du site).
@@ -47,7 +63,8 @@ Indices du monde (i = y·L + x) ; la maille est bordée de murs. Arêtes rangée
    comme un mur : défaut relevé par le contradicteur, deux veines de part et d'autre d'un brin d'un rival se soudaient
    en un cordon qui mettait les cellules du rival dans les empreintes) : soude les brins parallèles d'un même cordon et
    bouche les petits trous.
-4. **Ancrage** : tout gisement vivant touché par le masque devient un nœud plein (m = 2), jamais aminci. **Pelage** : une
+4. **Ancrage** : tout site vivant touché par le masque devient un nœud plein (m = 2, toutes les cellules de tous ses
+   gisements), jamais aminci. **Pelage** : une
    cellule ajoutée par la fermeture hors du tissu de l'organisme n'est gardée que si ses 4 voisines sont dans le masque
    (itéré) : la fermeture ne jette pas de pont à travers le vide.
 5. **Sections** : chaque cellule du masque apporte la demi-somme de ses arêtes de veine (conductance, débit, volume
@@ -62,7 +79,7 @@ Indices du monde (i = y·L + x) ; la maille est bordée de murs. Arêtes rangée
    la fermeture des diagonales par le corps. Huit bits par cellule du masque près d'un mur (diagonales centre–coin et
    entre voisines) indexent des tables de voisinage généralisées (65 536 entrées, calculées à la première demande) :
    point simple (le fond passe par la brèche), degré et voisines en adjacence réduite. Les mêmes coupes valent pour les
-   liens nœud–site et site–site, et les faces (§ 3).
+   liens nœud–site et les faces (§ 3).
 7. **Élagage** : une branche pendante de moins de `eperon` cellules et un brin isolé de moins de `brinIsole` cellules
    sont retirés (deux tours). **Ajout du portage** (`reamincir`) : après une coupe, les cellules voisines de l'éperon
    retiré et de sa cellule d'attache qui sont devenues simples sont amincies à leur tour (même règle de legs), pour que
@@ -72,14 +89,10 @@ Indices du monde (i = y·L + x) ; la maille est bordée de murs. Arêtes rangée
    l'un des deux 4-voisins qu'elle longe est présent) et le cœur.
 9. **Segments** : marche le long des cellules de degré 2 entre deux proto-nœuds ; longueur par cordes (un point d'appui
    toutes les 4 cellules, et aux bouts ; un segment qui touche un site est mesuré jusqu'à son centre) ; liens directs
-   entre nœuds voisins et entre un nœud et un site voisin. **Liens site–site** (ajout du portage, défaut relevé par le
-   contradicteur : deux gisements collés n'étaient pas reliés, d'où de faux ponts et un cycle perdu) : deux sites ancrés
-   qui se touchent (une cellule de l'un voisine d'une cellule de l'autre ; une diagonale au coin d'un mur ne compte pas)
-   reçoivent un lien sans cellule, un seul par paire, long de la distance entre leurs centres, de la conductance et du
-   débit de la plus forte arête du corps qui traverse le contact (seuilBas à défaut). Puis **assemblage** : deux nœuds
-   reliés par au plus `fusion` cellules sont fusionnés (jamais deux sites), un segment d'au plus `fusion` cellules qui
-   double le lien de deux sites collés est retiré (il n'enferme aucune face), et chaque segment reçoit sa conductance
-   moyenne, sa conductance harmonique, son débit, son volume et sa largeur.
+   entre nœuds voisins et entre un nœud et un site voisin. Deux sites ne se touchent jamais (des gisements qui se
+   touchent sont un seul site) : il n'y a pas de lien site–site. Puis **assemblage** : deux nœuds reliés par au plus
+   `fusion` cellules sont fusionnés (jamais deux sites), et chaque segment reçoit sa conductance moyenne, sa conductance
+   harmonique, son débit, son volume et sa largeur.
 
 Types de nœuds : bout, jonction, gisement, passage (cœur de degré 2), isolé.
 
@@ -241,7 +254,8 @@ de gisements dont le plus court chemin passe par le nœud du cœur). Ils ne sont
 (signature de sa forme, de ses terminaux, du nœud du cœur et de l'empreinte des murs, ou dérive de sa résistance
 totale de plus de `tableauDerive`, 5 %) **et** au plus une passe sur `tableauPeriode` (5) ; l'empreinte des murs (indices
 des cellules murées, mélangés : un balayage de la maille) n'est lue que les passes où le calcul est dû, et les
-distances entre gisements gardées en cache sont refaites quand elle change — un mur posé ou retiré en cours de partie,
+distances entre gisements gardées en cache sont refaites quand elle change, l'index des sites (amas de gisements
+collés, § 2) à la passe suivante — un mur posé ou retiré en cours de partie,
 par n'importe quel code, compte au plus `tableauPeriode` passes plus tard, et un monde et sa copie restaurée calculent
 les mêmes chemins ; entre deux calculs, leurs sommes gardées dans
 l'état servent avec les grandeurs courantes (`calculChemins` : tic du dernier calcul). Le parcours depuis un terminal
@@ -564,7 +578,7 @@ D'où viennent les passes longues qui restent :
 | `reamincir` après l'élagage | squelette mince : pas de boucle sans aire comptée comme un cycle sans face (§ 2, § 10.1) |
 | fermeture : une cellule d'un autre organisme compte comme un mur ; une face compte le corps d'un rival à part du vide | deux veines de part et d'autre d'un brin d'un rival ne se soudent pas en un cordon qui l'englobe (§ 2, § 3) |
 | diagonale du masque coupée au coin d'un mur, sauf si l'arête est une veine | consigne 4 : rien ne passe en diagonale entre deux murs (§ 2, § 3) ; un cadre de veine au coin d'un mur garde son coin (aire 9 au lieu de 8, § 3) |
-| lien site–site entre deux gisements ancrés qui se touchent | deux gisements collés sont reliés comme deux nœuds voisins (§ 2) |
+| site : amas de gisements collés (8-connexité, sauf une diagonale au coin d'un mur), un seul nœud | les grains du prototype, qui sont des composantes de cellules nourricières : des gisements collés (chaîne dont un maillon n'a pas de veine, contact par un coin) sont un seul nœud ; avec un nœud par gisement, un cycle perdu ou un faux pont et une fausse charnière (défaut 2, § 2) |
 | boîte des faces : toutes les cellules d'un nœud fusionné | une face qui longe un proto-nœud fusionné n'est pas perdue dans l'extérieur : graine 13, bruit 0,15, un anneau de 65 cellules vu pendant 28 passes par le portage seul (§ 3, § 10.1) |
 | suivi : cellules propres des pistes peintes par-dessus leurs dilatations | deux pistes voisines (deux troncs de part et d'autre d'un mur mince) ne se volent plus leurs votes (§ 5) |
 | cellules lues par indice | le résultat ne dépend que de l'état du monde, pas de l'ordre des naissances (§ 10.1) |

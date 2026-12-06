@@ -27,7 +27,7 @@ export function fragments(monde, X) {
   for (let a = 0; a < X.nCellules; a++) {
     const i = cellules[a], c = cLab[i]; if (fragDeb[c] < 0) continue;
     cPool[fragPos[c]++] = i;
-    const g = gis[i]; if (g > 0 && g <= X.nSites && gVivant[g - 1] && celluleNourrie(monde, i)) fragNourri[c] = 1;
+    const g = gis[i]; if (g > 0 && g <= X.nGisIndex && gVivant[X.siteGis[g]] && celluleNourrie(monde, i)) fragNourri[c] = 1;
   }
   for (let c = 0; c < nc; c++) {
     if (fragDeb[c] < 0) continue;
