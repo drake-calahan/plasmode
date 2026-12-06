@@ -4,9 +4,15 @@
 //
 // Ordre du tic (après les commandes) :
 //   pouls → pointes → transport (et bilans locaux, épaississement) → veines → tissu → croissance → morts (relevé, puis
-//   enterrer)
-//   puis, une fois par seconde (tic de reste 9) : le mucus s'efface, les cœurs se déplacent, les gisements sont
-//   recomptés (et annoncés), les intentions atteintes sont retirées, les bilans sont faits.
+//   enterrer) → (une fois par seconde : le mucus s'efface, le cœur séparé du gros du corps change de morceau) → cœurs
+//   (cœur affamé : choix calculé à chaque tic, déplacement une fois par seconde) → (une fois par seconde : les gisements
+//   sont recomptés et annoncés, les intentions atteintes sont retirées) → bilans (sommes faites à chaque tic, écrites une
+//   fois par seconde).
+// « Une fois par seconde » : au tic de reste 9. Une étape d'une fois par seconde reste interprétée pendant des milliers de
+// tics, et l'interpréteur met en boîte chaque nombre à virgule qu'il calcule (une allocation) : celles qui calculent avec
+// des nombres à virgule (cœurs, bilans) sont appelées à chaque tic et n'écrivent qu'une fois par seconde ; les autres
+// (morceaux, gisements, intentions) ne manipulent que des entiers et confient leurs nombres à virgule à des
+// fonctions optimisées tôt (longues boucles, ou appelées à chaque tic).
 
 import { etape } from './monde.js';
 import { installerSol, effacerMucus, releverGisements } from './sol.js';
@@ -17,7 +23,7 @@ import { installerTransport, transporter } from './transport.js';
 import { installerVeines, adapterVeines } from './veines.js';
 import { ajusterTissu } from './tissu.js';
 import { installerCroissance, bourgeonner, releverMorts, enterrer } from './croissance.js';
-import { installerCoeur, deplacerCoeurs } from './coeur.js';
+import { installerCoeur, rassemblerCoeurs, suivreCoeurs } from './coeur.js';
 import { installerIntention, verifierIntentions } from './intention.js';
 import { installerCommandes } from './commandes.js';
 import { installerBilans, faireBilans } from './bilan.js';
@@ -54,10 +60,13 @@ export function installerRegles(monde, options = {}) {
   etape(monde, 'morts', releverMorts);
   etape(monde, 'enterrer', enterrer);
   etape(monde, 'mucus', effacerMucus, { periode: 10, phase: 9 });
-  etape(monde, 'coeurs', deplacerCoeurs, { periode: 10, phase: 9 });
+  etape(monde, 'morceaux', rassemblerCoeurs, { periode: 10, phase: 9 });
+  // le cœur affamé ne bouge qu'une fois par seconde (tic de reste 9), mais son choix est calculé à chaque tic (coeur.js)
+  etape(monde, 'coeurs', m => suivreCoeurs(m, m.tic % 10 === 9));
   etape(monde, 'gisements', releverGisements, { periode: 10, phase: 9 });
   etape(monde, 'intentions', verifierIntentions, { periode: 10, phase: 9 });
-  etape(monde, 'bilans', faireBilans, { periode: 10, phase: 9 });
+  // les bilans ne sont écrits qu'une fois par seconde (tic de reste 9), mais leurs sommes sont faites à chaque tic (bilan.js)
+  etape(monde, 'bilans', m => faireBilans(m, m.tic % 10 === 9));
   installerCommandes(monde);
   return monde;
 }

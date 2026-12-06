@@ -6,6 +6,7 @@
 
 import { ordre } from './monde.js';
 import { hache } from './alea.js';
+import { essayerAttrait } from './intention.js';
 
 // angle de chaque direction d (en huitièmes de tour, sens horaire, y vers le bas)
 const ANGLE = [0, 4, 2, 6, 1, 5, 3, 7];
@@ -24,10 +25,11 @@ export function blocDe(monde, i, taille) {
   return ((y / taille) | 0) * nbx + ((x / taille) | 0);
 }
 
-/** Étape du tic : évaluation des pointes de chaque organisme. */
+/** Étape du tic : évaluation des pointes de chaque organisme (et l'essai du calcul de leur attrait : intention.js). */
 export function evaluerPointes(monde) {
   const orgs = ordre(monde);
   for (let o = 0; o < orgs.length; o++) pointesOrganisme(monde, orgs[o]);
+  essayerAttrait(monde);
 }
 
 function pointesOrganisme(monde, org) {

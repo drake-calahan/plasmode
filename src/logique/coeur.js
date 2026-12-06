@@ -2,13 +2,15 @@
 // part de lui. Il prélève le surplus qui lui parvient (voir transport.js : un puits proportionnel à ce qui dépasse
 // `phiCoeur`, modulé par le battement) ; ce prélèvement tire des troncs vers lui et entre dans le TRÉSOR de
 // l'organisme (`org.etat.tresor[k]`, un compte de matière), plafonné par `tresorMax[k]` : le trop-plein brûle.
-// Un cœur mort renaît au battement suivant sur la cellule aux plus grosses veines ; un cœur affamé se déplace d'une
-// cellule par seconde à travers le corps, par défaut vers le barycentre de l'absorption de nourriture (il suit le corps
-// qui migre ; les deux autres règles du prototype le ramenaient vers les zones épuisées, d'où vient le sucre recyclé).
-// Un cœur resté sur un petit morceau quand le corps s'est coupé en deux (moins de la moitié des cellules) passe dans le
-// plus grand morceau : sinon le gros du corps n'a plus ni pouls ni puits qui y tire des troncs.
+// Le cœur meurt avec sa cellule (il est marqué mort sur-le-champ) et renaît au battement suivant sur la cellule aux plus
+// grosses veines ; un cœur affamé se déplace d'une cellule par seconde à travers le corps, par défaut vers le barycentre
+// de l'absorption de nourriture (il suit le corps qui migre ; les deux autres règles du prototype le ramenaient vers les
+// zones épuisées, d'où vient le sucre recyclé). Un cœur resté sur un petit morceau quand le corps s'est coupé (moins de
+// la moitié des cellules) passe dans le plus grand morceau s'il a au moins 1,5 fois plus de cellules que le sien : sinon
+// le gros du corps n'a plus ni pouls ni puits qui y tire des troncs ; le rapport évite que deux morceaux de tailles
+// voisines se renvoient le cœur. Ses deux sauts, mort et morceau, sont annoncés (coeurDeplace).
 
-import { ordre, publier, ouverte } from './monde.js';
+import { ordre, publierSi, ouverte, auDeces } from './monde.js';
 
 /**
  * Place le cœur de `org` sur la cellule i, qui doit lui appartenir (sinon une erreur : le cœur n'est jamais posé sur un
@@ -22,20 +24,55 @@ export function placerCoeur(monde, org, i) {
   if (i >= 0) monde.tissu[i] = 1;
 }
 
-/** Le cœur est mort : il renaît sur la cellule vivante aux plus grosses veines (la première en cas d'égalité). */
+/**
+ * Au battement : un cœur vivant reste où il est ; un cœur mort (etat.coeur = -1 depuis la mort de sa cellule : voir
+ * installerCoeur) renaît sur la cellule vivante aux plus grosses veines (la première en cas d'égalité), ce qu'annonce
+ * coeurDeplace (cause « mort », de : la cellule où il est mort). Tout est calculé et écrit à chaque battement, sans
+ * branche (seule la création de l'annonce est sous condition : un objet littéral jamais créé ne désoptimise pas) : la
+ * première mort d'un cœur, souvent tardive, ne rencontre aucun accès ni appel jamais vu (consigne 10 c).
+ * @returns la cellule du cœur après le battement.
+ */
 export function replacerCoeur(monde, org) {
-  const liste = org.liste, vol = monde.vol, ancien = org.etat.coeur;
-  let b = -1, bv = -1;
-  for (let a = 0; a < org.n; a++) { const i = liste[a]; if (vol[i] > bv) { bv = vol[i]; b = i; } }
-  placerCoeur(monde, org, b);
-  if (b >= 0 && b !== ancien) publier(monde, 'coeurDeplace', { org: org.id, de: ancien, vers: b, cause: 'mort' });
+  const E = org.etat, c = E.coeur, cv = c < 0 ? 0 : c, id = org.id;
+  const vivant = (c >= 0) & (monde.proprio[cv] === id) & (monde.tissu[cv] === 1), b = plusGrossesVeines(monde, org, -1, -1);
+  const vers = vivant === 1 ? c : b, annonce = (vivant ^ 1) & (b >= 0), de = c >= 0 ? c : E.coeurMort, tic = monde.tic;
+  placerCoeur(monde, org, vers);   // (sur place quand il vit)
+  publierSi(monde, annonce, annonce === 1 ? { tic, type: 'coeurDeplace', org: id, de, vers, cause: 'mort' } : SANS_ANNONCE);
+  E.coeurMort = annonce === 1 ? -1 : E.coeurMort;
+  return vers;
+}
+const SANS_ANNONCE = {};   // (ce que publierSi range à l'écart quand il n'y a rien à annoncer)
+
+/**
+ * La cellule de `org` aux plus grosses veines (la première de org.liste en cas d'égalité), parmi celles du morceau
+ * `morceau` (étiquettes de rassemblerCoeur) ou parmi toutes si `morceau` < 0 ; `defaut` si aucune. Les nombres à virgule
+ * des appelants d'une fois par seconde (rassemblerCoeur) passent par elle : suivreCoeurs l'appelle à chaque tic (un essai
+ * dont le résultat ne sert pas) et replacerCoeur à chaque battement, elle est donc optimisée tôt, et rassemblerCoeur, qui
+ * reste longtemps interprétée, ne manipule que des entiers (l'interpréteur met en boîte chaque nombre à virgule qu'il
+ * calcule : une allocation). Tout est lu et comparé pour chaque cellule, sans branche.
+ */
+function plusGrossesVeines(monde, org, morceau, defaut) {
+  const liste = org.liste, n = org.n, vol = monde.vol, etiquette = monde.travail.morceau, tous = morceau < 0;
+  let b = defaut, bv = -1;
+  for (let a = 0; a < n; a++) {
+    const i = liste[a], v = vol[i], p = (tous | (etiquette[i] === morceau)) & (v > bv);
+    bv = p ? v : bv; b = p ? i : b;
+  }
   return b;
 }
 
-/** Tableaux de travail du cœur : morceau de chaque cellule (étiquette), pile du parcours, taille de chaque morceau. */
+/**
+ * Tableaux de travail du cœur : morceau de chaque cellule (étiquette), pile du parcours, taille de chaque morceau, saut
+ * de morceau de chaque organisme (par identifiant : moins de 256 organismes, monde.proprio).
+ */
 export function installerCoeur(monde) {
   const N = monde.N, T = monde.travail;
   T.morceau = new Int32Array(N).fill(-1); T.pileMorceau = new Int32Array(N); T.tailleMorceau = new Int32Array(N);
+  T.sautCoeur = new Uint8Array(256);   // 1 : le cœur de cet organisme vient de changer de morceau (rassemblerCoeurs)
+  // le cœur meurt avec sa cellule, sur-le-champ (etat.coeur = -1 ; la cellule est gardée dans etat.coeurMort pour
+  // l'annonce) : il renaît au battement suivant (replacerCoeur), même si une cellule de l'organisme naît entre-temps sur
+  // sa case (elle n'a pas la vocation du cœur) ; sans branche
+  auDeces(monde, (m, org, i) => { const E = org.etat, mort = E.coeur === i; E.coeurMort = mort ? i : E.coeurMort; E.coeur = mort ? -1 : E.coeur; });
 }
 
 /** Étiquette `e` le morceau de la cellule `depart` (cellules de l'organisme reliées par des pas ouverts) ; rend sa taille. */
@@ -54,19 +91,21 @@ function etiqueter(monde, org, depart, e) {
 }
 
 /**
- * Si le morceau du cœur a moins de la moitié des cellules du corps et qu'un autre morceau est plus grand, le cœur passe
- * dans le plus grand (le premier trouvé dans l'ordre de org.liste en cas d'égalité), sur sa cellule aux plus grosses
- * veines, comme un cœur mort qui renaît. Rend true s'il a bougé. Tous les morceaux sont étiquetés, la cellule visée est
- * cherchée et le cœur est placé à chaque appel, par le même chemin qu'il bouge ou non (le morceau du cœur passe le
- * premier ; il est replacé sur lui-même quand il ne bouge pas) : le jour où le corps se coupe, la version optimisée de
- * la fonction ne rencontre aucun accès ni appel qu'elle n'aurait jamais vu (une désoptimisation). Pour la même raison,
- * ce saut ne publie pas d'événement (coeurDeplace est réservé au cœur mort qui renaît) : l'interface le voit dans
- * org.etat.coeur.
+ * Si le morceau du cœur a moins de la moitié des cellules du corps et que le plus grand morceau (le premier trouvé dans
+ * l'ordre de org.liste en cas d'égalité) en a au moins RAPPORT_MORCEAU fois plus, le cœur passe dans le plus grand, sur
+ * sa cellule aux plus grosses veines, comme un cœur mort qui renaît. Rend true s'il a bougé. Le rapport fait une
+ * hystérésis : deux morceaux de tailles voisines dont les tailles se croisent ne se renvoient pas le cœur à chaque
+ * seconde (pour revenir, l'ancien morceau devrait devenir à son tour 1,5 fois plus grand que le nouveau), alors qu'un
+ * cœur resté sur un petit bout passe tout de suite dans le gros du corps. Tous les morceaux sont étiquetés, la cellule
+ * visée est cherchée et le cœur est placé à chaque appel, par le même chemin qu'il bouge ou non (le morceau du cœur passe
+ * le premier ; il est replacé sur lui-même quand il ne bouge pas) : le jour où le corps se coupe, la version optimisée de
+ * la fonction ne rencontre aucun accès ni appel qu'elle n'aurait jamais vu (une désoptimisation). L'événement du saut
+ * est publié par l'appelant (rassemblerCoeurs).
  */
 export function rassemblerCoeur(monde, org) {
   const n = org.n, c = org.etat.coeur, id = org.id;
   if (c < 0 || monde.proprio[c] !== id) return false;
-  const T = monde.travail, etiquette = T.morceau, taille = T.tailleMorceau, liste = org.liste, vol = monde.vol;
+  const T = monde.travail, etiquette = T.morceau, taille = T.tailleMorceau, liste = org.liste;
   for (let a = 0; a < n; a++) etiquette[liste[a]] = -1;
   let nb = 0, grand = 0, tGrand = 0;
   for (let a = -1; a < n; a++) {
@@ -77,51 +116,78 @@ export function rassemblerCoeur(monde, org) {
     if (t > tGrand) { tGrand = t; grand = nb; }
     nb++;
   }
-  let b = c, bv = -1;
-  for (let a = 0; a < n; a++) { const i = liste[a]; if (etiquette[i] === grand && vol[i] > bv) { bv = vol[i]; b = i; } }
-  // (comparaisons sans court-circuit : la seconde n'est jamais sautée)
-  const bouge = ((2 * taille[0] < n) & (grand !== 0)) === 1, vers = bouge ? b : c;
+  const b = plusGrossesVeines(monde, org, grand, c);
+  // (comparaisons sans court-circuit : la seconde n'est jamais sautée ; le rapport 3/2 en entiers : RAPPORT_MORCEAU)
+  const t0 = taille[0], bouge = ((2 * t0 < n) & (2 * tGrand >= 3 * t0)) === 1, vers = bouge ? b : c;
   placerCoeur(monde, org, vers);   // (sur place quand il ne bouge pas)
   return bouge;
 }
 
+/** Combien de fois plus de cellules que le sien doit avoir le plus grand morceau pour que le cœur y passe (rassemblerCoeur). */
+export const RAPPORT_MORCEAU = 3 / 2;
+
 /**
- * Étape d'une fois par seconde. D'abord, un cœur séparé du gros du corps passe dans le plus grand morceau
- * (`coeurMorceau`, rassemblerCoeur) ; sinon, un cœur affamé (presque plus de surplus de sucre) passe sur une voisine de
- * son corps, selon `coeurMobile` : 3, la plus proche du barycentre lissé de l'absorption (org.etat.baryX / baryPoids,
- * baryY / baryPoids : voir transport.js), s'il est plus proche qu'elle ; 1, celle d'où vient le plus fort flux net
- * entrant de sucre (flux lissé Qm de l'arête) ; 2, la plus riche en sucre ; 0, il ne bouge pas. Égalité : la première voisine.
+ * Étape d'une fois par seconde : le cœur de chaque organisme (`coeurMorceau` = 1) séparé du gros du corps passe dans le
+ * plus grand morceau (rassemblerCoeur), ce qu'annonce coeurDeplace avec la cause « morceau » ; au même tic, il ne bouge
+ * pas en plus parce qu'il a faim (monde.travail.sautCoeur, que lit suivreCoeurs). Sans nombre à virgule (une fonction
+ * d'une fois par seconde reste longtemps interprétée, et l'interpréteur met en boîte chaque nombre à virgule qu'il
+ * manipule) et sans branche jamais prise avant le premier saut (l'annonce est publiée par publierSi ; seule sa création
+ * est sous condition, comme dans replacerCoeur).
+ */
+export function rassemblerCoeurs(monde) {
+  const orgs = ordre(monde), saut = monde.travail.sautCoeur, tic = monde.tic;
+  for (let o = 0; o < orgs.length; o++) {
+    const org = orgs[o], id = org.id;
+    if (org.P.coeurMorceau !== 1) continue;
+    const de = org.etat.coeur, bouge = rassemblerCoeur(monde, org) ? 1 : 0, vers = org.etat.coeur;
+    saut[id] = bouge;
+    publierSi(monde, bouge, bouge === 1 ? { tic, type: 'coeurDeplace', org: id, de, vers, cause: 'morceau' } : SANS_ANNONCE);
+  }
+}
+
+/**
+ * Étape de chaque tic ; le cœur ne bouge qu'une fois par seconde (`agir`, le tic de reste 9 : voir regles.js). Un cœur
+ * affamé (presque plus de surplus de sucre) passe sur une voisine de son corps, selon `coeurMobile` : 3, la plus proche
+ * du barycentre lissé de l'absorption (org.etat.baryX / baryPoids, baryY / baryPoids : voir transport.js), s'il est plus
+ * proche qu'elle ; 1, celle d'où vient le plus fort flux net entrant de sucre (flux lissé Qm de l'arête) ; 2, la plus
+ * riche en sucre ; 0, il ne bouge pas. Égalité : la première voisine. Pas au tic où il vient de changer de morceau.
+ * Le choix des trois règles et la faim sont calculés à chaque tic, sans branche, et le cœur est replacé (sur lui-même
+ * le plus souvent) : une fonction appelée une fois par seconde resterait interprétée pendant des milliers de tics, et
+ * l'interpréteur met en boîte chaque nombre à virgule qu'il calcule (une allocation) ; appelée à chaque tic par le même
+ * chemin, elle est optimisée tôt, sans accès ni appel qu'elle n'aurait jamais vu le jour où le cœur a faim.
+ */
+export function suivreCoeurs(monde, agir) {
+  const orgs = ordre(monde), { L, voisin, proprio } = monde, phi = monde.phi[0], Qm = monde.Qm[0], saut = monde.travail.sautCoeur;
+  for (let o = 0; o < orgs.length; o++) {
+    const org = orgs[o], P = org.P, E = org.etat, c = E.coeur, id = org.id, regle = P.coeurMobile, saute = saut[id];
+    saut[id] = 0;
+    if (c < 0 || proprio[c] !== id) continue;
+    // règle 3 (barycentre : sans absorption, baryPoids = 0, les distances ne sont pas des nombres et ne gagnent jamais),
+    // règle 2 (sucre), règle 1 (flux net entrant : l'arête d/2 de c, pour d pair, mène à la voisine, flux signé de c
+    // vers elle ; pour d impair, l'arête d/2 de la voisine mène à c, flux signé de la voisine vers c)
+    const bp = E.baryPoids, tx = E.baryX / bp, ty = E.baryY / bp, cx = c % L - tx, cy = ((c / L) | 0) - ty;
+    let b3 = c, bd = cx * cx + cy * cy, b2 = c, bphi = phi[c], b1 = c, bq = 0;
+    for (let d = 0; d < 8; d++) {
+      const j = c + voisin[d], dedans = (proprio[j] === id) & ouverte(monde, c, d), k = d >> 1;
+      const dx = j % L - tx, dy = ((j / L) | 0) - ty, dd = dx * dx + dy * dy, pj = phi[j];
+      const qa = -Qm[4 * c + k], qb = Qm[4 * j + k], q = (d & 1) === 0 ? qa : qb;
+      const p3 = dedans & (dd < bd), p2 = dedans & (pj > bphi), p1 = dedans & (q > bq);
+      bd = p3 ? dd : bd; b3 = p3 ? j : b3; bphi = p2 ? pj : bphi; b2 = p2 ? j : b2; bq = p1 ? q : bq; b1 = p1 ? j : b1;
+    }
+    const vise = regle === 3 ? (bp > 0 ? b3 : c) : regle === 2 ? b2 : regle === 1 ? b1 : c;
+    const affame = !(phi[c] - P.phiCoeur[0] >= P.faimCoeur);
+    placerCoeur(monde, org, agir & affame & (saute === 0) ? vise : c);   // (sur place le plus souvent)
+    plusGrossesVeines(monde, org, -2, c);   // l'essai du tic (résultat inutile : voir plusGrossesVeines)
+  }
+}
+
+/**
+ * Une seconde de déplacement des cœurs, d'un seul appel : saut de morceau (rassemblerCoeurs), puis cœur affamé
+ * (suivreCoeurs). La partie appelle les deux étapes séparément (regles.js).
  */
 export function deplacerCoeurs(monde) {
-  const orgs = ordre(monde), { L, voisin, proprio } = monde, phi = monde.phi[0];
-  for (let o = 0; o < orgs.length; o++) {
-    const org = orgs[o], P = org.P, E = org.etat, c = E.coeur, id = org.id, regle = P.coeurMobile;
-    if (c < 0 || proprio[c] !== id) continue;
-    if (P.coeurMorceau === 1 && rassemblerCoeur(monde, org)) continue;
-    if (regle === 0) continue;
-    if (phi[c] - P.phiCoeur[0] >= P.faimCoeur) continue;
-    let b = c;
-    if (regle === 3) {
-      if (!(E.baryPoids > 0)) continue;
-      const tx = E.baryX / E.baryPoids, ty = E.baryY / E.baryPoids, cx = c % L - tx, cy = ((c / L) | 0) - ty;
-      let bd = cx * cx + cy * cy;
-      for (let d = 0; d < 8; d++) {
-        const j = c + voisin[d]; if (proprio[j] !== id || !ouverte(monde, c, d)) continue;
-        const dx = j % L - tx, dy = ((j / L) | 0) - ty, dd = dx * dx + dy * dy; if (dd < bd) { bd = dd; b = j; }
-      }
-    } else if (regle === 2) {
-      let bp = phi[c];
-      for (let d = 0; d < 8; d++) { const j = c + voisin[d]; if (proprio[j] === id && ouverte(monde, c, d) && phi[j] > bp) { bp = phi[j]; b = j; } }
-    } else {
-      // l'arête k de c mène à j (flux signé de c vers j) ; l'arête k de h mène à c (flux signé de h vers c)
-      const Qm = monde.Qm[0]; let bq = 0;
-      for (let k = 0; k < 4; k++) {
-        const j = c + voisin[2 * k], qj = -Qm[4 * c + k]; if (proprio[j] === id && ouverte(monde, c, 2 * k) && qj > bq) { bq = qj; b = j; }
-        const h = c + voisin[2 * k + 1], qh = Qm[4 * h + k]; if (proprio[h] === id && ouverte(monde, c, 2 * k + 1) && qh > bq) { bq = qh; b = h; }
-      }
-    }
-    if (b !== c) placerCoeur(monde, org, b);
-  }
+  rassemblerCoeurs(monde);
+  suivreCoeurs(monde, true);
 }
 
 /** Crédite le trésor du prélèvement du cœur (`quantite` du nutriment k pendant ce tic) ; le trop-plein brûle. */

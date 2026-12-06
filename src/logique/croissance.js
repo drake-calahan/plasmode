@@ -5,7 +5,7 @@
 // sous mMort meurt (corps.js : sa matière va aux voisines de son organisme, ou au sol si elle n'en a aucune).
 
 import { ordre } from './monde.js';
-import { naitre, mourir } from './corps.js';
+import { naitre, mourir, leguer } from './corps.js';
 
 /** Étape du tic : bourgeonnement des pointes, organisme par organisme (le premier servi prend la cellule). */
 export function bourgeonner(monde) {
@@ -14,8 +14,10 @@ export function bourgeonner(monde) {
 }
 
 function bourgeonnerOrganisme(monde, org) {
+  const P = org.P;
+  monde.travail.D0[org.id] = P.D0;               // la conductance que naitre copie sur les arêtes neuves (corps.js)
   const n = org.n; if (n === 0) return;           // les cellules nées pendant l'étape (en fin de liste) attendent le tic suivant
-  const P = org.P, K = monde.K, liste = org.liste, mNeuve = P.mNeuve, comp = P.composition, cu = org.etat.cumul;
+  const K = monde.K, liste = org.liste, mNeuve = P.mNeuve, comp = P.composition, cu = org.etat.cumul;
   const { mur, proprio, voisin, front, bdir, dir, m, vol } = monde;
   for (let a = 0; a < n; a++) {
     const i = liste[a];
@@ -65,9 +67,15 @@ export function releverMorts(monde) {
   }
 }
 
-/** Étape du tic : les cellules relevées par releverMorts meurent (corps.js). */
+/**
+ * Étape du tic : les cellules relevées par releverMorts meurent (corps.js). Puis un essai de leguer sur une cellule
+ * vivante (la première du premier organisme qui en a), qui ne change rien : leguer est ainsi appelée à chaque tic et
+ * optimisée bien avant les premières morts, souvent tardives ; sinon chaque mort serait calculée par l'interpréteur, qui
+ * met en boîte chaque nombre à virgule (une allocation).
+ */
 export function enterrer(monde) {
   const orgs = ordre(monde), T = monde.travail, morts = T.morts, fin = T.mortsFin;
-  let a = 0;
+  let a = 0, essai = 0;
   for (let o = 0; o < orgs.length; o++) { const org = orgs[o], f = fin[o]; for (; a < f; a++) mourir(monde, org, morts[a]); }
+  for (let o = 0; o < orgs.length; o++) { const org = orgs[o]; if (essai === 0 && org.n > 0) { leguer(monde, org, org.liste[0], 0); essai = 1; } }
 }

@@ -44,10 +44,14 @@ export function creerMonde({ largeur, hauteur, graine = 1, nutriments = 1, dt = 
     // matière : ce qui a été brûlé (entretien), ce que le lieu a apporté en cours de partie, par nutriment
     brule: new Float64Array(K), apporte: new Float64Array(K), comptes: [],
     // commandes et événements
-    attente: [], journal: [], evenements: [],
+    attente: listeObjets(), journal: listeObjets(), evenements: listeObjets(),
     // ce que les règles installent (jamais sauvegardé : réinstallé à l'identique)
     etapes: [], executeurs: Object.create(null), naissances: [], deces: [], restaurations: [], installe: [], passage: [],
   };
+  // la première étape du tic applique les commandes en attente ; sa période est 1 tant que la file n'est pas vide, et
+  // A_LA_DEMANDE sinon (voir avancer)
+  monde.etapeCommandes = { nom: 'commandes', fonction: appliquerCommandes, periode: A_LA_DEMANDE, phase: -1 };
+  monde.etapes.push(monde.etapeCommandes);
   champ(monde, 'mur', { type: Uint8Array, vivant: false });
   champ(monde, 'proprio', { type: Uint8Array, vivant: false });   // remis à zéro par retirer()
   champ(monde, 'pos', { type: Int32Array, defaut: -1, vivant: false });
@@ -124,6 +128,20 @@ export function creerOrganisme(monde, { nom = '', joueur = false, parametres = {
 }
 
 /**
+ * Rend « variables » pour l'optimiseur les champs simples (nombres, booléens) de l'objet `o`, en écrivant une autre
+ * valeur puis la sienne ; rend `o`. V8 tient pour constant un champ qui n'a jamais été réécrit, et désoptimise le code
+ * qui l'a lu le jour où il change : la première mort d'une cellule (org.etat.mortes), au bout de plusieurs minutes,
+ * désoptimisait ainsi le bilan (consigne 10 c). À appeler sur l'état neuf des organismes et des gisements.
+ */
+export function variables(o) {
+  for (const cle of Object.keys(o)) {
+    const v = o[cle];
+    if (typeof v === 'number') { o[cle] = v + 1; o[cle] = v; } else if (typeof v === 'boolean') { o[cle] = !v; o[cle] = v; }
+  }
+  return o;
+}
+
+/**
  * Le pas de la cellule i vers sa voisine de direction d est-il ouvert ? (la voisine n'est pas un mur et, pour une
  * diagonale, aucune de ses deux cellules de coin n'en est un). Vaut pour tout ce qui passe d'une cellule à sa voisine :
  * arêtes du transport et des veines, croissance, onde du pouls, partage de la matière d'une morte, cœur, distances.
@@ -192,6 +210,7 @@ export function soumettre(monde, commande) {
   let type; try { type = commande?.type; } catch { type = undefined; }
   if (typeof type !== 'string') throw new TypeError('monde : une commande a un type');
   monde.attente.push(donneesSimples(commande));
+  monde.etapeCommandes.periode = 1;
 }
 
 /**
@@ -214,23 +233,39 @@ export function publier(monde, type, donnees) { monde.evenements.push({ tic: mon
 
 /**
  * Publie l'événement déjà préparé `e` si `oui` vaut 1, rien s'il vaut 0, sans branche : il est rangé au bout de la
- * liste, que la longueur garde ou non. Sert aux annonces rares des étapes périodiques : un chemin jamais pris par une
- * fonction déjà optimisée la désoptimiserait le jour où il l'est (consigne 10 c). Ne publier ainsi un objet qu'une fois.
+ * liste des événements, ou dans la première case d'une liste écartée qui ne sert qu'à cela (une seule écriture, sur la
+ * même sorte de tableau, au même endroit du code). Sert aux annonces rares des étapes périodiques : un chemin jamais pris
+ * par une fonction déjà optimisée la désoptimiserait le jour où il l'est (consigne 10 c). Ne publier ainsi un objet
+ * qu'une fois. (L'ancienne écriture, ranger au bout puis raccourcir la liste, faisait réallouer son stockage à chaque
+ * appel tant que la liste était vide : V8 le libère quand la longueur revient à 0.)
  */
-export function publierSi(monde, oui, e) { const ev = monde.evenements, n = ev.length; ev[n] = e; ev.length = n + oui; }
+export function publierSi(monde, oui, e) {
+  const ev = monde.evenements, p = (oui | 0) === 1, liste = p ? ev : ECARTES, i = p ? ev.length : 0;
+  liste[i] = e;
+}
+const ECARTES = listeObjets();
 
 /**
- * Avance la partie d'un tic : commandes en attente, puis chaque étape installée, dans l'ordre d'installation.
- * Les commandes sont appliquées par une fonction à part : leurs objets n'ont pas tous la même forme (une par type de
- * commande), et la première commande d'une forme nouvelle désoptimiserait la fonction qui les lit (consigne 10 c) ;
- * avancer() ne lit ainsi que la longueur de la file.
+ * Un tableau vide fait pour recevoir des objets (V8 : éléments quelconques dès le départ), avec les objets de `depuis`.
+ * Un tableau créé vide (`[]`) change de forme quand il reçoit son premier objet, et le code optimisé qui le lit est
+ * désoptimisé : la première commande (file d'attente, journal) ou la première intention d'une partie, au bout de
+ * plusieurs minutes, désoptimisait ainsi tout le tic (consigne 10 c). La liste des événements et celle de publierSi ont
+ * aussi cette forme : la première vraie annonce ne désoptimise pas publierSi.
+ */
+export function listeObjets(depuis = []) { const t = [null]; t.length = 0; for (let a = 0; a < depuis.length; a++) t.push(depuis[a]); return t; }
+
+/**
+ * Avance la partie d'un tic : chaque étape, dans l'ordre d'installation ; la première applique les commandes en
+ * attente. Elle est appelée, comme les autres, par l'appel commun de la boucle, qui en voit passer des dizaines : la
+ * première commande d'une partie, souvent tardive, n'y est pas un appel jamais vu, qui désoptimiserait avancer() (consigne
+ * 10 c). Sa période dit si la file a quelque chose : 1, ou A_LA_DEMANDE (un tic n'a jamais le reste -1).
  */
 export function avancer(monde) {
-  if (monde.attente.length) appliquerCommandes(monde);
   const etapes = monde.etapes, tic = monde.tic;
   for (let a = 0; a < etapes.length; a++) { const e = etapes[a]; if (e.periode === 1 || tic % e.periode === e.phase) e.fonction(monde); }
   monde.tic = tic + 1;
 }
+const A_LA_DEMANDE = 0x3fffffff;
 
 /**
  * Applique les commandes en attente, dans l'ordre de soumission, et les garde au journal (avec leur tic).
@@ -246,7 +281,7 @@ function appliquerCommandes(monde) {
   if (inconnue >= 0) {
     const type = attente[inconnue].type;
     let b = 0; for (let a = 0; a < attente.length; a++) if (executeurs[attente[a].type] !== undefined) attente[b++] = attente[a];
-    attente.length = b;
+    attente.length = b; suivreFile(monde);
     throw new Error(`monde : aucune règle ne sait appliquer la commande « ${type} » (retirée de la file, rien n'a été appliqué)`);
   }
   let a = 0;
@@ -255,11 +290,14 @@ function appliquerCommandes(monde) {
   } catch (e) {
     const reste = attente.length - a - 1;
     for (let b = 0; b < reste; b++) attente[b] = attente[a + 1 + b];
-    attente.length = reste;
+    attente.length = reste; suivreFile(monde);
     throw e;
   }
-  attente.length = 0;
+  attente.length = 0; suivreFile(monde);
 }
+
+/** La période de l'étape des commandes suit la file : 1 si elle a quelque chose, A_LA_DEMANDE sinon (voir avancer). */
+function suivreFile(monde) { monde.etapeCommandes.periode = monde.attente.length > 0 ? 1 : A_LA_DEMANDE; }
 
 // ---------------------------------------------------------------- matière
 
@@ -386,7 +424,8 @@ export function restaurer(monde, s) {
     org.nom = o.nom; org.joueur = o.joueur; org.P = copie(o.P); org.etat = copie(o.etat); org.n = o.n; org.liste.set(o.liste);
     for (const c of monde.champsOrganisme) org[c.nom].set(o[c.nom]);
   });
-  monde.attente = copie(s.attente); monde.journal = copie(s.journal); monde.evenements.length = 0;
+  monde.attente = listeObjets(copie(s.attente)); monde.journal = listeObjets(copie(s.journal)); monde.evenements.length = 0;
+  suivreFile(monde);
   const f = monde.restaurations; for (let a = 0; a < f.length; a++) f[a](monde);
   return monde;
 }

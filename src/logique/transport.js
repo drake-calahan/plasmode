@@ -49,6 +49,9 @@ export function installerTransport(monde) {
   // système local d'un organisme : indices 0..n-1 dans l'ordre de org.liste
   for (const nom of ['x', 'x0', 'b', 'dg', 'sg', 'di', 'rD', 'r', 'z', 'p', 'q', 'S', 'C', 'iK', 'd0', 'dT', 'aGk', 'kr', 'psi', 'J', 'w', 'fm', 'aG', 'pr', 'sigma', 'qP', 'qR']) T[nom] = f();
   T.vide = new Uint8Array(N);   // termes bornés retenus de chaque cellule (retenir) : 1 chantier, 2 réserve, 4 cœur
+  // puits du cœur, phiCoeur et dt du nutriment en cours, que lit retenir (un nombre à virgule passé en argument à une
+  // fonction que l'optimiseur n'incorpore pas serait mis en boîte : une allocation par appel)
+  T.bornes = new Float64Array(3);
   T.ea = new Int32Array(4 * N); T.eb = new Int32Array(4 * N); T.eg = new Float64Array(4 * N); T.n = 0; T.nE = 0;
   // cellules de l'organisme dans l'ordre de la maille (tri par comptage : par colonne, puis par ligne)
   T.tri = new Int32Array(N); T.triX = new Int32Array(N); T.compteX = new Int32Array(monde.L + 1); T.compteY = new Int32Array(monde.H + 1);
@@ -158,8 +161,9 @@ const PASSES_BORNES = 4;
  * le reste. Rend le nombre de termes retenus. (Tout est calculé pour chaque cellule, hors des conditions : un cas rare
  * ne désoptimise pas la fonction.)
  */
-function retenir(T, n, liste, chan, prov, aHeart, hKb, phiC, dt) {
-  const { x, dg, b, aGk, pr, dT, iK, kr, psi, J, vide } = T, iDt = 1 / dt, hPhi = hKb * phiC;
+function retenir(T, n, liste, chan, prov, aHeart) {
+  const { x, dg, b, aGk, pr, dT, iK, kr, psi, J, vide, bornes } = T, hKb = bornes[0], phiC = bornes[1], dt = bornes[2];
+  const iDt = 1 / dt, hPhi = hKb * phiC;
   let nouveaux = 0;
   for (let a = 0; a < n; a++) {
     const i = liste[a], phn = x[a], phr = phn > 0 ? phn : 0, marque = vide[a], ag = aGk[a], dTi = dT[a] * iK[a], agT = ag + dTi;
@@ -236,14 +240,19 @@ function transporterOrganisme(monde, org) {
     let f = 0; if (mi > mP0 && wi !== 0) { f = (mi - mP0) * iMP; if (f > 1) f = 1; } fm[a] = f;
     let aG = 0, pr = 0;
     if (front[i] === 1) {
-      const sc = score[i];
-      if (dirige[i]) { if (sc > smax) smax = sc; if (sc >= seuil && ph > phiG) { aG = gG; pr = phiG; pointes++; } }
-      else if (ph > phiX) {
-        if (elu[i]) { aG = gX; pr = phiX; exploratrices++; }
-        const age = tick - ne_[i], note = age < ageJ ? sc + wJ * (1 - age / ageJ) : sc, bloc = blocDe(monde, i, taille);
-        if (note > blocNote[bloc]) { blocNote[bloc] = note; blocElu[bloc] = i; }
-        cand[nC] = i; candBloc[nC] = bloc; nC++;
-      }
+      // pointe dirigée (servie si sa note atteint le seuil), ou exploratrice candidate de son bloc (servie si elle en a
+      // été l'élue au tic précédent) : les deux sont évaluées pour toute pointe, sans branche, pour qu'une partie jouée
+      // des minutes sans intention puis un premier appel ne fassent pas passer la fonction optimisée par un calcul
+      // jamais vu (consigne 10 c)
+      const sc = score[i], d = dirige[i] !== 0, x = !d & (ph > phiX);
+      const servie = d & (sc >= seuil) & (ph > phiG), exploratrice = x & (elu[i] !== 0);
+      smax = d & (sc > smax) ? sc : smax;
+      aG = servie ? gG : exploratrice ? gX : 0; pr = servie ? phiG : exploratrice ? phiX : 0;
+      pointes += servie ? 1 : 0; exploratrices += exploratrice ? 1 : 0;
+      const age = tick - ne_[i], note = age < ageJ ? sc + wJ * (1 - age / ageJ) : sc, bloc = blocDe(monde, i, taille);
+      const meilleure = x & (note > blocNote[bloc]), bn = blocNote[bloc], be = blocElu[bloc];
+      blocNote[bloc] = meilleure ? note : bn; blocElu[bloc] = meilleure ? i : be;
+      cand[nC] = i; candBloc[nC] = bloc; nC += x ? 1 : 0;
     }
     aGt[a] = aG; prt[a] = pr;
     phiSomme += ph * mi; mSomme += mi;
@@ -280,6 +289,7 @@ function transporterOrganisme(monde, org) {
     const u0 = P.entretien[k], u1 = P.entretienVeine[k], comp = P.composition[k], pF = P.poidsFlux[k], perte = P.perte[k] * dt;
     const entretient = u0 > 0 || u1 > 0, phiC = P.phiCoeur[k], hKb = P.prelevement[k] * (1 + P.modulationCoeur * ondeCoeur);
     let aHeart = -1;
+    T.bornes[0] = hKb; T.bornes[1] = phiC; T.bornes[2] = dt;
     for (let a = 0; a < n; a++) {
       const i = liste[a], mi = m[i], vi = vol[i], Cm = cap * mi + capV * vi, Ct = Cm * iDt; C[a] = Cm;
       const ph = phi[i], phr = ph > 0 ? ph : 0;
@@ -314,7 +324,7 @@ function transporterOrganisme(monde, org) {
     for (let passe = 0; ; ) {
       iterations += gradientConjugue(T, n, nE, P, extrap ? x0 : x);
       passe = passe + 1;
-      if (passe > PASSES_BORNES || retenir(T, n, liste, chan, prov, aHeart, hKb, phiC, dt) === 0) break;
+      if (passe > PASSES_BORNES || retenir(T, n, liste, chan, prov, aHeart) === 0) break;
     }
 
     // transferts locaux, tirés de la solution : ce qui sort du stock mobile de chaque cellule (entretien,

@@ -38,10 +38,13 @@ export function tableauParametres() {
   return l.join('\n');
 }
 
-/** Les étapes du tic que pose installerRegles, dans l'ordre : « nom » ou « nom (1/s) ». */
+/**
+ * Les étapes du tic que pose installerRegles, dans l'ordre : « nom » ou « nom (1/s) » ; l'étape des commandes (phase -1 :
+ * elle ne joue que quand la file n'est pas vide, monde.js) est nommée seule.
+ */
 export function etapesDuTic() {
   const monde = installerRegles(creerMonde({ largeur: 8, hauteur: 8 }));
-  return monde.etapes.map(e => e.periode === 1 ? e.nom : `${e.nom} (${e.periode === 10 && e.phase === 9 ? '1/s' : `${e.periode}:${e.phase}`})`);
+  return monde.etapes.map(e => e.periode === 1 || e.phase < 0 ? e.nom : `${e.nom} (${e.periode === 10 && e.phase === 9 ? '1/s' : `${e.periode}:${e.phase}`})`);
 }
 
 /** Les étapes que nomme la ligne « Ordre du tic » de modele.md (noms entre accents graves, « (1/s) » collé au nom). */

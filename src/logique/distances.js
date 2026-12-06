@@ -6,6 +6,11 @@
 // Avec des facteurs de longueur par arête (bruitLongueur du monde), chaque pas vaut 5 ou 7 fois le facteur de son arête :
 // les distances ne sont plus entières, on les calcule par l'algorithme de Dijkstra (tas binaire indexé, sans allocation),
 // avec seulement des additions et des comparaisons, donc toujours au bit près sur toutes les machines.
+// Le calcul est rare (une commande, une intention atteinte) : ses longues boucles restent longtemps interprétées, et
+// l'interpréteur met en boîte (une allocation) chaque nombre à virgule qu'il lit dans un tableau à virgule ou qu'il
+// calcule. Elles ne manient donc que des entiers : distances entières dans un tableau d'entiers sans facteurs, et avec
+// facteurs, le travail à virgule fait par des fonctions courtes appelées des milliers de fois par calcul, optimisées
+// dès le premier.
 
 export const PAS = 5, DIAGONALE = 7;
 export const LOIN = 0x3fffffff;
@@ -31,6 +36,7 @@ export function creerDistances(largeur, hauteur) {
   const depart = [0, -1, 0, -L, 0, 0, -L + 1, -L - 1], sorte = [0, 0, 1, 1, 2, 3, 3, 2];
   // tas binaire indexé (Dijkstra) : tas[0..nTas-1] des cellules, place[i] = rang de i dans le tas (-1 : absente)
   const tas = new Int32Array(N), place = new Int32Array(N).fill(-1);
+  const de = new Int32Array(N);   // distances du calcul sans facteurs (entières), copiées dans dist à la fin
   let nTas = 0;
   const avant = (a, b) => dist[a] < dist[b] || (dist[a] === dist[b] && a < b);
   function monter(r) {
@@ -55,33 +61,44 @@ export function creerDistances(largeur, hauteur) {
     while (nTas > 0) {
       const i = tas[0]; place[i] = -1; atteintes++;
       if (--nTas > 0) { tas[0] = tas[nTas]; descendre(0); }
-      const di = dist[i];
-      for (let v = 0; v < 8; v++) {
-        const j = i + decalage[v]; if ((bloque[j] | bloque[i + coinX[v]] | bloque[i + coinY[v]]) !== 0) continue;
-        const nd = di + cout[v] * facteur[4 * (i + depart[v]) + sorte[v]];
-        if (nd >= dist[j] || nd > max) continue;
-        dist[j] = nd;
-        if (place[j] < 0) { tas[nTas] = j; monter(nTas++); } else monter(place[j]);
-      }
+      relacher(i, bloque, max, facteur);
     }
     return atteintes;
   }
+  // la cellule i, tirée du tas, rapproche ses voisines (le travail à virgule de dijkstra : voir l'en-tête)
+  function relacher(i, bloque, max, facteur) {
+    const di = dist[i];
+    for (let v = 0; v < 8; v++) {
+      const j = i + decalage[v]; if ((bloque[j] | bloque[i + coinX[v]] | bloque[i + coinY[v]]) !== 0) continue;
+      const nd = di + cout[v] * facteur[4 * (i + depart[v]) + sorte[v]];
+      if (nd >= dist[j] || nd > max) continue;
+      dist[j] = nd;
+      if (place[j] < 0) { tas[nTas] = j; monter(nTas++); } else monter(place[j]);
+    }
+  }
   function calculer(bloque, sources, nSources = sources.length, max = LOIN, facteur = null) {
     if (facteur) return dijkstra(bloque, sources, nSources, max, facteur);
-    dist.fill(LOIN); taille.fill(0);
+    de.fill(LOIN); taille.fill(0);
+    const atteintes = dial(bloque, sources, nSources, max);
+    dist.set(de);
+    return atteintes;
+  }
+  // l'algorithme de Dial sur les distances entières `de` (à part de calculer : le code optimisé en cours de boucle n'a
+  // rien d'autre à faire après elle, il ne bute pas sur une instruction jamais exécutée)
+  function dial(bloque, sources, nSources, max) {
     let attente = 0, atteintes = 0;
-    for (let a = 0; a < nSources; a++) { const i = sources[a]; if (bloque[i] || dist[i] === 0) continue; dist[i] = 0; seaux[0][taille[0]++] = i; attente++; }
+    for (let a = 0; a < nSources; a++) { const i = sources[a]; if (bloque[i] || de[i] === 0) continue; de[i] = 0; seaux[0][taille[0]++] = i; attente++; }
     for (let d = 0; attente > 0; d++) {
       const s = d & 7, seau = seaux[s];
       // le seau peut grossir pendant qu'on le vide seulement d'entrées de distance d + 8k, impossibles ici (coûts < 8)
       const n = taille[s]; taille[s] = 0; attente -= n;
       for (let a = 0; a < n; a++) {
-        const i = seau[a]; if (dist[i] !== d) continue;   // entrée périmée : la cellule a été atteinte par plus court
+        const i = seau[a]; if (de[i] !== d) continue;   // entrée périmée : la cellule a été atteinte par plus court
         atteintes++;
         for (let v = 0; v < 8; v++) {
           const j = i + decalage[v], nd = d + cout[v];
-          if ((bloque[j] | bloque[i + coinX[v]] | bloque[i + coinY[v]]) !== 0 || nd >= dist[j] || nd > max) continue;
-          dist[j] = nd; const t = nd & 7; seaux[t][taille[t]++] = j; attente++;
+          if ((bloque[j] | bloque[i + coinX[v]] | bloque[i + coinY[v]]) !== 0 || nd >= de[j] || nd > max) continue;
+          de[j] = nd; const t = nd & 7; seaux[t][taille[t]++] = j; attente++;
         }
       }
     }

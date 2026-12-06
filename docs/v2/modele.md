@@ -80,16 +80,20 @@ restent.
 
 ## 2. L'ordre du tic
 
-`avancer(monde)` applique d'abord les commandes en attente, dans l'ordre de soumission (§ 4), puis les étapes que pose
-`installerRegles`, dans cet ordre (« 1/s » : une fois par seconde) :
+`avancer(monde)` passe les étapes dans cet ordre (« 1/s » : une fois par seconde). La première, posée par `creerMonde`,
+applique les commandes en attente, dans l'ordre de soumission (§ 4), et ne joue que si la file n'est pas vide ; les
+autres sont celles que pose `installerRegles` :
 
-Ordre du tic : `pouls` → `pointes` → `transport` → `veines` → `tissu` → `croissance` → `morts` → `enterrer` → `mucus` (1/s) → `coeurs` (1/s) → `gisements` (1/s) → `intentions` (1/s) → `bilans` (1/s)
+Ordre du tic : `commandes` (si la file n'est pas vide) → `pouls` → `pointes` → `transport` → `veines` → `tissu` → `croissance` → `morts` → `enterrer` → `mucus` (1/s) → `morceaux` (1/s) → `coeurs` → `gisements` (1/s) → `intentions` (1/s) → `bilans`
 
 puis le numéro du tic augmente de 1. Une étape d'une fois par seconde tourne au tic dont le numéro (avant l'incrément)
-a pour reste 9 modulo 10 : le dernier tic de chaque seconde (tics 9, 19, 29…).
+a pour reste 9 modulo 10 : le dernier tic de chaque seconde (tics 9, 19, 29…). `coeurs` et `bilans` tournent à chaque
+tic mais n'agissent qu'à ce tic-là (le cœur affamé ne bouge, le bilan n'est écrit qu'une fois par seconde) : leurs
+calculs sont faits à chaque tic pour qu'ils soient optimisés tôt (§ 11).
 
 | Étape | Fonction | Ce qu'elle fait | § |
 |---|---|---|---|
+| `commandes` | `appliquerCommandes` (`monde.js`) | les commandes en attente, gardées au journal | 4 |
 | `pouls` | `battre` (`pouls.js`) | le cœur bat (renaît s'il est mort), l'onde avance d'une couche | 3.1 |
 | `pointes` | `evaluerPointes` (`pointes.js`) | un quart des cellules note ses voisines libres | 3.2 |
 | `transport` | `transporter` (`transport.js`) | pointes servies, pas implicite de chaque nutriment, transferts, épaississement | 3.3 |
@@ -99,12 +103,13 @@ a pour reste 9 modulo 10 : le dernier tic de chaque seconde (tics 9, 19, 29…).
 | `morts` | `releverMorts` (`croissance.js`) | relevé des cellules trop maigres | 3.7 |
 | `enterrer` | `enterrer` (`croissance.js`) | elles meurent | 3.7 |
 | `mucus` | `effacerMucus` (`sol.js`) | le mucus s'efface | 3.8 |
-| `coeurs` | `deplacerCoeurs` (`coeur.js`) | le cœur séparé du gros du corps ou affamé se déplace | 3.9 |
+| `morceaux` | `rassemblerCoeurs` (`coeur.js`) | le cœur séparé du gros du corps passe dans le plus grand morceau | 3.9 |
+| `coeurs` | `suivreCoeurs` (`coeur.js`) | le cœur affamé se déplace (au tic de reste 9) | 3.9 |
 | `gisements` | `releverGisements` (`sol.js`) | reste des gisements, annonces, odeur | 3.8 |
 | `intentions` | `verifierIntentions` (`intention.js`) | intentions atteintes retirées | 3.10 |
 | `bilans` | `faireBilans` (`bilan.js`) | bilan de la seconde, organisme mort | 3.11 |
 
-Les étapes `pouls` à `enterrer` et `coeurs` traitent les organismes dans l'ordre de `ordre(monde)` : au tic t, avec n
+Les étapes `pouls` à `enterrer`, `morceaux` et `coeurs` traitent les organismes dans l'ordre de `ordre(monde)` : au tic t, avec n
 organismes, le a-ième servi est `organismes[1 + (t + a) mod n]`. L'ordre tourne d'un cran à chaque tic, pour qu'aucun
 organisme ne soit toujours servi le premier. `intentions` et `bilans` vont par identifiant, `mucus` par cellule de la
 maille, `gisements` par numéro.
@@ -403,21 +408,30 @@ une erreur si la cellule n'est pas à l'organisme : le cœur n'est jamais posé 
 - **Dépense** : `depenser(monde, org, k, quantite)` débite le trésor de `quantite`, qui brûle (`cumul.depense`), et rend
   true ; si le trésor ne suffit pas, si k n'est pas un nutriment ou si `quantite` n'est pas un nombre fini positif ou
   nul, elle rend false sans rien débiter.
-- **Cœur mort** : au battement suivant (tic multiple de `periodePouls`), il renaît sur la cellule vivante au plus grand
-  volume de veines (la première de `org.liste` en cas d'égalité) ; `coeurDeplace` est publié si la cellule change.
-  Jusque-là, le corps n'a ni battement ni prélèvement.
-- **Une fois par seconde** (`coeurs`), pour chaque organisme dont le cœur est vivant :
-  1. si `coeurMorceau` = 1 : les morceaux du corps (cellules reliées par des pas ouverts) sont étiquetés, celui du cœur
-     d'abord ; si le morceau du cœur a moins de la moitié des cellules (2 × sa taille < n) et que le plus grand morceau
-     (le premier trouvé en cas d'égalité) n'est pas le sien, le cœur passe dans le plus grand, sur sa cellule au plus
-     grand volume de veines, et ne bouge plus pendant cette seconde ;
-  2. sinon, si `coeurMobile` ≠ 0 et si le cœur est affamé (φ_sucre − `phiCoeur` du sucre < `faimCoeur`), il passe sur
-     une voisine de son organisme, par un pas ouvert : règle 3, la voisine la plus proche du barycentre lissé de
-     l'absorption, si elle est strictement plus proche que lui (rien si baryPoids ≤ 0) ; règle 2, la voisine la plus
-     riche en sucre, si elle l'est strictement plus que lui ; règle 1, la voisine d'où vient le plus fort flux net de
-     sucre entrant (`Qm` du sucre sur l'arête, > 0). En cas d'égalité, la première dans l'ordre des directions.
+- **Cœur mort** : quand la cellule du cœur meurt (mort naturelle ou coupe), le cœur est marqué mort sur-le-champ
+  (`org.etat.coeur` = −1, la cellule gardée dans `org.etat.coeurMort`) : une cellule de l'organisme qui naîtrait
+  ensuite sur sa case n'a pas sa vocation et n'est pas un cœur. Au battement suivant (tic multiple de `periodePouls`),
+  il renaît sur la cellule vivante au plus grand volume de veines (la première de `org.liste` en cas d'égalité), ce
+  qu'annonce `coeurDeplace` (cause « mort », `de` : la cellule où il est mort). Jusque-là, le corps n'a ni battement
+  ni prélèvement. Un cœur vivant (`org.etat.coeur` ≥ 0) est donc toujours sur une cellule de son organisme, de
+  `tissu` 1.
+- **Une fois par seconde**, pour chaque organisme dont le cœur est vivant :
+  1. (`morceaux`) si `coeurMorceau` = 1 : les morceaux du corps (cellules reliées par des pas ouverts) sont étiquetés,
+     celui du cœur d'abord ; si le morceau du cœur a moins de la moitié des cellules (2 × t₀ < n) et que le plus grand
+     morceau (le premier trouvé en cas d'égalité) en a au moins 1,5 fois plus (2 × t_grand ≥ 3 × t₀, en entiers), le
+     cœur passe dans le plus grand, sur sa cellule au plus grand volume de veines, ce qu'annonce `coeurDeplace` (cause
+     « morceau »), et ne bouge plus pendant cette seconde. Le rapport fait une hystérésis : deux morceaux de tailles
+     voisines dont les tailles se croisent ne se renvoient pas le cœur (pour revenir, l'ancien morceau devrait être à
+     son tour 1,5 fois plus grand que le nouveau) ;
+  2. (`coeurs`, au tic de reste 9) sinon, si `coeurMobile` ≠ 0 et si le cœur est affamé (φ_sucre − `phiCoeur` du sucre
+     < `faimCoeur`), il passe sur une voisine de son organisme, par un pas ouvert : règle 3, la voisine la plus proche du
+     barycentre lissé de l'absorption, si elle est strictement plus proche que lui (rien si baryPoids ≤ 0) ; règle 2,
+     la voisine la plus riche en sucre, si elle l'est strictement plus que lui ; règle 1, la voisine d'où vient le plus
+     fort flux net de sucre entrant (`Qm` du sucre sur l'arête, > 0). En cas d'égalité, la première dans l'ordre des
+     directions.
 
-  Ces deux déplacements ne publient pas d'événement (l'interface les voit dans `org.etat.coeur`).
+  Le pas du cœur affamé, d'une case, ne publie pas d'événement (l'interface le voit dans `org.etat.coeur`) ; les deux
+  sauts, mort et morceau, sont annoncés.
 
 ### 3.10 Les intentions (`intention.js`)
 
@@ -451,9 +465,9 @@ Puis chaque organisme qui n'a plus aucune cellule publie `organismeMort`, une se
 
 ## 4. Les commandes (`commandes.js`)
 
-`soumettre(monde, commande)` : la commande ({ type, org, … }) s'applique au début du prochain tic, dans l'ordre de
-soumission, et elle est gardée dans `monde.journal` avec son tic : la graine et le journal suffisent à rejouer la
-partie. La file en garde une copie en données simples : chaque champ propre qui est une chaîne, un booléen ou un nombre
+`soumettre(monde, commande)` : la commande ({ type, org, … }) s'applique au début du prochain tic (étape `commandes`,
+§ 2), dans l'ordre de soumission, et elle est gardée dans `monde.journal` avec son tic : la graine et le journal
+suffisent à rejouer la partie. La file en garde une copie en données simples : chaque champ propre qui est une chaîne, un booléen ou un nombre
 fini est copié, tout autre valeur (objet, tableau, fonction, BigInt, nombre non fini, accesseur qui lève) devient null,
 une clé `__proto__` est ignorée ; l'objet soumis peut changer ensuite sans effet. Chaque exécuteur valide ses
 arguments ; une commande invalide ne change rien et publie `refus` { commande, org, raison } (org = 0 quand l'organisme
@@ -490,7 +504,7 @@ liste vide). Chacun porte `tic` et `type`.
 | `gisementEpuise` | numero, k, x, y | une fois par gisement : la première seconde où son reste est nul |
 | `intentionAtteinte` | org, numero, x, y | une cellule de l'organisme occupe la cible de l'intention (vérifié à l'appel, puis une fois par seconde) |
 | `coupe` | org, cellules, x0, y0, x1, y1 | après chaque commande `couper` valide (cellules : le nombre de cellules tuées, 0 compris) |
-| `coeurDeplace` | org, de, vers, cause = 'mort' | le cœur mort renaît sur une autre cellule |
+| `coeurDeplace` | org, de, vers, cause = 'mort' ou 'morceau' | 'mort' : le cœur mort renaît (de : la cellule où il est mort) ; 'morceau' : le cœur passe dans le plus grand morceau du corps (§ 3.9) |
 | `refus` | commande, org, raison | une commande invalide (§ 4) |
 | `organismeMort` | org | une fois : la première seconde où l'organisme n'a plus aucune cellule |
 
@@ -604,7 +618,7 @@ Ce tableau est écrit par `node tools/modele.mjs --ecrire` à partir de `paramet
 | `modulationCoeur` | 0,5 | - | modulation du prélèvement du cœur par le battement (collecte / relâche) | 0 à 1 |
 | `coeurMobile` | 3 | - | déplacement d'un cœur affamé, une cellule par seconde à travers le corps : 3 vers le barycentre lissé de l'absorption, 1 vers la voisine d'où vient le plus fort flux net entrant de sucre, 2 vers la voisine la plus riche en sucre, 0 fixe | 0 à 3, entier |
 | `tauBarycentre` | 20 | s | lissage du barycentre de l'absorption de nourriture (cible du cœur affamé) | non |
-| `coeurMorceau` | 1 | - | 1 : un cœur dont le morceau (les cellules qui lui sont reliées par des pas ouverts) a moins de la moitié des cellules du corps passe, au plus une fois par seconde, dans le plus grand morceau, sur sa cellule aux plus grosses veines ; 0 : il y reste | 0 à 1, entier |
+| `coeurMorceau` | 1 | - | 1 : un cœur dont le morceau (les cellules qui lui sont reliées par des pas ouverts) a moins de la moitié des cellules du corps passe, au plus une fois par seconde, dans le plus grand morceau si celui-ci a au moins 1,5 fois plus de cellules que le sien, sur sa cellule aux plus grosses veines (annoncé : coeurDeplace, cause « morceau ») ; 0 : il y reste | 0 à 1, entier |
 | `faimCoeur` | 0,05 | concentration | le cœur est affamé quand le surplus de sucre (phi − phiCoeur) passe sous ce seuil | 0 à 0,5 |
 | `tauRevenu` | 10 | s | lissage du revenu (prélèvement du cœur par seconde) | non |
 | `intentionsMax` | 3 | - | intentions posées en même temps au plus | 1 à 8, entier |
@@ -743,9 +757,33 @@ autres gardent leur nom. Absents du prototype : `tresorMax`, `perte`, `poidsFlux
   `restaurer` le remet après l'avoir vérifié en entier (type, longueur et valeurs de chaque champ, listes des organismes
   d'accord avec `proprio` et `pos`), ou lève une erreur claire sans toucher au monde (les tableaux de travail et la
   géométrie des arêtes se refont). `tests/determinisme.test.mjs` : un instantané passé par JSON brut continue la partie.
-- **Aucune allocation dans un tic**, sauf les événements publiés et les entrées du journal (une par commande), que
-  personne ne vide dans la logique : `tests/tic.test.mjs` (aucun ramassage) et `tests/memoire.test.mjs` (le tas ne
-  grandit pas sur 3 000 tics).
+- **Aucune allocation dans un tic**, sauf les événements publiés et ce que crée une commande (son entrée au journal,
+  l'intention qu'elle pose), que personne ne vide dans la logique. Mesure (`node --expose-gc tools/alloc.mjs`) : la
+  croissance de l'espace des objets jeunes de V8 pendant le tic seul, qui compte tout objet qu'alloue le code
+  JavaScript (nombre mis en boîte, tableau, objet, fermeture, chaîne). Sur 5 000 tics après 2 000 de chauffe, le tic
+  alloue quelques kilo-octets en tout : les événements, la place que prend leur liste, et quelques centaines d'octets
+  chaque fois que le moteur installe le code d'une fonction qu'il vient d'optimiser (relevé tic par tic ; tout tic qui
+  alloue sans publier suit l'installation d'un code optimisé). Avant correction : 0,7 Mo (exploration, graine 8) et
+  1,4 Mo (partie, graine 1). `tests/tic.test.mjs` : aucun ramassage et moins de 16 Ko sur 5 000 tics, sans option qui
+  change le compilateur ; `tests/memoire.test.mjs` : le tas ne grandit pas sur 3 000 tics. Ce qui le permet : V8 met
+  en boîte chaque nombre à virgule que manipule le code encore interprété (lecture d'un tableau à virgule, d'un champ à
+  virgule, résultat d'un calcul) ; tout le tic est donc fait pour être optimisé tôt et le rester :
+  - les étapes d'une fois par seconde qui calculent à virgule (cœur affamé, bilans) sont appelées à chaque tic, par le
+    même chemin, et n'écrivent leur résultat qu'au tic de reste 9 ; celles qui restent d'une fois par seconde
+    (`morceaux`, `mucus`, `gisements`, `intentions`) ne manient que des entiers, ou font leur travail à virgule par des
+    fonctions courtes appelées des centaines de fois par appel (`effacerBloc`) ;
+  - les chemins rares sont essayés à chaque tic sans effet (`leguer` à vide pour les morts, `plusGrossesVeines` pour le
+    cœur, `attraitBloc` sur une case de travail pour le premier calcul d'attrait) ; les distances sans facteur de
+    longueur sont calculées en entiers ;
+  - les paramètres entiers (`coeurMobile`, `coeurMorceau`, `departExtrapole`, `preconditionneur`) sont rangés en
+    entiers, les champs à virgule de `org.etat` créés avec un nombre à virgule (à la création comme à la restauration),
+    les listes d'objets (file, journal, intentions, événements) créées pour des objets : un champ ou une liste qui
+    change de représentation change la forme de l'objet, et toutes les fonctions qui le lisent sont désoptimisées.
 - **Types stables** : les étapes sont faites de fonctions courtes, écrites sans branche jamais prise (une version
-  optimisée qui rencontre un cas jamais vu repasse par l'interpréteur) ; `node tools/desopt.mjs` le vérifie. Seule
-  exception connue : la première mort d'un cœur désoptimise une fois le battement (l'appel qui le fait renaître).
+  optimisée qui rencontre un cas jamais vu repasse par l'interpréteur) : la première commande d'une partie passe par
+  l'appel commun des étapes, la mort d'un cœur et son saut de morceau sont calculés à chaque battement ou à chaque
+  seconde, et seule la création de leur annonce est sous condition (un objet littéral jamais créé ne désoptimise rien).
+  `node tools/desopt.mjs` le vérifie (`--appel t` : une première commande au tic t), `tests/tic.test.mjs` sur la
+  partie, l'exploration et une première commande au tic 3 000 de l'exploration. Seule exception connue : la première
+  mort d'une cellule désoptimise une fois l'étape `enterrer` (vers le tic 2 100 de l'exploration, graine 7), une
+  fonction courte qui ne manie que des entiers (rien n'est alloué pendant qu'elle est réinterprétée).

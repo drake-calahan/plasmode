@@ -2,24 +2,26 @@
 // 1 000e tic (une version optimisée qui rencontre un cas jamais vu repasse par l'interpréteur : tic lent, allocations).
 //
 //   node tools/desopt.mjs [--scene partie|explo|gelose|reseau|deux-organismes|deux-nutriments] [--graine 1] [--rayon 35]
-//                         [--tics 6000] [--apres 1000]
+//                         [--tics 6000] [--apres 1000] [--appel 3000]
 //
 // partie : partie de référence avec son joueur scripté ; explo : la même sans joueur (le corps ne fait qu'explorer) ;
 // gelose, reseau : scènes de tools/perf.mjs (disque de rayon R) ; deux-organismes, deux-nutriments : les scènes de
-// scenes.js, avec leurs joueurs scriptés à intentions (commandes appeler et rappeler). L'outil se relance avec `node --trace-deopt`, marque
-// les tics sur sa sortie et rend chaque désoptimisation survenue après le tic `apres` : tic, fonction, raison.
+// scenes.js, avec leurs joueurs scriptés à intentions (commandes appeler et rappeler). --appel t (partie, explo) : au tic t,
+// l'organisme appelle le gisement le plus loin de son cœur (la première commande de l'exploration, qui n'en a aucune).
+// L'outil se relance avec `node --trace-deopt`, marque les tics sur sa sortie et rend chaque désoptimisation survenue
+// après le tic `apres` : tic, fonction, raison.
 
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { avancer } from '../src/logique/monde.js';
+import { avancer, soumettre } from '../src/logique/monde.js';
 import { sceneReference, creerJoueurPrototype, sceneDeuxOrganismes, sceneDeuxNutriments } from '../src/logique/scenes.js';
 import { sceneGelose } from './perf.mjs';
 
 const CHEMIN = fileURLToPath(import.meta.url);
 
 /** Lance la scène dans un processus `node --trace-deopt` et rend les désoptimisations survenues après le tic `apres`. */
-export function desoptimisations({ scene = 'partie', graine = 1, rayon = 35, tics = 6000, apres = 1000 } = {}) {
-  const r = spawnSync(process.execPath, ['--trace-deopt', CHEMIN, '--enfant', scene, String(graine), String(rayon), String(tics)],
+export function desoptimisations({ scene = 'partie', graine = 1, rayon = 35, tics = 6000, apres = 1000, appel = -1 } = {}) {
+  const r = spawnSync(process.execPath, ['--trace-deopt', CHEMIN, '--enfant', scene, String(graine), String(rayon), String(tics), String(appel)],
     { encoding: 'utf8', maxBuffer: 1 << 28 });
   if (r.status !== 0) throw new Error(`desopt : le processus enfant a échoué (${r.status}) ${r.stderr}`);
   const liste = []; let tic = 0;
@@ -33,12 +35,21 @@ export function desoptimisations({ scene = 'partie', graine = 1, rayon = 35, tic
   return liste;
 }
 
-function enfant(scene, graine, rayon, tics) {
+function enfant(scene, graine, rayon, tics, appel) {
   let monde, j = { tic() {} };
   if (scene === 'partie' || scene === 'explo') {
     const s = sceneReference({ graine });
     monde = s.monde;
     if (scene === 'partie') j = creerJoueurPrototype(s.monde, s.org);
+    const appeler = j;
+    j = { tic() {
+      appeler.tic();
+      if (monde.tic !== appel) return;
+      const c = s.org.etat.coeur, L = monde.L;
+      const loin = g => { const dx = g.x - c % L, dy = g.y - ((c / L) | 0); return dx * dx + dy * dy; };
+      const g = monde.etat.gisements.slice(1).sort((a, b) => loin(b) - loin(a))[0];
+      soumettre(monde, { type: 'appeler', org: s.org.id, x: g.x, y: g.y });
+    } };
   } else if (scene === 'deux-organismes' || scene === 'deux-nutriments') {
     const s = (scene === 'deux-organismes' ? sceneDeuxOrganismes : sceneDeuxNutriments)({ graine });
     monde = s.monde;
@@ -50,9 +61,9 @@ function enfant(scene, graine, rayon, tics) {
 
 if (process.argv[1] === CHEMIN) {
   const args = process.argv.slice(2);
-  if (args[0] === '--enfant') enfant(args[1], Number(args[2]), Number(args[3]), Number(args[4]));
+  if (args[0] === '--enfant') enfant(args[1], Number(args[2]), Number(args[3]), Number(args[4]), Number(args[5]));
   else {
-    const o = { scene: 'partie', graine: 1, rayon: 35, tics: 6000, apres: 1000 };
+    const o = { scene: 'partie', graine: 1, rayon: 35, tics: 6000, apres: 1000, appel: -1 };
     for (let a = 0; a < args.length; a++) {
       const cle = args[a].replace(/^--/, '');
       if (!(cle in o)) throw new Error(`desopt : option inconnue ${args[a]}`);

@@ -2,9 +2,9 @@
 // plaie sans mucus, départ extrapolé du solveur ; et le cœur séparé du gros du corps qui passe dans le plus grand morceau.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { creerMonde, avancer, matiere } from '../src/logique/monde.js';
+import { creerMonde, avancer, matiere, soumettre, retirer } from '../src/logique/monde.js';
 import { installerRegles } from '../src/logique/regles.js';
-import { creerCorps, naitre } from '../src/logique/corps.js';
+import { creerCorps, naitre, mourir } from '../src/logique/corps.js';
 import { poserGisement } from '../src/logique/sol.js';
 import { deplacerCoeurs, placerCoeur } from '../src/logique/coeur.js';
 import { couperSegment } from '../src/logique/coupe.js';
@@ -78,9 +78,10 @@ test('cœur : séparé du gros du corps (son morceau a moins de la moitié des c
   deplacerCoeurs(monde);
   assert.equal(org.etat.coeur, 5 * L + 14, 'sur la cellule aux plus grosses veines du plus grand morceau');
   assert.equal(monde.tissu[5 * L + 14], 1); assert.equal(monde.tissu[5 * L + 3], 0);
-  assert.equal(monde.evenements.length, 0, 'aucun événement : coeurDeplace est réservé au cœur mort qui renaît');
+  assert.deepEqual(monde.evenements, [{ tic: 0, type: 'coeurDeplace', org: org.id, de: 5 * L + 3, vers: 5 * L + 14, cause: 'morceau' }], 'le saut est annoncé');
   deplacerCoeurs(monde);
   assert.equal(org.etat.coeur, 5 * L + 14, 'il y reste');
+  assert.equal(monde.evenements.length, 1);
   // règle éteinte : il reste dans le petit morceau
   const b = deuxMorceaux({ coeurMorceau: 0 });
   deplacerCoeurs(b.monde); assert.equal(b.org.etat.coeur, 5 * b.L + 3);
@@ -92,6 +93,88 @@ test('cœur : séparé du gros du corps (son morceau a moins de la moitié des c
   for (let x = 5; x < 10; x++) naitre(d.monde, d.org, 5 * d.L + x, 0.6);
   deplacerCoeurs(d.monde); assert.equal(d.org.etat.coeur, 5 * d.L + 3);
   assert.throws(() => petitCorps({ coeurMorceau: 2 }), RangeError);
+});
+
+// Hystérésis : deux morceaux dont les tailles se croisent ne se renvoient pas le cœur. Un corps en trois morceaux sur une
+// ligne (un débris de 2 cellules, pour que ni A ni B n'aient la moitié des cellules), dont on fait varier les tailles
+// d'une seconde à l'autre : le cœur ne quitte A que quand B en a 1,5 fois plus, et n'y revient pas quand A repasse devant.
+test('cœur : deux morceaux dont les tailles se croisent ne se renvoient pas le cœur (au moins 1,5 fois plus de cellules pour qu\'il passe)', () => {
+  const monde = creerMonde({ largeur: 60, hauteur: 9, graine: 3 });
+  installerRegles(monde);
+  const org = creerCorps(monde), L = monde.L, y = 4;
+  const poser = (x0, nb) => { for (let x = x0; x < x0 + nb; x++) naitre(monde, org, y * L + x, 0.6); };
+  const ote = (x0, nb) => { for (let x = x0; x < x0 + nb; x++) retirer(monde, y * L + x); };
+  poser(2, 10); poser(20, 10); poser(40, 2);                // A (x 2 à 11), B (x 20 à 29), débris (x 40, 41)
+  for (let a = 0; a < org.n; a++) monde.phi[0][org.liste[a]] = 1;   // rassasié : la règle du cœur affamé ne joue pas
+  placerCoeur(monde, org, y * L + 5); monde.vol[y * L + 24] = 2;
+  const dansB = () => org.etat.coeur >= y * L + 20 && org.etat.coeur < y * L + 40;
+  const sauts = () => monde.evenements.filter(e => e.type === 'coeurDeplace' && e.cause === 'morceau').length;
+  // les tailles se croisent : (10, 11), (11, 10), (10, 11), (11, 10) : le cœur reste dans A
+  for (const [a, b] of [[10, 11], [11, 10], [10, 11], [11, 10]]) {
+    ote(2, 13); ote(20, 13); poser(2, a); poser(20, b);
+    for (let i = 0; i < org.n; i++) monde.phi[0][org.liste[i]] = 1;
+    if (monde.proprio[org.etat.coeur] !== org.id) placerCoeur(monde, org, y * L + 5);
+    deplacerCoeurs(monde);
+    assert.ok(!dansB(), `tailles ${a} et ${b} : le cœur reste dans A`);
+  }
+  assert.equal(sauts(), 0);
+  // B a 1,5 fois plus de cellules que A (15 contre 10) : le cœur y passe, une fois, et l'annonce
+  ote(2, 13); ote(20, 13); poser(2, 10); poser(20, 15); for (let i = 0; i < org.n; i++) monde.phi[0][org.liste[i]] = 1;
+  placerCoeur(monde, org, y * L + 5);
+  deplacerCoeurs(monde); assert.ok(dansB(), 'B a 1,5 fois plus de cellules : le cœur y passe');
+  assert.equal(sauts(), 1);
+  // A repasse devant (16 contre 15), sans en avoir 1,5 fois plus : le cœur reste dans B
+  ote(2, 13); poser(2, 16); for (let i = 0; i < org.n; i++) monde.phi[0][org.liste[i]] = 1;
+  deplacerCoeurs(monde); assert.ok(dansB(), 'A repasse devant sans avoir 1,5 fois plus de cellules : le cœur reste dans B');
+  assert.equal(sauts(), 1);
+});
+
+// Le cas rapporté : partie de référence jusqu'à 420 s, coupe verticale à 6 cases à l'est du cœur ; deux gros morceaux de
+// tailles voisines (graine 2 : sauts à 11, 24, 26, 28 et 30 s ; graine 5 : 8 sauts en 120 s, avant l'hystérésis).
+test('cœur : après une coupe qui partage le corps en deux morceaux voisins, au plus un saut de morceau en 120 s, et chaque saut est annoncé (graines 2 et 5)', () => {
+  for (const graine of [2, 5]) {
+    const { monde, org } = sceneReference({ graine }), j = creerJoueurPrototype(monde, org), L = monde.L;
+    for (let t = 0; t < 4200; t++) { j.tic(); avancer(monde); }
+    const cx = org.etat.coeur % L + 6;
+    soumettre(monde, { type: 'couper', org: org.id, x0: cx, y0: 1, x1: cx, y1: monde.H - 2 });
+    const tic0 = monde.tic;
+    let sauts = 0, prec = org.etat.coeur, morts = 0, mortEn = -1;
+    for (let t = 0; t < 1200; t++) {
+      j.tic(); avancer(monde);
+      const c = org.etat.coeur, ev = monde.evenements.filter(e => e.type === 'coeurDeplace' && e.tic === monde.tic - 1);
+      if (c === -1 && prec >= 0) { assert.equal(ev.length, 0); mortEn = prec; }   // sa cellule est morte : il attend le battement
+      else if (c !== prec) {
+        // sans annonce, seul le cœur affamé bouge : d'une case, vers une voisine ; un cœur mort renaît, annoncé
+        if (ev.length === 0) assert.ok(prec >= 0 && Math.abs(c % L - prec % L) <= 1 && Math.abs(((c / L) | 0) - ((prec / L) | 0)) <= 1, `graine ${graine}, tic ${monde.tic - 1} : le cœur saute de ${prec} à ${c} sans annonce`);
+        else { assert.equal(ev.length, 1); assert.deepEqual([ev[0].de, ev[0].vers], [prec >= 0 ? prec : mortEn, c]); if (ev[0].cause === 'morceau') sauts++; else morts++; }
+      } else assert.equal(ev.length, 0, `graine ${graine}, tic ${monde.tic - 1} : annonce sans saut`);
+      prec = c;
+    }
+    const annonces = monde.evenements.filter(e => e.type === 'coeurDeplace' && e.cause === 'morceau' && e.tic >= tic0).length;
+    assert.ok(sauts <= 1, `graine ${graine} : ${sauts} sauts de morceau en 120 s`);
+    assert.equal(annonces, sauts);
+  }
+});
+
+// La cellule du cœur meurt et une cellule du même organisme renaît sur sa case avant le battement suivant (graine 70 des
+// parties tirées au sort, avant correction : un cœur tenu pour vivant sur une cellule neuve de vocation 0, sans annonce).
+// Le cœur est marqué mort dès la mort de sa cellule et le reste jusqu'au battement, où il renaît, annoncé.
+test('cœur : sa cellule meurt puis renaît avant le battement : marqué mort jusqu\'au battement, il renaît alors avec sa vocation, annoncé', () => {
+  const { monde, org } = petitCorps(), E = org.etat, per = org.P.periodePouls;
+  // un cœur tenu pour vivant (etat.coeur ≥ 0) est toujours sur une cellule de l'organisme, de vocation 1
+  const sain = () => E.coeur < 0 || (monde.proprio[E.coeur] === org.id && monde.tissu[E.coeur] === 1);
+  for (let t = 0; t < 3 * per + 1; t++) avancer(monde);   // (juste après un battement)
+  const c = E.coeur, n0 = monde.evenements.length;
+  assert.ok(c >= 0 && sain());
+  mourir(monde, org, c); naitre(monde, org, c, 0.5);       // la case du cœur meurt, puis renaît au même organisme
+  assert.equal(monde.tissu[c], 0);
+  assert.ok(sain(), `après la mort de sa cellule : cœur ${E.coeur}, vocation ${monde.tissu[E.coeur]}`);
+  assert.equal(E.coeur, -1, 'marqué mort');
+  for (let t = 0; t < per; t++) { avancer(monde); assert.ok(sain(), `tic ${monde.tic - 1} : cœur ${E.coeur}, vocation ${monde.tissu[E.coeur]}`); }
+  const ev = monde.evenements.slice(n0).filter(e => e.type === 'coeurDeplace');
+  assert.equal(ev.length, 1, 'une annonce');
+  assert.equal(ev[0].cause, 'mort'); assert.equal(ev[0].de, c); assert.equal(ev[0].vers, E.coeur);
+  assert.ok(E.coeur >= 0, 'il renaît au battement');
 });
 
 test('cœur : le barycentre lissé de l\'absorption rejoint la seule cellule qui absorbe', () => {

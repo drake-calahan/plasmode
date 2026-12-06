@@ -5,7 +5,7 @@
 // posée dessus) et gisementEpuise (reste nul) sont publiés une seule fois ; l'odeur d'un gisement épuisé s'éteint ;
 // le mucus s'efface lentement.
 
-import { champ, compte, publierSi, apresRestauration } from './monde.js';
+import { champ, compte, publierSi, apresRestauration, variables } from './monde.js';
 
 /** Déclare les champs du sol et son compte de matière. `regles` : options des règles (richesse des détritus, mucus). */
 export function installerSol(monde, regles) {
@@ -54,7 +54,7 @@ export function poserGisement(monde, { k = 0, x, y, rayon, quantite, richesse = 
   }
   if (monde.tic > 0) monde.apporte[k] += total;
   // (initial et reste sont créés avec un nombre à virgule : le relevé de chaque seconde y écrit des nombres à virgule)
-  const fiche = { numero, k, x, y, rayon, richesse, odorat, initial: 0.5, reste: 0.5, atteint: false, atteintPar: 0, epuise: false };
+  const fiche = variables({ numero, k, x, y, rayon, richesse, odorat, initial: 0.5, reste: 0.5, atteint: false, atteintPar: 0, epuise: false });
   fiche.initial = total; fiche.reste = total; fiche.epuise = total === 0;
   monde.etat.gisements.push(fiche);
   preparerAnnonces(monde, fiche);
@@ -102,10 +102,24 @@ export function solNourricier(monde, i) {
   return false;
 }
 
-/** Étape d'une fois par seconde : le mucus s'efface lentement. */
+/**
+ * Étape d'une fois par seconde : le mucus s'efface lentement, par blocs de BLOC_MUCUS cellules. Une longue boucle dans
+ * une fonction appelée une fois par seconde est compilée en cours de route (OSR) et peut en rester là : chaque appel
+ * repasse alors par l'interpréteur avant d'entrer dans la boucle compilée, et l'interpréteur met en boîte le facteur et
+ * la première cellule (des allocations, mesurées sous le profil de tools/alloc.mjs). Une boucle courte appelée plus de
+ * cent fois par seconde est optimisée en entier dès les premières secondes ; celle-ci ne manipule que des entiers.
+ */
 export function effacerMucus(monde) {
-  const mucus = monde.mucus, f = monde.etat.regles.effacementMucus, N = monde.N;
-  for (let i = 0; i < N; i++) mucus[i] *= f;   // sans condition (0·f = 0) : le premier mucus ne désoptimise pas l'étape
+  const N = monde.N;
+  for (let a = 0; a < N; a += BLOC_MUCUS) effacerBloc(monde, a, Math.min(a + BLOC_MUCUS, N));
+}
+
+const BLOC_MUCUS = 64;
+
+/** Le mucus des cellules a à b − 1 est multiplié par effacementMucus. */
+function effacerBloc(monde, a, b) {
+  const mucus = monde.mucus, f = monde.etat.regles.effacementMucus;
+  for (let i = a; i < b; i++) mucus[i] *= f;   // sans condition (0·f = 0) : le premier mucus ne désoptimise pas l'étape
 }
 
 /**
@@ -118,9 +132,10 @@ export function effacerMucus(monde) {
 export function releverGisements(monde) {
   const G = monde.etat.gisements, T = monde.travail, premier = T.premierOrganisme, annonces = T.annoncesGisement, tic = monde.tic;
   for (let g = 1; g < G.length; g++) {
-    const fiche = G[g], reste = recompterGisement(monde, fiche, premier), qui = premier[0];
-    const atteint = (qui !== 0) & !fiche.atteint, epuise = (reste <= 0) & !fiche.epuise, par = fiche.atteintPar;
-    fiche.reste = reste;
+    // (le reste, un nombre à virgule, est écrit par recompterGisement, optimisée tôt : cette fonction, appelée une fois
+    // par seconde, reste longtemps interprétée, et l'interpréteur met en boîte chaque nombre à virgule qu'il manipule)
+    const fiche = G[g], vide = recompterGisement(monde, fiche, premier), qui = premier[0];
+    const atteint = (qui !== 0) & !fiche.atteint, epuise = vide & !fiche.epuise, par = fiche.atteintPar;
     fiche.atteint = (atteint | fiche.atteint) !== 0; fiche.atteintPar = atteint !== 0 ? qui : par;
     fiche.epuise = (epuise | fiche.epuise) !== 0;
     // l'annonce reçoit le tic (et l'organisme) si elle part, le brouillon sinon
@@ -132,9 +147,9 @@ export function releverGisements(monde) {
 }
 
 /**
- * Reste du gisement `fiche` : somme de la réserve de son nutriment sur ses cellules (celles du disque que le champ
- * gisement lui attribue encore), dans l'ordre de la maille. `premier[0]` reçoit le plus petit identifiant d'un organisme
- * qui a une cellule dessus (0 : aucun).
+ * Recompte le reste du gisement `fiche` (fiche.reste) : somme de la réserve de son nutriment sur ses cellules (celles du
+ * disque que le champ gisement lui attribue encore), dans l'ordre de la maille ; rend 1 s'il est nul (ou négatif), 0
+ * sinon. `premier[0]` reçoit le plus petit identifiant d'un organisme qui a une cellule dessus (0 : aucun).
  */
 function recompterGisement(monde, fiche, premier) {
   const { L, gisement, proprio } = monde, reserve = monde.reserve[fiche.k], { numero, x, y, rayon } = fiche;
@@ -148,5 +163,6 @@ function recompterGisement(monde, fiche, premier) {
     p = q < p ? q : p;
   }
   premier[0] = p === 255 ? 0 : p;
-  return s;
+  fiche.reste = s;
+  return s <= 0 ? 1 : 0;
 }

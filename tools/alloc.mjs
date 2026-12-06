@@ -1,30 +1,52 @@
 // PLASMODE v2 — allocations du tic (consigne 10 b), mesurées et non cherchées au grep.
 //
-//   node --expose-gc tools/alloc.mjs [--scene gelose|reseau|partie] [--rayon 35] [--graine 1] [--chauffe 2000] [--tics 2000]
+//   node --expose-gc tools/alloc.mjs [--scene gelose|reseau|partie|explo] [--rayon 35] [--graine 1] [--chauffe 2000] [--tics 2000]
+//                                    [--profil 0 : sans la mesure 3]
 //
 // Scènes de tools/perf.mjs : « gelose » (disque de rayon R posé sur un gisement inépuisable ; au rayon 35, de 5 000 à
 // 5 400 cellules entre les tics 2 000 et 4 000, avec des naissances au bord et des morts dans le tissu inutile) ou
 // « réseau » (le disque nourri par 12 grains sur un anneau, qui se résorbe pendant que les pointes poussent), ou la
-// partie de référence avec son joueur scripté (« partie », environ 1 000 cellules).
-// Après la chauffe, deux mesures de `tics` tics chacune :
-//   1. sans rien d'autre : nombre de ramassages du tas (PerformanceObserver « gc ») et croissance du tas ; pendant une
-//      boucle synchrone, seul le tic peut allouer, donc déclencher un ramassage ;
-//   2. avec le profil d'échantillonnage du tas de V8 (module inspector, objets ramassés compris) : octets alloués
-//      pendant le tic (hors du joueur scripté), par tic et par fonction.
-// Cible : aucun ramassage, rien d'alloué pendant le tic.
-// Sur une machine chargée, ajouter --no-concurrent-recompilation (ce que fait tests/tic.test.mjs) : le compilateur
-// optimisant tourne sinon dans un fil d'arrière-plan qui peut prendre du retard, et le code encore interprété alloue.
+// partie de référence avec son joueur scripté (« partie », environ 1 000 cellules), ou sans joueur (« explo » : le
+// corps explore seul, aucune commande).
+// Après la chauffe, trois mesures de `tics` tics chacune :
+//   1. la partie entière (avec le joueur scripté de « partie ») : nombre de ramassages du tas (PerformanceObserver
+//      « gc »), croissance du tas et objets jeunes alloués (croissance de l'espace des objets jeunes, moins ce que coûte
+//      la mesure). Pendant une boucle synchrone, seuls le tic et le joueur scripté peuvent allouer, donc déclencher un
+//      ramassage. Les objets jeunes sont ceux qu'alloue le code JavaScript (nombres mis en boîte, tableaux, objets,
+//      fermetures, chaînes) ; le code que compile le moteur va pour l'essentiel dans d'autres espaces.
+//   2. le tic seul (le joueur scripté est mis en pause : ses propres objets ne comptent pas) : ramassages et objets
+//      jeunes, le chiffre exact de ce qu'alloue le tic. Les seuls objets jeunes attendus sont les événements publiés,
+//      la place que prend leur liste, et quelques centaines d'octets chaque fois que le moteur installe le code d'une
+//      fonction qu'il vient d'optimiser (relevé tic par tic : chaque tic qui alloue sans publier suit l'installation
+//      d'un code optimisé, que montre --trace-opt).
+//   3. la partie entière, avec le profil d'échantillonnage du tas de V8 (module inspector, objets ramassés compris) :
+//      octets alloués pendant le tic (hors du joueur scripté), par tic et par fonction. Le profil compte aussi le code
+//      qu'optimise le moteur pendant la mesure (une fois par fonction devenue chaude : des grappes d'objets de tailles
+//      diverses, jusqu'à quelques kilo-octets) au nom de la fonction qui tournait à ce moment-là, et l'échantillonnage
+//      change un peu le moment où le moteur optimise : il dit où chercher une allocation, la mesure 2 dit s'il y en a.
+// Cible : aucun ramassage, aucun objet jeune hors des événements (sur 5 000 tics : tests/tic.test.mjs).
 
 import { Session } from 'node:inspector/promises';
 import { PerformanceObserver } from 'node:perf_hooks';
+import v8 from 'node:v8';
 import { avancer } from '../src/logique/monde.js';
 import { sceneReference, creerJoueurPrototype } from '../src/logique/scenes.js';
 import { sceneGelose } from './perf.mjs';
 
 const pause = ms => new Promise(r => setTimeout(r, ms));
 
-/** Ramassages du tas et croissance du tas pendant `tics` appels de `pas` (après un ramassage complet si --expose-gc). */
+const ESPACE_JEUNE = v8.getHeapSpaceStatistics().findIndex(e => e.space_name === 'new_space');
+/** Octets occupés dans l'espace des objets jeunes. */
+const jeunes = () => v8.getHeapSpaceStatistics()[ESPACE_JEUNE].space_used_size;
+
+/**
+ * Ramassages du tas, croissance du tas et croissance de l'espace des objets jeunes pendant `tics` appels de `pas` (après
+ * un ramassage complet si --expose-gc). La sonde (jeunes) alloue elle-même son résultat : elle est d'abord appelée
+ * quelques milliers de fois, pour que ce qu'elle alloue ne change plus, et ce qu'alloue un appel est retiré de la
+ * croissance mesurée (une seconde sonde juste après la première : j2 − j1). `nouveaux` n'a de sens que sans ramassage.
+ */
 export async function compterRamassages(pas, tics) {
+  for (let a = 0; a < 3000; a++) jeunes();
   if (globalThis.gc) globalThis.gc();
   await pause(20);
   let ramassages = 0;
@@ -32,12 +54,12 @@ export async function compterRamassages(pas, tics) {
   obs.observe({ entryTypes: ['gc'] });
   await pause(20);
   ramassages = 0;
-  const h0 = process.memoryUsage().heapUsed;
+  const h0 = process.memoryUsage().heapUsed, j0 = jeunes();
   for (let t = 0; t < tics; t++) pas();
-  const h1 = process.memoryUsage().heapUsed;
+  const j1 = jeunes(), j2 = jeunes(), h1 = process.memoryUsage().heapUsed;
   await pause(50);   // laisse arriver les entrées « gc » en attente
   obs.disconnect();
-  return { ramassages, tas: h1 - h0 };
+  return { ramassages, tas: h1 - h0, nouveaux: j1 - j0 - (j2 - j1) };
 }
 
 /**
@@ -70,26 +92,33 @@ export async function echantillonner(pas, tics, intervalle = 64) {
 }
 
 if (process.argv[1] && process.argv[1].endsWith('alloc.mjs')) {
-  const args = process.argv.slice(2), o = { scene: 'gelose', rayon: 35, graine: 1, chauffe: 2000, tics: 2000 };
+  const args = process.argv.slice(2), o = { scene: 'gelose', rayon: 35, graine: 1, chauffe: 2000, tics: 2000, profil: 1 };
   for (let a = 0; a < args.length; a++) {
     const v = args[a], cle = v.replace(/^--/, '');
     if (!(cle in o)) throw new Error(`alloc : option inconnue ${v}`);
     o[cle] = cle === 'scene' ? args[++a] : Number(args[++a]);
   }
-  const { monde, org } = o.scene === 'partie' ? sceneReference({ graine: o.graine }) : sceneGelose(o.rayon, o.scene);
+  if (!['gelose', 'reseau', 'partie', 'explo'].includes(o.scene)) throw new Error(`alloc : scène inconnue ${o.scene}`);
+  const reference = o.scene === 'partie' || o.scene === 'explo';
+  const { monde, org } = reference ? sceneReference({ graine: o.graine }) : sceneGelose(o.rayon, o.scene);
   const j = o.scene === 'partie' ? creerJoueurPrototype(monde, org) : { tic() {} };
   function joueur() { j.tic(); }
   for (let t = 0; t < o.chauffe; t++) { joueur(); avancer(monde); }
   let nMin = org.n, nMax = org.n;
-  function pas() { joueur(); avancer(monde); if (org.n < nMin) nMin = org.n; if (org.n > nMax) nMax = org.n; }
-  const nees0 = org.etat.nees, mortes0 = org.etat.mortes;
-  const r = await compterRamassages(pas, o.tics);
-  const nees1 = org.etat.nees, mortes1 = org.etat.mortes;
-  const e = await echantillonner(pas, o.tics);
-  console.log(`scène ${o.scene}${o.scene === 'partie' ? ' (graine ' + o.graine + ')' : ' de rayon ' + o.rayon} ; après ${o.chauffe} tics de chauffe, deux fois ${o.tics} tics : ` +
-    `de ${nMin} à ${nMax} cellules ; mesure 1 : ${nees1 - nees0} naissances, ${mortes1 - mortes0} morts ; ` +
-    `mesure 2 : ${org.etat.nees - nees1} naissances, ${org.etat.mortes - mortes1} morts`);
-  console.log(`1. ramassages du tas : ${r.ramassages} ; tas : ${r.tas >= 0 ? '+' : ''}${r.tas} octets${globalThis.gc ? '' : ' (sans --expose-gc : un ramassage commencé pendant la chauffe peut finir dans la mesure)'}`);
-  console.log(`2. alloué pendant le tic : ${(e.tic / o.tics).toFixed(1)} octets par tic (${e.tic} octets échantillonnés) ; par tout src/logique/ (joueur scripté compris) : ${(e.logique / o.tics).toFixed(1)} ; par tout le processus, profil compris : ${(e.total / o.tics).toFixed(1)}`);
+  function tic() { avancer(monde); if (org.n < nMin) nMin = org.n; if (org.n > nMax) nMax = org.n; }
+  function pas() { joueur(); tic(); }
+  const compte = () => ({ nees: org.etat.nees, mortes: org.etat.mortes, ev: monde.evenements.length, cmd: monde.journal.length });
+  const ecart = (a, b) => `${b.nees - a.nees} naissances, ${b.mortes - a.mortes} morts, ${b.ev - a.ev} événements, ${b.cmd - a.cmd} commandes`;
+  const c0 = compte(), r = await compterRamassages(pas, o.tics);
+  const c1 = compte(), s = await compterRamassages(tic, o.tics);
+  const c2 = compte(), e = o.profil ? await echantillonner(pas, o.tics) : null, c3 = compte();
+  const sansGc = globalThis.gc ? '' : ' (sans --expose-gc : un ramassage commencé pendant la chauffe peut finir dans la mesure)';
+  console.log(`scène ${o.scene}${reference ? ' (graine ' + o.graine + ')' : ' de rayon ' + o.rayon} ; après ${o.chauffe} tics de chauffe, ${o.tics} tics par mesure : de ${nMin} à ${nMax} cellules ; ` +
+    `mesure 1 : ${ecart(c0, c1)} ; mesure 2 : ${ecart(c1, c2)}${e ? ' ; mesure 3 : ' + ecart(c2, c3) : ''}`);
+  console.log(`1. la partie entière${o.scene === 'partie' ? ' (joueur scripté compris)' : ''} : ramassages du tas : ${r.ramassages} ; tas : ${r.tas >= 0 ? '+' : ''}${r.tas} octets${sansGc} ; ` +
+    `objets jeunes : ${r.nouveaux} octets`);
+  console.log(`2. le tic seul${o.scene === 'partie' ? ' (joueur scripté en pause)' : ''} : ramassages : ${s.ramassages} ; objets jeunes alloués par le tic : ${s.nouveaux} octets, pour ${c2.ev - c1.ev} événements publiés`);
+  if (!e) process.exit(0);
+  console.log(`3. profil (joueur scripté compris, code optimisé compris) : alloué pendant le tic : ${(e.tic / o.tics).toFixed(1)} octets par tic (${e.tic} octets échantillonnés) ; par tout src/logique/ (joueur scripté compris) : ${(e.logique / o.tics).toFixed(1)} ; par tout le processus, profil compris : ${(e.total / o.tics).toFixed(1)}`);
   for (const [cle, taille] of e.parFonction.slice(0, 8)) console.log(`  ${(taille / o.tics).toFixed(1).padStart(8)} o/tic  ${cle}`);
 }

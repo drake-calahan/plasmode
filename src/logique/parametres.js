@@ -74,7 +74,7 @@ export const SCALAIRES = {
   modulationCoeur: [0.5, '-', 'modulation du prélèvement du cœur par le battement (collecte / relâche)'],
   coeurMobile: [3, '-', 'déplacement d\'un cœur affamé, une cellule par seconde à travers le corps : 3 vers le barycentre lissé de l\'absorption, 1 vers la voisine d\'où vient le plus fort flux net entrant de sucre, 2 vers la voisine la plus riche en sucre, 0 fixe'],
   tauBarycentre: [20, 's', 'lissage du barycentre de l\'absorption de nourriture (cible du cœur affamé)'],
-  coeurMorceau: [1, '-', '1 : un cœur dont le morceau (les cellules qui lui sont reliées par des pas ouverts) a moins de la moitié des cellules du corps passe, au plus une fois par seconde, dans le plus grand morceau, sur sa cellule aux plus grosses veines ; 0 : il y reste'],
+  coeurMorceau: [1, '-', '1 : un cœur dont le morceau (les cellules qui lui sont reliées par des pas ouverts) a moins de la moitié des cellules du corps passe, au plus une fois par seconde, dans le plus grand morceau si celui-ci a au moins 1,5 fois plus de cellules que le sien, sur sa cellule aux plus grosses veines (annoncé : coeurDeplace, cause « morceau ») ; 0 : il y reste'],
   faimCoeur: [0.05, 'concentration', 'le cœur est affamé quand le surplus de sucre (phi − phiCoeur) passe sous ce seuil'],
   tauRevenu: [10, 's', 'lissage du revenu (prélèvement du cœur par seconde)'],
   // --- intentions et coupes (commandes) ---
@@ -167,6 +167,8 @@ export function refusReglage(nom, valeur, k, K) {
 }
 
 const NOMBRE = v => typeof v === 'number' && Number.isFinite(v);
+// les paramètres qui ne prennent que des valeurs entières, validées par parametres() et par regler (pas de 1)
+const ENTIERS = new Set(['coeurMobile', 'departExtrapole', 'coeurMorceau', 'preconditionneur']);
 // un tableau de nombres rangés « à virgule » dès sa création (le moteur JavaScript change la représentation d'un tableau
 // d'entiers qui reçoit son premier nombre à virgule, et désoptimise les fonctions qui le lisent)
 const aVirgule = valeurs => { const t = Array.from(valeurs, () => 0.5); for (let a = 0; a < t.length; a++) t[a] = valeurs[a]; return t; };
@@ -202,9 +204,12 @@ export function parametres(surcharges = {}, K = 1) {
   // nombres, mêlés aux calculs des boucles chaudes, y seraient mis en boîte à chaque tic (allocations). La copie est faite
   // d'un gabarit dont chaque nombre est « à virgule », puis reçoit les vraies valeurs : un champ créé avec un entier
   // (Qh = 9) qui recevrait plus tard une valeur à virgule (commande regler) changerait de représentation, et les
-  // fonctions optimisées du tic qui lisent ces paramètres seraient désoptimisées.
+  // fonctions optimisées du tic qui lisent ces paramètres seraient désoptimisées. Les interrupteurs (ENTIERS) sont au
+  // contraire créés entiers : ils ne reçoivent jamais que des entiers (validés ici, et par regler), et un champ entier se
+  // lit sans allocation, même par l'interpréteur, alors qu'un champ à virgule y est mis en boîte à chaque lecture (une
+  // étape d'une fois par seconde, longtemps interprétée, lit coeurMorceau : rassemblerCoeurs).
   const gabarit = {};
-  for (const nom of Object.keys(P)) gabarit[nom] = Array.isArray(P[nom]) ? aVirgule(P[nom]) : 0.5;
+  for (const nom of Object.keys(P)) gabarit[nom] = Array.isArray(P[nom]) ? aVirgule(P[nom]) : ENTIERS.has(nom) ? 0 : 0.5;
   const Q = { ...gabarit };
   for (const nom of Object.keys(P)) if (!Array.isArray(P[nom])) Q[nom] = P[nom];
   return Q;

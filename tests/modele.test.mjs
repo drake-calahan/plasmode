@@ -20,9 +20,11 @@ test('modele.md : tableau des paramètres et ordre du tic à jour', () => {
 test('modele.md : chaque commande, événement, compte, cumul et stock du code y est nommé', () => {
   const { monde } = sceneReference();
   for (const type of Object.keys(monde.executeurs)) assert.ok(texte.includes(`{ type: '${type}'`), `commande ${type}`);
-  // événements : les types publiés dans src/logique (publier, et annonces préparées pour publierSi)
+  // événements : les types publiés dans src/logique (publier, annonces préparées pour publierSi, et annonces que publierSi
+  // reçoit créées sous condition : `cond === 1 ? { tic, type: '…', … } : …`)
   const sources = ['bilan', 'coeur', 'commandes', 'intention', 'sol'].map(f => readFileSync(new URL(`../src/logique/${f}.js`, import.meta.url), 'utf8')).join('\n');
-  const types = new Set([...sources.matchAll(/publier\(\w+, '(\w+)'/g), ...sources.matchAll(/tic: 0, type: '(\w+)'/g)].map(m => m[1]));
+  const types = new Set([...sources.matchAll(/publier\(\w+, '(\w+)'/g), ...sources.matchAll(/tic: 0, type: '(\w+)'/g),
+    ...sources.matchAll(/\{ tic, type: '(\w+)'/g)].map(m => m[1]));
   assert.ok(types.size >= 7, [...types].join(', '));
   for (const type of types) assert.ok(texte.includes(`| \`${type}\` |`), `événement ${type} absent du tableau des événements`);
   for (const c of monde.comptes) assert.ok(texte.includes(`| \`${c.nom}\` |`), `compte ${c.nom}`);
