@@ -13,7 +13,8 @@
 //   options : t (s, défaut 300), lignes (défaut 720), pas (pas de peau entre deux rangées, défaut 1), nom (défaut peau-kymo),
 //   ecart (rangées entre les deux d'une paire, défaut 3), temps (passe-haut dans le temps sur ±N rangées, défaut 0 : aucun),
 //   lisse (passe-bande le long du chemin, ±N pixels moins ±4N, au lieu du passe-haut ±12 : l'onde du pouls plutôt que la
-//   dentelle ; défaut 0), rang (−1, défaut : le plus long des cinq plus gros troncs ; 0 : le plus gros), regler (réglages du pilote, clé=valeur séparées par des virgules :
+//   dentelle ; défaut 0), rang (−1, défaut : le plus long des cinq plus gros troncs ; 0 : le plus gros), zoom (le tronc cadré
+//   en son milieu, Z fois plus près ; défaut 0 : la vue entière), regler (réglages du pilote, clé=valeur séparées par des virgules :
 //   &regler=derive=0,biaisFlux=1)
 // Captures : shots/<nom>-<profil>-<t>.jpg (kymographe, temps vers le bas ; à gauche brut, à droite ce qui bouge),
 // shots/<nom>-<profil>-<t>-tronc.jpg (le tronc cadré)
@@ -37,6 +38,11 @@ export default async (a) => {
     for (let k = 0; k + 1 < c.length; k++) { const a = c[k], b = c[k + 1];
       for (let e = 0; e < 4; e++) { if (b === a + DX[e] + W * DY[e]) s += M.Q[4 * a + e] * (M.phi[a] >= M.phi[b] ? 1 : -1); else if (a === b + DX[e] + W * DY[e]) s -= M.Q[4 * b + e] * (M.phi[b] >= M.phi[a] ? 1 : -1); } }
     return s; }, 1)`);
+  const deb = await ev(`__v2.reel((${p0.cellules[0]} % __v2.monde.W + 0.5) * 8, (Math.floor(${p0.cellules[0]} / __v2.monde.W) + 0.5) * 8)`);
+  const fin = await ev(`__v2.reel((${p0.cellules[p0.cellules.length - 1]} % __v2.monde.W + 0.5) * 8, (Math.floor(${p0.cellules[p0.cellules.length - 1]} / __v2.monde.W) + 0.5) * 8)`);
+  // &zoom=Z : le tronc cadré en son milieu, Z fois plus près (à la même définition d'écran) ; défaut 0 : la vue entière
+  const zk = Number(q.get('zoom') || 0);
+  if (zk > 0) await ev(`__v2.vue(${(deb[0] + fin[0]) / 2}, ${(deb[1] + fin[1]) / 2}, ${zk})`);
   const rows = [];
   let flux = 0, tic = await ev('__v2.monde.tick');
   for (let k = 0; k < lignes; k++) {
@@ -78,11 +84,9 @@ export default async (a) => {
   let mx = 0, mh = 1e-9; for (const r of R) for (const v of r) mx = Math.max(mx, v); for (const r of H) for (const v of r) mh = Math.max(mh, Math.abs(v));
   const img = R.map((r, k) => [...r.map(v => { const g = Math.min(1, v / mx * 1.2); return [g, g * 0.85, g * 0.5]; }), ...Array(6).fill([0, 0, 0]), ...H[k].map(v => { const g = 0.5 + 0.5 * Math.max(-1, Math.min(1, 2 * v / mh)); return [g, g, g]; })]);
   await ev(`__v2.deposer("${nom}-${info.profil}-${t}", ${JSON.stringify(img.map(r => r.map(c => c.map(v => +v.toFixed(3)))))}, 2)`);
-  const deb = await ev(`__v2.reel((${p0.cellules[0]} % __v2.monde.W + 0.5) * 8, (Math.floor(${p0.cellules[0]} / __v2.monde.W) + 0.5) * 8)`);
-  const fin = await ev(`__v2.reel((${p0.cellules[p0.cellules.length - 1]} % __v2.monde.W + 0.5) * 8, (Math.floor(${p0.cellules[p0.cellules.length - 1]} / __v2.monde.W) + 0.5) * 8)`);
   await ev(`__v2.vue(${(deb[0] + fin[0]) / 2}, ${(deb[1] + fin[1]) / 2}, 2.2)`); await ev(`__v2.capture("${nom}-${info.profil}-${t}-tronc")`); await ev('__v2.vue()');
   const accord = Math.sign(vitesse) === sf && sf !== 0 && Math.abs(vitesse) >= 2 && part >= 0.6 && rapport >= 1.3;
   return { t, profil: info.profil, agents: info.agents, D: p0.D, cellules: p0.cellules.length, pixels: L, lignes, dt: +(pas / 60).toFixed(4), duree: +(lignes * pas / 60).toFixed(1),
     debut: deb.map(v => +v.toFixed(1)), fin: fin.map(v => +v.toFixed(1)), fluxLogique: +flux.toFixed(2), signeFlux: sf,
-    ecartPaire: +(d * pas / 60).toFixed(4), temps: nT, lisse: nL, rang, eclat, regler: reg, pente: +pente.toFixed(3), vitesse: +vitesse.toFixed(2), partDansLeSens: +part.toFixed(3), paires: bons + mauvais, rapportAvalAmont: +rapport.toFixed(2), histogramme: hist, accord, erreurs: await erreurs() };
+    ecartPaire: +(d * pas / 60).toFixed(4), temps: nT, lisse: nL, rang, zoom: zk, pixelsParUnite: +z.toFixed(3), eclat, regler: reg, pente: +pente.toFixed(3), vitesse: +vitesse.toFixed(2), partDansLeSens: +part.toFixed(3), paires: bons + mauvais, rapportAvalAmont: +rapport.toFixed(2), histogramme: hist, accord, erreurs: await erreurs() };
 };
