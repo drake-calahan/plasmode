@@ -2,13 +2,15 @@
 // publiée ici telle quelle : un nom ajouté à une famille de l'annexe entre ici au même moment, et le test des textes ne
 // lit que cette liste. Les anciens noms et leurs remplaçants sont dans RENOMMAGE (table de renommage de [controles]) ; les
 // termes que la voix du carnet n'emploie jamais sont dans INTERDITS_CARNET. Données seules : aucun import, aucun accès au
-// monde ni au navigateur.
+// monde ni au navigateur. Le test du lexique en tient une copie figée, écrite depuis la conception : la liste est close,
+// on ne la retouche pas pour faire passer un texte ; un nom qui manque se signale, et la conception tranche.
 //
 // La règle des textes (tests/lexique.test.mjs ; l'outil de relevé est tests/aides/lexique.mjs, que le test des textes de
 // chaque lieu réutilise) :
-// - chaque forme refusée de RENOMMAGE est refusée en mot entier, première lettre en majuscule ou en minuscule, sauf dans
-//   les tournures que donne `sauf` (« Front commun », « La réserve », « Accoutumance vive ») ; « Autotomie » ne reste
-//   permise que sur les cartes de la pioche et du génome, où elle est l'allèle ;
+// - chaque forme refusée de RENOMMAGE est refusée en mot entier, première lettre en majuscule ou en minuscule, au
+//   singulier comme au pluriel (sur le premier mot d'une forme de plusieurs mots), sauf dans les tournures que donne
+//   `sauf` (« Front commun », « La réserve », « Accoutumance vive ») ; « Échanges », la ligne du bandeau, reste permis ;
+//   « Autotomie » ne reste permise que sur les cartes de la pioche et du génome, où elle est l'allèle ;
 // - un mot à majuscule au milieu d'une phrase est refusé s'il n'est pas un terme de la liste, les termes de plusieurs mots
 //   étant lus d'abord ; Mémoire, Curiosité et Réseau restent permis seuls (un locus, un réglage, une catégorie de
 //   marques) ;
@@ -19,8 +21,8 @@
 // sont dépliées, sans rien ajouter qu'elles ne nomment :
 // - « S (sucre), P (protéines), M (minéraux) » donne S, P et M, puis sucre, protéines et minéraux ;
 // - « Curiosité 0, 1 et 2 », « Garde Forte, Moyenne, Faible » et « Retenue Cueillir, Récolter, Piller » nomment un
-//   réglage et ses valeurs : le réglage seul, chaque valeur après lui, et chaque valeur seule (le bouton d'une valeur
-//   ne porte qu'elle).
+//   réglage et ses valeurs : le réglage seul, chaque valeur après lui, et chaque valeur seule quand c'est un mot (le
+//   bouton d'une valeur ne porte qu'elle).
 
 const gele = o => {
   if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); for (const v of Object.values(o)) gele(v); }
@@ -81,12 +83,14 @@ export const TERMES = gele([...new Set(Object.values(LEXIQUE).flat())]);
 /**
  * La table de renommage de [controles] : l'ancien terme, le terme unique qui le remplace, et les formes que le test
  * refuse. Une forme est un texte, ou { forme, sauf } (permise dans ces tournures seulement), ou { forme, cartes: true }
- * (permise seulement sur les cartes de la pioche et du génome).
+ * (permise seulement sur les cartes de la pioche et du génome). Le cahier du premier lieu jouable (§ 5.2) refuse aussi
+ * « Steiner » et « articulation » en mots entiers : ils suivent, sur leur ligne, les formes de la conception.
  */
 export const RENOMMAGE = gele([
   { ancien: 'Muer', unique: 'Exprimer', refuses: ['Muer'] },
   { ancien: 'Jonction de Steiner ; point d\'articulation ; front (structure)', unique: 'Fourche ; Charnière ; Avancée',
-    refuses: ['Jonction de Steiner', 'point d\'articulation', { forme: 'Front', sauf: ['Front commun'] }] },
+    refuses: ['Jonction de Steiner', 'point d\'articulation', { forme: 'Front', sauf: ['Front commun'] }, 'Steiner',
+      'articulation'] },
   { ancien: 'Marque Symbiose ; victoire Symbiose ; victoire Réseau', unique: 'Alliance ; Concorde ; Ouvrage',
     refuses: ['marque Symbiose', 'victoire Symbiose', 'victoire Réseau'] },
   { ancien: 'Locus Front ; Pouls ; Signal', unique: 'Largeur ; Rythme ; Conduction',

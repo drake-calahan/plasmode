@@ -1,11 +1,13 @@
 // PLASMODE v2 — distances géodésiques sur la maille : le chemin le plus court qui contourne les murs (sans passer entre
 // deux murs qui se touchent par un coin).
-// Sert aux appels du joueur (l'intention décroît avec la distance à parcourir, pas à vol d'oiseau), aux odeurs
-// de nourriture et à la portée du pouls. Métrique de chanfrein 5-7 : un pas droit vaut 5, un pas en diagonale 7
-// (erreur de moins de 5 % sur la distance vraie). Tout est entier : le résultat est le même sur toutes les machines.
+// Sert aux appels du joueur (l'intention décroît avec la distance à parcourir, pas à vol d'oiseau) et aux distances
+// entre sites des structures (structures/sites.js) ; l'odeur des gisements, elle, est euclidienne et traverse les murs
+// (sol.js). Métrique de chanfrein 5-7 : un pas droit vaut 5, un pas en diagonale 7 (erreur de moins de 5 % sur la
+// distance vraie). Tout est entier : le résultat est le même sur toutes les machines.
 // Avec des facteurs de longueur par arête (bruitLongueur du monde), chaque pas vaut 5 ou 7 fois le facteur de son arête :
-// les distances ne sont plus entières, on les calcule par l'algorithme de Dijkstra (tas binaire indexé, sans allocation),
-// avec seulement des additions et des comparaisons, donc toujours au bit près sur toutes les machines.
+// les distances ne sont plus entières, on les calcule par l'algorithme de Dijkstra (tas binaire indexé, sans allocation) ;
+// le pas multiplié par le facteur, il ne reste que des additions et des comparaisons, donc toujours au bit près sur
+// toutes les machines.
 // Le calcul est rare (une commande, une intention atteinte) : ses longues boucles restent longtemps interprétées, et
 // l'interpréteur met en boîte (une allocation) chaque nombre à virgule qu'il lit dans un tableau à virgule ou qu'il
 // calcule. Elles ne manient donc que des entiers : distances entières dans un tableau d'entiers sans facteurs, et avec
