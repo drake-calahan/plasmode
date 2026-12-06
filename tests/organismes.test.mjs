@@ -4,7 +4,7 @@
 // elle ; sa veine est coupée quand elle se ferme. Deux corps ne se croisent donc jamais par les coins.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { creerMonde, avancer, ouverte, arete } from '../src/logique/monde.js';
+import { creerMonde, avancer, ouverte, arete, ordre } from '../src/logique/monde.js';
 import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps, naitre, mourir } from '../src/logique/corps.js';
 import { evaluerPointes } from '../src/logique/pointes.js';
@@ -97,4 +97,45 @@ test('deux organismes : en 600 s, aucune veine ni aucun débit sur une diagonale
     }
   }
   assert.ok(fermees > 100, `${fermees} diagonales fermées par l'autre organisme vues : les corps doivent se toucher`);
+});
+
+test('deux organismes : une cellule libre que visent deux pointes va au premier servi de ordre(monde), qui change à chaque tic', () => {
+  for (const tic of [0, 1, 2, 3]) {
+    const { monde, a, b, c } = petitMonde();
+    naitre(monde, a, c(4, 5), 0.5); naitre(monde, b, c(6, 5), 0.5);
+    monde.front[c(4, 5)] = 1; monde.bdir[c(4, 5)] = 0;      // Est, vers (5, 5)
+    monde.front[c(6, 5)] = 1; monde.bdir[c(6, 5)] = 1;      // Ouest, vers (5, 5)
+    monde.chantier[0][c(4, 5)] = 10; monde.chantier[0][c(6, 5)] = 10;
+    monde.tic = tic;
+    const premier = ordre(monde)[0], second = premier === a ? b : a, pointe = { [a.id]: c(4, 5), [b.id]: c(6, 5) };
+    assert.equal(premier, tic % 2 === 0 ? a : b, 'l\'ordre tourne d\'un tic à l\'autre');
+    bourgeonner(monde);
+    assert.equal(monde.proprio[c(5, 5)], premier.id, `tic ${tic} : la cellule disputée`);
+    assert.deepEqual([premier.n, second.n], [2, 1]);
+    // le second trouve la voisine prise : sa pointe s'éteint, son chantier lui reste
+    assert.equal(monde.front[pointe[second.id]], 0);
+    assert.equal(monde.chantier[0][pointe[second.id]], 10);
+  }
+});
+
+// Deux corps au contact ne s'échangent jamais de cellule : une cellule d'un organisme ne passe à l'autre qu'après être
+// morte et redevenue libre, jamais d'un tic au suivant. (Mesuré : de 20 à 38 cellules de l'un au contact de l'autre au
+// plus fort, selon la graine.)
+test('deux organismes : au contact, jamais une cellule ne passe d\'un organisme à l\'autre (scène à deux organismes, graines 1 à 5, 600 s)', () => {
+  for (const graine of [1, 2, 3, 4, 5]) {
+    const { monde, orgs, joueurs } = sceneDeuxOrganismes({ graine }), avant = new Uint8Array(monde.N), L = monde.L;
+    let contactMax = 0;
+    for (let t = 1; t <= 6000; t++) {
+      avant.set(monde.proprio);
+      for (const j of joueurs) j.tic();
+      avancer(monde);
+      const p = monde.proprio;
+      for (let i = 0; i < monde.N; i++) if (avant[i] !== 0 && p[i] !== 0 && avant[i] !== p[i]) assert.fail(`graine ${graine}, tic ${monde.tic} : la cellule (${i % L}, ${(i / L) | 0}) passe de ${avant[i]} à ${p[i]}`);
+      if (t % 10) continue;
+      let contact = 0;
+      for (let a = 0; a < orgs[0].n; a++) { const i = orgs[0].liste[a]; for (let d = 0; d < 8; d++) if (p[i + monde.voisin[d]] === orgs[1].id) { contact++; break; } }
+      if (contact > contactMax) contactMax = contact;
+    }
+    assert.ok(contactMax >= 10, `graine ${graine} : au plus ${contactMax} cellules de l'un au contact de l'autre, les corps doivent se toucher`);
+  }
 });

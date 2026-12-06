@@ -132,7 +132,9 @@ Une onde excitable part du cœur. À chaque tic, pour chaque organisme :
 2. Si le tic est un multiple de `periodePouls`, le cœur bat : `tFeu[cœur]` = tic et il rejoint le front. S'il est mort,
    il renaît d'abord (§ 3.9).
 3. L'onde avance de `vitesseOnde` couches : chaque cellule du front allume ses voisines de l'organisme, par un pas
-   ouvert, qui ne sont plus réfractaires (tic − `tFeu` ≥ `refractaire`) ; elles forment le front suivant.
+   ouvert, qui ne sont plus réfractaires (tic − `tFeu` ≥ `refractaire`) ; elles forment le front suivant. Le long d'une
+   bande, la couche r (r ≥ 1) s'allume au tic du battement + ⌈r / `vitesseOnde`⌉ − 1, et une onde qui trouve la première
+   couche réfractaire meurt au cœur (`tests/regles.test.mjs`).
 
 Valeur de l'onde dans une cellule, avec a = tic − `tFeu` et T = `periodePouls` : w = f(a / T) si a < T,
 f(a / T − 1) si T ≤ a < 2T, 0 au-delà, où f(x) = 16·x·(0,5 − x) pour x < 0,5 et f(x) = −16·(x − 0,5)·(1 − x) sinon :
@@ -157,7 +159,7 @@ gisement non vide) + inertie
   g = (graine du monde + 0x9E3779B9·(id − 1)) xor (0x632BE5AB·(⌊tic / `epoqueBruit`⌋ + 1)) (en entiers de 32 bits) :
   il change toutes les `epoqueBruit` tics et diffère d'un organisme à l'autre ;
 - une voisine couverte de mucus frais (mucus > `mucusBloquant`) n'est pas notée, sauf si elle a un attrait (> 0), un
-  gisement non vide ou une odeur (> 0).
+  gisement non vide ou une odeur (> 0) (`tests/regles.test.mjs`).
 
 Si aucune voisine n'est notée, `front` = 0. Sinon `front` = 1, `score` = la meilleure note (la première direction en cas
 d'égalité), `bdir` = sa direction, `dirige` = 1 si cette voisine a un attrait > 0. Une cellule née a `front` = 2
@@ -179,14 +181,16 @@ f = min(1, (m − `mPompe0`) / (`mPompe1` − `mPompe0`)) si m > `mPompe0` et w 
 
 - Seuil du front : S = smax − (`largeur0` + `largeur1`·φmoy), où smax est la meilleure note d'une pointe dirigée et φmoy
   la concentration du sucre moyenne pondérée par la biomasse, toutes deux relevées au tic précédent (`org.etat.smax`,
-  `org.etat.phiMoy`). Riche, le front est large ; pauvre, seules les meilleures pointes avancent.
+  `org.etat.phiMoy`). Riche, le front est large ; pauvre, seules les meilleures pointes avancent
+  (`tests/regles.test.mjs`).
 - Une pointe dirigée (`front` = 1, `dirige` = 1) est servie si sa note ≥ S et φ > `phiPointe` : appétit a₀ = `gPointe`,
   seuil p = `phiPointe`.
 - Une pointe non dirigée avec φ > `phiExploratrice` est servie si elle a été élue au tic précédent (`elu` = 1) :
   a₀ = `gExploratrice`, p = `phiExploratrice`. Elle est aussi candidate à l'élection de ce tic, avec sa note augmentée de
   `wJeune`·(1 − âge / `ageJeune`) si son âge (tics depuis sa naissance) est inférieur à `ageJeune`. Dans chaque bloc de
   `bloc` × `bloc` cellules de la maille, la meilleure candidate (la première de `org.liste` en cas d'égalité) est élue
-  pour le tic suivant : une seule exploratrice par bloc (inhibition latérale), et le pseudopode qui avance garde le rôle.
+  pour le tic suivant : une seule exploratrice par bloc (inhibition latérale), et le pseudopode qui avance garde le rôle
+  (`tests/regles.test.mjs`).
 - smax et φmoy de ce tic sont gardés pour le suivant ; `org.etat.pointes` et `org.etat.exploratrices` comptent les
   pointes servies.
 
@@ -387,7 +391,7 @@ de son organisme par un pas ouvert, et pour chaque nutriment :
   exacte) ; (1 − `recyclage`)·`composition`·m brûle (`cumul.pertes`), `recyclage`·`composition`·m est compté comme
   rendu (`cumul.recycle`) ;
 - si nb = 0, tout va au sol de la cellule, comme détritus : réserve du sol += total, richesse portée au moins à
-  `richesseDetritus` (`cumul.detritus`).
+  `richesseDetritus` (`cumul.detritus` ; `tests/regles.test.mjs`).
 
 La cellule est retirée (ses champs vivants et ses 8 arêtes reviennent à leur valeur par défaut), laisse du mucus
 (mucus = 1) et `org.etat.mortes` augmente. Une coupe (§ 4) tue par `mourirAuSol` : toute la matière de la cellule
@@ -737,7 +741,7 @@ Le portage garde les règles et les valeurs par défaut de la version finale du 
    le prélèvement du cœur suit la loi du minimum (§ 3.3 ; facteur 1 à un nutriment).
 9. **Plusieurs organismes** : étapes en ordre tournant ; une cellule d'un autre organisme est un obstacle, et ferme
    comme un mur les diagonales dont elle est un coin (deux corps ne se croisent pas par les coins) ; une cellule
-   disputée va au premier servi.
+   disputée va au premier servi. Deux corps au contact ne s'échangent jamais de cellule (`tests/organismes.test.mjs`).
 10. **Le front du pouls** est relu dans `tFeu` à chaque tic (le prototype garde une liste) : même onde, rien de caché.
 11. **L'ordre des sommes** suit l'ordre de la maille et des organismes : au bit près, les deux modèles divergent vite
     (dynamique chaotique) ; la parité se mesure en moyenne, minimum et maximum sur plusieurs graines.
