@@ -2,7 +2,7 @@
 // le plus vite (t = 331 s), et l'on compare la luminance moyenne des pixels qui les montrent (matière seule) à une référence fixe :
 // la même mesure sur un tissu mûr (biomasse > 0,5, sans veine ni grain, né plus de 10 s avant), prise une fois au départ.
 //   node tools/conteneur.mjs tools/banc/pisteC-front.mjs --page v2.html --requete "mute&touch&dpr=2.6" --largeur 839 --hauteur 802
-//   autre départ : &debut=358
+//   autre départ : &debut=358 ; réglages du pilote : &regler=sursaut=1.2 (clé=valeur séparées par des virgules)
 // Captures : shots/pisteC-front-<âge en centièmes de seconde>.jpg, gros plan ×4 sur le front (âges moyens 0,25 à 1,5 s)
 import { outils } from './peau-outils.mjs';
 export default async (a) => {
@@ -10,9 +10,12 @@ export default async (a) => {
   if (!(await pret())) return { erreurs: await erreurs() };
   const q = new URLSearchParams(await a.eval('location.search'));
   const debut = Number(q.get('debut') || 331);
+  const reg = {};
+  for (const kv of (q.get('regler') || '').split(',').filter(x => x.includes('='))) { const [k, v] = kv.split('='); reg[k] = Number(v); }
   await ev('__v2.recommencer(true)');
+  if (Object.keys(reg).length) await ev(`__v2.regler(${JSON.stringify(reg)})`);
   await aller(debut - 5, 5);
-  const out = { etat: await resume() };
+  const out = { etat: await resume(), regler: reg };
   const tic0 = await ev('__v2.monde.tick');
   const murs = await ev(`(() => { const M = __v2.monde, P = __v2.peau, l = []; for (let a = 0; a < M.n && l.length < 60; a += 2) { const i = M.list[a]; if (P.mAff[i] > 0.5 && P.dentelle[4 * i + 1] === 0 && P.corps[4 * i + 3] === 0 && P.ne[i] < ${tic0} - 100) l.push(i); } return l; })()`);
   out.murs = murs.length;
