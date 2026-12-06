@@ -8,12 +8,12 @@ Ce document dit où va chaque chose et quelles règles le code doit respecter. L
 
 | Dossier | Rôle | Dépend de | Se teste |
 |---|---|---|---|
-| `src/logique/` | L'état du monde et ses règles : corps, veines, nutriments, structures, rivales, lieux. Aucun accès au navigateur. | rien | sous Node (`npm test`) |
-| `src/peau/` | Le rendu : textures écrites depuis l'état logique, agents GPU, veines, lentilles. | `logique` (lecture seule) | sur une vraie carte graphique (`tools/banc.ps1`) |
-| `src/interface/` | Les entrées (souris, doigts, clavier), la caméra, le HUD, le carnet, les menus. | `logique` (lecture, commandes) | sous Node pour la traduction des gestes, au banc pour le reste |
-| `src/jeu/` | La boucle principale, la campagne, la sauvegarde, le son, les modes. | les trois autres | au banc |
+| `src/logique/` | L'état du monde et ses règles : corps, veines, nutriments, squelette et structures, rivales, lieux ; la trame qu'il publie à chaque tic. Aucun accès au navigateur. | rien | sous Node (`npm test`, arène) |
+| `src/peau/` (et le pilote là où `docs/v2/peau.md` le place) | Le rendu : agents GPU et veines dessinés depuis les trames, lentilles. | la trame seule, par le lecteur de trame | sur une vraie carte graphique (`tools/banc.ps1`) |
+| `src/interface/` | Les entrées (souris, doigts, clavier), la caméra, le bandeau, les feuilles, le carnet, les lentilles, les textes. | la trame seule, par le lecteur de trame | sous Node pour les gestes, les textes et l'observateur, au banc pour le reste |
+| `src/jeu/` | La boucle principale, la partie, la sauvegarde, les modes. | les trois autres | sous Node pour la partie, au banc pour le reste |
 
-Une couche n'importe jamais une couche placée plus bas dans ce tableau. `src/logique/` n'importe que `src/logique/`.
+`src/logique/` n'importe que `src/logique/`. À partir du premier lieu jouable, la frontière entre la logique et l'écran est une trame en lecture seule, publiée à chaque tic : aucun module de `src/interface/` ni de `src/peau/` n'importe `src/logique/` ou `src/jeu/`, hors du lecteur de trame (`src/interface/lecteur-trame.js`, qui n'importe que la disposition de la trame, `src/logique/trame-format.js`). C'est `src/jeu/` qui assemble les trois autres. Un test des imports le vérifie.
 
 ## La logique : un état, des fonctions
 
@@ -24,7 +24,8 @@ L'état d'une partie est un seul objet, `monde`, fait de tableaux typés et de d
 - Une grille de `L × H` cellules, 8 voisines par cellule. Le bord de la grille est toujours un mur : aucune boucle ne teste les limites.
 - Une cellule a au plus un propriétaire (`proprio[i]`, 0 = libre, 1 à 4 = organisme).
 - Chaque cellule possède quatre arêtes : Est, Sud, Sud-Est, Sud-Ouest (`4·i + k`). Les quatre autres appartiennent aux voisines. Une arête n'existe qu'entre deux cellules du même organisme. Sa conductance `D` est la veine.
-- Longueur d'une arête : 1 (droite) ou √2 (diagonale), multipliée, si le monde a un `bruitLongueur` b > 0, par un facteur tiré une fois à la graine dans [1 − b, 1 + b] (tables `facteurLongueur`, `inverseLongueur`, `demiLongueur`, recalculées depuis la graine, jamais sauvegardées). Elle sert à la conductance (D / longueur), au volume et donc au coût des veines, et aux distances de l'attrait. b = 0 par défaut : longueurs exactes.
+- Longueur d'une arête : 1 (droite) ou √2 (diagonale), multipliée, si le monde a un `bruitLongueur` b > 0, par un facteur f_e tiré une fois à la graine dans [1 − b, 1 + b] (tables `facteurLongueur`, `inverseLongueur`, `demiLongueur`, recalculées depuis la graine, jamais sauvegardées). Elle sert à la conductance (D / longueur), au volume et donc au coût des veines. b = 0 par défaut (et dans les tests de symétrie et de parité) : longueurs exactes ; 0,15 en jeu.
+- Les distances (attrait d'un Appel, odeur des gisements, portée du pouls) se comptent en pas de chanfrein : pas_e = 5·f_e pour un pas droit, 7·f_e pour un pas en diagonale, lus en cellules par d/5 (`distances.js`). À b = 0 les pas sont entiers et le calcul suit l'algorithme de Dial à 8 seaux ; sinon Dijkstra sur un tas indexé, avec des additions et des comparaisons seules et un départage par indice, donc au bit près partout. Les murs bloquent ; un pas en diagonale est fermé si une de ses deux cellules de coin bloque.
 
 ### Ce que porte une cellule
 
