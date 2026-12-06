@@ -73,13 +73,24 @@ chaque passe, partie graines 7 à 11, bruit 0,15, obstacle, graphe maillé, croi
    section à une voisine restée dans le masque. L'ordre des cellules (par indice) fixe le tracé là où deux tracés sont
    possibles. **Diagonales au coin d'un mur** (consigne 4, défaut relevé par le contradicteur : deux veines de part et
    d'autre d'un mur mince en escalier se soudaient en une, avec un faux pont) : une adjacence diagonale entre deux
-   cellules du masque ne compte pas quand l'une des deux cellules de coin est un mur et que l'arête qui les joint n'est
-   pas une veine (D < seuilBas : fermée, D = 0, comme le corps les fermera, ou de simple tissu) ; une veine qui passe au
-   coin (corps actuel, arête diagonale ≥ seuilBas) garde son adjacence, de sorte que le résultat est juste avec ou sans
-   la fermeture des diagonales par le corps. Huit bits par cellule du masque près d'un mur (diagonales centre–coin et
-   entre voisines) indexent des tables de voisinage généralisées (65 536 entrées, calculées à la première demande) :
-   point simple (le fond passe par la brèche), degré et voisines en adjacence réduite. Les mêmes coupes valent pour les
-   liens nœud–site et les faces (§ 3).
+   cellules du masque ne compte pas quand l'une des deux cellules de coin est un mur, que l'autre n'est pas dans le
+   masque (celui d'avant l'amincissement) et que l'arête qui les joint n'est pas une veine (D < seuilBas : fermée, D = 0,
+   comme le corps les fermera, ou de simple tissu) ; une veine qui passe au coin (corps actuel, arête diagonale ≥
+   seuilBas) garde son adjacence, de sorte que le résultat est juste avec ou sans la fermeture des diagonales par le
+   corps. Quand l'autre cellule de coin est dans le masque, les deux cellules se touchent par elle : la diagonale ne
+   sépare rien et l'amincissement reste celui d'un masque sans mur (**décision 8 e** du directeur, deux régressions de la
+   première version de la coupe, qui coupait aussi ces diagonales : un cadre de veine dont l'intérieur de 4 × 2 a un mur
+   dans un coin gardait son coin et passait sa cellule de jonction dans la face, aire 9 et boucle annoncée au lieu de 8 ;
+   une cellule de mur au milieu d'un cordon de 3 gardait l'anneau de ses huit voisines au lieu du losange que la fusion
+   des nœuds proches efface, et le cordon devenait un cycle, T1 T2 P1 P2 CH1 CH2 au lieu de T1 P1 ; dans un cordon de 4,
+   le cycle autour du mur et de la cellule amincie sous lui existait déjà avant la coupe, T1 P1 P2 CH1, et revient à ce
+   résultat au lieu de T1 P1 P2 CH1 CH2). Quatre bits par cellule du masque près d'un mur (diagonales centre–coin ;
+   celles entre deux voisines ont le centre pour coin, qui est dans le masque, et ne sont jamais coupées), posés une fois
+   avant l'amincissement, indexent des tables de voisinage généralisées (65 536 entrées, calculées à la première
+   demande) : point simple (le fond passe par la brèche), degré et voisines en adjacence réduite. Les mêmes bits valent
+   pour les liens nœud–site et les brèches des faces (§ 3). Effet sur les scènes de référence : partie (graines 7 à 11,
+   et 9 avec bruit 0,15), obstacle (graines 7 à 9) et graphe maillé, résultats identiques ; scène de croissance, mêmes
+   événements, et le bout d'un tronc décalé d'une cellule près d'un mur à partir du tic 2 590.
 7. **Élagage** : une branche pendante de moins de `eperon` cellules et un brin isolé de moins de `brinIsole` cellules
    sont retirés (deux tours). **Ajout du portage** (`reamincir`) : après une coupe, les cellules voisines de l'éperon
    retiré et de sa cellule d'attache qui sont devenues simples sont amincies à leur tour (même règle de legs), pour que
@@ -115,9 +126,12 @@ Types de nœuds : bout, jonction, gisement, passage (cœur de degré 2), isolé.
   prototype (une face de plus pendant 28 passes) ; sans les cellules des proto-nœuds dans la boîte, le portage le perd
   aussi (faces identiques à 100 % des passes). L'aire d'une face compte les cellules du fond enfermées par le squelette :
   une cellule de veine que l'amincissement a retirée y entre (la cellule de jonction d'un cadre de veine : intérieur de
-  3 × 3, aire 10). Au coin d'un mur, la diagonale coupée (§ 2) garde le coin du cadre et c'est la cellule de jonction qui
-  passe dans la face (cadre dont l'intérieur de 4 × 2 a un mur : aire 9, boucle annoncée ; le prototype retire le coin et
-  compte 8, sous le seuil de 9).
+  3 × 3, aire 10). Au coin d'un mur, l'autre cellule de coin est le coin du cadre, dans le masque : la diagonale n'est pas
+  coupée (§ 2) et l'amincissement retire le coin comme sans mur (cadre dont l'intérieur de 4 × 2 a un mur dans un coin :
+  aire 8, sous le seuil de 9, pas de boucle, comme le prototype ; décision 8 e). Les brèches sont lues dans les bits de
+  coupe posés avant l'amincissement, pas refaites sur le squelette : une diagonale que l'amincissement a prise parce
+  que l'autre cellule de coin était dans le masque n'ouvre pas de brèche, et le graphe et les faces voient le même
+  squelette (faces = cycles).
 - **Corps** : composantes du corps de l'organisme ; deux cellules sont liées si l'arête qui les joint vit (D > 0).
 
 ## 4. Les détecteurs
@@ -612,7 +626,7 @@ D'où viennent les passes longues qui restent :
 | démentis : une coupe (pont, charnière) et une boucle, un tronc et une empreinte, visibles, jamais affichés sur les mêmes cellules ; celle qui est en sursis devient latente | deux affirmations contraires à l'écran (partie 24, obstacle 137 passes × paires coupe et boucle → 0) ; prix : retours de ponts dans l'obstacle 0,12 → 0,39 (§ 5) |
 | `reamincir` après l'élagage | squelette mince : pas de boucle sans aire comptée comme un cycle sans face (§ 2, § 10.1) |
 | fermeture : une cellule d'un autre organisme compte comme un mur ; une face compte le corps d'un rival à part du vide | deux veines de part et d'autre d'un brin d'un rival ne se soudent pas en un cordon qui l'englobe (§ 2, § 3) |
-| diagonale du masque coupée au coin d'un mur, sauf si l'arête est une veine | consigne 4 : rien ne passe en diagonale entre deux murs (§ 2, § 3) ; un cadre de veine au coin d'un mur garde son coin (aire 9 au lieu de 8, § 3) |
+| diagonale du masque coupée au coin d'un mur, sauf si l'arête est une veine ou si l'autre cellule de coin est dans le masque | consigne 4 : rien ne passe en diagonale entre deux murs (§ 2, § 3) ; là où le masque passe par l'autre coin, l'amincissement reste celui du prototype (décision 8 e : cadre de 4 × 2 avec un mur au coin, aire 8 et pas de boucle ; mur d'une cellule dans un cordon de 3, pas de cycle) |
 | site : amas de gisements collés (8-connexité, sauf une diagonale au coin d'un mur), un seul nœud | les grains du prototype, qui sont des composantes de cellules nourricières : des gisements collés (chaîne dont un maillon n'a pas de veine, contact par un coin) sont un seul nœud ; avec un nœud par gisement, un cycle perdu ou un faux pont et une fausse charnière (défaut 2, § 2) |
 | boîte des faces : toutes les cellules d'un nœud fusionné | une face qui longe un proto-nœud fusionné n'est pas perdue dans l'extérieur : graine 13, bruit 0,15, un anneau de 65 cellules vu pendant 28 passes par le portage seul (§ 3, § 10.1) |
 | suivi : cellules propres des pistes peintes par-dessus leurs dilatations | deux pistes voisines (deux troncs de part et d'autre d'un mur mince) ne se volent plus leurs votes (§ 5) |

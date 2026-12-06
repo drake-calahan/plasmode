@@ -341,6 +341,33 @@ test('structures : une diagonale au coin d\'un mur sans veine qui la traverse ne
   assert.equal(re.tableau.cycles, 1, 'une veine passe au coin du mur : un cycle'); assert.equal(e.X.nF, 1, 'et sa face');
 });
 
+// Décision 8 e du directeur : régressions de la coupe des diagonales au coin d'un mur (28db205). Une diagonale au coin
+// d'un mur dont l'autre cellule de coin est dans le masque ne sépare rien (ses deux cellules se touchent par cette
+// cellule) : la couper ne doit pas changer l'amincissement.
+test('structures : un cadre de veine dont l\'intérieur de 4 × 2 a un mur dans un coin enferme 8 cellules, sans boucle (décision 8 e)', () => {
+  for (const [mx, my] of [[0, 0], [3, 1], [1, 0], [3, 0], [0, 1]]) {
+    const d = mondeDessin(), L = d.monde.L, x0 = 40, y0 = 25, x1 = 45, y1 = 28;
+    veine(d, [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]], 30, 1); grain(d, x0 - 10, 26); veine(d, [[x0 - 10, 26], [x0, 26]], 30, 1);
+    d.monde.mur[(y0 + 1 + my) * L + x0 + 1 + mx] = 1;
+    const r = passer(d, 14), X = d.X;
+    assert.equal(r.tableau.cycles, 1, `mur en (${x0 + 1 + mx}, ${y0 + 1 + my}) : un cycle`); assert.equal(X.nF, 1, 'une face');
+    assert.equal(X.fAire[1], 8, `mur en (${x0 + 1 + mx}, ${y0 + 1 + my}) : la face enferme l'intérieur, 7 cellules et le mur (aire ${X.fAire[1]}, tissu ${X.fCorps[1]})`);
+    assert.equal(parType(r, 'boucle').length, 0, 'aire 8 < 9 : pas de boucle');
+  }
+});
+test('structures : une cellule de mur au milieu d\'un cordon de veine de 3 ne fait ni cycle ni coupe de plus (décision 8 e)', () => {
+  const cordon = (xs, rangs) => {
+    const d = mondeDessin(), L = d.monde.L; for (const x of xs) d.monde.mur[30 * L + x] = 1;
+    grain(d, 8, 30); grain(d, 62, 30); coeur(d, 8, 30);
+    for (const y of rangs) veine(d, [[8, 30], [12, y], [58, y], [62, 30]], 40, 1);
+    return passer(d, 14);
+  };
+  const sans = cordon([], [29, 30, 31]), avec = cordon([35], [29, 30, 31]);
+  assert.equal(sans.tableau.cycles, 0); assert.equal(types(sans), 'P T');
+  assert.equal(avec.tableau.cycles, 0, 'un mur d\'une cellule dans un cordon de 3 : pas de cycle autour de lui');
+  assert.equal(types(avec), 'P T', `même tronc et même pont que sans le mur : ${avec.structures.map(s => s.id)}`);
+});
+
 // un rival (second organisme) : ses cellules sont un obstacle pour la fermeture, et une face qui l'enferme le compte à part
 const rivalDe = d => creerCorps(d.monde, { nom: 'rival' });
 const cellRival = (d, rival, x, y) => { const i = y * d.monde.L + x; if (!d.monde.proprio[i] && !d.monde.mur[i]) naitre(d.monde, rival, i, 1); return i; };

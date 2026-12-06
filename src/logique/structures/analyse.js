@@ -77,15 +77,18 @@ export function ossature(X) {
 
 // Pas diagonaux du fond par une brèche : là où deux cellules du masque en diagonale ne sont pas adjacentes (diagonale
 // coupée au coin d'un mur, extraction.js), le fond passe entre elles : ses deux cellules de coin c et c2 (dont au moins un
-// mur) sont voisines. Rend la nouvelle hauteur de la pile.
+// mur) sont voisines. La coupe est lue dans les bits posés avant l'amincissement (X.coupe de l'une des deux cellules du
+// masque), pas refaite sur le squelette : une diagonale que l'amincissement a pu prendre parce que l'autre cellule de coin
+// était dans le masque n'ouvre pas de brèche (le graphe et les faces voient le même squelette). Rend la nouvelle hauteur
+// de la pile.
 // Après le test du mur (rare), les conditions sont toutes lues, sans court-circuit : une brèche qu'une partie rencontre
 // pour la première fois ne désoptimise pas les faces (elle le faisait vers la 500e passe de la scène à obstacle).
 function breches(monde, X, c, f, sp) {
-  const m = X.m, face = X.face, pile = X.pile, mur = monde.mur, D = monde.D, L = X.L, T = X.Tlo, mc = mur[c];
-  let c2 = c - L + 1; if ((mc || mur[c2]) && ((m[c2] === 0) & (face[c2] === 0) & (m[c + 1] !== 0) & (m[c - L] !== 0) & !(D[4 * (c - L) + 2] >= T))) { face[c2] = f; pile[sp++] = c2; }   // NE
-  c2 = c + L + 1; if ((mc || mur[c2]) && ((m[c2] === 0) & (face[c2] === 0) & (m[c + 1] !== 0) & (m[c + L] !== 0) & !(D[4 * (c + 1) + 3] >= T))) { face[c2] = f; pile[sp++] = c2; }      // SE
-  c2 = c + L - 1; if ((mc || mur[c2]) && ((m[c2] === 0) & (face[c2] === 0) & (m[c - 1] !== 0) & (m[c + L] !== 0) & !(D[4 * (c - 1) + 2] >= T))) { face[c2] = f; pile[sp++] = c2; }      // SO
-  c2 = c - L - 1; if ((mc || mur[c2]) && ((m[c2] === 0) & (face[c2] === 0) & (m[c - 1] !== 0) & (m[c - L] !== 0) & !(D[4 * (c - L) + 3] >= T))) { face[c2] = f; pile[sp++] = c2; }      // NO
+  const m = X.m, face = X.face, pile = X.pile, mur = monde.mur, cp = X.coupe, L = X.L, mc = mur[c];
+  let c2 = c - L + 1; if ((mc || mur[c2]) && ((m[c2] === 0) & (face[c2] === 0) & (m[c + 1] !== 0) & (m[c - L] !== 0) & ((cp[c - L] & 2) !== 0))) { face[c2] = f; pile[sp++] = c2; }   // NE : diagonale SE de c − L
+  c2 = c + L + 1; if ((mc || mur[c2]) && ((m[c2] === 0) & (face[c2] === 0) & (m[c + 1] !== 0) & (m[c + L] !== 0) & ((cp[c + 1] & 4) !== 0))) { face[c2] = f; pile[sp++] = c2; }      // SE : diagonale SO de c + 1
+  c2 = c + L - 1; if ((mc || mur[c2]) && ((m[c2] === 0) & (face[c2] === 0) & (m[c - 1] !== 0) & (m[c + L] !== 0) & ((cp[c - 1] & 2) !== 0))) { face[c2] = f; pile[sp++] = c2; }      // SO : diagonale SE de c − 1
+  c2 = c - L - 1; if ((mc || mur[c2]) && ((m[c2] === 0) & (face[c2] === 0) & (m[c - 1] !== 0) & (m[c - L] !== 0) & ((cp[c - L] & 4) !== 0))) { face[c2] = f; pile[sp++] = c2; }      // NO : diagonale SO de c − L
   return sp;
 }
 

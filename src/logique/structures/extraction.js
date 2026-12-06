@@ -40,10 +40,16 @@ export const SUPPR = new Uint8Array(256), DEG = new Uint8Array(256), ENT0 = new 
 })();
 
 // Diagonales coupées au coin d'un mur (consigne 4 : le corps fermera les arêtes diagonales au coin d'un mur) : une
-// adjacence diagonale entre deux cellules du masque ne compte pas quand l'une des deux cellules de coin est un mur et
-// que l'arête qui les joint n'est pas une veine (D < seuilBas) — fermée (D = 0) ou de simple tissu. Une veine qui passe au
-// coin (corps actuel) garde son adjacence. Huit bits par cellule du masque (X.coupe, posés par ancrer) : 0..3 diagonales
-// centre–coin NE, SE, SO, NO ; 4..7 diagonales entre voisines N–E, E–S, S–O, O–N (coins : le centre et NE, SE, SO, NO).
+// adjacence diagonale entre deux cellules du masque ne compte pas quand l'une des deux cellules de coin est un mur,
+// que l'autre n'est pas dans le masque (celui d'avant l'amincissement) et que l'arête qui les joint n'est pas une veine
+// (D < seuilBas) — fermée (D = 0) ou de simple tissu. Une veine qui passe au coin (corps actuel) garde son adjacence.
+// Quand l'autre cellule de coin est dans le masque, les deux cellules se touchent par elle : la diagonale ne sépare rien
+// et n'est pas coupée, pour que l'amincissement reste celui d'un masque sans mur (décision 8 e du directeur : coupée,
+// elle gardait le coin d'un cadre de veine et passait la cellule de jonction dans la face, aire 9 au lieu de 8 ; autour
+// d'une cellule de mur au milieu d'un cordon, elle gardait l'anneau des huit voisines au lieu du losange que la fusion
+// des nœuds proches efface, et le cordon devenait un cycle). Huit bits par cellule du masque (X.coupe, posés par ancrer) :
+// 0..3 diagonales centre–coin NE, SE, SO, NO ; 4..7 diagonales entre voisines N–E, E–S, S–O, O–N (coins : le centre et
+// NE, SE, SO, NO) — jamais posés : le centre est dans le masque, ces diagonales ne sont donc jamais coupées.
 // Tables des voisinages coupés, indice code | coupes << 8, calculées à la première demande : SUPPRC, DEGC, ENT0C, ENT1C
 // généralisent SUPPR, DEG, ENT0, ENT1 (une voisine en diagonale coupée n'est pas adjacente au centre ; le fond passe par
 // la brèche : ses deux cellules de coin deviennent adjacentes).
@@ -92,16 +98,16 @@ const COUPE_RANG = Int8Array.of(-1, -1, -1, -1, 8, 1, 4, 2);
 /** Bits de coupe de la cellule q du masque (0 loin des murs). */
 function coupesDe(monde, X, q) {
   const mur = monde.mur, L = X.L;
-  if (!(mur[q - L] | mur[q + L] | mur[q - 1] | mur[q + 1] | mur[q - L - 1] | mur[q - L + 1] | mur[q + L - 1] | mur[q + L + 1])) return 0;
-  const D = monde.D, T = X.Tlo; let k = 0;
-  if ((mur[q - L] || mur[q + 1]) && !(D[4 * (q - L + 1) + 3] >= T)) k |= 1;      // NE : arête SO de q − L + 1
-  if ((mur[q + 1] || mur[q + L]) && !(D[4 * q + 2] >= T)) k |= 2;               // SE : arête SE de q
-  if ((mur[q + L] || mur[q - 1]) && !(D[4 * q + 3] >= T)) k |= 4;               // SO : arête SO de q
-  if ((mur[q - 1] || mur[q - L]) && !(D[4 * (q - L - 1) + 2] >= T)) k |= 8;     // NO : arête SE de q − L − 1
-  if (mur[q - L + 1] && !(D[4 * (q - L) + 2] >= T)) k |= 16;                    // N–E : arête SE de N
-  if (mur[q + L + 1] && !(D[4 * (q + 1) + 3] >= T)) k |= 32;                    // E–S : arête SO de E
-  if (mur[q + L - 1] && !(D[4 * (q - 1) + 2] >= T)) k |= 64;                    // S–O : arête SE de O
-  if (mur[q - L - 1] && !(D[4 * (q - L) + 3] >= T)) k |= 128;                   // O–N : arête SO de N
+  if (!(mur[q - L] | mur[q + L] | mur[q - 1] | mur[q + 1])) return 0;          // une diagonale coupée a un mur pour coin, une 4-voisine
+  const D = monde.D, T = X.Tlo, m = X.m;
+  // 4-voisines murs, 4-voisines hors du masque (un mur n'y est jamais) ; tout est lu, sans court-circuit
+  const n = mur[q - L] !== 0, e = mur[q + 1] !== 0, s = mur[q + L] !== 0, o = mur[q - 1] !== 0;
+  const vn = m[q - L] === 0, ve = m[q + 1] === 0, vs = m[q + L] === 0, vo = m[q - 1] === 0;
+  let k = 0;
+  k |= ((n & ve) | (e & vn)) & !(D[4 * (q - L + 1) + 3] >= T);                 // NE : arête SO de q − L + 1
+  k |= (((e & vs) | (s & ve)) & !(D[4 * q + 2] >= T)) << 1;                     // SE : arête SE de q
+  k |= (((s & vo) | (o & vs)) & !(D[4 * q + 3] >= T)) << 2;                     // SO : arête SO de q
+  k |= (((o & vn) | (n & vo)) & !(D[4 * (q - L - 1) + 2] >= T)) << 3;           // NO : arête SE de q − L − 1
   return k;
 }
 
