@@ -111,6 +111,7 @@ export function etatOrganisme(K) {
     coeur: -1,             // cellule du cœur (-1 : aucune, ou mort jusqu'au battement suivant : coeur.js)
     coeurMort: -1,         // cellule où le cœur est mort, jusqu'au battement qui le fait renaître (-1 : aucune)
     tresor: zeros(),       // trésor de l'organisme, par nutriment (compte de matière)
+    repu: Array.from({ length: K }, () => 0),   // 1 : le cœur est repu de ce nutriment, son puits est éteint (coeur.js)
     revenu: zeros(),       // prélèvement du cœur, par seconde, lissé
     prelevement: zeros(),  // prélèvement du cœur au dernier tic, par seconde
     smax: 0.5,             // meilleure note d'une pointe dirigée au dernier tic (sélection du front ; -1e9 : aucune)

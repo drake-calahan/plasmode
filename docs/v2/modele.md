@@ -72,14 +72,16 @@ restent.
 
 - `org` : `id`, `nom`, `joueur`, `P` (paramètres, § 7), `liste` et `n` (ses cellules, dans un ordre stable et sauvegardé :
   une naissance ajoute au bout, une mort met la dernière cellule à la place de la morte), `etat`.
-- `org.etat` : `coeur` (cellule du cœur, −1 : aucune), `tresor[k]`, `revenu[k]`, `prelevement[k]` (§ 3.9) ; `smax`,
+- `org.etat` : `coeur` (cellule du cœur, −1 : aucune), `tresor[k]`, `repu[k]` (0 ou 1), `revenu[k]`, `prelevement[k]`
+  (§ 3.9) ; `smax`,
   `phiMoy` (sélection du front des pointes, § 3.3) ; `pointes`, `exploratrices` (pointes servies au dernier tic) ;
   `iterations` (du gradient conjugué au dernier tic, somme sur les nutriments) ; `reduction` (part des sorties du
   transport retirée au dernier tic faute de contenu, 0 quand le solveur a convergé, § 3.3) ; `baryPoids`, `baryX`, `baryY`
   (absorption lissée et ses moments) ; `nees`, `mortes` ; `cumul` (cumuls par nutriment depuis le début, § 3.11) ;
   `intentions`, `numeroIntention`, `visee` (§ 3.10) ; `bilan`, `vu` (§ 3.11) ; `mort` (organismeMort publié).
 - `monde.etat` : `gisements` (fiches, § 3.8 ; `gisements[0]` est vide), `regles` (options des règles, § 7), `cadre`
-  (la partie utile de la maille, pour les images).
+  (la partie utile de la maille, pour les images), `acte` (l'acte du lieu, qui donne les plafonds du trésor, § 3.9 ;
+  0 hors d'un lieu).
 - `monde.brule[k]`, `monde.apporte[k]` : ce qui a été brûlé, ce que le lieu a apporté en cours de partie (§ 6).
 - `monde.travail` : les tableaux de travail des règles, créés à l'installation, jamais sauvegardés : ce qu'une étape y
   écrit est lu plus loin dans le même tic (`phiFin`, `sK`, `usageAvant`, `volA` du transport aux veines et au tissu ;
@@ -210,19 +212,21 @@ la satisfaction du plus rare, celle du début du tic (un couplage retardé, donc
 - épaississement dT = `composition`·manque / `tauTissu` si manque > 0 et chantier ouvert, sinon 0 ;
 - consommation (Michaelis-Menten linéarisé) : c = (d₀ + dT) / (`demiSaturation` + φ⁺) ;
 - appétit de pointe a = a₀ si a₀ > 0, φ⁺ > p et chantier ouvert, sinon 0 ;
-- réserve : capacité cR = `capaciteReserve`·m, niveau ψ = réserve / cR (0 si la réserve est vide) ; échange
-  kr = cR / `tauRestitution` si φ⁺ < ψ, cR / `tauRemplissage` sinon ;
+- réserve : capacité cR = `capaciteReserve`·m, doublée dans le Lobe gras du cœur (Rc = 2·`capaciteReserve`·m, § 3.9),
+  niveau ψ = réserve / cR (0 si la réserve est vide) ; échange kr = cR / `tauRestitution` si φ⁺ < ψ, cR /
+  `tauRemplissage` sinon ;
 - pompe, si f > 0 : en systole (w > 0), injection J = `pompe`·réserve⁺·w·f, au plus réserve⁺ / dt (la pompe ne tire
   jamais plus que la réserve ne contient : une source fixe, bornée avant la résolution) ; en diastole (w < 0),
   aspiration : kr augmente de cR·`aspiration`·|w|·f ;
-- cœur : dans la cellule du cœur, s'il est vivant, si h = `prelevement`·(1 + `modulationCoeur`·onde du battement)·F
-  > 0 et si φ⁺ > `phiCoeur`, un puits h vers `phiCoeur`. F est le facteur de la loi du minimum : avec rₖ =
-  `prelevement`[k]·(φₖ − `phiCoeur`[k])⁺ / `composition`[k], lus au début du tic dans la cellule du cœur, F = min(1,
-  min des rⱼ / rₖ sur les autres nutriments j du tissu) (1 si rₖ = 0). Le cœur ne prend donc d'un nutriment du tissu
-  que dans la proportion de la composition, à hauteur de celui qu'il prendrait le moins : il ne thésaurise pas ce que
-  le corps ne pourrait pas employer faute d'un autre nutriment, qui reste au corps et au sol pour l'entretien et la
-  famine. F vaut 1 à un nutriment (la partie de référence n'en change pas d'un bit) et pour un nutriment hors du tissu
-  (`composition` 0).
+- retenue du Lobe (repli `retenueLobe` = 1, § 3.9) : dans le Lobe gras, tant que le trésor du nutriment est à 0,9 de son
+  plafond ou plus, kr = 0 quand φ⁺ < ψ (la réserve ne rend rien, diastole comprise ; la systole injecte toujours), sauf
+  en famine (s₀ = φ⁺ / (`demiSaturation` + φ⁺) < `sFaim`) ;
+- cœur : dans la cellule du cœur, s'il est vivant, si le cœur n'est pas repu de ce nutriment (§ 3.9) et si φ⁺ >
+  `phiCoeur`, un puits h = `prelevement`·(1 + `modulationCoeur`·w_c) vers `phiCoeur`. w_c est l'onde du pouls sur la
+  cellule du cœur, lue sur la phase du cœur (onde(tic mod `periodePouls`), § 3.1) : c'est celle de sa cellule tant qu'il
+  n'en a pas changé depuis son battement ; un cœur qui vient de passer sur une voisine, que l'onde a allumée un tic ou
+  deux après le battement, garde sa phase. Le cœur prélève chaque nutriment pour lui-même : la loi du minimum ne porte
+  que sur la construction (§ 3.6).
 
 L'inconnue est φ', la concentration de fin de pas. Pour chaque cellule :
 
@@ -277,7 +281,7 @@ satisfaction de ce nutriment, gardée dans `sK`) :
 | échange avec la réserve | kr·(φ*⁺ − ψ)·dt, au moins − (réserve⁺ − pompe) ; − (réserve⁺ − pompe) si la réserve est retenue | stock mobile → réserve (négatif : la réserve rend) |
 | pompe | min(J·dt, réserve⁺) | réserve → stock mobile pour la part (1 − `coutPompe`), brûlé pour la part `coutPompe` (`cumul.pompe`) |
 | absorption | `absorption`·dt·(1 − ψ / richesse), au plus la réserve du sol ; seulement si le sol de la cellule a de la réserve et une richesse > 0 et si la quantité est positive | sol → réserve (`cumul.extrait`) |
-| prélèvement du cœur | h·(φ*⁺ − `phiCoeur`)·dt, au moins 0 ; 0 si le cœur est retenu | stock mobile → trésor (§ 3.9) |
+| prélèvement du cœur | h·(φ*⁺ − `phiCoeur`)·dt, au moins 0 ; 0 si le cœur est retenu | stock mobile → trésor jusqu'à son plafond, le reste aux réserves du Lobe gras (§ 3.9) |
 
 L'usage de la cellule, remis à 0 au début de l'étape, reçoit `poidsFlux`·(appétit de pointe⁺ + absorption +
 prélèvement du cœur) / dt pour chaque nutriment ; les veines y ajouteront le flux net (§ 3.4). L'absorption de tous les
@@ -428,12 +432,29 @@ Une fois par seconde :
 Le cœur est la cellule `org.etat.coeur`, dont `tissu` vaut 1 (`placerCoeur` remet à 0 celle de l'ancien cœur, et lève
 une erreur si la cellule n'est pas à l'organisme : le cœur n'est jamais posé sur un mur ni sur un autre organisme).
 
-- **Prélèvement** : le puits h·(φ' − `phiCoeur`) du transport (§ 3.3), réduit à plusieurs nutriments par la loi du
-  minimum (facteur F, `tests/minimum.test.mjs` : sans second nutriment, le trésor reste vide et le sucre au corps et
-  au sol ; avant cette règle, il tenait 607 à 688 de sucre à 600 s, le gisement sous le corps était épuisé et le corps
-  mourait de faim à côté). La quantité prise q entre au trésor
-  (`crediterTresor`) : trésor += q, `cumul.coeur` += q ; ce qui dépasse `tresorMax` brûle (`cumul.gaspille`).
-  `prelevement` = q / dt ; `revenu` += (q / dt − `revenu`)·dt / `tauRevenu`, à chaque tic.
+- **Prélèvement** : le puits h·(φ' − `phiCoeur`) du transport (§ 3.3), chaque nutriment pour lui-même. La quantité
+  prise q (`crediterTresor`) remplit d'abord le trésor jusqu'au plafond du nutriment : trésor += min(q, (plafond −
+  trésor)⁺). Le reste va aux réserves du Lobe gras (`verserAuLobe`) au prorata de la place libre (Rc − réserve)⁺ de
+  chaque cellule, et, au-delà de la place libre totale, au prorata de Rc. Rien ne brûle au cœur : `cumul.gaspille`
+  reste nul. `cumul.coeur` += q ; `prelevement` = q / dt ; `revenu` += (q / dt − `revenu`)·dt / `tauRevenu`, à chaque
+  tic.
+- **Plafond** (`plafondCoeur(monde, org, k)`) : il vient de l'acte du lieu, `monde.etat.acte`. Il vaut [`plafondActeI`,
+  0, 0] à l'acte I (`plafondActeI` = 60, ou 120 au repli « puits éteint »), [120, 60, 0] à l'acte II et [200, 80, 45] à
+  l'acte III et après ; 0 pour un quatrième nutriment. Hors d'un lieu (acte 0 : les scènes du corps, ses essais et ses
+  outils), le trésor n'a pas de plafond et le cœur n'a pas de Lobe gras.
+- **Lobe gras** (`lobeGras(monde, c, sortie)`, à chaque tic, dans le transport) : les cellules du corps à distance ≤ 15
+  du cœur c, au plus 29. La distance est celle du chanfrein, pas droits 5 et diagonaux 7, sans le facteur de longueur
+  des arêtes ; un mur ou une cellule d'un autre organisme bloque, et ferme une diagonale dont elle est une cellule de
+  coin. La réserve d'une cellule du Lobe a une capacité doublée, Rc = 2·`capaciteReserve`·m, qui entre dans ψ comme
+  dans kr (§ 3.3). Une cellule qui sort du Lobe garde sa réserve, que l'échange ordinaire rend ensuite.
+- **Repu** (`evaluerRepu(monde, org)`, après les transferts du transport) : `repu[k]` passe à 1 si trésor_k ≥
+  plafond_k et si Σ réserve_k du Lobe ≥ 0,95·Σ Rc du Lobe, ce qu'annonce `coeurRepu` ; il repasse à 0 dès que trésor_k
+  < 0,9·plafond_k. Le cœur repu d'un nutriment ne le prélève plus : le puits est éteint tant que repu vaut 1 et que le
+  trésor est à 0,9 du plafond ou plus, si bien qu'une dépense qui le fait passer sous ce seuil rallume le puits au tic
+  suivant.
+- **Interrupteurs des replis** (cahier du jalon 1, § 2.4 ; éteints par défaut) : `plafondActeI` (ci-dessus),
+  `retenueLobe` (§ 3.3) et `rendreTresor` (le cœur affamé rend son trésor au stock de sa cellule ; sans effet tant que
+  la faim du cœur n'est pas comptée par pouls).
 - **Dépense** : `depenser(monde, org, k, quantite)` débite le trésor de `quantite`, qui brûle (`cumul.depense`), et rend
   true ; si le trésor ne suffit pas, si k n'est pas un nutriment ou si `quantite` n'est pas un nombre fini positif ou
   nul, elle rend false sans rien débiter.
@@ -491,7 +512,7 @@ comme la cible du joueur scripté du prototype.)
 
 `org.etat.cumul` cumule, par nutriment et depuis le début de la partie : `extrait` (du sol), `entretien`, `pompe`,
 `faim`, `pertes` (part brûlée du tissu résorbé ou mort), `perissable`, `recycle` (rendu à la réserve), `construit`
-(épaississement et cellules neuves), `coeur` (prélevé), `gaspille` (trop-plein du trésor), `detritus` (laissé au sol),
+(épaississement et cellules neuves), `coeur` (prélevé), `gaspille` (toujours nul : rien ne brûle au cœur, § 3.9), `detritus` (laissé au sol),
 `depense`.
 
 Une fois par seconde (`bilans`, organismes par identifiant), `org.etat.bilan` reçoit, pour chaque nutriment, la
@@ -545,6 +566,7 @@ liste vide). Chacun porte `tic` et `type`.
 | `gisementEpuise` | numero, k, x, y | une fois par gisement : la première seconde où son reste est nul |
 | `intentionAtteinte` | org, numero, x, y | une cellule de l'organisme occupe la cible de l'intention (vérifié à l'appel, puis une fois par seconde) |
 | `coupe` | org, cellules, x0, y0, x1, y1 | après chaque commande `couper` valide (cellules : le nombre de cellules tuées, 0 compris) |
+| `coeurRepu` | org, coeur, k | le cœur devient repu du nutriment k (§ 3.9) ; coeur : son rang dans les cœurs de l'organisme (0 : le cœur de départ) |
 | `coeurDeplace` | org, de, vers, cause = 'mort' ou 'morceau' | 'mort' : le cœur mort renaît (de : la cellule où il est mort) ; 'morceau' : le cœur passe dans le plus grand morceau du corps (§ 3.9) |
 | `refus` | commande, org, raison | une commande invalide (§ 4) |
 | `organismeMort` | org | une fois : la première seconde où l'organisme n'a plus aucune cellule |
@@ -583,7 +605,7 @@ concentration à peine négative est lue comme zéro par les règles, et la diff
 
 Seuls brûlent (`monde.brule[k]`) : l'entretien du tissu et des veines, la part de la pompe (`coutPompe`), la part non
 recyclée du tissu qui se résorbe ou d'une cellule qui meurt entourée, l'autodigestion du nutriment qui manque, le
-périssable, le trop-plein du trésor et ce que `depenser` débite. Le corps de départ et les gisements posés avant le
+périssable et ce que `depenser` débite (le trésor ne brûle jamais son trop-plein : il va au Lobe gras, § 3.9). Le corps de départ et les gisements posés avant le
 premier tic font partie du total initial ; ce que le lieu ajoute ensuite passe par `monde.apporte[k]`.
 
 ## 7. Les paramètres
@@ -662,6 +684,9 @@ Ce tableau est écrit par `node tools/modele.mjs --ecrire` à partir de `paramet
 | `coeurMorceau` | 1 | - | 1 : un cœur dont le morceau (les cellules qui lui sont reliées par des pas ouverts) a moins de la moitié des cellules du corps passe, au plus une fois par seconde, dans le plus grand morceau si celui-ci a au moins 1,5 fois plus de cellules que le sien, sur sa cellule aux plus grosses veines (annoncé : coeurDeplace, cause « morceau ») ; 0 : il y reste | 0 à 1, entier |
 | `faimCoeur` | 0,05 | concentration | le cœur est affamé quand le surplus de sucre (phi − phiCoeur) passe sous ce seuil | 0 à 0,5 |
 | `tauRevenu` | 10 | s | lissage du revenu (prélèvement du cœur par seconde) | non |
+| `plafondActeI` | 60 | matière | plafond du trésor de sucre d'un cœur à l'acte I : 60, ou 120 (repli « puits éteint ») | non |
+| `retenueLobe` | 0 | - | 1 : une cellule du Lobe gras ne rend rien de sa réserve tant que le trésor de son cœur est à 0,9 de son plafond ou plus, sauf en famine (satisfaction sous sFaim) (repli « repu ») ; 0 : éteint | non |
+| `rendreTresor` | 0 | - | 1 : après 3 pouls de faim, le cœur rend au stock de sa cellule au plus prelevement × (phiCoeur − phi)⁺ par seconde de son trésor (repli « mort avec un trésor ») ; 0 : éteint | non |
 | `intentionsMax` | 3 | - | intentions posées en même temps au plus | 1 à 8, entier |
 | `porteeIntention` | 60 | cellules | portée de l'attrait d'une intention (décroît avec la distance géodésique) | 10 à 200 |
 | `rayonCoupe` | 1,5 | cellules | une coupe détruit les cellules à moins de cette distance du segment | 0,5 à 5 |
@@ -681,9 +706,8 @@ Par nutriment (un tableau de longueur K ; valeur du sucre, nutriment 0 ; valeur 
 | `entretien` | 0,01 ; 0 | matière/(biomasse·s) | entretien du tissu : brûle ce nutriment (0 : le nutriment n'entretient pas) | non |
 | `entretienVeine` | 0,001 ; 0 | matière/(volume·s) | entretien des veines (× volume de veine) | non |
 | `composition` | 1,5 ; 0,5 | matière/biomasse | matière de ce nutriment dans une unité de biomasse (construire en exige toutes les parts) | non |
-| `prelevement` | 8 ; 8 | conductance | appétit du cœur : il prend prelevement × (1 + modulationCoeur × onde du battement) × (phi − phiCoeur) par seconde ; à plusieurs nutriments, dans la proportion de la composition (loi du minimum) | 0 à 40, par nutriment |
+| `prelevement` | 8 ; 8 | conductance | appétit du cœur (gCoeur) : il prend prelevement × (1 + modulationCoeur × onde du pouls sur sa cellule) × (phi − phiCoeur) par seconde, chaque nutriment pour lui-même, sauf quand il est repu de ce nutriment ; son trésor se remplit jusqu'au plafond de l'acte, le reste va aux réserves de son Lobe gras | 0 à 40, par nutriment |
 | `phiCoeur` | 0,6 ; 0,6 | concentration | le cœur ne prend que le surplus au-dessus de cette concentration | 0 à 2, par nutriment |
-| `tresorMax` | 1000 ; 1000 | matière | plafond du trésor ; ce qui dépasse brûle (gaspillage) | non |
 | `perte` | 0 ; 0 | 1/s | périssable : part du stock mobile et des réserves qui périt par seconde | non |
 | `poidsFlux` | 1 ; 1 | - | poids du flux de ce nutriment dans le flux qui fait grossir les veines et dans l'usage du tissu | non |
 
@@ -712,6 +736,10 @@ Options des règles (communes à tous les organismes, `installerRegles(monde, op
 - `semer(monde, org, cx, cy, r, { phi, m, psi })`, le corps de départ de ces scènes : un disque de rayon r, rogné à la
   maille (ni mur ni cellule déjà prise), cœur au centre ; le centre doit être une cellule libre de la maille et r un
   entier positif ou nul, sinon une erreur est levée et rien n'est semé.
+- `sceneDisqueNourri({ graine, cellules = 200, phi = 0,8, acte = 1 })` : la scène de J1-27 (cahier du jalon 1, § 2.2).
+  Maille de 26 × 26 ; les 200 cellules les plus proches du centre (distance au carré, puis indice) forment le corps
+  (m = 1, φ = 0,8, réserve au niveau ψ = 0,8), toutes les autres sont des murs ; un gisement de sucre inépuisable
+  (10 000, richesse φ) couvre le disque ; le cœur est au centre ; acte I (plafond 60).
 - `sceneCordon({ deuxGisements })` : l'expérience 1a du prototype, une bande de tissu de 11 × 52 cellules entre un
   gisement inépuisable et le cœur fixe, sans exploratrice ; avec `deuxGisements`, un second gisement sous le cœur.
 
@@ -733,13 +761,14 @@ Le portage garde les règles et les valeurs par défaut de la version finale du 
 4. **Les détritus.** Une cellule qui meurt seule ou qui est coupée laisse toute sa matière au sol ; le prototype la perd.
 5. **La construction par chantiers**, un par nutriment (loi du minimum) ; un chantier devenu inutile retourne au stock
    mobile (le prototype le garde). À un nutriment, l'épaississement va à la même vitesse.
-6. **Le trésor.** Le prélèvement du cœur entre au trésor, plafonné, et le trop-plein brûle ; le prototype le compte à
-   part (`aCoeur`). Le prélèvement n'est jamais négatif.
+6. **Le trésor.** Le prélèvement du cœur entre au trésor, plafonné par l'acte du lieu, et le trop-plein va aux
+   réserves du Lobe gras, dont la capacité est doublée ; le cœur repu cesse de prélever (§ 3.9, cahier du jalon 1).
+   Le prototype le compte à part (`aCoeur`). Le prélèvement n'est jamais négatif.
 7. **Le départ extrapolé** ne prend la variation que d'une cellule qui avait une solution au tic précédent ; le
    prototype la calcule sur la solution laissée par l'occupante précédente de la case. Seul le point de départ du
    solveur change.
 8. **Plusieurs nutriments** : le barycentre de l'absorption les somme tous ; les règles 1 et 2 du cœur lisent le sucre ;
-   le prélèvement du cœur suit la loi du minimum (§ 3.3 ; facteur 1 à un nutriment).
+   le cœur prélève chaque nutriment pour lui-même, avec son plafond (§ 3.9).
 9. **Plusieurs organismes** : étapes en ordre tournant ; une cellule d'un autre organisme est un obstacle, et ferme
    comme un mur les diagonales dont elle est un coin (deux corps ne se croisent pas par les coins) ; une cellule
    disputée va au premier servi. Deux corps au contact ne s'échangent jamais de cellule (`tests/organismes.test.mjs`).
@@ -781,8 +810,9 @@ Paramètres : `cap` → `capacite`, `capV` → `capaciteVeine`, `K` → `demiSat
 `periodePouls`, `refract` → `refractaire`, `vOnde` → `vitesseOnde`, `aspire` → `aspiration`, `mP0`, `mP1` → `mPompe0`,
 `mPompe1`, `gCoeur` → `prelevement`, `phiC` → `phiCoeur`, `pCoeur` → `modulationCoeur`, `tauBary` → `tauBarycentre`,
 `tol` → `tolerance` (critère d'arrêt différent : § 9, 3), `maxIt` → `iterationsMax`, `extrap` → `departExtrapole`. Les
-autres gardent leur nom. Absents du prototype : `tresorMax`, `perte`, `poidsFlux`, `tauRevenu`, `coeurMorceau`,
-`intentionsMax`, `porteeIntention`, `rayonCoupe`, `preconditionneur`, les options des règles et `bruitLongueur`.
+autres gardent leur nom. Absents du prototype : `perte`, `poidsFlux`, `tauRevenu`, `coeurMorceau`,
+`intentionsMax`, `porteeIntention`, `rayonCoupe`, `preconditionneur`, les interrupteurs des replis (`plafondActeI`,
+`retenueLobe`, `rendreTresor`), les options des règles et `bruitLongueur`.
 
 ## 11. Ce que le code garantit en plus des règles
 

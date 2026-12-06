@@ -66,10 +66,14 @@ function verifier(monde, org, k, ref, m) {
   return e;
 }
 
-/** La scène à deux nutriments sans aucun gisement du second ; `vide` : le corps de départ n'en a pas non plus. */
-function sansSecond(graine, vide) {
+/**
+ * La scène à deux nutriments sans aucun gisement du second ; `vide` : le corps de départ n'en a pas non plus. `acte` :
+ * l'acte du lieu (0 : hors d'un lieu, trésor sans plafond ; 1 : celui des scènes de partie, plafond [60, 0, 0]).
+ */
+function sansSecond(graine, vide, acte = 0) {
   const monde = creerMonde({ largeur: 140, hauteur: 70, graine, nutriments: 2 });
   installerRegles(monde);
+  monde.etat.acte = acte;
   for (const [k, x, y, rayon, q] of GISEMENTS2) if (k === 0) poserGisement(monde, { k, x, y, rayon, quantite: q, richesse: 1.5, odorat: 6 });
   const org = creerCorps(monde, { nom: 'joueur', joueur: true });
   semer(monde, org, 35, 35, 3);
@@ -92,9 +96,13 @@ test('loi du minimum : sans second nutriment nulle part, ni naissance ni tissu g
   }
 });
 
-test('loi du minimum : sans gisement du second nutriment, le corps pousse de son stock de départ puis s\'arrête (600 s, 5 graines)', () => {
+// À l'acte I (celui des scènes de partie, cahier du jalon 1, § 2.2). Hors d'un lieu, le
+// trésor n'a pas de plafond, et le cœur, qui prélève chaque nutriment pour lui-même (cahier du jalon 1, § 7.3, restes du
+// contrôle), thésaurise le sucre (581 à 670 à 600 s) ; le corps affamé meurt et renaît de son tissu rendu (8 à 15
+// naissances après 300 s, mesuré). Le plafond de l'acte et le repu l'en empêchent : 0 à 2 naissances après 300 s.
+test('loi du minimum : sans gisement du second nutriment, le corps pousse de son stock de départ puis s\'arrête (acte I, 600 s, 5 graines)', () => {
   for (const graine of GRAINES) {
-    const { monde, org, joueur } = sansSecond(graine, false), ref = releve(monde, org, 1), m = `graine ${graine}`;
+    const { monde, org, joueur } = sansSecond(graine, false, 1), ref = releve(monde, org, 1), m = `graine ${graine}`;
     let tot = 0, tard = 0;
     for (let t = 0; t < 6000; t++) {
       joueur.tic(); avancer(monde);
@@ -125,20 +133,20 @@ test('loi du minimum : le second nutriment retiré du sol à 240 s, la construct
   }
 });
 
-// Le prélèvement du cœur suit aussi la loi du minimum (modele.md § 3.3) : à plusieurs nutriments, il ne prend d'un
-// nutriment du tissu que dans la proportion de la composition, à hauteur de celui qu'il prendrait le moins. Un nutriment
-// que le corps ne peut pas employer faute d'un autre reste donc au corps et au sol, pour l'entretien et la famine à
-// venir, au lieu de dormir au trésor. Avant cette règle, à 600 s : sans second nutriment nulle part, trésor de 607 à 688
-// de sucre, gisement sous le corps épuisé, stock de sucre de 4 à 7 et 3 à 6 morts dans la dernière minute ; avec le seul
-// second nutriment du corps de départ, trésor de 582 à 670. Avec elle : trésor de 0 à 0,2, stock de sucre de 27 à 47
-// (de 78 à 96 avec le stock de départ), 207 à 573 du gisement sous le corps encore au sol.
-test('loi du minimum : un nutriment absent, le cœur ne thésaurise pas le sucre que le corps ne peut pas employer (600 s, 5 graines)', () => {
+// Le cœur ne thésaurise pas le sucre que le corps ne peut pas employer : le plafond de l'acte l'arrête (cahier du jalon 1,
+// § 7.3, tâche 1 : trésor plafonné, trop-plein aux réserves du Lobe gras, repu). Cet essai gardait la loi du minimum
+// sur le prélèvement du cœur (7b0a447 : trésor de 0 à 0,2) ; le cahier la retire (restes du contrôle : le cœur prélève
+// chaque nutriment pour lui-même) et la remplace par le plafond. Sans plafond (hors d'un lieu), à 600 s : sans second
+// nutriment nulle part, trésor de 607 à 688 de sucre, gisement sous le corps épuisé, stock de sucre de 4 à 7 ; avec le
+// seul second nutriment du corps de départ, trésor de 582 à 670. À l'acte I (plafond 60) : trésor 60, repu plus de
+// 4 600 tics sur 6 000, stock de sucre de 46 à 128, 48 à 500 du gisement sous le corps encore au sol (mesuré).
+test('trésor plafonné : un nutriment absent, le cœur s\'arrête au plafond de l\'acte et laisse le sucre au corps (acte I, 600 s, 5 graines)', () => {
   for (const vide of [true, false]) for (const graine of GRAINES) {
-    const { monde, org, joueur } = sansSecond(graine, vide), E = org.etat, m = `graine ${graine}, ${vide ? 'aucun second nutriment' : 'second nutriment du corps de départ seulement'}`;
+    const { monde, org, joueur } = sansSecond(graine, vide, 1), E = org.etat, m = `graine ${graine}, ${vide ? 'aucun second nutriment' : 'second nutriment du corps de départ seulement'}`;
     for (let t = 0; t < 6000; t++) { joueur.tic(); avancer(monde); }
     const B = E.bilan, sucre = B.mobile[0] + B.provision[0], g = monde.etat.gisements[1];
     const r = `${m} : trésor ${E.tresor.map(v => v.toFixed(1))}, stock de sucre ${sucre.toFixed(1)}, gisement sous le corps ${g.reste.toFixed(0)} sur ${g.initial}, ${org.n} cellules`;
-    assert.ok(E.tresor[0] <= 5, r);
+    assert.ok(E.tresor[0] <= 60 && E.tresor[1] <= 0, r);
     assert.ok(sucre >= 15, r);
     assert.ok(g.reste > 0, r);
   }

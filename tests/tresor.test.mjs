@@ -1,0 +1,90 @@
+// Trésor plafonné, Lobe gras et repu (cahier du jalon 1, § 7.3, tâche 1 ; critère J1-27, le test du § 4 du modèle de la
+// révision 3) ; et le prélèvement de chaque nutriment pour lui-même (reste du contrôle du corps, tâche 1).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { avancer, matiere } from '../src/logique/monde.js';
+import { sceneDisqueNourri, sceneDeuxNutriments } from '../src/logique/scenes.js';
+import { lobeGras, depenser } from '../src/logique/coeur.js';
+import { MUTATIONS } from '../src/logique/transport.js';
+
+// J1-27 se joue avec le repli « repu » ouvert (cahier, § 2.4 : retenueLobe, une cellule du Lobe ne rend rien de sa réserve
+// tant que le trésor est à 0,9 du plafond, sauf en famine). Sans lui, J1-27 est manqué : la systole et la restitution
+// tiennent le Lobe sous 0,95 de ΣRc (au plus 0,928, graine 1, 400 s), et le cœur n'est jamais repu (rapport du lot 0a).
+const PLAFOND = 60, GRAINES = [1, 2, 3, 4, 5], SURCHARGES = { retenueLobe: 1 };
+
+/**
+ * Joue le disque nourri de J1-27 (plafond 60 S) et rend ce qu'il faut juger : tic du trésor plein, tic du passage à repu
+ * et son annonce, prélèvement et brûlé pendant le repu, remplissage moyen du Lobe gras pendant le repu, prélèvement au
+ * tic qui suit une dépense de 15 % du plafond, plus grand écart relatif de matière.
+ */
+function jouerDisque(graine) {
+  const { monde, org } = sceneDisqueNourri({ graine, surcharges: SURCHARGES }), E = org.etat, P = org.P, depart = matiere(monde, 0), sortie = new Int32Array(64);
+  const r = { tPlein: -1, tRepu: -1, annonces: [], prisRepu: 0, ticsRepu: 0, lobe: 0, apresDepense: -1, ecart: 0, gaspille: 0 };
+  let vus = 0, tDepense = -1;
+  for (let t = 0; t < 4000 && (tDepense < 0 || monde.tic <= tDepense + 1); t++) {
+    const pris0 = E.cumul.coeur[0], repuAvant = E.repu[0];
+    avancer(monde);
+    const e = Math.abs(matiere(monde, 0) - depart) / Math.abs(depart); if (e > r.ecart) r.ecart = e;
+    for (; vus < monde.evenements.length; vus++) if (monde.evenements[vus].type === 'coeurRepu') r.annonces.push(monde.evenements[vus]);
+    const pris = E.cumul.coeur[0] - pris0;
+    if (r.tPlein < 0 && E.tresor[0] >= PLAFOND) r.tPlein = monde.tic;
+    if (r.tRepu < 0 && E.repu[0] === 1) r.tRepu = monde.tic;
+    if (tDepense >= 0 && monde.tic === tDepense + 1) r.apresDepense = pris;
+    if (repuAvant === 1 && E.repu[0] === 1 && tDepense < 0) {
+      // repu pendant tout ce tic : le puits est éteint, et le Lobe gras est mesuré
+      r.prisRepu += pris; r.ticsRepu++;
+      const n = lobeGras(monde, E.coeur, sortie);
+      let res = 0, rc = 0;
+      for (let a = 0; a < n; a++) { const i = sortie[a]; res += monde.provision[0][i]; rc += 2 * P.capaciteReserve[0] * monde.m[i]; }
+      r.lobe += res / rc;
+      // 60 s de repu, puis une dépense de 15 % du plafond
+      if (monde.tic === r.tRepu + 600) { assert.ok(depenser(monde, org, 0, 0.15 * PLAFOND)); tDepense = monde.tic; }
+    }
+  }
+  r.lobe /= Math.max(1, r.ticsRepu);
+  r.gaspille = E.cumul.gaspille ? E.cumul.gaspille[0] : 0;
+  return r;
+}
+
+/** Les seuils de J1-27 sur une partie jouée ; lève au premier manqué. `afficher` : écrit les valeurs mesurées. */
+function jugerDisque(graine, r, afficher = false) {
+  const m = `graine ${graine} : trésor plein au tic ${r.tPlein}, repu au tic ${r.tRepu}, Lobe à ${(100 * r.lobe).toFixed(1)} % de ΣRc pendant ${r.ticsRepu} tics de repu, prélevé pendant le repu ${r.prisRepu}, au tic après la dépense ${r.apresDepense}, écart de matière ${r.ecart.toExponential(2)}`;
+  if (afficher) console.log(`J1-27, ${m}`);
+  assert.ok(r.tPlein > 0 && r.tRepu > 0, m);
+  assert.ok(r.tRepu - r.tPlein <= 180, `repu au plus 3 pouls après le trésor plein — ${m}`);
+  assert.deepEqual(r.annonces.map(e => [e.tic, e.coeur, e.k]), [[r.tRepu - 1, 0, 0]], `une annonce coeurRepu au passage — ${m}`);
+  assert.ok(r.ticsRepu >= 600, m);
+  assert.equal(r.prisRepu, 0, `puits éteint tant que repu — ${m}`);
+  assert.equal(r.gaspille, 0, `aucun trop-plein brûlé — ${m}`);
+  assert.ok(r.lobe >= 0.7, `Lobe à 70 % de ΣRc au moins — ${m}`);
+  assert.ok(r.apresDepense > 0, `la dépense rallume le puits au tic suivant — ${m}`);
+  assert.ok(r.ecart <= 1e-12, `matière exacte — ${m}`);
+}
+
+test('J1-27 : disque nourri, plafond 60 S, graines 1 à 5 : repu au plus 3 pouls après le trésor plein, puits éteint, Lobe plein, reprise après une dépense, matière exacte', () => {
+  for (const graine of GRAINES) jugerDisque(graine, jouerDisque(graine), true);
+});
+
+test('J1-27 : la mutation ψ = res/(capR·m) dans le Lobe gras fait échouer le test', () => {
+  MUTATIONS.psiLobe = 1;
+  try {
+    assert.throws(() => jugerDisque(1, jouerDisque(1)), assert.AssertionError);
+  } finally { MUTATIONS.psiLobe = 0; }
+});
+
+// Reste du contrôle du corps (tâche 1) : depuis 7b0a447, la loi du minimum appliquée au prélèvement du cœur vidait le
+// trésor à deux nutriments (graines 1 à 3, 600 s : 0,2 à 1,0 de sucre, 0,1 à 0,4 du second). Le cœur prélève chaque
+// nutriment pour lui-même ; hors d'un lieu (acte 0), son trésor n'a pas de plafond. « Avant 7b0a447 » : la base du lot
+// (ac0e1e2) sans la loi du minimum au prélèvement du cœur, à 600 s : graine 1, 5,4 et 404,1 ; graine 2, 44,1 et 185,7 ;
+// graine 3, 4,3 et 277,1. (Le cahier cite les valeurs du portage ce250e4, mesurées avant les corrections du contrôle :
+// 5 et 195, 44 et 228, 5 et 221 ; l'écart vient de la base, le rapport du lot 0a le publie.)
+test('trésor : à deux nutriments, le cœur prélève chacun pour lui-même ; à 600 s, le trésor atteint au moins les valeurs d\'avant 7b0a447 (graines 1 à 3)', () => {
+  const avant = { 1: [5.4, 404.1], 2: [44.1, 185.7], 3: [4.3, 277.1] };
+  for (const graine of [1, 2, 3]) {
+    const { monde, org, joueurs } = sceneDeuxNutriments({ graine });
+    for (let t = 0; t < 6000; t++) { for (const j of joueurs) j.tic(); avancer(monde); }
+    const tresor = org.etat.tresor, m = `graine ${graine} : trésor ${tresor.map(v => v.toFixed(2))}, avant 7b0a447 ${avant[graine]}`;
+    console.log(`reste du contrôle, ${m}`);
+    assert.ok(tresor[0] >= avant[graine][0] - 0.05 && tresor[1] >= avant[graine][1] - 0.05, m);
+  }
+});

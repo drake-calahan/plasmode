@@ -40,8 +40,8 @@ export function mondeAleatoire(graine, { L = 64, H = 48, K = 2 } = {}) {
   for (let g = 0; g < 8; g++) poserGisement(monde, { k: g % K, x: 3 + alea.entier(L - 6), y: 3 + alea.entier(H - 6), rayon: 1 + alea.entier(3), quantite: 20 + alea.entier(40), richesse: 1 + alea.suivant(), odorat: 4 + alea.entier(4) });
   const a = creerCorps(monde, { nom: 'un', joueur: true, surcharges: { composition: K === 2 ? [1.5, 0.5] : [1.5] } });
   const b = creerCorps(monde, { nom: 'deux', surcharges: K === 2
-    ? { entretien: [0.01, 0.004], perte: [0, 0.002], pompe: 0.25, tresorMax: [40, 5], composition: [1.2, 0.8], mu: 1.5, bloc: 7 }
-    : { pompe: 0.25, tresorMax: [40], mu: 1.5, bloc: 7 } });
+    ? { entretien: [0.01, 0.004], perte: [0, 0.002], pompe: 0.25, composition: [1.2, 0.8], mu: 1.5, bloc: 7 }
+    : { pompe: 0.25, mu: 1.5, bloc: 7 } });
   semer(monde, a, centres[0][0], centres[0][1], 2, { phi: 1.2, psi: 1 });
   semer(monde, b, centres[1][0], centres[1][1], 2, { phi: 1.0, psi: 0.8 });
   return { monde, alea, orgs: [a, b] };

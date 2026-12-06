@@ -41,7 +41,13 @@
 import { ordre } from './monde.js';
 import { onde } from './pouls.js';
 import { blocDe } from './pointes.js';
-import { crediterTresor } from './coeur.js';
+import { crediterTresor, lobeGras, evaluerRepu, plafondCoeur } from './coeur.js';
+
+/**
+ * Interrupteurs d'essai des tests (des mutations qui doivent faire échouer leur test ; 0 en jeu) : psiLobe, ψ = res/(capR·m)
+ * dans le Lobe gras, au lieu de res/Rc avec Rc doublée (J1-27).
+ */
+export const MUTATIONS = { psiLobe: 0 };
 
 /** Tableaux de travail du transport (remplis puis lus dans le même tic). */
 export function installerTransport(monde) {
@@ -52,7 +58,6 @@ export function installerTransport(monde) {
   // puits du cœur, phiCoeur et dt du nutriment en cours, que lit retenir (un nombre à virgule passé en argument à une
   // fonction que l'optimiseur n'incorpore pas serait mis en boîte : une allocation par appel)
   T.bornes = new Float64Array(3);
-  T.fCoeur = new Float64Array(4);   // facteur du prélèvement du cœur de chaque nutriment (loi du minimum, au plus 4 nutriments)
   T.ea = new Int32Array(4 * N); T.eb = new Int32Array(4 * N); T.eg = new Float64Array(4 * N); T.n = 0; T.nE = 0;
   // cellules de l'organisme dans l'ordre de la maille (tri par comptage : par colonne, puis par ligne)
   T.tri = new Int32Array(N); T.triX = new Int32Array(N); T.compteX = new Int32Array(monde.L + 1); T.compteY = new Int32Array(monde.H + 1);
@@ -279,23 +284,19 @@ function transporterOrganisme(monde, org) {
   // ---- 3. chaque nutriment : assemblage, gradient conjugué, transferts ----
   const iTauM = 1 / P.tauTissu, iTauIn = 1 / P.tauRemplissage, iTauOut = 1 / P.tauRestitution, pompe = P.pompe, aspire = P.aspiration, gain = 1 - P.coutPompe;
   const mNeuve = P.mNeuve, absorption = P.absorption * dt;
+  // w_c, l'onde du pouls sur la cellule du cœur : lue sur la phase du cœur (l'âge de son dernier battement), qui est celle
+  // de sa cellule tant qu'il n'a pas changé de cellule depuis ; un cœur qui vient de passer sur une voisine garde sa phase
+  // (la cellule, allumée par l'onde un tic ou deux après le battement, retarderait le puits d'autant)
   const hc = E.coeur, coeurVivant = hc >= 0 && proprio[hc] === id, ondeCoeur = onde(tick % per, per);
   const extrap = P.departExtrapole === 1, L = monde.L;
-  // prélèvement du cœur selon la loi du minimum : il ne prend d'un nutriment du tissu que dans la proportion de la
-  // composition, à hauteur de celui qu'il prendrait le moins (prelevement × surplus au-dessus de phiCoeur, divisé par la
-  // composition ; lu au début du tic, à la cellule du cœur) ; il ne thésaurise pas ce que le corps ne pourrait pas
-  // employer faute d'un autre nutriment. Facteur 1 à un nutriment, et pour un nutriment hors du tissu.
-  const fC = T.fCoeur, ic = coeurVivant ? hc : 0;
-  for (let k = 0; k < K; k++) {
-    const ck = P.composition[k], ek = monde.phi[k][ic] - P.phiCoeur[k], rk = ck > 0 && ek > 0 ? P.prelevement[k] * ek / ck : 0;
-    let f = 1;
-    for (let j = 0; j < K; j++) {
-      const cj = P.composition[j]; if (j === k || !(cj > 0)) continue;
-      const ej = monde.phi[j][ic] - P.phiCoeur[j], rj = ej > 0 ? P.prelevement[j] * ej / cj : 0, r = rk > 0 ? rj / rk : 1;
-      if (r < f) f = r;
-    }
-    fC[k] = f;
-  }
+  // le Lobe gras du cœur (coeur.js, lobeGras) : ses cellules ont une réserve de capacité doublée, Rc = 2·capR·m, qui entre
+  // dans ψ = res/Rc comme dans kr ; le prélèvement qui dépasse le plafond du trésor va à leurs réserves (crediterTresor).
+  // Hors d'un lieu (acte 0 : trésor sans plafond, plafondCoeur), pas de Lobe gras : le cœur n'a pas de trop-plein
+  const avecLobe = coeurVivant && (monde.etat.acte | 0) >= 1;
+  const lobe = T.lobeMarque, lobeListe = T.lobeListe, nLobe = lobeGras(monde, avecLobe ? hc : -1, lobeListe);
+  T.lobeN[0] = nLobe;
+  for (let a = 0; a < nLobe; a++) lobe[lobeListe[a]] = 1;
+  const mutPsi = MUTATIONS.psiLobe | 0, retenueLobe = P.retenueLobe === 1, sLow = P.sFaim, modulation = P.modulationCoeur;
   const { x, x0, b, dg, S, C, iK, d0: d0t, dT: dTt, aGk: aGkt, kr: krt, psi: psit, J: Jt, qP, qR, vide } = T;
   let iterations = 0, baryP = 0, baryX = 0, baryY = 0, reduction = 0;
   for (let k = 0; k < K; k++) {
@@ -304,9 +305,13 @@ function transporterOrganisme(monde, org) {
     const sol = monde.reserve[k], richesse = monde.richesse[k];
     const cap = P.capacite[k], capV = P.capaciteVeine[k], capR = P.capaciteReserve[k], Kh = P.demiSaturation[k];
     const u0 = P.entretien[k], u1 = P.entretienVeine[k], comp = P.composition[k], pF = P.poidsFlux[k], perte = P.perte[k] * dt;
-    const entretient = u0 > 0 || u1 > 0, phiC = P.phiCoeur[k], hKb = P.prelevement[k] * (1 + P.modulationCoeur * ondeCoeur) * fC[k];
-    let aHeart = -1;
-    T.bornes[0] = hKb; T.bornes[1] = phiC; T.bornes[2] = dt;
+    const entretient = u0 > 0 || u1 > 0, phiC = P.phiCoeur[k], gC = P.prelevement[k];
+    // le puits du cœur est éteint quand il est repu de ce nutriment (repu et trésor à 0,9 du plafond au moins : une dépense
+    // sous ce seuil le rallume au tic suivant) ; retenueLobe : la réserve d'une cellule du Lobe ne rend rien tant que le
+    // trésor est à 0,9 du plafond, sauf en famine
+    const plafond = plafondCoeur(monde, org, k), haut = E.tresor[k] >= 0.9 * plafond, repu = (E.repu[k] === 1) & haut;
+    const retient = retenueLobe & haut;
+    let aHeart = -1, hKb = 0;
     for (let a = 0; a < n; a++) {
       const i = liste[a], mi = m[i], vi = vol[i], Cm = cap * mi + capV * vi, Ct = Cm * iDt; C[a] = Cm;
       const ph = phi[i], phr = ph > 0 ? ph : 0;
@@ -316,19 +321,26 @@ function transporterOrganisme(monde, org) {
       const dT = manque > 0 && ouvert ? comp * manque * iTauM : 0;
       const ik = 1 / (Kh + phr), c = (d0 + dT) * ik;
       const aG = aGt[a] > 0 && phr > prt[a] && ouvert ? aGt[a] : 0, pr = prt[a];
-      const cR = capR * mi, pv = prov[i], psi = pv > 0 ? pv / cR : 0;
+      const dansLobe = lobe[i] !== 0, cR = dansLobe ? 2 * capR * mi : capR * mi, cPsi = mutPsi === 1 ? capR * mi : cR;
+      const pv = prov[i], psi = pv > 0 ? pv / cPsi : 0;
       let kr = cR * (phr < psi ? iTauOut : iTauIn), J = 0;
       const wi = w[a], f = fm[a];
       if (f > 0) { if (wi > 0) J = pompe * (pv > 0 ? pv : 0) * wi * f; else kr -= cR * aspire * wi * f; }
+      // retenueLobe : la réserve ne rend rien au stock (pas de restitution quand φ < ψ, diastole comprise) ; la systole,
+      // qui injecte, reste
+      const garde = retient & dansLobe & (phr * ik >= sLow) & (phr < psi);
+      kr = garde !== 0 ? 0 : kr;
       // la pompe tire de la réserve au plus ce qu'elle contient : une source fixe, bornée avant la résolution
       const Jmax = (pv > 0 ? pv : 0) * iDt; J = J < Jmax ? J : Jmax;
       let diag = Ct + c + aG + kr, rhs = Ct * ph + aG * pr + kr * psi + gain * J;
-      if (i === hc && coeurVivant && hKb > 0 && phr > phiC) { diag += hKb; rhs += hKb * phiC; aHeart = a; }
+      // puits du cœur : gCoeur·(1 + pCoeur·w_c), si φ_c > φC et hors repu
+      if (i === hc && coeurVivant && repu === 0 && phr > phiC) { hKb = gC * (1 + modulation * ondeCoeur); diag += hKb; rhs += hKb * phiC; aHeart = a; }
       dg[a] = diag; b[a] = rhs;
       x0[a] = ph;
       if (extrap) { const v = ph + variation[i]; x[a] = v > 0 ? v : 0; } else x[a] = ph;
       iK[a] = ik; d0t[a] = d0; dTt[a] = dT; aGkt[a] = aG; krt[a] = kr; psit[a] = psi; Jt[a] = J; vide[a] = 0;
     }
+    T.bornes[0] = hKb; T.bornes[1] = phiC; T.bornes[2] = dt;
     // résolution, puis termes bornés : un terme dont l'activité se décide au début du tic (le puits du cœur, l'appétit
     // d'une pointe) ou qui puise dans un compte (chantier, réserve) devient une source quand la concentration de fin de
     // pas passe sous sa cible. S'il « rendrait » plus que son compte ne contient (le cœur ne rend jamais ; un chantier ou
@@ -421,6 +433,8 @@ function transporterOrganisme(monde, org) {
     crediterTresor(monde, org, k, upTheta);
   }
   E.iterations = iterations; E.reduction = reduction;
+  evaluerRepu(monde, org);
+  for (let a = 0; a < nLobe; a++) lobe[lobeListe[a]] = 0;
   // barycentre de l'absorption, lissé en tauBarycentre (moments lissés : leur rapport est le barycentre)
   const kB = dt / P.tauBarycentre;
   E.baryPoids += kB * (baryP - E.baryPoids); E.baryX += kB * (baryX - E.baryX); E.baryY += kB * (baryY - E.baryY);

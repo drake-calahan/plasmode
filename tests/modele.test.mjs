@@ -9,6 +9,7 @@ import { SCALAIRES, PAR_NUTRIMENT, REGLABLES } from '../src/logique/parametres.j
 import { CUMULS, STOCKS } from '../src/logique/corps.js';
 import { avancer, ouverte, arete } from '../src/logique/monde.js';
 import { sceneReference, creerJoueurPrototype } from '../src/logique/scenes.js';
+import { plafondCoeur } from '../src/logique/coeur.js';
 
 const texte = readFileSync(FICHIER, 'utf8');
 
@@ -86,7 +87,7 @@ test('modele.md : cinq équations (veines, tissu, absorption, cœur et trésor, 
       const phiEtoile = monde.solution[0][c], puits = h > 0 && Math.max(avant.phi[c], 0) > P.phiCoeur[0];
       const q = puits ? Math.max(h * (Math.max(phiEtoile, 0) - P.phiCoeur[0]) * dt, 0) : 0;
       assert.ok(proche(org.etat.prelevement[0], q / dt), `prélèvement au tic ${avant.tic} : ${org.etat.prelevement[0]} contre ${q / dt}`);
-      assert.ok(proche(org.etat.tresor[0], Math.min(avant.tresor + q, P.tresorMax[0])), `trésor au tic ${avant.tic}`);
+      assert.ok(proche(org.etat.tresor[0], Math.min(avant.tresor + q, plafondCoeur(monde, org, 0))), `trésor au tic ${avant.tic}`);
       assert.ok(proche(org.etat.revenu[0], avant.revenu + (q / dt - avant.revenu) * dt / P.tauRevenu), `revenu au tic ${avant.tic}`);
       if (q > 0) vus.coeur++;
     }

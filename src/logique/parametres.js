@@ -77,6 +77,10 @@ export const SCALAIRES = {
   coeurMorceau: [1, '-', '1 : un cœur dont le morceau (les cellules qui lui sont reliées par des pas ouverts) a moins de la moitié des cellules du corps passe, au plus une fois par seconde, dans le plus grand morceau si celui-ci a au moins 1,5 fois plus de cellules que le sien, sur sa cellule aux plus grosses veines (annoncé : coeurDeplace, cause « morceau ») ; 0 : il y reste'],
   faimCoeur: [0.05, 'concentration', 'le cœur est affamé quand le surplus de sucre (phi − phiCoeur) passe sous ce seuil'],
   tauRevenu: [10, 's', 'lissage du revenu (prélèvement du cœur par seconde)'],
+  // --- interrupteurs des replis (cahier du jalon 1, § 2.4 ; éteints par défaut) ---
+  plafondActeI: [60, 'matière', 'plafond du trésor de sucre d\'un cœur à l\'acte I : 60, ou 120 (repli « puits éteint »)'],
+  retenueLobe: [0, '-', '1 : une cellule du Lobe gras ne rend rien de sa réserve tant que le trésor de son cœur est à 0,9 de son plafond ou plus, sauf en famine (satisfaction sous sFaim) (repli « repu ») ; 0 : éteint'],
+  rendreTresor: [0, '-', '1 : après 3 pouls de faim, le cœur rend au stock de sa cellule au plus prelevement × (phiCoeur − phi)⁺ par seconde de son trésor (repli « mort avec un trésor ») ; 0 : éteint'],
   // --- intentions et coupes (commandes) ---
   intentionsMax: [3, '-', 'intentions posées en même temps au plus'],
   porteeIntention: [60, 'cellules', 'portée de l\'attrait d\'une intention (décroît avec la distance géodésique)'],
@@ -97,9 +101,8 @@ export const PAR_NUTRIMENT = {
   entretien: [0.01, 0, 'matière/(biomasse·s)', 'entretien du tissu : brûle ce nutriment (0 : le nutriment n\'entretient pas)'],
   entretienVeine: [0.001, 0, 'matière/(volume·s)', 'entretien des veines (× volume de veine)'],
   composition: [1.5, 0.5, 'matière/biomasse', 'matière de ce nutriment dans une unité de biomasse (construire en exige toutes les parts)'],
-  prelevement: [8, 8, 'conductance', 'appétit du cœur : il prend prelevement × (1 + modulationCoeur × onde du battement) × (phi − phiCoeur) par seconde ; à plusieurs nutriments, dans la proportion de la composition (loi du minimum)'],
+  prelevement: [8, 8, 'conductance', 'appétit du cœur (gCoeur) : il prend prelevement × (1 + modulationCoeur × onde du pouls sur sa cellule) × (phi − phiCoeur) par seconde, chaque nutriment pour lui-même, sauf quand il est repu de ce nutriment ; son trésor se remplit jusqu\'au plafond de l\'acte, le reste va aux réserves de son Lobe gras'],
   phiCoeur: [0.6, 0.6, 'concentration', 'le cœur ne prend que le surplus au-dessus de cette concentration'],
-  tresorMax: [1000, 1000, 'matière', 'plafond du trésor ; ce qui dépasse brûle (gaspillage)'],
   perte: [0, 0, '1/s', 'périssable : part du stock mobile et des réserves qui périt par seconde'],
   poidsFlux: [1, 1, '-', 'poids du flux de ce nutriment dans le flux qui fait grossir les veines et dans l\'usage du tissu'],
 };
@@ -167,8 +170,9 @@ export function refusReglage(nom, valeur, k, K) {
 }
 
 const NOMBRE = v => typeof v === 'number' && Number.isFinite(v);
-// les paramètres qui ne prennent que des valeurs entières, validées par parametres() et par regler (pas de 1)
-const ENTIERS = new Set(['coeurMobile', 'departExtrapole', 'coeurMorceau', 'preconditionneur']);
+// les paramètres qui ne prennent que des valeurs entières, validées par parametres() et par regler (pas de 1) : les
+// interrupteurs
+const ENTIERS = new Set(['coeurMobile', 'departExtrapole', 'coeurMorceau', 'preconditionneur', 'plafondActeI', 'retenueLobe', 'rendreTresor']);
 // un tableau de nombres rangés « à virgule » dès sa création (le moteur JavaScript change la représentation d'un tableau
 // d'entiers qui reçoit son premier nombre à virgule, et désoptimise les fonctions qui le lisent)
 const aVirgule = valeurs => { const t = Array.from(valeurs, () => 0.5); for (let a = 0; a < t.length; a++) t[a] = valeurs[a]; return t; };
@@ -199,6 +203,9 @@ export function parametres(surcharges = {}, K = 1) {
   if (P.departExtrapole !== 0 && P.departExtrapole !== 1) throw new RangeError('parametres : departExtrapole vaut 0 ou 1');
   if (P.coeurMorceau !== 0 && P.coeurMorceau !== 1) throw new RangeError('parametres : coeurMorceau vaut 0 ou 1');
   if (P.preconditionneur !== 0 && P.preconditionneur !== 1) throw new RangeError('parametres : preconditionneur vaut 0 ou 1');
+  if (P.plafondActeI !== 60 && P.plafondActeI !== 120) throw new RangeError('parametres : plafondActeI vaut 60 ou 120');
+  if (P.retenueLobe !== 0 && P.retenueLobe !== 1) throw new RangeError('parametres : retenueLobe vaut 0 ou 1');
+  if (P.rendreTresor !== 0 && P.rendreTresor !== 1) throw new RangeError('parametres : rendreTresor vaut 0 ou 1');
   if (!(P.composition.some(c => c > 0))) throw new RangeError('parametres : le tissu doit contenir au moins un nutriment');
   // une copie littérale : l'objet construit propriété par propriété est un dictionnaire pour le moteur JavaScript, et ses
   // nombres, mêlés aux calculs des boucles chaudes, y seraient mis en boîte à chaque tic (allocations). La copie est faite

@@ -210,3 +210,41 @@ export function sceneCordon({ graine = 7, deuxGisements = false, surcharges = {}
   monde.etat.cadre = [14, 8, 78, 33];
   return { monde, org };
 }
+
+/**
+ * Le disque nourri de J1-27 (cahier du jalon 1, § 2.2) : les `cellules` cellules libres les plus proches du centre
+ * d'une maille de 26 × 26, rangées par (dx² + dy², indice), de biomasse 1, posées sur un gisement inépuisable de richesse
+ * `phi` qui tient leur concentration et leurs réserves vers ce niveau (φ ≈ 0,8) ; tout le reste de la maille est mur,
+ * si bien qu'aucune pointe ne trouve de voisine libre et que le disque garde ses cellules. Concentration de départ
+ * `phi`, réserves au niveau `phi` de leur capacité ordinaire ; cœur au centre ; acte `acte` (1 : plafond du trésor
+ * [60, 0, 0], monde.etat.acte, coeur.js). Rien n'y est tiré au hasard : la graine ne change pas la partie.
+ * @returns {{ monde, org }}
+ */
+export function sceneDisqueNourri({ graine = 1, cellules = 200, phi = 0.8, acte = 1, surcharges = {}, regles = {} } = {}) {
+  const cote = 26, c = cote >> 1, monde = creerMonde({ largeur: cote, hauteur: cote, graine, nutriments: 1 });
+  installerRegles(monde, regles);
+  monde.etat.acte = acte;
+  // les cellules de la maille (hors du bord) par carré de la distance au centre, puis par indice croissant : celles des
+  // plus petits carrés, et au carré du seuil les premières par indice, jusqu'à en avoir `cellules`
+  const d2 = i => { const x = i % cote - c, y = ((i / cote) | 0) - c; return x * x + y * y; }, dedans = i => i % cote > 0 && i % cote < cote - 1 && i >= cote && i < monde.N - cote;
+  const parCarre = new Int32Array(2 * cote * cote);
+  for (let i = 0; i < monde.N; i++) if (dedans(i)) parCarre[d2(i)]++;
+  let seuil = 0, avant = 0;
+  while (avant + parCarre[seuil] < cellules) avant += parCarre[seuil++];
+  const pris = new Uint8Array(monde.N);
+  for (let i = 0, auSeuil = 0; i < monde.N; i++) {
+    if (!dedans(i)) continue;
+    const d = d2(i);
+    if (d < seuil || (d === seuil && auSeuil++ < cellules - avant)) pris[i] = 1;
+  }
+  for (let i = 0; i < monde.N; i++) if (!pris[i]) monde.mur[i] = 1;
+  poserGisement(monde, { k: 0, x: c, y: c, rayon: cote, quantite: 1e4, richesse: phi, odorat: 0 });
+  const org = creerCorps(monde, { nom: 'disque', joueur: true, surcharges });
+  for (let i = 0; i < monde.N; i++) {
+    if (!pris[i] || !naitre(monde, org, i, 1)) continue;
+    monde.phi[0][i] = phi; monde.provision[0][i] = org.P.capaciteReserve[0] * phi;
+  }
+  placerCoeur(monde, org, c * cote + c);
+  monde.etat.cadre = [0, 0, cote, cote];
+  return { monde, org };
+}

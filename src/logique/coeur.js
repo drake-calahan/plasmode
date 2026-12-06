@@ -10,7 +10,115 @@
 // le gros du corps n'a plus ni pouls ni puits qui y tire des troncs ; le rapport évite que deux morceaux de tailles
 // voisines se renvoient le cœur. Ses deux sauts, mort et morceau, sont annoncés (coeurDeplace).
 
-import { ordre, publierSi, ouverte, auDeces } from './monde.js';
+import { ordre, publierSi, ouverte, auDeces, VX, VY } from './monde.js';
+
+// ---------------------------------------------------------------- trésor, Lobe gras, repu (cahier du jalon 1, § 7.3)
+
+/**
+ * Plafond du trésor d'un cœur, par acte et par nutriment (S, P, M ; 0 au-delà) : [60, 0, 0] à l'acte I (le sucre :
+ * P.plafondActeI, 60 ou 120, interrupteur du repli « puits éteint »), [120, 60, 0] à l'acte II, [200, 80, 45] à l'acte III
+ * et après. L'acte vient du lieu (monde.etat.acte) ; hors d'un lieu (acte 0, les scènes des tests et des outils), le
+ * trésor n'a pas de plafond (Infinity : le cœur n'est jamais repu).
+ */
+export const PLAFONDS = [null, [60, 0, 0], [120, 60, 0], [200, 80, 45]];
+/** Plafond d'un relais ou d'un cœur provisoire. */
+export const PLAFOND_PROVISOIRE = [40, 20, 15];
+
+/** Plafond du trésor du nutriment k pour le cœur de `org` (voir PLAFONDS). */
+export function plafondCoeur(monde, org, k) {
+  const acte = monde.etat.acte | 0;
+  if (acte < 1) return Infinity;
+  if (k > 2) return 0;
+  if (acte === 1) return k === 0 ? org.P.plafondActeI : 0;
+  return PLAFONDS[acte < 3 ? acte : 3][k];
+}
+
+// Les cellules à distance ≤ 15 (3 cellules) sur les pas nominaux 5 et 7 : 29 décalages, rangés par distance du chanfrein,
+// et pour chacun l'indice de sa voisine dans chaque direction (-1 hors de la liste).
+const RAYON_LOBE = 15;
+const LOBE_DX = [], LOBE_DY = [];
+{
+  const chanfrein = (dx, dy) => { const a = Math.abs(dx), b = Math.abs(dy); return 7 * Math.min(a, b) + 5 * (Math.max(a, b) - Math.min(a, b)); };
+  for (let d = 0; d <= RAYON_LOBE; d++) for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (chanfrein(dx, dy) === d) { LOBE_DX.push(dx); LOBE_DY.push(dy); }
+}
+const NL = LOBE_DX.length;   // 29
+const LOBE_VOISIN = new Int32Array(8 * NL).fill(-1);
+for (let o = 0; o < NL; o++) for (let d = 0; d < 8; d++) {
+  for (let p = 0; p < NL; p++) if (LOBE_DX[p] === LOBE_DX[o] + VX[d] && LOBE_DY[p] === LOBE_DY[o] + VY[d]) LOBE_VOISIN[8 * o + d] = p;
+}
+
+/**
+ * Le Lobe gras du cœur posé sur la cellule c : les cellules de son corps à distance ≤ 15 de c (pas nominaux 5 et 7,
+ * sans bruitLongueur ; murs et cellules d'un autre organisme bloquants, une diagonale fermée si une de ses cellules de coin
+ * bloque ; une cellule vide ne bloque pas), 29 au plus. Écrit leurs indices dans `sortie` (de 29 places au moins) et rend
+ * leur nombre ; 0 si c n'est pas une cellule vivante. Distances : relaxation des 29 décalages jusqu'à ce qu'elles ne
+ * changent plus (un chemin plus long que 15 ne compte pas : il ne passe que par ces décalages).
+ */
+export function lobeGras(monde, c, sortie) {
+  const T = monde.travail, dist = T.lobeDist, cel = T.lobeCellule, bloque = T.lobeBloque, { L, H, mur, proprio } = monde;
+  const cv = c >= 0 && c < monde.N ? c : 0, id = proprio[cv], x0 = cv % L, y0 = (cv / L) | 0;
+  for (let o = 0; o < NL; o++) {
+    const x = x0 + LOBE_DX[o], y = y0 + LOBE_DY[o], dedans = (x >= 0) & (x < L) & (y >= 0) & (y < H), j = dedans === 1 ? y * L + x : 0, p = proprio[j];
+    cel[o] = j; bloque[o] = (dedans === 0) | mur[j] | ((p !== 0) & (p !== id)); dist[o] = 0x7fff;
+  }
+  dist[0] = (id !== 0) & (c === cv) ? 0 : 0x7fff;
+  const pasX = monde.pasX, pasY = monde.pasY;
+  for (let change = 1; change !== 0; ) {
+    change = 0;
+    for (let o = 0; o < NL; o++) {
+      const d0 = dist[o]; if (d0 > RAYON_LOBE || bloque[o] !== 0) continue;
+      const i = cel[o];
+      for (let d = 0; d < 8; d++) {
+        const v = LOBE_VOISIN[8 * o + d]; if (v < 0 || bloque[v] !== 0) continue;
+        // diagonale : ses deux cellules de coin (dans la boîte de i et de la voisine, donc dans la maille)
+        const ca = i + pasX[d], cb = i + pasY[d], pa = proprio[ca], pb = proprio[cb];
+        const ferme = d < 4 ? 0 : mur[ca] | mur[cb] | ((pa !== 0) & (pa !== id)) | ((pb !== 0) & (pb !== id));
+        const nd = d0 + (d < 4 ? 5 : 7);
+        if (ferme === 0 && nd < dist[v]) { dist[v] = nd; change = 1; }
+      }
+    }
+  }
+  let n = 0;
+  for (let o = 0; o < NL; o++) { const j = cel[o]; if (dist[o] <= RAYON_LOBE && proprio[j] === id && id !== 0) sortie[n++] = j; }
+  return n;
+}
+
+/**
+ * Verse `q` du nutriment k dans les réserves du Lobe gras `liste` (n cellules ; capacité Rc = 2·capR·m) : au prorata de
+ * leur place libre (Rc − res)⁺ ; ce qui dépasse la place libre totale va au prorata de Rc (`bruler` = 0 : le prélèvement du
+ * cœur, rien ne brûle) ou brûle (`bruler` = 1 : le trop-plein d'un trésor plein par fonte, ligne L6). Rend ce qui n'a pas
+ * trouvé place (à brûler par l'appelant) : 0 sans `bruler`, sauf sans aucune cellule.
+ */
+export function verserAuLobe(monde, org, k, q, liste, n, bruler) {
+  const prov = monde.provision[k], m = monde.m, capR2 = 2 * org.P.capaciteReserve[k];
+  let libre = 0, rc = 0;
+  for (let a = 0; a < n; a++) { const i = liste[a], R = capR2 * m[i], l = R - prov[i]; libre += l > 0 ? l : 0; rc += R; }
+  const dans = q < libre ? q : libre, reste = q - dans, garde = (bruler === 0) & (rc > 0);
+  const fL = libre > 0 ? dans / libre : 0, fR = garde === 1 ? reste / rc : 0;
+  for (let a = 0; a < n; a++) { const i = liste[a], R = capR2 * m[i], l = R - prov[i]; prov[i] += (l > 0 ? l : 0) * fL + R * fR; }
+  return garde === 1 ? 0 : reste;
+}
+
+/**
+ * Réévalue repu de chaque nutriment pour le cœur de `org`, après les transferts : il devient vrai quand le trésor atteint
+ * son plafond et que les réserves du Lobe gras atteignent 0,95 de leur capacité (Σ res ≥ 0,95·Σ Rc), ce qu'annonce
+ * coeurRepu { coeur, k } ; il redevient faux dès que le trésor passe sous 0,9 du plafond (le transport éteint le puits
+ * d'un cœur repu, et le rallume au tic qui suit une dépense sous ce seuil). Tout est calculé à chaque appel, sans branche
+ * (seule la création de l'annonce est sous condition).
+ */
+export function evaluerRepu(monde, org) {
+  const E = org.etat, T = monde.travail, liste = T.lobeRepu, c = E.coeur, id = org.id, P = org.P, m = monde.m;
+  const vivant = (c >= 0) & (monde.proprio[c >= 0 ? c : 0] === id), n = lobeGras(monde, vivant === 1 ? c : -1, liste), tic = monde.tic;
+  for (let k = 0; k < monde.K; k++) {
+    const prov = monde.provision[k], capR2 = 2 * P.capaciteReserve[k];
+    let res = 0, rc = 0;
+    for (let a = 0; a < n; a++) { const i = liste[a]; res += prov[i]; rc += capR2 * m[i]; }
+    const plafond = plafondCoeur(monde, org, k), t = E.tresor[k], avant = E.repu[k];
+    const plein = vivant & (t >= plafond) & (res >= 0.95 * rc), devient = (avant === 0) & plein, garde = (avant === 1) & (t >= 0.9 * plafond);
+    E.repu[k] = devient | garde;
+    publierSi(monde, devient, devient === 1 ? { tic, type: 'coeurRepu', org: id, coeur: 0, k } : SANS_ANNONCE);
+  }
+}
 
 /**
  * Place le cœur de `org` sur la cellule i, qui doit lui appartenir (sinon une erreur : le cœur n'est jamais posé sur un
@@ -67,6 +175,10 @@ function plusGrossesVeines(monde, org, morceau, defaut) {
  */
 export function installerCoeur(monde) {
   const N = monde.N, T = monde.travail;
+  // Lobe gras : relaxation des distances (lobeGras), listes du transport et de evaluerRepu, marque des cellules du Lobe
+  T.lobeDist = new Int32Array(NL); T.lobeCellule = new Int32Array(NL); T.lobeBloque = new Uint8Array(NL);
+  T.lobeListe = new Int32Array(NL); T.lobeRepu = new Int32Array(NL); T.lobeN = new Int32Array(4); T.lobeMarque = new Uint8Array(N);
+  if (monde.etat.acte === undefined) monde.etat.acte = 0;   // acte du lieu (plafondCoeur) ; 0 hors d'un lieu
   T.morceau = new Int32Array(N).fill(-1); T.pileMorceau = new Int32Array(N); T.tailleMorceau = new Int32Array(N);
   T.sautCoeur = new Uint8Array(256);   // 1 : le cœur de cet organisme vient de changer de morceau (rassemblerCoeurs)
   // le cœur meurt avec sa cellule, sur-le-champ (etat.coeur = -1 ; la cellule est gardée dans etat.coeurMort pour
@@ -193,17 +305,17 @@ export function deplacerCoeurs(monde) {
   suivreCoeurs(monde, true);
 }
 
-/** Crédite le trésor du prélèvement du cœur (`quantite` du nutriment k pendant ce tic) ; le trop-plein brûle. */
+/**
+ * Crédite le prélèvement du cœur (`quantite` du nutriment k pendant ce tic) : il remplit d'abord le trésor jusqu'à son
+ * plafond (plafondCoeur), le reste va aux réserves du Lobe gras que le transport vient de calculer (monde.travail.lobeListe :
+ * verserAuLobe, sans rien brûler). Rien ne brûle au cœur.
+ */
 export function crediterTresor(monde, org, k, quantite) {
-  const e = org.etat, P = org.P, dt = monde.dt;
-  let t = e.tresor[k] + quantite;
+  const e = org.etat, P = org.P, dt = monde.dt, T = monde.travail;
+  const t0 = e.tresor[k], place = plafondCoeur(monde, org, k) - t0, vers = quantite < place ? quantite : place > 0 ? place : 0;
+  e.tresor[k] = t0 + vers;
   e.cumul.coeur[k] += quantite;
-  const max = P.tresorMax[k];
-  // trop-plein (calculé à chaque appel, nul le plus souvent : un cas rare ne désoptimise pas le transport)
-  const exces = t - max, trop = exces > 0 ? exces : 0;
-  if (exces > 0) t = max;
-  monde.brule[k] += trop; e.cumul.gaspille[k] += trop;
-  e.tresor[k] = t;
+  verserAuLobe(monde, org, k, quantite - vers, T.lobeListe, T.lobeN[0], 0);
   const taux = quantite / dt;
   e.prelevement[k] = taux;
   e.revenu[k] += (taux - e.revenu[k]) * dt / P.tauRevenu;
