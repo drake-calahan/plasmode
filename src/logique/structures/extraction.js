@@ -181,18 +181,15 @@ export function masqueBrut(monde, X) {
   X.nRaw = nraw;
 }
 
-// 3. Fermeture 3 × 3 (dilatation puis érosion ; jamais sur un mur) : soude les brins parallèles d'un même cordon et bouche
-//    les petits trous.
+// 3. Fermeture 3 × 3 (dilatation puis érosion ; jamais sur un mur ni sur une cellule d'un autre organisme, qui est un
+//    obstacle comme un mur) : soude les brins parallèles d'un même cordon et bouche les petits trous.
 export function fermer(monde, X) {
-  const { m, dil, Lraw, Ldil, Lmask, Lajout, L } = X, mur = monde.mur, nraw = X.nRaw, L1 = L + 1, L0 = L - 1; let nmask = 0, najout = 0;
+  const { m, dil, Lraw, Ldil, Lmask, Lajout, L, o8 } = X, mur = monde.mur, proprio = monde.proprio, id = X.id, nraw = X.nRaw, L1 = L + 1, L0 = L - 1; let nmask = 0, najout = 0;
   if (X.P.fermeture) {
     let ndil = 0;
     for (let k = 0; k < nraw; k++) {
       const p = Lraw[k]; let q; if (!dil[p]) { dil[p] = 1; Ldil[ndil++] = p; }
-      q = p - L1; if (!dil[q] && !mur[q]) { dil[q] = 1; Ldil[ndil++] = q; } q = p - L; if (!dil[q] && !mur[q]) { dil[q] = 1; Ldil[ndil++] = q; }
-      q = p - L0; if (!dil[q] && !mur[q]) { dil[q] = 1; Ldil[ndil++] = q; } q = p - 1; if (!dil[q] && !mur[q]) { dil[q] = 1; Ldil[ndil++] = q; }
-      q = p + 1; if (!dil[q] && !mur[q]) { dil[q] = 1; Ldil[ndil++] = q; } q = p + L0; if (!dil[q] && !mur[q]) { dil[q] = 1; Ldil[ndil++] = q; }
-      q = p + L; if (!dil[q] && !mur[q]) { dil[q] = 1; Ldil[ndil++] = q; } q = p + L1; if (!dil[q] && !mur[q]) { dil[q] = 1; Ldil[ndil++] = q; }
+      for (let d = 0; d < 8; d++) { q = p + o8[d]; if (!dil[q] && !mur[q] && (proprio[q] === 0 || proprio[q] === id)) { dil[q] = 1; Ldil[ndil++] = q; } }
     }
     for (let k = 0; k < ndil; k++) {
       const q = Ldil[k]; if (m[q]) { Lmask[nmask++] = q; continue; }

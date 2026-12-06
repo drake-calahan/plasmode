@@ -56,7 +56,7 @@ export function creerTravail(monde, P) {
     deg2: I(CN), horsOss: U(CN), segHors: U(CS), bout2: U(CN), file: I(CN),
     lienDe: I(CS), nL: 0, lA: I(CS), lB: I(CS), lLen: F(CS), lRes: F(CS), lQ: F(CS), lVol: F(CS), lPont: U(CS), lIsole: I(CS), lDeb: I(CS + 1), lSegs: I(CS),
     // faces : étiquettes par cellule (0 non vue, −1 extérieur, 1..CF faces)
-    face: I(N), nF: 0, fAire: I(CF + 2), fMur: I(CF + 2), fFood: I(CF + 2), fCorps: I(CF + 2), fVide: I(CF + 2), fSx: F(CF + 2), fSy: F(CF + 2),
+    face: I(N), nF: 0, fAire: I(CF + 2), fMur: I(CF + 2), fFood: I(CF + 2), fCorps: I(CF + 2), fRival: I(CF + 2), fVide: I(CF + 2), fSx: F(CF + 2), fSy: F(CF + 2),
     fDeb: I(CF + 2), fSegs: I(2 * CS), fPos: I(CF + 2), sF1: I(CS), sF2: I(CS),
     // composantes du corps (liaisons par les arêtes vivantes, D > 0)
     cLab: I(N), nCompCorps: 0, corpsPrincipal: -1, cTaille: I(N), cSx: F(N), cSy: F(N),

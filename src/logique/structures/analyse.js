@@ -139,10 +139,10 @@ export function faces(monde, X) {
       for (let d = 0; d < 4; d++) {
         const c0 = q + o4[d]; if (m[c0] || face[c0]) continue;
         if (nF >= MF) { X.debordeFaces++; face[c0] = EXT; continue; }
-        const f = ++nF; let aire = 0, nmur = 0, fd = 0, corps = 0, vide = 0, sx = 0, sy = 0; sp = 0; face[c0] = f; pile[sp++] = c0;
+        const f = ++nF; let aire = 0, nmur = 0, fd = 0, corps = 0, rival = 0, vide = 0, sx = 0, sy = 0; sp = 0; face[c0] = f; pile[sp++] = c0;
         while (sp) {
           const c = pile[--sp]; aire++; sx += c % L; sy += (c / L) | 0;
-          if (mur[c]) nmur++; else if (proprio[c] === id) corps++; else vide++;
+          if (mur[c]) nmur++; else if (proprio[c] === id) corps++; else if (proprio[c] !== 0) rival++; else vide++;
           const g = gis[c]; if (g > 0 && g <= nSites && gVivant[g - 1]) { for (let qq = 0; qq < K; qq++) if (reserve[qq][c] > 0) { fd++; break; } }
           let r;
           r = c - L; if (!m[r] && !face[r]) { face[r] = f; pile[sp++] = r; }
@@ -151,7 +151,7 @@ export function faces(monde, X) {
           r = c + 1; if (!m[r] && !face[r]) { face[r] = f; pile[sp++] = r; }
           sp = breches(monde, X, c, f, sp);
         }
-        fAire[f] = aire; fMur[f] = nmur; fFood[f] = fd; fCorps[f] = corps; fVide[f] = vide; fSx[f] = sx / aire; fSy[f] = sy / aire;
+        fAire[f] = aire; fMur[f] = nmur; fFood[f] = fd; fCorps[f] = corps; X.fRival[f] = rival; fVide[f] = vide; fSx[f] = sx / aire; fSy[f] = sy / aire;
       }
     }
   }

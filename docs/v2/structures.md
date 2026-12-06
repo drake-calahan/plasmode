@@ -39,7 +39,9 @@ Indices du monde (i = y·L + x) ; la maille est bordée de murs. Arêtes rangée
    qui sortent des gisements vivants touchés (d'une cellule de l'organisme du site vers une cellule hors du site).
 2. **Masque brut** (hystérésis temporelle) : une cellule y entre si sa force atteint seuilHaut, y reste tant qu'elle
    atteint seuilBas et qu'elle était dans le masque brut de la passe précédente (`masqueVeine`).
-3. **Fermeture 3 × 3** (dilatation puis érosion, jamais sur un mur) : soude les brins parallèles d'un même cordon et
+3. **Fermeture 3 × 3** (dilatation puis érosion, jamais sur un mur ni sur une cellule d'un autre organisme, obstacle
+   comme un mur : défaut relevé par le contradicteur, deux veines de part et d'autre d'un brin d'un rival se soudaient
+   en un cordon qui mettait les cellules du rival dans les empreintes) : soude les brins parallèles d'un même cordon et
    bouche les petits trous.
 4. **Ancrage** : tout gisement vivant touché par le masque devient un nœud plein (m = 2), jamais aminci. **Pelage** : une
    cellule ajoutée par la fermeture hors du tissu de l'organisme n'est gardée que si ses 4 voisines sont dans le masque
@@ -86,7 +88,8 @@ Types de nœuds : bout, jonction, gisement, passage (cœur de degré 2), isolé.
   segments l'est ; `isole` compte les gisements qu'isole sa coupe.
 - **Faces** : seulement si le graphe a un cycle, remplissage 4-connexe du complément dans la boîte des segments qui sont
   sur un cycle — plus les brèches : là où deux cellules du masque en diagonale ne sont pas adjacentes (coin d'un mur,
-  § 2), le fond passe entre elles ; une face est une région close (aire, murs, nourriture, tissu, vide enfermés, centre).
+  § 2), le fond passe entre elles ; une face est une région close (aire, murs, nourriture, tissu de l'organisme, corps
+  des autres organismes — compté à part du vide —, vide enfermés, centre).
 - **Corps** : composantes du corps de l'organisme ; deux cellules sont liées si l'arête qui les joint vit (D > 0).
 
 ## 4. Les détecteurs
@@ -100,7 +103,7 @@ un détecteur dans `detecteurs.js`.
 |---|---|---|---|---|---|
 | tronc (T) | chaîne de segments qui se prolongent : à une jonction hors gisement, les deux segments les plus conducteurs se prolongent si le nœud est de degré 2, ou si le 2e fait au moins `troncProlonge` (0,4) du 1er et le 3e moins de `troncRival` (0,8) du 2e ; part = (débit moyen le long de la chaîne) / débit puisé | longueur ≥ 14 cellules et part ≥ 0,10 | longueur ≥ 10 et part ≥ 0,02 (candidat) ; puis la **part lissée** (poids 0,25 par passe) ≥ 0,04, sauf si le tronc confirmé porte encore la moitié du débit lissé de sa confirmation | tronc, artère (part lissée ≥ 0,30, le reste jusqu'à 0,20) | longueur, flux, part, conductance, conductanceMoy, largeur, segments, de, vers ; partLissee |
 | delta (D) | rayons du masque brut qui traversent la couronne ]r + 1,5 ; r + 4,5] d'un gisement vivant, touché et ancré (rayon : composante 8-connexe du masque dans la couronne, présente dans ses deux anneaux) ; apparié par son gisement | ≥ 5 rayons | ≥ 4 rayons | delta, éventail (concentration \|Σ vecteurs unitaires\| / n ≥ 0,6) | gisement, rayons, concentration |
-| boucle (B) | face du graphe ; empreinte : les segments de son bord | aire ≥ 9 cellules | aire ≥ 5 | boucle, anneau (≥ 3 cellules de mur enfermées, ou une cellule nourrie d'un gisement, ou aire ≥ 16 au moins à moitié vide) | aire, perimetre, enferme (tissu, obstacle, gisement, vide), murs, nourriture, tissu, vide, x, y, segments |
+| boucle (B) | face du graphe ; empreinte : les segments de son bord | aire ≥ 9 cellules | aire ≥ 5 | boucle, anneau (≥ 3 cellules de mur enfermées, ou une cellule nourrie d'un gisement, ou aire ≥ 16 au moins à moitié vide, ou aire ≥ 16 au moins à moitié le corps d'un rival) | aire, perimetre, enferme (tissu, obstacle, gisement, vide, rival), murs, nourriture, tissu, vide, x, y, segments, rival (cellules d'un autre organisme enfermées, comptées à part du vide) |
 | pont (P) | liaison de l'ossature dont la coupe isole au moins un gisement du reste de sa composante | toujours fort | — | pont | isole, longueur, conductance, flux, de, vers, principal |
 | charniere (CH) | voir § 4.1 | toujours fort | — | charniere | groupes, gisement, degre, x, y, principal |
 | plexus (PX) | carrefour : jonction d'au moins `plexusBranches` (4) segments épais ; amas : jonctions reliées par des segments d'au plus 6 cellules, dans un rayon de 5 cellules | carrefour : 4 segments de conductance ≥ 16 ; amas : ≥ 4 jonctions | carrefour : conductance ≥ 11 ; amas : ≥ 3 jonctions | carrefour, amas | jonctions, branches, x, y |

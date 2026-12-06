@@ -7,7 +7,7 @@
 // gisement ignoré faute de place le suspend).
 // Ajouter un type : une entrée ici, un détecteur dans detecteurs.js ; ni les autres détecteurs ni le suivi ne changent.
 
-export const NA = 10;   // attributs au plus par observation
+export const NA = 11;   // attributs au plus par observation
 
 export const TYPES = [
   { nom: 'tronc', prefixe: 'T', dilate: 1, poids: 2, graphe: true, sites: true, classes: ['tronc', 'artere'], poidsClasse: [3, 1],
@@ -15,7 +15,7 @@ export const TYPES = [
   { nom: 'delta', prefixe: 'D', dilate: 0, poids: 2, cle: true, sites: true, classes: ['delta', 'eventail'], poidsClasse: [3, 3],
     attributs: ['gisement', 'rayons', 'concentration'] },
   { nom: 'boucle', prefixe: 'B', dilate: 1, poids: 2, graphe: true, sites: true, classes: ['boucle', 'anneau'], poidsClasse: [1, 1],
-    attributs: ['aire', 'perimetre', 'enferme', 'murs', 'nourriture', 'tissu', 'vide', 'x', 'y', 'segments'] },
+    attributs: ['aire', 'perimetre', 'enferme', 'murs', 'nourriture', 'tissu', 'vide', 'x', 'y', 'segments', 'rival'] },
   { nom: 'pont', prefixe: 'P', dilate: 1, poids: 3, lent: true, coupe: true, graphe: true, sites: true, classes: ['pont'], poidsClasse: [3],
     attributs: ['isole', 'longueur', 'conductance', 'flux', 'de', 'vers', 'principal'] },
   { nom: 'charniere', prefixe: 'CH', dilate: 2, poids: 3, lent: true, coupe: true, graphe: true, sites: true, classes: ['charniere'], poidsClasse: [3],
@@ -51,7 +51,7 @@ export function attribut(type, nom) {
 }
 
 // valeurs codées des attributs non numériques (l'API les rend en texte)
-export const ENFERME = ['tissu', 'obstacle', 'gisement', 'vide'];
+export const ENFERME = ['tissu', 'obstacle', 'gisement', 'vide', 'rival'];
 export const CAPS = ['', 'E', 'O', 'S', 'N', 'SE', 'SO', 'NE', 'NO'];
 
 /**

@@ -45,7 +45,7 @@ export function decrire(type, classe, a, partLissee = null) {
     case 'tronc': return `longueur ${decimal(a.longueur)}, ${pourcent(partLissee ?? a.part)} du flux`;
     case 'delta': return `gisement ${a.gisement}, ${a.rayons} rayons`;
     case 'boucle': {
-      const enferme = { obstacle: 'un obstacle', gisement: 'un gisement', vide: 'une zone vide', tissu: 'du tissu' }[a.enferme];
+      const enferme = { obstacle: 'un obstacle', gisement: 'un gisement', vide: 'une zone vide', tissu: 'du tissu', rival: 'un rival' }[a.enferme];
       return `aire ${entier(a.aire)}, périmètre ${decimal(a.perimetre)}${classe === 'anneau' && enferme ? ', enferme ' + enferme : ''}`;
     }
     case 'pont': return `longueur ${decimal(a.longueur)}, sa coupe isolerait ${pluriel(a.isole, 'gisement')}`;

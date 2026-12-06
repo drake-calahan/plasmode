@@ -281,12 +281,40 @@ test('structures : une diagonale au coin d\'un mur sans veine qui la traverse ne
   assert.equal(re.tableau.cycles, 1, 'une veine passe au coin du mur : un cycle'); assert.equal(e.X.nF, 1, 'et sa face');
 });
 
+// un rival (second organisme) : ses cellules sont un obstacle pour la fermeture, et une face qui l'enferme le compte à part
+const rivalDe = d => creerCorps(d.monde, { nom: 'rival' });
+const cellRival = (d, rival, x, y) => { const i = y * d.monde.L + x; if (!d.monde.proprio[i] && !d.monde.mur[i]) naitre(d.monde, rival, i, 1); return i; };
+test('structures : la fermeture ne soude pas deux veines à travers le corps d\'un rival ; une face compte le rival à part', () => {
+  const d = mondeDessin(), rival = rivalDe(d);
+  grain(d, 12, 30); grain(d, 58, 30); coeur(d, 12, 30);
+  for (let x = 15; x <= 55; x++) cellRival(d, rival, x, 30);
+  veine(d, [[12, 30], [14, 29], [56, 29], [58, 30]], 40, 1); veine(d, [[12, 30], [14, 31], [56, 31], [58, 30]], 40, 1);
+  const r = passer(d, 14), X = d.X;
+  for (let x = 15; x <= 55; x++) assert.equal(X.m[30 * d.monde.L + x], 0, 'aucune cellule du rival dans le masque');
+  let surRival = 0; for (const st of r.structures) for (const i of st.cellules) if (d.monde.proprio[i] === rival.id) surRival++;
+  assert.equal(surRival, 0, 'aucune cellule du rival dans les empreintes');
+  assert.equal(r.tableau.cycles, 1, 'les deux veines font un cycle autour du brin du rival');
+  assert.equal(parType(r, 'pont').length, 0, 'aucun pont');
+  const B = parType(r, 'boucle'); assert.equal(B.length, 1, 'une boucle');
+  assert.ok(B[0].a.rival >= 41 && B[0].a.vide <= 2, `la face compte le rival à part (rival ${B[0].a.rival}, vide ${B[0].a.vide})`);
+  assert.ok(B[0].classe === 'anneau' && B[0].a.enferme === 'rival', `anneau qui enferme un rival (${B[0].classe}, ${B[0].a.enferme})`);
+  assert.match(decrireStructure(B[0]), /enferme un rival$/);
+  // cadre de veines dont l'intérieur 4 × 4 est le corps d'un rival
+  const e = mondeDessin(), riv2 = rivalDe(e);
+  veine(e, [[40, 25], [45, 25], [45, 30], [40, 30], [40, 25]], 30, 1); grain(e, 30, 27); veine(e, [[30, 27], [40, 27]], 30, 1);
+  for (let y = 26; y <= 29; y++) for (let x = 41; x <= 44; x++) cellRival(e, riv2, x, y);
+  const re = passer(e, 14), Be = parType(re, 'boucle');
+  assert.equal(Be.length, 1); assert.equal(Be[0].a.rival, 16, 'seize cellules du rival'); assert.equal(Be[0].a.vide, 0, 'aucune cellule vide');
+  assert.equal(Be[0].a.enferme, 'rival');
+});
+
 // ---------------------------------------------------------------------------------------------- Tarjan, ossature, faces
 
 import { creerMonde } from '../src/logique/monde.js';
 import { installerRegles } from '../src/logique/regles.js';
-import { creerCorps } from '../src/logique/corps.js';
+import { creerCorps, naitre } from '../src/logique/corps.js';
 import { tarjan, ossature } from '../src/logique/structures/analyse.js';
+import { decrireStructure } from '../src/interface/textes/structures.js';
 import { creerAlea } from '../src/logique/alea.js';
 
 test('structures : Tarjan contre la force brute sur des graphes tirés au sort (boucles, arêtes multiples, gisements)', () => {
