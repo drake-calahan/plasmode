@@ -1,7 +1,8 @@
-// Pilote de peau de la v2 (piste C, « dentelle procédurale ») : à chaque tic logique, il traduit le corps logique en petites
-// textures à la résolution de la maille. La structure de la matière n'est plus tissée par des agents : la composition
-// (src/render.js, drawPeau) la dessine elle-même, une dentelle cellulaire posée sur un champ lisse du corps. Les agents de
-// src/sim.js (SimPeau) ne sont plus que des porteurs de lumière épars, qui filent dans les veines vers l'aval.
+// Pilote de peau de la v2 (« dentelle vivante sous enveloppe ») : à chaque tic logique, il traduit le corps logique en petites
+// textures à la résolution de la maille, et règle les agents de src/sim.js (SimPeau). La forme, la hiérarchie et l'éclat moyen
+// de la matière sont une fonction déterministe du corps (le « lit », que la carte graphique tire de ces textures) ; la
+// texture de la matière vient d'agents Physarum à la façon de la v1, les tisserands, qui vivent dans le lit et y tissent une
+// dentelle toujours changeante ; de rares porteurs filent vers l'aval dans les veines, chacun un grain de lumière.
 //
 // Sens unique : la peau lit la logique, la logique ne lit jamais la peau. Rien ici ne lit la carte graphique,
 // et rien ici n'écrit dans le corps logique (tests/peau.test.mjs le vérifie). Ce module n'a pas besoin de WebGL :
@@ -21,22 +22,20 @@
 // Ce qu'il écrit (W × H texels chacune, une ligne de texture par ligne de cellules) :
 //   corps    RGBA8   R biomasse affichée · G force de veine au sommet (la plus forte arête qui touche la cellule) · B satisfaction · A nourriture restante
 //   aretes   RGBA32F une valeur par arête avant (est, sud, sud-est, sud-ouest) : partie entière = force (0 : pas une veine ; 1 à 255 : D^(1/4)
-//                    de Dvis à Dfort), partie décimale = débit net signé (0,5 : nul ; au-dessus : de la cellule vers sa voisine). Les porteurs
-//                    de lumière y lisent les veines qu'ils suivent.
+//                    de Dvis à Dfort), partie décimale = débit net signé (0,5 : nul ; au-dessus : de la cellule vers sa voisine)
 //   flux     RGBA8   RG direction du flux net qui traverse la cellule (128 = nul) · B son intensité · A jeunesse (255 à la naissance, 0 après)
 //   dentelle RGBA8   R présence (1 pour une cellule vivante, quelle que soit sa biomasse ; lissée dans le temps) · G amplitude de crête des
-//                    veines (la composition en tire, par B-spline, une crête dont la demi-largeur suit D^(1/4)) · B amplitude × niveau de la
+//                    veines (la carte graphique en tire, par B-spline, une crête dont la demi-largeur suit D^(1/4)) · B amplitude × niveau de la
 //                    veine (0 à 1, force) · A présence du tissu (cellule vivante sans crête de veine)
-//   orient   RGBA8   amplitude de crête répartie sur les quatre directions des veines (est, sud, sud-est, sud-ouest) : la dentelle des
-//                    veines s'étire le long de la direction dominante
-//   forme    RGBA8   gardée pour les outils (toujours 128) : la forme de la piste C est analytique (voir « les ondes »)
-// plus quelques nombres par pas (this.P) : boîte englobante, porteurs de lumière, pouls, temps d'écoulement, ondes.
+//   forme    RGBA8   gardée pour les outils (toujours 128) : la forme est analytique (voir « les ondes »)
+// plus quelques nombres par pas (this.P) : la densité voulue du lit, les réglages et les naissances des deux classes d'agents, la
+// boîte englobante, le pouls, les ondes, la composition.
 //
 // Les ondes : la maille n'a que huit directions ; montrée telle quelle, elle donne l'allure d'un circuit imprimé. L'affichage la
 // courbe par quatre ondes de cisaillement tirées à la graine (des vagues transverses, qui plient les droites sans les épaissir ni
 // les amincir). Un point affiché q montre le point logique versLogique(q) = q + ecart(q) ; versEcran en est l'inverse exact (Newton).
-// La composition et les porteurs de lumière font le même calcul sur la carte graphique (ONDES_GLSL, src/sim.js) : l'interface
-// (un clic, une cible, un grain) passe par ces deux fonctions pour pointer la bonne cellule.
+// La carte graphique fait le même calcul (ONDES_GLSL, src/sim.js) : l'interface (un clic, une cible, un grain) passe par ces deux
+// fonctions pour pointer la bonne cellule.
 //
 // Le débit affiché est un débit net : la moyenne glissante (tauFlux) du débit signé de chaque arête. Le corps du prototype bat
 // (son pouls pousse et aspire le sucre dans les troncs) : le signe instantané d'un tronc près du cœur change presque à chaque tic,
@@ -50,7 +49,7 @@ function hache(x, y, s) {
   h ^= h >>> 15; h = Math.imul(h, 0x85EBCA77); h ^= h >>> 13; h = Math.imul(h, 0xC2B2AE3D); h ^= h >>> 16;
   return (h >>> 0) / 4294967296;
 }
-// la B-spline cubique, en une dimension (la composition lit les textures de la maille avec elle)
+// la B-spline cubique, en une dimension (la carte graphique lit les textures de la maille avec elle)
 function bspline(x) { x = x < 0 ? -x : x; return x < 1 ? 2 / 3 - x * x + 0.5 * x * x * x : x < 2 ? (2 - x) * (2 - x) * (2 - x) / 6 : 0; }
 
 export const REGLAGES_PEAU = {
@@ -60,13 +59,14 @@ export const REGLAGES_PEAU = {
   Qref: 3,            // débit net qui donne la pleine vitesse d'écoulement
   tauFlux: 2,         // temps (s) de la moyenne glissante du débit signé (le sens net d'une veine)
   grainMax: 60,       // quantité d'un grain plein, par cellule
-  traitK: 0.11,       // demi-largeur du trait d'une veine (porteurs de lumière : leur tube), en cellules, par unité de D^(1/4)
+  traitK: 0.11,       // demi-largeur du trait de secours (débogage, bouton « Veines »), en cellules, par unité de D^(1/4)
   monte: 0.7, tombe: 0.6,   // lissage de la biomasse et de la présence affichées, par tic : part du chemin faite en montant, part gardée en tombant
+  seuilCorps: 0.06,   // biomasse affichée sous laquelle une cellule qui meurt est éteinte
   jeune: 12,          // tics pendant lesquels une cellule neuve est « jeune » (le front s'allume)
   barreau: 50,        // la gaine d'un tronc : une arête dont les deux bouts touchent (à une cellule près) une veine tant de fois plus forte
                       // qu'elle n'est pas montrée comme une veine (les capillaires qui doublent un tronc) ; leurs cellules restent du tissu
   // ---- la crête des veines (dentelle.G) : demi-largeur vue, en cellules, d'une veine de force a : creteMin + (creteMax − creteMin) × a^creteExp ----
-  creteMin: 0.34, creteMax: 1.2, creteExp: 1.1,
+  creteMin: 0.34, creteMax: 0.9, creteExp: 1.1,
   creteDiag: 0.32,    // une veine en diagonale prête cette part de son amplitude aux deux coins de son carré (sans quoi la B-spline l'amincit)
   // ---- les ondes : la maille courbée à l'affichage ----
   courbe: 1,          // 0 : la maille telle quelle ; 1 : courbée
@@ -74,39 +74,41 @@ export const REGLAGES_PEAU = {
   ondeL: [9, 14],     // longueurs d'onde (cellules), tirées dans cet intervalle
   // ---- le pouls ----
   periode: 360,       // pas de peau par battement (6 s)
-  biais: 1.0,         // dissymétrie du va-et-vient des porteurs de lumière : 1 = toujours vers l'aval (ils filent à la systole, s'arrêtent presque au creux)
-  biaisFlux: 0.6,     // la même pour l'écoulement de la dentelle : elle bat, recule un peu au creux, mais avance vers l'aval
-  tirets: 0.9,        // vitesse de la vague du trait de secours (débogage), en arêtes par seconde au plus fort du battement
-  // ---- les porteurs de lumière (les seuls agents) ----
-  capacite: 200000,   // unités de matière que 2 097 152 agents savent représenter (fixe le nombre d'agents par unité de matière)
-  capaciteExposant: 0.3,
-  porteurEcart: 26,   // un porteur tous les tant d'unités de monde le long d'un tronc franc (moins dans les veines fines)
-  rhoFine: 0.25,      // part de cette densité dans la plus fine des veines
-  tubeK: 1.0, tubeM: 0.5,    // demi-largeur du tube que suivent les porteurs : tubeK × demi-largeur du trait + tubeM (unités de monde)
-  portee: 2.4,        // un porteur s'accroche à une veine jusqu'à cette distance, en demi-largeurs de tube
-  remplirPoids: 0, remplirHasard: 0.35,     // aux carrefours : poids du remplissage de chaque veine (aucun : la dentelle ne dépose rien), du tirage au sort
-  vieTransport: 7,    // durée de vie moyenne d'un porteur (s) ; il meurt aussi une fois livré, au bout de sa veine
-  remplir: 0.6,       // temps (s) pour combler un manque de porteurs
-  plein: 0.85,        // au-delà de cette part des places occupées, la densité baisse
-  marge: 1.4, margeFixe: 0.004,    // places actives : la population voulue × marge + une part fixe de toutes les places
-  transport: { vitesse: 46, capteur: 7, angle: 0.55, virage: 0.42, faim: 0.10, regen: 1.2, repulsion: 0.0, agitation: 0.06, saturation: 2.2, attrait: 1 },
-  lent: 3, cours: 30, coursGrain: 70,   // sur une veine : vitesse plancher ; vitesse au plein débit (unités/s)
-  virageVeine: 0.9,   // virage maximal par pas pour suivre une veine
-  accroche: 1.6,      // attrait des veines pour un porteur égaré
-  mortDehors: 1.0, mortEgare: 1.0, seuilCorps: 0.06,   // faim hors du corps, faim d'un porteur loin de toute veine, biomasse sous laquelle on est dehors
-  hors: 0.9,          // évaporation supplémentaire de la piste hors du corps, par pas
-  decay: [0.90, 0.90], diff: 0.42,
-  fxDecay: [0.87, 0.955, 0.90, 0.93], fxDiff: 0.40,   // r : la traîne d'un porteur (une comète de 6 à 8 unités), g : braises
-  grainTaille: 4,     // diamètre d'un porteur (unités de monde) : au moins 4 pixels au téléphone
-  grainEclat: 0.9,
-  // ---- la dentelle (composition) ----
-  dentTissu: 10,      // taille d'une cellule de la dentelle du tissu (unités de monde ; une cellule de la maille en fait 8)
-  dentVeine: 6.0,     // taille, en travers, d'une cellule de la dentelle des veines (serrée)
-  dentEtire: 2.2,     // étirement de la dentelle des veines le long de leur direction
-  ecoule: 1.6,        // durée (s) d'une phase de la carte de flux à deux phases (la dentelle est remise en place, en fondu, à chaque phase)
-  avance: 22,         // chemin fait par la dentelle des veines pendant une phase, au plein débit (unités de monde)
-  vagueL: 150,        // longueur de la vague qui court vers l'aval (unités de monde)
-  vagueV: 3,          // sa vitesse : tant de longueurs par battement de temps d'écoulement
+  biais: 1.0,         // dissymétrie du va-et-vient des porteurs : 1 = toujours vers l'aval (ils filent à la systole, s'arrêtent presque au creux)
+  biaisFlux: 0.6,     // la même pour la dérive de la dentelle : elle bat, recule un peu au creux, mais avance vers l'aval
+  // ---- le lit : la densité de matière voulue (l'éclat moyen ; la dentelle des tisserands n'en donne que la texture) ----
+  litTronc: 1.8,      // un tronc franc
+  litFine: 0.5,       // la veine la plus fine, en part du tronc franc (le niveau de la veine passe de l'un à l'autre)
+  litTissu: 1.0,      // le tissu (biomasse pleine ; 55 % à biomasse nulle : une cellule vivante n'est jamais vide)
+  sursaut: 0.8,       // le front : une cellule neuve s'allume d'autant de plus (sa jeunesse s'éteint en `jeune` tics)
+  // ---- les tisserands (agents Physarum, comme la v1) ----
+  tisseDensite: 2.0,  // tisserands par texel de piste dans le lit (la v1 en a de l'ordre de 1 à 2 par texel dans son corps)
+  tisse: { vitesse: 50, capteur: 4, angle: 0.65, virage: 0.45, agitation: 0.15, saturation: 0.7, attrait: 0, vie: 6, aligne: 0.12 },
+  decay: 0.90, diff: 0.42,   // évaporation et diffusion de leur piste, par pas (celles de la v1)
+  hors: 0.5,          // hors du lit, la piste garde cette part par pas
+  biaisCap: 0.25,     // le flux net tire leur cap vers l'aval (au plus fort du battement, en part du virage)
+  derive: 12,         // et fait dériver toute la dentelle vers l'aval, au plein débit (unités de monde par seconde)
+  // ---- les porteurs : un grain de lumière chacun, qui file vers l'aval sur l'axe des veines ----
+  porteurEcart: 26,   // un porteur tous les tant d'unités de monde le long d'un tronc franc
+  rhoFine: 0.35,      // part de cette densité dans la plus fine des veines
+  vitessePorteur: 42, // au plein débit, à la systole (unités/s) ; 3 au creux
+  viePorteur: 6,      // durée de vie moyenne (s) ; il meurt aussi une fois livré, au bout de sa veine
+  porte: { capteur: 6, angle: 0.6, virage: 0.5, seuil: 0.3 },   // suivi de la crête ; livré quand l'intérieur de la veine tombe sous seuil
+  grainTaille: 4,     // diamètre d'un grain (unités de monde) : au moins 4 pixels au téléphone
+  grainEclat: 0.4,
+  fxDecay: [0.87, 0.955, 0.90, 0.93], fxDiff: 0.40,   // r : la traîne d'un grain (une comète de 6 à 8 unités)
+  // ---- la population (aucune mesure : un modèle, voir _naissances) ----
+  partPorteurs: 0.03, // part des places réservées aux porteurs (fixée par le tempérament de chaque place)
+  remplir: 0.6,       // temps (s) pour combler un manque
+  plein: 0.9,         // au-delà de cette part des places d'une classe, la demande est réduite (et le pilote le dit : mesures.echelle)
+  marge: 1.25, margeFixe: 0.004,   // places actives : la population voulue × marge + une part fixe de toutes les places
+  sursautNaissance: 2,             // les naissances sont tant de fois plus probables sur une cellule jeune (le front se peuple vite)
+  // ---- la composition ----
+  plancherVeine: 0.18, plancherTissu: 0.22,   // part de la densité voulue qui reste entre les brins (veines, tissu) : la membrane
+  seuil: 0.65,        // un brin : là où la piste passe tant de fois sa moyenne locale
+  douceur: 0.18,      // demi-largeur du bord des brins (en part de la moyenne locale), en plus de l'anticrénelage
+  moyenne: 14,        // échelle (unités de monde) de la moyenne locale de la piste
+  confiance: [0.05, 0.22],   // moyenne locale (en part de la piste attendue) sous laquelle la texture s'efface au profit d'un remplissage uni
 };
 
 export class Peau {
@@ -114,10 +116,10 @@ export class Peau {
   constructor({ W, H, cell = 8, agents = 1048576, finesse = 1, graine = 1 }, reglages = {}) {
     this.W = W; this.H = H; this.N = W * H; this.cell = cell;
     this.agents = agents; this.finesse = finesse; this.graine = graine | 0;
-    this.R = { ...REGLAGES_PEAU, ...reglages, transport: { ...REGLAGES_PEAU.transport, ...(reglages.transport || {}) } };
+    this.R = { ...REGLAGES_PEAU, ...reglages, tisse: { ...REGLAGES_PEAU.tisse, ...(reglages.tisse || {}) }, porte: { ...REGLAGES_PEAU.porte, ...(reglages.porte || {}) } };
     const N = this.N;
     this.corps = new Uint8Array(N * 4); this.aretes = new Float32Array(N * 4); this.flux = new Uint8Array(N * 4);
-    this.dentelle = new Uint8Array(N * 4); this.orient = new Uint8Array(N * 4);
+    this.dentelle = new Uint8Array(N * 4);
     this.forme = new Uint8Array(N * 4).fill(128);
     this.version = 0;                         // augmente à chaque tic : SimPeau sait qu'il faut téléverser
     this.mAff = new Float32Array(N);          // biomasse affichée (lissée)
@@ -129,33 +131,33 @@ export class Peau {
     this.dmax = new Float32Array(N); this.fort = new Float32Array(N);   // conductance de la plus forte veine d'un sommet, et de son voisinage
     this.amp = new Float32Array(N);           // amplitude de crête de chaque cellule (la plus forte veine qui la touche, ou dont elle est un coin)
     this.niv = new Float32Array(N);           // niveau (force 0..1) de cette veine
-    this.dir = new Float32Array(4 * N);       // poids des quatre directions de veine
-    this.sens = new Float32Array(N);          // sens du flux net le long de la veine dominante (−1..1, rapporté à la direction de sa classe)
     this.ampAff = new Float32Array(N);        // amplitude de crête affichée (lissée dans le temps)
-    this.tic0 = 0; this.sous = 0; this.phase = 0; this.tiret = 0; this.flot = 0;   // flot : temps d'écoulement (s), voir pas()
-    this.est = [0, 0];                        // porteurs que le pilote estime vivants (un modèle, pas une mesure)
+    this.tic0 = 0; this.sous = 0; this.phase = 0; this.flot = 0;   // flot : temps d'écoulement (s), voir pas()
+    this.est = [0, 0];                        // tisserands et porteurs que le pilote estime vivants (un modèle, pas une mesure)
     this.actifs = agents;                     // places actives (la fenêtre que SimPeau traite)
-    this.mesures = { cellules: 0, veines: 0, chaines: 0, surfaceVeines: 0, surfaceTissu: 0, demande: [0, 0], echelle: [1, 1], k: [0, 0] };
+    this.mesures = { cellules: 0, veines: 0, surfaceLit: 0, longueurVeines: 0, surfaceNaissance: 0, demande: [0, 0], echelle: [1, 1], k: [0, 0] };
     this.P = {
       dt: 1 / 60, classe: 1,
       boite: new Float32Array([0, 0, W * cell, H * cell]),
-      naitre: new Float32Array(4),            // probabilité de naissance : porteurs, (voile : 0) ; sursaut au front ; part des porteurs (1)
-      veine: new Float32Array(4),             // tube : demi-largeur de base, pente (× force), densité relative de la veine la plus fine, portée d'accroche
-      trait: new Float32Array(4),             // trait de secours : demi-largeur de base, pente (× force)
-      pouls: new Float32Array(4),             // battement de l'écoulement, battement des porteurs, phase des tirets, systole (0..1)
-      flot: new Float32Array(4),              // temps d'écoulement accumulé (en phases de la carte de flux), phase du pouls, vague (phase accumulée), -
+      naitre: new Float32Array(4),            // probabilité de naissance par place libre et par pas : tisserands, porteurs ; sursaut au front ; -
+      pouls: new Float32Array(4),             // battement de la dérive de la dentelle, battement des porteurs, -, systole (0..1)
       ondes: new Float32Array(16),            // quatre ondes : nombre d'onde (kx, ky, par unité de monde), phase, amplitude (unités de monde)
-      traitA: new Float32Array(8), traitB: new Float32Array(8), traitC: new Float32Array(8),
-      cours: new Float32Array(4), mort: new Float32Array(4), hors: 0.8,
-      actifs: agents,
-      front: 0, bord: 0,
-      remplir: new Float32Array(4),
-      secours: 0,                             // le trait de secours ne sert plus qu'au débogage (bouton « Veines »)
-      dep: new Float32Array(4), decay: new Float32Array(4), diff: this.R.diff,
+      dent: new Float32Array(4),              // seuil de crête (B-spline), demi-largeur de la veine la plus fine (cellules), de la plus forte, exposant
+      litK: new Float32Array(4),              // densité voulue : tronc franc, part de la veine la plus fine, tissu, sursaut du front
+      litP: new Float32Array(4),              // densité voulue la plus forte (le lit est rapporté à elle), part des porteurs dans la veine la plus fine
+      tisse: new Float32Array(4),             // tisserands : vitesse, distance du capteur, angle du capteur, virage
+      tisse2: new Float32Array(4),            // tisserands : agitation, saturation, attrait du lit, durée de vie
+      tisse3: new Float32Array(4),            // tisserands : alignement sur l'axe des veines, -, -, -
+      courant: new Float32Array(4),           // biais de cap vers l'aval, dérive vers l'aval, vitesse des porteurs, durée de vie des porteurs
+      porte: new Float32Array(4),             // porteurs : capteur de crête, angle, virage, seuil de livraison
+      dep: new Float32Array(4), decay: new Float32Array(4), diff: this.R.diff, hors: this.R.hors,
       fxDecay: new Float32Array(4), fxDiff: this.R.fxDiff, fxK: 1,
-      grain: new Float32Array(4),             // part des porteurs, taille du point (texels), éclat, -
-      dent: new Float32Array(4),              // composition : seuil de crête, taille de la dentelle du tissu, des veines, étirement
-      dent2: new Float32Array(4),             // composition : avance par phase, longueur et vitesse de la vague, mode (0 : jeu)
+      grain: new Float32Array(4),             // -, taille du grain (texels), éclat, -
+      actifs: agents,
+      trait: new Float32Array(4),             // trait de secours (débogage) : demi-largeur de base, pente (× force)
+      secours: 0,
+      matiere: new Float32Array(4),           // composition : plancher des veines, du tissu, seuil des brins, mode (1 : matière seule, outil de banc)
+      moyenne: new Float32Array(4),           // composition : niveau de la pyramide de la moyenne locale, confiance (de x à y), douceur des brins
     };
     this._ondes();
     this.regler();
@@ -163,31 +165,30 @@ export class Peau {
 
   // (re)calcule ce qui ne dépend que des réglages ; à rappeler après avoir changé this.R
   regler(reglages) {
-    if (reglages) { for (const k of Object.keys(reglages)) { if (k === 'transport') Object.assign(this.R[k], reglages[k]); else this.R[k] = reglages[k]; } }
-    const R = this.R, P = this.P, c = this.cell;
+    if (reglages) { for (const k of Object.keys(reglages)) { if (k === 'tisse' || k === 'porte') Object.assign(this.R[k], reglages[k]); else this.R[k] = reglages[k]; } }
+    const R = this.R, P = this.P, c = this.cell, t = R.tisse, f = this.finesse;
     if (reglages && ('courbe' in reglages || 'ondeK' in reglages || 'ondeL' in reglages)) this._ondes();
     this.rVis = Math.sqrt(Math.sqrt(R.Dvis)); this.rFort = Math.sqrt(Math.sqrt(R.Dfort));
     P.trait[0] = R.traitK * c * this.rVis; P.trait[1] = R.traitK * c * (this.rFort - this.rVis);
-    P.veine[0] = R.tubeK * P.trait[0] + R.tubeM; P.veine[1] = R.tubeK * P.trait[1]; P.veine[2] = R.rhoFine; P.veine[3] = R.portee;
-    P.classe = 1;                             // toutes les places sont des porteurs (plus de voile)
-    const t = R.transport;
-    P.traitA[0] = t.vitesse; P.traitA[1] = t.capteur; P.traitA[2] = t.angle; P.traitA[3] = t.virage;
-    P.traitB[0] = t.faim; P.traitB[1] = t.regen; P.traitB[2] = R.vieTransport; P.traitB[3] = t.repulsion;
-    P.traitC[0] = t.agitation; P.traitC[1] = t.saturation; P.traitC[2] = R.accroche; P.traitC[3] = t.attrait;
-    for (let k = 4; k < 8; k++) { P.traitA[k] = P.traitA[k - 4]; P.traitB[k] = P.traitB[k - 4]; P.traitC[k] = P.traitC[k - 4]; }
-    P.cours[0] = R.lent; P.cours[1] = R.cours; P.cours[2] = R.coursGrain; P.cours[3] = R.virageVeine;
-    P.remplir[0] = 1; P.remplir[1] = R.remplirPoids; P.remplir[2] = R.remplirHasard;
-    P.front = 0; P.bord = 0;
-    P.mort[0] = R.mortDehors; P.mort[1] = R.mortEgare; P.mort[2] = R.seuilCorps; P.mort[3] = 0; P.hors = R.hors;
-    P.decay[0] = R.decay[0]; P.decay[1] = R.decay[1]; P.decay[2] = 0.9; P.decay[3] = 0.9; P.diff = R.diff;
-    P.fxDecay.set(R.fxDecay); P.fxDiff = R.fxDiff;
-    this.capacite = R.capacite * Math.pow(Math.max(1, this.agents) / 2097152, R.capaciteExposant);
-    this.agentsParMatiere = this.agents / this.capacite;
     // amplitude de crête voulue pour une demi-largeur h (cellules) : la B-spline d'une chaîne droite d'amplitude A vaut A × B(h) à h
     // de son axe ; la crête se voit au-dessus de seuilCrete = B(creteMax) (amplitude 1 pour la plus grosse veine)
     this.seuilCrete = bspline(R.creteMax);
-    P.dent[0] = this.seuilCrete; P.dent[1] = R.dentTissu; P.dent[2] = R.dentVeine; P.dent[3] = R.dentEtire;
-    P.dent2[0] = R.avance; P.dent2[1] = R.vagueL; P.dent2[2] = R.vagueV;
+    P.dent[0] = this.seuilCrete; P.dent[1] = R.creteMin; P.dent[2] = R.creteMax; P.dent[3] = R.creteExp;
+    P.litK[0] = R.litTronc; P.litK[1] = R.litFine; P.litK[2] = R.litTissu; P.litK[3] = R.sursaut;
+    P.litP[0] = Math.max(R.litTronc, R.litTissu) * (1 + R.sursaut); P.litP[1] = R.rhoFine;
+    P.classe = 1 - R.partPorteurs;
+    P.tisse[0] = t.vitesse; P.tisse[1] = t.capteur; P.tisse[2] = t.angle; P.tisse[3] = t.virage;
+    P.tisse2[0] = t.agitation; P.tisse2[1] = t.saturation; P.tisse2[2] = t.attrait; P.tisse2[3] = t.vie;
+    P.tisse3[0] = t.aligne;
+    P.courant[0] = R.biaisCap; P.courant[1] = R.derive; P.courant[2] = R.vitessePorteur; P.courant[3] = R.viePorteur;
+    P.porte[0] = R.porte.capteur; P.porte[1] = R.porte.angle; P.porte[2] = R.porte.virage; P.porte[3] = R.porte.seuil;
+    // dépôt d'un tisserand : la piste moyenne vaut 1 là où ils sont aussi denses que voulu (tisseDensite par texel)
+    P.dep[0] = (1 - R.decay) / R.tisseDensite; P.dep[1] = 0;
+    P.decay[0] = R.decay; P.decay[1] = 0; P.decay[2] = 0; P.decay[3] = 0; P.diff = R.diff; P.hors = R.hors;
+    P.fxDecay.set(R.fxDecay); P.fxDiff = R.fxDiff; P.fxK = f * f;
+    P.grain[0] = 0; P.grain[1] = Math.max(1, Math.min(8, Math.round(R.grainTaille * f))); P.grain[2] = R.grainEclat; P.grain[3] = 0;
+    P.matiere[0] = R.plancherVeine; P.matiere[1] = R.plancherTissu; P.matiere[2] = R.seuil;
+    P.moyenne[0] = Math.max(0, Math.log2(R.moyenne * f)); P.moyenne[1] = R.confiance[0]; P.moyenne[2] = R.confiance[1]; P.moyenne[3] = R.douceur;
     this._naissances();
   }
 
@@ -199,8 +200,12 @@ export class Peau {
   }
   // amplitude de crête d'une veine de niveau a (0..1)
   amplitude(a) {
-    const R = this.R, h = R.creteMin + (R.creteMax - R.creteMin) * Math.pow(a > 1 ? 1 : a < 0 ? 0 : a, R.creteExp);
-    return Math.min(1, this.seuilCrete / bspline(h));
+    return Math.min(1, this.seuilCrete / bspline(this.demiLargeur(a)));
+  }
+  // demi-largeur vue (cellules) d'une veine de niveau a (0..1)
+  demiLargeur(a) {
+    const R = this.R;
+    return R.creteMin + (R.creteMax - R.creteMin) * Math.pow(a > 1 ? 1 : a < 0 ? 0 : a, R.creteExp);
   }
 
   // ---- les ondes : quatre vagues transverses tirées à la graine ----
@@ -228,7 +233,7 @@ export class Peau {
     }
     return out;
   }
-  // le point logique que montre le point affiché (x, y), unités de monde (la composition fait exactement ce calcul)
+  // le point logique que montre le point affiché (x, y), unités de monde (la carte graphique fait exactement ce calcul)
   versLogique(x, y) { const e = this.ecart(x, y); return [x + e[0], y + e[1]]; }
   // l'inverse : où s'affiche le point logique (x, y) (Newton sur q + ecart(q) = p ; convergence quadratique, au dix-milliardième d'unité)
   versEcran(x, y) {
@@ -249,11 +254,11 @@ export class Peau {
     const { W, H, N, R } = this, c = this.cell;
     const alive = corps.alive, m = corps.m, D = corps.D, Q = corps.Q, phi = corps.phi, sat = corps.sat, food = corps.food;
     const tick = corps.tick | 0;
-    const tc = this.corps, ta = this.aretes, tf = this.flux, td = this.dentelle, to = this.orient, mAff = this.mAff, pres = this.pres;
-    const sommet = this.sommet, fx = this.fx, fy = this.fy, qNet = this.qNet, amp = this.amp, ampAff = this.ampAff, niv = this.niv, dir = this.dir, sens = this.sens;
-    sommet.fill(0); fx.fill(0); fy.fill(0); amp.fill(0); niv.fill(0); dir.fill(0); sens.fill(0);
-    const P = this.P, w0 = P.veine[0], w1 = P.veine[1], aF = net ? 1 : Math.min(1, 0.1 / Math.max(0.1, R.tauFlux));
-    let veines = 0, surfV = 0, cellules = 0;
+    const tc = this.corps, ta = this.aretes, tf = this.flux, td = this.dentelle, mAff = this.mAff, pres = this.pres;
+    const sommet = this.sommet, fx = this.fx, fy = this.fy, qNet = this.qNet, amp = this.amp, ampAff = this.ampAff, niv = this.niv;
+    sommet.fill(0); fx.fill(0); fy.fill(0); amp.fill(0); niv.fill(0);
+    const P = this.P, aF = net ? 1 : Math.min(1, 0.1 / Math.max(0.1, R.tauFlux));
+    let veines = 0, cellules = 0, longueur = 0;
     // 0. la plus forte veine de chaque sommet, puis de son voisinage (3 × 3) : pour reconnaître la gaine des troncs
     const dmax = this.dmax, fort = this.fort, Dv = R.Dvis, kB = R.barreau, beta = R.creteDiag;
     dmax.fill(0);
@@ -266,11 +271,10 @@ export class Peau {
       for (let dy = -W; dy <= W; dy += W) { const a = dmax[i + dy - 1], b = dmax[i + dy], cc = dmax[i + dy + 1]; if (a > f) f = a; if (b > f) f = b; if (cc > f) f = cc; }
       fort[i] = f;
     }
-    // une contribution de crête à la cellule i : amplitude A, niveau a, direction k, sens s (−1..1)
-    const crete = (i, A, a, k, s) => {
+    // une contribution de crête à la cellule i : amplitude A, niveau a
+    const crete = (i, A, a) => {
       if (i < 0 || i >= N) return;
-      dir[4 * i + k] += A;
-      if (A > amp[i]) { amp[i] = A; niv[i] = a; sens[i] = s; }
+      if (A > amp[i]) { amp[i] = A; niv[i] = a; }
     };
     // 1. les arêtes : force, débit net signé ; ce qu'elles donnent aux sommets, au flux des cellules et à la crête
     for (let i = 0; i < N; i++) {
@@ -294,17 +298,17 @@ export class Peau {
         if (A > sommet[i]) sommet[i] = A;
         if (A > sommet[j]) sommet[j] = A;
         const a = (A - 1) / 254, Am = this.amplitude(a);
-        crete(i, Am, a, k, qsg); crete(j, Am, a, k, qsg);
+        crete(i, Am, a); crete(j, Am, a);
         if (k >= 2) {                                   // une diagonale prête une part de son amplitude aux deux coins de son carré
           const x = i % W;
-          if (k === 2) { if (x + 1 < W) crete(i + 1, beta * Am, a, k, qsg); crete(i + W, beta * Am, a, k, qsg); }
-          else { if (x > 0) crete(i - 1, beta * Am, a, k, qsg); crete(i + W, beta * Am, a, k, qsg); }
+          if (k === 2) { if (x + 1 < W) crete(i + 1, beta * Am, a); crete(i + W, beta * Am, a); }
+          else { if (x > 0) crete(i - 1, beta * Am, a); crete(i + W, beta * Am, a); }
         }
-        veines++; surfV += LEN[k] * c * 2 * (w0 + w1 * a) * (R.rhoFine + (1 - R.rhoFine) * a);
+        veines++; longueur += LEN[k] * c * (R.rhoFine + (1 - R.rhoFine) * a);
       }
     }
     // 2. les cellules : biomasse et présence affichées, sommet, satisfaction, grain ; flux net, jeunesse ; crête ; boîte englobante
-    let x0 = W, y0 = H, x1 = -1, y1 = -1, surfT = 0;
+    let x0 = W, y0 = H, x1 = -1, y1 = -1, surface = 0;
     for (let i = 0; i < N; i++) {
       const b = 4 * i, v = alive[i] ? 1 : 0;
       if (v && !this.vivant[i]) this.ne[i] = net ? -100000 : tick;
@@ -325,8 +329,8 @@ export class Peau {
       const age = tick - this.ne[i];
       const jeune = v && age < R.jeune ? 1 - age / R.jeune : 0;
       tf[b + 3] = Math.round(255 * jeune);
-      // la crête (amplitude, niveau) et ses directions. Elle ne dépend pas de la présence : une cellule morte porte la crête qui la
-      // touche (le coin du carré d'une diagonale, le bord d'un tronc). Lissée comme la présence : monte vite, s'éteint en 2 s
+      // la crête (amplitude, niveau). Elle ne dépend pas de la présence : une cellule morte porte la crête qui la touche (le coin du
+      // carré d'une diagonale, le bord d'un tronc). Lissée comme la présence : monte vite, s'éteint en 2 s
       let A = ampAff[i];
       A = net ? amp[i] : amp[i] >= A ? A + (amp[i] - A) * R.monte : Math.max(amp[i], A * R.tombe);
       if (A < 0.004) A = 0;
@@ -335,52 +339,52 @@ export class Peau {
       td[b + 1] = Math.round(255 * A);
       td[b + 2] = Math.round(255 * A * niv[i]);
       td[b + 3] = A > 0 ? 0 : Math.round(255 * p);      // le tissu : la présence des cellules vivantes que ne traverse aucune veine
-      const sd = dir[b] + dir[b + 1] + dir[b + 2] + dir[b + 3];
-      if (sd > 0 && A > 0) { const k = 255 * A / sd; to[b] = Math.round(dir[b] * k); to[b + 1] = Math.round(dir[b + 1] * k); to[b + 2] = Math.round(dir[b + 2] * k); to[b + 3] = Math.round(dir[b + 3] * k); }
-      else { to[b] = to[b + 1] = to[b + 2] = to[b + 3] = 0; }
-      if (p > 0.02) { const x = i % W, y = (i - x) / W; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; surfT += a * c * c; }
+      if (p > 0.02) { const x = i % W, y = (i - x) / W; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; surface += p * c * c; }
     }
-    // la boîte englobante du corps (maille logique), élargie de deux cellules : la crête lissée déborde d'autant
+    // la boîte englobante du corps (maille logique), élargie de deux cellules : la crête lissée et les ondes débordent d'autant
     if (x1 < 0) { P.boite[0] = 0; P.boite[1] = 0; P.boite[2] = c; P.boite[3] = c; }
     else { const bx0 = Math.max(0, x0 - 2), by0 = Math.max(0, y0 - 2), bx1 = Math.min(W, x1 + 3), by1 = Math.min(H, y1 + 3); P.boite[0] = bx0 * c; P.boite[1] = by0 * c; P.boite[2] = (bx1 - bx0) * c; P.boite[3] = (by1 - by0) * c; }
-    const M = this.mesures; M.cellules = cellules; M.veines = veines; M.surfaceVeines = surfV; M.surfaceTissu = surfT;
+    const M = this.mesures; M.cellules = cellules; M.veines = veines;
+    M.surfaceLit = surface;                                         // l'aire du lit (unités²) : là où naissent les tisserands
+    M.longueurVeines = longueur;                                    // longueur des veines, pondérée comme la naissance des porteurs
+    M.surfaceNaissance = longueur * 2 * R.creteMin * c;             // ∫ du poids de naissance des porteurs (voir PEAU_LIT_FS)
     this.tic0 = tick; this.sous = 0;
     if (net) { this.est[0] = 0; this.est[1] = 0; }
     this._naissances(0.1);
     this.version++;
   }
 
-  // Modèle de population des porteurs de lumière (aucune mesure : le pilote ne sait que ce que dit la logique).
-  // Chaque place morte tire un point au hasard dans la boîte englobante et naît là, dans le tube d'une veine, avec une probabilité
-  // k × (rhoFine + (1 − rhoFine) × force) ; k est réglé pour que les naissances compensent les morts et comblent un manque en « remplir » secondes.
+  // Modèle de population (aucune mesure : le pilote ne sait que ce que dit la logique). Chaque place libre tire un point au hasard
+  // dans la boîte englobante et y naît avec une probabilité k × poids (tisserand : l'intérieur du lit ; porteur : la crête des veines,
+  // un par unité de longueur quelle que soit leur largeur) ; k est réglé, pour chaque classe, pour que les naissances compensent les
+  // morts et comblent un manque en « remplir » secondes. La population voulue : tisseDensite tisserands par texel de piste dans le
+  // lit, un porteur tous les porteurEcart le long des veines. Si une classe manque de places, sa demande est réduite (echelle < 1).
   _naissances(dt = 0) {
-    const R = this.R, P = this.P, M = this.mesures;
-    const boite = P.boite[2] * P.boite[3];
-    // un porteur tous les porteurEcart le long d'un tronc franc : surfaceVeines compte 2 × demi-largeur du tube × densité relative
-    const demande = M.surfaceVeines / (2 * (P.veine[0] + P.veine[1]) * R.porteurEcart);
-    const voulu = Math.min(this.agents, R.marge * demande + R.margeFixe * this.agents);
+    const R = this.R, P = this.P, M = this.mesures, f2 = this.finesse * this.finesse;
+    const boite = P.boite[2] * P.boite[3], pc = R.partPorteurs;
+    const demande = [R.tisseDensite * f2 * M.surfaceLit, M.longueurVeines / R.porteurEcart];
+    const voulu = Math.min(this.agents, Math.max(R.marge * demande[0] / (1 - pc), R.marge * demande[1] / pc) + R.margeFixe * this.agents);
     if (voulu > this.actifs || voulu < 0.85 * this.actifs) this.actifs = voulu;
     P.actifs = this.actifs;
-    const places = this.actifs;
-    let d = demande, echelle = 1;
-    if (d > R.plein * places) { echelle = R.plein * places / d; d = R.plein * places; }
-    let est = Math.min(this.est[0], d * 1.1, places);
-    const mortes = Math.max(places - est, 0.05 * places);
-    const naissances = d / (R.vieTransport * 60) + Math.max(0, d - est) / (R.remplir * 60);    // par pas
-    let k = M.surfaceVeines > 0 ? naissances * boite / (mortes * M.surfaceVeines) : 0;
-    let fait = naissances; if (k > 1) { fait = naissances / k; k = 1; }
-    if (dt > 0) est += fait * 60 * dt - est * dt / R.vieTransport;
-    this.est[0] = est < 0 ? 0 : est; this.est[1] = 0;
-    M.demande[0] = d; M.demande[1] = 0; M.echelle[0] = echelle; M.echelle[1] = 1; M.k[0] = k; M.k[1] = 0;
-    P.naitre[0] = k; P.naitre[1] = 0; P.naitre[2] = 0; P.naitre[3] = 1;   // toutes les places sont des porteurs
-    P.dep[0] = 0; P.dep[1] = 0;                                         // la dentelle ne vient pas de leur piste : ils ne déposent que leur lumière
-    const f2 = this.finesse * this.finesse;
-    const taille = Math.max(1, Math.min(8, Math.round(R.grainTaille * this.finesse)));
-    P.grain[0] = 1; P.grain[1] = taille; P.grain[2] = R.grainEclat; P.grain[3] = 0;
-    P.fxK = f2;
+    const places = [this.actifs * (1 - pc), this.actifs * pc], surf = [M.surfaceLit, M.surfaceNaissance], vie = [R.tisse.vie, R.viePorteur];
+    const kmax = 0.999 / (1 + R.sursautNaissance);      // k × (1 + sursaut) reste une probabilité (sous 1 même arrondi en flottant 32 bits)
+    for (let s = 0; s < 2; s++) {
+      let d = demande[s], echelle = 1;
+      if (d > R.plein * places[s]) { echelle = R.plein * places[s] / d; d = R.plein * places[s]; }
+      let est = Math.min(this.est[s], d * 1.1, places[s]);
+      const mortes = Math.max(places[s] - est, 0.05 * places[s]);
+      const naissances = d / (vie[s] * 60) + Math.max(0, d - est) / (R.remplir * 60);    // par pas
+      let k = surf[s] > 0 ? naissances * boite / (mortes * surf[s]) : 0;
+      let fait = naissances; if (k > kmax) { fait = naissances * kmax / k; k = kmax; }
+      if (dt > 0) est += fait * 60 * dt - est * dt / vie[s];
+      this.est[s] = est < 0 ? 0 : est;
+      M.demande[s] = d; M.echelle[s] = echelle; M.k[s] = k;
+      P.naitre[s] = k;
+    }
+    P.naitre[2] = R.sursautNaissance; P.naitre[3] = 0;
   }
 
-  // Un pas de peau (1/60 s) : le pouls avance, l'écoulement de la dentelle aussi. À appeler avant SimPeau.step(this.P).
+  // Un pas de peau (1/60 s) : le pouls avance. À appeler avant SimPeau.step(this.P).
   pas() {
     const R = this.R, P = this.P;
     const n = (this.tic0 * 6 + this.sous) % R.periode;
@@ -389,18 +393,11 @@ export class Peau {
     const s = Math.sin(2 * Math.PI * this.phase);
     P.pouls[0] = (R.biaisFlux + s) / (1 + R.biaisFlux);
     P.pouls[1] = (R.biais + s) / (1 + R.biais);
-    this.tiret += (0.5 + 0.5 * s) * R.tirets / 60; this.tiret -= Math.floor(this.tiret);
-    P.pouls[2] = this.tiret;
+    P.pouls[2] = 0;
     P.pouls[3] = 0.5 + 0.5 * s;
-    // temps d'écoulement : il avance au rythme du pouls (vite à la systole, un peu en arrière au creux). C'est l'intégrale exacte de
-    // pouls[0] depuis le tic 0 (une fonction du seul numéro de pas : la même image au même instant, quel que soit le chemin)
+    // temps d'écoulement : l'intégrale exacte de pouls[0] depuis le tic 0 (une fonction du seul numéro de pas), pour les outils
     const T = (this.tic0 * 6 + this.sous - 1) / 60, b = R.biaisFlux, per = R.periode / 60;
-    const t = (b * T + per / (2 * Math.PI) * (1 - Math.cos(2 * Math.PI * T / per))) / (1 + b);
-    this.flot = t;
-    P.flot[0] = (t / R.ecoule) % 4096;        // en phases de la carte de flux
-    P.flot[1] = this.phase;
-    P.flot[2] = (t / per) % 4096;             // en battements : la vague qui court vers l'aval
-    P.flot[3] = 0;
+    this.flot = (b * T + per / (2 * Math.PI) * (1 - Math.cos(2 * Math.PI * T / per))) / (1 + b);
     return P;
   }
 }

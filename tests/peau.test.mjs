@@ -82,8 +82,9 @@ test('biomasse, grains, boîte englobante et naissances', () => {
   assert.ok(b[2] <= (x1 - x0 + 5) * c && b[3] <= (y1 - y0 + 5) * c);      // deux cellules de marge : la crête lissée déborde d'autant
   for (let t = 0; t < 30; t++) {
     sc.tic(); peau.tic(M);
-    // les agents ne portent que la lumière (la dentelle est dessinée par la composition) : ils ne déposent rien dans la piste
-    for (let s = 0; s < 2; s++) { assert.ok(peau.P.naitre[s] >= 0 && peau.P.naitre[s] <= 1); assert.ok(peau.P.dep[s] >= 0 && isFinite(peau.P.dep[s])); }
+    // deux classes d'agents (tisserands, porteurs) : des probabilités de naissance, un dépôt fini ; la fenêtre active tient dans les places
+    for (let s = 0; s < 2; s++) { assert.ok(peau.P.naitre[s] >= 0 && peau.P.naitre[s] * (1 + peau.P.naitre[2]) <= 1); assert.ok(peau.P.dep[s] >= 0 && isFinite(peau.P.dep[s])); }
+    assert.ok(peau.P.actifs > 0 && peau.P.actifs <= 262144);
     for (let k = 0; k < 6; k++) { const P = peau.pas(); assert.ok(Math.abs(P.pouls[0]) <= 1 && P.pouls[1] <= 1 && P.pouls[3] >= 0 && P.pouls[3] <= 1 && P.pouls[2] >= 0 && P.pouls[2] < 1); }
   }
   // après 3 s sans à-coup, le modèle de population a rejoint la demande
@@ -144,7 +145,7 @@ test('la dentelle : présence de toute cellule vivante, crête des veines (demi-
   const sc = corpsA(1500), M = sc.monde, { W, N } = M;
   const peau = new Peau({ W: M.W, H: M.H, cell: 8, agents: 262144, finesse: 1 });
   peau.tic(M, true);
-  assert.equal(peau.dentelle.length, N * 4); assert.equal(peau.orient.length, N * 4);
+  assert.equal(peau.dentelle.length, N * 4);
   let veines = 0, tissu = 0;
   for (let i = 0; i < N; i++) {
     const p = peau.dentelle[4 * i], A = peau.dentelle[4 * i + 1], B = peau.dentelle[4 * i + 2], T = peau.dentelle[4 * i + 3];
@@ -152,7 +153,7 @@ test('la dentelle : présence de toute cellule vivante, crête des veines (demi-
     assert.equal(p, 255, 'toute cellule vivante est présente, quelle que soit sa biomasse');
     assert.ok(B <= A + 1);
     if (peau.corps[4 * i + 1] > 0) assert.ok(A > 0, 'une cellule à veine porte la crête');
-    if (A > 0) { veines++; assert.equal(T, 0); const so = peau.orient[4 * i] + peau.orient[4 * i + 1] + peau.orient[4 * i + 2] + peau.orient[4 * i + 3]; assert.ok(Math.abs(so - A) <= 3, `orientations ${so} pour ${A}`); }
+    if (A > 0) { veines++; assert.equal(T, 0); }
     else { tissu++; assert.equal(T, 255); }
   }
   assert.ok(veines > 50 && tissu > 3, `${veines} veines, ${tissu} tissu`);

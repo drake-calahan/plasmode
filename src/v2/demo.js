@@ -44,7 +44,7 @@ palette();
 // la boîte ronde, en unités de monde ; la caméra la cadre
 const DISQUE = new Float32Array([(NEUF_GRAINS.centre[0] + 0.5) * CELL, (NEUF_GRAINS.centre[1] + 0.5) * CELL, (NEUF_GRAINS.rayon + 0.5) * CELL, 1]);
 const vue = { x: DISQUE[0], y: DISQUE[1], zoom: 1 };
-const E = { pouls: peau.P.pouls, flot: peau.P.flot, ondes: peau.P.ondes, dent: peau.P.dent, dent2: peau.P.dent2, trait: peau.P.trait, disque: DISQUE, cible: new Float32Array(4), voir: new Float32Array([peau.P.secours, 1, 1, 1]) };
+const E = { pouls: peau.P.pouls, ondes: peau.P.ondes, dent: peau.P.dent, litK: peau.P.litK, matiere: peau.P.matiere, moyenne: peau.P.moyenne, trait: peau.P.trait, disque: DISQUE, cible: new Float32Array(4), voir: new Float32Array([peau.P.secours, 1, 1, 1]) };
 
 function cadrer() {
   const base = Math.min(canvas.width, canvas.height) / (2 * DISQUE[2] + 36);
@@ -192,7 +192,7 @@ const cellules = pred => { const l = []; for (let a = 0; a < M.n; a++) if (pred(
 // les ondes : où s'affiche un point de la maille logique (unités de monde), par le même calcul que la carte graphique
 function reel(x, y) { return peau.versEcran(x, y); }
 const centre = i => reel((i % M.W + 0.5) * CELL, (Math.floor(i / M.W) + 0.5) * CELL);
-// la piste (cordons, voile) sur la boîte du corps élargie de deux cellules
+// la piste des tisserands (canal R ; G : l'intérieur du lit) sur la boîte du corps élargie de deux cellules
 function lirePiste() {
   const f = sim.finesse, b = peau.P.boite, m = 2 * CELL;
   const x0 = Math.max(0, Math.floor((b[0] - m) * f)), y0 = Math.max(0, Math.floor((b[1] - m) * f));
@@ -200,13 +200,13 @@ function lirePiste() {
   const px = new Float32Array(w * h * 4);
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, sim.trail.a.f); gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.readPixels(x0, y0, w, h, gl.RGBA, gl.FLOAT, px);
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
-  // lecture bilinéaire en un point du monde affiché ; canaux : 0 cordons, 1 voile, -1 les deux
-  const lit = (X, Y, k = -1) => {
+  // lecture bilinéaire en un point du monde affiché ; canaux : 0 tisserands, 1 intérieur du lit
+  const lit = (X, Y, k = 0) => {
     const tx = X * f - 0.5 - x0, ty = Y * f - 0.5 - y0, ix = Math.floor(tx), iy = Math.floor(ty);
     if (ix < 0 || iy < 0 || ix >= w - 1 || iy >= h - 1) return 0;
     const fx = tx - ix, fy = ty - iy, o = 4 * (iy * w + ix);
     const v = c => px[o + c] * (1 - fx) * (1 - fy) + px[o + 4 + c] * fx * (1 - fy) + px[o + 4 * w + c] * (1 - fx) * fy + px[o + 4 * w + 4 + c] * fx * fy;
-    return k < 0 ? v(0) + v(1) : v(k);
+    return v(k);
   };
   return { px, x0, y0, w, h, f, lit };
 }
@@ -219,12 +219,12 @@ function aretesTriees() {
 // ---- mesures sur l'image (piste C : la matière n'est plus dans la piste des agents, elle est dessinée par la composition) ----
 // l'image telle qu'affichée (après halo et étalonnage), en octets RGBA, lignes de bas en haut ; seule : la matière seule sur fond noir
 function lireImage(seule = false) {
-  const avant = peau.P.dent2[3];
-  peau.P.dent2[3] = seule ? 1 : 0;
+  const avant = peau.P.matiere[3];
+  peau.P.matiere[3] = seule ? 1 : 0;
   rendre();
   const w = ren.w, h = ren.h, px = new Uint8Array(w * h * 4);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
-  peau.P.dent2[3] = avant;
+  peau.P.matiere[3] = avant;
   // pixel (x, y depuis le haut) -> monde affiché ; et l'inverse
   const z = ren.view[2], vx = ren.view[0], vy = ren.view[1];
   const monde = (x, y) => [vx + (x + 0.5 - w / 2) / z, vy + (y + 0.5 - h / 2) / z];
@@ -304,7 +304,7 @@ window.__v2 = {
   voir(o) { if ('secours' in o) E.voir[0] = o.secours; if ('matiere' in o) E.voir[1] = o.matiere; if ('tissu' in o) E.voir[2] = o.tissu; if ('grains' in o) E.voir[3] = o.grains; sale = true; },
   regler(o) { peau.regler(o); return peau.R; },
   // outil de banc : la matière seule (fond noir, sans gélose, grains, cible, verre ni halo), pour les mesures sur l'image
-  seule(on = true) { peau.P.dent2[3] = on ? 1 : 0; sale = true; },
+  seule(on = true) { peau.P.matiere[3] = on ? 1 : 0; sale = true; },
   // rétablit les réglages par défaut du pilote, l'éclat des couches et la palette
   defaut() { peau.regler(JSON.parse(JSON.stringify(REGLAGES_PEAU))); E.voir.set([peau.P.secours, 1, 1, 1]); palette(); sale = true; return peau.R; },
   auto(on = true) { sc.scripte = !!on; if (on) sc.relacher(); },
@@ -326,7 +326,9 @@ window.__v2 = {
     cpu.logique = cpu.pilote = cpu.tics = 0;
     return { msPas: +msPas.toFixed(3), msImage: +msImage.toFixed(3), msPilote: +msPilote.toFixed(3), msLogique: +msLogique.toFixed(3), tics: n2 };
   },
-  // coût de chaque passe du pas de peau (agents, dépôt, diffusion), carte graphique comprise, sur l'état présent
+  // coût de chaque passe du pas de peau (agents, dépôt, diffusion), carte graphique comprise, sur l'état présent ; lit : la passe
+  // du lit (une par tic logique, soit un pas sur six) ; parImage : ce que coûte en moyenne la peau à chaque image de jeu
+  // (un pas, un sixième de lit), à quoi s'ajoute l'image elle-même (mesurer : msImage, pyramide de la piste comprise)
   mesurerPasses(n = 120) {
     pilote = true;
     const r = {};
@@ -335,8 +337,15 @@ window.__v2 = {
       for (let i = 0; i < n; i++) { peau.pas(); sim.step(peau.P, bits); }
       finir(); r[nom] = +((performance.now() - t0) / n).toFixed(3);
     }
+    finir(); const t0 = performance.now();
+    for (let i = 0; i < n; i++) sim.faireLit(peau.P);
+    finir(); r.lit = +((performance.now() - t0) / n).toFixed(3);
+    r.parImage = +(r.pas + r.lit / 6).toFixed(3);
+    r.lignes = sim.lignes; r.places = sim.lignes * sim.AW; r.pleine = sim.pleine;
     return r;
   },
+  // banc : impose la fenêtre de places actives pleine (toutes les places traitées à chaque pas : le pire cas du coût)
+  pleine(on = true) { sim.pleine = !!on; return sim.pleine; },
   // cadence réelle : la page tourne seule pendant tant de secondes d'horloge
   async cadence(secondes = 4) {
     pilote = false; pause = false; acc = 0;
@@ -347,19 +356,22 @@ window.__v2 = {
     pilote = true;
     return { imagesParSeconde: +((images - i0) / dt).toFixed(1), pasParSeconde: +((pasFaits - p0) / dt).toFixed(1) };
   },
-  // où sont les agents : par classe, dans le corps ou dehors, sur une cellule à veine ou non
+  // où sont les agents : par classe (tisserands, porteurs), dans le corps ou dehors (cellule logique sous leur point affiché),
+  // sur une cellule à veine ou non
   compter() {
     const { A, B } = sim.lireAgents(), W = M.W, H = M.H;
-    const r = { transport: 0, voile: 0, dansCorps: 0, horsCorps: 0, transportSurVeine: 0, porteurs: 0, egares: 0 };
+    const r = { tisserands: 0, porteurs: 0, dansCorps: 0, horsCorps: 0, tisserandsSurVeine: 0, porteursSurVeine: 0 };
     for (let i = 0; i < sim.N; i++) {
       const s = B[4 * i]; if (s < -0.5) continue;
-      const x = Math.floor(A[4 * i] / CELL), y = Math.floor(A[4 * i + 1] / CELL), c = x >= 0 && y >= 0 && x < W && y < H ? y * W + x : -1;
-      if (s < 0.5) { r.transport++; if (c >= 0 && peau.corps[4 * c + 1] > 0) r.transportSurVeine++; if (B[4 * i + 1] >= 16) r.porteurs++; if (Math.floor(B[4 * i + 1] / 8) % 2 === 1) r.egares++; } else r.voile++;
+      const [lx, ly] = peau.versLogique(A[4 * i], A[4 * i + 1]);
+      const x = Math.floor(lx / CELL), y = Math.floor(ly / CELL), c = x >= 0 && y >= 0 && x < W && y < H ? y * W + x : -1;
+      const veine = c >= 0 && peau.corps[4 * c + 1] > 0;
+      if (s < 0.5) { r.tisserands++; if (veine) r.tisserandsSurVeine++; } else { r.porteurs++; if (veine) r.porteursSurVeine++; }
       if (c >= 0 && M.alive[c]) r.dansCorps++; else r.horsCorps++;
     }
     return r;
   },
-  // piste moyenne (cordons, voile) autour d'un point du monde, ou sur une liste de cellules
+  // piste moyenne (tisserands, intérieur du lit) autour d'un point du monde, ou sur une liste de cellules
   sonder(x, y, r) { return sim.sonder(x, y, r); },
   suivre(liste) { let a = 0, b = 0; for (const i of liste) { const s = sim.sonder(...centre(i), CELL / 2); a += s[0]; b += s[1]; } const n = Math.max(1, liste.length); return [+(a / n).toFixed(4), +(b / n).toFixed(4)]; },
   reel,
@@ -412,20 +424,22 @@ window.__v2 = {
     for (let k = 0; k < Math.min(24, fines.length); k++) cap.push(fines[Math.floor(k * fines.length / Math.min(24, fines.length))]);
     return { Dfort: ar.slice(0, 24).map(e => e[0]).reduce((u, v) => u + v, 0) / Math.max(1, Math.min(24, ar.length)), tronc: moy(ar.slice(0, 24).map(milieu)), capillaire: moy(cap.map(milieu)), tissu: moy(tissu), hors: moy(hors) };
   },
-  // le courant : déplacement moyen des agents de transport le long du flux local (unités/s, positif vers l'aval) pendant `pas` pas de peau,
-  // pour le gros des agents et pour les porteurs de grains de lumière
+  // le courant : déplacement moyen des agents le long du flux net de leur cellule (unités/s, positif vers l'aval) pendant `pas` pas
+  // de peau, pour les tisserands (la dérive de la dentelle) et pour les porteurs (les grains de lumière) ; sur les veines seulement
   async courant(pas = 30) {
     const W = M.W, a = sim.lireAgents(), fx = Float32Array.from(peau.fx), fy = Float32Array.from(peau.fy), phase = peau.phase;
     await this.avancer(pas / 60);
-    const b = sim.lireAgents(), part = peau.P.naitre[3], r = { phase: +phase.toFixed(3), agents: 0, n: 0, porteurs: 0, np: 0 };
+    const b = sim.lireAgents(), r = { phase: +phase.toFixed(3), tisserands: 0, n: 0, porteurs: 0, np: 0 };
     for (let i = 0; i < sim.N; i++) {
-      if (a.B[4 * i] !== 0 || b.B[4 * i] !== 0 || b.B[4 * i + 2] < a.B[4 * i + 2]) continue;      // agent de transport resté en vie
-      const x = Math.floor(a.A[4 * i] / CELL), y = Math.floor(a.A[4 * i + 1] / CELL), c = y * W + x, f = Math.hypot(fx[c], fy[c]);
+      const s = a.B[4 * i];
+      if (s < -0.5 || b.B[4 * i] !== s || b.B[4 * i + 2] < a.B[4 * i + 2]) continue;      // agent resté en vie, de la même classe
+      const [lx, ly] = peau.versLogique(a.A[4 * i], a.A[4 * i + 1]);
+      const x = Math.floor(lx / CELL), y = Math.floor(ly / CELL), c = y * W + x, f = Math.hypot(fx[c], fy[c]);
       if (!(f > 0.02) || peau.corps[4 * c + 1] === 0) continue;
-      const d = ((b.A[4 * i] - a.A[4 * i]) * fx[c] + (b.A[4 * i + 1] - a.A[4 * i + 1]) * fy[c]) / f * 60 / pas, w = a.B[4 * i + 3] * 97.13;
-      if (w - Math.floor(w) < part) { r.porteurs += d; r.np++; } else { r.agents += d; r.n++; }
+      const d = ((b.A[4 * i] - a.A[4 * i]) * fx[c] + (b.A[4 * i + 1] - a.A[4 * i + 1]) * fy[c]) / f * 60 / pas;
+      if (s > 0.5) { r.porteurs += d; r.np++; } else { r.tisserands += d; r.n++; }
     }
-    r.agents = +(r.agents / Math.max(1, r.n)).toFixed(2); r.porteurs = +(r.porteurs / Math.max(1, r.np)).toFixed(2);
+    r.tisserands = +(r.tisserands / Math.max(1, r.n)).toFixed(2); r.porteurs = +(r.porteurs / Math.max(1, r.np)).toFixed(2);
     return r;
   },
   autour(x, y, r) { return cellules(i => { const dx = i % M.W - x, dy = Math.floor(i / M.W) - y; return dx * dx + dy * dy <= r * r; }); },
@@ -648,18 +662,18 @@ window.__v2 = {
     await fetch('/__shot/' + nom, { method: 'POST', body: b });
     return nom;
   },
-  // la matière là où est le corps, et seulement là. tissuSansMatiere : part des cellules de tissu (biomasse affichée > 0,3) dont le
-  // centre affiché porte moins du dixième de la piste voulue (1,1 × rhoVoile × biomasse) ; horsCorps : part de la piste totale posée
-  // à plus d'une cellule de toute cellule vivante (la forme déplace de moins d'une demi-cellule), et le plus fort texel dehors
+  // la piste des tisserands là où est le corps, et seulement là. tissuSansMatiere : part des cellules de tissu (biomasse affichée > 0,3)
+  // dont le centre affiché porte moins du dixième de la piste attendue (1 : là où les tisserands sont aussi denses que voulu) ;
+  // horsCorps : part de la piste totale posée à plus d'une cellule de toute cellule vivante, et le plus fort texel dehors
   matiere() {
-    const L = lirePiste(), { px, x0, y0, w, h, f } = L, W = M.W, H = M.H, rho = 1.1 * peau.R.rhoVoile;
+    const L = lirePiste(), { px, x0, y0, w, h, f } = L, W = M.W, H = M.H;
     let tissu = 0, vide = 0;
-    for (let a = 0; a < M.n; a++) { const i = M.list[a], b = peau.mAff[i]; if (b <= 0.3) continue; tissu++; const [X, Y] = centre(i); let s = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) s += L.lit(X + dx / f, Y + dy / f); if (s / 9 < 0.1 * rho * b) vide++; }
+    for (let a = 0; a < M.n; a++) { const i = M.list[a], b = peau.mAff[i]; if (b <= 0.3) continue; tissu++; const [X, Y] = centre(i); let s = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) s += L.lit(X + dx / f, Y + dy / f); if (s / 9 < 0.1) vide++; }
     let tot = 0, dehors = 0, maxDehors = 0;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const o = 4 * (y * w + x), v = px[o] + px[o + 1]; if (!(v > 0)) continue;
+      const o = 4 * (y * w + x), v = px[o]; if (!(v > 0)) continue;
       tot += v;
-      const cx = Math.floor((x0 + x + 0.5) / f / CELL), cy = Math.floor((y0 + y + 0.5) / f / CELL);
+      const [lx, ly] = peau.versLogique((x0 + x + 0.5) / f, (y0 + y + 0.5) / f), cx = Math.floor(lx / CELL), cy = Math.floor(ly / CELL);
       let pres = false;
       for (let dy = -1; dy <= 1 && !pres; dy++) for (let dx = -1; dx <= 1; dx++) { const X = cx + dx, Y = cy + dy; if (X >= 0 && Y >= 0 && X < W && Y < H && M.alive[Y * W + X]) { pres = true; break; } }
       if (!pres) { dehors += v; if (v > maxDehors) maxDehors = v; }
