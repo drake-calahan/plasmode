@@ -216,8 +216,12 @@ export function creerCorps(monde, { nom = '', joueur = false, surcharges = {} } 
   return org;
 }
 
-/** Fait naître la cellule i dans `org` avec la biomasse `m` (et rien d'autre : ses stocks sont vides). */
+/**
+ * Fait naître la cellule i dans `org` avec la biomasse `m` (et rien d'autre : ses stocks sont vides). Rend false, sans
+ * rien changer, si la cellule n'est pas libre ou si la biomasse n'est pas un nombre fini positif ou nul.
+ */
 export function naitre(monde, org, i, m) {
+  if (!(typeof m === 'number' && Number.isFinite(m) && m >= 0)) return false;
   if (!ajouter(monde, org, i)) return false;
   monde.m[i] = m; monde.cible[i] = m; org.etat.nees++;
   return true;

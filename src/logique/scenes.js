@@ -12,6 +12,7 @@ import { poserGisement } from './sol.js';
 import { placerCoeur } from './coeur.js';
 import { recalculerAttrait } from './intention.js';
 import { organismeDe, celluleValide, refuser } from './commandes.js';
+import { trier } from './alea.js';
 
 /** Les 9 grains de la partie de référence : [x, y, rayon, quantité par cellule]. */
 export const GRAINS9 = [[60, 45, 2, 60], [38, 30, 3, 60], [84, 28, 3, 60], [88, 62, 3, 60], [40, 66, 3, 60], [60, 14, 2, 50], [26, 48, 2, 50], [62, 78, 2, 50], [96, 44, 2, 50]];
@@ -31,6 +32,7 @@ export function boiteRonde(monde, cx, cy, R) {
 export function semer(monde, org, cx, cy, r, { phi = 1.2, m = 1, psi = 1 } = {}) {
   const P = org.P, L = monde.L, H = monde.H;
   if (!(Number.isInteger(r) && r >= 0)) throw new RangeError(`semer : rayon ${r} (un entier positif ou nul)`);
+  if (!(typeof m === 'number' && Number.isFinite(m) && m >= 0)) throw new RangeError(`semer : biomasse ${String(m)} (un nombre fini positif ou nul)`);
   if (!celluleValide(monde, cx, cy)) throw new RangeError(`semer : centre (${cx}, ${cy}) hors de la maille`);
   const centre = cy * L + cx;
   if (monde.mur[centre] || monde.proprio[centre]) throw new Error(`semer : le centre (${cx}, ${cy}) est un mur ou une cellule déjà prise`);
@@ -136,7 +138,8 @@ export function creerJoueurIntentions(monde, org, { phase = 1 } = {}) {
       }
       const P = org.P, B = E.bilan;
       const manque = k => E.cumul.extrait[k] === 0 ? -1e18 + k : P.composition[k] > 0 ? (B.provision[k] + B.mobile[k]) / P.composition[k] : 1e18;
-      const nutriments = [...Array(monde.K).keys()].filter(k => G.some(g => libre(g) && g.k === k)).sort((a, b) => manque(a) - manque(b) || a - b);
+      // (trier : par manque croissant, deux manques égaux dans l'ordre des nutriments, le même résultat sur tout moteur)
+      const nutriments = trier([...Array(monde.K).keys()].filter(k => G.some(g => libre(g) && g.k === k)), manque);
       if (nutriments.length === 0) return;
       let best = null, bd = 1e18;
       for (const g of G) { if (!libre(g) || g.k !== nutriments[0]) continue; const d = distance2(g); if (d < bd) { bd = d; best = g; } }

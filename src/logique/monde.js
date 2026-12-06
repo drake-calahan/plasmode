@@ -199,7 +199,7 @@ export function arete(monde, i, d) { return (d & 1 ? 4 * (i + monde.voisin[d]) :
  * (fermerCoins).
  */
 export function ajouter(monde, org, i) {
-  if ((i | 0) !== i || i < 0 || i >= monde.N || monde.mur[i] || monde.proprio[i]) return false;
+  if (typeof i !== 'number' || (i | 0) !== i || i < 0 || i >= monde.N || monde.mur[i] || monde.proprio[i]) return false;
   monde.proprio[i] = org.id; monde.pos[i] = org.n; org.liste[org.n++] = i;
   fermerCoins(monde, i, org.id);
   const f = monde.naissances; for (let a = 0; a < f.length; a++) f[a](monde, org, i);
@@ -247,9 +247,12 @@ export function ordre(monde, sortie = monde.passage) {
  * pas une chaîne) est une erreur de programmation : TypeError, et rien n'entre dans la file.
  */
 export function soumettre(monde, commande) {
-  let type; try { type = commande?.type; } catch { type = undefined; }
-  if (typeof type !== 'string') throw new TypeError('monde : une commande a un type');
-  monde.attente.push(donneesSimples(commande));
+  // le type est lu sur la copie, donc sur les propriétés propres et énumérables de la commande, chacune lue une fois
+  // (un type hérité ou non énumérable n'est pas un type : la copie ne le garderait pas)
+  let copie; try { copie = donneesSimples(commande); } catch { copie = null; }
+  const type = copie === null ? undefined : copie.type;
+  if (typeof type !== 'string') throw new TypeError('monde : une commande a un type (propriété propre et énumérable)');
+  monde.attente.push(copie);
   monde.etapeCommandes.periode = 1;
 }
 
@@ -442,6 +445,19 @@ function verifierInstantane(monde, s) {
       if (!(i >= 0 && i < N) || (proprio && proprio[i] !== id) || (pos && pos[i] !== b)) throw new RangeError(`monde : instantané invalide, ${chemin}.liste[${b}] = ${i} ne dit pas comme proprio et pos`);
     }
     for (const c of monde.champsOrganisme) verifierListe(o[c.nom], c.taille, org[c.nom], `${chemin}.${c.nom}`);
+    // les cœurs (coeur.js) : une cellule de la maille, un trésor de K nombres finis et positifs ou nuls
+    const coeurs = o.etat.coeurs;
+    if (coeurs !== undefined) {
+      if (!Array.isArray(coeurs)) throw new TypeError(`monde : instantané invalide, ${chemin}.etat.coeurs n'est pas une liste de cœurs`);
+      coeurs.forEach((H, h) => {
+        const ch = `${chemin}.etat.coeurs[${h}]`;
+        if (!H || typeof H !== 'object') throw new TypeError(`monde : instantané invalide, ${ch} n'est pas un cœur`);
+        if (!(Number.isInteger(H.cellule) && H.cellule >= 0 && H.cellule < N)) throw new RangeError(`monde : instantané invalide, ${ch}.cellule = ${H.cellule} : cœur hors de la maille`);
+        const t = H.tresor;
+        if (!(Array.isArray(t) || ArrayBuffer.isView(t)) || t.length !== K) throw new RangeError(`monde : instantané invalide, ${ch}.tresor : trésor de ${K} nutriment(s) attendu`);
+        for (let k = 0; k < K; k++) if (!(typeof t[k] === 'number' && Number.isFinite(t[k]) && t[k] >= 0)) throw new RangeError(`monde : instantané invalide, ${ch}.tresor[${k}] = ${t[k]} : trésor non fini ou négatif`);
+      });
+    }
   });
   if (!Array.isArray(s.attente) || !Array.isArray(s.journal)) throw new TypeError('monde : instantané invalide, attente ou journal');
 }

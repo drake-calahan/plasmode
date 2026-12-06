@@ -621,7 +621,8 @@ arguments ; une commande invalide ne change rien et publie `refus` { commande, o
 n'est pas valide) : elle ne lève jamais d'exception. Deux erreurs de programmation lèvent une exception :
 
 - une commande sans type (ce n'est pas un objet, ou son type n'est pas une chaîne) : `soumettre` lève une TypeError et
-  rien n'entre dans la file ;
+  rien n'entre dans la file ; le type est lu sur la copie en données simples, donc sur les propriétés propres et
+  énumérables de la commande (un type hérité ou non énumérable n'en est pas un) ;
 - une commande d'un type qu'aucune règle ne sait appliquer (une règle non installée) : `avancer` lève avant
   d'appliquer quoi que ce soit ; la commande quitte la file, rien n'est appliqué ni gardé au journal et la partie reste
   au même tic ; les autres commandes de la file s'appliquent, une seule fois, à l'appel suivant.
@@ -830,8 +831,8 @@ Options des règles (communes à tous les organismes, `installerRegles(monde, op
   (`composition` 1,5 et 0,5), seul le sucre l'entretient ; le joueur scripté va d'abord chercher le nutriment qu'il n'a
   jamais extrait, puis celui qui lui manque le plus.
 - `semer(monde, org, cx, cy, r, { phi, m, psi })`, le corps de départ de ces scènes : un disque de rayon r, rogné à la
-  maille (ni mur ni cellule déjà prise), cœur au centre ; le centre doit être une cellule libre de la maille et r un
-  entier positif ou nul, sinon une erreur est levée et rien n'est semé.
+  maille (ni mur ni cellule déjà prise), cœur au centre ; le centre doit être une cellule libre de la maille, r un
+  entier positif ou nul et m un nombre fini positif ou nul, sinon une erreur est levée et rien n'est semé.
 - `sceneDisqueNourri({ graine, cellules = 200, phi = 0,8, acte = 1 })` : la scène de J1-27 (cahier du jalon 1, § 2.2).
   Maille de 26 × 26 ; les 200 cellules les plus proches du centre (distance au carré, puis indice) forment le corps
   (m = 1, φ = 0,8, réserve au niveau ψ = 0,8), toutes les autres sont des murs ; un gisement de sucre inépuisable
@@ -920,13 +921,25 @@ autres gardent leur nom. Absents du prototype : `perte`, `poidsFlux`, `tauRevenu
   (`org.liste`, puis les 4 arêtes de chaque cellule ; l'ordre de la maille du transport est refait à chaque tic).
   `tests/determinisme.test.mjs` : mêmes empreintes à chaque seconde, instantané restauré qui continue à l'identique,
   journal rejoué.
-- **Indices de la maille** : `ajouter` (et `naitre`, qui l'appelle) refuse un indice qui n'est pas un entier de 0 à
-  N − 1, comme un mur ou une cellule déjà prise (`tests/monde.test.mjs`).
+- **Indices de la maille** : `ajouter` (et `naitre`, qui l'appelle) refuse un indice qui n'est pas un nombre entier de
+  0 à N − 1 (un BigInt, un symbole ou un objet compris : rend false), comme un mur ou une cellule déjà prise
+  (`tests/monde.test.mjs`, `tests/etat.test.mjs`) ; `naitre` refuse aussi une biomasse qui n'est pas un nombre fini
+  positif ou nul (rend false, rien ne change).
+- **Tri déterministe** : `trier(t, cle)` (alea.js) rend les éléments rangés par clé croissante, deux clés égales dans
+  l'ordre de leurs indices, une clé NaN après toutes les autres : un ordre total, le même sur tout moteur. Aucune autre
+  fonction de src/logique/ ne trie (hors des clés d'objet qu'`empreinte` parcourt dans l'ordre alphabétique) :
+  `tests/etat.test.mjs` le cherche dans les sources ; le joueur scripté des intentions passe par `trier`.
 - **Rien de caché** : tout ce qui passe d'un tic au suivant est un champ déclaré, `monde.etat`, `org.etat` ou `org.P` ;
   `instantane` le copie en données simples (les champs en listes de nombres : l'instantané passe tel quel par JSON) et
   `restaurer` le remet après l'avoir vérifié en entier (type, longueur et valeurs de chaque champ, listes des organismes
-  d'accord avec `proprio` et `pos`), ou lève une erreur claire sans toucher au monde (les tableaux de travail et la
-  géométrie des arêtes se refont). `tests/determinisme.test.mjs` : un instantané passé par JSON brut continue la partie.
+  d'accord avec `proprio` et `pos`, cœurs de chaque organisme sur une cellule de la maille et trésors de K nombres finis
+  positifs ou nuls), ou lève une erreur claire sans toucher au monde (les tableaux de travail et la géométrie des arêtes
+  se refont). `tests/determinisme.test.mjs` : un instantané passé par JSON brut continue la partie. Les champs déclarés du
+  jalon 1 (cahier, § 7.3, tâche 9) : `coeurs[]` (tous ses champs), les champs `corps` et `tDelie`, `baryPoids`, `baryX`,
+  `baryY`, `bilan` { `cumul`, `cumulDelie`, `cumulPouls`, `ecart`, `arrondi` }, et les interrupteurs des replis dans
+  `org.P`. Le harnais `harnaisInstantane` (tests/aides.mjs) : un instantané pris à chacun des 10 tics d'une seconde,
+  repris dans un monde neuf, donne 500 tics identiques à la partie continue (empreintes comparées tous les 50 tics ;
+  `tests/etat.test.mjs`).
 - **Aucune allocation dans un tic**, sauf les événements publiés et ce que crée une commande (son entrée au journal,
   l'intention qu'elle pose), que personne ne vide dans la logique. Mesure (`node --expose-gc tools/alloc.mjs`) : la
   croissance de l'espace des objets jeunes de V8 pendant le tic seul, qui compte tout objet qu'alloue le code

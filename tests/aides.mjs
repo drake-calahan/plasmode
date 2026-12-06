@@ -1,5 +1,5 @@
 // Aides des tests des règles du corps : parties à graine (deux organismes, deux nutriments, commandes tirées au sort).
-import { creerMonde, executeur, soumettre, avancer } from '../src/logique/monde.js';
+import { creerMonde, executeur, soumettre, avancer, instantane, restaurer, empreinteMonde } from '../src/logique/monde.js';
 import { creerAlea } from '../src/logique/alea.js';
 import { REGLABLES } from '../src/logique/parametres.js';
 import { installerRegles } from '../src/logique/regles.js';
@@ -107,4 +107,41 @@ export function mondeTrois(graine, { nourri = false } = {}) {
   });
   if (nourri) places.forEach(([x, y]) => [[6, 0], [0, 6], [-6, 0]].forEach(([dx, dy], k) => poserGisement(monde, { k, x: x + dx, y: y + dy, rayon: 2, quantite: 150, richesse: 2, odorat: 5 })));
   return { monde, orgs };
+}
+
+/**
+ * Harnais du test d'instantané (cahier du jalon 1, § 7.3, tâche 9 ; repris par les lots 0b et A). `creer()` rend
+ * { monde, avantTic } : un monde neuf, ses règles installées, et `avantTic(monde, tic)`, les commandes du tic (le même
+ * script pour la partie continue et les parties reprises ; il ne lit que le monde qu'on lui donne). La partie joue
+ * `chauffe` tics, puis un instantané est pris à chacun des 10 tics d'une seconde (passé par JSON : des données simples) ;
+ * chacun, repris dans un monde neuf (`creer()` de nouveau, puis restaurer), joue `tics` tics, et son empreinte est
+ * comparée à celle de la partie continue tous les `pas` tics (10 ou plus ; l'empreinte couvre tout l'état : un écart, une
+ * fois né, ne se referme pas ; la calculer à chaque tic coûtait 124 s pour les deux parties du test, 12 ms par appel). Rend { comparaisons, ecarts }
+ * (le premier désaccord de chaque reprise).
+ */
+export function harnaisInstantane(creer, { chauffe = 600, tics = 500, pas = 50 } = {}) {
+  const { monde, avantTic = () => {} } = creer();
+  for (let t = 0; t < chauffe; t++) { avantTic(monde, monde.tic); avancer(monde); }
+  const instantanes = [], empreintes = new Map(), T0 = monde.tic;
+  for (let p = 0; p < 10 + tics; p++) {
+    if (p < 10) instantanes.push(JSON.parse(JSON.stringify(instantane(monde))));
+    avantTic(monde, monde.tic); avancer(monde);
+    // seulement les tics que les reprises compareront : T0 + p + pas·j (p de 0 à 9, j ≥ 1)
+    const d = monde.tic - T0;
+    if (d >= pas && d % pas < 10) empreintes.set(monde.tic, empreinteMonde(monde));
+  }
+  let comparaisons = 0;
+  const ecarts = [];
+  for (const s of instantanes) {
+    const { monde: m, avantTic: a = () => {} } = creer();
+    restaurer(m, s);
+    for (let t = 0; t < tics; t++) {
+      a(m, m.tic); avancer(m);
+      if ((t + 1) % pas !== 0) continue;
+      comparaisons++;
+      const e = empreintes.get(m.tic);
+      if (e === undefined || e !== empreinteMonde(m)) { ecarts.push(`instantané du tic ${s.tic} : la partie reprise diverge au tic ${m.tic}`); break; }
+    }
+  }
+  return { comparaisons, ecarts };
 }
