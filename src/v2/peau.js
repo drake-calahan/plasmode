@@ -70,7 +70,7 @@ export const REGLAGES_PEAU = {
   creteDiag: 0.32,    // une veine en diagonale prête cette part de son amplitude aux deux coins de son carré (sans quoi la B-spline l'amincit)
   // ---- les ondes : la maille courbée à l'affichage ----
   courbe: 1,          // 0 : la maille telle quelle ; 1 : courbée
-  ondeK: 0.24,        // cisaillement de chaque onde (amplitude × nombre d'onde) : la somme des quatre reste sous √2, l'affichage ne se replie jamais
+  ondeK: 0.30,        // cisaillement de chaque onde (amplitude × nombre d'onde) : la somme des quatre reste sous √2, l'affichage ne se replie jamais
   ondeL: [9, 14],     // longueurs d'onde (cellules), tirées dans cet intervalle
   // ---- le pouls ----
   periode: 360,       // pas de peau par battement (6 s)
