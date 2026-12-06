@@ -23,9 +23,11 @@
 // d'une réserve ou d'un chantier est borné par leur contenu, et le total des sorties d'un organisme par ce qu'il
 // contient (sinon elles sont réduites ensemble, au prorata : theta, org.etat.reduction ; seulement si le solveur n'a pas
 // convergé). Le contenu mobile de chaque cellule devient C·φ' (concentration négative mise à zéro), puis une seule
-// correction par organisme et par nutriment, au prorata du contenu, rend exact le total attendu (contenu d'avant, moins
-// les sorties, plus les entrées, jamais négatif) ; enfin le périssable. Rien n'est compté comme un brûlé négatif : le
-// transport ne crée pas de matière (tests/sorties.test.mjs). Une résolution inachevée ne peut pas diverger : rendre le
+// correction par organisme et par nutriment, au prorata du contenu, rend exact le total attendu Ma (contenu d'avant, moins
+// les sorties, plus les entrées) ; enfin le périssable. Rien n'est compté comme un brûlé négatif, sauf si Ma < 0 (un état
+// au stock mobile déjà négatif : stocks mis à zéro, Ma au brûlé et à l'écart, debordement publié) : le transport ne crée
+// pas de matière (tests/sorties.test.mjs). Identité, à chaque tic : E = Ma − Σσ = dt·Σr + R (résidu vrai du solveur, et
+// R = Σ (terme·dt − transfert compté) + Σ C·min(φ* ; 0), que l'écart du bilan cumule) : tests/lignes.test.mjs. Une résolution inachevée ne peut pas diverger : rendre le
 // résidu à chaque cellule (φ + r·dt/C, ce que fait le prototype, et la forme de flux arête par arête, qui lui est
 // équivalente) amplifie l'erreur d'un facteur de l'ordre de dt·g/C, des centaines sur une grosse veine
 // (tests/plafond.test.mjs).
@@ -38,16 +40,18 @@
 // borné par la vitesse du tissu, et prélève composition[k]·Δm dans chaque chantier ; le reste attend le bourgeon
 // (croissance.js). Ce qui dépasse le besoin (chantier devenu inutile) retourne au stock mobile.
 
-import { ordre } from './monde.js';
+import { ordre, publier } from './monde.js';
 import { onde } from './pouls.js';
 import { blocDe } from './pointes.js';
 import { crediterTresor, lobeGras, evaluerRepu, plafondCoeur } from './coeur.js';
 
 /**
  * Interrupteurs d'essai des tests (des mutations qui doivent faire échouer leur test ; 0 en jeu) : psiLobe, ψ = res/(capR·m)
- * dans le Lobe gras, au lieu de res/Rc avec Rc doublée (J1-27).
+ * dans le Lobe gras, au lieu de res/Rc avec Rc doublée (J1-27) ; creditDouble, l'épaississement crédité deux fois au
+ * chantier ; debitOublie, l'absorption n'est pas retirée du sol ; phiEtoileDenominateur, s = φ*⁺/(K½ + φ*⁺) au lieu de
+ * φ*⁺/(K½ + φ) (tests/lignes.test.mjs, cahier du jalon 1, § 7.3, tâche 8).
  */
-export const MUTATIONS = { psiLobe: 0 };
+export const MUTATIONS = { psiLobe: 0, creditDouble: 0, debitOublie: 0, phiEtoileDenominateur: 0 };
 
 /** Tableaux de travail du transport (remplis puis lus dans le même tic). */
 export function installerTransport(monde) {
@@ -73,6 +77,10 @@ export function installerTransport(monde) {
   // élection des exploratrices : meilleure note de chaque bloc (indices de bloc < N), candidates
   T.blocNote = new Float64Array(N).fill(-1e9); T.blocElu = new Int32Array(N).fill(-1);
   T.candidates = new Int32Array(N); T.candBloc = new Int32Array(N);
+  // identité du transport du dernier tic, par organisme (indice org.id) et par nutriment, 8 nombres : E = Ma − Σσ, dt·Σr,
+  // R, la borne dt·√(Σ A_ii)·√(rᵀD⁻¹r), Ma, Σσ, le contenu mobile d'avant Σ C·φ, et le cas de la correction (0 : Σσ > 0,
+  // 1 : Σσ = 0, 2 : Ma < 0) ; place pour 8 organismes (agrandie au besoin)
+  T.identite = new Float64Array(8 * monde.K * 8);
 }
 
 /**
@@ -208,6 +216,9 @@ function transporterOrganisme(monde, org) {
   const m = monde.m, vol = monde.vol, cible = monde.cible, front = monde.front, score = monde.score, dirige = monde.dirige;
   const elu = monde.elu, tFeu = monde.tFeu, ne_ = monde.ne, usage = monde.usage, sat = monde.sat, D = monde.D, tDelie = monde.tDelie;
   const { ea, eb, eg, sg } = T, inverseLongueur = monde.inverseLongueur;
+  if (T.identite.length < (id + 1) * 8 * K) { const t = new Float64Array(2 * (id + 1) * 8 * K); t.set(T.identite); T.identite = t; }
+  const identite = T.identite, ecartB = E.bilan.ecart;
+  const mutCD = MUTATIONS.creditDouble | 0, mutDO = MUTATIONS.debitOublie | 0, mutPD = MUTATIONS.phiEtoileDenominateur | 0;
 
   // ---- 1. arêtes de l'organisme : les cellules dans l'ordre de la maille, puis les 4 arêtes que possède chaque
   // cellule (vers l'est, le sud, le sud-est et le sud-ouest : vers des cellules plus loin dans cet ordre), l'ordre
@@ -377,14 +388,27 @@ function transporterOrganisme(monde, org) {
       passe = passe + 1;
       if (passe > PASSES_BORNES || retenir(T, n, liste, chan, prov) === 0) break;
     }
+    // résidu vrai de la solution, r = b − A·φ* (A = diag(dg) + laplacien des arêtes, la matrice de la dernière
+    // résolution), calculé dans q, libre après le solveur : Σ r, rᵀD⁻¹r (D : la diagonale de A) et Σ A_ii, pour
+    // l'identité du transport et sa borne (cahier du jalon 1, § 7.3, tâche 8)
+    const Aq = T.q;
+    for (let a = 0; a < n; a++) Aq[a] = dg[a] * x[a];
+    for (let e = 0; e < nE; e++) { const u = ea[e], v = eb[e], f = eg[e] * (x[u] - x[v]); Aq[u] += f; Aq[v] -= f; }
+    let sR = -0, rDr = -0, sA = -0;
+    for (let a = 0; a < n; a++) { const Aa = dg[a] + sg[a], ra = b[a] - Aq[a]; sR += ra; rDr += ra * ra / Aa; sA += Aa; }
 
     // transferts locaux, tirés de la solution : ce qui sort du stock mobile de chaque cellule (entretien,
     // épaississement, appétit de pointe, échange vers la réserve, prélèvement du cœur) et ce qui y entre (chantier ou
     // réserve qui rendent, pompe) ; total attendu : contenu d'avant, moins les sorties, plus les entrées ; contenu
     // provisoire de chaque cellule : C·φ* (négatif lu comme zéro)
-    let attendu = 0, base = 0, sorties = 0, provisoire = 0;
+    // identité (cahier du jalon 1, § 7.3, tâche 8) : la somme des termes de la matrice en φ*, chacun avec son coefficient
+    // (un terme retenu par retenir : ce que son compte donne), fois dt (termes) ; le contenu mobile d'avant Σ C·φ (contenu) ;
+    // Σ C·min(φ* ; 0) (negatifs). Alors R = termes − (contenu − Ma) + negatifs, et E = Ma − Σσ = dt·Σr + R.
+    // (sommes parties de −0 : des nombres à virgule dès le départ, voir extraitG plus bas)
+    let attendu = 0, base = 0, sorties = 0, provisoire = 0, termes = -0, contenu = -0, negatifs = -0;
     for (let a = 0; a < n; a++) {
-      const i = liste[a], phn = x[a], phr = phn > 0 ? phn : 0, s = phr * iK[a], marque = vide[a];
+      const i = liste[a], phn = x[a], phr = phn > 0 ? phn : 0, marque = vide[a];
+      const s = mutPD === 1 ? phr / (Kh + phr) : phr * iK[a];
       sK[i] = s;
       // pour le départ du prochain tic : variation de la solution, si la cellule en avait une au tic précédent (née avant)
       if (extrap) { variation[i] = ne_[i] < tick - 1 ? phn - solution[i] : 0; solution[i] = phn; }
@@ -401,7 +425,16 @@ function transporterOrganisme(monde, org) {
       // prélèvement d'un cœur : seulement le surplus au-dessus de phiCoeur
       const hKa = hK[a], linC = hKa * (phr - phiC) * dt, up = (hKa > 0) & ((marque & 4) === 0) ? (linC > 0 ? linC : 0) : 0;
       const pompeMobile = gain * Jd, netC = epais + pointe, rendC = -netC, rendR = -ech;
-      attendu += C[a] * phi[i] - brule - epais - pointe - ech + pompeMobile - up;
+      // les termes de la matrice en φ* : entretien et épaississement (c·φ*), appétit, échange avec la réserve, pompe, cœur ;
+      // un chantier retenu rend tout (−chantier/dt, sans épaississement), une réserve retenue ce qu'elle a hors de la
+      // pompe ((Jd − réserve)/dt), un cœur retenu n'a plus de puits (tout est calculé, puis choisi : aucun bras ne calcule)
+      const ik = iK[a], ret1 = (marque & 1) !== 0, ret2 = (marque & 2) !== 0, ret4 = (marque & 4) !== 0;
+      const tEnt = d0t[a] * ik * phn, e1 = dTt[a] * ik * phn, p0 = aGkt[a] * (phn - prt[a]), p1 = 0 - chan[i] * iDt;
+      const r0 = krt[a] * (phn - psit[a]), r1 = (Jd - pvp) * iDt, c0 = hKa * (phn - phiC), tP = 0 - gain * Jt[a];
+      const tEpa = ret1 ? 0 : e1, tPt = ret1 ? p1 : p0, tRes = ret2 ? r1 : r0, tCo = ret4 ? 0 : c0;
+      termes += (tEnt + tEpa + tPt + tRes + tP + tCo) * dt;
+      const Cp = C[a] * phi[i]; contenu += Cp; negatifs += C[a] * (phn < 0 ? phn : 0);
+      attendu += Cp - brule - epais - pointe - ech + pompeMobile - up;
       base += C[a] * phi[i] + (rendC > 0 ? rendC : 0) + (rendR > 0 ? rendR : 0) + pompeMobile;
       sorties += brule + (netC > 0 ? netC : 0) + (ech > 0 ? ech : 0) + up;
       qP[a] = pointe; qR[a] = ech; qC[a] = up; upH[coeurDe[i]] += up;
@@ -412,11 +445,18 @@ function transporterOrganisme(monde, org) {
     // Rien n'est jamais compté comme un brûlé négatif.
     const trop = sorties > base, rap = base / sorties, theta = trop ? (base > 0 ? rap : 0) : 1, ajuste = base - theta * sorties;
     attendu = trop ? ajuste : attendu;
-    // une seule correction par organisme rend le total exact : l'écart (résidu du solveur, valeurs négatives mises à
-    // zéro) est réparti au prorata du contenu. Une résolution inachevée ne peut donc pas diverger. Si aucune cellule n'a
-    // de contenu, le total attendu est réparti selon les capacités.
+    // une seule correction par organisme rend le total exact (cahier du jalon 1, § 7.3, tâche 8) : σ_i = C_i·φ*⁺_i (S),
+    // Ma la matière attendue des stocks (attendu), E = Ma − Σσ (résidu du solveur, valeurs négatives mises à zéro, bornes).
+    // Si Ma ≥ 0 : σ_i·Ma/Σσ quand Σσ > 0 (au prorata du contenu ; une résolution inachevée ne peut donc pas diverger), ou
+    // Ma·C_i/ΣC quand Σσ = 0 (selon les capacités). Si Ma < 0 (seulement un état où le stock mobile est négatif : la
+    // réduction theta garde Ma ≥ 0 sinon) : σ ← 0 et φ ← 0, le brûlé (L2) reçoit Ma, négatif, que l'écart compte aussi,
+    // et debordement { stock } est publié.
+    const sigmaS = provisoire, negatif = attendu < 0 ? 1 : 0, cas = negatif === 1 ? 2 : sigmaS > 0 ? 0 : 1;
     if (!(provisoire > 0)) { provisoire = 0; for (let a = 0; a < n; a++) { S[a] = C[a]; provisoire += C[a]; } }
-    const facteur = attendu / provisoire, retire = 1 - theta;
+    const rapport = attendu / provisoire, facteur = negatif === 1 ? 0 : rapport, retire = 1 - theta;
+    const R = termes - (contenu - attendu) + negatifs, o8 = (id * K + k) * 8;
+    identite[o8] = attendu - sigmaS; identite[o8 + 1] = dt * sR; identite[o8 + 2] = R; identite[o8 + 3] = dt * Math.sqrt(sA) * Math.sqrt(rDr);
+    identite[o8 + 4] = attendu; identite[o8 + 5] = sigmaS; identite[o8 + 6] = contenu; identite[o8 + 7] = cas;
     reduction = retire > reduction ? retire : reduction;
     // (extraitG : l'absorption sur les cellules de gisement, ligne L0 du bilan du pouls ; brDelie : les pertes des cellules
     // d'un corps délié, entretien, pompe et périssable : bilan.js, bilanPouls)
@@ -429,7 +469,7 @@ function transporterOrganisme(monde, org) {
       // les transferts, appliqués (les sorties multipliées par theta)
       const brule = theta * d0t[a] * s * dt, epais = dTt[a] * s * dt, sortC = epais + pointe > 0;
       const tE = theta * epais, tP = theta * pointe, tR = theta * ech, uP = tP * iDt;
-      chan[i] = chan[i] + (sortC ? tE : epais) + (sortC ? tP : pointe);
+      chan[i] = chan[i] + (sortC ? tE : epais) + (sortC ? tP : pointe) + (mutCD === 1 ? epais : 0);
       let u = pointe > 0 ? uP : 0;
       const pv0 = prov[i], pvp = pv0 > 0 ? pv0 : 0, Jd0 = Jt[a] * dt, Jd = Jd0 < pvp ? Jd0 : pvp;
       let pv = pv0 + (ech > 0 ? tR : ech) - Jd;
@@ -438,7 +478,7 @@ function transporterOrganisme(monde, org) {
       if (rs > 0) {
         const ri = richesse[i];
         let xa = ri > 0 ? absorption * (1 - psit[a] / ri) : 0;
-        if (xa > 0) { if (xa > rs) xa = rs; sol[i] = rs - xa; pv += xa; extrait += xa; extraitG += gis[i] !== 0 ? xa : 0; u += xa * iDt; baryP += xa; baryX += xa * (i % L); baryY += xa * ((i / L) | 0); }
+        if (xa > 0) { if (xa > rs) xa = rs; sol[i] = mutDO === 1 ? rs : rs - xa; pv += xa; extrait += xa; extraitG += gis[i] !== 0 ? xa : 0; u += xa * iDt; baryP += xa; baryX += xa * (i % L); baryY += xa * ((i / L) | 0); }
       }
       u += theta * qC[a] * iDt;
       prov[i] = pv;
@@ -457,9 +497,13 @@ function transporterOrganisme(monde, org) {
       const pd = brule + (Jd - gain * Jd) + perC; brDelie += tDelie[i] >= 0 ? pd : 0;
       const pf = st / C[a]; phi[i] = pf; phiFin[i] = pf;
     }
-    monde.brule[k] += brEntretien + brPompe + brPerissable;
+    // Ma < 0 : le brûlé (L2) et l'écart reçoivent Ma ; sinon l'écart reçoit R
+    const dL2 = negatif === 1 ? attendu : 0;
+    monde.brule[k] += brEntretien + brPompe + brPerissable + dL2;
     const cu = E.cumul;
-    cu.entretien[k] += brEntretien; cu.pompe[k] += brPompe; cu.perissable[k] += brPerissable; cu.extrait[k] += extrait;
+    cu.entretien[k] += brEntretien + dL2; cu.pompe[k] += brPompe; cu.perissable[k] += brPerissable; cu.extrait[k] += extrait;
+    ecartB[k] += R + dL2;
+    if (negatif === 1) publier(monde, 'debordement', { debordement: 'stock', org: id, k });
     cu.extraitGisement[k] += extraitG; cu.pertesDelie[k] += brDelie;
     // le prélèvement de chaque cœur (les sorties multipliées par theta), à son trésor ; celui de l'organisme, leur somme
     let preleve = 0;

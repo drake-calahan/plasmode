@@ -10,7 +10,7 @@ import { installerRegles } from '../src/logique/regles.js';
 import { poserGisement } from '../src/logique/sol.js';
 import { semer } from '../src/logique/scenes.js';
 import { creerAlea } from '../src/logique/alea.js';
-import { reference, mondeAleatoire, jouerAuHasard } from './aides.mjs';
+import { reference, mondeAleatoire, jouerAuHasard, mondeTrois } from './aides.mjs';
 
 const BRULES = ['entretien', 'pompe', 'faim', 'pertes', 'perissable', 'gaspille', 'tropPlein'];
 const STOCKS = ['mobile', 'provision', 'chantier', 'tissu', 'tresor'];
@@ -104,24 +104,6 @@ function matiereOrganisme(monde, org, k) {
   return s;
 }
 /** Trois organismes, trois nutriments, sans joueur : chacun explore seul (graine tirée au sort pour les gisements). */
-function mondeTrois(graine) {
-  const monde = creerMonde({ largeur: 72, hauteur: 56, graine, nutriments: 3 });
-  installerRegles(monde);
-  const alea = creerAlea(graine * 104729 + 7);
-  for (let g = 0; g < 12; g++) poserGisement(monde, { k: g % 3, x: 4 + alea.entier(64), y: 4 + alea.entier(48), rayon: 1 + alea.entier(3), quantite: 30 + alea.entier(40), richesse: 1 + alea.suivant(), odorat: 5 });
-  const orgs = [
-    creerCorps(monde, { nom: 'un', joueur: true, surcharges: { composition: [1.4, 0.4, 0.2] } }),
-    creerCorps(monde, { nom: 'deux', surcharges: { composition: [1.0, 0.6, 0.4], entretien: [0.01, 0.004, 0.002], pompe: 0.25 } }),
-    creerCorps(monde, { nom: 'trois', surcharges: { composition: [1.2, 0.3, 0.5], perte: [0, 0.002, 0] } }),
-  ];
-  const places = [[14, 14], [58, 14], [36, 42]];
-  orgs.forEach((org, o) => {
-    const [x, y] = places[o];
-    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { monde.mur[(y + dy) * monde.L + x + dx] = 0; monde.gisement[(y + dy) * monde.L + x + dx] = 0; }
-    semer(monde, org, x, y, 2, { phi: 1.1, psi: 0.9 });
-  });
-  return { monde, orgs };
-}
 
 const TERMES = 4, LIGNES = 8;
 test('bilan du pouls : à chaque pouls, surplus affiché = somme des termes affichés (même quand l\'arrondi de la somme diffère) ; la somme des quatre termes du pouls égale la variation de matière à 1e-9 ; |arrondi| ≤ 2 (600 s, 3 organismes, K = 3)', () => {

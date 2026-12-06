@@ -308,13 +308,36 @@ convergé, cela n'arrive pas (les termes bornés y pourvoient : aucune partie de
 sort de `tests/sorties.test.mjs`) ; un solveur arrêté trop tôt (`iterationsMax` 0) y conduit. `org.etat.reduction` garde
 1 − θ du dernier tic (le plus grand sur les nutriments).
 
-**La correction par organisme.** Le contenu mobile attendu de l'organisme est E = Σ (C·φ − entretien − épaississement −
-appétit de pointe − échange + part mobile de la pompe − prélèvement du cœur), sur ses cellules, les sorties multipliées
-par θ : E ≥ 0. Le contenu provisoire de chaque cellule est Sᵢ = Cᵢ·φ*ᵢ⁺ (si Σ Sᵢ ≤ 0 : Sᵢ = Cᵢ). Le facteur
-F = E / Σ Sᵢ ; le contenu de chaque cellule devient Sᵢ·F. Le total de l'organisme est ainsi exactement le total attendu,
-quel que soit le résidu laissé par le solveur : une résolution inachevée ne peut pas diverger. Rien n'est jamais compté
-comme un brûlé négatif ni laissé en stock négatif : le transport ne crée pas de matière (`tests/sorties.test.mjs` : à
-chaque tic, le brûlé du monde et chaque cumul des organismes ne décroissent jamais, aucun compte n'est négatif).
+**La correction par organisme** (cahier du jalon 1, § 7.3, tâche 8). Chaque sortie est le terme de la matrice évalué en
+φ*, avec le même coefficient (s = φ*⁺/(K½ + φ), φ du début du tic), puis bornée par son compte. Le contenu mobile attendu
+de l'organisme est Ma = Σ (C·φ − entretien − épaississement − appétit de pointe − échange + part mobile de la pompe −
+prélèvement du cœur), sur ses cellules, les sorties multipliées par θ. Le contenu provisoire de chaque cellule est
+σᵢ = Cᵢ·φ*ᵢ⁺, et E = Ma − Σ σᵢ est ce que la correction déplace.
+
+- Si Ma ≥ 0 : σᵢ ← σᵢ·Ma / Σ σ quand Σ σ > 0 ; σᵢ ← Ma·Cᵢ / Σ C quand Σ σ = 0. Le total de l'organisme est ainsi
+  exactement le total attendu, quel que soit le résidu laissé par le solveur : une résolution inachevée ne peut pas
+  diverger.
+- Si Ma < 0 : σ ← 0 et φ ← 0 ; le brûlé (L2, `cumul.entretien`, et `monde.brule`) reçoit Ma, négatif, que l'écart du bilan
+  compte aussi, et `debordement` { debordement : `stock` } est publié. La réduction θ garde Ma ≥ 0 (à l'arrondi près)
+  dans toute partie : seul un état où le stock mobile est déjà négatif y conduit (`tests/lignes.test.mjs`, cas écrit).
+
+Hors de ce cas, rien n'est jamais compté comme un brûlé négatif ni laissé en stock négatif : le transport ne crée pas de
+matière (`tests/sorties.test.mjs` : à chaque tic, le brûlé du monde et chaque cumul des organismes ne décroissent jamais,
+aucun compte n'est négatif).
+
+**L'identité du transport.** Pour chaque organisme et chaque nutriment, à chaque tic : E = dt·Σ rᵢ + R, à 10⁻¹² près
+(rapporté au contenu mobile Σ C·φ), où r = b − A·φ* est le résidu vrai de la dernière résolution (recalculé après le
+solveur), et R = Σ (terme·dt − transfert compté) + Σ Cᵢ·min(φ*ᵢ ; 0). Les termes sont ceux de la matrice, chacun avec son
+coefficient : entretien et épaississement c·φ*, appétit aG·(φ* − pr), échange kr·(φ* − ψ), pompe −(1 − coût)·J, cœur
+hK·(φ* − φC) ; un chantier retenu rend tout (−chantier/dt, sans épaississement), une réserve retenue ce qu'elle a hors de
+la pompe, un cœur retenu n'a plus de puits. Le transfert compté est Σ C·φ − Ma (il comprend θ). La borne écrite :
+|dt·Σ r| ≤ dt·√(Σ A_ii)·√(rᵀD⁻¹r) (D : la diagonale de A). À chaque tic, `bilan.ecart[k]` += R (+ Ma si Ma < 0).
+`monde.travail.identite` garde, pour le dernier tic, par organisme (indice org.id) et par nutriment, 8 nombres : E, dt·Σr,
+R, la borne, Ma, Σ σ, Σ C·φ et le cas (0 : Σ σ > 0, 1 : Σ σ = 0, 2 : Ma < 0). `tests/lignes.test.mjs` vérifie l'identité,
+recalcule chaque ligne du transport et chaque compte de cellule depuis l'état déclaré et φ* (`monde.solution`), et
+s'assure que trois mutations la font échouer (interrupteurs `MUTATIONS` de transport.js : `creditDouble`,
+l'épaississement crédité deux fois ; `debitOublie`, l'absorption non retirée du sol ; `phiEtoileDenominateur`,
+s = φ*⁺/(K½ + φ*⁺) ; 0 en jeu).
 
 **Le périssable** (si `perte` > 0) : `perte`·dt de la part positive du contenu mobile et de la réserve brûle
 (`cumul.perissable`). Enfin φ = contenu / C, recopié dans `phiFin` (que lisent les veines).
@@ -574,8 +597,8 @@ termes affichés (`termes[4k + t]`), donc l'addition affichée est toujours just
 non arrondies ; `echanges` : les échanges exacts du pouls ; `affiche` : la somme des surplus affichés depuis le départ ;
 `arrondi` = `affiche` − (`matiere` − `matiere0`), où `matiere0` est la matière de l'organisme avant son premier tic
 (déduite au premier bilan, `depart`), dans [−2 ; 2] ; `cumulDelie` (les pertes des corps déliés) et `delie` (celles du
-pouls, à la même règle d'arrondi). `ecart` (la somme des R de l'identité du transport, tâche 8) reste nul : la tâche 8 n'est
-pas faite. `ticPouls` : le tic du dernier pouls écrit.
+pouls, à la même règle d'arrondi). `ecart` : la somme, depuis le départ, des R de l'identité du transport (§ 3.3), plus
+Ma quand Ma < 0. `ticPouls` : le tic du dernier pouls écrit.
 
 Une fois par seconde (`bilans`, organismes par identifiant), le compte rendu de la seconde (outils et essais ; le jeu lit le
 bilan du pouls) : `org.etat.bilan` reçoit, pour chaque nutriment, la différence de chaque cumul depuis le bilan précédent,
@@ -637,11 +660,12 @@ liste vide). Chacun porte `tic` et `type`.
 | `coeurFondu` | org, coeur, recoit | un cœur provisoire dont le corps rejoint celui d'un autre cœur fond dans celui-ci (rangs avant le départ du cœur fondu, § 3.9) |
 | `refus` | commande, org, raison | une commande invalide (§ 4) |
 | `organismeMort` | org | une fois : la première seconde où l'organisme n'a plus aucune cellule |
+| `debordement` | debordement (`stock`), org, k | la correction du transport trouve un contenu attendu négatif (Ma < 0, § 3.3) : les stocks de l'organisme sont mis à zéro, L2 et l'écart reçoivent Ma |
 
 ## 6. Les comptes de matière
 
 Pour chaque nutriment k, `matiere(monde, k)` = Σ des comptes + `monde.brule[k]` − `monde.apporte[k]` ne change jamais
-(`tests/matiere.test.mjs` l'exige à 10⁻⁹ près en relatif, à chaque tic). Les comptes :
+(`tests/matiere.test.mjs` l'exige à 10⁻¹² près en relatif, à chaque tic ; écart mesuré au plus 2,6·10⁻¹⁵). Les comptes :
 
 | Compte | Ce qu'il contient |
 |---|---|
@@ -655,7 +679,8 @@ Pour chaque nutriment k, `matiere(monde, k)` = Σ des comptes + `monde.brule[k]`
 Toute règle déplace la matière en forme de flux : chaque transfert est retiré d'un compte et ajouté à un autre, et un
 transfert qui sort d'une réserve, d'un chantier ou du sol est borné par son contenu. Le stock mobile, que le solveur
 recalcule, est rendu exact par la correction par organisme, et ses sorties ensemble ne dépassent jamais ce qu'il
-contient (§ 3.3) : aucun compte ne reçoit une quantité négative de ce qui brûle, et le brûlé ne décroît jamais. Un stock n'est jamais « rogné » à zéro : une
+contient (§ 3.3) : aucun compte ne reçoit une quantité négative de ce qui brûle, et le brûlé ne décroît jamais (sauf le cas
+Ma < 0 de la correction, qu'un état au stock mobile négatif est seul à produire). Un stock n'est jamais « rogné » à zéro : une
 concentration à peine négative est lue comme zéro par les règles, et la diffusion la comble.
 
 | Transfert | De → vers | § |

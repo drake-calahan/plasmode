@@ -82,3 +82,29 @@ export function jouerAuHasard(monde, alea, tics, apres) {
     if (apres) apres(t);
   }
 }
+
+/**
+ * Trois organismes et trois nutriments sur une maille de 72 × 56, douze gisements (J1-04a : « 600 s, 3 organismes,
+ * K = 3 ») : « un » (joueur), « deux » (entretien des trois nutriments, pompe), « trois » (le second nutriment périt).
+ * Sans joueur, les corps s'affament et meurent avant 600 s (graine 1 : tous à 540 s) ; `nourri` pose en plus, près de
+ * chaque corps, un gisement de chaque nutriment (graine 2 : les trois vivent encore à 600 s).
+ */
+export function mondeTrois(graine, { nourri = false } = {}) {
+  const monde = creerMonde({ largeur: 72, hauteur: 56, graine, nutriments: 3 });
+  installerRegles(monde);
+  const alea = creerAlea(graine * 104729 + 7);
+  for (let g = 0; g < 12; g++) poserGisement(monde, { k: g % 3, x: 4 + alea.entier(64), y: 4 + alea.entier(48), rayon: 1 + alea.entier(3), quantite: 30 + alea.entier(40), richesse: 1 + alea.suivant(), odorat: 5 });
+  const orgs = [
+    creerCorps(monde, { nom: 'un', joueur: true, surcharges: { composition: [1.4, 0.4, 0.2] } }),
+    creerCorps(monde, { nom: 'deux', surcharges: { composition: [1.0, 0.6, 0.4], entretien: [0.01, 0.004, 0.002], pompe: 0.25 } }),
+    creerCorps(monde, { nom: 'trois', surcharges: { composition: [1.2, 0.3, 0.5], perte: [0, 0.002, 0] } }),
+  ];
+  const places = [[14, 14], [58, 14], [36, 42]];
+  orgs.forEach((org, o) => {
+    const [x, y] = places[o];
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { monde.mur[(y + dy) * monde.L + x + dx] = 0; monde.gisement[(y + dy) * monde.L + x + dx] = 0; }
+    semer(monde, org, x, y, 2, { phi: 1.1, psi: 0.9 });
+  });
+  if (nourri) places.forEach(([x, y]) => [[6, 0], [0, 6], [-6, 0]].forEach(([dx, dy], k) => poserGisement(monde, { k, x: x + dx, y: y + dy, rayon: 2, quantite: 150, richesse: 2, odorat: 5 })));
+  return { monde, orgs };
+}

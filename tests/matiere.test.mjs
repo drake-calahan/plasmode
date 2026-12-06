@@ -1,5 +1,9 @@
 // Test 2 du cahier des charges : la matière de chaque nutriment (sol + corps + brûlé − apporté) ne change pas, à
-// 1e-9 près en valeur relative, à CHAQUE tic, avec la tolérance de production du solveur (1e-3, rapportée à ce qui change).
+// 1e-12 près en valeur relative, à CHAQUE tic, avec la tolérance de production du solveur (1e-3, rapportée à ce qui change).
+// Cahier du jalon 1, § 7.3, tâche 8 : l'invariant par nutriment, sol + tissu + stocks + réserves + chantiers + trésors
+// + brûlé − apporté (convois, spores, vaisseaux et sorti n'existent pas encore), à 1e-12 en relatif à chaque tic (1e-9
+// avant ; écart mesuré au plus 2,6e-15 sur ces parties). L'identité du transport, le recalcul de chaque ligne et les
+// mutations qui doivent faire échouer ces tests sont dans tests/lignes.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { avancer, soumettre, matiere } from '../src/logique/monde.js';
@@ -7,7 +11,7 @@ import { poserGisement } from '../src/logique/sol.js';
 import { celluleCoeur } from '../src/logique/coeur.js';
 import { reference, mondeAleatoire, jouerAuHasard } from './aides.mjs';
 
-const TOLERANCE = 1e-9;
+const TOLERANCE = 1e-12;
 function ecartRelatif(monde, k, depart) { return Math.abs(matiere(monde, k) - depart) / Math.abs(depart); }
 
 test('matière : partie de référence, 3 000 tics, avec intentions (joueur scripté) et coupes', () => {
