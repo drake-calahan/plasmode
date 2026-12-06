@@ -441,5 +441,58 @@
     }
    }
   }
+ ],
+ "h": [
+  {
+   "nom": "fin20",
+   "r": {
+    "poids": {
+     "fine": 2.0
+    }
+   }
+  },
+  {
+   "nom": "fin25",
+   "r": {
+    "poids": {
+     "fine": 2.5
+    }
+   }
+  },
+  {
+   "nom": "tr4",
+   "r": {
+    "poids": {
+     "tronc": 4
+    }
+   }
+  },
+  {
+   "nom": "fin20-tr4",
+   "r": {
+    "poids": {
+     "fine": 2.0,
+     "tronc": 4
+    }
+   }
+  },
+  {
+   "nom": "fin20-tr5",
+   "r": {
+    "poids": {
+     "fine": 2.0,
+     "tronc": 5
+    }
+   }
+  },
+  {
+   "nom": "fin25-tr5",
+   "r": {
+    "poids": {
+     "fine": 2.5,
+     "tronc": 5
+    }
+   }
+  }
  ]
 }
