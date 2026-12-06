@@ -36,6 +36,8 @@ export default async (a) => {
           seule: { ...s, partTissu: +(1 - s.tissu / Math.max(1, nt)).toFixed(4), partVeines: +(1 - s.veines / Math.max(1, c1.vivantes - nt)).toFixed(4) },
           image: { ...im, partTissu: +(1 - im.tissu / Math.max(1, nt)).toFixed(4), partVeines: +(1 - im.veines / Math.max(1, c1.vivantes - nt)).toFixed(4) },
           exemples: c1.listeVides.slice(0, 8),
+          // les cellules sans or sur l'image entière : x, y, biomasse affichée, sommet (0 : tissu), distance au grain le plus proche (cellules)
+          exemplesImage: await ev(`(() => { const g = __v2.scenario.grains; return ${JSON.stringify(c2.listeVides.slice(0, 8))}.map(([x, y, m, s]) => [x, y, m, s, +Math.min(...g.map(([gx, gy]) => Math.hypot(x - gx, y - gy))).toFixed(1)]); })()`),
           C4: { matiere: c1.matiere, hors: c1.hors, partHors: c1.partHors, horsMax: c1.horsMax, verre: c2.verre } });
       }
     }
