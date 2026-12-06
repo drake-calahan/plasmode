@@ -57,5 +57,21 @@ export default async (a) => {
     out.instants[t] = r;
   }
   out.erreurs = await erreurs();
+  if (q.has('court')) {
+    // résumé : le pire de chaque critère à chaque instant (C3 : image entière et matière seule ; agents hors du corps : le plus fort)
+    const r = { info: out.info, erreurs: out.erreurs, instants: {} };
+    for (const [t, v] of Object.entries(out.instants)) {
+      const e = {};
+      if (v.C3) { const mn = (k, c) => Math.min(...v.C3.map(x => x[k][c])), mx = (k, c) => Math.max(...v.C3.map(x => x[k][c]));
+        e.C3 = { image: [mn('image', 'partTissu'), mn('image', 'partVeines'), mx('image', 'distMax')], seule: [mn('seule', 'partTissu'), mn('seule', 'partVeines'), mx('seule', 'distMax')],
+          horsCorps: Math.max(...v.C3.map(x => x.agents.partHorsCorps)), C4: [Math.max(...v.C3.map(x => x.C4.partHors)), Math.max(...v.C3.map(x => x.C4.verre))],
+          vides: v.C3.map(x => [x.phase, x.image.tissu, x.image.veines, x.seule.tissu, x.seule.veines]) }; }
+      if (v.C1) e.C1 = v.C1.image.alignes;
+      if (v.C5) e.C5 = v.C5.map(x => x.rapportVue);
+      if (v.C6) e.C6 = v.C6.map(x => [x.phase, x.pire, x.periodiqueMax, x.troncs.filter(u => u[5] !== null).length]);
+      r.instants[t] = e;
+    }
+    return r;
+  }
   return out;
 };
