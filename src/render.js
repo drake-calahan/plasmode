@@ -1135,7 +1135,10 @@ export class Renderer {
       gl.bindVertexArray(this.spriteVao);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.spriteBuf);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.spriteData, 0, this.spriteN * 12);
-      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+      gl.enable(gl.BLEND);
+      // peau v2 : les sprites (grains, cible) ne touchent pas l'alpha de la scène, la proximité du corps qui borne le halo (leur
+      // carré entier y valait 1 : le halo s'y montrait en carrés) ; v1 : tout s'ajoute, comme toujours
+      if (this.proche) gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); else gl.blendFunc(gl.ONE, gl.ONE);
       gl.uniform2f(pr.u.uRes, this.w, this.h);
       gl.uniform4fv(pr.u.uView, this.view);
       gl.uniform1f(pr.u.uTime, time);
