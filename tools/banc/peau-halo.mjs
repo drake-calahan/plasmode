@@ -7,7 +7,7 @@
 // Partie de référence ; à chaque instant la peau repart de zéro et s'installe 4 s, puis chaque phase du pouls demandée.
 //   powershell -ExecutionPolicy Bypass -File tools\banc.ps1 -Script tools\banc\peau-halo.mjs -Page v2.html
 //     -Requete "mute&touch&dpr=2.6&instants=300" -Largeur 839 -Hauteur 802
-//   options : instants (défaut 300,577), phases (défaut 0.25,0.8), cellules (le seuil, défaut 1,5)
+//   options : instants (défaut 300,577), phases (défaut 0.25,0.8), cellules (le seuil, défaut 1,5), regler (réglages du pilote)
 // Captures : shots/peau-halo-<profil>-<agents>-<t>-<phase × 100>.jpg : l'image finale, et en magenta les pixels dorés loin de la matière.
 import { outils } from './peau-outils.mjs';
 
@@ -62,9 +62,13 @@ export default async (a) => {
   const phases = (q.get('phases') || '0.25,0.8').split(',').map(Number);
   const seuil = Number(q.get('cellules') || 1.5);
   await ev('__v2.recommencer(true)');
+  // &regler=halo=0.8 : réglages du pilote (clé=valeur séparées par des virgules), pour un essai
+  const reg = {};
+  for (const kv of (q.get('regler') || '').split(',').filter(x => x.includes('='))) { const [k, v] = kv.split('='); reg[k] = Number(v); }
+  if (Object.keys(reg).length) await ev(`__v2.regler(${JSON.stringify(reg)})`);
   const info = await ev('(({ profil, agents, toile, piste, finesse }) => ({ profil, agents, toile, piste, finesse }))(__v2.info())');
   const phase = async p => { const n = await ev(`Math.round((((${p} - __v2.peau.phase) % 1 + 1) % 1) * 360)`); if (n > 0) await ev(`__v2.avancer(${n} / 60)`); return ev('+__v2.peau.phase.toFixed(3)'); };
-  const out = { info, seuilCellules: seuil, instants: {} };
+  const out = { info, seuilCellules: seuil, regler: reg, instants: {} };
   for (const t of instants) {
     await aller(t, 4);
     await ev('__v2.vue()');
