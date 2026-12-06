@@ -80,7 +80,7 @@ export const REGLAGES_PEAU = {
   // ---- le pouls ----
   periode: 360,       // pas de peau par battement (6 s)
   biaisFlux: 0.6,     // dissymétrie du battement du courant : il bat, faiblit au creux, mais pousse toujours vers l'aval
-  onde: { longueur: 40, vitesse: 22, nettete: 6, depot: 1.2, eclat: 1.5 },
+  onde: { longueur: 40, vitesse: 22, nettete: 6, depot: 0.4, eclat: 1.5 },
                       // l'onde du pouls, qui descend le flux net à chaque battement : longueur d'onde (unités de monde), vitesse (unités/s),
                       // netteté (exposant : des fronts brefs), surcroît de dépôt des agents sur son passage, éclat dans la composition
                       // (comme la v1 : 1,5 × pulsation × densité) ; elle s'éteint au creux du battement

@@ -21,7 +21,9 @@ export default async (a) => {
   // amène le pouls à la phase voulue (en avançant, jamais en reculant)
   const phase = async ph => { const n = await ev(`Math.round((((${ph} - __v2.peau.phase) % 1 + 1) % 1) * 360)`); if (n > 0) await ev(`__v2.avancer(${n} / 60)`); };
   const out = { profil: info.profil, agents: info.agents, toile: info.toile, carte: info.carte, instants: {} };
-  for (const t of [60, 180, 300, 420, 577]) {
+  // &instants=300,577 : une partie seulement des instants (au banc du PC, chaque essai dure moins de 90 s)
+  const instants = (new URLSearchParams(await a.eval('location.search')).get('instants') || '60,180,300,420,577').split(',').map(Number);
+  for (const t of instants) {
     await aller(t, 4);
     await phase(0.25);
     await ev('__v2.vue()');
