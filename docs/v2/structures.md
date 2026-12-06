@@ -421,7 +421,7 @@ Trois causes, et leur correction :
   première installation, sur un petit monde dessiné et jeté ensuite (boucle autour d'un mur, rival enclos, delta, pont,
   étoile, fourche, plexus, cordon, tissu à empreinte, isthme rompu, fragment sur un gisement en partie épuisé, avancée,
   cœur qui change de place, mur posé puis retiré, débits des deux signes, structures qui naissent, s'éclipsent, finissent
-  et reviennent, rival puis corps qui meurent), puis sur le même dessin avec des capacités minuscules (débordements).
+  et reviennent, rival puis corps qui meurent), précédée du même dessin avec des capacités minuscules (débordements).
   Le tableau de bord et les records, presque sans boucle, y sont appelés quatre fois par passe (le moteur ne compile une
   telle fonction qu'après quelques centaines d'appels). Coût : de 230 à 390 ms au chargement (cinq essais, meilleur
   230 ms, médiane 279 ms ; réglage `chauffe` : 0 la retire). Rien n'en reste dans le monde réel (essai : mêmes événements et même état, avec ou
@@ -435,7 +435,42 @@ Trois causes, et leur correction :
   boucles ou dans des fonctions appelées des centaines de fois par passe (sections des segments, sommes du tableau de
   bord, toutes les distances entre terminaux dans une seule boucle) : elles sont compilées tôt et le restent.
 
-Mesures (meilleur et pire de trois essais pour la partie neuve, un essai ailleurs ; charge de 0,2 à 1,6) :
+**Tour 2 (défaut 3, décision 8 c du directeur).** Critère : après la chauffe, sur les 1 000 premières passes de la partie
+de référence, au plus 1 Kio par passe en moyenne hors des événements, et pas plus de 10 % de ramassages mineurs que le
+corps seul sur 3 000 tics. Le profil d'échantillonnage du tas (passes 0 à 1 000) et `node --trace-opt --trace-deopt`
+désignaient des fonctions que la chauffe laissait sans code compilé, ou qu'une première rencontre désoptimisait :
+
+- **L'ordre de la chauffe.** La phase aux capacités minuscules venait en dernier : ses débordements désoptimisaient le
+  suivi (`compacter`, `tarjan`, `dementir`, `bilan`), que la partie reprenait sans code compilé pendant 100 à 250 passes.
+  Elle vient désormais en premier : le moteur note les chemins des débordements, puis compile la passe sur le dessin
+  avec ce qu'il a vu des deux (2 552 → 1 026 Kio, mesure ci-dessous).
+- **Des chemins rares écrits sans branche** : paires de types contraires des démentis lues dans des tables, visibilité
+  d'une piste sans court-circuit, cellules d'un site lues quelle que soit la cellule (le premier nœud de gisement dans un
+  démenti désoptimisait `dementir` vers la 800e passe) ; reprise et nom repris par un seul chemin dans `bilan` (la
+  première reprise le désoptimisait vers la 100e passe) ; union des jonctions d'un amas et recherche de racine du plexus
+  sans branche (le premier amas, vers la 775e passe) ; conditions des brèches lues sans court-circuit après le test du mur
+  (`faces`, vers la 500e passe de la scène à obstacle). Les résultats ne changent pas (empreintes des événements, des
+  structures et du tableau de bord identiques sur les douze scènes de l'outil d'empreinte : partie, graines 7 à 11, bruit
+  0,15, obstacle 7 à 9, graphe maillé aux pas 5 et 8, croissance).
+
+Mesures du tour 2 (charge de 1,2 à 2,0) :
+
+- **Partie de référence neuve, 1 000 passes** (`alloc-neuve.mjs` du contradicteur, jeune génération de 256 Mio, 894
+  passes sans événement) : 522, 605 et 715 Kio en trois essais, soit 584 à 800 octets par passe (2 552 Kio avant, 2,9
+  Kio par passe) ; ce qui reste est dans les 300 premières passes (de 900 à 2 700 octets par passe par tranche de 100,
+  puis moins de 500) : des fonctions d'une fois par passe ou par liaison compilées tard (`liaison` vers la 225e passe,
+  `ponts`, `evenementsReseau`, `etatSites`, `ligneLibre`), la perte de précision des avancées, l'état d'un organisme de
+  la partie d'une autre forme que celui du dessin. L'essai (`structures-moteur.test.mjs`, jeune génération de 64 Mio) :
+  de 396 à 634 octets par passe sans événement en cinq essais (2 292 avant ; tolérance 1 024, le critère) ; 300
+  premières passes, de 274 à 420 Kio (tolérance 840 Kio, le double du pire ; 4 Mio auparavant).
+- **Scène à obstacle neuve** (graine 8, 600 passes, 538 sans événement) : 380, 545 et 712 Kio (2 305 avant).
+- **Ramassages mineurs sur 3 000 tics** (partie de référence, dix essais de chaque, à tour de rôle ; « sans » : l'étape
+  des structures remplacée par une fonction vide après l'installation) : avec la passe, médiane 60,5 (de 45 à 74),
+  sans, médiane 59 (de 43 à 75) — l'écart est dans le bruit du corps, dont l'allocation varie d'un essai à l'autre de
+  96 à 144 Mo pour la même partie (`--trace-gc`). Mesure sans ce bruit, faite par l'essai : sur ces 3 000 tics, la passe
+  (événements compris) alloue de 0,43 à 0,86 % de ce qu'allouent les autres étapes du tic et le joueur (tolérance 1,72 %).
+
+Mesures du tour 1 (meilleur et pire de trois essais pour la partie neuve, un essai ailleurs ; charge de 0,2 à 1,6) :
 
 - **Partie de référence neuve** (graine 7, joueur scripté, les 1 000 premières passes, passes sans événement, sonde
   `heapUsed` autour de chaque partie de la passe) : 1 810 Kio en tout, contre 27 948 Kio avant ces corrections ; par
@@ -458,15 +493,15 @@ La cible « 0 octet hors des événements dès la première passe et après une 
 peut pas l'être dans ce moteur : tant qu'une fonction n'est pas compilée, chaque lecture d'un `Float64Array` qui ne
 tient pas dans un petit entier crée un objet sur le tas, et le moteur ne compile une fonction appelée une fois par passe
 qu'après quelques centaines d'appels. Ce qui reste vient de là : des fonctions d'une fois par passe ou d'une fois par
-type compilées tard (`suivre`, `bilan`, `renommer` dans les 200 premières passes de la partie neuve), et des branches
-rares qu'aucun dessin de la chauffe ne prend encore. Dans la partie de référence neuve (10 000 tics), 11 désoptimisations
-des structures après la chauffe (`node --trace-deopt-verbose`), chacune une seule fois par processus : l'état d'un
-organisme de la partie, d'une autre forme que celui du dessin (`preparer`, polymorphe ensuite), une perte de précision
-des avancées (`avancees`), un nom repris (`bilan`), une coupe diagonale au coin d'un mur (`coupesDe`, `amincir`,
-`majDeg`), une empreinte trop courte abandonnée (`chainesEmpreinte`), un renommage par clé (`renommer`), un raccord de
-`tracer`, une cellule isolée à l'élagage (`elaguer`), une liaison de plexus (`plexus`) ; dans la croissance, 19, dont
-les brèches des faces (`breches`) et les parts de l'isthme (`partsIsthme`). Le prototype : 25,8 Kio par passe en
-médiane en cours de partie dans ses mesures.
+liaison compilées tard, et des branches rares qu'aucun dessin de la chauffe ne prend encore. Dans la partie de référence
+neuve (1 000 passes), après les corrections du tour 2, les désoptimisations des structures (`node --trace-deopt`),
+chacune une seule fois par processus : l'état d'un monde et d'un organisme de la partie, d'une autre forme que ceux du
+dessin (`preparer`, `majSites`, à la première passe), une perte de précision des avancées (`avancees`), une coupe
+diagonale au coin d'un mur (`coupesDe`, `amincir`, `majDeg`), un raccord d'assemblage (`assembler`), une empreinte trop
+courte abandonnée (`chainesEmpreinte`), un renommage par clé (`renommer`), un raccord de `tracer`, une cellule isolée à
+l'élagage (`elaguer`) ; le tour 1 en comptait 11, dont un nom repris (`bilan`) et une liaison de plexus (`plexus`), que
+le tour 2 a retirés avec ceux des démentis. Le prototype : 25,8 Kio par passe en médiane en cours de partie dans ses
+mesures.
 
 ### 10.4 Stabilité — `node tools/stabilite-structures.mjs --scene jeu|obstacle [--bruit 0.15]`
 

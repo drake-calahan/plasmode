@@ -6,7 +6,7 @@
 // ensuite, qui emprunte les chemins du code : veines qui passent les seuils dans les deux sens, boucle autour d'un mur,
 // rival enclos, delta, pont, étoile, fourche, plexus, cordon épais, tissu à empreinte, isthme, fragment sur un gisement
 // en partie épuisé, avancée, cœur qui change de place, mur posé puis retiré, structures qui naissent, s'éclipsent,
-// finissent et reviennent, rival puis corps qui meurent ; puis sur le même dessin avec des capacités minuscules
+// finissent et reviennent, rival puis corps qui meurent ; d'abord sur le même dessin avec des capacités minuscules
 // (débordements). Les valeurs posées sont décimales comme dans une partie (une conductance entière apprendrait au moteur
 // des entiers qu'une partie démentirait), et les débits de signes mêlés (une veine parcourue dans le sens inverse de ses
 // arêtes porte un débit négatif). Les durées du suivi sont raccourcies (mêmes types) pour que les fins, les retours et
@@ -38,8 +38,12 @@ const PETIT = { ...RAPIDE, maxGisements: 3, maxNoeuds: 7, maxSegments: 9, maxFac
 export function prechaufferStructures(modele) {
   if (faite) return false;
   faite = true;
-  jouer(modele, RAPIDE, 150);
+  // les débordements d'abord : le moteur note leurs chemins, puis compile la passe sur la partie dessinée avec ce qu'il a
+  // vu des deux ; dans l'ordre inverse, les dernières passes (capacités minuscules) désoptimisaient le suivi, que la
+  // partie réelle reprenait sans code compilé pendant 100 à 250 passes (2,3 Kio alloués par passe en moyenne sur les
+  // 1 000 premières, au lieu de 1 Kio au plus : docs § 10.3)
   jouer(modele, PETIT, 30);
+  jouer(modele, RAPIDE, 150);
   return true;
 }
 

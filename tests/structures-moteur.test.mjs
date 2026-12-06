@@ -54,25 +54,43 @@ test('les tableaux de travail de deux mondes ont la même forme d\'objet, et la 
   }
 });
 
-// Partie de référence neuve (graine 7, joueur scripté) : octets alloués par chacune des 300 premières passes (heapUsed
-// autour de l'étape, relevé à vide de la même enveloppe déduit), passes sans événement.
+// Partie de référence neuve (graine 7, joueur scripté), 1 000 passes (10 000 tics). Octets alloués par chaque étape du tic
+// (heapUsed autour de l'étape, relevé à vide de la même enveloppe déduit ; une étape pendant laquelle un ramassage a eu
+// lieu, le tas diminue, n'est pas comptée) ; pour la passe des structures, octets de chaque passe sans événement.
 const PARTIE = `
   const { sceneJeu } = await import('./tests/aides-structures.mjs');
   const { avancer } = await import('./src/logique/monde.js');
-  const s = sceneJeu({ graine: 7 }), { monde } = s, etape = monde.etapes.find(e => e.nom === 'structures'), f = etape.fonction;
-  const tas = () => process.memoryUsage().heapUsed, vide = () => {}, o = [];
+  const s = sceneJeu({ graine: 7 }), { monde } = s, tas = () => process.memoryUsage().heapUsed, vide = () => {};
   let v = 0; for (let k = 0; k < 2000; k++) { const a = tas(); vide(); const b = tas(); v += b - a; } v /= 2000;
-  etape.fonction = m => { const n0 = m.evenements.length, a = tas(); f(m); const b = tas(); if (m.evenements.length === n0) o.push(b - a - v); };
-  while (monde.tic < 3000) { s.joueur.tic(); avancer(monde); monde.evenements.length = 0; }
-  console.log(JSON.stringify({ n: o.length, total: o.reduce((x, y) => x + Math.max(0, y), 0) }));
+  const sans = [], sans300 = []; let tics = 0, passes = 0, structures = 0, corps = 0;
+  for (const e of monde.etapes) {
+    const f = e.fonction, nom = e.nom;
+    e.fonction = m => {
+      const n0 = m.evenements.length, a = tas(); f(m); const b = tas(); const x = b - a - v;
+      if (nom === 'structures') { passes++; if (b >= a && m.evenements.length === n0) { sans.push(x); if (passes <= 300) sans300.push(x); } }
+      if (b < a || tics >= 3000) return;
+      if (nom === 'structures') structures += x; else corps += x;
+    };
+  }
+  while (passes < 1000) { const a = tas(); s.joueur.tic(); const b = tas(); if (b >= a && tics < 3000) corps += b - a - v; avancer(monde); tics++; monde.evenements.length = 0; }
+  const somme = t => t.reduce((x, y) => x + Math.max(0, y), 0);
+  console.log(JSON.stringify({ n300: sans300.length, total300: somme(sans300), n: sans.length, moyenne: somme(sans) / sans.length, structures, corps }));
 `;
 
-test('les 300 premières passes d\'une partie neuve allouent peu : la chauffe a compilé la passe avant la première seconde', () => {
-  const { n, total } = processus(PARTIE);
-  assert.ok(n >= 250, `${n} passes sans événement`);
-  // sans chauffe ni formes d'objets partagées : 18 Mio ; mesuré : de 1,1 à 2,2 Mio, des fonctions d'une fois par passe
-  // compilées après quelques centaines de passes et des chemins rares qu'une partie emprunte pour la première fois
-  assert.ok(total <= 4 * 1048576, `${(total / 1048576).toFixed(2)} Mio en ${n} passes`);
+test('une partie neuve : la passe alloue au plus 1 Kio par passe sans événement sur ses 1 000 premières passes, et presque rien de ce que le tic alloue', () => {
+  const { n300, total300, n, moyenne, structures, corps } = processus(PARTIE);
+  assert.ok(n300 >= 250 && n >= 800, `${n300} passes sans événement sur les 300 premières, ${n} sur 1 000`);
+  // décision 8 c du directeur : au plus 1 Kio par passe en moyenne hors des événements, après la chauffe, sur 1 000 passes
+  // (mesuré : de 396 à 634 octets sur 5 essais ; 2 292 avant les corrections du tour 2 — chauffe dans le bon ordre,
+  // démentis, bilan, plexus et brèches sans chemin rare qui désoptimise : docs § 10.3)
+  assert.ok(moyenne <= 1024, `${moyenne.toFixed(0)} octets par passe sans événement en moyenne sur ${n} passes`);
+  // 300 premières passes : sans chauffe ni formes d'objets partagées, 18 Mio ; tour 1, de 1,1 à 2,2 Mio (tolérance 4 Mio) ;
+  // mesuré : de 274 à 420 Kio sur 5 essais ; tolérance : le double du pire
+  assert.ok(total300 <= 840 * 1024, `${(total300 / 1024).toFixed(0)} Kio en ${n300} passes`);
+  // et pas plus de 10 % de ramassages mineurs que le corps seul sur 3 000 tics : la passe (événements compris) alloue
+  // une part négligeable de ce qu'allouent les autres étapes du tic et le joueur (mesuré : de 0,43 à 0,86 % sur 5 essais ;
+  // tolérance : le double du pire)
+  assert.ok(structures <= 0.0172 * corps, `structures ${(structures / 1024).toFixed(0)} Kio, reste du tic ${(corps / 1024).toFixed(0)} Kio`);
 });
 
 test('la chauffe du moteur ne change rien à ce que la reconnaissance trouve', () => {

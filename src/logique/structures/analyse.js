@@ -78,12 +78,14 @@ export function ossature(X) {
 // Pas diagonaux du fond par une brèche : là où deux cellules du masque en diagonale ne sont pas adjacentes (diagonale
 // coupée au coin d'un mur, extraction.js), le fond passe entre elles : ses deux cellules de coin c et c2 (dont au moins un
 // mur) sont voisines. Rend la nouvelle hauteur de la pile.
+// Après le test du mur (rare), les conditions sont toutes lues, sans court-circuit : une brèche qu'une partie rencontre
+// pour la première fois ne désoptimise pas les faces (elle le faisait vers la 500e passe de la scène à obstacle).
 function breches(monde, X, c, f, sp) {
   const m = X.m, face = X.face, pile = X.pile, mur = monde.mur, D = monde.D, L = X.L, T = X.Tlo, mc = mur[c];
-  let c2 = c - L + 1; if ((mc || mur[c2]) && !m[c2] && !face[c2] && m[c + 1] && m[c - L] && !(D[4 * (c - L) + 2] >= T)) { face[c2] = f; pile[sp++] = c2; }   // NE
-  c2 = c + L + 1; if ((mc || mur[c2]) && !m[c2] && !face[c2] && m[c + 1] && m[c + L] && !(D[4 * (c + 1) + 3] >= T)) { face[c2] = f; pile[sp++] = c2; }      // SE
-  c2 = c + L - 1; if ((mc || mur[c2]) && !m[c2] && !face[c2] && m[c - 1] && m[c + L] && !(D[4 * (c - 1) + 2] >= T)) { face[c2] = f; pile[sp++] = c2; }      // SO
-  c2 = c - L - 1; if ((mc || mur[c2]) && !m[c2] && !face[c2] && m[c - 1] && m[c - L] && !(D[4 * (c - L) + 3] >= T)) { face[c2] = f; pile[sp++] = c2; }      // NO
+  let c2 = c - L + 1; if ((mc || mur[c2]) && ((m[c2] === 0) & (face[c2] === 0) & (m[c + 1] !== 0) & (m[c - L] !== 0) & !(D[4 * (c - L) + 2] >= T))) { face[c2] = f; pile[sp++] = c2; }   // NE
+  c2 = c + L + 1; if ((mc || mur[c2]) && ((m[c2] === 0) & (face[c2] === 0) & (m[c + 1] !== 0) & (m[c + L] !== 0) & !(D[4 * (c + 1) + 3] >= T))) { face[c2] = f; pile[sp++] = c2; }      // SE
+  c2 = c + L - 1; if ((mc || mur[c2]) && ((m[c2] === 0) & (face[c2] === 0) & (m[c - 1] !== 0) & (m[c + L] !== 0) & !(D[4 * (c - 1) + 2] >= T))) { face[c2] = f; pile[sp++] = c2; }      // SO
+  c2 = c - L - 1; if ((mc || mur[c2]) && ((m[c2] === 0) & (face[c2] === 0) & (m[c - 1] !== 0) & (m[c - L] !== 0) & !(D[4 * (c - L) + 3] >= T))) { face[c2] = f; pile[sp++] = c2; }      // NO
   return sp;
 }
 

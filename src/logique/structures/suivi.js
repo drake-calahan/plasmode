@@ -241,15 +241,14 @@ function bilan(monde, X, org, ty) {
       Pi[b + P_CLASSE] = cl;
       if (Pi[b + P_FORTES] >= P.confirme && T - Pi[b + P_T0] >= tenue) {
         Pi[b + P_CONFIRME] = 1; Pi[b + P_FLUX_REF] = Pi[b + P_FLUX];
-        const q = Ty.cle || !(P.reprise > 0) ? -1 : reprendre(X, org, ty, k);
-        if (q >= 0) {                   // même identité, même naissance : « T3 réapparaît » plutôt que « nouveau tronc T7 »
-          const bq = q * NF; Pi[b + P_NUM] = Pi[bq + P_NUM]; Pi[b + P_T0] = Pi[bq + P_T0]; Pi[bq + P_ABSORBE] = 1;
-          evenement(monde, X, org, 'retour', 3, ty, b, T, null, 'absence', (T - Pi[bq + P_TABSENT]) * dt);
-          continue;
-        }
-        const qn = P.memoireNom > 0 ? renommer(X, org, ty, k) : -1;
-        if (qn >= 0) {                  // la même structure revient après sa fin : son nom, une vie neuve (naissance à cette piste)
-          const bq = qn * NF; Pi[b + P_NUM] = Pi[bq + P_NUM]; Pi[bq + P_ABSORBE] = 1;
+        // reprise (qr) : même identité, même naissance, « T3 réapparaît » plutôt que « nouveau tronc T7 » ; sinon nom repris
+        // (qn) : la même structure revient après sa fin, son nom et une vie neuve (naissance à cette piste). Un seul chemin
+        // pour les deux : la naissance est celle de la piste reprise (qr) ou la sienne (qn), lue sans branche ; une reprise
+        // qu'une partie fait pour la première fois ne désoptimise donc pas le bilan (la chauffe ne fait que des noms repris).
+        const qr = Ty.cle || !(P.reprise > 0) ? -1 : reprendre(X, org, ty, k);
+        const qn = qr >= 0 || !(P.memoireNom > 0) ? -1 : renommer(X, org, ty, k), q = qr >= 0 ? qr : qn;
+        if (q >= 0) {
+          const bq = q * NF, b0 = qr >= 0 ? bq : b; Pi[b + P_NUM] = Pi[bq + P_NUM]; Pi[b + P_T0] = Pi[b0 + P_T0]; Pi[bq + P_ABSORBE] = 1;
           evenement(monde, X, org, 'retour', 3, ty, b, T, null, 'absence', (T - Pi[bq + P_TABSENT]) * dt);
           continue;
         }
@@ -280,16 +279,30 @@ function bilan(monde, X, org, ty) {
 // toutes deux (un nœud peut séparer des gisements et être sur un cycle) : seule celle qui est en sursis est démentie.
 // Une structure observée mais pas encore annoncée ne dément rien : invisible, elle ne contredit pas l'affichage, et une
 // boucle qui ne fait que clignoter ne cache pas les ponts qu'elle double.
-const visible = (Pi, b) => Pi[b + P_CONFIRME] !== 0 && Pi[b + P_LATENT] === 0 && Pi[b + P_FINI] === 0 && Pi[b + P_ABSORBE] === 0 && Pi[b + P_ETEINTE] === 0;
-const contraire = (ta, tb) => (ta === T_BOUCLE && TYPES[tb].coupe === true) || (tb === T_BOUCLE && TYPES[ta].coupe === true)
-  || (ta === T_TRONC && tb === T_EMPREINTE) || (ta === T_EMPREINTE && tb === T_TRONC);
-const dementissable = ty => ty === T_BOUCLE || ty === T_TRONC || ty === T_EMPREINTE || TYPES[ty].coupe === true;
-// Site dont la cellule z est la cellule du nœud (son centre arrondi ; pour des gisements collés, elle peut n'être sur aucun
-// d'eux), ou −1.
-function siteDuNoeud(X, z) { return X.siteCentre[z]; }
+// Les paires de types contraires sont lues dans des tables, et la visibilité sans court-circuit : toutes les comparaisons
+// sont faites à chaque appel, si bien qu'une paire qu'une partie rencontre pour la première fois ne désoptimise pas le
+// suivi (la paire tronc–empreinte, absente de la chauffe, le désoptimisait jusque-là pour 200 passes).
+const visible = (Pi, b) => ((Pi[b + P_CONFIRME] !== 0) & (Pi[b + P_LATENT] === 0) & (Pi[b + P_FINI] === 0) & (Pi[b + P_ABSORBE] === 0) & (Pi[b + P_ETEINTE] === 0)) !== 0;
+const CONTRAIRE = new Uint8Array(NT * NT), DEMENTISSABLE = new Uint8Array(NT);
+for (let a = 0; a < NT; a++) {
+  DEMENTISSABLE[a] = a === T_BOUCLE || a === T_TRONC || a === T_EMPREINTE || TYPES[a].coupe ? 1 : 0;
+  for (let c = 0; c < NT; c++) CONTRAIRE[a * NT + c] = (a === T_BOUCLE && TYPES[c].coupe) || (c === T_BOUCLE && TYPES[a].coupe) || (a === T_TRONC && c === T_EMPREINTE) || (a === T_EMPREINTE && c === T_TRONC) ? 1 : 0;
+}
+const contraire = (ta, tb) => CONTRAIRE[ta * NT + tb] !== 0;
+const dementissable = ty => DEMENTISSABLE[ty] !== 0;
+// Cellules que vaut la cellule z d'une empreinte : elle seule, ou tout le site dont elle est la cellule du nœud (son centre
+// arrondi ; pour des gisements collés, il peut n'être sur aucun d'eux). Rend j0 (−1 : z seule ; sinon le début du site dans
+// siteCells) et met la fin dans X.siteFin ; la cellule de rang j est cellule(X, z, j). Les lectures sont faites quelle que
+// soit la cellule (indices ramenés à 0) : le premier nœud de gisement qu'une partie rencontre dans un démenti ne
+// désoptimise pas le suivi (il le faisait vers la 800e passe de la partie de référence).
+function sitesDe(X, z) {
+  const g = X.siteCentre[z], h = g < 0 ? 0 : g, j0 = X.siteDeb[h], j1 = X.siteDeb[h + 1];
+  X.siteFin = g < 0 ? 0 : j1; return g < 0 ? -1 : j0;
+}
+function cellule(X, z, j) { const y = X.siteCells[j < 0 ? 0 : j]; return j < 0 ? z : y; }
 function dementir(X, org) {
   const S = org.structEtat, Pi = org.structPistes, Ce = org.structCellules, np = S[E_NPISTES], rec = X.P.recouvrement;
-  const carteSt = X.carteSt, carteVal = X.carteVal, { cDeb, cN, cPool, siteDeb, siteCells } = X;
+  const carteSt = X.carteSt, carteVal = X.carteVal, { cDeb, cN, cPool } = X;
   for (let k = 0; k < np; k++) {
     const b = k * NF, ty = Pi[b + P_TYPE];
     if (!dementissable(ty) || Pi[b + P_VU] || !visible(Pi, b)) continue;
@@ -299,22 +312,15 @@ function dementir(X, org) {
     const d0 = Pi[b + P_DEB], n = Pi[b + P_N]; if (n === 0) continue;
     const st = tamponCarte(X), r = TYPES[ty].dilate;
     // l'empreinte en sursis, dilatée (1), puis elle-même (2) ; la cellule du nœud d'un gisement vaut tout le disque
-    for (let a = 0; a < n; a++) {
-      const z = Ce[d0 + a], g = siteDuNoeud(X, z);
-      if (g < 0) peindre(X, z, r, st, 1); else for (let j = siteDeb[g]; j < siteDeb[g + 1]; j++) peindre(X, siteCells[j], r, st, 1);
-    }
-    for (let a = 0; a < n; a++) {
-      const z = Ce[d0 + a], g = siteDuNoeud(X, z);
-      if (g < 0) { carteSt[z] = st; carteVal[z] = 2; } else for (let j = siteDeb[g]; j < siteDeb[g + 1]; j++) { const y = siteCells[j]; carteSt[y] = st; carteVal[y] = 2; }
-    }
+    for (let a = 0; a < n; a++) { const z = Ce[d0 + a]; for (let j = sitesDe(X, z), j1 = X.siteFin; j < j1; j++) peindre(X, cellule(X, z, j), r, st, 1); }
+    for (let a = 0; a < n; a++) { const z = Ce[d0 + a]; for (let j = sitesDe(X, z), j1 = X.siteFin; j < j1; j++) { const y = cellule(X, z, j); carteSt[y] = st; carteVal[y] = 2; } }
     let dementie = false;
     for (; q < np && !dementie; q++) {
       const bq = q * NF; if (!Pi[bq + P_VU] || Pi[bq + P_CAND] < 0 || !visible(Pi, bq) || !contraire(ty, Pi[bq + P_TYPE])) continue;
       const c = Pi[bq + P_CAND], e = cDeb[c], m = cN[c]; let v = 0;
       for (let a = 0; a < m; a++) {
-        const z = cPool[e + a], g = siteDuNoeud(X, z); let t = 0;      // 0 libre, 1 couverte, 2 commune
-        if (g < 0) { if (carteSt[z] === st) t = carteVal[z]; }
-        else for (let j = siteDeb[g]; j < siteDeb[g + 1] && t < 2; j++) { const y = siteCells[j]; if (carteSt[y] === st && carteVal[y] > t) t = carteVal[y]; }
+        const z = cPool[e + a]; let t = 0;                                // 0 libre, 1 couverte, 2 commune
+        for (let j = sitesDe(X, z), j1 = X.siteFin; j < j1 && t < 2; j++) { const y = cellule(X, z, j); if (carteSt[y] === st && carteVal[y] > t) t = carteVal[y]; }
         if (t === 2) { dementie = true; break; }
         if (t === 1) v++;
       }

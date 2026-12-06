@@ -13,14 +13,20 @@ const X_JONC = attribut(T_PLEXUS, 'jonctions'), X_BR = attribut(T_PLEXUS, 'branc
 const S_X = attribut(T_FOURCHE, 'x'), S_Y = attribut(T_FOURCHE, 'y'), S_CMIN = attribut(T_FOURCHE, 'cosMin'), S_CMAX = attribut(T_FOURCHE, 'cosMax');
 const CARREFOUR = 0, AMAS = 1;
 
-function racine(uf, x) { while (uf[x] !== x) { uf[x] = uf[uf[x]]; x = uf[x]; } return x; }
+// racine par demi-compression des chemins (chaque nœud pointe vers son grand-parent) ; les lectures et l'écriture sont
+// faites dès le premier tour, racine comprise (uf[r] = r ne change rien) : la première union d'une partie ne désoptimise
+// pas le détecteur, la chauffe n'en faisant aucune
+function racine(uf, x) { let r = x; for (;;) { const p = uf[r], q = uf[p]; uf[r] = q; if (p === r) return r; r = q; } }
 
 export function plexus(monde, X) {
   const P = X.P, nn = X.nN, ns = X.nS, { adjDeb, adjSeg, nType, sA, sB, sD, sLen, ufN, amasN, nX, nY } = X;
   for (let v = 0; v < nn; v++) { ufN[v] = v; amasN[v] = 0; }
+  // amas : union des jonctions reliées par un segment court. Toutes les comparaisons sont faites pour chaque segment, et
+  // l'union écrite sans branche (ufN[rb] = rb ne change rien : rb est une racine) : le premier amas d'une partie ne
+  // désoptimise pas le détecteur (la chauffe n'a qu'un carrefour) ; la compression des chemins ne change aucune racine.
   for (let s = 0; s < ns; s++) {
-    const a = sA[s], b = sB[s]; if (a === b || sLen[s] > P.plexusLien || nType[a] !== JONCTION || nType[b] !== JONCTION) continue;
-    const ra = racine(ufN, a), rb = racine(ufN, b); if (ra !== rb) ufN[rb] = ra;
+    const a = sA[s], b = sB[s], lie = (a !== b) & (sLen[s] <= P.plexusLien) & (nType[a] === JONCTION) & (nType[b] === JONCTION);
+    const ra = racine(ufN, a), rb = racine(ufN, b); ufN[rb] = (lie & (ra !== rb)) !== 0 ? ra : rb;
   }
   for (let v = 0; v < nn; v++) if (nType[v] === JONCTION) amasN[racine(ufN, v)]++;
   for (let v = 0; v < nn; v++) {

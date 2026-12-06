@@ -47,7 +47,7 @@ class Travail {
     //     changent ; siteGis[numéro] : site du gisement (numéros 1..nGisIndex), gNumero[s] : plus petit numéro de son amas,
     //     siteCentre[cellule] : site dont c'est la cellule centrale (gCentre), −1 ailleurs ---
     this.sitesVersion = -1; this.nSites = 0; this.nGisIndex = 0; this.sitesIgnores = 0; this.sitesMurs = 0; this.siteGis = I(G + 1); this.gNumero = I(G); this.ufGis = I(G + 1);
-    this.siteDeb = I(G + 1); this.siteCells = I(N); this.gX = F(G); this.gY = F(G); this.gRayon = F(G); this.gTaille = I(G); this.gCentre = I(G); this.siteCentre = I(N).fill(-1);
+    this.siteDeb = I(G + 1); this.siteCells = I(N); this.gX = F(G); this.gY = F(G); this.gRayon = F(G); this.gTaille = I(G); this.gCentre = I(G); this.siteCentre = I(N).fill(-1); this.siteFin = 0;
     this.coupe = U(N); this.gVivant = U(G); this.gTouche = U(G); this.gNoeud = I(G).fill(-1); this.gMarque = I(G); this.gListe = I(G); this.lienDe = I(Math.max(G, CS));
     // distances entre gisements (arbre couvrant minimal) : −1 = pas encore calculée ; refaites avec les murs et les gisements
     this.dGeo = new Float32Array(G * G).fill(-1); this.dLibre = new Int8Array(G * G).fill(-1); this.dGeoMurs = 0; this.dGeoValide = false; this.mursEmpreinte = 0; this.distances = creerDistances(L, H); this.sourceGeo = I(1);
