@@ -102,6 +102,7 @@ export const REGLAGES_PEAU = {
   decay: 0.90, diff: 0.42,   // évaporation et diffusion de leur piste, par pas (celles de la v1)
   hors: 0,            // hors du masque, la piste garde cette part par pas (0 : rien ne reste hors du corps)
   depot: 0.12,        // dépôt d'un agent par pas, en part de la saturation
+  depotFlux: 0,       // le flux module le dépôt : au plein débit net, un agent dépose (1 + depotFlux) fois plus (les troncs luisent)
   biaisCap: 0.2,      // le flux net tire le cap des agents vers l'aval (au plus fort du battement, en part du virage)
   elan: 0.45,         // un agent qui va vers l'aval va d'autant plus vite (au plein débit, au plus fort du battement), vers l'amont moins vite
   // ---- la population (aucune mesure : un modèle, voir _naissances) ----
@@ -191,7 +192,7 @@ export class Peau {
     P.pulsK[0] = R.onde.depot; P.pulsK[1] = R.onde.eclat;
     // dépôt d'un agent par pas : à la densité voulue (densite agents par texel, poids 1) et sans diffusion, la piste vaudrait
     // depot × saturation × densite / (1 − decay)
-    P.dep[0] = R.depot * a.saturation; P.dep[1] = P.dep[2] = P.dep[3] = 0;
+    P.dep[0] = R.depot * a.saturation; P.dep[1] = R.depotFlux; P.dep[2] = P.dep[3] = 0;
     P.decay[0] = R.decay; P.decay[1] = 0; P.decay[2] = 0; P.decay[3] = 0; P.diff = R.diff; P.hors = R.hors;
     this._naissances();
   }
