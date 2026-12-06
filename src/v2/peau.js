@@ -85,11 +85,12 @@ export const REGLAGES_PEAU = {
                       // netteté (exposant : des fronts brefs), surcroît de dépôt des agents sur son passage, éclat dans la composition
                       // (comme la v1 : 1,5 × pulsation × densité) ; elle s'éteint au creux du battement
   // ---- le masque : où la matière peut être ----
-  masque: { cellule: 0.45, lien: 0.4, tronc: 1.6 },
+  masque: { cellule: 0.45, lien: 0.4, tronc: 1.6, seuils: [0, 0] },
                       // disque de rayon cellule (cellules) autour de chaque cellule vivante, bande de demi-largeur lien entre deux cellules
                       // vivantes voisines (diagonales comprises : les chaînes en escalier sont des cordons, pas des perles), élargie de
                       // tronc × niveau le long des veines ; le rayon est borné à 1,95 cellule (la passe champ) : un tronc franc fait
-                      // presque 4 cellules de large et ne déborde jamais de plus de 1,45 cellule du carré de sa cellule (C4 : 1,5)
+                      // presque 4 cellules de large et ne déborde jamais de plus de 1,45 cellule du carré de sa cellule (C4 : 1,5).
+                      // seuils [a, b] : l'élargissement vaut 0 sous le niveau a et tout au-dessus de b (en douceur) ; [0, 0] : le niveau
   // ---- l'attrait des veines (invisible : il oriente les agents) ----
   attrait: { fine: 0, largeur: 0.7, poids: 0.6, plateau: 0.8 },
                       // hauteur sur l'axe de la veine la plus fine (1 pour un tronc franc), demi-largeur du profil (cellules, plus
@@ -168,6 +169,7 @@ export class Peau {
       masque: new Float32Array(4),            // rayon d'une cellule, demi-largeur d'un lien, élargissement d'un tronc franc (cellules), -
       attrait: new Float32Array(4),           // hauteur de la veine la plus fine, demi-largeur du profil (cellules), poids, -
       poids: new Float32Array(4),             // poids de naissance : tissu, veine la plus fine, tronc franc, -
+      elargi: new Float32Array(2),            // l'élargissement selon le niveau : nul sous [0], plein au-dessus de [1] (masque.seuils)
       agent: new Float32Array(4),             // vitesse, distance du capteur, angle du capteur, virage
       agent2: new Float32Array(4),            // agitation, saturation, durée de vie, ce que lit un capteur hors du masque
       courant: new Float32Array(4),           // biais de cap vers l'aval, élan vers l'aval, -, -
@@ -200,6 +202,7 @@ export class Peau {
     P.trait[0] = R.traitK * c * this.rVis; P.trait[1] = R.traitK * c * (this.rFort - this.rVis);
     this.seuilCrete = bspline(R.creteMax);
     P.masque[0] = R.masque.cellule; P.masque[1] = R.masque.lien; P.masque[2] = R.masque.tronc; P.masque[3] = 0;
+    const sl = R.masque.seuils || [0, 0]; P.elargi[0] = sl[0]; P.elargi[1] = sl[1];
     P.attrait[0] = R.attrait.fine; P.attrait[1] = R.attrait.largeur; P.attrait[2] = R.attrait.poids; P.attrait[3] = R.attrait.plateau;
     P.poids[0] = R.poids.tissu; P.poids[1] = R.poids.fine; P.poids[2] = R.poids.tronc; P.poids[3] = 0;
     P.agent[0] = a.vitesse * this.ech; P.agent[1] = a.capteur * this.ech; P.agent[2] = a.angle; P.agent[3] = a.virage;
@@ -216,6 +219,14 @@ export class Peau {
   }
 
   // force d'une arête de conductance D : 0 si ce n'est pas une veine, sinon 1 à 255 selon D^(1/4)
+  // la part de l'élargissement d'un tronc franc que reçoit une veine de niveau a (0..1) : celle du champ (src/sim.js, elargi)
+  elargi(a) {
+    const s = this.R.masque.seuils || [0, 0];
+    if (!(a > 0)) return 0;
+    if (!(s[1] > s[0])) return a;
+    const t = Math.min(1, Math.max(0, (a - s[0]) / (s[1] - s[0])));
+    return t * t * (3 - 2 * t);
+  }
   force(D) {
     if (!(D >= this.R.Dvis)) return 0;
     const a = (Math.sqrt(Math.sqrt(D)) - this.rVis) / (this.rFort - this.rVis);
@@ -325,7 +336,7 @@ export class Peau {
         veines++;
         // le poids de naissance que porte la veine au-dessus du tissu : son profil d'attrait sur sa longueur (∫ (1 − u²)² du = 16/15
         // × demi-largeur ; un plateau pl : (1 + pl) × demi-largeur)
-        const hw = att.largeur + ms.tronc * a;
+        const hw = att.largeur + ms.tronc * this.elargi(a);
         poidsVeines += LEN[k] * c * c * intProfil * hw * Math.max(0, pw.fine + (pw.tronc - pw.fine) * a - pw.tissu);
       }
     }

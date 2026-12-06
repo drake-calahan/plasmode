@@ -730,14 +730,16 @@ uniform float uCell;
 uniform vec4 uMasque;    // rayon d'une cellule, demi-largeur d'un lien, élargissement d'un tronc franc (cellules), douceur du bord (cellules)
 uniform vec4 uAttrait;   // hauteur de la veine la plus fine, demi-largeur du profil (cellules), -, plateau (0 : une cloche)
 uniform vec4 uPoids;     // poids de naissance : tissu, veine la plus fine, tronc franc, -
+uniform vec2 uElargi;    // l'élargissement d'une veine selon son niveau : nul sous x, plein au-dessus de y (en douceur) ; y ≤ x : le niveau
 layout(location=0) out vec4 o0;   // R masque · G attrait · B poids de naissance · A jeunesse
 layout(location=1) out vec4 o1;   // RG flux net affiché (direction × intensité, 0..1) · B distance de l'onde (unités) · A intensité du flux
 ${ONDES_GLSL}
 float gSd, gAtt, gPr, gNiv;
 // le rayon du masque (cellules) est borné : rien ne déborde de plus de RMAX − 0,5 = 1,45 cellule du carré d'une cellule vivante (C4)
 const float RMAX = 1.95;
+float elargi(float niv){ return niv <= 0.0 ? 0.0 : uElargi.y > uElargi.x ? smoothstep(uElargi.x, uElargi.y, niv) : niv; }
 void attire(float d, float niv){
-  float hw = uAttrait.y + uMasque.z*niv, u = d/hw;
+  float hw = uAttrait.y + uMasque.z*elargi(niv), u = d/hw;
   if(u >= 1.0) return;
   // une cloche (1 − u²)², qui rassemble les agents sur l'axe ; ou une bande plate à bords raides (plateau > 0), où ils restent
   // sans converger : la veine devient un faisceau de brins, pas un fil ; ou (plateau < 0) deux rails à u = −plateau de part et
@@ -752,7 +754,7 @@ void lien(vec2 g, vec2 a, vec2 b, float pa, float pb, float code){
   vec2 ba = b - a, ga = g - a;
   float d = length(ga - ba*clamp(dot(ga, ba)/dot(ba, ba), 0.0, 1.0));
   float A = floor(code), niv = A > 0.5 ? (A - 1.0)/254.0 : -1.0;
-  gSd = min(gSd, d - min(uMasque.y*min(pa, pb) + max(niv, 0.0)*uMasque.z, RMAX));
+  gSd = min(gSd, d - min(uMasque.y*min(pa, pb) + elargi(niv)*uMasque.z, RMAX));
   if(niv >= 0.0) attire(d, niv);
 }
 void main(){
@@ -777,7 +779,7 @@ void main(){
     vec2 a = vec2(c);
     float S = texelFetch(uCorps, c, 0).g*255.0, niv = S > 0.5 ? (S - 1.0)/254.0 : -1.0;
     float dn = length(g - a);
-    gSd = min(gSd, dn - min(uMasque.x*pc + max(niv, 0.0)*uMasque.z, RMAX));
+    gSd = min(gSd, dn - min(uMasque.x*pc + elargi(niv)*uMasque.z, RMAX));
     if(niv >= 0.0) attire(dn, niv);
     vec4 e = texelFetch(uAretes, c, 0);
     lien(g, a, a + vec2(1.0, 0.0), pc, P[y*5 + x + 1], e.r);
@@ -1043,6 +1045,7 @@ export class SimPeau {
     gl.uniform4f(pr.u.uMasque, P.masque[0], P.masque[1], P.masque[2], 0.6 / this.cell);    // bord du masque adouci sur ±0,6 unité
     gl.uniform4fv(pr.u.uAttrait, P.attrait);
     gl.uniform4fv(pr.u.uPoids, P.poids);
+    gl.uniform2f(pr.u.uElargi, P.elargi ? P.elargi[0] : 0, P.elargi ? P.elargi[1] : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
