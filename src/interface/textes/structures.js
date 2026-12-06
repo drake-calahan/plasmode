@@ -21,6 +21,9 @@ const le = cl => (CLASSES[cl] || [0, cl])[1];
 const feminin = cl => (CLASSES[cl] || [0, 0, 'm'])[2] === 'f';
 const voyelle = mot => /^[aeéèêiîoôu]/i.test(mot);
 
+/** Le cap d'une avancée en toutes lettres (le lexique n'a pas de points cardinaux en capitales : « cap nord-est »). */
+const CAPS = { N: 'nord', NE: 'nord-est', E: 'est', SE: 'sud-est', S: 'sud', SO: 'sud-ouest', O: 'ouest', NO: 'nord-ouest' };
+
 /** Entier arrondi, milliers séparés par une espace insécable (2 280). */
 export function entier(x) {
   const n = Math.round(x), s = String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, NBSP);
@@ -52,7 +55,7 @@ export function decrire(type, classe, a, partLissee = null) {
     case 'charniere': return `${entier(a.groupes)} groupes de gisements séparés${a.gisement ? ', sur le gisement ' + a.gisement : ''}`;
     case 'plexus': return classe === 'amas' ? `amas de ${entier(a.jonctions)} jonctions` : `carrefour de ${entier(a.branches)} veines épaisses`;
     case 'fragment': return `${pluriel(a.taille, 'cellule')}, ${a.nourri ? 'nourri par un gisement (bouture)' : 'sans gisement (lambeau)'}`;
-    case 'avancee': return `${pluriel(a.taille, 'cellule')} jeunes, ${decimal(a.rythme)} par seconde${a.cap ? ', cap ' + a.cap : ''}`;
+    case 'avancee': return `${pluriel(a.taille, 'cellule')} jeunes, ${decimal(a.rythme)} par seconde${a.cap ? ', cap ' + (CAPS[a.cap] || a.cap) : ''}`;
     case 'fourche': return 'trois branches à environ 120°';
     case 'etoile': return `${entier(a.branches)} gisements reliés à un même nœud`;
     case 'empreinte': return `longueur ${entier(a.longueur)}, empreinte ${pourcent(a.empreinte)}, veine presque éteinte`;
