@@ -75,8 +75,15 @@ test('émergence : l\'exploration sans cible reste clairsemée (boîte ronde san
   }
 });
 
-test('émergence : la famine rétracte le corps depuis la périphérie (veines fines d\'abord, le tiers lointain avant le proche)', () => {
-  const loin = [], proche = [];
+// La famine, jouée 240 s en entier dans chaque graine (une version précédente s'arrêtait à la moitié des cellules perdue,
+// vers 179 s : l'assertion de +180 s n'était évaluée que sur 2 graines). Ce qui est robuste : les veines fines meurent
+// d'abord (+90 s : survie 0,08 à 0,24 contre 0,82 à 0,87 pour les cellules à veine épaisse, graines 1 à 10). L'effet de
+// la distance au cœur est faible : à +180 s, le tiers lointain survit moins que le proche dans chacune des graines 1 à 5
+// (écart 0,05 à 0,08), mais pas dans les graines 7, 8 et 9 (0,41 contre 0,38, 0,42 contre 0,35, 0,44 contre 0,43), ni
+// dans le prototype sur la graine 7 (0,44 contre 0,41) ; en moyenne sur 5 graines, à +210 et +240 s, le tiers lointain
+// est sous le proche sur les graines 1 à 5 comme sur les graines 6 à 10.
+test('émergence : la famine rétracte d\'abord les veines fines, et vide le tiers lointain avant le proche (240 s joués en entier, 5 graines)', () => {
+  const loin = [], proche = [], tard = { 2100: [[], []], 2400: [[], []] };
   for (const graine of GRAINES) {
     const { monde, org } = sceneReference({ graine }), joueur = creerJoueurPrototype(monde, org);
     for (let t = 0; t < 4200; t++) { joueur.tic(); avancer(monde); }
@@ -87,30 +94,37 @@ test('émergence : la famine rétracte le corps depuis la périphérie (veines f
     const dist = i => geo[i] < 0 ? Infinity : geo[i], tri = cellules.map(dist).sort((a, b) => a - b), d1 = tri[(n0 / 3) | 0], d2 = tri[(2 * n0 / 3) | 0];
     const tiers = cellules.map(i => dist(i) <= d1 ? 0 : dist(i) <= d2 ? 1 : 2), epaisse = cellules.map(i => dMax(monde, i) >= SEUIL ? 1 : 0);
     const survie = (groupes, g) => { let n = 0, v = 0; cellules.forEach((i, a) => { if (groupes[a] !== g) return; n++; if (monde.proprio[i] === org.id) v++; }); return v / n; };
-    let moitie = -1;
-    for (let t = 1; t <= 2400 && moitie < 0; t++) {
+    let moitie = -1, vus = 0;
+    for (let t = 1; t <= 2400; t++) {
       avancer(monde);
       if (t % 10) continue;
-      if (org.n <= n0 / 2) moitie = t / 10;
+      if (moitie < 0 && org.n <= n0 / 2) moitie = t / 10;
       if (t === 900) {
         // prototype (5 graines), à +90 s : survie des cellules à veines fines 0,10 à 0,23, à veine épaisse 0,81 à 0,83
-        const fine = survie(epaisse, 0), epais = survie(epaisse, 1);
+        const fine = survie(epaisse, 0), epais = survie(epaisse, 1); vus++;
         assert.ok(fine <= 0.4 * epais, `graine ${graine}, +90 s : survie veines fines ${fine.toFixed(2)}, veine épaisse ${epais.toFixed(2)}`);
       }
       if (t === 1800) {
         // prototype (5 graines), à +180 s : survie du tiers lointain 0,24 à 0,43, du tiers proche 0,39 à 0,48
         // (lointain en dessous dans chaque graine)
-        const l = survie(tiers, 2), p = survie(tiers, 0);
+        const l = survie(tiers, 2), p = survie(tiers, 0); vus++;
         loin.push(l); proche.push(p);
         assert.ok(l <= p, `graine ${graine}, +180 s : survie tiers lointain ${l.toFixed(2)}, proche ${p.toFixed(2)}`);
       }
+      if (t in tard) { tard[t][0].push(survie(tiers, 2)); tard[t][1].push(survie(tiers, 0)); vus++; }
     }
+    assert.equal(vus, 4, `graine ${graine} : chaque mesure est faite`);
     // prototype (5 graines) : moitié des cellules perdue en 168 à 185 s, une rétraction progressive
     assert.ok(moitie >= 140 && moitie <= 220, `graine ${graine} : moitié des cellules perdue en ${moitie} s`);
   }
   const moy = l => l.reduce((s, v) => s + v, 0) / l.length;
+  assert.equal(loin.length, GRAINES.length);
   // prototype : 0,36 contre 0,43 en moyenne sur les 5 graines
   assert.ok(moy(loin) <= moy(proche) - 0.03, `survie moyenne à +180 s : lointain ${moy(loin).toFixed(3)}, proche ${moy(proche).toFixed(3)}`);
+  for (const t of [2100, 2400]) {
+    const [l, p] = tard[t];
+    assert.ok(moy(l) < moy(p), `survie moyenne à +${t / 10} s : lointain ${moy(l).toFixed(3)}, proche ${moy(p).toFixed(3)}`);
+  }
 });
 
 test('émergence : avec deux nutriments, le corps relie les gisements de l\'un à ceux de l\'autre (600 s)', () => {
