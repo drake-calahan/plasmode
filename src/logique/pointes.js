@@ -34,7 +34,7 @@ export function evaluerPointes(monde) {
 
 function pointesOrganisme(monde, org) {
   const n = org.n; if (n === 0) return;
-  const P = org.P, tick = monde.tic, liste = org.liste, attrait = org.attrait;
+  const P = org.P, tick = monde.tic, liste = org.liste, attrait = org.attrait, id = org.id;
   const { mur, proprio, voisin, pasX, pasY, odeur, mucus, gisement, front, score, bdir, dirige, dir, K } = monde;
   const reserve = monde.reserve;
   const wF = P.wNourriture, wO = P.wOdeur, wS = P.wMucus, wB = P.wBruit, wI = P.wInertie, sBloc = P.mucusBloquant;
@@ -45,8 +45,10 @@ function pointesOrganisme(monde, org) {
     let best = -1e9, bd = 0;
     const di = dir[i], ai = di < 8 ? ANGLE[di] : -1;
     for (let d = 0; d < 8; d++) {
-      // (une diagonale dont une cellule de coin est un mur est fermée : monde.js, ouverte)
-      const j = i + voisin[d]; if ((mur[j] | proprio[j] | mur[i + pasX[d]] | mur[i + pasY[d]]) !== 0) continue;
+      // (une diagonale dont une cellule de coin est un mur ou une cellule d'un autre organisme est fermée : monde.js,
+      // ouverte)
+      const j = i + voisin[d], ca = i + pasX[d], cb = i + pasY[d], pa = proprio[ca], pb = proprio[cb];
+      if (((mur[j] | proprio[j] | mur[ca] | mur[cb]) !== 0) | ((pa !== 0) & (pa !== id)) | ((pb !== 0) & (pb !== id))) continue;
       let nourrit = false;
       // (conditions évaluées en entier, sans court-circuit : un cas rare, comme un gisement épuisé ou du mucus frais
       // sans odeur, ne désoptimise pas la fonction au bout de quelques minutes)

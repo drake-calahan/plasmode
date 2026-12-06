@@ -142,13 +142,41 @@ export function variables(o) {
 }
 
 /**
- * Le pas de la cellule i vers sa voisine de direction d est-il ouvert ? (la voisine n'est pas un mur et, pour une
- * diagonale, aucune de ses deux cellules de coin n'en est un). Vaut pour tout ce qui passe d'une cellule à sa voisine :
- * arêtes du transport et des veines, croissance, onde du pouls, partage de la matière d'une morte, cœur, distances.
+ * Le pas de la cellule i vers sa voisine de direction d est-il ouvert ? La voisine n'est ni un mur ni une cellule d'un
+ * autre organisme que celui de i et, pour une diagonale, aucune de ses deux cellules de coin n'en est une : une cellule
+ * d'un autre organisme est un obstacle, comme un mur (cahier § 3.1 ; consigne 10 d pour les murs), si bien que deux
+ * corps ne se croisent pas par les coins. Vaut pour tout ce qui passe d'une cellule à sa voisine : arêtes du transport
+ * et des veines, croissance, onde du pouls, partage de la matière d'une morte, cœur, morceaux. (Les distances de
+ * l'attrait ne contournent que les murs : intention.js.)
  */
 export function ouverte(monde, i, d) {
-  const mur = monde.mur;
-  return (mur[i + monde.voisin[d]] | mur[i + monde.pasX[d]] | mur[i + monde.pasY[d]]) === 0;
+  const mur = monde.mur, proprio = monde.proprio, id = proprio[i], a = i + monde.pasX[d], b = i + monde.pasY[d], pa = proprio[a], pb = proprio[b];
+  return (mur[i + monde.voisin[d]] | mur[a] | mur[b] | ((pa !== 0) & (pa !== id)) | ((pb !== 0) & (pb !== id))) === 0;
+}
+
+/**
+ * La cellule i vient d'être prise par l'organisme `id` : chacune des quatre diagonales dont elle est une cellule de coin
+ * se ferme si ses deux bouts sont à un même autre organisme (ouverte), et ses champs d'arête reviennent à leur valeur
+ * par défaut : la veine est coupée, comme celles d'une cellule morte (retirer). Rouverte, la diagonale repart de zéro.
+ * Sans branche et sans lire de nombre à virgule (une naissance reste longtemps interprétée) : fill écrit 0 ou 1 valeur.
+ */
+function fermerCoins(monde, i, id) {
+  const { proprio, L, champs, K } = monde;
+  const pO = proprio[i - 1], pE = proprio[i + 1], pN = proprio[i - L], pS = proprio[i + L];
+  // les quatre diagonales qui ont i pour coin : Sud-Est de i − 1 (vers i + L), Sud-Ouest de i + 1 (vers i + L),
+  // Sud-Est de i − L (vers i + 1), Sud-Ouest de i − L (vers i − 1) ; (une cellule n'est jamais au bord : murs)
+  const f1 = (pO === pS) & (pO !== 0) & (pO !== id), e1 = 4 * (i - 1) + 2;
+  const f2 = (pE === pS) & (pE !== 0) & (pE !== id), e2 = 4 * (i + 1) + 3;
+  const f3 = (pN === pE) & (pN !== 0) & (pN !== id), e3 = 4 * (i - L) + 2;
+  const f4 = (pN === pO) & (pN !== 0) & (pN !== id), e4 = 4 * (i - L) + 3;
+  for (let c = 0; c < champs.length; c++) {
+    const ch = champs[c]; if (ch.par !== 'arete' || !ch.vivant) continue;
+    const tableaux = ch.nutriment ? monde[ch.nom] : null, nb = tableaux ? K : 1, v = ch.defaut;
+    for (let k = 0; k < nb; k++) {
+      const t = tableaux ? tableaux[k] : monde[ch.nom];
+      t.fill(v, e1, e1 + f1); t.fill(v, e2, e2 + f2); t.fill(v, e3, e3 + f3); t.fill(v, e4, e4 + f4);
+    }
+  }
 }
 
 /** Indice de l'arête qui relie la cellule i à sa voisine de direction d (0 à 7). */
@@ -157,11 +185,13 @@ export function arete(monde, i, d) { return (d & 1 ? 4 * (i + monde.voisin[d]) :
 /**
  * Fait naître la cellule i dans l'organisme `org`. Refusé (false) si i n'est pas un entier de la maille (0 à N − 1), ou
  * si la cellule est un mur ou déjà occupée. Les champs de la cellule sont à leur valeur par défaut ; les règles
- * installées les complètent (aLaNaissance).
+ * installées les complètent (aLaNaissance). Les diagonales d'un autre organisme dont elle devient un coin se ferment
+ * (fermerCoins).
  */
 export function ajouter(monde, org, i) {
   if ((i | 0) !== i || i < 0 || i >= monde.N || monde.mur[i] || monde.proprio[i]) return false;
   monde.proprio[i] = org.id; monde.pos[i] = org.n; org.liste[org.n++] = i;
+  fermerCoins(monde, i, org.id);
   const f = monde.naissances; for (let a = 0; a < f.length; a++) f[a](monde, org, i);
   return true;
 }

@@ -53,8 +53,10 @@ function battreOrganisme(monde, org) {
     for (let a = 0; a < nA; a++) {
       const i = fA[a];
       for (let d = 0; d < 8; d++) {
-        const j = i + voisin[d];   // (pas par une diagonale fermée par un mur : monde.js, ouverte)
-        if (proprio[j] === id && (mur[i + pasX[d]] | mur[i + pasY[d]]) === 0 && tick - tFeu[j] >= refract) { tFeu[j] = tick; fB[nB++] = j; }
+        // (pas par une diagonale fermée par un mur ou par une cellule d'un autre organisme : monde.js, ouverte)
+        const j = i + voisin[d], pa = proprio[i + pasX[d]], pb = proprio[i + pasY[d]];
+        const ouvert = ((mur[i + pasX[d]] | mur[i + pasY[d]]) === 0) & ((pa === 0) | (pa === id)) & ((pb === 0) | (pb === id));
+        if (proprio[j] === id && ouvert === 1 && tick - tFeu[j] >= refract) { tFeu[j] = tick; fB[nB++] = j; }
       }
     }
     const t = fA; fA = fB; fB = t; nA = nB;

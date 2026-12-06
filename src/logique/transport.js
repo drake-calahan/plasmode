@@ -201,7 +201,7 @@ function transporterOrganisme(monde, org) {
   // ---- 1. arêtes de l'organisme : les cellules dans l'ordre de la maille, puis les 4 arêtes que possède chaque
   // cellule (vers l'est, le sud, le sud-est et le sud-ouest : vers des cellules plus loin dans cet ordre), l'ordre
   // d'élimination du préconditionneur (gradientConjugue) ; tri par comptage, par colonne puis, stable, par ligne ----
-  // (une diagonale dont une cellule de coin est un mur est fermée : monde.js, ouverte)
+  // (une diagonale dont une cellule de coin est un mur ou une cellule d'un autre organisme est fermée : monde.js, ouverte)
   const largeur = monde.L, hauteur = monde.H, tri = T.tri, triX = T.triX, cX = T.compteX, cY = T.compteY;
   for (let v = 0; v <= largeur; v++) cX[v] = 0;
   for (let v = 0; v <= hauteur; v++) cY[v] = 0;
@@ -214,7 +214,8 @@ function transporterOrganisme(monde, org) {
   for (let c = 0; c < n; c++) {
     const a = tri[c], i = liste[a];
     for (let k = 0; k < 4; k++) {
-      const j = i + voisin[2 * k]; if ((proprio[j] !== id) | ((mur[i + pasX[2 * k]] | mur[i + pasY[2 * k]]) !== 0)) continue;
+      const j = i + voisin[2 * k], ca = i + pasX[2 * k], cb = i + pasY[2 * k], pa = proprio[ca], pb = proprio[cb];
+      if ((proprio[j] !== id) | ((mur[ca] | mur[cb]) !== 0) | ((pa !== 0) & (pa !== id)) | ((pb !== 0) & (pb !== id))) continue;
       const e = 4 * i + k, g = D[e] * inverseLongueur[e], bj = pos[j];
       ea[nE] = a; eb[nE] = bj; eg[nE] = g; nE++; sg[a] += g; sg[bj] += g;
     }

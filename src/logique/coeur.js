@@ -83,8 +83,11 @@ function etiqueter(monde, org, depart, e) {
   while (h > 0) {
     const i = pile[--h]; taille++;
     for (let d = 0; d < 8; d++) {
-      const j = i + voisin[d];   // (une cellule de l'organisme n'est pas un mur : seuls les coins d'une diagonale comptent)
-      if (proprio[j] === id && etiquette[j] < 0 && (mur[i + pasX[d]] | mur[i + pasY[d]]) === 0) { etiquette[j] = e; pile[h++] = j; }
+      // (une cellule de l'organisme n'est pas un mur : seuls les coins d'une diagonale comptent, murs et cellules d'un
+      // autre organisme ; monde.js, ouverte)
+      const j = i + voisin[d], pa = proprio[i + pasX[d]], pb = proprio[i + pasY[d]];
+      const ouvert = ((mur[i + pasX[d]] | mur[i + pasY[d]]) === 0) & ((pa === 0) | (pa === id)) & ((pb === 0) | (pb === id));
+      if (proprio[j] === id && etiquette[j] < 0 && ouvert === 1) { etiquette[j] = e; pile[h++] = j; }
     }
   }
   return taille;

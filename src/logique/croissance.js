@@ -1,7 +1,8 @@
 // PLASMODE v2 — croissance et morts. Une pointe dont le chantier contient le prix d'une cellule neuve (composition[k]
 // × mNeuve de chaque nutriment) la fait naître sur sa meilleure voisine libre : la neuve reçoit ce prix comme tissu et
 // le reste du chantier ; les deux cellules se partagent le stock mobile de la mère. Si la voisine a été prise entre-
-// temps (par une autre pointe, servie avant), la cellule cesse d'être une pointe. Une cellule dont la biomasse tombe
+// temps (par une autre pointe, servie avant), ou si le pas s'est fermé (une pointe d'un autre organisme, servie avant, a
+// pris une de ses cellules de coin : monde.js, ouverte), la cellule cesse d'être une pointe. Une cellule dont la biomasse tombe
 // sous mMort meurt (corps.js : sa matière va aux voisines de son organisme, ou au sol si elle n'en a aucune).
 
 import { ordre } from './monde.js';
@@ -18,16 +19,17 @@ function bourgeonnerOrganisme(monde, org) {
   monde.travail.D0[org.id] = P.D0;               // la conductance que naitre copie sur les arêtes neuves (corps.js)
   const n = org.n; if (n === 0) return;           // les cellules nées pendant l'étape (en fin de liste) attendent le tic suivant
   const K = monde.K, liste = org.liste, mNeuve = P.mNeuve, comp = P.composition, cu = org.etat.cumul;
-  const { mur, proprio, voisin, front, bdir, dir, m, vol } = monde;
+  const { mur, proprio, voisin, pasX, pasY, front, bdir, dir, m, vol } = monde, id = org.id;
   for (let a = 0; a < n; a++) {
     const i = liste[a];
     if (front[i] !== 1) continue;
     let pret = true;
     for (let k = 0; k < K; k++) if (comp[k] > 0 && monde.chantier[k][i] < comp[k] * mNeuve) { pret = false; break; }
     if (!pret) continue;
-    const d = bdir[i], j = i + voisin[d];
-    // la voisine visée a été prise : la pointe s'éteint (écrit à chaque fois, pour qu'un cas rare ne désoptimise pas)
-    const prise = mur[j] !== 0 || proprio[j] !== 0;
+    const d = bdir[i], j = i + voisin[d], pa = proprio[i + pasX[d]], pb = proprio[i + pasY[d]];
+    // la voisine visée a été prise, ou le pas s'est fermé : la pointe s'éteint (écrit à chaque fois, pour qu'un cas rare
+    // ne désoptimise pas)
+    const prise = ((mur[j] | proprio[j]) !== 0) | ((pa !== 0) & (pa !== id)) | ((pb !== 0) & (pb !== id));
     front[i] = prise ? 0 : 1;
     if (prise) continue;
     // (la biomasse est écrite ici : un nombre à virgule passé à une fonction non incorporée serait mis en boîte)

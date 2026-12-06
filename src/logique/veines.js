@@ -38,8 +38,10 @@ function veinesOrganisme(monde, org) {
   for (let a = 0; a < n; a++) {
     const i = liste[a];
     for (let k = 0; k < 4; k++) {
-      // (diagonale fermée par un mur à l'un de ses coins : pas d'arête, sa veine reste à 0 ; monde.js, ouverte)
-      const j = i + voisin[2 * k]; if ((proprio[j] !== id) | ((mur[i + pasX[2 * k]] | mur[i + pasY[2 * k]]) !== 0)) continue;
+      // (diagonale fermée par un mur ou une cellule d'un autre organisme à l'un de ses coins : pas d'arête, sa veine
+      // reste à 0, coupée quand elle s'est fermée ; monde.js, ouverte et fermerCoins)
+      const j = i + voisin[2 * k], ca = i + pasX[2 * k], cb = i + pasY[2 * k], pa = proprio[ca], pb = proprio[cb];
+      if ((proprio[j] !== id) | ((mur[ca] | mur[cb]) !== 0) | ((pa !== 0) & (pa !== id)) | ((pb !== 0) & (pb !== id))) continue;
       const e = 4 * i + k, g = D[e] * inverseLongueur[e];
       // flux de chaque nutriment : débit, flux net lissé ; usage : la moitié du flux net lissé passe dans chacune des
       // deux cellules

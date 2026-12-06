@@ -20,10 +20,17 @@ soient opposées : 0 Est, 1 Ouest, 2 Sud, 3 Nord, 4 Sud-Est, 5 Nord-Ouest, 6 Sud
 possède 4 arêtes, vers l'Est, le Sud, le Sud-Est et le Sud-Ouest, d'indice 4·i + k (k = 0 à 3) ; les 4 autres
 appartiennent aux voisines.
 
-- **Pas ouvert** (`ouverte`) : le pas de i vers sa voisine de direction d est ouvert si la voisine n'est pas un mur et,
-  pour une diagonale, si aucune de ses deux cellules de coin n'est un mur (un mur en diagonale ne se traverse pas par
-  les coins). La règle vaut pour tout ce qui passe d'une cellule à sa voisine : arêtes du transport et des veines,
-  croissance, onde du pouls, partage de la matière d'une morte, cœur, morceaux du corps, distances de l'attrait.
+- **Pas ouvert** (`ouverte`) : le pas de i vers sa voisine de direction d est ouvert si la voisine n'est ni un mur ni
+  une cellule d'un autre organisme que celui de i et, pour une diagonale, si aucune de ses deux cellules de coin n'en
+  est une : un mur en diagonale ne se traverse pas par les coins (consigne 10 d), et une cellule d'un autre organisme
+  est un obstacle comme un mur (cahier § 3.1), si bien que deux corps ne se croisent jamais par les coins. La règle
+  vaut pour tout ce qui passe d'une cellule à sa voisine : arêtes du transport et des veines, croissance, onde du pouls,
+  partage de la matière d'une morte, cœur, morceaux du corps. Les distances de l'attrait ne contournent que les murs
+  (§ 3.10).
+- **Diagonale qui se ferme** : quand une cellule naît à un coin d'une diagonale dont les deux bouts sont à un autre
+  organisme (`fermerCoins`, à chaque naissance), cette diagonale se ferme et ses champs d'arête (D, Q, Qm, empreinte)
+  reviennent à leur valeur par défaut : la veine est coupée, comme celles d'une cellule morte. Rouverte (la cellule du
+  coin meurt), elle repart de zéro. Une diagonale fermée n'a donc jamais de veine (`tests/organismes.test.mjs`).
 - **Arête** : elle n'existe qu'entre deux cellules du même organisme, par un pas ouvert. Sa conductance D est la veine.
 - **Longueur** ℓ d'une arête : 1 (droite) ou √2 (diagonale), multipliée par un facteur tiré une fois de la graine dans
   [1 − b, 1 + b] si le monde a un `bruitLongueur` b > 0 (0 par défaut). Conductance g = D / ℓ ; volume de la veine
@@ -345,8 +352,9 @@ Pour chaque cellule présente au début de l'étape (celles qui naissent pendant
 l'ordre de `org.liste`, si `front` = 1 et si chaque chantier contient le prix d'une cellule neuve
 (chantier ≥ `composition`·`mNeuve` pour chaque nutriment du tissu) :
 
-- j = la voisine de direction `bdir` ; si j n'est plus libre (un mur, ou une cellule de n'importe quel organisme),
-  `front` = 0 et rien d'autre ;
+- j = la voisine de direction `bdir` ; si j n'est plus libre (un mur, ou une cellule de n'importe quel organisme), ou
+  si le pas vers j s'est fermé depuis l'évaluation (une pointe d'un autre organisme, servie avant, a pris une de ses
+  cellules de coin), `front` = 0 et rien d'autre ;
 - sinon j naît : m = cible = `mNeuve`, `dir` = `bdir`, `ne` = tic, `front` = 2, ses arêtes vers les cellules de son
   organisme par un pas ouvert valent `D0` ; pour chaque nutriment, le prix `composition`·`mNeuve` devient son tissu
   (`cumul.construit`), le reste du chantier de la mère passe au chantier de j et celui de la mère est vidé ; la mère et
@@ -440,7 +448,10 @@ Les cibles d'un organisme sont ses intentions (`org.etat.intentions`, de la plus
 `attrait`[i] = (`porteeIntention` − d(i) / 5)⁺, où d(i) est la distance de chanfrein 5-7 de i à la cible la plus proche
 (un pas droit vaut 5, un pas en diagonale 7, chacun multiplié par le facteur de longueur de son arête si
 `bruitLongueur` > 0), en contournant les murs par des pas ouverts ; les cellules des organismes ne l'arrêtent pas ;
-au-delà de la portée, l'attrait est nul. Sans cible, il est nul partout.
+au-delà de la portée, l'attrait est nul. Sans cible, il est nul partout. (Choix : l'attrait n'est recalculé que quand
+les cibles changent, et un autre organisme bouge ; s'il arrêtait l'attrait, son ombre y resterait après son départ.
+L'obstacle est tenu là où il agit : une pointe ne pousse ni dans une cellule d'un autre organisme ni par une diagonale
+qu'il ferme, § 3.2 et § 3.6 ; `tests/organismes.test.mjs`.)
 
 L'attrait est recalculé quand les cibles changent (`appeler`, `rappeler`, `regler` de `porteeIntention` ou
 `intentionsMax`, `viser`, intention atteinte), jamais à chaque tic. Une fois par seconde (`intentions`), les intentions
@@ -700,7 +711,8 @@ Le portage garde les règles et les valeurs par défaut de la version finale du 
    prototype la calcule sur la solution laissée par l'occupante précédente de la case. Seul le point de départ du
    solveur change.
 9. **Plusieurs nutriments** : le barycentre de l'absorption les somme tous ; les règles 1 et 2 du cœur lisent le sucre.
-10. **Plusieurs organismes** : étapes en ordre tournant ; une cellule d'un autre organisme est un obstacle ; une cellule
+10. **Plusieurs organismes** : étapes en ordre tournant ; une cellule d'un autre organisme est un obstacle, et ferme
+    comme un mur les diagonales dont elle est un coin (deux corps ne se croisent pas par les coins) ; une cellule
     disputée va au premier servi.
 11. **Le front du pouls** est relu dans `tFeu` à chaque tic (le prototype garde une liste) : même onde, rien de caché.
 12. **L'ordre des sommes** suit l'ordre de la maille et des organismes : au bit près, les deux modèles divergent vite
