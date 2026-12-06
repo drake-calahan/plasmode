@@ -206,6 +206,12 @@ Commandes :
 Les chiffres bruts (JSON, sans le nom de la carte) sont à côté de la planche finale, dans le dossier du projet
 (`plasmode-v2/peau3/final/mesures/`).
 
+Instants réels. « t s » veut dire : la logique est jouée jusqu'au tic 10 t, puis la peau s'installe pendant que la logique
+continue ; les mesures se font donc un peu après. `pisteC-mesures.mjs` et `peau-planche.mjs` : tics 1840, 3040, 4240 et 5810
+pour 180, 300, 420 et 577 s (et 640 pour 60 s, planche seulement), puis au plus un battement (60 tics) pour atteindre chaque
+phase demandée ; `pisteC-front.mjs` : naissances à partir du tic 3310 ; `peau-kymo.mjs` : 120 tics à partir du tic 10 t + 40 ;
+`peau-ondes.mjs` : tics 3020 et 5790 ; `peau-cout.mjs` : tic 5830 (960 cellules) ; `peau-capillaires.mjs` : tics 3060 et 3090.
+
 | critère | mesure | carte graphique | conteneur | script, profil |
 |---|---|---|---|---|
 | C1 la maille ne se lit pas | part du gradient de luminance de la matière seule (pondéré par son carré) à moins de 7,5° d'un axe ou d'une diagonale de la maille ; 1/3 pour des directions quelconques ; seuil 0,37 ; phase 0,25 | 300 / 420 / 577 s : 0,337 / 0,305 / 0,331 (789769b) | 0,341 / 0,311 / 0,333 (789769b) | `pisteC-mesures.mjs`, téléphone 262 144 |
