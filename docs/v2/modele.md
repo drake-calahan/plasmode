@@ -944,11 +944,17 @@ autres gardent leur nom. Absents du prototype : `perte`, `poidsFlux`, `tauRevenu
   l'intention qu'elle pose), que personne ne vide dans la logique. Mesure (`node --expose-gc tools/alloc.mjs`) : la
   croissance de l'espace des objets jeunes de V8 pendant le tic seul, qui compte tout objet qu'alloue le code
   JavaScript (nombre mis en boîte, tableau, objet, fermeture, chaîne). Sur 5 000 tics après 2 000 de chauffe, le tic
-  alloue quelques kilo-octets en tout : les événements, la place que prend leur liste, et quelques centaines d'octets
-  chaque fois que le moteur installe le code d'une fonction qu'il vient d'optimiser (relevé tic par tic ; tout tic qui
-  alloue sans publier suit l'installation d'un code optimisé). Avant correction : 0,7 Mo (exploration, graine 8) et
-  1,4 Mo (partie, graine 1). `tests/tic.test.mjs` : aucun ramassage et moins de 16 Ko sur 5 000 tics, sans option qui
-  change le compilateur ; `tests/memoire.test.mjs` : le tas ne grandit pas sur 3 000 tics. Ce qui le permet : V8 met
+  alloue les événements, la place que prend leur liste, et quelques centaines d'octets chaque fois que le moteur
+  installe le code d'une fonction qu'il vient d'optimiser (relevé tic par tic ; tout tic qui alloue sans publier suit
+  l'installation d'un code optimisé). Avant correction : 0,7 Mo (exploration, graine 8) et 1,4 Mo (partie, graine 1).
+  Depuis les cœurs du jalon 1 (lot 0a), la partie graine 1 publie 162 événements sur ces 5 000 tics (87 `delie`, 59
+  `coeurDeplace`, 7 `gisementEpuise`, 3 `coeurAffame`, 3 `coeurPerdu`, 2 `coeurProvisoire`, 1 `coeurFondu`) et le tic
+  seul alloue de 16 760 à 18 408 octets selon les mesures (Node 22 : un objet littéral de 5 ou 6 champs, la forme d'un
+  événement, coûte 80 ou 88 octets ; 162 × 88 = 14 256), au-dessus du seuil de 16 Ko de `tests/tic.test.mjs`, qui échoue
+  (l'exploration, graine 8, reste sous le seuil : 128 octets pour 3 événements) ; la base du lot (ac0e1e2) allouait
+  3 056 octets pour 7 événements. Le seuil, écrit pour quelques événements, est à revoir par le directeur (rapport du
+  lot 0a). `tests/tic.test.mjs` : aucun ramassage et moins de 16 Ko sur 5 000 tics, sans option qui change le
+  compilateur ; `tests/memoire.test.mjs` : le tas ne grandit pas sur 3 000 tics. Ce qui le permet : V8 met
   en boîte chaque nombre à virgule que manipule le code encore interprété (lecture d'un tableau à virgule, d'un champ à
   virgule, résultat d'un calcul) ; tout le tic est donc fait pour être optimisé tôt et le rester :
   - les étapes d'une fois par seconde ou par pouls qui calculent à virgule (migration de faim, bilans) sont appelées à
