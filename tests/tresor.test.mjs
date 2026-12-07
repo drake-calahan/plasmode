@@ -120,6 +120,10 @@ test('J1-27 : la mutation ψ = res/(capR·m) dans le Lobe gras fait échouer le 
 // (ac0e1e2) sans la loi du minimum au prélèvement du cœur, à 600 s : graine 1, 5,4 et 404,1 ; graine 2, 44,1 et 185,7 ;
 // graine 3, 4,3 et 277,1. (Le cahier cite les valeurs du portage ce250e4, mesurées avant les corrections du contrôle :
 // 5 et 195, 44 et 228, 5 et 221 ; l'écart vient de la base, le rapport du lot 0a le publie.)
+// Bissection (correction 4 du lot A, point 6) : passe à a7ef05d (5,44/404,10, 44,08/185,71, 4,33/277,10), échoue dès
+// 05807ab (lot 0a, tâche 2 : migration de faim, cœur tué, provisoire ; 10,41/346,74) et à chaque commit essayé ensuite
+// (5,25/276,75 à 6cb0382). Options déclarées essayées : faimCoeur −1 (4,78/192,48), coeurMorceau 0 (inchangé). Seuil
+// inchangé : au directeur.
 test('trésor : à deux nutriments, le cœur prélève chacun pour lui-même ; à 600 s, le trésor atteint au moins les valeurs d\'avant 7b0a447 (graines 1 à 3)', () => {
   const avant = { 1: [5.4, 404.1], 2: [44.1, 185.7], 3: [4.3, 277.1] };
   for (const graine of [1, 2, 3]) {

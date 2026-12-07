@@ -208,29 +208,37 @@ export function boutsDuTronc(monde, org, i, j, masque) {
  * épaisses (une fois la zone de coupe ôtée, une route de veines épaisses relie encore les deux bouts du tronc : la route
  * de contournement, rendue avec elle) et qui ne délie aucun gisement ; le « pont », la première dont la coupe délie au
  * moins un gisement. Une coupe qui ne délie rien sans être sur un cycle (une branche sans issue) n'est ni l'une ni l'autre.
+ * choix « epaisseur » (correction 4 du lot A, point 6) : la boucle retenue est la plus épaisse (D de la veine coupée le
+ * plus grand ; à égalité, la première dans l'ordre des flux) parmi toutes les vraies boucles de l'instantané, et non la
+ * première dans l'ordre des flux. Les veines à 3 cases ou moins de tout cœur (provisoires compris) sont écartées.
  */
-export function boucleEtPont(monde, org, rayon, routeMax = Infinity) {
-  const L = monde.L, id = org.id, rel0 = reliesEpais(monde, org).gisements, c = celluleCoeur(org), cx = c % L, cy = (c / L) | 0, l = [];
+export function boucleEtPont(monde, org, rayon, routeMax = Infinity, choix = 'flux') {
+  const L = monde.L, id = org.id, rel0 = reliesEpais(monde, org).gisements, l = [];
+  const coeurs = org.etat.coeurs.filter(H => H.cellule >= 0).map(H => [H.cellule % L, (H.cellule / L) | 0]);
   const nourrie = i => { for (let k = 0; k < monde.K; k++) if (monde.reserve[k][i] > 0) return true; return false; };
   for (let a = 0; a < org.n; a++) {
     const i = org.liste[a];
     for (const d of [0, 2, 4, 6]) {
       const j = i + monde.voisin[d], s = arete(monde, i, d);
       if (monde.proprio[j] !== id || monde.D[s] < SEUIL || nourrie(i) || nourrie(j)) continue;
-      if (Math.max(Math.abs(i % L - cx), Math.abs(((i / L) | 0) - cy)) <= 3) continue;
-      l.push([Math.abs(monde.Qm[0][s]), i, j]);
+      // (à plus de 3 cases de tout cœur, provisoires compris, comme candidatsCoupe)
+      if (coeurs.some(([cx, cy]) => Math.max(Math.abs(i % L - cx), Math.abs(((i / L) | 0) - cy)) <= 3)) continue;
+      l.push([Math.abs(monde.Qm[0][s]), i, j, monde.D[s]]);
     }
   }
   l.sort((p, q) => q[0] - p[0] || p[1] - q[1] || p[2] - q[2]);
-  const out = { pont: null, boucle: null };
-  for (const [q, i, j] of l) {
-    if (out.pont && out.boucle) break;
+  const out = { pont: null, boucle: null }, epaisse = choix === 'epaisseur';
+  let dBoucle = -Infinity;
+  for (const [q, i, j, D] of l) {
+    if (out.pont && out.boucle && !epaisse) break;
+    if (epaisse && out.pont && D <= dBoucle) continue;   // (seule une veine plus épaisse remplace la boucle retenue)
     const x0 = i % L, y0 = (i / L) | 0, x1 = j % L, y1 = (j / L) | 0, masque = zoneCoupe(monde, org, x0, y0, x1, y1, rayon);
     const rel = reliesEpais(monde, org, masque).gisements, perdus = rel0.filter(g => !rel.includes(g)).length;
     const b = boutsDuTronc(monde, org, i, j, masque);
     const route = b.amont >= 0 && b.aval >= 0 ? routeEpaisse(monde, org, b.amont, b.aval, masque) : null;
     const classe = perdus > 0 ? 'pont' : route && route.length <= routeMax ? 'boucle' : null;
-    if (classe && !out[classe]) out[classe] = { x0, y0, x1, y1, flux: q, perdus, route };
+    if (classe === 'boucle' && epaisse && D > dBoucle) { out.boucle = { x0, y0, x1, y1, flux: q, perdus, route, D }; dBoucle = D; }
+    else if (classe && !out[classe]) out[classe] = { x0, y0, x1, y1, flux: q, perdus, route, D };
   }
   return out;
 }

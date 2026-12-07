@@ -92,6 +92,11 @@ test('émergence : le tissu inutile se résorbe (le cordon de 11 cellules de lar
 // anciens seuils (couverture ≤ 0,06, intérieures ≤ 0,2, densité ≤ 0,25) ; ils échouent ici (graine 2 à −16 % à 300 s,
 // graines 4 et 5 à +28 % et +31 %, 184 et 164 cellules à 600 s).
 // [cellules à 300 s, cellules à 600 s] du prototype final, P="tol=1e-5", graines 1 à 5 (boîte ronde, 9 grains, sans joueur)
+// Bissection (correction 4 du lot A, point 6, copies jetables) : passe à a7ef05d (77 cellules à 300 s, graine 2), échoue
+// dès 05807ab (lot 0a, tâche 2 : coeurs[], corps délié, cœur provisoire ; 57) et à chaque commit essayé ensuite (54 à
+// 6cb0382). Aucune option déclarée ne la rend : coeurMorceau 0 et faimCoeur −1 donnent les mêmes cellules ; sans les
+// pointes gelées ni l'absorption coupée du délié (règles sans option, essayées par mutation), 61 à 300 s et 157, 48, 27,
+// 119, 124 à 600 s : la partie se défait en déliés. Seuil inchangé : au directeur.
 const EXPLO_PROTO = { 1: [63, 162], 2: [76, 145], 3: [52, 15], 4: [61, 115], 5: [52, 95] };
 const ISSUES_PARTAGEES = [1, 2];
 test('émergence : l\'exploration sans cible reste clairsemée, graine par graine comme le prototype (boîte ronde sans joueur, 600 s)', () => {
@@ -134,6 +139,10 @@ test('émergence : l\'exploration sans cible reste clairsemée, graine par grain
 // sont écrits à part, tels quels, en mesure publiée (essai joué et affiché à chaque fois ; il était marqué « todo »
 // jusqu'à l'arbitrage 2 du directeur sur le rapport de correction du corps, qui refuse la marque) ; l'essai d'avant le lot, sur les graines 1 à 5, reste une assertion entière (aucun critère n'est affaibli), comme
 // tous les autres critères, sur les 20 graines et sur les 5 premières.
+// Bissection (correction 4 du lot A, point 6) : les graines 1 à 5 passent à a7ef05d (lointain / proche 0,368/0,417 à
+// 0,352/0,432), échouent dès 05807ab (lot 0a, tâche 2 ; graine 1 0,397/0,395) et à chaque commit essayé ensuite. Options
+// déclarées essayées : coeurMorceau 0 (graine 1 0,389/0,360), faimCoeur −1 (0,415/0,344), les deux (chaque graine passe,
+// écart moyen 0,030 au lieu de 0,03 au moins, à l'arrondi près : échoue). Seuil inchangé : au directeur.
 const GRAINES_FAMINE = Array.from({ length: 20 }, (_, a) => a + 1);
 let famine = null;
 /** Joue la famine de chaque graine (une fois pour les deux essais qui suivent) ; rend les survies mesurées. */

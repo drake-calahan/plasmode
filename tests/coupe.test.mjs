@@ -124,13 +124,22 @@ function manques(c, k, temoin, coupe) {
   return out;
 }
 
+// Choix de la boucle (correction 4 du lot A, point 6) : la plus épaisse des vraies boucles de l'instantané (boucleEtPont,
+// choix « epaisseur »), et non la première dans l'ordre des flux ; chaque graine est jouée et jugée, et l'essai rend
+// toutes les graines en échec à la fois. Seuils, graines et instants inchangés.
+// Graine 1 passe de nouveau depuis le cœur en détresse (correction 4, point 1 : 510 s, boucle (30, 68)-(31, 68), D 269).
+// Graine 2 échoue depuis ce même commit (9848f93 ; à bad09e5, boucle (62, 15)-(63, 16) à 540 s, contournée) : la partie
+// diverge (graine de 13 cellules en détresse des tics 11 à 80) ; à 480 s, les deux seules vraies boucles, (62, 12)-(62, 13)
+// D 41,6 et (62, 11)-(62, 12) D 33,0, délient les gisements 3 et 6 à 10 s (reliés à 0,1 s et à 30 s) ; aucun choix de
+// boucle à cet instant ne passe, et coeurMorceau 0 ou pEmpreinte 0 n'y changent rien.
 test('émergence : la coupe d\'une vraie boucle est contournée, celle d\'un pont ne l\'est pas, sur le même instantané (5 graines)', () => {
-  for (const graine of [1, 2, 3, 4, 5]) {
+  const echecs = [];
+  for (const graine of [1, 2, 3, 4, 5]) try {
     const { monde, org } = sceneReference({ graine }), joueur = creerJoueurPrototype(monde, org);
     let t = 0, cand = null, instant = 0;
     for (const s of [420, 450, 480, 510, 540, 570, 600]) {
       for (; t < s * 10; t++) { joueur.tic(); avancer(monde); }
-      cand = boucleEtPont(monde, org, RAYON, ROUTE_MAX); instant = s;
+      cand = boucleEtPont(monde, org, RAYON, ROUTE_MAX, 'epaisseur'); instant = s;
       if (cand.boucle && cand.pont) break;
     }
     assert.ok(cand.boucle && cand.pont, `graine ${graine} : pas de vraie boucle (et de pont) à couper entre 420 et 600 s`);
@@ -142,5 +151,6 @@ test('émergence : la coupe d\'une vraie boucle est contournée, celle d\'un pon
     const mb = manques(cand.boucle, 0, temoin, boucle), mp = manques(cand.pont, 1, temoin, pont);
     assert.deepEqual(mb, [], `${m('boucle', cand.boucle)} : elle devrait être contournée`);
     assert.ok(mp.length > 0, `${m('pont', cand.pont)} : le critère devrait échouer pour un pont`);
-  }
+  } catch (e) { echecs.push(e.message); }
+  assert.deepEqual(echecs, [], echecs.join('\n'));
 });
