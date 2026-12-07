@@ -7,7 +7,8 @@
 // Scène de la contre-épreuve : la boîte de J1-08 (partie de référence sans joueur, automate inerte, 12 000 tics). Sans
 // aucune détresse (bad09e5), les graines 2 à 5 finissaient avec 1, 2, 1 et 1 cellules : le cœur seul, repu, 15 S de
 // trésor gelé, la cellule tenue à m = 0,60 par le plancher, la partie ni perdue ni gagnée (2 940, 2 971, 3 149, 2 988 tics
-// de suite sous 15 cellules).
+// de suite sous 15 cellules). La clause « 60 s » est retirée (arbitrage 1 sur la correction 5, 07/12, 18 h 45) : son
+// intention, aucune partie sans fin, est jugée par l'invariant « perdue ou un corps du cœur d'au moins 15 cellules ».
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { jouer } from '../tools/arene.mjs';
@@ -137,8 +138,13 @@ for (const graine of [2, 3, 4, 5]) {
     assert.ok(e.etat === 'perdu' || taille >= 15, `graine ${graine} : à la fin (${e.etat}, tic ${e.tic}), un corps du cœur de ${taille} cellules`);
     assert.ok(ecart < 1e-9, `matière exacte (écart relatif ${ecart})`);
   });
-  test(`cœur en détresse : boîte de J1-08, graine ${graine} : jamais plus de 60 s avec un corps du cœur sous 15 cellules sans repousser ni finir`, () => {
-    const { pire, pireN } = boite(graine);
-    assert.ok(pire <= 600, `graine ${graine} : ${pire} tics de suite avec un corps du cœur sous 15 cellules, sans repousser ni finir (série arrêtée par une naissance : ${pireN})`);
+  // La clause « jamais plus de 60 s sous 15 cellules sans repousser ni finir » (arbitrage 2 sur la correction 4) est
+  // retirée par l'arbitrage 1 du directeur sur la correction 5 (07/12, 18 h 45) : c'était un critère du directeur, pas du
+  // cahier. Son intention (aucune partie sans fin) est jugée ici : chaque boîte finit perdue ou garde un corps du cœur d'au
+  // moins 15 cellules. Les séries sous 15 cellules sont publiées dans le message, sans seuil (constat gardé pour le J2 :
+  // un corps de 14 cellules au trésor plein meurt avec du sol à 2 cases, le trésor ne paie jamais la croissance).
+  test(`cœur en détresse : boîte de J1-08, graine ${graine} : aucune partie sans fin, la boîte finit perdue ou garde un corps du cœur d'au moins 15 cellules`, () => {
+    const { pire, pireN, e, taille } = boite(graine);
+    assert.ok(e.etat === 'perdu' || taille >= 15, `graine ${graine} : à la fin (${e.etat}, tic ${e.tic}), un corps du cœur de ${taille} cellules (séries sous 15 cellules, publiées sans seuil : ${pire} tics ; arrêtée par une naissance : ${pireN})`);
   });
 }
