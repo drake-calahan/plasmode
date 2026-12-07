@@ -133,3 +133,58 @@ sans les copier. Aucun seuil, aucune scène, aucune graine n'a changé.
 - `j1-19-souris-180-simple.jpg`, `j1-19-doigt-*.jpg` : les vues simples, Flux et lecture aux deux tailles.
 - `j1-20-b0-g1.jpg`, `j1-20-b0.15-g3.jpg` : la peau de la référence à 3 000 tics, troncs le long des diagonales.
 - `c-depart-goutte.jpg` : la goutte au départ.
+
+## 9. Corrections après les contradicteurs
+
+Chaque correction a son essai, vu rouge avant la correction.
+
+| Défaut | Correction | Commit |
+|---|---|---|
+| Planche datée vide (vignettes 0 × 0) | la règle `#jeu canvas` ne vise plus que la toile du jeu (`#jeu > canvas`) ; la carte de fin défile sans passer la main au jeu | d8065e2 |
+| Conseils gardés 6 s après leur événement | `effacer(cle, temps)` termine aussi la ligne affichée (colonne « Effacé » du § 5.3) ; J1-16 compare en tics entiers | d8065e2 |
+| « ± −0 S », « Flocons tenus 4/3 » | `± 0 S` ; « 4 flocons tenus » au-delà de la cible | d8065e2 |
+| Flèche du cœur affamé jamais vue | tête sur la cible si elle tombe sur un flocon révélé, sinon sur le flocon révélé au plus fort débit, longueur d'au moins 3 cellules ; étiquette seule s'il n'y a rien à montrer | 7879358 |
+| Flocons révélés flous | halo, point et cercle nets (pointillé s'il est vide) | 7879358 |
+| Question « Remplacer quelle épingle ? » sans lien aux épingles | « Cible N : … » et le rang N dessiné près de chaque épingle ; la ligne du carnet passe au-dessus de la feuille | ecd19e6 |
+| Vitesse effective « × 0,9 » à × 1 sans charge | crédit de l'horloge compté dans la fenêtre d'une seconde | 26f25ec |
+| Addition nulle « + 0 − 0 − 0 ± 0 = + 0 » avant le premier pouls | « Premier pouls dans 0:0n » | 60214d4 |
+| enregistrement.js lisait l'intérieur de la partie | `etatPartie`, `journal` ; `evenementsOublies(P)` compte ce qu'aucun outil n'a lu | 28b22bc |
+| La copie de la sauvegarde hors du coût du tic ; J1-24 lancé avec `&sauver=0` | la copie compte dans le tic où elle tombe ; J1-24 la mesure | efd7c9f |
+| Désoptimisations après le tic 1 000 (transport au trésor plein, évaluation au premier flocon tenu) : 480 à 820 Kio par tic pendant 25 à 60 tics | la comparaison et les lectures sont faites à chaque appel ; l'onde du cœur est écrite dans le transport | bd4cc4c, 0e7a6d8 |
+
+### 9.1 Mesures après correction
+
+- J1-24 (0e7a6d8, PC, `&etape=j1-24&essai=1`) avec la sauvegarde tous les 100 tics : tic + pilote par image, moyenne
+  0,69 ms, pire seconde 0,84 ms ; au plus 2 tics par image ; copie moyenne 1,23 ms, pire 5,5 ms ; vitesse effective
+  4,0 chaque seconde ; partie gagnée au tic 3 602 ; `__errs` vide.
+- J1-19 souris (0e7a6d8) : commandes par geste 1, 1, 1, 1, 0, 0, 0 ; carte de lecture vraie aux 4 captures ; `__errs`
+  vide. À 0 s, le bandeau affiche « Premier pouls dans 0:05 ».
+- Carte de fin (script du contradicteur `ctr-fin.mjs`, doigt, 823 × 707) : vignettes de 160 × 160, « Artère · 0:31 »,
+  « Tronc · 1:28 », la flèche « Cœur affamé → flocon » visible dans les deux vignettes (étiquette coupée au bord) ;
+  « 4 flocons tenus ».
+- Désoptimisations du tic après le tic 1 000 (`node tools/desopt.mjs --scene eveil --graine g --tics 2400`, scripté
+  d'Éveil) : il en reste deux sortes, déclarées :
+  - `evaluer` (regle.js) au tic de la victoire seulement (graines 1, 2, 3, 1002, 1003 : tics 1 450, 1 530, 1 380,
+    1 690, 1 290) : l'annonce « objectifAtteint », créée une fois par partie ;
+  - `finirVerrous` (intention.js) au premier verrou qui finit avec un Appel en attente (graine 3 vers le tic 1 200,
+    graine 1003 vers le tic 1 100) : l'appel à `poserEpingle`, jamais fait avant.
+  Coût : aucun tic à plus de 64 Kio après le tic 1 000 sur les graines 1, 2, 3, 1002, 1003, 1004 (avant : 25 à 60 tics
+  à 480 à 820 Kio en 1002 et 1003) ; ms par tic de 1 850 à 1 900, journal de J1-01 : 0,25 (avant 0,67).
+  Sous `gc()` forcé à chaque tic (script du contradicteur `alloc2.mjs`), `ecrireTrame` perd encore son code optimisé
+  au tic 2 000 (« weak objects », un objet dont le code dépendait est ramassé) : 88 Kio par tic pendant 18 tics. Ce
+  cas ne s'est pas produit sans ramassage forcé.
+- Fragilité hors des graines 1 à 10 (`node tools/arene-ecran.mjs --passes 11-18`) : J1-16 passe sur les graines 11 à 18 ;
+  J1-15 échoue en graine 12 (puce de l'Avancée affichée 2,5 s à × 4) ; J1-18 échoue en graine 11 (disque : 94 ouvrent
+  sur 100). J1-15 et J1-18 ne tiennent que sur les graines 1 à 10.
+
+### 9.2 Écarts publiés, non corrigés
+
+- **Conseils.** Le cahier se contredit : le § 5.2 veut 6 s par ligne, la colonne « Effacé » du § 5.3 efface un conseil
+  à son événement. La colonne du § 5.3 est retenue pour les conseils ; les 6 s valent pour toutes les autres lignes.
+- **Bandeau du départ.** Le premier pouls affiche « + 14 − 1 − 4 ± 0 = + 9 », pas « + 15 − 2 − 0 ± 0 = + 13 » (§ 1.2 et
+  chronique). Lignes du pouls 0 : prélèvement 14,46, entretien 1,35, pompe 0,06, part non recyclée 4,37 (2,33 au pouls
+  1). Cela vient de l'économie du corps (lots 0a et A), qui n'a pas été changée.
+- **Rythme.** Le scripté gagne en 2:40 au doigt (`ctr-fin.mjs`) et le jeu naïf du contradicteur en 2:20. Le rythme
+  dépend des données du lieu, c'est au directeur d'arbitrer.
+- **« Cœur repu » sur un flocon épuisé avec un surplus négatif.** C'est conforme au § 4.7 (« Cœur repu » toujours
+  affiché, la faim se lit à la cellule du cœur).
