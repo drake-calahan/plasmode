@@ -5,7 +5,14 @@
 // - Recalcul : chaque ligne que le transport compte (L0 extraction, L1 détritus repris, L2 entretien, L3 pompe, le
 //   périssable de L5, le prélèvement des cœurs, la construction) et chaque compte de cellule (stock mobile, réserve,
 //   chantier, sol, biomasse) sont recalculés ici, à part, depuis l'état déclaré au début de l'étape du transport et la
-//   solution φ* du solveur (monde.solution), et égalent ce que le code a compté, à 1e-12 en relatif.
+//   solution φ* du solveur (monde.solution), et égalent ce que le code a compté, à 1e-12 en relatif. Dans un lieu (acte I,
+//   arbitrage 7 du directeur sur le lot 0a) : le Lobe gras de chaque cœur (recalculé ici : son corps, à distance ≤ 15),
+//   ψ = res/Rc avec Rc = 2·capR·m dans le Lobe, la retenue du Lobe (retenueLobe), le trésor plafonné et le trop-plein du
+//   prélèvement versé aux réserves du Lobe.
+// - Lignes L4 à L7 (arbitrage 7) : L4 (tissu résorbé et morte entourée, part non recyclée), L5 (autodigestion, à côté du
+//   périssable du transport), L6 (trop-plein brûlé à la fonte d'un cœur provisoire ; le gaspillé reste nul), L7 (morte
+//   isolée, cellule coupée, trésor d'un cœur tué), et le recyclé, recalculés étape par étape (tissu, enterrer avec le
+//   refuge des cœurs, cœurs, commandes) ; à chaque tic, la somme des étapes égale ce que chaque ligne a reçu.
 // - Mutations : créditer deux fois un transfert, oublier un débit, mettre φ* au dénominateur de s (interrupteurs
 //   MUTATIONS de transport.js) : chacune fait échouer ces vérifications.
 // - Cas écrits de la correction : Σσ = 0 (rien n'est réparti selon le contenu : Ma va aux cellules selon leur capacité)
@@ -13,11 +20,12 @@
 // L'invariant par nutriment à 1e-12 en relatif, à chaque tic, est dans tests/matiere.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { creerMonde, avancer, soumettre, matiere } from '../src/logique/monde.js';
+import { creerMonde, avancer, soumettre, matiere, VX, VY } from '../src/logique/monde.js';
 import { installerRegles } from '../src/logique/regles.js';
-import { creerCorps } from '../src/logique/corps.js';
+import { creerCorps, naitre } from '../src/logique/corps.js';
 import { semer, sceneDisqueNourri } from '../src/logique/scenes.js';
-import { celluleCoeur, plafondCoeur } from '../src/logique/coeur.js';
+import { celluleCoeur, plafondCoeur, placerCoeur } from '../src/logique/coeur.js';
+import { poserGisement } from '../src/logique/sol.js';
 import { onde } from '../src/logique/pouls.js';
 import { MUTATIONS } from '../src/logique/transport.js';
 import { reference, mondeAleatoire, jouerAuHasard, mondeTrois } from './aides.mjs';
@@ -54,15 +62,69 @@ function photo(monde) {
   };
 }
 
+/** Plafond du trésor du nutriment k du cœur H, écrit à part (cahier, § 2.2) : sans plafond hors d'un lieu ; 40, 20, 15 pour
+ * un cœur provisoire ; à l'acte I, plafondActeI de sucre et rien d'autre ; aux actes suivants, la table des actes. */
+function plafondDe(monde, org, H, k) {
+  const acte = monde.etat.acte | 0;
+  if (acte < 1) return Infinity;
+  if (k > 2) return 0;
+  if (H.provisoire === 1) return [40, 20, 15][k];
+  if (acte === 1) return k === 0 ? org.P.plafondActeI : 0;
+  return [[60, 0, 0], [120, 60, 0], [200, 80, 45]][Math.min(acte, 3) - 1][k];
+}
+const plafondAPart = (monde, org, k, h) => plafondDe(monde, org, org.etat.coeurs[h], k);
+
+/** Le pas de i dans la direction d est-il ouvert (écrit à part : ni mur, ni cellule d'un autre organisme sur la voisine
+ * et, pour une diagonale, sur ses deux cellules de coin) ? `proprio` : celui de l'état lu ; `id` : l'organisme qui passe. */
+function pasOuvert(monde, proprio, i, d, id = proprio[i]) {
+  const L = monde.L, j = i + VX[d] + VY[d] * L, a = i + VX[d], b = i + VY[d] * L;
+  const autre = c => proprio[c] !== 0 && proprio[c] !== id;
+  return !(monde.mur[j] || monde.mur[a] || monde.mur[b] || autre(j) || autre(a) || autre(b));
+}
+
+/**
+ * Le Lobe gras du cœur posé sur c, écrit à part (cahier, § 7.3, tâche 1) : les cellules du corps de c (sa composante
+ * par les pas ouverts entre cellules de l'organisme, parcourue en entier) à distance de chanfrein ≤ 15 de c (pas 5 et 7,
+ * murs et cellules d'un autre organisme bloquants, diagonale fermée par une cellule de coin bloquante ; une cellule vide
+ * ou d'un autre corps de l'organisme ne sert que de passage).
+ */
+function lobeAPart(monde, proprio, c) {
+  const L = monde.L, id = proprio[c], dist = new Map([[c, 0]]);
+  for (let change = true; change; ) {
+    change = false;
+    for (const [i, di] of [...dist]) for (let d = 0; d < 8; d++) {
+      const j = i + VX[d] + VY[d] * L, nd = di + (d < 4 ? 5 : 7), jx = j % L, jy = (j / L) | 0;
+      if (nd > 15 || Math.abs(jx - c % L) > 3 || Math.abs(jy - ((c / L) | 0)) > 3 || !pasOuvert(monde, proprio, i, d, id)) continue;
+      if (!dist.has(j) || nd < dist.get(j)) { dist.set(j, nd); change = true; }
+    }
+  }
+  const corps = new Set([c]), file = [c];
+  for (let h = 0; h < file.length; h++) for (let d = 0; d < 8; d++) {
+    const i = file[h], j = i + VX[d] + VY[d] * L;
+    if (proprio[j] === id && !corps.has(j) && pasOuvert(monde, proprio, i, d)) { corps.add(j); file.push(j); }
+  }
+  return [...dist.keys()].filter(j => proprio[j] === id && corps.has(j)).sort((a, b) => a - b);
+}
+
+/** Verse q aux réserves `prov` des cellules `cellules` (capacité Rc = capR2·m) : au prorata de leur place libre, puis au
+ * prorata de Rc (`bruler` faux) ; rend ce qui brûle (`bruler` vrai : ce qui dépasse la place libre totale). */
+function versLobe(cellules, prov, m, capR2, q, bruler) {
+  let libre = 0, rc = 0;
+  for (const i of cellules) { const R = capR2 * m[i]; libre += Math.max(0, R - prov[i]); rc += R; }
+  const dans = Math.min(q, libre), reste = q - dans, garde = !bruler && rc > 0;
+  for (const i of cellules) { const R = capR2 * m[i]; prov[i] += (libre > 0 ? Math.max(0, R - prov[i]) * dans / libre : 0) + (garde ? R * reste / rc : 0); }
+  return garde ? 0 : reste;
+}
+
 /**
  * Le transport d'un organisme, écrit une seconde fois d'après le modèle (docs/v2/modele.md, § 3) : depuis la photo `av`
- * et φ* (monde.solution après l'étape), rend les comptes de chaque cellule et les lignes du tic. Hors d'un lieu
- * seulement (acte 0 : trésor sans plafond, pas de Lobe gras).
+ * et φ* (monde.solution après l'étape), rend les comptes de chaque cellule et les lignes du tic. Hors d'un lieu (acte 0 :
+ * trésor sans plafond, pas de Lobe gras) comme dans un lieu (acte ≥ 1 : Lobe gras, retenue, trésor plafonné, trop-plein
+ * aux réserves du Lobe).
  */
 function recalculer(av, monde, org) {
   const P = org.P, K = monde.K, dt = monde.dt, iDt = 1 / dt, tick = av.tic, o = av.orgs.find(x => x.id === org.id);
   const n = o.n, liste = o.liste, L = monde.L;
-  assert.equal(av.acte, 0, 'le recalcul est écrit hors d\'un lieu');
   // ce qui ne dépend pas du nutriment : onde, pompe, appétit des pointes (lu sur le nutriment 0), front d'un corps délié
   const per = P.periodePouls | 0, mP0 = P.mPompe0, iMP = 1 / (P.mPompe1 - P.mPompe0);
   const seuil = o.smax - (P.largeur0 + P.largeur1 * o.phiMoy);
@@ -87,13 +149,23 @@ function recalculer(av, monde, org) {
   // les cœurs : rang + 1 de chaque cellule, puits sur la phase du cœur, repu
   const coeurDe = new Map(), coeurs = o.coeurs.slice(0, 4);
   coeurs.forEach((H, h) => { if (H.cellule >= 0 && av.proprio[H.cellule] === org.id) coeurDe.set(H.cellule, h + 1); });
-  const r = { phi: [], provision: [], chantier: [], reserve: [], s: [], lignes: [], tresor: coeurs.map(() => new Float64Array(K)), E: [] };
+  // dans un lieu, le Lobe gras de chaque cœur vivant (une cellule à portée de deux cœurs va au premier de coeurs[])
+  const lobeDe = new Map(), lobes = coeurs.map(() => []);
+  if (av.acte >= 1) coeurs.forEach((H, h) => {
+    if (!coeurDe.has(H.cellule)) return;
+    for (const j of lobeAPart(monde, av.proprio, H.cellule)) if (!lobeDe.has(j)) { lobeDe.set(j, h + 1); lobes[h].push(j); }
+  });
+  const r = { phi: [], provision: [], chantier: [], reserve: [], s: [], lignes: [], tresor: coeurs.map(() => new Float64Array(K)), coeur: new Float64Array(K), E: [] };
   const gain = 1 - P.coutPompe, iTauM = 1 / P.tauTissu;
   for (let k = 0; k < K; k++) {
     const sol = Float64Array.from(av.reserve[k]), cap = P.capacite[k], capV = P.capaciteVeine[k], capR = P.capaciteReserve[k], Kh = P.demiSaturation[k];
     const u0 = P.entretien[k], u1 = P.entretienVeine[k], comp = P.composition[k], perte = P.perte[k] * dt, phiC = P.phiCoeur[k], gC = P.prelevement[k];
-    const hKH = [0], repuH = [1];
-    coeurs.forEach((H, h) => { hKH.push(gC * (1 + P.modulationCoeur * onde(((tick - H.prochain) % per + per) % per, per))); repuH.push((H.repu[k] === 1) && H.tresor[k] >= 0.9 * plafondCoeur(monde, org, k, h) ? 1 : 0); });
+    const hKH = [0], repuH = [1], retientH = [0];
+    coeurs.forEach((H, h) => {
+      const haut = H.tresor[k] >= 0.9 * plafondAPart(monde, org, k, h);
+      hKH.push(gC * (1 + P.modulationCoeur * onde(((tick - H.prochain) % per + per) % per, per))); repuH.push((H.repu[k] === 1) && haut ? 1 : 0);
+      retientH.push(P.retenueLobe === 1 && haut ? 1 : 0);
+    });
     const phiE = monde.solution[k], C = new Float64Array(n), S = new Float64Array(n), q = [];
     let attendu = 0, base = 0, sorties = 0, provisoire = 0, sC = 0;
     for (let a = 0; a < n; a++) {
@@ -104,9 +176,12 @@ function recalculer(av, monde, org) {
       const manque = av.cible[i] - mi, besoin = comp * ((manque > 0 ? manque : 0) + (front[a] !== 0 ? P.mNeuve : 0)), ouvert = chan < besoin;
       const dT = manque > 0 && ouvert ? comp * manque * iTauM : 0, ik = 1 / (Kh + phr);
       const aG = aGt[a] > 0 && phr > prt[a] && ouvert ? aGt[a] : 0, pr = prt[a];
-      const cR = capR * mi, psi = pv > 0 ? pv / cR : 0;
+      // dans le Lobe gras, la réserve a pour capacité Rc = 2·capR·m (ψ = res/Rc)
+      const dansLobe = lobeDe.get(i) || 0, cR = (dansLobe > 0 ? 2 : 1) * capR * mi, psi = pv > 0 ? pv / cR : 0;
       let kr = cR * (phr < psi ? 1 / P.tauRestitution : 1 / P.tauRemplissage), J = 0;
       if (fm[a] > 0) { if (w[a] > 0) J = P.pompe * (pv > 0 ? pv : 0) * w[a] * fm[a]; else kr -= cR * P.aspiration * w[a] * fm[a]; }
+      // retenue du Lobe : trésor à 0,9 du plafond, hors famine (s ≥ sFaim), la réserve ne rend rien (φ < ψ)
+      if (retientH[dansLobe] === 1 && phr * ik >= P.sFaim && phr < psi) { kr = 0; COUVERTURE.retenue++; }
       J = Math.min(J, (pv > 0 ? pv : 0) * iDt);
       const hh = coeurDe.get(i) || 0, hK = repuH[hh] === 0 && phr > phiC ? hKH[hh] : 0;
       // les transferts, tirés de φ* (un terme borné retenu par le solveur est retrouvé par sa borne)
@@ -146,6 +221,13 @@ function recalculer(av, monde, org) {
       L2 += brule; L3 += Jd - gain * Jd;
       if (hh > 0) r.tresor[hh - 1][k] += up;
     }
+    // le prélèvement de chaque cœur va à son trésor jusqu'au plafond ; le reste aux réserves de son Lobe gras, au prorata
+    // de leur place libre (Rc − res)⁺, puis, au-delà de la place libre totale, au prorata de Rc (rien ne brûle)
+    coeurs.forEach((H, h) => {
+      const q = r.tresor[h][k], place = plafondAPart(monde, org, k, h) - H.tresor[k], vers = Math.max(0, Math.min(q, place));
+      r.tresor[h][k] = vers; r.coeur[k] += q; COUVERTURE.lobeTropPlein += q > vers ? 1 : 0;
+      versLobe(lobes[h], provN, av.m, 2 * capR, q - vers, false);
+    });
     const L2n = attendu < 0 ? L2 + attendu : L2;
     r.phi.push(phiN); r.provision.push(provN); r.chantier.push(chanN); r.reserve.push(sol); r.s.push(sK);
     r.lignes.push({ entretien: L2n, pompe: L3, perissable: per5, extrait, extraitGisement: extraitG, construit: 0 });
@@ -191,6 +273,8 @@ function comparer(av, monde) {
         const compte = org.etat.cumul[nom][k] - o.cumul[nom][k], attendu = r.lignes[k][nom];
         if (!proche(compte, attendu, 1)) fautes.push(`tic ${av.tic}, org ${org.id}, k ${k} : ligne ${nom} comptée ${compte}, recalculée ${attendu}`);
       }
+      const cC = org.etat.cumul.coeur[k] - o.cumul.coeur[k];
+      if (!proche(cC, r.coeur[k], 1)) fautes.push(`tic ${av.tic}, org ${org.id}, k ${k} : prélèvement des cœurs (cumul.coeur) compté ${cC}, recalculé ${r.coeur[k]}`);
       o.coeurs.forEach((H, h) => {
         const compte = org.etat.coeurs[h] ? org.etat.coeurs[h].tresor[k] - H.tresor[k] : NaN;
         if (!proche(compte, r.tresor[h][k], 1)) fautes.push(`tic ${av.tic}, org ${org.id}, k ${k} : prélèvement du cœur ${h} compté ${compte}, recalculé ${r.tresor[h][k]}`);
@@ -229,9 +313,190 @@ function verifierIdentite(av, monde) {
   return fautes;
 }
 
+// ---------------------------------------------------------------- lignes L4 à L7, étape par étape (arbitrage 7)
+
+/** Ce que les recalculs ont vu jouer (pour que l'essai vérifie que chaque cas a été recalculé au moins une fois). */
+const COUVERTURE = { resorbee: 0, digeree: 0, entouree: 0, isolee: 0, refuge: 0, coeurTue: 0, coupee: 0, fonteBrule: 0, retenue: 0, lobeTropPlein: 0 };
+
+const LIGNES = ['pertes', 'faim', 'perissable', 'tropPlein', 'gaspille', 'detritus', 'recycle', 'coeur', 'entretien', 'pompe', 'extrait', 'construit'];
+const copieK = (monde, nom) => Array.from({ length: monde.K }, (_, k) => Float64Array.from(monde[nom][k]));
+const cumuls = org => Object.fromEntries(LIGNES.map(nom => [nom, org.etat.cumul[nom].slice()]));
+
+/** Enveloppe l'étape `nom` : `avant(monde)` juste avant, `apres(monde, photo)` juste après. */
+function envelopperEtape(monde, nom, avant, apres) {
+  const e = monde.etapes.find(x => x.nom === nom), f = e.fonction;
+  e.fonction = m => { const p = avant(m); f(m); apres(m, p); };
+}
+
+/** L'étape du tissu, écrite à part (tissu.js ; docs/v2/modele.md, § 3) : depuis l'état du début de l'étape, la cible
+ * qu'elle a posée et la satisfaction s_k du transport (recalculée), la résorption (L4 et recyclé) et l'autodigestion (L5). */
+function recalculerTissu(av, monde, org, sK) {
+  const P = org.P, K = monde.K, kM = monde.dt / P.tauTissu, kF = P.kFaim * monde.dt, recy = P.recyclage, sLow = P.sFaim;
+  const ent = k => P.entretien[k] > 0 || P.entretienVeine[k] > 0;
+  const l = { pertes: new Float64Array(K), faim: new Float64Array(K), recycle: new Float64Array(K) }, cel = [];
+  for (const i of av.liste) {
+    const mA = av.m[i], t = monde.cible[i], prov = Array.from({ length: K }, (_, k) => av.provision[k][i]);
+    let mi = mA, sat = 1;
+    for (let k = 0; k < K; k++) if (ent(k) && sK[k][i] < sat) sat = sK[k][i];
+    if (t < mi) {
+      const dm = (mi - t) * kM; mi -= dm; COUVERTURE.resorbee++;
+      for (let k = 0; k < K; k++) { const q = P.composition[k] * dm; prov[k] += recy * q; l.recycle[k] += recy * q; l.pertes[k] += q - recy * q; }
+    }
+    const dm = kF * Math.max(0, 1 - sat / sLow) * mi; mi -= dm; COUVERTURE.digeree += dm > 0 ? 1 : 0;
+    for (let k = 0; k < K; k++) { const q = P.composition[k] * dm, brule = ent(k) && sK[k][i] < sLow; l.faim[k] += brule ? q : 0; prov[k] += brule ? 0 : q; }
+    const phi = Array.from({ length: K }, (_, k) => av.phi[k][i] * (P.capacite[k] * mA + P.capaciteVeine[k] * av.vol[i]) / (P.capacite[k] * mi + P.capaciteVeine[k] * av.vol[i]));
+    cel.push({ i, m: mi, prov, phi });
+  }
+  return { lignes: l, cel };
+}
+
+/**
+ * La phase 2 des morts, écrite à part (croissance.js, enterrer ; corps.js, leguer ; coeur.js, refuge) : chaque cœur dont
+ * la cellule meurt passe sur sa voisine ouverte du même organisme, vivante après la phase 2, sans cœur, de plus grand m
+ * (départage par indice), sinon il est tué et son trésor va au sol (L7). Chaque mourante donne sa matière à parts égales
+ * à ses voisines ouvertes qui survivent, sa biomasse moins la part non recyclée (L4) ; sans telle voisine, tout va au
+ * sol (L7). Rend les lignes, les réserves attendues des voisines et le sol attendu.
+ */
+function recalculerEnterrer(av, monde, org) {
+  const P = org.P, K = monde.K, L = monde.L, id = org.id, recy = P.recyclage;
+  const l = { pertes: new Float64Array(K), detritus: new Float64Array(K), recycle: new Float64Array(K) };
+  const prov = new Map(), sol = new Map(), tissu = new Map(), cellules = [];
+  const provDe = (k, j) => prov.get(k * monde.N + j) ?? av.provision[k][j], solDe = (k, j) => sol.get(k * monde.N + j) ?? av.reserve[k][j];
+  for (const H of av.coeurs) {
+    const c = H.cellule; if (c < 0 || av.proprio[c] !== id || av.mourante[c] !== 1) continue;
+    let b = -1;
+    for (let d = 0; d < 8; d++) {
+      const j = c + VX[d] + VY[d] * L;
+      if (!pasOuvert(monde, av.proprio, c, d) || av.proprio[j] !== id || av.mourante[j] === 1 || (tissu.get(j) ?? av.tissu[j]) !== 0) continue;
+      if (b < 0 || av.m[j] > av.m[b] || (av.m[j] === av.m[b] && j < b)) b = j;
+    }
+    if (b >= 0) { tissu.set(c, 0); tissu.set(b, 1); cellules.push({ coeur: H.ref, vers: b }); COUVERTURE.refuge++; }
+    else { COUVERTURE.coeurTue++; cellules.push({ coeur: H.ref, vers: -1 }); for (let k = 0; k < K; k++) { l.detritus[k] += H.tresor[k]; sol.set(k * monde.N + c, solDe(k, c) + H.tresor[k]); } }
+  }
+  for (const i of av.liste) {
+    if (av.mourante[i] !== 1) continue;
+    const vivantes = [];
+    for (let d = 0; d < 8; d++) { const j = i + VX[d] + VY[d] * L; if (av.proprio[j] === id && av.mourante[j] !== 1 && pasOuvert(monde, av.proprio, i, d)) vivantes.push(j); }
+    if (vivantes.length === 0) COUVERTURE.isolee++; else COUVERTURE.entouree++;
+    for (let k = 0; k < K; k++) {
+      const bio = P.composition[k] * av.m[i], stock = (P.capacite[k] * av.m[i] + P.capaciteVeine[k] * av.vol[i]) * av.phi[k][i];
+      if (vivantes.length === 0) {
+        const tout = bio + stock + av.provision[k][i] + av.chantier[k][i];
+        l.detritus[k] += tout; sol.set(k * monde.N + i, solDe(k, i) + tout);
+      } else {
+        const donne = recy * bio + stock + av.provision[k][i] + av.chantier[k][i];
+        l.pertes[k] += bio - recy * bio; l.recycle[k] += recy * bio;
+        for (const j of vivantes) prov.set(k * monde.N + j, provDe(k, j) + donne / vivantes.length);
+      }
+    }
+  }
+  return { lignes: l, prov, sol, coeurs: cellules };
+}
+
+/** Une cellule retirée par une commande (la coupe : coupe.js, mourirAuSol) laisse au sol tout ce qu'elle porte (L7) ; un
+ * cœur tué, son trésor. */
+function recalculerRetraits(av, monde, org) {
+  const P = org.P, K = monde.K, l = { detritus: new Float64Array(K) };
+  for (const i of av.liste) {
+    if (monde.proprio[i] === org.id) continue;
+    COUVERTURE.coupee++;
+    for (let k = 0; k < K; k++) l.detritus[k] += P.composition[k] * av.m[i] + (P.capacite[k] * av.m[i] + P.capaciteVeine[k] * av.vol[i]) * av.phi[k][i] + av.provision[k][i] + av.chantier[k][i];
+  }
+  for (const H of av.coeurs) if (!org.etat.coeurs.includes(H.ref)) { COUVERTURE.coeurTue++; for (let k = 0; k < K; k++) l.detritus[k] += H.tresor[k]; }
+  return { lignes: l };
+}
+
+/** Photo d'une étape, pour un organisme (état déclaré qu'elle lit). */
+function photoEtape(monde, org) {
+  const c = t => Float64Array.from(t);
+  return {
+    liste: Int32Array.from(org.liste.subarray(0, org.n)), m: c(monde.m), vol: c(monde.vol), proprio: c(monde.proprio), tissu: c(monde.tissu),
+    mourante: c(monde.travail.mourante), phi: copieK(monde, 'phi'), provision: copieK(monde, 'provision'), chantier: copieK(monde, 'chantier'),
+    reserve: copieK(monde, 'reserve'), cumul: cumuls(org),
+    coeurs: org.etat.coeurs.map(H => ({ ref: H, cellule: H.cellule, tresor: H.tresor.slice(), provisoire: H.provisoire })),
+  };
+}
+
+/**
+ * Suit les lignes L4 à L7 (et le recyclé, le prélèvement des cœurs et les lignes du transport) étape par étape : à chaque
+ * étape recalculée, les lignes et les comptes de cellule touchés égalent le recalcul à 1e-12 ; à la fin de chaque tic, ce
+ * que chaque ligne a reçu égale la somme des étapes (aucune autre étape n'y écrit). Écrit les écarts dans `fautes`.
+ */
+function suivreLignes(monde, fautes, max = 5, vu = COUVERTURE) {
+  const K = monde.K, orgs = () => monde.organismes.slice(1), attendu = new Map(), sTransport = new Map(), debut = new Map();
+  const ajouter = (org, nom, v) => { const a = attendu.get(org.id); for (let k = 0; k < K; k++) a[nom][k] += v[k]; };
+  const ecart = (org, av, nom, v, quoi) => { for (let k = 0; k < K; k++) { const c = org.etat.cumul[nom][k] - av.cumul[nom][k]; if (!proche(c, v[k], 1)) fautes.push(`tic ${monde.tic}, org ${org.id}, k ${k} : ${quoi}, ligne ${nom} comptée ${c}, recalculée ${v[k]}`); } };
+  envelopperEtape(monde, 'jetons', m => { for (const o of orgs()) { debut.set(o.id, cumuls(o)); attendu.set(o.id, Object.fromEntries(LIGNES.map(n => [n, new Float64Array(K)]))); } }, () => {});
+  // commandes : la coupe
+  envelopperEtape(monde, 'commandes', m => orgs().map(o => photoEtape(m, o)), (m, avs) => orgs().forEach((o, a) => {
+    const r = recalculerRetraits(avs[a], m, o); ecart(o, avs[a], 'detritus', r.lignes.detritus, 'commandes'); ajouter(o, 'detritus', r.lignes.detritus);
+  }));
+  // transport : les lignes qu'il compte (recalculer), et s_k pour le tissu
+  envelopperEtape(monde, 'transport', photo, (m, av) => { for (const o of orgs()) {
+    const ao = av.orgs.find(x => x.id === o.id);
+    if (!ao || ao.n === 0 || o.etat.reduction !== 0) { sTransport.delete(o.id); for (const nom of LIGNES) ajouter(o, nom, Array.from({ length: K }, (_, k) => o.etat.cumul[nom][k] - ao?.cumul[nom][k] || 0)); continue; }
+    const r = recalculer(av, m, o); sTransport.set(o.id, r.s);
+    for (const nom of ['entretien', 'pompe', 'perissable', 'extrait', 'construit']) ajouter(o, nom, r.lignes.map(x => x[nom]));
+    ajouter(o, 'coeur', r.coeur);
+  } });
+  // croissance : chaque cellule neuve coûte comp_k·mNeuve, pris au chantier de sa mère (construit)
+  envelopperEtape(monde, 'croissance', m => orgs().map(o => photoEtape(m, o)), (m, avs) => orgs().forEach((o, a) => {
+    let neuves = 0; for (let b = 0; b < o.n; b++) neuves += avs[a].proprio[o.liste[b]] === o.id ? 0 : 1;
+    const v = o.P.composition.slice(0, K).map(c => c * o.P.mNeuve * neuves);
+    ecart(o, avs[a], 'construit', v, 'croissance'); ajouter(o, 'construit', v);
+  }));
+  // tissu : résorption (L4, recyclé) et autodigestion (L5)
+  envelopperEtape(monde, 'tissu', m => orgs().map(o => photoEtape(m, o)), (m, avs) => orgs().forEach((o, a) => {
+    const av = avs[a], sK = sTransport.get(o.id);
+    if (av.liste.length === 0) return;
+    if (!sK) { for (const nom of ['pertes', 'faim', 'recycle']) ajouter(o, nom, Array.from({ length: K }, (_, k) => o.etat.cumul[nom][k] - av.cumul[nom][k])); return; }
+    const r = recalculerTissu(av, m, o, sK);
+    for (const nom of ['pertes', 'faim', 'recycle']) { ecart(o, av, nom, r.lignes[nom], 'tissu'); ajouter(o, nom, r.lignes[nom]); }
+    for (const x of r.cel) {
+      if (!proche(m.m[x.i], x.m, 1)) { fautes.push(`tic ${m.tic}, org ${o.id}, cellule ${x.i} : m après le tissu ${m.m[x.i]}, recalculée ${x.m}`); break; }
+      for (let k = 0; k < K; k++) if (!proche(m.provision[k][x.i], x.prov[k], 1) || !proche(m.phi[k][x.i], x.phi[k], 1)) { fautes.push(`tic ${m.tic}, org ${o.id}, k ${k}, cellule ${x.i} : réserve ou φ après le tissu`); break; }
+    }
+  }));
+  // enterrer : refuge des cœurs, puis morts (L4, L7, recyclé), trésor d'un cœur tué (L7)
+  envelopperEtape(monde, 'enterrer', m => orgs().map(o => photoEtape(m, o)), (m, avs) => orgs().forEach((o, a) => {
+    const av = avs[a], r = recalculerEnterrer(av, m, o);
+    for (const nom of ['pertes', 'detritus', 'recycle']) { ecart(o, av, nom, r.lignes[nom], 'enterrer'); ajouter(o, nom, r.lignes[nom]); }
+    for (const [cle, v] of r.prov) { const k = Math.floor(cle / m.N), j = cle % m.N; if (!proche(m.provision[k][j], v, 1)) fautes.push(`tic ${m.tic}, org ${o.id}, k ${k}, cellule ${j} : réserve après les morts ${m.provision[k][j]}, recalculée ${v}`); }
+    for (const [cle, v] of r.sol) { const k = Math.floor(cle / m.N), j = cle % m.N; if (!proche(m.reserve[k][j], v, 1)) fautes.push(`tic ${m.tic}, org ${o.id}, k ${k}, cellule ${j} : sol après les morts ${m.reserve[k][j]}, recalculé ${v}`); }
+    for (const { coeur, vers } of r.coeurs) {
+      const vit = o.etat.coeurs.includes(coeur);
+      if (vers >= 0 ? !vit || coeur.cellule !== vers : vit) fautes.push(`tic ${m.tic}, org ${o.id} : cœur ${vers >= 0 ? `attendu en refuge sur ${vers}, trouvé ${vit ? coeur.cellule : 'tué'}` : 'attendu tué, trouvé vivant'}`);
+    }
+  }));
+  // cœurs : la fonte d'un cœur provisoire (trésor au cœur qui le reçoit jusqu'à son plafond, puis son Lobe, le reste brûle : L6)
+  envelopperEtape(monde, 'coeurs', m => ({ vus: m.evenements.length, av: orgs().map(o => photoEtape(m, o)) }), (m, { vus, av: avs }) => orgs().forEach((o, a) => {
+    // (la fonte ne lit que l'état du début de l'étape, que les fontes précédentes du même tic ont pu remplir)
+    const av = avs[a], tropPlein = new Float64Array(K), coeurs = av.coeurs.map(H => ({ ...H, tresor: H.tresor.slice() })), prov = av.provision;
+    for (const e of m.evenements.slice(vus)) {
+      if (e.type !== 'coeurFondu' || e.org !== o.id) continue;
+      const P = coeurs[e.coeur], R = coeurs[e.recoit], lobe = (m.etat.acte | 0) >= 1 ? lobeAPart(m, m.proprio, R.cellule) : [];
+      for (let k = 0; k < K; k++) {
+        const t = P.tresor[k], vers = Math.max(0, Math.min(t, plafondDe(m, o, R.ref, k) - R.tresor[k]));
+        R.tresor[k] += vers; const b = versLobe(lobe, prov[k], av.m, 2 * o.P.capaciteReserve[k], t - vers, true); tropPlein[k] += b; COUVERTURE.fonteBrule += b > 0 ? 1 : 0;
+      }
+      coeurs.splice(e.coeur, 1);
+    }
+    ecart(o, av, 'tropPlein', tropPlein, 'fonte'); ajouter(o, 'tropPlein', tropPlein);
+    for (let k = 0; k < K; k++) for (const H of coeurs) {
+      const vrai = o.etat.coeurs.includes(H.ref) ? H.ref.tresor[k] : NaN;
+      if (o.etat.coeurs.includes(H.ref) && !proche(vrai, H.tresor[k], 1)) fautes.push(`tic ${m.tic}, org ${o.id}, k ${k} : trésor après la fonte ${vrai}, recalculé ${H.tresor[k]}`);
+    }
+  }));
+  envelopperEtape(monde, 'bilans', () => {}, () => { if (fautes.length >= max) return; for (const o of orgs()) {
+    const d = debut.get(o.id), a = attendu.get(o.id); if (!d) continue;
+    for (const nom of LIGNES) for (let k = 0; k < K; k++) { const c = o.etat.cumul[nom][k] - d[nom][k]; if (!proche(c, a[nom][k], 1)) fautes.push(`tic ${monde.tic}, org ${o.id}, k ${k} : la ligne ${nom} a reçu ${c} dans le tic, la somme des étapes recalculées ${a[nom][k]}`); }
+  } });
+}
+
 /** Joue `tics` tics de `monde` avec les vérifications choisies ; rend les écarts (au plus `max`). */
-function jouer(monde, tics, { recalcul = true, ident = true, matiere: mat = true, avantTic = () => {}, max = 5 } = {}) {
+function jouer(monde, tics, { recalcul = true, ident = true, lignes = false, matiere: mat = true, avantTic = () => {}, max = 5 } = {}) {
   const fautes = [], K = monde.K, depart = Array.from({ length: K }, (_, k) => matiere(monde, k));
+  if (lignes) suivreLignes(monde, fautes, max);
   envelopper(monde, photo, (m, av) => {
     if (fautes.length >= max) return;
     if (ident) fautes.push(...verifierIdentite(av, m));
@@ -375,8 +640,64 @@ test('cas écrits de la correction : Σσ = 0 (Ma réparti selon la capacité) e
 
 test('J1-04a : 600 s, 3 organismes, K = 3 (graine 2, un gisement de chaque nutriment près de chaque corps) : à chaque tic, l\'invariant de chaque nutriment, l\'identité du transport et le recalcul de chaque ligne tiennent à 1e-12', () => {
   const { monde, orgs } = mondeTrois(2, { nourri: true });
-  assert.deepEqual(jouer(monde, 6000), [], '600 s, 3 organismes, K = 3');
+  assert.deepEqual(jouer(monde, 6000, { lignes: true }), [], '600 s, 3 organismes, K = 3');
   assert.ok(orgs.every(o => o.n > 5), `les trois corps vivent à 600 s (${orgs.map(o => o.n)})`);
   const c = orgs.map(o => o.etat.cumul);
   assert.ok(c[1].pompe[0] > 0 && c[2].perissable[1] > 0 && c.some(x => x.extraitGisement.some(v => v > 0)), 'pompe, périssable et extraction sur gisement ont joué');
+});
+
+// Arbitrage 7 du directeur sur le lot 0a : J1-04a en entier. Les lignes L4 à L7 et l'acte I (Lobe gras, retenue,
+// trésor plafonné, trop-plein) recalculés à part, à 1e-12, sur une partie avec coupes, un lieu (disque nourri, acte I),
+// une fonte qui déborde (L6) et le monde à trois organismes et trois nutriments.
+test('recalcul, lignes L4 à L7 et acte I : résorption et autodigestion (tissu), morts entourées et isolées, refuge et cœur tué (enterrer), coupe (commandes), trop-plein d\'une fonte (cœurs), Lobe gras, retenue et trésor plafonné (transport), recalculés à part à 1e-12 ; chaque ligne reçoit dans le tic la somme des étapes', () => {
+  {
+    const { monde, org, avantTic } = partie(1);
+    assert.deepEqual(jouer(monde, 1600, { ident: false, lignes: true, avantTic }), [], 'partie de référence avec coupes');
+    const c = org.etat.cumul;
+    assert.ok(c.pertes[0] > 0 && c.detritus[0] > 0 && c.recycle[0] > 0, `L4, L7 et le recyclé ont joué (${c.pertes[0]}, ${c.detritus[0]}, ${c.recycle[0]})`);
+  }
+  {
+    const { monde, org } = sceneDisqueNourri({ graine: 1 });
+    assert.equal(monde.etat.acte, 1, 'un lieu');
+    assert.deepEqual(jouer(monde, 900, { ident: false, lignes: true }), [], 'disque nourri (acte I)');
+    const H = org.etat.coeurs[0];
+    assert.ok(H.tresor[0] >= 0.9 * plafondCoeur(monde, org, 0, 0), `le trésor a atteint 0,9 du plafond : retenue et repu ont joué (${H.tresor[0]})`);
+    assert.ok(org.etat.cumul.coeur[0] > H.tresor[0] + 1, `le trop-plein du prélèvement est allé au Lobe (${org.etat.cumul.coeur[0]} prélevé, ${H.tresor[0]} au trésor)`);
+  }
+  {
+    // une fonte qui déborde : le cœur provisoire porte 40 de sucre, le cœur de départ est à 1 de son plafond (60) et son
+    // Lobe est plein ; le reste brûle (L6)
+    const monde = creerMonde({ largeur: 44, hauteur: 14, graine: 4 });
+    installerRegles(monde);
+    monde.etat.acte = 1;
+    const L = monde.L, org = creerCorps(monde, { surcharges: { gExploratrice: 0 } });
+    for (let y = 0; y < monde.H; y++) monde.mur[y * L + 15] = 1;
+    const remplir = (x0, x1) => { for (let y = 4; y <= 8; y++) for (let x = x0; x <= x1; x++) { const i = y * L + x; naitre(monde, org, i, 1); monde.phi[0][i] = 1; monde.provision[0][i] = 2 * org.P.capaciteReserve[0]; } };
+    remplir(3, 9); remplir(20, 25);   // le corps sans cœur (30 cellules) touche un gisement : un cœur provisoire au tic 189
+    poserGisement(monde, { k: 0, x: 24, y: 6, rayon: 4, quantite: 400, richesse: 1.5, odorat: 0 });
+    placerCoeur(monde, org, 6 * L + 6);
+    const f = jouer(monde, 200, { ident: false, lignes: true });
+    assert.deepEqual(f, [], 'avant la fonte');
+    assert.equal(org.etat.coeurs.length, 2, 'un cœur provisoire');
+    org.etat.coeurs[0].tresor[0] = 59; org.etat.coeurs[1].tresor[0] = 40;
+    for (let a = 0; a < org.n; a++) { const i = org.liste[a]; monde.provision[0][i] = 2 * org.P.capaciteReserve[0] * monde.m[i]; }
+    for (let x = 10; x <= 19; x++) { const i = 6 * L + x; monde.mur[i] = 0; if (monde.proprio[i] === 0) { naitre(monde, org, i, 1); monde.phi[0][i] = 1; } }
+    assert.deepEqual(jouer(monde, 20, { ident: false, lignes: true }), [], 'la fonte');
+    assert.equal(org.etat.coeurs.length, 1, 'le cœur provisoire a fondu');
+    assert.ok(org.etat.cumul.tropPlein[0] > 1, `le trop-plein a brûlé (L6 : ${org.etat.cumul.tropPlein[0]})`);
+  }
+  {
+    // une famine : un corps sans gisement, à jeun (φ 0,02, réserve vide), se digère (L5), ses cellules meurent de maigreur,
+    // entourées puis isolées (L4, L7) ; le cœur se réfugie sur une voisine plus épaisse, puis meurt (son trésor au sol, L7)
+    const monde = creerMonde({ largeur: 24, hauteur: 24, graine: 3, nutriments: 1 });
+    installerRegles(monde);
+    const org = creerCorps(monde, { surcharges: { gExploratrice: 0 } });
+    semer(monde, org, 12, 12, 3, { m: 0.3, phi: 0.02, psi: 0 });
+    for (let a = 0; a < org.n; a++) { const i = org.liste[a]; monde.m[i] = 0.12 + 0.01 * (i % 7); }
+    monde.m[12 * monde.L + 12] = 0.082;   // la cellule du cœur, la plus maigre : elle meurt la première
+    org.etat.coeurs[0].tresor[0] = 5;
+    assert.deepEqual(jouer(monde, 1500, { ident: false, lignes: true }), [], 'famine');
+  }
+  console.log(`# couverture des recalculs : ${JSON.stringify(COUVERTURE)}`);
+  for (const [cas, n] of Object.entries(COUVERTURE)) assert.ok(n > 0, `le cas « ${cas} » n'a jamais été recalculé`);
 });
