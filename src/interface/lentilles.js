@@ -161,57 +161,58 @@ const lobe = new Int32Array(LOBE_MAX);
  * de la sélection ; les cibles en attente des jetons verrouillés (champ 10) suivent, en attente. La flèche part du cœur
  * affamé (faim ≥ 3) vers la cible de sa migration.
  */
-export function scene(vue, etat = {}, camera, { emergences = [], mesurer } = {}) {
+export function scene(vue, etat = {}, camera, { emergences = [], mesurer, sortie = {} } = {}) {
   const e = etat ?? {}, ech = camera.echelle;
   const centre = (x, y) => versEcran(camera, x + 0.5, y + 0.5);
-  const taches = [], T = vue.taches;
+  // les listes de la sortie et leurs objets sont repris d'un appel à l'autre (la toile garde sa sortie) : vidées, puis
+  // remplies d'objets déjà faits ; un objet neuf ne naît que quand une liste dépasse ce qu'elle a déjà tenu
+  const liste = nom => { const l = (sortie[nom] ??= []); (sortie.reserve ??= {})[nom] ??= []; l.length = 0; return l; };
+  const objet = (nom, l) => { const r = sortie.reserve[nom]; const o = r[l.length] ??= {}; l.push(o); return o; };
+  const taches = liste('taches'), T = vue.taches;
   for (let r = 0; r < TA_LIGNES; r++) {
     const b = r * TA_LARGEUR;
     if (T[b + TA_NUMERO] < 0) continue;
-    const p = centre(T[b + TA_CX], T[b + TA_CY]);
-    taches.push({ x: p.x, y: p.y, r: T[b + TA_RAYON] * ech, classe: T[b + TA_CLASSE] });
+    const p = centre(T[b + TA_CX], T[b + TA_CY]), o = objet('taches', taches);
+    o.x = p.x; o.y = p.y; o.r = T[b + TA_RAYON] * ech; o.classe = T[b + TA_CLASSE];
   }
   // les flocons révélés (champ 7) : nets, comme les cibles de la v1 (§ 1.2) ; un cercle au bord du disque (rayon + ½)
-  const flocons = [], G = vue.gisements;
+  const flocons = liste('flocons'), G = vue.gisements;
   for (let r = 0; r < GI_LIGNES; r++) {
     const b = r * GI_LARGEUR;
     if (G[b + GI_NUMERO] < 0) continue;
-    const p = centre(G[b + GI_X], G[b + GI_Y]), reste = G[b + GI_RESTE], initial = G[b + GI_RESTE_INITIAL];
-    flocons.push({ numero: G[b + GI_NUMERO], x: p.x, y: p.y, r: (rayonDe(G[b + GI_TENU_RAYON]) + 0.5) * ech, vide: !(reste > 0),
-      part: initial > 0 ? Math.max(0, Math.min(1, reste / initial)) : 0 });
+    const p = centre(G[b + GI_X], G[b + GI_Y]), reste = G[b + GI_RESTE], initial = G[b + GI_RESTE_INITIAL], o = objet('flocons', flocons);
+    o.numero = G[b + GI_NUMERO]; o.x = p.x; o.y = p.y; o.r = (rayonDe(G[b + GI_TENU_RAYON]) + 0.5) * ech; o.vide = !(reste > 0);
+    o.part = initial > 0 ? Math.max(0, Math.min(1, reste / initial)) : 0;
   }
-  const epingles = [], P = vue.epingles;
+  const epingles = liste('epingles'), P = vue.epingles;
+  const epingle = (p, type, attente) => { const o = objet('epingles', epingles); o.x = p.x; o.y = p.y; o.r = RAYON_EPINGLE; o.type = NOMS_TYPES_EPINGLE[type] ?? 'etendue'; o.attente = attente; };
   for (let r = 0; r < EP_LIGNES; r++) {
     const b = r * EP_LARGEUR;
     if (P[b + EP_NUMERO] === VIDE) continue;
-    const p = centre(P[b + EP_X], P[b + EP_Y]);
-    epingles.push({ x: p.x, y: p.y, r: RAYON_EPINGLE, type: NOMS_TYPES_EPINGLE[P[b + EP_TYPE]] ?? 'etendue', attente: false });
+    epingle(centre(P[b + EP_X], P[b + EP_Y]), P[b + EP_TYPE], false);
   }
-  for (const a of jetonsVus(vue).attentes) {
-    const p = centre(a.x, a.y);
-    epingles.push({ x: p.x, y: p.y, r: RAYON_EPINGLE, type: NOMS_TYPES_EPINGLE[a.type] ?? 'etendue', attente: true });
-  }
+  for (const a of jetonsVus(vue, sortie.jetons ??= { libres: 0, pris: 0, verrouilles: 0, prochainLibre: -1, attentes: [] }).attentes) epingle(centre(a.x, a.y), a.type, true);
   // la question ouverte : le rang de chaque épingle dans ses choix (la plus ancienne d'abord, comme questionDe de hud.js)
-  const marques = [];
+  const marques = liste('marques');
   if (e.question) {
     const l = [];
     for (let r = 0; r < EP_LIGNES; r++) { const b = r * EP_LARGEUR; if (P[b + EP_NUMERO] !== VIDE) l.push({ n: P[b + EP_NUMERO], t0: P[b + EP_T0], x: P[b + EP_X], y: P[b + EP_Y] }); }
     l.sort((a, b) => a.t0 - b.t0 || a.n - b.n);
     l.forEach((q, k) => { const p = centre(q.x, q.y); marques.push({ texte: String(k + 1), ax: p.x, ay: p.y, x: p.x, y: p.y - RAYON_EPINGLE - HAUTEUR_ETIQUETTE / 2 - 2 }); });
   }
-  const coeurs = [], lobes = [], C = vue.coeurs;
+  const coeurs = liste('coeurs'), lobes = liste('lobes'), C = vue.coeurs;
   let fleche = null;
   for (let r = 0; r < CO_LIGNES; r++) {
     const b = r * CO_LARGEUR;
     if (C[b + CO_X] < 0) continue;
-    const rayon = rayonCoeur(vue, r), p = centre(C[b + CO_X], C[b + CO_Y]);
-    coeurs.push({ x: p.x, y: p.y, r: rayon * ech, gonfle: rayon > 0.6 });
+    const rayon = rayonCoeur(vue, r), p = centre(C[b + CO_X], C[b + CO_Y]), o = objet('coeurs', coeurs);
+    o.x = p.x; o.y = p.y; o.r = rayon * ech; o.gonfle = rayon > 0.6;
     const n = lobeDe(vue, r, lobe);
     if (n > 0) lobes.push(...versPx(camera, contour(vue, lobe.subarray(0, n))));
     if (fleche === null && C[b + CO_FAIM] >= FAIM_AFFAME) fleche = flecheFaim(vue, camera, C[b + CO_X], C[b + CO_Y], C[b + CO_CIBLE_X], C[b + CO_CIBLE_Y], p);
   }
   // les contours : la structure de la feuille ouverte, et celles des premières apparitions
-  const contours = [], faits = new Set();
+  const contours = liste('contours'), faits = new Set();
   const ajouter = (numero, t, choisi, emergence) => {
     const r = ligneStructure(vue, numero, t);
     if (r < 0 || faits.has(r)) return;
@@ -222,7 +223,8 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer } = {})
   for (const a of emergences) ajouter(a.numero, a.t, false, true);
   const ruban = e.ruban ? { x0: e.ruban.x0, y0: e.ruban.y0, x1: e.ruban.x, y1: e.ruban.y, valide: !!e.ruban.valide, texte: ETIQUETTES.appel } : null;
   const etiquettes = e.lentille === 1 ? etiquettesFlux(vue, camera, mesurer ? { mesurer } : {}) : null;
-  return { taches, flocons, epingles, marques, coeurs, lobes, contours, fleche, ruban, etiquettes };
+  sortie.fleche = fleche; sortie.ruban = ruban; sortie.etiquettes = etiquettes;
+  return sortie;
 }
 
 // ---------------------------------------------------------------- le dessin
@@ -241,7 +243,7 @@ const COULEURS = {
  * scène ; rend la scène.
  */
 export function creerLentilles({ toile, densite = () => globalThis.devicePixelRatio || 1 } = {}) {
-  const ctx = toile.getContext('2d');
+  const ctx = toile.getContext('2d'), sortie = {};   // la scène, reprise d'une image à l'autre
   const mesurer = texte => {
     if (ctx && typeof ctx.measureText === 'function') {
       ctx.font = POLICE;
@@ -269,7 +271,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     if (toile.width !== l) toile.width = l;
     if (toile.height !== h) toile.height = h;
     if (toile.style) { toile.style.width = `${largeur}px`; toile.style.height = `${hauteur}px`; }
-    const s = scene(vue, etat, camera, { emergences, mesurer });
+    const s = scene(vue, etat, camera, { emergences, mesurer, sortie });
     if (!ctx) return s;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, l, h);

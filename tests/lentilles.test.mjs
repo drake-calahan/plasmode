@@ -204,3 +204,20 @@ test('B3 : « Remplacer quelle épingle ? » ouverte — chaque épingle porte l
   const p5 = versEcran(cam, 68.5, 52.5), p3 = versEcran(cam, 60.5, 40.5);
   assert.deepEqual(s.marques.map(m => [m.texte, Math.round(m.ax), Math.round(m.ay)]), [['1', Math.round(p5.x), Math.round(p5.y)], ['2', Math.round(p3.x), Math.round(p3.y)]]);
 });
+
+// Contrôle final du lot C, arbitrage 2 : les listes de la scène sont réutilisées d'une image à l'autre (une `sortie`
+// gardée par la toile), sans changer ce qu'elles disent : mêmes tableaux, mêmes objets, même contenu qu'une scène neuve.
+test('B3 : la scène réutilise ses listes (sortie) et rend le même contenu qu\'une scène neuve', () => {
+  const cam = camera();
+  const monde = { ...BASE, epingles: [{ numero: 3, x: 68, y: 52, type: 1 }], jetons: { libres: 0, verrous: [{ fin: 640, x: 30, y: 30, type: 2 }] }, corps: [...segment(45, 52, 63, 52)] };
+  const v = vueDe(monde), etat = { feuille: null, lentille: 0, ruban: null }, sortie = {};
+  const a = scene(v, etat, cam, { emergences: [], sortie });
+  const listes = ['taches', 'flocons', 'epingles', 'coeurs'].map(k => a[k]), objets = ['taches', 'flocons', 'epingles', 'coeurs'].map(k => a[k][0]);
+  const b = scene(v, etat, cam, { emergences: [], sortie });
+  assert.equal(b, a, 'la même sortie');
+  ['taches', 'flocons', 'epingles', 'coeurs'].forEach((k, n) => { assert.equal(b[k], listes[n], `${k} : même tableau`); assert.equal(b[k][0], objets[n], `${k} : mêmes objets`); });
+  assert.deepEqual(JSON.parse(JSON.stringify(b)), JSON.parse(JSON.stringify(scene(v, etat, cam, { emergences: [] }))));
+  // une vue avec moins d'épingles : la liste raccourcit
+  const c = scene(vueDe({ ...monde, epingles: [], jetons: { libres: 2 } }), etat, cam, { emergences: [], sortie });
+  assert.equal(c.epingles.length, 0);
+});
