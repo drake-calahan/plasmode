@@ -97,6 +97,14 @@ test('J1-16 : les modèles de phrase (addition, trésor, Délié, objectif, verr
   assert.equal(T.tresor(60, 60), '60 / 60 S');
   assert.equal(T.delie(2, 14), 'Délié : 2 corps déliés, −14 S');
   assert.equal(T.delie(1, 3.2), 'Délié : 1 corps délié, −3 S');
+  // des pertes arrondies à zéro ne s'écrivent pas « −0 » (banc, j1-19-souris-360-flux), mais « ± 0 », comme l'addition
+  assert.equal(T.delie(1, 0), 'Délié : 1 corps délié, ± 0 S');
+  assert.equal(T.delie(1, 0.4), 'Délié : 1 corps délié, ± 0 S');
+  assert.equal(T.delie(1, -0.2), 'Délié : 1 corps délié, ± 0 S');
+  // la carte de fin ne compte pas au-delà de la cible : « 4 flocons tenus », jamais « 4/3 » (banc, ctr-souris, ctr-fin)
+  assert.deepEqual(T.carteFin({ cause: 'objectif', tics: 1400, pic: 300, tenus: 4, cible: 3 }).lignes[2], '4 flocons tenus');
+  assert.deepEqual(T.carteFin({ cause: 'objectif', tics: 1400, pic: 300, tenus: 3, cible: 3 }).lignes[2], 'Flocons tenus 3/3');
+  assert.deepEqual(T.carteFin({ cause: 'finDatee', tics: 4800, pic: 300, tenus: 1, cible: 3 }).lignes[2], 'Flocons tenus 1/3');
   assert.deepEqual(T.objectifAbrege({ progres: 1, cible: 3, resteTics: 4800 }), ['Flocons tenus 1/3', 'hors le premier · 8:00']);
   for (const l of [T.objectifAbrege({ progres: 3, cible: 3, resteTics: 59 })]) assert.ok(l.join('\n').length <= 40);
   assert.deepEqual([T.duree(0), T.duree(599), T.duree(600), T.duree(4799)], ['0:00', '0:59', '1:00', '7:59']);
@@ -156,13 +164,43 @@ test('J1-16 : file du carnet — un saut de temps fait passer les lignes en file
 });
 
 test('J1-16 : file du carnet — les conseils, leurs déclencheurs et leurs effacements (§ 5.3)', () => {
-  // [Commencer] sans Appel : le premier conseil ; il reste ses 6 s même si l'Appel vient tôt
+  // [Commencer] sans Appel : le premier conseil ; il s'efface au premier appeler accepté (§ 5.3, colonne « Effacé »),
+  // même affiché : la ligne s'arrête à l'instant de l'effacement (banc : « Glisse depuis ton corps… » restait lu 5,4 s
+  // après l'Appel accepté)
   let e = essai();
   e.carnet.commencer(0);
   assert.equal(e.a(0).cle, 'appel');
   e.trame(2, { epingles: [{ numero: 1, x: 68, y: 52 }] });
-  assert.equal(e.a(5.9).cle, 'appel');
-  assert.equal(e.a(6), null);
+  assert.equal(e.carnet.ligne(), null, 'effacé à l\'Appel accepté');
+  assert.equal(e.a(5.9), null);
+  assert.deepEqual(e.carnet.historique().map(l => [l.cle, l.debut, l.fin, l.efface]), [['appel', 0, 2, true]]);
+  // effacé pendant qu'il est affiché, il laisse passer la ligne suivante de la file aussitôt
+  e = essai();
+  e.carnet.commencer(0);
+  e.trame(1, { evenements: [ev('coeurRepu', 0, 3, 1)] });
+  assert.equal(e.carnet.ligne().cle, 'appel');
+  e.trame(2, { epingles: [{ numero: 1, x: 68, y: 52 }] });
+  assert.equal(e.carnet.ligne().cle, 'coeurRepu');
+  assert.deepEqual(e.carnet.historique().map(l => [l.cle, l.debut, l.fin]), [['appel', 0, 2], ['coeurRepu', 2, 8]]);
+  // le deuxième conseil, affiché, s'efface au premier [Lever] (banc : encore lu juste après [Lever])
+  e = essai();
+  e.trame(1, { epingles: [{ numero: 1, x: 68, y: 52 }, { numero: 2, x: 72, y: 30 }] });
+  assert.equal(e.carnet.ligne().cle, 'deuxJetons');
+  e.ecran.levees = 1;
+  e.trame(3, { epingles: [{ numero: 2, x: 72, y: 30 }] });
+  assert.equal(e.carnet.ligne(), null, 'effacé au [Lever]');
+  // ... ou au premier remplacement
+  e = essai();
+  e.trame(1, { epingles: [{ numero: 1, x: 68, y: 52 }, { numero: 2, x: 72, y: 30 }] });
+  e.ecran.remplacements = 1;
+  e.trame(4, { epingles: [{ numero: 2, x: 72, y: 30 }] });
+  assert.equal(e.carnet.ligne(), null, 'effacé au remplacement');
+  // le conseil de l'Appel atteint ne s'efface qu'après ses 6 s
+  e = essai();
+  e.trame(1, { evenements: [ev('intentionAtteinte', 1, 1)] });
+  e.trame(3, { epingles: [{ numero: 2, x: 72, y: 30 }] });
+  assert.equal(e.a(6.9).cle, 'atteint');
+  assert.equal(e.a(7), null);
   // les deux jetons pris : le deuxième ; effacé avant de sortir par un [Lever] (il attendait derrière un aparté)
   e = essai();
   e.carnet.commencer(0);
@@ -247,8 +285,13 @@ test('J1-16 : file du carnet rejouée sur les événements de la graine 1 de J1-
   const h = carnet.historique();
   assert.ok(h.length > 0);
   assert.equal(new Set(h.map(l => l.cle)).size, h.length, 'chaque ligne sort une fois');
+  // les durées se comparent en tics entiers (le rejeu passe tic / 10, que le calcul flottant de fin − début arrondit à
+  // 10⁻¹⁵ s près) : 60 tics, ou moins pour un conseil effacé par son événement (§ 5.3), jamais plus
+  const tics = t => Math.round(t * 10);
   for (let k = 0; k < h.length; k++) {
-    assert.equal(h[k].fin - h[k].debut, DUREE_LIGNE);
+    const d = tics(h[k].fin) - tics(h[k].debut);
+    if (h[k].efface) { assert.equal(h[k].voix, 'conseil', 'seul un conseil s\'efface'); assert.ok(d >= 0 && d <= DUREE_LIGNE * 10, `${h[k].cle} : ${d} tics`); }
+    else assert.equal(d, DUREE_LIGNE * 10, `${h[k].cle} : ${d} tics`);
     if (k) assert.ok(h[k].debut >= h[k - 1].fin, 'l\'une après l\'autre');
     conforme(h[k].texte, h[k].voix === 'aparte' ? { carnet: true } : {});
   }

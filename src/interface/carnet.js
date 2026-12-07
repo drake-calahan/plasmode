@@ -1,7 +1,8 @@
 // PLASMODE v2 — le carnet d'Éveil (cahier du J1, § 5.2 et § 5.3) : la file des lignes affichées au bas du disque, apartés
 // (voix du carnet) et conseils (voix de l'instinct), une à la fois, 6 s chacune. Chaque ligne sort une fois, au premier
-// de ses événements ; deux lignes qui tombent ensemble passent l'une après l'autre ; une ligne commencée n'est jamais
-// raccourcie. Le carnet ne lit que la trame (ses événements, champ 17, et ses épingles) et les compteurs de l'écran
+// de ses événements ; deux lignes qui tombent ensemble passent l'une après l'autre ; une ligne commencée n'est raccourcie
+// que par l'effacement de son conseil (§ 5.3 : le tableau des conseils dit quand chacun s'efface ; la règle générale de
+// 6 s du § 5.2 et de J1-16 vaut pour toutes les autres lignes). Le carnet ne lit que la trame (ses événements, champ 17, et ses épingles) et les compteurs de l'écran
 // (controle.etat() : lectures, ouverturesFlux, levees, remplacements).
 //
 // Les déclencheurs et les effacements des conseils (§ 5.3) :
@@ -56,10 +57,12 @@ export function creerCarnet({ memoire = memoireLocale() } = {}) {
     sortis.add(cle);
     file.push({ cle, voix, texte: voix === 'aparte' ? APARTES[cle] : CONSEILS[cle], arrivee: temps, ...(puce ? { puce } : {}) });
   }
-  // Un conseil s'efface : il quitte la file s'il n'est pas sorti, et ne reviendra plus.
-  function effacer(cle) {
+  // Un conseil s'efface (§ 5.3, colonne « Effacé ») : il quitte la file s'il n'est pas sorti ; s'il est affiché, sa ligne
+  // s'arrête à cet instant (fin = temps, marquée `efface`) et la suivante de la file peut sortir. Il ne reviendra plus.
+  function effacer(cle, temps) {
     const k = file.findIndex(l => l.cle === cle);
     if (k >= 0) file.splice(k, 1);
+    if (courante && courante.cle === cle && temps < courante.fin) { courante.fin = Math.max(courante.debut, temps); courante.efface = true; }
     sortis.add(cle);
     retenir(cle);
   }
@@ -100,12 +103,12 @@ export function creerCarnet({ memoire = memoireLocale() } = {}) {
         else if (type === EVENEMENTS.lieuPerdu) { const cle = a1 === CAUSES_PERTE.finDatee ? 'finDatee' : 'inerte'; mettre(cle, 'aparte', temps); finale ??= cle; }
       }
       const jetons = jetonsVus(vue);
-      if (jetons.pris > 0 && !appelPose) { appelPose = true; effacer('appel'); }
+      if (jetons.pris > 0 && !appelPose) { appelPose = true; effacer('appel', temps); }
       if (jetons.pris >= 2) mettre('deuxJetons', 'conseil', temps);
-      if (ecran.levees > 0 || ecran.remplacements > 0) effacer('deuxJetons');
-      if (ecran.lectures > 0) effacer('lire');
+      if (ecran.levees > 0 || ecran.remplacements > 0) effacer('deuxJetons', temps);
+      if (ecran.lectures > 0) effacer('lire', temps);
       else if (vue.tic >= LECTURE_ATTENDUE) mettre('lire', 'conseil', temps);
-      if (ecran.ouverturesFlux > 0) effacer('lentille');
+      if (ecran.ouverturesFlux > 0) effacer('lentille', temps);
       avancer(temps);
     },
 

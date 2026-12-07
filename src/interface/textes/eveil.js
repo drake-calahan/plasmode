@@ -109,7 +109,8 @@ export function additionCourte({ revenu = 0, entretien = 0, pertes = 0, echanges
 /** Le trésor sur son plafond : « 60 / 60 S ». */
 export const tresor = (t, plafond) => `${entier(t)} / ${entier(plafond)} S`;
 /** La ligne Délié : « Délié : 2 corps déliés, −14 S » (x : les pertes des corps déliés sur le dernier pouls). */
-export const delie = (n, x) => `Délié : ${entier(n)} corps délié${Math.round(n) > 1 ? 's' : ''}, −${entier(Math.abs(x))} S`;
+// des pertes arrondies à zéro s'écrivent « ± 0 S », comme un terme nul de l'addition, jamais « −0 S »
+export const delie = (n, x) => `Délié : ${entier(n)} corps délié${Math.round(n) > 1 ? 's' : ''}, ${Math.round(Math.abs(x)) === 0 ? '± 0' : `−${entier(Math.abs(x))}`} S`;
 /**
  * L'objectif abrégé d'Éveil, sur deux lignes de 40 caractères au plus en tout : « Flocons tenus 1/3 », puis
  * « hors le premier · 8:00 » (le temps restant avant la fin datée).
@@ -224,11 +225,13 @@ export const lignePlanche = (nom, tic) => `${nom} · ${duree(tic)}`;
 
 /** La carte de titre : la page Jour 1 et ses boutons ([Continuer] seulement s'il y a une sauvegarde). */
 export const carteTitre = ({ sauvegarde = false } = {}) => ({ page: pageJour1(), boutons: sauvegarde ? [ETIQUETTES.continuer, ETIQUETTES.commencer] : [ETIQUETTES.commencer] });
+// Les flocons tenus de la carte de fin : « Flocons tenus 2/3 » jusqu'à la cible, « 4 flocons tenus » au-delà (jamais « 4/3 »).
+const flocons = (tenus, cible) => (Math.round(tenus) > Math.round(cible) ? `${entier(tenus)} flocons tenus` : `Flocons tenus ${entier(tenus)}/${entier(cible)}`);
 /** La carte de fin (§ 5.7) : `{ cause, tics, pic, tenus, cible }` → { titre, lignes, bouton }. */
 export function carteFin({ cause = 'finDatee', tics = 0, pic = 0, tenus = 0, cible = 0 } = {}) {
   return {
     titre: ISSUES[cause] ?? ISSUES.finDatee,
-    lignes: [`Durée ${duree(tics)}`, `Pic de cellules : ${entier(pic)}`, `Flocons tenus ${entier(tenus)}/${entier(cible)}`],
+    lignes: [`Durée ${duree(tics)}`, `Pic de cellules : ${entier(pic)}`, flocons(tenus, cible)],
     bouton: ETIQUETTES.rejouer,
   };
 }

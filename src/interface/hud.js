@@ -499,7 +499,7 @@ export const STYLE = `
 .hud .loupe[data-cadre="pointille"] { border: 2px dashed #f2e7c6; }
 .hud .loupe canvas { display: block; width: 100%; height: 100%; }
 .hud .carte { position: absolute; box-sizing: border-box; width: 240px; padding: 12px; background: rgba(18, 16, 12, 0.9); border-radius: 8px; font-size: 14px; line-height: 18px; }
-.hud .cartePleine { position: absolute; left: 0; top: 0; right: 0; bottom: 0; box-sizing: border-box; overflow-y: auto; pointer-events: auto; background: rgba(10, 9, 7, 0.95); text-align: center; padding: 48px 16px; }
+.hud .cartePleine { position: absolute; left: 0; top: 0; right: 0; bottom: 0; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; pointer-events: auto; background: rgba(10, 9, 7, 0.95); text-align: center; padding: 48px 16px; }
 .hud .cartePleine h1 { margin: 0 0 6px; font-size: 40px; line-height: 44px; letter-spacing: 0.18em; font-weight: 600; }
 .hud .cartePleine h2 { margin: 0 0 18px; font-size: 22px; line-height: 28px; font-weight: 400; }
 .hud .cartePleine h3 { margin: 18px 0 4px; font-size: 16px; font-weight: 600; }
