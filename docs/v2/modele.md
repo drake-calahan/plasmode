@@ -990,7 +990,7 @@ Options des règles (communes à tous les organismes, `installerRegles(monde, op
 - `semer(monde, org, cx, cy, r, { phi, m, psi })`, le corps de départ de ces scènes : un disque de rayon r, rogné à la
   maille (ni mur ni cellule déjà prise), cœur au centre ; le centre doit être une cellule libre de la maille, r un
   entier positif ou nul et m un nombre fini positif ou nul, sinon une erreur est levée et rien n'est semé.
-- `sceneDisqueNourri({ graine, cellules = 200, phi = 0,8, acte = 1 })` : la scène de J1-27 (cahier du jalon 1, § 2.2).
+- `sceneDisqueNourri({ graine, cellules = 200, phi = 0,8, acte = 1, bruitLongueur = 0,15 })` : la scène de J1-27 (cahier du jalon 1, § 2.2) ; elle dépend de la graine par les longueurs des arêtes (0,15 par défaut, arbitrage 6 du directeur sur le lot 0a : J1-27 se juge sur cinq parties distinctes).
   Maille de 26 × 26 ; les 200 cellules les plus proches du centre (distance au carré, puis indice) forment le corps
   (m = 1, φ = 0,8, réserve au niveau ψ = 0,8), toutes les autres sont des murs ; un gisement de sucre inépuisable
   (10 000, richesse φ) couvre le disque ; le cœur est au centre ; acte I (plafond 60).

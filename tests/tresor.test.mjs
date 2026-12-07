@@ -20,6 +20,21 @@ test('J1-27 : le repli « repu » est ouvert par défaut (retenueLobe = 1, arbit
   assert.equal(sceneDisqueNourri({ graine: 1 }).org.P.retenueLobe, 1);
 });
 
+// Arbitrage 6 du directeur sur le lot 0a : la scène disqueNourri dépend de la graine (bruitLongueur tiré de la graine, comme
+// les autres scènes ; 0,15 par défaut, la valeur du jeu), et J1-27 se juge sur cinq parties distinctes.
+test('J1-27 : la scène disqueNourri dépend de la graine (bruitLongueur 0,15 par défaut) : les graines 1 à 5 donnent cinq parties distinctes', () => {
+  const champs = new Set();
+  for (const graine of GRAINES) {
+    const { monde, org } = sceneDisqueNourri({ graine });
+    assert.ok(monde.bruitLongueur > 0, `bruitLongueur ${monde.bruitLongueur} : la graine tire les longueurs`);
+    for (let t = 0; t < 300; t++) avancer(monde);
+    // les champs physiques à 30 s (biomasse, concentration, réserves, trésor), au bit près
+    const t = [Array.from(monde.m), Array.from(monde.phi[0]), Array.from(monde.provision[0]), org.etat.coeurs[0].tresor[0]];
+    champs.add(JSON.stringify(t));
+  }
+  assert.equal(champs.size, GRAINES.length, `${champs.size} partie(s) distincte(s) sur ${GRAINES.length} graines`);
+});
+
 /**
  * Joue le disque nourri de J1-27 (plafond 60 S) et rend ce qu'il faut juger : tic du trésor plein, tic du passage à repu
  * et son annonce, prélèvement et brûlé pendant le repu, remplissage moyen du Lobe gras pendant le repu, prélèvement au

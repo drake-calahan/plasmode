@@ -225,11 +225,12 @@ export function sceneCordon({ graine = 7, deuxGisements = false, surcharges = {}
  * `phi` qui tient leur concentration et leurs réserves vers ce niveau (φ ≈ 0,8) ; tout le reste de la maille est mur,
  * si bien qu'aucune pointe ne trouve de voisine libre et que le disque garde ses cellules. Concentration de départ
  * `phi`, réserves au niveau `phi` de leur capacité ordinaire ; cœur au centre ; acte `acte` (1 : plafond du trésor
- * [60, 0, 0], monde.etat.acte, coeur.js). Rien n'y est tiré au hasard : la graine ne change pas la partie.
+ * [60, 0, 0], monde.etat.acte, coeur.js). `bruitLongueur` : bruit des longueurs d'arêtes, tiré à la graine (0,15 par
+ * défaut, la valeur du jeu : la graine change la partie, arbitrage 6 du directeur sur le lot 0a ; 0 : la maille exacte).
  * @returns {{ monde, org }}
  */
-export function sceneDisqueNourri({ graine = 1, cellules = 200, phi = 0.8, acte = 1, surcharges = {}, regles = {} } = {}) {
-  const cote = 26, c = cote >> 1, monde = creerMonde({ largeur: cote, hauteur: cote, graine, nutriments: 1 });
+export function sceneDisqueNourri({ graine = 1, cellules = 200, phi = 0.8, acte = 1, surcharges = {}, regles = {}, bruitLongueur = 0.15 } = {}) {
+  const cote = 26, c = cote >> 1, monde = creerMonde({ largeur: cote, hauteur: cote, graine, nutriments: 1, bruitLongueur });
   installerRegles(monde, regles);
   monde.etat.acte = acte;
   // les cellules de la maille (hors du bord) par carré de la distance au centre, puis par indice croissant : celles des
