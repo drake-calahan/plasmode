@@ -9,7 +9,8 @@
 // Adresses :
 //   index.html                la page du jeu (Éveil)
 //   index.html?mesure         la page de mesure (src/jeu/mesure.js, § 3.9)
-//   index.html?banc&...       le mode banc (§ 3.9) : source, graine, bruit, automate | journal, vitesse, auDela, reprendre ;
+//   index.html?banc&...       le mode banc (§ 3.9) : source, graine, bruit, automate | journal, vitesse (0 : seul __v2.avancer
+//                             fait avancer le temps), auDela, reprendre ;
 //                             ni carte ni entrée ; &sauver=0 : pas de sauvegarde tous les 100 tics (seulement __v2.sauver())
 //   &f=0|1|2                  cran de finesse du profil (défaut 1) ; &profil=n ; &touch ; &pc
 // window.__v2 (avancer, info, capture, journal, empreintes, sauver) sert au banc, en lecture ; window.__errs recueille les
@@ -363,7 +364,7 @@ async function demarrer() {
   let rejouer = false; try { rejouer = sessionStorage.getItem('plasmode.v2.rejouer') === '1'; sessionStorage.removeItem('plasmode.v2.rejouer'); } catch { /* rien */ }
   if (BANC) {
     const v = num('vitesse', 1);
-    if (v === 0.5) { regler(horloge, 1); ralentir(horloge, true); } else regler(horloge, [1, 2, 4].includes(v) ? v : 1);
+    if (v === 0.5) { regler(horloge, 1); ralentir(horloge, true); } else regler(horloge, [0, 1, 2, 4].includes(v) ? v : 1);
     hud.cacher();
   } else if (rejouer) { hud.cacher(); commencer(); } else hud.titre({ sauvegarde: enreg.aSauvegarde() });
   requestAnimationFrame(image);

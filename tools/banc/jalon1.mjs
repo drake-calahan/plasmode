@@ -171,11 +171,11 @@ export default async (a) => {
     for (const g of [1, 2, 3]) {
       const fichier = `tools/banc/journaux/eveil-g${g}.json`;
       const ref = await (await fetch(`${origine}/${fichier}`)).json();
-      const base = `index.html?mute&banc&source=eveil&graine=${g}&journal=${encodeURIComponent('/' + fichier)}&auDela=1&sauver=0`;
+      const base = `index.html?mute&banc&source=eveil&graine=${g}&journal=${encodeURIComponent('/' + fichier)}&auDela=1&sauver=0&vitesse=0`;
       await aller(base);
       await lire('window.__v2.avancer(199.9)');            // le tic 0 est joué au chargement : 1 999 tics de plus
       const t2000 = (await lire('window.__v2.info()')).tic;
-      const sauve = await lire('window.__v2.sauver()');
+      const sauve = JSON.parse(await a.eval('window.__v2.sauver().then(d => JSON.stringify(d))'));
       await lire('window.__v2.avancer(280)');
       const A = await lire('window.__v2.empreintes()');
       await aller(base + '&reprendre=1');
