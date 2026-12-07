@@ -89,7 +89,9 @@ function jouer(graine) {
   let passes = 0, nN = 0, dN = 0, nPrec = -1, nb = 0;
   for (let t = 1; t <= o.secondes * 10; t++) {
     joueur.tic(); avancer(monde);
-    if (monde.tic % 10) { monde.evenements.length = 0; continue; }
+    // une mesure toutes les 10 tics ; les événements s'accumulent jusque-là : la passe de l'organisme 1 a lieu aux tics
+    // ≡ 1 (mod 10) depuis la tâche 6 du lot 0b, et ses événements étaient jetés avec ceux des autres tics
+    if (monde.tic % 10) continue;
     const compter = monde.tic >= o.debut * 10; passes++;
     // base « seuil seul », sur le même monde, avec son propre masque (le monde n'en est pas touché)
     const mv = monde.masqueVeine; monde.masqueVeine = mvB; preparer(monde, Xb, orgB); extraire(monde, Xb); monde.masqueVeine = mv;

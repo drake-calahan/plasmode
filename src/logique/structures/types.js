@@ -2,9 +2,8 @@
 // de son empreinte pour l'appariement, un poids dans le journal (1 majeur, 2 normal, 3 détail), ses classes (la première
 // est le type lui-même), les noms des attributs de son observation (rangés dans cet ordre dans les tableaux typés),
 // le poids d'un changement de classe, et ses particularités du suivi : lent (tenue de 8 s avant l'annonce), coupe
-// (mémoire latente longue), eclipses (détection qui s'éclipse quelques passes : sursis long, `sursis`, au lieu de
-// `sursisCourt` ; choix mesuré, voir docs/v2/structures.md), cle (apparié par une clé, son gisement, et non par
-// recouvrement). graphe : le type se lit sur
+// (mémoire latente longue ; le sursis, lui, est le même pour tous les types : D5, cahier du jalon 1, § 7.4, tâche 13),
+// cle (apparié par une clé, son gisement, et non par recouvrement). graphe : le type se lit sur
 // le graphe des veines (un débordement des nœuds ou des segments le suspend) ; sites : il dépend des gisements (un
 // gisement ignoré faute de place le suspend).
 // Ajouter un type : une entrée ici, un détecteur dans detecteurs.js ; ni les autres détecteurs ni le suivi ne changent.
@@ -14,19 +13,19 @@ export const NA = 11;   // attributs au plus par observation
 // Toutes les entrées ont la même forme d'objet (mêmes propriétés dans le même ordre, particularités absentes à false) :
 // le moteur JavaScript lit TYPES[t].dilate ou TYPES[t].coupe par un seul chemin, au lieu de désoptimiser le suivi au
 // premier type qu'il n'avait pas encore vu passer à cet endroit.
-const uniforme = d => ({ nom: d.nom, prefixe: d.prefixe, dilate: d.dilate, poids: d.poids, lent: !!d.lent, coupe: !!d.coupe, eclipses: !!d.eclipses,
+const uniforme = d => ({ nom: d.nom, prefixe: d.prefixe, dilate: d.dilate, poids: d.poids, lent: !!d.lent, coupe: !!d.coupe,
   cle: !!d.cle, graphe: !!d.graphe, sites: !!d.sites, classes: d.classes, poidsClasse: d.poidsClasse, attributs: d.attributs });
 
 export const TYPES = [
-  { nom: 'tronc', prefixe: 'T', dilate: 1, poids: 2, eclipses: true, graphe: true, sites: true, classes: ['tronc', 'artere'], poidsClasse: [3, 1],
+  { nom: 'tronc', prefixe: 'T', dilate: 1, poids: 2, graphe: true, sites: true, classes: ['tronc', 'artere'], poidsClasse: [3, 1],
     attributs: ['longueur', 'flux', 'part', 'conductance', 'conductanceMoy', 'largeur', 'segments', 'de', 'vers'] },
   { nom: 'delta', prefixe: 'D', dilate: 0, poids: 2, cle: true, sites: true, classes: ['delta', 'eventail'], poidsClasse: [3, 3],
     attributs: ['gisement', 'rayons', 'concentration'] },
   { nom: 'boucle', prefixe: 'B', dilate: 1, poids: 2, graphe: true, sites: true, classes: ['boucle', 'anneau'], poidsClasse: [1, 1],
     attributs: ['aire', 'perimetre', 'enferme', 'murs', 'nourriture', 'tissu', 'vide', 'x', 'y', 'segments', 'rival'] },
-  { nom: 'pont', prefixe: 'P', dilate: 1, poids: 3, lent: true, coupe: true, eclipses: true, graphe: true, sites: true, classes: ['pont'], poidsClasse: [3],
+  { nom: 'pont', prefixe: 'P', dilate: 1, poids: 3, lent: true, coupe: true, graphe: true, sites: true, classes: ['pont'], poidsClasse: [3],
     attributs: ['isole', 'longueur', 'conductance', 'flux', 'de', 'vers', 'principal'] },
-  { nom: 'charniere', prefixe: 'CH', dilate: 2, poids: 3, lent: true, coupe: true, eclipses: true, graphe: true, sites: true, classes: ['charniere'], poidsClasse: [3],
+  { nom: 'charniere', prefixe: 'CH', dilate: 2, poids: 3, lent: true, coupe: true, graphe: true, sites: true, classes: ['charniere'], poidsClasse: [3],
     attributs: ['groupes', 'gisement', 'degre', 'x', 'y', 'principal'] },
   { nom: 'plexus', prefixe: 'PX', dilate: 2, poids: 2, lent: true, graphe: true, classes: ['carrefour', 'amas'], poidsClasse: [3, 3],
     attributs: ['jonctions', 'branches', 'x', 'y'] },

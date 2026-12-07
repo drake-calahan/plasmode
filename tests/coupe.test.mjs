@@ -36,7 +36,9 @@ test('émergence : une coupe de tronc est contournée s\'il existe une boucle (p
     // la même partie, coupée
     const s = sceneReference({ graine }); restaurer(s.monde, photo);
     const j = creerJoueurPrototype(s.monde, s.org), avant = reliesEpais(s.monde, s.org).gisements;
-    soumettre(s.monde, { type: 'regler', org: s.org.id, nom: 'rayonCoupe', valeur: RAYON });
+    // (regler ne règle plus rayonCoupe, cahier du jalon 1, § 7.4, tâche 10 : le paramètre est posé avant le tic de la coupe,
+    // comme la commande le faisait au début de ce tic)
+    s.org.P.rayonCoupe = RAYON;
     soumettre(s.monde, { type: 'couper', org: s.org.id, x0: c.x0, y0: c.y0, x1: c.x1, y1: c.y1 });
     let apres = null;
     const livre = suivre(s.monde, s.org, j, () => { apres = reliesEpais(s.monde, s.org).gisements; });
@@ -72,6 +74,13 @@ test('émergence : une coupe de tronc est contournée s\'il existe une boucle (p
 // sans vraie boucle jusqu'à 600 s fait échouer le test. Mesures (graines 1 à 10) : chaque boucle passe (flux de la
 // route de contournement + 0,13 à + 1,50 fois le flux coupé, livraison au moins 0,98 du témoin), chaque pont échoue
 // (2 à 6 manques : pas de route, gisements déliés, et pour 6 graines sur 10 une livraison sous 0,9 du témoin).
+// Graine 1, en échec depuis la règle « un corps sans cœur n'absorbe pas » (5873746) : diagnostic de la correction 3 du
+// lot A (tools/boucle-diag.mjs ; docs/v2/j1/lot-a.md, section « Correction 3 ») : ce n'est pas une perte du
+// contournement. Aucun corps délié pendant les 30 s jouées depuis l'instantané (témoin et coupe) : la règle n'agit pas
+// sur l'expérience. La partie diverge entre 250 et 300 s (débris qui n'absorbent plus) ; à 510 s, la même veine
+// (85, 66)-(86, 67) et la même route sont choisies, mais la route porte déjà 0,30 et 0,33 sur ses deux premières arêtes
+// dans le témoin, et la coupe ne la charge pas (+ 0,006 pour 0,252) ; c'est la seule boucle candidate de cet instantané,
+// la livraison reste 1,000 du témoin. Le directeur tranche ; le seuil ne bouge pas.
 const SECONDES = 30, ROUTE_MAX = 20;
 
 /** Joue 30 s depuis l'instantané, coupé ou non : livraison au cœur par seconde, |flux| des routes, gisements reliés. */
@@ -79,7 +88,7 @@ function jouer(graine, photo, coupe, routes) {
   const s = sceneReference({ graine }); restaurer(s.monde, photo);
   const j = creerJoueurPrototype(s.monde, s.org);
   if (coupe) {
-    soumettre(s.monde, { type: 'regler', org: s.org.id, nom: 'rayonCoupe', valeur: RAYON });
+    s.org.P.rayonCoupe = RAYON;   // (comme ci-dessus : regler ne le règle plus)
     soumettre(s.monde, { type: 'couper', org: s.org.id, x0: coupe.x0, y0: coupe.y0, x1: coupe.x1, y1: coupe.y1 });
   }
   const livre = [0], flux = routes.map(r => new Float64Array(r ? r.length : 0)), relies = {};
@@ -115,13 +124,28 @@ function manques(c, k, temoin, coupe) {
   return out;
 }
 
+// Choix de la boucle (correction 4 du lot A, point 6) : la plus épaisse des vraies boucles de l'instantané (boucleEtPont,
+// choix « epaisseur »), et non la première dans l'ordre des flux ; chaque graine est jouée et jugée, et l'essai rend
+// toutes les graines en échec à la fois. Seuils, graines et instants inchangés.
+// Correction 5 du lot A, point 3 (cœur en détresse armé à 20 cellules) : la détresse ne s'allume plus au départ d'une
+// référence, et la trajectoire de chaque graine redevient celle de bad09e5 (graine 1 : masse identique à chaque minute
+// jusqu'à 510 s, aucun tic en détresse). Graines 2 à 5 contournées (graine 2 de nouveau, comme à bad09e5). Graine 1 en
+// échec comme à bad09e5, pour la cause écrite plus haut (correction 3, règle 5873746) : à 510 s, boucle retenue
+// (85, 66)-(86, 67), sa route porte déjà 0,30 et 0,33 dans le témoin, + 0,006 pour 0,252 coupé. Elle passait à 4ef07ff
+// seulement parce que l'ancienne détresse (dès le tic 10) faisait diverger la partie. Seuil inchangé : au directeur.
+// Arbitrage 5 du directeur sur la correction 5 (07/12, 18 h 45) : même méthode que pour le trésor à deux nutriments ;
+// l'essai reste sur ses 5 graines et son seuil, sans contournement, et son rouge part au bilan du J1. Correction 6 : la
+// cause est vérifiée une quatrième fois à HEAD (copie jetable, la seule règle 5873746 retirée, un délié absorbe de
+// nouveau : l'essai passe sur ses 5 graines) ; avec les règles du jeu, graine 1, 510 s, (85, 66)-(86, 67), + 0,006 pour
+// 0,252 coupé (seuil 0,025), graines 2 à 5 contournées.
 test('émergence : la coupe d\'une vraie boucle est contournée, celle d\'un pont ne l\'est pas, sur le même instantané (5 graines)', () => {
-  for (const graine of [1, 2, 3, 4, 5]) {
+  const echecs = [];
+  for (const graine of [1, 2, 3, 4, 5]) try {
     const { monde, org } = sceneReference({ graine }), joueur = creerJoueurPrototype(monde, org);
     let t = 0, cand = null, instant = 0;
     for (const s of [420, 450, 480, 510, 540, 570, 600]) {
       for (; t < s * 10; t++) { joueur.tic(); avancer(monde); }
-      cand = boucleEtPont(monde, org, RAYON, ROUTE_MAX); instant = s;
+      cand = boucleEtPont(monde, org, RAYON, ROUTE_MAX, 'epaisseur'); instant = s;
       if (cand.boucle && cand.pont) break;
     }
     assert.ok(cand.boucle && cand.pont, `graine ${graine} : pas de vraie boucle (et de pont) à couper entre 420 et 600 s`);
@@ -133,5 +157,6 @@ test('émergence : la coupe d\'une vraie boucle est contournée, celle d\'un pon
     const mb = manques(cand.boucle, 0, temoin, boucle), mp = manques(cand.pont, 1, temoin, pont);
     assert.deepEqual(mb, [], `${m('boucle', cand.boucle)} : elle devrait être contournée`);
     assert.ok(mp.length > 0, `${m('pont', cand.pont)} : le critère devrait échouer pour un pont`);
-  }
+  } catch (e) { echecs.push(e.message); }
+  assert.deepEqual(echecs, [], echecs.join('\n'));
 });

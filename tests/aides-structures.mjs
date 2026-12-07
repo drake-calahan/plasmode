@@ -5,7 +5,7 @@
 
 import { creerMonde, arete as areteMonde, VX, VY } from '../src/logique/monde.js';
 import { installerRegles } from '../src/logique/regles.js';
-import { creerCorps, naitre, mourir } from '../src/logique/corps.js';
+import { creerCorps, naitre, mourir, nouveauCoeur } from '../src/logique/corps.js';
 import { poserGisement } from '../src/logique/sol.js';
 import { passeStructures, lireStructures, tableauDeBord } from '../src/logique/structures/index.js';
 import { groupesSepares } from '../src/logique/structures/coupes.js';
@@ -47,7 +47,8 @@ export function grain(d, x, y, r = 2, q = 50) {
 export function mur(d, x, y, r) { const { monde } = d; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r * r) monde.mur[(y + dy) * monde.L + x + dx] = 1; }
 export function tissu(d, x0, y0, x1, y1) { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) vivant(d, x, y); }
 export function tuer(d, i) { if (d.monde.proprio[i]) mourir(d.monde, d.org, i); }
-export function coeur(d, x, y) { d.org.etat.coeur = y * d.monde.L + x; }
+/** Le cœur de départ (coeurs[0], créé s'il n'existe pas) sur (x, y) : la cellule seulement (aucune règle n'est jouée). */
+export function coeur(d, x, y) { const cs = d.org.etat.coeurs; if (cs.length === 0) cs.push(nouveauCoeur(d.monde.K)); cs[0].cellule = y * d.monde.L + x; }
 
 /** n passes (une seconde de jeu entre deux) ; `avant(k)` avant chaque passe ; rend les structures visibles et le tableau. */
 export function passer(d, n = 12, avant = null) {

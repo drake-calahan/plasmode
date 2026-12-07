@@ -27,6 +27,7 @@ import { pathToFileURL } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { avancer } from '../src/logique/monde.js';
 import { lireStructures } from '../src/logique/structures/index.js';
+import { celluleCoeur } from '../src/logique/coeur.js';
 import { sceneJeu } from '../tests/aides-structures.mjs';
 
 const args = process.argv.slice(2), o = { graines: [7, 8, 9, 10, 11], secondes: 600, bruit: 0, proto: '/tmp/proto-structures', reglages: 'prototype', regle: {}, liste: 'indice', details: false };
@@ -39,7 +40,7 @@ for (let a = 0; a < args.length; a++) {
   else if (v === '--regle') for (const kv of x.split(',')) { const [k, w] = kv.split('='); o.regle[k] = +w; } else throw new Error(`option inconnue ${v}`);
 }
 const { detecter, DEFAUTS } = await import(pathToFileURL(path.join(path.resolve(o.proto), 'detecter.mjs')).href);
-const REGLAGES_PROTOTYPE = { sursis: DEFAUTS.grace, sursisCourt: DEFAUTS.grace, dementis: 0, memoireNom: 0, fourcheCosMin: DEFAUTS.steinerCosMin, fourcheCosMax: DEFAUTS.steinerCosMax, fourcheCosMinBas: DEFAUTS.steinerCosMinBas, maxTerminaux: DEFAUTS.maxTerminaux, tableauPeriode: 1, tableauDerive: 0 };
+const REGLAGES_PROTOTYPE = { sursis: DEFAUTS.grace, dementis: 0, finImmediate: 0, memoireNom: 0, fourcheCosMin: DEFAUTS.steinerCosMin, fourcheCosMax: DEFAUTS.steinerCosMax, fourcheCosMinBas: DEFAUTS.steinerCosMinBas, maxTerminaux: DEFAUTS.maxTerminaux, tableauPeriode: 1, tableauDerive: 0 };
 const TYPES = ['tronc', 'delta', 'boucle', 'pont', 'charniere', 'plexus', 'fragment', 'avancee', 'fourche', 'etoile'];
 // lexique unique (consigne 7) : le prototype garde ses noms et ses préfixes ; on les traduit ici dans ceux du portage
 const NOM_PORTAGE = { articulation: 'charniere', front: 'avancee', steiner: 'fourche' }, PREFIXE_PORTAGE = { PA: 'CH', FR: 'AV', S: 'FO' };
@@ -114,7 +115,7 @@ for (const graine of o.graines) {
     const proprio = m.proprio, id = org.id, gis = m.gisement, res0 = m.reserve[0], X = m.travail.structures;
     for (let i = 0; i < N; i++) { M.alive[i] = proprio[i] === id ? 1 : 0; M.food[i] = gis[i] > 0 ? res0[i] : 0; }
     if (o.liste === 'corps') { M.n = org.n; M.list = org.liste; } else { M.n = X.nCellules; M.list = X.cellules; }
-    M.t = m.tic * m.dt; M.coeur = org.etat.coeur >= 0 ? org.etat.coeur : -1;
+    M.t = m.tic * m.dt; M.coeur = celluleCoeur(org);
     const res = detecter(M, E); E = res.etat;
     comparerPasse(m, org, E, res, evQ, stamp, st);
   };

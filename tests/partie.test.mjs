@@ -1,0 +1,232 @@
+// PLASMODE v2 — le contrat de src/jeu/partie.js (cahier du jalon 1, § 3.1, § 3.3 et § 7.5, tâche 4) : création sur un
+// lieu ou une scène, commandes du joueur et journal, protocole des 3 tampons avec un lecteur lent (trames sautées comptées,
+// aucun événement perdu ni dupliqué), arrêt à l'issue, tableau tiré de la trame, événements aux numéros du lieu,
+// sauvegarde creuse (copierEtat sans allocation, restaurerPartie avec sa queue, lieu étranger refusé).
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import {
+  creerPartie, soumettreJoueur, avancerPartie, prendreTrame, rendreTrame, etatPartie, tableau, evenements, journal,
+  instantanePartie, tailleEtat, copierEtat, restaurerPartie, empreintePartie, mesuresPartie, mondeDe,
+} from '../src/jeu/partie.js';
+import { creerLecteur } from '../src/interface/lecteur-trame.js';
+import { creerEcrivainCreux, lireCreux, tailleCreux } from '../src/jeu/creux.js';
+import { tailleTrame, EVENEMENTS } from '../src/logique/trame-format.js';
+
+const eveil = () => JSON.parse(readFileSync(new URL('../src/logique/lieux/eveil.json', import.meta.url), 'utf8'));
+const ALLOC = fileURLToPath(new URL('./aides/allocations-partie.mjs', import.meta.url));
+
+// Les commandes d'essai, par tic : un Appel vers F1, une étendue, un refus (mur), un rappel de tout.
+const COMMANDES = [
+  [0, { type: 'appeler', x: 68, y: 52, typeAppel: 'gisement' }],
+  [150, { type: 'appeler', x: 40, y: 60, typeAppel: 'etendue' }],
+  [151, { type: 'appeler', x: 1, y: 1, typeAppel: 'etendue' }],
+  [420, { type: 'rappeler', tout: true }],
+  [480, { type: 'appeler', x: 30, y: 40, typeAppel: 'etendue' }],
+];
+function jouer(P, jusque, avant = () => {}) {
+  const monde = mondeDe(P);
+  while (monde.tic < jusque) {
+    for (const [t, c] of COMMANDES) if (t === monde.tic) soumettreJoueur(P, c);
+    avant(monde.tic);
+    avancerPartie(P, 1);
+  }
+}
+const lireEvenements = (v, n = 32) => { const l = []; for (let a = 0; a < n && v.evenements[4 * a] !== 0; a++) l.push(Array.from(v.evenements.subarray(4 * a, 4 * a + 4))); return l; };
+
+test('partie : création sur Éveil, rien de publié avant le premier tic, 3 tampons de 59·N + 9 788 octets, contrat de base', () => {
+  const P = creerPartie(eveil());
+  assert.deepEqual(etatPartie(P), { etat: 'enCours', tic: -1, cause: null, pic: 40 });
+  assert.equal(prendreTrame(P), null);
+  assert.equal(tableau(P), null);
+  assert.equal(mondeDe(P).bruitLongueur, 0.15); assert.equal(mondeDe(P).graine, 1);
+  assert.deepEqual(soumettreJoueur(P, { type: 'appeler', x: 68, y: 52, typeAppel: 'gisement' }), { tic: 0 });
+  assert.equal(avancerPartie(P, 1), 1);
+  const t = prendreTrame(P);
+  assert.equal(t.tic, 0); assert.equal(t.buffer.byteLength, tailleTrame(104, 104)); assert.equal(t.buffer.byteLength, 647932);
+  assert.equal(prendreTrame(P), null, 'la même trame ne se prend pas deux fois');
+  rendreTrame(P, t.buffer);
+  assert.throws(() => rendreTrame(P, t.buffer), RangeError);
+  assert.equal(etatPartie(P).tic, 0);
+  assert.equal(typeof empreintePartie(P), 'number');
+  assert.deepEqual(Object.keys(mesuresPartie(P)), ['tramesSautees', 'evenementsReportes', 'structuresTronquees']);
+  assert.throws(() => creerPartie(eveil(), { graine: 0 }), RangeError);
+  assert.throws(() => creerPartie({ scene: 'inconnue' }), RangeError);
+});
+
+test('partie : soumettreJoueur ajoute org 1 à une copie, ne lève jamais ; le journal rejoué donne la même partie, seconde par seconde', () => {
+  const P = creerPartie(eveil()), c = { type: 'appeler', x: 68, y: 52, typeAppel: 'gisement' };
+  soumettreJoueur(P, c);
+  assert.equal(c.org, undefined, 'la commande de l\'appelant n\'est pas touchée');
+  assert.doesNotThrow(() => soumettreJoueur(P, 'nimporte'));
+  assert.doesNotThrow(() => soumettreJoueur(P, { type: 'appeler', x: 'a' }));
+  assert.doesNotThrow(() => soumettreJoueur(P, () => 1));
+  avancerPartie(P, 1);
+  const refus = evenements(P).filter(e => e.type === 'refus');
+  assert.equal(refus.length, 3, JSON.stringify(refus));
+  assert.deepEqual(journal(P)[0], { tic: 0, commande: { ...c, org: 1 } });
+  // rejeu
+  const A = creerPartie(eveil()), empreintes = [];
+  jouer(A, 600, t => { if (t % 10 === 9) empreintes.push(empreintePartie(A)); });
+  const B = creerPartie(eveil(), { journal: journal(A) }), rejouees = [];
+  for (let t = 0; t < 600; t++) { if (t % 10 === 9) rejouees.push(empreintePartie(B)); avancerPartie(B, 1); }
+  assert.deepEqual(rejouees, empreintes);
+  assert.deepEqual(journal(B), journal(A));
+});
+
+test('partie : lecteur lent — prendreTrame rend toujours la trame du dernier tic joué ; trames sautées comptées ; aucun événement perdu ni dupliqué', () => {
+  // référence : un lecteur qui prend chaque trame
+  const lecteurR = creerLecteur(), tous = [];
+  const R2 = creerPartie(eveil());
+  for (let t = 0; t < 900; t++) {
+    for (const [tc, c] of COMMANDES) if (tc === t) soumettreJoueur(R2, c);
+    avancerPartie(R2, 1);
+    const f = prendreTrame(R2); tous.push(...lireEvenements(lecteurR.lire(f.buffer))); rendreTrame(R2, f.buffer);
+  }
+  assert.equal(mesuresPartie(R2).tramesSautees, 0);
+  // lecteur lent : prend une trame tous les 7 tics, garde les 2 dernières, rend la plus ancienne avant d'en prendre une
+  const P = creerPartie(eveil()), lecteur = creerLecteur(), recus = [], tenus = [];
+  let prises = 0;
+  for (let t = 0; t < 900; t++) {
+    for (const [tc, c] of COMMANDES) if (tc === t) soumettreJoueur(P, c);
+    avancerPartie(P, 1);
+    if (t % 7 !== 6 && t !== 899) continue;
+    if (tenus.length === 2) rendreTrame(P, tenus.shift());
+    const f = prendreTrame(P);
+    assert.equal(f.tic, t, 'la trame du dernier tic joué');
+    assert.equal(lecteur.lire(f.buffer).tic, t);
+    recus.push(...lireEvenements(lecteur.lire(f.buffer)));
+    tenus.push(f.buffer); prises++;
+  }
+  const m = mesuresPartie(P);
+  assert.equal(m.tramesSautees, 900 - prises);
+  assert.ok(m.evenementsReportes > 0, 'des événements ont été reportés');
+  assert.deepEqual(recus, tous, 'mêmes événements, dans le même ordre');
+  assert.ok(tous.some(e => e[0] === EVENEMENTS.gisementRevele) && tous.some(e => e[0] === EVENEMENTS.refus));
+  // le lecteur tient 2 trames : une troisième est refusée tant qu'il n'en rend pas une
+  assert.equal(tenus.length, 2);
+  avancerPartie(P, 1);
+  assert.throws(() => prendreTrame(P), RangeError);
+  rendreTrame(P, tenus.shift());
+  assert.equal(prendreTrame(P).tic, 900);
+});
+
+test('partie : l\'issue arrête la partie (fin datée à 30 tics), sauf auDela ; les événements de la fin partent dans des trames du même état', () => {
+  const lieu = { ...eveil(), fin: 30 };
+  const P = creerPartie(lieu);
+  assert.equal(avancerPartie(P, 100), 30);
+  assert.deepEqual(etatPartie(P), { etat: 'perdu', tic: 29, cause: 'finDatee', pic: etatPartie(P).pic });
+  assert.equal(avancerPartie(P, 10), 0);
+  const lecteur = creerLecteur(), f = prendreTrame(P), evs = lireEvenements(lecteur.lire(f.buffer));
+  assert.equal(f.tic, 29);
+  assert.ok(evs.some(e => e[0] === EVENEMENTS.lieuPerdu && e[1] === 1), JSON.stringify(evs));
+  assert.equal(avancerPartie(P, 10, { auDela: true }), 10);
+  assert.equal(etatPartie(P).tic, 39);
+  // plus de 32 événements au dernier tic : publiés dans des trames du même état, à chaque prise
+  const Q = creerPartie(lieu);
+  avancerPartie(Q, 29);
+  for (let a = 0; a < 40; a++) soumettreJoueur(Q, { type: 'inconnue' + a });
+  assert.equal(avancerPartie(Q, 5), 1);
+  const lq = creerLecteur(), vus = [];
+  for (let f2 = prendreTrame(Q); f2 !== null; f2 = prendreTrame(Q)) { assert.equal(f2.tic, 29); vus.push(...lireEvenements(lq.lire(f2.buffer))); rendreTrame(Q, f2.buffer); }
+  assert.equal(vus.filter(e => e[0] === EVENEMENTS.refus).length, 40);
+  assert.equal(vus.filter(e => e[0] === EVENEMENTS.lieuPerdu).length, 1);
+  assert.equal(vus[vus.length - 1][0], EVENEMENTS.lieuPerdu, 'lieuPerdu vient après les refus du même tic');
+});
+
+test('partie : tableau tiré de la trame, événements aux numéros du lieu, jamais rendus deux fois', () => {
+  const P = creerPartie(eveil());
+  jouer(P, 300);
+  const T = tableau(P);
+  assert.equal(T.tic, 299); assert.equal(T.pouls, 4);
+  assert.equal(T.cellules, mondeDe(P).organismes[1].n);
+  assert.equal(T.pic, etatPartie(P).pic);
+  assert.deepEqual(T.objectif, { id: 1, progres: mondeDe(P).etat.lieu.etatObjectif.progres, cible: 3, finTics: 4800 });
+  assert.deepEqual(T.flocons.map(f => f.numero).slice(0, 2), [0, 1]);
+  assert.equal(T.flocons[0].x, 52); assert.equal(T.flocons[1].x, 68); assert.equal(T.flocons[0].rayon, 2);
+  assert.deepEqual(T.taches.map(t => t.numero), [2, 3, 4].filter(g => !T.flocons.some(f => f.numero === g)));
+  assert.ok(T.coeur && T.coeur.plafond[0] === 15);   // plafondActeI, 15 S au jeu (chronique recalée)
+  assert.deepEqual(Object.keys(T.bilan), ['S', 'P', 'M']); assert.equal(T.bilan.S.lignes.length, 8);
+  assert.ok('libres' in T.jetons && 'attentes' in T.jetons);
+  const e1 = evenements(P), e2 = evenements(P);
+  assert.equal(e2.length, 0);
+  const rev = e1.filter(e => e.type === 'gisementRevele').map(e => e.gisement);
+  assert.ok(rev.includes(0) && rev.includes(1), `gisementRevele aux numéros du lieu : ${rev}`);
+  jouer(P, 310);
+  assert.ok(evenements(P).every(e => e.tic >= 300));
+});
+
+test('partie : copierEtat puis restaurerPartie avec une queue reprend la même partie, seconde par seconde ; un autre lieu est refusé', () => {
+  const A = creerPartie(eveil()), empA = new Map();
+  let sauvegarde = null, taille = 0;
+  const tampon = new ArrayBuffer(tailleEtat(A));
+  jouer(A, 900, t => {
+    // des copies plus tôt compilent les écrivains de l'état simple (creux.js) sur un état d'une autre forme : celle du
+    // tic 300 passe par leurs replis (clés ajoutées, listes d'une autre longueur) et doit se relire à l'identique
+    if (t === 5 || t === 120) copierEtat(A, tampon);
+    if (t === 300) { taille = copierEtat(A, tampon); sauvegarde = tampon.slice(0); }
+    if (t % 10 === 9) empA.set(t, empreintePartie(A));
+  });
+  assert.ok(taille > 0 && taille <= tailleEtat(A), `${taille} octets sur ${tailleEtat(A)}`);
+  const queue = journal(A).filter(e => e.tic >= 300);
+  const B = restaurerPartie(eveil(), sauvegarde, { queue });
+  assert.equal(mondeDe(B).tic, 300); assert.equal(etatPartie(B).tic, 299);
+  for (let t = 300; t < 900; t++) { if (t % 10 === 9) assert.equal(empreintePartie(B), empA.get(t), `seconde du tic ${t}`); avancerPartie(B, 1); }
+  assert.deepEqual(journal(B), journal(A));
+  // depuis un instantané
+  const C0 = creerPartie(eveil()); jouer(C0, 300);
+  const C = restaurerPartie(eveil(), JSON.parse(JSON.stringify(instantanePartie(C0))), { queue });
+  for (let t = 300; t < 600; t++) { if (t % 10 === 9) assert.equal(empreintePartie(C), empA.get(t), `instantané, seconde du tic ${t}`); avancerPartie(C, 1); }
+  // un autre lieu
+  assert.throws(() => restaurerPartie({ ...eveil(), nom: 'autre' }, sauvegarde), e => e.name === 'ErreurSauvegarde');
+  assert.throws(() => restaurerPartie({ scene: 'barre' }, sauvegarde), e => e.name === 'ErreurSauvegarde');
+});
+
+test('partie : l\'état simple se relit à l\'identique quand sa forme change après la compilation de ses écrivains (creux.js)', () => {
+  const P = creerPartie(eveil()), monde = mondeDe(P), E = creerEcrivainCreux(monde), t = new ArrayBuffer(tailleCreux(monde));
+  const entete = { nom: 'Éveil', graine: 1, tic: 0, pic: 0 }, jp = [];
+  const relu = () => { E.ecrire(entete, jp, t); return lireCreux(monde, t); };
+  monde.etat.essai = { a: 0.5, l: [1.25, 2], o: [{ x: 0.1 }, null] };
+  relu();                                          // compile sur cette forme
+  const formes = [
+    () => { monde.etat.essai.a = 'texte'; },                       // un nombre devient un texte
+    () => { monde.etat.essai.b = -0; },                            // une clé ajoutée, un zéro négatif
+    () => { delete monde.etat.essai.a; },                          // une clé retirée
+    () => { monde.etat.essai.l.push(3.5, null); },                 // une liste plus longue, d'un autre type
+    () => { monde.etat.essai.o = [{ x: 0.2, y: [0.3] }, { z: 1 }, 7.5]; },
+    () => { jp.push({ tic: 3, commande: { type: 'appeler', x: 1.5, y: 2 } }); },
+  ];
+  for (const f of formes) {
+    f();
+    const r = relu(), r2 = relu();                 // une fois sur le repli, une fois recompilé
+    assert.deepEqual(r.instantane.etat, monde.etat); assert.deepEqual(r2.instantane.etat, monde.etat);
+    assert.ok(Object.is(r2.instantane.etat.essai.b, monde.etat.essai.b));
+    assert.deepEqual(r.journal, jp); assert.deepEqual(r2.journal, jp);
+    assert.deepEqual(r2.instantane.organismes[0].P, monde.organismes[1].P);
+  }
+});
+
+test('partie : copierEtat n\'alloue rien (processus à part, 200 copies en alternance dans deux tampons)', () => {
+  const r = spawnSync(process.execPath, ['--expose-gc', '--no-concurrent-recompilation', ALLOC, 'copier', '200'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const m = JSON.parse(r.stdout.trim().split('\n').pop());
+  assert.ok(m.nouveaux <= 1024, `copierEtat alloue ${m.nouveaux} octets sur 200 copies`);
+  assert.equal(m.ramassages, 0);
+});
+
+test('partie : les scènes reference (graine 7, bruit 0,15, notions appel et visee), barre et disqueNourri (bruit 0) ; acte I, sans fin ni objectif', () => {
+  const R = creerPartie({ scene: 'reference', joueur: true });
+  assert.equal(mondeDe(R).graine, 7); assert.equal(mondeDe(R).bruitLongueur, 0.15);
+  assert.deepEqual([...mondeDe(R).notions], ['appel', 'visee']);
+  assert.equal(mondeDe(R).etat.acte, 1); assert.equal(mondeDe(R).etat.lieu.fin, -1); assert.equal(mondeDe(R).etat.lieu.objectif, null);
+  avancerPartie(R, 50);
+  assert.ok(mondeDe(R).journal.some(c => c.type === 'viser'), 'le joueur du prototype joue');
+  const B = creerPartie({ scene: 'barre' });
+  assert.equal(mondeDe(B).bruitLongueur, 0); assert.deepEqual([...mondeDe(B).notions], ['coupe']);
+  const D = creerPartie({ scene: 'disqueNourri' });
+  assert.equal(mondeDe(D).bruitLongueur, 0); assert.deepEqual([...mondeDe(D).notions], []);
+  assert.equal(avancerPartie(D, 20), 20);
+});

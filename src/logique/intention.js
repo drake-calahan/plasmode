@@ -2,14 +2,22 @@
 // l'attrait d'une cellule est porteeIntention − (distance géodésique à la cible la plus proche), nul au-delà de la
 // portée ; les murs se contournent (distances.js, métrique de chanfrein 5-7, chaque pas allongé par le facteur de
 // longueur de son arête quand le monde a un bruitLongueur).
-// Les cibles sont les intentions de l'organisme (`org.etat.intentions`, posées par la commande appeler, au plus
-// P.intentionsMax, chacune avec son numéro ; refusées si elles n'attireraient aucune cellule : aPortee), plus la cible
-// de scène `org.etat.visee` (commande viser du joueur scripté des scènes de référence, -1 : aucune). L'attrait est
-// recalculé quand elles changent, jamais à chaque tic. Une intention est atteinte quand une cellule de l'organisme
-// occupe sa cible : vérifié à l'appel, puis une fois par seconde ; elle est alors retirée et l'événement
-// `intentionAtteinte` est publié.
+// Les cibles sont les épingles de l'organisme (`org.etat.intentions`, posées par les commandes appeler et remplacer,
+// chacune { n, x, y, type, t0 } : son numéro, sa cible, son type 1 gisement ou 2 étendue, son tic de pose ; refusées si
+// elles n'attireraient aucune cellule : aPortee), plus la cible de scène `org.etat.visee` (commande viser du joueur
+// scripté des scènes de référence, -1 : aucune). L'attrait est recalculé quand elles changent, jamais à chaque tic.
+// Une épingle est atteinte quand une cellule de l'organisme occupe sa cible : vérifié à l'appel et à la pose, puis une
+// fois par seconde ; elle est alors retirée, l'événement `intentionAtteinte` est publié et son jeton redevient libre.
+// Les jetons (cahier du jalon 1, § 7.4, tâche 4) : `org.etat.jetons`, deux à l'acte I (un de plus par relais dès le J3,
+// six au plus ; un cœur provisoire n'en donne aucun), chacun { etat, fin, x, y, type } : libre, pris (une épingle le
+// tient), immobilisé (réservé à la Poussée, J2 : jamais au J1) ou verrouillé jusqu'au tic `fin` ; x, y, type : la cible
+// d'un remplacement en attente (-1, -1, 0 sans cible). Un Appel prend un jeton libre. Lever une épingle (rappeler) ou la
+// remplacer verrouille son jeton 60 tics ; à la fin du verrou, la cible en attente devient une épingle (t0 = fin) et le
+// jeton est pris, ou le jeton redevient libre. Les jetons sont interchangeables : une épingle retirée libère ou
+// verrouille le premier jeton pris (le nombre de jetons pris est toujours celui des épingles).
 
-import { publier } from './monde.js';
+import { publier, variables } from './monde.js';
+import { gisementRevele } from './sol.js';
 import { creerDistances, PAS, LOIN } from './distances.js';
 
 /**
@@ -95,45 +103,144 @@ export function recalculerAttrait(monde, org) {
   calculerAttrait(monde, org, c, n);
 }
 
-/**
- * Pose une intention de `org` à la cellule (x, y), déjà validée (dans la maille, pas un mur). Elle prend le numéro
- * suivant ; au-delà de P.intentionsMax, la plus ancienne est retirée. Si une cellule de l'organisme occupe déjà la
- * cible, l'intention est atteinte tout de suite (événement intentionAtteinte, rien n'est ajouté).
- * @returns le numéro de l'intention.
- */
-export function poserIntention(monde, org, x, y) {
-  const E = org.etat, numero = ++E.numeroIntention;
-  if (monde.proprio[y * monde.L + x] === org.id) { publier(monde, 'intentionAtteinte', { org: org.id, numero, x, y }); return numero; }
-  E.intentions.push({ numero, x, y });
-  limiterIntentions(monde, org);
-  return numero;
+// états d'un jeton
+export const LIBRE = 0, PRIS = 1, IMMOBILISE = 2, VERROUILLE = 3;
+// types d'une épingle (soin 3 et route 4 : notions fermées au J1)
+export const TYPE_GISEMENT = 1, TYPE_ETENDUE = 2;
+/** Jetons d'un organisme à l'acte I (le seul du J1 ; les relais en ajoutent dès le J3). */
+export const JETONS_ACTE_I = 2;
+/** Durée du verrou d'un jeton levé ou remplacé, en tics. */
+export const VERROU_JETON = 60;
+
+/** Un jeton neuf : libre, sans verrou ni cible (champs rendus variables : monde.js). */
+export function nouveauJeton() { return variables({ etat: LIBRE, fin: -1, x: -1, y: -1, type: 0 }); }
+
+/** Le type d'une cible pour `org` : 1 (gisement) si la cellule (x, y) est dans un gisement qui lui est révélé, 2 (étendue) sinon. */
+export function typeDeCible(monde, org, x, y) {
+  const g = monde.gisement[y * monde.L + x];
+  return g !== 0 && gisementRevele(monde, g, org) ? TYPE_GISEMENT : TYPE_ETENDUE;
 }
 
-/** Retire les plus anciennes intentions au-delà de P.intentionsMax, puis recalcule l'attrait. */
-export function limiterIntentions(monde, org) {
+/** Le premier jeton de `org` dans l'état `etat`, -1 si aucun. */
+export function jetonDans(org, etat) {
+  const J = org.etat.jetons;
+  for (let a = 0; a < J.length; a++) if (J[a].etat === etat) return a;
+  return -1;
+}
+
+/** Le rang de l'épingle de numéro `n` dans les épingles de `org`, -1 si aucune. */
+export function rangEpingle(org, n) {
   const liste = org.etat.intentions;
-  while (liste.length > org.P.intentionsMax) liste.shift();
-  recalculerAttrait(monde, org);
+  for (let a = 0; a < liste.length; a++) if (liste[a].n === n) return a;
+  return -1;
 }
 
-/** Retire l'intention de numéro `numero`. @returns false si elle n'existe pas. */
-export function rappelerIntention(monde, org, numero) {
-  const liste = org.etat.intentions, a = liste.findIndex(t => t.numero === numero);
+/** Retire l'épingle de rang a (sur place : splice rendrait un tableau). */
+function retirerEpingle(org, a) {
+  const liste = org.etat.intentions;
+  for (let b = a + 1; b < liste.length; b++) liste[b - 1] = liste[b];
+  liste.length--;
+}
+
+/** Verrouille le jeton j jusqu'à tic + VERROU_JETON, avec la cible en attente (x, y, type) ou sans (-1, -1, 0). */
+// (x | 0, y | 0 : les cibles sont des entiers validés, mais une commande peut les porter en nombre à virgule, 10.0 ; rangés
+// tels quels, ils changeraient la forme des jetons et des épingles et désoptimiseraient le tic au premier remplacement)
+function verrouiller(monde, jeton, x, y, type) {
+  jeton.etat = VERROUILLE; jeton.fin = monde.tic + VERROU_JETON; jeton.x = x | 0; jeton.y = y | 0; jeton.type = type;
+}
+
+/**
+ * Pose une épingle de `org` à la cellule (x, y), de type `type`, avec le jeton j (libre ou en fin de verrou), au tic t0.
+ * Elle prend le numéro suivant. Si une cellule de l'organisme occupe déjà la cible, elle est atteinte aussitôt
+ * (intentionAtteinte) et le jeton reste ou redevient libre au même tic ; sinon le jeton est pris.
+ * @returns le numéro de l'épingle.
+ */
+function poserEpingle(monde, org, j, x, y, type, t0) {
+  const E = org.etat, n = ++E.numeroIntention, jeton = E.jetons[j];
+  jeton.fin = -1; jeton.x = -1; jeton.y = -1; jeton.type = 0;
+  if (monde.proprio[y * monde.L + x] === org.id) {
+    jeton.etat = LIBRE;
+    publier(monde, 'intentionAtteinte', { org: org.id, epingle: n, x, y });
+    return n;
+  }
+  jeton.etat = PRIS;
+  E.intentions.push({ n, x: x | 0, y: y | 0, type, t0 });
+  recalculerAttrait(monde, org);
+  return n;
+}
+
+/**
+ * Appel de `org` vers la cellule (x, y), déjà validée (dans la maille, pas un mur, à portée), de type `type`, avec son
+ * premier jeton libre. @returns le numéro de l'épingle, ou -1 sans jeton libre (rien ne change).
+ */
+export function appelerEpingle(monde, org, x, y, type) {
+  const j = jetonDans(org, LIBRE);
+  if (j < 0) return -1;
+  return poserEpingle(monde, org, j, x, y, type, monde.tic);
+}
+
+/** Lève l'épingle de numéro `n` : elle part, son jeton est verrouillé 60 tics. @returns false si elle n'existe pas. */
+export function leverEpingle(monde, org, n) {
+  const a = rangEpingle(org, n);
   if (a < 0) return false;
-  liste.splice(a, 1);
+  retirerEpingle(org, a);
+  verrouiller(monde, org.etat.jetons[jetonDans(org, PRIS)], -1, -1, 0);
   recalculerAttrait(monde, org);
   return true;
 }
 
-/** Retire toutes les intentions de `org`. */
-export function rappelerIntentions(monde, org) {
+/**
+ * Lève toutes les épingles de `org` : chaque jeton pris est verrouillé 60 tics ; les cibles en attente sont annulées (leurs
+ * jetons restent verrouillés jusqu'à leur fin).
+ */
+export function leverTout(monde, org) {
+  const J = org.etat.jetons;
+  for (let a = 0; a < J.length; a++) {
+    const jeton = J[a];
+    if (jeton.etat === PRIS) verrouiller(monde, jeton, -1, -1, 0);
+    else if (jeton.etat === VERROUILLE) { jeton.x = -1; jeton.y = -1; jeton.type = 0; }
+  }
   org.etat.intentions.length = 0;
   recalculerAttrait(monde, org);
 }
 
 /**
- * Étape d'une fois par seconde : les intentions dont une cellule de l'organisme occupe la cible sont retirées
- * (événement intentionAtteinte, dans l'ordre des organismes puis des numéros) et l'attrait est recalculé.
+ * Remplace l'épingle de numéro `n` par la cible (x, y), déjà validée : l'épingle part, son jeton est verrouillé 60 tics
+ * en gardant la cible, de type tiré de la cible (typeDeCible) ; elle sera posée à la fin du verrou. @returns false si
+ * l'épingle n'existe pas (rien ne change).
+ */
+export function remplacerEpingle(monde, org, n, x, y) {
+  const a = rangEpingle(org, n);
+  if (a < 0) return false;
+  retirerEpingle(org, a);
+  verrouiller(monde, org.etat.jetons[jetonDans(org, PRIS)], x, y, typeDeCible(monde, org, x, y));
+  recalculerAttrait(monde, org);
+  return true;
+}
+
+/**
+ * Étape de chaque tic, avant les commandes : les verrous qui finissent à ce tic (fin ≤ tic). Avec une cible en attente,
+ * l'épingle se pose (t0 = fin ; atteinte vérifiée à la pose) et le jeton est pris ; sans cible, le jeton redevient libre.
+ * Organismes par numéro croissant, jetons dans leur ordre.
+ */
+export function finirVerrous(monde) {
+  const tic = monde.tic, O = monde.organismes;
+  for (let id = 1; id < O.length; id++) {
+    const J = O[id].etat.jetons;
+    for (let a = 0; a < J.length; a++) {
+      // (chaque champ est lu et le jeton récrit à chaque tour, sans branche : une lecture ou une écriture faite seulement
+      // quand un verrou finit, rare, désoptimiserait la fonction ce jour-là)
+      const jeton = J[a], etat = jeton.etat, fin = jeton.fin, x = jeton.x, y = jeton.y, type = jeton.type;
+      const finit = (etat === VERROUILLE) & (fin <= tic), libere = finit & (x < 0);
+      jeton.etat = libere === 1 ? LIBRE : etat; jeton.fin = libere === 1 ? -1 : fin;
+      if ((finit & (x >= 0)) === 1) poserEpingle(monde, O[id], a, x, y, type, fin);
+    }
+  }
+}
+
+/**
+ * Étape d'une fois par seconde : les épingles dont une cellule de l'organisme occupe la cible sont retirées (événement
+ * intentionAtteinte, dans l'ordre des organismes puis des épingles), leur jeton redevient libre, et l'attrait est recalculé.
  */
 export function verifierIntentions(monde) {
   const { proprio, L } = monde;
@@ -143,9 +250,9 @@ export function verifierIntentions(monde) {
     for (let a = 0; a < liste.length;) {
       const t = liste[a];
       if (proprio[t.y * L + t.x] !== id) { a++; continue; }
-      for (let b = a + 1; b < liste.length; b++) liste[b - 1] = liste[b];   // (retirée sur place : splice rendrait un tableau)
-      liste.length--; retirees++;
-      publier(monde, 'intentionAtteinte', { org: id, numero: t.numero, x: t.x, y: t.y });
+      retirerEpingle(org, a); retirees++;
+      org.etat.jetons[jetonDans(org, PRIS)].etat = LIBRE;
+      publier(monde, 'intentionAtteinte', { org: id, epingle: t.n, x: t.x, y: t.y });
     }
     if (retirees > 0) recalculerAttrait(monde, org);
   }

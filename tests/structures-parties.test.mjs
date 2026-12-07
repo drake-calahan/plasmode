@@ -10,6 +10,7 @@ import { empreinte } from '../src/logique/alea.js';
 import { creerJoueurPrototype } from '../src/logique/scenes.js';
 import { preparer, analyser, reconnaitre } from '../src/logique/structures/installation.js';
 import { balayer, masqueBrut, fermer, ancrer, sections, amincir, elaguer, tracer, assembler, SUPPR } from '../src/logique/structures/extraction.js';
+import { lireStructures } from '../src/logique/structures/index.js';
 import { sceneJeu, sceneObstacle, mondeMaille, comparerTarjan } from './aides-structures.mjs';
 
 // composantes 8-connexes du masque (m ≠ 0) et trous (composantes 4-connexes du fond qui ne touchent pas le bord)
@@ -79,6 +80,45 @@ for (const [nom, scene, graine, bruit] of [['partie de référence', sceneJeu, 7
     assert.equal(bilan.passes, 300); assert.equal(bilan.brute, 100);
     assert.ok(org.n > 300, `le corps a poussé (${org.n} cellules)`);
     assert.ok(monde.travail.structures.nS >= 5, `un réseau s'est formé (${monde.travail.structures.nS} segments)`);
+  });
+}
+
+// Démentis par le nœud entier (cahier du jalon 1, § 7.4, restes du contrôle des structures) : aucune charnière en sursis
+// n'est affichée sur une boucle observée qui passe par le nœud de son gisement, ni l'inverse. Le nœud est lu dans les
+// tableaux de l'extraction de la même passe, sans l'aide du suivi : le disque de son site (ou sa cellule) et les cellules
+// des proto-nœuds qu'il a absorbés ; une boucle y passe quand l'une de ses cellules est à au plus une cellule de l'une
+// d'elles. Le contrôle l'avait vu sur la graine 8 (CH1, tics 5 059 et 5 069) ; l'essai dessiné qui le reproduit est dans
+// structures-suivi.test.mjs.
+for (const graine of [7, 8, 9]) {
+  test(`structures : obstacle, graine ${graine}, 600 s : aucune charnière en sursis affichée sur une boucle observée qui passe par le nœud de son gisement, ni l'inverse`, () => {
+    const { monde, org, joueur } = sceneObstacle({ graine }), L = monde.L, X = monde.travail.structures, sortie = [];
+    const cellulesNoeud = z => {
+      const g = X.siteCentre[z], c = new Set([z]); let v = -1;
+      if (g >= 0) { for (let k = X.siteDeb[g]; k < X.siteDeb[g + 1]; k++) c.add(X.siteCells[k]); for (let u = 0; u < X.nN; u++) if (X.nSite[u] === g) v = u; }
+      else { const a = X.noeud[z]; if (a >= 0 && a < X.nProto && X.pnCell[a] === z) v = X.pnId[a]; }
+      if (v >= 0) for (let a = 0; a < X.nProto; a++) if (X.pnId[a] === v && X.pnCell[a] >= 0) c.add(X.pnCell[a]);
+      return [...c];
+    };
+    const passePar = (cellules, noeud) => cellules.some(i => noeud.some(q => Math.abs(i % L - q % L) <= 1 && Math.abs(((i / L) | 0) - ((q / L) | 0)) <= 1));
+    let passes = 0, paires = 0, parLeNoeud = 0, unEnSursis = 0; const contradictions = [];
+    while (monde.tic < 6000) {
+      joueur.tic(); avancer(monde); monde.evenements.length = 0;
+      if (monde.tic % 10 !== 2) continue;           // juste après la passe de l'organisme 1 (tic ≡ 1)
+      passes++;
+      const n = lireStructures(monde, org, sortie), V = sortie.slice(0, n);
+      const B = V.filter(s => s.type === 'boucle'), C = V.filter(s => s.type === 'charniere');
+      for (const c of C) {
+        const noeud = cellulesNoeud(c.cellules[0]);
+        for (const b of B) {
+          paires++; const sursis = (c.manques > 0) !== (b.manques > 0), par = passePar(b.cellules, noeud);
+          parLeNoeud += par ? 1 : 0; unEnSursis += sursis ? 1 : 0;
+          if (sursis && par) contradictions.push(`tic ${monde.tic - 1} : ${c.id} (absente ${c.manques}) et ${b.id} (absente ${b.manques})`);
+        }
+      }
+    }
+    assert.equal(passes, 600);
+    assert.ok(parLeNoeud > 0, `des boucles affichées passent par le nœud d'une charnière affichée (${paires} paires, ${parLeNoeud} par le nœud, ${unEnSursis} dont l'une en sursis)`);
+    assert.deepEqual(contradictions, [], `graine ${graine} : ${contradictions.length} paires en contradiction`);
   });
 }
 

@@ -5,16 +5,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fautes, FICHIER } from '../tools/modele.mjs';
-import { SCALAIRES, PAR_NUTRIMENT, REGLABLES } from '../src/logique/parametres.js';
-import { CUMULS, STOCKS } from '../src/logique/corps.js';
+import { SCALAIRES, PAR_NUTRIMENT, REGLE_PAR } from '../src/logique/parametres.js';
+import { CUMULS } from '../src/logique/corps.js';
 import { avancer, ouverte, arete } from '../src/logique/monde.js';
 import { sceneReference, creerJoueurPrototype } from '../src/logique/scenes.js';
+import { plafondCoeur, celluleCoeur } from '../src/logique/coeur.js';
 
 const texte = readFileSync(FICHIER, 'utf8');
 
 test('modele.md : tableau des paramètres et ordre du tic à jour', () => {
   assert.deepEqual(fautes(texte), []);
-  for (const nom of Object.keys(REGLABLES)) assert.ok(nom in SCALAIRES || nom in PAR_NUTRIMENT, `${nom} est réglable mais n'est pas un paramètre`);
+  for (const nom of Object.keys(REGLE_PAR)) assert.ok(nom in SCALAIRES || nom in PAR_NUTRIMENT, `${nom} est changé par un réglage mais n'est pas un paramètre`);
 });
 
 test('modele.md : chaque commande, événement, compte, cumul et stock du code y est nommé', () => {
@@ -28,8 +29,18 @@ test('modele.md : chaque commande, événement, compte, cumul et stock du code y
   assert.ok(types.size >= 7, [...types].join(', '));
   for (const type of types) assert.ok(texte.includes(`| \`${type}\` |`), `événement ${type} absent du tableau des événements`);
   for (const c of monde.comptes) assert.ok(texte.includes(`| \`${c.nom}\` |`), `compte ${c.nom}`);
-  for (const nom of [...CUMULS, ...STOCKS, 'brule', 'total']) assert.ok(texte.includes(`\`${nom}\``), `cumul ou stock ${nom}`);
+  for (const nom of CUMULS) assert.ok(texte.includes(`\`${nom}\``), `cumul ${nom}`);
 });
+
+/** La matière de sucre de `org`, recomptée : stock mobile, réserves, chantiers, tissu (composition × biomasse), trésors. */
+function matiere0(monde, org) {
+  const P = org.P; let mobile = 0, provision = 0, chantier = 0, bio = 0;
+  for (let a = 0; a < org.n; a++) {
+    const i = org.liste[a]; bio += monde.m[i];
+    mobile += (P.capacite[0] * monde.m[i] + P.capaciteVeine[0] * monde.vol[i]) * monde.phi[0][i]; provision += monde.provision[0][i]; chantier += monde.chantier[0][i];
+  }
+  return mobile + provision + chantier + P.composition[0] * bio + org.etat.coeurs.reduce((s, H) => s + H.tresor[0], 0);
+}
 
 // f(x) du § 3.1 : l'onde du pouls
 const f = x => x < 0.5 ? 16 * x * (0.5 - x) : -16 * (x - 0.5) * (1 - x);
@@ -45,7 +56,8 @@ test('modele.md : cinq équations (veines, tissu, absorption, cœur et trésor, 
     const avant = {
       vivant: Uint8Array.from(monde.proprio, p => p === org.id ? 1 : 0), D: monde.D.slice(), e: monde.empreinte.slice(), Qm: monde.Qm[0].slice(),
       m: monde.m.slice(), prov: monde.provision[0].slice(), sol: monde.reserve[0].slice(), phi: monde.phi[0].slice(),
-      coeur: org.etat.coeur, tresor: org.etat.tresor[0], revenu: org.etat.revenu[0], tic: monde.tic,
+      coeur: celluleCoeur(org), tresor: org.etat.coeurs.length > 0 ? org.etat.coeurs[0].tresor[0] : 0,
+      prochain: org.etat.coeurs.length > 0 ? org.etat.coeurs[0].prochain : 0, revenu: org.etat.revenu[0], tic: monde.tic,
     };
     avancer(monde);
     const garde = i => avant.vivant[i] === 1 && monde.proprio[i] === org.id && monde.ne[i] < avant.tic;   // vivante avant et après, pas née pendant le tic
@@ -68,6 +80,8 @@ test('modele.md : cinq équations (veines, tissu, absorption, cœur et trésor, 
       let s = Math.max(monde.usage[i], P.kGaine * (T.sup[i] - P.qGaine)) - P.usage0, cible = s > 0 ? s / (P.usageDemi + s) : 0;
       const v = T.dmx[i] - P.Dprotege; if (v > 0) cible = Math.max(cible, P.pVeine * v / (P.DprotegeDemi + v));
       if (P.pEmpreinte > 0) cible = Math.max(cible, P.pEmpreinte * T.imx[i]);
+      // la cellule d'un cœur repu d'au moins un nutriment : au moins pEmpreinte (§ 3.5 ; arbitrage 2 sur la correction 2 du lot A)
+      if (org.etat.coeurs.some(H => H.cellule === i && H.repu.some(r => r === 1))) cible = Math.max(cible, P.pEmpreinte);
       if (cible < P.mNourrie && monde.gisement[i] !== 0 && monde.reserve[0][i] > 0) cible = P.mNourrie;
       assert.ok(proche(monde.cible[i], cible), `cible de ${i} au tic ${avant.tic} : ${monde.cible[i]} contre ${cible}`);
       vus.tissu++;
@@ -79,26 +93,29 @@ test('modele.md : cinq équations (veines, tissu, absorption, cœur et trésor, 
         vus.absorption++;
       }
     }
-    // § 3.3 et 3.9 : prélèvement du cœur, trésor, revenu
+    // § 3.3 et 3.9 : prélèvement du cœur (le cœur de départ, seul), trésor, revenu ; w_c lue sur la phase du cœur (l'âge
+    // de son dernier battement : prochain − période)
     const c = avant.coeur;
-    if (c >= 0 && c === org.etat.coeur && garde(c)) {
-      const per = P.periodePouls, h = P.prelevement[0] * (1 + P.modulationCoeur * f((avant.tic % per) / per));
+    if (c >= 0 && c === celluleCoeur(org) && org.etat.coeurs.length === 1 && garde(c)) {
+      const per = P.periodePouls, h = P.prelevement[0] * (1 + P.modulationCoeur * f((((avant.tic - avant.prochain) % per + per) % per) / per));
       const phiEtoile = monde.solution[0][c], puits = h > 0 && Math.max(avant.phi[c], 0) > P.phiCoeur[0];
       const q = puits ? Math.max(h * (Math.max(phiEtoile, 0) - P.phiCoeur[0]) * dt, 0) : 0;
       assert.ok(proche(org.etat.prelevement[0], q / dt), `prélèvement au tic ${avant.tic} : ${org.etat.prelevement[0]} contre ${q / dt}`);
-      assert.ok(proche(org.etat.tresor[0], Math.min(avant.tresor + q, P.tresorMax[0])), `trésor au tic ${avant.tic}`);
+      assert.ok(proche(org.etat.coeurs[0].tresor[0], Math.min(avant.tresor + q, plafondCoeur(monde, org, 0))), `trésor au tic ${avant.tic}`);
       assert.ok(proche(org.etat.revenu[0], avant.revenu + (q / dt - avant.revenu) * dt / P.tauRevenu), `revenu au tic ${avant.tic}`);
       if (q > 0) vus.coeur++;
     }
-    // § 3.11 : la matière de l'organisme d'un bilan au suivant
-    const B = org.etat.bilan;
-    if (B.tic === avant.tic) {
+    // § 3.11 : la matière de l'organisme d'une seconde à la suivante (recomptée depuis l'état ; les bilans à 1 Hz sont
+    // retirés du jeu) suit ses cumuls : extrait − brûlé − dépensé − détritus
+    if (avant.tic % 10 === 9) {
+      const c = org.etat.cumul, total = matiere0(monde, org);
+      const flux = c.extrait[0] - ['entretien', 'pompe', 'faim', 'pertes', 'perissable', 'gaspille', 'tropPlein'].reduce((s, n) => s + c[n][0], 0) - c.depense[0] - c.detritus[0];
       if (totalAvant !== null) {
-        const ecart = B.total[0] - totalAvant - (B.extrait[0] - B.brule[0] - B.depense[0] - B.detritus[0]);
-        assert.ok(Math.abs(ecart) <= 1e-9 * B.total[0], `bilan au tic ${B.tic} : écart ${ecart}`);
+        const ecart = total - totalAvant.total - (flux - totalAvant.flux);
+        assert.ok(Math.abs(ecart) <= 1e-9 * total, `bilan au tic ${avant.tic} : écart ${ecart}`);
         vus.bilan++;
       }
-      totalAvant = B.total[0];
+      totalAvant = { total, flux };
     }
   }
   // chaque équation a été vérifiée sur assez de cas (et le cœur a prélevé)

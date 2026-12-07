@@ -2,6 +2,7 @@
 // (scenes.mjs : sectionX, reliesEpais, zoneCoupe, geodesique, grandeComposante ; exp-coupe.mjs : candidats), lues sur un
 // monde du portage. Veine épaisse : D ≥ 20, le seuil du prototype.
 import { arete, ouverte } from '../src/logique/monde.js';
+import { celluleCoeur } from '../src/logique/coeur.js';
 
 export const SEUIL = 20;
 
@@ -59,7 +60,7 @@ function gisementsTouches(monde, vu, marge, nutriment = -1) {
  * cellule parcourue est à moins de son rayon + 1 de son centre. Rend aussi le masque des cellules parcourues.
  */
 export function reliesEpais(monde, org, masque = null) {
-  const L = monde.L, vu = new Uint8Array(monde.N), pile = [], c = org.etat.coeur, id = org.id, proprio = monde.proprio;
+  const L = monde.L, vu = new Uint8Array(monde.N), pile = [], c = celluleCoeur(org), id = org.id, proprio = monde.proprio;
   const libre = i => proprio[i] === id && !(masque && masque[i]);
   if (c >= 0) {
     const cx = c % L, cy = (c / L) | 0;
@@ -76,11 +77,15 @@ export function reliesEpais(monde, org, masque = null) {
   return { gisements: gisementsTouches(monde, vu, 1), vu };
 }
 
-/** Distance géodésique (chanfrein 5-7, en cellules) depuis la cellule i0 à travers le corps ; −1 hors d'atteinte. */
+/**
+ * Distance géodésique (chanfrein 5-7, en cellules) depuis la cellule i0 à travers le corps ; −1 hors d'atteinte. i0 peut
+ * être un tableau de cellules : la distance est alors celle de la plus proche (celles qui ne sont pas au corps sont
+ * ignorées).
+ */
 export function geodesique(monde, org, i0) {
   const d = new Int32Array(monde.N).fill(-1), out = new Float64Array(monde.N).fill(-1), id = org.id;
-  if (i0 < 0 || monde.proprio[i0] !== id) return out;
-  const file = [i0]; d[i0] = 0;
+  const file = (Array.isArray(i0) ? i0 : [i0]).filter(i => i >= 0 && monde.proprio[i] === id);
+  for (const i of file) d[i] = 0;
   for (let h = 0; h < file.length; h++) {
     const i = file[h];
     for (let k = 0; k < 8; k++) {
@@ -129,14 +134,15 @@ export function partInterieure(monde, org) {
  * avec le rayon `rayon`, tous les gisements restent reliés au cœur par des veines épaisses) et le premier « pont ».
  */
 export function candidatsCoupe(monde, org, rayon) {
-  const L = monde.L, id = org.id, rel0 = reliesEpais(monde, org).gisements, c = org.etat.coeur, cx = c % L, cy = (c / L) | 0, l = [];
+  const L = monde.L, id = org.id, rel0 = reliesEpais(monde, org).gisements, c = celluleCoeur(org), cx = c % L, cy = (c / L) | 0, l = [];
   const nourrie = i => { for (let k = 0; k < monde.K; k++) if (monde.reserve[k][i] > 0) return true; return false; };
   for (let a = 0; a < org.n; a++) {
     const i = org.liste[a];
     for (const d of [0, 2, 4, 6]) {     // les quatre arêtes que porte la cellule : Est, Sud, Sud-Est, Sud-Ouest
       const j = i + monde.voisin[d], s = arete(monde, i, d);
       if (monde.proprio[j] !== id || monde.D[s] < SEUIL || nourrie(i) || nourrie(j)) continue;
-      if (Math.max(Math.abs(i % L - cx), Math.abs(((i / L) | 0) - cy)) <= 3) continue;
+      // (loin de tout cœur, de départ ou provisoire : la commande couper refuse une coupe qui touche un cœur, raison « cœur »)
+      if (org.etat.coeurs.some(H => H.cellule >= 0 && Math.max(Math.abs(i % L - H.cellule % L), Math.abs(((i / L) | 0) - ((H.cellule / L) | 0))) <= 3)) continue;
       l.push([Math.abs(monde.Qm[0][s]), i, j]);
     }
   }
@@ -202,29 +208,37 @@ export function boutsDuTronc(monde, org, i, j, masque) {
  * épaisses (une fois la zone de coupe ôtée, une route de veines épaisses relie encore les deux bouts du tronc : la route
  * de contournement, rendue avec elle) et qui ne délie aucun gisement ; le « pont », la première dont la coupe délie au
  * moins un gisement. Une coupe qui ne délie rien sans être sur un cycle (une branche sans issue) n'est ni l'une ni l'autre.
+ * choix « epaisseur » (correction 4 du lot A, point 6) : la boucle retenue est la plus épaisse (D de la veine coupée le
+ * plus grand ; à égalité, la première dans l'ordre des flux) parmi toutes les vraies boucles de l'instantané, et non la
+ * première dans l'ordre des flux. Les veines à 3 cases ou moins de tout cœur (provisoires compris) sont écartées.
  */
-export function boucleEtPont(monde, org, rayon, routeMax = Infinity) {
-  const L = monde.L, id = org.id, rel0 = reliesEpais(monde, org).gisements, c = org.etat.coeur, cx = c % L, cy = (c / L) | 0, l = [];
+export function boucleEtPont(monde, org, rayon, routeMax = Infinity, choix = 'flux') {
+  const L = monde.L, id = org.id, rel0 = reliesEpais(monde, org).gisements, l = [];
+  const coeurs = org.etat.coeurs.filter(H => H.cellule >= 0).map(H => [H.cellule % L, (H.cellule / L) | 0]);
   const nourrie = i => { for (let k = 0; k < monde.K; k++) if (monde.reserve[k][i] > 0) return true; return false; };
   for (let a = 0; a < org.n; a++) {
     const i = org.liste[a];
     for (const d of [0, 2, 4, 6]) {
       const j = i + monde.voisin[d], s = arete(monde, i, d);
       if (monde.proprio[j] !== id || monde.D[s] < SEUIL || nourrie(i) || nourrie(j)) continue;
-      if (Math.max(Math.abs(i % L - cx), Math.abs(((i / L) | 0) - cy)) <= 3) continue;
-      l.push([Math.abs(monde.Qm[0][s]), i, j]);
+      // (à plus de 3 cases de tout cœur, provisoires compris, comme candidatsCoupe)
+      if (coeurs.some(([cx, cy]) => Math.max(Math.abs(i % L - cx), Math.abs(((i / L) | 0) - cy)) <= 3)) continue;
+      l.push([Math.abs(monde.Qm[0][s]), i, j, monde.D[s]]);
     }
   }
   l.sort((p, q) => q[0] - p[0] || p[1] - q[1] || p[2] - q[2]);
-  const out = { pont: null, boucle: null };
-  for (const [q, i, j] of l) {
-    if (out.pont && out.boucle) break;
+  const out = { pont: null, boucle: null }, epaisse = choix === 'epaisseur';
+  let dBoucle = -Infinity;
+  for (const [q, i, j, D] of l) {
+    if (out.pont && out.boucle && !epaisse) break;
+    if (epaisse && out.pont && D <= dBoucle) continue;   // (seule une veine plus épaisse remplace la boucle retenue)
     const x0 = i % L, y0 = (i / L) | 0, x1 = j % L, y1 = (j / L) | 0, masque = zoneCoupe(monde, org, x0, y0, x1, y1, rayon);
     const rel = reliesEpais(monde, org, masque).gisements, perdus = rel0.filter(g => !rel.includes(g)).length;
     const b = boutsDuTronc(monde, org, i, j, masque);
     const route = b.amont >= 0 && b.aval >= 0 ? routeEpaisse(monde, org, b.amont, b.aval, masque) : null;
     const classe = perdus > 0 ? 'pont' : route && route.length <= routeMax ? 'boucle' : null;
-    if (classe && !out[classe]) out[classe] = { x0, y0, x1, y1, flux: q, perdus, route };
+    if (classe === 'boucle' && epaisse && D > dBoucle) { out.boucle = { x0, y0, x1, y1, flux: q, perdus, route, D }; dBoucle = D; }
+    else if (classe && !out[classe]) out[classe] = { x0, y0, x1, y1, flux: q, perdus, route, D };
   }
   return out;
 }

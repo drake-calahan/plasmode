@@ -28,11 +28,14 @@ d'objet pour tous les mondes) créée une fois, partagée par les organismes, r�
 distances entre gisements, refaits quand les murs ou les gisements changent, et après une restauration : les murs
 sont lus par leur empreinte, § 6, aucun compteur n'est à tenir par qui pose ou retire un mur).
 
-La passe a lieu une fois par seconde (étape `structures`, période 10 tics, phase 9). Pour chaque organisme, dans l'ordre
-stable du monde : `preparer` (seuils à l'échelle de son Dmax, liste de ses cellules **par indice**, cœur, compteurs de
+La passe de l'organisme o a lieu une fois par seconde, d'un seul tenant, aux tics ≡ 2o − 1 (mod 10) (cahier du jalon 1,
+§ 7.4, tâche 6 : étape `structures`, que l'étape `structuresDues` ne fait jouer qu'à ces tics ; `passeStructures` fait
+la passe de tous les organismes par numéro croissant, pour les essais et les outils). Pour chaque organisme : `preparer` (seuils à l'échelle de son Dmax, liste de ses cellules **par indice**, cœur, compteurs de
 débordement à zéro), l'extraction (9 étapes), l'analyse (4), les détecteurs (12, dans l'ordre du registre `types.js`),
 le tableau de bord, le suivi, les records du réseau. Les seuils de conductance (seuilHaut, seuilBas, plexusEpais,
-plexusEpaisBas) sont donnés pour Dmax = 400 et multipliés par Dmax / 400 de l'organisme.
+plexusEpaisBas) sont donnés pour Dmax = 400 et multipliés par Dmax / 400 de l'organisme : avec le Dmax du corps
+(3 600), le masque brut prend une cellule à D ≥ 72 et la garde tant qu'elle tient D ≥ 36 (d = D/Dmax ≥ 0,02 et 0,01,
+cahier du jalon 1, § 7.4, tâche 9 ; `tests/etat.test.mjs`).
 
 ## 2. Extraction du graphe des veines (`extraction.js`)
 
@@ -40,8 +43,15 @@ Indices du monde (i = y·L + x) ; la maille est bordée de murs. Arêtes rangée
 
 **Sites** (`sites.js`) : un site est un **amas de gisements collés** — deux gisements sont collés quand une cellule de
 l'un est voisine (8-connexité) d'une cellule de l'autre, sauf par une diagonale au coin d'un mur (que le corps fermera,
-consigne 4) ; un gisement seul est un site. C'est le grain du prototype (composante 8-connexe des cellules
-nourricières) : des gisements collés sont un seul nœud, même si l'un d'eux n'a pas de veine (défaut 2, relevé par le
+consigne 4) ; un gisement seul est un site. Les sites suivent la carte des gisements (`monde.gisement`), pas la
+nourriture : **un gisement épuisé reste un site, et son amas ne change pas** (décision du directeur, cahier du jalon 1,
+§ 7.4, restes du contrôle des structures) ; les veines qui n'y portent plus rien maigrissent d'elles-mêmes, et les
+structures suivent les veines. Un site n'est donc pas le grain du prototype, composante 8-connexe des cellules
+nourricières qui suivait la nourriture : une chaîne G1 – G2 – G3 au milieu épuisé s'y coupait en T1 T2 P1 P2 PA1 (relevé
+du contrôle), elle reste ici deux troncs et une boucle, sous les mêmes noms (essai « un gisement épuisé reste un site »,
+structures.test.mjs ; il échoue si l'on n'ancre que les cellules encore nourricières). Un site dont plus aucune cellule
+ne porte de matière n'est plus ancré dans le graphe (`ancrer` ne prend que les sites vivants). Des gisements collés sont
+un seul nœud, même si l'un d'eux n'a pas de veine (défaut 2, relevé par le
 contradicteur : avec un nœud par gisement et un lien entre deux gisements ancrés qui se touchent, une chaîne G1 – G2 – G3
 dont G2 n'a pas de veine perdait son cycle — tronc, tronc, deux ponts et une charnière au lieu de tronc, tronc, boucle —
 et deux disques qui se touchent par un coin donnaient un faux pont et une fausse charnière à côté de la boucle). Les
@@ -107,6 +117,26 @@ chaque passe, partie graines 7 à 11, bruit 0,15, obstacle, graphe maillé, croi
 
 Types de nœuds : bout, jonction, gisement, passage (cœur de degré 2), isolé.
 
+### 2.1 Tronçons (`troncons.js`)
+
+Cahier du jalon 1, § 3.5 et § 7.4, tâche 7. Un tronçon est un morceau d'un segment du squelette (les cellules de degré 2
+entre deux nœuds, `segCells` de `scDeb[k]` à `scFin[k]`). `couperTroncons(squelette, sortie, { longueurMin, Dmin })`
+coupe un segment de L cellules en p = floor(L/8) morceaux égaux, de 8 à 15 cellules (bornes floor(r·L/p), r = 0..p) ;
+sous 8 cellules, il reste entier. Elle garde les tronçons d'un segment d'au moins `longueurMin` cellules dont le D moyen
+atteint `Dmin` : le D moyen est la moyenne, sur les cellules du tronçon, de leur section (`X5[5q]`, la moitié de la
+somme des D des arêtes de veine de la cellule, plus ce que lui ont légué les cellules retirées par l'amincissement ; à
+défaut, celle du tissu, `X5[5q + 4]`), comme la conductance moyenne d'un segment (§ 2, assemblage). La sortie
+(`creerTroncons(capacite)` : segment, première cellule, fin, D moyen) est réutilisée ; rien n'est alloué ; ce qui ne
+tient pas dans la capacité est compté (`deborde`). La découpe est commune à l'outil d'anisotropie (`longueurMin` 8,
+`Dmin` 0) et aux tronçons épais de la trame (lot A : `Dmin` 16, un segment de moins de 8 cellules reste entier).
+
+`anisotropie(squelette, troncons)` (hors du tic) rend A4 = |Σ L·(cos 4θ, sin 4θ)|/Σ L et A8 de même avec 8θ, θ la
+direction de la corde (dx, dy) d'un tronçon (de sa première à sa dernière cellule) et L son nombre de cellules, par les
+angles doubles : cos 2θ = (dx² − dy²)/ℓ², sin 2θ = 2·dx·dy/ℓ², ℓ² = dx² + dy² ; cos 4θ = cos² 2θ − sin² 2θ,
+sin 4θ = 2·sin 2θ·cos 2θ ; 8θ de 4θ de même. Le rapport axes/diagonales est la longueur des tronçons plus près d'un axe
+que d'une diagonale (cos 4θ > 0) sur celle des autres (cos 4θ < 0) : 1 sans préférence. `tools/anisotropie.mjs` les
+mesure à la fin d'une partie (critères J1-06 et J1-06b : `docs/v2/modele.md`, § 3.2).
+
 ## 3. Analyse (`analyse.js`)
 
 - **Tarjan** (itératif) : composantes, ponts, points de coupe, et pour chaque coupe le nombre de gisements de part et
@@ -149,7 +179,7 @@ un détecteur dans `detecteurs.js`.
 | pont (P) | liaison de l'ossature dont la coupe isole au moins un gisement du reste de sa composante | toujours fort | — | pont | isole, longueur, conductance, flux, de, vers, principal |
 | charniere (CH) | voir § 4.1 | toujours fort | — | charniere | groupes, gisement, degre, x, y, principal |
 | plexus (PX) | carrefour : jonction d'au moins `plexusBranches` (4) segments épais ; amas : jonctions reliées par des segments d'au plus 6 cellules, dans un rayon de 5 cellules | carrefour : 4 segments de conductance ≥ 16 ; amas : ≥ 4 jonctions | carrefour : conductance ≥ 11 ; amas : ≥ 3 jonctions | carrefour, amas | jonctions, branches, x, y |
-| fragment (F) | composante du corps hors la plus grande | ≥ 5 cellules | ≥ 3 cellules | bouture (porte une cellule nourrie d'un gisement vivant), lambeau | taille, nourri, x, y |
+| fragment (F) | composante du corps sans cœur ni relais (cahier du jalon 1, § 7.4, tâche 11 : un élément de `coeurs[]`, cœur de départ ou provisoire, met sa composante hors des Fragments ; `tests/fragment.test.mjs`, J1-09) ; un corps qui ne porte aucun cœur (corps délié, mondes dessinés des essais) garde l'ancienne lecture : sa plus grande composante tient lieu de corps | ≥ 5 cellules | ≥ 3 cellules | bouture (porte une cellule nourrie d'un gisement vivant), lambeau | taille, nourri, x, y |
 | avancee (AV) | amas de cellules nées depuis moins de `avanceeAge` (3) passes ; cap : direction des plus jeunes | ≥ 6 cellules | ≥ 4 cellules | avancee | taille, rythme, x, y, dx, dy, cap |
 | fourche (FO) | jonction de degré 3 hors gisement, trois branches d'au moins 5 cellules, angles deux à deux proches de 120° (direction : la cellule à 5 pas du nœud le long de la branche ; testés par leur cosinus) | cosinus entre −0,766 et −0,174 (140° à 100°) | cosinus entre −0,866 et 0 (150° à 90°) | fourche | x, y, cosMin, cosMax |
 | étoile (E) | nœud de l'ossature relié directement (une liaison) à au moins 3 gisements feuilles | toujours fort | — | etoile | branches, gisement, x, y |
@@ -158,7 +188,8 @@ un détecteur dans `detecteurs.js`.
 
 Les types « lents » (pont, charnière, plexus, fourche, étoile, isthme) attendent `tenue` (8 s) d'observation
 avant l'annonce, les autres `dureeMin` (5 s). Les ponts et charnières ont une mémoire latente longue
-(`memoireCoupe`, 45 passes) : ils cessent d'en être dès qu'une liaison se ferme ailleurs, puis le redeviennent.
+(`memoireCoupe`, 45 passes : latents de 11 à 55 passes d'absence) : ils cessent d'en être dès qu'une liaison se ferme
+ailleurs, puis le redeviennent.
 
 ### 4.1 Charnière : la définition retenue
 
@@ -183,11 +214,36 @@ Une piste est une structure suivie d'une passe à l'autre. Pour chaque type, dan
 2. Les candidats **forts** restants ouvrent des pistes.
 3. **Bilan** : une piste est **confirmée** (annoncée) après `confirme` (3) observations fortes et la tenue de son type,
    comptée en tics entiers. Si elle recouvre alors à 30 % (`reprise`) une piste latente du même type, elle en reprend
-   l'identité et la date de naissance (événement « retour »). Absente, une piste confirmée reste **visible** pendant
-   son sursis — `sursis` (10) passes pour les types à éclipses (tronc, pont, charnière), `sursisCourt` (4) pour les
-   autres — sans événement, puis devient **latente** (cachée, elle garde son identité si elle revient) pendant
-   `memoire` (15) passes (45 pour les ponts et charnières), puis elle **finit** ; une piste non confirmée
-   absente finit tout de suite. Un changement de classe demande `classeDelai` (3) passes consécutives.
+   l'identité et la date de naissance (événement « retour »). **Sursis selon D5** (cahier du jalon 1, § 7.4, lot 0b,
+   tâche 13) : absente, une piste confirmée reste **visible** tant que son absence ne dépasse pas `sursis` (10) passes,
+   quel que soit son type, sans événement, puis devient **latente** (cachée, elle garde son identité si elle revient)
+   pendant `memoire` (15) passes — latente de 11 à 25 passes d'absence ; `memoireCoupe` (45) pour les ponts et
+   charnières, de 11 à 55 —, puis elle **finit**, datée de sa dernière observation ; une piste non confirmée absente
+   finit tout de suite. **Fin immédiate** (`finImmediate`, 1) : une piste confirmée absente dont une cellule de
+   l'empreinte est morte, ou dont une arête entre deux cellules de l'empreinte a été coupée, depuis sa dernière
+   observation finit aussitôt, datée de cette observation (structure visible ou latente). Une cellule est morte si elle
+   n'est plus à l'organisme ou si elle y est née de nouveau (`monde.ne` après la dernière observation) : le rangement
+   compte, pour chaque piste appariée, les cellules de son empreinte qui sont à l'organisme et nées au plus tard à sa
+   dernière observation (champ de piste `P_VIVANTES`) ; ce compte ne peut que baisser, et il baisse dès que l'une d'elles
+   meurt (une cellule de gisement qui n'était pas au corps, dans l'empreinte d'un delta, n'y compte pas). Une arête est
+   coupée si elle s'est fermée : entre deux cellules vivantes de l'organisme, un côté reste ouvert (les murs ne changent
+   pas), une diagonale se ferme quand une cellule d'un autre organisme prend l'un de ses coins (`monde.js`,
+   `fermerCoins`), née depuis l'observation alors que l'autre coin n'en était pas une. Une veine qui maigrit (conductance
+   sous le seuil, jusqu'à 0) ne coupe rien : la structure qu'elle portait est absente et garde son sursis. Pendant une
+   passe à détection incomplète (§ 6.3), une structure coupée quitte la liste visible (latente) et sa fin attend la
+   passe complète suivante. La fin immédiate ne vaut que pour une structure **absente** (révision 3, tableau des
+   décisions : « fin immédiate d'une structure absente coupée ou morte ») : un tronc tranché dont un morceau reste assez
+   long pour être un tronc est apparié à ce morceau par recouvrement et continue sous son nom, raccourci (veine de
+   40 cellules coupée en son milieu : le tronc garde un morceau de 15 cellules, observé, et le pont, absent, finit à la
+   passe suivante ; `tests/structures-suivi.test.mjs` coupe une veine de 15 cellules, dont les deux morceaux sont trop
+   courts). Dans la partie de référence (graines 7, 8 et 9, joueur scripté ; au tic 3 000, commande `couper` de 6
+   cellules de long, perpendiculaire au plus long tronc visible, en son milieu), le morceau resté du côté du cœur est
+   apparié à la passe suivante : le tronc reste visible 22 à 23 passes après la coupe, puis il quitte la liste sans
+   événement de fin (graine 7 : observé 10 passes encore sur un morceau de 7 cellules d'empreinte au lieu de 19, puis 10
+   passes de sursis ; la fin immédiate n'y joue pas, aucune cellule de l'empreinte du morceau n'étant morte). Avant D5, la révision 3 et le portage gardaient 4 passes de sursis (`sursisCourt`, retiré) pour les types
+   autres que tronc, pont et charnière (les types « à éclipses », drapeau retiré du registre), et remettaient la fin
+   immédiate au J2 : D5 l'emporte. Le réglage `finImmediate` 0 rend la règle du prototype (`tools/parite-structures.mjs`).
+   Un changement de classe demande `classeDelai` (3) passes consécutives.
    **Nom réservé** (ajout du portage) : une structure finie devient une piste **éteinte** — invisible, jamais appariée —
    qui garde son nom, son empreinte et sa dernière observation pendant `memoireNom` (300) passes. Une piste confirmée
    sans reprise qui est la même structure (même type ; même clé pour un delta, sinon au moins `renom` (80 %) des
@@ -202,11 +258,15 @@ Une piste est une structure suivie d'une passe à l'autre. Pour chaque type, dan
    veine porte, ou ne porte plus). Quand l'une est observée à la passe et que l'autre, en sursis, est sur ses cellules
    (une cellule commune, ou l'empreinte en sursis, dilatée comme pour l'appariement, couvre la moitié de la plus petite
    des deux : squelette décalé d'une cellule, ou charnière, dont l'unique cellule est celle de son nœud), celle en sursis
-   devient latente aussitôt. La cellule du nœud d'un gisement (son centre arrondi : l'unique cellule d'une charnière
-   posée sur lui) tient lieu du disque entier, des deux côtés : c'est le disque qu'une boucle traverse, et ses segments
-   commencent à son bord, à plus de deux cellules du centre dès le rayon 2 ; cette cellule est couverte (ou commune) dès
-   qu'une cellule du disque l'est (défaut 11 : sans cela, des charnières en sursis restaient affichées sur la boucle
-   observée qui passait par leur gisement, et une boucle en sursis sur la charnière observée de son gisement). Un pont et
+   devient latente aussitôt. Une cellule d'un nœud tient lieu du nœud entier, des deux côtés (`etendre`) : la cellule du
+   nœud d'un gisement (son centre arrondi : l'unique cellule d'une charnière posée sur lui) vaut le disque, que traverse
+   une boucle (ses segments commencent à son bord, à plus de deux cellules du centre dès le rayon 2), et un nœud vaut
+   aussi les jonctions voisines qu'il a absorbées à l'assemblage (fusion par un segment court), avec les cellules de ces
+   segments, chaînées par `assembler` (`ncTete`, `ncSuiv`) : une boucle qui passe par une jonction absorbée passe par le
+   nœud, et peut commencer à trois cellules du disque ou plus, hors de la dilatation de 2 de la charnière. Cette cellule
+   est couverte (ou commune) dès qu'une cellule du nœud l'est (défaut 11 : sans cela, des charnières en sursis restaient
+   affichées sur la boucle observée qui passait par leur gisement, et une boucle en sursis sur la charnière observée de
+   son gisement ; le nœud entier : restes du contrôle des structures, cahier du jalon 1, § 7.4). Un pont et
    une boucle ne sont jamais observés sur les mêmes cellules ; une charnière et une boucle observées toutes deux restent
    affichées toutes deux (un nœud peut séparer des gisements et être sur un cycle : boucle qui revient sur la charnière,
    figure en huit) : seule une structure en sursis est démentie. Une structure
@@ -226,7 +286,8 @@ troncs. Les ponts et charnières la gardent aussi (avec 3, leurs retours montent
 partie).
 Pour les autres types, un sursis long n'ôte aucun retour et montre longtemps ce qui n'est plus observé (part des passes
 d'affichage sans observation, sursis 10 : avancées 45,5 % dans la partie et 52,9 % dans l'obstacle, plexus 52,6 %,
-empreintes 16,9 %, boucles 14,8 %, deltas 14,2 %, contre 5,5 % pour les troncs). `sursisCourt` vaut 4, la plus petite
+empreintes 16,9 %, boucles 14,8 %, deltas 14,2 %, contre 5,5 % pour les troncs). `sursisCourt` valait 4 (retiré par D5,
+qui donne à tous les types le sursis de 10 passes : voir le bilan ci-dessus, et § 10.4 pour les mesures après D5), la plus petite
 valeur pour laquelle aucun de ces types ne dépasse 0,2 retour par structure annoncée dans les trois configurations
 mesurées d'abord (avec 3, deux avancées sur six reviennent dans l'obstacle, 0,33) ; avec 4, les avancées sont affichées
 sans être observées 28,2 % du temps dans la partie, 41,8 % dans l'obstacle, 23,9 % avec le bruit, les plexus 30,8 %, les
@@ -264,7 +325,7 @@ essai déborde exprès chaque capacité (`tests/structures-suivi.test.mjs`).
 
 À chaque passe : cellules, débit puisé, nœuds, segments, bouts, jonctions, composantes, cycles (segments − nœuds +
 composantes), longueur et volume des veines, gisements vivants, touchés et reliés (dans la composante principale),
-fragments (composantes du corps moins une ; **0 quand le corps est mort**), cœur sur le réseau, maillage α de la
+fragments (composantes du corps sans cœur ; sans aucun cœur, composantes moins une ; **0 quand le corps est mort**), cœur sur le réseau, maillage α de la
 composante principale ((E − V + 1) / (2V − 5)) et de son ossature, fragilité (part de la longueur de l'ossature dans
 des ponts qui isolent un gisement) et fragilité des liaisons.
 
@@ -408,7 +469,8 @@ Chaque écart a sa cause, vérifiée en la retirant :
    commun.
 
 Avec les réglages du portage (`--reglages portage` : 452 événements contre 476, 238 en commun), chaque écart vient d'un
-réglage (`--regle` pour l'attribuer) : **sursis 10 et sursisCourt 4** (structures visibles plus longtemps : 9 401
+réglage (`--regle` pour l'attribuer) : **sursis 10 et sursisCourt 4** (mesure faite avant D5, qui a retiré `sursisCourt`
+et ajouté la fin immédiate, que `--reglages prototype` retire aussi : `finImmediate` 0 ; structures visibles plus longtemps : 9 401
 présences de troncs au lieu de 9 090 ; avec le seul nom réservé retiré, 37 retours au lieu de 60 et 302 événements en
 commun) ; **nom réservé après la fin** (`memoireNom` 300 : la même structure revenue reprend son nom ; avec les seuls
 sursis du prototype, 138 naissances au lieu de 179, 101 retours au lieu de 60, 360 en commun) ; **démentis** : aucun
@@ -611,6 +673,134 @@ l'élagage (`elaguer`, 565e), un renommage par clé (`renommer`, 820e) ; `aminci
 comptait 11, dont un nom repris (`bilan`) et une liaison de plexus (`plexus`), que le tour 2 a retirés avec ceux des
 démentis. Le prototype : 25,8 Kio par passe en médiane en cours de partie dans ses mesures.
 
+#### Lot 0b, tâche 12 : zéro désoptimisation, zéro allocation par passe (cahier du jalon 1, § 7.4)
+
+Mesure de confiance : celle de l'essai `tests/structures-moteur.test.mjs` (partie de référence neuve, graine 7, joueur
+scripté, 1 000 passes ; trois relevés de `heapUsed` par le même appel, compilations en tâche de fond installées hors des
+fenêtres). Six exécutions, deux à la fois : 897 des 899 passes sans événement à 0 octet (médiane 0), aucune passe non
+nulle après la 300e, 640 octets en tout sur les 300 premières (deux passes de la première centaine, 408 octets au plus),
+0,7 octet par passe en moyenne ; la passe, événements compris, alloue 51 Kio pendant les 3 000 premiers tics, le reste du
+tic 44,3 Mio. Avant les dernières corrections de la tâche : 15 passes de 400 à 960 octets après la 300e (6 640 octets) ;
+au début du lot, de 456 à 485 octets par passe en moyenne (mesure de l'essai). L'essai l'exige désormais : médiane nulle
+et plus un octet après la 300e passe (il échoue sur le code d'avant ces corrections : 15 passes, 6 640 octets).
+
+Ce que chaque correction a retiré (trouvé par la mesure étape par étape, puis par les traces du moteur : `--trace-opt`,
+`--trace-deopt`, `%GetOptimizationStatus`, profil d'échantillonnage du tas sur une fenêtre de passes) :
+
+- **Démentis.** La visibilité des pistes était lue par une petite fonction appelée de trois endroits de `dementir`, que
+  le moteur n'intégrait pas toujours : elle tournait sans être compilée (« baseline »), chaque case lue mise en boîte
+  (5 Kio sur onze passes vers la 450e). Elle est lue une fois, au début de `dementir` (`X.visibles`).
+- **Index des sites.** `majSites` rend la main dès sa première ligne quand rien n'a changé ; le moteur, qui compte les
+  instructions exécutées, ne la recompilait qu'à la première passe d'une partie (2,7 Kio sur les dix premières passes).
+  Le rodage refait l'index toutes les seize passes, comme les distances entre gisements et les chemins du tableau de bord.
+- **Annonces du réseau.** Les deux passes d'essai d'un monde neuf (`essaiReseau`), qui créent les objets des annonces
+  sans les publier, ne servent plus après la chauffe, dont les mondes les ont déjà faites (1,2 Kio sur deux passes).
+- **Moyennes de coordonnées** (avancées, isthmes). Elles passaient par une petite fonction de division, intégrée ou non
+  selon le moment où le moteur compilait `avancees` : deux parties neuves sur six allouaient 1,5 Kio de plus sur leurs 300
+  premières passes, puis 32 octets dans deux passes. Les deux entiers passent par un tableau de décimaux (`X.quot`) :
+  la division ne voit que des décimaux, mêmes valeurs au bit près ; six parties sur six sont ensuite identiques.
+- **Amincissement après une coupe.** Le coin d'une équerre, redevenu simple quand l'élagage coupe l'éperon qui y était
+  attaché, n'était jamais retiré pendant la chauffe : `reamincir`, compilé vers la 375e passe, allouait de 3 à 4 Kio
+  avant. Le rodage a une branche en équerre avec un éperon d'une cellule à son coin (une cellule retirée par passe).
+- **Événements.** L'objet est écrit d'un seul tenant dans l'ordre des champs de `publier` (qui le recopiait champ par
+  champ), chaque case de la piste lue une fois, et les formes de l'objet `valeurs` sont préparées au chargement (champs
+  quelconques : un nombre y est rangé tel quel, sans boîte à part) : de 1,3 à 1,7 Kio par événement à de 0,4 à 0,8 Kio.
+- **Branches rares sans court-circuit** (le premier cas d'une partie ne désoptimise plus la fonction) : chaînes fermées
+  des troncs, chaîne d'empreinte trop courte, brin isolé à l'élagage, garde des faces nourries, dilatation au bord de la
+  maille dans l'appariement ; distances des paires neuves calculées dans le code compilé des chemins (`ligneLibre` en
+  entiers) ; `visee` d'une scène rangée en petit entier (un décimal changeait la forme de l'état de l'organisme).
+
+Désoptimisations des structures après le tic 0 (`--trace-deopt`) : aucune dans la partie de référence (graine 7,
+10 000 tics), la scène de croissance (graine 5, 12 500 tics, trois traces), la partie graine 1 et l'exploration graine 8
+(`tests/tic.test.mjs`, corps seul puis avec la passe, quatre essais dont l'appel au tic 3 000). Le tic seul, sur 5 000 tics
+après 2 000 de chauffe (`tools/alloc.mjs --structures`, mesure 2) : 69 672 octets pour 213 événements publiés dont 86 des
+structures (partie graine 1 ; corps seul : 14 000 octets pour 127 événements), 2 320 octets sans aucun événement des
+structures (exploration graine 8 ; corps seul : 128) ; avant la tâche, 313 504 octets (cahier), puis 322 656 sur le code
+d'avant (même essai).
+
+Chauffe : 0,83 s en médiane au chargement (de 0,68 à 0,97 s, sept essais entrelacés) contre 0,27 s (de 0,24 à 0,31 s)
+pour la v2 (80bce8e) ; le rodage en prend de 0,43 à 0,68 s (5 000 passes d'environ 90 µs). Une seconde installation dans le
+même processus : de 6 à 10 ms, comme la v2.
+
+Restes :
+
+- Scène de croissance (graine 5, jusqu'à la mort du corps, 687 passes sans événement) : dans quatre exécutions sur six,
+  685 passes à 0 octet, deux passes non nulles dans la première centaine (6 Kio, dont une de 5,6 Kio) ; dans les deux
+  autres, de 15 à 16 Kio de plus sur une vingtaine de passes entre la 1 000e et la 1 100e, pendant que le corps meurt,
+  sans désoptimisation (trois traces) et sans que la fonction en cause soit trouvée (la mesure étape par étape, qui
+  change les compilations, ne le reproduit pas en quatre exécutions). Le même reste apparaît sans la branche en équerre
+  du rodage (deux exécutions sur six).
+- `tools/alloc-structures.mjs` reste bruité : ses 25 relevés de la ligne « tableau, suivi et événements » sont pris dans
+  la même fenêtre, et son relevé à vide s'étalonne mal (jusqu'à −349 octets par passe dans la partie de référence). Sa
+  scène de croissance donne 673 octets par passe en tout (v2 : 4 428), « hors tableau, suivi et événements » −65 (v2 :
+  2 969) et 210 dans les passes sans événement (v2 : 360) : la mesure de l'essai ci-dessus tranche.
+
+#### Lot 0b, tâche 13 : sursis selon D5 (cahier du jalon 1, § 7.4)
+
+La règle est décrite au § 5 (bilan). Essais (`tests/structures-suivi.test.mjs`, vus échouer sur le code d'avant : une
+avancée absente devenait latente à la 5e passe, un tronc tranché restait visible, en sursis) : un tronc tranché (coupe
+de 3 cellules au milieu d'une veine de 15) et le pont qu'il portait sortent de la liste à la passe suivante, leurs fins
+datées de leur dernière observation, alors que la même absence sans coupe garde le tronc visible ; une diagonale de leur
+veine fermée par une cellule d'un autre organisme fait de même ; une avancée absente 10 passes reste visible, latente à
+la 11e, finie à la 26e ; un pont absent 55 passes reste latent, fini à la 56e (le tronc de la même veine à la 26e) ;
+chaque fin est datée de la dernière observation. Chacune des deux parties de la fin immédiate est nécessaire à un essai :
+sans les cellules, l'essai du tronc tranché échoue ; sans les arêtes, celui de la diagonale fermée.
+
+Deux effets dans la chauffe et le moteur. L'avancée du rodage, qui meurt et renaît par cycles de 8 passes, finit
+désormais à chaque cycle et renaît sous un nom neuf (640 naissances et 643 fins d'avancées dans la chauffe, au lieu de 16
+naissances, 18 fins et 624 retours) ; evenement, appelé deux fois plus, y est compilé par le moteur, sur ces seules avancées : son écriture de
+la part lissée, réservée aux troncs, n'avait alors rien vu, et la première annonce d'un tronc d'une partie le
+désoptimisait (exploration graine 8 avec un appel au tic 3 000 : trois essais sur quatre, au tic 3 292). Toutes les
+valeurs d'un événement passent désormais par la même écriture (NOMS_EVENEMENT : les attributs, puis la part lissée d'un
+tronc) : aucune désoptimisation sur six essais, ni dans la partie graine 1 (trois essais) ni dans l'exploration graine 8
+sans appel (deux essais).
+
+Constat, hors du lot : la squelettisation lie les cellules 8-voisines du masque sans lire l'ouverture des diagonales
+qu'un autre organisme ferme (seuls les coins de mur sont lus : `coupesDe`, extraction.js). Une diagonale d'un tronc
+fermée par une cellule d'un rival ne coupe donc pas le tronc aux yeux de la détection : il reste observé (14 cellules,
+trois passes de suite, dans le monde dessiné de l'essai) et la fin immédiate, qui ne vaut que pour une structure
+absente, ne joue pas.
+
+#### Lot 0b, restes du contrôle des structures (cahier du jalon 1, § 7.4)
+
+- **Démentis par le nœud entier.** À l'assemblage, le nœud d'un site absorbe les jonctions voisines reliées à son disque
+  par un segment court ; `dementir` ne lisait du nœud que le disque (`siteCells`), et une boucle qui passe par une jonction
+  absorbée peut commencer à trois cellules du disque, hors de la dilatation de 2 de la charnière (contrôle : obstacle,
+  graine 8, CH1 aux tics 5 059 et 5 069). `assembler` chaîne désormais les cellules de chaque nœud (ses proto-nœuds et
+  les cellules de ses segments internes : `ncTete`, `ncSuiv`, tableaux de travail), et `etendre` (suivi.js) fait valoir à
+  une cellule de nœud le disque de son site et ces cellules, dans l'empreinte en sursis comme dans celle de la structure
+  observée (§ 5). Essai dessiné d'après la reproduction du contrôle (structures-suivi.test.mjs, « une charnière sur un
+  gisement et une boucle par une jonction que son nœud a absorbée ») : J de rayon 2, jonctions KN et KS à deux cellules
+  du disque, absorbées, veines des autres gisements qui en partent en diagonale (boucles à trois cellules du disque) ou à
+  l'horizontale. Avant la correction, sens 1 (la charnière en sursis, trois boucles fermées) : 5 passes où charnière et
+  boucles sont affichées ensemble en diagonale, aucune à l'horizontale (déjà vue par le disque dilaté de 2) ; sens 2 (la
+  veine nord coupée : J redevient une charnière, sans pont ; la boucle nord, en sursis, passe par KN) : 2 passes dans les
+  deux variantes (la boucle n'est dilatée que d'une cellule). Après : aucune. Essai de partie demandé par le cahier
+  (structures-parties.test.mjs : obstacle, graines 7 à 9, 600 s ; nœud lu dans les tableaux de l'extraction, sans le
+  suivi, une boucle « passe par le nœud » quand une de ses cellules est à au plus une cellule du disque ou d'un proto-nœud
+  absorbé) : aucune paire en contradiction, avant comme après la correction ; paires charnière–boucle affichées, dont
+  par le nœud, et dont l'une en sursis : graine 7, 60, 54, 0 ; graine 8, 813, 411, 42 ; graine 9, 438, 78, 0, mêmes
+  nombres avant et après. Le même critère, sur le code du contrôle (`v2-structures` à 738c4e9, graine 8), trouve les 2
+  passes du contrôle (CH1 en sursis, 6 et 7 passes d'absence, sur B2 observée, nœud de 16 cellules) : le cas ne se
+  reproduit plus sur le code du lot, et l'essai dessiné le garde.
+  Désoptimisations après le 1 000e tic, passe comprise : aucune sur l'obstacle (graines 7 à 9) ni sur la partie (7 et 9) ;
+  sur la partie graine 8, `reprendre` au tic 2 200, déjà là avant ce changement (régression de la tâche 13, ci-dessous).
+- **Régression de la tâche 13, corrigée.** La chauffe ne fait plus aucune reprise d'identité (son avancée finit et renaît
+  au lieu de revenir), et la première reprise d'une partie désoptimisait `reprendre` (partie de référence graine 8, tic
+  2 200, « Insufficient type feedback for unary operation » : le compte des cellules communes n'avait jamais été
+  incrémenté ; rien à 7b74fba, la tâche 12). Le compte et le choix de la meilleure piste sont écrits sans branche ;
+  l'essai de désoptimisation du tic (tic.test.mjs) joue aussi la partie graine 8, et échouait avant. Balayage après la
+  correction (`desoptimisations` de tools/desopt.mjs, passe comprise, 6 000 tics, après le 1 000e) : aucune dans les
+  fonctions de la passe, partie graines 1 à 12, exploration graines 1 à 5 et 7 à 9, deux organismes, deux nutriments,
+  gélose, réseau, obstacle et partie des essais de structures graines 7 à 9. Restent, hors de la passe et sans elle
+  aussi (corps seul) : `enterrer` (exploration graine 7, tic 2 200), `coeursProvisoires` (deux organismes, tic 5 500 ;
+  réseau, tic 4 600, avec `surGisement`).
+- **Un gisement épuisé reste un site** (décision du directeur) : § 2, § 11 ; essai « un gisement épuisé reste un site »
+  (structures.test.mjs), qui passe d'emblée (il fixe le comportement que la décision garde) et échoue si `ancrer`
+  n'ancre que les cellules encore nourricières.
+- **Retours dans la lecture stricte** : § 10.4 (tableau « Lot 0b »). **Coût (J1-13b)** : mesure entrelacée contre `v2`,
+  au meilleur essai et en médiane, § 10.5 (« Lot 0b »).
+
 ### 10.4 Stabilité — `node tools/stabilite-structures.mjs --scene jeu|obstacle [--bruit 0.15]`
 
 Mesures après 30 s, à chaque passe ; persistance du squelette dans les deux sens (cellules de t + 1 présentes à une
@@ -636,6 +826,26 @@ comptés comme des retours, les retours par vie de tronc seraient de 0,17 et 0,2
 lu ainsi, l'obstacle sans bruit dépasse 0,2 (6 retours pour 24 vies au lieu de 5 pour 25). La colonne « < 30 s liste,
 vue » de l'outil donne les deux comptes, par type ; ponts et charnières n'ont aucun nom repris en moins de 30 s (leur fin
 vient 55 passes après la dernière observation).
+
+**Lot 0b : retours par vie dans la lecture stricte** (décision du directeur, cahier du jalon 1, § 7.4 : un nom repris
+moins de 30 s après sa sortie de la liste visible est un retour, l'absence comptée depuis la sortie de la liste). L'outil
+ne voyait plus aucun événement depuis la tâche 6 du lot 0b : il ne gardait que ceux des tics multiples de 10, et la passe
+de l'organisme 1 a lieu aux tics ≡ 1 (« troncs annoncés 0 ») ; il les accumule désormais jusqu'à sa mesure. Après la
+tâche 13 et les restes du contrôle, graines 7 à 9, 600 s, bruit 0 (`node tools/stabilite-structures.mjs --scene
+obstacle|jeu --graines 7,8,9`), retours par vie dans la lecture stricte (entre parenthèses, l'absence depuis la dernière
+observation) :
+
+| scène | troncs (annoncés, retours, noms repris < 30 s hors de la liste) | ponts | charnières |
+|---|---|---|---|
+| obstacle | 0,04 (0,04) — 22, 1, 0 | 0,22 (0,22) — 29, 7, 0 | 0,22 (0,22) — 27, 7, 0 |
+| partie de référence | 0,32 (0,22) — 25, 6, 2 | 0,14 (0,14) — 36, 6, 0 | 0,22 (0,22) — 25, 7, 0 |
+
+Le même outil, corrigé de même, sur le code de la tâche 12 (7b74fba, avant D5) : obstacle identique ; partie, troncs
+0,32 (0,22), ponts 0,19 (0,19), charnières 0,22 (0,22). D5 et les démentis par le nœud entier n'ajoutent donc aucun
+retour (un pont de moins dans la partie). Le critère de 0,2 retour par tronc annoncé n'est pas tenu dans la partie sur
+ces trois graines, lu strictement (0,32 : deux troncs repris moins de 30 s après leur sortie de la liste, comptés comme
+des retours), ni sans cette lecture (0,22) ; il l'est dans l'obstacle. Au contrôle (code de 738c4e9, autres mesures), les
+charnières donnaient 0,19 avec les démentis étendus, le tronc 0,25 dans l'obstacle.
 
 | scène | nœuds par passe (variation) | persistance t→t+1 / t+1→t | base seuil seul | troncs < 15 s | renaissances troncs / ponts / charnières | noms repris troncs / ponts / charnières | retours par vie de tronc (absence hors de la liste) | contradictions affichées (charnière et boucle observées toutes deux) | événements / min |
 |---|---|---|---|---|---|---|---|---|---|
@@ -714,6 +924,39 @@ première) ; médiane des 5 essais, entre parenthèses le meilleur, puis le pire
   à 0,84, pire passe 3,75 et 4,34 ms en médiane des essais (9,53 et 5,67 au pire), quand le calcul pur témoin voit des
   trous de 1,6 à 8,6 ms ; à charge 1,5 à 1,7, au tour 1 : 0,86 à 1,56 ms (tableau ci-dessous).
 
+**Lot 0b (cahier du jalon 1, § 7.4, J1-13b) : mesure entrelacée contre `v2`.** Base : `v2` à 80bce8e (sans les lots 0a
+et 0b), extraite par `git archive` ; autre : j1-corps à 73e1f8d (tâches 12 et 13 et restes du contrôle). Commandes :
+`node tools/cout-entrelace.mjs --base <arbre de 80bce8e> --scene maille --essais 7`, puis `--scene gelose --essais 7`,
+puis `--scene jeu --essais 5`. Médiane des essais, entre parenthèses le meilleur essai, puis le pire des essais ; charge
+(moyenne sur une minute, 4 cœurs) relevée avant chaque essai :
+
+| scène | charge | version | moyenne (ms) | 99e centile | pire passe | ramassages par essai |
+|---|---|---|---|---|---|---|
+| graphe maillé, pas 5, 300 passes (9 845 cellules) | 0,27–0,56 | v2 | 3,96 (3,78) | 8,90 (6,76) | 11,2 (9,03) ; 13,3 | 1 à 3 |
+| | | lot 0b | 3,76 (2,93) | 8,51 (5,73) | 9,20 (5,92) ; 12,0 | 0 |
+| — première minute (60 passes) | | v2 | 4,21 (3,04) | 11,2 (8,96) | 11,2 (8,96) ; 13,3 | 1 à 2 |
+| | | lot 0b | 3,52 (2,74) | 7,61 (5,58) | 7,61 (5,58) ; 9,73 | 0 |
+| — suite (240 passes) | | v2 | 3,96 (3,78) | 7,75 (6,50) | 9,03 (6,76) ; 12,8 | 0 à 1 |
+| | | lot 0b | 3,75 (2,98) | 8,40 (5,73) | 8,83 (5,92) ; 12,0 | 0 |
+| disque sur gélose, 2 225 cellules | 0,54–1,13 | v2 | 0,954 (0,881) | 1,89 (1,73) | 1,89 (1,73) ; 3,48 | 0 à 1 |
+| | | lot 0b | 0,837 (0,793) | 1,54 (1,16) | 1,54 (1,16) ; 3,28 | 0 à 1 |
+| partie de référence, graine 7, 600 s (442 cellules en moyenne, 1 033 au plus) | 0,25–0,78 | v2 | 0,310 (0,292) | 0,724 (0,673) | 0,954 (0,864) ; 5,80 | 0 |
+| | | lot 0b | 0,269 (0,253) | 0,584 (0,553) | 0,801 (0,785) ; 2,07 | 0 |
+
+- Vers 2 000 cellules : moyenne ≤ 1,5 ms **tenue** (0,837 en médiane, 0,964 au pire des essais) ; pire ≤ 5 ms **tenu**
+  dans chacun des 7 essais (3,28 au plus).
+- Graphe maillé au pas 5 : 99e centile ≤ 10 ms **tenu** en médiane (8,51) et au meilleur essai (5,73), et dans chacun
+  des 7 essais (9,55 au plus) ; moyenne ≤ 4 ms **tenue** en médiane (3,76) et au meilleur essai (2,93), 4 essais sur 7
+  sous 4 ms (les trois autres de 4,15 à 4,20), comme la base (4 sur 7, les autres de 4,38 à 4,50). La passe du lot ne
+  déclenche plus aucun ramassage (la base : de 1 à 3 par essai, presque tous dans la première minute), d'où la première
+  minute plus courte (99e centile 7,61 contre 11,2).
+- Partie de référence : moyenne 0,269 ms contre 0,310, 99e centile 0,584 contre 0,724, pire passe 0,801 ms en médiane
+  (2,07 au pire des essais ; le calcul pur témoin voit dans les essais du lot des trous jusqu'à 5,7 ms, et jusqu'à
+  1,0 ms dans ceux de la base).
+- Cette mesure est faite à charge basse (0,25 à 1,13) : la mesure du contrôle sous charge (99e centile de 8,6 à 12,3 ms
+  sur le graphe maillé, médiane 10,3) n'est pas refaite. Entre les deux versions, à charge égale, la passe du lot coûte
+  moins que celle de `v2` sur les trois scènes.
+
 Le code n'a pas changé pour le coût au tour 2 (décision 8 b). Mesures du tour 1, même outil, sans entrelacement, avec
 les cibles du cahier alors en vigueur :
 
@@ -768,13 +1011,15 @@ D'où viennent les passes longues qui restent :
 
 | écart | raison |
 |---|---|
-| sursis 10 passes au lieu de 3 pour les types à éclipses (tronc, pont, charnière), `sursisCourt` 4 pour les autres | retours d'un tronc dans la liste visible sous 0,2 par tronc annoncé ; les autres types n'ont aucun retour de moins avec un sursis long et sont montrés plus longtemps sans être observés (§ 5, § 10.4) |
+| sursis 10 passes au lieu de 3, pour tous les types (D5 ; jusqu'à la tâche 13 du lot 0b : `sursisCourt` 4 pour les types autres que tronc, pont et charnière) | retours d'un tronc dans la liste visible sous 0,2 par tronc annoncé (§ 5, § 10.4) ; un seul sursis pour tous les types : décision D5, qui l'emporte sur la révision 3 |
+| fin immédiate d'une structure absente dont une cellule ou une arête de l'empreinte a été coupée ou est morte depuis sa dernière observation (`finImmediate` 1 ; prototype : 0) | D5 : une structure tranchée ou morte quitte la liste à la passe suivante au lieu d'y rester son sursis (§ 5) |
 | nom réservé après la fin (`memoireNom`, 300 passes) : la même structure qui revient reprend son nom (« retour ») | le nom ne change plus sur une veine immobile : renaissances de ponts 12,3 % → 0, de charnières 10,2 % → 0 (§ 5, § 10.4) |
 | démentis : une coupe (pont, charnière) et une boucle, un tronc et une empreinte, visibles, jamais affichés sur les mêmes cellules ; celle qui est en sursis devient latente | deux affirmations contraires à l'écran (partie 56, obstacle 126 passes × paires coupe et boucle → 0, mesure du § 10.4) ; prix : retours de ponts dans l'obstacle 0,12 → 0,39, de charnières 0,03 → 0,19 (§ 5) |
 | `reamincir` après l'élagage | squelette mince : pas de boucle sans aire comptée comme un cycle sans face (§ 2, § 10.1) |
 | fermeture : une cellule d'un autre organisme compte comme un mur ; une face compte le corps d'un rival à part du vide | deux veines de part et d'autre d'un brin d'un rival ne se soudent pas en un cordon qui l'englobe (§ 2, § 3) |
 | diagonale du masque coupée au coin d'un mur, sauf si l'arête est une veine ou si l'autre cellule de coin est dans le masque | consigne 4 : rien ne passe en diagonale entre deux murs (§ 2, § 3) ; là où le masque passe par l'autre coin, l'amincissement reste celui du prototype (décision 8 e : cadre de 4 × 2 avec un mur au coin, aire 8 et pas de boucle ; mur d'une cellule dans un cordon de 3, pas de cycle) |
-| site : amas de gisements collés (8-connexité, sauf une diagonale au coin d'un mur), un seul nœud | les grains du prototype, qui sont des composantes de cellules nourricières : des gisements collés (chaîne dont un maillon n'a pas de veine, contact par un coin) sont un seul nœud ; avec un nœud par gisement, un cycle perdu ou un faux pont et une fausse charnière (défaut 2, § 2) |
+| site : amas de gisements collés (8-connexité, sauf une diagonale au coin d'un mur), un seul nœud | comme les grains du prototype (composantes de cellules nourricières), des gisements collés (chaîne dont un maillon n'a pas de veine, contact par un coin) sont un seul nœud ; avec un nœud par gisement, un cycle perdu ou un faux pont et une fausse charnière (défaut 2, § 2) |
+| un gisement épuisé reste un site, et son amas ne change pas : les sites suivent la carte des gisements, les grains du prototype suivaient la nourriture | décision du directeur (cahier du jalon 1, § 7.4) : les veines qui n'y portent plus rien maigrissent d'elles-mêmes, et les structures suivent les veines ; le prototype coupait une chaîne G1 – G2 – G3 au milieu épuisé en T1 T2 P1 P2 PA1, le portage garde T1 T2 B1 (§ 2) |
 | boîte des faces : toutes les cellules d'un nœud fusionné | une face qui longe un proto-nœud fusionné n'est pas perdue dans l'extérieur : graine 13, bruit 0,15, un anneau de 65 cellules vu pendant 28 passes par le portage seul (§ 3, § 10.1) |
 | suivi : cellules propres des pistes peintes par-dessus leurs dilatations | deux pistes voisines (deux troncs de part et d'autre d'un mur mince) ne se volent plus leurs votes (§ 5) |
 | cellules lues par indice | le résultat ne dépend que de l'état du monde, pas de l'ordre des naissances (§ 10.1) |

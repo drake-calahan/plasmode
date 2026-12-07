@@ -15,7 +15,7 @@ import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps, CUMULS } from '../src/logique/corps.js';
 import { poserGisement } from '../src/logique/sol.js';
 import { semer, installerVisee } from '../src/logique/scenes.js';
-import { REGLABLES } from '../src/logique/parametres.js';
+import { BORNES } from '../src/logique/parametres.js';
 import { commandeAuHasard, installerCommandesEssai } from './aides.mjs';
 
 /**
@@ -43,7 +43,7 @@ function surveillant(monde, message, { converge = true } = {}) {
     // cellule (stock mobile, réserve, chantier) ni aucun trésor n'est négatif au-delà de l'arrondi (un chantier vidé par
     // l'épaississement peut finir à −10⁻¹⁹)
     for (const o of monde.organismes.slice(1)) for (let k = 0; k < K; k++) {
-      if (!(o.etat.tresor[k] >= 0)) assert.fail(`${message}, tic ${monde.tic}, organisme ${o.id}, nutriment ${k} : trésor ${o.etat.tresor[k]}`);
+      for (const H of o.etat.coeurs) if (!(H.tresor[k] >= 0)) assert.fail(`${message}, tic ${monde.tic}, organisme ${o.id}, nutriment ${k} : trésor ${H.tresor[k]}`);
       for (let a = 0; a < o.n; a++) for (const nom of ['phi', 'provision', 'chantier']) {
         const i = o.liste[a], v = monde[nom][k][i];
         if (!(v >= -1e-12)) assert.fail(`${message}, tic ${monde.tic}, organisme ${o.id}, nutriment ${k}, cellule ${i} : ${nom} ${v}`);
@@ -60,7 +60,7 @@ test('sorties bornées : une cellule maigre à pointe dirigée, sous son cœur, 
     const org = creerCorps(monde, { surcharges: K === 2 ? { composition: [1.5, 0.5] } : {} });
     semer(monde, org, 12, 12, 0, { m, phi: 0.65, psi: 0.2 });
     soumettre(monde, { type: 'appeler', org: 1, x: 18, y: 12 });
-    soumettre(monde, { type: 'regler', org: 1, nom: 'gPointe', valeur: gPointe });
+    org.P.gPointe = gPointe;   // (avant le premier tic, comme le faisait regler, qui ne le règle plus : cahier du jalon 1, § 7.4, tâche 10)
     const verifier = surveillant(monde, `K ${K}, m ${m}, gPointe ${gPointe}`);
     for (let t = 0; t < 600; t++) { avancer(monde); verifier(); }
   }
@@ -76,7 +76,7 @@ test('sorties bornées même sans résolution : solveur arrêté avant sa premi�
     const org = creerCorps(monde, { surcharges: { iterationsMax, ...(K === 2 ? { composition: [1.5, 0.5] } : {}) } });
     semer(monde, org, 12, 12, 1, { m, phi: 0.65, psi: 0.2 });
     soumettre(monde, { type: 'appeler', org: 1, x: 18, y: 12 });
-    soumettre(monde, { type: 'regler', org: 1, nom: 'gPointe', valeur: gPointe });
+    org.P.gPointe = gPointe;   // (avant le premier tic, comme le faisait regler, qui ne le règle plus : cahier du jalon 1, § 7.4, tâche 10)
     const verifier = surveillant(monde, `iterationsMax ${iterationsMax}, K ${K}, m ${m}, gPointe ${gPointe}`, { converge: false });
     for (let t = 0; t < 600; t++) { avancer(monde); verifier(); if (org.etat.reduction > 0) reduites++; }
   }
@@ -99,7 +99,7 @@ function mondeTire(graine) {
   const nOrg = 1 + A.entier(3), composition = Array.from({ length: K }, (_, k) => k === 0 ? 1.5 : 0.2 + 1.5 * A.suivant());
   for (let o = 0; o < nOrg; o++) {
     const surcharges = { composition };
-    for (const [nom, b] of Object.entries(REGLABLES)) {
+    for (const [nom, b] of Object.entries(BORNES)) {
       if (A.suivant() < 0.5) continue;
       const tirer = () => { let v = b.min + A.suivant() * (b.max - b.min); if (b.pas > 0) v = Math.min(b.max, Math.round(v / b.pas) * b.pas); return v; };
       surcharges[nom] = b.parNutriment ? Array.from({ length: K }, tirer) : tirer();
