@@ -44,7 +44,7 @@ import { ordre, publier, rangerAnnonces } from './monde.js';
 import { verserBrule } from './corps.js';
 import { onde } from './pouls.js';
 import { blocDe } from './pointes.js';
-import { crediterTresor, lobeGras, evaluerRepu, plafondCoeur, COEUR_DETRESSE } from './coeur.js';
+import { crediterTresor, lobeGras, evaluerRepu, plafondCoeur, COEUR_DETRESSE, COEUR_SORTIE } from './coeur.js';
 
 /**
  * Interrupteurs d'essai des tests (des mutations qui doivent faire échouer leur test ; 0 en jeu) : psiLobe, ψ = res/(capR·m)
@@ -338,10 +338,12 @@ function transporterOrganisme(monde, org) {
     lobeN[h] = nn;
   }
   hKH[0] = 0; repuH[0] = 1; retientH[0] = 0;
-  // cœur en détresse (arbitrage 1 du directeur sur la correction 3 du lot A) : le corps de sa cellule (son étiquette du
-  // dernier calcul des corps, composerCorps ; les cellules mortes depuis n'y sont plus) compte moins de COEUR_DETRESSE
-  // cellules. Une cellule née depuis ce calcul a le corps 0 : un cœur posé dessus n'est pas en détresse avant le calcul
-  // suivant. Compté à chaque tic, sans branche, depuis l'état déclaré (corps, proprio) : une reprise d'instantané le retrouve.
+  // cœur en détresse (arbitrage 1 du directeur sur la correction 3 du lot A, révisé par l'arbitrage 2 sur la correction 4 ;
+  // coeur.js, COEUR_DETRESSE) : la taille du corps de sa cellule (son étiquette du dernier calcul des corps, composerCorps ;
+  // les cellules mortes depuis n'y sont plus), comptée à chaque tic, sans branche. Une cellule née depuis ce calcul a le
+  // corps 0 : un cœur posé dessus garde son état jusqu'au calcul suivant. L'état (H.detresse, H.arme) est déclaré : une
+  // reprise d'instantané le retrouve. Il s'arme à COEUR_SORTIE cellules ; armé, il entre en détresse sous COEUR_DETRESSE
+  // cellules, et en sort à COEUR_SORTIE cellules ou plus (hystérésis).
   const corpsC = monde.corps, labH = T.labH, tailleH = T.tailleH, detH = T.detresseH;
   for (let h = 0; h < 4; h++) { labH[h] = -1; tailleH[h] = 0; detH[h] = 0; }
   for (let h = 0; h < nH; h++) { const c = coeurs[h].cellule, cv = c >= 0 ? c : 0; labH[h] = (c >= 0) & (proprio[cv] === id) ? corpsC[cv] : -1; }
@@ -350,7 +352,12 @@ function transporterOrganisme(monde, org) {
     tailleH[0] += lab === labH[0] ? 1 : 0; tailleH[1] += lab === labH[1] ? 1 : 0;
     tailleH[2] += lab === labH[2] ? 1 : 0; tailleH[3] += lab === labH[3] ? 1 : 0;
   }
-  for (let h = 0; h < nH; h++) detH[h] = (labH[h] > 0) & (tailleH[h] < COEUR_DETRESSE) ? 1 : 0;
+  for (let h = 0; h < nH; h++) {
+    const H = coeurs[h], connu = labH[h] > 0 ? 1 : 0, t = tailleH[h], grand = connu & (t >= COEUR_SORTIE ? 1 : 0);
+    const arme = (H.arme === 1 ? 1 : 0) | grand, entre = arme & connu & (t < COEUR_DETRESSE ? 1 : 0);
+    const d = ((H.detresse === 1 ? 1 : 0) | entre) & (grand ^ 1);
+    H.arme = arme; H.detresse = d; detH[h] = d;
+  }
   const mutPsi = MUTATIONS.psiLobe | 0, retenueLobe = P.retenueLobe === 1 ? 1 : 0, sLow = P.sFaim, modulation = P.modulationCoeur;
   const { x, x0, b, dg, S, C, iK, d0: d0t, dT: dTt, aGk: aGkt, kr: krt, psi: psit, J: Jt, qP, qR, vide } = T;
   let iterations = 0, baryP = 0, baryX = 0, baryY = 0, reduction = 0;
@@ -364,18 +371,12 @@ function transporterOrganisme(monde, org) {
     // le puits d'un cœur, gCoeur·(1 + pCoeur·w_c), est éteint quand il est repu de ce nutriment (repu et trésor à 0,9 du
     // plafond au moins : une dépense sous ce seuil le rallume au tic suivant) ; retenueLobe : la réserve d'une cellule du
     // Lobe d'un cœur ne rend rien tant que son trésor est à 0,9 du plafond, sauf en famine
-    // un cœur en détresse n'a pas de puits ; son trésor dégèle vers sa cellule au rythme du puits, hK = gCoeur·(1 +
-    // pCoeur·w_c) : q = hK·phiCoeur·dt par tic (le débit du puits, rendu à sa cellule), au plus le trésor ; φ_c += q / C,
-    // C = capacite·m + capaciteVeine·vol (matière exacte). (Mesuré contre le pas symétrique du puits, hK·(phiCoeur − φ_c)⁺,
-    // qui ne rend presque rien à une cellule déjà près de phiCoeur : la boîte de J1-08 gardait alors des organismes d'une ou
-    // deux cellules, trésor à moitié plein, au tic 12 000 ; docs/v2/j1/lot-a.md, § 14.1.)
+    // un cœur en détresse (detH) n'a pas de puits, et pas de dégel : son trésor reste gelé (arbitrage 2 du directeur sur
+    // la correction 4 du lot A : le dégel de la correction 4 vidait le trésor en oscillant, docs/v2/j1/lot-a.md, § 15.2)
     for (let h = 0; h < nH; h++) {
       const H = coeurs[h], r = h + 1, haut = H.tresor[k] >= 0.9 * plafondCoeur(monde, org, k, h) ? 1 : 0, det = detH[h];
       const hk = gC * (1 + modulation * ondeH[r]);
       hKH[r] = det === 1 ? 0 : hk; repuH[r] = (H.repu[k] === 1 ? 1 : 0) & haut; retientH[r] = retenueLobe & haut; upH[r] = 0;
-      const c = H.cellule, cv = c >= 0 ? c : 0, Cc = cap * m[cv] + capV * vol[cv], t = H.tresor[k], gdt = hk * dt;
-      const q0 = phiC * gdt, qm = q0 < t ? q0 : t, q = (det === 1) & (Cc > 0) ? qm : 0;
-      H.tresor[k] = t - q; phi[cv] = phi[cv] + (Cc > 0 ? q / Cc : 0);
     }
     for (let a = 0; a < n; a++) {
       const i = liste[a], mi = m[i], vi = vol[i], Cm = cap * mi + capV * vi, Ct = Cm * iDt; C[a] = Cm;

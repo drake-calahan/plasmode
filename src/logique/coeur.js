@@ -27,13 +27,17 @@ import { nouveauCoeur } from './corps.js';
  */
 export const PLAFONDS = [null, [60, 0, 0], [120, 60, 0], [200, 80, 45]];
 /**
- * Cœur en détresse (arbitrage 1 du directeur sur la correction 3 du lot A, 07/12, 16 h 10) : un cœur dont le corps compte
- * moins de COEUR_DETRESSE cellules (transport.js, compté à chaque tic). Il n'est jamais repu (evaluerRepu ; le plancher
- * d'empreinte de tissu.js ne s'applique donc pas), son puits vers le trésor est coupé (hK = 0), et son trésor dégèle vers sa
- * cellule au rythme du puits (transport.js), matière exacte, pour qu'il repousse. Trésor vide et cellule qui meurt : la
- * partie est perdue comme avant.
+ * Cœur en détresse (arbitrage 1 du directeur sur la correction 3 du lot A, 07/12, 16 h 10 ; révisé par l'arbitrage 2 sur
+ * la correction 4, 07/12, 17 h 35). La détresse est un état du cœur (H.detresse), avec une hystérésis : un cœur y entre
+ * quand le corps de sa cellule compte moins de COEUR_DETRESSE cellules, et en sort quand il en compte COEUR_SORTIE ou
+ * plus ; elle ne s'arme (H.arme) qu'après que ce corps a compté COEUR_SORTIE cellules au moins une fois (la graine de
+ * 13 cellules de la scène de référence n'est pas en détresse au départ). Compté à chaque tic par le transport. Un cœur
+ * en détresse n'est jamais repu (evaluerRepu ; le plancher d'empreinte de tissu.js ne s'applique donc pas) et son puits
+ * vers le trésor est coupé (hK = 0). Il n'a pas de dégel : son trésor reste gelé (le dégel de la correction 4 est retiré).
+ * Cellule qui meurt : la partie est perdue comme avant.
  */
 export const COEUR_DETRESSE = 15;
+export const COEUR_SORTIE = 20;
 /** Plafond d'un relais ou d'un cœur provisoire, à tout acte (hors d'un lieu : pas de plafond). */
 export const PLAFOND_PROVISOIRE = [40, 20, 15];
 
@@ -158,7 +162,7 @@ export function evaluerRepu(monde, org) {
       let res = 0, rc = 0;
       for (let a = 0; a < n; a++) { const i = liste[a]; res += prov[i]; rc += capR2 * m[i]; }
       const plafond = plafondCoeur(monde, org, k, c), t = H.tresor[k], avant = H.repu[k];
-      // (un cœur en détresse, monde.travail.detresseH, calculé par le transport de ce tic, n'est jamais repu)
+      // (un cœur en détresse, monde.travail.detresseH, posé par le transport de ce tic, n'est jamais repu)
       const libre = T.detresseH[c & 3] === 1 ? 0 : 1;
       const plein = (t >= plafond) & (res >= 0.95 * rc), devient = (avant === 0) & plein & libre, garde = (avant === 1) & (t >= 0.9 * plafond) & libre;
       H.repu[k] = devient | garde;

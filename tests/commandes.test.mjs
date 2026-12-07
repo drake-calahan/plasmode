@@ -255,12 +255,8 @@ test('regler : cran et curiosite seulement, valeurs de la table, verrou de 300 t
     [{ parametre: 'curiosite', valeur: 3 }, 'valeur invalide'], [{ parametre: 'curiosite', valeur: -1 }, 'valeur invalide'], [{ parametre: 'curiosite', valeur: 0.5 }, 'valeur invalide'],
     [{ parametre: 'cran', valeur: 2, k: 0 }, 'valeur invalide'],
   ];
-  // (la migration de faim d'un cœur, coeurAffame et coeurDeplace, peut tomber au tic d'une commande : depuis le cœur en
-  // détresse, arbitrage 1 du directeur sur la correction 3 du lot A, la graine de ce petit monde, 13 cellules, en a une au
-  // tic du refus de « __proto__ » ; elle n'est pas un effet de la commande, et seule est écartée de la comparaison)
-  const vie = v => v.type === 'coeurAffame' || v.type === 'coeurDeplace';
   for (const [c, raison] of cas) {
-    const e = jouer(monde, { type: 'regler', org: 1, ...c }).filter(v => !vie(v));
+    const e = jouer(monde, { type: 'regler', org: 1, ...c });
     assert.deepEqual(e.map(v => [v.type, v.commande, v.raison, v.code]), [['refus', 'regler', raison, RAISONS[raison]]], JSON.stringify(c));
   }
   assert.equal(JSON.stringify(a.P), P, 'un refus ne change rien');
