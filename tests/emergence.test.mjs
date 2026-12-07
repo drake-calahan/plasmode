@@ -131,8 +131,8 @@ test('émergence : l\'exploration sans cible reste clairsemée, graine par grain
 // graines, la base du lot (ac0e1e2) manque déjà « le tiers lointain sous le proche à +180 s, graine par graine » (graines 7,
 // 8, 9, 13, 17 et 19) ; avec les cœurs du jalon 1 (migration de faim, cœur tué qui ne renaît pas : 15 cœurs sur 20 meurent
 // pendant la famine), elle manque aussi l'écart moyen de 0,03 à +180 s (0,021). Sur les graines 1 à 20, ces deux critères
-// sont écrits à part, tels quels, en mesure publiée (essai « todo » : joué et affiché à chaque fois, sans arrêter la
-// suite) ; l'essai d'avant le lot, sur les graines 1 à 5, reste une assertion entière (aucun critère n'est affaibli), comme
+// sont écrits à part, tels quels, en mesure publiée (essai joué et affiché à chaque fois ; il était marqué « todo »
+// jusqu'à l'arbitrage 2 du directeur sur le rapport de correction du corps, qui refuse la marque) ; l'essai d'avant le lot, sur les graines 1 à 5, reste une assertion entière (aucun critère n'est affaibli), comme
 // tous les autres critères, sur les 20 graines et sur les 5 premières.
 const GRAINES_FAMINE = Array.from({ length: 20 }, (_, a) => a + 1);
 let famine = null;
@@ -196,9 +196,10 @@ test('émergence : famine, à +180 s, le tiers lointain survit au plus comme le 
   assert.ok(moy(loin) <= moy(proche) - 0.03, `survie moyenne à +180 s : lointain ${moy(loin).toFixed(3)}, proche ${moy(proche).toFixed(3)}`);
 });
 
-test('émergence : famine, à +180 s, le tiers lointain survit au plus comme le proche dans chaque graine, et 0,03 au moins sous lui en moyenne (graines 1 à 20)', {
-  todo: 'critère qui ne tient pas sur les graines 1 à 20 : mesure publiée au rapport du lot 0a (docs/v2/j1/lot-0a.md), le directeur tranche (cahier du jalon 1, § 7.3, restes du contrôle du corps)',
-}, () => {
+// (Arbitrage 2 du directeur sur le rapport de correction du corps, cahier du jalon 1, fin du § 7.4 : un essai qui échoue
+// encore ne se marque pas TODO et garde son seuil ; il reste en échec, ses mesures au rapport, docs/v2/j1/correction-corps.md,
+// et le directeur tranche au contrôle du lot A. La marque TODO de cet essai est donc retirée, seuil inchangé.)
+test('émergence : famine, à +180 s, le tiers lointain survit au plus comme le proche dans chaque graine, et 0,03 au moins sous lui en moyenne (graines 1 à 20)', () => {
   const r = mesurerFamine(), loin = r.map(x => x.loin), proche = r.map(x => x.proche);
   // la mesure publiée : survie des deux tiers à +180 s, graine par graine, et l'écart moyen
   console.log(`famine, +180 s (lointain / proche) : ${r.map(x => `${x.graine} : ${x.loin.toFixed(3)} / ${x.proche.toFixed(3)}`).join(' ; ')} ; moyennes ${moy(loin).toFixed(3)} / ${moy(proche).toFixed(3)}`);
