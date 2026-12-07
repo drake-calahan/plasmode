@@ -77,9 +77,9 @@ export const SCALAIRES = {
   coeurMorceau: [0, '-', '0 en jeu : un cœur vivant ne change jamais de corps. 1, permis dans les seuls outils de mesure : un cœur dont le morceau (les cellules qui lui sont reliées par des pas ouverts) a moins de la moitié des cellules du corps passe, au plus une fois par seconde, dans le plus grand morceau si celui-ci a au moins 1,5 fois plus de cellules que le sien, sur sa cellule aux plus grosses veines (annoncé : coeurDeplace, cause « morceau »)'],
   faimCoeur: [0.05, 'concentration', 'à chaque fin de pouls, la faim d\'un cœur augmente de 1 si le surplus de sucre de sa cellule (phi − phiCoeur) est sous ce seuil, et revient à 0 sinon ; à 3 pouls de faim, il migre vers l\'absorption (migration de faim)'],
   tauRevenu: [10, 's', 'lissage du revenu (prélèvement du cœur par seconde)'],
-  // --- interrupteurs des replis (cahier du jalon 1, § 2.4 ; éteints par défaut) ---
+  // --- interrupteurs des replis (cahier du jalon 1, § 2.4 ; éteints par défaut, sauf retenueLobe : arbitrage 5 du lot 0a) ---
   plafondActeI: [60, 'matière', 'plafond du trésor de sucre d\'un cœur à l\'acte I : 60, ou 120 (repli « puits éteint »)'],
-  retenueLobe: [0, '-', '1 : une cellule du Lobe gras ne rend rien de sa réserve tant que le trésor de son cœur est à 0,9 de son plafond ou plus, sauf en famine (satisfaction sous sFaim) (repli « repu ») ; 0 : éteint'],
+  retenueLobe: [1, '-', '1 (par défaut : arbitrage 5 du lot 0a, J1-27) : une cellule du Lobe gras ne rend rien de sa réserve tant que le trésor de son cœur est à 0,9 de son plafond ou plus, sauf en famine (satisfaction sous sFaim) (repli « repu ») ; 0 : éteint'],
   rendreTresor: [0, '-', '1 : après 3 pouls de faim, le cœur rend au stock de sa cellule au plus prelevement × (phiCoeur − phi)⁺ par seconde de son trésor (repli « mort avec un trésor ») ; 0 : éteint'],
   pasFaim: [60, 'tics', 'un pas de migration de faim tous les pasFaim tics : 60, un pas par pouls (tic ≡ 59 mod 60) ; 30, deux (tics ≡ 29 et ≡ 59 mod 60 : repli « cœur relié »)'],
   // --- intentions et coupes (commandes) ---

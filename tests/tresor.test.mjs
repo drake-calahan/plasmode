@@ -6,11 +6,19 @@ import { avancer, matiere } from '../src/logique/monde.js';
 import { sceneDisqueNourri, sceneDeuxNutriments } from '../src/logique/scenes.js';
 import { lobeGras, depenser } from '../src/logique/coeur.js';
 import { MUTATIONS } from '../src/logique/transport.js';
+import { parametres } from '../src/logique/parametres.js';
 
 // J1-27 se joue avec le repli « repu » ouvert (cahier, § 2.4 : retenueLobe, une cellule du Lobe ne rend rien de sa réserve
 // tant que le trésor est à 0,9 du plafond, sauf en famine). Sans lui, J1-27 est manqué : la systole et la restitution
 // tiennent le Lobe sous 0,95 de ΣRc (au plus 0,928, graine 1, 400 s), et le cœur n'est jamais repu (rapport du lot 0a).
-const PLAFOND = 60, GRAINES = [1, 2, 3, 4, 5], SURCHARGES = { retenueLobe: 1 };
+// Arbitrage 5 du directeur sur le lot 0a : retenueLobe vaut 1 par défaut, en jeu comme dans les essais, et J1-27 se juge
+// ainsi, sans surcharge.
+const PLAFOND = 60, GRAINES = [1, 2, 3, 4, 5], SURCHARGES = {};
+
+test('J1-27 : le repli « repu » est ouvert par défaut (retenueLobe = 1, arbitrage 5 du lot 0a), en jeu comme dans les essais', () => {
+  assert.equal(parametres().retenueLobe, 1);
+  assert.equal(sceneDisqueNourri({ graine: 1 }).org.P.retenueLobe, 1);
+});
 
 /**
  * Joue le disque nourri de J1-27 (plafond 60 S) et rend ce qu'il faut juger : tic du trésor plein, tic du passage à repu

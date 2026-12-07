@@ -302,7 +302,7 @@ la satisfaction du plus rare, celle du début du tic (un couplage retardé, donc
 - pompe, si f > 0 : en systole (w > 0), injection J = `pompe`·réserve⁺·w·f, au plus réserve⁺ / dt (la pompe ne tire
   jamais plus que la réserve ne contient : une source fixe, bornée avant la résolution) ; en diastole (w < 0),
   aspiration : kr augmente de cR·`aspiration`·|w|·f ;
-- retenue du Lobe (repli `retenueLobe` = 1, § 3.9) : dans le Lobe gras d'un cœur, tant que le trésor du nutriment de ce
+- retenue du Lobe (repli `retenueLobe` = 1, la valeur par défaut, § 3.9) : dans le Lobe gras d'un cœur, tant que le trésor du nutriment de ce
   cœur est à 0,9 de son plafond ou plus, kr = 0 quand φ⁺ < ψ (la réserve ne rend rien, diastole comprise ; la systole injecte toujours), sauf
   en famine (s₀ = φ⁺ / (`demiSaturation` + φ⁺) < `sFaim`) ;
 - cœurs : dans la cellule de chaque cœur c (§ 3.9), si elle est à l'organisme, si ce cœur n'est pas repu de ce nutriment
@@ -614,8 +614,9 @@ tous les cœurs de `coeurs[]` : une composante du corps qui en porte un n'est pa
   dès que trésor_k < 0,9·plafond_k. Le cœur repu d'un nutriment ne le prélève plus : son puits est éteint tant que repu
   vaut 1 et que son trésor est à 0,9 du plafond ou plus, si bien qu'une dépense qui le fait passer sous ce seuil rallume
   le puits au tic suivant.
-- **Interrupteurs des replis** (cahier du jalon 1, § 2.4 ; éteints par défaut) : `plafondActeI` (ci-dessus),
-  `retenueLobe` (§ 3.3), `rendreTresor` et `pasFaim` (ci-dessous). Avec `rendreTresor` = 1, un cœur dont la faim vaut 3 ou
+- **Interrupteurs des replis** (cahier du jalon 1, § 2.4 ; éteints par défaut, sauf `retenueLobe`) : `plafondActeI`
+  (ci-dessus), `retenueLobe` (§ 3.3 ; 1 par défaut, en jeu comme dans les essais : J1-27 manque sans lui, arbitrage 5
+  du directeur sur le lot 0a), `rendreTresor` et `pasFaim` (ci-dessous). Avec `rendreTresor` = 1, un cœur dont la faim vaut 3 ou
   plus (migration de faim, ci-dessous) rend à chaque tic, dans l'étape des cœurs, au stock mobile de sa cellule c une part
   de son trésor de chaque nutriment : q = min(trésor_k, (`phiCoeur`_k − φ_k(c))⁺·g·dt·C/(C + g·dt)), g = `prelevement`_k,
   C = `capacite`_k·m + `capaciteVeine`_k·vol, et φ_k(c) += q/C. C'est au plus g·(`phiCoeur` − φ)⁺·dt, la borne du cahier :
@@ -938,7 +939,7 @@ Ce tableau est écrit par `node tools/modele.mjs --ecrire` à partir de `paramet
 | `faimCoeur` | 0,05 | concentration | à chaque fin de pouls, la faim d'un cœur augmente de 1 si le surplus de sucre de sa cellule (phi − phiCoeur) est sous ce seuil, et revient à 0 sinon ; à 3 pouls de faim, il migre vers l'absorption (migration de faim) | non |
 | `tauRevenu` | 10 | s | lissage du revenu (prélèvement du cœur par seconde) | non |
 | `plafondActeI` | 60 | matière | plafond du trésor de sucre d'un cœur à l'acte I : 60, ou 120 (repli « puits éteint ») | non |
-| `retenueLobe` | 0 | - | 1 : une cellule du Lobe gras ne rend rien de sa réserve tant que le trésor de son cœur est à 0,9 de son plafond ou plus, sauf en famine (satisfaction sous sFaim) (repli « repu ») ; 0 : éteint | non |
+| `retenueLobe` | 1 | - | 1 (par défaut : arbitrage 5 du lot 0a, J1-27) : une cellule du Lobe gras ne rend rien de sa réserve tant que le trésor de son cœur est à 0,9 de son plafond ou plus, sauf en famine (satisfaction sous sFaim) (repli « repu ») ; 0 : éteint | non |
 | `rendreTresor` | 0 | - | 1 : après 3 pouls de faim, le cœur rend au stock de sa cellule au plus prelevement × (phiCoeur − phi)⁺ par seconde de son trésor (repli « mort avec un trésor ») ; 0 : éteint | non |
 | `pasFaim` | 60 | tics | un pas de migration de faim tous les pasFaim tics : 60, un pas par pouls (tic ≡ 59 mod 60) ; 30, deux (tics ≡ 29 et ≡ 59 mod 60 : repli « cœur relié ») | non |
 | `porteeIntention` | 60 | cellules | portée de l'attrait d'une intention (décroît avec la distance géodésique) | non |
