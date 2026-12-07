@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { relever, decrireManques } from './aides/lexique.mjs';
 import * as T from '../src/interface/textes/eveil.js';
-import { creerCarnet, memoireLocale, DUREE_LIGNE, LECTURE_ATTENDUE } from '../src/interface/carnet.js';
+import { creerCarnet, memoireLocale, DUREE_LIGNE, LECTURE_ATTENDUE, CONSEILS_DATES } from '../src/interface/carnet.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { trameEveil } from './aides/eveil-trame.mjs';
 
@@ -232,6 +232,56 @@ test('J1-16 : file du carnet — les conseils, leurs déclencheurs et leurs effa
   assert.deepEqual(cles(e.carnet), ['premierTronc']);
 });
 
+// Arbitrage du directeur sur le contrôle final du lot C (point 4) : le § 5.3 est confirmé (un conseil s'efface à son
+// événement), et un conseil ne s'efface jamais par minuterie : il reste jusqu'à son événement ou jusqu'au conseil suivant.
+// Le premier conseil ne disparaît donc plus après 6 s sans Appel. Un aparté qui tombe pendant un conseil passe à son tour
+// (6 s, une ligne à la fois), puis le conseil reprend (`reprise`), puisque ni son événement ni un autre conseil n'est venu.
+// Seul le conseil de l'Appel atteint garde sa colonne « Effacé » du § 5.3 : « Après 6 s ».
+test('J1-16 : file du carnet — un conseil ne s\'efface jamais par minuterie : il reste jusqu\'à son événement ou jusqu\'au conseil suivant', () => {
+  // sans Appel, le premier conseil reste affiché bien après 6 s, puis s'efface à l'Appel accepté
+  let e = essai();
+  e.carnet.commencer(0);
+  assert.equal(e.a(6).cle, 'appel');
+  assert.equal(e.trame(30).cle, 'appel', 'toujours là à 30 s sans Appel');
+  e.trame(42, { epingles: [{ numero: 1, x: 68, y: 52 }] });
+  assert.equal(e.carnet.ligne(), null);
+  assert.deepEqual(e.carnet.historique().map(l => [l.cle, l.debut, l.fin, !!l.efface]), [['appel', 0, 42, true]]);
+  // un aparté pendant le conseil : le conseil tient ses 6 s, l'aparté passe 6 s, puis le conseil reprend jusqu'à l'Appel
+  e = essai();
+  e.carnet.commencer(0);
+  e.trame(3, { evenements: [ev('coeurRepu', 0, 3, 1)] });
+  assert.equal(e.carnet.ligne().cle, 'appel');
+  assert.equal(e.a(6).cle, 'coeurRepu');
+  assert.equal(e.a(12).cle, 'appel');
+  assert.equal(e.a(12).reprise, true);
+  assert.equal(e.trame(50).cle, 'appel');
+  e.trame(51, { epingles: [{ numero: 1, x: 68, y: 52 }] });
+  assert.equal(e.carnet.ligne(), null);
+  assert.deepEqual(e.carnet.historique().map(l => [l.cle, l.debut, l.fin]), [['appel', 0, 6], ['coeurRepu', 6, 12], ['appel', 12, 51]]);
+  // un conseil effacé pendant qu'un aparté le suspend ne reprend pas
+  e = essai();
+  e.carnet.commencer(0);
+  e.trame(3, { evenements: [ev('coeurRepu', 0, 3, 1)] });
+  e.a(7);
+  e.trame(8, { epingles: [{ numero: 1, x: 68, y: 52 }] });
+  e.a(100);
+  assert.deepEqual(e.carnet.historique().map(l => l.cle), ['appel', 'coeurRepu']);
+  // le conseil suivant le remplace, après ses 6 s ; il ne reprend pas
+  e = essai();
+  e.ecran.lectures = 0;
+  e.carnet.commencer(0);
+  e.trame(LECTURE_ATTENDUE / 10);
+  assert.equal(e.carnet.ligne().cle, 'lire', 'le conseil de lecture remplace celui de l\'Appel');
+  assert.equal(e.trame(200).cle, 'lire', 'et reste lui aussi');
+  const h = e.carnet.historique();
+  assert.deepEqual(h.map(l => [l.cle, l.debut, l.fin, !!l.remplace]), [['appel', 0, 60, true], ['lire', 60, Infinity, false]]);
+  // le conseil de l'Appel atteint garde « Après 6 s »
+  e = essai();
+  e.trame(1, { evenements: [ev('intentionAtteinte', 1, 1)] });
+  assert.equal(e.a(6.9).cle, 'atteint');
+  assert.equal(e.a(7), null);
+});
+
 test('J1-16 : file du carnet — un conseil ne revient pas dans les parties suivantes (préférence locale, gardée)', () => {
   const memoire = memoireMorte();
   let e = essai({ memoire });
@@ -284,15 +334,26 @@ test('J1-16 : file du carnet rejouée sur les événements de la graine 1 de J1-
   carnet.avancer(1e6);
   const h = carnet.historique();
   assert.ok(h.length > 0);
-  assert.equal(new Set(h.map(l => l.cle)).size, h.length, 'chaque ligne sort une fois');
+  const premieres = h.filter(l => !l.reprise);
+  assert.equal(new Set(premieres.map(l => l.cle)).size, premieres.length, 'chaque ligne sort une fois (un conseil peut reprendre après un aparté)');
   // les durées se comparent en tics entiers (le rejeu passe tic / 10, que le calcul flottant de fin − début arrondit à
-  // 10⁻¹⁵ s près) : 60 tics, ou moins pour un conseil effacé par son événement (§ 5.3), jamais plus
+  // 10⁻¹⁵ s près). Un aparté : 60 tics. Un conseil (arbitrage du directeur sur le contrôle final du lot C, point 4) ne
+  // s'efface jamais par minuterie : il finit à son événement (efface, seule tolérance : la colonne « Effacé » du § 5.3,
+  // à tout instant), remplacé par le conseil suivant ou suspendu par un aparté après 60 tics au moins, ou il est encore
+  // affiché à la fin ; le conseil de l'Appel atteint (« Après 6 s ») dure 60 tics.
   const tics = t => Math.round(t * 10);
   for (let k = 0; k < h.length; k++) {
-    const d = tics(h[k].fin) - tics(h[k].debut);
-    if (h[k].efface) { assert.equal(h[k].voix, 'conseil', 'seul un conseil s\'efface'); assert.ok(d >= 0 && d <= DUREE_LIGNE * 10, `${h[k].cle} : ${d} tics`); }
-    else assert.equal(d, DUREE_LIGNE * 10, `${h[k].cle} : ${d} tics`);
-    if (k) assert.ok(h[k].debut >= h[k - 1].fin, 'l\'une après l\'autre');
-    conforme(h[k].texte, h[k].voix === 'aparte' ? { carnet: true } : {});
+    const l = h[k], d = tics(l.fin) - tics(l.debut), suivante = h[k + 1];
+    if (l.voix === 'aparte') { assert.ok(!l.efface && !l.remplace && !l.reprise, l.cle); assert.equal(d, DUREE_LIGNE * 10, `${l.cle} : ${d} tics`); }
+    else if (l.efface) assert.ok(d >= 0, `${l.cle} : ${d} tics`);
+    else if (CONSEILS_DATES.includes(l.cle)) assert.equal(d, DUREE_LIGNE * 10, `${l.cle} : ${d} tics`);
+    else if (l.fin === Infinity) assert.equal(k, h.length - 1, `${l.cle} : sans fin, la dernière ligne`);
+    else {
+      assert.ok(d >= DUREE_LIGNE * 10, `${l.cle} : ${d} tics avant de céder`);
+      assert.ok(suivante && suivante.debut === l.fin, `${l.cle} : cède à la ligne suivante`);
+      assert.equal(suivante.voix === 'conseil', !!l.remplace, `${l.cle} : remplacé par un conseil, sinon suspendu par un aparté`);
+    }
+    if (k) assert.ok(l.debut >= h[k - 1].fin, 'l\'une après l\'autre');
+    conforme(l.texte, l.voix === 'aparte' ? { carnet: true } : {});
   }
 });

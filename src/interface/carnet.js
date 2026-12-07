@@ -1,9 +1,11 @@
 // PLASMODE v2 — le carnet d'Éveil (cahier du J1, § 5.2 et § 5.3) : la file des lignes affichées au bas du disque, apartés
-// (voix du carnet) et conseils (voix de l'instinct), une à la fois, 6 s chacune. Chaque ligne sort une fois, au premier
-// de ses événements ; deux lignes qui tombent ensemble passent l'une après l'autre ; une ligne commencée n'est raccourcie
-// que par l'effacement de son conseil (§ 5.3 : le tableau des conseils dit quand chacun s'efface ; la règle générale de
-// 6 s du § 5.2 et de J1-16 vaut pour toutes les autres lignes). Le carnet ne lit que la trame (ses événements, champ 17, et ses épingles) et les compteurs de l'écran
-// (controle.etat() : lectures, ouverturesFlux, levees, remplacements).
+// (voix du carnet) et conseils (voix de l'instinct), une à la fois. Chaque ligne sort une fois, au premier de ses
+// événements ; deux lignes qui tombent ensemble passent l'une après l'autre. Un aparté reste 6 s. Un conseil ne s'efface
+// jamais par minuterie (arbitrage du directeur sur le contrôle final du lot C, point 4) : il reste jusqu'à son événement
+// (colonne « Effacé » du § 5.3) ou jusqu'au conseil suivant, qui le remplace après ses 6 s ; un aparté qui tombe pendant
+// lui passe à son tour, 6 s, puis le conseil reprend (une ligne `reprise` de l'historique). Seul le conseil de l'Appel
+// atteint garde sa colonne du § 5.3 : « Après 6 s ». Le carnet ne lit que la trame (ses événements, champ 17, et ses
+// épingles) et les compteurs de l'écran (controle.etat() : lectures, ouverturesFlux, levees, remplacements).
 //
 // Les déclencheurs et les effacements des conseils (§ 5.3) :
 //   appel       à [Commencer], tant qu'aucun Appel n'est posé    effacé au premier appeler accepté (une épingle paraît)
@@ -20,8 +22,10 @@ import { JOUEUR, EVENEMENTS, CAUSES_PERTE, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARG
 import { jetonsVus } from './vue-ecran.js';
 import { APARTES, CONSEILS } from './textes/eveil.js';
 
-/** La durée d'une ligne à l'écran, en secondes. */
+/** La durée d'une ligne à l'écran, en secondes : celle d'un aparté, et le temps minimal d'un conseil avant qu'il cède. */
 export const DUREE_LIGNE = 6;
+/** Les conseils dont la colonne « Effacé » du § 5.3 est une durée (« Après 6 s ») : les autres restent jusqu'à leur événement. */
+export const CONSEILS_DATES = Object.freeze(['atteint']);
 /** Le conseil de lecture sort après 60 s de jeu sans lecture : 600 tics. */
 export const LECTURE_ATTENDUE = 600;
 /** La clé de la préférence locale : la liste des conseils déjà donnés. */
@@ -55,13 +59,15 @@ export function creerCarnet({ memoire = memoireLocale() } = {}) {
   function mettre(cle, voix, temps, puce) {
     if (sortis.has(cle) || (voix === 'conseil' && connus.has(cle))) return;
     sortis.add(cle);
+    // un conseil nouveau remplace celui qui attendait sa reprise
+    if (voix === 'conseil') for (let k = file.length - 1; k >= 0; k--) if (file[k].reprise) file.splice(k, 1);
     file.push({ cle, voix, texte: voix === 'aparte' ? APARTES[cle] : CONSEILS[cle], arrivee: temps, ...(puce ? { puce } : {}) });
   }
-  // Un conseil s'efface (§ 5.3, colonne « Effacé ») : il quitte la file s'il n'est pas sorti ; s'il est affiché, sa ligne
-  // s'arrête à cet instant (fin = temps, marquée `efface`) et la suivante de la file peut sortir. Il ne reviendra plus.
+  // Un conseil s'efface (§ 5.3, colonne « Effacé ») : il quitte la file s'il n'est pas sorti ou attend sa reprise ; s'il est
+  // affiché, sa ligne s'arrête à cet instant (fin = temps, marquée `efface`) et la suivante de la file peut sortir. Il ne
+  // reviendra plus.
   function effacer(cle, temps) {
-    const k = file.findIndex(l => l.cle === cle);
-    if (k >= 0) file.splice(k, 1);
+    for (let k = file.length - 1; k >= 0; k--) if (file[k].cle === cle) file.splice(k, 1);   // sa sortie ou sa reprise
     if (courante && courante.cle === cle && temps < courante.fin) { courante.fin = Math.max(courante.debut, temps); courante.efface = true; }
     sortis.add(cle);
     retenir(cle);
@@ -69,13 +75,23 @@ export function creerCarnet({ memoire = memoireLocale() } = {}) {
 
   function avancer(temps) {
     for (;;) {
-      if (courante && temps < courante.fin) break;
+      if (courante && temps < courante.fin) {
+        // un conseil sans fin cède à la ligne suivante de la file, après ses 6 s : un conseil le remplace ; un aparté le
+        // suspend, et il reprend après lui (en fin de file), sauf si un conseil y attend déjà
+        if (courante.fin !== Infinity || file.length === 0) break;
+        const d = Math.max(courante.debut + DUREE_LIGNE, file[0].arrivee);
+        if (d > temps) break;
+        courante.fin = d;
+        if (file[0].voix === 'conseil') courante.remplace = true;
+        else if (!file.some(l => l.voix === 'conseil')) file.push({ cle: courante.cle, voix: 'conseil', texte: courante.texte, arrivee: d, reprise: true });
+      }
       const debut = courante ? courante.fin : -Infinity;
       courante = null;
       if (file.length === 0) break;
       const l = file.shift(), d = Math.max(debut, l.arrivee);
       if (d > temps) { file.unshift(l); break; }
-      courante = { cle: l.cle, voix: l.voix, texte: l.texte, debut: d, fin: d + DUREE_LIGNE, ...(l.puce ? { puce: l.puce } : {}) };
+      const fin = l.voix === 'conseil' && !CONSEILS_DATES.includes(l.cle) ? Infinity : d + DUREE_LIGNE;
+      courante = { cle: l.cle, voix: l.voix, texte: l.texte, debut: d, fin, ...(l.puce ? { puce: l.puce } : {}), ...(l.reprise ? { reprise: true } : {}) };
       historique.push(courante);
       if (courante.voix === 'conseil') retenir(courante.cle);
     }
@@ -114,7 +130,11 @@ export function creerCarnet({ memoire = memoireLocale() } = {}) {
 
     /** La ligne affichée à l'instant donné (null : aucune). */
     avancer,
-    /** La ligne affichée : `{ cle, voix: 'aparte' | 'conseil', texte, debut, fin, puce? }` (puce : celle du premier Tronc). */
+    /**
+     * La ligne affichée : `{ cle, voix: 'aparte' | 'conseil', texte, debut, fin, puce?, reprise? }` (puce : celle du
+     * premier Tronc ; fin vaut Infinity pour un conseil qui attend son événement ; reprise : un conseil revenu après un
+     * aparté). Dans l'historique, une ligne finie peut porter `efface` (son événement) ou `remplace` (le conseil suivant).
+     */
     ligne: () => courante,
     /** Les lignes sorties, dans l'ordre, avec leur début et leur fin. */
     historique: () => historique.slice(),
