@@ -217,5 +217,13 @@ export default async (a) => {
     const pire = s.reduce((x, e) => Math.max(x, e.ticPilote), 0), moy = s.reduce((x, e) => x + e.ticPilote, 0) / Math.max(1, s.length);
     return { essai: ici.searchParams.get('essai') || 1, tic: i.tic, issue: i.issue, secondes: s.length, ticPiloteParImage: { moy, pireSeconde: pire }, ticsParImageMax: m.ticsParImage.max, ticsParImageMoy: m.ticsParImage.moy, vitesseEffective: s.map(e => e.vitesse), tic_ms: m.tic, pilote: m.pilote, image: m.image, copie: m.copie, crans: m.crans, toile: m.toile, erreurs: await errs() };
   }
+  if (etape === 'mesure') {
+    // la page ?mesure en essai court (150 tics par scène, une minute de charge soutenue) : elle va au bout, rend son code
+    await a.send('Page.navigate', { url: origine + '/index.html?mesure&court=1&tics=150' });
+    const t0 = Date.now();
+    let m = null;
+    while (!m && Date.now() - t0 < 140000) { await attendre(2000); try { m = await lire('window.__mesure'); } catch { /* page en cours */ } }
+    return { mesure: m, erreurs: await errs(), ms: Date.now() - t0 };
+  }
   return { erreur: `étape inconnue « ${etape} »` };
 };

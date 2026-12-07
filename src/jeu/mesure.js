@@ -66,11 +66,13 @@ export async function lancerMesure({ creerMoteur, boiteDe }) {
     };
   }
 
+  // &tics=n : un essai court du banc (600 par défaut, le protocole) ; &court=1 : une minute de charge soutenue au lieu de 15
+  const TICS = Math.max(10, Number(q.get('tics') || 600));
   try {
     for (const s of SCENES) {
       dire(`Mesure : disque de ${s.cellules} cellules, K = ${s.K}…`);
       const sc = monter(s.cellules, s.K), tics = [];
-      for (let i = 0; i < 600; i++) {
+      for (let i = 0; i < TICS; i++) {
         const r = sc.tic(); tics.push(r.tic); pilotes.push(r.pilote);
         images.push(sc.dessiner(1 / 60));
         await image();
