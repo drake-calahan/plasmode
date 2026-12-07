@@ -177,6 +177,13 @@ test('émergence : l\'exploration sans cible reste clairsemée, graine par grain
 // en plus (tiers lointain vide, NaN, en graine 3), faimCoeur −1 (0,3842/0,3750), coeurMorceau 0, les deux, absorption
 // rendue au délié, retenueLobe 0 et détresse éteinte (inchangées). Une option sans effet n'est pas posée : l'essai reste
 // sur les règles du jeu, rouge, seuil et graines inchangés.
+// Arbitrage 3 du directeur sur la correction 5 (graines 1 à 20 ; le cœur bouge avec la migration de faim) : vérifié à la
+// correction 6, la distance de l'essai n'est pas prise depuis le départ. « Lointain » et « proche » sont les tiers de la
+// distance géodésique dans le corps (pas droits 1, diagonales 1,4 ; tests/mesures.mjs, geodesique) aux cellules des cœurs
+// tels qu'ils sont au début de la famine (org.etat.coeurs, relu à 420 s, après la migration d'avant la famine), comme
+// le cahier le fait pour J1-06. Rien n'est donc changé : seuil et graines inchangés, l'essai reste rouge avec sa mesure
+// (correction 6 : moyennes 0,392/0,379 à +180 s ; lointain au-dessus du proche dans 11 graines sur 20 : 1, 2, 4, 5, 8, 9,
+// 13, 14, 16, 19, 20).
 const GRAINES_FAMINE = Array.from({ length: 20 }, (_, a) => a + 1);
 let famine = null;
 /** Joue la famine de chaque graine (une fois pour les deux essais qui suivent) ; rend les survies mesurées. */
