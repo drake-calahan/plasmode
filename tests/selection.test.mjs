@@ -233,14 +233,16 @@ test('J1-18 : l\'autre lecture du bruit (chaque axe uniforme sur ± 12 px, jusqu
 
 // La graine 1 de J1-01, depuis son journal (§ 2.1) : 10 instants (tics 240 à 2 400), 100 touchers. Elle attend les fichiers
 // du lot A ; sans eux, le test est sauté et le dit.
-const FICHIERS_A = ['../src/jeu/partie.js', '../src/logique/lieux/eveil.json', './donnees/j1-01-g1.json'].map(f => new URL(f, import.meta.url));
+const FICHIERS_A = ['../src/jeu/partie.js', '../src/logique/lieux/eveil.json', process.env.J1_JOURNAL || './donnees/j1-01-g1.json'].map(f => new URL(f, import.meta.url));
+// (l'arène des passages finaux, tools/arene-ecran.mjs, rejoue ces essais sur d'autres graines : J1_GRAINE et J1_JOURNAL)
+const GRAINE_J1 = Number(process.env.J1_GRAINE || 1);
 const manquant = FICHIERS_A.find(u => !existsSync(u));
 test('J1-18 : graine 1 de J1-01, depuis son journal (trames réelles du lot A)', { skip: manquant ? `les trames de J1-01 ne sont pas encore là (${manquant.pathname.split('/').slice(-2).join('/')} manque, lot A)` : false }, async t => {
   const partie = await import(FICHIERS_A[0]);
   const lieu = JSON.parse(readFileSync(FICHIERS_A[1], 'utf8')), donnees = JSON.parse(readFileSync(FICHIERS_A[2], 'utf8'));
   const journal = Array.isArray(donnees) ? donnees : donnees.journal;
   assert.ok(Array.isArray(journal), 'le journal de la graine 1 : [{ tic, commande }]');
-  const p = partie.creerPartie(lieu, { graine: 1, journal }), vues = [];
+  const p = partie.creerPartie(lieu, { graine: GRAINE_J1, journal }), vues = [];
   let joue = -1;
   for (let k = 0; k < 10; k++) {
     partie.avancerPartie(p, ticInstant(k) - joue, { auDela: true }); joue = ticInstant(k);

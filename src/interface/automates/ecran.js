@@ -76,15 +76,20 @@ function creerHasard(graine) {
 
 /**
  * Crée l'automate à l'écran sur un contrôle (creerControle) et sa caméra (au palier × 1). `graine` : celle du bruit ;
- * `bruit` : le rayon du bruit en px (0 : gestes exacts) ; `genre` : le pointeur ('doigt' : aimant de 14 px).
+ * `bruit` : l'amplitude du bruit en px (0 : gestes exacts) ; `forme` : 'carre' (chaque axe dans ± bruit, la lecture
+ * retenue par le directeur) ou 'disque' (rayon bruit) ; `genre` : le pointeur ('doigt' : aimant de 14 px).
  * La page, l'arène ou un test appellent `trame(vue)` à chaque trame lue, après controle.trame(vue).
  * @returns {{ trame: Function, decisions: Function, gestes: Function }}
  */
-export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT_GESTES, genre = 'doigt' } = {}) {
+export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT_GESTES, genre = 'doigt', forme = 'carre' } = {}) {
   const hasard = creerHasard(graine), decisions = [];
   let t = 0, joues = [];
+  // le bruit des gestes (arbitrage du directeur sur le rapport du lot B, 06/12) : par axe, x et y tirés chacun uniformément
+  // dans [−bruit ; +bruit] (forme « carre », la lecture retenue) ; « disque » : uniforme dans le disque de rayon bruit
   const point = (x, y) => {
-    const p = versEcran(camera, x + 0.5, y + 0.5), r = bruit * Math.sqrt(hasard()), a = 2 * Math.PI * hasard();
+    const p = versEcran(camera, x + 0.5, y + 0.5);
+    if (forme === 'carre') return { x: p.x + bruit * (2 * hasard() - 1), y: p.y + bruit * (2 * hasard() - 1) };
+    const r = bruit * Math.sqrt(hasard()), a = 2 * Math.PI * hasard();
     return { x: p.x + r * Math.cos(a), y: p.y + r * Math.sin(a) };
   };
   const pointeur = (phase, p) => controle.gestes.pointeur({ phase, id: 1, x: p.x, y: p.y, t, genre, bouton: 0 });

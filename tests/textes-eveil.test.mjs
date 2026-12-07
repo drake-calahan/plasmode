@@ -224,13 +224,15 @@ test('J1-16 : file du carnet — la fin : l\'aparté de l\'issue (gagné, fin da
 });
 
 // La file rejouée sur les événements de la graine 1 de J1-01 (§ 2.1), au temps de jeu (× 1 : 10 tics par seconde).
-const FICHIERS_A = ['../src/jeu/partie.js', '../src/logique/lieux/eveil.json', './donnees/j1-01-g1.json'].map(f => new URL(f, import.meta.url));
+const FICHIERS_A = ['../src/jeu/partie.js', '../src/logique/lieux/eveil.json', process.env.J1_JOURNAL || './donnees/j1-01-g1.json'].map(f => new URL(f, import.meta.url));
+// (l'arène des passages finaux, tools/arene-ecran.mjs, rejoue ces essais sur d'autres graines : J1_GRAINE et J1_JOURNAL)
+const GRAINE_J1 = Number(process.env.J1_GRAINE || 1);
 const manquant = FICHIERS_A.find(u => !existsSync(u));
 test('J1-16 : file du carnet rejouée sur les événements de la graine 1 de J1-01', { skip: manquant ? `les trames de J1-01 ne sont pas encore là (${manquant.pathname.split('/').slice(-2).join('/')} manque, lot A)` : false }, async () => {
   const partie = await import(FICHIERS_A[0]);
   const lieu = JSON.parse(readFileSync(FICHIERS_A[1], 'utf8')), donnees = JSON.parse(readFileSync(FICHIERS_A[2], 'utf8'));
   const journal = Array.isArray(donnees) ? donnees : donnees.journal;
-  const p = partie.creerPartie(lieu, { graine: 1, journal }), lecteur = creerLecteur(), carnet = creerCarnet({ memoire: memoireMorte() });
+  const p = partie.creerPartie(lieu, { graine: GRAINE_J1, journal }), lecteur = creerLecteur(), carnet = creerCarnet({ memoire: memoireMorte() });
   const ecran = { lectures: 1, ouverturesFlux: 0, levees: 0, remplacements: 0 };
   carnet.commencer(0);
   for (let tic = 0; tic < 4800 && partie.etatPartie(p).etat === 'enCours'; tic++) {

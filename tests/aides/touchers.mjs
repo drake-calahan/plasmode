@@ -15,8 +15,9 @@ import {
 export const BRUIT = 12, AIMANT_DOIGT = 14;
 /**
  * Les deux lectures de « bruités de ± 12 px (tirage uniforme à graine) » : `disque`, un point uniforme du disque de 12 px
- * autour du point visé (la lecture retenue : le doigt tombe à 12 px au plus de la cible, dans l'aimant de 14 px) ; `carre`,
- * chaque axe uniforme sur [−12, 12] (le doigt peut tomber à 12·√2 ≈ 17 px). Chacune rend [bx, by] et l'écart le plus grand.
+ * autour du point visé (le doigt tombe à 12 px au plus de la cible, dans l'aimant de 14 px) ; `carre`, chaque axe uniforme
+ * sur [−12, 12] (le doigt peut tomber à 12·√2 ≈ 17 px) : la lecture retenue par le directeur (arbitrage du 06/12 sur le
+ * rapport du lot B), la plus dure, par défaut. Chacune rend [bx, by] et l'écart le plus grand.
  */
 export const BRUITS = Object.freeze({
   disque: Object.freeze({ tirer(alea) { const r = BRUIT * Math.sqrt(alea.suivant()), a = 2 * Math.PI * alea.suivant(); return [r * Math.cos(a), r * Math.sin(a)]; }, ecart: BRUIT }),
@@ -130,7 +131,7 @@ export function toucherCible(camera, vue, cible, bx, by, lx, ly, boite = BOITE_E
  * toucher dans la loupe). `alea` : un générateur à graine (creerAlea). Rend `{ n, ouvre, atteint, loupes,
  * parGenre: { genre: { n, ouvre, atteint } }, echecs: [{ instant, cible, bx, by, atteint }] }`.
  */
-export function toucherGraine(vues, alea, { parVue = 10, camera = cameraTouchers(), bruit = 'disque' } = {}) {
+export function toucherGraine(vues, alea, { parVue = 10, camera = cameraTouchers(), bruit = 'carre' } = {}) {
   const bilan = { n: 0, ouvre: 0, atteint: 0, loupes: 0, parGenre: {}, echecs: [] }, modele = BRUITS[bruit];
   if (!modele) throw new RangeError(`touchers : bruit inconnu « ${bruit} »`);
   vues.forEach((vue, instant) => {

@@ -163,7 +163,9 @@ test('J1-15 : la puce se pose au centre de la cellule de sa puce (champ 15) et s
 
 // ---------------------------------------------------------------- les parties réelles du lot A
 
-const FICHIERS_A = ['../src/jeu/partie.js', '../src/logique/lieux/eveil.json', './donnees/j1-01-g1.json'].map(f => new URL(f, import.meta.url));
+const FICHIERS_A = ['../src/jeu/partie.js', '../src/logique/lieux/eveil.json', process.env.J1_JOURNAL || './donnees/j1-01-g1.json'].map(f => new URL(f, import.meta.url));
+// (l'arène des passages finaux, tools/arene-ecran.mjs, rejoue ces essais sur d'autres graines : J1_GRAINE et J1_JOURNAL)
+const GRAINE_J1 = Number(process.env.J1_GRAINE || 1);
 const manquant = FICHIERS_A.find(u => !existsSync(u));
 const raison = manquant ? `les parties du lot A ne sont pas encore là (${manquant.pathname.split('/').slice(-2).join('/')} manque)` : false;
 
@@ -171,7 +173,7 @@ test('J1-15 : graine 1 de J1-01 — chaque premier nom a sa puce, à moins d\'un
   const partie = await import(FICHIERS_A[0]);
   const lieu = JSON.parse(readFileSync(FICHIERS_A[1], 'utf8')), donnees = JSON.parse(readFileSync(FICHIERS_A[2], 'utf8'));
   const journal = Array.isArray(donnees) ? donnees : donnees.journal;
-  const p = partie.creerPartie(lieu, { graine: 1, journal }), lecteur = creerLecteur(), camera = cameraEveil(), suivi = creerEmergences();
+  const p = partie.creerPartie(lieu, { graine: GRAINE_J1, journal }), lecteur = creerLecteur(), camera = cameraEveil(), suivi = creerEmergences();
   const montrees = new Map();
   for (let tic = 0; tic < 4800 && partie.etatPartie(p).etat === 'enCours'; tic++) {
     partie.avancerPartie(p, 1);
