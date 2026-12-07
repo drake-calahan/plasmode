@@ -208,7 +208,7 @@ export default async (a) => {
 
   if (etape === 'j1-24') {
     // la victoire vient vers le tic 1 450 : &auDela=1 mène la partie aux 3 600 tics du critère
-    await aller('index.html?mute&banc&source=eveil&graine=1&automate=eveil&vitesse=4&auDela=1&sauver=0');
+    await aller('index.html?mute&banc&source=eveil&graine=1&automate=eveil&vitesse=4&auDela=1');   // sauvegarde tous les 100 tics comprise (§ 3.8)
     await lire('window.__v2.vider()');
     let i; const t0 = Date.now();
     for (;;) { i = await lire('window.__v2.info()'); if (i.tic >= 3599 || Date.now() - t0 > 110000) break; await attendre(500); }

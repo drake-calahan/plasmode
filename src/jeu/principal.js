@@ -271,9 +271,12 @@ async function demarrer() {
     peau.tic(adaptateur.remplir(vue), net); net = false;
     const t3 = maintenant();
     if (sauverPeriodique) enreg.apresTic(P);
-    S.tic.noter(t1 - t0); S.pilote.noter(t3 - t2); S.ticPilote.noter(t1 - t0 + t3 - t2);
+    // la copie de la sauvegarde (copierEtat, tous les 100 tics) tourne sur le fil : elle compte dans le coût du tic où
+    // elle tombe, donc dans l'image et dans le coût passé à l'horloge (§ 3.8, J1-24)
+    const t4 = maintenant();
+    S.tic.noter(t1 - t0); S.pilote.noter(t3 - t2); S.ticPilote.noter(t1 - t0 + t3 - t2 + t4 - t3);
     if (BANC && vue.tic % 10 === 9) empreintes.push({ tic: vue.tic, empreinte: empreintePartie(P) });
-    return t1 - t0 + t3 - t2;
+    return t1 - t0 + t3 - t2 + t4 - t3;
   }
   function remplacer(R) {
     if (prise !== null) { rendreTrame(P, prise.buffer); prise = null; }
