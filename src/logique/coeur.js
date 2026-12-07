@@ -201,6 +201,29 @@ export function celluleCoeur(org, c = 0) {
 }
 
 /**
+ * Le gisement `numero` est-il tenu par `org` ? Tenir un gisement (arbitrage 1 b du directeur sur la correction du lot A ;
+ * objectifs du lieu, J1-08, progression) : au moins une cellule vivante de `org`, dans un corps qui porte un cœur (de
+ * départ ou provisoire), est sur le gisement. `lab` > 0 : seulement par ce corps (qui doit porter un cœur). Les corps sont
+ * ceux du dernier calcul (composerCorps, tic de reste 9 ; une cellule née depuis a le corps 0 et ne tient rien). Le drapeau
+ * « atteint » de sol.js reste pour la révélation et l'événement gisementAtteint, jamais pour tenir. Fonction de lecture,
+ * hors du tic (outils, mesures, essais).
+ */
+export function gisementTenu(monde, org, numero, lab = 0) {
+  const G = monde.etat.gisements, f = G[numero];
+  if (!f) throw new RangeError(`gisementTenu : gisement ${numero} inconnu`);
+  const { L, H, gisement, proprio, corps } = monde, id = org.id, coeurs = org.etat.coeurs, porte = [];
+  for (let h = 0; h < coeurs.length; h++) { const c = coeurs[h].cellule; if (c >= 0 && proprio[c] === id && corps[c] > 0) porte.push(corps[c]); }
+  const y0 = Math.max(1, f.y - f.rayon), y1 = Math.min(H - 2, f.y + f.rayon), x0 = Math.max(1, f.x - f.rayon), x1 = Math.min(L - 2, f.x + f.rayon);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const i = y * L + x;
+    if (gisement[i] !== numero || proprio[i] !== id) continue;
+    const b = corps[i];
+    if (b > 0 && porte.includes(b) && (lab <= 0 || b === lab)) return true;
+  }
+  return false;
+}
+
+/**
  * Place le cœur de départ (coeurs[0]) de `org` sur la cellule i, qui doit lui appartenir (sinon une erreur : le cœur n'est
  * jamais posé sur un mur ni sur un autre organisme). S'il n'existe pas, il naît là, avec son premier battement au premier
  * tic multiple de la période du pouls à partir de maintenant (0 dans une scène qu'on prépare : « au départ, prochain = 0 ») ;

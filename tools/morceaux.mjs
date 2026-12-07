@@ -10,10 +10,11 @@
 //   12 000 tics). Au dernier tic où l'organisme vit : le sol (réserve, détritus compris) à 20 cellules ou moins (distance
 //   du § 0 : pas de 5 et 7 par le facteur de longueur des arêtes, murs bloquants) d'une cellule vivante, et le trésor.
 //   Seuil : aucune mort avec au moins 1 S de ce sol, sur chaque graine ; une partie sans mort passe.
-// - J1-08 (cœur relié ; coeurMorceau à la valeur du jeu, 1 depuis l'arbitrage 1 du directeur sur le corps, alors que le
-//   cahier écrit « coeurMorceau = 0 » d'avant cet arbitrage : écart signalé dans docs/v2/j1/lot-a.md) : la part des
-//   secondes (tics ≡ 9) où coeurs[0] est relié à
-//   au moins la moitié des gisements atteints et non épuisés (une de leurs cellules dans son corps), comptée à partir du
+// - J1-08 (cœur relié ; sous les règles du jeu, coeurMorceau = 1 depuis l'arbitrage 1 du directeur sur le corps : la
+//   mention « coeurMorceau = 0 » du cahier est caduque, arbitrage 4 du directeur sur la correction du lot A ; --regler
+//   coeurMorceau=0 donne le second chiffre, pour information) : la part des secondes (tics ≡ 9) où coeurs[0] est relié à
+//   au moins la moitié des gisements tenus et non épuisés (tenir : une cellule vivante d'un corps qui porte un cœur est
+//   sur le gisement, arbitrage 1 b ; relié : une de ses cellules dans le corps de coeurs[0] ; cibleJ108), comptée à partir du
 //   premier instant relié ; un instant sans tel gisement compte comme relié. Éveil et le scripté d'Éveil (graines 1 à
 //   10, 4 800 tics), la partie de référence et son joueur, la même boîte sans joueur (graines 1 à 5, 12 000 tics). Seuil :
 //   au moins 90 % sur chaque graine. La part du temps où le cœur est repu est publiée. Une famine réelle (moins de 1 S
@@ -33,7 +34,7 @@ import { creerDistances, PAS } from '../src/logique/distances.js';
 import { mondeDe, empreintePartie, etatPartie } from '../src/jeu/partie.js';
 import { jouer, lireLieu } from './arene.mjs';
 import { sceneReference, creerJoueurPrototype } from '../src/logique/scenes.js';
-import { celluleCoeur } from '../src/logique/coeur.js';
+import { celluleCoeur, gisementTenu } from '../src/logique/coeur.js';
 
 /** Morceaux du corps (étiquette de chaque cellule dans `comp`, -1 hors du corps) ; rend le nombre de morceaux. */
 export function morceaux(monde, org, comp, pile) {
@@ -138,6 +139,25 @@ export function partie07(spec) {
 }
 
 /**
+ * Les cibles de J1-08 à un instant : les gisements non épuisés tenus par `org` (gisementTenu, coeur.js : une cellule
+ * vivante d'un corps qui porte un cœur est dessus ; arbitrage 1 b du directeur sur la correction du lot A, qui remplace
+ * « atteint », drapeau de sol.js posé pour toujours) ; reliés : ceux que tient le corps de coeurs[0]. Rend { cibles,
+ * relies } ; { 0, 0 } sans cœur de départ vivant.
+ */
+export function cibleJ108(m, org) {
+  const H = org.etat.coeurs[0];
+  if (!H || H.cellule < 0 || m.proprio[H.cellule] !== org.id) return { cibles: 0, relies: 0 };
+  const lab = m.corps[H.cellule], G = m.etat.gisements;
+  let cibles = 0, relies = 0;
+  for (let g = 1; g < G.length; g++) {
+    if (G[g].epuise || !gisementTenu(m, org, g)) continue;
+    cibles++;
+    if (gisementTenu(m, org, g, lab)) relies++;
+  }
+  return { cibles, relies };
+}
+
+/**
  * J1-08 sur une partie : rend { part (relié), secondesComptees, repu (part du temps repu), famine, passe }. Une famine
  * réelle (plus de sol à portée : moins de 1 S de sol, détritus compris, à 20 cellules ou moins d'une cellule vivante,
  * distance du § 0, comme J1-07) termine la mesure au tic de la famine, publié dans `famine` (null sans famine) ; elle
@@ -154,18 +174,7 @@ export function partie08(spec) {
       if (calc === null) { calc = creerDistances(m.L, m.H); sources = new Int32Array(m.N); }
       if (solProche(m, org, calc, sources, 20) < 1) { famine = m.tic - 1; return; }
       secondes++; if (H.repu[0]) repu++;
-      const c = H.cellule, lab = m.corps[c];
-      let cibles = 0, relies = 0;
-      for (const g of m.etat.gisements) {
-        if (!g || !g.atteint || g.epuise) continue;
-        cibles++;
-        let ok = false;
-        for (let y = -g.rayon; y <= g.rayon && !ok; y++) for (let x = -g.rayon; x <= g.rayon; x++) {
-          const i = (g.y + y) * m.L + g.x + x;
-          if (x * x + y * y <= g.rayon * g.rayon && m.proprio[i] === 1 && m.corps[i] === lab) { ok = true; break; }
-        }
-        if (ok) relies++;
-      }
+      const { cibles, relies } = cibleJ108(m, org);
       const relie = cibles === 0 || 2 * relies >= cibles;
       if (relie && cibles > 0) depart = true;
       if (!depart) return;

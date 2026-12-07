@@ -634,6 +634,12 @@ tous les cœurs de `coeurs[]` : une composante du corps qui en porte un n'est pa
   de nouvelles ; un corps qui a un cœur remet `tDelie` à −1. Un corps délié a ses pointes gelées et pas de puits (§ 3.3),
   et il n'absorbe pas (§ 3.3, ligne absorption) : il vit de ce qu'il contient, ses cellules maigrissent et meurent par les
   règles existantes ; le cœur provisoire d'un délié de 30 cellules ou plus lui rend l'absorption.
+  **Tenir un gisement** (arbitrage 1 b du directeur sur la correction du lot A ; `gisementTenu(monde, org, numero, lab)`,
+  fonction de lecture hors du tic) : au moins une cellule vivante de l'organisme, dans un corps qui porte un cœur (de
+  départ ou provisoire ; `lab` > 0 : ce corps seulement), est sur le gisement, d'après les corps du dernier calcul. Le
+  drapeau `atteint` d'un gisement (§ 3.8) reste pour la révélation et l'événement `gisementAtteint`, jamais pour tenir ;
+  J1-08 compte les gisements tenus (`cibleJ108`, tools/morceaux.mjs) ; la règle du lieu (flocon tenu : 8 cellules reliées
+  à un cœur non provisoire, cahier § 4.6) en est un cas plus strict.
   (Le compte de ses pertes, cumulDelie, vient avec le bilan à quatre termes : tâche 5 du lot 0a.)
 - **Migration de faim** (`migrerCoeurs`, à chaque tic, après les corps) : à la fin de chaque pouls (tic de reste
   `periodePouls` − 1), la faim de chaque cœur augmente de 1 si le surplus de sucre de sa cellule, φ − `phiCoeur` (sucre),

@@ -3,12 +3,16 @@
 // corps délié se nourrit seulement de ce qu'il contient, ses cellules maigrissent et meurent par les règles existantes, la
 // matière reste exacte (pertesDelie). Un délié de 30 cellules ou plus garde son droit au cœur provisoire, et l'absorption
 // revient avec lui.
+// Tenir un gisement (arbitrage 1 b) : au moins une cellule vivante d'un corps qui porte un cœur est sur le gisement ; le
+// drapeau « atteint » de sol.js reste pour la révélation et l'événement gisementAtteint, jamais pour tenir (J1-08 compte
+// les gisements tenus, tools/morceaux.mjs, cibleJ108).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { creerMonde, avancer, matiere, soumettre } from '../src/logique/monde.js';
 import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps, naitre } from '../src/logique/corps.js';
-import { placerCoeur } from '../src/logique/coeur.js';
+import { placerCoeur, gisementTenu } from '../src/logique/coeur.js';
+import { cibleJ108 } from '../tools/morceaux.mjs';
 import { poserGisement } from '../src/logique/sol.js';
 
 const FIGE = { gExploratrice: 0 };   // aucune pointe ne pousse : les corps gardent leur forme
@@ -71,4 +75,31 @@ test('délié : un délié de 30 cellules ou plus, posé sur un gisement depuis 
   const s0 = solDe(monde, B);
   jusquA(monde, 260);
   assert.ok(solDe(monde, B) < s0 - 1e-6, `l'absorption revient sur B avec le cœur provisoire (${s0} → ${solDe(monde, B)})`);
+});
+
+test('tenir : un gisement est tenu par une cellule vivante d\'un corps à cœur ; posé seulement sous un corps délié, il est « atteint » sans être tenu, et J1-08 ne le compte pas', () => {
+  const { monde, org, A, B } = scene();
+  jusquA(monde, 9);
+  const G = monde.etat.gisements;
+  assert.ok(G[A].atteint && G[B].atteint, 'les deux gisements sont « atteints » (drapeau de sol.js, gisementAtteint)');
+  assert.equal(gisementTenu(monde, org, A), true, 'A, sous le corps du cœur, est tenu');
+  assert.equal(gisementTenu(monde, org, B), false, 'B, sous le seul corps délié, n\'est pas tenu');
+  assert.deepEqual(cibleJ108(monde, org), { cibles: 1, relies: 1 }, 'J1-08 : une cible (A), reliée');
+  jusquA(monde, 189);                                      // cœur provisoire sur le délié
+  assert.equal(org.etat.coeurs.length, 2);
+  assert.equal(gisementTenu(monde, org, B), true, 'B est tenu par le corps du cœur provisoire');
+  const lab0 = monde.corps[org.etat.coeurs[0].cellule];
+  assert.equal(gisementTenu(monde, org, B, lab0), false, 'mais pas par le corps de coeurs[0]');
+  assert.equal(gisementTenu(monde, org, A, lab0), true);
+  assert.deepEqual(cibleJ108(monde, org), { cibles: 2, relies: 1 }, 'J1-08 : deux cibles, une reliée au corps de coeurs[0]');
+});
+
+test('tenir : un gisement épuisé ne compte pas dans J1-08, même tenu', () => {
+  const { monde, org, A } = scene();
+  jusquA(monde, 9);
+  for (let i = 0; i < monde.N; i++) if (monde.gisement[i] === A && monde.proprio[i] === org.id) monde.reserve[0][i] = 0;
+  jusquA(monde, 19);                                      // le relevé de la seconde marque A épuisé
+  assert.equal(monde.etat.gisements[A].epuise, true);
+  assert.equal(gisementTenu(monde, org, A), true, 'A reste tenu');
+  assert.deepEqual(cibleJ108(monde, org), { cibles: 0, relies: 0 });
 });
