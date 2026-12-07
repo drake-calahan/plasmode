@@ -28,8 +28,9 @@ d'objet pour tous les mondes) créée une fois, partagée par les organismes, r�
 distances entre gisements, refaits quand les murs ou les gisements changent, et après une restauration : les murs
 sont lus par leur empreinte, § 6, aucun compteur n'est à tenir par qui pose ou retire un mur).
 
-La passe a lieu une fois par seconde (étape `structures`, période 10 tics, phase 9). Pour chaque organisme, dans l'ordre
-stable du monde : `preparer` (seuils à l'échelle de son Dmax, liste de ses cellules **par indice**, cœur, compteurs de
+La passe de l'organisme o a lieu une fois par seconde, d'un seul tenant, aux tics ≡ 2o − 1 (mod 10) (cahier du jalon 1,
+§ 7.4, tâche 6 : étape `structures`, que l'étape `structuresDues` ne fait jouer qu'à ces tics ; `passeStructures` fait
+la passe de tous les organismes par numéro croissant, pour les essais et les outils). Pour chaque organisme : `preparer` (seuils à l'échelle de son Dmax, liste de ses cellules **par indice**, cœur, compteurs de
 débordement à zéro), l'extraction (9 étapes), l'analyse (4), les détecteurs (12, dans l'ordre du registre `types.js`),
 le tableau de bord, le suivi, les records du réseau. Les seuils de conductance (seuilHaut, seuilBas, plexusEpais,
 plexusEpaisBas) sont donnés pour Dmax = 400 et multipliés par Dmax / 400 de l'organisme.
@@ -106,6 +107,26 @@ chaque passe, partie graines 7 à 11, bruit 0,15, obstacle, graphe maillé, croi
    harmonique, son débit, son volume et sa largeur.
 
 Types de nœuds : bout, jonction, gisement, passage (cœur de degré 2), isolé.
+
+### 2.1 Tronçons (`troncons.js`)
+
+Cahier du jalon 1, § 3.5 et § 7.4, tâche 7. Un tronçon est un morceau d'un segment du squelette (les cellules de degré 2
+entre deux nœuds, `segCells` de `scDeb[k]` à `scFin[k]`). `couperTroncons(squelette, sortie, { longueurMin, Dmin })`
+coupe un segment de L cellules en p = floor(L/8) morceaux égaux, de 8 à 15 cellules (bornes floor(r·L/p), r = 0..p) ;
+sous 8 cellules, il reste entier. Elle garde les tronçons d'un segment d'au moins `longueurMin` cellules dont le D moyen
+atteint `Dmin` : le D moyen est la moyenne, sur les cellules du tronçon, de leur section (`X5[5q]`, la moitié de la
+somme des D des arêtes de veine de la cellule, plus ce que lui ont légué les cellules retirées par l'amincissement ; à
+défaut, celle du tissu, `X5[5q + 4]`), comme la conductance moyenne d'un segment (§ 2, assemblage). La sortie
+(`creerTroncons(capacite)` : segment, première cellule, fin, D moyen) est réutilisée ; rien n'est alloué ; ce qui ne
+tient pas dans la capacité est compté (`deborde`). La découpe est commune à l'outil d'anisotropie (`longueurMin` 8,
+`Dmin` 0) et aux tronçons épais de la trame (lot A : `Dmin` 16, un segment de moins de 8 cellules reste entier).
+
+`anisotropie(squelette, troncons)` (hors du tic) rend A4 = |Σ L·(cos 4θ, sin 4θ)|/Σ L et A8 de même avec 8θ, θ la
+direction de la corde (dx, dy) d'un tronçon (de sa première à sa dernière cellule) et L son nombre de cellules, par les
+angles doubles : cos 2θ = (dx² − dy²)/ℓ², sin 2θ = 2·dx·dy/ℓ², ℓ² = dx² + dy² ; cos 4θ = cos² 2θ − sin² 2θ,
+sin 4θ = 2·sin 2θ·cos 2θ ; 8θ de 4θ de même. Le rapport axes/diagonales est la longueur des tronçons plus près d'un axe
+que d'une diagonale (cos 4θ > 0) sur celle des autres (cos 4θ < 0) : 1 sans préférence. `tools/anisotropie.mjs` les
+mesure à la fin d'une partie (critères J1-06 et J1-06b : `docs/v2/modele.md`, § 3.2).
 
 ## 3. Analyse (`analyse.js`)
 

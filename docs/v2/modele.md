@@ -59,6 +59,7 @@ restent.
 | `tissu` | cellule | vocation : 0 tissu ordinaire, 1 cœur |
 | `front`, `score`, `bdir`, `dirige` | cellule | pointe (0 non, 1 oui, 2 née et pas encore évaluée) ; note, direction et attrait (1 : attirée par une intention) de sa meilleure voisine libre |
 | `dir` | cellule | direction dans laquelle la cellule est née (255 : aucune) |
+| `capX`, `capY`, `ecart` | cellule | cap continu (§ 3.2) : cap (cx, cy), entiers de norme 256 ou nuls, et écart entier de la cellule au trait de son cap ; nuls tant que la règle est éteinte |
 | `elu` | cellule | 1 : exploratrice élue de son bloc au dernier tic |
 | `tFeu` | cellule | tic du dernier passage de l'onde du pouls (−2³⁰ : jamais) |
 | `ne` | cellule | tic de naissance |
@@ -197,6 +198,57 @@ Si aucune voisine n'est notée, ou si la meilleure note est atteinte par deux di
 voisine n'est choisie ce tic, cahier du jalon 1, § 7.4, tâche 6), `front` = 0. Sinon `front` = 1, `score` = la
 meilleure note, `bdir` = sa direction, `dirige` = 1 si cette voisine a un attrait > 0. Une cellule née a `front` = 2
 jusqu'à sa première évaluation.
+
+**Cap continu** (interrupteur `capContinu` de l'organisme, cahier du jalon 1, § 7.4, tâche 7). Allumé, la voisine retenue
+ne suit plus la meilleure note mais le cap de la cellule, comme une droite discrète :
+
+- chaque cellule porte un cap (`capX`, `capY`) = (cx, cy), entiers, de norme 256 ou nul (nul pour le corps semé), et un
+  écart entier e (`ecart`) ;
+- rnd(x) = signe(x)·floor(|x| + 0,5) (rnd(−x) = −rnd(x)) ;
+- à chaque note, les voisines admises et leurs notes sc sont celles de la règle ci-dessus, **sans l'inertie** ; u_v = (dx,
+  dy) est le pas vers la voisine v (dx, dy ∈ {−1, 0, 1}) ; g = Σ_v (sc_v − sc_min)·u_v, sc_min la plus faible note des
+  admises (sommé par paires miroir, est et ouest, sud-est et sud-ouest, nord-est et nord-ouest : l'image x → −x d'un état
+  a exactement le g opposé en x et le même en y) ;
+- si g ≠ 0 : cap ← rnd(cap + (256·g/|g| − cap)/4), composante par composante, puis cap ← rnd(256·cap/|cap|) ; un cap nul
+  prend rnd(256·g/|g|) ; si g = 0, le cap ne change pas ;
+- la voisine retenue est, parmi les admises où cap·u_v > 0, celle qui minimise |e + cap × u_v| (cap × u = cx·uy − cy·ux) ;
+  à égalité, la plus forte note ; à égalité encore, aucune (`front` = 0) ; aucune admise devant le cap (cap nul compris) :
+  `front` = 0 ;
+- `score` = la note de la voisine retenue, `bdir` sa direction, `dirige` comme ci-dessus ;
+- la cellule née prend le cap de sa mère et l'écart e + cap × u_v (§ 3.6) ; une cellule qui meurt revient à un cap et un
+  écart nuls.
+
+Éteint (`capContinu` = 0, la valeur par défaut), les champs du cap restent nuls et la règle est celle d'avant.
+`tests/ordre.test.mjs` : un tic depuis un état miroir reste miroir à 1e-9, règle éteinte puis allumée, et deux voisines
+miroir à égalité exacte ne sont pas choisies.
+
+**Décision J1-06b (lot 0b du jalon 1, tâche 7) : la croix est acceptée, le cap continu reste éteint.** Mesures, graines
+1 à 20 appariées, règle actuelle (cap 0) contre cap continu (cap 1) :
+
+- anisotropie (`node tools/anisotropie.mjs --scene reference --b 0.15 --graines 1-10` puis `11-20` `--duree 3000 --cap 0`
+  ou `1`, partie de référence jouée par le joueur du prototype ; A4, A8 et le rapport axes/diagonales des tronçons du
+  squelette, `docs/v2/structures.md`, § 2.1) : A8 moyen 0,664 [0,434 ; 0,900] → 0,238 [0,028 ; 0,551], soit −64,2 %
+  (seuil : −30 %) ; A4 moyen 0,812 → 0,698 ; 8,55 → 7,90 tronçons par partie ;
+- cas stables (`node tools/convergence.mjs --tolerances 1e-3 --graines 1-10` puis `11-20` `--param capContinu=0` ou `1`
+  `--json`) : cordon, une seule veine dès 91 s → 91 s (0 %) ; largeur à 60 s 5 → 5 cellules (0 %) ; famine, moitié
+  perdue en 162,2 s → 159,6 s (−1,6 %) ; **livraison au cœur de 360 à 420 s, 2,210 → 1,176 S/s (−46,8 %)**, hors des
+  5 % : le cordon n'explore pas (gExploratrice 0) et ne voit pas la règle des pointes ; dans la partie, les pointes au
+  cap tournent d'un quart par note vers l'attrait et le suivent moins vite que la meilleure note, et le réseau touche
+  moins de gisements à 360 s (partie de référence, graines 1 à 10 : 9,00 gisements touchés en moyenne contre 7,30, pour
+  517 et 520 cellules).
+
+A8 baisse de plus de 30 % mais une des quatre grandeurs sort des 5 % : selon J1-06b, la croix est acceptée et A8 devient
+un critère d'image (J1-20). L'interrupteur reste dans le code, éteint, avec ses essais.
+
+**J1-06 (A4 ≤ 0,15 sur chaque graine), règle retenue (cap 0), graines 1 à 10, 3 000 tics : manqué** (`node
+tools/anisotropie.mjs --scene reference --b 0.15 --graines 1-10 --duree 3000`) : A4 de 0,713 à 0,965 (moyen 0,841 ;
+tronçons des 10 parties réunis : 0,834), A8 moyen 0,639, rapport axes/diagonales moyen 0,06 : à 300 s, les troncs de
+la partie de référence suivent les diagonales. Le cap continu ne le tient pas non plus (A4 de 0,559 à 0,787 ; réunis
+0,668). À 6 000 tics (même commande, `--duree 6000`), A4 va de 0,066 à 0,428 (moyen 0,201 ; 3 graines sur 10 sous 0,15).
+Une partie de 3 000 tics n'a que 7 à 10 tronçons : un réseau sans direction préférée de 8 tronçons égaux donne A4 = 0,316
+en moyenne, et les 10 graines sous 0,15 avec une probabilité de 9·10⁻⁹ (tirage de 200 000 réseaux) ; le seuil ne peut
+pas être tenu à cette taille, quelle que soit la règle. Le cahier fait échouer le jalon quand A4 dépasse 0,15 : la
+décision revient au directeur (rapport du lot 0b, `docs/v2/j1/lot-0b.md`).
 
 ### 3.3 Le transport (`transport.js`)
 
@@ -440,7 +492,7 @@ Phase 2, les naissances :
   pas se fermerait (précision du portage, que le cahier ne tranche pas ; pour un pas droit, les « coins » sont la mère
   et la cellule demandée) ;
 - les naissances se font par indice croissant de la cellule neuve j : m = cible = `mNeuve`, `dir` = `bdir` de la mère,
-  `ne` = tic (première note au tic + 4, § 3.2), `front` = 2, ses arêtes vers les cellules de son organisme par un pas
+  cap (`capX`, `capY`) = celui de la mère et `ecart` = ecart_mère + cap × u (u le pas de la mère vers j, § 3.2), `ne` = tic (première note au tic + 4, § 3.2), `front` = 2, ses arêtes vers les cellules de son organisme par un pas
   ouvert valent `D0` ; pour chaque nutriment, le prix `composition`·`mNeuve` devient son tissu (`cumul.construit`), le
   reste du chantier de la mère passe au chantier de j et celui de la mère est vidé ; la mère et j se partagent le stock
   mobile de la mère à concentration égale : φ = C_mère·φ_mère / (C_mère + `capacite`·`mNeuve`) ; puis la révélation
@@ -846,6 +898,7 @@ Ce tableau est écrit par `node tools/modele.mjs --ecrire` à partir de `paramet
 | `wMucus` | 2 | note | pénalité du mucus (mémoire externe des lieux déjà parcourus) | 0 à 10 |
 | `wBruit` | 1 | note | poids du bruit fixe (retiré à chaque époque) | 0 à 5 |
 | `wInertie` | 2 | note | prime à la direction de naissance de la cellule : + wInertie dans cette direction, + wInertie / 2 à 45°, − wInertie à 135° et au-delà | 0 à 10 |
+| `capContinu` | 0 | - | 1 : cap continu (cahier du jalon 1, § 7.4, tâche 7) : chaque cellule porte un cap entier de norme 256 et un écart entier ; à chaque note, le cap tourne d'un quart vers la direction des meilleures voisines, et la pointe retient, parmi les voisines devant le cap, celle qui garde l'écart au trait le plus petit (la note départage), sans inertie ; 0 : la meilleure note, avec l'inertie | non |
 | `wJeune` | 3 | note | prime à la jeunesse dans l'élection de l'exploratrice d'un bloc : le pseudopode qui avance garde le rôle (0 : règle éteinte) | 0 à 10 |
 | `ageJeune` | 200 | tics | âge auquel la prime à la jeunesse s'annule | non |
 | `epoqueBruit` | 1200 | tics | le bruit d'exploration est retiré toutes les epoqueBruit tics | non |

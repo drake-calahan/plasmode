@@ -93,7 +93,9 @@ export function champ(monde, nom, { type = Float64Array, par = 'cellule', nutrim
   if (monde.organismes.length > 1) throw new Error('monde : les champs se déclarent avant de créer les organismes');
   const taille = par === 'arete' ? 4 * monde.N : monde.N;
   const creer = () => { const t = new type(taille); if (defaut) t.fill(defaut); return t; };
-  monde[nom] = nutriment ? Array.from({ length: monde.K }, creer) : creer();
+  // (defineProperty plutôt que monde[nom] = … : V8 range en dictionnaire, lent à lire dans chaque boucle du tic, un objet
+  // qui reçoit trop de propriétés par une clé calculée ; 73 propriétés y suffisaient avec les champs du cap continu)
+  Object.defineProperty(monde, nom, { value: nutriment ? Array.from({ length: monde.K }, creer) : creer(), writable: true, enumerable: true, configurable: true });
   monde.champs.push({ nom, par, nutriment, defaut, vivant });
   return monde[nom];
 }

@@ -13,8 +13,10 @@
 // par organisme par numéro croissant (corps.js : leur matière va à leurs seules voisines vivantes, une voisine qui
 // meurt au même tic ne recevant rien, ou au sol si elles n'en ont aucune).
 
-import { ordre, ORGANISMES_MAX } from './monde.js';
+import { ordre, ORGANISMES_MAX, VX, VY } from './monde.js';
 import { naitre, mourir, leguer } from './corps.js';
+
+const UX = Int32Array.from(VX), UY = Int32Array.from(VY);   // pas (dx, dy) de chaque direction
 
 /** Déclare les tableaux de travail de la croissance (demandes) et des morts. */
 export function installerCroissance(monde) {
@@ -98,7 +100,7 @@ function rangerCibles(t, n) {
 function naissances(monde) {
   const T = monde.travail, nC = T.nCibles, nD = T.nDemandeurs;
   const cibles = T.demandees, demandeurs = T.demandeurs, valeur = T.valeurDemande, qui = T.quiDemande, egal = T.egaliteDemande, annule = T.annuleDemande;
-  const { proprio, voisin, pasX, pasY, front, bdir, dir, m, vol } = monde, K = monde.K;
+  const { proprio, voisin, pasX, pasY, front, bdir, dir, m, vol, capX, capY, ecart } = monde, K = monde.K;
   // les cellules demandées par indice croissant (et l'essai du tri, sur deux cases dans le désordre)
   const essai = T.essaiCibles; essai[0] = 1; essai[1] = 0; rangerCibles(essai, 2);
   rangerCibles(cibles, nC);
@@ -113,7 +115,10 @@ function naissances(monde) {
     const i = qui[j], org = monde.organismes[proprio[i]], P = org.P, mNeuve = P.mNeuve, comp = P.composition, cu = org.etat.cumul, d = bdir[i];
     // (la biomasse est écrite ici : un nombre à virgule passé à une fonction non incorporée serait mis en boîte)
     naitre(monde, org, j, 0); m[j] = mNeuve; monde.cible[j] = mNeuve;
-    dir[j] = d;
+    // cap continu (pointes.js) : la neuve prend le cap de sa mère et l'écart e + cap × u (u le pas de la mère vers elle ;
+    // cap × u = cx·uy − cy·ux) ; règle éteinte, le cap reste nul et l'écart aussi
+    const cx = capX[i], cy = capY[i];
+    dir[j] = d; capX[j] = cx; capY[j] = cy; ecart[j] = ecart[i] + cx * UY[d] - cy * UX[d];
     for (let k = 0; k < K; k++) {
       const prix = comp[k] * mNeuve, chi = monde.chantier[k];
       chi[j] = chi[i] - prix; chi[i] = 0; cu.construit[k] += prix;

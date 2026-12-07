@@ -58,6 +58,7 @@ export const SCALAIRES = {
   wMucus: [2, 'note', 'pénalité du mucus (mémoire externe des lieux déjà parcourus)'],
   wBruit: [1, 'note', 'poids du bruit fixe (retiré à chaque époque)'],
   wInertie: [2, 'note', 'prime à la direction de naissance de la cellule : + wInertie dans cette direction, + wInertie / 2 à 45°, − wInertie à 135° et au-delà'],
+  capContinu: [0, '-', '1 : cap continu (cahier du jalon 1, § 7.4, tâche 7) : chaque cellule porte un cap entier de norme 256 et un écart entier ; à chaque note, le cap tourne d\'un quart vers la direction des meilleures voisines, et la pointe retient, parmi les voisines devant le cap, celle qui garde l\'écart au trait le plus petit (la note départage), sans inertie ; 0 : la meilleure note, avec l\'inertie'],
   wJeune: [3, 'note', 'prime à la jeunesse dans l\'élection de l\'exploratrice d\'un bloc : le pseudopode qui avance garde le rôle (0 : règle éteinte)'],
   ageJeune: [200, 'tics', 'âge auquel la prime à la jeunesse s\'annule'],
   epoqueBruit: [1200, 'tics', 'le bruit d\'exploration est retiré toutes les epoqueBruit tics'],
@@ -168,7 +169,7 @@ export function refusReglage(nom, valeur, k, K) {
 const NOMBRE = v => typeof v === 'number' && Number.isFinite(v);
 // les paramètres qui ne prennent que des valeurs entières, validées par parametres() et par regler (pas de 1) : les
 // interrupteurs
-const ENTIERS = new Set(['departExtrapole', 'coeurMorceau', 'preconditionneur', 'plafondActeI', 'retenueLobe', 'rendreTresor', 'pasFaim']);
+const ENTIERS = new Set(['departExtrapole', 'coeurMorceau', 'preconditionneur', 'plafondActeI', 'retenueLobe', 'rendreTresor', 'pasFaim', 'capContinu']);
 // un tableau de nombres rangés « à virgule » dès sa création (le moteur JavaScript change la représentation d'un tableau
 // d'entiers qui reçoit son premier nombre à virgule, et désoptimise les fonctions qui le lisent)
 const aVirgule = valeurs => { const t = Array.from(valeurs, () => 0.5); for (let a = 0; a < t.length; a++) t[a] = valeurs[a]; return t; };
@@ -202,6 +203,7 @@ export function parametres(surcharges = {}, K = 1) {
   if (P.retenueLobe !== 0 && P.retenueLobe !== 1) throw new RangeError('parametres : retenueLobe vaut 0 ou 1');
   if (P.rendreTresor !== 0 && P.rendreTresor !== 1) throw new RangeError('parametres : rendreTresor vaut 0 ou 1');
   if (P.pasFaim !== 60 && P.pasFaim !== 30) throw new RangeError('parametres : pasFaim vaut 60 ou 30');
+  if (P.capContinu !== 0 && P.capContinu !== 1) throw new RangeError('parametres : capContinu vaut 0 ou 1');
   if (!(P.composition.some(c => c > 0))) throw new RangeError('parametres : le tissu doit contenir au moins un nutriment');
   // une copie littérale : l'objet construit propriété par propriété est un dictionnaire pour le moteur JavaScript, et ses
   // nombres, mêlés aux calculs des boucles chaudes, y seraient mis en boîte à chaque tic (allocations). La copie est faite

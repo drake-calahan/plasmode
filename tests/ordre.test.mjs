@@ -5,15 +5,18 @@
 // deux phases (demandes, puis la cellule va au plus grand min_k chantier/comp_k ; à égalité exacte, elle reste vide).
 // Morts en deux phases (une voisine qui meurt au même tic ne reçoit rien). Une cellule coupée laisse du mucus. La passe
 // des structures de l'organisme o a lieu aux tics ≡ 2o − 1 (mod 10).
+// Tâche 7 : le cap continu (interrupteur capContinu) garde la symétrie miroir ; le test miroir tourne interrupteur éteint
+// puis allumé.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { creerMonde, avancer, empreinteMonde, ordre, arete, soumettre, rangerAnnonces } from '../src/logique/monde.js';
 import { installerRegles } from '../src/logique/regles.js';
-import { creerCorps, naitre } from '../src/logique/corps.js';
+import { creerCorps, naitre, mourir } from '../src/logique/corps.js';
 import { placerCoeur } from '../src/logique/coeur.js';
 import { evaluerPointes } from '../src/logique/pointes.js';
 import { bourgeonner, releverMorts, enterrer } from '../src/logique/croissance.js';
 import { sceneDeuxOrganismes } from '../src/logique/scenes.js';
+import { parametres } from '../src/logique/parametres.js';
 import { E_PASSE } from '../src/logique/structures/etat.js';
 
 // b = 0 (pas de bruit de longueur), bruit des pointes nul, solveur à 1e-12, aucune exploratrice (aucune candidate)
@@ -41,15 +44,19 @@ function pointePrete(monde, org, x, y, d) {
  * (naissance disputée : égalité exacte des chantiers) ; trois cellules voisines meurent, (15, 10), (16, 10), (17, 10)
  * (partage des mortes : chacune donne à ses seules voisines vivantes).
  */
-function miroirUn() {
+function miroirUn(surcharges = FIXE) {
   const monde = creerMonde({ largeur: LM, hauteur: HM, graine: 4 });
   installerRegles(monde, { structures: false });
   const L = monde.L; monde.mur[6 * L + AXE] = 1; monde.mur[8 * L + AXE] = 1;
-  const org = creerCorps(monde, { surcharges: FIXE });
+  const org = creerCorps(monde, { surcharges });
   for (let y = 3; y <= 11; y++) for (let x = 9; x <= 23; x++) if (!monde.mur[y * L + x] && !(x === AXE && y === 7)) remplirCellule(monde, org, x, y);
   placerCoeur(monde, org, 4 * L + AXE);
   pointePrete(monde, org, 15, 7, 0); pointePrete(monde, org, 17, 7, 1);
   for (const x of [15, 16, 17]) monde.m[10 * L + x] = 0.5 * org.P.mMort;
+  mucusMiroir(monde);
+  // (16, 3), sur l'axe, au bord : son nord bloqué par du mucus frais, cap vers le nord ; nord-est et nord-ouest, seules
+  // admises, sont à égalité exacte (même note ; même |e + cap × u| avec le cap continu) : aucune n'est choisie
+  monde.mucus[2 * L + AXE] = 0.9; monde.capY[3 * L + AXE] = -256;
   return { monde, orgs: [org], miroirOrg: [0, 1] };
 }
 
@@ -58,16 +65,29 @@ function miroirUn() {
  * l'ordre miroir), séparés par une colonne de murs en x = 16 percée en (16, 7) ; chacun a son cœur, (12, 7) et (20, 7),
  * et une pointe prête vers le trou, qu'ils demandent ensemble.
  */
-function miroirDeux() {
+function miroirDeux(surcharges = FIXE) {
   const monde = creerMonde({ largeur: LM, hauteur: HM, graine: 4 });
   installerRegles(monde, { structures: false });
   const L = monde.L;
   for (let y = 1; y < HM - 1; y++) if (y !== 7) monde.mur[y * L + AXE] = 1;
-  const a = creerCorps(monde, { surcharges: FIXE }), b = creerCorps(monde, { surcharges: FIXE });
+  const a = creerCorps(monde, { surcharges }), b = creerCorps(monde, { surcharges });
   for (let y = 3; y <= 11; y++) for (let x = 9; x <= 15; x++) { remplirCellule(monde, a, x, y); remplirCellule(monde, b, 2 * AXE - x, y); }
   placerCoeur(monde, a, 7 * L + 12); placerCoeur(monde, b, 7 * L + 20);
   pointePrete(monde, a, 15, 7, 0); pointePrete(monde, b, 17, 7, 1);
+  mucusMiroir(monde);
   return { monde, orgs: [a, b], miroirOrg: [0, 2, 1] };
+}
+
+/**
+ * Du mucus sur les cellules libres, symétrique par rapport à la colonne AXE (sous mucusBloquant) : les notes des voisines
+ * diffèrent, les pointes choisissent (et, cap continu allumé, g n'est pas nul : les cellules notées prennent un cap).
+ */
+function mucusMiroir(monde) {
+  const L = monde.L;
+  for (let y = 1; y < monde.H - 1; y++) for (let x = 1; x < L - 1; x++) {
+    const i = y * L + x; if (monde.mur[i] || monde.proprio[i]) continue;
+    monde.mucus[i] = 0.05 + 0.02 * Math.abs(x - AXE) + 0.015 * y;
+  }
 }
 
 /** Écarts à la symétrie miroir (au plus `max`) : champs de cellule et d'arête, champs et état des organismes. */
@@ -91,6 +111,8 @@ function ecartsMiroir({ monde, orgs, miroirOrg }, max = 12) {
       let a = t[i], b = t[j];
       if (ch.nom === 'proprio') b = miroirOrg[b];
       else if (ch.nom === 'dir') b = b < 8 ? MIROIR_D[b] : b;
+      // le cap (cx, cy) a pour image (−cx, cy) ; l'écart, un produit vectoriel cap × u, change de signe
+      else if (ch.nom === 'capX' || ch.nom === 'ecart') b = -b;
       else if (ch.nom === 'bdir' || ch.nom === 'dirige') { if (front[i] !== 1) continue; if (ch.nom === 'bdir') b = MIROIR_D[b]; }
       if (!proche(a, b)) noter(`${ch.nom} en (${x}, ${y})`, a, b);
     }
@@ -111,18 +133,24 @@ function ecartsMiroir({ monde, orgs, miroirOrg }, max = 12) {
   return e;
 }
 
-test('un tic depuis un état miroir (b = 0, bruit nul, solveur à 1e-12) rend un état symétrique à 1e-9 : naissance disputée, partage des mortes', () => {
-  for (const creer of [miroirUn, miroirDeux]) {
-    const s = creer(), { monde } = s, L = monde.L;
-    assert.deepEqual(ecartsMiroir(s), [], `${creer.name} : l'état de départ est miroir`);
+test('un tic depuis un état miroir (b = 0, bruit nul, solveur à 1e-12) rend un état symétrique à 1e-9 : naissance disputée, partage des mortes ; cap continu éteint, puis allumé', () => {
+  // (éteint : les surcharges de toujours, sans l'interrupteur ; allumé : capContinu = 1)
+  for (const surcharges of [FIXE, { ...FIXE, capContinu: 1 }]) for (const creer of [miroirUn, miroirDeux]) {
+    const s = creer(surcharges), { monde } = s, L = monde.L, quoi = `${creer.name}, cap continu ${surcharges.capContinu ? 'allumé' : 'éteint'}`;
+    const nCaps = () => { let n = 0; for (let i = 0; i < monde.N; i++) if (monde.capX[i] !== 0 || monde.capY[i] !== 0) n++; return n; }, caps0 = nCaps();
+    assert.deepEqual(ecartsMiroir(s), [], `${quoi} : l'état de départ est miroir`);
     avancer(monde);
-    assert.deepEqual(ecartsMiroir(s), [], `${creer.name} : l'état après un tic est miroir`);
-    assert.equal(monde.proprio[7 * L + AXE], 0, `${creer.name} : la cellule disputée reste vide (égalité exacte des chantiers)`);
-    assert.equal(monde.front[7 * L + 15], 0, `${creer.name} : la pointe de l'ouest cesse d'être une pointe`);
-    assert.equal(monde.front[7 * L + 17], 0, `${creer.name} : celle de l'est aussi`);
+    assert.deepEqual(ecartsMiroir(s), [], `${quoi} : l'état après un tic est miroir`);
+    assert.equal(monde.proprio[7 * L + AXE], 0, `${quoi} : la cellule disputée reste vide (égalité exacte des chantiers)`);
+    assert.equal(monde.front[7 * L + 15], 0, `${quoi} : la pointe de l'ouest cesse d'être une pointe`);
+    assert.equal(monde.front[7 * L + 17], 0, `${quoi} : celle de l'est aussi`);
     if (creer === miroirUn) for (const x of [15, 16, 17]) {
       assert.equal(monde.proprio[10 * L + x], 0, `(${x}, 10) est morte`); assert.equal(monde.mucus[10 * L + x], 1);
     }
+    if (creer === miroirUn) assert.equal(monde.front[3 * L + AXE], 0, `${quoi} : (16, 3), nord-est et nord-ouest à égalité exacte, n'en choisit aucune`);
+    // allumé, les cellules notées à ce tic ont pris un cap ; éteint, aucune
+    const caps = nCaps();
+    if (surcharges.capContinu) assert.ok(caps > 20, `${quoi} : ${caps} cellules ont un cap`); else assert.equal(caps, caps0, quoi);
   }
 });
 
@@ -308,4 +336,93 @@ test('structures : la passe de l\'organisme o a lieu, d\'un seul tenant, aux tic
     orgs.forEach((o, k) => { if (o.structEtat[E_PASSE] !== avant[k]) passes[k].push(t); });
   }
   assert.deepEqual(passes, [[1, 11, 21], [3, 13, 23], [5, 15, 25]]);
+});
+
+// --- cap continu (cahier du jalon 1, § 7.4, tâche 7) ---
+// Chaque cellule porte un cap (cx, cy) entier, de norme 256 ou nul, et un écart entier e. À chaque note, g = Σ_v (sc_v −
+// sc_min)·u_v sur les voisines admises (notes sans inertie, u_v le pas (dx, dy) vers v) ; si g ≠ 0, le cap tourne d'un
+// quart vers 256·g/|g| puis revient à la norme 256 (un cap nul prend rnd(256·g/|g|)). La voisine retenue est, parmi celles
+// où cap·u_v > 0, celle qui minimise |e + cap × u_v| ; à égalité, la plus forte note ; à égalité encore, aucune. La cellule
+// née prend le cap de sa mère et l'écart e + cap × u_v.
+const CAP = { ...FIXE, capContinu: 1 };
+const rnd = x => Math.sign(x) * Math.floor(Math.abs(x) + 0.5) + 0;   // (+ 0 : jamais −0)
+const U = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [-1, 1], [1, -1]];
+
+test('cap continu : l\'interrupteur vaut 0 (éteint, par défaut) ou 1', () => {
+  assert.equal(parametres().capContinu, 0);
+  assert.equal(parametres({ capContinu: 1 }).capContinu, 1);
+  assert.throws(() => parametres({ capContinu: 2 }), /capContinu vaut 0 ou 1/);
+  assert.throws(() => parametres({ capContinu: 0.5 }), /capContinu vaut 0 ou 1/);
+});
+
+test('cap continu : deux voisines miroir à égalité exacte ne sont pas choisies ; un écart non nul les départage ; l\'inertie ne joue plus', () => {
+  const { monde, orgs: [org], c } = petiteMaille(1, CAP);
+  const i = c(10, 6); naitre(monde, org, i, 1); monde.ne[i] = 0;
+  // le nord bloqué par du mucus frais (au-dessus de mucusBloquant) : il n'est pas admis, et ne ferme pas les diagonales
+  // nord-est et nord-ouest comme le ferait un mur à leur coin
+  monde.mucus[c(10, 5)] = 0.9;
+  monde.capX[i] = 0; monde.capY[i] = -256;      // cap vers le nord
+  monde.dir[i] = 7;                             // née vers le nord-est : l'ancienne inertie donnerait le nord-est
+  evaluerPointes(monde);
+  assert.equal(monde.front[i], 0, 'nord-est et nord-ouest : |e + cap × u| = 256 pour les deux, même note : aucune choisie');
+  assert.deepEqual([monde.capX[i], monde.capY[i]], [0, -256], 'toutes les notes égales : g = 0, le cap ne bouge pas');
+  monde.ecart[i] = 10; evaluerPointes(monde);
+  assert.equal(monde.front[i], 1); assert.equal(monde.bdir[i], 5, 'écart 10 : le nord-ouest (|10 − 256| < |10 + 256|)');
+  monde.ecart[i] = -10; evaluerPointes(monde);
+  assert.equal(monde.front[i], 1); assert.equal(monde.bdir[i], 7, 'écart −10 : le nord-est');
+});
+
+test('cap continu : la voisine retenue minimise |e + cap × u| parmi celles où cap·u > 0 ; la note ne fait que départager', () => {
+  const { monde, orgs: [org], c } = petiteMaille(1, CAP);
+  const i = c(10, 6); naitre(monde, org, i, 1); monde.ne[i] = 0;
+  // du mucus sur les voisines (sous mucusBloquant) : note = −wMucus × mucus, la meilleure à l'est ; nord et sud, nord-est
+  // et sud-est, nord-ouest et sud-ouest à égalité : g est vers l'est
+  const mucus = [0, 0.45, 0.3, 0.3, 0.1, 0.4, 0.4, 0.1];
+  for (let d = 0; d < 8; d++) monde.mucus[i + monde.voisin[d]] = mucus[d];
+  monde.capX[i] = 256; monde.capY[i] = 0; monde.ecart[i] = 200;
+  evaluerPointes(monde);
+  assert.deepEqual([monde.capX[i], monde.capY[i]], [256, 0], 'g vers l\'est : le cap reste (256, 0)');
+  // candidates (cap·u > 0) : l'est |200|, le sud-est |200 + 256|, le nord-est |200 − 256|
+  assert.equal(monde.front[i], 1); assert.equal(monde.bdir[i], 7, 'le nord-est, et non l\'est à la meilleure note');
+  assert.equal(monde.score[i], -2 * monde.mucus[i + monde.voisin[7]], 'la note retenue est celle du nord-est, sans inertie');
+  monde.ecart[i] = 0; evaluerPointes(monde);
+  assert.equal(monde.bdir[i], 0, 'écart nul : l\'est');
+  // l'est et le nord-est à égalité d'écart (e = 128) : la plus forte note, l'est
+  monde.ecart[i] = 128; evaluerPointes(monde);
+  assert.equal(monde.bdir[i], 0, 'écart 128 : |128| = |128 − 256|, l\'est a la meilleure note');
+});
+
+test('cap continu : un cap nul prend rnd(256·g/|g|) ; un cap non nul tourne d\'un quart vers 256·g/|g| puis revient à la norme 256', () => {
+  const { monde, orgs: [org], c } = petiteMaille(1, CAP);
+  const i = c(10, 6); naitre(monde, org, i, 1); monde.ne[i] = 0;
+  const mucus = [0.05, 0.4, 0.15, 0.45, 0, 0.35, 0.25, 0.3];
+  for (let d = 0; d < 8; d++) monde.mucus[i + monde.voisin[d]] = mucus[d];
+  const sc = U.map((_, d) => -2 * monde.mucus[i + monde.voisin[d]]), min = Math.min(...sc);
+  let gx = 0, gy = 0; for (let d = 0; d < 8; d++) { gx += (sc[d] - min) * U[d][0]; gy += (sc[d] - min) * U[d][1]; }
+  const gn = Math.hypot(gx, gy), tx = 256 * gx / gn, ty = 256 * gy / gn;
+  evaluerPointes(monde);
+  assert.deepEqual([monde.capX[i], monde.capY[i]], [rnd(tx), rnd(ty)], 'cap nul : rnd(256·g/|g|)');
+  monde.capX[i] = 0; monde.capY[i] = -256; evaluerPointes(monde);
+  let cx = rnd(0 + (tx - 0) / 4), cy = rnd(-256 + (ty + 256) / 4); const n = Math.hypot(cx, cy); cx = rnd(256 * cx / n); cy = rnd(256 * cy / n);
+  assert.deepEqual([monde.capX[i], monde.capY[i]], [cx, cy], 'depuis le nord : un quart du chemin vers g, puis la norme 256');
+  assert.ok(Math.abs(Math.hypot(cx, cy) - 256) < 1);
+  // la voisine retenue : parmi cap·u > 0, la plus petite |e + cap × u| (e = 0)
+  let best = -1, bv = Infinity;
+  for (let d = 0; d < 8; d++) { if (cx * U[d][0] + cy * U[d][1] <= 0) continue; const v = Math.abs(cx * U[d][1] - cy * U[d][0]); if (v < bv) { bv = v; best = d; } }
+  assert.equal(monde.bdir[i], best);
+});
+
+test('cap continu : la cellule née prend le cap de sa mère et l\'écart e + cap × u', () => {
+  const { monde, orgs: [org], c } = petiteMaille(1, CAP);
+  const p = c(10, 6); naitre(monde, org, p, 1); placerCoeur(monde, org, p);
+  monde.front[p] = 1; monde.bdir[p] = 7; monde.ne[p] = -1; monde.chantier[0][p] = 2 * org.P.composition[0] * org.P.mNeuve;
+  monde.capX[p] = 81; monde.capY[p] = -243; monde.ecart[p] = 17;
+  bourgeonner(monde);
+  const j = c(11, 5);
+  assert.equal(monde.proprio[j], org.id, 'née au nord-est');
+  // u = (1, −1) : cap × u = 81 × (−1) − (−243) × 1 = 162
+  assert.deepEqual([monde.capX[j], monde.capY[j], monde.ecart[j]], [81, -243, 17 + 162]);
+  // une cellule morte rend son cap et son écart à zéro (valeur par défaut d'un champ de cellule)
+  mourir(monde, org, j);
+  assert.deepEqual([monde.capX[j], monde.capY[j], monde.ecart[j]], [0, 0, 0]);
 });

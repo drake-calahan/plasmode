@@ -31,6 +31,10 @@ export function installerCorps(monde) {
   champ(monde, 'bdir', { type: Uint8Array });               // direction de cette voisine (0 à 7)
   champ(monde, 'dirige', { type: Uint8Array });             // 1 : cette voisine est attirée par une intention
   champ(monde, 'dir', { type: Uint8Array, defaut: 255 });   // direction dans laquelle la cellule est née (255 : aucune)
+  champ(monde, 'capX', { type: Int32Array });               // cap continu (pointes.js) : cap (cx, cy), entiers de norme 256, ou nul
+  // (Int32Array comme les autres champs entiers : une sorte de tableau de plus rend polymorphes les boucles sur les champs)
+  champ(monde, 'capY', { type: Int32Array });
+  champ(monde, 'ecart', { type: Int32Array });              // écart entier de la cellule au trait de son cap (Σ cap × u de ses pas)
   champ(monde, 'elu', { type: Uint8Array });                // 1 : exploratrice élue de son bloc au dernier tic
   champ(monde, 'tFeu', { type: Int32Array, defaut: JAMAIS });   // tic du dernier passage de l'onde du pouls
   champ(monde, 'ne', { type: Int32Array });                 // tic de naissance
