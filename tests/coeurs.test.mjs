@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { creerMonde, avancer, matiere, soumettre } from '../src/logique/monde.js';
 import { installerRegles } from '../src/logique/regles.js';
-import { creerCorps, naitre } from '../src/logique/corps.js';
+import { creerCorps, naitre, nouveauCoeur } from '../src/logique/corps.js';
 import { poserGisement } from '../src/logique/sol.js';
 import { placerCoeur, celluleCoeur, plafondCoeur, composerCorps } from '../src/logique/coeur.js';
 import { sceneDisqueNourri } from '../src/logique/scenes.js';
@@ -58,7 +58,9 @@ test('cœurs : un cœur tué sans relais met son trésor au sol, matière exacte
   for (let t = 0; t < 30; t++) avancer(monde);
   const c = celluleCoeur(org), H = org.etat.coeurs[0];
   H.tresor[0] = 25;                                         // un trésor (pris à un gisement fictif : la matière part d'ici)
-  monde.m[c] = org.P.mMort / 2;                             // sa cellule meurt au tic suivant (étape des morts)
+  // sa cellule meurt au tic suivant (étape des morts), avec ses huit voisines : sans voisine vivante, le refuge (arbitrage 2
+  // du directeur sur le lot 0b) ne la sauve pas, et le cœur est tué
+  for (let d = -1; d < 8; d++) monde.m[d < 0 ? c : c + monde.voisin[d]] = org.P.mMort / 2;
   const depart = matiere(monde, 0), sol0 = monde.reserve[0][c];
   avancer(monde);
   assert.equal(monde.proprio[c], 0, 'la cellule du cœur est morte');
@@ -156,7 +158,11 @@ test('cœurs : 3 pouls affamés, puis un pas par pouls, jamais plus', () => {
   assert.deepEqual(tics, [179, 209, 239, 269, 299]);
 });
 
-test('cœurs : un tic de morts depuis un état miroir rend un état symétrique à 1e-9', () => {
+// Refuge du cœur (arbitrage 2 du lot 0b) : une voisine de la cellule du cœur vivante après les morts le sauve, et le refuge
+// départage deux voisines miroir par indice, ce qui romprait la symétrie. L'essai joue donc deux variantes symétriques :
+// la cellule du cœur meurt avec ses huit voisines (le cœur est tué, son trésor tombe au sol), ou avec sept, la survivante
+// étant sur la colonne du cœur (il y passe).
+for (const variante of ['tué', 'refuge']) test(`cœurs : un tic de morts depuis un état miroir rend un état symétrique à 1e-9 (cœur ${variante})`, () => {
   const monde = creerMonde({ largeur: 21, hauteur: 15, graine: 6 });
   installerRegles(monde);
   const org = creerCorps(monde, { surcharges: FIGE }), L = monde.L, cx = 10, cy = 7;
@@ -172,12 +178,15 @@ test('cœurs : un tic de morts depuis un état miroir rend un état symétrique 
   // meurent : le cœur et deux paires de cellules miroir, aucune voisine d'une autre (une voisine qui meurt au même tic, et
   // les morts en deux phases qui la font ne rien recevoir, sont la tâche 6 du lot 0b : cahier du jalon 1, § 7.4)
   const mortes = [cy * L + cx, 5 * L + 6, 5 * L + 14, 9 * L + 9, 9 * L + 11];
+  // les voisines du cœur qui meurent avec lui : toutes, ou toutes sauf (cx, cy + 1)
+  for (let d = 0; d < 8; d++) { const j = cy * L + cx + monde.voisin[d]; if (variante === 'tué' || j !== (cy + 1) * L + cx) mortes.push(j); }
   for (const i of mortes) monde.m[i] = 0;
   const depart = matiere(monde, 0);
   releverMorts(monde); enterrer(monde);
   monde.tic = 9; composerCorps(monde);
   assert.ok(ecartRelatif(matiere(monde, 0), depart) <= 1e-12, 'matière exacte');
-  assert.equal(org.etat.coeurs.length, 0);
+  if (variante === 'tué') assert.equal(org.etat.coeurs.length, 0);
+  else { assert.equal(celluleCoeur(org), (cy + 1) * L + cx, 'le cœur passe sur sa voisine de la colonne'); assert.equal(org.etat.coeurs[0].tresor[0], 12); }
   const champs = [['proprio', monde.proprio], ['m', monde.m], ['phi', monde.phi[0]], ['provision', monde.provision[0]], ['chantier', monde.chantier[0]],
     ['reserve', monde.reserve[0]], ['richesse', monde.richesse[0]], ['mucus', monde.mucus], ['tDelie', monde.tDelie]];
   for (const [nom, t] of champs) for (let y = 0; y < monde.H; y++) for (let x = 0; x < L; x++) {
@@ -257,4 +266,100 @@ test('cœurs : rendreTresor = 1, après 3 pouls de faim le cœur rend au plus gC
   console.log(`rendreTresor : trésor 30 → ${fin.apres.toFixed(3)} en 600 tics, premier rendu au tic ${suivi[premier].tic}`);
   assert.ok(fin.apres < 15, `le cœur affamé a rendu au moins la moitié de son trésor (${fin.apres.toFixed(3)} sur 30)`);
   assert.ok(suivi.every(s => s.ecart <= 1e-9), `matière exacte (écart au pire ${Math.max(...suivi.map(s => s.ecart))})`);
+});
+
+// Refuge du cœur (arbitrage 2 du directeur sur le lot 0b ; règle nouvelle, la révision 3 tuait le cœur avec sa cellule) :
+// à la phase 2 des morts, un cœur dont la cellule meurt de maigreur (relevée en phase 1, m ≤ mMort) passe sur la voisine
+// de son corps (8 voisines, même organisme, pas ouvert) vivante après la phase 2 et du plus grand m, départage par indice ;
+// les cœurs se servent par rang croissant et une cellule qui porte déjà un cœur ne se prend pas ; sans telle voisine, il
+// est tué. Le trésor suit le cœur ; coeurDeplace { coeur, vers, cause : 'refuge' }.
+/** Enveloppe l'étape des morts (phase 2) : rend { avant, apres }, les trésors de sucre des cœurs juste avant et juste après. */
+function suivreTresors(monde, org) {
+  const e = monde.etapes.find(x => x.nom === 'enterrer'), f = e.fonction, r = { avant: null, apres: null };
+  e.fonction = m => { r.avant = org.etat.coeurs.map(H => H.tresor[0]); f(m); r.apres = org.etat.coeurs.map(H => H.tresor[0]); };
+  return r;
+}
+/** La voisine attendue du refuge de la cellule c (après le tic : m n'a pas changé depuis la phase 2), ou -1. */
+function refugeAttendu(monde, org, c, interdites = []) {
+  let b = -1, bm = -Infinity;
+  for (let d = 0; d < 8; d++) {
+    const j = c + monde.voisin[d], ca = c + monde.pasX[d], cb = c + monde.pasY[d];
+    const ouvert = !monde.mur[j] && !monde.mur[ca] && !monde.mur[cb] && [ca, cb].every(x => monde.proprio[x] === 0 || monde.proprio[x] === org.id);
+    if (monde.proprio[j] !== org.id || !ouvert || interdites.includes(j)) continue;
+    if (monde.m[j] > bm || (monde.m[j] === bm && j < b)) { bm = monde.m[j]; b = j; }
+  }
+  return b;
+}
+
+test('cœurs : refuge, un cœur sur une cellule maigre qui meurt passe au même tic sur sa voisine la plus épaisse, avec son trésor, matière exacte', () => {
+  const monde = creerMonde({ largeur: 21, hauteur: 21, graine: 3 });
+  installerRegles(monde);
+  const org = creerCorps(monde, { surcharges: FIGE }), L = monde.L;
+  rectangle(monde, org, 7, 7, 13, 13, { m: 0.8 });
+  placerCoeur(monde, org, 10 * L + 10);
+  for (let t = 0; t < 30; t++) avancer(monde);
+  const c = celluleCoeur(org), H = org.etat.coeurs[0];
+  H.tresor[0] = 12;
+  monde.m[c] = 0.01;                                         // la cellule du cœur meurt de maigreur à ce tic
+  monde.m[c - L + 1] = 0.95; monde.m[c + L - 1] = 0.95;     // deux voisines plus épaisses à égalité : la plus petite en indice
+  const depart = matiere(monde, 0), n0 = monde.evenements.length, tic = monde.tic, suivi = suivreTresors(monde, org);
+  avancer(monde);
+  assert.notEqual(monde.proprio[c], org.id, 'la cellule maigre est morte');
+  const vers = refugeAttendu(monde, org, c);
+  assert.equal(vers, c - L + 1, 'la voisine attendue : la plus épaisse, la plus petite en indice à égalité');
+  assert.equal(org.etat.coeurs.length, 1, 'le cœur n\'est pas tué');
+  assert.equal(celluleCoeur(org), vers, 'le cœur est passé sur sa voisine la plus épaisse');
+  assert.deepEqual(suivi.apres, suivi.avant, 'le trésor suit le cœur'); assert.ok(suivi.avant[0] >= 12);
+  assert.equal(monde.tissu[vers], 1, 'sa nouvelle cellule porte la vocation du cœur');
+  const ev = monde.evenements.slice(n0);
+  assert.deepEqual(ev.filter(e => e.type === 'coeurDeplace').map(e => [e.tic, e.coeur, e.vers, e.cause]), [[tic, 0, vers, 'refuge']]);
+  assert.equal(ev.filter(e => e.type === 'coeurPerdu').length, 0, 'aucun cœur perdu');
+  assert.ok(ecartRelatif(matiere(monde, 0), depart) <= 1e-12, 'matière exacte');
+  for (let t = 0; t < 30; t++) avancer(monde);
+  assert.ok(monde.evenements.slice(n0).every(e => e.type !== 'delie'), 'le corps n\'est pas délié');
+});
+
+test('cœurs : refuge, un cœur sur une cellule maigre isolée est tué (son trésor au sol) ; deux cœurs voisins ne prennent pas la même cellule', () => {
+  {
+    const monde = creerMonde({ largeur: 15, hauteur: 15, graine: 3 });
+    installerRegles(monde);
+    const org = creerCorps(monde, { surcharges: FIGE }), L = monde.L, c = 7 * L + 7;
+    rectangle(monde, org, 7, 7, 7, 7);
+    placerCoeur(monde, org, c);
+    avancer(monde);
+    org.etat.coeurs[0].tresor[0] = 5;
+    monde.m[c] = 0.01;
+    const depart = matiere(monde, 0), sol0 = monde.reserve[0][c];
+    avancer(monde);
+    assert.equal(org.etat.coeurs.length, 0, 'isolé, il est tué');
+    assert.ok(monde.reserve[0][c] - sol0 >= 5 - 1e-12, 'son trésor est au sol');
+    assert.equal(annonces(monde, 'coeurPerdu').length, 1);
+    assert.equal(annonces(monde, 'coeurDeplace').length, 0);
+    assert.ok(ecartRelatif(matiere(monde, 0), depart) <= 1e-12, 'matière exacte');
+  }
+  {
+    const monde = creerMonde({ largeur: 21, hauteur: 21, graine: 3 });
+    installerRegles(monde);
+    const org = creerCorps(monde, { surcharges: FIGE }), L = monde.L;
+    rectangle(monde, org, 7, 7, 13, 13, { m: 0.8 });
+    placerCoeur(monde, org, 10 * L + 10);
+    for (let t = 0; t < 30; t++) avancer(monde);
+    // un second cœur (provisoire) sur la voisine est du premier ; les deux cellules maigres meurent au même tic, et la
+    // voisine la plus épaisse de l'une et de l'autre est la même, (11, 9)
+    const c0 = celluleCoeur(org), c1 = c0 + 1, commune = c0 - L + 1;
+    const H1 = nouveauCoeur(monde.K, c1, org.etat.coeurs[0].prochain, 1); H1.tresor[0] = 3; org.etat.coeurs.push(H1);
+    monde.tissu[c1] = 1;
+    monde.m[c0] = 0.01; monde.m[c1] = 0.01; monde.m[commune] = 0.99;
+    const depart = matiere(monde, 0), n0 = monde.evenements.length, suivi = suivreTresors(monde, org);
+    avancer(monde);
+    assert.equal(org.etat.coeurs.length, 2, 'aucun cœur tué');
+    const [a, b] = org.etat.coeurs.map(H => H.cellule);
+    assert.equal(a, commune, 'le cœur de rang 0 prend la voisine la plus épaisse');
+    assert.notEqual(b, commune, 'le cœur de rang 1 ne prend pas la cellule déjà prise');
+    assert.equal(b, refugeAttendu(monde, org, c1, [commune]), 'le cœur de rang 1 prend la plus épaisse des autres');
+    const ev = monde.evenements.slice(n0).filter(e => e.type === 'coeurDeplace');
+    assert.deepEqual(ev.map(e => [e.coeur, e.vers, e.cause]), [[0, a, 'refuge'], [1, b, 'refuge']]);
+    assert.deepEqual(suivi.apres, suivi.avant, 'le trésor suit chaque cœur'); assert.ok(suivi.avant[1] >= 3);
+    assert.ok(ecartRelatif(matiere(monde, 0), depart) <= 1e-12, 'matière exacte');
+  }
 });

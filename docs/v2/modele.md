@@ -510,8 +510,8 @@ pousse de son stock de départ puis s'arrête ; le second retiré du sol, la con
 
 En deux phases (cahier du jalon 1, § 7.4, tâche 6). Relevé (`morts`) : sur l'état du début de l'étape, pour chaque
 organisme par numéro croissant, de la fin de `org.liste` au début, les cellules dont m ≤ `mMort`, marquées
-(`monde.travail.mourante`). Enterrement (`enterrer`) : elles meurent, dans cet ordre (`mourir`), puis leurs marques
-s'effacent. Pour une cellule de biomasse m qui a nb voisines vivantes de son organisme par un pas ouvert (une voisine
+(`monde.travail.mourante`). Enterrement (`enterrer`) : d'abord le refuge des cœurs (§ 3.9, `refugierCoeurs`), puis
+les cellules relevées meurent, dans cet ordre (`mourir`), puis leurs marques s'effacent. Pour une cellule de biomasse m qui a nb voisines vivantes de son organisme par un pas ouvert (une voisine
 marquée, qui meurt au même tic, n'est pas vivante : elle ne reçoit rien), et pour chaque nutriment :
 
 - total = r·`composition`·m + C·φ + réserve + chantier, avec r = `recyclage` si nb > 0 et r = 1 si nb = 0 ;
@@ -522,7 +522,7 @@ marquée, qui meurt au même tic, n'est pas vivante : elle ne reçoit rien), et 
   `richesseDetritus` (`cumul.detritus` ; `tests/regles.test.mjs`).
 
 La cellule est retirée (ses champs vivants et ses 8 arêtes reviennent à leur valeur par défaut), laisse du mucus
-(mucus = 1) et `org.etat.mortes` augmente ; si un cœur y battait, il est tué (§ 3.9). Ce que laisse chaque cellule ne
+(mucus = 1) et `org.etat.mortes` augmente ; si un cœur y battait encore (sans refuge), il est tué (§ 3.9). Ce que laisse chaque cellule ne
 dépend que de l'état du début de l'étape (aucune ne reçoit rien d'une autre qui meurt au même tic) : l'ordre des morts
 ne change aucune matière. Une coupe (§ 4) tue par `mourirAuSol` : toute la matière de la cellule (tissu, stock mobile,
 réserve, chantier) va au sol comme détritus, richesse portée au moins à `richesseDetritus`, et la plaie laisse du mucus
@@ -655,8 +655,17 @@ tous les cœurs de `coeurs[]` : une composante du corps qui en porte un n'est pa
   petite en indice en cas d'égalité) : trésor 0, plafond [40, 20, 15], le prochain battement et la phase de `coeurs[0]`
   (sans cœur de départ : le prochain multiple de `periodePouls`), aucun jeton ; son corps n'est plus délié ;
   `coeurProvisoire` { coeur, cellule }. Jamais de cinquième cœur.
-- **Cœur tué** (`tuerCoeur`, au moment où meurt la cellule d'un cœur : mort naturelle ou coupe, hors de Traiter, qui
-  n'existe pas au J1) : son trésor tombe au sol de sa cellule (`deposerTresor`) : réserve du sol += trésor, richesse
+- **Refuge du cœur** (`refugierCoeurs`, au début de l'enterrement, § 3.7 ; arbitrage 2 du directeur sur le lot 0b, règle
+  nouvelle : la révision 3 tuait le cœur avec sa cellule) : un cœur dont la cellule meurt de maigreur (relevée, m ≤
+  `mMort`) n'est pas tué ; il passe sur la voisine de son corps (8 voisines, même organisme, pas ouvert) vivante après
+  l'enterrement (pas relevée), qui ne porte pas déjà un cœur, du plus grand m (m ne change pas pendant l'enterrement),
+  départage par indice. Organismes par numéro croissant, cœurs par rang croissant dans `coeurs[]`. Le trésor suit le cœur ;
+  la matière ne change pas ; sa vocation passe à la nouvelle cellule. `coeurDeplace` { coeur, vers, cause : 'refuge' }.
+  Sans telle voisine, il meurt avec sa cellule (cœur tué, ci-dessous). Une cellule coupée, tuée ou isolée tue toujours son
+  cœur. Mesuré sur la scène à deux organismes (600 s, graines 1 à 12) : avant la règle, 6 cœurs perdus (graines 1, 2, 6,
+  9, 11, 12, de 27 à 105 s) et un contact de 0 à 41 cellules ; après, aucun cœur perdu, 10 refuges, un contact de 16 à 41.
+- **Cœur tué** (`tuerCoeur`, au moment où meurt la cellule d'un cœur : mort naturelle sans refuge ou coupe, hors de
+  Traiter, qui n'existe pas au J1) : son trésor tombe au sol de sa cellule (`deposerTresor`) : réserve du sol += trésor, richesse
   portée à 2 au moins pour chaque nutriment dont il avait du trésor ; c'est compté parmi les pertes de l'organisme vers le
   sol (`cumul.detritus`), jamais comme apporté, et la matière reste exacte. Il quitte `coeurs[]` (les suivants avancent
   d'un rang : au J1, aucun relais ne remplace `coeurs[0]`) ; `coeurPerdu` { coeur, cellule }. Son corps devient délié
@@ -810,7 +819,7 @@ liste vide). Chacun porte `tic` et `type`.
 | `coupe` | org, cellules, x0, y0, x1, y1, partiel | après chaque commande `couper` valide (cellules : le nombre de cellules tuées, 0 compris ; partiel : 1 si un cœur a arrêté la coupe, § 4, 0 sinon) |
 | `coeurRepu` | org, coeur, k | le cœur devient repu du nutriment k (§ 3.9) ; coeur : son rang dans les cœurs de l'organisme (0 : le cœur de départ) |
 | `coeurAffame` | org, coeur, cible | au premier pas d'un épisode de faim du cœur (rang dans coeurs[]) ; cible : la cellule du corps visée (§ 3.9, migration de faim) |
-| `coeurDeplace` | org, coeur, vers, cause = 'faim' ; org, coeur = 0, de, vers, cause = 'morceau' | 'faim' : à chaque pas de la migration de faim (vers : la nouvelle cellule du cœur ; la cellule de départ se lit dans l'état d'avant) ; 'morceau' : outils de mesure seulement (coeurMorceau = 1), le cœur de départ passe dans le plus grand morceau du corps (§ 3.9) |
+| `coeurDeplace` | org, coeur, vers, cause = 'faim' ou 'refuge' ; org, coeur = 0, de, vers, cause = 'morceau' | 'faim' : à chaque pas de la migration de faim (vers : la nouvelle cellule du cœur ; la cellule de départ se lit dans l'état d'avant) ; 'refuge' : le cœur quitte sa cellule qui meurt de maigreur pour sa voisine la plus épaisse (§ 3.9) ; 'morceau' : outils de mesure seulement (coeurMorceau = 1), le cœur de départ passe dans le plus grand morceau du corps (§ 3.9) |
 | `coeurPerdu` | org, coeur, cellule | la cellule du cœur meurt : son trésor tombe au sol, il quitte coeurs[] et ne renaît jamais (§ 3.9) ; coeur : son rang avant sa mort |
 | `delie` | org, corps, cellules | un corps (composante connexe, étiquette `corps`) se retrouve sans cœur au calcul des corps (§ 3.9) ; cellules : sa taille |
 | `coeurProvisoire` | org, coeur, cellule | un corps délié depuis 180 tics, d'au moins 30 cellules et touchant un gisement non vide reçoit un cœur provisoire (§ 3.9) ; coeur : son rang dans coeurs[] |

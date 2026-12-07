@@ -162,7 +162,7 @@ const SANS_ANNONCE = {};   // (ce que publierSi range à l'écart quand il n'y a
 // ESSAIS_ANNONCE premiers appels où elle le peut : le moteur ne donne à une fonction son vecteur de retour de types
 // qu'après quelques appels, et une annonce créée avant n'y laisse aucune trace. monde.travail.essaiAnnonces, une case par
 // fonction : les essais qui restent.
-const ESSAI_REPU = 0, ESSAI_TUER = 1, ESSAI_CORPS = 2, ESSAI_MIGRER = 3, ESSAIS_ANNONCE = 16;
+const ESSAI_REPU = 0, ESSAI_TUER = 1, ESSAI_CORPS = 2, ESSAI_MIGRER = 3, ESSAI_REFUGE = 4, ESSAIS_ANNONCE = 16;
 
 /**
  * Crédite le prélèvement du cœur c de `org` (`quantite` du nutriment k pendant ce tic) : il remplit d'abord son trésor
@@ -265,7 +265,7 @@ export function installerCoeur(monde) {
   T.vusC = new Int32Array(N); T.nC = new Int32Array(2);
   // morceaux (rassemblerCoeurs, outils seulement)
   T.morceau = new Int32Array(N).fill(-1); T.pileMorceau = new Int32Array(N); T.tailleMorceau = new Int32Array(N);
-  T.essaiAnnonces = new Int32Array(4).fill(ESSAIS_ANNONCE);   // (annonces rares : voir ESSAI_REPU)
+  T.essaiAnnonces = new Int32Array(5).fill(ESSAIS_ANNONCE);   // (annonces rares : voir ESSAI_REPU)
   auDeces(monde, siCoeurMeurt);
 }
 
@@ -319,6 +319,46 @@ export function tuerCoeur(monde, org, h) {
   const essai = essais[ESSAI_TUER] > 0 ? 1 : 0, cree = e | essai;
   publierSi(monde, e, cree === 1 ? { tic, type: 'coeurPerdu', org: org.id, coeur: h, cellule: c } : SANS_ANNONCE);
   essais[ESSAI_TUER] -= essai;
+}
+
+// ---------------------------------------------------------------- refuge du cœur
+
+/**
+ * Refuge du cœur (arbitrage 2 du directeur sur le lot 0b ; règle nouvelle, la révision 3 tuait le cœur avec sa cellule),
+ * à la phase 2 des morts, avant qu'aucune cellule ne meure (croissance.js, enterrer) : un cœur dont la cellule meurt de
+ * maigreur (relevée en phase 1 : monde.travail.mourante) n'est pas tué ; il passe sur la voisine de son corps (8 voisines,
+ * même organisme, pas ouvert : monde.js, ouverte) qui est vivante après la phase 2 (pas relevée), ne porte pas déjà un
+ * cœur (vocation 1) et a le plus grand m (m ne change pas pendant la phase 2), départage par indice. Organismes par numéro
+ * croissant, cœurs par rang croissant dans coeurs[]. Sans telle voisine, il reste sur sa cellule et meurt avec elle
+ * (tuerCoeur, au crochet auDeces). Le trésor suit le cœur (c'est le même objet) : la matière ne change pas. Annonce
+ * coeurDeplace { coeur, vers, cause : 'refuge' }. Une cellule coupée, tuée ou isolée tue toujours son cœur : la coupe ne
+ * passe pas par ici, et une cellule isolée n'a pas de voisine. Tout est calculé pour chaque cœur à chaque tic, sans branche
+ * (seule la création de l'annonce est sous condition) : la première mort d'une cellule de cœur, souvent tardive, ne prend
+ * aucun chemin que la fonction optimisée n'a jamais vu.
+ */
+export function refugierCoeurs(monde) {
+  const T = monde.travail, mourante = T.mourante, { proprio, voisin, mur, pasX, pasY, tissu, m } = monde, orgs = monde.organismes, tic = monde.tic;
+  const essai = T.essaiAnnonces[ESSAI_REFUGE] > 0 ? 1 : 0;
+  let vus = 0;
+  for (let id = 1; id < orgs.length; id++) {
+    const coeurs = orgs[id].etat.coeurs;
+    for (let h = 0; h < coeurs.length; h++) {
+      const H = coeurs[h], c = H.cellule, cv = c >= 0 ? c : 0, meurt = (proprio[cv] === id) & (mourante[cv] === 1);
+      let b = -1, bm = -1;
+      for (let d = 0; d < 8; d++) {
+        const j = cv + voisin[d], ca = cv + pasX[d], cb = cv + pasY[d], pa = proprio[ca], pb = proprio[cb], mj = m[j];
+        const ouvert = ((mur[j] | mur[ca] | mur[cb]) === 0) & ((pa === 0) | (pa === id)) & ((pb === 0) | (pb === id));
+        const p = ouvert & (proprio[j] === id) & (mourante[j] === 0) & (tissu[j] === 0) & ((mj > bm) | ((mj === bm) & (j < b)));
+        bm = p === 1 ? mj : bm; b = p === 1 ? j : b;
+      }
+      const bouge = meurt & (b >= 0 ? 1 : 0), vers = bouge === 1 ? b : cv;
+      tissu[cv] = bouge === 1 ? 0 : tissu[cv]; tissu[vers] = bouge === 1 ? 1 : tissu[vers]; H.cellule = bouge === 1 ? b : c;
+      const cree = bouge | essai;
+      publierSi(monde, bouge, cree === 1 ? { tic, type: 'coeurDeplace', org: id, coeur: h, vers, cause: 'refuge' } : SANS_ANNONCE);
+      vus++;
+    }
+  }
+  T.essaiAnnonces[ESSAI_REFUGE] -= essai & (vus > 0 ? 1 : 0);
 }
 
 // ---------------------------------------------------------------- corps, délié

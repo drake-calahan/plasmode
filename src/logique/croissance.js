@@ -15,6 +15,7 @@
 
 import { ordre, ORGANISMES_MAX, VX, VY } from './monde.js';
 import { naitre, mourir, leguer } from './corps.js';
+import { refugierCoeurs } from './coeur.js';
 
 const UX = Int32Array.from(VX), UY = Int32Array.from(VY);   // pas (dx, dy) de chaque direction
 
@@ -154,8 +155,9 @@ export function releverMorts(monde) {
 }
 
 /**
- * Étape du tic, phase 2 des morts : les cellules relevées par releverMorts meurent (corps.js), par numéro d'organisme
- * croissant, puis leurs marques s'effacent. Puis un essai de leguer sur une cellule vivante (la première du premier
+ * Étape du tic, phase 2 des morts : d'abord le refuge des cœurs dont la cellule est relevée (coeur.js, refugierCoeurs),
+ * puis les cellules relevées par releverMorts meurent (corps.js), par numéro d'organisme croissant, puis leurs marques
+ * s'effacent. Puis un essai de leguer sur une cellule vivante (la première du premier
  * organisme qui en a), qui ne change rien : leguer est ainsi appelée à chaque tic et optimisée bien avant les premières
  * morts, souvent tardives ; sinon chaque mort serait calculée par l'interpréteur, qui met en boîte chaque nombre à
  * virgule (une allocation).
@@ -163,6 +165,8 @@ export function releverMorts(monde) {
 export function enterrer(monde) {
   const O = monde.organismes, T = monde.travail, morts = T.morts, fin = T.mortsFin, mourante = T.mourante;
   let a = 0, essai = 0;
+  // refuge : un cœur dont la cellule va mourir de maigreur passe d'abord sur sa voisine la plus épaisse (coeur.js)
+  refugierCoeurs(monde);
   for (let id = 1; id < O.length; id++) { const org = O[id], f = fin[id]; for (; a < f; a++) mourir(monde, org, morts[a]); }
   for (let b = 0; b < a; b++) mourante[morts[b]] = 0;
   for (let id = 1; id < O.length; id++) { const org = O[id]; if (essai === 0 && org.n > 0) { leguer(monde, org, org.liste[0], 0); essai = 1; } }
