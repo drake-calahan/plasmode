@@ -10,7 +10,7 @@
 //   index.html                la page du jeu (Éveil)
 //   index.html?mesure         la page de mesure (src/jeu/mesure.js, § 3.9)
 //   index.html?banc&...       le mode banc (§ 3.9) : source, graine, bruit, automate | journal, vitesse, auDela, reprendre ;
-//                             ni carte ni entrée
+//                             ni carte ni entrée ; &sauver=0 : pas de sauvegarde tous les 100 tics (seulement __v2.sauver())
 //   &f=0|1|2                  cran de finesse du profil (défaut 1) ; &profil=n ; &touch ; &pc
 // window.__v2 (avancer, info, capture, journal, empreintes, sauver) sert au banc, en lecture ; window.__errs recueille les
 // erreurs (index.html).
@@ -26,9 +26,9 @@ import {
 import { creerHorloge, regler, ralentir, avancerHorloge, vitesseAffichee, vitesseEffective } from './horloge.js';
 import { creerEnregistrement } from './enregistrement.js';
 import { creerStockage, supportNavigateur } from './stockage.js';
-import { creerLecteur, PROPRIO_MUR, VIDE, GI_LIGNES, GI_LARGEUR, GI_TENU_RAYON, OB_CIBLE, tenuDe } from '../interface/lecteur-trame.js';
+import { creerLecteur, PROPRIO_MUR, VIDE, GI_LIGNES, GI_LARGEUR, GI_TENU_RAYON, OB_CIBLE, EP_LIGNES, EP_LARGEUR, tenuDe } from '../interface/lecteur-trame.js';
 import { creerAdaptateur } from '../peau/adaptateur.js';
-import { creerCamera, redimensionner, poserBoite, ajusterPalier } from '../interface/camera.js';
+import { creerCamera, redimensionner, poserBoite, ajusterPalier, versEcran } from '../interface/camera.js';
 import { creerControle } from '../interface/controle.js';
 import { ecouter } from '../interface/ecoute.js';
 import { creerHud, modeleHud, creerEmergences } from '../interface/hud.js';
@@ -135,6 +135,7 @@ async function demarrer() {
   let memoire = null; try { memoire = globalThis.localStorage; memoire.getItem('plasmode'); } catch { memoire = null; }
   let stockage = null; try { if (globalThis.indexedDB) stockage = creerStockage(supportNavigateur()); } catch { stockage = null; }
   const enreg = creerEnregistrement({ stockage, memoire, nom: nomLieu });
+  const sauverPeriodique = !(BANC && q.get('sauver') === '0');   // &sauver=0 (banc) : seules les sauvegardes forcées (sauver())
 
   // la partie
   let P = null, prise = null, vue = null, net = true;
@@ -268,7 +269,7 @@ async function demarrer() {
     const t2 = maintenant();
     peau.tic(adaptateur.remplir(vue), net); net = false;
     const t3 = maintenant();
-    enreg.apresTic(P);
+    if (sauverPeriodique) enreg.apresTic(P);
     S.tic.noter(t1 - t0); S.pilote.noter(t3 - t2); S.ticPilote.noter(t1 - t0 + t3 - t2);
     if (BANC && vue.tic % 10 === 9) empreintes.push({ tic: vue.tic, empreinte: empreintePartie(P) });
     return t1 - t0 + t3 - t2;
@@ -400,6 +401,14 @@ async function demarrer() {
     sauver: () => enreg.sauver(P).then(() => enreg.derniere()),
     camera: () => ({ cx: camera.cx, cy: camera.cy, echelle: camera.echelle, marges: { ...camera.marges }, largeur: camera.largeurEcran, hauteur: camera.hauteurEcran }),
     controle: () => controle.etat(),
+    /** Le point de l'écran (px CSS) où se montre le point (x, y) de la maille (cellules). */
+    versEcran: (x, y) => versEcran(camera, x, y),
+    /** Les épingles de la trame et leur place à l'écran. */
+    epingles() {
+      const l = [], e = vue.epingles;
+      for (let r = 0; r < EP_LIGNES; r++) { const o = EP_LARGEUR * r; if (e[o] === VIDE) continue; const p = versEcran(camera, e[o + 1] + 0.5, e[o + 2] + 0.5); l.push({ numero: e[o], x: e[o + 1], y: e[o + 2], type: e[o + 3], ex: p.x, ey: p.y }); }
+      return l;
+    },
   };
 }
 
