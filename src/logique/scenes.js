@@ -292,21 +292,36 @@ export function sceneBarre({ graine = 1, surcharges = {}, regles = {} } = {}) {
   return { monde, org };
 }
 
+/** Le flocon cible de la scène `appel` (J1-03) : 13 cellules (rayon 2) en (92, 52), à 40 cellules du centre. */
+export const CIBLE_APPEL = Object.freeze({ x: 92, y: 52 });
+
 /**
  * La scène `appel` de J1-03 (cahier du jalon 1, § 2.2 et § 2.3) : la boîte d'Éveil (maille 104 × 104, boîte ronde de
- * centre (52, 52) et de rayon 50), sans autre gisement qu'un flocon de 13 cellules (rayon 2) en (92, 52), à 40 cellules du
+ * centre (52, 52) et de rayon 50) ; F0 d'Éveil sous la goutte (§ 4.2, mêmes données : rayon 2, 23 S par cellule, richesse
+ * 1,5, odorat 6 ; arbitrage 1 du directeur sur le rapport du lot A : sans lui, la goutte meurt de faim avant tout contact
+ * et la scène mesure la faim, pas l'Appel) ; le flocon cible de 13 cellules (rayon 2) en (92, 52), à 40 cellules du
  * centre, 55 S par cellule (715 S), richesse 1,5, odorat 6 ; la goutte de 40 cellules au centre (§ 4.3) ; acte I,
- * Curiosité 1, notion « appel » seule ; maille exacte (bruitLongueur 0) ; ni fin datée ni objectif. Chargée comme un lieu.
+ * Curiosité 1, notion « appel » seule ; maille exacte (bruitLongueur 0) ; ni fin datée ni objectif. Chargée comme un lieu :
+ * F0 porte le numéro 0 du lieu, le flocon cible le numéro 1 (cibleAppel rend son numéro dans le monde).
  * @returns {{ monde, org }}
  */
 export function sceneAppel({ graine = 1, bruitLongueur = 0 } = {}) {
   const monde = chargerLieu({
     nom: 'appel', refLieu: 2000, acte: 1, largeur: 104, hauteur: 104,
     murs: { boiteRonde: { cx: 52, cy: 52, rayon: 50 } }, depart: { x: 52, y: 52 }, goutte: 40,
-    gisements: [{ numero: 0, x: 92, y: 52, rayon: 2, parCellule: 55, richesse10: 15, odorat: 6 }],
+    gisements: [
+      { numero: 0, x: 52, y: 52, rayon: 2, parCellule: 23, richesse10: 15, odorat: 6 },
+      { numero: 1, x: CIBLE_APPEL.x, y: CIBLE_APPEL.y, rayon: 2, parCellule: 55, richesse10: 15, odorat: 6 },
+    ],
     notions: ['appel'], fin: null, objectif: null, observateur: null, vigilanceDepart: 0, curiositeDepart: 1, zonesCachees: [],
   }, { graine, bruitLongueur });
   return { monde, org: monde.organismes[1] };
+}
+
+/** Le numéro, dans le monde (monde.gisement), du flocon cible de la scène `appel` ; −1 s'il n'y est pas. */
+export function cibleAppel(monde) {
+  for (const g of monde.etat.gisements) if (g && g.x === CIBLE_APPEL.x && g.y === CIBLE_APPEL.y) return g.numero;
+  return -1;
 }
 
 /**

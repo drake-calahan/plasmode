@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { creerPartie, avancerPartie, journal, mondeDe, evenements, etatPartie } from '../src/jeu/partie.js';
 import { creerAutomate, AUTOMATES } from '../tools/automates/automates.mjs';
 import { REPERES } from '../tools/automates/chronique.mjs';
+import { cibleAppel } from '../src/logique/scenes.js';
 
 const eveil = () => JSON.parse(readFileSync(new URL('../src/logique/lieux/eveil.json', import.meta.url), 'utf8'));
 const vivantes = (monde, id = 1) => monde.organismes[id].n;
@@ -19,7 +20,7 @@ function jouer(P, automate, n) {
   for (let t = 0; t < n; t++) { avancerPartie(P, 1, { auDela: true }); automate.apres(P, evenements(P)); }
 }
 
-test('scène appel : boîte d\'Éveil, un flocon de 13 cellules (715 S, richesse 1,5) en (92, 52), goutte de 40 au centre, acte I, Curiosité 1, b = 0, notion appel', () => {
+test('scène appel : boîte d\'Éveil, F0 d\'Éveil sous la goutte, un flocon de 13 cellules (715 S, richesse 1,5) en (92, 52), goutte de 40 au centre, acte I, Curiosité 1, b = 0, notion appel', () => {
   for (const graine of [1, 2]) {
     const P = creerPartie({ scene: 'appel' }, { graine }), m = mondeDe(P);
     assert.equal(m.L, 104); assert.equal(m.H, 104);
@@ -28,11 +29,18 @@ test('scène appel : boîte d\'Éveil, un flocon de 13 cellules (715 S, richesse
     assert.equal(m.etat.acte, 1);
     assert.equal(m.organismes[1].etat.curiosite, 1);
     assert.equal(vivantes(m), 40);
+    // F0 d'Éveil (§ 4.2, mêmes données) sous la goutte, puis le flocon cible (arbitrage 1 du directeur sur le lot A)
     const G = m.etat.gisements.filter(g => g);
-    assert.equal(G.length, 1);
-    assert.equal(G[0].x, 92); assert.equal(G[0].y, 52); assert.equal(G[0].richesse, 1.5); assert.equal(G[0].initial, 715);
-    let cellules = 0; for (let i = 0; i < m.N; i++) if (m.gisement[i] === 1) cellules++;
+    assert.equal(G.length, 2);
+    const f0 = eveil().gisements[0];
+    assert.equal(G[0].x, f0.x); assert.equal(G[0].y, f0.y); assert.equal(G[0].rayon, f0.rayon); assert.equal(G[0].odorat, f0.odorat);
+    assert.equal(G[0].richesse, f0.richesse10 / 10); assert.equal(G[0].initial, 13 * f0.parCellule);
+    assert.equal(G[1].x, 92); assert.equal(G[1].y, 52); assert.equal(G[1].richesse, 1.5); assert.equal(G[1].initial, 715);
+    assert.equal(cibleAppel(m), G[1].numero);
+    let cellules = 0; for (let i = 0; i < m.N; i++) if (m.gisement[i] === G[1].numero) cellules++;
     assert.equal(cellules, 13);
+    let sousGoutte = 0; for (let i = 0; i < m.N; i++) if (m.gisement[i] === G[0].numero && m.proprio[i] === 1) sousGoutte++;
+    assert.equal(sousGoutte, 13);
     assert.equal(m.etat.lieu.fin, -1); assert.equal(m.etat.lieu.objectif, null);
     // la boîte ronde de rayon 50 autour de (52, 52)
     assert.equal(m.mur[52 * 104 + 2], 0); assert.equal(m.mur[52 * 104 + 1], 1); assert.equal(m.mur[2 * 104 + 2], 1);

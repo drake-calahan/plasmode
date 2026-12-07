@@ -21,6 +21,7 @@ import {
 } from '../src/jeu/partie.js';
 import { creerAutomate } from './automates/automates.mjs';
 import { matiere } from '../src/logique/monde.js';
+import { cibleAppel } from '../src/logique/scenes.js';
 import { lireStructures, tableauDeBord } from '../src/logique/structures/index.js';
 import { E_NPISTES, NF, P_TYPE, P_NUM, P_TVU } from '../src/logique/structures/etat.js';
 import { T_TRONC } from '../src/logique/structures/types.js';
@@ -175,7 +176,8 @@ export const CRITERES = {
   3: {
     nom: 'Appel', graines: [1, 10], duree: 6000, chaqueGraine: true,
     parties(graine, duree) {
-      const contact = P => { const m = mondeDe(P); for (let i = 0; i < m.N; i++) if (m.gisement[i] === 1 && m.proprio[i] === 1) return true; return false; };
+      // contact : une cellule du joueur sur une cellule du flocon cible (F0, sous la goutte, ne compte pas)
+      const contact = P => { const m = mondeDe(P), c = cibleAppel(m); for (let i = 0; i < m.N; i++) if (m.gisement[i] === c && m.proprio[i] === 1) return true; return false; };
       let tA = null, tE = null;
       const a = jouer({ source: { scene: 'appel' }, graine, duree, journal: [{ tic: 0, commande: { type: 'appeler', x: 92, y: 52, typeAppel: 'etendue' } }], arret: (P, ev, t) => (contact(P) ? (tA = t, true) : false) });
       const limite = tA === null ? duree : 4 * tA;
