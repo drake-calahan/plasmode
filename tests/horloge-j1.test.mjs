@@ -206,3 +206,21 @@ test('horloge J1 : la forme publique reste celle du socle', () => {
   assert.deepEqual(Object.keys(h), ['dt', 'ticsMax', 'vitesse', 'alpha']);
   assert.deepEqual({ ...h }, { dt: 0.1, ticsMax: 2, vitesse: 1, alpha: 0 });
 });
+
+test('horloge J1 : à × 1 sans charge, l\'écart ne s\'affiche jamais (le compte d\'un tic de plus dans la fenêtre n\'est pas un écart réel)', () => {
+  // banc (ctr-doigt, ctr-souris) : à × 1, le bouton affichait par moments « × 1 → × 1,1 ». À 10 tics par seconde, la
+  // fenêtre d'une seconde compte 10 ou 11 tics selon que sa borne tombe juste avant ou juste après un tic : 10 % d'écart
+  // apparent pour un écart réel nul. § 6.5 : l'écart ne s'affiche qu'au-delà de 5 % réels.
+  for (const images of [[1 / 60], [1 / 59.94], [0.016, 0.017, 0.0167], [1 / 144], [1 / 30, 1 / 60, 1 / 45]]) {
+    const h = horlogeJ1(1);
+    let affiches = 0, pire = 0;
+    for (let i = 0; i < 1200; i++) {
+      avancerHorloge(h, images[i % images.length], 0.3);
+      const e = vitesseEffective(h);
+      if (e !== null) pire = Math.max(pire, Math.abs(e - 1));
+      if (vitesseAffichee(h).effective !== null) affiches++;
+    }
+    assert.equal(affiches, 0, `images ${images.map(x => x.toFixed(4)).join(', ')} : écart affiché ${affiches} fois (pire ${pire.toFixed(3)})`);
+    assert.ok(pire <= 0.05, `écart mesuré ${pire}`);
+  }
+});

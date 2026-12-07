@@ -37,7 +37,7 @@ const regimes = new WeakMap();
 function regime(horloge) {
   let r = regimes.get(horloge);
   if (!r) {
-    r = { credit: 0, retard: 0, lent: false, temps: 0, debut: 0, fins: new Float64Array(IMAGES_MESUREES), tics: new Float64Array(IMAGES_MESUREES), premier: 0, nombre: 0 };
+    r = { credit: 0, retard: 0, lent: false, temps: 0, debut: 0, fins: new Float64Array(IMAGES_MESUREES), tics: new Float64Array(IMAGES_MESUREES), durees: new Float64Array(IMAGES_MESUREES), alphas: new Float64Array(IMAGES_MESUREES), premier: 0, nombre: 0 };
     regimes.set(horloge, r);
   }
   return r;
@@ -103,20 +103,22 @@ export function avancerHorloge(horloge, secondesReelles, coutTic = 0) {
   r.credit = Math.min(CREDIT_MAX, r.credit + BUDGET_IMAGE);
   let tics = 0;
   while (du - tics >= 1 && tics < ticsMax && r.credit > 0) { tics++; r.credit -= cout; }
-  const reste = du - tics;
+  const reste = du - tics, alphaAvant = horloge.alpha;
   r.retard = Math.floor(reste);
   horloge.alpha = reste - r.retard;
-  noterImage(r, Math.min(secondesReelles, FENETRE), tics);
+  noterImage(r, Math.min(secondesReelles, FENETRE), tics, alphaAvant);
   return tics;
 }
 
 // Range l'image (sa durée, bornée à une seconde, et ses tics) dans l'anneau, et en sort celles qui ont fini avant la
 // dernière seconde.
-function noterImage(r, duree, tics) {
+// L'image garde aussi la part de tic due avant elle (alpha) : la vitesse effective compte les tics joués plus la part
+// due accumulée, sur la durée exacte des images retenues (voir vitesseEffective).
+function noterImage(r, duree, tics, alphaAvant) {
   r.temps += duree;
   if (r.nombre === IMAGES_MESUREES) { r.premier = (r.premier + 1) % IMAGES_MESUREES; r.nombre--; }
   const i = (r.premier + r.nombre) % IMAGES_MESUREES;
-  r.fins[i] = r.temps; r.tics[i] = tics; r.nombre++;
+  r.fins[i] = r.temps; r.tics[i] = tics; r.durees[i] = duree; r.alphas[i] = alphaAvant; r.nombre++;
   while (r.nombre > 0 && r.fins[r.premier] <= r.temps - FENETRE + BORD) { r.premier = (r.premier + 1) % IMAGES_MESUREES; r.nombre--; }
 }
 
@@ -127,10 +129,15 @@ function noterImage(r, duree, tics) {
  */
 export function vitesseEffective(horloge) {
   const r = regime(horloge);
-  if (vitesseChoisie(horloge) === 0 || r.temps - r.debut < FENETRE - BORD) return null;
-  let tics = 0;
-  for (let k = 0; k < r.nombre; k++) tics += r.tics[(r.premier + k) % IMAGES_MESUREES];
-  return tics * horloge.dt / FENETRE;
+  if (vitesseChoisie(horloge) === 0 || r.temps - r.debut < FENETRE - BORD || r.nombre === 0) return null;
+  // Les tics joués par les images de la dernière seconde, plus la part de tic due gagnée sur elles (alpha à la fin moins
+  // alpha avant la première), sur leur durée exacte : compter les seuls tics entiers ferait lire 10 ou 11 tics à × 1
+  // selon où tombe la borne de la fenêtre (« × 1 → × 1,1 » sans écart réel, banc).
+  let tics = 0, duree = 0;
+  for (let k = 0; k < r.nombre; k++) { const i = (r.premier + k) % IMAGES_MESUREES; tics += r.tics[i]; duree += r.durees[i]; }
+  if (!(duree > 0)) return null;
+  tics += horloge.alpha - r.alphas[r.premier];
+  return Math.max(0, tics) * horloge.dt / duree;
 }
 
 /**
