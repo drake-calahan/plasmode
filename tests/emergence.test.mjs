@@ -66,9 +66,14 @@ test('émergence : un tronc net relie deux gisements servis (bande de 11 cellule
 test('émergence : le tissu inutile se résorbe (le cordon de 11 cellules de large devient un tronc et sa gaine)', () => {
   {
     const graine = 7, r = jouerCordon(sceneCordon({ graine })), m = `graine ${graine} : ${JSON.stringify(r)}`;
-    // prototype : une seule veine épaisse dès 81 s, largeur 3,33 à 120 s (≤ 3,5 dès 95 s), 175 cellules sur 572 à 120 s
-    assert.ok(r.une <= 90, m);
-    assert.ok(r.largeur <= 3.5, m);
+    // prototype : une seule veine épaisse dès 81 s, largeur 3,33 à 120 s (≤ 3,5 dès 95 s), 175 cellules sur 572 à 120 s.
+    // Règle du cahier (morts en deux phases, lues sur l'état du début de l'étape, sans effet d'ordre ; cahier du jalon 1,
+    // § 7.4, tâche 6) : une seule veine à 91 s, largeur 3,667, 177 cellules ; le prototype enchaîne ses morts dans l'ordre
+    // du balayage, d'où l'écart (établi par mutation au lot 0b). Arbitrage 3 du directeur sur le lot 0b : l'implémentation
+    // suit le texte (vérifiée par le correcteur), et le seuil se recale avec les marges de l'ancien seuil sur le prototype,
+    // +11 % sur l'instant (81 → 90 ; 91 → 101) et +5 % sur la largeur (3,33 → 3,5 ; 3,667 → 3,85).
+    assert.ok(r.une <= 101, m);
+    assert.ok(r.largeur <= 3.85, m);
     assert.ok(r.cellules <= 0.35 * 572, m);
   }
 });
