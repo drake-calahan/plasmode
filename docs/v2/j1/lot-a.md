@@ -172,8 +172,10 @@ Le harnais `tools/moteurs/harnais.js` n'utilise aucune API de Node ni du navigat
 - **Chromium 158** (Chrome installé, canal de Playwright) :
   `PLAYWRIGHT_MODULE=… node tools/moteurs/navigateurs.mjs --navigateurs chromium --canal chrome --sortie m`.
 - **Comparaison** (`node tools/moteurs/node.mjs --comparer m-node22.json m-chromium.json`) : identiques, aucun écart.
-- **Firefox, WebKit et Node 23** n'ont tourné que dans le workflow `.github/workflows/moteurs.yml`, à la demande et la
-  nuit. Ce rapport n'a pas de résultat pour eux.
+- **Firefox, WebKit et Node 24** (la majeure paire suivante depuis la correction, § 11.5 ; 23 avant) n'ont tourné que
+  dans le workflow `.github/workflows/moteurs.yml`, à la demande et la nuit. Ce rapport n'a pas de résultat pour eux.
+- Depuis le retrait des bilans à 1 Hz (§ 11.4), l'état déclaré a changé : les dernières empreintes de Node 22 sont
+  786 727 820, 3 171 519 475 et 1 842 159 648 (même commande).
 
 ## 7. Images
 
@@ -200,9 +202,7 @@ Ces deux lectures sont les miennes. Aucun critère d'image n'est porté par le l
 2. **J1-04b à l'arène** : il contrôle l'invariant à 1e-12, l'identité du transport (`travail.identite`), et le surplus
    égal à la somme des termes avec |arrondi| ≤ 2 à chaque pouls. Il ne refait pas le recalcul indépendant des lignes
    du bilan, qui reste dans les tests du lot 0a.
-3. **Arbitrage 10 du § 7.3 non fait** : les bilans à 1 Hz (`bilanOrganisme`) et leurs lecteurs (scenes.js, voir.mjs,
-   les essais) sont toujours là. Les retirer change l'état déclaré, les instantanés et les empreintes enregistrées. Ce
-   travail reste à faire.
+3. **Arbitrage 10 du § 7.3** : fait par la correction (§ 11.4).
 4. **Changements dans des fichiers du corps**, pour J1-13a (aucune désoptimisation après le tic 1 000) :
    - `intention.js` range les cibles des jetons et des épingles en entiers (`x | 0`). Une commande qui portait 10.0
      changeait la forme des jetons au premier remplacement. Les valeurs sont inchangées, les essais des jetons passent.
@@ -211,7 +211,8 @@ Ces deux lectures sont les miennes. Aucun critère d'image n'est porté par le l
 5. **Désoptimisations restantes dans Éveil** (hors de la scène de J1-13a) : `node tools/desopt.mjs --scene eveil`
    en compte 2 après le tic 1 000 (graine 1), au tic de la victoire (`evaluer` et `etapeObjectifs`, un chemin pris une
    seule fois par partie), et 1 (graine 2), au même endroit.
-6. **Workflow moteurs** : la « majeure suivante » de Node est lue comme 23.
+6. **Workflow moteurs** : la « majeure suivante » de Node, lue comme 23 au lot A, est lue comme 24 depuis la correction
+   (§ 11.5).
 
 ## 9. Limites
 
@@ -240,3 +241,190 @@ Ces deux lectures sont les miennes. Aucun critère d'image n'est porté par le l
 - `npm run verifier` : 94 fichiers, syntaxe correcte.
 - Les batteries ne sont pas dans `npm test`. Les commandes sont dans les tables ci-dessus et dans
   `.github/workflows/batteries.yml`.
+
+## 11. Correction (arbitrages du directeur du 07/12, 12 h 15 ; cahier, fin du § 7.5)
+
+Un commit par point, « v2 : correction du lot A, … ». Chaque chiffre vient d'une commande lancée sur la branche, sous
+`nice -n 19` ; les tables de l'arène et `tools/morceaux.mjs` sont relancés en entier après chaque point qui peut les
+toucher. Après tous les points : `npm test` 495 essais, 490 passent ; `npm run verifier` 94 fichiers, syntaxe correcte.
+
+### 11.1 J1-03 : F0 d'Éveil sous la goutte (arbitrage 1 ; commit 5ef75b9)
+
+- `sceneAppel` (scenes.js) pose F0 d'Éveil (§ 4.2, mêmes données : (52, 52), rayon 2, 23 S par cellule, richesse 1,5,
+  odorat 6) sous la goutte, numéro 0 du lieu, puis le flocon cible en (92, 52), numéro 1, inchangé. `cibleAppel(monde)`
+  rend le numéro du flocon cible ; le contact de J1-03 (arène) se lit sur lui seul.
+- Essai (tests/automates.test.mjs, scène appel), vu en échec avant le changement : deux gisements, F0 aux données
+  d'Éveil, ses 13 cellules sous la goutte, le flocon cible à 13 cellules et 715 S.
+- **Remesure** (`--critere 3 --graines 1-10`), parties A et E et seuil inchangés :
+
+| graine | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| t_A | 765 | 755 | 758 | 803 | 765 | 784 | 775 | 752 | 1 014 | 874 |
+| t_E | — | — | — | — | — | — | — | — | — | — |
+
+  Sans Appel, aucun contact avant 4·t_A sur les 10 graines (t_E/t_A plafonné à 4). **J1-03 tenu, sans le repli gPointe.**
+- J1-04b, qui joue cette scène (`--critere 4 --graines 1-10`) : tenu, invariant ≤ 5,8e-15, identité ≤ 2,6e-15,
+  |arrondi| ≤ 1,33.
+
+### 11.2 J1-08 : la boîte sans joueur (arbitrage 2 ; commit 891ec55)
+
+**Le diagnostic, vérifié avant d'être suivi.** Rejoué dans une copie jetable (`git worktree add --detach /tmp/diag-a`,
+retirée), avec ses scripts : les valeurs se reproduisent exactement. Sur les graines 2 à 5 :
+
+| graine | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|
+| part reliée | 0,496 | 0,677 | 0,693 | 0,619 |
+| première seconde non reliée (tic) | 4 729 | 6 829 | 6 849 | 6 189 |
+| cellules du corps du cœur à cet instant | 90 | 93 | 88 | 88 |
+| sol à 20 cellules du seul corps du cœur | 6 655 S | 5 664 S | 6 851 S | 7 585 S |
+| gisements-secondes manquants tenus par un débris délié (< 30 cellules) | 958 | 326 | 303 | 762 |
+| … vides, ou tenus par un gros corps | 0 | 0 | 0 | 0 |
+
+La lecture du rapport (« le cœur décroche ») est donc fausse. **Le cœur n'est jamais délié ni isolé** : un filament
+exploratoire touche un gisement lointain, qui devient « atteint » pour toujours (drapeau de sol.js) ; son col meurt de
+maigreur dans les 30 tics ; la pointe posée sur le gisement devient un débris délié de 1 à 6 cellules, pointes gelées, qui
+absorbe sur place et ne meurt pas. Il tient le gisement « atteint » sans qu'aucune cellule du corps du cœur y soit, et le
+corps du cœur ne le rejoint jamais. Ce n'est ni une famine, ni un cœur isolé par des morts de maigreur, ni la règle de
+morceau (0 à 2 passages par partie, sans effet).
+
+**Ce qui est corrigé** : la mesure, comme l'arbitrage le demande. Une famine réelle (moins de 1 S de sol, détritus
+compris, à 20 cellules ou moins d'une cellule vivante, distance du § 0 : le seuil de J1-07) termine la mesure à son tic,
+publié dans `famine` (`tools/morceaux.mjs`, partie08). Essai vu en échec d'abord (tests/morceaux.test.mjs) : sans sol,
+famine à la première seconde et mesure close ; dans la boîte, aucune famine dans les 600 premiers tics.
+
+**Remesure** (`node tools/morceaux.mjs --critere 8`, rejouée aussi après le point 4, identique) :
+
+| Scène | Graines | Part des secondes reliées | Repu | Famine |
+|---|---|---|---|---|
+| Éveil, scripté d'Éveil | 1 à 10 | 1 ; 1 ; 1 ; 1 ; 0,940 ; 1 ; 1 ; 1 ; 1 ; 1 | 0,20 à 0,45 (moyenne 0,35) | aucune |
+| Référence et son joueur | 1 à 5 | 1 partout | 0,82 à 0,87 (moyenne 0,85) | aucune |
+| Boîte sans joueur | 1 à 5 | **1 ; 0,496 ; 0,677 ; 0,693 ; 0,619** | 0,94 à 0,95 | aucune avant la perte du cœur |
+
+Aucune famine n'est constatée dans la boîte : quand le cœur se perd (plusDeCoeur, graines 2 à 5 ; tics 9 512, 10 089,
+9 870 et 9 995 au diagnostic), il reste plus de 1 S à portée. Une famine ne raccourcirait d'ailleurs rien : les secondes
+non reliées commencent entre 4 729 et 6 849, avec 5 600 à 7 600 S à 20 cellules du corps du cœur.
+
+**J1-08 reste manqué** (boîte, graines 2 à 5). Aucune règle du code n'est fautive : la cause tient à deux règles écrites
+(« un corps délié a ses pointes gelées », § 7.3, tâche 2 ; « atteint » une fois pour toutes, dans la définition de J1-08)
+et à la physique du col (morts en deux phases). Aucune règle n'est inventée. Propositions au directeur, chiffrées par le
+diagnostic (graines 1 à 5) :
+1. dégeler les pointes de tout corps délié : 0,799 / 0,915 / 0,647 / 0,837 / 0,930 ; dégeler celles des débris de moins
+   de 30 cellules : 0,661 / 0,915 / 0,677 / 0,836 / 0,930. Insuffisant seul : les débris qui repoussent reçoivent des
+   cœurs provisoires et tiennent les gisements hors du corps de coeurs[0] ;
+2. ne compter dans J1-08 que les gisements atteints par le corps de coeurs[0] (un gisement touché seulement par un débris
+   délié n'y entre pas) : c'est changer la mesure, donc un arbitrage ; non mesuré ;
+3. sinon, publier la boîte telle quelle avec la lecture ci-dessus. Les replis du § 2.4 ne corrigent rien (pasFaim 30 :
+   1 / 0,473 / 0,667 / 0,677 / 0,630 ; plafondActeI 120 : 0,687 / 1 / 0,687 / 0,705 / 0,668).
+
+Écart : le cahier mesure J1-08 « avec coeurMorceau = 0 », écrit avant l'arbitrage 1 du corps qui a fait de 1 la valeur
+du jeu. L'outil mesure le jeu (coeurMorceau = 1) ; sans effet dans la boîte (0 à 2 passages « morceau »).
+
+### 11.3 J1-25 : la chronique (arbitrage 3 ; commit a5f697b)
+
+**Levier (b), la politique de la chronique** (`tools/automates/chronique.mjs`), d'après le diagnostic :
+- au tic 0, Appel de F1 (inchangé) ;
+- 200 tics après l'intentionAtteinte de F1 (la décision « où reposer le jeton » de 0:30), Appel « étendue » vers le centre
+  de la tache de F2 lu dans la trame ;
+- au gisementRevele de F2, cette épingle est remplacée par F2 (gisement) et la tache de F4 est appelée avec le jeton libre
+  (si l'épingle n'est pas posée, F2 et la tache de F4 sont appelés comme avant) ;
+- le remplacement de F4 par la tache de F3 vient au gisementAtteint de F4, non plus 100 tics après F2 (levier (a)) ; si
+  l'épingle de F4 est déjà atteinte, la tache de F3 est appelée avec le jeton libre.
+
+C'est un **écart avec le § 2.2** (« au gisementRevele de F2, il appelle F2 et la tache de F4 ; 100 tics plus tard, il
+remplace ») : le délai seul ne suffit pas (diagnostic : 0 à 1 victoire sur 5 de 50 à 500 tics), et un délai fixe ne tient
+que s'il tombe après l'atteinte de F4 (900 tics : 5 sur 5 ; de 600 à 800 : 2 à 4 sur 5). Les leviers (c) (curiositeDepart,
+odorat) et (d) (prélèvement de 4 à 40, plafond 120) ne ramènent pas le repu dans les 30 % (diagnostic) : non adoptés.
+
+L'arène exige maintenant l'ordre des événements (`ordreChronique` ; champs `ordre` et `victoire` de chaque ligne). Essais
+vus en échec d'abord : tests/automates.test.mjs (la chronique, commande par commande, graine 1) et tests/arene.test.mjs
+(l'ordre).
+
+**Remesure** (`--critere 25`, graines 1 à 5 ; puis 6 à 10, hors plan) :
+
+| graine | F1 (300) | F2 (700) | repu (1 200) | affamé (1 500) | victoire (2 100) | ordre |
+|---|---|---|---|---|---|---|
+| 1 | 269 (−10 %) | 628 (−10 %) | 3 030 (+153 %) | 659 (−56 %) | 1 560 (−26 %) | non |
+| 2 | 349 (+16 %) | 660 (−6 %) | 2 548 (+112 %) | 359 (−76 %) | 1 520 (−28 %) | non |
+| 3 | 319 (+6 %) | 720 (+3 %) | 2 789 (+132 %) | 359 (−76 %) | 1 680 (−20 %) | non |
+| 4 | 349 (+16 %) | 703 (+0 %) | 3 281 (+173 %) | 359 (−76 %) | 1 970 (−6 %) | non |
+| 5 | 289 (−4 %) | 676 (−3 %) | 2 804 (+134 %) | 299 (−80 %) | 1 670 (−20 %) | non |
+| 6 à 10 | 299 à 389 | 654 à 740 | 2 087 à 2 539 | 359 à 659 | 1 490 à 1 840 | non |
+
+- **Victoire du joueur de la chronique : 5 sur 5 avant 2 400** (1 520 à 1 970 ; graines 6 à 10 : 5 sur 5, 1 490 à 1 840).
+  Avant la correction : 1 sur 5.
+- F1, F2 et la victoire sont dans les 30 % sur chaque graine.
+- **Hors des 30 % et hors de l'ordre** : le repu (2 548 à 3 281, après la victoire) et l'affamé (299 à 659, au premier
+  épisode de faim, juste après F1, avant F2 sur 4 graines sur 5). **J1-25 reste manqué** sur ces deux instants.
+
+**Chronique recalée proposée** (le directeur l'arrête) : F1 vers 300 ; affamé vers 400 (premier épisode de faim, après
+F1) ; F2 vers 700 ; remplacement de F4 par F3 à l'atteinte de F4 (vers 1 500) ; victoire vers 1 700 ; repu après la
+victoire (vers 2 900), ou retiré de J1-25 et laissé au seul J1-27. L'ordre devient F1, affamé, F2, victoire, repu.
+
+### 11.4 Arbitrage 10 : bilans à 1 Hz retirés (commit 233fbf4)
+
+- **Retiré** : `bilanOrganisme` et le compte rendu de chaque seconde dans `org.etat.bilan` (différences des cumuls,
+  `brule`, stocks `mobile`, `provision`, `chantier`, `tissu`, `tresor`, `total`, `cellules`, `biomasse`, `nees`, `mortes`,
+  `tic`), les cumuls « vus » `org.etat.vu`, et la constante `STOCKS` de corps.js. `org.etat.bilan` ne porte plus que le
+  bilan du pouls. `matiereOrganisme` (bilan.js) calcule à chaque tic `bilan.matiere`, que l'arrondi du pouls lit (mêmes
+  sommes, dans le même ordre).
+- **Lecteurs repris** :
+  - scenes.js, joueur à intentions : réserve et stock mobile relevés par le joueur à la fin de chaque seconde, mêmes
+    sommes et mêmes instants que le bilan retiré (ses décisions sont inchangées : l'essai du trésor à deux nutriments
+    donne les mêmes trésors, 5,25 et 276,75) ;
+  - tools/voir.mjs : la légende montre l'extrait cumulé au lieu de l'extrait de la dernière seconde ;
+  - essais : bilan (conservation seconde par seconde recomptée depuis l'état et les cumuls, même tolérance 1e-9 ; nouvel
+    essai, vu en échec d'abord, qui vérifie qu'aucun bilan à 1 Hz ne reste), modele (§ 3.11, recompté, même tolérance),
+    etat (la liste des champs jamais écrits), minimum (stock de sucre recompté, même seuil), émergence à deux nutriments
+    (extrait de la dernière seconde par différence des cumuls, mêmes seuils).
+- **Journal enregistré** : `tests/donnees/j1-01-g1.json` réenregistré par
+  `node tools/arene.mjs --critere 1 --graines 1-1 --enregistrer tests/donnees/j1-01-g1.json`. Le journal et l'issue
+  sont identiques à l'ancien fichier (victoire au tic 1 450) ; seules les empreintes changent, avec l'état déclaré.
+- modele.md, § 3.11, § 2 et la liste des champs de l'état : mis à jour.
+- **Critères rejoués** : J1-01 1 380 à 1 690 (moyenne 1 516) ; J1-02 tenu ; J1-03 tenu (mêmes t_A) ; J1-04b tenu ;
+  J1-07 tenu (aucune mort, 15 parties) ; J1-08 identique au § 11.2 ; J1-10 1 130 à 1 300 ; J1-25 mêmes instants qu'au
+  § 11.3. Aucune valeur n'a bougé.
+
+### 11.5 Workflow moteurs : la majeure suivante (arbitrage 6 ; commit de1fad0)
+
+- **Ce que j'ai lu.** Le cahier (J1-05a, § 2.3) : « deux Node (V8 ; la version de verification.yml et la majeure
+  suivante) ». verification.yml joue Node 22. Le workflow lisait 23, la majeure de numéro suivant. Node 23 est une
+  version impaire : elle n'a jamais eu de suivi long et n'est plus maintenue depuis juin 2025. La majeure publiée qui suit
+  22 parmi les versions suivies est 24 (version paire, suivi long depuis octobre 2025).
+- **Corrigé** : la matrice de `.github/workflows/moteurs.yml` joue 22 et 24 ; la comparaison lit `moteurs-node24.json`.
+  Essai (tests/moteurs.test.mjs), vu en échec sur l'ancien workflow : la matrice vaut [v, v + 2], v étant la version
+  paire de verification.yml.
+- Firefox, WebKit et Node 24 se jugent au premier passage du workflow (arbitrage 6) ; ce rapport n'a pas leur résultat.
+
+### 11.6 Coût du tic (J1-13a), entrelacé contre 82f3899
+
+Copie jetable de 82f3899 (`git worktree add --detach /tmp/perf-82f 82f3899`, retirée ensuite). Scène disque,
+2 000 cellules, K = 1, graine 1, 3 000 tics.
+
+| Protocole | Version | Moyenne (ms) | p99 | Pire | p99 / moyenne | Charge |
+|---|---|---|---|---|---|---|
+| `--executions 3` par processus, ordre base, corrigée, corrigée, base | 82f3899 | 1,194 ; 1,231 | 2,118 ; 2,190 | 2,837 ; 3,336 | 1,77 ; 1,78 | 1,03 à 1,07 |
+| idem | corrigée | 1,220 ; 1,208 | 2,149 ; 2,126 | 3,147 ; 3,344 | 1,76 ; 1,76 | 1,03 à 1,05 |
+| une exécution par processus, ordre alterné, 3 de chaque, médianes par tic (`--brut`, `--combiner`) | 82f3899 | 1,396 | 6,220 | 31,25 | 4,46 | 1,31 à 1,48 |
+| idem | corrigée | 1,389 | 5,978 | 28,77 | 4,30 | 1,31 à 1,44 |
+
+- Le coût du tic ne change pas (écart dans le bruit, de −1 % à +2 %). **J1-13a tenu** au protocole du lot A (moyenne
+  ≤ 2 ms, p99 ≤ 3 × moyenne, pire ≤ 10 ms), comme à 82f3899.
+- Dans un processus neuf par exécution, le p99 et le pire montent pour les deux versions de la même façon : ce sont les
+  premiers tics, non optimisés, de chaque processus. Ce protocole n'est pas celui de J1-13a.
+- Allocations (`node --expose-gc tools/alloc.mjs --scene disque --chauffe 2000 --tics 3000`) : 0 ramassage, 52,3 octets
+  par tic pour le tic seul. Désoptimisations (`node tools/desopt.mjs --scene disque --tics 3000`) : 0 après le tic 1 000.
+
+### 11.7 Ce qui reste en échec
+
+- **Essais** (`npm test`, 5 sur 495), tous rangés avant ce lot et inchangés :
+  - émergence : une coupe de tronc est contournée s'il existe une boucle (graine 3) ;
+  - émergence : l'exploration sans cible reste clairsemée ;
+  - émergence : famine, graines 1 à 5 ;
+  - émergence : famine, graines 1 à 20 ;
+  - trésor : à deux nutriments (graine 1 : 5,25 et 276,75 contre 5,4 et 404,1).
+- **Critères manqués** :
+  - J1-08, boîte sans joueur, graines 2 à 5 (§ 11.2) : au directeur ;
+  - J1-25, repu et affamé hors des 30 % et hors de l'ordre, sur les 5 graines (§ 11.3) : chronique recalée proposée ;
+  - J1-28 Franc et Fort : daté du J2 (arbitrage 4), non rejoué ;
+  - J1-13c au p99 et au pire (§ 9), non rejoué : la correction ne touche pas l'écriture de la trame.
+
