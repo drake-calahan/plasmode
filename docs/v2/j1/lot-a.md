@@ -566,3 +566,137 @@ le tic seul. Désoptimisations (`node tools/desopt.mjs --scene disque --tics 300
   « Une coupe de tronc est contournée s'il existe une boucle » passe désormais.
 - **Critères manqués** : aucun parmi ceux rejoués. J1-08 référence à coeurMorceau = 0 (graine 4, 0,875) est publié
   pour information seulement. J1-28 Franc et Fort (daté du J2) et J1-13c au p99 et au pire ne sont pas rejoués.
+
+## 13. Correction 3 (arbitrages du directeur sur la correction 2, 07/12, 14 h 50 ; cahier, fin du § 7.5)
+
+Un commit par point, « v2 : correction 3 du lot A, … », sur 642c15a, dans l'ordre de l'arbitrage (2, 3, 4, 1, 6, 5, 7,
+8), plus une suite du point 2 (allocation). Chaque chiffre vient d'une commande lancée sur la branche sous `nice -n 19`,
+critères joués graine par graine en parallèle (4 processus). Après chaque point qui touche une règle (2, 3, 1), J1-01,
+02, 03, 07, 08 (Éveil, référence, boîte), 10, 25, 27 et `npm test` ont été rejoués. État final (HEAD d4d71da) :
+`npm test` 513 essais, 508 passent, 0 skip ni todo (les 5 échecs du § 13.11) ; `npm run verifier` 95 fichiers, syntaxe
+correcte.
+
+### 13.1 Point 2 : un cœur repu n'affame plus sa propre cellule (commit 39ad05c, suite d4d71da)
+
+- Règle (tissu.js) : le puits éteint (hK = 0) ne coupe que le prélèvement vers le trésor ; la cellule d'un cœur repu
+  d'au moins un nutriment garde au moins la cible d'une empreinte pleine (`pEmpreinte`). Marque `coeurRepuIci` (tableau
+  de travail, veines.js), posée et effacée par l'étape du tissu, sans branche.
+- Essai tests/coeur-repu.test.mjs vu en échec d'abord (référence, graine 1, plafond 15, 12 000 tics) : avant, la cible de
+  la cellule du cœur restait sous `pEmpreinte` pendant 362 s, m tombait à 0,082 au tic 6 500, coeurPerdu au tic 6 692,
+  partie perdue ; après, cœur de départ vivant au tic 12 000. Recalcul indépendant de la cible (tests/modele.test.mjs)
+  et modele.md § 3.5, § 3.9.
+- Plafond de l'acte I remesuré : **15 S reste** (J1-25 5 sur 5 ; J1-08 référence 1 partout). Journal de J1-01 graine 1
+  réenregistré (journal et victoire au tic 1 450 inchangés, pic 378 → 377).
+- **Suite (d4d71da) : allocation.** La mesure 2 de `tools/alloc.mjs` (scène disque, tic seul) donnait 683 octets par tic
+  depuis 39ad05c, contre 53,3 à 642c15a. Cause : la nouvelle trajectoire porte vers le tic 6 400 un premier segment du
+  squelette sans aucune cellule à section ; `sectionSegment` (structures/extraction.js) prenait une branche jamais
+  parcourue, se désoptimisait (« Insufficient type feedback for generic keyed access ») et mettait en boîte 42 Kio par
+  passe (profil : 1,63 Mo sur 400 tics, tous là). Elle calcule désormais ses deux voies et ses deux prolongements, puis
+  choisit, à valeurs identiques (journal de J1-01 rejoué à l'identique, batterie identique). Essai tests/tic.test.mjs vu
+  en échec d'abord : aucune désoptimisation après le tic 1 000, scène disque graine 1, 7 000 tics, structures comprises.
+  Après : **56,7 octets par tic**, 0 ramassage.
+
+### 13.2 Point 3 : droit au cœur provisoire lu à la naissance du délié (commit 7ece20b)
+
+- Champ déclaré `droitProvisoire` (coeur.js) : composerCorps donne le droit à un corps qui devient délié avec 30 cellules
+  ou plus, et le garde tant qu'il a au moins 15 cellules ; coeursProvisoires lit ce droit au lieu de la taille du moment.
+- Essais tests/delie.test.mjs vus en échec d'abord : né à 30 et réduit à 20, cœur au tic 189 ; réduit à 14, aucun ; né
+  à 25, aucun ; scène de la contre-épreuve (référence, graine 2, coupe au tic 4 200 de (56, 38) à (56, 42)) : délié de
+  31 cellules sur le gisement 1, passé sous 30, cœur provisoire au tic 4 389 (avant : aucun).
+- modele.md (§ 1, § 3.9, § 5, § 11). Journal de J1-01 réenregistré (nouveau champ dans l'empreinte ; issue identique).
+
+### 13.3 Point 4 : un délié n'absorbe ni gisement ni détritus (commit 794b6aa)
+
+- La règle du code (transport.js, `rs = tDelie ≥ 0 ? 0 : sol`) la tenait ; rien ne l'essayait hors gisement. Essai :
+  détritus (2 S par cellule) sous 27 cellules du délié et 3 du corps du cœur ; du tic 9 au tic 99 le délié n'en reprend
+  rien, le corps du cœur les reprend, matière exacte. Il tue les deux mutations « le délié absorbe hors gisement » (sans
+  branche et avec `&&`), qui passaient toute la suite. modele.md § 3.3.
+
+### 13.4 Point 1 : J1-08 boîte (commit fbf0fcb)
+
+- `compteurJ108` (tools/morceaux.mjs) publie sans seuil `sansGisement`, les secondes où le corps de coeurs[0] ne tient
+  aucun gisement alors que du sol reste ; `jouer` (tools/arene.mjs) arrête toute partie à l'issue « perdu ».
+- Essais vus en échec d'abord : un provisoire tient deux gisements que coeurs[0] ne tient pas ({ 3, 1 }, 18 secondes
+  reliées sur 21, puis sansGisement 1) ; une partie tuée au tic 100 s'arrête au tic de la défaite (avant : 599). Le
+  mutant « reliées++ sans condition » fait échouer ces essais.
+- Boîte, graines 1 à 5 : part 1 partout, 1 200 secondes comptées, sansGisement 29, 494, 490, 497, 494, parties en cours
+  au tic 12 000 ; référence : sansGisement 176, 141, 162, 138, 137.
+
+### 13.5 Point 6 : J1-27 aussi à la valeur du jeu (commit aa385ee)
+
+- tests/tresor.test.mjs : disque nourri sans surcharge (15 S), graines 1 à 5, mêmes seuils qu'à 60 S : trésor plein au
+  tic 121, repu aux tics 179 à 180, Lobe à 83,0 à 83,1 % de ΣRc, prélevé 0 pendant le repu, matière ≤ 1,28e-15. À 60 S
+  inchangé (plein au tic 320, repu 423 à 466, Lobe 81,5 à 82,0 %).
+
+### 13.6 Point 5 : « coupe d'une vraie boucle », graine 1 (commit 14a9eb9)
+
+- Outil `tools/boucle-diag.mjs`, note dans tests/coupe.test.mjs. **Verdict : boucle fragile après divergence de
+  trajectoire, pas une perte du contournement.** Aucun délié pendant les 30 s jouées depuis l'instantané ; empreintes
+  identiques jusqu'à 250 s entre HEAD et HEAD à l'ancienne absorption ; même veine (85, 66)-(86, 67), même route de
+  7 arêtes. À b3adc1a et à l'ancienne absorption : flux coupé 0,200, hausse + 0,036 (seuil 0,020). À HEAD : 0,252
+  coupé, route déjà chargée à 0,302 et 0,331 dans le témoin, hausse + 0,006 (seuil 0,025), seule candidate, livraison
+  1,000. Graines 2 à 10 : hausse au-dessus du seuil partout. Seuil inchangé ; au directeur.
+
+### 13.7 Point 7 : absorption jusqu'au calcul des corps (commit 75f7828)
+
+- Accepté et écrit (modele.md § 3.9) : le statut délié est calculé une fois par seconde ; un morceau coupé absorbe
+  encore jusqu'à 9 tics (scène coupée au tic 11 : 0,66 S pris sur B, 99,0151 → 98,3598, délié au tic 19).
+
+### 13.8 Point 8 : cahier (commit 2a420ad, vide)
+
+- Copie du cahier lue par le correcteur (hors dépôt), chaque reprise marquée « correction 3 du lot A, 07/12 » avec
+  l'ancienne valeur : § 1 (15 / 15 S, repu vers 45 s) ; § 2.2 ([15, 0, 0]) ; § 2.3 (J1-03 goutte à 15 S ; J1-27 aussi à
+  15 S ; J1-08 sansGisement et arrêt à « perdu ») ; § 5.1 (bandeau 15 / 15 S) ; § 7.2 (coeurMorceau 1 en jeu) ; § 7.3
+  (plafonds [15, 0, 0], plafondActeI 15, 60 ou 120, coeurMorceau = 1 en jeu).
+
+### 13.9 Mesures finales (HEAD d4d71da ; batterie identique à 2a420ad)
+
+| Critère | Résultat | Tenu |
+|---|---|---|
+| J1-01 victoire (tic), graines 1 à 10 | 1 450 1 530 1 380 1 660 1 690 1 590 1 450 1 400 1 530 1 480 | oui |
+| J1-02 | 10 sur 10 | oui |
+| J1-03 tA, graines 1 à 10 ; tE | 765 755 758 803 765 784 775 752 1 014 874 ; aucun | oui |
+| J1-07 Éveil (10) et boîte (5) | tous vivants, boîtes en cours au tic 11 999 | oui |
+| J1-08 Éveil, graines 1 à 10 | 1 1 1 1 0,963 1 1 1 1 1 ; sansGisement 0 | oui |
+| J1-08 référence, graines 1 à 5 | 1 partout ; sansGisement 176 141 162 138 137 ; repu 0,86 à 0,91 | oui |
+| J1-08 référence, coeurMorceau = 0 (information, à 2a420ad) | 0,772 1 0,600 0,941 1 ; graine 3 perdue (plusDeCoeur) au tic 10 875 | — |
+| J1-08 boîte, graines 1 à 5 | 1 partout ; sansGisement 29 494 490 497 494 ; repu 0,99 (idem à coeurMorceau = 0) | oui |
+| J1-10 premier tronc ; tenu | 341 à 441 ; 1 130 à 1 300 | oui |
+| J1-25 | F1 269 349 319 349 289 ; F2 649 682 737 712 699 ; repu 418 523 508 531 470 ; victoire 1 580 1 650 1 720 1 970 1 780 ; 5 sur 5 | oui |
+| J1-27 | 60 S et 15 S | oui |
+| J1-04b (à 2a420ad) | 30 parties ; invariant ≤ 4,15e-15 ; identité ≤ 2,69e-15 ; arrondi ≤ 1,34 | oui |
+| J1-09 (à 2a420ad) | délai 51 partout | oui |
+
+### 13.10 Coût, allocations, J1-06b
+
+**Coût du tic (J1-13a), entrelacé contre 642c15a** (copie `git worktree add --detach`, retirée ensuite ;
+`node tools/perf.mjs --j1 --cellules 2000 --K 1 --tics 3000 --executions 3`, à 2a420ad, ordre base, corrigée, corrigée,
+base, base, corrigée, base, corrigée, corrigée, base ; charge de 5,8 à 1,5, mesures marquées `valide: false`, égales
+pour les deux versions puisque entrelacées) :
+
+| Version | Moyennes (ms) | Médiane | p99 / moyenne | Pire (ms) |
+|---|---|---|---|---|
+| 642c15a | 1,524 ; 1,174 ; 1,417 ; 1,321 ; 1,252 | 1,321 | 1,72 à 2,24 | 3,24 à 7,70 |
+| corrigée | 1,383 ; 1,257 ; 1,185 ; 1,366 ; 1,266 | 1,266 | 1,80 à 2,14 | 2,91 à 6,67 |
+
+Après d4d71da (ordre corrigée, base, base, corrigée, corrigée, base ; charge 4,4 à 2,1) : corrigée 1,244 ; 1,272 ;
+1,257 (médiane 1,257, p99 / moyenne 1,72 à 2,09, pire 3,35 à 5,09) ; 642c15a 1,272 ; 1,298 ; 1,252 (médiane 1,272).
+Cellules en fin : 1 187 contre 1 188. **J1-13a tenu.** Allocations (`node --expose-gc tools/alloc.mjs --scene disque
+--chauffe 2000 --tics 3000`) : 0 ramassage, 56,7 octets par tic (53,3 à 642c15a). Désoptimisations
+(`node tools/desopt.mjs --scene disque --tics 7000 --structures`) : 0 après le tic 1 000.
+
+**Cas stables de J1-06b** (`node tools/convergence.mjs --tolerances 1e-3 --graines g --json`, graines 1 à 20
+appariées, 642c15a contre d4d71da) : une seule veine 91 s et 91 s ; largeur à 60 s 5 et 5 ; livraison 2,1768 et
+2,1768 S/s ; moitié perdue 163,75 et 163,75 s. Écart 0 % sur chaque grandeur et chaque graine : **tenu** (seuil 5 %).
+
+### 13.11 Ce qui reste en échec
+
+- **Essais** (`npm test`, 5 sur 513, les mêmes qu'à 642c15a) :
+  - émergence : la coupe d'une vraie boucle est contournée, celle d'un pont ne l'est pas (graine 1, 510 s : + 0,006
+    pour 0,252 coupé ; diagnostic au § 13.6) ;
+  - émergence : l'exploration sans cible reste clairsemée (graine 2, 300 s : 57 cellules, prototype 76) ;
+  - émergence : famine, graines 1 à 5 (graine 1 : lointain 0,402, proche 0,395) ;
+  - émergence : famine, graines 1 à 20 (0,40 contre 0,40) ;
+  - trésor : à deux nutriments (graine 1 : 5,25 et 276,75 contre 5,4 et 404,1).
+- **Critères manqués** : aucun parmi ceux rejoués. J1-08 référence à coeurMorceau = 0 (graine 3 à 0,600, perdue au tic
+  10 875) est publié pour information seulement. J1-28 et J1-13c ne sont pas rejoués.
