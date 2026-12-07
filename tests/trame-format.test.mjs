@@ -187,7 +187,7 @@ test('trame-format : codes des événements et de leurs arguments (§ 3.6)', () 
   assert.deepEqual(F.CLASSES_TACHE, { petite: 0, moyenne: 1, riche: 2 });
   assert.deepEqual(F.CLASSES_TRONCON, { veine: 1, tronc: 2, artere: 3 });
   assert.deepEqual(F.CAUSES_PERTE, { finDatee: 1, plusDeCellule: 2, plusDeCoeur: 3 });
-  assert.deepEqual(F.CAUSES_DEPLACEMENT, { faim: 1, commande: 2 });
+  assert.deepEqual(F.CAUSES_DEPLACEMENT, { faim: 1, commande: 2, refuge: 3, morceau: 4 });
   assert.deepEqual(F.OBJECTIFS, { flocons: 1 });
   // Chaque table a sa table inverse (code → nom, null aux codes libres), et aucune ne se modifie.
   for (const [table, noms] of [[F.EVENEMENTS, F.NOMS_EVENEMENTS], [F.COMMANDES, F.NOMS_COMMANDES], [F.RAISONS, F.NOMS_RAISONS],

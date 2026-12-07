@@ -29,11 +29,13 @@ export function couperTroncons(squelette, sortie, { longueurMin = 0, Dmin = 0 } 
     for (let r = 0; r < p; r++) {
       const a = d0 + ((r * L / p) | 0), b = d0 + (((r + 1) * L / p) | 0);
       let s = 0;
-      for (let c = a; c < b; c++) { const o = 5 * segCells[c], x = X5[o]; s += x > 0 ? x : X5[o + 4]; }
-      const moyenne = s / (b - a);
-      if (!(moyenne >= Dmin)) continue;
-      if (n >= cap) { deborde++; continue; }
-      seg[n] = k; deb[n] = a; fin[n] = b; D[n] = moyenne; n++;
+      // (sans branche jamais prise : la section du tissu est lue à chaque cellule, le débordement compté à chaque morceau ;
+      // la passe la fait à chaque seconde, et une opération vue pour la première fois au milieu d'une partie — une cellule
+      // sans veine dans un segment, une place qui manque — désoptimisait la fonction ce jour-là)
+      for (let c = a; c < b; c++) { const o = 5 * segCells[c], x = X5[o], y = X5[o + 4]; s += x > 0 ? x : y; }
+      const moyenne = s / (b - a), garde = moyenne >= Dmin ? 1 : 0, place = n < cap ? 1 : 0;
+      deborde += garde & (1 - place);
+      if ((garde & place) === 1) { seg[n] = k; deb[n] = a; fin[n] = b; D[n] = moyenne; n++; }
     }
   }
   sortie.n = n; sortie.deborde = deborde;

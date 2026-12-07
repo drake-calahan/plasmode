@@ -4,7 +4,8 @@
 // graphe des veines, analyse (Tarjan, ossature, faces, composantes du corps), détecteurs dans l'ordre du registre,
 // tableau de bord, suivi d'identité et événements, records du réseau.
 // État déclaré (instantane et restaurer le portent sans code à part) : le champ de cellule masqueVeine et, par organisme,
-// structEtat, structPistes, structCellules (voir etat.js). Les tableaux de travail sont créés ici, une fois.
+// structEtat, structPistes, structCellules (voir etat.js) et troncons (les tronçons épais de la trame : rangerTroncons).
+// Les tableaux de travail sont créés ici, une fois.
 
 import { champ, champOrganisme, etape, apresRestauration, A_LA_DEMANDE } from '../monde.js';
 import { parametresStructures } from './parametres.js';
@@ -21,6 +22,7 @@ import { DETECTEURS } from './detecteurs.js';
 import { tableau, evenementsReseau } from './tableau.js';
 import { suivre } from './suivi.js';
 import { prechaufferStructures, chauffeFinie } from './chauffe.js';
+import { creerTroncons, couperTroncons } from './troncons.js';
 
 const STAMP_MAX = 1 << 30;
 
@@ -37,8 +39,12 @@ export function installerStructures(monde, options = {}) {
   champOrganisme(monde, 'structEtat', { type: Float64Array, taille: NE });
   champOrganisme(monde, 'structPistes', { type: Float64Array, taille: P.maxPistes * NF });
   champOrganisme(monde, 'structCellules', { type: Int32Array, taille: P.cellulesPistes });
+  // tronçons épais de la dernière passe (cahier du jalon 1, § 3.5, champ 16) : [n, puis TRONCONS_MAX lignes de
+  // TRONCON_LARGEUR valeurs : x0, y0, x1, y1, débit (S par pouls), classe (1 veine, 2 tronc, 3 artère)]
+  champOrganisme(monde, 'troncons', { type: Float64Array, taille: 1 + TRONCONS_MAX * TRONCON_LARGEUR });
   if (!monde.travail) monde.travail = {};
   const X = creerTravail(monde, P);
+  X.troncons = creerTroncons(TRONCONS_MAX);
   monde.travail.structures = X;
   // après la chauffe, le moteur connaît déjà les littéraux des annonces du réseau (ses mondes les ont créés) : les deux
   // passes d'essai d'un monde neuf ne serviraient qu'à allouer (1,2 Kio sur les deux premières passes d'une partie)
@@ -104,6 +110,47 @@ function passeOrganisme(monde, X, org) {
   preparer(monde, X, org);
   extraire(monde, X); analyser(monde, X);
   reconnaitre(monde, X, org);
+  rangerTroncons(monde, X, org);
+}
+
+/** Lignes des tronçons épais gardés par organisme (champ 16 de la trame), et valeurs par ligne. */
+export const TRONCONS_MAX = 256, TRONCON_LARGEUR = 6;
+/** D moyen minimal d'un tronçon épais, et bornes des classes veine (< 100), tronc (< 900), artère (≥ 900). */
+export const D_EPAIS = 16, D_TRONC = 100, D_ARTERE = 900;
+const DECOUPE_EPAISSE = Object.freeze({ longueurMin: 0, Dmin: D_EPAIS });   // (une fois : la passe n'alloue rien)
+
+/**
+ * Range dans org.troncons les tronçons épais du squelette que la passe vient d'extraire (cahier du jalon 1, § 3.5) : les
+ * morceaux des segments (couperTroncons, Dmin 16) dans l'ordre des segments puis le long du segment, 256 au plus (les
+ * autres sont comptés dans X.troncons.deborde). Pour chacun : sa première et sa dernière cellule, son débit (la moyenne,
+ * sur les arêtes entre ses cellules successives, de 6·Σ_k |Qm_k| : S par pouls, Qm étant par seconde) et sa classe selon
+ * son D moyen. Sans allocation.
+ */
+export function rangerTroncons(monde, X, org) {
+  const Tr = X.troncons, sortie = org.troncons, seg = X.segCells, W = X.L, voisin = monde.voisin, Qm = monde.Qm, K = monde.K;
+  const n = couperTroncons(X, Tr, DECOUPE_EPAISSE);
+  sortie[0] = n;
+  for (let r = 0; r < n; r++) {
+    const a = Tr.deb[r], b = Tr.fin[r], D = Tr.D[r], o = 1 + r * TRONCON_LARGEUR, q0 = seg[a], q1 = seg[b - 1];
+    let somme = 0, aretes = 0;
+    for (let c = a + 1; c < b; c++) {
+      const i = seg[c - 1], j = seg[c];
+      let e = -1;
+      // (sans branche : l'arête de la direction d est rangée chez j pour une direction impaire, chez i sinon ; une branche
+      // prise seulement par les chaînes rangées à rebours des arêtes désoptimisait la fonction le jour de la première)
+      for (let d = 0; d < 8; d++) { const ed = 4 * ((d & 1) !== 0 ? j : i) + (d >> 1); e = i + voisin[d] === j ? ed : e; }
+      if (e < 0) continue;
+      let q = 0;
+      for (let k = 0; k < K; k++) q += Math.abs(Qm[k][e]);
+      somme += 6 * q; aretes++;
+    }
+    sortie[o] = q0 % W; sortie[o + 1] = (q0 / W) | 0; sortie[o + 2] = q1 % W; sortie[o + 3] = (q1 / W) | 0;
+    sortie[o + 4] = aretes > 0 ? somme / aretes : 0;
+    // (les deux comparaisons à chaque tronçon : la seconde, faite seulement au-delà de 100, n'aurait pas de retour de type
+    // avant la première veine épaisse, et désoptimiserait la fonction ce jour-là)
+    const c1 = D >= D_TRONC ? 1 : 0, c2 = D >= D_ARTERE ? 1 : 0;
+    sortie[o + 5] = 1 + c1 + c2;
+  }
 }
 
 /** Analyse du graphe extrait : ponts et composantes (Tarjan), ossature, faces, composantes du corps. */

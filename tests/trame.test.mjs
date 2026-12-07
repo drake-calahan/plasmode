@@ -1,0 +1,264 @@
+// PLASMODE v2 — l'écriture de la trame (cahier du jalon 1, § 3.5, § 3.6 et § 7.5, tâche 3) : taille, aller-retour
+// écriture → lecteur de B0 champ par champ contre le monde, numéros des gisements du lieu, événements codés et reportés,
+// structures visibles et tronçons épais, Lobe gras de la trame (lobeDe, B0) contre lobeGras sur le monde.
+// Les valeurs attendues sont recalculées ici depuis le monde, sans passer par trame.js.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { chargerLieu } from '../src/logique/lieux/charger.js';
+import { avancer, soumettre } from '../src/logique/monde.js';
+import { creerEcrivain, ecrireTrame, validerEvenements, evenementsEnAttente } from '../src/logique/trame.js';
+import { creerLecteur } from '../src/interface/lecteur-trame.js';
+import { lobeDe, LOBE_MAX } from '../src/interface/vue-ecran.js';
+import {
+  tailleTrame, EVENEMENTS, COMMANDES, RAISONS, GENRES, TYPES_STRUCTURE, CLASSES_STRUCTURE, CAUSES_PERTE, CAUSES_DEPLACEMENT,
+  DEBORDEMENTS, OBJECTIFS, cleSelection, coderStructure, coderEtat, coderTenu, VIDE,
+} from '../src/logique/trame-format.js';
+import { lobeGras, plafondCoeur } from '../src/logique/coeur.js';
+import { tache } from '../src/logique/sol.js';
+import { TYPES } from '../src/logique/structures/types.js';
+import { NF, P_TYPE, P_NUM, P_CONFIRME, P_LATENT, P_ETEINTE, P_CLASSE, P_DEB, P_N, P_MANQUES, P_A, E_NPISTES } from '../src/logique/structures/etat.js';
+
+const eveil = () => JSON.parse(readFileSync(new URL('../src/logique/lieux/eveil.json', import.meta.url), 'utf8'));
+const f32 = v => Math.fround(v);
+
+// Une partie d'Éveil, graine 1, avec deux Appels (F1 au tic 0, une étendue au tic 200).
+function partieEveil() {
+  const monde = chargerLieu(eveil(), { graine: 1 });
+  return {
+    monde,
+    tic(t) {
+      if (t === 0) soumettre(monde, { type: 'appeler', org: 1, x: 68, y: 52, typeAppel: 'gisement' });
+      if (t === 200) soumettre(monde, { type: 'appeler', org: 1, x: 40, y: 60, typeAppel: 'etendue' });
+      if (t === 300) soumettre(monde, { type: 'appeler', org: 1, x: 3, y: 3, typeAppel: 'etendue' });   // un mur : refus « invalide »
+      avancer(monde);
+    },
+  };
+}
+
+// L'événement e du monde, codé selon le § 3.6 (null s'il n'est pas du joueur) : [type, a1, a2, a3].
+function coder(e) {
+  if (e.org !== undefined && e.org !== 0 && e.org !== 1) return null;
+  const T = EVENEMENTS[e.type];
+  assert.ok(T, `événement sans code : ${e.type}`);
+  switch (e.type) {
+    case 'gisementRevele': return [T, e.gisement - 1, e.org, 0];
+    case 'gisementAtteint': return [T, e.numero - 1, e.org, 0];
+    case 'gisementEpuise': return [T, e.numero - 1, 0, 0];
+    case 'intentionAtteinte': return [T, e.epingle, e.org, 0];
+    case 'coupe': return [T, e.org, e.cellules, e.partiel ? 1 : 0];
+    case 'delie': return [T, e.org, e.corps, e.cellules];
+    case 'coeurAffame': return [T, e.coeur, e.cible, e.org];
+    case 'coeurDeplace': return [T, e.coeur, e.vers, CAUSES_DEPLACEMENT[e.cause]];
+    case 'coeurRepu': return [T, e.coeur, e.k, e.org];
+    case 'coeurProvisoire': return [T, e.coeur, e.cellule, e.org];
+    case 'coeurFondu': return [T, e.coeur, e.recoit, e.org];
+    case 'coeurPerdu': return [T, e.coeur, e.cellule, e.org];
+    case 'organismeMort': return [T, e.org, 0, 0];
+    case 'refus': return [T, Object.hasOwn(COMMANDES, e.commande ?? '') ? COMMANDES[e.commande] : COMMANDES.autre, e.code, e.epingle | 0];
+    case 'structure': {
+      const t = e.structure === null ? 0 : TYPES_STRUCTURE[e.structure], c = e.structure === null ? 0 : CLASSES_STRUCTURE[t].indexOf(e.classe);
+      return [T, GENRES[e.genre], e.numero | 0, e.structure === null ? 0 : coderStructure(t, c)];
+    }
+    case 'debordement': return [T, DEBORDEMENTS[e.debordement], e.org, 0];
+    case 'objectifAtteint': return [T, OBJECTIFS[e.objectif], e.progres, 0];
+    case 'floconTenu': return [T, e.gisement - 1, 0, 0];
+    case 'premierTronc': return [T, e.identite, e.puce, 0];
+    case 'lieuGagne': return [T, 0, 0, 0];
+    case 'lieuPerdu': return [T, CAUSES_PERTE[e.cause], 0, 0];
+    default: assert.fail(`événement inconnu : ${e.type}`);
+  }
+}
+
+// Compare la vue `v` (lue d'une trame écrite après le tic monde.tic − 1) au monde, champ par champ.
+function comparer(v, monde) {
+  const org = monde.organismes[1], { L: W, H, N } = monde, tic = monde.tic - 1, L = monde.etat.lieu, G = monde.etat.gisements;
+  assert.equal(v.tic, tic); assert.equal(v.pouls, Math.floor(tic / 60)); assert.equal(v.W, W); assert.equal(v.H, H);
+  let vivantes = 0; for (let o = 1; o < monde.organismes.length; o++) vivantes += monde.organismes[o].n;
+  assert.equal(v.vivantes, vivantes);
+  for (let i = 0; i < N; i++) {
+    const a = monde.proprio[i] === 1;
+    const att = a ? [monde.m[i], monde.sat[i], Math.max(0, 1 - (tic - monde.ne[i]) / 12), monde.provision[0][i]] : [0, 0, 0, 0];
+    for (let c = 0; c < 4; c++) assert.equal(v.cellules[4 * i + c], f32(att[c]), `cellule ${i}, colonne ${c}`);
+    assert.equal(v.proprio[i], monde.mur[i] ? 255 : monde.proprio[i], `propriétaire ${i}`);
+    for (let k = 0; k < 4; k++) {
+      const x = i % W + [1, 0, 1, -1][k], y = ((i / W) | 0) + [0, 1, 1, 1][k], j = y * W + x, e = 4 * i + k;
+      const arete = a && x >= 0 && x < W && y < H && monde.proprio[j] === 1;
+      assert.equal(v.veines[8 * i + k], arete ? f32(monde.D[e]) : 0, `D ${i} ${k}`);
+      assert.equal(v.veines[8 * i + 4 + k], arete ? f32(monde.Qm[0][e]) : 0, `Qm ${i} ${k}`);
+    }
+    assert.equal(v.revele[i], org.revele[i]);
+    assert.equal(v.resteSol[i], org.revele[i] ? f32(monde.reserve[0][i]) : 0);
+    assert.equal(v.phi[i], a ? f32(monde.phi[0][i]) : 0);
+  }
+  // gisements révélés et taches
+  const reveles = [], taches = [];
+  for (let g = 1; g < G.length; g++) ((monde.etat.gisementsReveles[g] & 1) !== 0 ? reveles : taches).push(g);
+  for (let r = 0; r < 32; r++) {
+    const g = reveles[r];
+    if (g === undefined) { assert.equal(v.gisements[7 * r], VIDE); continue; }
+    const f = G[g], att = [g - 1, f.x, f.y, f.reste, f.initial, L.gisements.debit[g], coderTenu(L.gisements.tenu[g], f.rayon)];
+    for (let c = 0; c < 7; c++) assert.equal(v.gisements[7 * r + c], f32(att[c]), `gisement ${g}, colonne ${c}`);
+  }
+  for (let r = 0; r < 32; r++) {
+    const g = taches[r];
+    if (g === undefined) { assert.equal(v.taches[5 * r], VIDE); continue; }
+    const t = tache(monde, g);
+    assert.deepEqual(Array.from(v.taches.subarray(5 * r, 5 * r + 5)), [g - 1, t.cx, t.cy, t.rayon, t.classe]);
+  }
+  // épingles et jetons
+  const E = org.etat;
+  for (let r = 0; r < 6; r++) {
+    const p = E.intentions[r];
+    if (p === undefined) assert.equal(v.epingles[5 * r], VIDE);
+    else assert.deepEqual(Array.from(v.epingles.subarray(5 * r, 5 * r + 5)), [p.n, p.x, p.y, p.type, p.t0]);
+  }
+  assert.equal(v.jetons[0], E.jetons.filter(j => j.etat === 0).length);
+  for (let j = 0; j < 6; j++) {
+    const J = E.jetons[j], att = J === undefined ? [-1, -1, -1, 0] : [J.etat === 3 ? J.fin : -1, J.x, J.y, J.type];
+    assert.deepEqual(Array.from(v.jetons.subarray(1 + 4 * j, 5 + 4 * j)), att, `jeton ${j}`);
+  }
+  // cœurs
+  for (let h = 0; h < 4; h++) {
+    const C = E.coeurs[h], ligne = Array.from(v.coeurs.subarray(12 * h, 12 * h + 12));
+    if (C === undefined) { assert.equal(ligne[0], VIDE); continue; }
+    let repu = 0; for (let k = 0; k < monde.K; k++) repu |= (C.repu[k] ? 1 : 0) << k;
+    repu |= C.provisoire === 1 ? 8 : 0;
+    const t = k => (k < monde.K ? C.tresor[k] : 0), p = k => (k < monde.K ? plafondCoeur(monde, org, k, h) : 0);
+    const att = [C.cellule % W, (C.cellule / W) | 0, t(0), t(1), t(2), p(0), p(1), p(2), repu, C.faim, C.cible < 0 ? -1 : C.cible % W, C.cible < 0 ? -1 : (C.cible / W) | 0];
+    assert.deepEqual(ligne, att.map(f32), `cœur ${h}`);
+  }
+  // bilan, lignes, délié, objectif
+  const B = E.bilan;
+  for (let k = 0; k < 3; k++) {
+    const att = k < monde.K ? [B.termes[4 * k], B.termes[4 * k + 1], B.termes[4 * k + 2], B.termes[4 * k + 3], B.surplus[k], B.arrondi[k], B.ecart[k]] : [0, 0, 0, 0, 0, 0, 0];
+    assert.deepEqual(Array.from(v.bilan.subarray(7 * k, 7 * k + 7)), att.map(f32), `bilan ${k}`);
+    for (let l = 0; l < 8; l++) assert.equal(v.lignes[8 * k + l], k < monde.K ? f32(B.lignes[8 * k + l]) : 0);
+  }
+  const tailles = new Map();
+  for (let a = 0; a < org.n; a++) { const i = org.liste[a]; if (monde.tDelie[i] >= 0) tailles.set(monde.corps[i], (tailles.get(monde.corps[i]) ?? 0) + 1); }
+  assert.equal(v.delieN, [...tailles.values()].filter(n => n >= 3).length);
+  assert.equal(v.delieX, f32(B.delie[0]));
+  assert.deepEqual(Array.from(v.objectif), [OBJECTIFS[L.objectif.type], L.etatObjectif.progres, L.objectif.n, L.fin]);
+  // structures visibles (ordre de la Sélection), rangs par cellule, tronçons
+  const Pi = org.structPistes, S = org.structEtat, Ce = org.structCellules, vis = [];
+  for (let k = 0; k < S[E_NPISTES]; k++) {
+    const b = k * NF;
+    if (Pi[b + P_CONFIRME] === 0 || Pi[b + P_LATENT] !== 0 || Pi[b + P_ETEINTE] !== 0) continue;
+    vis.push({ b, t: Pi[b + P_TYPE], num: Pi[b + P_NUM], cle: cleSelection(Pi[b + P_TYPE], Pi[b + P_NUM]) });
+  }
+  vis.sort((p, q) => p.cle - q.cle);
+  const rang = new Uint8Array(N);
+  for (let r = Math.min(vis.length, 64) - 1; r >= 0; r--) { const { b } = vis[r]; for (let a = 0; a < Pi[b + P_N]; a++) rang[Ce[Pi[b + P_DEB] + a]] = r + 1; }
+  assert.deepEqual(Array.from(v.structure), Array.from(rang), 'rangs des structures par cellule');
+  for (let r = 0; r < 64; r++) {
+    const s = vis[r];
+    if (s === undefined) { assert.equal(v.structures[5 * r], VIDE); continue; }
+    const { b, t } = s, deb = Pi[b + P_DEB], n = Pi[b + P_N];
+    let sx = 0, sy = 0; for (let a = 0; a < n; a++) { sx += Ce[deb + a] % W; sy += (Ce[deb + a] / W) | 0; }
+    let puce = -1, bd = Infinity;
+    for (let a = 0; a < n; a++) { const i = Ce[deb + a], ex = n * (i % W) - sx, ey = n * ((i / W) | 0) - sy, d = ex * ex + ey * ey; if (d < bd || (d === bd && i < puce)) { bd = d; puce = i; } }
+    const rl = TYPES[t].attributs.indexOf('longueur'), longueur = rl >= 0 ? Pi[b + P_A + rl] : n;
+    assert.deepEqual(Array.from(v.structures.subarray(5 * r, 5 * r + 5)),
+      [s.num, coderStructure(t, Pi[b + P_CLASSE]), puce % W, (puce / W) | 0, coderEtat(Pi[b + P_MANQUES] > 0, Math.round(longueur))], `structure ${r}`);
+  }
+  const Tr = org.troncons;
+  for (let r = 0; r < 256; r++) {
+    if (r >= Tr[0]) { assert.equal(v.troncons[6 * r], VIDE); continue; }
+    for (let c = 0; c < 6; c++) assert.equal(v.troncons[6 * r + c], f32(Tr[1 + 6 * r + c]), `tronçon ${r}, colonne ${c}`);
+  }
+  return vis.length;
+}
+
+test('trame : 59·N + 9 788 octets (647 932 à Éveil) ; un tampon trop court est refusé', () => {
+  const monde = chargerLieu(eveil(), { graine: 1 });
+  assert.equal(tailleTrame(monde.L, monde.H), 647932);
+  assert.throws(() => creerEcrivain(monde, [new ArrayBuffer(647931)]), RangeError);
+  assert.throws(() => creerEcrivain(monde, []), RangeError);
+  assert.doesNotThrow(() => creerEcrivain(monde, [new ArrayBuffer(647932), new ArrayBuffer(647932), new ArrayBuffer(647932)]));
+});
+
+test('trame : aller-retour écriture → lecteur, champ par champ contre le monde, et tous les événements du joueur dans l\'ordre', () => {
+  const p = partieEveil(), monde = p.monde, tampons = [0, 1, 2].map(() => new ArrayBuffer(tailleTrame(monde.L, monde.H)));
+  const E = creerEcrivain(monde, tampons), lecteur = creerLecteur(), recus = [];
+  const controles = new Set([0, 1, 9, 59, 299, 300, 719, 899, 1199]);
+  let structuresVues = 0, tronconsVus = 0;
+  for (let t = 0; t < 1200; t++) {
+    p.tic(t);
+    const rang = t % 3, n = ecrireTrame(E, rang), v = lecteur.lire(tampons[rang]);
+    for (let a = 0; a < n; a++) recus.push(Array.from(v.evenements.subarray(4 * a, 4 * a + 4)));
+    for (let a = n; a < 32; a++) assert.equal(v.evenements[4 * a], 0, 'ligne d\'événement vide');
+    validerEvenements(E, n);
+    if (controles.has(t)) { structuresVues = Math.max(structuresVues, comparer(v, monde)); tronconsVus = Math.max(tronconsVus, monde.organismes[1].troncons[0]); }
+  }
+  assert.equal(evenementsEnAttente(E), 0);
+  const attendus = monde.evenements.map(coder).filter(e => e !== null);
+  assert.deepEqual(recus, attendus);
+  const types = new Set(attendus.map(e => e[0]));
+  for (const nom of ['gisementRevele', 'gisementAtteint', 'intentionAtteinte', 'structure', 'refus', 'premierTronc', 'floconTenu'])
+    assert.ok(types.has(EVENEMENTS[nom]), `la partie d'essai publie ${nom}`);
+  assert.ok(structuresVues > 0, 'des structures visibles ont été comparées');
+  assert.ok(tronconsVus > 0, 'des tronçons épais ont été comparés');
+});
+
+test('trame : F0 porte le numéro 1 dans le monde et 0 dans la trame ; gisementRevele de F1 a a1 = 1', () => {
+  const p = partieEveil(), monde = p.monde, tampon = new ArrayBuffer(tailleTrame(monde.L, monde.H));
+  const E = creerEcrivain(monde, [tampon]), lecteur = creerLecteur();
+  assert.equal(monde.gisement[52 * monde.L + 52], 1);
+  p.tic(0);
+  const n = ecrireTrame(E, 0), v = lecteur.lire(tampon);
+  assert.equal(v.gisements[0], 0); assert.equal(v.gisements[1], 52); assert.equal(v.gisements[2], 52);
+  assert.equal(v.gisements[7], 1); assert.equal(v.gisements[8], 68);
+  const evs = []; for (let a = 0; a < n; a++) evs.push(Array.from(v.evenements.subarray(4 * a, 4 * a + 4)));
+  assert.ok(evs.some(e => e[0] === EVENEMENTS.gisementRevele && e[1] === 1 && e[2] === 1), JSON.stringify(evs));
+});
+
+test('trame : plus de 32 événements dans un tic partent dans les trames suivantes, dans l\'ordre ; une trame non validée les reporte', () => {
+  const monde = chargerLieu(eveil(), { graine: 1 }), tampons = [0, 1].map(() => new ArrayBuffer(tailleTrame(monde.L, monde.H)));
+  const E = creerEcrivain(monde, tampons), lecteur = creerLecteur();
+  for (let a = 0; a < 40; a++) soumettre(monde, { type: 'inconnue' + a, org: 1 });   // 40 refus « commande inconnue » au tic 0
+  avancer(monde);
+  const premiere = n => Array.from(lecteur.lire(tampons[n]).evenements.subarray(0, 4 * 32));
+  let n = ecrireTrame(E, 0);
+  const total = evenementsEnAttente(E), t0 = premiere(0);
+  assert.equal(n, 32); assert.ok(total >= 40, `${total} événements`);
+  assert.equal(monde.evenements.filter(e => e.type === 'refus').length, 40);
+  // trame non validée (sautée) : la suivante, au tic d'après, reprend les mêmes en tête, dans l'ordre
+  avancer(monde);
+  n = ecrireTrame(E, 1);
+  assert.equal(n, 32);
+  assert.deepEqual(premiere(1), t0);
+  const v = lecteur.lire(tampons[1]);
+  assert.ok([...Array(32).keys()].some(a => v.evenements[4 * a] === EVENEMENTS.refus && v.evenements[4 * a + 1] === COMMANDES.autre && v.evenements[4 * a + 2] === RAISONS.commandeInconnue));
+  validerEvenements(E, n);
+  const reste = evenementsEnAttente(E);
+  assert.equal(reste, evenementsEnAttente(E));
+  assert.ok(reste >= 8 && reste < 32, `${reste} en attente`);
+  n = ecrireTrame(E, 0);
+  assert.equal(n, reste);
+  validerEvenements(E, n);
+  assert.equal(evenementsEnAttente(E), 0);
+});
+
+test('trame : aux tics ≡ 9 (mod 10), lobeDe sur la trame rend pour chaque cœur les cellules de lobeGras sur le monde', () => {
+  const p = partieEveil(), monde = p.monde, tampon = new ArrayBuffer(tailleTrame(monde.L, monde.H));
+  const E = creerEcrivain(monde, [tampon]), lecteur = creerLecteur(), sortie = new Int32Array(LOBE_MAX), brut = new Int32Array(64);
+  let comparaisons = 0;
+  for (let t = 0; t < 1200; t++) {
+    p.tic(t);
+    if (t % 10 !== 9) continue;
+    validerEvenements(E, ecrireTrame(E, 0));
+    const v = lecteur.lire(tampon), coeurs = monde.organismes[1].etat.coeurs, pris = new Set();
+    for (let h = 0; h < coeurs.length; h++) {
+      const n = lobeGras(monde, coeurs[h].cellule, brut), att = [];
+      for (let a = 0; a < n; a++) if (!pris.has(brut[a])) att.push(brut[a]);
+      for (let a = 0; a < n; a++) pris.add(brut[a]);
+      att.sort((x, y) => x - y);
+      const m = lobeDe(v, h, sortie);
+      assert.deepEqual(Array.from(sortie.subarray(0, m)), att, `tic ${t}, cœur ${h}`);
+      comparaisons++;
+    }
+  }
+  assert.ok(comparaisons >= 120, `${comparaisons} comparaisons`);
+});
