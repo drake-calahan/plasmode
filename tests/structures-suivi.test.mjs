@@ -470,6 +470,73 @@ test('structures : une charnière sur un gisement (rayon 0 à 3) et une boucle p
   }
 });
 
+// le nœud d'un gisement absorbe les jonctions voisines reliées au disque par une seule cellule (fusion par un segment
+// court) : une boucle qui passe par ces jonctions passe par le nœud du gisement, parfois à trois cellules du disque (cas
+// réel : obstacle, graine 8, CH1 aux tics 5 059 et 5 069 ; cahier du jalon 1, § 7.4, restes du contrôle des structures).
+// J, gisement de rayon 2 ; KN et KS, jonctions à deux cellules du disque ; les veines des autres gisements en partent en
+// diagonale (diagonales) ou à l'horizontale (droites : à deux cellules du disque, déjà vues par le disque dilaté).
+function charniereFusionnee(variante) {
+  const d = mondeDessin(), X = d.X, L = d.monde.L;
+  const J = [40, 34], KN = [40, 30], KS = [40, 38], G1 = [20, 14], G3 = [60, 14], G2 = [20, 54], G4 = [60, 54];
+  for (const g of [J, G1, G2, G3, G4]) grain(d, ...g, 2);
+  veine(d, [J, KN], 40, 1); veine(d, [J, KS], 40, 1);
+  const dx = variante === 'diagonales' ? 4 : 10, dy = variante === 'diagonales' ? 4 : 0;
+  veine(d, [KN, [40 - dx, 30 - dy], G1], 40, 1); veine(d, [KN, [40 + dx, 30 - dy], G3], 40, 1);
+  veine(d, [KS, [40 - dx, 38 + dy], G2], 40, 1); veine(d, [KS, [40 + dx, 38 + dy], G4], 40, 1);
+  coeur(d, ...G1);
+  const fermer = () => [veine(d, [G1, [10, 34], G2], 40, 1), veine(d, [G3, [70, 34], G4], 40, 1), veine(d, [G1, [40, 4], G3], 40, 1)];
+  // cellules du nœud de J à la dernière passe : son disque, et les proto-nœuds qu'il a absorbés
+  const noeudJ = () => {
+    const g = X.siteGis[1], v = X.gNoeud[g], disque = [], absorbes = [];
+    for (let k = X.siteDeb[g]; k < X.siteDeb[g + 1]; k++) disque.push(X.siteCells[k]);
+    for (let a = 0; a < X.nProto; a++) if (X.pnId[a] === v && X.pnCell[a] >= 0) absorbes.push(X.pnCell[a]);
+    return { disque, absorbes };
+  };
+  const ecart = (A, B) => { let m = Infinity; for (const i of A) for (const j of B) m = Math.min(m, Math.max(Math.abs(i % L - j % L), Math.abs(((i / L) | 0) - ((j / L) | 0)))); return m; };
+  return { d, fermer, noeudJ, ecart, xy: i => [i % L, (i / L) | 0] };
+}
+test('structures : une charnière sur un gisement et une boucle par une jonction que son nœud a absorbée : celle qui est en sursis quitte la liste quand l\'autre est observée, dans les deux sens', () => {
+  for (const variante of ['diagonales', 'droites']) {
+    // sens 1 : J sépare les quatre gisements (charnière) ; trois veines extérieures ferment trois boucles par KN et KS
+    {
+      const { d, fermer, noeudJ, ecart, xy } = charniereFusionnee(variante);
+      let r = passer(d, 15); assert.equal(parType(r, 'charniere').length, 1, `${variante} : une charnière`);
+      const { disque, absorbes } = noeudJ();
+      assert.deepEqual(absorbes.map(xy), variante === 'diagonales' ? [[40, 30], [40, 38]] : [[40, 31], [40, 37]], `${variante} : le nœud de J a absorbé les deux jonctions`);
+      fermer();
+      let duo = 0, boucles = 0;
+      for (let k = 0; k < 20; k++) {
+        r = passer(d, 1); const B = parType(r, 'boucle'); boucles = Math.max(boucles, B.length);
+        for (const b of B) {
+          assert.equal(ecart(b.cellules, absorbes), 1, `${variante} : ${b.id} passe par une jonction absorbée`);
+          if (variante === 'diagonales') assert.ok(ecart(b.cellules, disque) >= 3, `${variante} : ${b.id} à trois cellules du disque au moins (${ecart(b.cellules, disque)})`);
+        }
+        if (B.length && parType(r, 'charniere').length) duo++;
+      }
+      assert.equal(boucles, 3, `${variante} : trois boucles annoncées`);
+      assert.equal(duo, 0, `${variante} : la charnière en sursis n'est jamais affichée avec les boucles observées (${duo} passes)`);
+    }
+    // sens 2 : les trois boucles d'abord ; la veine nord coupée, J sépare {G1, G2} de {G3, G4} (une charnière, sans pont :
+    // les boucles ouest et est restent, observées, affichées avec elle) ; la boucle nord, en sursis, passe par KN : elle
+    // quitte la liste dès que la charnière est affichée (8 s de tenue, avant la fin de son sursis de 10 passes)
+    {
+      const { d, fermer } = charniereFusionnee(variante); const exterieures = fermer();
+      let r = passer(d, 15);
+      assert.equal(parType(r, 'boucle').length, 3, `${variante} : trois boucles`); assert.equal(parType(r, 'charniere').length, 0, `${variante} : pas de charnière`);
+      regler(d, exterieures[2].slice(8, 12), 0, 0);
+      let duo = 0, vue = 0, sursis = 0;
+      for (let k = 0; k < 20; k++) {
+        r = passer(d, 1); const C = parType(r, 'charniere'), Bs = parType(r, 'boucle').filter(b => b.manques > 0);
+        vue += C.length ? 1 : 0; sursis += Bs.length ? 1 : 0;
+        assert.equal(parType(r, 'pont').length, 0, `${variante} : aucun pont (passe ${k + 1})`);
+        if (C.length && Bs.length) duo++;
+      }
+      assert.ok(sursis > 0, `${variante} : la boucle nord est en sursis`); assert.ok(vue > 0, `${variante} : la charnière est affichée`);
+      assert.equal(duo, 0, `${variante} : la boucle en sursis n'est jamais affichée avec la charnière observée (${duo} passes)`);
+    }
+  }
+});
+
 test('structures : une empreinte n\'est jamais sur une veine encore dans le masque, ni affichée avec le tronc de la même veine', () => {
   // un tronc dont la conductance retombe dans la bande d'hystérésis (entre les seuils de sortie et d'entrée) en gardant
   // son débit, sur une veine qui a servi (empreinte 0,8) : il porte encore, ce n'est pas une empreinte

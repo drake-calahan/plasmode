@@ -454,13 +454,17 @@ function fixerNoeud(X, v, g) {
     nVol[v] = vol; X.nCell[v] = X.gCentre[g];
   } else { nX[v] /= X.nNb[v]; nY[v] /= X.nNb[v]; }
 }
-// Matière des cellules d0..d1 d'un segment retiré, versée au nœud a.
-// Le corps de la boucle est fait au moins une fois (sans effet si le segment n'a aucune cellule : il ajoute 0) : un
-// segment interne qui porte des cellules, qu'une partie rencontre pour la première fois, ne désoptimise pas assembler
-// (vers le tic 600 de la partie de référence ; cahier du jalon 1, § 7.4, lot 0b, tâche 12).
+// Matière des cellules d0..d1 d'un segment retiré, versée au nœud a, et ces cellules chaînées à celles du nœud.
+// Le corps de la boucle est fait au moins une fois (sans effet si le segment n'a aucune cellule : il ajoute 0, et chaîne
+// dans la case N, qui ne sert pas) : un segment interne qui porte des cellules, qu'une partie rencontre pour la première
+// fois, ne désoptimise pas assembler (vers le tic 600 de la partie de référence ; cahier du jalon 1, § 7.4, lot 0b,
+// tâche 12).
 function verser(X, a, d0, d1) {
-  const { nVol, X5, segCells } = X; let c = d0;
-  do { const dedans = c < d1, v = X5[5 * segCells[dedans ? c : 0] + 2]; nVol[a] += dedans ? v : 0; c++; } while (c < d1);
+  const { nVol, X5, segCells, ncTete, ncSuiv } = X, N = X.N; let c = d0;
+  do {
+    const dedans = c < d1, q = segCells[dedans ? c : 0], v = X5[5 * q + 2]; nVol[a] += dedans ? v : 0;
+    ncSuiv[dedans ? q : N] = ncTete[a]; ncTete[a] = dedans ? q : ncTete[a]; c++;
+  } while (c < d1);
 }
 // Attributs du segment k rangé à la place w (extrémités pa, pb devenues a, b ; cellules d0..d1) : section moyenne,
 // conductance harmonique, débit, largeur, volume, longueur prolongée jusqu'au centre d'un site.
@@ -488,9 +492,11 @@ function sectionSegment(X, k, w, pa, pb, a, b, d0, d1) {
 }
 
 // 10. Fusion des proto-nœuds reliés par un segment court (jamais deux sites, jamais un bout), nœuds et segments
-//     définitifs avec leurs attributs de section, listes d'adjacence.
+//     définitifs avec leurs attributs de section, listes d'adjacence. Les cellules de chaque nœud (ses proto-nœuds et
+//     ses segments internes) sont chaînées (ncTete, ncSuiv) : les démentis les lisent toutes (cahier du jalon 1, § 7.4,
+//     restes du contrôle des structures).
 export function assembler(monde, X) {
-  const { deg, pnCell, pnSite, uf, pnId, nX, nY, nType, nSite, nDeg, nCell, nVol, nNb, sA, sB, scDeb, scFin, noeud } = X;
+  const { deg, pnCell, pnSite, uf, pnId, nX, nY, nType, nSite, nDeg, nCell, nVol, nNb, sA, sB, scDeb, scFin, noeud, ncTete, ncSuiv } = X;
   const np = X.nProto, coeurSq = X.coeurSq, coeurSite = X.coeurSite, Lfus = X.P.fusion; let ns = X.nS;
   for (let k = 0; k < ns; k++) {
     if (scFin[k] - scDeb[k] > Lfus) continue; let a = trouver(uf, sA[k]), b = trouver(uf, sB[k]); if (a === b) continue;
@@ -503,10 +509,10 @@ export function assembler(monde, X) {
   }
   // nœuds définitifs
   let nn = 0;
-  for (let a = 0; a < np; a++) if (uf[a] === a) { pnId[a] = nn; nX[nn] = 0; nY[nn] = 0; nNb[nn] = 0; nDeg[nn] = 0; nVol[nn] = 0; nSite[nn] = pnSite[a]; nCell[nn] = pnCell[a]; nn++; }
+  for (let a = 0; a < np; a++) if (uf[a] === a) { pnId[a] = nn; nX[nn] = 0; nY[nn] = 0; nNb[nn] = 0; nDeg[nn] = 0; nVol[nn] = 0; nSite[nn] = pnSite[a]; nCell[nn] = pnCell[a]; ncTete[nn] = -1; nn++; }
   for (let a = 0; a < np; a++) {
     const r = pnId[trouver(uf, a)]; pnId[a] = r; const q = pnCell[a];
-    if (q >= 0) { ajouterAuNoeud(X, r, q); if (q === coeurSq || nCell[r] < 0) nCell[r] = q; }
+    if (q >= 0) { ajouterAuNoeud(X, r, q); if (q === coeurSq || nCell[r] < 0) nCell[r] = q; ncSuiv[q] = ncTete[r]; ncTete[r] = q; }
   }
   X.noeudCoeur = -1;
   for (let v = 0; v < nn; v++) { const g = nSite[v]; fixerNoeud(X, v, g); if (g >= 0 && g === coeurSite) X.noeudCoeur = v; }

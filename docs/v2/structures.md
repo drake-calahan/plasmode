@@ -43,8 +43,15 @@ Indices du monde (i = y·L + x) ; la maille est bordée de murs. Arêtes rangée
 
 **Sites** (`sites.js`) : un site est un **amas de gisements collés** — deux gisements sont collés quand une cellule de
 l'un est voisine (8-connexité) d'une cellule de l'autre, sauf par une diagonale au coin d'un mur (que le corps fermera,
-consigne 4) ; un gisement seul est un site. C'est le grain du prototype (composante 8-connexe des cellules
-nourricières) : des gisements collés sont un seul nœud, même si l'un d'eux n'a pas de veine (défaut 2, relevé par le
+consigne 4) ; un gisement seul est un site. Les sites suivent la carte des gisements (`monde.gisement`), pas la
+nourriture : **un gisement épuisé reste un site, et son amas ne change pas** (décision du directeur, cahier du jalon 1,
+§ 7.4, restes du contrôle des structures) ; les veines qui n'y portent plus rien maigrissent d'elles-mêmes, et les
+structures suivent les veines. Un site n'est donc pas le grain du prototype, composante 8-connexe des cellules
+nourricières qui suivait la nourriture : une chaîne G1 – G2 – G3 au milieu épuisé s'y coupait en T1 T2 P1 P2 PA1 (relevé
+du contrôle), elle reste ici deux troncs et une boucle, sous les mêmes noms (essai « un gisement épuisé reste un site »,
+structures.test.mjs ; il échoue si l'on n'ancre que les cellules encore nourricières). Un site dont plus aucune cellule
+ne porte de matière n'est plus ancré dans le graphe (`ancrer` ne prend que les sites vivants). Des gisements collés sont
+un seul nœud, même si l'un d'eux n'a pas de veine (défaut 2, relevé par le
 contradicteur : avec un nœud par gisement et un lien entre deux gisements ancrés qui se touchent, une chaîne G1 – G2 – G3
 dont G2 n'a pas de veine perdait son cycle — tronc, tronc, deux ponts et une charnière au lieu de tronc, tronc, boucle —
 et deux disques qui se touchent par un coin donnaient un faux pont et une fausse charnière à côté de la boucle). Les
@@ -251,11 +258,15 @@ Une piste est une structure suivie d'une passe à l'autre. Pour chaque type, dan
    veine porte, ou ne porte plus). Quand l'une est observée à la passe et que l'autre, en sursis, est sur ses cellules
    (une cellule commune, ou l'empreinte en sursis, dilatée comme pour l'appariement, couvre la moitié de la plus petite
    des deux : squelette décalé d'une cellule, ou charnière, dont l'unique cellule est celle de son nœud), celle en sursis
-   devient latente aussitôt. La cellule du nœud d'un gisement (son centre arrondi : l'unique cellule d'une charnière
-   posée sur lui) tient lieu du disque entier, des deux côtés : c'est le disque qu'une boucle traverse, et ses segments
-   commencent à son bord, à plus de deux cellules du centre dès le rayon 2 ; cette cellule est couverte (ou commune) dès
-   qu'une cellule du disque l'est (défaut 11 : sans cela, des charnières en sursis restaient affichées sur la boucle
-   observée qui passait par leur gisement, et une boucle en sursis sur la charnière observée de son gisement). Un pont et
+   devient latente aussitôt. Une cellule d'un nœud tient lieu du nœud entier, des deux côtés (`etendre`) : la cellule du
+   nœud d'un gisement (son centre arrondi : l'unique cellule d'une charnière posée sur lui) vaut le disque, que traverse
+   une boucle (ses segments commencent à son bord, à plus de deux cellules du centre dès le rayon 2), et un nœud vaut
+   aussi les jonctions voisines qu'il a absorbées à l'assemblage (fusion par un segment court), avec les cellules de ces
+   segments, chaînées par `assembler` (`ncTete`, `ncSuiv`) : une boucle qui passe par une jonction absorbée passe par le
+   nœud, et peut commencer à trois cellules du disque ou plus, hors de la dilatation de 2 de la charnière. Cette cellule
+   est couverte (ou commune) dès qu'une cellule du nœud l'est (défaut 11 : sans cela, des charnières en sursis restaient
+   affichées sur la boucle observée qui passait par leur gisement, et une boucle en sursis sur la charnière observée de
+   son gisement ; le nœud entier : restes du contrôle des structures, cahier du jalon 1, § 7.4). Un pont et
    une boucle ne sont jamais observés sur les mêmes cellules ; une charnière et une boucle observées toutes deux restent
    affichées toutes deux (un nœud peut séparer des gisements et être sur un cycle : boucle qui revient sur la charnière,
    figure en huit) : seule une structure en sursis est démentie. Une structure
@@ -750,6 +761,34 @@ fermée par une cellule d'un rival ne coupe donc pas le tronc aux yeux de la dé
 trois passes de suite, dans le monde dessiné de l'essai) et la fin immédiate, qui ne vaut que pour une structure
 absente, ne joue pas.
 
+#### Lot 0b, restes du contrôle des structures (cahier du jalon 1, § 7.4)
+
+- **Démentis par le nœud entier.** À l'assemblage, le nœud d'un site absorbe les jonctions voisines reliées à son disque
+  par un segment court ; `dementir` ne lisait du nœud que le disque (`siteCells`), et une boucle qui passe par une jonction
+  absorbée peut commencer à trois cellules du disque, hors de la dilatation de 2 de la charnière (contrôle : obstacle,
+  graine 8, CH1 aux tics 5 059 et 5 069). `assembler` chaîne désormais les cellules de chaque nœud (ses proto-nœuds et
+  les cellules de ses segments internes : `ncTete`, `ncSuiv`, tableaux de travail), et `etendre` (suivi.js) fait valoir à
+  une cellule de nœud le disque de son site et ces cellules, dans l'empreinte en sursis comme dans celle de la structure
+  observée (§ 5). Essai dessiné d'après la reproduction du contrôle (structures-suivi.test.mjs, « une charnière sur un
+  gisement et une boucle par une jonction que son nœud a absorbée ») : J de rayon 2, jonctions KN et KS à deux cellules
+  du disque, absorbées, veines des autres gisements qui en partent en diagonale (boucles à trois cellules du disque) ou à
+  l'horizontale. Avant la correction, sens 1 (la charnière en sursis, trois boucles fermées) : 5 passes où charnière et
+  boucles sont affichées ensemble en diagonale, aucune à l'horizontale (déjà vue par le disque dilaté de 2) ; sens 2 (la
+  veine nord coupée : J redevient une charnière, sans pont ; la boucle nord, en sursis, passe par KN) : 2 passes dans les
+  deux variantes (la boucle n'est dilatée que d'une cellule). Après : aucune. Essai de partie demandé par le cahier
+  (structures-parties.test.mjs : obstacle, graines 7 à 9, 600 s ; nœud lu dans les tableaux de l'extraction, sans le
+  suivi, une boucle « passe par le nœud » quand une de ses cellules est à au plus une cellule du disque ou d'un proto-nœud
+  absorbé) : aucune paire en contradiction, avant comme après la correction ; paires charnière–boucle affichées, dont
+  par le nœud, et dont l'une en sursis : graine 7, 60, 54, 0 ; graine 8, 813, 411, 42 ; graine 9, 438, 78, 0, mêmes
+  nombres avant et après. Le même critère, sur le code du contrôle (`v2-structures` à 738c4e9, graine 8), trouve les 2
+  passes du contrôle (CH1 en sursis, 6 et 7 passes d'absence, sur B2 observée, nœud de 16 cellules) : le cas ne se
+  reproduit plus sur le code du lot, et l'essai dessiné le garde.
+  Désoptimisations après le 1 000e tic, passe comprise : aucune sur l'obstacle (graines 7 à 9) ni sur la partie (7 et 9) ;
+  sur la partie graine 8, `reprendre` au tic 2 200, déjà là avant ce changement (régression de la tâche 13, corrigée à part).
+- **Un gisement épuisé reste un site** (décision du directeur) : § 2, § 11 ; essai « un gisement épuisé reste un site »
+  (structures.test.mjs), qui passe d'emblée (il fixe le comportement que la décision garde) et échoue si `ancrer`
+  n'ancre que les cellules encore nourricières.
+
 ### 10.4 Stabilité — `node tools/stabilite-structures.mjs --scene jeu|obstacle [--bruit 0.15]`
 
 Mesures après 30 s, à chaque passe ; persistance du squelette dans les deux sens (cellules de t + 1 présentes à une
@@ -914,7 +953,8 @@ D'où viennent les passes longues qui restent :
 | `reamincir` après l'élagage | squelette mince : pas de boucle sans aire comptée comme un cycle sans face (§ 2, § 10.1) |
 | fermeture : une cellule d'un autre organisme compte comme un mur ; une face compte le corps d'un rival à part du vide | deux veines de part et d'autre d'un brin d'un rival ne se soudent pas en un cordon qui l'englobe (§ 2, § 3) |
 | diagonale du masque coupée au coin d'un mur, sauf si l'arête est une veine ou si l'autre cellule de coin est dans le masque | consigne 4 : rien ne passe en diagonale entre deux murs (§ 2, § 3) ; là où le masque passe par l'autre coin, l'amincissement reste celui du prototype (décision 8 e : cadre de 4 × 2 avec un mur au coin, aire 8 et pas de boucle ; mur d'une cellule dans un cordon de 3, pas de cycle) |
-| site : amas de gisements collés (8-connexité, sauf une diagonale au coin d'un mur), un seul nœud | les grains du prototype, qui sont des composantes de cellules nourricières : des gisements collés (chaîne dont un maillon n'a pas de veine, contact par un coin) sont un seul nœud ; avec un nœud par gisement, un cycle perdu ou un faux pont et une fausse charnière (défaut 2, § 2) |
+| site : amas de gisements collés (8-connexité, sauf une diagonale au coin d'un mur), un seul nœud | comme les grains du prototype (composantes de cellules nourricières), des gisements collés (chaîne dont un maillon n'a pas de veine, contact par un coin) sont un seul nœud ; avec un nœud par gisement, un cycle perdu ou un faux pont et une fausse charnière (défaut 2, § 2) |
+| un gisement épuisé reste un site, et son amas ne change pas : les sites suivent la carte des gisements, les grains du prototype suivaient la nourriture | décision du directeur (cahier du jalon 1, § 7.4) : les veines qui n'y portent plus rien maigrissent d'elles-mêmes, et les structures suivent les veines ; le prototype coupait une chaîne G1 – G2 – G3 au milieu épuisé en T1 T2 P1 P2 PA1, le portage garde T1 T2 B1 (§ 2) |
 | boîte des faces : toutes les cellules d'un nœud fusionné | une face qui longe un proto-nœud fusionné n'est pas perdue dans l'extérieur : graine 13, bruit 0,15, un anneau de 65 cellules vu pendant 28 passes par le portage seul (§ 3, § 10.1) |
 | suivi : cellules propres des pistes peintes par-dessus leurs dilatations | deux pistes voisines (deux troncs de part et d'autre d'un mur mince) ne se volent plus leurs votes (§ 5) |
 | cellules lues par indice | le résultat ne dépend que de l'état du monde, pas de l'ordre des naissances (§ 10.1) |

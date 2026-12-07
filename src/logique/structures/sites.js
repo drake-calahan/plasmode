@@ -1,9 +1,11 @@
-// PLASMODE v2 — structures du réseau : les gisements vus par la reconnaissance (les « grains » du prototype).
+// PLASMODE v2 — structures du réseau : les gisements vus par la reconnaissance.
 // Un site est un amas de gisements collés : les cellules dont monde.gisement vaut le numéro d'un gisement posé par
 // poserGisement, deux gisements étant collés quand une cellule de l'un est voisine (8-connexité) d'une cellule de l'autre
 // — sauf par une diagonale au coin d'un mur, que le corps fermera (consigne 4). Un gisement seul est un site ; des
-// gisements collés n'en font qu'un, un seul nœud du graphe, comme les grains du prototype (composantes 8-connexes des
-// cellules nourricières), même si l'un d'eux n'a pas de veine. Les sites sont numérotés dans l'ordre du plus petit numéro
+// gisements collés n'en font qu'un, un seul nœud du graphe, même si l'un d'eux n'a pas de veine. Les sites suivent la
+// carte des gisements, pas la nourriture : un gisement épuisé reste un site et son amas ne change pas (décision du
+// directeur, cahier du jalon 1, § 7.4) ; ce ne sont donc pas les grains du prototype, composantes 8-connexes des cellules
+// nourricières, qui suivaient la nourriture. Les sites sont numérotés dans l'ordre du plus petit numéro
 // de gisement de leur amas (gNumero, le numéro montré) ; au-delà de maxGisements, un gisement est ignoré et compté. Le
 // centre d'un site est le barycentre de ses cellules (gCentre : la cellule qui le contient, centre arrondi, celle du nœud
 // du site), son rayon la plus grande distance d'une cellule au centre. Il est vivant tant qu'il lui reste de la matière

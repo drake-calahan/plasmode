@@ -312,10 +312,13 @@ function coupee(monde, X, org, k) {
 // sursis, est sur ses cellules, celle en sursis quitte la liste aussitôt (latente, comme au bout du sursis ; elle garde son
 // identité, sans événement). « Sur ses cellules » : une cellule commune, ou bien l'empreinte rangée, dilatée comme pour
 // l'appariement, couvre au moins `recouvrement` de la plus petite des deux empreintes (squelette décalé d'une cellule ;
-// une charnière n'a qu'une cellule, celle de son nœud, qui n'est la cellule d'aucun segment). La cellule du nœud d'un
-// gisement (son centre arrondi) tient lieu du nœud, c'est-à-dire du disque entier : c'est lui que traverse une boucle,
-// dont les segments commencent au bord du disque, à plus de deux cellules du centre dès le rayon 2 ; elle est couverte
-// (ou commune) dès qu'une cellule du disque l'est. Une charnière et une boucle observées toutes deux restent affichées
+// une charnière n'a qu'une cellule, celle de son nœud, qui n'est la cellule d'aucun segment). Une cellule d'un nœud tient
+// lieu du nœud entier, c'est-à-dire de toutes ses cellules (etendre) : le disque d'un gisement, dont la cellule du nœud
+// est le centre arrondi (une boucle le traverse, ses segments commencent au bord du disque, à plus de deux cellules du
+// centre dès le rayon 2), et les jonctions voisines que le nœud a absorbées (fusion par un segment court), avec les
+// cellules de ces segments (une boucle qui passe par une jonction absorbée passe par le nœud, parfois à trois cellules du
+// disque : cahier du jalon 1, § 7.4, restes du contrôle des structures) ; elle est couverte (ou commune) dès qu'une
+// cellule du nœud l'est. Une charnière et une boucle observées toutes deux restent affichées
 // toutes deux (un nœud peut séparer des gisements et être sur un cycle) : seule celle qui est en sursis est démentie.
 // Une structure observée mais pas encore annoncée ne dément rien : invisible, elle ne contredit pas l'affichage, et une
 // boucle qui ne fait que clignoter ne cache pas les ponts qu'elle double.
@@ -334,19 +337,32 @@ for (let a = 0; a < NT; a++) {
 }
 const contraire = (ta, tb) => CONTRAIRE[ta * NT + tb] !== 0;
 const dementissable = ty => DEMENTISSABLE[ty] !== 0;
-// Cellules que vaut la cellule z d'une empreinte : elle seule, ou tout le site dont elle est la cellule du nœud (son centre
-// arrondi ; pour des gisements collés, il peut n'être sur aucun d'eux). Rend j0 (−1 : z seule ; sinon le début du site dans
-// siteCells) et met la fin dans X.siteFin ; la cellule de rang j est cellule(X, z, j). Les lectures sont faites quelle que
-// soit la cellule (indices ramenés à 0) : le premier nœud de gisement qu'une partie rencontre dans un démenti ne
-// désoptimise pas le suivi (il le faisait vers la 800e passe de la partie de référence).
-function sitesDe(X, z) {
-  const g = X.siteCentre[z], h = g < 0 ? 0 : g, j0 = X.siteDeb[h], j1 = X.siteDeb[h + 1];
-  X.siteFin = g < 0 ? 0 : j1; return g < 0 ? -1 : j0;
+// Cellules que vaut la cellule z d'une empreinte, rangées dans X.etendus ; rend leur nombre (au moins 1). La cellule d'un
+// nœud de cette passe vaut toutes celles du nœud : le centre d'un site (la cellule de son nœud ; pour des gisements
+// collés, il peut n'être sur aucun d'eux) vaut le disque du site, la cellule d'un proto-nœud vaut celles du nœud qui l'a
+// absorbé, et un nœud compte, en plus du disque de son site s'il en a un, les cellules chaînées par assembler (ses
+// proto-nœuds, ses segments internes). Le centre d'un site hors du graphe vaut encore son disque ; une autre cellule ne
+// vaut qu'elle-même. Les lectures sont faites quelle que soit la cellule (indices ramenés à 0) et chaque boucle fait un
+// tour au moins (écritures sans effet au-delà du compte et dans la case N) : le premier nœud de gisement, ou le premier
+// nœud qui a absorbé une jonction, qu'une partie rencontre dans un démenti ne désoptimise pas le suivi (un nœud de
+// gisement le faisait vers la 800e passe de la partie de référence).
+function etendre(X, z) {
+  const et = X.etendus, siteDeb = X.siteDeb, siteCells = X.siteCells, ncSuiv = X.ncSuiv, N = X.N;
+  const g = X.siteCentre[z], vg = X.gNoeud[g < 0 ? 0 : g];                                   // z, centre du site g, de nœud vg
+  const a0 = X.noeud[z], a = a0 < 0 ? 0 : a0, vp = X.pnId[a];                               // z, cellule du proto-nœud a0 ?
+  const pn = (a0 >= 0 ? 1 : 0) & (a0 < X.nProto ? 1 : 0) & (X.pnCell[a] === z ? 1 : 0);
+  const okg = (vg >= 0 ? 1 : 0) & (vg < X.nN ? 1 : 0);
+  const v = g >= 0 ? (okg === 1 ? vg : -1) : (pn === 1 ? vp : -1), sv = X.nSite[v < 0 ? 0 : v], s = g >= 0 ? g : (v >= 0 ? sv : -1);
+  let n = 0, j = siteDeb[s < 0 ? 0 : s];                                                     // le disque du site s
+  const jf = s < 0 ? j : siteDeb[(s < 0 ? 0 : s) + 1];
+  do { const dedans = j < jf, y = siteCells[dedans ? j : 0]; et[n] = y; n += dedans ? 1 : 0; j++; } while (j < jf);
+  const t0 = X.ncTete[v < 0 ? 0 : v]; let c = v < 0 ? -1 : t0;                              // les cellules chaînées du nœud v
+  do { const dedans = c >= 0, q = dedans ? c : N, suiv = ncSuiv[q]; et[n] = q; n += dedans ? 1 : 0; c = dedans ? suiv : -1; } while (c >= 0);
+  et[n] = z; return n === 0 ? 1 : n;                                                         // sinon, z seule
 }
-function cellule(X, z, j) { const y = X.siteCells[j < 0 ? 0 : j]; return j < 0 ? z : y; }
 function dementir(X, org) {
   const S = org.structEtat, Pi = org.structPistes, Ce = org.structCellules, np = S[E_NPISTES], rec = X.P.recouvrement;
-  const carteSt = X.carteSt, carteVal = X.carteVal, vis = X.visibles, { cDeb, cN, cPool } = X;
+  const carteSt = X.carteSt, carteVal = X.carteVal, vis = X.visibles, et = X.etendus, { cDeb, cN, cPool } = X;
   for (let k = 0; k < np; k++) {
     const b = k * NF;
     vis[k] = (Pi[b + P_CONFIRME] !== 0 ? 1 : 0) & (Pi[b + P_LATENT] === 0 ? 1 : 0) & (Pi[b + P_FINI] === 0 ? 1 : 0) & (Pi[b + P_ABSORBE] === 0 ? 1 : 0) & (Pi[b + P_ETEINTE] === 0 ? 1 : 0);
@@ -359,16 +375,16 @@ function dementir(X, org) {
     if (q === np) continue;
     const d0 = Pi[b + P_DEB], n = Pi[b + P_N]; if (n === 0) continue;
     const st = tamponCarte(X), r = TYPES[ty].dilate;
-    // l'empreinte en sursis, dilatée (1), puis elle-même (2) ; la cellule du nœud d'un gisement vaut tout le disque
-    for (let a = 0; a < n; a++) { const z = Ce[d0 + a]; for (let j = sitesDe(X, z), j1 = X.siteFin; j < j1; j++) peindre(X, cellule(X, z, j), r, st, 1); }
-    for (let a = 0; a < n; a++) { const z = Ce[d0 + a]; for (let j = sitesDe(X, z), j1 = X.siteFin; j < j1; j++) { const y = cellule(X, z, j); carteSt[y] = st; carteVal[y] = 2; } }
+    // l'empreinte en sursis, dilatée (1), puis elle-même (2) ; une cellule d'un nœud vaut toutes celles du nœud
+    for (let a = 0; a < n; a++) { const ne = etendre(X, Ce[d0 + a]); for (let j = 0; j < ne; j++) peindre(X, et[j], r, st, 1); }
+    for (let a = 0; a < n; a++) { const ne = etendre(X, Ce[d0 + a]); for (let j = 0; j < ne; j++) { const y = et[j]; carteSt[y] = st; carteVal[y] = 2; } }
     let dementie = false;
     for (; q < np && !dementie; q++) {
       const bq = q * NF; if (!Pi[bq + P_VU] || Pi[bq + P_CAND] < 0 || vis[q] === 0 || !contraire(ty, Pi[bq + P_TYPE])) continue;
       const c = Pi[bq + P_CAND], e = cDeb[c], m = cN[c]; let v = 0;
       for (let a = 0; a < m; a++) {
-        const z = cPool[e + a]; let t = 0;                                // 0 libre, 1 couverte, 2 commune
-        for (let j = sitesDe(X, z), j1 = X.siteFin; j < j1 && t < 2; j++) { const y = cellule(X, z, j); if (carteSt[y] === st && carteVal[y] > t) t = carteVal[y]; }
+        const ne = etendre(X, cPool[e + a]); let t = 0;                   // 0 libre, 1 couverte, 2 commune
+        for (let j = 0; j < ne && t < 2; j++) { const y = et[j]; if (carteSt[y] === st && carteVal[y] > t) t = carteVal[y]; }
         if (t === 2) { dementie = true; break; }
         if (t === 1) v++;
       }
