@@ -10,7 +10,7 @@
 // par débit décroissant, et une étiquette qui en chevauche une déjà posée se cache (toujours la plus faible). Rien
 // n'est écrit sur une tache floue. La flèche du cœur affamé se voit toujours, sans lentille.
 import { versEcran } from './camera.js';
-import { RAYON_EPINGLE, rayonCoeur } from './selection.js';
+import { RAYON_EPINGLE, rayonCoeur, ligneStructure } from './selection.js';
 import { gisementDe, jetonsVus, lobeDe, LOBE_MAX } from './vue-ecran.js';
 import { FAIM_AFFAME } from './observer.js';
 import {
@@ -99,10 +99,6 @@ export function contour(vue, cellules) {
 }
 // les côtés d'un contour en px de l'écran
 const versPx = (camera, cotes) => cotes.map(([x0, y0, x1, y1]) => { const a = versEcran(camera, x0, y0), b = versEcran(camera, x1, y1); return [a.x, a.y, b.x, b.y]; });
-function ligneStructure(vue, numero) {
-  for (let r = 0; r < ST_LIGNES; r++) if (vue.structures[r * ST_LARGEUR + ST_NUMERO] !== VIDE && vue.structures[r * ST_LARGEUR + ST_NUMERO] === numero) return r;
-  return -1;
-}
 // les cellules que le champ 4 donne au rang r + 1
 function cellulesDuRang(vue, r) {
   const l = [];
@@ -161,15 +157,14 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer } = {})
   }
   // les contours : la structure de la feuille ouverte, et celles des premières apparitions
   const contours = [], faits = new Set();
-  const ajouter = (numero, choisi, emergence) => {
-    if (faits.has(numero)) return;
-    const r = ligneStructure(vue, numero);
-    if (r < 0) return;
-    faits.add(numero);
+  const ajouter = (numero, t, choisi, emergence) => {
+    const r = ligneStructure(vue, numero, t);
+    if (r < 0 || faits.has(r)) return;
+    faits.add(r);
     contours.push({ numero, segments: versPx(camera, contour(vue, cellulesDuRang(vue, r))), choisi, emergence });
   };
-  if (e.feuille && e.feuille.genre === 'structure') ajouter(e.feuille.numero, true, false);
-  for (const a of emergences) ajouter(a.numero, false, true);
+  if (e.feuille && e.feuille.genre === 'structure') ajouter(e.feuille.numero, e.feuille.t, true, false);
+  for (const a of emergences) ajouter(a.numero, a.t, false, true);
   const ruban = e.ruban ? { x0: e.ruban.x0, y0: e.ruban.y0, x1: e.ruban.x, y1: e.ruban.y, valide: !!e.ruban.valide, texte: ETIQUETTES.appel } : null;
   const etiquettes = e.lentille === 1 ? etiquettesFlux(vue, camera, mesurer ? { mesurer } : {}) : null;
   return { taches, epingles, coeurs, lobes, contours, fleche, ruban, etiquettes };

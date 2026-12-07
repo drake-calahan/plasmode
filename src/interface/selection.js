@@ -24,6 +24,28 @@ export const PORTEE_STRUCTURE = 1.5;
 export const ECHELLE_LOUPE = 8;
 /** La rangée de puces nomme 4 candidats au plus. */
 export const PUCES = 4;
+/**
+ * Les types de structures qu'Éveil met en scène (cahier du J1, § 1.5 et § 5.7) : Tronc (et Artère, sa classe), Delta (et
+ * Éventail), Fragment, Avancée, Étoile — rangs 0, 1, 6, 7 et 9 dans TYPES. Les autres détecteurs tournent et la trame les
+ * porte, mais l'écran ne les montre pas : ni contour, ni puce, ni feuille, ni candidat.
+ */
+export const STRUCTURES_EN_SCENE = Object.freeze([0, 1, 6, 7, 9]);
+/** Le type codé (champ 15 : t + 16·c) est-il mis en scène ? */
+export const enScene = type => STRUCTURES_EN_SCENE.includes(type & 15);
+/**
+ * La ligne du champ 15 d'une structure mise en scène : son identité est le couple (t, numéro), car la logique numérote les
+ * structures par type (le Tronc 1 et le Pont 1 sont deux structures). Sans t, la première ligne mise en scène de ce
+ * numéro. −1 si elle n'est pas dans la trame.
+ */
+export function ligneStructure(vue, numero, t) {
+  const S = vue.structures;
+  for (let r = 0; r < ST_LIGNES; r++) {
+    const b = r * ST_LARGEUR;
+    if (S[b + ST_NUMERO] === VIDE || S[b + ST_NUMERO] !== numero || !enScene(S[b + ST_TYPE])) continue;
+    if (t === undefined || t === null || (S[b + ST_TYPE] & 15) === t) return r;
+  }
+  return -1;
+}
 
 const fini = Number.isFinite;
 // la distance du point (x, y) au carré de la cellule (i, j)
@@ -84,9 +106,9 @@ export function selectionner(vue, x, y, echelle, aimant) {
     if (d <= PORTEE_STRUCTURE && d < portee[rang - 1]) portee[rang - 1] = d;
   }
   for (let r = 0; r < ST_LIGNES; r++) {
-    const b = r * ST_LARGEUR, numero = vue.structures[b + ST_NUMERO];
-    if (portee[r] === Infinity || numero === VIDE) continue;
-    candidats.push({ genre: 'structure', rang: r, numero, type: vue.structures[b + ST_TYPE], x: vue.structures[b + ST_X], y: vue.structures[b + ST_Y], distance: portee[r] });
+    const b = r * ST_LARGEUR, numero = vue.structures[b + ST_NUMERO], type = vue.structures[b + ST_TYPE];
+    if (portee[r] === Infinity || numero === VIDE || !enScene(type)) continue;
+    candidats.push({ genre: 'structure', rang: r, numero, t: type & 15, type, x: vue.structures[b + ST_X], y: vue.structures[b + ST_Y], distance: portee[r] });
   }
   return resultat;
 }
@@ -151,8 +173,13 @@ export function surCorps(vue, x, y, rayon) {
   return false;
 }
 
-/** Deux candidats désignent-ils la même cible ? (même genre, même numéro ; un cœur par son rang) */
+/**
+ * Deux candidats désignent-ils la même cible ? (même genre, même numéro ; un cœur par son rang ; une structure par son
+ * numéro et son type t quand les deux le portent : la logique numérote les structures par type)
+ */
 export function memeCible(a, b) {
   if (!a || !b || a.genre !== b.genre) return false;
-  return a.genre === 'coeur' ? a.rang === b.rang : a.numero === b.numero;
+  if (a.genre === 'coeur') return a.rang === b.rang;
+  if (a.numero !== b.numero) return false;
+  return a.genre !== 'structure' || a.t === undefined || b.t === undefined || a.t === b.t;
 }

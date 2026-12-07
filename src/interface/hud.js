@@ -14,7 +14,7 @@
 // prend le focus du clavier (Espace reste la pause, Tab la lentille).
 import { versEcran, versMonde } from './camera.js';
 import { LOUPE_RAYON, LOUPE_FACTEUR, HAUTEUR_FEUILLE } from './controle.js';
-import { memeCible, PUCES } from './selection.js';
+import { memeCible, ligneStructure, enScene, PUCES } from './selection.js';
 import { distancesCorps, gisementDe, tacheDe, jetonsVus, LOIN } from './vue-ecran.js';
 import {
   JOUEUR, PROPRIO_MUR, VIDE, CE_M, CE_STOCK, CE_LARGEUR, VE_D, VE_QM, VE_LARGEUR, ARETE_DX, ARETE_DY, GI_NUMERO, GI_X, GI_Y,
@@ -134,11 +134,8 @@ export function bandeau(vue, temps, { portrait = false } = {}) {
 
 // ---------------------------------------------------------------- les feuilles
 
-// La ligne d'une structure de numéro donné dans le champ 15, ou -1.
-function ligneStructure(vue, numero) {
-  for (let r = 0; r < ST_LIGNES; r++) if (vue.structures[r * ST_LARGEUR + ST_NUMERO] !== VIDE && vue.structures[r * ST_LARGEUR + ST_NUMERO] === numero) return r;
-  return -1;
-}
+// La ligne d'une structure (numéro, type t) dans le champ 15 : ligneStructure de selection.js (la logique numérote les
+// structures par type).
 function ligneEpingle(vue, numero) {
   for (let r = 0; r < EP_LIGNES; r++) if (vue.epingles[r * EP_LARGEUR + EP_NUMERO] !== VIDE && vue.epingles[r * EP_LARGEUR + EP_NUMERO] === numero) return r;
   return -1;
@@ -277,7 +274,7 @@ export function feuilleDe(vue, feuille) {
       return forme(feuilleCoeur({ tresor: C[b + CO_TRESOR], plafond: C[b + CO_PLAFOND], repu: (C[b + CO_REPU] & 1) === 1, faim: C[b + CO_FAIM], surplus: vue.bilan[BI_SURPLUS] }));
     }
     case 'structure': {
-      const r = ligneStructure(vue, feuille.numero);
+      const r = ligneStructure(vue, feuille.numero, feuille.t);
       if (r < 0) return null;
       const S = vue.structures, b = r * ST_LARGEUR, code = S[b + ST_TYPE];
       return forme(feuilleStructure({ t: typeDeCode(code), c: classeDeCode(code), longueur: longueurDe(S[b + ST_ETAT]), debit: debitStructure(vue, r + 1),
@@ -346,7 +343,7 @@ export function carteDe(vue, lecture, camera, d) {
 export function pucesRangee(vue, feuille) {
   if (!feuille || !Array.isArray(feuille.puces) || feuille.puces.length === 0) return [];
   return feuille.puces.slice(0, PUCES).map((p, k) => {
-    const r = p.genre === 'structure' ? ligneStructure(vue, p.numero) : -1;
+    const r = p.genre === 'structure' ? ligneStructure(vue, p.numero, p.t) : -1;
     const texte = p.genre === 'epingle' ? ETIQUETTES.epingle : p.genre === 'coeur' ? ETIQUETTES.coeur : r >= 0 ? nomDe(vue, r) : '';
     return { k, texte, ouverte: memeCible(p, feuille) };
   });
@@ -372,27 +369,27 @@ export function creerEmergences({ capturer = null } = {}) {
       const S = vue.structures;
       for (let r = 0; r < ST_LIGNES; r++) {
         const b = r * ST_LARGEUR, numero = S[b + ST_NUMERO];
-        if (numero === VIDE) continue;
-        const nom = nomDe(vue, r);
+        if (numero === VIDE || !enScene(S[b + ST_TYPE])) continue;
+        const nom = nomDe(vue, r), t = S[b + ST_TYPE] & 15;
         if (!nom || vus.has(nom)) continue;
         vus.add(nom);
-        apparitions.push({ nom, numero, tic: vue.tic, debut: temps });
-        const entree = { nom, numero, tic: vue.tic, image: null };
+        apparitions.push({ nom, numero, t, tic: vue.tic, debut: temps });
+        const entree = { nom, numero, t, tic: vue.tic, image: null };
         if (typeof capturer === 'function') { try { entree.image = capturer({ nom, numero, tic: vue.tic, x: S[b + ST_X], y: S[b + ST_Y] }) ?? null; } catch { entree.image = null; } }
         planche.push(entree);
       }
     },
     actives(vue, temps, ligne) {
       const sortie = [];
-      const ajouter = numero => {
-        if (sortie.some(a => a.numero === numero)) return;
-        const r = ligneStructure(vue, numero);
+      const ajouter = (numero, t) => {
+        if (sortie.some(a => a.numero === numero && a.t === t)) return;
+        const r = ligneStructure(vue, numero, t);
         if (r < 0) return;
-        sortie.push({ numero, nom: nomDe(vue, r), x: vue.structures[r * ST_LARGEUR + ST_X], y: vue.structures[r * ST_LARGEUR + ST_Y], rang: r });
+        sortie.push({ numero, t, nom: nomDe(vue, r), x: vue.structures[r * ST_LARGEUR + ST_X], y: vue.structures[r * ST_LARGEUR + ST_Y], rang: r });
       };
       // (à un milliardième près : des instants comptés en 1/60 de seconde ne tombent pas juste en flottants)
-      for (const a of apparitions) if (temps >= a.debut && temps - a.debut < DUREE_PUCE - 1e-9) ajouter(a.numero);
-      if (ligne && ligne.puce && temps >= ligne.debut && temps < ligne.fin) ajouter(ligne.puce.identite);
+      for (const a of apparitions) if (temps >= a.debut && temps - a.debut < DUREE_PUCE - 1e-9) ajouter(a.numero, a.t);
+      if (ligne && ligne.puce && temps >= ligne.debut && temps < ligne.fin) ajouter(ligne.puce.identite, 0);   // le premier Tronc
       return sortie;
     },
     planche: () => planche.map(e => ({ ...e })),
@@ -400,14 +397,14 @@ export function creerEmergences({ capturer = null } = {}) {
 }
 
 /**
- * Les puces des premières apparitions à l'écran : `[{ numero, nom, x, y, dessus }]` — (x, y) en px, le centre de la
+ * Les puces des premières apparitions à l'écran : `[{ numero, t, rang, nom, x, y, dessus }]` — (x, y) en px, le centre de la
  * cellule de leur puce vu par la caméra de l'image (la pointe de la puce, à moins d'une cellule de son empreinte) ;
  * dessus : l'étiquette se pose au-dessus de la pointe, ou au-dessous près du haut de l'écran.
  */
 export function pucesEcran(vue, actives, camera) {
   return actives.map(a => {
     const p = versEcran(camera, a.x + 0.5, a.y + 0.5);
-    return { numero: a.numero, nom: a.nom, x: p.x, y: p.y, dessus: p.y >= PUCE_TOUCHER + ECART };
+    return { numero: a.numero, t: a.t, rang: a.rang, nom: a.nom, x: p.x, y: p.y, dessus: p.y >= PUCE_TOUCHER + ECART };
   });
 }
 
@@ -671,8 +668,8 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     }));
     montrer(puces, m.puces.length > 0 && m.question === null);
     // les puces des premières apparitions : refaites quand la liste change, replacées à chaque image
-    liste(emergences, JSON.stringify(m.emergences.map(p => [p.numero, p.nom])), () => m.emergences.map(p => {
-      const c = bouton('puce', null, null, p.nom, () => controle.bouton('structure', p.numero));
+    liste(emergences, JSON.stringify(m.emergences.map(p => [p.numero, p.t, p.nom])), () => m.emergences.map(p => {
+      const c = bouton('puce', null, null, p.nom, () => controle.bouton('structure', p.numero, p.t));
       c.setAttribute('data-numero', String(p.numero));
       return c;
     }));

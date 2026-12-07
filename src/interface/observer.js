@@ -15,6 +15,7 @@ import {
 } from './lecteur-trame.js';
 import { distancesCorps, gisementDe, tacheDe, jetonsVus, LOIN } from './vue-ecran.js';
 import { CLASSES, nomStructure } from './textes/eveil.js';
+import { enScene } from './selection.js';
 
 /** Un cœur est affamé quand sa faim atteint 3 (pouls de suite sous le seuil, § 4.7). */
 export const FAIM_AFFAME = 3;
@@ -87,7 +88,7 @@ export function observer(vue, ecran = {}) {
   const structures = [];
   for (let r = 0; r < ST_LIGNES; r++) {
     const b = r * ST_LARGEUR;
-    if (S[b + ST_NUMERO] === VIDE) continue;
+    if (S[b + ST_NUMERO] === VIDE || !enScene(S[b + ST_TYPE])) continue;   // ce que l'écran montre (§ 1.5)
     const t = typeDeCode(S[b + ST_TYPE]), c = classeDeCode(S[b + ST_TYPE]);
     structures.push({ numero: S[b + ST_NUMERO], type: NOMS_TYPES_STRUCTURE[t] ?? null, classe: CLASSES_STRUCTURE[t]?.[c] ?? null, nom: nomStructure(t, c),
       x: S[b + ST_X], y: S[b + ST_Y], longueur: longueurDe(S[b + ST_ETAT]), sursis: sursisDe(S[b + ST_ETAT]) === 1 });

@@ -249,8 +249,12 @@ test('J1-18 : graine 1 de J1-01, depuis son journal (trames réelles du lot A)',
     vues.push(creerLecteur().lire(pris.buffer.slice(0)));   // une copie : le tampon est rendu aussitôt
     partie.rendreTrame(p, pris.buffer);
   }
-  const b = toucherGraine(vues, creerAlea(1), { bruit: 'disque' });
-  t.diagnostic(`graine 1 : ${b.ouvre}/${b.n} ouvrent la cible, ${b.atteint}/${b.n} atteintes, loupes ${b.loupes}`);
-  assert.ok(b.ouvre / b.n >= SEUIL, `${b.ouvre}/${b.n}`);
-  assert.equal(b.atteint, b.n, '100 % par la puce ou la loupe');
+  // les deux lectures du bruit : chaque axe sur ± 12 px (la lecture arrêtée par le directeur le 06/12, la plus dure) et le
+  // disque de 12 px (publiée aussi, arbitrage du lot B) ; chacune doit tenir le seuil
+  for (const bruit of ['carre', 'disque']) {
+    const b = toucherGraine(vues, creerAlea(1), { bruit });
+    t.diagnostic(`graine 1, bruit ${bruit} : ${b.ouvre}/${b.n} ouvrent la cible, ${b.atteint}/${b.n} atteintes, loupes ${b.loupes}`);
+    assert.ok(b.ouvre / b.n >= SEUIL, `${bruit} : ${b.ouvre}/${b.n}`);
+    assert.equal(b.atteint, b.n, `${bruit} : 100 % par la puce ou la loupe`);
+  }
 });

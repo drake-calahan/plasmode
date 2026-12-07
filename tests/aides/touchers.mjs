@@ -4,10 +4,10 @@
 // servir à l'arène (`--critere 18`) sur les graines 1 à 10.
 import { creerControle, LOUPE_FACTEUR } from '../../src/interface/controle.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../../src/interface/camera.js';
-import { selectionner, memeCible, PORTEE_STRUCTURE } from '../../src/interface/selection.js';
+import { selectionner, memeCible, enScene, PORTEE_STRUCTURE } from '../../src/interface/selection.js';
 import { gisementDe, tacheDe } from '../../src/interface/vue-ecran.js';
 import {
-  VIDE, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, ST_NUMERO, ST_X, ST_Y, ST_LARGEUR, ST_LIGNES,
+  VIDE, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_LARGEUR, ST_LIGNES,
   GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_LARGEUR, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_LARGEUR, TA_LIGNES,
 } from '../../src/interface/lecteur-trame.js';
 
@@ -40,8 +40,9 @@ export function ciblesDe(vue, echelle, ecart = BRUIT) {
     cibles.push({ genre: 'epingle', numero: E[r * EP_LARGEUR + EP_NUMERO], x: E[r * EP_LARGEUR + EP_X] + 0.5, y: E[r * EP_LARGEUR + EP_Y] + 0.5 });
   for (let r = 0; r < CO_LIGNES; r++) if (C[r * CO_LARGEUR + CO_X] >= 0)
     cibles.push({ genre: 'coeur', rang: r, x: C[r * CO_LARGEUR + CO_X] + 0.5, y: C[r * CO_LARGEUR + CO_Y] + 0.5 });
-  for (let r = 0; r < ST_LIGNES; r++) if (S[r * ST_LARGEUR + ST_NUMERO] !== VIDE)
-    cibles.push({ genre: 'structure', numero: S[r * ST_LARGEUR + ST_NUMERO], x: S[r * ST_LARGEUR + ST_X] + 0.5, y: S[r * ST_LARGEUR + ST_Y] + 0.5 });
+  // les structures mises en scène (§ 1.5), nommées par leur numéro et leur type t (la logique numérote par type)
+  for (let r = 0; r < ST_LIGNES; r++) if (S[r * ST_LARGEUR + ST_NUMERO] !== VIDE && enScene(S[r * ST_LARGEUR + ST_TYPE]))
+    cibles.push({ genre: 'structure', numero: S[r * ST_LARGEUR + ST_NUMERO], t: S[r * ST_LARGEUR + ST_TYPE] & 15, x: S[r * ST_LARGEUR + ST_X] + 0.5, y: S[r * ST_LARGEUR + ST_Y] + 0.5 });
   const libre = (x, y) => !formeAPortee(vue, x, y, echelle, ecart);
   for (let r = 0; r < GI_LIGNES; r++) {
     const b = r * GI_LARGEUR, x = G[b + GI_X] + 0.5, y = G[b + GI_Y] + 0.5;

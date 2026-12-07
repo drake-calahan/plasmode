@@ -28,9 +28,9 @@ import {
   versMonde, versEcran, zoomer as zoomerCamera, deplacer as deplacerCamera, changerPalier, allerAuPalier, palierProche, dansMarges,
   garderAuDessus, animer,
 } from './camera.js';
-import { selectionner, sousLeDoigt, cibleAppel, loupeOuverte, surCorps, memeCible, PUCES } from './selection.js';
+import { selectionner, sousLeDoigt, cibleAppel, loupeOuverte, surCorps, memeCible, ligneStructure, PUCES } from './selection.js';
 import { jetonsVus, gisementDe } from './vue-ecran.js';
-import { JOUEUR, PROPRIO_MUR, VIDE, EP_NUMERO, EP_LARGEUR, EP_LIGNES, CO_X, CO_LARGEUR, ST_NUMERO, ST_LARGEUR, ST_LIGNES } from './lecteur-trame.js';
+import { JOUEUR, PROPRIO_MUR, VIDE, EP_NUMERO, EP_LARGEUR, EP_LIGNES, CO_X, CO_LARGEUR, ST_LARGEUR, ST_TYPE } from './lecteur-trame.js';
 
 /** Le rayon du cadre de la loupe de sélection, en pixels, et son grossissement. */
 export const LOUPE_RAYON = 80, LOUPE_FACTEUR = 2;
@@ -47,7 +47,9 @@ const AIMANT_DOIGT = 14, AIMANT_SOURIS = 3;   // rayonDoigt et rayonSouris de ge
 const CRAN_PALIER = 100 * 0.002;              // un cran de molette de 100 px (ou une touche de zoom) : un palier
 
 // La description courte d'un candidat, pour la rangée de puces.
-const puceDe = c => c.genre === 'coeur' ? { genre: c.genre, rang: c.rang } : { genre: c.genre, numero: c.numero, rang: c.rang };
+const puceDe = c => c.genre === 'coeur' ? { genre: c.genre, rang: c.rang } : c.genre === 'structure' ? { genre: c.genre, numero: c.numero, t: c.t, rang: c.rang } : { genre: c.genre, numero: c.numero, rang: c.rang };
+// Les champs d'identité d'une cible ouverte (une structure se nomme par son numéro et son type t, § 3.5).
+const identite = c => c.genre === 'coeur' ? {} : c.genre === 'structure' ? { numero: c.numero, t: c.t } : { numero: c.numero };
 
 /**
  * Crée le contrôle. `camera` : la caméra de l'écran (poserBoite faite) ; `soumettre(commande)`, `regler(vitesse)`,
@@ -91,7 +93,7 @@ export function creerControle({ camera, soumettre = () => {}, regler = () => {},
   const ouvert = () => loupe !== null || question !== null || feuille !== null;
 
   function ouvrirFeuille(c, puces) {
-    feuille = { genre: c.genre, ...(c.genre === 'coeur' ? {} : { numero: c.numero }), rang: c.rang, x: c.x, y: c.y, leve: false, puces: puces.map(puceDe) };
+    feuille = { genre: c.genre, ...identite(c), rang: c.rang, x: c.x, y: c.y, leve: false, puces: puces.map(puceDe) };
     garderAuDessus(camera, c.x + 0.5, c.y + 0.5, hauteurFeuille);
   }
 
@@ -239,7 +241,7 @@ export function creerControle({ camera, soumettre = () => {}, regler = () => {},
     if (v.tic !== ticVu) { ticVu = v.tic; enVol = 0; }
     if (feuille && !feuille.leve) {
       if (feuille.genre === 'epingle' && !cherche(v.epingles, EP_LIGNES, EP_LARGEUR, EP_NUMERO, feuille.numero)) feuille = null;
-      else if (feuille.genre === 'structure' && !cherche(v.structures, ST_LIGNES, ST_LARGEUR, ST_NUMERO, feuille.numero)) feuille = null;
+      else if (feuille.genre === 'structure' && ligneStructure(v, feuille.numero, feuille.t) < 0) feuille = null;
       else if (feuille.genre === 'coeur' && v.coeurs[feuille.rang * CO_LARGEUR + CO_X] < 0) feuille = null;
     }
   }
@@ -257,11 +259,11 @@ export function creerControle({ camera, soumettre = () => {}, regler = () => {},
    * Les boutons de l'interface : 'plus', 'moins' (paliers), 'pause' et 'vitesse' (les deux moitiés du bouton Temps),
    * 'lentille', 'lever' (le bouton de la feuille d'une épingle), 'bilan' (toucher l'addition), 'puce' (k : la puce k de la
    * rangée ; la puce ouverte, ou k omis : la suivante), 'remplacer' (k : le numéro d'une épingle posée, dans la question :
-   * remplacer cette épingle par la cible du glisser), 'structure' (k : le numéro d'une structure, la puce qui la nomme à
+   * remplacer cette épingle par la cible du glisser), 'structure' (k : le numéro d'une structure, t : son type, la puce qui la nomme à
    * sa première apparition : elle vaut un toucher sur la structure, hors loupe — sa feuille si rien n'est ouvert, sinon
    * l'état le plus haut se ferme, sans commande), 'fermer'. Rend vrai si le bouton a agi.
    */
-  function bouton(nom, k) {
+  function bouton(nom, k, t) {
     switch (nom) {
       case 'plus': palier(1); return true;
       case 'moins': palier(-1); return true;
@@ -283,7 +285,7 @@ export function creerControle({ camera, soumettre = () => {}, regler = () => {},
         if (!p) return false;
         const c = trouver(p);
         if (!c) return false;
-        feuille = { genre: c.genre, ...(c.genre === 'coeur' ? {} : { numero: c.numero }), rang: c.rang, x: c.x, y: c.y, leve: false, puces };
+        feuille = { genre: c.genre, ...identite(c), rang: c.rang, x: c.x, y: c.y, leve: false, puces };
         return true;
       }
       case 'remplacer': {
@@ -294,7 +296,7 @@ export function creerControle({ camera, soumettre = () => {}, regler = () => {},
         return true;
       }
       case 'structure': {
-        const c = vue ? trouver({ genre: 'structure', numero: k }) : null;
+        const c = vue ? trouver({ genre: 'structure', numero: k, t }) : null;
         if (!c) return false;
         if (ouvert()) fermerHaut();
         else ouvrirFeuille(c, [c]);
@@ -311,7 +313,8 @@ export function creerControle({ camera, soumettre = () => {}, regler = () => {},
     } else if (p.genre === 'coeur') {
       if (vue.coeurs[p.rang * CO_LARGEUR + CO_X] >= 0) return { genre: 'coeur', rang: p.rang, x: vue.coeurs[p.rang * CO_LARGEUR], y: vue.coeurs[p.rang * CO_LARGEUR + 1] };
     } else {
-      for (let r = 0; r < ST_LIGNES; r++) if (vue.structures[r * ST_LARGEUR + ST_NUMERO] === p.numero) return { genre: 'structure', numero: p.numero, rang: r, x: vue.structures[r * ST_LARGEUR + 2], y: vue.structures[r * ST_LARGEUR + 3] };
+      const r = ligneStructure(vue, p.numero, p.t);
+      if (r >= 0) return { genre: 'structure', numero: p.numero, t: vue.structures[r * ST_LARGEUR + ST_TYPE] & 15, rang: r, x: vue.structures[r * ST_LARGEUR + 2], y: vue.structures[r * ST_LARGEUR + 3] };
     }
     return null;
   }

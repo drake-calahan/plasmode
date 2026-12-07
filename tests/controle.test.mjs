@@ -144,7 +144,7 @@ test('J1-17 : toucher une épingle — sa feuille ; remplacer dans la question ;
 test('J1-17 : toucher une structure ou le cœur — sa feuille, ou la loupe ; ferme une feuille ; annule la question ; choisi dans la loupe', () => {
   let b = banc();
   b.toucher(b.ecran(58, 52));
-  assert.deepEqual(b.etat().feuille, { genre: 'structure', numero: 7, rang: 1, x: 58, y: 52, leve: false, puces: [{ genre: 'structure', numero: 7, rang: 1 }] });
+  assert.deepEqual(b.etat().feuille, { genre: 'structure', numero: 7, t: 0, rang: 1, x: 58, y: 52, leve: false, puces: [{ genre: 'structure', numero: 7, t: 0, rang: 1 }] });
   b = banc();
   b.toucher(b.ecran(51, 50));
   assert.equal(b.etat().feuille.genre, 'coeur'); assert.equal(b.etat().feuille.rang, 0);
@@ -250,7 +250,7 @@ test('J1-17 : boutons de l\'écran — une épingle de la question la remplace ;
   // la puce qui nomme une structure : sa feuille quand rien n'est ouvert
   b = banc();
   assert.equal(b.ctl.bouton('structure', 7), true);
-  assert.deepEqual(b.etat().feuille, { genre: 'structure', numero: 7, rang: 1, x: 58, y: 52, leve: false, puces: [{ genre: 'structure', numero: 7, rang: 1 }] });
+  assert.deepEqual(b.etat().feuille, { genre: 'structure', numero: 7, t: 0, rang: 1, x: 58, y: 52, leve: false, puces: [{ genre: 'structure', numero: 7, t: 0, rang: 1 }] });
   // feuille ouverte : la puce ne fait que la fermer ; question : l'annule ; loupe : la ferme ; jamais de commande
   b.ctl.bouton('structure', 9); ferme(b, 'feuille');
   b = ouvrir.question(banc()); b.ctl.bouton('structure', 7); ferme(b, 'question'); ferme(b, 'feuille');
