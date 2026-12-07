@@ -42,7 +42,6 @@
 
 import { ordre, publier, rangerAnnonces } from './monde.js';
 import { verserBrule } from './corps.js';
-import { onde } from './pouls.js';
 import { blocDe } from './pointes.js';
 import { crediterTresor, lobeGras, evaluerRepu, plafondCoeur, COEUR_DETRESSE, COEUR_SORTIE } from './coeur.js';
 
@@ -334,7 +333,10 @@ function transporterOrganisme(monde, org) {
   for (let h = 0; h < nH; h++) {
     const H = coeurs[h], c = H.cellule, cv = c >= 0 ? c : 0, vivant = proprio[cv] === id ? 1 : 0, r = h + 1, liste = listes[h];
     coeurDe[cv] = vivant === 1 ? r : coeurDe[cv];
-    ondeH[r] = onde(((tick - H.prochain) % per + per) % per, per);
+    // l'onde du pouls sur la phase du cœur : la formule d'onde (pouls.js), écrite ici, ses deux moitiés calculées, pour
+    // que sa valeur ne soit pas mise en boîte par un appel que le moteur n'aurait pas inliné (16 octets par tic)
+    const ageH = ((tick - H.prochain) % per + per) % per, xH = ageH / per, o1 = 16 * xH * (0.5 - xH), o2 = -16 * (xH - 0.5) * (1 - xH);
+    ondeH[r] = xH < 0.5 ? o1 : o2;
     const nl = lobeGras(monde, (avecLobe & vivant) === 1 ? c : -1, tmp);
     let nn = 0;
     for (let a = 0; a < nl; a++) { const j = tmp[a], libre = lobe[j] === 0 ? 1 : 0; liste[nn] = j; nn += libre; lobe[j] = libre === 1 ? r : lobe[j]; }
