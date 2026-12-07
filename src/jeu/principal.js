@@ -397,6 +397,26 @@ async function demarrer() {
     /** Vide les mesures (le banc mesure à partir d'un instant choisi). */
     vider() { for (const k in S) S[k].vider(); secondes.length = 0; },
     capture() { M.dessiner(temps); return toile.toDataURL('image/jpeg', 0.9); },
+    /**
+     * J1-21 : `n` images enchaînées sans tic, chacune un pas de peau, la composition, la surcouche 2D et le HUD, puis la
+     * lecture d'un pixel (la carte graphique a fini). Rend { image: { moy, p99, pire }, surcouche: { moy, p99 } } en ms.
+     */
+    chronoImage(n = 60) {
+      const im = creerSerie(), sc = creerSerie(), px = new Uint8Array(4), gl = M.gl;
+      for (let k = 0; k < n; k++) {
+        const t0 = maintenant();
+        M.pas(); temps += 1 / 60;
+        M.dessiner(temps);
+        const ts = maintenant(), etat = controle.etat(), w = camera.largeurEcran, h = camera.hauteurEcran;
+        lentilles.dessiner(vue, etat, camera, { largeur: w, hauteur: h, emergences: emergences.actives(vue, temps, carnet.ligne()) });
+        hud.image(modeleHud({ vue, etat, ligne: carnet.ligne(), temps, vitesse: vitesseAffichee(horloge), camera, disposition: d, emergences: emergences.actives(vue, temps, carnet.ligne()) }));
+        sc.noter(maintenant() - ts);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        im.noter(maintenant() - t0);
+      }
+      const r = im.resume(), s = sc.resume();
+      return { image: { moy: r.moy, p99: r.p99, pire: r.pire }, surcouche: { moy: s.moy, p99: s.p99 }, n };
+    },
     journal: () => journal(P),
     empreintes: () => empreintes.slice(),
     sauver: () => enreg.sauver(P).then(() => enreg.derniere()),
