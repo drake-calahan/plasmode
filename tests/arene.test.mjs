@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 import path from 'node:path';
-import { wilson, regleD13, agreger, ordreChronique } from '../tools/arene.mjs';
+import { wilson, regleD13, agreger, ordreChronique, repuAvantVictoire, repuRequis, CHRONIQUE } from '../tools/arene.mjs';
 import { creerPartie, avancerPartie, empreintePartie, etatPartie } from '../src/jeu/partie.js';
 
 const ARENE = fileURLToPath(new URL('../tools/arene.mjs', import.meta.url));
@@ -38,11 +38,21 @@ test('arène : règle D13 — passe ou échoue quand l\'intervalle est d\'un cô
   assert.ok(Math.abs(r.estimation - 0.55) < 1e-12 && r.intervalle.length === 2);
 });
 
-test('arène : J1-25 exige l\'ordre des événements de la chronique (F1, F2, repu, affamé, victoire), un instant manquant le rompt', () => {
-  assert.equal(ordreChronique({ intentionF1: 300, revelationF2: 700, coeurRepu: 1200, coeurAffame: 1500, lieuGagne: 2100 }), true);
-  assert.equal(ordreChronique({ intentionF1: 269, revelationF2: 628, coeurRepu: 3030, coeurAffame: 659, lieuGagne: 1560 }), false);
-  assert.equal(ordreChronique({ intentionF1: 300, revelationF2: 290, coeurRepu: 1200, coeurAffame: 1500, lieuGagne: 2100 }), false);
-  assert.equal(ordreChronique({ intentionF1: 300, revelationF2: 700, coeurRepu: null, coeurAffame: 1500, lieuGagne: 2100 }), false);
+test('arène : J1-25, chronique recalée (F1 300, F2 700, victoire 1 750) ; l\'ordre F1, F2, victoire est exigé, un instant manquant le rompt ; le repu et l\'affamé n\'ont ni instant ni rang', () => {
+  assert.deepEqual(CHRONIQUE, { intentionF1: 300, revelationF2: 700, lieuGagne: 1750 });
+  assert.equal(ordreChronique({ intentionF1: 300, revelationF2: 700, coeurRepu: 1200, coeurAffame: 1500, lieuGagne: 1750 }), true);
+  assert.equal(ordreChronique({ intentionF1: 269, revelationF2: 628, coeurRepu: 3030, coeurAffame: 659, lieuGagne: 1560 }), true, 'repu et affamé hors de l\'ordre');
+  assert.equal(ordreChronique({ intentionF1: 300, revelationF2: 290, coeurRepu: 1200, coeurAffame: 1500, lieuGagne: 1750 }), false);
+  assert.equal(ordreChronique({ intentionF1: 300, revelationF2: 700, coeurRepu: 1200, coeurAffame: 1500, lieuGagne: null }), false);
+  assert.equal(ordreChronique({ intentionF1: 300, revelationF2: 700, lieuGagne: 650 }), false);
+});
+
+test('arène : J1-25, le cœur repu avant la victoire est exigé sur au moins 4 graines sur 5', () => {
+  assert.equal(repuAvantVictoire({ coeurRepu: 500, lieuGagne: 1600 }), true);
+  assert.equal(repuAvantVictoire({ coeurRepu: 2500, lieuGagne: 1600 }), false);
+  assert.equal(repuAvantVictoire({ coeurRepu: null, lieuGagne: 1600 }), false);
+  assert.equal(repuAvantVictoire({ coeurRepu: 500, lieuGagne: null }), false);
+  assert.equal(repuRequis(5), 4); assert.equal(repuRequis(10), 8);
 });
 
 test('arène : --critere 1 sur une tranche courte écrit une ligne JSON par partie et un résumé ; --agreger réunit des tranches', () => {

@@ -596,7 +596,7 @@ tous les cœurs de `coeurs[]` : une composante du corps qui en porte un n'est pa
   Rien ne brûle au cœur : `cumul.gaspille` reste nul. `cumul.coeur` += q ; pour l'organisme, `prelevement` = Σ q / dt sur
   ses cœurs et `revenu` += (`prelevement` − `revenu`)·dt / `tauRevenu`, à chaque tic.
 - **Plafond** (`plafondCoeur(monde, org, k, c = 0)`) : il vient de l'acte du lieu, `monde.etat.acte`. Il vaut
-  [`plafondActeI`, 0, 0] à l'acte I (`plafondActeI` = 60, ou 120 au repli « puits éteint »), [120, 60, 0] à l'acte II et
+  [`plafondActeI`, 0, 0] à l'acte I (`plafondActeI` = 15 au jeu depuis la chronique recalée, arbitrage 2 du directeur sur la correction du lot A ; 60, la valeur d'avant, à laquelle J1-27 se juge ; 120 au repli « puits éteint »), [120, 60, 0] à l'acte II et
   [200, 80, 45] à l'acte III et après ; [40, 20, 15] pour un cœur provisoire, à tout acte ; 0 pour un quatrième nutriment.
   Hors d'un lieu (acte 0 : les scènes du corps, ses essais et ses outils), le trésor n'a pas de plafond et les cœurs n'ont
   pas de Lobe gras.
@@ -902,7 +902,7 @@ Valeurs par défaut de `org.P` (`parametres.js`) : à un nutriment, celles de la
 pour tous les nutriments, ou un tableau de K nombres) ; un nom inconnu ou une valeur invalide lève une exception (c'est
 une erreur de programmation, pas une commande). Contraintes : de 1 à 4 nutriments, `mu` multiple de 1/8 entre 0 et 3,
 `pasFaim` = 60 ou 30, `departExtrapole`, `coeurMorceau`, `preconditionneur`, `retenueLobe` et
-`rendreTresor` = 0 ou 1, `plafondActeI` = 60 ou 120, au moins un nutriment
+`rendreTresor` = 0 ou 1, `plafondActeI` = 15, 60 ou 120, au moins un nutriment
 dans la composition du tissu. Paramètres du monde (`creerMonde`) : `dt` (0,1 s), `nutriments` (K, 1 ; un entier de 1 à
 4, sinon `RangeError`, comme `parametres`), `graine` (1), `bruitLongueur` (0), `notions` (null : toutes, § 4). La colonne
 « Réglage » nomme le réglage de la commande `regler` qui change le paramètre (§ 4) ; les autres ne se règlent pas en partie.
@@ -973,7 +973,7 @@ Ce tableau est écrit par `node tools/modele.mjs --ecrire` à partir de `paramet
 | `coeurMorceau` | 1 | - | 1 (par défaut : arbitrage 1 du directeur sur le rapport de correction du corps) : un corps qui se sépare sans coupe du joueur ni de rivale depuis le dernier calcul des corps (morts de maigreur, fonte, refuge) garde son cœur dans le morceau le plus grand en cellules (départage par masse, puis par plus petite cellule), sur sa cellule aux plus grosses veines ; l'autre morceau devient délié (annoncé : coeurDeplace, cause « morceau ») ; une coupe garde la règle écrite (le cœur reste dans son morceau, même petit) ; 0 : un cœur vivant ne change jamais de corps (la règle écrite pour toute séparation) | non |
 | `faimCoeur` | 0,05 | concentration | à chaque fin de pouls, la faim d'un cœur augmente de 1 si le surplus de sucre de sa cellule (phi − phiCoeur) est sous ce seuil, et revient à 0 sinon ; à 3 pouls de faim, il migre vers l'absorption (migration de faim) | non |
 | `tauRevenu` | 10 | s | lissage du revenu (prélèvement du cœur par seconde) | non |
-| `plafondActeI` | 60 | matière | plafond du trésor de sucre d'un cœur à l'acte I : 60, ou 120 (repli « puits éteint ») | non |
+| `plafondActeI` | 15 | matière | plafond du trésor de sucre d'un cœur à l'acte I : 15 (chronique recalée, arbitrage 2 du directeur sur la correction du lot A : le cœur repu avant la victoire), 60 (valeur du cahier d'avant cet arbitrage, celle de J1-27) ou 120 (repli « puits éteint ») | non |
 | `retenueLobe` | 1 | - | 1 (par défaut : arbitrage 5 du lot 0a, J1-27) : une cellule du Lobe gras ne rend rien de sa réserve tant que le trésor de son cœur est à 0,9 de son plafond ou plus, sauf en famine (satisfaction sous sFaim) (repli « repu ») ; 0 : éteint | non |
 | `rendreTresor` | 0 | - | 1 : après 3 pouls de faim, le cœur rend au stock de sa cellule au plus prelevement × (phiCoeur − phi)⁺ par seconde de son trésor (repli « mort avec un trésor ») ; 0 : éteint | non |
 | `pasFaim` | 60 | tics | un pas de migration de faim tous les pasFaim tics : 60, un pas par pouls (tic ≡ 59 mod 60) ; 30, deux (tics ≡ 29 et ≡ 59 mod 60 : repli « cœur relié ») | non |

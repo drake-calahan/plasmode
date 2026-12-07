@@ -12,8 +12,17 @@ import { parametres } from '../src/logique/parametres.js';
 // tant que le trésor est à 0,9 du plafond, sauf en famine). Sans lui, J1-27 est manqué : la systole et la restitution
 // tiennent le Lobe sous 0,95 de ΣRc (au plus 0,928, graine 1, 400 s), et le cœur n'est jamais repu (rapport du lot 0a).
 // Arbitrage 5 du directeur sur le lot 0a : retenueLobe vaut 1 par défaut, en jeu comme dans les essais, et J1-27 se juge
-// ainsi, sans surcharge.
-const PLAFOND = 60, GRAINES = [1, 2, 3, 4, 5], SURCHARGES = {};
+// ainsi. J1-27 se juge au plafond de 60 S que le cahier lui donne : depuis la chronique recalée (arbitrage 2 du directeur
+// sur la correction du lot A), le plafond de l'acte I du jeu est 15 S, et la scène reçoit plafondActeI = 60 ; le même
+// essai joué à 15 S est publié pour information (docs/v2/j1/lot-a.md, section « Correction 2 »).
+const PLAFOND = 60, GRAINES = [1, 2, 3, 4, 5], SURCHARGES = { plafondActeI: 60 };
+
+test('acte I : le plafond du trésor de sucre vaut 15 S au jeu (chronique recalée) ; 60 (J1-27) et 120 (repli « puits éteint ») restent permis, toute autre valeur est refusée', () => {
+  assert.equal(parametres().plafondActeI, 15);
+  assert.equal(sceneDisqueNourri({ graine: 1 }).org.P.plafondActeI, 15);
+  for (const v of [60, 120]) assert.equal(parametres({ plafondActeI: v }).plafondActeI, v);
+  for (const v of [20, 30, 40, 0]) assert.throws(() => parametres({ plafondActeI: v }), RangeError);
+});
 
 test('J1-27 : le repli « repu » est ouvert par défaut (retenueLobe = 1, arbitrage 5 du lot 0a), en jeu comme dans les essais', () => {
   assert.equal(parametres().retenueLobe, 1);

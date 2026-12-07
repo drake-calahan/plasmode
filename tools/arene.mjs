@@ -147,17 +147,26 @@ function suiviPremierTronc() {
 // ---------------------------------------------------------------- critères
 
 const COUPE_A = { type: 'couper', x0: 44, y0: 8, x1: 44, y1: 12 }, COUPE_B = { type: 'couper', x0: 22, y0: 8, x1: 22, y1: 12 };
-const CHRONIQUE = { intentionF1: 300, revelationF2: 700, coeurRepu: 1200, coeurAffame: 1500, lieuGagne: 2100 };
+// La chronique recalée (arbitrage 2 du directeur sur la correction du lot A, 07/12, 14 h 30) : F1 300, F2 700, lieuGagne
+// 1 750, chacun à 30 % près sur chaque graine ; coeurRepu et coeurAffame sont publiés sans seuil d'instant, mais coeurRepu
+// doit tomber avant lieuGagne sur au moins 4 graines sur 5 (REPU_AVANT : la part des graines).
+export const CHRONIQUE = { intentionF1: 300, revelationF2: 700, lieuGagne: 1750 };
+export const PUBLIES = ['coeurRepu', 'coeurAffame'];
+export const REPU_AVANT = 4 / 5;
 /**
  * L'ordre des événements de la chronique (J1-25, exigé par l'arbitrage 3 du directeur sur le rapport du lot A) : les
- * instants `tics` se suivent dans l'ordre de CHRONIQUE (F1, F2, repu, affamé, victoire), strictement ; un instant manquant
- * rompt l'ordre.
+ * instants `tics` se suivent dans l'ordre de CHRONIQUE (F1, F2, victoire), strictement ; un instant manquant rompt
+ * l'ordre. Le repu et l'affamé, sans instant dans la chronique recalée, n'y entrent pas.
  */
 export function ordreChronique(tics) {
   let avant = -Infinity;
   for (const k of Object.keys(CHRONIQUE)) { const t = tics[k]; if (t === null || t === undefined || !(t > avant)) return false; avant = t; }
   return true;
 }
+/** Le cœur est-il repu avant la victoire ? (les deux instants présents, repu strictement avant lieuGagne) */
+export const repuAvantVictoire = tics => tics.coeurRepu !== null && tics.coeurRepu !== undefined && tics.lieuGagne !== null && tics.lieuGagne !== undefined && tics.coeurRepu < tics.lieuGagne;
+/** Le nombre de graines où le repu doit précéder la victoire, pour n graines (4 sur 5). */
+export const repuRequis = n => Math.ceil(REPU_AVANT * n - 1e-9);
 
 // Chaque critère : graines et durée par défaut, et parties(graine, duree) qui rend la liste de ses lignes pour une graine.
 export const CRITERES = {
@@ -266,7 +275,7 @@ export const CRITERES = {
         if (ecarts[k] === null || Math.abs(ecarts[k]) > 0.3) passe = false;
       }
       const ordre = ordreChronique(t);
-      return [{ lieu: 'eveil', automate: 'chronique', tics: t, ecarts, ordre, victoire: t.lieuGagne !== null && t.lieuGagne < 2400, passe: passe && ordre, empreinte: empreintePartie(P), temps }];
+      return [{ lieu: 'eveil', automate: 'chronique', tics: t, ecarts, ordre, repuAvant: repuAvantVictoire(t), victoire: t.lieuGagne !== null && t.lieuGagne < 2400, passe: passe && ordre, empreinte: empreintePartie(P), temps }];
     },
   },
   28: {
@@ -317,10 +326,15 @@ function resumer(critere, lignes) {
     const v = lignes.map(l => l[champ]).filter(x => typeof x === 'number');
     if (v.length) r[champ] = { moyenne: v.reduce((a, b) => a + b, 0) / v.length, min: Math.min(...v), max: Math.max(...v), n: v.length, manquants: lignes.length - v.length };
   }
-  if (critere === 25) { r.victoires = lignes.filter(l => l.victoire).length; r.ordre = lignes.filter(l => l.ordre).length; }
-  if (critere === 25) for (const k of Object.keys(CHRONIQUE)) {
-    const v = lignes.map(l => l.tics[k]).filter(x => x !== null);
-    r[k] = { chronique: CHRONIQUE[k], moyenne: v.length ? v.reduce((a, b) => a + b, 0) / v.length : null, min: v.length ? Math.min(...v) : null, max: v.length ? Math.max(...v) : null, manquants: lignes.length - v.length };
+  if (critere === 25) {
+    r.victoires = lignes.filter(l => l.victoire).length; r.ordre = lignes.filter(l => l.ordre).length;
+    // le repu avant la victoire sur au moins 4 graines sur 5 (seuil sur l'ensemble des graines jouées)
+    r.repuAvant = lignes.filter(l => l.repuAvant).length; r.repuRequis = repuRequis(lignes.length);
+    r.passe = r.passe && r.repuAvant >= r.repuRequis;
+    for (const k of [...Object.keys(CHRONIQUE), ...PUBLIES]) {
+      const v = lignes.map(l => l.tics[k]).filter(x => x !== null);
+      r[k] = { chronique: CHRONIQUE[k] ?? null, moyenne: v.length ? v.reduce((a, b) => a + b, 0) / v.length : null, min: v.length ? Math.min(...v) : null, max: v.length ? Math.max(...v) : null, manquants: lignes.length - v.length };
+    }
   }
   return r;
 }

@@ -121,7 +121,8 @@ test('cœurs : un corps délié de 30 cellules sur un gisement reçoit un cœur 
   assert.equal(monde.tissu[pc] | 0, 0, 'sa cellule redevient tissu');
   const f = annonces(monde, 'coeurFondu');
   assert.deepEqual(f.map(e => [e.org, e.coeur, e.recoit]), [[org.id, 1, 0]]);
-  assert.ok(org.etat.coeurs[0].tresor[0] >= Math.min(60, avant0 + tresor) - 1e-9, 'le trésor passe au cœur de départ, jusqu\'au plafond');
+  // (le plafond du cœur de départ à l'acte I : plafondActeI, 15 S au jeu depuis la chronique recalée)
+  assert.ok(org.etat.coeurs[0].tresor[0] >= Math.min(plafondCoeur(monde, org, 0, 0), avant0 + tresor) - 1e-9, 'le trésor passe au cœur de départ, jusqu\'au plafond');
   assert.ok(ecartRelatif(matiere(monde, 0), ponts) <= 1e-12 && ponts > depart, 'matière exacte');
 });
 

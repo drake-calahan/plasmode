@@ -148,7 +148,7 @@ test('partie : tableau tiré de la trame, événements aux numéros du lieu, jam
   assert.deepEqual(T.flocons.map(f => f.numero).slice(0, 2), [0, 1]);
   assert.equal(T.flocons[0].x, 52); assert.equal(T.flocons[1].x, 68); assert.equal(T.flocons[0].rayon, 2);
   assert.deepEqual(T.taches.map(t => t.numero), [2, 3, 4].filter(g => !T.flocons.some(f => f.numero === g)));
-  assert.ok(T.coeur && T.coeur.plafond[0] === 60);
+  assert.ok(T.coeur && T.coeur.plafond[0] === 15);   // plafondActeI, 15 S au jeu (chronique recalée)
   assert.deepEqual(Object.keys(T.bilan), ['S', 'P', 'M']); assert.equal(T.bilan.S.lignes.length, 8);
   assert.ok('libres' in T.jetons && 'attentes' in T.jetons);
   const e1 = evenements(P), e2 = evenements(P);

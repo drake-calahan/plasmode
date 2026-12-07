@@ -19,8 +19,9 @@ import { nouveauCoeur } from './corps.js';
 // ---------------------------------------------------------------- trésor, Lobe gras, repu (cahier du jalon 1, § 7.3)
 
 /**
- * Plafond du trésor d'un cœur, par acte et par nutriment (S, P, M ; 0 au-delà) : [60, 0, 0] à l'acte I (le sucre :
- * P.plafondActeI, 60 ou 120, interrupteur du repli « puits éteint »), [120, 60, 0] à l'acte II, [200, 80, 45] à l'acte III
+ * Plafond du trésor d'un cœur, par acte et par nutriment (S, P, M ; 0 au-delà) : [plafondActeI, 0, 0] à l'acte I (le
+ * sucre : P.plafondActeI, 15 au jeu depuis la chronique recalée, 60 pour J1-27, 120 au repli « puits éteint » ; la ligne
+ * de l'acte I de la table n'est pas lue), [120, 60, 0] à l'acte II, [200, 80, 45] à l'acte III
  * et après. L'acte vient du lieu (monde.etat.acte) ; hors d'un lieu (acte 0, les scènes des tests et des outils), le
  * trésor n'a pas de plafond (Infinity : le cœur n'est jamais repu).
  */
