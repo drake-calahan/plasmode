@@ -1,6 +1,8 @@
 # Déterminisme entre moteurs (cahier du jalon 1, J1-05a, D9) : Éveil joué par le scripté d'Éveil, graines 1 à 3,
 # 4 800 tics, le lieu chargé deux fois, sous 3 moteurs et 5 environnements : Node 22 (la version de verification.yml) et
-# la majeure suivante (23), Chromium (V8), Firefox (SpiderMonkey) et WebKit (JavaScriptCore) installés par Playwright.
+# la majeure suivante (24 : la majeure paire suivante, publiée en version suivie ; 23, impaire, n'a jamais eu de suivi
+# long et n'est plus maintenue ; arbitrage 6 du directeur sur le rapport du lot A), Chromium (V8), Firefox (SpiderMonkey)
+# et WebKit (JavaScriptCore) installés par Playwright.
 # Seuil : la même empreinte à chaque seconde partout, et aux deux chargements. À la demande et la nuit ; jamais à chaque
 # poussée (verification.yml ne gagne aucune mesure).
 name: Moteurs
@@ -16,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: [22, 23]
+        node: [22, 24]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -54,4 +56,4 @@ jobs:
         with:
           path: resultats
           merge-multiple: true
-      - run: node tools/moteurs/node.mjs --comparer resultats/moteurs-node22.json resultats/moteurs-node23.json resultats/moteurs-chromium.json resultats/moteurs-firefox.json resultats/moteurs-webkit.json
+      - run: node tools/moteurs/node.mjs --comparer resultats/moteurs-node22.json resultats/moteurs-node24.json resultats/moteurs-chromium.json resultats/moteurs-firefox.json resultats/moteurs-webkit.json

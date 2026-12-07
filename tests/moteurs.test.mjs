@@ -37,3 +37,12 @@ test('moteurs : la comparaison des environnements relève la première seconde q
   assert.equal(r.identiques, false);
   assert.deepEqual(r.ecarts, [{ environnement: 'c', graine: 1, seconde: 1, attendu: 2, trouve: 5 }]);
 });
+
+test('moteurs : le workflow joue Node à la version de verification.yml et à la majeure paire suivante (arbitrage 6 du directeur sur le lot A)', () => {
+  const lire = f => readFileSync(new URL(`../.github/workflows/${f}`, import.meta.url), 'utf8');
+  const v = Number(/node-version:\s*(\d+)/.exec(lire('verification.yml'))[1]);
+  const matrice = /node:\s*\[([^\]]*)\]/.exec(lire('moteurs.yml'))[1].split(',').map(Number);
+  assert.equal(v % 2, 0, `verification.yml joue une majeure paire (${v})`);
+  assert.deepEqual(matrice, [v, v + 2]);
+  assert.ok(lire('moteurs.yml').includes(`moteurs-node${v + 2}.json`), 'la comparaison lit le résultat de la majeure suivante');
+});
