@@ -207,9 +207,11 @@ export default async (a) => {
   }
 
   if (etape === 'j1-24') {
-    await aller('index.html?mute&banc&source=eveil&graine=1&automate=eveil&vitesse=4');
+    // la victoire vient vers le tic 1 450 : &auDela=1 mène la partie aux 3 600 tics du critère
+    await aller('index.html?mute&banc&source=eveil&graine=1&automate=eveil&vitesse=4&auDela=1&sauver=0');
     await lire('window.__v2.vider()');
-    const i = await jusquA(3599, 110000);
+    let i; const t0 = Date.now();
+    for (;;) { i = await lire('window.__v2.info()'); if (i.tic >= 3599 || Date.now() - t0 > 110000) break; await attendre(500); }
     const m = i.mesures;
     const s = m.secondes.slice(1);   // la première seconde porte le chargement
     const pire = s.reduce((x, e) => Math.max(x, e.ticPilote), 0), moy = s.reduce((x, e) => x + e.ticPilote, 0) / Math.max(1, s.length);
