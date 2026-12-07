@@ -440,21 +440,85 @@ export function creerEmergences({ capturer = null } = {}) {
   };
 }
 
+/** L'écart, en px, entre la pointe d'une puce de première apparition et son bouton. */
+export const ECART_PUCE = 6;
+/** Les places d'une puce de première apparition autour de sa pointe, dans l'ordre où elles sont essayées. */
+export const PLACES_PUCE = Object.freeze(['dessus', 'dessous', 'droite', 'gauche']);
+// la largeur d'une puce : son nom en 14 px (8 px par signe, une borne haute de system-ui), 14 px de marge de chaque côté et
+// le bord ; 48 px au moins (le toucher)
+const largeurPuce = nom => Math.max(PUCE_TOUCHER, 30 + 8 * nom.length);
 /**
- * Les puces des premières apparitions à l'écran : `[{ numero, t, rang, nom, x, y, dessus }]` — (x, y) en px, le centre de la
- * cellule de leur puce vu par la caméra de l'image (la pointe de la puce, à moins d'une cellule de son empreinte) ;
- * dessus : l'étiquette se pose au-dessus de la pointe, ou au-dessous près du haut de l'écran.
+ * La boîte à l'écran d'une puce de première apparition `{ nom, x, y, place }` (x, y : sa pointe, en px) : `{ x, y, l, h }`
+ * (coin haut gauche), écrite dans `sortie`. Le bouton est posé comme elle (CSS de data-place).
  */
-export function pucesEcran(vue, actives, camera) {
-  return pucesEcranDans(vue, actives, camera, [], []);
+export function boitePuce(p, sortie) {
+  return boiteA(p, largeurPuce(p.nom), p.place, sortie);
 }
-function pucesEcranDans(vue, actives, camera, liste, reserve) {
+// (la pointe passe dans un objet : des nombres à virgule passés seuls à une fonction que le compilateur n'insère pas
+// seraient mis en boîte à chaque appel)
+function boiteA(pointe, l, place, b) {
+  const h = PUCE_TOUCHER, x = pointe.x, y = pointe.y;
+  if (place === 'dessous') { b.x = x - l / 2; b.y = y + ECART_PUCE; }
+  else if (place === 'droite') { b.x = x + ECART_PUCE; b.y = y - h / 2; }
+  else if (place === 'gauche') { b.x = x - ECART_PUCE - l; b.y = y - h / 2; }
+  else { b.x = x - l / 2; b.y = y - ECART_PUCE - h; }
+  b.l = l; b.h = h;
+  return b;
+}
+// la part de la boîte b couverte par les étiquettes (centrées, l × h) et par les k premières puces déjà posées
+function recouvrement(b, etiquettes, posees, k) {
+  let aire = 0;
+  for (let a = 0; a < etiquettes.length; a++) {
+    const e = etiquettes[a];
+    const lx = Math.min(b.x + b.l, e.x + e.l / 2) - Math.max(b.x, e.x - e.l / 2), ly = Math.min(b.y + b.h, e.y + e.h / 2) - Math.max(b.y, e.y - e.h / 2);
+    if (lx > 0 && ly > 0) aire += lx * ly;
+  }
+  for (let a = 0; a < k; a++) {
+    const q = posees[a].boite;
+    const lx = Math.min(b.x + b.l, q.x + q.l) - Math.max(b.x, q.x), ly = Math.min(b.y + b.h, q.y + q.h) - Math.max(b.y, q.y);
+    if (lx > 0 && ly > 0) aire += lx * ly;
+  }
+  return Math.ceil(aire) | 0;   // en px entiers (un entier rendu n'est pas mis en boîte)
+}
+// (les boîtes commencent par l et h : une forme { x, y, l, h } prolongerait celle de la place des étiquettes de
+// lentilles.js, { x, y, l }, et ses écritures y deviendraient des nombres mis en boîte — mesuré par l'essai d'allocation)
+const essai = { l: 0.5, h: 0.5, x: 0.5, y: 0.5 }, POINTE = { x: 0, y: 0 };
+
+/**
+ * Les puces des premières apparitions à l'écran : `[{ numero, t, rang, nom, x, y, place, dessus, boite }]` — (x, y) en px,
+ * le centre de la cellule de leur puce vu par la caméra de l'image (la pointe de la puce, à moins d'une cellule de son
+ * empreinte) ; place : la première de PLACES_PUCE dont la boîte tient dans l'écran sans couvrir aucune des `etiquettes`
+ * de la toile (lentilles.js, etiquettesScene : `{ x, y, l, h }` centrées) ni les puces déjà posées ; si aucune n'est
+ * libre, celle qui en couvre le moins (arbitrages du directeur sur le second contrôle du lot C, point 4 : la puce
+ * « Tronc » couvrait l'étiquette de la flèche de faim) ; dessus : place === 'dessus' ; boite : boitePuce.
+ */
+export function pucesEcran(vue, actives, camera, etiquettes = []) {
+  return pucesEcranDans(vue, actives, camera, [], [], etiquettes);
+}
+function pucesEcranDans(vue, actives, camera, liste, reserve, etiquettes) {
+  const L = camera.largeurEcran, H = camera.hauteurEcran;
   for (let k = 0; k < actives.length; k++) {
     const a = actives[k];
     let o = reserve[k];
-    if (o === undefined) { o = { numero: 0, t: 0, rang: 0, nom: '', x: 0.5, y: 0.5, dessus: false }; reserve[k] = o; }
-    const p = versEcranDans(camera, 2 * a.x + 1, 2 * a.y + 1, o, 0.5);
-    o.numero = a.numero; o.t = a.t; o.rang = a.rang; o.nom = a.nom; o.dessus = p.y >= PUCE_TOUCHER + ECART;
+    if (o === undefined) { o = { numero: 0, t: 0, rang: 0, nom: '', x: 0.5, y: 0.5, place: 'dessus', dessus: false, boite: { l: 0.5, h: 0.5, x: 0.5, y: 0.5 } }; reserve[k] = o; }
+    // (la pointe dans un point de travail de la forme { x, y }, comme ceux de lentilles.js : versEcranDans, partagé, reste
+    // monomorphe, et ses écritures de nombres à virgule ne sont pas mises en boîte)
+    const p = versEcranDans(camera, 2 * a.x + 1, 2 * a.y + 1, POINTE, 0.5);
+    o.x = p.x; o.y = p.y; o.numero = a.numero; o.t = a.t; o.rang = a.rang; o.nom = a.nom;
+    const l = largeurPuce(a.nom);
+    let choisie = -1, moindre = Infinity;
+    for (let c = 0; c < PLACES_PUCE.length; c++) {
+      const b = boiteA(p, l, PLACES_PUCE[c], essai);
+      // dans l'écran (au-dessus : la règle d'avant, la place d'un toucher et un écart sous le haut)
+      if (b.x < 0 || b.x + b.l > L || b.y + b.h > H || (c === 0 ? p.y < PUCE_TOUCHER + ECART : b.y < 0)) continue;
+      const r = recouvrement(b, etiquettes, liste, k);
+      if (r < moindre) { moindre = r; choisie = c; }
+      if (r === 0) break;
+    }
+    // aucune place dans l'écran : la règle d'avant (dessus, ou dessous près du haut)
+    if (choisie < 0) choisie = p.y >= PUCE_TOUCHER + ECART ? 0 : 1;
+    o.place = PLACES_PUCE[choisie]; o.dessus = choisie === 0;
+    boiteA(p, l, o.place, o.boite);
     liste[k] = o;
   }
   return tronquer(liste, actives.length);
@@ -467,6 +531,7 @@ const PX_MIN = -1024, PX = Array.from({ length: 8192 - PX_MIN }, (_, k) => `${k 
 const px = n => (n >= PX_MIN && n < 8192 ? PX[n - PX_MIN] : `${n}px`);
 
 // La vitesse du bouton Temps, gardée par la vitesse choisie et l'effective au dixième (garde.js).
+const AUCUNE = Object.freeze([]);   // pas d'étiquettes de la toile
 const VITESSE = memoire((choisie, dixiemes) => texteVitesse(choisie, dixiemes < 0 ? null : dixiemes / 10));
 const TRAVAUX_HUD = new WeakMap();
 function travailHud(m) {
@@ -523,7 +588,8 @@ const AUCUNE_PUCE = Object.freeze([]);
 /**
  * Ce que l'écran montre à une image. Entrées : `vue` (la dernière trame lue), `etat` (controle.etat()), `ligne`
  * (carnet.ligne()), `temps` (secondes d'affichage), `vitesse` (`{ choisie, effective }`, vitesseAffichee de l'horloge),
- * `camera`, `disposition`, `emergences` (actives() du suivi). Rend `{ bandeau, temps: { pause, vitesse }, lentille:
+ * `camera`, `disposition`, `emergences` (actives() du suivi), `etiquettes` (celles de la toile, etiquettesScene de
+ * lentilles.js : les puces d'apparition les évitent). Rend `{ bandeau, temps: { pause, vitesse }, lentille:
  * { active, texte }, feuille, question, puces, carnet: { voix, texte, place } | null, lecture, loupe, emergences }`.
  * La loupe de sélection a un cadre plein (`plein: true`) ; la ligne du carnet monte au-dessus de la rangée de puces quand
  * une feuille est ouverte.
@@ -532,7 +598,7 @@ const AUCUNE_PUCE = Object.freeze([]);
  * que si leur trame (vue et tic) ou leur état change ; un redessin n'alloue alors rien (arbitrage du 08/12, J1-21). Sans
  * sortie, un modèle neuf, entièrement recalculé.
  */
-export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [] }, sortie) {
+export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE }, sortie) {
   const garder = sortie !== undefined, m = garder ? sortie : nouveauModele(), t = travailHud(m), e = etat ?? {}, pause = !!e.pause;
   if (m.bandeau === undefined) Object.assign(m, nouveauModele());
   // (la phase calculée ici : temps, nombre à virgule, passé à une fonction que le compilateur n'insère pas, serait mis en boîte)
@@ -556,7 +622,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   m.lecture = garder ? lectureGardee(t.lecture, vue, e.lecture, camera, d) : carteDe(vue, e.lecture, camera, d);
   const l = e.loupe;
   if (l) { const o = t.loupe; o.x = l.x; o.y = l.y; o.cx = l.cx; o.cy = l.cy; o.rayon = l.rayon; o.facteur = l.facteur; m.loupe = o; } else m.loupe = null;
-  m.emergences = pucesEcranDans(vue, emergences, camera, m.emergences, t.reserveEmergences);
+  m.emergences = pucesEcranDans(vue, emergences, camera, m.emergences, t.reserveEmergences, etiquettes);
   return m;
 }
 
@@ -613,7 +679,9 @@ export const STYLE = `
 .hud .puce { min-width: 48px; min-height: 48px; padding: 0 14px; border-radius: 24px; white-space: nowrap; }
 .hud .puce[aria-pressed="true"] { background: rgba(214, 170, 60, 0.5); }
 .hud .emergences .puce { position: absolute; transform: translate(-50%, calc(-100% - 6px)); background: rgba(22, 19, 14, 0.82); }
-.hud .emergences .puce[data-dessus="non"] { transform: translate(-50%, 6px); }
+.hud .emergences .puce[data-place="dessous"] { transform: translate(-50%, 6px); }
+.hud .emergences .puce[data-place="droite"] { transform: translate(6px, -50%); }
+.hud .emergences .puce[data-place="gauche"] { transform: translate(calc(-100% - 6px), -50%); }
 .hud .loupe { position: absolute; box-sizing: border-box; border-radius: 50%; overflow: hidden; background: #000; }
 .hud .loupe[data-cadre="plein"] { border: 2px solid #f2e7c6; }
 .hud .loupe[data-cadre="pointille"] { border: 2px dashed #f2e7c6; }
@@ -841,6 +909,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
       poser(c, p.nom);
       gauche(c, p); haut(c, p);
       attribut(c, 'data-dessus', p.dessus ? 'oui' : 'non');
+      attribut(c, 'data-place', p.place);
     }
     while (emergences.children.length > A.length) emergences.removeChild(emergences.children[emergences.children.length - 1]);
     // la lecture

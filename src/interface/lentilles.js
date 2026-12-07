@@ -51,7 +51,8 @@ function travail(sortie) {
     t = {
       reserve: { taches: [], flocons: [], epingles: [], marques: [], coeurs: [], cotes: [], contours: [], etiquettes: [] },
       nCotes: 0, nEtiquettes: 0, nFaits: 0, nContours: 0,
-      fleche: { x0: 0, y0: 0, x1: 0, y1: 0, texte: '', trait: false },
+      // la flèche : son trait (x0, y0) → (x1, y1), et la place de son étiquette (x, y : le centre ; l × h)
+      fleche: { x0: 0, y0: 0, x1: 0, y1: 0, texte: '', trait: false, x: 0.5, y: 0.5, l: 0.5, h: HAUTEUR_ETIQUETTE },
       ruban: { x0: 0, y0: 0, x1: 0, y1: 0, valide: false, texte: ETIQUETTES.appel },
       etiquettes: { posees: [], cachees: [] },
       p: { x: 0, y: 0 }, q: { x: 0, y: 0 },
@@ -216,7 +217,7 @@ export const FLECHE_MIN = 3;
  * Un trait plus court que FLECHE_MIN cellules est allongé dans sa direction. Écrit `{ x0, y0, x1, y1, texte, trait }`
  * dans la flèche de t (p : le centre du cœur à l'écran), la rend.
  */
-function flecheFaim(vue, camera, hx, hy, cx, cy, p, t) {
+function flecheFaim(vue, camera, hx, hy, cx, cy, p, t, mesurer) {
   const G = vue.gisements, f = t.fleche, tete = t.q;
   let trouvee = false, versFlocon = false;
   if (cx >= 0 && cy >= 0 && dedans(vue, cx, cy)) {
@@ -236,11 +237,15 @@ function flecheFaim(vue, camera, hx, hy, cx, cy, p, t) {
   if (!trouvee && cx >= 0 && cy >= 0 && (cx !== hx || cy !== hy)) { centreDans(camera, cx, cy, tete); trouvee = true; }
   f.x0 = p.x; f.y0 = p.y; f.x1 = p.x; f.y1 = p.y; f.trait = false;
   f.texte = versFlocon ? TEXTE_FAIM_FLOCON : TEXTE_FAIM;
+  f.l = mesurer(f.texte); f.h = HAUTEUR_ETIQUETTE;
+  // sans trait, l'étiquette seule au-dessus du cœur ; avec, au-dessus du milieu du trait
+  f.x = p.x; f.y = p.y - DECALAGE_FLECHE - HAUTEUR_ETIQUETTE;
   if (!trouvee) return f;
   const dx = tete.x - p.x, dy = tete.y - p.y, l = Math.sqrt(dx * dx + dy * dy), min = FLECHE_MIN * camera.echelle;
   if (l === 0) return f;
   const k = l < min ? min / l : 1;
   f.x1 = p.x + dx * k; f.y1 = p.y + dy * k; f.trait = true;
+  f.x = (f.x0 + f.x1) / 2; f.y = (f.y0 + f.y1) / 2 - DECALAGE_FLECHE - HAUTEUR_ETIQUETTE / 2;
   return f;
 }
 const centreDans = (camera, x, y, p) => versEcranDans(camera, 2 * x + 1, 2 * y + 1, p, 0.5);
@@ -265,7 +270,7 @@ const lobe = new Int32Array(LOBE_MAX);
  * Ce que la toile dessine, en px de l'écran. `etat` : controle.etat() (feuille, lentille, ruban) ; `options.emergences` :
  * les puces des premières apparitions (actives() du suivi de hud.js), dont la structure reçoit son contour. Rend
  * `{ taches: [{ x, y, r, classe }], epingles: [{ x, y, r, type, attente }], coeurs: [{ x, y, r, gonfle }], lobes:
- * [côtés], contours: [{ numero, segments, choisi, emergence }], fleche: { x0, y0, x1, y1, texte } | null, ruban:
+ * [côtés], contours: [{ numero, segments, choisi, emergence }], fleche: { x0, y0, x1, y1, texte, trait, x, y, l, h } | null (x, y, l, h : son étiquette), ruban:
  * { x0, y0, x1, y1, valide, texte } | null, etiquettes: { posees, cachees } | null }`. Les épingles ont le glyphe de 8 px
  * de la sélection ; les cibles en attente des jetons verrouillés (champ 10) suivent, en attente. La flèche part du cœur
  * affamé (faim ≥ 3) vers la cible de sa migration. `options.sortie` : l'objet rendu, repris d'un appel à l'autre (ses
@@ -335,6 +340,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
       centreDans(camera, P[b + EP_X], P[b + EP_Y], p);
       const o = objet(R.marques, marques, n++);
       o.texte = RANGS[k]; o.ax = p.x; o.ay = p.y; o.x = p.x; o.y = p.y - RAYON_EPINGLE - HAUTEUR_ETIQUETTE / 2 - 2;
+      o.l = mesurer(o.texte) + 6; o.h = HAUTEUR_ETIQUETTE;
     }
   }
   tronquer(marques, n);
@@ -349,7 +355,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
     o.x = p.x; o.y = p.y; o.r = rayon * ech; o.gonfle = rayon > 0.6;
     const k = lobeDe(vue, r, lobe);
     if (k > 0) nl = contourDans(t, vue, camera, lobe, k, lobes, nl);
-    if (fleche === null && C[b + CO_FAIM] >= FAIM_AFFAME) fleche = flecheFaim(vue, camera, C[b + CO_X], C[b + CO_Y], C[b + CO_CIBLE_X], C[b + CO_CIBLE_Y], o, t);
+    if (fleche === null && C[b + CO_FAIM] >= FAIM_AFFAME) fleche = flecheFaim(vue, camera, C[b + CO_X], C[b + CO_Y], C[b + CO_CIBLE_X], C[b + CO_CIBLE_Y], o, t, mesurer);
   }
   tronquer(coeurs, n); tronquer(lobes, nl);
   // les contours : la structure de la feuille ouverte, et celles des premières apparitions
@@ -383,6 +389,20 @@ const eclatDe = part => 0.35 + 0.45 * Math.round(Math.max(0, Math.min(1, part)) 
 const HALO_SEUL = Array.from({ length: CRANS_ECLAT + 1 }, (_, k) => `rgba(120, 235, 160, ${0.4 * (0.35 + 0.45 * k / CRANS_ECLAT)})`);
 
 /**
+ * Les étiquettes que la toile écrit pour une scène, dans `liste` (reprise ; ses éléments sont les objets de la scène,
+ * rien n'est alloué) : chacune `{ texte, x, y, l, h }`, centrée en (x, y), de l × h px — l'étiquette de la flèche de faim,
+ * les rangs de la question, les nombres posés de la lentille Flux. Le HUD s'en sert pour poser les puces des premières
+ * apparitions à côté (hud.js, pucesEcran ; arbitrages du directeur sur le second contrôle du lot C, point 4).
+ */
+export function etiquettesScene(s, liste) {
+  let n = 0;
+  if (s.fleche) liste[n++] = s.fleche;
+  for (let k = 0; k < s.marques.length; k++) liste[n++] = s.marques[k];
+  if (s.etiquettes) for (let k = 0; k < s.etiquettes.posees.length; k++) liste[n++] = s.etiquettes.posees[k];
+  return tronquer(liste, n);
+}
+
+/**
  * La toile des lentilles, posée sur la toile WebGL, de même taille. `densite()` : les pixels physiques par pixel CSS.
  * `dessiner(vue, etat, camera, { largeur, hauteur, emergences })` redimensionne la toile à l'écran, efface et dessine la
  * scène ; rend la scène. Un redessin n'alloue rien : la scène est reprise, les largeurs des textes gardées, et les
@@ -411,7 +431,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
   const mesurer = texte => {
     let l = 0;
     for (let k = 0; k < texte.length; k++) l += avance(texte.charCodeAt(k));
-    return Math.ceil(l) + 8;
+    return (Math.ceil(l) + 8) | 0;   // un entier : un nombre à virgule rendu serait mis en boîte
   };
   const degrades = typeof ctx?.createRadialGradient === 'function';
   const unite = arrets => {
@@ -518,7 +538,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     }
     ctx.setLineDash(PLEIN);
     // la flèche du cœur affamé, toujours
-    if (s.fleche && !s.fleche.trait) texte(s.fleche.texte, placer(s.fleche.x0, s.fleche.y0 - DECALAGE_FLECHE - HAUTEUR_ETIQUETTE, mesurer(s.fleche.texte)));
+    if (s.fleche && !s.fleche.trait) texte(s.fleche.texte, placer(s.fleche.x, s.fleche.y, s.fleche.l));
     else if (s.fleche) {
       const f = s.fleche, a = Math.atan2(f.y1 - f.y0, f.x1 - f.x0), pointe = 10;
       ctx.strokeStyle = COULEURS.fleche; ctx.fillStyle = COULEURS.fleche; ctx.lineWidth = 3;
@@ -527,7 +547,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
       ctx.lineTo(f.x1 - pointe * Math.cos(a - 0.45), f.y1 - pointe * Math.sin(a - 0.45));
       ctx.lineTo(f.x1 - pointe * Math.cos(a + 0.45), f.y1 - pointe * Math.sin(a + 0.45));
       ctx.closePath(); ctx.fill();
-      texte(f.texte, placer((f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2 - DECALAGE_FLECHE - HAUTEUR_ETIQUETTE / 2, mesurer(f.texte)));
+      texte(f.texte, placer(f.x, f.y, f.l));
     }
     // le ruban « Appel »
     if (s.ruban) {
@@ -540,7 +560,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
       texte(r.texte, placer(Math.min(Math.max(r.x1, l / 2 + m), largeur - l / 2 - m), Math.max(r.y1 - 28, HAUTEUR_ETIQUETTE / 2 + m), l));
     }
     // le rang de chaque épingle dans « Remplacer quelle épingle ? »
-    for (let k = 0; k < s.marques.length; k++) { const m = s.marques[k]; texte(m.texte, placer(m.x, m.y, mesurer(m.texte) + 6)); }
+    for (let k = 0; k < s.marques.length; k++) { const m = s.marques[k]; texte(m.texte, placer(m.x, m.y, m.l)); }
     // la lentille Flux
     if (s.etiquettes) for (let k = 0; k < s.etiquettes.posees.length; k++) { const e = s.etiquettes.posees[k]; texte(e.texte, e); }
     return s;

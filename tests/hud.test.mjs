@@ -7,8 +7,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   disposition, bandeau, debitStructure, causeDe, lectureDe, feuilleDe, questionDe, carteDe, pucesRangee, modeleHud, creerHud,
-  carteTitreModele, carteFinModele, ETAGE, BOUTON, TEXTE_MIN, PUCE_TOUCHER, ALTERNANCE, STYLE,
+  carteTitreModele, carteFinModele, ETAGE, BOUTON, TEXTE_MIN, PUCE_TOUCHER, ALTERNANCE, STYLE, boitePuce,
 } from '../src/interface/hud.js';
+import { scene, etiquettesScene } from '../src/interface/lentilles.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { relever, decrireManques } from './aides/lexique.mjs';
@@ -384,4 +385,39 @@ test('B2 : le DOM — la loupe de sélection en cadre plein, la loupe de lecture
   assert.ok(visible(lecture));
   assert.equal(role(lecture, 'loupe-lecture').getAttribute('data-cadre'), 'pointille');
   assert.match(role(lecture, 'carte').textContent, /^biomasse 100 %concentration 0,40Stock 0 S/);
+});
+
+// Arbitrages du directeur sur le second contrôle du lot C (point 4) : la puce « Tronc » d'une première apparition se
+// posait au-dessus de sa pointe quoi qu'il y ait là, et couvrait l'étiquette de la flèche de faim (banc). Elle prend la
+// première place libre parmi dessus, dessous, à droite, à gauche, en évitant les étiquettes de la toile (etiquettesScene :
+// la flèche de faim, les rangs de la question, les nombres de Flux) et les puces déjà posées.
+test('B2 : la puce d\'une première apparition évite les étiquettes de la toile (flèche de faim)', () => {
+  const v = vueDe({ tic: 420, bilan: BILAN, coeurs: [{ x: 52, y: 52, tresor: [0, 0, 0], plafond: [60, 0, 0], faim: 3, cible: [68, 52] }],
+    objectif: { id: 1, progres: 0, cible: 3, fin: 4800 }, structures: [TRONC], corps: CHEMIN.corps });
+  const cam = camera(), d = disposition(823, 707), etat = { feuille: null, question: null, loupe: null, ruban: null, lecture: null, pause: false, vitesse: 1, lent: false, lentille: 0, palier: 0 };
+  const s = scene(v, etat, cam), etiquettes = etiquettesScene(s, []);
+  assert.equal(etiquettes.length, 1, 'l\'étiquette de la flèche de faim');
+  const f = etiquettes[0];
+  assert.equal(f.texte, 'Cœur affamé → flocon');
+  assert.ok(f.l > 0 && f.h === 18 && f.y < s.fleche.y0, 'au-dessus du milieu de la flèche');
+  const apparition = [{ numero: 7, t: 0, nom: 'Tronc', x: 59, y: 52 }];
+  const entree = { vue: v, etat, ligne: null, temps: 1, vitesse: { choisie: 1, effective: null }, camera: cam, disposition: d, emergences: apparition };
+  const croise = (a, b) => a.x < b.x + b.l && b.x < a.x + a.l && a.y < b.y + b.h && b.y < a.y + a.h;
+  const rect = e => ({ x: e.x - e.l / 2, y: e.y - e.h / 2, l: e.l, h: e.h });
+  // sans étiquettes données : au-dessus, comme avant, et sur l'étiquette
+  const avant = modeleHud(entree).emergences[0];
+  assert.equal(avant.place, 'dessus');
+  assert.ok(croise(boitePuce(avant, {}), rect(f)), 'la puce au-dessus couvre l\'étiquette de la flèche (le défaut du banc)');
+  // avec les étiquettes de la toile : une autre place, qui ne couvre rien
+  const apres = modeleHud({ ...entree, etiquettes }).emergences[0];
+  assert.notEqual(apres.place, 'dessus');
+  assert.equal(apres.dessus, false);
+  const b = boitePuce(apres, {});
+  assert.ok(!croise(b, rect(f)), `puce ${JSON.stringify(b)} contre étiquette ${JSON.stringify(rect(f))}`);
+  assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.l <= 823 && b.y + b.h <= 707, 'dans l\'écran');
+  // le DOM suit la place (data-place), et la garde (modèle repris) aussi
+  const { hud, racine } = hudFactice();
+  hud.image(modeleHud({ ...entree, etiquettes }, {}));
+  const bouton = chercher(role(racine, 'emergences'), e => e.getAttribute('data-numero') === '7')[0];
+  assert.equal(bouton.getAttribute('data-place'), apres.place);
 });

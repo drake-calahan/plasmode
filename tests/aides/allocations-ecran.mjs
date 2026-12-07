@@ -21,6 +21,7 @@ import { creerLecteur } from '../../src/interface/lecteur-trame.js';
 import { scene, creerLentilles } from '../../src/interface/lentilles.js';
 import { creerCamera, redimensionner, poserBoite } from '../../src/interface/camera.js';
 import { disposition, modeleHud, creerHud, creerEmergences } from '../../src/interface/hud.js';
+import { etiquettesScene } from '../../src/interface/lentilles.js';
 import { creerDocument } from './dom.mjs';
 
 const ESPACE_JEUNE = v8.getHeapSpaceStatistics().findIndex(e => e.space_name === 'new_space');
@@ -74,7 +75,7 @@ const vitesse = { choisie: 1, effective: null };
 // l'aparté du premier Tronc, avec sa puce (la structure la plus ancienne de la trame), affiché tout le temps
 const ligne = { cle: 'premierTronc', voix: 'aparte', texte: 'Un de ses chemins épaissit. Tout passe par lui.', debut: 0, fin: Infinity, puce: { identite: vue.structures[0] } };
 const optionsLentilles = { largeur: 823, hauteur: 707, emergences: null };
-const entreeHud = { vue: null, etat, ligne, temps: 0, vitesse, camera, disposition: d, emergences: null };
+const entreeHud = { vue: null, etat, ligne, temps: 0, vitesse, camera, disposition: d, emergences: null, etiquettes: [] };
 const sortieHud = {};
 let k = 0, temps = 0;
 
@@ -89,8 +90,8 @@ function redessin() {
 function redessinSansTrame() {
   const actives = emergences.actives(vue, temps, ligne);
   optionsLentilles.emergences = actives;
-  lentilles.dessiner(vue, etat, camera, optionsLentilles);
-  entreeHud.vue = vue; entreeHud.temps = temps; entreeHud.emergences = actives;
+  const s = lentilles.dessiner(vue, etat, camera, optionsLentilles);
+  entreeHud.vue = vue; entreeHud.temps = temps; entreeHud.emergences = actives; entreeHud.etiquettes = etiquettesScene(s, entreeHud.etiquettes);
   hud.image(modeleHud(entreeHud, sortieHud));
 }
 
@@ -127,8 +128,8 @@ const etapes = [
   ['actives', () => { trameSuivante(); optionsLentilles.emergences = emergences.actives(vue, temps, ligne); }],
   ['+ lentilles.dessiner', () => { trameSuivante(); optionsLentilles.emergences = emergences.actives(vue, temps, ligne); lentilles.dessiner(vue, etat, camera, optionsLentilles); }],
   ['+ modeleHud', () => {
-    trameSuivante(); const a = emergences.actives(vue, temps, ligne); optionsLentilles.emergences = a; lentilles.dessiner(vue, etat, camera, optionsLentilles);
-    entreeHud.vue = vue; entreeHud.temps = temps; entreeHud.emergences = a; modeleHud(entreeHud, sortieHud);
+    trameSuivante(); const a = emergences.actives(vue, temps, ligne); optionsLentilles.emergences = a; const s = lentilles.dessiner(vue, etat, camera, optionsLentilles);
+    entreeHud.vue = vue; entreeHud.temps = temps; entreeHud.emergences = a; entreeHud.etiquettes = etiquettesScene(s, entreeHud.etiquettes); modeleHud(entreeHud, sortieHud);
   }],
   ['+ hud.image', () => { trameSuivante(); redessinSansTrame(); }],
 ];

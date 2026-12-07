@@ -33,7 +33,7 @@ import { creerCamera, redimensionner, poserBoite, ajusterPalier, versEcran } fro
 import { creerControle } from '../interface/controle.js';
 import { ecouter } from '../interface/ecoute.js';
 import { creerHud, modeleHud, creerEmergences } from '../interface/hud.js';
-import { creerLentilles } from '../interface/lentilles.js';
+import { creerLentilles, etiquettesScene } from '../interface/lentilles.js';
 import { creerCarnet, memoireLocale } from '../interface/carnet.js';
 import { distancesCorps, floconsFin } from '../interface/vue-ecran.js';
 import { politiqueEveil } from '../interface/automates/politique-eveil.js';
@@ -324,14 +324,15 @@ async function demarrer() {
     const etat = controle.etat(), actives = emergences.actives(vue, temps, ligne);
     vitesseEcran.choisie = choisie; vitesseEcran.effective = ecartAffiche(choisie, effective) ? effective : null;
     entreeLentilles.largeur = camera.largeurEcran; entreeLentilles.hauteur = camera.hauteurEcran; entreeLentilles.emergences = actives;
-    lentilles.dessiner(vue, etat, camera, entreeLentilles);
+    const s = lentilles.dessiner(vue, etat, camera, entreeLentilles);
     const tl = maintenant();
     entreeHud.vue = vue; entreeHud.etat = etat; entreeHud.ligne = ligne; entreeHud.temps = temps; entreeHud.disposition = d; entreeHud.emergences = actives;
+    entreeHud.etiquettes = etiquettesScene(s, entreeHud.etiquettes);   // les puces d'apparition évitent les étiquettes de la toile
     hud.image(modeleHud(entreeHud, sortieHud));
     return tl;
   }
   const vitesseEcran = { choisie: 1, effective: null }, entreeLentilles = { largeur: 0, hauteur: 0, emergences: null }, sortieHud = {};
-  const entreeHud = { vue: null, etat: null, ligne: null, temps: 0, vitesse: vitesseEcran, camera, disposition: null, emergences: null };
+  const entreeHud = { vue: null, etat: null, ligne: null, temps: 0, vitesse: vitesseEcran, camera, disposition: null, emergences: null, etiquettes: [] };
 
   // la boucle
   peau.tic(adaptateur.remplir(vue), true); net = false;
