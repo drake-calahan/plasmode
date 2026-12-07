@@ -12,7 +12,7 @@
 // La racine du bandeau couvre la toile sans prendre les gestes (pointer-events: none) : seuls ses boutons, la feuille,
 // la question et les cartes les prennent, et ce qui tombe ailleurs va à la toile, que gestes.js écoute. Aucun bouton ne
 // prend le focus du clavier (Espace reste la pause, Tab la lentille).
-import { versEcran, versMonde } from './camera.js';
+import { versEcran, versEcranDans, versMonde } from './camera.js';
 import { LOUPE_RAYON, LOUPE_FACTEUR, HAUTEUR_FEUILLE } from './controle.js';
 import { memeCible, ligneStructure, enScene, PUCES } from './selection.js';
 import { distancesCorps, gisementDe, tacheDe, jetonsVus, LOIN } from './vue-ecran.js';
@@ -27,8 +27,9 @@ import {
 import {
   ETIQUETTES, PAGE_JOUR_1, addition, additionCourte, tresor, delie, objectifAbrege, decompteVerrou, attentePouls, vitesse as texteVitesse,
   calibreDe, classeDe, nomStructure, phraseCause, feuilleEpingle, feuilleCoeur, feuilleStructure, feuilleFlocon, feuilleTache,
-  feuilleBilan, carteLecture, carteTitre, carteFin, lignePlanche,
+  feuilleBilan, carteLecture, carteTitre, carteFin, lignePlanche, rnd,
 } from './textes/eveil.js';
+import { memoire, tableEntiers, tronquer } from './garde.js';
 
 /** La hauteur d'un étage du bandeau ; le côté d'un bouton de coin ; la plus petite taille de texte (px). */
 export const ETAGE = 40, BOUTON = 56, TEXTE_MIN = 14;
@@ -98,40 +99,70 @@ export function disposition(largeur, hauteur) {
 
 // ---------------------------------------------------------------- le bandeau
 
+// Les textes du bandeau, gardés par ce qu'ils affichent (garde.js : un redessin n'alloue rien) : l'addition par ses
+// quatre termes arrondis, l'attente du premier pouls et le décompte du verrou par leurs secondes (écrits d'avance), le
+// temps restant de l'objectif par ses secondes (écrit d'avance jusqu'à 20 minutes), le reste par ses entiers.
+const ADDITION = memoire((r, e, p, x) => addition({ revenu: r, entretien: e, pertes: p, echanges: x }));
+const ADDITION_COURTE = memoire((r, e, p, x) => additionCourte({ revenu: r, entretien: e, pertes: p, echanges: x }));
+const ATTENTE = tableEntiers(k => attentePouls(59 - 10 * k), 6);
+const DELIE = memoire((n, x) => delie(n, x));
+const TRESOR = memoire((t, plafond) => tresor(t, plafond));
+const DECOMPTE = tableEntiers(k => (k === 0 ? decompteVerrou(0) : decompteVerrou(10 * k)), 6), ANNONCE = decompteVerrou(60);
+const OBJECTIF = memoire((progres, cible) => objectifAbrege({ progres, cible, resteTics: 0 })[0]);
+const RESTE_OBJECTIF = tableEntiers(sec => objectifAbrege({ resteTics: 10 * sec })[1], 1200);
+const TRAVAUX_BANDEAU = new WeakMap();   // pour chaque bandeau : les jetons vus, la paire de lignes de l'objectif
+function travailBandeau(b) {
+  let t = TRAVAUX_BANDEAU.get(b);
+  if (t === undefined) { t = { jetons: { libres: 0, pris: 0, verrouilles: 0, prochainLibre: -1, attentes: [] }, paire: ['', ''] }; TRAVAUX_BANDEAU.set(b, t); }
+  return t;
+}
+
 /**
  * Le bandeau d'une trame à l'instant `temps` (secondes d'affichage) : `{ addition, alterne, tresor, jetons, decompte,
  * objectif }`. addition : celle du dernier pouls (raccourcie en portrait) ; alterne : « Cœur repu » et la ligne Délié, en
  * alternance toutes les 3 s quand ils existent (null sans eux) ; tresor : « 60 / 60 S » (le premier cœur ; null sans
  * cœur) ; jetons : 'libre', 'pris' puis 'verrou' pour chaque jeton (épingles pleines, creuses, barrées) ; decompte : celui
- * du verrou le plus proche (null sans verrou) ; objectif : ses deux lignes (null sans objectif).
+ * du verrou le plus proche (null sans verrou) ; objectif : ses deux lignes (null sans objectif). `sortie` : le bandeau
+ * écrit, repris d'un appel à l'autre (ses listes aussi ; un objet neuf par défaut).
  */
-export function bandeau(vue, temps, { portrait = false } = {}) {
+export function bandeau(vue, temps, { portrait = false } = {}, sortie = { addition: '', alterne: null, tresor: null, jetons: [], decompte: null, objectif: null }) {
+  return bandeauDans(vue, phaseDe(temps), portrait, sortie);
+}
+// la phase de l'alternance à l'instant temps : un entier (un nombre à virgule passé à une fonction serait mis en boîte)
+const phaseDe = temps => Math.floor((Number.isFinite(temps) && temps > 0 ? temps : 0) / ALTERNANCE) | 0;
+function bandeauDans(vue, phase, portrait, b) {
   const B = vue.bilan, C = vue.coeurs, O = vue.objectif;
-  const termes = { revenu: B[BI_REVENU], entretien: B[BI_ENTRETIEN], pertes: B[BI_PERTES], echanges: B[BI_ECHANGES] };
+  // (les clés des textes gardés passent en entiers 32 bits : un −0, que rnd rend pour un terme entre −0,5 et 0, serait
+  // mis en boîte à chaque appel)
+  const r = rnd(B[BI_REVENU]) | 0, e = rnd(B[BI_ENTRETIEN]) | 0, p = rnd(B[BI_PERTES]) | 0, x = rnd(B[BI_ECHANGES]) | 0;
   let repu = false, premier = -1;
-  for (let r = 0; r < CO_LIGNES; r++) {
-    if (C[r * CO_LARGEUR + CO_X] < 0) continue;
-    if (premier < 0) premier = r;
-    if ((C[r * CO_LARGEUR + CO_REPU] & 1) === 1) repu = true;
+  for (let k = 0; k < CO_LIGNES; k++) {
+    if (C[k * CO_LARGEUR + CO_X] < 0) continue;
+    if (premier < 0) premier = k;
+    if ((C[k * CO_LARGEUR + CO_REPU] & 1) === 1) repu = true;
   }
-  const alternes = [];
-  if (repu) alternes.push(ETIQUETTES.coeurRepu);
-  if (vue.delieN >= 1) alternes.push(delie(vue.delieN, vue.delieX));
-  const phase = Math.floor((Number.isFinite(temps) && temps > 0 ? temps : 0) / ALTERNANCE);
-  const j = jetonsVus(vue), jetons = [];
-  for (let k = 0; k < j.libres; k++) jetons.push('libre');
-  for (let k = 0; k < j.pris; k++) jetons.push('pris');
-  for (let k = 0; k < j.verrouilles; k++) jetons.push('verrou');
-  return {
-    // avant le premier pouls, la trame porte un bilan tout nul : l'attente du premier pouls, pas « ± 0 ± 0 ± 0 ± 0 = ± 0 »
-    addition: vue.tic < 59 && termes.revenu === 0 && termes.entretien === 0 && termes.pertes === 0 && termes.echanges === 0 ? attentePouls(vue.tic)
-      : portrait ? additionCourte(termes) : addition(termes),
-    alterne: alternes.length === 0 ? null : alternes[phase % alternes.length],
-    tresor: premier < 0 ? null : tresor(C[premier * CO_LARGEUR + CO_TRESOR], C[premier * CO_LARGEUR + CO_PLAFOND]),
-    jetons,
-    decompte: j.prochainLibre >= 0 ? decompteVerrou(j.prochainLibre - vue.tic) : null,
-    objectif: O[OB_CIBLE] > 0 || O[OB_FIN] >= 0 ? objectifAbrege({ progres: O[OB_PROGRES], cible: O[OB_CIBLE], resteTics: O[OB_FIN] >= 0 ? O[OB_FIN] - vue.tic : 0 }) : null,
-  };
+  // avant le premier pouls, la trame porte un bilan tout nul : l'attente du premier pouls, pas « ± 0 ± 0 ± 0 ± 0 = ± 0 »
+  b.addition = vue.tic < 59 && B[BI_REVENU] === 0 && B[BI_ENTRETIEN] === 0 && B[BI_PERTES] === 0 && B[BI_ECHANGES] === 0
+    ? ATTENTE(Math.ceil(Math.max(0, 59 - vue.tic) / 10) | 0) : portrait ? ADDITION_COURTE(r, e, p, x) : ADDITION(r, e, p, x);
+  const nAlternes = (repu ? 1 : 0) + (vue.delieN >= 1 ? 1 : 0);
+  b.alterne = nAlternes === 0 ? null : repu && (nAlternes === 1 || phase % 2 === 0) ? ETIQUETTES.coeurRepu
+    : DELIE(Math.round(vue.delieN) | 0, Math.round(Math.abs(vue.delieX)) | 0);
+  b.tresor = premier < 0 ? null : TRESOR(Math.round(C[premier * CO_LARGEUR + CO_TRESOR]) | 0, Math.round(C[premier * CO_LARGEUR + CO_PLAFOND]) | 0);
+  const t = travailBandeau(b), j = jetonsVus(vue, t.jetons), jetons = b.jetons;
+  let n = 0;
+  for (let k = 0; k < j.libres; k++) jetons[n++] = 'libre';
+  for (let k = 0; k < j.pris; k++) jetons[n++] = 'pris';
+  for (let k = 0; k < j.verrouilles; k++) jetons[n++] = 'verrou';
+  tronquer(jetons, n);
+  const reste = j.prochainLibre - vue.tic;
+  b.decompte = j.prochainLibre < 0 ? null : reste >= 60 ? ANNONCE : DECOMPTE(Math.max(0, Math.ceil(reste / 10)) | 0);
+  if (O[OB_CIBLE] > 0 || O[OB_FIN] >= 0) {
+    const paire = t.paire;
+    paire[0] = OBJECTIF(Math.round(O[OB_PROGRES]) | 0, Math.round(O[OB_CIBLE]) | 0);
+    paire[1] = RESTE_OBJECTIF(Math.max(0, Math.floor((O[OB_FIN] >= 0 ? O[OB_FIN] - vue.tic : 0) / 10)) | 0);
+    b.objectif = paire;
+  } else b.objectif = null;
+  return b;
 }
 
 // ---------------------------------------------------------------- les feuilles
@@ -361,12 +392,25 @@ export function pucesRangee(vue, feuille) {
  *   paraît ouvre une apparition, datée du tic de la trame et de l'instant d'affichage `temps` (secondes) ;
  * - `actives(vue, temps, ligne)` : les puces à montrer — chaque apparition de moins de DUREE_PUCE s dont la structure
  *   est encore visible (relue par son identité : sa puce et son nom du moment), puis celle de la ligne du carnet qui en
- *   porte une (l'aparté du premier Tronc), tant qu'elle est affichée ; `[{ numero, nom, x, y, rang }]` (x, y : la cellule
- *   de sa puce ; rang : sa ligne au champ 15, le champ 4 portant rang + 1) ;
+ *   porte une (l'aparté du premier Tronc), tant qu'elle est affichée ; `[{ numero, t, nom, x, y, rang }]` (x, y : la
+ *   cellule de sa puce ; rang : sa ligne au champ 15, le champ 4 portant rang + 1) ; la liste et ses objets sont repris
+ *   d'un appel à l'autre ;
  * - `planche()` : les premières apparitions dans l'ordre du temps, `[{ nom, numero, tic, image }]`.
  */
 export function creerEmergences({ capturer = null } = {}) {
   const vus = new Set(), apparitions = [], planche = [];
+  // la liste que rend actives(), reprise d'un appel à l'autre avec ses objets (un redessin n'alloue rien)
+  const actifs = [], reserve = [];
+  function ajouter(vue, n, numero, t) {
+    for (let k = 0; k < n; k++) if (actifs[k].numero === numero && actifs[k].t === t) return n;
+    const r = ligneStructure(vue, numero, t);
+    if (r < 0) return n;
+    let o = reserve[n];
+    if (o === undefined) { o = { numero: 0, t: 0, nom: '', x: 0, y: 0, rang: 0 }; reserve[n] = o; }
+    o.numero = numero; o.t = t; o.nom = nomDe(vue, r); o.x = vue.structures[r * ST_LARGEUR + ST_X]; o.y = vue.structures[r * ST_LARGEUR + ST_Y]; o.rang = r;
+    actifs[n] = o;
+    return n + 1;
+  }
   return {
     trame(vue, temps) {
       const S = vue.structures;
@@ -383,17 +427,14 @@ export function creerEmergences({ capturer = null } = {}) {
       }
     },
     actives(vue, temps, ligne) {
-      const sortie = [];
-      const ajouter = (numero, t) => {
-        if (sortie.some(a => a.numero === numero && a.t === t)) return;
-        const r = ligneStructure(vue, numero, t);
-        if (r < 0) return;
-        sortie.push({ numero, t, nom: nomDe(vue, r), x: vue.structures[r * ST_LARGEUR + ST_X], y: vue.structures[r * ST_LARGEUR + ST_Y], rang: r });
-      };
       // (à un milliardième près : des instants comptés en 1/60 de seconde ne tombent pas juste en flottants)
-      for (const a of apparitions) if (temps >= a.debut && temps - a.debut < DUREE_PUCE - 1e-9) ajouter(a.numero, a.t);
-      if (ligne && ligne.puce && temps >= ligne.debut && temps < ligne.fin) ajouter(ligne.puce.identite, 0);   // le premier Tronc
-      return sortie;
+      let n = 0;
+      for (let k = 0; k < apparitions.length; k++) {
+        const a = apparitions[k];
+        if (temps >= a.debut && temps - a.debut < DUREE_PUCE - 1e-9) n = ajouter(vue, n, a.numero, a.t);
+      }
+      if (ligne && ligne.puce && temps >= ligne.debut && temps < ligne.fin) n = ajouter(vue, n, ligne.puce.identite, 0);   // le premier Tronc
+      return tronquer(actifs, n);
     },
     planche: () => planche.map(e => ({ ...e })),
   };
@@ -405,13 +446,79 @@ export function creerEmergences({ capturer = null } = {}) {
  * dessus : l'étiquette se pose au-dessus de la pointe, ou au-dessous près du haut de l'écran.
  */
 export function pucesEcran(vue, actives, camera) {
-  return actives.map(a => {
-    const p = versEcran(camera, a.x + 0.5, a.y + 0.5);
-    return { numero: a.numero, t: a.t, rang: a.rang, nom: a.nom, x: p.x, y: p.y, dessus: p.y >= PUCE_TOUCHER + ECART };
-  });
+  return pucesEcranDans(vue, actives, camera, [], []);
+}
+function pucesEcranDans(vue, actives, camera, liste, reserve) {
+  for (let k = 0; k < actives.length; k++) {
+    const a = actives[k];
+    let o = reserve[k];
+    if (o === undefined) { o = { numero: 0, t: 0, rang: 0, nom: '', x: 0.5, y: 0.5, dessus: false }; reserve[k] = o; }
+    const p = versEcranDans(camera, 2 * a.x + 1, 2 * a.y + 1, o, 0.5);
+    o.numero = a.numero; o.t = a.t; o.rang = a.rang; o.nom = a.nom; o.dessus = p.y >= PUCE_TOUCHER + ECART;
+    liste[k] = o;
+  }
+  return tronquer(liste, actives.length);
 }
 
 // ---------------------------------------------------------------- le modèle de l'écran et les cartes
+
+// Les longueurs CSS « n px » des entiers de −1 024 à 8 191, écrites d'avance (une place du HUD au pixel entier).
+const PX_MIN = -1024, PX = Array.from({ length: 8192 - PX_MIN }, (_, k) => `${k + PX_MIN}px`);
+const px = n => (n >= PX_MIN && n < 8192 ? PX[n - PX_MIN] : `${n}px`);
+
+// La vitesse du bouton Temps, gardée par la vitesse choisie et l'effective au dixième (garde.js).
+const VITESSE = memoire((choisie, dixiemes) => texteVitesse(choisie, dixiemes < 0 ? null : dixiemes / 10));
+const TRAVAUX_HUD = new WeakMap();
+function travailHud(m) {
+  let t = TRAVAUX_HUD.get(m);
+  if (t === undefined) {
+    t = {
+      carnet: { voix: '', texte: '', place: { x: 0, y: 0, l: 0, h: 0 } },
+      loupe: { x: 0.5, y: 0.5, cx: 0.5, cy: 0.5, rayon: 0.5, facteur: 0.5, plein: true },
+      reserveEmergences: [],
+      // les feuilles, la question, la rangée et la carte de lecture : refaites seulement quand leur trame ou leur état change
+      feuille: { vue: null, tic: -1, f: null, genre: '', numero: 0, rang: 0, t: 0, leve: false, valeur: null },
+      question: { vue: null, tic: -1, q: null, valeur: null },
+      puces: { vue: null, tic: -1, f: null, liste: null, n: -1, valeur: null },
+      lecture: { vue: null, tic: -1, x: NaN, y: NaN, doigt: false, cx: NaN, cy: NaN, echelle: NaN, L: NaN, H: NaN, valeur: null },
+    };
+    TRAVAUX_HUD.set(m, t);
+  }
+  return t;
+}
+const nouveauModele = () => ({
+  bandeau: { addition: '', alterne: null, tresor: null, jetons: [], decompte: null, objectif: null },
+  temps: { pause: false, vitesse: '' }, lentille: { active: false, texte: ETIQUETTES.lentille },
+  feuille: null, question: null, puces: [], carnet: null, lecture: null, loupe: null, emergences: [],
+});
+// la feuille de l'état f, gardée tant que la trame (vue, tic) et la cible de f ne changent pas
+function feuilleGardee(c, vue, f) {
+  if (!f) return null;
+  if (c.vue === vue && c.tic === vue.tic && c.f === f && c.genre === f.genre && c.numero === f.numero && c.rang === f.rang && c.t === f.t && c.leve === f.leve) return c.valeur;
+  c.vue = vue; c.tic = vue.tic; c.f = f; c.genre = f.genre; c.numero = f.numero; c.rang = f.rang; c.t = f.t; c.leve = f.leve;
+  return (c.valeur = feuilleDe(vue, f));
+}
+function questionGardee(c, vue, q) {
+  if (!q) return null;
+  if (c.vue === vue && c.tic === vue.tic && c.q === q) return c.valeur;
+  c.vue = vue; c.tic = vue.tic; c.q = q;
+  return (c.valeur = questionDe(vue, q));
+}
+function pucesGardees(c, vue, f, vide) {
+  const l = f && Array.isArray(f.puces) ? f.puces : null;
+  if (!l || l.length === 0) return vide;
+  if (c.vue === vue && c.tic === vue.tic && c.f === f && c.liste === l && c.n === l.length) return c.valeur;
+  c.vue = vue; c.tic = vue.tic; c.f = f; c.liste = l; c.n = l.length;
+  return (c.valeur = pucesRangee(vue, f));
+}
+function lectureGardee(c, vue, l, camera, d) {
+  if (!l) return null;
+  if (c.vue === vue && c.tic === vue.tic && c.x === l.x && c.y === l.y && c.doigt === !!l.doigt && c.cx === camera.cx && c.cy === camera.cy
+    && c.echelle === camera.echelle && c.L === d.largeur && c.H === d.hauteur) return c.valeur;
+  c.vue = vue; c.tic = vue.tic; c.x = l.x; c.y = l.y; c.doigt = !!l.doigt; c.cx = camera.cx; c.cy = camera.cy; c.echelle = camera.echelle; c.L = d.largeur; c.H = d.hauteur;
+  return (c.valeur = carteDe(vue, l, camera, d));
+}
+const AUCUNE_PUCE = Object.freeze([]);
 
 /**
  * Ce que l'écran montre à une image. Entrées : `vue` (la dernière trame lue), `etat` (controle.etat()), `ligne`
@@ -420,29 +527,37 @@ export function pucesEcran(vue, actives, camera) {
  * { active, texte }, feuille, question, puces, carnet: { voix, texte, place } | null, lecture, loupe, emergences }`.
  * La loupe de sélection a un cadre plein (`plein: true`) ; la ligne du carnet monte au-dessus de la rangée de puces quand
  * une feuille est ouverte.
+ * `sortie` : le modèle écrit, que la page garde d'une image à l'autre : ses objets et ses listes sont repris, ses textes
+ * gardés par ce qu'ils affichent, et la feuille, la question, la rangée de puces et la carte de lecture ne sont refaites
+ * que si leur trame (vue et tic) ou leur état change ; un redessin n'alloue alors rien (arbitrage du 08/12, J1-21). Sans
+ * sortie, un modèle neuf, entièrement recalculé.
  */
-export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [] }) {
-  const e = etat ?? {}, pause = !!e.pause;
-  let carnet = null;
+export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [] }, sortie) {
+  const garder = sortie !== undefined, m = garder ? sortie : nouveauModele(), t = travailHud(m), e = etat ?? {}, pause = !!e.pause;
+  if (m.bandeau === undefined) Object.assign(m, nouveauModele());
+  // (la phase calculée ici : temps, nombre à virgule, passé à une fonction que le compilateur n'insère pas, serait mis en boîte)
+  bandeauDans(vue, Math.floor((Number.isFinite(temps) && temps > 0 ? temps : 0) / ALTERNANCE) | 0, d.portrait, m.bandeau);
+  m.temps.pause = pause;
+  const effective = pause ? null : vitesse?.effective ?? null;
+  m.temps.vitesse = VITESSE(pause ? 0 : vitesse?.choisie ?? 1, effective === null ? -1 : Math.round(effective * 10) | 0);
+  m.lentille.active = (e.lentille | 0) > 0;
+  m.feuille = garder ? feuilleGardee(t.feuille, vue, e.feuille) : feuilleDe(vue, e.feuille);
+  m.question = garder ? questionGardee(t.question, vue, e.question) : questionDe(vue, e.question);
+  m.puces = garder ? pucesGardees(t.puces, vue, e.feuille, AUCUNE_PUCE) : pucesRangee(vue, e.feuille);
+  m.carnet = null;
   if (ligne && typeof ligne.texte === 'string') {
-    const p = d.places.carnet;
+    const p = d.places.carnet, c = t.carnet, q = c.place;
     // une feuille ouverte : au-dessus de la rangée de puces ; la question : au-dessus d'elle (jamais en transparence dessous)
-    const place = e.question ? { ...p, y: d.places.feuille.y - ECART - p.h } : e.feuille ? { ...p, y: d.places.puces.y - ECART - p.h } : p;
-    carnet = { voix: ligne.voix, texte: ligne.texte, place };
+    q.x = p.x; q.l = p.l; q.h = p.h;
+    q.y = e.question ? d.places.feuille.y - ECART - p.h : e.feuille ? d.places.puces.y - ECART - p.h : p.y;
+    c.voix = ligne.voix; c.texte = ligne.texte;
+    m.carnet = c;
   }
+  m.lecture = garder ? lectureGardee(t.lecture, vue, e.lecture, camera, d) : carteDe(vue, e.lecture, camera, d);
   const l = e.loupe;
-  return {
-    bandeau: bandeau(vue, temps, { portrait: d.portrait }),
-    temps: { pause, vitesse: texteVitesse(pause ? 0 : vitesse?.choisie ?? 1, pause ? null : vitesse?.effective ?? null) },
-    lentille: { active: (e.lentille | 0) > 0, texte: ETIQUETTES.lentille },
-    feuille: feuilleDe(vue, e.feuille),
-    question: questionDe(vue, e.question),
-    puces: pucesRangee(vue, e.feuille),
-    carnet,
-    lecture: carteDe(vue, e.lecture, camera, d),
-    loupe: l ? { x: l.x, y: l.y, cx: l.cx, cy: l.cy, rayon: l.rayon, facteur: l.facteur, plein: true } : null,
-    emergences: pucesEcran(vue, emergences, camera),
-  };
+  if (l) { const o = t.loupe; o.x = l.x; o.y = l.y; o.cx = l.cx; o.cy = l.cy; o.rayon = l.rayon; o.facteur = l.facteur; m.loupe = o; } else m.loupe = null;
+  m.emergences = pucesEcranDans(vue, emergences, camera, m.emergences, t.reserveEmergences);
+  return m;
 }
 
 /** La carte de titre (§ 1, 1) : PLASMODE, « Éveil », la page Jour 1, [Continuer] s'il y a une sauvegarde, [Commencer]. */
@@ -540,13 +655,43 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     b.addEventListener('click', ev => { if (ev && typeof ev.preventDefault === 'function') ev.preventDefault(); if (typeof b.blur === 'function') b.blur(); action(); });
     return b;
   };
+  // Poser le modèle n'alloue rien quand rien ne change (arbitrage du 08/12, J1-21) : un texte, un attribut, une place ou
+  // une liste d'enfants ne s'écrit que s'il diffère de ce que l'élément porte déjà (gardé sur l'élément).
   const poser = (e, texte) => { const t = texte ?? ''; if (e.texteHud !== t) { e.textContent = t; e.texteHud = t; } };
   const montrer = (e, oui) => { if (e.hidden === !!oui) e.hidden = !oui; };
-  const placer = (e, r) => { e.style.left = `${r.x}px`; e.style.top = `${r.y}px`; e.style.width = `${r.l}px`; e.style.height = `${r.h}px`; };
-  const attribut = (e, nom, v) => { const s = String(v); if (e.getAttribute(nom) !== s) e.setAttribute(nom, s); };
-  // une liste d'enfants refaite seulement quand sa clé change
-  const liste = (conteneur, cle, fabriquer) => { if (conteneur.cleHud === cle) return false; conteneur.cleHud = cle; conteneur.replaceChildren(...fabriquer()); return true; };
-  const lignes = (conteneur, textes, classe = 'ligne') => liste(conteneur, JSON.stringify(textes), () => textes.map(t => { const e = creer('div', classe); e.textContent = t; return e; }));
+  // Une place, côté par côté, au pixel entier : « 412px » vient d'une table écrite d'avance, alors qu'un nombre à virgule
+  // ferait une chaîne neuve à chaque déplacement d'une puce. (Les nombres passent dans un objet : seuls, ils seraient mis
+  // en boîte à chaque appel.)
+  const gauche = (e, o) => { const n = Math.round(o.x) | 0; if (e.gaucheHud !== n) { e.gaucheHud = n; e.style.left = px(n); } };
+  const haut = (e, o) => { const n = Math.round(o.y) | 0; if (e.hautHud !== n) { e.hautHud = n; e.style.top = px(n); } };
+  const placer = (e, r) => {
+    gauche(e, r); haut(e, r);
+    const l = Math.round(r.l) | 0, h = Math.round(r.h) | 0;
+    if (e.largeurHud !== l) { e.largeurHud = l; e.style.width = px(l); }
+    if (e.hauteurHud !== h) { e.hauteurHud = h; e.style.height = px(h); }
+  };
+  const attribut = (e, nom, v) => {
+    const a = (e.attributsHud ??= {}), s = typeof v === 'string' ? v : String(v);
+    if (a[nom] !== s) { a[nom] = s; e.setAttribute(nom, s); }
+  };
+  // Une liste d'enfants refaite seulement quand ce qu'elle montre change : `pareil(ancienne, nouvelle)` compare la copie
+  // gardée à la liste du modèle, `copier` en garde une copie (au changement seulement), `fabriquer` refait les enfants.
+  // (fabriquer(valeur) est une fonction faite une fois : une fonction fléchée écrite à l'appel naîtrait à chaque image)
+  const liste = (conteneur, valeur, pareil, copier, fabriquer) => {
+    if (conteneur.listeHud !== undefined && pareil(conteneur.listeHud, valeur)) return false;
+    conteneur.listeHud = copier(valeur); conteneur.replaceChildren(...fabriquer(valeur));
+    return true;
+  };
+  // une liste des cartes de titre et de fin, refaite quand sa clé change (elles ne se posent pas à chaque image)
+  const listeCle = (conteneur, cle, fabriquer) => { if (conteneur.cleHud === cle) return false; conteneur.cleHud = cle; conteneur.replaceChildren(...fabriquer()); return true; };
+  const memesTextes = (a, b) => { if (a.length !== b.length) return false; for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) return false; return true; };
+  const copieTextes = l => l.slice();
+  const fabriquerLignes = textes => textes.map(t => { const e = creer('div', 'ligne'); e.textContent = t; return e; });
+  const lignes = (conteneur, textes) => liste(conteneur, textes, memesTextes, copieTextes, fabriquerLignes);
+  const memesChoix = (a, b) => { if (a.length !== b.length) return false; for (let k = 0; k < a.length; k++) if (a[k].numero !== b[k].numero || a[k].texte !== b[k].texte) return false; return true; };
+  const memesPuces = (a, b) => { if (a.length !== b.length) return false; for (let k = 0; k < a.length; k++) if (a[k].k !== b[k].k || a[k].texte !== b[k].texte || a[k].ouverte !== b[k].ouverte) return false; return true; };
+  const copieObjets = l => l.map(o => ({ ...o }));
+  const VITESSE_BOUTON = memoire(t => t.replace(' → ', '\n→ '));
 
   const hud = creer('div', 'hud', 'hud', racine);
   creer('style', null, null, hud).textContent = STYLE;
@@ -626,25 +771,42 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     return d;
   }
 
+  // les jetons du bandeau : un enfant par jeton, refaits quand la suite des états change
+  const fabriquerJetons = l => l.map(etat => {
+    const j = creer('span', 'jeton');
+    j.setAttribute('data-etat', etat);
+    j.setAttribute('aria-label', etat === 'libre' ? ETIQUETTES.jetonLibre : etat === 'pris' ? ETIQUETTES.jetonPris : ETIQUETTES.jetonVerrouille);
+    return j;
+  });
+  const fabriquerChoix = l => l.map(e => {
+    const numero = e.numero, c = bouton('choix', null, null, e.texte, () => controle.bouton('remplacer', numero));
+    c.setAttribute('data-epingle', String(numero));
+    return c;
+  });
+  const fabriquerPuces = l => l.map(p => {
+    const k = p.k, c = bouton('puce', null, null, p.texte, () => controle.bouton('puce', k));
+    c.setAttribute('data-puce', String(k)); c.setAttribute('aria-pressed', String(p.ouverte));
+    return c;
+  });
+  const boutonsApparitions = [];
+  const boutonApparition = () => { const c = bouton('puce', null, null, undefined, () => controle.bouton('structure', c.numeroHud, c.tHud)); return c; };
+  const cadre = { x: 0.5, y: 0.5, l: 0.5, h: 0.5 };   // le cadre d'une loupe
+  const cadreLoupe = l => { cadre.x = l.cx - l.rayon; cadre.y = l.cy - l.rayon; cadre.l = 2 * l.rayon; cadre.h = 2 * l.rayon; return cadre; };
+
   function image(m) {
     dernier = m;
     const b = m.bandeau;
     poser(additionB, b.addition);
     poser(alterne, b.alterne); montrer(alterne, b.alterne !== null);
     poser(tresorTexte, b.tresor); montrer(tresorP, b.tresor !== null || b.jetons.length > 0);
-    liste(jetonsP, b.jetons.join(','), () => b.jetons.map(etat => {
-      const j = creer('span', 'jeton');
-      j.setAttribute('data-etat', etat);
-      j.setAttribute('aria-label', etat === 'libre' ? ETIQUETTES.jetonLibre : etat === 'pris' ? ETIQUETTES.jetonPris : ETIQUETTES.jetonVerrouille);
-      return j;
-    }));
+    liste(jetonsP, b.jetons, memesTextes, copieTextes, fabriquerJetons);
     poser(decompte, b.decompte); montrer(decompte, b.decompte !== null);
     poser(objectif1, b.objectif ? b.objectif[0] : ''); poser(objectif2, b.objectif ? b.objectif[1] : ''); montrer(objectif, b.objectif !== null);
     // les boutons
     attribut(lentille, 'aria-pressed', m.lentille.active);
     poser(pauseB, m.temps.pause ? '▶' : '❚❚');
-    pauseB.setAttribute('aria-label', m.temps.pause ? ETIQUETTES.reprendre : ETIQUETTES.pause);
-    poser(vitesseB, m.temps.vitesse.replace(' → ', '\n→ '));
+    attribut(pauseB, 'aria-label', m.temps.pause ? ETIQUETTES.reprendre : ETIQUETTES.pause);
+    poser(vitesseB, VITESSE_BOUTON(m.temps.vitesse));
     // la ligne du carnet
     if (m.carnet) { poser(carnet, m.carnet.texte); attribut(carnet, 'data-voix', m.carnet.voix); placer(carnet, m.carnet.place); }
     montrer(carnet, m.carnet !== null);
@@ -658,49 +820,47 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     }
     montrer(question, m.question !== null);
     if (m.question) {
-      poser(questionTexte, m.question.texte); poser(questionAnnonce, m.question.annonce);
-      liste(questionChoix, JSON.stringify(m.question.epingles), () => m.question.epingles.map(e => {
-        const c = bouton('choix', null, null, e.texte, () => controle.bouton('remplacer', e.numero));
-        c.setAttribute('data-epingle', String(e.numero));
-        return c;
-      }));
+      const q = m.question;
+      poser(questionTexte, q.texte); poser(questionAnnonce, q.annonce);
+      liste(questionChoix, q.epingles, memesChoix, copieObjets, fabriquerChoix);
     }
     // la rangée de puces
-    liste(puces, JSON.stringify(m.puces), () => m.puces.map(p => {
-      const c = bouton('puce', null, null, p.texte, () => controle.bouton('puce', p.k));
-      c.setAttribute('data-puce', String(p.k)); c.setAttribute('aria-pressed', String(p.ouverte));
-      return c;
-    }));
-    montrer(puces, m.puces.length > 0 && m.question === null);
-    // les puces des premières apparitions : refaites quand la liste change, replacées à chaque image
-    liste(emergences, JSON.stringify(m.emergences.map(p => [p.numero, p.t, p.nom])), () => m.emergences.map(p => {
-      const c = bouton('puce', null, null, p.nom, () => controle.bouton('structure', p.numero, p.t));
-      c.setAttribute('data-numero', String(p.numero));
-      return c;
-    }));
-    m.emergences.forEach((p, k) => {
-      const c = emergences.children[k];
-      c.style.left = `${p.x}px`; c.style.top = `${p.y}px`;
+    const P = m.puces;
+    liste(puces, P, memesPuces, copieObjets, fabriquerPuces);
+    montrer(puces, P.length > 0 && m.question === null);
+    // les puces des premières apparitions : des boutons gardés (le k-ième au rang k), ajoutés ou retirés au bout quand la
+    // liste s'allonge ou raccourcit, renommés et replacés à chaque image
+    const A = m.emergences;
+    for (let k = 0; k < A.length; k++) {
+      const p = A[k];
+      let c = boutonsApparitions[k];
+      if (c === undefined) { c = boutonApparition(); boutonsApparitions[k] = c; }
+      if (emergences.children[k] !== c) emergences.appendChild(c);
+      c.numeroHud = p.numero; c.tHud = p.t;
+      if (c.numeroAttribut !== p.numero) { c.numeroAttribut = p.numero; c.setAttribute('data-numero', String(p.numero)); }
+      poser(c, p.nom);
+      gauche(c, p); haut(c, p);
       attribut(c, 'data-dessus', p.dessus ? 'oui' : 'non');
-    });
+    }
+    while (emergences.children.length > A.length) emergences.removeChild(emergences.children[emergences.children.length - 1]);
     // la lecture
     montrer(lecture, m.lecture !== null);
     if (m.lecture) {
       const c = m.lecture;
       lignes(carte, c.lignes);
-      carte.style.left = `${c.x}px`; carte.style.top = `${c.y}px`;
+      gauche(carte, c); haut(carte, c);
       montrer(loupeLecture, c.loupe !== null);
-      if (c.loupe) { placer(loupeLecture, rect(c.loupe.cx - c.loupe.rayon, c.loupe.cy - c.loupe.rayon, 2 * c.loupe.rayon, 2 * c.loupe.rayon)); grossir(toileLecture, c.loupe); }
+      if (c.loupe) { placer(loupeLecture, cadreLoupe(c.loupe)); grossir(toileLecture, c.loupe); }
     }
     // la loupe de sélection
     montrer(loupe, m.loupe !== null);
-    if (m.loupe) { placer(loupe, rect(m.loupe.cx - m.loupe.rayon, m.loupe.cy - m.loupe.rayon, 2 * m.loupe.rayon, 2 * m.loupe.rayon)); grossir(toileLoupe, m.loupe); }
+    if (m.loupe) { placer(loupe, cadreLoupe(m.loupe)); grossir(toileLoupe, m.loupe); }
   }
 
   function montrerTitre(o = {}) {
     const t = carteTitreModele(o);
     poser(titreJeu, t.jeu); poser(titreLieu, t.lieu); poser(titrePage, t.page.titre); poser(titreTexte, t.page.texte);
-    liste(titreBoutons, JSON.stringify(t.boutons), () => t.boutons.map(x => {
+    listeCle(titreBoutons, JSON.stringify(t.boutons), () => t.boutons.map(x => {
       const c = bouton(null, null, null, x.texte, () => (x.nom === 'continuer' ? continuer() : commencer()));
       c.setAttribute('data-nom', x.nom);
       return c;
@@ -710,10 +870,10 @@ export function creerHud({ document = globalThis.document, racine, controle, com
 
   function montrerFin(o, entrees = []) {
     const f = carteFinModele(o, entrees);
-    poser(finTitre, f.titre); lignes(finLignes, f.lignes, null);
-    liste(finBouton, f.bouton, () => { const c = bouton(null, null, null, f.bouton, () => rejouer()); c.setAttribute('data-nom', 'rejouer'); return [c]; });
+    poser(finTitre, f.titre); lignes(finLignes, f.lignes);
+    listeCle(finBouton, f.bouton, () => { const c = bouton(null, null, null, f.bouton, () => rejouer()); c.setAttribute('data-nom', 'rejouer'); return [c]; });
     poser(plancheTitre, f.planche.titre);
-    liste(plancheEntrees, JSON.stringify(f.planche.entrees.map(e => [e.tic, e.texte, typeof e.image === 'string' ? e.image : !!e.image])), () => f.planche.entrees.map(e => {
+    listeCle(plancheEntrees, JSON.stringify(f.planche.entrees.map(e => [e.tic, e.texte, typeof e.image === 'string' ? e.image : !!e.image])), () => f.planche.entrees.map(e => {
       const fig = creer('figure');
       fig.setAttribute('data-tic', String(e.tic));
       if (typeof e.image === 'string') { const img = creer('img', null, null, fig); img.setAttribute('src', e.image); img.setAttribute('alt', e.texte); }

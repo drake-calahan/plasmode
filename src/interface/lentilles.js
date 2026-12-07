@@ -9,7 +9,7 @@
 // pouls sous le cœur (suivi de « repu » tant qu'il l'est) ; les restes et le Revenu se posent d'abord, puis les tronçons
 // par débit décroissant, et une étiquette qui en chevauche une déjà posée se cache (toujours la plus faible). Rien
 // n'est écrit sur une tache floue. La flèche du cœur affamé se voit toujours, sans lentille.
-import { versEcran } from './camera.js';
+import { versEcran, versEcranDans } from './camera.js';
 import { RAYON_EPINGLE, rayonCoeur, ligneStructure } from './selection.js';
 import { gisementDe, jetonsVus, lobeDe, LOBE_MAX } from './vue-ecran.js';
 import { FAIM_AFFAME } from './observer.js';
@@ -19,7 +19,8 @@ import {
   CO_LARGEUR, CO_LIGNES, BI_REVENU, ST_NUMERO, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT, TR_LARGEUR,
   TR_LIGNES, NOMS_TYPES_EPINGLE,
 } from './lecteur-trame.js';
-import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteFaim } from './textes/eveil.js';
+import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteFaim, rnd } from './textes/eveil.js';
+import { memoire, tableEntiers, tronquer } from './garde.js';
 
 /** La taille du texte des étiquettes (px) et la hauteur de leur cadre. */
 export const TAILLE_TEXTE = 14, HAUTEUR_ETIQUETTE = 18;
@@ -32,50 +33,115 @@ const DECALAGE_FLECHE = 12;   // px : l'étiquette de la flèche, au-dessus de s
 const dedans = (vue, x, y) => Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < vue.W && y < vue.H;
 const chevauche = (p, q) => Math.abs(p.x - q.x) < (p.l + q.l) / 2 && Math.abs(p.y - q.y) < (p.h + q.h) / 2;
 
+// ---------------------------------------------------------------- les réserves (un redessin n'alloue rien)
+
+// Second contrôle du lot C, arbitrage 1 (08/12) : un redessin n'alloue rien. Les listes que rend la scène se remplissent
+// par le rang et se raccourcissent par pop (qui garde leur place ; `length = 0` la rend, et chaque image la redemandait) ;
+// leurs objets, les côtés des contours, la flèche, le ruban et les étiquettes viennent de réserves gardées pour chaque
+// sortie (TRAVAUX), hors de ce que la scène rend ; les textes qui changent sont gardés par leur valeur affichée (garde.js).
+const TRAVAUX = new WeakMap();
+const RANGS = Array.from({ length: EP_LIGNES + 1 }, (_, k) => String(k + 1));
+const TEXTE_FAIM = etiquetteFaim(false), TEXTE_FAIM_FLOCON = etiquetteFaim(true);
+// les restes et les débits de la lentille Flux, écrits d'avance jusqu'à 4 095 S
+const RESTES = tableEntiers(etiquetteReste, 4095, GI_LIGNES), DEBITS = tableEntiers(etiquetteDebit, 4095, TR_LIGNES);
+
+function travail(sortie) {
+  let t = TRAVAUX.get(sortie);
+  if (t === undefined) {
+    t = {
+      reserve: { taches: [], flocons: [], epingles: [], marques: [], coeurs: [], cotes: [], contours: [], etiquettes: [] },
+      nCotes: 0, nEtiquettes: 0, nFaits: 0, nContours: 0,
+      fleche: { x0: 0, y0: 0, x1: 0, y1: 0, texte: '', trait: false },
+      ruban: { x0: 0, y0: 0, x1: 0, y1: 0, valide: false, texte: ETIQUETTES.appel },
+      etiquettes: { posees: [], cachees: [] },
+      p: { x: 0, y: 0 }, q: { x: 0, y: 0 },
+      faits: new Int32Array(ST_LIGNES), ordre: new Int32Array(TR_LIGNES), choix: new Int32Array(EP_LIGNES),
+      revenu: memoire((r, repu) => etiquetteRevenu(r, repu)),
+    };
+    TRAVAUX.set(sortie, t);
+  }
+  return t;
+}
+// l'objet de rang n de la liste l, pris dans sa réserve
+function objet(reserve, l, n) {
+  let o = reserve[n];
+  if (o === undefined) { o = {}; reserve[n] = o; }
+  l[n] = o;
+  return o;
+}
+
 // ---------------------------------------------------------------- la lentille Flux
 
-/**
- * Les étiquettes de la lentille Flux, posées dans l'ordre du § 5.4 : `{ posees, cachees }`, chacune
- * `{ genre: 'gisement' | 'revenu' | 'troncon', texte, x, y, l, h, debit? }` (x, y : le centre, en px ; l, h : le cadre).
- * Les restes des gisements révélés (champ 7) et le Revenu (sous le disque du premier cœur) se posent d'abord, sans se
- * cacher ; puis les tronçons épais (champ 16) par débit décroissant, chacun caché s'il chevauche une étiquette posée.
- * Une étiquette dont le centre sort de l'écran n'est pas posée. `mesurer(texte)` : la largeur d'une étiquette (la toile
- * mesure ; largeurTexte par défaut).
- */
-export function etiquettesFlux(vue, camera, { mesurer = largeurTexte } = {}) {
-  const posees = [], cachees = [], L = camera.largeurEcran, H = camera.hauteurEcran;
-  const etiquette = (genre, texte, wx, wy, extra = {}) => {
-    const p = versEcran(camera, wx, wy);
-    return { genre, texte, x: p.x, y: p.y, l: mesurer(texte), h: HAUTEUR_ETIQUETTE, ...extra };
-  };
-  const visible = e => e.x >= 0 && e.y >= 0 && e.x <= L && e.y <= H;
+// Une étiquette de la réserve, posée au point (x2 / 2, y2 / 2) du monde. Les coordonnées passent doublées, en entiers :
+// un nombre à virgule passé à une fonction que le compilateur n'insère pas est mis en boîte, à chaque appel (de même, le
+// débit d'un tronçon est écrit par l'appelant). Ses champs naissent nombres à virgule.
+function etiquetteDans(t, camera, mesurer, genre, texte, x2, y2) {
+  const r = t.reserve.etiquettes;
+  let o = r[t.nEtiquettes];
+  if (o === undefined) { o = { genre: '', texte: '', x: 0.5, y: 0.5, l: 0.5, h: 0.5, debit: 0.5 }; r[t.nEtiquettes] = o; }
+  t.nEtiquettes++;
+  versEcranDans(camera, x2, y2, t.p, 0.5);
+  o.genre = genre; o.texte = texte; o.x = t.p.x; o.y = t.p.y; o.l = mesurer(texte); o.h = HAUTEUR_ETIQUETTE; o.debit = 0;
+  return o;
+}
+const visibleDans = (e, L, H) => e.x >= 0 && e.y >= 0 && e.x <= L && e.y <= H;
+
+// Les étiquettes de la lentille Flux dans les listes de t.etiquettes (voir etiquettesFlux).
+function etiquettesDans(vue, camera, mesurer, t) {
+  const posees = t.etiquettes.posees, cachees = t.etiquettes.cachees, L = camera.largeurEcran, H = camera.hauteurEcran;
+  let np = 0, nc = 0;
+  t.nEtiquettes = 0;
   const G = vue.gisements;
   for (let r = 0; r < GI_LIGNES; r++) {
     const b = r * GI_LARGEUR;
     if (G[b + GI_NUMERO] < 0) continue;
-    const e = etiquette('gisement', etiquetteReste(G[b + GI_RESTE]), G[b + GI_X] + 0.5, G[b + GI_Y] + 0.5);
-    if (visible(e)) posees.push(e);
+    const e = etiquetteDans(t, camera, mesurer, 'gisement', RESTES(Math.round(G[b + GI_RESTE]) | 0, r), 2 * G[b + GI_X] + 1, 2 * G[b + GI_Y] + 1);
+    if (visibleDans(e, L, H)) posees[np++] = e; else t.nEtiquettes--;
   }
   const C = vue.coeurs;
   for (let r = 0; r < CO_LIGNES; r++) {
     if (C[r * CO_LARGEUR + CO_X] < 0) continue;
-    const e = etiquette('revenu', etiquetteRevenu(vue.bilan[BI_REVENU], (C[r * CO_LARGEUR + CO_REPU] & 1) === 1), C[r * CO_LARGEUR + CO_X] + 0.5, C[r * CO_LARGEUR + CO_Y] + 0.5);
+    const texte = t.revenu(rnd(vue.bilan[BI_REVENU]) | 0, (C[r * CO_LARGEUR + CO_REPU] & 1) === 1);
+    const e = etiquetteDans(t, camera, mesurer, 'revenu', texte, 2 * C[r * CO_LARGEUR + CO_X] + 1, 2 * C[r * CO_LARGEUR + CO_Y] + 1);
     e.y += rayonCoeur(vue, r) * camera.echelle + HAUTEUR_ETIQUETTE;
-    if (visible(e)) posees.push(e);
+    if (visibleDans(e, L, H)) posees[np++] = e; else t.nEtiquettes--;
     break;
   }
-  const T = vue.troncons, troncons = [];
+  // les tronçons par débit décroissant (à débit égal, par rang) : un tri par insertion des rangs, sans tableau neuf
+  const T = vue.troncons, ordre = t.ordre;
+  let n = 0;
   for (let r = 0; r < TR_LIGNES; r++) {
-    const b = r * TR_LARGEUR;
-    if (T[b + TR_X0] < 0) continue;
-    troncons.push(etiquette('troncon', etiquetteDebit(T[b + TR_DEBIT]), (T[b + TR_X0] + T[b + TR_X1]) / 2 + 0.5, (T[b + TR_Y0] + T[b + TR_Y1]) / 2 + 0.5, { debit: T[b + TR_DEBIT], rang: r }));
+    if (T[r * TR_LARGEUR + TR_X0] < 0) continue;
+    const d = T[r * TR_LARGEUR + TR_DEBIT];
+    let k = n++;
+    while (k > 0 && T[ordre[k - 1] * TR_LARGEUR + TR_DEBIT] < d) { ordre[k] = ordre[k - 1]; k--; }
+    ordre[k] = r;
   }
-  troncons.sort((a, b) => b.debit - a.debit || a.rang - b.rang);
-  for (const { rang, ...e } of troncons) {
-    if (!visible(e)) continue;
-    if (posees.some(q => chevauche(e, q))) cachees.push(e); else posees.push(e);
+  for (let a = 0; a < n; a++) {
+    const r = ordre[a], b = r * TR_LARGEUR, debit = T[b + TR_DEBIT];
+    const e = etiquetteDans(t, camera, mesurer, 'troncon', DEBITS(Math.round(debit) | 0, r), T[b + TR_X0] + T[b + TR_X1] + 1, T[b + TR_Y0] + T[b + TR_Y1] + 1);
+    e.debit = debit;
+    if (!visibleDans(e, L, H)) { t.nEtiquettes--; continue; }
+    let cache = false;
+    for (let q = 0; q < np && !cache; q++) cache = chevauche(e, posees[q]);
+    if (cache) cachees[nc++] = e; else posees[np++] = e;
   }
-  return { posees, cachees };
+  tronquer(posees, np); tronquer(cachees, nc);
+  return t.etiquettes;
+}
+
+/**
+ * Les étiquettes de la lentille Flux, posées dans l'ordre du § 5.4 : `{ posees, cachees }`, chacune
+ * `{ genre: 'gisement' | 'revenu' | 'troncon', texte, x, y, l, h, debit }` (x, y : le centre, en px ; l, h : le cadre ;
+ * debit : celui d'un tronçon, 0 sinon). Les restes des gisements révélés (champ 7) et le Revenu (sous le disque du premier cœur) se
+ * posent d'abord, sans se cacher ; puis les tronçons épais (champ 16) par débit décroissant, chacun caché s'il chevauche
+ * une étiquette posée. Une étiquette dont le centre sort de l'écran n'est pas posée. `mesurer(texte)` : la largeur d'une
+ * étiquette (la toile mesure ; largeurTexte par défaut). Des listes neuves à chaque appel (la scène, elle, reprend les
+ * siennes).
+ */
+export function etiquettesFlux(vue, camera, { mesurer = largeurTexte } = {}) {
+  const e = etiquettesDans(vue, camera, mesurer, travail({}));
+  return { posees: [...e.posees], cachees: [...e.cachees] };
 }
 
 // ---------------------------------------------------------------- les contours
@@ -97,13 +163,40 @@ export function contour(vue, cellules) {
   }
   return cotes;
 }
-// les côtés d'un contour en px de l'écran
-const versPx = (camera, cotes) => cotes.map(([x0, y0, x1, y1]) => { const a = versEcran(camera, x0, y0), b = versEcran(camera, x1, y1); return [a.x, a.y, b.x, b.y]; });
-// les cellules que le champ 4 donne au rang r + 1
+
+// Le contour en px de l'écran, sans allouer : les cellules sont marquées d'une génération (marques), les côtés pris dans
+// la réserve de t. Mêmes côtés, dans le même ordre, que versPx(contour(...)) pour des cellules distinctes.
+let marques = new Int32Array(0), generation = 0, cellulesRang = new Int32Array(0);
+function coteDans(t, camera, segments, n, x0, y0, x1, y1) {
+  const r = t.reserve.cotes;
+  let s = r[t.nCotes];
+  if (s === undefined) { s = [0, 0, 0, 0]; r[t.nCotes] = s; }
+  t.nCotes++;
+  versEcranDans(camera, x0, y0, t.p); s[0] = t.p.x; s[1] = t.p.y;
+  versEcranDans(camera, x1, y1, t.p); s[2] = t.p.x; s[3] = t.p.y;
+  segments[n] = s;
+  return n + 1;
+}
+function contourDans(t, vue, camera, cellules, nCellules, segments, n) {
+  const W = vue.W, H = vue.H;
+  if (marques.length < vue.N) { marques = new Int32Array(vue.N); generation = 0; }
+  const g = ++generation;
+  for (let a = 0; a < nCellules; a++) marques[cellules[a]] = g;
+  for (let a = 0; a < nCellules; a++) {
+    const i = cellules[a], x = i % W, y = (i - x) / W;
+    if (y === 0 || marques[i - W] !== g) n = coteDans(t, camera, segments, n, x, y, x + 1, y);
+    if (y === H - 1 || marques[i + W] !== g) n = coteDans(t, camera, segments, n, x, y + 1, x + 1, y + 1);
+    if (x === 0 || marques[i - 1] !== g) n = coteDans(t, camera, segments, n, x, y, x, y + 1);
+    if (x === W - 1 || marques[i + 1] !== g) n = coteDans(t, camera, segments, n, x + 1, y, x + 1, y + 1);
+  }
+  return n;
+}
+// les cellules que le champ 4 donne au rang r + 1, dans cellulesRang ; rend leur nombre
 function cellulesDuRang(vue, r) {
-  const l = [];
-  for (let i = 0; i < vue.N; i++) if (vue.structure[i] === r + 1) l.push(i);
-  return l;
+  if (cellulesRang.length < vue.N) cellulesRang = new Int32Array(vue.N);
+  let n = 0;
+  for (let i = 0; i < vue.N; i++) if (vue.structure[i] === r + 1) cellulesRang[n++] = i;
+  return n;
 }
 
 // ---------------------------------------------------------------- la flèche du cœur affamé
@@ -120,17 +213,17 @@ export const FLECHE_MIN = 3;
  *    une flèche vers elle serait de longueur nulle (banc : jamais vue en jeu) ;
  * 3. sinon la cible de la migration, « Cœur affamé » ;
  * 4. sans cible distincte du cœur, l'étiquette seule au-dessus du cœur (`trait` faux).
- * Un trait plus court que FLECHE_MIN cellules est allongé dans sa direction. Rend `{ x0, y0, x1, y1, texte, trait }`.
+ * Un trait plus court que FLECHE_MIN cellules est allongé dans sa direction. Écrit `{ x0, y0, x1, y1, texte, trait }`
+ * dans la flèche de t (p : le centre du cœur à l'écran), la rend.
  */
-function flecheFaim(vue, camera, hx, hy, cx, cy, p) {
-  const centre = (x, y) => versEcran(camera, x + 0.5, y + 0.5);
-  const G = vue.gisements;
-  let tete = null, versFlocon = false;
+function flecheFaim(vue, camera, hx, hy, cx, cy, p, t) {
+  const G = vue.gisements, f = t.fleche, tete = t.q;
+  let trouvee = false, versFlocon = false;
   if (cx >= 0 && cy >= 0 && dedans(vue, cx, cy)) {
     const g = gisementDe(vue, cy * vue.W + cx);
-    if (g >= 0) { tete = centre(G[g * GI_LARGEUR + GI_X], G[g * GI_LARGEUR + GI_Y]); versFlocon = true; }
+    if (g >= 0) { centreDans(camera, G[g * GI_LARGEUR + GI_X], G[g * GI_LARGEUR + GI_Y], tete); trouvee = true; versFlocon = true; }
   }
-  if (tete === null) {
+  if (!trouvee) {
     let meilleur = -1;
     for (let r = 0; r < GI_LIGNES; r++) {
       const b = r * GI_LARGEUR;
@@ -138,17 +231,33 @@ function flecheFaim(vue, camera, hx, hy, cx, cy, p) {
       if (meilleur < 0 || G[b + GI_DEBIT] > G[meilleur * GI_LARGEUR + GI_DEBIT]
         || (G[b + GI_DEBIT] === G[meilleur * GI_LARGEUR + GI_DEBIT] && G[b + GI_NUMERO] < G[meilleur * GI_LARGEUR + GI_NUMERO])) meilleur = r;
     }
-    if (meilleur >= 0) { tete = centre(G[meilleur * GI_LARGEUR + GI_X], G[meilleur * GI_LARGEUR + GI_Y]); versFlocon = true; }
+    if (meilleur >= 0) { centreDans(camera, G[meilleur * GI_LARGEUR + GI_X], G[meilleur * GI_LARGEUR + GI_Y], tete); trouvee = true; versFlocon = true; }
   }
-  if (tete === null && cx >= 0 && cy >= 0 && (cx !== hx || cy !== hy)) tete = centre(cx, cy);
-  if (tete === null) return { x0: p.x, y0: p.y, x1: p.x, y1: p.y, texte: etiquetteFaim(false), trait: false };
+  if (!trouvee && cx >= 0 && cy >= 0 && (cx !== hx || cy !== hy)) { centreDans(camera, cx, cy, tete); trouvee = true; }
+  f.x0 = p.x; f.y0 = p.y; f.x1 = p.x; f.y1 = p.y; f.trait = false;
+  f.texte = versFlocon ? TEXTE_FAIM_FLOCON : TEXTE_FAIM;
+  if (!trouvee) return f;
   const dx = tete.x - p.x, dy = tete.y - p.y, l = Math.sqrt(dx * dx + dy * dy), min = FLECHE_MIN * camera.echelle;
-  if (l === 0) return { x0: p.x, y0: p.y, x1: p.x, y1: p.y, texte: etiquetteFaim(versFlocon), trait: false };
+  if (l === 0) return f;
   const k = l < min ? min / l : 1;
-  return { x0: p.x, y0: p.y, x1: p.x + dx * k, y1: p.y + dy * k, texte: etiquetteFaim(versFlocon), trait: true };
+  f.x1 = p.x + dx * k; f.y1 = p.y + dy * k; f.trait = true;
+  return f;
 }
+const centreDans = (camera, x, y, p) => versEcranDans(camera, 2 * x + 1, 2 * y + 1, p, 0.5);
 
 // ---------------------------------------------------------------- la scène
+
+// le contour de la structure (numero, type st), ajouté aux contours s'il n'y est pas déjà
+function ajouterContour(t, vue, camera, contours, numero, st, choisi, emergence) {
+  const r = ligneStructure(vue, numero, st);
+  if (r < 0) return;
+  for (let k = 0; k < t.nFaits; k++) if (t.faits[k] === r) return;
+  t.faits[t.nFaits++] = r;
+  const c = objet(t.reserve.contours, contours, t.nContours++);
+  c.numero = numero; c.choisi = choisi; c.emergence = emergence;
+  const segments = (c.segments ??= []), k = cellulesDuRang(vue, r);
+  tronquer(segments, contourDans(t, vue, camera, cellulesRang, k, segments, 0));
+}
 
 const lobe = new Int32Array(LOBE_MAX);
 
@@ -159,71 +268,100 @@ const lobe = new Int32Array(LOBE_MAX);
  * [côtés], contours: [{ numero, segments, choisi, emergence }], fleche: { x0, y0, x1, y1, texte } | null, ruban:
  * { x0, y0, x1, y1, valide, texte } | null, etiquettes: { posees, cachees } | null }`. Les épingles ont le glyphe de 8 px
  * de la sélection ; les cibles en attente des jetons verrouillés (champ 10) suivent, en attente. La flèche part du cœur
- * affamé (faim ≥ 3) vers la cible de sa migration.
+ * affamé (faim ≥ 3) vers la cible de sa migration. `options.sortie` : l'objet rendu, repris d'un appel à l'autre (ses
+ * listes et leurs objets aussi : la toile garde le sien, et un redessin n'alloue rien).
  */
-export function scene(vue, etat = {}, camera, { emergences = [], mesurer, sortie = {} } = {}) {
-  const e = etat ?? {}, ech = camera.echelle;
-  const centre = (x, y) => versEcran(camera, x + 0.5, y + 0.5);
-  // les listes de la sortie et leurs objets sont repris d'un appel à l'autre (la toile garde sa sortie) : vidées, puis
-  // remplies d'objets déjà faits ; un objet neuf ne naît que quand une liste dépasse ce qu'elle a déjà tenu
-  const liste = nom => { const l = (sortie[nom] ??= []); (sortie.reserve ??= {})[nom] ??= []; l.length = 0; return l; };
-  const objet = (nom, l) => { const r = sortie.reserve[nom]; const o = r[l.length] ??= {}; l.push(o); return o; };
-  const taches = liste('taches'), T = vue.taches;
+export function scene(vue, etat = {}, camera, { emergences = [], mesurer = largeurTexte, sortie = {} } = {}) {
+  const e = etat ?? {}, ech = camera.echelle, t = travail(sortie), R = t.reserve, p = t.p;
+  t.nCotes = 0;
+  const taches = (sortie.taches ??= []), T = vue.taches;
+  let n = 0;
   for (let r = 0; r < TA_LIGNES; r++) {
     const b = r * TA_LARGEUR;
     if (T[b + TA_NUMERO] < 0) continue;
-    const p = centre(T[b + TA_CX], T[b + TA_CY]), o = objet('taches', taches);
+    centreDans(camera, T[b + TA_CX], T[b + TA_CY], p);
+    const o = objet(R.taches, taches, n++);
     o.x = p.x; o.y = p.y; o.r = T[b + TA_RAYON] * ech; o.classe = T[b + TA_CLASSE];
   }
+  tronquer(taches, n);
   // les flocons révélés (champ 7) : nets, comme les cibles de la v1 (§ 1.2) ; un cercle au bord du disque (rayon + ½)
-  const flocons = liste('flocons'), G = vue.gisements;
+  const flocons = (sortie.flocons ??= []), G = vue.gisements;
+  n = 0;
   for (let r = 0; r < GI_LIGNES; r++) {
     const b = r * GI_LARGEUR;
     if (G[b + GI_NUMERO] < 0) continue;
-    const p = centre(G[b + GI_X], G[b + GI_Y]), reste = G[b + GI_RESTE], initial = G[b + GI_RESTE_INITIAL], o = objet('flocons', flocons);
+    centreDans(camera, G[b + GI_X], G[b + GI_Y], p);
+    const reste = G[b + GI_RESTE], initial = G[b + GI_RESTE_INITIAL], o = objet(R.flocons, flocons, n++);
     o.numero = G[b + GI_NUMERO]; o.x = p.x; o.y = p.y; o.r = (rayonDe(G[b + GI_TENU_RAYON]) + 0.5) * ech; o.vide = !(reste > 0);
     o.part = initial > 0 ? Math.max(0, Math.min(1, reste / initial)) : 0;
   }
-  const epingles = liste('epingles'), P = vue.epingles;
-  const epingle = (p, type, attente) => { const o = objet('epingles', epingles); o.x = p.x; o.y = p.y; o.r = RAYON_EPINGLE; o.type = NOMS_TYPES_EPINGLE[type] ?? 'etendue'; o.attente = attente; };
+  tronquer(flocons, n);
+  const epingles = (sortie.epingles ??= []), P = vue.epingles;
+  n = 0;
   for (let r = 0; r < EP_LIGNES; r++) {
     const b = r * EP_LARGEUR;
     if (P[b + EP_NUMERO] === VIDE) continue;
-    epingle(centre(P[b + EP_X], P[b + EP_Y]), P[b + EP_TYPE], false);
+    centreDans(camera, P[b + EP_X], P[b + EP_Y], p);
+    const o = objet(R.epingles, epingles, n++);
+    o.x = p.x; o.y = p.y; o.r = RAYON_EPINGLE; o.type = NOMS_TYPES_EPINGLE[P[b + EP_TYPE]] ?? 'etendue'; o.attente = false;
   }
-  for (const a of jetonsVus(vue, sortie.jetons ??= { libres: 0, pris: 0, verrouilles: 0, prochainLibre: -1, attentes: [] }).attentes) epingle(centre(a.x, a.y), a.type, true);
+  const j = jetonsVus(vue, sortie.jetons ??= { libres: 0, pris: 0, verrouilles: 0, prochainLibre: -1, attentes: [] });
+  for (let a = 0; a < j.attentes.length; a++) {
+    const w = j.attentes[a];
+    centreDans(camera, w.x, w.y, p);
+    const o = objet(R.epingles, epingles, n++);
+    o.x = p.x; o.y = p.y; o.r = RAYON_EPINGLE; o.type = NOMS_TYPES_EPINGLE[w.type] ?? 'etendue'; o.attente = true;
+  }
+  tronquer(epingles, n);
   // la question ouverte : le rang de chaque épingle dans ses choix (la plus ancienne d'abord, comme questionDe de hud.js)
-  const marques = liste('marques');
+  const marques = (sortie.marques ??= []);
+  n = 0;
   if (e.question) {
-    const l = [];
-    for (let r = 0; r < EP_LIGNES; r++) { const b = r * EP_LARGEUR; if (P[b + EP_NUMERO] !== VIDE) l.push({ n: P[b + EP_NUMERO], t0: P[b + EP_T0], x: P[b + EP_X], y: P[b + EP_Y] }); }
-    l.sort((a, b) => a.t0 - b.t0 || a.n - b.n);
-    l.forEach((q, k) => { const p = centre(q.x, q.y); marques.push({ texte: String(k + 1), ax: p.x, ay: p.y, x: p.x, y: p.y - RAYON_EPINGLE - HAUTEUR_ETIQUETTE / 2 - 2 }); });
+    const choix = t.choix;
+    let m = 0;
+    for (let r = 0; r < EP_LIGNES; r++) {
+      const b = r * EP_LARGEUR;
+      if (P[b + EP_NUMERO] === VIDE) continue;
+      let k = m++;
+      while (k > 0) {
+        const c = choix[k - 1] * EP_LARGEUR;
+        if (P[c + EP_T0] < P[b + EP_T0] || (P[c + EP_T0] === P[b + EP_T0] && P[c + EP_NUMERO] < P[b + EP_NUMERO])) break;
+        choix[k] = choix[k - 1]; k--;
+      }
+      choix[k] = r;
+    }
+    for (let k = 0; k < m; k++) {
+      const b = choix[k] * EP_LARGEUR;
+      centreDans(camera, P[b + EP_X], P[b + EP_Y], p);
+      const o = objet(R.marques, marques, n++);
+      o.texte = RANGS[k]; o.ax = p.x; o.ay = p.y; o.x = p.x; o.y = p.y - RAYON_EPINGLE - HAUTEUR_ETIQUETTE / 2 - 2;
+    }
   }
-  const coeurs = liste('coeurs'), lobes = liste('lobes'), C = vue.coeurs;
-  let fleche = null;
+  tronquer(marques, n);
+  const coeurs = (sortie.coeurs ??= []), lobes = (sortie.lobes ??= []), C = vue.coeurs;
+  let fleche = null, nl = 0;
+  n = 0;
   for (let r = 0; r < CO_LIGNES; r++) {
     const b = r * CO_LARGEUR;
     if (C[b + CO_X] < 0) continue;
-    const rayon = rayonCoeur(vue, r), p = centre(C[b + CO_X], C[b + CO_Y]), o = objet('coeurs', coeurs);
+    const rayon = rayonCoeur(vue, r), o = objet(R.coeurs, coeurs, n++);
+    centreDans(camera, C[b + CO_X], C[b + CO_Y], p);
     o.x = p.x; o.y = p.y; o.r = rayon * ech; o.gonfle = rayon > 0.6;
-    const n = lobeDe(vue, r, lobe);
-    if (n > 0) lobes.push(...versPx(camera, contour(vue, lobe.subarray(0, n))));
-    if (fleche === null && C[b + CO_FAIM] >= FAIM_AFFAME) fleche = flecheFaim(vue, camera, C[b + CO_X], C[b + CO_Y], C[b + CO_CIBLE_X], C[b + CO_CIBLE_Y], p);
+    const k = lobeDe(vue, r, lobe);
+    if (k > 0) nl = contourDans(t, vue, camera, lobe, k, lobes, nl);
+    if (fleche === null && C[b + CO_FAIM] >= FAIM_AFFAME) fleche = flecheFaim(vue, camera, C[b + CO_X], C[b + CO_Y], C[b + CO_CIBLE_X], C[b + CO_CIBLE_Y], o, t);
   }
+  tronquer(coeurs, n); tronquer(lobes, nl);
   // les contours : la structure de la feuille ouverte, et celles des premières apparitions
-  const contours = liste('contours'), faits = new Set();
-  const ajouter = (numero, t, choisi, emergence) => {
-    const r = ligneStructure(vue, numero, t);
-    if (r < 0 || faits.has(r)) return;
-    faits.add(r);
-    contours.push({ numero, segments: versPx(camera, contour(vue, cellulesDuRang(vue, r))), choisi, emergence });
-  };
-  if (e.feuille && e.feuille.genre === 'structure') ajouter(e.feuille.numero, e.feuille.t, true, false);
-  for (const a of emergences) ajouter(a.numero, a.t, false, true);
-  const ruban = e.ruban ? { x0: e.ruban.x0, y0: e.ruban.y0, x1: e.ruban.x, y1: e.ruban.y, valide: !!e.ruban.valide, texte: ETIQUETTES.appel } : null;
-  const etiquettes = e.lentille === 1 ? etiquettesFlux(vue, camera, mesurer ? { mesurer } : {}) : null;
-  sortie.fleche = fleche; sortie.ruban = ruban; sortie.etiquettes = etiquettes;
+  const contours = (sortie.contours ??= []);
+  t.nFaits = 0; t.nContours = 0;
+  if (e.feuille && e.feuille.genre === 'structure') ajouterContour(t, vue, camera, contours, e.feuille.numero, e.feuille.t, true, false);
+  for (let a = 0; a < emergences.length; a++) ajouterContour(t, vue, camera, contours, emergences[a].numero, emergences[a].t, false, true);
+  tronquer(contours, t.nContours);
+  let ruban = null;
+  if (e.ruban) { ruban = t.ruban; ruban.x0 = e.ruban.x0; ruban.y0 = e.ruban.y0; ruban.x1 = e.ruban.x; ruban.y1 = e.ruban.y; ruban.valide = !!e.ruban.valide; }
+  sortie.fleche = fleche; sortie.ruban = ruban;
+  sortie.etiquettes = e.lentille === 1 ? etiquettesDans(vue, camera, mesurer, t) : null;
   return sortie;
 }
 
@@ -236,42 +374,102 @@ const COULEURS = {
   lobe: 'rgba(255, 214, 92, 0.75)', contour: 'rgba(240, 232, 205, 0.85)', choisi: '#ffffff', fleche: '#ffcf5a',
   ruban: 'rgba(240, 232, 205, 0.9)', rubanNon: 'rgba(240, 232, 205, 0.4)', fond: 'rgba(16, 13, 9, 0.78)', texte: '#f4ead0',
 };
+// les pointillés, faits une fois (setLineDash recopie sa liste)
+const PLEIN = [], TIRETS_LOBE = [4, 3], TIRETS_VIDE = [3, 4], TIRETS_ATTENTE = [3, 3], TIRETS_RUBAN = [8, 6];
+// L'éclat d'un flocon (0,35 à 0,8 selon ce qu'il lui reste) par seizièmes : ses dégradés et ses couleurs sont faits une
+// fois par cran, plus jamais à chaque image.
+const CRANS_ECLAT = 16;
+const eclatDe = part => 0.35 + 0.45 * Math.round(Math.max(0, Math.min(1, part)) * CRANS_ECLAT) / CRANS_ECLAT;
+const HALO_SEUL = Array.from({ length: CRANS_ECLAT + 1 }, (_, k) => `rgba(120, 235, 160, ${0.4 * (0.35 + 0.45 * k / CRANS_ECLAT)})`);
 
 /**
  * La toile des lentilles, posée sur la toile WebGL, de même taille. `densite()` : les pixels physiques par pixel CSS.
  * `dessiner(vue, etat, camera, { largeur, hauteur, emergences })` redimensionne la toile à l'écran, efface et dessine la
- * scène ; rend la scène.
+ * scène ; rend la scène. Un redessin n'alloue rien : la scène est reprise, les largeurs des textes gardées, et les
+ * dégradés (taches, halos des flocons) faits une fois dans un repère unité, que la transformation du remplissage pose sur
+ * chaque disque (le chemin, lui, est tracé dans le repère de l'écran).
  */
 export function creerLentilles({ toile, densite = () => globalThis.devicePixelRatio || 1 } = {}) {
   const ctx = toile.getContext('2d'), sortie = {};   // la scène, reprise d'une image à l'autre
-  const mesurer = texte => {
-    if (ctx && typeof ctx.measureText === 'function') {
-      ctx.font = POLICE;
-      const m = ctx.measureText(texte);
-      if (m && Number.isFinite(m.width)) return Math.ceil(m.width) + 8;
+  // La largeur d'un texte : la somme des avances de ses signes, chaque signe mesuré une fois (measureText rend un objet
+  // neuf ; un reste qui baisse fait un texte neuf à chaque cellule de sucre), plus 4 px de chaque côté ; 8 px par signe
+  // sans toile pour mesurer (largeurTexte).
+  const avances = new Map();
+  const avance = code => {
+    let a = avances.get(code);
+    if (a === undefined) {
+      a = 8;
+      if (ctx && typeof ctx.measureText === 'function') {
+        ctx.font = POLICE;
+        const m = ctx.measureText(String.fromCharCode(code));
+        if (m && Number.isFinite(m.width)) a = m.width;
+      }
+      avances.set(code, a);
     }
-    return largeurTexte(texte);
+    return a;
   };
-  function segments(liste, couleur, epaisseur, pointille) {
+  const mesurer = texte => {
+    let l = 0;
+    for (let k = 0; k < texte.length; k++) l += avance(texte.charCodeAt(k));
+    return Math.ceil(l) + 8;
+  };
+  const degrades = typeof ctx?.createRadialGradient === 'function';
+  const unite = arrets => {
+    if (!degrades) return null;
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    if (!g || typeof g.addColorStop !== 'function') return null;
+    for (const [k, c] of arrets) g.addColorStop(k, c);
+    return g;
+  };
+  const tachesUnite = [], halosUnite = [];
+  const degradeTache = classe => {
+    if (tachesUnite[classe] === undefined) tachesUnite[classe] = unite([[0, COULEURS.tache[classe] ?? COULEURS.tache[0]], [1, 'rgba(214, 196, 120, 0)']]);
+    return tachesUnite[classe];
+  };
+  const degradeHalo = cran => {
+    if (halosUnite[cran] === undefined) {
+      const a = 0.35 + 0.45 * cran / CRANS_ECLAT;
+      halosUnite[cran] = unite([[0, `rgba(215, 255, 225, ${a})`], [0.35, `rgba(120, 235, 160, ${0.6 * a})`], [1, 'rgba(120, 235, 160, 0)']]);
+    }
+    return halosUnite[cran];
+  };
+  let largeurStyle = -1, hauteurStyle = -1, d = 1;
+  const optionsScene = { emergences: null, mesurer, sortie };
+  // Le disque (o.x, o.y, k·o.r) rempli d'un dégradé unité : le chemin dans le repère de l'écran, le remplissage dans
+  // celui du disque. (Les nombres à virgule passent dans des objets : passés seuls à une fonction que le compilateur
+  // n'insère pas, ils seraient mis en boîte à chaque appel.)
+  function disqueDegrade(o, k, g, couleur) {
+    const r = k * o.r;
+    ctx.beginPath(); ctx.arc(o.x, o.y, r, 0, 2 * Math.PI);
+    if (g && r > 0) { ctx.fillStyle = g; ctx.setTransform(d * r, 0, 0, d * r, d * o.x, d * o.y); ctx.fill(); ctx.setTransform(d, 0, 0, d, 0, 0); }
+    else { ctx.fillStyle = couleur; ctx.fill(); }
+  }
+  function segments(liste, couleur, epaisseur, tirets) {
     if (liste.length === 0) return;
-    ctx.strokeStyle = couleur; ctx.lineWidth = epaisseur; ctx.setLineDash(pointille ? [4, 3] : []);
+    ctx.strokeStyle = couleur; ctx.lineWidth = epaisseur; ctx.setLineDash(tirets);
     ctx.beginPath();
-    for (const [x0, y0, x1, y1] of liste) { ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); }
+    for (let k = 0; k < liste.length; k++) { const s = liste[k]; ctx.moveTo(s[0], s[1]); ctx.lineTo(s[2], s[3]); }
     ctx.stroke();
   }
-  function texte(t, x, y, l = largeurTexte(t)) {
+  // une étiquette : le texte t centré en (e.x, e.y), sur un fond de e.l × 18 px
+  function texte(t, e) {
     ctx.fillStyle = COULEURS.fond;
-    ctx.fillRect(x - l / 2, y - HAUTEUR_ETIQUETTE / 2, l, HAUTEUR_ETIQUETTE);
+    ctx.fillRect(e.x - e.l / 2, e.y - HAUTEUR_ETIQUETTE / 2, e.l, HAUTEUR_ETIQUETTE);
     ctx.fillStyle = COULEURS.texte;
-    ctx.fillText(t, x, y);
+    ctx.fillText(t, e.x, e.y);
   }
+  const place = { x: 0.5, y: 0.5, l: 0.5 };   // la place d'une étiquette calculée ici
+  const placer = (x, y, l) => { place.x = x; place.y = y; place.l = l; return place; };
 
   function dessiner(vue, etat, camera, { largeur = camera.largeurEcran, hauteur = camera.hauteurEcran, emergences = [] } = {}) {
-    const d = densite() || 1, l = Math.max(1, Math.round(largeur * d)), h = Math.max(1, Math.round(hauteur * d));
+    d = densite() || 1;
+    const l = Math.max(1, Math.round(largeur * d)), h = Math.max(1, Math.round(hauteur * d));
     if (toile.width !== l) toile.width = l;
     if (toile.height !== h) toile.height = h;
-    if (toile.style) { toile.style.width = `${largeur}px`; toile.style.height = `${hauteur}px`; }
-    const s = scene(vue, etat, camera, { emergences, mesurer, sortie });
+    if (toile.style && largeurStyle !== largeur) { toile.style.width = `${largeur}px`; largeurStyle = largeur; }
+    if (toile.style && hauteurStyle !== hauteur) { toile.style.height = `${hauteur}px`; hauteurStyle = hauteur; }
+    optionsScene.emergences = emergences;
+    const s = scene(vue, etat, camera, optionsScene);
     if (!ctx) return s;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, l, h);
@@ -279,52 +477,48 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.font = POLICE; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     // les taches floues : un disque fondu, plus dense pour une classe plus riche
-    for (const t of s.taches) {
-      const g = typeof ctx.createRadialGradient === 'function' ? ctx.createRadialGradient(t.x, t.y, 0, t.x, t.y, t.r) : null;
-      const couleur = COULEURS.tache[t.classe] ?? COULEURS.tache[0];
-      if (g && typeof g.addColorStop === 'function') { g.addColorStop(0, couleur); g.addColorStop(1, 'rgba(214, 196, 120, 0)'); ctx.fillStyle = g; }
-      else ctx.fillStyle = couleur;
-      ctx.beginPath(); ctx.arc(t.x, t.y, t.r, 0, 2 * Math.PI); ctx.fill();
+    for (let k = 0; k < s.taches.length; k++) {
+      const t = s.taches[k];
+      disqueDegrade(t, 1, degradeTache(t.classe), COULEURS.tache[t.classe] ?? COULEURS.tache[0]);
     }
     // les flocons révélés : un halo vert et un cœur lumineux (plus vif quand il reste plus), puis un cercle net ; un
     // flocon vide n'a que son cercle, en pointillé
-    for (const f of s.flocons) {
+    for (let k = 0; k < s.flocons.length; k++) {
+      const f = s.flocons[k];
       if (!f.vide) {
-        const a = 0.35 + 0.45 * f.part, g = typeof ctx.createRadialGradient === 'function' ? ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, 1.8 * f.r) : null;
-        if (g && typeof g.addColorStop === 'function') {
-          g.addColorStop(0, `rgba(215, 255, 225, ${a})`); g.addColorStop(0.35, `rgba(120, 235, 160, ${0.6 * a})`); g.addColorStop(1, 'rgba(120, 235, 160, 0)');
-          ctx.fillStyle = g;
-        } else ctx.fillStyle = `rgba(120, 235, 160, ${0.4 * a})`;
-        ctx.beginPath(); ctx.arc(f.x, f.y, 1.8 * f.r, 0, 2 * Math.PI); ctx.fill();
+        const cran = Math.round((eclatDe(f.part) - 0.35) / 0.45 * CRANS_ECLAT);
+        disqueDegrade(f, 1.8, degradeHalo(cran), HALO_SEUL[cran]);
         ctx.fillStyle = 'rgba(235, 255, 240, 0.95)';
         ctx.beginPath(); ctx.arc(f.x, f.y, Math.max(2.5, 0.18 * f.r), 0, 2 * Math.PI); ctx.fill();
       }
-      ctx.setLineDash(f.vide ? [3, 4] : []);
+      ctx.setLineDash(f.vide ? TIRETS_VIDE : PLEIN);
       ctx.strokeStyle = f.vide ? COULEURS.floconVide : COULEURS.flocon; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 2 * Math.PI); ctx.stroke();
     }
-    ctx.setLineDash([]);
+    ctx.setLineDash(PLEIN);
     // le Lobe gras, les contours des structures
-    segments(s.lobes, COULEURS.lobe, 1.5, true);
-    for (const c of s.contours) segments(c.segments, c.choisi ? COULEURS.choisi : COULEURS.contour, c.choisi ? 2.5 : 2, false);
+    segments(s.lobes, COULEURS.lobe, 1.5, TIRETS_LOBE);
+    for (let k = 0; k < s.contours.length; k++) { const c = s.contours[k]; segments(c.segments, c.choisi ? COULEURS.choisi : COULEURS.contour, c.choisi ? 2.5 : 2, PLEIN); }
     // le cœur : un disque centré sur sa cellule
-    for (const c of s.coeurs) {
-      ctx.setLineDash([]);
+    for (let k = 0; k < s.coeurs.length; k++) {
+      const c = s.coeurs[k];
+      ctx.setLineDash(PLEIN);
       ctx.fillStyle = COULEURS.coeur; ctx.strokeStyle = COULEURS.coeurBord; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
     }
     // les épingles : pleine (Appel sur un gisement), creuse (étendue), pointillée (cible en attente d'un jeton)
-    for (const p of s.epingles) {
-      ctx.setLineDash(p.attente ? [3, 3] : []);
+    for (let k = 0; k < s.epingles.length; k++) {
+      const p = s.epingles[k];
+      ctx.setLineDash(p.attente ? TIRETS_ATTENTE : PLEIN);
       ctx.lineWidth = 2; ctx.strokeStyle = p.attente ? COULEURS.epingle : COULEURS.epingleBord;
       ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 2 * Math.PI);
       if (!p.attente) { ctx.fillStyle = p.type === 'gisement' ? COULEURS.epingle : 'rgba(244, 234, 208, 0.25)'; ctx.fill(); }
       ctx.stroke();
       if (!p.attente && p.type !== 'gisement') { ctx.strokeStyle = COULEURS.epingle; ctx.beginPath(); ctx.arc(p.x, p.y, p.r - 3, 0, 2 * Math.PI); ctx.stroke(); }
     }
-    ctx.setLineDash([]);
+    ctx.setLineDash(PLEIN);
     // la flèche du cœur affamé, toujours
-    if (s.fleche && !s.fleche.trait) texte(s.fleche.texte, s.fleche.x0, s.fleche.y0 - DECALAGE_FLECHE - HAUTEUR_ETIQUETTE, mesurer(s.fleche.texte));
+    if (s.fleche && !s.fleche.trait) texte(s.fleche.texte, placer(s.fleche.x0, s.fleche.y0 - DECALAGE_FLECHE - HAUTEUR_ETIQUETTE, mesurer(s.fleche.texte)));
     else if (s.fleche) {
       const f = s.fleche, a = Math.atan2(f.y1 - f.y0, f.x1 - f.x0), pointe = 10;
       ctx.strokeStyle = COULEURS.fleche; ctx.fillStyle = COULEURS.fleche; ctx.lineWidth = 3;
@@ -333,22 +527,22 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
       ctx.lineTo(f.x1 - pointe * Math.cos(a - 0.45), f.y1 - pointe * Math.sin(a - 0.45));
       ctx.lineTo(f.x1 - pointe * Math.cos(a + 0.45), f.y1 - pointe * Math.sin(a + 0.45));
       ctx.closePath(); ctx.fill();
-      texte(f.texte, (f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2 - DECALAGE_FLECHE - HAUTEUR_ETIQUETTE / 2, mesurer(f.texte));
+      texte(f.texte, placer((f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2 - DECALAGE_FLECHE - HAUTEUR_ETIQUETTE / 2, mesurer(f.texte)));
     }
     // le ruban « Appel »
     if (s.ruban) {
       const r = s.ruban;
-      ctx.strokeStyle = r.valide ? COULEURS.ruban : COULEURS.rubanNon; ctx.lineWidth = 6; ctx.setLineDash(r.valide ? [] : [8, 6]);
+      ctx.strokeStyle = r.valide ? COULEURS.ruban : COULEURS.rubanNon; ctx.lineWidth = 6; ctx.setLineDash(r.valide ? PLEIN : TIRETS_RUBAN);
       ctx.beginPath(); ctx.moveTo(r.x0, r.y0); ctx.lineTo(r.x1, r.y1); ctx.stroke();
-      ctx.setLineDash([]);
+      ctx.setLineDash(PLEIN);
       // l'étiquette reste dans l'écran, même quand le doigt va au bord (banc : « Appel » coupé à gauche)
       const l = mesurer(r.texte), m = 4;
-      texte(r.texte, Math.min(Math.max(r.x1, l / 2 + m), largeur - l / 2 - m), Math.max(r.y1 - 28, HAUTEUR_ETIQUETTE / 2 + m), l);
+      texte(r.texte, placer(Math.min(Math.max(r.x1, l / 2 + m), largeur - l / 2 - m), Math.max(r.y1 - 28, HAUTEUR_ETIQUETTE / 2 + m), l));
     }
     // le rang de chaque épingle dans « Remplacer quelle épingle ? »
-    for (const m of s.marques) texte(m.texte, m.x, m.y, mesurer(m.texte) + 6);
+    for (let k = 0; k < s.marques.length; k++) { const m = s.marques[k]; texte(m.texte, placer(m.x, m.y, mesurer(m.texte) + 6)); }
     // la lentille Flux
-    if (s.etiquettes) for (const e of s.etiquettes.posees) texte(e.texte, e.x, e.y, e.l);
+    if (s.etiquettes) for (let k = 0; k < s.etiquettes.posees.length; k++) { const e = s.etiquettes.posees[k]; texte(e.texte, e); }
     return s;
   }
 

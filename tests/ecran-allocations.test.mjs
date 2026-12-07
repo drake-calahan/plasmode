@@ -1,0 +1,22 @@
+// Second contrôle du lot C, arbitrage 1 du 08/12 (J1-21, allocation) : un redessin de l'écran n'alloue rien — scene,
+// lentilles.dessiner, modeleHud et hud.image (avec actives() du suivi des premières apparitions, que ecran() de
+// principal.js appelle aussi). Mesuré dans un processus à part (tests/aides/allocations-ecran.mjs) : 2 000 redessins d'une
+// vue d'Éveil réelle qui change (100 trames de suite d'une partie jouée, la trame suivante à chaque redessin ; la moitié
+// avec la lentille Flux), après chauffe, sous --expose-gc (le tas ramassé avant la mesure), --no-concurrent-recompilation
+// (l'optimisation ne dépend pas de la charge) et --min-semi-space-size=64 (aucun ramassage pendant la mesure). Seuil : au
+// plus 64 octets par redessin, pour l'imprécision de la mesure (les textes qui changent vraiment, l'addition d'un pouls
+// neuf, se refont).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+test('écran : un redessin alloue au plus 64 octets (2 000 redessins d\'une vue d\'Éveil réelle qui change)', () => {
+  const r = spawnSync(process.execPath, ['--expose-gc', '--no-concurrent-recompilation', '--min-semi-space-size=64',
+    fileURLToPath(new URL('./aides/allocations-ecran.mjs', import.meta.url))], { encoding: 'utf8', timeout: 110000 });
+  assert.equal(r.status, 0, r.stderr);
+  const m = JSON.parse(r.stdout.trim().split('\n')[0]);
+  assert.equal(m.redessins, 2000);
+  assert.equal(m.ramassages, 0, r.stdout);
+  assert.ok(m.parRedessin <= 64, `${m.parRedessin.toFixed(1)} octets par redessin\n${r.stdout}`);
+});

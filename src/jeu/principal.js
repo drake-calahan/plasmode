@@ -24,7 +24,7 @@ import {
   creerPartie, soumettreJoueur, avancerPartie, prendreTrame, rendreTrame, etatPartie, journal, restaurerPartie,
   empreintePartie, mesuresPartie,
 } from './partie.js';
-import { creerHorloge, regler, ralentir, avancerHorloge, vitesseAffichee, vitesseEffective, vitesseChoisie, ecartAffiche } from './horloge.js';
+import { creerHorloge, regler, ralentir, avancerHorloge, vitesseEffective, vitesseChoisie, ecartAffiche } from './horloge.js';
 import { creerEnregistrement } from './enregistrement.js';
 import { creerStockage, supportNavigateur } from './stockage.js';
 import { creerLecteur, PROPRIO_MUR, VIDE, EP_LIGNES, EP_LARGEUR } from '../interface/lecteur-trame.js';
@@ -319,12 +319,19 @@ async function demarrer() {
     for (let k = 0; pareil && k < 12; k++) pareil = cle[k] === cleNeuve[k];
     if (pareil) return ts;
     cle.set(cleNeuve); ligneVue = ligne;
-    const etat = controle.etat(), w = camera.largeurEcran, h = camera.hauteurEcran, actives = emergences.actives(vue, temps, ligne), v = vitesseAffichee(horloge);
-    lentilles.dessiner(vue, etat, camera, { largeur: w, hauteur: h, emergences: actives });
+    // (les entrées de la surcouche et du HUD sont reprises d'un redessin à l'autre, comme le modèle : un redessin n'alloue
+    // rien, arbitrage du 08/12, J1-21)
+    const etat = controle.etat(), actives = emergences.actives(vue, temps, ligne);
+    vitesseEcran.choisie = choisie; vitesseEcran.effective = ecartAffiche(choisie, effective) ? effective : null;
+    entreeLentilles.largeur = camera.largeurEcran; entreeLentilles.hauteur = camera.hauteurEcran; entreeLentilles.emergences = actives;
+    lentilles.dessiner(vue, etat, camera, entreeLentilles);
     const tl = maintenant();
-    hud.image(modeleHud({ vue, etat, ligne, temps, vitesse: v, camera, disposition: d, emergences: actives }));
+    entreeHud.vue = vue; entreeHud.etat = etat; entreeHud.ligne = ligne; entreeHud.temps = temps; entreeHud.disposition = d; entreeHud.emergences = actives;
+    hud.image(modeleHud(entreeHud, sortieHud));
     return tl;
   }
+  const vitesseEcran = { choisie: 1, effective: null }, entreeLentilles = { largeur: 0, hauteur: 0, emergences: null }, sortieHud = {};
+  const entreeHud = { vue: null, etat: null, ligne: null, temps: 0, vitesse: vitesseEcran, camera, disposition: null, emergences: null };
 
   // la boucle
   peau.tic(adaptateur.remplir(vue), true); net = false;

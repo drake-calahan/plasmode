@@ -115,6 +115,17 @@ export function versEcran(c, x, y) {
   return { x: centreX(c) + (x - c.cx) * c.echelle, y: centreY(c) + (y - c.cy) * c.echelle };
 }
 
+/**
+ * versEcran sans objet neuf : le point (k·x, k·y) du monde, à l'écran, écrit dans `p` (`{ x, y }`) et rendu (un redessin
+ * n'alloue rien ; k = ½ laisse passer des coordonnées doublées en entiers, qu'un appel ne met pas en boîte).
+ */
+export function versEcranDans(c, x, y, p, k = 1) {
+  x *= k; y *= k;
+  if (c.ondes) { const a = c.ondes.versAffiche(x, y); x = a[0]; y = a[1]; }
+  p.x = centreX(c) + (x - c.cx) * c.echelle; p.y = centreY(c) + (y - c.cy) * c.echelle;
+  return p;
+}
+
 /** L'indice `y · largeur + x` de la cellule sous un point de l'écran, ou −1 hors de la maille. */
 export function cellule(c, xEcran, yEcran) {
   const p = versMonde(c, xEcran, yEcran);
