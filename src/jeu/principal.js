@@ -402,12 +402,14 @@ async function demarrer() {
      * lecture d'un pixel (la carte graphique a fini). Rend { image: { moy, p99, pire }, surcouche: { moy, p99 } } en ms.
      */
     chronoImage(n = 60) {
-      const im = creerSerie(), sc = creerSerie(), px = new Uint8Array(4), gl = M.gl;
+      const im = creerSerie(), sc = creerSerie(), pp = creerSerie(), co = creerSerie(), px = new Uint8Array(4), gl = M.gl;
       for (let k = 0; k < n; k++) {
         const t0 = maintenant();
         M.pas(); temps += 1 / 60;
+        const tp = maintenant(); pp.noter(tp - t0);
         M.dessiner(temps);
-        const ts = maintenant(), etat = controle.etat(), w = camera.largeurEcran, h = camera.hauteurEcran;
+        const ts = maintenant(); co.noter(ts - tp);
+        const etat = controle.etat(), w = camera.largeurEcran, h = camera.hauteurEcran;
         lentilles.dessiner(vue, etat, camera, { largeur: w, hauteur: h, emergences: emergences.actives(vue, temps, carnet.ligne()) });
         hud.image(modeleHud({ vue, etat, ligne: carnet.ligne(), temps, vitesse: vitesseAffichee(horloge), camera, disposition: d, emergences: emergences.actives(vue, temps, carnet.ligne()) }));
         sc.noter(maintenant() - ts);
@@ -415,7 +417,8 @@ async function demarrer() {
         im.noter(maintenant() - t0);
       }
       const r = im.resume(), s = sc.resume();
-      return { image: { moy: r.moy, p99: r.p99, pire: r.pire }, surcouche: { moy: s.moy, p99: s.p99 }, n };
+      // pas (peau.pas, téléversement, pas des agents) et composition : temps du processeur, sans attendre la carte
+      return { image: { moy: r.moy, p99: r.p99, pire: r.pire }, surcouche: { moy: s.moy, p99: s.p99 }, pas: pp.resume().moy, composition: co.resume().moy, n };
     },
     journal: () => journal(P),
     empreintes: () => empreintes.slice(),

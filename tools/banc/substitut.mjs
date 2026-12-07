@@ -38,7 +38,7 @@ export default async (a) => {
       const m = await lire('window.__v2.chronoImage(60)');
       await ralenti(1);
       const i = await lire('window.__v2.info()');
-      points.push({ tic: i.tic, cellules: i.cellules, image: { moy: f3(m.image.moy), p99: f3(m.image.p99), pire: f3(m.image.pire) }, surcouche: { moy: f3(m.surcouche.moy), p99: f3(m.surcouche.p99) } });
+      points.push({ tic: i.tic, cellules: i.cellules, image: { moy: f3(m.image.moy), p99: f3(m.image.p99), pire: f3(m.image.pire) }, surcouche: { moy: f3(m.surcouche.moy), p99: f3(m.surcouche.p99) }, pas: f3(m.pas), composition: f3(m.composition) });
     }
     const info = await lire('window.__v2.info()');
     return { points, pireSeconde: f3(Math.max(...points.map(p => p.image.moy))), moyenne: f3(points.reduce((s, p) => s + p.image.moy, 0) / points.length),
