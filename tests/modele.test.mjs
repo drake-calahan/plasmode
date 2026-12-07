@@ -80,6 +80,8 @@ test('modele.md : cinq équations (veines, tissu, absorption, cœur et trésor, 
       let s = Math.max(monde.usage[i], P.kGaine * (T.sup[i] - P.qGaine)) - P.usage0, cible = s > 0 ? s / (P.usageDemi + s) : 0;
       const v = T.dmx[i] - P.Dprotege; if (v > 0) cible = Math.max(cible, P.pVeine * v / (P.DprotegeDemi + v));
       if (P.pEmpreinte > 0) cible = Math.max(cible, P.pEmpreinte * T.imx[i]);
+      // la cellule d'un cœur repu d'au moins un nutriment : au moins pEmpreinte (§ 3.5 ; arbitrage 2 sur la correction 2 du lot A)
+      if (org.etat.coeurs.some(H => H.cellule === i && H.repu.some(r => r === 1))) cible = Math.max(cible, P.pEmpreinte);
       if (cible < P.mNourrie && monde.gisement[i] !== 0 && monde.reserve[0][i] > 0) cible = P.mNourrie;
       assert.ok(proche(monde.cible[i], cible), `cible de ${i} au tic ${avant.tic} : ${monde.cible[i]} contre ${cible}`);
       vus.tissu++;

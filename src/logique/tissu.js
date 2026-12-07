@@ -4,6 +4,10 @@
 // Au-dessus de sa cible, le tissu se résorbe en tauTissu : une part `recyclage` de sa matière va à la réserve de la
 // cellule, le reste brûle. Une cellule mal entretenue (satisfaction sous sFaim) se digère : la part de son tissu faite
 // du nutriment qui manque à l'entretien brûle, les autres composants retournent à sa réserve.
+// Un cœur repu n'affame jamais sa propre cellule (arbitrage 2 du directeur sur la correction 2 du lot A) : son puits éteint
+// (hK = 0, transport.js) ne coupe que le prélèvement vers le trésor ; la cellule d'un cœur repu d'au moins un nutriment
+// garde au moins sa cible d'empreinte, la biomasse visée d'une empreinte pleine (pEmpreinte), même quand le flux qui
+// l'entretenait (le prélèvement, puis ses veines et leur empreinte) s'est éteint.
 // L'épaississement (vers la cible) se fait dans transport.js, avec la matière des chantiers.
 
 import { ordre } from './monde.js';
@@ -27,6 +31,13 @@ function tissuOrganisme(monde, org) {
   const kM = dt / P.tauTissu, use0 = P.usage0, useH = P.usageDemi, kGa = P.kGaine, qGa = P.qGaine;
   const pV = P.pVeine, Dprot = P.Dprotege, DprotH = P.DprotegeDemi, pI = P.pEmpreinte, mAlim = P.mNourrie;
   const recy = P.recyclage, sLow = P.sFaim, kFaim = P.kFaim * dt;
+  // les cellules des cœurs repus de l'organisme (vivants, sur une cellule de l'organisme), marquées pour ce tic
+  const repuIci = T.coeurRepuIci, coeurs = org.etat.coeurs, proprio = monde.proprio;
+  for (let h = 0; h < coeurs.length; h++) {
+    const H = coeurs[h], c = H.cellule, cv = c >= 0 ? c : 0;
+    let repu = 0; for (let k = 0; k < K; k++) repu |= H.repu[k] === 1 ? 1 : 0;
+    repuIci[cv] = (repu & (proprio[cv] === org.id ? 1 : 0) & (c >= 0 ? 1 : 0)) | repuIci[cv];
+  }
   for (let a = 0; a < n; a++) {
     const i = liste[a], mAvant = m[i], delie = tDelie[i] >= 0;   // (cellule d'un corps délié : ses pertes comptent aussi à part)
     let mi = mAvant;
@@ -34,6 +45,8 @@ function tissuOrganisme(monde, org) {
     let t = s > 0 ? s / (useH + s) : 0;
     const v = dmx[i] - Dprot; if (v > 0) { const pv = pV * v / (DprotH + v); if (pv > t) t = pv; }
     if (pI > 0) { const pim = pI * imx[i]; if (pim > t) t = pim; }
+    // la cellule d'un cœur repu : au moins la cible d'une empreinte pleine
+    const pc = repuIci[i] === 1 ? pI : 0; if (pc > t) t = pc;
     if (t < mAlim) {   // sans court-circuit (un gisement épuisé ne désoptimise pas la fonction au bout de quelques minutes)
       let nourrie = false;
       for (let k = 0; k < K; k++) if ((gisement[i] !== 0) & (monde.reserve[k][i] > 0)) nourrie = true;
@@ -65,4 +78,5 @@ function tissuOrganisme(monde, org) {
       monde.phi[k][i] *= (cap * mAvant + capV * vi) / (cap * mi + capV * vi);
     }
   }
+  for (let h = 0; h < coeurs.length; h++) { const c = coeurs[h].cellule; repuIci[c >= 0 ? c : 0] = 0; }
 }

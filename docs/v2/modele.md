@@ -464,6 +464,11 @@ Pour chaque cellule :
   sinon 0. L'usage est celui du tic : appétits, absorption et prélèvement du cœur (transport), flux net (veines) ;
 - protection par une grosse veine : avec v = dmx − `Dprotege`, si v > 0, t = max(t, `pVeine`·v / (`DprotegeDemi` + v)) ;
 - protection par l'empreinte (si `pEmpreinte` > 0) : t = max(t, `pEmpreinte`·imx) ;
+- la cellule d'un cœur repu (d'au moins un nutriment, § 3.9 ; vivant, sur une cellule de son organisme) : t = max(t,
+  `pEmpreinte`), la cible d'une empreinte pleine. Un cœur repu n'affame jamais sa propre cellule (arbitrage 2 du
+  directeur sur la correction 2 du lot A) : son puits éteint (hK = 0) ne coupe que le prélèvement vers le trésor ; sans
+  ce plancher, l'usage de sa cellule (le prélèvement), puis ses veines et leur empreinte s'éteignaient, et la cellule
+  fondait jusqu'à la mort (partie de référence, graine 1, plafond 15 S : m 0,08 au tic 6 500, cœur perdu au tic 6 692) ;
 - nourriture : si t < `mNourrie` et que la cellule porte un gisement non vide, t = `mNourrie` ;
 - `cible` = t (elle sert à l'épaississement du tic suivant, § 3.3) ;
 - résorption : si t < m, Δm = (m − t)·dt / `tauTissu` ; m −= Δm ; pour chaque nutriment, `recyclage`·`composition`·Δm
@@ -614,7 +619,8 @@ tous les cœurs de `coeurs[]` : une composante du corps qui en porte un n'est pa
   trésor_k ≥ plafond_k et si Σ réserve_k de son Lobe ≥ 0,95·Σ Rc de son Lobe, ce qu'annonce `coeurRepu` ; il repasse à 0
   dès que trésor_k < 0,9·plafond_k. Le cœur repu d'un nutriment ne le prélève plus : son puits est éteint tant que repu
   vaut 1 et que son trésor est à 0,9 du plafond ou plus, si bien qu'une dépense qui le fait passer sous ce seuil rallume
-  le puits au tic suivant.
+  le puits au tic suivant. Le puits éteint ne coupe que le prélèvement vers le trésor : la cellule d'un cœur repu garde
+  au moins la cible d'une empreinte pleine (`pEmpreinte`, § 3.5).
 - **Interrupteurs des replis** (cahier du jalon 1, § 2.4 ; éteints par défaut, sauf `retenueLobe`) : `plafondActeI`
   (ci-dessus), `retenueLobe` (§ 3.3 ; 1 par défaut, en jeu comme dans les essais : J1-27 manque sans lui, arbitrage 5
   du directeur sur le lot 0a), `rendreTresor` et `pasFaim` (ci-dessous). Avec `rendreTresor` = 1, un cœur dont la faim vaut 3 ou
