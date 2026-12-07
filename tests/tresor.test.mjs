@@ -124,6 +124,12 @@ test('J1-27 : la mutation ψ = res/(capR·m) dans le Lobe gras fait échouer le 
 // 05807ab (lot 0a, tâche 2 : migration de faim, cœur tué, provisoire ; 10,41/346,74) et à chaque commit essayé ensuite
 // (5,25/276,75 à 6cb0382). Options déclarées essayées : faimCoeur −1 (4,78/192,48), coeurMorceau 0 (inchangé). Seuil
 // inchangé : au directeur.
+// Bissection à l'intérieur de 05807ab (correction 5 du lot A, point 4 ; une sous-règle neutralisée par copie jetable,
+// graine 1) : corps délié retiré 10,41/345,81 ; cœur provisoire retiré, cœur tué replacé, onde globale au lieu de la phase
+// du cœur : 10,41/346,74 (inchangé) ; migration de faim retirée 6,89/257,30. Cause : le chemin du cœur (migration de
+// faim, un pas par période au lieu du suivi à chaque tic) : 52 déplacements contre 34, détour par (30, 26) vers 210 s,
+// corps de 417 cellules contre 447 à 600 s, second nutriment pris plus tard (8,65 contre 21,38 à 360 s) ; le premier
+// monte plus haut (10,41 contre 5,44). Aucune sous-règle seule ne rend les quatre essais d'émergence : pas d'option.
 test('trésor : à deux nutriments, le cœur prélève chacun pour lui-même ; à 600 s, le trésor atteint au moins les valeurs d\'avant 7b0a447 (graines 1 à 3)', () => {
   const avant = { 1: [5.4, 404.1], 2: [44.1, 185.7], 3: [4.3, 277.1] };
   for (const graine of [1, 2, 3]) {

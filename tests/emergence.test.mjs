@@ -97,6 +97,10 @@ test('émergence : le tissu inutile se résorbe (le cordon de 11 cellules de lar
 // 6cb0382). Aucune option déclarée ne la rend : coeurMorceau 0 et faimCoeur −1 donnent les mêmes cellules ; sans les
 // pointes gelées ni l'absorption coupée du délié (règles sans option, essayées par mutation), 61 à 300 s et 157, 48, 27,
 // 119, 124 à 600 s : la partie se défait en déliés. Seuil inchangé : au directeur.
+// Bissection à l'intérieur de 05807ab (correction 5 du lot A, point 4) : le corps délié seul l'explique ; sans délié
+// (tDelie toujours −1 dans composerCorps, copie jetable) l'essai passe à 05807ab (77 cellules à 300 s, graine 2 ; 229,
+// 206, 16, 115, 90 à 600 s), et non sans cœur provisoire, sans migration de faim ou avec le cœur tué replacé (57).
+// Cette sous-règle n'explique pas les trois autres essais : pas d'option, au directeur.
 const EXPLO_PROTO = { 1: [63, 162], 2: [76, 145], 3: [52, 15], 4: [61, 115], 5: [52, 95] };
 const ISSUES_PARTAGEES = [1, 2];
 test('émergence : l\'exploration sans cible reste clairsemée, graine par graine comme le prototype (boîte ronde sans joueur, 600 s)', () => {
@@ -143,6 +147,11 @@ test('émergence : l\'exploration sans cible reste clairsemée, graine par grain
 // 0,352/0,432), échouent dès 05807ab (lot 0a, tâche 2 ; graine 1 0,397/0,395) et à chaque commit essayé ensuite. Options
 // déclarées essayées : coeurMorceau 0 (graine 1 0,389/0,360), faimCoeur −1 (0,415/0,344), les deux (chaque graine passe,
 // écart moyen 0,030 au lieu de 0,03 au moins, à l'arrondi près : échoue). Seuil inchangé : au directeur.
+// Bissection à l'intérieur de 05807ab (correction 5 du lot A, point 4) : graines 1 à 5, le cœur tué jamais replacé
+// l'explique ; replacé sur la cellule aux plus grosses veines (comme replacerCoeur à a7ef05d, copie jetable) l'essai
+// passe à 05807ab ; sans délié, sans provisoire, sans migration de faim ou à l'onde globale il échoue (graine 1
+// 0,397/0,395) ; délié et cœur tué neutralisés ensemble, écart moyen 0,026 : échoue. Graines 1 à 20 : aucune sous-règle
+// seule ne le rend (graine 6 0,41/0,34 avec les deux). Pas d'option, au directeur.
 const GRAINES_FAMINE = Array.from({ length: 20 }, (_, a) => a + 1);
 let famine = null;
 /** Joue la famine de chaque graine (une fois pour les deux essais qui suivent) ; rend les survies mesurées. */
