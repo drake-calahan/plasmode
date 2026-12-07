@@ -102,6 +102,21 @@ test('tenir : un gisement épuisé ne compte pas dans J1-08, même tenu', () => 
   assert.equal(monde.etat.gisements[A].epuise, true);
   assert.equal(gisementTenu(monde, org, A), true, 'A reste tenu');
   assert.deepEqual(cibleJ108(monde, org), { cibles: 0, relies: 0 });
+  // sansGisement compte aussi une seconde sans aucune cible (point 5 de la correction 4 du lot A : le mutant « relies === 0
+  // et cibles > 0 » passait toute la suite) ; la seconde, sans cible, est « reliée » et ne lance pas le compte
+  const c = compteurJ108();
+  assert.equal(c.seconde(monde, org), null);
+  assert.equal(c.sansGisement, 1, 'une seconde sans cible est une seconde sans gisement');
+  assert.equal(c.vues, 0);
+});
+
+test('J1-08 : sansGisement ne compte pas une seconde où le corps de coeurs[0] tient un gisement', () => {
+  const { monde, org } = scene();
+  jusquA(monde, 9);
+  assert.deepEqual(cibleJ108(monde, org), { cibles: 1, relies: 1 });
+  const c = compteurJ108();
+  assert.equal(c.seconde(monde, org), true);
+  assert.equal(c.sansGisement, 0); assert.equal(c.vues, 1);
 });
 
 // Droit au cœur provisoire (arbitrage 3 du directeur sur la correction 2 du lot A, 07/12, 14 h 50) : il se lit à la

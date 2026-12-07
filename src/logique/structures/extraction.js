@@ -472,7 +472,8 @@ function verser(X, a, d0, d1) {
 // calculés pour chaque segment, puis choisis. Un premier segment dont aucune cellule n'a de section, rencontré tard dans
 // une partie (scène disque graine 1, vers le tic 6 400), désoptimisait la fonction (« Insufficient type feedback for
 // generic keyed access ») ; interprétée, elle mettait en boîte 42 Kio par passe (correction 3 du lot A).
-function sectionSegment(X, k, w, pa, pb, a, b, d0, d1) {
+// (Exportée pour ses essais unitaires : tests/section-segment.test.mjs.)
+export function sectionSegment(X, k, w, pa, pb, a, b, d0, d1) {
   const { pnCell, pnSite, nSite, segCells, X5, sD, sDs, sQ, sLarg, sVol, sLen, gX, gY } = X, Tlo = X.Tlo, L = X.L;
   let xd = 0, xi = 0, xq = 0, xl = 0, xv = 0, nh = 0; const nb = d1 - d0;
   // section d'une cellule du squelette : sa conductance de veine ; à défaut (tissu sans veine, poche bouchée par la
