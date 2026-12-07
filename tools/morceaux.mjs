@@ -9,11 +9,14 @@
 //   12 000 tics). Au dernier tic où l'organisme vit : le sol (réserve, détritus compris) à 20 cellules ou moins (distance
 //   du § 0 : pas de 5 et 7 par le facteur de longueur des arêtes, murs bloquants) d'une cellule vivante, et le trésor.
 //   Seuil : aucune mort avec au moins 1 S de ce sol, sur chaque graine ; une partie sans mort passe.
-// - J1-08 (cœur relié, coeurMorceau = 0, la valeur du jeu) : la part des secondes (tics ≡ 9) où coeurs[0] est relié à
+// - J1-08 (cœur relié ; coeurMorceau à la valeur du jeu, 1 depuis l'arbitrage 1 du directeur sur le corps, alors que le
+//   cahier écrit « coeurMorceau = 0 » d'avant cet arbitrage : écart signalé dans docs/v2/j1/lot-a.md) : la part des
+//   secondes (tics ≡ 9) où coeurs[0] est relié à
 //   au moins la moitié des gisements atteints et non épuisés (une de leurs cellules dans son corps), comptée à partir du
 //   premier instant relié ; un instant sans tel gisement compte comme relié. Éveil et le scripté d'Éveil (graines 1 à
 //   10, 4 800 tics), la partie de référence et son joueur, la même boîte sans joueur (graines 1 à 5, 12 000 tics). Seuil :
-//   au moins 90 % sur chaque graine. La part du temps où le cœur est repu est publiée.
+//   au moins 90 % sur chaque graine. La part du temps où le cœur est repu est publiée. Une famine réelle (moins de 1 S
+//   de sol à 20 cellules d'une cellule vivante) termine la mesure à son tic, publié (`famine`).
 //
 // partie : partie de référence avec son joueur scripté ; explo : la même sans joueur (le corps ne fait qu'explorer).
 // Chaque seconde : morceaux du corps (composantes connexes par des pas ouverts, monde.js : ouverte), grains reliés au
@@ -133,15 +136,22 @@ export function partie07(spec) {
   return r;
 }
 
-/** J1-08 sur une partie : rend { part (relié), repu (part du temps repu), secondes, passe }. */
+/**
+ * J1-08 sur une partie : rend { part (relié), secondesComptees, repu (part du temps repu), famine, passe }. Une famine
+ * réelle (plus de sol à portée : moins de 1 S de sol, détritus compris, à 20 cellules ou moins d'une cellule vivante,
+ * distance du § 0, comme J1-07) termine la mesure au tic de la famine, publié dans `famine` (null sans famine) ; elle
+ * n'excuse pas les secondes non reliées d'avant, qui restent comptées (arbitrage 2 du directeur sur le rapport du lot A).
+ */
 export function partie08(spec) {
-  let vues = 0, reliees = 0, depart = false, repu = 0, secondes = 0;
+  let vues = 0, reliees = 0, depart = false, repu = 0, secondes = 0, famine = null, calc = null, sources = null;
   const { P, temps } = jouer({
     ...spec,
     suivre: (P, ev, t) => {
-      if (t % 10 !== 9) return;
+      if (t % 10 !== 9 || famine !== null) return;
       const m = mondeDe(P), org = m.organismes[1], H = org.etat.coeurs[0];
       if (org.n === 0 || !H) return;
+      if (calc === null) { calc = creerDistances(m.L, m.H); sources = new Int32Array(m.N); }
+      if (solProche(m, org, calc, sources, 20) < 1) { famine = m.tic - 1; return; }
       secondes++; if (H.repu[0]) repu++;
       const c = H.cellule, lab = m.corps[c];
       let cibles = 0, relies = 0;
@@ -162,7 +172,7 @@ export function partie08(spec) {
     },
   });
   const part = vues ? reliees / vues : null;
-  return { part, secondesComptees: vues, repu: secondes ? repu / secondes : null, issue: etatPartie(P), passe: part === null || part >= 0.9, empreinte: empreintePartie(P), temps };
+  return { part, secondesComptees: vues, repu: secondes ? repu / secondes : null, famine, issue: etatPartie(P), passe: part === null || part >= 0.9, empreinte: empreintePartie(P), temps };
 }
 
 const PARTIES = {
@@ -203,7 +213,7 @@ function criteres(args) {
   const resume = { critere: o.critere, parties: lignes.length, passe: lignes.every(l => l.passe), echecs: lignes.filter(l => !l.passe).map(l => `${l.partie} ${l.graine}`), temps: lignes.reduce((a, l) => a + l.temps, 0) };
   if (o.critere === 8) for (const nom of Object.keys(T)) {
     const v = lignes.filter(l => l.partie === nom && l.part !== null);
-    if (v.length) resume[nom] = { part: { moyenne: v.reduce((a, l) => a + l.part, 0) / v.length, min: Math.min(...v.map(l => l.part)), max: Math.max(...v.map(l => l.part)) }, repu: v.reduce((a, l) => a + (l.repu ?? 0), 0) / v.length };
+    if (v.length) resume[nom] = { part: { moyenne: v.reduce((a, l) => a + l.part, 0) / v.length, min: Math.min(...v.map(l => l.part)), max: Math.max(...v.map(l => l.part)) }, repu: v.reduce((a, l) => a + (l.repu ?? 0), 0) / v.length, famines: lignes.filter(l => l.partie === nom && l.famine !== null).map(l => ({ graine: l.graine, tic: l.famine })) };
   }
   if (o.critere === 7) resume.morts = lignes.filter(l => l.mort !== null).map(l => ({ partie: l.partie, graine: l.graine, tic: l.mort, solProche: l.dernier && l.dernier.solProche, tresor: l.dernier && l.dernier.tresor }));
   console.log(JSON.stringify({ resume }));
