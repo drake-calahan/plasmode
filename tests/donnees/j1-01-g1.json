@@ -29,8 +29,8 @@
    "tic": 360,
    "commande": {
     "type": "appeler",
-    "x": 12,
-    "y": 49,
+    "x": 26,
+    "y": 78,
     "typeAppel": "etendue",
     "org": 1
    }
@@ -49,44 +49,54 @@
    "tic": 960,
    "commande": {
     "type": "appeler",
-    "x": 23,
-    "y": 81,
+    "x": 12,
+    "y": 49,
     "typeAppel": "etendue",
+    "org": 1
+   }
+  },
+  {
+   "tic": 1200,
+   "commande": {
+    "type": "remplacer",
+    "epingle": 3,
+    "x": 30,
+    "y": 74,
     "org": 1
    }
   },
   {
    "tic": 1680,
    "commande": {
-    "type": "remplacer",
-    "epingle": 3,
+    "type": "appeler",
     "x": 10,
     "y": 52,
-    "org": 1
-   }
-  },
-  {
-   "tic": 3000,
-   "commande": {
-    "type": "appeler",
-    "x": 27,
-    "y": 77,
     "typeAppel": "gisement",
     "org": 1
    }
   },
   {
-   "tic": 3300,
+   "tic": 3180,
    "commande": {
-    "type": "remplacer",
-    "epingle": 5,
+    "type": "appeler",
     "x": 68,
     "y": 52,
+    "typeAppel": "gisement",
     "org": 1
    }
   },
   {
-   "tic": 4440,
+   "tic": 3420,
+   "commande": {
+    "type": "appeler",
+    "x": 68,
+    "y": 52,
+    "typeAppel": "gisement",
+    "org": 1
+   }
+  },
+  {
+   "tic": 3960,
    "commande": {
     "type": "appeler",
     "x": 68,
@@ -97,19 +107,19 @@
   }
  ],
  "empreintes": [
-  919277764,
-  3735388054,
-  4223937180,
-  2280491960,
-  2001618838,
-  36230686,
-  3136773027,
-  3985599627
+  637256519,
+  3034554561,
+  3780786353,
+  1374091843,
+  1611344892,
+  3691108543,
+  168308436,
+  3709658613
  ],
  "issue": {
   "etat": "gagne",
   "tic": 4799,
   "cause": "objectif",
-  "pic": 286
+  "pic": 358
  }
 }

@@ -6,7 +6,7 @@
     { "numero": 1, "x": 68, "y": 52, "rayon": 2, "parCellule": 18, "richesse10": 15, "odorat": 6 },
     { "numero": 2, "x": 72, "y": 30, "rayon": 2, "parCellule": 37, "richesse10": 15, "odorat": 6 },
     { "numero": 3, "x": 10, "y": 52, "rayon": 2, "parCellule": 92, "richesse10": 20, "odorat": 6 },
-    { "numero": 4, "x": 27, "y": 77, "rayon": 2, "parCellule": 37, "richesse10": 15, "odorat": 6 } ],
+    { "numero": 4, "x": 30, "y": 74, "rayon": 2, "parCellule": 37, "richesse10": 15, "odorat": 6 } ],
   "notions": ["appel"], "fin": 4800,
   "objectif": { "type": "flocons", "n": 3, "exclus": [0] },
   "observateur": null, "vigilanceDepart": 0, "curiositeDepart": 1, "zonesCachees": [] }

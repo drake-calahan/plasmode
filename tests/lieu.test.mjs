@@ -29,8 +29,9 @@ test('lieu : l\'empreinte de la grille d\'Éveil (murs et gisements) est celle �
   const monde = chargerLieu(eveil(), { graine: 1 });
   assert.equal(monde.L, 104); assert.equal(monde.H, 104);
   // valeur calculée à part, d'après le § 4.1 et le § 4.2 (murs hors du disque de rayon 50, gisements de rayon 2 numérotés
-  // à partir de 1 dans le monde), avant l'écriture de charger.js
-  assert.equal(empreinte(monde.mur, monde.gisement), 1980263045);
+  // à partir de 1 dans le monde), avant l'écriture de charger.js : 1 980 263 045 avec F4 en (27, 77) ; refaite de même
+  // (le même calcul redonne l'ancienne valeur) après le réglage de la tâche 7, F4 en (30, 74)
+  assert.equal(empreinte(monde.mur, monde.gisement), 1334378773);
   for (let x = 0; x < monde.L; x++) { assert.equal(monde.mur[x], 1); assert.equal(monde.mur[(monde.H - 1) * monde.L + x], 1); }
   for (let y = 0; y < monde.H; y++) { assert.equal(monde.mur[y * monde.L], 1); assert.equal(monde.mur[y * monde.L + monde.L - 1], 1); }
   let libres = 0; for (let i = 0; i < monde.N; i++) libres += monde.mur[i] === 0 ? 1 : 0;
@@ -78,7 +79,7 @@ test('lieu : F0 et F1 sont révélés au chargement (gisementRevele au tic 0) ; 
   const monde = chargerLieu(eveil(), { graine: 1 }), W = monde.L;
   assert.equal(monde.gisement[52 * W + 52], 1, 'F0 : numéro 1 dans le monde (numéro du lieu + 1)');
   assert.equal(monde.gisement[52 * W + 68], 2);
-  assert.equal(monde.gisement[77 * W + 27], 5);
+  assert.equal(monde.gisement[74 * W + 30], 5, 'F4 en (30, 74) : réglage de la tâche 7 (§ 2.4, repli 1 ; § 4.2 : (27, 77))');
   const reveles = monde.evenements.filter(e => e.type === 'gisementRevele');
   assert.deepEqual(reveles.map(e => [e.tic, e.gisement]), [[0, 1], [0, 2]]);
   assert.equal(monde.organismes[1].revele[30 * W + 72], 0, 'F2 est caché au départ');

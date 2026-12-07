@@ -89,7 +89,7 @@ test('automates : le scripté minimal décide aux tics ≡ 9 (commandes au tic �
 });
 
 test('automates : le joueur de la chronique appelle F1 au tic 0, puis F2 et la tache de F4 au gisementRevele de F2, puis remplace F4 par F3 100 tics plus tard', () => {
-  assert.deepEqual(REPERES.map(r => [r.x, r.y]), [[52, 52], [68, 52], [72, 30], [10, 52], [27, 77]]);
+  assert.deepEqual(REPERES.map(r => [r.x, r.y]), [[52, 52], [68, 52], [72, 30], [10, 52], [30, 74]]);
   const P = creerPartie(eveil());
   const revele = [];
   const A = creerAutomate('chronique');

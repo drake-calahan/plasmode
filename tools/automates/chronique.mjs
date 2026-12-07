@@ -8,10 +8,10 @@
 // de l'interface (§ 3.4). Une commande refusée (aucun jeton, par exemple) reste au journal, comme l'interface la jouerait.
 import { soumettreJoueur, tableau, etatPartie } from '../../src/jeu/partie.js';
 
-/** Les repères F0 à F4 : centres des flocons d'Éveil (§ 4.2). */
+/** Les repères F0 à F4 : centres des flocons d'Éveil (§ 4.2 ; F4 en (30, 74) depuis le réglage de la tâche 7). */
 export const REPERES = Object.freeze([
   { numero: 0, x: 52, y: 52 }, { numero: 1, x: 68, y: 52 }, { numero: 2, x: 72, y: 30 }, { numero: 3, x: 10, y: 52 },
-  { numero: 4, x: 27, y: 77 },
+  { numero: 4, x: 30, y: 74 },
 ]);
 /** Le remplacement de F4 par F3 vient 100 tics après le gisementRevele de F2 (valeur posée sans mesure, § 2.4). */
 export const DELAI_REMPLACEMENT = 100;
