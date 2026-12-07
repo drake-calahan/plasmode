@@ -9,7 +9,7 @@ import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { creerAlea } from '../src/logique/alea.js';
 import {
   selectionner, cibleAppel, loupeOuverte, surCorps, rayonCoeur, memeCible, sousLeDoigt, RAYON_EPINGLE, PORTEE_STRUCTURE, ECHELLE_LOUPE,
-  PUCES,
+  PUCES, ligneStructure,
 } from '../src/interface/selection.js';
 import { trameEveil, segment, etatsEveil, ticInstant } from './aides/eveil-trame.mjs';
 import { toucherGraine, regleD13, wilson, cameraTouchers, ciblesDe } from './aides/touchers.mjs';
@@ -71,6 +71,27 @@ test('sélection : une structure est candidate quand une cellule de son empreint
   assert.deepEqual(resume(selectionner(v, 67 + d - 0.01, 52 - d + 0.01, E, AIMANT)), ['structure 9']);
   const s = selectionner(v, 58.5, 54.4, E, AIMANT).candidats[0];
   assert.deepEqual({ genre: s.genre, numero: s.numero, rang: s.rang, x: s.x, y: s.y }, { genre: 'structure', numero: 7, rang: 1, x: 59, y: 52 });
+});
+
+// Contrôle final du lot C (graine 8 de J1-01, tic 2 400) : le Tronc 6 couvre des cellules que le champ 4 donne au Tronc 3,
+// qui passe avant lui dans l'ordre de la Sélection ; il n'a plus aucune cellule au champ 4, mais sa puce est dessinée. Le
+// toucher sur cette puce doit pouvoir le désigner : la cellule de la puce compte avec l'empreinte.
+test('sélection : une structure sans cellule au champ 4 (couverte par une autre) reste candidate par la cellule de sa puce', () => {
+  const T3 = { numero: 3, t: 'tronc', cellules: segment(30, 70, 44, 70) }, T6 = { numero: 6, t: 'tronc', cellules: segment(34, 70, 38, 70) };
+  const v = lire({ corps: [...segment(30, 70, 44, 70), ...segment(52, 52, 52, 70), ...segment(31, 70, 52, 70)], structures: [T3, T6] });
+  const ligne6 = ligneStructure(v, 6, 0);
+  assert.ok(ligne6 >= 0, 'le Tronc 6 est au champ 15');
+  let a6 = 0;
+  for (let i = 0; i < v.N; i++) if (v.structure[i] === ligne6 + 1) a6++;
+  assert.equal(a6, 0, 'le Tronc 6 n\'a aucune cellule au champ 4');
+  const sel = selectionner(v, 36.5, 70.5, E, AIMANT);
+  assert.deepEqual(resume(sel), ['structure 3', 'structure 6']);
+  assert.equal(sel.candidats[1].distance, 0, 'sur la cellule de sa puce');
+  // à plus de 1,5 cellule de la puce et de toute cellule du Tronc 6, seul le Tronc 3 reste
+  assert.deepEqual(resume(selectionner(v, 41.5, 70.5, E, AIMANT)), ['structure 3']);
+  // la loupe s'ouvre (deux candidats, cellule de 7 px), et le doigt sur la puce y choisit le Tronc 3 (priorité à égalité),
+  // le Tronc 6 étant dans les puces
+  assert.equal(loupeOuverte(sel, E), true);
 });
 
 test('sélection : priorité épingle > cœur > structures, et entre structures l\'ordre de la Sélection', () => {

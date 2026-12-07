@@ -3,14 +3,15 @@
 // est en (x + 0,5, y + 0,5)) ; `echelle` est la taille d'une cellule à l'écran en pixels, `aimant` le rayon de l'aimant
 // du pointeur en pixels (14 au doigt, 3 à la souris, § 6.1).
 //
-// La priorité dans l'aimant : épingle > cœur > structure dont l'empreinte (champ 4) a une cellule à 1,5 cellule au plus du
-// toucher ; entre épingles, la plus proche ; entre structures, l'ordre de la Sélection, celui du champ 15. Une épingle est
+// La priorité dans l'aimant : épingle > cœur > structure dont l'empreinte (champ 4) ou la cellule de la puce (champ 15) est
+// à 1,5 cellule au plus du toucher (le champ 4 ne porte qu'un rang par cellule : une structure couverte par une autre n'y
+// garde parfois aucune cellule, mais sa puce est dessinée) ; entre épingles, la plus proche ; entre structures, l'ordre de la Sélection, celui du champ 15. Une épingle est
 // dans l'aimant quand le toucher est à aimant + RAYON_EPINGLE px au plus de son centre (le glyphe que dessine la lentille) ;
 // un cœur, à aimant px au plus de son disque (0,6 cellule, 1 cellule gonflé : trésor S au plafond S, § 7.6 B3). La
 // distance d'un toucher à une cellule est celle qui le sépare du carré de la cellule.
 import {
   JOUEUR, PROPRIO_MUR, VIDE, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_TRESOR, CO_PLAFOND, CO_LARGEUR, CO_LIGNES,
-  ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_LARGEUR, ST_LIGNES,
+  ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_LARGEUR, ST_LIGNES, GI_NUMERO, GI_X, GI_Y, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe,
 } from './lecteur-trame.js';
 import { gisementDe, tacheDe } from './vue-ecran.js';
 
@@ -18,7 +19,7 @@ import { gisementDe, tacheDe } from './vue-ecran.js';
 export const RAYON_EPINGLE = 8;
 /** Le rayon du disque du cœur, en cellules, et celui du cœur gonflé. */
 export const RAYON_COEUR = 0.6, RAYON_COEUR_GONFLE = 1;
-/** Une structure est candidate quand une cellule de son empreinte est à 1,5 cellule au plus du toucher. */
+/** Une structure est candidate quand une cellule de son empreinte, ou celle de sa puce, est à 1,5 cellule au plus du toucher. */
 export const PORTEE_STRUCTURE = 1.5;
 /** La loupe de sélection s'ouvre sur deux candidats au moins quand une cellule fait moins de 8 px. */
 export const ECHELLE_LOUPE = 8;
@@ -66,7 +67,7 @@ export function rayonCoeur(vue, rang) {
  * Ce que désigne un toucher au point (x, y) du monde : `{ candidats, cellule, proprio, gisement, tache }`.
  * - candidats : dans l'ordre de la priorité, `{ genre: 'epingle', rang, numero, x, y, distance }` (distance au centre, en
  *   px), `{ genre: 'coeur', rang, x, y, distance }` (rang dans coeurs[]), `{ genre: 'structure', rang, numero, type, x, y,
- *   distance }` (rang au champ 15, x et y de la puce, distance à l'empreinte en cellules) ;
+ *   distance }` (rang au champ 15, x et y de la puce, distance à l'empreinte ou à la cellule de la puce, en cellules) ;
  * - cellule : l'indice de la cellule sous le toucher (−1 hors de la maille), proprio son propriétaire (−1 hors de la
  *   maille), gisement et tache les rangs des lignes des champs 7 et 8 qui la couvrent (−1 sinon).
  */
@@ -107,7 +108,12 @@ export function selectionner(vue, x, y, echelle, aimant) {
   }
   for (let r = 0; r < ST_LIGNES; r++) {
     const b = r * ST_LARGEUR, numero = vue.structures[b + ST_NUMERO], type = vue.structures[b + ST_TYPE];
-    if (portee[r] === Infinity || numero === VIDE || !enScene(type)) continue;
+    if (numero === VIDE || !enScene(type)) continue;
+    // la cellule de la puce compte avec l'empreinte : une structure dont toutes les cellules sont données à une autre au
+    // champ 4 (qui ne porte qu'un rang par cellule) n'y a plus rien, mais sa puce est dessinée et se touche
+    const dp = distanceCellule(x, y, vue.structures[b + ST_X], vue.structures[b + ST_Y]);
+    if (dp <= PORTEE_STRUCTURE && dp < portee[r]) portee[r] = dp;
+    if (portee[r] === Infinity) continue;
     candidats.push({ genre: 'structure', rang: r, numero, t: type & 15, type, x: vue.structures[b + ST_X], y: vue.structures[b + ST_Y], distance: portee[r] });
   }
   return resultat;
@@ -161,6 +167,34 @@ export function cibleAppel(vue, x, y, echelle, aimant) {
   }
   if (meilleure >= 0) return { x: meilleure % W, y: (meilleure - (meilleure % W)) / W, typeAppel: 'gisement' };
   return { x: cx, y: cy, typeAppel: 'etendue' };
+}
+
+/**
+ * Le flocon révélé dessiné sous le point (x, y) : la lentille dessine un flocon de rayon r comme un cercle de rayon r + ½
+ * autour du centre de sa cellule, plus large que le disque des cellules de la règle (gisementDe : centre de la cellule à r
+ * au plus). Rend `{ x, y, typeAppel: 'gisement' }`, la cellule du disque la plus proche du point (à égalité, le plus petit
+ * indice), pour le premier flocon dont le cercle dessiné contient le point (le plus petit numéro) ; null sinon. Sert au
+ * toucher sur son propre corps, où l'aimant n'attire pas : le doigt n'y vise que ce qui est dessiné.
+ */
+export function floconDessine(vue, x, y) {
+  if (!fini(x) || !fini(y)) return null;
+  const G = vue.gisements, W = vue.W;
+  let ligne = -1, numero = 0;
+  for (let r = 0; r < GI_LIGNES; r++) {
+    const b = r * GI_LARGEUR, n = G[b + GI_NUMERO];
+    if (n < 0) continue;
+    const rc = rayonDe(G[b + GI_TENU_RAYON]) + 0.5;
+    if (Math.hypot(x - G[b + GI_X] - 0.5, y - G[b + GI_Y] - 0.5) <= rc && (ligne < 0 || n < numero)) { ligne = r; numero = n; }
+  }
+  if (ligne < 0) return null;
+  const b = ligne * GI_LARGEUR, gx = G[b + GI_X], gy = G[b + GI_Y], rayon = rayonDe(G[b + GI_TENU_RAYON]), R = Math.floor(rayon);
+  let meilleure = -1, dMin = Infinity;
+  for (let j = Math.max(0, gy - R); j <= Math.min(vue.H - 1, gy + R); j++) for (let i = Math.max(0, gx - R); i <= Math.min(W - 1, gx + R); i++) {
+    if ((i - gx) ** 2 + (j - gy) ** 2 > rayon * rayon || vue.proprio[j * W + i] === PROPRIO_MUR) continue;
+    const d = distanceCellule(x, y, i, j), c = j * W + i;
+    if (d < dMin || (d === dMin && c < meilleure)) { dMin = d; meilleure = c; }
+  }
+  return meilleure < 0 ? null : { x: meilleure % W, y: (meilleure - (meilleure % W)) / W, typeAppel: 'gisement' };
 }
 
 /** Le point (x, y) est-il à `rayon` cellules au plus d'une cellule du joueur (le départ d'un glisser, § 6.1) ? */

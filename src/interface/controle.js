@@ -19,16 +19,16 @@
 //   Temps, Lentille               agissent dans tous les états
 // Dans la loupe, « sous le doigt » est la forme dessinée la plus proche du doigt, à l'aimant près, à l'échelle de la loupe
 // (sousLeDoigt de selection.js) ; sans forme sous le doigt, le toucher vaut celui du sol, du flocon ou de la tache.
-// Toucher son propre corps hors de toute cible ne produit rien : sur son corps, seule une cellule d'un flocon révélé est
-// une cible (l'Appel sur lui), et l'aimant n'y attire pas. Une puce ouvre son candidat ; toucher la puce ouverte passe au
-// suivant. Échap ferme l'état le plus haut. Les boutons de l'écran (hud.js) passent par bouton(nom, k) : en plus des
+// Toucher son propre corps hors de toute cible ne produit rien : sur son corps, seul un flocon révélé est une cible (l'Appel
+// sur lui, dans le cercle que la lentille en dessine), et l'aimant n'y attire pas. Une puce ouvre son candidat ; toucher
+// la puce ouverte passe au suivant. Échap ferme l'état le plus haut. Les boutons de l'écran (hud.js) passent par bouton(nom, k) : en plus des
 // boutons de coin et de la feuille, l'épingle choisie dans la question et la puce qui nomme une structure.
 import { creerGestes, TOUCHES_J1 } from './gestes.js';
 import {
   versMonde, versEcran, zoomer as zoomerCamera, deplacer as deplacerCamera, changerPalier, allerAuPalier, palierProche, dansMarges,
   garderAuDessus, animer,
 } from './camera.js';
-import { selectionner, sousLeDoigt, cibleAppel, loupeOuverte, surCorps, memeCible, ligneStructure, PUCES } from './selection.js';
+import { selectionner, sousLeDoigt, cibleAppel, loupeOuverte, surCorps, memeCible, ligneStructure, floconDessine, PUCES } from './selection.js';
 import { jetonsVus, gisementDe } from './vue-ecran.js';
 import { JOUEUR, PROPRIO_MUR, VIDE, EP_NUMERO, EP_LARGEUR, EP_LIGNES, CO_X, CO_LARGEUR, ST_LARGEUR, ST_TYPE } from './lecteur-trame.js';
 
@@ -107,13 +107,14 @@ export function creerControle({ camera, soumettre = () => {}, regler = () => {},
   }
 
   // Un toucher hors de toute forme, au point du monde w : l'Appel sur le sol, la tache ou le flocon révélé ; rien dehors, sur
-  // un mur, ni sur son corps, sauf sur une cellule d'un flocon révélé (sans l'aimant, qui n'attire que depuis le dehors).
+  // un mur, ni sur son corps, sauf sur un flocon révélé : une cellule de son disque, ou le cercle que la lentille dessine
+  // (rayon + ½, floconDessine) ; sans l'aimant, qui n'attire que depuis le dehors.
   function toucherSol(w, echelle) {
     const x = Math.floor(w.x), y = Math.floor(w.y);
     if (!(x >= 0 && y >= 0 && x < vue.W && y < vue.H)) return;
     const i = y * vue.W + x, p = vue.proprio[i];
     if (p === PROPRIO_MUR) return;
-    if (p === JOUEUR) { if (gisementDe(vue, i) >= 0) appel({ x, y, typeAppel: 'gisement' }); return; }
+    if (p === JOUEUR) { appel(gisementDe(vue, i) >= 0 ? { x, y, typeAppel: 'gisement' } : floconDessine(vue, w.x, w.y)); return; }
     appel(cibleAppel(vue, w.x, w.y, echelle, aimant()));
   }
 
