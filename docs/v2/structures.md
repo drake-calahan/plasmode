@@ -507,7 +507,11 @@ dans le code ; chacune établie par une expérience (outils jetables, hors du d�
   par passe sans événement, dont 5 au-dessus de 1 024 ; 300 premières passes, de 204 à 562 Kio ; part de la passe dans
   le tic, de 0,45 à 1,32 % (le reste du tic compté de 43,8 à 84,6 Mio). Sur le code corrigé, le premier ramassage après
   la création de la scène tombe chaque fois dans l'étalonnage (relevé à vide de −12 376 à −14 829 octets, de 12 894 à
-  15 434 octets par passe sur 12 essais) : cette mesure ne pouvait pas juger le code. S'y ajoutaient le code compilé en
+  15 434 octets par passe sur 12 essais) : cette mesure ne pouvait pas juger le code. Sans ramassage dans l'étalonnage,
+  elle penchait dans l'autre sens : le relevé à vide (de 193 à 239 octets) était retranché de chaque fenêtre, alors qu'un
+  relevé ne coûte rien en régime établi ((a − z) = 0 dans 114 012 fenêtres sur 115 016) ; les « 300 à 500 octets » d'avant
+  sous-estimaient donc la passe d'environ 150 octets (code d'avant ces corrections : de 314 à 383 octets avec l'ancienne
+  mesure sans ramassage, 484 avec la nouvelle). S'y ajoutaient le code compilé en
   tâche de fond installé pendant une étape (un objet du tas que l'étape n'alloue pas) et, sous charge, des compilations
   que des passes enchaînées sans attente laissaient en suspens. Mesure de l'essai désormais : trois relevés faits par le
   même appel dans une petite boucle, à vide (z), avant (a) et après l'étape (b), octets (b − a) − (a − z) ; une fenêtre
@@ -558,6 +562,21 @@ passe en moyenne), dont `ajouterAuNoeud` compilé pendant la chauffe ou vers la 
 512 à 519 octets, 300 premières passes et part du tic inchangées). L'essai des graphes maillés garde l'ancienne façon de
 mesurer (relevé à vide étalonné, compilations installées pendant les fenêtres) : totaux par monde de 1,8 à 59 Kio sur 40
 essais sous charge (tolérance 64 Kio), de 5,1 à 48,8 Kio sur 16 essais avant ces corrections.
+
+Réserves du contrôle de cette correction (07/12), qui l'accepte :
+
+- `calculer` est une méthode : un appelant qui la détache (`const { dist, calculer } = creerDistances(…)`) ne marche plus
+  (« Cannot read properties of undefined »). On écrit `const calc = creerDistances(L, H), dist = calc.dist;` puis
+  `calc.calculer(…)`. Ne pas rendre de fonction liée à chaque calculateur : ce serait de nouveau une fonction par monde.
+- Un reste rare de dépendance au temps : deux exécutions de variantes instrumentées du code corrigé ont donné 550,6 et
+  514,0 octets par passe (passes 401 à 1 000 à 339 octets au lieu de 218), sans que la fonction en cause soit trouvée ;
+  les 55 exécutions du script exact de l'essai, sous charge, restent de 456 à 485 octets.
+- Angle mort, antérieur à cette correction : `heapUsed` ne voit pas le stockage hors tas des tableaux typés (un
+  `Float64Array(200)` créé à chaque passe, 1 600 octets de données, ne monte la moyenne que de 6 octets). Un essai à
+  venir devra compter aussi `arrayBuffers` de `process.memoryUsage()`.
+- L'intégration continue fixe Node 22. Sous Node 24 (Maglev actif), l'essai passe, mais la part de la passe dans le tic
+  monte à 1,59 % pour une tolérance de 1,72 % (de 1,14 à 1,17 % sous Node 22) : à revoir à la prochaine montée de
+  version, sans toucher à la tolérance.
 
 Mesures du tour 1 (meilleur et pire de trois essais pour la partie neuve, un essai ailleurs ; charge de 0,2 à 1,6) :
 
