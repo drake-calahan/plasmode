@@ -9,7 +9,7 @@
 //   séparé sans coupe dans le plus grand morceau, et le statut délié ; à chaque tic, la migration de faim, qui fait ses pas aux tics ≡ 59 mod 60 ; une fois par seconde,
 //   cœurs provisoires et fontes : coeur.js, etapeCoeurs) → (une fois par seconde : le mucus s'efface, les gisements sont
 //   recomptés et annoncés, les Appels atteints sont retirés) → passe des structures de l'organisme o, d'un seul tenant,
-//   aux tics ≡ 2o − 1 mod 10 (structures/) → bilans (sommes faites à chaque tic, écrites une fois par seconde ; bilan du
+//   aux tics ≡ 2o − 1 mod 10 (structures/) → objectifs (la règle du lieu : lieux/regle.js) → bilans (sommes faites à chaque tic, écrites une fois par seconde ; bilan du
 //   pouls à sa fin).
 // « Une fois par seconde » : au tic de reste 9. Une étape d'une fois par seconde reste interprétée pendant des milliers de
 // tics, et l'interpréteur met en boîte chaque nombre à virgule qu'il calcule (une allocation) : celles qui calculent avec
@@ -31,6 +31,7 @@ import { installerIntention, verifierIntentions, finirVerrous } from './intentio
 import { installerCommandes } from './commandes.js';
 import { installerBilans, faireBilans } from './bilan.js';
 import { installerStructures } from './structures/index.js';
+import { etapeObjectifs } from './lieux/regle.js';
 
 /** Options des règles (communes à tous les organismes, gardées dans monde.etat.regles). */
 export const REGLES = {
@@ -76,6 +77,9 @@ export function installerRegles(monde, options = {}) {
   etape(monde, 'gisements', releverGisements, { periode: 10, phase: 9 });
   etape(monde, 'intentions', verifierIntentions, { periode: 10, phase: 9 });
   if (structures !== false) installerStructures(monde, structures);
+  // la règle du lieu (lieux/regle.js ; cahier du jalon 1, § 4.6) : défaites à chaque tic, objectif aux tics ≡ 0 (mod 10),
+  // fin datée au tic fin − 1 ; rien sur un monde sans lieu
+  etape(monde, 'objectifs', etapeObjectifs);
   // les bilans ne sont écrits qu'une fois par seconde (tic de reste 9), mais leurs sommes sont faites à chaque tic (bilan.js)
   etape(monde, 'bilans', m => faireBilans(m, m.tic % 10 === 9));
   installerCommandes(monde);

@@ -104,7 +104,7 @@ pas d'étape au jalon 1 ; les objectifs sont au lot A, hors de `src/logique/`). 
 `creerMonde`, applique les commandes en attente, dans l'ordre de soumission (§ 4), et ne joue que si la file n'est pas
 vide ; les autres sont celles que pose `installerRegles`, qui place `jetons` avant elle :
 
-Ordre du tic : `jetons` → `commandes` (si la file n'est pas vide) → `pouls` → `pointes` → `transport` → `veines` → `tissu` → `croissance` → `morts` → `enterrer` → `coeurs` → `mucus` (1/s) → `gisements` (1/s) → `intentions` (1/s) → `structuresDues` → `structures` (aux tics de passe) → `bilans`
+Ordre du tic : `jetons` → `commandes` (si la file n'est pas vide) → `pouls` → `pointes` → `transport` → `veines` → `tissu` → `croissance` → `morts` → `enterrer` → `coeurs` → `mucus` (1/s) → `gisements` (1/s) → `intentions` (1/s) → `structuresDues` → `structures` (aux tics de passe) → `objectifs` → `bilans`
 
 puis le numéro du tic augmente de 1. Une étape d'une fois par seconde tourne au tic dont le numéro (avant l'incrément)
 a pour reste 9 modulo 10 : le dernier tic de chaque seconde (tics 9, 19, 29…). `bilans` tourne à chaque tic mais n'écrit
@@ -131,6 +131,7 @@ provisoires à ce tic-là, et la migration de faim, calculée à chaque tic, ne 
 | `intentions` | `verifierIntentions` (`intention.js`) | épingles atteintes retirées, leurs jetons libres | 3.10 |
 | `structuresDues` | (`structures/installation.js`) | fait jouer `structures` à ce tic s'il est celui de la passe d'un organisme : tic ≡ 2o − 1 (mod 10) pour l'organisme o | [structures.md](structures.md) |
 | `structures` | `passeDuTic` (`structures/installation.js`) | la passe de l'organisme o, d'un seul tenant, aux tics ≡ 2o − 1 (mod 10) : reconnaissance des structures de son réseau, sans effet sur le corps ; absente (avec `structuresDues`) si `installerRegles` reçoit `structures: false`. Suivi selon D5 (lot 0b, tâche 13) : une structure absente reste visible 10 passes, quel que soit son type, latente jusqu'à 25 (55 pour Pont et Charnière), puis finie ; elle finit aussitôt si une cellule de son empreinte est morte ou si une arête entre deux de ses cellules a été coupée depuis sa dernière observation ; toute fin est datée de la dernière observation. Démentis par le nœud entier (lot 0b, restes du contrôle des structures) : une structure en sursis n'est jamais affichée sur une structure contraire observée qui passe par le même nœud, son disque de gisement et les jonctions qu'il a absorbées compris. Un gisement épuisé reste un site, et son amas ne change pas | [structures.md](structures.md), § 2 et § 5 |
+| `objectifs` | `etapeObjectifs` (`lieux/regle.js`) | règle du lieu (§ 3.2 du cahier du jalon 1) : débits des gisements à chaque tic ≡ 59, défaites plusDeCellule et plusDeCoeur, flocons tenus et objectif aux tics ≡ 0 (cellules reliées à un cœur non provisoire, au moins `TENU_MIN` = 8 sur le gisement), fin datée ; sans effet si le monde n'a pas de lieu | jalon 1 |
 | `bilans` | `faireBilans` (`bilan.js`) | bilan de la seconde, bilan du pouls à sa fin, organisme mort | 3.11 |
 
 Les étapes `pouls`, `pointes`, `transport`, `veines`, `tissu` et la première phase de `croissance` servent les
