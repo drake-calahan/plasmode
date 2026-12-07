@@ -648,7 +648,7 @@ tous les cœurs de `coeurs[]` : une composante du corps qui en porte un n'est pa
   Fontes d'abord, du plus grand rang au plus petit : un cœur provisoire dont le corps est celui d'un autre cœur fond dans
   le premier cœur non provisoire de ce corps (rang dans `coeurs[]`), sinon dans le provisoire de plus petit rang (entre
   deux provisoires, celui de plus grand rang fond) : sa cellule redevient tissu ; son trésor passe à l'autre cœur jusqu'au
-  plafond de celui-ci, l'excédent va au Lobe gras de l'autre cœur, et ce qui n'y trouve pas place brûle (`cumul.pertes`) ;
+  plafond de celui-ci, l'excédent va au Lobe gras de l'autre cœur, et ce qui n'y trouve pas place brûle (`cumul.tropPlein`, la ligne L6 du bilan du pouls, et non `cumul.pertes`, L4, celle du tissu) ;
   il quitte `coeurs[]` (les suivants avancent d'un rang) ; `coeurFondu` { coeur, recoit } (rangs d'avant son départ).
   Puis naissances : un corps délié depuis 180 tics au moins (tic − le plus petit `tDelie` du corps ≥ 180), d'au moins
   30 cellules, dont une porte un gisement non épuisé, reçoit un cœur provisoire sur sa cellule de plus grand `vol` (la plus
