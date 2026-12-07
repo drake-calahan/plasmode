@@ -14,6 +14,7 @@ import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { relever, decrireManques } from './aides/lexique.mjs';
 import { trameEveil, goutte, segment, puce } from './aides/eveil-trame.mjs';
 import { creerDocument, chercher, role, visible } from './aides/dom.mjs';
+import { attentePouls } from '../src/interface/textes/eveil.js';
 
 const lecteur = creerLecteur();
 const vueDe = o => lecteur.lire(trameEveil(o));
@@ -82,6 +83,13 @@ test('B2 : le bandeau — addition, trésor et jetons, décompte du verrou, obje
   assert.deepEqual(b.objectif, ['Flocons tenus 1/3', 'hors le premier · 7:55']);
   assert.equal(b.alterne, null);
   assert.equal(bandeau(vueDe(base), 0, { portrait: true }).addition, '+ 74 − 72 = + 2');
+  // avant la fin du premier pouls (tic 59), la trame porte un bilan tout nul : pas d'addition « ± 0 ± 0 ± 0 ± 0 = ± 0 »
+  // (banc, ctr-d-02-depart), mais l'attente du premier pouls et son décompte
+  const zero = { S: { revenu: 0, entretien: 0, pertes: 0, echanges: 0, surplus: 0, arrondi: 0, ecart: 0 } };
+  assert.equal(bandeau(vueDe({ ...base, tic: 17, bilan: zero }), 0).addition, 'Premier pouls dans 0:05');
+  assert.equal(bandeau(vueDe({ ...base, tic: 0, bilan: zero }), 0, { portrait: true }).addition, 'Premier pouls dans 0:06');
+  // après le premier pouls, une addition nulle s'écrit telle quelle
+  assert.equal(bandeau(vueDe({ ...base, tic: 130, bilan: zero }), 0).addition, '± 0 ± 0 ± 0 ± 0 = ± 0');
   // le jeton levé : verrouillé 1 pouls, le bandeau montre son décompte
   const verrou = { ...base, tic: 300, jetons: { libres: 0, verrous: [{ fin: 360 }] } };
   b = bandeau(vueDe(verrou), 0);
@@ -257,6 +265,7 @@ test('B2 : tous les textes du bandeau, des feuilles et des cartes passent le rel
     delie: { n: 2, x: 14 }, objectif: { id: 1, progres: 1, cible: 3, fin: 4800 }, epingles: [{ numero: 3, x: 68, y: 52 }], jetons: { libres: 0, verrous: [{ fin: 450 }] } });
   const textes = [];
   for (const t of [0, 3.5]) { const b = bandeau(v, t); textes.push(b.addition, b.alterne, b.tresor, b.decompte, ...b.objectif); }
+  textes.push(attentePouls(0), attentePouls(58));
   for (const f of [{ genre: 'epingle', numero: 3, rang: 0 }, { genre: 'coeur', rang: 0 }, { genre: 'bilan' }]) { const s = feuilleDe(v, { leve: false, puces: [], ...f }); textes.push(...s.vu, ...s.pourquoi, s.decision?.texte ?? ''); }
   const q = questionDe(v, { x: 80, y: 40, typeAppel: 'etendue' });
   textes.push(q.texte, q.annonce, ...q.epingles.map(e => e.texte));

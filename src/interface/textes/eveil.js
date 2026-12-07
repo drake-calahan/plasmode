@@ -117,6 +117,8 @@ export const delie = (n, x) => `Délié : ${entier(n)} corps délié${Math.round
  */
 export const objectifAbrege = ({ progres = 0, cible = 0, resteTics = 0 } = {}) => [`Flocons tenus ${entier(progres)}/${entier(cible)}`, `hors le premier · ${duree(resteTics)}`];
 /** Le décompte du verrou d'un jeton : « jeton libre dans 1 pouls » au retrait, puis les secondes qui restent. */
+/** Avant la fin du premier pouls (tic 59), l'addition n'existe pas encore : « Premier pouls dans 0:04 ». */
+export const attentePouls = tic => `Premier pouls dans ${duree(10 * Math.ceil(Math.max(0, 59 - tic) / 10))}`;
 export function decompteVerrou(tics) {
   if (tics >= 60) return ETIQUETTES.annonceVerrou;
   const s = Math.max(0, Math.ceil(tics / 10));

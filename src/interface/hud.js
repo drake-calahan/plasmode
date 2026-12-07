@@ -25,7 +25,7 @@ import {
   TR_LARGEUR, TR_LIGNES, LI_LARGEUR, tenuDe, typeDeCode, classeDeCode, longueurDe,
 } from './lecteur-trame.js';
 import {
-  ETIQUETTES, PAGE_JOUR_1, addition, additionCourte, tresor, delie, objectifAbrege, decompteVerrou, vitesse as texteVitesse,
+  ETIQUETTES, PAGE_JOUR_1, addition, additionCourte, tresor, delie, objectifAbrege, decompteVerrou, attentePouls, vitesse as texteVitesse,
   calibreDe, classeDe, nomStructure, phraseCause, feuilleEpingle, feuilleCoeur, feuilleStructure, feuilleFlocon, feuilleTache,
   feuilleBilan, carteLecture, carteTitre, carteFin, lignePlanche,
 } from './textes/eveil.js';
@@ -123,7 +123,9 @@ export function bandeau(vue, temps, { portrait = false } = {}) {
   for (let k = 0; k < j.pris; k++) jetons.push('pris');
   for (let k = 0; k < j.verrouilles; k++) jetons.push('verrou');
   return {
-    addition: portrait ? additionCourte(termes) : addition(termes),
+    // avant le premier pouls, la trame porte un bilan tout nul : l'attente du premier pouls, pas « ± 0 ± 0 ± 0 ± 0 = ± 0 »
+    addition: vue.tic < 59 && termes.revenu === 0 && termes.entretien === 0 && termes.pertes === 0 && termes.echanges === 0 ? attentePouls(vue.tic)
+      : portrait ? additionCourte(termes) : addition(termes),
     alterne: alternes.length === 0 ? null : alternes[phase % alternes.length],
     tresor: premier < 0 ? null : tresor(C[premier * CO_LARGEUR + CO_TRESOR], C[premier * CO_LARGEUR + CO_PLAFOND]),
     jetons,
