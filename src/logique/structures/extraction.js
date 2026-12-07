@@ -50,10 +50,15 @@ export const SUPPR = new Uint8Array(256), DEG = new Uint8Array(256), ENT0 = new 
 // des nœuds proches efface, et le cordon devenait un cycle). Huit bits par cellule du masque (X.coupe, posés par ancrer) :
 // 0..3 diagonales centre–coin NE, SE, SO, NO ; 4..7 diagonales entre voisines N–E, E–S, S–O, O–N (coins : le centre et
 // NE, SE, SO, NO) — jamais posés : le centre est dans le masque, ces diagonales ne sont donc jamais coupées.
-// Tables des voisinages coupés, indice code | coupes << 8, calculées à la première demande : SUPPRC, DEGC, ENT0C, ENT1C
-// généralisent SUPPR, DEG, ENT0, ENT1 (une voisine en diagonale coupée n'est pas adjacente au centre ; le fond passe par
-// la brèche : ses deux cellules de coin deviennent adjacentes).
-const SUPPRC = new Uint8Array(65536), DEGC = new Uint8Array(65536), ENT0C = new Int8Array(65536), ENT1C = new Int8Array(65536), FAITC = new Uint8Array(65536);
+// Tables des voisinages coupés, indice code | coupes << 8 (coupes de 1 à 15 : bits 0..3), calculées au chargement comme
+// celles des voisinages sans coupe : SUPPRC, DEGC, ENT0C, ENT1C généralisent SUPPR, DEG, ENT0, ENT1 (une voisine en
+// diagonale coupée n'est pas adjacente au centre ; le fond passe par la brèche : ses deux cellules de coin deviennent
+// adjacentes). Calculées à la première demande, elles laissaient dans l'amincissement un appel que le moteur n'avait
+// jamais vu passer (la chauffe des structures le faisait à ses tout premiers appels, avant que le moteur ne note quoi que
+// ce soit) : selon ce qu'il avait recopié dans le code compilé, la partie se désoptimisait au premier voisinage coupé
+// inédit (passe 373 de la partie neuve, graine 7) et amincissait sans code compilé pendant 30 passes (docs/v2/
+// structures.md, § 10.3).
+const NC = 16 * 256, SUPPRC = new Uint8Array(NC), DEGC = new Uint8Array(NC), ENT0C = new Int8Array(NC), ENT1C = new Int8Array(NC);
 const TDX = [0, 1, 1, 1, 0, -1, -1, -1], TDY = [-1, -1, 0, 1, 1, 1, 0, -1], TLAB = new Int8Array(8), TPILE = new Int8Array(16);
 const BIT_DIAG = [-1, 0, -1, 1, -1, 2, -1, 3];                 // bit de coupe de la diagonale centre–voisine k (k impair)
 function paireCoupee(a, b, cp) {                                // diagonale entre voisines a et b (N–E, E–S, S–O, O–N) coupée ?
@@ -88,11 +93,11 @@ function calculerC(idx) {
   const N = c & 1, Ea = c & 4, S = c & 16, O = c & 64;
   const pres = [N, S, O, Ea, adj(7) && !N && !O, adj(1) && !N && !Ea, adj(5) && !S && !O, adj(3) && !S && !Ea]; let n = 0; ENT0C[idx] = -1; ENT1C[idx] = -1;
   for (let r = 0; r < 8; r++) if (pres[r]) { if (n === 0) ENT0C[idx] = r; else if (n === 1) ENT1C[idx] = r; n++; }
-  DEGC[idx] = n; FAITC[idx] = 1;
+  DEGC[idx] = n;
 }
-const supprC = idx => { if (!FAITC[idx]) calculerC(idx); return SUPPRC[idx]; };
+for (let idx = 256; idx < NC; idx++) calculerC(idx);
 /** La cellule q du masque est-elle supprimable (point simple, pas un bout), coupes au coin des murs comprises ? */
-function simple(X, m, q, L) { const c = code8(m, q, L), k = X.coupe[q]; return k === 0 ? SUPPR[c] : supprC(c | k << 8); }
+function simple(X, m, q, L) { const c = code8(m, q, L), k = X.coupe[q]; return k === 0 ? SUPPR[c] : SUPPRC[c | k << 8]; }
 // rangs (ordre N S O E NO NE SO SE) → bit de coupe de la diagonale, −1 pour une 4-voisine
 const COUPE_RANG = Int8Array.of(-1, -1, -1, -1, 8, 1, 4, 2);
 /** Bits de coupe de la cellule q du masque (0 loin des murs). */
@@ -139,7 +144,7 @@ function majDeg(monde, X, q) {
   if ((a | b | c | d | e | f | g | h) & 2) { const n = entites(monde, X, q); X.deg[q] = n; X.ent0[q] = n > 0 ? X.ent[0] : AUCUN; X.ent1[q] = n > 1 ? X.ent[1] : AUCUN; return n; }
   const code = (a ? 1 : 0) | (b ? 2 : 0) | (c ? 4 : 0) | (d ? 8 : 0) | (e ? 16 : 0) | (f ? 32 : 0) | (g ? 64 : 0) | (h ? 128 : 0), cp = X.coupe[q];
   if (cp !== 0) {
-    const idx = code | cp << 8; if (!FAITC[idx]) calculerC(idx); const n = DEGC[idx];
+    const idx = code | cp << 8, n = DEGC[idx];
     X.deg[q] = n; X.ent0[q] = n > 0 ? q + X.oEnt[ENT0C[idx]] : AUCUN; X.ent1[q] = n > 1 ? q + X.oEnt[ENT1C[idx]] : AUCUN; return n;
   }
   const n = DEG[code];
@@ -258,7 +263,7 @@ const ORDRE_ARETES = Int32Array.of(0, 2, 4, 6, 1, 3, 5, 7);
 // 6. Amincissement homotope 8-connexe, couche par couche (sous-passes N, S, O, E). Seules les cellules supprimables sont
 //    suivies ; une cellule supprimée lègue sa section à une voisine restée dans le masque.
 export function amincir(monde, X) {
-  const { m, par, X5, Lmask, o4, o8, C, sup, tampon, L } = X, nmask = X.nMask, L1 = L + 1, L0 = L - 1; let A = X.act, B = X.act2, na = 0;
+  const { m, par, X5, Lmask, o4, o8, C, sup, tampon, L, coupe } = X, nmask = X.nMask, L1 = L + 1, L0 = L - 1; let A = X.act, B = X.act2, na = 0;
   for (let k = 0; k < nmask; k++) { const q = Lmask[k]; if (m[q] !== 1) continue; if (simple(X, m, q, L)) A[na++] = q; }
   while (na > 0) {
     let nsup = 0;
@@ -268,7 +273,7 @@ export function amincir(monde, X) {
       for (let k = 0; k < ncd; k++) {
         const q = C[k], c = code8(m, q, L);
         if (!simple(X, m, q, L)) continue;
-        let r = q - od; if (!m[r]) r = legataire(X, q, c, L);
+        const ro = q - od, rl = q + o8[LEG[c | coupe[q] << 8]], r = m[ro] ? ro : rl;   // la voisine opposée, sinon le légataire
         const bq = 5 * q, br = 5 * r;
         m[q] = 0; par[q] = r; X5[br] += X5[bq]; X5[br + 1] += X5[bq + 1]; X5[br + 2] += X5[bq + 2]; X5[br + 3] += X5[bq + 3]; X5[br + 4] += X5[bq + 4]; sup[nsup++] = q;
       }
@@ -281,19 +286,31 @@ export function amincir(monde, X) {
     }
     const T = A; A = B; B = T; na = nb;
   }
-  // le cœur : cellule du squelette qui a absorbé la cellule du cœur (−1 si le cœur n'est pas dans une veine)
+  // le cœur : cellule du squelette qui a absorbé la cellule du cœur (−1 si le cœur n'est pas dans une veine) ; la remontée
+  // lit `par` au moins une fois, même quand la cellule du cœur est restée (chemin rare : voir LEG ci-dessous)
   let coeurSq = -1, coeurSite = -1;
-  if (X.coeurMasque) { coeurSq = X.coeur; while (m[coeurSq] === 0) coeurSq = par[coeurSq]; if (m[coeurSq] === 2) { coeurSite = siteDe(monde, X, coeurSq); coeurSq = -1; } }
+  if (X.coeurMasque) {
+    let r = X.coeur;
+    do { coeurSq = r; r = par[coeurSq]; } while (m[coeurSq] === 0);
+    if (m[coeurSq] === 2) { coeurSite = siteDe(monde, X, coeurSq); coeurSq = -1; }
+  }
   X.coeurSq = coeurSq; X.coeurSite = coeurSite;
 }
 
-// Voisine qui reçoit la section d'une cellule supprimée : la première voisine du masque, 4-voisines d'abord (N, S, O, E,
-// puis NO, NE, SO, SE), jamais par une diagonale coupée au coin d'un mur.
-function legataire(X, q, c, L) {
-  const L1 = L + 1, L0 = L - 1, cp = X.coupe[q];
-  if (c & 1) return q - L; if (c & 16) return q + L; if (c & 64) return q - 1; if (c & 4) return q + 1;
-  if ((c & 128) && !(cp & 8)) return q - L1; if ((c & 2) && !(cp & 1)) return q - L0; if ((c & 32) && !(cp & 4)) return q + L0; if ((c & 8) && !(cp & 2)) return q + L1;
-  return (c & 128) ? q - L1 : (c & 2) ? q - L0 : (c & 32) ? q + L0 : q + L1;
+// Légataire : la voisine qui reçoit la section d'une cellule supprimée quand la voisine opposée à la sous-passe manque (et
+// dans reamincir) ; la première voisine du masque, 4-voisines d'abord (N, S, O, E, puis NO, NE, SO, SE), jamais par une
+// diagonale coupée au coin d'un mur, sauf s'il n'y a qu'elles. Son rang dans o8, pour chaque voisinage et chaque jeu de
+// coupes (indice code | coupes << 8), est calculé au chargement et lu à chaque cellule supprimée. Ce chemin, comme la
+// remontée du cœur à une cellule supprimée, n'était pris pendant la chauffe qu'à deux passes de la mort de chacun de ses
+// deux mondes (10e et 16e) : quand le moteur compilait amincir avant la mort du premier monde et n'installait ce code
+// qu'après, il en sortait à la mort du second, à la fin de la chauffe, et la partie amincissait sans code compilé pendant
+// 170 passes (environ une partie neuve sur dix, au hasard des compilations en tâche de fond ; docs § 10.3).
+const LEG = new Int8Array(NC);
+for (let idx = 0; idx < NC; idx++) {
+  const c = idx & 255, cp = idx >> 8;
+  LEG[idx] = (c & 1) ? 0 : (c & 16) ? 4 : (c & 64) ? 6 : (c & 4) ? 2
+    : ((c & 128) && !(cp & 8)) ? 7 : ((c & 2) && !(cp & 1)) ? 1 : ((c & 32) && !(cp & 4)) ? 5 : ((c & 8) && !(cp & 2)) ? 3
+    : (c & 128) ? 7 : (c & 2) ? 1 : (c & 32) ? 5 : 3;
 }
 
 // 7. Squelette, degrés en adjacence réduite, élagage des éperons et des brins isolés trop courts.
@@ -337,7 +354,7 @@ function reamincir(monde, X, q0) {
     const q = C[--sp]; tampon[q] = 0;
     if (m[q] !== 1 || q === coeurSq) continue;
     const c = code8(m, q, L); if (!simple(X, m, q, L)) continue;
-    const r = legataire(X, q, c, L);
+    const r = q + o8[LEG[c | X.coupe[q] << 8]];
     const bq = 5 * q, br = 5 * r;
     m[q] = 0; deg[q] = 0; par[q] = r; X5[br] += X5[bq]; X5[br + 1] += X5[bq + 1]; X5[br + 2] += X5[bq + 2]; X5[br + 3] += X5[bq + 3]; X5[br + 4] += X5[bq + 4];
     for (let d = 0; d < 8; d++) { const n = q + o8[d]; if (m[n] !== 1) continue; majDeg(monde, X, n); if (tampon[n] !== st) { tampon[n] = st; C[sp++] = n; } }

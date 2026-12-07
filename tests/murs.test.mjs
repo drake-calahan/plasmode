@@ -32,8 +32,8 @@ test('mur diagonal : pas fermés par les coins, distances qui ne passent pas ent
   assert.equal(ouverte(monde, i, 5), true);           // Nord-Ouest : coins (44, 44) et (45, 43), libres
   assert.equal(ouverte(monde, i, 1), true);           // Ouest
   assert.equal(ouverte(monde, i, 0), false);          // Est : (46, 44) est un mur
-  const { dist, calculer } = creerDistances(L, L);
-  calculer(monde.mur, [25 * L + 25]);
+  const calc = creerDistances(L, L), dist = calc.dist;
+  calc.calculer(monde.mur, [25 * L + 25]);
   assert.equal(dist[62 * L + 62], LOIN, 'l\'autre côté du mur ne doit pas être atteint');
   assert.ok(dist[30 * L + 30] < LOIN);
 });

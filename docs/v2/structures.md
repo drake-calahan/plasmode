@@ -494,6 +494,70 @@ Mesures du tour 2 (charge de 1,2 à 2,0) :
   sans, médiane 59 (de 43 à 75) — l'écart est dans le bruit du corps, dont l'allocation varie d'un essai à l'autre de
   96 à 144 Mo pour la même partie (`--trace-gc`). Mesure sans ce bruit, faite par l'essai : sur ces 3 000 tics, la passe
   (événements compris) alloue de 0,43 à 0,86 % de ce qu'allouent les autres étapes du tic et le joueur (tolérance 1,72 %).
+  Ces chiffres de l'essai sont ceux de l'ancienne mesure, corrigée ci-dessous.
+
+**Échec intermittent de l'essai** (« la passe alloue au plus 1 Kio par passe sans événement… » : 1 099 octets par passe
+en intégration continue, sur deux cœurs ; 1 090 sous charge à la tâche 12). Deux causes, l'une dans la mesure, l'autre
+dans le code ; chacune établie par une expérience (outils jetables, hors du dépôt) avant d'être corrigée.
+
+- **La mesure comptait ce qui n'était pas à la passe.** Elle déduisait de chaque fenêtre un relevé à vide moyen, étalonné
+  une fois, au départ, sur 2 000 relevés. Le ramassage majeur qui suit la chauffe, quand il finissait pendant cet
+  étalonnage (6 essais instrumentés sur 8, `--trace-gc`), rendait le relevé à vide négatif (de −494 à −940 octets) et
+  ajoutait autant à chaque passe et à chaque étape du tic : sur 40 essais (charge de 2,7 à 8,8), de 291 à 1 135 octets
+  par passe sans événement, dont 5 au-dessus de 1 024 ; 300 premières passes, de 204 à 562 Kio ; part de la passe dans
+  le tic, de 0,45 à 1,32 % (le reste du tic compté de 43,8 à 84,6 Mio). Sur le code corrigé, le premier ramassage après
+  la création de la scène tombe chaque fois dans l'étalonnage (relevé à vide de −12 376 à −14 829 octets, de 12 894 à
+  15 434 octets par passe sur 12 essais) : cette mesure ne pouvait pas juger le code. S'y ajoutaient le code compilé en
+  tâche de fond installé pendant une étape (un objet du tas que l'étape n'alloue pas) et, sous charge, des compilations
+  que des passes enchaînées sans attente laissaient en suspens. Mesure de l'essai désormais : trois relevés faits par le
+  même appel dans une petite boucle, à vide (z), avant (a) et après l'étape (b), octets (b − a) − (a − z) ; une fenêtre
+  où le tas baisse n'est pas comptée (une ou deux par partie : le premier tic du joueur, ramassage de 26 à 32 Mo ; une
+  étape du corps entre le 4e et le 8e tic, de 3,0 à 3,6 Mo) ; les compilations en tâche de fond sont attendues et
+  installées hors des fenêtres (`%DisableOptimizationFinalization`, `%FinalizeOptimization`). Représentativité : la même
+  partie jouée au rythme d'une vraie partie (pause de 20 ms avant chaque passe, sans drapeau ni syntaxe interne) donne de
+  459 à 469 octets par passe contre 462, les mêmes octets par tranche de 100 passes à partir de la 400e, de 5 à 9 % de
+  moins sur les 100 premières et de 22 à 91 octets de plus de la 301e à la 400e.
+- **La passe allouait selon la vitesse des compilations en tâche de fond** (`--trace-opt --trace-deopt`, passes repérées
+  par des marques) : trois fonctions, selon le moment où le moteur les compilait pendant la chauffe, restaient sans code
+  compilé une partie du début de la partie, et chaque nombre décimal y était mis en boîte.
+  - *Chemins jetés avec le monde de la chauffe.* `creerDistances` rendait une fermeture par monde ; le code des chemins
+    compilé pendant la chauffe ne connaissait que celle du monde dessiné, et le moteur le jetait avec ce monde (« weak
+    objects ») : la partie reprenait les chemins sans code compilé pendant environ 200 passes. Le calculateur est
+    désormais une classe (`distances.js`) : mêmes fonctions pour tous les mondes, `calculer` appelé comme une méthode.
+  - *Un appel jamais vu dans l'amincissement.* Les tables des voisinages coupés étaient calculées à la première demande ;
+    la chauffe faisait ces appels avant que le moteur ne note quoi que ce soit, et `amincir` se désoptimisait au premier
+    voisinage coupé inédit de la partie (passe 373, graine 7), puis amincissait sans code compilé pendant 30 passes. Les
+    tables sont calculées au chargement (de 12 à 15 ms de plus à l'import d'`extraction.js`). Code du dépôt avant ces
+    deux corrections, mesure corrigée : les deux à la fois dans un essai sur 8 (815 octets par passe, 381 Kio sur les 300
+    premières, 1,63 % du tic, au lieu de 484, 267 Kio et 1,19 à 1,21 %), la seconde seule dans un essai sur 6 avec un
+    délai artificiel de 3 ms par compilation (684 octets par passe).
+  - *Deux chemins de l'amincissement pris seulement à la mort des mondes de la chauffe* : la remontée du cœur quand sa
+    cellule a été supprimée, et le légataire quand la voisine opposée à la sous-passe manque (10e et 16e passes de la
+    mort de chacun des deux mondes). Quand le moteur compilait `amincir` avant la mort du premier monde et n'installait
+    ce code qu'après, il en sortait à la mort du second, à la fin de la chauffe, et la partie amincissait sans code
+    compilé jusqu'à la 171e passe : 5 essais sur 87 (de 579 à 647 octets par passe, de 364 à 374 Kio sur les 300
+    premières, de 1,53 à 1,57 % du tic ; 4 sur 10 avec un délai artificiel de 2 ou 5 ms par compilation,
+    `--concurrent-recompilation-delay`). Le légataire est lu dans une table (`LEG`, rang dans `o8` pour chaque voisinage
+    et chaque jeu de coupes, calculée au chargement et identique à l'ancienne fonction sur les 12 288 cas) à chaque
+    cellule supprimée, et la remontée du cœur lit `par` au moins une fois : `amincir` est compilé une fois pendant la
+    chauffe et ne se désoptimise plus. Temps de la passe inchangé (médiane de 0,46 à 0,51 ms des passes 301 à 1 000,
+    contre 0,44 à 0,55).
+
+  Les résultats ne changent pas : empreintes des événements « structure » et de l'état des structures identiques avant et
+  après sur cinq scènes (partie, graines 7 et 9, bruit 0,15, obstacle 8, croissance).
+
+Mesures après ces corrections (essai, 99 essais : 46 à une charge de 0,6 à 1,5, 53 sous une charge de 5,1 à 14,9 dont
+20 sur deux cœurs) : de 456 à 485 octets par passe sans événement (896 passes) ; 300 premières passes, de 256 à 266 Kio
+(265 passes) ; la passe pèse de 1,14 à 1,20 % de ce qu'allouent les autres étapes du tic et le joueur (de 33,2 à
+33,4 Mio sur 3 000 tics). Aucun essai n'a la signature d'une compilation tardive (0 sur 99, et 0 sur 10 avec le délai
+artificiel). Mutations, jamais commises : un tableau de 181 nombres créé à chaque passe (1 512 octets) porte la moyenne
+de 1 974 à 1 981 octets et la part à 2,44 % (l'essai échoue) ; un tableau de 69 nombres (600 octets), de 1 079 à
+1 112 octets (échec aussi) et de 1,67 à 1,70 %. Restes : de petits écarts d'un essai à l'autre (jusqu'à 29 octets par
+passe en moyenne), dont `ajouterAuNoeud` compilé pendant la chauffe ou vers la 352e passe ; avec un délai artificiel de
+5 ms par compilation, une fonction compilée tard ajoute environ 144 octets par passe de la 307e à la 700e (moyenne de
+512 à 519 octets, 300 premières passes et part du tic inchangées). L'essai des graphes maillés garde l'ancienne façon de
+mesurer (relevé à vide étalonné, compilations installées pendant les fenêtres) : totaux par monde de 1,8 à 59 Kio sur 40
+essais sous charge (tolérance 64 Kio), de 5,1 à 48,8 Kio sur 16 essais avant ces corrections.
 
 Mesures du tour 1 (meilleur et pire de trois essais pour la partie neuve, un essai ailleurs ; charge de 0,2 à 1,6) :
 
@@ -519,14 +583,14 @@ peut pas l'être dans ce moteur : tant qu'une fonction n'est pas compilée, chaq
 tient pas dans un petit entier crée un objet sur le tas, et le moteur ne compile une fonction appelée une fois par passe
 qu'après quelques centaines d'appels. Ce qui reste vient de là : des fonctions d'une fois par passe ou d'une fois par
 liaison compilées tard, et des branches rares qu'aucun dessin de la chauffe ne prend encore. Dans la partie de référence
-neuve (1 000 passes), après les corrections du tour 2, les désoptimisations des structures (`node --trace-deopt`),
-chacune une seule fois par processus : l'état d'un monde et d'un organisme de la partie, d'une autre forme que ceux du
-dessin (`preparer`, `majSites`, à la première passe), une perte de précision des avancées (`avancees`), une coupe
-diagonale au coin d'un mur (`coupesDe`, `amincir`, `majDeg`), un raccord d'assemblage (`assembler`), une empreinte trop
-courte abandonnée (`chainesEmpreinte`), un renommage par clé (`renommer`), un raccord de `tracer`, une cellule isolée à
-l'élagage (`elaguer`) ; le tour 1 en comptait 11, dont un nom repris (`bilan`) et une liaison de plexus (`plexus`), que
-le tour 2 a retirés avec ceux des démentis. Le prototype : 25,8 Kio par passe en médiane en cours de partie dans ses
-mesures.
+neuve (1 000 passes, graine 7), après les corrections de l'échec intermittent, les désoptimisations des structures
+(`node --trace-deopt`), chacune une seule fois par processus et à la même passe d'un essai à l'autre : l'état d'un
+organisme de la partie, d'une autre forme que celui du dessin (`majSites`, à la première passe), une perte de précision
+des avancées (`avancees`, 53e), un raccord d'assemblage (`assembler`, 351e), une coupe diagonale au coin d'un mur
+(`majDeg`, 379e), une empreinte trop courte abandonnée (`chainesEmpreinte`, 413e), `troncs` (441e), une cellule isolée à
+l'élagage (`elaguer`, 565e), un renommage par clé (`renommer`, 820e) ; `amincir` (373e) n'y est plus. Le tour 1 en
+comptait 11, dont un nom repris (`bilan`) et une liaison de plexus (`plexus`), que le tour 2 a retirés avec ceux des
+démentis. Le prototype : 25,8 Kio par passe en médiane en cours de partie dans ses mesures.
 
 ### 10.4 Stabilité — `node tools/stabilite-structures.mjs --scene jeu|obstacle [--bruit 0.15]`
 
@@ -728,6 +792,20 @@ D'où viennent les passes longues qui restent :
   dans le moteur si elle passe avant qu'il ait commencé à noter : la chauffe pose et retire un mur en cours de route pour
   que ce chemin soit appris, sans quoi le calcul des chemins se désoptimisait au monde suivant et n'était recompilé
   qu'après 650 passes.
+- Le moteur compile en tâche de fond d'après ce qu'il a noté au début de la compilation ; il installe le code plus tard.
+  Un chemin que la chauffe ne prend qu'une fois, ou seulement à la mort de ses mondes, peut donc manquer au code installé
+  après lui : la sortie vient alors à la prochaine occasion, qui peut être la fin de la chauffe, sans assez d'appels
+  ensuite pour recompiler avant des centaines de passes de la partie. Un chemin rare d'une fonction chaude passe par les
+  mêmes instructions que le chemin courant (table lue à chaque fois, boucle `do … while` qui lit au moins une fois), et une
+  table est calculée au chargement plutôt qu'à la première demande (§ 10.3, échec intermittent de l'essai).
+- Le code compilé pendant la chauffe garde des liens faibles vers les fonctions et les formes qu'il a vues : une fermeture
+  créée par monde (`creerDistances` rendait une fonction par monde) meurt avec le monde de la chauffe, et le moteur jette
+  avec elle le code qui la connaissait. Les fonctions de la passe sont celles du module, les mêmes pour tous les mondes
+  (le calculateur de distances est une classe).
+- `heapUsed` mesure aussi ce que le moteur fait pendant la fenêtre : un ramassage (le tas baisse : fenêtre écartée), du
+  code compilé installé (un objet du tas : les compilations sont installées hors des fenêtres par la syntaxe interne).
+  Un relevé à vide étalonné une fois ne vaut que si rien de tout cela n'a eu lieu pendant l'étalonnage : l'essai relève
+  le vide à chaque fenêtre, par le même appel.
 - Le profil d'échantillonnage du tas (`--profil` de `alloc-structures.mjs`) change la compilation (des fonctions qui
   rendent un décimal ne sont plus intégrées à leur appelant) : il montre des allocations qui n'existent pas sans lui.
 - `node --trace-deopt-verbose` donne, pour chaque sortie du code compilé, la fonction, la raison et la position
