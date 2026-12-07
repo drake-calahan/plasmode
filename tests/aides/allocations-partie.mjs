@@ -6,10 +6,13 @@
 // compilés de l'état simple (creux.js) ne lisent les nombres à virgule sans boîte qu'une fois optimisés par TurboFan, qui
 // attend 3 000 appels d'une fonction (--invocation-count-for-turbofan de Node 22) ; avant, chaque copie alloue (≈ 3 Kio). Sortie : une ligne JSON { groupe, appels,
 // ramassages, nouveaux, tas } (octets alloués dans l'espace des objets jeunes, la sonde retirée).
+// Groupe partie : la partie d'Éveil du journal j1-01-g1 (graine 1) jouée tic par tic jusqu'au tic 2 200 (sa victoire tombe au tic 1 450, la suite est jouée au-delà, comme le permet la carte de fin) sans tampon de
+// trame ; à partir du tic 1 000, les octets jeunes de chaque tic (un tic où l'espace jeune a été ramassé, à delta négatif,
+// est compté à part). Sortie { groupe, tics, ramasses, gros (tics à plus de 64 Kio : [tic, octets]), pire, issue }.
 import v8 from 'node:v8';
 import { readFileSync } from 'node:fs';
 import { PerformanceObserver } from 'node:perf_hooks';
-import { creerPartie, avancerPartie, soumettreJoueur, copierEtat, tailleEtat, mondeDe } from '../../src/jeu/partie.js';
+import { creerPartie, avancerPartie, soumettreJoueur, copierEtat, tailleEtat, mondeDe, etatPartie } from '../../src/jeu/partie.js';
 import { creerEcrivain, ecrireTrame, validerEvenements } from '../../src/logique/trame.js';
 import { tailleTrame } from '../../src/logique/trame-format.js';
 
@@ -47,6 +50,23 @@ function partieEveil() {
 }
 
 const GROUPES = {
+  async partie() {
+    const lieu = JSON.parse(readFileSync(new URL('../../src/logique/lieux/eveil.json', import.meta.url), 'utf8'));
+    const journal = JSON.parse(readFileSync(new URL('../donnees/j1-01-g1.json', import.meta.url), 'utf8')).journal;
+    const P = creerPartie(lieu, { graine: 1, journal }), monde = mondeDe(P);
+    avancerPartie(P, 1000, { auDela: true });
+    if (globalThis.gc) globalThis.gc();
+    const gros = []; let tics = 0, ramasses = 0, pire = 0;
+    while (monde.tic < 2200) {
+      const tic = monde.tic, j0 = jeunes();
+      avancerPartie(P, 1, { auDela: true });
+      const d = jeunes() - j0; tics++;
+      if (d < 0) { ramasses++; continue; }
+      if (d > pire) pire = d;
+      if (d > 65536) gros.push([tic, d]);
+    }
+    return { tics, ramasses, gros, pire, issue: etatPartie(P) };
+  },
   async copier(appels = 200) {
     const P = partieEveil(), t = [new ArrayBuffer(tailleEtat(P)), new ArrayBuffer(tailleEtat(P))];
     let k = 0;

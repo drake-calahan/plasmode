@@ -115,10 +115,12 @@ function evaluer(monde, L, org) {
   const tenu = L.gisements.tenu, exclus = L.objectif.exclus;
   let progres = 0;
   for (let g = 1; g < nG; g++) {
-    const t = compte[g] >= TENU_MIN && G[g].reste > 0 ? 1 : 0;
+    // (reste et exclusion sont lus pour chaque flocon, tenu ou non : lus seulement au premier flocon tenu, ils
+    // désoptimisaient l'évaluation ce jour-là)
+    const reste = G[g].reste, exclu = exclus.includes(g - 1), t = (compte[g] >= TENU_MIN) & (reste > 0);
     if (t === 1 && tenu[g] === 0) publier(monde, 'floconTenu', { gisement: g, org: id });
     tenu[g] = t;
-    if (t === 1 && !exclus.includes(g - 1)) progres++;
+    progres += t & !exclu;
   }
   const E = L.etatObjectif;
   if (E.progres !== progres || E.depuis < 0) E.depuis = monde.tic;

@@ -217,6 +217,14 @@ test('partie : copierEtat n\'alloue rien (processus à part, 200 copies en alter
   assert.equal(m.ramassages, 0);
 });
 
+test('partie : Éveil (journal j1-01-g1) joué du tic 1 000 au tic 2 200 sans tic qui alloue plus de 64 Kio (aucune désoptimisation au trésor plein ni au premier flocon tenu)', () => {
+  const r = spawnSync(process.execPath, ['--expose-gc', '--no-concurrent-recompilation', ALLOC, 'partie'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const m = JSON.parse(r.stdout.trim().split('\n').pop());
+  assert.equal(m.issue.etat, 'gagne');
+  assert.deepEqual(m.gros, [], `tics à plus de 64 Kio : ${JSON.stringify(m.gros.slice(0, 5))}`);
+});
+
 test('partie : les scènes reference (graine 7, bruit 0,15, notions appel et visee), barre et disqueNourri (bruit 0) ; acte I, sans fin ni objectif', () => {
   const R = creerPartie({ scene: 'reference', joueur: true });
   assert.equal(mondeDe(R).graine, 7); assert.equal(mondeDe(R).bruitLongueur, 0.15);

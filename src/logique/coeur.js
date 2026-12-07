@@ -189,7 +189,9 @@ const ESSAI_REPU = 0, ESSAI_TUER = 1, ESSAI_CORPS = 2, ESSAI_MIGRER = 3, ESSAI_R
  */
 export function crediterTresor(monde, org, k, quantite, c = 0) {
   const e = org.etat, T = monde.travail, H = e.coeurs[c];
-  const t0 = H.tresor[k], place = plafondCoeur(monde, org, k, c) - t0, vers = quantite < place ? quantite : place > 0 ? place : 0;
+  // (les deux comparaisons sont faites à chaque appel : la seconde, lue seulement quand le trésor atteint son plafond,
+  // vers le tic 1 100 d'Éveil, désoptimisait le transport ce jour-là et le tic allouait ≈ 820 Kio pendant 25 tics)
+  const t0 = H.tresor[k], place = plafondCoeur(monde, org, k, c) - t0, positive = place > 0, vers = quantite < place ? quantite : positive ? place : 0;
   H.tresor[k] = t0 + vers;
   e.cumul.coeur[k] += quantite;
   verserAuLobe(monde, org, k, quantite - vers, T.lobeListes[c & 3], T.lobeN[c & 3], 0);
