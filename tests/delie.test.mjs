@@ -111,7 +111,7 @@ test('tenir : un gisement épuisé ne compte pas dans J1-08, même tenu', () => 
 
 /** Deux corps séparés par un mur : le corps du cœur (35 cellules, à gauche) et un corps sans cœur w × 5 posé sur un
  * gisement (à droite, x 20 à 19 + w), délié au tic 9. */
-function sceneDroit(w) {
+function sceneDroit(w, sauf = []) {
   const monde = creerMonde({ largeur: 44, hauteur: 14, graine: 4 });
   installerRegles(monde);
   monde.etat.acte = 1;
@@ -121,6 +121,7 @@ function sceneDroit(w) {
   poserGisement(monde, { k: 0, x: 6, y: 6, rayon: 4, quantite: 400, richesse: 1.5, odorat: 0 });
   poserGisement(monde, { k: 0, x: 22, y: 6, rayon: 4, quantite: 400, richesse: 1.5, odorat: 0 });
   for (const [x0, x1] of [[3, 9], [20, 19 + w]]) for (let y = 4; y <= 8; y++) for (let x = x0; x <= x1; x++) {
+    if (sauf.some(([sx, sy]) => sx === x && sy === y)) continue;
     const i = y * L + x; naitre(monde, org, i, 1);
     monde.phi[0][i] = 1; monde.provision[0][i] = org.P.capaciteReserve[0] * monde.m[i];
   }
@@ -160,6 +161,103 @@ test('délié : le droit au cœur provisoire se lit à la naissance (30 cellules
     jusquA(monde, 260);
     assert.equal(org.etat.coeurs.length, 1, 'né sous 30 cellules, pas de cœur provisoire');
   }
+});
+
+// Les bornes du droit au cœur provisoire (arbitrage 2 du directeur sur la correction 3 du lot A, 07/12, 16 h 10) : né à 29
+// et à 30 cellules ; gardé à 15, perdu à 14 ; « toutes les cellules nouvellement déliées » et non « au moins une » ; droit
+// remis à 0 quand le corps porte un cœur. Quatre mutants de composerCorps passaient toute la suite : garde à 16, naissance
+// à 26 (ou 29), « au moins une cellule nouvelle », droit non remis à 0 par un cœur ; chacun fait échouer un essai ici.
+const delieDe = (monde, org, L, xMin) => org.liste.subarray(0, org.n).filter(i => i % L >= xMin);
+
+test('droit au cœur provisoire, bornes de la naissance : né à 29 cellules, pas de droit ; né à 30, le droit', () => {
+  {
+    const { monde, org, L } = sceneDroit(6, [[25, 8]]);
+    jusquA(monde, 9);
+    const d = delieDe(monde, org, L, 16);
+    assert.equal(d.length, 29); assert.ok(d.every(i => monde.tDelie[i] === 9 && monde.droitProvisoire[i] === 0), 'délié de 29 cellules au tic 9, sans droit');
+    jusquA(monde, 260);
+    assert.equal(org.etat.coeurs.length, 1, 'né à 29 cellules : aucun cœur provisoire');
+  }
+  {
+    const { monde, org, L } = sceneDroit(6);
+    jusquA(monde, 9);
+    const d = delieDe(monde, org, L, 16);
+    assert.equal(d.length, 30); assert.ok(d.every(i => monde.tDelie[i] === 9 && monde.droitProvisoire[i] === 1), 'délié de 30 cellules au tic 9, avec le droit');
+    jusquA(monde, 189);
+    assert.equal(org.etat.coeurs.length, 2, 'né à 30 cellules : cœur provisoire au tic 189');
+  }
+});
+
+test('droit au cœur provisoire, bornes de la garde : né à 30 et réduit à 15, gardé ; réduit à 14, perdu', () => {
+  {
+    const { monde, org, L } = sceneDroit(6);
+    jusquA(monde, 49); amaigrir(monde, org, L, 23); jusquA(monde, 60);
+    const d = delieDe(monde, org, L, 16);
+    assert.equal(d.length, 15, 'il en reste 15');
+    assert.ok(d.every(i => monde.droitProvisoire[i] === 1), 'à 15 cellules, le droit est gardé');
+    jusquA(monde, 189);
+    assert.equal(org.etat.coeurs.length, 2, 'cœur provisoire au tic 189');
+  }
+  {
+    const { monde, org, L } = sceneDroit(6);
+    jusquA(monde, 49); amaigrir(monde, org, L, 23); monde.m[4 * L + 22] = 0.01; jusquA(monde, 60);
+    const d = delieDe(monde, org, L, 16);
+    assert.equal(d.length, 14, 'il en reste 14');
+    assert.ok(d.every(i => monde.droitProvisoire[i] === 0), 'à 14 cellules, le droit est perdu');
+    jusquA(monde, 260);
+    assert.equal(org.etat.coeurs.length, 1);
+  }
+});
+
+test('droit au cœur provisoire, lecture à la naissance : un délié de 25 cellules sans droit, rejoint par 15 cellules nouvellement déliées (41 en tout), n\'a pas le droit (toutes ses cellules doivent être nouvellement déliées)', () => {
+  // corps du cœur x 3 à 13 (55 cellules), une colonne vide en x = 14, corps sans cœur x 15 à 19 (25 cellules) sur un
+  // gisement : délié au tic 9, sans droit. Au tic 10, une coupe en x = 9 sépare x 10 à 13 du cœur ; au tic 12, une cellule
+  // née en (14, 6) relie ce morceau au délié : au tic 19, un seul corps sans cœur, dont seules les cellules venues du
+  // corps du cœur sont nouvellement déliées.
+  const monde = creerMonde({ largeur: 30, hauteur: 14, graine: 4 });
+  installerRegles(monde);
+  monde.etat.acte = 1;
+  const org = creerCorps(monde, { surcharges: FIGE }), L = monde.L;
+  poserGisement(monde, { k: 0, x: 17, y: 6, rayon: 2, quantite: 400, richesse: 1.5, odorat: 0 });
+  const poser = i => { naitre(monde, org, i, 1); monde.phi[0][i] = 1; monde.provision[0][i] = org.P.capaciteReserve[0] * monde.m[i]; };
+  for (const [x0, x1] of [[3, 13], [15, 19]]) for (let y = 4; y <= 8; y++) for (let x = x0; x <= x1; x++) poser(y * L + x);
+  placerCoeur(monde, org, 6 * L + 4);
+  jusquA(monde, 9);
+  const vieux = delieDe(monde, org, L, 15);
+  assert.equal(vieux.length, 25); assert.ok(vieux.every(i => monde.tDelie[i] === 9 && monde.droitProvisoire[i] === 0), 'délié de 25 cellules, sans droit');
+  soumettre(monde, { type: 'couper', org: org.id, x0: 9, y0: 1, x1: 9, y1: 12 });
+  jusquA(monde, 11);
+  poser(6 * L + 14);
+  jusquA(monde, 19);
+  const lab = monde.corps[6 * L + 17], corps = org.liste.subarray(0, org.n).filter(i => monde.corps[i] === lab);
+  const neufs = corps.filter(i => monde.tDelie[i] === 19);
+  assert.ok(corps.length >= 30, `un seul corps délié de ${corps.length} cellules`);
+  assert.ok(neufs.length >= 5 && neufs.length < corps.length, `${neufs.length} cellules nouvellement déliées sur ${corps.length}`);
+  assert.ok(corps.every(i => monde.droitProvisoire[i] === 0), 'pas de droit : toutes ses cellules ne sont pas nouvellement déliées');
+  jusquA(monde, 260);
+  assert.equal(org.etat.coeurs.length, 1, 'aucun cœur provisoire (le délié a 180 tics depuis le tic 9 au tic 189)');
+});
+
+test('droit au cœur provisoire, remis à 0 par un cœur : un morceau de 15 à 29 cellules coupé plus tard du corps d\'un cœur provisoire n\'hérite pas du droit', () => {
+  const { monde, org, L } = sceneDroit(12);   // délié de 60 cellules, x 20 à 31
+  jusquA(monde, 189);
+  assert.equal(org.etat.coeurs.length, 2, 'cœur provisoire au tic 189');
+  jusquA(monde, 199);
+  const d = delieDe(monde, org, L, 16);
+  assert.ok(d.every(i => monde.droitProvisoire[i] === 0 && monde.tDelie[i] === -1), 'le corps porte un cœur : droit remis à 0');
+  // une coupe (rayon 1,5 : trois colonnes) à deux colonnes du cœur provisoire, du côté où le morceau coupé a 3 à 5 colonnes
+  const cx = org.etat.coeurs[1].cellule % L, gauche = cx - 23, droite = 28 - cx;
+  const aDroite = droite >= 3 && droite <= 5, xc = aDroite ? cx + 2 : cx - 2;
+  assert.ok(aDroite || (gauche >= 3 && gauche <= 5), `cœur provisoire en x = ${cx}`);
+  soumettre(monde, { type: 'couper', org: org.id, x0: xc, y0: 1, x1: xc, y1: 12 });
+  jusquA(monde, 209);
+  assert.ok(!monde.evenements.some(e => e.type === 'refus'), 'la coupe ne touche pas le cœur');
+  const loin = org.liste.subarray(0, org.n).filter(i => i % L >= 16 && (aDroite ? i % L > xc + 1 : i % L < xc - 1));
+  assert.ok(loin.length >= 15 && loin.length < 30, `morceau coupé de ${loin.length} cellules`);
+  assert.ok(loin.every(i => monde.tDelie[i] === 209), 'délié au tic 209');
+  assert.ok(loin.every(i => monde.droitProvisoire[i] === 0), 'né sous 30 cellules, sans droit hérité');
+  jusquA(monde, 209 + 200);
+  assert.equal(org.etat.coeurs.length, 2, 'aucun nouveau cœur provisoire');
 });
 
 // (La coupe de la contre-épreuve était de (56, 38) à (56, 42). La règle du cœur en détresse, arbitrage 1 du directeur sur
