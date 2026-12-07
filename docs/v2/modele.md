@@ -998,8 +998,10 @@ Options des règles (communes à tous les organismes, `installerRegles(monde, op
 
 ## 8. Les scènes de référence (`scenes.js`)
 
-- `sceneReference({ graine = 7 })` : la partie de référence du prototype. Boîte ronde de rayon 42 dans une maille de
-  120 × 90, 9 grains de sucre (`GRAINS9` : richesse 1,5, odorat 6), corps de départ de 13 cellules (disque de rayon 2,
+- `sceneReference({ graine = 7, bruitLongueur = 0, notions = null, grains = GRAINS9 })` : la partie de référence du
+  prototype. Boîte ronde de rayon 42 dans une maille de 120 × 90, 9 grains de sucre (`grains`, `GRAINS9` par défaut :
+  richesse 1,5, odorat 6 ; `tools/anisotropie.mjs --tourner` y passe les grains tournés autour du départ (60, 45) de
+  θ = graine × 137,507 764°, la mesure de J1-06 : arbitrage 1 du directeur sur le lot 0b), corps de départ de 13 cellules (disque de rayon 2,
   m = 1, φ = 1,2, réserve au niveau ψ = 1) avec le cœur au centre, commande de scène `viser`. `creerJoueurPrototype` : toutes
   les 2 s (tic de reste 1 modulo 20), si sa cible est atteinte (une cellule sur le centre du grain), épuisée ou absente,
   le joueur vise le grain non touché le plus proche d'une cellule du corps.

@@ -114,3 +114,88 @@ renaissance du cœur ; copie de travail, deux lignes) ; les commits du lot 0a et
   du lot 0b : ordre du tic, pointes servies par tic de naissance, croissance et morts en deux phases, que l'arbitrage 2
   du lot 0b garde).
 - Aucun seuil tiré de la base ne passe sous les règles du J1 : l'essai reste tel quel, en échec. Décision du directeur.
+
+## 4. Arbitrages du directeur sur ce rapport (07/12, 10 h 50 ; cahier, fin du § 7.4)
+
+### 4.1 Un corps qui se défait sans coupe garde son cœur dans le plus grand morceau (arbitrage 1)
+
+Règle appliquée (coeur.js, `morceauCoeurs`, appelée par `composerCorps` ; `coeurMorceau` = 1 par défaut ; modele.md,
+§ 3.9) :
+- les morceaux d'un cœur sont les corps du calcul présent qui contiennent des cellules de son corps du calcul précédent
+  (une fois par seconde) ; le plus grand en cellules (départage par biomasse, puis par plus petite cellule) reçoit le
+  cœur s'il n'est pas le sien et n'a pas de cœur, sur sa cellule aux plus grosses veines ; l'autre morceau devient
+  délié ; trésor suivi, matière exacte ; `coeurDeplace` { coeur, de, vers, cause : 'morceau' } (la cause 4 de la trame
+  revient au lot A) ;
+- « sans coupe du joueur ni de rivale ce tic » se lit sur la seconde, puisque les corps ne se recalculent qu'au tic ≡ 9 :
+  `couperSegment` note `org.etat.ticCoupe` quand une coupe ôte des cellules, et une séparation constatée au calcul qui
+  suit une coupe (ticCoupe > tic − 10) garde la règle écrite, le cœur reste dans son morceau, même petit ;
+- l'ancienne règle des outils (`rassemblerCoeurs`, rapport 1,5) n'est plus une étape du tic.
+
+Essais (tests/morceau.test.mjs, vus en échec avant la règle : 24,5 % sur la graine 1) :
+- morts de maigreur qui coupent une bande en deux : le cœur passe dans le grand morceau au calcul suivant, trésor suivi,
+  matière à 1e-12, le petit morceau annoncé délié ; coupe au tic 1, au tic 9 (celui du calcul) et coupe directe
+  (`couperSegment`) : le cœur reste ; `coeurMorceau` 0 : il reste ; départage par biomasse puis par plus petite cellule ;
+- partie de référence avec joueur, b = 0, 600 s, sans coupe, graines 1 à 5 : secondes sous la moitié **0 %** sur chaque
+  graine (graine 1 : 1 passage de morceau, 2 delie ; graines 2 à 5 : aucun passage) ; au tic 2 709 de la graine 1, le
+  corps du cœur tient au moins la moitié des cellules.
+- Sans joueur (boîte ronde, 600 s), le cœur ne change jamais de morceau : les 17 à 27 delie sont de petits débris
+  détachés du corps du cœur, qui reste le plus grand (cellules à 300 s et 600 s inchangées, avec `coeurMorceau` 1 et 0).
+
+Désoptimisation : une première version avec des branches désoptimisait `composerCorps` au premier passage (graine 1, tic
+2 700, « Insufficient type feedback for call », tests/tic.test.mjs) ; la règle est écrite sans branche et la comparaison
+`morceauAvant` est essayée à chaque tic par la migration de faim. Les essais d'allocation et de désoptimisation passent.
+
+### 4.2 Les quatre essais rejoués (arbitrage 2), seuils inchangés
+
+| Essai | Avant le point 1 | Après le point 1 | Issue |
+|---|---|---|---|
+| Coupe de tronc contournée (tests/coupe.test.mjs) | graine 1 : ni boucle ni pont à 420 s | graine 1 passe ; **graine 3** : livraison / témoin 1,003 / 1,004 / 0,999 / **0,966** (seuil 0,97 sur chaque fenêtre) | en échec |
+| Exploration sans cible (tests/emergence.test.mjs) | graine 2 : 57 cellules à 300 s | inchangé : 70/17, 57/9, 45/14, 63/16, 49/17 (cellules à 300/600 s, graines 1 à 5) | en échec |
+| Famine, graines 1 à 5 | graines 2, 4, 5 : lointain au-dessus du proche | **graines 1**, 2, 4, 5 : 0,397/0,392, 0,425/0,391, 0,379/0,356, 0,439/0,353 ; moyennes 0,387/0,373 | en échec |
+| Trésor à deux nutriments (tests/tresor.test.mjs) | graine 1 : 5,25 et 276,75 | inchangé | en échec |
+
+Pourquoi chacun tient aux règles du J1 et non à un défaut du code :
+- **Coupe** : la graine 3 échouait déjà sous la graine 1 (l'essai s'arrête à la première graine en échec) ; elle donne
+  0,966 avec `coeurMorceau` 1 comme avec 0. La seule différence entre la partie coupée et le témoin est le morceau de
+  15 cellules que la coupe délie au tic 4 209 (règle écrite : le cœur reste dans son morceau, le reste est délié, pointes
+  gelées) ; à la base (ac0e1e2), la même graine coupe ailleurs et donne 0,990 sur la dernière fenêtre.
+- **Exploration** et **trésor** : inchangés par le point 1 ; cause au § 3.2 et au § 3.4 (corps déliés aux pointes
+  gelées sans joueur ; ordre du tic, pointes par tic de naissance et morts en deux phases de la tâche 6 du lot 0b).
+- **Famine** : la base aux règles retirées coupées met le lointain sous le proche sur les cinq graines (§ 3.3). La
+  graine 1 bascule avec le point 1 (0,322/0,388 → 0,397/0,392) : pendant la famine, le corps se défait par des morts de
+  maigreur et le cœur suit désormais le plus grand morceau, comme la règle le demande.
+
+Ces quatre essais restent **tels quels, en échec**, pour le contrôle du lot A. L'essai de la famine des graines 1 à 20
+perd sa marque TODO (l'arbitrage refuse la marque), seuil inchangé ; il échoue aussi (graine 1 : 0,397/0,392 ; moyennes
+sur 20 graines 0,390/0,379).
+
+### 4.3 Coût (arbitrage 3 : +2,6 % et +4,2 % acceptés)
+
+tools/perf.mjs (disques nourris de 2 000 et 8 000 cellules, corps seul), 9 tours entrelacés, chaque arbre dans un
+processus neuf, ordre alterné, machine partagée (charge 0,16 à 1,08) :
+- contre ac0e1e2 : 2 000 cellules, médianes 1,281 → 1,529 ms (1,194), meilleurs 1,271 → 1,443 (1,135), rapport tour par
+  tour 1,186 [0,923 ; 1,679], pire tic médian 1,95 → 2,81 ms ; 8 000 cellules, médianes 5,932 → 6,467 ms (1,090),
+  meilleurs 5,449 → 5,912 (1,085), rapport tour par tour 1,090 [0,934 ; 1,339], pire tic médian 10,21 → 13,13 ms ;
+- la règle du point 1 seule (94bf66b contre l'état final) : 2 000 cellules, médianes 1,767 → 1,604 ms, meilleurs 1,459
+  → 1,494 (1,024), rapport tour par tour 0,933 [0,732 ; 1,183] ; 8 000 cellules, médianes 6,211 → 6,561 ms, meilleurs
+  5,667 → 5,622 (0,992), rapport tour par tour 1,086 [0,779 ; 1,386] : dans le bruit de la machine.
+
+Les écarts tour par tour vont de 0,73 à 1,68 : à cette charge, la mesure ne sépare pas quelques pour cent.
+
+## 5. Défauts mineurs du contradicteur non corrigés
+
+- **sceneBarre ne dépend pas de la graine** : le cahier (§ 2.2, table des scènes de partie) fixe bruitLongueur = 0 pour
+  `barre` ; seul `disqueNourri` est passé à 0,15 (arbitrage 6 du lot 0a). La scène reste à b = 0 : J1-09 se juge sur une
+  partie, ce que le cahier fixe ; le changer demande un arbitrage.
+- **Mise en place de trois essais changée au lot 0b** (rayonCoupe posé sur org.P dans les deux essais de coupe ; distance
+  au cœur le plus proche dans la famine) : `regler` ne règle plus rayonCoupe depuis la tâche 10 du lot 0b (notions
+  fermées) et la valeur est posée avant le tic de la coupe, comme la commande le faisait au début de ce tic ; la distance
+  au cœur le plus proche évite une survie NaN quand un corps séparé a reçu un cœur provisoire (graine 16). Seuils
+  inchangés ; au directeur de les reprendre.
+- **Biais de position** (déjà à la base) : à b = 0, scène miroir de l'essai d'équité, tolérance 1e-9, le jeu reste
+  symétrique 300 tics (|Δφ| ≤ 1,1e-10, aucune cellule non miroir) avec `wBruit` = 0, et perd la symétrie au tic 2
+  (|Δφ| = 6,1e-3) avec le bruit fixe ; le préconditionneur (Jacobi ou IC) et la tolérance n'y changent rien au tic 300. La
+  dissymétrie part donc du bruit fixe des pointes, propre à chaque organisme ; la cause du biais moyen (0,693 à l'ouest)
+  n'est pas localisée. Une piste non mesurée : les blocs d'inhibition latérale (16 × 16) sont pavés depuis x = 0, et
+  leur pavage n'est pas symétrique autour de x = 60 dans une maille de 121 de large. L'écart est à accepter et à écrire
+  avant le J2 (décision du directeur).
