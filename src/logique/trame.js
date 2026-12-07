@@ -44,6 +44,9 @@ const aCle = (table, cle) => typeof cle === 'string' && Object.prototype.hasOwnP
 function vues(tampon, d) {
   const v = {};
   for (const nom in d.parties) { const p = d.parties[nom]; v[nom] = new TABLEAUX[p.type](tampon, p.decalage, p.nombre); }
+  // les cellules du joueur à la dernière écriture de ce tampon : ailleurs, ses champs 2, 5 et 19 sont déjà à zéro (1 au
+  // départ : la première écriture remet tout à zéro, quel que soit le contenu du tampon)
+  v.joueurAvant = new Uint8Array(d.N).fill(1);
   return v;
 }
 
@@ -54,6 +57,19 @@ function vues(tampon, d) {
  * visibles), lus (événements du monde déjà codés : un appelant qui retire des événements du début de monde.evenements le
  * diminue d'autant).
  */
+// Compte, par corps, les cellules déliées (tDelie ≥ 0) des n premières de la liste ; rend le plus grand corps compté.
+function compterDelies(liste, n, corps, tDelie, compte) {
+  let max = 0;
+  for (let a = 0; a < n; a++) {
+    const i = liste[a];
+    if (tDelie[i] >= 0) { const lab = corps[i]; compte[lab]++; if (lab > max) max = lab; }
+  }
+  return max;
+}
+// (chauffe : les deux chemins de compterDelies ont leur retour de type avant le premier corps délié d'une partie ; V8
+// n'attache son vecteur de retour qu'après quelques appels, d'où les 64 appels)
+{ const l = Int32Array.of(0, 1), c = new Int32Array(4), co = Int32Array.of(1, 2), td = Int32Array.of(-1, 5); for (let a = 0; a < 64; a++) compterDelies(l, 2, co, td, c); }
+
 export function creerEcrivain(monde, tampons) {
   const d = disposition(monde.L, monde.H);
   if (!Array.isArray(tampons) || tampons.length === 0) throw new RangeError('trame : au moins un tampon');
@@ -65,6 +81,8 @@ export function creerEcrivain(monde, tampons) {
     cles: new Float64Array(maxPistes), pistes: new Int32Array(maxPistes), compteCorps: new Int32Array(monde.N + 1),
     tache: { cx: 0, cy: 0, rayon: 0, classe: 0 },
     murs: Int32Array.from(listeMurs(monde)),
+    // abscisse et ordonnée de chaque cellule (les puces des structures les somment sans division)
+    xs: Int32Array.from({ length: monde.N }, (_, i) => i % monde.L), ys: Int32Array.from({ length: monde.N }, (_, i) => (i / monde.L) | 0),
   };
 }
 
@@ -153,26 +171,37 @@ export function ecrireTrame(E, rang) {
     const vSE = voisin[DIRECTION_ARETE[2]], vSO = voisin[DIRECTION_ARETE[3]];
     const corps = monde.corps, tDelie = monde.tDelie, compte = E.compteCorps, delies = tDelie !== undefined ? 1 : 0;
     pr.set(proprio); rv.set(revele);
+    // (trois passes de peu de tableaux chacune plutôt qu'une seule : le code compilé garde ses tableaux en registres)
+    for (let i = 0; i < N; i++) rs[i] = revele[i] === 1 ? reserve[i] : 0;
+    const avant = v.joueurAvant;
     for (let i = 0; i < N; i++) {
-      const p = proprio[i];
-      rs[i] = revele[i] === 1 ? reserve[i] : 0;
-      const j4 = 4 * i, j8 = 8 * i;
-      if (p !== 1) {   // (chaque octet de la trame n'est écrit qu'une fois : la trame est bornée par la mémoire)
-        ce[j4] = 0; ce[j4 + 1] = 0; ce[j4 + 2] = 0; ce[j4 + 3] = 0; ph[i] = 0;
-        ve[j8] = 0; ve[j8 + 1] = 0; ve[j8 + 2] = 0; ve[j8 + 3] = 0; ve[j8 + 4] = 0; ve[j8 + 5] = 0; ve[j8 + 6] = 0; ve[j8 + 7] = 0;
+      const j4 = 4 * i;
+      if (proprio[i] !== 1) {
+        if (avant[i] !== 0) { ce[j4] = 0; ce[j4 + 1] = 0; ce[j4 + 2] = 0; ce[j4 + 3] = 0; ph[i] = 0; }
         continue;
       }
       const jeune = 1 - (tic - ne[i]) / 12;
       ce[j4] = m[i]; ce[j4 + 1] = sat[i]; ce[j4 + 2] = jeune > 0 ? jeune : 0; ce[j4 + 3] = prov[i];
       ph[i] = phi[i];
+    }
+    // les corps déliés : seulement si la dernière composition des corps en a trouvé un (avant elle, ou tant qu'aucune
+    // n'a tourné, toujours) ; compterDelies a été chauffée à la création de l'écrivain, ses deux chemins compris
+    const T = monde.travail, nCorps = T.nCorps !== undefined ? T.nCorps : 0, orgDe = T.corpsOrg, avecCoeur = T.corpsCoeur;
+    let sansCoeur = nCorps === 0 ? 1 : 0;
+    for (let lab = 1; lab <= nCorps; lab++) sansCoeur |= orgDe[lab] === 1 && avecCoeur[lab] === 0 ? 1 : 0;
+    maxCorps = compterDelies(org.liste, delies === 1 && sansCoeur === 1 ? org.n : 0, corps, tDelie, compte);
+    for (let i = 0; i < N; i++) {
+      const j4 = 4 * i, j8 = 8 * i;
+      if (proprio[i] !== 1) {   // (chaque octet de la trame est écrit une fois au plus : la trame est bornée par la mémoire)
+        if (avant[i] !== 0) { ve[j8] = 0; ve[j8 + 1] = 0; ve[j8 + 2] = 0; ve[j8 + 3] = 0; ve[j8 + 4] = 0; ve[j8 + 5] = 0; ve[j8 + 6] = 0; ve[j8 + 7] = 0; avant[i] = 0; }
+        continue;
+      }
+      avant[i] = 1;
       const e1 = proprio[i + vE] === 1, e2 = proprio[i + vS] === 1, e3 = proprio[i + vSE] === 1, e4 = proprio[i + vSO] === 1;
       ve[j8] = e1 ? D[j4] : 0; ve[j8 + 1] = e2 ? D[j4 + 1] : 0; ve[j8 + 2] = e3 ? D[j4 + 2] : 0; ve[j8 + 3] = e4 ? D[j4 + 3] : 0;
       ve[j8 + 4] = e1 ? Qm[j4] : 0; ve[j8 + 5] = e2 ? Qm[j4 + 1] : 0; ve[j8 + 6] = e3 ? Qm[j4 + 2] : 0; ve[j8 + 7] = e4 ? Qm[j4 + 3] : 0;
-      // (sans branche : le premier corps délié d'une partie ne trouve pas de chemin jamais vu)
-      const lab = delies === 1 ? corps[i] : 0, d = delies === 1 && tDelie[i] >= 0 ? 1 : 0;
-      compte[lab] += d; maxCorps = d === 1 && lab > maxCorps ? lab : maxCorps;
     }
-  } else { pr.set(proprio); rv.fill(0); rs.fill(0); ce.fill(0); ve.fill(0); ph.fill(0); }
+  } else { pr.set(proprio); rv.fill(0); rs.fill(0); ce.fill(0); ve.fill(0); ph.fill(0); v.joueurAvant.fill(0); }
   const murs = E.murs;   // (les murs ne changent pas en cours de partie : leur liste est faite avec l'écrivain)
   for (let a = 0; a < murs.length; a++) pr[murs[a]] = PROPRIO_MUR;
   // 7, 8 : gisements révélés au joueur, taches des autres (numéros du lieu)
@@ -207,7 +236,8 @@ export function ecrireTrame(E, rang) {
   for (let j = 0; j < JE_LIGNES; j++) {
     const o = 1 + 4 * j, J = jetons !== null && j < jetons.length ? jetons[j] : null;
     libres += J !== null && J.etat === 0 ? 1 : 0;
-    je[o] = J !== null && J.etat === 3 ? J.fin : -1; je[o + 1] = J !== null ? J.x : -1; je[o + 2] = J !== null ? J.y : -1; je[o + 3] = J !== null ? J.type : 0;
+    const fin = J !== null ? J.fin : -1;   // (lu sur tout jeton : aucun chemin neuf au premier jeton en attente)
+    je[o] = J !== null && J.etat === 3 ? fin : -1; je[o + 1] = J !== null ? J.x : -1; je[o + 2] = J !== null ? J.y : -1; je[o + 3] = J !== null ? J.type : 0;
   }
   je[0] = libres;
   // 11. cœurs
@@ -221,10 +251,12 @@ export function ecrireTrame(E, rang) {
     for (let k = 0; k < 3; k++) {
       const dedans = k < K;
       co[o + 2 + k] = dedans ? C.tresor[k] : 0; co[o + 5 + k] = dedans ? plafondCoeur(monde, org, k, h) : 0;
-      repu |= dedans && C.repu[k] ? 1 << k : 0;
+      repu |= (dedans && C.repu[k] ? 1 : 0) << k;   // (le décalage est fait à chaque tour : aucun chemin neuf au premier repu)
     }
     co[o + 8] = repu; co[o + 9] = C.faim;
-    co[o + 10] = C.cible < 0 ? -1 : C.cible % W; co[o + 11] = C.cible < 0 ? -1 : (C.cible / W) | 0;
+    // (le reste et le quotient sont calculés à chaque tour : aucun chemin neuf à la première cible)
+    const cb = C.cible, cp = cb < 0 ? 0 : cb, cx = cp % W, cy = (cp / W) | 0;
+    co[o + 10] = cb < 0 ? -1 : cx; co[o + 11] = cb < 0 ? -1 : cy;
   }
   // 12, 18 : bilan du pouls et ses lignes
   const bi = v.bilan, li = v.lignes, B = Es !== null && Es.bilan ? Es.bilan : null;
@@ -238,8 +270,9 @@ export function ecrireTrame(E, rang) {
   // 13. délié : corps déliés d'au moins 3 cellules (champs corps et tDelie, comptés plus haut), matière perdue affichée
   let nDelie = 0;
   const compte = E.compteCorps;
-  for (let lab = 1; lab <= maxCorps; lab++) { nDelie += compte[lab] >= 3 ? 1 : 0; compte[lab] = 0; }
-  compte[0] = 0;
+  // (la boucle part de 0 et compte sans saut, pour que son corps tourne dès le premier tic : aucun chemin neuf au premier
+  // corps délié ; le corps 0 n'est pas un corps et ne compte pas)
+  for (let lab = 0; lab <= maxCorps; lab++) { nDelie += (compte[lab] >= 3 ? 1 : 0) & (lab > 0 ? 1 : 0); compte[lab] = 0; }
   v.delieN[0] = nDelie; v.delieX[0] = B !== null ? B.delie[0] : 0;
   // 14. objectif
   const ob = v.objectif, objectif = lieu ? lieu.objectif : null;
@@ -287,13 +320,14 @@ function ecrireStructures(E, v, org, W) {
       const b = pistes[r], deb = Pi[b + P_DEB], nc = Pi[b + P_N];
       for (let a = 0; a < nc; a++) rg[Ce[deb + a]] = r + 1;
     }
+    const xs = E.xs, ys = E.ys;
     for (let r = 0; r < m; r++) {
       const b = pistes[r], t = Pi[b + P_TYPE], deb = Pi[b + P_DEB], nc = Pi[b + P_N], o = 5 * r;
       let sx = 0, sy = 0;
-      for (let a = 0; a < nc; a++) { const i = Ce[deb + a]; sx += i % W; sy += (i / W) | 0; }
+      for (let a = 0; a < nc; a++) { const i = Ce[deb + a]; sx += xs[i]; sy += ys[i]; }
       let puce = -1, bd = Infinity;
       for (let a = 0; a < nc; a++) {
-        const i = Ce[deb + a], ex = nc * (i % W) - sx, ey = nc * ((i / W) | 0) - sy, d = ex * ex + ey * ey;
+        const i = Ce[deb + a], ex = nc * xs[i] - sx, ey = nc * ys[i] - sy, d = ex * ex + ey * ey;
         if (d < bd || (d === bd && i < puce)) { bd = d; puce = i; }
       }
       const rl = RANG_LONGUEUR[t], longueur = rl >= 0 ? Math.round(Pi[b + P_A + rl]) : nc;

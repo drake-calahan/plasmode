@@ -1,7 +1,19 @@
 // PLASMODE v2 — morceaux du corps, cœur délié, mort avec du sucre au sol (consigne 10 f : à mesurer sans changer les
 // règles, pour le réglage du jalon 1). Outil hors logique.
 //
+//   nice -n 19 node tools/morceaux.mjs --critere 7|8 [--graines a-b] [--parties eveil,boite,...] [--sortie f.jsonl]
 //   node tools/morceaux.mjs [--scene partie|explo] [--graines 1,2,3,4,5] [--secondes 600]
+//
+// Critères du jalon 1 (cahier, § 2.3), par partie.js et les automates de l'arène :
+// - J1-07 (scripté minimal) : Éveil (graines 1 à 10, 4 800 tics) puis la boîte de la partie de référence (graines 1 à 5,
+//   12 000 tics). Au dernier tic où l'organisme vit : le sol (réserve, détritus compris) à 20 cellules ou moins (distance
+//   du § 0 : pas de 5 et 7 par le facteur de longueur des arêtes, murs bloquants) d'une cellule vivante, et le trésor.
+//   Seuil : aucune mort avec au moins 1 S de ce sol, sur chaque graine ; une partie sans mort passe.
+// - J1-08 (cœur relié, coeurMorceau = 0, la valeur du jeu) : la part des secondes (tics ≡ 9) où coeurs[0] est relié à
+//   au moins la moitié des gisements atteints et non épuisés (une de leurs cellules dans son corps), comptée à partir du
+//   premier instant relié ; un instant sans tel gisement compte comme relié. Éveil et le scripté d'Éveil (graines 1 à
+//   10, 4 800 tics), la partie de référence et son joueur, la même boîte sans joueur (graines 1 à 5, 12 000 tics). Seuil :
+//   au moins 90 % sur chaque graine. La part du temps où le cœur est repu est publiée.
 //
 // partie : partie de référence avec son joueur scripté ; explo : la même sans joueur (le corps ne fait qu'explorer).
 // Chaque seconde : morceaux du corps (composantes connexes par des pas ouverts, monde.js : ouverte), grains reliés au
@@ -11,7 +23,11 @@
 //   morceaux : maximum, et secondes à plus d'un morceau ;
 //   mort : instant où le corps n'a plus de cellule, et sucre alors au sol.
 
+import { appendFileSync, writeFileSync } from 'node:fs';
 import { avancer, ouverte } from '../src/logique/monde.js';
+import { creerDistances, PAS } from '../src/logique/distances.js';
+import { mondeDe, empreintePartie, etatPartie } from '../src/jeu/partie.js';
+import { jouer, lireLieu } from './arene.mjs';
 import { sceneReference, creerJoueurPrototype } from '../src/logique/scenes.js';
 import { celluleCoeur } from '../src/logique/coeur.js';
 
@@ -86,7 +102,115 @@ export function suivre({ scene = 'partie', graine = 1, secondes = 600 } = {}) {
   return { delie, reliesMin: reliesMin === Infinity ? null : reliesMin, reliesMax, morceauxMax: mMax, secondesMorceaux: aPlusieurs, fragments, plages, mort, cellules: org.n, intacts, entames, epuises };
 }
 
-if (process.argv[1] && process.argv[1].endsWith('morceaux.mjs')) {
+// ---------------------------------------------------------------- J1-07 et J1-08
+
+// Le sol (réserve de tous les nutriments, détritus compris) à distance du § 0 au plus `cellules` d'une cellule vivante.
+function solProche(monde, org, calc, sources, cellules) {
+  for (let a = 0; a < org.n; a++) sources[a] = org.liste[a];
+  calc.calculer(monde.mur, sources, org.n, cellules * PAS, monde.bruitLongueur > 0 ? monde.facteurLongueur : null);
+  const d = calc.dist, lim = cellules * PAS;
+  let s = 0;
+  for (let k = 0; k < monde.K; k++) { const r = monde.reserve[k]; for (let i = 0; i < monde.N; i++) if (d[i] <= lim) s += r[i]; }
+  return s;
+}
+const tresorDe = org => { const H = org.etat.coeurs[0]; return H ? H.tresor.reduce((a, b) => a + b, 0) : 0; };
+
+/** J1-07 sur une partie : rend { mort (tic ou null), solProche, tresor, passe }. */
+export function partie07(spec) {
+  let calc = null, sources = null, dernier = null, mort = null;
+  const { P, temps } = jouer({
+    ...spec,
+    suivre: (P, ev, t) => {
+      const m = mondeDe(P), org = m.organismes[1];
+      if (calc === null) { calc = creerDistances(m.L, m.H); sources = new Int32Array(m.N); }
+      if (org.n === 0) { if (mort === null) mort = m.tic - 1; return; }
+      // à chaque tic quand le corps est petit (il peut mourir au tic suivant), sinon chaque seconde
+      if (org.n <= 60 || t % 10 === 9) dernier = { tic: m.tic - 1, cellules: org.n, solProche: solProche(m, org, calc, sources, 20), tresor: tresorDe(org) };
+    },
+    arret: P => mondeDe(P).organismes[1].n === 0,
+  });
+  const r = { mort, dernier, passe: mort === null || dernier === null || dernier.solProche < 1, empreinte: empreintePartie(P), temps };
+  return r;
+}
+
+/** J1-08 sur une partie : rend { part (relié), repu (part du temps repu), secondes, passe }. */
+export function partie08(spec) {
+  let vues = 0, reliees = 0, depart = false, repu = 0, secondes = 0;
+  const { P, temps } = jouer({
+    ...spec,
+    suivre: (P, ev, t) => {
+      if (t % 10 !== 9) return;
+      const m = mondeDe(P), org = m.organismes[1], H = org.etat.coeurs[0];
+      if (org.n === 0 || !H) return;
+      secondes++; if (H.repu[0]) repu++;
+      const c = H.cellule, lab = m.corps[c];
+      let cibles = 0, relies = 0;
+      for (const g of m.etat.gisements) {
+        if (!g || !g.atteint || g.epuise) continue;
+        cibles++;
+        let ok = false;
+        for (let y = -g.rayon; y <= g.rayon && !ok; y++) for (let x = -g.rayon; x <= g.rayon; x++) {
+          const i = (g.y + y) * m.L + g.x + x;
+          if (x * x + y * y <= g.rayon * g.rayon && m.proprio[i] === 1 && m.corps[i] === lab) { ok = true; break; }
+        }
+        if (ok) relies++;
+      }
+      const relie = cibles === 0 || 2 * relies >= cibles;
+      if (relie && cibles > 0) depart = true;
+      if (!depart) return;
+      vues++; if (relie) reliees++;
+    },
+  });
+  const part = vues ? reliees / vues : null;
+  return { part, secondesComptees: vues, repu: secondes ? repu / secondes : null, issue: etatPartie(P), passe: part === null || part >= 0.9, empreinte: empreintePartie(P), temps };
+}
+
+const PARTIES = {
+  7: {
+    eveil: { graines: [1, 10], spec: g => ({ source: lireLieu('eveil'), graine: g, automate: 'minimal', duree: 4800 }) },
+    boite: { graines: [1, 5], spec: g => ({ source: { scene: 'reference' }, graine: g, automate: 'minimal', duree: 12000 }) },
+  },
+  8: {
+    eveil: { graines: [1, 10], spec: g => ({ source: lireLieu('eveil'), graine: g, automate: 'eveil', duree: 4800 }) },
+    reference: { graines: [1, 5], spec: g => ({ source: { scene: 'reference', joueur: true }, graine: g, automate: 'inerte', duree: 12000 }) },
+    boite: { graines: [1, 5], spec: g => ({ source: { scene: 'reference' }, graine: g, automate: 'inerte', duree: 12000 }) },
+  },
+};
+
+function criteres(args) {
+  const o = { critere: null, graines: null, parties: null, sortie: null };
+  for (let a = 0; a < args.length; a++) {
+    const v = args[a];
+    if (v === '--critere') o.critere = Number(args[++a]);
+    else if (v === '--graines') { const [g0, g1] = args[++a].split('-').map(Number); o.graines = [g0, g1 ?? g0]; }
+    else if (v === '--parties') o.parties = args[++a].split(',');
+    else if (v === '--sortie') o.sortie = args[++a];
+    else throw new Error(`morceaux : option inconnue ${v}`);
+  }
+  const T = PARTIES[o.critere];
+  if (!T) throw new Error('morceaux : --critere 7 ou 8');
+  if (o.sortie) writeFileSync(o.sortie, '');
+  const lignes = [];
+  for (const nom of o.parties ?? Object.keys(T)) {
+    const p = T[nom], [g0, g1] = o.graines ?? p.graines;
+    for (let g = Math.max(g0, p.graines[0]); g <= Math.min(g1, p.graines[1]); g++) {
+      const spec = p.spec(g), r = o.critere === 7 ? partie07(spec) : partie08(spec);
+      const l = { critere: o.critere, partie: nom, graine: g, duree: spec.duree, automate: spec.automate, ...r };
+      lignes.push(l);
+      const t = JSON.stringify(l); if (o.sortie) appendFileSync(o.sortie, t + '\n'); else console.log(t);
+    }
+  }
+  const resume = { critere: o.critere, parties: lignes.length, passe: lignes.every(l => l.passe), echecs: lignes.filter(l => !l.passe).map(l => `${l.partie} ${l.graine}`), temps: lignes.reduce((a, l) => a + l.temps, 0) };
+  if (o.critere === 8) for (const nom of Object.keys(T)) {
+    const v = lignes.filter(l => l.partie === nom && l.part !== null);
+    if (v.length) resume[nom] = { part: { moyenne: v.reduce((a, l) => a + l.part, 0) / v.length, min: Math.min(...v.map(l => l.part)), max: Math.max(...v.map(l => l.part)) }, repu: v.reduce((a, l) => a + (l.repu ?? 0), 0) / v.length };
+  }
+  if (o.critere === 7) resume.morts = lignes.filter(l => l.mort !== null).map(l => ({ partie: l.partie, graine: l.graine, tic: l.mort, solProche: l.dernier && l.dernier.solProche, tresor: l.dernier && l.dernier.tresor }));
+  console.log(JSON.stringify({ resume }));
+}
+
+if (process.argv[1] && process.argv[1].endsWith('morceaux.mjs') && process.argv.includes('--critere')) criteres(process.argv.slice(2));
+else if (process.argv[1] && process.argv[1].endsWith('morceaux.mjs')) {
   const args = process.argv.slice(2), o = { scene: 'partie', graines: [1, 2, 3, 4, 5], secondes: 600 };
   for (let a = 0; a < args.length; a++) {
     const v = args[a];

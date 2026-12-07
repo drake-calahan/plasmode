@@ -1,13 +1,16 @@
 // PLASMODE v2 — désoptimisations du tic (consigne 10 c) : aucune fonction du tic ne doit être désoptimisée après le
 // 1 000e tic (une version optimisée qui rencontre un cas jamais vu repasse par l'interpréteur : tic lent, allocations).
 //
-//   node tools/desopt.mjs [--scene partie|explo|gelose|reseau|deux-organismes|deux-nutriments] [--graine 1] [--rayon 35]
+//   node tools/desopt.mjs [--scene partie|explo|gelose|reseau|deux-organismes|deux-nutriments|disque|eveil] [--graine 1] [--rayon 35]
 //                         [--tics 6000] [--apres 1000] [--appel 3000] [--structures]
 //
 // partie : partie de référence avec son joueur scripté ; explo : la même sans joueur (le corps ne fait qu'explorer) ;
 // gelose, reseau : scènes de tools/perf.mjs (disque de rayon R) ; deux-organismes, deux-nutriments : les scènes de
 // scenes.js, avec leurs joueurs scriptés à intentions (commandes appeler et rappeler). --appel t (partie, explo) : au tic t,
 // l'organisme appelle le gisement le plus loin de son cœur (la première commande de l'exploration, qui n'en a aucune).
+// disque (J1-13a) : la scène disque de partie.js, 2 000 cellules à K = 1, menée par avancerPartie (structures et trame
+// comprises, la trame prise puis rendue à chaque tic) ; eveil : le lieu Éveil joué par le scripté d'Éveil (comme l'arène,
+// événements lus à chaque tic), la trame prise puis rendue à chaque tic.
 // --structures : avec la passe des structures (par défaut le corps seul, comme les consignes du corps).
 // L'outil se relance avec `node --trace-deopt`, marque les tics sur sa sortie et rend chaque désoptimisation survenue
 // après le tic `apres` : tic, fonction, raison.
@@ -18,6 +21,9 @@ import { avancer, soumettre } from '../src/logique/monde.js';
 import { sceneReference, creerJoueurPrototype, sceneDeuxOrganismes, sceneDeuxNutriments } from '../src/logique/scenes.js';
 import { sceneGelose } from './perf.mjs';
 import { celluleCoeur } from '../src/logique/coeur.js';
+import { creerPartie, avancerPartie, prendreTrame, rendreTrame, evenements } from '../src/jeu/partie.js';
+import { creerAutomate } from './automates/automates.mjs';
+import { lireLieu } from './arene.mjs';
 
 const CHEMIN = fileURLToPath(import.meta.url);
 
@@ -57,6 +63,17 @@ function enfant(scene, graine, rayon, tics, appel, structures) {
     const s = (scene === 'deux-organismes' ? sceneDeuxOrganismes : sceneDeuxNutriments)({ graine, regles });
     monde = s.monde;
     j = { tic() { for (const joueur of s.joueurs) joueur.tic(); } };
+  } else if (scene === 'disque' || scene === 'eveil') {
+    const P = creerPartie(scene === 'disque' ? { scene: 'disque', cellules: 2000, K: 1 } : lireLieu('eveil'), { graine });
+    const A = scene === 'eveil' ? creerAutomate('eveil') : null;
+    if (A !== null) A.avant(P);
+    for (let t = 0; t < tics; t++) {
+      if (t % 100 === 0) process.stdout.write(`@@ tic ${t}\n`);
+      avancerPartie(P, 1, { auDela: true });
+      if (A !== null) A.apres(P, evenements(P));
+      else { const b = prendreTrame(P); if (b !== null) rendreTrame(P, b.buffer); }
+    }
+    return;
   } else ({ monde } = sceneGelose(rayon, scene, {}, regles));
   // le numéro de tic précède les tics qu'il couvre : une désoptimisation lue après « @@ tic 1000 » survient au tic 1001 ou après
   for (let t = 0; t < tics; t++) { if (t % 100 === 0) process.stdout.write(`@@ tic ${t}\n`); j.tic(); avancer(monde); }

@@ -1,0 +1,79 @@
+// PLASMODE v2 — l'arène (cahier du jalon 1, § 2.1 et § 7.5, tâche 6) : la règle statistique D13 (intervalle de Wilson à
+// 95 %, plan de 100 graines porté à 240, décision sur l'estimation à 240), une ligne JSON par partie et un résumé, des
+// tranches de graines réunies par --agreger, et le journal enregistré de la graine 1 de J1-01 (tests/donnees/j1-01-g1.json),
+// que la partie rejoue à l'identique. Les batteries elles-mêmes ne tournent pas ici : elles passent par l'arène.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import os from 'node:os';
+import path from 'node:path';
+import { wilson, regleD13, agreger } from '../tools/arene.mjs';
+import { creerPartie, avancerPartie, empreintePartie, etatPartie } from '../src/jeu/partie.js';
+
+const ARENE = fileURLToPath(new URL('../tools/arene.mjs', import.meta.url));
+const eveil = () => JSON.parse(readFileSync(new URL('../src/logique/lieux/eveil.json', import.meta.url), 'utf8'));
+
+test('arène : intervalle de Wilson à 95 %', () => {
+  const [a, b] = wilson(50, 100);
+  assert.ok(Math.abs(a - 0.4038) < 1e-3 && Math.abs(b - 0.5962) < 1e-3, `${a} ${b}`);
+  const [c, d] = wilson(0, 10);
+  assert.equal(c, 0); assert.ok(Math.abs(d - 0.2775) < 1e-3, `${d}`);
+  const [e, f] = wilson(100, 100);
+  assert.ok(Math.abs(e - 0.963) < 1e-3, `${e}`); assert.ok(f <= 1 && f > 0.9999, `${f}`);
+});
+
+test('arène : règle D13 — passe ou échoue quand l\'intervalle est d\'un côté du seuil, porte à 240 sinon, décide sur l\'estimation à 240', () => {
+  assert.equal(regleD13(70, 100, 0.5).decision, 'passe');
+  assert.equal(regleD13(30, 100, 0.5).decision, 'echoue');
+  assert.equal(regleD13(55, 100, 0.5).decision, 'porter a 240');
+  assert.equal(regleD13(125, 240, 0.5).decision, 'passe');      // estimation 0,52, intervalle à cheval : décidé sur l'estimation
+  assert.equal(regleD13(115, 240, 0.5).decision, 'echoue');
+  assert.equal(regleD13(980, 1000, 0.95).decision, 'passe');
+  assert.equal(regleD13(950, 1000, 0.95, { max: 2400 }).decision, 'porter a 2400');   // touchers de J1-18 : 1 000, puis 2 400
+  assert.equal(regleD13(2280, 2400, 0.95, { max: 2400 }).decision, 'passe');
+  const r = regleD13(55, 100, 0.5);
+  assert.ok(Math.abs(r.estimation - 0.55) < 1e-12 && r.intervalle.length === 2);
+});
+
+test('arène : --critere 1 sur une tranche courte écrit une ligne JSON par partie et un résumé ; --agreger réunit des tranches', () => {
+  const dossier = mkdtempSync(path.join(os.tmpdir(), 'arene-'));
+  try {
+    const fichiers = [];
+    for (const g of ['1-1', '2-2']) {
+      const f = path.join(dossier, `t${g}.jsonl`);
+      const r = spawnSync(process.execPath, [ARENE, '--critere', '1', '--graines', g, '--duree', '200', '--sortie', f], { encoding: 'utf8' });
+      assert.equal(r.status, 0, r.stderr);
+      const lignes = readFileSync(f, 'utf8').trim().split('\n').map(l => JSON.parse(l));
+      assert.equal(lignes.length, 1);
+      const L = lignes[0];
+      assert.equal(L.critere, 1); assert.equal(L.graine, Number(g[0])); assert.equal(L.duree, 200);
+      assert.equal(L.lieu, 'eveil'); assert.equal(L.automate, 'eveil');
+      assert.equal(L.ticGagne, null); assert.equal(L.passe, false);
+      assert.ok(Number.isInteger(L.empreinte) && L.temps > 0);
+      assert.match(r.stdout, /"resume"/);
+      fichiers.push(f);
+    }
+    const a = agreger(fichiers);
+    assert.equal(a.length, 1);
+    assert.equal(a[0].critere, 1); assert.equal(a[0].parties, 2); assert.equal(a[0].passe, false);
+    assert.deepEqual(a[0].graines, [1, 2]);
+    const r = spawnSync(process.execPath, [ARENE, '--agreger', ...fichiers], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /"critere":1/);
+  } finally { rmSync(dossier, { recursive: true, force: true }); }
+});
+
+test('arène : le journal enregistré de la graine 1 de J1-01 se rejoue à l\'identique (empreintes de chaque minute, issue)', () => {
+  const d = JSON.parse(readFileSync(new URL('./donnees/j1-01-g1.json', import.meta.url), 'utf8'));
+  assert.equal(d.critere, 1); assert.equal(d.graine, 1); assert.equal(d.lieu, 'eveil'); assert.equal(d.automate, 'eveil');
+  assert.ok(d.journal.length > 0 && d.journal.every(e => Number.isInteger(e.tic) && e.commande && typeof e.commande.type === 'string'));
+  const P = creerPartie(eveil(), { graine: 1, journal: d.journal });
+  for (let t = 0; t < d.duree; t++) {
+    avancerPartie(P, 1, { auDela: true });
+    if (t % 600 === 599) assert.equal(empreintePartie(P), d.empreintes[(t + 1) / 600 - 1], `minute ${(t + 1) / 600}`);
+  }
+  assert.equal(etatPartie(P).etat, d.issue.etat);
+});

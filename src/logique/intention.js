@@ -143,8 +143,10 @@ function retirerEpingle(org, a) {
 }
 
 /** Verrouille le jeton j jusqu'à tic + VERROU_JETON, avec la cible en attente (x, y, type) ou sans (-1, -1, 0). */
+// (x | 0, y | 0 : les cibles sont des entiers validés, mais une commande peut les porter en nombre à virgule, 10.0 ; rangés
+// tels quels, ils changeraient la forme des jetons et des épingles et désoptimiseraient le tic au premier remplacement)
 function verrouiller(monde, jeton, x, y, type) {
-  jeton.etat = VERROUILLE; jeton.fin = monde.tic + VERROU_JETON; jeton.x = x; jeton.y = y; jeton.type = type;
+  jeton.etat = VERROUILLE; jeton.fin = monde.tic + VERROU_JETON; jeton.x = x | 0; jeton.y = y | 0; jeton.type = type;
 }
 
 /**
@@ -162,7 +164,7 @@ function poserEpingle(monde, org, j, x, y, type, t0) {
     return n;
   }
   jeton.etat = PRIS;
-  E.intentions.push({ n, x, y, type, t0 });
+  E.intentions.push({ n, x: x | 0, y: y | 0, type, t0 });
   recalculerAttrait(monde, org);
   return n;
 }

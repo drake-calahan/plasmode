@@ -1,6 +1,7 @@
 // PLASMODE v2 — allocations du tic (consigne 10 b), mesurées et non cherchées au grep.
 //
-//   node --expose-gc tools/alloc.mjs [--scene gelose|reseau|partie|explo] [--rayon 35] [--graine 1] [--chauffe 2000] [--tics 2000]
+//   node --expose-gc tools/alloc.mjs [--scene gelose|reseau|partie|explo|disque] [--rayon 35] [--graine 1] [--chauffe 2000] [--tics 2000]
+//                                    [--cellules 2000] [--K 1]   (scène disque seulement)
 //                                    [--profil 0 : sans la mesure 3]
 //                                    [--structures : avec la passe des structures ; par défaut le corps seul, comme les
 //                                    consignes du corps ; la passe se mesure seule avec tools/alloc-structures.mjs]
@@ -9,7 +10,9 @@
 // 5 400 cellules entre les tics 2 000 et 4 000, avec des naissances au bord et des morts dans le tissu inutile) ou
 // « réseau » (le disque nourri par 12 grains sur un anneau, qui se résorbe pendant que les pointes poussent), ou la
 // partie de référence avec son joueur scripté (« partie », environ 1 000 cellules), ou sans joueur (« explo » : le
-// corps explore seul, aucune commande).
+// corps explore seul, aucune commande), ou « disque » (J1-13a : la scène disque de partie.js, `cellules` cellules à K
+// nutriments, menée par avancerPartie : passe des structures et écriture de la trame comprises, à chaque tic ; la trame
+// est prise puis rendue comme le ferait la vue, et --structures est sans objet).
 // Après la chauffe, trois mesures de `tics` tics chacune :
 //   1. la partie entière (avec le joueur scripté de « partie ») : nombre de ramassages du tas (PerformanceObserver
 //      « gc »), croissance du tas et objets jeunes alloués (croissance de l'espace des objets jeunes, moins ce que coûte
@@ -34,6 +37,7 @@ import v8 from 'node:v8';
 import { avancer } from '../src/logique/monde.js';
 import { sceneReference, creerJoueurPrototype } from '../src/logique/scenes.js';
 import { sceneGelose } from './perf.mjs';
+import { creerPartie, avancerPartie, prendreTrame, rendreTrame, mondeDe } from '../src/jeu/partie.js';
 
 const pause = ms => new Promise(r => setTimeout(r, ms));
 
@@ -94,36 +98,44 @@ export async function echantillonner(pas, tics, intervalle = 64) {
 }
 
 if (process.argv[1] && process.argv[1].endsWith('alloc.mjs')) {
-  const args = process.argv.slice(2), o = { scene: 'gelose', rayon: 35, graine: 1, chauffe: 2000, tics: 2000, profil: 1, structures: false };
+  const args = process.argv.slice(2), o = { scene: 'gelose', rayon: 35, graine: 1, chauffe: 2000, tics: 2000, profil: 1, structures: false, cellules: 2000, K: 1 };
   for (let a = 0; a < args.length; a++) {
     const v = args[a], cle = v.replace(/^--/, '');
     if (cle === 'structures') { o.structures = true; continue; }
     if (!(cle in o)) throw new Error(`alloc : option inconnue ${v}`);
     o[cle] = cle === 'scene' ? args[++a] : Number(args[++a]);
   }
-  if (!['gelose', 'reseau', 'partie', 'explo'].includes(o.scene)) throw new Error(`alloc : scène inconnue ${o.scene}`);
-  const reference = o.scene === 'partie' || o.scene === 'explo';
+  if (!['gelose', 'reseau', 'partie', 'explo', 'disque'].includes(o.scene)) throw new Error(`alloc : scène inconnue ${o.scene}`);
+  const reference = o.scene === 'partie' || o.scene === 'explo', disque = o.scene === 'disque';
   const regles = o.structures ? {} : { structures: false };
-  const { monde, org } = reference ? sceneReference({ graine: o.graine, regles }) : sceneGelose(o.rayon, o.scene, {}, regles);
+  let monde, org, P = null;
+  if (disque) {
+    P = creerPartie({ scene: 'disque', cellules: o.cellules, K: o.K }, { graine: o.graine });
+    monde = mondeDe(P); org = monde.organismes[1];
+  } else ({ monde, org } = reference ? sceneReference({ graine: o.graine, regles }) : sceneGelose(o.rayon, o.scene, {}, regles));
   const j = o.scene === 'partie' ? creerJoueurPrototype(monde, org) : { tic() {} };
   function joueur() { j.tic(); }
-  for (let t = 0; t < o.chauffe; t++) { joueur(); avancer(monde); }
+  // la vue prend la trame écrite et la rend : sans cela, partie.js n'aurait bientôt plus de tampon libre où écrire
+  function avancerDisque() { avancerPartie(P, 1, { auDela: true }); const b = prendreTrame(P); if (b !== null) rendreTrame(P, b.buffer); }
+  const avancerUn = disque ? avancerDisque : () => avancer(monde);
+  for (let t = 0; t < o.chauffe; t++) { joueur(); avancerUn(); }
   let nMin = org.n, nMax = org.n;
-  function tic() { avancer(monde); if (org.n < nMin) nMin = org.n; if (org.n > nMax) nMax = org.n; }
+  function tic() { avancerUn(); if (org.n < nMin) nMin = org.n; if (org.n > nMax) nMax = org.n; }
   function pas() { joueur(); tic(); }
   const compte = () => ({ nees: org.etat.nees, mortes: org.etat.mortes, ev: monde.evenements.length, cmd: monde.journal.length });
   // événements des structures publiés depuis le rang a de la liste (la liste n'est pas vidée pendant les mesures)
   const structures = a => { let n = 0; for (let k = a; k < monde.evenements.length; k++) if (monde.evenements[k].type === 'structure') n++; return n; };
-  const ecart = (a, b) => `${b.nees - a.nees} naissances, ${b.mortes - a.mortes} morts, ${b.ev - a.ev} événements, ${b.cmd - a.cmd} commandes`;
+  // scène disque : partie.js vide la liste des événements déjà écrits dans les trames, ils ne se comptent pas à sa longueur
+  const ecart = (a, b) => `${b.nees - a.nees} naissances, ${b.mortes - a.mortes} morts, ${disque ? 'événements non comptés (liste raccourcie par partie.js)' : (b.ev - a.ev) + ' événements'}, ${b.cmd - a.cmd} commandes`;
   const c0 = compte(), r = await compterRamassages(pas, o.tics);
   const c1 = compte(), s = await compterRamassages(tic, o.tics);
   const c2 = compte(), e = o.profil ? await echantillonner(pas, o.tics) : null, c3 = compte();
   const sansGc = globalThis.gc ? '' : ' (sans --expose-gc : un ramassage commencé pendant la chauffe peut finir dans la mesure)';
-  console.log(`scène ${o.scene}${reference ? ' (graine ' + o.graine + ')' : ' de rayon ' + o.rayon} ; après ${o.chauffe} tics de chauffe, ${o.tics} tics par mesure : de ${nMin} à ${nMax} cellules ; ` +
+  console.log(`scène ${o.scene}${disque ? ` de ${o.cellules} cellules à K = ${o.K} (graine ${o.graine}, partie.js : structures et trame comprises)` : reference ? ' (graine ' + o.graine + ')' : ' de rayon ' + o.rayon} ; après ${o.chauffe} tics de chauffe, ${o.tics} tics par mesure : de ${nMin} à ${nMax} cellules ; ` +
     `mesure 1 : ${ecart(c0, c1)} ; mesure 2 : ${ecart(c1, c2)}${e ? ' ; mesure 3 : ' + ecart(c2, c3) : ''}`);
   console.log(`1. la partie entière${o.scene === 'partie' ? ' (joueur scripté compris)' : ''} : ramassages du tas : ${r.ramassages} ; tas : ${r.tas >= 0 ? '+' : ''}${r.tas} octets${sansGc} ; ` +
     `objets jeunes : ${r.nouveaux} octets`);
-  console.log(`2. le tic seul${o.scene === 'partie' ? ' (joueur scripté en pause)' : ''} : ramassages : ${s.ramassages} ; objets jeunes alloués par le tic : ${s.nouveaux} octets, pour ${c2.ev - c1.ev} événements publiés, dont ${structures(c1.ev) - structures(c2.ev)} des structures`);
+  console.log(`2. le tic seul${o.scene === 'partie' ? ' (joueur scripté en pause)' : ''} : ramassages : ${s.ramassages} ; objets jeunes alloués par le tic : ${s.nouveaux} octets, ${disque ? 'événements publiés compris' : `pour ${c2.ev - c1.ev} événements publiés, dont ${structures(c1.ev) - structures(c2.ev)} des structures`} ; soit ${(s.nouveaux / o.tics).toFixed(1)} octets par tic`);
   if (!e) process.exit(0);
   console.log(`3. profil (joueur scripté compris, code optimisé compris) : alloué pendant le tic : ${(e.tic / o.tics).toFixed(1)} octets par tic (${e.tic} octets échantillonnés) ; par tout src/logique/ (joueur scripté compris) : ${(e.logique / o.tics).toFixed(1)} ; par tout le processus, profil compris : ${(e.total / o.tics).toFixed(1)}`);
   for (const [cle, taille] of e.parFonction.slice(0, 8)) console.log(`  ${(taille / o.tics).toFixed(1).padStart(8)} o/tic  ${cle}`);

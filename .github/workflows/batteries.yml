@@ -1,0 +1,72 @@
+# Batteries de l'arène (cahier du jalon 1, § 2.1, D13) : à la demande et la nuit, jamais à chaque poussée. Une matrice
+# critère (lieu × automate) × tranche de 25 graines joue `node tools/arene.mjs --critere n --graines a-b`, puis une tâche
+# réunit les tranches (`--agreger`) et applique la règle D13 : intervalle de Wilson à 95 % ; s'il chevauche le seuil, la
+# batterie est relancée à 240 graines (entrée `graines` = 240), où la décision se prend sur l'estimation.
+# J1-07 et J1-08 passent par tools/morceaux.mjs, sur les mêmes tranches.
+name: Batteries
+on:
+  workflow_dispatch:
+    inputs:
+      graines:
+        description: 'Nombre de graines par critère (100, ou 240 pour un critère que D13 porte à 240)'
+        default: '100'
+      criteres:
+        description: 'Critères de l’arène, séparés par des virgules'
+        default: '1,2,3,4,9,10,25,28'
+  schedule:
+    - cron: '43 1 * * *'
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrice: ${{ steps.plan.outputs.matrice }}
+    steps:
+      - id: plan
+        run: |
+          node -e '
+            const n = Number(process.env.GRAINES || 100), criteres = (process.env.CRITERES || "1,2,3,4,9,10,25,28").split(",");
+            const tranches = []; for (let a = 1; a <= n; a += 25) tranches.push(`${a}-${Math.min(n, a + 24)}`);
+            const include = [];
+            for (const c of criteres) for (const t of tranches) include.push({ outil: "arene", critere: c, tranche: t });
+            for (const c of ["7", "8"]) for (const t of tranches) include.push({ outil: "morceaux", critere: c, tranche: t });
+            require("fs").appendFileSync(process.env.GITHUB_OUTPUT, "matrice=" + JSON.stringify({ include }) + "\n");'
+        env:
+          GRAINES: ${{ github.event.inputs.graines }}
+          CRITERES: ${{ github.event.inputs.criteres }}
+  tranche:
+    needs: plan
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix: ${{ fromJSON(needs.plan.outputs.matrice) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/${{ matrix.outil }}.mjs --critere ${{ matrix.critere }} --graines ${{ matrix.tranche }} --sortie j1-${{ matrix.critere }}-${{ matrix.tranche }}.jsonl
+      - uses: actions/upload-artifact@v4
+        with:
+          name: j1-${{ matrix.critere }}-${{ matrix.tranche }}
+          path: j1-${{ matrix.critere }}-${{ matrix.tranche }}.jsonl
+  agreger:
+    needs: tranche
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          path: tranches
+          merge-multiple: true
+      - run: node tools/arene.mjs --agreger tranches/*.jsonl | tee agregat.jsonl
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agregat
+          path: agregat.jsonl

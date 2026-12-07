@@ -147,8 +147,9 @@ function publier(P) {
 // les événements déjà codés dans les trames sont retirés du monde quand aucun outil ne les lit et qu'ils sont nombreux
 function raccourcirEvenements(P) {
   const ev = P.monde.evenements, E = P.ecrivain;
-  if (P.outils || ev.length <= EVENEMENTS_GARDES || E.lus !== ev.length) return;
-  ev.length = 0; E.lus = 0; P.rendus = 0;
+  // (sans saut : les lectures et les écritures tournent à chaque tic, aucun chemin neuf au premier raccourci)
+  const vider = (P.outils ? 0 : 1) & (ev.length > EVENEMENTS_GARDES ? 1 : 0) & (E.lus === ev.length ? 1 : 0);
+  ev.length = vider === 1 ? 0 : ev.length; E.lus = vider === 1 ? 0 : E.lus; P.rendus = vider === 1 ? 0 : P.rendus;
 }
 
 /**
