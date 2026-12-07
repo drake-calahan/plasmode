@@ -58,7 +58,9 @@ export function regleD13(k, n, seuil, { max = 240 } = {}) {
 
 /**
  * Joue une partie : source (lieu ou scène), graine, automate, durée (tics), journal à rejouer ; suivre(P, ev, tic) après
- * chaque tic (ev : les événements du tic, numéros du lieu). Rend { P, temps (s) }.
+ * chaque tic (ev : les événements du tic, numéros du lieu). La partie s'arrête à la durée, à `arret`, ou à l'issue
+ * « perdu » (toute mesure de l'arène, J1-07 et J1-08 compris : arbitrage 1 du directeur sur la correction 2 du lot A ;
+ * une victoire n'arrête pas : auDela). Rend { P, temps (s) }.
  */
 export function jouer({ source, graine, automate = 'inerte', duree, journal: j = [], suivre = null, arret = null, parametres = null }) {
   const t0 = performance.now();
@@ -73,6 +75,8 @@ export function jouer({ source, graine, automate = 'inerte', duree, journal: j =
     if (suivre !== null) suivre(P, ev, t);
     A.apres(P, ev);
     if (arret !== null && arret(P, ev, t)) break;
+    // toute mesure s'arrête à l'issue « perdu » (arbitrage 1 du directeur sur la correction 2 du lot A)
+    if (etatPartie(P).etat === 'perdu') break;
   }
   return { P, temps: (performance.now() - t0) / 1000 };
 }

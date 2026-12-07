@@ -12,7 +12,7 @@ import { creerMonde, avancer, matiere, soumettre } from '../src/logique/monde.js
 import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps, naitre } from '../src/logique/corps.js';
 import { placerCoeur, gisementTenu } from '../src/logique/coeur.js';
-import { cibleJ108 } from '../tools/morceaux.mjs';
+import { cibleJ108, compteurJ108 } from '../tools/morceaux.mjs';
 import { poserGisement, deposerDetritus } from '../src/logique/sol.js';
 
 const FIGE = { gExploratrice: 0 };   // aucune pointe ne pousse : les corps gardent leur forme
@@ -209,4 +209,37 @@ test('délié : un corps sans cœur n\'absorbe pas les détritus (hors gisement)
   const horsG = (org.etat.cumul.extrait[0] - extrait) - (org.etat.cumul.extraitGisement[0] - extraitG);
   assert.ok(Math.abs(horsG - (c0 - solSous(sousCoeur))) <= 1e-9, `extrait hors gisement ${horsG} contre ${c0 - solSous(sousCoeur)}`);
   assert.ok(ecartRelatif(matiere(monde, 0), depart) <= 1e-12, 'matière exacte');
+});
+
+// J1-08 falsifiable (arbitrage 1 du directeur sur la correction 2 du lot A) : un corps à cœur provisoire tient des
+// gisements que coeurs[0] ne tient pas ; la seconde n'est pas comptée reliée (le mutant « reliés++ sans condition » de
+// cibleJ108 la compterait reliée), et le corps de coeurs[0] qui ne tient aucun gisement compte une seconde « sans gisement ».
+test('J1-08 : le corps d\'un cœur provisoire tient deux gisements que coeurs[0] ne tient pas : la seconde n\'est pas comptée reliée', () => {
+  const monde = creerMonde({ largeur: 46, hauteur: 12, graine: 3 });
+  installerRegles(monde);
+  monde.etat.acte = 1;
+  const org = creerCorps(monde, { surcharges: FIGE }), L = monde.L;
+  for (let y = 4; y <= 6; y++) for (let x = 2; x <= 40; x++) {
+    const i = y * L + x; naitre(monde, org, i, 1);
+    monde.phi[0][i] = 1; monde.provision[0][i] = org.P.capaciteReserve[0] * 0.5;
+  }
+  placerCoeur(monde, org, 5 * L + 4);
+  poserGisement(monde, { x: 5, y: 5, rayon: 1, quantite: 20 });
+  poserGisement(monde, { x: 22, y: 5, rayon: 1, quantite: 20 });
+  poserGisement(monde, { x: 34, y: 5, rayon: 1, quantite: 20 });
+  jusquA(monde, 0);
+  soumettre(monde, { type: 'couper', org: org.id, x0: 9, y0: 1, x1: 9, y1: 10 });
+  const c = compteurJ108(), relies = [];
+  for (let t = 9; t <= 209; t += 10) { jusquA(monde, t); relies.push([t, c.seconde(monde, org)]); }
+  assert.equal(org.etat.coeurs.length, 2, 'un cœur provisoire sur le délié');
+  assert.deepEqual(cibleJ108(monde, org), { cibles: 3, relies: 1 }, 'trois gisements tenus, un par le corps de coeurs[0]');
+  assert.deepEqual(relies.filter(([t]) => t < 189).map(([, r]) => r), Array(18).fill(true), 'reliée tant que seul A est tenu');
+  assert.deepEqual(relies.filter(([t]) => t >= 189).map(([, r]) => r), [false, false, false], 'non reliée dès le cœur provisoire');
+  assert.equal(c.vues, 21); assert.equal(c.reliees, 18); assert.equal(c.sansGisement, 0);
+  // le corps de coeurs[0] perd son gisement (épuisé) : seconde « sans gisement », non reliée
+  for (let i = 0; i < monde.N; i++) if (monde.gisement[i] === 1) monde.reserve[0][i] = 0;
+  jusquA(monde, 219);
+  assert.deepEqual(cibleJ108(monde, org), { cibles: 2, relies: 0 });
+  assert.equal(c.seconde(monde, org), false);
+  assert.equal(c.sansGisement, 1);
 });

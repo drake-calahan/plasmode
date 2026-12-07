@@ -18,7 +18,9 @@
 //   premier instant relié ; un instant sans tel gisement compte comme relié. Éveil et le scripté d'Éveil (graines 1 à
 //   10, 4 800 tics), la partie de référence et son joueur, la même boîte sans joueur (graines 1 à 5, 12 000 tics). Seuil :
 //   au moins 90 % sur chaque graine. La part du temps où le cœur est repu est publiée. Une famine réelle (moins de 1 S
-//   de sol à 20 cellules d'une cellule vivante) termine la mesure à son tic, publié (`famine`).
+//   de sol à 20 cellules d'une cellule vivante) termine la mesure à son tic, publié (`famine`). Publié sans seuil
+//   (arbitrage 1 du directeur sur la correction 2 du lot A) : `sansGisement`, les secondes mesurées où le corps de
+//   coeurs[0] ne tient aucun gisement (du sol restant à 20 cellules). Toute partie s'arrête à l'issue « perdu » (jouer).
 //
 // partie : partie de référence avec son joueur scripté ; explo : la même sans joueur (le corps ne fait qu'explorer).
 // Chaque seconde : morceaux du corps (composantes connexes par des pas ouverts, monde.js : ouverte), grains reliés au
@@ -134,7 +136,7 @@ export function partie07(spec) {
     },
     arret: P => mondeDe(P).organismes[1].n === 0,
   });
-  const r = { mort, dernier, passe: mort === null || dernier === null || dernier.solProche < 1, empreinte: empreintePartie(P), temps };
+  const r = { mort, dernier, issue: etatPartie(P), passe: mort === null || dernier === null || dernier.solProche < 1, empreinte: empreintePartie(P), temps };
   return r;
 }
 
@@ -158,13 +160,37 @@ export function cibleJ108(m, org) {
 }
 
 /**
- * J1-08 sur une partie : rend { part (relié), secondesComptees, repu (part du temps repu), famine, passe }. Une famine
+ * Le compte des secondes de J1-08 : seconde(m, org) à chaque seconde mesurée (hors famine) ; rend true (reliée), false
+ * (non reliée) ou null (pas encore comptée : avant le premier instant relié à un gisement tenu). Une seconde est reliée
+ * si coeurs[0] tient au moins la moitié des gisements tenus et non épuisés (cibleJ108), ou s'il n'y en a aucun.
+ * sansGisement : les secondes mesurées où le corps de coeurs[0] ne tient aucun gisement (publiées sans seuil ; la mesure
+ * ne compte que tant que du sol reste à 20 cellules : partie08). (Arbitrage 1 du directeur sur la correction 2 du lot A.)
+ */
+export function compteurJ108() {
+  return {
+    vues: 0, reliees: 0, depart: false, sansGisement: 0,
+    seconde(m, org) {
+      const { cibles, relies } = cibleJ108(m, org);
+      if (relies === 0) this.sansGisement++;
+      const relie = cibles === 0 || 2 * relies >= cibles;
+      if (relie && cibles > 0) this.depart = true;
+      if (!this.depart) return null;
+      this.vues++; if (relie) this.reliees++;
+      return relie;
+    },
+  };
+}
+
+/**
+ * J1-08 sur une partie : rend { part (relié), secondesComptees, sansGisement, repu (part du temps repu), famine, passe }.
+ * La partie s'arrête à l'issue « perdu » (jouer), publiée dans `issue`. Une famine
  * réelle (plus de sol à portée : moins de 1 S de sol, détritus compris, à 20 cellules ou moins d'une cellule vivante,
  * distance du § 0, comme J1-07) termine la mesure au tic de la famine, publié dans `famine` (null sans famine) ; elle
  * n'excuse pas les secondes non reliées d'avant, qui restent comptées (arbitrage 2 du directeur sur le rapport du lot A).
  */
 export function partie08(spec) {
-  let vues = 0, reliees = 0, depart = false, repu = 0, secondes = 0, famine = null, calc = null, sources = null;
+  let repu = 0, secondes = 0, famine = null, calc = null, sources = null;
+  const c = compteurJ108();
   const { P, temps } = jouer({
     ...spec,
     suivre: (P, ev, t) => {
@@ -174,15 +200,11 @@ export function partie08(spec) {
       if (calc === null) { calc = creerDistances(m.L, m.H); sources = new Int32Array(m.N); }
       if (solProche(m, org, calc, sources, 20) < 1) { famine = m.tic - 1; return; }
       secondes++; if (H.repu[0]) repu++;
-      const { cibles, relies } = cibleJ108(m, org);
-      const relie = cibles === 0 || 2 * relies >= cibles;
-      if (relie && cibles > 0) depart = true;
-      if (!depart) return;
-      vues++; if (relie) reliees++;
+      c.seconde(m, org);
     },
   });
-  const part = vues ? reliees / vues : null;
-  return { part, secondesComptees: vues, repu: secondes ? repu / secondes : null, famine, issue: etatPartie(P), passe: part === null || part >= 0.9, empreinte: empreintePartie(P), temps };
+  const part = c.vues ? c.reliees / c.vues : null;
+  return { part, secondesComptees: c.vues, sansGisement: c.sansGisement, repu: secondes ? repu / secondes : null, famine, issue: etatPartie(P), passe: part === null || part >= 0.9, empreinte: empreintePartie(P), temps };
 }
 
 const PARTIES = {

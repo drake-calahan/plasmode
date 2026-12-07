@@ -5,6 +5,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { partie08 } from '../tools/morceaux.mjs';
+import { jouer } from '../tools/arene.mjs';
+import { mondeDe, etatPartie } from '../src/jeu/partie.js';
 
 // un lieu de test : la boîte d'Éveil, la goutte de 40 au centre, aucun gisement (aucun sol à portée dès le départ)
 const sansSol = () => ({
@@ -40,4 +42,18 @@ test('J1-08 : une famine après des secondes reliées ne remet pas le compte à 
   assert.equal(r.secondesComptees, 12);
   assert.equal(r.part, 1);
   assert.equal(r.passe, true);
+});
+
+// toute mesure de l'arène s'arrête à l'issue « perdu » (arbitrage 1 du directeur sur la correction 2 du lot A) : avant,
+// partie08 continuait avec un cœur provisoire devenu coeurs[0] et comptait des secondes après la défaite
+test('arène : une partie s\'arrête à l\'issue « perdu » (jouer, donc partie07, partie08 et les critères de l\'arène)', () => {
+  let tue = false;
+  const { P } = jouer({
+    source: { scene: 'reference' }, graine: 1, automate: 'inerte', duree: 600,
+    suivre: (P, ev, t) => { if (t === 100) { const m = mondeDe(P), org = m.organismes[1]; for (let a = 0; a < org.n; a++) m.m[org.liste[a]] = 0.01; tue = true; } },
+  });
+  const e = etatPartie(P);
+  assert.ok(tue);
+  assert.equal(e.etat, 'perdu');
+  assert.ok(e.tic < 120, `arrêtée au tic de la défaite (${e.tic}), pas au tic 599`);
 });
