@@ -51,7 +51,7 @@ function sceneSeuils(cellules) {
     jouer10(); return etat();
   };
   for (let a = 0; a < 11; a++) avancer(monde);   // le premier calcul des corps (tic 9), lu par le transport du tic 10
-  return { etat, vers, H };
+  return { etat, vers, H, monde, org, poser };
 }
 
 test(`cœur en détresse : seuils ${COEUR_DETRESSE} et ${COEUR_SORTIE} et hystérésis, sur un corps armé (24 cellules)`, () => {
@@ -73,6 +73,48 @@ test(`cœur en détresse : ne s'arme qu'à ${COEUR_SORTIE} cellules (un corps de
   assert.deepEqual(vers(19), { n: 19, taille: 19, detresse: 0, arme: 0, puits: 1 }, '19 cellules : pas encore armé');
   assert.deepEqual(vers(20), { n: 20, taille: 20, detresse: 0, arme: 1, puits: 1 }, '20 cellules : armé');
   assert.deepEqual(vers(14), { n: 14, taille: 14, detresse: 1, arme: 1, puits: 0 }, '14 cellules : en détresse');
+});
+
+// ---------------------------------------------------------------- corps 0 : état gardé jusqu'au calcul suivant
+
+// Arbitrage 6 du directeur sur la correction 5 (07/12, 18 h 45 ; mutant D7 de la contre-épreuve, « connu = labH >= 0 »).
+// Une cellule née depuis le dernier calcul des corps a le corps 0 ; un cœur posé dessus (refuge, migration, ou ici
+// placerCoeur) garde son état (detresse, arme) jusqu'au calcul suivant, quelle que soit la taille comptée sous l'étiquette 0.
+// Scène dessinée : sur la scène des seuils (24 cellules, armé ; réduit à 14 pour le second essai, en détresse), juste après un calcul des corps, `nees` cellules naissent (colonne x = 3, puis
+// lignes 4 et 8), le cœur est posé sur la première, et chaque tic jusqu'au calcul suivant est lu.
+function surCorpsZero(reduire, nees) {
+  const S = sceneSeuils(24), { monde, org, H, poser } = S, L = monde.L, T = monde.travail;
+  if (reduire > 0) S.vers(reduire);
+  while (monde.tic % 10 !== 0) avancer(monde);   // le calcul des corps vient de passer (étape du tic 10·k + 9)
+  const avant = { detresse: H.detresse, arme: H.arme };
+  const neuves = [6 * L + 3, 5 * L + 3, 7 * L + 3];
+  for (let x = 3; x <= 13; x++) neuves.push(4 * L + x, 8 * L + x);
+  for (let a = 0; a < nees; a++) poser(neuves[a]);
+  placerCoeur(monde, org, neuves[0]);
+  const lus = [];
+  for (let a = 0; a < 11; a++) {   // le transport du tic 10·k + 9 lit encore l'ancien calcul ; celui du tic suivant, le nouveau
+    avancer(monde);
+    lus.push({ tic: monde.tic - 1, lab: T.labH[0], taille: T.tailleH[0], detresse: H.detresse, arme: H.arme, det: T.detresseH[0] });
+  }
+  return { avant, lus };
+}
+
+test("cœur en détresse : un cœur posé sur une cellule née depuis le calcul des corps (corps 0) garde son état jusqu'au calcul suivant (armé, 24 cellules, une cellule neuve)", () => {
+  const { avant, lus } = surCorpsZero(0, 1);
+  assert.deepEqual(avant, { detresse: 0, arme: 1 });
+  const zero = lus.filter(l => l.lab === 0), apres = lus.filter(l => l.lab > 0);
+  assert.equal(zero.length, 10, `tics lus sous le corps 0 : ${zero.length} (${JSON.stringify(lus)})`);
+  for (const l of zero) assert.deepEqual([l.detresse, l.arme, l.det], [0, 1, 0], `tic ${l.tic} : corps 0, une cellule comptée sous l'étiquette 0 (${l.taille}) ; l'état est gardé`);
+  assert.equal(apres.length, 1); assert.deepEqual([apres[0].taille, apres[0].detresse, apres[0].arme], [25, 0, 1], 'au calcul suivant : 25 cellules, pas en détresse');
+});
+
+test("cœur en détresse : un cœur en détresse posé sur une cellule née depuis le calcul des corps (corps 0) y reste jusqu'au calcul suivant (14 cellules, 20 cellules neuves)", () => {
+  const { avant, lus } = surCorpsZero(14, 20);
+  assert.deepEqual(avant, { detresse: 1, arme: 1 });
+  const zero = lus.filter(l => l.lab === 0), apres = lus.filter(l => l.lab > 0);
+  assert.equal(zero.length, 10, `tics lus sous le corps 0 : ${zero.length}`);
+  for (const l of zero) assert.deepEqual([l.detresse, l.det], [1, 1], `tic ${l.tic} : corps 0, ${l.taille} cellules comptées sous l'étiquette 0 ; l'état est gardé`);
+  assert.equal(apres.length, 1); assert.deepEqual([apres[0].taille, apres[0].detresse], [34, 0], 'au calcul suivant : 34 cellules, sorti de la détresse');
 });
 
 // ---------------------------------------------------------------- la scène de référence : pas de détresse au départ
