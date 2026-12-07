@@ -22,6 +22,13 @@ import { poserGisement } from '../src/logique/sol.js';
 import { semer, creerJoueurIntentions, sceneDeuxNutriments, GISEMENTS2 } from '../src/logique/scenes.js';
 import { plafondCoeur } from '../src/logique/coeur.js';
 
+/** Stock mobile et réserve de sucre du corps, recomptés depuis l'état (les bilans à 1 Hz, qui les portaient, sont retirés). */
+function stockSucre(monde, org) {
+  const P = org.P; let mobile = 0, provision = 0;
+  for (let a = 0; a < org.n; a++) { const i = org.liste[a]; mobile += (P.capacite[0] * monde.m[i] + P.capaciteVeine[0] * monde.vol[i]) * monde.phi[0][i]; provision += monde.provision[0][i]; }
+  return mobile + provision;
+}
+
 const GRAINES = [1, 2, 3, 4, 5];
 // un chantier que l'épaississement vide entièrement peut finir à −2e−19 (l'arrondi de chantier − composition ×
 // (chantier / composition)) ; les copies cassées le font passer à −0,05 et moins
@@ -145,7 +152,7 @@ test('trésor plafonné : un nutriment absent, le cœur s\'arrête au plafond de
   for (const vide of [true, false]) for (const graine of GRAINES) {
     const { monde, org, joueur } = sansSecond(graine, vide, 1), E = org.etat, m = `graine ${graine}, ${vide ? 'aucun second nutriment' : 'second nutriment du corps de départ seulement'}`;
     for (let t = 0; t < 6000; t++) { joueur.tic(); avancer(monde); }
-    const B = E.bilan, sucre = B.mobile[0] + B.provision[0], g = monde.etat.gisements[1];
+    const sucre = stockSucre(monde, org), g = monde.etat.gisements[1];
     // (chaque cœur : le cœur de départ, plafond [60, 0] ; un cœur provisoire, [40, 20])
     const r = `${m} : trésors ${E.coeurs.map(H => H.tresor.map(v => v.toFixed(1)).join('/')).join(', ')}, stock de sucre ${sucre.toFixed(1)}, gisement sous le corps ${g.reste.toFixed(0)} sur ${g.initial}, ${org.n} cellules`;
     assert.ok(E.coeurs.length > 0 && E.coeurs[0].tresor[0] <= 60 && E.coeurs[0].tresor[1] <= 0, r);

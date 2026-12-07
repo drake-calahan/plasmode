@@ -84,7 +84,7 @@ restent.
   transport retirée au dernier tic faute de contenu, 0 quand le solveur a convergé, § 3.3) ; `baryPoids`, `baryX`, `baryY`
   (absorption lissée et ses moments) ; `nees`, `mortes` ; `ticCoupe` (tic de la dernière coupe qui a ôté des cellules,
   −1 : aucune ; § 3.9, morceaux) ; `cumul` (cumuls par nutriment depuis le début, § 3.11) ;
-  `intentions` (les épingles), `numeroIntention`, `visee`, `jetons` (§ 3.10) ; `bilan`, `vu` (§ 3.11) ; `mort` (organismeMort publié).
+  `intentions` (les épingles), `numeroIntention`, `visee`, `jetons` (§ 3.10) ; `bilan` (le bilan du pouls, § 3.11) ; `mort` (organismeMort publié).
 - `monde.etat` : `gisements` (fiches, § 3.8 ; `gisements[0]` est vide), `gisementsReveles` (un entier par gisement,
   un bit par organisme : le gisement lui est révélé, § 3.8), `regles` (options des règles, § 7), `cadre`
   (la partie utile de la maille, pour les images), `acte` (l'acte du lieu, qui donne les plafonds du trésor, § 3.9 ;
@@ -107,8 +107,8 @@ vide ; les autres sont celles que pose `installerRegles`, qui place `jetons` ava
 Ordre du tic : `jetons` → `commandes` (si la file n'est pas vide) → `pouls` → `pointes` → `transport` → `veines` → `tissu` → `croissance` → `morts` → `enterrer` → `coeurs` → `mucus` (1/s) → `gisements` (1/s) → `intentions` (1/s) → `structuresDues` → `structures` (aux tics de passe) → `objectifs` → `bilans`
 
 puis le numéro du tic augmente de 1. Une étape d'une fois par seconde tourne au tic dont le numéro (avant l'incrément)
-a pour reste 9 modulo 10 : le dernier tic de chaque seconde (tics 9, 19, 29…). `bilans` tourne à chaque tic mais n'écrit
-le bilan qu'à ce tic-là ; `coeurs` tourne à chaque tic : il calcule les corps et fait naître ou fondre les cœurs
+a pour reste 9 modulo 10 : le dernier tic de chaque seconde (tics 9, 19, 29…). `bilans` tourne à chaque tic (matière de
+chaque organisme, bilan du pouls écrit à la fin du pouls) et ne publie `organismeMort` qu'à ce tic-là ; `coeurs` tourne à chaque tic : il calcule les corps et fait naître ou fondre les cœurs
 provisoires à ce tic-là, et la migration de faim, calculée à chaque tic, ne fait ses pas qu'aux tics de reste
 `pasFaim` − 1 modulo `pasFaim` (59 modulo 60). Leurs calculs sont faits à chaque tic pour qu'ils soient optimisés tôt
 (§ 11).
@@ -132,7 +132,7 @@ provisoires à ce tic-là, et la migration de faim, calculée à chaque tic, ne 
 | `structuresDues` | (`structures/installation.js`) | fait jouer `structures` à ce tic s'il est celui de la passe d'un organisme : tic ≡ 2o − 1 (mod 10) pour l'organisme o | [structures.md](structures.md) |
 | `structures` | `passeDuTic` (`structures/installation.js`) | la passe de l'organisme o, d'un seul tenant, aux tics ≡ 2o − 1 (mod 10) : reconnaissance des structures de son réseau, sans effet sur le corps ; absente (avec `structuresDues`) si `installerRegles` reçoit `structures: false`. Suivi selon D5 (lot 0b, tâche 13) : une structure absente reste visible 10 passes, quel que soit son type, latente jusqu'à 25 (55 pour Pont et Charnière), puis finie ; elle finit aussitôt si une cellule de son empreinte est morte ou si une arête entre deux de ses cellules a été coupée depuis sa dernière observation ; toute fin est datée de la dernière observation. Démentis par le nœud entier (lot 0b, restes du contrôle des structures) : une structure en sursis n'est jamais affichée sur une structure contraire observée qui passe par le même nœud, son disque de gisement et les jonctions qu'il a absorbées compris. Un gisement épuisé reste un site, et son amas ne change pas | [structures.md](structures.md), § 2 et § 5 |
 | `objectifs` | `etapeObjectifs` (`lieux/regle.js`) | règle du lieu (§ 3.2 du cahier du jalon 1) : débits des gisements à chaque tic ≡ 59, défaites plusDeCellule et plusDeCoeur, flocons tenus et objectif aux tics ≡ 0 (cellules reliées à un cœur non provisoire, au moins `TENU_MIN` = 8 sur le gisement), fin datée ; sans effet si le monde n'a pas de lieu | jalon 1 |
-| `bilans` | `faireBilans` (`bilan.js`) | bilan de la seconde, bilan du pouls à sa fin, organisme mort | 3.11 |
+| `bilans` | `faireBilans` (`bilan.js`) | matière de chaque organisme, bilan du pouls à sa fin, organisme mort | 3.11 |
 
 Les étapes `pouls`, `pointes`, `transport`, `veines`, `tissu` et la première phase de `croissance` servent les
 organismes dans l'ordre de `ordre(monde)` : au tic t, avec n organismes, le a-ième servi est
@@ -762,13 +762,16 @@ non arrondies ; `echanges` : les échanges exacts du pouls ; `affiche` : la somm
 pouls, à la même règle d'arrondi). `ecart` : la somme, depuis le départ, des R de l'identité du transport (§ 3.3), plus
 Ma quand Ma < 0. `ticPouls` : le tic du dernier pouls écrit.
 
-Une fois par seconde (`bilans`, organismes par identifiant), le compte rendu de la seconde (outils et essais ; le jeu lit le
-bilan du pouls) : `org.etat.bilan` reçoit, pour chaque nutriment, la différence de chaque cumul depuis le bilan précédent,
-et `brule` = entretien + pompe + faim + pertes + perissable + gaspille + tropPlein ; les stocks à cet instant : `mobile`, `provision`, `chantier`, `tissu` (`composition` × biomasse), `tresor` (les
-trésors de ses cœurs ensemble) et leur somme `total` ; et `cellules`, `biomasse`, `nees`, `mortes` (pendant la seconde), `tic`. La matière de l'organisme
-se conserve d'un bilan au suivant :
+**Matière de l'organisme** (`matiereOrganisme`, à chaque tic, organismes par identifiant) : `bilan.matiere[k]` = stock
+mobile ((`capacite`·m + `capaciteVeine`·vol)·φ) + réserves + chantiers + tissu (`composition` × biomasse) + trésors de
+ses cœurs ; le bilan du pouls la lit pour `arrondi`. D'une seconde à la suivante, elle suit les cumuls :
 
-total(t) − total(t − 1 s) = extrait − brule − depense − detritus
+matière(t) − matière(t − 1 s) = Δ`extrait` − Δ(`entretien` + `pompe` + `faim` + `pertes` + `perissable` + `gaspille` +
+`tropPlein`) − Δ`depense` − Δ`detritus`
+
+Les bilans à 1 Hz (le compte rendu de chaque seconde : différences des cumuls, stocks, `cellules`, `biomasse`, `nees`,
+`mortes`, et les cumuls « vus » `vu`) sont retirés du jeu (cahier du jalon 1, § 7.3, tâche 5, et arbitrage 10 du § 7.4) :
+les outils et les essais lisent les cumuls et recomptent les stocks depuis l'état.
 
 Puis chaque organisme qui n'a plus aucune cellule publie `organismeMort`, une seule fois.
 

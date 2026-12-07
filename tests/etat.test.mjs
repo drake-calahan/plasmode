@@ -254,7 +254,7 @@ const EXCLUS = [
   ['organismes[].P.', 'paramètres du corps (ceux de REGLE_PAR, que regler pose, sont exigés)'],
   ['organismes[].etat.entretien1', 'entretien à la curiosité 1, posé par creerCorps'],
   ['organismes[].etat.reduction', 'soupape du transport : nulle tant que le solveur converge (tests/sorties.test.mjs la force)'],
-  ['organismes[].etat.cumul.gaspille', 'aucune règle n\'y verse'], ['organismes[].etat.bilan.gaspille', 'aucune règle n\'y verse'], ['organismes[].etat.vu.gaspille', 'aucune règle n\'y verse'],
+  ['organismes[].etat.cumul.gaspille', 'aucune règle n\'y verse'],
   ['organismes[].etat.garde', 'notion d\'après : garde'], ['organismes[].etat.verrous.garde', 'notion d\'après : garde'],
   ['organismes[].etat.verrous.phaseRelais', 'notion d\'après : relais (J3)'],
   ['organismes[].etat.coeurs[].deplacement.', 'notion d\'après : deplacerCoeur (J3)'],

@@ -1,15 +1,10 @@
-// PLASMODE v2 — les comptes rendus. Une fois par seconde, le bilan de chaque organisme (`org.etat.bilan`) : ce qui
-// s'est passé pendant la dernière seconde (la différence de chaque cumul, nutriment par nutriment : extrait, brûlé par
-// cause, rendu, construit, prélevé par le cœur, gaspillé, laissé au sol, dépensé ; cellules nées et mortes), et l'état
-// à la fin de la seconde (cellules, biomasse, stocks de chaque nutriment). C'est ce que liront le bandeau du jeu, les
-// lentilles, les rivales et l'arène. La matière d'un organisme se conserve d'une seconde à l'autre :
-//   total(t) − total(t − 1 s) = extrait − brûlé − dépensé − détritus.
+// PLASMODE v2 — les comptes rendus : le bilan du pouls de chaque organisme (`org.etat.bilan`, cahier du jalon 1, § 5.1 et
+// § 7.3, tâche 5), que lit la trame, et l'annonce organismeMort. Les bilans à 1 Hz (le compte rendu de chaque seconde :
+// différences des cumuls, stocks, cellules, biomasse) sont retirés du jeu (§ 7.3, tâche 5, et arbitrage 10 du § 7.4) ;
+// les outils et les essais lisent les cumuls (`org.etat.cumul`) et recomptent les stocks depuis l'état.
 // Un organisme qui n'a plus aucune cellule publie organismeMort, une seule fois.
 
 import { publierSi, apresRestauration } from './monde.js';
-import { CUMULS, STOCKS } from './corps.js';
-
-const BRULES = ['entretien', 'pompe', 'faim', 'pertes', 'perissable', 'gaspille', 'tropPlein'];
 
 /** Prépare l'annonce organismeMort de chaque organisme (et un brouillon) : publiée au plus une fois, sans branche. */
 export function installerBilans(monde) {
@@ -18,19 +13,18 @@ export function installerBilans(monde) {
 }
 
 /**
- * Étape de chaque tic ; les bilans ne sont écrits qu'une fois par seconde (`agir`, le tic de reste 9 : voir regles.js ;
- * vrai par défaut, pour un appel direct) : le bilan de chaque organisme, puis l'annonce organismeMort de ceux qui viennent
- * de perdre leur dernière cellule (publierSi : pas de chemin jamais vu dans la fonction optimisée le jour d'une mort).
- * Les sommes sont faites à chaque tic (quelques microsecondes) et ne sont gardées qu'une fois par seconde : appelée une
- * fois par seconde, bilanOrganisme resterait interprétée pendant des milliers de tics, et l'interpréteur met en boîte
- * chaque nombre à virgule qu'il calcule (une allocation par cellule et par nutriment).
+ * Étape de chaque tic : la matière de chaque organisme (matiereOrganisme) et son bilan du pouls (bilanPouls, écrit à la
+ * fin du pouls) ; puis, une fois par seconde (`agir`, le tic de reste 9 : voir regles.js ; vrai par défaut, pour un appel
+ * direct), l'annonce organismeMort de ceux qui viennent de perdre leur dernière cellule (publierSi : pas de chemin jamais
+ * vu dans la fonction optimisée le jour d'une mort). Les sommes sont faites à chaque tic : appelées une fois par pouls,
+ * elles resteraient longtemps interprétées, et l'interpréteur met en boîte chaque nombre à virgule qu'il calcule.
  */
 export function faireBilans(monde, agir = true) {
   const annonces = monde.travail.annoncesMort, tic = monde.tic;
   if (annonces.length !== monde.organismes.length) preparerAnnonces(monde);   // (au premier appel)
   for (let id = 1; id < monde.organismes.length; id++) {
     const org = monde.organismes[id], E = org.etat, per = org.P.periodePouls | 0;
-    bilanOrganisme(monde, org, agir);
+    matiereOrganisme(monde, org);
     bilanPouls(monde, org, tic % per === per - 1);
     const meurt = agir & (org.n === 0) & !E.mort, a = annonces[id];
     E.mort = (meurt | E.mort) !== 0;
@@ -46,34 +40,21 @@ function preparerAnnonces(monde) {
 }
 
 /**
- * Fait le bilan de `org` (aucune allocation) ; ne l'écrit que si `agir` est vrai : tous les calculs sont faits, et
- * chaque valeur est récrite telle qu'elle était sinon (sans branche : la fonction optimisée n'a pas de chemin qu'elle
- * n'aurait jamais vu le jour où elle écrit).
+ * La matière de `org`, nutriment par nutriment, dans `org.etat.bilan.matiere` (aucune allocation) : stock mobile
+ * ((capacite·m + capaciteVeine·vol)·φ), réserves, chantiers, tissu (composition × biomasse) et trésors de ses cœurs. Le
+ * bilan du pouls la lit pour l'arrondi.
  */
-export function bilanOrganisme(monde, org, agir = true) {
-  const E = org.etat, B = E.bilan, vu = E.vu, cumul = E.cumul, K = monde.K, e = agir === true;
-  for (let c = 0; c < CUMULS.length; c++) difference(B[CUMULS[c]], cumul[CUMULS[c]], vu[CUMULS[c]], K, e);
-  const nees = E.nees, mortes = E.mortes, vn = vu.nees, vm = vu.mortes;
-  B.nees = e ? nees - vn : B.nees; vu.nees = e ? nees : vn;
-  B.mortes = e ? mortes - vm : B.mortes; vu.mortes = e ? mortes : vm;
-  for (let k = 0; k < K; k++) { let b = 0; for (let c = 0; c < BRULES.length; c++) b += B[BRULES[c]][k]; const b0 = B.brule[k]; B.brule[k] = e ? b : b0; }
-  // stocks : une passe sur les cellules par nutriment
-  const P = org.P, liste = org.liste, n = org.n, m = monde.m, vol = monde.vol;
+export function matiereOrganisme(monde, org) {
+  const E = org.etat, B = E.bilan, K = monde.K, P = org.P, liste = org.liste, n = org.n, m = monde.m, vol = monde.vol;
   let bio = 0;
   for (let a = 0; a < n; a++) bio += m[liste[a]];
-  const t0 = B.tic, c0 = B.cellules, bio0 = B.biomasse;
-  B.tic = e ? monde.tic : t0; B.cellules = e ? n : c0; B.biomasse = e ? bio : bio0;
   for (let k = 0; k < K; k++) {
     const phi = monde.phi[k], prov = monde.provision[k], chan = monde.chantier[k], cap = P.capacite[k], capV = P.capaciteVeine[k];
     let mobile = 0, provision = 0, chantier = 0;
     for (let a = 0; a < n; a++) { const i = liste[a]; mobile += (cap * m[i] + capV * vol[i]) * phi[i]; provision += prov[i]; chantier += chan[i]; }
     let tresor = 0;
     for (let h = 0; h < E.coeurs.length; h++) tresor += E.coeurs[h].tresor[k];
-    const tissu = P.composition[k] * bio, total = mobile + provision + chantier + tissu + tresor;
-    const s0 = B.mobile[k], s1 = B.provision[k], s2 = B.chantier[k], s3 = B.tissu[k], s4 = B.tresor[k], s5 = B.total[k];
-    B.mobile[k] = e ? mobile : s0; B.provision[k] = e ? provision : s1; B.chantier[k] = e ? chantier : s2;
-    B.tissu[k] = e ? tissu : s3; B.tresor[k] = e ? tresor : s4; B.total[k] = e ? total : s5;
-    B.matiere[k] = total;   // (à chaque tic : le bilan du pouls la lit)
+    B.matiere[k] = mobile + provision + chantier + P.composition[k] * bio + tresor;
   }
 }
 
@@ -119,9 +100,4 @@ export function bilanPouls(monde, org, fin) {
   }
   const dep = B.depart, tp = B.ticPouls;
   B.depart = init === 1 ? tic : dep; B.ticPouls = f === 1 ? tic : tp;
-}
-
-/** Si `e` : b = a − v, puis v = a (nutriment par nutriment) ; sinon b et v sont récrits tels quels. */
-function difference(b, a, v, K, e) {
-  for (let k = 0; k < K; k++) { const ak = a[k], vk = v[k], bk = b[k], d = ak - vk; b[k] = e ? d : bk; v[k] = e ? ak : vk; }
 }

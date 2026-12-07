@@ -122,8 +122,6 @@ function somme(m, t) {
 // d'un cœur fondu qui ne trouve place ni dans l'autre cœur ni dans son Lobe gras, L6 ; pertesDelie : les pertes, entretien,
 // pompe, périssable, résorption, famine et morts, des cellules d'un corps délié : bilan.js, bilanPouls)
 export const CUMULS = ['extrait', 'entretien', 'pompe', 'faim', 'pertes', 'perissable', 'recycle', 'construit', 'coeur', 'gaspille', 'detritus', 'depense', 'extraitGisement', 'tropPlein', 'pertesDelie'];
-/** Stocks du bilan, par nutriment : stock mobile, réserve, chantier, tissu, trésor. */
-export const STOCKS = ['mobile', 'provision', 'chantier', 'tissu', 'tresor'];
 
 /**
  * Un cœur neuf de coeurs[] (cahier du jalon 1, § 7.3, tâche 2 ; coeur.js) : sa cellule ; son trésor par nutriment (un
@@ -155,11 +153,8 @@ for (let n = 0; n < 2; n++) { const c = nouveauCoeur(1); variables(c); variables
 export function etatOrganisme(K) {
   // tableaux de nombres à virgule dès le départ : un tableau d'entiers qui reçoit son premier nombre à virgule (le
   // premier trop-plein du trésor, au bout de quelques minutes) désoptimise les fonctions qui l'écrivent
-  const zerosN = n => Array.from({ length: n }, () => 0.5).fill(0), zeros = () => zerosN(K), cumul = {}, vu = {}, bilan = {};
-  for (const c of CUMULS) { cumul[c] = zeros(); vu[c] = zeros(); bilan[c] = zeros(); }
-  bilan.brule = zeros();
-  for (const s of STOCKS) bilan[s] = zeros();
-  bilan.total = zeros();
+  const zerosN = n => Array.from({ length: n }, () => 0.5).fill(0), zeros = () => zerosN(K), cumul = {};
+  for (const c of CUMULS) cumul[c] = zeros();
   const etat = {
     // les cœurs, quatre au plus (nouveauCoeur ; coeur.js) : coeurs[0] est le cœur de départ (placerCoeur) ; une liste
     // d'objets dès le départ (listeObjets : monde.js)
@@ -189,12 +184,9 @@ export function etatOrganisme(K) {
     // au J1), le premier tic où chaque réglage se peut de nouveau (verrou de 300 tics), et l'entretien à la curiosité 1
     // (par nutriment, posé par creerCorps : la curiosité 2 le multiplie par 1,15)
     cran: 1, curiosite: 1, garde: 0, verrous: { cran: 0, curiosite: 0, garde: 0, phaseRelais: 0 }, entretien1: zeros(),
-    // bilan de la dernière seconde (bilan.js), mis à jour une fois par seconde : tic de la mise à jour, cellules,
-    // biomasse, cellules nées et mortes pendant la seconde ; par nutriment, la différence de chaque cumul sur la
-    // seconde, le total brûlé, les stocks et leur total
     bilan: {
-      tic: -1, cellules: 0, biomasse: 0.5, nees: 0, mortes: 0, ...bilan,
-      // bilan du pouls (cahier du jalon 1, § 5.1 et § 7.3, tâche 5 ; bilan.js, bilanPouls), par nutriment k : cumul,
+      // bilan du pouls (cahier du jalon 1, § 5.1 et § 7.3, tâche 5 ; bilan.js, bilanPouls ; les bilans à 1 Hz sont retirés
+      // du jeu, arbitrage 10 du § 7.4), par nutriment k : matiere, la matière de l'organisme (matiereOrganisme) ; cumul,
       // les lignes L0 à L7 depuis le départ (indice 8k + ligne) ; cumulPouls, les quatre termes exacts (Revenu,
       // Entretien, Pertes, Échanges ; indice 4k + terme) à la dernière fin de pouls ; lignesPouls, les lignes à la
       // dernière fin de pouls ; cumulDelie et deliePouls, les pertes des corps déliés ; ecart, la somme des R ; arrondi,
@@ -205,7 +197,6 @@ export function etatOrganisme(K) {
       cumulDelie: zeros(), deliePouls: zeros(), ecart: zeros(), arrondi: zeros(), affiche: zeros(), matiere: zeros(),
       matiere0: zeros(), termes: zerosN(4 * K), surplus: zeros(), lignes: zerosN(8 * K), echanges: zeros(), delie: zeros(),
     },
-    vu: { nees: 0, mortes: 0, ...vu },   // les cumuls et les compteurs à la dernière mise à jour du bilan
     mort: false,           // organismeMort a été publié
   };
   // les champs à virgule sont créés avec un nombre à virgule, comme les tableaux ci-dessus, puis mis à leur valeur de
@@ -213,8 +204,7 @@ export function etatOrganisme(K) {
   // (pour smax, la première pointe dirigée, qui peut attendre une commande tardive), ce qui change la forme de l'objet
   // et désoptimise toutes les fonctions qui le lisent (consigne 10 c)
   etat.smax = -1e9; etat.phiMoy = 0; etat.reduction = 0; etat.baryPoids = 0; etat.baryX = 0; etat.baryY = 0;
-  etat.bilan.biomasse = 0;
-  variables(etat); variables(etat.bilan); variables(etat.vu);   // (monde.js : un champ jamais réécrit est tenu pour constant)
+  variables(etat); variables(etat.bilan);   // (monde.js : un champ jamais réécrit est tenu pour constant)
   return etat;
 }
 

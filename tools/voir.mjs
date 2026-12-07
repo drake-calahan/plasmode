@@ -219,10 +219,14 @@ export function mosaique(images, colonnes = images.length, marge = 6) {
 /** Écrit une image en PNG (les dossiers manquants sont créés). */
 export function ecrireImage(chemin, img) { ecrirePNG(chemin, img.w, img.h, img.px); }
 
-/** Quelques nombres d'un organisme pour une légende : nom, cellules, biomasse, trésor, extrait par seconde (dernier bilan). */
+/**
+ * Quelques nombres d'un organisme pour une légende : nom, cellules, biomasse, trésor, extrait depuis le début (cumul ; les
+ * bilans à 1 Hz, qui donnaient l'extrait de la dernière seconde, sont retirés du jeu : arbitrage 10 du § 7.4 du cahier du
+ * jalon 1).
+ */
 export function legende(monde, org) {
   let bio = 0; for (let a = 0; a < org.n; a++) bio += monde.m[org.liste[a]];
-  const B = org.etat.bilan, extrait = B ? `  extrait/s ${B.extrait.map(v => v.toFixed(2)).join('/')}` : '';
+  const C = org.etat.cumul, extrait = C ? `  extrait ${C.extrait.map(v => v.toFixed(0)).join('/')}` : '';
   return `${org.nom ? org.nom + '  ' : ''}cellules ${org.n}  biomasse ${bio.toFixed(1)}  tresor ${Array.from({ length: monde.K }, (_, k) => org.etat.coeurs.reduce((s, H) => s + H.tresor[k], 0).toFixed(0)).join('/')}${extrait}`;
 }
 

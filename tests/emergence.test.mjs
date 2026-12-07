@@ -211,13 +211,17 @@ test('émergence : famine, à +180 s, le tiers lointain survit au plus comme le 
 test('émergence : avec deux nutriments, le corps relie les gisements de l\'un à ceux de l\'autre (600 s)', () => {
   for (const graine of GRAINES) {
     const { monde, org, joueurs } = sceneDeuxNutriments({ graine });
-    for (let t = 0; t < 6000; t++) { for (const j of joueurs) j.tic(); avancer(monde); }
+    // l'extrait de la dernière seconde (5 990 à 6 000) : différence des cumuls (les bilans à 1 Hz, qui la portaient, sont
+    // retirés du jeu)
+    let extraitAvant = null;
+    for (let t = 0; t < 6000; t++) { for (const j of joueurs) j.tic(); avancer(monde); if (monde.tic === 5990) extraitAvant = org.etat.cumul.extrait.slice(); }
+    const extrait = org.etat.cumul.extrait.map((v, k) => v - extraitAvant[k]);
     const nutriment = n => monde.etat.gisements[n].k, relies = reliesEpais(monde, org).gisements;
     const sucre = relies.filter(n => nutriment(n) === 0).length, second = relies.filter(n => nutriment(n) === 1).length;
-    const m = `graine ${graine} : ${org.n} cellules, reliés au cœur par veines épaisses ${sucre} gisements de sucre et ${second} du second nutriment, extrait ${org.etat.bilan.extrait.map(v => v.toFixed(2))}`;
+    const m = `graine ${graine} : ${org.n} cellules, reliés au cœur par veines épaisses ${sucre} gisements de sucre et ${second} du second nutriment, extrait ${extrait.map(v => v.toFixed(2))}`;
     // (pas de prototype à deux nutriments : seuils pris sous les mesures du portage, 5 graines : 4 et 2 à 4 gisements
     // reliés, extrait 5,7 à 8,3 et 1,9 à 3,2 par seconde)
     assert.ok(sucre >= 3 && second >= 2, m);
-    assert.ok(org.etat.bilan.extrait[0] >= 1 && org.etat.bilan.extrait[1] >= 0.5, m);
+    assert.ok(extrait[0] >= 1 && extrait[1] >= 0.5, m);
   }
 });

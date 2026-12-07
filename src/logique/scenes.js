@@ -122,8 +122,8 @@ export function creerJoueurPrototype(monde, org) {
  * Joueur scripté à intentions, pour les scènes à plusieurs organismes ou nutriments : toutes les 2 s (tic de reste
  * `phase`), si l'organisme n'a plus d'intention, il appelle le gisement non épuisé le plus proche d'une de ses cellules
  * dont le centre n'est occupé par aucun organisme. Avec plusieurs nutriments, il va d'abord chercher ceux qu'il n'a
- * encore jamais extraits, puis celui qui lui manque le plus (réserve et stock mobile de son dernier bilan, rapportés à
- * la composition du tissu). Son intention est rappelée si le gisement s'épuise ou si un autre organisme en occupe le
+ * encore jamais extraits, puis celui qui lui manque le plus (réserve et stock mobile du corps, recomptés à la décision,
+ * rapportés à la composition du tissu). Son intention est rappelée si le gisement s'épuise ou si un autre organisme en occupe le
  * centre. Il ne garde rien : il lit le monde.
  */
 export function creerJoueurIntentions(monde, org, { phase = 1 } = {}) {
@@ -134,8 +134,23 @@ export function creerJoueurIntentions(monde, org, { phase = 1 } = {}) {
     return d;
   };
   const libre = g => g && !g.epuise && g.reste > 0 && monde.proprio[centre(g)] === 0;
+  // réserve et stock mobile de chaque nutriment dans le corps, relevés à la fin de chaque seconde (avant le tic ≡ 0 mod 10,
+  // dès la première seconde jouée) : les valeurs que portait le bilan à 1 Hz, retiré du jeu (arbitrage 10 du § 7.4 du
+  // cahier du jalon 1), mêmes sommes dans le même ordre ; nulles avant la première seconde, comme lui
+  const stocks = new Float64Array(monde.K);
+  const releverStocks = () => {
+    const P = org.P, m = monde.m, vol = monde.vol;
+    for (let k = 0; k < monde.K; k++) {
+      const phi = monde.phi[k], prov = monde.provision[k], cap = P.capacite[k], capV = P.capaciteVeine[k];
+      let mobile = 0, provision = 0;
+      for (let a = 0; a < org.n; a++) { const i = org.liste[a]; mobile += (cap * m[i] + capV * vol[i]) * phi[i]; provision += prov[i]; }
+      stocks[k] = provision + mobile;
+    }
+  };
+  const stockLibre = k => stocks[k];
   return {
     tic() {
+      if (monde.tic > 0 && monde.tic % 10 === 0) releverStocks();
       if (monde.tic % 20 !== phase || org.n === 0) return;
       const E = org.etat, G = monde.etat.gisements;
       if (E.intentions.length > 0) {
@@ -144,8 +159,8 @@ export function creerJoueurIntentions(monde, org, { phase = 1 } = {}) {
         if (perdue) soumettre(monde, { type: 'rappeler', org: org.id, tout: true });
         return;
       }
-      const P = org.P, B = E.bilan;
-      const manque = k => E.cumul.extrait[k] === 0 ? -1e18 + k : P.composition[k] > 0 ? (B.provision[k] + B.mobile[k]) / P.composition[k] : 1e18;
+      const P = org.P;
+      const manque = k => E.cumul.extrait[k] === 0 ? -1e18 + k : P.composition[k] > 0 ? stockLibre(k) / P.composition[k] : 1e18;
       // (trier : par manque croissant, deux manques égaux dans l'ordre des nutriments, le même résultat sur tout moteur)
       const nutriments = trier([...Array(monde.K).keys()].filter(k => G.some(g => libre(g) && g.k === k)), manque);
       if (nutriments.length === 0) return;
