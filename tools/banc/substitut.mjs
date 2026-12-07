@@ -21,8 +21,8 @@ export default async (a) => {
   const ralenti = rate => a.send('Emulation.setCPUThrottlingRate', { rate });
   await a.send('Emulation.setDeviceMetricsOverride', { width: 823, height: 707, deviceScaleFactor: 2, mobile: true });
   await a.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
-  // &f=… (cran de finesse imposé) passe à la page mesurée, pour comparer les profils
-  const imposes = ['f'].filter(k => ici.searchParams.has(k)).map(k => `&${k}=${ici.searchParams.get(k)}`).join('');
+  // &f=… (cran de finesse) et &dpr=… (densité de la toile) imposés passent à la page mesurée, pour comparer les profils
+  const imposes = ['f', 'dpr'].filter(k => ici.searchParams.has(k)).map(k => `&${k}=${ici.searchParams.get(k)}`).join('');
   async function aller(chemin, crochet = '__v2', attente = 2500) {
     await a.send('Page.navigate', { url: origine + '/' + chemin + (crochet === '__v2' ? imposes : '') });
     await attendre(attente);
