@@ -126,19 +126,36 @@ test('J1-27 : la mutation ψ = res/(capR·m) dans le Lobe gras fait échouer le 
 // inchangé : au directeur.
 // Bissection à l'intérieur de 05807ab (correction 5 du lot A, point 4 ; une sous-règle neutralisée par copie jetable,
 // graine 1) : corps délié retiré 10,41/345,81 ; cœur provisoire retiré, cœur tué replacé, onde globale au lieu de la phase
-// du cœur : 10,41/346,74 (inchangé) ; migration de faim retirée 6,89/257,30. Cause : le chemin du cœur (migration de
-// faim, un pas par période au lieu du suivi à chaque tic) : 52 déplacements contre 34, détour par (30, 26) vers 210 s,
-// corps de 417 cellules contre 447 à 600 s, second nutriment pris plus tard (8,65 contre 21,38 à 360 s) ; le premier
-// monte plus haut (10,41 contre 5,44). Aucune sous-règle seule ne rend les quatre essais d'émergence : pas d'option.
-test('trésor : à deux nutriments, le cœur prélève chacun pour lui-même ; à 600 s, le trésor atteint au moins les valeurs d\'avant 7b0a447 (graines 1 à 3)', () => {
-  const avant = { 1: [5.4, 404.1], 2: [44.1, 185.7], 3: [4.3, 277.1] };
+// du cœur : 10,41/346,74 (inchangé) ; migration de faim retirée 6,89/257,30. Aucune sous-règle seule ne fait passer
+// l'essai (la cause écrite alors, « le chemin du cœur sous la migration de faim », n'était pas démontrée).
+// Arbitrage 4 du directeur sur la correction 5 (07/12, 18 h 45) : la propriété gardée est « le cœur prélève chacun pour
+// lui-même », jugée telle quelle. Le plancher « valeurs d'avant 7b0a447 » était une base d'avant les règles du cœur du J1
+// (prélèvement, migration de faim, coeurs[]) ; il est remplacé par une base de non-régression prise à 05807ab (lot 0a,
+// tâche 2, la première version avec ces règles), dans les mêmes scènes, graines et durée : graine 1, 10,41 et 346,74 ;
+// graine 2, 1,16 et 86,64 ; graine 3, 2,95 et 201,47 (mesurées à la correction 6, copie jetable de 05807ab ; même
+// tolérance de 0,05). Chaque nutriment doit en plus être prélevé (trésor > 0) : c'est la propriété.
+// Cause cherchée à la correction 6 (HEAD sous la base) : sur les 80 commits de 05807ab à HEAD (copie jetable, chacun joué
+// avec ses propres scènes), les trésors ne changent qu'à deux commits, tous deux d'avant le lot A : dca19e5 (lot 0b,
+// tâche 6 : ordre du tic du cahier, pointes servies par tic de naissance, croissance et morts en deux phases ; 0,50/236,74,
+// 0,73/53,78, 62,68/105,21) et 59bc60c (correction du corps, refuge du cœur ; 5,25/276,75, 79,50/74,46, 62,68/105,21,
+// les valeurs de HEAD). Aucun commit du lot A (0960b53 et après) ne change ces trésors au bit près. À l'intérieur de
+// dca19e5, aucune sous-règle rétablie seule ne rend la base (pointes servies par position dans la liste : 7,16/216,98,
+// 0,91/70,98, 2,57/165,22 ; morts sans la phase « mourante » : seule la graine 2 bouge, 0,40/58,27 ; égalité des notes
+// sans effet ; première demande servie au lieu de la plus forte : 5,99/356,62, 0,00/0,96, 0,00/79,56 ; les trois
+// ensemble : 2,15/380,49, 0,91/70,98, 2,57/165,22) : les trésors de cette scène suivent la trajectoire de la partie, que
+// toute règle de l'ordre du tic déplace (la graine 3 passe de 2,95 à 62,68 de sucre quand la graine 2 tombe à 0,73).
+// L'essai reste rouge sur HEAD, au bilan du J1.
+const BASE_05807AB = { 1: [10.41, 346.74], 2: [1.16, 86.64], 3: [2.95, 201.47] };
+test('trésor : à deux nutriments, le cœur prélève chacun pour lui-même ; à 600 s, le trésor atteint au moins la base de non-régression prise à 05807ab (graines 1 à 3)', () => {
   for (const graine of [1, 2, 3]) {
     const { monde, org, joueurs } = sceneDeuxNutriments({ graine });
     for (let t = 0; t < 6000; t++) { for (const j of joueurs) j.tic(); avancer(monde); }
     // (le trésor de l'organisme : la somme de ses cœurs)
-    const tresor = [0, 1].map(k => org.etat.coeurs.reduce((t, H) => t + H.tresor[k], 0)), m = `graine ${graine} : trésor ${tresor.map(v => v.toFixed(2))}, avant 7b0a447 ${avant[graine]}`;
+    const tresor = [0, 1].map(k => org.etat.coeurs.reduce((t, H) => t + H.tresor[k], 0)), base = BASE_05807AB[graine];
+    const m = `graine ${graine} : trésor ${tresor.map(v => v.toFixed(2))}, base de 05807ab ${base}`;
     console.log(`reste du contrôle, ${m}`);
-    assert.ok(tresor[0] >= avant[graine][0] - 0.05 && tresor[1] >= avant[graine][1] - 0.05, m);
+    assert.ok(tresor[0] > 0 && tresor[1] > 0, `chaque nutriment est prélevé — ${m}`);
+    assert.ok(tresor[0] >= base[0] - 0.05 && tresor[1] >= base[1] - 0.05, m);
   }
 });
 
