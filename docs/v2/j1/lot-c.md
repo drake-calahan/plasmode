@@ -50,11 +50,11 @@ sans les copier. Aucun seuil, aucune scène, aucune graine n'a changé.
 
 ## 3. Essais
 
-- `npm test` (en quatre morceaux de moins de 2 minutes, `node --test` sur un fichier sur quatre) : 663 essais, 659
-  passent, 0 sauté, exactement les quatre échecs de la dette nommée : « émergence : la coupe d'une vraie boucle est
-  contournée (5 graines) », « émergence : famine (graines 1 à 5) », « émergence : famine (graines 1 à 20) », « trésor : à
-  deux nutriments (base 05807ab) ». Morceaux : 140/1, 170/2, 158/1, 195/0 (essais/échecs). `tests/reseau.test.mjs` et
-  `tests/peau.test.mjs` passent.
+- `npm test` (en huit morceaux de moins de 10 minutes chacun, `node --test` sur les 79 fichiers de `tests/`, sur 86e783b
+  avec les corrections du contrôle final) : 678 essais, 674 passent, 0 sauté, exactement les quatre échecs de la dette
+  nommée : « émergence : la coupe d'une vraie boucle est contournée (5 graines) », « émergence : famine (graines 1 à 5) »,
+  « émergence : famine (graines 1 à 20) », « trésor : à deux nutriments (base 05807ab) ». Morceaux : 109/0, 82/3, 132/0,
+  47/0, 64/0, 63/0, 99/0, 82/1 (essais/échecs).
 - `npm run verifier` : 113 fichiers, syntaxe correcte.
 
 ## 4. Mesures
@@ -88,15 +88,15 @@ sans les copier. Aucun seuil, aucune scène, aucune graine n'a changé.
 | J1-11 Automate à l'écran | oui | 100/100 (carré et disque), D13 passe dès 100 graines |
 | J1-14 Couverture des décisions | oui | graines 1 à 10 |
 | J1-15 Puces | oui | graines 1 à 10 |
-| J1-16 Carnet | non (5 graines sur 10) | l'essai compare `fin − debut` à 6 par `===` sur des secondes flottantes (tic / 10) ; le carnet calcule `fin = debut + 6` ; l'écart est un arrondi (7·10⁻¹⁵ s), pas une ligne trop courte ; l'essai n'a pas été touché |
-| J1-18 Touchers | non (graines 8 et 9) | graine 8, tic 2 400 : la puce du Tronc 6 est en (34, 69), sur des cellules que le champ 4 donne au Tronc 3 ; le doigt ouvre le Tronc 3, dont la feuille ne nomme pas le 6 (carré et disque). Graine 9, tic 720 : un toucher carré à (−5,9 ; +11,8) px du flocon 0 (rayon 2) tombe sur la cellule (51, 54), hors du disque révélé |
+| J1-16 Carnet | oui (graines 1 à 12) | règle du directeur (07/12) : un conseil ne s'efface jamais par minuterie ; essai mis à jour, voir § 10 |
+| J1-18 Touchers | oui (graines 1 à 10) | 100 % atteints (puce ou loupe) en carré et en disque après la correction du § 10 ; ouvrent : 95 à 100 sur 100 ; hors plan, graine 11 disque : 94 ouvrent |
 | Borne de la distance d'écran (§ 2.2) | oui | 0 sur 30 000 |
 | J1-19 Vrais événements | oui | souris et doigt, `__errs` vide, commandes au journal, glisser droit sans commande ; captures regardées |
 | J1-20 Directions des veines | publié | 6 images et chiffres publiés ; à juger par le contradicteur (A4 > 0,15 : la croix est là, les troncs suivent surtout les diagonales) |
-| J1-21 Peau au substitut | non | 2,83 ms (Éveil) et 4,53 ms (pire seconde, référence) contre 1,3 × 0,77 = 1,00 ms |
+| J1-21 Peau au substitut | non, dette nommée | page Éveil 1,869 ms en moyenne contre 1,3 × 0,85 = 1,105 ms ; aucun profil ne tient (§ 10) |
 | J1-22 Pilote | oui | ≤ 0,73 ms par tic |
 | J1-23 au substitut | publié | 5 000 cellules, K = 3 : 116,7 ms par tic |
-| J1-24 Vitesses avant le Worker | oui | ≤ 0,98 ms par image chaque seconde, ≤ 2 tics par image, vitesse effective publiée |
+| J1-24 Vitesses avant le Worker | oui | ≤ 1,11 ms par image chaque seconde (86e783b), ≤ 2 tics par image, vitesse effective 4,0 |
 | J1-26 Site | non mesurable | la publication de v2 n'a pas été faite (seule la branche `j1-banc` se pousse) ; `site.mjs` est prêt |
 
 ## 6. Écarts
@@ -120,8 +120,8 @@ sans les copier. Aucun seuil, aucune scène, aucune graine n'a changé.
 ## 7. Limites
 
 - J1-26 attend la publication de v2.
-- J1-16 et J1-18 ne tiennent pas sur les graines 2 à 10 ; ni l'essai ni la sélection n'ont été changés.
-- J1-21 ne tient pas.
+- J1-16 et J1-18 : voir § 10 (tenus sur les graines 1 à 10).
+- J1-21 ne tient pas : dette nommée (§ 10).
 - La flèche de faim ne s'est vue sur aucune capture.
 - J1-19 doigt a tourné sur 8b24740, avant les derniers changements du banc (la page n'a pas changé depuis, hors
   `chronoImage` en mode banc).
@@ -188,3 +188,64 @@ Chaque correction a son essai, vu rouge avant la correction.
   dépend des données du lieu, c'est au directeur d'arbitrer.
 - **« Cœur repu » sur un flocon épuisé avec un surplus négatif.** C'est conforme au § 4.7 (« Cœur repu » toujours
   affiché, la faim se lit à la cellule du cœur).
+
+## 10. Corrections après le contrôle final
+
+Arbitrages du directeur du 07/12 (23 h 10), traités dans l'ordre 1, 3, 4, 6, 2. Chaque correction a son essai, vu rouge
+avant la correction. `npm test` : 678 essais, exactement les 4 échecs de la dette nommée (§ 3).
+
+| Point | Cause reproduite | Correction | Essai | Commit |
+|---|---|---|---|---|
+| 1. J1-18, graine 8, tic 2 400 | le Tronc 6 n'a aucune cellule au champ 4 (toutes données au Tronc 3, de rang 2) : sa puce ne se touchait pas, la portée d'une structure ne comptait que ses cellules au champ 4 | la cellule de la puce compte dans la portée de la structure (`selectionner`, selection.js) | selection.test.mjs « une structure sans cellule au champ 4 … reste candidate par la cellule de sa puce » | 1e42426 |
+| 1. J1-18, graine 9, tic 720 | le toucher en (51,66 ; 54,17), à 1,87 cellule du centre de F0, tombe sur une cellule du corps hors de la règle du disque (`gisementDe`, centres des cellules) mais dans le cercle dessiné (rayon 2,5 cellules) ; sur le corps il n'y a pas d'aimant, rien ne s'ouvrait | toucher le corps dans le cercle dessiné d'un flocon révélé appelle ce flocon (`floconDessine`, selection.js, utilisé par controle.js) | controle.test.mjs « toucher son corps dans le cercle dessiné d'un flocon révélé … » | 1e42426 |
+| 3. « 4 flocons tenus » | la carte de fin comptait tous les flocons tenus, F0 compris | `floconsFin(vue)` (vue-ecran.js) lit le progrès et la cible de l'objectif ; principal.js s'en sert | vue-ecran.test.mjs « carte de fin : les flocons tenus sont ceux de l'objectif » | 98f4698 |
+| 4. Conseils | le premier conseil disparaissait après 6 s sans Appel | un conseil a une fin infinie : il reste jusqu'à son événement (`effacer`) ou jusqu'au conseil suivant (qui le remplace, après 6 s au moins) ; un aparté le suspend, il revient ensuite (`reprise`) ; « atteint » garde ses 6 s (`CONSEILS_DATES`) | textes-eveil.test.mjs « un conseil ne s'efface jamais par minuterie … » et l'essai de rejeu réécrit (tolérance : la seule colonne « Effacé ») | 025fd95 |
+| 6. evenements() | un premier appel tardif ne rend que la fin de la file | limite écrite (docstring de partie.js : exactement la fin de la file, au plus 256 événements plus ceux d'un tic) et essayée | partie.test.mjs « evenements() d'un premier appel tardif rend exactement la fin de la file (au plus 256 + un tic) » | 17bfe19 |
+| 6. Loupe au doigt | jalon1.mjs lisait la loupe de sélection, pas la carte de lecture au doigt | `rapport.loupe` = carte de lecture ouverte au doigt ; `rapport.loupeSelection` à part | banc : j1-19 doigt, `"loupe":true` | 17bfe19 |
+| 2. J1-21 | listes de `scene` neuves à chaque image ; surcouche et HUD redessinés à chaque image | `scene(…, { sortie })` réutilise ses listes et leurs objets (taches, flocons, épingles, cœurs, marques, lobes, contours, jetons) ; surcouche et HUD redessinés seulement quand une clé change (trames, version du contrôle, caméra, quart de seconde, vitesse, en jeu, fin de ligne, loupe ouverte) ; mesure séparée | lentilles.test.mjs « la scène réutilise ses listes (sortie) » | 95ce4ef, 86e783b |
+
+**J1-18 rejoué (graines 1 à 12, `node tools/arene-ecran.mjs --passes`).** Graines 1 à 10 : carré, ouvrent 95 à 100 sur
+100, atteints 100 sur 100 ; disque de même. Graine 11 : disque, 94 ouvrent sur 100 (l'essai par graine échoue, déjà publié
+au § 9.1). Graine 12 : J1-15 échoue (puce de l'Avancée affichée 2,50 s à × 4, déjà publié). J1-16 passe sur les graines 1
+à 12.
+
+**J1-21 (substitut, PC, toile 1 052 × 903, profil mobile, cran 1, 262 144 agents).** `chronoImage` mesure deux fois : la
+page telle qu'elle tourne (écran refait quand il change) et « forcé » (surcouche et HUD refaits à chaque image).
+
+| Partie | Page : moyenne (pire) | pas | composition | attente de la carte | surcouche | HUD | Forcé : moyenne (surcouche) |
+|---|---|---|---|---|---|---|---|
+| Éveil scripté | 1,869 ms (2,392) | 0,031 | 0,038 | 1,73 | 0,061 | 0,009 | 3,386 (0,90) |
+| Référence + joueur | 2,255 ms (2,625) | | | 2,07 | | | 4,375 (1,58) |
+| Éveil, `&f=0` (131 072 agents, profil inférieur) | 1,927 ms | | | 1,758 | | | |
+| Éveil, `&dpr=1` (toile 823 × 707) | 1,474 ms | | | 0,43 aux tics 600 à 1 200, puis 1,4 à 1,9 | | | |
+| Témoin v1 | 0,85 ms | 0,042 | dessin 0,08 | 0,729 | — | — | |
+
+Seuil : 1,3 × 0,85 = 1,105 ms. Après la réutilisation des listes et l'écran refait seulement quand il change, la surcouche
+et le HUD ne coûtent plus que 0,07 ms ; l'attente de la carte (lecture d'un pixel après l'image) fait 93 % du temps de la
+page et ne baisse pas avec le profil inférieur (1,758 contre 1,73 ms). Aucun profil ne tient le seuil : **J1-21 part au
+bilan comme dette nommée**, chiffres ci-dessus. Le choix automatique du profil inférieur n'a pas été écrit dans la page :
+il ne gagne rien au substitut (voir les refus du rapport).
+
+**Banc complet sur 86e783b (`tools\banc.ps1`, branche `j1-banc`).**
+- départ : `erreurs` vide, `commencer` vrai.
+- J1-19 doigt (823 × 707) : commandes 1, 1, 1, 1, 0, 0 ; carte de lecture vraie aux 4 captures ; `"loupe":true` ;
+  palier + puis − : 1 puis 0 ; × 4 ; tic 3 707, 157 cellules ; `erreurs` vide.
+- J1-19 souris (1 280 × 720) : commandes 1, 1, 1, 1, 0, 0, 0 ; glisser droit : la vue passe de (52,5 ; 52,5) à
+  (63,7 ; 59,5) sans commande ; tic 3 678, 196 cellules ; `erreurs` vide.
+- J1-05b : graines 1 à 3, 280 secondes égales sur 280, 8 minutes sur 8 égales à Node.
+- J1-22 : pilote 0,741 / 0,780 / 0,713 ms par tic ; pire tic de pilote 7,3 ms ; 1 184 cellules.
+- J1-24 (`&essai=1`) : tic + pilote par image, moyenne 0,69 ms, pire seconde 1,11 ms ; au plus 2 tics par image ; vitesse
+  effective 4,0 chaque seconde ; copie moyenne 1,34 ms, pire 7,9 ms ; gagnée au tic 3 611 ; `erreurs` vide.
+- Captures regardées : `j1-19-doigt-060-lecture.jpg` (carte de lecture du flocon, bandeau « + 14 − 5 ± 0 ± 0 = + 9 »,
+  ligne du carnet « Un de ses chemins épaissit »), `j1-19-souris-180-flux.jpg` (Flux, puces 1 et 2, « + 21 S repu »,
+  « Flocons tenus 2/3 »), `j1-19-souris-360-simple.jpg` (vue simple, « Délié : 1 corps délié »), `j1-19-doigt-000-simple.jpg`.
+
+**Laissé au directeur.**
+- Point 5 et la table du § 3.3 : le cahier n'a pas été modifié dans ce tour. Ligne proposée pour `evenements(partie)` au
+  § 3.3 : « Les événements depuis l'appel précédent, en objets complets `{ tic, type, ... }` (pour les outils). Le monde
+  ne garde que ce qui n'est pas encore codé dans les trames, au plus 256 événements : un premier appel tardif rend
+  exactement la fin de la file (au plus 256 événements plus ceux d'un tic) et `evenementsOublies(partie)` compte le reste.
+  Un outil qui veut tout appelle `evenements()` avant le premier tic. Les gisements y portent leur numéro dans le lieu
+  (§ 4.2). » Et au § 1.2 : le départ affiche « + 9 » (économie du corps).
+- Conseils : lecture retenue de la règle « jusqu'à son événement ou jusqu'au conseil suivant » : un aparté (6 s) suspend
+  le conseil, qui revient après ; le conseil daté « atteint » garde ses 6 s.
