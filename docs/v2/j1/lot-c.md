@@ -1,0 +1,135 @@
+# Jalon 1, lot C : page, peau et banc
+
+Rapport du lot C (cahier du J1, § 3.2, § 3.8, § 3.9 et § 7.7). Branche `j1`, après la fusion de `j1-lieu` puis de
+`j1-interface`. Chaque chiffre vient d'une commande lancée pour ce rapport ; la commande est donnée avec lui. Les
+chiffres du banc viennent du PC de bureau (Chrome sans fenêtre, `tools/banc.ps1`) ; ceux du substitut sont marqués
+« substitut » (processeur ralenti × 4 par CDP).
+
+## 1. Ce qui est livré
+
+| Fichier | Rôle |
+|---|---|
+| `index.html` | La page du nouveau jeu : `canvas#c` (peau), `canvas#lentilles` (surcouche), `window.__errs`, `src/jeu/principal.js`. |
+| `v1.html` | L'ancienne page, inchangée, sans lien depuis la nouvelle. `v2.html` et `src/v2/` restent. |
+| `src/jeu/principal.js` | GL, profil de qualité, peau, rendu ; cartes de titre et de fin ; entrées ; boucle horloge → tics de la partie → lecteur → adaptateur + pilote → pas de peau → image ; mode banc ; `window.__v2` ; `?mesure`. |
+| `src/peau/adaptateur.js` | Le corps du pilote tiré de la trame seule, sans allocation par tic. |
+| `src/jeu/enregistrement.js` | La sauvegarde du § 3.8 (copierEtat, deux tampons, stockage, [Continuer]). |
+| `src/jeu/mesure.js` | La page `?mesure` (disques 2 000, 5 000, 7 000 × K = 1, 2, 3 ; charge soutenue ; code ≤ 400 signes). |
+| `src/interface/camera.js` | Crochet `ondes` (versMonde, versEcran passent par la déformation de la peau quand elle est posée). |
+| `src/interface/automates/ecran.js`, `tests/aides/touchers.mjs` | Bruit de ± 12 px par axe (lecture du directeur, par défaut) ; la lecture en disque reste disponible. |
+| `tools/banc/jalon1.mjs` | J1-19 (vrais événements), J1-05b, J1-22, J1-24 (mode banc), essai court de `?mesure`. |
+| `tools/banc/substitut.mjs` | J1-21 et J1-23 au substitut. |
+| `tools/banc/directions.mjs` | J1-20 (captures de la peau, part « circuit »). |
+| `tools/banc/site.mjs` | J1-26 : relève en plus si `/v2/` sert le nouveau jeu (`window.__v2`). |
+| `tools/arene-ecran.mjs` | Passages finaux de J1-11, J1-14, J1-15, J1-16, J1-18 sous Node ; borne de la distance d'écran sur les trames de J1-01. |
+| `tests/adaptateur.test.mjs`, `tests/enregistrement.test.mjs`, `tests/ondes-camera.test.mjs` | Nouveaux essais (3 + 4 + 1). |
+| `tools/banc/journaux/eveil-g{1,2,3}.json` | Journaux des parties de J1-05a (arène, critère 1) pour J1-05b. |
+
+Les quatre essais « graine 1 de J1-01 » (observer, puce, selection, textes-eveil) lisent `J1_GRAINE` et `J1_JOURNAL`
+dans l'environnement (graine 1 et `tests/donnees/j1-01-g1.json` par défaut) : l'arène les rejoue sur d'autres graines
+sans les copier. Aucun seuil, aucune scène, aucune graine n'a changé.
+
+## 2. API
+
+- `creerAdaptateur(W, H)` → `{ corps, remplir(vue) }`. `corps` : `W, H, tick, alive` (proprio = 1), `m, sat, food`
+  (resteSol, 0 hors du révélé), `phi` (champ 19), `D` et `Q` (D_k et |Qm_k|, ordre E, S, SE, SO). Tableaux alloués une
+  fois ; `remplir` lève RangeError si la maille change. `peau.tic(corps)` à chaque tic, `peau.tic(corps, true)` au départ
+  et après une reprise. Ni le cœur ni le Lobe ne vont à la peau.
+- `creerEnregistrement({ stockage, memoire, nom, periode = 100 })` → `apresTic(P)`, `sauver(P)` (promesse),
+  `cacher(P)`, `charger()` → `{ sauvegarde, tic, queue } | null`, `effacer()`, `disponible()`, `aSauvegarde()`,
+  `derniere()`, `attendre()`, `tampons()`, `mesures()`.
+- `creerMoteur({ canvas, W, H, graine, ech, cran, profil, boite })` → `{ gl, sim, peau, ren, E, boite, ag, pas(),
+  dessiner(temps) }` ; `boiteDe(vue)`.
+- Mode banc : `index.html?banc&source=eveil|reference|disque&cellules&K&graine&bruit&automate=eveil|minimal|inerte|joueur`
+  ou `&journal=url`, `&vitesse=0|0.5|1|2|4` (0.5 : `regler(h, 1)` puis `ralentir(h, true)` ; 0 : seul `avancer` fait
+  avancer le temps), `&auDela=1`, `&reprendre=1`, `&sauver=0`. Ni carte ni entrée.
+- `window.__v2` : `avancer(s)`, `info()` → `{ tic, cellules, objectif, issue, mesures: { tic: {moy, p99, pire},
+  pilote, image, ticsParImage, vitesseEffective, tramesSautees, … } }`, `vider()`, `capture()`, `chronoImage(n)` (J1-21),
+  `journal()`, `empreintes()` (`[{ tic, empreinte }]` aux tics ≡ 9 mod 10), `sauver()`, `camera()`, `controle()`,
+  `versEcran(x, y)`, `epingles()`.
+
+## 3. Essais
+
+- `npm test` (en quatre morceaux de moins de 2 minutes, `node --test` sur un fichier sur quatre) : 663 essais, 659
+  passent, 0 sauté, exactement les quatre échecs de la dette nommée : « émergence : la coupe d'une vraie boucle est
+  contournée (5 graines) », « émergence : famine (graines 1 à 5) », « émergence : famine (graines 1 à 20) », « trésor : à
+  deux nutriments (base 05807ab) ». Morceaux : 140/1, 170/2, 158/1, 195/0 (essais/échecs). `tests/reseau.test.mjs` et
+  `tests/peau.test.mjs` passent.
+- `npm run verifier` : 113 fichiers, syntaxe correcte.
+
+## 4. Mesures
+
+| Critère | Valeur | Commande |
+|---|---|---|
+| J1-11 (carré, ± 12 px par axe) | 100 victoires sur 100 (graines 1 à 100), Wilson [0,963 ; 1], D13 : passe ; tic de victoire médian 1 470, au plus 2 460 ; 5 à 13 commandes par partie | `node tools/arene-ecran.mjs --critere 11 --graines a-b --forme carre --sortie f.jsonl` (4 tranches de 25), puis `--agreger` |
+| J1-11 (disque, rayon 12 px) | 100 sur 100, Wilson [0,963 ; 1], passe ; médiane 1 480 | même chose, `--forme disque` |
+| Distance d'écran (§ 2.2), trames de J1-01 | graines 1 à 3, 10 instants chacune (tics 479 à 4 790), 30 000 cellules tirées : 0 hors de [0,85 ; 1,15] ; rapports dans [0,8501 ; 1,1498] ; facteurs de longueur dans [0,85 ; 1,15] | `node tools/arene-ecran.mjs --distance --graines 1-3` |
+| J1-14 | passe sur les graines 1 à 10 | `node tools/arene-ecran.mjs --passes a-b` |
+| J1-15 | passe sur les graines 1 à 10 | idem |
+| J1-16 | passe sur 1, 3, 4, 7, 8 ; échoue sur 2, 5, 6, 9, 10 par l'égalité exacte `fin − debut = 6` (lu : 6,000000000000007) | idem |
+| J1-18 (carré) | ouvrent : 95 à 99 sur 100 (seuil 95 %) ; atteints : 100 sur 100 sauf graines 8 et 9 (99) | idem (`touchers` de la ligne) |
+| J1-18 (disque) | ouvrent : 96 à 100 ; atteints : 100 sauf graine 8 (99) | idem |
+| J1-19 souris (1 280 × 720) | `__errs` vide ; commandes par geste 1, 1, 1, 1, 0, 0, 0 (glisser droit : 0, la vue passe de (52,5 ; 52,5) à (63,7 ; 59,5)) ; question posée ; feuille de l'épingle puis [Lever] ; + puis − : palier 1 puis 0 ; × 4 ; tic 3 681, 141 cellules | `tools\banc.ps1 -Script tools\banc\jalon1.mjs -Requete "mute&etape=j1-19" -Largeur 1280 -Hauteur 720` (0732b56) |
+| J1-19 doigt (823 × 707, densité 2) | `__errs` vide ; commandes 1, 1, 1, 1, 0, 0 ; carte de lecture vraie aux 4 captures ; tic 3 706, 180 cellules | `… -Requete "mute&etape=j1-19&doigt"` (8b24740) |
+| J1-05b | graines 1 à 3 : sauvegarde au tic 2 000, reprise en page neuve, 280 secondes sur 280 aux mêmes empreintes que la partie sans interruption ; 8 empreintes de minute sur 8 égales à celles de Node | `… -Requete "mute&etape=j1-05b"` (b167c04) |
+| J1-22 | pilote 0,706 / 0,726 / 0,683 ms par tic (3 parties, 3 000 tics ; pire tic de pilote 3,8 ms) ; le disque finit à 1 185 cellules | `… -Requete "mute&etape=j1-22"` (1ff3f25) |
+| J1-24 | 3 parties de 3 600 tics à × 4 : tic + pilote par image, moyenne 0,69 / 0,81 / 0,74 ms, pire seconde 0,84 / 0,92 / 0,98 ms ; au plus 1 / 2 / 2 tics par image ; vitesse effective 4,0 à 4,1 chaque seconde ; `__errs` vide | `… -Requete "mute&etape=j1-24&essai=n"` (8d4fe34) |
+| J1-21 substitut | référence + joueur, 3 600 tics : pire seconde échantillonnée 4,53 ms, moyenne 3,76 ms ; Éveil scripté, 4 800 tics : moyenne 2,83 ms ; témoin v1 niveau 7 (3 organismes, 40 premières secondes) : 0,77 ms ; même toile 1 052 × 903, profil mobile, 262 144 agents | `tools\banc.ps1 -Script tools\banc\substitut.mjs -Requete "mute&etape=reference|eveil|temoin" -Largeur 823 -Hauteur 707` (597573b) |
+| Surcouche (J1-21) | par image : Éveil moyenne 0,71 ms, p99 1,6 ms ; référence moyenne 1,22 ms, p99 2,3 ms (substitut) | idem |
+| J1-23 substitut | 5 063 cellules, K = 3 : tic moyenne 116,7 ms, p99 139,5, pire 149 (300 tics) ; pilote 9,4 ms ; image 8,7 ms | `… substitut.mjs -Requete "mute&etape=j1-23"` |
+| J1-20 | A4 (b = 0) : 0,725 / 0,905 / 0,838 ; A8 : 0,633 / 0,664 / 0,610 ; A4 (b = 0,15) : 0,867 / 0,891 / 0,802 ; A8 : 0,687 / 0,638 / 0,434 ; part « circuit » de la peau : 0,333 / 0,328 / 0,331 (b = 0) et 0,330 / 0,329 / 0,330 (b = 0,15), pour 1/3 au hasard | `node tools/anisotropie.mjs --scene reference --b 0|0.15 --graines 1-3 --duree 3000 --json` ; `tools\banc.ps1 -Script tools\banc\directions.mjs -Requete "mute&b=0|0.15"` |
+| `?mesure` (essai court, PC) | `PM1 2k1:3.85/7.60/11.1 2k2:7.27/9.30/12.5 2k3:9.85/11.2/13.1 5k1:11.2/14.1/14.8 5k2:18.2/20.7/21.2 5k3:24.6/27.4/32.4 7k1:15.6/20.1/20.4 7k2:25.3/31.4/32.0 7k3:34.1/37.7/38.5 pil:2.03/3.20 img:.05/.20 gov:1/2 flt:1 m1:601 m1:601` | `… jalon1.mjs -Requete "mute&etape=mesure"` (150 tics par scène, 1 minute) |
+
+## 5. Critères
+
+| Critère | Tenu | Preuve |
+|---|---|---|
+| J1-05b Déterminisme après sauvegarde | oui | 3 graines, 280/280 secondes, 8/8 minutes égales à Node |
+| J1-11 Automate à l'écran | oui | 100/100 (carré et disque), D13 passe dès 100 graines |
+| J1-14 Couverture des décisions | oui | graines 1 à 10 |
+| J1-15 Puces | oui | graines 1 à 10 |
+| J1-16 Carnet | non (5 graines sur 10) | l'essai compare `fin − debut` à 6 par `===` sur des secondes flottantes (tic / 10) ; le carnet calcule `fin = debut + 6` ; l'écart est un arrondi (7·10⁻¹⁵ s), pas une ligne trop courte ; l'essai n'a pas été touché |
+| J1-18 Touchers | non (graines 8 et 9) | graine 8, tic 2 400 : la puce du Tronc 6 est en (34, 69), sur des cellules que le champ 4 donne au Tronc 3 ; le doigt ouvre le Tronc 3, dont la feuille ne nomme pas le 6 (carré et disque). Graine 9, tic 720 : un toucher carré à (−5,9 ; +11,8) px du flocon 0 (rayon 2) tombe sur la cellule (51, 54), hors du disque révélé |
+| Borne de la distance d'écran (§ 2.2) | oui | 0 sur 30 000 |
+| J1-19 Vrais événements | oui | souris et doigt, `__errs` vide, commandes au journal, glisser droit sans commande ; captures regardées |
+| J1-20 Directions des veines | publié | 6 images et chiffres publiés ; à juger par le contradicteur (A4 > 0,15 : la croix est là, les troncs suivent surtout les diagonales) |
+| J1-21 Peau au substitut | non | 2,83 ms (Éveil) et 4,53 ms (pire seconde, référence) contre 1,3 × 0,77 = 1,00 ms |
+| J1-22 Pilote | oui | ≤ 0,73 ms par tic |
+| J1-23 au substitut | publié | 5 000 cellules, K = 3 : 116,7 ms par tic |
+| J1-24 Vitesses avant le Worker | oui | ≤ 0,98 ms par image chaque seconde, ≤ 2 tics par image, vitesse effective publiée |
+| J1-26 Site | non mesurable | la publication de v2 n'a pas été faite (seule la branche `j1-banc` se pousse) ; `site.mjs` est prêt |
+
+## 6. Écarts
+
+- **J1-21.** Le pas de peau et la composition coûtent 0,03 à 0,06 ms de processeur ; le reste du temps de l'image est
+  l'attente de la carte (lecture d'un pixel après l'image) et la surcouche (0,6 à 1,7 ms). Le témoin v1 mesure un pas et
+  une image de la v1 de la même façon (chauffe de 90 images, puis 60), sans surcouche ni HUD : même sans la surcouche, la
+  v2 reste vers 2 ms, deux fois et demie le témoin. Les listes de `scene` (lentilles.js) n'ont pas été réutilisées.
+- **J1-20.** La part « circuit » se mesure sur les pixels de fort gradient de la composition (20 % les plus forts) : elle
+  lit la texture de la peau, à 1/3 comme au hasard, et non la direction des troncs, que A4 et A8 donnent. Le nombre de
+  cellules de la partie de référence diffère entre la page (409, 401, 387 à b = 0) et `tools/anisotropie.mjs` (387, 377,
+  344) : la page joue la référence par `creerPartie`, l'outil par `sceneReference` et le joueur du prototype.
+- **Interpolation par alpha.** L'image ne mélange pas deux trames : la peau lisse déjà ses champs (`peau.pas`, 60 par
+  seconde). Le temps du tic et du pilote est passé à l'horloge.
+- **`?mesure`.** Le régulateur n'y tourne pas (gov:1/2 fixe). La charge de 15 minutes n'a pas été lancée au banc
+  (2 minutes par essai) : l'essai court (`&court=1&tics=150`) seulement.
+- **Mode banc.** Le bandeau et les boutons restent affichés (les cartes ne le sont pas) ; les captures de J1-20 les
+  montrent.
+- **`centreUtile`** du contrôle passe par `versEcran`, donc par les ondes quand elles sont posées.
+
+## 7. Limites
+
+- J1-26 attend la publication de v2.
+- J1-16 et J1-18 ne tiennent pas sur les graines 2 à 10 ; ni l'essai ni la sélection n'ont été changés.
+- J1-21 ne tient pas.
+- La flèche de faim ne s'est vue sur aucune capture.
+- J1-19 doigt a tourné sur 8b24740, avant les derniers changements du banc (la page n'a pas changé depuis, hors
+  `chronoImage` en mode banc).
+
+## 8. Captures (dossier `shots/` du banc)
+
+- `j1-19-souris-060-lecture.jpg` : carte de lecture d'une cellule au survol, bulle « Artère », ligne du carnet.
+- `j1-19-souris-360-flux.jpg` : lentille Flux à 360 s, puces numérotées, « + 14 S repu », bilan « + 14 − 8 − 4 ± 0 = + 2 ».
+- `j1-19-souris-180-simple.jpg`, `j1-19-doigt-*.jpg` : les vues simples, Flux et lecture aux deux tailles.
+- `j1-20-b0-g1.jpg`, `j1-20-b0.15-g3.jpg` : la peau de la référence à 3 000 tics, troncs le long des diagonales.
+- `c-depart-goutte.jpg` : la goutte au départ.
