@@ -468,26 +468,37 @@ function verser(X, a, d0, d1) {
 }
 // Attributs du segment k rangé à la place w (extrémités pa, pb devenues a, b ; cellules d0..d1) : section moyenne,
 // conductance harmonique, débit, largeur, volume, longueur prolongée jusqu'au centre d'un site.
+// Sans branche : les deux voies (cellules du segment, ou à défaut celles des nœuds) et les deux prolongements sont
+// calculés pour chaque segment, puis choisis. Un premier segment dont aucune cellule n'a de section, rencontré tard dans
+// une partie (scène disque graine 1, vers le tic 6 400), désoptimisait la fonction (« Insufficient type feedback for
+// generic keyed access ») ; interprétée, elle mettait en boîte 42 Kio par passe (correction 3 du lot A).
 function sectionSegment(X, k, w, pa, pb, a, b, d0, d1) {
   const { pnCell, pnSite, nSite, segCells, X5, sD, sDs, sQ, sLarg, sVol, sLen, gX, gY } = X, Tlo = X.Tlo, L = X.L;
   let xd = 0, xi = 0, xq = 0, xl = 0, xv = 0, nh = 0; const nb = d1 - d0;
   // section d'une cellule du squelette : sa conductance de veine ; à défaut (tissu sans veine, poche bouchée par la
   // fermeture), celle du tissu ; une cellule sans aucune conductance est sautée
-  if (nb > 0) {
-    for (let c = d0; c < d1; c++) { const o = 5 * segCells[c], xv0 = X5[o], xt = X5[o + 4], x = xv0 > 0 ? xv0 : xt; xd += x; if (x > 0) { xi += 1 / x; nh++; } xq += X5[o + 1]; xv += X5[o + 2]; xl += X5[o + 3]; }
-    sD[w] = xd / nb; sQ[w] = xq / nb; sLarg[w] = xl / nb;
+  for (let c = d0; c < d1; c++) {
+    const o = 5 * segCells[c], xv0 = X5[o], xt = X5[o + 4], x = xv0 > 0 ? xv0 : xt, a1 = x > 0 ? 1 : 0;
+    xd += x; xi += 1 / (a1 === 1 ? x : 1) * a1; nh += a1; xq += X5[o + 1]; xv += X5[o + 2]; xl += X5[o + 3];
   }
-  if (nh) sDs[w] = nh / xi;
-  else {      // lien direct, ou segment dont aucune cellule n'a de section : celle des cellules des nœuds
-    const qa = pnCell[pa], qb = pnCell[pb]; let c2 = 0, yd = 0, yq = 0;
-    if (qa >= 0 && X5[5 * qa] > 0) { yd += X5[5 * qa]; yq += X5[5 * qa + 1]; c2++; } if (qb >= 0 && X5[5 * qb] > 0) { yd += X5[5 * qb]; yq += X5[5 * qb + 1]; c2++; }
-    sDs[w] = c2 ? yd / c2 : Tlo; if (nb === 0) { sD[w] = sDs[w]; sQ[w] = c2 ? yq / c2 : 0; sLarg[w] = 1; }
-  }
+  // à défaut (lien direct, ou segment dont aucune cellule n'a de section) : celle des cellules des nœuds
+  const qa = pnCell[pa], qb = pnCell[pb], ia = 5 * (qa >= 0 ? qa : 0), ib = 5 * (qb >= 0 ? qb : 0);
+  const da = X5[ia], qda = X5[ia + 1], db = X5[ib], qdb = X5[ib + 1];
+  const oa = (qa >= 0) & (da > 0), ob = (qb >= 0) & (db > 0), c2 = oa + ob, c2v = c2 > 0 ? c2 : 1;
+  let yd = 0, yq = 0; yd += oa === 1 ? da : 0; yq += oa === 1 ? qda : 0; yd += ob === 1 ? db : 0; yq += ob === 1 ? qdb : 0;
+  const ydm = yd / c2v, yqm = yq / c2v, repli = c2 > 0 ? ydm : Tlo, repliQ = c2 > 0 ? yqm : 0;
+  const hv = nh / (nh > 0 ? xi : 1), ds = nh > 0 ? hv : repli;
+  const nbv = nb > 0 ? nb : 1, mD = xd / nbv, mQ = xq / nbv, mL = xl / nbv, avec = nb > 0, vide = nb === 0;
+  sDs[w] = ds;
+  sD[w] = avec ? mD : vide ? ds : sD[w]; sQ[w] = avec ? mQ : vide ? repliQ : sQ[w]; sLarg[w] = avec ? mL : vide ? 1 : sLarg[w];
   // un bout arrêté sur une cellule-nœud fusionnée dans un site est prolongé jusqu'au centre du site (auCentre, écrit ici :
   // une fonction qui rend un nombre décimal le met en boîte quand elle n'est pas fondue dans son appelante)
   let len = sLen[k];
-  if (nSite[a] >= 0 && pnSite[pa] < 0) { const g = nSite[a], q = pnCell[pa], dx = q % L - gX[g], dy = ((q / L) | 0) - gY[g]; len += Math.sqrt(dx * dx + dy * dy); }
-  if (nSite[b] >= 0 && pnSite[pb] < 0) { const g = nSite[b], q = pnCell[pb], dx = q % L - gX[g], dy = ((q / L) | 0) - gY[g]; len += Math.sqrt(dx * dx + dy * dy); }
+  const ga = nSite[a], gb = nSite[b], gav = ga >= 0 ? ga : 0, gbv = gb >= 0 ? gb : 0;
+  const pa2 = pnCell[pa], pb2 = pnCell[pb], dxa = pa2 % L - gX[gav], dya = ((pa2 / L) | 0) - gY[gav];
+  const dxb = pb2 % L - gX[gbv], dyb = ((pb2 / L) | 0) - gY[gbv];
+  const la = Math.sqrt(dxa * dxa + dya * dya), lb = Math.sqrt(dxb * dxb + dyb * dyb);
+  len += (ga >= 0) & (pnSite[pa] < 0) ? la : 0; len += (gb >= 0) & (pnSite[pb] < 0) ? lb : 0;
   sVol[w] = xv; sLen[w] = len;
 }
 

@@ -24,6 +24,16 @@ test('désoptimisations : aucune après le 1 000e tic (partie de référence gra
   }
 });
 
+// La scène disque (J1-13a), graine 1, 7 000 tics, avec la passe des structures : depuis que la cellule d'un cœur repu garde
+// son tissu (correction 3 du lot A, point 2), le squelette y porte vers le tic 6 400 un premier segment dont aucune
+// cellule n'a de section ; sectionSegment prenait alors une branche jamais parcourue (« Insufficient type feedback for
+// generic keyed access ») et, interprétée, mettait en boîte 42 Kio par passe (683 octets par tic au lieu de 53 sur la
+// mesure 2 de tools/alloc.mjs). Elle calcule désormais ses deux voies à chaque segment.
+test('désoptimisations : aucune après le 1 000e tic (scène disque graine 1, 7 000 tics, avec la passe des structures)', () => {
+  const liste = desoptimisations({ scene: 'disque', graine: 1, tics: 7000, apres: 1000, structures: true });
+  assert.deepEqual(liste, [], JSON.stringify(liste));
+});
+
 // La première commande d'une partie peut venir tard (ici au tic 3 000, dans l'exploration, qui n'en a reçu aucune) : elle
 // ne doit désoptimiser ni la boucle des étapes, ni les fonctions qui lisent l'état des organismes, ni le calcul de
 // l'attrait. Avant correction : avancer (« Insufficient type feedback for call »), neuf fonctions qui lisent l'état
