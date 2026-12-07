@@ -267,7 +267,9 @@ téléphone, `mute` à l'ordinateur). Les options des scripts passent par la req
 
 **Passages.** Les critères, la dentelle et le halo sont rejoués avec `&tirage=0`, `1` et `2` (trois suites de hasard des agents sur
 le même corps) ; le coût, le front et le kymographe, par trois passages de la même commande (au banc, la peau tourne en temps réel :
-deux passages ne font pas exactement les mêmes pas). « Le pire » est le pire des passages.
+deux passages ne font pas exactement les mêmes pas). « Le pire » est le pire des passages. Les critères non plus ne se rejouent
+pas au chiffre près : la même commande redonne des valeurs voisines, pas les mêmes, et un quatrième tirage est sorti des
+fourchettes ci-dessous au troisième contrôle (C3, C4, C5 et C8 à 577 s : voir « Contrôle du 07/12 et décision »).
 
 **Instants.** « t s » veut dire : la logique est jouée jusqu'au tic 10 t, la peau repart de zéro et s'installe pendant que la
 logique continue, puis attend au plus un battement (60 tics) pour chaque phase demandée. `peau-criteres.mjs`, `dentelle-court.mjs`,
@@ -307,7 +309,8 @@ cellules : 28 ; 174 à 180 s, 69 ; 346 à 300 s, 94 ; 618 à 420 s, 194 ; 754 à
 | 131 072 | 420 s | 0,969 à 1 ; 0,976 à 0,979 | 0,964 à 1 ; 0,986 à 0,990 | 0,980 à 1 ; 0,984 à 0,987 | 0,68 à 0,81 |
 | 131 072 | 577 s | 0,966 à 0,975 ; 0,980 | 0,954 à 0,977 ; 0,988 à 0,995 | 0,971 à 0,980 ; 0,985 à 0,988 | 0,63 à 0,90 |
 
-À 180 s, toutes les cellules sans or de l'image entière sont sous un grain ou la cible (hors grains : 100 %) : la teinte verte du
+À 180 s, dans les passages de l'auteur, toutes les cellules sans or de l'image entière sont sous un grain ou la cible (hors
+grains : 100 % ; le troisième contrôle, avec la même commande, trouve 0,9875 pour les veines hors grains) : la teinte verte du
 grain et le froid de l'anneau ne passent plus le test de l'or. Les autres, de près (`peau-vides.mjs &t=300&phase=0.25`, un
 passage) : deux cellules de la plus fine des veines (D de 3,9 et 5,2 pour un seuil de 3), de biomasse 0,15, accolées à un tronc à
 la sortie d'un grain ; le gros plan y montre quelques agents épars et aucun brin continu, à moins d'une cellule de la dentelle du
@@ -438,6 +441,41 @@ cellules de C3 vues de près et la v1 de `fumee.mjs`.
 ![Le plus gros tronc au creux du pouls, huit gros plans de la phase 0,75 à 0,85](img/peau-creux-577.jpg)
 ![Une pointe qui pousse, 0,25 à 1,5 s après la naissance de ses cellules](img/peau-front.jpg)
 ![Kymographe du tronc à 300 s sur la vue entière : deux battements, une rangée par pas de peau](img/peau-kymo-300.jpg)
+
+## Contrôle du 07/12 et décision
+
+**Le troisième contrôle** (au banc de la carte graphique, 19 passages, 37 captures regardées avec la v1 côte à côte) a refusé
+la passe 5. Ses chiffres, là où ils sortent des fourchettes ci-dessus ou les précisent :
+- **C2** : au téléphone 262 144, part des trous de l'image entière de 0,0154 à 0,0342 (v1 : 0,064 dans la mesure de l'auteur,
+  0,042 sur quatre autres images), taille pondérée de 21 à 195 px (v1 : 259, ou 138), part des trous du tissu de 0,0033 à
+  0,0232. À l'ordinateur, part de 0,005 à 0,028, taille de 19 à 101 px, parois des troncs de 15 à 23 px contre 2 px en v1.
+  Lumière : or à 0,639–0,699 au téléphone et 0,632–0,675 à l'ordinateur, mais très clairs jusqu'à 0,47 (v1 : 0,26 à 0,33) :
+  des taches blanches surexposées effacent la dentelle des gros troncs. À l'œil, la v2 est organique, plus belle que les
+  passes 2 à 4, et moins belle que la v1 : mailles petites et serrées, grain d'éponge, stries droites au gros plan, marches
+  de texel au cran bas, troncs en rubans à l'ordinateur.
+- **C3** : au pire, 96,4 % du tissu (131 072, 180 s) et 97,2 % des veines (180 s, aux deux crans) ; distance la plus grande
+  1,08 cellule.
+- **C4** : 0,006 à 0,029 % des pixels de matière au-delà de 1,5 cellule au téléphone, 0,044 à 0,051 % au cran bas (0 à la
+  passe 4) ; halo : 5 pixels dorés à 1,62 cellule (577 s, phase 0,25).
+- **C5** : au pire des phases, 1,22 et 1,31 à 300 s ; 1,77 et 1,53 à 577 s sur deux tirages (la marge à 577 s n'est que de
+  0,03).
+- **C6** : 1,05 à 1,26, mais seuls 2 ou 3 des 5 plus gros troncs sont mesurés ; les trois plus gros de 300 s ne le sont jamais.
+- **C7** : tenu (0,997 à 1 s), puis la pointe pâlit : 0,73 à 1,5 s, 0,47 à 2 s, 0,36 à 3 s.
+- **C8** : à 577 s, −0,7 unité/s, sous 2 : pas d'accord, et le kymographe ne montre pas de sens lisible.
+- **Agents hors des cellules vivantes** : 41 à 59 % (17 % à la passe 2, 28 % à la passe 4).
+- **Tenus** : C1 (0,323 à 0,343), C9, C10 (téléphone 0,155 ms par image contre 0,291 pour la v1, soit 0,53 ; ordinateur 0,56 ;
+  pilote 0,84 à 0,85 ms par tic), C11, C12.
+
+**Décision du directeur (07/12, 2 h).** La peau entre dans la v2 pour le jalon 1 malgré ce refus, le quatrième. Ce qui la
+fait entrer : C1, C9, C10, C11 et C12 tiennent, elle coûte la moitié de la v1, et sa matière est organique. Ce qui manque est
+une dette datée, à reprendre après la page du jalon 1 et avant la fin du jalon 2, mesurée avec les mêmes outils et jugée par
+un nouveau contrôle :
+- la dentelle de la v1 (C2) : de grands trous ronds et des parois fines, troncs de l'ordinateur compris ;
+- la surexposition des gros troncs, les stries droites et les marches de texel ;
+- C3 à 99 %, C4 à 0, C5 à 1,5 dès 300 s avec une marge à 577 s, C6 sur les cinq plus gros troncs, C8 à 577 s ;
+- les agents hors des cellules vivantes ramenés à 20 %, ou la preuve sur plusieurs tirages que la dentelle en a besoin ;
+- la pointe qui pâlit après 1,5 s (C7) ;
+- des fourchettes sur au moins cinq tirages pour les critères proches de leur seuil.
 
 ## Limites connues
 
