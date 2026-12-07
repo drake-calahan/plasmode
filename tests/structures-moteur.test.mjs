@@ -1,7 +1,7 @@
 // Essais des structures face au moteur JavaScript (défaut 3 du tour 1) : la passe ne doit pas allouer de mémoire hors
 // des objets d'événements, y compris sur un monde neuf. Les mesures sont faites dans un processus neuf (drapeaux du
-// moteur : une grande nouvelle génération, pour qu'aucun ramassage ne tombe dans une passe mesurée ; la syntaxe interne
-// %HaveSameMap compare les formes d'objets).
+// moteur : une grande nouvelle génération, pour que les ramassages soient rares ; la syntaxe interne du moteur compare
+// les formes d'objets, %HaveSameMap, et tient ses compilations en tâche de fond hors des fenêtres de mesure).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -45,9 +45,10 @@ test('les tableaux de travail de deux mondes ont la même forme d\'objet, et la 
   for (const w of [1, 2]) {
     const o = octets[w], total = o.reduce((s, x) => s + x, 0), tri = [...o].sort((x, y) => x - y), mediane = tri[tri.length >> 1];
     assert.ok(o.length >= 20, `monde ${w + 1} : ${o.length} passes sans événement`);
-    // reste mesuré : 144 à 192 octets par passe, des nombres décimaux lus par des fonctions d'une fois par passe sans
-    // boucle (evenementsReseau, reconnaitre) que le moteur ne compile qu'après un millier d'appels (docs, § 10.3) ; une
-    // passe sur trois essais environ prend jusqu'à 22 Kio (une compilation en tâche de fond pas encore installée)
+    // reste mesuré : de 44 à 143 octets par passe en médiane, des nombres décimaux lus par des fonctions d'une fois par
+    // passe sans boucle (evenementsReseau, reconnaitre) que le moteur ne compile qu'après un millier d'appels (docs,
+    // § 10.3) ; une passe prend parfois de 11 à 41 Kio : du code compilé en tâche de fond (fonctions de l'essai comme
+    // mondeMaille ou basculer, ou de la passe) installé pendant la fenêtre (total par monde : de 1,8 à 59 Kio sur 40 essais)
     assert.ok(mediane <= 256, `monde ${w + 1} : médiane ${mediane} octets par passe`);
     assert.ok(tri[Math.floor(0.9 * tri.length)] <= 2048, `monde ${w + 1} : 9e décile ${tri[Math.floor(0.9 * tri.length)]} octets`);
     assert.ok(total <= 65536, `monde ${w + 1} : ${total} octets en ${o.length} passes`);
@@ -55,41 +56,68 @@ test('les tableaux de travail de deux mondes ont la même forme d\'objet, et la 
 });
 
 // Partie de référence neuve (graine 7, joueur scripté), 1 000 passes (10 000 tics). Octets alloués par chaque étape du tic
-// (heapUsed autour de l'étape, relevé à vide de la même enveloppe déduit ; une étape pendant laquelle un ramassage a eu
-// lieu, le tas diminue, n'est pas comptée) ; pour la passe des structures, octets de chaque passe sans événement.
+// et par le joueur : trois relevés de heapUsed faits par le même appel, dans une petite boucle, à vide (z), avant (a) et
+// après l'étape (b) ; octets de l'étape : (b − a) − (a − z), le coût du relevé déduit tel qu'il est à cet endroit du code.
+// Une fenêtre où le tas diminue (un ramassage y a eu lieu) n'est pas comptée. Les compilations faites en tâche de fond
+// par le moteur sont attendues et installées hors des fenêtres (%DisableOptimizationFinalization avant l'étape,
+// %FinalizeOptimization après) : le code compilé est un objet du tas qui n'est pas alloué par l'étape, et une vraie
+// partie (une passe tous les dix tics, au rythme de l'affichage) laisse ces compilations finir entre deux passes, quand
+// ici les passes s'enchaînent sans attente (même partie jouée avec une pause de 20 ms avant chaque passe, sans drapeau ni
+// syntaxe interne : de 459 à 469 octets par passe sans événement contre 462, mêmes octets par tranche de 100 passes à
+// partir de la 400e ; docs § 10.3).
+// L'échec intermittent (1 099 octets par passe en intégration continue) avait deux causes. La mesure : une enveloppe
+// étalonnée une fois, au départ, sur 2 000 relevés à vide ; le ramassage qui suit la chauffe, quand il finissait pendant
+// l'étalonnage, rendait le relevé à vide négatif (jusqu'à −940 octets) et ajoutait autant à chaque passe et à chaque
+// étape du tic (de 291 à 1 135 octets par passe sur 40 essais, dont 5 au-dessus de 1 024). Le code : la passe allouait
+// selon la vitesse des compilations en tâche de fond — chemins des distances compilés pour le calculateur du monde de
+// la chauffe et jetés avec lui, appel d'une table calculée à la demande dans l'amincissement, chemins de l'amincissement
+// que la chauffe ne prenait qu'à la mort de ses mondes : la partie reprenait ces fonctions sans code compilé pendant 30 à
+// 200 passes, une fois sur dix environ (de 579 à 815 octets par passe, jusqu'à 1,63 % du tic ; docs § 10.3).
 const PARTIE = `
   const { sceneJeu } = await import('./tests/aides-structures.mjs');
   const { avancer } = await import('./src/logique/monde.js');
-  const s = sceneJeu({ graine: 7 }), { monde } = s, tas = () => process.memoryUsage().heapUsed, vide = () => {};
-  let v = 0; for (let k = 0; k < 2000; k++) { const a = tas(); vide(); const b = tas(); v += b - a; } v /= 2000;
-  const sans = [], sans300 = []; let tics = 0, passes = 0, structures = 0, corps = 0;
+  const s = sceneJeu({ graine: 7 }), { monde } = s, tas = () => process.memoryUsage().heapUsed, T = new Float64Array(3);
+  const mesurer = (g, m) => {
+    %DisableOptimizationFinalization();
+    for (let i = 0; i < 3; i++) { if (i === 2) g(m); T[i] = tas(); }
+    %FinalizeOptimization();
+    return T[1] < T[0] || T[2] < T[1] ? NaN : (T[2] - T[1]) - (T[1] - T[0]);
+  };
+  const sans = [], sans300 = []; let tics = 0, passes = 0, structures = 0, corps = 0, ecartees = 0;
   for (const e of monde.etapes) {
     const f = e.fonction, nom = e.nom;
     e.fonction = m => {
-      const n0 = m.evenements.length, a = tas(); f(m); const b = tas(); const x = b - a - v;
-      if (nom === 'structures') { passes++; if (b >= a && m.evenements.length === n0) { sans.push(x); if (passes <= 300) sans300.push(x); } }
-      if (b < a || tics >= 3000) return;
-      if (nom === 'structures') structures += x; else corps += x;
+      const n0 = m.evenements.length, x = mesurer(f, m), comptee = x === x;
+      if (nom === 'structures') { passes++; if (comptee && m.evenements.length === n0) { sans.push(x); if (passes <= 300) sans300.push(x); } }
+      if (tics >= 3000) return;
+      if (!comptee) ecartees++; else if (nom === 'structures') structures += x; else corps += x;
     };
   }
-  while (passes < 1000) { const a = tas(); s.joueur.tic(); const b = tas(); if (b >= a && tics < 3000) corps += b - a - v; avancer(monde); tics++; monde.evenements.length = 0; }
+  const joueur = () => s.joueur.tic();
+  while (passes < 1000) {
+    const x = mesurer(joueur, monde);
+    if (tics < 3000) { if (x === x) corps += x; else ecartees++; }
+    avancer(monde); tics++; monde.evenements.length = 0;
+  }
   const somme = t => t.reduce((x, y) => x + Math.max(0, y), 0);
-  console.log(JSON.stringify({ n300: sans300.length, total300: somme(sans300), n: sans.length, moyenne: somme(sans) / sans.length, structures, corps }));
+  console.log(JSON.stringify({ n300: sans300.length, total300: somme(sans300), n: sans.length, moyenne: somme(sans) / sans.length, structures, corps, ecartees }));
 `;
 
 test('une partie neuve : la passe alloue au plus 1 Kio par passe sans événement sur ses 1 000 premières passes, et presque rien de ce que le tic alloue', () => {
   const { n300, total300, n, moyenne, structures, corps } = processus(PARTIE);
   assert.ok(n300 >= 250 && n >= 800, `${n300} passes sans événement sur les 300 premières, ${n} sur 1 000`);
   // décision 8 c du directeur : au plus 1 Kio par passe en moyenne hors des événements, après la chauffe, sur 1 000 passes
-  // (mesuré : de 396 à 634 octets sur 5 essais ; 2 292 avant les corrections du tour 2 — chauffe dans le bon ordre,
-  // démentis, bilan, plexus et brèches sans chemin rare qui désoptimise : docs § 10.3)
+  // (mesuré : de 456 à 485 octets sur 99 essais, dont 53 sous une charge de 5 à 15 et 20 sur deux cœurs ; avant les
+  // corrections ci-dessus, de 291 à 1 135 ; 2 292 avant celles du tour 2 — chauffe dans le bon ordre, démentis, bilan,
+  // plexus et brèches sans chemin rare qui désoptimise : docs § 10.3)
   assert.ok(moyenne <= 1024, `${moyenne.toFixed(0)} octets par passe sans événement en moyenne sur ${n} passes`);
   // 300 premières passes : sans chauffe ni formes d'objets partagées, 18 Mio ; tour 1, de 1,1 à 2,2 Mio (tolérance 4 Mio) ;
-  // mesuré : de 274 à 420 Kio sur 5 essais ; tolérance : le double du pire
+  // mesuré : de 256 à 266 Kio sur 99 essais (avant : de 204 à 562 Kio) ; tolérance : le double du pire du tour 2 (420 Kio)
   assert.ok(total300 <= 840 * 1024, `${(total300 / 1024).toFixed(0)} Kio en ${n300} passes`);
   // et pas plus de 10 % de ramassages mineurs que le corps seul sur 3 000 tics : la passe (événements compris) alloue
-  // une part négligeable de ce qu'allouent les autres étapes du tic et le joueur (mesuré : de 0,43 à 0,86 % sur 5 essais ;
-  // tolérance : le double du pire)
+  // une part négligeable de ce qu'allouent les autres étapes du tic et le joueur (mesuré : de 1,14 à 1,20 % sur 99 essais,
+  // le reste du tic allouant de 33,2 à 33,4 Mio ; l'ancienne mesure lui comptait de 43,8 à 84,6 Mio, d'où de 0,45 à
+  // 1,32 % ; tolérance : le double du pire du tour 2, 0,86 %, mesuré avec l'ancienne mesure)
   assert.ok(structures <= 0.0172 * corps, `structures ${(structures / 1024).toFixed(0)} Kio, reste du tic ${(corps / 1024).toFixed(0)} Kio`);
 });
 

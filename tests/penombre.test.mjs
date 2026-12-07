@@ -27,8 +27,8 @@ function maille(bruitLongueur) {
 }
 /** Distances du § 0 depuis `sources` (murs seuls), par le calculateur indépendant de distances.js. */
 function distances(monde, sources) {
-  const { dist, calculer } = creerDistances(monde.L, monde.H);
-  calculer(monde.mur, sources, sources.length, 60, monde.bruitLongueur > 0 ? monde.facteurLongueur : null);
+  const calc = creerDistances(monde.L, monde.H), dist = calc.dist;
+  calc.calculer(monde.mur, sources, sources.length, 60, monde.bruitLongueur > 0 ? monde.facteurLongueur : null);
   return dist;
 }
 const revelees = org => { let s = 0; for (let i = 0; i < org.revele.length; i++) s += org.revele[i]; return s; };

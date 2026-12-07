@@ -47,8 +47,8 @@ test('appeler : une épingle numérotée par jeton (deux à l\'acte I), l\'attra
   assert.deepEqual(jouer(monde, { type: 'appeler', org: 1, x: 36, y: 15 }), []);
   assert.deepEqual(a.etat.intentions.map(({ n, x, y }) => ({ n, x, y })), [{ n: 1, x: 36, y: 15 }]);
   // l'attrait vaut porteeIntention − distance de chanfrein / 5, en contournant le mur (x = 30)
-  const { dist, calculer } = creerDistances(L, H);
-  calculer(monde.mur, [15 * L + 36]);
+  const calc = creerDistances(L, H), dist = calc.dist;
+  calc.calculer(monde.mur, [15 * L + 36]);
   for (const i of [15 * L + 36, 15 * L + 25, 3 * L + 30, 20 * L + 12]) {
     const attendu = dist[i] < LOIN ? Math.max(0, 60 - dist[i] / PAS) : 0;
     assert.ok(Math.abs(a.attrait[i] - attendu) < 1e-12, `cellule ${i} : ${a.attrait[i]} au lieu de ${attendu}`);
@@ -58,7 +58,7 @@ test('appeler : une épingle numérotée par jeton (deux à l\'acte I), l\'attra
   // une autre : numéro 2 ; l'attrait est celui de la plus proche
   jouer(monde, { type: 'appeler', org: 1, x: 5, y: 5 });
   assert.deepEqual(numeros(a), [1, 2]);
-  calculer(monde.mur, [15 * L + 36, 5 * L + 5]);
+  calc.calculer(monde.mur, [15 * L + 36, 5 * L + 5]);
   for (let i = 0; i < monde.N; i++) { const v = dist[i] < LOIN ? Math.max(0, 60 - dist[i] / PAS) : 0; if (Math.abs(a.attrait[i] - v) > 1e-12) assert.fail(`cellule ${i}`); }
   // une troisième : plus de jeton libre, refus « aucun jeton » ; les deux premières restent et attirent toujours
   assert.deepEqual(refus(jouer(monde, { type: 'appeler', org: 1, x: 20, y: 27 })).map(v => v.raison), ['aucun jeton']);

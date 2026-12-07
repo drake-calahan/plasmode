@@ -67,7 +67,7 @@ test('lexique unique (consigne 7) : Charnière, Fourche, Avancée et Fragment, d
   for (const k of Object.keys(PARAMETRES)) assert.ok(!/steiner|front|artic/i.test(k), `réglage ${k}`);
   for (const k of ['fourcheLong', 'fourcheCosMin', 'fourcheCosMax', 'fourcheCosMinBas', 'fourcheCosMaxBas', 'avanceeAge', 'avanceeTaille', 'avanceeTailleBas']) assert.ok(k in PARAMETRES, `réglage ${k}`);
   assert.match(decrire('charniere', 'charniere', { groupes: 3, gisement: 2 }), /^3 groupes de gisements séparés, sur le gisement 2$/);
-  assert.match(decrire('avancee', 'avancee', { taille: 7, rythme: 1.25, cap: 'NE' }), /^7 cellules jeunes, 1,3 par seconde, cap NE$/);
+  assert.match(decrire('avancee', 'avancee', { taille: 7, rythme: 1.25, cap: 'NE' }), /^7 cellules jeunes, 1,3 par seconde, cap nord-est$/);
   assert.equal(decrire('fourche', 'fourche', {}), 'trois branches à environ 120°');
   assert.equal(phraseStructure({ genre: 'naissance', id: 'CH2', structure: 'charniere', classe: 'charniere', valeurs: { groupes: 2, gisement: 0 } }), 'nouvelle charnière CH2 (2 groupes de gisements séparés)');
   assert.equal(phraseStructure({ genre: 'naissance', id: 'AV1', structure: 'avancee', classe: 'avancee', valeurs: { taille: 6, rythme: 2, cap: '' } }), 'nouvelle avancée AV1 (6 cellules jeunes, 2 par seconde)');
