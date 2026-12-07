@@ -13,13 +13,23 @@
 //   atteint     au premier intentionAtteinte                       effacé après ses 6 s
 //   lire        après 60 s de jeu (600 tics) sans lecture          effacé à la première lecture
 //   lentille    au premier Tronc, après son aparté                 effacé à la première ouverture de Flux
+// et les deux gestes des arbitrages du second contrôle du lot C (point 3), dans la voix du carnet (CONSEILS_CARNET) :
+//   tache       aucun flocon net (révélé, non vide) n'est libre     effacé au premier Appel vers une tache (une épingle,
+//               (non tenu) et une tache existe, sans Appel vers     ou la cible en attente d'un jeton, dans son disque)
+//               une tache
+//   tenu        une épingle reste plus de 20 s (EPINGLE_TENUE)      effacé quand elle n'y est plus (levée, remplacée ou
+//               sur un flocon tenu                                 atteinte)
 // Un conseil effacé avant de sortir quitte la file. Un conseil sorti ou effacé ne revient pas dans les parties suivantes :
 // c'est une préférence locale (`memoire`, localStorage par défaut), lue et écrite sous try/catch.
 //
 // Le temps est en secondes, celui de l'écran : la page passe le sien, un rejeu passe tic / 10. À appeler une fois par
 // trame prise : `trame(vue, temps, ecran)`, puis `avancer(temps)` à chaque image.
-import { JOUEUR, EVENEMENTS, CAUSES_PERTE, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES } from './lecteur-trame.js';
-import { jetonsVus } from './vue-ecran.js';
+import {
+  JOUEUR, EVENEMENTS, CAUSES_PERTE, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, VIDE, GI_NUMERO, GI_RESTE,
+  GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, TA_NUMERO, TA_LARGEUR, TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES,
+  JE_PREMIER, JE_X, JE_Y, JE_LARGEUR, JE_LIGNES, tenuDe,
+} from './lecteur-trame.js';
+import { jetonsVus, gisementDe, tacheDe } from './vue-ecran.js';
 import { APARTES, CONSEILS } from './textes/eveil.js';
 
 /** La durée d'une ligne à l'écran, en secondes : celle d'un aparté, et le temps minimal d'un conseil avant qu'il cède. */
@@ -28,6 +38,10 @@ export const DUREE_LIGNE = 6;
 export const CONSEILS_DATES = Object.freeze(['atteint']);
 /** Le conseil de lecture sort après 60 s de jeu sans lecture : 600 tics. */
 export const LECTURE_ATTENDUE = 600;
+/** Les conseils dits dans la voix du carnet (leur ligne porte `carnet: true`) : les deux gestes du second contrôle. */
+export const CONSEILS_CARNET = Object.freeze(['tache', 'tenu']);
+/** Le conseil « tenu » sort quand une épingle reste plus de 20 s de jeu sur un flocon tenu : plus de 200 tics. */
+export const EPINGLE_TENUE = 200;
 /** La clé de la préférence locale : la liste des conseils déjà donnés. */
 export const CLE_CONSEILS = 'plasmode.v2.conseils';
 
@@ -47,6 +61,9 @@ export function memoireLocale() {
 export function creerCarnet({ memoire = memoireLocale() } = {}) {
   const file = [], historique = [], sortis = new Set();
   let courante = null, finale = null, appelPose = false;
+  // le geste « tenu » : depuis quel tic chaque épingle (par numéro) est sur un flocon tenu, et celle qui l'a fait sortir
+  const surTenu = new Map();
+  let epingleTenue = VIDE;
   const connus = new Set();
   try { const v = JSON.parse(memoire.lire(CLE_CONSEILS) ?? '[]'); if (Array.isArray(v)) for (const c of v) if (typeof c === 'string') connus.add(c); } catch { /* illisible : aucun */ }
   const retenir = cle => {
@@ -61,7 +78,8 @@ export function creerCarnet({ memoire = memoireLocale() } = {}) {
     sortis.add(cle);
     // un conseil nouveau remplace celui qui attendait sa reprise
     if (voix === 'conseil') for (let k = file.length - 1; k >= 0; k--) if (file[k].reprise) file.splice(k, 1);
-    file.push({ cle, voix, texte: voix === 'aparte' ? APARTES[cle] : CONSEILS[cle], arrivee: temps, ...(puce ? { puce } : {}) });
+    file.push({ cle, voix, texte: voix === 'aparte' ? APARTES[cle] : CONSEILS[cle], arrivee: temps, ...(puce ? { puce } : {}),
+      ...(CONSEILS_CARNET.includes(cle) ? { carnet: true } : {}) });
   }
   // Un conseil s'efface (§ 5.3, colonne « Effacé ») : il quitte la file s'il n'est pas sorti ou attend sa reprise ; s'il est
   // affiché, sa ligne s'arrête à cet instant (fin = temps, marquée `efface`) et la suivante de la file peut sortir. Il ne
@@ -83,7 +101,7 @@ export function creerCarnet({ memoire = memoireLocale() } = {}) {
         if (d > temps) break;
         courante.fin = d;
         if (file[0].voix === 'conseil') courante.remplace = true;
-        else if (!file.some(l => l.voix === 'conseil')) file.push({ cle: courante.cle, voix: 'conseil', texte: courante.texte, arrivee: d, reprise: true });
+        else if (!file.some(l => l.voix === 'conseil')) file.push({ cle: courante.cle, voix: 'conseil', texte: courante.texte, arrivee: d, reprise: true, ...(courante.carnet ? { carnet: true } : {}) });
       }
       const debut = courante ? courante.fin : -Infinity;
       courante = null;
@@ -91,11 +109,57 @@ export function creerCarnet({ memoire = memoireLocale() } = {}) {
       const l = file.shift(), d = Math.max(debut, l.arrivee);
       if (d > temps) { file.unshift(l); break; }
       const fin = l.voix === 'conseil' && !CONSEILS_DATES.includes(l.cle) ? Infinity : d + DUREE_LIGNE;
-      courante = { cle: l.cle, voix: l.voix, texte: l.texte, debut: d, fin, ...(l.puce ? { puce: l.puce } : {}), ...(l.reprise ? { reprise: true } : {}) };
+      courante = { cle: l.cle, voix: l.voix, texte: l.texte, debut: d, fin, ...(l.puce ? { puce: l.puce } : {}), ...(l.reprise ? { reprise: true } : {}), ...(l.carnet ? { carnet: true } : {}) };
       historique.push(courante);
       if (courante.voix === 'conseil') retenir(courante.cle);
     }
     return courante;
+  }
+
+  // Les deux gestes (point 3 du second contrôle), lus sur la trame : gisements révélés (champ 7), taches (champ 8),
+  // épingles (champ 9) et cibles en attente des jetons (champ 10).
+  function gestes(vue, temps) {
+    const G = vue.gisements, A = vue.taches, E = vue.epingles, J = vue.jetons, W = vue.W;
+    // une épingle ou une attente vers une tache (dans son disque, hors d'un flocon révélé) : le geste est fait
+    let versTache = false;
+    for (let r = 0; r < EP_LIGNES && !versTache; r++) {
+      const b = r * EP_LARGEUR;
+      if (E[b + EP_NUMERO] === VIDE) continue;
+      const i = E[b + EP_Y] * W + E[b + EP_X];
+      versTache = tacheDe(vue, i) >= 0 && gisementDe(vue, i) < 0;
+    }
+    for (let j = 0; j < JE_LIGNES && !versTache; j++) {
+      const b = JE_PREMIER + j * JE_LARGEUR, x = J[b + JE_X], y = J[b + JE_Y];
+      if (x < 0) continue;
+      const i = y * W + x;
+      versTache = tacheDe(vue, i) >= 0 && gisementDe(vue, i) < 0;
+    }
+    if (versTache) effacer('tache', temps);
+    else {
+      let libre = false, tache = false;
+      for (let r = 0; r < GI_LIGNES && !libre; r++) {
+        const b = r * GI_LARGEUR;
+        if (G[b + GI_NUMERO] < 0) continue;
+        libre = G[b + GI_RESTE] > 0 && tenuDe(G[b + GI_TENU_RAYON]) === 0;
+      }
+      for (let r = 0; r < TA_LIGNES && !tache; r++) tache = A[r * TA_LARGEUR + TA_NUMERO] >= 0;
+      if (!libre && tache) mettre('tache', 'conseil', temps);
+    }
+    // les épingles sur un flocon tenu, et depuis quand (la première trame où elles y sont vues)
+    let encore = false;
+    for (const n of surTenu.keys()) surTenu.set(n, -1 - surTenu.get(n));   // marquées « pas revues »
+    for (let r = 0; r < EP_LIGNES; r++) {
+      const b = r * EP_LARGEUR, n = E[b + EP_NUMERO];
+      if (n === VIDE) continue;
+      const g = gisementDe(vue, E[b + EP_Y] * W + E[b + EP_X]);
+      if (g < 0 || tenuDe(G[g * GI_LARGEUR + GI_TENU_RAYON]) !== 1) continue;
+      const depuis = surTenu.has(n) ? -1 - surTenu.get(n) : vue.tic;
+      surTenu.set(n, depuis);
+      if (n === epingleTenue) encore = true;
+      if (vue.tic - depuis > EPINGLE_TENUE && epingleTenue === VIDE && !sortis.has('tenu')) { epingleTenue = n; encore = true; mettre('tenu', 'conseil', temps); }
+    }
+    for (const [n, v] of surTenu) if (v < 0) surTenu.delete(n);
+    if (epingleTenue !== VIDE && !encore) { effacer('tenu', temps); epingleTenue = VIDE; }
   }
 
   return {
@@ -125,15 +189,16 @@ export function creerCarnet({ memoire = memoireLocale() } = {}) {
       if (ecran.lectures > 0) effacer('lire', temps);
       else if (vue.tic >= LECTURE_ATTENDUE) mettre('lire', 'conseil', temps);
       if (ecran.ouverturesFlux > 0) effacer('lentille', temps);
+      gestes(vue, temps);
       avancer(temps);
     },
 
     /** La ligne affichée à l'instant donné (null : aucune). */
     avancer,
     /**
-     * La ligne affichée : `{ cle, voix: 'aparte' | 'conseil', texte, debut, fin, puce?, reprise? }` (puce : celle du
-     * premier Tronc ; fin vaut Infinity pour un conseil qui attend son événement ; reprise : un conseil revenu après un
-     * aparté). Dans l'historique, une ligne finie peut porter `efface` (son événement) ou `remplace` (le conseil suivant).
+     * La ligne affichée : `{ cle, voix: 'aparte' | 'conseil', texte, debut, fin, puce?, reprise?, carnet? }` (puce : celle
+     * du premier Tronc ; fin vaut Infinity pour un conseil qui attend son événement ; reprise : un conseil revenu après un
+     * aparté ; carnet : un conseil dit dans la voix du carnet, CONSEILS_CARNET). Dans l'historique, une ligne finie peut porter `efface` (son événement) ou `remplace` (le conseil suivant).
      */
     ligne: () => courante,
     /** Les lignes sorties, dans l'ordre, avec leur début et leur fin. */

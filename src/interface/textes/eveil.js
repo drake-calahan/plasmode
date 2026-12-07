@@ -2,7 +2,8 @@
 // étiquettes de l'écran, les modèles de phrase (addition, trésor, Délié, objectif, verrou, phrase de cause, vitesse) et le
 // contenu des feuilles, de la carte de lecture et des cartes de titre et de fin. Données et fonctions pures, sans DOM ni
 // monde : hud.js et lentilles.js les mettent en page, carnet.js les met en file. Chaque texte passe le relevé du lexique
-// (J1-16) ; la page et les apartés sont la voix du carnet (le laborantin), les conseils celle de l'instinct (tu).
+// (J1-16) ; la page et les apartés sont la voix du carnet (le laborantin), les conseils celle de l'instinct (tu), sauf les
+// deux gestes du second contrôle du lot C (tache, tenu), dans la voix du carnet.
 // Typographie : apostrophes typographiques (’), signe moins « − », virgule décimale, espace insécable entre les milliers.
 import { CLASSES_STRUCTURE } from '../lecteur-trame.js';
 import { entier, decimal } from './structures.js';
@@ -28,13 +29,16 @@ export const APARTES = gele({
   inerte: 'Boîte 7 inerte ce matin. Je réensemence.',
 });
 
-/** Les conseils (voix de l'instinct), par clé, dans l'ordre du § 5.3. */
+/** Les conseils, par clé : ceux du § 5.3 dans son ordre (voix de l'instinct), puis les deux gestes (voix du carnet). */
 export const CONSEILS = gele({
   appel: 'Glisse depuis ton corps vers un flocon.',
   deuxJetons: 'Deux Appels au plus. Touche une épingle pour la lever, ou glisse encore pour en remplacer une.',
   atteint: 'Ton Appel est atteint, son jeton revient. Glisse depuis ton corps pour le reposer.',
   lire: 'Appui long (au doigt) ou survol (à la souris) : lire ce qui est sous le pointeur.',
   lentille: 'Tab ou le bouton Lentille : voir ce que portent les veines.',
+  // les deux gestes des arbitrages du second contrôle du lot C (point 3), dans la voix du carnet (carnet.js : CONSEILS_CARNET)
+  tache: 'Plus un flocon net de libre. Une tache, ça s’appelle aussi.',
+  tenu: 'Ce flocon est déjà tenu. L’épingle peut aller ailleurs.',
 });
 
 /** Les étiquettes fixes de l'écran : boutons, titres des feuilles, états du cœur, question du remplacement. */

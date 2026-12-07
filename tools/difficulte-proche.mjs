@@ -1,0 +1,81 @@
+// PLASMODE v2 — la politique « le plus proche, flocons tenus compris » de la mesure de difficulté de l'Éveil (arbitrages du
+// directeur sur le second contrôle du lot C, point 3), rejouée par les vraies commandes de partie.js (soumettreJoueur :
+// appeler), sous les limites d'un joueur (2 jetons, verrous, portée, refus). Elle ne lit que tableau() (ce que montre
+// l'écran) : toutes les 3 s (tic % 30 = 29), chaque jeton libre va à la chose visible non épinglée la plus proche du cœur,
+// flocon révélé non vide (tenu ou non) ou tache, au toucher bruité de ±2 cellules (générateur du joueur, graine distincte
+// de celle du monde) ; typeAppel « gisement » si la case tombe dans un flocon révélé. `--sauf-tenus` : la même, qui
+// ignore les flocons marqués tenus (le geste que le conseil « tenu » enseigne). Aucune règle ni aucun paramètre du jeu
+// n'est touché ; le carnet n'y joue aucun rôle (un automate ne lit pas les conseils).
+//
+// Le carnet de l'écran (carnet.js) lit les trames de chaque partie, comme la page (une lecture faite, Flux jamais ouvert) :
+// chaque ligne dit au bout de combien de secondes de jeu sont sortis les deux gestes (tache, tenu ; null : jamais).
+//
+//   node tools/difficulte-proche.mjs [--graines 1-50] [--sauf-tenus]
+// Une ligne JSON par partie, puis une ligne de bilan : { politique, parties, victoires, wilson, ticMedian, causes, … }.
+import { readFileSync } from 'node:fs';
+import { creerPartie, soumettreJoueur, avancerPartie, etatPartie, tableau, evenements, prendreTrame, rendreTrame } from '../src/jeu/partie.js';
+import { creerLecteur } from '../src/interface/lecteur-trame.js';
+import { creerCarnet } from '../src/interface/carnet.js';
+
+const args = process.argv.slice(2);
+const ig = args.indexOf('--graines'), graines = (ig >= 0 ? args[ig + 1] : '1-50').split('-').map(Number);
+const saufTenus = args.includes('--sauf-tenus');
+const LIEU = JSON.parse(readFileSync(new URL('../src/logique/lieux/eveil.json', import.meta.url), 'utf8'));
+const d2 = (a, b, c, d) => (a - c) ** 2 + (b - d) ** 2;
+const Z = 1.959963984540054;
+function wilson(k, n) {
+  const p = k / n, z2 = Z * Z, d = 1 + z2 / n, c = (p + z2 / (2 * n)) / d, h = (Z / d) * Math.sqrt(p * (1 - p) / n + z2 / (4 * n * n));
+  return [Math.max(0, c - h), Math.min(1, c + h)].map(x => Math.round(x * 1000) / 10);
+}
+const mediane = a => { const s = [...a].sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
+
+const lignes = [];
+for (let g = graines[0]; g <= graines[1]; g++) {
+  let s = (g * 7919 + 13) >>> 0;
+  const r = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+  const P = creerPartie(LIEU, { graine: g }), lecteur = creerLecteur(), memoire = { lire: () => null, ecrire() {} };
+  const carnet = creerCarnet({ memoire }), ecran = { lectures: 1, ouverturesFlux: 0, levees: 0, remplacements: 0 };
+  carnet.commencer(0);
+  let refus = 0, appels = 0, appelsTenus = 0, appelsTaches = 0, maxTenus = 0;
+  for (;;) {
+    const n = avancerPartie(P, 1);
+    for (const e of evenements(P)) if (e.type === 'refus') refus++;
+    for (let t = prendreTrame(P); t; t = prendreTrame(P)) {
+      const vue = lecteur.lire(t.buffer);
+      carnet.trame(vue, vue.tic / 10, ecran);
+      rendreTrame(P, t.buffer);
+    }
+    const st = etatPartie(P);
+    if (st.etat !== 'enCours' || n === 0) break;
+    const tb = tableau(P);
+    if (!tb || !tb.coeur) continue;
+    maxTenus = Math.max(maxTenus, tb.objectif.progres);
+    if (tb.tic % 30 !== 29) continue;
+    let libres = tb.jetons.libres;
+    const pris = [...tb.epingles, ...tb.jetons.attentes], k = (x, y) => d2(x, y, tb.coeur.x, tb.coeur.y);
+    while (libres > 0) {
+      const libre = (x, y, rr) => !pris.some(p => d2(p.x, p.y, x, y) <= rr * rr);
+      const c = [...tb.flocons.filter(f => f.reste > 0 && !(saufTenus && f.tenu) && libre(f.x, f.y, f.rayon)).map(f => [f.x, f.y, f.tenu ? 'tenu' : 'flocon']),
+        ...tb.taches.filter(t => libre(t.cx, t.cy, t.rayon)).map(t => [t.cx, t.cy, 'tache'])].sort((a, b) => k(a[0], a[1]) - k(b[0], b[1]))[0];
+      if (!c) break;
+      const x = c[0] + Math.round(r() * 4 - 2), y = c[1] + Math.round(r() * 4 - 2);
+      const typeAppel = tb.flocons.some(f => d2(f.x, f.y, x, y) <= f.rayon * f.rayon) ? 'gisement' : 'etendue';
+      soumettreJoueur(P, { type: 'appeler', x, y, typeAppel });
+      appels++; if (c[2] === 'tenu') appelsTenus++; if (c[2] === 'tache') appelsTaches++;
+      pris.push({ x, y }); libres--;
+    }
+  }
+  const st = etatPartie(P), h = carnet.historique(), sortie = cle => h.find(x => x.cle === cle)?.debut ?? null;
+  const l = { graine: g, etat: st.etat, cause: st.cause, tic: st.tic, maxTenus, appels, appelsTenus, appelsTaches, refus, tache: sortie('tache'), tenu: sortie('tenu') };
+  lignes.push(l);
+  console.log(JSON.stringify(l));
+}
+const gagnees = lignes.filter(l => l.etat === 'gagne'), causes = {};
+for (const l of lignes) if (l.etat !== 'gagne') causes[l.cause] = (causes[l.cause] ?? 0) + 1;
+console.log(JSON.stringify({
+  politique: saufTenus ? 'le plus proche, sauf flocons tenus' : 'le plus proche, flocons tenus compris',
+  parties: lignes.length, victoires: gagnees.length, wilson: wilson(gagnees.length, lignes.length), ticMedian: mediane(gagnees.map(l => l.tic)),
+  causes, conseilTache: lignes.filter(l => l.tache !== null).length, conseilTenu: lignes.filter(l => l.tenu !== null).length,
+  sortieTache: mediane(lignes.filter(l => l.tache !== null).map(l => l.tache)), sortieTenu: mediane(lignes.filter(l => l.tenu !== null).map(l => l.tenu)),
+  appelsMoyens: Math.round(lignes.reduce((a, l) => a + l.appels, 0) / lignes.length), appelsTenusMoyens: Math.round(lignes.reduce((a, l) => a + l.appelsTenus, 0) / lignes.length),
+}));

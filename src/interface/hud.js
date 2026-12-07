@@ -550,7 +550,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
     // une feuille ouverte : au-dessus de la rangée de puces ; la question : au-dessus d'elle (jamais en transparence dessous)
     q.x = p.x; q.l = p.l; q.h = p.h;
     q.y = e.question ? d.places.feuille.y - ECART - p.h : e.feuille ? d.places.puces.y - ECART - p.h : p.y;
-    c.voix = ligne.voix; c.texte = ligne.texte;
+    c.voix = ligne.carnet === true ? 'carnet' : ligne.voix; c.texte = ligne.texte;   // les deux gestes : voix du carnet
     m.carnet = c;
   }
   m.lecture = garder ? lectureGardee(t.lecture, vue, e.lecture, camera, d) : carteDe(vue, e.lecture, camera, d);
@@ -600,7 +600,7 @@ export const STYLE = `
 .hud .temps { display: flex; }
 .hud .moitie { width: 56px; height: 56px; white-space: pre-line; line-height: 16px; }
 .hud .carnet { text-align: center; font-size: 14px; line-height: 18px; text-shadow: 0 1px 3px #000, 0 0 2px #000; overflow: hidden; }
-.hud .carnet[data-voix="aparte"] { font-style: italic; }
+.hud .carnet[data-voix="aparte"], .hud .carnet[data-voix="carnet"] { font-style: italic; }
 .hud .feuille { pointer-events: auto; background: rgba(18, 16, 12, 0.92); border-radius: 12px 12px 0 0; padding: 10px 14px; overflow-y: auto; display: flex; gap: 14px; }
 .hud .feuille section { flex: 1 1 0; min-width: 0; }
 .hud .feuille section.decision { flex: 0 0 auto; }

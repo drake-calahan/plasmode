@@ -233,6 +233,10 @@ test('B2 : le modèle de l\'écran — états du contrôle, ligne du carnet, vit
   assert.deepEqual(m.lentille, { active: true, texte: 'Lentille' });
   assert.deepEqual(m.loupe, { x: 400, y: 300, cx: 400, cy: 300, rayon: 80, facteur: 2, plein: true });
   assert.deepEqual(m.carnet, { voix: 'conseil', texte: 'Glisse depuis ton corps vers un flocon.', place: d.places.carnet });
+  // les deux gestes du second contrôle du lot C (point 3) sont des conseils dits dans la voix du carnet : data-voix « carnet »
+  const geste = modeleHud({ vue: v, etat, ligne: { cle: 'tenu', voix: 'conseil', carnet: true, texte: 'Ce flocon est déjà tenu.', debut: 0, fin: Infinity }, temps: 1,
+    vitesse: { choisie: 4, effective: null }, camera: cam, disposition: d, emergences: [] });
+  assert.equal(geste.carnet.voix, 'carnet');
   assert.equal(m.feuille, null); assert.equal(m.question, null); assert.equal(m.lecture, null);
   const pause = modeleHud({ vue: v, etat: { ...etat, loupe: null, pause: true, vitesse: 0, lentille: 0 }, ligne: null, temps: 1, vitesse: { choisie: 0, effective: null }, camera: cam, disposition: d, emergences: [] });
   assert.deepEqual(pause.temps, { pause: true, vitesse: 'pause' });

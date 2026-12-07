@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { relever, decrireManques } from './aides/lexique.mjs';
 import * as T from '../src/interface/textes/eveil.js';
-import { creerCarnet, memoireLocale, DUREE_LIGNE, LECTURE_ATTENDUE, CONSEILS_DATES } from '../src/interface/carnet.js';
+import { creerCarnet, memoireLocale, DUREE_LIGNE, LECTURE_ATTENDUE, CONSEILS_DATES, CONSEILS_CARNET, EPINGLE_TENUE } from '../src/interface/carnet.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { trameEveil } from './aides/eveil-trame.mjs';
 
@@ -30,6 +30,9 @@ const CAHIER = {
     atteint: 'Ton Appel est atteint, son jeton revient. Glisse depuis ton corps pour le reposer.',
     lire: 'Appui long (au doigt) ou survol (à la souris) : lire ce qui est sous le pointeur.',
     lentille: 'Tab ou le bouton Lentille : voir ce que portent les veines.',
+    // arbitrages du directeur sur le second contrôle du lot C (point 3) : deux gestes, dans la voix du carnet
+    tache: 'Plus un flocon net de libre. Une tache, ça s\'appelle aussi.',
+    tenu: 'Ce flocon est déjà tenu. L\'épingle peut aller ailleurs.',
   },
 };
 
@@ -84,6 +87,9 @@ test('J1-16 : aucun terme hors du lexique dans les textes d\'Éveil, aucun terme
   conforme(T.pageJour1(), { carnet: true });
   for (const s of Object.values(T.APARTES)) conforme(s, { carnet: true });
   for (const s of Object.values(T.CONSEILS)) conforme(s);
+  // les deux gestes du second contrôle (point 3) parlent dans la voix du carnet : ils passent son relevé
+  assert.deepEqual([...CONSEILS_CARNET].sort(), ['tache', 'tenu']);
+  for (const cle of CONSEILS_CARNET) conforme(T.CONSEILS[cle], { carnet: true });
   const tous = [...chaines(T), ...textesDesModeles()];
   assert.ok(tous.length > 150, `${tous.length} textes relevés`);
   for (const s of tous) conforme(s);
@@ -232,6 +238,93 @@ test('J1-16 : file du carnet — les conseils, leurs déclencheurs et leurs effa
   assert.deepEqual(cles(e.carnet), ['premierTronc']);
 });
 
+// Arbitrages du directeur sur le second contrôle du lot C (point 3) : le carnet porte deux gestes que la mesure de
+// difficulté a montrés décisifs (scratchpad difficulte/resultat.json : 0 victoire sur 50 sans Appel vers une tache ; 19
+// défaites sur 20 en ré-épinglant le flocon déjà tenu). « tache » : aucun flocon net (révélé, non vide) n'est libre (non
+// tenu) et une tache existe ; effacé au premier Appel vers une tache (une épingle ou une attente dans son disque).
+// « tenu » : une épingle reste plus de 20 s (EPINGLE_TENUE tics) sur un flocon tenu ; effacé quand elle n'y est plus
+// (levée, remplacée ou atteinte). Comme les autres conseils, ils ne s'effacent jamais par minuterie.
+// (une lecture faite : le conseil de lecture ne vient pas remplacer ceux-ci après 60 s)
+const geste = () => { const e = essai(); e.ecran.lectures = 1; return e; };
+const TENUS = [{ numero: 0, x: 52, y: 52, reste: 299, tenu: 1, rayon: 3 }, { numero: 1, x: 68, y: 52, reste: 200, resteInitial: 234, tenu: 1, rayon: 3 }];
+test('J1-16 : file du carnet — « une tache, ça s\'appelle » quand aucun flocon net n\'est libre et qu\'une tache existe', () => {
+  // un flocon net libre (F1 non tenu) : rien
+  let e = geste();
+  e.trame(30, { gisements: [TENUS[0], { ...TENUS[1], tenu: 0 }] });
+  assert.equal(e.carnet.ligne(), null);
+  // F1 vide : il n'est plus libre (rien à prendre) ; F0 et F1 tenus : plus aucun libre ; une tache existe : le conseil
+  e = geste();
+  e.trame(30, { gisements: [TENUS[0], { ...TENUS[1], tenu: 0, reste: 0 }] });
+  assert.equal(e.carnet.ligne()?.cle, 'tache');
+  e = geste();
+  e.trame(30, { gisements: TENUS });
+  const l = e.carnet.ligne();
+  assert.equal(l?.cle, 'tache');
+  assert.equal(l.voix, 'conseil');
+  assert.equal(l.carnet, true, 'dans la voix du carnet');
+  assert.equal(l.texte, T.CONSEILS.tache);
+  // il reste (aucune minuterie), puis s'efface au premier Appel vers une tache (F2 floue, centre (72, 30), rayon 8)
+  assert.equal(e.trame(90, { gisements: TENUS }).cle, 'tache');
+  e.trame(91, { gisements: TENUS, epingles: [{ numero: 3, x: 74, y: 33 }] });
+  assert.equal(e.carnet.ligne(), null, 'effacé à l\'Appel vers une tache');
+  assert.deepEqual(e.carnet.historique().map(x => [x.cle, x.debut, x.fin, !!x.efface]), [['tache', 30, 91, true]]);
+  // ... ou à un remplacement en attente vers une tache (jeton verrouillé, cible dans le disque)
+  e = geste();
+  e.trame(30, { gisements: TENUS, epingles: [{ numero: 1, x: 60, y: 60 }] });
+  assert.equal(e.carnet.ligne()?.cle, 'tache');
+  e.trame(31, { gisements: TENUS, jetons: { libres: 1, verrous: [{ fin: 900, x: 10, y: 50, type: 2 }] } });
+  assert.equal(e.carnet.ligne(), null, 'effacé au remplacement vers une tache');
+  // une épingle déjà posée sur une tache : le geste est connu, pas de conseil
+  e = geste();
+  e.trame(30, { gisements: TENUS, epingles: [{ numero: 1, x: 27, y: 77 }] });
+  e.a(100);
+  assert.deepEqual(cles(e.carnet), []);
+  // aucune tache (toutes révélées) : rien
+  e = geste();
+  e.trame(30, { gisements: TENUS, taches: [] });
+  e.a(100);
+  assert.deepEqual(cles(e.carnet), []);
+});
+
+test('J1-16 : file du carnet — « ce flocon est tenu, l\'épingle peut aller ailleurs » après 20 s d\'une épingle sur un flocon tenu', () => {
+  assert.equal(EPINGLE_TENUE, 200, '20 s de jeu');
+  const taches = [{ numero: 2, cx: 72, cy: 30 }];   // une tache non épinglée : celui de la tache ne sort pas ici
+  const gisements = [TENUS[0], TENUS[1], { numero: 4, x: 27, y: 77, reste: 481, tenu: 0, rayon: 3 }];
+  const sur = { numero: 1, x: 70, y: 53, t0: 100 };   // dans le disque de F1, tenu
+  // 20 s pile : rien encore ; au-delà : le conseil
+  let e = geste();
+  e.trame(10, { gisements, taches, epingles: [sur] });
+  e.trame(30, { gisements, taches, epingles: [sur] });
+  assert.equal(e.carnet.ligne(), null, '20 s pile');
+  e.trame(30.1, { gisements, taches, epingles: [sur] });
+  const l = e.carnet.ligne();
+  assert.equal(l?.cle, 'tenu');
+  assert.equal(l.carnet, true, 'dans la voix du carnet');
+  assert.equal(l.texte, T.CONSEILS.tenu);
+  // il reste tant que l'épingle y est, puis s'efface quand elle va ailleurs (remplacée vers F4, libre)
+  assert.equal(e.trame(80, { gisements, taches, epingles: [sur] }).cle, 'tenu');
+  e.trame(81, { gisements, taches, epingles: [{ numero: 2, x: 27, y: 77, t0: 810 }] });
+  assert.equal(e.carnet.ligne(), null, 'effacé quand l\'épingle va ailleurs');
+  assert.deepEqual(e.carnet.historique().map(x => [x.cle, x.debut, x.fin, !!x.efface]), [['tenu', 30.1, 81, true]]);
+  // la durée court depuis la première trame où l'épingle est sur un flocon tenu, et repart si elle le quitte
+  e = geste();
+  e.trame(10, { gisements: [TENUS[0], { ...TENUS[1], tenu: 0 }, gisements[2]], taches, epingles: [sur] });   // F1 pas encore tenu
+  e.trame(25, { gisements, taches, epingles: [sur] });                                                      // tenu depuis 25 s
+  e.trame(40, { gisements, taches, epingles: [sur] });
+  assert.equal(e.carnet.ligne(), null, '15 s sur un flocon tenu');
+  e.trame(45.1, { gisements, taches, epingles: [sur] });
+  assert.equal(e.carnet.ligne()?.cle, 'tenu');
+  // une épingle sur un flocon libre, ou levée avant 20 s : rien
+  e = geste();
+  e.trame(10, { gisements, taches, epingles: [{ numero: 1, x: 27, y: 77 }] });
+  e.trame(60, { gisements, taches, epingles: [{ numero: 1, x: 27, y: 77 }] });
+  e.trame(61, { gisements, taches, epingles: [sur] });
+  e.trame(75, { gisements, taches, epingles: [] });
+  e.trame(200, { gisements, taches, epingles: [] });
+  e.a(300);
+  assert.deepEqual(cles(e.carnet), []);
+});
+
 // Arbitrage du directeur sur le contrôle final du lot C (point 4) : le § 5.3 est confirmé (un conseil s'efface à son
 // événement), et un conseil ne s'efface jamais par minuterie : il reste jusqu'à son événement ou jusqu'au conseil suivant.
 // Le premier conseil ne disparaît donc plus après 6 s sans Appel. Un aparté qui tombe pendant un conseil passe à son tour
@@ -354,6 +447,6 @@ test('J1-16 : file du carnet rejouée sur les événements de la graine 1 de J1-
       assert.equal(suivante.voix === 'conseil', !!l.remplace, `${l.cle} : remplacé par un conseil, sinon suspendu par un aparté`);
     }
     if (k) assert.ok(l.debut >= h[k - 1].fin, 'l\'une après l\'autre');
-    conforme(l.texte, l.voix === 'aparte' ? { carnet: true } : {});
+    conforme(l.texte, l.voix === 'aparte' || l.carnet ? { carnet: true } : {});
   }
 });
