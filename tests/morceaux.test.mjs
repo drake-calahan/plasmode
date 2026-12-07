@@ -25,6 +25,8 @@ test('J1-08 : sans sol à portée, la famine est constatée à la première seco
 test('J1-08 : dans la boîte, avec du sol à portée, aucune famine dans les 600 premiers tics', () => {
   const r = partie08({ source: { scene: 'reference' }, graine: 1, automate: 'inerte', duree: 600 });
   assert.equal(r.famine, null);
+  // la taille finale est publiée (arbitrage 1 du directeur sur la correction 3 du lot A) : le corps du cœur, et l'organisme
+  assert.ok(Number.isInteger(r.corpsFinal) && r.corpsFinal >= 15 && r.corpsFinal <= r.cellulesFinales, `corps ${r.corpsFinal}, cellules ${r.cellulesFinales}`);
 });
 
 // un lieu de test : la goutte de 40 posée sur un seul petit gisement (rayon 2, 2 S par cellule), tenu dès le départ ;

@@ -21,6 +21,8 @@
 //   de sol à 20 cellules d'une cellule vivante) termine la mesure à son tic, publié (`famine`). Publié sans seuil
 //   (arbitrage 1 du directeur sur la correction 2 du lot A) : `sansGisement`, les secondes mesurées où le corps de
 //   coeurs[0] ne tient aucun gisement (du sol restant à 20 cellules). Toute partie s'arrête à l'issue « perdu » (jouer).
+//   Publiés aussi (arbitrage 1 du directeur sur la correction 3 du lot A) : cellulesFinales, corpsFinal, les cellules de
+//   l'organisme et celles du corps de coeurs[0] au dernier tic (le champ pic de l'issue n'est que le maximum).
 //
 // partie : partie de référence avec son joueur scripté ; explo : la même sans joueur (le corps ne fait qu'explorer).
 // Chaque seconde : morceaux du corps (composantes connexes par des pas ouverts, monde.js : ouverte), grains reliés au
@@ -204,7 +206,12 @@ export function partie08(spec) {
     },
   });
   const part = c.vues ? c.reliees / c.vues : null;
-  return { part, secondesComptees: c.vues, sansGisement: c.sansGisement, repu: secondes ? repu / secondes : null, famine, issue: etatPartie(P), passe: part === null || part >= 0.9, empreinte: empreintePartie(P), temps };
+  // la taille finale (arbitrage 1 du directeur sur la correction 3 du lot A : le champ pic de l'issue est le maximum) :
+  // les cellules de l'organisme et celles du corps de coeurs[0] (son étiquette du dernier calcul des corps), au dernier tic
+  const m = mondeDe(P), org = m.organismes[1], H = org.etat.coeurs[0];
+  let corpsFinal = 0;
+  if (H && org.n > 0 && m.proprio[H.cellule] === org.id) { const lab = m.corps[H.cellule]; for (let a = 0; a < org.n; a++) corpsFinal += m.corps[org.liste[a]] === lab ? 1 : 0; }
+  return { part, secondesComptees: c.vues, sansGisement: c.sansGisement, repu: secondes ? repu / secondes : null, famine, cellulesFinales: org.n, corpsFinal, issue: etatPartie(P), passe: part === null || part >= 0.9, empreinte: empreintePartie(P), temps };
 }
 
 const PARTIES = {

@@ -141,7 +141,8 @@ export function candidatsCoupe(monde, org, rayon) {
     for (const d of [0, 2, 4, 6]) {     // les quatre arêtes que porte la cellule : Est, Sud, Sud-Est, Sud-Ouest
       const j = i + monde.voisin[d], s = arete(monde, i, d);
       if (monde.proprio[j] !== id || monde.D[s] < SEUIL || nourrie(i) || nourrie(j)) continue;
-      if (Math.max(Math.abs(i % L - cx), Math.abs(((i / L) | 0) - cy)) <= 3) continue;
+      // (loin de tout cœur, de départ ou provisoire : la commande couper refuse une coupe qui touche un cœur, raison « cœur »)
+      if (org.etat.coeurs.some(H => H.cellule >= 0 && Math.max(Math.abs(i % L - H.cellule % L), Math.abs(((i / L) | 0) - ((H.cellule / L) | 0))) <= 3)) continue;
       l.push([Math.abs(monde.Qm[0][s]), i, j]);
     }
   }

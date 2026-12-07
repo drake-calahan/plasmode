@@ -52,7 +52,7 @@ function photo(monde) {
     tic: monde.tic, acte: monde.etat.acte | 0,
     phi: cK('phi'), provision: cK('provision'), chantier: cK('chantier'), reserve: cK('reserve'), richesse: cK('richesse'),
     m: c(monde.m), vol: c(monde.vol), cible: c(monde.cible), front: c(monde.front), tFeu: c(monde.tFeu), score: c(monde.score),
-    dirige: c(monde.dirige), elu: c(monde.elu), tDelie: c(monde.tDelie), gisement: c(monde.gisement), proprio: c(monde.proprio),
+    dirige: c(monde.dirige), elu: c(monde.elu), tDelie: c(monde.tDelie), gisement: c(monde.gisement), proprio: c(monde.proprio), corps: c(monde.corps),
     orgs: monde.organismes.slice(1).map(o => ({
       id: o.id, n: o.n, liste: Int32Array.from(o.liste.subarray(0, o.n)), smax: o.etat.smax, phiMoy: o.etat.phiMoy,
       cumul: Object.fromEntries(Object.entries(o.etat.cumul).map(([nom, v]) => [nom, v.slice()])),
@@ -155,22 +155,36 @@ function recalculer(av, monde, org) {
     if (!coeurDe.has(H.cellule)) return;
     for (const j of lobeAPart(monde, av.proprio, H.cellule)) if (!lobeDe.has(j)) { lobeDe.set(j, h + 1); lobes[h].push(j); }
   });
+  // cœur en détresse (arbitrage 1 du directeur sur la correction 3 du lot A ; modele.md, § 3.9) : le corps de sa cellule
+  // (étiquette du dernier calcul des corps, 0 : pas encore calculé) compte moins de 15 cellules vivantes de l'organisme
+  const detresse = coeurs.map(H => {
+    if (!coeurDe.has(H.cellule)) return false;
+    const lab = av.corps[H.cellule]; let t = 0;
+    for (let a = 0; a < n; a++) t += av.corps[liste[a]] === lab ? 1 : 0;
+    return lab > 0 && t < 15;
+  });
   const r = { phi: [], provision: [], chantier: [], reserve: [], s: [], lignes: [], tresor: coeurs.map(() => new Float64Array(K)), coeur: new Float64Array(K), E: [] };
   const gain = 1 - P.coutPompe, iTauM = 1 / P.tauTissu;
   for (let k = 0; k < K; k++) {
     const sol = Float64Array.from(av.reserve[k]), cap = P.capacite[k], capV = P.capaciteVeine[k], capR = P.capaciteReserve[k], Kh = P.demiSaturation[k];
     const u0 = P.entretien[k], u1 = P.entretienVeine[k], comp = P.composition[k], perte = P.perte[k] * dt, phiC = P.phiCoeur[k], gC = P.prelevement[k];
-    const hKH = [0], repuH = [1], retientH = [0];
+    const hKH = [0], repuH = [1], retientH = [0], phiK = Float64Array.from(av.phi[k]), degel = coeurs.map(() => 0);
     coeurs.forEach((H, h) => {
       const haut = H.tresor[k] >= 0.9 * plafondAPart(monde, org, k, h);
-      hKH.push(gC * (1 + P.modulationCoeur * onde(((tick - H.prochain) % per + per) % per, per))); repuH.push((H.repu[k] === 1) && haut ? 1 : 0);
+      const hk = gC * (1 + P.modulationCoeur * onde(((tick - H.prochain) % per + per) % per, per));
+      // un cœur en détresse n'a pas de puits, et son trésor dégèle vers sa cellule : min(trésor, hK·phiCoeur·dt), φ += q / C
+      hKH.push(detresse[h] ? 0 : hk); repuH.push((H.repu[k] === 1) && haut ? 1 : 0);
       retientH.push(P.retenueLobe === 1 && haut ? 1 : 0);
+      if (detresse[h]) {
+        const c = H.cellule, Cc = cap * av.m[c] + capV * av.vol[c];
+        if (Cc > 0) { const q = Math.min(H.tresor[k], hk * phiC * dt); degel[h] = q; phiK[c] += q / Cc; COUVERTURE.degel += q > 0 ? 1 : 0; }
+      }
     });
     const phiE = monde.solution[k], C = new Float64Array(n), S = new Float64Array(n), q = [];
     let attendu = 0, base = 0, sorties = 0, provisoire = 0, sC = 0;
     for (let a = 0; a < n; a++) {
       const i = liste[a], mi = av.m[i], vi = av.vol[i], Cm = cap * mi + capV * vi; C[a] = Cm;
-      const ph = av.phi[k][i], phr = ph > 0 ? ph : 0, chan = av.chantier[k][i], pv = av.provision[k][i];
+      const ph = phiK[i], phr = ph > 0 ? ph : 0, chan = av.chantier[k][i], pv = av.provision[k][i];
       let d0 = u0 * mi + u1 * vi;
       if (nEnt > 1 && entretient(k)) { const sk = phr / (Kh + phr); if (sk > 0) d0 *= sigmaC[a] / sk; }
       const manque = av.cible[i] - mi, besoin = comp * ((manque > 0 ? manque : 0) + (front[a] !== 0 ? P.mNeuve : 0)), ouvert = chan < besoin;
@@ -202,7 +216,7 @@ function recalculer(av, monde, org) {
     r.E.push(attendu - sigma);
     if (!(provisoire > 0)) for (let a = 0; a < n; a++) S[a] = C[a];
     const facteur = attendu < 0 ? 0 : attendu / (provisoire > 0 ? provisoire : sC);
-    const phiN = Float64Array.from(av.phi[k]), provN = Float64Array.from(av.provision[k]), chanN = Float64Array.from(av.chantier[k]), sK = new Float64Array(monde.N);
+    const phiN = Float64Array.from(phiK), provN = Float64Array.from(av.provision[k]), chanN = Float64Array.from(av.chantier[k]), sK = new Float64Array(monde.N);
     let L2 = 0, L3 = 0, per5 = 0, extrait = 0, extraitG = 0;
     for (let a = 0; a < n; a++) {
       const { i, s, brule, epais, pointe, ech, Jd, up, hh, psi } = q[a];
@@ -225,8 +239,8 @@ function recalculer(av, monde, org) {
     // le prélèvement de chaque cœur va à son trésor jusqu'au plafond ; le reste aux réserves de son Lobe gras, au prorata
     // de leur place libre (Rc − res)⁺, puis, au-delà de la place libre totale, au prorata de Rc (rien ne brûle)
     coeurs.forEach((H, h) => {
-      const q = r.tresor[h][k], place = plafondAPart(monde, org, k, h) - H.tresor[k], vers = Math.max(0, Math.min(q, place));
-      r.tresor[h][k] = vers; r.coeur[k] += q; COUVERTURE.lobeTropPlein += q > vers ? 1 : 0;
+      const q = r.tresor[h][k], place = plafondAPart(monde, org, k, h) - (H.tresor[k] - degel[h]), vers = Math.max(0, Math.min(q, place));
+      r.tresor[h][k] = vers - degel[h]; r.coeur[k] += q; COUVERTURE.lobeTropPlein += q > vers ? 1 : 0;
       versLobe(lobes[h], provN, av.m, 2 * capR, q - vers, false);
     });
     const L2n = attendu < 0 ? L2 + attendu : L2;
@@ -317,7 +331,7 @@ function verifierIdentite(av, monde) {
 // ---------------------------------------------------------------- lignes L4 à L7, étape par étape (arbitrage 7)
 
 /** Ce que les recalculs ont vu jouer (pour que l'essai vérifie que chaque cas a été recalculé au moins une fois). */
-const COUVERTURE = { resorbee: 0, digeree: 0, entouree: 0, isolee: 0, refuge: 0, coeurTue: 0, coupee: 0, fonteBrule: 0, retenue: 0, lobeTropPlein: 0 };
+const COUVERTURE = { resorbee: 0, digeree: 0, entouree: 0, isolee: 0, refuge: 0, coeurTue: 0, coupee: 0, fonteBrule: 0, retenue: 0, lobeTropPlein: 0, degel: 0 };
 
 const LIGNES = ['pertes', 'faim', 'perissable', 'tropPlein', 'gaspille', 'detritus', 'recycle', 'coeur', 'entretien', 'pompe', 'extrait', 'construit'];
 const copieK = (monde, nom) => Array.from({ length: monde.K }, (_, k) => Float64Array.from(monde[nom][k]));

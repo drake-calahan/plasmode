@@ -312,7 +312,9 @@ la satisfaction du plus rare, celle du début du tic (un couplage retardé, donc
   pouls sur la cellule du cœur, lue sur la phase du cœur (onde((tic − `prochain`_c) mod `periodePouls`), § 3.1) : c'est
   celle de sa cellule tant qu'il n'en a pas changé depuis son battement ; un cœur qui vient de passer sur une voisine, que
   l'onde a allumée un tic ou deux après le battement, garde sa phase. Un corps délié n'a pas de cœur, donc pas de puits
-  (h = 0). Chaque cœur prélève chaque nutriment pour lui-même : la loi du minimum ne porte que sur la construction
+  (h = 0). Un cœur en détresse (§ 3.9 : son corps compte moins de 15 cellules) n'a pas de puits (h = 0) ; avant
+  l'assemblage, son trésor dégèle vers sa cellule c : q = min(trésor_k, h·`phiCoeur`_k·dt), h = `prelevement`·(1 +
+  `modulationCoeur`·w_c), φ_k(c) += q/C, C = `capacite`_k·m + `capaciteVeine`_k·vol (matière exacte). Chaque cœur prélève chaque nutriment pour lui-même : la loi du minimum ne porte que sur la construction
   (§ 3.6).
 
 L'inconnue est φ', la concentration de fin de pas. Pour chaque cellule :
@@ -622,6 +624,16 @@ tous les cœurs de `coeurs[]` : une composante du corps qui en porte un n'est pa
   vaut 1 et que son trésor est à 0,9 du plafond ou plus, si bien qu'une dépense qui le fait passer sous ce seuil rallume
   le puits au tic suivant. Le puits éteint ne coupe que le prélèvement vers le trésor : la cellule d'un cœur repu garde
   au moins la cible d'une empreinte pleine (`pEmpreinte`, § 3.5).
+- **Cœur en détresse** (arbitrage 1 du directeur sur la correction 3 du lot A, 07/12, 16 h 10 ; `COEUR_DETRESSE` = 15,
+  coeur.js) : un cœur dont le corps compte moins de 15 cellules (les cellules vivantes de l'organisme qui portent
+  l'étiquette `corps` de sa cellule, du dernier calcul des corps ; comptées à chaque tic par le transport ; une cellule née
+  depuis ce calcul a le corps 0, et un cœur posé dessus n'est pas en détresse avant le calcul suivant). Il n'est jamais
+  repu (`evaluerRepu` lit la détresse du transport du même tic ; le plancher d'empreinte de sa cellule, § 3.5, ne
+  s'applique donc pas), son puits vers le trésor est coupé, et son trésor dégèle vers sa cellule au rythme du puits
+  (§ 3.3 : h·`phiCoeur` par seconde, au plus le trésor), matière exacte. Trésor vide et cellule qui meurt : la partie est
+  perdue comme avant. Sans cette règle, la boîte de J1-08 (référence sans joueur) finissait aux graines 2 à 5 avec un
+  organisme d'une ou deux cellules, le cœur repu, 15 S gelés et la cellule tenue à m = 0,60 par le plancher : ni perdue,
+  ni gagnée. Avec elle, les cinq boîtes sont perdues entre les tics 11 433 et 11 812 (docs/v2/j1/lot-a.md, § 14.1).
 - **Interrupteurs des replis** (cahier du jalon 1, § 2.4 ; éteints par défaut, sauf `retenueLobe`) : `plafondActeI`
   (ci-dessus), `retenueLobe` (§ 3.3 ; 1 par défaut, en jeu comme dans les essais : J1-27 manque sans lui, arbitrage 5
   du directeur sur le lot 0a), `rendreTresor` et `pasFaim` (ci-dessous). Avec `rendreTresor` = 1, un cœur dont la faim vaut 3 ou

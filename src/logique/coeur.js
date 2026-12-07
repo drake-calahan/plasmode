@@ -26,6 +26,14 @@ import { nouveauCoeur } from './corps.js';
  * trésor n'a pas de plafond (Infinity : le cœur n'est jamais repu).
  */
 export const PLAFONDS = [null, [60, 0, 0], [120, 60, 0], [200, 80, 45]];
+/**
+ * Cœur en détresse (arbitrage 1 du directeur sur la correction 3 du lot A, 07/12, 16 h 10) : un cœur dont le corps compte
+ * moins de COEUR_DETRESSE cellules (transport.js, compté à chaque tic). Il n'est jamais repu (evaluerRepu ; le plancher
+ * d'empreinte de tissu.js ne s'applique donc pas), son puits vers le trésor est coupé (hK = 0), et son trésor dégèle vers sa
+ * cellule au rythme du puits (transport.js), matière exacte, pour qu'il repousse. Trésor vide et cellule qui meurt : la
+ * partie est perdue comme avant.
+ */
+export const COEUR_DETRESSE = 15;
 /** Plafond d'un relais ou d'un cœur provisoire, à tout acte (hors d'un lieu : pas de plafond). */
 export const PLAFOND_PROVISOIRE = [40, 20, 15];
 
@@ -137,7 +145,8 @@ export function verserAuLobe(monde, org, k, q, liste, n, bruler) {
  * que le transport vient de calculer : monde.travail.lobeListes[c], lobeN[c]) : il devient vrai quand le trésor atteint
  * son plafond et que les réserves du Lobe gras atteignent 0,95 de leur capacité (Σ res ≥ 0,95·Σ Rc), ce qu'annonce
  * coeurRepu { coeur, k } ; il redevient faux dès que le trésor passe sous 0,9 du plafond (le transport éteint le puits
- * d'un cœur repu, et le rallume au tic qui suit une dépense sous ce seuil). Tout est calculé à chaque appel, sans branche
+ * d'un cœur repu, et le rallume au tic qui suit une dépense sous ce seuil) ; un cœur en détresse (COEUR_DETRESSE) n'est
+ * jamais repu. Tout est calculé à chaque appel, sans branche
  * (seule la création de l'annonce est sous condition).
  */
 export function evaluerRepu(monde, org) {
@@ -149,7 +158,9 @@ export function evaluerRepu(monde, org) {
       let res = 0, rc = 0;
       for (let a = 0; a < n; a++) { const i = liste[a]; res += prov[i]; rc += capR2 * m[i]; }
       const plafond = plafondCoeur(monde, org, k, c), t = H.tresor[k], avant = H.repu[k];
-      const plein = (t >= plafond) & (res >= 0.95 * rc), devient = (avant === 0) & plein, garde = (avant === 1) & (t >= 0.9 * plafond);
+      // (un cœur en détresse, monde.travail.detresseH, calculé par le transport de ce tic, n'est jamais repu)
+      const libre = T.detresseH[c & 3] === 1 ? 0 : 1;
+      const plein = (t >= plafond) & (res >= 0.95 * rc), devient = (avant === 0) & plein & libre, garde = (avant === 1) & (t >= 0.9 * plafond) & libre;
       H.repu[k] = devient | garde;
       const cree = devient | essai;
       publierSi(monde, devient, cree === 1 ? { tic, type: 'coeurRepu', org: id, coeur: c, k } : SANS_ANNONCE);
