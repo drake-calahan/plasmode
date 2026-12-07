@@ -368,7 +368,7 @@ satisfaction de ce nutriment, gardée dans `sK`) :
 | appétit de pointe | a·(φ*⁺ − p)·dt, au moins − (chantier + épaississement du tic) ; − (chantier + épaississement) si le chantier est retenu | stock mobile → chantier (négatif : le chantier rend) |
 | échange avec la réserve | kr·(φ*⁺ − ψ)·dt, au moins − (réserve⁺ − pompe) ; − (réserve⁺ − pompe) si la réserve est retenue | stock mobile → réserve (négatif : la réserve rend) |
 | pompe | min(J·dt, réserve⁺) | réserve → stock mobile pour la part (1 − `coutPompe`), brûlé pour la part `coutPompe` (`cumul.pompe`) |
-| absorption | `absorption`·dt·(1 − ψ / richesse), au plus la réserve du sol ; seulement si le sol de la cellule a de la réserve et une richesse > 0, si la quantité est positive et si la cellule n'est pas dans un corps délié (`tDelie` = −1 : son corps porte un cœur, de départ ou provisoire ; arbitrage 1 a du directeur sur la correction du lot A) | sol → réserve (`cumul.extrait`) |
+| absorption | `absorption`·dt·(1 − ψ / richesse), au plus la réserve du sol ; seulement si le sol de la cellule a de la réserve et une richesse > 0, si la quantité est positive et si la cellule n'est pas dans un corps délié (`tDelie` = −1 : son corps porte un cœur, de départ ou provisoire ; arbitrage 1 a du directeur sur la correction du lot A ; un délié n'absorbe rien, ni d'un gisement ni des détritus : arbitrage 4 sur la correction 2, tests/delie.test.mjs) | sol → réserve (`cumul.extrait`) |
 | prélèvement d'un cœur | h·(φ*⁺ − `phiCoeur`)·dt sur sa cellule, au moins 0 ; 0 si le cœur est retenu | stock mobile → trésor de ce cœur jusqu'à son plafond, le reste aux réserves de son Lobe gras (§ 3.9) |
 
 L'usage de la cellule, remis à 0 au début de l'étape, reçoit `poidsFlux`·(appétit de pointe⁺ + absorption +

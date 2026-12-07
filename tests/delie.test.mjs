@@ -13,7 +13,7 @@ import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps, naitre } from '../src/logique/corps.js';
 import { placerCoeur, gisementTenu } from '../src/logique/coeur.js';
 import { cibleJ108 } from '../tools/morceaux.mjs';
-import { poserGisement } from '../src/logique/sol.js';
+import { poserGisement, deposerDetritus } from '../src/logique/sol.js';
 
 const FIGE = { gExploratrice: 0 };   // aucune pointe ne pousse : les corps gardent leur forme
 const jusquA = (monde, tic) => { while (monde.tic <= tic) avancer(monde); };
@@ -184,4 +184,29 @@ test('délié : scène de la contre-épreuve (référence, graine 2, coupe au ti
   }
   assert.ok(minimum < 30, `le délié est passé sous 30 cellules avant son cœur (${minimum})`);
   assert.equal(provisoire, naissance + 180, 'cœur provisoire au 180e tic');
+});
+
+// Absorption des déliés (arbitrage 4 du directeur sur la correction 2 du lot A) : aucune, ni d'un gisement ni des détritus
+// (le sol que laisse une cellule morte, hors de tout gisement). La mutation « le délié absorbe hors gisement » passait
+// toute la suite : cet essai la tue.
+test('délié : un corps sans cœur n\'absorbe pas les détritus (hors gisement) posés sous lui ; le corps du cœur, lui, les reprend ; matière exacte', () => {
+  const { monde, org, L } = scene();
+  jusquA(monde, 9);
+  const sousDelie = [], sousCoeur = [];
+  for (let y = 4; y <= 6; y++) {
+    for (let x = 30; x <= 38; x++) sousDelie.push(y * L + x);
+    sousCoeur.push(y * L + 3);
+  }
+  for (const i of [...sousDelie, ...sousCoeur]) { assert.equal(monde.gisement[i], 0, 'hors gisement'); deposerDetritus(monde, i, 0, 2); }
+  assert.ok(sousDelie.every(i => monde.tDelie[i] === 9) && sousCoeur.every(i => monde.tDelie[i] === -1));
+  const depart = matiere(monde, 0), extrait = org.etat.cumul.extrait[0], extraitG = org.etat.cumul.extraitGisement[0];
+  const solSous = l => l.reduce((t, i) => t + monde.reserve[0][i], 0), d0 = solSous(sousDelie), c0 = solSous(sousCoeur);
+  jusquA(monde, 99);
+  assert.equal(org.etat.coeurs.length, 1, 'aucun cœur provisoire avant 180 tics de délié');
+  assert.equal(solSous(sousDelie), d0, `le délié ne reprend pas les détritus (${d0} → ${solSous(sousDelie)})`);
+  assert.ok(solSous(sousCoeur) < c0 - 1e-6, `le corps du cœur les reprend (${c0} → ${solSous(sousCoeur)})`);
+  // tout l'extrait hors gisement vient des détritus sous le corps du cœur
+  const horsG = (org.etat.cumul.extrait[0] - extrait) - (org.etat.cumul.extraitGisement[0] - extraitG);
+  assert.ok(Math.abs(horsG - (c0 - solSous(sousCoeur))) <= 1e-9, `extrait hors gisement ${horsG} contre ${c0 - solSous(sousCoeur)}`);
+  assert.ok(ecartRelatif(matiere(monde, 0), depart) <= 1e-12, 'matière exacte');
 });
