@@ -74,6 +74,13 @@ test('émergence : une coupe de tronc est contournée s\'il existe une boucle (p
 // sans vraie boucle jusqu'à 600 s fait échouer le test. Mesures (graines 1 à 10) : chaque boucle passe (flux de la
 // route de contournement + 0,13 à + 1,50 fois le flux coupé, livraison au moins 0,98 du témoin), chaque pont échoue
 // (2 à 6 manques : pas de route, gisements déliés, et pour 6 graines sur 10 une livraison sous 0,9 du témoin).
+// Graine 1, en échec depuis la règle « un corps sans cœur n'absorbe pas » (5873746) : diagnostic de la correction 3 du
+// lot A (tools/boucle-diag.mjs ; docs/v2/j1/lot-a.md, section « Correction 3 ») : ce n'est pas une perte du
+// contournement. Aucun corps délié pendant les 30 s jouées depuis l'instantané (témoin et coupe) : la règle n'agit pas
+// sur l'expérience. La partie diverge entre 250 et 300 s (débris qui n'absorbent plus) ; à 510 s, la même veine
+// (85, 66)-(86, 67) et la même route sont choisies, mais la route porte déjà 0,30 et 0,33 sur ses deux premières arêtes
+// dans le témoin, et la coupe ne la charge pas (+ 0,006 pour 0,252) ; c'est la seule boucle candidate de cet instantané,
+// la livraison reste 1,000 du témoin. Le directeur tranche ; le seuil ne bouge pas.
 const SECONDES = 30, ROUTE_MAX = 20;
 
 /** Joue 30 s depuis l'instantané, coupé ou non : livraison au cœur par seconde, |flux| des routes, gisements reliés. */
