@@ -127,11 +127,12 @@ function manques(c, k, temoin, coupe) {
 // Choix de la boucle (correction 4 du lot A, point 6) : la plus épaisse des vraies boucles de l'instantané (boucleEtPont,
 // choix « epaisseur »), et non la première dans l'ordre des flux ; chaque graine est jouée et jugée, et l'essai rend
 // toutes les graines en échec à la fois. Seuils, graines et instants inchangés.
-// Graine 1 passe de nouveau depuis le cœur en détresse (correction 4, point 1 : 510 s, boucle (30, 68)-(31, 68), D 269).
-// Graine 2 échoue depuis ce même commit (9848f93 ; à bad09e5, boucle (62, 15)-(63, 16) à 540 s, contournée) : la partie
-// diverge (graine de 13 cellules en détresse des tics 11 à 80) ; à 480 s, les deux seules vraies boucles, (62, 12)-(62, 13)
-// D 41,6 et (62, 11)-(62, 12) D 33,0, délient les gisements 3 et 6 à 10 s (reliés à 0,1 s et à 30 s) ; aucun choix de
-// boucle à cet instant ne passe, et coeurMorceau 0 ou pEmpreinte 0 n'y changent rien.
+// Correction 5 du lot A, point 3 (cœur en détresse armé à 20 cellules) : la détresse ne s'allume plus au départ d'une
+// référence, et la trajectoire de chaque graine redevient celle de bad09e5 (graine 1 : masse identique à chaque minute
+// jusqu'à 510 s, aucun tic en détresse). Graines 2 à 5 contournées (graine 2 de nouveau, comme à bad09e5). Graine 1 en
+// échec comme à bad09e5, pour la cause écrite plus haut (correction 3, règle 5873746) : à 510 s, boucle retenue
+// (85, 66)-(86, 67), sa route porte déjà 0,30 et 0,33 dans le témoin, + 0,006 pour 0,252 coupé. Elle passait à 4ef07ff
+// seulement parce que l'ancienne détresse (dès le tic 10) faisait diverger la partie. Seuil inchangé : au directeur.
 test('émergence : la coupe d\'une vraie boucle est contournée, celle d\'un pont ne l\'est pas, sur le même instantané (5 graines)', () => {
   const echecs = [];
   for (const graine of [1, 2, 3, 4, 5]) try {
