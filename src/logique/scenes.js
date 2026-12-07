@@ -13,6 +13,7 @@ import { placerCoeur } from './coeur.js';
 import { recalculerAttrait } from './intention.js';
 import { organismeDe, celluleValide, refuser, notionOuverte } from './commandes.js';
 import { trier } from './alea.js';
+import { chargerLieu } from './lieux/charger.js';
 
 /** Les 9 grains de la partie de référence : [x, y, rayon, quantité par cellule]. */
 export const GRAINS9 = [[60, 45, 2, 60], [38, 30, 3, 60], [84, 28, 3, 60], [88, 62, 3, 60], [40, 66, 3, 60], [60, 14, 2, 50], [26, 48, 2, 50], [62, 78, 2, 50], [96, 44, 2, 50]];
@@ -288,5 +289,45 @@ export function sceneBarre({ graine = 1, surcharges = {}, regles = {} } = {}) {
   }
   placerCoeur(monde, org, 10 * L + 12);
   monde.etat.cadre = [0, 0, 60, 20];
+  return { monde, org };
+}
+
+/**
+ * La scène `appel` de J1-03 (cahier du jalon 1, § 2.2 et § 2.3) : la boîte d'Éveil (maille 104 × 104, boîte ronde de
+ * centre (52, 52) et de rayon 50), sans autre gisement qu'un flocon de 13 cellules (rayon 2) en (92, 52), à 40 cellules du
+ * centre, 55 S par cellule (715 S), richesse 1,5, odorat 6 ; la goutte de 40 cellules au centre (§ 4.3) ; acte I,
+ * Curiosité 1, notion « appel » seule ; maille exacte (bruitLongueur 0) ; ni fin datée ni objectif. Chargée comme un lieu.
+ * @returns {{ monde, org }}
+ */
+export function sceneAppel({ graine = 1, bruitLongueur = 0 } = {}) {
+  const monde = chargerLieu({
+    nom: 'appel', refLieu: 2000, acte: 1, largeur: 104, hauteur: 104,
+    murs: { boiteRonde: { cx: 52, cy: 52, rayon: 50 } }, depart: { x: 52, y: 52 }, goutte: 40,
+    gisements: [{ numero: 0, x: 92, y: 52, rayon: 2, parCellule: 55, richesse10: 15, odorat: 6 }],
+    notions: ['appel'], fin: null, objectif: null, observateur: null, vigilanceDepart: 0, curiositeDepart: 1, zonesCachees: [],
+  }, { graine, bruitLongueur });
+  return { monde, org: monde.organismes[1] };
+}
+
+/**
+ * La scène `disque` (§ 2.2), déplacée de tools/perf.mjs : un corps en disque d'environ `cellules` cellules (φ 1,2,
+ * réserve pleine) dans une boîte ronde de 10 cellules de plus de rayon, 6 gisements de rayon 3 (60 S par cellule) à 0,6 R
+ * du centre, nutriments alternés sur K ; maille exacte. `regles` : options d'installerRegles ; graine 11 par défaut (celle
+ * des mesures de temps du J0).
+ * @returns {{ monde, org }}
+ */
+export function sceneDisque(cellules, K, surcharges = {}, regles = {}, graine = 11) {
+  const R = Math.round(Math.sqrt(cellules / Math.PI)), cote = 2 * R + 24, c = cote >> 1;
+  const monde = creerMonde({ largeur: cote, hauteur: cote, graine, nutriments: K });
+  installerRegles(monde, regles);
+  boiteRonde(monde, c, c, R + 10);
+  // les 6 gisements aux angles g·60° (cosinus et sinus exacts : la logique n'appelle pas Math.cos, alea.js)
+  const s3 = Math.sqrt(3) / 2, COS = [1, 0.5, -0.5, -1, -0.5, 0.5], SIN = [0, s3, s3, 0, -s3, -s3];
+  for (let g = 0; g < 6; g++) {
+    const x = Math.round(c + 0.6 * R * COS[g]), y = Math.round(c + 0.6 * R * SIN[g]);
+    poserGisement(monde, { k: g % K, x, y, rayon: 3, quantite: 60, richesse: 1.5, odorat: 6 });
+  }
+  const org = creerCorps(monde, { nom: 'disque', joueur: true, surcharges });
+  semer(monde, org, c, c, R, { phi: 1.2, psi: 1 });
   return { monde, org };
 }

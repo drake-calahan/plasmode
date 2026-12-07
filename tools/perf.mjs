@@ -33,7 +33,7 @@ import { creerMonde, avancer } from '../src/logique/monde.js';
 import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps } from '../src/logique/corps.js';
 import { poserGisement } from '../src/logique/sol.js';
-import { semer, boiteRonde, sceneReference, creerJoueurPrototype } from '../src/logique/scenes.js';
+import { semer, sceneReference, creerJoueurPrototype, sceneDisque as sceneDisqueScene } from '../src/logique/scenes.js';
 
 /** La charge de la machine : moyenne sur une minute et les trois processus les plus actifs (priorité, % d'un cœur). */
 export function charge() {
@@ -47,20 +47,8 @@ export function charge() {
 
 const REGLES = process.argv.includes('--structures') ? {} : { structures: false };
 
-/** Un corps en disque d'environ `cellules` cellules dans une boîte ronde un peu plus grande (`regles` : options d'installerRegles). */
-export function sceneDisque(cellules, K, surcharges = {}, regles = REGLES) {
-  const R = Math.round(Math.sqrt(cellules / Math.PI)), cote = 2 * R + 24, c = cote >> 1;
-  const monde = creerMonde({ largeur: cote, hauteur: cote, graine: 11, nutriments: K });
-  installerRegles(monde, regles);
-  boiteRonde(monde, c, c, R + 10);
-  for (let g = 0; g < 6; g++) {
-    const a = g * Math.PI / 3, x = Math.round(c + 0.6 * R * Math.cos(a)), y = Math.round(c + 0.6 * R * Math.sin(a));
-    poserGisement(monde, { k: g % K, x, y, rayon: 3, quantite: 60, richesse: 1.5, odorat: 6 });
-  }
-  const org = creerCorps(monde, { nom: 'disque', joueur: true, surcharges });
-  semer(monde, org, c, c, R, { phi: 1.2, psi: 1 });
-  return { monde, org };
-}
+/** La scène disque vient de scenes.js (cahier du jalon 1, § 2.2) ; sans --structures, les mesures la jouent sans structures. */
+const sceneDisque = (cellules, K, surcharges = {}, regles = REGLES) => sceneDisqueScene(cellules, K, surcharges, regles);
 
 /** Les scènes de exp-perf.mjs du prototype : disque de rayon R sur gélose (« gelose ») ou nourri par 12 grains (« reseau »). */
 export function sceneGelose(R, mode = 'gelose', surcharges = {}, regles = REGLES) {

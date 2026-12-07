@@ -13,7 +13,8 @@
 import { avancer, soumettre, instantane, restaurer, empreinteMonde } from '../logique/monde.js';
 import { chargerLieu } from '../logique/lieux/charger.js';
 import { installerLieu } from '../logique/lieux/regle.js';
-import { sceneReference, creerJoueurPrototype, sceneBarre, sceneDisqueNourri } from '../logique/scenes.js';
+import { sceneReference, creerJoueurPrototype, sceneBarre, sceneDisqueNourri, sceneAppel, sceneDisque } from '../logique/scenes.js';
+import { appliquerReglage, REGLAGES } from '../logique/parametres.js';
 import { creerEcrivain, ecrireTrame, validerEvenements, evenementsEnAttente } from '../logique/trame.js';
 import {
   tailleTrame, GI_LIGNES, TA_LIGNES, EP_LIGNES, JE_LIGNES, CO_LIGNES, VIDE, NUTRIMENTS, REPU_PROVISOIRE, tenuDe, rayonDe,
@@ -47,7 +48,20 @@ function construire(source, graine, bruitLongueur) {
     case 'reference': {
       const r = sceneReference({ graine: g, bruitLongueur: bruitLongueur ?? 0.15, notions: ['appel', 'visee'] });
       monde = r.monde;
+      // les crans de J1-28, posés par paramètres : kc = 1 (Calme), 2 (Franc), 4 (Fort)
+      if (source.cran !== undefined) {
+        if (!REGLAGES.cran.includes(source.cran)) throw new RangeError(`partie : cran ${source.cran} (1, 2 ou 4)`);
+        appliquerReglage(r.org.P, 'cran', source.cran, r.org.etat.entretien1); r.org.etat.cran = source.cran;
+      }
       if (source.joueur === true) joueur = creerJoueurPrototype(monde, r.org);
+      break;
+    }
+    case 'appel': monde = sceneAppel({ graine: g, bruitLongueur: bruitLongueur ?? 0 }).monde; break;
+    case 'disque': {
+      const cellules = source.cellules ?? 2000, K = source.K ?? 1;
+      if (!(Number.isInteger(cellules) && cellules >= 10) || !(Number.isInteger(K) && K >= 1 && K <= 3)) throw new RangeError('partie : disque { cellules (entier ≥ 10), K (1 à 3) }');
+      monde = sceneDisque(cellules, K, {}, {}, g).monde; monde.notions = Object.freeze([]);
+      if (bruitLongueur) throw new RangeError('partie : la scène disque est à maille exacte (bruitLongueur 0)');
       break;
     }
     case 'barre': monde = sceneBarre({ graine: g }).monde; break;

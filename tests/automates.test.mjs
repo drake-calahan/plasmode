@@ -1,0 +1,110 @@
+// PLASMODE v2 — les automates et les scènes de partie du lot A (cahier du jalon 1, § 2.2 et § 7.5, tâche 5) : les scènes
+// `appel` et `disque` et leur entrée dans creerPartie, les crans de J1-28 sur la partie de référence, et les quatre
+// automates de l'arène (inerte, scripté d'Éveil, scripté minimal, joueur de la chronique), qui ne passent que par les
+// commandes de l'interface et ne lisent que la trame (la chronique lit aussi les événements, en numéros du lieu).
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { creerPartie, avancerPartie, journal, mondeDe, evenements, etatPartie } from '../src/jeu/partie.js';
+import { creerAutomate, AUTOMATES } from '../tools/automates/automates.mjs';
+import { REPERES } from '../tools/automates/chronique.mjs';
+
+const eveil = () => JSON.parse(readFileSync(new URL('../src/logique/lieux/eveil.json', import.meta.url), 'utf8'));
+const vivantes = (monde, id = 1) => monde.organismes[id].n;
+
+// joue n tics avec un automate, comme l'arène : apres(P, evenements du tic) après chaque tic
+function jouer(P, automate, n) {
+  automate.avant(P);
+  for (let t = 0; t < n; t++) { avancerPartie(P, 1, { auDela: true }); automate.apres(P, evenements(P)); }
+}
+
+test('scène appel : boîte d\'Éveil, un flocon de 13 cellules (715 S, richesse 1,5) en (92, 52), goutte de 40 au centre, acte I, Curiosité 1, b = 0, notion appel', () => {
+  for (const graine of [1, 2]) {
+    const P = creerPartie({ scene: 'appel' }, { graine }), m = mondeDe(P);
+    assert.equal(m.L, 104); assert.equal(m.H, 104);
+    assert.equal(m.bruitLongueur, 0);
+    assert.deepEqual([...m.notions], ['appel']);
+    assert.equal(m.etat.acte, 1);
+    assert.equal(m.organismes[1].etat.curiosite, 1);
+    assert.equal(vivantes(m), 40);
+    const G = m.etat.gisements.filter(g => g);
+    assert.equal(G.length, 1);
+    assert.equal(G[0].x, 92); assert.equal(G[0].y, 52); assert.equal(G[0].richesse, 1.5); assert.equal(G[0].initial, 715);
+    let cellules = 0; for (let i = 0; i < m.N; i++) if (m.gisement[i] === 1) cellules++;
+    assert.equal(cellules, 13);
+    assert.equal(m.etat.lieu.fin, -1); assert.equal(m.etat.lieu.objectif, null);
+    // la boîte ronde de rayon 50 autour de (52, 52)
+    assert.equal(m.mur[52 * 104 + 2], 0); assert.equal(m.mur[52 * 104 + 1], 1); assert.equal(m.mur[2 * 104 + 2], 1);
+  }
+});
+
+test('scène disque : cellules et K donnés, notions aucune, b = 0 ; la scène de tools/perf.mjs vient de scenes.js', async () => {
+  const P = creerPartie({ scene: 'disque', cellules: 2000, K: 1 }), m = mondeDe(P);
+  assert.equal(m.K, 1); assert.equal(m.bruitLongueur, 0); assert.deepEqual([...m.notions], []);
+  assert.ok(Math.abs(vivantes(m) - 2000) < 100, `${vivantes(m)} cellules`);
+  const P3 = creerPartie({ scene: 'disque', cellules: 500, K: 3 });
+  assert.equal(mondeDe(P3).K, 3);
+  assert.equal(mondeDe(P3).etat.acte, 1);
+  const perf = readFileSync(new URL('../tools/perf.mjs', import.meta.url), 'utf8');
+  assert.match(perf, /import \{[^}]*sceneDisque[^}]*\} from '\.\.\/src\/logique\/scenes\.js'/);
+  assert.doesNotMatch(perf, /export function sceneDisque/);
+});
+
+test('crans de J1-28 : la partie de référence au cran kc pose pompe 0,15·kc, aspiration kc, modulationCoeur min(1 ; 0,5·kc)', () => {
+  for (const kc of [1, 2, 4]) {
+    const P = creerPartie({ scene: 'reference', joueur: true, cran: kc }), Pc = mondeDe(P).organismes[1].P;
+    assert.ok(Math.abs(Pc.pompe - 0.15 * kc) < 1e-12); assert.equal(Pc.aspiration, kc); assert.equal(Pc.modulationCoeur, Math.min(1, 0.5 * kc));
+  }
+  assert.throws(() => creerPartie({ scene: 'reference', cran: 3 }), RangeError);
+});
+
+test('automates : la liste, et l\'inerte n\'envoie rien', () => {
+  assert.deepEqual([...AUTOMATES].sort(), ['chronique', 'eveil', 'inerte', 'minimal']);
+  const P = creerPartie(eveil());
+  jouer(P, creerAutomate('inerte'), 400);
+  assert.deepEqual(journal(P), []);
+});
+
+test('automates : le scripté d\'Éveil décide aux fins de pouls (commandes au tic ≡ 0 mod 60), au plus 2 Appels, et ne lit que la trame', () => {
+  const P = creerPartie(eveil());
+  jouer(P, creerAutomate('eveil'), 900);
+  const j = journal(P);
+  assert.ok(j.length >= 2, `${j.length} commandes`);
+  for (const e of j) {
+    assert.equal(e.tic % 60, 0, `commande au tic ${e.tic}`);
+    assert.ok(['appeler', 'remplacer'].includes(e.commande.type));
+  }
+  assert.equal(j[0].tic, 60);
+  assert.deepEqual({ x: j[0].commande.x, y: j[0].commande.y, typeAppel: j[0].commande.typeAppel }, { x: 68, y: 52, typeAppel: 'gisement' });
+});
+
+test('automates : le scripté minimal décide aux tics ≡ 9 (commandes au tic ≡ 0 mod 10), un seul Appel à la fois', () => {
+  const P = creerPartie(eveil());
+  jouer(P, creerAutomate('minimal'), 900);
+  const j = journal(P);
+  assert.ok(j.length >= 1);
+  for (const e of j) { assert.equal(e.tic % 10, 0); assert.equal(e.commande.type, 'appeler'); }
+  assert.equal(j[0].tic, 10);
+});
+
+test('automates : le joueur de la chronique appelle F1 au tic 0, puis F2 et la tache de F4 au gisementRevele de F2, puis remplace F4 par F3 100 tics plus tard', () => {
+  assert.deepEqual(REPERES.map(r => [r.x, r.y]), [[52, 52], [68, 52], [72, 30], [10, 52], [27, 77]]);
+  const P = creerPartie(eveil());
+  const revele = [];
+  const A = creerAutomate('chronique');
+  A.avant(P);
+  for (let t = 0; t < 4800 && etatPartie(P).etat === 'enCours'; t++) {
+    avancerPartie(P, 1); const ev = evenements(P);
+    for (const e of ev) if (e.type === 'gisementRevele' && e.gisement === 2) revele.push(e.tic);
+    A.apres(P, ev);
+  }
+  const j = journal(P);
+  assert.deepEqual(j[0], { tic: 0, commande: { type: 'appeler', x: 68, y: 52, typeAppel: 'gisement', org: 1 } });
+  assert.equal(revele.length, 1, 'F2 révélé avant la fin datée');
+  const t2 = revele[0] + 1;
+  assert.deepEqual(j.slice(1, 3).map(e => [e.tic, e.commande.type, e.commande.typeAppel]), [[t2, 'appeler', 'gisement'], [t2, 'appeler', 'etendue']]);
+  assert.deepEqual([j[1].commande.x, j[1].commande.y], [72, 30]);
+  assert.equal(j[3].tic, t2 + 100); assert.equal(j[3].commande.type, 'remplacer');
+  assert.equal(j.length, 4);
+});
