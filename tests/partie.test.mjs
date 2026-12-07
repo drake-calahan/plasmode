@@ -260,3 +260,34 @@ test('partie : evenements() d\'un premier appel tardif — les événements oubl
   assert.equal(evenementsOublies(Q), 0);
   assert.equal(n, publies, 'tout rendu, une fois');
 });
+
+// Contrôle final du lot C, arbitrage 6 : la limite d'un premier appel tardif de evenements() est écrite (doc de
+// evenements, table du § 3.3) et essayée ici. Sans outil, la file du monde est vidée dès qu'elle dépasse
+// EVENEMENTS_GARDES (256) événements déjà codés dans les trames ; un premier appel tardif rend exactement la fin de ce
+// qu'un outil branché dès le tic 0 aurait reçu : les événements publiés depuis le dernier vidage, 256 plus ceux d'un tic au
+// plus, dans le même ordre et complets.
+test('partie : evenements() d\'un premier appel tardif rend exactement la fin de la file (au plus 256 + un tic), le reste est compté', () => {
+  const jouer = (P, outil) => {
+    const tous = [];
+    if (outil) tous.push(...evenements(P));
+    for (let t = 0; t < 600; t++) {
+      soumettreJoueur(P, { type: 'appeler', x: 0, y: 0, typeAppel: 'etendue' });
+      avancerPartie(P, 1, { auDela: true });
+      const tr = prendreTrame(P); if (tr) rendreTrame(P, tr.buffer);
+      if (outil) tous.push(...evenements(P));
+    }
+    return tous;
+  };
+  const tous = jouer(creerPartie(eveil(), { graine: 1 }), true);
+  const P = creerPartie(eveil(), { graine: 1 });
+  jouer(P, false);
+  const tard = evenements(P), oublies = evenementsOublies(P);
+  assert.ok(oublies > 0 && tard.length > 0);
+  assert.equal(oublies + tard.length, tous.length);
+  assert.deepEqual(tard, tous.slice(oublies), 'la fin exacte, complète et dans l\'ordre');
+  const parTic = Math.max(...Object.values(tous.reduce((m, e) => { m[e.tic] = (m[e.tic] || 0) + 1; return m; }, {})));
+  assert.ok(tard.length <= 256 + parTic, `${tard.length} rendus, au plus 256 + ${parTic}`);
+  // après le premier appel, plus rien n'est oublié
+  jouer(P, true);
+  assert.equal(evenementsOublies(P), oublies);
+});

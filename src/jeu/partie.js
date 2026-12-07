@@ -256,9 +256,10 @@ const NUMERO_DU_LIEU = { gisementRevele: 'gisement', floconTenu: 'gisement', gis
  * portent leur numéro dans le lieu (gisement, et numero pour gisementAtteint et gisementEpuise : numéro du monde − 1).
  * Garde des événements pour les outils : dès le premier appel, plus rien n'est retiré du monde avant d'avoir été rendu.
  * Tant qu'aucun appel n'a eu lieu (la page n'en fait aucun), la file du monde, déjà codée dans les trames, est vidée dès
- * qu'elle dépasse 256 événements, pour ne pas grandir sans fin : un premier appel tardif ne rend que ce qui suit le
- * dernier vidage, et `evenementsOublies(P)` compte ce qui n'a jamais été rendu. Un outil qui veut tout
- * appelle evenements() avant le premier tic (l'arène le fait).
+ * qu'elle dépasse 256 événements, pour ne pas grandir sans fin : un premier appel tardif rend exactement la fin de la file,
+ * ce qui suit le dernier vidage (au plus 256 événements plus ceux d'un tic), et `evenementsOublies(P)` compte ce qui n'a
+ * jamais été rendu (essai : tests/partie.test.mjs). Un outil qui veut tout appelle evenements() avant le premier tic
+ * (l'arène le fait).
  */
 export function evenements(P) {
   P.outils = true;

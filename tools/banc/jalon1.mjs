@@ -130,10 +130,11 @@ export default async (a) => {
       else { await a.key('keyDown', 'Escape', 'Escape', 27); await a.key('keyUp', 'Escape', 'Escape', 27); }
       await attendre(200);
     });
-    // 5. le doigt immobile 0,35 s (la loupe ; à la souris, le survol)
+    // 5. le doigt immobile 0,35 s (la loupe de lecture, au pointillé, avec sa carte ; à la souris, le survol) ; `loupe` lit
+    // l'état de lecture du contrôle (lecture.doigt), pas la loupe de sélection, relevée à part (loupeSelection)
     await geste('doigt immobile', async () => {
       const p = await versEcran(56.5, 56.5);
-      if (doigt) { await touche('touchStart', p.x, p.y); await attendre(500); rapport.loupe = (await lire('window.__v2.controle()')).loupe !== null; await touche('touchEnd', p.x, p.y); }
+      if (doigt) { await touche('touchStart', p.x, p.y); await attendre(500); const c = await lire('window.__v2.controle()'); rapport.loupe = c.lecture !== null && c.lecture.doigt === true; rapport.loupeSelection = c.loupe !== null; await touche('touchEnd', p.x, p.y); }
       else { await a.move(p.x, p.y); await attendre(500); rapport.lectureSurvol = (await lire('window.__v2.controle()')).lecture !== null; await a.move(5, 360); }
     });
     // 6. + puis −
