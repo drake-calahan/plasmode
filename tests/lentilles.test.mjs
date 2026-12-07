@@ -195,3 +195,12 @@ test('B3 : l\'étiquette « Appel » du ruban reste dans l\'écran quand le doig
   const l = largeurTexte('Appel');
   assert.ok(t[2] - l / 2 >= 0 && t[3] - HAUTEUR_ETIQUETTE / 2 >= 0, `étiquette en (${t[2]}, ${t[3]})`);
 });
+
+test('B3 : « Remplacer quelle épingle ? » ouverte — chaque épingle porte le rang de son choix (la plus ancienne : 1)', () => {
+  const cam = camera();
+  const v = vueDe({ ...BASE, tic: 300, epingles: [{ numero: 3, x: 60, y: 40, t0: 100 }, { numero: 5, x: 68, y: 52, t0: 50 }], jetons: { libres: 0 } });
+  assert.deepEqual(scene(v, { lentille: 0 }, cam).marques, [], 'sans question, aucune marque');
+  const s = scene(v, { lentille: 0, question: { x: 80, y: 40, typeAppel: 'etendue' } }, cam);
+  const p5 = versEcran(cam, 68.5, 52.5), p3 = versEcran(cam, 60.5, 40.5);
+  assert.deepEqual(s.marques.map(m => [m.texte, Math.round(m.ax), Math.round(m.ay)]), [['1', Math.round(p5.x), Math.round(p5.y)], ['2', Math.round(p3.x), Math.round(p3.y)]]);
+});

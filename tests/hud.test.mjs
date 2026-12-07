@@ -163,7 +163,8 @@ test('B2 : « Remplacer quelle épingle ? » — l\'annonce du verrou et les ép
   const v = vueDe({ tic: 300, epingles: [{ numero: 3, x: 60, y: 40, t0: 100 }, { numero: 5, x: 68, y: 52, t0: 50 }], jetons: { libres: 0 } });
   assert.deepEqual(questionDe(v, { x: 80, y: 40, typeAppel: 'etendue' }), {
     texte: 'Remplacer quelle épingle ?', annonce: 'jeton libre dans 1 pouls',
-    epingles: [{ numero: 5, texte: 'Cible : flocon de classe moyenne · âge 0:25' }, { numero: 3, texte: 'Cible : sol · âge 0:20' }] });
+    epingles: [{ numero: 5, rang: 1, texte: 'Cible 1 : flocon de classe moyenne · âge 0:25' }, { numero: 3, rang: 2, texte: 'Cible 2 : sol · âge 0:20' }] });
+  // chaque choix porte le rang que la surcouche écrit près de son épingle sur la carte (banc, ctr-d-07-question)
   assert.equal(questionDe(v, null), null);
 });
 
@@ -233,6 +234,11 @@ test('B2 : le modèle de l\'écran — états du contrôle, ligne du carnet, vit
     ligne: { cle: 'appel', voix: 'conseil', texte: 'x', debut: 0, fin: 6 }, temps: 1, vitesse: { choisie: 4, effective: null }, camera: cam, disposition: d, emergences: [] });
   assert.ok(f.carnet.place.y + f.carnet.place.h <= d.places.puces.y, 'la ligne du carnet reste visible au-dessus de la feuille');
   assert.deepEqual(f.puces, [{ k: 0, texte: 'Cœur', ouverte: true }]);
+  // « Remplacer quelle épingle ? » ouverte : la ligne du carnet ne transparaît pas sous elle, elle monte au-dessus
+  const q = modeleHud({ vue: vueDe({ tic: 300, epingles: [{ numero: 3, x: 60, y: 40, t0: 100 }, { numero: 5, x: 68, y: 52, t0: 50 }], jetons: { libres: 0 } }),
+    etat: { ...etat, loupe: null, question: { x: 80, y: 40, typeAppel: 'etendue' } }, ligne: { cle: 'deuxJetons', voix: 'conseil', texte: 'x', debut: 0, fin: 6 }, temps: 1,
+    vitesse: { choisie: 1, effective: null }, camera: cam, disposition: d, emergences: [] });
+  assert.ok(q.question && q.carnet.place.y + q.carnet.place.h <= d.places.feuille.y, 'la ligne du carnet au-dessus de la question');
 });
 
 test('B2 : les cartes de titre et de fin, et la planche datée dans l\'ordre du temps', () => {

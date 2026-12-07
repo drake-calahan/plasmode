@@ -15,7 +15,7 @@ import { gisementDe, jetonsVus, lobeDe, LOBE_MAX } from './vue-ecran.js';
 import { FAIM_AFFAME } from './observer.js';
 import {
   VIDE, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_RESTE_INITIAL, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR, rayonDe, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON, TA_CLASSE, TA_LARGEUR,
-  TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_REPU, CO_FAIM, CO_CIBLE_X, CO_CIBLE_Y,
+  TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_T0, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_REPU, CO_FAIM, CO_CIBLE_X, CO_CIBLE_Y,
   CO_LARGEUR, CO_LIGNES, BI_REVENU, ST_NUMERO, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT, TR_LARGEUR,
   TR_LIGNES, NOMS_TYPES_EPINGLE,
 } from './lecteur-trame.js';
@@ -191,6 +191,14 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer } = {})
     const p = centre(a.x, a.y);
     epingles.push({ x: p.x, y: p.y, r: RAYON_EPINGLE, type: NOMS_TYPES_EPINGLE[a.type] ?? 'etendue', attente: true });
   }
+  // la question ouverte : le rang de chaque épingle dans ses choix (la plus ancienne d'abord, comme questionDe de hud.js)
+  const marques = [];
+  if (e.question) {
+    const l = [];
+    for (let r = 0; r < EP_LIGNES; r++) { const b = r * EP_LARGEUR; if (P[b + EP_NUMERO] !== VIDE) l.push({ n: P[b + EP_NUMERO], t0: P[b + EP_T0], x: P[b + EP_X], y: P[b + EP_Y] }); }
+    l.sort((a, b) => a.t0 - b.t0 || a.n - b.n);
+    l.forEach((q, k) => { const p = centre(q.x, q.y); marques.push({ texte: String(k + 1), ax: p.x, ay: p.y, x: p.x, y: p.y - RAYON_EPINGLE - HAUTEUR_ETIQUETTE / 2 - 2 }); });
+  }
   const coeurs = [], lobes = [], C = vue.coeurs;
   let fleche = null;
   for (let r = 0; r < CO_LIGNES; r++) {
@@ -214,7 +222,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer } = {})
   for (const a of emergences) ajouter(a.numero, a.t, false, true);
   const ruban = e.ruban ? { x0: e.ruban.x0, y0: e.ruban.y0, x1: e.ruban.x, y1: e.ruban.y, valide: !!e.ruban.valide, texte: ETIQUETTES.appel } : null;
   const etiquettes = e.lentille === 1 ? etiquettesFlux(vue, camera, mesurer ? { mesurer } : {}) : null;
-  return { taches, flocons, epingles, coeurs, lobes, contours, fleche, ruban, etiquettes };
+  return { taches, flocons, epingles, marques, coeurs, lobes, contours, fleche, ruban, etiquettes };
 }
 
 // ---------------------------------------------------------------- le dessin
@@ -335,6 +343,8 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
       const l = mesurer(r.texte), m = 4;
       texte(r.texte, Math.min(Math.max(r.x1, l / 2 + m), largeur - l / 2 - m), Math.max(r.y1 - 28, HAUTEUR_ETIQUETTE / 2 + m), l);
     }
+    // le rang de chaque épingle dans « Remplacer quelle épingle ? »
+    for (const m of s.marques) texte(m.texte, m.x, m.y, mesurer(m.texte) + 6);
     // la lentille Flux
     if (s.etiquettes) for (const e of s.etiquettes.posees) texte(e.texte, e.x, e.y, e.l);
     return s;

@@ -304,7 +304,8 @@ export function questionDe(vue, question) {
     liste.push({ numero, t0: E[b + EP_T0], texte: feuilleEpingle({ ...cibleEpingle(vue, E[b + EP_X], E[b + EP_Y]), age: vue.tic - E[b + EP_T0] }).vu });
   }
   liste.sort((a, b) => a.t0 - b.t0 || a.numero - b.numero);
-  return { texte: ETIQUETTES.question, annonce: ETIQUETTES.annonceVerrou, epingles: liste.map(({ numero, texte }) => ({ numero, texte })) };
+  // chaque choix porte son rang (1, 2…), que la surcouche écrit près de son épingle sur la carte (lentilles.js, marques)
+  return { texte: ETIQUETTES.question, annonce: ETIQUETTES.annonceVerrou, epingles: liste.map(({ numero, texte }, k) => ({ numero, rang: k + 1, texte: texte.replace(/^Cible :/, `Cible ${k + 1} :`) })) };
 }
 
 /**
@@ -423,7 +424,9 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   let carnet = null;
   if (ligne && typeof ligne.texte === 'string') {
     const p = d.places.carnet;
-    carnet = { voix: ligne.voix, texte: ligne.texte, place: e.feuille ? { ...p, y: d.places.puces.y - ECART - p.h } : p };
+    // une feuille ouverte : au-dessus de la rangée de puces ; la question : au-dessus d'elle (jamais en transparence dessous)
+    const place = e.question ? { ...p, y: d.places.feuille.y - ECART - p.h } : e.feuille ? { ...p, y: d.places.puces.y - ECART - p.h } : p;
+    carnet = { voix: ligne.voix, texte: ligne.texte, place };
   }
   const l = e.loupe;
   return {
