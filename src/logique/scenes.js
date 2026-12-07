@@ -254,3 +254,34 @@ export function sceneDisqueNourri({ graine = 1, cellules = 200, phi = 0.8, acte 
   monde.etat.cadre = [0, 0, cote, cote];
   return { monde, org };
 }
+
+/**
+ * La scène `barre` de J1-09 (cahier du jalon 1, § 2.2 et § 2.3) : une maille de 60 × 20, toute en murs sauf une barre de
+ * 40 × 5 (x de 10 à 49, y de 8 à 12) ; la goutte de 200 cellules la remplit et le cœur est en (12, 10) ; aucun gisement ;
+ * la notion « coupe » seule ouverte ; acte I (plafond du trésor [60, 0, 0], 2 jetons) ; maille exacte (bruitLongueur 0).
+ * Les cellules de la goutte sont celles du départ d'un lieu (§ 4.3) : biomasse 0,6, φ 0,5, réserve 0,5·capR·m de chaque
+ * nutriment, ne0 = −(i mod 4) (les notes des pointes étalées sur quatre tics), trésor 0. Les coupes passent par le
+ * journal (soumettre) : coupe A de (44, 8) à (44, 12), qui laisse 20 cellules sans cœur ; coupe B de (22, 8) à (22, 12),
+ * qui en laisse 55 avec le cœur et 130 sans.
+ * @returns {{ monde, org }}
+ */
+export function sceneBarre({ graine = 1, surcharges = {}, regles = {} } = {}) {
+  const monde = creerMonde({ largeur: 60, hauteur: 20, graine, nutriments: 1, notions: ['coupe'] });
+  installerRegles(monde, regles);
+  monde.etat.acte = 1;
+  const L = monde.L;
+  for (let i = 0; i < monde.N; i++) { const x = i % L, y = (i / L) | 0; if (x < 10 || x > 49 || y < 8 || y > 12) monde.mur[i] = 1; }
+  const org = creerCorps(monde, { nom: 'barre', joueur: true, surcharges }), P = org.P;
+  // la goutte : les 200 cellules libres les plus proches du départ, rangées par (dx² + dy², indice) ; ici toute la barre
+  const libres = [];
+  for (let i = 0; i < monde.N; i++) if (!monde.mur[i]) libres.push(i);
+  const goutte = trier(libres, i => { const dx = i % L - 12, dy = ((i / L) | 0) - 10; return dx * dx + dy * dy; }).slice(0, 200);
+  for (const i of goutte) {
+    if (!naitre(monde, org, i, 0.6)) continue;
+    monde.ne[i] = monde.tic - (i % 4);
+    for (let k = 0; k < monde.K; k++) { monde.phi[k][i] = 0.5; monde.provision[k][i] = 0.5 * P.capaciteReserve[k] * 0.6; }
+  }
+  placerCoeur(monde, org, 10 * L + 12);
+  monde.etat.cadre = [0, 0, 60, 20];
+  return { monde, org };
+}

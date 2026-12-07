@@ -1,6 +1,8 @@
 // PLASMODE v2 — structures du réseau : détecteurs du corps (et non des veines).
-//   Fragment (bouture ou lambeau) : composante du corps, hors la plus grande, d'au moins fragmentTaille cellules ; bouture
-//   si elle porte une cellule nourrie d'un gisement vivant.
+//   Fragment (bouture ou lambeau) : composante du corps sans cœur ni relais (cahier du jalon 1, § 7.4, tâche 11), d'au
+//   moins fragmentTaille cellules ; bouture si elle porte une cellule nourrie d'un gisement vivant. Un corps qui ne porte
+//   aucun cœur (corps délié, monde dessiné des essais) garde l'ancienne lecture : sa plus grande composante tient lieu de
+//   corps, les autres sont des Fragments.
 //   Avancée : amas de cellules nées depuis moins de avanceeAge passes ; cap = direction des plus jeunes.
 //   Isthme (nouveau) : après une érosion de isthmeErosion cellules (8-connexe ; tout ce qui n'est pas le corps érode, mur,
 //   vide ou rival, et l'érosion ne traverse pas un mur), une composante du corps se scinde en parts dont la plus petite
@@ -18,10 +20,16 @@ export const PERIODE = 10;   // tics entre deux passes (la passe des structures 
 
 const F_TAILLE = attribut(T_FRAGMENT, 'taille'), F_NOURRI = attribut(T_FRAGMENT, 'nourri'), F_X = attribut(T_FRAGMENT, 'x'), F_Y = attribut(T_FRAGMENT, 'y');
 export function fragments(monde, X) {
-  if (X.nCompCorps <= 1) return;
-  const P = X.P, { cellules, cLab, cTaille, cSx, cSy, fragDeb, fragPos, fragNourri, gVivant } = X, nc = X.nCompCorps, pr = X.corpsPrincipal, gis = monde.gisement;
+  const nc = X.nCompCorps, avecCoeur = X.nCompCoeur > 0;
+  if (nc === 0 || (avecCoeur && X.nCompCoeur === nc) || (!avecCoeur && nc <= 1)) return;
+  const P = X.P, { cellules, cLab, cTaille, cSx, cSy, fragDeb, fragPos, fragNourri, gVivant, cCoeur } = X, pr = X.corpsPrincipal, gis = monde.gisement;
   let pos = X.cPos;
-  for (let c = 0; c < nc; c++) { fragNourri[c] = 0; if (c === pr || cTaille[c] < P.fragmentTailleBas) { fragDeb[c] = -1; continue; } fragDeb[c] = pos; fragPos[c] = pos; pos += cTaille[c]; }
+  for (let c = 0; c < nc; c++) {
+    fragNourri[c] = 0;
+    const corpsDuCoeur = avecCoeur ? cCoeur[c] === 1 : c === pr;
+    if (corpsDuCoeur || cTaille[c] < P.fragmentTailleBas) { fragDeb[c] = -1; continue; }
+    fragDeb[c] = pos; fragPos[c] = pos; pos += cTaille[c];
+  }
   if (pos > X.cPool.length) { X.debordeCellulesCand++; X.debordeType[T_FRAGMENT] = 1; return; }
   const cPool = X.cPool; X.cPos = pos;
   for (let a = 0; a < X.nCellules; a++) {

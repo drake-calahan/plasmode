@@ -585,7 +585,8 @@ cœur : `cellule` ; `tresor[k]`, un compte de matière ; `phase` (0 au J1) ; `pr
 et `rang`, ses battements depuis sa naissance (§ 3.1) ; `repu[k]` ; `faim`, ses pouls de faim d'affilée ; `provisoire`
 (1 : né sur un corps délié) ; `cible`, la cellule que vise sa migration de faim (−1 hors d'un épisode) ; `deplacement`
 { x, y, actif }, la cible d'un `deplacerCoeur` (commande fermée au J1 : jamais actif). `celluleCoeur(org, c = 0)` rend la
-cellule du cœur c, −1 s'il n'existe pas. Le cœur que lisent les structures est `coeurs[0]`.
+cellule du cœur c, −1 s'il n'existe pas. Le cœur que lisent les structures est `coeurs[0]` ; le Fragment, lui, se lit sur
+tous les cœurs de `coeurs[]` : une composante du corps qui en porte un n'est pas un Fragment.
 
 - **Prélèvement** : le puits h·(φ' − `phiCoeur`) du transport sur la cellule de chaque cœur (§ 3.3), chaque nutriment pour
   lui-même. La quantité q que prend le cœur c (`crediterTresor(monde, org, k, q, c)`) remplit d'abord son trésor jusqu'à
@@ -990,6 +991,13 @@ Options des règles (communes à tous les organismes, `installerRegles(monde, op
   (10 000, richesse φ) couvre le disque ; le cœur est au centre ; acte I (plafond 60).
 - `sceneCordon({ deuxGisements })` : l'expérience 1a du prototype, une bande de tissu de 11 × 52 cellules entre un
   gisement inépuisable et le cœur fixe, sans exploratrice ; avec `deuxGisements`, un second gisement sous le cœur.
+- `sceneBarre({ graine })` : la scène `barre` de J1-09 (cahier du jalon 1, § 2.2 et § 2.3). Maille de 60 × 20, toute en
+  murs sauf une barre de 40 × 5 (x de 10 à 49, y de 8 à 12) que remplit la goutte de 200 cellules (cellules de départ du
+  § 4.3 : m = 0,6, φ = 0,5, réserve 0,5·capR·m, ne0 = −(i mod 4)) ; cœur en (12, 10), trésor 0 ; aucun gisement ; la
+  notion « coupe » seule ouverte ; acte I. Les coupes passent par le journal : coupe A de (44, 8) à (44, 12), 20 cellules
+  sans cœur ; coupe B de (22, 8) à (22, 12), 55 cellules avec le cœur et 130 sans. Le Fragment est la composante du corps
+  sans cœur ni relais (`structures/tissus.js`, docs/v2/structures.md, § 5) : après la coupe B, c'est le morceau de 130
+  (`tests/fragment.test.mjs`, annoncé au tic 151 sur les graines 1 à 5).
 
 ## 9. Écarts au prototype « morphologie »
 

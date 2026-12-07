@@ -47,7 +47,8 @@ export function tableau(monde, X, S) {
   S[TB + M.cellules] = X.nCellules; S[TB + M.fluxTotal] = X.fluxTotal; S[TB + M.noeuds] = nn; S[TB + M.segments] = ns; S[TB + M.bouts] = bouts;
   S[TB + M.jonctions] = jonctions; S[TB + M.composantes] = X.nComp; S[TB + M.cycles] = ns - nn + X.nComp; S[TB + M.longueurVeines] = som[1];
   S[TB + M.volumeVeines] = som[0]; S[TB + M.gisementsVivants] = viv; S[TB + M.gisementsTouches] = touches;
-  S[TB + M.fragments] = X.nCompCorps > 1 ? X.nCompCorps - 1 : 0;           // corps mort : 0 fragment
+  // composantes sans cœur (tissus.js : un corps qui n'en porte aucun garde sa plus grande composante) ; corps mort : 0
+  S[TB + M.fragments] = X.nCompCoeur > 0 ? X.nCompCorps - X.nCompCoeur : X.nCompCorps > 1 ? X.nCompCorps - 1 : 0;
   S[TB + M.gisementsRelies] = pr >= 0 ? compT[pr] : 0; S[TB + M.coeurSurReseau] = X.noeudCoeur >= 0 ? 1 : 0;
   S[TB + M.noeudsPrincipale] = 0; S[TB + M.liaisons] = 0; S[TB + M.terminaux] = 0; S[TB + M.calculChemins] = S[E_C_TIC];
   for (let k = 0; k < INDEFINIES.length; k++) S[TB + INDEFINIES[k]] = -1;

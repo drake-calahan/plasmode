@@ -172,7 +172,7 @@ un détecteur dans `detecteurs.js`.
 | pont (P) | liaison de l'ossature dont la coupe isole au moins un gisement du reste de sa composante | toujours fort | — | pont | isole, longueur, conductance, flux, de, vers, principal |
 | charniere (CH) | voir § 4.1 | toujours fort | — | charniere | groupes, gisement, degre, x, y, principal |
 | plexus (PX) | carrefour : jonction d'au moins `plexusBranches` (4) segments épais ; amas : jonctions reliées par des segments d'au plus 6 cellules, dans un rayon de 5 cellules | carrefour : 4 segments de conductance ≥ 16 ; amas : ≥ 4 jonctions | carrefour : conductance ≥ 11 ; amas : ≥ 3 jonctions | carrefour, amas | jonctions, branches, x, y |
-| fragment (F) | composante du corps hors la plus grande | ≥ 5 cellules | ≥ 3 cellules | bouture (porte une cellule nourrie d'un gisement vivant), lambeau | taille, nourri, x, y |
+| fragment (F) | composante du corps sans cœur ni relais (cahier du jalon 1, § 7.4, tâche 11 : un élément de `coeurs[]`, cœur de départ ou provisoire, met sa composante hors des Fragments ; `tests/fragment.test.mjs`, J1-09) ; un corps qui ne porte aucun cœur (corps délié, mondes dessinés des essais) garde l'ancienne lecture : sa plus grande composante tient lieu de corps | ≥ 5 cellules | ≥ 3 cellules | bouture (porte une cellule nourrie d'un gisement vivant), lambeau | taille, nourri, x, y |
 | avancee (AV) | amas de cellules nées depuis moins de `avanceeAge` (3) passes ; cap : direction des plus jeunes | ≥ 6 cellules | ≥ 4 cellules | avancee | taille, rythme, x, y, dx, dy, cap |
 | fourche (FO) | jonction de degré 3 hors gisement, trois branches d'au moins 5 cellules, angles deux à deux proches de 120° (direction : la cellule à 5 pas du nœud le long de la branche ; testés par leur cosinus) | cosinus entre −0,766 et −0,174 (140° à 100°) | cosinus entre −0,866 et 0 (150° à 90°) | fourche | x, y, cosMin, cosMax |
 | étoile (E) | nœud de l'ossature relié directement (une liaison) à au moins 3 gisements feuilles | toujours fort | — | etoile | branches, gisement, x, y |
@@ -287,7 +287,7 @@ essai déborde exprès chaque capacité (`tests/structures-suivi.test.mjs`).
 
 À chaque passe : cellules, débit puisé, nœuds, segments, bouts, jonctions, composantes, cycles (segments − nœuds +
 composantes), longueur et volume des veines, gisements vivants, touchés et reliés (dans la composante principale),
-fragments (composantes du corps moins une ; **0 quand le corps est mort**), cœur sur le réseau, maillage α de la
+fragments (composantes du corps sans cœur ; sans aucun cœur, composantes moins une ; **0 quand le corps est mort**), cœur sur le réseau, maillage α de la
 composante principale ((E − V + 1) / (2V − 5)) et de son ossature, fragilité (part de la longueur de l'ossature dans
 des ponts qui isolent un gisement) et fragilité des liaisons.
 

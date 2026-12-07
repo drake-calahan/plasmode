@@ -66,6 +66,8 @@ class Travail {
     this.fDeb = I(CF + 2); this.fSegs = I(2 * CS); this.fPos = I(CF + 2); this.sF1 = I(CS); this.sF2 = I(CS);
     // composantes du corps (liaisons par les arêtes vivantes, D > 0)
     this.cLab = I(N); this.nCompCorps = 0; this.corpsPrincipal = -1; this.cTaille = I(N); this.cSx = F(N); this.cSy = F(N);
+    // composantes qui portent un cœur de coeurs[] (1 ; relais compris quand il y en aura) et leur nombre (tissus.js : Fragment)
+    this.cCoeur = U(N); this.nCompCoeur = 0;
     // --- détecteurs ---
     this.suivA = I(CS); this.suivB = I(CS); this.segVu = I(CS); this.ufN = I(CN); this.amasN = I(CN); this.ux = F(3); this.uy = F(3);
     this.fragDeb = I(N); this.fragPos = I(N); this.fragNourri = U(N);
