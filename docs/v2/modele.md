@@ -646,6 +646,10 @@ tous les cœurs de `coeurs[]` : une composante du corps qui en porte un n'est pa
   cellules en a au moins 15 (champ `droitProvisoire`, écrit à chaque calcul pour toutes les cellules ; un corps qui a un
   cœur le remet à 0). Un délié n'absorbe pas et maigrit : sans cette règle, un délié né à 31 cellules passait sous 30
   avant ses 180 tics et ne recevait jamais de cœur (référence, graine 2, coupe au tic 4 200).
+  **Le statut délié est calculé une fois par seconde** (au tic de reste 9, avec les corps) : entre une séparation (coupe,
+  mort) et le calcul suivant, un morceau sans cœur garde `tDelie` = −1 et absorbe encore, jusqu'à 9 tics. Accepté par le
+  directeur (arbitrage 7 sur la correction 2 du lot A) : dans la scène de tests/delie.test.mjs coupée au tic 11, le
+  morceau du gisement B en prend 0,66 S (99,0151 → 98,3598) avant d'être délié au tic 19.
   **Tenir un gisement** (arbitrage 1 b du directeur sur la correction du lot A ; `gisementTenu(monde, org, numero, lab)`,
   fonction de lecture hors du tic) : au moins une cellule vivante de l'organisme, dans un corps qui porte un cœur (de
   départ ou provisoire ; `lab` > 0 : ce corps seulement), est sur le gisement, d'après les corps du dernier calcul. Le
