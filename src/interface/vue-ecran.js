@@ -11,7 +11,7 @@
 import {
   VE_D, ARETE_DX, ARETE_DY, GI_NUMERO, GI_X, GI_Y, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON,
   TA_LARGEUR, TA_LIGNES, EP_NUMERO, EP_LARGEUR, EP_LIGNES, JE_LIBRES, JE_PREMIER, JE_FIN, JE_X, JE_Y, JE_TYPE, JE_LARGEUR,
-  JE_LIGNES, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, VE_LARGEUR, JOUEUR, VIDE, rayonDe,
+  JE_LIGNES, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, VE_LARGEUR, JOUEUR, VIDE, OB_PROGRES, OB_CIBLE, rayonDe,
 } from './lecteur-trame.js';
 
 /** La distance d'une cellule que rien n'atteint (la même que LOIN de src/logique/distances.js). */
@@ -248,4 +248,13 @@ export function lobeDe(vue, c, sortie) {
     if (vue.proprio[i] === JOUEUR && marques[i] === g) sortie[n++] = i;
   }
   return n;
+}
+
+/**
+ * Les flocons tenus de la carte de fin : `{ tenus, cible }`, le progrès et la cible de l'objectif (champ 14). Le progrès
+ * est compté par la règle du lieu hors des flocons exclus (F0 à Éveil) ; les gisements tenus du champ 7, eux, comptent F0
+ * et donnaient « 4 flocons tenus » pour un objectif de 3 (contrôle final du lot C).
+ */
+export function floconsFin(vue) {
+  return { tenus: vue.objectif[OB_PROGRES], cible: vue.objectif[OB_CIBLE] };
 }

@@ -27,7 +27,7 @@ import {
 import { creerHorloge, regler, ralentir, avancerHorloge, vitesseAffichee, vitesseEffective } from './horloge.js';
 import { creerEnregistrement } from './enregistrement.js';
 import { creerStockage, supportNavigateur } from './stockage.js';
-import { creerLecteur, PROPRIO_MUR, VIDE, GI_LIGNES, GI_LARGEUR, GI_TENU_RAYON, OB_CIBLE, EP_LIGNES, EP_LARGEUR, tenuDe } from '../interface/lecteur-trame.js';
+import { creerLecteur, PROPRIO_MUR, VIDE, EP_LIGNES, EP_LARGEUR } from '../interface/lecteur-trame.js';
 import { creerAdaptateur } from '../peau/adaptateur.js';
 import { creerCamera, redimensionner, poserBoite, ajusterPalier, versEcran } from '../interface/camera.js';
 import { creerControle } from '../interface/controle.js';
@@ -35,7 +35,7 @@ import { ecouter } from '../interface/ecoute.js';
 import { creerHud, modeleHud, creerEmergences } from '../interface/hud.js';
 import { creerLentilles } from '../interface/lentilles.js';
 import { creerCarnet, memoireLocale } from '../interface/carnet.js';
-import { distancesCorps } from '../interface/vue-ecran.js';
+import { distancesCorps, floconsFin } from '../interface/vue-ecran.js';
 import { politiqueEveil } from '../interface/automates/politique-eveil.js';
 import { politiqueMinimale } from '../interface/automates/politique-minimale.js';
 
@@ -297,9 +297,9 @@ async function demarrer() {
     const e = etatPartie(P);
     if (e.etat === 'enCours') return;
     finMontree = true;
-    let tenus = 0; const g = vue.gisements;
-    for (let r = 0; r < GI_LIGNES; r++) { const o = GI_LARGEUR * r; if (g[o] !== VIDE && tenuDe(g[o + GI_TENU_RAYON]) === 1) tenus++; }
-    hud.fin({ cause: e.cause, tics: e.tic + 1, pic: e.pic, tenus, cible: vue.objectif[OB_CIBLE] }, emergences.planche());
+    // les flocons de l'objectif (F0 exclu), pas tous les gisements tenus
+    const { tenus, cible } = floconsFin(vue);
+    hud.fin({ cause: e.cause, tics: e.tic + 1, pic: e.pic, tenus, cible }, emergences.planche());
     enreg.effacer();
   }
 

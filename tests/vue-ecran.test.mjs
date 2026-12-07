@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { creerLecteur, GI_NUMERO, TA_NUMERO } from '../src/interface/lecteur-trame.js';
-import { distancesCorps, gisementDe, tacheDe, jetonsVus, lobeDe, LOIN, PORTEE_LOBE, LOBE_MAX } from '../src/interface/vue-ecran.js';
+import { distancesCorps, gisementDe, tacheDe, jetonsVus, lobeDe, floconsFin, LOIN, PORTEE_LOBE, LOBE_MAX } from '../src/interface/vue-ecran.js';
 import { fabriquerTrame, descriptionDuMonde } from './aides/fabrique-trame.mjs';
 import { creerMonde } from '../src/logique/monde.js';
 import { installerRegles } from '../src/logique/regles.js';
@@ -365,4 +365,17 @@ test('vue-ecran : aucune allocation (distancesCorps, gisementDe, tacheDe, jetons
   assert.equal(m.groupe, 'vue');
   assert.equal(m.ramassages, 0, r.stdout);
   assert.ok(m.nouveaux < 1024, `${m.nouveaux} octets pour ${m.appels} appels\n${r.stdout}`);
+});
+
+// Contrôle final du lot C, arbitrage 3 : la carte de fin disait « 4 flocons tenus » quand F0 (hors de l'objectif d'Éveil,
+// exclus [0]) restait tenu à côté des trois flocons de l'objectif. Elle compte les flocons de l'objectif : le progrès du
+// champ 14, que la règle du lieu calcule hors des exclus, et jamais les gisements tenus du champ 7.
+test('carte de fin : les flocons tenus sont ceux de l\'objectif (champ 14, F0 exclu), pas tous les gisements tenus', () => {
+  const W = 20, H = 20, proprio = new Uint8Array(W * H);
+  const gisements = [0, 1, 2, 3].map(n => ({ numero: n, x: 3 + 4 * n, y: 5, reste: 50, tenu: 1 }));
+  const vue = lire({ W, H, proprio, gisements, objectif: { id: 1, progres: 3, cible: 3 } });
+  assert.deepEqual(floconsFin(vue), { tenus: 3, cible: 3 });
+  // en cours d'objectif : F0 et F1 tenus, F0 exclu, progrès 1
+  const v2 = lire({ W, H, proprio, gisements: gisements.map((g, k) => ({ ...g, tenu: k < 2 ? 1 : 0 })), objectif: { id: 1, progres: 1, cible: 3 } });
+  assert.deepEqual(floconsFin(v2), { tenus: 1, cible: 3 });
 });
