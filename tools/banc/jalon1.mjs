@@ -16,7 +16,7 @@ export default async (a) => {
   const ici = new URL(await a.eval('location.href'));
   const etape = ici.searchParams.get('etape') || 'depart', origine = ici.origin;
   const doigt = ici.searchParams.has('doigt');
-  const lire = async expr => JSON.parse(await a.eval(`JSON.stringify(${expr})`));
+  const lire = async expr => JSON.parse(await a.eval(`JSON.stringify((${expr}) ?? null)`));
   const errs = () => lire('window.__errs || []');
   async function aller(chemin, attente = 2500) {
     await a.send('Page.navigate', { url: origine + '/' + chemin });
