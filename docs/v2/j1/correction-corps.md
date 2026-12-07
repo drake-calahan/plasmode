@@ -193,7 +193,7 @@ Les écarts tour par tour vont de 0,73 à 1,68 : à cette charge, la mesure ne s
   au cœur le plus proche évite une survie NaN quand un corps séparé a reçu un cœur provisoire (graine 16). Seuils
   inchangés ; au directeur de les reprendre.
 - **Biais de position** (déjà à la base) : à b = 0, scène miroir de l'essai d'équité, tolérance 1e-9, le jeu reste
-  symétrique 300 tics (|Δφ| ≤ 1,1e-10, aucune cellule non miroir) avec `wBruit` = 0, et perd la symétrie au tic 2
+  symétrique 300 tics (|Δφ| ≤ 1,2e-10, aucune cellule non miroir) avec `wBruit` = 0, et perd la symétrie au tic 2
   (|Δφ| = 6,1e-3) avec le bruit fixe ; le préconditionneur (Jacobi ou IC) et la tolérance n'y changent rien au tic 300. La
   dissymétrie part donc du bruit fixe des pointes, propre à chaque organisme ; la cause du biais moyen (0,693 à l'ouest)
   n'est pas localisée. Une piste non mesurée : les blocs d'inhibition latérale (16 × 16) sont pavés depuis x = 0, et
