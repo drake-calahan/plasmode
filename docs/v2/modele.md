@@ -1136,8 +1136,12 @@ autres gardent leur nom. Absents du prototype : `perte`, `poidsFlux`, `tauRevenu
   événement, coûte 80 ou 88 octets ; 162 × 88 = 14 256), au-dessus du seuil de 16 Ko de `tests/tic.test.mjs`, qui échoue
   (l'exploration, graine 8, reste sous le seuil : 128 octets pour 3 événements) ; la base du lot (ac0e1e2) allouait
   3 056 octets pour 7 événements. Le seuil, écrit pour quelques événements, est à revoir par le directeur (rapport du
-  lot 0a). `tests/tic.test.mjs` : aucun ramassage et moins de 16 Ko sur 5 000 tics, sans option qui change le
-  compilateur ; `tests/memoire.test.mjs` : le tas ne grandit pas sur 3 000 tics. Ce qui le permet : V8 met
+  lot 0a ; son arbitrage 4 le porte à 16 384 + 100 × événements, à poser par le correcteur du corps). À la fin du lot 0b
+  (règles de la tâche 6), la partie graine 1 publie 127 événements sur ces 5 000 tics et le tic seul alloue 13 160 octets :
+  l'essai passe tel quel (l'exploration, graine 8 : 128 octets pour 3 événements). Le tic avec la passe des structures a
+  son propre essai, ses événements comptés (100 octets par événement du corps, 1 Kio par événement des structures : le
+  commentaire de l'essai, et le rapport du lot 0b, écart 3). `tests/tic.test.mjs` : aucun ramassage et moins de 16 Ko sur 5 000 tics, sans option
+  qui change le compilateur ; `tests/memoire.test.mjs` : le tas ne grandit pas sur 3 000 tics. Ce qui le permet : V8 met
   en boîte chaque nombre à virgule que manipule le code encore interprété (lecture d'un tableau à virgule, d'un champ à
   virgule, résultat d'un calcul) ; tout le tic est donc fait pour être optimisé tôt et le rester :
   - les étapes d'une fois par seconde ou par pouls qui calculent à virgule (migration de faim, bilans) sont appelées à
