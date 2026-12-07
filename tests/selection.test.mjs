@@ -89,9 +89,15 @@ test('sélection : une structure sans cellule au champ 4 (couverte par une autre
   assert.equal(sel.candidats[1].distance, 0, 'sur la cellule de sa puce');
   // à plus de 1,5 cellule de la puce et de toute cellule du Tronc 6, seul le Tronc 3 reste
   assert.deepEqual(resume(selectionner(v, 41.5, 70.5, E, AIMANT)), ['structure 3']);
-  // la loupe s'ouvre (deux candidats, cellule de 7 px), et le doigt sur la puce y choisit le Tronc 3 (priorité à égalité),
-  // le Tronc 6 étant dans les puces
+  // la loupe s'ouvre (deux candidats, cellule de 7 px) ; le doigt sur la puce du Tronc 6 y choisit le Tronc 6 : les deux
+  // sont à la même distance (la cellule de la puce est au Tronc 3 au champ 4), et à égalité entre structures, la puce la
+  // plus proche du doigt l'emporte sur l'ordre de la Sélection (arbitrages du directeur sur le second contrôle du lot C,
+  // point 4 : J1-18, graine 20, un Tronc couvert par une Étoile ne s'ouvrait pas en touchant sa puce dans la loupe)
   assert.equal(loupeOuverte(sel, E), true);
+  const E2 = 2 * E, nom = r => r.choisi === null ? null : resume({ candidats: [r.choisi] })[0];
+  assert.equal(nom(sousLeDoigt(v, 36.5, 70.5, E2, AIMANT)), 'structure 6');
+  // loin de la puce du Tronc 6, sur une cellule du Tronc 3 : le Tronc 3 (il est seul à cette distance)
+  assert.equal(nom(sousLeDoigt(v, 42.5, 70.5, E2, AIMANT)), 'structure 3');
 });
 
 test('sélection : priorité épingle > cœur > structures, et entre structures l\'ordre de la Sélection', () => {

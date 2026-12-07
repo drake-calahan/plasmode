@@ -231,8 +231,10 @@ export const lignePlanche = (nom, tic) => `${nom} · ${duree(tic)}`;
 
 /** La carte de titre : la page Jour 1 et ses boutons ([Continuer] seulement s'il y a une sauvegarde). */
 export const carteTitre = ({ sauvegarde = false } = {}) => ({ page: pageJour1(), boutons: sauvegarde ? [ETIQUETTES.continuer, ETIQUETTES.commencer] : [ETIQUETTES.commencer] });
-// Les flocons tenus de la carte de fin : « Flocons tenus 2/3 » jusqu'à la cible, « 4 flocons tenus » au-delà (jamais « 4/3 »).
-const flocons = (tenus, cible) => (Math.round(tenus) > Math.round(cible) ? `${entier(tenus)} flocons tenus` : `Flocons tenus ${entier(tenus)}/${entier(cible)}`);
+// Les flocons tenus de la carte de fin : le progrès de l'objectif sur sa cible, « Flocons tenus 2/3 » (vue-ecran.js,
+// floconsFin). Le progrès peut sauter la cible à une même évaluation (deux flocons tenus ensemble) : il est borné à elle,
+// jamais « 4/3 ».
+const flocons = (tenus, cible) => `Flocons tenus ${entier(Math.min(tenus, cible))}/${entier(cible)}`;
 /** La carte de fin (§ 5.7) : `{ cause, tics, pic, tenus, cible }` → { titre, lignes, bouton }. */
 export function carteFin({ cause = 'finDatee', tics = 0, pic = 0, tenus = 0, cible = 0 } = {}) {
   return {

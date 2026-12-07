@@ -107,8 +107,10 @@ test('J1-16 : les modèles de phrase (addition, trésor, Délié, objectif, verr
   assert.equal(T.delie(1, 0), 'Délié : 1 corps délié, ± 0 S');
   assert.equal(T.delie(1, 0.4), 'Délié : 1 corps délié, ± 0 S');
   assert.equal(T.delie(1, -0.2), 'Délié : 1 corps délié, ± 0 S');
-  // la carte de fin ne compte pas au-delà de la cible : « 4 flocons tenus », jamais « 4/3 » (banc, ctr-souris, ctr-fin)
-  assert.deepEqual(T.carteFin({ cause: 'objectif', tics: 1400, pic: 300, tenus: 4, cible: 3 }).lignes[2], '4 flocons tenus');
+  // la carte de fin ne compte pas au-delà de la cible, jamais « 4/3 » (banc, ctr-souris, ctr-fin) ; elle compte le progrès
+  // de l'objectif (floconsFin), borné à la cible : la branche « 4 flocons tenus » était morte (arbitrages du directeur sur
+  // le second contrôle du lot C, point 4) ; un progrès qui saute la cible (deux flocons tenus à la même évaluation) s'y arrête
+  assert.deepEqual(T.carteFin({ cause: 'objectif', tics: 1400, pic: 300, tenus: 4, cible: 3 }).lignes[2], 'Flocons tenus 3/3');
   assert.deepEqual(T.carteFin({ cause: 'objectif', tics: 1400, pic: 300, tenus: 3, cible: 3 }).lignes[2], 'Flocons tenus 3/3');
   assert.deepEqual(T.carteFin({ cause: 'finDatee', tics: 4800, pic: 300, tenus: 1, cible: 3 }).lignes[2], 'Flocons tenus 1/3');
   assert.deepEqual(T.objectifAbrege({ progres: 1, cible: 3, resteTics: 4800 }), ['Flocons tenus 1/3', 'hors le premier · 8:00']);

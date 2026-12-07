@@ -123,17 +123,21 @@ export function selectionner(vue, x, y, echelle, aimant) {
  * Le choix dans la loupe de sélection (§ 6.4 : « choisit sous le doigt ») : parmi les candidats du toucher (x, y), à
  * l'échelle de la loupe, celui dont la forme dessinée est la plus proche du doigt, à `aimant` px au plus : le glyphe d'une
  * épingle (RAYON_EPINGLE px), le disque du cœur, le carré d'une cellule de l'empreinte d'une structure ; à égalité, l'ordre
- * de la priorité. Rend `{ choisi, selection }` : choisi est null quand aucune forme n'est sous le doigt (le doigt est alors
+ * de la priorité, sauf entre deux structures : celle dont la puce est la plus proche du doigt. Rend `{ choisi, selection }` : choisi est null quand aucune forme n'est sous le doigt (le doigt est alors
  * sur le sol, un flocon ou une tache) ; selection est celle de selectionner au même point.
  */
 export function sousLeDoigt(vue, x, y, echelle, aimant) {
   const selection = selectionner(vue, x, y, echelle, aimant), a = fini(aimant) && aimant > 0 ? aimant : 0;
-  let choisi = null, dMin = Infinity;
+  let choisi = null, dMin = Infinity, puceMin = Infinity;
   for (const c of selection.candidats) {
     const d = c.genre === 'epingle' ? Math.max(0, c.distance - RAYON_EPINGLE)
       : c.genre === 'coeur' ? Math.max(0, c.distance - rayonCoeur(vue, c.rang) * echelle)
         : c.distance * echelle;
-    if (d <= a && d < dMin) { choisi = c; dMin = d; }
+    if (d > a) continue;
+    // entre deux structures à égalité, la puce la plus proche du doigt (la puce est dessinée ; la cellule d'une puce peut
+    // être donnée à une autre structure au champ 4, qui serait sinon toujours choisie par l'ordre de la Sélection)
+    const puce = c.genre === 'structure' ? distanceCellule(x, y, c.x, c.y) : Infinity;
+    if (d < dMin || (d === dMin && choisi !== null && choisi.genre === 'structure' && c.genre === 'structure' && puce < puceMin)) { choisi = c; dMin = d; puceMin = puce; }
   }
   return { choisi, selection };
 }
