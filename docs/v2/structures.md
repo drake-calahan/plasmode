@@ -825,6 +825,26 @@ lu ainsi, l'obstacle sans bruit dépasse 0,2 (6 retours pour 24 vies au lieu de 
 vue » de l'outil donne les deux comptes, par type ; ponts et charnières n'ont aucun nom repris en moins de 30 s (leur fin
 vient 55 passes après la dernière observation).
 
+**Lot 0b : retours par vie dans la lecture stricte** (décision du directeur, cahier du jalon 1, § 7.4 : un nom repris
+moins de 30 s après sa sortie de la liste visible est un retour, l'absence comptée depuis la sortie de la liste). L'outil
+ne voyait plus aucun événement depuis la tâche 6 du lot 0b : il ne gardait que ceux des tics multiples de 10, et la passe
+de l'organisme 1 a lieu aux tics ≡ 1 (« troncs annoncés 0 ») ; il les accumule désormais jusqu'à sa mesure. Après la
+tâche 13 et les restes du contrôle, graines 7 à 9, 600 s, bruit 0 (`node tools/stabilite-structures.mjs --scene
+obstacle|jeu --graines 7,8,9`), retours par vie dans la lecture stricte (entre parenthèses, l'absence depuis la dernière
+observation) :
+
+| scène | troncs (annoncés, retours, noms repris < 30 s hors de la liste) | ponts | charnières |
+|---|---|---|---|
+| obstacle | 0,04 (0,04) — 22, 1, 0 | 0,22 (0,22) — 29, 7, 0 | 0,22 (0,22) — 27, 7, 0 |
+| partie de référence | 0,32 (0,22) — 25, 6, 2 | 0,14 (0,14) — 36, 6, 0 | 0,22 (0,22) — 25, 7, 0 |
+
+Le même outil, corrigé de même, sur le code de la tâche 12 (7b74fba, avant D5) : obstacle identique ; partie, troncs
+0,32 (0,22), ponts 0,19 (0,19), charnières 0,22 (0,22). D5 et les démentis par le nœud entier n'ajoutent donc aucun
+retour (un pont de moins dans la partie). Le critère de 0,2 retour par tronc annoncé n'est pas tenu dans la partie sur
+ces trois graines, lu strictement (0,32 : deux troncs repris moins de 30 s après leur sortie de la liste, comptés comme
+des retours), ni sans cette lecture (0,22) ; il l'est dans l'obstacle. Au contrôle (code de 738c4e9, autres mesures), les
+charnières donnaient 0,19 avec les démentis étendus, le tronc 0,25 dans l'obstacle.
+
 | scène | nœuds par passe (variation) | persistance t→t+1 / t+1→t | base seuil seul | troncs < 15 s | renaissances troncs / ponts / charnières | noms repris troncs / ponts / charnières | retours par vie de tronc (absence hors de la liste) | contradictions affichées (charnière et boucle observées toutes deux) | événements / min |
 |---|---|---|---|---|---|---|---|---|---|
 | jeu, 5 graines, bruit 0 | 15,3 (0,20, 1,3 %) | 99,60 / 99,89 % | 99,39 / 99,76 % | 0 % | 0 / 0 / 0 % | 3 / 19 / 15 | 0,15 (0,17) | 0 (257) | 9,2 (1,74 majeurs) |
