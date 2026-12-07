@@ -134,23 +134,17 @@ export function creerJoueurIntentions(monde, org, { phase = 1 } = {}) {
     return d;
   };
   const libre = g => g && !g.epuise && g.reste > 0 && monde.proprio[centre(g)] === 0;
-  // réserve et stock mobile de chaque nutriment dans le corps, relevés à la fin de chaque seconde (avant le tic ≡ 0 mod 10,
-  // dès la première seconde jouée) : les valeurs que portait le bilan à 1 Hz, retiré du jeu (arbitrage 10 du § 7.4 du
-  // cahier du jalon 1), mêmes sommes dans le même ordre ; nulles avant la première seconde, comme lui
-  const stocks = new Float64Array(monde.K);
-  const releverStocks = () => {
-    const P = org.P, m = monde.m, vol = monde.vol;
-    for (let k = 0; k < monde.K; k++) {
-      const phi = monde.phi[k], prov = monde.provision[k], cap = P.capacite[k], capV = P.capaciteVeine[k];
-      let mobile = 0, provision = 0;
-      for (let a = 0; a < org.n; a++) { const i = org.liste[a]; mobile += (cap * m[i] + capV * vol[i]) * phi[i]; provision += prov[i]; }
-      stocks[k] = provision + mobile;
-    }
+  // réserve et stock mobile du nutriment k dans le corps, recomptés depuis le monde à la décision (mineur de la
+  // contre-épreuve, arbitrage 5 du directeur sur la correction du lot A : le joueur ne garde aucun état caché, et un
+  // joueur neuf posé sur un monde restauré décide comme celui qui a joué depuis le début)
+  const stockLibre = k => {
+    const P = org.P, m = monde.m, vol = monde.vol, phi = monde.phi[k], prov = monde.provision[k], cap = P.capacite[k], capV = P.capaciteVeine[k];
+    let mobile = 0, provision = 0;
+    for (let a = 0; a < org.n; a++) { const i = org.liste[a]; mobile += (cap * m[i] + capV * vol[i]) * phi[i]; provision += prov[i]; }
+    return provision + mobile;
   };
-  const stockLibre = k => stocks[k];
   return {
     tic() {
-      if (monde.tic > 0 && monde.tic % 10 === 0) releverStocks();
       if (monde.tic % 20 !== phase || org.n === 0) return;
       const E = org.etat, G = monde.etat.gisements;
       if (E.intentions.length > 0) {

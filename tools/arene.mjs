@@ -163,6 +163,24 @@ export function ordreChronique(tics) {
   for (const k of Object.keys(CHRONIQUE)) { const t = tics[k]; if (t === null || t === undefined || !(t > avant)) return false; avant = t; }
   return true;
 }
+/** La victoire de J1-25 : lieuGagne présent avant la fin de l'acte I (tic 2 400). */
+export const victoireChronique = tics => tics.lieuGagne !== null && tics.lieuGagne !== undefined && tics.lieuGagne < 2400;
+/**
+ * Le jugement d'une graine de J1-25 (arbitrage 5 du 07/12, 14 h 30 : la passe exige la victoire) : chaque instant de
+ * CHRONIQUE à 30 % près, l'ordre strict, et la victoire. Avec les seuils actuels (1 750 × 1,3 = 2 275 < 2 400), la
+ * tolérance sur lieuGagne l'implique déjà ; la condition est écrite pour qu'un recalage futur ne la perde pas.
+ */
+export function jugerChronique(tics) {
+  const ecarts = {};
+  let dansLaTolerance = true;
+  for (const k of Object.keys(CHRONIQUE)) {
+    const t = tics[k];
+    ecarts[k] = t === null || t === undefined ? null : (t - CHRONIQUE[k]) / CHRONIQUE[k];
+    if (ecarts[k] === null || Math.abs(ecarts[k]) > 0.3) dansLaTolerance = false;
+  }
+  const ordre = ordreChronique(tics), victoire = victoireChronique(tics);
+  return { ecarts, ordre, victoire, passe: dansLaTolerance && ordre && victoire };
+}
 /** Le cœur est-il repu avant la victoire ? (les deux instants présents, repu strictement avant lieuGagne) */
 export const repuAvantVictoire = tics => tics.coeurRepu !== null && tics.coeurRepu !== undefined && tics.lieuGagne !== null && tics.lieuGagne !== undefined && tics.coeurRepu < tics.lieuGagne;
 /** Le nombre de graines où le repu doit précéder la victoire, pour n graines (4 sur 5). */
@@ -268,14 +286,8 @@ export const CRITERES = {
           }
         },
       });
-      const ecarts = {};
-      let passe = true;
-      for (const k of Object.keys(CHRONIQUE)) {
-        ecarts[k] = t[k] === null ? null : (t[k] - CHRONIQUE[k]) / CHRONIQUE[k];
-        if (ecarts[k] === null || Math.abs(ecarts[k]) > 0.3) passe = false;
-      }
-      const ordre = ordreChronique(t);
-      return [{ lieu: 'eveil', automate: 'chronique', tics: t, ecarts, ordre, repuAvant: repuAvantVictoire(t), victoire: t.lieuGagne !== null && t.lieuGagne < 2400, passe: passe && ordre, empreinte: empreintePartie(P), temps }];
+      const { ecarts, ordre, victoire, passe } = jugerChronique(t);
+      return [{ lieu: 'eveil', automate: 'chronique', tics: t, ecarts, ordre, repuAvant: repuAvantVictoire(t), victoire, passe, empreinte: empreintePartie(P), temps }];
     },
   },
   28: {

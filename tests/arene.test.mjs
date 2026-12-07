@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 import path from 'node:path';
-import { wilson, regleD13, agreger, ordreChronique, repuAvantVictoire, repuRequis, CHRONIQUE } from '../tools/arene.mjs';
+import { wilson, regleD13, agreger, ordreChronique, repuAvantVictoire, repuRequis, CHRONIQUE, jugerChronique, victoireChronique } from '../tools/arene.mjs';
 import { creerPartie, avancerPartie, empreintePartie, etatPartie } from '../src/jeu/partie.js';
 
 const ARENE = fileURLToPath(new URL('../tools/arene.mjs', import.meta.url));
@@ -53,6 +53,21 @@ test('arène : J1-25, le cœur repu avant la victoire est exigé sur au moins 4 
   assert.equal(repuAvantVictoire({ coeurRepu: null, lieuGagne: 1600 }), false);
   assert.equal(repuAvantVictoire({ coeurRepu: 500, lieuGagne: null }), false);
   assert.equal(repuRequis(5), 4); assert.equal(repuRequis(10), 8);
+});
+
+test('arène : J1-25, la passe d\'une graine exige la victoire (arbitrage 5 du 07/12, 14 h 30), avec la tolérance et l\'ordre', () => {
+  const t = { intentionF1: 269, revelationF2: 649, coeurRepu: 418, coeurAffame: 659, lieuGagne: 1580 };
+  assert.deepEqual({ ...jugerChronique(t), ecarts: undefined }, { ecarts: undefined, ordre: true, victoire: true, passe: true });
+  // sans victoire : ni victoire ni passe, même avec F1 et F2 à l'heure
+  const sans = jugerChronique({ ...t, lieuGagne: null });
+  assert.equal(sans.victoire, false); assert.equal(sans.passe, false); assert.equal(sans.ecarts.lieuGagne, null);
+  // une victoire après la fin de l'acte I (tic 2 400) n'en est pas une
+  assert.equal(victoireChronique({ lieuGagne: 2400 }), false); assert.equal(victoireChronique({ lieuGagne: 2399 }), true);
+  assert.equal(jugerChronique({ ...t, lieuGagne: 2410 }).passe, false);
+  // hors tolérance (F1 à 391 = +30,3 %) ou hors d'ordre : pas de passe, victoire comprise
+  assert.equal(jugerChronique({ ...t, intentionF1: 391 }).passe, false);
+  assert.equal(jugerChronique({ ...t, intentionF1: 390 }).passe, true);
+  assert.equal(jugerChronique({ ...t, revelationF2: 260 }).passe, false);
 });
 
 test('arène : --critere 1 sur une tranche courte écrit une ligne JSON par partie et un résumé ; --agreger réunit des tranches', () => {

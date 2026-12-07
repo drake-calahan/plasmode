@@ -24,3 +24,20 @@ test('J1-08 : dans la boîte, avec du sol à portée, aucune famine dans les 600
   const r = partie08({ source: { scene: 'reference' }, graine: 1, automate: 'inerte', duree: 600 });
   assert.equal(r.famine, null);
 });
+
+// un lieu de test : la goutte de 40 posée sur un seul petit gisement (rayon 2, 2 S par cellule), tenu dès le départ ;
+// le gisement s'épuise et la famine tombe après des secondes comptées (arbitrage 5 du 07/12, 14 h 30 : la mutation
+// « remise à zéro à la famine » doit tuer un essai)
+const petitGisement = () => ({
+  ...sansSol(), nom: 'petitGisement',
+  gisements: [{ numero: 0, x: 52, y: 52, rayon: 2, parCellule: 2, richesse10: 15, odorat: 6 }],
+});
+
+test('J1-08 : une famine après des secondes reliées ne remet pas le compte à zéro ; les secondes d\'avant restent comptées et la part est publiée', () => {
+  const r = partie08({ source: petitGisement(), graine: 1, automate: 'inerte', duree: 300 });
+  assert.equal(r.famine, 129);
+  // les secondes des tics 9 à 119 (12), toutes reliées : le gisement est tenu sous la goutte
+  assert.equal(r.secondesComptees, 12);
+  assert.equal(r.part, 1);
+  assert.equal(r.passe, true);
+});
