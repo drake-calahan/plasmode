@@ -85,3 +85,36 @@ test('cœur repu : la cellule d\'un cœur provisoire repu vise au moins pEmprein
   H.tresor[0] = 0;
   for (let t = 0; t < 10; t++) { avancer(monde); assert.equal(H.repu[0], 0); assert.equal(marques(monde), 0, `tic ${monde.tic} : marque restée`); }
 });
+
+// Plancher d'un cœur repu d'un autre nutriment que le premier (correction 5 du lot A, point 5 ; mutant « seul repu[0] est
+// lu dans tissu.js » de la contre-épreuve, que les deux essais ci-dessus laissaient passer : ils ne font repu que le
+// sucre). Scène dessinée à deux nutriments, acte 2 (plafond du second : 60 S), pointes éteintes, corps de 40 cellules
+// (au-dessus du seuil de détresse) ; le prélèvement du sucre est nul et le trésor de sucre tenu vide, celui du second
+// nutriment tenu au plafond avec un Lobe gras plein : le cœur est repu du second nutriment seulement, et sa cellule
+// garde au moins pEmpreinte.
+test('cœur repu : repu du second nutriment seulement, la cellule du cœur vise au moins pEmpreinte (deux nutriments)', () => {
+  const monde = creerMonde({ largeur: 30, hauteur: 14, graine: 5, nutriments: 2 });
+  installerRegles(monde); monde.etat.acte = 2;
+  const L = monde.L, org = creerCorps(monde, { surcharges: { gExploratrice: 0, gPointe: 0, prelevement: [0, 8] } });
+  for (let x = 3; x <= 12; x++) for (let y = 4; y <= 7; y++) {
+    const i = y * L + x; naitre(monde, org, i, 1);
+    for (let k = 0; k < 2; k++) { monde.phi[k][i] = 1; monde.provision[k][i] = org.P.capaciteReserve[k]; }
+  }
+  const c = 6 * L + 7; placerCoeur(monde, org, c);
+  const H = org.etat.coeurs[0], pI = org.P.pEmpreinte;
+  let repu1 = 0, repu0 = 0, sous = 0, cMin = Infinity;
+  for (let t = 0; t < 400; t++) {
+    H.tresor[1] = plafondCoeur(monde, org, 1, 0); H.tresor[0] = 0;
+    for (let a = 0; a < org.n; a++) { const i = org.liste[a]; monde.provision[1][i] = 2 * org.P.capaciteReserve[1] * monde.m[i]; }
+    avancer(monde);
+    assert.equal(monde.travail.detresseH[0], 0, `tic ${monde.tic} : cœur en détresse (corps de ${org.n} cellules)`);
+    if (t < 200) continue;
+    repu0 += H.repu[0]; repu1 += H.repu[1];
+    if (H.repu[1] !== 1) continue;
+    if (monde.cible[c] < pI - 1e-12) sous++; if (monde.cible[c] < cMin) cMin = monde.cible[c];
+  }
+  assert.equal(repu0, 0, 'jamais repu de sucre');
+  assert.ok(repu1 >= 190, `repu du second nutriment (${repu1} tics sur 200)`);
+  assert.equal(sous, 0, `cible de la cellule du cœur repu du second nutriment sous pEmpreinte pendant ${sous} tics (min ${cMin})`);
+  assert.equal(monde.proprio[c], org.id, 'la cellule du cœur est vivante');
+});
