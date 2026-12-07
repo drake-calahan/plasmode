@@ -1,0 +1,149 @@
+// B3 (cahier du J1, § 5.4, § 5.7, § 7.6) : lentilles.js, la toile 2D au-dessus de la toile WebGL. La lentille Flux
+// (débit des tronçons épais, reste des gisements révélés, Revenu près du cœur ; les étiquettes qui se chevauchent se
+// cachent, toujours celle du plus faible débit) ; les épingles (glyphe de 8 px), les taches floues, la flèche du cœur
+// affamé (toujours, sans lentille), les contours des structures ; le cœur (disque de 0,6 cellule, 1 cellule gonflé) et le
+// Lobe gras (contour des cellules de lobeDe), que la peau ne reçoit pas. Sous Node : la scène (ce qui se dessine, en px
+// de l'écran) et les appels faits à un contexte 2D factice ; l'image elle-même est jugée au banc (J1-19, lot C).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { etiquettesFlux, contour, scene, creerLentilles, largeurTexte, TAILLE_TEXTE, HAUTEUR_ETIQUETTE } from '../src/interface/lentilles.js';
+import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
+import { creerLecteur } from '../src/interface/lecteur-trame.js';
+import { lobeDe, LOBE_MAX } from '../src/interface/vue-ecran.js';
+import { disposition } from '../src/interface/hud.js';
+import { trameEveil, segment } from './aides/eveil-trame.mjs';
+import { creerDocument } from './aides/dom.mjs';
+import { relever, decrireManques } from './aides/lexique.mjs';
+
+const lecteur = creerLecteur();
+const vueDe = o => lecteur.lire(trameEveil(o));
+const camera = () => {
+  const c = creerCamera({ largeur: 104, hauteur: 104 });
+  redimensionner(c, 823, 707, disposition(823, 707).marges); poserBoite(c, { cx: 52, cy: 52, rayon: 50 });
+  return c;
+};
+const E = 7.07;   // px par cellule au palier × 1 à 823 × 707
+const proche = (a, b, eps = 1e-6) => Math.abs(a - b) < eps;
+const BASE = { tic: 600, bilan: { S: { revenu: 15, entretien: -2, pertes: 0, echanges: 0, surplus: 13, arrondi: 0, ecart: 0 } },
+  coeurs: [{ x: 52, y: 52, tresor: [20, 0, 0], plafond: [60, 0, 0], repu: 1 }] };
+const TRONCONS = [
+  { x0: 20, y0: 40, x1: 30, y1: 40, debit: 40.4, classe: 2 },   // A : posée
+  { x0: 20, y0: 41, x1: 30, y1: 41, debit: 12, classe: 1 },     // B : sous A, plus faible : cachée
+  { x0: 62, y0: 52, x1: 74, y1: 52, debit: 30, classe: 2 },     // C : sur le reste de F1, posé avant elle : cachée
+  { x0: 40, y0: 60, x1: 44, y1: 60, debit: 5, classe: 1 },      // D : seule : posée
+];
+
+test('B3 : la lentille Flux — restes et Revenu d\'abord, puis les tronçons par débit décroissant ; un chevauchement cache le plus faible', () => {
+  const v = vueDe({ ...BASE, troncons: TRONCONS }), cam = camera();
+  const { posees, cachees } = etiquettesFlux(v, cam);
+  assert.deepEqual(posees.map(e => [e.genre, e.texte]), [['gisement', '299 S'], ['gisement', '234 S'], ['revenu', '+ 15 S repu'], ['troncon', '40'], ['troncon', '5']]);
+  assert.deepEqual(cachees.map(e => [e.genre, e.texte]), [['troncon', '30'], ['troncon', '12']]);
+  // le reste d'un gisement sur son centre ; le débit au milieu du tronçon ; le Revenu sous le cœur, sans le couvrir
+  const f1 = versEcran(cam, 68.5, 52.5), a = versEcran(cam, 25.5, 40.5), coeur = versEcran(cam, 52.5, 52.5);
+  assert.ok(proche(posees[1].x, f1.x) && proche(posees[1].y, f1.y));
+  assert.ok(proche(posees[3].x, a.x) && proche(posees[3].y, a.y));
+  const revenu = posees[2];
+  assert.ok(proche(revenu.x, coeur.x) && revenu.y - revenu.h / 2 > coeur.y + 0.6 * E, 'le Revenu se pose sous le disque du cœur');
+  for (const e of posees) assert.equal(e.h, HAUTEUR_ETIQUETTE);
+  // deux étiquettes posées ne se chevauchent pas, hors restes et Revenu, qui se posent d'abord
+  const chevauche = (p, q) => Math.abs(p.x - q.x) < (p.l + q.l) / 2 && Math.abs(p.y - q.y) < (p.h + q.h) / 2;
+  const troncons = posees.filter(e => e.genre === 'troncon');
+  for (const t of troncons) for (const q of posees) if (q !== t) assert.ok(!chevauche(t, q), `${t.texte} et ${q.texte}`);
+  for (const c of cachees) assert.ok(posees.some(q => chevauche(c, q) && (q.genre !== 'troncon' || q.debit >= c.debit)), `${c.texte} cachée par plus fort`);
+  // sans le cœur repu, pas de « repu » ; rien n'est écrit sur une tache floue
+  const w = vueDe({ ...BASE, coeurs: [{ x: 52, y: 52, tresor: [20, 0, 0], plafond: [60, 0, 0] }] });
+  assert.equal(etiquettesFlux(w, cam).posees.find(e => e.genre === 'revenu').texte, '+ 15 S');
+  assert.ok(etiquettesFlux(w, cam).posees.every(e => e.genre !== 'tache'));
+  // la largeur d'une étiquette vient de la mesure donnée (la toile mesure dans le navigateur)
+  assert.equal(etiquettesFlux(w, cam, { mesurer: t => 100 + t.length }).posees[0].l, 105);
+  assert.equal(largeurTexte('299 S'), 48);
+});
+
+test('B3 : contour — les côtés des cellules d\'un ensemble qui touchent le dehors (bord de la maille compris)', () => {
+  const v = vueDe({}), W = v.W, i = (x, y) => y * W + x;
+  const cle = s => s.map(t => t.join(',')).sort();
+  // un carré de 2 × 2 : 8 côtés
+  assert.deepEqual(cle(contour(v, [i(10, 10), i(11, 10), i(10, 11), i(11, 11)])), cle([
+    [10, 10, 11, 10], [11, 10, 12, 10], [10, 12, 11, 12], [11, 12, 12, 12], [10, 10, 10, 11], [10, 11, 10, 12], [12, 10, 12, 11], [12, 11, 12, 12]]));
+  // un L de trois cellules : 8 côtés ; une cellule au coin de la maille : 4
+  assert.equal(contour(v, [i(5, 5), i(6, 5), i(5, 6)]).length, 8);
+  assert.equal(contour(v, [i(0, 0)]).length, 4);
+  assert.deepEqual(contour(v, []), []);
+});
+
+test('B3 : la scène — épingles de 8 px et cibles en attente, taches floues, cœur de 0,6 cellule (1 gonflé), Lobe gras, contours', () => {
+  const cam = camera();
+  const monde = { ...BASE, structures: [{ numero: 7, t: 'tronc', cellules: segment(56, 52, 63, 52) }], epingles: [{ numero: 3, x: 68, y: 52, type: 1 }, { numero: 4, x: 40, y: 80, type: 2 }],
+    jetons: { libres: 0, verrous: [{ fin: 640, x: 30, y: 30, type: 2 }] }, corps: [...segment(45, 52, 63, 52), ...segment(52, 45, 52, 59)] };
+  let v = vueDe(monde);
+  let s = scene(v, { feuille: null, lentille: 0, ruban: null }, cam, { emergences: [] });
+  const p3 = versEcran(cam, 68.5, 52.5);
+  assert.deepEqual(s.epingles.map(e => [e.type, e.attente, e.r]), [['gisement', false, 8], ['etendue', false, 8], ['etendue', true, 8]]);
+  assert.ok(proche(s.epingles[0].x, p3.x) && proche(s.epingles[0].y, p3.y));
+  assert.deepEqual(s.taches.map(t => Math.round(t.r / E)), [8, 8, 8]);
+  // le cœur : un disque centré sur sa cellule, 0,6 cellule ; gonflé (trésor ≥ plafond) : 1 cellule
+  const c = versEcran(cam, 52.5, 52.5);
+  assert.equal(s.coeurs.length, 1);
+  assert.ok(proche(s.coeurs[0].x, c.x) && proche(s.coeurs[0].y, c.y) && proche(s.coeurs[0].r, 0.6 * E) && !s.coeurs[0].gonfle);
+  v = vueDe({ ...monde, coeurs: [{ x: 52, y: 52, tresor: [60, 0, 0], plafond: [60, 0, 0] }] });
+  s = scene(v, { feuille: null, lentille: 0, ruban: null }, cam, { emergences: [] });
+  assert.ok(proche(s.coeurs[0].r, E) && s.coeurs[0].gonfle);
+  // le Lobe gras : le contour des cellules que rend lobeDe, en px
+  const lobe = new Int32Array(LOBE_MAX), n = lobeDe(v, 0, lobe), dans = new Set(lobe.subarray(0, n));
+  let cotes = 0;
+  for (const k of dans) { const x = k % v.W, y = (k - x) / v.W; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!dans.has((y + dy) * v.W + x + dx)) cotes++; }
+  assert.ok(n > 5);
+  assert.equal(s.lobes.length, cotes);
+  const [x0, y0] = s.lobes[0], m = versEcran(cam, 0, 0);
+  assert.ok(proche(((x0 - m.x) / E) % 1, 0, 1e-6) || proche(((x0 - m.x) / E) % 1, 1, 1e-6), 'les côtés suivent la grille des cellules');
+  assert.ok(Number.isFinite(y0));
+  // les contours : la structure d'une première apparition, et celle de la feuille ouverte
+  assert.deepEqual(s.contours, []);
+  s = scene(v, { feuille: { genre: 'structure', numero: 7, rang: 0 }, lentille: 0, ruban: null }, cam, { emergences: [] });
+  assert.deepEqual(s.contours.map(k => [k.numero, k.segments.length, k.choisi, k.emergence]), [[7, 18, true, false]]);
+  s = scene(v, { feuille: null, lentille: 0, ruban: null }, cam, { emergences: [{ numero: 7, nom: 'Tronc', x: 59, y: 52, rang: 0 }] });
+  assert.deepEqual(s.contours.map(k => [k.numero, k.choisi, k.emergence]), [[7, false, true]]);
+});
+
+test('B3 : la flèche du cœur affamé se voit toujours, sans lentille ; le ruban « Appel » suit le doigt et dit s\'il porte', () => {
+  const cam = camera();
+  let v = vueDe({ ...BASE, coeurs: [{ x: 52, y: 52, tresor: [0, 0, 0], plafond: [60, 0, 0], faim: 3, cible: [68, 52] }] });
+  let s = scene(v, { feuille: null, lentille: 0, ruban: null }, cam);
+  const a = versEcran(cam, 52.5, 52.5), b = versEcran(cam, 68.5, 52.5);
+  assert.ok(s.fleche && proche(s.fleche.x0, a.x) && proche(s.fleche.y0, a.y) && proche(s.fleche.x1, b.x) && proche(s.fleche.y1, b.y));
+  assert.equal(s.fleche.texte, 'Cœur affamé → flocon');
+  assert.equal(s.etiquettes, null, 'sans lentille, aucune étiquette de Flux');
+  // une cible hors des flocons révélés : « Cœur affamé » ; pas affamé (faim 2) ou sans cible : pas de flèche
+  v = vueDe({ ...BASE, coeurs: [{ x: 52, y: 52, faim: 4, cible: [40, 40] }] });
+  assert.equal(scene(v, { lentille: 0 }, cam).fleche.texte, 'Cœur affamé');
+  assert.equal(scene(vueDe({ ...BASE, coeurs: [{ x: 52, y: 52, faim: 2, cible: [68, 52] }] }), { lentille: 0 }, cam).fleche, null);
+  assert.equal(scene(vueDe({ ...BASE, coeurs: [{ x: 52, y: 52, faim: 5 }] }), { lentille: 0 }, cam).fleche, null);
+  // le ruban
+  s = scene(v, { lentille: 0, ruban: { x0: 400, y0: 350, x: 500, y: 300, valide: true } }, cam);
+  assert.deepEqual(s.ruban, { x0: 400, y0: 350, x1: 500, y1: 300, valide: true, texte: 'Appel' });
+  assert.equal(scene(v, { lentille: 0, ruban: { x0: 400, y0: 350, x: 5, y: 5, valide: false } }, cam).ruban.valide, false);
+  // avec Flux : les étiquettes
+  assert.ok(scene(v, { lentille: 1 }, cam).etiquettes.posees.length > 0);
+  for (const t of ['Cœur affamé → flocon', 'Cœur affamé', 'Appel']) assert.equal(relever(t).length, 0, decrireManques(t, relever(t)));
+});
+
+test('B3 : le dessin — la toile suit l\'écran et sa densité, le cœur et les étiquettes au bon endroit, aucun texte sous 14 px', () => {
+  const document = creerDocument(), toile = document.createElement('canvas'), cam = camera();
+  const lentilles = creerLentilles({ toile, densite: () => 2 });
+  const v = vueDe({ ...BASE, troncons: TRONCONS, coeurs: [{ x: 52, y: 52, tresor: [20, 0, 0], plafond: [60, 0, 0], faim: 3, cible: [68, 52] }] });
+  lentilles.dessiner(v, { feuille: null, lentille: 0, ruban: null }, cam, { largeur: 823, hauteur: 707 });
+  assert.deepEqual([toile.width, toile.height, toile.style.width, toile.style.height], [1646, 1414, '823px', '707px']);
+  const appels = toile.getContext('2d').appels;
+  const c = versEcran(cam, 52.5, 52.5);
+  assert.ok(appels.some(a => a[0] === 'arc' && proche(a[1], c.x) && proche(a[2], c.y) && proche(a[3], 0.6 * E)), 'le disque du cœur');
+  assert.ok(appels.some(a => a[0] === 'setTransform' && a[1] === 2 && a[4] === 2));
+  const textes = () => appels.filter(a => a[0] === 'fillText').map(a => a[1]);
+  assert.ok(textes().includes('Cœur affamé → flocon'));
+  assert.ok(!textes().includes('299 S'), 'sans lentille, pas de reste');
+  appels.length = 0;
+  lentilles.dessiner(v, { feuille: null, lentille: 1, ruban: null }, cam, { largeur: 823, hauteur: 707 });
+  for (const t of ['299 S', '234 S', '+ 15 S', '40', '5']) assert.ok(textes().includes(t), t);
+  for (const t of ['30', '12']) assert.ok(!textes().includes(t), `${t} cachée`);
+  const tailles = appels.filter(a => a[0] === '=font').map(a => Number(/(\d+(?:\.\d+)?)px/.exec(a[1])[1]));
+  assert.ok(tailles.length > 0 && tailles.every(t => t >= TAILLE_TEXTE), tailles.join(', '));
+});

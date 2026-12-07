@@ -54,6 +54,13 @@ export const TOUCHES = Object.freeze({
   Digit6: 'raccourci:6', Digit7: 'raccourci:7', Digit8: 'raccourci:8', Digit9: 'raccourci:9',
 });
 
+/**
+ * La table du J1 (cahier du J1, § 6.5) : celle du socle, plus Maj des deux côtés, l'action « lent » (× 0,5 tant qu'elle
+ * est tenue), émise à l'appui (phase 'bas') et au relâchement (phase 'haut'). La page la passe à creerGestes ; la table du
+ * socle reste telle quelle.
+ */
+export const TOUCHES_J1 = Object.freeze({ ...TOUCHES, ShiftLeft: 'lent', ShiftRight: 'lent' });
+
 const ECART_MIN = 8;                            // px : en deçà, l'écart d'un pincement compte pour 8
 const ZOOM_MAX = 4;                             // un vue:zoom ne dépasse jamais × 4 ni ÷ 4
 const LIGNE = 16, PAGE = 400, CRAN_MAX = 400;   // px : ce que valent une ligne et une page de molette, et la borne d'un cran

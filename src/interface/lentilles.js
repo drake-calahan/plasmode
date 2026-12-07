@@ -1,0 +1,280 @@
+// PLASMODE v2 — la toile 2D au-dessus de la toile WebGL (cahier du J1, § 5.4, § 5.7, § 7.6) : la lentille Flux, les
+// épingles, les taches floues, la flèche du cœur affamé, les contours des structures, et ce que la peau ne reçoit pas :
+// le cœur (un disque centré sur sa cellule, de 0,6 cellule, porté à 1 cellule quand trésor_S ≥ plafond_S) et le Lobe gras
+// (le contour des cellules que rend lobeDe). Les positions viennent de la caméra ; tout se lit dans la trame.
+//
+// Deux couches, comme le bandeau : scene(vue, etat, camera, options) dit ce qui se dessine, en px de l'écran (Node le
+// lit) ; creerLentilles({ toile }).dessiner(...) le pose sur la toile. La lentille Flux (etat.lentille === 1) écrit le
+// débit de chaque tronçon épais en son milieu, le reste de chaque gisement révélé sur son centre et le Revenu du dernier
+// pouls sous le cœur (suivi de « repu » tant qu'il l'est) ; les restes et le Revenu se posent d'abord, puis les tronçons
+// par débit décroissant, et une étiquette qui en chevauche une déjà posée se cache (toujours la plus faible). Rien
+// n'est écrit sur une tache floue. La flèche du cœur affamé se voit toujours, sans lentille.
+import { versEcran } from './camera.js';
+import { RAYON_EPINGLE, rayonCoeur } from './selection.js';
+import { gisementDe, jetonsVus, lobeDe, LOBE_MAX } from './vue-ecran.js';
+import { FAIM_AFFAME } from './observer.js';
+import {
+  VIDE, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_LARGEUR, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON, TA_CLASSE, TA_LARGEUR,
+  TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_REPU, CO_FAIM, CO_CIBLE_X, CO_CIBLE_Y,
+  CO_LARGEUR, CO_LIGNES, BI_REVENU, ST_NUMERO, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT, TR_LARGEUR,
+  TR_LIGNES, NOMS_TYPES_EPINGLE,
+} from './lecteur-trame.js';
+import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteFaim } from './textes/eveil.js';
+
+/** La taille du texte des étiquettes (px) et la hauteur de leur cadre. */
+export const TAILLE_TEXTE = 14, HAUTEUR_ETIQUETTE = 18;
+/** La largeur estimée d'une étiquette sans toile pour la mesurer : 8 px par signe et 4 px de chaque côté. */
+export const largeurTexte = texte => 8 * [...String(texte)].length + 8;
+
+const POLICE = `600 ${TAILLE_TEXTE}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+const DECALAGE_FLECHE = 12;   // px : l'étiquette de la flèche, au-dessus de son milieu
+
+const dedans = (vue, x, y) => Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < vue.W && y < vue.H;
+const chevauche = (p, q) => Math.abs(p.x - q.x) < (p.l + q.l) / 2 && Math.abs(p.y - q.y) < (p.h + q.h) / 2;
+
+// ---------------------------------------------------------------- la lentille Flux
+
+/**
+ * Les étiquettes de la lentille Flux, posées dans l'ordre du § 5.4 : `{ posees, cachees }`, chacune
+ * `{ genre: 'gisement' | 'revenu' | 'troncon', texte, x, y, l, h, debit? }` (x, y : le centre, en px ; l, h : le cadre).
+ * Les restes des gisements révélés (champ 7) et le Revenu (sous le disque du premier cœur) se posent d'abord, sans se
+ * cacher ; puis les tronçons épais (champ 16) par débit décroissant, chacun caché s'il chevauche une étiquette posée.
+ * Une étiquette dont le centre sort de l'écran n'est pas posée. `mesurer(texte)` : la largeur d'une étiquette (la toile
+ * mesure ; largeurTexte par défaut).
+ */
+export function etiquettesFlux(vue, camera, { mesurer = largeurTexte } = {}) {
+  const posees = [], cachees = [], L = camera.largeurEcran, H = camera.hauteurEcran;
+  const etiquette = (genre, texte, wx, wy, extra = {}) => {
+    const p = versEcran(camera, wx, wy);
+    return { genre, texte, x: p.x, y: p.y, l: mesurer(texte), h: HAUTEUR_ETIQUETTE, ...extra };
+  };
+  const visible = e => e.x >= 0 && e.y >= 0 && e.x <= L && e.y <= H;
+  const G = vue.gisements;
+  for (let r = 0; r < GI_LIGNES; r++) {
+    const b = r * GI_LARGEUR;
+    if (G[b + GI_NUMERO] < 0) continue;
+    const e = etiquette('gisement', etiquetteReste(G[b + GI_RESTE]), G[b + GI_X] + 0.5, G[b + GI_Y] + 0.5);
+    if (visible(e)) posees.push(e);
+  }
+  const C = vue.coeurs;
+  for (let r = 0; r < CO_LIGNES; r++) {
+    if (C[r * CO_LARGEUR + CO_X] < 0) continue;
+    const e = etiquette('revenu', etiquetteRevenu(vue.bilan[BI_REVENU], (C[r * CO_LARGEUR + CO_REPU] & 1) === 1), C[r * CO_LARGEUR + CO_X] + 0.5, C[r * CO_LARGEUR + CO_Y] + 0.5);
+    e.y += rayonCoeur(vue, r) * camera.echelle + HAUTEUR_ETIQUETTE;
+    if (visible(e)) posees.push(e);
+    break;
+  }
+  const T = vue.troncons, troncons = [];
+  for (let r = 0; r < TR_LIGNES; r++) {
+    const b = r * TR_LARGEUR;
+    if (T[b + TR_X0] < 0) continue;
+    troncons.push(etiquette('troncon', etiquetteDebit(T[b + TR_DEBIT]), (T[b + TR_X0] + T[b + TR_X1]) / 2 + 0.5, (T[b + TR_Y0] + T[b + TR_Y1]) / 2 + 0.5, { debit: T[b + TR_DEBIT], rang: r }));
+  }
+  troncons.sort((a, b) => b.debit - a.debit || a.rang - b.rang);
+  for (const { rang, ...e } of troncons) {
+    if (!visible(e)) continue;
+    if (posees.some(q => chevauche(e, q))) cachees.push(e); else posees.push(e);
+  }
+  return { posees, cachees };
+}
+
+// ---------------------------------------------------------------- les contours
+
+/**
+ * Le contour d'un ensemble de cellules (des indices de la maille de la vue) : les côtés de ses cellules qui touchent une
+ * cellule hors de l'ensemble ou le bord de la maille, chacun `[x0, y0, x1, y1]` en coordonnées du monde (coins des
+ * cellules ; un côté horizontal va vers la droite, un vertical vers le bas).
+ */
+export function contour(vue, cellules) {
+  const W = vue.W, H = vue.H, dans = new Set(), cotes = [];
+  for (const i of cellules) dans.add(i);
+  for (const i of dans) {
+    const x = i % W, y = (i - x) / W;
+    if (y === 0 || !dans.has(i - W)) cotes.push([x, y, x + 1, y]);
+    if (y === H - 1 || !dans.has(i + W)) cotes.push([x, y + 1, x + 1, y + 1]);
+    if (x === 0 || !dans.has(i - 1)) cotes.push([x, y, x, y + 1]);
+    if (x === W - 1 || !dans.has(i + 1)) cotes.push([x + 1, y, x + 1, y + 1]);
+  }
+  return cotes;
+}
+// les côtés d'un contour en px de l'écran
+const versPx = (camera, cotes) => cotes.map(([x0, y0, x1, y1]) => { const a = versEcran(camera, x0, y0), b = versEcran(camera, x1, y1); return [a.x, a.y, b.x, b.y]; });
+function ligneStructure(vue, numero) {
+  for (let r = 0; r < ST_LIGNES; r++) if (vue.structures[r * ST_LARGEUR + ST_NUMERO] !== VIDE && vue.structures[r * ST_LARGEUR + ST_NUMERO] === numero) return r;
+  return -1;
+}
+// les cellules que le champ 4 donne au rang r + 1
+function cellulesDuRang(vue, r) {
+  const l = [];
+  for (let i = 0; i < vue.N; i++) if (vue.structure[i] === r + 1) l.push(i);
+  return l;
+}
+
+// ---------------------------------------------------------------- la scène
+
+const lobe = new Int32Array(LOBE_MAX);
+
+/**
+ * Ce que la toile dessine, en px de l'écran. `etat` : controle.etat() (feuille, lentille, ruban) ; `options.emergences` :
+ * les puces des premières apparitions (actives() du suivi de hud.js), dont la structure reçoit son contour. Rend
+ * `{ taches: [{ x, y, r, classe }], epingles: [{ x, y, r, type, attente }], coeurs: [{ x, y, r, gonfle }], lobes:
+ * [côtés], contours: [{ numero, segments, choisi, emergence }], fleche: { x0, y0, x1, y1, texte } | null, ruban:
+ * { x0, y0, x1, y1, valide, texte } | null, etiquettes: { posees, cachees } | null }`. Les épingles ont le glyphe de 8 px
+ * de la sélection ; les cibles en attente des jetons verrouillés (champ 10) suivent, en attente. La flèche part du cœur
+ * affamé (faim ≥ 3) vers la cible de sa migration.
+ */
+export function scene(vue, etat = {}, camera, { emergences = [], mesurer } = {}) {
+  const e = etat ?? {}, ech = camera.echelle;
+  const centre = (x, y) => versEcran(camera, x + 0.5, y + 0.5);
+  const taches = [], T = vue.taches;
+  for (let r = 0; r < TA_LIGNES; r++) {
+    const b = r * TA_LARGEUR;
+    if (T[b + TA_NUMERO] < 0) continue;
+    const p = centre(T[b + TA_CX], T[b + TA_CY]);
+    taches.push({ x: p.x, y: p.y, r: T[b + TA_RAYON] * ech, classe: T[b + TA_CLASSE] });
+  }
+  const epingles = [], P = vue.epingles;
+  for (let r = 0; r < EP_LIGNES; r++) {
+    const b = r * EP_LARGEUR;
+    if (P[b + EP_NUMERO] === VIDE) continue;
+    const p = centre(P[b + EP_X], P[b + EP_Y]);
+    epingles.push({ x: p.x, y: p.y, r: RAYON_EPINGLE, type: NOMS_TYPES_EPINGLE[P[b + EP_TYPE]] ?? 'etendue', attente: false });
+  }
+  for (const a of jetonsVus(vue).attentes) {
+    const p = centre(a.x, a.y);
+    epingles.push({ x: p.x, y: p.y, r: RAYON_EPINGLE, type: NOMS_TYPES_EPINGLE[a.type] ?? 'etendue', attente: true });
+  }
+  const coeurs = [], lobes = [], C = vue.coeurs;
+  let fleche = null;
+  for (let r = 0; r < CO_LIGNES; r++) {
+    const b = r * CO_LARGEUR;
+    if (C[b + CO_X] < 0) continue;
+    const rayon = rayonCoeur(vue, r), p = centre(C[b + CO_X], C[b + CO_Y]);
+    coeurs.push({ x: p.x, y: p.y, r: rayon * ech, gonfle: rayon > 0.6 });
+    const n = lobeDe(vue, r, lobe);
+    if (n > 0) lobes.push(...versPx(camera, contour(vue, lobe.subarray(0, n))));
+    const cx = C[b + CO_CIBLE_X], cy = C[b + CO_CIBLE_Y];
+    if (fleche === null && C[b + CO_FAIM] >= FAIM_AFFAME && cx >= 0 && cy >= 0) {
+      const q = centre(cx, cy), versFlocon = dedans(vue, cx, cy) && gisementDe(vue, cy * vue.W + cx) >= 0;
+      fleche = { x0: p.x, y0: p.y, x1: q.x, y1: q.y, texte: etiquetteFaim(versFlocon) };
+    }
+  }
+  // les contours : la structure de la feuille ouverte, et celles des premières apparitions
+  const contours = [], faits = new Set();
+  const ajouter = (numero, choisi, emergence) => {
+    if (faits.has(numero)) return;
+    const r = ligneStructure(vue, numero);
+    if (r < 0) return;
+    faits.add(numero);
+    contours.push({ numero, segments: versPx(camera, contour(vue, cellulesDuRang(vue, r))), choisi, emergence });
+  };
+  if (e.feuille && e.feuille.genre === 'structure') ajouter(e.feuille.numero, true, false);
+  for (const a of emergences) ajouter(a.numero, false, true);
+  const ruban = e.ruban ? { x0: e.ruban.x0, y0: e.ruban.y0, x1: e.ruban.x, y1: e.ruban.y, valide: !!e.ruban.valide, texte: ETIQUETTES.appel } : null;
+  const etiquettes = e.lentille === 1 ? etiquettesFlux(vue, camera, mesurer ? { mesurer } : {}) : null;
+  return { taches, epingles, coeurs, lobes, contours, fleche, ruban, etiquettes };
+}
+
+// ---------------------------------------------------------------- le dessin
+
+const COULEURS = {
+  tache: ['rgba(214, 196, 120, 0.22)', 'rgba(214, 196, 120, 0.3)', 'rgba(214, 196, 120, 0.38)'],
+  epingle: '#f4ead0', epingleBord: 'rgba(20, 16, 10, 0.85)', coeur: 'rgba(255, 214, 92, 0.92)', coeurBord: 'rgba(80, 50, 10, 0.9)',
+  lobe: 'rgba(255, 214, 92, 0.75)', contour: 'rgba(240, 232, 205, 0.85)', choisi: '#ffffff', fleche: '#ffcf5a',
+  ruban: 'rgba(240, 232, 205, 0.9)', rubanNon: 'rgba(240, 232, 205, 0.4)', fond: 'rgba(16, 13, 9, 0.78)', texte: '#f4ead0',
+};
+
+/**
+ * La toile des lentilles, posée sur la toile WebGL, de même taille. `densite()` : les pixels physiques par pixel CSS.
+ * `dessiner(vue, etat, camera, { largeur, hauteur, emergences })` redimensionne la toile à l'écran, efface et dessine la
+ * scène ; rend la scène.
+ */
+export function creerLentilles({ toile, densite = () => globalThis.devicePixelRatio || 1 } = {}) {
+  const ctx = toile.getContext('2d');
+  const mesurer = texte => {
+    if (ctx && typeof ctx.measureText === 'function') {
+      ctx.font = POLICE;
+      const m = ctx.measureText(texte);
+      if (m && Number.isFinite(m.width)) return Math.ceil(m.width) + 8;
+    }
+    return largeurTexte(texte);
+  };
+  function segments(liste, couleur, epaisseur, pointille) {
+    if (liste.length === 0) return;
+    ctx.strokeStyle = couleur; ctx.lineWidth = epaisseur; ctx.setLineDash(pointille ? [4, 3] : []);
+    ctx.beginPath();
+    for (const [x0, y0, x1, y1] of liste) { ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); }
+    ctx.stroke();
+  }
+  function texte(t, x, y, l = largeurTexte(t)) {
+    ctx.fillStyle = COULEURS.fond;
+    ctx.fillRect(x - l / 2, y - HAUTEUR_ETIQUETTE / 2, l, HAUTEUR_ETIQUETTE);
+    ctx.fillStyle = COULEURS.texte;
+    ctx.fillText(t, x, y);
+  }
+
+  function dessiner(vue, etat, camera, { largeur = camera.largeurEcran, hauteur = camera.hauteurEcran, emergences = [] } = {}) {
+    const d = densite() || 1, l = Math.max(1, Math.round(largeur * d)), h = Math.max(1, Math.round(hauteur * d));
+    if (toile.width !== l) toile.width = l;
+    if (toile.height !== h) toile.height = h;
+    if (toile.style) { toile.style.width = `${largeur}px`; toile.style.height = `${hauteur}px`; }
+    const s = scene(vue, etat, camera, { emergences, mesurer });
+    if (!ctx) return s;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, l, h);
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.font = POLICE; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    // les taches floues : un disque fondu, plus dense pour une classe plus riche
+    for (const t of s.taches) {
+      const g = typeof ctx.createRadialGradient === 'function' ? ctx.createRadialGradient(t.x, t.y, 0, t.x, t.y, t.r) : null;
+      const couleur = COULEURS.tache[t.classe] ?? COULEURS.tache[0];
+      if (g && typeof g.addColorStop === 'function') { g.addColorStop(0, couleur); g.addColorStop(1, 'rgba(214, 196, 120, 0)'); ctx.fillStyle = g; }
+      else ctx.fillStyle = couleur;
+      ctx.beginPath(); ctx.arc(t.x, t.y, t.r, 0, 2 * Math.PI); ctx.fill();
+    }
+    // le Lobe gras, les contours des structures
+    segments(s.lobes, COULEURS.lobe, 1.5, true);
+    for (const c of s.contours) segments(c.segments, c.choisi ? COULEURS.choisi : COULEURS.contour, c.choisi ? 2.5 : 2, false);
+    // le cœur : un disque centré sur sa cellule
+    for (const c of s.coeurs) {
+      ctx.setLineDash([]);
+      ctx.fillStyle = COULEURS.coeur; ctx.strokeStyle = COULEURS.coeurBord; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+    }
+    // les épingles : pleine (Appel sur un gisement), creuse (étendue), pointillée (cible en attente d'un jeton)
+    for (const p of s.epingles) {
+      ctx.setLineDash(p.attente ? [3, 3] : []);
+      ctx.lineWidth = 2; ctx.strokeStyle = p.attente ? COULEURS.epingle : COULEURS.epingleBord;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 2 * Math.PI);
+      if (!p.attente) { ctx.fillStyle = p.type === 'gisement' ? COULEURS.epingle : 'rgba(244, 234, 208, 0.25)'; ctx.fill(); }
+      ctx.stroke();
+      if (!p.attente && p.type !== 'gisement') { ctx.strokeStyle = COULEURS.epingle; ctx.beginPath(); ctx.arc(p.x, p.y, p.r - 3, 0, 2 * Math.PI); ctx.stroke(); }
+    }
+    ctx.setLineDash([]);
+    // la flèche du cœur affamé, toujours
+    if (s.fleche) {
+      const f = s.fleche, a = Math.atan2(f.y1 - f.y0, f.x1 - f.x0), pointe = 10;
+      ctx.strokeStyle = COULEURS.fleche; ctx.fillStyle = COULEURS.fleche; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(f.x0, f.y0); ctx.lineTo(f.x1, f.y1); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(f.x1, f.y1);
+      ctx.lineTo(f.x1 - pointe * Math.cos(a - 0.45), f.y1 - pointe * Math.sin(a - 0.45));
+      ctx.lineTo(f.x1 - pointe * Math.cos(a + 0.45), f.y1 - pointe * Math.sin(a + 0.45));
+      ctx.closePath(); ctx.fill();
+      texte(f.texte, (f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2 - DECALAGE_FLECHE - HAUTEUR_ETIQUETTE / 2, mesurer(f.texte));
+    }
+    // le ruban « Appel »
+    if (s.ruban) {
+      const r = s.ruban;
+      ctx.strokeStyle = r.valide ? COULEURS.ruban : COULEURS.rubanNon; ctx.lineWidth = 6; ctx.setLineDash(r.valide ? [] : [8, 6]);
+      ctx.beginPath(); ctx.moveTo(r.x0, r.y0); ctx.lineTo(r.x1, r.y1); ctx.stroke();
+      ctx.setLineDash([]);
+      texte(r.texte, r.x1, r.y1 - 28, mesurer(r.texte));
+    }
+    // la lentille Flux
+    if (s.etiquettes) for (const e of s.etiquettes.posees) texte(e.texte, e.x, e.y, e.l);
+    return s;
+  }
+
+  return { dessiner };
+}

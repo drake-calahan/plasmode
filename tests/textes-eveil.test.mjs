@@ -1,0 +1,253 @@
+// J1-16 Textes (cahier du J1, § 5.2, § 5.3 ; B4) : tous les textes d'Éveil (page Jour 1, apartés, conseils, étiquettes,
+// modèles de phrase, feuilles) passent le relevé du lexique (tests/aides/lexique.mjs, tel que le directeur l'a fourni ;
+// { carnet: true } pour la voix du carnet) ; chaque aparté et chaque conseil sort une fois, à son événement ; chaque ligne
+// reste affichée 6 s, et deux lignes qui tombent ensemble passent l'une après l'autre (la file du carnet, rejouée sur des
+// trames fabriquées, puis sur les événements de la graine 1 de J1-01 dès que le lot A les aura enregistrés).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { relever, decrireManques } from './aides/lexique.mjs';
+import * as T from '../src/interface/textes/eveil.js';
+import { creerCarnet, memoireLocale, DUREE_LIGNE, LECTURE_ATTENDUE } from '../src/interface/carnet.js';
+import { creerLecteur } from '../src/interface/lecteur-trame.js';
+import { trameEveil } from './aides/eveil-trame.mjs';
+
+const conforme = (texte, options) => { const m = relever(texte, options); assert.equal(m.length, 0, decrireManques(texte, m)); };
+const droit = s => s.replace(/’/g, '\'');
+
+// Les textes du cahier, écrits ici à part du module (§ 5.2 et § 5.3), apostrophes droites.
+const CAHIER = {
+  page: 'Boîte 7, premier jour. Une goutte jaune sur un grain de flocon, quatre autres autour. Elle ne les voit pas encore.',
+  apartes: {
+    gisementRevele: 'Elle a senti un grain avant de le toucher.', coeurRepu: 'Le centre ne grossit plus. Le reste pousse.',
+    coeurAffame: 'Le centre se met en marche vers ce qu\'elle mange.', premierTronc: 'Un de ses chemins épaissit. Tout passe par lui.',
+    lieuGagne: 'Trois grains tenus à la fois. Elle ne lâche plus rien.', finDatee: 'Le soir est venu. Elle n\'a pas tenu ses grains.',
+    inerte: 'Boîte 7 inerte ce matin. Je réensemence.',
+  },
+  conseils: {
+    appel: 'Glisse depuis ton corps vers un flocon.',
+    deuxJetons: 'Deux Appels au plus. Touche une épingle pour la lever, ou glisse encore pour en remplacer une.',
+    atteint: 'Ton Appel est atteint, son jeton revient. Glisse depuis ton corps pour le reposer.',
+    lire: 'Appui long (au doigt) ou survol (à la souris) : lire ce qui est sous le pointeur.',
+    lentille: 'Tab ou le bouton Lentille : voir ce que portent les veines.',
+  },
+};
+
+// Tous les textes du module : ses chaînes (en profondeur), et ses modèles appelés sur des valeurs d'exemple.
+function chaines(v, sortie = []) {
+  if (typeof v === 'string') sortie.push(v);
+  else if (Array.isArray(v)) v.forEach(x => chaines(x, sortie));
+  else if (v && typeof v === 'object') Object.values(v).forEach(x => chaines(x, sortie));
+  return sortie;
+}
+function textesDesModeles() {
+  const t = [];
+  for (const a of [{ revenu: 74.4, entretien: -60.2, pertes: -12, echanges: 0, surplus: 2.2 }, { revenu: 0, entretien: -3, pertes: 0, echanges: 0, surplus: -3 }]) {
+    t.push(T.addition(a), T.additionCourte(a));
+  }
+  t.push(T.tresor(60, 60), T.tresor(12.4, 60), T.delie(1, 3.2), T.delie(2, 14), T.duree(0), T.duree(4799), T.decompteVerrou(60), T.decompteVerrou(7));
+  for (const [p, c, r] of [[0, 3, 4800], [1, 3, 2400], [3, 3, 0]]) t.push(...T.objectifAbrege({ progres: p, cible: c, resteTics: r }));
+  for (const source of ['flocon', 'corps']) for (const calibre of [0, 1, 2, 3]) for (const pas of [0, 1, 12]) t.push(T.phraseCause({ source, pas, calibre }));
+  t.push(T.phraseCause(null));
+  for (let ty = 0; ty < 12; ty++) for (let c = 0; c < 2; c++) t.push(T.nomStructure(ty, c));
+  const vus = [
+    T.feuilleEpingle({ cible: 'flocon', classe: 2, age: 130, verrou: -1 }), T.feuilleEpingle({ cible: 'tache', classe: 1, age: 12, verrou: -1 }),
+    T.feuilleEpingle({ cible: 'sol', age: 0, verrou: -1, leve: true }), T.feuilleCoeur({ tresor: 60, plafond: 60, repu: true, faim: 0, surplus: 2.4 }),
+    T.feuilleCoeur({ tresor: 3, plafond: 60, repu: false, faim: 4, surplus: -7 }), T.feuilleStructure({ t: 0, c: 1, longueur: 23, debit: 14.4, cause: T.phraseCause({ source: 'flocon', pas: 4, calibre: 1 }) }),
+    T.feuilleStructure({ t: 9, c: 0, longueur: 11, debit: null, cause: T.phraseCause(null) }),
+    T.feuilleFlocon({ reste: 181.6, resteInitial: 234, debit: 4.4, tenu: true, distance: 0 }), T.feuilleFlocon({ reste: 481, resteInitial: 481, debit: 0, tenu: false, distance: 7.2 }),
+    T.feuilleTache({ classe: 2, distance: 14.6 }),
+  ];
+  for (const f of vus) t.push(...chaines(f));
+  t.push(...chaines(T.carteLecture({ biomasse: 0.63, concentration: 0.41, stock: 2.25, calibre: 1, debit: 3.7, reste: null, cache: false })));
+  t.push(...chaines(T.carteLecture({ biomasse: 0, concentration: 0, stock: 0, calibre: -1, debit: 0, reste: 120, cache: false })));
+  t.push(...chaines(T.carteLecture({ biomasse: 0, concentration: 0, stock: 0, calibre: -1, debit: 0, reste: null, cache: true })));
+  for (const cause of ['objectif', 'finDatee', 'plusDeCellule', 'plusDeCoeur']) t.push(...chaines(T.carteFin({ cause, tics: 2380, pic: 812, tenus: 3, cible: 3 })));
+  t.push(...chaines(T.carteTitre({ sauvegarde: true })), ...chaines(T.carteTitre({ sauvegarde: false })));
+  t.push(T.vitesse(4, null), T.vitesse(4, 2.6), T.vitesse(0.5, 0.5), T.vitesse(0, null));
+  t.push(...chaines(T.feuilleBilan({ revenu: 74, entretien: -60, pertes: -12, echanges: 0, surplus: 2, arrondi: 1, ecart: 0 }, [70.3, 4.1, -57.2, -2.9, -6, -3.5, 0, -2.5])));
+  t.push(T.dixieme(-57.24), T.etiquetteFaim(true), T.etiquetteFaim(false));
+  for (const nom of ['Tronc', 'Artère', 'Delta', 'Éventail', 'Étoile', 'Avancée', 'Fragment']) t.push(T.lignePlanche(nom, 1234));
+  return t;
+}
+
+test('J1-16 : les textes sont ceux du cahier (page Jour 1, apartés, conseils), en apostrophes typographiques', () => {
+  assert.equal(T.PAGE_JOUR_1.titre, 'Jour 1');
+  assert.equal(droit(T.PAGE_JOUR_1.texte), CAHIER.page);
+  assert.equal(T.pageJour1(), `Jour 1\n${T.PAGE_JOUR_1.texte}`, 'le titre et son texte, séparés par un retour à la ligne');
+  assert.deepEqual(Object.fromEntries(Object.entries(T.APARTES).map(([k, v]) => [k, droit(v)])), CAHIER.apartes);
+  assert.deepEqual(Object.fromEntries(Object.entries(T.CONSEILS).map(([k, v]) => [k, droit(v)])), CAHIER.conseils);
+  for (const s of [...chaines(T), ...textesDesModeles()]) assert.ok(!s.includes('\''), `apostrophe droite dans « ${s} »`);
+});
+
+test('J1-16 : aucun terme hors du lexique dans les textes d\'Éveil, aucun terme interdit dans la voix du carnet', () => {
+  conforme(T.pageJour1(), { carnet: true });
+  for (const s of Object.values(T.APARTES)) conforme(s, { carnet: true });
+  for (const s of Object.values(T.CONSEILS)) conforme(s);
+  const tous = [...chaines(T), ...textesDesModeles()];
+  assert.ok(tous.length > 150, `${tous.length} textes relevés`);
+  for (const s of tous) conforme(s);
+  // la voix du carnet est bien surveillée : un conseil y serait refusé (« jeton »)
+  assert.ok(relever(T.CONSEILS.atteint, { carnet: true }).some(m => m.regle === 'carnet'));
+});
+
+test('J1-16 : les modèles de phrase (addition, trésor, Délié, objectif, verrou, cause, vitesse)', () => {
+  assert.equal(T.addition({ revenu: 74.4, entretien: -60.2, pertes: -12, echanges: 0, surplus: 2.2 }), '+ 74 − 60 − 12 ± 0 = + 2');
+  assert.equal(T.additionCourte({ revenu: 15, entretien: -1.6, pertes: -0.4, echanges: 0, surplus: 13 }), '+ 15 − 2 = + 13');
+  assert.equal(T.tresor(60, 60), '60 / 60 S');
+  assert.equal(T.delie(2, 14), 'Délié : 2 corps déliés, −14 S');
+  assert.equal(T.delie(1, 3.2), 'Délié : 1 corps délié, −3 S');
+  assert.deepEqual(T.objectifAbrege({ progres: 1, cible: 3, resteTics: 4800 }), ['Flocons tenus 1/3', 'hors le premier · 8:00']);
+  for (const l of [T.objectifAbrege({ progres: 3, cible: 3, resteTics: 59 })]) assert.ok(l.join('\n').length <= 40);
+  assert.deepEqual([T.duree(0), T.duree(599), T.duree(600), T.duree(4799)], ['0:00', '0:59', '1:00', '7:59']);
+  assert.equal(T.decompteVerrou(60), 'jeton libre dans 1 pouls');
+  assert.equal(T.decompteVerrou(7), 'jeton libre dans 0:01');
+  assert.equal(T.phraseCause({ source: 'flocon', pas: 4, calibre: 1 }), 'Le débit vient d’un flocon ; il freine le plus à 4 cellules en amont, dans une veine.');
+  assert.equal(T.phraseCause({ source: 'corps', pas: 1, calibre: 0 }), 'Le débit vient de ton corps ; il freine le plus à 1 cellule en amont, dans un capillaire.');
+  assert.equal(T.vitesse(4, null), '× 4');
+  assert.equal(T.vitesse(4, 2.6), '× 4 → × 2,6');
+  assert.equal(T.nomStructure(0, 1), 'Artère');
+  assert.equal(T.nomStructure(1, 1), 'Éventail');
+  assert.equal(T.nomStructure(9, 0), 'Étoile');
+});
+
+// ---------------------------------------------------------------- la file du carnet
+
+// Un essai de la file : des trames fabriquées (événements, épingles), le temps en secondes, l'écran (compteurs du contrôle).
+function essai({ memoire = memoireMorte() } = {}) {
+  const carnet = creerCarnet({ memoire }), lecteur = creerLecteur(), ecran = { lectures: 0, ouverturesFlux: 0, levees: 0, remplacements: 0 };
+  let tampon;
+  return {
+    carnet, ecran,
+    trame(temps, o = {}) { tampon = trameEveil({ tic: Math.round(temps * 10), ...o }, tampon); carnet.trame(lecteur.lire(tampon), temps, ecran); return carnet.avancer(temps); },
+    a: temps => carnet.avancer(temps),
+  };
+}
+function memoireMorte() { const m = new Map(); return { lire: k => (m.has(k) ? m.get(k) : null), ecrire: (k, v) => { m.set(k, v); }, m }; }
+const ev = (type, a1 = 0, a2 = 0, a3 = 0) => ({ type, a1, a2, a3 });
+const cles = carnet => carnet.historique().map(l => l.cle);
+
+test('J1-16 : file du carnet — un aparté par événement, une seule fois ; 6 s chacun ; deux lignes ensemble passent l\'une après l\'autre', () => {
+  const e = essai();
+  e.trame(0, { evenements: [ev('gisementRevele', 0, 1), ev('gisementRevele', 1, 1)] });
+  assert.equal(e.carnet.ligne(), null, 'les gisements révélés au tic 0 n\'ont pas d\'aparté');
+  // au tic 50, deux événements tombent ensemble : l'aparté du flocon, puis celui du cœur repu, 6 s chacun
+  assert.equal(e.trame(5, { evenements: [ev('gisementRevele', 2, 1), ev('coeurRepu', 0, 3, 1)] }).cle, 'gisementRevele');
+  assert.equal(e.a(10.99).cle, 'gisementRevele');
+  assert.equal(e.a(11).cle, 'coeurRepu');
+  // le même événement plus tard : rien de neuf
+  e.trame(12, { evenements: [ev('gisementRevele', 4, 1), ev('coeurRepu', 0, 2, 1)] });
+  assert.equal(e.a(17), null);
+  const h = e.carnet.historique();
+  assert.deepEqual(h.map(l => [l.cle, l.voix, l.debut, l.fin]), [['gisementRevele', 'aparte', 5, 11], ['coeurRepu', 'aparte', 11, 17]]);
+  assert.equal(h[0].texte, T.APARTES.gisementRevele);
+  for (const l of h) assert.equal(l.fin - l.debut, DUREE_LIGNE);
+});
+
+test('J1-16 : file du carnet — un saut de temps fait passer les lignes en file, sans en perdre ni en raccourcir', () => {
+  const e = essai();
+  e.trame(1, { evenements: [ev('coeurAffame', 0, 5000, 1), ev('premierTronc', 7, 52 * 104 + 60), ev('intentionAtteinte', 1, 1)] });
+  e.a(100);
+  const h = e.carnet.historique();
+  assert.deepEqual(h.map(l => l.cle), ['coeurAffame', 'premierTronc', 'lentille', 'atteint']);
+  for (let k = 0; k < h.length; k++) { assert.equal(h[k].fin - h[k].debut, DUREE_LIGNE); if (k) assert.equal(h[k].debut, h[k - 1].fin); }
+  assert.deepEqual(h[1].puce, { identite: 7, cellule: 52 * 104 + 60 }, 'l\'aparté du premier Tronc porte sa puce');
+  assert.equal(h[2].voix, 'conseil');
+});
+
+test('J1-16 : file du carnet — les conseils, leurs déclencheurs et leurs effacements (§ 5.3)', () => {
+  // [Commencer] sans Appel : le premier conseil ; il reste ses 6 s même si l'Appel vient tôt
+  let e = essai();
+  e.carnet.commencer(0);
+  assert.equal(e.a(0).cle, 'appel');
+  e.trame(2, { epingles: [{ numero: 1, x: 68, y: 52 }] });
+  assert.equal(e.a(5.9).cle, 'appel');
+  assert.equal(e.a(6), null);
+  // les deux jetons pris : le deuxième ; effacé avant de sortir par un [Lever] (il attendait derrière un aparté)
+  e = essai();
+  e.carnet.commencer(0);
+  e.trame(1, { epingles: [{ numero: 1, x: 68, y: 52 }] });
+  e.trame(2, { epingles: [{ numero: 1, x: 68, y: 52 }, { numero: 2, x: 72, y: 30 }], evenements: [ev('coeurRepu', 0, 3, 1)] });
+  e.ecran.levees = 1;
+  e.trame(3, { epingles: [{ numero: 2, x: 72, y: 30 }] });
+  e.a(60);
+  assert.deepEqual(cles(e.carnet), ['appel', 'coeurRepu']);
+  // sans [Lever], il sort après l'aparté
+  e = essai();
+  e.trame(2, { epingles: [{ numero: 1, x: 68, y: 52 }, { numero: 2, x: 72, y: 30 }], evenements: [ev('coeurRepu', 0, 3, 1)] });
+  e.a(60);
+  assert.deepEqual(cles(e.carnet), ['coeurRepu', 'deuxJetons']);
+  // 60 s de jeu sans lecture : le conseil de lecture ; une lecture avant l'en dispense
+  e = essai();
+  e.trame(59.9); assert.equal(e.carnet.ligne(), null);
+  e.trame(LECTURE_ATTENDUE / 10);
+  assert.equal(e.carnet.ligne().cle, 'lire');
+  e = essai();
+  e.ecran.lectures = 1;
+  e.trame(30); e.trame(LECTURE_ATTENDUE / 10 + 1);
+  assert.equal(e.carnet.ligne(), null);
+  // premierTronc : son aparté, puis le conseil de la lentille, sauf si Flux a déjà été ouvert
+  e = essai();
+  e.ecran.ouverturesFlux = 1;
+  e.trame(1, { evenements: [ev('premierTronc', 7, 5000)] });
+  e.a(60);
+  assert.deepEqual(cles(e.carnet), ['premierTronc']);
+});
+
+test('J1-16 : file du carnet — un conseil ne revient pas dans les parties suivantes (préférence locale, gardée)', () => {
+  const memoire = memoireMorte();
+  let e = essai({ memoire });
+  e.carnet.commencer(0); e.trame(1, { evenements: [ev('intentionAtteinte', 1, 1)] }); e.a(60);
+  assert.deepEqual(cles(e.carnet), ['appel', 'atteint']);
+  e = essai({ memoire });
+  e.carnet.commencer(0); e.trame(1, { evenements: [ev('intentionAtteinte', 1, 1), ev('coeurRepu', 0, 3, 1)] }); e.a(60);
+  assert.deepEqual(cles(e.carnet), ['coeurRepu'], 'les apartés reviennent à chaque partie, pas les conseils');
+  // une mémoire qui lève (stockage refusé) ne casse rien : les conseils sortent, sans souvenir
+  const casse = { lire() { throw new Error('refusé'); }, ecrire() { throw new Error('refusé'); } };
+  e = essai({ memoire: casse });
+  e.carnet.commencer(0); e.a(60);
+  assert.deepEqual(cles(e.carnet), ['appel']);
+  // sous Node, la mémoire locale par défaut ne trouve pas de localStorage et se tait
+  const m = memoireLocale();
+  assert.equal(m.lire('x'), null);
+  assert.doesNotThrow(() => m.ecrire('x', '1'));
+});
+
+test('J1-16 : file du carnet — la fin : l\'aparté de l\'issue (gagné, fin datée, plus de cellule ou de cœur)', () => {
+  for (const [evenement, cle] of [[ev('lieuGagne'), 'lieuGagne'], [ev('lieuPerdu', 1), 'finDatee'], [ev('lieuPerdu', 2), 'inerte'], [ev('lieuPerdu', 3), 'inerte']]) {
+    const e = essai();
+    e.trame(10, { evenements: [evenement] });
+    assert.equal(e.carnet.ligne().cle, cle);
+    assert.deepEqual(e.carnet.fin(), { cle, texte: T.APARTES[cle] });
+  }
+  assert.equal(essai().carnet.fin(), null);
+});
+
+// La file rejouée sur les événements de la graine 1 de J1-01 (§ 2.1), au temps de jeu (× 1 : 10 tics par seconde).
+const FICHIERS_A = ['../src/jeu/partie.js', '../src/logique/lieux/eveil.json', './donnees/j1-01-g1.json'].map(f => new URL(f, import.meta.url));
+const manquant = FICHIERS_A.find(u => !existsSync(u));
+test('J1-16 : file du carnet rejouée sur les événements de la graine 1 de J1-01', { skip: manquant ? `les trames de J1-01 ne sont pas encore là (${manquant.pathname.split('/').slice(-2).join('/')} manque, lot A)` : false }, async () => {
+  const partie = await import(FICHIERS_A[0]);
+  const lieu = JSON.parse(readFileSync(FICHIERS_A[1], 'utf8')), donnees = JSON.parse(readFileSync(FICHIERS_A[2], 'utf8'));
+  const journal = Array.isArray(donnees) ? donnees : donnees.journal;
+  const p = partie.creerPartie(lieu, { graine: 1, journal }), lecteur = creerLecteur(), carnet = creerCarnet({ memoire: memoireMorte() });
+  const ecran = { lectures: 1, ouverturesFlux: 0, levees: 0, remplacements: 0 };
+  carnet.commencer(0);
+  for (let tic = 0; tic < 4800 && partie.etatPartie(p).etat === 'enCours'; tic++) {
+    partie.avancerPartie(p, 1);
+    for (let pris = partie.prendreTrame(p); pris; pris = partie.prendreTrame(p)) {
+      const vue = lecteur.lire(pris.buffer);
+      carnet.trame(vue, vue.tic / 10, ecran); carnet.avancer(vue.tic / 10);
+      partie.rendreTrame(p, pris.buffer);
+    }
+  }
+  carnet.avancer(1e6);
+  const h = carnet.historique();
+  assert.ok(h.length > 0);
+  assert.equal(new Set(h.map(l => l.cle)).size, h.length, 'chaque ligne sort une fois');
+  for (let k = 0; k < h.length; k++) {
+    assert.equal(h[k].fin - h[k].debut, DUREE_LIGNE);
+    if (k) assert.ok(h[k].debut >= h[k - 1].fin, 'l\'une après l\'autre');
+    conforme(h[k].texte, h[k].voix === 'aparte' ? { carnet: true } : {});
+  }
+});
