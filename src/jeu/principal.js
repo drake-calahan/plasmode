@@ -24,7 +24,7 @@ import {
   creerPartie, soumettreJoueur, avancerPartie, prendreTrame, rendreTrame, etatPartie, journal, restaurerPartie,
   empreintePartie, mesuresPartie,
 } from './partie.js';
-import { creerHorloge, regler, ralentir, avancerHorloge, vitesseAffichee, vitesseEffective } from './horloge.js';
+import { creerHorloge, regler, ralentir, avancerHorloge, vitesseAffichee, vitesseEffective, vitesseChoisie, ecartAffiche } from './horloge.js';
 import { creerEnregistrement } from './enregistrement.js';
 import { creerStockage, supportNavigateur } from './stockage.js';
 import { creerLecteur, PROPRIO_MUR, VIDE, EP_LIGNES, EP_LARGEUR } from '../interface/lecteur-trame.js';
@@ -139,7 +139,7 @@ async function demarrer() {
   const sauverPeriodique = !(BANC && q.get('sauver') === '0');   // &sauver=0 (banc) : seules les sauvegardes forcées (sauver())
 
   // la partie
-  let P = null, prise = null, vue = null, net = true;
+  let P = null, prise = null, vue = null, net = true, trames = 0;
   const lecteur = creerLecteur();
   async function reprise() {
     const r = await enreg.charger();
@@ -158,7 +158,7 @@ async function demarrer() {
     const t = prendreTrame(P);
     if (t === null) return false;
     if (prise !== null) rendreTrame(P, prise.buffer);
-    prise = t; vue = lecteur.lire(t.buffer);
+    prise = t; vue = lecteur.lire(t.buffer); trames++;
     return true;
   }
 
@@ -303,6 +303,29 @@ async function demarrer() {
     enreg.effacer();
   }
 
+  // La surcouche (lentilles.js) et le HUD : ils ne se refont que si ce qu'ils montrent a pu changer depuis la dernière
+  // fois — une trame lue, un geste ou un bouton (controle.version), la caméra, le temps affiché (au quart de seconde : les
+  // décomptes et la durée des puces), la ligne du carnet, la vitesse — ou si une loupe grossit la peau vivante. Sinon
+  // l'image garde la surcouche déjà dessinée et le HUD déjà posé : aucune allocation, aucun travail. `forcer` les refait.
+  // Rend l'instant où la surcouche est finie (le HUD suit).
+  const cle = new Float64Array(12), cleNeuve = new Float64Array(12);
+  let ligneVue = null;
+  function ecran(forcer, ts) {
+    const ligne = carnet.ligne(), choisie = vitesseChoisie(horloge), effective = vitesseEffective(horloge);
+    cleNeuve[0] = trames; cleNeuve[1] = controle.version(); cleNeuve[2] = camera.cx; cleNeuve[3] = camera.cy; cleNeuve[4] = camera.echelle;
+    cleNeuve[5] = camera.largeurEcran; cleNeuve[6] = camera.hauteurEcran; cleNeuve[7] = Math.floor(temps * 4);
+    cleNeuve[8] = choisie; cleNeuve[9] = ecartAffiche(choisie, effective) ? Math.round(effective * 10) : -1; cleNeuve[10] = enJeu ? 1 : 0; cleNeuve[11] = ligne ? ligne.fin : -1;
+    let pareil = !forcer && ligne === ligneVue && !controle.loupeOuverte();
+    for (let k = 0; pareil && k < 12; k++) pareil = cle[k] === cleNeuve[k];
+    if (pareil) return ts;
+    cle.set(cleNeuve); ligneVue = ligne;
+    const etat = controle.etat(), w = camera.largeurEcran, h = camera.hauteurEcran, actives = emergences.actives(vue, temps, ligne), v = vitesseAffichee(horloge);
+    lentilles.dessiner(vue, etat, camera, { largeur: w, hauteur: h, emergences: actives });
+    const tl = maintenant();
+    hud.image(modeleHud({ vue, etat, ligne, temps, vitesse: v, camera, disposition: d, emergences: actives }));
+    return tl;
+  }
+
   // la boucle
   peau.tic(adaptateur.remplir(vue), true); net = false;
   let dernier = 0, coutTic = 0, acc = 0;
@@ -339,10 +362,8 @@ async function demarrer() {
     M.ren.view[2] = camera.echelle / CELL * (toile.width / w);
     M.dessiner(temps);
     const ts = maintenant();
-    const etat = controle.etat();
-    lentilles.dessiner(vue, etat, camera, { largeur: w, hauteur: h, emergences: emergences.actives(vue, temps, carnet.ligne()) });
+    ecran(false, ts);
     servirDemandes();
-    hud.image(modeleHud({ vue, etat, ligne: carnet.ligne(), temps, vitesse: vitesseAffichee(horloge), camera, disposition: d, emergences: emergences.actives(vue, temps, carnet.ligne()) }));
     const tf = maintenant();
     S.surcouche.noter(tf - ts);
     S.image.noter(tf - ti - tp);
@@ -392,7 +413,7 @@ async function demarrer() {
           ticPilote: S.ticPilote.resume(), image: S.image.resume().moy, imageP99: S.image.resume().p99,
           surcouche: S.surcouche.resume(), ticsParImage: { moy: ti.moy, max: ti.pire }, vitesseEffective: vitesseEffective(horloge),
           tramesSautees: mesuresPartie(P).tramesSautees, copie: enreg.mesures().copie, secondes: secondes.slice(),
-          crans: { res: crans.res(), fx: crans.fx(), finesse: crans.finesse }, profil: PROF.key, toile: [toile.width, toile.height],
+          crans: { res: crans.res(), fx: crans.fx(), finesse: crans.finesse }, profil: PROF.key, cran: CRAN, toile: [toile.width, toile.height],
           agents: M.sim.N, ech: +ech.toFixed(3), piste: [M.sim.TW, M.sim.TH],
         },
       };
@@ -401,27 +422,30 @@ async function demarrer() {
     vider() { for (const k in S) S[k].vider(); secondes.length = 0; },
     capture() { M.dessiner(temps); return toile.toDataURL('image/jpeg', 0.9); },
     /**
-     * J1-21 : `n` images enchaînées sans tic, chacune un pas de peau, la composition, la surcouche 2D et le HUD, puis la
-     * lecture d'un pixel (la carte graphique a fini). Rend { image: { moy, p99, pire }, surcouche: { moy, p99 } } en ms.
+     * J1-21 : `n` images enchaînées sans tic, chacune un pas de peau, la composition, l'attente de la carte (lecture d'un
+     * pixel : la carte a fini la composition), la surcouche 2D et le HUD. Rend en ms, par image : { image: { moy, p99, pire }
+     * (la somme des cinq), pas, composition, attente, surcouche: { moy, p99 }, hud: { moy, p99 }, surcoucheHud: { moy, p99 } }.
+     * `forcer` (vrai par défaut) redessine la surcouche et le HUD à chaque image ; faux, ils ne se refont que si ce qu'ils
+     * montrent a changé, comme dans la boucle de la page.
      */
-    chronoImage(n = 60) {
-      const im = creerSerie(), sc = creerSerie(), pp = creerSerie(), co = creerSerie(), px = new Uint8Array(4), gl = M.gl;
+    chronoImage(n = 60, forcer = true) {
+      const im = creerSerie(), pp = creerSerie(), co = creerSerie(), at = creerSerie(), sc = creerSerie(), hu = creerSerie(), sh = creerSerie(), px = new Uint8Array(4), gl = M.gl;
       for (let k = 0; k < n; k++) {
         const t0 = maintenant();
         M.pas(); temps += 1 / 60;
-        const tp = maintenant(); pp.noter(tp - t0);
+        const t1 = maintenant(); pp.noter(t1 - t0);
         M.dessiner(temps);
-        const ts = maintenant(); co.noter(ts - tp);
-        const etat = controle.etat(), w = camera.largeurEcran, h = camera.hauteurEcran;
-        lentilles.dessiner(vue, etat, camera, { largeur: w, hauteur: h, emergences: emergences.actives(vue, temps, carnet.ligne()) });
-        hud.image(modeleHud({ vue, etat, ligne: carnet.ligne(), temps, vitesse: vitesseAffichee(horloge), camera, disposition: d, emergences: emergences.actives(vue, temps, carnet.ligne()) }));
-        sc.noter(maintenant() - ts);
+        const t2 = maintenant(); co.noter(t2 - t1);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-        im.noter(maintenant() - t0);
+        const t3 = maintenant(); at.noter(t3 - t2);
+        const t4 = ecran(forcer, t3); sc.noter(t4 - t3);
+        const t5 = maintenant(); hu.noter(t5 - t4); sh.noter(t5 - t3);
+        im.noter(t5 - t0);
       }
-      const r = im.resume(), s = sc.resume();
-      // pas (peau.pas, téléversement, pas des agents) et composition : temps du processeur, sans attendre la carte
-      return { image: { moy: r.moy, p99: r.p99, pire: r.pire }, surcouche: { moy: s.moy, p99: s.p99 }, pas: pp.resume().moy, composition: co.resume().moy, n };
+      const r = im.resume(), s = sc.resume(), h = hu.resume(), b = sh.resume();
+      return { image: { moy: r.moy, p99: r.p99, pire: r.pire }, pas: pp.resume().moy, composition: co.resume().moy, attente: at.resume().moy,
+        surcouche: { moy: s.moy, p99: s.p99 }, hud: { moy: h.moy, p99: h.p99 }, surcoucheHud: { moy: b.moy, p99: b.p99 }, n,
+        profil: PROF.key, cran: CRAN, agents: M.sim.N };
     },
     journal: () => journal(P),
     empreintes: () => empreintes.slice(),

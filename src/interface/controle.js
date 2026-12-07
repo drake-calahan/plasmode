@@ -64,6 +64,7 @@ export function creerControle({ camera, soumettre = () => {}, regler = () => {},
   let consomme = false;                      // le glisser en cours a fermé un état : il ne fait rien d'autre
   let pincement = false, pinceX = NaN, pinceY = NaN, cumulMolette = 0;
   let enVol = 0;                             // Appels soumis que la trame ne montre pas encore
+  let version = 0;                           // change à chaque geste, bouton ou trame reçus : l'écran se refait alors
   const compte = { lectures: 0, ouverturesFlux: 0, appels: 0, remplacements: 0, levees: 0 };
   const jetons = { libres: 0, pris: 0, verrouilles: 0, prochainLibre: -1, attentes: [] };
 
@@ -192,6 +193,7 @@ export function creerControle({ camera, soumettre = () => {}, regler = () => {},
   // ---------------------------------------------------------------- les gestes reçus
 
   function recevoir(g) {
+    version++;
     switch (g.type) {
       case 'toucher': toucher(g.x, g.y); break;
       case 'intention:debut':
@@ -238,7 +240,7 @@ export function creerControle({ camera, soumettre = () => {}, regler = () => {},
 
   /** La vue de la dernière trame lue : les états dont la cible a disparu se ferment (sauf la feuille d'une épingle levée). */
   function trame(v) {
-    vue = v;
+    vue = v; version++;
     if (v.tic !== ticVu) { ticVu = v.tic; enVol = 0; }
     if (feuille && !feuille.leve) {
       if (feuille.genre === 'epingle' && !cherche(v.epingles, EP_LIGNES, EP_LARGEUR, EP_NUMERO, feuille.numero)) feuille = null;
@@ -265,6 +267,7 @@ export function creerControle({ camera, soumettre = () => {}, regler = () => {},
    * l'état le plus haut se ferme, sans commande), 'fermer'. Rend vrai si le bouton a agi.
    */
   function bouton(nom, k, t) {
+    version++;
     switch (nom) {
       case 'plus': palier(1); return true;
       case 'moins': palier(-1); return true;
@@ -325,5 +328,12 @@ export function creerControle({ camera, soumettre = () => {}, regler = () => {},
     return { feuille, question, loupe, ruban, lecture, pause: vitesse === 0, vitesse, lent: lents > 0, lentille, palier: camera.palier ?? 0, ...compte };
   }
 
-  return { gestes, trame, image, bouton, etat };
+  /** Un compteur qui change dès que l'état de l'écran a pu changer (geste, bouton, trame) : la page ne refait la surcouche
+   * et le HUD que s'il a bougé (ou la caméra, ou le temps affiché). */
+  const versionEtat = () => version;
+
+  /** Une loupe (de sélection ou de lecture) est-elle ouverte ? Elle grossit la peau vivante : l'écran se refait à chaque image. */
+  const loupeOuverteEcran = () => loupe !== null || lecture !== null;
+
+  return { gestes, trame, image, bouton, etat, version: versionEtat, loupeOuverte: loupeOuverteEcran };
 }

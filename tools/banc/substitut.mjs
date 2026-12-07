@@ -3,7 +3,8 @@
 //   powershell -ExecutionPolicy Bypass -File tools\banc.ps1 -Script tools\banc\substitut.mjs -Requete "mute&etape=reference" -Largeur 823 -Hauteur 707
 // Étapes (&etape=…), chacune sous 2 minutes :
 //   reference   la partie de référence et son joueur, 3 600 tics : à chaque 600 tics (6 instants), 60 images enchaînées
-//               (pas de peau + composition + surcouche 2D + HUD, fin de la carte graphique attendue : __v2.chronoImage) ;
+//               (pas de peau, composition, attente de la carte, surcouche 2D, HUD : __v2.chronoImage, publiés à part ;
+//               « force » refait surcouche et HUD à chaque image, « page » comme la boucle de la page) ;
 //               la pire de ces « secondes » (60 images, après 90 images de chauffe) est la pire seconde échantillonnée
 //   eveil       Éveil joué par le scripté d'Éveil, 4 800 tics (au-delà de la victoire), 8 instants : la moyenne
 //   temoin      la v1 (v1.html) au niveau 7, trois organismes, ses 40 premières secondes : à 5, 10, … 40 s de jeu, 60 fois
@@ -36,15 +37,20 @@ export default async (a) => {
       await attendre(300);
       await ralenti(4);
       await lire('window.__v2.chronoImage(90)');   // chauffe : la carte d'un PC change d'horloge selon la charge
-      const m = await lire('window.__v2.chronoImage(60)');
+      const m = await lire('window.__v2.chronoImage(60, true)');    // surcouche et HUD refaits à chaque image
+      const p = await lire('window.__v2.chronoImage(60, false)');   // comme la page : refaits quand ce qu'ils montrent change
       await ralenti(1);
       const i = await lire('window.__v2.info()');
-      points.push({ tic: i.tic, cellules: i.cellules, image: { moy: f3(m.image.moy), p99: f3(m.image.p99), pire: f3(m.image.pire) }, surcouche: { moy: f3(m.surcouche.moy), p99: f3(m.surcouche.p99) }, pas: f3(m.pas), composition: f3(m.composition) });
+      const parts = x => ({ image: f3(x.image.moy), p99: f3(x.image.p99), pas: f3(x.pas), composition: f3(x.composition), attente: f3(x.attente), surcouche: f3(x.surcouche.moy), surcoucheP99: f3(x.surcouche.p99), hud: f3(x.hud.moy), hudP99: f3(x.hud.p99) });
+      points.push({ tic: i.tic, cellules: i.cellules, force: parts(m), page: parts(p), image: { moy: f3(p.image.moy), p99: f3(p.image.p99), pire: f3(p.image.pire) } });
     }
     const info = await lire('window.__v2.info()');
-    return { points, pireSeconde: f3(Math.max(...points.map(p => p.image.moy))), moyenne: f3(points.reduce((s, p) => s + p.image.moy, 0) / points.length),
-      surcouche: { moy: f3(points.reduce((s, p) => s + p.surcouche.moy, 0) / points.length), p99: f3(Math.max(...points.map(p => p.surcouche.p99))) },
-      profil: info.mesures.profil, toile: info.mesures.toile, agents: info.mesures.agents, erreurs: await errs() };
+    const moy = (f) => f3(points.reduce((s, q) => s + f(q), 0) / points.length);
+    const resume = k => ({ image: moy(q => q[k].image), pas: moy(q => q[k].pas), composition: moy(q => q[k].composition), attente: moy(q => q[k].attente),
+      surcouche: moy(q => q[k].surcouche), surcoucheP99: f3(Math.max(...points.map(q => q[k].surcoucheP99))), hud: moy(q => q[k].hud), hudP99: f3(Math.max(...points.map(q => q[k].hudP99))),
+      pireSeconde: f3(Math.max(...points.map(q => q[k].image))) });
+    return { points, force: resume('force'), page: resume('page'), pireSeconde: f3(Math.max(...points.map(q => q.page.image))), moyenne: moy(q => q.page.image),
+      profil: info.mesures.profil, cran: info.mesures.cran, toile: info.mesures.toile, agents: info.mesures.agents, erreurs: await errs() };
   }
 
   if (etape === 'reference') return { substitut: true, j1_21_reference: await instants('index.html?mute&touch&banc&source=reference&automate=joueur&graine=1&vitesse=0&sauver=0&auDela=1', 600, 6) };
@@ -68,18 +74,25 @@ export default async (a) => {
           sim.step = step; ren.draw = draw;
           for (let i = 0; i < 90; i++) { step(P); draw(...D); }   // chauffe, comme pour la v2
           gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, u4);
-          const l = [];
-          for (let i = 0; i < 60; i++) { const t0 = performance.now(); step(P); draw(...D); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, u4); l.push(performance.now() - t0); }
+          const l = [], lp = [], ld = [], la = [];
+          for (let i = 0; i < 60; i++) {
+            const t0 = performance.now(); step(P);
+            const t1 = performance.now(); draw(...D);
+            const t2 = performance.now(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, u4);
+            const t3 = performance.now(); l.push(t3 - t0); lp.push(t1 - t0); ld.push(t2 - t1); la.push(t3 - t2);
+          }
+          const m = v => v.reduce((x, y) => x + y, 0) / v.length;
           l.sort((x, y) => x - y);
-          res(JSON.stringify({ moy: l.reduce((x, y) => x + y, 0) / l.length, p99: l[59], agents: sim.N, toile: [ren.w, ren.h], organismes: (g.info().sp || []).filter(e => e.n > 0).length }));
+          res(JSON.stringify({ moy: m(l), p99: l[59], pas: m(lp), dessin: m(ld), attente: m(la), agents: sim.N, toile: [ren.w, ren.h], organismes: (g.info().sp || []).filter(e => e.n > 0).length }));
         };
         attendre();
       })`);
       await ralenti(1);
       const o = JSON.parse(r);
-      points.push({ seconde: s, moy: f3(o.moy), p99: f3(o.p99), agents: o.agents, toile: o.toile, organismes: o.organismes });
+      points.push({ seconde: s, moy: f3(o.moy), p99: f3(o.p99), pas: f3(o.pas), dessin: f3(o.dessin), attente: f3(o.attente), agents: o.agents, toile: o.toile, organismes: o.organismes });
     }
-    return { substitut: true, j1_21_temoin: { points, moyenne: f3(points.reduce((x, p) => x + p.moy, 0) / points.length) }, erreurs: await errs() };
+    const moy = k => f3(points.reduce((x, p) => x + p[k], 0) / points.length);
+    return { substitut: true, j1_21_temoin: { points, moyenne: moy('moy'), pas: moy('pas'), dessin: moy('dessin'), attente: moy('attente'), seuil: f3(1.3 * moy('moy')) }, erreurs: await errs() };
   }
 
   if (etape === 'j1-23') {
