@@ -9,6 +9,9 @@
 //                   sauvegardées au tic 2 000, reprises dans une page neuve, menées à 4 800 tics
 //   j1-22           J1-22 : le pilote sur le disque de 2 000 cellules, graine 1, 3 000 tics, 3 fois
 //   j1-24           J1-24 : Éveil joué par le scripté à × 4, 3 600 tics (&essai=n pour numéroter l'une des 3 parties)
+//   puce            la puce « Tronc » d'une première apparition et l'étiquette de la flèche de faim (second contrôle du
+//                   lot C, point 4) : Éveil, scripté, graine 1, au téléphone (823 × 707, densité 2, &dpr=1 possible),
+//                   captures aux tics 1 150, 1 200 et 1 250 ; rend la place et la boîte de chaque puce d'apparition
 // Les entrées passent par le navigateur (CDP : souris, toucher, clavier) ; window.__v2 ne sert qu'à lire et au temps.
 const attendre = ms => new Promise(r => setTimeout(r, ms));
 
@@ -217,6 +220,22 @@ export default async (a) => {
     const s = m.secondes.slice(1);   // la première seconde porte le chargement
     const pire = s.reduce((x, e) => Math.max(x, e.ticPilote), 0), moy = s.reduce((x, e) => x + e.ticPilote, 0) / Math.max(1, s.length);
     return { essai: ici.searchParams.get('essai') || 1, tic: i.tic, issue: i.issue, secondes: s.length, ticPiloteParImage: { moy, pireSeconde: pire }, ticsParImageMax: m.ticsParImage.max, ticsParImageMoy: m.ticsParImage.moy, vitesseEffective: s.map(e => e.vitesse), tic_ms: m.tic, pilote: m.pilote, image: m.image, copie: m.copie, crans: m.crans, toile: m.toile, erreurs: await errs() };
+  }
+  if (etape === 'puce') {
+    await a.send('Emulation.setDeviceMetricsOverride', { width: 823, height: 707, deviceScaleFactor: 2, mobile: true });
+    await a.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+    const dpr = ici.searchParams.get('dpr'), suffixe = dpr ? `-dpr${dpr}` : '';
+    await aller(`index.html?mute&touch&banc&source=eveil&automate=eveil&graine=1&vitesse=0&sauver=0${dpr ? `&dpr=${dpr}` : ''}`);
+    const vues = [];
+    let joue = 0;
+    for (const tic of [1150, 1200, 1250]) {
+      await lire(`window.__v2.avancer(${(tic - joue) / 10})`); joue = tic;
+      await attendre(700);
+      await a.shot(`j1-puce-${tic}${suffixe}`);
+      const puces = await lire(`[...document.querySelectorAll('[data-role=emergences] [data-numero]')].map(b => { const r = b.getBoundingClientRect(); return { nom: b.textContent, place: b.getAttribute('data-place'), boite: [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)] }; })`);
+      vues.push({ tic: (await lire('window.__v2.info()')).tic, puces });
+    }
+    return { puce: vues, erreurs: await errs() };
   }
   if (etape === 'mesure') {
     // la page ?mesure en essai court (150 tics par scène, une minute de charge soutenue) : elle va au bout, rend son code
