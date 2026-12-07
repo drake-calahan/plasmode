@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 import path from 'node:path';
-import { wilson, regleD13, agreger } from '../tools/arene.mjs';
+import { wilson, regleD13, agreger, ordreChronique } from '../tools/arene.mjs';
 import { creerPartie, avancerPartie, empreintePartie, etatPartie } from '../src/jeu/partie.js';
 
 const ARENE = fileURLToPath(new URL('../tools/arene.mjs', import.meta.url));
@@ -36,6 +36,13 @@ test('arène : règle D13 — passe ou échoue quand l\'intervalle est d\'un cô
   assert.equal(regleD13(2280, 2400, 0.95, { max: 2400 }).decision, 'passe');
   const r = regleD13(55, 100, 0.5);
   assert.ok(Math.abs(r.estimation - 0.55) < 1e-12 && r.intervalle.length === 2);
+});
+
+test('arène : J1-25 exige l\'ordre des événements de la chronique (F1, F2, repu, affamé, victoire), un instant manquant le rompt', () => {
+  assert.equal(ordreChronique({ intentionF1: 300, revelationF2: 700, coeurRepu: 1200, coeurAffame: 1500, lieuGagne: 2100 }), true);
+  assert.equal(ordreChronique({ intentionF1: 269, revelationF2: 628, coeurRepu: 3030, coeurAffame: 659, lieuGagne: 1560 }), false);
+  assert.equal(ordreChronique({ intentionF1: 300, revelationF2: 290, coeurRepu: 1200, coeurAffame: 1500, lieuGagne: 2100 }), false);
+  assert.equal(ordreChronique({ intentionF1: 300, revelationF2: 700, coeurRepu: null, coeurAffame: 1500, lieuGagne: 2100 }), false);
 });
 
 test('arène : --critere 1 sur une tranche courte écrit une ligne JSON par partie et un résumé ; --agreger réunit des tranches', () => {
