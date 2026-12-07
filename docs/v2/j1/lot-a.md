@@ -861,3 +861,136 @@ essai sur l'arbre d'un commit (mêmes scènes, mêmes durées, mêmes seuils).
   - trésor : à deux nutriments (graine 1 : 5,25 et 276,75 contre 5,4 et 404,1).
 - **Critères manqués** : la clause « 60 s » du cœur en détresse (arbitrage 1). Les critères rejoués (J1-01, 02, 03, 07,
   08, 10, 25, 27, 13a, cas stables de J1-06b) sont tenus. J1-28 et J1-13c ne sont pas rejoués.
+
+## 15. Correction 5 (arbitrages du directeur sur la correction 4, 07/12, 17 h 35 ; cahier, fin du § 7.5)
+
+Un commit par point, « v2 : correction 5 du lot A, … », sur 4ef07ff, dans l'ordre 1 à 5. Chaque chiffre vient d'une
+commande lancée sous `nice -n 19`. Après le point 1 et après le changement de règle du point 2, J1-01, 02, 03, 07, 08
+(Éveil, référence, boîte, avec la taille finale), 10, 25, 27 et `npm test` ont été rejoués ; le point 4 n'a touché
+aucune règle. Bissections dans des copies jetables (`git worktree add --detach`, retirées à la fin). État final (HEAD) :
+`npm test` 540 essais, 531 passent, 9 échecs (§ 15.7) ; `npm run verifier` 95 fichiers, syntaxe correcte.
+
+### 15.1 Point 1 : le chantier « qui plafonne sous le prix » (commit 93c5e10)
+
+- Cause nommée : aucun plafond ni arrondi. La contre-épreuve lisait le chantier après le tic entier ; le transport porte
+  le chantier d'une pointe au prix (comp·mNeuve = 1,5 × 0,5 = 0,75), et l'étape « croissance » du même tic le dépense
+  aussitôt (la cellule neuve reçoit le prix, la mère le reste). Un chantier vu ≥ 0,75 en fin de tic est donc rare par
+  construction ; 0,7495 est la dernière valeur avant une naissance. Boîte de J1-08, graine 5, tics 9 361 à 9 961 :
+  2 naissances (tics 9 520 et 9 737 ; la pointe 5100 a 0,7495 au tic 9 519 et naît au tic 9 520), 14 morts. La
+  contre-épreuve comptait un événement « naissance » que le monde ne publie pas (les naissances se relèvent par les
+  cellules nouvelles).
+- Ce qui empêche la boîte de repousser : seule l'exploratrice élue de son bloc remplit un chantier, à
+  gExploratrice·(φ − phiExploratrice) ≈ 0,3 × 0,15 S/s, et les cellules sans flux se résorbent vers une cible nulle
+  (tissu.js) et meurent de maigreur plus vite.
+- Essai demandé (tests/croissance-seule.test.mjs) : une cellule seule (m 1, φ 1, réserve pleine, cœur), nourrie, avec du
+  sol voisin, fait naître une voisine (gisement sous elle : tic 74 ; gisement seulement à côté : tic 100 ; la naissance
+  est la voisine, ne = tic − 1, m = mNeuve, chantier avant la naissance sous le prix). Il passe à 4ef07ff et à bad09e5 :
+  il n'y a pas de défaut à corriger, donc pas d'échec d'abord. Il mord : le mutant « < » → « <= » au test de maturité du
+  chantier (croissance.js) le fait échouer (2 sur 2). Aucune règle touchée ; batterie identique à 4ef07ff (§ 14.1).
+
+### 15.2 Point 2 : cœur en détresse révisé (commit 16961ac)
+
+- Variante sans détresse mesurée d'abord (bad09e5 + point 1, boîte de J1-08, graines 2 à 5) : boîtes en cours au tic
+  12 000 avec 1, 2, 1, 1 cellules ; séries sous 15 cellules de 2 940, 2 971, 3 149, 2 988 tics (sans naissance : 696,
+  484, 599, 824). La clause n'est pas tenue : la détresse reste.
+- Règle révisée (transport.js ; coeur.js, `COEUR_DETRESSE` = 15, `COEUR_SORTIE` = 20 ; corps.js, champs déclarés
+  `detresse` et `arme` du cœur, écrits dans l'instantané) : plus de dégel (le trésor d'un cœur en détresse reste gelé) ;
+  jamais repu et puits coupé (hK = 0) gardés ; hystérésis : entrée sous 15 cellules, sortie à 20 ; la détresse ne s'arme
+  qu'après un corps compté une fois à 20 cellules ou plus (la graine de 13 cellules d'une référence n'est donc pas en
+  détresse au départ). modele.md, § 3.3 et § 3.9.
+- Essais (tests/detresse.test.mjs) vus en échec d'abord sur 4ef07ff (copie jetable avec la seule constante
+  `COEUR_SORTIE` ajoutée) : seuils et hystérésis sur un corps armé de 24 cellules (15 non, 14 oui, 19 oui, 20 sortie,
+  15 non, 14 oui) ; armement (13 → 8 → 19 non armé, 20 armé, 14 en détresse) ; référence graine 1 avec joueur et graine
+  2 sans : aucun tic en détresse sur 600 (4ef07ff : détresse dès le tic 10, 20 et 90 tics) ; boîte graines 2 à 5 : en
+  détresse jamais repu, trésor ni monté (puits coupé) ni baissé (pas de dégel : 4ef07ff échoue, « le trésor baisse
+  29 tics en détresse », graine 2), perdue ou corps ≥ 15 au tic 12 000, matière exacte : 4 sur 4.
+- **Clause « jamais plus de 60 s sous 15 cellules sans naissance ni fin » : manquée**, seuil inchangé : 781, 1 243,
+  644, 629 tics (4ef07ff : 1 876, 1 804, 1 489, 2 251) ; une série remise à zéro par une naissance donnerait 781, 1 160,
+  266, 629. Au directeur.
+- Suites : recalcul indépendant des lignes (tests/lignes.test.mjs) avec l'hystérésis (cas `detresse` couvert 1 018 fois,
+  plus de cas « dégel ») ; scène de la contre-épreuve du délié (tests/delie.test.mjs) et essai `regler`
+  (tests/commandes.test.mjs) revenus à leur version de bad09e5 (la trajectoire de la référence est de nouveau celle de
+  bad09e5) ; journal de J1-01 graine 1 réenregistré (`node tools/arene.mjs --critere 1 --graines 1-1 --enregistrer
+  tests/donnees/j1-01-g1.json` : nouveaux champs dans l'empreinte ; journal et issue identiques, victoire au tic 1 450).
+- Batterie après le point 2 :
+
+| Critère | Résultat | Tenu |
+|---|---|---|
+| J1-01 victoire (tic), graines 1 à 10 | 1 450 1 530 1 380 1 660 1 690 1 590 1 450 1 400 1 530 1 480 | oui |
+| J1-02 | 10 sur 10 (cellules en fin 30 4 3 13 35 39 1 8 6 5) | oui |
+| J1-03 tA ; tE | 765 755 758 803 765 784 775 752 1 014 874 ; aucun | oui |
+| J1-07 Éveil (10) et boîte (5) | Éveil gagné 10 sur 10 ; boîtes en cours au tic 11 999 avec 148, 286, 139, 225, 219 cellules | oui |
+| J1-08 Éveil, graines 1 à 10 | 1 partout sauf 0,9625 (graine 5) ; sansGisement 0 ; corpsFinal 334 245 381 249 108 357 382 250 355 387 | oui |
+| J1-08 référence, graines 1 à 5 | 1 partout ; sansGisement 176 141 162 138 137 ; corpsFinal 90 156 88 97 93 ; cellulesFinales 151 186 146 187 179 | oui |
+| J1-08 boîte, graines 1 à 5 | 1 partout ; sansGisement 29 278 317 246 258 ; graine 1 en cours (corpsFinal 249), graines 2 à 5 perdues (tics 9 841 plusDeCoeur, 10 272 et 9 495 plusDeCellule, 9 641 plusDeCoeur) | oui |
+| J1-10 premier tronc ; tenu | 341 à 441 ; 1 130 à 1 300 | oui |
+| J1-25 | F1 269 349 319 349 289 ; F2 649 682 737 712 699 ; repu 418 523 508 531 470 ; victoire 1 580 1 650 1 720 1 970 1 780 ; 5 sur 5 | oui |
+| J1-27 | 60 S et 15 S (tests/tresor.test.mjs ; repu aux tics 423 à 466 et 179 à 180) | oui |
+
+### 15.3 Point 3 : essais revenus (commit 99d215e)
+
+- La référence avec le joueur scripté redevient celle de bad09e5 (graines 1 à 5 : masse identique à chaque minute
+  jusqu'au tic 5 100, aucun tic en détresse). **Coupe de tronc (graine 1)** et **structures obstacle (graine 9)**
+  passent de nouveau.
+- **Coupe d'une vraie boucle** : graines 2 à 5 contournées (graine 2 de nouveau) ; graine 1 en échec, comme à bad09e5,
+  pour la cause de la correction 3 (§ 13.6 ; règle 5873746, un corps sans cœur n'absorbe pas : la partie diverge entre
+  250 et 300 s ; à 510 s la boucle retenue (85, 66)-(86, 67) a une route qui porte déjà 0,30 et 0,33 dans le témoin,
+  + 0,006 pour 0,252 coupé, seuil 0,025 ; livraison 1,000 du témoin). Elle ne passait à 4ef07ff que par la divergence
+  de l'ancienne détresse. Aucun contournement, seuil inchangé : au directeur.
+
+### 15.4 Point 4 : bissection des quatre essais d'émergence à l'intérieur de 05807ab (commit 53de730)
+
+Une copie de 05807ab par sous-règle neutralisée, essais de 05807ab rejoués tels quels (a7ef05d : les essais passent).
+
+| Copie | Exploration | Famine 1-5 | Famine 1-20 | Trésor, graine 1 |
+|---|---|---|---|---|
+| 05807ab | échoue (57 cellules à 300 s, graine 2) | échoue (0,397/0,395) | échoue | 10,41/346,74 |
+| sans délié (tDelie toujours −1) | **passe** (77 ; 229, 206, 16, 115, 90 à 600 s) | échoue (écart 0,026) | échoue (graine 6 0,41/0,34) | 10,41/345,81 |
+| sans cœur provisoire | échoue | échoue | échoue | 10,41/346,74 |
+| sans migration de faim | échoue | échoue | échoue | 6,89/257,30 |
+| cœur tué replacé (plus grosses veines) | échoue | **passe** | échoue (graine 6 0,40/0,34) | 10,41/346,74 |
+| onde globale (phase du tic) | échoue | échoue | échoue | 10,41/346,74 |
+| délié et cœur tué ensemble | passe | échoue (0,374/0,400) | échoue (graine 6) | 10,41/345,81 |
+
+- Causes : exploration, le corps délié (pointes gelées) ; famine 1 à 5, le cœur tué jamais replacé ; famine 1 à 20,
+  aucune sous-règle seule ; trésor, le chemin du cœur sous la migration de faim (52 déplacements contre 34 à a7ef05d,
+  détour par (30, 26) vers 210 s, corps de 417 cellules contre 447 à 600 s, second nutriment pris plus tard : 8,65
+  contre 21,38 à 360 s ; le premier monte plus haut, 10,41 contre 5,44), que le retrait de la migration ne rend pas.
+- Aucune sous-règle n'explique les quatre essais : **pas d'option moteur**, les quatre restent en échec avec leur cause
+  écrite dans l'essai, au directeur. Mesures à HEAD : exploration graine 2, 57 cellules à 300 s (prototype 76) ;
+  famine graine 1, 0,402/0,395 ; trésor graine 1, 5,25/276,75 (avant 5,4/404,1).
+
+### 15.5 Point 5 : trous des essais (commit 166385e)
+
+- Plancher d'un cœur repu d'un autre nutriment que le premier (tests/coeur-repu.test.mjs) : scène dessinée à deux
+  nutriments, acte 2, corps de 40 cellules, trésor de sucre tenu vide et prélèvement du sucre nul, trésor du second tenu
+  au plafond avec un Lobe gras plein : repu du second seulement, jamais en détresse, cible de la cellule du cœur jamais
+  sous pEmpreinte. Le mutant M3 (tissu.js ne lit que repu[0]) le fait échouer : 162 tics sous pEmpreinte, min 0,369.
+- Seuils 15 et 20 jugés par leurs propres essais (seuils et armement, tests/detresse.test.mjs) : mutants de
+  transport.js tués, entrée à 14 (2 essais sur 2 en échec), à 16 (1 sur 2), sortie et armement à 19 (2 sur 2), à 21
+  (2 sur 2).
+
+### 15.6 Mesures finales
+
+- **Coût du tic (J1-13a), entrelacé contre 4ef07ff** (copie jetable ; `node tools/perf.mjs --j1 --cellules 2000 --K 1
+  --tics 3000 --executions 3`, ordre base, corrigée, corrigée, base, base, corrigée, base, corrigée) : 4ef07ff 1,212 ;
+  1,154 ; 1,231 ; 1,255 ms (médiane 1,222) ; corrigée 1,234 ; 1,218 ; 1,162 ; 1,173 ms (médiane 1,196) ; p99 2,01 à
+  2,25 (base) et 2,05 à 2,21 ms (corrigée) ; pire 3,15 à 4,09 et 3,90 à 6,27 ms ; cellules en fin 1 187 des deux côtés.
+  **J1-13a tenu.** Allocations (`node --expose-gc tools/alloc.mjs --scene disque --chauffe 2000 --tics 3000`) :
+  0 ramassage, 56,7 octets par tic (inchangé). Désoptimisations (`node tools/desopt.mjs --scene disque --tics 7000
+  --structures`) : 0 après le tic 1 000.
+- **Cas stables de J1-06b** (`node tools/convergence.mjs --tolerances 1e-3 --graines g --json`, graines 1 à 20
+  appariées, 4ef07ff contre HEAD) : une seule veine 91 et 91 s ; largeur à 60 s 5 et 5 ; livraison 2,2021 et 2,1768 S/s
+  (−1,15 %) ; moitié perdue 164,00 et 163,75 s (−0,15 %). **Tenu** (5 %). Ce sont les valeurs de bad09e5 : la graine 1
+  ne passe plus par la détresse (livraison 3,34 → 2,79 S/s, comme à bad09e5).
+
+### 15.7 Ce qui reste en échec
+
+- **Essais** (`npm test`, 9 sur 540) :
+  - émergence : la coupe d'une vraie boucle est contournée (graine 1, § 15.3) ;
+  - cœur en détresse, graines 2 à 5 : jamais plus de 60 s sous 15 cellules (781, 1 243, 644, 629 tics ; § 15.2) ;
+  - émergence : l'exploration sans cible reste clairsemée (graine 2 : 57 cellules à 300 s, prototype 76 ; § 15.4) ;
+  - émergence : famine, graines 1 à 5 (graine 1 : 0,402/0,395) et graines 1 à 20 (§ 15.4) ;
+  - trésor : à deux nutriments (graine 1 : 5,25 et 276,75 contre 5,4 et 404,1 ; § 15.4).
+- **Critères manqués** : la clause « 60 s » du cœur en détresse. Les critères rejoués (J1-01, 02, 03, 07, 08, 10, 25,
+  27, 13a, cas stables de J1-06b) sont tenus. J1-28 et J1-13c ne sont pas rejoués.
