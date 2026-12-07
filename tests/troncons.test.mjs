@@ -146,3 +146,34 @@ test('couperTroncons et anisotropie sur un squelette extrait : une veine droite 
   assert.ok(Math.abs(r.A4 - Math.abs(axes - diagonales) / (axes + diagonales)) < 1e-12, `A4 ${r.A4}`);
   assert.ok(Math.abs(r.axesDiagonales - axes / diagonales) < 1e-12);
 });
+
+// Arbitrage 1 du directeur sur le lot 0b : J1-06 se mesure sur la partie de référence dont les grains tournent autour du
+// départ (60, 45) d'un angle tiré de la graine, θ = graine × 137,507 764° (mod 360°) : x' = 60 + rnd((x − 60)·cos θ −
+// (y − 45)·sin θ), y' = 45 + rnd((x − 60)·sin θ + (y − 45)·cos θ), rayon et quantité inchangés. sceneReference prend une
+// option `grains` (GRAINS9 par défaut) ; la trigonométrie reste dans tools/anisotropie.mjs (--tourner).
+test('J1-06 : grains tournés autour du départ (θ = graine × 137,507 764°), rayon et quantité inchangés ; sceneReference prend `grains`, GRAINS9 par défaut', async () => {
+  const { sceneReference, GRAINS9 } = await import('../src/logique/scenes.js');
+  const { grainsTournes, mesurerPartie } = await import('../tools/anisotropie.mjs');
+  const poses = monde => monde.etat.gisements.filter(Boolean).map(g => [g.x, g.y, g.rayon, g.initial]);
+  // par défaut, rien ne change : les neuf grains du prototype
+  const defaut = sceneReference({ graine: 3 }).monde;
+  assert.deepEqual(poses(defaut).map(p => p.slice(0, 3)), GRAINS9.map(g => g.slice(0, 3)));
+  // graine 1 : θ = 137,507 764°, le grain (38, 30) va en (86, 41) (calcul à la main : x' = 60 + rnd(26,35), y' = 45 + rnd(−3,80))
+  const t1 = grainsTournes(1);
+  assert.equal(t1.length, GRAINS9.length);
+  assert.deepEqual(t1[0], GRAINS9[0], 'le grain du départ ne bouge pas');
+  assert.deepEqual(t1[1], [86, 41, 3, 60]);
+  t1.forEach((g, a) => { assert.equal(g[2], GRAINS9[a][2], 'rayon inchangé'); assert.equal(g[3], GRAINS9[a][3], 'quantité inchangée'); });
+  // graine 0 : aucun tour ; distances au départ gardées à une cellule près
+  assert.deepEqual(grainsTournes(0), GRAINS9);
+  for (const graine of [1, 2, 7, 20]) grainsTournes(graine).forEach((g, a) => {
+    const d = Math.hypot(g[0] - 60, g[1] - 45), d0 = Math.hypot(GRAINS9[a][0] - 60, GRAINS9[a][1] - 45);
+    assert.ok(Math.abs(d - d0) <= 1, `graine ${graine}, grain ${a} : distance ${d} contre ${d0}`);
+  });
+  // la scène les pose (quantité : celle du grain sur chaque cellule de son disque) et l'outil les prend avec --tourner
+  const tourne = sceneReference({ graine: 1, grains: t1 }).monde;
+  assert.deepEqual(poses(tourne).map(p => p.slice(0, 3)), t1.map(g => g.slice(0, 3)));
+  assert.deepEqual(poses(tourne).map(p => p[3]), poses(defaut).map(p => p[3]), 'mêmes quantités');
+  const { monde } = mesurerPartie({ graine: 1, duree: 0, tourner: true });
+  assert.deepEqual(poses(monde).map(p => p.slice(0, 2)), t1.map(g => g.slice(0, 2)));
+});

@@ -70,14 +70,16 @@ export function installerVisee(monde) {
  * La scène de référence du prototype : boîte ronde 120 × 90 (rayon 42), 9 grains, corps de 13 cellules, graine 7.
  * `bruitLongueur` : bruit des longueurs d'arêtes du monde (0 : la maille exacte du prototype). `notions` : les notions
  * ouvertes (null : toutes celles du J1 ; creerPartie, au lot A, ouvre celles de la table du § 2.2, appel et visee).
+ * `grains` : la liste des grains [x, y, rayon, quantité] (GRAINS9 par défaut ; tools/anisotropie.mjs --tourner y passe
+ * les grains tournés autour du départ, arbitrage 1 du directeur sur le lot 0b).
  * @returns {{ monde, org }} le monde (règles installées, commande `viser` comprise) et l'organisme du joueur.
  */
-export function sceneReference({ graine = 7, surcharges = {}, quota = 1, regles = {}, bruitLongueur = 0, notions = null } = {}) {
+export function sceneReference({ graine = 7, surcharges = {}, quota = 1, regles = {}, bruitLongueur = 0, notions = null, grains = GRAINS9 } = {}) {
   const monde = creerMonde({ largeur: 120, hauteur: 90, graine, nutriments: 1, bruitLongueur, notions });
   installerRegles(monde, regles);
   installerVisee(monde);
   boiteRonde(monde, 60, 45, 42);
-  for (const [x, y, rayon, q] of GRAINS9) poserGisement(monde, { k: 0, x, y, rayon, quantite: q * quota, richesse: 1.5, odorat: 6 });
+  for (const [x, y, rayon, q] of grains) poserGisement(monde, { k: 0, x, y, rayon, quantite: q * quota, richesse: 1.5, odorat: 6 });
   const org = creerCorps(monde, { nom: 'joueur', joueur: true, surcharges });
   semer(monde, org, 60, 45, 2);
   monde.etat.cadre = [16, 1, 105, 90];   // la partie utile de la maille, pour les images
