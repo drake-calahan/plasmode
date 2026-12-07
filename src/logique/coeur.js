@@ -12,7 +12,7 @@
 // tombe au sol, et aucun cœur mort ne renaît. coeurMorceau (outils de mesure seulement) fait passer le cœur de départ
 // séparé du gros du corps dans le plus grand morceau (rassemblerCoeurs).
 
-import { publierSi, publier, auDeces, champ, ordre, VX, VY } from './monde.js';
+import { publierSi, publier, auDeces, champ, VX, VY } from './monde.js';
 import { nouveauCoeur } from './corps.js';
 
 // ---------------------------------------------------------------- trésor, Lobe gras, repu (cahier du jalon 1, § 7.3)
@@ -675,9 +675,9 @@ export const RAPPORT_MORCEAU = 3 / 2;
  * coeurDeplace { coeur : 0, de, vers, cause : 'morceau' }.
  */
 export function rassemblerCoeurs(monde) {
-  const orgs = ordre(monde), tic = monde.tic;
-  for (let o = 0; o < orgs.length; o++) {
-    const org = orgs[o], id = org.id;
+  const orgs = monde.organismes;
+  for (let id = 1; id < orgs.length; id++) {
+    const org = orgs[id];
     if (org.P.coeurMorceau !== 1) continue;
     const de = celluleCoeur(org);
     if (rassemblerCoeur(monde, org)) publier(monde, 'coeurDeplace', { org: id, coeur: 0, de, vers: celluleCoeur(org), cause: 'morceau' });

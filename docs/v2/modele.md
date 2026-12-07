@@ -94,11 +94,15 @@ restent.
 
 ## 2. L'ordre du tic
 
-`avancer(monde)` passe les étapes dans cet ordre (« 1/s » : une fois par seconde). Celle des commandes, posée par
+`avancer(monde)` passe les étapes dans cet ordre (« 1/s » : une fois par seconde), celui du cahier du jalon 1 (§ 7.4,
+tâche 6) réduit à ce qui existe au jalon 1 : commandes ; pouls ; pointes ; transport ; veines ; tissu ; croissance ;
+morts, puis, une fois par seconde, corps et statut délié, pas des cœurs, cœurs provisoires et fontes, mucus, gisements,
+atteinte des Appels ; passe des structures ; bilan (les règles du lieu, les entités, les vaisseaux et les contacts n'ont
+pas d'étape au jalon 1 ; les objectifs sont au lot A, hors de `src/logique/`). Celle des commandes, posée par
 `creerMonde`, applique les commandes en attente, dans l'ordre de soumission (§ 4), et ne joue que si la file n'est pas
 vide ; les autres sont celles que pose `installerRegles`, qui place `jetons` avant elle :
 
-Ordre du tic : `jetons` → `commandes` (si la file n'est pas vide) → `pouls` → `pointes` → `transport` → `veines` → `tissu` → `croissance` → `morts` → `enterrer` → `mucus` (1/s) → `morceaux` (1/s) → `coeurs` → `gisements` (1/s) → `intentions` (1/s) → `bilans` → `structures` (1/s)
+Ordre du tic : `jetons` → `commandes` (si la file n'est pas vide) → `pouls` → `pointes` → `transport` → `veines` → `tissu` → `croissance` → `morts` → `enterrer` → `morceaux` (1/s) → `coeurs` → `mucus` (1/s) → `gisements` (1/s) → `intentions` (1/s) → `structuresDues` → `structures` (aux tics de passe) → `bilans`
 
 puis le numéro du tic augmente de 1. Une étape d'une fois par seconde tourne au tic dont le numéro (avant l'incrément)
 a pour reste 9 modulo 10 : le dernier tic de chaque seconde (tics 9, 19, 29…). `bilans` tourne à chaque tic mais n'écrit
@@ -116,21 +120,31 @@ provisoires à ce tic-là, et la migration de faim, calculée à chaque tic, ne 
 | `transport` | `transporter` (`transport.js`) | pointes servies, pas implicite de chaque nutriment, transferts, épaississement | 3.3 |
 | `veines` | `adapterVeines` (`veines.js`) | flux des arêtes, conductances, empreinte, volume, usage | 3.4 |
 | `tissu` | `ajusterTissu` (`tissu.js`) | biomasse visée, résorption, autodigestion | 3.5 |
-| `croissance` | `bourgeonner` (`croissance.js`) | les pointes prêtes font naître une cellule | 3.6 |
-| `morts` | `releverMorts` (`croissance.js`) | relevé des cellules trop maigres | 3.7 |
-| `enterrer` | `enterrer` (`croissance.js`) | elles meurent | 3.7 |
-| `mucus` | `effacerMucus` (`sol.js`) | le mucus s'efface | 3.8 |
+| `croissance` | `bourgeonner` (`croissance.js`) | en deux phases : les pointes prêtes demandent leur voisine, puis chaque cellule demandée naît de la plus forte demande | 3.6 |
+| `morts` | `releverMorts` (`croissance.js`) | relevé des cellules trop maigres, sur l'état du début de l'étape | 3.7 |
+| `enterrer` | `enterrer` (`croissance.js`) | elles meurent ; leur matière va à leurs voisines vivantes, ou au sol | 3.7 |
 | `morceaux` | `rassemblerCoeurs` (`coeur.js`) | outils de mesure seulement (`coeurMorceau` = 1) : le cœur séparé du gros du corps passe dans le plus grand morceau | 3.9 |
 | `coeurs` | `etapeCoeurs` (`coeur.js`) | les corps et le statut délié (au tic de reste 9), la migration de faim (ses pas aux tics de reste 59 modulo 60), les cœurs provisoires et les fontes (au tic de reste 9) | 3.9 |
+| `mucus` | `effacerMucus` (`sol.js`) | le mucus s'efface | 3.8 |
 | `gisements` | `releverGisements` (`sol.js`) | reste des gisements, annonces, odeur | 3.8 |
 | `intentions` | `verifierIntentions` (`intention.js`) | épingles atteintes retirées, leurs jetons libres | 3.10 |
-| `bilans` | `faireBilans` (`bilan.js`) | bilan de la seconde, organisme mort | 3.11 |
-| `structures` | `passeStructures` (`structures/`) | reconnaissance des structures du réseau, sans effet sur le corps ; absente si `installerRegles` reçoit `structures: false` | [structures.md](structures.md) |
+| `structuresDues` | (`structures/installation.js`) | fait jouer `structures` à ce tic s'il est celui de la passe d'un organisme : tic ≡ 2o − 1 (mod 10) pour l'organisme o | [structures.md](structures.md) |
+| `structures` | `passeDuTic` (`structures/installation.js`) | la passe de l'organisme o, d'un seul tenant, aux tics ≡ 2o − 1 (mod 10) : reconnaissance des structures de son réseau, sans effet sur le corps ; absente (avec `structuresDues`) si `installerRegles` reçoit `structures: false` | [structures.md](structures.md) |
+| `bilans` | `faireBilans` (`bilan.js`) | bilan de la seconde, bilan du pouls à sa fin, organisme mort | 3.11 |
 
-Les étapes `pouls` à `enterrer`, `morceaux` et `coeurs` traitent les organismes dans l'ordre de `ordre(monde)` : au tic t, avec n
-organismes, le a-ième servi est `organismes[1 + (t + a) mod n]`. L'ordre tourne d'un cran à chaque tic, pour qu'aucun
-organisme ne soit toujours servi le premier. `jetons`, `intentions` et `bilans` vont par identifiant, `mucus` par cellule de la
-maille, `gisements` par numéro.
+Les étapes `pouls`, `pointes`, `transport`, `veines`, `tissu` et la première phase de `croissance` servent les
+organismes dans l'ordre de `ordre(monde)` : au tic t, avec n organismes, le a-ième servi est
+`organismes[1 + (t + a) mod n]`. L'ordre tourne d'un cran à chaque tic. Aucun résultat n'en dépend (cahier du jalon 1,
+§ 7.4, tâche 6) : ce qui touche deux organismes se décide sur l'état du début de l'étape (croissance et morts en deux
+phases, § 3.6 et § 3.7), et toute somme sur les organismes se fait par numéro croissant. Ce que `transport` et `tissu`
+brûlent est gardé par organisme (`monde.travail.bruleOrg`) et versé à `monde.brule` par numéro (`verserBrule`,
+`corps.js`) ; les annonces que `transport` publie sont rangées par numéro d'organisme, celles d'un même organisme dans
+leur ordre (`rangerAnnonces`, `monde.js`). Les autres étapes vont par numéro d'organisme (`jetons`, phase 2 de
+`croissance` par indice de la cellule neuve, `morts`, `enterrer`, `morceaux`, `coeurs`, `intentions`, `structures`,
+`bilans`), `mucus` par cellule de la maille, `gisements` par numéro de gisement. `tests/ordre.test.mjs` joue la même
+partie à deux organismes (b = 0,15, 600 s) avec l'ordre normal, inversé et décalé d'un cran (`monde.sensRotation`,
+`monde.decalageRotation` : crochets d'essai, jamais sauvegardés) : mêmes annonces à chaque tic et même empreinte toutes
+les 60 s, au bit près.
 
 ## 3. Les règles
 
@@ -157,7 +171,10 @@ f(a_c / T), a_c = (tic − `prochain`_c) mod T, l'âge de son dernier battement 
 ### 3.2 Les pointes (`pointes.js`)
 
 Une pointe est une cellule qui a au moins une voisine libre où pousser. À chaque tic, un quart des cellules est évalué :
-celles dont la place a dans `org.liste` vérifie a ≡ tic (mod 4) ; les autres gardent leur note.
+la cellule i note ses voisines si (tic − `ne`_i) ≡ 0 (mod 4) (cahier du jalon 1, § 7.4, tâche 6 : ne0) ; les autres
+gardent leur note. Une cellule entrée au corps au tic t (née d'une pointe, ou semée : `ne` = 0 pour le corps de départ
+des scènes, § 8) note pour la première fois au tic t + 4, puis tous les 4 tics. (La goutte d'Éveil, au lot A, étale
+les siennes : ne0 = −(i mod 4), cahier du jalon 1, § 4.3.)
 
 Pour la cellule i, chaque direction d dont la voisine j est libre (ni mur, ni cellule d'un organisme quelconque : une
 cellule d'un autre organisme est un obstacle) par un pas ouvert reçoit la note :
@@ -176,8 +193,9 @@ gisement révélé à l'organisme et non vide) + inertie
 - une voisine couverte de mucus frais (mucus > `mucusBloquant`) n'est pas notée, sauf si elle a un attrait (> 0), un
   gisement non vide (révélé ou non) ou une odeur (> 0) (`tests/regles.test.mjs`).
 
-Si aucune voisine n'est notée, `front` = 0. Sinon `front` = 1, `score` = la meilleure note (la première direction en cas
-d'égalité), `bdir` = sa direction, `dirige` = 1 si cette voisine a un attrait > 0. Une cellule née a `front` = 2
+Si aucune voisine n'est notée, ou si la meilleure note est atteinte par deux directions ou plus (égalité exacte : aucune
+voisine n'est choisie ce tic, cahier du jalon 1, § 7.4, tâche 6), `front` = 0. Sinon `front` = 1, `score` = la
+meilleure note, `bdir` = sa direction, `dirige` = 1 si cette voisine a un attrait > 0. Une cellule née a `front` = 2
 jusqu'à sa première évaluation.
 
 ### 3.3 Le transport (`transport.js`)
@@ -403,20 +421,32 @@ Pour chaque cellule :
 
 ### 3.6 La croissance (`croissance.js`)
 
-Pour chaque cellule présente au début de l'étape (celles qui naissent pendant l'étape attendent le tic suivant), dans
-l'ordre de `org.liste`, si `front` = 1 et si chaque chantier contient le prix d'une cellule neuve
-(chantier ≥ `composition`·`mNeuve` pour chaque nutriment du tissu) :
+En deux phases, chacune sur l'état du début de l'étape (cahier du jalon 1, § 7.4, tâche 6) ; une cellule qui naît pendant
+l'étape attend le tic suivant.
 
-- j = la voisine de direction `bdir` ; si j n'est plus libre (un mur, ou une cellule de n'importe quel organisme), ou
-  si le pas vers j s'est fermé depuis l'évaluation (une pointe d'un autre organisme, servie avant, a pris une de ses
-  cellules de coin), `front` = 0 et rien d'autre ;
-- sinon j naît : m = cible = `mNeuve`, `dir` = `bdir`, `ne` = tic, `front` = 2, ses arêtes vers les cellules de son
-  organisme par un pas ouvert valent `D0` ; pour chaque nutriment, le prix `composition`·`mNeuve` devient son tissu
-  (`cumul.construit`), le reste du chantier de la mère passe au chantier de j et celui de la mère est vidé ; la mère et
-  j se partagent le stock mobile de la mère à concentration égale : φ = C_mère·φ_mère / (C_mère + `capacite`·`mNeuve`).
+Phase 1, les demandes (organismes dans l'ordre de `ordre(monde)`, cellules dans celui de `org.liste`, sans effet sur le
+résultat) : chaque cellule i où `front` = 1 et dont chaque chantier contient le prix d'une cellule neuve
+(chantier ≥ `composition`·`mNeuve` pour chaque nutriment du tissu) demande la voisine j de direction `bdir`, avec la
+valeur v_i = min_k chantier_k / `composition`_k (nutriments du tissu). Si j n'est plus libre (un mur, ou une cellule de
+n'importe quel organisme) ou si le pas vers j s'est fermé depuis la note (une cellule d'un autre organisme à un coin),
+`front` = 0 et rien d'autre.
 
-Les organismes passent dans l'ordre de `ordre(monde)` : quand deux pointes de deux organismes visent la même cellule
-libre, la première servie l'obtient.
+Phase 2, les naissances :
+
+- chaque cellule demandée va à la demande de plus grande valeur ; à égalité exacte entre deux demandes ou plus, du même
+  organisme ou de deux organismes, elle reste vide (deux pointes du même organisme : une seule naissance, payée par le
+  plus gros chantier au sens de v) ;
+- une naissance en diagonale dont une cellule de coin est gagnée au même tic par un autre organisme n'a pas lieu : le
+  pas se fermerait (précision du portage, que le cahier ne tranche pas ; pour un pas droit, les « coins » sont la mère
+  et la cellule demandée) ;
+- les naissances se font par indice croissant de la cellule neuve j : m = cible = `mNeuve`, `dir` = `bdir` de la mère,
+  `ne` = tic (première note au tic + 4, § 3.2), `front` = 2, ses arêtes vers les cellules de son organisme par un pas
+  ouvert valent `D0` ; pour chaque nutriment, le prix `composition`·`mNeuve` devient son tissu (`cumul.construit`), le
+  reste du chantier de la mère passe au chantier de j et celui de la mère est vidé ; la mère et j se partagent le stock
+  mobile de la mère à concentration égale : φ = C_mère·φ_mère / (C_mère + `capacite`·`mNeuve`) ; puis la révélation
+  autour de j (§ 3.8, crochet de naissance) ;
+- une pointe qui a demandé et n'a pas sa cellule (prise par une autre demande, égalité, coin) prend `front` = 0, jusqu'à
+  sa note suivante.
 
 Ni la naissance ni l'épaississement (§ 3.3) ne vident un chantier au-delà de ce qu'il contient : aucun chantier n'est
 jamais négatif, et le corps ne construit d'un nutriment que ce qu'il en a de libre, plus ce que son tissu lui rend
@@ -426,22 +456,26 @@ pousse de son stock de départ puis s'arrête ; le second retiré du sol, la con
 
 ### 3.7 Les morts (`croissance.js`, `corps.js`)
 
-Relevé (`morts`) : pour chaque organisme, de la fin de `org.liste` au début, les cellules dont m ≤ `mMort`.
-Enterrement (`enterrer`) : elles meurent, dans cet ordre (`mourir`). Pour une cellule de biomasse m qui a nb voisines
-de son organisme par un pas ouvert, et pour chaque nutriment :
+En deux phases (cahier du jalon 1, § 7.4, tâche 6). Relevé (`morts`) : sur l'état du début de l'étape, pour chaque
+organisme par numéro croissant, de la fin de `org.liste` au début, les cellules dont m ≤ `mMort`, marquées
+(`monde.travail.mourante`). Enterrement (`enterrer`) : elles meurent, dans cet ordre (`mourir`), puis leurs marques
+s'effacent. Pour une cellule de biomasse m qui a nb voisines vivantes de son organisme par un pas ouvert (une voisine
+marquée, qui meurt au même tic, n'est pas vivante : elle ne reçoit rien), et pour chaque nutriment :
 
 - total = r·`composition`·m + C·φ + réserve + chantier, avec r = `recyclage` si nb > 0 et r = 1 si nb = 0 ;
-- si nb > 0, chaque voisine reçoit total / nb dans sa réserve (la dernière reçoit ce qui reste, pour que la somme soit
+- si nb > 0, chaque voisine vivante reçoit total / nb dans sa réserve (la dernière reçoit ce qui reste, pour que la somme soit
   exacte) ; (1 − `recyclage`)·`composition`·m brûle (`cumul.pertes`), `recyclage`·`composition`·m est compté comme
   rendu (`cumul.recycle`) ;
 - si nb = 0, tout va au sol de la cellule, comme détritus : réserve du sol += total, richesse portée au moins à
   `richesseDetritus` (`cumul.detritus` ; `tests/regles.test.mjs`).
 
 La cellule est retirée (ses champs vivants et ses 8 arêtes reviennent à leur valeur par défaut), laisse du mucus
-(mucus = 1) et `org.etat.mortes` augmente ; si un cœur y battait, il est tué (§ 3.9). Les morts d'un tic se font une à
-une, dans l'ordre du relevé : une voisine qui meurt au même tic, plus loin dans l'ordre, reçoit sa part et la rend à son
-tour (les morts en deux phases, où elle ne reçoit rien, sont la tâche 6 du lot 0b : cahier du jalon 1, § 7.4). Une coupe (§ 4) tue par `mourirAuSol` : toute la matière de la cellule
-(tissu, stock mobile, réserve, chantier) va au sol comme détritus, et la plaie ne laisse pas de mucus. Les détritus
+(mucus = 1) et `org.etat.mortes` augmente ; si un cœur y battait, il est tué (§ 3.9). Ce que laisse chaque cellule ne
+dépend que de l'état du début de l'étape (aucune ne reçoit rien d'une autre qui meurt au même tic) : l'ordre des morts
+ne change aucune matière. Une coupe (§ 4) tue par `mourirAuSol` : toute la matière de la cellule (tissu, stock mobile,
+réserve, chantier) va au sol comme détritus, richesse portée au moins à `richesseDetritus`, et la plaie laisse du mucus
+(mucus = 1 : cahier du jalon 1, § 7.4, tâche 6, « une cellule isolée, coupée ou tuée met tout au sol : richesse ≥ 1,
+mucus 1 » ; avant le lot 0b, la plaie ne laissait pas de mucus). Les détritus
 n'ont pas de numéro de gisement : ils nourrissent le tissu posé dessus (absorption), mais ne comptent pas comme
 gisement pour les pointes ni pour `mNourrie`.
 
@@ -684,7 +718,7 @@ d'organismes) et « organisme mort » (il n'a plus aucune cellule).
 | `{ type: 'appeler', org, x, y, typeAppel }` | pose une épingle à la cellule (x, y) avec le premier jeton libre, avec le numéro suivant de l'organisme et le type 1 (`typeAppel` 'gisement') ou 2 ('etendue') ; sans `typeAppel`, le type est tiré de la cible comme pour remplacer ; si une cellule de l'organisme occupe déjà la cible, l'Appel est atteint tout de suite, rien n'est ajouté et le jeton reste libre (§ 3.10) | « coordonnées invalides » (x et y ne sont pas deux entiers de la maille), « mur », « invalide » (`typeAppel` qui n'est ni 'gisement' ni 'etendue', ou 'gisement' hors d'un gisement révélé à l'organisme), « hors de portée » (aucune cellule de l'organisme n'est à moins de `porteeIntention` de la cible, murs contournés : § 3.10), « aucun jeton » | `intentionAtteinte` si la cible est déjà occupée |
 | `{ type: 'remplacer', org, epingle, x, y }` | retire l'épingle et verrouille son jeton 60 tics en gardant la cible (x, y), posée à la fin du verrou (§ 3.10) | « intention inconnue » (aucune épingle de ce numéro), puis ceux de la cible d'`appeler` : « coordonnées invalides », « mur », « hors de portée » ; un refus laisse l'épingle et le jeton intacts | — (`intentionAtteinte` à la pose si la cible est occupée) |
 | `{ type: 'rappeler', org, epingle }`, `{ type: 'rappeler', org, tout: true }` | lève l'épingle de ce numéro (son jeton est verrouillé 60 tics) ; avec `tout: true`, les lève toutes et annule les cibles en attente | « intention inconnue » | — |
-| `{ type: 'couper', org, x0, y0, x1, y1 }` | tue les cellules de l'organisme à une distance au plus `rayonCoupe` du segment ; leur matière va au sol (détritus), sans mucus. Jamais un cœur : t* est la plus petite projection sur le segment (bornée à [0, 1]) d'une cellule de cœur à au plus `rayonCoupe` du segment ; s'il y en a une, seules les cellules dont la projection est strictement avant t* sont coupées (la cellule du cœur, de projection t*, ne l'est jamais) et la coupe est partielle | « coordonnées invalides » (les extrémités ne sont pas deux points de la maille : x de 0 à L − 1, y de 0 à H − 1, pas forcément entiers) ; « cœur » quand la coupe est partielle (elle a eu lieu en deçà du cœur) | `coupe` (partiel = 1, puis le refus « cœur », si un cœur l'a arrêtée) |
+| `{ type: 'couper', org, x0, y0, x1, y1 }` | tue les cellules de l'organisme à une distance au plus `rayonCoupe` du segment ; leur matière va au sol (détritus, richesse au moins `richesseDetritus`) et chacune laisse du mucus 1 (§ 3.7). Jamais un cœur : t* est la plus petite projection sur le segment (bornée à [0, 1]) d'une cellule de cœur à au plus `rayonCoupe` du segment ; s'il y en a une, seules les cellules dont la projection est strictement avant t* sont coupées (la cellule du cœur, de projection t*, ne l'est jamais) et la coupe est partielle | « coordonnées invalides » (les extrémités ne sont pas deux points de la maille : x de 0 à L − 1, y de 0 à H − 1, pas forcément entiers) ; « cœur » quand la coupe est partielle (elle a eu lieu en deçà du cœur) | `coupe` (partiel = 1, puis le refus « cœur », si un cœur l'a arrêtée) |
 | `{ type: 'regler', org, nom, valeur }` (et `k`, le nutriment, pour un paramètre par nutriment) | `org.P[nom]` (ou `org.P[nom][k]`) = valeur ; `porteeIntention` : l'attrait est refait | « paramètre non réglable » (hors de la colonne « Réglable » du § 7), « nutriment invalide » (k absent pour un paramètre par nutriment, ou donné pour un autre), « valeur invalide » (pas un nombre fini entre les bornes, ou pas un multiple du pas) | — |
 | `{ type: 'viser', org, x, y }` (commande de scène, `scenes.js`) | la cible unique du joueur scripté du prototype, qui remplace la précédente ; x < 0 : plus de cible ; elle n'est pas retirée quand le corps l'atteint | « coordonnées invalides » (ni le mur ni la portée ne sont refusés) | — |
 

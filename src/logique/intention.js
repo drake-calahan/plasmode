@@ -226,10 +226,12 @@ export function finirVerrous(monde) {
   for (let id = 1; id < O.length; id++) {
     const J = O[id].etat.jetons;
     for (let a = 0; a < J.length; a++) {
-      const jeton = J[a];
-      if (jeton.etat !== VERROUILLE || jeton.fin > tic) continue;
-      if (jeton.x >= 0) poserEpingle(monde, O[id], a, jeton.x, jeton.y, jeton.type, jeton.fin);
-      else { jeton.etat = LIBRE; jeton.fin = -1; }
+      // (chaque champ est lu et le jeton récrit à chaque tour, sans branche : une lecture ou une écriture faite seulement
+      // quand un verrou finit, rare, désoptimiserait la fonction ce jour-là)
+      const jeton = J[a], etat = jeton.etat, fin = jeton.fin, x = jeton.x, y = jeton.y, type = jeton.type;
+      const finit = (etat === VERROUILLE) & (fin <= tic), libere = finit & (x < 0);
+      jeton.etat = libere === 1 ? LIBRE : etat; jeton.fin = libere === 1 ? -1 : fin;
+      if ((finit & (x >= 0)) === 1) poserEpingle(monde, O[id], a, x, y, type, fin);
     }
   }
 }

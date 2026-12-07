@@ -2,7 +2,10 @@
 // meilleure. Note = attrait des intentions + odeur des gisements − mucus + bruit fixe (+ prime de gisement, pour une
 // voisine posée sur un gisement révélé à l'organisme et non vide : pénombre, sol.js ; + inertie de la direction de
 // naissance). Une cellule d'un autre organisme est un obstacle, comme un mur.
-// Un quart des cellules est évalué à chaque tic (selon la position dans org.liste) ; les autres gardent leur note.
+// Pointes servies par tic de naissance (cahier du jalon 1, § 7.4, tâche 6) : la cellule i note ses voisines aux tics où
+// tic − ne0_i ≡ 0 (mod 4), ne0_i son tic de naissance (champ ne : une cellule née au tic t note pour la première fois au
+// tic t + 4) ; les autres gardent leur note. À égalité exacte de la meilleure note, aucune voisine n'est choisie ce tic
+// (la cellule n'est pas une pointe jusqu'à sa note suivante) : aucun ordre des directions ne départage.
 // Le service des pointes (qui puise, et combien) se décide dans transport.js, la naissance dans croissance.js.
 
 import { ordre } from './monde.js';
@@ -36,15 +39,16 @@ export function evaluerPointes(monde) {
 function pointesOrganisme(monde, org) {
   const n = org.n; if (n === 0) return;
   const P = org.P, tick = monde.tic, liste = org.liste, attrait = org.attrait, id = org.id;
-  const { mur, proprio, voisin, pasX, pasY, odeur, mucus, gisement, front, score, bdir, dirige, dir, K } = monde;
+  const { mur, proprio, voisin, pasX, pasY, odeur, mucus, gisement, front, score, bdir, dirige, dir, K, ne } = monde;
   const reserve = monde.reserve;
   const wF = P.wNourriture, wO = P.wOdeur, wS = P.wMucus, wB = P.wBruit, wI = P.wInertie, sBloc = P.mucusBloquant;
   const wI2 = 0.5 * wI, wIm = -wI;   // (calculés une fois : un bras de condition sans calcul ne désoptimise rien)
   const g = graineBruit(monde, org, tick);
   const reveles = monde.etat.gisementsReveles, bit = id - 1;   // gisements révélés : un bit par organisme (sol.js)
-  for (let a = tick & 3; a < n; a += 4) {
+  for (let a = 0; a < n; a++) {
     const i = liste[a];
-    let best = -1e9, bd = 0;
+    if (((tick - ne[i]) & 3) !== 0) continue;
+    let best = -1e9, bd = 0, egal = 0;
     const di = dir[i], ai = di < 8 ? ANGLE[di] : -1;
     for (let d = 0; d < 8; d++) {
       // (une diagonale dont une cellule de coin est un mur ou une cellule d'un autre organisme est fermée : monde.js,
@@ -62,9 +66,13 @@ function pointesOrganisme(monde, org) {
       const revele = (reveles[gisement[j]] >> bit) & 1;
       let sc = at + wO * odeur[j] - wS * mucus[j] + wB * bruitPointe(j, g); sc += (nourrit & (revele === 1)) ? wF : 0;
       if (ai >= 0) { const da0 = Math.abs(ANGLE[d] - ai), dw = 8 - da0, da = da0 > 4 ? dw : da0; sc += da === 0 ? wI : da === 1 ? wI2 : da >= 3 ? wIm : 0; }
-      if (sc > best) { best = sc; bd = d; }
+      // meilleure note et égalité exacte avec elle, sans branche (une égalité est rare en partie, avec le bruit fixe : un
+      // chemin jamais pris par la fonction optimisée la désoptimiserait le jour où il l'est)
+      const plus = sc > best, pareil = sc === best;
+      egal = plus ? 0 : pareil ? 1 : egal; bd = plus ? d : bd; best = plus ? sc : best;
     }
-    if (best < -1e8) { front[i] = 0; continue; }
+    // aucune voisine admise, ou deux à égalité exacte de la meilleure note : aucune n'est choisie ce tic
+    if ((best < -1e8) | (egal === 1)) { front[i] = 0; continue; }
     front[i] = 1; score[i] = best; bdir[i] = bd; dirige[i] = attrait[i + voisin[bd]] > 0 ? 1 : 0;
   }
 }

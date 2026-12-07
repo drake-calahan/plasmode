@@ -99,22 +99,25 @@ test('deux organismes : en 600 s, aucune veine ni aucun débit sur une diagonale
   assert.ok(fermees > 100, `${fermees} diagonales fermées par l'autre organisme vues : les corps doivent se toucher`);
 });
 
-test('deux organismes : une cellule libre que visent deux pointes va au premier servi de ordre(monde), qui change à chaque tic', () => {
-  for (const tic of [0, 1, 2, 3]) {
+// (règle changée par le cahier du jalon 1, § 7.4, tâche 6 : croissance en deux phases, la cellule va au plus grand
+// min_k chantier/comp_k et reste vide à égalité exacte, quel que soit l'ordre de service ; l'essai d'avant le lot donnait
+// la cellule au premier servi de ordre(monde))
+test('deux organismes : une cellule libre que visent deux pointes va au plus gros chantier, ou reste vide à égalité, quel que soit l\'ordre de service (qui change à chaque tic)', () => {
+  for (const tic of [0, 1, 2, 3]) for (const [ca, cb] of [[10, 10], [12, 10], [10, 12]]) {
     const { monde, a, b, c } = petitMonde();
     naitre(monde, a, c(4, 5), 0.5); naitre(monde, b, c(6, 5), 0.5);
     monde.front[c(4, 5)] = 1; monde.bdir[c(4, 5)] = 0;      // Est, vers (5, 5)
     monde.front[c(6, 5)] = 1; monde.bdir[c(6, 5)] = 1;      // Ouest, vers (5, 5)
-    monde.chantier[0][c(4, 5)] = 10; monde.chantier[0][c(6, 5)] = 10;
+    monde.chantier[0][c(4, 5)] = ca; monde.chantier[0][c(6, 5)] = cb;
     monde.tic = tic;
-    const premier = ordre(monde)[0], second = premier === a ? b : a, pointe = { [a.id]: c(4, 5), [b.id]: c(6, 5) };
+    const premier = ordre(monde)[0], pointe = { [a.id]: c(4, 5), [b.id]: c(6, 5) }, m = `tic ${tic}, chantiers ${ca} et ${cb}`;
     assert.equal(premier, tic % 2 === 0 ? a : b, 'l\'ordre tourne d\'un tic à l\'autre');
     bourgeonner(monde);
-    assert.equal(monde.proprio[c(5, 5)], premier.id, `tic ${tic} : la cellule disputée`);
-    assert.deepEqual([premier.n, second.n], [2, 1]);
-    // le second trouve la voisine prise : sa pointe s'éteint, son chantier lui reste
-    assert.equal(monde.front[pointe[second.id]], 0);
-    assert.equal(monde.chantier[0][pointe[second.id]], 10);
+    const gagnant = ca > cb ? a : cb > ca ? b : null, perdants = gagnant === null ? [a, b] : [gagnant === a ? b : a];
+    assert.equal(monde.proprio[c(5, 5)], gagnant === null ? 0 : gagnant.id, `${m} : la cellule disputée`);
+    assert.deepEqual([a.n, b.n], [gagnant === a ? 2 : 1, gagnant === b ? 2 : 1], m);
+    // la pointe qui n'a pas la cellule s'éteint, son chantier lui reste
+    for (const o of perdants) { assert.equal(monde.front[pointe[o.id]], 0, m); assert.equal(monde.chantier[0][pointe[o.id]], o === a ? ca : cb, m); }
   }
 });
 

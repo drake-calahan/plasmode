@@ -180,12 +180,18 @@ test('cœur : le barycentre lissé de l\'absorption rejoint la seule cellule qui
   assert.ok(Math.abs(E.baryX / E.baryPoids - 12) < 1e-9 && Math.abs(E.baryY / E.baryPoids - 10) < 1e-9, `barycentre (${E.baryX / E.baryPoids}, ${E.baryY / E.baryPoids})`);
 });
 
-test('coupe : la plaie ne laisse pas de mucus, la matière va au sol', () => {
+// (règle changée par le cahier du jalon 1, § 7.4, tâche 6 : « une cellule isolée, coupée ou tuée met tout au sol : richesse
+// ≥ 1, mucus 1 » ; l'essai d'avant le lot vérifiait une plaie sans mucus)
+test('coupe : la plaie laisse du mucus 1, la matière va au sol (richesse au moins richesseDetritus)', () => {
   const { monde, org } = petitCorps();
-  const avant = matiere(monde, 0);
+  const avant = matiere(monde, 0), rDet = monde.etat.regles.richesseDetritus;
   const tues = couperSegment(monde, org, 8, 10, 12, 10, 0.5);
   assert.equal(tues, 5);
-  for (let x = 8; x <= 12; x++) { const i = 10 * monde.L + x; assert.equal(monde.proprio[i], 0); assert.equal(monde.mucus[i], 0); }
+  for (let x = 8; x <= 12; x++) {
+    const i = 10 * monde.L + x;
+    assert.equal(monde.proprio[i], 0); assert.equal(monde.mucus[i], 1);
+    assert.ok(monde.richesse[0][i] >= rDet && monde.reserve[0][i] > 0, `x = ${x} : richesse ${monde.richesse[0][i]}, sol ${monde.reserve[0][i]}`);
+  }
   assert.ok(Math.abs(matiere(monde, 0) - avant) <= 1e-12 * avant);
 });
 

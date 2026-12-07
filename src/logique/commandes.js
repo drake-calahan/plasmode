@@ -103,7 +103,7 @@ function couper(monde, c) {
   const { x0, y0, x1, y1 } = c;
   if (!(pointValide(monde, x0, y0) && pointValide(monde, x1, y1))) { refuser(monde, c, org.id, 'coordonnées invalides'); return; }
   const tStar = projectionCoeur(monde, org, x0, y0, x1, y1), partiel = tStar <= 1 ? 1 : 0;
-  const cellules = couperSegment(monde, org, x0, y0, x1, y1, org.P.rayonCoupe, 0, tStar);
+  const cellules = couperSegment(monde, org, x0, y0, x1, y1, org.P.rayonCoupe, 1, tStar);
   publier(monde, 'coupe', { org: org.id, cellules, x0, y0, x1, y1, partiel });
   if (partiel === 1) refuser(monde, c, org.id, 'cœur');
 }

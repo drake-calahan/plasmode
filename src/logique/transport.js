@@ -40,7 +40,8 @@
 // borné par la vitesse du tissu, et prélève composition[k]·Δm dans chaque chantier ; le reste attend le bourgeon
 // (croissance.js). Ce qui dépasse le besoin (chantier devenu inutile) retourne au stock mobile.
 
-import { ordre, publier } from './monde.js';
+import { ordre, publier, rangerAnnonces } from './monde.js';
+import { verserBrule } from './corps.js';
 import { onde } from './pouls.js';
 import { blocDe } from './pointes.js';
 import { crediterTresor, lobeGras, evaluerRepu, plafondCoeur } from './coeur.js';
@@ -203,10 +204,15 @@ function retenir(T, n, liste, chan, prov) {
   return nouveaux;
 }
 
-/** Étape du tic : transport de chaque nutriment et bilans locaux, organisme par organisme. */
+/**
+ * Étape du tic : transport de chaque nutriment et bilans locaux, organisme par organisme. Ce que chacun a brûlé est versé
+ * au compte du monde par numéro croissant, et ses annonces sont rangées de même : l'ordre de service ne change aucun
+ * résultat (cahier du jalon 1, § 7.4, tâche 6).
+ */
 export function transporter(monde) {
-  const orgs = ordre(monde);
+  const orgs = ordre(monde), e0 = monde.evenements.length;
   for (let o = 0; o < orgs.length; o++) transporterOrganisme(monde, orgs[o]);
+  verserBrule(monde); rangerAnnonces(monde, e0);
 }
 
 function transporterOrganisme(monde, org) {
@@ -499,7 +505,7 @@ function transporterOrganisme(monde, org) {
     }
     // Ma < 0 : le brûlé (L2) et l'écart reçoivent Ma ; sinon l'écart reçoit R
     const dL2 = negatif === 1 ? attendu : 0;
-    monde.brule[k] += brEntretien + brPompe + brPerissable + dL2;
+    T.bruleOrg[id * K + k] += brEntretien + brPompe + brPerissable + dL2;   // (versé à monde.brule par transporter)
     const cu = E.cumul;
     cu.entretien[k] += brEntretien + dL2; cu.pompe[k] += brPompe; cu.perissable[k] += brPerissable; cu.extrait[k] += extrait;
     ecartB[k] += R + dL2;

@@ -77,11 +77,15 @@ export function reliesEpais(monde, org, masque = null) {
   return { gisements: gisementsTouches(monde, vu, 1), vu };
 }
 
-/** Distance géodésique (chanfrein 5-7, en cellules) depuis la cellule i0 à travers le corps ; −1 hors d'atteinte. */
+/**
+ * Distance géodésique (chanfrein 5-7, en cellules) depuis la cellule i0 à travers le corps ; −1 hors d'atteinte. i0 peut
+ * être un tableau de cellules : la distance est alors celle de la plus proche (celles qui ne sont pas au corps sont
+ * ignorées).
+ */
 export function geodesique(monde, org, i0) {
   const d = new Int32Array(monde.N).fill(-1), out = new Float64Array(monde.N).fill(-1), id = org.id;
-  if (i0 < 0 || monde.proprio[i0] !== id) return out;
-  const file = [i0]; d[i0] = 0;
+  const file = (Array.isArray(i0) ? i0 : [i0]).filter(i => i >= 0 && monde.proprio[i] === id);
+  for (const i of file) d[i] = 0;
   for (let h = 0; h < file.length; h++) {
     const i = file[h];
     for (let k = 0; k < 8; k++) {

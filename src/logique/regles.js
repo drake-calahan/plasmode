@@ -1,15 +1,17 @@
 // PLASMODE v2 — installation des règles du corps sur un monde neuf : champs, comptes de matière, tableaux de travail
-// et étapes du tic, dans l'ordre de docs/v2/architecture.md. Chaque étape traite les organismes dans l'ordre de
-// ordre(monde), qui tourne d'un cran à chaque tic.
+// et étapes du tic, dans l'ordre du cahier du jalon 1 (§ 7.4, tâche 6). Les étapes qui servent les organismes un à un le
+// font dans l'ordre de ordre(monde), qui tourne d'un cran à chaque tic ; aucun résultat n'en dépend : chaque étape lit
+// l'état du début de l'étape, et toute somme sur les organismes se fait par numéro croissant.
 //
-// Ordre du tic : fins des verrous des jetons → commandes → pouls → pointes → transport (et bilans locaux, épaississement) → veines → tissu → croissance → morts (relevé, puis
-//   enterrer) → (une fois par seconde : le mucus s'efface ; outils de mesure seulement, coeurMorceau : le cœur séparé du
-//   gros du corps change de morceau) → cœurs (une fois par seconde, les corps et le statut délié ; à chaque tic, la
-//   migration de faim, qui fait ses pas aux tics ≡ 59 mod 60 ; une fois par seconde, cœurs provisoires et fontes :
-//   coeur.js, etapeCoeurs) → (une fois par seconde : les gisements
-//   sont recomptés et annoncés, les intentions atteintes sont retirées) → bilans (sommes faites à chaque tic, écrites une
-//   fois par seconde) → (une fois par seconde, après les autres étapes de ce tic : la reconnaissance des structures du
-//   réseau fait sa passe, structures/).
+// Ordre du tic : fins des verrous des jetons → commandes → pouls → pointes (notées par tic de naissance) → transport (et
+//   bilans locaux, épaississement) → veines → tissu → croissance (deux phases, puis la révélation autour des cellules
+//   nées) → morts (deux phases : relevé, puis enterrer) → (une fois par seconde, outils de mesure seulement,
+//   coeurMorceau : le cœur séparé du gros du corps change de morceau) → cœurs (une fois par seconde, les corps et le
+//   statut délié ; à chaque tic, la migration de faim, qui fait ses pas aux tics ≡ 59 mod 60 ; une fois par seconde,
+//   cœurs provisoires et fontes : coeur.js, etapeCoeurs) → (une fois par seconde : le mucus s'efface, les gisements sont
+//   recomptés et annoncés, les Appels atteints sont retirés) → passe des structures de l'organisme o, d'un seul tenant,
+//   aux tics ≡ 2o − 1 mod 10 (structures/) → bilans (sommes faites à chaque tic, écrites une fois par seconde ; bilan du
+//   pouls à sa fin).
 // « Une fois par seconde » : au tic de reste 9. Une étape d'une fois par seconde reste interprétée pendant des milliers de
 // tics, et l'interpréteur met en boîte chaque nombre à virgule qu'il calcule (une allocation) : celles qui calculent avec
 // des nombres à virgule (cœurs, bilans) sont appelées à chaque tic et n'écrivent qu'une fois par seconde ; les autres
@@ -69,15 +71,15 @@ export function installerRegles(monde, options = {}) {
   etape(monde, 'croissance', bourgeonner);
   etape(monde, 'morts', releverMorts);
   etape(monde, 'enterrer', enterrer);
-  etape(monde, 'mucus', effacerMucus, { periode: 10, phase: 9 });
   etape(monde, 'morceaux', rassemblerCoeurs, { periode: 10, phase: 9 });
   // la migration de faim ne fait un pas qu'aux tics ≡ 59 (mod 60), mais son choix est calculé à chaque tic (coeur.js)
   etape(monde, 'coeurs', etapeCoeurs);
+  etape(monde, 'mucus', effacerMucus, { periode: 10, phase: 9 });
   etape(monde, 'gisements', releverGisements, { periode: 10, phase: 9 });
   etape(monde, 'intentions', verifierIntentions, { periode: 10, phase: 9 });
+  if (structures !== false) installerStructures(monde, structures);
   // les bilans ne sont écrits qu'une fois par seconde (tic de reste 9), mais leurs sommes sont faites à chaque tic (bilan.js)
   etape(monde, 'bilans', m => faireBilans(m, m.tic % 10 === 9));
-  if (structures !== false) installerStructures(monde, structures);
   installerCommandes(monde);
   return monde;
 }

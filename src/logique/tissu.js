@@ -7,17 +7,23 @@
 // L'épaississement (vers la cible) se fait dans transport.js, avec la matière des chantiers.
 
 import { ordre } from './monde.js';
+import { verserBrule } from './corps.js';
 
-/** Étape du tic : biomasse visée, résorption, autodigestion ; la concentration suit la capacité. */
+/**
+ * Étape du tic : biomasse visée, résorption, autodigestion ; la concentration suit la capacité. Ce que chaque organisme a
+ * brûlé est versé au compte du monde par numéro croissant (l'ordre de service ne change rien : corps.js, verserBrule).
+ */
 export function ajusterTissu(monde) {
   const orgs = ordre(monde);
   for (let o = 0; o < orgs.length; o++) tissuOrganisme(monde, orgs[o]);
+  verserBrule(monde);
 }
 
 function tissuOrganisme(monde, org) {
   const n = org.n; if (n === 0) return;
   const P = org.P, dt = monde.dt, K = monde.K, liste = org.liste, cu = org.etat.cumul;
   const { m, cible, usage, sat, vol, gisement, tDelie } = monde, T = monde.travail, sup = T.sup, dmx = T.dmx, imx = T.imx;
+  const bo = T.bruleOrg, base = org.id * K;   // le brûlé de l'organisme (versé à monde.brule par ajusterTissu)
   const kM = dt / P.tauTissu, use0 = P.usage0, useH = P.usageDemi, kGa = P.kGaine, qGa = P.qGaine;
   const pV = P.pVeine, Dprot = P.Dprotege, DprotH = P.DprotegeDemi, pI = P.pEmpreinte, mAlim = P.mNourrie;
   const recy = P.recyclage, sLow = P.sFaim, kFaim = P.kFaim * dt;
@@ -38,7 +44,7 @@ function tissuOrganisme(monde, org) {
       const dm = (mi - t) * kM; mi -= dm;
       for (let k = 0; k < K; k++) {
         const q = P.composition[k] * dm, r = recy * q, br = q - r;
-        monde.provision[k][i] += r; monde.brule[k] += br; cu.recycle[k] += r; cu.pertes[k] += br; cu.pertesDelie[k] += delie ? br : 0;
+        monde.provision[k][i] += r; bo[base + k] += br; cu.recycle[k] += r; cu.pertes[k] += br; cu.pertesDelie[k] += delie ? br : 0;
       }
     }
     // autodigestion, calculée pour toutes les cellules (dm = 0 si la cellule est bien entretenue) : une branche que rien
@@ -48,7 +54,7 @@ function tissuOrganisme(monde, org) {
       const q = P.composition[k] * dm;
       const manque = ((P.entretien[k] > 0) | (P.entretienVeine[k] > 0)) & (T.sK[k][i] < sLow);
       const qb = manque ? q : 0;
-      monde.brule[k] += qb; cu.faim[k] += qb; monde.provision[k][i] += q - qb; cu.pertesDelie[k] += delie ? qb : 0;
+      bo[base + k] += qb; cu.faim[k] += qb; monde.provision[k][i] += q - qb; cu.pertesDelie[k] += delie ? qb : 0;
     }
     if (mi === mAvant) continue;
     m[i] = mi;

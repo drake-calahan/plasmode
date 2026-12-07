@@ -1,11 +1,12 @@
-// PLASMODE v2 — structures du réseau : installation et passe. Une passe par seconde (période 10, au tic de reste 9,
-// après les autres étapes d'une fois par seconde) ; elle traite les organismes dans l'ordre de ordre(monde). Pour chaque
-// organisme : extraction du graphe des veines, analyse (Tarjan, ossature, faces, composantes du corps), détecteurs dans
-// l'ordre du registre, tableau de bord, suivi d'identité et événements, records du réseau.
+// PLASMODE v2 — structures du réseau : installation et passe. La passe de l'organisme o a lieu une fois par seconde,
+// d'un seul tenant, aux tics ≡ 2o − 1 (mod 10), après les morts et les étapes d'une fois par seconde du corps (cahier du
+// jalon 1, § 7.4, tâche 6) : deux organismes ne font pas leur passe au même tic. Pour chaque organisme : extraction du
+// graphe des veines, analyse (Tarjan, ossature, faces, composantes du corps), détecteurs dans l'ordre du registre,
+// tableau de bord, suivi d'identité et événements, records du réseau.
 // État déclaré (instantane et restaurer le portent sans code à part) : le champ de cellule masqueVeine et, par organisme,
 // structEtat, structPistes, structCellules (voir etat.js). Les tableaux de travail sont créés ici, une fois.
 
-import { champ, champOrganisme, etape, apresRestauration, ordre } from '../monde.js';
+import { champ, champOrganisme, etape, apresRestauration, A_LA_DEMANDE } from '../monde.js';
 import { parametresStructures } from './parametres.js';
 import { TYPES, NT, T_BOUCLE } from './types.js';
 import {
@@ -41,14 +42,30 @@ export function installerStructures(monde, options = {}) {
   monde.travail.structures = X;
   // les caches déduits des murs et des gisements sont refaits après une restauration
   apresRestauration(monde, () => { X.sitesVersion = -1; X.dGeoValide = false; });
-  etape(monde, 'structures', passeStructures, { periode: 10, phase: 9 });
+  // l'étape « structures » ne joue qu'aux tics où tombe la passe d'un organisme : structuresDues, à chaque tic juste
+  // avant elle, lui en donne la période (1, ou A_LA_DEMANDE : monde.js, avancer) ; qui l'enveloppe (essais, outils) la
+  // voit donc une fois par passe, comme une étape d'une fois par seconde
+  let e = null;
+  etape(monde, 'structuresDues', m => { e.periode = passeDue(m) ? 1 : A_LA_DEMANDE; });
+  etape(monde, 'structures', passeDuTic, { periode: A_LA_DEMANDE, phase: -1 });
+  e = monde.etapes[monde.etapes.length - 1];
   return monde;
 }
 
-/** Étape d'une fois par seconde : une passe pour chaque organisme, dans l'ordre de passage. */
+/** La passe d'un organisme tombe-t-elle à ce tic ? (tic ≡ 2o − 1 mod 10 pour un organisme o existant) */
+function passeDue(monde) { const r = monde.tic % 10; return (r & 1) === 1 && (r + 1) >> 1 < monde.organismes.length; }
+
+/** Étape du tic : la passe de chaque organisme o dont c'est le tic (tic ≡ 2o − 1 mod 10), par numéro croissant. */
+export function passeDuTic(monde) {
+  const X = monde.travail.structures, orgs = monde.organismes, r = monde.tic % 10;
+  if ((r & 1) === 0) return;
+  for (let id = (r + 1) >> 1; id < orgs.length; id += 5) passeOrganisme(monde, X, orgs[id]);
+}
+
+/** Une passe pour chaque organisme, par numéro croissant, quel que soit le tic (essais et outils). */
 export function passeStructures(monde) {
-  const X = monde.travail.structures, orgs = ordre(monde);
-  for (let a = 0; a < orgs.length; a++) passeOrganisme(monde, X, orgs[a]);
+  const X = monde.travail.structures, orgs = monde.organismes;
+  for (let id = 1; id < orgs.length; id++) passeOrganisme(monde, X, orgs[id]);
 }
 
 /**

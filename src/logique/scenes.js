@@ -151,11 +151,11 @@ export function creerJoueurIntentions(monde, org, { phase = 1 } = {}) {
 /**
  * Deux organismes dans la boîte ronde aux 9 grains de la partie de référence : l'un part de l'ouest, l'autre de l'est,
  * chacun avec son joueur scripté à intentions. Une cellule de l'autre organisme est un obstacle, comme un mur.
- * `surcharges2` : paramètres du second (les mêmes que le premier par défaut).
+ * `surcharges2` : paramètres du second (les mêmes que le premier par défaut). `bruitLongueur` : celui du monde (monde.js).
  * @returns {{ monde, orgs, joueurs }}
  */
-export function sceneDeuxOrganismes({ graine = 7, surcharges = {}, surcharges2 = surcharges, regles = {} } = {}) {
-  const monde = creerMonde({ largeur: 120, hauteur: 90, graine, nutriments: 1 });
+export function sceneDeuxOrganismes({ graine = 7, surcharges = {}, surcharges2 = surcharges, regles = {}, bruitLongueur = 0 } = {}) {
+  const monde = creerMonde({ largeur: 120, hauteur: 90, graine, nutriments: 1, bruitLongueur });
   installerRegles(monde, regles);
   boiteRonde(monde, 60, 45, 42);
   for (const [x, y, rayon, q] of GRAINS9) poserGisement(monde, { k: 0, x, y, rayon, quantite: q, richesse: 1.5, odorat: 6 });

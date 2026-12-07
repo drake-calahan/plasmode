@@ -7,7 +7,6 @@ import assert from 'node:assert/strict';
 import { avancer, soumettre } from '../src/logique/monde.js';
 import { sceneCordon, sceneReference, creerJoueurPrototype, sceneDeuxNutriments } from '../src/logique/scenes.js';
 import { section, dMax, reliesEpais, geodesique, partInterieure, SEUIL } from './mesures.mjs';
-import { celluleCoeur } from '../src/logique/coeur.js';
 
 const GRAINES = [1, 2, 3, 4, 5];
 const SECTIONS = [36, 45, 54];
@@ -142,7 +141,10 @@ function mesurerFamine() {
     // à 420 s, toute la nourriture disparaît et le joueur se tait (exp-famine.mjs)
     soumettre(monde, { type: 'viser', org: org.id, x: -1, y: -1 });
     for (let k = 0; k < monde.K; k++) monde.reserve[k].fill(0);
-    const n0 = org.n, cellules = Array.from(org.liste.subarray(0, n0)), geo = geodesique(monde, org, celluleCoeur(org));
+    // distance au cœur le plus proche : un corps séparé du cœur de départ qui a reçu un cœur provisoire (graine 16 depuis
+    // le lot 0b, tâche 6 : coupé du cœur de départ à 331 s, cœur provisoire à 349 s) est mesuré depuis son propre cœur ; avec
+    // le seul cœur de départ, ses 583 cellules étaient hors d'atteinte, le tiers lointain vide et sa survie NaN
+    const n0 = org.n, cellules = Array.from(org.liste.subarray(0, n0)), geo = geodesique(monde, org, org.etat.coeurs.map(c => c.cellule));
     const dist = i => geo[i] < 0 ? Infinity : geo[i], tri = cellules.map(dist).sort((a, b) => a - b), d1 = tri[(n0 / 3) | 0], d2 = tri[(2 * n0 / 3) | 0];
     const tiers = cellules.map(i => dist(i) <= d1 ? 0 : dist(i) <= d2 ? 1 : 2), epaisse = cellules.map(i => dMax(monde, i) >= SEUIL ? 1 : 0);
     const survie = (groupes, g) => { let n = 0, v = 0; cellules.forEach((i, a) => { if (groupes[a] !== g) return; n++; if (monde.proprio[i] === org.id) v++; }); return v / n; };

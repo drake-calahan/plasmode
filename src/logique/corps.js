@@ -2,9 +2,10 @@
 // les comptes de matière du corps. Toute la matière d'un nutriment k se trouve, à tout instant, dans l'un de ces
 // comptes : le stock mobile des veines (capacité × phi), la réserve locale (provision), le chantier (matière mise de
 // côté pour construire), le tissu (composition × biomasse) et le trésor de chaque cœur de l'organisme. Une cellule qui
-// meurt la rend toute : aux voisines de son organisme (moins la part brûlée du tissu), ou au sol si elle meurt seule.
+// meurt la rend toute : aux voisines vivantes de son organisme (moins la part brûlée du tissu), ou au sol si elle n'en a
+// aucune.
 
-import { champ, champOrganisme, compte, aLaNaissance, apresRestauration, ajouter, retirer, arete, ouverte, creerOrganisme, variables, listeObjets } from './monde.js';
+import { champ, champOrganisme, compte, aLaNaissance, apresRestauration, ajouter, retirer, arete, ouverte, creerOrganisme, variables, listeObjets, ORGANISMES_MAX } from './monde.js';
 import { parametres } from './parametres.js';
 import { deposerDetritus } from './sol.js';
 import { nouveauJeton, JETONS_ACTE_I } from './intention.js';
@@ -47,6 +48,10 @@ export function installerCorps(monde) {
   // longtemps interprété, et l'interpréteur met en boîte chaque nombre à virgule qu'il lit (une allocation).
   const D0 = new Float64Array(256);   // (moins de 256 organismes : monde.proprio)
   monde.travail.D0 = D0;
+  // 1 : cellule relevée pour mourir à ce tic (croissance.js, releverMorts) ; leguer ne lui donne rien
+  monde.travail.mourante = new Uint8Array(monde.N);
+  // ce qu'une étape a brûlé pour chaque organisme (indice id·K + k), versé à monde.brule par numéro croissant (verserBrule)
+  monde.travail.bruleOrg = new Float64Array((ORGANISMES_MAX + 1) * monde.K);
   monde.travail.vueD0 = Array.from({ length: 256 }, (_, id) => D0.subarray(id, id + 1));
   aLaNaissance(monde, (m, org, i) => {
     const proprio = m.proprio, voisin = m.voisin, D = m.D, d0 = m.travail.vueD0[org.id];
@@ -85,6 +90,16 @@ export function installerCorps(monde) {
     for (let id = 1; id < m.organismes.length; id++) { const coeurs = m.organismes[id].etat.coeurs; for (let h = 0; h < coeurs.length; h++) s += coeurs[h].tresor[k]; }
     return s;
   });
+}
+
+/**
+ * Verse au compte brûlé du monde (monde.brule) ce qu'une étape a brûlé pour chaque organisme (monde.travail.bruleOrg),
+ * par numéro d'organisme croissant, et remet ces sommes à 0 : une étape qui sert les organismes dans l'ordre de la
+ * rotation fait ainsi la même somme quel que soit l'ordre de service (cahier du jalon 1, § 7.4, tâche 6).
+ */
+export function verserBrule(monde) {
+  const b = monde.travail.bruleOrg, brule = monde.brule, K = monde.K, n = monde.organismes.length;
+  for (let id = 1; id < n; id++) for (let k = 0; k < K; k++) { const x = id * K + k; brule[k] += b[x]; b[x] = 0; }
 }
 
 function somme(m, t) {
@@ -243,20 +258,22 @@ export function mourir(monde, org, i) {
 }
 
 /**
- * Ce que laisse la cellule i de `org` en mourant : si elle a des voisines de son organisme, sa matière (le tissu, moins
- * la part brûlée, et tous ses stocks) passe à leurs réserves, en parts égales ; sinon tout reste au sol, comme détritus
- * (ce que fait mourirAuSol). `ecrire` : 1 pour une mort ; 0 pour un essai, qui fait tous les calculs et récrit chaque
- * valeur telle qu'elle était (enterrer en fait un à chaque tic sur une cellule vivante : la fonction est optimisée avant
- * les premières morts, qui ne sont alors pas traitées par l'interpréteur). Tout est écrit dans le même chemin, sans
- * branche : le cas sans voisine (le reste à déposer vaut 0 quand tout est passé aux voisines) comme l'essai ; une mort,
- * même isolée, n'emprunte aucun chemin que la version optimisée n'a jamais vu (une désoptimisation). (Les morts en deux
- * phases, où une voisine qui meurt au même tic ne reçoit rien, sont la tâche 6 du lot 0b : cahier du jalon 1, § 7.4.)
+ * Ce que laisse la cellule i de `org` en mourant : si elle a des voisines vivantes de son organisme, sa matière (le
+ * tissu, moins la part brûlée, et tous ses stocks) passe à leurs réserves, en parts égales ; sinon tout reste au sol,
+ * comme détritus (ce que fait mourirAuSol). Morts en deux phases (cahier du jalon 1, § 7.4, tâche 6) : une voisine qui
+ * meurt au même tic (monde.travail.mourante) n'est pas vivante, elle ne reçoit rien. `ecrire` : 1 pour une mort ; 0
+ * pour un essai, qui fait tous les calculs et récrit chaque valeur telle qu'elle était (enterrer en fait un à chaque tic
+ * sur une cellule vivante : la fonction est optimisée avant les premières morts, qui ne sont alors pas traitées par
+ * l'interpréteur). Tout est écrit dans le même chemin, sans branche : le cas sans voisine (le reste à déposer vaut 0
+ * quand tout est passé aux voisines) comme l'essai ; une mort, même isolée, n'emprunte aucun chemin que la version
+ * optimisée n'a jamais vu (une désoptimisation).
  */
 export function leguer(monde, org, i, ecrire) {
-  const { proprio, voisin, K } = monde, id = org.id, e = ecrire === 1;
-  // les voisines de son organisme qui la touchent par un pas ouvert (une diagonale fermée par un mur ne compte pas)
+  const { proprio, voisin, K } = monde, id = org.id, e = ecrire === 1, mourante = monde.travail.mourante;
+  // ses voisines vivantes de son organisme qui la touchent par un pas ouvert (une diagonale fermée par un mur ne compte
+  // pas ; une voisine qui meurt au même tic non plus)
   let nb = 0;
-  for (let d = 0; d < 8; d++) nb += (proprio[i + voisin[d]] === id) & ouverte(monde, i, d);
+  for (let d = 0; d < 8; d++) { const j = i + voisin[d]; nb += (proprio[j] === id) & ouverte(monde, i, d) & (mourante[j] === 0); }
   const seule = nb === 0, P = org.P, mi = monde.m[i], vi = monde.vol[i], recy0 = P.recyclage, recy = seule ? 1 : recy0;
   const cumul = org.etat.cumul, rDet = monde.etat.regles.richesseDetritus, delie = monde.tDelie[i] >= 0;
   for (let k = 0; k < K; k++) {
@@ -264,7 +281,7 @@ export function leguer(monde, org, i, ecrire) {
     const total = recy * bio + stock + monde.provision[k][i] + monde.chantier[k][i], part = total / nb, prov = monde.provision[k];
     let reste = total, vus = 0;
     for (let d = 0; d < 8; d++) {
-      const j = i + voisin[d]; if (proprio[j] !== id || !ouverte(monde, i, d)) continue;
+      const j = i + voisin[d]; if (proprio[j] !== id || !ouverte(monde, i, d) || mourante[j] !== 0) continue;
       vus++; const q = vus < nb ? part : reste, v = prov[j], w = v + q; prov[j] = e ? w : v; reste -= q;
     }
     // reste : 0 quand la dernière voisine a pris ce qui restait, tout quand il n'y a pas de voisine (au sol)

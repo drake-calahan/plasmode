@@ -48,6 +48,9 @@ export function creerMonde({ largeur, hauteur, graine = 1, nutriments = 1, dt = 
     attente: listeObjets(), journal: listeObjets(), evenements: listeObjets(),
     // ce que les règles installent (jamais sauvegardé : réinstallé à l'identique)
     etapes: [], executeurs: Object.create(null), naissances: [], deces: [], restaurations: [], installe: [], passage: [],
+    // crochet de la rotation, pour les essais seulement (jamais sauvegardé) : sens 1 ou -1 (ordre de service inversé),
+    // décalage entier ; aucun résultat ne doit en dépendre (cahier du jalon 1, § 7.4, tâche 6 : voir ordre)
+    sensRotation: 1, decalageRotation: 0,
   };
   // la première étape du tic applique les commandes en attente ; sa période est 1 tant que la file n'est pas vide, et
   // A_LA_DEMANDE sinon (voir avancer)
@@ -227,13 +230,16 @@ export function retirer(monde, i) {
 }
 
 /**
- * Ordre de passage des organismes pour ce tic : il tourne d'un cran à chaque tic, pour qu'aucun ne soit toujours servi
- * le premier. Sans second argument, le même tableau est réutilisé d'un appel à l'autre (aucune allocation).
+ * Ordre de passage des organismes pour ce tic : il tourne d'un cran à chaque tic (au tic t, le a-ième servi est
+ * 1 + (t + a) mod n), pour qu'aucun ne soit toujours servi le premier. Aucun résultat n'en dépend (cahier du jalon 1,
+ * § 7.4, tâche 6) : chaque étape lit l'état du début de l'étape, et toute somme sur les organismes se fait par numéro
+ * croissant ; le crochet des essais (monde.sensRotation, monde.decalageRotation) inverse ou décale cet ordre pour le
+ * vérifier. Sans second argument, le même tableau est réutilisé d'un appel à l'autre (aucune allocation).
  */
 export function ordre(monde, sortie = monde.passage) {
-  const n = monde.organismes.length - 1;
+  const n = monde.organismes.length - 1, t = monde.tic + monde.decalageRotation, inverse = monde.sensRotation < 0;
   if (sortie.length !== n) sortie.length = n;   // ne réalloue que si le nombre d'organismes a changé
-  for (let a = 0; a < n; a++) sortie[a] = monde.organismes[1 + (monde.tic + a) % n];
+  for (let a = 0; a < n; a++) sortie[a] = monde.organismes[1 + ((t + (inverse ? n - 1 - a : a)) % n + n) % n];
   return sortie;
 }
 
@@ -269,6 +275,16 @@ function donneesSimples(commande) {
     copie[cle] = typeof v === 'string' || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)) ? v : null;
   }
   return copie;
+}
+
+/**
+ * Range par numéro d'organisme croissant (champ `org`), sur place et sans changer l'ordre de deux événements du même
+ * organisme, les événements publiés depuis l'indice `e0` : une étape qui sert les organismes dans l'ordre de la rotation
+ * publie ainsi dans le même ordre quel que soit l'ordre de service (cahier du jalon 1, § 7.4, tâche 6).
+ */
+export function rangerAnnonces(monde, e0) {
+  const ev = monde.evenements;
+  for (let a = e0 + 1; a < ev.length; a++) { const x = ev[a]; let b = a - 1; while (b >= e0 && ev[b].org > x.org) { ev[b + 1] = ev[b]; b--; } ev[b + 1] = x; }
 }
 
 /** Publie un événement ({ tic, type, … }) que l'interface, le carnet et le son consommeront. */
@@ -308,7 +324,8 @@ export function avancer(monde) {
   for (let a = 0; a < etapes.length; a++) { const e = etapes[a]; if (e.periode === 1 || tic % e.periode === e.phase) e.fonction(monde); }
   monde.tic = tic + 1;
 }
-const A_LA_DEMANDE = 0x3fffffff;
+/** Période d'une étape qui ne joue qu'à la demande (avec la phase -1 : jamais d'elle-même ; voir avancer). */
+export const A_LA_DEMANDE = 0x3fffffff;
 
 /**
  * Applique les commandes en attente, dans l'ordre de soumission, et les garde au journal (avec leur tic).
