@@ -9,7 +9,8 @@
 // - J1-07 (scripté minimal) : Éveil (graines 1 à 10, 4 800 tics) puis la boîte de la partie de référence (graines 1 à 5,
 //   12 000 tics). Au dernier tic où l'organisme vit : le sol (réserve, détritus compris) à 20 cellules ou moins (distance
 //   du § 0 : pas de 5 et 7 par le facteur de longueur des arêtes, murs bloquants) d'une cellule vivante, et le trésor.
-//   Seuil : aucune mort avec au moins 1 S de ce sol, sur chaque graine ; une partie sans mort passe.
+//   Seuil : aucune mort avec au moins 1 S de ce sol, sur chaque graine ; une partie sans mort passe, sauf une partie perdue
+//   (plus de cœur, ou plus de cellule : etatPartie, issue « perdu »), qui échoue (correction 4 du lot A, point 4).
 // - J1-08 (cœur relié ; sous les règles du jeu, coeurMorceau = 1 depuis l'arbitrage 1 du directeur sur le corps : la
 //   mention « coeurMorceau = 0 » du cahier est caduque, arbitrage 4 du directeur sur la correction du lot A ; --regler
 //   coeurMorceau=0 donne le second chiffre, pour information) : la part des secondes (tics ≡ 9) où coeurs[0] est relié à
@@ -127,9 +128,11 @@ const tresorDe = org => { const H = org.etat.coeurs[0]; return H ? H.tresor.redu
 /** J1-07 sur une partie : rend { mort (tic ou null), solProche, tresor, passe }. */
 export function partie07(spec) {
   let calc = null, sources = null, dernier = null, mort = null;
+  const suivreAussi = spec.suivre || null;   // (un suivi de plus, pour les essais : il passe avant le relevé)
   const { P, temps } = jouer({
     ...spec,
     suivre: (P, ev, t) => {
+      if (suivreAussi !== null) suivreAussi(P, ev, t);
       const m = mondeDe(P), org = m.organismes[1];
       if (calc === null) { calc = creerDistances(m.L, m.H); sources = new Int32Array(m.N); }
       if (org.n === 0) { if (mort === null) mort = m.tic - 1; return; }
@@ -138,7 +141,10 @@ export function partie07(spec) {
     },
     arret: P => mondeDe(P).organismes[1].n === 0,
   });
-  const r = { mort, dernier, issue: etatPartie(P), passe: mort === null || dernier === null || dernier.solProche < 1, empreinte: empreintePartie(P), temps };
+  // une partie perdue (plus de cœur, ou plus de cellule) échoue (point 4 de la correction 4 du lot A) ; sinon, une mort
+  // avec au moins 1 S de sol à portée échoue
+  const issue = etatPartie(P), perdue = issue.etat === 'perdu';
+  const r = { mort, dernier, issue, passe: !perdue && (mort === null || dernier === null || dernier.solProche < 1), empreinte: empreintePartie(P), temps };
   return r;
 }
 

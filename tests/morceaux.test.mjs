@@ -4,7 +4,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { partie08 } from '../tools/morceaux.mjs';
+import { partie07, partie08 } from '../tools/morceaux.mjs';
 import { jouer } from '../tools/arene.mjs';
 import { mondeDe, etatPartie } from '../src/jeu/partie.js';
 
@@ -58,4 +58,36 @@ test('arène : une partie s\'arrête à l\'issue « perdu » (jouer, donc partie
   assert.ok(tue);
   assert.equal(e.etat, 'perdu');
   assert.ok(e.tic < 120, `arrêtée au tic de la défaite (${e.tic}), pas au tic 599`);
+});
+
+// J1-07 : une partie perdue (plus de cœur, ou plus de cellule) échoue (point 4 de la correction 4 du lot A). Avant,
+// partie07 ne jugeait que la mort de l'organisme : jouer s'arrête à « perdu », souvent avant toute mort, et une partie
+// perdue par plusDeCoeur, avec des cellules et du sol à portée, passait J1-07.
+test('J1-07 : une partie perdue par plusDeCoeur (la région du cœur tuée aux tics 300 à 339) échoue', () => {
+  const r = partie07({
+    source: { scene: 'reference' }, graine: 1, automate: 'minimal', duree: 2000,
+    suivre: (P, ev, t) => {
+      const m = mondeDe(P), org = m.organismes[1], H = org.etat.coeurs[0];
+      if (t < 300 || t >= 340 || H === undefined) return;
+      const c = H.cellule, L = m.L;
+      for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const i = c + dy * L + dx; if (m.proprio[i] === org.id) m.m[i] = 0.01; }
+    },
+  });
+  assert.equal(r.issue.etat, 'perdu'); assert.equal(r.issue.cause, 'plusDeCoeur');
+  assert.equal(r.mort, null, 'l\'organisme vit encore (seul le cœur est perdu)');
+  assert.equal(r.passe, false, 'une partie perdue échoue J1-07');
+});
+
+test('J1-07 : une partie perdue par plusDeCellule (toutes les cellules tuées au tic 100) échoue', () => {
+  const r = partie07({
+    source: { scene: 'reference' }, graine: 1, automate: 'minimal', duree: 600,
+    suivre: (P, ev, t) => { if (t === 100) { const m = mondeDe(P), org = m.organismes[1]; for (let a = 0; a < org.n; a++) m.m[org.liste[a]] = 0.01; } },
+  });
+  assert.equal(r.issue.etat, 'perdu');
+  assert.equal(r.passe, false);
+});
+
+test('J1-07 : une partie en cours (référence, graine 1, 600 tics, scripté minimal) passe', () => {
+  const r = partie07({ source: { scene: 'reference' }, graine: 1, automate: 'minimal', duree: 600 });
+  assert.notEqual(r.issue.etat, 'perdu'); assert.equal(r.passe, true);
 });
