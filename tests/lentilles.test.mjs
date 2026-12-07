@@ -117,7 +117,25 @@ test('B3 : la flèche du cœur affamé se voit toujours, sans lentille ; le ruba
   v = vueDe({ ...BASE, coeurs: [{ x: 52, y: 52, faim: 4, cible: [40, 40] }] });
   assert.equal(scene(v, { lentille: 0 }, cam).fleche.texte, 'Cœur affamé');
   assert.equal(scene(vueDe({ ...BASE, coeurs: [{ x: 52, y: 52, faim: 2, cible: [68, 52] }] }), { lentille: 0 }, cam).fleche, null);
-  assert.equal(scene(vueDe({ ...BASE, coeurs: [{ x: 52, y: 52, faim: 5 }] }), { lentille: 0 }, cam).fleche, null);
+  // affamé sans cible de migration : l'étiquette reste (« toujours visible », § 1.6), sans trait
+  const seule = scene(vueDe({ ...BASE, coeurs: [{ x: 52, y: 52, faim: 5 }] }), { lentille: 0 }, cam).fleche;
+  assert.ok(seule && seule.texte === 'Cœur affamé' && seule.trait === false, 'affamé sans cible : l\'étiquette seule');
+  // banc (ctr-f-01-fin, j1-19-*-360) : le cœur arrivé au barycentre de ce qu'il absorbe a pour cible sa propre cellule ;
+  // la flèche de longueur nulle se cachait sous son disque. Elle montre alors ce qui nourrit le corps (§ 1.4) : le flocon
+  // révélé du plus fort débit du dernier pouls, « Cœur affamé → flocon »
+  const nourri = { ...BASE, gisements: [{ numero: 0, x: 52, y: 52, reste: 0, resteInitial: 299 }, { numero: 1, x: 68, y: 52, reste: 180, resteInitial: 234, debit: 6, tenu: 1 },
+    { numero: 2, x: 72, y: 30, reste: 400, resteInitial: 481, debit: 9, tenu: 1 }] };
+  let f = scene(vueDe({ ...nourri, coeurs: [{ x: 57, y: 52, faim: 10, cible: [57, 52] }] }), { lentille: 0 }, cam).fleche;
+  const c72 = versEcran(cam, 72.5, 30.5);
+  assert.ok(f && f.trait && proche(f.x1, c72.x) && proche(f.y1, c72.y), 'vers le flocon du plus fort débit');
+  assert.equal(f.texte, 'Cœur affamé → flocon');
+  // une cible de migration sur un flocon révélé reste la tête de la flèche
+  f = scene(vueDe({ ...nourri, coeurs: [{ x: 57, y: 52, faim: 10, cible: [68, 53] }] }), { lentille: 0 }, cam).fleche;
+  const c68 = versEcran(cam, 68.5, 52.5);
+  assert.ok(proche(f.x1, c68.x) && proche(f.y1, c68.y), 'vers le centre du flocon de la cible');
+  // une flèche ne se cache jamais sous le disque du cœur : au moins 3 cellules de long
+  f = scene(vueDe({ ...nourri, coeurs: [{ x: 67, y: 52, faim: 10, cible: [68, 52] }] }), { lentille: 0 }, cam).fleche;
+  assert.ok(Math.hypot(f.x1 - f.x0, f.y1 - f.y0) >= 3 * E - 1e-6, `longueur ${Math.hypot(f.x1 - f.x0, f.y1 - f.y0)}`);
   // le ruban
   s = scene(v, { lentille: 0, ruban: { x0: 400, y0: 350, x: 500, y: 300, valide: true } }, cam);
   assert.deepEqual(s.ruban, { x0: 400, y0: 350, x1: 500, y1: 300, valide: true, texte: 'Appel' });
@@ -146,4 +164,34 @@ test('B3 : le dessin — la toile suit l\'écran et sa densité, le cœur et les
   for (const t of ['30', '12']) assert.ok(!textes().includes(t), `${t} cachée`);
   const tailles = appels.filter(a => a[0] === '=font').map(a => Number(/(\d+(?:\.\d+)?)px/.exec(a[1])[1]));
   assert.ok(tailles.length > 0 && tailles.every(t => t >= TAILLE_TEXTE), tailles.join(', '));
+});
+
+test('B3 : les flocons révélés sont nets (§ 1.2 : « le flocon proche (F1) est net ») — un cœur lumineux et un cercle, plus marqués que les taches', () => {
+  // banc (ctr-d-02-depart, j1-19-souris-000-simple) : F1, révélé dès le tic 0, n'était qu'une trace verte de quelques
+  // pixels de la peau, moins visible que les taches floues. La surcouche le dessine comme les cibles de la v1.
+  const cam = camera();
+  const v = vueDe({ ...BASE, gisements: [{ numero: 0, x: 52, y: 52, reste: 0, resteInitial: 299 }, { numero: 1, x: 68, y: 52, reste: 117, resteInitial: 234 }] });
+  const s = scene(v, { lentille: 0 }, cam);
+  const f1 = versEcran(cam, 68.5, 52.5);
+  assert.deepEqual(s.flocons.map(f => [f.numero, f.vide]), [[0, true], [1, false]]);
+  const g = s.flocons[1];
+  assert.ok(proche(g.x, f1.x) && proche(g.y, f1.y));
+  assert.ok(proche(g.r, 2.5 * E), `cercle au bord du flocon (rayon 2 + ½ cellule) : ${g.r}`);
+  assert.ok(proche(g.part, 0.5));
+  // le dessin : le cercle net du flocon, et son cœur lumineux ; un flocon vide n'a que son cercle, en pointillé
+  const document = creerDocument(), toile = document.createElement('canvas');
+  creerLentilles({ toile, densite: () => 1 }).dessiner(v, { lentille: 0 }, cam, { largeur: 823, hauteur: 707 });
+  const appels = toile.getContext('2d').appels;
+  assert.ok(appels.some(a => a[0] === 'arc' && proche(a[1], f1.x) && proche(a[2], f1.y) && proche(a[3], 2.5 * E)), 'le cercle de F1');
+  assert.ok(appels.some(a => a[0] === 'arc' && proche(a[1], f1.x) && proche(a[2], f1.y) && a[3] > 2.5 * E), 'le halo de F1');
+});
+
+test('B3 : l\'étiquette « Appel » du ruban reste dans l\'écran quand le doigt va au bord', () => {
+  const document = creerDocument(), toile = document.createElement('canvas'), cam = camera();
+  const v = vueDe(BASE);
+  creerLentilles({ toile, densite: () => 1 }).dessiner(v, { lentille: 0, ruban: { x0: 300, y0: 350, x: 2, y: 10, valide: false } }, cam, { largeur: 823, hauteur: 707 });
+  const appels = toile.getContext('2d').appels, t = appels.find(a => a[0] === 'fillText' && a[1] === 'Appel');
+  assert.ok(t, 'l\'étiquette est dessinée');
+  const l = largeurTexte('Appel');
+  assert.ok(t[2] - l / 2 >= 0 && t[3] - HAUTEUR_ETIQUETTE / 2 >= 0, `étiquette en (${t[2]}, ${t[3]})`);
 });

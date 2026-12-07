@@ -14,7 +14,7 @@ import { RAYON_EPINGLE, rayonCoeur, ligneStructure } from './selection.js';
 import { gisementDe, jetonsVus, lobeDe, LOBE_MAX } from './vue-ecran.js';
 import { FAIM_AFFAME } from './observer.js';
 import {
-  VIDE, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_LARGEUR, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON, TA_CLASSE, TA_LARGEUR,
+  VIDE, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_RESTE_INITIAL, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR, rayonDe, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON, TA_CLASSE, TA_LARGEUR,
   TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_REPU, CO_FAIM, CO_CIBLE_X, CO_CIBLE_Y,
   CO_LARGEUR, CO_LIGNES, BI_REVENU, ST_NUMERO, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT, TR_LARGEUR,
   TR_LIGNES, NOMS_TYPES_EPINGLE,
@@ -106,6 +106,48 @@ function cellulesDuRang(vue, r) {
   return l;
 }
 
+// ---------------------------------------------------------------- la flèche du cœur affamé
+
+/** La longueur minimale de la flèche du cœur affamé, en cellules : elle ne se cache jamais sous le disque du cœur. */
+export const FLECHE_MIN = 3;
+
+/**
+ * La flèche du cœur affamé (§ 1.4, § 1.6, § 5.4 : « le cœur affamé part vers ce qui nourrit le corps : une flèche le
+ * montre, “Cœur affamé → flocon” » ; toujours visible). Sa tête, dans cet ordre :
+ * 1. la cible de la migration (champ 11) quand elle est sur un flocon révélé : le centre de ce flocon ;
+ * 2. sinon le flocon révélé du plus fort débit du dernier pouls (champ 7 ; à débit égal, le plus petit numéro) : ce qui
+ *    nourrit le corps. Le cœur marche vers le barycentre de ce qu'il absorbe ; arrivé, sa cible est sa propre cellule et
+ *    une flèche vers elle serait de longueur nulle (banc : jamais vue en jeu) ;
+ * 3. sinon la cible de la migration, « Cœur affamé » ;
+ * 4. sans cible distincte du cœur, l'étiquette seule au-dessus du cœur (`trait` faux).
+ * Un trait plus court que FLECHE_MIN cellules est allongé dans sa direction. Rend `{ x0, y0, x1, y1, texte, trait }`.
+ */
+function flecheFaim(vue, camera, hx, hy, cx, cy, p) {
+  const centre = (x, y) => versEcran(camera, x + 0.5, y + 0.5);
+  const G = vue.gisements;
+  let tete = null, versFlocon = false;
+  if (cx >= 0 && cy >= 0 && dedans(vue, cx, cy)) {
+    const g = gisementDe(vue, cy * vue.W + cx);
+    if (g >= 0) { tete = centre(G[g * GI_LARGEUR + GI_X], G[g * GI_LARGEUR + GI_Y]); versFlocon = true; }
+  }
+  if (tete === null) {
+    let meilleur = -1;
+    for (let r = 0; r < GI_LIGNES; r++) {
+      const b = r * GI_LARGEUR;
+      if (G[b + GI_NUMERO] < 0 || !(G[b + GI_DEBIT] > 0)) continue;
+      if (meilleur < 0 || G[b + GI_DEBIT] > G[meilleur * GI_LARGEUR + GI_DEBIT]
+        || (G[b + GI_DEBIT] === G[meilleur * GI_LARGEUR + GI_DEBIT] && G[b + GI_NUMERO] < G[meilleur * GI_LARGEUR + GI_NUMERO])) meilleur = r;
+    }
+    if (meilleur >= 0) { tete = centre(G[meilleur * GI_LARGEUR + GI_X], G[meilleur * GI_LARGEUR + GI_Y]); versFlocon = true; }
+  }
+  if (tete === null && cx >= 0 && cy >= 0 && (cx !== hx || cy !== hy)) tete = centre(cx, cy);
+  if (tete === null) return { x0: p.x, y0: p.y, x1: p.x, y1: p.y, texte: etiquetteFaim(false), trait: false };
+  const dx = tete.x - p.x, dy = tete.y - p.y, l = Math.sqrt(dx * dx + dy * dy), min = FLECHE_MIN * camera.echelle;
+  if (l === 0) return { x0: p.x, y0: p.y, x1: p.x, y1: p.y, texte: etiquetteFaim(versFlocon), trait: false };
+  const k = l < min ? min / l : 1;
+  return { x0: p.x, y0: p.y, x1: p.x + dx * k, y1: p.y + dy * k, texte: etiquetteFaim(versFlocon), trait: true };
+}
+
 // ---------------------------------------------------------------- la scène
 
 const lobe = new Int32Array(LOBE_MAX);
@@ -129,6 +171,15 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer } = {})
     const p = centre(T[b + TA_CX], T[b + TA_CY]);
     taches.push({ x: p.x, y: p.y, r: T[b + TA_RAYON] * ech, classe: T[b + TA_CLASSE] });
   }
+  // les flocons révélés (champ 7) : nets, comme les cibles de la v1 (§ 1.2) ; un cercle au bord du disque (rayon + ½)
+  const flocons = [], G = vue.gisements;
+  for (let r = 0; r < GI_LIGNES; r++) {
+    const b = r * GI_LARGEUR;
+    if (G[b + GI_NUMERO] < 0) continue;
+    const p = centre(G[b + GI_X], G[b + GI_Y]), reste = G[b + GI_RESTE], initial = G[b + GI_RESTE_INITIAL];
+    flocons.push({ numero: G[b + GI_NUMERO], x: p.x, y: p.y, r: (rayonDe(G[b + GI_TENU_RAYON]) + 0.5) * ech, vide: !(reste > 0),
+      part: initial > 0 ? Math.max(0, Math.min(1, reste / initial)) : 0 });
+  }
   const epingles = [], P = vue.epingles;
   for (let r = 0; r < EP_LIGNES; r++) {
     const b = r * EP_LARGEUR;
@@ -149,11 +200,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer } = {})
     coeurs.push({ x: p.x, y: p.y, r: rayon * ech, gonfle: rayon > 0.6 });
     const n = lobeDe(vue, r, lobe);
     if (n > 0) lobes.push(...versPx(camera, contour(vue, lobe.subarray(0, n))));
-    const cx = C[b + CO_CIBLE_X], cy = C[b + CO_CIBLE_Y];
-    if (fleche === null && C[b + CO_FAIM] >= FAIM_AFFAME && cx >= 0 && cy >= 0) {
-      const q = centre(cx, cy), versFlocon = dedans(vue, cx, cy) && gisementDe(vue, cy * vue.W + cx) >= 0;
-      fleche = { x0: p.x, y0: p.y, x1: q.x, y1: q.y, texte: etiquetteFaim(versFlocon) };
-    }
+    if (fleche === null && C[b + CO_FAIM] >= FAIM_AFFAME) fleche = flecheFaim(vue, camera, C[b + CO_X], C[b + CO_Y], C[b + CO_CIBLE_X], C[b + CO_CIBLE_Y], p);
   }
   // les contours : la structure de la feuille ouverte, et celles des premières apparitions
   const contours = [], faits = new Set();
@@ -167,12 +214,13 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer } = {})
   for (const a of emergences) ajouter(a.numero, a.t, false, true);
   const ruban = e.ruban ? { x0: e.ruban.x0, y0: e.ruban.y0, x1: e.ruban.x, y1: e.ruban.y, valide: !!e.ruban.valide, texte: ETIQUETTES.appel } : null;
   const etiquettes = e.lentille === 1 ? etiquettesFlux(vue, camera, mesurer ? { mesurer } : {}) : null;
-  return { taches, epingles, coeurs, lobes, contours, fleche, ruban, etiquettes };
+  return { taches, flocons, epingles, coeurs, lobes, contours, fleche, ruban, etiquettes };
 }
 
 // ---------------------------------------------------------------- le dessin
 
 const COULEURS = {
+  flocon: 'rgba(205, 255, 220, 0.8)', floconVide: 'rgba(205, 255, 220, 0.35)',
   tache: ['rgba(214, 196, 120, 0.22)', 'rgba(214, 196, 120, 0.3)', 'rgba(214, 196, 120, 0.38)'],
   epingle: '#f4ead0', epingleBord: 'rgba(20, 16, 10, 0.85)', coeur: 'rgba(255, 214, 92, 0.92)', coeurBord: 'rgba(80, 50, 10, 0.9)',
   lobe: 'rgba(255, 214, 92, 0.75)', contour: 'rgba(240, 232, 205, 0.85)', choisi: '#ffffff', fleche: '#ffcf5a',
@@ -228,6 +276,24 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
       else ctx.fillStyle = couleur;
       ctx.beginPath(); ctx.arc(t.x, t.y, t.r, 0, 2 * Math.PI); ctx.fill();
     }
+    // les flocons révélés : un halo vert et un cœur lumineux (plus vif quand il reste plus), puis un cercle net ; un
+    // flocon vide n'a que son cercle, en pointillé
+    for (const f of s.flocons) {
+      if (!f.vide) {
+        const a = 0.35 + 0.45 * f.part, g = typeof ctx.createRadialGradient === 'function' ? ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, 1.8 * f.r) : null;
+        if (g && typeof g.addColorStop === 'function') {
+          g.addColorStop(0, `rgba(215, 255, 225, ${a})`); g.addColorStop(0.35, `rgba(120, 235, 160, ${0.6 * a})`); g.addColorStop(1, 'rgba(120, 235, 160, 0)');
+          ctx.fillStyle = g;
+        } else ctx.fillStyle = `rgba(120, 235, 160, ${0.4 * a})`;
+        ctx.beginPath(); ctx.arc(f.x, f.y, 1.8 * f.r, 0, 2 * Math.PI); ctx.fill();
+        ctx.fillStyle = 'rgba(235, 255, 240, 0.95)';
+        ctx.beginPath(); ctx.arc(f.x, f.y, Math.max(2.5, 0.18 * f.r), 0, 2 * Math.PI); ctx.fill();
+      }
+      ctx.setLineDash(f.vide ? [3, 4] : []);
+      ctx.strokeStyle = f.vide ? COULEURS.floconVide : COULEURS.flocon; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 2 * Math.PI); ctx.stroke();
+    }
+    ctx.setLineDash([]);
     // le Lobe gras, les contours des structures
     segments(s.lobes, COULEURS.lobe, 1.5, true);
     for (const c of s.contours) segments(c.segments, c.choisi ? COULEURS.choisi : COULEURS.contour, c.choisi ? 2.5 : 2, false);
@@ -248,7 +314,8 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     }
     ctx.setLineDash([]);
     // la flèche du cœur affamé, toujours
-    if (s.fleche) {
+    if (s.fleche && !s.fleche.trait) texte(s.fleche.texte, s.fleche.x0, s.fleche.y0 - DECALAGE_FLECHE - HAUTEUR_ETIQUETTE, mesurer(s.fleche.texte));
+    else if (s.fleche) {
       const f = s.fleche, a = Math.atan2(f.y1 - f.y0, f.x1 - f.x0), pointe = 10;
       ctx.strokeStyle = COULEURS.fleche; ctx.fillStyle = COULEURS.fleche; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(f.x0, f.y0); ctx.lineTo(f.x1, f.y1); ctx.stroke();
@@ -264,7 +331,9 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
       ctx.strokeStyle = r.valide ? COULEURS.ruban : COULEURS.rubanNon; ctx.lineWidth = 6; ctx.setLineDash(r.valide ? [] : [8, 6]);
       ctx.beginPath(); ctx.moveTo(r.x0, r.y0); ctx.lineTo(r.x1, r.y1); ctx.stroke();
       ctx.setLineDash([]);
-      texte(r.texte, r.x1, r.y1 - 28, mesurer(r.texte));
+      // l'étiquette reste dans l'écran, même quand le doigt va au bord (banc : « Appel » coupé à gauche)
+      const l = mesurer(r.texte), m = 4;
+      texte(r.texte, Math.min(Math.max(r.x1, l / 2 + m), largeur - l / 2 - m), Math.max(r.y1 - 28, HAUTEUR_ETIQUETTE / 2 + m), l);
     }
     // la lentille Flux
     if (s.etiquettes) for (const e of s.etiquettes.posees) texte(e.texte, e.x, e.y, e.l);
