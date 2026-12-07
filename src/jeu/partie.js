@@ -95,7 +95,7 @@ function nouvellePartie(source, b) {
     source, monde, nom: b.nom, graine: b.graine, joueur: b.joueur,
     tampons, ecrivain: creerEcrivain(monde, tampons), lecteur: creerLecteur(),
     prete: [false, false, false], publie: -1, publieN: 0, publieTic: -1, derniere: -1, suite: false,
-    tramesSautees: 0, evenementsReportes: 0,
+    tramesSautees: 0, evenementsReportes: 0, evenementsOublies: 0,
     journal: [], rejeu: [], prochain: 0,   // journal de la partie ; entrées à rejouer (rangées par tic) et la suivante
     rendus: 0, outils: false, pic: monde.organismes[1] ? monde.organismes[1].n : 0,
     creux: null,
@@ -149,6 +149,7 @@ function raccourcirEvenements(P) {
   const ev = P.monde.evenements, E = P.ecrivain;
   // (sans saut : les lectures et les écritures tournent à chaque tic, aucun chemin neuf au premier raccourci)
   const vider = (P.outils ? 0 : 1) & (ev.length > EVENEMENTS_GARDES ? 1 : 0) & (E.lus === ev.length ? 1 : 0);
+  P.evenementsOublies += vider * (ev.length - P.rendus);   // jamais rendus à un outil : comptés (mesuresPartie)
   ev.length = vider === 1 ? 0 : ev.length; E.lus = vider === 1 ? 0 : E.lus; P.rendus = vider === 1 ? 0 : P.rendus;
 }
 
@@ -253,6 +254,11 @@ const NUMERO_DU_LIEU = { gisementRevele: 'gisement', floconTenu: 'gisement', gis
 /**
  * Tous les événements publiés depuis l'appel précédent, complets ({ tic, type, ... }), dans l'ordre ; les gisements y
  * portent leur numéro dans le lieu (gisement, et numero pour gisementAtteint et gisementEpuise : numéro du monde − 1).
+ * Garde des événements pour les outils : dès le premier appel, plus rien n'est retiré du monde avant d'avoir été rendu.
+ * Tant qu'aucun appel n'a eu lieu (la page n'en fait aucun), la file du monde, déjà codée dans les trames, est vidée dès
+ * qu'elle dépasse 256 événements, pour ne pas grandir sans fin : un premier appel tardif ne rend que ce qui suit le
+ * dernier vidage, et `evenementsOublies(P)` compte ce qui n'a jamais été rendu. Un outil qui veut tout
+ * appelle evenements() avant le premier tic (l'arène le fait).
  */
 export function evenements(P) {
   P.outils = true;
@@ -320,6 +326,11 @@ export function empreintePartie(P) { return empreinteMonde(P.monde); }
 /** `{ tramesSautees, evenementsReportes, structuresTronquees }`. */
 export function mesuresPartie(P) {
   return { tramesSautees: P.tramesSautees, evenementsReportes: P.evenementsReportes, structuresTronquees: P.ecrivain.structuresTronquees };
+}
+
+/** Pour les outils : le nombre d'événements retirés du monde sans avoir jamais été rendus par evenements() (voir sa note). */
+export function evenementsOublies(P) {
+  return P.evenementsOublies;
 }
 
 /** Le monde de la partie, pour les outils de mesure (arène, morceaux, perf) ; interdit à l'interface et à la peau. */

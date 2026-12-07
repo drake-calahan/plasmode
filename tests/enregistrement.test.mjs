@@ -99,3 +99,9 @@ test('enregistrement : la copie ne réserve rien après la première (deux tampo
   assert.deepEqual(E.tampons(), tampons);
   assert.ok(E.mesures().copies >= 7 && E.mesures().copie.moy >= 0);
 });
+
+test('enregistrement : la partie reste opaque (§ 3.3) — aucun champ interne lu (monde, journal), seulement le contrat', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('../src/jeu/enregistrement.js', import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');
+  assert.doesNotMatch(source, /\bP\s*\.\s*(monde|journal|tampons|lecteur)\b/, 'un champ interne de la partie est lu');
+});

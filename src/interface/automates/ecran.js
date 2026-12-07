@@ -1,8 +1,9 @@
 // PLASMODE v2 — l'automate à l'écran (cahier du J1, § 2.2 ; J1-11, J1-14). Il suit la politique du scripté d'Éveil sur
 // observer(vue, ecran) seulement (deciderEcran : les règles de politiqueEveil, lues sur ce que l'écran montre), et agit
 // par gestes passés au contrôle, au palier × 1 : un glisser depuis la cellule du corps la plus proche de la cible, des
-// touchers, et le remplacement par la question puis un toucher sur l'épingle. Chaque point de geste est bruité de 12 px au
-// plus (tirage uniforme à graine dans le disque de 12 px, la lecture de « ± 12 px » que retient J1-18). Une commande mal
+// touchers, et le remplacement par la question puis un toucher sur l'épingle. Chaque point de geste est bruité de ± 12 px
+// par axe (x et y tirés chacun uniformément à graine dans [−12 ; +12] px, un carré : la lecture de « ± 12 px » arrêtée par
+// le directeur le 06/12, forme 'carre' par défaut ; la lecture en disque reste disponible, forme 'disque'). Une commande mal
 // produite est jouée telle quelle ; un état resté ouvert par un geste mal produit (feuille, question, loupe) est fermé par
 // Échap avant le geste suivant.
 import { observer } from '../observer.js';

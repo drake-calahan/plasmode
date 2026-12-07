@@ -14,7 +14,7 @@
 //   { queue }), ou null.
 // - Tout accès au stockage et à la mémoire locale est gardé par try/catch : sans eux, disponible() et aSauvegarde() sont
 //   faux, et le jeu se joue sans [Continuer].
-import { tailleEtat, copierEtat, journal } from './partie.js';
+import { tailleEtat, copierEtat, journal, etatPartie } from './partie.js';
 import { encoder, decoder, comprimer, decomprimer } from './sauvegarde.js';
 
 /** Tics entre deux sauvegardes complètes. */
@@ -76,7 +76,8 @@ export function creerEnregistrement({ stockage = null, memoire = null, nom, peri
     m.copies++; m.somme += duree; if (duree > m.pire) m.pire = duree;
     prochain = 1 - prochain;
     if (!disponible()) return Promise.resolve();
-    const tic = P.monde.tic, nJournal = P.journal.length;
+    // la partie est opaque (§ 3.3) : le tic à reprendre (le prochain joué) et la longueur du journal passent par le contrat
+    const tic = etatPartie(P).tic + 1, nJournal = journal(P).length;
     if (enCours) enAttente = { tampon, n, tic, nJournal };   // (le tampon en écriture n'est pas celui-ci : on alterne)
     else lancer(tampon, n, tic, nJournal);
     return attendre();
@@ -91,14 +92,14 @@ export function creerEnregistrement({ stockage = null, memoire = null, nom, peri
 
   return {
     /** Après chaque tic joué : une sauvegarde complète tous les `periode` tics. */
-    apresTic(P) { if (P.monde.tic % periode === 0) sauver(P); },
+    apresTic(P) { if ((etatPartie(P).tic + 1) % periode === 0) sauver(P); },
     sauver,
     /** La page se cache : la queue du journal part de façon synchrone dans la mémoire locale. */
     cacher(P) {
       if (!derniere) return false;
       try {
         const q = journal(P).slice(derniere.n);
-        return ecrireMemoire(CLE_QUEUE, JSON.stringify({ cle: derniere.cle, tic: P.monde.tic, queue: q }));
+        return ecrireMemoire(CLE_QUEUE, JSON.stringify({ cle: derniere.cle, tic: etatPartie(P).tic + 1, queue: q }));
       } catch { return false; }
     },
     /** La dernière sauvegarde complète vérifiée et la queue qui la suit, ou null. */

@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   creerPartie, soumettreJoueur, avancerPartie, prendreTrame, rendreTrame, etatPartie, tableau, evenements, journal,
-  instantanePartie, tailleEtat, copierEtat, restaurerPartie, empreintePartie, mesuresPartie, mondeDe,
+  instantanePartie, tailleEtat, copierEtat, restaurerPartie, empreintePartie, mesuresPartie, mondeDe, evenementsOublies,
 } from '../src/jeu/partie.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { creerEcrivainCreux, lireCreux, tailleCreux } from '../src/jeu/creux.js';
@@ -229,4 +229,26 @@ test('partie : les scènes reference (graine 7, bruit 0,15, notions appel et vis
   const D = creerPartie({ scene: 'disqueNourri' });
   assert.equal(mondeDe(D).bruitLongueur, 0); assert.deepEqual([...mondeDe(D).notions], []);
   assert.equal(avancerPartie(D, 20), 20);
+});
+
+test('partie : evenements() d\'un premier appel tardif — les événements oubliés par le raccourci de la file sont comptés (evenementsOublies)', () => {
+  // contradicteur : sans outil, la file du monde est vidée dès qu'elle dépasse 256 événements déjà codés dans les trames ;
+  // un premier appel tardif ne rendait que la fin, sans le dire. Le contrat (doc de evenements) le dit, et le compte part
+  // dans evenementsOublies(P) : rendus + oubliés = tout ce qui a été publié.
+  const P = creerPartie(eveil(), { graine: 1 }), lecteur = creerLecteur();
+  let publies = 0;
+  for (let t = 0; t < 600; t++) {
+    soumettreJoueur(P, { type: 'appeler', x: 0, y: 0, typeAppel: 'etendue' });   // un refus par tic (mur)
+    avancerPartie(P, 1, { auDela: true });
+    const tr = prendreTrame(P); publies += lecteur.lire(tr.buffer).evenements.reduce((n, v, k) => n + (k % 4 === 0 && v !== 0 ? 1 : 0), 0); rendreTrame(P, tr.buffer);
+  }
+  const rendus = evenements(P), oublies = evenementsOublies(P);
+  assert.ok(oublies > 0, 'la file a été raccourcie avant le premier appel');
+  assert.equal(rendus.length + oublies, publies, `rendus ${rendus.length} + oubliés ${oublies} = publiés ${publies}`);
+  // un outil qui appelle dès le premier tic ne perd rien
+  const Q = creerPartie(eveil(), { graine: 1 });
+  let n = evenements(Q).length;
+  for (let t = 0; t < 600; t++) { soumettreJoueur(Q, { type: 'appeler', x: 0, y: 0, typeAppel: 'etendue' }); avancerPartie(Q, 1, { auDela: true }); const tr = prendreTrame(Q); if (tr) rendreTrame(Q, tr.buffer); n += evenements(Q).length; }
+  assert.equal(evenementsOublies(Q), 0);
+  assert.equal(n, publies, 'tout rendu, une fois');
 });
