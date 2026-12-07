@@ -88,12 +88,12 @@ sans les copier. Aucun seuil, aucune scène, aucune graine n'a changé.
 | J1-11 Automate à l'écran | oui | 100/100 (carré et disque), D13 passe dès 100 graines |
 | J1-14 Couverture des décisions | oui | graines 1 à 10 |
 | J1-15 Puces | oui | graines 1 à 10 |
-| J1-16 Carnet | oui (graines 1 à 12) | règle du directeur (07/12) : un conseil ne s'efface jamais par minuterie ; essai mis à jour, voir § 10 |
+| J1-16 Carnet | oui (graines 1 à 12) | règle du directeur (07/12) : un conseil ne s'efface jamais par minuterie ; étendu aux conseils « tache » et « tenu » (08/12), voir § 10 et § 11 |
 | J1-18 Touchers | oui (graines 1 à 10) | 100 % atteints (puce ou loupe) en carré et en disque après la correction du § 10 ; ouvrent : 95 à 100 sur 100 ; hors plan, graine 11 disque : 94 ouvrent |
 | Borne de la distance d'écran (§ 2.2) | oui | 0 sur 30 000 |
 | J1-19 Vrais événements | oui | souris et doigt, `__errs` vide, commandes au journal, glisser droit sans commande ; captures regardées |
 | J1-20 Directions des veines | publié | 6 images et chiffres publiés ; à juger par le contradicteur (A4 > 0,15 : la croix est là, les troncs suivent surtout les diagonales) |
-| J1-21 Peau au substitut | non, dette nommée | page Éveil 1,869 ms en moyenne contre 1,3 × 0,85 = 1,105 ms ; aucun profil ne tient (§ 10) |
+| J1-21 Peau au substitut | non, dette nommée | ABBA, 7 paires par profil : médiane des rapports v2 / témoin 2,153 (profil plein), 2,513 (profil inférieur), 1,917 (`dpr=1`), seuil 1,3 ; aucun profil ne tient (§ 11) |
 | J1-22 Pilote | oui | ≤ 0,73 ms par tic |
 | J1-23 au substitut | publié | 5 000 cellules, K = 3 : 116,7 ms par tic |
 | J1-24 Vitesses avant le Worker | oui | ≤ 1,11 ms par image chaque seconde (86e783b), ≤ 2 tics par image, vitesse effective 4,0 |
@@ -122,7 +122,7 @@ sans les copier. Aucun seuil, aucune scène, aucune graine n'a changé.
 - J1-26 attend la publication de v2.
 - J1-16 et J1-18 : voir § 10 (tenus sur les graines 1 à 10).
 - J1-21 ne tient pas : dette nommée (§ 10).
-- La flèche de faim ne s'est vue sur aucune capture.
+- La flèche de faim se voit sur `j1-puce-1150.jpg` et `j1-19-doigt-060-lecture.jpg` (§ 11).
 - J1-19 doigt a tourné sur 8b24740, avant les derniers changements du banc (la page n'a pas changé depuis, hors
   `chronoImage` en mode banc).
 
@@ -249,3 +249,99 @@ il ne gagne rien au substitut (voir les refus du rapport).
   (§ 4.2). » Et au § 1.2 : le départ affiche « + 9 » (économie du corps).
 - Conseils : lecture retenue de la règle « jusqu'à son événement ou jusqu'au conseil suivant » : un aparté (6 s) suspend
   le conseil, qui revient après ; le conseil daté « atteint » garde ses 6 s.
+
+## 11. Corrections après le second contrôle
+
+Arbitrages du directeur du 08/12 (1 h 00), traités dans l'ordre 1, 3, 4, 2. Le bloc du 07/12 (§ 10) reste valable.
+`npm test` (lancé en quatre tranches de fichiers, chacune sous 2 min) : 682 essais, 678 passent, exactement les 4
+échecs de la dette nommée (coupe d'une vraie boucle, famine 1 à 5, famine 1 à 20, trésor à deux nutriments).
+`npm run verifier` : 115 fichiers, syntaxe correcte.
+
+| Point | Cause reproduite | Correction | Essai (rouge avant) | Commit |
+|---|---|---|---|---|
+| 1. Allocation par redessin | l'essai sous `--expose-gc` comptait des octets de l'espace jeune à chaque redessin : listes et objets neufs, chaînes recomposées, doubles mis en boîte aux appels non insérés, et (après le placement des puces du point 4) une forme littérale `{ x, y, l, h }` qui prolongeait la forme `{ x, y, l }` des places de lentilles.js (160 octets par redessin dans `dessiner`, trouvés par bissection) | objets, listes et chaînes réutilisés ou précalculés dans `scene`, `lentilles.dessiner`, `modeleHud` et `hud.image` ; entiers (`\| 0`) ou objets passés à la place des doubles ; ordre des clés `{ l, h, x, y }` pour les boîtes | ecran-allocations.test.mjs « écran : un redessin alloue au plus 64 octets (2 000 redessins d'une vue d'Éveil réelle qui change) » ; l'aide `tests/aides/allocations-ecran.mjs` donne 30,36 octets par redessin, 0 ramassage | 4458de4, 8163be1 |
+| 3. Deux gestes du carnet | 0 victoire sur 50 sans Appel vers une tache, 19 défaites sur 20 en ré-épinglant le flocon tenu (mesure du directeur) ; rien ne le disait au joueur | carnet.js, `gestes(vue, temps)` à chaque trame : « tache » sort quand aucun gisement révélé, non vide et non tenu n'existe et qu'une tache existe ; il s'efface quand une épingle ou une attente de jeton tombe dans le disque d'une tache hors d'un gisement. « tenu » sort quand une même épingle reste plus de 20 s (200 tics) sur un flocon tenu ; il s'efface quand cette épingle n'y est plus. Textes (textes/eveil.js), dans la voix du carnet (`carnet: true`, italique au HUD) : « Plus un flocon net de libre. Une tache, ça s'appelle aussi. » et « Ce flocon est déjà tenu. L'épingle peut aller ailleurs. » | textes-eveil.test.mjs « une tache, ça s'appelle … » et « ce flocon est tenu … après 20 s … » (20 s pile : rien ; 30,1 s : le conseil ; effacé quand l'épingle part ; la durée repart quand elle quitte le flocon) ; table du cahier et rejeu étendus aux deux conseils ; hud.test.mjs : voix « carnet » | 0454b37 |
+| 4. Code mort | la branche « N flocons tenus » de la carte de fin ne servait plus depuis `floconsFin` | retirée ; `Flocons tenus min(tenus, cible)/cible` (le progrès peut sauter la cible à une même évaluation) | textes-eveil.test.mjs : 4 tenus pour une cible de 3 donnent « Flocons tenus 3/3 » | 2cf1355 |
+| 4. J1-18, graine 20 | le Tronc (t 0) a ses cellules données à une Étoile (t 9) au champ 4 ; dans la loupe, Tronc et Étoile étaient à égalité de distance et l'ordre de la sélection prenait l'Étoile : le toucher visé sur la puce du Tronc ouvrait l'Étoile | `sousLeDoigt` (selection.js) : à égalité de distance, la structure dont la puce est la plus proche du doigt l'emporte | selection.test.mjs « une structure sans cellule au champ 4 … » : (36,5 ; 70,5) donne la structure 6, (42,5 ; 70,5) la structure 3 | 2cf1355 |
+| 4. Puce « Tronc » sur la flèche de faim | la puce d'une première apparition se posait toujours au-dessus de sa cible, sans regarder la toile | `etiquettesScene(s, liste)` (lentilles.js) rend les boîtes posées de la flèche de faim, des marques et des étiquettes de Flux ; `pucesEcranDans` (hud.js) essaie dessus, dessous, droite, gauche et prend la première place dans l'écran qui ne couvre rien, sinon celle qui couvre le moins ; `data-place` au DOM | hud.test.mjs « la puce d'une première apparition évite les étiquettes de la toile (flèche de faim) » | 8163be1 |
+
+**Point 3, politique « le plus proche, flocons tenus compris » rejouée** (`node tools/difficulte-proche.mjs --graines 1-50`,
+carnet branché sur les trames, sans seuil) :
+
+| Politique | Victoires | Wilson 95 % | Tic de victoire médian | Appels par partie (vers un flocon tenu) | Conseil « tache » sorti | Conseil « tenu » sorti |
+|---|---|---|---|---|---|---|
+| le plus proche, flocons tenus compris | 3 sur 50 (47 fins datées) | [2,1 ; 16,2] % | 3 760 | ≈ 231 (≈ 223) | 50 parties sur 50, médiane 53,9 s | 0 sur 50 |
+| le plus proche, sauf flocons tenus (`--sauf-tenus`) | 50 sur 50 | [92,9 ; 100] % | 1 460 | ≈ 8 | 1 partie | 0 |
+
+Ce joueur épingle un flocon tenu dont une cellule du corps occupe déjà la cible : l'épingle est atteinte dès la pose (le
+jeton revient aussitôt) et ne reste jamais 20 s ; une sonde sur les graines 1 à 3 n'en voit aucune rester plus de 9 tics.
+Le conseil « tenu », écrit comme l'arbitrage le demande (une épingle qui reste plus de 20 s), ne voit donc pas ce
+joueur-là ; il voit le joueur qui pose une épingle sur un flocon tenu loin de ses cellules. Le conseil « tache » sort dans
+les 50 parties.
+
+**Point 4, J1-18 rejoué** (`node tools/arene-ecran.mjs --passes 1-20`, après 2cf1355). Le plan reste les graines 1 à 10.
+
+| Graines | Carré (ouvrent / atteints) | Disque | Échecs |
+|---|---|---|---|
+| 1 à 10 | 95 à 100 / 100 | 96 à 100 / 100 | aucun |
+| 11 | 95 / 100 | 94 / 100 | J1-18 (disque) |
+| 12 | | | J1-15 (puce de l'Avancée, déjà publié) |
+| 13 à 19 | 95 à 99 / 100 | 95 à 100 / 100 | aucun |
+| 20 | 91 / 100 (88 avant) | 98 / 100 (89 avant) | J1-18 (carré) |
+
+Graine 20 : il reste 9 touchers sur 100 en carré, qui tombent dans la loupe sur des cellules de l'Étoile (bruit du doigt) ;
+ce n'est plus l'erreur de sélection.
+
+**Point 4, puce et flèche au banc** (`tools\banc.ps1 -Script tools\banc\jalon1.mjs -Requete "mute&etape=puce"`,
+823 × 707, densité 2, Éveil scripté graine 1) : aux tics 1 150, 1 200 et 1 250, la puce « Tronc » est posée « dessous »,
+boîte [433, 358, 64, 48] ; `erreurs` vide. Capture `j1-puce-1150.jpg` regardée : « Cœur affamé → flocon » se lit en entier
+au-dessus du trait, la puce Tronc est sous le trait sans le couvrir.
+
+**Point 2, J1-21 en alternance** (`tools\banc.ps1 -Script tools\banc\substitut.mjs -Requete "mute&etape=abba&paires=7[&f=0|&dpr=1]"`,
+sur 7695be7). La paire k joue v2 puis témoin si k est pair, témoin puis v2 sinon ; chaque passage recharge la page
+(v2 : Éveil scripté, 120 tics, puis 90 images de chauffe et 60 mesurées ; témoin : v1 niveau 7, 90 images de chauffe et
+60 mesurées) ; le rapport de la paire est v2 / témoin ; on juge la médiane des rapports contre 1,3.
+
+| Profil | v2 (agents) | Rapports des 7 paires | Médiane | v2, image (ms) | Témoin, image (ms) |
+|---|---|---|---|---|---|
+| plein (mobile, cran 1, toile 1 052 × 903) | 262 144 | 2,827 ; 1,186 ; 2,153 ; 1,847 ; 2,762 ; 1,356 ; 2,543 | **2,153** | 1,877 à 2,31 | 0,785 à 1,857 |
+| inférieur (`&f=0`, cran 0) | 131 072 | 2,945 ; 1,054 ; 2,582 ; 1,076 ; 2,513 ; 1,234 ; 2,594 | **2,513** | 2,073 à 2,48 | 0,825 à 2,152 |
+| `&dpr=1` (cran 1) | 262 144 | 2,702 ; 0,958 ; 2,26 ; 1,053 ; 1,917 ; 0,928 ; 2,386 | **1,917** | 1,797 à 2,243 | 0,818 à 2,13 |
+
+Les deux modes, publiés : le témoin a un mode bas (image 0,785 à 1,06 ms, attente de la carte 0,615 à 0,835 ms) et un
+mode haut (image 1,23 à 2,15 ms, attente 1,04 à 1,92 ms). Dans les trois profils, le mode haut tombe sur les paires où le
+témoin passe en premier (paires impaires), donc juste après un autre passage du témoin ; le mode bas sur les paires
+paires, juste après un passage de la v2. La v2 reste dans un seul mode, 1,8 à 2,5 ms (attente 1,56 à 2,24 ms), quel que
+soit l'ordre. Rapport de la paire quand le témoin est au mode bas : 1,92 à 2,95 ; au mode haut : 0,93 à 1,85. Le profil inférieur ne
+gagne rien (moitié des agents, même image), `dpr=1` gagne peu (médiane 1,917).
+
+Aucun profil ne tient 1,3 sur la médiane : **J1-21 part en dette nommée avec ces chiffres.** Le choix automatique du profil
+n'a pas été écrit, l'arbitrage ne le demande que si un profil tient ; les images du profil inférieur n'ont donc pas été
+jugées à côté du profil plein et de la v1.
+
+**Passe complète du banc sur 7695be7 (`j1-banc`, `tools\banc.ps1`).**
+- `jalon1.mjs` départ : `erreurs` vide, `commencer` vrai.
+- J1-19 doigt (823 × 707) : commandes 1, 1, 1, 1, 0, 0 ; carte de lecture vraie aux 4 captures ; `"loupe":true` ; palier
+  + puis − : 1 puis 0 ; × 4 ; tic 3 707, 180 cellules ; `erreurs` vide.
+- J1-19 souris (1 280 × 720) : commandes 1, 1, 1, 1, 0, 0, 0 ; glisser droit : la vue passe de (52,5 ; 52,5) à
+  (63,7 ; 59,5) sans commande ; tic 3 675, 173 cellules ; `erreurs` vide.
+- J1-05b : graines 1 à 3, 280 secondes égales sur 280, 8 minutes sur 8 égales à Node.
+- J1-22 : pilote 0,723 / 0,731 / 0,761 ms par tic ; pire tic de pilote 4,4 ms ; 1 184, 1 183, 1 184 cellules.
+- J1-24 (`&essai=1|2|3`) : tic + pilote par image, moyenne 0,79 / 0,73 / 0,74 ms, pire seconde 1,01 / 0,90 / 0,97 ms ; au
+  plus 2 tics par image ; gagnées aux tics 3 611 / 3 618 / 3 613 ; vitesse effective 4,0 chaque seconde, sauf une seconde à
+  3,61 (essai 1) et une à 3,89 (essai 3) ; `erreurs` vide.
+- `?mesure` court (`&court=1&tics=150`) : `PM1 2k1:1.95/6.30/12.1 2k2:7.62/12.3/12.4 2k3:10.2/16.5/17.3 5k1:11.3/18.3/18.6
+  5k2:19.5/28.1/30.7 5k3:28.5/37.6/41.1 7k1:15.9/22.8/23.4 7k2:26.5/38.3/38.3 7k3:35.3/48.8/49.4 pil:2.09/3.60 img:.06/.20
+  gov:1/2 flt:1 m1:601 m1:601`.
+- puce : voir le point 4.
+- `substitut.mjs` référence + joueur : page 1,601 ms en moyenne, pire seconde 2,298 ms (attente de la carte 1,476 ms ; elle
+  tombe à 0,41 ms aux tics 3 000 et 3 600) ; forcé 3,123 ms.
+- Éveil scripté : page 1,574 ms, pire seconde 1,92 ms ; forcé 2,687 ms.
+- Témoin v1 niveau 7 : 0,775 ms (attente 0,699 ms).
+- J1-23 : 5 063 cellules, K = 3 : tic moyenne 122,1 ms, p99 145,1, pire 149,3 (300 tics) ; pilote 9,4 ms ; image 8,6 ms.
+- ABBA : le tableau du point 2.
+- Captures regardées : `j1-puce-1150.jpg` (puce Tronc dessous, étiquette de la flèche entière), `j1-19-doigt-060-lecture.jpg`
+  (carte de lecture du flocon, loupe sur la flèche de faim, ligne du carnet « Un de ses chemins épaissit. Tout passe par
+  lui. »), `j1-19-doigt-360-flux.jpg` (Flux, « + 13 S repu », marques 1 et 2, « Flocons tenus 1/3 »),
+  `j1-19-souris-180-flux.jpg` (Flux, « + 16 S repu »), `j1-19-souris-360-simple.jpg` (vue simple, « Flocons tenus 2/3 »).
+  Halos, gradients et veines sont nets, les textes se lisent.
