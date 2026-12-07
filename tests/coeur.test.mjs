@@ -1,6 +1,6 @@
 // Le cœur affamé et le barycentre de l'absorption (la migration de faim du cahier du jalon 1, § 7.3, tâche 2, a remplacé
 // les trois règles de coeurMobile, retiré du jeu), plaie sans mucus, départ extrapolé du solveur ; le cœur séparé du gros
-// du corps qui passe dans le plus grand morceau (coeurMorceau, outils de mesure seulement) ; le cœur dont la cellule meurt
+// du corps qui passe dans le plus grand morceau (rassemblerCoeurs, l'ancienne règle des outils de mesure) ; le cœur dont la cellule meurt
 // ne renaît jamais.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -64,7 +64,10 @@ function deuxMorceaux(surcharges = {}, grand = 10) {
 }
 
 test('cœur (outils de mesure, coeurMorceau = 1) : séparé du gros du corps (son morceau a moins de la moitié des cellules), il passe dans le plus grand morceau', () => {
-  assert.equal(petitCorps().org.P.coeurMorceau, 0, 'éteint en jeu : un cœur vivant ne change jamais de corps');
+  // (coeurMorceau vaut 1 par défaut depuis l'arbitrage 1 du directeur sur le rapport de correction du corps : en jeu, la
+  // règle est celle du corps séparé sans coupe, dans composerCorps ; tests/morceau.test.mjs. rassemblerCoeurs, l'ancienne
+  // règle des outils, n'est plus une étape du tic : elle ne joue qu'appelée)
+  assert.equal(petitCorps().org.P.coeurMorceau, 1, 'allumé par défaut (arbitrage 1 sur le rapport de correction du corps)');
   const { monde, org, L } = deuxMorceaux({ coeurMorceau: 1 });
   rassemblerCoeurs(monde);
   assert.equal(celluleCoeur(org), 5 * L + 14, 'sur la cellule aux plus grosses veines du plus grand morceau');
@@ -73,8 +76,8 @@ test('cœur (outils de mesure, coeurMorceau = 1) : séparé du gros du corps (so
   rassemblerCoeurs(monde);
   assert.equal(celluleCoeur(org), 5 * L + 14, 'il y reste');
   assert.equal(monde.evenements.length, 1);
-  // règle éteinte (en jeu) : il reste dans le petit morceau
-  const b = deuxMorceaux();
+  // règle éteinte (coeurMorceau = 0) : il reste dans le petit morceau
+  const b = deuxMorceaux({ coeurMorceau: 0 });
   rassemblerCoeurs(b.monde); assert.equal(celluleCoeur(b.org), 5 * b.L + 3);
   // morceaux de même taille : il ne bouge pas (le sien n'a pas moins de la moitié des cellules)
   const c = deuxMorceaux({ coeurMorceau: 1 }, 3);

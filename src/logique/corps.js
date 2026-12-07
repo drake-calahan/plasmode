@@ -177,6 +177,9 @@ export function etatOrganisme(K) {
     // l'absorption, vers lequel migre un cœur affamé (coeur.js, migrerCoeurs)
     baryPoids: 0.5, baryX: 0.5, baryY: 0.5,
     nees: 0, mortes: 0,    // cellules nées et mortes depuis le début
+    // tic de la dernière coupe (joueur ou rivale) qui a ôté des cellules, -1 : aucune (coupe.js) ; un corps qui se sépare
+    // sans coupe depuis le dernier calcul des corps garde son cœur dans le plus grand morceau (coeur.js, composerCorps)
+    ticCoupe: -1,
     cumul,
     // épingles (intention.js) : { n, x, y, type, t0 } de la plus ancienne à la plus récente, dernier numéro donné, cible
     // de scène (commande viser du joueur scripté, -1 : aucune) et jetons { etat, fin, x, y, type }, deux à l'acte I

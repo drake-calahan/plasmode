@@ -82,7 +82,8 @@ restent.
   `phiMoy` (sélection du front des pointes, § 3.3) ; `pointes`, `exploratrices` (pointes servies au dernier tic) ;
   `iterations` (du gradient conjugué au dernier tic, somme sur les nutriments) ; `reduction` (part des sorties du
   transport retirée au dernier tic faute de contenu, 0 quand le solveur a convergé, § 3.3) ; `baryPoids`, `baryX`, `baryY`
-  (absorption lissée et ses moments) ; `nees`, `mortes` ; `cumul` (cumuls par nutriment depuis le début, § 3.11) ;
+  (absorption lissée et ses moments) ; `nees`, `mortes` ; `ticCoupe` (tic de la dernière coupe qui a ôté des cellules,
+  −1 : aucune ; § 3.9, morceaux) ; `cumul` (cumuls par nutriment depuis le début, § 3.11) ;
   `intentions` (les épingles), `numeroIntention`, `visee`, `jetons` (§ 3.10) ; `bilan`, `vu` (§ 3.11) ; `mort` (organismeMort publié).
 - `monde.etat` : `gisements` (fiches, § 3.8 ; `gisements[0]` est vide), `gisementsReveles` (un entier par gisement,
   un bit par organisme : le gisement lui est révélé, § 3.8), `regles` (options des règles, § 7), `cadre`
@@ -103,7 +104,7 @@ pas d'étape au jalon 1 ; les objectifs sont au lot A, hors de `src/logique/`). 
 `creerMonde`, applique les commandes en attente, dans l'ordre de soumission (§ 4), et ne joue que si la file n'est pas
 vide ; les autres sont celles que pose `installerRegles`, qui place `jetons` avant elle :
 
-Ordre du tic : `jetons` → `commandes` (si la file n'est pas vide) → `pouls` → `pointes` → `transport` → `veines` → `tissu` → `croissance` → `morts` → `enterrer` → `morceaux` (1/s) → `coeurs` → `mucus` (1/s) → `gisements` (1/s) → `intentions` (1/s) → `structuresDues` → `structures` (aux tics de passe) → `bilans`
+Ordre du tic : `jetons` → `commandes` (si la file n'est pas vide) → `pouls` → `pointes` → `transport` → `veines` → `tissu` → `croissance` → `morts` → `enterrer` → `coeurs` → `mucus` (1/s) → `gisements` (1/s) → `intentions` (1/s) → `structuresDues` → `structures` (aux tics de passe) → `bilans`
 
 puis le numéro du tic augmente de 1. Une étape d'une fois par seconde tourne au tic dont le numéro (avant l'incrément)
 a pour reste 9 modulo 10 : le dernier tic de chaque seconde (tics 9, 19, 29…). `bilans` tourne à chaque tic mais n'écrit
@@ -124,8 +125,7 @@ provisoires à ce tic-là, et la migration de faim, calculée à chaque tic, ne 
 | `croissance` | `bourgeonner` (`croissance.js`) | en deux phases : les pointes prêtes demandent leur voisine, puis chaque cellule demandée naît de la plus forte demande | 3.6 |
 | `morts` | `releverMorts` (`croissance.js`) | relevé des cellules trop maigres, sur l'état du début de l'étape | 3.7 |
 | `enterrer` | `enterrer` (`croissance.js`) | elles meurent ; leur matière va à leurs voisines vivantes, ou au sol | 3.7 |
-| `morceaux` | `rassemblerCoeurs` (`coeur.js`) | outils de mesure seulement (`coeurMorceau` = 1) : le cœur séparé du gros du corps passe dans le plus grand morceau | 3.9 |
-| `coeurs` | `etapeCoeurs` (`coeur.js`) | les corps et le statut délié (au tic de reste 9), la migration de faim (ses pas aux tics de reste 59 modulo 60), les cœurs provisoires et les fontes (au tic de reste 9) | 3.9 |
+| `coeurs` | `etapeCoeurs` (`coeur.js`) | les corps, le cœur d'un corps séparé sans coupe dans le plus grand morceau et le statut délié (au tic de reste 9), la migration de faim (ses pas aux tics de reste 59 modulo 60), les cœurs provisoires et les fontes (au tic de reste 9) | 3.9 |
 | `mucus` | `effacerMucus` (`sol.js`) | le mucus s'efface | 3.8 |
 | `gisements` | `releverGisements` (`sol.js`) | reste des gisements, annonces, odeur | 3.8 |
 | `intentions` | `verifierIntentions` (`intention.js`) | épingles atteintes retirées, leurs jetons libres | 3.10 |
@@ -671,12 +671,26 @@ tous les cœurs de `coeurs[]` : une composante du corps qui en porte un n'est pa
   d'un rang : au J1, aucun relais ne remplace `coeurs[0]`) ; `coeurPerdu` { coeur, cellule }. Son corps devient délié
   s'il n'y reste aucun cœur, au calcul des corps suivant. Un cœur mort ne renaît jamais : sans cœur, l'organisme n'a ni
   battement ni prélèvement, et ses pointes sont gelées.
-- **Morceaux** (`morceaux`, une fois par seconde) : `coeurMorceau` = 0 en jeu, un cœur vivant ne change jamais de corps.
-  À 1, valeur permise aux seuls outils de mesure : les morceaux du corps (cellules reliées par des pas ouverts) sont
-  étiquetés, celui de `coeurs[0]` d'abord ; si le morceau du cœur a moins de la moitié des cellules (2 × t₀ < n) et que le
-  plus grand morceau (le premier trouvé en cas d'égalité) en a au moins 1,5 fois plus (2 × t_grand ≥ 3 × t₀, en entiers),
-  le cœur passe dans le plus grand, sur sa cellule au plus grand volume de veines, ce qu'annonce `coeurDeplace`
-  { coeur : 0, de, vers, cause : 'morceau' }.
+- **Morceaux** (`morceauCoeurs`, appelée par `composerCorps` après l'étiquetage des corps, avant le statut délié ;
+  arbitrage 1 du directeur sur le rapport de correction du corps, `coeurMorceau` = 1 par défaut) : quand un corps se
+  sépare **sans coupe du joueur ni de rivale** depuis le calcul des corps précédent (morts de maigreur, fonte, refuge :
+  `org.etat.ticCoupe`, le tic de la dernière coupe qui a ôté des cellules, posé par `couperSegment`, est ≤ tic − 10), le
+  cœur passe dans le morceau le plus grand en cellules. Les morceaux d'un cœur sont les corps de ce calcul qui contiennent
+  des cellules de son corps du calcul précédent ; départage par biomasse, puis par plus petite cellule ; si ce morceau
+  n'est pas le sien et ne porte pas déjà un cœur, le cœur y passe, sur sa cellule au plus grand volume de veines
+  (départage par indice), et son ancien morceau devient délié (tDelie = tic, `delie`). Cœurs par rang croissant. Le
+  trésor suit le cœur, la matière ne change pas, la vocation passe à la nouvelle cellule ; `coeurDeplace` { coeur, de,
+  vers, cause : 'morceau' } (cause 4 de la trame, que le lot A ajoute). **Une coupe garde la règle écrite** : le cœur
+  reste dans son morceau, même petit (couper reste un geste qui coûte). `coeurMorceau` = 0 rend la règle écrite à toute
+  séparation. Avant le premier calcul des corps, il n'y a pas de corps précédent, donc pas de séparation. Mesuré sur la
+  partie de référence avec son joueur (b = 0, 600 s, sans coupe ; `tests/morceau.test.mjs`) : secondes où le corps du
+  cœur a moins de la moitié des cellules, 24,5 % sur la graine 1 avec la règle écrite (le cœur restait dans un morceau de
+  40 cellules sur 327 au tic 2 709), 0 % sur les graines 1 à 5 avec la règle. L'ancienne règle des outils
+  (`rassemblerCoeurs`, `RAPPORT_MORCEAU` : le cœur de départ dont le morceau a moins de la moitié des cellules passe dans
+  un morceau 1,5 fois plus grand) n'est plus une étape du tic : elle ne joue qu'appelée, par les essais qui la vérifient.
+  Calculé pour chaque cœur à chaque calcul des corps, sans branche, et `morceauAvant` (la comparaison de deux morceaux,
+  qui somme leurs biomasses) essayé à chaque tic par la migration de faim : la première séparation ne désoptimise rien
+  (§ 11).
 
 ### 3.10 Les intentions (`intention.js`)
 
@@ -819,7 +833,7 @@ liste vide). Chacun porte `tic` et `type`.
 | `coupe` | org, cellules, x0, y0, x1, y1, partiel | après chaque commande `couper` valide (cellules : le nombre de cellules tuées, 0 compris ; partiel : 1 si un cœur a arrêté la coupe, § 4, 0 sinon) |
 | `coeurRepu` | org, coeur, k | le cœur devient repu du nutriment k (§ 3.9) ; coeur : son rang dans les cœurs de l'organisme (0 : le cœur de départ) |
 | `coeurAffame` | org, coeur, cible | au premier pas d'un épisode de faim du cœur (rang dans coeurs[]) ; cible : la cellule du corps visée (§ 3.9, migration de faim) |
-| `coeurDeplace` | org, coeur, vers, cause = 'faim' ou 'refuge' ; org, coeur = 0, de, vers, cause = 'morceau' | 'faim' : à chaque pas de la migration de faim (vers : la nouvelle cellule du cœur ; la cellule de départ se lit dans l'état d'avant) ; 'refuge' : le cœur quitte sa cellule qui meurt de maigreur pour sa voisine la plus épaisse (§ 3.9) ; 'morceau' : outils de mesure seulement (coeurMorceau = 1), le cœur de départ passe dans le plus grand morceau du corps (§ 3.9) |
+| `coeurDeplace` | org, coeur, vers, cause = 'faim' ou 'refuge' ; org, coeur, de, vers, cause = 'morceau' | 'faim' : à chaque pas de la migration de faim (vers : la nouvelle cellule du cœur ; la cellule de départ se lit dans l'état d'avant) ; 'refuge' : le cœur quitte sa cellule qui meurt de maigreur pour sa voisine la plus épaisse (§ 3.9) ; 'morceau' : un corps séparé sans coupe, le cœur passe dans le plus grand morceau (coeurMorceau = 1, § 3.9) |
 | `coeurPerdu` | org, coeur, cellule | la cellule du cœur meurt : son trésor tombe au sol, il quitte coeurs[] et ne renaît jamais (§ 3.9) ; coeur : son rang avant sa mort |
 | `delie` | org, corps, cellules | un corps (composante connexe, étiquette `corps`) se retrouve sans cœur au calcul des corps (§ 3.9) ; cellules : sa taille |
 | `coeurProvisoire` | org, coeur, cellule | un corps délié depuis 180 tics, d'au moins 30 cellules et touchant un gisement non vide reçoit un cœur provisoire (§ 3.9) ; coeur : son rang dans coeurs[] |
@@ -875,7 +889,7 @@ Valeurs par défaut de `org.P` (`parametres.js`) : à un nutriment, celles de la
 « morphologie ». `parametres(surcharges, K)` les remplace par des surcharges (pour un paramètre par nutriment : un nombre
 pour tous les nutriments, ou un tableau de K nombres) ; un nom inconnu ou une valeur invalide lève une exception (c'est
 une erreur de programmation, pas une commande). Contraintes : de 1 à 4 nutriments, `mu` multiple de 1/8 entre 0 et 3,
-`pasFaim` = 60 ou 30, `departExtrapole`, `coeurMorceau` (outils de mesure seulement), `preconditionneur`, `retenueLobe` et
+`pasFaim` = 60 ou 30, `departExtrapole`, `coeurMorceau`, `preconditionneur`, `retenueLobe` et
 `rendreTresor` = 0 ou 1, `plafondActeI` = 60 ou 120, au moins un nutriment
 dans la composition du tissu. Paramètres du monde (`creerMonde`) : `dt` (0,1 s), `nutriments` (K, 1 ; un entier de 1 à
 4, sinon `RangeError`, comme `parametres`), `graine` (1), `bruitLongueur` (0), `notions` (null : toutes, § 4). La colonne
@@ -944,7 +958,7 @@ Ce tableau est écrit par `node tools/modele.mjs --ecrire` à partir de `paramet
 | `coutPompe` | 0,03 | - | part de la matière pompée qui brûle (prix du pouls) | non |
 | `modulationCoeur` | 0,5 | - | modulation du prélèvement du cœur par le battement (collecte / relâche) | `cran` |
 | `tauBarycentre` | 20 | s | lissage du barycentre de l'absorption de nourriture (cible de la migration de faim) | non |
-| `coeurMorceau` | 0 | - | 0 en jeu : un cœur vivant ne change jamais de corps. 1, permis dans les seuls outils de mesure : un cœur dont le morceau (les cellules qui lui sont reliées par des pas ouverts) a moins de la moitié des cellules du corps passe, au plus une fois par seconde, dans le plus grand morceau si celui-ci a au moins 1,5 fois plus de cellules que le sien, sur sa cellule aux plus grosses veines (annoncé : coeurDeplace, cause « morceau ») | non |
+| `coeurMorceau` | 1 | - | 1 (par défaut : arbitrage 1 du directeur sur le rapport de correction du corps) : un corps qui se sépare sans coupe du joueur ni de rivale depuis le dernier calcul des corps (morts de maigreur, fonte, refuge) garde son cœur dans le morceau le plus grand en cellules (départage par masse, puis par plus petite cellule), sur sa cellule aux plus grosses veines ; l'autre morceau devient délié (annoncé : coeurDeplace, cause « morceau ») ; une coupe garde la règle écrite (le cœur reste dans son morceau, même petit) ; 0 : un cœur vivant ne change jamais de corps (la règle écrite pour toute séparation) | non |
 | `faimCoeur` | 0,05 | concentration | à chaque fin de pouls, la faim d'un cœur augmente de 1 si le surplus de sucre de sa cellule (phi − phiCoeur) est sous ce seuil, et revient à 0 sinon ; à 3 pouls de faim, il migre vers l'absorption (migration de faim) | non |
 | `tauRevenu` | 10 | s | lissage du revenu (prélèvement du cœur par seconde) | non |
 | `plafondActeI` | 60 | matière | plafond du trésor de sucre d'un cœur à l'acte I : 60, ou 120 (repli « puits éteint ») | non |
@@ -1049,8 +1063,8 @@ Le portage garde les règles et les valeurs par défaut de la version finale du 
 13. **Les cœurs du jalon 1** (§ 3.9) : plusieurs cœurs par organisme (`coeurs[]`), chacun avec son battement ; la
     migration de faim remplace le cœur affamé du prototype (`coeurMobile`, retiré) ; un corps sans cœur est délié
     (pointes gelées, aucun appétit du pouls) et peut recevoir un cœur provisoire ; un cœur tué met son trésor au sol et ne
-    renaît jamais ; un cœur vivant ne change jamais de corps (`coeurMorceau` = 0 en jeu ; 1, la règle d'avant le jalon 1,
-    dans les seuls outils de mesure). Le prototype n'a qu'un cœur, ni corps délié ni cœur provisoire.
+    renaît jamais ; un corps séparé sans coupe garde son cœur dans le plus grand morceau, une coupe le laisse dans son morceau
+    (`coeurMorceau` = 1 ; arbitrage 1 du directeur sur le rapport de correction du corps). Le prototype n'a qu'un cœur, ni corps délié ni cœur provisoire.
 
 Non portées : les options d'optimisation de la version finale (`demiVeines`, veines adaptées un tic sur deux ; `f32`,
 solveur en simple précision), éteintes dans le prototype : elles changent une règle ou la précision. La pompe, un essai

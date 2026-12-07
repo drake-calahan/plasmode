@@ -52,5 +52,8 @@ export function couperSegment(monde, org, x0, y0, x1, y1, rayon = org.P.rayonCou
     if (PROJECTION[1] > r2 || !(PROJECTION[0] < tMax)) continue;
     mourirAuSol(monde, org, i, mucus); tues++;
   }
+  // le tic de la dernière coupe qui a ôté des cellules : une séparation qu'elle cause garde la règle écrite (coeur.js,
+  // composerCorps : le cœur reste dans son morceau, même petit)
+  if (tues > 0) org.etat.ticCoupe = monde.tic;
   return tues;
 }

@@ -74,7 +74,7 @@ export const SCALAIRES = {
   // --- cœur ---
   modulationCoeur: [0.5, '-', 'modulation du prélèvement du cœur par le battement (collecte / relâche)'],
   tauBarycentre: [20, 's', 'lissage du barycentre de l\'absorption de nourriture (cible de la migration de faim)'],
-  coeurMorceau: [0, '-', '0 en jeu : un cœur vivant ne change jamais de corps. 1, permis dans les seuls outils de mesure : un cœur dont le morceau (les cellules qui lui sont reliées par des pas ouverts) a moins de la moitié des cellules du corps passe, au plus une fois par seconde, dans le plus grand morceau si celui-ci a au moins 1,5 fois plus de cellules que le sien, sur sa cellule aux plus grosses veines (annoncé : coeurDeplace, cause « morceau »)'],
+  coeurMorceau: [1, '-', '1 (par défaut : arbitrage 1 du directeur sur le rapport de correction du corps) : un corps qui se sépare sans coupe du joueur ni de rivale depuis le dernier calcul des corps (morts de maigreur, fonte, refuge) garde son cœur dans le morceau le plus grand en cellules (départage par masse, puis par plus petite cellule), sur sa cellule aux plus grosses veines ; l\'autre morceau devient délié (annoncé : coeurDeplace, cause « morceau ») ; une coupe garde la règle écrite (le cœur reste dans son morceau, même petit) ; 0 : un cœur vivant ne change jamais de corps (la règle écrite pour toute séparation)'],
   faimCoeur: [0.05, 'concentration', 'à chaque fin de pouls, la faim d\'un cœur augmente de 1 si le surplus de sucre de sa cellule (phi − phiCoeur) est sous ce seuil, et revient à 0 sinon ; à 3 pouls de faim, il migre vers l\'absorption (migration de faim)'],
   tauRevenu: [10, 's', 'lissage du revenu (prélèvement du cœur par seconde)'],
   // --- interrupteurs des replis (cahier du jalon 1, § 2.4 ; éteints par défaut, sauf retenueLobe : arbitrage 5 du lot 0a) ---
@@ -237,7 +237,7 @@ export function parametres(surcharges = {}, K = 1) {
   // fonctions optimisées du tic qui lisent ces paramètres seraient désoptimisées. Les interrupteurs (ENTIERS) sont au
   // contraire créés entiers : ils ne reçoivent jamais que des entiers (validés ici, et par regler), et un champ entier se
   // lit sans allocation, même par l'interpréteur, alors qu'un champ à virgule y est mis en boîte à chaque lecture (une
-  // étape d'une fois par seconde, longtemps interprétée, lit coeurMorceau : rassemblerCoeurs ; et pasFaim : migrerCoeurs).
+  // étape d'une fois par seconde, longtemps interprétée, lit coeurMorceau : composerCorps ; et pasFaim : migrerCoeurs).
   const gabarit = {};
   for (const nom of Object.keys(P)) gabarit[nom] = Array.isArray(P[nom]) ? aVirgule(P[nom]) : ENTIERS.has(nom) ? 0 : 0.5;
   const Q = { ...gabarit };

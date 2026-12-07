@@ -5,9 +5,8 @@
 //
 // Ordre du tic : fins des verrous des jetons → commandes → pouls → pointes (notées par tic de naissance) → transport (et
 //   bilans locaux, épaississement) → veines → tissu → croissance (deux phases, puis la révélation autour des cellules
-//   nées) → morts (deux phases : relevé, puis enterrer) → (une fois par seconde, outils de mesure seulement,
-//   coeurMorceau : le cœur séparé du gros du corps change de morceau) → cœurs (une fois par seconde, les corps et le
-//   statut délié ; à chaque tic, la migration de faim, qui fait ses pas aux tics ≡ 59 mod 60 ; une fois par seconde,
+//   nées) → morts (deux phases : relevé, puis enterrer) → cœurs (une fois par seconde, les corps, le cœur d'un corps
+//   séparé sans coupe dans le plus grand morceau, et le statut délié ; à chaque tic, la migration de faim, qui fait ses pas aux tics ≡ 59 mod 60 ; une fois par seconde,
 //   cœurs provisoires et fontes : coeur.js, etapeCoeurs) → (une fois par seconde : le mucus s'efface, les gisements sont
 //   recomptés et annoncés, les Appels atteints sont retirés) → passe des structures de l'organisme o, d'un seul tenant,
 //   aux tics ≡ 2o − 1 mod 10 (structures/) → bilans (sommes faites à chaque tic, écrites une fois par seconde ; bilan du
@@ -15,7 +14,7 @@
 // « Une fois par seconde » : au tic de reste 9. Une étape d'une fois par seconde reste interprétée pendant des milliers de
 // tics, et l'interpréteur met en boîte chaque nombre à virgule qu'il calcule (une allocation) : celles qui calculent avec
 // des nombres à virgule (cœurs, bilans) sont appelées à chaque tic et n'écrivent qu'une fois par seconde ; les autres
-// (morceaux, gisements, intentions) ne manipulent que des entiers et confient leurs nombres à virgule à des
+// (gisements, intentions) ne manipulent que des entiers et confient leurs nombres à virgule à des
 // fonctions optimisées tôt (longues boucles, ou appelées à chaque tic).
 
 import { etape } from './monde.js';
@@ -27,7 +26,7 @@ import { installerTransport, transporter } from './transport.js';
 import { installerVeines, adapterVeines } from './veines.js';
 import { ajusterTissu } from './tissu.js';
 import { installerCroissance, bourgeonner, releverMorts, enterrer } from './croissance.js';
-import { installerCoeur, rassemblerCoeurs, etapeCoeurs } from './coeur.js';
+import { installerCoeur, etapeCoeurs } from './coeur.js';
 import { installerIntention, verifierIntentions, finirVerrous } from './intention.js';
 import { installerCommandes } from './commandes.js';
 import { installerBilans, faireBilans } from './bilan.js';
@@ -71,7 +70,6 @@ export function installerRegles(monde, options = {}) {
   etape(monde, 'croissance', bourgeonner);
   etape(monde, 'morts', releverMorts);
   etape(monde, 'enterrer', enterrer);
-  etape(monde, 'morceaux', rassemblerCoeurs, { periode: 10, phase: 9 });
   // la migration de faim ne fait un pas qu'aux tics ≡ 59 (mod 60), mais son choix est calculé à chaque tic (coeur.js)
   etape(monde, 'coeurs', etapeCoeurs);
   etape(monde, 'mucus', effacerMucus, { periode: 10, phase: 9 });
