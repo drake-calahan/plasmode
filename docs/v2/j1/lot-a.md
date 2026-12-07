@@ -1047,8 +1047,8 @@ trésor).
   seuil : 70/16, 57/9, 45/14, 63/16, 49/16. (Délié entièrement retiré, copie jetable : 68/264, 76/155, 51/19, 64/164,
   51/89.)
 - **Famine 1 à 5** : la règle nommée (cœur tué non replacé) ne joue plus dans la scène à HEAD. Depuis le refuge
-  (59bc60c), aucun cœur n'est tué avant +180 s sur les graines 1 à 5 ; les refuges viennent tard (graine 2 : tic 6 410,
-  + 221 s). Mesure à HEAD, lointain/proche : 0,4019/0,3952 ; 0,4245/0,3907 ; 0,3268/0,3750 ; 0,3786/0,3563 ;
+  (59bc60c), aucun cœur n'est tué avant +180 s sur les graines 1 à 5 ; les refuges viennent dès + 135,4 s en graine 4
+  (et dès + 87,7 s en graine 16). Mesure à HEAD, lointain/proche : 0,4019/0,3952 ; 0,4245/0,3907 ; 0,3268/0,3750 ; 0,3786/0,3563 ;
   0,4390/0,3527 (moyennes 0,3942/0,3740). Neutralisations essayées en copies jetables, aucune ne fait passer l'essai :
 
 | Variante | Moyennes lointain/proche |

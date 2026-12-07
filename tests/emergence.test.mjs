@@ -170,7 +170,7 @@ test('émergence : l\'exploration sans cible reste clairsemée, graine par grain
 // Arbitrage 2 du directeur sur la correction 5 (07/12, 18 h 45) : une option déclarée devait neutraliser, dans cette seule
 // scène, la règle nommée par la bissection à l'intérieur de 05807ab (le cœur tué non replacé). À HEAD (correction 6,
 // copies jetables), cette règle ne joue plus dans la scène : depuis le refuge du cœur (59bc60c), aucun cœur n'est tué
-// pendant la famine des graines 1 à 5 (0 coeurPerdu ; refuges à +221 s au plus tôt, après la mesure de +180 s), et le
+// pendant la famine des graines 1 à 5 (0 coeurPerdu ; refuges dès +135,4 s en graine 4, et dès +87,7 s en graine 16), et le
 // cœur replacé sur la cellule aux plus grosses veines (à sa mort, refuge compris ou non) donne des survies identiques au
 // bit près (graine 1 0,4019/0,3952 ; moyennes 0,3942/0,3740). Les autres sous-règles essayées à HEAD ne le rendent pas
 // non plus : delieGele 0 (0,3804/0,3782), délié retiré (tDelie toujours −1) seul, avec faimCoeur −1, et avec coeurMorceau 0
