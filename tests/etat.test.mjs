@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { creerMonde, avancer, soumettre, instantane, restaurer, empreinteMonde, ajouter, matiere } from '../src/logique/monde.js';
 import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps, naitre, nouveauCoeur } from '../src/logique/corps.js';
-import { celluleCoeur } from '../src/logique/coeur.js';
+import { celluleCoeur, placerCoeur } from '../src/logique/coeur.js';
+import { poserGisement } from '../src/logique/sol.js';
 import { semer } from '../src/logique/scenes.js';
 import { trier } from '../src/logique/alea.js';
 import { harnaisInstantane, harnaisPrises, mondeTrois, reference, sceneTousLesChamps } from './aides.mjs';
@@ -330,4 +331,42 @@ test('instantané aux 60 tics qui précèdent un renouvellement du bruit (1 200 
     return { monde: s.monde, avantTic: (m, tic) => { s.avantTic(m, tic); if (reprise && !fait) { fait = true; m.phi[0][m.organismes[2].liste[0]] += 1e-9; } } };
   }, { prises: [1150, 1199], duree: 30, pas: 20, apresCommandes: true });
   assert.equal(t.ecarts.length, 2, 'témoin : les deux reprises abîmées divergent');
+});
+
+// Reprise d'un instantané pris pendant qu'un corps est délié et attend son cœur provisoire (tDelie ≥ 0) : un restaurer qui
+// oublierait tDelie redaterait le corps délié au calcul suivant des corps (nouvelle annonce delie, cœur provisoire 100 tics
+// plus tard). Les reprises du harnais n'en prennent aucune dans cet état (contradicteur du corps, défaut mineur).
+test('instantané : une reprise prise pendant qu\'un corps délié attend son cœur provisoire (tDelie ≥ 0) continue à l\'identique, cœur provisoire compris', () => {
+  const construire = () => {
+    const monde = creerMonde({ largeur: 44, hauteur: 14, graine: 4 });
+    installerRegles(monde, { structures: false });
+    monde.etat.acte = 1;
+    const L = monde.L;
+    for (let y = 0; y < monde.H; y++) monde.mur[y * L + 15] = 1;   // un mur sépare les deux corps
+    const org = creerCorps(monde, { surcharges: { gExploratrice: 0 } });
+    return { monde, org, L };
+  };
+  const preparer = () => {
+    const { monde, org, L } = construire();
+    for (const x of [6, 24]) poserGisement(monde, { k: 0, x, y: 6, rayon: 4, quantite: 400, richesse: 1.5, odorat: 0 });
+    for (const [x0, x1] of [[3, 9], [20, 25]]) for (let y = 4; y <= 8; y++) for (let x = x0; x <= x1; x++) {
+      const i = y * L + x; naitre(monde, org, i, 1); monde.phi[0][i] = 1; monde.provision[0][i] = org.P.capaciteReserve[0];
+    }
+    placerCoeur(monde, org, 6 * L + 6);
+    return monde;
+  };
+  const a = preparer();
+  for (let t = 0; t < 100; t++) avancer(a);
+  const delies = Array.from(a.tDelie).filter(v => v >= 0);
+  assert.ok(delies.length >= 30 && delies.every(v => v === 9), `un corps délié depuis le tic 9 (${delies.length} cellules)`);
+  const s = JSON.parse(JSON.stringify(instantane(a))), b = preparer();
+  restaurer(b, s);
+  const n0a = a.evenements.length, n0b = b.evenements.length;
+  for (let t = 0; t < 200; t++) {
+    avancer(a); avancer(b);
+    assert.equal(empreinteMonde(b), empreinteMonde(a), `tic ${a.tic}`);
+  }
+  const ev = m => m.evenements.slice(m === a ? n0a : n0b).map(e => JSON.stringify(e));
+  assert.deepEqual(ev(b), ev(a), 'mêmes événements');
+  assert.ok(a.evenements.some(e => e.type === 'coeurProvisoire' && e.tic === 189), 'le cœur provisoire naît au tic 189 (180 tics après le tic 9)');
 });
