@@ -224,6 +224,9 @@ function transporterOrganisme(monde, org) {
   const liste = org.liste, pos = monde.pos, proprio = monde.proprio, voisin = monde.voisin, mur = monde.mur, pasX = monde.pasX, pasY = monde.pasY;
   const m = monde.m, vol = monde.vol, cible = monde.cible, front = monde.front, score = monde.score, dirige = monde.dirige;
   const elu = monde.elu, tFeu = monde.tFeu, ne_ = monde.ne, usage = monde.usage, sat = monde.sat, D = monde.D, tDelie = monde.tDelie;
+  // pointes gelées du corps délié (delieGele = 1, la règle du jeu ; 0 : option des essais, arbitrage 2 du directeur sur la
+  // correction 5 du lot A)
+  const gele = P.delieGele === 0 ? 0 : 1;
   const { ea, eb, eg, sg } = T, inverseLongueur = monde.inverseLongueur;
   if (T.identite.length < (id + 1) * 8 * K) { const t = new Float64Array(2 * (id + 1) * 8 * K); t.set(T.identite); T.identite = t; }
   const identite = T.identite, ecartB = E.bilan.ecart;
@@ -273,7 +276,7 @@ function transporterOrganisme(monde, org) {
     w[a] = wi;
     let f = 0; if (mi > mP0 && wi !== 0) { f = (mi - mP0) * iMP; if (f > 1) f = 1; } fm[a] = f;
     let aG = 0, pr = 0;
-    front[i] = tDelie[i] >= 0 ? 0 : front[i];
+    front[i] = (tDelie[i] >= 0) & (gele === 1) ? 0 : front[i];
     if (front[i] === 1) {
       // pointe dirigée (servie si sa note atteint le seuil), ou exploratrice candidate de son bloc (servie si elle en a
       // été l'élue au tic précédent) : les deux sont évaluées pour toute pointe, sans branche, pour qu'une partie jouée

@@ -75,6 +75,7 @@ export const SCALAIRES = {
   modulationCoeur: [0.5, '-', 'modulation du prélèvement du cœur par le battement (collecte / relâche)'],
   tauBarycentre: [20, 's', 'lissage du barycentre de l\'absorption de nourriture (cible de la migration de faim)'],
   coeurMorceau: [1, '-', '1 (par défaut : arbitrage 1 du directeur sur le rapport de correction du corps) : un corps qui se sépare sans coupe du joueur ni de rivale depuis le dernier calcul des corps (morts de maigreur, fonte, refuge) garde son cœur dans le morceau le plus grand en cellules (départage par masse, puis par plus petite cellule), sur sa cellule aux plus grosses veines ; l\'autre morceau devient délié (annoncé : coeurDeplace, cause « morceau ») ; une coupe garde la règle écrite (le cœur reste dans son morceau, même petit) ; 0 : un cœur vivant ne change jamais de corps (la règle écrite pour toute séparation)'],
+  delieGele: [1, '-', '1 (règle du jeu, cahier du jalon 1, § 7.3, tâche 2) : les pointes d\'un corps délié (sans cœur, tDelie ≥ 0) sont gelées, il ne pousse pas ; 0 : elles poussent comme les autres (option des essais seulement : l\'exploration sans cible d\'emergence.test.mjs juge le réseau du prototype, qui n\'a pas de délié ; arbitrage 2 du directeur sur la correction 5 du lot A)'],
   faimCoeur: [0.05, 'concentration', 'à chaque fin de pouls, la faim d\'un cœur augmente de 1 si le surplus de sucre de sa cellule (phi − phiCoeur) est sous ce seuil, et revient à 0 sinon ; à 3 pouls de faim, il migre vers l\'absorption (migration de faim)'],
   tauRevenu: [10, 's', 'lissage du revenu (prélèvement du cœur par seconde)'],
   // --- interrupteurs des replis (cahier du jalon 1, § 2.4 ; éteints par défaut, sauf retenueLobe : arbitrage 5 du lot 0a) ---
@@ -194,7 +195,7 @@ export function appliquerReglage(P, parametre, valeur, entretien1) {
 const NOMBRE = v => typeof v === 'number' && Number.isFinite(v);
 // les paramètres qui ne prennent que des valeurs entières, validées par parametres() et par regler (pas de 1) : les
 // interrupteurs
-const ENTIERS = new Set(['departExtrapole', 'coeurMorceau', 'preconditionneur', 'plafondActeI', 'retenueLobe', 'rendreTresor', 'pasFaim', 'capContinu']);
+const ENTIERS = new Set(['departExtrapole', 'coeurMorceau', 'delieGele', 'preconditionneur', 'plafondActeI', 'retenueLobe', 'rendreTresor', 'pasFaim', 'capContinu']);
 // un tableau de nombres rangés « à virgule » dès sa création (le moteur JavaScript change la représentation d'un tableau
 // d'entiers qui reçoit son premier nombre à virgule, et désoptimise les fonctions qui le lisent)
 const aVirgule = valeurs => { const t = Array.from(valeurs, () => 0.5); for (let a = 0; a < t.length; a++) t[a] = valeurs[a]; return t; };
@@ -223,6 +224,7 @@ export function parametres(surcharges = {}, K = 1) {
   if (huitiemes(P.mu) < 0) throw new RangeError('parametres : mu doit être un multiple de 1/8 entre 0 et 3');
   if (P.departExtrapole !== 0 && P.departExtrapole !== 1) throw new RangeError('parametres : departExtrapole vaut 0 ou 1');
   if (P.coeurMorceau !== 0 && P.coeurMorceau !== 1) throw new RangeError('parametres : coeurMorceau vaut 0 ou 1');
+  if (P.delieGele !== 0 && P.delieGele !== 1) throw new RangeError('parametres : delieGele vaut 0 ou 1');
   if (P.preconditionneur !== 0 && P.preconditionneur !== 1) throw new RangeError('parametres : preconditionneur vaut 0 ou 1');
   if (P.plafondActeI !== 15 && P.plafondActeI !== 60 && P.plafondActeI !== 120) throw new RangeError('parametres : plafondActeI vaut 15, 60 ou 120');
   if (P.retenueLobe !== 0 && P.retenueLobe !== 1) throw new RangeError('parametres : retenueLobe vaut 0 ou 1');

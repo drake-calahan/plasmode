@@ -266,7 +266,10 @@ f = min(1, (m − `mPompe0`) / (`mPompe1` − `mPompe0`)) si m > `mPompe0` et w 
 
 **Pointes servies.** Elles se décident sur le sucre (φ = φ[0] au début du tic). Un corps délié (§ 3.9) a ses pointes
 gelées : `front` est remis à 0 sur ses cellules (`tDelie` ≥ 0) à chaque tic, avant le service des pointes ; elles ne
-sont ni servies, ni candidates à l'élection, ni prêtes à bourgeonner.
+sont ni servies, ni candidates à l'élection, ni prêtes à bourgeonner. Option des essais `delieGele` (1, la règle du jeu ;
+0 : les pointes d'un délié poussent comme les autres) : seule la scène de l'exploration sans cible
+(tests/emergence.test.mjs) la pose à 0, parce qu'elle juge le réseau du prototype, qui n'a pas de corps délié
+(arbitrage 2 du directeur sur la correction 5 du lot A ; docs/v2/j1/lot-a.md, § 16).
 
 - Seuil du front : S = smax − (`largeur0` + `largeur1`·φmoy), où smax est la meilleure note d'une pointe dirigée et φmoy
   la concentration du sucre moyenne pondérée par la biomasse, toutes deux relevées au tic précédent (`org.etat.smax`,
@@ -651,7 +654,7 @@ tous les cœurs de `coeurs[]` : une composante du corps qui en porte un n'est pa
   sont les composantes connexes des arêtes de chaque organisme (cellules reliées par des pas ouverts), numérotés de 1 à n
   dans l'ordre des organismes puis de leurs listes (champ `corps`). Un corps sans cœur est délié : ses cellules sans
   `tDelie` prennent `tDelie` = tic, et `delie` { corps, cellules } (cellules : la taille du corps) est publié quand il en a
-  de nouvelles ; un corps qui a un cœur remet `tDelie` à −1. Un corps délié a ses pointes gelées et pas de puits (§ 3.3),
+  de nouvelles ; un corps qui a un cœur remet `tDelie` à −1. Un corps délié a ses pointes gelées (`delieGele` = 1, la règle du jeu ; 0 dans la seule scène de l'exploration sans cible, § 3.3, pointes servies) et pas de puits (§ 3.3),
   et il n'absorbe pas (§ 3.3, ligne absorption) : il vit de ce qu'il contient, ses cellules maigrissent et meurent par les
   règles existantes ; le cœur provisoire d'un délié qui a son droit lui rend l'absorption. **Droit au cœur provisoire**
   (arbitrage 3 du directeur sur la correction 2 du lot A) : il se lit à la naissance du délié (toutes les cellules du
@@ -930,7 +933,7 @@ Valeurs par défaut de `org.P` (`parametres.js`) : à un nutriment, celles de la
 « morphologie ». `parametres(surcharges, K)` les remplace par des surcharges (pour un paramètre par nutriment : un nombre
 pour tous les nutriments, ou un tableau de K nombres) ; un nom inconnu ou une valeur invalide lève une exception (c'est
 une erreur de programmation, pas une commande). Contraintes : de 1 à 4 nutriments, `mu` multiple de 1/8 entre 0 et 3,
-`pasFaim` = 60 ou 30, `departExtrapole`, `coeurMorceau`, `preconditionneur`, `retenueLobe` et
+`pasFaim` = 60 ou 30, `departExtrapole`, `coeurMorceau`, `delieGele`, `preconditionneur`, `retenueLobe` et
 `rendreTresor` = 0 ou 1, `plafondActeI` = 15, 60 ou 120, au moins un nutriment
 dans la composition du tissu. Paramètres du monde (`creerMonde`) : `dt` (0,1 s), `nutriments` (K, 1 ; un entier de 1 à
 4, sinon `RangeError`, comme `parametres`), `graine` (1), `bruitLongueur` (0), `notions` (null : toutes, § 4). La colonne
@@ -1000,6 +1003,7 @@ Ce tableau est écrit par `node tools/modele.mjs --ecrire` à partir de `paramet
 | `modulationCoeur` | 0,5 | - | modulation du prélèvement du cœur par le battement (collecte / relâche) | `cran` |
 | `tauBarycentre` | 20 | s | lissage du barycentre de l'absorption de nourriture (cible de la migration de faim) | non |
 | `coeurMorceau` | 1 | - | 1 (par défaut : arbitrage 1 du directeur sur le rapport de correction du corps) : un corps qui se sépare sans coupe du joueur ni de rivale depuis le dernier calcul des corps (morts de maigreur, fonte, refuge) garde son cœur dans le morceau le plus grand en cellules (départage par masse, puis par plus petite cellule), sur sa cellule aux plus grosses veines ; l'autre morceau devient délié (annoncé : coeurDeplace, cause « morceau ») ; une coupe garde la règle écrite (le cœur reste dans son morceau, même petit) ; 0 : un cœur vivant ne change jamais de corps (la règle écrite pour toute séparation) | non |
+| `delieGele` | 1 | - | 1 (règle du jeu, cahier du jalon 1, § 7.3, tâche 2) : les pointes d'un corps délié (sans cœur, tDelie ≥ 0) sont gelées, il ne pousse pas ; 0 : elles poussent comme les autres (option des essais seulement : l'exploration sans cible d'emergence.test.mjs juge le réseau du prototype, qui n'a pas de délié ; arbitrage 2 du directeur sur la correction 5 du lot A) | non |
 | `faimCoeur` | 0,05 | concentration | à chaque fin de pouls, la faim d'un cœur augmente de 1 si le surplus de sucre de sa cellule (phi − phiCoeur) est sous ce seuil, et revient à 0 sinon ; à 3 pouls de faim, il migre vers l'absorption (migration de faim) | non |
 | `tauRevenu` | 10 | s | lissage du revenu (prélèvement du cœur par seconde) | non |
 | `plafondActeI` | 15 | matière | plafond du trésor de sucre d'un cœur à l'acte I : 15 (chronique recalée, arbitrage 2 du directeur sur la correction du lot A : le cœur repu avant la victoire), 60 (valeur du cahier d'avant cet arbitrage, celle de J1-27) ou 120 (repli « puits éteint ») | non |
@@ -1140,7 +1144,7 @@ Paramètres : `cap` → `capacite`, `capV` → `capaciteVeine`, `K` → `demiSat
 `periodePouls`, `refract` → `refractaire`, `vOnde` → `vitesseOnde`, `aspire` → `aspiration`, `mP0`, `mP1` → `mPompe0`,
 `mPompe1`, `gCoeur` → `prelevement`, `phiC` → `phiCoeur`, `pCoeur` → `modulationCoeur`, `tauBary` → `tauBarycentre`,
 `tol` → `tolerance` (critère d'arrêt différent : § 9, 3), `maxIt` → `iterationsMax`, `extrap` → `departExtrapole`. Les
-autres gardent leur nom. Absents du prototype : `perte`, `poidsFlux`, `tauRevenu`, `coeurMorceau`, `pasFaim`,
+autres gardent leur nom. Absents du prototype : `perte`, `poidsFlux`, `tauRevenu`, `coeurMorceau`, `delieGele`, `pasFaim`,
 `intentionsMax`, `porteeIntention`, `rayonCoupe`, `preconditionneur`, les interrupteurs des replis (`plafondActeI`,
 `retenueLobe`, `rendreTresor`), les options des règles et `bruitLongueur`.
 
@@ -1228,7 +1232,7 @@ autres gardent leur nom. Absents du prototype : `perte`, `poidsFlux`, `tauRevenu
     partie (`monde.travail.essaiAnnonces`), le temps que le moteur en apprenne la forme ; les tableaux d'un cœur neuf sont
     écrits case à case à sa création, et deux cœurs jetés au chargement de `corps.js` fixent leurs formes ; les distances sans facteur de
     longueur sont calculées en entiers ;
-  - les paramètres entiers (`pasFaim`, `coeurMorceau`, `departExtrapole`, `preconditionneur`, les interrupteurs des
+  - les paramètres entiers (`pasFaim`, `coeurMorceau`, `delieGele`, `departExtrapole`, `preconditionneur`, les interrupteurs des
     replis) sont rangés en
     entiers, les champs à virgule de `org.etat` créés avec un nombre à virgule (à la création comme à la restauration),
     les listes d'objets (file, journal, intentions, événements) créées pour des objets : un champ ou une liste qui

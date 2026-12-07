@@ -101,23 +101,38 @@ test('émergence : le tissu inutile se résorbe (le cordon de 11 cellules de lar
 // (tDelie toujours −1 dans composerCorps, copie jetable) l'essai passe à 05807ab (77 cellules à 300 s, graine 2 ; 229,
 // 206, 16, 115, 90 à 600 s), et non sans cœur provisoire, sans migration de faim ou avec le cœur tué replacé (57).
 // Cette sous-règle n'explique pas les trois autres essais : pas d'option, au directeur.
+// Arbitrage 2 du directeur sur la correction 5 (07/12, 18 h 45) : la cause est démontrée, une règle voulue du J1 (les
+// pointes gelées du corps délié, sans lesquelles l'essai passe : bissection à l'intérieur de 05807ab, correction 5,
+// point 4 ; à HEAD, copie jetable de la correction 6). L'essai juge une propriété du réseau du prototype, qui n'a pas de
+// corps délié : sa scène, et elle seule, neutralise cette règle par l'option déclarée delieGele = 0 (valeur du jeu : 1 ;
+// modele.md, § 3.9). Seuils et graines inchangés. La mesure avec les règles du jeu (delieGele = 1) est publiée, sans seuil.
 const EXPLO_PROTO = { 1: [63, 162], 2: [76, 145], 3: [52, 15], 4: [61, 115], 5: [52, 95] };
 const ISSUES_PARTAGEES = [1, 2];
-test('émergence : l\'exploration sans cible reste clairsemée, graine par graine comme le prototype (boîte ronde sans joueur, 600 s)', () => {
+/** Joue l'exploration sans cible d'une graine (600 s) ; rend, à 300 et à 600 s, cellules, couverture, intérieures et densité. */
+function jouerExploration(graine, surcharges) {
+  const { monde, org } = sceneReference({ graine, surcharges });
+  let libres = 0; for (let i = 0; i < monde.N; i++) if (!monde.mur[i]) libres++;
+  const r = [];
+  for (const s of [300, 600]) {
+    for (let t = 0; t < 3000; t++) avancer(monde);
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (let a = 0; a < org.n; a++) { const i = org.liste[a], x = i % monde.L, y = (i / monde.L) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    r.push({ s, n: org.n, couverture: org.n / libres, interieure: partInterieure(monde, org), densite: org.n / ((x1 - x0 + 1) * (y1 - y0 + 1)) });
+  }
+  return r;
+}
+test('émergence : l\'exploration sans cible reste clairsemée, graine par graine comme le prototype (boîte ronde sans joueur, 600 s ; pointes du délié dégelées, delieGele = 0)', () => {
+  // la mesure avec les règles du jeu (delieGele = 1), publiée sans seuil
+  console.log(`exploration, règles du jeu (delieGele = 1), cellules à 300 et 600 s : ${GRAINES.map(g => `${g} : ${jouerExploration(g, {}).map(x => x.n).join('/')}`).join(' ; ')}`);
   for (const graine of GRAINES) {
-    const { monde, org } = sceneReference({ graine }), proto = EXPLO_PROTO[graine];
-    let libres = 0; for (let i = 0; i < monde.N; i++) if (!monde.mur[i]) libres++;
-    for (const s of [300, 600]) {
-      for (let t = 0; t < 3000; t++) avancer(monde);
-      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-      for (let a = 0; a < org.n; a++) { const i = org.liste[a], x = i % monde.L, y = (i / monde.L) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-      const couverture = org.n / libres, interieure = partInterieure(monde, org), densite = org.n / ((x1 - x0 + 1) * (y1 - y0 + 1));
-      const m = `graine ${graine}, ${s} s : ${org.n} cellules (prototype ${proto[s / 300 - 1]}), couverture ${couverture.toFixed(4)}, intérieures ${interieure.toFixed(3)}, densité ${densite.toFixed(3)}`;
-      assert.ok(org.n > 0, m);
+    const proto = EXPLO_PROTO[graine];
+    for (const { s, n, couverture, interieure, densite } of jouerExploration(graine, { delieGele: 0 })) {
+      const m = `graine ${graine}, ${s} s : ${n} cellules (prototype ${proto[s / 300 - 1]}), couverture ${couverture.toFixed(4)}, intérieures ${interieure.toFixed(3)}, densité ${densite.toFixed(3)}`;
+      assert.ok(n > 0, m);
       // la même partie que le prototype à 300 s (portage : de −3 % à +8 %), et à 600 s quand l'issue n'est pas partagée
       // (portage : de 0 à +7 %)
-      if (s === 300) assert.ok(Math.abs(org.n - proto[0]) <= 0.15 * proto[0], m);
-      else if (!ISSUES_PARTAGEES.includes(graine)) assert.ok(org.n <= 1.5 * proto[1], m);
+      if (s === 300) assert.ok(Math.abs(n - proto[0]) <= 0.15 * proto[0], m);
+      else if (!ISSUES_PARTAGEES.includes(graine)) assert.ok(n <= 1.5 * proto[1], m);
       // prototype à la même convergence : couverture au plus 2,9 % (4,5 % à sa tolérance par défaut), au plus 11 % de
       // cellules intérieures (13 %), au plus 16 % de son rectangle englobant occupé (18 %) ; portage : au plus 4,6 %,
       // 10 % et 18 % (4,8 %, 10 % et 18 % avec Jacobi ou sans départ extrapolé)
@@ -152,6 +167,16 @@ test('émergence : l\'exploration sans cible reste clairsemée, graine par grain
 // passe à 05807ab ; sans délié, sans provisoire, sans migration de faim ou à l'onde globale il échoue (graine 1
 // 0,397/0,395) ; délié et cœur tué neutralisés ensemble, écart moyen 0,026 : échoue. Graines 1 à 20 : aucune sous-règle
 // seule ne le rend (graine 6 0,41/0,34 avec les deux). Pas d'option, au directeur.
+// Arbitrage 2 du directeur sur la correction 5 (07/12, 18 h 45) : une option déclarée devait neutraliser, dans cette seule
+// scène, la règle nommée par la bissection à l'intérieur de 05807ab (le cœur tué non replacé). À HEAD (correction 6,
+// copies jetables), cette règle ne joue plus dans la scène : depuis le refuge du cœur (59bc60c), aucun cœur n'est tué
+// pendant la famine des graines 1 à 5 (0 coeurPerdu ; refuges à +221 s au plus tôt, après la mesure de +180 s), et le
+// cœur replacé sur la cellule aux plus grosses veines (à sa mort, refuge compris ou non) donne des survies identiques au
+// bit près (graine 1 0,4019/0,3952 ; moyennes 0,3942/0,3740). Les autres sous-règles essayées à HEAD ne le rendent pas
+// non plus : delieGele 0 (0,3804/0,3782), délié retiré (tDelie toujours −1) seul, avec faimCoeur −1, et avec coeurMorceau 0
+// en plus (tiers lointain vide, NaN, en graine 3), faimCoeur −1 (0,3842/0,3750), coeurMorceau 0, les deux, absorption
+// rendue au délié, retenueLobe 0 et détresse éteinte (inchangées). Une option sans effet n'est pas posée : l'essai reste
+// sur les règles du jeu, rouge, seuil et graines inchangés.
 const GRAINES_FAMINE = Array.from({ length: 20 }, (_, a) => a + 1);
 let famine = null;
 /** Joue la famine de chaque graine (une fois pour les deux essais qui suivent) ; rend les survies mesurées. */
@@ -209,6 +234,7 @@ test('émergence : la famine rétracte d\'abord les veines fines, et vide le tie
 test('émergence : famine, à +180 s, le tiers lointain survit au plus comme le proche dans chaque graine, et 0,03 au moins sous lui en moyenne (graines 1 à 5)', () => {
   const r = mesurerFamine().filter(x => GRAINES.includes(x.graine)), loin = r.map(x => x.loin), proche = r.map(x => x.proche);
   assert.equal(r.length, GRAINES.length);
+  console.log(`famine, graines 1 à 5, +180 s (lointain / proche) : ${r.map(x => `${x.graine} : ${x.loin.toFixed(4)} / ${x.proche.toFixed(4)}`).join(' ; ')} ; moyennes ${moy(loin).toFixed(4)} / ${moy(proche).toFixed(4)}`);
   for (const x of r) assert.ok(x.loin <= x.proche, `graine ${x.graine}, +180 s : survie tiers lointain ${x.loin.toFixed(3)}, proche ${x.proche.toFixed(3)}`);
   // prototype : 0,36 contre 0,43 en moyenne sur les 5 graines
   assert.ok(moy(loin) <= moy(proche) - 0.03, `survie moyenne à +180 s : lointain ${moy(loin).toFixed(3)}, proche ${moy(proche).toFixed(3)}`);
