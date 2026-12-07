@@ -273,6 +273,8 @@ export function installerCoeur(monde) {
   const N = monde.N, T = monde.travail;
   champ(monde, 'corps', { type: Int32Array });               // corps de la cellule (composerCorps) ; 0 avant son premier calcul
   champ(monde, 'tDelie', { type: Int32Array, defaut: -1 });   // tic où son corps est devenu délié ; -1 : pas délié
+  // droit de son corps délié au cœur provisoire (1 : né délié à 30 cellules ou plus, et encore 15 au moins ; composerCorps)
+  champ(monde, 'droitProvisoire', { type: Uint8Array });
   // Lobe gras : relaxation des distances (lobeGras), listes de chaque cœur (transport, evaluerRepu, crediterTresor), liste
   // d'un calcul de passage (fonte, transport), marque des cellules du Lobe (rang du cœur + 1)
   T.lobeDist = new Int32Array(NL); T.lobeCellule = new Int32Array(NL); T.lobeBloque = new Uint8Array(NL);
@@ -285,6 +287,7 @@ export function installerCoeur(monde) {
   // tDelie, organisme
   T.pileCorps = new Int32Array(N); T.corpsTaille = new Int32Array(N + 1); T.corpsCoeur = new Uint8Array(N + 1);
   T.corpsNouveaux = new Int32Array(N + 1); T.corpsDepuis = new Int32Array(N + 1); T.corpsOrg = new Uint8Array(N + 1); T.nCorps = 0;
+  T.corpsDroit = new Uint8Array(N + 1);   // droit du corps au cœur provisoire (composerCorps, lu par coeursProvisoires)
   // corps de chaque cellule au calcul précédent, plus petite cellule de chaque corps (cœur d'un corps séparé sans coupe)
   T.corpsAvant = new Int32Array(N); T.corpsMin = new Int32Array(N + 1);
   // morceaux d'un cœur (morceauCoeurs) : marque de chaque corps (génération), liste des morceaux
@@ -452,12 +455,16 @@ function morceauCoeurs(monde, org, oui) {
  * l'ordre des organismes puis de leurs listes (champ `corps`). Puis le cœur d'un corps séparé sans coupe (morceauCoeurs,
  * coeurMorceau = 1). Un corps sans cœur est délié : ses cellules sans tDelie prennent tDelie = tic, et delie { corps,
  * cellules } (cellules : la taille du corps) est publié quand il en a de nouvelles ; un corps qui a un cœur remet tDelie à
- * -1. Garde, pour le reste du tic, la taille, le cœur et le plus petit tDelie de chaque corps (coeursProvisoires). Sans
+ * -1. Droit au cœur provisoire (arbitrage 3 du directeur sur la correction 2 du lot A) : il se lit à la naissance du délié
+ * (toutes ses cellules nouvellement déliées, 30 au moins) et se garde, cellule par cellule (champ droitProvisoire), tant
+ * que le corps délié qui les porte a au moins 15 cellules ; un corps qui a un cœur le remet à 0. Garde, pour le reste du
+ * tic, la taille, le cœur, le droit et le plus petit tDelie de chaque corps (coeursProvisoires). Sans
  * nombre à virgule (une étape d'une fois par seconde reste longtemps interprétée ; la biomasse des morceaux est sommée
  * par morceauAvant) ; les écritures du statut délié sont faites pour chaque cellule, sans branche.
  */
 export function composerCorps(monde) {
   const T = monde.travail, { proprio, voisin, mur, pasX, pasY } = monde, corps = monde.corps, tDelie = monde.tDelie, tic = monde.tic;
+  const droit = monde.droitProvisoire, droitCorps = T.corpsDroit;
   const pile = T.pileCorps, taille = T.corpsTaille, avecCoeur = T.corpsCoeur, nouveaux = T.corpsNouveaux, depuis = T.corpsDepuis, orgDe = T.corpsOrg;
   const orgs = monde.organismes, essai = T.essaiAnnonces[ESSAI_CORPS] > 0 ? 1 : 0;
   let nb = 0;
@@ -477,7 +484,7 @@ export function composerCorps(monde) {
           if (proprio[j] === id && corps[j] === 0 && ouvert === 1) { corps[j] = nb; pile[h++] = j; }
         }
       }
-      taille[nb] = t; avecCoeur[nb] = 0; nouveaux[nb] = 0; depuis[nb] = 0x3fffffff; orgDe[nb] = id; plusPetite[nb] = mi;
+      taille[nb] = t; avecCoeur[nb] = 0; nouveaux[nb] = 0; depuis[nb] = 0x3fffffff; orgDe[nb] = id; plusPetite[nb] = mi; droitCorps[nb] = 0;
     }
     for (let q = 0; q < coeurs.length; q++) avecCoeur[corps[coeurs[q].cellule]] = 1;
     morceauCoeurs(monde, org, (org.P.coeurMorceau === 1 ? 1 : 0) & (org.etat.ticCoupe <= tic - 10 ? 1 : 0));
@@ -486,9 +493,15 @@ export function composerCorps(monde) {
       // (chaque comparaison est faite à chaque tour : celle d'une branche jamais prise avant le premier corps délié
       // désoptimiserait la fonction ce jour-là)
       const tn = neuf === 1 ? tic : t0, t1 = avec === 1 ? -1 : tn;
-      tDelie[i] = t1; nouveaux[lab] += neuf;
+      tDelie[i] = t1; nouveaux[lab] += neuf; droitCorps[lab] |= droit[i];
       depuis[lab] = (avec === 0) & (t1 < depuis[lab]) ? t1 : depuis[lab];
     }
+    // le droit au cœur provisoire : lu à la naissance du délié (30 cellules au moins), gardé jusqu'à 15 cellules
+    for (let lab = premier; lab <= nb; lab++) {
+      const t = taille[lab], ne = (nouveaux[lab] === t) & (t >= 30), garde = droitCorps[lab] & (t >= 15 ? 1 : 0);
+      droitCorps[lab] = (avecCoeur[lab] === 0 ? 1 : 0) & (ne | garde);
+    }
+    for (let a = 0; a < n; a++) { const i = liste[a]; droit[i] = droitCorps[corps[i]]; }
     for (let lab = premier; lab <= nb; lab++) {
       const oui = nouveaux[lab] > 0 ? 1 : 0, cree = oui | essai;
       publierSi(monde, oui, cree === 1 ? { tic, type: 'delie', org: id, corps: lab, cellules: taille[lab] } : SANS_ANNONCE);
@@ -552,7 +565,8 @@ function fondreCoeur(monde, org, p, r) {
  * le corps est celui d'un autre cœur fond, dans le premier cœur non provisoire de ce corps (rang dans coeurs[]), sinon
  * dans le provisoire de plus petit rang (entre deux provisoires, celui de plus grand rang fond) ; du plus grand rang au plus
  * petit. Puis naissances : un corps délié depuis 180 tics au moins (tic − tDelie ≥ 180, le plus petit tDelie du corps),
- * d'au moins 30 cellules, dont une touche un gisement non vide, reçoit un cœur provisoire (naitreProvisoire) ; jamais de
+ * qui a son droit au cœur provisoire (né délié à 30 cellules au moins, encore 15 au moins : composerCorps), dont une
+ * cellule touche un gisement non vide, reçoit un cœur provisoire (naitreProvisoire) ; jamais de
  * cinquième cœur.
  */
 export function coeursProvisoires(monde) {
@@ -572,7 +586,7 @@ export function coeursProvisoires(monde) {
     }
     for (let lab = 1; lab <= nb; lab++) {
       if (T.corpsOrg[lab] !== id || T.corpsCoeur[lab] === 1 || coeurs.length >= 4) continue;
-      if (tic - T.corpsDepuis[lab] < 180 || T.corpsTaille[lab] < 30 || !surGisement(monde, org, lab)) continue;
+      if (tic - T.corpsDepuis[lab] < 180 || T.corpsDroit[lab] === 0 || !surGisement(monde, org, lab)) continue;
       naitreProvisoire(monde, org, lab);
     }
   }

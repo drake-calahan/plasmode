@@ -65,6 +65,7 @@ restent.
 | `ne` | cellule | tic de naissance |
 | `corps` | cellule | corps de la cellule au dernier calcul des corps (composantes connexes des arêtes de son organisme, § 3.9) ; 0 avant le premier |
 | `tDelie` | cellule | tic où son corps est devenu délié, sans cœur (§ 3.9) ; −1 : pas délié |
+| `droitProvisoire` | cellule | 1 : son corps délié a droit au cœur provisoire (né délié à 30 cellules ou plus, encore 15 au moins ; § 3.9) |
 | `D` | arête | conductance (la veine) |
 | `Q` | arête | débit du dernier tic : Σ_k `poidsFlux` · \|flux_k\| |
 | `Qm[k]` | arête | flux net lissé de chaque nutriment (signé, de la cellule de départ vers l'autre) |
@@ -639,7 +640,12 @@ tous les cœurs de `coeurs[]` : une composante du corps qui en porte un n'est pa
   `tDelie` prennent `tDelie` = tic, et `delie` { corps, cellules } (cellules : la taille du corps) est publié quand il en a
   de nouvelles ; un corps qui a un cœur remet `tDelie` à −1. Un corps délié a ses pointes gelées et pas de puits (§ 3.3),
   et il n'absorbe pas (§ 3.3, ligne absorption) : il vit de ce qu'il contient, ses cellules maigrissent et meurent par les
-  règles existantes ; le cœur provisoire d'un délié de 30 cellules ou plus lui rend l'absorption.
+  règles existantes ; le cœur provisoire d'un délié qui a son droit lui rend l'absorption. **Droit au cœur provisoire**
+  (arbitrage 3 du directeur sur la correction 2 du lot A) : il se lit à la naissance du délié (toutes les cellules du
+  corps nouvellement déliées, 30 au moins au calcul où il devient délié) et se garde tant que le corps délié qui porte ces
+  cellules en a au moins 15 (champ `droitProvisoire`, écrit à chaque calcul pour toutes les cellules ; un corps qui a un
+  cœur le remet à 0). Un délié n'absorbe pas et maigrit : sans cette règle, un délié né à 31 cellules passait sous 30
+  avant ses 180 tics et ne recevait jamais de cœur (référence, graine 2, coupe au tic 4 200).
   **Tenir un gisement** (arbitrage 1 b du directeur sur la correction du lot A ; `gisementTenu(monde, org, numero, lab)`,
   fonction de lecture hors du tic) : au moins une cellule vivante de l'organisme, dans un corps qui porte un cœur (de
   départ ou provisoire ; `lab` > 0 : ce corps seulement), est sur le gisement, d'après les corps du dernier calcul. Le
@@ -665,8 +671,8 @@ tous les cœurs de `coeurs[]` : une composante du corps qui en porte un n'est pa
   deux provisoires, celui de plus grand rang fond) : sa cellule redevient tissu ; son trésor passe à l'autre cœur jusqu'au
   plafond de celui-ci, l'excédent va au Lobe gras de l'autre cœur, et ce qui n'y trouve pas place brûle (`cumul.tropPlein`, la ligne L6 du bilan du pouls, et non `cumul.pertes`, L4, celle du tissu) ;
   il quitte `coeurs[]` (les suivants avancent d'un rang) ; `coeurFondu` { coeur, recoit } (rangs d'avant son départ).
-  Puis naissances : un corps délié depuis 180 tics au moins (tic − le plus petit `tDelie` du corps ≥ 180), d'au moins
-  30 cellules, dont une porte un gisement non épuisé, reçoit un cœur provisoire sur sa cellule de plus grand `vol` (la plus
+  Puis naissances : un corps délié depuis 180 tics au moins (tic − le plus petit `tDelie` du corps ≥ 180), qui a son
+  droit au cœur provisoire (ci-dessus), dont une porte un gisement non épuisé, reçoit un cœur provisoire sur sa cellule de plus grand `vol` (la plus
   petite en indice en cas d'égalité) : trésor 0, plafond [40, 20, 15], le prochain battement et la phase de `coeurs[0]`
   (sans cœur de départ : le prochain multiple de `periodePouls`), aucun jeton ; son corps n'est plus délié ;
   `coeurProvisoire` { coeur, cellule }. Jamais de cinquième cœur.
@@ -854,7 +860,7 @@ liste vide). Chacun porte `tic` et `type`.
 | `coeurDeplace` | org, coeur, vers, cause = 'faim' ou 'refuge' ; org, coeur, de, vers, cause = 'morceau' | 'faim' : à chaque pas de la migration de faim (vers : la nouvelle cellule du cœur ; la cellule de départ se lit dans l'état d'avant) ; 'refuge' : le cœur quitte sa cellule qui meurt de maigreur pour sa voisine la plus épaisse (§ 3.9) ; 'morceau' : un corps séparé sans coupe, le cœur passe dans le plus grand morceau (coeurMorceau = 1, § 3.9) |
 | `coeurPerdu` | org, coeur, cellule | la cellule du cœur meurt : son trésor tombe au sol, il quitte coeurs[] et ne renaît jamais (§ 3.9) ; coeur : son rang avant sa mort |
 | `delie` | org, corps, cellules | un corps (composante connexe, étiquette `corps`) se retrouve sans cœur au calcul des corps (§ 3.9) ; cellules : sa taille |
-| `coeurProvisoire` | org, coeur, cellule | un corps délié depuis 180 tics, d'au moins 30 cellules et touchant un gisement non vide reçoit un cœur provisoire (§ 3.9) ; coeur : son rang dans coeurs[] |
+| `coeurProvisoire` | org, coeur, cellule | un corps délié depuis 180 tics, qui a son droit (né à 30 cellules ou plus, encore 15) et touchant un gisement non vide reçoit un cœur provisoire (§ 3.9) ; coeur : son rang dans coeurs[] |
 | `coeurFondu` | org, coeur, recoit | un cœur provisoire dont le corps rejoint celui d'un autre cœur fond dans celui-ci (rangs avant le départ du cœur fondu, § 3.9) |
 | `refus` | commande, org, raison, code, epingle | une commande invalide, d'une notion fermée ou inconnue (§ 4) |
 | `organismeMort` | org | une fois : la première seconde où l'organisme n'a plus aucune cellule |
@@ -1142,7 +1148,7 @@ autres gardent leur nom. Absents du prototype : `perte`, `poidsFlux`, `tauRevenu
   d'accord avec `proprio` et `pos`, cœurs de chaque organisme sur une cellule de la maille et trésors de K nombres finis
   positifs ou nuls), ou lève une erreur claire sans toucher au monde (les tableaux de travail et la géométrie des arêtes
   se refont). `tests/determinisme.test.mjs` : un instantané passé par JSON brut continue la partie. Les champs déclarés du
-  jalon 1 (cahier, § 7.3, tâche 9) : `coeurs[]` (tous ses champs), les champs `corps` et `tDelie`, `baryPoids`, `baryX`,
+  jalon 1 (cahier, § 7.3, tâche 9) : `coeurs[]` (tous ses champs), les champs `corps`, `tDelie` et `droitProvisoire`, `baryPoids`, `baryX`,
   `baryY`, `bilan` { `cumul`, `cumulDelie`, `cumulPouls`, `ecart`, `arrondi` }, et les interrupteurs des replis dans
   `org.P`. Le harnais `harnaisInstantane` (tests/aides.mjs) : un instantané pris à chacun des 10 tics d'une seconde,
   repris dans un monde neuf, donne 500 tics identiques à la partie continue (empreintes comparées tous les 50 tics ;
