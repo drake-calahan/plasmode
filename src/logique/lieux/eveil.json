@@ -1,0 +1,12 @@
+{ "nom": "eveil", "refLieu": 2000, "acte": 1, "largeur": 104, "hauteur": 104,
+  "murs": { "boiteRonde": { "cx": 52, "cy": 52, "rayon": 50 } },
+  "depart": { "x": 52, "y": 52 }, "goutte": 40,
+  "gisements": [
+    { "numero": 0, "x": 52, "y": 52, "rayon": 2, "parCellule": 23, "richesse10": 15, "odorat": 6 },
+    { "numero": 1, "x": 68, "y": 52, "rayon": 2, "parCellule": 18, "richesse10": 15, "odorat": 6 },
+    { "numero": 2, "x": 72, "y": 30, "rayon": 2, "parCellule": 37, "richesse10": 15, "odorat": 6 },
+    { "numero": 3, "x": 10, "y": 52, "rayon": 2, "parCellule": 92, "richesse10": 20, "odorat": 6 },
+    { "numero": 4, "x": 27, "y": 77, "rayon": 2, "parCellule": 37, "richesse10": 15, "odorat": 6 } ],
+  "notions": ["appel"], "fin": 4800,
+  "objectif": { "type": "flocons", "n": 3, "exclus": [0] },
+  "observateur": null, "vigilanceDepart": 0, "curiositeDepart": 1, "zonesCachees": [] }
