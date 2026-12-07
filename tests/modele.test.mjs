@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fautes, FICHIER } from '../tools/modele.mjs';
-import { SCALAIRES, PAR_NUTRIMENT, REGLABLES } from '../src/logique/parametres.js';
+import { SCALAIRES, PAR_NUTRIMENT, REGLE_PAR } from '../src/logique/parametres.js';
 import { CUMULS, STOCKS } from '../src/logique/corps.js';
 import { avancer, ouverte, arete } from '../src/logique/monde.js';
 import { sceneReference, creerJoueurPrototype } from '../src/logique/scenes.js';
@@ -15,7 +15,7 @@ const texte = readFileSync(FICHIER, 'utf8');
 
 test('modele.md : tableau des paramètres et ordre du tic à jour', () => {
   assert.deepEqual(fautes(texte), []);
-  for (const nom of Object.keys(REGLABLES)) assert.ok(nom in SCALAIRES || nom in PAR_NUTRIMENT, `${nom} est réglable mais n'est pas un paramètre`);
+  for (const nom of Object.keys(REGLE_PAR)) assert.ok(nom in SCALAIRES || nom in PAR_NUTRIMENT, `${nom} est changé par un réglage mais n'est pas un paramètre`);
 });
 
 test('modele.md : chaque commande, événement, compte, cumul et stock du code y est nommé', () => {

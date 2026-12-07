@@ -36,7 +36,9 @@ test('émergence : une coupe de tronc est contournée s\'il existe une boucle (p
     // la même partie, coupée
     const s = sceneReference({ graine }); restaurer(s.monde, photo);
     const j = creerJoueurPrototype(s.monde, s.org), avant = reliesEpais(s.monde, s.org).gisements;
-    soumettre(s.monde, { type: 'regler', org: s.org.id, nom: 'rayonCoupe', valeur: RAYON });
+    // (regler ne règle plus rayonCoupe, cahier du jalon 1, § 7.4, tâche 10 : le paramètre est posé avant le tic de la coupe,
+    // comme la commande le faisait au début de ce tic)
+    s.org.P.rayonCoupe = RAYON;
     soumettre(s.monde, { type: 'couper', org: s.org.id, x0: c.x0, y0: c.y0, x1: c.x1, y1: c.y1 });
     let apres = null;
     const livre = suivre(s.monde, s.org, j, () => { apres = reliesEpais(s.monde, s.org).gisements; });
@@ -79,7 +81,7 @@ function jouer(graine, photo, coupe, routes) {
   const s = sceneReference({ graine }); restaurer(s.monde, photo);
   const j = creerJoueurPrototype(s.monde, s.org);
   if (coupe) {
-    soumettre(s.monde, { type: 'regler', org: s.org.id, nom: 'rayonCoupe', valeur: RAYON });
+    s.org.P.rayonCoupe = RAYON;   // (comme ci-dessus : regler ne le règle plus)
     soumettre(s.monde, { type: 'couper', org: s.org.id, x0: coupe.x0, y0: coupe.y0, x1: coupe.x1, y1: coupe.y1 });
   }
   const livre = [0], flux = routes.map(r => new Float64Array(r ? r.length : 0)), relies = {};

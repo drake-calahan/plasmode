@@ -110,14 +110,21 @@ test('soumettre lit le type sur les propriétés propres et énumérables de la 
   const monde = creerMonde({ largeur: 16, hauteur: 16, graine: 1 });
   installerRegles(monde);
   creerCorps(monde);
+  // (soumettre ne lève plus : une commande sans type entre dans la file et sera refusée « commande inconnue », cahier du
+  // jalon 1, § 7.4, tâche 10)
   const herite = Object.create({ type: 'couper' }); herite.org = 1;
-  assert.throws(() => soumettre(monde, herite), TypeError, 'un type hérité n\'est pas un type');
+  soumettre(monde, herite);
+  assert.equal(monde.attente.at(-1).type, undefined, 'un type hérité n\'est pas un type : la copie n\'en a pas');
   const cache = { org: 1 }; Object.defineProperty(cache, 'type', { value: 'rappeler', enumerable: false });
-  assert.throws(() => soumettre(monde, cache), TypeError, 'un type non énumérable n\'est pas un type');
+  soumettre(monde, cache);
+  assert.equal(monde.attente.at(-1).type, undefined, 'un type non énumérable n\'est pas un type');
   const accesseur = { org: 1, get type() { return 'rappeler'; } };
   soumettre(monde, accesseur);
   assert.equal(monde.attente.at(-1).type, 'rappeler', 'un accesseur propre et énumérable est lu une fois, et copié');
-  assert.equal(monde.attente.length, 1, 'rien d\'autre n\'est entré dans la file');
+  assert.equal(monde.attente.length, 3, 'rien d\'autre n\'est entré dans la file');
+  const n = monde.evenements.length; avancer(monde);
+  assert.deepEqual(monde.evenements.slice(n).filter(e => e.type === 'refus').map(e => [e.commande, e.raison]),
+    [[null, 'commande inconnue'], [null, 'commande inconnue'], ['rappeler', 'organisme mort']], 'le type hérité n\'est pas joué : couper n\'est pas appliqué');
 });
 
 test('trier : tri par clé, départage par indice (le même résultat quel que soit le moteur) ; creerJoueurIntentions passe par lui', () => {

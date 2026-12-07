@@ -1,7 +1,7 @@
 // Aides des tests des règles du corps : parties à graine (deux organismes, deux nutriments, commandes tirées au sort).
 import { creerMonde, executeur, soumettre, avancer, instantane, restaurer, empreinteMonde } from '../src/logique/monde.js';
 import { creerAlea } from '../src/logique/alea.js';
-import { REGLABLES } from '../src/logique/parametres.js';
+import { REGLAGES } from '../src/logique/parametres.js';
 import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps } from '../src/logique/corps.js';
 import { poserGisement } from '../src/logique/sol.js';
@@ -47,7 +47,7 @@ export function mondeAleatoire(graine, { L = 64, H = 48, K = 2 } = {}) {
   return { monde, alea, orgs: [a, b] };
 }
 
-const NOMS_REGLABLES = Object.keys(REGLABLES);
+const NOMS_REGLAGES = Object.keys(REGLAGES);
 
 /**
  * Une commande tirée au sort, valide ou non (organisme inconnu, coordonnées hors maille ou non entières, épingle
@@ -68,12 +68,12 @@ export function commandeAuHasard(monde, alea) {
   }
   if (r < 0.75) return { type: 'couper', org, x0: x(), y0: y(), x1: x(), y1: y() };
   if (r < 0.9) {
-    // un paramètre réglable (parfois un autre nom), une valeur dans ses bornes ou un peu au-delà, au pas du paramètre
-    const nom = alea.suivant() < 0.9 ? NOMS_REGLABLES[alea.entier(NOMS_REGLABLES.length)] : ['tolerance', 'inconnu', '__proto__'][alea.entier(3)];
-    const b = REGLABLES[nom] ?? { min: 0, max: 1, pas: 0 }, u = -0.1 + 1.2 * alea.suivant();
-    let valeur = b.min + u * (b.max - b.min);
-    if (b.pas > 0) valeur = Math.round(valeur / b.pas) * b.pas;
-    return { type: 'regler', org, nom, valeur, ...(b.parNutriment ? { k: alea.entier(monde.K + 1) } : {}) };
+    // un réglage (cran, curiosite ; garde et phaseRelais, fermés au J1 ; cahier du jalon 1, § 7.4, tâche 10), parfois un
+    // autre nom, une valeur de sa table ou une autre
+    const parametre = alea.suivant() < 0.9 ? NOMS_REGLAGES[alea.entier(NOMS_REGLAGES.length)] : ['tolerance', 'inconnu', '__proto__', 'pompe'][alea.entier(4)];
+    const valeurs = Object.hasOwn(REGLAGES, parametre) ? REGLAGES[parametre] : [];
+    const valeur = valeurs.length > 0 && alea.suivant() < 0.8 ? valeurs[alea.entier(valeurs.length)] : [3, -1, 0.5, 1e9][alea.entier(4)];
+    return { type: 'regler', org, parametre, valeur };
   }
   return { type: 'essai.depenser', org, k: alea.suivant() < 0.9 ? alea.entier(monde.K) : [5, -1, 0.5][alea.entier(3)], quantite: alea.suivant() < 0.9 ? alea.suivant() * 20 : [-1, NaN, Infinity][alea.entier(3)] };
 }

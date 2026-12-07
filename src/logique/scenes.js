@@ -11,7 +11,7 @@ import { creerCorps, naitre } from './corps.js';
 import { poserGisement } from './sol.js';
 import { placerCoeur } from './coeur.js';
 import { recalculerAttrait } from './intention.js';
-import { organismeDe, celluleValide, refuser } from './commandes.js';
+import { organismeDe, celluleValide, refuser, notionOuverte } from './commandes.js';
 import { trier } from './alea.js';
 
 /** Les 9 grains de la partie de référence : [x, y, rayon, quantité par cellule]. */
@@ -50,10 +50,12 @@ export function semer(monde, org, cx, cy, r, { phi = 1.2, m = 1, psi = 1 } = {})
  * Commande de scène `{ type: 'viser', org, x, y }` : la cible unique du joueur scripté du prototype (x < 0 : plus de
  * cible). Elle remplace la cible précédente et s'ajoute aux intentions de l'organisme dans son attrait ; à la
  * différence d'une intention, elle n'est pas retirée quand le corps l'atteint (le joueur scripté choisit lui-même
- * quand changer de cible, comme dans le prototype). Refus : ceux de la commande appeler, sauf le mur et la portée.
+ * quand changer de cible, comme dans le prototype). Refus : 'notion fermée' (notion d'outil visee, cahier du jalon 1,
+ * § 3.4), puis ceux de la commande appeler, sauf le mur et la portée.
  */
 export function installerVisee(monde) {
   executeur(monde, 'viser', (m, c) => {
+    if (!notionOuverte(m, 'visee')) { refuser(m, c, 0, 'notion fermée'); return; }
     const org = organismeDe(m, c); if (!org) return;
     if (typeof c.x === 'number' && c.x < 0) org.etat.visee = -1;
     else if (celluleValide(m, c.x, c.y)) org.etat.visee = c.y * m.L + c.x;
@@ -64,11 +66,12 @@ export function installerVisee(monde) {
 
 /**
  * La scène de référence du prototype : boîte ronde 120 × 90 (rayon 42), 9 grains, corps de 13 cellules, graine 7.
- * `bruitLongueur` : bruit des longueurs d'arêtes du monde (0 : la maille exacte du prototype).
+ * `bruitLongueur` : bruit des longueurs d'arêtes du monde (0 : la maille exacte du prototype). `notions` : les notions
+ * ouvertes (null : toutes celles du J1 ; creerPartie, au lot A, ouvre celles de la table du § 2.2, appel et visee).
  * @returns {{ monde, org }} le monde (règles installées, commande `viser` comprise) et l'organisme du joueur.
  */
-export function sceneReference({ graine = 7, surcharges = {}, quota = 1, regles = {}, bruitLongueur = 0 } = {}) {
-  const monde = creerMonde({ largeur: 120, hauteur: 90, graine, nutriments: 1, bruitLongueur });
+export function sceneReference({ graine = 7, surcharges = {}, quota = 1, regles = {}, bruitLongueur = 0, notions = null } = {}) {
+  const monde = creerMonde({ largeur: 120, hauteur: 90, graine, nutriments: 1, bruitLongueur, notions });
   installerRegles(monde, regles);
   installerVisee(monde);
   boiteRonde(monde, 60, 45, 42);

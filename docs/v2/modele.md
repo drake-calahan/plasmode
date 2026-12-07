@@ -694,7 +694,7 @@ verrouille le premier jeton pris (il y a toujours autant de jetons pris que d'é
   (t0 = fin ; atteinte vérifiée à la pose) et le jeton est pris ; sans cible, le jeton redevient libre. Un jeton libéré au
   tic fin sert donc à une commande de ce tic. Organismes par numéro croissant, jetons dans leur ordre.
 
-L'attrait est recalculé quand les cibles changent (`appeler`, `remplacer`, `rappeler`, `regler` de `porteeIntention`,
+L'attrait est recalculé quand les cibles changent (`appeler`, `remplacer`, `rappeler`,
 `viser`, pose d'une épingle à la fin d'un verrou, épingle atteinte), jamais à chaque tic. Une fois par seconde
 (`intentions`), les épingles dont la cible est occupée par une cellule de l'organisme sont retirées, publient
 `intentionAtteinte` et rendent leur jeton libre au même tic.
@@ -748,22 +748,37 @@ Puis chaque organisme qui n'a plus aucune cellule publie `organismeMort`, une se
 § 2), dans l'ordre de soumission, et elle est gardée dans `monde.journal` avec son tic : la graine et le journal
 suffisent à rejouer la partie. La file en garde une copie en données simples : chaque champ propre qui est une chaîne, un booléen ou un nombre
 fini est copié, tout autre valeur (objet, tableau, fonction, BigInt, nombre non fini, accesseur qui lève) devient null,
-une clé `__proto__` est ignorée ; l'objet soumis peut changer ensuite sans effet. Chaque exécuteur valide ses
-arguments ; une commande invalide ne change rien et publie `refus` { commande, org, raison } (org = 0 quand l'organisme
-n'est pas valide) : elle ne lève jamais d'exception. Deux erreurs de programmation lèvent une exception :
+une clé `__proto__` est ignorée ; l'objet soumis peut changer ensuite sans effet. Chaque exécuteur vérifie d'abord que
+la notion de la commande est ouverte, puis valide ses arguments ; une commande invalide ne change rien et publie `refus`
+{ commande, org, raison, code, epingle } (org = 0 quand l'organisme n'est pas valide ou pas encore lu ; code : celui de
+la raison, ci-dessous ; epingle : le champ `epingle` de la commande s'il est entier, sinon 0) : elle ne lève jamais
+d'exception (cahier du jalon 1, § 7.4, tâche 10) :
 
-- une commande sans type (ce n'est pas un objet, ou son type n'est pas une chaîne) : `soumettre` lève une TypeError et
-  rien n'entre dans la file ; le type est lu sur la copie en données simples, donc sur les propriétés propres et
-  énumérables de la commande (un type hérité ou non énumérable n'en est pas un) ;
-- une commande d'un type qu'aucune règle ne sait appliquer (une règle non installée) : `avancer` lève avant
-  d'appliquer quoi que ce soit ; la commande quitte la file, rien n'est appliqué ni gardé au journal et la partie reste
-  au même tic ; les autres commandes de la file s'appliquent, une seule fois, à l'appel suivant.
+- une commande qui n'est pas un objet entre dans la file comme un objet vide, et une commande dont le type n'est pas
+  une chaîne y entre telle quelle (le type est lu sur la copie en données simples, donc sur les propriétés propres et
+  énumérables de la commande : un type hérité ou non énumérable n'en est pas un) ; `soumettre` ne lève jamais ;
+- une commande d'un type qu'aucune règle ne sait appliquer, ou sans type, est gardée au journal et refusée à son rang
+  « commande inconnue » (commande : son type, ou null ; org = 0) ; les autres commandes de la file s'appliquent dans
+  l'ordre.
 
 Si un exécuteur lève (une erreur dans une règle), les commandes déjà appliquées et la sienne, gardée au journal,
 quittent la file : aucune ne s'applique deux fois.
 
-Deux refus valent pour toutes les commandes : « organisme inconnu » (`org` n'est pas un entier de 1 au nombre
-d'organismes) et « organisme mort » (il n'a plus aucune cellule).
+**Notions.** `monde.notions` (option `notions` de `creerMonde`, et de `sceneReference`) est la liste des notions que le
+lieu ou la scène ouvre ; null (par défaut, scènes d'essai et outils) les ouvre toutes. Les notions qu'un lieu du J1
+peut ouvrir sont `NOTIONS_J1` (commandes.js) : appel (`appeler`, `remplacer`, `rappeler`), coupe (`couper`), cran et
+curiosite (`regler` de ce paramètre), visee (`viser`). garde, phaseRelais, deplacerCoeur et les Appels de type « soin »
+ou « route » sont fermés dans tout lieu du J1, même s'il les nomme. Une commande d'une notion fermée est refusée
+« notion fermée » (org = 0), avant tout autre refus, et ne change rien.
+
+**Codes des raisons** (`RAISONS`, commandes.js ; cahier du jalon 1, § 3.6) : 1 « notion fermée », 2 « aucun jeton »,
+3 « cœur », 4 « commande inconnue », 5 « invalide », « coordonnées invalides », « mur », « paramètre non réglable » et
+« valeur invalide », 6 « verrou », 7 « intention inconnue » (l'épingle inconnue du cahier), 8 « organisme inconnu »,
+9 « organisme mort », 10 « hors de portée ». Code de la commande dans la trame (`COMMANDES`) : 1 appeler, 2 remplacer,
+3 rappeler, 4 couper, 5 regler, 6 deplacerCoeur, 7 toute autre.
+
+Deux refus valent pour toutes les commandes, après celui de la notion : « organisme inconnu » (`org` n'est pas un
+entier de 1 au nombre d'organismes) et « organisme mort » (il n'a plus aucune cellule).
 
 | Commande | Effet | Autres refus | Événement |
 |---|---|---|---|
@@ -771,8 +786,9 @@ d'organismes) et « organisme mort » (il n'a plus aucune cellule).
 | `{ type: 'remplacer', org, epingle, x, y }` | retire l'épingle et verrouille son jeton 60 tics en gardant la cible (x, y), posée à la fin du verrou (§ 3.10) | « intention inconnue » (aucune épingle de ce numéro), puis ceux de la cible d'`appeler` : « coordonnées invalides », « mur », « hors de portée » ; un refus laisse l'épingle et le jeton intacts | — (`intentionAtteinte` à la pose si la cible est occupée) |
 | `{ type: 'rappeler', org, epingle }`, `{ type: 'rappeler', org, tout: true }` | lève l'épingle de ce numéro (son jeton est verrouillé 60 tics) ; avec `tout: true`, les lève toutes et annule les cibles en attente | « intention inconnue » | — |
 | `{ type: 'couper', org, x0, y0, x1, y1 }` | tue les cellules de l'organisme à une distance au plus `rayonCoupe` du segment ; leur matière va au sol (détritus, richesse au moins `richesseDetritus`) et chacune laisse du mucus 1 (§ 3.7). Jamais un cœur : t* est la plus petite projection sur le segment (bornée à [0, 1]) d'une cellule de cœur à au plus `rayonCoupe` du segment ; s'il y en a une, seules les cellules dont la projection est strictement avant t* sont coupées (la cellule du cœur, de projection t*, ne l'est jamais) et la coupe est partielle | « coordonnées invalides » (les extrémités ne sont pas deux points de la maille : x de 0 à L − 1, y de 0 à H − 1, pas forcément entiers) ; « cœur » quand la coupe est partielle (elle a eu lieu en deçà du cœur) | `coupe` (partiel = 1, puis le refus « cœur », si un cœur l'a arrêtée) |
-| `{ type: 'regler', org, nom, valeur }` (et `k`, le nutriment, pour un paramètre par nutriment) | `org.P[nom]` (ou `org.P[nom][k]`) = valeur ; `porteeIntention` : l'attrait est refait | « paramètre non réglable » (hors de la colonne « Réglable » du § 7), « nutriment invalide » (k absent pour un paramètre par nutriment, ou donné pour un autre), « valeur invalide » (pas un nombre fini entre les bornes, ou pas un multiple du pas) | — |
-| `{ type: 'viser', org, x, y }` (commande de scène, `scenes.js`) | la cible unique du joueur scripté du prototype, qui remplace la précédente ; x < 0 : plus de cible ; elle n'est pas retirée quand le corps l'atteint | « coordonnées invalides » (ni le mur ni la portée ne sont refusés) | — |
+| `{ type: 'regler', org, parametre, valeur }` | un réglage de jeu (`REGLAGES`, parametres.js) : `cran` kc ∈ {1, 2, 4} → `pompe` 0,15·kc, `aspiration` kc, `modulationCoeur` min(1 ; 0,5·kc) ; `curiosite` 0 → `gExploratrice` 0 (et `phiExploratrice` 0,4, `bloc` 16) ; 1 → 0,3, 0,4, 16 ; 2 → 0,6, 0,3, 12 et `entretien` × 1,15 (de l'entretien à la curiosité 1, gardé dans `org.etat.entretien1`) ; `org.etat.cran` ou `org.etat.curiosite` prend la valeur, et le réglage est verrouillé 300 tics (`org.etat.verrous[parametre]` = tic + 300, le premier tic où il se peut de nouveau). Au départ : cran 1, curiosité 1, garde 0 | dans l'ordre : « paramètre non réglable » (pas un réglage de `REGLAGES` ; les anciens champs `nom` et `k` ne sont plus lus), « notion fermée » (sa notion ; `garde` et `phaseRelais` toujours au J1), « valeur invalide » (hors de la table, ou un champ `k`), « verrou » | — |
+| `{ type: 'deplacerCoeur', org, coeur, x, y }` | commande du J3 | « notion fermée », toujours au J1 | — |
+| `{ type: 'viser', org, x, y }` (commande de scène, `scenes.js`) | la cible unique du joueur scripté du prototype, qui remplace la précédente ; x < 0 : plus de cible ; elle n'est pas retirée quand le corps l'atteint | « notion fermée » (visee), « coordonnées invalides » (ni le mur ni la portée ne sont refusés) | — |
 
 ## 5. Les événements
 
@@ -793,7 +809,7 @@ liste vide). Chacun porte `tic` et `type`.
 | `delie` | org, corps, cellules | un corps (composante connexe, étiquette `corps`) se retrouve sans cœur au calcul des corps (§ 3.9) ; cellules : sa taille |
 | `coeurProvisoire` | org, coeur, cellule | un corps délié depuis 180 tics, d'au moins 30 cellules et touchant un gisement non vide reçoit un cœur provisoire (§ 3.9) ; coeur : son rang dans coeurs[] |
 | `coeurFondu` | org, coeur, recoit | un cœur provisoire dont le corps rejoint celui d'un autre cœur fond dans celui-ci (rangs avant le départ du cœur fondu, § 3.9) |
-| `refus` | commande, org, raison | une commande invalide (§ 4) |
+| `refus` | commande, org, raison, code, epingle | une commande invalide, d'une notion fermée ou inconnue (§ 4) |
 | `organismeMort` | org | une fois : la première seconde où l'organisme n'a plus aucune cellule |
 | `debordement` | debordement (`stock`), org, k | la correction du transport trouve un contenu attendu négatif (Ma < 0, § 3.3) : les stocks de l'organisme sont mis à zéro, L2 et l'écart reçoivent Ma |
 
@@ -847,13 +863,14 @@ une erreur de programmation, pas une commande). Contraintes : de 1 à 4 nutrimen
 `pasFaim` = 60 ou 30, `departExtrapole`, `coeurMorceau` (outils de mesure seulement), `preconditionneur`, `retenueLobe` et
 `rendreTresor` = 0 ou 1, `plafondActeI` = 60 ou 120, au moins un nutriment
 dans la composition du tissu. Paramètres du monde (`creerMonde`) : `dt` (0,1 s), `nutriments` (K, 1 ; un entier de 1 à
-4, sinon `RangeError`, comme `parametres`), `graine` (1), `bruitLongueur` (0). La colonne « Réglable » donne les bornes (comprises) et le pas que la commande `regler` accepte.
+4, sinon `RangeError`, comme `parametres`), `graine` (1), `bruitLongueur` (0), `notions` (null : toutes, § 4). La colonne
+« Réglage » nomme le réglage de la commande `regler` qui change le paramètre (§ 4) ; les autres ne se règlent pas en partie.
 
 Ce tableau est écrit par `node tools/modele.mjs --ecrire` à partir de `parametres.js` et de `regles.js` ;
 `tests/modele.test.mjs` vérifie qu'il est à jour.
 
 <!-- parametres:debut -->
-| Paramètre | Valeur | Unité | Effet | Réglable (`regler`) |
+| Paramètre | Valeur | Unité | Effet | Réglage (`regler`) |
 |---|---|---|---|---|
 | `absorption` | 0,3 | matière/s | absorption par une cellule posée sur un sol riche, réserve vide (diminue quand la réserve approche la richesse du sol) | non |
 | `tauRemplissage` | 20 | s | temps de remplissage passif de la réserve quand les veines sont plus riches qu'elle | non |
@@ -861,15 +878,15 @@ Ce tableau est écrit par `node tools/modele.mjs --ecrire` à partir de `paramet
 | `D0` | 1 | conductance | conductance d'une arête neuve (capillaire) | non |
 | `Dmin` | 0,05 | conductance | conductance plancher d'une arête sans flux | non |
 | `Dmax` | 3600 | conductance | conductance plafond (au-dessus de Dmin) | non |
-| `Qh` | 9 | matière/s | flux de demi-saturation de la veine | 1 à 40 |
-| `mu` | 1,25 | - | exposant de renforcement (multiple de 1/8 entre 0 et 3) : au-dessus de 1, les troncs gagnent sur les capillaires | 0,5 à 2, pas 1/8 |
-| `tauMonte` | 2 | s | temps de croissance d'une veine | 0,5 à 20 |
-| `tauDescend` | 4 | s | temps de décroissance d'une veine sans empreinte (court : les veines parallèles se résorbent en un tronc) | 1 à 40 |
-| `tauMarquage` | 60 | s | temps de marquage : une veine doit servir longtemps pour être marquée | 10 à 300 |
-| `tauOubli` | 150 | s | temps d'oubli de l'empreinte | 20 à 1000 |
-| `kEmpreinte` | 8 | - | une empreinte pleine ralentit la décroissance de la veine d'un facteur 1 + kEmpreinte | 0 à 20 |
+| `Qh` | 9 | matière/s | flux de demi-saturation de la veine | non |
+| `mu` | 1,25 | - | exposant de renforcement (multiple de 1/8 entre 0 et 3) : au-dessus de 1, les troncs gagnent sur les capillaires | non |
+| `tauMonte` | 2 | s | temps de croissance d'une veine | non |
+| `tauDescend` | 4 | s | temps de décroissance d'une veine sans empreinte (court : les veines parallèles se résorbent en un tronc) | non |
+| `tauMarquage` | 60 | s | temps de marquage : une veine doit servir longtemps pour être marquée | non |
+| `tauOubli` | 150 | s | temps d'oubli de l'empreinte | non |
+| `kEmpreinte` | 8 | - | une empreinte pleine ralentit la décroissance de la veine d'un facteur 1 + kEmpreinte | non |
 | `Dempreinte` | 150 | conductance | conductance de demi-marquage | non |
-| `pEmpreinte` | 0,6 | biomasse | l'empreinte protège le tissu : biomasse visée au moins pEmpreinte × empreinte (le tracé d'un ancien tronc survit un temps ; 0 : règle éteinte) | 0 à 1 |
+| `pEmpreinte` | 0,6 | biomasse | l'empreinte protège le tissu : biomasse visée au moins pEmpreinte × empreinte (le tracé d'un ancien tronc survit un temps ; 0 : règle éteinte) | non |
 | `mNeuve` | 0,5 | biomasse | biomasse d'une cellule neuve (son prix : composition × mNeuve) | non |
 | `tauTissu` | 10 | s | temps d'ajustement du tissu vers sa biomasse visée | non |
 | `tauFluxNet` | 6 | s | lissage du flux net : l'usage du tissu est le flux net, pas le va-et-vient du pouls | non |
@@ -885,42 +902,42 @@ Ce tableau est écrit par `node tools/modele.mjs --ecrire` à partir de `paramet
 | `recyclage` | 0,6 | - | part de la matière du tissu rendue (à la réserve) quand il se résorbe ou qu'une cellule meurt entourée ; le reste brûle | non |
 | `sFaim` | 0,3 | - | satisfaction en dessous de laquelle la cellule se digère | non |
 | `kFaim` | 0,02 | 1/s | vitesse d'autodigestion à jeun complet | non |
-| `gPointe` | 2 | conductance | appétit d'une pointe dirigée servie | 0 à 10 |
-| `phiPointe` | 0,25 | concentration | une pointe dirigée ne puise qu'au-dessus de cette concentration | 0 à 1,5 |
-| `largeur0` | 0,5 | note | largeur de sélection du front des pointes dirigées (à richesse nulle) | 0 à 5 |
-| `largeur1` | 2 | note | élargissement du front par unité de concentration moyenne (riche : front large) | 0 à 10 |
-| `gExploratrice` | 0,3 | conductance | appétit d'une pointe exploratrice | 0 à 2 |
-| `phiExploratrice` | 0,4 | concentration | une exploratrice ne puise qu'au-dessus de ce niveau (surplus) | 0 à 1,5 |
-| `bloc` | 16 | cellules | une seule exploratrice par bloc de bloc × bloc cellules (inhibition latérale) | non |
-| `mucusBloquant` | 0,5 | - | une pointe n'entre pas dans le mucus plus frais que ce niveau (sauf attrait, gisement ou odeur) | 0 à 1 |
-| `wNourriture` | 3 | note | prime d'une cellule libre posée sur un gisement révélé à l'organisme et non vide | 0 à 10 |
-| `wOdeur` | 2 | note | poids de l'odeur des gisements | 0 à 10 |
-| `wMucus` | 2 | note | pénalité du mucus (mémoire externe des lieux déjà parcourus) | 0 à 10 |
-| `wBruit` | 1 | note | poids du bruit fixe (retiré à chaque époque) | 0 à 5 |
-| `wInertie` | 2 | note | prime à la direction de naissance de la cellule : + wInertie dans cette direction, + wInertie / 2 à 45°, − wInertie à 135° et au-delà | 0 à 10 |
+| `gPointe` | 2 | conductance | appétit d'une pointe dirigée servie | non |
+| `phiPointe` | 0,25 | concentration | une pointe dirigée ne puise qu'au-dessus de cette concentration | non |
+| `largeur0` | 0,5 | note | largeur de sélection du front des pointes dirigées (à richesse nulle) | non |
+| `largeur1` | 2 | note | élargissement du front par unité de concentration moyenne (riche : front large) | non |
+| `gExploratrice` | 0,3 | conductance | appétit d'une pointe exploratrice | `curiosite` |
+| `phiExploratrice` | 0,4 | concentration | une exploratrice ne puise qu'au-dessus de ce niveau (surplus) | `curiosite` |
+| `bloc` | 16 | cellules | une seule exploratrice par bloc de bloc × bloc cellules (inhibition latérale) | `curiosite` |
+| `mucusBloquant` | 0,5 | - | une pointe n'entre pas dans le mucus plus frais que ce niveau (sauf attrait, gisement ou odeur) | non |
+| `wNourriture` | 3 | note | prime d'une cellule libre posée sur un gisement révélé à l'organisme et non vide | non |
+| `wOdeur` | 2 | note | poids de l'odeur des gisements | non |
+| `wMucus` | 2 | note | pénalité du mucus (mémoire externe des lieux déjà parcourus) | non |
+| `wBruit` | 1 | note | poids du bruit fixe (retiré à chaque époque) | non |
+| `wInertie` | 2 | note | prime à la direction de naissance de la cellule : + wInertie dans cette direction, + wInertie / 2 à 45°, − wInertie à 135° et au-delà | non |
 | `capContinu` | 0 | - | 1 : cap continu (cahier du jalon 1, § 7.4, tâche 7) : chaque cellule porte un cap entier de norme 256 et un écart entier ; à chaque note, le cap tourne d'un quart vers la direction des meilleures voisines, et la pointe retient, parmi les voisines devant le cap, celle qui garde l'écart au trait le plus petit (la note départage), sans inertie ; 0 : la meilleure note, avec l'inertie | non |
-| `wJeune` | 3 | note | prime à la jeunesse dans l'élection de l'exploratrice d'un bloc : le pseudopode qui avance garde le rôle (0 : règle éteinte) | 0 à 10 |
+| `wJeune` | 3 | note | prime à la jeunesse dans l'élection de l'exploratrice d'un bloc : le pseudopode qui avance garde le rôle (0 : règle éteinte) | non |
 | `ageJeune` | 200 | tics | âge auquel la prime à la jeunesse s'annule | non |
 | `epoqueBruit` | 1200 | tics | le bruit d'exploration est retiré toutes les epoqueBruit tics | non |
 | `periodePouls` | 60 | tics | tics entre deux battements du cœur | non |
 | `refractaire` | 30 | tics | période réfractaire d'une cellule | non |
 | `vitesseOnde` | 1 | cellules/tic | couches de cellules franchies par l'onde à chaque tic | non |
-| `pompe` | 0,15 | 1/s | systole : part de sa réserve qu'une masse injecte dans les veines par seconde au pic de l'onde (force du pouls : stable = arbres, fort = boucles) | 0 à 1 |
-| `aspiration` | 1 | 1/s | diastole : la masse aspire les veines vers sa réserve (conductance par unité de capacité, au creux de l'onde) | 0 à 5 |
+| `pompe` | 0,15 | 1/s | systole : part de sa réserve qu'une masse injecte dans les veines par seconde au pic de l'onde (force du pouls : stable = arbres, fort = boucles) | `cran` |
+| `aspiration` | 1 | 1/s | diastole : la masse aspire les veines vers sa réserve (conductance par unité de capacité, au creux de l'onde) | `cran` |
 | `mPompe0` | 0,4 | biomasse | seules les masses pompent : facteur 0 sous mPompe0 | non |
 | `mPompe1` | 0,8 | biomasse | … et 1 au-dessus de mPompe1 | non |
-| `coutPompe` | 0,03 | - | part de la matière pompée qui brûle (prix du pouls) | 0 à 0,5 |
-| `modulationCoeur` | 0,5 | - | modulation du prélèvement du cœur par le battement (collecte / relâche) | 0 à 1 |
+| `coutPompe` | 0,03 | - | part de la matière pompée qui brûle (prix du pouls) | non |
+| `modulationCoeur` | 0,5 | - | modulation du prélèvement du cœur par le battement (collecte / relâche) | `cran` |
 | `tauBarycentre` | 20 | s | lissage du barycentre de l'absorption de nourriture (cible de la migration de faim) | non |
 | `coeurMorceau` | 0 | - | 0 en jeu : un cœur vivant ne change jamais de corps. 1, permis dans les seuls outils de mesure : un cœur dont le morceau (les cellules qui lui sont reliées par des pas ouverts) a moins de la moitié des cellules du corps passe, au plus une fois par seconde, dans le plus grand morceau si celui-ci a au moins 1,5 fois plus de cellules que le sien, sur sa cellule aux plus grosses veines (annoncé : coeurDeplace, cause « morceau ») | non |
-| `faimCoeur` | 0,05 | concentration | à chaque fin de pouls, la faim d'un cœur augmente de 1 si le surplus de sucre de sa cellule (phi − phiCoeur) est sous ce seuil, et revient à 0 sinon ; à 3 pouls de faim, il migre vers l'absorption (migration de faim) | 0 à 0,5 |
+| `faimCoeur` | 0,05 | concentration | à chaque fin de pouls, la faim d'un cœur augmente de 1 si le surplus de sucre de sa cellule (phi − phiCoeur) est sous ce seuil, et revient à 0 sinon ; à 3 pouls de faim, il migre vers l'absorption (migration de faim) | non |
 | `tauRevenu` | 10 | s | lissage du revenu (prélèvement du cœur par seconde) | non |
 | `plafondActeI` | 60 | matière | plafond du trésor de sucre d'un cœur à l'acte I : 60, ou 120 (repli « puits éteint ») | non |
 | `retenueLobe` | 0 | - | 1 : une cellule du Lobe gras ne rend rien de sa réserve tant que le trésor de son cœur est à 0,9 de son plafond ou plus, sauf en famine (satisfaction sous sFaim) (repli « repu ») ; 0 : éteint | non |
 | `rendreTresor` | 0 | - | 1 : après 3 pouls de faim, le cœur rend au stock de sa cellule au plus prelevement × (phiCoeur − phi)⁺ par seconde de son trésor (repli « mort avec un trésor ») ; 0 : éteint | non |
 | `pasFaim` | 60 | tics | un pas de migration de faim tous les pasFaim tics : 60, un pas par pouls (tic ≡ 59 mod 60) ; 30, deux (tics ≡ 29 et ≡ 59 mod 60 : repli « cœur relié ») | non |
-| `porteeIntention` | 60 | cellules | portée de l'attrait d'une intention (décroît avec la distance géodésique) | 10 à 200 |
-| `rayonCoupe` | 1,5 | cellules | une coupe détruit les cellules à moins de cette distance du segment | 0,5 à 5 |
+| `porteeIntention` | 60 | cellules | portée de l'attrait d'une intention (décroît avec la distance géodésique) | non |
+| `rayonCoupe` | 1,5 | cellules | une coupe détruit les cellules à moins de cette distance du segment | non |
 | `tolerance` | 0,001 | - | tolérance du gradient conjugué, rapportée au résidu des concentrations d'avant le pas (ce qui change en un tic) : divisée par 10, les indicateurs bougent de moins de 5 % (tools/convergence.mjs ; à 1e-2, la résorption du cordon avance de 81 à 76 s avec le DIC) | non |
 | `iterationsMax` | 200 | - | itérations du gradient conjugué au plus (un garde-fou : le modèle exige un solveur convergé) | non |
 | `departExtrapole` | 1 | - | 1 : le gradient conjugué part de phi + la variation de sa solution au tic précédent (moins d'itérations) ; 0 : de phi | non |
@@ -928,17 +945,17 @@ Ce tableau est écrit par `node tools/modele.mjs --ecrire` à partir de `paramet
 
 Par nutriment (un tableau de longueur K ; valeur du sucre, nutriment 0 ; valeur des autres nutriments) :
 
-| Paramètre | Sucre ; autres | Unité | Effet | Réglable (`regler`) |
+| Paramètre | Sucre ; autres | Unité | Effet | Réglage (`regler`) |
 |---|---|---|---|---|
 | `capacite` | 0,2 ; 0,2 | matière/(biomasse·concentration) | stock mobile par unité de biomasse et par unité de concentration | non |
 | `capaciteVeine` | 0,05 ; 0,05 | matière/(volume·concentration) | stock mobile par unité de volume de veine (Σ L·√D / 2) : les troncs contiennent du nutriment | non |
 | `capaciteReserve` | 1 ; 1 | matière/(biomasse·concentration) | capacité de la réserve locale par unité de biomasse | non |
 | `demiSaturation` | 0,2 ; 0,2 | concentration | demi-saturation de la consommation (Michaelis-Menten linéarisé) | non |
-| `entretien` | 0,01 ; 0 | matière/(biomasse·s) | entretien du tissu : brûle ce nutriment (0 : le nutriment n'entretient pas) | non |
+| `entretien` | 0,01 ; 0 | matière/(biomasse·s) | entretien du tissu : brûle ce nutriment (0 : le nutriment n'entretient pas) | `curiosite` |
 | `entretienVeine` | 0,001 ; 0 | matière/(volume·s) | entretien des veines (× volume de veine) | non |
 | `composition` | 1,5 ; 0,5 | matière/biomasse | matière de ce nutriment dans une unité de biomasse (construire en exige toutes les parts) | non |
-| `prelevement` | 8 ; 8 | conductance | appétit du cœur (gCoeur) : il prend prelevement × (1 + modulationCoeur × onde du pouls sur sa cellule) × (phi − phiCoeur) par seconde, chaque nutriment pour lui-même, sauf quand il est repu de ce nutriment ; son trésor se remplit jusqu'au plafond de l'acte, le reste va aux réserves de son Lobe gras | 0 à 40, par nutriment |
-| `phiCoeur` | 0,6 ; 0,6 | concentration | le cœur ne prend que le surplus au-dessus de cette concentration | 0 à 2, par nutriment |
+| `prelevement` | 8 ; 8 | conductance | appétit du cœur (gCoeur) : il prend prelevement × (1 + modulationCoeur × onde du pouls sur sa cellule) × (phi − phiCoeur) par seconde, chaque nutriment pour lui-même, sauf quand il est repu de ce nutriment ; son trésor se remplit jusqu'au plafond de l'acte, le reste va aux réserves de son Lobe gras | non |
+| `phiCoeur` | 0,6 ; 0,6 | concentration | le cœur ne prend que le surplus au-dessus de cette concentration | non |
 | `perte` | 0 ; 0 | 1/s | périssable : part du stock mobile et des réserves qui périt par seconde | non |
 | `poidsFlux` | 1 ; 1 | - | poids du flux de ce nutriment dans le flux qui fait grossir les veines et dans l'usage du tissu | non |
 

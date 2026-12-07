@@ -182,6 +182,10 @@ export function etatOrganisme(K) {
     // de scène (commande viser du joueur scripté, -1 : aucune) et jetons { etat, fin, x, y, type }, deux à l'acte I
     intentions: listeObjets(), numeroIntention: 0, visee: -1,   // (listeObjets : monde.js)
     jetons: listeObjets(Array.from({ length: JETONS_ACTE_I }, nouveauJeton)),
+    // réglages de jeu (commande regler ; parametres.js, REGLAGES) : cran kc, curiosité, garde (notion d'après, toujours 0
+    // au J1), le premier tic où chaque réglage se peut de nouveau (verrou de 300 tics), et l'entretien à la curiosité 1
+    // (par nutriment, posé par creerCorps : la curiosité 2 le multiplie par 1,15)
+    cran: 1, curiosite: 1, garde: 0, verrous: { cran: 0, curiosite: 0, garde: 0, phaseRelais: 0 }, entretien1: zeros(),
     // bilan de la dernière seconde (bilan.js), mis à jour une fois par seconde : tic de la mise à jour, cellules,
     // biomasse, cellules nées et mortes pendant la seconde ; par nutriment, la différence de chaque cumul sur la
     // seconde, le total brûlé, les stocks et leur total
@@ -234,6 +238,7 @@ function remplir(neuf, lu) {
 /** Crée un organisme avec ses paramètres (valeurs par défaut + surcharges) et son état initial. */
 export function creerCorps(monde, { nom = '', joueur = false, surcharges = {} } = {}) {
   const org = creerOrganisme(monde, { nom, joueur, parametres: parametres(surcharges, monde.K), etat: etatOrganisme(monde.K) });
+  for (let k = 0; k < monde.K; k++) org.etat.entretien1[k] = org.P.entretien[k];
   monde.travail.D0[org.id] = org.P.D0;   // (pour les cellules semées avant le premier tic : voir installerCorps)
   return org;
 }

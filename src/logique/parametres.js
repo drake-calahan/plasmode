@@ -108,13 +108,12 @@ export const PAR_NUTRIMENT = {
 };
 
 /**
- * Paramètres que la commande `regler` peut changer en cours de partie (le joueur, et plus tard les rivales) : bornes
- * comprises et pas (0 : toute valeur ; 1 : un entier ; 1/8 : un multiple de 1/8). Un paramètre par nutriment se règle
- * nutriment par nutriment. N'y sont pas : le solveur (tolérance, itérations, préconditionneur, départ extrapolé : le
- * modèle exige un solveur convergé), la taille des blocs et du tissu neuf, les capacités, la composition, l'entretien
- * et le trésor (ce que l'organisme est, pas ce qu'il fait), et les seuils de mort et de famine.
+ * Bornes (comprises) et pas de paramètres du corps (0 : toute valeur ; 1 : un entier ; 1/8 : un multiple de 1/8 ; par
+ * nutriment : chaque valeur), pour les essais et les outils qui les tirent au sort ou les changent hors de la partie. La
+ * commande regler n'en règle aucun depuis le cahier du jalon 1, § 7.4, tâche 10 (REGLAGES ci-dessous) ; ce tableau est
+ * celui qu'elle acceptait avant (REGLABLES).
  */
-export const REGLABLES = {
+export const BORNES = {
   // veines
   Qh: { min: 1, max: 40, pas: 0 },
   mu: { min: 0.5, max: 2, pas: 1 / 8 },
@@ -154,16 +153,42 @@ export const REGLABLES = {
 };
 
 /**
- * Pourquoi la valeur `valeur` (au nutriment `k` pour un paramètre par nutriment) ne peut pas être réglée : 'paramètre
- * non réglable', 'nutriment invalide', 'valeur invalide' ; null si elle peut l'être. Ne lève jamais d'exception.
+ * Ce que la commande `regler` { parametre, valeur } accepte (cahier du jalon 1, § 3.4 et § 7.4, tâche 10) : les réglages
+ * de jeu et leurs valeurs, rien d'autre. garde et phaseRelais sont des notions d'après, fermées dans tout lieu du J1 :
+ * aucune valeur. Un réglage accepté verrouille son paramètre 300 tics (VERROU_REGLAGE).
+ * - cran : kc ∈ {1, 2, 4} (Calme, Franc, Fort) → pompe 0,15·kc, aspiration kc, modulationCoeur min(1 ; 0,5·kc) (§ 7.2) ;
+ * - curiosite : 0 → gExploratrice 0 ; 1 → gExploratrice 0,3, phiExploratrice 0,4, bloc 16 ; 2 → gExploratrice 0,6,
+ *   phiExploratrice 0,3, bloc 12, entretien × 1,15 (de celui de la curiosité 1).
  */
-export function refusReglage(nom, valeur, k, K) {
-  if (typeof nom !== 'string' || !Object.hasOwn(REGLABLES, nom)) return 'paramètre non réglable';
-  const r = REGLABLES[nom];
-  if (r.parNutriment === true ? !(Number.isInteger(k) && k >= 0 && k < K) : k !== undefined) return 'nutriment invalide';
-  if (!(typeof valeur === 'number' && Number.isFinite(valeur) && valeur >= r.min && valeur <= r.max)) return 'valeur invalide';
-  if (r.pas > 0 && !Number.isInteger(valeur / r.pas)) return 'valeur invalide';
-  return null;
+export const REGLAGES = Object.freeze({
+  cran: Object.freeze([1, 2, 4]),
+  curiosite: Object.freeze([0, 1, 2]),
+  garde: Object.freeze([]),
+  phaseRelais: Object.freeze([]),
+});
+/** Durée du verrou d'un réglage, en tics : le même paramètre ne se règle plus avant (« verrou »). */
+export const VERROU_REGLAGE = 300;
+/** Le réglage qui change chaque paramètre du corps (les autres ne se règlent pas en partie). */
+export const REGLE_PAR = Object.freeze({
+  pompe: 'cran', aspiration: 'cran', modulationCoeur: 'cran',
+  gExploratrice: 'curiosite', phiExploratrice: 'curiosite', bloc: 'curiosite', entretien: 'curiosite',
+});
+
+/**
+ * Pose dans P (les paramètres d'un organisme) ce que donne le réglage `parametre` à la valeur `valeur`, déjà validée
+ * (REGLAGES) ; `entretien1` : l'entretien de l'organisme à la curiosité 1 (par nutriment), que la curiosité 2 multiplie par
+ * 1,15 et que les autres rendent tel quel. Ne touche à rien d'autre.
+ */
+export function appliquerReglage(P, parametre, valeur, entretien1) {
+  if (parametre === 'cran') {
+    P.pompe = 0.15 * valeur; P.aspiration = valeur; P.modulationCoeur = Math.min(1, 0.5 * valeur);
+  } else if (parametre === 'curiosite') {
+    P.gExploratrice = valeur === 0 ? 0 : valeur === 1 ? 0.3 : 0.6;
+    P.phiExploratrice = valeur === 2 ? 0.3 : 0.4;
+    P.bloc = valeur === 2 ? 12 : 16;
+    const f = valeur === 2 ? 1.15 : 1;
+    for (let k = 0; k < P.entretien.length; k++) P.entretien[k] = f === 1 ? entretien1[k] : entretien1[k] * f;
+  }
 }
 
 const NOMBRE = v => typeof v === 'number' && Number.isFinite(v);

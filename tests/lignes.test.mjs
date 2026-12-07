@@ -287,7 +287,7 @@ test('identité du transport : à chaque tic, E = Ma − Σσ égale dt·Σr + R
     const org = creerCorps(monde, { surcharges: { iterationsMax, composition: [1.5, 0.5] } });
     semer(monde, org, 12, 12, 1, { m: 0.12, phi: 0.65, psi: 0.2 });
     soumettre(monde, { type: 'appeler', org: 1, x: 18, y: 12 });
-    soumettre(monde, { type: 'regler', org: 1, nom: 'gPointe', valeur: 10 });
+    org.P.gPointe = 10;   // (avant le premier tic, comme le faisait regler, qui ne le règle plus : cahier du jalon 1, § 7.4, tâche 10)
     const f = jouer(monde, 600, { recalcul: false, avantTic: () => { if (org.etat.reduction > 0) reduites++; } });
     assert.deepEqual(f, [], `iterationsMax ${iterationsMax}`);
   }

@@ -21,14 +21,19 @@ export const ORGANISMES_MAX = 4;
  * diagonales). 0 par défaut : longueurs exactes, 1 et √2.
  * @param {{ largeur: number, hauteur: number, graine?: number, nutriments?: number, dt?: number, bruitLongueur?: number }} o
  */
-export function creerMonde({ largeur, hauteur, graine = 1, nutriments = 1, dt = 0.1, bruitLongueur = 0 }) {
+export function creerMonde({ largeur, hauteur, graine = 1, nutriments = 1, dt = 0.1, bruitLongueur = 0, notions = null }) {
   const L = largeur | 0, H = hauteur | 0, N = L * H, K = nutriments;
   if (L < 3 || H < 3) throw new RangeError('monde : la maille doit faire au moins 3 × 3 cellules');
   // (de 1 à 4, comme parametres() : un monde qu'aucun organisme ne pourrait habiter est refusé dès sa création)
   if (!(Number.isInteger(K) && K >= 1 && K <= 4)) throw new RangeError(`monde : de 1 à 4 nutriments (${nutriments})`);
   if (!(typeof bruitLongueur === 'number' && bruitLongueur >= 0 && bruitLongueur < 1)) throw new RangeError('monde : bruitLongueur va de 0 à moins de 1');
+  if (notions !== null && !(Array.isArray(notions) && notions.every(n => typeof n === 'string'))) throw new TypeError('monde : notions est une liste de noms, ou null');
   const monde = {
     L, H, N, K, dt, graine: graine | 0, tic: 0, bruitLongueur,
+    // notions ouvertes par le lieu ou la scène (cahier du jalon 1, § 3.4 : les commandes d'une notion fermée sont refusées,
+    // commandes.js) ; null : toutes celles que les règles connaissent (scènes d'essai et outils). Une donnée de la partie,
+    // comme la graine : ni sauvegardée ni restaurée
+    notions: notions === null ? null : Object.freeze(notions.slice()),
     voisin: Int32Array.from(VX, (vx, d) => vx + L * VY[d]),   // décalage d'indice vers la voisine d
     // composantes horizontale et verticale de ce décalage : un pas (une arête) de i dans la direction d est fermé si la
     // cellule i + pasX[d] ou i + pasY[d] est un mur — pour une diagonale, ses deux cellules de coin (un mur en
@@ -251,15 +256,15 @@ export function ordre(monde, sortie = monde.passage) {
  * Soumet une commande ({ type, org, … }). Elle s'appliquera au début du prochain tic, dans l'ordre de soumission, et
  * sera gardée dans le journal : graine + journal suffisent à rejouer la partie. La file en garde une copie en données
  * simples (`donneesSimples`) : l'objet soumis peut changer ensuite, et ni une boucle, ni un BigInt, ni un accesseur
- * n'entrent dans la file, le journal ou un instantané. Une commande sans type (ce n'est pas un objet, ou son type n'est
- * pas une chaîne) est une erreur de programmation : TypeError, et rien n'entre dans la file.
+ * n'entrent dans la file, le journal ou un instantané. Ne lève jamais (cahier du jalon 1, § 7.4, tâche 10) : une commande
+ * qui n'est pas un objet entre dans la file comme un objet vide, et une commande sans type (son type n'est pas une
+ * chaîne propre et énumérable) y entre telle quelle ; au tic, elles sont refusées « commande inconnue ».
  */
 export function soumettre(monde, commande) {
   // le type est lu sur la copie, donc sur les propriétés propres et énumérables de la commande, chacune lue une fois
   // (un type hérité ou non énumérable n'est pas un type : la copie ne le garderait pas)
-  let copie; try { copie = donneesSimples(commande); } catch { copie = null; }
-  const type = copie === null ? undefined : copie.type;
-  if (typeof type !== 'string') throw new TypeError('monde : une commande a un type (propriété propre et énumérable)');
+  let copie = {};
+  if (commande !== null && typeof commande === 'object') { try { copie = donneesSimples(commande); } catch { copie = {}; } }
   monde.attente.push(copie);
   monde.etapeCommandes.periode = 1;
 }
@@ -330,25 +335,22 @@ export function avancer(monde) {
 export const A_LA_DEMANDE = 0x3fffffff;
 
 /**
- * Applique les commandes en attente, dans l'ordre de soumission, et les garde au journal (avec leur tic).
- * Une commande qu'aucune règle ne sait appliquer (une règle non installée : une erreur de programmation) lève avant
- * que rien ne s'applique : elle quitte la file, rien n'est appliqué ni gardé au journal et la partie reste au même tic ;
- * les autres commandes s'appliqueront, une seule fois, au prochain appel. Si un exécuteur lève, les commandes déjà
- * appliquées (et la sienne, gardée au journal) quittent la file : aucune ne s'applique deux fois.
+ * Applique les commandes en attente, dans l'ordre de soumission, et les garde au journal (avec leur tic). Une commande
+ * qu'aucune règle ne sait appliquer (type inconnu, ou qui n'est pas une chaîne) est refusée à son rang : `refus`
+ * { commande (son type, ou null), org : 0, raison : 'commande inconnue', code : 4, epingle : 0 } (le code du cahier du
+ * jalon 1, § 3.6 ; commandes.js, RAISONS), sans exception. Si un exécuteur lève (une erreur de programmation), les
+ * commandes déjà appliquées (et la sienne, gardée au journal) quittent la file : aucune ne s'applique deux fois.
  */
 function appliquerCommandes(monde) {
   const attente = monde.attente, executeurs = monde.executeurs;
-  let inconnue = -1;
-  for (let a = 0; a < attente.length; a++) if (inconnue < 0 && executeurs[attente[a].type] === undefined) inconnue = a;
-  if (inconnue >= 0) {
-    const type = attente[inconnue].type;
-    let b = 0; for (let a = 0; a < attente.length; a++) if (executeurs[attente[a].type] !== undefined) attente[b++] = attente[a];
-    attente.length = b; suivreFile(monde);
-    throw new Error(`monde : aucune règle ne sait appliquer la commande « ${type} » (retirée de la file, rien n'a été appliqué)`);
-  }
   let a = 0;
   try {
-    for (; a < attente.length; a++) { const c = attente[a]; monde.journal.push({ ...c, tic: monde.tic }); executeurs[c.type](monde, c); }
+    for (; a < attente.length; a++) {
+      const c = attente[a], type = typeof c.type === 'string' ? c.type : null, f = type === null ? undefined : executeurs[type];
+      monde.journal.push({ ...c, tic: monde.tic });
+      if (f === undefined) publier(monde, 'refus', { commande: type, org: 0, raison: 'commande inconnue', code: REFUS_COMMANDE_INCONNUE, epingle: 0 });
+      else f(monde, c);
+    }
   } catch (e) {
     const reste = attente.length - a - 1;
     for (let b = 0; b < reste; b++) attente[b] = attente[a + 1 + b];
@@ -357,6 +359,8 @@ function appliquerCommandes(monde) {
   }
   attente.length = 0; suivreFile(monde);
 }
+/** Code de la raison « commande inconnue » d'un refus (cahier du jalon 1, § 3.6). */
+export const REFUS_COMMANDE_INCONNUE = 4;
 
 /** La période de l'étape des commandes suit la file : 1 si elle a quelque chose, A_LA_DEMANDE sinon (voir avancer). */
 function suivreFile(monde) { monde.etapeCommandes.periode = monde.attente.length > 0 ? 1 : A_LA_DEMANDE; }

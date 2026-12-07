@@ -5,7 +5,7 @@
 // tests/modele.test.mjs fait la même vérification dans npm test.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { SCALAIRES, PAR_NUTRIMENT, REGLABLES } from '../src/logique/parametres.js';
+import { SCALAIRES, PAR_NUTRIMENT, REGLE_PAR } from '../src/logique/parametres.js';
 import { REGLES, installerRegles } from '../src/logique/regles.js';
 import { creerMonde } from '../src/logique/monde.js';
 
@@ -15,21 +15,16 @@ export const DEBUT = '<!-- parametres:debut -->', FIN = '<!-- parametres:fin -->
 /** Un nombre écrit à la française (virgule décimale). */
 const nombre = v => String(v).replace('.', ',');
 
-/** Ce que la commande regler accepte pour ce paramètre. */
-function reglable(nom) {
-  const r = REGLABLES[nom];
-  if (!r) return 'non';
-  const pas = r.pas === 1 ? ', entier' : r.pas > 0 ? `, pas ${r.pas === 1 / 8 ? '1/8' : nombre(r.pas)}` : '';
-  return `${nombre(r.min)} à ${nombre(r.max)}${pas}${r.parNutriment ? ', par nutriment' : ''}`;
-}
+/** Le réglage de la commande regler qui change ce paramètre (cahier du jalon 1, § 7.4, tâche 10), ou « non ». */
+function reglable(nom) { return REGLE_PAR[nom] ? `\`${REGLE_PAR[nom]}\`` : 'non'; }
 
 /** Le tableau des paramètres, tel que modele.md doit le contenir entre ses repères. */
 export function tableauParametres() {
   const l = [DEBUT,
-    '| Paramètre | Valeur | Unité | Effet | Réglable (`regler`) |', '|---|---|---|---|---|'];
+    '| Paramètre | Valeur | Unité | Effet | Réglage (`regler`) |', '|---|---|---|---|---|'];
   for (const [nom, [v, unite, effet]] of Object.entries(SCALAIRES)) l.push(`| \`${nom}\` | ${nombre(v)} | ${unite} | ${effet} | ${reglable(nom)} |`);
   l.push('', 'Par nutriment (un tableau de longueur K ; valeur du sucre, nutriment 0 ; valeur des autres nutriments) :', '',
-    '| Paramètre | Sucre ; autres | Unité | Effet | Réglable (`regler`) |', '|---|---|---|---|---|');
+    '| Paramètre | Sucre ; autres | Unité | Effet | Réglage (`regler`) |', '|---|---|---|---|---|');
   for (const [nom, [sucre, autre, unite, effet]] of Object.entries(PAR_NUTRIMENT)) l.push(`| \`${nom}\` | ${nombre(sucre)} ; ${nombre(autre)} | ${unite} | ${effet} | ${reglable(nom)} |`);
   l.push('', 'Options des règles (communes à tous les organismes, `installerRegles(monde, options)`, gardées dans `monde.etat.regles`) :', '',
     '| Option | Valeur |', '|---|---|');
