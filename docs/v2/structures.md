@@ -798,6 +798,8 @@ absente, ne joue pas.
 - **Un gisement épuisé reste un site** (décision du directeur) : § 2, § 11 ; essai « un gisement épuisé reste un site »
   (structures.test.mjs), qui passe d'emblée (il fixe le comportement que la décision garde) et échoue si `ancrer`
   n'ancre que les cellules encore nourricières.
+- **Retours dans la lecture stricte** : § 10.4 (tableau « Lot 0b »). **Coût (J1-13b)** : mesure entrelacée contre `v2`,
+  au meilleur essai et en médiane, § 10.5 (« Lot 0b »).
 
 ### 10.4 Stabilité — `node tools/stabilite-structures.mjs --scene jeu|obstacle [--bruit 0.15]`
 
@@ -921,6 +923,39 @@ première) ; médiane des 5 essais, entre parenthèses le meilleur, puis le pire
 - Partie de référence (436 cellules en moyenne : sous la taille des cibles) : moyenne 0,29 à 0,34 ms, 99e centile 0,80
   à 0,84, pire passe 3,75 et 4,34 ms en médiane des essais (9,53 et 5,67 au pire), quand le calcul pur témoin voit des
   trous de 1,6 à 8,6 ms ; à charge 1,5 à 1,7, au tour 1 : 0,86 à 1,56 ms (tableau ci-dessous).
+
+**Lot 0b (cahier du jalon 1, § 7.4, J1-13b) : mesure entrelacée contre `v2`.** Base : `v2` à 80bce8e (sans les lots 0a
+et 0b), extraite par `git archive` ; autre : j1-corps à 73e1f8d (tâches 12 et 13 et restes du contrôle). Commandes :
+`node tools/cout-entrelace.mjs --base <arbre de 80bce8e> --scene maille --essais 7`, puis `--scene gelose --essais 7`,
+puis `--scene jeu --essais 5`. Médiane des essais, entre parenthèses le meilleur essai, puis le pire des essais ; charge
+(moyenne sur une minute, 4 cœurs) relevée avant chaque essai :
+
+| scène | charge | version | moyenne (ms) | 99e centile | pire passe | ramassages par essai |
+|---|---|---|---|---|---|---|
+| graphe maillé, pas 5, 300 passes (9 845 cellules) | 0,27–0,56 | v2 | 3,96 (3,78) | 8,90 (6,76) | 11,2 (9,03) ; 13,3 | 1 à 3 |
+| | | lot 0b | 3,76 (2,93) | 8,51 (5,73) | 9,20 (5,92) ; 12,0 | 0 |
+| — première minute (60 passes) | | v2 | 4,21 (3,04) | 11,2 (8,96) | 11,2 (8,96) ; 13,3 | 1 à 2 |
+| | | lot 0b | 3,52 (2,74) | 7,61 (5,58) | 7,61 (5,58) ; 9,73 | 0 |
+| — suite (240 passes) | | v2 | 3,96 (3,78) | 7,75 (6,50) | 9,03 (6,76) ; 12,8 | 0 à 1 |
+| | | lot 0b | 3,75 (2,98) | 8,40 (5,73) | 8,83 (5,92) ; 12,0 | 0 |
+| disque sur gélose, 2 225 cellules | 0,54–1,13 | v2 | 0,954 (0,881) | 1,89 (1,73) | 1,89 (1,73) ; 3,48 | 0 à 1 |
+| | | lot 0b | 0,837 (0,793) | 1,54 (1,16) | 1,54 (1,16) ; 3,28 | 0 à 1 |
+| partie de référence, graine 7, 600 s (442 cellules en moyenne, 1 033 au plus) | 0,25–0,78 | v2 | 0,310 (0,292) | 0,724 (0,673) | 0,954 (0,864) ; 5,80 | 0 |
+| | | lot 0b | 0,269 (0,253) | 0,584 (0,553) | 0,801 (0,785) ; 2,07 | 0 |
+
+- Vers 2 000 cellules : moyenne ≤ 1,5 ms **tenue** (0,837 en médiane, 0,964 au pire des essais) ; pire ≤ 5 ms **tenu**
+  dans chacun des 7 essais (3,28 au plus).
+- Graphe maillé au pas 5 : 99e centile ≤ 10 ms **tenu** en médiane (8,51) et au meilleur essai (5,73), et dans chacun
+  des 7 essais (9,55 au plus) ; moyenne ≤ 4 ms **tenue** en médiane (3,76) et au meilleur essai (2,93), 4 essais sur 7
+  sous 4 ms (les trois autres de 4,15 à 4,20), comme la base (4 sur 7, les autres de 4,38 à 4,50). La passe du lot ne
+  déclenche plus aucun ramassage (la base : de 1 à 3 par essai, presque tous dans la première minute), d'où la première
+  minute plus courte (99e centile 7,61 contre 11,2).
+- Partie de référence : moyenne 0,269 ms contre 0,310, 99e centile 0,584 contre 0,724, pire passe 0,801 ms en médiane
+  (2,07 au pire des essais ; le calcul pur témoin voit dans les essais du lot des trous jusqu'à 5,7 ms, et jusqu'à
+  1,0 ms dans ceux de la base).
+- Cette mesure est faite à charge basse (0,25 à 1,13) : la mesure du contrôle sous charge (99e centile de 8,6 à 12,3 ms
+  sur le graphe maillé, médiane 10,3) n'est pas refaite. Entre les deux versions, à charge égale, la passe du lot coûte
+  moins que celle de `v2` sur les trois scènes.
 
 Le code n'a pas changé pour le coût au tour 2 (décision 8 b). Mesures du tour 1, même outil, sans entrelacement, avec
 les cibles du cahier alors en vigueur :
