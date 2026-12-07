@@ -59,15 +59,20 @@ test('allocations : aucun ramassage pendant 2 000 tics de la partie de référen
 // avec son joueur scripté (mesure 1). Un seul nombre mis en boîte par tic ferait 80 000 octets ; avant correction, les
 // étapes d'une fois par seconde (bilans, cœurs, sol), interprétées, en allouaient 0,7 Mo (exploration graine 8) et
 // 1,4 Mo (partie graine 1).
-test('allocations : sur 5 000 tics après 2 000 de chauffe, aucun ramassage, et le tic seul alloue moins de 16 Ko (partie graine 1, exploration graine 8)', () => {
+// Arbitrage 4 du directeur sur le lot 0a : l'essai compte les événements, au plus 16 Ko hors des événements, chaque
+// événement publié compté à 100 octets (mesurés de 80 à 88 par objet) : seuil 16 384 + 100 × événements. Mesuré à la
+// correction du corps : 14 144 octets pour 127 événements (partie graine 1, seuil 29 084), 240 pour 4 (exploration graine 8).
+test('allocations : sur 5 000 tics après 2 000 de chauffe, aucun ramassage, et le tic seul alloue moins de 16 Ko hors de ses événements, chacun compté à 100 octets (partie graine 1, exploration graine 8)', () => {
   for (const [scene, graine] of [['partie', 1], ['explo', 8]]) {
     const r = spawnSync(process.execPath, ['--expose-gc', ALLOC, '--scene', scene, '--graine', String(graine), '--chauffe', '2000', '--tics', '5000', '--profil', '0'], { encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);
     const partie = Number(r.stdout.match(/ramassages du tas : (\d+)/)[1]);
-    const seul = r.stdout.match(/le tic seul.*ramassages : (\d+) ; objets jeunes alloués par le tic : (-?\d+) octets/);
+    const seul = r.stdout.match(/le tic seul.*ramassages : (\d+) ; objets jeunes alloués par le tic : (-?\d+) octets, pour (\d+) événements publiés/);
+    assert.ok(seul, `la mesure 2 donne les octets et les événements\n${r.stdout}`);
     assert.equal(partie, 0, r.stdout);
     assert.equal(Number(seul[1]), 0, r.stdout);
-    assert.ok(Number(seul[2]) < 16384, `${scene} graine ${graine} : ${seul[2]} octets\n${r.stdout}`);
+    const octets = Number(seul[2]), nev = Number(seul[3]), seuil = 16384 + 100 * nev;
+    assert.ok(octets < seuil, `${scene} graine ${graine} : ${octets} octets pour ${nev} événements (seuil ${seuil})\n${r.stdout}`);
   }
 });
 
