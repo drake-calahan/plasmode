@@ -4,7 +4,7 @@
 // Étapes (&etape=…), chacune sous 2 minutes :
 //   reference   la partie de référence et son joueur, 3 600 tics : à chaque 600 tics (6 instants), 60 images enchaînées
 //               (pas de peau + composition + surcouche 2D + HUD, fin de la carte graphique attendue : __v2.chronoImage) ;
-//               la pire de ces « secondes » (60 images) est la pire seconde échantillonnée
+//               la pire de ces « secondes » (60 images, après 90 images de chauffe) est la pire seconde échantillonnée
 //   eveil       Éveil joué par le scripté d'Éveil, 4 800 tics (au-delà de la victoire), 8 instants : la moyenne
 //   temoin      la v1 (v1.html) au niveau 7, trois organismes, ses 40 premières secondes : à 5, 10, … 40 s de jeu, 60 fois
 //               un pas et une image (même toile, même profil tactile) : la moyenne
@@ -35,6 +35,7 @@ export default async (a) => {
       await lire(`window.__v2.avancer(${pas / 10})`);
       await attendre(300);
       await ralenti(4);
+      await lire('window.__v2.chronoImage(90)');   // chauffe : la carte d'un PC change d'horloge selon la charge
       const m = await lire('window.__v2.chronoImage(60)');
       await ralenti(1);
       const i = await lire('window.__v2.info()');
@@ -65,6 +66,8 @@ export default async (a) => {
         const attendre = () => {
           if (!P || !D) return setTimeout(attendre, 20);
           sim.step = step; ren.draw = draw;
+          for (let i = 0; i < 90; i++) { step(P); draw(...D); }   // chauffe, comme pour la v2
+          gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, u4);
           const l = [];
           for (let i = 0; i < 60; i++) { const t0 = performance.now(); step(P); draw(...D); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, u4); l.push(performance.now() - t0); }
           l.sort((x, y) => x - y);
