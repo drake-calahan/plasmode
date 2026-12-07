@@ -14,8 +14,11 @@ const ALLOC = fileURLToPath(new URL('../tools/alloc.mjs', import.meta.url));
 
 const AVEC = [false, true], nomPasse = structures => structures ? 'avec la passe des structures' : 'corps seul';
 
-test('désoptimisations : aucune après le 1 000e tic (partie de référence graine 1, exploration sans cible graine 8, 6 000 tics ; corps seul, puis avec la passe des structures)', () => {
-  for (const structures of AVEC) for (const cas of [{ scene: 'partie', graine: 1 }, { scene: 'explo', graine: 8 }]) {
+// La partie graine 8 fait la première reprise d'identité de la passe des structures vers le tic 2 200 (une structure
+// latente reprise par la piste qui la retrouve) : la chauffe n'en fait aucune depuis la tâche 13 du lot 0b, et reprendre
+// s'y désoptimisait (« Insufficient type feedback for unary operation »).
+test('désoptimisations : aucune après le 1 000e tic (partie de référence graines 1 et 8, exploration sans cible graine 8, 6 000 tics ; corps seul, puis avec la passe des structures)', () => {
+  for (const structures of AVEC) for (const cas of [{ scene: 'partie', graine: 1 }, { scene: 'partie', graine: 8 }, { scene: 'explo', graine: 8 }]) {
     const liste = desoptimisations({ ...cas, tics: 6000, apres: 1000, structures });
     assert.deepEqual(liste, [], `${cas.scene} graine ${cas.graine}, ${nomPasse(structures)} : ${JSON.stringify(liste)}`);
   }

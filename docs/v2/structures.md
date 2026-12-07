@@ -784,7 +784,17 @@ absente, ne joue pas.
   passes du contrôle (CH1 en sursis, 6 et 7 passes d'absence, sur B2 observée, nœud de 16 cellules) : le cas ne se
   reproduit plus sur le code du lot, et l'essai dessiné le garde.
   Désoptimisations après le 1 000e tic, passe comprise : aucune sur l'obstacle (graines 7 à 9) ni sur la partie (7 et 9) ;
-  sur la partie graine 8, `reprendre` au tic 2 200, déjà là avant ce changement (régression de la tâche 13, corrigée à part).
+  sur la partie graine 8, `reprendre` au tic 2 200, déjà là avant ce changement (régression de la tâche 13, ci-dessous).
+- **Régression de la tâche 13, corrigée.** La chauffe ne fait plus aucune reprise d'identité (son avancée finit et renaît
+  au lieu de revenir), et la première reprise d'une partie désoptimisait `reprendre` (partie de référence graine 8, tic
+  2 200, « Insufficient type feedback for unary operation » : le compte des cellules communes n'avait jamais été
+  incrémenté ; rien à 7b74fba, la tâche 12). Le compte et le choix de la meilleure piste sont écrits sans branche ;
+  l'essai de désoptimisation du tic (tic.test.mjs) joue aussi la partie graine 8, et échouait avant. Balayage après la
+  correction (`desoptimisations` de tools/desopt.mjs, passe comprise, 6 000 tics, après le 1 000e) : aucune dans les
+  fonctions de la passe, partie graines 1 à 12, exploration graines 1 à 5 et 7 à 9, deux organismes, deux nutriments,
+  gélose, réseau, obstacle et partie des essais de structures graines 7 à 9. Restent, hors de la passe et sans elle
+  aussi (corps seul) : `enterrer` (exploration graine 7, tic 2 200), `coeursProvisoires` (deux organismes, tic 5 500 ;
+  réseau, tic 4 600, avec `surGisement`).
 - **Un gisement épuisé reste un site** (décision du directeur) : § 2, § 11 ; essai « un gisement épuisé reste un site »
   (structures.test.mjs), qui passe d'emblée (il fixe le comportement que la décision garde) et échoue si `ancrer`
   n'ancre que les cellules encore nourricières.

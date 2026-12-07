@@ -160,9 +160,12 @@ function reprendre(X, org, ty, k) {
     empreinteDe(X, org, q, EMP_Q);
     const st = tamponCarte(X), tq = EMP_Q.t, dq = EMP_Q.deb, nq = EMP_Q.n;
     for (let a = 0; a < nq; a++) peindre(X, tq[dq + a], r, st, 1);
-    let n = 0; for (let a = 0; a < npc; a++) if (carteSt[tp[dp + a]] === st) n++;
-    const mn = npc < nq ? npc : nq;
-    if (n >= rep * mn && n > meilleurV) { meilleure = q; meilleurV = n; }
+    // le compte et le choix sans branche : la chauffe ne fait aucune reprise depuis la tâche 13 du lot 0b (son avancée
+    // finit et renaît), et la première reprise d'une partie désoptimisait reprendre (partie de référence graine 8, tic
+    // 2 200 : un compte qui n'avait jamais été incrémenté)
+    let n = 0; for (let a = 0; a < npc; a++) n += carteSt[tp[dp + a]] === st ? 1 : 0;
+    const mn = npc < nq ? npc : nq, mieux = (n >= rep * mn ? 1 : 0) & (n > meilleurV ? 1 : 0);
+    meilleure = mieux === 1 ? q : meilleure; meilleurV = mieux === 1 ? n : meilleurV;
   }
   return meilleure;
 }
