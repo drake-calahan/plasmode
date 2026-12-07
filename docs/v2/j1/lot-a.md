@@ -1,0 +1,242 @@
+# Jalon 1, lot A « lieu et partie » : rapport
+
+Branche `j1-lieu`. Cahier : `travail/cahiers/jalon1.md`, § 7.5 (tâches 1 à 7), § 2.1 à § 2.4, § 3.3, § 4.
+
+Machine de mesure : machine cloud partagée, 4 cœurs, Node v22.23.5 (V8 12.4.254.21-node.57). Chaque chiffre ci-dessous
+vient d'une commande lancée sur la branche, donnée avec lui. Les temps portent la charge sur une minute, relevée au début
+et à la fin de la mesure (`os.loadavg()[0]`). Toutes les charges relevées sont sous le plafond de 1,5 du protocole D10.
+
+## 1. Ce qui est livré
+
+| Tâche | Commit | Contenu |
+|---|---|---|
+| 1 | 0960b53 | `src/logique/lieux/eveil.json`, `lieux/charger.js` (chargerLieu, controlerStabilite), goutte de 40, numéros des gisements |
+| 2 | 2779ad6 | `lieux/regle.js` : objectifs, défaites, débits, premier Tronc (étape 14) |
+| 3 | 8c5734b | `src/logique/trame.js` (écriture de la trame, § 3.5), tronçons épais rangés par la passe, `docs/v2/trame.md` |
+| 4 | d839ec5 | `src/jeu/partie.js` (contrat du § 3.3), `src/jeu/creux.js` (sauvegarde creuse, § 3.8) |
+| 5 | f47e2ea | Automates `tools/automates/` (inerte, eveil, minimal, chronique) ; scènes `appel` et `disque` (scenes.js) ; crans |
+| 6 | 4826591 | Outils : arène, morceaux 7 et 8, perf, alloc et desopt sur la scène disque, harnais des moteurs, workflows |
+| 7 | 5dcb0c0 | Réglage d'Éveil : F4 en (30, 74) |
+| — | 6f9a1ee | `tools/perf.mjs --copie`, `--brut`, `--combiner` |
+
+## 2. API exacte de `src/jeu/partie.js`
+
+Toutes les fonctions prennent la partie `P` rendue par `creerPartie`.
+
+| Fonction | Ce qu'elle rend |
+|---|---|
+| `creerPartie(source, { graine, journal = [], bruitLongueur } = {})` | La partie. `source` est l'objet d'un lieu (§ 4.2) ou une scène `{ scene: 'reference' \| 'barre' \| 'disqueNourri' \| 'appel' \| 'disque', ... }` ; `disque` prend `cellules` (2 000 par défaut) et `K` (1 à 3) ; `reference` prend `cran` (1, 2 ou 4) et `joueur`. `graine` vaut 1 par défaut (7 pour reference) ; `journal` est `[{ tic, commande }]`, à rejouer ; `bruitLongueur` vaut 0,15 pour un lieu et pour reference, 0 ailleurs. Rien n'est publié avant le premier tic. |
+| `soumettreJoueur(P, commande)` | Rien. La commande (§ 3.4, sans `org`) prend effet au prochain tic et va au journal. Ne lève jamais. |
+| `avancerPartie(P, n, { auDela = false } = {})` | Le nombre de tics joués. Chaque tic publie sa trame. Sans `auDela`, la partie s'arrête après le tic où l'issue est décidée. |
+| `prendreTrame(P)` | `{ buffer, tic }`, la trame publiée non prise, dont le tampon est prêté, ou `null`. Lève une RangeError si le lecteur tient déjà 2 tampons. |
+| `rendreTrame(P, buffer)` | Rien : le tampon redevient libre. Lève une RangeError pour un tampon non prêté. |
+| `etatPartie(P)` | `{ etat: 'enCours' \| 'gagne' \| 'perdu', tic, cause, pic }`. `tic` vaut −1 avant le premier tic. |
+| `tableau(P)` | Ce que donne la dernière trame (lue par le lecteur), ou `null` avant le premier tic : `{ tic, pouls, cellules, pic, flocons, taches, coeur, epingles, jetons: { libres, pris, verrouilles, fins, attentes }, delie: { n, x }, bilan, objectif: { id, progres, cible, finTics } }`. |
+| `evenements(P)` | Les événements publiés depuis l'appel précédent, complets et dans l'ordre. Les gisements y portent leur numéro du lieu. |
+| `journal(P)` | Une copie de `[{ tic, commande }]`. |
+| `instantanePartie(P)` | `{ version: 1, lieu, graine, monde: instantane(monde), journal, pic }`. |
+| `tailleEtat(P)` | Le nombre d'octets que `copierEtat` écrit au plus. Il est fixe pour une maille. |
+| `copierEtat(P, tampon)` | Le nombre d'octets écrits au format creux (§ 3.8) dans un ArrayBuffer d'au moins `tailleEtat` octets. N'alloue rien une fois chaud. |
+| `restaurerPartie(source, sauvegarde, { queue = [] } = {})` | Une partie reprise au tic d'une sauvegarde (tampon creux ou instantané), avec `queue` au journal. Refuse une sauvegarde d'un autre lieu (Error nommée `ErreurSauvegarde`). |
+| `empreintePartie(P)` | `empreinteMonde` du monde. |
+| `mesuresPartie(P)` | `{ tramesSautees, evenementsReportes, structuresTronquees }`. |
+| `mondeDe(P)` | Le monde, pour les outils de mesure seulement. Interdit à l'interface et à la peau. |
+
+## 3. Réglage d'Éveil (tâche 7)
+
+Le cahier donne un ordre de replis (§ 2.4, ligne « Éveil ») : d'abord les distances et quantités des flocons, puis
+curiositeDepart 0. Chaque essai a joué la politique du scripté d'Éveil sur les graines 1 à 10, partie arrêtée à la
+victoire ou au tic 2 400. L'outil d'essai est resté dans le brouillon ; les chiffres retenus sont ensuite rejoués par
+l'arène (§ 4).
+
+| Essai | Victoires (tic) | Graines au-delà de 2 400 |
+|---|---|---|
+| Données du § 4.2 | 1 390 à 1 600 ; graine 1 à 3 430, graine 3 à 2 550 | 2 |
+| F1 à 30 S par cellule (au lieu de 18) | graine 1 à 2 390, graine 3 à 2 380, le reste inchangé | 0, sans marge |
+| F1 à 40 ou 55 S, ou F1 à 30 et F2 à 55 | mêmes tics, à 10 près | 0, sans marge |
+| F3 en x = 20, 16 ou 14 (au lieu de 10) | d'autres graines échouent | 1 à 3 |
+| curiositeDepart 0 | 9 graines sans victoire | 9 |
+| **F4 en (30, 74) (au lieu de (27, 77))** | **1 380 à 1 690** | **0** |
+
+Raison : sur les graines 1 et 3, la politique gagne par F3 (à 42 cellules), révélé tard. Rapprocher F4 de 35 à 31
+cellules lui fait atteindre le troisième flocon par F4 sur toutes les graines. La quantité de F1 n'y change rien. Elle
+reste donc celle du § 4.2.
+
+- **Changement des données** : F4 passe de (27, 77) à (30, 74), seul écart avec le § 4.2.
+- **Tests suivis** :
+  - `tests/lieu.test.mjs` : l'empreinte de la grille est recalculée à part d'après le § 4.1 et le § 4.2. Le même calcul
+    redonne l'ancienne valeur 1 980 263 045 avec (27, 77) ; la nouvelle est 1 334 378 773.
+  - `tests/automates.test.mjs` et le repère F4 de la chronique suivent le nouveau centre.
+- **Journal réenregistré** : `tests/donnees/j1-01-g1.json`, par
+  `node tools/arene.mjs --critere 1 --graines 1-1 --enregistrer tests/donnees/j1-01-g1.json` (victoire au tic 1 450).
+- **Graines hors du plan** : sur les graines 11 à 20, la graine 16 ne gagne pas avant 2 400. Elle est hors du plan de
+  J1-01 (graines fixes 1 à 10).
+- **Inerte sans fin datée** : en 6 000 tics, il ne tient jamais 3 flocons (graines 1 à 10).
+- **Aucun défaut du corps n'a changé** pour ce réglage.
+
+## 4. Tables de l'arène
+
+**Règle D13** (`tools/arene.mjs`, `regleD13`) :
+- elle prend l'intervalle de Wilson à 95 % de la part k/n ;
+- « passe » s'il est entièrement au-dessus du seuil, « echoue » s'il est entièrement au-dessous ;
+- sinon « porter a 240 » tant que n < 240, puis la décision se prend sur l'estimation à 240 ;
+- pour les touchers de J1-18, le plafond est de 2 400.
+
+Les critères du lot A jouent des graines fixes (1 à 10 ou 1 à 5) et se jugent graine par graine. Seul J1-28 joue
+100 graines par cran, jugées sur la moyenne. D13 ne s'applique donc à aucune batterie de ce lot. Elle sert à
+`--agreger` et à `batteries.yml`, et elle est testée par `tests/arene.test.mjs`.
+
+Les batteries ont tourné sous `nice -n 19`, par tranches, au plus 3 processus à la fois, chaque processus sous 2 minutes.
+La commande de chaque ligne, lancée dans un dossier de travail :
+`nice -n 19 node tools/arene.mjs --critere n --graines a-b --sortie j1-n-a-b.jsonl`, puis
+`node tools/arene.mjs --agreger j1-n-*.jsonl`. J1-07 et J1-08 passent par `tools/morceaux.mjs`, avec les mêmes options.
+
+| Critère | Graines | Mesure | Valeur | Seuil | Tenu | Calcul (s) |
+|---|---|---|---|---|---|---|
+| J1-01 Scripté | 1 à 10 | tic de lieuGagne | 1 380 à 1 690 (moyenne 1 516) | < 2 400 sur chaque graine | oui | 17,9 |
+| J1-02 Inerte | 1 à 10 | issue à 4 800 ; 3 flocons avant 6 000 sans fin | défaite datée partout ; jamais 3 flocons | les deux | oui | 16,8 |
+| J1-03 Appel | 1 à 10 | t_A, t_E | t_A absent sur les 10 graines | aucun contact sans Appel avant 2·t_A | **non** | 12,5 |
+| J1-04b Matière | 1 à 10 (parties de J1-01, Appel, barre) | invariant ; identité ; arrondi | ≤ 5,8e-15 ; ≤ 2,6e-15 ; \|arrondi\| ≤ 1,30 | 1e-12 ; 1e-12 ; ≤ 2 | oui | 24,6 |
+| J1-07 Minimal | Éveil 1 à 10, boîte 1 à 5 | mort avec ≥ 1 S de sol à 20 cellules | aucune mort de ce genre (15 parties) | aucune | oui | 72,7 |
+| J1-08 Cœur relié | Éveil 1 à 10, référence 1 à 5, boîte 1 à 5 | part des secondes reliées | Éveil 0,940 à 1 ; référence 1 ; boîte 1 ; 0,496 ; 0,677 ; 0,693 ; 0,619 | ≥ 0,90 sur chaque graine | **non** (boîte 2 à 5) | 64,1 |
+| J1-09 Fragment (rejoué) | 1 à 5, coupes A et B | délai de l'annonce | 51 tics | < 300 | oui | 1,7 |
+| J1-10 Premier Tronc | 1 à 10 | observé encore après l'annonce | 1 130 à 1 300 tics | ≥ 300 | oui | 19,9 |
+| J1-25 Chronique | 1 à 5 | écarts aux instants de la chronique | F1 : −10 % à +16 % ; F2 : +56 % à +268 % ; repu : −31 % à −42 % ; affamé : −80 % à +80 % ; victoire : 1 sur 5 (+7 %) | 30 % sur chaque instant et chaque graine | **non** | 6,3 |
+| J1-28 Cadran | 1 à 100 par cran (300 parties) | moyenne ponts ; boucles | Calme 0,999 ; 0,01. Franc 0,997 ; 0,01. Fort 0,995 ; 0,03 | Calme ponts ≥ 0,95 ; Franc ≥ 1 boucle ; Fort ≥ 3 boucles et ponts ≤ 0,85 | Calme oui ; Franc et Fort **non** | 234,7 |
+
+Part du temps repu (J1-08) : Éveil 0,35, référence 0,85, boîte 0,95.
+
+### Lecture des échecs
+
+- **J1-03.** La goutte de 40 cellules ne survit pas sans F0 : elle meurt de faim vers le tic 2 500, avant tout contact,
+  avec ou sans Appel (tâche 5, graine 1 suivie tic par tic). Le repli du § 2.4 (gPointe 3) ne traite pas cette cause.
+  Le chiffre est publié, et la décision revient au directeur.
+- **J1-08.** Dans la boîte sans joueur (graines 2 à 5), le cœur décroche : la partie finit sur `plusDeCoeur` (défaite
+  par perte du cœur). Les secondes sans cœur ne sont pas comptées. Les replis du § 2.4 (migration de faim, puits éteint)
+  sont des règles du lot 0a.
+- **J1-25.** F2 est révélé bien après le tic 700 de la chronique (1 095 à 2 575), et le cœur est repu tôt (702 à 831
+  contre 1 200). La chronique ne gagne qu'une fois sur 5. Le délai de remplacement de 100 tics est posé sans mesure (§ 2.4).
+- **J1-28.** Le joueur de référence ne fait pas de boucles, à aucun cran : 0,01 à 0,03 en moyenne. Le cahier date ce
+  critère du J2, et son repli s'y construit.
+
+## 5. Coût (protocole des temps, D10)
+
+Le témoin est la version étiquetée v2-j0 (commit b9f8fce), jouée dans une copie jetable
+(`git worktree add --detach /tmp/temoin-j0 v2-j0`, retirée après les mesures). Il joue sa propre scène disque : graine 11,
+structures comprises, sans trame, qu'il n'avait pas. Chaque mesure fait 3 exécutions ; on prend la médiane de chaque tic
+sur les exécutions, puis la moyenne, le p99 et le pire de ces médianes.
+
+| Mesure | Commande | Valeur | Charge | Seuil | Tenu |
+|---|---|---|---|---|---|
+| J1-13a tic, disque 2 000, K = 1, graine 1, 3 000 tics | `node tools/perf.mjs --j1 --cellules 2000 --K 1 --tics 3000 --executions 3 --temoin /tmp/temoin-j0` | moyenne 1,388 ms ; p99 2,485 ms (1,79 × moyenne) ; pire 5,546 ms ; 6,33 itérations du DIC par résolution ; 1 221 cellules à la fin. Témoin : 1,037 ; 2,251 ; 3,246 ms | 0,77 à 0,85 | moyenne ≤ 2 ; p99 ≤ 3 × moyenne ; pire ≤ 10 | oui |
+| J1-13a allocations, même scène, 2 000 tics de chauffe, 3 000 mesurés | `node --expose-gc tools/alloc.mjs --scene disque --chauffe 2000 --tics 3000` | 0 ramassage ; tic seul 52,3 octets par tic ; partie entière 81 octets par tic. Au profil, 65,3 octets par tic, dont 40,4 pour l'objet `{ buffer, tic }` de prendreTrame (le lecteur) | — | ≤ 256 octets par tic ; aucun ramassage | oui |
+| J1-13a désoptimisations | `node tools/desopt.mjs --scene disque --tics 3000` (et `--tics 10000`) | 0 après le tic 1 000 (0 aussi sur 10 000 tics) | — | aucune | oui |
+| J1-13c remplir une trame, disque 7 000 (118 × 118, N = 13 924, 6 921 vivantes) | `node tools/perf.mjs --trame --cellules 7000 --executions 3` | moyenne 0,187 ms ; p99 0,251 ; pire 0,330 | 0,77 à 0,80 | ≤ 0,2 ms | oui en moyenne ; p99 et pire au-dessus |
+| copierEtat à Éveil (§ 3.8), scripté d'Éveil, graine 1, une copie par seconde | `node tools/perf.mjs --copie` | moyenne 1,442 ms ; p99 1,590 ; pire 1,892 ; 174 683 octets écrits sur 5 185 266 | 0,87 à 0,92 | publié | — |
+| Distances du § 0 à b = 0,15, par source, bornée à 60 | `node tools/perf.mjs --distances` | moyenne 0,055 ms ; p99 0,098 ; pire 0,138 | 1,05 | publié | — |
+| Distances, recherche complète | idem | moyenne 1,074 ms ; p99 1,183 ; pire 1,503 | 1,05 | publié | — |
+
+**J1-23, K = 3** : tic sur la scène disque, graine 1, 3 000 tics, 3 exécutions. Les deux premières lignes viennent de
+`node tools/perf.mjs --j1 --K 3 --cellules c --tics 3000 --executions 3`. À 8 000 et 10 000 cellules, chaque exécution
+a tourné dans son propre processus pour rester sous 2 minutes (`--executions 1 --brut e.json`, puis
+`--combiner e1.json e2.json e3.json`). Le disque se résorbe pendant la mesure ; le nombre de cellules à la fin est donné.
+
+| Cellules au départ | À la fin | Moyenne (ms) | p99 | Pire | Itérations du DIC | Charge |
+|---|---|---|---|---|---|---|
+| 2 000 | 1 521 | 3,73 | 7,02 | 10,26 | 8,79 | 0,68 à 1,01 |
+| 5 000 | 1 597 | 7,53 | 11,57 | 18,90 | 8,33 | 1,00 à 1,01 |
+| 8 000 | 1 577 | 11,33 | 21,08 | 125,30 | 8,19 | 0,72 à 1,00 |
+| 10 000 | 1 512 | 14,05 | 28,67 | 140,04 | 8,22 | 1,00 à 1,33 |
+
+**Coût par étape** (`node tools/perf.mjs --regles --temoin /tmp/temoin-j0`, disque 2 000, 300 tics de chauffe et 2 000
+mesurés, 3 exécutions, médianes, charge 0,98 à 1,05) :
+
+| | Total | transport | veines | tissu | structures | coeurs | croissance | pointes | bilans |
+|---|---|---|---|---|---|---|---|---|---|
+| Mesurée (ms par tic) | 1,205 | 0,614 | 0,296 | 0,078 | 0,071 | 0,034 | 0,020 | 0,057 | 0,011 |
+| Témoin v2-j0 | 1,162 | 0,572 | 0,312 | 0,105 | 0,069 | 0,006 | 0,016 | 0,057 | 0,009 |
+
+Les règles nouvelles du J1 se lisent dans l'écart des étapes qui les portent :
+- Lobe gras, migration de faim et composerCorps dans « coeurs » : +0,028 ms ;
+- pénombre dans « croissance » : +0,004 ms.
+
+L'étape « morceaux » du témoin (0,010 ms) a été fondue dans « coeurs ».
+
+## 6. Déterminisme entre moteurs (J1-05a)
+
+Le harnais `tools/moteurs/harnais.js` n'utilise aucune API de Node ni du navigateur ; un test le vérifie dans
+`npm test`. Il joue Éveil avec le scripté d'Éveil, graines 1 à 3, 4 800 tics, et charge le lieu deux fois.
+
+- **Node v22.23.5** (`node tools/moteurs/node.mjs --sortie m-node22.json`) : 480 empreintes par graine, chargements
+  identiques. Dernières empreintes : 3 709 658 613, 765 838 339 et 1 097 633 648.
+- **Chromium 158** (Chrome installé, canal de Playwright) :
+  `PLAYWRIGHT_MODULE=… node tools/moteurs/navigateurs.mjs --navigateurs chromium --canal chrome --sortie m`.
+- **Comparaison** (`node tools/moteurs/node.mjs --comparer m-node22.json m-chromium.json`) : identiques, aucun écart.
+- **Firefox, WebKit et Node 23** n'ont tourné que dans le workflow `.github/workflows/moteurs.yml`, à la demande et la
+  nuit. Ce rapport n'a pas de résultat pour eux.
+
+## 7. Images
+
+Les images sont faites par `tools/voir.mjs` (image, mosaique), depuis une partie jouée par l'arène :
+- `docs/v2/j1/lot-a/eveil-scripte-g1.png` : partie gagnée, graine 1, aux tics 60, 720 et 1 449 ;
+- `docs/v2/j1/lot-a/eveil-inerte-g1.png` : partie inerte, graine 1, aux tics 60, 2 400 et 4 799.
+
+Partie gagnée :
+- au tic 60, la goutte est sur F0, les épingles sont sur F1 et sur la tache de F2 ;
+- au tic 720, le corps est un cordon F0–F1 avec une avancée vers F2 (95 cellules) ;
+- au tic 1 449, une chaîne relie F2, F1, F0 et F4, avec le cœur entre F0 et F1 (154 cellules). Le corps reste mince,
+  sans boucle.
+
+Partie inerte :
+- jusqu'au tic 2 400, l'exploration rayonne autour de F0 et F1 (90 cellules) ;
+- au tic 4 799, F0 et F1 sont épuisés (anneaux gris) et le corps se défait en traits sans débit (75 cellules) ; défaite
+  datée.
+
+Ces deux lectures sont les miennes. Aucun critère d'image n'est porté par le lot A.
+
+## 8. Écarts
+
+1. **F4 en (30, 74)** au lieu de (27, 77) du § 4.2 : réglage de la tâche 7 (repli 1 du § 2.4). Voir le § 3.
+2. **J1-04b à l'arène** : il contrôle l'invariant à 1e-12, l'identité du transport (`travail.identite`), et le surplus
+   égal à la somme des termes avec |arrondi| ≤ 2 à chaque pouls. Il ne refait pas le recalcul indépendant des lignes
+   du bilan, qui reste dans les tests du lot 0a.
+3. **Arbitrage 10 du § 7.3 non fait** : les bilans à 1 Hz (`bilanOrganisme`) et leurs lecteurs (scenes.js, voir.mjs,
+   les essais) sont toujours là. Les retirer change l'état déclaré, les instantanés et les empreintes enregistrées. Ce
+   travail reste à faire.
+4. **Changements dans des fichiers du corps**, pour J1-13a (aucune désoptimisation après le tic 1 000) :
+   - `intention.js` range les cibles des jetons et des épingles en entiers (`x | 0`). Une commande qui portait 10.0
+     changeait la forme des jetons au premier remplacement. Les valeurs sont inchangées, les essais des jetons passent.
+   - Une branche sans saut dans `coeur.js` (crediterTresor) a été essayée puis retirée : elle faisait allouer le tic
+     (186 Ko contre 57 Ko sur 5 000 tics, essai des allocations avec structures).
+5. **Désoptimisations restantes dans Éveil** (hors de la scène de J1-13a) : `node tools/desopt.mjs --scene eveil`
+   en compte 2 après le tic 1 000 (graine 1), au tic de la victoire (`evaluer` et `etapeObjectifs`, un chemin pris une
+   seule fois par partie), et 1 (graine 2), au même endroit.
+6. **Workflow moteurs** : la « majeure suivante » de Node est lue comme 23.
+
+## 9. Limites
+
+- `zonesCachees` est lu mais n'est pas appliqué : Éveil n'en a aucune.
+- Aucun événement de débordement des structures n'est publié. `structuresTronquees` compte les trames tronquées, pas les
+  structures.
+- **File des événements** : au-delà de FILE_MAX, la file de la trame oublie les plus anciens et les compte dans
+  `perdus`.
+- **Sauvegarde creuse** :
+  - un état simple au-delà de ETAT_SIMPLE_MAX lève une RangeError ;
+  - copierEtat compile ses écrivains avec `new Function`, et repasse par le chemin générique si la page le refuse ;
+  - ses quelque 3 000 premiers appels allouent (environ 3 Ko chacun) avant que le moteur optimise les écrivains.
+- Les murs sont tenus pour fixes : leur liste est faite avec l'écrivain de trame.
+- **Scène disque** : le disque se résorbe (2 000 cellules, 1 221 à la fin de J1-13a), donc le coût mesuré est celui
+  d'un corps qui diminue. Le témoin joue la graine 11 de son propre perf.mjs.
+- **J1-13c** : le seuil de 0,2 ms est tenu en moyenne (0,187 ms) mais pas au p99 (0,251) ni au pire (0,330).
+- **J1-23** : à 8 000 et 10 000 cellules, le pire tic (125 et 140 ms, médiane de 3 exécutions) dépasse de loin le p99.
+  Je ne l'ai pas analysé.
+- J1-11, J1-14, J1-15, J1-16 et J1-18 sont des lots B et C. J1-05b est du lot C.
+
+## 10. Tests
+
+- `npm test` : 490 essais, 485 passent. Les 5 échecs étaient tous rangés par arbitrage avant ce lot :
+  - les quatre essais d'émergence (coupe contournée, exploration clairsemée, famine sur 5 puis sur 20 graines) ;
+  - le trésor à deux nutriments (tresor.test).
+- `npm run verifier` : 94 fichiers, syntaxe correcte.
+- Les batteries ne sont pas dans `npm test`. Les commandes sont dans les tables ci-dessus et dans
+  `.github/workflows/batteries.yml`.
