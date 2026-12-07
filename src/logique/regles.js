@@ -2,8 +2,7 @@
 // et étapes du tic, dans l'ordre de docs/v2/architecture.md. Chaque étape traite les organismes dans l'ordre de
 // ordre(monde), qui tourne d'un cran à chaque tic.
 //
-// Ordre du tic (après les commandes) :
-//   pouls → pointes → transport (et bilans locaux, épaississement) → veines → tissu → croissance → morts (relevé, puis
+// Ordre du tic : fins des verrous des jetons → commandes → pouls → pointes → transport (et bilans locaux, épaississement) → veines → tissu → croissance → morts (relevé, puis
 //   enterrer) → (une fois par seconde : le mucus s'efface ; outils de mesure seulement, coeurMorceau : le cœur séparé du
 //   gros du corps change de morceau) → cœurs (une fois par seconde, les corps et le statut délié ; à chaque tic, la
 //   migration de faim, qui fait ses pas aux tics ≡ 59 mod 60 ; une fois par seconde, cœurs provisoires et fontes :
@@ -27,7 +26,7 @@ import { installerVeines, adapterVeines } from './veines.js';
 import { ajusterTissu } from './tissu.js';
 import { installerCroissance, bourgeonner, releverMorts, enterrer } from './croissance.js';
 import { installerCoeur, rassemblerCoeurs, etapeCoeurs } from './coeur.js';
-import { installerIntention, verifierIntentions } from './intention.js';
+import { installerIntention, verifierIntentions, finirVerrous } from './intention.js';
 import { installerCommandes } from './commandes.js';
 import { installerBilans, faireBilans } from './bilan.js';
 import { installerStructures } from './structures/index.js';
@@ -58,6 +57,10 @@ export function installerRegles(monde, options = {}) {
   installerCroissance(monde);
   installerCoeur(monde);
   installerBilans(monde);
+  // les verrous des jetons qui finissent à ce tic, avant les commandes du tic (un jeton libéré au tic fin sert à une
+  // commande de ce tic ; intention.js) : la seule étape placée avant celle des commandes
+  etape(monde, 'jetons', finirVerrous);
+  monde.etapes.unshift(monde.etapes.pop());
   etape(monde, 'pouls', battre);
   etape(monde, 'pointes', evaluerPointes);
   etape(monde, 'transport', transporter);

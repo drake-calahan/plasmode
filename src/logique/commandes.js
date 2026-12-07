@@ -1,11 +1,11 @@
-// PLASMODE v2 — les commandes du joueur (et plus tard des rivales) : appeler, rappeler, couper, regler.
+// PLASMODE v2 — les commandes du joueur (et plus tard des rivales) : appeler, remplacer, rappeler, couper, regler.
 // Chaque exécuteur valide ses arguments. Une commande invalide ne change rien et publie un événement `refus`
 // { commande, org, raison } (org : 0 quand l'organisme n'est pas valide) ; elle ne lève jamais d'exception, pour que le
 // journal d'une partie se rejoue toujours. Les commandes s'appliquent au début du tic, dans l'ordre de soumission.
 
 import { executeur, publier } from './monde.js';
 import { refusReglage } from './parametres.js';
-import { poserIntention, rappelerIntention, rappelerIntentions, limiterIntentions, recalculerAttrait, aPortee } from './intention.js';
+import { appelerEpingle, leverEpingle, leverTout, remplacerEpingle, rangEpingle, jetonDans, typeDeCible, recalculerAttrait, aPortee, LIBRE, TYPE_GISEMENT, TYPE_ETENDUE } from './intention.js';
 import { couperSegment, projectionCoeur } from './coupe.js';
 
 /** Publie le refus de la commande `c` pour la raison `raison` ; `org` : l'organisme s'il est valide, sinon 0. */
@@ -36,28 +36,57 @@ function pointValide(monde, x, y) {
 }
 
 /**
- * `{ type: 'appeler', org, x, y }` : pose une intention à la cellule (x, y) (intention.js : numéro, au plus
- * P.intentionsMax, la plus ancienne remplacée, atteinte tout de suite si le corps occupe déjà la cible).
- * Refus : 'organisme inconnu', 'organisme mort', 'coordonnées invalides', 'mur', 'hors de portée' (la cible
- * n'attirerait aucune cellule de l'organisme : toutes sont à P.porteeIntention ou plus, murs contournés ; intention.js,
- * aPortee).
+ * `{ type: 'appeler', org, x, y, typeAppel }` : pose une épingle à la cellule (x, y) avec un jeton libre (intention.js :
+ * numéro suivant, atteinte aussitôt si le corps occupe déjà la cible, et le jeton reste libre). typeAppel : 'gisement'
+ * (une cellule d'un gisement révélé à l'organisme) ou 'etendue' (ailleurs : le sol ou une tache) ; sans typeAppel, la
+ * logique le tire de la cible, comme pour remplacer (intention.js, typeDeCible).
+ * Refus : 'organisme inconnu', 'organisme mort', 'coordonnées invalides', 'mur', 'invalide' (typeAppel qui n'est ni
+ * 'gisement' ni 'etendue', ou 'gisement' hors d'un gisement révélé), 'hors de portée' (la cible n'attirerait aucune
+ * cellule de l'organisme : toutes sont à P.porteeIntention ou plus, murs contournés ; intention.js, aPortee), 'aucun
+ * jeton'.
  */
 function appeler(monde, c) {
   const org = organismeDe(monde, c); if (!org) return;
-  if (!celluleValide(monde, c.x, c.y)) { refuser(monde, c, org.id, 'coordonnées invalides'); return; }
-  if (monde.mur[c.y * monde.L + c.x]) { refuser(monde, c, org.id, 'mur'); return; }
+  if (!cibleValide(monde, c, org)) return;
+  let type = typeDeCible(monde, org, c.x, c.y);
+  if (c.typeAppel === 'gisement') { if (type !== TYPE_GISEMENT) { refuser(monde, c, org.id, 'invalide'); return; } }
+  else if (c.typeAppel === 'etendue') type = TYPE_ETENDUE;
+  else if (c.typeAppel !== undefined) { refuser(monde, c, org.id, 'invalide'); return; }
   if (!aPortee(monde, org, c.x, c.y)) { refuser(monde, c, org.id, 'hors de portée'); return; }
-  poserIntention(monde, org, c.x, c.y);
+  if (jetonDans(org, LIBRE) < 0) { refuser(monde, c, org.id, 'aucun jeton'); return; }
+  appelerEpingle(monde, org, c.x, c.y, type);
+}
+
+/** La cible (c.x, c.y) d'un Appel ou d'un remplacement est-elle une cellule de la maille hors des murs ? Sinon, le refus est publié. */
+function cibleValide(monde, c, org) {
+  if (!celluleValide(monde, c.x, c.y)) { refuser(monde, c, org.id, 'coordonnées invalides'); return false; }
+  if (monde.mur[c.y * monde.L + c.x]) { refuser(monde, c, org.id, 'mur'); return false; }
+  return true;
 }
 
 /**
- * `{ type: 'rappeler', org, numero }` retire l'intention de ce numéro ; `{ type: 'rappeler', org, tout: true }` les
- * retire toutes. Refus : 'organisme inconnu', 'organisme mort', 'intention inconnue'.
+ * `{ type: 'remplacer', org, epingle, x, y }` : l'épingle part et son jeton est verrouillé 60 tics en gardant la cible
+ * (x, y), de type tiré de la cible ; elle se pose à la fin du verrou (intention.js). La cible est validée comme celle
+ * d'appeler. Refus (épingle et jeton intacts) : 'organisme inconnu', 'organisme mort', 'intention inconnue',
+ * 'coordonnées invalides', 'mur', 'hors de portée'.
+ */
+function remplacer(monde, c) {
+  const org = organismeDe(monde, c); if (!org) return;
+  if (!(Number.isInteger(c.epingle) && rangEpingle(org, c.epingle) >= 0)) { refuser(monde, c, org.id, 'intention inconnue'); return; }
+  if (!cibleValide(monde, c, org)) return;
+  if (!aPortee(monde, org, c.x, c.y)) { refuser(monde, c, org.id, 'hors de portée'); return; }
+  remplacerEpingle(monde, org, c.epingle, c.x, c.y);
+}
+
+/**
+ * `{ type: 'rappeler', org, epingle }` lève l'épingle de ce numéro (son jeton est verrouillé 60 tics) ;
+ * `{ type: 'rappeler', org, tout: true }` les lève toutes et annule les cibles en attente. Refus : 'organisme inconnu',
+ * 'organisme mort', 'intention inconnue'.
  */
 function rappeler(monde, c) {
   const org = organismeDe(monde, c); if (!org) return;
-  if (c.tout === true) { rappelerIntentions(monde, org); return; }
-  if (!(Number.isInteger(c.numero) && rappelerIntention(monde, org, c.numero))) refuser(monde, c, org.id, 'intention inconnue');
+  if (c.tout === true) { leverTout(monde, org); return; }
+  if (!(Number.isInteger(c.epingle) && leverEpingle(monde, org, c.epingle))) refuser(monde, c, org.id, 'intention inconnue');
 }
 
 /**
@@ -82,7 +111,7 @@ function couper(monde, c) {
 /**
  * `{ type: 'regler', org, nom, valeur }` (et `k`, le nutriment, pour un paramètre par nutriment) : change un paramètre
  * de org.P parmi ceux de REGLABLES (parametres.js), bornes et pas vérifiés. Ce qui se déduit du paramètre est refait :
- * l'attrait (porteeIntention), la liste des intentions (intentionsMax : les plus anciennes partent).
+ * l'attrait (porteeIntention).
  * Refus : 'organisme inconnu', 'organisme mort', 'paramètre non réglable', 'nutriment invalide', 'valeur invalide'.
  */
 function regler(monde, c) {
@@ -91,13 +120,13 @@ function regler(monde, c) {
   if (raison !== null) { refuser(monde, c, org.id, raison); return; }
   const P = org.P;
   if (Array.isArray(P[c.nom])) P[c.nom][c.k] = c.valeur; else P[c.nom] = c.valeur;
-  if (c.nom === 'intentionsMax') limiterIntentions(monde, org);
-  else if (c.nom === 'porteeIntention') recalculerAttrait(monde, org);
+  if (c.nom === 'porteeIntention') recalculerAttrait(monde, org);
 }
 
 /** Installe les exécuteurs des commandes. */
 export function installerCommandes(monde) {
   executeur(monde, 'appeler', appeler);
+  executeur(monde, 'remplacer', remplacer);
   executeur(monde, 'rappeler', rappeler);
   executeur(monde, 'couper', couper);
   executeur(monde, 'regler', regler);

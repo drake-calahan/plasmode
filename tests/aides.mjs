@@ -50,8 +50,8 @@ export function mondeAleatoire(graine, { L = 64, H = 48, K = 2 } = {}) {
 const NOMS_REGLABLES = Object.keys(REGLABLES);
 
 /**
- * Une commande tirée au sort, valide ou non (organisme inconnu, coordonnées hors maille ou non entières, numéro
- * d'intention inconnu, paramètre non réglable ou hors de ses bornes…) : viser, appeler, rappeler, couper, regler, et la
+ * Une commande tirée au sort, valide ou non (organisme inconnu, coordonnées hors maille ou non entières, épingle
+ * inconnue, paramètre non réglable ou hors de ses bornes…) : viser, appeler, remplacer, rappeler, couper, regler, et la
  * commande d'essai essai.depenser.
  */
 export function commandeAuHasard(monde, alea) {
@@ -61,7 +61,11 @@ export function commandeAuHasard(monde, alea) {
   const r = alea.suivant();
   if (r < 0.3) return { type: 'viser', org, x: alea.suivant() < 0.15 ? -1 : x(), y: y() };
   if (r < 0.45) return { type: 'appeler', org, x: x(), y: y() };
-  if (r < 0.55) return alea.suivant() < 0.3 ? { type: 'rappeler', org, tout: true } : { type: 'rappeler', org, numero: alea.entier(8) };
+  if (r < 0.55) {
+    // rappeler (toutes, ou une épingle par son numéro) ou remplacer (cahier du jalon 1, § 7.4, tâche 4)
+    const u = alea.suivant();
+    return u < 0.25 ? { type: 'rappeler', org, tout: true } : u < 0.6 ? { type: 'rappeler', org, epingle: alea.entier(8) } : { type: 'remplacer', org, epingle: alea.entier(8), x: x(), y: y() };
+  }
   if (r < 0.75) return { type: 'couper', org, x0: x(), y0: y(), x1: x(), y1: y() };
   if (r < 0.9) {
     // un paramètre réglable (parfois un autre nom), une valeur dans ses bornes ou un peu au-delà, au pas du paramètre

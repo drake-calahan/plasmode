@@ -82,7 +82,7 @@ restent.
   `iterations` (du gradient conjugué au dernier tic, somme sur les nutriments) ; `reduction` (part des sorties du
   transport retirée au dernier tic faute de contenu, 0 quand le solveur a convergé, § 3.3) ; `baryPoids`, `baryX`, `baryY`
   (absorption lissée et ses moments) ; `nees`, `mortes` ; `cumul` (cumuls par nutriment depuis le début, § 3.11) ;
-  `intentions`, `numeroIntention`, `visee` (§ 3.10) ; `bilan`, `vu` (§ 3.11) ; `mort` (organismeMort publié).
+  `intentions` (les épingles), `numeroIntention`, `visee`, `jetons` (§ 3.10) ; `bilan`, `vu` (§ 3.11) ; `mort` (organismeMort publié).
 - `monde.etat` : `gisements` (fiches, § 3.8 ; `gisements[0]` est vide), `gisementsReveles` (un entier par gisement,
   un bit par organisme : le gisement lui est révélé, § 3.8), `regles` (options des règles, § 7), `cadre`
   (la partie utile de la maille, pour les images), `acte` (l'acte du lieu, qui donne les plafonds du trésor, § 3.9 ;
@@ -94,11 +94,11 @@ restent.
 
 ## 2. L'ordre du tic
 
-`avancer(monde)` passe les étapes dans cet ordre (« 1/s » : une fois par seconde). La première, posée par `creerMonde`,
-applique les commandes en attente, dans l'ordre de soumission (§ 4), et ne joue que si la file n'est pas vide ; les
-autres sont celles que pose `installerRegles` :
+`avancer(monde)` passe les étapes dans cet ordre (« 1/s » : une fois par seconde). Celle des commandes, posée par
+`creerMonde`, applique les commandes en attente, dans l'ordre de soumission (§ 4), et ne joue que si la file n'est pas
+vide ; les autres sont celles que pose `installerRegles`, qui place `jetons` avant elle :
 
-Ordre du tic : `commandes` (si la file n'est pas vide) → `pouls` → `pointes` → `transport` → `veines` → `tissu` → `croissance` → `morts` → `enterrer` → `mucus` (1/s) → `morceaux` (1/s) → `coeurs` → `gisements` (1/s) → `intentions` (1/s) → `bilans` → `structures` (1/s)
+Ordre du tic : `jetons` → `commandes` (si la file n'est pas vide) → `pouls` → `pointes` → `transport` → `veines` → `tissu` → `croissance` → `morts` → `enterrer` → `mucus` (1/s) → `morceaux` (1/s) → `coeurs` → `gisements` (1/s) → `intentions` (1/s) → `bilans` → `structures` (1/s)
 
 puis le numéro du tic augmente de 1. Une étape d'une fois par seconde tourne au tic dont le numéro (avant l'incrément)
 a pour reste 9 modulo 10 : le dernier tic de chaque seconde (tics 9, 19, 29…). `bilans` tourne à chaque tic mais n'écrit
@@ -109,6 +109,7 @@ provisoires à ce tic-là, et la migration de faim, calculée à chaque tic, ne 
 
 | Étape | Fonction | Ce qu'elle fait | § |
 |---|---|---|---|
+| `jetons` | `finirVerrous` (`intention.js`) | les verrous des jetons qui finissent à ce tic : l'épingle en attente se pose, ou le jeton redevient libre (posée par `installerRegles` avant l'étape des commandes) | 3.10 |
 | `commandes` | `appliquerCommandes` (`monde.js`) | les commandes en attente, gardées au journal | 4 |
 | `pouls` | `battre` (`pouls.js`) | chaque cœur bat à son tic `prochain`, l'onde avance d'une couche | 3.1 |
 | `pointes` | `evaluerPointes` (`pointes.js`) | un quart des cellules note ses voisines libres | 3.2 |
@@ -122,13 +123,13 @@ provisoires à ce tic-là, et la migration de faim, calculée à chaque tic, ne 
 | `morceaux` | `rassemblerCoeurs` (`coeur.js`) | outils de mesure seulement (`coeurMorceau` = 1) : le cœur séparé du gros du corps passe dans le plus grand morceau | 3.9 |
 | `coeurs` | `etapeCoeurs` (`coeur.js`) | les corps et le statut délié (au tic de reste 9), la migration de faim (ses pas aux tics de reste 59 modulo 60), les cœurs provisoires et les fontes (au tic de reste 9) | 3.9 |
 | `gisements` | `releverGisements` (`sol.js`) | reste des gisements, annonces, odeur | 3.8 |
-| `intentions` | `verifierIntentions` (`intention.js`) | intentions atteintes retirées | 3.10 |
+| `intentions` | `verifierIntentions` (`intention.js`) | épingles atteintes retirées, leurs jetons libres | 3.10 |
 | `bilans` | `faireBilans` (`bilan.js`) | bilan de la seconde, organisme mort | 3.11 |
 | `structures` | `passeStructures` (`structures/`) | reconnaissance des structures du réseau, sans effet sur le corps ; absente si `installerRegles` reçoit `structures: false` | [structures.md](structures.md) |
 
 Les étapes `pouls` à `enterrer`, `morceaux` et `coeurs` traitent les organismes dans l'ordre de `ordre(monde)` : au tic t, avec n
 organismes, le a-ième servi est `organismes[1 + (t + a) mod n]`. L'ordre tourne d'un cran à chaque tic, pour qu'aucun
-organisme ne soit toujours servi le premier. `intentions` et `bilans` vont par identifiant, `mucus` par cellule de la
+organisme ne soit toujours servi le premier. `jetons`, `intentions` et `bilans` vont par identifiant, `mucus` par cellule de la
 maille, `gisements` par numéro.
 
 ## 3. Les règles
@@ -578,8 +579,9 @@ cellule du cœur c, −1 s'il n'existe pas. Le cœur que lisent les structures e
 
 ### 3.10 Les intentions (`intention.js`)
 
-Les cibles d'un organisme sont ses intentions (`org.etat.intentions`, de la plus ancienne à la plus récente, chacune
-{ numero, x, y }) et sa cible de scène (`org.etat.visee`, commande `viser`, −1 : aucune). L'attrait de la cellule i est
+Les cibles d'un organisme sont ses épingles (`org.etat.intentions`, de la plus ancienne à la plus récente, chacune
+{ n, x, y, type, t0 } : son numéro, qui croît à partir de 1, sa cible, son type, 1 gisement ou 2 étendue, et son tic de
+pose) et sa cible de scène (`org.etat.visee`, commande `viser`, −1 : aucune). L'attrait de la cellule i est
 `attrait`[i] = (`porteeIntention` − d(i) / 5)⁺, où d(i) est la distance de chanfrein 5-7 de i à la cible la plus proche
 (un pas droit vaut 5, un pas en diagonale 7, chacun multiplié par le facteur de longueur de son arête si
 `bruitLongueur` > 0), en contournant les murs par des pas ouverts ; les cellules des organismes ne l'arrêtent pas ;
@@ -588,9 +590,28 @@ les cibles changent, et un autre organisme bouge ; s'il arrêtait l'attrait, son
 L'obstacle est tenu là où il agit : une pointe ne pousse ni dans une cellule d'un autre organisme ni par une diagonale
 qu'il ferme, § 3.2 et § 3.6 ; `tests/organismes.test.mjs`.)
 
-L'attrait est recalculé quand les cibles changent (`appeler`, `rappeler`, `regler` de `porteeIntention` ou
-`intentionsMax`, `viser`, intention atteinte), jamais à chaque tic. Une fois par seconde (`intentions`), les intentions
-dont la cible est occupée par une cellule de l'organisme sont retirées et publient `intentionAtteinte`.
+**Jetons** (cahier du jalon 1, § 7.4, tâche 4 ; `tests/jetons.test.mjs`). `org.etat.jetons` : deux jetons à l'acte I
+(`JETONS_ACTE_I` ; un de plus par relais dès le J3, six au plus ; un cœur provisoire n'en donne aucun), chacun
+{ etat, fin, x, y, type } : etat 0 libre, 1 pris, 2 immobilisé (réservé à la Poussée du J2 : jamais au J1), 3 verrouillé
+jusqu'au tic `fin` (−1 hors d'un verrou) ; x, y, type : la cible d'un remplacement en attente (−1, −1, 0 sans cible).
+Les jetons sont interchangeables : une épingle posée prend le premier jeton libre ; une épingle retirée libère ou
+verrouille le premier jeton pris (il y a toujours autant de jetons pris que d'épingles). `intentionsMax` n'existe plus.
+
+- Un Appel prend un jeton libre (refus « aucun jeton » sinon). Si la cible est déjà occupée par l'organisme, l'Appel est
+  atteint aussitôt : `intentionAtteinte`, aucune épingle, et le jeton reste libre au même tic.
+- Lever une épingle (`rappeler`) la retire et verrouille son jeton 60 tics (`VERROU_JETON` : fin = tic + 60) ; tout
+  lever verrouille ainsi chaque jeton pris et annule les cibles en attente (leurs jetons restent verrouillés jusqu'à leur
+  fin).
+- Remplacer retire l'épingle et verrouille son jeton 60 tics en gardant la cible (x, y, et le type tiré de la cible :
+  1 si la cellule est dans un gisement révélé à l'organisme, 2 sinon).
+- Étape `jetons`, à chaque tic, avant les commandes (§ 2) : un verrou qui finit (fin ≤ tic) pose l'épingle en attente
+  (t0 = fin ; atteinte vérifiée à la pose) et le jeton est pris ; sans cible, le jeton redevient libre. Un jeton libéré au
+  tic fin sert donc à une commande de ce tic. Organismes par numéro croissant, jetons dans leur ordre.
+
+L'attrait est recalculé quand les cibles changent (`appeler`, `remplacer`, `rappeler`, `regler` de `porteeIntention`,
+`viser`, pose d'une épingle à la fin d'un verrou, épingle atteinte), jamais à chaque tic. Une fois par seconde
+(`intentions`), les épingles dont la cible est occupée par une cellule de l'organisme sont retirées, publient
+`intentionAtteinte` et rendent leur jeton libre au même tic.
 
 `appeler` refuse une cible qui n'attirerait aucune cellule de l'organisme (« hors de portée ») : même calcul que
 l'attrait, pour cette seule cible (`aPortee`), et la plus proche des cellules de l'organisme est à `porteeIntention` ou
@@ -660,10 +681,11 @@ d'organismes) et « organisme mort » (il n'a plus aucune cellule).
 
 | Commande | Effet | Autres refus | Événement |
 |---|---|---|---|
-| `{ type: 'appeler', org, x, y }` | pose une intention à la cellule (x, y), avec le numéro suivant de l'organisme ; au-delà de `intentionsMax`, la plus ancienne est retirée ; si une cellule de l'organisme occupe déjà la cible, l'intention est atteinte tout de suite et rien n'est ajouté | « coordonnées invalides » (x et y ne sont pas deux entiers de la maille), « mur », « hors de portée » (aucune cellule de l'organisme n'est à moins de `porteeIntention` de la cible, murs contournés : § 3.10) | `intentionAtteinte` si la cible est déjà occupée |
-| `{ type: 'rappeler', org, numero }`, `{ type: 'rappeler', org, tout: true }` | retire l'intention de ce numéro ; avec `tout: true`, les retire toutes | « intention inconnue » | — |
+| `{ type: 'appeler', org, x, y, typeAppel }` | pose une épingle à la cellule (x, y) avec le premier jeton libre, avec le numéro suivant de l'organisme et le type 1 (`typeAppel` 'gisement') ou 2 ('etendue') ; sans `typeAppel`, le type est tiré de la cible comme pour remplacer ; si une cellule de l'organisme occupe déjà la cible, l'Appel est atteint tout de suite, rien n'est ajouté et le jeton reste libre (§ 3.10) | « coordonnées invalides » (x et y ne sont pas deux entiers de la maille), « mur », « invalide » (`typeAppel` qui n'est ni 'gisement' ni 'etendue', ou 'gisement' hors d'un gisement révélé à l'organisme), « hors de portée » (aucune cellule de l'organisme n'est à moins de `porteeIntention` de la cible, murs contournés : § 3.10), « aucun jeton » | `intentionAtteinte` si la cible est déjà occupée |
+| `{ type: 'remplacer', org, epingle, x, y }` | retire l'épingle et verrouille son jeton 60 tics en gardant la cible (x, y), posée à la fin du verrou (§ 3.10) | « intention inconnue » (aucune épingle de ce numéro), puis ceux de la cible d'`appeler` : « coordonnées invalides », « mur », « hors de portée » ; un refus laisse l'épingle et le jeton intacts | — (`intentionAtteinte` à la pose si la cible est occupée) |
+| `{ type: 'rappeler', org, epingle }`, `{ type: 'rappeler', org, tout: true }` | lève l'épingle de ce numéro (son jeton est verrouillé 60 tics) ; avec `tout: true`, les lève toutes et annule les cibles en attente | « intention inconnue » | — |
 | `{ type: 'couper', org, x0, y0, x1, y1 }` | tue les cellules de l'organisme à une distance au plus `rayonCoupe` du segment ; leur matière va au sol (détritus), sans mucus. Jamais un cœur : t* est la plus petite projection sur le segment (bornée à [0, 1]) d'une cellule de cœur à au plus `rayonCoupe` du segment ; s'il y en a une, seules les cellules dont la projection est strictement avant t* sont coupées (la cellule du cœur, de projection t*, ne l'est jamais) et la coupe est partielle | « coordonnées invalides » (les extrémités ne sont pas deux points de la maille : x de 0 à L − 1, y de 0 à H − 1, pas forcément entiers) ; « cœur » quand la coupe est partielle (elle a eu lieu en deçà du cœur) | `coupe` (partiel = 1, puis le refus « cœur », si un cœur l'a arrêtée) |
-| `{ type: 'regler', org, nom, valeur }` (et `k`, le nutriment, pour un paramètre par nutriment) | `org.P[nom]` (ou `org.P[nom][k]`) = valeur ; `intentionsMax` : les intentions en trop, les plus anciennes, partent ; `porteeIntention` : l'attrait est refait | « paramètre non réglable » (hors de la colonne « Réglable » du § 7), « nutriment invalide » (k absent pour un paramètre par nutriment, ou donné pour un autre), « valeur invalide » (pas un nombre fini entre les bornes, ou pas un multiple du pas) | — |
+| `{ type: 'regler', org, nom, valeur }` (et `k`, le nutriment, pour un paramètre par nutriment) | `org.P[nom]` (ou `org.P[nom][k]`) = valeur ; `porteeIntention` : l'attrait est refait | « paramètre non réglable » (hors de la colonne « Réglable » du § 7), « nutriment invalide » (k absent pour un paramètre par nutriment, ou donné pour un autre), « valeur invalide » (pas un nombre fini entre les bornes, ou pas un multiple du pas) | — |
 | `{ type: 'viser', org, x, y }` (commande de scène, `scenes.js`) | la cible unique du joueur scripté du prototype, qui remplace la précédente ; x < 0 : plus de cible ; elle n'est pas retirée quand le corps l'atteint | « coordonnées invalides » (ni le mur ni la portée ne sont refusés) | — |
 
 ## 5. Les événements
@@ -676,7 +698,7 @@ liste vide). Chacun porte `tic` et `type`.
 | `gisementAtteint` | numero, k, x, y, org | une fois par gisement : la première seconde où une cellule d'un organisme est posée dessus (org : le plus petit identifiant présent) |
 | `gisementEpuise` | numero, k, x, y | une fois par gisement : la première seconde où son reste est nul |
 | `gisementRevele` | gisement, org | une fois par gisement et par organisme : une cellule du gisement est révélée à l'organisme (naissance à 12 cellules au plus, § 3.8 ; dès le chargement pour les cellules de départ), ou le gisement est posé sur une cellule déjà révélée |
-| `intentionAtteinte` | org, numero, x, y | une cellule de l'organisme occupe la cible de l'intention (vérifié à l'appel, puis une fois par seconde) |
+| `intentionAtteinte` | org, epingle, x, y | une cellule de l'organisme occupe la cible de l'épingle (vérifié à l'appel, à la pose d'une épingle en fin de verrou, puis une fois par seconde) ; son jeton est libre au même tic |
 | `coupe` | org, cellules, x0, y0, x1, y1, partiel | après chaque commande `couper` valide (cellules : le nombre de cellules tuées, 0 compris ; partiel : 1 si un cœur a arrêté la coupe, § 4, 0 sinon) |
 | `coeurRepu` | org, coeur, k | le cœur devient repu du nutriment k (§ 3.9) ; coeur : son rang dans les cœurs de l'organisme (0 : le cœur de départ) |
 | `coeurAffame` | org, coeur, cible | au premier pas d'un épisode de faim du cœur (rang dans coeurs[]) ; cible : la cellule du corps visée (§ 3.9, migration de faim) |
@@ -810,7 +832,6 @@ Ce tableau est écrit par `node tools/modele.mjs --ecrire` à partir de `paramet
 | `retenueLobe` | 0 | - | 1 : une cellule du Lobe gras ne rend rien de sa réserve tant que le trésor de son cœur est à 0,9 de son plafond ou plus, sauf en famine (satisfaction sous sFaim) (repli « repu ») ; 0 : éteint | non |
 | `rendreTresor` | 0 | - | 1 : après 3 pouls de faim, le cœur rend au stock de sa cellule au plus prelevement × (phiCoeur − phi)⁺ par seconde de son trésor (repli « mort avec un trésor ») ; 0 : éteint | non |
 | `pasFaim` | 60 | tics | un pas de migration de faim tous les pasFaim tics : 60, un pas par pouls (tic ≡ 59 mod 60) ; 30, deux (tics ≡ 29 et ≡ 59 mod 60 : repli « cœur relié ») | non |
-| `intentionsMax` | 3 | - | intentions posées en même temps au plus | 1 à 8, entier |
 | `porteeIntention` | 60 | cellules | portée de l'attrait d'une intention (décroît avec la distance géodésique) | 10 à 200 |
 | `rayonCoupe` | 1,5 | cellules | une coupe détruit les cellules à moins de cette distance du segment | 0,5 à 5 |
 | `tolerance` | 0,001 | - | tolérance du gradient conjugué, rapportée au résidu des concentrations d'avant le pas (ce qui change en un tic) : divisée par 10, les indicateurs bougent de moins de 5 % (tools/convergence.mjs ; à 1e-2, la résorption du cordon avance de 81 à 76 s avec le DIC) | non |

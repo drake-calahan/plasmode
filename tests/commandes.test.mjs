@@ -32,13 +32,14 @@ function jouer(monde, commande) {
   return e;
 }
 const refus = e => e.filter(v => v.type === 'refus');
-const numeros = org => org.etat.intentions.map(t => t.numero);
+const numeros = org => org.etat.intentions.map(t => t.n);
 
-test('appeler : une intention numérotée, l\'attrait est la distance géodésique à la cible la plus proche, au plus intentionsMax', () => {
+test('appeler : une épingle numérotée par jeton (deux à l\'acte I), l\'attrait est la distance géodésique à la cible la plus proche', () => {
+  // (intentionsMax est retiré : les jetons le remplacent, cahier du jalon 1, § 7.2 ; tests/jetons.test.mjs)
   const { monde, a } = petitMonde(), P = a.P;
-  assert.equal(P.intentionsMax, 3); assert.equal(P.porteeIntention, 60);
+  assert.equal(P.intentionsMax, undefined); assert.equal(a.etat.jetons.length, 2); assert.equal(P.porteeIntention, 60);
   assert.deepEqual(jouer(monde, { type: 'appeler', org: 1, x: 36, y: 15 }), []);
-  assert.deepEqual(a.etat.intentions.map(({ numero, x, y }) => ({ numero, x, y })), [{ numero: 1, x: 36, y: 15 }]);
+  assert.deepEqual(a.etat.intentions.map(({ n, x, y }) => ({ n, x, y })), [{ n: 1, x: 36, y: 15 }]);
   // l'attrait vaut porteeIntention − distance de chanfrein / 5, en contournant le mur (x = 30)
   const { dist, calculer } = creerDistances(L, H);
   calculer(monde.mur, [15 * L + 36]);
@@ -48,15 +49,15 @@ test('appeler : une intention numérotée, l\'attrait est la distance géodésiq
   }
   assert.equal(a.attrait[15 * L + 36], 60, 'la cible elle-même : la portée');
   assert.ok(a.attrait[15 * L + 29] < a.attrait[4 * L + 30], 'derrière le mur, il faut le contourner');
-  // deux autres : numéros 2 et 3 ; l'attrait est celui de la plus proche
-  jouer(monde, { type: 'appeler', org: 1, x: 5, y: 5 }); jouer(monde, { type: 'appeler', org: 1, x: 20, y: 27 });
-  assert.deepEqual(numeros(a), [1, 2, 3]);
-  calculer(monde.mur, [15 * L + 36, 5 * L + 5, 27 * L + 20]);
+  // une autre : numéro 2 ; l'attrait est celui de la plus proche
+  jouer(monde, { type: 'appeler', org: 1, x: 5, y: 5 });
+  assert.deepEqual(numeros(a), [1, 2]);
+  calculer(monde.mur, [15 * L + 36, 5 * L + 5]);
   for (let i = 0; i < monde.N; i++) { const v = dist[i] < LOIN ? Math.max(0, 60 - dist[i] / PAS) : 0; if (Math.abs(a.attrait[i] - v) > 1e-12) assert.fail(`cellule ${i}`); }
-  // une quatrième : la plus ancienne est remplacée
-  jouer(monde, { type: 'appeler', org: 1, x: 8, y: 25 });
-  assert.deepEqual(numeros(a), [2, 3, 4]);
-  assert.ok(a.attrait[15 * L + 36] < 60, 'la première intention ne compte plus');
+  // une troisième : plus de jeton libre, refus « aucun jeton » ; les deux premières restent et attirent toujours
+  assert.deepEqual(refus(jouer(monde, { type: 'appeler', org: 1, x: 20, y: 27 })).map(v => v.raison), ['aucun jeton']);
+  assert.deepEqual(numeros(a), [1, 2]);
+  assert.equal(a.attrait[15 * L + 36], 60, 'la première épingle compte toujours');
   // l'autre organisme n'est pas touché
   assert.deepEqual(monde.organismes[2].etat.intentions, []);
   assert.ok(monde.organismes[2].attrait.every(v => v === 0));
@@ -130,7 +131,7 @@ test('intention atteinte : retirée dès qu\'une cellule de l\'organisme occupe 
   jouer(monde, { type: 'appeler', org: 1, x: 20, y: 5 });
   // une cible déjà sous le corps est atteinte au tic même
   const e = jouer(monde, { type: 'appeler', org: 1, x: 10, y: 15 });
-  assert.deepEqual(e.map(({ type, org, numero, x, y }) => ({ type, org, numero, x, y })), [{ type: 'intentionAtteinte', org: 1, numero: 2, x: 10, y: 15 }]);
+  assert.deepEqual(e.map(({ type, org, epingle, x, y }) => ({ type, org, epingle, x, y })), [{ type: 'intentionAtteinte', org: 1, epingle: 2, x: 10, y: 15 }]);
   assert.deepEqual(numeros(a), [1]);
   // la cible (20, 5) est atteinte par croissance : le corps pousse vers elle
   let atteinte = null;
@@ -139,30 +140,32 @@ test('intention atteinte : retirée dès qu\'une cellule de l\'organisme occupe 
     atteinte = monde.evenements.slice(n).find(v => v.type === 'intentionAtteinte');
   }
   assert.ok(atteinte, 'le corps a atteint la cible');
-  assert.deepEqual({ numero: atteinte.numero, x: atteinte.x, y: atteinte.y }, { numero: 1, x: 20, y: 5 });
+  assert.deepEqual({ epingle: atteinte.epingle, x: atteinte.x, y: atteinte.y }, { epingle: 1, x: 20, y: 5 });
   assert.equal(monde.proprio[5 * L + 20], 1);
   assert.deepEqual(a.etat.intentions, []);
   assert.ok(a.attrait.every(v => v === 0), 'plus d\'intention, plus d\'attrait');
 });
 
-test('rappeler : par numéro ou toutes ; refus d\'un numéro inconnu', () => {
+test('rappeler : par épingle ou toutes ; refus d\'une épingle inconnue', () => {
   const { monde, a } = petitMonde();
-  for (const [x, y] of [[36, 15], [5, 5], [20, 27]]) jouer(monde, { type: 'appeler', org: 1, x, y });
-  assert.deepEqual(jouer(monde, { type: 'rappeler', org: 1, numero: 2 }), []);
-  assert.deepEqual(numeros(a), [1, 3]);
-  assert.equal(a.attrait[5 * L + 5] < 60, true, 'l\'intention rappelée n\'attire plus');
-  for (const [c, raison] of [[{ org: 1, numero: 2 }, 'intention inconnue'], [{ org: 1, numero: 1.5 }, 'intention inconnue'], [{ org: 1 }, 'intention inconnue'],
-    [{ org: 1, tout: 'oui' }, 'intention inconnue'], [{ org: 7, numero: 1 }, 'organisme inconnu']]) {
+  for (const [x, y] of [[36, 15], [5, 5]]) jouer(monde, { type: 'appeler', org: 1, x, y });
+  assert.deepEqual(refus(jouer(monde, { type: 'appeler', org: 1, x: 20, y: 27 })).map(v => v.raison), ['aucun jeton'], 'deux jetons');
+  assert.deepEqual(jouer(monde, { type: 'rappeler', org: 1, epingle: 2 }), []);
+  assert.deepEqual(numeros(a), [1]);
+  assert.equal(a.attrait[5 * L + 5] < 60, true, 'l\'épingle levée n\'attire plus');
+  for (const [c, raison] of [[{ org: 1, epingle: 2 }, 'intention inconnue'], [{ org: 1, epingle: 1.5 }, 'intention inconnue'], [{ org: 1 }, 'intention inconnue'],
+    [{ org: 1, tout: 'oui' }, 'intention inconnue'], [{ org: 1, numero: 1 }, 'intention inconnue'], [{ org: 7, epingle: 1 }, 'organisme inconnu']]) {
     const e = jouer(monde, { type: 'rappeler', ...c });
     assert.deepEqual(e.map(v => [v.type, v.commande, v.raison]), [['refus', 'rappeler', raison]], JSON.stringify(c));
   }
-  assert.deepEqual(numeros(a), [1, 3]);
+  assert.deepEqual(numeros(a), [1]);
   assert.deepEqual(jouer(monde, { type: 'rappeler', org: 1, tout: true }), []);
   assert.deepEqual(a.etat.intentions, []);
   assert.ok(a.attrait.every(v => v === 0));
-  // les numéros continuent après un rappel
+  // les numéros continuent après un rappel (une fois les jetons sortis de leur verrou de 60 tics)
+  for (let t = 0; t < 60; t++) avancer(monde);
   jouer(monde, { type: 'appeler', org: 1, x: 36, y: 15 });
-  assert.deepEqual(numeros(a), [4]);
+  assert.deepEqual(numeros(a), [3]);
 });
 
 test('couper : les cellules à moins de rayonCoupe du segment meurent, leur matière va au sol ; événement coupe ; refus', () => {
@@ -200,23 +203,26 @@ test('regler : un paramètre de la liste blanche, bornes vérifiées ; refus de 
   assert.equal(a.P.pompe, 0.3); assert.equal(b.P.pompe, 0.15, 'l\'autre organisme garde le sien');
   jouer(monde, { type: 'regler', org: 1, nom: 'mu', valeur: 1.5 }); assert.equal(a.P.mu, 1.5);
   jouer(monde, { type: 'regler', org: 1, nom: 'prelevement', k: 0, valeur: 4 }); assert.deepEqual(a.P.prelevement, [4]);
-  jouer(monde, { type: 'regler', org: 1, nom: 'intentionsMax', valeur: 4 }); assert.equal(a.P.intentionsMax, 4);
+  // intentionsMax n'est plus un paramètre (les jetons le remplacent) : refusé, rien ne change
+  assert.deepEqual(refus(jouer(monde, { type: 'regler', org: 1, nom: 'intentionsMax', valeur: 4 })).map(v => v.raison), ['paramètre non réglable']);
+  assert.equal(a.P.intentionsMax, undefined);
   // la portée de l'attrait change : l'attrait est recalculé
   jouer(monde, { type: 'appeler', org: 1, x: 36, y: 15 });
   jouer(monde, { type: 'regler', org: 1, nom: 'porteeIntention', valeur: 20 });
   assert.equal(a.attrait[15 * L + 36], 20);
   assert.equal(a.attrait[15 * L + 10], 0, 'hors de la nouvelle portée');
-  // moins d'intentions permises : les plus anciennes partent
-  jouer(monde, { type: 'appeler', org: 1, x: 5, y: 5 }); jouer(monde, { type: 'appeler', org: 1, x: 20, y: 27 });
+  // le nombre d'épingles ne se règle pas : regler intentionsMax est refusé et les épingles restent (deux jetons)
+  jouer(monde, { type: 'appeler', org: 1, x: 5, y: 5 });
+  assert.deepEqual(refus(jouer(monde, { type: 'appeler', org: 1, x: 20, y: 27 })).map(v => v.raison), ['aucun jeton']);
   jouer(monde, { type: 'regler', org: 1, nom: 'intentionsMax', valeur: 1 });
-  assert.deepEqual(numeros(a), [3]);
+  assert.deepEqual(numeros(a), [1, 2]);
   const P = JSON.stringify(a.P);
   const cas = [
     [{ nom: 'tolerance', valeur: 0.1 }, 'paramètre non réglable'], [{ nom: 'iterationsMax', valeur: 4 }, 'paramètre non réglable'],
     [{ nom: 'inconnu', valeur: 1 }, 'paramètre non réglable'], [{ valeur: 1 }, 'paramètre non réglable'], [{ nom: 'toString', valeur: 1 }, 'paramètre non réglable'],
     [{ nom: 'mu', valeur: 1.3 }, 'valeur invalide'], [{ nom: 'mu', valeur: 3 }, 'valeur invalide'], [{ nom: 'pompe', valeur: -0.1 }, 'valeur invalide'],
     [{ nom: 'pompe', valeur: NaN }, 'valeur invalide'], [{ nom: 'pompe', valeur: '0.2' }, 'valeur invalide'], [{ nom: 'pompe' }, 'valeur invalide'],
-    [{ nom: 'intentionsMax', valeur: 2.5 }, 'valeur invalide'], [{ nom: 'intentionsMax', valeur: 0 }, 'valeur invalide'],
+    [{ nom: 'intentionsMax', valeur: 2.5 }, 'paramètre non réglable'], [{ nom: 'intentionsMax', valeur: 0 }, 'paramètre non réglable'],
     // retirés du jeu (coeurMobile) ou réservés aux outils de mesure (coeurMorceau) : cahier du jalon 1, § 7.2
     [{ nom: 'coeurMobile', valeur: 1 }, 'paramètre non réglable'], [{ nom: 'coeurMorceau', valeur: 1 }, 'paramètre non réglable'],
     [{ nom: 'prelevement', valeur: 4 }, 'nutriment invalide'], [{ nom: 'prelevement', k: 1, valeur: 4 }, 'nutriment invalide'],

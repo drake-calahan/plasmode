@@ -82,7 +82,6 @@ export const SCALAIRES = {
   rendreTresor: [0, '-', '1 : après 3 pouls de faim, le cœur rend au stock de sa cellule au plus prelevement × (phiCoeur − phi)⁺ par seconde de son trésor (repli « mort avec un trésor ») ; 0 : éteint'],
   pasFaim: [60, 'tics', 'un pas de migration de faim tous les pasFaim tics : 60, un pas par pouls (tic ≡ 59 mod 60) ; 30, deux (tics ≡ 29 et ≡ 59 mod 60 : repli « cœur relié »)'],
   // --- intentions et coupes (commandes) ---
-  intentionsMax: [3, '-', 'intentions posées en même temps au plus'],
   porteeIntention: [60, 'cellules', 'portée de l\'attrait d\'une intention (décroît avec la distance géodésique)'],
   rayonCoupe: [1.5, 'cellules', 'une coupe détruit les cellules à moins de cette distance du segment'],
   // --- solveur ---
@@ -149,7 +148,6 @@ export const REGLABLES = {
   modulationCoeur: { min: 0, max: 1, pas: 0 },
   faimCoeur: { min: 0, max: 0.5, pas: 0 },
   // intentions et coupes
-  intentionsMax: { min: 1, max: 8, pas: 1 },
   porteeIntention: { min: 10, max: 200, pas: 0 },
   rayonCoupe: { min: 0.5, max: 5, pas: 0 },
 };

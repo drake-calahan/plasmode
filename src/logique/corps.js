@@ -7,6 +7,7 @@
 import { champ, champOrganisme, compte, aLaNaissance, apresRestauration, ajouter, retirer, arete, ouverte, creerOrganisme, variables, listeObjets } from './monde.js';
 import { parametres } from './parametres.js';
 import { deposerDetritus } from './sol.js';
+import { nouveauJeton, JETONS_ACTE_I } from './intention.js';
 
 export const JAMAIS = -(1 << 30);   // date de dernier passage de l'onde d'une cellule que l'onde n'a jamais touchée
 
@@ -158,9 +159,10 @@ export function etatOrganisme(K) {
     baryPoids: 0.5, baryX: 0.5, baryY: 0.5,
     nees: 0, mortes: 0,    // cellules nées et mortes depuis le début
     cumul,
-    // intentions (intention.js) : { numero, x, y } de la plus ancienne à la plus récente, dernier numéro donné, et cible
-    // de scène (commande viser du joueur scripté, -1 : aucune)
+    // épingles (intention.js) : { n, x, y, type, t0 } de la plus ancienne à la plus récente, dernier numéro donné, cible
+    // de scène (commande viser du joueur scripté, -1 : aucune) et jetons { etat, fin, x, y, type }, deux à l'acte I
     intentions: listeObjets(), numeroIntention: 0, visee: -1,   // (listeObjets : monde.js)
+    jetons: listeObjets(Array.from({ length: JETONS_ACTE_I }, nouveauJeton)),
     // bilan de la dernière seconde (bilan.js), mis à jour une fois par seconde : tic de la mise à jour, cellules,
     // biomasse, cellules nées et mortes pendant la seconde ; par nutriment, la différence de chaque cumul sur la
     // seconde, le total brûlé, les stocks et leur total
@@ -192,15 +194,16 @@ export function etatOrganisme(K) {
 
 /**
  * Range les valeurs de `lu` dans l'objet neuf `neuf`, clé par clé et seulement pour les clés de `neuf` (sa forme reste
- * celle de la création) : listes de nombres copiées terme à terme, liste des intentions refaite par listeObjets
- * (une liste d'objets dès le départ : monde.js), liste des cœurs refaite de même, chacun rempli dans un cœur neuf
- * (nouveauCoeur).
+ * celle de la création) : listes de nombres copiées terme à terme, liste des épingles refaite par listeObjets
+ * (une liste d'objets dès le départ : monde.js), listes des cœurs et des jetons refaites de même, chacun rempli dans un
+ * cœur neuf (nouveauCoeur) ou un jeton neuf (nouveauJeton).
  */
 function remplir(neuf, lu) {
   for (const cle of Object.keys(neuf)) {
     if (!(cle in lu)) continue;
     const n = neuf[cle], v = lu[cle];
     if (cle === 'intentions') neuf[cle] = listeObjets(v);
+    else if (cle === 'jetons') { const t = listeObjets(); for (let a = 0; a < v.length; a++) t.push(remplir(nouveauJeton(), v[a])); neuf[cle] = t; }
     else if (cle === 'coeurs') { const t = listeObjets(); for (let h = 0; h < v.length; h++) t.push(remplir(nouveauCoeur(neuf.revenu.length), v[h])); neuf[cle] = t; }
     else if (Array.isArray(n)) { for (let k = 0; k < n.length; k++) n[k] = v[k]; }
     else if (n !== null && typeof n === 'object') { if (v !== null && typeof v === 'object') remplir(n, v); }
