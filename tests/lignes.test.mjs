@@ -208,7 +208,8 @@ function recalculer(av, monde, org) {
       const { i, s, brule, epais, pointe, ech, Jd, up, hh, psi } = q[a];
       sK[i] = s; chanN[i] = q[a].chan + epais + pointe;
       let pv = q[a].pv + ech - Jd;
-      const rs = sol[i];
+      // une cellule d'un corps délié n'absorbe pas (arbitrage 1 a du directeur sur la correction du lot A)
+      const rs = av.tDelie[i] >= 0 ? 0 : sol[i];
       if (rs > 0) {
         const ri = av.richesse[k][i];
         let xa = ri > 0 ? P.absorption * dt * (1 - psi / ri) : 0;

@@ -2,6 +2,7 @@
 // règles, pour le réglage du jalon 1). Outil hors logique.
 //
 //   nice -n 19 node tools/morceaux.mjs --critere 7|8 [--graines a-b] [--parties eveil,boite,...] [--sortie f.jsonl]
+//                                     [--regler nom=valeur ...]   (paramètres posés sur chaque organisme : mesure hors jeu)
 //   node tools/morceaux.mjs [--scene partie|explo] [--graines 1,2,3,4,5] [--secondes 600]
 //
 // Critères du jalon 1 (cahier, § 2.3), par partie.js et les automates de l'arène :
@@ -188,13 +189,14 @@ const PARTIES = {
 };
 
 function criteres(args) {
-  const o = { critere: null, graines: null, parties: null, sortie: null };
+  const o = { critere: null, graines: null, parties: null, sortie: null, parametres: null };
   for (let a = 0; a < args.length; a++) {
     const v = args[a];
     if (v === '--critere') o.critere = Number(args[++a]);
     else if (v === '--graines') { const [g0, g1] = args[++a].split('-').map(Number); o.graines = [g0, g1 ?? g0]; }
     else if (v === '--parties') o.parties = args[++a].split(',');
     else if (v === '--sortie') o.sortie = args[++a];
+    else if (v === '--regler') { const [c, x] = args[++a].split('='); (o.parametres ??= {})[c] = Number(x); }
     else throw new Error(`morceaux : option inconnue ${v}`);
   }
   const T = PARTIES[o.critere];
@@ -204,8 +206,8 @@ function criteres(args) {
   for (const nom of o.parties ?? Object.keys(T)) {
     const p = T[nom], [g0, g1] = o.graines ?? p.graines;
     for (let g = Math.max(g0, p.graines[0]); g <= Math.min(g1, p.graines[1]); g++) {
-      const spec = p.spec(g), r = o.critere === 7 ? partie07(spec) : partie08(spec);
-      const l = { critere: o.critere, partie: nom, graine: g, duree: spec.duree, automate: spec.automate, ...r };
+      const spec = { ...p.spec(g), parametres: o.parametres }, r = o.critere === 7 ? partie07(spec) : partie08(spec);
+      const l = { critere: o.critere, partie: nom, graine: g, duree: spec.duree, automate: spec.automate, ...(o.parametres ? { parametres: o.parametres } : {}), ...r };
       lignes.push(l);
       const t = JSON.stringify(l); if (o.sortie) appendFileSync(o.sortie, t + '\n'); else console.log(t);
     }

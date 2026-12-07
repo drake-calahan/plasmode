@@ -367,7 +367,7 @@ satisfaction de ce nutriment, gardée dans `sK`) :
 | appétit de pointe | a·(φ*⁺ − p)·dt, au moins − (chantier + épaississement du tic) ; − (chantier + épaississement) si le chantier est retenu | stock mobile → chantier (négatif : le chantier rend) |
 | échange avec la réserve | kr·(φ*⁺ − ψ)·dt, au moins − (réserve⁺ − pompe) ; − (réserve⁺ − pompe) si la réserve est retenue | stock mobile → réserve (négatif : la réserve rend) |
 | pompe | min(J·dt, réserve⁺) | réserve → stock mobile pour la part (1 − `coutPompe`), brûlé pour la part `coutPompe` (`cumul.pompe`) |
-| absorption | `absorption`·dt·(1 − ψ / richesse), au plus la réserve du sol ; seulement si le sol de la cellule a de la réserve et une richesse > 0 et si la quantité est positive | sol → réserve (`cumul.extrait`) |
+| absorption | `absorption`·dt·(1 − ψ / richesse), au plus la réserve du sol ; seulement si le sol de la cellule a de la réserve et une richesse > 0, si la quantité est positive et si la cellule n'est pas dans un corps délié (`tDelie` = −1 : son corps porte un cœur, de départ ou provisoire ; arbitrage 1 a du directeur sur la correction du lot A) | sol → réserve (`cumul.extrait`) |
 | prélèvement d'un cœur | h·(φ*⁺ − `phiCoeur`)·dt sur sa cellule, au moins 0 ; 0 si le cœur est retenu | stock mobile → trésor de ce cœur jusqu'à son plafond, le reste aux réserves de son Lobe gras (§ 3.9) |
 
 L'usage de la cellule, remis à 0 au début de l'étape, reçoit `poidsFlux`·(appétit de pointe⁺ + absorption +
@@ -631,7 +631,9 @@ tous les cœurs de `coeurs[]` : une composante du corps qui en porte un n'est pa
   sont les composantes connexes des arêtes de chaque organisme (cellules reliées par des pas ouverts), numérotés de 1 à n
   dans l'ordre des organismes puis de leurs listes (champ `corps`). Un corps sans cœur est délié : ses cellules sans
   `tDelie` prennent `tDelie` = tic, et `delie` { corps, cellules } (cellules : la taille du corps) est publié quand il en a
-  de nouvelles ; un corps qui a un cœur remet `tDelie` à −1. Un corps délié a ses pointes gelées et pas de puits (§ 3.3).
+  de nouvelles ; un corps qui a un cœur remet `tDelie` à −1. Un corps délié a ses pointes gelées et pas de puits (§ 3.3),
+  et il n'absorbe pas (§ 3.3, ligne absorption) : il vit de ce qu'il contient, ses cellules maigrissent et meurent par les
+  règles existantes ; le cœur provisoire d'un délié de 30 cellules ou plus lui rend l'absorption.
   (Le compte de ses pertes, cumulDelie, vient avec le bilan à quatre termes : tâche 5 du lot 0a.)
 - **Migration de faim** (`migrerCoeurs`, à chaque tic, après les corps) : à la fin de chaque pouls (tic de reste
   `periodePouls` − 1), la faim de chaque cœur augmente de 1 si le surplus de sucre de sa cellule, φ − `phiCoeur` (sucre),

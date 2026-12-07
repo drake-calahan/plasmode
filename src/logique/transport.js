@@ -479,8 +479,11 @@ function transporterOrganisme(monde, org) {
       let u = pointe > 0 ? uP : 0;
       const pv0 = prov[i], pvp = pv0 > 0 ? pv0 : 0, Jd0 = Jt[a] * dt, Jd = Jd0 < pvp ? Jd0 : pvp;
       let pv = pv0 + (ech > 0 ? tR : ech) - Jd;
-      // absorption : le tissu posé sur un sol riche remplit sa réserve, d'autant moins vite qu'elle est pleine
-      const rs = sol[i];
+      // absorption : le tissu posé sur un sol riche remplit sa réserve, d'autant moins vite qu'elle est pleine ; une
+      // cellule d'un corps délié (sans cœur, tDelie ≥ 0) n'absorbe pas : elle ne vit que de ce qu'elle contient (arbitrage
+      // 1 a du directeur sur la correction du lot A) ; le cœur provisoire d'un délié de 30 cellules ou plus remet tDelie à
+      // −1, et l'absorption revient avec lui
+      const rs = tDelie[i] >= 0 ? 0 : sol[i];
       if (rs > 0) {
         const ri = richesse[i];
         let xa = ri > 0 ? absorption * (1 - psit[a] / ri) : 0;

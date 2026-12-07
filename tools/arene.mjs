@@ -60,9 +60,12 @@ export function regleD13(k, n, seuil, { max = 240 } = {}) {
  * Joue une partie : source (lieu ou scène), graine, automate, durée (tics), journal à rejouer ; suivre(P, ev, tic) après
  * chaque tic (ev : les événements du tic, numéros du lieu). Rend { P, temps (s) }.
  */
-export function jouer({ source, graine, automate = 'inerte', duree, journal: j = [], suivre = null, arret = null }) {
+export function jouer({ source, graine, automate = 'inerte', duree, journal: j = [], suivre = null, arret = null, parametres = null }) {
   const t0 = performance.now();
   const P = creerPartie(source, { graine, journal: j }), A = creerAutomate(automate);
+  // parametres : { nom: valeur } posés sur les paramètres de chaque organisme avant le premier tic (mesures hors jeu,
+  // par exemple J1-08 avec coeurMorceau = 0, publié pour information)
+  if (parametres !== null) { const m = mondeDe(P); for (let id = 1; id < m.organismes.length; id++) Object.assign(m.organismes[id].P, parametres); }
   A.avant(P);
   for (let t = 0; t < duree; t++) {
     avancerPartie(P, 1, { auDela: true });
