@@ -96,13 +96,22 @@ export function deplacer(c, dxEcran, dyEcran) {
   return c;
 }
 
+// Les ondes de la peau (docs/v2/peau.md) : l'affichage courbe la maille, un point affiché q montre le point logique
+// versLogique(q). Quand la page les donne (`c.ondes = { versLogique(x, y), versAffiche(x, y) }`, en cellules, chacune
+// rendant [x, y]), versMonde et versEcran passent par elles, pour que la surcouche, la sélection et les gestes tombent
+// sur la cellule que la peau montre ; sans elles (Node, essais), la projection reste linéaire. Le reste de la caméra
+// (zoom, cadrage, visée) ne regarde que la projection linéaire ; cellule suit versMonde.
 /** Le point du monde (en cellules) sous un point de l'écran. */
 export function versMonde(c, xEcran, yEcran) {
-  return { x: c.cx + (xEcran - centreX(c)) / c.echelle, y: c.cy + (yEcran - centreY(c)) / c.echelle };
+  const x = c.cx + (xEcran - centreX(c)) / c.echelle, y = c.cy + (yEcran - centreY(c)) / c.echelle;
+  if (!c.ondes) return { x, y };
+  const l = c.ondes.versLogique(x, y);
+  return { x: l[0], y: l[1] };
 }
 
 /** Le point de l'écran où se trouve un point du monde. */
 export function versEcran(c, x, y) {
+  if (c.ondes) { const a = c.ondes.versAffiche(x, y); x = a[0]; y = a[1]; }
   return { x: centreX(c) + (x - c.cx) * c.echelle, y: centreY(c) + (y - c.cy) * c.echelle };
 }
 

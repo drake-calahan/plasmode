@@ -49,7 +49,7 @@ execFileSync(process.execPath, ['tools/icones.mjs'], { stdio: 'inherit' });
 rmSync('dist', { recursive: true, force: true });
 const web = 'dist/web';
 mkdirSync(web, { recursive: true });
-for (const f of ['index.html', 'style.css', 'manifest.webmanifest']) copyFileSync(f, path.join(web, f));
+for (const f of ['index.html', 'v1.html', 'v2.html', 'style.css', 'manifest.webmanifest']) copyFileSync(f, path.join(web, f));
 cpSync('src', path.join(web, 'src'), { recursive: true });
 cpSync('icons', path.join(web, 'icons'), { recursive: true });
 const fichiers = ['./', ...liste(web).map(f => path.relative(web, f).split(path.sep).join('/'))];
