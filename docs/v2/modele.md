@@ -600,9 +600,13 @@ tous les cœurs de `coeurs[]` : une composante du corps qui en porte un n'est pa
   Hors d'un lieu (acte 0 : les scènes du corps, ses essais et ses outils), le trésor n'a pas de plafond et les cœurs n'ont
   pas de Lobe gras.
 - **Lobe gras** (`lobeGras(monde, c, sortie)`, à chaque tic, dans le transport, pour chaque cœur) : les cellules du corps
-  à distance ≤ 15 de la cellule c du cœur, au plus 29. La distance est celle du chanfrein, pas droits 5 et diagonaux 7,
-  sans le facteur de longueur des arêtes ; un mur ou une cellule d'un autre organisme bloque, et ferme une diagonale dont
-  elle est une cellule de coin. Une cellule à portée de deux cœurs va au premier de `coeurs[]`. La réserve d'une cellule
+  du cœur à distance ≤ 15 de sa cellule c, au plus 29. Le corps est la composante connexe de c par les pas ouverts entre
+  cellules de l'organisme (la règle de `composerCorps`), prise sur l'état présent par un parcours depuis c (le champ
+  `corps` n'est recalculé qu'au tic de reste 9) : une cellule de l'organisme d'un autre corps, délié ou non, n'entre
+  jamais dans le Lobe, même à portée. La distance est celle du chanfrein, pas droits 5 et diagonaux 7, sans le facteur de
+  longueur des arêtes ; un mur ou une cellule d'un autre organisme bloque, et ferme une diagonale dont elle est une
+  cellule de coin ; une cellule vide, ou de l'organisme dans un autre corps, ne sert que de passage. Une cellule à portée
+  de deux cœurs va au premier de `coeurs[]`. La réserve d'une cellule
   du Lobe a une capacité doublée, Rc = 2·`capaciteReserve`·m, qui entre dans ψ comme dans kr (§ 3.3). Une cellule qui sort
   du Lobe garde sa réserve, que l'échange ordinaire rend ensuite.
 - **Repu** (`evaluerRepu(monde, org)`, après les transferts du transport, pour chaque cœur) : `repu[k]` passe à 1 si

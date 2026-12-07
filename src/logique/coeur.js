@@ -48,19 +48,25 @@ const LOBE_DX = [], LOBE_DY = [];
 }
 const NL = LOBE_DX.length;   // 29
 const LOBE_VOISIN = new Int32Array(8 * NL).fill(-1);
+const LOBE_INDEX = new Int8Array(49).fill(-1);   // place (dy + 3)·7 + dx + 3 dans la fenêtre de 7 × 7 → décalage, -1 hors des 29
+for (let o = 0; o < NL; o++) LOBE_INDEX[(LOBE_DY[o] + 3) * 7 + LOBE_DX[o] + 3] = o;
 for (let o = 0; o < NL; o++) for (let d = 0; d < 8; d++) {
   for (let p = 0; p < NL; p++) if (LOBE_DX[p] === LOBE_DX[o] + VX[d] && LOBE_DY[p] === LOBE_DY[o] + VY[d]) LOBE_VOISIN[8 * o + d] = p;
 }
 
 /**
- * Le Lobe gras du cœur posé sur la cellule c : les cellules de son corps à distance ≤ 15 de c (pas nominaux 5 et 7,
- * sans bruitLongueur ; murs et cellules d'un autre organisme bloquants, une diagonale fermée si une de ses cellules de coin
- * bloque ; une cellule vide ne bloque pas), 29 au plus. Écrit leurs indices dans `sortie` (de 29 places au moins) et rend
- * leur nombre ; 0 si c n'est pas une cellule vivante. Distances : relaxation des 29 décalages jusqu'à ce qu'elles ne
- * changent plus (un chemin plus long que 15 ne compte pas : il ne passe que par ces décalages).
+ * Le Lobe gras du cœur posé sur la cellule c : les cellules de son corps (sa composante connexe, par les pas ouverts entre
+ * cellules de l'organisme, comme composerCorps) à distance ≤ 15 de c (pas nominaux 5 et 7, sans bruitLongueur ; murs et
+ * cellules d'un autre organisme bloquants, une diagonale fermée si une de ses cellules de coin bloque ; une cellule vide,
+ * ou une cellule de l'organisme d'un autre corps, ne sert que de passage pour la distance), 29 au plus. Une cellule de
+ * l'organisme d'un autre corps, délié ou non, n'entre jamais dans le Lobe. Écrit leurs indices dans `sortie` (de 29 places
+ * au moins) et rend leur nombre ; 0 si c n'est pas une cellule vivante. Distances : relaxation des 29 décalages jusqu'à ce
+ * qu'elles ne changent plus (un chemin plus long que 15 ne compte pas : il ne passe que par ces décalages). Corps :
+ * parcours en largeur depuis c, sur l'état présent (le champ `corps` n'est recalculé qu'au tic ≡ 9), arrêté dès que toutes
+ * les cellules à portée sont atteintes ; il ne parcourt tout le corps que si une cellule à portée n'en est pas.
  */
 export function lobeGras(monde, c, sortie) {
-  const T = monde.travail, dist = T.lobeDist, cel = T.lobeCellule, bloque = T.lobeBloque, { L, H, mur, proprio } = monde;
+  const T = monde.travail, dist = T.lobeDist, cel = T.lobeCellule, bloque = T.lobeBloque, cand = T.lobeCandidat, { L, H, mur, proprio } = monde;
   const cv = c >= 0 && c < monde.N ? c : 0, id = proprio[cv], x0 = cv % L, y0 = (cv / L) | 0;
   for (let o = 0; o < NL; o++) {
     const x = x0 + LOBE_DX[o], y = y0 + LOBE_DY[o], dedans = (x >= 0) & (x < L) & (y >= 0) & (y < H), j = dedans === 1 ? y * L + x : 0, p = proprio[j];
@@ -83,8 +89,28 @@ export function lobeGras(monde, c, sortie) {
       }
     }
   }
+  // les cellules de l'organisme à portée (candidates), puis le parcours du corps depuis c, qui les marque
+  let reste = 0;
+  for (let o = 0; o < NL; o++) { const p = (dist[o] <= RAYON_LOBE) & (proprio[cel[o]] === id) & (id !== 0) & (o !== 0); cand[o] = p; reste += p; }
+  const vu = T.lobeVu, file = T.lobeFile, gen = (T.lobeGen[0] = T.lobeGen[0] >= 0x3fffffff ? 1 : T.lobeGen[0] + 1);
+  if (gen === 1) vu.fill(0);
+  const { voisin } = monde;
+  let debut = 0, fin = 0;
+  if (dist[0] === 0) { vu[cv] = gen; file[fin++] = cv; }
+  while (debut < fin && reste > 0) {
+    const i = file[debut++];
+    for (let d = 0; d < 8; d++) {
+      const j = i + voisin[d]; if (proprio[j] !== id || vu[j] === gen) continue;
+      const ca = i + pasX[d], cb = i + pasY[d], pa = proprio[ca], pb = proprio[cb];
+      if ((mur[ca] | mur[cb]) !== 0 || ((pa !== 0) & (pa !== id)) === 1 || ((pb !== 0) & (pb !== id)) === 1) continue;
+      vu[j] = gen; file[fin++] = j;
+      // une candidate atteinte ? (sa place dans la fenêtre de 7 × 7 autour de c)
+      const dx = j % L - x0, dy = ((j / L) | 0) - y0;
+      if (dx >= -3 && dx <= 3 && dy >= -3 && dy <= 3) { const o = LOBE_INDEX[(dy + 3) * 7 + dx + 3]; if (o >= 0 && cand[o] === 1) { cand[o] = 2; reste--; } }
+    }
+  }
   let n = 0;
-  for (let o = 0; o < NL; o++) { const j = cel[o]; if (dist[o] <= RAYON_LOBE && proprio[j] === id && id !== 0) sortie[n++] = j; }
+  for (let o = 0; o < NL; o++) { const j = cel[o]; if ((o === 0 && dist[0] === 0) || cand[o] === 2) sortie[n++] = j; }
   return n;
 }
 
@@ -227,6 +253,8 @@ export function installerCoeur(monde) {
   T.lobeDist = new Int32Array(NL); T.lobeCellule = new Int32Array(NL); T.lobeBloque = new Uint8Array(NL);
   T.lobeListes = Array.from({ length: 4 }, () => new Int32Array(NL)); T.lobeTmp = new Int32Array(NL); T.lobeN = new Int32Array(4);
   T.lobeMarque = new Uint8Array(N);
+  // corps du cœur dans lobeGras : candidates (1 à portée, 2 atteinte), marque des cellules vues (génération), file
+  T.lobeCandidat = new Uint8Array(NL); T.lobeVu = new Int32Array(N); T.lobeFile = new Int32Array(N); T.lobeGen = new Int32Array(1);
   if (monde.etat.acte === undefined) monde.etat.acte = 0;   // acte du lieu (plafondCoeur) ; 0 hors d'un lieu
   // corps (composerCorps) : pile du parcours ; par étiquette : taille, cœur, cellules nouvellement déliées, plus petit
   // tDelie, organisme

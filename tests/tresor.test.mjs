@@ -89,3 +89,36 @@ test('trésor : à deux nutriments, le cœur prélève chacun pour lui-même ; �
     assert.ok(tresor[0] >= avant[graine][0] - 0.05 && tresor[1] >= avant[graine][1] - 0.05, m);
   }
 });
+
+// Le Lobe gras ne prend que les cellules du corps du cœur (cahier, § 7.3, tâche 1 : « les cellules du corps de c à distance
+// ≤ 15 ») : une cellule vide ne sert que de passage pour la distance ; une cellule du même organisme dans un autre corps
+// (délié ou non) n'entre jamais dans le Lobe, même à portée. Une cellule du corps reliée au cœur par un chemin qui sort de
+// la fenêtre de 7 × 7 y entre.
+test('Lobe gras : seulement les cellules du corps du cœur ; une cellule d\'un autre corps à portée n\'y entre pas, une cellule du corps reliée hors de la fenêtre y entre', async () => {
+  const { creerMonde } = await import('../src/logique/monde.js');
+  const { installerRegles } = await import('../src/logique/regles.js');
+  const { creerCorps, naitre } = await import('../src/logique/corps.js');
+  const { semer } = await import('../src/logique/scenes.js');
+  const { composerCorps } = await import('../src/logique/coeur.js');
+  const monde = creerMonde({ largeur: 24, hauteur: 20, graine: 1 });
+  installerRegles(monde, { structures: false });
+  monde.etat.acte = 1;
+  const L = monde.L, at = (x, y) => y * L + x, org = creerCorps(monde, { nom: 'a', joueur: true });
+  semer(monde, org, 8, 10, 1);                    // le corps du cœur : (8,10) et ses 4 voisines
+  naitre(monde, org, at(11, 10), 1);              // seule, derrière la colonne x = 10 vide : un autre corps, à distance 15
+  // un U qui sort de la fenêtre : de (8,9) on monte à (8,4), on passe à droite jusqu'à (13,4), on redescend jusqu'à
+  // (13,8), puis (12,8), (11,8) et (10,8) ; (10,8) est à distance 7 + 7 = 14 de (8,10) par le vide (en (9,9)), et n'est
+  // reliée au cœur que par le U, dont (12,8) et (13,·) sont hors de la fenêtre de 7 × 7 centrée sur le cœur
+  for (let y = 5; y <= 8; y++) naitre(monde, org, at(8, y), 1);
+  for (let x = 9; x <= 13; x++) naitre(monde, org, at(x, 4), 1);
+  naitre(monde, org, at(8, 4), 1);
+  for (let y = 5; y <= 8; y++) naitre(monde, org, at(13, y), 1);
+  naitre(monde, org, at(12, 8), 1); naitre(monde, org, at(11, 8), 1); naitre(monde, org, at(10, 8), 1);
+  composerCorps(monde);
+  const c = org.etat.coeurs[0].cellule, sortie = new Int32Array(64), n = lobeGras(monde, c, sortie), lobe = new Set(sortie.subarray(0, n));
+  assert.notEqual(monde.corps[at(11, 10)], monde.corps[c], 'la cellule seule est d\'un autre corps');
+  assert.equal(monde.corps[at(10, 8)], monde.corps[c], '(10,8) est du corps du cœur, par le U');
+  assert.ok(!lobe.has(at(11, 10)), 'une cellule d\'un autre corps n\'entre pas dans le Lobe');
+  assert.ok(lobe.has(at(10, 8)), 'une cellule du corps à portée, reliée hors de la fenêtre, entre dans le Lobe');
+  for (const i of lobe) assert.equal(monde.corps[i], monde.corps[c], `la cellule (${i % L},${(i / L) | 0}) du Lobe est du corps du cœur`);
+});
