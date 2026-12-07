@@ -29,7 +29,7 @@ let faite = false, finie = false;
 export function chauffeFinie() { return finie; }
 
 // durées du suivi raccourcies (entiers comme les valeurs par défaut) ; chemins du tableau de bord à chaque passe utile
-const RAPIDE = { confirme: 2, dureeMin: 1, tenue: 2, finCourte: 6, sursis: 3, sursisCourt: 2, memoire: 3, memoireCoupe: 4, memoireNom: 9, classeDelai: 2, tableauPeriode: 2 };
+const RAPIDE = { confirme: 2, dureeMin: 1, tenue: 2, finCourte: 6, sursis: 3, memoire: 3, memoireCoupe: 4, memoireNom: 9, classeDelai: 2, tableauPeriode: 2 };
 // capacités minuscules : chaque débordement passe au moins une fois
 // bouts des sept rayons du delta autour du gisement (10, 10), de 30° en 30° (de 120° à 300°, hors des côtés de la boucle)
 const RAYONS = Int32Array.of(6, 18, 2, 15, 1, 10, 2, 6, 6, 2, 10, 1, 15, 2);

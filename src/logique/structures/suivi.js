@@ -8,7 +8,8 @@
 //      candidats puis des pistes) ;
 //   2. les candidats forts restants ouvrent des pistes ;
 //   3. bilan de chaque piste : confirmation (annonce) après `confirme` observations fortes et la tenue du type, sursis
-//      (long pour les types à éclipses, court sinon), mémoire latente, reprise d'identité, changement de classe, fin ;
+//      (le même pour tous les types : D5), mémoire latente, fin immédiate d'une structure absente coupée ou morte (D5),
+//      reprise d'identité, changement de classe, fin ;
 //      une structure finie reste une piste éteinte (invisible, jamais appariée) dont le nom est réservé `memoireNom`
 //      passes : la même structure qui revient (même clé, ou `renom` de chaque empreinte à une cellule près) le reprend.
 // Puis les démentis (deux structures contraires visibles — coupe et boucle, tronc et empreinte — ne sont jamais
@@ -25,7 +26,7 @@ import { NA, NT, TYPES, T_TRONC, T_BOUCLE, T_EMPREINTE, T_FRAGMENT, valeurAttrib
 import {
   E_NPISTES, E_NCELLULES, E_COMPTEUR, E_PREMIER, NF, P_TYPE, P_NUM, P_T0, P_TVU, P_VUES, P_FORTES, P_MANQUES, P_CONFIRME,
   P_LATENT, P_VU, P_ABSORBE, P_FINI, P_CLE, P_CLASSE, P_CLASSE_VUE, P_CLASSE_N, P_CLASSE_OBS, P_PART, P_FLUX, P_FLUX_REF, P_TABSENT,
-  P_DEB, P_N, P_FORT, P_CAND, P_ETEINTE, P_A,
+  P_DEB, P_N, P_FORT, P_CAND, P_ETEINTE, P_VIVANTES, P_A,
 } from './etat.js';
 
 const STAMP_MAX = 1 << 30;
@@ -42,7 +43,7 @@ export function suivre(monde, X, org) {
     bilan(monde, X, org, ty);
   }
   if (X.P.dementis) dementir(X, org);
-  compacter(X, org);
+  compacter(monde, X, org);
 }
 
 // ------------------------------------------------------------------------------------------------- appariement
@@ -192,10 +193,16 @@ function renommer(X, org, ty, k) {
   return meilleure;
 }
 
+// Sursis selon D5 (cahier du jalon 1, § 7.4, lot 0b, tâche 13) : une structure annoncée et absente reste visible tant que
+// son absence ne dépasse pas `sursis` passes (10), quel que soit son type ; latente ensuite jusqu'à sursis + memoire passes
+// (25 ; sursis + memoireCoupe pour Pont et Charnière, 55), elle finit au-delà, datée de sa dernière observation. Elle finit
+// aussitôt, datée de même, si une cellule de son empreinte est morte ou si une arête entre deux de ses cellules a été coupée
+// depuis cette observation (coupee). Les démentis restent (dementir). La révision 3 gardait 4 passes de sursis pour les
+// types autres que Tronc, Pont et Charnière, et remettait la fin immédiate au J2 : D5 l'emporte.
 function bilan(monde, X, org, ty) {
   const P = X.P, S = org.structEtat, Pi = org.structPistes, np = S[E_NPISTES], T = X.tic, dt = monde.dt, Ty = TYPES[ty];
-  const grace = Ty.eclipses ? P.sursis : P.sursisCourt, limite = grace + (Ty.coupe ? P.memoireCoupe : P.memoire), tenue = Math.round((Ty.lent ? P.tenue : P.dureeMin) / dt);
-  const finCourte = Math.round(P.finCourte / dt), deborde = X.debordeType[ty] !== 0, lam = P.troncLissage;
+  const grace = P.sursis, limite = grace + (Ty.coupe ? P.memoireCoupe : P.memoire), tenue = Math.round((Ty.lent ? P.tenue : P.dureeMin) / dt);
+  const finCourte = Math.round(P.finCourte / dt), deborde = X.debordeType[ty] !== 0, lam = P.troncLissage, imm = P.finImmediate !== 0;
   for (let k = 0; k < np; k++) {
     const b = k * NF; if (Pi[b + P_TYPE] !== ty || Pi[b + P_ABSORBE] || Pi[b + P_FINI]) continue;
     if (Pi[b + P_ETEINTE]) { if (++Pi[b + P_MANQUES] > limite + P.memoireNom) Pi[b + P_FINI] = 1; continue; }   // nom oublié
@@ -213,9 +220,10 @@ function bilan(monde, X, org, ty) {
     }
     if (vu) { Pi[b + P_TVU] = T; Pi[b + P_VUES]++; if (Pi[b + P_FORT]) Pi[b + P_FORTES]++; Pi[b + P_MANQUES] = 0; }
     if (deborde) {                      // détection incomplète : l'absence d'une structure annoncée compte (elle quitte la
-      if (!vu && Pi[b + P_CONFIRME]) {  // liste visible après le sursis), sa fin attend une passe complète ; une piste non
-        Pi[b + P_MANQUES]++;            // confirmée (invisible) attend telle quelle
-        if (Pi[b + P_MANQUES] > grace && !Pi[b + P_LATENT]) { Pi[b + P_LATENT] = 1; Pi[b + P_TABSENT] = Pi[b + P_TVU]; }
+      if (!vu && Pi[b + P_CONFIRME]) {  // liste visible après le sursis, ou aussitôt si elle a été coupée), sa fin attend une
+        Pi[b + P_MANQUES]++;            // passe complète ; une piste non confirmée (invisible) attend telle quelle
+        const coupe = imm && coupee(monde, X, org, k);
+        if ((Pi[b + P_MANQUES] > grace || coupe) && !Pi[b + P_LATENT]) { Pi[b + P_LATENT] = 1; Pi[b + P_TABSENT] = Pi[b + P_TVU]; }
       }
       continue;
     }
@@ -225,8 +233,9 @@ function bilan(monde, X, org, ty) {
     }
     if (!vu) {
       Pi[b + P_MANQUES]++;
-      if (Pi[b + P_CONFIRME] && Pi[b + P_MANQUES] > grace && !Pi[b + P_LATENT]) { Pi[b + P_LATENT] = 1; Pi[b + P_TABSENT] = Pi[b + P_TVU]; }
-      if (!Pi[b + P_CONFIRME] || Pi[b + P_MANQUES] > limite) {
+      const confirmee = Pi[b + P_CONFIRME] !== 0, coupe = confirmee && imm && coupee(monde, X, org, k);
+      if (confirmee && Pi[b + P_MANQUES] > grace && !Pi[b + P_LATENT]) { Pi[b + P_LATENT] = 1; Pi[b + P_TABSENT] = Pi[b + P_TVU]; }
+      if (!confirmee || Pi[b + P_MANQUES] > limite || coupe) {
         if (Pi[b + P_CONFIRME]) {        // la fin est datée de la dernière observation, et sa durée aussi
           const vie = Pi[b + P_TVU] - Pi[b + P_T0];
           evenement(monde, X, org, 'fin', vie < finCourte ? 3 : Ty.poids, ty, b, Pi[b + P_TVU], vie * dt, 'cause', ty === T_FRAGMENT ? causeFragment(monde, X, org, k) : null);
@@ -266,6 +275,35 @@ function bilan(monde, X, org, ty) {
       }
     } else { Pi[b + P_CLASSE_VUE] = -1; Pi[b + P_CLASSE_N] = 0; }
   }
+}
+
+// Fin immédiate (D5) : la piste k, absente, a-t-elle perdu depuis sa dernière observation (P_TVU) une cellule ou une arête
+// de son empreinte rangée ? Une cellule est morte si elle n'est plus à l'organisme ou si elle y est née de nouveau
+// (monde.ne > P_TVU) : le compte des cellules de l'empreinte qui étaient à l'organisme, nées au plus tard à P_TVU, ne peut
+// que baisser, et il baisse dès que l'une d'elles meurt (P_VIVANTES, fait au rangement ; une cellule de site qui n'était
+// pas au corps n'y compte pas). Une arête est coupée si elle s'est fermée : entre deux cellules vivantes de l'organisme,
+// un côté reste ouvert (les murs ne changent pas), une diagonale se ferme quand une cellule d'un autre organisme prend
+// l'un de ses coins (monde.js, fermerCoins) — née depuis l'observation, alors que l'autre coin n'en était pas une. Tout est
+// lu sans court-circuit : la première structure coupée d'une partie ne désoptimise pas le suivi.
+function coupee(monde, X, org, k) {
+  const Pi = org.structPistes, Ce = org.structCellules, b = k * NF, d0 = Pi[b + P_DEB], n = Pi[b + P_N], tvu = Pi[b + P_TVU];
+  const proprio = monde.proprio, ne = monde.ne, voisin = monde.voisin, pasX = monde.pasX, pasY = monde.pasY, id = X.id, carteSt = X.carteSt;
+  const st = tamponCarte(X); let viv = 0, coupe = 0;
+  for (let a = 0; a < n; a++) {
+    const i = Ce[d0 + a], v = (proprio[i] === id ? 1 : 0) & (ne[i] <= tvu ? 1 : 0);
+    viv += v; carteSt[i] = v === 1 ? st : carteSt[i];
+  }
+  for (let a = 0; a < n; a++) {
+    const i = Ce[d0 + a]; if (carteSt[i] !== st) continue;
+    for (let d = 4; d < 8; d += 3) {                 // diagonales SE (4) et NE (7) : chaque paire de cellules une fois
+      if (carteSt[i + voisin[d]] !== st) continue;
+      const ca = i + pasX[d], cb = i + pasY[d], pa = proprio[ca], pb = proprio[cb];
+      const ra = (pa !== 0 ? 1 : 0) & (pa !== id ? 1 : 0), rb = (pb !== 0 ? 1 : 0) & (pb !== id ? 1 : 0);
+      const na = ne[ca] > tvu ? 1 : 0, nb = ne[cb] > tvu ? 1 : 0;
+      coupe |= ((ra & na) | (rb & nb)) & (((ra & (1 - na)) | (rb & (1 - nb))) ^ 1);
+    }
+  }
+  return ((viv < Pi[b + P_VIVANTES] ? 1 : 0) | coupe) !== 0;
 }
 
 // Démentis, après le bilan de tous les types : deux structures contraires visibles ne sont jamais affichées l'une sur
@@ -360,15 +398,20 @@ function causeFragment(monde, X, org, k) {
 // nouvel objet allouerait (16 octets par attribut, en plus du nombre lui-même). Ces formes sont faites ici, au chargement,
 // avec des champs quelconques (null, puis un nombre) : chaque valeur y est rangée telle quelle (cahier du jalon 1, § 7.4,
 // lot 0b, tâche 12). Sans effet sur ce que voient les lecteurs des événements.
+// Noms des valeurs d'un événement, par type : ses attributs, puis la part lissée pour un tronc. Elles sont toutes écrites
+// par la même ligne (une écriture par nom, qui a vu tous les types) : une écriture réservée aux troncs n'avait encore rien
+// vu quand le moteur compilait evenement dans la chauffe, sur les seules avancées du rodage, et la première annonce d'un
+// tronc d'une partie le désoptimisait (exploration graine 8, appel au tic 3 000 : trois essais sur quatre, après la tâche
+// 13 du lot 0b, qui fait finir et renaître l'avancée du rodage à chaque cycle au lieu d'y revenir).
+const NOMS_EVENEMENT = TYPES.map((t, ty) => t.attributs.concat(ty === T_TRONC ? ['partLissee'] : []));
 for (let ty = 0; ty < NT; ty++) for (const cle of [null, 'absence', 'cause', 'avant']) {
-  const v = {}, noms = TYPES[ty].attributs.concat(ty === T_TRONC ? ['partLissee'] : [], cle === null ? [] : [cle]);
+  const v = {}, noms = NOMS_EVENEMENT[ty].concat(cle === null ? [] : [cle]);
   for (let r = 0; r < noms.length; r++) { v[noms[r]] = null; v[noms[r]] = 0; }
 }
 
 function evenement(monde, X, org, genre, poids, ty, b, date, duree, cle, valeur) {
-  const Pi = org.structPistes, Ty = TYPES[ty], noms = Ty.attributs, valeurs = {};
-  for (let r = 0; r < noms.length; r++) valeurs[noms[r]] = valeurAttribut(ty, r, Pi[b + P_A + r]);
-  if (ty === T_TRONC) valeurs.partLissee = Pi[b + P_PART];
+  const Pi = org.structPistes, Ty = TYPES[ty], noms = NOMS_EVENEMENT[ty], na = Ty.attributs.length, part = Pi[b + P_PART], valeurs = {};
+  for (let r = 0; r < noms.length; r++) valeurs[noms[r]] = r < na ? valeurAttribut(ty, r, Pi[b + P_A + r]) : part;
   if (cle !== null && valeur !== null) valeurs[cle] = valeur;
   // l'objet écrit d'un seul tenant, dans l'ordre des champs de publier (tic, type, puis les données), et chaque case de la
   // piste lue une fois : publier recopierait un second objet champ par champ, et l'interpréteur met en boîte chaque nombre
@@ -387,9 +430,12 @@ function evenement(monde, X, org, genre, poids, ty, b, date, duree, cle, valeur)
 // l'ancienne sinon. Une empreinte n'est jamais tronquée. Réserve trop petite (débordement compté) : une piste ancienne
 // vue à cette passe garde la plus petite de ses deux empreintes (les anciennes tenaient dans la réserve, la somme tient
 // donc encore) ; une piste ouverte à cette passe (pas encore confirmée, invisible) qui ne tient pas est abandonnée, sans
-// événement — elle sera rouverte quand la place reviendra.
-function compacter(X, org) {
+// événement — elle sera rouverte quand la place reviendra. Une piste appariée à cette passe compte les cellules de son
+// empreinte rangée qui sont à l'organisme, nées au plus tard à sa dernière observation (P_VIVANTES : fin immédiate) ; une
+// autre garde le compte de la passe où elle a été rangée.
+function compacter(monde, X, org) {
   const S = org.structEtat, Pi = org.structPistes, Ce = org.structCellules, neuf = X.poolNeuf, cap = neuf.length, np = S[E_NPISTES], usage = S[E_NCELLULES], n0 = X.npAvant;
+  const proprio = monde.proprio, nee = monde.ne, id = X.id;
   // une piste éteinte ne prend jamais la place d'une piste vivante : avec les vivantes, les éteintes occupent au plus la
   // moitié de la table et de la réserve des empreintes ; au-delà, la plus longtemps absente est oubliée d'abord (sans
   // débordement : ce n'est qu'un nom réservé)
@@ -416,8 +462,9 @@ function compacter(X, org) {
       if (k >= n0) { if (pos + nc > cap) continue; src = X.cPool; d0 = X.cDeb[c]; n = nc; }
       else if (!plein || nc <= n) { src = X.cPool; d0 = X.cDeb[c]; n = nc; }
     }
-    for (let a = 0; a < n; a++) neuf[pos + a] = src[d0 + a];
-    Pi[b + P_DEB] = pos; Pi[b + P_N] = n; pos += n;
+    const tvu = Pi[b + P_TVU]; let viv = 0;
+    for (let a = 0; a < n; a++) { const i = src[d0 + a]; neuf[pos + a] = i; viv += (proprio[i] === id ? 1 : 0) & (nee[i] <= tvu ? 1 : 0); }
+    Pi[b + P_DEB] = pos; Pi[b + P_N] = n; pos += n; Pi[b + P_VIVANTES] = c >= 0 ? viv : Pi[b + P_VIVANTES];
     if (w !== k) { const bw = w * NF; for (let f = 0; f < NF; f++) Pi[bw + f] = Pi[b + f]; }
     w++;
   }

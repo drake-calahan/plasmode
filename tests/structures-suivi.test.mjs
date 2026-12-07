@@ -11,6 +11,9 @@ import { evenementsReseau } from '../src/logique/structures/tableau.js';
 import { initialiserEtat, NE, E_TB, M, E_R_RELIES } from '../src/logique/structures/etat.js';
 import { mondeDessin, vivant, poserArete, veine, grain, tissu, tuer, coeur, passer, lire, parType, mondeMaille } from './aides-structures.mjs';
 import { E_NCELLULES } from '../src/logique/structures/etat.js';
+import { couperSegment } from '../src/logique/coupe.js';
+import { creerCorps, naitre } from '../src/logique/corps.js';
+import { ouverte } from '../src/logique/monde.js';
 
 const annonces = (d, types) => d.evenements.filter(e => (e.genre === 'premier' || e.genre === 'naissance') && types.includes(e.structure)).length;
 const reseau = (d, mesure) => d.evenements.filter(e => e.genre === 'reseau' && e.valeurs.mesure === mesure);
@@ -232,10 +235,14 @@ test('structures : sursis (une structure annoncée reste visible sans « retour 
   assert.ok(d.monde.tic - dernier > (SURSIS + MEMOIRE) * 10, 'publiée après la mémoire latente');
 });
 
-test('structures : sursis par type, long pour les types à éclipses (tronc, pont, charnière), court pour les autres', () => {
-  const SC = PARAMETRES.sursisCourt[0]; assert.ok(SC < SURSIS);
-  assert.deepEqual(TYPES.filter(t => t.eclipses).map(t => t.nom), ['tronc', 'pont', 'charniere']);
-  // un tronc et une empreinte (chaîne de 12 cellules maigres qui ont servi), annoncés, disparaissent à la même passe
+// Sursis selon D5 (cahier du jalon 1, § 7.4, lot 0b, tâche 13) : visible tant que l'absence ne dépasse pas 10 passes, pour
+// tous les types ; latente de 11 à 25 passes (de 11 à 55 pour Pont et Charnière), puis finie ; fin immédiate si une cellule
+// ou une arête de son empreinte a été coupée ou est morte depuis la dernière observation ; toute fin datée de la dernière
+// observation. (Avant D5 : 4 passes de sursis pour les types autres que Tronc, Pont et Charnière, et pas de fin immédiate.)
+test('structures : sursis D5, le même pour tous les types (un tronc et une empreinte absents restent visibles 10 passes, latents à la 11e)', () => {
+  assert.equal(SURSIS, 10, 'D5 : 10 passes');
+  // un tronc et une empreinte (chaîne de 12 cellules maigres qui ont servi), annoncés, disparaissent à la même passe, sans
+  // qu'aucune de leurs cellules meure ni qu'aucune de leurs arêtes soit coupée
   const d = ligne(), L = d.monde.L; tissu(d, 10, 42, 50, 48); const emp = [];
   for (let x = 15; x < 27; x++) { const e = poserArete(d, 45 * L + x, 45 * L + x + 1, 2, 0); d.monde.empreinte[e] = 0.8; emp.push(e); }
   let r = passer(d, 12); assert.equal(parType(r, 'tronc').length, 1, 'un tronc'); assert.equal(parType(r, 'empreinte').length, 1, 'une empreinte');
@@ -243,7 +250,101 @@ test('structures : sursis par type, long pour les types à éclipses (tronc, pon
   for (let k = 1; k <= SURSIS + 1; k++) {
     r = passer(d, 1);
     assert.equal(parType(r, 'tronc').length, k <= SURSIS ? 1 : 0, `tronc après ${k} passe(s) d'absence`);
-    assert.equal(parType(r, 'empreinte').length, k <= SC ? 1 : 0, `empreinte après ${k} passe(s) d'absence`);
+    assert.equal(parType(r, 'empreinte').length, k <= SURSIS ? 1 : 0, `empreinte après ${k} passe(s) d'absence`);
+  }
+});
+
+// chaque fin publiée depuis le rang n0 des événements cumulés est datée de la dernière observation de sa structure
+// (derniers : identité → tic), et sa durée va de sa naissance à cette observation
+function finsDatees(d, n0, derniers) {
+  const fins = d.evenements.slice(n0).filter(e => e.genre === 'fin');
+  for (const f of fins) {
+    assert.ok(f.id in derniers, `fin inattendue de ${f.id}`);
+    assert.equal(f.date, derniers[f.id], `${f.id} : fin datée de sa dernière observation`);
+    assert.equal(f.duree, (f.date - f.depuis) * d.monde.dt, `${f.id} : durée jusqu'à sa dernière observation`);
+  }
+  return fins;
+}
+
+test('structures : sursis D5 — un tronc tranché sort de la liste visible à la passe suivante, sa fin datée de sa dernière observation', () => {
+  // G1 – G2 par une veine de 15 cellules hors des disques : un tronc et un pont ; la coupe en détruit trois au milieu, les
+  // deux morceaux sont trop courts pour être des troncs (troncLongBas) : le tronc est absent à la passe suivante
+  const monde2 = () => { const d = mondeDessin(); grain(d, 15, 30); grain(d, 35, 30); coeur(d, 15, 30); d.cells = veine(d, [[15, 30], [35, 30]], 40, 2); return d; };
+  const d = monde2(); let r = passer(d, 12);
+  const T = parType(r, 'tronc'), P = parType(r, 'pont'); assert.equal(T.length, 1, 'un tronc'); assert.equal(P.length, 1, 'un pont');
+  const dernier = d.monde.tic, n0 = d.evenements.length;
+  assert.equal(couperSegment(d.monde, d.org, 25, 25, 25, 35), 3, 'trois cellules de la veine coupées');
+  r = passer(d, 1);
+  assert.equal(parType(r, 'tronc').length, 0, 'le tronc tranché quitte la liste visible à la passe suivante');
+  assert.equal(parType(r, 'pont').length, 0, 'le pont tranché aussi');
+  const fins = finsDatees(d, n0, { [T[0].id]: dernier, [P[0].id]: dernier });
+  assert.deepEqual(fins.map(f => f.id).sort(), [P[0].id, T[0].id].sort(), 'leurs fins sont publiées à cette passe');
+  assert.equal(fins.find(f => f.id === T[0].id).depuis, T[0].depuis);
+  // la même absence sans coupe (la veine sort du masque, ses cellules restent) : le tronc reste visible, en sursis
+  const s = monde2(); passer(s, 12); regler(s, s.cells, 0, 0); r = passer(s, 1);
+  assert.deepEqual(parType(r, 'tronc').map(t => t.manques), [1], 'sans coupe : en sursis, toujours visible');
+});
+
+test('structures : sursis D5 — une arête de l\'empreinte coupée depuis la dernière observation (diagonale fermée par un autre organisme) finit la structure absente aussitôt', () => {
+  // un tronc en diagonale ; sa veine sort du masque (absent) ; une cellule d'un autre organisme naît au coin d'une de ses
+  // diagonales, qu'elle ferme (monde.js, fermerCoins)
+  const essai = coin => {
+    const d = mondeDessin(); const rival = creerCorps(d.monde, { nom: 'rival' });
+    grain(d, 15, 20); grain(d, 32, 37); coeur(d, 15, 20); d.cells = veine(d, [[15, 20], [32, 37]], 40, 2);
+    let r = passer(d, 12); const T = parType(r, 'tronc'), P = parType(r, 'pont'); assert.equal(T.length, 1, 'un tronc'); assert.equal(P.length, 1, 'un pont');
+    const dernier = d.monde.tic, n0 = d.evenements.length, L = d.monde.L;
+    regler(d, d.cells, 0, 0);
+    r = passer(d, 1, () => { if (coin) naitre(d.monde, rival, 28 * L + 24, 1); });   // coin de la diagonale (23, 28) – (24, 29)
+    assert.equal(ouverte(d.monde, 28 * L + 23, 4), !coin, coin ? 'la diagonale est fermée' : 'la diagonale est ouverte');
+    const fins = finsDatees(d, n0, { [T[0].id]: dernier, [P[0].id]: dernier }).map(f => f.id).sort();
+    return { visibles: r.structures.filter(s => s.type === 'tronc' || s.type === 'pont').map(s => s.id).sort(), fins, ids: [P[0].id, T[0].id].sort() };
+  };
+  const sans = essai(false), avec = essai(true);
+  assert.deepEqual(sans.visibles, sans.ids, 'sans coupe : tronc et pont en sursis, toujours visibles'); assert.deepEqual(sans.fins, []);
+  assert.deepEqual(avec.visibles, [], 'diagonale coupée : le tronc et le pont quittent la liste à la passe suivante');
+  assert.deepEqual(avec.fins, avec.ids, 'leurs fins sont publiées à cette passe');
+});
+
+// une avancée : un front de six cellules qui gagne une colonne par passe (arêtes de conductance 2, sous le masque des
+// veines), puis s'arrête ; ses cellules vieillissent (avanceeAge passes) et l'avancée n'est plus observée, sans qu'aucune
+// de ses cellules meure ni qu'aucune de ses arêtes soit coupée
+function avanceeQuiSArrete(colonnes) {
+  const d = mondeDessin(); grain(d, 15, 30); coeur(d, 15, 30); passer(d, 1);
+  const L = d.monde.L; let x = 20;
+  passer(d, colonnes, () => {
+    for (let y = 27; y <= 32; y++) { const i = vivant(d, x, y); if (y > 27) poserArete(d, i - L, i, 2); if (x > 20) poserArete(d, i - 1, i, 2); }
+    x++;
+  });
+  return d;
+}
+test('structures : sursis D5 — une avancée absente 10 passes reste visible ; 11, latente ; 26, finie, datée de sa dernière observation', () => {
+  const d = avanceeQuiSArrete(12);
+  let r = lire(d); const A = parType(r, 'avancee'); assert.equal(A.length, 1, 'une avancée annoncée'); const id = A[0].id, n0 = d.evenements.length;
+  let dernier = d.monde.tic, absence = 0;
+  for (let k = 0; k < 60 && absence < 27; k++) {
+    r = passer(d, 1);
+    const a = parType(r, 'avancee').find(s => s.id === id), fin = d.evenements.slice(n0).filter(e => e.genre === 'fin' && e.id === id);
+    if (absence === 0 && a && a.manques === 0) { dernier = d.monde.tic; continue; }   // encore observée (le front s'efface)
+    absence = (d.monde.tic - dernier) / 10;
+    if (absence <= 10) { assert.ok(a, `absente ${absence} passe(s) : visible`); assert.equal(a.manques, absence); }
+    else assert.equal(a, undefined, `absente ${absence} passes : latente, plus visible`);
+    assert.equal(fin.length, absence >= 26 ? 1 : 0, `absente ${absence} passes : ${absence >= 26 ? 'finie' : 'pas encore finie'}`);
+  }
+  assert.equal(absence, 27, 'suivie jusqu\'à 27 passes d\'absence');
+  finsDatees(d, n0, { [id]: dernier });
+});
+
+test('structures : sursis D5 — un pont absent 55 passes reste latent ; 56, il finit (le tronc à 26), datés de leur dernière observation', () => {
+  const d = ligne(); let r = passer(d, 15);
+  const P = parType(r, 'pont'), T = parType(r, 'tronc'); assert.equal(P.length, 1, 'un pont'); assert.equal(T.length, 1, 'un tronc');
+  const dernier = d.monde.tic, n0 = d.evenements.length;
+  regler(d, d.cells, 0, 0);                         // la veine sort du masque : ses cellules et ses arêtes restent
+  for (let a = 1; a <= 57; a++) {
+    r = passer(d, 1);
+    const fins = finsDatees(d, n0, { [P[0].id]: dernier, [T[0].id]: dernier });
+    assert.equal(parType(r, 'pont').length, a <= SURSIS ? 1 : 0, `pont absent ${a} passe(s)`);
+    assert.equal(fins.filter(f => f.id === P[0].id).length, a >= 56 ? 1 : 0, `pont absent ${a} passe(s) : ${a >= 56 ? 'fini' : 'pas encore fini'}`);
+    assert.equal(fins.filter(f => f.id === T[0].id).length, a >= 26 ? 1 : 0, `tronc absent ${a} passe(s) : ${a >= 26 ? 'fini' : 'pas encore fini'}`);
   }
 });
 

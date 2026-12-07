@@ -181,7 +181,8 @@ un détecteur dans `detecteurs.js`.
 
 Les types « lents » (pont, charnière, plexus, fourche, étoile, isthme) attendent `tenue` (8 s) d'observation
 avant l'annonce, les autres `dureeMin` (5 s). Les ponts et charnières ont une mémoire latente longue
-(`memoireCoupe`, 45 passes) : ils cessent d'en être dès qu'une liaison se ferme ailleurs, puis le redeviennent.
+(`memoireCoupe`, 45 passes : latents de 11 à 55 passes d'absence) : ils cessent d'en être dès qu'une liaison se ferme
+ailleurs, puis le redeviennent.
 
 ### 4.1 Charnière : la définition retenue
 
@@ -206,11 +207,36 @@ Une piste est une structure suivie d'une passe à l'autre. Pour chaque type, dan
 2. Les candidats **forts** restants ouvrent des pistes.
 3. **Bilan** : une piste est **confirmée** (annoncée) après `confirme` (3) observations fortes et la tenue de son type,
    comptée en tics entiers. Si elle recouvre alors à 30 % (`reprise`) une piste latente du même type, elle en reprend
-   l'identité et la date de naissance (événement « retour »). Absente, une piste confirmée reste **visible** pendant
-   son sursis — `sursis` (10) passes pour les types à éclipses (tronc, pont, charnière), `sursisCourt` (4) pour les
-   autres — sans événement, puis devient **latente** (cachée, elle garde son identité si elle revient) pendant
-   `memoire` (15) passes (45 pour les ponts et charnières), puis elle **finit** ; une piste non confirmée
-   absente finit tout de suite. Un changement de classe demande `classeDelai` (3) passes consécutives.
+   l'identité et la date de naissance (événement « retour »). **Sursis selon D5** (cahier du jalon 1, § 7.4, lot 0b,
+   tâche 13) : absente, une piste confirmée reste **visible** tant que son absence ne dépasse pas `sursis` (10) passes,
+   quel que soit son type, sans événement, puis devient **latente** (cachée, elle garde son identité si elle revient)
+   pendant `memoire` (15) passes — latente de 11 à 25 passes d'absence ; `memoireCoupe` (45) pour les ponts et
+   charnières, de 11 à 55 —, puis elle **finit**, datée de sa dernière observation ; une piste non confirmée absente
+   finit tout de suite. **Fin immédiate** (`finImmediate`, 1) : une piste confirmée absente dont une cellule de
+   l'empreinte est morte, ou dont une arête entre deux cellules de l'empreinte a été coupée, depuis sa dernière
+   observation finit aussitôt, datée de cette observation (structure visible ou latente). Une cellule est morte si elle
+   n'est plus à l'organisme ou si elle y est née de nouveau (`monde.ne` après la dernière observation) : le rangement
+   compte, pour chaque piste appariée, les cellules de son empreinte qui sont à l'organisme et nées au plus tard à sa
+   dernière observation (champ de piste `P_VIVANTES`) ; ce compte ne peut que baisser, et il baisse dès que l'une d'elles
+   meurt (une cellule de gisement qui n'était pas au corps, dans l'empreinte d'un delta, n'y compte pas). Une arête est
+   coupée si elle s'est fermée : entre deux cellules vivantes de l'organisme, un côté reste ouvert (les murs ne changent
+   pas), une diagonale se ferme quand une cellule d'un autre organisme prend l'un de ses coins (`monde.js`,
+   `fermerCoins`), née depuis l'observation alors que l'autre coin n'en était pas une. Une veine qui maigrit (conductance
+   sous le seuil, jusqu'à 0) ne coupe rien : la structure qu'elle portait est absente et garde son sursis. Pendant une
+   passe à détection incomplète (§ 6.3), une structure coupée quitte la liste visible (latente) et sa fin attend la
+   passe complète suivante. La fin immédiate ne vaut que pour une structure **absente** (révision 3, tableau des
+   décisions : « fin immédiate d'une structure absente coupée ou morte ») : un tronc tranché dont un morceau reste assez
+   long pour être un tronc est apparié à ce morceau par recouvrement et continue sous son nom, raccourci (veine de
+   40 cellules coupée en son milieu : le tronc garde un morceau de 15 cellules, observé, et le pont, absent, finit à la
+   passe suivante ; `tests/structures-suivi.test.mjs` coupe une veine de 15 cellules, dont les deux morceaux sont trop
+   courts). Dans la partie de référence (graines 7, 8 et 9, joueur scripté ; au tic 3 000, commande `couper` de 6
+   cellules de long, perpendiculaire au plus long tronc visible, en son milieu), le morceau resté du côté du cœur est
+   apparié à la passe suivante : le tronc reste visible 22 à 23 passes après la coupe, puis il quitte la liste sans
+   événement de fin (graine 7 : observé 10 passes encore sur un morceau de 7 cellules d'empreinte au lieu de 19, puis 10
+   passes de sursis ; la fin immédiate n'y joue pas, aucune cellule de l'empreinte du morceau n'étant morte). Avant D5, la révision 3 et le portage gardaient 4 passes de sursis (`sursisCourt`, retiré) pour les types
+   autres que tronc, pont et charnière (les types « à éclipses », drapeau retiré du registre), et remettaient la fin
+   immédiate au J2 : D5 l'emporte. Le réglage `finImmediate` 0 rend la règle du prototype (`tools/parite-structures.mjs`).
+   Un changement de classe demande `classeDelai` (3) passes consécutives.
    **Nom réservé** (ajout du portage) : une structure finie devient une piste **éteinte** — invisible, jamais appariée —
    qui garde son nom, son empreinte et sa dernière observation pendant `memoireNom` (300) passes. Une piste confirmée
    sans reprise qui est la même structure (même type ; même clé pour un delta, sinon au moins `renom` (80 %) des
@@ -249,7 +275,8 @@ troncs. Les ponts et charnières la gardent aussi (avec 3, leurs retours montent
 partie).
 Pour les autres types, un sursis long n'ôte aucun retour et montre longtemps ce qui n'est plus observé (part des passes
 d'affichage sans observation, sursis 10 : avancées 45,5 % dans la partie et 52,9 % dans l'obstacle, plexus 52,6 %,
-empreintes 16,9 %, boucles 14,8 %, deltas 14,2 %, contre 5,5 % pour les troncs). `sursisCourt` vaut 4, la plus petite
+empreintes 16,9 %, boucles 14,8 %, deltas 14,2 %, contre 5,5 % pour les troncs). `sursisCourt` valait 4 (retiré par D5,
+qui donne à tous les types le sursis de 10 passes : voir le bilan ci-dessus, et § 10.4 pour les mesures après D5), la plus petite
 valeur pour laquelle aucun de ces types ne dépasse 0,2 retour par structure annoncée dans les trois configurations
 mesurées d'abord (avec 3, deux avancées sur six reviennent dans l'obstacle, 0,33) ; avec 4, les avancées sont affichées
 sans être observées 28,2 % du temps dans la partie, 41,8 % dans l'obstacle, 23,9 % avec le bruit, les plexus 30,8 %, les
@@ -431,7 +458,8 @@ Chaque écart a sa cause, vérifiée en la retirant :
    commun.
 
 Avec les réglages du portage (`--reglages portage` : 452 événements contre 476, 238 en commun), chaque écart vient d'un
-réglage (`--regle` pour l'attribuer) : **sursis 10 et sursisCourt 4** (structures visibles plus longtemps : 9 401
+réglage (`--regle` pour l'attribuer) : **sursis 10 et sursisCourt 4** (mesure faite avant D5, qui a retiré `sursisCourt`
+et ajouté la fin immédiate, que `--reglages prototype` retire aussi : `finImmediate` 0 ; structures visibles plus longtemps : 9 401
 présences de troncs au lieu de 9 090 ; avec le seul nom réservé retiré, 37 retours au lieu de 60 et 302 événements en
 commun) ; **nom réservé après la fin** (`memoireNom` 300 : la même structure revenue reprend son nom ; avec les seuls
 sursis du prototype, 138 naissances au lieu de 179, 101 retours au lieu de 60, 360 en commun) ; **démentis** : aucun
@@ -696,6 +724,32 @@ Restes :
   scène de croissance donne 673 octets par passe en tout (v2 : 4 428), « hors tableau, suivi et événements » −65 (v2 :
   2 969) et 210 dans les passes sans événement (v2 : 360) : la mesure de l'essai ci-dessus tranche.
 
+#### Lot 0b, tâche 13 : sursis selon D5 (cahier du jalon 1, § 7.4)
+
+La règle est décrite au § 5 (bilan). Essais (`tests/structures-suivi.test.mjs`, vus échouer sur le code d'avant : une
+avancée absente devenait latente à la 5e passe, un tronc tranché restait visible, en sursis) : un tronc tranché (coupe
+de 3 cellules au milieu d'une veine de 15) et le pont qu'il portait sortent de la liste à la passe suivante, leurs fins
+datées de leur dernière observation, alors que la même absence sans coupe garde le tronc visible ; une diagonale de leur
+veine fermée par une cellule d'un autre organisme fait de même ; une avancée absente 10 passes reste visible, latente à
+la 11e, finie à la 26e ; un pont absent 55 passes reste latent, fini à la 56e (le tronc de la même veine à la 26e) ;
+chaque fin est datée de la dernière observation. Chacune des deux parties de la fin immédiate est nécessaire à un essai :
+sans les cellules, l'essai du tronc tranché échoue ; sans les arêtes, celui de la diagonale fermée.
+
+Deux effets dans la chauffe et le moteur. L'avancée du rodage, qui meurt et renaît par cycles de 8 passes, finit
+désormais à chaque cycle et renaît sous un nom neuf (640 naissances et 643 fins d'avancées dans la chauffe, au lieu de 16
+naissances, 18 fins et 624 retours) ; evenement, appelé deux fois plus, y est compilé par le moteur, sur ces seules avancées : son écriture de
+la part lissée, réservée aux troncs, n'avait alors rien vu, et la première annonce d'un tronc d'une partie le
+désoptimisait (exploration graine 8 avec un appel au tic 3 000 : trois essais sur quatre, au tic 3 292). Toutes les
+valeurs d'un événement passent désormais par la même écriture (NOMS_EVENEMENT : les attributs, puis la part lissée d'un
+tronc) : aucune désoptimisation sur six essais, ni dans la partie graine 1 (trois essais) ni dans l'exploration graine 8
+sans appel (deux essais).
+
+Constat, hors du lot : la squelettisation lie les cellules 8-voisines du masque sans lire l'ouverture des diagonales
+qu'un autre organisme ferme (seuls les coins de mur sont lus : `coupesDe`, extraction.js). Une diagonale d'un tronc
+fermée par une cellule d'un rival ne coupe donc pas le tronc aux yeux de la détection : il reste observé (14 cellules,
+trois passes de suite, dans le monde dessiné de l'essai) et la fin immédiate, qui ne vaut que pour une structure
+absente, ne joue pas.
+
 ### 10.4 Stabilité — `node tools/stabilite-structures.mjs --scene jeu|obstacle [--bruit 0.15]`
 
 Mesures après 30 s, à chaque passe ; persistance du squelette dans les deux sens (cellules de t + 1 présentes à une
@@ -853,7 +907,8 @@ D'où viennent les passes longues qui restent :
 
 | écart | raison |
 |---|---|
-| sursis 10 passes au lieu de 3 pour les types à éclipses (tronc, pont, charnière), `sursisCourt` 4 pour les autres | retours d'un tronc dans la liste visible sous 0,2 par tronc annoncé ; les autres types n'ont aucun retour de moins avec un sursis long et sont montrés plus longtemps sans être observés (§ 5, § 10.4) |
+| sursis 10 passes au lieu de 3, pour tous les types (D5 ; jusqu'à la tâche 13 du lot 0b : `sursisCourt` 4 pour les types autres que tronc, pont et charnière) | retours d'un tronc dans la liste visible sous 0,2 par tronc annoncé (§ 5, § 10.4) ; un seul sursis pour tous les types : décision D5, qui l'emporte sur la révision 3 |
+| fin immédiate d'une structure absente dont une cellule ou une arête de l'empreinte a été coupée ou est morte depuis sa dernière observation (`finImmediate` 1 ; prototype : 0) | D5 : une structure tranchée ou morte quitte la liste à la passe suivante au lieu d'y rester son sursis (§ 5) |
 | nom réservé après la fin (`memoireNom`, 300 passes) : la même structure qui revient reprend son nom (« retour ») | le nom ne change plus sur une veine immobile : renaissances de ponts 12,3 % → 0, de charnières 10,2 % → 0 (§ 5, § 10.4) |
 | démentis : une coupe (pont, charnière) et une boucle, un tronc et une empreinte, visibles, jamais affichés sur les mêmes cellules ; celle qui est en sursis devient latente | deux affirmations contraires à l'écran (partie 56, obstacle 126 passes × paires coupe et boucle → 0, mesure du § 10.4) ; prix : retours de ponts dans l'obstacle 0,12 → 0,39, de charnières 0,03 → 0,19 (§ 5) |
 | `reamincir` après l'élagage | squelette mince : pas de boucle sans aire comptée comme un cycle sans face (§ 2, § 10.1) |

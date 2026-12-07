@@ -39,12 +39,13 @@ export const E_C_SIG = rang(), E_C_RES = rang(), E_C_PASSE = rang(), E_C_TIC = r
 export const NE = r;
 
 // champs d'une piste ; P_ETEINTE : 1 pour une structure finie dont le nom reste réservé (memoireNom passes) à la même
-// structure si elle revient — invisible, jamais appariée, oubliée la première quand la place manque
+// structure si elle revient — invisible, jamais appariée, oubliée la première quand la place manque ; P_VIVANTES : cellules
+// de l'empreinte rangée qui étaient à l'organisme, nées au plus tard à P_TVU, quand elle a été rangée (fin immédiate, D5)
 r = 0;
 export const P_TYPE = rang(), P_NUM = rang(), P_T0 = rang(), P_TVU = rang(), P_VUES = rang(), P_FORTES = rang(), P_MANQUES = rang(),
   P_CONFIRME = rang(), P_LATENT = rang(), P_VU = rang(), P_ABSORBE = rang(), P_FINI = rang(), P_CLE = rang(), P_CLASSE = rang(),
   P_CLASSE_VUE = rang(), P_CLASSE_N = rang(), P_CLASSE_OBS = rang(), P_PART = rang(), P_FLUX = rang(), P_FLUX_REF = rang(), P_TABSENT = rang(),
-  P_DEB = rang(), P_N = rang(), P_FORT = rang(), P_CAND = rang(), P_ETEINTE = rang(), P_A = rang(NA);
+  P_DEB = rang(), P_N = rang(), P_FORT = rang(), P_CAND = rang(), P_ETEINTE = rang(), P_VIVANTES = rang(), P_A = rang(NA);
 export const NF = r;
 
 /** Valeurs d'un organisme neuf, posées à sa première passe (un champ d'organisme naît rempli de zéros). */

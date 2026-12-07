@@ -40,7 +40,7 @@ for (let a = 0; a < args.length; a++) {
   else if (v === '--regle') for (const kv of x.split(',')) { const [k, w] = kv.split('='); o.regle[k] = +w; } else throw new Error(`option inconnue ${v}`);
 }
 const { detecter, DEFAUTS } = await import(pathToFileURL(path.join(path.resolve(o.proto), 'detecter.mjs')).href);
-const REGLAGES_PROTOTYPE = { sursis: DEFAUTS.grace, sursisCourt: DEFAUTS.grace, dementis: 0, memoireNom: 0, fourcheCosMin: DEFAUTS.steinerCosMin, fourcheCosMax: DEFAUTS.steinerCosMax, fourcheCosMinBas: DEFAUTS.steinerCosMinBas, maxTerminaux: DEFAUTS.maxTerminaux, tableauPeriode: 1, tableauDerive: 0 };
+const REGLAGES_PROTOTYPE = { sursis: DEFAUTS.grace, dementis: 0, finImmediate: 0, memoireNom: 0, fourcheCosMin: DEFAUTS.steinerCosMin, fourcheCosMax: DEFAUTS.steinerCosMax, fourcheCosMinBas: DEFAUTS.steinerCosMinBas, maxTerminaux: DEFAUTS.maxTerminaux, tableauPeriode: 1, tableauDerive: 0 };
 const TYPES = ['tronc', 'delta', 'boucle', 'pont', 'charniere', 'plexus', 'fragment', 'avancee', 'fourche', 'etoile'];
 // lexique unique (consigne 7) : le prototype garde ses noms et ses préfixes ; on les traduit ici dans ceux du portage
 const NOM_PORTAGE = { articulation: 'charniere', front: 'avancee', steiner: 'fourche' }, PREFIXE_PORTAGE = { PA: 'CH', FR: 'AV', S: 'FO' };
