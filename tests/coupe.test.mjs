@@ -133,6 +133,11 @@ function manques(c, k, temoin, coupe) {
 // échec comme à bad09e5, pour la cause écrite plus haut (correction 3, règle 5873746) : à 510 s, boucle retenue
 // (85, 66)-(86, 67), sa route porte déjà 0,30 et 0,33 dans le témoin, + 0,006 pour 0,252 coupé. Elle passait à 4ef07ff
 // seulement parce que l'ancienne détresse (dès le tic 10) faisait diverger la partie. Seuil inchangé : au directeur.
+// Arbitrage 5 du directeur sur la correction 5 (07/12, 18 h 45) : même méthode que pour le trésor à deux nutriments ;
+// l'essai reste sur ses 5 graines et son seuil, sans contournement, et son rouge part au bilan du J1. Correction 6 : la
+// cause est vérifiée une quatrième fois à HEAD (copie jetable, la seule règle 5873746 retirée, un délié absorbe de
+// nouveau : l'essai passe sur ses 5 graines) ; avec les règles du jeu, graine 1, 510 s, (85, 66)-(86, 67), + 0,006 pour
+// 0,252 coupé (seuil 0,025), graines 2 à 5 contournées.
 test('émergence : la coupe d\'une vraie boucle est contournée, celle d\'un pont ne l\'est pas, sur le même instantané (5 graines)', () => {
   const echecs = [];
   for (const graine of [1, 2, 3, 4, 5]) try {
