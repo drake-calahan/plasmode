@@ -14,7 +14,7 @@ import { parametres } from '../src/logique/parametres.js';
 // Arbitrage 5 du directeur sur le lot 0a : retenueLobe vaut 1 par défaut, en jeu comme dans les essais, et J1-27 se juge
 // ainsi. J1-27 se juge au plafond de 60 S que le cahier lui donne : depuis la chronique recalée (arbitrage 2 du directeur
 // sur la correction du lot A), le plafond de l'acte I du jeu est 15 S, et la scène reçoit plafondActeI = 60 ; le même
-// essai joué à 15 S est publié pour information (docs/v2/j1/lot-a.md, section « Correction 2 »).
+// essai est aussi joué à la valeur du jeu, sans surcharge (arbitrage 6 du directeur sur la correction 2 du lot A).
 const PLAFOND = 60, GRAINES = [1, 2, 3, 4, 5], SURCHARGES = { plafondActeI: 60 };
 
 test('acte I : le plafond du trésor de sucre vaut 15 S au jeu (chronique recalée) ; 60 (J1-27) et 120 (repli « puits éteint ») restent permis, toute autre valeur est refusée', () => {
@@ -49,8 +49,8 @@ test('J1-27 : la scène disqueNourri dépend de la graine (bruitLongueur 0,15 pa
  * et son annonce, prélèvement et brûlé pendant le repu, remplissage moyen du Lobe gras pendant le repu, prélèvement au
  * tic qui suit une dépense de 15 % du plafond, plus grand écart relatif de matière.
  */
-function jouerDisque(graine) {
-  const { monde, org } = sceneDisqueNourri({ graine, surcharges: SURCHARGES }), E = org.etat, H = E.coeurs[0], P = org.P, depart = matiere(monde, 0), sortie = new Int32Array(64);
+function jouerDisque(graine, PLAFOND = 60, surcharges = SURCHARGES) {
+  const { monde, org } = sceneDisqueNourri({ graine, surcharges }), E = org.etat, H = E.coeurs[0], P = org.P, depart = matiere(monde, 0), sortie = new Int32Array(64);
   const r = { tPlein: -1, tRepu: -1, annonces: [], prisRepu: 0, ticsRepu: 0, lobe: 0, apresDepense: -1, ecart: 0, gaspille: 0 };
   let vus = 0, tDepense = -1;
   for (let t = 0; t < 4000 && (tDepense < 0 || monde.tic <= tDepense + 1); t++) {
@@ -95,6 +95,16 @@ function jugerDisque(graine, r, afficher = false) {
 
 test('J1-27 : disque nourri, plafond 60 S, graines 1 à 5 : repu au plus 3 pouls après le trésor plein, puits éteint, Lobe plein, reprise après une dépense, matière exacte', () => {
   for (const graine of GRAINES) jugerDisque(graine, jouerDisque(graine), true);
+});
+
+test('J1-27 : disque nourri, à la valeur du jeu (plafondActeI par défaut, 15 S), graines 1 à 5 : mêmes seuils', () => {
+  const plafond = parametres().plafondActeI;
+  assert.equal(plafond, 15);
+  for (const graine of GRAINES) {
+    const r = jouerDisque(graine, plafond, {});
+    assert.equal(sceneDisqueNourri({ graine }).org.P.plafondActeI, plafond, 'sans surcharge');
+    jugerDisque(graine, r, true);
+  }
 });
 
 test('J1-27 : la mutation ψ = res/(capR·m) dans le Lobe gras fait échouer le test', () => {
