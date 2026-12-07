@@ -33,7 +33,9 @@ La passe de l'organisme o a lieu une fois par seconde, d'un seul tenant, aux tic
 la passe de tous les organismes par numéro croissant, pour les essais et les outils). Pour chaque organisme : `preparer` (seuils à l'échelle de son Dmax, liste de ses cellules **par indice**, cœur, compteurs de
 débordement à zéro), l'extraction (9 étapes), l'analyse (4), les détecteurs (12, dans l'ordre du registre `types.js`),
 le tableau de bord, le suivi, les records du réseau. Les seuils de conductance (seuilHaut, seuilBas, plexusEpais,
-plexusEpaisBas) sont donnés pour Dmax = 400 et multipliés par Dmax / 400 de l'organisme.
+plexusEpaisBas) sont donnés pour Dmax = 400 et multipliés par Dmax / 400 de l'organisme : avec le Dmax du corps
+(3 600), le masque brut prend une cellule à D ≥ 72 et la garde tant qu'elle tient D ≥ 36 (d = D/Dmax ≥ 0,02 et 0,01,
+cahier du jalon 1, § 7.4, tâche 9 ; `tests/etat.test.mjs`).
 
 ## 2. Extraction du graphe des veines (`extraction.js`)
 

@@ -1090,7 +1090,31 @@ autres gardent leur nom. Absents du prototype : `perte`, `poidsFlux`, `tauRevenu
   `baryY`, `bilan` { `cumul`, `cumulDelie`, `cumulPouls`, `ecart`, `arrondi` }, et les interrupteurs des replis dans
   `org.P`. Le harnais `harnaisInstantane` (tests/aides.mjs) : un instantané pris à chacun des 10 tics d'une seconde,
   repris dans un monde neuf, donne 500 tics identiques à la partie continue (empreintes comparées tous les 50 tics ;
-  `tests/etat.test.mjs`).
+  `tests/etat.test.mjs`). Les champs déclarés ajoutés par le lot 0b (cahier, § 7.4, tâche 9, reste) : `org.revele`
+  (champ d'organisme), `intentions`, `numeroIntention`, `visee` et `jetons` { etat, fin, x, y, type } dans `org.etat`,
+  le tic de naissance ne0 (champ `ne`), le cap et l'écart (champs `capX`, `capY`, `ecart`), `cran`, `curiosite`,
+  `garde`, `verrous` { cran, curiosite, garde, phaseRelais } et `entretien1` dans `org.etat`, les débordements des
+  capacités des structures (`org.structEtat`, rangs `E_DEBORDE` et `E_DEBORDE_PASSE`), le masque des veines
+  (`monde.masqueVeine` : entrée à D ≥ 72, maintien à D ≥ 36 pour Dmax 3 600, soit d = D/Dmax ≥ 0,02 et 0,01 ;
+  docs/v2/structures.md, § 2) et le suivi des structures (`org.structPistes`, `org.structCellules`). Le dernier
+  squelette n'est pas un champ : la passe d'un organisme se fait d'un seul tenant, à un tic (§ 7.4, tâche 6), et ne
+  laisse d'une passe à l'autre que ces champs ; les tableaux de travail des structures se refont (les caches des sites
+  et des distances sont marqués à refaire après une restauration). Les tronçons du squelette, gardés en champ
+  `org.troncons` pour la trame, sont du lot A. Le harnais aux tics choisis `harnaisPrises` (tests/aides.mjs) prend
+  l'instantané après les commandes du tic (la file d'attente en est) : sur la scène `sceneTousLesChamps`, onze
+  instantanés dans chacune des deux fenêtres de 60 tics qui précèdent le renouvellement du bruit (1 200 tics) et la fin
+  de la ronde (1 800 tics), tous les restes modulo 10, chacun repris pour 200 tics identiques (empreintes tous les 20
+  tics). Cette
+  scène, à l'acte I, fait changer chaque champ déclaré au moins une fois en 2 000 tics : quatre organismes (le joueur
+  au cap continu, un second, un affamé qui meurt, un figé au sucre périssable dont la part déliée reçoit un cœur
+  provisoire qui fond ensuite dans un cœur plein), les commandes regler, viser, remplacer, rappeler, couper et la
+  dépense d'essai, un gisement épuisé et un gisement posé en cours de partie, des capacités du suivi réduites pour
+  que les débordements comptent. Les exclus sont listés dans le test avec leur raison et ne changent jamais en place :
+  constantes du monde et du lieu (L, H, K, dt, graine, bruitLongueur, regles, acte, fiche d'un gisement, identité et
+  nombre des organismes), paramètres hors de REGLE_PAR, `entretien1`, `alea` (aucune règle ne tire au hasard),
+  `reduction` (soupape du transport), `gaspille` (aucune règle n'y verse) et les champs des notions d'après : `garde`,
+  `verrous.garde`, `verrous.phaseRelais`, `coeurs[].deplacement`, `coeurs[].phase` (celle des relais) et le nombre de
+  jetons.
 - **Aucune allocation dans un tic**, sauf les événements publiés et ce que crée une commande (son entrée au journal,
   l'intention qu'elle pose), que personne ne vide dans la logique. Mesure (`node --expose-gc tools/alloc.mjs`) : la
   croissance de l'espace des objets jeunes de V8 pendant le tic seul, qui compte tout objet qu'alloue le code

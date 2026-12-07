@@ -1,5 +1,5 @@
-// État déclaré et instantané (cahier du jalon 1, § 7.3, tâche 9, part 0a), restes du contrôle du corps (restaurer,
-// naitre et semer, ajouter, soumettre) et tri déterministe (trier, alea.js).
+// État déclaré et instantané (cahier du jalon 1, § 7.3, tâche 9, part 0a ; § 7.4, tâche 9, reste), restes du contrôle
+// du corps (restaurer, naitre et semer, ajouter, soumettre) et tri déterministe (trier, alea.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -11,7 +11,10 @@ import { creerCorps, naitre, nouveauCoeur } from '../src/logique/corps.js';
 import { celluleCoeur } from '../src/logique/coeur.js';
 import { semer } from '../src/logique/scenes.js';
 import { trier } from '../src/logique/alea.js';
-import { harnaisInstantane, mondeTrois, reference } from './aides.mjs';
+import { harnaisInstantane, harnaisPrises, mondeTrois, reference, sceneTousLesChamps } from './aides.mjs';
+import { passeStructures } from '../src/logique/structures/index.js';
+import { NE, NF, E_DEBORDE, E_DEBORDE_PASSE, DEBORDEMENTS } from '../src/logique/structures/etat.js';
+import { REGLE_PAR } from '../src/logique/parametres.js';
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 
@@ -157,4 +160,174 @@ test('tri déterministe : la recherche de « .sort( » dans src/logique/ ne trou
   parcourir(racine);
   assert.ok(trouves.length >= 1, 'empreinte trie les clés');
   for (const t of trouves) assert.ok(t === 'alea.js:trier' || t === 'alea.js:empreinte', `.sort( hors de trier et d'empreinte : ${t}`);
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Lot 0b, tâche 9, reste : état déclaré complet et instantané étendu (cahier du jalon 1, § 7.4)
+
+test('état déclaré du jalon 1 (lot 0b) : revele, intentions, jetons, ne, capX/capY/ecart, verrous, cran, curiosite, garde, debordements, masque des veines et suivi des structures sont dans l\'instantané', () => {
+  const { monde, avantTic } = sceneTousLesChamps();
+  for (let t = 0; t < 120; t++) { avantTic(monde, monde.tic); avancer(monde); }
+  const s = instantane(monde), N = monde.N, K = monde.K;
+  for (const nom of ['ne', 'capX', 'capY', 'ecart', 'masqueVeine']) assert.equal(s.champs[nom]?.length, N, `champ ${nom}`);
+  const X = monde.travail.structures;
+  for (const o of s.organismes) {
+    const org = monde.organismes[o.id], E = o.etat;
+    assert.equal(o.revele?.length, org.revele.length, 'revele');
+    assert.equal(o.structEtat?.length, NE, 'structEtat (compteurs, records, débordements, tableau de bord)');
+    assert.equal(o.structPistes?.length, X.P.maxPistes * NF, 'structPistes (le suivi)');
+    assert.equal(o.structCellules?.length, X.P.cellulesPistes, 'structCellules (les empreintes du suivi)');
+    assert.ok(Array.isArray(E.intentions) && Number.isInteger(E.numeroIntention) && Number.isInteger(E.visee), 'intentions, numeroIntention, visee');
+    assert.equal(E.jetons.length, 2, 'deux jetons à l\'acte I');
+    for (const j of E.jetons) assert.deepEqual(Object.keys(j).sort(), ['etat', 'fin', 'type', 'x', 'y']);
+    for (const nom of ['cran', 'curiosite', 'garde']) assert.equal(typeof E[nom], 'number', nom);
+    assert.deepEqual(Object.keys(E.verrous).sort(), ['cran', 'curiosite', 'garde', 'phaseRelais']);
+    assert.equal(E.entretien1.length, K, 'entretien1');
+    // les débordements : cumul depuis le début et nombre à la dernière passe, un par capacité (etat.js)
+    assert.ok(E_DEBORDE + DEBORDEMENTS.length <= NE && E_DEBORDE_PASSE + DEBORDEMENTS.length <= NE, 'debordements dans structEtat');
+  }
+});
+
+test('masque des veines : une cellule y entre quand sa plus forte arête atteint D 72 (d = D/Dmax ≥ 0,02 à Dmax 3 600), y reste tant qu\'elle tient D 36 (0,01) et en sort dessous ; le masque passe d\'une passe à la suivante par monde.masqueVeine', () => {
+  const monde = creerMonde({ largeur: 16, hauteur: 8, graine: 1 });
+  installerRegles(monde);
+  const org = creerCorps(monde, { surcharges: { gExploratrice: 0 } }), L = monde.L, i = 4 * L + 6, j = i + 1;
+  naitre(monde, org, i, 1); naitre(monde, org, j, 1);
+  assert.equal(org.P.Dmax, 3600);
+  const X = monde.travail.structures, attendu = [];
+  for (const [D, dans] of [[71.9, 0], [72, 1], [36, 1], [35.9, 0], [71.9, 0], [72, 1]]) {
+    monde.D.fill(0); monde.D[4 * i] = D;                     // l'arête de i vers l'est, j
+    passeStructures(monde);
+    attendu.push([D, monde.masqueVeine[i], monde.masqueVeine[j]]);
+    assert.deepEqual([monde.masqueVeine[i], monde.masqueVeine[j]], [dans, dans], `D ${D}`);
+  }
+  assert.equal(X.Thi, 72); assert.equal(X.Tlo, 36);
+});
+
+// Une scène qui fait changer chaque champ déclaré au moins une fois : chemins de l'instantané généralisés (organismes[]
+// pour tous les organismes, liste[] pour tous les éléments d'une liste d'objets ; un tableau de nombres est une feuille).
+// Un champ change en place si une de ses valeurs diffère de la précédente au même endroit (même organisme, même rang) ;
+// il prend une valeur neuve si une valeur absente de l'instantané du départ apparaît (un cœur provisoire, une épingle).
+// Un champ exigé doit faire l'un ou l'autre ; un exclu ne doit jamais changer en place.
+const signer = v => {
+  if (ArrayBuffer.isView(v) || Array.isArray(v)) {
+    let h = 2166136261 >>> 0; const f = new Float64Array(1), u = new Uint32Array(f.buffer);
+    for (let a = 0; a < v.length; a++) { f[0] = v[a]; h = Math.imul(h ^ u[0], 16777619) >>> 0; h = Math.imul(h ^ u[1], 16777619) >>> 0; }
+    return `${v.length}:${h}`;
+  }
+  return JSON.stringify(v);
+};
+const objet = e => e !== null && typeof e === 'object' && !ArrayBuffer.isView(e) && !Array.isArray(e);
+function aplatir(v, chemin, lieu, emettre) {
+  if (Array.isArray(v) && v.length === 0) { emettre(chemin + '.length', lieu, '0'); return; }
+  if (Array.isArray(v) && v.some(objet)) {
+    emettre(chemin + '.length', lieu, String(v.length));
+    v.forEach((e, a) => { if (e) aplatir(e, chemin + '[]', `${lieu}/${a}`, emettre); });
+    return;
+  }
+  if (Array.isArray(v) && v.some(e => ArrayBuffer.isView(e) || Array.isArray(e))) { v.forEach((e, a) => emettre(`${chemin}[${a}]`, lieu, signer(e))); return; }
+  if (objet(v)) { for (const c of Object.keys(v)) aplatir(v[c], chemin ? `${chemin}.${c}` : c, lieu, emettre); return; }
+  emettre(chemin, lieu, signer(v));
+}
+function releverChamps(monde, emettre) {
+  const s = instantane(monde, { tableaux: true }), { organismes } = s;
+  delete s.organismes;
+  aplatir(s, '', '', emettre);
+  organismes.forEach((o, a) => {
+    aplatir(o, 'organismes[]', `o${a}`, emettre);
+    emettre('organismes[].debordements', `o${a}`, signer(o.structEtat.subarray(E_DEBORDE, E_DEBORDE + DEBORDEMENTS.length)));
+  });
+  emettre('organismes.length', '', String(organismes.length));
+}
+// Les exclus, et pourquoi : constantes du monde et du lieu, posées à la création (aucune règle du jalon 1 ne les récrit),
+// soupape, catégorie sans écrivain, et les champs des notions d'après (le cahier les veut listés). poussee, des notions
+// d'après, n'existe pas encore dans l'état.
+const EXCLUS = [
+  ['L', 'constante du monde'], ['H', 'constante du monde'], ['K', 'constante du monde'], ['dt', 'constante du monde'],
+  ['graine', 'constante du monde'], ['bruitLongueur', 'constante du monde'],
+  ['alea', 'aucune règle ne tire au hasard : le bruit des pointes est un hachage du tic (pointes.js)'],
+  ['organismes.length', 'les organismes naissent avec la scène'],
+  ['organismes[].id', 'identité de l\'organisme'], ['organismes[].nom', 'identité de l\'organisme'], ['organismes[].joueur', 'identité de l\'organisme'],
+  ['etat.regles.', 'règles du lieu'], ['etat.acte', 'acte du lieu (I au jalon 1)'],
+  ...['numero', 'k', 'x', 'y', 'rayon', 'richesse', 'odorat', 'initial'].map(c => [`etat.gisements[].${c}`, 'fiche d\'un gisement, posée par poserGisement']),
+  ['organismes[].P.', 'paramètres du corps (ceux de REGLE_PAR, que regler pose, sont exigés)'],
+  ['organismes[].etat.entretien1', 'entretien à la curiosité 1, posé par creerCorps'],
+  ['organismes[].etat.reduction', 'soupape du transport : nulle tant que le solveur converge (tests/sorties.test.mjs la force)'],
+  ['organismes[].etat.cumul.gaspille', 'aucune règle n\'y verse'], ['organismes[].etat.bilan.gaspille', 'aucune règle n\'y verse'], ['organismes[].etat.vu.gaspille', 'aucune règle n\'y verse'],
+  ['organismes[].etat.garde', 'notion d\'après : garde'], ['organismes[].etat.verrous.garde', 'notion d\'après : garde'],
+  ['organismes[].etat.verrous.phaseRelais', 'notion d\'après : relais (J3)'],
+  ['organismes[].etat.coeurs[].deplacement.', 'notion d\'après : deplacerCoeur (J3)'],
+  ['organismes[].etat.coeurs[].phase', 'notion d\'après : la phase propre d\'un relais (J3) ; un cœur provisoire prend celle de coeurs[0]'],
+  ['organismes[].etat.jetons.length', 'notion d\'après : deux jetons à l\'acte I, les relais en ajoutent dès le J3'],
+];
+const exclu = chemin => {
+  if (chemin.startsWith('organismes[].P.') && Object.hasOwn(REGLE_PAR, chemin.slice('organismes[].P.'.length))) return null;
+  const e = EXCLUS.find(([p]) => (p.endsWith('.') ? chemin.startsWith(p) : chemin === p));
+  return e ? e[1] : null;
+};
+// les champs que le cahier nomme (§ 7.4, tâche 9, reste), à leur place dans l'instantané
+const NOMMES = ['organismes[].revele', 'organismes[].etat.intentions.length', 'organismes[].etat.intentions[].x', 'organismes[].etat.jetons[].etat',
+  'organismes[].etat.jetons[].fin', 'organismes[].etat.jetons[].x', 'champs.ne', 'champs.capX', 'champs.capY', 'champs.ecart',
+  'organismes[].etat.verrous.cran', 'organismes[].etat.verrous.curiosite', 'organismes[].etat.cran', 'organismes[].etat.curiosite',
+  'organismes[].debordements', 'champs.masqueVeine', 'organismes[].structEtat', 'organismes[].structPistes', 'organismes[].structCellules',
+  'attente.length', 'journal.length'];
+
+// les instantanés des deux fenêtres : les 60 tics qui précèdent le renouvellement du bruit des pointes (1 200 tics,
+// epoqueBruit) et la fin de la ronde (1 800 tics, 3 min) ; tous les restes modulo 10, le dernier tic, et le tic où la
+// scène soumet une commande (B − 50 : la file d'attente est dans l'instantané)
+const FENETRES = [1200, 1800], ECARTS = [-60, -53, -50, -46, -39, -32, -25, -18, -11, -4, -1];
+let partieChamps = null;
+function jouerPartieChamps() {
+  if (partieChamps) return partieChamps;
+  const vus = new Set(), initial = new Map(), dernier = new Map(), enPlace = new Map(), neuf = new Map();
+  let continu = null;
+  const noter = (chemin, lieu, v) => {
+    const cle = `${chemin}@${lieu}`, avant = dernier.get(cle);
+    dernier.set(cle, v); vus.add(chemin);
+    if (avant !== undefined && avant !== v && !enPlace.has(chemin)) enPlace.set(chemin, continu.tic);
+    if (!initial.get(chemin)?.has(v) && !neuf.has(chemin)) neuf.set(chemin, continu.tic);
+  };
+  const harnais = harnaisPrises(() => {
+    const s = sceneTousLesChamps();
+    if (!continu) {   // le premier monde est la partie continue : son instantané du départ
+      continu = s.monde;
+      releverChamps(continu, (chemin, lieu, v) => {
+        if (!initial.has(chemin)) initial.set(chemin, new Set());
+        initial.get(chemin).add(v); dernier.set(`${chemin}@${lieu}`, v); vus.add(chemin);
+      });
+    }
+    return s;
+  }, {
+    prises: FENETRES.flatMap(B => ECARTS.map(d => B + d)), duree: 200, pas: 20, apresCommandes: true,
+    observer: m => { if (m.tic % 10 === 0 || m.attente.length > 0) releverChamps(m, noter); },
+  });
+  partieChamps = { harnais, vus, enPlace, neuf };
+  return partieChamps;
+}
+
+test('scène de tous les champs : chaque champ déclaré du jalon 1 change au moins une fois en 2 000 tics ; les exclus (constantes du monde et du lieu, paramètres non réglables, soupape, notions d\'après) sont listés, existent et ne changent pas', () => {
+  const { vus, enPlace, neuf } = jouerPartieChamps(), change = c => enPlace.has(c) || neuf.has(c);
+  const jamais = [...vus].filter(c => !change(c) && exclu(c) === null);
+  assert.deepEqual(jamais, [], 'des champs déclarés ne changent jamais dans la scène');
+  const exclusChanges = [...enPlace.keys()].filter(c => exclu(c) !== null);
+  assert.deepEqual(exclusChanges, [], 'des champs exclus changent en place');
+  const absents = EXCLUS.filter(([p]) => ![...vus].some(c => (p.endsWith('.') ? c.startsWith(p) : c === p))).map(([p]) => p);
+  assert.deepEqual(absents, [], 'des exclus ne sont pas dans l\'instantané');
+  for (const nom of NOMMES) assert.ok(change(nom), `${nom} change`);
+  for (const nom of Object.keys(REGLE_PAR)) assert.ok(enPlace.has(`organismes[].P.${nom}`), `P.${nom} (regler) change en place`);
+});
+
+test('instantané aux 60 tics qui précèdent un renouvellement du bruit (1 200 tics) et une fin de ronde (1 800 tics), sur la scène de tous les champs : chaque reprise joue 200 tics identiques à la partie continue', () => {
+  const { harnais } = jouerPartieChamps();
+  assert.equal(harnais.prises, FENETRES.length * ECARTS.length);
+  assert.deepEqual(harnais.ecarts, []);
+  assert.ok(harnais.comparaisons >= harnais.prises * 9, `${harnais.comparaisons} comparaisons`);
+  // témoin : chaque reprise est abîmée de 1e-9 sur une concentration à son deuxième tic : le harnais le voit
+  let mondes = 0;
+  const t = harnaisPrises(() => {
+    const s = sceneTousLesChamps(), reprise = mondes++ > 0;
+    let fait = false;
+    return { monde: s.monde, avantTic: (m, tic) => { s.avantTic(m, tic); if (reprise && !fait) { fait = true; m.phi[0][m.organismes[2].liste[0]] += 1e-9; } } };
+  }, { prises: [1150, 1199], duree: 30, pas: 20, apresCommandes: true });
+  assert.equal(t.ecarts.length, 2, 'témoin : les deux reprises abîmées divergent');
 });

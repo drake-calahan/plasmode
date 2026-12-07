@@ -3,10 +3,10 @@ import { creerMonde, executeur, soumettre, avancer, instantane, restaurer, empre
 import { creerAlea } from '../src/logique/alea.js';
 import { REGLAGES } from '../src/logique/parametres.js';
 import { installerRegles } from '../src/logique/regles.js';
-import { creerCorps } from '../src/logique/corps.js';
+import { creerCorps, naitre } from '../src/logique/corps.js';
 import { poserGisement } from '../src/logique/sol.js';
-import { depenser } from '../src/logique/coeur.js';
-import { semer, installerVisee, sceneReference, creerJoueurPrototype } from '../src/logique/scenes.js';
+import { depenser, placerCoeur } from '../src/logique/coeur.js';
+import { semer, installerVisee, sceneReference, creerJoueurPrototype, creerJoueurIntentions, boiteRonde, GRAINS9 } from '../src/logique/scenes.js';
 
 /** Commande d'essai (en attendant les actes du joueur, hors de ce lot) : dépenser le trésor, qui valide ses arguments. */
 export function installerCommandesEssai(monde) {
@@ -148,4 +148,107 @@ export function harnaisInstantane(creer, { chauffe = 600, tics = 500, pas = 50 }
     }
   }
   return { comparaisons, ecarts };
+}
+
+/**
+ * Variante du harnais aux tics choisis (cahier du jalon 1, § 7.4, tâche 9, reste). Un instantané (passé par JSON) est
+ * pris à chaque tic de `prises` : après les commandes de ce tic si `apresCommandes` (la file d'attente en fait alors
+ * partie, et la reprise joue ce tic sans en rejouer les commandes), avant elles sinon. Chaque reprise joue `duree` tics,
+ * et son empreinte est comparée à celle de la partie continue aux tics multiples de `pas` et à son dernier tic.
+ * `observer(monde)`, s'il est donné, est appelé dans la partie continue à chaque tic, après les commandes du tic.
+ * Rend { comparaisons, ecarts, prises } (prises : le nombre d'instantanés).
+ */
+export function harnaisPrises(creer, { prises, duree, pas = 20, apresCommandes = false, observer = null }) {
+  const { monde, avantTic = () => {} } = creer();
+  const voulues = new Set(prises), debut = Math.min(...prises), fin = Math.max(...prises) + duree, bouts = new Set(prises.map(p => p + duree));
+  const instantanes = [], empreintes = new Map(), compte = tic => tic % pas === 0 || bouts.has(tic);
+  const prendre = () => instantanes.push(JSON.parse(JSON.stringify(instantane(monde))));
+  while (monde.tic < fin) {
+    const t = monde.tic;
+    if (!apresCommandes && voulues.has(t)) prendre();
+    avantTic(monde, t);
+    if (observer) observer(monde);
+    if (apresCommandes && voulues.has(t)) prendre();
+    avancer(monde);
+    if (monde.tic > debut && compte(monde.tic)) empreintes.set(monde.tic, empreinteMonde(monde));
+  }
+  let comparaisons = 0;
+  const ecarts = [];
+  for (const s of instantanes) {
+    const { monde: m, avantTic: a = () => {} } = creer();
+    restaurer(m, s);
+    const bout = s.tic + duree;
+    let premier = apresCommandes;   // le tic de l'instantané : ses commandes sont déjà dans la file
+    while (m.tic < bout) {
+      if (!premier) a(m, m.tic);
+      premier = false;
+      avancer(m);
+      if (!(m.tic % pas === 0 || m.tic === bout)) continue;
+      comparaisons++;
+      if (empreintes.get(m.tic) !== empreinteMonde(m)) { ecarts.push(`instantané du tic ${s.tic} : la partie reprise diverge au tic ${m.tic}`); break; }
+    }
+  }
+  return { comparaisons, ecarts, prises: instantanes.length };
+}
+
+/**
+ * La scène qui fait changer chaque champ déclaré du jalon 1 au moins une fois (cahier du jalon 1, § 7.4, tâche 9,
+ * reste), à l'acte I, dans la boîte ronde aux 9 grains (120 × 90, graine 7). Quatre organismes :
+ *   ouest (le joueur, cap continu allumé : capX, capY, ecart) et est, chacun avec son joueur scripté à intentions ;
+ *   poche, semé dans une poche murée sans nourriture : son cœur meurt de faim, son corps délié aussi (mort) ;
+ *   bande, figé et au sucre périssable, dans deux salles murées hors de la boîte, un gisement dans chacune : la salle
+ *   sans cœur est un corps délié sur un gisement, qui reçoit un cœur provisoire ; au tic 600 un pont de cellules relie
+ *   les salles, le cœur provisoire fond dans le cœur de départ, plein (trop-plein).
+ * Les capacités du suivi sont réduites (3 pistes, 48 cellules d'empreintes) : les débordements comptent. Commandes : regler (cran de poche,
+ * curiosité d'ouest et d'est, aux verrous près), viser, remplacer, rappeler, couper, la commande d'essai de dépense ; un
+ * petit gisement s'épuise ; un gisement est posé au tic 1 000 (un apport). Aux tics 1 150 et 1 750, une commande tombe
+ * dans les fenêtres du test d'instantané. Rend { monde, avantTic } pour les harnais.
+ */
+export function sceneTousLesChamps() {
+  const monde = creerMonde({ largeur: 120, hauteur: 90, graine: 7, nutriments: 1 });
+  installerRegles(monde, { structures: { maxPistes: 3, cellulesPistes: 48 } });
+  installerVisee(monde); installerCommandesEssai(monde);
+  boiteRonde(monde, 60, 45, 42);
+  for (const [x, y, rayon, q] of GRAINS9) poserGisement(monde, { k: 0, x, y, rayon, quantite: q, richesse: 1.5, odorat: 6 });
+  poserGisement(monde, { k: 0, x: 36, y: 44, rayon: 1, quantite: 2, richesse: 1.5, odorat: 6 });   // petit : vite épuisé
+  const L = monde.L;
+  for (let y = 4; y <= 6; y++) for (let x = 4; x <= 6; x++) monde.mur[y * L + x] = 0;               // la poche
+  for (let y = 81; y <= 87; y++) for (let x = 2; x <= 27; x++) monde.mur[y * L + x] = x === 14 ? 1 : 0;   // les deux salles
+  poserGisement(monde, { k: 0, x: 6, y: 84, rayon: 2, quantite: 400, richesse: 1.5, odorat: 0 });
+  poserGisement(monde, { k: 0, x: 21, y: 84, rayon: 2, quantite: 400, richesse: 1.5, odorat: 0 });
+  const a = creerCorps(monde, { nom: 'ouest', joueur: true, surcharges: { capContinu: 1 } }), b = creerCorps(monde, { nom: 'est' });
+  const c = creerCorps(monde, { nom: 'poche' }), d = creerCorps(monde, { nom: 'bande', surcharges: { gExploratrice: 0, perte: [0.001] } });
+  semer(monde, a, 32, 40, 2); semer(monde, b, 88, 50, 2); semer(monde, c, 5, 5, 1, { phi: 0.2, m: 0.3, psi: 0.2 });
+  const salle = x0 => {
+    for (let y = 82; y <= 86; y++) for (let x = x0; x <= x0 + 6; x++) {
+      const i = y * L + x;
+      if (naitre(monde, d, i, 1)) { monde.phi[0][i] = 1; monde.provision[0][i] = d.P.capaciteReserve[0]; }
+    }
+  };
+  salle(3); salle(17); placerCoeur(monde, d, 84 * L + 6);
+  monde.etat.acte = 1;
+  const ja = creerJoueurIntentions(monde, a, { phase: 1 }), jb = creerJoueurIntentions(monde, b, { phase: 11 });
+  const regler = (m, org, parametre, valeur) => soumettre(m, { type: 'regler', org, parametre, valeur });
+  const avantTic = (m, tic) => {
+    const A = m.organismes[1];
+    ja.tic(); jb.tic();
+    if (tic === 50) regler(m, 3, 'cran', 2);
+    if (tic === 100) soumettre(m, { type: 'viser', org: 1, x: 38, y: 30 });
+    if (tic === 160) regler(m, 1, 'curiosite', 2);
+    if (tic === 200) regler(m, 2, 'curiosite', 0);
+    if (tic === 300 && A.etat.intentions.length > 0) soumettre(m, { type: 'remplacer', org: 1, epingle: A.etat.intentions[0].n, x: 60, y: 14 });
+    if (tic === 420) soumettre(m, { type: 'rappeler', org: 1, tout: true });
+    if (tic === 470) regler(m, 1, 'curiosite', 1);
+    if (tic === 510) regler(m, 2, 'curiosite', 1);
+    if (tic === 600) for (let x = 6; x <= 19; x++) { const i = 84 * L + x; m.mur[i] = 0; if (m.proprio[i] === 0 && naitre(m, m.organismes[4], i, 1)) m.phi[0][i] = 1; }
+    if (tic === 700 && A.etat.coeurs.length > 0) {
+      const cc = A.etat.coeurs[0].cellule, x = cc % L, y = (cc / L) | 0;
+      soumettre(m, { type: 'couper', org: 1, x0: x - 8, y0: y + 4, x1: x + 8, y1: y + 6 });
+    }
+    if (tic === 800) soumettre(m, { type: 'essai.depenser', org: 4, k: 0, quantite: 5 });
+    if (tic === 1000) poserGisement(m, { k: 0, x: 60, y: 60, rayon: 2, quantite: 30, richesse: 1.5, odorat: 6 });
+    if (tic === 1150) regler(m, 2, 'curiosite', 2);
+    if (tic === 1750) regler(m, 2, 'curiosite', 1);
+  };
+  return { monde, avantTic };
 }
