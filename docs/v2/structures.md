@@ -634,6 +634,68 @@ l'élagage (`elaguer`, 565e), un renommage par clé (`renommer`, 820e) ; `aminci
 comptait 11, dont un nom repris (`bilan`) et une liaison de plexus (`plexus`), que le tour 2 a retirés avec ceux des
 démentis. Le prototype : 25,8 Kio par passe en médiane en cours de partie dans ses mesures.
 
+#### Lot 0b, tâche 12 : zéro désoptimisation, zéro allocation par passe (cahier du jalon 1, § 7.4)
+
+Mesure de confiance : celle de l'essai `tests/structures-moteur.test.mjs` (partie de référence neuve, graine 7, joueur
+scripté, 1 000 passes ; trois relevés de `heapUsed` par le même appel, compilations en tâche de fond installées hors des
+fenêtres). Six exécutions, deux à la fois : 897 des 899 passes sans événement à 0 octet (médiane 0), aucune passe non
+nulle après la 300e, 640 octets en tout sur les 300 premières (deux passes de la première centaine, 408 octets au plus),
+0,7 octet par passe en moyenne ; la passe, événements compris, alloue 51 Kio pendant les 3 000 premiers tics, le reste du
+tic 44,3 Mio. Avant les dernières corrections de la tâche : 15 passes de 400 à 960 octets après la 300e (6 640 octets) ;
+au début du lot, de 456 à 485 octets par passe en moyenne (mesure de l'essai). L'essai l'exige désormais : médiane nulle
+et plus un octet après la 300e passe (il échoue sur le code d'avant ces corrections : 15 passes, 6 640 octets).
+
+Ce que chaque correction a retiré (trouvé par la mesure étape par étape, puis par les traces du moteur : `--trace-opt`,
+`--trace-deopt`, `%GetOptimizationStatus`, profil d'échantillonnage du tas sur une fenêtre de passes) :
+
+- **Démentis.** La visibilité des pistes était lue par une petite fonction appelée de trois endroits de `dementir`, que
+  le moteur n'intégrait pas toujours : elle tournait sans être compilée (« baseline »), chaque case lue mise en boîte
+  (5 Kio sur onze passes vers la 450e). Elle est lue une fois, au début de `dementir` (`X.visibles`).
+- **Index des sites.** `majSites` rend la main dès sa première ligne quand rien n'a changé ; le moteur, qui compte les
+  instructions exécutées, ne la recompilait qu'à la première passe d'une partie (2,7 Kio sur les dix premières passes).
+  Le rodage refait l'index toutes les seize passes, comme les distances entre gisements et les chemins du tableau de bord.
+- **Annonces du réseau.** Les deux passes d'essai d'un monde neuf (`essaiReseau`), qui créent les objets des annonces
+  sans les publier, ne servent plus après la chauffe, dont les mondes les ont déjà faites (1,2 Kio sur deux passes).
+- **Moyennes de coordonnées** (avancées, isthmes). Elles passaient par une petite fonction de division, intégrée ou non
+  selon le moment où le moteur compilait `avancees` : deux parties neuves sur six allouaient 1,5 Kio de plus sur leurs 300
+  premières passes, puis 32 octets dans deux passes. Les deux entiers passent par un tableau de décimaux (`X.quot`) :
+  la division ne voit que des décimaux, mêmes valeurs au bit près ; six parties sur six sont ensuite identiques.
+- **Amincissement après une coupe.** Le coin d'une équerre, redevenu simple quand l'élagage coupe l'éperon qui y était
+  attaché, n'était jamais retiré pendant la chauffe : `reamincir`, compilé vers la 375e passe, allouait de 3 à 4 Kio
+  avant. Le rodage a une branche en équerre avec un éperon d'une cellule à son coin (une cellule retirée par passe).
+- **Événements.** L'objet est écrit d'un seul tenant dans l'ordre des champs de `publier` (qui le recopiait champ par
+  champ), chaque case de la piste lue une fois, et les formes de l'objet `valeurs` sont préparées au chargement (champs
+  quelconques : un nombre y est rangé tel quel, sans boîte à part) : de 1,3 à 1,7 Kio par événement à de 0,4 à 0,8 Kio.
+- **Branches rares sans court-circuit** (le premier cas d'une partie ne désoptimise plus la fonction) : chaînes fermées
+  des troncs, chaîne d'empreinte trop courte, brin isolé à l'élagage, garde des faces nourries, dilatation au bord de la
+  maille dans l'appariement ; distances des paires neuves calculées dans le code compilé des chemins (`ligneLibre` en
+  entiers) ; `visee` d'une scène rangée en petit entier (un décimal changeait la forme de l'état de l'organisme).
+
+Désoptimisations des structures après le tic 0 (`--trace-deopt`) : aucune dans la partie de référence (graine 7,
+10 000 tics), la scène de croissance (graine 5, 12 500 tics, trois traces), la partie graine 1 et l'exploration graine 8
+(`tests/tic.test.mjs`, corps seul puis avec la passe, quatre essais dont l'appel au tic 3 000). Le tic seul, sur 5 000 tics
+après 2 000 de chauffe (`tools/alloc.mjs --structures`, mesure 2) : 69 672 octets pour 213 événements publiés dont 86 des
+structures (partie graine 1 ; corps seul : 14 000 octets pour 127 événements), 2 320 octets sans aucun événement des
+structures (exploration graine 8 ; corps seul : 128) ; avant la tâche, 313 504 octets (cahier), puis 322 656 sur le code
+d'avant (même essai).
+
+Chauffe : 0,83 s en médiane au chargement (de 0,68 à 0,97 s, sept essais entrelacés) contre 0,27 s (de 0,24 à 0,31 s)
+pour la v2 (80bce8e) ; le rodage en prend de 0,43 à 0,68 s (5 000 passes d'environ 90 µs). Une seconde installation dans le
+même processus : de 6 à 10 ms, comme la v2.
+
+Restes :
+
+- Scène de croissance (graine 5, jusqu'à la mort du corps, 687 passes sans événement) : dans quatre exécutions sur six,
+  685 passes à 0 octet, deux passes non nulles dans la première centaine (6 Kio, dont une de 5,6 Kio) ; dans les deux
+  autres, de 15 à 16 Kio de plus sur une vingtaine de passes entre la 1 000e et la 1 100e, pendant que le corps meurt,
+  sans désoptimisation (trois traces) et sans que la fonction en cause soit trouvée (la mesure étape par étape, qui
+  change les compilations, ne le reproduit pas en quatre exécutions). Le même reste apparaît sans la branche en équerre
+  du rodage (deux exécutions sur six).
+- `tools/alloc-structures.mjs` reste bruité : ses 25 relevés de la ligne « tableau, suivi et événements » sont pris dans
+  la même fenêtre, et son relevé à vide s'étalonne mal (jusqu'à −349 octets par passe dans la partie de référence). Sa
+  scène de croissance donne 673 octets par passe en tout (v2 : 4 428), « hors tableau, suivi et événements » −65 (v2 :
+  2 969) et 210 dans les passes sans événement (v2 : 360) : la mesure de l'essai ci-dessus tranche.
+
 ### 10.4 Stabilité — `node tools/stabilite-structures.mjs --scene jeu|obstacle [--bruit 0.15]`
 
 Mesures après 30 s, à chaque passe ; persistance du squelette dans les deux sens (cellules de t + 1 présentes à une

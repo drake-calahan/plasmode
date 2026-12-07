@@ -58,7 +58,9 @@ export function installerVisee(monde) {
     if (!notionOuverte(m, 'visee')) { refuser(m, c, 0, 'notion fermée'); return; }
     const org = organismeDe(m, c); if (!org) return;
     if (typeof c.x === 'number' && c.x < 0) org.etat.visee = -1;
-    else if (celluleValide(m, c.x, c.y)) org.etat.visee = c.y * m.L + c.x;
+    // | 0 : un petit entier, même quand x et y arrivent en décimaux entiers (7.0) ; un champ visee qui passerait d'un
+    // petit entier à un décimal changerait la forme de org.etat et désoptimiserait tout ce qui le lit (tâche 12)
+    else if (celluleValide(m, c.x, c.y)) org.etat.visee = (c.y * m.L + c.x) | 0;
     else { refuser(m, c, org.id, 'coordonnées invalides'); return; }
     recalculerAttrait(m, org);
   });

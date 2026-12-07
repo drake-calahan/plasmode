@@ -5,7 +5,7 @@
 // dont la moitié sont le corps d'un autre organisme (un rival, compté à part du vide).
 
 import { NA, T_BOUCLE, attribut } from './types.js';
-import { deposer, abandonner, empreinteSegment } from './candidats.js';
+import { deposer, empreinteSegment } from './candidats.js';
 
 const A_AIRE = attribut(T_BOUCLE, 'aire'), A_PER = attribut(T_BOUCLE, 'perimetre'), A_ENF = attribut(T_BOUCLE, 'enferme'), A_MURS = attribut(T_BOUCLE, 'murs'),
   A_NOUR = attribut(T_BOUCLE, 'nourriture'), A_TISSU = attribut(T_BOUCLE, 'tissu'), A_VIDE = attribut(T_BOUCLE, 'vide'), A_X = attribut(T_BOUCLE, 'x'),
@@ -18,10 +18,13 @@ export function boucles(monde, X) {
     const a = fDeb[f], b = fDeb[f + 1]; if (b === a || fAire[f] < P.boucleAireBas) continue;
     const deb = X.cPos; let per = 0;
     for (let k = a; k < b; k++) { per += sLen[fSegs[k]]; empreinteSegment(X, fSegs[k]); }
-    if (X.cPos === deb) { abandonner(X, deb); continue; }
-    let enferme = 0;
-    if (fMur[f] >= P.anneauMurs) enferme = 1; else if (fFood[f] > 0) enferme = 2; else if (fAire[f] >= P.anneauVide && 2 * fVide[f] >= fAire[f]) enferme = 3;
-    else if (fAire[f] >= P.anneauVide && 2 * fRival[f] >= fAire[f]) enferme = 4;
+    // empreinte vide : abandon ; ce qu'enferme la face : toutes les lectures et comparaisons sont faites à chaque face, les
+    // choix sans branche (un rival enclos qu'une partie rencontre pour la première fois ne désoptimise pas boucles : vers
+    // le tic 4 400 de la partie de référence ; cahier du jalon 1, § 7.4, lot 0b, tâche 12)
+    const vide0 = X.cPos === deb; X.cPos = vide0 ? deb : X.cPos; X.cPleine = vide0 ? false : X.cPleine; if (vide0) continue;
+    const aire = fAire[f], grande = aire >= P.anneauVide, murs = fMur[f] >= P.anneauMurs, nourrie = fFood[f] > 0;
+    const vide = grande & (2 * fVide[f] >= aire), rival = grande & (2 * fRival[f] >= aire);
+    const enferme = murs ? 1 : nourrie ? 2 : vide ? 3 : rival ? 4 : 0;
     const c = deposer(X, T_BOUCLE, fAire[f] >= P.boucleAire, deb, -1, enferme > 0 ? 1 : 0); if (c < 0) continue;
     const B = c * NA, A = X.cA;
     A[B + A_AIRE] = fAire[f]; A[B + A_PER] = per; A[B + A_ENF] = enferme; A[B + A_MURS] = fMur[f]; A[B + A_NOUR] = fFood[f];

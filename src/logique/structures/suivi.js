@@ -21,7 +21,6 @@
 // attend une passe complète (le débordement peut la cacher sans qu'elle ait disparu), elle garde donc son identité si
 // elle revient. Une piste non confirmée (invisible) attend telle quelle.
 
-import { publier } from '../monde.js';
 import { NA, NT, TYPES, T_TRONC, T_BOUCLE, T_EMPREINTE, T_FRAGMENT, valeurAttribut, attribut } from './types.js';
 import {
   E_NPISTES, E_NCELLULES, E_COMPTEUR, E_PREMIER, NF, P_TYPE, P_NUM, P_T0, P_TVU, P_VUES, P_FORTES, P_MANQUES, P_CONFIRME,
@@ -60,8 +59,10 @@ function peindre(X, q, r, st, val) {
   const carteSt = X.carteSt, carteVal = X.carteVal;
   if (r === 0) { carteSt[q] = st; carteVal[q] = val; return; }
   if (r === 1) { const o8 = X.o8; carteSt[q] = st; carteVal[q] = val; for (let d = 0; d < 8; d++) { const z = q + o8[d]; carteSt[z] = st; carteVal[z] = val; } return; }
-  const L = X.L, H = X.H, x = q % L, y = (q / L) | 0;
-  const xa = x - r < 0 ? 0 : x - r, xb = x + r > L - 1 ? L - 1 : x + r, ya = y - r < 0 ? 0 : y - r, yb = y + r > H - 1 ? H - 1 : y + r;
+  // (bornes calculées à chaque appel, puis choisies : au bord droit ou au bord bas de la maille, la première dilatation
+  // désoptimisait l'appariement, qui ne l'avait jamais vue — graphe gélosé, cahier du jalon 1, § 7.4, lot 0b, tâche 12)
+  const L1 = X.L - 1, H1 = X.H - 1, x = q % X.L, y = (q / X.L) | 0, x0 = x - r, x1 = x + r, y0 = y - r, y1 = y + r;
+  const xa = x0 < 0 ? 0 : x0, xb = x1 > L1 ? L1 : x1, ya = y0 < 0 ? 0 : y0, yb = y1 > H1 ? H1 : y1, L = X.L;
   for (let yy = ya; yy <= yb; yy++) for (let xx = xa; xx <= xb; xx++) { const z = yy * L + xx; carteSt[z] = st; carteVal[z] = val; }
 }
 function tamponCarte(X) { let st = ++X.stCarte; if (st >= STAMP_MAX) { X.carteSt.fill(0); st = X.stCarte = 1; } return st; }
@@ -177,7 +178,8 @@ function renommer(X, org, ty, k) {
   for (let q = 0; q < np; q++) {
     const b = q * NF;
     if (q === k || Pi[b + P_TYPE] !== ty || !Pi[b + P_ETEINTE] || Pi[b + P_ABSORBE] || Pi[b + P_FINI]) continue;
-    if (cle) { if (Pi[b + P_CLE] === Pi[k * NF + P_CLE]) { meilleure = q; break; } continue; }
+    const memeCle = Pi[b + P_CLE] === Pi[k * NF + P_CLE];      // lu pour tous les types (le premier delta renommé d'une partie ne désoptimise rien)
+    if (cle) { if (memeCle) { meilleure = q; break; } continue; }
     empreinteDe(X, org, q, EMP_Q);
     const tq = EMP_Q.t, dq = EMP_Q.deb, nq = EMP_Q.n;
     let st = tamponCarte(X); for (let a = 0; a < nq; a++) peindre(X, tq[dq + a], 1, st, 1);
@@ -281,8 +283,12 @@ function bilan(monde, X, org, ty) {
 // boucle qui ne fait que clignoter ne cache pas les ponts qu'elle double.
 // Les paires de types contraires sont lues dans des tables, et la visibilité sans court-circuit : toutes les comparaisons
 // sont faites à chaque appel, si bien qu'une paire qu'une partie rencontre pour la première fois ne désoptimise pas le
-// suivi (la paire tronc–empreinte, absente de la chauffe, le désoptimisait jusque-là pour 200 passes).
-const visible = (Pi, b) => ((Pi[b + P_CONFIRME] !== 0) & (Pi[b + P_LATENT] === 0) & (Pi[b + P_FINI] === 0) & (Pi[b + P_ABSORBE] === 0) & (Pi[b + P_ETEINTE] === 0)) !== 0;
+// suivi (la paire tronc–empreinte, absente de la chauffe, le désoptimisait jusque-là pour 200 passes). La visibilité de
+// chaque piste est lue une fois, au début, dans dementir même (X.visibles) : lue par une petite fonction appelée de trois
+// endroits, elle n'était pas toujours incorporée au code compilé de dementir et tournait sans être compilée, chaque case
+// lue mise en boîte (5 Kio sur onze passes sans événement de la partie de référence, vers la 450e ; cahier du jalon 1,
+// § 7.4, lot 0b, tâche 12). Un démenti ne change que la piste démentie, qui n'est pas observée : il ne change donc la
+// visibilité d'aucune piste lue ensuite.
 const CONTRAIRE = new Uint8Array(NT * NT), DEMENTISSABLE = new Uint8Array(NT);
 for (let a = 0; a < NT; a++) {
   DEMENTISSABLE[a] = a === T_BOUCLE || a === T_TRONC || a === T_EMPREINTE || TYPES[a].coupe ? 1 : 0;
@@ -302,12 +308,16 @@ function sitesDe(X, z) {
 function cellule(X, z, j) { const y = X.siteCells[j < 0 ? 0 : j]; return j < 0 ? z : y; }
 function dementir(X, org) {
   const S = org.structEtat, Pi = org.structPistes, Ce = org.structCellules, np = S[E_NPISTES], rec = X.P.recouvrement;
-  const carteSt = X.carteSt, carteVal = X.carteVal, { cDeb, cN, cPool } = X;
+  const carteSt = X.carteSt, carteVal = X.carteVal, vis = X.visibles, { cDeb, cN, cPool } = X;
+  for (let k = 0; k < np; k++) {
+    const b = k * NF;
+    vis[k] = (Pi[b + P_CONFIRME] !== 0 ? 1 : 0) & (Pi[b + P_LATENT] === 0 ? 1 : 0) & (Pi[b + P_FINI] === 0 ? 1 : 0) & (Pi[b + P_ABSORBE] === 0 ? 1 : 0) & (Pi[b + P_ETEINTE] === 0 ? 1 : 0);
+  }
   for (let k = 0; k < np; k++) {
     const b = k * NF, ty = Pi[b + P_TYPE];
-    if (!dementissable(ty) || Pi[b + P_VU] || !visible(Pi, b)) continue;
+    if (!dementissable(ty) || Pi[b + P_VU] || vis[k] === 0) continue;
     let q = 0;                                      // une structure contraire visible et observée à cette passe ?
-    for (; q < np; q++) { const bq = q * NF; if (Pi[bq + P_VU] && Pi[bq + P_CAND] >= 0 && visible(Pi, bq) && contraire(ty, Pi[bq + P_TYPE])) break; }
+    for (; q < np; q++) { const bq = q * NF; if (Pi[bq + P_VU] && Pi[bq + P_CAND] >= 0 && vis[q] !== 0 && contraire(ty, Pi[bq + P_TYPE])) break; }
     if (q === np) continue;
     const d0 = Pi[b + P_DEB], n = Pi[b + P_N]; if (n === 0) continue;
     const st = tamponCarte(X), r = TYPES[ty].dilate;
@@ -316,7 +326,7 @@ function dementir(X, org) {
     for (let a = 0; a < n; a++) { const z = Ce[d0 + a]; for (let j = sitesDe(X, z), j1 = X.siteFin; j < j1; j++) { const y = cellule(X, z, j); carteSt[y] = st; carteVal[y] = 2; } }
     let dementie = false;
     for (; q < np && !dementie; q++) {
-      const bq = q * NF; if (!Pi[bq + P_VU] || Pi[bq + P_CAND] < 0 || !visible(Pi, bq) || !contraire(ty, Pi[bq + P_TYPE])) continue;
+      const bq = q * NF; if (!Pi[bq + P_VU] || Pi[bq + P_CAND] < 0 || vis[q] === 0 || !contraire(ty, Pi[bq + P_TYPE])) continue;
       const c = Pi[bq + P_CAND], e = cDeb[c], m = cN[c]; let v = 0;
       for (let a = 0; a < m; a++) {
         const z = cPool[e + a]; let t = 0;                                // 0 libre, 1 couverte, 2 commune
@@ -344,14 +354,29 @@ function causeFragment(monde, X, org, k) {
  * `valeurs` : les attributs de la dernière observation (et, pour un tronc, sa part lissée), plus une valeur propre au
  * genre (absence d'un retour en secondes, cause de la fin d'un fragment, classe d'avant un changement).
  */
+// L'objet valeurs d'un événement reçoit ses propriétés une à une, toujours dans le même ordre pour un type et un genre
+// (attributs, partLissee d'un tronc, puis la valeur propre au genre) : le moteur lui donne une forme par suite de noms, et
+// dans chaque forme un champ qui n'a reçu que des nombres serait rangé comme décimal, dans une boîte à part que chaque
+// nouvel objet allouerait (16 octets par attribut, en plus du nombre lui-même). Ces formes sont faites ici, au chargement,
+// avec des champs quelconques (null, puis un nombre) : chaque valeur y est rangée telle quelle (cahier du jalon 1, § 7.4,
+// lot 0b, tâche 12). Sans effet sur ce que voient les lecteurs des événements.
+for (let ty = 0; ty < NT; ty++) for (const cle of [null, 'absence', 'cause', 'avant']) {
+  const v = {}, noms = TYPES[ty].attributs.concat(ty === T_TRONC ? ['partLissee'] : [], cle === null ? [] : [cle]);
+  for (let r = 0; r < noms.length; r++) { v[noms[r]] = null; v[noms[r]] = 0; }
+}
+
 function evenement(monde, X, org, genre, poids, ty, b, date, duree, cle, valeur) {
-  const Pi = org.structPistes, Ty = TYPES[ty], valeurs = {};
-  for (let r = 0; r < Ty.attributs.length; r++) valeurs[Ty.attributs[r]] = valeurAttribut(ty, r, Pi[b + P_A + r]);
+  const Pi = org.structPistes, Ty = TYPES[ty], noms = Ty.attributs, valeurs = {};
+  for (let r = 0; r < noms.length; r++) valeurs[noms[r]] = valeurAttribut(ty, r, Pi[b + P_A + r]);
   if (ty === T_TRONC) valeurs.partLissee = Pi[b + P_PART];
   if (cle !== null && valeur !== null) valeurs[cle] = valeur;
-  publier(monde, 'structure', {
-    genre, org: X.id, id: Ty.prefixe + Pi[b + P_NUM], numero: Pi[b + P_NUM], structure: Ty.nom, classe: Ty.classes[Pi[b + P_CLASSE]], poids,
-    depuis: Pi[b + P_T0], date, duree, valeurs,
+  // l'objet écrit d'un seul tenant, dans l'ordre des champs de publier (tic, type, puis les données), et chaque case de la
+  // piste lue une fois : publier recopierait un second objet champ par champ, et l'interpréteur met en boîte chaque nombre
+  // lu dans un tableau de décimaux (cahier du jalon 1, § 7.4, lot 0b, tâche 12)
+  const numero = Pi[b + P_NUM] | 0, classe = Pi[b + P_CLASSE] | 0, depuis = Pi[b + P_T0] | 0;
+  monde.evenements.push({
+    tic: monde.tic, type: 'structure', genre, org: X.id, id: Ty.prefixe + numero, numero, structure: Ty.nom, classe: Ty.classes[classe], poids,
+    depuis, date, duree, valeurs,
   });
 }
 

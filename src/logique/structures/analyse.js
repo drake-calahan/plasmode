@@ -148,7 +148,11 @@ export function faces(monde, X) {
         while (sp) {
           const c = pile[--sp]; aire++; sx += c % L; sy += (c / L) | 0;
           if (mur[c]) nmur++; else if (proprio[c] === id) corps++; else if (proprio[c] !== 0) rival++; else vide++;
-          const g = gis[c]; if (g > 0 && g <= nIdx && gVivant[siteGis[g]]) { for (let qq = 0; qq < K; qq++) if (reserve[qq][c] > 0) { fd++; break; } }
+          // nourriture : une cellule d'un gisement vivant qui garde de la réserve ; lu sans branche (la première face qui
+          // enferme un gisement désoptimisait faces : scène de croissance, tic 7 300 ; cahier du jalon 1, § 7.4, tâche 12)
+          const g = gis[c], ok = (g > 0 ? 1 : 0) & (g <= nIdx ? 1 : 0), sg = siteGis[ok === 1 ? g : 0], viv = (sg >= 0 ? 1 : 0) & gVivant[sg >= 0 ? sg : 0];
+          let garde = 0; for (let qq = 0; qq < K; qq++) garde |= reserve[qq][c] > 0 ? 1 : 0;
+          fd += ok & viv & garde;
           let r;
           r = c - L; if (!m[r] && !face[r]) { face[r] = f; pile[sp++] = r; }
           r = c + L; if (!m[r] && !face[r]) { face[r] = f; pile[sp++] = r; }

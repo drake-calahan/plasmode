@@ -141,14 +141,17 @@ function entites(monde, X, q) {
 }
 function majDeg(monde, X, q) {
   const m = X.m, L = X.L, a = m[q - L], b = m[q - L + 1], c = m[q + 1], d = m[q + L + 1], e = m[q + L], f = m[q + L - 1], g = m[q - 1], h = m[q - L - 1];
-  if ((a | b | c | d | e | f | g | h) & 2) { const n = entites(monde, X, q); X.deg[q] = n; X.ent0[q] = n > 0 ? X.ent[0] : AUCUN; X.ent1[q] = n > 1 ? X.ent[1] : AUCUN; return n; }
-  const code = (a ? 1 : 0) | (b ? 2 : 0) | (c ? 4 : 0) | (d ? 8 : 0) | (e ? 16 : 0) | (f ? 32 : 0) | (g ? 64 : 0) | (h ? 128 : 0), cp = X.coupe[q];
+  // les deux voisines sont lues et additionnées quel que soit le degré (rang absent, −1, ramené à 7 par & 7 ; la valeur
+  // n'est alors pas gardée) : un degré 2 qu'une partie rencontre pour la première fois au bord d'une coupe ne désoptimise
+  // pas majDeg (il le faisait vers le tic 3 900 de la partie de référence, passe des structures comprise)
+  if ((a | b | c | d | e | f | g | h) & 2) { const n = entites(monde, X, q), ent = X.ent, e0 = ent[0], e1 = ent[1]; X.deg[q] = n; X.ent0[q] = n > 0 ? e0 : AUCUN; X.ent1[q] = n > 1 ? e1 : AUCUN; return n; }
+  const code = (a ? 1 : 0) | (b ? 2 : 0) | (c ? 4 : 0) | (d ? 8 : 0) | (e ? 16 : 0) | (f ? 32 : 0) | (g ? 64 : 0) | (h ? 128 : 0), cp = X.coupe[q], oEnt = X.oEnt;
   if (cp !== 0) {
-    const idx = code | cp << 8, n = DEGC[idx];
-    X.deg[q] = n; X.ent0[q] = n > 0 ? q + X.oEnt[ENT0C[idx]] : AUCUN; X.ent1[q] = n > 1 ? q + X.oEnt[ENT1C[idx]] : AUCUN; return n;
+    const idx = code | cp << 8, n = DEGC[idx], e0 = q + oEnt[ENT0C[idx] & 7], e1 = q + oEnt[ENT1C[idx] & 7];
+    X.deg[q] = n; X.ent0[q] = n > 0 ? e0 : AUCUN; X.ent1[q] = n > 1 ? e1 : AUCUN; return n;
   }
-  const n = DEG[code];
-  X.deg[q] = n; X.ent0[q] = n > 0 ? q + X.oEnt[ENT0[code]] : AUCUN; X.ent1[q] = n > 1 ? q + X.oEnt[ENT1[code]] : AUCUN; return n;
+  const n = DEG[code], e0 = q + oEnt[ENT0[code] & 7], e1 = q + oEnt[ENT1[code] & 7];
+  X.deg[q] = n; X.ent0[q] = n > 0 ? e0 : AUCUN; X.ent1[q] = n > 1 ? e1 : AUCUN; return n;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -322,16 +325,19 @@ export function elaguer(monde, X) {
     let nb = 0;
     for (let k = 0; k < nK; k++) {
       const t = K[k]; if (m[t] !== 1 || t === coeurSq) continue;
-      if (deg[t] === 0) { m[t] = 0; continue; }                    // cellule isolée
+      const isolee = deg[t] === 0; m[t] = isolee ? 0 : m[t]; if (isolee) continue;      // cellule isolée (écrite à chaque fois : aucun chemin rare)
       if (deg[t] !== 1) continue;
       let nch = 0, prev = t, cur = ent0[t]; chemin[nch++] = t;
       while (cur >= 0 && deg[cur] === 2 && cur !== coeurSq && nch < lim) { chemin[nch++] = cur; const nx = ent0[cur] === prev ? ent1[cur] : ent0[cur]; prev = cur; cur = nx; }
-      let couper = false, autreBout = false;
-      if (cur < 0 || deg[cur] >= 3 || cur === coeurSq) couper = nch < Lsp;                    // éperon attaché à un site, une jonction ou au cœur
-      else if (deg[cur] === 1) { autreBout = true; couper = nch + 1 < Liso; }                  // brin isolé
+      // éperon attaché à un site, une jonction ou au cœur, ou brin isolé (l'autre bout de degré 1) : lectures, comparaisons
+      // et écritures faites à chaque fois, sans court-circuit (le premier brin isolé coupé d'une partie ne désoptimise pas
+      // elaguer ; cahier du jalon 1, § 7.4, lot 0b, tâche 12)
+      const cc = cur < 0 ? 0 : cur, dc = deg[cc], attache = (cur < 0) | (dc >= 3) | (cur === coeurSq), autreBout = (attache === 0) & (dc === 1);
+      const courtE = nch < Lsp, courtI = nch + 1 < Liso, couper = attache ? courtE : autreBout ? courtI : false;
       if (!couper) continue;
       for (let a = 0; a < nch; a++) { m[chemin[a]] = 0; deg[chemin[a]] = 0; }
-      if (autreBout) { m[cur] = 0; deg[cur] = 0; } else if (cur >= 0) majDeg(monde, X, cur);
+      m[cc] = autreBout ? 0 : m[cc]; deg[cc] = autreBout ? 0 : deg[cc];
+      if (!autreBout && cur >= 0) majDeg(monde, X, cur);
       for (let a = 0; a < nch; a++) reamincir(monde, X, chemin[a]);
       if (!autreBout && cur >= 0) reamincir(monde, X, cur);
       nb++;
@@ -417,8 +423,12 @@ export function tracer(monde, X) {
     const q = pnCell[a]; if (q < 0) continue;
     const ne2 = entites(monde, X, q);
     for (let b = 0; b < ne2; b++) {
-      const x = ent[b]; let Bn = -1, len = 1;
-      if (x < 0) { Bn = gNoeud[-x - 1]; len = auCentre(X, -x - 1, q); } else if (noeud[x] >= 0 && x > q) { Bn = noeud[x]; const dd = x - q; len = (dd === 1 || dd === L) ? 1 : R2; }
+      // voisine nœud ou site : les deux lectures et les comparaisons sont faites à chaque fois (un lien direct entre deux
+      // nœuds voisins qu'une partie rencontre pour la première fois ne désoptimise pas tracer : vers le tic 1 000 de la
+      // partie de référence, passe des structures comprise)
+      const x = ent[b], site = x < 0, g = site ? -x - 1 : 0, nx = site ? -1 : noeud[x], dd = x - q, droit = (dd === 1) | (dd === L);
+      let Bn = -1, len = 1;
+      if (site) { Bn = gNoeud[g]; len = auCentre(X, g, q); } else if ((nx >= 0) & (x > q)) { Bn = nx; len = droit ? 1 : R2; }
       if (Bn < 0) continue; if (ns >= X.CS) { X.debordeSegments++; break; }
       scDeb[ns] = pos; scFin[ns] = pos; sA[ns] = a; sB[ns] = Bn; sLen[ns] = len; ns++;
     }
@@ -445,7 +455,13 @@ function fixerNoeud(X, v, g) {
   } else { nX[v] /= X.nNb[v]; nY[v] /= X.nNb[v]; }
 }
 // Matière des cellules d0..d1 d'un segment retiré, versée au nœud a.
-function verser(X, a, d0, d1) { const { nVol, X5, segCells } = X; for (let c = d0; c < d1; c++) nVol[a] += X5[5 * segCells[c] + 2]; }
+// Le corps de la boucle est fait au moins une fois (sans effet si le segment n'a aucune cellule : il ajoute 0) : un
+// segment interne qui porte des cellules, qu'une partie rencontre pour la première fois, ne désoptimise pas assembler
+// (vers le tic 600 de la partie de référence ; cahier du jalon 1, § 7.4, lot 0b, tâche 12).
+function verser(X, a, d0, d1) {
+  const { nVol, X5, segCells } = X; let c = d0;
+  do { const dedans = c < d1, v = X5[5 * segCells[dedans ? c : 0] + 2]; nVol[a] += dedans ? v : 0; c++; } while (c < d1);
+}
 // Attributs du segment k rangé à la place w (extrémités pa, pb devenues a, b ; cellules d0..d1) : section moyenne,
 // conductance harmonique, débit, largeur, volume, longueur prolongée jusqu'au centre d'un site.
 function sectionSegment(X, k, w, pa, pb, a, b, d0, d1) {
@@ -478,8 +494,8 @@ export function assembler(monde, X) {
   const np = X.nProto, coeurSq = X.coeurSq, coeurSite = X.coeurSite, Lfus = X.P.fusion; let ns = X.nS;
   for (let k = 0; k < ns; k++) {
     if (scFin[k] - scDeb[k] > Lfus) continue; let a = trouver(uf, sA[k]), b = trouver(uf, sB[k]); if (a === b) continue;
-    const ca = pnCell[sA[k]], cb = pnCell[sB[k]];
-    if ((ca >= 0 && deg[ca] === 1 && ca !== coeurSq) || (cb >= 0 && deg[cb] === 1 && cb !== coeurSq)) continue;         // un bout reste un bout
+    const ca = pnCell[sA[k]], cb = pnCell[sB[k]], da = deg[ca < 0 ? 0 : ca], db = deg[cb < 0 ? 0 : cb];         // lus sans court-circuit
+    if (((ca >= 0) & (da === 1) & (ca !== coeurSq)) | ((cb >= 0) & (db === 1) & (cb !== coeurSq))) continue;         // un bout reste un bout
     const sa = pnSite[a] >= 0, sb = pnSite[b] >= 0, inf = b < a;    // comparaisons faites à chaque fois (aucune branche apprise à demi)
     if (sa && sb) continue;
     if (sb || (!sa && inf)) { const t = a; a = b; b = t; }                                                              // racine : le site, sinon le plus petit indice

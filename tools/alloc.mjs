@@ -112,6 +112,8 @@ if (process.argv[1] && process.argv[1].endsWith('alloc.mjs')) {
   function tic() { avancer(monde); if (org.n < nMin) nMin = org.n; if (org.n > nMax) nMax = org.n; }
   function pas() { joueur(); tic(); }
   const compte = () => ({ nees: org.etat.nees, mortes: org.etat.mortes, ev: monde.evenements.length, cmd: monde.journal.length });
+  // événements des structures publiés depuis le rang a de la liste (la liste n'est pas vidée pendant les mesures)
+  const structures = a => { let n = 0; for (let k = a; k < monde.evenements.length; k++) if (monde.evenements[k].type === 'structure') n++; return n; };
   const ecart = (a, b) => `${b.nees - a.nees} naissances, ${b.mortes - a.mortes} morts, ${b.ev - a.ev} événements, ${b.cmd - a.cmd} commandes`;
   const c0 = compte(), r = await compterRamassages(pas, o.tics);
   const c1 = compte(), s = await compterRamassages(tic, o.tics);
@@ -121,7 +123,7 @@ if (process.argv[1] && process.argv[1].endsWith('alloc.mjs')) {
     `mesure 1 : ${ecart(c0, c1)} ; mesure 2 : ${ecart(c1, c2)}${e ? ' ; mesure 3 : ' + ecart(c2, c3) : ''}`);
   console.log(`1. la partie entière${o.scene === 'partie' ? ' (joueur scripté compris)' : ''} : ramassages du tas : ${r.ramassages} ; tas : ${r.tas >= 0 ? '+' : ''}${r.tas} octets${sansGc} ; ` +
     `objets jeunes : ${r.nouveaux} octets`);
-  console.log(`2. le tic seul${o.scene === 'partie' ? ' (joueur scripté en pause)' : ''} : ramassages : ${s.ramassages} ; objets jeunes alloués par le tic : ${s.nouveaux} octets, pour ${c2.ev - c1.ev} événements publiés`);
+  console.log(`2. le tic seul${o.scene === 'partie' ? ' (joueur scripté en pause)' : ''} : ramassages : ${s.ramassages} ; objets jeunes alloués par le tic : ${s.nouveaux} octets, pour ${c2.ev - c1.ev} événements publiés, dont ${structures(c1.ev) - structures(c2.ev)} des structures`);
   if (!e) process.exit(0);
   console.log(`3. profil (joueur scripté compris, code optimisé compris) : alloué pendant le tic : ${(e.tic / o.tics).toFixed(1)} octets par tic (${e.tic} octets échantillonnés) ; par tout src/logique/ (joueur scripté compris) : ${(e.logique / o.tics).toFixed(1)} ; par tout le processus, profil compris : ${(e.total / o.tics).toFixed(1)}`);
   for (const [cle, taille] of e.parFonction.slice(0, 8)) console.log(`  ${(taille / o.tics).toFixed(1).padStart(8)} o/tic  ${cle}`);

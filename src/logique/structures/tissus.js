@@ -13,7 +13,7 @@
 //   corps est donc un isthme (si la porte se ferme, le corps est coupé), comme un couloir de même largeur en plein vide.
 
 import { NA, T_FRAGMENT, T_AVANCEE, T_ISTHME, attribut } from './types.js';
-import { pousser, deposer, deposerBloc, abandonner } from './candidats.js';
+import { pousser, deposer, deposerBloc } from './candidats.js';
 import { celluleNourrie } from './sites.js';
 
 export const PERIODE = 10;   // tics entre deux passes (la passe des structures a lieu une fois par seconde)
@@ -50,11 +50,16 @@ const R_TAILLE = attribut(T_AVANCEE, 'taille'), R_RYTHME = attribut(T_AVANCEE, '
 // appel et le code est lu dans une table : une direction qu'une partie prend pour la première fois ne désoptimise rien.
 // Rang dans CAP8 : secteur (0 horizontal, 1 vertical, 2 diagonal) × 4 + (dy ≤ 0) × 2 + (dx ≤ 0).
 const CAP8 = Int8Array.of(1, 2, 1, 2, 3, 3, 4, 4, 5, 6, 7, 8);
-function cap8(dx, dy) {
-  const ax = Math.abs(dx), ay = Math.abs(dy), t = 0.41421356, h = ay <= t * ax, v = ax <= t * ay, nul = dx === 0 && dy === 0;
-  const r = (h ? 0 : v ? 4 : 8) + (dy > 0 ? 0 : 2) + (dx > 0 ? 0 : 1);
-  return nul ? 0 : CAP8[r];
-}
+// (le cap, CAP8, est calculé dans avancees même : une fonction à part, appelée trop peu pendant la chauffe pour que le
+// moteur l'intègre, recevait ses deux nombres décimaux mis en boîte à chaque appel)
+// Moyennes de coordonnées : les deux entiers de chaque quotient passent par un tableau de décimaux (X.quot) avant la
+// division, qui ne voit donc jamais que des décimaux. Une division faite sur les entiers mêmes, qui ne rendait que des
+// entiers dans la chauffe (une colonne de cellules), désoptimisait avancees à la première moyenne à virgule d'une partie
+// (« lost precision » : au tic 3 000 de l'exploration graine 8 après un appel) ; une petite fonction de division commune
+// n'était intégrée au code compilé que si la chauffe l'avait vue assez appelée au moment où le moteur compilait (d'une
+// exécution à l'autre) : sinon chaque quotient rendu était mis en boîte (deux sur trois parties neuves sans rien, 1,5 Kio
+// sur les 300 premières passes et 32 octets par passe ensuite dans la troisième ; cahier du jalon 1, § 7.4, lot 0b,
+// tâche 12). Mêmes valeurs au bit près : un entier de moins de 2^53 tient tel quel dans un décimal.
 // Une cellule est jeune si elle est née depuis moins de avanceeAge passes, après la première passe de l'organisme ; elle
 // est « de cette passe » si elle est née depuis la passe précédente. Amas : liaisons par les arêtes vivantes (D > 0).
 export function avancees(monde, X) {
@@ -71,11 +76,16 @@ export function avancees(monde, X) {
       if (T - ne[i] < PERIODE) { nx += x; ny += y; nn++; } else { ox += x; oy += y; on++; }
       for (let d = 0; d < 8; d++) { if (!(D[4 * i + aDecal[d]] > 0)) continue; const j = i + vDecal[d]; if (tampon[j] === st && vis[j] !== sv) { vis[j] = sv; pile[sp++] = j; } }
     }
-    if (nb < P.avanceeTailleBas) { abandonner(X, deb); continue; }
-    let dx = 0, dy = 0; if (nn && on) { dx = nx / nn - ox / on; dy = ny / nn - oy / on; const l = Math.sqrt(dx * dx + dy * dy); if (l > 0) { dx /= l; dy /= l; } }
+    // amas trop petit : abandonné (écritures faites à chaque fois : le premier petit amas d'une partie ne désoptimise pas
+    // avancees, au tic 0 de la partie de référence)
+    const petit = nb < P.avanceeTailleBas; X.cPos = petit ? deb : X.cPos; X.cPleine = petit ? false : X.cPleine; if (petit) continue;
+    const Q = X.quot; Q[0] = nx; Q[1] = nn; Q[2] = ox; Q[3] = on; Q[4] = ny; Q[5] = oy; Q[6] = sx; Q[7] = sy; Q[8] = nb;
+    let dx = 0, dy = 0; if (nn && on) { dx = Q[0] / Q[1] - Q[2] / Q[3]; dy = Q[4] / Q[1] - Q[5] / Q[3]; const l = Math.sqrt(dx * dx + dy * dy); if (l > 0) { dx /= l; dy /= l; } }
     const c = deposer(X, T_AVANCEE, nb >= P.avanceeTaille, deb, -1, 0); if (c < 0) continue;
-    const B = c * NA, A = X.cA; A[B + R_TAILLE] = nb; A[B + R_RYTHME] = nb / duree; A[B + R_X] = sx / nb; A[B + R_Y] = sy / nb;
-    A[B + R_DX] = dx + 0; A[B + R_DY] = dy + 0; A[B + R_CAP] = cap8(dx, dy);
+    const B = c * NA, A = X.cA; A[B + R_TAILLE] = nb; A[B + R_RYTHME] = nb / duree; A[B + R_X] = Q[6] / Q[8]; A[B + R_Y] = Q[7] / Q[8];
+    const ax = Math.abs(dx), ay = Math.abs(dy), t = 0.41421356, h = ay <= t * ax, v = ax <= t * ay, nul = (dx === 0) & (dy === 0);
+    const r = (h ? 0 : v ? 4 : 8) + (dy > 0 ? 0 : 2) + (dx > 0 ? 0 : 1);
+    A[B + R_DX] = dx + 0; A[B + R_DY] = dy + 0; A[B + R_CAP] = nul ? 0 : CAP8[r];
   }
 }
 
@@ -189,8 +199,9 @@ function partsIsthme(monde, X, nSig) {
       const i = cellules[a], r = region[i]; if ((r !== A0 && r !== B0) || erod[i] === 0) continue; const autre = r === A0 ? B0 : A0;
       for (let d = 0; d < 8; d++) { if (!(D[4 * i + aDecal[d]] > 0)) continue; if (region[i + vDecal[d]] === autre) { pousser(X, i); nb++; if (r === A0) nA++; sx += i % L; sy += (i / L) | 0; break; } }
     }
-    if (nb === 0) { abandonner(X, deb); continue; }
+    const aucune = nb === 0; X.cPos = aucune ? deb : X.cPos; X.cPleine = aucune ? false : X.cPleine; if (aucune) continue;   // (sans appel rare)
     const c = deposer(X, T_ISTHME, part >= P.isthmePart, deb, -1, 0); if (c < 0) continue;
-    const B = c * NA, A = X.cA; A[B + I_PART] = part; A[B + I_MASSE] = petit; A[B + I_LARG] = nA < nb - nA ? nA : nb - nA; A[B + I_X] = sx / nb; A[B + I_Y] = sy / nb;
+    const B = c * NA, A = X.cA, Q = X.quot; Q[6] = sx; Q[7] = sy; Q[8] = nb;
+    A[B + I_PART] = part; A[B + I_MASSE] = petit; A[B + I_LARG] = nA < nb - nA ? nA : nb - nA; A[B + I_X] = Q[6] / Q[8]; A[B + I_Y] = Q[7] / Q[8];
   }
 }

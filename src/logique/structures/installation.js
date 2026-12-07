@@ -20,7 +20,7 @@ import { tarjan, ossature, faces, corps } from './analyse.js';
 import { DETECTEURS } from './detecteurs.js';
 import { tableau, evenementsReseau } from './tableau.js';
 import { suivre } from './suivi.js';
-import { prechaufferStructures } from './chauffe.js';
+import { prechaufferStructures, chauffeFinie } from './chauffe.js';
 
 const STAMP_MAX = 1 << 30;
 
@@ -40,6 +40,9 @@ export function installerStructures(monde, options = {}) {
   if (!monde.travail) monde.travail = {};
   const X = creerTravail(monde, P);
   monde.travail.structures = X;
+  // après la chauffe, le moteur connaît déjà les littéraux des annonces du réseau (ses mondes les ont créés) : les deux
+  // passes d'essai d'un monde neuf ne serviraient qu'à allouer (1,2 Kio sur les deux premières passes d'une partie)
+  if (chauffeFinie()) X.essaiReseau = 0;
   // les caches déduits des murs et des gisements sont refaits après une restauration
   apresRestauration(monde, () => { X.sitesVersion = -1; X.dGeoValide = false; });
   // l'étape « structures » ne joue qu'aux tics où tombe la passe d'un organisme : structuresDues, à chaque tic juste

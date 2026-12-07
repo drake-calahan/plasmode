@@ -6,7 +6,7 @@
 
 import { NA, T_PLEXUS, T_FOURCHE, attribut } from './types.js';
 import { JONCTION } from './extraction.js';
-import { deposer, abandonner, empreinteSegment, empreinteNoeud } from './candidats.js';
+import { deposer, empreinteSegment, empreinteNoeud } from './candidats.js';
 
 const EPS = 1e-9;
 const X_JONC = attribut(T_PLEXUS, 'jonctions'), X_BR = attribut(T_PLEXUS, 'branches'), X_X = attribut(T_PLEXUS, 'x'), X_Y = attribut(T_PLEXUS, 'y');
@@ -36,7 +36,9 @@ export function plexus(monde, X) {
       for (let u = 0; u < nn; u++) if (nType[u] === JONCTION && racine(ufN, u) === v) { empreinteNoeud(X, u); sx += nX[u]; sy += nY[u]; }
       sx /= amasN[v]; sy /= amasN[v];
       for (let u = 0; u < nn; u++) if (nType[u] === JONCTION && racine(ufN, u) === v) { const dx = nX[u] - sx, dy = nY[u] - sy; if (dx * dx + dy * dy > r2) r2 = dx * dx + dy * dy; }
-      if (r2 > P.plexusRayon * P.plexusRayon) { abandonner(X, deb); amasN[v] = 0; continue; }       // amas étiré le long d'une veine
+      // amas étiré le long d'une veine : abandonné (écrit sans appel, pour qu'un premier amas étiré ne désoptimise pas)
+      const etire = r2 > P.plexusRayon * P.plexusRayon; X.cPos = etire ? deb : X.cPos; X.cPleine = etire ? false : X.cPleine; amasN[v] = etire ? 0 : amasN[v];
+      if (etire) continue;
       for (let s = 0; s < ns; s++) {
         const a = sA[s], b = sB[s]; if (a === b) continue;
         const ia = nType[a] === JONCTION && racine(ufN, a) === v, ib = nType[b] === JONCTION && racine(ufN, b) === v;

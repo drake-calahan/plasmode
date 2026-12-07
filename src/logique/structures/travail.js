@@ -47,7 +47,7 @@ class Travail {
     //     changent ; siteGis[numéro] : site du gisement (numéros 1..nGisIndex), gNumero[s] : plus petit numéro de son amas,
     //     siteCentre[cellule] : site dont c'est la cellule centrale (gCentre), −1 ailleurs ---
     this.sitesVersion = -1; this.nSites = 0; this.nGisIndex = 0; this.sitesIgnores = 0; this.sitesMurs = 0; this.siteGis = I(G + 1); this.gNumero = I(G); this.ufGis = I(G + 1);
-    this.siteDeb = I(G + 1); this.siteCells = I(N); this.gX = F(G); this.gY = F(G); this.gRayon = F(G); this.gTaille = I(G); this.gCentre = I(G); this.siteCentre = I(N).fill(-1); this.siteFin = 0;
+    this.siteDeb = I(G + 1); this.siteCells = I(N); this.gX = F(G); this.gY = F(G); this.gRayon = F(G); this.gTaille = I(G); this.gCentre = I(G); this.gCx = I(G); this.gCy = I(G); this.siteCentre = I(N).fill(-1); this.siteFin = 0;
     this.coupe = U(N); this.gVivant = U(G); this.gTouche = U(G); this.gNoeud = I(G).fill(-1); this.gMarque = I(G); this.gListe = I(G); this.lienDe = I(Math.max(G, CS));
     // distances entre gisements (arbre couvrant minimal) : −1 = pas encore calculée ; refaites avec les murs et les gisements
     this.dGeo = new Float32Array(G * G).fill(-1); this.dLibre = new Int8Array(G * G).fill(-1); this.dGeoMurs = 0; this.dGeoValide = false; this.mursEmpreinte = 0; this.distances = creerDistances(L, H); this.sourceGeo = I(1);
@@ -68,6 +68,11 @@ class Travail {
     this.cLab = I(N); this.nCompCorps = 0; this.corpsPrincipal = -1; this.cTaille = I(N); this.cSx = F(N); this.cSy = F(N);
     // composantes qui portent un cœur de coeurs[] (1 ; relais compris quand il y en aura) et leur nombre (tissus.js : Fragment)
     this.cCoeur = U(N); this.nCompCoeur = 0;
+    // records du réseau (tableau.js, evenementsReseau) : nombre de passes qui créent encore l'objet d'une annonce sans la
+    // publier, pour que le moteur connaisse ce littéral avant d'optimiser la fonction (deux suffisent : le moteur prépare
+    // le modèle d'un littéral à sa deuxième exécution ; seize allouaient 10 Kio au début de chaque monde) ; aucune après
+    // la chauffe, qui les a déjà faites (installation.js)
+    this.essaiReseau = 2;
     // --- détecteurs ---
     this.suivA = I(CS); this.suivB = I(CS); this.segVu = I(CS); this.ufN = I(CN); this.amasN = I(CN); this.ux = F(3); this.uy = F(3);
     this.fragDeb = I(N); this.fragPos = I(N); this.fragNourri = U(N);
@@ -84,7 +89,8 @@ class Travail {
     this.nCand2 = 0; this.nPaires = 0; this.nNoyaux = 0; this.cType = I(CC); this.cFort = U(CC); this.cDeb = I(CC); this.cN = I(CC); this.cCle = I(CC); this.cClasse = I(CC); this.cPris = U(CC); this.cA = F(CC * NA);
     this.cPool = I(Math.max(16, Math.ceil(P.cellulesCandidats * N))); this.cPos = 0; this.cPleine = false;
     // --- suivi ---
-    this.carteSt = I(N); this.carteVal = I(N); this.votes = I(TP + 1); this.votants = I(TP + 1); this.paires = I(3 * P.maxPaires); this.poolNeuf = I(P.cellulesPistes); this.listeType = I(TP);
+    this.carteSt = I(N); this.carteVal = I(N); this.votes = I(TP + 1); this.votants = I(TP + 1); this.paires = I(3 * P.maxPaires); this.poolNeuf = I(P.cellulesPistes); this.listeType = I(TP); this.visibles = U(TP);
+    this.quot = F(9);   // numérateurs et dénominateurs des moyennes de coordonnées (tissus.js)
   }
 }
 
