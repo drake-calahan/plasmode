@@ -93,13 +93,12 @@ export default async (a) => {
       else { await a.key('keyDown', 'Tab', 'Tab', 9); await a.key('keyUp', 'Tab', 'Tab', 9); }
       // la carte de lecture : survol, ou doigt immobile (posé 0,6 s, capture doigt posé)
       const info = await lire('window.__v2.info()');
-      const p = await lire('(() => { const e = window.__v2.epingles(); return null; })()');
-      void p;
       const corps = await versEcran(52.5, 52.5);
-      if (doigt) { await touche('touchStart', corps.x, corps.y); await attendre(700); await a.shot(`${tag}-lecture`); await touche('touchEnd', corps.x, corps.y); }
-      else { await a.move(corps.x, corps.y); await attendre(700); await a.shot(`${tag}-lecture`); await a.move(5, 360); }
+      let lu = false;
+      if (doigt) { await touche('touchStart', corps.x, corps.y); await attendre(700); lu = (await lire('window.__v2.controle()')).lecture !== null; await a.shot(`${tag}-lecture`); await touche('touchEnd', corps.x, corps.y); }
+      else { await a.move(corps.x, corps.y); await attendre(700); lu = (await lire('window.__v2.controle()')).lecture !== null; await a.shot(`${tag}-lecture`); await a.move(5, 360); }
       await attendre(300);
-      rapport.captures.push({ t, tic: info.tic, lecture: (await lire('window.__v2.controle()')).lecture !== null });
+      rapport.captures.push({ t, tic: info.tic, lecture: lu, feuille: (await lire('window.__v2.controle()')).feuille !== null });
     }
     await trois(0);
     const geste = async (nomG, f) => { const n0 = await nJournal(); await f(); await attendre(400); const n1 = await nJournal(); rapport.gestes.push({ geste: nomG, commandes: n1 - n0 }); };
@@ -125,6 +124,11 @@ export default async (a) => {
       rapport.feuille = (await lire('window.__v2.controle()')).feuille;
       const l = await bouton('Lever');
       if (l) await toucher(l[0], l[1]);
+      rapport.leve = (await lire('window.__v2.controle()')).feuille;
+      // la feuille se ferme comme le ferait un joueur : Échap à la souris, un toucher hors d'elle au doigt
+      if (doigt) { const p = await versEcran(52.5, 22.5); await toucher(p.x, p.y); }
+      else { await a.key('keyDown', 'Escape', 'Escape', 27); await a.key('keyUp', 'Escape', 'Escape', 27); }
+      await attendre(200);
     });
     // 5. le doigt immobile 0,35 s (la loupe ; à la souris, le survol)
     await geste('doigt immobile', async () => {
