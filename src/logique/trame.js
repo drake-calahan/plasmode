@@ -108,10 +108,13 @@ export function creerEcrivain(monde, tampons) {
  * Chauffe des écritures des structures (J2-43 b : aucune désoptimisation après le 1 000e tic). Une fonction compilée
  * avant d'avoir vu passer une branche est désoptimisée la première fois qu'elle la prend : sur duelMiroir, la première
  * structure confirmée du joueur (vers le tic 1 800), la première d'une rivale révélée (vers 2 100), le premier tri qui
- * déplace une piste. Une fois par processus, au premier écrivain d'une partie à structures, ecrireStructures et
- * ecrireStructuresAutres passent donc chacune de leurs branches sur des pistes fabriquées (types avec et sans longueur,
- * clés à trier, puces à égalité, pistes non confirmées ou latentes, une ligne des autres non révélée), écrites dans le
- * tampon 0, que la première trame réécrit en entier (champs 4, 15 et 32). Rien d'autre n'est touché.
+ * déplace une piste. Une fois par processus, au premier écrivain d'une partie à structures, ecrireStructuresAutres
+ * passe donc chacune de ses branches sur des pistes fabriquées (types avec et sans longueur, puces à égalité, pistes non
+ * confirmées ou latentes, une ligne des autres non révélée), écrites dans le tampon 0, que la première trame réécrit en
+ * entier (champs 4, 15 et 32). Rien d'autre n'est touché. ecrireStructures ne passe que sa branche sans organisme :
+ * chauffée sur une piste confirmée (même sans tri, même d'un seul type), elle faisait allouer au tic de la scène contact
+ * ≈ 85 Kio sur 5 000 tics (seuil J2-43 b : 18 732 octets ; ≈ 10 Kio sans elle), mesuré trois fois ; la désoptimisation de
+ * la première structure confirmée de duelMiroir reste donc (au directeur).
  */
 let structuresChauffees = false;
 function chaufferStructures(E) {
@@ -136,7 +139,7 @@ function chaufferStructures(E) {
   const org = { structPistes: Pi, structEtat: S, structCellules: Ce, structAutres: A }, faux = { organismes: [null, null, org] };
   const v = E.places[0], tronquees = E.structuresTronquees;
   for (let r = 0; r < 3; r++) {
-    ecrireStructures(E, v, org, W); ecrireStructures(E, v, null, W);
+    ecrireStructures(E, v, null, W);
     ecrireStructuresAutres(E, v, faux, revele, W); ecrireStructuresAutres(E, v, faux, null, W);
   }
   E.structuresTronquees = tronquees;
