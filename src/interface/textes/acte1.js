@@ -57,6 +57,19 @@ export const deSouche = nom => (/^[AEIOUÉÈÊÂÎÔÛaeiouéèêâîôû]/.test
 export const menaceScalpel = tics => `Scalpel · ${duree(tics)}`;
 export const menaceLampe = tics => `Lampe · ${duree(tics)}`;
 export const menaceVigilance = (v, plafond = 6) => `Vigilance ${Math.round(v)}/${plafond}`;
+// ---------------------------------------------------------------- la lentille Solidité et la carte (§ 5.2, § 5.7)
+
+/** « tombe dans 3 pouls » : l'étiquette d'un front qui perd, sur sa cellule de plus petit N. */
+export const tombeDans = n => `tombe dans ${Math.round(n)} pouls`;
+/** « Fragilité 0,42 », en haut de la lentille Solidité complète. */
+export const fragiliteDe = f => `Fragilité ${virgule(f, 2)}`;
+/** Le décompte d'une épingle télégraphiée d'une rivale : « dans 10 s ». */
+export const dansSecondes = tics => `dans ${Math.max(0, Math.ceil(tics / 10))} s`;
+/** Le reste d'une Poussée, sur son épingle : « 30 S ». */
+export const restePoussee = s => `${Math.max(0, Math.round(s))} S`;
+/** Le décompte de la cible du scalpel, en tirets : « 0:40 ». */
+export const decompteMenace = tics => duree(tics);
+
 /** Le décompte du premier jeton immobilisé qui revient : « jeton libre dans 10 s ». */
 export const decompteImmobilise = tics => `jeton libre dans ${Math.max(0, Math.ceil(tics / 10))} s`;
 /** Les causes d'un jeton immobilisé (champ 35, CAUSES_JETON) : 1 Poussée, 2 coupe étrangère, 3 Morsure. */
