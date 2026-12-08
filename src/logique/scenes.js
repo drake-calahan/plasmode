@@ -454,7 +454,8 @@ function tenirVeineContact(monde) {
  * chaque goutte (rayon 2, 23 S par cellule, 299 S), en (40, 40), (79, 40), (40, 79) et (79, 79) (rayon 2, 55 S par
  * cellule, 715 S, richesse 1,5) et au centre le bloc de 4 × 4 cellules x et y de 58 à 61 (88 S par cellule, 1 408 S,
  * richesse 2 : un seul gisement) ; symétrique par x ↔ 119 − x ; b = 0,15. Notions appel, cran, poussee, rendre, coupe,
- * morsure et traiter. La règle de victoire (biomasse à 6 000 tics) est celle de l'arène (lot L).
+ * morsure et traiter. La règle de victoire (biomasse à 6 000 tics) est celle de l'arène (lot L). Souches : 1 et 3
+ * (décision 52).
  * @returns {{ monde, orgs: [org1, org2] }}
  */
 export function sceneDuelMiroir({ graine = 1, bruitLongueur = 0.15, regles = {}, surcharges = {} } = {}) {
@@ -476,6 +477,10 @@ export function sceneDuelMiroir({ graine = 1, bruitLongueur = 0.15, regles = {},
   }
   recalculerOdeur(monde);
   const a = creerCorps(monde, { nom: 'joueur', joueur: true, surcharges }), b = creerCorps(monde, { nom: 'azur', surcharges });
+  // décision 52 du directeur (§ 0.10) : souche 1 par défaut ; un duel suppose deux souches (deux organismes de même souche
+  // ne se touchent pas : ni contact, ni Morsure qui morde, ni merci) ; comme la scène contact en miroir, l'organisme 2 est
+  // de la souche 3, sans règle propre (la règle d'Azur, souche 2, romprait la symétrie x ↔ 119 − x)
+  b.etatJ2.souche = 3;
   const ga = goutte(monde, 28, 60, 40);
   peupler(monde, a, ga); peupler(monde, b, ga.map(i => ((i / L) | 0) * L + (119 - i % L)));
   placerCoeur(monde, a, 60 * L + 28); placerCoeur(monde, b, 60 * L + 91);
