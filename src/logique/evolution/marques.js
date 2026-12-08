@@ -105,6 +105,8 @@ function finDePouls(monde, org, E, J, V) {
   if (dep >= 0 && dep < 0.55) V[4] = 1;
   // 6 : Morsure
   if (E.morsure >= 100) V[6] = 1;
+  // 9 : une cellule née d'une exploratrice sur un gisement (source : croissance.js, décision 45)
+  if (E.exploration >= 1) V[9] = 1;
   // 8 : gisements révélés
   const R = monde.etat.gisementsReveles, bit = 1 << (org.id - 1);
   if (R !== undefined && R.length > 1) { let r = 0; for (let g = 1; g < R.length; g++) r += (R[g] & bit) !== 0 ? 1 : 0; if (r >= 0.9 * (R.length - 1)) V[8] = 1; }

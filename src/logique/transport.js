@@ -46,6 +46,8 @@ import { blocDe } from './pointes.js';
 import { REGLAGE_CONTACT } from './contact.js';
 import { crediterTresor, lobeGras, evaluerRepu, plafondCoeur, COEUR_DETRESSE, COEUR_SORTIE } from './coeur.js';
 import { coeurPousse } from './poussee.js';
+import { modeJeu } from './appels.js';
+import { PC, PC_TAILLE, SAUVAGE } from './evolution/alleles.js';
 
 /**
  * Interrupteurs d'essai des tests (des mutations qui doivent faire échouer leur test ; 0 en jeu) : psiLobe, ψ = res/(capR·m)
@@ -54,6 +56,12 @@ import { coeurPousse } from './poussee.js';
  * φ*⁺/(K½ + φ) (tests/lignes.test.mjs, cahier du jalon 1, § 7.3, tâche 8).
  */
 export const MUTATIONS = { psiLobe: 0, creditDouble: 0, debitOublie: 0, phiEtoileDenominateur: 0 };
+
+/** Nombre de blocs du pavage de taille `taille` (pointes.js, blocDe : numéros dans [0, nb_x·nb_y)). */
+function nombreBlocs(monde, taille) {
+  const nbx = 2 * ((((monde.L >> 1) + taille - 1) / taille) | 0) + 1, nby = 2 * ((((monde.H >> 1) + taille - 1) / taille) | 0) + 1;
+  return nbx * nby;
+}
 
 /** Tableaux de travail du transport (remplis puis lus dans le même tic). */
 export function installerTransport(monde) {
@@ -89,6 +97,11 @@ export function installerTransport(monde) {
   // élection des exploratrices : meilleure note de chaque bloc (indices de bloc < N), candidates
   T.blocNote = new Float64Array(N).fill(-1e9); T.blocElu = new Int32Array(N).fill(-1);
   T.candidates = new Int32Array(N); T.candBloc = new Int32Array(N);
+  // le jeu de paramètres de l'organisme ou d'une cellule (cahier du jalon 2, § 0.9, décision 45 ; appels.js, modeJeu) et,
+  // pendant une onde d'expression, par indice local : coût d'exploration, richesse des détritus et facteur des flocons
+  // frais (Éclaireuse, Charognard) du jeu de chaque cellule
+  T.jeuTransport = new Float64Array(PC_TAILLE);
+  T.jxExplo = f(); T.jxDetritus = f(); T.jxFlocon = f();
   // identité du transport du dernier tic, par organisme (indice org.id) et par nutriment, 8 nombres : E = Ma − Σσ, dt·Σr,
   // R, la borne dt·√(Σ A_ii)·√(rᵀD⁻¹r), Ma, Σσ, le contenu mobile d'avant Σ C·φ, et le cas de la correction (0 : Σσ > 0,
   // 1 : Σσ = 0, 2 : Ma < 0) ; place pour 8 organismes (agrandie au besoin)
@@ -283,8 +296,15 @@ function transporterOrganisme(monde, org) {
   // cœur : coeur.js, composerCorps) a ses pointes gelées, ni servies, ni candidates, ni prêtes à bourgeonner (front remis à
   // 0 à chaque tic, après l'évaluation des pointes et avant la croissance) ----
   const per = P.periodePouls | 0, mP0 = P.mPompe0, iMP = 1 / (P.mPompe1 - P.mPompe0);
-  const seuil = E.smax - (P.largeur0 + P.largeur1 * E.phiMoy), phiG = P.phiPointe, phiX = P.phiExploratrice, gG = P.gPointe, gX = P.gExploratrice;
+  const seuil0 = E.smax - (P.largeur0 + P.largeur1 * E.phiMoy), phiG = P.phiPointe, phiX = P.phiExploratrice, gG = P.gPointe, gX = P.gExploratrice;
   const taille = P.bloc | 0, wJ = P.wJeune, ageJ = P.ageJeune;
+  // les paramètres exprimés (décision 45 du cahier ; appels.js, modeJeu) : mode 1, un jeu pour tout le corps (org.P porte
+  // la largeur du front et le bloc ; le jeu, le coût d'exploration de l'Éclaireuse, les détritus et les flocons du
+  // Charognard) ; mode 2, une onde d'expression : la largeur du front, le bloc (un pavage de taille différente prend des
+  // numéros au-delà de ceux du pavage de l'organisme) et ces trois places suivent le jeu de chaque cellule
+  const jeu = T.jeuTransport, mode = jeu === undefined ? 0 : modeJeu(monde, org, jeu), parCellule = mode === 2;
+  const explo = mode === 1 ? jeu[PC.coutExploration] : 1, riD = mode === 1 ? jeu[PC.richesseDetritus] : 1, flF = mode === 1 ? jeu[PC.floconsFrais] : 1;
+  const jxE = T.jxExplo, jxD = T.jxDetritus, jxF = T.jxFlocon, cur2 = E.curiosite === 2, nbTaille = parCellule ? nombreBlocs(monde, taille) : 0;
   const blocNote = T.blocNote, blocElu = T.blocElu, cand = T.candidates, candBloc = T.candBloc;
   const phi0 = monde.phi[0], w = T.w, fm = T.fm, aGt = T.aG, prt = T.pr, volA = T.volA, uA = T.usageAvant;
   let smax = -1e9, phiSomme = 0, mSomme = 0, pointes = 0, exploratrices = 0, nC = 0;
@@ -300,6 +320,14 @@ function transporterOrganisme(monde, org) {
     let f = 0; if (mi > mP0 && wi !== 0) { f = (mi - mP0) * iMP; if (f > 1) f = 1; } fm[a] = f;
     let aG = 0, pr = 0;
     front[i] = (tDelie[i] >= 0) & (gele === 1) ? 0 : front[i];
+    let seuil = seuil0, tA = taille, decal = 0;
+    if (parCellule) {
+      monde.appels.parametresCellule(monde, id, i, jeu);
+      seuil = E.smax - (jeu[PC.largeur0] + jeu[PC.largeur1] * E.phiMoy);
+      tA = jeu[PC.bloc] !== SAUVAGE[PC.bloc] ? jeu[PC.bloc] | 0 : cur2 ? 12 : 16;
+      decal = tA !== taille ? nbTaille : 0;
+      jxE[a] = jeu[PC.coutExploration]; jxD[a] = jeu[PC.richesseDetritus]; jxF[a] = jeu[PC.floconsFrais];
+    }
     if (front[i] === 1) {
       // pointe dirigée (servie si sa note atteint le seuil), ou exploratrice candidate de son bloc (servie si elle en a
       // été l'élue au tic précédent) : les deux sont évaluées pour toute pointe, sans branche, pour qu'une partie jouée
@@ -310,7 +338,7 @@ function transporterOrganisme(monde, org) {
       smax = d & (sc > smax) ? sc : smax;
       aG = servie ? gG : exploratrice ? gX : 0; pr = servie ? phiG : exploratrice ? phiX : 0;
       pointes += servie ? 1 : 0; exploratrices += exploratrice ? 1 : 0;
-      const age = tick - ne_[i], note = age < ageJ ? sc + wJ * (1 - age / ageJ) : sc, bloc = blocDe(monde, i, taille);
+      const age = tick - ne_[i], note = age < ageJ ? sc + wJ * (1 - age / ageJ) : sc, bloc = decal + blocDe(monde, i, tA);
       const meilleure = x & (note > blocNote[bloc]), bn = blocNote[bloc], be = blocElu[bloc];
       blocNote[bloc] = meilleure ? note : bn; blocElu[bloc] = meilleure ? i : be;
       cand[nC] = i; candBloc[nC] = bloc; nC += x ? 1 : 0;
@@ -416,7 +444,10 @@ function transporterOrganisme(monde, org) {
       const ph = phi[i], phr = ph > 0 ? ph : 0;
       let d0 = u0 * mi + u1 * vi;
       if (nEntretien > 1 && entretient) { const sk = phr / (Kh + phr); if (sk > 0) d0 *= sigma[a] / sk; }
-      const manque = cible[i] - mi, besoin = comp * ((manque > 0 ? manque : 0) + (front[i] !== 0 ? mNeuve : 0)), ouvert = chan[i] < besoin;
+      // (le prix d'une cellule neuve d'une exploratrice, pointe non dirigée : coutExploration fois le prix, Éclaireuse ;
+      // croissance.js)
+      const cE = front[i] !== 0 && dirige[i] === 0 ? (parCellule ? jxE[a] : explo) : 1;
+      const manque = cible[i] - mi, besoin = comp * ((manque > 0 ? manque : 0) + (front[i] !== 0 ? mNeuve * cE : 0)), ouvert = chan[i] < besoin;
       const dT = manque > 0 && ouvert ? comp * manque * iTauM : 0;
       const ik = 1 / (Kh + phr), c = (d0 + dT) * ik;
       const aG = aGt[a] > 0 && phr > prt[a] && ouvert ? aGt[a] : 0, pr = prt[a];
@@ -556,8 +587,11 @@ function transporterOrganisme(monde, org) {
       // rejoint par le corps d'un cœur la retrouve aussi (tDelie remis à −1 au calcul des corps suivant)
       const rs = tDelie[i] >= 0 ? 0 : sol[i];
       if (rs > 0) {
-        const ri = richesse[i];
+        // (le Charognard, décision 45 : un détritus, sol hors gisement, lui rend richesseDetritus fois sa richesse ; un
+        // flocon frais, floconsFrais fois l'absorption ; 1 et 1 hors du Charognard)
+        const surG = gis[i] !== 0, ri = surG ? richesse[i] : richesse[i] * (parCellule ? jxD[a] : riD);
         let xa = ri > 0 ? absorption * (1 - psit[a] / ri) : 0;
+        xa *= surG ? (parCellule ? jxF[a] : flF) : 1;
         if (xa > 0) { if (xa > rs) xa = rs; sol[i] = mutDO === 1 ? rs : rs - xa; pv += xa; extrait += xa; extraitG += gis[i] !== 0 ? xa : 0; u += xa * iDt; baryP += xa; baryX += xa * (i % L); baryY += xa * ((i / L) | 0); }
       }
       u += theta * qC[a] * iDt;
@@ -628,7 +662,9 @@ function transporterOrganisme(monde, org) {
           phi0[i] *= (cap0 * mAvant + capV0 * vi) / (cap0 * mi + capV0 * vi);
         }
       }
-      const reste = cible[i] - mi, besoin = comp0 * ((reste > 0 ? reste : 0) + (front[i] !== 0 ? mNeuve : 0)), ch = chan0[i];
+      // (une exploratrice de l'Éclaireuse garde coutExploration fois le prix : décision 45, croissance.js)
+      const cE = front[i] !== 0 && dirige[i] === 0 ? (parCellule ? jxE[a] : explo) : 1;
+      const reste = cible[i] - mi, besoin = comp0 * ((reste > 0 ? reste : 0) + (front[i] !== 0 ? mNeuve * cE : 0)), ch = chan0[i];
       if (ch > besoin) { const Cm = cap0 * mi + capV0 * vol[i]; chan0[i] = besoin; phi0[i] += (ch - besoin) / Cm; }
     }
     return;
@@ -654,7 +690,8 @@ function transporterOrganisme(monde, org) {
         }
       }
     }
-    const reste = cible[i] - mi, prix = front[i] !== 0 ? mNeuve : 0;
+    const cE = front[i] !== 0 && dirige[i] === 0 ? (parCellule ? jxE[a] : explo) : 1;
+    const reste = cible[i] - mi, prix = front[i] !== 0 ? mNeuve * cE : 0;
     for (let k = 0; k < K; k++) {
       const besoin = P.composition[k] * ((reste > 0 ? reste : 0) + prix), ch = monde.chantier[k][i];
       if (ch > besoin) {

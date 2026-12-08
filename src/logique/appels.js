@@ -9,6 +9,7 @@
 // que si elle diffère (estNeutre). Les autres (une fois par organisme ou par tic) sont toujours appelés.
 
 import { deposerDetritus } from './sol.js';
+import { estSauvage } from './evolution/genome.js';
 
 /** (monde, diag, rhs) : ajoute γ_i au système de S (contact.js) ; diag et rhs dans l'ordre de org.liste, contexte dans monde.travail.systeme. */
 function demandeContact(monde, diag, rhs) { void monde; void diag; void rhs; }
@@ -47,4 +48,25 @@ export function installerAppels(monde, remplacements = {}) {
   for (const nom of Object.keys(remplacements)) if (!Object.hasOwn(APPELS_NEUTRES, nom)) throw new RangeError(`installerRegles : point d'appel inconnu « ${nom} »`);
   monde.appels = Object.freeze({ ...APPELS_NEUTRES, ...remplacements });
   return monde.appels;
+}
+
+/**
+ * Comment les règles lisent les paramètres exprimés de `org` à ce tic (cahier du jalon 2, § 0.9, décision 45 : le point
+ * parametresCellule lu par les règles) :
+ * - 0 : org.P fait foi (point neutre, ou génome sauvage sans expression : le tic du J1, au bit près) ;
+ * - 1 : un seul jeu pour tout le corps (onde finie, ou génome porté exprimé avant le tic 0), écrit dans `sortie`
+ *   (Float64Array(PC_TAILLE)) : org.P en porte déjà la part que lisent les règles du J1 (alleles.js, appliquerJeu), les
+ *   règles y lisent les places sans paramètre au J1 (Arythmie, coût d'exploration, Charognard) ;
+ * - 2 : une onde d'expression en cours (deux jeux) : la règle appelle monde.appels.parametresCellule pour chaque cellule
+ *   et lit le jeu de son côté de l'onde.
+ * Sans allocation.
+ */
+export function modeJeu(monde, org, sortie) {
+  if (monde.appels === null || monde.appels.parametresCellule === APPELS_NEUTRES.parametresCellule) return 0;
+  const J = org.etatJ2; if (J === undefined) return 0;
+  const L = J.parametresExprimes;
+  if (L.length === 2 && J.onde.depart >= 0) return 2;
+  if (L.length === 0 && estSauvage(org.genome)) return 0;
+  monde.appels.parametresCellule(monde, org.id, -1, sortie);
+  return 1;
 }

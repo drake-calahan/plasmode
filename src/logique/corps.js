@@ -300,9 +300,10 @@ export function etatOrganismeJ2(org) {
     // lieu (bits 1 à 17), offertes du lieu comptées au profil (0 ou 1), pic de biomasse du lieu (fins de pouls), S pris
     // par Morsure, coupes du joueur, et les suivis des faits tenus : début de la Fourche, ronde en cours (revenu,
     // pertes, cœur repu à chaque fin de pouls, Calme avec 3 gisements reliés), gisements reliés au pouls précédent
-    // (nombre), tic de la dernière baisse et nombre d'avant, et tic de la dernière fin de pouls évaluée (marques.js)
+    // (nombre), tic de la dernière baisse et nombre d'avant, et tic de la dernière fin de pouls évaluée (marques.js) ;
+    // exploration : cellules nées d'une exploratrice sur un gisement, source du fait 9 (décision 45, croissance.js)
     evolution: {
-      faits: 0, offertes: 0, picBiomasse: 0, morsure: 0, coupes: 0, fourche: -1, evalue: -1,
+      faits: 0, offertes: 0, picBiomasse: 0, morsure: 0, coupes: 0, fourche: -1, evalue: -1, exploration: 0,
       ronde: { revenu: 0, pertes: 0, repu: 1, calme: 1 }, relies: 0, perte: -1, perdus: 0,
     },
   };
