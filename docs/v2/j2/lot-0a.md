@@ -1310,3 +1310,154 @@ souche 1. Deux organismes de même souche ne se touchent pas (`etrangere`, conta
    reprend avec le contact.
 3. Les états fabriqués qui nomment « azur » un organisme de souche 1 (humeur, morsure, territoire, poussee) : proposition,
    les laisser ; leurs règles vont par numéro d'organisme.
+
+## Stabilisation sur j2 (08/12, soir) — décision 53 : le pavage centré de blocDe et ses suites
+
+Décision 53 (§ 0.10) appliquée à la lettre. Aucun code de src/ changé, aucun seuil changé, aucun essai sauté, affaibli,
+renommé ni retiré. Mesures sous charge (machine partagée, nice -n 19). Les sondes citées sont au bloc-notes
+(`<scratchpad>/d53/`), hors dépôt.
+
+### Le pavage centré est en place
+
+À j2 1d3ea2a, `blocDe` (src/logique/pointes.js) est la forme centrée de c8c7827 (`blocAxe` sur chaque axe,
+`nombreBlocsAxe` pour le transport et les aperçus) ; tests/pavage.test.mjs : 15 sur 15.
+
+### Attribution : quels essais le pavage centré fait tomber, sur le code d'aujourd'hui
+
+Copie jetable de j2 1d3ea2a où seul le pavage revient à celui parti de x = 0 (`blocAxe(x) = ⌊x/t⌋`,
+`nombreBlocsAxe = ⌈L/t⌉`), puis les fichiers des essais en cause joués sur elle (`nice -n 19 node --test …`). Un essai
+« tombé par le pavage » est vert sur cette copie et rouge sur j2.
+
+| Essai (rouge sur j2) | Pavage parti de 0 | Attribution |
+|---|---|---|
+| cœur repu, référence graine 1 (coeur-repu.test) | vert | **pavage** |
+| coupe de tronc contournée, 5 graines (coupe.test) | vert | **pavage** |
+| délié, scène de la contre-épreuve (delie.test) | vert | **pavage** |
+| exploration sans cible clairsemée (emergence.test) | vert | **pavage** |
+| J1-04a, 3 organismes, graine 2 (lignes.test) | vert | **pavage** |
+| journal j1-01-g1 (arene.test) | rouge (minute 1 : 37375535 pour 1552108506) | pas le pavage seul : enregistrement périmé |
+| versionEtat 1 (jumelle.test) | rouge | pas le pavage : voir plus bas |
+| tresor-croissance (« poussées : 0 ») | rouge | pas le pavage (l'attribution de contre-0a.md, faite à c8c7827, ne tient plus sur j2) |
+| décision 45, Éclaireuse ; fait 9 ; dette (a) à (d) | rouges | pas le pavage |
+
+(Sur la copie à l'ancien pavage, « décision 45 : transport.js — le chantier d'une exploratrice de l'Éclaireuse… » et 13
+cas de pavage.test échouent : le pavage centré les fait passer.)
+
+### Les cinq essais tombés, un par un : le critère rejoué tel qu'écrit
+
+1. **Cœur repu** (coeur-repu.test, « référence, graine 1, plafond 15 S : le cœur de départ est vivant au tic 12 000… »).
+   Critère : arbitrage 2 du directeur sur la correction 2 du lot A (cahier du J1, 07/12, 14 h 50) : « un cœur repu ne doit
+   jamais affamer sa propre cellule… Essai qui échoue d'abord (référence, graine 1, plafond 15 : cœur vivant à 12 000
+   tics) ». Graine et seuil sont écrits. Rejoué (sonde `sonde-repu.mjs`, partie.js, 12 000 tics) : graine 1, repu 1 076 s,
+   0 s sous pEmpreinte, m minimale de la cellule repue 0,139 (mMort 0,08) ; **coeurPerdu au tic 11 803** (corps de 283
+   cellules au tic 11 000, la boîte s'épuise ; le cœur part en faim et en refuge à partir du tic 9 240, il n'est pas repu
+   à sa perte). À l'ancien pavage : vivant au tic 12 000 (154 cellules). Pour information, graines 2 à 5 au pavage centré :
+   cœur vivant au tic 12 000 (150, 181, 168, 165 cellules). **Le critère tel qu'écrit manque : régression publiée.** La
+   règle du plancher, elle, tient (0 s sous pEmpreinte).
+2. **Coupe de tronc contournée** (coupe.test, 5 graines). Critère : essai d'émergence du prototype, « ses seuils et ses
+   graines » (arbitrage 4 sur la correction 4 du lot A), livraison au moins 0,97 du témoin sur chaque fenêtre, graines 1 à
+   5. Rejoué (sonde `sonde-tronc.mjs`, la même mesure, toutes les graines) :
+
+   | Graine | Pavage centré (1-10 / 11-30 / 31-60 / 61-180 s) | Pavage parti de 0 |
+   |---|---|---|
+   | 1 | 1,000 / 1,001 / 1,000 / 0,995 | 0,996 / 0,994 / 0,993 / 1,017 |
+   | 2 | 1,001 / 0,977 / **0,915** / **0,943** | 1,000 / 1,000 / 1,001 / 1,002 |
+   | 3 | 1,000 / 1,000 / 1,000 / 0,990 | 0,997 / 1,001 / 1,046 / 1,021 |
+   | 4 | 1,003 / 1,000 / 1,010 / 1,032 | 1,000 / 0,999 / 1,000 / 1,021 |
+   | 5 | 1,000 / 1,000 / **0,962** / 0,992 | 1,000 / 1,001 / 1,003 / 0,995 |
+
+   **Manqué sur les graines 2 et 5 : régression publiée.**
+3. **Exploration sans cible** (emergence.test, delieGele = 0). Critère : « graine par graine comme le prototype », graines
+   1 à 5, cellules à 300 s à ±15 % du prototype (et les bornes de couverture). Rejoué (sonde `sonde-explo.mjs`, cellules à
+   300 / 600 s) : centré 56/20, **56**/16, 48/18, 69/20, **67**/12 (prototype 63, 76, 52, 61, 52 à 300 s) ; parti de 0 :
+   66/15, 74/22, 51/19, 64/22, 51/17. **Manqué sur les graines 2 (−26 %) et 5 (+29 %) : régression publiée.**
+4. **Délié, scène de la contre-épreuve** (delie.test). Critère : arbitrage 3 sur la correction 2 du lot A : « le droit au
+   cœur provisoire se lit à la naissance du délié (30 cellules ou plus…) et se garde tant qu'il reste au moins 15
+   cellules ; essai avec la scène de la contre-épreuve (référence, graine 2, coupe au tic 4 200) ». Rejoué (sonde
+   `sonde-delie.mjs`) : la coupe (56, 38)-(56, 42) délie **62** cellules (31 à l'ancien pavage), qui ne passent jamais sous
+   30 (minimum 57) et reçoivent leur cœur au 180e tic. La règle n'est pas démentie, mais la scène n'exerce plus le cas que
+   l'essai juge (un délié né à 30 ou plus, passé sous 30, qui garde son droit). Recherche d'une autre coupe au tic 4 200 de
+   la graine 2 (sonde `cherche-delie.mjs`, 406 segments de 5 cellules, verticaux et horizontaux, centrés sur les cellules
+   paires du corps) : 9 déliés de 30 à 39 cellules, aucun ne passe sous 30 avant son cœur (les deux qui passent sous 30,
+   à 24, sont hors gisement et ne reçoivent pas de cœur). **Le critère tel qu'écrit ne se mesure plus sur sa scène :
+   régression publiée.** (Une refonte aurait de toute façon changé le nom de l'essai, qui porte la coupe et les 31
+   cellules.)
+5. **J1-04a, 3 organismes** (lignes.test, « graine 2, un gisement de chaque nutriment près de chaque corps »). Critère
+   (cahier du J1, J1-04a) : « 600 s, 3 organismes, K = 3 », invariants à 1e-12 à chaque tic. Les invariants tiennent
+   (la liste des écarts est vide) ; la garde « les trois corps vivent à 600 s » manque : 0, 11, 302 cellules (l'organisme
+   « un » meurt au tic 3 858). Sonde `sonde-trois.mjs` (mondeTrois nourri, cellules par minute) : à l'ancien pavage, 19,
+   11, 11 à 600 s ; au pavage centré, aucune des graines 1 à 8 ne garde les trois corps à 600 s (graine 1 : 14, 0, 0 ; 3 :
+   0, 0, 16 ; 4 : 0, 0, 18 ; 5 : 0, 0, 16 ; 6 : 9, 0, 18 ; 7 : 9, 11, 0 ; 8 : 0, 13, 0). **La scène ne porte plus « 600 s,
+   3 organismes » : régression publiée** (de la scène, non de la matière).
+
+Aucun des cinq ne tient son critère tel qu'écrit : aucun essai n'est refondu ; les cinq restent rouges, avec leur cause
+(le pavage centré) et leurs mesures ci-dessus.
+
+### Les enregistrements réenregistrés (commit cdef3f0)
+
+- **Journal j1-01-g1** : `nice -n 19 node tools/arene.mjs --critere 1 --graines 1-1 --enregistrer tests/donnees/j1-01-g1.json`
+  (son outil). Journal identique jusqu'au tic 600 (4 commandes) ; premier écart à la 8e commande (tic 2 280, 2 400
+  avant) ; issue gagne au tic 4 799, pic 408 (377 avant), victoire au tic 1 450 (résumé de l'arène, J1-01 passe) ;
+  empreintes des minutes 37375535, 2326382651, 739920464, 1510522560, 899005368, 351961523, 2766944147, 1617038726.
+  L'essai de l'arène est vert après, rouge avant.
+- **Sauvegarde figée** (tests/donnees/sauvegarde-j1-eveil.plsm, versionEtat 1) : aucun outil commis ne la produisait
+  (« figé avec le code du J1 (60dcf09) », 4b9e502). tools/figer-sauvegarde-j1.mjs l'écrit (Éveil, graine 1, journal
+  entier, 600 tics, copierEtat puis encoder) avec le code qu'on lui donne ; sur 60dcf09 et l'ancien journal, il rend le
+  fichier figé **octet pour octet** (`cmp`). Réenregistrée avec le journal réenregistré, sur 60dcf09 sous le pavage centré
+  (le seul changement) : même état au tic 600 (empreinte 1552108506), seul le journal porté change ; 60dcf09 sans le
+  pavage rend les mêmes octets (le pavage ne change pas les 600 premiers tics du J1).
+- **L'essai de versionEtat 1 reste rouge, sans lien avec le pavage.** Sonde `sonde-jumelle.mjs` (instantanés de l'état
+  relu et de la partie rejouée, comparés champ par champ au tic 600) : un seul champ diffère,
+  `organismes[0].etatJ2.accusFlux.prelevement`, 0 dans l'état du J1 relu (valeur de chargement) et 0,674 dans la partie
+  rejouée (l'accumulateur de J2-23 / J2-24, écrit par crediterTresor depuis fe98a8d). À fe98a8d~1, le tic 600 tenait ;
+  l'essai y échouait déjà sur son littéral du tic 1 200 (« 1543474222 » pour 270398188).
+
+### npm test avant et après (six tranches de fichiers, nice -n 19, chacune sous 3 minutes, sous charge)
+
+- Avant (j2 à 1d3ea2a) : 129 fichiers, 1 117 essais, 1 095 réussis, **22 échecs**, 0 sauté, 0 à faire.
+- Après (j2 à cdef3f0) : 1 117 essais, 1 096 réussis, **21 échecs**, 0 sauté, 0 à faire. `diff` des deux listes de noms :
+  une seule ligne, l'essai de l'arène (journal de J1-01), sorti des échecs ; aucun essai ajouté aux échecs.
+- `npm run verifier` : « vérification : 163 fichiers, syntaxe correcte ».
+- Les 21 échecs après, avec leur cause :
+- `tests/apercus-cartes.test.mjs` : « fantôme de carte : la trame republiée pendant le calcul montre la progression au champ 30 (décision 47) »
+- `tests/branchements.test.mjs` : « décision 45 : largeur du front, bloc et inertie de la cellule (pointes, transport) — Nappe, Filamenteuse, Éclaireuse »
+- `tests/coeur-repu.test.mjs` : « cœur repu : partie de référence, graine 1, plafond 15 S : le cœur de départ est vivant au tic 12 000, et la cellule d'un cœur repu vise au moins pEmpreinte »
+- `tests/contact.test.mjs` : « J2-01 c : une veine de D ≥ 0,25·Dmax sous Morsure contre un bord capillaire : le bord perd au moins 1 cellule par pouls en moyenne sur 10 pouls »
+- `tests/contact.test.mjs` : « J2-01 d : capillaire sous Morsure contre une veine de classe tronc (100 ≤ D < 900) : le tronc ne perd aucune cellule en 20 pouls »
+- `tests/coupe.test.mjs` : « émergence : la coupe d'une vraie boucle est contournée, celle d'un pont ne l'est pas, sur le même instantané (5 graines) »
+- `tests/coupe.test.mjs` : « émergence : une coupe de tronc est contournée s'il existe une boucle (partie de référence, coupe à 420 s, 5 graines) »
+- `tests/delie.test.mjs` : « délié : scène de la contre-épreuve (référence, graine 2, coupe au tic 4 200 de (56, 38) à (56, 42)) : le délié de 31 cellules sur le gisement 1 reçoit son cœur provisoire »
+- `tests/emergence.test.mjs` : « émergence : famine, à +180 s, le tiers lointain survit au plus comme le proche dans chaque graine, et 0,03 au moins sous lui en moyenne (graines 1 à 20) »
+- `tests/emergence.test.mjs` : « émergence : famine, à +180 s, le tiers lointain survit au plus comme le proche dans chaque graine, et 0,03 au moins sous lui en moyenne (graines 1 à 5) »
+- `tests/emergence.test.mjs` : « émergence : l'exploration sans cible reste clairsemée, graine par graine comme le prototype (boîte ronde sans joueur, 600 s ; pointes du délié dégelées, delieGele = 0) »
+- `tests/jumelle.test.mjs` : « restaurerPartie : un état de versionEtat 1 (J1, Éveil) se relit ; les champs absents prennent leur valeur de chargement »
+- `tests/lignes.test.mjs` : « J1-04a : 600 s, 3 organismes, K = 3 (graine 2, un gisement de chaque nutriment près de chaque corps) : à chaque tic, l'invariant de chaque nutriment, l'identité du transport et le recalcul de chaque ligne tiennent à 1e-12 »
+- `tests/marques.test.mjs` : « marques : fait 9, une exploratrice seule atteint un gisement (le compte des cellules nées d'exploratrice sur un gisement) ; 0 ne suffit pas »
+- `tests/perf-j2.test.mjs` : « J2-43 b : aucune désoptimisation après le 1 000e tic sur les scènes contact et duelMiroir (6 000 tics) »
+- `tests/rendre.test.mjs` : « J2-06 : branche synthétique de cellules à m = 1 sans flux — part rendue au corps en 180 tics : 0,8 × (1 − e^−3) = 0,760 à 0,01 près »
+- `tests/rendre.test.mjs` : « J2-06 : résorption de la même branche, sans Rétracter : 0,6 × (1 − e^−3) = 0,570 à 0,01 près en 180 tics »
+- `tests/rivale.test.mjs` : « rivale : une rivale seulement (souche d'Azur ou drapeau rivale) ; toutes les rivales décident au même tic, ≡ 2 (mod 10) (décision 44) »
+- `tests/rivale.test.mjs` : « rivales : duelMiroir pose sansTache = 1 pour tous ses gisements (décision 44) »
+- `tests/tresor-croissance.test.mjs` : « tresor-croissance : Éveil avec la Poussée ouverte et demandée à chaque fin de pouls, partTresor = poussee / construit »
+- `tests/tresor.test.mjs` : « trésor : à deux nutriments, le cœur prélève chacun pour lui-même ; à 600 s, le trésor atteint au moins la base de non-régression prise à 05807ab (graines 1 à 3) »
+
+  Causes : dette du J1 (décision 31), 4 : la vraie boucle de coupe.test (a), les deux famines d'emergence.test (b, c) et
+  tresor.test (d) ; pavage centré (décision 53, régressions publiées ci-dessus) : coeur-repu, coupe de tronc, délié,
+  exploration, J1-04a ; accusFlux dans un état du J1 relu : jumelle ; J2-01 c et d (décision 55), J2-06 (décision 54),
+  J2-43 b (décision 59), décision 45 (Éclaireuse), rivales (décision 44), fantôme de carte (décision 47), fait 9 (nom du
+  compte, lot-0b.md § 14.4), tresor-croissance (« poussées : 0 », cause à chercher : pas le pavage).
+
+### Au directeur
+
+1. **Cinq régressions publiées du pavage centré** (cœur repu graine 1, coupe de tronc graines 2 et 5, exploration graines
+   2 et 5, délié de la contre-épreuve, J1-04a à trois organismes) : chacune manque son critère tel qu'écrit, avec ses
+   graines. Proposition : les garder rouges sous leur nom, comme la dette du J1, jusqu'à votre arbitrage ; pour le délié
+   et J1-04a, dont le critère porte sur une règle et non sur une graine, autoriser une refonte de la scène (nouvelle coupe
+   ou nouvelle graine, nom changé, ancien et nouveau cités, preuve par mutation), sachant qu'aucune coupe de 5 cellules au
+   tic 4 200 de la graine 2 et aucune graine de 1 à 8 de mondeTrois ne conviennent aujourd'hui.
+2. **versionEtat 1** : la règle (§ 3.7, « les champs absents prennent leur valeur de chargement ») met accusFlux à 0 dans
+   un état du J1, alors que la partie rejouée l'a accumulé depuis le tic 0. Proposition : refondre l'essai pour comparer
+   l'état relu et la partie rejouée hors des accumulateurs que le J1 n'a pas (accusFlux), et lire le littéral du tic 1 200
+   dans le journal réenregistré au lieu d'un nombre écrit dans l'essai ; au lot qui possède jumelle.test (0a).
+3. **tresor-croissance** : contre-0a.md l'attribuait au pavage centré ; sur j2 d'aujourd'hui, il est rouge sous les deux
+   pavages (« poussées : 0 ») : sa cause est ailleurs, à chercher.
