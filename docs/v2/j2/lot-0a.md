@@ -1773,3 +1773,119 @@ tresor-croissance.
 - Le fait 6 n'est pas atteignable par la seule Morsure dans la scène contact (0,22 S pris en 3 000 tics, graine 1) :
   l'essai amorce le compte à 100 − 1e-6 et mesure qu'un S pris en mordant le fait passer, non que 100 S se prennent.
 - L'essai neuf ne mesure pas γM ; seul l'essai de c1c6027 le garde, par la comparaison des souches 2 et 3 sur 600 tics.
+
+## Stabilisation sur j2 (08/12, soir) — décisions 57, 58, 59
+
+Cahier du jalon 2, § 0.10. Base : eac6886. Toutes les durées sont mesurées **sous charge** (conteneur partagé, `nice -n 19`).
+
+### Décision 58 : le point d'appel masqueDescente
+
+- Essais d'abord (3a7182f), vus en échec (« point d'appel inconnu ») : `tests/masque-descente.test.mjs` (le point neutre
+  n'écrit rien et un crochet vide laisse `empreinteMonde` identique sur 900 tics de la scène de référence, graine 7 ;
+  le crochet reçoit une fois par tic, pour l'organisme 1, un Float64Array(4N) mis à 1 sur les arêtes de l'organisme ; un
+  facteur 3 posé au tic 600 sur l'arête qui descend le plus divise sa descente par 3, aucune autre arête ne change) ;
+  `tests/frontiere.test.mjs` : `masqueDescente` ajouté à la liste exhaustive des points d'appel, et la valeur neutre
+  n'écrit rien (renforcé, non renommé).
+- Code (26e6ef0) : `appels.js` (`masqueDescente(monde, o, facteur)`, neutre) ; `veines.js` : `T.facteurDescente`
+  (Float64Array(4N)) n'est créé à l'installation que si le point n'est pas neutre ; sinon l'étape ne prépare ni
+  n'appelle rien ; la descente devient `kDown / fd[e]` sous masque. `docs/v2/structures.md` § 13.6.
+- Mutations (chacune fait tomber au moins un essai) : descente qui ignore fd (essai 2) ; fd pas remis à 1 sur les 4
+  arêtes (essais 1 et 2) ; `kDown * fd` au lieu de `/ fd` (essai 2).
+
+### Décision 59 : J2-43 b, allocation et désoptimisations sur contact et duelMiroir
+
+- Essais gardiens d'abord (fcfa854), verts sur l'ancien code : `tests/trame-structures.test.mjs` (scène disque,
+  2 000 cellules, K = 1, graine 1) : une partie restaurée au tic 1 404 publie dès son premier tic les champs 15 et 4 de
+  la partie jouée sans arrêt (au moins 10 structures visibles) ; ces champs ne changent qu'aux trames des passes du
+  joueur (tic ≡ 1 mod 10). Le témoin rouge reste l'essai J2-43 b de `tests/perf-j2.test.mjs`.
+- Code (3deb490, 99cf496) : `ecrireStructures` sort de la trame. La sélection (tri par `cleSelection`, puce, longueur,
+  rang par cellule) est rangée à la passe de l'organisme 1 (`structures/selection.js`, tableaux dans
+  `structures/travail.js`), refaite par les crochets `apresRestauration` et `apresCopie`, et la trame la recopie par
+  deux `.set`. Les tronçons du champ 16 sont recopiés sans branche (lignes vides préparées, `E.tronconsVides`).
+  `installerLieu` (lieux/regle.js) fixe la forme de l'objet `issue` (la première défaite en changeait la carte cachée et
+  désoptimisait etapeObjectifs, fluxOuvert, crediterTresor et evaluerRepu, diagnostiqué par
+  `--trace-compilation-dependencies`). `docs/v2/trame.md`.
+- Mesures (sous charge) :
+  - `node tools/desopt.mjs --scene duelMiroir --tics 6000` et `--scene contact` : 0 désoptimisation, 8 fois chacune
+    (avant : environ 176 désoptimisations d'ecrireTrame vers les tics 900 à 1 100 sur duelMiroir, et celles
+    d'ecrireStructures aux tics 1 800 et 3 100) ; la désoptimisation paresseuse d'etapeObjectifs au tic 5 000 :
+    0 fois sur 24 passages (avant : 1 sur 4 à 1 sur 12).
+  - `node --expose-gc tools/alloc.mjs --scene contact --chauffe 2000 --tics 5000 --profil 0` : 11 752 octets, seuil
+    18 732, 0 ramassage (tenu ; avant 8,5 à 10,9 kio). duelMiroir : 280 octets, seuil 16 484 (tenu). Budget inchangé.
+  - `tests/perf-j2.test.mjs` : 8 sur 8, l'essai J2-43 b de désoptimisation compris (34,6 s sous charge).
+- Mutations : crochet de restauration ôté (trame-structures, essai 1 tombe) ; `rangerSelection` non appelé
+  (trame-structures 1 et 2, et l'aller-retour de trame.test tombent).
+
+### Décision 57 : l'aperçu de Rétracter côté page ; d_r
+
+- Essais d'abord (347d7fe), vus en échec (exports absents) : `tests/apercu-retracter.test.mjs` (scène disque, tic
+  1 500) : `apercuRetracter(P, structure, sortie)` égale `apercuRendre(monde, 1, …)` ; l'empreinte de la partie et
+  `tailleTrame` ne changent pas ; une structure refusée et « VD999 » rendent false et des zéros ;
+  `grandeursRetracter(P, id)` rend `{ r80: s[2], r60: s[3] }`, ou des null.
+- Code (1fc5db4) : `jeu/partie.js`, `apercuRetracter` et `grandeursRetracter` ; la trame ne change pas. Documents
+  (47354d4) : modele.md § 3.13 ; commentaires de `interface/carnet.js` (grandeursTrame) et de
+  `rivales/estimateurs.js`.
+- Mutations : organisme 2 au lieu de 1 (les deux essais tombent) ; r80 et r60 échangés (essai 2 tombe).
+- **d_r** : aucun code changé. `preparerEstimateurs` la recalcule à chaque décision (tic ≡ 2o mod 10, donc au moins une
+  fois par pouls) et `invaliderEstimateurs` ferme la session : aucun état gardé. Le repli « une fois par pouls, puis
+  seulement si r change de plus de 5 % » (décision 45) n'est pas posé ; il ne le serait, comme état déclaré, que si
+  J2-12 g manquait au banc.
+
+### npm test et vérificateur
+
+En quatre tranches (`node --test`, `nice -n 19`), sous charge :
+
+- Avant (eac6886) : 1 118 essais, 18 échecs (liste de la section précédente) ; tranches 47 s, 2 min 7 s, 1 min 10 s,
+  41 s.
+- Après (47354d4) : 1 124 essais (6 neufs), 17 échecs ; tranches 45,6 s, 51,5 s, 1 min 30,9 s, 1 min 55,9 s. La seule
+  différence avec la liste d'avant est l'essai J2-43 b, passé au vert ; aucun échec apparu (`diff` des deux listes) :
+
+- `tests/apercus-cartes.test.mjs` : « fantôme de carte : la trame republiée pendant le calcul montre la progression au champ 30 (décision 47) »
+- `tests/branchements.test.mjs` : « décision 45 : largeur du front, bloc et inertie de la cellule (pointes, transport) — Nappe, Filamenteuse, Éclaireuse »
+- `tests/coeur-repu.test.mjs` : « cœur repu : partie de référence, graine 1, plafond 15 S : le cœur de départ est vivant au tic 12 000, et la cellule d'un cœur repu vise au moins pEmpreinte »
+- `tests/contact.test.mjs` : « J2-01 c : une veine de D ≥ 0,25·Dmax sous Morsure contre un bord capillaire : le bord perd au moins 1 cellule par pouls en moyenne sur 10 pouls »
+- `tests/coupe.test.mjs` : « émergence : la coupe d'une vraie boucle est contournée, celle d'un pont ne l'est pas, sur le même instantané (5 graines) »
+- `tests/coupe.test.mjs` : « émergence : une coupe de tronc est contournée s'il existe une boucle (partie de référence, coupe à 420 s, 5 graines) »
+- `tests/delie.test.mjs` : « délié : scène de la contre-épreuve (référence, graine 2, coupe au tic 4 200 de (56, 38) à (56, 42)) : le délié de 31 cellules sur le gisement 1 reçoit son cœur provisoire »
+- `tests/emergence.test.mjs` : « émergence : famine, à +180 s, le tiers lointain survit au plus comme le proche dans chaque graine, et 0,03 au moins sous lui en moyenne (graines 1 à 20) »
+- `tests/emergence.test.mjs` : « émergence : famine, à +180 s, le tiers lointain survit au plus comme le proche dans chaque graine, et 0,03 au moins sous lui en moyenne (graines 1 à 5) »
+- `tests/emergence.test.mjs` : « émergence : l'exploration sans cible reste clairsemée, graine par graine comme le prototype (boîte ronde sans joueur, 600 s ; pointes du délié dégelées, delieGele = 0) »
+- `tests/jumelle.test.mjs` : « restaurerPartie : un état de versionEtat 1 (J1, Éveil) se relit ; les champs absents prennent leur valeur de chargement »
+- `tests/lignes.test.mjs` : « J1-04a : 600 s, 3 organismes, K = 3 (graine 2, un gisement de chaque nutriment près de chaque corps) : à chaque tic, l'invariant de chaque nutriment, l'identité du transport et le recalcul de chaque ligne tiennent à 1e-12 »
+- `tests/marques.test.mjs` : « marques : fait 9, une exploratrice seule atteint un gisement (le compte des cellules nées d'exploratrice sur un gisement) ; 0 ne suffit pas »
+- `tests/rivale.test.mjs` : « rivale : une rivale seulement (souche d'Azur ou drapeau rivale) ; toutes les rivales décident au même tic, ≡ 2 (mod 10) (décision 44) »
+- `tests/rivale.test.mjs` : « rivales : duelMiroir pose sansTache = 1 pour tous ses gisements (décision 44) »
+- `tests/tresor-croissance.test.mjs` : « tresor-croissance : Éveil avec la Poussée ouverte et demandée à chaque fin de pouls, partTresor = poussee / construit »
+- `tests/tresor.test.mjs` : « trésor : à deux nutriments, le cœur prélève chacun pour lui-même ; à 600 s, le trésor atteint au moins la base de non-régression prise à 05807ab (graines 1 à 3) »
+
+`npm run verifier` : « vérification : 165 fichiers, syntaxe correcte ».
+
+### Écarts
+
+- Aucun essai sauté, affaibli, renommé ni retiré ; aucun seuil recalé. frontiere.test est renforcé (un point d'appel de
+  plus dans la liste exhaustive).
+- État : aucun état déclaré neuf. La sélection des structures (selection.js) est un tableau de travail dérivé, refait
+  après restauration et copie (gardé par trame-structures.test) ; `facteurDescente` n'existe que sous un point non
+  neutre.
+- L'allocation de contact monte de 8,5 à 10,9 kio à 11,75 kio (sous le seuil de 18 732, budget inchangé).
+
+### Au directeur
+
+1. **Signature de masqueDescente** (Choix) : un facteur Float64 par arête, qui divise la descente. Le masque Uint8
+   `masqueMoyeu` du § 13.6 de structures.md deviendrait un facteur 3 ; l'option `moyeu` n'est pas branchée
+   (`appelsReplis({ moyeu: true })` lève toujours). Proposition : adopter la signature, brancher l'option au lot qui
+   la porte.
+2. **Structure désignée pour les conseils `detour.affame` et `detour.declin`** : la page doit dire quelle structure
+   elle passe à `grandeursRetracter`. Proposition : la sélection du joueur, sinon le premier tronc en sursis.
+   `creerCarnetActe1` n'est pas encore branché dans principal.js.
+3. **Lecture de d_r** : « recalculé à chaque pouls » est lu « à chaque décision (au moins une fois par pouls), sans
+   état ». Proposition : adopter cette lecture ; la mesurer à J2-12 g avant tout état.
+4. **Forme de l'issue fixée à l'installation du lieu** : trois écritures puis trois remises, sans effet sur l'état
+   (empreinte inchangée) ; proposition : la garder, c'est la seule parade trouvée à la désoptimisation intermittente.
+
+### Limites
+
+- Les désoptimisations sont mesurées sur 6 000 tics des deux scènes nommées seulement ; les mesures de temps sont sous
+  charge.
+- Les mesures desopt et alloc ont été prises à 3deb490 ; les commits suivants ne touchent pas le tic (une fonction de
+  page, des documents et des commentaires).
