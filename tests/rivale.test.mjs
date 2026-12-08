@@ -9,7 +9,7 @@
 // - À H ≤ −5, ses candidats de Morsure se restreignent aux 4 cibles les plus proches de ta cellule de cœur la plus proche.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { creerMonde, avancer } from '../src/logique/monde.js';
+import { creerMonde, avancer, empreinteMonde } from '../src/logique/monde.js';
 import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps, naitre, nouveauCoeur } from '../src/logique/corps.js';
 import { poserGisement } from '../src/logique/sol.js';
@@ -17,7 +17,7 @@ import { appelerEpingle, TYPE_GISEMENT } from '../src/logique/intention.js';
 import { GENRES_INTENTION as G } from '../src/logique/trame-format.js';
 import { DONNEES_RIVALES } from '../src/logique/rivales/donnees.js';
 import { estimer, preparerEstimateurs } from '../src/logique/rivales/estimateurs.js';
-import { deciderRivale, utilite, poidsRivale, candidatsRivale, listeCandidats, choisirCandidat, estRivale, sortDuCoeur } from '../src/logique/rivales/rivale.js';
+import { deciderRivale, utilite, poidsRivale, candidatsRivale, listeCandidats, choisirCandidat, estRivale, sortDuCoeur, genresChauffes } from '../src/logique/rivales/rivale.js';
 
 const pres = (a, b, quoi) => assert.ok(Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b)), `${quoi} : ${a} au lieu de ${b}`);
 const W = DONNEES_RIVALES.azur.poids;
@@ -265,4 +265,18 @@ test('rivale : sort d\'un cœur à merci — merci levée avant tEffet : refus �
   monde.evenements.length = 0; monde.tic = 64;
   deciderRivale(monde, azur.id, sortie());
   assert.ok(monde.evenements.some(e => e.type === 'refus' && e.commande === 'traiter' && e.org === azur.id && e.code === 14));
+});
+
+// Lot R, tâche 5 : la chauffe (une fois par processus, à l'installation des règles avec les structures) joue chaque genre
+// de décision au moins une fois — Morsure, coupe étrangère, Poussée, flair, Rétracter, sort d'un cœur à merci — sur ses
+// propres mondes, sans toucher la partie.
+test('rivale : la chauffe joue chaque genre de décision au chargement, sans toucher la partie', () => {
+  const creer = () => { const m = creerMonde({ largeur: 40, hauteur: 30, graine: 3 }); installerRegles(m); return m; };
+  const m1 = creer();
+  const g = genresChauffes();
+  for (const x of [G.morsure, G.coupeEtrangere, G.poussee, G.appelFlair, G.retracter, G.sort]) assert.ok(g.includes(x), `genre ${x} joué à la chauffe (${g})`);
+  const m2 = creer();
+  assert.equal(empreinteMonde(m1), empreinteMonde(m2), 'la partie est intacte');
+  assert.equal(m1.tic, 0); assert.equal(m1.evenements.length, 0);
+  assert.equal(m1.travail.rivale, undefined); assert.equal(m1.travail.estim, undefined);
 });
