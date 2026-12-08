@@ -39,7 +39,7 @@ import v8 from 'node:v8';
 import { avancer } from '../src/logique/monde.js';
 import { sceneReference, creerJoueurPrototype } from '../src/logique/scenes.js';
 import { sceneGelose } from './perf.mjs';
-import { creerPartie, avancerPartie, prendreTrame, rendreTrame, mondeDe } from '../src/jeu/partie.js';
+import { creerPartie, avancerPartie, prendreTrame, rendreTrame, mondeDe, evenements } from '../src/jeu/partie.js';
 
 const pause = ms => new Promise(r => setTimeout(r, ms));
 
@@ -132,12 +132,31 @@ if (process.argv[1] && process.argv[1].endsWith('alloc.mjs')) {
   const c0 = compte(), r = await compterRamassages(pas, o.tics);
   const c1 = compte(), s = await compterRamassages(tic, o.tics);
   const c2 = compte(), e = o.profil ? await echantillonner(pas, o.tics) : null, c3 = compte();
+  // partie.js vide la liste des événements : le compte du tic seul vient d'un rejeu de la même partie (même source, même
+  // graine, aucune commande : mêmes tics), dont evenements() rend chaque tic ce qu'il a publié ; fait après les mesures,
+  // il n'y alloue rien. Seuil de J2-43 (b) : 16 384 octets, plus 100 par événement du corps et 1 024 par événement des
+  // structures (cahier § 7.2 ; jugé sur 5 000 tics après 2 000 de chauffe).
+  let rejeu = null;
+  if (disque) {
+    const Q = creerPartie(o.scene === 'disque' ? { scene: 'disque', cellules: o.cellules, K: o.K } : { scene: o.scene }, { graine: o.graine });
+    evenements(Q);
+    const unTic = () => { avancerPartie(Q, 1, { auDela: true }); const b = prendreTrame(Q); if (b !== null) rendreTrame(Q, b.buffer); return evenements(Q); };
+    for (let t = 0; t < o.chauffe + o.tics; t++) unTic();
+    rejeu = { corps: 0, structures: 0 };
+    for (let t = 0; t < o.tics; t++) for (const ev of unTic()) { if (ev.type === 'structure') rejeu.structures++; else rejeu.corps++; }
+    rejeu.seuil = 16384 + 100 * rejeu.corps + 1024 * rejeu.structures;
+  }
   const sansGc = globalThis.gc ? '' : ' (sans --expose-gc : un ramassage commencé pendant la chauffe peut finir dans la mesure)';
   console.log(`scène ${o.scene}${disque ? `${o.scene === 'disque' ? ` de ${o.cellules} cellules à K = ${o.K}` : ''} (graine ${o.graine}, partie.js : structures et trame comprises)` : reference ? ' (graine ' + o.graine + ')' : ' de rayon ' + o.rayon} ; après ${o.chauffe} tics de chauffe, ${o.tics} tics par mesure : de ${nMin} à ${nMax} cellules ; ` +
     `mesure 1 : ${ecart(c0, c1)} ; mesure 2 : ${ecart(c1, c2)}${e ? ' ; mesure 3 : ' + ecart(c2, c3) : ''}`);
   console.log(`1. la partie entière${o.scene === 'partie' ? ' (joueur scripté compris)' : ''} : ramassages du tas : ${r.ramassages} ; tas : ${r.tas >= 0 ? '+' : ''}${r.tas} octets${sansGc} ; ` +
     `objets jeunes : ${r.nouveaux} octets`);
   console.log(`2. le tic seul${o.scene === 'partie' ? ' (joueur scripté en pause)' : ''} : ramassages : ${s.ramassages} ; objets jeunes alloués par le tic : ${s.nouveaux} octets, ${disque ? 'événements publiés compris' : `pour ${c2.ev - c1.ev} événements publiés, dont ${structures(c1.ev) - structures(c2.ev)} des structures`} ; soit ${(s.nouveaux / o.tics).toFixed(1)} octets par tic`);
+  if (rejeu) {
+    const juge = o.chauffe === 2000 && o.tics === 5000;
+    console.log(`   événements du tic seul (rejeu) : ${rejeu.corps} du corps, ${rejeu.structures} des structures ; seuil (J2-43 b) : ${rejeu.seuil} octets ; ` +
+      (juge ? `${s.nouveaux <= rejeu.seuil && s.ramassages === 0 ? 'tenu' : 'manqué'} (${s.nouveaux} octets, ${s.ramassages} ramassage)` : 'non jugé (le cahier le juge à --chauffe 2000 --tics 5000)'));
+  }
   if (!e) process.exit(0);
   console.log(`3. profil (joueur scripté compris, code optimisé compris) : alloué pendant le tic : ${(e.tic / o.tics).toFixed(1)} octets par tic (${e.tic} octets échantillonnés) ; par tout src/logique/ (joueur scripté compris) : ${(e.logique / o.tics).toFixed(1)} ; par tout le processus, profil compris : ${(e.total / o.tics).toFixed(1)}`);
   for (const [cle, taille] of e.parFonction.slice(0, 8)) console.log(`  ${(taille / o.tics).toFixed(1).padStart(8)} o/tic  ${cle}`);
