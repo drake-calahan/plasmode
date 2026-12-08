@@ -179,6 +179,25 @@ test('R2 : la passe n\'alloue rien après la 300e même quand le moteur ne compi
   assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout)`);
 });
 
+// R2, quatrième et cinquième restes (décision 60 du cahier du jalon 2 : la passe ne doit rien allouer quel que soit l'état
+// du compilateur). Sous un délai de compilation imposé (--concurrent-recompilation-delay=50), deux fonctions d'une fois par
+// passe tournaient encore sans code compilé après la 300e passe : isthmes, qui lisait la biomasse (un décimal mis en boîte,
+// 16 octets à chaque passe), et cheminsChanges, qui comparait la signature et la résistance de l'ossature à celles du
+// cache (32 à 128 octets aux passes où les chemins sont dus). Une sous-charge réelle l'a montré deux fois sur 60, puis une
+// fois sur 115. Les drapeaux --turbo-filter=-<fonction> et --maglev-filter=-<fonction> (aucun des deux compilateurs n'a le
+// droit de la compiler) le rendent déterministe : avant la correction, « 590 passes sans événement sur 590 allouent encore
+// après la 300e (9440 octets en tout) » pour isthmes, et 150 passes sur 590 (15 552 octets) pour cheminsChanges, sur 1 000
+// passes ; sur les 600 passes de l'essai, 264 sur 264 (4 224 octets) et 68 sur 264 (6 112 octets). La passe ne doit rien
+// allouer même alors.
+for (const f of ['isthmes', 'cheminsChanges']) {
+  test(`R2 : la passe n'alloue rien après la 300e même quand aucun compilateur ne compile ${f} (décision 60)`, () => {
+    const PARTIE600 = PARTIE.replace('while (passes < 1000)', 'while (passes < 600)');
+    const { apres, nonNuls, octetsApres } = processus(PARTIE600, [`--turbo-filter=-${f}`, `--maglev-filter=-${f}`]);
+    assert.ok(apres >= 250, `${apres} passes sans événement après la 300e`);
+    assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout)`);
+  });
+}
+
 test('la chauffe du moteur ne change rien à ce que la reconnaissance trouve', () => {
   // le même dessin, d'abord sans chauffe (premier monde du processus), puis avec (la chauffe a lieu à son installation)
   const r = processus(`
