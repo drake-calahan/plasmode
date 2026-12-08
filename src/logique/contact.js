@@ -1,4 +1,5 @@
-// PLASMODE v2 — le contact entre organismes (cahier du jalon 2, § 3.10.1 ; merci à la tâche 7, § 3.10.6).
+// PLASMODE v2 — le contact entre organismes (cahier du jalon 2, § 3.10.1 ; la merci, § 3.10.6, est évaluée ici, sur l'état
+// figé de la phase 1 : traiter.js, evaluerMercis).
 //
 // Demande (chaque tic, transport.js, point d'appel demandeContact) : une cellule vivante i de o reçoit γ = 0,25 /s si elle a
 // une voisine d'une autre souche (8 voisines, pas ouvert : une diagonale dont une cellule de coin est un mur est fermée) et
@@ -30,6 +31,7 @@
 
 import { ORGANISMES_MAX, publier } from './monde.js';
 import { mourir } from './corps.js';
+import { evaluerMercis } from './traiter.js';
 
 /** Les constantes du cahier (§ 3.10.1). */
 export const CONTACT = Object.freeze({ gamma: 0.25, gammaM: 2, phiM: 0.3, r0: 1, kC: 0.1 });
@@ -169,6 +171,8 @@ export function etapeContacts(monde) {
       contactN[j] = t < 254 ? t : 254;
     } else contactN[j] = 255;
   }
+  // la merci (traiter.js), sur l'état figé de la phase 1 : forces F, voisines k et tenue R de ce pas
+  evaluerMercis(monde, sansK);
   // ---- phase 2 : parts de chaque nutriment, toutes calculées sur l'état figé ----
   for (let c = 0; c < nL; c++) {
     const j = liste[c], dm = cDm[j]; if (!(dm > 0)) continue;

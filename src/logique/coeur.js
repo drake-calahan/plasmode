@@ -365,6 +365,13 @@ export function tuerCoeur(monde, org, h) {
   // d'une vraie mort, désoptimiserait la fonction le jour de la première mort d'un cœur)
   for (let a = 0; a < n; a++) { const s = a + ((e === 1) & (a >= hv) ? 1 : 0), lu = s < n ? s : a; coeurs[a] = coeurs[lu]; }
   coeurs.length = n - e;
+  // les lignes de merci de l'organisme suivent le rang de leur cœur ; celle du cœur tué passe au rang −1 (levée à l'étape
+  // du lieu : traiter.js, finirMercis)
+  const M = monde.etatJ2.mercis, id = org.id;
+  for (let a = 0; a < M.length; a++) {
+    const l = M[a], r = l.coeur, s = (e === 1) & (l.org === id);
+    l.coeur = s === 1 ? (r === hv ? -1 : r > hv ? r - 1 : r) : r;
+  }
   const essai = essais[ESSAI_TUER] > 0 ? 1 : 0, cree = e | essai;
   publierSi(monde, e, cree === 1 ? { tic, type: 'coeurPerdu', org: org.id, coeur: h, cellule: c } : SANS_ANNONCE);
   essais[ESSAI_TUER] -= essai;

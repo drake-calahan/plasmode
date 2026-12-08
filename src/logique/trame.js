@@ -423,11 +423,11 @@ function ecrireJ2(E, v, monde, org, tic, W) {
     const Q = J.poussees[r], b = PO_LARGEUR * r;
     po[b] = Q.org; po[b + 1] = Q.coeur; po[b + 2] = Q.epingle; po[b + 3] = Q.reste; po[b + 4] = Q.fin;
   }
-  // 28. merci (ligne vide : org 0) puis les cicatrices actives (rayon > 0, fin > tic), dans l'ordre de l'état
+  // 28. merci (ligne vide : org 0, ou ligne de comptage, fin −1 : traiter.js) puis les cicatrices actives (rayon > 0, fin > tic), dans l'ordre de l'état
   const mc = v.mercisCicatrices;
   for (let r = 0; r < ME_LIGNES; r++) {
     const M = J.mercis[r], b = MC_LARGEUR * r;
-    if (M.org === 0) { mc[b] = VIDE; mc[b + 1] = 0; mc[b + 2] = 0; mc[b + 3] = 0; continue; }
+    if (M.org === 0 || M.fin < 0) { mc[b] = VIDE; mc[b + 1] = 0; mc[b + 2] = 0; mc[b + 3] = 0; continue; }
     mc[b] = M.org; mc[b + 1] = M.coeur; mc[b + 2] = M.fin; mc[b + 3] = M.attaquant;
   }
   let nc = 0;

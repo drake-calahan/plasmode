@@ -49,6 +49,7 @@ import { deciderRivale, prechaufferRivales } from './rivales/rivale.js';
 import { naissanceAzur } from './rivales/azur.js';
 import { etapeExpression } from './evolution/expression.js';
 import { evaluerMarques } from './evolution/marques.js';
+import { installerTraiter, finirMercis, marquesDeLActe } from './traiter.js';
 
 /**
  * Point d'appel naissancePermise (appels.js) : les deux règles de l'étape 9 (§ 3.2) qui l'occupent, sans en changer
@@ -84,6 +85,8 @@ export function installerRegles(monde, options = {}) {
   installerAppels(monde, { demandeContact, arbitrageNaissance, pointsPointe: pointsTerritoire, facteurEntretien: facteurTerritoire, naissancePermise: naissanceCicatriceEtAzur, versementPoussee, fonteRendre, ...appels });
   // Rendre (rendre.js, lot 0a, tâche 6) : ses tableaux de travail (branche aval, structures lues)
   installerRendre(monde);
+  // Traiter (traiter.js, lot 0a, tâche 7) : le drapeau d'acte du joueur, lu à l'étape 15
+  installerTraiter(monde);
   // la chauffe de la décision des rivales, une fois par processus, avec les structures (lot R ; rivales/rivale.js)
   if (structures !== false) prechaufferRivales(monde);
   installerSol(monde, { ...REGLES, ...regles });
@@ -102,7 +105,8 @@ export function installerRegles(monde, options = {}) {
   etape(monde, 'jetons', finirVerrous);
   monde.etapes.unshift(monde.etapes.pop());
   // J2, étape 3 : les effets datés du lieu (observateur.js ; cahier du jalon 2, § 3.2), juste après les commandes
-  etape(monde, 'lieu', effetsDates);
+  // (et la fin des mercis : traiter.js)
+  etape(monde, 'lieu', etapeLieu);
   etape(monde, 'pouls', battre);
   etape(monde, 'pointes', evaluerPointes);
   etape(monde, 'transport', transporter);
@@ -140,6 +144,11 @@ export function installerRegles(monde, options = {}) {
   return monde;
 }
 
+function etapeLieu(monde) {
+  effetsDates(monde);
+  finirMercis(monde);
+}
+
 function etapeTerritoires(monde) {
   const r = monde.tic % 10, nO = monde.organismes.length;
   for (let o = 1; o < nO; o++) if ((2 * o - 1) % 10 === r) calculerTerritoire(monde, o);
@@ -162,6 +171,9 @@ function finDePouls(monde) {
 }
 
 function etapeObservateur(monde) {
+  // (étape 15, après la fin de pouls : au tic d'un Dévorer ou d'un Épargner du joueur hors d'une fin de pouls, les marques,
+  // faits 5 et 17 ; traiter.js)
+  marquesDeLActe(monde, evaluerMarques);
   accumuler(monde);
   if (monde.tic % 1800 === 1799) finDeRonde(monde);
 }
