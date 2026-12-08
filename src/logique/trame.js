@@ -41,6 +41,7 @@ import {
 } from './trame-format.js';
 import { plafondCoeur } from './coeur.js';
 import { tache } from './sol.js';
+import { profilFin } from './evolution/marques.js';
 import { TYPES, NT } from './structures/types.js';
 import { NF, E_NPISTES, P_TYPE, P_NUM, P_CONFIRME, P_LATENT, P_ETEINTE, P_CLASSE, P_DEB, P_N, P_MANQUES, P_A } from './structures/etat.js';
 
@@ -467,10 +468,11 @@ function ecrireJ2(E, v, monde, org, tic, W) {
   for (let c = 0; c < AF_LARGEUR; c++) af[c] = 0;
   // 32. structures des autres souches dont la puce est révélée au joueur
   ecrireStructuresAutres(E, v, monde, revele, W);
-  // 33. marques du joueur (lieu, campagne) ; s_c des catégories de fin : à 0 tant que l'évolution ne les calcule pas (lot E)
+  // 33. marques du joueur (lieu, campagne) ; s_c des catégories de fin (profil du joueur)
   const ma = v.marques, pf = v.profilFin, Mq = org !== null ? org.marques : null;
   for (let c = 0; c < MA_LARGEUR; c++) ma[c] = Mq !== null && Mq !== undefined ? Mq[c] : 0;
-  for (let c = 0; c < PF_LARGEUR; c++) pf[c] = 0;
+  // (s_c : evolution/marques.js, profilFin, depuis le profil du joueur ; lot E)
+  if (org !== null && org.profil !== undefined) profilFin(org.profil, pf); else for (let c = 0; c < PF_LARGEUR; c++) pf[c] = 0;
   // 34. les cellules au contact révélées au joueur, par indice croissant (64 au plus) ; tenue et pression : 0 tant que la
   // règle du contact ne les calcule pas
   const ci = v.contactIndices, cf = v.contactForces, contactN = monde.contactN;

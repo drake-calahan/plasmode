@@ -165,6 +165,9 @@ function couper(monde, c) {
   const tStar = projectionCoeur(monde, org, x0, y0, x1, y1), partiel = tStar <= 1 ? 1 : 0;
   const cellules = couperSegment(monde, org, x0, y0, x1, y1, org.P.rayonCoupe, 1, tStar);
   publier(monde, 'coupe', { org: org.id, cellules, x0, y0, x1, y1, partiel });
+  // (lot E : les coupes de l'organisme dans un lieu qui offre des marques, pour le fait 11 « lieu gagné sans Trancher »)
+  const mo = monde.etatJ2 !== undefined ? monde.etatJ2.lieu.marquesOffertes : undefined;
+  if (Array.isArray(mo) && mo.length > 0) org.etatJ2.evolution.coupes++;
   if (partiel === 1) refuser(monde, c, org.id, 'cœur');
 }
 
