@@ -7,7 +7,10 @@
 //
 // d_r(c) : distance du § 0 (chanfrein 5-7 ; Dijkstra à tas indexé sur les longueurs bruitées quand b > 0) des cellules de r
 // à c, les murs et les cellules étrangères vues bloquant, bornée à 60 cellules (∞ au-delà) ; t(c) = d_r(c)/v pouls.
-// preparerEstimateurs(monde, o) la calcule une fois par décision ; estimer la recalcule si l'organisme ou le tic a changé.
+// preparerEstimateurs(monde, o) la calcule et ouvre une session : les appels d'estimer qui suivent, pour o et au même tic,
+// la reprennent sans la recalculer, jusqu'à invaliderEstimateurs(monde) (la décision d'une rivale la ferme à sa fin). Hors
+// d'une session (l'expert du lot L, ou après toute modification du monde), estimer la recalcule à chaque appel : elle ne
+// lit jamais un d_r périmé (contre-épreuve du lot R, D10).
 //
 // Choix de formalisation (la révision 3 nomme chaque estimateur sans l'écrire ; le cahier écrit la formule, les points
 // laissés ouverts sont tranchés ici et signalés au directeur dans docs/v2/j2/lot-r.md) :
@@ -52,15 +55,30 @@ function travail(monde) {
   if (T) return T;
   const N = monde.N;
   T = monde.travail.estim = {
-    calc: creerDistances(monde.L, monde.H), bloque: new Uint8Array(N), sources: new Int32Array(N), o: -1, tic: -1,
+    calc: creerDistances(monde.L, monde.H), bloque: new Uint8Array(N), sources: new Int32Array(N), o: -1, tic: -1, session: 0,
     t1: { cx: 0, cy: 0, rayon: 0, classe: 0 }, t2: { cx: 0, cy: 0, rayon: 0, classe: 0 },
     file: new Int32Array(N), vu: new Uint8Array(N), ote: new Uint8Array(N), otees: new Int32Array(N), gis: new Int32Array(64),
   };
   return T;
 }
 
-/** Calcule d_r pour la rivale o (cellules de o comme sources ; murs et cellules étrangères vues bloquent). */
+/**
+ * Calcule d_r pour la rivale o (cellules de o comme sources ; murs et cellules étrangères vues bloquent) et ouvre une
+ * session : estimer la reprend pour o au même tic, sans la recalculer, jusqu'à invaliderEstimateurs.
+ */
 export function preparerEstimateurs(monde, o) {
+  calculerDr(monde, o);
+  travail(monde).session = 1;
+}
+
+/** Ferme la session ouverte par preparerEstimateurs : le prochain appel d'estimer recalcule d_r (le monde a pu changer). */
+export function invaliderEstimateurs(monde) {
+  const T = monde.travail.estim;
+  if (T) T.session = 0;
+}
+
+// d_r de la rivale o sur l'état présent du monde
+function calculerDr(monde, o) {
   const T = travail(monde), org = monde.organismes[o], bloque = T.bloque, mur = monde.mur, proprio = monde.proprio, revele = org.revele;
   // les murs, puis les cellules vues des autres organismes
   bloque.set(mur);
@@ -192,7 +210,7 @@ export function estimer(monde, o, candidat, sortie) {
   // sans candidat (la souche du § 3.11 essayée à vide) : rien à estimer, rien ne change
   if (candidat === null || typeof candidat !== 'object') return Infinity;
   const T = travail(monde);
-  if (T.o !== o || T.tic !== monde.tic) preparerEstimateurs(monde, o);
+  if (T.session !== 1 || T.o !== o || T.tic !== monde.tic) { calculerDr(monde, o); T.session = 0; }
   const org = monde.organismes[o], L = monde.L, c = candidat, G = GENRES_INTENTION;
   switch (c.genre) {
     case G.appelGisement: {

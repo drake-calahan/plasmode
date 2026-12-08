@@ -358,12 +358,18 @@ else if (o.partie) {
 }
 
 // ---------------------------------------------------------------- jalon 2 : coût d'une décision de rivale (J2-12 g, lot R)
-// Scène dessinée : maille 220 × 130, K = 2. Le joueur (organisme 1) : un tissu autour de son cœur, un tronc horizontal en
+// Scène dessinée : maille 220 × 130, K = 2. Le joueur (organisme 1), 2 000 cellules : un tissu autour de son cœur (complété
+// par des rangées au-dessus de lui, de y = 57 vers le haut, jusqu'à 2 000 cellules), un tronc horizontal en
 // y = 82 et 22 branches de veine vers le bas, chacune finie par un grain (gisement) ; chaque branche est un Pont (elle seule
 // relie son gisement au cœur), et son milieu est à moins de 12 cellules d'Azur, donc révélé. Azur (organisme 2, souche 2) :
 // un bloc de 200 × 25 = 5 000 cellules, de y = 99 à 123, au contact des grains. Les structures sont à jour (passes jouées
 // avant la mesure) ; le territoire d'Azur est posé à la main sur les 6 rangées libres au-dessus d'elle. Chaque décision mesurée part du même état : ses jetons libérés, ses télégraphes vidés (la décision
 // évalue tous ses candidats à chaque fois).
+// Protocole D10 (cahier du jalon 2, § 2.1) : la même suite de décisions est jouée `executions` fois (3 par défaut) ; pour
+// chaque décision, la médiane des exécutions, puis la moyenne, le p99 et le pire sur ces médianes (les 50 premières
+// décisions de chaque exécution ne sont pas comptées : chauffe). La mesure est invalide si la charge moyenne sur une minute
+// dépasse 1,5 avant ou après. Seuil (J2-12 g, J2-43 c) : au plus 1 ms par décision, jugé sur le pire des médianes, et
+// seulement sur une mesure valide (hors fenêtre P12, la mesure est « sous charge » et n'a pas valeur de verdict).
 async function mesurerRivale(o) {
   const { creerCorps: corps, naitre, nouveauCoeur } = await import('../src/logique/corps.js');
   const { arete, VX, VY } = await import('../src/logique/monde.js');
@@ -385,28 +391,31 @@ async function mesurerRivale(o) {
     poserGisement(monde, { k: 0, x, y: 96, rayon: 2, quantite: 50, richesse: 1.5, odorat: 0 });
     for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (dx * dx + dy * dy <= 4) vivant(J, x + dx, 96 + dy);
   }
+  // le tissu complété jusqu'à 2 000 cellules (§ 7.4), rangée par rangée au-dessus du cœur
+  for (let y = 57; y >= 30 && J.n < 2000; y--) for (let x = 12; x <= 60 && J.n < 2000; x++) vivant(J, x, y);
   for (let y = 99; y <= 123; y++) for (let x = 10; x <= 209; x++) vivant(A, x, y);
   // territoire d'Azur posé à la main (la règle du territoire est au lot 0a) : les cellules libres à 6 au plus au-dessus d'elle
   for (let y = 93; y <= 98; y++) for (let x = 10; x <= 209; x++) if (monde.proprio[y * L + x] === 0) monde.territoire[y * L + x] = A.id;
   for (let k = 0; k < 40; k++) { monde.tic += 10; passeStructures(monde); monde.evenements.length = 0; }
   const S = [], ns = lireStructures(monde, J, S), ponts = S.slice(0, ns).filter(s => s.type === 'pont');
   const vus = ponts.filter(s => A.revele[s.cellules[s.nCellules >> 1]] === 1).length;
-  const s = new Int32Array(8), dur = [];
+  const s = new Int32Array(8), execs = [];
   const remettre = () => { A.etat.intentions.length = 0; for (const j of A.etat.jetons) { j.etat = 0; j.fin = -1; j.x = -1; j.y = -1; j.type = 0; } for (const t of A.etatJ2.telegraphes) { t.genre = 0; t.tEffet = -1; } };
-  const ch0 = charge();
+  const ch0 = charge(), c0 = chargeMoyenne();
   for (let e = 0; e < E; e++) {
+    const dur = new Float64Array(N0 - 50);
     for (let d = 0; d < N0; d++) {
-      remettre(); monde.tic = 4 + 10 * (e * N0 + d);
+      remettre(); monde.tic = 4 + 10 * d;
       const t0 = performance.now(); deciderRivale(monde, A.id, s); const t1 = performance.now();
       monde.evenements.length = 0;
-      if (d >= 50) dur.push(t1 - t0);
+      if (d >= 50) dur[d - 50] = t1 - t0;
     }
+    execs.push(dur);
   }
-  dur.sort((a, b) => a - b);
-  const moy = dur.reduce((a, b) => a + b, 0) / dur.length, p99 = dur[Math.floor(0.99 * (dur.length - 1))], pire = dur[dur.length - 1];
+  const c1 = chargeMoyenne(), st = statsTics(medianes(execs)), valide = Math.max(c0, c1) <= 1.5;
   remettre(); const n = candidatsRivale(monde, A.id), genres = {};
   for (const k of listeCandidats(monde).slice(0, n)) genres[k.genre] = (genres[k.genre] || 0) + 1;
-  console.log(JSON.stringify({ mesure: 'décision de rivale (J2-12 g)', sousCharge: true, azur: A.n, joueur: J.n, K: monde.K, pontsJoueur: ponts.length, pontsVus: vus,
-    candidats: n, parGenre: genres, decisions: dur.length, moyenneMs: +moy.toFixed(4), medianeMs: +dur[dur.length >> 1].toFixed(4), p99Ms: +p99.toFixed(4), pireMs: +pire.toFixed(4),
-    tenu: p99 <= 1, charge: [ch0, charge()] }));
+  console.log(JSON.stringify({ mesure: 'décision de rivale (J2-12 g)', protocole: 'D10 : médiane des exécutions par décision, puis moyenne, p99 et pire', azur: A.n, joueur: J.n, K: monde.K, pontsJoueur: ponts.length, pontsVus: vus,
+    candidats: n, parGenre: genres, executions: E, decisions: N0 - 50, moyenneMs: +st.moyenne.toFixed(4), p99Ms: +st.p99.toFixed(4), pireMs: +st.pire.toFixed(4),
+    valide, sousCharge: !valide, tenu: valide && st.pire <= 1, charge: [ch0, charge()] }));
 }

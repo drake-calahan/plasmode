@@ -68,7 +68,7 @@ export function installerRegles(monde, options = {}) {
   // (naissancePermise : la règle d'Azur, rivales/azur.js, lot R ; la cicatrice du lot 0a s'y ajoutera)
   installerAppels(monde, { naissancePermise: naissanceAzur, ...appels });
   // la chauffe de la décision des rivales, une fois par processus, avec les structures (lot R ; rivales/rivale.js)
-  if (structures !== false && structures.chauffe !== false) prechaufferRivales(monde);
+  if (structures !== false) prechaufferRivales(monde);
   installerSol(monde, { ...REGLES, ...regles });
   installerCorps(monde);
   installerPouls(monde);
