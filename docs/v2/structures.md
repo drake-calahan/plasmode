@@ -1173,6 +1173,8 @@ fonction, jamais dans un tic.
 
 `moyeu` (ligne « Seuils de détection ; structures rares » du § 2.4) : la règle est livrée par `masqueMoyeu(monde, org,
 masque)` (masque Uint8Array(4N), une case par arête) : une cellule d'où partent au moins 3 arêtes de D ≥ 0,25·Dmax est
-une jonction, et ces arêtes sont marquées pour descendre 3 fois plus lentement. Aucun point d'appel du § 3.11 ne la porte
-dans l'étape des veines (veines.js, lot 0a) : `appelsReplis({ moyeu: true })` lève une RangeError en attendant l'arrêt du
-directeur. `etalee` (passe étalée, D12) n'est pas codée : J2-43d tient sans elle (rapport du lot 0b, § 12).
+une jonction, et ces arêtes sont marquées pour descendre 3 fois plus lentement. Le point d'appel `masqueDescente(monde, o,
+facteur)` de l'étape des veines existe depuis la décision 58 du § 0.10 (veines.js et appels.js ; `facteur` : Float64Array(4N),
+mis à 1 sur les arêtes de o avant l'appel, une arête de facteur f descend en τDown × f ; neutre par défaut) ; l'option
+n'y est pas encore branchée : `appelsReplis({ moyeu: true })` lève toujours une RangeError (le masque de `masqueMoyeu`
+devient un facteur 3 sur les arêtes marquées). `etalee` (passe étalée, D12) n'est pas codée : J2-43d tient sans elle (rapport du lot 0b, § 12).

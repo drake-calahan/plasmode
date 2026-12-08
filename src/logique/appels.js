@@ -33,11 +33,17 @@ function fonteRendre(monde) { void monde; }
 function departOnde(monde, org, h, H) { void monde; void org; void h; return H.cellule; }
 /** (monde, sortie : Float64Array(2)) : Dmax et Qh lus par l'étape des veines, préremplis des valeurs de l'organisme. */
 function bornesVeines(monde, sortie) { void monde; void sortie; }
+/**
+ * (monde, o, facteur : Float64Array(4·N)) : le facteur de τDown de chaque arête 4·i + k de l'organisme o, que l'étape des
+ * veines met à 1 sur les arêtes de o avant l'appel ; une arête de facteur f descend en τDown × f (repli « moyeu », § 2.4 ;
+ * décision 58 du § 0.10). Neutre : rien n'est écrit, et l'étape ne prépare ni n'appelle rien.
+ */
+function masqueDescente(monde, o, facteur) { void monde; void o; void facteur; }
 
 /** Les valeurs neutres, gelées. bordFige est une option du solveur de transport (masque de région), null : aucune. */
 export const APPELS_NEUTRES = Object.freeze({
   demandeContact, versementPoussee, bordFige: null, naissancePermise, arbitrageNaissance, facteurEntretien, pointsPointe,
-  parametresCellule, solDe, fonteRendre, departOnde, bornesVeines,
+  parametresCellule, solDe, fonteRendre, departOnde, bornesVeines, masqueDescente,
 });
 
 /** Le point `nom` de monde.appels est-il à sa valeur neutre ? */
