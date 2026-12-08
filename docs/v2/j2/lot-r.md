@@ -386,3 +386,76 @@ des coins pour les cellules gagnées au même tic ; une ligne dans croissance.js
 - `npm run verifier` : « vérification : 146 fichiers, syntaxe correcte ».
 - Fichiers d'autres lots touchés par ces corrections : src/logique/regles.js (0a, la ligne de la chauffe que R avait posée) ;
   tools/perf.mjs (option --rivale de R). croissance.js n'est pas touché (D4 au directeur).
+
+## 11. Second passage du J2 (08/12)
+
+Base : j2-structures contenant ccbe6dec (la fusion d'avance rapide n'avait rien à apporter). Commits : 82a647a et 4b397e5
+(essais, avant le code), b50bfe3 (code). Fichiers : src/logique/rivales/rivale.js, estimateurs.js, azur.js ;
+tests/rivale.test.mjs, tests/azur.test.mjs, tests/aides/allocations-rivale.mjs (neuf).
+
+### 11.1 Fait
+
+- **Décision 44, seconde moitié.** `deciderRivales(monde, sortie)` (rivale.js) : (1) les échéances de toutes les rivales
+  (revalidation des télégraphes, Morsures parties), (2) la décision de chacune sur l'état figé, écrite dans
+  `monde.travail.choix[o]` (genre, sort, cible, coordonnées, acte), (3) les actions dans l'ordre des indices. `sortie` est
+  un Int32Array de 8 × (ORGANISMES_MAX + 1) (une ligne de 8 par organisme). `PHASE_RIVALES = 2` : toutes au tic ≡ 2
+  (mod 10). `deciderRivale` (une seule rivale) reste, dans le même ordre (échéances, décision, action).
+- **N1** : un cycle du joueur fermé par des cellules cachées n'est pas lu (essai : ôter une cellule cachée du cycle ne
+  change aucune décision).
+- **N2** : à tEffet, la Morsure part avant la décision du tic, qui peut en télégraphier une neuve (effet à tEffet + 60).
+- **D9r** : `estimerCandidat` écrit le prix dans le candidat, `utiliteDans` écrit U ; plus aucun nombre mis en boîte par
+  décision. Mesure (processus à part, `--expose-gc`, tests/aides/allocations-rivale.mjs, scène Ponts, télégraphes
+  pleins) : **163 752 octets pour 1 000 décisions avant, 0 après** (chauffe de 6 000 décisions ; octets, pas de temps).
+- **D4** : `arbitrageAzur(suivant)` (azur.js) compose l'arbitrage des naissances et refuse une naissance d'Azur qui
+  briserait son arc de voisines au moment de l'application (règle d'Azur rejugée). Le branchement dans
+  `arbitrageNaissance` de croissance.js est au lot 0a.
+
+### 11.2 Essais vus en échec avant le code
+
+Commit 82a647a, sur le code d'avant : deciderRivales (absent), N1, N2, D9r (160 000 octets environ pour 1 000
+décisions), D4 (absent) échouaient. Mutations (copie de travail jetable, branchement provisoire de regles.js et
+scenes.js) : M2 (échéances après les décisions) → essais deciderRivales et N2 en échec ; M3 (décider puis agir rivale par
+rivale) → essai deciderRivales en échec ; M4 (actions en ordre inverse) → en échec ; lecture des cellules cachées dans
+le Tarjan → N1 en échec ; `arbitrageAzur` rendant toujours g → D4 en échec. Avec le branchement provisoire :
+`node tools/symetrie.mjs --b 0 --sans-bruit --tolerance 1e-12 --T 100` donne premierTicDiscret −1 (5 sans), écart
+flottant 7,9e-15 ; rivale, azur, estimateurs : 46 sur 46.
+
+### 11.3 Essai refondu (règle retirée par la décision 44)
+
+- Ancien : « rivale : une rivale seulement (souche d'Azur ou drapeau rivale) ; décision au tic ≡ 2o (mod 10) ».
+- Neuf : « rivale : une rivale seulement (souche d'Azur ou drapeau rivale) ; toutes les rivales décident au même tic,
+  ≡ 2 (mod 10) (décision 44) ». Preuve : il échoue sur l'étape de regles.js actuelle (décision au tic ≡ 2o), passe avec
+  le branchement provisoire.
+
+### 11.4 Écarts
+
+1. La chauffe de l'essai D9r est passée de 3 000 à 6 000 décisions (4b397e5, commit d'essai seul) : après 3 000, une
+   compilation tardive allouait 2 448 octets une seule fois. Sur le code d'avant, l'essai échoue toujours (160 000
+   octets). Aucun seuil n'est changé (0 octet).
+2. Deux essais restent rouges jusqu'aux branchements du lot 0a (ci-dessous) : l'essai refondu du tic ≡ 2 et « rivales :
+   duelMiroir pose sansTache = 1 pour tous ses gisements (décision 44) ».
+
+### 11.5 Branchements dus au lot 0a (fichiers non touchés)
+
+- regles.js : `monde.travail.decisionRivale = new Int32Array(8 * (ORGANISMES_MAX + 1))` à l'installation ; étape
+  rivales : `if (monde.tic % 10 === PHASE_RIVALES) deciderRivales(monde, monde.travail.decisionRivale);` (import de
+  deciderRivales et PHASE_RIVALES depuis rivales/rivale.js).
+- scenes.js : sceneDuelMiroir pose `sansTache[k] = 1` pour chacun de ses gisements (k ≥ 1) avant creerCorps.
+- croissance.js : `arbitrageNaissance = arbitrageAzur(arbitrageNaissance)` (D4), si le directeur retient la proposition.
+
+### 11.6 Mesures et suites
+
+- `nice -n 19 npm test` sur acc711b : 1 005 essais, 984 passent, 21 échouent, 0 annulé, 0 sauté (310 s de mur, sous
+  charge, au-delà des 3 minutes : lancé à part). Les 21 : les 3 essais rouges nommés au § 11.4 (2) et au lot E
+  (trame, champ 30) en attente de 0a, et 18 échecs déjà là avant ce passage (relevé de départ : 993 essais, 975
+  passent, 18 échouent) : les 4 dettes du J1 (coupe d'une vraie boucle, famine × 2, trésor à deux nutriments), J2-01 a,
+  b, c, d, f, « souche touchée », « contact : un instantané pris entre deux pas de contact », J2-08 h, J2-04 a et b
+  (variante au contact), marques faits 17 et 5 (deux essais : la scène contact compte désormais 1 souche d'Azur, l'essai
+  en attend 2), adaptateur et pilote (champ 3 et palette). Aucun de ces 18 ne touche un fichier de rivales/ ou
+  d'evolution/ : causes dans l'intégration des autres lots, au directeur.
+- `npm run verifier` : « vérification : 159 fichiers, syntaxe correcte ».
+
+### 11.7 Au directeur
+
+1. D4 : composer `arbitrageAzur` dans `arbitrageNaissance` (proposition : oui, au lot 0a, avec l'essai de azur.test.mjs).
+2. PHASE_RIVALES = 2 et sansTache = 1 dans duelMiroir appliquent les propositions du § 9 (points 2 et 3) : à confirmer.
