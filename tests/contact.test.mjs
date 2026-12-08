@@ -172,8 +172,11 @@ test('J2-01 c : une veine de D ≥ 0,25·Dmax sous Morsure contre un bord capill
 
 test('J2-01 d : capillaire sous Morsure contre une veine de classe tronc (100 ≤ D < 900) : le tronc ne perd aucune cellule en 20 pouls', () => {
   const { monde, orgs } = sceneContact({ graine: 1, veine: 400, morsure: [1, 0] });
-  const L = monde.L, ligne = i => ((i / L) | 0) === 10;
-  const pertes = suivrePertes(monde, orgs[1], ligne);
+  // (décision 55 du cahier : J2-01 d compte les seules cellules de la veine imposée, celles de la ligne y = 10 de x = 35 à
+  // 54, que relient les arêtes vers l'est posées à D par l'option veine ; l'essai d'avant comptait toute la ligne y = 10 du
+  // corps 2, dont les cellules capillaires que le corps 2 pousse à l'ouest de la veine, x de 30 à 34)
+  const L = monde.L, veine = i => ((i / L) | 0) === 10 && i % L >= 35 && i % L <= 54;
+  const pertes = suivrePertes(monde, orgs[1], veine);
   const cede = () => cx(orgs[1]).cede[0];
   while (!touche(monde, orgs[0])) { avancer(monde); assert.ok(monde.tic < 1200, 'contact avant 1 200 tics'); }
   const t0 = monde.tic;
