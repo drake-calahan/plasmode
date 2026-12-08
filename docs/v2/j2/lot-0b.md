@@ -417,3 +417,105 @@ ne change aucun fichier de code : il n'y avait plus rien à corriger qu'une mesu
    `--turbo-filter=-<fonction>`.
 3. **Les quatorze échecs hors dette de `ccbe6de`** (10.5) appartiennent à 0a (contact), à L ou E (marques, brèche) et à P
    (adaptateur, pilote). Proposition : les renvoyer à ces lots ; ce passage n'y touche pas.
+
+## 11. Troisième passage, 08/12 : tâche 4, l'observateur (§ 7.3, J2-14)
+
+Travail demandé, et rien d'autre : la tâche 4 du lot 0b (§ 3.10.10 ; J2-14 et la règle de J2-15). Essais écrits
+d'abord et commis (`1d596cd`), code ensuite (`92256ea`). Mesures de temps **sous charge** (machine de 4 cœurs partagée).
+
+### 11.1 Ce qui est fait
+
+- **src/logique/observateur.js** (la souche du lot 0a remplacée). Exports : `OBSERVATEUR` (ronde 1 800, 64 lignes de
+  structures, couloir 15, genres scalpel 1 et laborantin 2), `octant(dx, dy)` (signes et comparaison de |dx|, |dy|, sans
+  angle ; (0, 0) dans l'octant 0), `facteurLampe(monde, i)` (1 hors lampe, sinon fu10/10), `installerObservateur(monde)`,
+  `configurerObservateur(monde, donnees, { vigilanceDepart, refLieu, sansIntervention })` (données du § 4.3 et du § 4.5
+  validées, RangeError sinon), `lireAccumulateurs(monde)` (données simples, hors du tic), et les trois étapes déjà
+  nommées par 0a : `effetsDates` (étape 3), `accumuler` et `finDeRonde` (étape 15).
+- **État neuf, déclaré** : `monde.etatJ2.observateur` (points, niveau, plafond, finRonde, annonces, réglages du lieu,
+  accumulateurs : lignes de structures `sType/sNum/sSomme`, `gisements`, `octants`, `extraction`, `poussee`) ; champs
+  `lampe` (Uint8 par cellule, vivant) et `qmFige` (par arête, −1 par défaut) ; compte `sorti` dans `matiere()`.
+  `monde.travail.observateur` ne garde que des tableaux de calcul refaits à chaque tic.
+- **Scalpel** : cible = argmax de Σ|Qm| sur la ronde parmi les Ponts et Troncs visibles et vivants du joueur ; zone de 3
+  cellules fixée à l'annonce (la puce, puis l'alternance arrière/avant sur la chaîne de l'empreinte, cœurs sautés) ;
+  prélèvement à la fin de la ronde suivante (tissu, stock mobile, réserve, chantier vers `sorti[k]` et vers Pertes,
+  mucus, `cicatriser` de rayon 3 pendant 360 tics) ; au tic 3 599 le prélèvement passe avant l'annonce suivante.
+- **Laborantin** : la lampe annoncée tombe à la fin de r + 1 (fu = fu10/10 sur les cellules du joueur des deux octants,
+  `duree` tics) ; points ← floor(points/2) + floor(100·n/(12·max(Σn, refLieu))) + floor(extraction/30/25) +
+  4·devoresAPorter (remis à 0) ; niveau = min(floor(points/seuilNiveau), plafond) ; au niveau 1 une lampe est annoncée
+  sur la paire d'octants voisins de plus grande extraction autour de `coeurs[0]`.
+- **Poussée** : un couloir (plus court chemin du § 0, pas 5 et 7, du cœur à l'épingle, élargi de 15) dont chaque arête
+  compte le |Qm| figé au départ, rendu à la fin de la Poussée.
+- **sansIntervention** (option d'essai de J2-15) : annonces et points inchangés, rien prélevé ni éclairé, aucun événement
+  `intervention`.
+- **regles.js** (fichier de 0a ; le point d'appel `facteurEntretien` est nommé au § 3.11, ligne « tissu.js, 8 … 0b
+  (lampe) ») : `installerObservateur` après `installerBilans`, et `facteurTerritoireEtLampe` = territoire × lampe à la
+  place de `facteurTerritoire`.
+- **tests/etat.test.mjs** (0a/0b) : `champs.lampe` et `champs.qmFige` rangés parmi les notions d'après du J2 de la scène
+  du J1, comme `contactN` et `entaillee` (la scène ne configure aucun observateur ; observateur.test les voit changer).
+  **docs/v2/modele.md** : ligne du compte `sorti` (modele.test l'exige).
+
+### 11.2 Essais vus en échec
+
+- `1d596cd` (essais seuls, code souche) : `node --test tests/observateur.test.mjs` échoue à l'import (« does not provide
+  an export named 'OBSERVATEUR' ») : 1 échec, 0 réussi. C'est le seul échec vu avant le code.
+- Après le code, deux défauts de l'aide `jouer` de l'essai (elle relisait la liste cumulée des événements à chaque tic,
+  que la boucle du jeu vide, partie.js) : corrigée pour vider la liste après chaque tic, comme partie.js ; l'essai de la
+  Poussée lit donc l'événement `poussee` dans le rappel du tic. Aucune assertion n'a été affaiblie.
+- **Mutations, vues en échec** : (1) accumulateurs gardés dans `monde.travail` (copie profonde au premier usage) : l'essai
+  « état déclaré » échoue ; (2) lampe débranchée de `facteurEntretien` : l'essai neuf « la lampe coûte du tissu » (partie
+  jouée, branche `sansIntervention` sur le même journal) échoue avec des pertes égales (149,24104000330817 des deux
+  côtés). Le code est rendu après chaque mutation.
+- Échecs nés puis réparés dans npm test : n° 282 (etat.test, `champs.lampe`, `champs.qmFige` ne changent pas dans la
+  scène du J1) et n° 539 (modele.test, « compte sorti ») : voir 11.1.
+
+### 11.3 Mesures
+
+- `node --test tests/observateur.test.mjs` : 16 essais, 16 réussis ; 13,3 s, 13,2 s et 13,7 s (charge 2,7 à 1,4). Les
+  plus longs : état déclaré (harnais de prises à 1 790 et 3 590, 6,6 s), zéro allocation (processus à part, 2,1 s),
+  parties jouées laborantin et scalpel (1,4 s chacune avant l'essai neuf de la lampe).
+- Zéro allocation (`node --expose-gc --no-concurrent-recompilation tests/aides/allocations-observateur.mjs`, 2 000 appels
+  après 4 000 de chauffe, deux fois, sous `nice -n 19`) : scalpel `nouveaux 0, ramassages 0` ; laborantin `nouveaux 0,
+  ramassages 0`.
+- Matière à 1e-12 à chaque tic des deux parties jouées (laborantin jusqu'à 3 700, scalpel jusqu'à 3 700) : tenue.
+
+### 11.4 Écarts
+
+1. **Coût de J2-14** : le cahier dit « npm test, 4 s » ; le fichier prend environ 13 s sous charge, dont 6,6 s pour
+   l'essai d'état déclaré et 2,1 s pour l'essai d'allocation, qu'exigent les règles de travail et non J2-14 ; aucun
+   seuil n'est recalé.
+2. **J2-14 (f)** (Dévorer porté sur une campagne fabriquée) n'est pas joué ici : il revient à L (« L pour (f) »). La
+   règle (4 × devoresAPorter, puis 0) est gardée par l'essai des gains.
+3. **Surcoût de la lampe** : il passe par `facteurEntretien`, qui multiplie le dépérissement du tissu (tissu.js) ; ce
+   surcoût est donc rangé en Recyclé et en Pertes au bilan, non sur la ligne Entretien que J2-15 nomme (annexe A).
+4. **Le chargeur des lieux** (charger.js, lot L) n'appelle pas encore `configurerObservateur` : hors d'un essai,
+   aucun lieu n'a d'observateur.
+
+### 11.5 Au directeur
+
+1. **Ligne du surcoût de la lampe** (11.4, 3). Proposition : garder le point d'appel du § 3.11 (une seule voie pour le
+   territoire et la lampe) et faire compter par J2-15 la part de Pertes et de Recyclé que la lampe ajoute (la différence
+   avec la branche `sansIntervention`, que l'essai neuf mesure déjà) ; sinon, ajouter un cumul `entretienLampe` au
+   bilan (tâche de 0a).
+2. **Appel de `configurerObservateur`** (11.4, 4). Proposition : L l'appelle dans charger.js avec les données
+   `observateur` du lieu, `vigilanceDepart` et `refLieu` du § 4.5, après la création des organismes et avant
+   `devoresAPorter` (partie.js le pose déjà ensuite).
+3. **Champs de la trame** : trame.js (0a) écrit encore 0 pour la part, l'extraction et les gains dans l'en-tête du
+   champ 26. Proposition : 0a les lit dans `lireAccumulateurs` et `etatJ2.observateur` à la trame.
+4. **Coût de J2-14** (11.4, 1). Proposition : compter J2-14 à 4 s pour les essais 1 à 13 du fichier et ranger l'état
+   déclaré et l'allocation dans le budget des essais d'état, sans rien raccourcir.
+5. **Choix de lecture** (en tête d'observateur.js) : identité d'une structure = son numéro ; départage à somme égale par
+   rang de type (tronc avant pont) puis numéro ; structure « vivante » = piste visible dont toutes les cellules sont au
+   joueur ; matière d'une cellule prélevée en Pertes avec mucus ; extraction = perte du sol entre l'étape 3 et l'étape
+   15 ; couloir élargi de 3 cellules de chaque côté. Proposition : les confirmer ou les trancher autrement.
+
+### 11.6 npm test, npm run verifier
+
+- Base (`1d596cd`, avant le code) : `nice -n 19 npm test` : 963 essais, 945 réussis, 18 échecs (ceux du § 10.5).
+- Premier passage avec le code : 979 essais, 959 réussis, 20 échecs : les 18 de la base, plus n° 282 (etat.test) et
+  n° 539 (modele.test), réparés (11.2).
+- `92256ea` : `nice -n 19 npm test` (236 s sous charge, charge 2,6 à la fin) : 979 essais, **961 réussis, 18 échecs**,
+  les mêmes que la base (n° 142 à 145, 147 à 149, 193, 195, 254, 255, 521, 528, 619, 620, 645, 646, 948 ; numéros
+  décalés de 16 par les essais neufs) : les quatre de la dette (coupe d'une vraie boucle, famine graines 1 à 5 et 1 à
+  20, trésor à deux nutriments) et les quatorze hors de ce lot du § 10.5 (contact, brèche, marques, J2-04 a et b,
+  adaptateur, pilote). Aucun essai sauté ni à faire ; les 16 essais de tests/observateur.test.mjs passent.
+- `npm run verifier` : « 156 fichiers, syntaxe correcte ».
