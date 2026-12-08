@@ -118,7 +118,10 @@ if (process.argv[1] && process.argv[1].endsWith('alloc.mjs')) {
   const j = o.scene === 'partie' ? creerJoueurPrototype(monde, org) : { tic() {} };
   function joueur() { j.tic(); }
   // la vue prend la trame écrite et la rend : sans cela, partie.js n'aurait bientôt plus de tampon libre où écrire
-  function avancerDisque() { avancerPartie(P, 1, { auDela: true }); const b = prendreTrame(P); if (b !== null) rendreTrame(P, b.buffer); }
+  // (les options d'avancerPartie faites une fois : un littéral par appel est alloué par l'outil, pas par le tic, dès que
+  // l'optimiseur n'incorpore pas avancerPartie à cette fonction, une exécution sur trois environ, ≈ 32 octets par tic)
+  const AU_DELA = { auDela: true };
+  function avancerDisque() { avancerPartie(P, 1, AU_DELA); const b = prendreTrame(P); if (b !== null) rendreTrame(P, b.buffer); }
   const avancerUn = disque ? avancerDisque : () => avancer(monde);
   for (let t = 0; t < o.chauffe; t++) { joueur(); avancerUn(); }
   let nMin = org.n, nMax = org.n;
@@ -140,7 +143,7 @@ if (process.argv[1] && process.argv[1].endsWith('alloc.mjs')) {
   if (disque) {
     const Q = creerPartie(o.scene === 'disque' ? { scene: 'disque', cellules: o.cellules, K: o.K } : { scene: o.scene }, { graine: o.graine });
     evenements(Q);
-    const unTic = () => { avancerPartie(Q, 1, { auDela: true }); const b = prendreTrame(Q); if (b !== null) rendreTrame(Q, b.buffer); return evenements(Q); };
+    const unTic = () => { avancerPartie(Q, 1, AU_DELA); const b = prendreTrame(Q); if (b !== null) rendreTrame(Q, b.buffer); return evenements(Q); };
     for (let t = 0; t < o.chauffe + o.tics; t++) unTic();
     rejeu = { corps: 0, structures: 0 };
     for (let t = 0; t < o.tics; t++) for (const ev of unTic()) { if (ev.type === 'structure') rejeu.structures++; else rejeu.corps++; }
