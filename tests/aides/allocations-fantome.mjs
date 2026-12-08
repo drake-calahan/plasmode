@@ -2,7 +2,7 @@
 // tests/fantome.test.mjs dans un processus à part :
 //   node --expose-gc --no-concurrent-recompilation tests/aides/allocations-fantome.mjs [appels]
 // La partie : la scène duelMiroir, un Appel de chaque organisme vers le centre, 600 tics. lancerFantome(partie, null,
-// { mode : 'complet' }) puis annulerFantome sont chauffés 2 000 fois, puis mesurés (la copie dans la jumelle, l'effet
+// { mode : 'complet' }) puis annulerFantome sont chauffés 4 000 fois (comme copierDans dans tests/aides/allocations-jumelle.mjs), puis mesurés (la copie dans la jumelle, l'effet
 // direct et la région, sans commande : une commande est un événement, qui alloue). Sortie : une ligne JSON { appels,
 // ramassages, nouveaux, tas }.
 import v8 from 'node:v8';
@@ -21,7 +21,7 @@ soumettreAutomate(P, 2, { type: 'appeler', x: 60, y: 59 });
 avancerPartie(P, 600, { auDela: true });
 const options = { mode: 'complet' };
 const pas = () => annulerFantome(lancerFantome(P, null, options));
-for (let a = 0; a < 2000; a++) pas();
+for (let a = 0; a < 4000; a++) pas();
 for (let a = 0; a < 3000; a++) jeunes();
 if (globalThis.gc) globalThis.gc();
 await pause(20);
