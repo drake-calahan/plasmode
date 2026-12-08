@@ -65,7 +65,11 @@ function ligne(monde, X, org, k, r, A, a) {
   }
   let nx = 0, ny = 0;
   if (sxx + syy > 0) {
-    const th = 0.5 * Math.atan2(2 * sxy, sxx - syy); nx = -Math.sin(th); ny = Math.cos(th);
+    // angle double de l'axe principal sans trigonométrie (Math.sqrt est exact en IEEE 754, sin et cos ne le sont pas
+    // d'un moteur à l'autre) : cos 2θ = (sxx − syy) / r, sin 2θ = 2 sxy / r ; θ dans ]−π/2, π/2]
+    const d = sxx - syy, r = Math.sqrt(d * d + 4 * sxy * sxy), c2 = r > 0 ? d / r : 1;
+    const cth = Math.sqrt(Math.max(0, (1 + c2) / 2)), sth = (sxy < 0 ? -1 : 1) * Math.sqrt(Math.max(0, (1 - c2) / 2));
+    nx = -sth; ny = cth;
     if (ny < 0 || (ny === 0 && nx < 0)) { nx = -nx; ny = -ny; }
   }
   A[a + AU_NX] = Math.round(1000 * nx) + 0; A[a + AU_NY] = Math.round(1000 * ny) + 0;
