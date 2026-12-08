@@ -15,6 +15,7 @@
 
 import { publierSi, publier, auDeces, champ, VX, VY } from './monde.js';
 import { nouveauCoeur } from './corps.js';
+import { prixExpression } from './evolution/expression.js';
 
 // ---------------------------------------------------------------- trésor, Lobe gras, repu (cahier du jalon 1, § 7.3)
 
@@ -41,15 +42,23 @@ export const COEUR_SORTIE = 20;
 /** Plafond d'un relais ou d'un cœur provisoire, à tout acte (hors d'un lieu : pas de plafond). */
 export const PLAFOND_PROVISOIRE = [40, 20, 15];
 
-/** Plafond du trésor du nutriment k pour le cœur c (rang dans coeurs[], 0 par défaut) de `org` (voir PLAFONDS). */
+/**
+ * Plafond du trésor du nutriment k pour le cœur c (rang dans coeurs[], 0 par défaut) de `org` (voir PLAFONDS). Le trésor
+ * paie l'évolution (cahier du jalon 2, § 0.9, décision 46) : tant qu'une carte attend son expression
+ * (org.etatJ2.expressionEnAttente), le plafond du cœur de départ (coeurs[0], celui que l'expression paie) monte au prix
+ * de l'expression à l'acte en cours, pour son nutriment (40 S à l'acte I : evolution/expression.js, prixExpression) ; il
+ * revient au plafond de l'acte une fois le prix brûlé (l'attente levée).
+ */
 export function plafondCoeur(monde, org, k, c = 0) {
   const acte = monde.etat.acte | 0;
   if (acte < 1) return Infinity;
   if (k > 2) return 0;
   const H = org.etat.coeurs[c];
-  if (H !== undefined && H.provisoire === 1) return PLAFOND_PROVISOIRE[k];
-  if (acte === 1) return k === 0 ? org.P.plafondActeI : 0;
-  return PLAFONDS[acte < 3 ? acte : 3][k];
+  const base = H !== undefined && H.provisoire === 1 ? PLAFOND_PROVISOIRE[k] : acte === 1 ? (k === 0 ? org.P.plafondActeI : 0) : PLAFONDS[acte < 3 ? acte : 3][k];
+  const J = org.etatJ2;
+  if (c !== 0 || J === undefined || J.expressionEnAttente === null || J.expressionEnAttente === undefined) return base;
+  const prix = prixExpression(acte);
+  return prix.k === k && prix.quantite > base ? prix.quantite : base;
 }
 
 // Les cellules à distance ≤ 15 (3 cellules) sur les pas nominaux 5 et 7 : 29 décalages, rangés par distance du chanfrein,
