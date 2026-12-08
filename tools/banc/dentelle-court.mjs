@@ -50,6 +50,14 @@ export default async (a) => {
   const q = new URLSearchParams(await a.eval('location.search'));
   const instants = (q.get('instants') || '300,577').split(',').map(Number), phases = (q.get('phases') || '0.25,0.8').split(',').map(Number), tirage = q.get('tirage') || '0';
   await ev('__v2.recommencer(true)');
+  // &regler=tonGenou=0.6,tonPente=0.5 : réglages du pilote (clé=valeur séparées par des virgules), pour un essai (lot P du J2)
+  const reg = {};
+  for (const kv of (q.get('regler') || '').split(',').filter(x => x.includes('='))) {   // clés pointées : onde.eclat=1
+    const [k, v] = kv.split('='), ch = k.split('.'); let o = reg;
+    for (const c of ch.slice(0, -1)) o = o[c] = o[c] || {};
+    o[ch[ch.length - 1]] = v.includes(":") ? v.split(":").map(Number) : Number(v);   // tonVeine=0.2:0.7 : une liste
+  }
+  if (Object.keys(reg).length) await ev(`__v2.regler(${JSON.stringify(reg)})`);
   const info = await ev('(({ profil, agents, toile, piste }) => ({ profil, agents, toile, piste }))(__v2.info())');
   const phase = async p => { const n = await ev(`Math.round((((${p} - __v2.peau.phase) % 1 + 1) % 1) * 360)`); if (n > 0) await ev(`__v2.avancer(${n} / 60)`); return ev('+__v2.peau.phase.toFixed(3)'); };
   const out = { page: 'v2', info, tirage, etats: {} };

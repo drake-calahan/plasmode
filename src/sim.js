@@ -980,6 +980,8 @@ export class SimPeau {
     this.flux = tex(gl, this.W, this.H, gl.RGBA8, gl.RGBA, UB, LIN);
     this.dentelle = tex(gl, this.W, this.H, gl.RGBA8, gl.RGBA, UB, LIN);    // présence, amplitude de veine, niveau, présence du tissu
     this.onde = tex(gl, this.W, this.H, gl.R32F, gl.RED, F, NEAR);          // distance de l'onde du pouls (unités)
+    this.forme = tex(gl, this.W, this.H, gl.RGBA8, gl.RGBA, UB, NEAR);      // peau par souche : organisme (R) et souche (G) de chaque cellule
+    this.Ppeau = null;                        // les nombres du pas du pilote (peau.P) : la composition y lit la peau par souche
     // le champ, dans le plan affiché, à LK texels par cellule (deux cibles : voir PEAU_CHAMP_FS), refait à chaque tic
     this.LK = 4; this.LW = this.W * this.LK; this.LH = this.H * this.LK;
     this.champ = target(gl, this.LW, this.LH, gl.RGBA16F, gl.RGBA, HF, LIN, 2);
@@ -1029,6 +1031,8 @@ export class SimPeau {
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.W, this.H, gl.RGBA, gl.UNSIGNED_BYTE, peau.dentelle);
     gl.bindTexture(gl.TEXTURE_2D, this.onde);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.W, this.H, gl.RED, gl.FLOAT, peau.onde);
+    if (peau.forme) { gl.bindTexture(gl.TEXTURE_2D, this.forme); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.W, this.H, gl.RGBA, gl.UNSIGNED_BYTE, peau.forme); }
+    this.Ppeau = peau.P;
     this.version = peau.version;
     this.faireChamp(peau.P);
     return true;
