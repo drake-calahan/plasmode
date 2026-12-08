@@ -106,7 +106,7 @@ pas d'étape au jalon 1 ; les objectifs sont au lot A, hors de `src/logique/`). 
 `creerMonde`, applique les commandes en attente, dans l'ordre de soumission (§ 4), et ne joue que si la file n'est pas
 vide ; les autres sont celles que pose `installerRegles`, qui place `jetons` avant elle :
 
-Ordre du tic : `jetons` → `commandes` (si la file n'est pas vide) → `lieu` (J2 : effets datés, souche) → `pouls` → `pointes` → `transport` → `veines` → `tissu` → `croissance` → `morts` → `enterrer` → `coeurs` → `mucus` (1/s) → `gisements` (1/s) → `intentions` (1/s) → `contacts` (10:1) (J2, souche) → `structuresDues` → `structures` (aux tics de passe) → `territoires` (J2, souche) → `rivales` (J2, souche) → `objectifs` → `bilans` → `finDePouls` (60:59) (J2 : expression, marques, aperçus, Humeur ; souches) → `observateur` (J2, souche)
+Ordre du tic : `jetons` → `commandes` (si la file n'est pas vide) → `lieu` (J2 : effets datés, souche) → `pouls` → `pointes` → `transport` → `veines` → `tissu` → `croissance` → `morts` → `enterrer` → `coeurs` → `mucus` (1/s) → `gisements` (1/s) → `intentions` (1/s) → `contacts` (10:1) (J2, souche) → `structuresDues` → `structures` (aux tics de passe) → `territoires` (J2) → `rivales` (J2 : toutes les rivales au tic ≡ 2 mod 10, décision 44) → `objectifs` → `bilans` → `finDePouls` (60:59) (J2 : expression, marques, aperçus, Humeur ; souches) → `observateur` (J2, souche)
 
 puis le numéro du tic augmente de 1. Une étape d'une fois par seconde tourne au tic dont le numéro (avant l'incrément)
 a pour reste 9 modulo 10 : le dernier tic de chaque seconde (tics 9, 19, 29…). `bilans` tourne à chaque tic (matière de
@@ -970,6 +970,10 @@ d'exprimé, ou point d'appel neutre) ; 1, un jeu pour tout le corps, écrit dans
 2, une onde d'expression en cours (deux jeux, `onde.depart` ≥ 0) : chaque cellule suit le jeu de son côté de l'onde,
 relu par `parametresCellule(monde, o, i, sortie)`. Une onde qui couvre tout le corps fait le même tic que le jeu neuf
 écrit dans org.P.
+
+- **Expression en attente** (décision 62) : à la fin de pouls où l'onde couvre le corps, il ne reste qu'un jeu (org.P), et
+  une expression en attente ne part pas, même avec le prix au trésor ; elle part au plus tôt à la fin de pouls suivante
+  (`etapeExpression`, garde `finie` ; essai de `tests/expression.test.mjs`, décision 62).
 
 - **Veines** : en mode 2, μ et Qh de chaque arête sont ceux du jeu de sa cellule d'origine.
 - **Pouls** : la période du battement de chaque cœur est celle de la cellule du cœur (mode 2) ; sous l'Arythmie, chaque

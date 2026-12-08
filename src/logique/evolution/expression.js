@@ -7,7 +7,7 @@
 //      ont le jeu neuf ; quand toutes les cellules de l'organisme l'ont (une cellule que rien n'atteint ne retient pas
 //      l'onde), il ne reste qu'un jeu, écrit dans org.P (alleles.js, appliquerJeu) ;
 //   2. une expression en attente, sans onde en cours (deux jeux au plus : la nouvelle attend que l'onde ait couvert le
-//      corps), se paie si le trésor du cœur de départ (coeurs[0]) atteint le prix de l'acte : 40 S à l'acte I, 80 S à
+//      corps ; elle part au plus tôt à la fin de pouls qui suit celle où l'onde finit, décision 62 du directeur), se paie si le trésor du cœur de départ (coeurs[0]) atteint le prix de l'acte : 40 S à l'acte I, 80 S à
 //      l'acte II, 30 M ensuite. Le prix est pris au trésor et brûlé, compté dans la ligne Pertes du bilan
 //      (cumul.pertes) ; le génome prend l'allèle ; l'onde part de la cellule du cœur (rayon 0 : la cellule elle-même) ;
 //      l'événement expression { org, locus, allele } est publié.
