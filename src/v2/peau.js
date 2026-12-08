@@ -96,9 +96,9 @@ export const REGLAGES_PEAU = {
                       // netteté (exposant : des fronts brefs), surcroît de dépôt des agents sur son passage, éclat dans la composition
                       // (comme la v1 : 1,5 × pulsation × densité) ; elle s'éteint au creux du battement
   // ---- le masque : où la matière peut être ----
-  masque: { cellule: 0.45, lien: 0.4, tronc: 1.4, seuils: [0.08, 0.6] },
-                      // tronc 1,6 jusqu'au lot P du J2 : 1 à 2 pixels sur 10 000 de matière au-delà de 1,5 cellule (C4, J2-73) ; 1,4 :
-                      // aucun (shots/p73-crit-3 à 7)
+  masque: { cellule: 0.45, lien: 0.4, tronc: 1.6, seuils: [0.08, 0.6] },
+                      // lot P du J2 : tronc 1,4 ôte le pixel sur 10 000 de matière au-delà de 1,5 cellule (C4, J2-73), mais C5 tombe
+                      // à 577 s de 1,91 à 2,24 à 1,53 à 1,69 (5 tirages, shots/pf-crit-tel-*) : 1,6 est gardé
                       // disque de rayon cellule (cellules) autour de chaque cellule vivante, bande de demi-largeur lien entre deux cellules
                       // vivantes voisines (diagonales comprises : les chaînes en escalier sont des cordons, pas des perles), élargie de
                       // tronc × niveau le long des veines ; le rayon est borné à 1,95 cellule (la passe champ) : un tronc franc fait
