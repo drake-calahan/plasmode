@@ -4,9 +4,10 @@
 // La scène des Ponts de rivale.test.mjs (structures à jour, 9 Ponts du joueur, coupes candidates). Les lignes de
 // télégraphe d'Azur sont toutes prises par des Poussées d'échéance lointaine : la décision calcule tous ses candidats
 // (Appels, Morsure, coupes étrangères à travers les Ponts vus, Rétracter, cran), écrit sa feuille, et ne publie aucun
-// événement (la coupe choisie ne trouve pas de ligne libre). Chauffée 3 000 fois, mesurée 1 000 fois. Une ligne JSON :
+// événement (la coupe choisie ne trouve pas de ligne libre). Chauffée 6 000 fois, mesurée 1 000 fois. Une ligne JSON :
 // { appels, ramassages, nouveaux, tas, genre, evenements } (nouveaux : octets alloués dans l'espace des objets jeunes,
-// la sonde retirée).
+// la sonde retirée). (Chauffe portée de 3 000 à 6 000 décisions : après 3 000, une seule allocation de 2 448 octets,
+// une fois, entre la 3 200e et la 4 000e décision — une compilation tardive — puis plus rien sur 3 000 décisions.)
 import v8 from 'node:v8';
 import { PerformanceObserver } from 'node:perf_hooks';
 import { creerMonde, arete, VX, VY } from '../../src/logique/monde.js';
@@ -47,7 +48,7 @@ const s = new Int32Array(8);
 let d = 0, evenements = 0;
 const pas = () => { monde.tic = 4 + 10 * (d++ % 1000); deciderRivale(monde, A.id, s); evenements += monde.evenements.length; monde.evenements.length = 0; };
 
-for (let r = 0; r < 30; r++) for (let a = 0; a < 100; a++) pas();
+for (let r = 0; r < 60; r++) for (let a = 0; a < 100; a++) pas();
 for (let a = 0; a < 3000; a++) jeunes();
 globalThis.gc?.();
 await pause(20);

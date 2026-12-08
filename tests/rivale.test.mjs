@@ -605,7 +605,7 @@ test('rivale : à tEffet, la Morsure part avant la décision du tic, qui peut en
 
 // Contre-épreuve du lot R, D9r (§ 8 : aucune allocation dans un tic hors des événements) : une décision qui calcule tous
 // ses candidats et ne publie aucun événement n'alloue rien (processus à part, tests/aides/allocations-rivale.mjs).
-test('rivale : une décision sans événement n\'alloue rien (1 000 décisions après 3 000 de chauffe, processus à part ; D9r)', () => {
+test('rivale : une décision sans événement n\'alloue rien (1 000 décisions après 6 000 de chauffe, processus à part ; D9r)', () => {
   const r = spawnSync(process.execPath, ['--expose-gc', '--no-concurrent-recompilation', fileURLToPath(new URL('./aides/allocations-rivale.mjs', import.meta.url))], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   const l = JSON.parse(r.stdout.trim().split('\n').pop());
