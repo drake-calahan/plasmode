@@ -4,7 +4,7 @@
 // référence chiffrée fixe : la même mesure sur un tissu mûr (biomasse > 0,5, sans veine ni grain, né plus de 10 s avant), prise une
 // seule fois au départ, avant la poussée (elle ne bouge plus ensuite).
 //   powershell -ExecutionPolicy Bypass -File tools\banc.ps1 -Script tools\banc\peau-front.mjs -Page v2.html -Requete "mute&touch&dpr=2.6" -Largeur 839 -Hauteur 802
-//   autre départ : &debut=358
+//   autre départ : &debut=358 ; &captures : un gros plan aussi à 2 et 3 s (lot P du J2 : la pointe à 1, 1,5, 2 et 3 s)
 // Captures : shots/peau-front-<âge en centièmes de seconde>.jpg, gros plan ×4 sur la pointe (âges moyens 0,25 à 1,5 s)
 import { outils } from './peau-outils.mjs';
 export default async (a) => {
@@ -43,7 +43,7 @@ export default async (a) => {
     if (cible > age) { await ev(`__v2.avancer(${cible - age})`); age = cible; }
     const l = await ev(`__v2.lumiereCellules(${JSON.stringify(nees)})`);
     out.serie.push({ age, lum: l, rapport: +(l / Math.max(1e-4, out.reference)).toFixed(3) });
-    if (cible <= 1.5) { await ev(`__v2.vue(${c[0]}, ${c[1]}, 4)`); await ev(`__v2.capture("peau-front-${Math.round(cible * 100)}")`); await ev('__v2.vue()'); }
+    if (cible <= 1.5 || q.has("captures")) { await ev(`__v2.vue(${c[0]}, ${c[1]}, 4)`); await ev(`__v2.capture("peau-front-${Math.round(cible * 100)}")`); await ev('__v2.vue()'); }
   }
   out.restees = (await horsVeine(nees)).length;           // toujours hors des veines à la fin (une veine a pu les rejoindre)
   out.allume80 = (out.serie.find(e => e.rapport >= 0.8) || { age: null }).age;
