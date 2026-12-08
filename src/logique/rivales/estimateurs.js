@@ -206,28 +206,37 @@ function deliees(monde, o, q, x0, y0, x1, y1) {
  * (la branche d'un Rétracter).
  */
 export function estimer(monde, o, candidat, sortie) {
-  for (let p = 0; p < 5; p++) sortie[p] = 0;
   // sans candidat (la souche du § 3.11 essayée à vide) : rien à estimer, rien ne change
-  if (candidat === null || typeof candidat !== 'object') return Infinity;
+  if (candidat === null || typeof candidat !== 'object') { for (let p = 0; p < 5; p++) sortie[p] = 0; return Infinity; }
+  estimerCandidat(monde, o, candidat, sortie);
+  return candidat.prix;
+}
+
+/**
+ * Comme estimer, pour un candidat non nul : écrit son prix dans candidat.prix et ne rend rien (un nombre à virgule rendu
+ * par une fonction non incorporée serait mis en boîte : la décision des rivales n'alloue rien ; contre-épreuve, D9r).
+ */
+export function estimerCandidat(monde, o, candidat, sortie) {
+  for (let p = 0; p < 5; p++) sortie[p] = 0;
   const T = travail(monde);
   if (T.session !== 1 || T.o !== o || T.tic !== monde.tic) { calculerDr(monde, o); T.session = 0; }
   const org = monde.organismes[o], L = monde.L, c = candidat, G = GENRES_INTENTION;
   switch (c.genre) {
     case G.appelGisement: {
       const f = monde.etat.gisements[c.cible], d = distanceRivale(monde, c.y * L + c.x);
-      if (!f || d === Infinity) return Infinity;
+      if (!f || d === Infinity) { c.prix = Infinity; return; }
       sortie[G_V] = gainGisement(f, d, V0);
-      return prixAppel(d);
+      { c.prix = prixAppel(d); return; }
     }
     case G.appelEtendue: {
       const d = distanceRivale(monde, c.y * L + c.x);
-      if (d === Infinity) return Infinity;
+      if (d === Infinity) { c.prix = Infinity; return; }
       sortie[G_E] = D.e * horsTerritoire(monde, o, c.x, c.y);
-      return prixAppel(d);
+      { c.prix = prixAppel(d); return; }
     }
     case G.appelFlair: {
       const d = distanceRivale(monde, c.y * L + c.x), Gs = monde.etat.gisements, st = monde.etatJ2.sansTache;
-      if (d === Infinity) return Infinity;
+      if (d === Infinity) { c.prix = Infinity; return; }
       const t1 = tache(monde, c.cible, T.t1), R2 = D.rayonFlair * D.rayonFlair;
       let s = 0;
       for (let g = 1; g < Gs.length; g++) {
@@ -236,19 +245,19 @@ export function estimer(monde, o, candidat, sortie) {
         if (dx * dx + dy * dy <= R2) s += D.valeursTache[t2.classe];
       }
       sortie[G_F] = 0.1 * s;
-      return prixAppel(d);
+      { c.prix = prixAppel(d); return; }
     }
     case G.poussee: {
       const I = org.etat.intentions;
       let e = null;
       for (let a = 0; a < I.length; a++) if (I[a].n === c.cible) { e = I[a]; break; }
-      if (e === null) return Infinity;
+      if (e === null) { c.prix = Infinity; return; }
       const i = e.y * L + e.x, d = distanceRivale(monde, i);
-      if (d === Infinity) return Infinity;
+      if (d === Infinity) { c.prix = Infinity; return; }
       const g = monde.gisement[i];
       if (e.type === 1 && g !== 0) { const f = monde.etat.gisements[g]; sortie[G_V] = gainGisement(f, d, 2 * V0) - gainGisement(f, d, V0); }
       else sortie[G_E] = D.e * horsTerritoire(monde, o, e.x, e.y) * (Math.max(0, H - d / (2 * V0)) - Math.max(0, H - d / V0)) / H;
-      return D.prixPoussee;
+      { c.prix = D.prixPoussee; return; }
     }
     case G.retracter: {
       const cel = c.cellules, n = c.n, m = monde.m, gis = T.gis, Gs = monde.etat.gisements;
@@ -262,25 +271,25 @@ export function estimer(monde, o, candidat, sortie) {
         if (Gs[g].reste > 0) revenu += D.qRef * Gs[g].richesse;
       }
       sortie[G_P] = H * Math.max(0, (D.e / H) * n - revenu);
-      return 0.2 * mat + D.e * n;
+      { c.prix = 0.2 * mat + D.e * n; return; }
     }
     case G.morsure: {
       const j = c.y * L + c.x;
       sortie[G_R] = rancune(monde, org);
       sortie[G_V] = voraciteMorsure(monde, o, c.cible, j);
-      return D.prixMorsure;
+      { c.prix = D.prixMorsure; return; }
     }
     case G.coupeEtrangere: {
       sortie[G_R] = rancune(monde, org);
       sortie[G_E] = D.e * deliees(monde, o, c.cible, c.x, c.y, c.x1, c.y1);
-      return D.prixCoupe;
+      { c.prix = D.prixCoupe; return; }
     }
     case GENRE_CRAN: {
       const r0 = RANG_CRAN(org.etat.cran), r1 = RANG_CRAN(c.cible), P = D.partPonts, Lc = D.longueurCran;
       const Ev = (D.e / H) * org.n, delta = H * Ev * (Lc[r1] - Lc[r0]) / Lc[r0];
       sortie[G_P] = c.valeur * (P[r0] - P[r1]) / P[r0] + Math.max(0, -delta);
-      return Math.max(0, delta);
+      { c.prix = Math.max(0, delta); return; }
     }
-    default: return Infinity;
+    default: { c.prix = Infinity; return; }
   }
 }

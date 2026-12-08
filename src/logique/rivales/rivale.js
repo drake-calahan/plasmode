@@ -1,8 +1,12 @@
 // PLASMODE v2 — la décision d'une rivale (cahier du jalon 2, § 3.10.8 ; lot R, tâches 3 et 4).
 //
-// Au tic ≡ 2r (mod 10) pour chaque rivale vivante r (étape 13, regles.js) :
+// Toutes les rivales décident au même tic, ≡ PHASE_RIVALES = 2 (mod 10) (décision 44 du directeur, § 0.9 ; étape 13,
+// regles.js, par deciderRivales) : d'abord les échéances de chaque rivale, dans l'ordre des indices ; puis la décision de
+// chacune, sur l'état figé (aucune action n'est appliquée avant que toutes aient décidé) ; puis leurs actions, dans
+// l'ordre des indices. Pour une rivale r :
 // 1. Les télégraphes de r dont tEffet est venu sont revalidés : valide, la commande part (par l'exécuteur de commandes.js,
 //    au tic de la décision ; elle n'entre pas au journal : la rivale la redécide au rejeu) ; refusée, son refus est publié.
+//    La décision du tic se prend donc sur le monde où cette commande est partie (contre-épreuve, N2).
 // 2. Un cœur du joueur à merci de r : son sort suit sa formule propre (§ 3.10.6, sortDuCoeur), annoncé (sortAnnonce et
 //    telegraphe de genre 7) et joué à tEffet si la merci tient encore. C'est la décision du tic.
 // 3. Sinon, les candidats des types d'action ouverts (notions du lieu) : Appel de gisement, d'étendue et de flair,
@@ -36,7 +40,7 @@
 //   structure ; pour un cran, sa valeur.
 
 import { DONNEES_RIVALES } from './donnees.js';
-import { estimer, preparerEstimateurs, nouveauCandidat, distanceRivale, GENRE_CRAN } from './estimateurs.js';
+import { estimer, estimerCandidat, preparerEstimateurs, nouveauCandidat, distanceRivale, GENRE_CRAN } from './estimateurs.js';
 import { GENRES_INTENTION, ACTES_SORT } from '../trame-format.js';
 import { publier } from '../monde.js';
 import { notionOuverte, refuser } from '../commandes.js';
@@ -45,7 +49,7 @@ import { jetonDans, LIBRE } from '../intention.js';
 import { lireStructures } from '../structures/index.js';
 import { invaliderEstimateurs } from './estimateurs.js';
 import { REGLAGES } from '../parametres.js';
-import { creerMonde } from '../monde.js';
+import { creerMonde, ORGANISMES_MAX } from '../monde.js';
 import { installerRegles } from '../regles.js';
 import { creerCorps, naitre, nouveauCoeur } from '../corps.js';
 import { poserGisement } from '../sol.js';
@@ -55,6 +59,9 @@ const G = GENRES_INTENTION, SEUILS = DONNEES_RIVALES.seuils, DELAI = DONNEES_RIV
 const CANDIDATS_MAX = 128, MORSURES_MAX = 8, MORSURES_COEUR = 4, ETENDUES_MAX = 8, RETRACTER_MAX = 8, GISEMENTS_MAX = 32, TACHES_MAX = 32;
 const COUPES_MAX = 32;
 const POIDS = new Map();
+
+/** La phase (tic mod 10) où toutes les rivales décident (décision 44 du directeur, § 0.9). */
+export const PHASE_RIVALES = 2;
 
 /** Les poids w_p de la rivale (Float64Array(5), ordre V, E, P, R, F), ceux de sa souche. */
 export function poidsRivale(org) {
@@ -76,6 +83,16 @@ export function utilite(g, w, prix) {
     u += w[p] * c * g[p];
   }
   return u - prix;
+}
+// la même, écrite dans le candidat (c.U, depuis c.prix) : rien n'est rendu, rien n'est mis en boîte (D9r)
+function utiliteDans(c, g, w) {
+  let u = 0;
+  for (let p = 0; p < 5; p++) {
+    const a = SEUILS.a[p], b = SEUILS.b[p];
+    let k = (g[p] - a) / (b - a); k = k < 0 ? 0 : k > 1 ? 1 : k;
+    u += w[p] * k * g[p];
+  }
+  c.U = u - c.prix;
 }
 
 /** L'organisme o est-il une rivale vivante ? */
@@ -118,6 +135,8 @@ function travail(monde) {
     cPousser: { type: 'pousser', org: 0, epingle: 0 },
     cCouper: { type: 'couper', org: 0, x0: 0, y0: 0, x1: 0, y1: 0, cible: 0 },
     cTraiter: { type: 'traiter', org: 0, cible: 0, acte: 'devorer' },
+    // le choix de chaque rivale, pris sur l'état figé et appliqué ensuite (deciderRivales ; décision 44)
+    choix: Array.from({ length: ORGANISMES_MAX + 1 }, () => ({ genre: 0, sort: 0, actif: 0, cible: -1, x: -1, y: -1, x1: -1, y1: -1, acte: 0, id: null })),
   };
   return T;
 }
@@ -282,7 +301,7 @@ function calculerCandidats(monde, o) {
       c.valeur = Riso;
     }
   }
-  for (let a = 0; a < T.n; a++) { const c = T.candidats[a]; c.prix = estimer(monde, o, c, g); c.U = utilite(g, w, c.prix); }
+  for (let a = 0; a < T.n; a++) { const c = T.candidats[a]; estimerCandidat(monde, o, c, g); utiliteDans(c, g, w); }
   return T.n;
 }
 
@@ -492,33 +511,74 @@ function ecrireFeuille(org, c, g, agit) {
   F.genre = agit ? c.genre : 0; F.x = c ? c.x : -1; F.y = c ? c.y : -1; F.U = c ? c.U : 0; F.prix = c ? c.prix : 0;
 }
 
-/** Étape 13, tic ≡ 2o : la décision de la rivale o ; l'action dans `sortie` (Int32Array(8) : genre, x, y, cible, tEffet,
- * x1, y1, acte) ; rend son genre (codes du champ 24, GENRE_CRAN pour un cran), 0 : rien. */
+// vide la ligne de sortie de 8 entiers à l'offset `off` (genre, x, y, cible, tEffet, x1, y1, acte)
+function viderSortie(sortie, off) {
+  if (sortie === null || sortie === undefined || sortie.length < off + 8) return;
+  for (let a = 0; a < 8; a++) sortie[off + a] = 0;
+  sortie[off + 4] = -1;
+}
+const ligneLibre = org => { const t = org.etatJ2.telegraphes; for (let a = 0; a < t.length; a++) if (t[a].genre === 0) return true; return false; };
+
+/**
+ * La décision de la seule rivale o, ses trois temps de suite (échéances, décision, action) ; l'action dans `sortie`
+ * (Int32Array(8) : genre, x, y, cible, tEffet, x1, y1, acte) ; rend son genre (codes du champ 24, GENRE_CRAN pour un cran),
+ * 0 : rien. (Les essais, la chauffe et l'outil de mesure ; dans le tic, deciderRivales.)
+ */
 export function deciderRivale(monde, o, sortie) {
-  for (let a = 0; a < 8; a++) sortie[a] = 0;
-  sortie[4] = -1;
+  viderSortie(sortie, 0);
   if (!estRivale(monde, o)) return 0;
-  const org = monde.organismes[o], T = travail(monde);
-  try { return decider(monde, o, org, T, sortie); } finally { invaliderEstimateurs(monde); }
+  const org = monde.organismes[o], T = travail(monde), ch = T.choix[o];
+  try {
+    echeances(monde, org, T);
+    invaliderEstimateurs(monde);
+    if (!estRivale(monde, o)) return 0;
+    decider(monde, o, org, T, ch);
+  } finally { invaliderEstimateurs(monde); }
+  return appliquer(monde, org, ch, sortie, 0, T);
 }
 
-// la décision de la rivale o (deciderRivale ferme ensuite la session de d_r : le monde a pu changer)
-function decider(monde, o, org, T, sortie) {
-  echeances(monde, org, T);
-  if (!estRivale(monde, o)) return 0;
-  // le sort d'un cœur à merci
+/**
+ * Étape 13, aux tics ≡ PHASE_RIVALES (mod 10) : la décision de toutes les rivales (décision 44 du directeur) : (1) les
+ * échéances de chaque rivale, dans l'ordre des indices ; (2) la décision de chacune sur l'état figé ; (3) les actions, dans
+ * l'ordre des indices. `sortie` (Int32Array(8·(ORGANISMES_MAX + 1)), ou null) reçoit à l'offset 8·o l'action de la rivale
+ * o. Rend le nombre de rivales qui agissent.
+ */
+export function deciderRivales(monde, sortie) {
+  const O = monde.organismes, nO = O.length, T = travail(monde);
+  for (let o = 1; o < nO; o++) viderSortie(sortie, 8 * o);
+  // 1. les échéances
+  for (let o = 1; o < nO; o++) {
+    if (!estRivale(monde, o)) continue;
+    try { echeances(monde, O[o], T); } finally { invaliderEstimateurs(monde); }
+  }
+  // 2. les décisions, sur l'état figé
+  for (let o = 1; o < nO; o++) {
+    const ch = T.choix[o]; ch.actif = 0; ch.genre = 0; ch.sort = 0;
+    if (!estRivale(monde, o)) continue;
+    try { decider(monde, o, O[o], T, ch); } finally { invaliderEstimateurs(monde); }
+    ch.actif = 1;
+  }
+  // 3. les actions, dans l'ordre des indices
+  let n = 0;
+  for (let o = 1; o < nO; o++) {
+    const ch = T.choix[o];
+    if (ch.actif === 0 || !estRivale(monde, o)) continue;
+    if (appliquer(monde, O[o], ch, sortie, 8 * o, T) !== 0) n++;
+  }
+  return n;
+}
+
+// la décision de la rivale o, sans rien appliquer : remplit son choix `ch` (genre 0 : rien) et sa feuille
+function decider(monde, o, org, T, ch) {
+  ch.genre = 0; ch.sort = 0;
+  // le sort d'un cœur à merci (si une ligne de télégraphe est libre pour l'annoncer)
   const q = adversaireDe(monde, o), m = q !== 0 ? merciDe(monde, o, q) : null;
-  if (m !== null && !enAttente(org, G.sort)) {
+  if (m !== null && !enAttente(org, G.sort) && ligneLibre(org)) {
     const acte = sortDuCoeur(monde, o, q, T.gs) === 'devorer' ? ACTES_SORT.devorer : ACTES_SORT.epargner;
     const i = m.coeur >= 0 && m.coeur < monde.organismes[q].etat.coeurs.length ? monde.organismes[q].etat.coeurs[m.coeur].cellule : -1;
     const x = i >= 0 ? i % monde.L : -1, y = i >= 0 ? (i - x) / monde.L : -1;
-    const l = telegraphier(monde, org, G.sort, x, y, q, -1, -1, acte);
-    if (l !== null) {
-      publier(monde, 'sortAnnonce', { org: o, acte: acte === ACTES_SORT.devorer ? 'devorer' : 'epargner', cible: q, tEffet: l.tEffet });
-      sortie[0] = G.sort; sortie[1] = x; sortie[2] = y; sortie[3] = q; sortie[4] = l.tEffet; sortie[7] = acte;
-      if (enChauffe) JOUES.add(G.sort);
-      return G.sort;
-    }
+    ch.genre = G.sort; ch.sort = 1; ch.x = x; ch.y = y; ch.cible = q; ch.x1 = -1; ch.y1 = -1; ch.acte = acte; ch.id = null;
+    return;
   }
   const n = calculerCandidats(monde, o), L = T.candidats;
   // le meilleur candidat, même sans U > 0, pour la feuille
@@ -528,17 +588,35 @@ function decider(monde, o, org, T, sortie) {
     if (d === null || c.U > d.U || (c.U === d.U && (c.genre < d.genre || (c.genre === d.genre && c.rang < d.rang)))) best = a;
   }
   const choix = choisirCandidat(L, n), c = best >= 0 ? L[best] : null;
-  if (c !== null) estimer(monde, o, c, T.g);
+  if (c !== null) estimerCandidat(monde, o, c, T.g);
   ecrireFeuille(org, c, T.g, choix >= 0);
-  if (choix < 0) return 0;
-  return agir(monde, org, L[choix], sortie, T);
+  if (choix < 0) return;
+  const k = L[choix];
+  ch.genre = k.genre; ch.x = k.x; ch.y = k.y; ch.cible = k.cible; ch.x1 = k.x1; ch.y1 = k.y1; ch.acte = 0; ch.id = k.id;
 }
 
-// joue le candidat k de la rivale org : les Appels, Rétracter et le cran tout de suite ; Morsure, Poussée et coupe
-// étrangère télégraphiées (effet à tEffet) ; rend le genre (0 si les lignes de télégraphe sont pleines)
-function agir(monde, org, k, sortie, T) {
-  const o = org.id;
-  sortie[0] = k.genre; sortie[1] = k.x; sortie[2] = k.y; sortie[3] = k.cible; sortie[5] = k.x1; sortie[6] = k.y1;
+// applique le choix `ch` de la rivale org ; écrit sa ligne de sortie à l'offset `off` ; rend le genre (0 : rien)
+function appliquer(monde, org, ch, sortie, off, T) {
+  if (ch.genre === 0) return 0;
+  if (ch.sort === 1) {
+    const l = telegraphier(monde, org, G.sort, ch.x, ch.y, ch.cible, -1, -1, ch.acte);
+    if (l === null) return 0;
+    publier(monde, 'sortAnnonce', { org: org.id, acte: ch.acte === ACTES_SORT.devorer ? 'devorer' : 'epargner', cible: ch.cible, tEffet: l.tEffet });
+    if (sortie !== null && sortie !== undefined && sortie.length >= off + 8) {
+      sortie[off] = G.sort; sortie[off + 1] = ch.x; sortie[off + 2] = ch.y; sortie[off + 3] = ch.cible; sortie[off + 4] = l.tEffet; sortie[off + 7] = ch.acte;
+    }
+    if (enChauffe) JOUES.add(G.sort);
+    return G.sort;
+  }
+  return agir(monde, org, ch, sortie, off, T);
+}
+
+// joue le choix k de la rivale org (un candidat, ou un choix de deciderRivales : genre, x, y, cible, x1, y1, id) : les
+// Appels, Rétracter et le cran tout de suite ; Morsure, Poussée et coupe étrangère télégraphiées (effet à tEffet) ; rend le
+// genre (0 si les lignes de télégraphe sont pleines) ; sa ligne de sortie à l'offset `off`
+function agir(monde, org, k, sortie, off, T) {
+  const o = org.id, ecrit = sortie !== null && sortie !== undefined && sortie.length >= off + 8;
+  if (ecrit) { sortie[off] = k.genre; sortie[off + 1] = k.x; sortie[off + 2] = k.y; sortie[off + 3] = k.cible; sortie[off + 5] = k.x1; sortie[off + 6] = k.y1; }
   switch (k.genre) {
     case G.appelGisement: case G.appelEtendue: case G.appelFlair: {
       const c = T.cAppeler; c.org = o; c.x = k.x; c.y = k.y; c.typeAppel = k.genre === G.appelGisement ? 'gisement' : 'etendue';
@@ -548,8 +626,8 @@ function agir(monde, org, k, sortie, T) {
     case GENRE_CRAN: { const c = T.cRegler; c.org = o; c.valeur = k.cible; executer(monde, c); break; }
     case G.morsure: case G.poussee: case G.coupeEtrangere: {
       const l = telegraphier(monde, org, k.genre, k.x, k.y, k.cible, k.x1, k.y1, 0);
-      if (l === null) { sortie[0] = 0; return 0; }
-      sortie[4] = l.tEffet;
+      if (l === null) { if (ecrit) sortie[off] = 0; return 0; }
+      if (ecrit) sortie[off + 4] = l.tEffet;
       break;
     }
     default: break;
@@ -622,10 +700,10 @@ export function prechaufferRivales(modele) {
         monde.tic = 4 + 60 * t; liberer(azur);
         k.genre = G.coupeEtrangere; k.cible = joueur.id; k.x = 25; k.y = 13; k.x1 = 25; k.y1 = 17; k.rang = 0; k.cellules = null; k.n = 0; k.id = null;
         k.prix = estimer(monde, azur.id, k, g); k.U = utilite(g, poidsRivale(azur), k.prix);
-        agir(monde, azur, k, s, T);
+        agir(monde, azur, k, s, 0, T);
         k.genre = G.retracter; k.cible = 1; k.x = -1; k.y = -1; k.x1 = -1; k.y1 = -1; k.cellules = branche; k.n = 1; k.id = 'P1';
         k.prix = estimer(monde, azur.id, k, g); k.U = utilite(g, poidsRivale(azur), k.prix);
-        agir(monde, azur, k, s, T);
+        agir(monde, azur, k, s, 0, T);
         monde.tic += 60; deciderRivale(monde, azur.id, s); monde.evenements.length = 0;
       } }
     // sort d'un cœur à merci : dévorer et épargner, puis merci levée avant l'effet

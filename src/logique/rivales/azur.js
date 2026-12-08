@@ -53,3 +53,18 @@ export function naissanceAzur(monde, o, i) {
   if (org === undefined || org.etatJ2 === undefined || org.etatJ2.souche !== SOUCHE_AZUR) return true;
   return arcsAzur(monde, o, i) === 1 && !touchePlusieursCorps(monde, o, i);
 }
+
+/**
+ * La règle d'Azur rejugée à l'application de chaque naissance (contre-épreuve du lot R, D4 ; second passage du J2) :
+ * compose le point d'appel arbitrageNaissance `suivant` (croissance.js, phase 2 : les naissances par indice croissant,
+ * l'état présent comprenant celles déjà faites au même tic) avec naissanceAzur. Rend une fonction (monde, i, o1, o2) qui
+ * rend le gagnant de `suivant`, ou 0 si ce gagnant est d'Azur et que sa naissance en i n'est plus permise sur l'état
+ * présent. Créée une fois, à l'installation des règles (aucune fermeture au tic). Le branchement (regles.js, point d'appel
+ * arbitrageNaissance) est au lot 0a.
+ */
+export function arbitrageAzur(suivant) {
+  return function arbitrageEtAzur(monde, i, o1, o2) {
+    const g = suivant(monde, i, o1, o2);
+    return g !== 0 && !naissanceAzur(monde, g, i) ? 0 : g;
+  };
+}
