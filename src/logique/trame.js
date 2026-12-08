@@ -43,6 +43,7 @@ import { plafondCoeur } from './coeur.js';
 import { tache } from './sol.js';
 import { TYPES, NT } from './structures/types.js';
 import { NF, E_NPISTES, P_TYPE, P_NUM, P_CONFIRME, P_LATENT, P_ETEINTE, P_CLASSE, P_DEB, P_N, P_MANQUES, P_A } from './structures/etat.js';
+import { AU_LIGNES, AU_LARGEUR, AU_PISTE, AU_RANG, AU_NX, AU_NY, AU_GISEMENTS, AU_CELLULES } from './structures/autres.js';
 
 /** Événements que la file des événements codés garde au plus avant d'oublier les plus anciens. */
 export const FILE_MAX = 4096;
@@ -490,31 +491,35 @@ function ecrireJ2(E, v, monde, org, tic, W) {
   }
 }
 
-// Champ 32 : les structures visibles (confirmées, ni latentes ni éteintes) des organismes 2 à 4 dont la puce est révélée au
-// joueur, par organisme puis dans l'ordre des pistes, 32 au plus ; normale, gisements servis et cellules déliées : 0 tant
-// que les structures des autres souches ne les calculent pas (lot 0b)
+// Champ 32 : les Ponts, Charnières, Isthmes et Troncs visibles des organismes 2 à 4 dont la puce est révélée au joueur,
+// dans cet ordre, puis par organisme et par numéro, 32 au plus, d'après les lignes que leur passe range
+// (structures/autres.js : org.structAutres, avec la normale, les gisements servis et les cellules déliées ; lot 0b)
 function ecrireStructuresAutres(E, v, monde, revele, W) {
   const sa = v.structuresAutres, orgs = monde.organismes, xs = E.xs, ys = E.ys;
   let n = 0;
-  for (let o = 2; o < orgs.length && revele !== null; o++) {
-    const x = orgs[o], Pi = x.structPistes;
-    if (!Pi) continue;
+  for (let r = 0; r < 4 && revele !== null; r++) for (let o = 2; o < orgs.length; o++) {
+    const x = orgs[o], Pi = x.structPistes, A = x.structAutres;
+    if (!Pi || !A) continue;
     const np = x.structEtat[E_NPISTES], Ce = x.structCellules;
-    for (let k = 0; k < np && n < SA_LIGNES; k++) {
+    for (let l = 0; l < AU_LIGNES && n < SA_LIGNES; l++) {
+      const a = l * AU_LARGEUR, k = A[a + AU_PISTE] - 1;
+      if (k < 0) break;
+      if (A[a + AU_RANG] !== r || k >= np) continue;
       const b = k * NF;
       if (Pi[b + P_CONFIRME] === 0 || Pi[b + P_LATENT] !== 0 || Pi[b + P_ETEINTE] !== 0) continue;
       const t = Pi[b + P_TYPE], deb = Pi[b + P_DEB], nc = Pi[b + P_N];
       let sx = 0, sy = 0;
-      for (let a = 0; a < nc; a++) { const i = Ce[deb + a]; sx += xs[i]; sy += ys[i]; }
+      for (let c = 0; c < nc; c++) { const i = Ce[deb + c]; sx += xs[i]; sy += ys[i]; }
       let puce = -1, bd = Infinity;
-      for (let a = 0; a < nc; a++) {
-        const i = Ce[deb + a], ex = nc * xs[i] - sx, ey = nc * ys[i] - sy, d = ex * ex + ey * ey;
+      for (let c = 0; c < nc; c++) {
+        const i = Ce[deb + c], ex = nc * xs[i] - sx, ey = nc * ys[i] - sy, d = ex * ex + ey * ey;
         if (d < bd || (d === bd && i < puce)) { bd = d; puce = i; }
       }
       if (puce < 0 || revele[puce] !== 1 || t < 0 || t >= NT) continue;
       const rl = RANG_LONGUEUR[t], longueur = rl >= 0 ? Math.round(Pi[b + P_A + rl]) : nc, s = SA_LARGEUR * n++;
       sa[s] = o; sa[s + 1] = Pi[b + P_NUM]; sa[s + 2] = coderStructure(t, Pi[b + P_CLASSE]); sa[s + 3] = puce % W; sa[s + 4] = (puce / W) | 0;
-      sa[s + 5] = coderEtat(Pi[b + P_MANQUES] > 0, longueur); sa[s + 6] = 0; sa[s + 7] = 0; sa[s + 8] = 0; sa[s + 9] = 0;
+      sa[s + 5] = coderEtat(Pi[b + P_MANQUES] > 0, longueur); sa[s + 6] = A[a + AU_NX]; sa[s + 7] = A[a + AU_NY];
+      sa[s + 8] = A[a + AU_GISEMENTS]; sa[s + 9] = A[a + AU_CELLULES];
     }
   }
   for (let r = n; r < SA_LIGNES; r++) { const s = SA_LARGEUR * r; sa[s] = VIDE; for (let c = 1; c < SA_LARGEUR; c++) sa[s + c] = 0; }
