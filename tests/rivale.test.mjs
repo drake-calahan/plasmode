@@ -17,7 +17,7 @@ import { appelerEpingle, TYPE_GISEMENT } from '../src/logique/intention.js';
 import { GENRES_INTENTION as G } from '../src/logique/trame-format.js';
 import { DONNEES_RIVALES } from '../src/logique/rivales/donnees.js';
 import { estimer, preparerEstimateurs } from '../src/logique/rivales/estimateurs.js';
-import { deciderRivale, utilite, poidsRivale, candidatsRivale, listeCandidats, choisirCandidat, estRivale } from '../src/logique/rivales/rivale.js';
+import { deciderRivale, utilite, poidsRivale, candidatsRivale, listeCandidats, choisirCandidat, estRivale, sortDuCoeur } from '../src/logique/rivales/rivale.js';
 
 const pres = (a, b, quoi) => assert.ok(Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b)), `${quoi} : ${a} au lieu de ${b}`);
 const W = DONNEES_RIVALES.azur.poids;
@@ -203,4 +203,65 @@ test('rivale : télégraphe de Poussée — épingle montrée 60 tics avant le d
   azur.etat.intentions.length = 0; monde.evenements.length = 0; monde.tic = 64;
   deciderRivale(monde, azur.id, s);
   assert.ok(monde.evenements.some(e => e.type === 'refus' && e.commande === 'pousser' && e.org === azur.id));
+});
+
+// Lot R, tâche 4 (J2-10 e) : le sort d'un cœur du joueur à merci d'une rivale (§ 3.10.6) : g_V = 0,75 × tes cellules + ton
+// trésor S ; g_R = la matière que tu lui as prises ; g_P = 20 + 10·max(0 ; H) ; elle dévore si w_V·g_V + w_R·g_R ≥ w_P·g_P,
+// l'annonce (sortAnnonce, télégraphe de genre 7) et agit à tEffet = tic + 60 si la merci tient encore.
+function merci({ cellules, tresor, prise, H, fin = 4 + 180 }) {
+  const { monde, joueur, azur } = monde0();
+  bloc(monde, azur, 10, 10, 14, 14);
+  bloc(monde, joueur, 15, 10, 15, 10 + cellules - 1);
+  joueur.etat.coeurs.push(nouveauCoeur(monde.K)); joueur.etat.coeurs[0].cellule = 10 * monde.L + 15; joueur.etat.coeurs[0].tresor[0] = tresor;
+  azur.etatJ2.prise = prise; azur.humeur[0] = H;
+  const m = monde.etatJ2.mercis[0]; m.org = joueur.id; m.coeur = 0; m.fin = fin; m.attaquant = azur.id;
+  monde.tic = 4;
+  return { monde, joueur, azur, m };
+}
+
+test('rivale : sort d\'un cœur à merci — dévore (40 ≥ 12), annoncé 60 tics avant l\'effet (J2-10 e)', () => {
+  const { monde, joueur, azur } = merci({ cellules: 20, tresor: 25, prise: 0, H: 0 });
+  const g = new Float64Array(3);
+  assert.equal(sortDuCoeur(monde, azur.id, joueur.id, g), 'devorer');
+  assert.deepEqual([...g], [0.75 * 20 + 25, 0, 20]);
+  const s = sortie();
+  assert.equal(deciderRivale(monde, azur.id, s), G.sort);
+  assert.equal(s[4], 64); assert.equal(s[7], 1, 'acte 1 : dévorer');
+  assert.ok(monde.evenements.some(e => e.type === 'sortAnnonce' && e.org === azur.id && e.acte === 'devorer' && e.tEffet === 64));
+  assert.ok(monde.evenements.some(e => e.type === 'telegraphe' && e.genre === G.sort && e.tEffet === 64));
+  // à tEffet, la merci tient : la commande part (aucun refus), le télégraphe tombe
+  monde.evenements.length = 0; monde.tic = 64;
+  deciderRivale(monde, azur.id, s);
+  assert.ok(!monde.evenements.some(e => e.type === 'refus'));
+  assert.equal(azur.etatJ2.telegraphes.filter(t => t.genre === G.sort && t.tEffet === 64).length, 0);
+});
+
+test('rivale : sort d\'un cœur à merci — épargne (3 + 0 < 0,6 × 40) : ses Morsures retirées, merci levée, Humeur et epargnee intactes', () => {
+  const { monde, joueur, azur, m } = merci({ cellules: 4, tresor: 0, prise: 0, H: 2 });
+  const g = new Float64Array(3);
+  assert.equal(sortDuCoeur(monde, azur.id, joueur.id, g), 'epargner');
+  assert.deepEqual([...g], [3, 0, 40]);
+  const s = sortie();
+  assert.equal(deciderRivale(monde, azur.id, s), G.sort); assert.equal(s[7], 2, 'acte 2 : épargner');
+  assert.ok(monde.evenements.some(e => e.type === 'sortAnnonce' && e.acte === 'epargner' && e.tEffet === 64));
+  // une Morsure télégraphiée sur toi entre-temps
+  const t = azur.etatJ2.telegraphes.find(x => x.genre === 0); t.genre = G.morsure; t.cible = joueur.id; t.x = 15; t.y = 11; t.tEffet = 100;
+  monde.evenements.length = 0; monde.tic = 64;
+  deciderRivale(monde, azur.id, s);
+  assert.ok(monde.evenements.some(e => e.type === 'merciLeve' && e.org === joueur.id && e.attaquant === azur.id));
+  assert.equal(m.attaquant, 0, 'merci levée');
+  assert.equal(azur.etatJ2.telegraphes.filter(x => x.genre === G.morsure && x.cible === joueur.id).length, 0, 'Morsures retirées');
+  assert.equal(azur.humeur[0], 2); assert.equal(azur.etatJ2.epargnee, false); assert.equal(joueur.etatJ2.epargnee, false);
+});
+
+test('rivale : sort d\'un cœur à merci — merci levée avant tEffet : refus « pas à merci » publié, rien ne part', () => {
+  const { monde, joueur, azur, m } = merci({ cellules: 20, tresor: 25, prise: 10, H: 0 });
+  const g = new Float64Array(3);
+  assert.equal(sortDuCoeur(monde, azur.id, joueur.id, g), 'devorer');
+  assert.deepEqual([...g], [40, 10, 20]);
+  deciderRivale(monde, azur.id, sortie());
+  m.fin = 50;     // la merci finit avant tEffet
+  monde.evenements.length = 0; monde.tic = 64;
+  deciderRivale(monde, azur.id, sortie());
+  assert.ok(monde.evenements.some(e => e.type === 'refus' && e.commande === 'traiter' && e.org === azur.id && e.code === 14));
 });
