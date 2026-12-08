@@ -223,10 +223,11 @@ test('J1-16 : file du carnet — les conseils, leurs déclencheurs et leurs effa
   e.trame(2, { epingles: [{ numero: 1, x: 68, y: 52 }, { numero: 2, x: 72, y: 30 }], evenements: [ev('coeurRepu', 0, 3, 1)] });
   e.a(60);
   assert.deepEqual(cles(e.carnet), ['coeurRepu', 'deuxJetons']);
-  // 60 s de jeu sans lecture : le conseil de lecture ; une lecture avant l'en dispense
+  // 60 s de jeu sans lecture : le conseil de lecture ; une lecture avant l'en dispense (aucune tache sur la carte : « lire »
+  // attend le geste de « tache » dès qu'une tache existe, arbitrages du cinquième contrôle du lot C, point 2)
   e = essai();
-  e.trame(59.9); assert.equal(e.carnet.ligne(), null);
-  e.trame(LECTURE_ATTENDUE / 10);
+  e.trame(59.9, { taches: [] }); assert.equal(e.carnet.ligne(), null);
+  e.trame(LECTURE_ATTENDUE / 10, { taches: [] });
   assert.equal(e.carnet.ligne().cle, 'lire');
   e = essai();
   e.ecran.lectures = 1;
@@ -320,9 +321,10 @@ test('J1-16 : file du carnet — « tache » prime sur « lire » tant qu\'aucun
   e.trame(91, { ...sans, epingles: [{ numero: 1, x: 60, y: 60 }, { numero: 3, x: 74, y: 33 }] });
   assert.equal(e.carnet.ligne()?.cle, 'lire');
   assert.deepEqual(e.carnet.historique().map(x => x.cle), ['tache', 'deuxJetons', 'tache', 'lire']);
-  // « lire » déjà affiché quand « tache » arrive : « tache » le remplace après ses 6 s (il prime)
+  // « lire » déjà affiché quand « tache » arrive : « tache » le remplace après ses 6 s (il prime). (Une trame fabriquée sans
+  // tache à 60 s : depuis le cinquième contrôle, point 2, « lire » attend le geste dès qu'une tache existe.)
   e = essai();
-  e.trame(LECTURE_ATTENDUE / 10, { gisements: [TENUS[0], { ...TENUS[1], tenu: 0 }] });
+  e.trame(LECTURE_ATTENDUE / 10, { gisements: [TENUS[0], { ...TENUS[1], tenu: 0 }], taches: [] });
   assert.equal(e.carnet.ligne()?.cle, 'lire');
   e.trame(62, sans);
   assert.equal(e.trame(66, sans).cle, 'tache');
@@ -497,12 +499,74 @@ test('J1-16 : file du carnet — « tache » est le conseil par défaut tant que
   e.trame(70, { gisements: [TENUS[0], { ...TENUS[1], tenu: 0 }] });
   l = e.trame(80, { gisements: [TENUS[0], { ...TENUS[1], tenu: 0 }], epingles: [{ numero: 3, x: 74, y: 33 }] });
   assert.deepEqual([l?.cle, l?.debut], ['lire', 80]);
-  // « tache » déjà connu d'une partie précédente (préférence locale) : il n'est plus le défaut, « lire » sort comme avant
-  const m = memoireMorte(); m.ecrire('plasmode.v2.conseils', JSON.stringify(['tache']));
+  // le geste de « tache » déjà fait dans une partie précédente (préférence locale, `gesteTache` : cinquième contrôle du lot
+  // C, point 1) : il n'est plus le défaut, « lire » sort comme avant
+  const m = memoireMorte(); m.ecrire('plasmode.v2.conseils', JSON.stringify(['gesteTache']));
   e = essai({ memoire: m });
   e.trame(30, sans);
   assert.equal(e.carnet.ligne(), null);
   assert.equal(e.trame(LECTURE_ATTENDUE / 10, sans)?.cle, 'lire');
+});
+
+// Arbitrages du directeur sur le cinquième contrôle du lot C (08/12, 4 h 45). Point 1 : le conseil « tache » n'est retenu
+// (connu d'une partie à l'autre) qu'une fois son geste fait ; tant que le joueur n'a jamais appelé de tache, il reste le
+// conseil par défaut dans les parties suivantes. Point 2 : « lire » attend le geste dès qu'une tache existe sur la carte,
+// et non seulement quand la condition de « tache » tient (graine 14 du contrôle : « lire » à 60 s pendant 6 s, puis
+// « tache » à 66 s, geste à 246 s).
+test('J1-16 : file du carnet — « tache » retenu seulement au geste : deux parties qui partagent la mémoire (point 1 du cinquième contrôle, lectures 0)', () => {
+  const sans = { gisements: TENUS };   // aucun flocon net libre, des taches : la condition de « tache » tient
+  const memoire = memoireMorte();
+  // partie 1 : « tache » sort, aucun Appel vers une tache, la partie finit
+  let e = essai({ memoire });
+  e.carnet.commencer(0);
+  e.trame(2, { ...sans, epingles: [{ numero: 1, x: 68, y: 52 }] });
+  assert.equal(e.trame(48, sans)?.cle, 'tache');
+  for (let s = 60; s <= 240; s += 10) assert.equal(e.trame(s, sans)?.cle, 'tache', `partie 1, ${s} s`);
+  assert.equal(e.carnet.gesteTache(), null);
+  assert.ok(!JSON.parse(memoire.lire('plasmode.v2.conseils')).some(c => c === 'tache' || c === 'gesteTache'), 'rien de retenu sans le geste');
+  // partie 2, même mémoire : « tache » est encore le défaut, « lire » ne sort jamais avant le geste
+  e = essai({ memoire });
+  e.carnet.commencer(0);
+  e.trame(2, { ...sans, epingles: [{ numero: 1, x: 68, y: 52 }] });
+  assert.equal(e.trame(48, sans)?.cle, 'tache', 'partie 2 : « tache » sort encore');
+  for (let s = 60; s <= 240; s += 10) assert.equal(e.trame(s, sans)?.cle, 'tache', `partie 2, ${s} s : « tache », pas « lire »`);
+  assert.ok(!cles(e.carnet).includes('lire'));
+  // le geste fait dans la partie 2 : « lire » sort, et le geste est retenu
+  e.trame(241, { ...sans, epingles: [{ numero: 3, x: 74, y: 33 }] });
+  assert.equal(e.carnet.ligne()?.cle, 'lire');
+  assert.ok(JSON.parse(memoire.lire('plasmode.v2.conseils')).includes('gesteTache'), 'le geste est retenu');
+  // partie 3 : le geste est connu, « tache » ne sort plus ; « lire » non plus (il est sorti, donc connu)
+  e = essai({ memoire });
+  for (let s = 30; s <= 120; s += 10) e.trame(s, sans);
+  assert.ok(!cles(e.carnet).includes('tache'), 'partie 3 : « tache » connu');
+  // une préférence d'une version précédente, qui retenait « tache » dès qu'il était affiché : elle ne vaut pas geste
+  const ancienne = memoireMorte(); ancienne.ecrire('plasmode.v2.conseils', JSON.stringify(['appel', 'tache']));
+  e = essai({ memoire: ancienne });
+  assert.equal(e.trame(48, sans)?.cle, 'tache', 'l\'ancienne entrée « tache » ne vaut pas geste');
+  assert.equal(e.trame(LECTURE_ATTENDUE / 10 + 10, sans)?.cle, 'tache');
+});
+
+test('J1-16 : file du carnet — « lire » attend le geste dès qu\'une tache existe, même quand la condition de « tache » ne tient pas (point 2 du cinquième contrôle, lectures 0)', () => {
+  const libre = { gisements: [TENUS[0], { ...TENUS[1], tenu: 0 }] };   // F1 libre : la condition de « tache » ne tient pas ; des taches existent
+  const sans = { gisements: TENUS };
+  // le chemin de la graine 14 : à 60 s, un flocon net est encore libre, puis il est tenu à 66 s
+  let e = essai();
+  for (let s = 30; s < 66; s += 1) assert.equal(e.trame(s, libre), null, `${s} s : ni « tache » ni « lire »`);
+  assert.equal(e.trame(66, sans)?.cle, 'tache', 'la condition tient : « tache »');
+  // la condition va et vient (F1 tenu, puis lâché) : « lire » ne passe jamais tant qu'une tache existe
+  for (let s = 70; s <= 240; s += 10) assert.notEqual(e.trame(s, s % 20 ? sans : libre)?.cle, 'lire', `${s} s`);
+  assert.ok(!cles(e.carnet).includes('lire'), '« lire » n\'a jamais été montré avant le geste');
+  const l = e.trame(246, { ...libre, epingles: [{ numero: 3, x: 74, y: 33 }] });
+  assert.deepEqual([l?.cle, l?.debut], ['lire', 246], 'le geste fait : « lire »');
+  // aucune tache sur la carte (toutes révélées) : « lire » n'a rien à attendre
+  e = essai();
+  e.trame(30, { ...libre, taches: [] });
+  assert.equal(e.trame(LECTURE_ATTENDUE / 10, { ...libre, taches: [] })?.cle, 'lire');
+  // « lire » retenu tant qu'une tache existe, puis libéré quand il n'en reste plus : il sort à cet instant
+  e = essai();
+  e.trame(LECTURE_ATTENDUE / 10, libre);
+  assert.equal(e.carnet.ligne(), null, 'une tache existe : « lire » attend');
+  assert.deepEqual([e.trame(90, { ...libre, taches: [] })?.cle, e.carnet.ligne()?.debut], ['lire', 90], 'plus aucune tache : il sort à cet instant');
 });
 
 // Arbitrage du directeur sur le contrôle final du lot C (point 4) : le § 5.3 est confirmé (un conseil s'efface à son
@@ -543,9 +607,9 @@ test('J1-16 : file du carnet — un conseil ne s\'efface jamais par minuterie : 
   e = essai();
   e.ecran.lectures = 0;
   e.carnet.commencer(0);
-  e.trame(LECTURE_ATTENDUE / 10);
+  e.trame(LECTURE_ATTENDUE / 10, { taches: [] });   // aucune tache : « lire » n'attend pas son geste (cinquième contrôle, point 2)
   assert.equal(e.carnet.ligne().cle, 'lire', 'le conseil de lecture remplace celui de l\'Appel');
-  assert.equal(e.trame(200).cle, 'lire', 'et reste lui aussi');
+  assert.equal(e.trame(200, { taches: [] }).cle, 'lire', 'et reste lui aussi');
   const h = e.carnet.historique();
   assert.deepEqual(h.map(l => [l.cle, l.debut, l.fin, !!l.remplace]), [['appel', 0, 60, true], ['lire', 60, Infinity, false]]);
   // le conseil de l'Appel atteint garde « Après 6 s »

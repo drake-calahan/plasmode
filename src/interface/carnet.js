@@ -33,12 +33,15 @@
 // suivant (règle du contrôle final : un conseil sans fin cède au suivant après ses 6 s). Sans cela, un joueur qui
 // rappelle sans cesse un flocon tenu (« tenu » n'est alors jamais effacé) ou qui ne lève jamais d'épingle ne reverrait
 // jamais « tache ». « tenu » remplacé reste en cours (il ne reprend pas la ligne avant d'avoir été effacé, puis de
-// ressortir). Ensuite « tache » revient, quel que soit l'enchaînement. « lire » n'est jamais montré avant que ce geste soit fait, dès
-// que « tache » est sorti ou que sa condition tient : il attend dans la file. Un « tache » déjà connu d'une partie
-// précédente (préférence locale) n'est plus le défaut.
+// ressortir). Ensuite « tache » revient, quel que soit l'enchaînement. « lire » n'est jamais montré avant que ce geste soit
+// fait, dès qu'une tache existe sur la carte (arbitrages du cinquième contrôle du lot C, point 2), que « tache » est sorti
+// ou que sa condition tient : il attend dans la file. « tache » n'est retenu d'une partie à l'autre qu'une fois son geste
+// fait (cinquième contrôle, point 1 : l'entrée GESTE_TACHE de la préférence locale) ; tant que le joueur n'a jamais
+// appelé de tache, il reste le défaut dans les parties suivantes, et « lire » l'attend.
 // Un conseil effacé avant de sortir quitte la file. Un conseil sorti ou effacé ne revient pas dans les parties suivantes :
-// c'est une préférence locale (`memoire`, localStorage par défaut), lue et écrite sous try/catch. Seul « tenu » échappe à
-// cette règle : il peut revenir, dans la partie comme dans les suivantes (point 1 du troisième contrôle).
+// c'est une préférence locale (`memoire`, localStorage par défaut), lue et écrite sous try/catch. « tenu » échappe à
+// cette règle : il peut revenir, dans la partie comme dans les suivantes (point 1 du troisième contrôle) ; « tache »
+// aussi, jusqu'à son geste.
 //
 // Le temps est en secondes, celui de l'écran : la page passe le sien, un rejeu passe tic / 10. À appeler une fois par
 // trame prise : `trame(vue, temps, ecran)`, puis `avancer(temps)` à chaque image.
@@ -64,6 +67,8 @@ export const FENETRE_TENU = 600;
 export const SILENCE_TENU = 200;
 /** La clé de la préférence locale : la liste des conseils déjà donnés. */
 export const CLE_CONSEILS = 'plasmode.v2.conseils';
+/** L'entrée de cette liste qui dit que le geste de « tache » a été fait (un Appel a visé une tache) dans une partie. */
+export const GESTE_TACHE = 'gesteTache';
 
 /** La mémoire locale du navigateur (localStorage), sous try/catch ; sans elle (Node, stockage refusé), elle se tait. */
 export function memoireLocale() {
@@ -91,8 +96,10 @@ export function creerCarnet({ memoire = memoireLocale() } = {}) {
   // le conseil par défaut « tache » (point 1 du quatrième contrôle) : il peut servir dans cette partie (pas connu d'une
   // précédente), son geste est fait (un Appel a visé une tache), sa condition tient à la dernière trame, depuis quand
   // (secondes), il est déjà sorti dans cette partie
-  const tachePossible = !connus.has('tache');
-  let tacheFaite = false, tacheCondition = false, tacheDepuis = 0, tacheSortie = false, tacheGeste = null;
+  // (cinquième contrôle du lot C, point 1 : « tache » n'est retenu qu'au geste, sous la clé GESTE_TACHE ; l'entrée
+  // « tache » qu'une version précédente écrivait dès l'affichage ne vaut pas geste et n'est plus lue)
+  const tachePossible = !connus.has(GESTE_TACHE);
+  let tacheFaite = false, tacheCondition = false, tacheDepuis = 0, tacheSortie = false, tacheGeste = null, tacheExiste = false;
   const tacheDefaut = () => tachePossible && !tacheFaite && tacheCondition;
   const retenir = cle => {
     if (connus.has(cle)) return;
@@ -113,7 +120,15 @@ export function creerCarnet({ memoire = memoireLocale() } = {}) {
   // affiché, sa ligne s'arrête à cet instant (fin = temps, marquée `efface`) et la suivante de la file peut sortir. Il ne
   // reviendra plus.
   function effacer(cle, temps) {
-    if (cle === 'tache' && !tacheFaite) { tacheFaite = true; tacheGeste = temps; }
+    if (cle === 'tache') {
+      // le geste de « tache » : seul lui est retenu d'une partie à l'autre (point 1 du cinquième contrôle)
+      if (!tacheFaite) { tacheFaite = true; tacheGeste = temps; }
+      retenir(GESTE_TACHE);
+      for (let k = file.length - 1; k >= 0; k--) if (file[k].cle === cle) file.splice(k, 1);
+      if (courante && courante.cle === cle && temps < courante.fin) { courante.fin = Math.max(courante.debut, temps); courante.efface = true; }
+      sortis.add(cle);
+      return;
+    }
     for (let k = file.length - 1; k >= 0; k--) if (file[k].cle === cle) file.splice(k, 1);   // sa sortie ou sa reprise
     if (courante && courante.cle === cle && temps < courante.fin) { courante.fin = Math.max(courante.debut, temps); courante.efface = true; }
     // « tenu » peut revenir : il ne reste ni dans les lignes sorties de la partie ni dans la préférence locale
@@ -121,8 +136,9 @@ export function creerCarnet({ memoire = memoireLocale() } = {}) {
     else { sortis.add(cle); retenir(cle); }
   }
 
-  // « lire » attend tant que le geste de « tache » n'est pas fait, dès que « tache » est sorti ou que sa condition tient
-  const retenue = l => l.cle === 'lire' && tachePossible && !tacheFaite && (tacheSortie || tacheCondition);
+  // « lire » attend tant que le geste de « tache » n'est pas fait, dès qu'une tache existe sur la carte (point 2 du
+  // cinquième contrôle), que « tache » est sorti ou que sa condition tient
+  const retenue = l => l.cle === 'lire' && tachePossible && !tacheFaite && (tacheExiste || tacheSortie || tacheCondition);
   // un conseil sans fin cède au défaut « tache » après ses 6 s (« tache » lui-même garde la ligne) ; les datés (l'Appel
   // atteint) et les apartés ont une fin, ils la gardent jusqu'à elle
   const garde = cle => cle === 'tache';
@@ -166,7 +182,8 @@ export function creerCarnet({ memoire = memoireLocale() } = {}) {
       courante = { cle: l.cle, voix: l.voix, texte: l.texte, debut: d, fin, ...(l.puce ? { puce: l.puce } : {}), ...(reprise ? { reprise: true } : {}), ...(l.carnet ? { carnet: true } : {}) };
       if (l.cle === 'tache') tacheSortie = true;
       historique.push(courante);
-      if (courante.voix === 'conseil' && courante.cle !== 'tenu') retenir(courante.cle);
+      // un conseil sorti est retenu, sauf « tenu » (il peut revenir) et « tache » (retenu à son geste seulement)
+      if (courante.voix === 'conseil' && courante.cle !== 'tenu' && courante.cle !== 'tache') retenir(courante.cle);
     }
     return courante;
   }
@@ -189,15 +206,17 @@ export function creerCarnet({ memoire = memoireLocale() } = {}) {
       const i = y * W + x;
       versTache = tacheDe(vue, i) >= 0 && gisementDe(vue, i) < 0;
     }
+    let tache = false;
+    for (let r = 0; r < TA_LIGNES && !tache; r++) tache = A[r * TA_LARGEUR + TA_NUMERO] >= 0;
+    tacheExiste = tache;
     if (versTache) effacer('tache', temps);
     else {
-      let libre = false, tache = false;
+      let libre = false;
       for (let r = 0; r < GI_LIGNES && !libre; r++) {
         const b = r * GI_LARGEUR;
         if (G[b + GI_NUMERO] < 0) continue;
         libre = G[b + GI_RESTE] > 0 && tenuDe(G[b + GI_TENU_RAYON]) === 0;
       }
-      for (let r = 0; r < TA_LIGNES && !tache; r++) tache = A[r * TA_LARGEUR + TA_NUMERO] >= 0;
       const avant = tacheCondition;
       tacheCondition = !libre && tache;
       if (tacheCondition && !avant) tacheDepuis = temps;
