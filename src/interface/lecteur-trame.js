@@ -10,12 +10,15 @@
 //
 // Champs de la vue, dans cet ordre : tic, pouls, W, H, N (W·H), vivantes, cellules, proprio, structure, veines, revele,
 // resteSol, gisements, taches, epingles, jetons, coeurs, bilan, delieN, delieX, objectif, structures, troncons,
-// evenements, lignes, phi. Les colonnes et les codes sont ceux de trame-format.js (CE_, VE_, GI_…, EVENEMENTS…).
+// evenements, lignes, phi, puis ceux des champs 20 à 35 du J2 (cahier du jalon 2, § 3.5 ; tâche I0 du lot I), sous le nom
+// de leur partie : territoire, contact, fantome, souches, intentionsAutres, feuilles, observateur, annonces, poussees,
+// mercisCicatrices, tableauBord, pioche, apercusCartes, pause, additionFantome, structuresAutres, marques, profilFin,
+// contactIndices, contactForces, epinglesJetons. Les colonnes et les codes sont ceux de trame-format.js (CE_, VE_, GI_…, EVENEMENTS…).
 export * from '../logique/trame-format.js';
 import { disposition, EN_TIC, EN_POULS, EN_W, EN_H, EN_VIVANTES, EN_LARGEUR } from '../logique/trame-format.js';
 
 const PLACES = 3;
-const TABLEAUX = { Uint8: Uint8Array, Int16: Int16Array, Int32: Int32Array, Uint32: Uint32Array, Float32: Float32Array };
+const TABLEAUX = { Uint8: Uint8Array, Uint16: Uint16Array, Int16: Int16Array, Int32: Int32Array, Uint32: Uint32Array, Float32: Float32Array };
 // La trame est petit-boutiste, les tableaux typés suivent la machine : toutes celles qui font tourner un navigateur
 // courant sont petit-boutistes, et le lecteur refuse les autres plutôt que de lire de travers.
 const PETIT_BOUTISTE = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
@@ -35,6 +38,15 @@ function creerPlace(tampon, entete) {
     delieN: 0, delieX: 0.5,   // (0,5 : le champ naît nombre à virgule, et la relecture n'en change pas la forme)
     objectif: tableau(tampon, P.objectif), structures: tableau(tampon, P.structures), troncons: tableau(tampon, P.troncons),
     evenements: tableau(tampon, P.evenements), lignes: tableau(tampon, P.lignes), phi: tableau(tampon, P.phi),
+    // champs 20 à 35 du J2 (cahier du jalon 2, § 3.5), sous les noms des parties de trame-format.js
+    territoire: tableau(tampon, P.territoire), contact: tableau(tampon, P.contact), fantome: tableau(tampon, P.fantome),
+    souches: tableau(tampon, P.souches), intentionsAutres: tableau(tampon, P.intentionsAutres), feuilles: tableau(tampon, P.feuilles),
+    observateur: tableau(tampon, P.observateur), annonces: tableau(tampon, P.annonces), poussees: tableau(tampon, P.poussees),
+    mercisCicatrices: tableau(tampon, P.mercisCicatrices), tableauBord: tableau(tampon, P.tableauBord), pioche: tableau(tampon, P.pioche),
+    apercusCartes: tableau(tampon, P.apercusCartes), pause: tableau(tampon, P.pause), additionFantome: tableau(tampon, P.additionFantome),
+    structuresAutres: tableau(tampon, P.structuresAutres), marques: tableau(tampon, P.marques), profilFin: tableau(tampon, P.profilFin),
+    contactIndices: tableau(tampon, P.contactIndices), contactForces: tableau(tampon, P.contactForces),
+    epinglesJetons: tableau(tampon, P.epinglesJetons),
   };
   return { tampon, vue, entete, delieN: tableau(tampon, P.delieN), delieX: tableau(tampon, P.delieX) };
 }
