@@ -11,7 +11,7 @@ décision, le télégraphe, la revalidation et les refus, pas l'effet de ces rè
 
 - **Tâche 0 (décision 38), biais de position.** Diagnostic fait ; la cause est dans src/logique (fichier du lot 0a,
   pointes.js) : décrite au § 7 avec sa reproduction et la correction proposée, **non appliquée**. Outil :
-  tools/biais-position.mjs.
+  tools/biais-position.mjs. *Corrigé après la contre-épreuve (§ 10, D3) : cause non trouvée ; le pavage est une piste.*
 - **Tâche 1, règle d'Azur** : azur.test.mjs (vu échouer), azur.js par le point d'appel naissancePermise, tools/azur.mjs
   (partie longue de J2-12 a sur la scène).
 - **Tâche 2, estimateurs** : estimateurs.test.mjs (un cas fixe par estimateur, vu échouer), estimateurs.js, donnees.js.
@@ -71,7 +71,9 @@ API :
   - tâche 4 : « does not provide an export named 'sortDuCoeur' » (5977cb2). Pour voir cet essai échouer, le code du sort,
     écrit d'abord avec la tâche 3, en a été retiré par un amendement du commit de la tâche 3 (non poussé) avant l'essai.
   - tâche 5 : « does not provide an export named 'genresChauffes' » (09f2097).
-  - tâche 6 : « les deux feuilles sont écrites » (l'organisme 1 ne décidait pas ; 79d96e1).
+  - tâche 6 : « les deux feuilles sont écrites » (l'organisme 1 ne décidait pas ; 79d96e1). *Corrigé (§ 10, D6) : seul
+    cet essai a échoué sur 79d96e1 ; l'essai « la décision de l'organisme 1 est l'image de celle de l'organisme 2 » y
+    passait déjà.*
 - Essais corrigés après leur commit d'échec (sans rien affaiblir) : dans l'essai de la Morsure revalidée, la décision du
   tic d'effet peut reposer une seconde Morsure (effet à 124) : l'essai vérifie que celle d'effet à 64 est partie ; dans les
   états fabriqués du sort, les cellules du joueur sont posées en colonnes de 10 pour être toutes révélées à Azur (la
@@ -139,7 +141,10 @@ ce n'est pas le bruit des longueurs.
 reste miroir jusqu'au tic 440 ; le premier écart discret naît à l'étape du transport : l'exploratrice élue (`elu`) en
 (29, 65) n'a pas d'image en (90, 65).
 
-**Cause** : `blocDe(monde, i, taille)` (src/logique/pointes.js, lignes 40 à 43) pave l'inhibition latérale par blocs (16
+*(Après la contre-épreuve, § 10, D3 : ce qui suit n'est pas démontré ; la cause est **non trouvée**, et le pavage reste
+une piste.)*
+
+**Cause** (lire « piste ») : `blocDe(monde, i, taille)` (src/logique/pointes.js, lignes 40 à 43) pave l'inhibition latérale par blocs (16
 cellules à la curiosité 1, 12 à la curiosité 2) depuis x = 0, y = 0 : `nbx = ceil(L/taille) ; bloc = floor(y/t)·nbx +
 floor(x/t)`. transport.js (lignes ≈ 305 à 316) élit une exploratrice par bloc (meilleure note stricte, égalité au premier
 de la liste). Avec L = 120 et t = 16, le pavage n'est pas symétrique (bords de blocs en x = 32, 48, 64, 80, 96, 112 ; leurs
@@ -219,3 +224,165 @@ Au directeur (chaque point avec ma proposition) :
     couloir ; cibles d'étendue sur le bord libre ; coupe à travers la cellule de Pont la plus proche de r ; R_iso des Ponts
     qui isolent ; E_veines = e/10 par cellule. Proposition : les garder jusqu'aux batteries de L.
 11. La fenêtre P12 n'a pas de date au conteneur : les mesures de temps sont « sous charge ».
+
+## 10. Corrections après contre-épreuve
+
+Contre-épreuve : docs/v2/j2/contre-r.md (9e5616e, verdict « renvoyé »). Chaque défaut a été rejoué avant d'être traité.
+Les durées sont mesurées au conteneur, **sous charge** (machine partagée, d'autres processus node actifs) : elles n'ont pas
+valeur de verdict (§ 8 du cahier, P12). Scripts de reproduction au bloc-notes (hors dépôt) ; les commandes du dépôt sont
+données à chaque ligne.
+
+Commits : 454794b (essais d'abord), 9780b2f (code), puis ce rapport.
+
+### 10.1 Défauts corrigés
+
+**D1 (majeur) — J2-12 e faux avec les structures.** Rejoué : scène de `tools/perf.mjs --rivale` construite trois fois
+(script au bloc-notes, même code) : base, sans la cellule cachée (40, 82), sans la cellule cachée (101, 82) ; 40 passes de
+structures ; décision au tic 404. Avant : `6,46,93,1,464,42,93,0` ; `6,54,93,1,464,50,93,0` ; coupes candidates 19, 19,
+18 (les valeurs de la contre-épreuve). Cause : la coupe étrangère lisait `lireStructures` sur le squelette entier du
+joueur, cachées comprises.
+- Essai d'abord (454794b) : « avec les structures et des coupes candidates, ôter une cellule cachée du joueur ne change
+  aucune décision (J2-12 e) » — scène des Ponts de rivale.test.mjs, structures installées et 40 passes, la passe reconnaît
+  des Ponts du joueur, au moins 4 coupes candidates, une coupe décidée ; 20 décisions comparées après avoir ôté la cellule
+  cachée (27, 22) du tronc, puis (56, 24) d'une branche. **Vu échouer** sur 9e5616e (« cellule cachée (27, 22) ôtée » :
+  `6,42,34,…` contre `6,34,34,…`).
+- Correction (9780b2f, **Choix** signalé au directeur, § 10.4, point 1) : un « Pont visible du joueur » est reconnu sur ce
+  que la rivale voit. Sur le graphe des cellules vues du joueur (8 voisines, pas ouverts), les points d'articulation (Tarjan
+  itératif, sans allocation) dont la composante, privée de la cellule, garde une cellule vue d'un gisement révélé à la
+  rivale et non vide ; leurs morceaux 8-connexes sont les Ponts vus. C'est la définition du Pont des structures (« sa coupe
+  isole au moins un gisement du reste de sa composante », docs/v2/structures.md) appliquée aux seules cellules vues. La
+  coupe passe par la cellule du morceau la plus proche de la rivale, perpendiculaire à sa corde (de la plus petite à la plus
+  grande cellule, par indice, du morceau et de ses voisines vues). Tout ce qu'elle lit est révélé : les bouts de la corde le
+  sont aussi. La passe des structures du joueur n'est plus lue par la décision (la rivale n'a plus besoin de
+  `structEtat` du joueur).
+- Vérifié : l'essai passe ; la reproduction rend la même décision `6,22,93,1,464,18,93,0` et 22 coupes candidates dans
+  les trois cas. Mutation (copie jetable) : faire lire à Tarjan les cellules cachées du joueur fait échouer l'essai.
+- J2-12 f, coupe étrangère : essai neuf « télégraphe de coupe étrangère — épingle montrée 60 tics, revalidée à tEffet ;
+  refusée, son refus est publié » (tEffet = tic + 60, deux bouts gardés, pas de seconde coupe pendant l'attente, refus
+  « hors territoire » publié quand aucun bout n'est plus acceptable, aucun refus quand il l'est). Il **passait déjà** sur
+  9e5616e (le chemin du télégraphe existait ; seul l'essai manquait) : je ne le dis pas vu échouer. L'effet de la coupe
+  reste la souche neutre de 0a (couperEtranger), le palier 2 de 0a n'étant pas fusionné.
+
+**D2 (majeur) — l'état déclaré de R n'était gardé par aucun essai.** Rejoué : `sed -i '277s/ rivale: false, prise: 0,//'
+src/logique/corps.js` puis les 7 fichiers d'essai : 90/90 verts.
+- Essai (454794b) : « état déclaré du lot R — rivale, prise et les lignes de télégraphe (x1, y1, acte) à leur valeur de
+  chargement, dans l'instantané, la restauration et l'empreinte ; une décision sans prise posée à la main » : valeurs de
+  chargement des cinq champs ; l'empreinte change quand chacun s'écarte de sa valeur de chargement et revient avec lui ;
+  instantané (copie JSON) puis `restaurer` dans un monde neuf : les champs et l'empreinte sont égaux ; une Azur à la seule
+  souche 2 (rivale et prise non posées) a tous ses U finis, et sa Morsure candidate a g_R = 0.
+- Le code déclaré était juste : l'essai passe sur 9e5616e. **Vu échouer sous les mutations** : la mutation de la
+  contre-épreuve (rivale et prise ôtées : « rivale : false au chargement »), prise seule ôtée (« prise : 0 au chargement »),
+  x1, y1, acte ôtés des lignes de télégraphe (1 échec).
+
+**D5 (mineur) — g_R jamais décisif dans J2-10 e.** Rejoué : `+ w[3] * sortie[1]` → `- w[3] * sortie[1]` : 16/16 verts.
+Essai (454794b) : « la prise fait basculer le sort » : 4 cellules, trésor 0, H = 2, prise 30 : 0,75 × 4 + 0,8 × 30 = 27 ≥
+0,6 × 40 = 24, dévore ; sans la prise, épargne. Le code était juste (l'essai passe) ; **vu échouer sous la mutation** du
+signe (0 réussi, 1 échec).
+
+**D8 (mineur) — restriction des coupes : 3 au lieu de 4.** Rejoué : scène de perf, H = −5 : 3 coupes (46,93 ; 54,93 ;
+62,93). Lecture du cahier : « ses candidats de Morsure et de coupe étrangère se restreignent aux 4 cibles les plus proches
+de ta cellule de cœur la plus proche » (§ 3.10.2) : les candidats sont des coupes acceptables (§ 3.10.8, « coupe
+acceptable »), donc les 4 plus proches parmi elles.
+- Essai (454794b) : cœur du joueur vu sur le grain de la branche x = 64, branche x = 56 hors territoire ; à H = −5, les 4
+  coupes sont les 4 plus proches du cœur parmi les acceptables. **Vu échouer** sur 9e5616e (3 coupes : la branche 80
+  manquait).
+- Correction : le filtre d'acceptabilité passe avant le tri (32 plus proches à H > −5, 4 à H ≤ −5). Reproduction après :
+  4 coupes (22,93 ; 30,93 ; 38,93 ; 46,93). Mutation (le filtre remis après le tri) : l'essai échoue. Le directeur peut
+  confirmer la lecture (§ 10.4, point 3).
+
+**D10 (mineur) — d_r périmé ; option morte.**
+- Rejoué par l'essai (454794b) : « estimer recalcule d_r après une modification du monde au même tic » : un mur posé
+  entre Azur et le gisement au même tic ; **vu échouer** sur 9e5616e (« 62.4 au lieu de 69.33… »).
+- Correction : `preparerEstimateurs(monde, o)` ouvre une session (d_r reprise par estimer pour o au même tic) que
+  `invaliderEstimateurs(monde)` (nouvel export) ferme ; hors session, `estimer` recalcule d_r à chaque appel.
+  `candidatsRivale` et `deciderRivale` ferment la session à leur retour. Mutation (estimer reprend le cache sans session) :
+  l'essai échoue. Pour l'expert de L : appeler `estimer` seul est toujours juste ; `preparerEstimateurs` puis plusieurs
+  `estimer` sans toucher au monde, puis `invaliderEstimateurs`, évite de recalculer d_r.
+- regles.js : `structures.chauffe !== false` ôté (installerStructures refuse l'option `chauffe` : la condition ne pouvait
+  pas être fausse). Aucun comportement ne change ; pas d'essai neuf.
+
+**D9 (mineur) — objets créés à chaque décision.** Rejoué par lecture : `agir` et `echeances` bâtissaient un objet de
+commande par décision. Correction : une commande de chaque type (appeler, rendre, regler, mordre, pousser, couper,
+traiter) vit dans les tableaux de travail de la décision, remplie à chaque fois (aucun exécuteur ne garde l'objet : lu dans
+commandes.js ; `refuser` en copie les champs dans l'événement). La coupe étrangère ne passe plus par `lireStructures` du
+joueur (D1) ; Rétracter et le cran lisent encore les structures de la rivale elle-même (`lireStructures`, vues
+`subarray` refaites quand les empreintes bougent : fichier de 0b). Mesure (script au bloc-notes, espace des objets jeunes de
+V8, scène de perf, 400 décisions de chauffe puis 5 × 100, sous charge) : **1 786 à 1 825 octets par décision avant**
+(9e5616e), **1 178 à 1 187 après**. Le reste, au profil d'allocation (`--heap-prof`), est fait de nombres mis en boîte aux
+appels (garder, utilite, Math.sqrt) et de l'événement `telegraphe`. Pas d'essai à seuil : le seuil du cahier est celui de
+tools/alloc.mjs (J2-43 b, au plus 256 octets par tic en moyenne, au lot L) ; une rivale décide un tic sur dix.
+
+**D11 (mineur) — perf --rivale.** Le joueur a maintenant 2 000 cellules (tissu complété par rangées au-dessus du cœur) ;
+la mesure suit D10 : la même suite de décisions jouée 3 fois, médiane par décision, puis moyenne, p99 et pire sur ces
+médianes ; invalide si la charge dépasse 1,5 avant ou après ; `tenu` = valide et pire ≤ 1 ms (« au plus 1 ms par
+décision » ; lecture à confirmer, § 10.4, point 5). Passage sur 9780b2f, `nice -n 19 node tools/perf.mjs --rivale` :
+Azur 5 000, joueur 2 000, K = 2, 37 Ponts du joueur à la passe dont 20 au milieu vu, 40 candidats dont 22 coupes ;
+moyenne 1,0296 ms, p99 1,1575, pire 1,2449 ; charge 1,77 : **invalide, sous charge** (`tenu: false`). Profil
+(`--cpu-prof`, 600 décisions) : d_r 0,50 ms par décision, candidats 0,37 ms (l'étendue surtout), Ponts vus 0,04 ms. J2-12 g
+reste à mesurer dans la fenêtre P12.
+
+### 10.2 Défauts de rapport (D3, D6, D7)
+
+**D3 (majeur) — la cause du biais de position n'est pas démontrée.** Rejoué : `nice -n 19 node tools/biais-position.mjs
+--b 0 --graines 1-70 | 71-140 | 141-200`, sur une copie propre de 9e5616e : 36/70, 40/70, 38/60, soit **114/200 = 0,57,
+Wilson [0,501 ; 0,637]** ; mêmes commandes sur une copie jetable où blocDe porte le pavage symétrique du § 7 : 41/70,
+32/70, 32/60, soit **105/200 = 0,525 [0,456 ; 0,593]**. L'écart (0,045) n'est pas significatif (z = 0,90, test des deux
+proportions) ; la base est déjà dans |p − 0,5| ≤ 0,08 ; le biais de 0,69 de la décision 38 n'est pas reproduit par ce
+clone de duelMiroir ; la bissection du § 7 a été faite sur une copie hors dépôt, qui ne se rejoue pas. **Conclusion,
+corrigée : cause non trouvée.** Le pavage asymétrique de blocDe (L = 120, t = 16 : bords de blocs en x = 32, 48, 64, 80,
+96, 112, dont les images sont 87, 71, 55, 39, 23, 7 ; lu dans le code) est **publié comme une piste**, pas comme la cause.
+Le directeur tranche avant les mesures d'Azur (décision 38). Aucune correction n'est faite (fichier de 0a).
+
+**D6 (mineur).** Rejoué : sur 79d96e1, `node --test tests/rivale.test.mjs` : 15/16, seul « un tic … rend l'état miroir ;
+les deux rivales décident » échoue. L'essai « la décision de l'organisme 1 est l'image de celle de l'organisme 2 » passait
+déjà : il n'a pas été vu échouer (le § 3 est annoté).
+
+**D7 (mineur).** Rejoué : l'essai de 976cd94 contre 3dd21de : 9/10, « la Morsure revalidée à tEffet part » échoue. Je le
+dis ici : 3dd21de a **restreint** l'assertion « aucune Morsure en attente après l'effet » à « la Morsure d'effet 64 est
+partie », parce que la décision du tic d'effet en pose une seconde (effet à 124) ; 3dd21de a aussi renforcé l'essai de
+J2-12 e (mur et gisements cachés), et ce25e0c a changé l'état fabriqué du sort (cellules du joueur en colonnes de 10, toutes
+révélées). Ces changements auraient dû aller dans des commits d'essai. L'historique n'est pas réécrit. Complément (454794b,
+essai neuf, passe sur 9e5616e) : « après l'effet d'une Morsure revalidée, une Morsure au plus reste en attente, d'effet à
+tic + 60 ».
+
+### 10.3 Défaut non corrigé, au directeur (D4)
+
+**D4 (mineur) — deux naissances du même tic ferment un anneau d'Azur.** Rejoué (script au bloc-notes) :
+`sceneReference({ graine: 1, souche: 2 })`, joueur du prototype ; au pas qui mène au tic 106, (54, 39) et (53, 40) naissent
+ensemble et la case libre (54, 40) se retrouve enfermée (3 arcs d'Azur autour d'elle après le tic). Réel. Non corrigé :
+le cahier ne dit pas sur quel état la règle se juge. La règle du § 3.10.8 (« une cellule libre ne naît pour Azur que si
+ses voisines d'Azur … forment un seul arc ») est appliquée comme toute règle de naissance du J1, à la phase des demandes,
+sur l'état du début de l'étape (croissance.js : « chaque phase lit l'état du début de l'étape », cahier du J1, § 7.4,
+tâche 6). J2-12 a tient tel qu'écrit (une case enfermée n'est pas une Boucle du détecteur). Proposition : rejuger
+`naissancePermise` à l'application de chaque naissance, dans l'ordre fixé (indice croissant), comme le fait déjà la règle
+des coins pour les cellules gagnées au même tic ; une ligne dans croissance.js (fichier de 0a, qui pose aussi
+`naissanceCicatrice` sur ce point : à composer à la fusion).
+
+### 10.4 Au directeur (en plus des points du § 9)
+
+1. « Pont visible du joueur » (§ 3.10.8) : lu comme un Pont reconnu sur les cellules que la rivale voit (Choix du § 10.1,
+   D1), seule lecture qui tienne J2-12 e et « elle ne lit que ses cellules révélées ». Proposition : la garder ; l'expert de
+   L, qui joue le joueur, peut garder les Ponts de la passe des structures (il voit tout son corps).
+2. D3 : cause du biais non trouvée ; le pavage de blocDe est une piste (effet non significatif sur ce clone, 0,57 contre
+   0,525 sur 200 parties). Trancher avant les mesures d'Azur.
+3. D8 : les 4 cibles les plus proches parmi les coupes acceptables (appliqué). À confirmer.
+4. D4 : règle d'Azur rejugée à l'application de chaque naissance (proposition ci-dessus), ou constat accepté.
+5. J2-12 g : « au plus 1 ms par décision » jugé sur le pire des médianes de D10 (perf.mjs) ; le p99 serait l'autre
+   lecture. À confirmer, et à mesurer dans la fenêtre P12.
+
+### 10.5 Essais et vérifications
+
+- Essais neufs (454794b, commités avant le code) : 7 — rivale.test.mjs 6 (J2-12 e avec les structures, télégraphe de coupe
+  étrangère, restriction des coupes, sort basculé par la prise, état déclaré de R, Morsure en attente après l'effet),
+  estimateurs.test.mjs 1 (d_r jamais périmé). Vus échouer contre 9e5616e : J2-12 e avec les structures, restriction des
+  coupes, d_r périmé (3). Passaient déjà contre 9e5616e, vus échouer seulement sous mutation : sort basculé par la prise,
+  état déclaré de R. Passaient déjà sans mutation à faire échouer ici : télégraphe de coupe étrangère, Morsure en attente
+  après l'effet (compléments de couverture). Aucun essai n'a été modifié ni retiré.
+- `nice -n 19 npm test` sur 9780b2f : 770 essais, 766 réussis, 4 échecs, 0 sauté, 0 annulé, 0 todo ; les 4 échecs sont
+  ceux de la dette (décision 31 : « émergence : la coupe d'une vraie boucle est contournée… (5 graines) », « émergence :
+  famine… (graines 1 à 5) », « émergence : famine… (graines 1 à 20) », « trésor : à deux nutriments… base de
+  non-régression prise à 05807ab (graines 1 à 3) »). L'essai d'allocation de l'écran passe (la chauffe neuve garde l'ordre
+  des clés quantite, rayon, x, y pour poserGisement).
+- `npm run verifier` : « vérification : 146 fichiers, syntaxe correcte ».
+- Fichiers d'autres lots touchés par ces corrections : src/logique/regles.js (0a, la ligne de la chauffe que R avait posée) ;
+  tools/perf.mjs (option --rivale de R). croissance.js n'est pas touché (D4 au directeur).
