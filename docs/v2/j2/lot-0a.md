@@ -271,3 +271,181 @@ non provisoire : refus 5.
 - Fichiers d'autres lots touchés, là où le cahier les nomme (§ 3.11, tableau des fichiers) : transport.js et pointes.js
   (Poussée), corps.js et bilan.js (reste de la Poussée, champ couloir), contact.js (γM du couloir) ; rivales/azur.js
   n'est pas touché : la règle d'Azur au point naissancePermise reste au lot R, qui devra la composer avec la cicatrice.
+
+## Second passage (08/12, soir) — décisions 43 et 44 (première moitié)
+
+Branche j2-corps, avancée rapide sur ccbe6de (j2 après la fusion de tous les lots). Travail étroit (§ 0.9) : le contact
+(décision 43 : J2-01 c, J2-02 a) et le pavage symétrique de blocDe (décision 44, première moitié : mesure du biais en scène
+miroir sur 200 parties avant et après, critères du J1 touchés rejoués). Fichiers : contact.js, transport.js, pointes.js,
+scenes.js, tools/percee.mjs et leurs essais ; docs/v2/modele.md. Tous les temps sont **sous charge** (conteneur à 4 cœurs
+partagés, `nice -n 19`).
+
+Commits : bbc6c10 et 68a2cf8 (essais d'abord), 4f5a265 (contact), 9e115d4 (pavage), 0abac8c (essai de l'élection
+des exploratrices, modele.md), puis ce rapport.
+
+### La base après la fusion (ccbe6de)
+
+`nice -n 19 npm test` : 963 essais, 945 réussis, **18 échecs**. Hors de la dette : les 7 essais du contact
+(J2-01 a, b, c, d, f, souche touchée, reprise), J2-04 a et b (variante au contact), J2-08 h, marques (faits 17 et 5, deux
+essais), peau-souches (adaptateur, pilote). **Cause (mesurée)** : depuis la fusion du lot R, un organisme non joueur naît
+de la souche 1 (corps.js, `etatOrganismeJ2` ; il naissait de la souche 2 sur j2-corps) ; la scène contact avait donc deux
+organismes de la même souche, qui ne se touchent pas (sonde : 1 200 tics, brûlé du contact 0 ; souche 3 posée à la main :
+34,4 et 30,4 S brûlés, une cellule tuée). J2-08 h a la même cause dans l'aide `scene` de tests/coupe-etrangere.test.mjs
+(Azur créée sans souche ; coupe.js ne pose la brèche que contre la souche 2) : hors de mes fichiers, non corrigé.
+
+### Scène contact (scenes.js)
+
+- L'organisme 2 est Azur (**souche 2**), comme le disent la scène et les essais des lots E et P (marques, peau-souches) ;
+  en **miroir**, souche 3 (sans règle propre : la règle de naissance d'Azur, lot R, n'est pas celle de l'organisme 1 et
+  romprait le miroir) ; option `souche2` (2 ou 3). **Choix** au directeur.
+- La scène **retire l'étape des rivales** : seuls les Appels du tic 0 jouent (avec la souche 2, Azur devient une rivale du
+  lot R et pose ses épingles : 28 `intentionAtteinte` en 1 200 tics contre 2 sans elle, sonde). **Choix** au directeur.
+- **Veine tenue** (décision 43) : option `tenirVeine` ; une étape `veineTenue`, juste après celle des veines, remet
+  D = `monde.etat.veineTenue` sur les arêtes vers l'est de la ligne y = 10 (x de 35 à 53) dont les deux cellules sont au
+  corps 2 ; le volume des veines reste celui de l'étape des veines (la matière n'est pas touchée : J2-01 b, et l'essai de
+  matière de la grille, à 1e-12). État déclaré dans `monde.etat` ; l'essai « veine tenue » le restaure par JSON dans une
+  scène sans l'option et exige la veine tenue après la reprise (une valeur rangée dans `monde.travail` le fait échouer :
+  la scène reprise n'a pas l'option). J2-01 c joue maintenant avec `tenirVeine: true` (essai modifié, comme la décision le
+  dit).
+- L'aide `miroirContact` de tests/contact.test.mjs pose la souche 3 de l'organisme 2 (même cause que ci-dessus).
+
+### Décision 43 : la grille des forces du contact
+
+`REGLAGE_CONTACT.force` (contact.js, transport.js), 0 en jeu (la règle du cahier) : bit 1, **(1)** le livre reçoit la
+demande γ_i·(φ_avant − φM)·dt (φ du début du tic) au lieu de κ_i·dt (le brûlé ne change pas) ; bit 2, **(2)** f_ij = F_i,
+sans division par k_i (transferts au même prorata) ; 3, les deux (pour information). Essai écrit d'abord : pression du pas
+égale à Σ f_ij − F_j sur l'état fabriqué (forces 0 et 2), livre = γ·(φ_avant − φM)·dt (force 1, γ ou γM à 1e-9 près),
+brûlé indépendant de la force, matière à 1e-12 sur 900 tics sous 1, 2 et 3.
+
+**J2-02 a** (`node tools/percee.mjs --force F --souche2 S --paroi2 P --json`, graines 1 à 20, 1 200 tics, b = 0,15 ;
+percées sur 20, moyenne en pouls) :
+
+| force | souche 2 | paroi 1, avant le pavage | paroi 1,5, avant | paroi 1, après le pavage | paroi 1,5, après |
+|---|---|---|---|---|---|
+| 0 (cahier) | 2 | 1 (15,73) | 1 (13,55) | 0 | 0 |
+| 0 | 3 | 1 (13,08) | 1 (13,55) | 0 | 0 |
+| 1 (demande) | 2 | 1 (15,58) | 1 (13,57) | 0 | 0 |
+| 1 | 3 | 1 (13,15) | 1 (13,57) | 0 | 0 |
+| 2 (sans k) | 2 | 1 (12,70) | 1 (13,18) | 0 | 0 |
+| 2 | 3 | 0 | 2 (13,65) | 0 | 0 |
+| 3 (1 et 2) | 2 | 1 (12,75) | 1 (13,18) | 0 | 0 |
+| 3 | 3 | 0 | 2 (13,66) | 0 | 0 |
+
+(« avant le pavage » : code de 4f5a265 ; « après » : 9e115d4, le code rendu. Le pavage change la scène contact : ses
+exploratrices sont élues par blocs.)
+
+**J2-01 c** (veine de 900 tenue, Morsure du corps 2, graine 1 ; cellules du bord capillaire perdues aux pas de contact en
+10 pouls après le premier contact ; seuil ≥ 10 ; sonde hors dépôt `sonde-c.mjs force souche2 1`) :
+
+| force | après le pavage, souche 2 / 3 | avant le pavage, souche 2 / 3 | N moyen / R moyen (après, souche 2) |
+|---|---|---|---|
+| 0 | 0 / 0 | 0 / 0 | 0,182 / 0,200 |
+| 1 | 0 / 0 | 1 / 1 | 0,181 / 0,201 |
+| 2 | 3 / 3 | 2 / 2 | 0,301 / 0,199 |
+| 3 | 2 / 2 | 2 / 2 | 0,305 / 0,196 |
+
+**Verdict : aucune variante ne tient J2-01 c ni J2-02 a** ; aucune n'est adoptée, `force` reste 0. La force qui part de la
+demande ne change presque rien (φ au début du tic est déjà tiré près de φM par le puits du tic d'avant : N moyen 0,181
+contre 0,182) ; sans division par k, N passe au-dessus de R (0,30 contre 0,20), mais kC·(N − R) ≈ 0,01 S/s ne fait tomber
+que 2 à 3 cellules en 10 pouls. Selon la décision 43, le directeur tranche avec cette grille.
+
+### Décision 44 : pavage symétrique de blocDe (pointes.js)
+
+Règle (proposée par le lot R) : nb = 2·ceil((L >> 1)/taille) + 1 par axe ; bx = floor(x/taille) si 2x < L − 1,
+nb − 1 − floor((L − 1 − x)/taille) si 2x > L − 1, nb >> 1 sur la colonne du milieu d'une maille impaire ; de même en y avec
+H ; bloc = by·nbx + bx. Essai d'abord (tests/pavage.test.mjs, 14 cas de maille et de taille) : chaque bloc est un rectangle
+plein d'au plus taille × taille, l'image d'un bloc par chaque miroir est un bloc, numéro dans [0, N) ; vu échouer sur 12
+des 14 cas (le pavage parti de x = 0 ne l'est pas, sauf 120 × 120 en 12 et 5 × 5).
+
+**Biais de position** (`nice -n 19 node tools/biais-position.mjs --graines a-b [--b 0] --detail`, graines 1 à 200 en
+quatre tranches de 50, 6 000 tics ; avant : worktree à ccbe6de, après : à 9e115d4) :
+
+| b | avant : p(ouest) [Wilson 95 %] | après | tranches avant | tranches après |
+|---|---|---|---|---|
+| 0,15 | 114/200 = 0,570 [0,501 ; 0,637] | 94/200 = 0,470 [0,402 ; 0,539] | 0,48 0,56 0,64 0,60 | 0,44 0,46 0,50 0,48 |
+| 0 | 113/200 = 0,565 [0,496 ; 0,632] | 103/200 = 0,515 [0,446 ; 0,583] | 0,48 0,54 0,64 0,60 | 0,52 0,56 0,46 0,52 |
+
+But de la décision 38, |p − 0,5| ≤ 0,08 : tenu après (0,03 et 0,015) ; avant, 0,07 et 0,065, déjà dans le but sur ce clone
+(le 0,69 de la décision 38 n'est pas reproduit ici, comme au lot R). La part de l'ouest baisse de 0,10 à b = 0,15 et de
+0,05 à b = 0 ; les intervalles avant et après se recouvrent : l'effet n'est pas démontré au seuil de 95 %.
+
+**Critères du J1 rejoués** (avant : ccbe6de ; après : 9e115d4) :
+- **J1-01** (`node tools/arene.mjs --critere 1`) : 10 victoires sur 10 avant le tic 2 400 avant et après ; tic de victoire
+  moyen 1 516 (1 380 à 1 690) avant, 1 538 (1 340 à 2 120) après (graine 4 : 1 660 → 2 120).
+- **J1-06** (`node tools/anisotropie.mjs --scene reference --b 0.15 --graines 1-10 --duree 3000 [--tourner] --json`) : sans
+  `--tourner`, A4 moyen 0,849 → 0,796, verdict faux avant comme après ; avec `--tourner` (arbitrage du J1), A4 des tronçons
+  réunis 0,117 → 0,119 (plancher 0,097 → 0,093), verdict vrai avant et après ; A8 réunis 0,500 → 0,485.
+- **Empreinte rejouée de jumelle.test** (journal j1-01-g1, sauvegarde du J1 au tic 600 ; sonde `sonde-jumelle.mjs`) :
+  avant, partie rejouée 1 552 108 506 au tic 600 et 270 398 188 au tic 1 200, égales à l'état relu ; après, partie rejouée
+  107 259 899 et 1 884 659 200, l'état relu (1 552 108 506 au tic 600) donne 31 951 995 au tic 1 200. La sauvegarde du J1
+  ne se rejoue plus à l'identique : l'essai « restaurerPartie : un état de versionEtat 1… » échoue, et l'essai de l'arène
+  « le journal enregistré de la graine 1 de J1-01 se rejoue à l'identique » aussi.
+- **Allocation du tic** (`node --expose-gc tools/alloc.mjs --scene S --graine G --chauffe 1500 --tics 1500 --profil 0`) :
+  scène explo, graine 2 : 5 456 octets (4f5a265) → 5 368 (9e115d4) ; partie, graine 2 : 25 664 → 27 080 (trajectoire
+  changée, 10 puis 6 événements) ; partie, graine 1 : 28 104 (base et 4f5a265) → 32 480 (6 événements, 972 cellules
+  contre 862). blocDe ne calcule qu'en entiers ; la scène qui élit le plus d'exploratrices n'alloue pas davantage.
+
+### Essais touchés par le pavage (attribution mesurée)
+
+Les fichiers d'essais concernés, joués sur 4f5a265 (contact fait, pavage ancien) : seuls les trois essais de la dette
+dans ces fichiers et l'essai des souches (ci-dessous) y échouent. Sur 9e115d4, échouent en plus :
+- arene « journal de J1-01 rejoué à l'identique » et jumelle « restaurerPartie… versionEtat 1 » (trajectoire d'Éveil
+  changée avant le tic 600) ;
+- coupe.test « une coupe de tronc est contournée s'il existe une boucle », émergence « l'exploration sans cible reste
+  clairsemée » et « la famine rétracte d'abord les veines fines… », delie « scène de la contre-épreuve… cœur provisoire »
+  (délié de 63 cellules au lieu de 31), coeur-repu « partie de référence, graine 1… », morceaux « J1-08… », expression
+  « l'onde avance de 4 cellules par pouls… » : essais à graine fixe dont la partie change ;
+- apercus-cartes « aperçu de Largeur… » (lot E) : sa fixation cherche deux cellules d'un même bloc de 16 dans deux blocs
+  de 10, que le pavage symétrique ne donne plus autour du centre d'une maille de 40 ;
+- tic.test « désoptimisations… scène disque graine 1, 7 000 tics, avec la passe des structures » : `partsIsthme`
+  (structures, lot 0b) désoptimisé au tic 3 400 (« Insufficient type feedback for unary operation »), chemin atteint par
+  la nouvelle trajectoire ;
+- structures-moteur « R2 : la passe n'alloue rien après la 300e… » (243 passes sans événement) : vert sur 4f5a265 dans la
+  même salve, rouge deux fois sur 9e115d4 ; R2 est déjà instable sous charge (décision 48).
+- En revanche, l'essai (a) de la dette, « la coupe d'une vraie boucle est contournée… (5 graines) », **passe** après le
+  pavage.
+- L'essai de l'élection des exploratrices (regles.test) supposait un bloc de 16 parti de 0 : ses deux pointes sont
+  posées dans un même bloc du pavage symétrique, (10, 8) et (10, 9) (fixation seule, assertions inchangées).
+- J2-04 a passe à la graine 3 (à la graine 2, aucune passe n'observe de structure aux tics où le contact tue ; graine 3 :
+  un tic tuant observé, et la mutation voit la cellule tuée ; sonde des graines 1 à 6).
+
+### Écarts
+
+- Essais modifiés après leur commit : J2-01 c (option `tenirVeine`, par la décision 43), l'aide `miroirContact` (souche 3),
+  J2-04 a (graine 3), l'élection des exploratrices de regles.test (fixation). Aucun seuil changé, aucun essai retiré.
+- **J2-01 d** échoue : sur 9e115d4, le corps 2 perd en 20 pouls des cellules de la ligne y = 10 en x = 30 à 32 (souche 2 :
+  aux tics 631 et 1 011 ; souche 3 : 611, 731, 1 171), cellules capillaires à l'ouest de la veine imposée (arête vers
+  l'est à D = 0) ; sur 4f5a265, souche 2 : une cellule en (31, 10) au tic 601, souche 3 : aucune. L'essai compte toute la
+  ligne y = 10, pas les seules cellules de la veine de classe tronc.
+- L'essai frontiere « souches (J2, § 3.11) : chaque souche rend sa valeur neutre… » échoue : `deciderRivale(monde, 2, …)`
+  rend 2, car l'organisme 2 de la scène contact est Azur et rivale.js n'est plus une souche (lot R).
+- La grille de J2-01 c est mesurée par une sonde hors dépôt (scratchpad), J2-02 a par tools/percee.mjs.
+
+### Au directeur
+
+1. **Décision 43** : aucune des deux variantes ne tient J2-01 c (au mieux 3 cellules en 10 pouls pour 10) ni J2-02 a
+   (0 percée sur 20 après le pavage, 2 au mieux avant) ; grille ci-dessus. Proposition : avant tout réglage, revoir
+   l'échelle de la perte (kC·(N − R) donne de l'ordre de 0,01 S/s quand N dépasse R) plutôt que la force.
+2. **Souche de l'organisme 2 de la scène contact** : Azur (2) par défaut, 3 en miroir, sans étape de rivale. Proposition :
+   garder ; l'essai frontiere des souches neutres (lot 0a, tâche 1) retire `deciderRivale` et `estimer` de sa liste,
+   puisque leurs fichiers ne sont plus des souches.
+3. **J2-01 d** : proposition, ne compter que les cellules de la veine imposée (x de 35 à 53), le tronc que le critère
+   nomme.
+4. **Pavage (décision 44)** : appliqué ; le biais tient le but après (0,47 et 0,515), sans effet démontré à 95 %. Douze
+   essais à graine fixe ou à fixation de géométrie changent d'issue (liste ci-dessus). Proposition : garder le pavage,
+   réenregistrer le journal j1-01-g1 et revoir l'essai de la sauvegarde du J1 (la partie rejouée ne peut plus égaler une
+   sauvegarde faite sous l'ancien pavage), et confier chaque autre essai à son lot (graine ou fixation), sans toucher
+   aux seuils. Sinon, revenir au pavage parti de x = 0 (le seul commit 9e115d4 et l'essai 68a2cf8).
+5. **J2-08 h** : l'aide de tests/coupe-etrangere.test.mjs doit poser `b.etatJ2.souche = 2` (cause ci-dessus) ; non fait,
+   hors de mon travail.
+
+### Résultat final (0abac8c + ce rapport)
+
+- `npm test`, joué fichier par fichier sous `nice -n 19` (la suite entière dépasse 3 min sous charge) : 980 essais,
+  961 réussis, **19 échecs**. Dette (décision 31) : famine graines 1 à 5, famine graines 1 à 20, trésor à deux
+  nutriments (trois ; la coupe d'une vraie boucle passe désormais). Contact : J2-01 c (décision 43, aucune variante
+  adoptée), J2-01 d (écart ci-dessus). Pavage (attribution ci-dessus) : apercus-cartes, arène journal J1-01, cœur repu,
+  coupe de tronc contournée, délié contre-épreuve, exploration clairsemée, famine qui rétracte les veines fines,
+  expression, jumelle versionEtat 1, J1-08, tic désoptimisations, R2. Hors de mes fichiers : J2-08 h (aide de
+  coupe-etrangere), frontiere « souches neutres » (lot R).
+- `npm run verifier` : « vérification : 156 fichiers, syntaxe correcte ».
