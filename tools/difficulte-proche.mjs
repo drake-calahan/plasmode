@@ -16,7 +16,14 @@
 // arbitrages du quatrième contrôle : entre la première sortie de « tache » et son geste (ou la fin de la partie), la part du
 // temps où « tache » est affiché (partTache) et celle de « lire » (partLire), par partie, et au pire dans le bilan.
 //
-//   node tools/difficulte-proche.mjs [--graines 1-50] [--sauf-tenus] [--lectures 0] [--sans-tache]
+// Arbitrages du cinquième contrôle du lot C (08/12, 4 h 45, point 3) : le seuil de 60 % se juge avec la politique « sauf
+// flocons tenus » (--sauf-tenus --sans-tache --lectures 0), qui isole le geste « tache » : le bilan porte alors `seuil`
+// (0,6), `decision` (« passe » si partTacheMin ≥ 0,6 et partLireMax = 0). Avec la politique « flocons tenus compris », la
+// part de « tache » et celle de « tache » + « tenu » (partTacheTenu : les deux gestes qui manquent à ce joueur) sont
+// publiées sans seuil. `--memoire partagee` : les parties se suivent avec une seule mémoire des conseils (un joueur qui
+// rejoue ; point 1 : « tache » n'est retenu qu'au geste), au lieu d'une mémoire vide par partie.
+//
+//   node tools/difficulte-proche.mjs [--graines 1-50] [--sauf-tenus] [--lectures 0] [--sans-tache] [--memoire partagee]
 // Une ligne JSON par partie, puis une ligne de bilan : { politique, parties, victoires, wilson, ticMedian, causes, … }.
 import { readFileSync } from 'node:fs';
 import { creerPartie, soumettreJoueur, avancerPartie, etatPartie, tableau, evenements, prendreTrame, rendreTrame } from '../src/jeu/partie.js';
@@ -27,6 +34,11 @@ const args = process.argv.slice(2);
 const ig = args.indexOf('--graines'), graines = (ig >= 0 ? args[ig + 1] : '1-50').split('-').map(Number);
 const saufTenus = args.includes('--sauf-tenus'), sansTache = args.includes('--sans-tache');
 const il = args.indexOf('--lectures'), lectures = il >= 0 ? Number(args[il + 1]) : 1;
+const im = args.indexOf('--memoire'), partagee = im >= 0 && args[im + 1] === 'partagee';
+const SEUIL_TACHE = 0.6;
+// une mémoire des conseils (comme la préférence locale) : neuve à chaque partie, ou partagée par toutes
+const memoireNeuve = () => { const m = new Map(); return { lire: k => (m.has(k) ? m.get(k) : null), ecrire: (k, v) => { m.set(k, v); } }; };
+const memoireCommune = memoireNeuve();
 const LIEU = JSON.parse(readFileSync(new URL('../src/logique/lieux/eveil.json', import.meta.url), 'utf8'));
 const d2 = (a, b, c, d) => (a - c) ** 2 + (b - d) ** 2;
 const Z = 1.959963984540054;
@@ -40,7 +52,7 @@ const lignes = [];
 for (let g = graines[0]; g <= graines[1]; g++) {
   let s = (g * 7919 + 13) >>> 0;
   const r = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
-  const P = creerPartie(LIEU, { graine: g }), lecteur = creerLecteur(), memoire = { lire: () => null, ecrire() {} };
+  const P = creerPartie(LIEU, { graine: g }), lecteur = creerLecteur(), memoire = partagee ? memoireCommune : memoireNeuve();
   const carnet = creerCarnet({ memoire }), ecran = { lectures, ouverturesFlux: 0, levees: 0, remplacements: 0 };
   carnet.commencer(0);
   let refus = 0, appels = 0, appelsTenus = 0, appelsTaches = 0, maxTenus = 0;
@@ -85,17 +97,27 @@ for (let g = graines[0]; g <= graines[1]; g++) {
     const parts = {}; let occupe = 0;   // le temps de chaque ligne dans la fenêtre, et celui où la ligne est vide
     for (const x of h) { const t = Math.max(0, Math.min(b, x.fin) - Math.max(a, x.debut)); parts[x.cle] = Math.round(((parts[x.cle] ?? 0) + t) * 10) / 10; occupe += t; }
     parts.vide = Math.round((b - a - occupe) * 10) / 10; l.parts = parts;
-    Object.assign(l, { gesteTache: carnet.gesteTache(), fenetre: Math.round((b - a) * 10) / 10, partTache: part('tache'), partLire: part('lire') });
+    Object.assign(l, { gesteTache: carnet.gesteTache(), fenetre: Math.round((b - a) * 10) / 10, partTache: part('tache'), partLire: part('lire'),
+      partTacheTenu: b > a ? Math.round((part('tache') + part('tenu')) * 1000) / 1000 : null });
   }
+  // « lire » montré avant le geste de « tache » (ou jusqu'à la fin, sans geste), quand une tache existait (point 2)
+  const geste = carnet.gesteTache() ?? Infinity;
+  l.lireAvantGeste = Math.round(h.filter(x => x.cle === 'lire').reduce((t, x) => t + Math.max(0, Math.min(geste, x.fin, st.tic / 10) - x.debut), 0) * 10) / 10;
   lignes.push(l);
   console.log(JSON.stringify(l));
 }
 const gagnees = lignes.filter(l => l.etat === 'gagne'), causes = {};
 for (const l of lignes) if (l.etat !== 'gagne') causes[l.cause] = (causes[l.cause] ?? 0) + 1;
+const avecPart = lignes.filter(l => l.partTache != null);
+const partTacheMin = Math.min(...avecPart.map(l => l.partTache)), partLireMax = Math.max(...avecPart.map(l => l.partLire));
+const juge = saufTenus && sansTache && lectures === 0;   // la politique qui juge le seuil (point 3 du cinquième contrôle)
 console.log(JSON.stringify({
   politique: (saufTenus ? 'le plus proche, sauf flocons tenus' : 'le plus proche, flocons tenus compris') + (sansTache ? ', sans tache' : ''), lectures,
-  partTacheMin: Math.min(...lignes.filter(l => l.partTache != null).map(l => l.partTache)), partTacheMediane: mediane(lignes.filter(l => l.partTache != null).map(l => l.partTache)),
-  partLireMax: Math.max(...lignes.filter(l => l.partLire != null).map(l => l.partLire)),
+  memoire: partagee ? 'partagee' : 'neuve',
+  partTacheMin, partTacheMediane: mediane(avecPart.map(l => l.partTache)), partLireMax,
+  partTacheTenuMin: Math.min(...avecPart.map(l => l.partTacheTenu)), partTacheTenuMediane: mediane(avecPart.map(l => l.partTacheTenu)),
+  lireAvantGesteMax: Math.max(...lignes.map(l => l.lireAvantGeste)),
+  ...(juge ? { seuil: SEUIL_TACHE, decision: avecPart.length === lignes.length && partTacheMin >= SEUIL_TACHE && partLireMax === 0 ? 'passe' : 'echoue' } : {}),
   parties: lignes.length, victoires: gagnees.length, wilson: wilson(gagnees.length, lignes.length), ticMedian: mediane(gagnees.map(l => l.tic)),
   causes, conseilTache: lignes.filter(l => l.tache !== null).length, conseilTenu: lignes.filter(l => l.tenu !== null).length,
   sortieTache: mediane(lignes.filter(l => l.tache !== null).map(l => l.tache)), sortieTenu: mediane(lignes.filter(l => l.tenu !== null).map(l => l.tenu)),
