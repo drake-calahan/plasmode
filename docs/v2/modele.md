@@ -874,6 +874,19 @@ Lobe gras). Constantes (`CONTACT`) : γ = 0,25 /s, γM = 2 /s, φM = 0,3, r0 = 1
 - **Scène contact** : l'organisme 2 est Azur (souche 2 ; 3, sans règle propre, en miroir ou par l'option `souche2`) ; la
   scène retire l'étape des rivales (seuls les Appels du tic 0 jouent) ; l'option `tenirVeine` tient la veine imposée à D
   à chaque tic (étape `veineTenue` après les veines, état déclaré `monde.etat.veineTenue`, 0 sinon).
+- **Relevé des épisodes de Morsure** (J2-02 b, tâche 10 ; hors du tic, pour l'arène). Les événements du monde ne disent
+  ni la pose ni le retrait d'une épingle, ni les cellules d'un couloir. `creerSuiviEpisodes(monde)` alloue un suivi (une
+  copie de `proprio`, les épingles de Morsure ouvertes) ; `suivreEpisodes(suivi, monde)`, appelé après chaque tic, range
+  dans `suivi.evenements` : `morsurePosee { org, epingle, cible }` (au tic t0 de l'épingle), `morsureLevee { org, epingle }`
+  (l'épingle a quitté `org.etat.intentions`, ou l'organisme n'a plus de cellule) et `couloirChange { org, cible,
+  cellules }` (au moins une cellule du couloir de org vers cible, bit `cible` de `org.couloir`, a changé de propriétaire à
+  ce tic : prise, mort ou naissance, de l'une ou l'autre ; une fois par couple (org, cible)) ; `cloreSuivi(suivi, monde)`
+  range `finReleve` au dernier tic joué. Le suivi n'écrit rien dans la partie et n'alloue que pour ranger un événement.
+  `releverEpisodes(evenements)` → `{ episodes, figes }` : chaque épisode `{ org, epingle, cible, debut, fin, changements,
+  calmeMax, fige, coupe }` va de la pose au retrait (ou à `finReleve`, sinon au dernier tic lu : `coupe`) ; deux épingles
+  de même cible partagent le couloir ; il est figé si `calmeMax`, le plus long écart en tics entre la pose, les
+  changements et la fin, dépasse `CALME_FIGE` = 600 (plus de 10 pouls ; 600 juste ne fige pas). Les autres types
+  d'événements sont ignorés. `figes` : les épisodes figés eux-mêmes, dans l'ordre des poses.
 
 ### 3.13 Rendre (`rendre.js`, jalon 2, lot 0a tâche 6)
 
