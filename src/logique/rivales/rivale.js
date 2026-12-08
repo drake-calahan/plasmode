@@ -514,7 +514,10 @@ export function prechaufferRivales(modele) {
     { const { monde, azur } = mondeChauffe(modele, ['appel'], 100, 40);
       for (let y = 1; y < 39; y++) if (y < 15 || y > 19) for (let x = 1; x < 30; x++) monde.mur[y * monde.L + x] = 1;
       remplir(monde, azur, 2, 15, 14, 19);
-      for (const y of [14, 20, 26]) poserGisement(monde, { x: 50, y, rayon: 1, quantite: 300 });
+      // (les clés dans cet ordre, pas x puis y : un objet bâti x puis y ici partage sa forme cachée avec les objets que
+      // lentilles.js remplit de nombres à virgule, et chaque redessin y mettait ensuite x et y en boîte — 243 octets
+      // par redessin au lieu de 51, mesuré par tools/balayage-allocations.mjs --fenetres 400 --variantes aucun)
+      for (const y of [14, 20, 26]) poserGisement(monde, { quantite: 300, rayon: 1, x: 50, y });
       tours(monde, azur.id, s, () => liberer(azur)); }
     // coupe étrangère et Rétracter : candidats dessinés, joués par agir puis à leur échéance
     { const { monde, joueur, azur } = mondeChauffe(modele, null);
