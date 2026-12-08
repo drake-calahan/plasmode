@@ -990,3 +990,110 @@ marque `valide: false`).
 4. **Trame de 7 000 cellules** (0,289 ms sous charge) : à mesurer au banc du PC avant de juger. Proposition : mesure
    hors charge au lot de la page.
 5. **Noms des fichiers des lieux 2 à 4** (`detour`, `contact`, `lampe`) : à confirmer.
+
+## Second passage (08/12, nuit) — tâche 10 : relevé de J2-02 b (`releverEpisodes`)
+
+Travail limité par la note du directeur : la tâche 10 du § 7.2, puis la relecture des « Critères portés ». Base :
+57fbcc8 (la fusion de ccbe6de était déjà faite, avance rapide « Already up to date »). Mesures **sous charge** (charge 5,6
+à 9,4 sur 4 cœurs, `nice -n 19`).
+
+### Fait
+
+- `src/logique/contact.js` : `releverEpisodes(evenements)` → `{ episodes, figes }` remplace la souche. Les événements du
+  monde (§ 3.6) ne disent ni la pose ni le retrait d'une épingle, ni les cellules d'un couloir. Un suivi hors du monde les
+  relève : `creerSuiviEpisodes(monde)`, `suivreEpisodes(suivi, monde)` après chaque tic, `cloreSuivi(suivi, monde)` à la
+  fin. Il range dans `suivi.evenements` les types `morsurePosee`, `morsureLevee`, `couloirChange` et `finReleve`. Il
+  n'écrit rien dans la partie : ni état, ni `monde.travail`, ni `monde.evenements`. Il n'alloue que pour ranger un
+  événement. `CALME_FIGE` = 600 tics. Règle et Choix : docs/v2/modele.md, § 3.12.
+- Essais dans `tests/contact.test.mjs` (7 neufs, « J2-02 b ») :
+  - les suites fabriquées : figé ou non, la borne de 600 et 601 tics, le couloir par (org, cible), deux épingles de même
+    cible, deux organismes qui mordent la même souche, les types étrangers ignorés, l'épisode coupé par la fin ;
+  - la scène contact (graine 1, Morsure posée au tic 0 sur (35, 10), levée au tic 900, 1 200 tics) : les
+    `couloirChange` du suivi égalent, tic par tic et en nombre de cellules, un recompte direct fait dans l'essai ;
+  - le suivi ne touche pas le monde : `monde.travail` (clés et contenu), `monde.evenements`, l'instantané et l'empreinte
+    sont égaux avec et sans suivi.
+
+### Essais vus en échec avant le code, commis avant lui
+
+- 60f7edc : les cinq premiers essais. Avec une souche jetable (exports neutres, non commise), les cinq échouent un à un,
+  et les 11 essais du fichier qui passaient passent encore. Sans elle, le fichier échoue à l'import (`CALME_FIGE`
+  absent).
+- 4e9b6e5 : deux essais de plus, écrits après les mutations ci-dessous. Avant le code commis, ils échouent à l'import.
+  Contre le code, ils échouent sous les mutations 3, 4 et 5.
+- 6ae3c8f : le code. Puis le commit de modele.md, puis ce rapport.
+
+### Mutations (copie de `contact.js` remise ensuite ; `node --test --test-name-pattern="J2-02 b" tests/contact.test.mjs`)
+
+| Mutation | Essai qui échoue |
+|---|---|
+| 1. `calmeMax >= CALME_FIGE` | la borne (600 ne fige pas) |
+| 2. `avant.set(proprio)` retiré | le recompte direct de la scène contact |
+| 3. le changement compte pour toute épingle de même cible, quel que soit l'organisme | deux organismes, même souche |
+| 4. le suivi écrit `monde.travail.suiviCache` | rien n'est écrit dans le monde |
+| 5. le suivi écrit dans `monde.travail.cK` | rien n'est écrit dans le monde |
+
+Les mutations 3 et 4 passaient les cinq premiers essais. Les deux essais de 4e9b6e5 ont été ajoutés pour elles.
+
+### Mesures (sous charge)
+
+- Relevé sur la scène contact, graines 1 à 5, 1 200 tics, Morsure du tic 0 (script jetable du scratchpad,
+  `releve-mesure.mjs`). Changements du couloir : 61, 56, 27, 31, 50. Plus long calme : 89, 110, 112, 82, 60 tics. Aucun
+  épisode figé. Dans les cinq graines, l'épingle tombe d'elle-même, car sa cible a été prise.
+- Allocation du suivi sans événement (`node --expose-gc releve-alloc.mjs`) : 200 000 appels, 0 événement, **0 ramassage**.
+  Durée : 0,0009 ms par appel, sur la maille de 60 × 20.
+- `nice -n 19 npm test` au départ (57fbcc8) : 1 051 essais, 1 031 réussis, 20 échecs, en 7 min 19 s.
+- `nice -n 19 npm test` final (6ae3c8f + modele.md) : 1 058 essais, 1 038 réussis, **20 échecs**, en 9 min 18 s. Ce sont
+  les mêmes 20 noms qu'au départ (listes triées comparées par `diff` : identiques). Les quatre de la dette (décision 31)
+  en font partie. Aucun essai neuf n'échoue.
+- `npm run verifier` : « vérification : 158 fichiers, syntaxe correcte ».
+
+### Critères portés (§ 7.2), relus à 6ae3c8f
+
+| Critère | Tenu ? | Commande et constat |
+|---|---|---|
+| J2-01 a, b, e, f | oui | `npm test` : verts. |
+| J2-01 c | **non** | `npm test` : « J2-01 c » en échec. Décision 43 au directeur, avec la grille du second passage. |
+| J2-01 d | **non** | `npm test` : « J2-01 d » en échec, déjà au départ (57fbcc8). La contre-épreuve le disait vert à 69be445. Il a régressé dans un passage précédent, pas dans celui-ci. Cause non cherchée : hors du travail confié. |
+| J2-02 a | **non** | `nice -n 19 node tools/percee.mjs` : 0 percée sur 20 (parois égales). |
+| J2-02 b, fonction de relevé | oui | `npm test` : les 7 essais « J2-02 b » sont verts, et les mutations sont détectées. Le relevé sur les parties de l'expert est au lot L. |
+| J2-04 (a ; b, part de 0a) | oui | `npm test` : 4 essais verts. |
+| J2-05 | oui, dans `npm test` | 4 essais verts. Les deux assertions sans essai relevées par la contre-épreuve (puits rallumé, épingle d'Azur 60 tics avant) ne sont pas rejouées ici. |
+| J2-06 | **non** | `npm test` : les deux essais de la part rendue (0,760 et 0,570) sont en échec, comme au départ. Calcul au directeur (rapport de la tâche 6). |
+| J2-08 a à g | oui | `npm test` : verts. |
+| J2-08 h | **non** | `npm test` : « J2-08 h » en échec, déjà au départ. |
+| J2-09 | oui | `npm test` : 7 essais verts. |
+| J2-10 a à d | oui | `npm test` : verts. La victoire de (d) est au lot L. |
+| J2-11 a, b | oui | `npm test` : 11 essais verts. |
+| J2-13 | oui | `npm test` : 9 essais « J2-13 » verts. |
+| J2-42 | **non** | Rien n'est publié (rapport de la tâche 8, « Au directeur », point 5). Ce passage ne l'a pas fait. |
+| J2-43 a, scènes | publié, non rejoué | Rapport de la tâche 9. Non rejoué ici. |
+| J2-43 b | **non** | `nice -n 19 node --expose-gc tools/alloc.mjs --scene contact --chauffe 2000 --tics 5000 --profil 0` : 400 808 octets pour un seuil de 18 632, 0 ramassage. `tools/desopt.mjs --scene contact --tics 6000` : 0 après le tic 1 000. `--scene duelMiroir` : 2 (`ecrireStructures` vers le tic 1 600, `etapeObjectifs` vers le tic 5 100). |
+| J2-43 f | **non** (sous charge) | `nice -n 19 node tools/perf.mjs --trame --cellules 7000 --executions 3 --appels 3000` : moyenne 0,295 ms, pour un seuil de 0,2. Charge 5,7. |
+| J2-44 | oui, pour ses assertions | `node --test tests/trame-j2.test.mjs tests/frontiere.test.mjs tests/jumelle.test.mjs tests/commandes-j2.test.mjs` : 36 essais, 2 échecs, déjà au départ, et hors des assertions de J2-44 : « souches (J2, § 3.11) … » (`deciderRivale : rien`, 2 !== 0) et « restaurerPartie : un état de versionEtat 1 … ». Le second relève de la tâche 1, pas de J2-44. |
+
+### Écarts
+
+1. **Événements du relevé hors du monde.** Le cahier écrit `releverEpisodes(evenements)`, mais les événements du monde
+   (§ 3.6) ne portent ni la pose, ni le retrait d'une épingle, ni les cellules du couloir. Ce passage n'ajoute pas de
+   code d'événement : la table du § 3.6 et la trame ne changent pas. Le suivi range des événements propres au relevé,
+   hors de la partie. L'arène (lot L) doit appeler `suivreEpisodes` après chaque tic.
+2. **Essais ajoutés après une mutation.** Deux essais (4e9b6e5) ont été écrits après le code, encore non commis, parce
+   que les mutations 3 et 4 passaient les cinq premiers. Ils sont commis avant le code et échouent sous les mutations.
+   Aucun essai n'est affaibli.
+
+### Au directeur
+
+1. **Lecture de « figé »** (Choix de ce passage, docs/v2/modele.md, § 3.12) :
+   - le calme se compte en tics écoulés ; plus de 600 fige, 600 tout juste ne fige pas ;
+   - un « changement de propriétaire » est toute différence de `proprio` dans le couloir : prise, mort ou naissance, de
+     l'une ou l'autre souche ;
+   - le couloir est celui de (organisme, souche visée), partagé par deux épingles de même cible ;
+   - un épisode ouvert à la fin de la partie compte jusqu'à la fin, marqué `coupe`.
+
+   Proposition : adopter. Autre lecture possible : ne compter que les cellules prises à la souche mordue. Ce serait alors
+   une ligne du suivi, sans autre changement.
+2. **Branchement dans l'arène** : `suivreEpisodes` coûte une passe sur la maille par épisode ouvert et par tic. Mesuré :
+   0,0009 ms sur 60 × 20, sans allocation. Proposition : L l'appelle après chaque tic des parties de Premier contact de
+   J2-32, puis `cloreSuivi` et `releverEpisodes`.
+3. **J2-01 d** est en échec à la base de ce passage. La contre-épreuve l'avait vu vert à 69be445. Proposition : une
+   bissection de 69be445 à 57fbcc8, au prochain passage de 0a.
