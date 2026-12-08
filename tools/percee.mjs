@@ -1,24 +1,43 @@
 // PLASMODE v2 — mesure de J2-02 a, la percée (cahier du jalon 2, § 2.3, J2-02 a ; repli « Contact » du § 2.4 : r0 puis kC
-// par pas de 10 %). Scène contact, Morsure du corps 1 dès le tic 0 (morsure [1, morsure2]), b = 0,15, 1 200 tics par
-// graine. **Choix** de définition du cahier : x0 est le plus petit x du corps 2 au tic du premier contact (une cellule du
-// corps 1 voisine d'une cellule du corps 2) ; la percée est le premier tic où une cellule du corps 1 a x ≥ x0 + 5. La durée
-// se compte en pouls (60 tics) du premier contact à la percée ; une graine sans percée en 1 200 tics est comptée à part.
-// Seuil du cahier : moyenne dans [5 ; 15] pouls à parois égales ; avec --paroi2 1.5, au moins 1,5 fois celle des parois
-// égales. Mesure sans temps (aucun verdict de temps).
+// par pas de 10 %), et grille de la décision 55 (échelle de la perte du contact). Scène contact, Morsure du corps 1 dès le
+// tic 0 (morsure [1, morsure2]), b = 0,15, 1 200 tics par graine. **Choix** de définition du cahier : x0 est le plus petit x
+// du corps 2 au tic du premier contact (une cellule du corps 1 voisine d'une cellule du corps 2) ; la percée est le premier
+// tic où une cellule du corps 1 a x ≥ x0 + 5. La durée se compte en pouls (60 tics) du premier contact à la percée ; une
+// graine sans percée en 1 200 tics est comptée à part. Seuil du cahier : moyenne dans [5 ; 15] pouls à parois égales ; avec
+// --paroi2 1.5, au moins 1,5 fois celle des parois égales. Mesure sans temps (aucun verdict de temps).
 //
-//   node tools/percee.mjs [--paroi2 1] [--morsure2 0] [--r0 1] [--kC 0.1] [--graines 1-20] [--tics 1200] [--json]
+//   node tools/percee.mjs [--paroi2 1] [--morsure2 0] [--r0 1] [--kC 0.1] [--force 0] [--graines 1-20] [--tics 1200] [--json]
+//   node tools/percee.mjs --grille --points "r0,kC[,force];…" [--graines 1-20] [--essais]
 //
-// --r0, --kC : les valeurs du repli (REGLAGE_CONTACT de contact.js), celles du cahier par défaut.
+// --r0, --kC, --force : les valeurs du repli et des grilles (REGLAGE_CONTACT de contact.js), celles du cahier par défaut.
+// --appel1 X : diagnostic hors cahier (décision 55, rapport du lot 0a) : l'Appel du tic 0 du corps 1 vise (X, 10) au lieu
+// de (29, 10) ; jamais pour juger J2-02 a.
+// --grille : pour chaque point de --points, une ligne JSON : J2-02 a à parois égales et à paroi 2 = 1,5 (percées, moyenne,
+// graines sans percée) ; J2-01 c mesuré comme son essai (graine 1, veine de 900 tenue, Morsure du corps 2 : cellules du
+// bord perdues en 10 pouls après le premier contact, seuil ≥ 10) ; J2-01 d mesuré comme son essai refondu par la décision
+// 55 (graine 1, veine de 400 posée au tic 0, Morsure du corps 1 : cellules de la veine imposée, y = 10, x de 35 à 54,
+// perdues en 20 pouls, seuil 0), avec le nombre de pas où une cellule de cette veine est au contact et son calibre au
+// premier contact ; avec --essais, l'issue des essais J2-01 a à f de tests/contact.test.mjs rejoués à ce point
+// (tools/reglage-contact.mjs ; J2-01 f compare à CONTACT.kC, la constante du cahier, et tombe par construction à un autre
+// kC). « tient » : J2-01 c et d à leur seuil, toutes les graines percent dans les deux batteries, moyenne à parois égales
+// dans [5 ; 15] et rapport ≥ 1,5 (**Choix** de ce relevé : une graine sans percée en 1 200 tics fait manquer J2-02 a).
 
 import { avancer } from '../src/logique/monde.js';
 import { sceneContact } from '../src/logique/scenes.js';
 import { REGLAGE_CONTACT, CONTACT } from '../src/logique/contact.js';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 function lireArgs(argv) {
-  const a = { paroi2: 1, morsure2: 0, r0: CONTACT.r0, kC: CONTACT.kC, force: REGLAGE_CONTACT.force, souche2: 2, graines: '1-20', tics: 1200, json: false };
+  const a = { paroi2: 1, morsure2: 0, r0: CONTACT.r0, kC: CONTACT.kC, force: REGLAGE_CONTACT.force, souche2: 2, graines: '1-20', tics: 1200, json: false,
+    appel1: null, grille: false, points: null, essais: false };
   for (let k = 0; k < argv.length; k++) {
     const n = argv[k];
     if (n === '--json') { a.json = true; continue; }
+    if (n === '--grille') { a.grille = true; continue; }
+    if (n === '--essais') { a.essais = true; continue; }
+    if (n === '--appel1') { a.appel1 = +argv[++k]; continue; }
+    if (n === '--points') { a.points = argv[++k]; continue; }
     const v = argv[++k];
     if (n === '--paroi2') a.paroi2 = +v; else if (n === '--morsure2') a.morsure2 = +v; else if (n === '--r0') a.r0 = +v;
     else if (n === '--kC') a.kC = +v; else if (n === '--force') a.force = +v; else if (n === '--souche2') a.souche2 = +v; else if (n === '--graines') a.graines = v; else if (n === '--tics') a.tics = +v;
@@ -33,8 +52,10 @@ function graines(texte) {
 }
 
 /** Une partie : { graine, t0, x0, tp, pouls (ou null), mortes1, mortes2 }. */
-export function mesurerPercee(graine, { paroi2 = 1, morsure2 = 0, souche2 = 2, tics = 1200 } = {}) {
+export function mesurerPercee(graine, { paroi2 = 1, morsure2 = 0, souche2 = 2, tics = 1200, appel1 = null } = {}) {
   const { monde, orgs } = sceneContact({ graine, paroi: [1, paroi2], morsure: [1, morsure2], souche2, bruitLongueur: 0.15 });
+  // (diagnostic hors cahier : l'Appel du corps 1, la première commande en attente, vise (appel1, 10))
+  if (appel1 !== null) monde.attente[0].x = appel1;
   const L = monde.L, [a, b] = orgs;
   const xMin = org => { let v = Infinity; for (let s = 0; s < org.n; s++) v = Math.min(v, org.liste[s] % L); return v; };
   const xMax = org => { let v = -1; for (let s = 0; s < org.n; s++) v = Math.max(v, org.liste[s] % L); return v; };
@@ -51,12 +72,95 @@ export function mesurerPercee(graine, { paroi2 = 1, morsure2 = 0, souche2 = 2, t
   return { graine, t0, x0, tp, pouls: tp >= 0 ? (tp - t0) / 60 : null, mortes1: a.etatJ2.contact.mortes, mortes2: b.etatJ2.contact.mortes };
 }
 
+/** Les deux corps se touchent-ils (une cellule du corps 1 voisine d'une cellule du corps 2) ? */
+function touchent(monde, a) {
+  for (let s = 0; s < a.n; s++) { const i = a.liste[s]; for (let d = 0; d < 8; d++) if (monde.proprio[i + monde.voisin[d]] === 2) return true; }
+  return false;
+}
+
+/** Cellules de `org` mortes aux pas de contact (étape contacts) depuis le tic t0, parmi celles que `filtre` retient. */
+function suivrePertes(monde, org, filtre) {
+  const x = monde.etapes.find(e => e.nom === 'contacts'), f = x.fonction, pertes = [];
+  x.fonction = m => {
+    const avant = []; for (let a = 0; a < org.n; a++) if (filtre(org.liste[a])) avant.push(org.liste[a]);
+    f(m);
+    pertes.push({ tic: m.tic, n: avant.filter(i => m.proprio[i] !== org.id).length });
+  };
+  return pertes;
+}
+
+/** J2-01 c, comme son essai : cellules du bord capillaire (corps 1) perdues en 10 pouls après le premier contact. */
+export function mesurerFrontVeine(graine = 1) {
+  const { monde, orgs } = sceneContact({ graine, veine: 900, tenirVeine: true, morsure: [0, 1] });
+  const pertes = suivrePertes(monde, orgs[0], () => true);
+  while (!touchent(monde, orgs[0])) { avancer(monde); monde.evenements.length = 0; if (monde.tic >= 1200) return { t0: -1, perdues: 0 }; }
+  const t0 = monde.tic;
+  while (monde.tic < t0 + 600) { avancer(monde); monde.evenements.length = 0; }
+  return { t0, perdues: pertes.filter(p => p.tic >= t0).reduce((s, p) => s + p.n, 0) };
+}
+
+/**
+ * J2-01 d, comme son essai refondu (décision 55) : cellules de la veine imposée (y = 10, x de 35 à 54) du corps 2 perdues en
+ * 20 pouls après le premier contact ; et les pas où l'une d'elles est au contact (champ 21), le calibre de la veine au
+ * premier contact (min et max des arêtes vers l'est tenues par le corps 2), le plus grand x du corps 1.
+ */
+export function mesurerTronc(graine = 1) {
+  const { monde, orgs } = sceneContact({ graine, veine: 400, morsure: [1, 0] });
+  const L = monde.L, veine = i => ((i / L) | 0) === 10 && i % L >= 35 && i % L <= 54;
+  const pertes = suivrePertes(monde, orgs[1], veine);
+  while (!touchent(monde, orgs[0])) { avancer(monde); monde.evenements.length = 0; if (monde.tic >= 1200) return { t0: -1, perdues: 0 }; }
+  const t0 = monde.tic;
+  let Dmin = Infinity, Dmax = 0, pasVeine = 0, xMax1 = 0;
+  for (let x = 35; x < 54; x++) { const i = 10 * L + x; if (monde.proprio[i] === 2 && monde.proprio[i + 1] === 2) { Dmin = Math.min(Dmin, monde.D[4 * i]); Dmax = Math.max(Dmax, monde.D[4 * i]); } }
+  while (monde.tic < t0 + 1200) {
+    avancer(monde); monde.evenements.length = 0;
+    for (let s = 0; s < orgs[0].n; s++) xMax1 = Math.max(xMax1, orgs[0].liste[s] % L);
+    if (monde.tic % 10 === 2) { let v = 0; for (let x = 35; x <= 54; x++) if (monde.contactN[10 * L + x] !== 0 && monde.proprio[10 * L + x] === 2) v = 1; pasVeine += v; }
+  }
+  return { t0, perdues: pertes.filter(p => p.tic >= t0).reduce((s, p) => s + p.n, 0), pasVeine, Dcontact: [Math.round(Dmin), Math.round(Dmax)], xMax1 };
+}
+
+/** Une batterie de percée : { percees, moyenne, sans }. */
+function batterie(gs, options) {
+  const res = gs.map(g => mesurerPercee(g, options));
+  const p = res.filter(r => r.pouls !== null), moy = p.length ? p.reduce((s, r) => s + r.pouls, 0) / p.length : null;
+  return { percees: p.length, moyenne: moy === null ? null : Math.round(moy * 100) / 100, sansPercee: res.length - p.length, sansContact: res.filter(r => r.t0 < 0).length };
+}
+
+/** Les essais J2-01 a à f rejoués au point (r0, kC, force), par le préchargement tools/reglage-contact.mjs. */
+function essais(r0, kC, force) {
+  const racine = fileURLToPath(new URL('..', import.meta.url));
+  let sortie;
+  try {
+    sortie = execFileSync(process.execPath, ['--import', './tools/reglage-contact.mjs', '--test', '--test-reporter=tap', '--test-name-pattern=^J2-01 [a-f] :', 'tests/contact.test.mjs'],
+      { cwd: racine, env: { ...process.env, PLASMODE_CONTACT: `${r0},${kC},${force}` }, encoding: 'utf8' });
+  } catch (e) { sortie = e.stdout || ''; }
+  const issue = {};
+  for (const l of sortie.split('\n')) { const m = /^(not ok|ok) \d+ - J2-01 ([a-f]) :/.exec(l); if (m) issue[m[2]] = m[1] === 'ok'; }
+  return issue;
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const args = lireArgs(process.argv.slice(2));
-  REGLAGE_CONTACT.r0 = args.r0; REGLAGE_CONTACT.kC = args.kC; REGLAGE_CONTACT.force = args.force;
-  const res = graines(args.graines).map(g => mesurerPercee(g, args));
-  if (args.json) for (const r of res) console.log(JSON.stringify(r));
-  const p = res.filter(r => r.pouls !== null), moy = p.length ? p.reduce((s, r) => s + r.pouls, 0) / p.length : null;
-  console.log(JSON.stringify({ paroi2: args.paroi2, morsure2: args.morsure2, souche2: args.souche2, force: args.force, r0: args.r0, kC: args.kC, parties: res.length, percees: p.length,
-    moyennePouls: moy === null ? null : Math.round(moy * 100) / 100, sansContact: res.filter(r => r.t0 < 0).length }));
+  if (args.grille) {
+    if (!args.points) throw new RangeError('percee.mjs : --grille sans --points');
+    const gs = graines(args.graines);
+    for (const texte of args.points.split(';')) {
+      const [r0, kC, force = 0] = texte.split(',').map(Number);
+      REGLAGE_CONTACT.r0 = r0; REGLAGE_CONTACT.kC = kC; REGLAGE_CONTACT.force = force;
+      const egales = batterie(gs, { ...args, paroi2: 1 }), chitine = batterie(gs, { ...args, paroi2: 1.5 });
+      const c = mesurerFrontVeine(1), d = mesurerTronc(1);
+      const percee = egales.sansPercee === 0 && chitine.sansPercee === 0 && egales.moyenne >= 5 && egales.moyenne <= 15 && chitine.moyenne >= 1.5 * egales.moyenne;
+      const ligne = { r0, kC, force, egales, chitine, c, d, tient: { J2_02a: percee, c: c.perdues >= 10, d: d.t0 >= 0 && d.perdues === 0 } };
+      if (args.essais) ligne.essais = essais(r0, kC, force);
+      console.log(JSON.stringify(ligne));
+    }
+  } else {
+    REGLAGE_CONTACT.r0 = args.r0; REGLAGE_CONTACT.kC = args.kC; REGLAGE_CONTACT.force = args.force;
+    const res = graines(args.graines).map(g => mesurerPercee(g, args));
+    if (args.json) for (const r of res) console.log(JSON.stringify(r));
+    const p = res.filter(r => r.pouls !== null), moy = p.length ? p.reduce((s, r) => s + r.pouls, 0) / p.length : null;
+    console.log(JSON.stringify({ paroi2: args.paroi2, morsure2: args.morsure2, souche2: args.souche2, force: args.force, r0: args.r0, kC: args.kC, appel1: args.appel1, parties: res.length, percees: p.length,
+      moyennePouls: moy === null ? null : Math.round(moy * 100) / 100, sansContact: res.filter(r => r.t0 < 0).length }));
+  }
 }
