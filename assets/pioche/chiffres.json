@@ -174,6 +174,24 @@
     "cellules": 65.25,
     "matiere": 225.33551115933483,
     "nourriture": 817.0798157046275
+   },
+   "critere900": {
+    "decision": 47,
+    "commit": "8ea22e7",
+    "graines": 20,
+    "sansPaire": [],
+    "cellules": {
+     "gain": 0.07967519384577813,
+     "min": -0.11991199119911991,
+     "max": 0.24438573315719947
+    },
+    "matiere": {
+     "gain": 0.1966989365940682,
+     "min": 0.045828078559593984,
+     "max": 0.3920019113129688
+    },
+    "atteint": true,
+    "verdict": "atteint"
    }
   },
   "2": {
@@ -191,6 +209,24 @@
     "cellules": 0,
     "matiere": 0,
     "nourriture": 0
+   },
+   "critere900": {
+    "decision": 47,
+    "commit": "8ea22e7",
+    "graines": 20,
+    "sansPaire": [],
+    "cellules": {
+     "gain": 0,
+     "min": 0,
+     "max": 0
+    },
+    "matiere": {
+     "gain": 0,
+     "min": 0,
+     "max": 0
+    },
+    "atteint": false,
+    "verdict": "manqué"
    }
   }
  }

@@ -85,8 +85,8 @@ tirée battement par battement n'est pas lue par la mesure (voir le rapport du l
 | Largeur | Filamenteuse | tics jusqu'à gisementAtteint (avancee), 20/20 atteints | 1 060 | 1 117,5 | −5,1 % [−14,4 ; 4,1] | manque |
 | Largeur | Nappe | idem, 20/20 atteints | 2 132 | 1 117,5 | +90,8 % [80,1 ; 101,5] | tenu |
 | Largeur | Éclaireuse | idem, 20/20 atteints | 1 117,5 | 1 117,5 | 0 (identique graine à graine) | manque |
-| Métabolisme | Fermentation | chiffres à 900 s (c) : publiés, jugés au J3 | +65,3 cellules, +225,3 matière, +817,1 nourriture | | | publié |
-| Métabolisme | Charognard | idem | 0 / 0 / 0 | | | publié |
+| Métabolisme | Fermentation | critère des 900 s (décision 47) : gain apparié ≥ 15 % de cellules ou de matière (§ ci-dessous) | matière 1 370,9, cellules 884,2 | matière 1 145,6, cellules 818,95 | matière +19,7 % [4,6 % ; 39,2 %], cellules +8,0 % [−12,0 % ; 24,4 %] | tenu (matière) |
+| Métabolisme | Charognard | idem | identique au sauvage graine à graine | | 0 % | manque |
 
 Notes de lecture :
 - Rythme : disqueNourri n'a pas de Pont visible à 150 s ; dans les 80 parties, l'arène coupe la cellule de la veine de
@@ -108,3 +108,27 @@ Charognard (b, provisoire). Le retrait est arrêté par le directeur.
 assets/pioche/<locus>-<allele>-A.png (sauvage) et -B.png (allèle), graine 1, 300 s, place de référence, objectif
 ouvrage, joueur scripté, même échelle (4 pixels par cellule), rendu de tools (image de la maille, pas la peau). Les onze
 planches A sont la même image (le sauvage de la graine 1), copiée sous chaque nom pour que chaque paire se lise seule.
+
+## Critère des 900 s de Métabolisme (second passage du J2, 08/12 ; décision 47)
+
+Décision 47 du directeur : « gain d'au moins 15 % de cellules ou de matière à 900 s, allèle contre sauvage, 20 graines
+appariées ». Lecture codée (tools/alleles.mjs, `critereMetabolisme`, essai tests/alleles-metabolisme.test.mjs) : pour
+chaque grandeur, gain = moyenne des différences appariées (allèle − sauvage, graine par graine) / moyenne du sauvage ;
+entre crochets, le plus petit et le plus grand écart relatif d'une graine ((a − s)/s). Le critère vaut si l'un des deux
+gains atteint 0,15 sur 20 graines appariées.
+
+Parties rejouées sur 8ea22e7 (place de référence, objectif ouvrage, joueur scripté, 9 000 tics, graines 1 à 20) :
+`nice -n 19 node tools/alleles.mjs parties --locus L --allele A --graines 1-10|11-20 --tics 9000 --sortie …` pour le
+sauvage (L = −1), Fermentation (4, 1) et Charognard (4, 2), six tranches lancées ensemble : environ 2 min de mur, **sous
+charge** (4 cœurs partagés). Le jugement vient de `critereMetabolisme` sur ces sorties ; il est écrit dans
+assets/pioche/chiffres.json (clé `critere900` de 4/1 et 4/2 ; les clés t300, t600, t900 restent celles du premier passage).
+
+| Allèle | cellules : gain [min ; max] | matière : gain [min ; max] | Verdict |
+|---|---|---|---|
+| Fermentation | +7,97 % [−11,99 % ; +24,44 %] | **+19,67 %** [+4,58 % ; +39,20 %] | tenu (matière) |
+| Charognard | 0 [0 ; 0] | 0 [0 ; 0] | manque |
+
+Charognard donne exactement le sauvage sur les 20 graines (comme au premier passage). Cause non mesurée ici ;
+hypothèse à vérifier : son effet (la richesse des détritus) ne s'exerce pas sur cette place pendant ces parties. Chiffres du joueur scripté, à rejouer avec
+l'expert du lot L ; aucun seuil n'est recalé.
+
