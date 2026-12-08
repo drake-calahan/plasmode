@@ -85,14 +85,14 @@ export function tableau(monde, X, S) {
   // terminaux, nœud du cœur, empreinte des murs (lue seulement quand les chemins peuvent être refaits) ; et résistance
   // totale
   const sig = X.sig; sig[0] = melanger(melanger(0x811c9dc5 | 0, nO), nLp);
-  for (let k = 0; k < X.nL; k++) if (comp[lA[k]] === pr) signerLiaison(X, k);
+  for (let k = 0; k < X.nL; k++) if (comp[lA[k]] === pr) signerLiaison(X, k, S);
   for (let a = 0; a < nt; a++) signer(sig, termSite[a]);
   signer(sig, coeurO >= 0 ? nCell[X.noeudCoeur] : -1);
   const jamais = S[E_C_PASSE] < 0, due = jamais || S[E_PASSE] - S[E_C_PASSE] >= P.tableauPeriode;
   if (due) {
     X.mursEmpreinte = empreinteMurs(monde); signer(sig, X.mursEmpreinte);
     if (X.mursEmpreinte !== X.sitesMurs) X.sitesVersion = -1;     // les amas de gisements dépendent des murs : index refait à la passe suivante
-    if (jamais || cheminsChanges(X, S, P)) { chemins(monde, X, S, nO, nt, coeurO); S[E_C_SIG] = sig[0]; S[E_C_RES] = som[4]; S[E_C_PASSE] = S[E_PASSE]; S[E_C_TIC] = X.tic; }
+    if (jamais || cheminsChanges(X)) { chemins(monde, X, S, nO, nt, coeurO); S[E_C_SIG] = sig[0]; S[E_C_RES] = som[4]; S[E_C_PASSE] = S[E_PASSE]; S[E_C_TIC] = X.tic; }
   }
   S[TB + M.calculChemins] = S[E_C_TIC];
   const acm = S[E_C_ACM], sArb = S[E_C_ARB];
@@ -111,15 +111,20 @@ function sommerSegment(X, s) { const som = X.somme; som[1] += X.sLen[s]; som[0] 
 // liaison k de la composante principale : longueur de l'ossature, et des ponts (rend 1 pour un pont qui isole un gisement)
 function sommerLiaison(X, k) { const som = X.somme, l = X.lLen[k]; som[2] += l; if (X.lPont[k] && X.lIsole[k] >= 1) { som[3] += l; return 1; } return 0; }
 function fragilite(X, S, nPont, nLp) { const som = X.somme; S[E_TB + M.fragilite] = som[2] > 0 ? som[3] / som[2] : -1; S[E_TB + M.fragiliteLiaisons] = nPont / nLp; }
-// signature de la liaison k (forme : extrémités, nombre de segments, longueur au huitième de cellule) et résistance totale
-function signerLiaison(X, k) {
-  const sig = X.sig, lA = X.lA, lB = X.lB, nCell = X.nCell; X.somme[4] += X.lRes[k];
+// signature de la liaison k (forme : extrémités, nombre de segments, longueur au huitième de cellule) et résistance totale ;
+// et, pour cheminsChanges, la dérive de la résistance cumulée jusqu'ici à celle du cache (la valeur du dernier appel est
+// celle de la résistance totale : tableau l'appelle au moins une fois avant, nLp > 0) et la signature du cache recopiée
+// en entier (un entier 32 bits, ou −1)
+function signerLiaison(X, k, S) {
+  const sig = X.sig, lA = X.lA, lB = X.lB, nCell = X.nCell, som = X.somme; som[4] += X.lRes[k];
   sig[0] = melanger(melanger(melanger(melanger(sig[0], nCell[lA[k]]), nCell[lB[k]]), X.lDeb[k + 1] - X.lDeb[k]), Math.round(X.lLen[k] * 8));
+  const r = som[4], c = S[E_C_RES]; X.derive[0] = Math.abs(r - c) > X.P.tableauDerive * c ? 1 : 0; X.sigCache[0] = S[E_C_SIG];
 }
 function signer(sig, x) { sig[0] = melanger(sig[0], x); }
-// (appelée une passe sur tableauPeriode, elle n'est pas intégrée à tableau : elle reçoit P et non la dérive, un nombre
-// décimal qui serait mis en boîte sur le tas à chaque appel)
-function cheminsChanges(X, S, P) { const r = X.somme[4]; return X.sig[0] !== S[E_C_SIG] || Math.abs(r - S[E_C_RES]) > P.tableauDerive * S[E_C_RES]; }
+// (appelée une passe sur tableauPeriode, souvent sans code compilé : elle ne lit que des entiers, décision 60 du cahier du
+// jalon 2 ; la signature et le cache par mots de 16 bits, la dérive jugée par signerLiaison. Elle lisait les décimaux de
+// la résistance et du cache, et une signature hors des petits entiers, qu'elle mettait en boîte : 32 à 128 octets)
+function cheminsChanges(X) { return X.sig16[0] !== X.sigCache16[0] || X.sig16[1] !== X.sigCache16[1] || X.derive[0] !== 0; }
 
 // Chemins entre terminaux : moindre résistance (Σ L/D des liaisons) depuis chacun, longueur de ces chemins, passage
 // par le nœud du cœur ; arbre couvrant minimal des gisements (Prim) et distances le long de l'arbre. Garde leurs sommes.

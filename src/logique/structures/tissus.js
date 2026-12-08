@@ -96,8 +96,10 @@ export function avancees(monde, X) {
 
 const I_PART = attribut(T_ISTHME, 'part'), I_MASSE = attribut(T_ISTHME, 'masse'), I_LARG = attribut(T_ISTHME, 'largeur'), I_X = attribut(T_ISTHME, 'x'), I_Y = attribut(T_ISTHME, 'y');
 // Les étapes sont des fonctions à part (voir lignes.js, empreintes : boucles chaudes et chemins rares séparés).
+// isthmes, appelée une fois par passe, ne lit que des entiers (décision 60 du cahier du jalon 2) : sans code compilé, elle
+// mettait en boîte la biomasse lue (16 octets à chaque passe) ; elle lit le drapeau entier biomasseVive (analyse.js).
 export function isthmes(monde, X) {
-  const n = X.nCellules, masse = X.biomasse; if (n === 0 || !(masse > 0)) return;
+  const n = X.nCellules; if (n === 0 || X.biomasseVive === 0) return;
   if (eroder(monde, X) >= n) return;                         // tout est érodé : aucun noyau
   const nSig = noyaux(monde, X);
   if (nSig >= 2) partsIsthme(monde, X, nSig);

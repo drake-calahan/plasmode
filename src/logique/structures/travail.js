@@ -30,7 +30,7 @@ class Travail {
     // les deux 4-voisines que longe la diagonale d (d ≥ 4) : i + dOx[d] et i + dOy[d]
     this.dOx = Int32Array.from(VX); this.dOy = Int32Array.from(VY, v => v * L);
     // organisme en cours
-    this.id = 0; this.passe = 0; this.tic = 0; this.Thi = 0; this.Tlo = 0; this.epais = 0; this.epaisBas = 0; this.nCellules = 0; this.biomasse = 0; this.coeur = -1; this.premiereTic = -1;
+    this.id = 0; this.passe = 0; this.tic = 0; this.Thi = 0; this.Tlo = 0; this.epais = 0; this.epaisBas = 0; this.nCellules = 0; this.biomasse = 0; this.biomasseVive = 0; this.coeur = -1; this.premiereTic = -1;
     // débordements de la passe en cours (recopiés dans l'état de l'organisme à la fin de sa passe) ; debordeType[t] = 1 :
     // une capacité a débordé pour le type t, le suivi n'annonce rien de neuf pour lui à cette passe
     this.debordeNoeuds = 0; this.debordeSegments = 0; this.debordeFaces = 0; this.debordeCandidats = 0; this.debordeCellulesCand = 0; this.debordeNoyaux = 0;
@@ -89,6 +89,9 @@ class Travail {
     this.pairesNoyaux = I(2 * 4 * P.maxNoyaux); this.regVu = U(P.maxNoyaux + 1); this.regPile = I(P.maxNoyaux + 1);
     // --- tableau de bord ---
     this.somme = F(5); this.sig = I(1);                   // sommes décimales et signature de l'ossature (tableau.js)
+    // décision 60 du cahier du jalon 2 : ce que cheminsChanges compare, en entiers que tout étage du moteur lit sans boîte
+    // (signature du cache recopiée et dérive jugée par signerLiaison ; signatures lues par mots de 16 bits)
+    this.sigCache = I(1); this.sig16 = new Uint16Array(this.sig.buffer); this.sigCache16 = new Uint16Array(this.sigCache.buffer); this.derive = U(1);
     this.oIdx = I(CN); this.oNoeud = I(CN); this.oDeb = I(CN + 1); this.oLien = I(2 * CS); this.oAutre = I(2 * CS); this.oPos = I(CN);
     this.hk = F(2 * CS + 16); this.hv = I(2 * CS + 16); this.dist = F(CN); this.dlen = F(CN); this.regle = U(CN); this.cible = I(CN);
     this.dRes = F(T * T); this.dLen = F(T * T); this.dArbre = F(T * T); this.dTerm = F(T * T); this.term = I(T); this.termSite = I(T); this.dCoeurRes = F(T); this.primD = F(T); this.primP = I(T); this.primVu = U(T);
