@@ -109,6 +109,43 @@ test('expression (suiteActeII) : l\'onde avance de 4 cellules par pouls depuis l
   assert.equal(o.P.Qh, 3.95);
 });
 
+// Décision 62 du directeur (§ 0.10) : « l'expression en attente part au pouls qui suit la fin de l'onde ». À la fin de
+// pouls où l'onde couvre le corps, le corps garde un seul jeu et l'expression attend, même avec le prix au trésor ; elle
+// part à la fin de pouls suivante (60 tics plus tard).
+test('expression (suiteActeII) : l\'expression en attente part à la fin de pouls qui suit la fin de l\'onde, pas à la même (décision 62)', () => {
+  const P = creerPartie({ scene: 'suiteActeII', joueur: true, expression: { locus: 0, allele: 3 } }, { graine: 7 });
+  const m = mondeDe(P), o = m.organismes[1];
+  assert.ok(jusquA(P), 'la première expression a lieu');
+  o.etatJ2.expressionEnAttente = { locus: 1, allele: 2 };
+  const prix = prixExpression(m.etat.acte).quantite;
+  let tFin = -1;
+  for (let p = 1; p <= 40; p++) {
+    o.etat.coeurs[0].tresor[0] = prix;   // le prix est là à chaque fin de pouls : seul l'ordre des pouls retient l'expression
+    evenements(P);
+    avancerPartie(P, 60, { auDela: true });
+    const ev = evenements(P).filter(e => e.type === 'expression');
+    if (o.etatJ2.onde.depart < 0) {
+      tFin = m.tic - 1;
+      assert.equal(tFin % 60, 59, 'l\'onde finit en fin de pouls');
+      assert.equal(ev.length, 0, 'aucune expression à la fin de pouls où l\'onde finit');
+      assert.deepEqual(o.etatJ2.expressionEnAttente, { locus: 1, allele: 2 }, 'elle attend encore');
+      assert.equal(o.etatJ2.parametresExprimes.length, 1, 'le corps couvert garde un seul jeu pendant ce pouls');
+      assert.equal(o.genome[1], 0, 'le génome n\'a pas changé');
+      break;
+    }
+    assert.equal(ev.length, 0, `pouls ${p} : l'onde court, l'expression attend`);
+  }
+  assert.ok(tFin >= 0, 'l\'onde a fini');
+  o.etat.coeurs[0].tresor[0] = prix;
+  avancerPartie(P, 60, { auDela: true });
+  const e = evenements(P).find(x => x.type === 'expression');
+  assert.ok(e, 'l\'expression part au pouls suivant');
+  assert.equal(e.tic, tFin + 60, 'à la fin de pouls qui suit la fin de l\'onde');
+  assert.deepEqual([e.org, e.locus, e.allele], [1, 1, 2]);
+  assert.equal(o.etatJ2.expressionEnAttente, null);
+  assert.ok(o.etatJ2.onde.depart >= 0, 'une onde neuve part');
+});
+
 // un monde à notions ouvertes (exprimer comprise), acte II, avec un lieu
 function mondeOuvert() {
   const { monde, org } = sceneReference({ graine: 7, bruitLongueur: 0.15 });
