@@ -510,7 +510,8 @@ d'abord et commis (`1d596cd`), code ensuite (`92256ea`). Mesures de temps **sous
 
 ### 11.6 npm test, npm run verifier
 
-- Base (`1d596cd`, avant le code) : `nice -n 19 npm test` : 963 essais, 945 réussis, 18 échecs (ceux du § 10.5).
+- Base (`e827a34`, avant les essais de ce passage) : `nice -n 19 npm test` : 963 essais, 945 réussis, 18 échecs
+  (ceux du § 10.5).
 - Premier passage avec le code : 979 essais, 959 réussis, 20 échecs : les 18 de la base, plus n° 282 (etat.test) et
   n° 539 (modele.test), réparés (11.2).
 - `92256ea` : `nice -n 19 npm test` (236 s sous charge, charge 2,6 à la fin) : 979 essais, **961 réussis, 18 échecs**,
