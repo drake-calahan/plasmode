@@ -52,7 +52,10 @@ class Travail {
     this.siteDeb = I(G + 1); this.siteCells = I(N); this.gX = F(G); this.gY = F(G); this.gRayon = F(G); this.gTaille = I(G); this.gCentre = I(G); this.gCx = I(G); this.gCy = I(G); this.siteCentre = I(N).fill(-1);
     this.coupe = U(N); this.gVivant = U(G); this.gTouche = U(G); this.gNoeud = I(G).fill(-1); this.gMarque = I(G); this.celNourrie = U(N); this.celNourrieSt = I(N); this.gListe = I(G); this.lienDe = I(Math.max(G, CS));
     // distances entre gisements (arbre couvrant minimal) : −1 = pas encore calculée ; refaites avec les murs et les gisements
-    this.dGeo = new Float32Array(G * G).fill(-1); this.dLibre = new Int8Array(G * G).fill(-1); this.dGeoMurs = 0; this.dGeoValide = false; this.mursEmpreinte = 0; this.distances = creerDistances(L, H); this.sourceGeo = I(1);
+    this.dGeo = new Float32Array(G * G).fill(-1); this.dLibre = new Int8Array(G * G).fill(-1);
+    // distance de chaque paire de sites (s < t), rangée quand dLibre[i] vaut 2, recopiée par mots de 16 bits dans dTerm
+    // (sites.js, distancesSites : décision 60 du cahier du jalon 2)
+    this.dPaire = F(G * G); this.dPaire16 = new Uint16Array(this.dPaire.buffer); this.dGeoMurs = 0; this.dGeoValide = false; this.mursEmpreinte = 0; this.distances = creerDistances(L, H); this.sourceGeo = I(1);
     // --- graphe : proto-nœuds, nœuds, segments ---
     this.pnCell = I(CN); this.pnSite = I(CN); this.uf = I(CN); this.pnId = I(CN); this.nProto = 0;
     // cellules de chaque nœud, chaînées par assembler (les démentis les lisent toutes) : ncTete[v], la première du nœud v
@@ -69,6 +72,8 @@ class Travail {
     this.nL = 0; this.lA = I(CS); this.lB = I(CS); this.lLen = F(CS); this.lRes = F(CS); this.lQ = F(CS); this.lVol = F(CS); this.lPont = U(CS); this.lIsole = I(CS); this.lDeb = I(CS + 1); this.lSegs = I(CS);
     // faces : étiquettes par cellule (0 non vue, −1 extérieur, 1..CF faces)
     this.face = I(N); this.nF = 0; this.fAire = I(CF + 2); this.fMur = I(CF + 2); this.fFood = I(CF + 2); this.fCorps = I(CF + 2); this.fRival = I(CF + 2); this.fVide = I(CF + 2); this.fSx = F(CF + 2); this.fSy = F(CF + 2);
+    // en mots de 16 bits, et le périmètre d'une face sommé par segmentMaille (mailles.js, boucles : décision 60 du cahier du jalon 2)
+    this.fSx16 = new Uint16Array(this.fSx.buffer); this.fSy16 = new Uint16Array(this.fSy.buffer); this.perim = F(1); this.perim16 = new Uint16Array(this.perim.buffer);
     this.fDeb = I(CF + 2); this.fSegs = I(2 * CS); this.fPos = I(CF + 2); this.sF1 = I(CS); this.sF2 = I(CS);
     // composantes du corps (liaisons par les arêtes vivantes, D > 0)
     this.cLab = I(N); this.nCompCorps = 0; this.corpsPrincipal = -1; this.cTaille = I(N); this.cSx = F(N); this.cSy = F(N);
@@ -94,7 +99,7 @@ class Travail {
     this.sigCache = I(1); this.sig16 = new Uint16Array(this.sig.buffer); this.sigCache16 = new Uint16Array(this.sigCache.buffer); this.derive = U(1);
     this.oIdx = I(CN); this.oNoeud = I(CN); this.oDeb = I(CN + 1); this.oLien = I(2 * CS); this.oAutre = I(2 * CS); this.oPos = I(CN);
     this.hk = F(2 * CS + 16); this.hv = I(2 * CS + 16); this.dist = F(CN); this.dlen = F(CN); this.regle = U(CN); this.cible = I(CN);
-    this.dRes = F(T * T); this.dLen = F(T * T); this.dArbre = F(T * T); this.dTerm = F(T * T); this.term = I(T); this.termSite = I(T); this.dCoeurRes = F(T); this.primD = F(T); this.primP = I(T); this.primVu = U(T);
+    this.dRes = F(T * T); this.dLen = F(T * T); this.dArbre = F(T * T); this.dTerm = F(T * T); this.dTerm16 = new Uint16Array(this.dTerm.buffer); this.term = I(T); this.termSite = I(T); this.dCoeurRes = F(T); this.primD = F(T); this.primP = I(T); this.primVu = U(T);
     // --- candidats d'une passe ---
     this.nCand2 = 0; this.nPaires = 0; this.nNoyaux = 0; this.cType = I(CC); this.cFort = U(CC); this.cDeb = I(CC); this.cN = I(CC); this.cCle = I(CC); this.cClasse = I(CC); this.cPris = U(CC); this.cA = F(CC * NA);
     this.cA16 = new Uint16Array(this.cA.buffer);   // cA en mots de 16 bits (suivi.js, lier : copie sans mise en boîte)

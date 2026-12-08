@@ -73,16 +73,26 @@ export function empreintes(monde, X) {
 // veines de la passe — ni dans le masque brut (une veine que l'hystérésis garde porte encore), ni dans le squelette
 // (une cellule ajoutée par la fermeture entre deux brins du cordon) : une empreinte ne partage jamais une cellule avec
 // un tronc, un pont ou une boucle observés
+// La boucle des cellules ne manie que des entiers (décision 60 du cahier du jalon 2) : appelée une fois par passe, elle
+// peut n'avoir que son code compilé en cours d'exécution (OSR), et chaque appel fait alors son début dans l'interpréteur ;
+// les décimaux des arêtes sont lus par qualifierCellule, appelée pour chaque cellule (avant : 288 octets par passe, ceux
+// de la première cellule, mis en boîte).
 function qualifierEmpreinte(monde, X, st) {
-  const { cellules, qual, imx, smx, aDecal, m } = X, n = X.nCellules, D = monde.D, emp = monde.empreinte, mv = monde.masqueVeine, seuil = X.P.empreinteSeuil, Thi = X.Thi;
+  const { cellules, qual, m } = X, n = X.nCellules, mv = monde.masqueVeine;
   let nq = 0;
   for (let a = 0; a < n; a++) {
     const i = cellules[a]; if (mv[i] !== 0 || m[i] !== 0) continue;
-    let im = 0, sm = 0;
-    for (let d = 0; d < 8; d++) { const e = 4 * i + aDecal[d], v = emp[e], dv = D[e]; if (v > im) im = v; if (dv > sm) sm = dv; }
-    if (im >= seuil && sm < Thi) { qual[i] = st; imx[i] = im; smx[i] = sm; nq++; }
+    if (qualifierCellule(monde, X, i) !== 0) { qual[i] = st; nq++; }
   }
   return nq;
+}
+// 1 si la cellule i est qualifiée (sa plus forte empreinte et sa plus forte conductance rangées dans imx et smx), 0 sinon
+function qualifierCellule(monde, X, i) {
+  const aDecal = X.aDecal, D = monde.D, emp = monde.empreinte;
+  let im = 0, sm = 0;
+  for (let d = 0; d < 8; d++) { const e = 4 * i + aDecal[d], v = emp[e], dv = D[e]; if (v > im) im = v; if (dv > sm) sm = dv; }
+  if (im >= X.P.empreinteSeuil && sm < X.Thi) { X.imx[i] = im; X.smx[i] = sm; return 1; }
+  return 0;
 }
 // composantes 8-connexes des cellules qualifiées (tampon st)
 function chainesEmpreinte(monde, X, st) {
