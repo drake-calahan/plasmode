@@ -853,3 +853,71 @@ test('structures : passes à plusieurs organismes — org 2 au tic ≡ 3, territ
   assert.ok(rangees.every(l => l[F.SA_ORG] >= 2));
   void L;
 });
+
+// Le champ 32 se lit à chaque tic, alors que les lignes des autres souches ne sont refaites qu'au tic de la passe de leur
+// organisme : org.structAutres est un état véritable (contre-épreuve du lot 0b, défaut 3). Copié par instantane et
+// restaurer, ou par copierMondeDans (la jumelle), entre deux passes d'un organisme ≥ 2, il rend le même champ 32, octet
+// pour octet, que la partie continue, avant la passe suivante comme après.
+test('structures : passes à plusieurs organismes — le champ 32 d\'un monde restauré ou copié entre deux passes égale celui de la partie continue', async () => {
+  const { creerCorps } = await import('../src/logique/corps.js');
+  const { passeDuTic } = await import('../src/logique/structures/installation.js');
+  const { creerEcrivain, ecrireTrame } = await import('../src/logique/trame.js');
+  const { copierMondeDans } = await import('../src/logique/monde.js');
+  const F = await import('../src/logique/trame-format.js');
+  const faire = () => {
+    const d = mondeDessin({ L: 80, H: 64 }), orgs = [d.org];
+    for (const nom of ['b', 'c']) orgs.push(creerCorps(d.monde, { nom, surcharges: { Dmax: 400 } }));
+    orgs.forEach((o, k) => { d.org = o; const y = 10 + 20 * k; grain(d, 15, y); grain(d, 55, y); coeur(d, 15, y); veine(d, [[15, y], [55, y]], 40, 2); });
+    d.org = orgs[0]; return d;
+  };
+  const champ32 = d => {
+    for (const o of d.monde.organismes.slice(1)) o.revele.fill(1);
+    const E = creerEcrivain(d.monde, [new ArrayBuffer(F.tailleTrame(d.monde.L, d.monde.H))]);
+    ecrireTrame(E, 0);
+    const sa = E.places[0].structuresAutres;
+    return Array.from(new Uint8Array(sa.buffer, sa.byteOffset, sa.byteLength));
+  };
+  const A = faire(); passer(A, 12);
+  A.monde.tic = 203; passeDuTic(A.monde);            // la passe de l'organisme 2 (tic ≡ 3) : celle de 3 suit au tic ≡ 5
+  const reference = champ32(A);
+  assert.ok(reference.some(x => x !== 0 && x !== 255), 'le champ 32 de la partie continue a des lignes');
+  const B = faire(); restaurer(B.monde, instantane(A.monde));
+  const C = faire(); copierMondeDans(C.monde, A.monde);
+  assert.deepEqual(champ32(B), reference, 'restauré entre deux passes : même champ 32');
+  assert.deepEqual(champ32(C), reference, 'copié entre deux passes : même champ 32');
+  // puis la passe de l'organisme 3, et la suivante de l'organisme 2, dans les trois mondes
+  for (const t of [205, 213]) for (const d of [A, B, C]) { d.monde.tic = t; passeDuTic(d.monde); }
+  const apres = champ32(A);
+  assert.deepEqual(champ32(B), apres, 'restauré, après les passes suivantes');
+  assert.deepEqual(champ32(C), apres, 'copié, après les passes suivantes');
+});
+
+// La normale du champ 32 sur des squelettes vertical et obliques (contre-épreuve du lot 0b, défaut 7 : l'essai ci-dessus
+// ne voit que des squelettes horizontaux). Sens : y croissants, puis x croissants (autres.js).
+test('structures : passes à plusieurs organismes — normale du champ 32 sur un squelette vertical, diagonal et antidiagonal', async () => {
+  const { creerCorps } = await import('../src/logique/corps.js');
+  const { creerEcrivain, ecrireTrame } = await import('../src/logique/trame.js');
+  const F = await import('../src/logique/trame-format.js');
+  const d = mondeDessin({ L: 110, H: 80 }), orgs = [d.org];
+  for (const nom of ['b', 'c', 'e']) orgs.push(creerCorps(d.monde, { nom, surcharges: { Dmax: 400 } }));
+  // organisme 1 : horizontal (hors du champ 32) ; 2 : vertical ; 3 : diagonal (x et y croissent ensemble) ; 4 : antidiagonal
+  const traces = [[[10, 6], [40, 6]], [[20, 16], [20, 66]], [[35, 16], [75, 56]], [[60, 70], [100, 30]]];
+  orgs.forEach((o, k) => { d.org = o; const [a, b] = traces[k]; grain(d, ...a); grain(d, ...b); coeur(d, ...a); veine(d, [a, b], 40, 2); });
+  d.org = orgs[0];
+  passer(d, 12);
+  for (const o of orgs) o.revele.fill(1);
+  const E = creerEcrivain(d.monde, [new ArrayBuffer(F.tailleTrame(d.monde.L, d.monde.H))]);
+  ecrireTrame(E, 0);
+  const sa = E.places[0].structuresAutres, vues = new Map();
+  for (let r = 0; r < F.SA_LIGNES; r++) {
+    const b = r * F.SA_LARGEUR; if (sa[b + F.SA_ORG] === F.VIDE) continue;
+    const o = sa[b + F.SA_ORG], n = [sa[b + F.SA_NX], sa[b + F.SA_NY]];
+    if (!vues.has(o)) vues.set(o, []);
+    vues.get(o).push(n);
+  }
+  const attendu = { 2: [1000, 0], 3: [-707, 707], 4: [707, 707] };
+  for (const o of [2, 3, 4]) {
+    assert.ok(vues.has(o) && vues.get(o).length >= 1, `organisme ${o} : au moins une ligne (${JSON.stringify([...vues])})`);
+    for (const n of vues.get(o)) assert.deepEqual(n, attendu[o], `organisme ${o} : normale ${JSON.stringify(n)}`);
+  }
+});
