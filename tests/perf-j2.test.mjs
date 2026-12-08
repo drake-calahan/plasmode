@@ -163,3 +163,14 @@ test('J2-43 b : le tic seul tient son budget d\'allocation sur les scènes conta
     assert.equal(m[2], 'tenu', `alloc ${scene} : ${m[3]} octets pour un seuil de ${m[1]}, ${m[4]} ramassage`);
   }
 });
+
+// J2-43 (b), la désoptimisation (§ 7.2) : aucune après le 1 000e tic, sur les scènes contact et duelMiroir (6 000 tics,
+// tools/desopt.mjs). La contre-épreuve du lot 0a en trouvait 2 sur duelMiroir (ecrireStructures vers le tic 1 600,
+// etapeObjectifs vers le tic 5 100 : la défaite du joueur, premier appel de perdre).
+test('J2-43 b : aucune désoptimisation après le 1 000e tic sur les scènes contact et duelMiroir (6 000 tics)', async () => {
+  const { desoptimisations } = await import('../tools/desopt.mjs');
+  for (const scene of ['contact', 'duelMiroir']) {
+    const l = desoptimisations({ scene, tics: 6000, apres: 1000 });
+    assert.deepEqual(l.map(x => `${x.fonction} vers le tic ${x.tic} (${x.raison})`), [], scene);
+  }
+});
