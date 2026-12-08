@@ -65,7 +65,7 @@ test('pioche : 4 cartes, 5 si la biomasse a perdu 40 % depuis son pic ; la perte
   const Q = partie({ avant: m => { m.organismes[1].etatJ2.evolution.picBiomasse = 1000; } }); jusquALaVictoire(Q);
   const Qi = mondeDe(Q).etatJ2.pioche, o = mondeDe(Q).organismes[1];
   assert.equal(Qi.cartes.filter(c => c.locus >= 0).length, 5);
-  assert.ok(Math.abs(Qi.perte - (1000 - biomasse(o)) / 1000) < 1e-12, `perte ${Qi.perte}`);
+  assert.ok(Math.abs(Qi.perte - (1000 - biomasse(mondeDe(Q), o)) / 1000) < 1e-12, `perte ${Qi.perte}`);
 });
 
 test('pioche : tirage par hash32(graine, rang, i) dans le lot, sans doublon ni allèle porté ; 4e carte des locus', () => {
