@@ -42,7 +42,7 @@
 
 import { ordre, publier, rangerAnnonces } from './monde.js';
 import { verserBrule } from './corps.js';
-import { blocDe } from './pointes.js';
+import { blocDe, nombreBlocsAxe } from './pointes.js';
 import { REGLAGE_CONTACT } from './contact.js';
 import { crediterTresor, lobeGras, evaluerRepu, plafondCoeur, COEUR_DETRESSE, COEUR_SORTIE } from './coeur.js';
 import { coeurPousse } from './poussee.js';
@@ -58,10 +58,7 @@ import { PC, PC_TAILLE, SAUVAGE } from './evolution/alleles.js';
 export const MUTATIONS = { psiLobe: 0, creditDouble: 0, debitOublie: 0, phiEtoileDenominateur: 0 };
 
 /** Nombre de blocs du pavage de taille `taille` (pointes.js, blocDe : numéros dans [0, nb_x·nb_y)). */
-function nombreBlocs(monde, taille) {
-  const nbx = 2 * ((((monde.L >> 1) + taille - 1) / taille) | 0) + 1, nby = 2 * ((((monde.H >> 1) + taille - 1) / taille) | 0) + 1;
-  return nbx * nby;
-}
+function nombreBlocs(monde, taille) { return nombreBlocsAxe(monde.L, taille) * nombreBlocsAxe(monde.H, taille); }
 
 /** Tableaux de travail du transport (remplis puis lus dans le même tic). */
 export function installerTransport(monde) {

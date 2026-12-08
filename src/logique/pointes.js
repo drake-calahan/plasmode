@@ -41,18 +41,35 @@ export function bruitPointe(i, g) { return (hache(i, g) & 65535) / 65536; }
 
 /**
  * Bloc d'inhibition latérale de la cellule i (une exploratrice au plus par bloc d'au plus `taille` × `taille` cellules).
- * Pavage symétrique dans les deux axes (cahier du jalon 2, décision 44) : chaque moitié de la maille est pavée depuis son
- * bord, la colonne (ou la ligne) du milieu d'une maille impaire est une bande à part ; l'image d'un bloc par x ↔ L − 1 − x
- * ou y ↔ H − 1 − y est un bloc (avant, le pavage partait de x = 0 et ses bords n'avaient pas d'image : piste du biais de
- * position, rapport du lot R, § 7). Numéro dans [0, nb_x·nb_y), nb = 2·ceil((L >> 1)/taille) + 1.
+ * Pavage symétrique dans les deux axes (cahier du jalon 2, décision 44), **centré** : sur un axe de longueur L, les
+ * nb = ceil(L/t) bandes de t cellules sont décalées de la moitié du reste (nb·t − L)/2, si bien que les deux bandes des
+ * bords sont rognées d'autant et que l'image d'une bande par x ↔ L − 1 − x est une bande ; quand ce reste est impair, t
+ * impair prend une bande de plus (reste + t, pair), et t pair (L impair) une bande centrale de t − 1 cellules sur la
+ * colonne du milieu, les autres pavées de t depuis elle. Une maille multiple de t garde le pavage parti de 0. (Le pavage
+ * parti de x = 0 n'avait pas d'image par le miroir : piste du biais de position, rapport du lot R, § 7.) Numéro dans
+ * [0, nb_x·nb_y) (nombreBlocsAxe ; transport.js dimensionne ses tableaux par lui).
  */
 export function blocDe(monde, i, taille) {
-  const L = monde.L, H = monde.H, x = i % L, y = (i / L) | 0;
-  const nbx = 2 * ((((L >> 1) + taille - 1) / taille) | 0) + 1, nby = 2 * ((((H >> 1) + taille - 1) / taille) | 0) + 1;
-  const dx = 2 * x - (L - 1), dy = 2 * y - (H - 1);
-  const bx = dx < 0 ? (x / taille) | 0 : dx > 0 ? nbx - 1 - (((L - 1 - x) / taille) | 0) : nbx >> 1;
-  const by = dy < 0 ? (y / taille) | 0 : dy > 0 ? nby - 1 - (((H - 1 - y) / taille) | 0) : nby >> 1;
-  return by * nbx + bx;
+  const L = monde.L, x = i % L, y = (i / L) | 0;
+  return blocAxe(y, monde.H, taille) * nombreBlocsAxe(L, taille) + blocAxe(x, L, taille);
+}
+
+/** Nombre de bandes du pavage centré sur un axe de longueur L (bandes de t). */
+export function nombreBlocsAxe(L, t) {
+  const nb = ((L + t - 1) / t) | 0, reste = nb * t - L;
+  if ((reste & 1) === 0) return nb;
+  if ((t & 1) === 1) return nb + 1;
+  const xl = (L - t + 1) >> 1, kc = xl > 0 ? (((xl + t - 1) / t) | 0) : 0;
+  return 2 * kc + 1;
+}
+
+/** Bande de la coordonnée x sur un axe de longueur L (pavage centré, bandes de t). */
+function blocAxe(x, L, t) {
+  const nb = ((L + t - 1) / t) | 0, reste = nb * t - L;
+  if ((reste & 1) === 0) return ((x + (reste >> 1)) / t) | 0;
+  if ((t & 1) === 1) return ((x + ((reste + t) >> 1)) / t) | 0;
+  const xl = (L - t + 1) >> 1, xr = L - 1 - xl, kc = xl > 0 ? (((xl + t - 1) / t) | 0) : 0;
+  return x < xl ? kc - 1 - (((xl - 1 - x) / t) | 0) : x > xr ? kc + 1 + (((x - xr - 1) / t) | 0) : kc;
 }
 
 /** Étape du tic : évaluation des pointes de chaque organisme (et l'essai du calcul de leur attrait : intention.js). */
