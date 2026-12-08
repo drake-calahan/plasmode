@@ -25,6 +25,7 @@ import { creerLecteur } from '../interface/lecteur-trame.js';
 import { exprimerGenome } from '../logique/evolution/alleles.js';
 import { piocher } from '../logique/evolution/pioche.js';
 import { calculerApercusCartes, apercuCarte } from '../logique/evolution/apercus-cartes.js';
+import { chaufferEvolution } from '../logique/evolution/chauffe.js';
 import { tailleCreux, creerEcrivainCreux, lireCreux, enteteCreux, erreur } from './creux.js';
 
 const TAMPONS = 3, PRETS_MAX = 2;
@@ -174,6 +175,7 @@ function inscrireRejeu(P, entrees) {
  */
 export function creerPartie(source, { graine, journal = [], bruitLongueur, porte, reglagesForces } = {}) {
   verifierJournal(journal);
+  chaufferEvolution();   // (une fois par processus : evolution/chauffe.js, lot E)
   const b = construire(source, graine, bruitLongueur);
   appliquerPorte(b.monde, porte); forcerReglages(b.monde, reglagesForces);
   const P = nouvellePartie(source, b);
@@ -483,6 +485,7 @@ export function copierEtat(P, tampon) {
  */
 export function restaurerPartie(source, sauvegarde, { queue = [] } = {}) {
   verifierJournal(queue);
+  chaufferEvolution();
   let nom, graine, pic, journalPartie, inst;
   if (sauvegarde instanceof ArrayBuffer) ({ nom, graine } = enteteCreux(sauvegarde));
   else if (sauvegarde && typeof sauvegarde === 'object' && sauvegarde.version === 1) ({ lieu: nom, graine } = sauvegarde);
