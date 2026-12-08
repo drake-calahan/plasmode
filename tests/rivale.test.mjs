@@ -211,7 +211,8 @@ test('rivale : télégraphe de Poussée — épingle montrée 60 tics avant le d
 function merci({ cellules, tresor, prise, H, fin = 4 + 180 }) {
   const { monde, joueur, azur } = monde0();
   bloc(monde, azur, 10, 10, 14, 14);
-  bloc(monde, joueur, 15, 10, 15, 10 + cellules - 1);
+  // (en colonnes de 10 : toutes révélées à Azur)
+  bloc(monde, joueur, 15, 10, 15 + Math.ceil(cellules / 10) - 1, 10 + Math.min(cellules, 10) - 1);
   joueur.etat.coeurs.push(nouveauCoeur(monde.K)); joueur.etat.coeurs[0].cellule = 10 * monde.L + 15; joueur.etat.coeurs[0].tresor[0] = tresor;
   azur.etatJ2.prise = prise; azur.humeur[0] = H;
   const m = monde.etatJ2.mercis[0]; m.org = joueur.id; m.coeur = 0; m.fin = fin; m.attaquant = azur.id;

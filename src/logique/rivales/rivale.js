@@ -3,6 +3,8 @@
 // Au tic ≡ 2r (mod 10) pour chaque rivale vivante r (étape 13, regles.js) :
 // 1. Les télégraphes de r dont tEffet est venu sont revalidés : valide, la commande part (par l'exécuteur de commandes.js,
 //    au tic de la décision ; elle n'entre pas au journal : la rivale la redécide au rejeu) ; refusée, son refus est publié.
+// 2. Un cœur du joueur à merci de r : son sort suit sa formule propre (§ 3.10.6, sortDuCoeur), annoncé (sortAnnonce et
+//    telegraphe de genre 7) et joué à tEffet si la merci tient encore. C'est la décision du tic.
 // 3. Sinon, les candidats des types d'action ouverts (notions du lieu) : Appel de gisement, d'étendue et de flair,
 //    Rétracter, Morsure, coupe étrangère, Poussée, cran ; U(a) = Σ_p w_p·clamp((g_p − a_p)/(b_p − a_p) ; 0 ; 1)·g_p − prix(a),
 //    les g_p et le prix des estimateurs (estimateurs.js) ; elle agit si max U > 0, une action au plus ; départage par
@@ -27,7 +29,7 @@
 
 import { DONNEES_RIVALES } from './donnees.js';
 import { estimer, preparerEstimateurs, nouveauCandidat, distanceRivale, GENRE_CRAN } from './estimateurs.js';
-import { GENRES_INTENTION } from '../trame-format.js';
+import { GENRES_INTENTION, ACTES_SORT } from '../trame-format.js';
 import { publier } from '../monde.js';
 import { notionOuverte, refuser } from '../commandes.js';
 import { gisementRevele, tache } from '../sol.js';
@@ -303,6 +305,27 @@ function rIso(monde, org, T) {
   return 10 * s;
 }
 
+/**
+ * Le sort d'un cœur du joueur q à merci de la rivale r (§ 3.10.6) : g_V = 0,75 × les cellules vues de q + son trésor S ;
+ * g_R = la matière que q a prise à r dans le lieu ; g_P = 20 + 10·max(0 ; H). Elle dévore si w_V·g_V + w_R·g_R ≥ w_P·g_P.
+ * `sortie` (Float64Array(3)) reçoit g_V, g_R, g_P ; rend 'devorer' ou 'epargner'.
+ */
+export function sortDuCoeur(monde, r, q, sortie) {
+  const org = monde.organismes[r], Q = monde.organismes[q], w = poidsRivale(org), revele = org.revele, liste = Q.liste;
+  let vues = 0; for (let a = 0; a < Q.n; a++) vues += revele[liste[a]];
+  let tresor = 0; const cs = Q.etat.coeurs; for (let k = 0; k < cs.length; k++) tresor += cs[k].tresor[0];
+  const H = org.humeur ? org.humeur[0] : 0;
+  sortie[0] = 0.75 * vues + tresor; sortie[1] = org.etatJ2.prise; sortie[2] = 20 + 10 * Math.max(0, H);
+  return w[0] * sortie[0] + w[3] * sortie[1] >= w[2] * sortie[2] ? 'devorer' : 'epargner';
+}
+
+// la merci active d'un cœur de q tenue par r, ou null
+function merciDe(monde, r, q) {
+  const M = monde.etatJ2.mercis;
+  for (let a = 0; a < M.length; a++) { const m = M[a]; if (m.org === q && m.attaquant === r && m.fin >= monde.tic) return m; }
+  return null;
+}
+
 // pose un télégraphe ; rend la ligne, ou null si les lignes sont pleines
 function telegraphier(monde, org, genre, x, y, cible, x1, y1, acte) {
   const t = org.etatJ2.telegraphes;
@@ -341,6 +364,16 @@ function echeances(monde, org) {
       preparerEstimateurs(monde, o);
       if (!acceptable(monde, o, x, y) && !acceptable(monde, o, x1, y1)) { refuser(monde, c, o, 'hors territoire'); continue; }
       executer(monde, c);
+    } else if (genre === G.sort) {
+      const nom = acte === ACTES_SORT.devorer ? 'devorer' : 'epargner', c = { type: 'traiter', org: o, cible, acte: nom };
+      const m = merciDe(monde, o, cible);
+      if (m === null) { refuser(monde, c, o, 'pas à merci'); continue; }
+      if (nom === 'devorer') { executer(monde, c); continue; }
+      // Épargner décidé par la rivale : ses Morsures sur toi retirées (télégraphes compris), la merci levée ; ni Humeur ni
+      // epargnee ne changent (§ 3.10.6)
+      for (let b = 0; b < t.length; b++) if (t[b].genre === G.morsure && t[b].cible === cible) vider(t[b]);
+      publier(monde, 'merciLeve', { org: cible, coeur: m.coeur, attaquant: o });
+      m.org = 0; m.coeur = -1; m.fin = -1; m.attaquant = 0; m.compte = 0;
     }
   }
 }
@@ -361,6 +394,19 @@ export function deciderRivale(monde, o, sortie) {
   const org = monde.organismes[o], T = travail(monde);
   echeances(monde, org);
   if (!estRivale(monde, o)) return 0;
+  // le sort d'un cœur à merci
+  const q = joueurDe(monde), m = q !== 0 ? merciDe(monde, o, q) : null;
+  if (m !== null && !enAttente(org, G.sort)) {
+    const acte = sortDuCoeur(monde, o, q, T.gs) === 'devorer' ? ACTES_SORT.devorer : ACTES_SORT.epargner;
+    const i = m.coeur >= 0 && m.coeur < monde.organismes[q].etat.coeurs.length ? monde.organismes[q].etat.coeurs[m.coeur].cellule : -1;
+    const x = i >= 0 ? i % monde.L : -1, y = i >= 0 ? (i - x) / monde.L : -1;
+    const l = telegraphier(monde, org, G.sort, x, y, q, -1, -1, acte);
+    if (l !== null) {
+      publier(monde, 'sortAnnonce', { org: o, acte: acte === ACTES_SORT.devorer ? 'devorer' : 'epargner', cible: q, tEffet: l.tEffet });
+      sortie[0] = G.sort; sortie[1] = x; sortie[2] = y; sortie[3] = q; sortie[4] = l.tEffet; sortie[7] = acte;
+      return G.sort;
+    }
+  }
   const n = candidatsRivale(monde, o), L = T.candidats;
   // le meilleur candidat, même sans U > 0, pour la feuille
   let best = -1;
