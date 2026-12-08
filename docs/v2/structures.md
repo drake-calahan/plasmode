@@ -1049,6 +1049,13 @@ D'où viennent les passes longues qui restent :
   une boucle ou dans une fonction appelée des centaines de fois par passe ; la fonction d'une fois par passe ne manie
   presque que des entiers. Une fonction qui rend un décimal sans être fondue dans son appelante le met en boîte : un
   résultat décimal est écrit dans un tableau typé (`X.somme`, `dTerm`).
+- Lire un élément de `Float64Array` sans code optimisé (interpréteur, code de base) rend toujours un nombre en boîte de
+  16 octets, même quand la valeur est entière (décision 60 : `suivre` lisait ainsi le nombre de pistes, `reconnaitre` le
+  numéro de passe, une fois par passe, et la passe gardait 16 octets toute la partie quand la compilation de `suivre`
+  tardait). Une fonction d'une fois par passe lit donc les entiers de l'état par leurs mots de 16 bits (`entierEtat` et
+  `vueEtat`, etat.js), compare un décimal à 0 par ses bits (`reservePositive`, sites.js) et recopie les décimaux par
+  mots (`lier`, `boucles`, `paireSites`) ; la somme et le calcul décimaux vont dans une fonction appelée pour chaque
+  élément, compilée dès la chauffe (`paireSites`, `segmentMaille`, `qualifierCellule`, `garderMorceau`).
 - Une forme d'objet par structure de données : les tableaux de travail sont une classe (un littéral de plus de 127
   propriétés reçoit une forme neuve à chaque création), les entrées de `TYPES` ont les mêmes propriétés. Une sonde qui
   ajoute une propriété aux tableaux de travail change leur forme et désoptimise toute la passe : les outils n'y écrivent

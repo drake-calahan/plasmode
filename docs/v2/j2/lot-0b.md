@@ -824,3 +824,85 @@ Les 22 échecs, par lot et par cause :
    sinon, renommer le compte partout (corps.js, croissance.js, branchements.test).
 2. Les 3 essais neufs de R et E (décisions 44 et 47) attendent leur code dans les fichiers de 0a (regles.js, scenes.js,
    trame.js) : à porter à la suite sur j2.
+
+## 15. Décision 60 : R2 indépendant du compilateur (08/12, nuit)
+
+Cahier : « La passe doit ne rien allouer quel que soit l'état du compilateur : tampons préalloués pour les isthmes et
+les chemins changés, aucun littéral ni fermeture dans ces fonctions. Puis 30 sur 30 sous charge, deux fois. » Branche
+j2, de e9f5f99 à 5c16122 ; chaque essai écrit, vu en échec et commis avant son code.
+
+### 15.1 Cause commune
+
+Un code non optimisé (interpréteur, code de base) met en boîte (16 octets) tout décimal qu'il lit ou calcule, et toute
+lecture d'un élément de `Float64Array`, même entier. Une fonction appelée une fois par passe peut rester dans cet état
+toute une partie quand les compilations en tâche de fond tardent (charge, délai imposé) ; une boucle qui n'a que son
+code compilé en cours d'exécution refait son début sans code compilé à chaque appel. Remède : la fonction d'une fois par
+passe ne lit que des entiers (drapeaux, mots de 16 bits, quotients exacts), le travail décimal va dans une fonction
+appelée pour chaque élément, compilée dès la chauffe. Aucun littéral ni fermeture ajouté ; tampons préalloués dans le
+travail (travail.js). Détail du moteur : structures.md § 12.
+
+### 15.2 Essais et corrections (essai, puis code)
+
+| fonction | essai (vu en échec avant le code) | correction |
+|---|---|---|
+| isthmes, cheminsChanges | 1aac63b : sans Turbofan ni Maglev, 264 passes sur 264 (4 224 octets) ; 68 sur 264 (6 112) | a79825e : drapeau `biomasseVive` ; signature et cache comparés par mots, dérive jugée par signerLiaison (`sigCache`, `sig16`, `sigCache16`, `derive`) |
+| distancesSites, boucles, Empreinte | 3e07169 : 49 sur 264 (144 672) ; 80 sur 590 (10 496) ; 263 sur 263 (21 879 664) | b085ac7 : `paireSites` (distance rangée dans `dPaire`, recopiée par mots), `segmentMaille`, `qualifierCellule` |
+| etatSites | bbc8235 : médiane 5 792 octets par passe | e1985c1 : `reservePositive` (bits du décimal, exacte comme v > 0) |
+| couperTroncons | 6c12416 : médiane 5 072 | 32d25eb : quotients exacts, `garderMorceau` |
+| suivre, reconnaitre | a2dfa13 : médiane 16 et 32 | 5c16122 : `entierEtat`, `vueEtat` (etat.js ; exacte de 0 à 2^30 − 1, repli décimal sinon, vérifiée contre la lecture directe sur 2 000 038 valeurs) |
+
+Les essais neufs (tests/structures-moteur.test.mjs) jouent la partie de R2 sur 600 ou 1 000 passes avec
+`--turbo-filter=-f --maglev-filter=-f` ou `%NeverOptimizeFunction(f)`, et exigent médiane 0 et aucune passe sans
+événement qui alloue après la 300e. Après chaque correction : empreinte de structEtat, structPistes et des événements
+égale (sceneJeu graines 3, 7, 8 : 187, 176, 214 événements, empreintes 3455355733, 3393604740, 2318888750) ;
+`node tools/stabilite-structures.mjs --scene obstacle --graines 7,8,9` égal à l'octet (md5 05307f7f0ca18ae2a7fbad3e729cb74d).
+
+La signature « médiane 16 octets » des séries sous charge venait de suivre : sous délai imposé de 100 ms, la passe tombe
+de 32 octets à 0 entre la 218e et la 219e passe quand reconnaitre est compilée avec suivre fondue en elle ; dans la partie
+qui alloue, suivre n'était ni compilée ni fondue et lisait `S[E_NPISTES]`.
+
+### 15.3 Preuves demandées
+
+- **Délai imposé** `--concurrent-recompilation-delay=50`, partie de R2 (sonde du scratchpad, 1 000 passes) : avant le
+  travail, 4 signatures (isthmes 16 octets ; cheminsChanges 32 à 128 ; distancesSites 3 344 à 4 464 ; boucles 128 dès la
+  passe 670 ; qualifierEmpreinte 288) ; à 5c16122, **10 parties sur 10 sans allocation** après la 300e passe.
+- **30 essais sous charge, deux fois** (essai « une partie neuve », `npm test` entier en boucle dans une autre copie
+  jetable en même temps ; charge = `/proc/loadavg` à 1 minute, sous charge) :
+  - b085ac7 : 30 sur 30 (charge 1,02 à 6,52), puis 29 sur 30 (essai 22, charge 6,27, « médiane 16 octets ») ;
+  - 32d25eb : 29 sur 30 (essai 14, charge 5,90, « médiane 16 octets » ; charge 5,48 à 10,73) ;
+  - **5c16122 : 30 sur 30 (charge 5,62 à 7,93), puis 30 sur 30 (charge 4,60 à 8,07).**
+
+### 15.4 Ce qui reste (au directeur)
+
+1. **Délai imposé de 100 ms** (au-delà de la preuve demandée) : à 5c16122, une partie sur 16 sans trace, 3 sur 16 avec
+   les marques de passe, 1 sur 16 avec `--trace-opt`, 0 sur 24 avec le relevé des états, garde 16 octets à chaque passe.
+   Seules différences de `--trace-opt` entre la partie qui alloue et 6 propres : `segmentMaille` et `tasTirer` jamais
+   compilées seules (peut-être fondues dans leur appelant) ; cause non établie.
+2. **« Quel que soit l'état du compilateur » pris à la lettre** : `%NeverOptimizeFunction` sur chaque fonction exportée
+   (600 passes, à 32d25eb) laisse allouer toutes celles qui ont une boucle sur les éléments, puisqu'il interdit aussi la
+   compilation en cours d'exécution : par exemple balayer 39 840 octets par passe (médiane), sections 144 408, corps
+   73 952, deltas 162 080, declins 74 928, rangerSelection 26 912, rangerTroncons 7 520, tarjan 1 248, tableau 448, ponts
+   384, evenementsReseau 240, preparer 176, plexus 128, charnieres 96, troncs 32, fragments 16. Aucune fonction écrite en
+   JavaScript ne peut sommer des décimaux sans code compilé et sans boîte. **Proposition** : lire la décision comme
+   « aucune fonction d'une fois par passe ne dépend de sa propre compilation » (ce qui est fait pour celles que le délai
+   et la charge ont montrées), avec pour preuve le délai de 50 ms et les deux séries de 30 ; et, si le directeur veut
+   aller plus loin, porter le même remède à preparer, tableau, evenementsReseau et rangerTroncons (fonctions d'une fois
+   par passe qui allouent sans leur code) dans un lot suivant.
+3. **Mémoire** : `dPaire` (Float64Array de 512 × 512) ajoute 2 Mo par monde. Proposition : la garder (une fois par monde,
+   préalloué) ; sinon la limiter aux paires de terminaux effectivement lues (`nt` × `nt`, avec un plafond).
+4. **Boutisme** : `reservePositive` et `entierEtat` lisent les mots dans l'ordre de la machine, détecté au chargement du
+   module (repli correct sur une machine gros-boutiste, non essayé : aucune n'est disponible ici). Proposition : rien à
+   faire.
+
+### 15.5 npm test, npm run verifier
+
+`npm test` entier, nice -n 19, en 8 tranches de fichiers (chacune sous 3 minutes) :
+
+- avant (e9f5f99) : 1 124 essais, 1 107 réussis, **17 échecs** ;
+- après (5c16122) : 1 133 essais (les 9 essais neufs de la décision 60), 1 116 réussis, **17 échecs** ;
+- les deux listes d'échecs sont identiques nom pour nom (`diff` vide) : aucun échec ajouté, et les 9 essais neufs
+  passent. Les 17 : les 4 de la dette du J1 (coupe d'une vraie boucle ; famine graines 1 à 5 ; famine graines 1 à 20 ;
+  trésor à deux nutriments) et J1-04a, J2-01 c, cœur repu, décision 45, délié, fantôme de carte (champ 30), marques
+  fait 9, restaurerPartie versionEtat 1, rivale ≡ 2 (mod 10), rivales duelMiroir sansTache, tresor-croissance,
+  exploration sans cible, coupe de tronc contournée s'il existe une boucle (§ 14.3).
+- `npm run verifier` : « vérification : 165 fichiers, syntaxe correcte ».
