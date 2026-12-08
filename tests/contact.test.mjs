@@ -576,3 +576,43 @@ test('duelMiroir (décision 52) : l\'organisme 2 est de la souche 3, sans règle
   for (let k = 0; k < 60 && (b.etatJ2.touchees & (1 << 1)) === 0; k++) { avancer(monde); monde.evenements.length = 0; }
   assert.ok((b.etatJ2.touchees & (1 << 1)) !== 0, 'l\'organisme 2 a touché la souche 1');
 });
+
+// Décision 56 du cahier du jalon 2 (§ 0.10) : la cible d'une Morsure est un numéro d'organisme (§ 3.4) ; « qui vise cette
+// souche » (§ 3.10.1) se lit « qui vise cet organisme ». L'organisme 2 est ici de la souche 3 (numéro 2 ≠ souche 3), et le
+// lieu offre le seul fait 6 : le couloir porte le bit 2 (jamais le bit 3), et le S pris par la Morsure fait passer le
+// compte du fait 6 de 100 − 1e-6 à 100 au moins, d'où la marque de Prédation à la première fin de pouls de la ronde 2
+// (tic 1 859 ; aucune marque en ronde 1). Une lecture par la souche (bit 3 au couloir, ou compte du fait 6 lu au bit de la
+// souche de la mordue) laisse le compte sous 100 ou le couloir vide : l'essai échoue.
+test('décision 56 : Morsure sur l\'organisme 2 de souche 3 — couloir au bit du numéro (2, jamais 3), fait 6 obtenu par le S pris en mordant, comme pour la souche 2', () => {
+  // (chaque souche est jugée pour elle-même : la souche 2 a sa règle de naissance, lot R, et les deux parties s'écartent
+  // après le tic 600 ; l'essai de c1c6027 ci-dessus les compare sur 600 tics)
+  for (const souche2 of [3, 2]) {
+    const { monde, orgs: [a, b] } = sceneContact({ graine: 1, morsure: [0, 0], souche2 });
+    assert.equal(b.id, 2); assert.equal(b.etatJ2.souche, souche2);
+    for (let i = 0; i < monde.N; i++) a.revele[i] = 1;
+    monde.notions = Object.freeze([...monde.notions, 'morsure']);
+    monde.etatJ2.lieu.marquesOffertes = [6];
+    const E = a.etatJ2.evolution;
+    E.morsure = 100 - 1e-6;
+    monde.executeurs.mordre(monde, { type: 'mordre', org: 1, cible: 2, x: 35, y: 10 });
+    assert.equal(monde.evenements.filter(e => e.type === 'refus').length, 0, `souche ${souche2} : Morsure acceptée`);
+    let traces = 0, bitSouche = 0;
+    const marques = [];
+    for (let t = 0; t < 1860; t++) {
+      const n0 = monde.evenements.length;
+      avancer(monde);
+      for (let i = 0; i < monde.N; i++) {
+        const v = a.couloir[i];
+        if (v === 0) continue;
+        assert.equal(v, 1 << 2, `souche ${souche2}, tic ${monde.tic} : couloir ${v} en ${i}, attendu le seul bit 2`);
+        traces++;
+      }
+      if (souche2 === 3) for (let i = 0; i < monde.N; i++) if ((a.couloir[i] >> 3) & 1) bitSouche++;
+      for (const e of monde.evenements.slice(n0)) if (e.type === 'marque') marques.push([e.fait, e.categorie, e.org, e.tic]);
+    }
+    assert.ok(traces > 0, `souche ${souche2} : couloir tracé`);
+    assert.equal(bitSouche, 0, 'aucun bit de la souche 3');
+    assert.ok(E.morsure >= 100, `souche ${souche2} : compte du fait 6 ${E.morsure}`);
+    assert.deepEqual(marques, [[6, 1, 1, 1859]], `souche ${souche2} : fait 6 (Prédation) à la première fin de pouls de la ronde 2`);
+  }
+});
