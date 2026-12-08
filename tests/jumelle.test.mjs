@@ -82,7 +82,9 @@ test('restaurerPartie : un état de versionEtat 1 (J1, Éveil) se relit ; les ch
   assert.deepEqual(instantane(m).etatJ2, instantane(n).etatJ2, 'état neuf : valeurs de chargement');
   avancerPartie(P, 600, { auDela: true }); avancerPartie(Q, 600, { auDela: true });
   assert.equal(empreintePartie(P), empreintePartie(Q), 'tic 1 200');
-  assert.equal(empreintePartie(P), 4252065937, 'tic 1 200 : l\'empreinte du J1');
+  // tic 1 200 : 4252065937 au J1 ; 270398188 depuis l'hystérésis de retour du tronc (R8, lot 0b du J2, tâche 1 : une règle
+  // du suivi du J1 qui cède à celle du J2 ; le tic 600 ne change pas, et l'issue de la partie non plus)
+  assert.equal(empreintePartie(P), 270398188, 'tic 1 200 : l\'empreinte du J1, suivi des structures du J2');
   // et l'état du J2 se réécrit puis se relit (versionEtat 2)
   const tampon = new ArrayBuffer(tailleEtat(P)), nb = copierEtat(P, tampon);
   assert.equal(new DataView(tampon).getUint32(4, true), 2, 'versionEtat 2');

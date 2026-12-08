@@ -206,6 +206,7 @@ function bilan(monde, X, org, ty) {
   const P = X.P, S = org.structEtat, Pi = org.structPistes, np = S[E_NPISTES], T = X.tic, dt = monde.dt, Ty = TYPES[ty];
   const grace = P.sursis, limite = grace + (Ty.coupe ? P.memoireCoupe : P.memoire), tenue = Math.round((Ty.lent ? P.tenue : P.dureeMin) / dt);
   const finCourte = Math.round(P.finCourte / dt), deborde = X.debordeType[ty] !== 0, lam = P.troncLissage, imm = P.finImmediate !== 0;
+  const partEntree = P.troncPart, partBas = P.troncPartBas, garde0 = P.troncGarde;   // (lus une fois : aucun accès nommé qu'un premier tronc absent ferait voir au moteur)
   for (let k = 0; k < np; k++) {
     const b = k * NF; if (Pi[b + P_TYPE] !== ty || Pi[b + P_ABSORBE] || Pi[b + P_FINI]) continue;
     if (Pi[b + P_ETEINTE]) { if (++Pi[b + P_MANQUES] > limite + P.memoireNom) Pi[b + P_FINI] = 1; continue; }   // nom oublié
@@ -216,8 +217,13 @@ function bilan(monde, X, org, ty) {
       const part = Pi[b + P_A + A_PART], flux = Pi[b + P_A + A_FLUX];
       if (Pi[b + P_VUES] === 0) { Pi[b + P_PART] = part; Pi[b + P_FLUX] = flux; }
       else { Pi[b + P_PART] = (1 - lam) * Pi[b + P_PART] + lam * part; Pi[b + P_FLUX] = (1 - lam) * Pi[b + P_FLUX] + lam * flux; }
-      // les trois termes sont lus à chaque passe (une part qui passe sous le seuil pour la première fois ne désoptimise rien)
-      const bas = Pi[b + P_PART] < P.troncPartBas, confirme = Pi[b + P_CONFIRME] !== 0, garde = Pi[b + P_FLUX] >= P.troncGarde * Pi[b + P_FLUX_REF];
+      // les trois termes sont lus à chaque passe (une part qui passe sous le seuil pour la première fois ne désoptimise rien).
+      // Hystérésis de retour (R8, cahier du jalon 2, § 7.3, tâche 1) : un tronc absent (en sursis ou latent) ne revient
+      // que si sa part lissée passe de nouveau le seuil d'entrée troncPart, et la garde ne vaut que pour un tronc présent ;
+      // sans elle, une part qui oscille autour de troncPartBas faisait sortir le tronc de la liste et l'y ramenait
+      const absent = Pi[b + P_MANQUES] > 0 ? 1 : 0, seuil = absent === 1 ? partEntree : partBas;
+      const bas = Pi[b + P_PART] < seuil, confirme = Pi[b + P_CONFIRME] !== 0;
+      const garde = ((Pi[b + P_FLUX] >= garde0 * Pi[b + P_FLUX_REF] ? 1 : 0) & (1 - absent)) === 1;
       const perdu = !deborde && bas && !(confirme && garde); if (perdu) vu = false;
       Pi[b + P_VU] = perdu ? 0 : Pi[b + P_VU];
     }
