@@ -29,13 +29,14 @@
 // Étapes (?etape=…) : d4000 et d7000, le disque de 4 000 ou 7 000 cellules, 10 coupes dont la région compte de 1 000 à
 // 1 500 cellules vivantes (les notions, fermées par la scène disque, sont ouvertes dans la jumelle seule) ; duel, la scène
 // duelMiroir au tic 1 800 (graine 1), deux actes de chaque type (couper, coupe étrangère, pousser, mordre, traiter), régions
-// de moins de 300 cellules. Option &marge=… (12 par défaut), &mode=local|complet.
+// de moins de 300 cellules. Options &marge=… (12 par défaut), &mode=local|complet, &tics=… (60 ; 30 au repli 2).
 import { creerPartie, avancerPartie, soumettreJoueur, soumettreAutomate, mondeDe, prendreTrame, rendreTrame } from '../../src/jeu/partie.js';
 import { lancerFantome, avancerFantome, ecrireFantome, annulerFantome } from '../../src/jeu/fantome.js';
 import { disposition } from '../../src/logique/trame-format.js';
 
 const ici = new URL(location.href), etape = ici.searchParams.get('etape') || 'd4000';
 const marge = Number(ici.searchParams.get('marge') || 12), mode = ici.searchParams.get('mode') === 'complet' ? 'complet' : 'local';
+const tics = Number(ici.searchParams.get('tics') || 60);   // repli 2 du fantôme lent (§ 2.4) : &tics=30
 const $ = id => document.getElementById(id);
 const image = () => new Promise(r => requestAnimationFrame(r));
 const f3 = v => +Number(v).toFixed(3);
@@ -127,7 +128,7 @@ async function periodeImage() {
 async function mesurerActe(P, acte) {
   const periode = await periodeImage();
   const t0 = performance.now();                          // le premier toucher
-  const F = lancerFantome(P, acte.commande, { mode, marge });
+  const F = lancerFantome(P, acte.commande, { mode, marge, tics });
   ecrireFantome(P, F);
   let calcul = performance.now() - t0, images = 0, budgets = 0, rendus = 0, r = rendre(P);
   rendus += r;

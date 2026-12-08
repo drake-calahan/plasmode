@@ -3,7 +3,7 @@
 // ralenti ; seuls les actes se mesurent ralentis. Chiffres « substitut ».
 //   powershell -ExecutionPolicy Bypass -File tools\banc.ps1 -Script tools\banc\fantome.mjs -Page tools/banc/fantome.html -Requete "mute&etape=d4000" -Largeur 823 -Hauteur 707
 // Étapes (&etape=…) : d4000, d7000 (10 coupes, régions de 1 000 à 1 500 cellules), duel (duelMiroir, 2 actes de chaque
-// type) ; &ralenti=… (4 par défaut), &marge=…, &mode=…. Rend chaque acte (mural, calcul, images, budget moyen par image,
+// type) ; &ralenti=… (4 par défaut), &marge=…, &mode=…, &tics=…. Rend chaque acte (mural, calcul, images, budget moyen par image,
 // rendu, période), le pire et la médiane du mural, et une capture (shots/banc-fantome-<etape>.jpg).
 const attendre = ms => new Promise(r => setTimeout(r, ms));
 
