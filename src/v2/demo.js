@@ -11,12 +11,15 @@
 //           &f=0|1|2              cran de finesse du profil (défaut 1)
 //           &dpr=1.5              densité d'écran à simuler ; &t=300 : partir de la 300e seconde ; &pause ; &tirage=1 : autre hasard des agents
 //           &toile=823x707        impose la définition de la toile (pour comparer un coût à la v1 à définition égale)
+//           &partie=reference|disque|contact|duelMiroir (&graine=n, &cellules=2000) : la peau habille une partie du jeu, vue par
+//                                 sa trame (src/v2/partie-peau.js) ; &graine=n change aussi la graine du scénario des neuf grains
 import { createGL } from '../gl.js';
 import { SimPeau, setWorldSize } from '../sim.js';
 import { Renderer } from '../render.js';
 import { pickProfile } from '../quality.js';
 import { creerScenario, NEUF_GRAINS } from './scenario.js';
 import { Peau, REGLAGES_PEAU } from './peau.js';
+import { creerScenarioPartie, sourceDePartie } from './partie-peau.js';
 
 const q = new URLSearchParams(location.search);
 const num = (k, d) => (q.has(k) && q.get(k) !== '' && isFinite(Number(q.get(k))) ? Number(q.get(k)) : d);
@@ -35,7 +38,10 @@ const CELL = 8;                               // unités de monde par cellule de
 
 const canvas = document.getElementById('c');
 const gl = createGL(canvas);
-let sc = creerScenario(NEUF_GRAINS), M = sc.monde;
+const PARTIE = q.get('partie');
+const DEF = q.has('graine') ? { ...NEUF_GRAINS, graine: num('graine', NEUF_GRAINS.graine) } : NEUF_GRAINS;
+const scenario = () => (PARTIE ? creerScenarioPartie(sourceDePartie(PARTIE, q), num('graine', 1)) : creerScenario(DEF));
+let sc = scenario(), M = sc.monde;
 sc.scripte = q.has('auto');
 setWorldSize(M.W * CELL, M.H * CELL);
 const sim = new SimPeau(gl, num('aw', AG[0]), num('ah', AG[1]), num('r', 1.5), { W: M.W, H: M.H, cell: CELL, finesse: q.has('r') ? 0 : num('fin', AG[2] / ECH) });
@@ -51,7 +57,8 @@ function palette() {
 palette();
 
 // la boîte ronde, en unités de monde ; la caméra la cadre
-const DISQUE = new Float32Array([(NEUF_GRAINS.centre[0] + 0.5) * CELL, (NEUF_GRAINS.centre[1] + 0.5) * CELL, (NEUF_GRAINS.rayon + 0.5) * CELL, 1]);
+const DISQUE = PARTIE ? new Float32Array([sc.boite.cx * CELL, sc.boite.cy * CELL, sc.boite.rayon * CELL, 1])
+  : new Float32Array([(NEUF_GRAINS.centre[0] + 0.5) * CELL, (NEUF_GRAINS.centre[1] + 0.5) * CELL, (NEUF_GRAINS.rayon + 0.5) * CELL, 1]);
 const vue = { x: DISQUE[0], y: DISQUE[1], zoom: 1 };
 const E = { pulsation: peau.P.pulsation, pulsK: peau.P.pulsK, ondes: peau.P.ondes, matiere: peau.P.matiere, trait: peau.P.trait, disque: DISQUE, cible: new Float32Array(4), voir: new Float32Array([peau.P.secours, 1, 1, 1]) };
 
@@ -91,7 +98,7 @@ function sauter(secondes) {
 }
 // repart du début du scénario (pour des essais rejouables : la logique est déterministe, deux départs donnent la même partie)
 function recommencer(auto = sc.scripte) {
-  sc = creerScenario(NEUF_GRAINS); M = sc.monde; sc.scripte = !!auto;
+  sc = scenario(); M = sc.monde; sc.scripte = !!auto;
   sim.clear(); peau.vivant.fill(0); peau.tic(M, true); sim.televerser(peau);
   temps = 0; sous = 0; sale = true;
 }

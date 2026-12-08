@@ -78,7 +78,10 @@ export const REGLAGES_PEAU = {
   ondeDiag: [8.5, 9.8, 0.44],    // ondes de diagonale : de même
   ondeBiais: 4,       // écart (degrés) tiré à la graine entre la direction d'une onde et son axe ou sa diagonale
   // ---- le pouls ----
-  periode: 360,       // pas de peau par battement (6 s)
+  periode: 360,       // pas de peau par battement (6 s), quand le corps ne dit pas la période de ses organismes (champ 23)
+  stries: { azur: 1, pas: 0.6, angle: 22.5, force: 0.35 },
+                      // peau par souche (cahier du J2, § 7.8) : les stries fines d'Azur (souche 2), de pas cellules, à angle degrés de
+                      // l'axe x (loin des axes et des diagonales de la maille, que C1 juge), qui ôtent jusqu'à force de la densité
   biaisFlux: 0.6,     // dissymétrie du battement du courant : il bat, faiblit au creux, mais pousse toujours vers l'aval
   onde: { longueur: 40, vitesse: 22, nettete: 6, depot: 0.4, eclat: 1.5 },
                       // l'onde du pouls, qui descend le flux net à chaque battement : longueur d'onde (unités de monde), vitesse (unités/s),
@@ -148,7 +151,11 @@ export class Peau {
     this.corps = new Uint8Array(N * 4); this.aretes = new Float32Array(N * 4); this.flux = new Uint8Array(N * 4);
     this.dentelle = new Uint8Array(N * 4);
     this.onde = new Float32Array(N);         // distance parcourue par le flux net depuis l'amont (unités de monde), lissée dans le temps
+    // forme : R l'organisme de la cellule (étendu de deux cellules autour du corps : la marge du masque), G sa souche ; B, A à 128
     this.forme = new Uint8Array(N * 4).fill(128);
+    for (let i = 0; i < N; i++) { this.forme[4 * i] = 0; this.forme[4 * i + 1] = 0; }
+    // par organisme (1 à 4) : souche, période (tics) et phase (tic du début du dernier battement), lus du corps (champ 23)
+    this.soucheOrg = new Uint8Array(5); this.periodeOrg = new Int32Array(5); this.phaseOrg = new Int32Array(5);
     this.version = 0;                         // augmente à chaque tic : SimPeau sait qu'il faut téléverser
     this.mAff = new Float32Array(N);          // biomasse affichée (lissée)
     this.pres = new Float32Array(N);          // présence affichée (lissée)
@@ -162,7 +169,8 @@ export class Peau {
     this.ampAff = new Float32Array(N);        // amplitude affichée (lissée dans le temps)
     // l'onde du pouls : les cellules vivantes, leurs voisines en amont (au plus 8), la distance brute de ce tic
     this.liste = new Int32Array(N); this.amont = new Int32Array(N * 8); this.nAmont = new Uint8Array(N); this.dist = new Float32Array(N);
-    this.tic0 = 0; this.sous = 0; this.phase = 0; this.flot = 0;   // flot : temps d'écoulement (s), voir pas()
+    this.tic0 = 0; this.sous = 0; this.phase = 0; this.flot = 0;
+    this._bx0 = 0; this._by0 = 0; this._bx1 = -1; this._by1 = -1;   // boîte où forme a été écrite au tic précédent   // flot : temps d'écoulement (s), voir pas()
     this.est = 0;                             // agents que le pilote estime vivants (un modèle, pas une mesure)
     this.actifs = agents;                     // places actives (la fenêtre que SimPeau traite)
     this.mesures = { cellules: 0, veines: 0, surface: 0, poids: 0, demande: 0, echelle: 1, k: 0, onde: 0 };
@@ -186,6 +194,10 @@ export class Peau {
       trait: new Float32Array(4),             // trait de secours (débogage) : demi-largeur de base, pente (× force)
       secours: 0,
       matiere: new Float32Array(4),           // composition : échelle de la v1 (ech, les ombres), -, -, mode (1 : matière seule, outil de banc)
+      // peau par souche, par organisme o (rang o − 1) : battement (−1..1, la période et la phase de o, champ 23), systole² (l'amplitude
+      // de l'onde du pouls de o), souche (1 joueur, 2 Azur ; la palette), force des stries ; et le pas et l'angle des stries
+      battements: new Float32Array(4), systoles: new Float32Array(4), souches: new Float32Array(4), stries: new Float32Array(4),
+      strie: new Float32Array(4),
     };
     this._ondes();
     this.regler();
@@ -389,10 +401,42 @@ export class Peau {
     const M = this.mesures; M.cellules = cellules; M.veines = veines;
     M.surface = surface;                                            // l'aire du corps (unités²)
     M.poids = surface * pw.tissu + poidsVeines;                     // ∫ du poids de naissance sur le corps (unités²), à peu près
+    this._souches(corps, x0, y0, x1, y1);
     this.tic0 = tick; this.sous = 0;
     if (net) this.est = 0;
     this._naissances(0.1);
     this.version++;
+  }
+
+  // Peau par souche : la souche, la période et la phase de chaque organisme (corps.souche, periode, phase : le champ 23) ; sans
+  // elles (la page d'essai, le corps du J1), l'organisme o a la souche o et le battement d'avant (R.periode pas, calé sur le tic).
+  // Puis la texture forme : R l'organisme de la cellule, ou pour une cellule morte celui de la première cellule vivante de ses
+  // 8 voisines puis de l'anneau de 2 (ordre fixe), G sa souche. Seule la boîte du corps élargie de 2 cellules est parcourue.
+  _souches(corps, x0, y0, x1, y1) {
+    const { W, H, N } = this, alive = corps.alive, fo = this.forme, so = this.soucheOrg, pe = this.periodeOrg, ph = this.phaseOrg;
+    const per0 = Math.max(1, Math.round(this.R.periode / 6));
+    for (let o = 1; o <= 4; o++) {
+      const s = corps.souche ? corps.souche[o] : 0, p = corps.periode ? corps.periode[o] : 0;
+      so[o] = s > 0 ? s : o; pe[o] = p > 0 ? p : per0; ph[o] = s > 0 && corps.phase ? corps.phase[o] : 0;
+    }
+    if (this._bx1 >= 0) for (let y = this._by0; y <= this._by1; y++) for (let x = this._bx0; x <= this._bx1; x++) { const b = 4 * (y * W + x); fo[b] = 0; fo[b + 1] = 0; }
+    if (x1 < 0) { this._bx1 = -1; return; }
+    const bx0 = Math.max(0, x0 - 2), by0 = Math.max(0, y0 - 2), bx1 = Math.min(W - 1, x1 + 2), by1 = Math.min(H - 1, y1 + 2);
+    this._bx0 = bx0; this._by0 = by0; this._bx1 = bx1; this._by1 = by1;
+    for (let y = by0; y <= by1; y++) for (let x = bx0; x <= bx1; x++) {
+      const i = y * W + x;
+      let o = alive[i];
+      if (!o) for (let r = 1; r <= 2 && !o; r++) for (let dy = -r; dy <= r && !o; dy++) for (let dx = -r; dx <= r; dx++) {
+        if (dx > -r && dx < r && dy > -r && dy < r) continue;
+        const u = x + dx, v = y + dy;
+        if (u < 0 || v < 0 || u >= W || v >= H) continue;
+        const a = alive[v * W + u];
+        if (a) { o = a; break; }
+      }
+      if (o > 4) o = 1;
+      fo[4 * i] = o; fo[4 * i + 1] = o ? so[o] : 0;
+    }
+    void N;
   }
 
   // la distance de l'onde : le plus court chemin depuis l'amont le long des arêtes où le flux net coule (au-dessus de 2 % de Qref),
@@ -465,9 +509,20 @@ export class Peau {
   // Un pas de peau (1/60 s) : le pouls avance. À appeler avant SimPeau.step(this.P).
   pas() {
     const R = this.R, P = this.P;
-    const n = (this.tic0 * 6 + this.sous) % R.periode;
+    // chaque organisme bat à sa période et à sa phase (champ 23) ; sans elles, le battement d'avant ; le courant des agents et la
+    // phase que lisent les outils suivent l'organisme 1
+    const so = this.soucheOrg, pe = this.periodeOrg, ph = this.phaseOrg;
+    for (let o = 1; o <= 4; o++) {
+      const L = 6 * (pe[o] || 60), k = (((this.tic0 - ph[o]) * 6 + this.sous) % L + L) % L, b = Math.sin(2 * Math.PI * k / L);
+      P.battements[o - 1] = b;
+      P.systoles[o - 1] = (0.5 + 0.5 * b) * (0.5 + 0.5 * b);
+      P.souches[o - 1] = so[o] || o;
+      P.stries[o - 1] = so[o] === 2 ? R.stries.azur * R.stries.force : 0;
+    }
+    P.strie[0] = R.stries.pas * this.cell; P.strie[1] = R.stries.angle * Math.PI / 180;
+    const L1 = 6 * (pe[1] || 60), n = (((this.tic0 - ph[1]) * 6 + this.sous) % L1 + L1) % L1;
     this.sous++;
-    this.phase = n / R.periode;
+    this.phase = n / L1;
     const s = Math.sin(2 * Math.PI * this.phase);
     P.pouls[0] = (R.biaisFlux + s) / (1 + R.biaisFlux);
     P.pouls[1] = 0;
