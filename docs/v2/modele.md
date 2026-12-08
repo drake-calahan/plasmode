@@ -383,7 +383,7 @@ nutriments, et ses moments en x et en y, nourrissent le barycentre de l'absorpti
 baryPoids += (dt / `tauBarycentre`)·(absorption du tic − baryPoids), de même pour baryX et baryY avec Σ absorption·x et
 Σ absorption·y ; leur rapport (baryX / baryPoids, baryY / baryPoids) est le barycentre lissé.
 
-**Les sorties bornées.** Aucune sortie ne dépasse ce que l'organisme contient. Ses sorties sont l'entretien, l'échange
+**Les sorties bornées.** Aucune sortie ne dépasse ce que le corps (au J1, l'organisme) contient. Ses sorties sont l'entretien, l'échange
 vers la réserve quand il est positif, le prélèvement du cœur, et l'épaississement plus l'appétit de pointe quand leur
 somme est positive ; sa base B est Σ C·φ plus ce que rendent les chantiers et les réserves plus la part mobile de la
 pompe. Si les sorties dépassent B, elles sont toutes multipliées par θ = B / sorties (θ = 1 sinon). Avec un solveur
@@ -391,7 +391,14 @@ convergé, cela n'arrive pas (les termes bornés y pourvoient : aucune partie de
 sort de `tests/sorties.test.mjs`) ; un solveur arrêté trop tôt (`iterationsMax` 0) y conduit. `org.etat.reduction` garde
 1 − θ du dernier tic (le plus grand sur les nutriments).
 
-**La correction par organisme** (cahier du jalon 1, § 7.3, tâche 8). Chaque sortie est le terme de la matrice évalué en
+**La correction par corps** (cahier du jalon 1, § 7.3, tâche 8 ; cahier du jalon 2, § 3.10.11 : par organisme au J1, par
+corps au J2). Les corps du tic sont les composantes du graphe des arêtes du transport de l'organisme (les pas ouverts,
+la règle de `composerCorps`), calculées à chaque tic au transport (`monde.travail.racine`, rien n'est gardé d'un tic à
+l'autre) : une coupe ou un prélèvement de l'étape 2 est vu par la correction du même tic, une mort du tic précédent par
+celle du tic suivant. La réduction θ, Ma, E et la correction ci-dessous se font corps par corps : chaque corps reçoit la
+correction de son propre écart, et aucune matière ne passe d'un corps à l'autre (`tests/matiere-acte1.test.mjs`). Un
+organisme d'un seul corps fait exactement les sommes du J1. Ma de l'organisme (l'identité ci-dessous) est la somme de
+ceux de ses corps, et `org.etat.reduction` le plus grand 1 − θ de ses corps. Chaque sortie est le terme de la matrice évalué en
 φ*, avec le même coefficient (s = φ*⁺/(K½ + φ), φ du début du tic), puis bornée par son compte. Le contenu mobile attendu
 de l'organisme est Ma = Σ (C·φ − entretien − épaississement − appétit de pointe − échange + part mobile de la pompe −
 prélèvement du cœur), sur ses cellules, les sorties multipliées par θ. Le contenu provisoire de chaque cellule est
@@ -1036,11 +1043,12 @@ Pour chaque nutriment k, `matiere(monde, k)` = Σ des comptes + `monde.brule[k]`
 | `provisions` | Σ des réserves locales |
 | `chantiers` | Σ des chantiers |
 | `tissus` | `composition` × Σ des biomasses |
-| `tresors` | Σ des trésors des cœurs de tous les organismes (`coeurs[c].tresor`) |
+| `tresors` | Σ des trésors des cœurs de tous les organismes (`coeurs[c].tresor`), et le reste des Poussées en cours |
+| `sorti` | `monde.etatJ2.sorti[k]`, la matière sortie du monde par le scalpel (cahier du jalon 2, § 3.10.10 et § 3.10.11) : `sortirCellule` (corps.js) y verse toute la matière d'une cellule prélevée (tissu, stock mobile, réserve, chantiers), la compte aux Pertes de l'organisme (`cumul.pertes`, ligne L4 ; `pertesDelie` pour un corps délié) et la retire sans recyclage ni sol |
 
 Toute règle déplace la matière en forme de flux : chaque transfert est retiré d'un compte et ajouté à un autre, et un
 transfert qui sort d'une réserve, d'un chantier ou du sol est borné par son contenu. Le stock mobile, que le solveur
-recalcule, est rendu exact par la correction par organisme, et ses sorties ensemble ne dépassent jamais ce qu'il
+recalcule, est rendu exact par la correction par corps (§ 3.3), et ses sorties ensemble ne dépassent jamais ce qu'il
 contient (§ 3.3) : aucun compte ne reçoit une quantité négative de ce qui brûle, et le brûlé ne décroît jamais (sauf le cas
 Ma < 0 de la correction, qu'un état au stock mobile négatif est seul à produire). Un stock n'est jamais « rogné » à zéro : une
 concentration à peine négative est lue comme zéro par les règles, et la diffusion la comble.
