@@ -91,9 +91,11 @@ class Travail {
     this.dRes = F(T * T); this.dLen = F(T * T); this.dArbre = F(T * T); this.dTerm = F(T * T); this.term = I(T); this.termSite = I(T); this.dCoeurRes = F(T); this.primD = F(T); this.primP = I(T); this.primVu = U(T);
     // --- candidats d'une passe ---
     this.nCand2 = 0; this.nPaires = 0; this.nNoyaux = 0; this.cType = I(CC); this.cFort = U(CC); this.cDeb = I(CC); this.cN = I(CC); this.cCle = I(CC); this.cClasse = I(CC); this.cPris = U(CC); this.cA = F(CC * NA);
+    this.cA16 = new Uint16Array(this.cA.buffer);   // cA en mots de 16 bits (suivi.js, lier : copie sans mise en boîte)
     this.cPool = I(Math.max(16, Math.ceil(P.cellulesCandidats * N))); this.cPos = 0; this.cPleine = false;
     // --- suivi ---
     this.carteSt = I(N); this.carteVal = I(N); this.votes = I(TP + 1); this.votants = I(TP + 1); this.paires = I(3 * P.maxPaires); this.poolNeuf = I(P.cellulesPistes); this.listeType = I(TP); this.visibles = U(TP);
+    this.vuesPistes = [null, null, null, null, null, null, null, null]; this.vuesPistesSrc = [null, null, null, null, null, null, null, null];   // (suivi.js, vuePistes)
     this.etendus = I(N + 1);   // cellules que vaut une cellule d'empreinte dans un démenti (suivi.js : etendre)
     this.quot = F(9);   // numérateurs et dénominateurs des moyennes de coordonnées (tissus.js)
   }

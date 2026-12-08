@@ -50,9 +50,20 @@ export function suivre(monde, X, org) {
 
 /** Lie la piste k au candidat c : observation de la passe (attributs, force, classe) ; l'empreinte est rangée à la fin. */
 function lier(X, Pi, k, c) {
-  const b = k * NF, a = c * NA, cA = X.cA;
+  const b = k * NF;
   Pi[b + P_VU] = 1; Pi[b + P_CAND] = c; X.cPris[c] = 1; Pi[b + P_FORT] = X.cFort[c]; Pi[b + P_CLASSE_OBS] = X.cClasse[c];
-  for (let r = 0; r < NA; r++) Pi[b + P_A + r] = cA[a + r];
+  // Les attributs (décimaux) sont copiés par mots de 16 bits, entiers que tout étage du moteur lit sans les mettre en
+  // boîte. Copiés comme décimaux, ils allouaient 16 octets chacun (176 par piste liée) quand l'appel passait par une
+  // version de lier ni compilée ni intégrée à l'appelant, ce qui dépend de l'ordre des compilations en tâche de fond
+  // (essai R2 : une partie sur trois sous charge, passes 448 et suivantes, après deux Veines en déclin).
+  const src = X.cA16, dst = vuePistes(X, Pi), d0 = 4 * (b + P_A), s0 = 4 * NA * c;
+  for (let r = 0; r < 4 * NA; r++) dst[d0 + r] = src[s0 + r];
+}
+/** Vue en mots de 16 bits de org.structPistes (Pi), gardée par numéro d'organisme ; refaite si le tableau a changé. */
+function vuePistes(X, Pi) {
+  const id = X.id & 7, sources = X.vuesPistesSrc;
+  if (sources[id] !== Pi) { sources[id] = Pi; X.vuesPistes[id] = new Uint16Array(Pi.buffer, Pi.byteOffset, 4 * Pi.length); }
+  return X.vuesPistes[id];
 }
 
 /** Peint la cellule q dilatée de r (0 : elle seule ; 1 : ses 8 voisines ; 2 : le carré 5 × 5) avec le tampon st. */
