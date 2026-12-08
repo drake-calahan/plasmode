@@ -17,6 +17,7 @@ import { etapeContacts } from './contact.js';
 import { couperSegment } from './coupe.js';
 import { poserGisement } from './sol.js';
 import { passeStructures, lireStructures } from './structures/index.js';
+import { installerLieu, etapeObjectifs } from './lieux/regle.js';
 
 const compte = { faite: false, coupeEtrangere: 0, entaille: 0, merci: 0, devorer: 0, epargner: 0, coeurTue: 0, poussee: 0, rendre: 0, territoireEgal: 0 };
 
@@ -35,6 +36,7 @@ export function chaufferCorps() {
   poussee();
   rendre();
   territoireEgal();
+  defaites();
 }
 
 // ---------------------------------------------------------------- outils
@@ -214,4 +216,23 @@ function egalite(monde, i, W) {
   for (let k = x - 1; k >= 0; k--) { const v = t[y * W + k]; if (v !== 0) { g = v; break; } }
   for (let k = x + 1; k < W; k++) { const v = t[y * W + k]; if (v !== 0) { d = v; break; } }
   return g === 1 && d === 2;
+}
+
+/**
+ * Les défaites d'un lieu (lieux/regle.js, etapeObjectifs : plus de cellule, plus de cœur, fin datée) : la première,
+ * souvent tard dans la partie (vers le tic 5 000 de duelMiroir), désoptimisait l'étape (J2-43 b). Chacune est jouée une
+ * fois sur un lieu fabriqué, l'étape appelée seule.
+ */
+function defaites() {
+  for (const cas of ['plusDeCellule', 'plusDeCoeur', 'finDatee']) {
+    const W = 12, H = 10, monde = creerMonde({ largeur: W, hauteur: H, graine: 3 });
+    installerRegles(monde, { structures: false });
+    monde.etat.acte = 1;
+    const a = creerCorps(monde, { nom: 'joueur', joueur: true });
+    if (cas !== 'plusDeCellule') { for (let y = 4; y <= 5; y++) for (let x = 4; x <= 6; x++) naitre(monde, a, y * W + x, 1.25); }
+    if (cas === 'finDatee') placerCoeur(monde, a, 4 * W + 5);
+    installerLieu(monde, { nom: 'chauffe', fin: cas === 'finDatee' ? monde.tic + 1 : null, objectif: null });
+    etapeObjectifs(monde);
+    relever(monde);
+  }
 }

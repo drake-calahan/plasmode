@@ -91,7 +91,7 @@ export function creerEcrivain(monde, tampons) {
   if (!Array.isArray(tampons) || tampons.length === 0) throw new RangeError('trame : au moins un tampon');
   for (const t of tampons) if (!(t instanceof ArrayBuffer) || t.byteLength < d.taille) throw new RangeError(`trame : un tampon d'au moins ${d.taille} octets`);
   const maxPistes = monde.organismes[1] && monde.organismes[1].structPistes ? (monde.organismes[1].structPistes.length / NF) | 0 : 1;
-  return {
+  const E = {
     monde, d, tampons, places: tampons.map(t => vues(t, d)),
     file: new Int32Array(4 * FILE_MAX), debut: 0, fin: 0, lus: 0, perdus: 0, structuresTronquees: 0, republiee: 0,
     cles: new Float64Array(maxPistes), pistes: new Int32Array(maxPistes), compteCorps: new Int32Array(monde.N + 1),
@@ -100,6 +100,46 @@ export function creerEcrivain(monde, tampons) {
     // abscisse et ordonnée de chaque cellule (les puces des structures les somment sans division)
     xs: Int32Array.from({ length: monde.N }, (_, i) => i % monde.L), ys: Int32Array.from({ length: monde.N }, (_, i) => (i / monde.L) | 0),
   };
+  chaufferStructures(E);
+  return E;
+}
+
+/**
+ * Chauffe des écritures des structures (J2-43 b : aucune désoptimisation après le 1 000e tic). Une fonction compilée
+ * avant d'avoir vu passer une branche est désoptimisée la première fois qu'elle la prend : sur duelMiroir, la première
+ * structure confirmée du joueur (vers le tic 1 800), la première d'une rivale révélée (vers 2 100), le premier tri qui
+ * déplace une piste. Une fois par processus, au premier écrivain d'une partie à structures, ecrireStructures et
+ * ecrireStructuresAutres passent donc chacune de leurs branches sur des pistes fabriquées (types avec et sans longueur,
+ * clés à trier, puces à égalité, pistes non confirmées ou latentes, une ligne des autres non révélée), écrites dans le
+ * tampon 0, que la première trame réécrit en entier (champs 4, 15 et 32). Rien d'autre n'est touché.
+ */
+let structuresChauffees = false;
+function chaufferStructures(E) {
+  const np = 6, W = E.monde.L;
+  if (structuresChauffees || E.cles.length < np || W < 20 || E.monde.H < 4) return;
+  structuresChauffees = true;
+  let tLong = 0, tCourt = 0;
+  for (let t = NT - 1; t >= 0; t--) if (RANG_LONGUEUR[t] >= 0) tLong = t; else tCourt = t;
+  const Pi = new Float64Array(np * NF), S = new Float64Array(E_NPISTES + 1), Ce = new Int32Array(4 * np), A = new Float64Array(AU_LIGNES * AU_LARGEUR);
+  S[E_NPISTES] = np;
+  for (let k = 0; k < np; k++) {
+    const b = k * NF, t = k === 2 ? tCourt : tLong, x = 1 + 3 * k;
+    Pi[b + P_TYPE] = t; Pi[b + P_NUM] = 9 - k; Pi[b + P_CONFIRME] = k === 4 ? 0 : 1; Pi[b + P_LATENT] = k === 5 ? 1 : 0;
+    Pi[b + P_DEB] = 4 * k; Pi[b + P_N] = 4; Pi[b + P_CLASSE] = 0; Pi[b + P_MANQUES] = k & 1;
+    if (RANG_LONGUEUR[t] >= 0) Pi[b + P_A + RANG_LONGUEUR[t]] = 3.6;
+    Ce[4 * k] = W + x; Ce[4 * k + 1] = W + x + 1; Ce[4 * k + 2] = 2 * W + x; Ce[4 * k + 3] = 2 * W + x + 1;   // puces à égalité
+    const a = k * AU_LARGEUR;
+    A[a + AU_PISTE] = k + 1; A[a + AU_RANG] = k & 3; A[a + AU_NX] = 1; A[a + AU_NY] = 2; A[a + AU_GISEMENTS] = 1; A[a + AU_CELLULES] = 4;
+  }
+  const revele = new Uint8Array(E.xs.length);
+  for (let k = 0; k < np; k++) if (k !== 1) for (let c = 0; c < 4; c++) revele[Ce[4 * k + c]] = 1;
+  const org = { structPistes: Pi, structEtat: S, structCellules: Ce, structAutres: A }, faux = { organismes: [null, null, org] };
+  const v = E.places[0], tronquees = E.structuresTronquees;
+  for (let r = 0; r < 3; r++) {
+    ecrireStructures(E, v, org, W); ecrireStructures(E, v, null, W);
+    ecrireStructuresAutres(E, v, faux, revele, W); ecrireStructuresAutres(E, v, faux, null, W);
+  }
+  E.structuresTronquees = tronquees;
 }
 
 function listeMurs(monde) { const l = []; for (let i = 0; i < monde.N; i++) if (monde.mur[i] !== 0) l.push(i); return l; }
