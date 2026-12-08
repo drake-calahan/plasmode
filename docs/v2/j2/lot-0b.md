@@ -309,3 +309,111 @@ J1. La contre-épreuve a fait aussi M3b (rejeu du journal J1-01, `tests/arene.te
 
 Commits de cette correction : 664eb77, 48a81fe, 75b0c8a, a160da7, 461b2fe, 2b9fc13, ab12eb9, 5efb130, et celui de ce
 rapport.
+
+## 10. Second passage, 08/12 : R2 (décision 48)
+
+Travail demandé, et rien d'autre : bissection de la régression R2 entre `1b9b754` et la tête, cause corrigée, puis 30
+essais de suite sous charge. Branche j2-structures, avancée par avance rapide à `ccbe6de` (j2 après la fusion de tous
+les lots). Toutes les mesures sont **sous charge** (machine de 4 cœurs partagée ; charge sur une minute donnée).
+
+### 10.1 Commande de la boucle de 30 (publiée)
+
+`npm test` entier tourne en boucle dans une autre copie (extraite par `git archive <commit> | tar -x -C <autre copie>`)
+pendant que l'essai R2 est lancé 30 fois de suite dans la copie de travail :
+
+```bash
+#!/bin/bash
+# boucle.sh <copie de travail> <autre copie> [N=30] [motif]
+COPIE=$1; AUTRE=$2; N=${3:-30}; MOTIF=${4:-une partie neuve}
+setsid bash -c "cd '$AUTRE'; while :; do nice -n 19 npm test >/dev/null 2>&1; done" & CH=$!
+trap "kill -- -$CH 2>/dev/null" EXIT
+sleep 20
+cd "$COPIE"; ko=0
+for k in $(seq 1 $N); do
+  L=$(cut -d' ' -f1 /proc/loadavg)
+  O=$(nice -n 19 node --test --test-name-pattern="$MOTIF" tests/structures-moteur.test.mjs 2>&1)
+  R=$(echo "$O" | grep -E "^# (pass|fail)" | tr '\n' ' ')
+  echo "$O" | grep -q "^# fail 0" || ko=$((ko+1))
+  echo "essai $k charge $L : $R"
+done
+echo "échecs : $ko sur $N"
+```
+
+### 10.2 Bissection
+
+Critère de la bissection : la partie de l'essai R2 (le script `PARTIE` de tests/structures-moteur.test.mjs, 1 000
+passes, mêmes drapeaux du moteur), jouée 10 fois de suite par commit, sous charge (`npm test` en boucle dans une autre
+copie et deux parties tracées en même temps) ; on compte les parties où une passe sans événement alloue après la 300e.
+Les commits de code du lot entre `1b9b754` et `6c5c32b` :
+
+| commit | contenu | parties qui allouent | charge |
+|---|---|---|---|
+| `1b9b754` | base | **0 sur 10** | 11 à 14 |
+| `e540083` | R8, R3 | **0 sur 10** | 11 à 14 |
+| `6b3d1ff` | Veine en déclin | **2 sur 10** (53 et 48 passes, 15 312 et 12 672 octets) | 13,9 |
+| `163f59c` | champ 32 | **4 sur 10** | 12,5 à 13,1 |
+| `d48c9a0` | normale sans trigonométrie | **5 sur 10** | 12,5 à 13,6 |
+| `75b0c8a` | copie de `lier` par mots de 16 bits | **0 sur 10** | 11 à 14 |
+
+La régression naît à `6b3d1ff` (Veine en déclin) et disparaît à `75b0c8a`. Preuves de la cause :
+
+- **Déterministe** : la même partie avec `--turbo-filter=-lier` (le moteur n'a pas le droit de compiler `lier`) alloue à
+  chaque commit jusqu'à `d48c9a0` (de 177 à 208 passes, de 57 376 à 67 056 octets ; 190 passes et 61 248 octets à la
+  base `1b9b754`), et n'alloue plus rien à `75b0c8a` ni à `6c5c32b`. Le danger existait donc à la base ; la Veine en
+  déclin (`6b3d1ff`) a créé le chemin qui le déclenche dans la partie de l'essai (la naissance des Veines en déclin de la
+  passe 446, déjà décrite au § 9.1).
+- **Contre-preuve** : `6b3d1ff` avec le seul correctif de `75b0c8a` (suivi.js, travail.js) appliqué : `--turbo-filter=-lier`
+  n'alloue plus (0 passe), et **0 partie sur 10** sous charge.
+
+La cause est donc celle du § 9.1, corrigée par `75b0c8a` et gardée par l'essai déterministe `R2 : la passe n'alloue rien
+après la 300e même quand le moteur ne compile pas la copie des attributs (lier)` (vu en échec à `664eb77`). Ce passage
+ne change aucun fichier de code : il n'y avait plus rien à corriger qu'une mesure montre.
+
+### 10.3 R2 à la tête (`ccbe6de`) : 30 sur 30, deux fois
+
+| série | commande | résultat | charge |
+|---|---|---|---|
+| 1 | `boucle.sh <copie de travail> <autre copie> 30` | **0 échec sur 30** | 4,0 à 17,0 |
+| 2 | idem, pendant que tournaient aussi les 120 parties tracées de 10.4 | **0 échec sur 30** | 13,1 à 26,4 |
+
+### 10.4 Le reste rare du § 9.1 (16 ou 32 octets par passe, passes 407 à 514)
+
+- **Chasse.** 120 parties de l'essai à la tête, tracées (`--trace-deopt --trace-opt`), deux à la fois, sous charge
+  (`npm test` en boucle dans une autre copie ; charge 6,2 à 26,4) : **aucune n'alloue** après la 300e. Avec les deux
+  séries de 10.3, cela fait 180 parties sans un octet à la tête ; le § 9.1 en voyait une sur 40 environ, et je ne l'ai
+  plus vu.
+- **Mécanisme, reproduit autrement.** Le drapeau du moteur `--concurrent-recompilation-delay=<ms>` (retard artificiel des
+  compilations en tâche de fond) imite un compilateur affamé par la charge. Sans retard, la tête n'alloue rien ; avec
+  `--no-concurrent-recompilation` (compilation immédiate) non plus, et aucune désoptimisation n'a lieu après la 300e
+  passe. À 50 ms, la tête et la base allouent toutes deux (base `1b9b754` : 93 passes ; `6c5c32b` : 94 et 44 ; tête :
+  de 39 à 516 passes sur 596). `--trace-concurrent-recompilation` y montre la cause : la file des
+  compilations (8 places) est pleine, des fonctions de la passe (`passeOrganisme`, `extraire`, `empreintes`, `avancees`,
+  `deltas`, `faces`…) voient leur compilation remise à plus tard, et tournent sans code compilé, donc mettent leurs
+  décimaux en boîte, jusqu'à leur prochaine demande. C'est un retard de compilation imposé, non un défaut du code : il
+  frappe la base comme la tête, et la tête ne le montre pas sous la charge réelle mesurée ici.
+
+### 10.5 Essais, npm test, npm run verifier
+
+- Aucun essai neuf : aucune ligne de code n'a changé ; l'essai qui garde la cause existe (`664eb77`, vu en échec).
+- `nice -n 19 npm test` à `ccbe6de` avant ce passage (363 s sous charge) : 963 essais, 945 réussis, **18 échecs**. Les
+  quatre de la dette (décision 31 : coupe d'une vraie boucle, famine graines 1 à 5 et 1 à 20, trésor à deux nutriments)
+  et quatorze hors de ce lot, nés de la fusion : contact (J2-01 a, b, c, d, f ; souche touchée ; instantané au contact),
+  J2-08 h (brèche), marques (faits 17 et 5, deux essais), J2-04 a et b (« des tics ≡ 1 où le contact tue (0) », « des pas
+  de contact (0) » : la scène contact n'a plus de contact, fichiers de 0a), adaptateur et pilote (peau). Aucun n'est dans
+  src/logique/structures/ ni dans ses essais.
+- Fin de passage, avec ce rapport (le code est celui de `ccbe6de`) : `nice -n 19 npm test` (311 s sous charge, charge
+  6,7 à 11,2) : 963 essais, 945 réussis, **les mêmes 18 échecs** (n° 142 à 145, 147 à 149, 193, 195, 254, 255, 521,
+  528, 603, 604, 629, 630, 932), aucun sauté ni à faire ; les deux essais de tests/structures-moteur.test.mjs passent.
+  `nice -n 19 npm run verifier` : « 156 fichiers, syntaxe correcte ».
+
+### 10.6 Au directeur
+
+1. **R2.** Bissection faite, cause (`lier`, `6b3d1ff`) démontrée et corrigée (`75b0c8a`), 30 sur 30 deux fois à la tête
+   sous `npm test` en parallèle. Proposition : tenir R2 pour établi, la contre-épreuve rejouant `boucle.sh`.
+2. **Fragilité de fond.** Le « zéro allocation après la 300e passe » dépend de la vitesse de compilation du moteur
+   (10.4) ; une machine plus chargée encore peut le faire échouer, à la base comme à la tête. Proposition : ne rien
+   recaler, et si l'échec revient, le traiter comme `lier` : trouver la fonction remise à plus tard (journal
+   `--trace-concurrent-recompilation`), la rendre insensible à l'étage du moteur, et garder la correction par un essai
+   `--turbo-filter=-<fonction>`.
+3. **Les quatorze échecs hors dette de `ccbe6de`** (10.5) appartiennent à 0a (contact), à L ou E (marques, brèche) et à P
+   (adaptateur, pilote). Proposition : les renvoyer à ces lots ; ce passage n'y touche pas.

@@ -1124,7 +1124,8 @@ D'où viennent les passes longues qui restent :
   (`tools/stabilite-structures.mjs`, graines 7 à 9) : jeu 0,22 → 0,00 (lecture stricte R3 : 0,07), obstacle 0,08 →
   0,00 ; vie moyenne des troncs jeu 136 → 75 s, obstacle 126 → 96 s. Les durées de D5 ne changent pas.
 - R3 : `tools/stabilite-structures.mjs` relève les retours (`releveRetours`, garde `principal`).
-- R2 : défaut ouvert, voir `docs/v2/j2/lot-0b.md`.
+- R2 : régression née de la Veine en déclin (`6b3d1ff`), corrigée par la copie de `lier` (§ 13.5, `75b0c8a`) ; bissection
+  et 30 essais sur 30 sous charge au second passage (`docs/v2/j2/lot-0b.md`, § 10).
 
 ### 13.5 R2 : la copie des attributs d'une piste (`suivi.js`, `lier`)
 
@@ -1141,7 +1142,9 @@ compile pas la copie des attributs (lier)` le rend déterministe : `--turbo-filt
 
 Reste, **déjà présent à la base `1b9b754`** : une suite de passes à 16 ou 32 octets (un ou deux nombres mis en boîte),
 de la passe 407 à la passe 514 environ, une partie sur 20 à 40 sous charge (rapport du lot, section « Corrections après
-contre-épreuve »). Sa cause n'est pas trouvée.
+contre-épreuve »). Sa cause n'est pas trouvée. Au second passage (`lot-0b.md`, § 10.4), il ne s'est montré dans aucune des 180 parties jouées
+sous charge à `ccbe6de` ; le mécanisme probable (compilations remises à plus tard quand la file du compilateur est pleine)
+se reproduit avec `--concurrent-recompilation-delay=50`, à la base comme à la tête.
 
 ### 13.6 Replis en option (`replis.js`)
 
