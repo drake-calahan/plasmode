@@ -165,6 +165,20 @@ test('R2 : la passe n\'alloue rien après la 300e même quand le moteur ne compi
   assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout)`);
 });
 
+// R2, troisième reste (même chasse) : une fois le reste de tracer corrigé, le drapeau --concurrent-recompilation-delay=15
+// montrait encore, une partie sur quatre environ, « 39 passes sans événement sur 596 allouent encore après la 300e
+// (12736 octets en tout) », par 176 octets ou plus, aux passes 697 à 714, 898 à 912 et 968 à 984 : celles où la partie
+// a des Fragments. Cause : fragments, compilée tôt (quand il n'y avait encore aucun fragment), est rendue à
+// l'interpréteur au premier fragment, et y copie les décimaux de position (cSx, cSy) dans les attributs du candidat en
+// les mettant en boîte, jusqu'à sa recompilation. Le drapeau --turbo-filter=-fragments (fragments jamais compilée) le
+// montre à chaque fois, sur les 1 000 passes de la partie (le premier fragment est à la passe 697) : la passe ne doit
+// rien allouer même alors.
+test('R2 : la passe n\'alloue rien après la 300e même quand le moteur ne compile pas les Fragments (fragments)', () => {
+  const { apres, nonNuls, octetsApres } = processus(PARTIE, ['--turbo-filter=-fragments']);
+  assert.ok(apres >= 500, `${apres} passes sans événement après la 300e`);
+  assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout)`);
+});
+
 test('la chauffe du moteur ne change rien à ce que la reconnaissance trouve', () => {
   // le même dessin, d'abord sans chauffe (premier monde du processus), puis avec (la chauffe a lieu à son installation)
   const r = processus(`
