@@ -1152,5 +1152,12 @@ se reproduit avec `--concurrent-recompilation-delay=50`, à la base comme à la 
 du cahier du jalon 2) pour `installerRegles({ appels })` ; une option éteinte n'y met rien (le monde est celui du J1, au
 bit près). `veines` : Dmax 1 200 et Qh 3. `echangeTournant` : aux pouls pairs du cœur de départ l'onde part du cœur ;
 aux pouls impairs, du centre du gisement relié de rang ⌊pouls/2⌋ mod n (gisements non épuisés dont le centre est une
-cellule de l'organisme reliée au cœur par des arêtes de conductance positive, par numéro croissant). Les options `moyeu`
-et `etalee` ne sont pas codées (rapport du lot).
+cellule de l'organisme reliée au cœur par des arêtes de conductance positive, par numéro croissant). Le second argument,
+`cadre` ({ N }), donne la taille de la maille au chargement : les tableaux de l'échange tournant sont alors créés avec la
+fonction, jamais dans un tic.
+
+`moyeu` (ligne « Seuils de détection ; structures rares » du § 2.4) : la règle est livrée par `masqueMoyeu(monde, org,
+masque)` (masque Uint8Array(4N), une case par arête) : une cellule d'où partent au moins 3 arêtes de D ≥ 0,25·Dmax est
+une jonction, et ces arêtes sont marquées pour descendre 3 fois plus lentement. Aucun point d'appel du § 3.11 ne la porte
+dans l'étape des veines (veines.js, lot 0a) : `appelsReplis({ moyeu: true })` lève une RangeError en attendant l'arrêt du
+directeur. `etalee` (passe étalée, D12) n'est pas codée : J2-43d tient sans elle (rapport du lot 0b, § 12).

@@ -855,6 +855,20 @@ Lobe gras). Constantes (`CONTACT`) : γ = 0,25 /s, γM = 2 /s, φM = 0,3, r0 = 1
   Au premier contact d'une paire, `contactNoue { org, autre }` (org < autre) est publié, une fois (`etatJ2.noues`).
 - **Réglage** (`REGLAGE_CONTACT`) : r0 et kC en jeu, ceux du cahier ; le repli du § 6 (J2-02) les ferait varier.
 
+### 3.13 Les aperçus des réglages (`apercus.js`, jalon 2)
+
+Cahier du jalon 2, § 3.10.13 ; champ 29 de la trame, colonnes 6 à 23. À la fin de chaque pouls (étape `finDePouls`),
+pour l'organisme 1 seulement et seulement quand une notion de réglage (cran, curiosite ou garde) est ouverte (sinon rien
+n'est calculé : le tic du J1 reste au bit près), `calculerApercus` écrit dans l'état déclaré
+`org.apercus` (Float64Array(28), champ d'organisme du J2) l'entretien des veines et du tissu du pouls écoulé, puis
+l'aperçu de chaque valeur de chaque réglage : cran, E_v·L(c′)/L(c) (L : 293, 387, 554) ; Curiosité,
+E_t·fu′/fu + (X′ − Xc)·cX·(E_t/n), X le nombre de blocs (16 ou 12 cellules) touchés par le front et cX le rendement des
+pointes du pouls ; Garde, le puits Σ gC·max(0, φc − φC′)·60·dt sur les cœurs hors détresse et hors repu. Le total
+d'entretien du pouls est la différence du cumul Entretien moins le brûlé du contact ; il est partagé entre veines et
+tissu au prorata de leurs termes du dernier tic (**Choix**, au rapport du lot 0b). Les quatre dernières valeurs gardent
+les cumuls de la fin du pouls précédent. `monde.travail.apercus` (Float32Array(24)) n'est qu'une copie refaite pour la
+trame, et `apresRestauration` / `apresCopie` la refont.
+
 ## 4. Les commandes (`commandes.js`)
 
 `soumettre(monde, commande)` : la commande ({ type, org, … }) s'applique au début du prochain tic (étape `commandes`,
