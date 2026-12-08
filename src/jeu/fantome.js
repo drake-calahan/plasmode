@@ -12,8 +12,10 @@
 // avancerJumelle, au plus budgetMs de calcul par appel (au moins un tic), jusqu'à 60 ; resultatFantome rend ce qui meurt et ce qui tombe, l'addition du pouls et l'effet sur
 // l'Humeur ; ecrireFantome les publie (champs 22 et 31) ; annulerFantome laisse la partie telle quelle.
 
-import { A_LA_DEMANDE, soumettre } from '../logique/monde.js';
+import { A_LA_DEMANDE, soumettre, ouverte } from '../logique/monde.js';
 import { COMMANDES } from '../logique/commandes.js';
+import { creerDistances, LOIN, PAS, DIAGONALE } from '../logique/distances.js';
+import { lireStructures } from '../logique/structures/index.js';
 import { creerJumelle, copierDans, avancerJumelle } from './partie.js';
 
 /** Bornes du fantôme (§ 6.3) : tics joués (un pouls), statuts du champ 31. */
@@ -26,16 +28,26 @@ const maintenant = typeof performance !== 'undefined' && performance && typeof p
 
 const CONTEXTES = new WeakMap();
 
+// (la dernière partie servie est gardée à part : une lecture de la table à chaque lancement allouait)
+let dernierePartie = null, dernierContexte = null;
+
 function contexte(P) {
+  if (P === dernierePartie) return dernierContexte;
   let c = CONTEXTES.get(P);
-  if (c !== undefined) return c;
+  if (c === undefined) { c = creerContexte(P); CONTEXTES.set(P, c); }
+  dernierePartie = P; dernierContexte = c;
+  return c;
+}
+
+// (à part : une fonction qui crée des fermetures alloue son contexte à chaque appel)
+function creerContexte(P) {
   const J = creerJumelle(P), m = J.monde, N = m.N;
   // dans la jumelle, les rivales ne décident rien de neuf : leur étape ne joue jamais (§ 6.3 ; leurs commandes déjà
   // soumises ou télégraphiées s'appliquent à l'étape des commandes)
   for (let a = 0; a < m.etapes.length; a++) if (m.etapes[a].nom === 'rivales') { m.etapes[a].periode = A_LA_DEMANDE; m.etapes[a].phase = -1; }
   let iCommandes = -1;
   for (let a = 0; a < m.etapes.length; a++) if (m.etapes[a].nom === 'commandes') iCommandes = a;
-  c = {
+  const c = {
     J, N, iCommandes,
     avant: new Uint8Array(N),        // propriétaire de chaque cellule avant l'acte
     delieAvant: new Uint8Array(N),   // 1 : cellule déjà déliée avant l'acte
@@ -47,16 +59,18 @@ function contexte(P) {
     options: { fantome: null, carte: null },
     copie: { region: null },
     morts: new Int32Array(N), chutes: new Int32Array(N),
+    relieAvant: new Uint8Array(N), relie: new Uint8Array(N), ote: new Uint8Array(N), file: new Int32Array(N),
+    graines: new Int32Array(N), distances: creerDistances(m.L, m.H), structures: [],
+    phi0: Array.from({ length: m.K }, () => new Float64Array(N)),   // φ du lancement, tenu hors de la région (mode local)
     poignee: null,
   };
   c.options.fantome = c.trame;
   c.poignee = {
     partie: P, jumelle: J, commande: null, mode: 'complet', statut: AUCUN, code: 0, refus: 0, cible: 0,
     tics: FANTOME.tics, joues: 0, milieu: false, fini: true, annule: false, moyenneTic: 0,
-    regionCellules: 0, nMorts: 0, nChutes: 0, humeur: 0,
+    regionCellules: 0, region: c.region, nMorts: 0, nChutes: 0, humeur: 0,
     addition: { revenu: 0, entretien: 0, pertes: 0, echanges: 0, surplus: 0 },
   };
-  CONTEXTES.set(P, c);
   return c;
 }
 
@@ -102,6 +116,8 @@ export function lancerFantome(P, commande, options) {
   const C = contexte(P), F = C.poignee, J = C.J, m = J.monde, src = P.monde, N = C.N;
   const mode = options !== undefined && options !== null && options.mode === 'complet' ? 'complet' : 'local';
   const tics = options !== undefined && options !== null && Number.isInteger(options.tics) && options.tics > 0 ? options.tics : FANTOME.tics;
+  const marge = options !== undefined && options !== null && Number.isInteger(options.marge) && options.marge >= 0 ? options.marge : FANTOME.marge;
+  const celluleMax = options !== undefined && options !== null && Number.isInteger(options.celluleMax) && options.celluleMax >= 0 ? options.celluleMax : FANTOME.celluleMax;
   // l'état d'avant l'acte, lu dans la partie
   const proprio = src.proprio, o1 = src.organismes[1], revele = o1 !== undefined ? o1.revele : null, tDelie = src.tDelie;
   const avant = C.avant, vu = C.vu, delieAvant = C.delieAvant;
@@ -110,6 +126,7 @@ export function lancerFantome(P, commande, options) {
     vu[i] = (p === 1) | (revele !== null && revele[i] === 1 ? 1 : 0);
     delieAvant[i] = p !== 0 && tDelie[i] >= 0 ? 1 : 0;
   }
+  relier(src, C.relieAvant, null, C.file);
   termesS(src, C.termes0);
   for (let o = 0; o < C.humeur0.length; o++) C.humeur0[o] = o < src.organismes.length && o >= 1 ? src.organismes[o].humeur[0] : 0;
   // la commande du joueur (org 1)
@@ -123,8 +140,21 @@ export function lancerFantome(P, commande, options) {
   copierEtAppliquer(C, P, c, null);
   F.refus = refusDuJoueur(m);
   effetDirect(C, F);
-  F.mode = mode; F.regionCellules = 0;
-  F.statut = mode === 'local' ? LOCAL : COMPLET;
+  // la région de l'acte (§ 6.3) ; au-delà de celluleMax cellules vivantes, le fantôme complet
+  C.region.fill(0); F.regionCellules = 0;
+  let effectif = mode;
+  if (mode === 'local') {
+    const n = regionActe(C, c, marge);
+    let vivantes = 0;
+    for (let i = 0; i < N; i++) vivantes += (C.region[i] !== 0) & (avant[i] !== 0);
+    F.regionCellules = vivantes;
+    if (n === 0 || vivantes > celluleMax) effectif = 'complet';
+    // le mode local repart d'une copie avec la région (φ figé sur son bord, option bordFige du solveur) ; hors de la
+    // région, φ reste aussi celui du lancement après les étapes qui le récrivent (tissu, veines, croissance : figer)
+    else { copierEtAppliquer(C, P, c, C.region); for (let k = 0; k < C.phi0.length; k++) C.phi0[k].set(src.phi[k]); }
+  }
+  F.mode = effectif;
+  F.statut = effectif === 'local' ? LOCAL : COMPLET;
   // le premier tic reste au milieu : avancerFantome le finit (lancerFantome ne joue aucune étape du corps)
   F.milieu = true;
   return F;
@@ -145,12 +175,155 @@ function refusDuJoueur(m) {
   return 0;
 }
 
+// Les cellules de chaque organisme reliées à un de ses cœurs (pas ouverts, comme composerCorps), dans `sortie` ; les
+// cellules marquées dans `ote` (ou null) sont tenues pour ôtées.
+function relier(monde, sortie, ote, file) {
+  const proprio = monde.proprio, voisin = monde.voisin, O = monde.organismes;
+  sortie.fill(0);
+  let n = 0;
+  for (let o = 1; o < O.length; o++) {
+    const H = O[o].etat.coeurs;
+    for (let h = 0; h < H.length; h++) {
+      const c = H[h].cellule;
+      if (c < 0 || proprio[c] !== o || sortie[c] !== 0 || (ote !== null && ote[c] !== 0)) continue;
+      sortie[c] = 1; file[n++] = c;
+    }
+  }
+  while (n > 0) {
+    const i = file[--n], p = proprio[i];
+    for (let d = 0; d < 8; d++) {
+      const j = i + voisin[d];
+      if (sortie[j] !== 0 || proprio[j] !== p || (ote !== null && ote[j] !== 0) || !ouverte(monde, i, d)) continue;
+      sortie[j] = 1; file[n++] = j;
+    }
+  }
+}
+
 // L'effet direct de l'acte, sans simulation (§ 6.3) : bit 0, les cellules ôtées par la commande ; bit 1, les cellules
-// déliées par elle (calculé à la tâche 3 du lot F).
+// qu'elle délie (reliées à un cœur avant, plus après), et la branche rendue d'un rendre.
 function effetDirect(C, F) {
-  const m = C.J.monde, proprio = m.proprio, avant = C.avant, direct = C.direct, N = C.N;
-  for (let i = 0; i < N; i++) direct[i] = (avant[i] !== 0) & (proprio[i] !== avant[i]);
-  void F;
+  const m = C.J.monde, proprio = m.proprio, avant = C.avant, direct = C.direct, N = C.N, ra = C.relieAvant, r = C.relie;
+  relier(m, r, null, C.file);
+  for (let i = 0; i < N; i++) {
+    const a = avant[i], mort = (a !== 0) & (proprio[i] !== a);
+    direct[i] = mort | ((mort ^ 1) & (a !== 0 ? 1 : 0) & ra[i] & (r[i] ^ 1)) << 1;
+  }
+  const c = F.commande;
+  if (c !== null && c.type === 'rendre') brancheRendue(C, c);
+}
+
+// La branche aval d'un rendre (§ 3.10.5) : l'empreinte de la structure visible du joueur, et les cellules de son corps qui
+// ne sont plus reliées au cœur quand on l'ôte ; marquée au bit 1. Rend son nombre de cellules (0 : structure inconnue,
+// ou empreinte sur un cœur).
+function brancheRendue(C, c) {
+  const m = C.J.monde, o1 = m.organismes[1], S = C.structures, N = C.N, ote = C.ote, r = C.relie;
+  if (o1 === undefined) return 0;
+  const n = lireStructures(m, o1, S);
+  let s = null;
+  for (let a = 0; a < n; a++) if (S[a].numero === c.structure || S[a].id === c.structure) s = S[a];
+  if (s === null) return 0;
+  ote.fill(0);
+  for (let a = 0; a < s.nCellules; a++) ote[s.cellules[a]] = 1;
+  const H = o1.etat.coeurs;
+  for (let h = 0; h < H.length; h++) if (H[h].cellule >= 0 && ote[H[h].cellule] !== 0) return 0;
+  relier(m, r, ote, C.file);
+  let k = 0;
+  for (let i = 0; i < N; i++) {
+    if (m.proprio[i] !== 1 || (ote[i] === 0 && r[i] !== 0)) continue;
+    C.direct[i] |= 2; k++;
+  }
+  return k;
+}
+
+// La région du fantôme local (§ 6.3), dans C.region : couper et rendre, la branche aval du point touché ; pousser, le
+// couloir du plus court chemin du cœur à l'épingle (6 cellules de large) ; mordre, le couloir de Morsure ; traiter, le
+// corps de la rivale ; chacune avec `marge` cellules de marge (distance du § 0, murs bloquants). Rend le nombre de
+// cellules de la région, 0 quand l'acte n'a pas de région (le fantôme complet joue alors).
+function regionActe(C, c, marge) {
+  if (c === null) return 0;
+  const m = C.J.monde, N = C.N, g = C.graines, direct = C.direct, L = m.L;
+  let n = 0, large = marge;
+  switch (c.type) {
+    case 'couper': case 'rendre': {
+      for (let i = 0; i < N; i++) if (direct[i] !== 0) g[n++] = i;
+      // rien d'ôté ni de délié (coupe refusée, ou entaille) : les cellules du segment
+      if (n === 0 && c.type === 'couper') n = segment(m, c, g);
+      break;
+    }
+    case 'pousser': {
+      const o1 = m.organismes[1], PZ = m.etatJ2.poussees;
+      let h = -1;
+      for (let a = 0; a < PZ.length; a++) if (PZ[a].org === 1 && PZ[a].fin > m.tic) h = PZ[a].coeur;
+      if (h < 0 || o1.etat.coeurs[h] === undefined) return 0;
+      const I = o1.etat.intentions;
+      let e = -1;
+      for (let a = 0; a < I.length; a++) if (I[a].n === c.epingle) e = I[a].y * L + I[a].x;
+      const depart = o1.etat.coeurs[h].cellule;
+      if (e < 0 || depart < 0) return 0;
+      n = chemin(C, depart, e); large = 3 + marge;
+      break;
+    }
+    case 'mordre': {
+      const o1 = m.organismes[1];
+      if (!Number.isInteger(c.x) || !Number.isInteger(c.y) || c.x < 0 || c.y < 0 || c.x >= L || c.y >= m.H || o1 === undefined) return 0;
+      const T = c.y * L + c.x, D = C.distances;
+      g[0] = T; D.calculer(m.mur, g, 1);
+      let co = -1;
+      for (let a = 0; a < o1.n; a++) { const i = o1.liste[a], d = D.dist[i]; if (d < LOIN && (co < 0 || d < D.dist[co] || (d === D.dist[co] && i < co))) co = i; }
+      if (co < 0) return 0;
+      n = chemin(C, co, T); large = 3 + marge;
+      break;
+    }
+    case 'traiter': {
+      const q = c.cible;
+      if (!Number.isInteger(q) || q < 2 || q >= m.organismes.length) return 0;
+      for (let i = 0; i < N; i++) if (m.proprio[i] === q) g[n++] = i;
+      break;
+    }
+    default: return 0;
+  }
+  if (n === 0) return 0;
+  const D = C.distances, R = C.region, max = large * PAS;
+  D.calculer(m.mur, g, n, max);
+  let k = 0;
+  for (let i = 0; i < N; i++) { const v = D.dist[i] <= max ? 1 : 0; R[i] = v; k += v; }
+  return k;
+}
+
+// les cellules du segment d'une coupe (pas d'un demi-pixel), dans C.graines ; rend leur nombre
+function segment(m, c, g) {
+  const { x0, y0, x1, y1 } = c, L = m.L;
+  if (![x0, y0, x1, y1].every(Number.isFinite)) return 0;
+  const pas = Math.max(1, Math.ceil(2 * Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))));
+  let n = 0, der = -1;
+  for (let k = 0; k <= pas; k++) {
+    const x = Math.round(x0 + (x1 - x0) * k / pas), y = Math.round(y0 + (y1 - y0) * k / pas);
+    if (x < 0 || y < 0 || x >= L || y >= m.H) continue;
+    const i = y * L + x; if (i !== der) { g[n++] = i; der = i; }
+  }
+  return n;
+}
+
+// le plus court chemin du § 0 de a vers b (murs bloquants, cellules étrangères franchissables ; à chaque pas, la voisine
+// d'indice le plus petit sur un plus court chemin), dans C.graines ; rend sa longueur en cellules
+function chemin(C, a, b) {
+  const m = C.J.monde, D = C.distances, g = C.graines, voisin = m.voisin, mur = m.mur;
+  g[0] = b; D.calculer(mur, g, 1);
+  const dist = D.dist;
+  if (dist[a] >= LOIN) return 0;
+  let n = 0, i = a;
+  g[n++] = i;
+  while (dist[i] > 0) {
+    let s = -1;
+    for (let d = 0; d < 8; d++) {
+      const j = i + voisin[d];
+      if (mur[j] || dist[j] >= LOIN) continue;
+      if (dist[j] + (d < 4 ? PAS : DIAGONALE) === dist[i] && (s < 0 || j < s)) s = j;
+    }
+    if (s < 0) break;
+    i = s; g[n++] = i;
+  }
+  return n;
 }
 
 /**
@@ -159,11 +332,12 @@ function effetDirect(C, F) {
  */
 export function avancerFantome(F, budgetMs) {
   if (F.fini) return { fini: true, progression: F.annule ? 0 : 1 };
-  const C = CONTEXTES.get(F.partie), J = C.J, t0 = maintenant();
+  const C = contexte(F.partie), J = C.J, t0 = maintenant();
   let k = 0;
   while (F.joues < F.tics) {
     const t1 = maintenant();
     if (F.milieu) finirPremierTic(C, F); else { avancerJumelle(J, 1); F.joues++; }
+    if (F.mode === 'local') figer(C);
     k++;
     const t2 = maintenant(), d = t2 - t1;
     F.moyenneTic = F.moyenneTic > 0 ? 0.8 * F.moyenneTic + 0.2 * d : d;
@@ -172,6 +346,15 @@ export function avancerFantome(F, budgetMs) {
   void k;
   if (F.joues >= F.tics) conclure(C, F);
   return { fini: F.fini, progression: F.joues / F.tics };
+}
+
+// φ des cellules vivantes hors de la région remis à sa valeur du lancement (mode local)
+function figer(C) {
+  const m = C.J.monde, R = C.region, proprio = m.proprio, N = C.N;
+  for (let k = 0; k < C.phi0.length; k++) {
+    const phi = m.phi[k], p0 = C.phi0[k];
+    for (let i = 0; i < N; i++) if (R[i] === 0 && proprio[i] !== 0) phi[i] = p0[i];
+  }
 }
 
 // fin du fantôme : morts, chutes, addition et Humeur
@@ -203,7 +386,7 @@ function conclure(C, F) {
  */
 export function resultatFantome(F) {
   if (!F.fini || F.annule) return null;
-  const C = CONTEXTES.get(F.partie);
+  const C = contexte(F.partie);
   return {
     morts: Array.from(C.morts.subarray(0, F.nMorts)), chutes: Array.from(C.chutes.subarray(0, F.nChutes)),
     addition: { ...F.addition }, humeur: F.humeur,
