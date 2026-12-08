@@ -613,7 +613,9 @@ tous les cœurs de `coeurs[]` : une composante du corps qui en porte un n'est pa
   [`plafondActeI`, 0, 0] à l'acte I (`plafondActeI` = 15 au jeu depuis la chronique recalée, arbitrage 2 du directeur sur la correction du lot A ; 60, la valeur d'avant, à laquelle J1-27 se juge ; 120 au repli « puits éteint »), [120, 60, 0] à l'acte II et
   [200, 80, 45] à l'acte III et après ; [40, 20, 15] pour un cœur provisoire, à tout acte ; 0 pour un quatrième nutriment.
   Hors d'un lieu (acte 0 : les scènes du corps, ses essais et ses outils), le trésor n'a pas de plafond et les cœurs n'ont
-  pas de Lobe gras.
+  pas de Lobe gras. Décision 46 (jalon 2) : tant qu'une carte attend son expression (`etatJ2.expressionEnAttente`), le
+  plafond du cœur de départ (rang 0) pour le nutriment du prix (`prixExpression`) monte au prix s'il le dépasse (40 S à
+  l'acte I) ; il revient à la valeur de l'acte quand le prix est brûlé.
 - **Lobe gras** (`lobeGras(monde, c, sortie)`, à chaque tic, dans le transport, pour chaque cœur) : les cellules du corps
   du cœur à distance ≤ 15 de sa cellule c, au plus 29. Le corps est la composante connexe de c par les pas ouverts entre
   cellules de l'organisme (la règle de `composerCorps`), prise sur l'état présent par un parcours depuis c (le champ
@@ -916,6 +918,34 @@ Cahier du jalon 2, § 3.10.6 et § 3.10.7.
 - **Marques de l'acte** : un Dévorer ou un Épargner du joueur lève `monde.travail.acteJoueur` (transitoire, rabattu au même
   tic) ; l'étape `observateur` appelle alors `evaluerMarques` (faits 5 et 17) hors d'une fin de pouls.
 - **Rivale** : son Dévorer passe par la même commande (`rivales/rivale.js`) ; son Épargner reste dans `rivale.js`.
+
+### 3.15 Les paramètres de chaque cellule (jalon 2, décision 45)
+
+Le point d'appel `parametresCellule(monde, o, i, sortie)` (`evolution/expression.js`) est installé par `installerRegles`.
+`modeJeu(monde, org, sortie)` (`appels.js`) dit comment une règle lit le jeu : 0, org.P seul (génome sauvage, rien
+d'exprimé, ou point d'appel neutre) ; 1, un jeu pour tout le corps, écrit dans `sortie` (et dans org.P par `appliquerJeu`) ;
+2, une onde d'expression en cours (deux jeux, `onde.depart` ≥ 0) : chaque cellule suit le jeu de son côté de l'onde,
+relu par `parametresCellule(monde, o, i, sortie)`. Une onde qui couvre tout le corps fait le même tic que le jeu neuf
+écrit dans org.P.
+
+- **Veines** : en mode 2, μ et Qh de chaque arête sont ceux du jeu de sa cellule d'origine.
+- **Pouls** : la période du battement de chaque cœur est celle de la cellule du cœur (mode 2) ; sous l'Arythmie, chaque
+  battement lit `periodeArythmie(o, c, rang, graine)` (40 à 80 tics). Le réfractaire de la propagation suit la cellule.
+- **Pointes** : l'inertie du cap continu suit la cellule (mode 2).
+- **Transport** : la largeur du front (seuil) et le bloc des exploratrices suivent la cellule (un pavage d'une autre
+  taille prend des numéros au-delà de ceux du pavage du corps) ; le besoin d'une exploratrice (pointe non dirigée) est
+  `coutExploration` fois le prix d'une cellule neuve (Éclaireuse : 2), et son chantier est gardé jusque-là. Le Charognard :
+  sur un sol hors gisement (détritus), la richesse lue est `richesseDetritus` fois la richesse ; sur un gisement (flocon),
+  l'absorption est multipliée par `floconsFrais`.
+- **Croissance** : une exploratrice ne bourgeonne qu'avec `coutExploration` fois le prix ; la neuve reçoit le prix et le
+  reste du chantier, le surplus (coût − 1)·prix brûle (`cumul.pertes`, `monde.brule`). Une cellule née d'une exploratrice
+  sur un gisement ajoute 1 à `etatJ2.evolution.exploration` (source du fait 9), dans un lieu qui offre le fait 9 seulement.
+- **Tissu** : en mode 2, l'autodigestion du sucre ne brûle que si le jeu de la cellule a un entretien (tissu ou veines).
+- **Contact** : le S qu'une cellule du joueur reçoit d'une rivale compte à `prise` de la rivale ; s'il vient d'une cellule
+  qui mord (option morsure, ou couloir de Morsure vers la mordue), à `evolution.morsure` du joueur (source du fait 6).
+- **Coupe étrangère** du joueur sur une rivale : le S de ses cellules ôtées (détritus) compte à sa `prise`.
+- **Trame** : les télégraphes des rivales (`etatJ2.telegraphes`, genre ≠ 0, lieu révélé au joueur) suivent leurs épingles
+  au champ 24 ; le cran a le genre 9 (`GENRES_INTENTION.cran`, la feuille du champ 25).
 
 ## 4. Les commandes (`commandes.js`)
 
