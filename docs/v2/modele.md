@@ -871,6 +871,16 @@ Lobe gras). Constantes (`CONTACT`) : γ = 0,25 /s, γM = 2 /s, φM = 0,3, r0 = 1
   `force` (décision 43, grille ; 0 en jeu, la règle du cahier) : bit 1, le livre reçoit la demande γ_i·(φ_avant − φM)·dt
   (φ du début du tic) au lieu de κ_i·dt, le brûlé ne change pas ; bit 2, f_ij = F_i sans division par k_i (transferts au
   même prorata). Aucune n'est adoptée (rapport du lot 0a, second passage) ; `tools/percee.mjs --force`.
+- **Échelle de la perte** (décision 55 du cahier du jalon 2 ; grille du 08/12 au rapport du lot 0a, `tools/percee.mjs
+  --grille`). **Forme retenue : celle du cahier, inchangée** : Δm_j = min(m_j ; kC·max(0 ; N_j − R_j)), R_j =
+  r0·m_j·paroi·(0,5 + s_j), r0 = 1, kC = 0,1. **Raison** : aucun point de la grille ne tient ensemble J2-01 a à f et J2-02
+  a ; r0 de 1 à 0 et kC de 0,1 à 1e9 (la perte la plus forte que la forme permette : la cellule meurt au premier pas où
+  N_j dépasse R_j), avec ou sans la variante sans division par k, donnent au plus 1 percée sur 20 et 7 cellules perdues
+  pour 10 à J2-01 c. Ce n'est donc pas l'échelle de la perte qui manque : dans la scène contact, l'attaquante ne pousse
+  plus une fois son Appel atteint (une épingle de Morsure n'attire pas les pointes), le front perd le contact quand la
+  cellule mordue meurt, et la veine imposée de J2-01 c et d n'est jamais au contact (les corps se touchent en x = 30 ou
+  31, la veine commence en x = 35). Une autre échelle ne changerait que la vitesse à laquelle meurent les 2 à 4
+  cellules du front ; le cahier garde donc la sienne, et la grille revient au directeur.
 - **Scène contact** : l'organisme 2 est Azur (souche 2 ; 3, sans règle propre, en miroir ou par l'option `souche2`) ; la
   scène retire l'étape des rivales (seuls les Appels du tic 0 jouent) ; l'option `tenirVeine` tient la veine imposée à D
   à chaque tic (étape `veineTenue` après les veines, état déclaré `monde.etat.veineTenue`, 0 sinon).

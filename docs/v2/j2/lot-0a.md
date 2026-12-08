@@ -1461,3 +1461,196 @@ Aucun des cinq ne tient son critère tel qu'écrit : aucun essai n'est refondu ;
    dans le journal réenregistré au lieu d'un nombre écrit dans l'essai ; au lot qui possède jumelle.test (0a).
 3. **tresor-croissance** : contre-0a.md l'attribuait au pavage centré ; sur j2 d'aujourd'hui, il est rouge sous les deux
    pavages (« poussées : 0 ») : sa cause est ailleurs, à chercher.
+
+## Stabilisation (08/12, soir) — décision 55 : l'échelle de la perte du contact, et J2-01 d
+
+Travail sur j2 à la suite de 76b35ce : la décision 55 (recaler l'échelle de la perte du contact, forme et constantes,
+jusqu'à ce que J2-01 a à f et J2-02 a tiennent ensemble, sur une grille publiée ; J2-01 d ne compte que les cellules de la
+veine imposée ; seuils inchangés ; si aucune échelle ne tient tout, la grille revient au directeur). Rien d'autre.
+Fichiers : tests/contact.test.mjs (J2-01 d), tools/percee.mjs, tools/reglage-contact.mjs (nouveau), docs/v2/modele.md
+(§ 3.12), ce rapport. Aucun fichier de src/ n'est touché : aucune échelle n'est adoptée (ci-dessous).
+
+### Commits
+
+- 3a037c7 : l'essai J2-01 d refondu (avant tout outil et toute mesure de la grille).
+- 145ef23 : la grille (tools/percee.mjs --grille, --appel1 ; tools/reglage-contact.mjs).
+- Le commit de ce rapport et de docs/v2/modele.md (forme retenue et sa raison).
+
+### J2-01 d refondu (décision 55)
+
+- **Ancien** (tests/contact.test.mjs, jusqu'à 76b35ce) : scène contact, graine 1, `veine: 400`, Morsure du corps 1 ;
+  comptait les cellules du corps 2 perdues aux pas de contact en 20 pouls sur **toute la ligne y = 10**. Rouge : « le
+  tronc a perdu 2 cellules » (cellules capillaires du corps 2 poussées à l'ouest de la veine, x de 30 à 32).
+- **Nouveau** (3a037c7) : même scène, même graine, même durée, même seuil (0 cellule) ; ne compte que les **cellules de la
+  veine imposée**, ligne y = 10, x de 35 à 54 (celles que relient les arêtes vers l'est posées à D par l'option `veine`).
+  Nom inchangé. Vert : `nice -n 19 node --test --test-name-pattern="J2-01 d" tests/contact.test.mjs` → « ok ».
+- **Preuve par mutation** (copie jetable de src/ et tests/ dans le scratchpad, contact.js muté, l'essai seul rejoué) :
+  - M1, `exces = Nj − 0·R` et une voisine de l'organisme 2 comptée pour étrangère (`soucheDe[p] !== si || p === 2` dans
+    `etrangere`) : les cellules du corps 2 se mordent entre elles sans tenue → **rouge**, « le tronc a perdu 3 cellules
+    (cédé 6.157…) ».
+  - M2, la tenue ignorée seule (`exces = Nj − 0·R + 1e-3`) : **vert** (non détectée) ; M3, la voisine de même organisme
+    comptée pour étrangère seule : **vert** (non détectée).
+  - **Limite mesurée** (sonde hors dépôt `diag-d.mjs`, graines 1 à 3, 1 500 tics) : aucune cellule de la veine imposée
+    n'est jamais au contact (0 pas sur 122, 130 et 85 pas de contact) ; le corps 1 ne dépasse pas x = 31, 30 et 29 ; la
+    veine, posée à 400 au tic 0 et non tenue, vaut de 31 à 129 au premier contact (graine 1) et de 12 à 236 au tic 600.
+    L'essai refondu tient donc sans que le tronc soit mordu : il ne détecte qu'une faute qui atteint des cellules hors du
+    front (M1), pas une faute de l'échelle de la perte (M2). Au directeur (point 2).
+
+### La grille (décision 55)
+
+Commande (sous charge, charge 1,7 à 4,7 sur 4 cœurs partagés ; mesure sans temps) :
+`nice -n 19 node tools/percee.mjs --grille --essais --points "r0,kC[,force];…"`, graines 1 à 20, 1 200 tics, b = 0,15.
+Pour chaque point : J2-02 a à parois égales et à paroi 2 = 1,5 (percées sur 20, moyenne en pouls des percées) ; J2-01 c
+mesuré comme son essai (graine 1, veine de 900 tenue, Morsure du corps 2 : cellules du bord perdues en 10 pouls, seuil ≥
+10) ; J2-01 d mesuré comme son essai refondu (cellules de la veine perdues en 20 pouls, seuil 0) et les pas où une cellule
+de la veine est au contact ; les essais J2-01 a à f de tests/contact.test.mjs rejoués au point par le préchargement
+tools/reglage-contact.mjs. La forme est celle du cahier, Δm_j = min(m_j ; kC·max(0 ; N_j − R_j)), R_j =
+r0·m_j·paroi·(0,5 + s_j) ; kC = 1e9 en est la limite (la cellule meurt au premier pas où N_j dépasse R_j), r0 = 0 la tenue
+nulle : toute forme croissante en N − R, nulle sous R et bornée par m, tombe entre ces bornes. force 2 : la variante de la
+décision 43 sans division par k. J2-01 f compare le champ 21 à `CONTACT.kC`, la constante du cahier : à un autre kC il
+tombe par construction (il suivrait le kC adopté). Données brutes : 49 lignes JSON, scratchpad `d55/grille.jsonl`.
+
+| r0 | kC | force | J2-02 a, parois égales | paroi 2 = 1,5 | J2-01 c (≥ 10) | J2-01 d (0) | pas de la veine au contact | essais J2-01 en échec |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 0,1 | 0 | 0/20 | 0/20 | 0 | 0 | 0 | c |
+| 1 | 0,2 | 0 | 0/20 | 0/20 | 1 | 0 | 0 | c, f |
+| 1 | 0,5 | 0 | 0/20 | 0/20 | 4 | 0 | 0 | c, f |
+| 1 | 0,667 | 0 | 0/20 | 0/20 | 3 | 0 | 0 | c, f |
+| 1 | 1 | 0 | 0/20 | 0/20 | 3 | 0 | 0 | c, f |
+| 1 | 2 | 0 | 0/20 | 0/20 | 4 | 0 | 0 | c, f |
+| 1 | 5 | 0 | 0/20 | 0/20 | 4 | 0 | 0 | c, f |
+| 1 | 1e9 | 0 | 0/20 | 0/20 | 4 | 0 | 0 | c, f |
+| 0,5 | 0,1 | 0 | 0/20 | 0/20 | 4 | 0 | 0 | c |
+| 0,5 | 0,2 | 0 | 0/20 | 0/20 | 3 | 0 | 0 | c, f |
+| 0,5 | 0,5 | 0 | 0/20 | 0/20 | 4 | 0 | 10 | c, f |
+| 0,5 | 0,667 | 0 | 0/20 | 0/20 | 3 | 0 | 0 | c, f |
+| 0,5 | 1 | 0 | 0/20 | 0/20 | 4 | 0 | 0 | c, f |
+| 0,5 | 2 | 0 | 0/20 | 0/20 | 4 | 0 | 0 | c, f |
+| 0,5 | 5 | 0 | 0/20 | 0/20 | 4 | 0 | 0 | c, f |
+| 0,5 | 1e9 | 0 | 0/20 | 0/20 | 4 | 0 | 0 | b, c, f |
+| 0,2 | 0,1 | 0 | 0/20 | 0/20 | 1 | 0 | 0 | c |
+| 0,2 | 0,2 | 0 | 0/20 | 0/20 | 2 | 0 | 0 | c, f |
+| 0,2 | 0,5 | 0 | 0/20 | 0/20 | 5 | 0 | 0 | c, f |
+| 0,2 | 0,667 | 0 | 1/20 (14,1) | 0/20 | 4 | 0 | 0 | c, f |
+| 0,2 | 1 | 0 | 1/20 (13,92) | 0/20 | 4 | 0 | 0 | b, c, f |
+| 0,2 | 2 | 0 | 0/20 | 0/20 | 5 | 0 | 0 | c, f |
+| 0,2 | 5 | 0 | 0/20 | 0/20 | 5 | 0 | 0 | c, f |
+| 0,2 | 1e9 | 0 | 1/20 (12,72) | 0/20 | 5 | 0 | 0 | b, c, f |
+| 0,1 | 0,1 | 0 | 0/20 | 0/20 | 2 | 0 | 0 | c |
+| 0,1 | 0,2 | 0 | 0/20 | 0/20 | 3 | 0 | 0 | c, f |
+| 0,1 | 0,5 | 0 | 0/20 | 0/20 | 4 | 0 | 0 | c, f |
+| 0,1 | 0,667 | 0 | 0/20 | 0/20 | 4 | 0 | 0 | b, c, f |
+| 0,1 | 1 | 0 | 0/20 | 1/20 (13,57) | 5 | 0 | 0 | b, c, f |
+| 0,1 | 2 | 0 | 0/20 | 0/20 | 6 | 0 | 0 | c, f |
+| 0,1 | 5 | 0 | 0/20 | 0/20 | 5 | 0 | 0 | c, f |
+| 0,1 | 1e9 | 0 | 1/20 (12,68) | 0/20 | 7 | 0 | 0 | b, c, f |
+| 0 | 0,1 | 0 | 0/20 | 0/20 | 2 | 0 | 0 | a, c |
+| 0 | 0,2 | 0 | 0/20 | 0/20 | 3 | 0 | 0 | a, c, f |
+| 0 | 0,5 | 0 | 1/20 (14,33) | 1/20 (14,33) | 4 | 0 | 0 | a, b, c, f |
+| 0 | 0,667 | 0 | 1/20 (14,07) | 1/20 (14,07) | 4 | 0 | 0 | a, b, c, f |
+| 0 | 1 | 0 | 0/20 | 0/20 | 5 | 0 | 0 | a, c, f |
+| 0 | 2 | 0 | 0/20 | 0/20 | 5 | 0 | 0 | a, c, f |
+| 0 | 5 | 0 | 0/20 | 0/20 | 5 | 0 | 0 | a, b, c, f |
+| 0 | 1e9 | 0 | 0/20 | 0/20 | 4 | 0 | 0 | a, b, c, f |
+| 1 | 0,667 | 2 | 0/20 | 0/20 | 3 | 0 | 0 | b, c, f |
+| 1 | 5 | 2 | 0/20 | 0/20 | 4 | 0 | 0 | b, c, f |
+| 1 | 1e9 | 2 | 0/20 | 0/20 | 4 | 0 | 0 | b, c, f |
+| 0,2 | 0,667 | 2 | 1/20 (13,65) | 1/20 (14,1) | 4 | 0 | 0 | b, c, f |
+| 0,2 | 5 | 2 | 1/20 (12,9) | 0/20 | 7 | 0 | 0 | c, f |
+| 0,2 | 1e9 | 2 | 0/20 | 0/20 | 7 | 0 | 0 | c, f |
+| 0 | 0,667 | 2 | 1/20 (13,42) | 1/20 (13,42) | 4 | 0 | 0 | a, b, c, f |
+| 0 | 5 | 2 | 0/20 | 0/20 | 7 | 0 | 0 | a, b, c, f |
+| 0 | 1e9 | 2 | 0/20 | 0/20 | 5 | 0 | 0 | a, b, c, f |
+
+**Verdict : aucun point ne tient.** J2-02 a : au plus 1 percée sur 20 dans chaque batterie (le seuil demande une moyenne
+dans [5 ; 15] pouls et un rapport d'au moins 1,5 ; **Choix** de ce relevé : une graine sans percée en 1 200 tics fait
+manquer J2-02 a) ; J2-01 c : au plus 7 cellules pour 10 ; J2-01 d : 0 partout, mais la veine n'est au contact qu'à un
+seul point (r0 = 0,5, kC = 0,5 : 10 pas, sans perte). J2-01 a tombe à r0 = 0 (« état d'après miroir à 1e-9 (Infinity) »,
+N et R nuls de part et d'autre, départagés par l'arrondi) ; J2-01 b tombe à plusieurs points sur « chaque organisme a
+reçu une part en réserve » (un seul côté transfère), jamais sur la matière. Au point du cahier (r0 = 1, kC = 0,1), seul
+J2-01 c manque parmi les essais J2-01.
+
+**Cause mesurée : ce n'est pas l'échelle de la perte.**
+- Percée (sonde hors dépôt `sonde-p.mjs`, graine 1, r0 = 0,2, kC = 5) : le corps 2 recule de x = 29 à 34 (6 cellules
+  tuées), le corps 1 n'avance que de x = 29 à 32 ; les deux Appels du tic 0 sont atteints vers le tic 300 à 400, après
+  quoi rien ne pousse le corps 1 (une épingle de Morsure n'attire pas les pointes, intention.js) ; les corps se résorbent
+  (110 → 44 cellules) et ne sont au contact que 33 pas sur 120.
+- J2-01 c (sonde `diag-c.mjs`, graine 1, 855 tics) : les cellules du corps 2 au contact sont en x = 30 et 31, la veine tenue
+  commence en x = 35 : 0 pas où une cellule de la veine est au contact, au point du cahier (46 pas de contact) comme à la
+  limite r0 = 0, kC = 1e9 (5 pas de contact : la cellule mordue meurt et le contact se perd).
+- Diagnostic hors cahier (`node tools/percee.mjs --appel1 45`, l'Appel du corps 1 vise (45, 10), dans le corps 2) :
+  **18 percées sur 20**, 7,23 pouls au point du cahier (7,07 à kC = 0,667) ; à paroi 2 = 1,5 : 18 sur 20, 7,09 pouls
+  (7,35) ; 2 graines sans contact. La percée suit l'Appel et ne dépend pas de la paroi : le corps 1 passe par la croissance,
+  non par la morsure. (Jamais pour juger J2-02 a.)
+
+**Forme retenue** : celle du cahier, constantes inchangées (r0 = 1, kC = 0,1 ; `REGLAGE_CONTACT` inchangé), écrite avec
+sa raison au § 3.12 de docs/v2/modele.md : aucune échelle ne tient tout, et la grille revient au directeur (décision 55).
+
+### npm test, avant et après (nice -n 19, quatre tranches de fichiers, sous charge)
+
+Commande : `node --test --test-reporter=tap` sur les 129 fichiers `tests/**/*.test.mjs` triés, par tranches de 30, 30,
+30 et 39 fichiers (scratchpad `d55/tranche.sh`), puis relevé des « not ok » de premier niveau (`d55/echecs.sh`).
+- **Avant** (76b35ce) : 1 117 essais, 1 096 réussis, **21 échecs**, 0 sauté, 0 à faire.
+- **Après** (ce rapport) : 1 117 essais, 1 097 réussis, **20 échecs**, 0 sauté, 0 à faire. La seule différence :
+  « J2-01 d : capillaire sous Morsure contre une veine de classe tronc (100 ≤ D < 900) : le tronc ne perd aucune cellule
+  en 20 pouls » passe (refondu). Aucun essai ajouté en échec.
+- Les 20 échecs d'après (les 21 d'avant sont les mêmes, plus J2-01 d) :
+- `tests/apercus-cartes.test.mjs` : « fantôme de carte : la trame republiée pendant le calcul montre la progression au champ 30 (décision 47) »
+- `tests/branchements.test.mjs` : « décision 45 : largeur du front, bloc et inertie de la cellule (pointes, transport) — Nappe, Filamenteuse, Éclaireuse »
+- `tests/coeur-repu.test.mjs` : « cœur repu : partie de référence, graine 1, plafond 15 S : le cœur de départ est vivant au tic 12 000, et la cellule d'un cœur repu vise au moins pEmpreinte »
+- `tests/contact.test.mjs` : « J2-01 c : une veine de D ≥ 0,25·Dmax sous Morsure contre un bord capillaire : le bord perd au moins 1 cellule par pouls en moyenne sur 10 pouls »
+- `tests/coupe.test.mjs` : « émergence : la coupe d'une vraie boucle est contournée, celle d'un pont ne l'est pas, sur le même instantané (5 graines) »
+- `tests/coupe.test.mjs` : « émergence : une coupe de tronc est contournée s'il existe une boucle (partie de référence, coupe à 420 s, 5 graines) »
+- `tests/delie.test.mjs` : « délié : scène de la contre-épreuve (référence, graine 2, coupe au tic 4 200 de (56, 38) à (56, 42)) : le délié de 31 cellules sur le gisement 1 reçoit son cœur provisoire »
+- `tests/emergence.test.mjs` : « émergence : famine, à +180 s, le tiers lointain survit au plus comme le proche dans chaque graine, et 0,03 au moins sous lui en moyenne (graines 1 à 20) »
+- `tests/emergence.test.mjs` : « émergence : famine, à +180 s, le tiers lointain survit au plus comme le proche dans chaque graine, et 0,03 au moins sous lui en moyenne (graines 1 à 5) »
+- `tests/emergence.test.mjs` : « émergence : l'exploration sans cible reste clairsemée, graine par graine comme le prototype (boîte ronde sans joueur, 600 s ; pointes du délié dégelées, delieGele = 0) »
+- `tests/jumelle.test.mjs` : « restaurerPartie : un état de versionEtat 1 (J1, Éveil) se relit ; les champs absents prennent leur valeur de chargement »
+- `tests/lignes.test.mjs` : « J1-04a : 600 s, 3 organismes, K = 3 (graine 2, un gisement de chaque nutriment près de chaque corps) : à chaque tic, l'invariant de chaque nutriment, l'identité du transport et le recalcul de chaque ligne tiennent à 1e-12 »
+- `tests/marques.test.mjs` : « marques : fait 9, une exploratrice seule atteint un gisement (le compte des cellules nées d'exploratrice sur un gisement) ; 0 ne suffit pas »
+- `tests/perf-j2.test.mjs` : « J2-43 b : aucune désoptimisation après le 1 000e tic sur les scènes contact et duelMiroir (6 000 tics) »
+- `tests/rendre.test.mjs` : « J2-06 : branche synthétique de cellules à m = 1 sans flux — part rendue au corps en 180 tics : 0,8 × (1 − e^−3) = 0,760 à 0,01 près »
+- `tests/rendre.test.mjs` : « J2-06 : résorption de la même branche, sans Rétracter : 0,6 × (1 − e^−3) = 0,570 à 0,01 près en 180 tics »
+- `tests/rivale.test.mjs` : « rivale : une rivale seulement (souche d'Azur ou drapeau rivale) ; toutes les rivales décident au même tic, ≡ 2 (mod 10) (décision 44) »
+- `tests/rivale.test.mjs` : « rivales : duelMiroir pose sansTache = 1 pour tous ses gisements (décision 44) »
+- `tests/tresor-croissance.test.mjs` : « tresor-croissance : Éveil avec la Poussée ouverte et demandée à chaque fin de pouls, partTresor = poussee / construit »
+- `tests/tresor.test.mjs` : « trésor : à deux nutriments, le cœur prélève chacun pour lui-même ; à 600 s, le trésor atteint au moins la base de non-régression prise à 05807ab (graines 1 à 3) »
+
+  Causes, inchangées depuis la décision 53 : dette du J1 (décision 31) ; pavage centré (régressions publiées) ;
+  versionEtat 1 ; J2-01 c (décision 55 : ci-dessus, manque nommé, cause mesurée) ; J2-06 (décision 54) ; J2-43 b
+  (décision 59) ; décision 45 (Éclaireuse) ; rivales (décision 44) ; fantôme de carte (décision 47) ; fait 9 ;
+  tresor-croissance.
+- `npm run verifier` : « vérification : 164 fichiers, syntaxe correcte ».
+
+### Écarts
+
+- Essai modifié : J2-01 d (décision 55 ; ancien et nouveau ci-dessus, preuve par mutation et sa limite). Aucun seuil
+  changé, aucun essai sauté, retiré ni renommé.
+- Aucun code du jeu n'est changé : ni état neuf, ni allocation, ni matière touchés ; le déterminisme n'est pas en jeu.
+- tools/reglage-contact.mjs modifie `REGLAGE_CONTACT` depuis une variable d'environnement : outil de mesure seulement,
+  jamais importé par src/ ni par un essai.
+
+### Au directeur
+
+1. **Décision 55 : aucune échelle ne tient J2-01 c et J2-02 a** (grille ci-dessus, jusqu'à la perte la plus forte que la
+   forme permette). La cause est la scène, non la perte : l'attaquante cesse de pousser quand son Appel est atteint, et
+   la veine imposée n'arrive jamais au front. Propositions, à trancher (aucune n'est faite) : (a) que J2-02 a se mesure
+   avec un Appel du corps 1 posé au-delà du corps 2 (par exemple (45, 10)) ou renouvelé à chaque fin de pouls vers le
+   cœur adverse ; mais alors la paroi ne joue plus (18 percées sur 20 à parois 1 et 1,5, 7,1 à 7,4 pouls), et le rapport
+   de 1,5 manque ; (b) ou qu'une épingle de Morsure attire les pointes dans son couloir (règle du § 3.10.3, que le code
+   exclut aujourd'hui), pour que la morsure, et non la seule croissance, fasse la percée ; (c) pour J2-01 c, poser la
+   veine tenue jusqu'au front (x de 30 à 53) ou faire partir le contact d'elle (Appel du corps 2 le long de y = 10 au
+   delà de x = 30). Après l'un d'eux, rejouer la même grille (`tools/percee.mjs --grille --essais`).
+2. **J2-01 d refondu tient sans que le tronc soit mordu** : la veine imposée n'est jamais au contact (0 pas, graines 1 à 3)
+   et, non tenue, elle n'est plus de classe tronc au contact (31 à 129). Proposition : tenir la veine à 400 pendant
+   l'essai (`tenirVeine`, comme J2-01 c par la décision 43) et exiger au moins un pas où une cellule de la veine est au
+   contact ; l'essai serait alors rouge, pour la même cause que J2-01 c, jusqu'au point 1.
+3. **J2-01 f** lit `CONTACT.kC` : si une autre échelle est un jour adoptée, l'essai suivra la constante adoptée
+   (`CONTACT` du cahier, qui changerait avec elle) ; rien à faire tant que le cahier garde 0,1.
+
+### Limites
+
+- La grille ne couvre que la forme du cahier et ses bornes (r0 de 0 à 1, kC de 0,1 à 1e9, force 0 et 2), pas d'autre
+  forme fonctionnelle ; l'argument des bornes ne vaut que pour une perte croissante en N − R, nulle sous R et bornée par m.
+- J2-01 c et d sont mesurés sur la graine 1 seulement, comme leurs essais ; les sondes `diag-c.mjs`, `diag-d.mjs`,
+  `sonde-p.mjs` et les données brutes de la grille sont hors dépôt (scratchpad de la session, dossier d55).
