@@ -798,3 +798,58 @@ test('structures : Anneau — une Boucle autour de 3 cellules de mur est un Anne
     else { assert.equal(B[0].classe, 'boucle'); assert.notEqual(B[0].a.enferme, 'obstacle'); assert.equal(B[0].a.murs, 2); }
   }
 });
+
+// ---------------------------------------------------------------------------------------------- passes à plusieurs organismes
+// (cahier du jalon 2, § 3.10.12 et § 7.3, lot 0b, tâche 3 ; partie de J2-04) : la passe de l'organisme o tombe aux tics
+// ≡ 2o − 1 (mod 10), le territoire de o est calculé après elle ; le champ 32 liste les Ponts, Charnières, Isthmes et
+// Troncs visibles des organismes 2 à 4, dans cet ordre puis par identité (organisme, numéro), avec la normale unitaire
+// au squelette à la puce (millièmes), les gisements servis (bits des numéros 0 à 31 du champ 7) et les cellules que la
+// coupe de la structure délierait de leur cœur.
+test('structures : passes à plusieurs organismes — org 2 au tic ≡ 3, territoires après la passe, champ 32 rempli et trié', async () => {
+  const { creerCorps } = await import('../src/logique/corps.js');
+  const { passeDuTic } = await import('../src/logique/structures/installation.js');
+  const { creerEcrivain, ecrireTrame } = await import('../src/logique/trame.js');
+  const F = await import('../src/logique/trame-format.js');
+  const d = mondeDessin({ L: 80, H: 64 }), orgs = [d.org], L = d.monde.L;
+  for (const nom of ['b', 'c']) orgs.push(creerCorps(d.monde, { nom, surcharges: { Dmax: 400 } }));
+  const lignes = [];
+  orgs.forEach((o, k) => {   // pour chaque organisme, une veine droite entre deux gisements, cœur sur le premier
+    d.org = o; const y = 10 + 20 * k;
+    const ga = grain(d, 15, y), gb = grain(d, 55, y); coeur(d, 15, y); veine(d, [[15, y], [55, y]], 40, 2);
+    lignes.push({ o, y, ga, gb });
+  });
+  d.org = orgs[0];
+  // 1. la passe de chaque organisme à son tic, et le territoire juste après (ordre des étapes)
+  const noms = d.monde.etapes.map(e => e.nom);
+  assert.ok(noms.indexOf('territoires') > noms.indexOf('structures'), `territoires après structures (${noms.join(', ')})`);
+  const passes = () => orgs.map(o => o.structEtat[1]);
+  for (let t = 1; t <= 10; t++) {
+    d.monde.tic = 100 + t; const avant = passes(); passeDuTic(d.monde); const apres = passes();
+    const r = t % 10;
+    assert.deepEqual(apres.map((p, k) => p - avant[k]), orgs.map((o, k) => (r === 2 * (k + 1) - 1 ? 1 : 0)), `tic ≡ ${r}`);
+  }
+  // 2. le champ 32, après douze passes de chacun
+  passer(d, 12);
+  d.org.revele.fill(1);
+  const tampon = new ArrayBuffer(F.tailleTrame(d.monde.L, d.monde.H)), E = creerEcrivain(d.monde, [tampon]);
+  ecrireTrame(E, 0);
+  const sa = E.places[0].structuresAutres, rangees = [];
+  for (let r = 0; r < F.SA_LIGNES; r++) { const b = r * F.SA_LARGEUR; if (sa[b + F.SA_ORG] !== F.VIDE) rangees.push(Array.from(sa.subarray(b, b + F.SA_LARGEUR))); }
+  const T = n => F.TYPES_STRUCTURE[n];
+  // chaque ligne de gisements donne un pont et un tronc ; ordre : ponts (org 2, puis 3), puis troncs (org 2, puis 3)
+  assert.deepEqual(rangees.map(l => [F.typeDeCode(l[F.SA_TYPE]), l[F.SA_ORG]]), [[T('pont'), 2], [T('pont'), 3], [T('tronc'), 2], [T('tronc'), 3]],
+    JSON.stringify(rangees));
+  for (const l of rangees) {
+    const { y, gb } = lignes[l[F.SA_ORG] - 1];
+    // normale unitaire au squelette horizontal : (0, ±1000), dans le sens des y croissants
+    assert.deepEqual([l[F.SA_NX], l[F.SA_NY]], [0, 1000], `normale de ${JSON.stringify(l)}`);
+    assert.equal(l[F.SA_Y], y);
+    // gisement servi : celui du bout (numéro gb dans le monde, gb − 1 dans le champ 7)
+    assert.equal(l[F.SA_GISEMENTS], 1 << (gb - 1), `gisements servis de ${JSON.stringify(l)}`);
+    // cellules déliées : celles du disque du second gisement, au-delà de la veine coupée
+    assert.ok(l[F.SA_CELLULES] >= 13, `cellules déliées ${l[F.SA_CELLULES]}`);
+  }
+  // une structure de l'organisme 1 n'y est jamais
+  assert.ok(rangees.every(l => l[F.SA_ORG] >= 2));
+  void L;
+});
