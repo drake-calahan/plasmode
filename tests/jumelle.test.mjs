@@ -110,6 +110,7 @@ const NEUFS = [
   ['humeur', m => { m.organismes[1].humeur[0] = -3; }],
   ['epargnee', m => { m.organismes[1].etatJ2.epargnee = true; }],
   ['livre', m => { m.organismes[1].livre[m.organismes[1].liste[0]] = 0.5; }],
+  ['couloir', m => { m.organismes[1].couloir[m.L + 5] = 4; }],
   ['touchees', m => { m.organismes[1].etatJ2.touchees = 2; }],
   ['pasContactSuite', m => { m.organismes[1].pasContactSuite[1] = 4; }],
   ['genome', m => { m.organismes[1].genome[3] = 2; }],
@@ -126,10 +127,12 @@ const NEUFS = [
 
 test('état déclaré neuf : chacun compte dans l\'empreinte, passe par l\'instantané et l\'état creux ; à 0 à la création', () => {
   const base = creerPartie({ scene: 'contact' }, { graine: 1 }), m0 = mondeDe(base);
+  // remis à 0 (ou à leur valeur de chargement) à la création (le territoire, règle de la tâche 3 du lot 0a, est calculé
+  // dès la passe du tic 1 : il se lit à la création, avant tout tic)
+  assert.ok(m0.territoire.every(v => v === 0), 'territoire à 0 à la création');
   avancerPartie(base, 12, { auDela: true });
   const e0 = empreinteMonde(m0), s0 = instantane(m0);
-  // remis à 0 (ou à leur valeur de chargement) à la création
-  assert.ok(m0.territoire.every(v => v === 0) && m0.contactN.every(v => v === 0) && m0.cicatrice.every(v => v === 0));
+  assert.ok(m0.contactN.every(v => v === 0) && m0.cicatrice.every(v => v === 0));
   assert.deepEqual([m0.etatJ2.brecheE, m0.etatJ2.brecheC, m0.etatJ2.lieu.breche], [0, 0, null]);
   assert.ok(m0.etatJ2.sansTache.every(v => v === 0));
   assert.equal(m0.organismes[2].etatJ2.epargnee, false);

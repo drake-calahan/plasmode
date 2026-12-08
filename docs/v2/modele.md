@@ -815,6 +815,46 @@ les outils et les essais lisent les cumuls et recomptent les stocks depuis l'ét
 
 Puis chaque organisme qui n'a plus aucune cellule publie `organismeMort`, une seule fois.
 
+### 3.12 Le contact (`contact.js`, jalon 2)
+
+Cahier du jalon 2, § 3.10.1. Les règles du contact jouent dans un lieu ou une scène du J2 (`monde.etat.acte` ≥ 1) qui a
+au moins deux organismes ; à l'acte 0, un monde du J1 à deux organismes garde son tic au bit près (**Choix**, comme le
+Lobe gras). Constantes (`CONTACT`) : γ = 0,25 /s, γM = 2 /s, φM = 0,3, r0 = 1 S/s par unité de biomasse, kC = 0,1.
+
+- **Demande** (chaque tic, point d'appel `demandeContact` du transport, système de S seulement) : une cellule vivante i
+  qui a une voisine d'une autre souche (`etatJ2.souche` ; 8 voisines, une diagonale dont une cellule de coin est un mur
+  est fermée) et dont φ_S au début du tic dépasse φM reçoit γ_i (γM si son organisme mord : option `morsure` de la scène
+  contact, `etatJ2.morsure` = 1 ; les couloirs des épingles viennent avec la tâche 4) : diag += γ_i, rhs += γ_i·φM.
+  Le transport lit γ_i dans `travail.gC` (indice local). Comme les autres termes bornés, le puits est retiré pour le tic
+  (`retenir`, marque 8) si la solution passe sous φM : il rendrait alors γ·(φM − φ*) que la consommation ne compte pas.
+- **Consommation** : κ_i = γ_i·max(0 ; φ*_i − φM), multipliée par theta comme les autres sorties, brûlée (ligne L2,
+  Entretien ; à part dans `etatJ2.contact.brule`) et ajoutée au livre de la cellule (`org.livre[i]`). Le terme
+  γ_i·(φ* − φM) entre dans l'identité du transport.
+- **Forces** (étape 11, tic ≡ 1), phase 1 sur l'état figé : F_i = livre_i/(10·dt) ; k_i, nombre de voisines d'une autre
+  souche ; f_ij = F_i/k_i ; N_j = Σ_i f_ij − F_j ; R_j = r0·m_j·paroi·(0,5 + s_j) (s_j : satisfaction en S du transport du
+  tic ; paroi : `etatJ2.paroi`), divisée par 2 si l'organisme de j est en diastole (âge du battement de `coeurs[0]` ≥ la
+  moitié de la période ; sans cœur, jamais) ; Δm_j = min(m_j ; kC·max(0 ; N_j − R_j)).
+- **Transferts**, phase 2 : pour chaque nutriment, Q_jk = (Δm_j/m_j)·(tissu + stock mobile + réserve) de j, toutes les
+  parts calculées avant d'en appliquer une ; le chantier reste (**Choix**). Le tissu perd Δm_j, le stock mobile la part
+  Δm/m (la concentration suit la capacité), la réserve aussi. La moitié de Q_jk va au sol de la case j (point d'appel
+  `solDe`, nature 2, « combat » ; neutre : détritus ordinaires), l'autre moitié aux réserves des attaquantes au prorata
+  de f_ij (la dernière, dans l'ordre des directions, prend le reste : la somme est exacte).
+- **Morts** : les cellules mordues tombées à mMort ou dessous meurent (deux phases : `travail.mourante`), sans refuge ;
+  un cœur sur une cellule tuée meurt avec elle (`tuerCoeur`, au crochet du décès). Puis `livre` ← 0 partout.
+- **Bilan** : le reçu (`etatJ2.contact.recu`) est un Échange positif ; le cédé (`etatJ2.contact.cede`) compte Q entier ;
+  la moitié au sol (`etatJ2.contact.sol`) est une Perte (ajoutée à la ligne L7 par `bilanPouls`) ; Échanges = reçu −
+  (cédé − sol) − dépense. D'une seconde à l'autre, la matière de l'organisme suit les cumuls plus reçu − cédé.
+- **Affichage** : champ 21 (`contactN`) = min(254 ; ceil(m_j/(6·kC·(N_j − R_j)))) si N_j > R_j, 255 pour une cellule au
+  contact qui ne perd pas, 0 ailleurs (remis à 0 à chaque pas) ; R_j et N_j du dernier pas dans `travail.contactTenue` et
+  `travail.contactPression` (champ 34 de la trame ; non déclarés).
+- **Naissance disputée** (point d'appel `arbitrageNaissance`) : la croissance tient la plus forte demande de chaque
+  organisme pour chaque cellule (`travail.valeurOrg`) ; la cellule va au gagnant de la règle du J1, sauf si la plus forte
+  demande d'un autre organisme en est à 1e-12 ou moins : à personne, et les chantiers restent.
+- **Souche touchée** : à chaque pas, deux organismes dont des cellules sont voisines (autres souches) sont au contact ;
+  `pasContactSuite[o2 − 1]` compte les pas de suite (0 sinon) ; à 6, `etatJ2.touchees` reçoit le bit de la souche de o2.
+  Au premier contact d'une paire, `contactNoue { org, autre }` (org < autre) est publié, une fois (`etatJ2.noues`).
+- **Réglage** (`REGLAGE_CONTACT`) : r0 et kC en jeu, ceux du cahier ; le repli du § 6 (J2-02) les ferait varier.
+
 ## 4. Les commandes (`commandes.js`)
 
 `soumettre(monde, commande)` : la commande ({ type, org, … }) s'applique au début du prochain tic (étape `commandes`,
