@@ -24,7 +24,7 @@ import {
 import { creerLecteur } from '../interface/lecteur-trame.js';
 import { exprimerGenome } from '../logique/evolution/alleles.js';
 import { piocher } from '../logique/evolution/pioche.js';
-import { calculerApercusCartes } from '../logique/evolution/apercus-cartes.js';
+import { calculerApercusCartes, apercuCarte } from '../logique/evolution/apercus-cartes.js';
 import { tailleCreux, creerEcrivainCreux, lireCreux, enteteCreux, erreur } from './creux.js';
 
 const TAMPONS = 3, PRETS_MAX = 2;
@@ -315,7 +315,10 @@ export function choisirCarte(P, choix) {
   const commande = { type: 'pioche', ...c, org: 1 };
   P.journal.push({ tic: P.monde.tic, commande });
   appliquerChoix(P, commande);
-  republierTrame(P);
+  // la carte en focus : son aperçu de Plasticité aux bits 3 à 10 du champ 22 (evolution/apercus-cartes.js)
+  const f = P.monde.etatJ2.pioche.focus;
+  if (f >= 0) { const bits = P.bitsCarte ??= { bits: new Uint16Array(P.monde.N) }; apercuCarte(P.monde, f, bits.bits); republierTrame(P, { carte: bits }); }
+  else republierTrame(P);
   return true;
 }
 

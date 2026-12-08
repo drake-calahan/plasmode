@@ -25,7 +25,7 @@ export const PC_TAILLE = 16;
 
 // le jeu sauvage (§ 3.10.14 : μ 1,25, Qh 9 ; battement 6 s ; front 0,5 + 2φ ; entretien 0,010), et les valeurs du J1
 // pour le reste
-const SAUVAGE = Object.freeze([1.25, 9, 60, 1, 0.5, 2, 2, 5, 16, 1, 0.01, 0.3, 1, 1, 1, 0]);
+export const SAUVAGE = Object.freeze([1.25, 9, 60, 1, 0.5, 2, 2, 5, 16, 1, 0.01, 0.3, 1, 1, 1, 0]);
 
 /**
  * Le lot de la première pioche (Choix du cahier : les locus qui ont un aperçu analytique dans la révision 3, 11 allèles),
