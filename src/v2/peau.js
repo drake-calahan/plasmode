@@ -96,7 +96,9 @@ export const REGLAGES_PEAU = {
                       // netteté (exposant : des fronts brefs), surcroît de dépôt des agents sur son passage, éclat dans la composition
                       // (comme la v1 : 1,5 × pulsation × densité) ; elle s'éteint au creux du battement
   // ---- le masque : où la matière peut être ----
-  masque: { cellule: 0.45, lien: 0.4, tronc: 1.6, seuils: [0.08, 0.6] },
+  masque: { cellule: 0.45, lien: 0.4, tronc: 1.4, seuils: [0.08, 0.6] },
+                      // tronc 1,6 jusqu'au lot P du J2 : 1 à 2 pixels sur 10 000 de matière au-delà de 1,5 cellule (C4, J2-73) ; 1,4 :
+                      // aucun (shots/p73-crit-3 à 7)
                       // disque de rayon cellule (cellules) autour de chaque cellule vivante, bande de demi-largeur lien entre deux cellules
                       // vivantes voisines (diagonales comprises : les chaînes en escalier sont des cordons, pas des perles), élargie de
                       // tronc × niveau le long des veines ; le rayon est borné à 1,95 cellule (la passe champ) : un tronc franc fait
@@ -132,7 +134,8 @@ export const REGLAGES_PEAU = {
   agent: { vitesse: 29, capteur: 5, angle: 0.55, virage: 0.42, agitation: 0.12, saturation: 1.3, vie: 6, mur: -0.3 },
   decay: 0.90, diff: 0.1,    // évaporation (celle de la v1) et diffusion de la piste, par pas
   hors: 0,            // hors du masque, la piste garde cette part par pas (0 : rien ne reste hors du corps)
-  halo: 1,            // portée du halo hors du masque (cellules) : il s'y éteint peu à peu, et rien au-delà (C4 : 1,5 cellule au plus)
+  halo: 0.8,          // portée du halo hors du masque (cellules) : il s'y éteint peu à peu, et rien au-delà (C4 : 1,5 cellule au plus) ;
+                      // 1 jusqu'au lot P du J2 (halo jusqu'à 1,79 cellule à 577 s, shots/p0-halo-tel-*)
   depot: 0.15,        // dépôt d'un agent par pas, en part de la saturation
   depotFlux: 0,       // le flux module le dépôt : au plein débit net, un agent dépose (1 + depotFlux) fois plus (les troncs luisent)
   biaisCap: 0.2,      // le flux net tire le cap des agents vers l'aval (au plus fort du battement, en part du virage)
