@@ -520,3 +520,140 @@ d'abord et commis (`1d596cd`), code ensuite (`92256ea`). Mesures de temps **sous
   20, trésor à deux nutriments) et les quatorze hors de ce lot du § 10.5 (contact, brèche, marques, J2-04 a et b,
   adaptateur, pilote). Aucun essai sauté ni à faire ; les 16 essais de tests/observateur.test.mjs passent.
 - `npm run verifier` : « 156 fichiers, syntaxe correcte ».
+
+## 12. Quatrième passage, 08/12 : tâches 5, 6 et 7 (§ 7.3)
+
+Travail demandé, et rien d'autre : les aperçus des réglages et le premier passage de J2-25 (tâche 5), les replis en
+option (tâche 6), les premiers passages sur 20 graines (tâche 7), publiés sans valeur de verdict (§ 0.6, décision 22 ;
+décision 48 : les tâches 4 à 7 se font maintenant). Essais écrits d'abord, vus en échec et commis avant le code. Toute
+mesure de temps est **sous charge** (machine partagée de 4 cœurs, charge 0,5 à 4,8 pendant ce passage).
+
+Commits : `621e231` et `0e2d4f1` (essais des aperçus), `2be33c2` (aperçus), `2bfdd6b` (tools/apercus.mjs), `0da61d7`
+(essais des replis), `0a2d52d` (replis), `a1f9597` et `2bca9f5` (essais de Murray), `fd4a9df` (tools/murray.mjs),
+`a25d9db` (tools/premiers-passages.mjs), `3f6ad24` (docs), `affc7a8` (aperçus en noyaux, correction d'allocation).
+
+### 12.1 Ce qui est fait
+
+- **Tâche 5, src/logique/apercus.js** (la souche remplacée). Exports : `APERCUS` (longueurs 293, 387, 554 ; fu 1, 1,
+  1,15 ; blocs 0, 16, 12 ; Gardes 0,45, 0,6, 0,8), `AP_TAILLE` (28), `installerApercus`, `apercusOuverts`,
+  `calculerApercus(monde, o, sortie)`. À chaque fin de pouls, pour l'organisme 1 et seulement quand une notion cran,
+  curiosite ou garde est ouverte : entretien des veines et du tissu du pouls, aperçus du cran, de la Curiosité (et
+  exploratrices prévues) et de la Garde, écrits au champ 29 (colonnes 6 à 19). État neuf déclaré : le champ d'organisme
+  `apercus` (Float64Array(28), j2 : l'empreinte ne le compte que s'il a servi) ; `monde.travail.apercus` n'en est qu'une
+  copie, refaite par `apresRestauration` et `apresCopie`. Les calculs sont faits par quatre noyaux qui ne lisent que des
+  tableaux et des entiers passés en arguments, chauffés une fois par processus (voir 12.2).
+- **regles.js** (fichier de 0a, une ligne) : `monde.travail.apercus = new Float32Array(24)` remplacé par
+  `installerApercus(monde)`. Aucun autre fichier de 0a touché.
+- **tools/apercus.mjs** : J2-25, premier passage sur la place de référence (joueur scripté), un état par graine au pouls
+  tiré p = 5 + hash32(graine, 25) mod 45, une branche de 600 tics par réglage et par valeur, sans autre commande.
+- **Tâche 6, src/logique/structures/replis.js** : `appelsReplis(options, cadre)` ; `cadre.N` fait créer les tableaux de
+  l'échange tournant au chargement ; `moyeu` : la règle est livrée (`masqueMoyeu(monde, org, masque)`), mais aucun point
+  d'appel du § 3.11 ne la porte dans l'étape des veines : l'option allumée lève une RangeError (12.5, 6) ; `etalee` n'est
+  pas codée (12.4, 3).
+- **Tâche 7** : `tools/murray.mjs` (J2-22 : `alphaMurray`, `jonctionsMurray`, `murrayMonde`, extraction à part sur un
+  travail, un état et un masque copiés : la partie n'en est pas touchée) ; `tools/premiers-passages.mjs --cadran`
+  (J2-16, J2-17, J2-18 b, J2-22) et `--scenes` (J2-18 a et c, J2-19 a, J2-21), `--agreger`.
+- **Docs** : docs/v2/modele.md § 3.13 (aperçus) ; docs/v2/structures.md § 13.6 (cadre, moyeu, etalee).
+
+### 12.2 Essais vus en échec
+
+- `621e231` : tests/apercus.test.mjs échoue à l'import (APERCUS absent). `0e2d4f1` : l'essai du champ 29 déplacé sur
+  duelMiroir (la place de référence de partie.js n'ouvre que appel et visee, donc aucun réglage) et la vue lue par
+  `creerLecteur().lire()` ; aucune assertion changée.
+- Mutation : l'état des aperçus gardé dans `monde.travail` : l'essai d'état déclaré (prises 1 230 et 1 290, restauration
+  et copie) échoue.
+- `0da61d7` : les quatre essais des replis échouent avant `0a2d52d` ; la mutation M10 (échange tournant) fait échouer
+  l'essai de la veine coudée.
+- `a1f9597` : tests/murray.test.mjs échoue à l'import (tools/murray.mjs absent). Avec le code, l'essai des jonctions
+  échouait (5 jonctions au lieu de 1) : le graphe dessiné de l'essai partageait ses bouts, qui devenaient des nœuds de
+  degré 3. `2bca9f5` donne à chaque bout son segment ; les assertions sont inchangées.
+- **Né de ce passage puis corrigé** : tests/tic.test.mjs, les deux essais d'allocation (« aucun ramassage, le tic seul
+  alloue moins de 16 Ko hors de ses événements »), échouent à `2be33c2` et passent à `0e2d4f1` (vu par `git worktree`) :
+  `calculerApercus`, jouée une fois par pouls, était désoptimisée (« code dependencies ») puis interprétée, et
+  l'interpréteur mettait en boîte ses nombres à virgule. Mesures `node --expose-gc tools/alloc.mjs --chauffe 2000 --tics
+  5000 --profil 0` : exploration graine 8, tic seul 312 octets à `0e2d4f1`, 71 352 à `2be33c2`, 312 à `affc7a8` ;
+  partie graine 1, objets jeunes de la partie entière 417 096, 1 616 688 (un ramassage), 418 808 (aucun). Une première
+  chauffe sur un petit monde ne suffisait pas (désoptimisée à nouveau) ; les noyaux sur tableaux, si.
+
+### 12.3 Mesures (premier passage, sans valeur de verdict)
+
+Toutes sur 20 graines (1 à 20), sous `nice -n 19`, joueur scripté de la scène. Fichiers bruts hors du dépôt (scratchpad).
+
+- **J2-25** (`node tools/apercus.mjs --graines 1-10` et `11-20`, `--agreger`), 180 cas, rejoué après `affc7a8` (mêmes
+  comptes ; les aperçus changent au plus de 1e-15 en relatif, ordre des sommes par blocs) : cas tenus cran 1 : 0/20,
+  cran 2 : 3/20, cran 4 : 14/20 ; Curiosité 0, 1, 2 : 0/20 chacune ; Garde 0,45 : 4/20, 0,6 : 3/20, 0,8 : 16/20. Écart
+  relatif médian (aperçu − mesure)/|mesure| : −0,34, −0,22, −0,03 ; −0,43, −0,32, −0,28 ; +0,47, −0,21, 0,00. Seuil (95 %
+  par réglage et par valeur) non tenu. Lecture : les états tirés sont en pleine croissance, l'entretien mesuré sur les
+  10 pouls de la branche dépasse de 20 à 40 % celui du pouls de l'état ; le puits de la Garde 0,45 est surestimé (le
+  cœur tire moins quand φ baisse : effet d'équilibre). Environ 15 s par 10 graines.
+- **J2-16** (`node tools/arene.mjs --critere 28 --graines 1-20`, 61 s ; identique, graine par graine, à
+  `premiers-passages.mjs --cadran`) : Calme ponts 0,983, boucles 0,05 ; Franc ponts 0,985, boucles 0,05 ; Fort ponts 1,
+  boucles 0. Lu contre les seuils : Calme ≥ 0,95 tenu ; Franc ≥ 1 boucle manqué ; Fort ≥ 3 boucles et ponts ≤ 0,85
+  manqué.
+- **J2-17** (`node tools/premiers-passages.mjs --cadran --graines 1-5` à `16-20`, quatre commandes de 1 à 2,5 min, deux
+  en parallèle ; 120 parties de 6 000 tics, 3,9 s en moyenne) : revenu cumulé sans coupe Calme 131 771, Fort 184 562,
+  (R_Calme − R_Fort)/R_Fort = −28,6 % (seuil +10 %, 0 graine sur 20 au-dessus) ; avec coupes Calme 115 602, Fort
+  167 690, (R_Fort − R_Calme)/R_Calme = +45,1 % (seuil +15 %, 20 graines sur 20). 180 coupes demandées, 180 sur un Pont
+  visible. (b) Calme, pont principal coupé au tic 3 000 : plus longue suite de pouls à −30 % ou pire, moyenne 1,55
+  pouls (seuil 5 ; de 0 à 3 par graine). Aucune partie perdue.
+- **J2-18 b** (mêmes parties, Franc, 6 000 tics) : 81 Boucles, vie médiane 470 tics (seuil 900), 22 Boucles à 900 tics
+  ou plus, la plus longue 2 680 ; une graine sans Boucle.
+- **J2-22** (`murrayMonde` au tic 3 000 des parties du Franc ; `node tools/murray.mjs --graines 1-3` rend les mêmes
+  valeurs) : 13 jonctions retenues dans 11 graines, 10 sans changement de signe sur [1, 6] ; 3 graines ont un α
+  (4,11 ; 3,28 ; 4,33) ; médiane des graines 4,11 (seuil 2,5 à 3,3 ; non jugeable : 3 graines).
+- **J2-18 a, c ; J2-19 a ; J2-21** (`node tools/premiers-passages.mjs --scenes --graines 1-10` et `11-20`, 6 000 tics) :
+
+  | scène | J2-18 a : part ≥ 300 tics | J2-18 c : suivies ≥ 300, instant médian | J2-19 a : retours / Troncs | J2-21 : graines à ≥ 2, 4, 6 types (1 200, 3 000, 4 800) |
+  |---|---|---|---|---|
+  | reference (partie) | 831/1 135 = 0,732 | 831, tic 2 821 | 23/176 = 0,131 | 20, 20, 2 sur 20 |
+  | jeu | 797/987 = 0,807 | 797, tic 2 691 | 18/171 = 0,105 | 20, 19, 5 sur 20 |
+  | obstacle | 681/881 = 0,773 | 681, tic 2 556 | 8/163 = 0,049 | 20, 19, 4 sur 20 |
+
+  Lu contre les seuils : J2-18 a (80 %) tenu sur jeu seulement ; J2-19 a (≤ 0,2) tenu partout ; J2-21 (80 % des
+  graines) tenu à 1 200 et 3 000, manqué à 4 800 (moyennes 4,8, 5,05, 4,8 types).
+- **J2-43d** (`node tools/cout-structures.mjs`, 3 essais) : gélose de 2 225 cellules, moyenne 0,668 ms, pire 1,027 ms
+  (cibles 1,5 et 5) ; graphe maillé de 9 845 cellules au pas 5, moyenne 3,41 ms, 99e centile 6,47 ms (cibles 4 et 10) ;
+  partie de référence 0,254 ms en moyenne. Tenu ; le repli « passe étalée » n'est pas déclenché.
+
+### 12.4 Écarts
+
+1. **J2-25** manqué au premier passage (12.3) ; aucun seuil recalé.
+2. **J2-16, J2-17, J2-18 b, J2-22** lus manqués en partie au premier passage du joueur scripté ; décision 22 : aucun
+   repli n'est ouvert par ce passage, le verdict est à L, avec l'expert.
+3. **`etalee`** n'est pas codée : il lui faudrait un état intermédiaire déclaré sur 10 tics, et J2-43d tient.
+4. **`moyeu`** : la règle est livrée et essayée, son branchement attend un point d'appel dans veines.js (lot 0a).
+5. **Notion coupe** : `premiers-passages.mjs` l'ouvre dans les parties `--cadran` (l'arène coupe, pas le joueur).
+6. Un corps sans cellule garde ses derniers aperçus (`calculerApercus` ne fait rien quand n = 0).
+
+### 12.5 Au directeur
+
+1. **Choix des aperçus** (en tête d'apercus.js) : le partage veines / tissu au prorata de Σu1·vol·s et Σu0·m·s à la fin
+   du pouls (vérifié à 1–2 % près contre l'exact par tic) ; cX = cellules gagnées / max(1, pointes + exploratrices) ;
+   puits sur les cœurs hors détresse et hors repu ; nutriment 0 ; rien quand aucun réglage n'est ouvert (l'Éveil garde
+   l'empreinte du J1). Proposition : les confirmer.
+2. **Colonnes 0 à 5 du champ 29** (tableau de bord) : personne ne les remplit. Proposition : 0a les écrit dans trame.js
+   depuis `tableauDeBord`.
+3. **Place de référence de partie.js** : n'ouvre aucun réglage ; J2-25 a donc été joué en ouvrant les notions dans
+   l'outil. Proposition : une option `notions` de la scène, ou ouvrir cran, curiosite et garde quand `joueur` est vrai.
+4. **J2-25 en croissance** : les états tirés au pouls 5 à 49 sont en croissance. Proposition : que L tire les états
+   des lieux 2 à 4 comme prévu et, si l'écart demeure, que l'aperçu du cran et de la Curiosité projette la croissance
+   (entretien × n_fin/n) ; la Garde 0,45 mesurée sur l'équilibre.
+5. **Pouls tiré** 5 + hash32(graine, 25) mod 45 (Choix). Proposition : le confirmer.
+6. **Point d'appel du moyeu** : `masqueDescente(monde, org, sortie Uint8Array(4N))` dans veines.js (lot 0a), appelé une
+   fois par organisme avant la descente, neutre par défaut ; kDown/3 sur les arêtes marquées.
+7. **`etalee`** : ne la coder que si J2-43d casse sur la machine de L.
+8. **Ligne de regles.js** touchée (12.1).
+9. **Coupe de l'arène** (J2-17) : direction du squelette par l'axe principal des cellules de l'empreinte à au plus 3
+   cellules de la puce ; Σ flux du Pont échantillonné tous les 10 tics. Proposition : les confirmer pour l'arène de L.
+10. **Murray** : nœud de gisement exclu, nœud à boucle sur soi exclu, jonction sans changement de signe comptée à part.
+    Proposition : les confirmer.
+
+### 12.6 npm test, npm run verifier
+
+- `nice -n 19 node --test` sur les 116 fichiers d'essais en trois tranches (chacune sous 3 minutes ; 1 min 55, 2 min 35,
+  1 min 59) : 331 + 333 + 329 = **993 essais, 975 réussis, 18 échecs**, les mêmes que la base : les quatre de la dette
+  (coupe d'une vraie boucle, famine graines 1 à 5 et 1 à 20, trésor à deux nutriments) et les quatorze hors de ce lot
+  (contact J2-01 a, b, c, d, f, souche touchée, instantané du contact ; brèche J2-08 h ; marques 17 et 5, deux essais ;
+  J2-04 a et b ; adaptateur ; pilote). Aucun essai sauté ni à faire ; les 14 essais neufs de ce passage (7 aperçus,
+  4 replis, 3 Murray) passent.
+- `npm run verifier` : « 159 fichiers, syntaxe correcte ».
