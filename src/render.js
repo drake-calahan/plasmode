@@ -403,7 +403,8 @@ in vec2 vUv;
 uniform sampler2D uTrail, uChamp1, uCorps, uAretes, uForme;
 uniform vec4 uSystoles, uSouches, uStries;   // peau par souche, par organisme 1 à 4 : systole² (l'onde du pouls), souche, stries
 uniform vec4 uStrie;      // pas des stries (unités de monde), angle (radians), -, -
-uniform vec4 uTons;       // genou et pente des tons de la matière (J2-71) : au-dessus du genou, la lumière monte pente fois moins vite
+uniform vec4 uTons;       // genou et pente des tons de la matière (J2-71) : au-dessus du genou, la lumière monte pente fois moins vite ;
+                          // z, w : le genou ne vaut que sur les veines de force (corps.G) au-dessus de z, en plein au-dessus de w (w = 0 : partout)
 uniform vec2 uSim, uRes, uTexel, uMaille;
 uniform float uCell, uTime, uFlash;
 uniform vec4 uView;       // centre x, y (unités de monde), échelle (pixels par unité), -
@@ -512,6 +513,7 @@ void main(){
     vec3 cD = uDeep, cM = uMid, cH = uHot;
     if(souche > 1.5 && souche < 2.5){ cD = vec3(0.01, 0.06, 0.24); cM = vec3(0.10, 0.52, 1.00); cH = vec3(0.70, 0.92, 1.00); }   // Azur
     float dt = d > uTons.x ? uTons.x + (d - uTons.x)*uTons.y : d;   // la densité des tons (J2-71)
+    if(uTons.w > 0.0) dt = mix(d, dt, smoothstep(uTons.z, uTons.w, cp.g));
     vec3 c = mix(cD, cM, smoothstep(0.05,0.7,dt));
     c = mix(c, cH, smoothstep(0.82,1.0,dt)*0.55);
     float lum = dot(c, vec3(0.3,0.5,0.2));
@@ -524,7 +526,7 @@ void main(){
       float wave = pow(0.5+0.5*sin(cd*0.16 + uTime*9.0), 4.0);
       c *= 1.0 + smoothstep(uCible.z*5.0, uCible.z*2.5, cd)*abs(uCible.w)*0.6*(0.10 + 0.55*wave);
     }
-    body = c*d;
+    body = c*dt;
     cover = d;
   }
 #ifndef LITE

@@ -55,7 +55,7 @@ export default async (a) => {
   for (const kv of (q.get('regler') || '').split(',').filter(x => x.includes('='))) {   // clés pointées : onde.eclat=1
     const [k, v] = kv.split('='), ch = k.split('.'); let o = reg;
     for (const c of ch.slice(0, -1)) o = o[c] = o[c] || {};
-    o[ch[ch.length - 1]] = Number(v);
+    o[ch[ch.length - 1]] = v.includes(":") ? v.split(":").map(Number) : Number(v);   // tonVeine=0.2:0.7 : une liste
   }
   if (Object.keys(reg).length) await ev(`__v2.regler(${JSON.stringify(reg)})`);
   const info = await ev('(({ profil, agents, toile, piste }) => ({ profil, agents, toile, piste }))(__v2.info())');
