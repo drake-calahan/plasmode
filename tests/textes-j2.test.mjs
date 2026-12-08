@@ -1,0 +1,95 @@
+// I5 (cahier du jalon 2, J2-54 ; § 4.7, § 5 ; lot I) : les textes de l'acte I passent le relevé du lexique — pages,
+// apartés, conseils, boutons, étiquettes, feuilles, cartes —, la voix du carnet (pages, apartés) n'emploie aucun terme
+// interdit, et le relevé refuse aussi les noms provisoires (§ 0.6, décision 24 c ; § 0.7, décision 26 g) : sur les
+// libellés de bouton sans crochets, dans les phrases avec leurs crochets, « exploratrice » partout ; le verbe courant
+// reste permis dans une phrase. Le relevé est éprouvé sur la liste entière ; les textes de l'écran le sont sur les noms
+// dont le terme est arrêté (RENOMMAGES_ARRETES : tant que le directeur n'a pas tranché, l'écran garde le nom provisoire).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { relever, decrireManques } from './aides/lexique.mjs';
+import { releverProvisoires } from './aides/provisoires.mjs';
+import * as A from '../src/interface/textes/acte1.js';
+import { CAMPAGNE, pageDuLieu } from '../src/interface/textes/campagne.js';
+import { ANCRAGES_ACTE_I } from '../src/interface/carnet.js';
+
+const ARRETES = A.NOMS_PROVISOIRES.filter(n => Object.hasOwn(A.RENOMMAGES_ARRETES, n.nom));
+const GRANDEURS = { r80: 12, r60: 9, e2: 1.5 };
+const chaines = o => (typeof o === 'string' ? [o] : Array.isArray(o) ? o.flatMap(chaines) : o && typeof o === 'object' ? Object.values(o).flatMap(chaines) : []);
+function conforme(texte, { carnet = false, bouton = false } = {}) {
+  const m = [...relever(texte, { carnet }), ...releverProvisoires(texte, { bouton, noms: ARRETES })];
+  assert.equal(m.length, 0, decrireManques(texte, m));
+}
+
+test('I5 : le relevé refuse les noms provisoires — bouton sans crochets, phrase avec crochets, « exploratrice » partout ; le verbe courant reste permis', () => {
+  const refus = (t, o) => releverProvisoires(t, o).map(m => m.forme.toLowerCase());
+  assert.deepEqual(refus('Prendre', { bouton: true }), ['prendre']);
+  assert.deepEqual(refus('Fantôme 10 pouls', { bouton: true }), ['fantôme 10 pouls']);
+  assert.deepEqual(refus("Rejouer l'acte", { bouton: true }), ["rejouer l'acte"]);
+  assert.deepEqual(refus('Touche la carte, puis [Prendre].'), ['[prendre]']);
+  assert.deepEqual(refus('Touche une épingle, puis [Poussée ici] : 40 S partent vers elle.'), ['[poussée ici]']);
+  assert.deepEqual(refus('Elle va prendre ce flocon.'), [], 'le verbe courant, dans une phrase du carnet');
+  assert.deepEqual(refus('Tes exploratrices voient plus loin.'), ['exploratrices']);
+  assert.deepEqual(refus('Une Exploratrice', { bouton: true }), ['exploratrice']);
+  assert.deepEqual(refus('Poussée', { bouton: true }), [], 'le terme proposé lui-même');
+  // chaque nom de la liste a sa proposition, un terme du lexique (ou un mot courant) qui passe le relevé
+  for (const n of A.NOMS_PROVISOIRES) {
+    assert.ok(n.propose && n.ou, n.nom);
+    assert.equal(relever(n.propose).length, 0, n.propose);
+    assert.equal(releverProvisoires(n.propose, { bouton: true }).length, 0, n.propose);
+  }
+});
+
+test('I5 : pages et apartés de l\'acte I — aucun terme hors du lexique, aucun terme interdit du carnet', () => {
+  for (let r = 0; r < CAMPAGNE.length; r++) {
+    for (const porte of [{ sort: 'devoree' }, { sort: 'epargnee' }]) {
+      const p = pageDuLieu(r, porte);
+      conforme(`${p.titre}\n${p.texte}`, { carnet: true });
+    }
+  }
+  const apartes = A.LIGNES_ACTE_I.filter(l => l.voix === 'aparte');
+  assert.equal(apartes.length, 15, 'les apartés du § 4.7 : 6 du Détour, 5 de Premier contact, 4 de La lampe');
+  for (const l of apartes) conforme(A.texteLigne(l, GRANDEURS), { carnet: true });
+});
+
+test('I5 : conseils, titres, questions, boutons, bandeau, feuilles, Pouls, pioche, cartes et étiquettes — aucun terme hors du lexique', () => {
+  const conseils = A.LIGNES_ACTE_I.filter(l => l.voix === 'conseil');
+  assert.equal(conseils.length, 12, 'les conseils du § 4.7 : 5 du Détour, 4 de Premier contact, 3 de La lampe');
+  for (const l of conseils) {
+    const t = A.texteLigne(l, GRANDEURS);
+    assert.ok(!/\{|undefined|NaN/.test(t), t);
+    conforme(t);
+  }
+  // « Acte I » : le chiffre romain n'est pas un terme du lexique (relevé : hors-lexique) ; le titre est imposé par le § 4.6,
+  // la question est soumise au directeur (rapport du lot I) ; le reste du titre passe le relevé
+  for (const c of CAMPAGNE) { assert.ok(c.titre.startsWith('Acte I · ')); conforme(c.titre.slice('Acte I · '.length)); conforme(c.question); }
+  for (const nom of Object.keys(A.BOUTONS)) conforme(A.bouton(nom), { bouton: true });
+  const textes = [
+    A.menaceScalpel(400), A.menaceLampe(1200), A.menaceVigilance(3), A.decompteImmobilise(55),
+    ...chaines(A.feuilleRivale({ souche: 2, pulsions: [1, 2, 3, 4, 5], genre: 4, U: 2.5, prix: 1.25, aMerci: true })),
+    ...chaines(A.feuilleStructureAutre({ souche: 2, t: 3, longueur: 6, gisements: 1, cellules: 12 })),
+    ...chaines(A.feuilleEpingleRivale({ souche: 2, genre: 4, x: 10, y: 12, decompte: 100 })),
+    ...chaines(A.feuilleTraiter({ souche: 2, reste: 30, cellules: 40, tresor: 12, humeur: -3 })),
+    ...chaines(A.feuilleObservateur({ points: 3, niveau: 1, plafond: 6, gains: 4, part: 0.3, extraction: 2.5 })),
+    A.apercuCran(1, 3.2, 2.5), A.apercuCuriosite(2, 1.5, 3), A.apercuGarde(2, 0.8), A.verrouReglage(300),
+    A.PIOCHE.titre, ...A.CATEGORIES_PROFIL.map((_, k) => A.ligneProfil(k, 250)), A.nomCarte(0, 2), A.attenteCarte(),
+    ...chaines({ ...A.FIN_ACTE, titre: A.FIN_ACTE.titre.replace(/ I$/, '') }), A.ligneAttenteFin(1, 1),
+    A.tombeDans(3), A.fragiliteDe(0.42), A.dansSecondes(100), A.restePoussee(30), A.decompteMenace(400),
+  ];
+  for (const t of textes) conforme(t);
+  assert.equal(A.FIN_ACTE.titre, "Fin de l'acte I", 'le titre du § 4.6, « I » au directeur comme celui des titres');
+});
+
+test('I5 : chaque ligne de l\'acte I a son ancrage, une seule fois, et sa grandeur nommée', () => {
+  const ids = A.LIGNES_ACTE_I.map(l => l.id);
+  assert.equal(new Set(ids).size, ids.length, 'un identifiant par ligne');
+  for (const l of A.LIGNES_ACTE_I) {
+    assert.ok(['detour', 'contact', 'lampe'].includes(l.lieu), l.id);
+    assert.ok(ANCRAGES_ACTE_I[l.id], `l'ancrage de ${l.id}`);
+    // une grandeur entre accolades est nommée par la ligne, et la ligne ne s'écrit pas sans elle
+    for (const g of l.grandeurs) assert.ok(['r80', 'r60', 'e2'].includes(g), `${l.id} : ${g}`);
+  }
+  for (const id of Object.keys(ANCRAGES_ACTE_I)) assert.ok(ids.includes(id), `ancrage sans ligne : ${id}`);
+  // les lignes du § 4.7 : 11 du Détour, 9 de Premier contact, 7 de La lampe
+  const parLieu = l => A.LIGNES_ACTE_I.filter(x => x.lieu === l).length;
+  assert.deepEqual([parLieu('detour'), parLieu('contact'), parLieu('lampe')], [11, 9, 7]);
+});

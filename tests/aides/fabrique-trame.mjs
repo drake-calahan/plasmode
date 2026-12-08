@@ -27,7 +27,15 @@
 //   { S, P, M }, chacun 8 valeurs ; `delie` : { n, x } ; `objectif` : { id = 0, progres = 0, cible = 0, fin = -1 } ;
 // - `structures` : [{ numero, t, c = 0, x, y, sursis = false, longueur = 0 }] (t et c : rangs ou noms ; 64 au plus,
 //   dans l'ordre donné) ; `troncons` : [{ x0, y0, x1, y1, debit = 0, classe = 1 }] (256 au plus) ;
-// - `evenements` : [{ type, a1 = 0, a2 = 0, a3 = 0 }] (type : code ou nom ; 32 au plus).
+// - `evenements` : [{ type, a1 = 0, a2 = 0, a3 = 0 }] (type : code ou nom ; 32 au plus) ;
+// - champs 20 à 35 du J2 (cahier du jalon 2, § 3.5 ; ajout du lot I, tâche I0) : `j2`, un objet dont chaque clé est le nom
+//   d'une partie de trame-format.js (territoire, contact, fantome, souches, intentionsAutres, feuilles, observateur,
+//   annonces, poussees, mercisCicatrices, tableauBord, pioche, apercusCartes, pause, additionFantome, structuresAutres,
+//   marques, profilFin, contactIndices, contactForces, epinglesJetons). Une partie par cellule (territoire, contact,
+//   fantome) prend un nombre, une fonction (x, y, i) ou un tableau de N valeurs ; une autre partie prend une liste de
+//   lignes, chacune une liste de valeurs dans l'ordre des colonnes (les colonnes absentes à 0), ou un tableau à plat de
+//   toutes ses valeurs. Sans description, les lignes des listes dont la ligne vide commence par VIDE (souches,
+//   intentionsAutres, mercisCicatrices, structuresAutres, contactIndices, et les épingles de epinglesJetons) portent VIDE.
 // Une liste trop longue, une carte mal formée ou un nom inconnu lèvent une RangeError.
 //
 // descriptionDuMonde(monde) rend la description de l'état d'un monde que la distance d'écran lit : maille, tic,
@@ -231,6 +239,40 @@ export function fabriquerTrame(d, tampon) {
   // 17. Événements du tic (une ligne vide a le type 0).
   const evenements = liste(d.evenements, EV_LIGNES, 'événements');
   evenements.forEach((e, r) => [code(EVENEMENTS, e.type, 'événement'), e.a1 ?? 0, e.a2 ?? 0, e.a3 ?? 0].forEach((v, c) => i32('evenements', 4 * r + c, v)));
+  // 20 à 35. Champs du J2 : lignes vides par défaut, puis ce que décrit `j2`.
+  const ecrire = (p, r, v) => {
+    const ty = P[p].type;
+    if (ty === 'Uint8') o.setUint8(P[p].decalage + r, v);
+    else if (ty === 'Uint16') o.setUint16(P[p].decalage + 2 * r, v, true);
+    else if (ty === 'Int32') o.setInt32(P[p].decalage + 4 * r, v, true);
+    else if (ty === 'Float32') o.setFloat32(P[p].decalage + 4 * r, v, true);
+    else throw new RangeError(`fabrique : type ${ty}`);
+  };
+  for (const p of ['souches', 'intentionsAutres', 'mercisCicatrices', 'structuresAutres', 'contactIndices']) {
+    for (let r = 0; r < P[p].lignes; r++) ecrire(p, r * P[p].largeur, VIDE);
+  }
+  for (let r = 0; r < 6; r++) ecrire('epinglesJetons', 3 * r, VIDE);
+  for (let r = 6; r < 12; r++) ecrire('epinglesJetons', 3 * r + 1, -1);
+  for (const [p, v] of Object.entries(d.j2 ?? {})) {
+    if (!Object.hasOwn(P, p) || D.champs.findIndex(c => c.parties.some(q => q.nom === p)) < 19) throw new RangeError(`fabrique : partie du J2 inconnue : ${p}`);
+    const q = P[p];
+    if (p === 'territoire' || p === 'contact' || p === 'fantome') {
+      for (let i = 0; i < N; i++) {
+        const x = i % W, y = (i - x) / W;
+        ecrire(p, i, estTableau(v) ? v[i] : valeur(v, x, y, i));
+      }
+    } else if (Array.isArray(v) && v.length > 0 && Array.isArray(v[0])) {
+      if (v.length > q.lignes) throw new RangeError(`fabrique : ${v.length} lignes de ${p}, ${q.lignes} au plus`);
+      v.forEach((ligne, r) => {
+        if (ligne === null) return;
+        if (ligne.length > q.largeur) throw new RangeError(`fabrique : ligne de ${ligne.length} valeurs dans ${p}, ${q.largeur} au plus`);
+        for (let c = 0; c < q.largeur; c++) ecrire(p, r * q.largeur + c, ligne[c] ?? 0);
+      });
+    } else {
+      if (v.length > q.nombre) throw new RangeError(`fabrique : ${v.length} valeurs de ${p}, ${q.nombre} au plus`);
+      for (let r = 0; r < v.length; r++) ecrire(p, r, v[r]);
+    }
+  }
   return t;
 }
 

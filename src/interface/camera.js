@@ -32,12 +32,15 @@ function echellePour(c, largeur, hauteur) {
   return CADRAGE * Math.min(zoneX / largeur, zoneY / hauteur);
 }
 
-/** Crée la caméra d'une maille de `largeur × hauteur` cellules. Le premier `redimensionner` lui fait montrer toute la maille. */
-export function creerCamera({ largeur, hauteur } = {}) {
+/**
+ * Crée la caméra d'une maille de `largeur × hauteur` cellules. Le premier `redimensionner` lui fait montrer toute la maille.
+ * `j2` : la caméra suit les paliers du J2 (PALIERS_PORTRAIT sur un écran plus haut que large, § 5.7 du jalon 2).
+ */
+export function creerCamera({ largeur, hauteur, j2 = false } = {}) {
   if (!Number.isInteger(largeur) || !Number.isInteger(hauteur) || largeur < 1 || hauteur < 1)
     throw new RangeError('caméra : la maille a des dimensions entières, d\'au moins une cellule');
   const camera = { largeur, hauteur, cx: largeur / 2, cy: hauteur / 2, echelle: 0, echelleMin: 0, echelleMax: ECHELLE_MAX,
-    largeurEcran: 0, hauteurEcran: 0, marges: null, cible: null };
+    largeurEcran: 0, hauteurEcran: 0, marges: null, cible: null, j2: j2 === true };
   return redimensionner(camera, 0, 0);
 }
 
@@ -207,15 +210,21 @@ export function projection(c, pixelsParPixelCss) {
 
 /** Les paliers de zoom, en multiples de l'échelle où la boîte remplit le disque. */
 export const PALIERS = Object.freeze([1, 1.5, 2]);
+/** (J2, § 5.7) Les paliers du portrait : dès × 3, une cellule fait au moins 8 px dans toute boîte de 132 cellules ou moins. */
+export const PALIERS_PORTRAIT = Object.freeze([1, 3, 4]);
+/** L'écran de la caméra est-il plus haut que large ? */
+export const estPortrait = c => c.hauteurEcran > c.largeurEcran;
+/** Les paliers de la caméra : ceux du portrait pour une caméra du J2 sur un écran en portrait, PALIERS sinon. */
+export const paliersDe = c => (c.j2 === true && estPortrait(c) ? PALIERS_PORTRAIT : PALIERS);
 /** La largeur des marges de la vue, en pixels CSS, le long de chaque bord de l'écran. */
 export const MARGE_VUE = 58;
 const JEU_FEUILLE = 24;   // px : l'espace gardé entre une cible sélectionnée et le haut de la feuille du bas
 
 // La boîte de la caméra : celle que poserBoite a donnée, sinon le disque qui couvre la maille.
 const boiteDe = c => c.boite ?? { cx: c.largeur / 2, cy: c.hauteur / 2, rayon: Math.max(c.largeur, c.hauteur) / 2 };
-const palierDe = c => Number.isInteger(c.palier) && c.palier >= 0 && c.palier < PALIERS.length ? c.palier : 0;
+const palierDe = c => Number.isInteger(c.palier) && c.palier >= 0 && c.palier < paliersDe(c).length ? c.palier : 0;
 // la borne haute suit le palier × 2 sur un très grand écran (au-delà de 48 px par cellule)
-function bornerHaut(c) { c.echelleMax = Math.max(ECHELLE_MAX, echellePalier(c, PALIERS.length - 1)); }
+function bornerHaut(c) { c.echelleMax = Math.max(ECHELLE_MAX, echellePalier(c, paliersDe(c).length - 1)); }
 
 /**
  * Pose la boîte `{ cx, cy, rayon }` (en cellules ; à Éveil, (52, 52) et 50) qui fixe le palier × 1, et montre la boîte
@@ -235,17 +244,17 @@ export function poserBoite(c, boite) {
 
 /** L'échelle du palier n (0 : × 1, 1 : × 1,5, 2 : × 2), en pixels par cellule, pour l'écran et les marges du moment. */
 export function echellePalier(c, n) {
-  const i = Number.isInteger(n) ? Math.min(PALIERS.length - 1, Math.max(0, n)) : 0;
+  const P = paliersDe(c), i = Number.isInteger(n) ? Math.min(P.length - 1, Math.max(0, n)) : 0;
   const zoneX = Math.max(1, c.largeurEcran - c.marges.gauche - c.marges.droite);
   const zoneY = Math.max(1, c.hauteurEcran - c.marges.haut - c.marges.bas);
-  return PALIERS[i] * Math.min(zoneX, zoneY) / (2 * boiteDe(c).rayon);
+  return P[i] * Math.min(zoneX, zoneY) / (2 * boiteDe(c).rayon);
 }
 
 /** Le palier le plus proche d'une échelle (celle de la caméra par défaut), en échelle logarithmique ; à égalité, le plus loin. */
 export function palierProche(c, echelle = c.echelle) {
   if (!(Number.isFinite(echelle) && echelle > 0)) return palierDe(c);
   let meilleur = 0, ecartMin = Infinity;
-  for (let n = 0; n < PALIERS.length; n++) {
+  for (let n = 0; n < paliersDe(c).length; n++) {
     const e = Math.abs(Math.log(echelle / echellePalier(c, n)));
     if (e < ecartMin) { ecartMin = e; meilleur = n; }
   }
@@ -259,7 +268,7 @@ export function palierProche(c, echelle = c.echelle) {
  */
 export function allerAuPalier(c, n, xEcran, yEcran) {
   if (!Number.isFinite(n)) return c;
-  const palier = Math.min(PALIERS.length - 1, Math.max(0, Math.round(n)));
+  const palier = Math.min(paliersDe(c).length - 1, Math.max(0, Math.round(n)));
   bornerHaut(c);
   const depart = c.cible ?? c, echelle = borner(echellePalier(c, palier), c.echelleMin, maxi(c));
   let cx, cy;

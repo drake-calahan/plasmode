@@ -158,7 +158,12 @@ test('lecteur : une vue par tampon, trois au plus, recâblée sur son tampon', (
   const vA = lecteur.lire(A);
   assert.deepEqual(Object.keys(vA), ['tic', 'pouls', 'W', 'H', 'N', 'vivantes', 'cellules', 'proprio', 'structure', 'veines', 'revele',
     'resteSol', 'gisements', 'taches', 'epingles', 'jetons', 'coeurs', 'bilan', 'delieN', 'delieX', 'objectif', 'structures', 'troncons',
-    'evenements', 'lignes', 'phi'], 'les champs de la vue (§ 3.7), et N');
+    'evenements', 'lignes', 'phi',
+    // refondé au J2 (tâche I0 du lot I ; cahier du jalon 2, § 3.5 et § 8, « test d'une règle retirée ») : la vue porte aussi
+    // les parties des champs 20 à 35, dans l'ordre de la disposition ; l'ancienne liste s'arrêtait à phi
+    'territoire', 'contact', 'fantome', 'souches', 'intentionsAutres', 'feuilles', 'observateur', 'annonces', 'poussees',
+    'mercisCicatrices', 'tableauBord', 'pioche', 'apercusCartes', 'pause', 'additionFantome', 'structuresAutres', 'marques', 'profilFin',
+    'contactIndices', 'contactForces', 'epinglesJetons'], 'les champs de la vue (§ 3.7 du J1, § 3.5 du J2), et N');
   const n = 24, longueurs = { cellules: 4 * n, proprio: n, structure: n, veines: 8 * n, revele: n, resteSol: n, gisements: 224, taches: 160,
     epingles: 30, jetons: 25, coeurs: 48, bilan: 21, objectif: 4, structures: 320, troncons: 1536, evenements: 128, lignes: 24, phi: n };
   const types = { cellules: Float32Array, proprio: Uint8Array, structure: Uint8Array, veines: Float32Array, revele: Uint8Array, resteSol: Float32Array,

@@ -11,6 +11,20 @@ import { versEcran } from '../camera.js';
 import { LOIN } from '../vue-ecran.js';
 import { JOUEUR } from '../lecteur-trame.js';
 
+/**
+ * (J2, I7) La notion de chaque commande (§ 3.4 ; les noms des notions du monde : 'rendre' pour Rétracter) : l'automate à
+ * l'écran ne joue que les commandes des notions ouvertes du lieu.
+ */
+export const NOTIONS_COMMANDES = Object.freeze({
+  appeler: 'appel', remplacer: 'appel', rappeler: 'appel', couper: 'coupe', regler: 'cran', rendre: 'rendre', pousser: 'poussee',
+  mordre: 'morsure', traiter: 'traiter',
+});
+/** La notion d'une commande (son type) ; null pour une commande sans notion. */
+export const notionDe = type => NOTIONS_COMMANDES[type] ?? null;
+// la notion d'un réglage : le cran, la Curiosité ou la Garde, selon ce qu'il règle
+const notionCommande = c => (c.type === 'regler' && (c.curiosite !== undefined || c.reglage === 'curiosite') ? 'curiosite'
+  : c.type === 'regler' && (c.garde !== undefined || c.reglage === 'garde') ? 'garde' : notionDe(c.type));
+
 /** Au plus 2 Appels à la fois ; le meilleur candidat remplace l'épingle la plus faible s'il la dépasse d'au moins 50 %. */
 export const APPELS_MAX = 2, MARGE_REMPLACEMENT = 1.5;
 /** Le bruit des points de geste, en px (rayon du disque). */
@@ -79,11 +93,14 @@ function creerHasard(graine) {
  * Crée l'automate à l'écran sur un contrôle (creerControle) et sa caméra (au palier × 1). `graine` : celle du bruit ;
  * `bruit` : l'amplitude du bruit en px (0 : gestes exacts) ; `forme` : 'carre' (chaque axe dans ± bruit, la lecture
  * retenue par le directeur) ou 'disque' (rayon bruit) ; `genre` : le pointeur ('doigt' : aimant de 14 px).
+ * (J2, I7) `notions` : les notions ouvertes du lieu (null : le J1) — l'observateur lu est celui du J2, et une décision
+ * d'une notion fermée n'est pas jouée ; `decider(o, sortie)` : la politique, deciderEcran par défaut (celle d'Éveil ; les
+ * lieux du J2 passent la leur après la fusion de L).
  * La page, l'arène ou un test appellent `trame(vue)` à chaque trame lue, après controle.trame(vue).
  * @returns {{ trame: Function, decisions: Function, gestes: Function }}
  */
-export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT_GESTES, genre = 'doigt', forme = 'carre' } = {}) {
-  const hasard = creerHasard(graine), decisions = [];
+export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT_GESTES, genre = 'doigt', forme = 'carre', notions = null, decider = deciderEcran } = {}) {
+  const hasard = creerHasard(graine), decisions = [], j2 = Array.isArray(notions);
   let t = 0, joues = [];
   // le bruit des gestes (arbitrage du directeur sur le rapport du lot B, 06/12) : par axe, x et y tirés chacun uniformément
   // dans [−bruit ; +bruit] (forme « carre », la lecture retenue) ; « disque » : uniforme dans le disque de rayon bruit
@@ -125,10 +142,15 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
     trame(vue) {
       joues = [];
       const e = controle.etat();
-      const o = observer(vue, { camera, feuille: e.feuille, question: e.question, loupe: e.loupe, pause: e.pause, lentille: e.lentille, vitesse: e.vitesse, vitesseEffective: null, ligne: null });
-      if (deciderEcran(o, decisions) === 0) return 0;
+      const o = observer(vue, { camera, feuille: e.feuille, question: e.question, loupe: e.loupe, pause: e.pause, lentille: e.lentille, vitesse: e.vitesse, vitesseEffective: null, ligne: null, j2 });
+      decider(o, decisions);
+      // (J2) les seules notions ouvertes : une décision d'une notion fermée n'est pas jouée
+      if (j2) { let n = 0; for (const d of decisions) if (notions.includes(notionCommande(d))) decisions[n++] = d; decisions.length = n; }
+      if (decisions.length === 0) return 0;
       fermer();
       for (const d of decisions) {
+        // (les gestes des commandes du J2 autres que l'Appel viendront avec les politiques des lieux de L)
+        if (d.type !== 'appeler' && d.type !== 'remplacer') continue;
         const de = depart(vue, d.x, d.y);
         if (!de) continue;
         glisser(point(de.x, de.y), point(d.x, d.y));

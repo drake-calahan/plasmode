@@ -11,9 +11,15 @@ import {
   EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_TRESOR, CO_PLAFOND, CO_REPU, CO_FAIM, CO_CIBLE_X, CO_CIBLE_Y, BI_REVENU, BI_ENTRETIEN,
   BI_PERTES, BI_ECHANGES, BI_SURPLUS, BI_ARRONDI, BI_ECART, OB_PROGRES, OB_CIBLE, OB_FIN, ST_NUMERO, ST_TYPE, ST_X, ST_Y,
   ST_ETAT, ST_LARGEUR, ST_LIGNES, CLASSES_STRUCTURE, NOMS_TYPES_STRUCTURE, tenuDe, rayonDe, typeDeCode, classeDeCode,
-  longueurDe, sursisDe,
+  longueurDe, sursisDe, GENRES_ANNONCE, NOMS_COMMANDES, TB_FRAGILITE, TB_APERCU_CRAN, TB_APERCU_CURIOSITE, TB_APERCU_EXPLORATRICES,
+  TB_APERCU_GARDE, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR, TB_VERROU, PA_STATUT, PA_PROGRESSION, PA_COMMANDE, AF_REVENU, AF_ENTRETIEN,
+  AF_PERTES, AF_ECHANGES, AF_SURPLUS, AF_MEURENT, AF_TOMBENT, AF_HUMEUR, SO_LIGNES, GENRES_INTENTION,
 } from './lecteur-trame.js';
-import { distancesCorps, gisementDe, tacheDe, jetonsVus, LOIN } from './vue-ecran.js';
+import {
+  distancesCorps, gisementDe, tacheDe, jetonsVus, LOIN, feuilleRivale, epinglesRivales, structuresAutres, contactDe, mercis, cicatrices,
+  observateurDe, piocheDe,
+} from './vue-ecran.js';
+import { nomSouche } from './textes/acte1.js';
 import { CLASSES, nomStructure } from './textes/eveil.js';
 import { enScene } from './selection.js';
 
@@ -93,7 +99,7 @@ export function observer(vue, ecran = {}) {
     structures.push({ numero: S[b + ST_NUMERO], type: NOMS_TYPES_STRUCTURE[t] ?? null, classe: CLASSES_STRUCTURE[t]?.[c] ?? null, nom: nomStructure(t, c),
       x: S[b + ST_X], y: S[b + ST_Y], longueur: longueurDe(S[b + ST_ETAT]), sursis: sursisDe(S[b + ST_ETAT]) === 1 });
   }
-  return {
+  const sortie = {
     tic: vue.tic,
     jetons: jetonsVus(vue),
     epingles, flocons, taches, coeur,
@@ -103,4 +109,95 @@ export function observer(vue, ecran = {}) {
     structures,
     ligne: ecran.ligne ?? null,
   };
+  if (ecran.j2 === true) champsJ2(vue, sortie);
+  return sortie;
+}
+
+// ---------------------------------------------------------------- le J2 (cahier du jalon 2, § 5.8)
+
+const NOMS_INTENTION = [], NOMS_GENRES_ANNONCE = [];
+for (const [nom, code] of Object.entries(GENRES_ANNONCE)) NOMS_GENRES_ANNONCE[code] = nom;
+for (const [nom, code] of Object.entries(GENRES_INTENTION)) NOMS_INTENTION[code] = nom.startsWith('appel') ? 'appel' : nom;
+const tb = (T, k, n) => Array.from({ length: n }, (_, j) => T[k + j]);
+
+/**
+ * Les champs du J2 (§ 5.8), ajoutés à la sortie d'observer quand `ecran.j2` :
+ * - rivales : `[{ org, souche, nom, humeur, vivant, epargnee, devoree, aMerci, cellules, matiere, tresor, pulsions,
+ *   action: { genre, x, y }, U, prix, epingles: [{ genre, x, y, cible, tEffet, decompte }], structures: [{ numero, nom, x, y,
+ *   longueur, cellules }], distance }]` (champs 23, 24, 25, 32 ; distance : celle du § 2.2, de ton corps à sa cellule la plus
+ *   proche) ;
+ * - contact : `{ cellules: [{ x, y, etat, tombe, tenue, pression }], tombeMin, mercis, cicatrices }` (champs 21, 34, 28) ;
+ * - territoires : `{ comptes }`, les cellules des organismes 1 à 4 (champ 20) ;
+ * - observateur : `{ points, niveau, plafond, finRonde, part, extraction, gains, vigilance, annonces: [{ genre, tEffet, fin,
+ *   cible, cx, cy, cellules: [[x, y]], etat, decompte }] }` (champ 26) ;
+ * - apercus : `{ cran, curiosite, exploratrices, garde, reglages: { cran, curiosite, phiCoeur }, verrou, fragilite,
+ *   retracter }` (champ 29 ; l'aperçu de Rétracter n'est pas dans la trame : null) ;
+ * - fantome : `{ statut, progression, commande, revenu, entretien, pertes, echanges, surplus, meurent, tombent, humeur }`
+ *   (champ 31) ;
+ * - pioche : `{ etat, nombre, cartes: [{ locus, allele }], focus, attente, progression, perte }` (champ 30).
+ */
+function champsJ2(vue, sortie) {
+  const W = vue.W, N = vue.N, P = vue.proprio;
+  const intentions = epinglesRivales(vue), autres = structuresAutres(vue), rivales = [];
+  for (let org = 2; org <= SO_LIGNES; org++) {
+    const f = feuilleRivale(vue, org);
+    if (f === null) continue;
+    let distance = Infinity;
+    // (une cellule étrangère n'est pas traversée par distancesCorps : sa distance est celle de sa voisine la plus proche,
+    // plus un pas, droit ou en diagonale)
+    for (let i = 0; i < N; i++) {
+      if (P[i] !== org) continue;
+      const x = i % W, y = (i - x) / W;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const u = x + dx, v = y + dy;
+        if ((dx === 0 && dy === 0) || u < 0 || v < 0 || u >= W || v >= vue.H) continue;
+        const d = distances[v * W + u];
+        if (d < LOIN) distance = Math.min(distance, (d + (dx !== 0 && dy !== 0 ? 7 : 5)) / 5);
+      }
+    }
+    const epingles = [];
+    for (let k = 0; k < intentions.n; k++) {
+      const l = intentions.lignes[k];
+      if (l.org === org) epingles.push({ genre: NOMS_INTENTION[l.genre] ?? null, x: l.x, y: l.y, cible: l.cible, tEffet: l.tEffet, decompte: l.decompte });
+    }
+    const structures = [];
+    for (let k = 0; k < autres.n; k++) {
+      const l = autres.lignes[k];
+      if (l.org === org) structures.push({ numero: l.numero, nom: nomStructure(l.t, l.c), x: l.x, y: l.y, longueur: l.longueur, cellules: l.cellules });
+    }
+    rivales.push({ org, souche: f.souche, nom: nomSouche(f.souche), humeur: f.humeur, vivant: f.vivant, epargnee: f.epargnee, devoree: f.devoree,
+      aMerci: f.aMerci, cellules: f.cellules, matiere: f.matiere, tresor: f.tresor, pulsions: [...f.pulsions],
+      action: { genre: NOMS_INTENTION[f.genre] ?? null, x: f.x, y: f.y }, U: f.U, prix: f.prix, epingles, structures, distance });
+  }
+  const cellules = [], c = { etat: 0, tombe: 0, tenue: 0, pression: 0, ligne: -1 };
+  let tombeMin = null;
+  for (let i = 0; i < N; i++) {
+    if (vue.contact[i] === 0) continue;
+    contactDe(vue, i, c);
+    const x = i % W;
+    cellules.push({ x, y: (i - x) / W, etat: c.etat, tombe: c.tombe, tenue: c.tenue, pression: c.pression });
+    if (c.etat === 1 && (tombeMin === null || c.tombe < tombeMin)) tombeMin = c.tombe;
+  }
+  const M = mercis(vue), C = cicatrices(vue);
+  const comptes = [0, 0, 0, 0];
+  for (let i = 0; i < N; i++) { const t = vue.territoire[i]; if (t >= 1 && t <= 4) comptes[t - 1]++; }
+  const O = observateurDe(vue), annonces = [];
+  for (let k = 0; k < O.n; k++) {
+    const a = O.annonces[k], cases = [];
+    for (const i of a.cellules) if (i >= 0 && i < N) cases.push([i % W, (i - (i % W)) / W]);
+    annonces.push({ genre: NOMS_GENRES_ANNONCE[a.genre] ?? null, tEffet: a.tEffet, fin: a.fin, cible: a.cible, cx: a.cx, cy: a.cy, cellules: cases, etat: a.etat, decompte: a.decompte });
+  }
+  const T = vue.tableauBord, A = vue.pause, F = vue.additionFantome, Pi = piocheDe(vue);
+  sortie.rivales = rivales;
+  sortie.contact = { cellules, tombeMin, mercis: M.lignes.slice(0, M.n).map(l => ({ ...l })), cicatrices: C.lignes.slice(0, C.n).map(l => ({ ...l })) };
+  sortie.territoires = { comptes };
+  sortie.observateur = { points: O.points, niveau: O.niveau, plafond: O.plafond, finRonde: O.finRonde, part: O.part, extraction: O.extraction, gains: O.gains, vigilance: O.vigilance, annonces };
+  sortie.apercus = {
+    cran: tb(T, TB_APERCU_CRAN, 3), curiosite: tb(T, TB_APERCU_CURIOSITE, 3), exploratrices: tb(T, TB_APERCU_EXPLORATRICES, 3), garde: tb(T, TB_APERCU_GARDE, 3),
+    reglages: { cran: T[TB_CRAN], curiosite: T[TB_CURIOSITE], phiCoeur: T[TB_PHI_COEUR] }, verrou: T[TB_VERROU], fragilite: T[TB_FRAGILITE], retracter: null,
+  };
+  sortie.fantome = { statut: A[PA_STATUT], progression: A[PA_PROGRESSION], commande: NOMS_COMMANDES[A[PA_COMMANDE]] ?? null, revenu: F[AF_REVENU], entretien: F[AF_ENTRETIEN],
+    pertes: F[AF_PERTES], echanges: F[AF_ECHANGES], surplus: F[AF_SURPLUS], meurent: F[AF_MEURENT], tombent: F[AF_TOMBENT], humeur: F[AF_HUMEUR] };
+  sortie.pioche = { etat: Pi.etat, nombre: Pi.nombre, cartes: Pi.cartes.slice(0, Math.max(0, Math.min(5, Pi.nombre))).map(k => ({ locus: k.locus, allele: k.allele })),
+    focus: Pi.focus, attente: Pi.attente ? { locus: Pi.attente.locus, allele: Pi.attente.allele } : null, progression: Pi.progression, perte: Pi.perte };
 }
