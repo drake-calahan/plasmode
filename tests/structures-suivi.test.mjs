@@ -669,3 +669,62 @@ test('structures : API, entrées refusées et objets réutilisés (rien d\'une p
   // premiereStructure : type non entier ou hors bornes : RangeError
   for (const t of [1.5, -1, TYPES.length, NaN]) assert.throws(() => premiereStructure(d.monde, d.org, t), RangeError, `type ${t}`);
 });
+
+// ------------------------------------------------------------------------------------------------- jalon 2, lot 0b
+
+// R8 (cahier du jalon 2, § 0.2 et § 7.3, tâche 1) : un tronc confirmé perdu par sa part (part lissée sous troncPartBas,
+// flux sous troncGarde de celui de sa confirmation) est absent ; il ne revient que s'il passe de nouveau le seuil
+// d'entrée (part lissée ≥ troncPart), et la garde ne vaut que pour un tronc présent. Sans cette hystérésis de retour, un
+// tronc dont la part oscille autour de troncPartBas sort de la liste et y revient : c'était la cause des retours des Troncs
+// de la partie de référence (0,32 par vie à la fin du J1). Les durées de D5 ne changent pas.
+test('structures : J2-19 (b), R8 — un tronc perdu par sa part ne revient qu\'au seuil d\'entrée (troncPart), sans garde pendant son absence', () => {
+  const d = mondeDessin(); grain(d, 15, 30); grain(d, 55, 30); grain(d, 15, 50); coeur(d, 15, 30);
+  const A = veine(d, [[15, 30], [55, 30]], 40, 2), B = veine(d, [[15, 33], [15, 50]], 40, 0.5);
+  let r = passer(d, 12);
+  const T = parType(r, 'tronc').find(s => s.cellules.includes(30 * d.monde.L + 35)); assert.ok(T, 'le tronc de la veine A est annoncé');
+  const id = T.id, tronc = () => parType(r, 'tronc').find(s => s.id === id);
+  // sa part tombe vers 0,035 et son flux à 0,075 de celui de sa confirmation : perdu, puis latent au bout du sursis
+  regler(d, A, 40, 0.15); regler(d, B, 40, 4);
+  let perdu = -1;
+  for (let k = 0; k < 28; k++) { r = passer(d, 1); if (perdu < 0 && tronc() && tronc().manques > 0) perdu = k; }
+  assert.ok(perdu > 0, 'perdu par sa part');
+  assert.equal(tronc(), undefined, 'latent : hors de la liste');
+  const n0 = d.evenements.length;
+  // sa part remonte vers 0,065 (entre troncPartBas et troncPart), son flux reste sous la garde : il ne revient pas
+  regler(d, A, 40, 0.3);
+  for (let k = 0; k < 8; k++) {
+    r = passer(d, 1);
+    assert.equal(tronc(), undefined, `part lissée sous troncPart (passe ${k + 1}) : toujours absent`);
+  }
+  assert.equal(d.evenements.slice(n0).filter(e => e.id === id && e.genre === 'retour').length, 0, 'aucun retour');
+  // elle passe troncPart : il revient, sous son nom, pendant sa mémoire latente
+  regler(d, A, 40, 2);
+  let revenu = -1;
+  for (let k = 0; k < 6 && revenu < 0; k++) { r = passer(d, 1); if (tronc()) revenu = k; }
+  assert.ok(revenu >= 0, 'revenu au seuil d\'entrée');
+  assert.ok(tronc().partLissee >= PARAMETRES.troncPart[0], `part lissée ${tronc().partLissee} au retour`);
+  assert.equal(d.evenements.slice(n0).filter(e => e.id === id && e.genre === 'retour').length, 1, 'un retour, publié');
+});
+
+// R3 (cahier du jalon 2, § 0.2) : les retours se lisent strictement — un nom repris moins de 30 s après sa sortie de la
+// liste visible est un retour, qu'il revienne de sa mémoire latente ou après sa fin (nom réservé) ; repris 30 s ou plus
+// après, c'est une vie neuve. Le relevé de tools/stabilite-structures.mjs (releveRetours) le compte ainsi.
+test('structures : R3 — lecture stricte des retours (nom repris moins de 30 s après sa sortie de la liste visible)', async () => {
+  const { releveRetours } = await import('../tools/stabilite-structures.mjs');
+  const R = releveRetours({ dt: 0.1 });
+  for (let p = 1; p <= 80; p++) {
+    const vis = [];
+    // T1 : visible aux passes 1 à 5, absent de 6 à 20 (15 s), revenu à 21 : un retour ; absent de 22 à 60 (39 s), revenu
+    // à 61 : une vie neuve ; absent de 62 à 90 : rien de plus
+    if (p <= 5 || p === 21 || p === 61) vis.push({ id: 'T1', type: 'tronc' });
+    // T2 : sorti à 10, revenu à 39 (29 s d'absence) : un retour
+    if (p <= 9 || p >= 39) vis.push({ id: 'T2', type: 'tronc' });
+    // P1 : toujours visible
+    vis.push({ id: 'P1', type: 'pont' });
+    R.passe(10 * p, vis);
+  }
+  const b = R.bilan();
+  assert.deepEqual({ vies: b.tronc.vies, retours: b.tronc.retours }, { vies: 3, retours: 2 }, 'troncs : 3 vies (T1 deux fois, T2), 2 retours');
+  assert.deepEqual({ vies: b.pont.vies, retours: b.pont.retours }, { vies: 1, retours: 0 });
+  assert.equal(b.tronc.parVie, 2 / 3);
+});
