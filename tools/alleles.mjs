@@ -25,6 +25,11 @@
 //   node tools/alleles.mjs assembler --dossier d
 //       Rassemble les sorties : assets/pioche/chiffres.json (allèle moins sauvage, moyenne des graines) et le résumé ;
 //       pour Métabolisme, le critère des 900 s (décision 47 : critereMetabolisme, exporté).
+//   node tools/alleles.mjs detritus [--graines 1-20] [--tics 9000] [--allele 0|2]
+//       Décision 62 (§ 0.10) : avant tout recalage du Charognard, les détritus de la place de référence (objectif ouvrage,
+//       joueur scripté, génome porté : sauvage, ou Métabolisme à l'allèle donné, 2 Charognard). À 3 000, 6 000 et 9 000
+//       tics, par graine, releveDetritus (exporté) : organismes, détritus de proie (S laissé au sol par les cellules des
+//       autres organismes), détritus propres, S repris hors des gisements.
 //   node tools/alleles.mjs planches [--graine 1] [--tics 3000]
 //       assets/pioche/<locus>-<allele>-A.png (sauvage) et -B.png (allèle), même échelle, à 300 s de la graine 1.
 // Toute mesure de temps de ce fichier est prise sous la charge du conteneur (nice -n 19 recommandé).
@@ -302,7 +307,38 @@ function planches() {
   }
 }
 
-const modes = { plasticite, parties, rythme, largeur, assembler, planches };
+/**
+ * Les détritus vus par l'organisme o (décision 62, § 0.10) : { organismes (numéros d'organisme du monde), proie (S laissé
+ * au sol par les cellules des autres organismes : leurs morts au sol et leurs coupes, Σ cumul.detritus[0]), propre (le S
+ * que o a laissé au sol), repris (le S que o a pris hors des gisements, cumul.extrait − cumul.extraitGisement : le sol des
+ * détritus, où la règle du Charognard lit richesseDetritus fois la richesse) }.
+ */
+export function releveDetritus(monde, o) {
+  const O = monde.organismes;
+  let proie = 0;
+  for (let q = 1; q < O.length; q++) if (q !== o) proie += O[q].etat.cumul.detritus[0];
+  const c = O[o].etat.cumul;
+  return { organismes: O.length - 1, proie, propre: c.detritus[0], repris: c.extrait[0] - c.extraitGisement[0] };
+}
+
+function detritus() {
+  const allele = Number(opt('allele', 0)), graines = plage(opt('graines', '1-20')), tics = Number(opt('tics', 9000)), res = [];
+  for (const graine of graines) {
+    const P = creerPartie({ scene: 'reference', objectif: 'ouvrage', joueur: true }, { graine, ...porteDe(allele > 0 ? 4 : -1, allele) });
+    const m = mondeDe(P), r = { graine };
+    for (const t of [3000, 6000, 9000]) {
+      if (t > tics) break;
+      avancerPartie(P, t - m.tic, { auDela: true }); evenements(P);
+      r[`t${t / 10}`] = { ...releveDetritus(m, 1), extrait: m.organismes[1].etat.cumul.extrait[0], cellules: m.organismes[1].n };
+    }
+    res.push(r); console.log(JSON.stringify(r));
+  }
+  const fin = `t${Math.min(9000, tics) / 10}`, somme = cle => res.reduce((a, r) => a + (r[fin]?.[cle] ?? 0), 0);
+  console.log(JSON.stringify({ mesure: 'détritus de la place de référence (décision 62)', allele, graines: `${graines[0]}-${graines.at(-1)}`, tics,
+    organismesMax: Math.max(...res.map(r => r[fin]?.organismes ?? 0)), proie: somme('proie'), propre: somme('propre'), repris: somme('repris'), extrait: somme('extrait') }));
+}
+
+const modes = { plasticite, parties, rythme, largeur, assembler, planches, detritus };
 // lancé en ligne de commande seulement (les essais importent critereMetabolisme)
 if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (!modes[mode]) { console.error(`modes : ${Object.keys(modes).join(', ')}`); process.exit(2); }
