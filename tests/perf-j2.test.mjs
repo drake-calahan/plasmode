@@ -1,0 +1,133 @@
+// Cahier du jalon 2, § 7.2, tâche 9 (budget) et J2-43 (a, b, f) ; § 0.8, décision 42 (d) : les outils de budget rendent
+// leurs champs, sur des scènes fabriquées et petites (essais sans temps : aucune durée n'est jugée ici).
+// - tools/perf.mjs --trame : remplir une trame du J2 (63·N + 13 812 octets), moyenne, p99, pire, charge ;
+// - tools/perf.mjs --lieu <lieu> --automate <automate> et --scene contact|duelMiroir : la partie jouée `executions` fois,
+//   médiane par tic, puis moyenne, p99 et pire ; chaque tic rangé par la taille du corps du joueur (tranches de 1 000
+//   cellules, et les tics à 2 000 cellules au plus) et marqué s'il porte une passe de structures, un pas de contact ou une
+//   décision de rivale ; les tics sans marque à part ; le pic ;
+// - tools/perf.mjs --j1 --temoin-partie <dossier> : la scène disque chronométrée aussi par le partie.js du témoin ;
+// - tools/alloc.mjs et tools/desopt.mjs acceptent les scènes contact et duelMiroir.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const outil = nom => path.join(RACINE, 'tools', nom);
+/** Lance un outil, rend ses lignes JSON (les lignes « # … » sont des commentaires). */
+function lancer(args, options = []) {
+  const r = spawnSync(process.execPath, [...options, ...args], { encoding: 'utf8', cwd: RACINE, maxBuffer: 1 << 26 });
+  assert.equal(r.status, 0, `${args.join(' ')} : ${r.stderr}`);
+  return r;
+}
+const lignesJson = sortie => sortie.split('\n').filter(l => l.startsWith('{')).map(l => JSON.parse(l));
+const fini = x => typeof x === 'number' && Number.isFinite(x);
+function statsDe(s, quoi) {
+  assert.ok(s && typeof s === 'object', `${quoi} : objet`);
+  for (const k of ['moyenne', 'p99', 'pire']) assert.ok(fini(s[k]) && s[k] >= 0, `${quoi}.${k} : ${s[k]}`);
+  assert.ok(s.p99 <= s.pire + 1e-12 && s.moyenne <= s.pire + 1e-12, `${quoi} : p99 et moyenne sous le pire`);
+}
+
+// un petit lieu fabriqué (acte I), au format des lieux (§ 4)
+const LIEU = {
+  nom: 'essai-perf', refLieu: 9010, acte: 1, largeur: 32, hauteur: 32,
+  murs: { boiteRonde: { cx: 16, cy: 16, rayon: 14 } }, depart: { x: 16, y: 16 }, goutte: 30,
+  gisements: [{ numero: 0, x: 16, y: 16, rayon: 2, parCellule: 23, richesse10: 15, odorat: 6 }, { numero: 1, x: 22, y: 16, rayon: 2, parCellule: 40, richesse10: 15, odorat: 6 }],
+  notions: ['appel'], fin: 9000, objectif: null, observateur: null, vigilanceDepart: 0, curiositeDepart: 1, zonesCachees: [],
+};
+
+test('perf --trame : une trame du J2 remplie (63·N + 13 812 octets), moyenne, p99, pire et charge rendus', () => {
+  const r = lancer([outil('perf.mjs'), '--trame', '--cellules', '300', '--executions', '1', '--appels', '20']);
+  const l = lignesJson(r.stdout).filter(x => x.mesure === 'trame');
+  assert.equal(l.length, 1);
+  const t = l[0];
+  statsDe(t, 'trame');
+  assert.equal(t.cellules, 300);
+  assert.ok(Number.isInteger(t.vivantes) && t.vivantes > 0, `vivantes ${t.vivantes}`);
+  assert.ok(Number.isInteger(t.N) && t.N > 0);
+  assert.equal(t.octets, 63 * t.N + 13812, 'la trame du J2');
+  assert.equal(t.appels, 20); assert.equal(t.executions, 1);
+  assert.ok(Array.isArray(t.charge) && t.charge.length === 2 && t.charge.every(fini), 'charge avant et après');
+});
+
+/** Les champs d'une mesure de partie (--lieu ou --scene). */
+function champsPartie(p, tics) {
+  assert.equal(p.mesure, 'partie');
+  assert.equal(p.tics, tics);
+  statsDe(p, 'partie');
+  assert.ok(p.pic && fini(p.pic.ms) && Number.isInteger(p.pic.tic) && p.pic.tic >= 0 && p.pic.tic < tics && Number.isInteger(p.pic.cellules), 'pic : tic, ms, cellules');
+  assert.ok(Math.abs(p.pic.ms - p.pire) <= 1e-12, 'le pic est le pire tic');
+  // les tics à 2 000 cellules au plus (seuil (a)) ; les tranches de 1 000 cellules couvrent tous les tics
+  assert.ok(p.sous2000 && Number.isInteger(p.sous2000.tics), 'sous2000');
+  if (p.sous2000.tics > 0) statsDe(p.sous2000, 'sous2000');
+  assert.ok(Array.isArray(p.tranches) && p.tranches.length >= 1, 'tranches');
+  let n = 0;
+  for (const t of p.tranches) {
+    assert.ok(Number.isInteger(t.de) && t.a === t.de + 999 && t.de % 1000 === 0, `tranche ${t.de}–${t.a}`);
+    assert.ok(Number.isInteger(t.tics) && t.tics > 0 && fini(t.moyenne) && fini(t.pire), `tranche ${t.de}`);
+    n += t.tics;
+  }
+  assert.equal(n, tics, 'chaque tic dans une tranche');
+  // marques : passe de structures, pas de contact, décision de rivale ; les tics sans marque à part
+  assert.ok(p.marques && ['passe', 'contact', 'rivale'].every(k => Number.isInteger(p.marques[k]) && p.marques[k] >= 0), 'marques');
+  assert.ok(p.sansMarque && Number.isInteger(p.sansMarque.tics), 'sansMarque');
+  if (p.sansMarque.tics > 0) { statsDe(p.sansMarque, 'sansMarque'); assert.ok(fini(p.sansMarque.p99SurMoyenne)); }
+  assert.ok(p.sansMarque.tics <= tics);
+  assert.ok(Number.isInteger(p.cellulesFin) && p.cellulesFin > 0, 'cellules du joueur à la fin');
+  assert.ok(Array.isArray(p.charge) && p.charge.length === 2 && p.charge.every(fini), 'charge');
+  assert.equal(typeof p.valide, 'boolean');
+}
+
+test('perf --lieu : un lieu fabriqué joué par un automate, chaque tic rangé et marqué', () => {
+  const d = mkdtempSync(path.join(tmpdir(), 'perf-j2-')), f = path.join(d, 'lieu.json');
+  writeFileSync(f, JSON.stringify(LIEU));
+  const r = lancer([outil('perf.mjs'), '--lieu', f, '--automate', 'minimal', '--tics', '40', '--executions', '2']);
+  const l = lignesJson(r.stdout).filter(x => x.mesure === 'partie');
+  assert.equal(l.length, 1);
+  const p = l[0];
+  champsPartie(p, 40);
+  assert.equal(p.lieu, 'essai-perf'); assert.equal(p.automate, 'minimal'); assert.equal(p.executions, 2); assert.equal(p.graine, 1);
+  // un seul organisme : sa passe aux tics ≡ 1 (mod 10), ni contact ni rivale
+  assert.equal(p.marques.passe, 4, 'tics 1, 11, 21, 31');
+  assert.equal(p.marques.contact, 0); assert.equal(p.marques.rivale, 0);
+  assert.equal(p.sansMarque.tics, 36);
+  assert.equal(p.sous2000.tics, 40, 'un petit corps');
+  assert.deepEqual(p.tranches.map(t => [t.de, t.tics]), [[0, 40]]);
+});
+
+test('perf --scene contact et duelMiroir : pas de contact et décisions de rivale marqués', () => {
+  const c = lignesJson(lancer([outil('perf.mjs'), '--scene', 'contact', '--tics', '30', '--executions', '1']).stdout).find(x => x.mesure === 'partie');
+  champsPartie(c, 30);
+  assert.equal(c.scene, 'contact');
+  assert.equal(c.marques.contact, 3, 'tics 1, 11, 21 (acte I, deux organismes)');
+  assert.equal(c.marques.rivale, 0, 'la scène contact n\'a pas de décision de rivale');
+  assert.ok(c.marques.passe >= 3, 'passes des deux organismes');
+  const m = lignesJson(lancer([outil('perf.mjs'), '--scene', 'duelMiroir', '--tics', '30', '--executions', '1']).stdout).find(x => x.mesure === 'partie');
+  champsPartie(m, 30);
+  assert.equal(m.scene, 'duelMiroir');
+  assert.ok(m.marques.rivale >= 3, `décisions de rivale : ${m.marques.rivale}`);
+});
+
+test('perf --j1 --temoin-partie : la scène disque chronométrée aussi par le partie.js du témoin', () => {
+  // le témoin est ici le dépôt lui-même (une copie jetable d'une autre version en mesure)
+  const r = lancer([outil('perf.mjs'), '--j1', '--cellules', '300', '--tics', '20', '--executions', '1', '--temoin-partie', RACINE]);
+  const t = lignesJson(r.stdout).find(x => x.mesure === 'tic');
+  assert.ok(t, 'une ligne « tic »');
+  statsDe(t, 'mesurée');
+  assert.ok(t.temoin && t.temoin.partie === true && t.temoin.trame === true, 'témoin joué par son partie.js, trame comprise');
+  statsDe(t.temoin, 'témoin');
+  assert.equal(t.temoin.dossier, RACINE);
+  assert.ok(Number.isInteger(t.temoin.cellulesFin) && t.temoin.cellulesFin > 0);
+});
+
+test('alloc et desopt acceptent les scènes contact et duelMiroir', async () => {
+  for (const scene of ['contact', 'duelMiroir']) {
+    const r = lancer([outil('alloc.mjs'), '--scene', scene, '--chauffe', '20', '--tics', '20', '--profil', '0'], ['--expose-gc']);
+    assert.match(r.stdout, /le tic seul/, `alloc ${scene}`);
+  }
+  const { desoptimisations } = await import('../tools/desopt.mjs');
+  for (const scene of ['contact', 'duelMiroir']) assert.ok(Array.isArray(desoptimisations({ scene, tics: 30, apres: 0 })), `desopt ${scene}`);
+});
