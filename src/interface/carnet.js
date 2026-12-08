@@ -53,7 +53,7 @@ import {
 import { jetonsVus, gisementDe, tacheDe } from './vue-ecran.js';
 import { APARTES, CONSEILS } from './textes/eveil.js';
 import {
-  GENRES, GENRES_ANNONCE, GENRES_INTENTION, TYPES_STRUCTURE, ST_NUMERO, ST_ETAT, ST_LARGEUR, ST_LIGNES, TB_APERCU_CRAN, sursisDe,
+  GENRES, GENRES_ANNONCE, GENRES_INTENTION, TYPES_STRUCTURE, ST_NUMERO, ST_TYPE, ST_ETAT, ST_LARGEUR, ST_LIGNES, TB_APERCU_CRAN, sursisDe,
 } from './lecteur-trame.js';
 import { structuresAutres, observateurDe } from './vue-ecran.js';
 import { LIGNES_ACTE_I, texteLigne } from './textes/acte1.js';
@@ -319,8 +319,8 @@ const etatVu = si => Object.freeze({ etat: si });
  * Les ancrages des lignes de l'acte I (LIGNES_ACTE_I d'acte1.js), par identifiant : `{ evenement, si(a1, a2, a3, ctx) }`
  * (un événement du champ 17 de cette trame), `{ etat(vue, ctx) }` (une condition lue dans la trame), ou `{ debut: true }`
  * (la première trame du lieu). ctx : `{ notions }` (les notions ouvertes, controle.etat()). Les ancrages marqués **Choix**
- * ne sont pas écrits par le cahier : « sur toi » (le télégraphe d'une Morsure), la Veine en déclin (une structure en
- * sursis au champ 15), la fin de la première lampe (son annonce finie au champ 26).
+ * ne sont pas écrits par le cahier : « sur toi » (le télégraphe d'une Morsure), la Veine en déclin (un Tronc en sursis
+ * au champ 15), la fin de la première lampe (son annonce finie au champ 26).
  */
 export const ANCRAGES_ACTE_I = Object.freeze({
   'detour.annonce.aparte': evenement(E.annonce, a1 => a1 === GENRES_ANNONCE.prelevement),
@@ -331,10 +331,13 @@ export const ANCRAGES_ACTE_I = Object.freeze({
   'detour.boucle.conseil': evenement(E.structure, (a1, a2, a3) => a1 === GENRES.premier && (a3 & 15) === TYPES_STRUCTURE.boucle),
   'detour.fourche': evenement(E.structure, (a1, a2, a3) => a1 === GENRES.premier && (a3 & 15) === TYPES_STRUCTURE.fourche),
   'detour.intervention': evenement(E.intervention, a1 => a1 === GENRES_ANNONCE.prelevement),
-  // **Choix** : la Veine en déclin, une structure du joueur en sursis (champ 15, bit 0 de l'état)
+  // **Choix** : la Veine en déclin, un Tronc du joueur en sursis (champ 15, bit 0 de l'état ; la puce de J2-58 la nomme)
   'detour.declin': etatVu(vue => {
     const S = vue.structures;
-    for (let r = 0; r < ST_LIGNES; r++) if (S[r * ST_LARGEUR + ST_NUMERO] !== VIDE && sursisDe(S[r * ST_LARGEUR + ST_ETAT]) === 1) return true;
+    for (let r = 0; r < ST_LIGNES; r++) {
+      const b = r * ST_LARGEUR;
+      if (S[b + ST_NUMERO] !== VIDE && (S[b + ST_TYPE] & 15) === TYPES_STRUCTURE.tronc && sursisDe(S[b + ST_ETAT]) === 1) return true;
+    }
     return false;
   }),
   'detour.gagne': evenement(E.lieuGagne),

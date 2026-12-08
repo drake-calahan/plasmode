@@ -204,5 +204,7 @@ export const LIGNES_ACTE_I = gele([
   ligne('lampe.gagne', 'aparte', "Elle a atteint le grain d'en face."),
   ligne('lampe.perdu', 'aparte', "Elle n'a pas traversé la boîte."),
 ]);
+/** Le nom d'un Tronc en sursis (une puce, J2-58). */
+export const VEINE_EN_DECLIN = 'Veine en déclin';
 /** Le texte d'une ligne de l'acte I avec ses grandeurs. */
 export const texteLigne = (l, grandeurs = {}) => (typeof l.texte === 'function' ? l.texte(grandeurs) : l.texte);

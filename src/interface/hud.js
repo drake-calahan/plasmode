@@ -14,7 +14,7 @@
 // prend le focus du clavier (Espace reste la pause, Tab la lentille).
 import { versEcran, versEcranDans, versMonde, cellule } from './camera.js';
 import { LOUPE_RAYON, LOUPE_FACTEUR, HAUTEUR_FEUILLE, RANGEES } from './controle.js';
-import { memeCible, ligneStructure, enScene, PUCES } from './selection.js';
+import { memeCible, ligneStructure, enScene, PUCES, STRUCTURES_EN_SCENE } from './selection.js';
 import {
   distancesCorps, gisementDe, tacheDe, jetonsVus, LOIN, feuilleRivale, observateurDe, mercis, structuresAutres, epinglesRivales, piocheDe,
   marquesDe,
@@ -22,7 +22,7 @@ import {
 import {
   bouton as texteBouton, menaceScalpel, menaceLampe, menaceVigilance, decompteImmobilise, CAUSES, feuilleRivale as texteRivale,
   feuilleStructureAutre, feuilleEpingleRivale, feuilleTraiter, feuilleObservateur, apercuCran, apercuCuriosite, apercuGarde,
-  verrouReglage, PIOCHE, ligneProfil, nomCarte, LOCUS_FANTOME, attenteCarte, FIN_ACTE, ligneAttenteFin,
+  verrouReglage, PIOCHE, ligneProfil, nomCarte, LOCUS_FANTOME, attenteCarte, FIN_ACTE, ligneAttenteFin, VEINE_EN_DECLIN,
 } from './textes/acte1.js';
 import { nomLieu } from './textes/campagne.js';
 import {
@@ -31,7 +31,7 @@ import {
   EP_NUMERO, EP_X, EP_Y, EP_T0, EP_LARGEUR, EP_LIGNES, CO_X, CO_TRESOR, CO_PLAFOND, CO_REPU, CO_FAIM, CO_LARGEUR,
   CO_LIGNES, BI_REVENU, BI_ENTRETIEN, BI_PERTES, BI_ECHANGES, BI_SURPLUS, BI_ARRONDI, BI_ECART, OB_PROGRES, OB_CIBLE,
   OB_FIN, ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_ETAT, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT,
-  TR_LARGEUR, TR_LIGNES, LI_LARGEUR, tenuDe, typeDeCode, classeDeCode, longueurDe, CO_Y, GENRES_ANNONCE, EJ_LARGEUR, JJ_PREMIERE,
+  TR_LARGEUR, TR_LIGNES, LI_LARGEUR, tenuDe, typeDeCode, classeDeCode, longueurDe, sursisDe, TYPES_STRUCTURE, CO_Y, GENRES_ANNONCE, EJ_LARGEUR, JJ_PREMIERE,
   JJ_LIGNES, TB_APERCU_CRAN, TB_APERCU_CURIOSITE, TB_APERCU_EXPLORATRICES, TB_APERCU_GARDE, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR,
   TB_VERROU,
 } from './lecteur-trame.js';
@@ -350,6 +350,16 @@ function cibleEpingle(vue, x, y) {
   return t >= 0 ? { cible: 'tache', classe: vue.taches[t * TA_LARGEUR + TA_CLASSE] } : { cible: 'sol', classe: 0 };
 }
 const nomDe = (vue, r) => nomStructure(typeDeCode(vue.structures[r * ST_LARGEUR + ST_TYPE]), classeDeCode(vue.structures[r * ST_LARGEUR + ST_TYPE]));
+// (J2, J2-58) les types que nomme une puce, et le nom d'une ligne : un Tronc en sursis est une Veine en déclin
+const TYPES_PUCE_J2 = Object.freeze([...STRUCTURES_EN_SCENE, TYPES_STRUCTURE.boucle, TYPES_STRUCTURE.pont, TYPES_STRUCTURE.charniere,
+  TYPES_STRUCTURE.fourche, TYPES_STRUCTURE.empreinte, TYPES_STRUCTURE.isthme]);
+const nomJ2 = (vue, r) => ((vue.structures[r * ST_LARGEUR + ST_TYPE] & 15) === TYPES_STRUCTURE.tronc && sursisDe(vue.structures[r * ST_LARGEUR + ST_ETAT]) === 1
+  ? VEINE_EN_DECLIN : nomDe(vue, r));
+function ligneJ2(vue, numero, t) {
+  const S = vue.structures;
+  for (let r = 0; r < ST_LIGNES; r++) if (S[r * ST_LARGEUR + ST_NUMERO] === numero && (S[r * ST_LARGEUR + ST_TYPE] & 15) === t) return r;
+  return -1;
+}
 
 /**
  * Le débit d'une structure (§ 5.6) : le plus fort débit des tronçons épais (champ 16) dont la cellule du milieu (le
@@ -809,17 +819,22 @@ export function pucesRangee(vue, feuille) {
  *   d'un appel à l'autre ;
  * - `planche()` : les premières apparitions dans l'ordre du temps, `[{ nom, numero, tic, image }]`.
  */
-export function creerEmergences({ capturer = null } = {}) {
+export function creerEmergences({ capturer = null, j2 = false } = {}) {
   const vus = new Set(), apparitions = [], planche = [];
+  // (J2, J2-58) les structures nommées par une puce : celles du J1 et Pont, Boucle, Anneau, Charnière, Isthme, Fourche,
+  // Empreinte ; un Tronc en sursis est une Veine en déclin
+  const montree = j2 ? (code => TYPES_PUCE_J2.includes(code & 15)) : enScene;
+  const nomVu = j2 ? nomJ2 : nomDe;
+  const ligneDe = j2 ? ligneJ2 : ligneStructure;
   // la liste que rend actives(), reprise d'un appel à l'autre avec ses objets (un redessin n'alloue rien)
   const actifs = [], reserve = [];
   function ajouter(vue, n, numero, t) {
     for (let k = 0; k < n; k++) if (actifs[k].numero === numero && actifs[k].t === t) return n;
-    const r = ligneStructure(vue, numero, t);
+    const r = ligneDe(vue, numero, t);
     if (r < 0) return n;
     let o = reserve[n];
     if (o === undefined) { o = { numero: 0, t: 0, nom: '', x: 0, y: 0, rang: 0 }; reserve[n] = o; }
-    o.numero = numero; o.t = t; o.nom = nomDe(vue, r); o.x = vue.structures[r * ST_LARGEUR + ST_X]; o.y = vue.structures[r * ST_LARGEUR + ST_Y]; o.rang = r;
+    o.numero = numero; o.t = t; o.nom = nomVu(vue, r); o.x = vue.structures[r * ST_LARGEUR + ST_X]; o.y = vue.structures[r * ST_LARGEUR + ST_Y]; o.rang = r;
     actifs[n] = o;
     return n + 1;
   }
@@ -828,8 +843,8 @@ export function creerEmergences({ capturer = null } = {}) {
       const S = vue.structures;
       for (let r = 0; r < ST_LIGNES; r++) {
         const b = r * ST_LARGEUR, numero = S[b + ST_NUMERO];
-        if (numero === VIDE || !enScene(S[b + ST_TYPE])) continue;
-        const nom = nomDe(vue, r), t = S[b + ST_TYPE] & 15;
+        if (numero === VIDE || !montree(S[b + ST_TYPE])) continue;
+        const nom = nomVu(vue, r), t = S[b + ST_TYPE] & 15;
         if (!nom || vus.has(nom)) continue;
         vus.add(nom);
         apparitions.push({ nom, numero, t, tic: vue.tic, debut: temps });
