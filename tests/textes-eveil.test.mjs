@@ -288,6 +288,46 @@ test('J1-16 : file du carnet — « une tache, ça s\'appelle » quand aucun flo
   assert.deepEqual(cles(e.carnet), []);
 });
 
+// Arbitrages du directeur sur le troisième contrôle du lot C (08/12, 3 h 30, point 3) : le conseil « tache » prime sur
+// « lire » tant que son geste n'est pas fait (aucun Appel n'a visé une tache) ; s'il cède (à un autre conseil), il revient
+// dès que le conseil suivant s'efface. Ici sans lecture (lectures 0) : le conseil de lecture arrive à 60 s.
+test('J1-16 : file du carnet — « tache » prime sur « lire » tant qu\'aucun Appel n\'a visé une tache, et revient après le conseil qui l\'a remplacé (lectures 0)', () => {
+  const sans = { gisements: TENUS };   // aucun flocon net libre, des taches : le conseil de la tache
+  // « lire » attend derrière « tache » ; il sort quand le geste est fait
+  let e = essai();
+  assert.equal(e.ecran.lectures, 0);
+  e.trame(30, sans);
+  assert.equal(e.carnet.ligne()?.cle, 'tache');
+  e.trame(LECTURE_ATTENDUE / 10, sans);
+  assert.equal(e.trame(70, sans).cle, 'tache', '« lire » ne remplace pas « tache »');
+  assert.equal(e.trame(200, sans).cle, 'tache', 'ni plus tard');
+  e.trame(201, { ...sans, epingles: [{ numero: 3, x: 74, y: 33 }] });   // un Appel vers la tache F2
+  assert.equal(e.carnet.ligne()?.cle, 'lire', 'le geste fait, « lire » sort');
+  assert.deepEqual(e.carnet.historique().map(x => [x.cle, x.debut, x.fin, !!x.efface]), [['tache', 30, 201, true], ['lire', 201, Infinity, false]]);
+  // « tache » cède à un autre conseil (deux jetons pris) ; il revient dès que ce conseil s'efface (une épingle levée),
+  // et « lire », arrivé entre-temps, attend encore derrière lui
+  e = essai();
+  e.trame(30, sans);
+  e.trame(40, { ...sans, epingles: [{ numero: 1, x: 60, y: 60 }, { numero: 2, x: 40, y: 60 }] });
+  assert.equal(e.carnet.ligne()?.cle, 'deuxJetons', 'tache cède au conseil suivant');
+  e.ecran.levees = 1;
+  e.trame(50, { ...sans, epingles: [{ numero: 1, x: 60, y: 60 }] });
+  let l = e.carnet.ligne();
+  assert.equal(l?.cle, 'tache', 'il revient dès que deuxJetons s\'efface');
+  assert.equal(l.reprise, true);
+  e.trame(LECTURE_ATTENDUE / 10, { ...sans, epingles: [{ numero: 1, x: 60, y: 60 }] });
+  assert.equal(e.trame(90, { ...sans, epingles: [{ numero: 1, x: 60, y: 60 }] }).cle, 'tache', '« lire » attend encore');
+  e.trame(91, { ...sans, epingles: [{ numero: 1, x: 60, y: 60 }, { numero: 3, x: 74, y: 33 }] });
+  assert.equal(e.carnet.ligne()?.cle, 'lire');
+  assert.deepEqual(e.carnet.historique().map(x => x.cle), ['tache', 'deuxJetons', 'tache', 'lire']);
+  // « lire » déjà affiché quand « tache » arrive : « tache » le remplace après ses 6 s (il prime)
+  e = essai();
+  e.trame(LECTURE_ATTENDUE / 10, { gisements: [TENUS[0], { ...TENUS[1], tenu: 0 }] });
+  assert.equal(e.carnet.ligne()?.cle, 'lire');
+  e.trame(62, sans);
+  assert.equal(e.trame(66, sans).cle, 'tache');
+});
+
 // Arbitrages du directeur sur le troisième contrôle du lot C (08/12, 3 h 30, point 1) : le déclencheur du 08/12 à 1 h 00
 // (une épingle plus de 20 s sur un flocon tenu) ne pouvait pas se produire (une épingle posée sur le corps est atteinte à
 // la pose). Il est remplacé : le conseil « tenu » sort au deuxième Appel (épingle ou jeton) posé en moins de 60 s sur un
