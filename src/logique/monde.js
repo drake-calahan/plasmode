@@ -3,7 +3,7 @@
 // ajoute et retire des cellules, reçoit les commandes, publie les événements, et sait résumer, copier et restaurer
 // une partie. Les règles s'installent par-dessus (voir regles.js) : champs, étapes du tic, exécuteurs de commandes.
 
-import { creerAlea, empreinte, bruit } from './alea.js';
+import { creerAlea, empreinte, bruit, trier } from './alea.js';
 
 // Les 8 voisines d'une cellule, numérotées de sorte que la direction d et la direction d ^ 1 soient opposées :
 // 0 Est, 1 Ouest, 2 Sud, 3 Nord, 4 Sud-Est, 5 Nord-Ouest, 6 Sud-Ouest, 7 Nord-Est.
@@ -431,7 +431,7 @@ function tableauNeutre(t, defaut) { for (let a = 0; a < t.length; a++) if (t[a] 
 // Les parties du J2 que l'empreinte compte : chaque clé de l'état simple du J2 qui n'est pas à sa valeur de chargement, et
 // chaque champ du J2 qui n'est pas partout à sa valeur par défaut, en entier, sous son nom.
 function partiesJ2(etatJ2, modele, parties) {
-  for (const k of Object.keys(etatJ2).sort()) if (!neutre(etatJ2[k], modele ? modele[k] : undefined)) parties.push(k, etatJ2[k]);
+  for (const k of trier(Object.keys(etatJ2), c => c)) if (!neutre(etatJ2[k], modele ? modele[k] : undefined)) parties.push(k, etatJ2[k]);
 }
 
 /**

@@ -268,6 +268,8 @@ const EXCLUS = [
   ...['humeur', 'livre', 'pasContactSuite', 'genome', 'marques', 'profil'].map(c => [`organismes[].${c}`, 'notion d\'après : champ du J2']),
 ];
 const exclu = chemin => {
+  // le drapeau sansTache d'un gisement : poserGisement (une règle du J1) en pose un par gisement, il est donc exigé
+  if (chemin === 'etatJ2.sansTache') return null;
   if (chemin.startsWith('organismes[].P.') && Object.hasOwn(REGLE_PAR, chemin.slice('organismes[].P.'.length))) return null;
   const e = EXCLUS.find(([p]) => (p.endsWith('.') ? chemin.startsWith(p) : chemin === p));
   return e ? e[1] : null;

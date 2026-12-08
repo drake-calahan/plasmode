@@ -251,14 +251,17 @@ export function etatMondeJ2(monde) {
     sorti: nombres(monde.K),
     poussees: lignes(ORGANISMES_MAX, () => ({ org: 0, coeur: -1, epingle: -1, reste: 0, fin: -1 })),
     mercis: lignes(MERCIS_MAX, () => ({ org: 0, coeur: -1, fin: -1, attaquant: 0, compte: 0 })),
-    cicatrices: lignes(CICATRICES_MAX, () => ({ x: -1, y: -1, rayon: 0, fin: -1 })),
+    // (fin d'abord : un objet littéral qui commence par x, y partage les formes cachées des objets {} de l'écran que
+    // remplit lentilles.js, x, y, r… ; des x, y entiers ici y faisaient allouer chaque nombre à virgule, 190 octets
+    // par redessin, tests/ecran-allocations.test.mjs)
+    cicatrices: lignes(CICATRICES_MAX, () => ({ fin: -1, x: -1, y: -1, rayon: 0 })),
     pioche: { etat: 0, cartes: lignes(CARTES_MAX, () => ({ locus: -1, allele: -1, greffe: 0 })), focus: -1, perte: 0, apercus: nombres(2 * CARTES_MAX), progression: 0 },
     // lieu : rang dans la campagne, actes ouverts (Dévorer, Épargner), rectangle de la brèche (§ 4.4) ou null ; les notions
     // du lieu restent monde.notions (une donnée de la partie, comme au J1)
     lieu: { rang: 0, actes: [], breche: null },
     brecheE: 0, brecheC: 0,
     // sansTache[numero] du gisement numéro (1 : pas de tache floue tant qu'il n'est pas révélé ; sol.js, poserGisement)
-    sansTache: [0],
+    sansTache: [],
   };
 }
 
@@ -312,6 +315,8 @@ export function installerEtatJ2(monde) {
   champOrganisme(monde, 'profil', { type: Uint16Array, taille: 2 * CATEGORIES_FIN, j2: true }); // offertes (6), obtenues (6)
   monde.neutreJ2 = { monde: etatMondeJ2(monde), organisme: etatOrganismeJ2 };
   monde.etatJ2 = etatMondeJ2(monde);
+  // un drapeau sansTache à 0 par gisement déjà posé (poserGisement ajoute les suivants)
+  for (let g = 0; g < monde.etat.gisements.length; g++) monde.etatJ2.sansTache.push(0);
   apresRestauration(monde, m => {
     m.etatJ2 = remplirJ2(etatMondeJ2(m), m.etatJ2);
     // un état sans état du J2 (versionEtat 1) : un drapeau sansTache à 0 par gisement

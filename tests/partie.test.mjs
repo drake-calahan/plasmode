@@ -40,7 +40,7 @@ const lireEvenements = (v, n = 32) => { const l = []; for (let a = 0; a < n && v
 // Refondu au J2 (cahier du jalon 2, § 3.5) : au J1, 59·N + 9 788 octets, 647 932 à Éveil.
 test('partie : création sur Éveil, rien de publié avant le premier tic, 3 tampons de 63·N + 13 812 octets (J1 : 59·N + 9 788), contrat de base', () => {
   const P = creerPartie(eveil());
-  assert.deepEqual(etatPartie(P), { etat: 'enCours', tic: -1, cause: null, pic: 40 });
+  assert.deepEqual(etatPartie(P), { etat: 'enCours', tic: -1, cause: null, pic: 40, pioche: false });   // pioche : cahier du jalon 2, § 3.3
   assert.equal(prendreTrame(P), null);
   assert.equal(tableau(P), null);
   assert.equal(mondeDe(P).bruitLongueur, 0.15); assert.equal(mondeDe(P).graine, 1);
@@ -119,7 +119,7 @@ test('partie : l\'issue arrête la partie (fin datée à 30 tics), sauf auDela ;
   const lieu = { ...eveil(), fin: 30 };
   const P = creerPartie(lieu);
   assert.equal(avancerPartie(P, 100), 30);
-  assert.deepEqual(etatPartie(P), { etat: 'perdu', tic: 29, cause: 'finDatee', pic: etatPartie(P).pic });
+  assert.deepEqual(etatPartie(P), { etat: 'perdu', tic: 29, cause: 'finDatee', pic: etatPartie(P).pic, pioche: false });
   assert.equal(avancerPartie(P, 10), 0);
   const lecteur = creerLecteur(), f = prendreTrame(P), evs = lireEvenements(lecteur.lire(f.buffer));
   assert.equal(f.tic, 29);
