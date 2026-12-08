@@ -22,6 +22,10 @@ import {
   tailleTrame, PA_REPUBLIEE, GI_LIGNES, TA_LIGNES, EP_LIGNES, JE_LIGNES, CO_LIGNES, VIDE, NUTRIMENTS, REPU_PROVISOIRE, tenuDe, rayonDe,
 } from '../logique/trame-format.js';
 import { creerLecteur } from '../interface/lecteur-trame.js';
+import { exprimerGenome } from '../logique/evolution/alleles.js';
+import { piocher } from '../logique/evolution/pioche.js';
+import { calculerApercusCartes, apercuCarte } from '../logique/evolution/apercus-cartes.js';
+import { chaufferEvolution } from '../logique/evolution/chauffe.js';
 import { tailleCreux, creerEcrivainCreux, lireCreux, enteteCreux, erreur } from './creux.js';
 
 const TAMPONS = 3, PRETS_MAX = 2;
@@ -132,7 +136,8 @@ function appliquerPorte(monde, porte) {
   if (typeof porte !== 'object') throw new TypeError('partie : porte est l\'état porté de la campagne (porteePartie)');
   const o1 = monde.organismes[1], az = monde.organismes[2];
   if (o1) {
-    if (porte.genome) o1.genome.set(porte.genome);
+    // (le génome porté est exprimé d'un coup avant le tic 0 : lot E, evolution/alleles.js)
+    if (porte.genome) { o1.genome.set(porte.genome); exprimerGenome(o1); }
     if (porte.expressionEnAttente !== undefined) o1.etatJ2.expressionEnAttente = porte.expressionEnAttente === null ? null : { ...porte.expressionEnAttente };
     if (porte.marques) o1.marques.set(porte.marques);
     if (porte.profil) o1.profil.set(porte.profil);
@@ -170,6 +175,7 @@ function inscrireRejeu(P, entrees) {
  */
 export function creerPartie(source, { graine, journal = [], bruitLongueur, porte, reglagesForces } = {}) {
   verifierJournal(journal);
+  chaufferEvolution();   // (une fois par processus : evolution/chauffe.js, lot E)
   const b = construire(source, graine, bruitLongueur);
   appliquerPorte(b.monde, porte); forcerReglages(b.monde, reglagesForces);
   const P = nouvellePartie(source, b);
@@ -228,8 +234,9 @@ export function avancerPartie(P, n, { auDela = false } = {}) {
   if (!(Number.isInteger(n) && n >= 0)) throw new RangeError(`partie : avancer de ${n} tics (un entier ≥ 0)`);
   const monde = P.monde, org = monde.organismes[1];
   let joues = 0;
-  // la pioche de fin de lieu ouverte : la logique est en pause (§ 3.3, etatPartie)
-  if (piocheOuverte(P)) return 0;
+  // la pioche de fin de lieu ouverte : la logique est en pause (§ 3.3, etatPartie) ; un choix du journal à ce tic est
+  // rejoué d'abord (choisirCarte, lot E)
+  if (piocheOuverte(P)) { rejouerPioche(P); if (piocheOuverte(P)) return 0; }
   for (; joues < n; joues++) {
     if (!auDela && issueDecidee(P)) break;
     const rejeu = P.rejeu;
@@ -307,11 +314,32 @@ export function etatPartie(P) {
 export function choisirCarte(P, choix) {
   if (!piocheOuverte(P)) return false;
   const c = choix !== null && typeof choix === 'object' ? { ...choix } : {};
-  const Pi = P.monde.etatJ2.pioche;
-  if (Number.isInteger(c.focus)) Pi.focus = c.focus;
-  P.journal.push({ tic: P.monde.tic, commande: { type: 'pioche', ...c, org: 1 } });
-  republierTrame(P);
+  const commande = { type: 'pioche', ...c, org: 1 };
+  P.journal.push({ tic: P.monde.tic, commande });
+  appliquerChoix(P, commande);
+  // la carte en focus : son aperçu de Plasticité aux bits 3 à 10 du champ 22 (evolution/apercus-cartes.js)
+  const f = P.monde.etatJ2.pioche.focus;
+  if (f >= 0) { const bits = P.bitsCarte ??= { bits: new Uint16Array(P.monde.N) }; apercuCarte(P.monde, f, bits.bits); republierTrame(P, { carte: bits }); }
+  else republierTrame(P);
   return true;
+}
+
+// un choix de la pioche, appliqué aussitôt (pendant la pause, aucun tic ne joue) : le focus, puis une carte ou passer,
+// par la règle de la pioche (evolution/pioche.js) ; les aperçus de carte sont recalculés
+function appliquerChoix(P, c) {
+  const m = P.monde, Pi = m.etatJ2.pioche;
+  if (Number.isInteger(c.focus) && c.focus >= -1 && c.focus < Pi.cartes.length) Pi.focus = c.focus;
+  if (c.carte !== undefined || c.passer !== undefined) piocher(m, c);
+  calculerApercusCartes(m);
+}
+
+// au rejeu : les choix de la pioche inscrits au tic de la pause, dans l'ordre du journal
+function rejouerPioche(P) {
+  const rejeu = P.rejeu, m = P.monde;
+  while (P.prochain < rejeu.length && rejeu[P.prochain].tic === m.tic && piocheOuverte(P)) {
+    const c = rejeu[P.prochain++].commande;
+    if (c !== null && typeof c === 'object' && c.type === 'pioche') appliquerChoix(P, c); else soumettre(m, c);
+  }
 }
 
 /**
@@ -457,6 +485,7 @@ export function copierEtat(P, tampon) {
  */
 export function restaurerPartie(source, sauvegarde, { queue = [] } = {}) {
   verifierJournal(queue);
+  chaufferEvolution();
   let nom, graine, pic, journalPartie, inst;
   if (sauvegarde instanceof ArrayBuffer) ({ nom, graine } = enteteCreux(sauvegarde));
   else if (sauvegarde && typeof sauvegarde === 'object' && sauvegarde.version === 1) ({ lieu: nom, graine } = sauvegarde);

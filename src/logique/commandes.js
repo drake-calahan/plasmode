@@ -13,6 +13,8 @@ import { couperSegment, projectionCoeur, couperEtranger, cicatriser } from './co
 import { pousser as pousserRegle } from './poussee.js';
 import { rendre as rendreRegle } from './rendre.js';
 import { traiter as traiterRegle } from './traiter.js';
+import { exprimer as exprimerRegle } from './evolution/expression.js';
+import { piocher as piocherRegle } from './evolution/pioche.js';
 
 /**
  * Code de chaque raison de refus (cahier du jalon 1, § 3.6) : 1 notion fermée, 2 aucun jeton, 3 cœur, 4 commande
@@ -165,6 +167,9 @@ function couper(monde, c) {
   publier(monde, 'coupe', { org: org.id, cellules, x0, y0, x1, y1, partiel });
   // la cicatrice de toute coupe (cahier du jalon 2, § 3.10.3 ; coupe.js)
   cicatriser(monde, cellules);
+  // (lot E : les coupes de l'organisme dans un lieu qui offre des marques, pour le fait 11 « lieu gagné sans Trancher »)
+  const mo = monde.etatJ2 !== undefined ? monde.etatJ2.lieu.marquesOffertes : undefined;
+  if (Array.isArray(mo) && mo.length > 0) org.etatJ2.evolution.coupes++;
   if (partiel === 1) refuser(monde, c, org.id, 'cœur');
 }
 
@@ -248,13 +253,15 @@ function traiter(monde, c) {
 function exprimer(monde, c) {
   if (fermee(monde, c, 'exprimer')) return;
   const org = organismeDe(monde, c); if (!org) return;
-  if (org.etatJ2.expressionEnAttente !== null) refuser(monde, c, org.id, 'expression en attente');
+  if (org.etatJ2.expressionEnAttente !== null) { refuser(monde, c, org.id, 'expression en attente'); return; }
+  exprimerRegle(monde, c);   // (la règle : evolution/expression.js, lot E)
 }
 
 /** `{ type : 'pioche', org, carte }` ou `{ type : 'pioche', org, passer : true }` : acceptée seulement pioche ouverte. */
 function pioche(monde, c) {
   if (monde.etatJ2.pioche.etat !== 1) { refuser(monde, c, 0, 'pas de pioche'); return; }
-  organismeDe(monde, c);
+  if (!organismeDe(monde, c)) return;
+  piocherRegle(monde, c);   // (la règle : evolution/pioche.js, lot E)
 }
 
 /** Installe les exécuteurs des commandes. */
