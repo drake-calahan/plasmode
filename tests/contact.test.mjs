@@ -553,3 +553,23 @@ test('J2-01 : Morsure par la commande mordre sur l\'organisme 2, de souche 2 ou 
   }
   assert.deepEqual(r[0], r[1], 'souche 2 et souche 3 : même partie');
 });
+
+// Décision 52 du directeur (§ 0.10) : souche 1 par défaut pour tout organisme ; une scène qui suppose une autre souche la
+// pose elle-même. duelMiroir (§ 2.2) est un duel (Morsure, contact, merci, Dévorer ; victoire quand l'adversaire n'a plus
+// de cellule) : ses deux organismes doivent être de souches différentes, sinon le contact ne les voit jamais (deux
+// organismes de même souche ne se touchent pas). Comme la scène contact en miroir, l'organisme 2 y est de la souche 3,
+// sans règle propre (la règle d'Azur, souche 2, romprait la symétrie x ↔ 119 − x).
+test('duelMiroir (décision 52) : l\'organisme 2 est de la souche 3, sans règle propre ; un Appel de chacun vers le centre, ils se touchent', async () => {
+  const { sceneDuelMiroir } = await import('../src/logique/scenes.js');
+  const { soumettre } = await import('../src/logique/monde.js');
+  const { monde, orgs: [a, b] } = sceneDuelMiroir({ graine: 1 });
+  assert.equal(a.etatJ2.souche, 1, 'le joueur');
+  assert.equal(b.etatJ2.souche, 3, 'l\'organisme 2 : une souche étrangère sans règle propre');
+  soumettre(monde, { type: 'appeler', org: 1, x: 59, y: 59 });
+  soumettre(monde, { type: 'appeler', org: 2, x: 60, y: 59 });
+  let t = 0;
+  for (; t < 3000 && (a.etatJ2.touchees & (1 << 3)) === 0; t++) { avancer(monde); monde.evenements.length = 0; }
+  assert.ok((a.etatJ2.touchees & (1 << 3)) !== 0, `le joueur a touché la souche 3 (après ${t} tics)`);
+  for (let k = 0; k < 60 && (b.etatJ2.touchees & (1 << 1)) === 0; k++) { avancer(monde); monde.evenements.length = 0; }
+  assert.ok((b.etatJ2.touchees & (1 << 1)) !== 0, 'l\'organisme 2 a touché la souche 1');
+});
