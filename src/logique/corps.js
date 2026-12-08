@@ -268,7 +268,10 @@ export function etatMondeJ2(monde) {
 /** L'état simple du J2 d'un organisme, à sa valeur de chargement (org.etatJ2 ; § 3.7). */
 export function etatOrganismeJ2(org) {
   return {
-    souche: org.joueur ? 1 : 2, epargnee: false, touchees: 0,
+    // souche 1 par défaut, joueur ou non (la souche sauvage, aux règles du J1) ; la souche 2, Azur, et sa règle de naissance
+    // (rivales/azur.js) sont posées par la scène ou le lieu qui l'accueille (sceneReference, option souche ; le chargeur
+    // des lieux) : un second organisme des scènes du J1 et de duelMiroir n'est pas Azur (lot R, tâche 1)
+    souche: 1, epargnee: false, touchees: 0,
     parametresExprimes: [], onde: { depart: -1, rayon: 0 }, expressionEnAttente: null,
     formes: nombres(FORMES, -1), accusFlux: { depense: 0, prelevement: 0, tempsRepu: 0 },
     jetons: lignes(JETONS_MAX, () => ({ cause: 0, fin: -1 })),
