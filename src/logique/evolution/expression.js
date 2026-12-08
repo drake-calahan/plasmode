@@ -18,6 +18,9 @@
 // L'appartenance d'une cellule à l'onde se lit sur l'état courant (distances recalculées au plus une fois par tic et par
 // organisme, dans des tableaux de travail alloués à la première onde, ou par la chauffe) : elle ne dépend d'aucun état
 // caché, et l'instantané repris au milieu d'une onde la redonne au bit près.
+// Aucune allocation dans le tic (§ 8) : le prix est une valeur gelée ; la liste des jeux est gardée ; l'onde finie rend
+// l'ancien jeu à une réserve de travail (monde.travail.evoLibres), où l'expression suivante reprend le tableau de son jeu
+// neuf (rempli en entier : la réserve n'est pas un état).
 
 import { publier } from '../monde.js';
 import { creerDistances, LOIN, PAS } from '../distances.js';
@@ -29,10 +32,13 @@ import { suivrePic } from './pioche.js';
 /** L'onde gagne 4 cellules par pouls. */
 export const RAYON_PAR_POULS = 4;
 
-const PRIX = [null, { k: 0, quantite: 40 }, { k: 0, quantite: 80 }];
-/** Le prix d'une expression à l'acte `acte` : { k (nutriment : 0 sucre, 2 minéraux), quantite }. */
+// les prix, gelés : prixExpression les rend sans copie (aucune allocation dans le tic)
+const PRIX = Object.freeze([
+  null, Object.freeze({ k: 0, quantite: 40 }), Object.freeze({ k: 0, quantite: 80 }), Object.freeze({ k: 2, quantite: 30 }),
+]);
+/** Le prix d'une expression à l'acte `acte` : { k (nutriment : 0 sucre, 2 minéraux), quantite }, objet gelé. */
 export function prixExpression(acte) {
-  return acte >= 3 ? { k: 2, quantite: 30 } : { ...PRIX[acte >= 1 ? acte : 1] };
+  return PRIX[acte >= 3 ? 3 : acte >= 1 ? acte : 1];
 }
 
 // tableaux de travail de l'onde (alloués une fois par monde)
@@ -44,6 +50,7 @@ function travail(monde) {
     T.evoSource = new Int32Array(1);
     T.evoCle = new Float64Array(2).fill(-1);   // tic et organisme des distances gardées
     T.evoJeu = new Float64Array(PC_TAILLE);
+    T.evoLibres = [];   // jeux (listes de PC_TAILLE nombres) libérés par une onde finie, repris par l'expression suivante
     if (T.distances === undefined) T.distances = creerDistances(monde.L, monde.H);
   }
   return T;
@@ -92,7 +99,13 @@ function couvert(monde, o) {
   return true;
 }
 
-const enListe = jeu => { const t = []; for (let c = 0; c < jeu.length; c++) t.push(jeu[c]); return t; };
+// un jeu (liste de PC_TAILLE nombres, état déclaré) rempli depuis `jeu` : un jeu libéré par une onde finie, sinon un
+// tableau neuf (au plus deux par monde : la première expression, puis les jeux tournent)
+function jeuListe(T, jeu) {
+  const t = T.evoLibres.length > 0 ? T.evoLibres.pop() : new Array(PC_TAILLE).fill(0);
+  for (let c = 0; c < PC_TAILLE; c++) t[c] = jeu[c];
+  return t;
+}
 
 /** Étape 15, fin de pouls : l'onde de chaque organisme avance, puis son expression en attente se paie (voir l'en-tête). */
 export function etapeExpression(monde) {
@@ -106,9 +119,10 @@ export function etapeExpression(monde) {
     if (J.onde.depart >= 0) {
       J.onde.rayon += RAYON_PAR_POULS;
       if (org.n === 0 || couvert(monde, o)) {
-        const neuf = J.parametresExprimes[J.parametresExprimes.length - 1];
-        J.parametresExprimes = [neuf];
-        appliquerJeu(org.P, neuf, org.etat.entretien1, org.etat.curiosite);
+        // l'ancien jeu quitte la liste (gardée) et attend l'expression suivante
+        const L = J.parametresExprimes;
+        if (L.length === 2) travail(monde).evoLibres.push(L.shift());
+        appliquerJeu(org.P, L[0], org.etat.entretien1, org.etat.curiosite);
         J.onde.depart = -1; J.onde.rayon = 0;
       }
     }
@@ -120,10 +134,11 @@ export function etapeExpression(monde) {
     const prix = prixExpression(monde.etat.acte ?? 1), k = prix.k, q = prix.quantite;
     if (k >= monde.K || !(H.tresor[k] >= q)) continue;
     H.tresor[k] -= q; monde.brule[k] += q; org.etat.cumul.pertes[k] += q;
-    const ancien = enListe(J.parametresExprimes.length > 0 ? J.parametresExprimes[0] : jeuGenome(org.genome, new Float64Array(PC_TAILLE)));
+    // l'ancien jeu : celui en place, sinon (aucune expression encore) celui du génome ; le jeu neuf, celui du génome changé
+    const T = travail(monde), L = J.parametresExprimes;
+    if (L.length === 0) L.push(jeuListe(T, jeuGenome(org.genome, T.evoJeu)));
     org.genome[X.locus] = X.allele;
-    const neuf = enListe(jeuGenome(org.genome, new Float64Array(PC_TAILLE)));
-    J.parametresExprimes = [ancien, neuf];
+    L.push(jeuListe(T, jeuGenome(org.genome, T.evoJeu)));
     J.onde.depart = H.cellule; J.onde.rayon = 0;
     J.expressionEnAttente = null;
     publier(monde, 'expression', { org: o, locus: X.locus, allele: X.allele });
