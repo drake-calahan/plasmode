@@ -515,3 +515,87 @@ f20c91c (le carnet seul a changé depuis, et ni l'un ni l'autre ne le lit), tout
   (Flux, « + 16 S repu », marques 1 et 2, restes 337 S, 234 S et 31 S lisibles) ; `j1-19-doigt-360-simple.jpg` (« Cœur
   affamé → flocon », 1/3 à 1:59) ; `j1-puce-1200.jpg` (puce Tronc sous la flèche, étiquette de la flèche lisible, rien
   sous les places du HUD).
+
+## 14. Corrections après le cinquième contrôle
+
+Arbitrages du directeur du 08/12 (4 h 45), points 1 à 4. C'est le dernier bloc du lot C. Les blocs précédents restent
+valables sauf où celui-ci les remplace. Les quatre essais rouges de la dette nommée sont intouchés, et J1-21 reste une
+dette nommée acceptée (ABBA).
+
+| Point | Cause (reproduite) | Correction | Essai | Commits |
+|---|---|---|---|---|
+| 1. Mémoire du conseil « tache » | carnet.js (1507784), `avancer()` : `retenir(courante.cle)` pour tout conseil affiché sauf « tenu », donc « tache » était retenu dès qu'il sortait. Reproduit : `difficulte-proche.mjs --graines 1-4 --lectures 0 --sans-tache --sauf-tenus --memoire partagee` sur une copie de 1507784 donne « tache » à 61,9 s en partie 1, puis jamais en partie 2, et 407,9 s de « lire » avant tout geste | « tache » n'est plus retenu à l'affichage. Seul son geste (un Appel vers une tache) est retenu, sous l'entrée `gesteTache` de la préférence `plasmode.v2.conseils`. L'entrée « tache » qu'écrivait la version précédente ne vaut pas geste et n'est plus lue : un navigateur qui l'a gardée (par exemple le profil du banc) revoit le conseil | textes-eveil.test.mjs, « J1-16 : … « tache » retenu seulement au geste : deux parties qui partagent la mémoire » : partie 1 sans geste, partie 2 où « tache » reste le défaut de 48 à 240 s sans jamais montrer « lire », geste qui fait sortir « lire » et retient `gesteTache`, partie 3 sans « tache », ancienne entrée « tache » ignorée. Avant la correction : « not ok » | 3f62c8c |
+| 2. « lire » attend dès qu'une tache existe | `retenue()` ne retenait « lire » que si « tache » était déjà sorti ou si sa condition tenait. Reproduit sur la graine 14 (politique « le plus proche », taches comprises, lectures 0, copie de 1507784) : 6 s de « lire » avant le geste (« tache » à 66 s, geste à 246 s) | `retenue()` retient aussi « lire » tant qu'une tache existe sur la carte (lue à chaque trame, champ 8), si le geste n'est ni fait ni connu d'une partie précédente | même fichier, « J1-16 : … « lire » attend le geste dès qu'une tache existe … » : le chemin de la graine 14 (flocon net libre jusqu'à 66 s), une condition qui va et vient, « lire » qui sort au geste à 246 s, et qui sort à l'instant où il n'y a plus de tache. Avant la correction : « not ok ». Trois assertions d'essais plus anciens jouaient « lire » à 60 s avec les taches par défaut de la trame fabriquée : elles passent maintenant `taches: []`, sans rien perdre de ce qu'elles vérifiaient | 3f62c8c |
+| 3. Seuil de 60 % | (arbitrage) | `difficulte-proche.mjs` juge le seuil (`seuil`, `decision`) quand on lui donne `--sauf-tenus --sans-tache --lectures 0`, et seulement dans ce cas. Il publie aussi `partTacheTenu` (« tache » + « tenu »), `lireAvantGeste`, et accepte `--memoire partagee` (des parties qui se suivent) | mesure ci-dessous | b510e52 |
+| 4. Allocation, limite finale | aucune fenêtre ne dépasse les nouvelles limites (voir le balayage) : hud.image n'est pas modifié | batterie `tools/balayage-allocations.mjs` (hors npm test), qui balaie 7 variantes sur 17 fenêtres (200 à 1 800, par pas de 100). ecran-allocations.test.mjs garde les fenêtres 400 et 1 000 aux seuils de l'arbitrage (96 sans panneau, 256 avec un panneau) et prend ses variantes et ses seuils dans la batterie | ecran-allocations.test.mjs (14 sous-essais, 21 s). Il ne pouvait pas échouer d'abord, puisque le code tient déjà la limite | 15ed7db |
+
+Le banc `tools/banc/tache.mjs` prend maintenant `&pref=partie2` (cee9899, fdb46cf). Sans ce paramètre, la préférence est
+effacée, comme avant.
+
+**Point 3, mesure sur 20 graines** (`node tools/difficulte-proche.mjs --graines 1-20 --lectures 0 …`, sur 3f62c8c +
+b510e52). La fenêtre va de la première sortie de « tache » à son geste, ou à la fin de la partie.
+
+| Politique (lectures 0) | Mémoire | « tache » sorti | Part de « tache » | « tache » + « tenu » | Part de « lire » | Décision |
+|---|---|---|---|---|---|---|
+| sauf flocons tenus, sans tache (**juge le seuil**) | neuve | 20 sur 20 | **0,793 à 0,941**, médiane 0,9155 | (sans « tenu ») | **0** | **passe** (seuil 0,6) |
+| sauf flocons tenus, sans tache | partagée (20 parties à la suite) | 20 sur 20 | 0,801, médiane 0,912 | (sans « tenu ») | 0 | passe |
+| flocons tenus compris, sans tache | neuve | 20 sur 20 | 0,317, médiane 0,4335 | **0,69**, médiane 0,8265 | 0 | (sans seuil) |
+| flocons tenus compris, taches comprises | neuve | 20 sur 20 | 0,102, médiane 0,318 | 0,639, médiane 0,732 | 0 | (sans seuil) |
+| flocons tenus compris, taches comprises | partagée | 1 sur 20 (le geste est fait dès la première partie) | 0,216 | 0,689 | 0 | (sans seuil) |
+
+Dans toutes ces lignes, `lireAvantGesteMax` vaut 0. Graine 14, taches comprises, mémoire neuve : « tache » à 66 s,
+geste à 246 s, 0 s de « lire » avant le geste (contre 6 s sur 1507784).
+
+**Point 4, balayage** (`node tools/balayage-allocations.mjs --fenetres 200-700`, puis `800-1300` et `1400-1800` ; 57 s
+par tranche avec 4 processus ; le code mesuré, hud.js et tests/aides/allocations-ecran.mjs, est le même qu'à 15ed7db).
+Le tableau donne les octets par redessin, en moyenne sur 2 000 redessins. Les 119 mesures ont 0 ramassage, et toutes
+passent.
+
+| Variante | Pire fenêtre | Meilleure | Fenêtre 400 | Fenêtre 1 000 | Seuil |
+|---|---|---|---|---|---|
+| sans panneau | 68,04 (300) | 12,58 (600) | 49,70 | 22,52 | 96 |
+| carte de lecture au centre, doigt / souris | 86,67 (300) | 28,12 (1 700) | 71,37 | 42,99 | 256 |
+| carte de lecture sur F1, doigt / souris | 130,10 (500) | 56,82 (700) | 123,63 | 107,88 | 256 |
+| question « Remplacer quelle épingle ? » | **177,71 (300)** | 28,40 (1 500) | 98,84 | 39,67 | 256 |
+| feuille du cœur | 106,18 (1 600) | 22,67 (600) | 65,88 | 49,53 | 256 |
+
+La pire valeur, celle de la question à la fenêtre 300, est à 78 octets de la limite. Le diagnostic (compteurs posés le
+temps d'une mesure, puis retirés) en donne la source dans hud.image : la question reconstruit ses boutons de choix
+(60 fois sur 2 000 redessins) et le bandeau ses jetons (40 fois). Ce sont des éléments neufs, avec leurs écouteurs,
+chaque fois que la suite des épingles ou des jetons change dans les 100 trames de la fenêtre. Si une limite plus basse
+était écrite un jour, ces deux listes pourraient garder leurs éléments, comme les puces d'apparition.
+
+**Vérifications.** `npm test` en 8 tranches de `node --test` (sur fdb46cf, de 7 à 48 s chacune) : 702 essais, 698
+passent, 0 annulé, 0 sauté, et exactement les 4 échecs de la dette nommée : coupe d'une vraie boucle (5 graines) ;
+famine (graines 1 à 5) ; famine (graines 1 à 20) ; trésor à deux nutriments (base 05807ab). Le compte passe de 700 à
+702, avec les deux essais nouveaux de J1-16. `npm run verifier` : 116 fichiers, syntaxe correcte (un de plus :
+la batterie).
+
+**Passe complète du banc (`j1-banc` à fdb46cf, `tools\banc.ps1`, le PC du banc).**
+- `tache.mjs &pref=partie2` (au doigt, × 1, préférence posée à `["appel","deuxJetons","atteint","lentille","tache"]`,
+  F1 rappelé toutes les 5 s, ni lecture ni tache) : « tache » à 51,7 s (tic 536), « tenu » à 58,6 s, « tache » revenu à
+  64,6 s et affiché jusqu'à la fin (88 s) ; « lire » jamais ; `erreurs` vide.
+- `tache.mjs` sans `&pref` (cee9899, préférence effacée) : « tache » à 55,5 s, « tenu » à 61,5 s, « tache » revenu à
+  67,4 s ; « lire » jamais ; à la fin de la partie, la préférence vaut `["appel","deuxJetons","atteint","lentille"]`.
+  « tache » n'a pas été retenu sans son geste, sur la vraie page.
+- `jalon1.mjs` départ : `erreurs` vide, `commencer` vrai.
+- J1-19 doigt (823 × 707) : commandes 1, 1, 1, 1, 0, 0 ; carte de lecture vraie aux 4 captures (tics 24, 660, 1 860,
+  3 663) ; `"loupe":true` ; palier + puis − : 1 puis 0 ; × 4 ; `erreurs` vide.
+- J1-19 souris (1 280 × 720) : commandes 1, 1, 1, 1, 0, 0, 0 ; glisser droit : la vue passe de (52,5 ; 52,5) à
+  (63,7 ; 59,5) ; lecture au survol vraie ; `erreurs` vide.
+- J1-05b : graines 1 à 3, 280 secondes égales sur 280 et 8 minutes égales sur 8 ; `erreurs` vide.
+- J1-22 : pilote 0,694 / 0,682 / 0,694 ms par tic (seuil 1) ; 1 185, 1 186, 1 184 cellules ; `erreurs` vide.
+- J1-24 (`&essai=1|2|3`) : pire seconde 0,856 / 0,926 / 0,862 ms (seuil 4) ; au plus 2, 1 et 2 tics par image ;
+  vitesse effective 4,0 ; gagnées aux tics 3 600 / 3 617 / 3 603 ; `erreurs` vide.
+- puce : aux tics 1 150, 1 200 et 1 250, la puce « Tronc » est « dessous », boîte [433, 358, 64, 48] ; `erreurs` vide.
+- mesure : `PM1 2k1:1.88/6.90/13.0 … 7k3:34.0/40.5/41.0 pil:2.02/3.20 img:.05/.20` ; `erreurs` vide.
+- `substitut.mjs` référence : page 1,848 ms, pire seconde 2,328 ms (attente de la carte 1,728 ms) ; forcé 3,506 ms ;
+  surcouche 0,073 ms, HUD 0,007 ms. Éveil scripté : page 1,677 ms, pire seconde 1,973 ms. Témoin v1 : 0,788 ms
+  (attente 0,706 ms). J1-23 : 5 063 cellules, tic en moyenne 115,7 ms, p99 138, pire 141,7 ; pilote 9,43 ms ; image
+  8,37 ms. ABBA (`&paires=2`) : rapports 2,198 et 1,424. J1-21 reste en dette nommée.
+- Captures regardées : `j1-tache-p2-fin.jpg` (partie rejouée : « Plus un flocon net de libre. Une tache, ça s'appelle
+  aussi. » en italique, lisible en entier, Flocons tenus 1/3, taches visibles, rien sous les boutons) ;
+  `j1-tache-p2-tenu-596.jpg` (« Ce flocon est déjà tenu. L'épingle peut aller ailleurs. ») ;
+  `j1-19-doigt-060-lecture.jpg` (loupe en pointillé, carte de lecture du flocon lisible en entier, aparté du premier
+  Tronc) ; `j1-19-doigt-180-flux.jpg` (Flux, « + 15 S repu », marques 1 et 2, restes 337 S, 234 S et 31 S lisibles) ;
+  `j1-puce-1200.jpg` (puce Tronc sous la flèche « Cœur affamé → flocon », lisible, rien sous les places du HUD).
