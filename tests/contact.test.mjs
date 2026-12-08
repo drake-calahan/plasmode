@@ -287,10 +287,10 @@ test('contact : un instantané pris entre deux pas de contact, livre plein, se r
   assert.ok(a.orgs[0].etatJ2.contact.cede[0] > cede0, 'des pas de contact ont transféré de la matière pendant la suite');
 });
 
-test('scène miroir : chaque paramètre de MIROIR_FIXE est un paramètre borné, dans ses BORNES (contre-épreuve du lot 0a, défaut 8)', () => {
+test('scène miroir : chaque paramètre de MIROIR_FIXE qui a des BORNES y est (contre-épreuve du lot 0a, défaut 8 ; tolerance, réglage du solveur, n\'en a pas)', () => {
+  assert.deepEqual(Object.keys(MIROIR_FIXE).filter(nom => !BORNES[nom]), ['tolerance'], 'seule la tolérance du solveur est hors des BORNES');
   for (const [nom, v] of Object.entries(MIROIR_FIXE)) {
-    const b = BORNES[nom];
-    assert.ok(b, `${nom} a des bornes`);
+    const b = BORNES[nom]; if (!b) continue;
     assert.ok(v >= b.min && v <= b.max, `${nom} = ${v} dans [${b.min} ; ${b.max}]`);
   }
 });
