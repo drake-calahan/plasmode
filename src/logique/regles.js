@@ -127,7 +127,8 @@ function etapeTerritoires(monde) {
 
 function etapeRivales(monde) {
   const r = monde.tic % 10, nO = monde.organismes.length, sortie = monde.travail.decisionRivale;
-  for (let o = 2; o < nO; o++) if ((2 * o) % 10 === r) deciderRivale(monde, o, sortie);
+  // (dès l'organisme 1 : deux rivales sauvages dans duelMiroir, lot R, tâche 6 ; deciderRivale ne joue que les rivales)
+  for (let o = 1; o < nO; o++) if ((2 * o) % 10 === r) deciderRivale(monde, o, sortie);
 }
 
 function finDePouls(monde) {

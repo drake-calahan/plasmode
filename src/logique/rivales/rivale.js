@@ -136,8 +136,12 @@ function coeurVu(monde, org, q) {
   return best;
 }
 
-// le joueur (organisme 1) s'il est vivant
-const joueurDe = monde => (monde.organismes.length > 1 && monde.organismes[1].n > 0 ? 1 : 0);
+// l'adversaire de la rivale o : le joueur (organisme 1) ; pour une rivale à la place de l'organisme 1 (duelMiroir à deux
+// rivales), l'organisme 2 (Choix) ; 0 s'il n'est pas vivant
+function adversaireDe(monde, o) {
+  const q = o === 1 ? 2 : 1, O = monde.organismes;
+  return q < O.length && O[q].n > 0 ? q : 0;
+}
 
 /**
  * Calcule les candidats de la rivale o (et leur U) : rend leur nombre ; la liste est listeCandidats(monde). Prépare d_r.
@@ -146,7 +150,7 @@ export function candidatsRivale(monde, o) {
   const T = travail(monde), org = monde.organismes[o], L = monde.L, E = org.etat, w = poidsRivale(org), g = T.g;
   T.n = 0;
   preparerEstimateurs(monde, o);
-  const libre = jetonDans(org, LIBRE) >= 0, q = joueurDe(monde), H = org.humeur ? org.humeur[0] : 0, revele = org.revele;
+  const libre = jetonDans(org, LIBRE) >= 0, q = adversaireDe(monde, o), H = org.humeur ? org.humeur[0] : 0, revele = org.revele;
   const { proprio, mur, territoire, voisin } = monde;
   // Appels
   if (libre && notionOuverte(monde, 'appel')) {
@@ -415,7 +419,7 @@ export function deciderRivale(monde, o, sortie) {
   echeances(monde, org);
   if (!estRivale(monde, o)) return 0;
   // le sort d'un cœur à merci
-  const q = joueurDe(monde), m = q !== 0 ? merciDe(monde, o, q) : null;
+  const q = adversaireDe(monde, o), m = q !== 0 ? merciDe(monde, o, q) : null;
   if (m !== null && !enAttente(org, G.sort)) {
     const acte = sortDuCoeur(monde, o, q, T.gs) === 'devorer' ? ACTES_SORT.devorer : ACTES_SORT.epargner;
     const i = m.coeur >= 0 && m.coeur < monde.organismes[q].etat.coeurs.length ? monde.organismes[q].etat.coeurs[m.coeur].cellule : -1;

@@ -136,7 +136,7 @@ function voraciteMorsure(monde, o, q, j) {
       touche = 1;
       let k = 0;
       for (let e = 0; e < 8; e++) { const b = a + voisin[e], p = proprio[b]; if (p !== 0 && p !== o && ouvert(monde, a, e)) k++; }
-      NM += C.gammaM * Math.max(0, phi[a] - C.phiM) / k;
+      if (k > 0) NM += C.gammaM * Math.max(0, phi[a] - C.phiM) / k;
     }
     if (touche === 0) continue;
     const mc = m[c]; if (!(mc > 0)) continue;
