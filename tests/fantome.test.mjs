@@ -2,6 +2,9 @@
 // Tâche 1 — le fantôme par la jumelle : lancerFantome copie l'état dans la jumelle de 0a (copierDans), sans allocation ;
 // le fantôme complet rend au tic près ce que la partie rend après la commande ; annulerFantome laisse la partie intacte ;
 // restaurerPartie n'est jamais appelé.
+// Tâche 3 — effet direct, écriture, rivales : les bits 0 et 1 du champ 22 publiés au lancement, avant tout tic ; le champ
+// 31 (statut, progression, code, addition, morts, chutes, Humeur) ; seules les cellules du joueur et les révélées ; l'effet
+// sur l'Humeur ; les rivales sans décision nouvelle ; une commande refusée rend son code.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -10,8 +13,11 @@ import { fileURLToPath } from 'node:url';
 import { empreinteMonde } from '../src/logique/monde.js';
 import {
   creerPartie, avancerPartie, soumettreJoueur, soumettreAutomate, empreintePartie, mondeDe, etatPartie, journal,
+  prendreTrame, rendreTrame,
 } from '../src/jeu/partie.js';
-import { lancerFantome, avancerFantome, resultatFantome, annulerFantome } from '../src/jeu/fantome.js';
+import { lancerFantome, avancerFantome, resultatFantome, annulerFantome, ecrireFantome } from '../src/jeu/fantome.js';
+import { disposition } from '../src/logique/trame-format.js';
+import { COMMANDES } from '../src/logique/commandes.js';
 
 const ALLOC = fileURLToPath(new URL('./aides/allocations-fantome.mjs', import.meta.url));
 
@@ -260,4 +266,150 @@ test('fantôme local : φ figé au bord — hors de la région, φ reste celui d
   }
   assert.ok(dehors > 0 && dedans > 0);
   assert.ok(bouge > 0, 'dans la région, φ évolue');
+});
+
+// ------------------------------------------------------------------------------------------------------- tâche 3
+
+// Le champ 22 (bits) et le champ 31 (pause, addition) de la trame republiée, copiés.
+function lireFantome(P) {
+  const m = mondeDe(P), d = disposition(m.L, m.H), t = prendreTrame(P);
+  assert.ok(t !== null, 'une trame republiée');
+  const lit = (p, T) => Array.from(new T(t.buffer, p.decalage, p.nombre));
+  const r = { bits: lit(d.parties.fantome, Uint16Array), pause: lit(d.parties.pause, Int32Array), addition: lit(d.parties.additionFantome, Float32Array) };
+  rendreTrame(P, t.buffer);
+  return r;
+}
+
+// La coupe étrangère du joueur sur Azur : de sa cellule la plus proche d'une cellule d'Azur révélée, à travers Azur, 6
+// cellules au-delà (tools/fantome-local.mjs, acte « etrangere »).
+function coupeEtrangere(P) {
+  const m = mondeDe(P), L = m.L, o1 = m.organismes[1], o2 = m.organismes[2];
+  let a1 = -1, a2 = -1, d = Infinity;
+  for (let a = 0; a < o2.n; a++) {
+    const j = o2.liste[a]; if (!o1.revele[j]) continue;
+    for (let b = 0; b < o1.n; b++) { const i = o1.liste[b], dx = i % L - j % L, dy = ((i / L) | 0) - ((j / L) | 0), e = dx * dx + dy * dy; if (e < d) { d = e; a1 = i; a2 = j; } }
+  }
+  assert.ok(a2 >= 0, 'une cellule d\'Azur révélée');
+  const x0 = a1 % L, y0 = (a1 / L) | 0, x2 = a2 % L, y2 = (a2 / L) | 0, n = Math.hypot(x2 - x0, y2 - y0) || 1;
+  return { type: 'couper', cible: 2, x0, y0, x1: Math.round(x2 + 6 * (x2 - x0) / n), y1: Math.round(y2 + 6 * (y2 - y0) / n) };
+}
+
+test('fantôme, effet direct : bits 0 et 1 du champ 22 publiés au lancement, avant tout tic du fantôme', () => {
+  const P = duel(1200), m = mondeDe(P), c = coupeTravers(P);
+  const avant = Uint8Array.from(m.proprio), tic = m.tic;
+  const F = lancerFantome(P, c, { mode: 'local' });
+  assert.equal(F.joues, 0, 'aucun tic du fantôme joué');
+  ecrireFantome(P, F);
+  const { bits, pause, addition } = lireFantome(P);
+  // la même commande dans une copie de la partie, un tic : ce qu'elle ôte et ce qu'elle délie
+  const Q = duel(1200); soumettreJoueur(Q, c); avancerPartie(Q, 1, { auDela: true });
+  const q = mondeDe(Q);
+  let n0 = 0, n1 = 0;
+  for (let i = 0; i < m.N; i++) {
+    const b = bits[i];
+    if (b & 1) { n0++; assert.equal(avant[i], 1, `bit 0 sur la cellule ${i} : elle était au joueur`); assert.notEqual(q.proprio[i], 1, `bit 0 sur la cellule ${i} : la coupe l'ôte`); }
+    if (b & 2) { n1++; assert.equal(avant[i], 1, `bit 1 sur la cellule ${i} : elle était au joueur`); assert.ok(q.proprio[i] !== 1 || q.tDelie[i] >= 0, `bit 1 sur la cellule ${i} : la coupe la délie`); }
+    assert.equal(b & 3 & ((b & 1) << 1), 0, `cellule ${i} : morte ou tombée, pas les deux`);
+    assert.equal((b >> 2) & 1, F.region[i] ? 1 : 0, `bit 2 sur la cellule ${i} : la région du fantôme local`);
+  }
+  assert.ok(n0 > 0, 'la coupe ôte des cellules (bit 0)');
+  assert.ok(n1 > 0, 'la coupe délie une branche (bit 1)');
+  assert.equal(m.tic, tic, 'la partie n\'a pas avancé');
+  assert.equal(pause[0], 1, 'champ 31 : republiée');
+  assert.equal(pause[1], 1, 'champ 31 : statut 1, local en calcul');
+  assert.equal(pause[2], 0, 'champ 31 : progression 0');
+  assert.equal(pause[3], COMMANDES.couper, 'champ 31 : code de la commande en attente');
+  assert.equal(addition[5], n0, 'champ 31 : cellules qui meurent, l\'effet direct');
+  assert.equal(addition[6], n1, 'champ 31 : cellules qui tombent, l\'effet direct');
+});
+
+test('fantôme, écriture : progression puis addition, morts et chutes du pouls (champs 22 et 31) ; annulé, tout à zéro', () => {
+  const P = duel(1200), m = mondeDe(P), c = coupeTravers(P);
+  const F = lancerFantome(P, c, { mode: 'complet' });
+  avancerFantome(F, 0);
+  ecrireFantome(P, F);
+  let r = lireFantome(P);
+  assert.equal(r.pause[1], 3, 'statut 3, complet en calcul');
+  assert.equal(r.pause[2], Math.floor(1000 * F.joues / F.tics), 'progression en millièmes');
+  assert.ok(r.pause[2] > 0 && r.pause[2] < 1000, 'en cours');
+  finir(F);
+  ecrireFantome(P, F);
+  r = lireFantome(P);
+  const res = resultatFantome(F);
+  assert.equal(r.pause[1], 2, 'statut 2, prêt');
+  assert.equal(r.pause[2], 1000, 'progression 1 000');
+  const A = res.addition;
+  assert.deepEqual(r.addition.slice(0, 5), [A.revenu, A.entretien, A.pertes, A.echanges, A.surplus].map(Math.fround), 'addition du pouls');
+  assert.equal(r.addition[5], res.morts.length, 'cellules qui meurent');
+  assert.equal(r.addition[6], res.chutes.length, 'cellules qui tombent');
+  assert.equal(r.addition[7], res.humeur, 'effet sur l\'Humeur');
+  const morts = new Set(res.morts), chutes = new Set(res.chutes);
+  for (let i = 0; i < m.N; i++) {
+    assert.equal(r.bits[i] & 1, morts.has(i) ? 1 : 0, `bit 0, cellule ${i}`);
+    assert.equal((r.bits[i] >> 1) & 1, chutes.has(i) ? 1 : 0, `bit 1, cellule ${i}`);
+  }
+  assert.ok(morts.size > 0, 'la coupe tue des cellules au pouls');
+  annulerFantome(F);
+  ecrireFantome(P, F);
+  r = lireFantome(P);
+  assert.deepEqual(r.pause.slice(1), [0, 0, 0], 'annulé : statut 0, progression 0, aucune commande');
+  assert.ok(r.addition.every(v => v === 0), 'annulé : addition à zéro');
+  assert.ok(r.bits.every(v => (v & 7) === 0), 'annulé : bits 0 à 2 à zéro');
+});
+
+test('fantôme : seules les cellules du joueur et les cellules révélées entrent (coupe étrangère, champ 22)', () => {
+  const P = duel(1800), m = mondeDe(P), c = coupeEtrangere(P), revele = Uint8Array.from(m.organismes[1].revele), avant = Uint8Array.from(m.proprio);
+  const F = lancerFantome(P, c, { mode: 'complet' });
+  finir(F);
+  ecrireFantome(P, F);
+  const { bits } = lireFantome(P), res = resultatFantome(F);
+  let azur = 0;
+  for (let i = 0; i < m.N; i++) {
+    if ((bits[i] & 3) === 0) continue;
+    assert.ok(avant[i] === 1 || revele[i] === 1, `cellule ${i} : ni au joueur, ni révélée`);
+    if (avant[i] === 2) azur++;
+  }
+  for (const i of [...res.morts, ...res.chutes]) assert.ok(avant[i] === 1 || revele[i] === 1, `résultat : cellule ${i} ni au joueur, ni révélée`);
+  assert.ok(azur > 0, 'des cellules révélées d\'Azur ôtées ou déliées');
+  // une cellule d'Azur non révélée que la coupe ôte (dans la jumelle) n'entre pas
+  const j = F.jumelle.monde;
+  let cachee = 0;
+  for (let i = 0; i < m.N; i++) if (avant[i] === 2 && revele[i] === 0 && j.proprio[i] !== 2) { cachee++; assert.equal(bits[i] & 3, 0, `cellule cachée ${i}`); }
+  void cachee;
+});
+
+test('fantôme : effet sur l\'Humeur (coupe étrangère : −3), le même que la partie après la commande', () => {
+  const P = duel(1800), m = mondeDe(P), c = coupeEtrangere(P), h0 = m.organismes[2].humeur[0];
+  const F = lancerFantome(P, c, { mode: 'complet' });
+  finir(F);
+  const Q = duel(1800); soumettreJoueur(Q, c); avancerPartie(Q, 60, { auDela: true });
+  const attendu = mondeDe(Q).organismes[2].humeur[0] - h0;
+  assert.ok(attendu <= -3, `la coupe étrangère abaisse l'Humeur d'Azur (${attendu})`);
+  assert.equal(resultatFantome(F).humeur, attendu, 'effet sur l\'Humeur');
+});
+
+test('fantôme : les rivales suivent leurs intentions télégraphiées, sans décision nouvelle', () => {
+  const P = duel(1200);
+  // une commande d'Azur soumise avant le fantôme, pas encore appliquée : elle s'applique dans le fantôme
+  soumettreAutomate(P, 2, { type: 'appeler', x: 70, y: 70 });
+  const F = lancerFantome(P, null, { mode: 'complet' });
+  const etape = F.jumelle.monde.etapes.find(e => e.nom === 'rivales');
+  assert.ok(etape, 'l\'étape des rivales existe dans la jumelle');
+  let appels = 0; const f = etape.fonction; etape.fonction = mo => { appels++; return f(mo); };
+  finir(F);
+  etape.fonction = f;
+  assert.equal(appels, 0, 'l\'étape des rivales ne décide rien dans le fantôme');
+  const I = F.jumelle.monde.organismes[2].etat.intentions;
+  assert.ok(I.some(e => e.x === 70 && e.y === 70), 'la commande d\'Azur déjà soumise s\'applique dans le fantôme');
+  assert.ok(!mondeDe(P).organismes[2].etat.intentions.some(e => e.x === 70 && e.y === 70), 'la partie, elle, ne l\'a pas encore appliquée');
+});
+
+test('fantôme : une commande refusée (notion fermée, publiée sans organisme) rend son code de refus', () => {
+  const P = creerPartie({ scene: 'contact' }, { graine: 1 });
+  avancerPartie(P, 600, { auDela: true });
+  soumettreJoueur(P, { type: 'appeler', x: 30, y: 10 }); avancerPartie(P, 1, { auDela: true });
+  const e = mondeDe(P).organismes[1].etat.intentions[0];
+  assert.ok(e, 'une épingle posée');
+  const F = lancerFantome(P, { type: 'pousser', epingle: e.n }, { mode: 'local' });
+  assert.equal(F.refus, 1, 'refus « notion fermée » (code 1)');
 });
