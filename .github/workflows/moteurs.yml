@@ -8,6 +8,9 @@
 name: Moteurs
 on:
   workflow_dispatch:
+  # Tant que ce fichier n'est pas sur main, workflow_dispatch et schedule ne le voient pas : une étiquette moteurs-* le lance.
+  push:
+    tags: ['moteurs-*']
   schedule:
     - cron: '17 2 * * *'
 permissions:
