@@ -149,6 +149,22 @@ test('R2 : la passe n\'alloue rien après la 300e même quand le moteur ne compi
   assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout)`);
 });
 
+// R2, second reste (contre-épreuve du lot 0b du jalon 2, troisième passage, défaut 1) : l'essai d'une partie neuve
+// échouait environ une fois sur trente sous charge, toujours avec la même signature, « 267 passes sans événement sur 596
+// allouent encore après la 300e (6144 octets en tout) », de la passe 407 à la fin, par 16, 32, 48 ou 64 octets. Le
+// drapeau --concurrent-recompilation-delay=15 la reproduit une fois sur deux ou trois. Cause : la longueur d'un lien
+// direct entre une cellule-nœud et un site (auCentre, appelée par tracer) est un nombre décimal rendu par une fonction ;
+// quand la compilation en tâche de fond de auCentre finit avant celle de tracer, tracer l'appelle sans la fondre en
+// elle, et chaque décimal rendu est mis en boîte (16 octets par lien direct vers un site ; le premier paraît à la passe
+// 407 de la partie). Le drapeau --turbo-filter=-tracer (tracer jamais compilée) montre ce reste à chaque fois : la
+// passe ne doit rien allouer même alors.
+test('R2 : la passe n\'alloue rien après la 300e même quand le moteur ne compile pas le traçage des segments (tracer)', () => {
+  const PARTIE600 = PARTIE.replace('while (passes < 1000)', 'while (passes < 600)');
+  const { apres, nonNuls, octetsApres } = processus(PARTIE600, ['--turbo-filter=-tracer']);
+  assert.ok(apres >= 250, `${apres} passes sans événement après la 300e`);
+  assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout)`);
+});
+
 test('la chauffe du moteur ne change rien à ce que la reconnaissance trouve', () => {
   // le même dessin, d'abord sans chauffe (premier monde du processus), puis avec (la chauffe a lieu à son installation)
   const r = processus(`
