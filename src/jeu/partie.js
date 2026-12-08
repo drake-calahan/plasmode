@@ -27,6 +27,7 @@ import { piocher } from '../logique/evolution/pioche.js';
 import { calculerApercusCartes, apercuCarte } from '../logique/evolution/apercus-cartes.js';
 import { chaufferEvolution } from '../logique/evolution/chauffe.js';
 import { chaufferCorps } from '../logique/chauffe-corps.js';
+import { apercuRendre } from '../logique/rendre.js';
 import { tailleCreux, creerEcrivainCreux, lireCreux, enteteCreux, erreur } from './creux.js';
 
 const TAMPONS = 3, PRETS_MAX = 2;
@@ -511,6 +512,21 @@ export function restaurerPartie(source, sauvegarde, { queue = [] } = {}) {
   for (const e of journalPartie) P.journal.push({ tic: e.tic, commande: e.commande });
   inscrireRejeu(P, queue);
   return P;
+}
+
+/**
+ * L'aperçu de Rétracter du joueur pour la structure `structure` (identifiant, comme 'VD1', ou numéro porté par une seule
+ * structure visible ; rendre.js, apercuRendre) : `sortie` (Float64Array(4)) = [cellules de la branche aval, sa matière en
+ * S, ce que Rétracter en rend en 3 pouls (r80), ce que la branche laissée rendrait (r60)]. Rend false, sortie à 0, quand
+ * rendre refuserait. Lu par la page, hors de la trame (cahier du jalon 2, § 0.10, décision 57, proposition B) : ne change
+ * rien à la partie ; la structure est celle que la page désigne.
+ */
+export function apercuRetracter(P, structure, sortie) { return apercuRendre(P.monde, 1, structure, sortie); }
+
+const APERCU_RENDRE = new Float64Array(4);
+/** `{ r80, r60 }` de apercuRetracter pour les conseils du carnet de l'acte I (grandeurs), null quand rendre refuserait. */
+export function grandeursRetracter(P, structure) {
+  return apercuRetracter(P, structure, APERCU_RENDRE) ? { r80: APERCU_RENDRE[2], r60: APERCU_RENDRE[3] } : { r80: null, r60: null };
 }
 
 /** empreinteMonde du monde de la partie. */
