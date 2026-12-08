@@ -629,9 +629,15 @@ function boiteA(pointe, l, place, b) {
   b.l = l; b.h = h;
   return b;
 }
-// la part de la boîte b couverte par les étiquettes (centrées, l × h) et par les k premières puces déjà posées
-function recouvrement(b, etiquettes, posees, k) {
+// la part de la boîte b couverte par les étiquettes (centrées, l × h), par les places fixes du HUD (coin haut gauche,
+// l × h) et par les k premières puces déjà posées
+function recouvrement(b, etiquettes, places, posees, k) {
   let aire = 0;
+  for (let a = 0; a < places.length; a++) {
+    const q = places[a];
+    const lx = Math.min(b.x + b.l, q.x + q.l) - Math.max(b.x, q.x), ly = Math.min(b.y + b.h, q.y + q.h) - Math.max(b.y, q.y);
+    if (lx > 0 && ly > 0) aire += lx * ly;
+  }
   for (let a = 0; a < etiquettes.length; a++) {
     const e = etiquettes[a];
     const lx = Math.min(b.x + b.l, e.x + e.l / 2) - Math.max(b.x, e.x - e.l / 2), ly = Math.min(b.y + b.h, e.y + e.h / 2) - Math.max(b.y, e.y - e.h / 2);
@@ -655,11 +661,13 @@ const essai = { l: 0.5, h: 0.5, x: 0.5, y: 0.5 }, POINTE = { x: 0, y: 0 };
  * de la toile (lentilles.js, etiquettesScene : `{ x, y, l, h }` centrées) ni les puces déjà posées ; si aucune n'est
  * libre, celle qui en couvre le moins (arbitrages du directeur sur le second contrôle du lot C, point 4 : la puce
  * « Tronc » couvrait l'étiquette de la flèche de faim) ; dessus : place === 'dessus' ; boite : boitePuce.
+ * `places` : les places fixes du HUD à éviter aussi, `{ x, y, l, h }` (coin haut gauche) — modeleHud passe le bandeau, la
+ * carte d'objectif, la ligne du carnet et les boutons de coin (troisième contrôle du lot C, point 4).
  */
-export function pucesEcran(vue, actives, camera, etiquettes = []) {
-  return pucesEcranDans(vue, actives, camera, [], [], etiquettes);
+export function pucesEcran(vue, actives, camera, etiquettes = [], places = []) {
+  return pucesEcranDans(vue, actives, camera, [], [], etiquettes, places);
 }
-function pucesEcranDans(vue, actives, camera, liste, reserve, etiquettes) {
+function pucesEcranDans(vue, actives, camera, liste, reserve, etiquettes, places) {
   const L = camera.largeurEcran, H = camera.hauteurEcran;
   for (let k = 0; k < actives.length; k++) {
     const a = actives[k];
@@ -675,7 +683,7 @@ function pucesEcranDans(vue, actives, camera, liste, reserve, etiquettes) {
       const b = boiteA(p, l, PLACES_PUCE[c], essai);
       // dans l'écran (au-dessus : la règle d'avant, la place d'un toucher et un écart sous le haut)
       if (b.x < 0 || b.x + b.l > L || b.y + b.h > H || (c === 0 ? p.y < PUCE_TOUCHER + ECART : b.y < 0)) continue;
-      const r = recouvrement(b, etiquettes, liste, k);
+      const r = recouvrement(b, etiquettes, places, liste, k);
       if (r < moindre) { moindre = r; choisie = c; }
       if (r === 0) break;
     }
@@ -705,6 +713,8 @@ function travailHud(m) {
       carnet: { voix: '', texte: '', place: { x: 0, y: 0, l: 0, h: 0 } },
       loupe: { x: 0.5, y: 0.5, cx: 0.5, cy: 0.5, rayon: 0.5, facteur: 0.5, plein: true },
       reserveEmergences: [],
+      // les places fixes du HUD que la puce d'une première apparition évite (reprises : aucune liste neuve par image)
+      placesHud: [],
       // les feuilles, la question, la rangée et la carte de lecture : refaites seulement quand leur trame ou leur état change
       feuille: { vue: null, tic: -1, f: null, genre: '', numero: 0, rang: 0, t: 0, leve: false, valeur: null, sig: new Float64Array(32), n: 0, tampon: new Float64Array(32),
         coeur: { genre: 'coeur', vu: [''], pourquoi: [''], decision: null } },
@@ -828,7 +838,12 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   m.lecture = garder ? lectureGardee(t.lecture, vue, e.lecture, camera, d) : carteDe(vue, e.lecture, camera, d);
   const l = e.loupe;
   if (l) { const o = t.loupe; o.x = l.x; o.y = l.y; o.cx = l.cx; o.cy = l.cy; o.rayon = l.rayon; o.facteur = l.facteur; m.loupe = o; } else m.loupe = null;
-  m.emergences = pucesEcranDans(vue, emergences, camera, m.emergences, t.reserveEmergences, etiquettes);
+  // la puce évite aussi les places fixes du HUD : le bandeau, la carte d'objectif, la ligne du carnet (là où elle est
+  // montrée, sa place au bas du disque sinon) et les boutons de coin (troisième contrôle du lot C, point 4)
+  const P = d.places, F = t.placesHud;
+  F[0] = P.addition; F[1] = P.alterne; F[2] = P.tresor; F[3] = P.objectif; F[4] = m.carnet !== null ? m.carnet.place : P.carnet;
+  F[5] = P.lentille; F[6] = P.temps; F[7] = P.plus; F[8] = P.moins;
+  m.emergences = pucesEcranDans(vue, emergences, camera, m.emergences, t.reserveEmergences, etiquettes, F);
   return m;
 }
 

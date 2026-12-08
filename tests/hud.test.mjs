@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   disposition, bandeau, debitStructure, causeDe, lectureDe, feuilleDe, questionDe, carteDe, pucesRangee, modeleHud, creerHud,
-  carteTitreModele, carteFinModele, ETAGE, BOUTON, TEXTE_MIN, PUCE_TOUCHER, ALTERNANCE, STYLE, boitePuce,
+  carteTitreModele, carteFinModele, ETAGE, BOUTON, TEXTE_MIN, PUCE_TOUCHER, ALTERNANCE, STYLE, boitePuce, pucesEcran,
 } from '../src/interface/hud.js';
 import { scene, etiquettesScene } from '../src/interface/lentilles.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
@@ -420,6 +420,37 @@ test('B2 : la puce d\'une première apparition évite les étiquettes de la toil
   hud.image(modeleHud({ ...entree, etiquettes }, {}));
   const bouton = chercher(role(racine, 'emergences'), e => e.getAttribute('data-numero') === '7')[0];
   assert.equal(bouton.getAttribute('data-place'), apres.place);
+});
+
+// Arbitrages du directeur sur le troisième contrôle du lot C (08/12, 3 h 30, point 4) : le placement de la puce évite aussi
+// les places fixes du HUD (bandeau, carte d'objectif, ligne du carnet, boutons de coin). Une structure près du bas du
+// disque, l'étiquette de la flèche au-dessus de sa pointe : dessus couvre l'étiquette, dessous couvrait la ligne du carnet
+// (recouvrement() ne recevait pas les places de la disposition) ; la puce se pose à droite.
+test('B2 : la puce d\'une première apparition évite les places fixes du HUD (structure près du bas, flèche au-dessus)', () => {
+  const v = vueDe({ tic: 420, bilan: BILAN, structures: [{ numero: 9, t: 'tronc', cellules: segment(48, 90, 56, 90), longueur: 9 }] });
+  const cam = camera(), d = disposition(823, 707), etat = { feuille: null, question: null, loupe: null, ruban: null, lecture: null, pause: false, vitesse: 1, lent: false, lentille: 0, palier: 0 };
+  const pointe = versEcran(cam, 52.5, 90.5);
+  assert.ok(pointe.y > d.places.carnet.y - PUCE_TOUCHER - 6 && pointe.y + 6 + PUCE_TOUCHER <= 707, 'dessous tient dans l\'écran mais touche la ligne du carnet');
+  const fleche = { texte: 'Cœur affamé → flocon', x: pointe.x, y: pointe.y - 36, l: 160, h: 18 };
+  const apparition = [{ numero: 9, t: 0, nom: 'Tronc', x: 52, y: 90 }];
+  const ligne = { cle: 'lire', voix: 'conseil', texte: 'Clique un flocon.', debut: 0, fin: Infinity };
+  const entree = { vue: v, etat, ligne, temps: 1, vitesse: { choisie: 1, effective: null }, camera: cam, disposition: d, emergences: apparition, etiquettes: [fleche] };
+  const croise = (a, b) => a.x < b.x + b.l && b.x < a.x + a.l && a.y < b.y + b.h && b.y < a.y + a.h;
+  const P = d.places, fixes = ['addition', 'alterne', 'tresor', 'objectif', 'carnet', 'lentille', 'temps', 'plus', 'moins'];
+  for (const m of [modeleHud(entree), modeleHud(entree, {})]) {
+    const a = m.emergences[0], b = boitePuce(a, {});
+    assert.ok(m.carnet !== null, 'la ligne du carnet est montrée');
+    assert.ok(!croise(b, m.carnet.place), `puce ${JSON.stringify(b)} (${a.place}) sur la ligne du carnet ${JSON.stringify(m.carnet.place)}`);
+    for (const f of fixes) assert.ok(!croise(b, P[f]), `puce ${JSON.stringify(b)} (${a.place}) sur la place ${f}`);
+    assert.ok(!croise(b, { x: fleche.x - fleche.l / 2, y: fleche.y - fleche.h / 2, l: fleche.l, h: fleche.h }), 'ni sur l\'étiquette de la flèche');
+    assert.equal(a.place, 'droite');
+  }
+  // sans ligne affichée, la place de la ligne du carnet reste évitée (place fixe)
+  const sans = modeleHud({ ...entree, ligne: null }).emergences[0];
+  assert.ok(!croise(boitePuce(sans, {}), P.carnet));
+  // pucesEcran, la fonction publique, prend les places à éviter
+  const seule = pucesEcran(v, apparition, cam, [fleche], fixes.map(f => P[f]))[0];
+  assert.equal(seule.place, 'droite');
 });
 
 // Troisième contrôle du lot C, arbitrage 2 du 08/12 à 3 h 30 : le modèle gardé (modeleHud avec `sortie`, relu à chaque trame
