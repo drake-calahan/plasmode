@@ -23,7 +23,6 @@
 
 import { champOrganisme, apresRestauration, apresCopie } from './monde.js';
 import { notionOuverte } from './commandes.js';
-import { blocDe } from './pointes.js';
 import { plafondCoeur } from './coeur.js';
 import {
   TB_ENTRETIEN_VEINES, TB_ENTRETIEN_TISSU, TB_APERCU_CRAN, TB_APERCU_CURIOSITE, TB_APERCU_EXPLORATRICES, TB_APERCU_GARDE, TB_LARGEUR,
@@ -52,12 +51,17 @@ export function installerApercus(monde) {
   // marques des blocs vus (une génération par compte ; au plus un bloc par cellule)
   T.apercusBlocs = new Int32Array(monde.N + 1);
   T.apercusGeneration = new Int32Array(1);
+  // sommes du partage (veines, tissu), puits des trois Gardes, durée d'un pouls (60·dt)
+  T.apercusSommes = new Float64Array(2);
+  T.apercusPuits = new Float64Array(3);
+  T.apercusDuree = new Float64Array([60 * monde.dt]);
   const refaire = m => {
     const s = m.travail.apercus, org = m.organismes.length > 1 ? m.organismes[1] : null;
     for (let c = 0; c < TB_LARGEUR; c++) s[c] = org !== null ? org.apercus[c] : 0;
   };
   apresRestauration(monde, refaire);
   apresCopie(monde, refaire);
+  prechaufferApercus();
 }
 
 /** Un réglage au moins est-il ouvert dans ce monde (cran, Curiosité ou Garde) ? */
@@ -65,66 +69,111 @@ export function apercusOuverts(monde) {
   return notionOuverte(monde, 'cran') || notionOuverte(monde, 'curiosite') || notionOuverte(monde, 'garde');
 }
 
-// les blocs de `taille` qui contiennent une cellule de front de l'organisme
-function blocsFront(monde, org, taille) {
-  const T = monde.travail, vus = T.apercusBlocs, gen = T.apercusGeneration, front = monde.front, liste = org.liste, n = org.n;
-  if (gen[0] >= 0x3fffffff) { vus.fill(0); gen[0] = 0; }
-  const g = ++gen[0];
+// Les calculs sont faits par des noyaux qui ne lisent que des tableaux et des entiers passés en arguments, jamais une
+// propriété d'objet : calculerApercus joue une fois par pouls et reste longtemps interprétée, et l'interpréteur met en
+// boîte (une allocation) chaque nombre à virgule qu'il lit ou calcule ; elle ne manipule donc que des références et des
+// entiers. Les noyaux sont chauffés une fois par processus (prechaufferApercus) et, sans dépendance à la forme d'un objet,
+// ne sont pas désoptimisés quand les objets d'un monde changent de forme (tests/tic.test.mjs, allocations : sans eux,
+// 71 Ko sur 5 000 tics de l'exploration graine 8 et un ramassage dans la partie graine 1).
+const BLOC = 64;
+
+// Σ u1·vol·s (veines) et Σ u0·m·s (tissu), s = φ/(Kh + φ), sur les cellules a à b − 1 de la liste, ajoutées à acc
+function sommesBloc(acc, phi, vol, m, liste, a, b, Kh, u0, u1) {
+  const kh = Kh[0], e0 = u0[0], e1 = u1[0];
+  let V = 0, Tt = 0;
+  for (let k = a; k < b; k++) { const i = liste[k], p = phi[i], f = p > 0 ? p : 0, s = f / (kh + f); V += e1 * vol[i] * s; Tt += e0 * m[i] * s; }
+  acc[0] += V; acc[1] += Tt;
+}
+
+// les blocs de `taille` (nbx par ligne) des cellules de front a à b − 1, marqués de la génération g ; rend les nouveaux
+function blocsBloc(vus, g, front, liste, a, b, L, taille, nbx) {
   let X = 0;
-  for (let a = 0; a < n; a++) {
-    const i = liste[a]; if (front[i] !== 1) continue;
-    const b = blocDe(monde, i, taille);
-    if (vus[b] !== g) { vus[b] = g; X++; }
+  for (let k = a; k < b; k++) {
+    const i = liste[k]; if (front[i] !== 1) continue;
+    const x = i % L, y = (i - x) / L, bl = ((y - y % taille) / taille) * nbx + (x - x % taille) / taille;
+    if (vus[bl] !== g) { vus[bl] = g; X++; }
   }
   return X;
 }
 
-// le prélèvement prévu du cœur par pouls, avec le seuil phiC
-function puits(monde, org, phiC) {
-  const E = org.etat, coeurs = E.coeurs, phi = monde.phi[0], gC = org.P.prelevement[0], duree = 60 * monde.dt;
-  let s = 0;
-  for (let h = 0; h < coeurs.length; h++) {
-    const H = coeurs[h];
-    if (H.detresse === 1) continue;
-    if (H.repu[0] === 1 && H.tresor[0] >= 0.9 * plafondCoeur(monde, org, 0, h)) continue;
-    const c = H.cellule; if (!(c >= 0)) continue;
-    const f = phi[c] - phiC;
-    if (f > 0) s += gC * f * duree;
-  }
-  return s;
+// le puits d'un cœur de cellule c pour les trois Gardes, ajouté à acc ; rien s'il est repu et que son trésor atteint 0,9
+// du plafond
+function puitsCoeur(acc, phi, c, repu, tresor, plafond, prelevement, duree) {
+  const plein = repu[0] === 1 && tresor[0] >= 0.9 * plafond, g = prelevement[0] * duree[0], p = phi[c];
+  const f0 = p - G0, f1 = p - G1, f2 = p - G2;
+  acc[0] += plein ? 0 : f0 > 0 ? g * f0 : 0; acc[1] += plein ? 0 : f1 > 0 ? g * f1 : 0; acc[2] += plein ? 0 : f2 > 0 ? g * f2 : 0;
+}
+
+// le reste : l'entretien du pouls, le partage, les aperçus, les cumuls et la sortie (A : le champ apercus de l'organisme)
+function noyau(A, sommes, puitsG, sortie, entretien, brule, n, cran, cu, X1, X2, servies) {
+  const cumE = entretien[0], cumC = brule[0], fait = A[A_FAIT] === 1;
+  const total = (cumE - A[A_ENTRETIEN]) - (cumC - A[A_CONTACT]);
+  const gagne = fait && n > A[A_CELLULES] ? n - A[A_CELLULES] : 0;
+  A[A_ENTRETIEN] = cumE; A[A_CONTACT] = cumC; A[A_CELLULES] = n; A[A_FAIT] = 1;
+  const V = sommes[0], Tt = sommes[1], Ev = V + Tt > 0 ? total * V / (V + Tt) : 0, Et = total - Ev;
+  const Lc = cran === 4 ? L4 : cran === 2 ? L2 : L1;
+  A[TB_ENTRETIEN_VEINES] = Ev; A[TB_ENTRETIEN_TISSU] = Et;
+  A[TB_APERCU_CRAN] = Ev * L1 / Lc; A[TB_APERCU_CRAN + 1] = Ev * L2 / Lc; A[TB_APERCU_CRAN + 2] = Ev * L4 / Lc;
+  const fuC = cu === 2 ? FU2 : 1, Xc = cu === 2 ? X2 : cu === 1 ? X1 : 0;
+  const cX = gagne / (servies > 1 ? servies : 1), e = n > 0 ? Et / n : 0;
+  A[TB_APERCU_CURIOSITE] = Et / fuC + (0 - Xc) * cX * e;
+  A[TB_APERCU_CURIOSITE + 1] = Et / fuC + (X1 - Xc) * cX * e;
+  A[TB_APERCU_CURIOSITE + 2] = Et * FU2 / fuC + (X2 - Xc) * cX * e;
+  A[TB_APERCU_EXPLORATRICES] = 0; A[TB_APERCU_EXPLORATRICES + 1] = X1; A[TB_APERCU_EXPLORATRICES + 2] = X2;
+  A[TB_APERCU_GARDE] = puitsG[0]; A[TB_APERCU_GARDE + 1] = puitsG[1]; A[TB_APERCU_GARDE + 2] = puitsG[2];
+  for (let k = TB_ENTRETIEN_VEINES; k < TB_LARGEUR; k++) sortie[k] = A[k];
+}
+
+// les blocs de `taille` qui contiennent une cellule de front de l'organisme (entiers seulement)
+function blocsFront(monde, org, taille) {
+  const T = monde.travail, vus = T.apercusBlocs, gen = T.apercusGeneration, liste = org.liste, n = org.n, L = monde.L;
+  if (gen[0] >= 0x3fffffff) { vus.fill(0); gen[0] = 0; }
+  const g = gen[0] + 1; gen[0] = g;
+  const nbx = ((L + taille - 1) - (L + taille - 1) % taille) / taille;
+  let X = 0;
+  for (let a = 0; a < n; a += BLOC) X += blocsBloc(vus, g, monde.front, liste, a, a + BLOC < n ? a + BLOC : n, L, taille, nbx);
+  return X;
 }
 
 /** Étape 15, fin de pouls : les aperçus des réglages de l'organisme o dans `sortie` (Float32Array(24), colonnes TB_ de
  * trame-format.js) ; rien pour un autre organisme que le joueur (1), ni quand aucun réglage n'est ouvert. */
 export function calculerApercus(monde, o, sortie) {
   if (o !== 1 || o >= monde.organismes.length || !apercusOuverts(monde)) return;
-  const org = monde.organismes[o], A = org.apercus, P = org.P, E = org.etat, n = org.n;
-  // l'entretien du dernier pouls (nutriment 0), sans le brûlé du contact
-  const cumE = E.cumul.entretien[0], cumC = org.etatJ2.contact.brule[0], fait = A[A_FAIT] === 1;
-  const total = (cumE - A[A_ENTRETIEN]) - (cumC - A[A_CONTACT]);
-  const gagne = fait && n > A[A_CELLULES] ? n - A[A_CELLULES] : 0;
-  A[A_ENTRETIEN] = cumE; A[A_CONTACT] = cumC; A[A_CELLULES] = n; A[A_FAIT] = 1;
-  // le partage veines / tissu, au prorata de la fin du pouls
-  const phi = monde.phi[0], vol = monde.vol, m = monde.m, liste = org.liste, Kh = P.demiSaturation[0], u0 = P.entretien[0], u1 = P.entretienVeine[0];
-  let V = 0, Tt = 0;
-  for (let a = 0; a < n; a++) {
-    const i = liste[a], f = phi[i] > 0 ? phi[i] : 0, s = f / (Kh + f);
-    V += u1 * vol[i] * s; Tt += u0 * m[i] * s;
+  const org = monde.organismes[o], n = org.n;
+  // un corps sans cellule n'a rien à prévoir : les aperçus et les cumuls restent ceux de son dernier pouls vivant (Choix)
+  if (n === 0) return;
+  const T = monde.travail, P = org.P, E = org.etat, liste = org.liste, phi = monde.phi[0];
+  const sommes = T.apercusSommes, puitsG = T.apercusPuits;
+  sommes.fill(0); puitsG.fill(0);
+  for (let a = 0; a < n; a += BLOC) sommesBloc(sommes, phi, monde.vol, monde.m, liste, a, a + BLOC < n ? a + BLOC : n, P.demiSaturation, P.entretien, P.entretienVeine);
+  const X1 = blocsFront(monde, org, 16), X2 = blocsFront(monde, org, 12);
+  const coeurs = E.coeurs;
+  for (let h = 0; h < coeurs.length; h++) {
+    const H = coeurs[h], c = H.cellule;
+    if (H.detresse === 1 || !(c >= 0)) continue;
+    puitsCoeur(puitsG, phi, c, H.repu, H.tresor, plafondCoeur(monde, org, 0, h), P.prelevement, T.apercusDuree);
   }
-  const Ev = V + Tt > 0 ? total * V / (V + Tt) : 0, Et = total - Ev;
-  // cran
-  const c = E.cran, Lc = c === 4 ? L4 : c === 2 ? L2 : L1;
-  A[TB_ENTRETIEN_VEINES] = Ev; A[TB_ENTRETIEN_TISSU] = Et;
-  A[TB_APERCU_CRAN] = Ev * L1 / Lc; A[TB_APERCU_CRAN + 1] = Ev * L2 / Lc; A[TB_APERCU_CRAN + 2] = Ev * L4 / Lc;
-  // Curiosité et exploratrices prévues
-  const cu = E.curiosite, fuC = cu === 2 ? FU2 : 1;
-  const X1 = n > 0 ? blocsFront(monde, org, 16) : 0, X2 = n > 0 ? blocsFront(monde, org, 12) : 0, Xc = cu === 2 ? X2 : cu === 1 ? X1 : 0;
-  const cX = gagne / (E.pointes + E.exploratrices > 1 ? E.pointes + E.exploratrices : 1), e = n > 0 ? Et / n : 0;
-  A[TB_APERCU_CURIOSITE] = Et / fuC + (0 - Xc) * cX * e;
-  A[TB_APERCU_CURIOSITE + 1] = Et / fuC + (X1 - Xc) * cX * e;
-  A[TB_APERCU_CURIOSITE + 2] = Et * FU2 / fuC + (X2 - Xc) * cX * e;
-  A[TB_APERCU_EXPLORATRICES] = 0; A[TB_APERCU_EXPLORATRICES + 1] = X1; A[TB_APERCU_EXPLORATRICES + 2] = X2;
-  // Garde
-  A[TB_APERCU_GARDE] = puits(monde, org, G0); A[TB_APERCU_GARDE + 1] = puits(monde, org, G1); A[TB_APERCU_GARDE + 2] = puits(monde, org, G2);
-  for (let k = TB_ENTRETIEN_VEINES; k < TB_LARGEUR; k++) sortie[k] = A[k];
+  noyau(org.apercus, sommes, puitsG, sortie, E.cumul.entretien, org.etatJ2.contact.brule, n, E.cran, E.curiosite, X1, X2, E.pointes + E.exploratrices);
+}
+
+// La chauffe des noyaux, une fois par processus, sur des tableaux à part (entiers et nombres à virgule, toutes branches)
+let chauffee = false;
+function prechaufferApercus() {
+  if (chauffee) return;
+  chauffee = true;
+  const N = 400, L = 20, phi = new Float64Array(N), vol = new Float64Array(N), m = new Float64Array(N), front = new Uint8Array(N);
+  const liste = new Int32Array(N), vus = new Int32Array(N + 1), A = new Float64Array(AP_TAILLE), sortie = new Float32Array(TB_LARGEUR);
+  const acc = new Float64Array(3), duree = new Float64Array([6]);
+  for (let i = 0; i < N; i++) { liste[i] = i; phi[i] = (i % 7) * 0.2 - 0.1; vol[i] = i % 3; m[i] = 1 + (i % 5) * 0.1; front[i] = i % 4 === 0 ? 1 : 0; }
+  const entiers = [[1], [0], [0], [8], [0]], virgules = [[0.2], [0.001], [0.01], [0.5], [0.25]];
+  for (let t = 0; t < 4000; t++) {
+    const [Kh, u0, u1, pre, cum] = (t & 1) === 0 ? entiers : virgules;
+    acc[0] = 0; acc[1] = 0; acc[2] = 0;
+    sommesBloc(acc, phi, vol, m, liste, 0, BLOC, Kh, u0, u1);
+    blocsBloc(vus, t + 1, front, liste, 0, BLOC, L, (t & 1) === 0 ? 16 : 12, 2);
+    puitsCoeur(acc, phi, t % N, t % 3 === 0 ? [1] : [0], t % 5 === 0 ? [1e9] : [0.5], t % 2 === 0 ? 100 : 12.5, pre, duree);
+    cum[0] += 0.5;
+    A[A_FAIT] = t % 9 === 0 ? 0 : 1;
+    noyau(A, acc, acc, sortie, cum, (t & 1) === 0 ? [0] : [0.25], 1 + (t % 50), [1, 2, 4][t % 3], t % 3, t % 11, t % 13, t % 4);
+  }
 }
