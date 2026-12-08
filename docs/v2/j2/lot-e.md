@@ -179,3 +179,95 @@ alleles.js exporte SAUVAGE (jeu sauvage), homonyme de SAUVAGE de genome.js (all�
   au lot L et au lot C2.
 - Tous les temps sont sous charge.
 - La largeur des fronts ne porte que sur 0 à 12 graines (Avancées visibles à 300 s), aux intervalles larges.
+
+## 10. Corrections après contre-épreuve
+
+Contre-épreuve : docs/v2/j2/contre-e.md (ce19552, verdict « renvoyé »). Branche j2-evolution, à partir de ce19552. Chaque
+défaut est rejoué d'abord ; un défaut réel du lot E reçoit son test (vu en échec sur une assertion, commis seul), puis le
+code ; un défaut dont la cause est hors du lot E va au directeur avec une proposition, le cahier cité. Les scripts de la
+contre-épreuve (onde.mjs, fantome-trace.mjs, budget.mjs) sont rejoués tels quels sur cette copie. Tout temps est **sous
+charge** (charge de 1 à 4, autres travaux en cours) et n'a pas valeur de verdict.
+
+### 10.1 Corrigés
+
+| Défaut | Rejeu | Test (vu en échec) | Correction | Vérification |
+|---|---|---|---|---|
+| 5 (majeur) : mutation M3b survivante, aucun essai d'instantané pendant un suivi de marque | M3b (début de la Fourche dans monde.travail.mqFourche, initialisé à −1) : les 9 essais de marques passent | 0307c04 : « l'instantané pris pendant les suivis (Fourche, Filet, ronde, chemin rouvert) reprend au bit près » ; échoue sur ses assertions sous quatre mutations qui tiennent un suivi hors de l'état déclaré : début de la Fourche, ronde (Calme, revenu, Pertes), perte du chemin rouvert, formes | aucune dans le code : les quatre suivis sont déjà dans org.etatJ2 (evolution.fourche, ronde, perte, perdus, relies ; formes) | l'essai passe sur le code ; sous chaque mutation, il est le seul à échouer (marques, chauffe-evolution, determinisme, etat, jumelle, sauvegarde rejoués sous M3b : 1 échec, le sien) |
+| 4 (majeur), partie du lot E : aucune scène pour les faits 6, 13, 15, 16 ; faits 5 et 17 non suivis jusqu'à la trame ; Épargner refusé non essayé | `grep -n "^test(" tests/marques.test.mjs` : 9 essais, aucun pour 6, 9, 13, 15, 16 | a97134b : 6 essais (fait 6 à 100 S et non à 99,9 ; fait 13 rouvert à 180 tics, pas à 240, pas avec une Empreinte de 7 cellules ; fait 15 tenu 30 fins de pouls, rompu à la 30e, sans contact ; fait 16 tenu, rompu, et sur un corps en ligne cœur au milieu ou au bout ; faits 17 et 5 hors d'une fin de pouls jusqu'à la trame : événement 26 (catégorie, fait, organisme) et champ 33, lieu et campagne ; Épargner et Dévorer refusés, raison 1 par la vraie commande, 14 et 15 fabriqués). Chacun échoue sur une assertion sous une mutation de sa règle (seuil de Morsure `> 100`, fenêtre du chemin rouvert 300 tics, part du Harpon 0,3, part du Bulbe 0,5, marque de campagne non comptée, refus compté comme Épargner) | aucune dans le code (les règles écrites tiennent ces scènes) | 16 essais de marques passent |
+| 9 (mineur) : allocations dans le tic | lecture : `prixExpression` rendait `{ ...PRIX[acte] }` à chaque fin de pouls où une expression attend ; `enListe`, `[ancien, neuf]`, `[neuf]` | 1d81253 : « ni prix copié ni liste neuve dans le tic » ; échoue sur « acte 1 : le même objet » | d8c05a2 : prix gelés rendus sans copie ; la liste des jeux est gardée (l'onde finie ôte l'ancien jeu par `shift`) ; l'ancien jeu d'une expression est le jeu en place ; le jeu neuf reprend le tableau libéré par l'onde précédente (réserve de travail monde.travail.evoLibres, remplie en entier, sans effet sur l'état) ; au plus deux tableaux neufs par monde, à la première expression | expression (6), genome, pioche, apercus-cartes, chauffe-evolution, marques, determinisme, etat, jumelle, sauvegarde, frontiere : tous passent |
+
+### 10.2 Rejoués, et au directeur (cause hors du lot E, ou décision demandée)
+
+1. **parametresCellule sans site d'appel (défaut 1, majeur).** Rejoué : `node <scratchpad>/contre-e/onde.mjs` écrit à
+   chaque pouls « cellules au jeu neuf 12/234 … 130/278, org.P.periodePouls 60 » ; `grep -rn parametresCellule src/` ne
+   trouve aucun appelant hors d'appels.js et d'evolution/. Réel. Non corrigé par E : le § 3.11 pose les sites d'appel à la
+   tâche 1 du lot 0a (« chaque fichier du J1 que touchent plusieurs règles reçoit un point d'appel nommé, avec sa valeur
+   neutre ») dans veines.js, pouls.js, pointes.js et tissu.js, et la décision 26 (h) du § 0.7 fixe la règle pour un point
+   de ce tableau : le lot qui l'installe ne modifie pas ces fichiers ; l'installation passe par installerRegles
+   (regles.js), que E ne modifie pas (§ 7.5, tâche 5 ; § 0.7, décision 28 e). La règle des allèles qui n'ont pas de
+   paramètre au J1 (rayons de la Filamenteuse, coût d'exploration de l'Éclaireuse, période par battement de l'Arythmie,
+   détritus et flocons du Charognard) est dans les fichiers de ces règles. **Proposition** : une tâche de 0a, avec
+   J2-28 (c) en garde : (a) dans regles.js, `appels: { parametresCellule }` (expression.js) par défaut ; (b) aux quatre
+   sites, la lecture du jeu de la cellule là où la règle du J1 lit org.P, derrière `estNeutre` et seulement quand
+   l'organisme a deux jeux (org.etatJ2.parametresExprimes.length === 2 : hors d'une onde, org.P fait foi et le tic reste
+   celui du J1 au bit près) ; (c) le battement lit la période à la cellule du cœur, et `periodeArythmie(o, c, rang,
+   graine)` (alleles.js) quand la place `arythmie` vaut 1 ; (d) pointes.js lit `rayons`, `bloc`, `coutExploration` ;
+   solDe (sol.js) lit `richesseDetritus` et `floconsFrais`. E fournit ensuite l'essai qui change onde.mjs en assertion
+   (pendant l'onde, la période lue au cœur est celle du jeu neuf) et remesure J2-27.
+2. **J2-28 (f) manqué sur la place de référence (défaut 2, majeur).** Rejoué : `nice -n 19 node tools/alleles.mjs
+   plasticite --graines 1-20` (40 s, sous charge) : Maillée 16 791/20 050 (0,8375), Fidèle 14 344/20 050 (0,7154),
+   Tranchante 18 477/20 050 (0,9215), 49 612/60 150 = 0,8248 en tout, comptes identiques à la contre-épreuve. Réel. Non
+   corrigé : l'aperçu est celui que le § 3.10.14 définit (D*(Q ; μ', Qh') au flux courant Q, la loi de veines.js),
+   et la mesure du cahier est jouée par l'expert (lot L), absent ; aucun seuil ni aperçu n'est recalé. **Proposition**
+   inchangée (§ 8, point 1) : rejouer avec l'expert ; s'il manque encore, au directeur de choisir entre la lecture
+   appariée (publiée : 0,8376 / 0,8026 / 0,8685) et une passe de redistribution de Q dans l'aperçu.
+3. **J2-27 (b) et (d) manqués (défaut 3, majeur).** Rejoué : `node tools/alleles.mjs rythme --allele 2 --graines 1-20`
+   donne une sortie identique octet pour octet à celle de la contre-épreuve (`cmp`), Bradycarde −9,3 %. Ligne Allèles du
+   § 2.4 (« recalibré dans ses paramètres, puis remesuré ») essayée sur Bradycarde, le seul allèle manqué de (d) que la
+   règle du J1 exprime en entier (période et pompe dans org.P), sans rien commettre : période 150, 180 et 240 tics (diastole
+   de moitié) donnent −6,6 %, −5,1 % et −0,7 % du revenu de 150 à 300 s (sauvage 329,6) ; 120 tics reste le plus écarté.
+   Le recalibrage de la période ne tient pas le seuil. Arythmie, Filamenteuse et Éclaireuse attendent le point 1 (leurs
+   paramètres propres ne sont lus par rien) ; Plasticité, Fermentation et Charognard en (b) sont joués par le joueur
+   scripté (provisoire). **Proposition** : remesurer (b) et (d) après le point 1 et avec l'expert ; pour Bradycarde, au
+   directeur d'arrêter le retrait du lot de la première pioche (ligne Allèles), ou une autre mesure de Rythme.
+4. **J2-29 : ce qui reste hors du lot E (défaut 4).** (a) Fait 9 : aucune cellule n'est marquée « née d'exploratrice »
+   (croissance.js, 0a) ; la règle n'a pas de source, pas de scène possible. (b) Fait 6 : le compte
+   org.etatJ2.evolution.morsure n'est tenu par aucune règle (contact.js, 0a) ; la règle de marques.js est essayée sur le
+   compte fabriqué. (c) Faits 13 et 15 et pôles du fait 2 : lectures de marques.js, écrites dans son en-tête (13 : le
+   nombre de gisements reliés retrouvé en moins de 200 tics avec une Empreinte visible d'au moins 8 cellules ; 15 : un
+   Tronc visible de classe artère, part du flux ≥ 0,4, qui touche une rivale ; 2 : pôles reliés = gisements reliés).
+   **Proposition** : les adopter comme Choix de lecture, ou écrire la lecture du cahier (13 : cellules nées depuis la
+   perte sur des arêtes d'empreinte ≥ 0,5 ; 15 : arête de D ≥ 900 et Σ|Qm|) avec l'aide des structures (0b). (d) La marque
+   d'un Dévorer ou d'un Épargner hors d'une fin de pouls dépend de l'appel d'evaluerMarques que 0a pose à sa tâche 7
+   (§ 7.5, tâche 5 : « par l'appel que 0a pose à sa tâche 7 ; E ne modifie ni regles.js ni traiter.js ») ; l'essai neuf de
+   la trame fait cet appel à la main et vérifie la suite (événement 26, champ 33).
+5. **Fantôme fini et empreinte (défaut 7, mineur).** Rejoué : fantome-trace.mjs écrit « empreinte inchangée après un
+   fantôme fini : false », et aussi « en cours : … empreinte inchangée : false ». Réel : pioche.progression est dans l'état
+   déclaré, et un rejeu du journal (qui ne joue pas de fantôme) n'a pas la même empreinte pendant la pause. **Proposition** :
+   sortir la progression de l'état déclaré (la garder dans la poignée et dans un tampon de travail que trame.js lit pour le
+   champ 30). Au directeur, comme la contre-épreuve le demande.
+6. **Budget par appel (défaut 8, mineur).** Rejoué : `nice -n 19 node <scratchpad>/contre-e/budget.mjs` (charge 2,9) :
+   1 appel sur environ 350 au-delà de 8 ms (9,02 ms, Tachycarde, graine 2). Le premier appel joue un tic dont le coût
+   n'est pas encore connu. Sous charge, sans valeur de verdict : à rejouer dans la fenêtre P12 ; la règle « au moins un
+   tic par appel » reste (sinon le fantôme n'avance pas).
+7. **Teinte de paroi (défaut 10, mineur).** La fonction que le cahier nomme (« celle que src/peau/ tire de l'octet
+   d'allèles visibles du champ 23 ») n'est pas sur cette branche (src/peau/ n'a qu'adaptateur.js) : la teinte n'est pas
+   calculable par E sans l'inventer. **Proposition** : tools/alleles.mjs l'appelle quand le lot P la livre.
+8. **Tests vus en échec au chargement (défaut 6, mineur).** L'historique ne se réécrit pas (f87d1e9 garde corps.js). Les
+   tests neufs de cette correction sont vus en échec sur une assertion : 1d81253 sur « acte 1 : le même objet » ; ceux des
+   marques sous mutation de chaque règle (tableau du § 10.1), le code étant déjà là.
+9. **Fichiers d'autres lots, scène avancee, prix de l'acte I (défauts 11, 12 et 14).** Inchangés, au directeur (§ 8,
+   points 7 et 8 ; § 7, points 7 et 8). Cette correction ne touche aucun fichier d'un autre lot : `git diff --stat ce19552`
+   ne nomme que expression.js, tests/expression.test.mjs et tests/marques.test.mjs.
+
+### 10.3 Suites
+
+Après les corrections (d8c05a2) : `nice -n 19 npm test` (4 min 40 s de mur, sous charge, au-delà des 3 minutes par
+commande : lancé à part, en tâche de fond) : **772 essais, 768 passent, 4 échouent**, 0 sauté, 0 à faire. Les 4 échecs
+sont les dettes du J1 (§ 0.8, décision 31) : n° 144 « émergence : la coupe d'une vraie boucle … (5 graines) », n° 203 et
+204 « émergence : famine … (graines 1 à 5) » et « (graines 1 à 20) », n° 741 « trésor : à deux nutriments … base
+05807ab (graines 1 à 3) ». Avant : 764 essais, 760 passent ; 8 essais neufs (marques 7, expression 1), aucun retiré,
+sauté, affaibli ni renommé.
+
+`npm run verifier` : « documents : 6 actes, un épilogue, 23 lieux, tableau des actes à jour ; vérification :
+145 fichiers, syntaxe correcte ».
