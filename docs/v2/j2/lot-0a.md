@@ -852,3 +852,141 @@ avant usage. sorti[k] est déclaré (`etatMondeJ2`), et jumelle.test (NEUFS) le 
    mesure ci-dessus. Proposition : tenir les seuils, et rechercher la cause côté autodigestion et migration de faim
    (hors du § 3.10.11).
 5. **accusFlux et J2-42** : à confier au prochain passage de 0a, ou au lot L avec sa batterie (J2-23, J2-24).
+
+## Second passage (08/12, nuit) — tâche 9 : budget et chauffe ; décision 42 (d, e) ; décisions 37 et 46
+
+Travail limité par la note du directeur : la tâche 9 du § 7.2 (budget et chauffe), l'option `--temoin-partie` de
+`tools/perf.mjs`, la règle des formes cachées (décision 42 d, e), et la part du trésor et de la Poussée dans la
+croissance (décisions 37 et 46). Toutes les mesures sont **sous charge** (charge 1,5 à 6,7 sur 4 cœurs ; `perf.mjs` les
+marque `valide: false`).
+
+### Fait
+
+- **Chauffe des chemins rares du corps** (`src/logique/chauffe-corps.js`, nouveau) : `chaufferCorps()` joue, une fois par
+  processus, à la première partie créée ou restaurée par `partie.js` (après `chaufferEvolution()`), des scènes jetables
+  qui passent par la coupe étrangère (entaille puis coupe), le Merci suivi de Dévorer et d'Épargner, le cœur tué (avec
+  puis sans relais), la Poussée, Rendre (Veine en déclin) et le territoire à égalité (deux corps symétriques séparés par
+  un couloir). `chauffeCorps()` rend le compte de chaque chemin : coupeEtrangere 1, entaille 5, merci 2, devorer 1,
+  epargner 1, coeurTue 3, poussee 1, rendre 1, territoireEgal 15. Elle ne touche aucune partie : les empreintes de trois
+  parties jouées hors de `partie.js` sont les mêmes avant et après (`tests/chauffe-corps.test.mjs`). Durée : environ
+  1,2 s sous charge, une fois par processus.
+- **Outils de budget** (`tools/perf.mjs`) :
+  - `--trame` rend aussi `octets` (63·N + 13 812) ;
+  - `--lieu <nom|chemin>`, `--automate`, `--tranche` et `--scene contact|duelMiroir` : la partie entière par
+    `partie.js`, tics rangés par taille du joueur (tranches de 1 000 cellules) et marqués comme le veut J2-43 (a) :
+    passe de structures, contact, décision de rivale (`marquesTic`, exportée), avec les tics sans marque à part ;
+  - `--temoin-partie <dossier>` (décision 42 d) : la scène disque est aussi jouée par le `partie.js` du témoin (trame
+    et structures comprises), et sa version est notée.
+- `tools/alloc.mjs` et `tools/desopt.mjs` acceptent `--scene contact|duelMiroir` (par `creerPartie`). `alloc.mjs` compte
+  maintenant les événements du tic seul de ces scènes : `partie.js` vide la liste, le compte vient donc d'un rejeu
+  déterministe de la même partie, fait après les mesures. Il en déduit le seuil de J2-43 (b) (16 384 + 100 par
+  événement du corps + 1 024 par événement des structures), jugé à `--chauffe 2000 --tics 5000`.
+- **Règle des formes cachées** (décision 42 e) écrite dans `docs/v2/architecture.md` : un objet de l'état de la logique
+  ne commence pas par des champs `x`, `y` entiers. Elle est gardée par `tests/formes-etat.test.mjs`. Seul fautif relevé :
+  `deplacement` d'un cœur, réordonné `{ actif, x, y }` (`src/logique/corps.js`). L'empreinte trie les clés, elle ne
+  change donc pas.
+- **Part du trésor et de la Poussée dans la croissance** (décisions 37 et 46) : `tools/tresor-croissance.mjs` (nouveau)
+  donne, par graine, la matière construite, la part payée par la Poussée (le trésor ne paie la croissance que par
+  elle), les Poussées et leurs refus, l'expression, la dépense, le trop-plein et la part des tics au plafond du trésor.
+
+### Essais vus en échec avant le code, commis avant lui
+
+- 5efb0c4 : `tests/perf-j2.test.mjs`, `tests/chauffe-corps.test.mjs`, `tests/formes-etat.test.mjs`.
+- cd71cad : l'essai de `--scene duelMiroir` corrigé avant son code (écart 1), plus l'essai de `marquesTic`.
+- 777248a : `tests/tresor-croissance.test.mjs`.
+- 545ddd0 : la chauffe du territoire à égalité (`territoireEgal` ≥ 1).
+- f53d664 : le compte des événements et le seuil J2-43 (b) dans la sortie d'`alloc.mjs`.
+
+### Commits
+
+5efb0c4, cd71cad, 523fdb5 (chauffe, outils), c74c300 (décision 42 e), 777248a, b92952e (outil tresor-croissance),
+545ddd0, f5b7165 (chauffe du territoire), f53d664, 25494e0 (alloc.mjs), et ce rapport.
+
+### Mesures (sous charge)
+
+- `nice -n 19 npm test` au départ (dedd892) : 1 037 essais, 1 017 réussis, 20 échecs.
+- `nice -n 19 npm test` après c74c300 (sans les essais du trésor ni du territoire) : 1 048 essais, 1 028 réussis, **20 échecs** (6 min 4 s). Ce sont exactement les
+  20 du départ (listes comparées par `diff`), dont les quatre de la dette (décision 31). Les 16 autres échouaient déjà
+  au départ, pour les causes données aux rapports précédents. Aucun essai neuf n'échoue.
+- `nice -n 19 npm test` final (25494e0, tous les essais de ce passage compris) : 1 051 essais, 1 031 réussis,
+  **20 échecs** (5 min 0 s). Ce sont les mêmes 20 qu'au départ (listes comparées par `diff`). Aucun essai neuf n'échoue.
+- `npm run verifier` : « vérification : 158 fichiers, syntaxe correcte ».
+- **Trame**, J2-43 (f) : `node tools/perf.mjs --trame --cellules 7000 --executions 3 --appels 3000` : 6 921 vivantes,
+  maille 118 × 118, 891 024 octets, moyenne 0,289 ms, p99 0,321, pire 0,384. **Seuil de 0,2 ms manqué sous charge.**
+- **Scène contact**, `perf.mjs --scene contact --tics 6000 --executions 3` :
+  - inerte : moyenne 0,138 ms, p99 0,382, pire 3,875 (tic 21) ; 1 200 tics de passe, 600 de contact, 0 de rivale ;
+    tics sans marque : moyenne 0,118, p99 0,366 (3,10 × la moyenne) ;
+  - automate minimal : moyenne 0,147, p99 0,383, pire 1,153 ; sans marque, p99 = 2,92 × la moyenne.
+- **Scène duelMiroir** (6 000 tics × 3) :
+  - inerte : moyenne 0,256 ms, p99 0,588, pire 8,09 (tic 0) ; le joueur n'a plus de cellule à la fin ;
+  - automate minimal : moyenne 0,497, p99 1,151, pire 5,118 (tic 1) ; sans marque, p99 = 1,71 × la moyenne ; 481
+    cellules à la fin.
+- **Allocation**, J2-43 (b), `node --expose-gc tools/alloc.mjs --scene <s> --chauffe 2000 --tics 5000 --profil 0` :
+  - contact : le tic seul alloue 400 592 octets (80,1 par tic), 0 ramassage, pour 2 événements du corps et 2 des
+    structures ; seuil 18 632 octets : **manqué** ;
+  - duelMiroir : 200 280 octets (40,1 par tic), 0 ramassage, 0 événement ; seuil 16 384 : **manqué**. Le joueur meurt
+    pendant la mesure 1 (de 0 à 102 cellules).
+
+  La moyenne de 256 octets par tic est tenue dans les deux cas. Le total ne l'est pas. Un profil de 3 000 tics sur la
+  scène contact (84 octets par tic) met en tête la boucle de l'outil (`avancerDisque`, 39,5), `veinesOrganisme`
+  (veines.js:32, 32,3), `debits` (lieux/regle.js, 6,3) et `declins` (lignes.js, 3,3).
+- **Désoptimisations**, J2-43 (b), `node tools/desopt.mjs --scene <s> --tics 6000` :
+  - contact : 0 après le tic 1 000. Avant f5b7165, il y en avait 2 vers le tic 3 700 : `etapeTerritoires` et
+    `calculerTerritoire`, branche d'égalité du territoire ;
+  - duelMiroir : **2** après le tic 1 000. Vers le tic 1 600 : `ecrireStructures` (« Insufficient type feedback for
+    compare operation », tri de deux structures ou plus). Vers le tic 5 100 : `etapeObjectifs` (« … for call »).
+- **Témoin par son partie.js** (décision 42 d) : `perf.mjs --j1 --cellules 2000 --tics 3000 --executions 3
+  --temoin-partie <copie de 60dcf09>` (copie par `git worktree`, retirée ensuite ; charge 1,47 à 1,57). Mesurée :
+  moyenne 1,523 ms, p99 2,518, pire 4,108, 1 203 cellules à la fin. Témoin 60dcf09 : moyenne 1,270, p99 2,392, pire
+  4,364, 1 187 cellules. Soit +20 % en moyenne. Ce relevé n'est pas une mesure entrelacée.
+- **Trésor et croissance** (décisions 37 et 46), `node tools/tresor-croissance.mjs --graines 1-10` :
+  - Éveil (scripté, 2 400 tics) : part du trésor 0 sur les 10 graines ; construit 361,0 S en moyenne
+    [305,1 ; 403,7] ; tics au plafond 15,4 % [0 ; 35,1 %] ; dépense, trop-plein et expression 0 ;
+  - Éveil avec une Poussée à chaque pouls (variante de l'outil) : part du trésor 6,9 % en moyenne [2,9 % ; 11,0 %] ;
+    25,9 S poussés et 23,4 refus en moyenne ; plafond 5,8 % [0 ; 18,6 %] ; construit 368,6 S ;
+  - place de référence à l'acte I (prototype, 6 000 tics) : part du trésor 0 ; construit 2 635 S [2 290 ; 2 849] ;
+    plafond 81,2 % [72,6 % ; 86,2 %] ; trop-plein 0 ; expression 0.
+
+  La lampe n'est pas mesurée : son lieu est au lot L.
+
+### Écarts
+
+1. **Essai de duelMiroir corrigé avant le code** (cd71cad). Le premier essai attendait des décisions de rivale dans
+   duelMiroir. Or le § 2.2 n'en met aucune : les deux organismes y sont joués par l'expert, sans souche. L'essai attend
+   donc 0 décision de rivale, et la marque est essayée sur la scène contact (Azur). L'essai n'est pas affaibli : il
+   compte la marque sur un cas qui en a.
+2. **`tools/tresor-croissance.mjs` écrit avant son essai.** L'outil a été mis de côté, l'essai vu en échec (module
+   absent) et commis (777248a), puis l'outil commis (b92952e).
+3. **La variante Poussée se joue sur Éveil, pas sur la place de référence.** Le prototype n'y pose aucune épingle
+   (refus 7, intention inconnue).
+4. **duelMiroir sans expert** : `perf`, `alloc` et `desopt` la jouent inerte ou avec l'automate minimal, et le joueur
+   inerte y meurt. Les mesures sur cette scène ne disent donc pas le coût d'un vrai duel.
+5. **Lieux 2 à 4 absents** : `--lieu` prend un nom de `src/logique/lieux/<nom>.json` ou un chemin. Les noms `detour`,
+   `contact` et `lampe` sont supposés.
+6. **Critères manqués**, sans seuil changé :
+   - trame de 7 000 cellules, 0,289 ms contre 0,2 (sous charge) ;
+   - allocation totale du tic seul sur 5 000 tics : 400 592 octets sur la scène contact, 200 280 sur duelMiroir ;
+   - 2 désoptimisations après le tic 1 000 sur duelMiroir.
+
+   Ces cas ne sont pas chauffés, et aucun essai ne les garde encore.
+
+### Au directeur
+
+1. **Décisions 37 et 46** : sans Poussée, le trésor ne finance aucune croissance (0 % sur Éveil et à l'acte I). Avec
+   une Poussée à chaque pouls, il en paie 6,9 %, avec 23 refus pour 26 S poussés. Le trésor reste au plafond 81 % du
+   temps à l'acte I.
+
+   Proposition : garder la règle (le trésor paie l'évolution, la Poussée la croissance), et faire juger la part au
+   lot L, sur une partie jouée par l'automate expert, avec la lampe.
+2. **Allocation J2-43 (b)**, total manqué. La cause se mesure : environ 80 octets par tic, surtout `veinesOrganisme` et
+   `debits`.
+
+   Proposition : le confier au passage suivant du lot 0a, avec un essai d'allocation sur la scène contact
+   (`alloc.mjs` donne maintenant le seuil). Sinon, préciser si le plafond de 16 384 octets compte les nombres mis en
+   boîte du transport.
+3. **Désoptimisations de duelMiroir** (`ecrireStructures`, `etapeObjectifs` après la mort du joueur). Proposition :
+   ajouter à la chauffe une partie courte avec deux structures confirmées et un lieu perdu. Ou bien exclure les tics
+   d'après l'issue, si le critère ne vise que la partie en cours.
+4. **Trame de 7 000 cellules** (0,289 ms sous charge) : à mesurer au banc du PC avant de juger. Proposition : mesure
+   hors charge au lot de la page.
+5. **Noms des fichiers des lieux 2 à 4** (`detour`, `contact`, `lampe`) : à confirmer.
