@@ -449,3 +449,73 @@ dans ces fichiers et l'essai des souches (ci-dessous) y échouent. Sur 9e115d4, 
   expression, jumelle versionEtat 1, J1-08, tic désoptimisations, R2. Hors de mes fichiers : J2-08 h (aide de
   coupe-etrangere), frontiere « souches neutres » (lot R).
 - `npm run verifier` : « vérification : 156 fichiers, syntaxe correcte ».
+
+## Second passage (08/12, nuit) — tâche 6 : Rendre (§ 7.2, J2-06) et aperçu de Rétracter
+
+### Ce qui est fait
+
+- `src/logique/rendre.js` remplace la souche (règle du cahier, § 3.10.5) : structure visible de org (identifiant `'VD1'`
+  de `lireStructures`, ou numéro porté par une seule structure visible ; sinon refus 16), aucun cœur dans l'empreinte
+  (sinon 3), branche aval = empreinte + cellules qui ne sont plus reliées à un cœur sans elle (parcours depuis les cœurs
+  sur les arêtes de `composerCorps`), branche déjà rendue tout entière : 16. Sur la branche : `rendue` = 1, `cible` = 0,
+  `front` = 0 ; événement `retracte { org, identite, cellules }` (code 30).
+- Fonte (`fonteRendre`, appelée par `ajusterTissu` avant le versement du brûlé) : dm = m·dt/τM, τM = 6 s ; 0,8 de la
+  matière libérée à la réserve, le reste brûle. Mort sous mMort avec un recyclage de 0,8 (`leguer`, corps.js). Plus de
+  pointe ni de naissance (pointes.js : `front` = 0 sur une cellule rendue).
+- `RENDRE = { tauM: 6, recyclage: 0.8 }` (parametres.js, gelé) ; état déclaré `rendue` (Uint8, cellule, `j2: true`,
+  corps.js), gardé par jumelle (NEUFS) et par l'empreinte ; etat.test le met dans EXCLUS (« notion d'après »).
+- `apercuRendre(monde, o, structure, sortie)` : [cellules, M, 0,8·(1 − e^−3)·M, 0,6·(1 − e^−3)·M], false et zéros quand
+  rendre refuserait ; l'état reste intact. **Non écrit au champ 29** (ci-dessous, au directeur).
+- Fonte et mort écrites sans branche (toutes les cellules, dm = 0 hors branche rendue ; recyclage de leguer mêlé
+  arithmétiquement) : sans cela, un premier Rétracter au tic 3 000 désoptimisait `fonteRendre` et `leguer` (sonde hors
+  dépôt). 1 − e^−3 est un littéral (Math.exp refusé par `npm run verifier`).
+- docs/v2/modele.md : champ `rendue`, § 3.13 Rendre, ligne `tissu` de l'ordre du tic, refus de la commande `rendre`.
+- Commits : d6f2fc1 (essais), f985535 (code), 3e62dd3 (désoptimisations), 5dfca1b (modele.md), 8f92a6e (Math.exp).
+
+### Essais vus en échec (d6f2fc1, avant le code)
+
+- tests/rendre.test.mjs (neuf, 11 essais) : tous en échec sur la souche (RENDRE absent, rendre neutre).
+- tests/apres-0a/rendre-declin.test.mjs (J2-20 c, lot 0b) : en échec sur la souche ; **passe** après.
+- jumelle « état déclaré neuf » (`rendue`) et la scène de tous les champs : en échec, puis passent.
+
+### Mesures (sous charge, charge 1,3 à 1,5)
+
+- J2-06, branche synthétique de 8 cellules à m = 1 : part rendue en 180 tics **0,7447** (seuil 0,760 ± 0,01) ;
+  résorption sans Rétracter **0,5017** (seuil 0,570 ± 0,01). Les deux essais échouent, cause ci-dessous.
+- Sans la mort (n = 150 tics, avant mMort) : part = 0,8·(1 − (1 − dt/6)^150) à 1e-12 (essai qui passe).
+- Matière à 1e-12 sur la scène de référence (graine 1, T1 rendue, 300 s) et sur la branche synthétique.
+- Coût, scène gelose de rayon 50 (8 443 cellules), 300 tics après 400, trois essais alternés : témoin d6f2fc1
+  6,18 / 6,23 / 6,45 ms par tic, après 6,38 / 6,70 / 6,58 (+0,1 à +0,5 ms, la fonte parcourt toutes les cellules).
+  Référence graine 1 (286 cellules) : 0,148 à 0,160 ms des deux côtés.
+- Allocation : référence graine 1, Rétracter T2 (100 cellules) au tic 2 000, 600 tics : 1 138 392 et 1 138 216 octets
+  jeunes, 0 ramassage, contre 1 129 112 et 1 137 872 sans Rétracter ; l'essai d'allocation de tic.test passe.
+- `npm test` en 5 tranches sous `nice -n 19` : 992 essais, 971 réussis, 21 échecs = les 19 du rapport précédent
+  (inchangés ; « désoptimisations, scène disque » : partsIsthme au tic 3 400, identique sur le témoin d6f2fc1) + les deux
+  J2-06 ci-dessus. `npm run verifier` : « vérification : 156 fichiers, syntaxe correcte ».
+
+### Écarts
+
+- La fonte **remplace** la résorption sur une cellule rendue (cible 0, pas de résorption en tauTissu) : lecture de la
+  révision 3 (Rétracter = résorption à mC = 0, recyclage 0,8, τM = 6 s), le cahier ne le dit pas en toutes lettres.
+  L'autodigestion reste active.
+- Identité de la structure : identifiant chaîne, ou numéro s'il n'est pas ambigu (le numéro est propre à chaque type).
+- Fichiers d'autres lots : tests/apres-0a/rendre-declin.essai.mjs (0b) renommé en .test.mjs (en-tête seul) ;
+  tests/etat.test.mjs (EXCLUS) et tests/jumelle.test.mjs (NEUFS) reçoivent `rendue`.
+- Champ 29 de la trame non écrit (aucune colonne libre, TB_LARGEUR = 24, taille 63·N + 13 812 figée par J2-44).
+
+### Au directeur
+
+1. **J2-06, part 0,760** : avec m = 1, la cellule passe sous mMort (0,08) au tic 151 et meurt ; la suite de la
+   matière part par leguer, d'où 0,7447. Proposition : m = 2 dans la branche synthétique (aucune mort en 180 tics), ou
+   mesurer à n = 150 (déjà tenu à 1e-12).
+2. **J2-06, résorption 0,570** : la résorption du J1 a tauTissu = 10 s, pas 6 s ; 0,6·(1 − e^−1,8) = 0,50. Proposition :
+   seuil 0,50 ± 0,01 tiré de tauTissu, plutôt que changer la résorption du J1.
+3. **Aperçu au champ 29** : aucune place. Proposition A : étendre le champ 29 à Float32 × 28 (numéro, type, r80, r60 de
+   la structure désignée ; trame 63·N + 13 828) et refonder les essais de taille ; B : passer r80 et r60 par le fantôme
+   de rendre ou par la page (`apercuRendre`). Préférence : B. Dire aussi quelle structure porte l'aperçu (la sélection).
+4. **Numéro ambigu** : l'interface (controle.js) envoie `feuille.numero`, refusé (16) quand deux types portent ce
+   numéro. Proposition : l'interface envoie l'identifiant (`'VD1'`).
+5. **Chauffe** : la première commande rendre tardive passe par marquerBranche jamais compilé ; à confier à la tâche 9
+   (chauffe des commandes).
+6. **Mort d'une branche entière** : une cellule rendue seule de son organisme rend tout au sol (règle « seule » du J1),
+   pas 0,8. Proposition : garder.
