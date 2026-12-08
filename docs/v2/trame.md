@@ -169,7 +169,12 @@ numéro dans le lieu (F0 = 0), qui vaut le numéro du monde moins 1 (§ 4.2).
   insertion, sans `.sort`), 64 au plus ; `E.structuresTronquees` compte les trames qui en ont laissé de côté. Le champ 4
   porte le rang de la première qui couvre la cellule. « En sursis » (bit 0 de l'état) : la piste a manqué au moins sa
   dernière observation (`P_MANQUES` > 0). La longueur est l'attribut `longueur` du type quand il existe (tronc, pont,
-  empreinte), arrondi à l'entier, sinon le nombre de cellules.
+  empreinte), arrondi à l'entier, sinon le nombre de cellules. Depuis la décision 59 du cahier du jalon 2 (J2-43 b), ce
+  rangement est fait par la passe des structures de l'organisme 1 (`structures/selection.js`, dans les tableaux de travail
+  des structures : `selLignes`, `selRang`, `selN`), refait après une restauration et après une copie de monde, et la trame
+  ne fait que le recopier : la trame, écrite à chaque tic, était désoptimisée à la première structure confirmée du joueur
+  et au premier départage de puces ; la passe, elle, est chauffée sur de vraies pistes. Ce n'est pas un état : il se
+  déduit des pistes.
 - **Tronçons épais.** La passe des structures range les tronçons dans `org.troncons`, champ déclaré de l'organisme
   (`rangerTroncons` de structures/installation.js : `couperTroncons` avec Dmin 16 ; débit = moyenne sur les arêtes entre
   cellules successives de 6·Σ_k |Qm_k| ; classe par D moyen : veine < 100, tronc < 900, artère ≥ 900) ; la trame les
