@@ -38,7 +38,9 @@ function veinesOrganisme(monde, org) {
   // (point d'appel bornesVeines du J2 : Dmax et Qh lus par l'étape, préremplis des valeurs de l'organisme ; appels.js)
   const bv = T.bornesVeines; bv[0] = P.Dmax; bv[1] = P.Qh; if (monde.appels !== null) monde.appels.bornesVeines(monde, bv);
   const Dmin = P.Dmin, Dmax = bv[0], iQh0 = 1 / bv[1];
-  let h80 = huitiemes(P.mu); if (h80 < 0) h80 = 8;
+  // (8·μ calculé ici, sans appel : un nombre à virgule passé à une fonction que l'optimiseur n'incorpore pas est mis en
+  // boîte, une allocation par organisme et par tic ; même règle que huitiemes, alea.js)
+  const h8mu = P.mu * 8, h80 = h8mu === Math.round(h8mu) && h8mu >= 0 && h8mu <= 24 ? h8mu | 0 : 8;
   // une onde d'expression en cours (décision 45 du cahier ; appels.js, modeJeu) : chaque arête suit μ et Qh du jeu de sa
   // première cellule i (Qh, sauf si le point bornesVeines l'a changé : les replis de 0b gardent le leur)
   const jc = T.jeuVeines, parCellule = jc !== undefined && modeJeu(monde, org, jc) === 2, QhLibre = bv[1] === P.Qh;
