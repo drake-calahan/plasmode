@@ -9,7 +9,10 @@
 import { executeur, publier, REFUS_COMMANDE_INCONNUE } from './monde.js';
 import { REGLAGES, VERROU_REGLAGE, appliquerReglage } from './parametres.js';
 import { appelerEpingle, leverEpingle, leverTout, remplacerEpingle, rangEpingle, jetonDans, typeDeCible, aPortee, LIBRE, TYPE_GISEMENT, TYPE_ETENDUE } from './intention.js';
-import { couperSegment, projectionCoeur } from './coupe.js';
+import { couperSegment, projectionCoeur, couperEtranger } from './coupe.js';
+import { pousser as pousserRegle } from './poussee.js';
+import { rendre as rendreRegle } from './rendre.js';
+import { traiter as traiterRegle } from './traiter.js';
 
 /**
  * Code de chaque raison de refus (cahier du jalon 1, § 3.6) : 1 notion fermée, 2 aucun jeton, 3 cœur, 4 commande
@@ -20,19 +23,32 @@ export const RAISONS = Object.freeze({
   'notion fermée': 1, 'aucun jeton': 2, 'cœur': 3, 'commande inconnue': REFUS_COMMANDE_INCONNUE, 'invalide': 5,
   'coordonnées invalides': 5, 'mur': 5, 'paramètre non réglable': 5, 'valeur invalide': 5, 'verrou': 6, 'intention inconnue': 7,
   'organisme inconnu': 8, 'organisme mort': 9, 'hors de portée': 10,
+  // J2 (cahier du jalon 2, § 3.4)
+  'hors territoire': 11, 'lieu gagné': 12, 'exclu': 13, 'pas à merci': 14, 'déjà épargnée': 15, 'structure inconnue': 16,
+  'trésor vide': 17, 'cible invalide': 18, 'pas de pioche': 19, 'expression en attente': 20,
 });
-/** Code de chaque commande dans l'événement refus de la trame (§ 3.6) ; toute autre : 7. */
-export const COMMANDES = Object.freeze({ appeler: 1, remplacer: 2, rappeler: 3, couper: 4, regler: 5, deplacerCoeur: 6 });
+/** Code de chaque commande dans l'événement refus de la trame (§ 3.6 ; J2 : 8 à 13, § 3.4) ; toute autre : 7. */
+export const COMMANDES = Object.freeze({
+  appeler: 1, remplacer: 2, rappeler: 3, couper: 4, regler: 5, deplacerCoeur: 6,
+  rendre: 8, pousser: 9, mordre: 10, traiter: 11, exprimer: 12, pioche: 13,
+});
 /**
  * Les notions qu'un lieu du J1 peut ouvrir (§ 3.4) : appel (appeler, remplacer, rappeler), coupe (couper, scènes d'essai),
  * cran et curiosite (regler), visee (viser, commande de scène). garde, phaseRelais, deplacerCoeur, et les Appels « soin »
  * et « route », sont fermés dans tout lieu du J1, même s'il les nomme.
  */
 export const NOTIONS_J1 = Object.freeze(['appel', 'coupe', 'cran', 'curiosite', 'visee']);
+/**
+ * Les notions de l'acte I (cahier du jalon 2, § 3.4) ; 'visee' et 'deplacerCoeur' restent fermées dans les lieux, et
+ * 'exprimer' dans les lieux de l'acte I (aucun ne la nomme).
+ */
+export const NOTIONS_J2 = Object.freeze(['appel', 'cran', 'poussee', 'rendre', 'coupe', 'morsure', 'traiter', 'curiosite', 'garde', 'exprimer']);
+/** Les notions que les règles connaissent : celles du J1 et du J2. */
+const NOTIONS_CONNUES = Object.freeze([...new Set([...NOTIONS_J1, ...NOTIONS_J2])]);
 
-/** La notion `notion` est-elle ouverte dans ce monde ? (monde.notions null : toutes celles du J1) */
+/** La notion `notion` est-elle ouverte dans ce monde ? (monde.notions null : toutes celles que les règles connaissent) */
 export function notionOuverte(monde, notion) {
-  return NOTIONS_J1.includes(notion) && (monde.notions === null || monde.notions.includes(notion));
+  return NOTIONS_CONNUES.includes(notion) && (monde.notions === null || monde.notions.includes(notion));
 }
 
 /** Publie le refus de la commande `c` pour la raison `raison` ; `org` : l'organisme s'il est valide, sinon 0. */
@@ -140,6 +156,8 @@ function rappeler(monde, c) {
 function couper(monde, c) {
   if (fermee(monde, c, 'coupe')) return;
   const org = organismeDe(monde, c); if (!org) return;
+  // cible absente ou égale à org : ta coupe ; sinon la coupe étrangère sur l'organisme cible (cahier du jalon 2, § 3.4)
+  if (c.cible !== undefined && c.cible !== org.id) { couperEtranger(monde, c); return; }
   const { x0, y0, x1, y1 } = c;
   if (!(pointValide(monde, x0, y0) && pointValide(monde, x1, y1))) { refuser(monde, c, org.id, 'coordonnées invalides'); return; }
   const tStar = projectionCoeur(monde, org, x0, y0, x1, y1), partiel = tStar <= 1 ? 1 : 0;
@@ -153,7 +171,7 @@ function couper(monde, c) {
  * valeur de sa table ; ses paramètres du corps sont posés (appliquerReglage), org.etat garde la valeur, et le réglage se
  * verrouille VERROU_REGLAGE tics (org.etat.verrous[parametre] : le premier tic où il se peut de nouveau). Dans l'ordre,
  * refus : 'paramètre non réglable' (pas un réglage de REGLAGES ; les anciens champs nom et k ne sont plus lus), 'notion
- * fermée' (sa notion, du même nom ; garde et phaseRelais toujours au J1), 'organisme inconnu', 'organisme mort', 'valeur
+ * fermée' (sa notion, du même nom ; garde est une notion du J2, phaseRelais reste fermée), 'organisme inconnu', 'organisme mort', 'valeur
  * invalide' (hors de la table, ou un champ k donné), 'verrou' (le même réglage il y a moins de 300 tics).
  */
 function regler(monde, c) {
@@ -172,6 +190,62 @@ function regler(monde, c) {
 /** `{ type: 'deplacerCoeur', org, coeur, x, y }` : commande du J3 ; sa notion est fermée dans tout lieu du J1. */
 function deplacerCoeur(monde, c) { fermee(monde, c, 'deplacerCoeur'); }
 
+// ---------------------------------------------------------------- commandes du J2 (cahier du jalon 2, § 3.4)
+// Chacune vérifie sa notion, puis l'organisme, puis ses arguments ; la règle est celle de son module (souche neutre à la
+// tâche 1 du lot 0a).
+
+// la cible d'une Morsure ou d'un Traiter : un autre organisme de la maille (une souche) ; sinon « cible invalide »
+function cibleSouche(monde, c, org) {
+  const r = c.cible;
+  if (Number.isInteger(r) && r >= 1 && r < monde.organismes.length && r !== org.id) return true;
+  refuser(monde, c, org.id, 'cible invalide');
+  return false;
+}
+
+/** `{ type : 'rendre', org, structure }` : notion rendre (rendre.js). */
+function rendre(monde, c) {
+  if (fermee(monde, c, 'rendre')) return;
+  const org = organismeDe(monde, c); if (!org) return;
+  rendreRegle(monde, c);
+}
+
+/** `{ type : 'pousser', org, epingle }` : notion poussee (poussee.js). */
+function pousser(monde, c) {
+  if (fermee(monde, c, 'poussee')) return;
+  const org = organismeDe(monde, c); if (!org) return;
+  pousserRegle(monde, c);
+}
+
+/** `{ type : 'mordre', org, cible, x, y }` : notion morsure ; refus « cible invalide » sur soi-même ou hors des souches. */
+function mordre(monde, c) {
+  if (fermee(monde, c, 'morsure')) return;
+  const org = organismeDe(monde, c); if (!org) return;
+  if (!cibleSouche(monde, c, org)) return;
+  if (!celluleValide(monde, c.x, c.y)) refuser(monde, c, org.id, 'coordonnées invalides');
+}
+
+/** `{ type : 'traiter', org, cible, acte }` : notion traiter, acte 'devorer' ou 'epargner' (traiter.js). */
+function traiter(monde, c) {
+  if (fermee(monde, c, 'traiter')) return;
+  const org = organismeDe(monde, c); if (!org) return;
+  if (!cibleSouche(monde, c, org)) return;
+  if (c.acte !== 'devorer' && c.acte !== 'epargner') { refuser(monde, c, org.id, 'invalide'); return; }
+  traiterRegle(monde, c);
+}
+
+/** `{ type : 'exprimer', org, locus, allele }` : notion exprimer ; refus « expression en attente » si une attend déjà. */
+function exprimer(monde, c) {
+  if (fermee(monde, c, 'exprimer')) return;
+  const org = organismeDe(monde, c); if (!org) return;
+  if (org.etatJ2.expressionEnAttente !== null) refuser(monde, c, org.id, 'expression en attente');
+}
+
+/** `{ type : 'pioche', org, carte }` ou `{ type : 'pioche', org, passer : true }` : acceptée seulement pioche ouverte. */
+function pioche(monde, c) {
+  if (monde.etatJ2.pioche.etat !== 1) { refuser(monde, c, 0, 'pas de pioche'); return; }
+  organismeDe(monde, c);
+}
+
 /** Installe les exécuteurs des commandes. */
 export function installerCommandes(monde) {
   executeur(monde, 'appeler', appeler);
@@ -180,4 +254,10 @@ export function installerCommandes(monde) {
   executeur(monde, 'couper', couper);
   executeur(monde, 'regler', regler);
   executeur(monde, 'deplacerCoeur', deplacerCoeur);
+  executeur(monde, 'rendre', rendre);
+  executeur(monde, 'pousser', pousser);
+  executeur(monde, 'mordre', mordre);
+  executeur(monde, 'traiter', traiter);
+  executeur(monde, 'exprimer', exprimer);
+  executeur(monde, 'pioche', pioche);
 }

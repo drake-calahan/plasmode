@@ -35,7 +35,7 @@ import { NF, E_NPISTES, P_TYPE, P_NUM, P_CONFIRME, P_LATENT, P_ETEINTE, P_CLASSE
 /** Événements que la file des événements codés garde au plus avant d'oublier les plus anciens. */
 export const FILE_MAX = 4096;
 
-const TABLEAUX = { Uint8: Uint8Array, Int16: Int16Array, Int32: Int32Array, Uint32: Uint32Array, Float32: Float32Array };
+const TABLEAUX = { Uint8: Uint8Array, Uint16: Uint16Array, Int16: Int16Array, Int32: Int32Array, Uint32: Uint32Array, Float32: Float32Array };
 const DIRECTION_ARETE = [0, 2, 4, 6];   // direction (monde.js, VX/VY) de l'arête « avant » k : E, S, SE, SO
 // rang de l'attribut « longueur » de chaque type de structure (−1 : la longueur est le nombre de cellules)
 const RANG_LONGUEUR = Int32Array.from(TYPES, T => T.attributs.indexOf('longueur'));

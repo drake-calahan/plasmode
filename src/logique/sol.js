@@ -69,6 +69,8 @@ export function poserGisement(monde, { k = 0, x, y, rayon, quantite, richesse = 
   const fiche = variables({ numero, k, x, y, rayon, richesse, odorat, initial: 0.5, reste: 0.5, atteint: false, atteintPar: 0, epuise: false });
   fiche.initial = total; fiche.reste = total; fiche.epuise = total === 0;
   monde.etat.gisements.push(fiche);
+  // drapeau sansTache du gisement (cahier du jalon 2, § 3.7 ; 0 par défaut, le chargeur des lieux le copie du JSON)
+  if (monde.etatJ2.sansTache) monde.etatJ2.sansTache.push(0);
   monde.etat.gisementsReveles.push(0);
   preparerAnnonces(monde, fiche);
   if (!fiche.epuise) peindreOdeur(monde, fiche);

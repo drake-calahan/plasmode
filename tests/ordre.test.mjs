@@ -119,7 +119,11 @@ function ecartsMiroir({ monde, orgs, miroirOrg }, max = 12) {
   }
   for (const org of orgs) {
     const im = monde.organismes[miroirOrg[org.id]];
-    for (const ch of monde.champsOrganisme) for (let i = 0; i < monde.N; i++) {
+    // (un champ d'organisme du J2 qui n'est pas par cellule, humeur, genome, marques… : comparé case à case, sans miroir)
+    for (const ch of monde.champsOrganisme) if (org[ch.nom].length !== monde.N) {
+      for (let c = 0; c < org[ch.nom].length; c++) if (!proche(org[ch.nom][c], im[ch.nom][c])) noter(`${ch.nom} de ${org.id} case ${c}`, org[ch.nom][c], im[ch.nom][c]);
+    }
+    for (const ch of monde.champsOrganisme) if (org[ch.nom].length === monde.N) for (let i = 0; i < monde.N; i++) {
       const x = i % L; if (x === 0 || x === L - 1) continue;
       if (!proche(org[ch.nom][i], im[ch.nom][mi(i)])) noter(`${ch.nom} de ${org.id} en ${i}`, org[ch.nom][i], im[ch.nom][mi(i)]);
     }

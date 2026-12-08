@@ -57,3 +57,10 @@ export function couperSegment(monde, org, x0, y0, x1, y1, rayon = org.P.rayonCou
   if (tues > 0) org.etat.ticCoupe = monde.tic;
   return tues;
 }
+
+/**
+ * `{ type : 'couper', org, x0, y0, x1, y1, cible }`, cible ≠ org : la coupe étrangère sur l'organisme cible (cahier du
+ * jalon 2, § 3.10.3 ; règle à la tâche 4 du lot 0a), appelée par commandes.js, notion coupe ouverte et organisme valide.
+ * Souche de la tâche 1 : neutre, rien.
+ */
+export function couperEtranger(monde, commande) { void monde; void commande; }

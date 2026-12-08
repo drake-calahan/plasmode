@@ -46,6 +46,12 @@ export function creerMonde({ largeur, hauteur, graine = 1, nutriments = 1, dt = 
     champs: [], champsOrganisme: [],                           // registres des tableaux d'état
     organismes: [null],                                        // l'organisme d'identifiant id est organismes[id]
     etat: {},                                                  // état simple (nombres, textes, listes) des modules et du lieu
+    // état simple du J2 (cahier du jalon 2, § 3.7 ; corps.js, installerEtatJ2) : à part de etat, pour que l'empreinte
+    // d'un monde dont tout l'état du J2 est à sa valeur de chargement reste celle du J1 (voir empreinteMonde)
+    etatJ2: {},
+    // points d'appel des règles du J2 (cahier du jalon 2, § 3.11 ; regles.js) : posés une fois par installerRegles, puis
+    // gelés ; null avant
+    appels: null,
     alea: creerAlea(graine),
     // matière : ce qui a été brûlé (entretien), ce que le lieu a apporté en cours de partie, par nutriment
     brule: new Float64Array(K), apporte: new Float64Array(K), comptes: [],
@@ -93,7 +99,7 @@ function calculerLongueurs(monde) {
  *   vivant : le champ appartient à la cellule vivante ; il revient à `defaut` quand elle meurt (pour une arête :
  *   quand l'une de ses deux cellules meurt). Mettre false pour ce qui appartient au sol (murs, gisements, mucus).
  */
-export function champ(monde, nom, { type = Float64Array, par = 'cellule', nutriment = false, defaut = 0, vivant = true } = {}) {
+export function champ(monde, nom, { type = Float64Array, par = 'cellule', nutriment = false, defaut = 0, vivant = true, j2 = false } = {}) {
   if (nom in monde) throw new Error(`monde : le champ « ${nom} » existe déjà`);
   if (monde.organismes.length > 1) throw new Error('monde : les champs se déclarent avant de créer les organismes');
   const taille = par === 'arete' ? 4 * monde.N : monde.N;
@@ -101,24 +107,26 @@ export function champ(monde, nom, { type = Float64Array, par = 'cellule', nutrim
   // (defineProperty plutôt que monde[nom] = … : V8 range en dictionnaire, lent à lire dans chaque boucle du tic, un objet
   // qui reçoit trop de propriétés par une clé calculée ; 73 propriétés y suffisaient avec les champs du cap continu)
   Object.defineProperty(monde, nom, { value: nutriment ? Array.from({ length: monde.K }, creer) : creer(), writable: true, enumerable: true, configurable: true });
-  monde.champs.push({ nom, par, nutriment, defaut, vivant });
+  // j2 : un champ du J2 (cahier du jalon 2, § 3.7) ; l'empreinte ne le compte que s'il s'écarte de sa valeur par défaut, et
+  // un état creux de versionEtat 1 (J1) ne le porte pas (src/jeu/creux.js)
+  monde.champs.push({ nom, par, nutriment, defaut, vivant, j2 });
   return monde[nom];
 }
 
 /** Propriétés que creerOrganisme donne à tout organisme : aucun champ déclaré ne peut porter l'un de ces noms. */
-const CHAMPS_DE_L_ORGANISME = ['id', 'nom', 'joueur', 'P', 'etat', 'liste', 'n'];
+const CHAMPS_DE_L_ORGANISME = ['id', 'nom', 'joueur', 'P', 'etat', 'etatJ2', 'liste', 'n'];
 
 /**
  * Déclare un tableau d'état propre à chaque organisme : `organisme[nom]`. Par défaut une valeur par cellule de la maille ;
  * `taille` : un tableau de taille fixe (par exemple une table de pistes), créé avec l'organisme, sauvegardé et restauré
  * comme les autres.
  */
-export function champOrganisme(monde, nom, { type = Float64Array, defaut = 0, taille = monde.N } = {}) {
+export function champOrganisme(monde, nom, { type = Float64Array, defaut = 0, taille = monde.N, j2 = false } = {}) {
   if (monde.organismes.length > 1) throw new Error('monde : les champs se déclarent avant de créer les organismes');
   if (monde.champsOrganisme.some(c => c.nom === nom)) throw new Error(`monde : le champ d'organisme « ${nom} » existe déjà`);
   if (CHAMPS_DE_L_ORGANISME.includes(nom)) throw new Error(`monde : « ${nom} » est un nom réservé de l'organisme`);
   if (!Number.isInteger(taille) || taille < 1) throw new RangeError(`monde : taille du champ d'organisme « ${nom} » invalide`);
-  monde.champsOrganisme.push({ nom, type, defaut, taille });
+  monde.champsOrganisme.push({ nom, type, defaut, taille, j2 });
 }
 
 /** Ajoute une étape au tic. `periode` : une fois tous les `periode` tics (10 = une fois par seconde), au tic de reste `phase`. */
@@ -141,8 +149,10 @@ export function compte(monde, nom, total) { monde.comptes.push({ nom, total }); 
 export function creerOrganisme(monde, { nom = '', joueur = false, parametres = {}, etat = {} } = {}) {
   const id = monde.organismes.length;
   if (id > ORGANISMES_MAX) throw new RangeError(`monde : pas plus de ${ORGANISMES_MAX} organismes`);
-  const org = { id, nom, joueur, P: parametres, etat, liste: new Int32Array(monde.N), n: 0 };
+  const org = { id, nom, joueur, P: parametres, etat, etatJ2: {}, liste: new Int32Array(monde.N), n: 0 };
   for (const c of monde.champsOrganisme) { const t = new c.type(c.taille); if (c.defaut) t.fill(c.defaut); org[c.nom] = t; }
+  // l'état simple du J2 de l'organisme, à sa valeur de chargement (corps.js, installerEtatJ2)
+  if (monde.neutreJ2) org.etatJ2 = monde.neutreJ2.organisme(org);
   monde.organismes.push(org);
   return org;
 }
@@ -390,15 +400,60 @@ const copie = v => {
   return v;
 };
 
-/** Résume tout l'état du monde en un entier de 32 bits : deux parties identiques ont la même empreinte à chaque tic. */
+// Une valeur de l'état simple du J2 est-elle à sa valeur de chargement `t` ? Sans valeur de chargement (une entrée qu'un
+// lieu ajoute, comme le drapeau sansTache d'un gisement), une valeur est neutre si elle est nulle : 0, faux, null, texte
+// vide, ou une liste, un tableau typé, un objet dont toutes les valeurs le sont.
+function neutre(v, t) {
+  if (v === t) return true;
+  if (v !== null && typeof v === 'object') {
+    if (Array.isArray(v) || ArrayBuffer.isView(v)) {
+      const tl = t !== null && typeof t === 'object' && (Array.isArray(t) || ArrayBuffer.isView(t)) ? t : null;
+      const n = Math.max(v.length, tl ? tl.length : 0);
+      for (let a = 0; a < n; a++) if (!neutre(v[a], tl ? tl[a] : undefined)) return false;
+      return true;
+    }
+    const to = t !== null && typeof t === 'object' && !Array.isArray(t) ? t : null;
+    for (const k of Object.keys(v)) if (!neutre(v[k], to ? to[k] : undefined)) return false;
+    if (to) for (const k of Object.keys(to)) if (!(k in v) && !neutre(undefined, to[k])) return false;
+    return true;
+  }
+  if (t === undefined) return v === 0 || v === false || v === null || v === undefined || v === '';
+  if (t !== null && typeof t === 'object') return neutre(t, undefined) && neutre(v, undefined);
+  return false;
+}
+function tableauNeutre(t, defaut) { for (let a = 0; a < t.length; a++) if (t[a] !== defaut) return false; return true; }
+// Les parties du J2 que l'empreinte compte : chaque clé de l'état simple du J2 qui n'est pas à sa valeur de chargement, et
+// chaque champ du J2 qui n'est pas partout à sa valeur par défaut, en entier, sous son nom.
+function partiesJ2(etatJ2, modele, parties) {
+  for (const k of Object.keys(etatJ2).sort()) if (!neutre(etatJ2[k], modele ? modele[k] : undefined)) parties.push(k, etatJ2[k]);
+}
+
+/**
+ * Résume tout l'état du monde en un entier de 32 bits : deux parties identiques ont la même empreinte à chaque tic.
+ * L'état du J2 (cahier du jalon 2, § 3.7 : champs déclarés j2, monde.etatJ2, org.etatJ2) y entre partie par partie, dès
+ * qu'une partie s'écarte de sa valeur de chargement : un monde dont tout l'état du J2 est à cette valeur a l'empreinte du
+ * J1, et les journaux du J1 se rejouent à l'identique (Choix du lot 0a, tâche 1).
+ */
 export function empreinteMonde(monde) {
   const parties = [monde.tic, monde.alea.etat, monde.brule, monde.apporte, monde.etat];
-  for (const c of monde.champs) { if (c.nutriment) parties.push(...monde[c.nom]); else parties.push(monde[c.nom]); }
-  for (let id = 1; id < monde.organismes.length; id++) {
-    const org = monde.organismes[id];
-    parties.push(org.n, org.liste.subarray(0, org.n), org.P, org.etat);
-    for (const c of monde.champsOrganisme) parties.push(org[c.nom]);
+  const j2 = [];
+  for (const c of monde.champs) {
+    if (c.j2) { const t = monde[c.nom]; if (!tableauNeutre(t, c.defaut)) j2.push(c.nom, t); continue; }
+    if (c.nutriment) parties.push(...monde[c.nom]); else parties.push(monde[c.nom]);
   }
+  const modele = monde.neutreJ2;
+  partiesJ2(monde.etatJ2, modele ? modele.monde : null, j2);
+  for (let id = 1; id < monde.organismes.length; id++) {
+    const org = monde.organismes[id], jo = [];
+    parties.push(org.n, org.liste.subarray(0, org.n), org.P, org.etat);
+    for (const c of monde.champsOrganisme) {
+      if (c.j2) { const t = org[c.nom]; if (!tableauNeutre(t, c.defaut)) jo.push(c.nom, t); continue; }
+      parties.push(org[c.nom]);
+    }
+    partiesJ2(org.etatJ2, modele ? modele.organisme(org) : null, jo);
+    if (jo.length) j2.push(id, jo);
+  }
+  if (j2.length) parties.push('etatJ2', j2);
   return empreinte(...parties);
 }
 
@@ -413,13 +468,13 @@ export function instantane(monde, { tableaux = false } = {}) {
   const liste = tableaux ? t => t.slice() : t => Array.from(t);
   const champs = {}; for (const c of monde.champs) champs[c.nom] = c.nutriment ? monde[c.nom].map(liste) : liste(monde[c.nom]);
   const organismes = monde.organismes.slice(1).map(org => {
-    const o = { id: org.id, nom: org.nom, joueur: org.joueur, P: copie(org.P), etat: copie(org.etat), n: org.n, liste: liste(org.liste.subarray(0, org.n)) };
+    const o = { id: org.id, nom: org.nom, joueur: org.joueur, P: copie(org.P), etat: copie(org.etat), etatJ2: copie(org.etatJ2), n: org.n, liste: liste(org.liste.subarray(0, org.n)) };
     for (const c of monde.champsOrganisme) o[c.nom] = liste(org[c.nom]);
     return o;
   });
   return {
     L: monde.L, H: monde.H, K: monde.K, dt: monde.dt, graine: monde.graine, bruitLongueur: monde.bruitLongueur, tic: monde.tic, alea: monde.alea.etat,
-    brule: liste(monde.brule), apporte: liste(monde.apporte), etat: copie(monde.etat),
+    brule: liste(monde.brule), apporte: liste(monde.apporte), etat: copie(monde.etat), etatJ2: copie(monde.etatJ2),
     champs, organismes, attente: copie(monde.attente), journal: copie(monde.journal),
   };
 }
@@ -449,8 +504,12 @@ function verifierInstantane(monde, s) {
   if (s.bruitLongueur !== undefined && !(typeof s.bruitLongueur === 'number' && s.bruitLongueur >= 0 && Number.isFinite(s.bruitLongueur))) throw new RangeError(`monde : instantané invalide, bruitLongueur = ${s.bruitLongueur}`);
   verifierListe(s.brule, K, monde.brule, 'brule'); verifierListe(s.apporte, K, monde.apporte, 'apporte');
   if (!s.etat || typeof s.etat !== 'object' || !s.champs || typeof s.champs !== 'object') throw new TypeError('monde : instantané invalide, etat ou champs');
+  // état du J2 : absent d'un état du J1 (versionEtat 1), il prend sa valeur de chargement (corps.js, installerEtatJ2)
+  if (s.etatJ2 !== undefined && (!s.etatJ2 || typeof s.etatJ2 !== 'object')) throw new TypeError('monde : instantané invalide, etatJ2');
   for (const c of monde.champs) {
-    const src = s.champs[c.nom]; if (src === undefined) throw new Error(`monde : instantané invalide, le champ « ${c.nom} » manque`);
+    const src = s.champs[c.nom];
+    if (src === undefined && c.j2 && s.etatJ2 === undefined) continue;   // état du J1 : le champ du J2 prend sa valeur de chargement
+    if (src === undefined) throw new Error(`monde : instantané invalide, le champ « ${c.nom} » manque`);
     const n = c.par === 'arete' ? 4 * N : N;
     if (c.nutriment) {
       if (!Array.isArray(src) || src.length !== K) throw new RangeError(`monde : instantané invalide, le champ « ${c.nom} » n'a pas ${K} nutriment(s)`);
@@ -460,14 +519,14 @@ function verifierInstantane(monde, s) {
   const proprio = s.champs.proprio, pos = s.champs.pos;
   s.organismes.forEach((o, a) => {
     const id = a + 1, chemin = `organismes[${a}]`, org = monde.organismes[id];
-    if (!o || typeof o !== 'object' || !o.P || typeof o.P !== 'object' || !o.etat || typeof o.etat !== 'object') throw new TypeError(`monde : instantané invalide, ${chemin}`);
+    if (!o || typeof o !== 'object' || !o.P || typeof o.P !== 'object' || !o.etat || typeof o.etat !== 'object' || (o.etatJ2 !== undefined && (!o.etatJ2 || typeof o.etatJ2 !== 'object'))) throw new TypeError(`monde : instantané invalide, ${chemin}`);
     if (!(Number.isInteger(o.n) && o.n >= 0 && o.n <= N)) throw new RangeError(`monde : instantané invalide, ${chemin}.n = ${o.n}`);
     verifierListe(o.liste, o.n, org.liste, `${chemin}.liste`);
     for (let b = 0; b < o.n; b++) {
       const i = o.liste[b];
       if (!(i >= 0 && i < N) || (proprio && proprio[i] !== id) || (pos && pos[i] !== b)) throw new RangeError(`monde : instantané invalide, ${chemin}.liste[${b}] = ${i} ne dit pas comme proprio et pos`);
     }
-    for (const c of monde.champsOrganisme) verifierListe(o[c.nom], c.taille, org[c.nom], `${chemin}.${c.nom}`);
+    for (const c of monde.champsOrganisme) { if (o[c.nom] === undefined && c.j2 && o.etatJ2 === undefined) continue; verifierListe(o[c.nom], c.taille, org[c.nom], `${chemin}.${c.nom}`); }
     // les cœurs (coeur.js) : une cellule de la maille, un trésor de K nombres finis et positifs ou nuls
     const coeurs = o.etat.coeurs;
     if (coeurs !== undefined) {
@@ -495,15 +554,16 @@ export function restaurer(monde, s) {
   verifierInstantane(monde, s);
   monde.dt = s.dt; monde.graine = s.graine; monde.tic = s.tic; monde.alea.etat = s.alea;
   monde.bruitLongueur = s.bruitLongueur ?? 0; calculerLongueurs(monde);   // la géométrie des arêtes suit la graine
-  monde.brule.set(s.brule); monde.apporte.set(s.apporte); monde.etat = copie(s.etat);
+  monde.brule.set(s.brule); monde.apporte.set(s.apporte); monde.etat = copie(s.etat); monde.etatJ2 = copie(s.etatJ2 ?? {});
   for (const c of monde.champs) {
     const src = s.champs[c.nom];
+    if (src === undefined) { monde[c.nom].fill(c.defaut); continue; }   // champ du J2 absent d'un état du J1
     if (c.nutriment) for (let k = 0; k < monde.K; k++) monde[c.nom][k].set(src[k]); else monde[c.nom].set(src);
   }
   s.organismes.forEach((o, a) => {
     const org = monde.organismes[a + 1];
-    org.nom = o.nom; org.joueur = o.joueur; org.P = copie(o.P); org.etat = copie(o.etat); org.n = o.n; org.liste.set(o.liste);
-    for (const c of monde.champsOrganisme) org[c.nom].set(o[c.nom]);   // tailles vérifiées par verifierInstantane
+    org.nom = o.nom; org.joueur = o.joueur; org.P = copie(o.P); org.etat = copie(o.etat); org.etatJ2 = copie(o.etatJ2 ?? {}); org.n = o.n; org.liste.set(o.liste);
+    for (const c of monde.champsOrganisme) { if (o[c.nom] === undefined) org[c.nom].fill(c.defaut); else org[c.nom].set(o[c.nom]); }   // tailles vérifiées par verifierInstantane
   });
   monde.attente = listeObjets(copie(s.attente)); monde.journal = listeObjets(copie(s.journal)); monde.evenements.length = 0;
   suivreFile(monde);

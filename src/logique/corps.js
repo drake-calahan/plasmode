@@ -74,6 +74,8 @@ export function installerCorps(monde) {
     }
   });
 
+  installerEtatJ2(monde);
+
   compte(monde, 'mobile', (m, k) => {
     let s = 0;
     for (let id = 1; id < m.organismes.length; id++) {
@@ -229,6 +231,93 @@ function remplir(neuf, lu) {
   return neuf;
 }
 
+// ---------------------------------------------------------------- état déclaré du J2 (cahier du jalon 2, § 3.7)
+
+/** Lignes des listes de taille fixe du J2 (§ 8 : 24 intentions, 16 cicatrices, ORGANISMES_MAX Poussées, 4 mercis, 5 cartes). */
+export const CICATRICES_MAX = 16, MERCIS_MAX = 4, CARTES_MAX = 5, TELEGRAPHES_MAX = 8, JETONS_MAX = 6, ANNONCES_MAX = 4;
+/** Les catégories de marques (7) et de fin (6) (§ 3.10.15) ; les formes du corps suivies (Choix : 3, faits 14 à 16). */
+export const CATEGORIES = 7, CATEGORIES_FIN = 6, FORMES = 3;
+
+const nombres = (n, v = 0) => { const t = []; for (let a = 0; a < n; a++) t.push(v); return t; };
+const lignes = (n, f) => { const t = []; for (let a = 0; a < n; a++) t.push(f(a)); return t; };
+
+/** L'état simple du J2 d'un monde, à sa valeur de chargement (monde.etatJ2 ; § 3.7). */
+export function etatMondeJ2(monde) {
+  return {
+    observateur: {
+      points: 0, niveau: 0, plafond: 0, finRonde: 1799, vigilanceDepart: 0, devoresAPorter: 0, accumulateurs: {},
+      annonces: lignes(ANNONCES_MAX, () => ({ genre: 0, tAnnonce: -1, tEffet: -1, fin: -1, cible: -1, cx: -1, cy: -1, n: 0, c0: -1, c1: -1, c2: -1, etat: 0 })),
+    },
+    sorti: nombres(monde.K),
+    poussees: lignes(ORGANISMES_MAX, () => ({ org: 0, coeur: -1, epingle: -1, reste: 0, fin: -1 })),
+    mercis: lignes(MERCIS_MAX, () => ({ org: 0, coeur: -1, fin: -1, attaquant: 0, compte: 0 })),
+    cicatrices: lignes(CICATRICES_MAX, () => ({ x: -1, y: -1, rayon: 0, fin: -1 })),
+    pioche: { etat: 0, cartes: lignes(CARTES_MAX, () => ({ locus: -1, allele: -1, greffe: 0 })), focus: -1, perte: 0, apercus: nombres(2 * CARTES_MAX), progression: 0 },
+    // lieu : rang dans la campagne, actes ouverts (Dévorer, Épargner), rectangle de la brèche (§ 4.4) ou null ; les notions
+    // du lieu restent monde.notions (une donnée de la partie, comme au J1)
+    lieu: { rang: 0, actes: [], breche: null },
+    brecheE: 0, brecheC: 0,
+    // sansTache[numero] du gisement numéro (1 : pas de tache floue tant qu'il n'est pas révélé ; sol.js, poserGisement)
+    sansTache: [0],
+  };
+}
+
+/** L'état simple du J2 d'un organisme, à sa valeur de chargement (org.etatJ2 ; § 3.7). */
+export function etatOrganismeJ2(org) {
+  return {
+    souche: org.joueur ? 1 : 2, epargnee: false, touchees: 0,
+    parametresExprimes: [], onde: { depart: -1, rayon: 0 }, expressionEnAttente: null,
+    formes: nombres(FORMES, -1), accusFlux: { depense: 0, prelevement: 0, tempsRepu: 0 },
+    jetons: lignes(JETONS_MAX, () => ({ cause: 0, fin: -1 })),
+    // options de la scène contact (§ 2.2 : paroi, morsure ; Choix de rangement, lues par la règle du contact)
+    paroi: 1, morsure: 1,
+    // rivale (§ 3.7)
+    telegraphes: lignes(TELEGRAPHES_MAX, () => ({ genre: 0, x: -1, y: -1, cible: -1, tEffet: -1 })),
+    feuille: { g: nombres(5), genre: 0, x: -1, y: -1, U: 0, prix: 0 },
+    derniereCoupe: -1, cibleCoeur: false,
+  };
+}
+
+// remplit l'état neuf `neuf` avec les valeurs lues `lu` (restauration ; un état de versionEtat 1 n'a pas de clés du J2 :
+// elles gardent leur valeur de chargement). Une liste de même longueur est remplie élément par élément ; une liste d'une
+// autre longueur (parametresExprimes, sansTache) est reprise telle quelle.
+function remplirJ2(neuf, lu) {
+  if (lu === null || typeof lu !== 'object') return neuf;
+  for (const cle of Object.keys(neuf)) {
+    if (!(cle in lu)) continue;
+    const n = neuf[cle], v = lu[cle];
+    if (Array.isArray(n) && Array.isArray(v) && n.length === v.length) {
+      for (let a = 0; a < n.length; a++) n[a] = n[a] !== null && typeof n[a] === 'object' ? remplirJ2(n[a], v[a]) : v[a];
+    } else if (n !== null && typeof n === 'object' && !Array.isArray(n) && v !== null && typeof v === 'object' && !Array.isArray(v)) remplirJ2(n, v);
+    else neuf[cle] = v;
+  }
+  for (const cle of Object.keys(lu)) if (!(cle in neuf)) neuf[cle] = lu[cle];
+  return neuf;
+}
+
+/**
+ * Déclare l'état du J2 (§ 3.7) : les champs du monde (territoire, contactN, cicatrice, entaillee), ceux des organismes
+ * (humeur, livre, pasContactSuite, genome, marques, profil), tous j2, et l'état simple du monde et des organismes.
+ */
+export function installerEtatJ2(monde) {
+  champ(monde, 'territoire', { type: Uint8Array, vivant: false, j2: true });            // 0 personne, 1 à 4 organisme
+  champ(monde, 'contactN', { type: Uint8Array, vivant: false, j2: true });              // N du contact (§ 3.10.1)
+  champ(monde, 'cicatrice', { type: Uint16Array, vivant: false, j2: true });            // fin de la cicatrice (tic, modulo)
+  champ(monde, 'entaillee', { type: Uint8Array, par: 'arete', vivant: false, j2: true }); // arête entaillée (§ 3.10.3)
+  champOrganisme(monde, 'humeur', { type: Int8Array, taille: 1, j2: true });           // envers l'organisme 1
+  champOrganisme(monde, 'livre', { j2: true });                                         // sur ses cellules (§ 3.10.11)
+  champOrganisme(monde, 'pasContactSuite', { type: Uint8Array, taille: ORGANISMES_MAX, j2: true });
+  champOrganisme(monde, 'genome', { type: Uint8Array, taille: 8, j2: true });
+  champOrganisme(monde, 'marques', { type: Uint8Array, taille: 2 * CATEGORIES, j2: true });   // lieu (7), campagne (7)
+  champOrganisme(monde, 'profil', { type: Uint16Array, taille: 2 * CATEGORIES_FIN, j2: true }); // offertes (6), obtenues (6)
+  monde.neutreJ2 = { monde: etatMondeJ2(monde), organisme: etatOrganismeJ2 };
+  monde.etatJ2 = etatMondeJ2(monde);
+  apresRestauration(monde, m => {
+    m.etatJ2 = remplirJ2(etatMondeJ2(m), m.etatJ2);
+    for (let id = 1; id < m.organismes.length; id++) { const org = m.organismes[id]; org.etatJ2 = remplirJ2(etatOrganismeJ2(org), org.etatJ2); }
+  });
+}
+
 /** Crée un organisme avec ses paramètres (valeurs par défaut + surcharges) et son état initial. */
 export function creerCorps(monde, { nom = '', joueur = false, surcharges = {} } = {}) {
   const org = creerOrganisme(monde, { nom, joueur, parametres: parametres(surcharges, monde.K), etat: etatOrganisme(monde.K) });
@@ -306,7 +395,9 @@ export function mourirAuSol(monde, org, i, mucus = 1) {
   const P = org.P, mi = monde.m[i], vi = monde.vol[i], cumul = org.etat.cumul, delie = monde.tDelie[i] >= 0;
   for (let k = 0; k < monde.K; k++) {
     const q = P.composition[k] * mi + (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.phi[k][i] + monde.provision[k][i] + monde.chantier[k][i];
-    deposerDetritus(monde, i, k, q); cumul.detritus[k] += q; cumul.pertesDelie[k] += delie ? q : 0;
+    // (point d'appel solDe du J2 : sol ordinaire, lysat, sol « combat » ; neutre : les détritus ; appels.js)
+    if (monde.appels === null) deposerDetritus(monde, i, k, q); else monde.appels.solDe(monde, i, k, q, 0);
+    cumul.detritus[k] += q; cumul.pertesDelie[k] += delie ? q : 0;
   }
   retirer(monde, i);
   monde.mucus[i] = mucus; org.etat.mortes++;

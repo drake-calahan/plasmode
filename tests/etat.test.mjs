@@ -260,6 +260,12 @@ const EXCLUS = [
   ['organismes[].etat.coeurs[].deplacement.', 'notion d\'après : deplacerCoeur (J3)'],
   ['organismes[].etat.coeurs[].phase', 'notion d\'après : la phase propre d\'un relais (J3) ; un cœur provisoire prend celle de coeurs[0]'],
   ['organismes[].etat.jetons.length', 'notion d\'après : deux jetons à l\'acte I, les relais en ajoutent dès le J3'],
+  // l'état déclaré du J2 (cahier du jalon 2, § 3.7), posé à la tâche 1 du lot 0a : notions d'après au J1, que ses règles
+  // (souches neutres à cette tâche) n'écrivent pas encore ; il est exigé dans l'instantané et l'empreinte par
+  // tests/jumelle.test.mjs (chaque champ neuf, muté, change l'empreinte et passe par l'instantané et l'état creux)
+  ['etatJ2.', 'notion d\'après : état du monde du J2'], ['organismes[].etatJ2.', 'notion d\'après : état d\'un organisme du J2'],
+  ...['territoire', 'contactN', 'cicatrice', 'entaillee'].map(c => [`champs.${c}`, 'notion d\'après : champ du J2']),
+  ...['humeur', 'livre', 'pasContactSuite', 'genome', 'marques', 'profil'].map(c => [`organismes[].${c}`, 'notion d\'après : champ du J2']),
 ];
 const exclu = chemin => {
   if (chemin.startsWith('organismes[].P.') && Object.hasOwn(REGLE_PAR, chemin.slice('organismes[].P.'.length))) return null;
