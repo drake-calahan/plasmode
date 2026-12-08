@@ -403,6 +403,7 @@ in vec2 vUv;
 uniform sampler2D uTrail, uChamp1, uCorps, uAretes, uForme;
 uniform vec4 uSystoles, uSouches, uStries;   // peau par souche, par organisme 1 à 4 : systole² (l'onde du pouls), souche, stries
 uniform vec4 uStrie;      // pas des stries (unités de monde), angle (radians), -, -
+uniform vec4 uTons;       // genou et pente des tons de la matière (J2-71) : au-dessus du genou, la lumière monte pente fois moins vite
 uniform vec2 uSim, uRes, uTexel, uMaille;
 uniform float uCell, uTime, uFlash;
 uniform vec4 uView;       // centre x, y (unités de monde), échelle (pixels par unité), -
@@ -510,12 +511,13 @@ void main(){
     float pulse = amp > 0.0 ? pow(0.5 + 0.5*sin(c1.b*uPulsation.x - uPulsation.y), uPulsation.z)*amp*c1.a : 0.0;
     vec3 cD = uDeep, cM = uMid, cH = uHot;
     if(souche > 1.5 && souche < 2.5){ cD = vec3(0.01, 0.06, 0.24); cM = vec3(0.10, 0.52, 1.00); cH = vec3(0.70, 0.92, 1.00); }   // Azur
-    vec3 c = mix(cD, cM, smoothstep(0.05,0.7,d));
-    c = mix(c, cH, smoothstep(0.82,1.0,d)*0.55);
+    float dt = d > uTons.x ? uTons.x + (d - uTons.x)*uTons.y : d;   // la densité des tons (J2-71)
+    vec3 c = mix(cD, cM, smoothstep(0.05,0.7,dt));
+    c = mix(c, cH, smoothstep(0.82,1.0,dt)*0.55);
     float lum = dot(c, vec3(0.3,0.5,0.2));
     vec3 starving = mix(vec3(lum), c, 0.3)*vec3(0.20,0.17,0.23);
     c = mix(starving, c, fed);
-    c *= 0.35 + 0.5*d + uPulsK.y*pulse*d;
+    c *= 0.35 + 0.5*dt + uPulsK.y*pulse*dt;
     if(uCible.w != 0.0){
       // la matière frémit vers la cible de croissance (comme la matière appelée de la v1)
       float cd = distance(w, uCible.xy);
@@ -1107,8 +1109,8 @@ export class Renderer {
     bindTex(gl, 3, sim.aretes, pr.u.uAretes);
     bindTex(gl, 4, sim.forme, pr.u.uForme);
     const Pp = sim.Ppeau;                                // peau par souche (src/v2/peau.js) ; sans pilote : l'onde d'avant pour tous
-    if (Pp && Pp.systoles) { gl.uniform4fv(pr.u.uSystoles, Pp.systoles); gl.uniform4fv(pr.u.uSouches, Pp.souches); gl.uniform4fv(pr.u.uStries, Pp.stries); gl.uniform4fv(pr.u.uStrie, Pp.strie); }
-    else { const a = E.pulsation[3]; gl.uniform4f(pr.u.uSystoles, a, a, a, a); gl.uniform4f(pr.u.uSouches, 1, 1, 1, 1); gl.uniform4f(pr.u.uStries, 0, 0, 0, 0); gl.uniform4f(pr.u.uStrie, 1, 0, 0, 0); }
+    if (Pp && Pp.systoles) { gl.uniform4fv(pr.u.uSystoles, Pp.systoles); gl.uniform4fv(pr.u.uSouches, Pp.souches); gl.uniform4fv(pr.u.uStries, Pp.stries); gl.uniform4fv(pr.u.uStrie, Pp.strie); gl.uniform4fv(pr.u.uTons, Pp.tons); }
+    else { const a = E.pulsation[3]; gl.uniform4f(pr.u.uSystoles, a, a, a, a); gl.uniform4f(pr.u.uSouches, 1, 1, 1, 1); gl.uniform4f(pr.u.uStries, 0, 0, 0, 0); gl.uniform4f(pr.u.uStrie, 1, 0, 0, 0); gl.uniform4f(pr.u.uTons, 1, 1, 0, 0); }
     gl.uniform2f(pr.u.uSim, sim.MW, sim.MH);
     gl.uniform2f(pr.u.uMaille, sim.W, sim.H);
     gl.uniform1f(pr.u.uCell, sim.cell);

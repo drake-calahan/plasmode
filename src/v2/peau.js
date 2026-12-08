@@ -79,6 +79,9 @@ export const REGLAGES_PEAU = {
   ondeBiais: 4,       // écart (degrés) tiré à la graine entre la direction d'une onde et son axe ou sa diagonale
   // ---- le pouls ----
   periode: 360,       // pas de peau par battement (6 s), quand le corps ne dit pas la période de ses organismes (champ 23)
+  tonGenou: 1, tonPente: 1,
+                      // J2-71 (lot P du J2) : au-dessus du genou (densité affichée d, 0 à 1), la lumière de la matière monte pente fois
+                      // moins vite (genou 1 : la matière telle qu'elle était)
   stries: { azur: 1, pas: 0.6, angle: 22.5, force: 0.35 },
                       // peau par souche (cahier du J2, § 7.8) : les stries fines d'Azur (souche 2), de pas cellules, à angle degrés de
                       // l'axe x (loin des axes et des diagonales de la maille, que C1 juge), qui ôtent jusqu'à force de la densité
@@ -198,6 +201,7 @@ export class Peau {
       // de l'onde du pouls de o), souche (1 joueur, 2 Azur ; la palette), force des stries ; et le pas et l'angle des stries
       battements: new Float32Array(4), systoles: new Float32Array(4), souches: new Float32Array(4), stries: new Float32Array(4),
       strie: new Float32Array(4),
+      tons: new Float32Array(4),              // genou et pente des tons de la matière (J2-71), -, -
     };
     this._ondes();
     this.regler();
@@ -224,6 +228,7 @@ export class Peau {
     P.attrait[0] = R.attrait.fine; P.attrait[1] = R.attrait.largeur; P.attrait[2] = R.attrait.poids; P.attrait[3] = R.attrait.plateau;
     P.poids[0] = R.poids.tissu; P.poids[1] = R.poids.fine; P.poids[2] = R.poids.tronc; P.poids[3] = 0;
     P.agent[0] = a.vitesse * this.ech; P.agent[1] = a.capteur * this.ech; P.agent[2] = a.angle; P.agent[3] = a.virage;
+    P.tons[0] = R.tonGenou; P.tons[1] = R.tonPente;
     P.agent2[0] = a.agitation; P.agent2[1] = a.saturation; P.agent2[2] = a.vie; P.agent2[3] = a.mur ?? -60;
     P.courant[0] = R.biaisCap; P.courant[1] = R.elan; P.courant[2] = 0; P.courant[3] = 0;
     P.pulsation[0] = 2 * Math.PI / R.onde.longueur; P.pulsation[2] = R.onde.nettete;

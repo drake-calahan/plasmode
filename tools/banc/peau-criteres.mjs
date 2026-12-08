@@ -23,6 +23,10 @@ export default async (a) => {
   const crit = (q.get('crit') || 'C1,C3,C5,C6').split(',');
   const phasesC3 = (q.get('phasesC3') || '0.25,0.8').split(',').map(Number);
   await ev('__v2.recommencer(true)');
+  // &regler=tonGenou=0.6,tonPente=0.5 : réglages du pilote (clé=valeur séparées par des virgules), pour un essai (lot P du J2)
+  const reg = {};
+  for (const kv of (q.get('regler') || '').split(',').filter(x => x.includes('='))) { const [k, v] = kv.split('='); reg[k] = Number(v); }
+  if (Object.keys(reg).length) await ev(`__v2.regler(${JSON.stringify(reg)})`);
   const phase = async p => { const n = await ev(`Math.round((((${p} - __v2.peau.phase) % 1 + 1) % 1) * 360)`); if (n > 0) await ev(`__v2.avancer(${n} / 60)`); return ev('+__v2.peau.phase.toFixed(3)'); };
   const tissu = () => ev('(() => { const p = __v2.peau; let n = 0; for (let i = 0; i < p.vivant.length; i++) if (p.vivant[i] && p.corps[4 * i + 1] === 0) n++; return n; })()');
   const out = { info: await ev('(({ profil, agents, toile, piste, finesse }) => ({ profil, agents, toile, piste, finesse }))(__v2.info())'), instants: {} };
