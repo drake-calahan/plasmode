@@ -63,8 +63,8 @@ export function nombreBlocsAxe(L, t) {
   return 2 * kc + 1;
 }
 
-/** Bande de la coordonnée x sur un axe de longueur L (pavage centré, bandes de t). */
-function blocAxe(x, L, t) {
+/** Bande de la coordonnée x sur un axe de longueur L (pavage centré, bandes de t ; lue aussi par apercus.js). */
+export function blocAxe(x, L, t) {
   const nb = ((L + t - 1) / t) | 0, reste = nb * t - L;
   if ((reste & 1) === 0) return ((x + (reste >> 1)) / t) | 0;
   if ((t & 1) === 1) return ((x + ((reste + t) >> 1)) / t) | 0;

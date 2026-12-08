@@ -24,6 +24,7 @@
 import { champOrganisme, apresRestauration, apresCopie } from './monde.js';
 import { notionOuverte } from './commandes.js';
 import { plafondCoeur } from './coeur.js';
+import { blocAxe, nombreBlocsAxe } from './pointes.js';
 import {
   TB_ENTRETIEN_VEINES, TB_ENTRETIEN_TISSU, TB_APERCU_CRAN, TB_APERCU_CURIOSITE, TB_APERCU_EXPLORATRICES, TB_APERCU_GARDE, TB_LARGEUR,
 } from './trame-format.js';
@@ -86,11 +87,12 @@ function sommesBloc(acc, phi, vol, m, liste, a, b, Kh, u0, u1) {
 }
 
 // les blocs de `taille` (nbx par ligne) des cellules de front a à b − 1, marqués de la génération g ; rend les nouveaux
-function blocsBloc(vus, g, front, liste, a, b, L, taille, nbx) {
+// (le pavage centré de blocDe, pointes.js, décision 53 : blocAxe sur chaque axe, L × H la maille)
+function blocsBloc(vus, g, front, liste, a, b, L, H, taille, nbx) {
   let X = 0;
   for (let k = a; k < b; k++) {
     const i = liste[k]; if (front[i] !== 1) continue;
-    const x = i % L, y = (i - x) / L, bl = ((y - y % taille) / taille) * nbx + (x - x % taille) / taille;
+    const x = i % L, y = (i - x) / L, bl = blocAxe(y, H, taille) * nbx + blocAxe(x, L, taille);
     if (vus[bl] !== g) { vus[bl] = g; X++; }
   }
   return X;
@@ -129,9 +131,9 @@ function blocsFront(monde, org, taille) {
   const T = monde.travail, vus = T.apercusBlocs, gen = T.apercusGeneration, liste = org.liste, n = org.n, L = monde.L;
   if (gen[0] >= 0x3fffffff) { vus.fill(0); gen[0] = 0; }
   const g = gen[0] + 1; gen[0] = g;
-  const nbx = ((L + taille - 1) - (L + taille - 1) % taille) / taille;
+  const H = monde.H, nbx = nombreBlocsAxe(L, taille);
   let X = 0;
-  for (let a = 0; a < n; a += BLOC) X += blocsBloc(vus, g, monde.front, liste, a, a + BLOC < n ? a + BLOC : n, L, taille, nbx);
+  for (let a = 0; a < n; a += BLOC) X += blocsBloc(vus, g, monde.front, liste, a, a + BLOC < n ? a + BLOC : n, L, H, taille, nbx);
   return X;
 }
 
@@ -170,7 +172,7 @@ function prechaufferApercus() {
     const [Kh, u0, u1, pre, cum] = (t & 1) === 0 ? entiers : virgules;
     acc[0] = 0; acc[1] = 0; acc[2] = 0;
     sommesBloc(acc, phi, vol, m, liste, 0, BLOC, Kh, u0, u1);
-    blocsBloc(vus, t + 1, front, liste, 0, BLOC, L, (t & 1) === 0 ? 16 : 12, 2);
+    blocsBloc(vus, t + 1, front, liste, 0, BLOC, L, L, (t & 1) === 0 ? 16 : 12, 2);
     puitsCoeur(acc, phi, t % N, t % 3 === 0 ? [1] : [0], t % 5 === 0 ? [1e9] : [0.5], t % 2 === 0 ? 100 : 12.5, pre, duree);
     cum[0] += 0.5;
     A[A_FAIT] = t % 9 === 0 ? 0 : 1;

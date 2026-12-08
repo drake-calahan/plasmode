@@ -4,7 +4,8 @@
 // - Installation (installerObservateur, par installerRegles, avant les organismes) : le champ `lampe` (Uint8 par cellule,
 //   fu10 sous la lampe, 0 ailleurs ; vivant : il tombe avec la cellule), le champ `qmFige` (Float64 par arête, −1 hors du
 //   couloir d'une Poussée du joueur, sinon le |Qm| figé au départ) et les tableaux de travail (le compte `sorti` de
-//   l'invariant de matière, § 3.10.11, est déclaré par corps.js). Tout est neutre tant qu'aucun observateur n'est configuré : le tic du J1 est inchangé.
+//   l'invariant de matière, § 3.10.11, est déclaré par corps.js). Tout est neutre tant qu'aucun observateur n'est
+//   configuré : le tic du J1 est inchangé.
 // - Configuration (configurerObservateur, par le chargeur des lieux, ou par un essai) : les données `observateur` du lieu
 //   (§ 4.3, § 4.5) entrent dans l'état déclaré monde.etatJ2.observateur (genre, tics, réglages, accumulateurs).
 // - Étape 3 (effetsDates) : fin de la lampe ; relevé du sol des cellules du joueur (l'extraction du tic) ; couloir de la
