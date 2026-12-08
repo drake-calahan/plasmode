@@ -37,7 +37,8 @@ function jouer(P, jusque, avant = () => {}) {
 }
 const lireEvenements = (v, n = 32) => { const l = []; for (let a = 0; a < n && v.evenements[4 * a] !== 0; a++) l.push(Array.from(v.evenements.subarray(4 * a, 4 * a + 4))); return l; };
 
-test('partie : création sur Éveil, rien de publié avant le premier tic, 3 tampons de 59·N + 9 788 octets, contrat de base', () => {
+// Refondu au J2 (cahier du jalon 2, § 3.5) : au J1, 59·N + 9 788 octets, 647 932 à Éveil.
+test('partie : création sur Éveil, rien de publié avant le premier tic, 3 tampons de 63·N + 13 812 octets (J1 : 59·N + 9 788), contrat de base', () => {
   const P = creerPartie(eveil());
   assert.deepEqual(etatPartie(P), { etat: 'enCours', tic: -1, cause: null, pic: 40 });
   assert.equal(prendreTrame(P), null);
@@ -46,7 +47,7 @@ test('partie : création sur Éveil, rien de publié avant le premier tic, 3 tam
   assert.deepEqual(soumettreJoueur(P, { type: 'appeler', x: 68, y: 52, typeAppel: 'gisement' }), { tic: 0 });
   assert.equal(avancerPartie(P, 1), 1);
   const t = prendreTrame(P);
-  assert.equal(t.tic, 0); assert.equal(t.buffer.byteLength, tailleTrame(104, 104)); assert.equal(t.buffer.byteLength, 647932);
+  assert.equal(t.tic, 0); assert.equal(t.buffer.byteLength, tailleTrame(104, 104)); assert.equal(t.buffer.byteLength, 695220);
   assert.equal(prendreTrame(P), null, 'la même trame ne se prend pas deux fois');
   rendreTrame(P, t.buffer);
   assert.throws(() => rendreTrame(P, t.buffer), RangeError);

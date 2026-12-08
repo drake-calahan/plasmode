@@ -61,15 +61,19 @@ function lireTableau(texte) {
   return lignes;
 }
 
-const OCTETS = { Uint8: 1, Int16: 2, Int32: 4, Uint32: 4, Float32: 4 };
+const OCTETS = { Uint8: 1, Uint16: 2, Int16: 2, Int32: 4, Uint32: 4, Float32: 4 };
 
 // Compare la disposition d'une maille W × H aux lignes lues, champ par champ.
+// Refondu au J2 (cahier du jalon 2, § 3.5 ; § 8, test d'une règle retirée) : au J1, le tableau et la disposition avaient
+// 19 champs et la trame finissait avec le champ 19 ; au J2, les 19 champs du J1 gardent leurs décalages, les champs 20 à
+// 35 les suivent (tests/trame-j2.test.mjs), et la trame finit avec le champ 35. `lignes` : les 19 champs du J1 (le
+// tableau du § 3.5 du J1) ou les 35 (docs/v2/trame.md).
 function comparer(lignes, W, H, titres) {
-  const d = F.disposition(W, H), N = W * H;
-  assert.equal(lignes.length, 19, 'le tableau a 19 champs');
-  assert.equal(d.champs.length, 19);
+  const d = F.disposition(W, H), N = W * H, n = lignes.length;
+  assert.ok(n === 19 || n === 35, `le tableau a 19 champs (J1) ou 35 (J2), pas ${n}`);
+  assert.equal(d.champs.length, 35);
   let fin = 0;
-  for (let k = 0; k < 19; k++) {
+  for (let k = 0; k < n; k++) {
     const l = lignes[k], c = d.champs[k], nom = `champ ${k + 1} (${l.champ}), maille ${W} × ${H}`;
     assert.equal(l.numero, k + 1, `${nom} : numéro`);
     assert.equal(c.numero, k + 1, `${nom} : numéro`);
@@ -90,21 +94,24 @@ function comparer(lignes, W, H, titres) {
     assert.equal(p0, c.decalage + c.longueur, `${nom} : les parties remplissent le champ`);
     fin = c.decalage + c.longueur;
   }
-  assert.equal(fin, d.taille, `maille ${W} × ${H} : la trame finit avec le champ 19`);
+  if (n === 19) assert.equal(fin, 9788 + 59 * N, `maille ${W} × ${H} : les 19 champs du J1 finissent à 59·N + 9 788, où commence le champ 20`);
+  else assert.equal(fin, d.taille, `maille ${W} × ${H} : la trame finit avec le champ 35`);
 }
 
 const MAILLES = [[2, 2], [4, 6], [104, 104], [120, 90], [118, 118], [2, 1000], [1000, 2]];
 
-test('trame-format : la disposition reproduit les décalages, tailles et types du § 3.5', () => {
+// Refondu au J2 : au J1, 59·N + 9 788 octets et 647 932 à Éveil ; au J2 (cahier du jalon 2, § 3.5), 63·N + 13 812 octets
+// et 695 220 à Éveil, les 19 champs du J1 gardant leurs décalages.
+test('trame-format : la disposition reproduit les décalages, tailles et types du § 3.5 (J1 : 19 champs gardés ; J2 : 63·N + 13 812 octets)', () => {
   const lignes = lireTableau(TABLEAU_35);
   for (const [W, H] of MAILLES) {
     comparer(lignes, W, H, true);
     const d = F.disposition(W, H), N = W * H;
     assert.equal(d.W, W); assert.equal(d.H, H); assert.equal(d.N, N);
-    assert.equal(d.taille, 59 * N + 9788, `maille ${W} × ${H} : 59·N + 9 788 octets`);
+    assert.equal(d.taille, 63 * N + 13812, `maille ${W} × ${H} : 63·N + 13 812 octets`);
     assert.equal(F.tailleTrame(W, H), d.taille);
   }
-  assert.equal(F.tailleTrame(104, 104), 647932, 'Éveil : 647 932 octets');
+  assert.equal(F.tailleTrame(104, 104), 695220, 'Éveil : 695 220 octets');
   // La lecture du tableau elle-même : une expression mal écrite est refusée, pas lue de travers.
   assert.deepEqual(expression('1 236 + 55N'), [1236, 55]);
   assert.deepEqual(expression('N'), [0, 1]);
@@ -120,6 +127,13 @@ test('trame-format : les parties, leurs lignes et leurs colonnes', () => {
     bilan: ['Float32', 3, 7], delieN: ['Int32', 1, 1], delieX: ['Float32', 1, 1], objectif: ['Int32', 1, 4],
     structures: ['Int32', 64, 5], troncons: ['Float32', 256, 6], evenements: ['Int32', 32, 4], lignes: ['Float32', 3, 8],
     phi: ['Float32', N, 1],
+    // refondu au J2 : les parties des champs 20 à 35 suivent (cahier du jalon 2, § 3.5 ; tests/trame-j2.test.mjs)
+    territoire: ['Uint8', N, 1], contact: ['Uint8', N, 1], fantome: ['Uint16', N, 1], souches: ['Int32', 4, 10],
+    intentionsAutres: ['Int32', 24, 6], feuilles: ['Float32', 3, 10], observateur: ['Int32', 1, 8], annonces: ['Int32', 4, 12],
+    poussees: ['Float32', 4, 5], mercisCicatrices: ['Int32', 20, 4], tableauBord: ['Float32', 1, 24], pioche: ['Int32', 1, 20],
+    apercusCartes: ['Float32', 1, 12], pause: ['Int32', 1, 4], additionFantome: ['Float32', 1, 8], structuresAutres: ['Int32', 32, 10],
+    marques: ['Int32', 1, 14], profilFin: ['Float32', 1, 6], contactIndices: ['Int32', 64, 1], contactForces: ['Float32', 64, 2],
+    epinglesJetons: ['Int32', 12, 3],
   };
   assert.deepEqual(Object.keys(d.parties), Object.keys(attendu), 'les parties, dans l\'ordre de la trame');
   for (const [nom, [type, lignes, largeur]] of Object.entries(attendu)) {
@@ -127,7 +141,10 @@ test('trame-format : les parties, leurs lignes et leurs colonnes', () => {
     assert.equal(p.nom, nom); assert.equal(p.type, type, nom); assert.equal(p.lignes, lignes, nom); assert.equal(p.largeur, largeur, nom);
   }
   assert.deepEqual(d.champs.map(c => c.nom), ['entete', 'cellules', 'proprio', 'structure', 'veines', 'penombre', 'gisements',
-    'taches', 'epingles', 'jetons', 'coeurs', 'bilan', 'delie', 'objectif', 'structures', 'troncons', 'evenements', 'lignes', 'phi']);
+    'taches', 'epingles', 'jetons', 'coeurs', 'bilan', 'delie', 'objectif', 'structures', 'troncons', 'evenements', 'lignes', 'phi',
+    // refondu au J2 : les champs 20 à 35
+    'territoire', 'contact', 'fantome', 'souches', 'intentionsAutres', 'feuilles', 'observateur', 'poussees', 'mercisCicatrices',
+    'tableauBord', 'pioche', 'pause', 'structuresAutres', 'marques', 'contacts', 'epinglesJetons']);
   assert.equal(d.parties.resteSol.decalage, 20 + 51 * N, 'resteSol suit les N octets de revele');
   assert.equal(d.parties.delieX.decalage, 1736 + 55 * N);
 
@@ -176,19 +193,27 @@ test('trame-format : une maille impaire, nulle, non entière ou trop grande est 
 test('trame-format : codes des événements et de leurs arguments (§ 3.6)', () => {
   const ev = ['gisementRevele', 'gisementAtteint', 'gisementEpuise', 'intentionAtteinte', 'coupe', 'delie', 'coeurAffame', 'coeurDeplace',
     'coeurRepu', 'coeurProvisoire', 'coeurFondu', 'coeurPerdu', 'organismeMort', 'refus', 'structure', 'debordement', 'objectifAtteint',
-    'floconTenu', 'premierTronc', 'lieuGagne', 'lieuPerdu'];
+    'floconTenu', 'premierTronc', 'lieuGagne', 'lieuPerdu',
+    // refondu au J2 (cahier du jalon 2, § 3.6) : les codes 22 à 37 suivent les 21 du J1
+    'coeurAMerci', 'sortAnnonce', 'annonce', 'intervention', 'marque', 'piocheOuverte', 'telegraphe', 'poussee', 'retracte', 'entaille',
+    'expression', 'humeur', 'devore', 'epargne', 'contactNoue', 'merciLeve'];
   assert.deepEqual(F.EVENEMENTS, Object.fromEntries(ev.map((n, k) => [n, k + 1])));
   assert.deepEqual([...F.NOMS_EVENEMENTS], [null, ...ev]);
-  assert.deepEqual(F.COMMANDES, { appeler: 1, remplacer: 2, rappeler: 3, couper: 4, regler: 5, deplacerCoeur: 6, autre: 7 });
+  // refondu au J2 (§ 3.4) : codes 8 à 13 et raisons 11 à 20 ajoutés aux tables du J1
+  assert.deepEqual(F.COMMANDES, { appeler: 1, remplacer: 2, rappeler: 3, couper: 4, regler: 5, deplacerCoeur: 6, autre: 7, rendre: 8, pousser: 9,
+    mordre: 10, traiter: 11, exprimer: 12, pioche: 13 });
   assert.deepEqual(F.RAISONS, { notionFermee: 1, aucunJeton: 2, coeur: 3, commandeInconnue: 4, invalide: 5, verrou: 6,
-    epingleInconnue: 7, organismeInconnu: 8, organismeMort: 9, horsDePortee: 10 });
+    epingleInconnue: 7, organismeInconnu: 8, organismeMort: 9, horsDePortee: 10, horsTerritoire: 11, lieuGagne: 12, exclu: 13,
+    pasAMerci: 14, dejaEpargnee: 15, structureInconnue: 16, tresorVide: 17, cibleInvalide: 18, pasDePioche: 19, expressionEnAttente: 20 });
   assert.deepEqual(F.GENRES, { premier: 1, naissance: 2, fin: 3, retour: 4, classe: 5, reseau: 6 });
   assert.deepEqual(F.TYPES_EPINGLE, { gisement: 1, etendue: 2, soin: 3, route: 4 });
   assert.deepEqual(F.CLASSES_TACHE, { petite: 0, moyenne: 1, riche: 2 });
   assert.deepEqual(F.CLASSES_TRONCON, { veine: 1, tronc: 2, artere: 3 });
-  assert.deepEqual(F.CAUSES_PERTE, { finDatee: 1, plusDeCellule: 2, plusDeCoeur: 3 });
+  // refondu au J2 (§ 3.6) : lieuPerdu gagne la cause 4, objectif manqué
+  assert.deepEqual(F.CAUSES_PERTE, { finDatee: 1, plusDeCellule: 2, plusDeCoeur: 3, objectifManque: 4 });
   assert.deepEqual(F.CAUSES_DEPLACEMENT, { faim: 1, commande: 2, refuge: 3, morceau: 4 });
-  assert.deepEqual(F.OBJECTIFS, { flocons: 1 });
+  // refondu au J2 (§ 3.5) : identifiants 2 relie, 3 rivale, 4 tenir, 5 ouvrage
+  assert.deepEqual(F.OBJECTIFS, { flocons: 1, relie: 2, rivale: 3, tenir: 4, ouvrage: 5 });
   // Chaque table a sa table inverse (code → nom, null aux codes libres), et aucune ne se modifie.
   for (const [table, noms] of [[F.EVENEMENTS, F.NOMS_EVENEMENTS], [F.COMMANDES, F.NOMS_COMMANDES], [F.RAISONS, F.NOMS_RAISONS],
     [F.GENRES, F.NOMS_GENRES], [F.DEBORDEMENTS, F.NOMS_DEBORDEMENTS], [F.TYPES_EPINGLE, F.NOMS_TYPES_EPINGLE],

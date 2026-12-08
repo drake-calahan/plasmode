@@ -470,3 +470,103 @@ test('le dépôt : le lecteur réexporte trame-format.js et n\'importe rien d\'a
   const format = analyser(readFileSync(join(RACINE, FORMAT), 'utf8'));
   assert.deepEqual([format.imports, format.nonLitteraux, format.introuvables], [[], [], []]);
 });
+
+// ---- Ajouts du J2 (cahier du jalon 2, § 3.1, § 3.11 ; J2-44) ----
+
+test('le dépôt (J2) : src/logique/ reste pure : elle n\'importe ni src/jeu/, ni src/interface/, ni src/peau/', () => {
+  const chemins = lister('src/logique');
+  assert.ok(chemins.includes('src/logique/contact.js') && chemins.includes('src/logique/rivales/rivale.js'), 'les fichiers neufs sont lus');
+  const ecarts = [];
+  for (const chemin of chemins) {
+    const a = analyser(readFileSync(join(RACINE, chemin), 'utf8'));
+    for (const im of a.imports) {
+      const cible = resoudre(chemin, im.specifiant);
+      if (cible !== null && ['src/jeu', 'src/interface', 'src/peau'].some(d => (cible + '/').startsWith(d + '/'))) ecarts.push(`${chemin} → ${cible}`);
+    }
+    if (a.nonLitteraux.length) ecarts.push(`${chemin} : import au chemin calculé`);
+  }
+  assert.deepEqual(ecarts, []);
+});
+
+test('le dépôt (J2) : les automates de src/interface/automates/ ne lisent que la trame (politiques des lieux comprises)', () => {
+  const chemins = lister('src/interface/automates');
+  for (const f of ['politique-detour.js', 'politique-contact.js', 'politique-lampe.js']) assert.ok(chemins.includes('src/interface/automates/' + f), f);
+  const fichiers = chemins.map(chemin => ({ chemin, source: readFileSync(join(RACINE, chemin), 'utf8') }));
+  assert.deepEqual(verifierFrontiere(fichiers).map(v => `${v.chemin}:${v.ligne} — ${v.regle} : ${v.detail}`), []);
+});
+
+// Les souches du § 3.11 : chaque fichier neuf exporte ses noms, au corps neutre. [fichier, nom, essai(m, module) → vrai]
+const SOUCHES = [
+  ['src/logique/contact.js', ['installerContacts', 'etapeContacts', 'releverEpisodes']],
+  ['src/logique/territoire.js', ['calculerTerritoire']],
+  ['src/logique/humeur.js', ['changerHumeur', 'humeurFinDePouls']],
+  ['src/logique/poussee.js', ['pousser']], ['src/logique/rendre.js', ['rendre']], ['src/logique/traiter.js', ['traiter']],
+  ['src/logique/coupe.js', ['couperEtranger']],
+  ['src/logique/observateur.js', ['effetsDates', 'accumuler', 'finDeRonde']],
+  ['src/logique/apercus.js', ['calculerApercus']],
+  ['src/logique/rivales/rivale.js', ['deciderRivale']], ['src/logique/rivales/estimateurs.js', ['estimer']],
+  ['src/logique/rivales/azur.js', []], ['src/logique/rivales/donnees.js', []],
+  ['src/logique/evolution/expression.js', ['etapeExpression']], ['src/logique/evolution/marques.js', ['evaluerMarques']],
+  ['src/logique/evolution/pioche.js', ['ouvrirPioche']], ['src/logique/evolution/apercus-cartes.js', ['apercuCarte']],
+  ['src/logique/evolution/genome.js', []], ['src/logique/evolution/alleles.js', []],
+  ['src/logique/lieux/objectifs.js', ['goal', 'estimerAvancement']],
+  ['src/jeu/fantome.js', ['lancerFantome', 'avancerFantome', 'resultatFantome', 'ecrireFantome', 'annulerFantome']],
+  ['src/jeu/campagne.js', ['LIEUX_ACTE_I', 'creerCampagne', 'partieDuLieu', 'finirLieu', 'rejouer']],
+  ['src/jeu/automates/expert.js', []], ['src/jeu/automates/inerte.js', []],
+  ['src/interface/automates/politique-detour.js', []], ['src/interface/automates/politique-contact.js', []],
+  ['src/interface/automates/politique-lampe.js', []],
+];
+
+test('souches (J2, § 3.11) : chaque fichier neuf des autres lots existe et exporte ses noms', async () => {
+  for (const [chemin, noms] of SOUCHES) {
+    assert.ok(existsSync(join(RACINE, chemin)), chemin);
+    const m = await import(pathToFileURL(join(RACINE, chemin)).href);
+    for (const nom of noms) assert.ok(nom in m, `${chemin} : ${nom}`);
+    assert.ok(Object.keys(m).length > 0, `${chemin} : au moins un export`);
+  }
+});
+
+test('souches (J2, § 3.11) : chaque souche rend sa valeur neutre, et les points d\'appel ont la leur', async () => {
+  const imp = c => import(pathToFileURL(join(RACINE, c)).href);
+  const { creerPartie, avancerPartie, mondeDe } = await imp('src/jeu/partie.js');
+  const P = creerPartie({ scene: 'contact' }, { graine: 1 }); avancerPartie(P, 3, { auDela: true });
+  const monde = mondeDe(P), N = monde.N;
+  const { empreinteMonde } = await imp('src/logique/monde.js');
+  const e0 = empreinteMonde(monde);
+  const c = await imp('src/logique/contact.js');
+  assert.deepEqual(c.releverEpisodes([]), { episodes: [], figes: [] });
+  c.etapeContacts(monde);
+  (await imp('src/logique/territoire.js')).calculerTerritoire(monde, 1);
+  const h = await imp('src/logique/humeur.js'); h.humeurFinDePouls(monde);
+  const o = await imp('src/logique/observateur.js'); o.effetsDates(monde); o.accumuler(monde); o.finDeRonde(monde);
+  const a24 = new Float32Array(24); (await imp('src/logique/apercus.js')).calculerApercus(monde, 1, a24);
+  assert.ok(a24.every(v => v === 0), 'calculerApercus : sortie intacte');
+  const s8 = new Int32Array(8); assert.equal((await imp('src/logique/rivales/rivale.js')).deciderRivale(monde, 2, s8), 0, 'deciderRivale : rien');
+  const g5 = new Float64Array(5); (await imp('src/logique/rivales/estimateurs.js')).estimer(monde, 2, null, g5);
+  assert.ok(g5.every(v => v === 0), 'estimer : sortie à 0');
+  (await imp('src/logique/evolution/expression.js')).etapeExpression(monde);
+  (await imp('src/logique/evolution/marques.js')).evaluerMarques(monde);
+  const ap = new Uint16Array(N); (await imp('src/logique/evolution/apercus-cartes.js')).apercuCarte(monde, 0, ap);
+  assert.ok(ap.every(v => v === 0));
+  const ob = await imp('src/logique/lieux/objectifs.js');
+  assert.deepEqual(ob.goal(monde, 1), { id: 0, avancement: 0, progres: 0, cible: 0 });
+  assert.equal(ob.estimerAvancement(null, null, null, 10), 0);
+  assert.equal(empreinteMonde(monde), e0, 'les souches ne changent rien au monde');
+  // points d'appel (§ 3.11) : posés une fois, gelés, de valeur neutre
+  const A = monde.appels;
+  assert.ok(Object.isFrozen(A), 'monde.appels est gelé après installerRegles');
+  assert.deepEqual(Object.keys(A).sort(), ['arbitrageNaissance', 'bordFige', 'bornesVeines', 'demandeContact', 'departOnde', 'facteurEntretien',
+    'fonteRendre', 'naissancePermise', 'parametresCellule', 'pointsPointe', 'solDe', 'versementPoussee'].sort());
+  assert.equal(A.bordFige, null);
+  assert.equal(A.naissancePermise(monde, 1, 0), true);
+  assert.equal(A.arbitrageNaissance(monde, 0, 1, 2), 1);
+  assert.equal(A.facteurEntretien(monde, 0), 1);
+  assert.equal(A.pointsPointe(monde, 1, 0, 0), 0);
+  assert.equal(A.pointsPointe(monde, 1, 0, -1), 1, 'cible −1 : le facteur de gd');
+  const b = new Float64Array([1, 2]); A.bornesVeines(monde, b); assert.deepEqual([...b], [1, 2], 'bornesVeines neutre : les valeurs du J1 passées');
+  const org = monde.organismes[1], H = org.etat.coeurs[0];
+  assert.equal(A.departOnde(monde, org, 0, H), H.cellule, 'departOnde : la cellule du cœur');
+  const diag = new Float64Array(N), rhs = new Float64Array(N);
+  A.demandeContact(monde, diag, rhs); A.versementPoussee(monde, rhs);
+  assert.ok(diag.every(v => v === 0) && rhs.every(v => v === 0));
+});

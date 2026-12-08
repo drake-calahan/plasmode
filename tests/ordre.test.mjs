@@ -426,3 +426,33 @@ test('cap continu : la cellule née prend le cap de sa mère et l\'écart e + ca
   mourir(monde, org, j);
   assert.deepEqual([monde.capX[j], monde.capY[j], monde.ecart[j]], [0, 0, 0]);
 });
+
+// ---- Ordre du tic du J2 (cahier du jalon 2, § 3.2) ----
+
+test('ordre du J2 : les étapes neuves à leur place, avec leurs congruences (§ 3.2)', () => {
+  const monde = creerMonde({ largeur: 30, hauteur: 20, graine: 3 });
+  installerRegles(monde);
+  const etapes = monde.etapes.map(e => e.nom);
+  assert.deepEqual(etapes, ['jetons', 'commandes', 'lieu', 'pouls', 'pointes', 'transport', 'veines', 'tissu', 'croissance', 'morts',
+    'enterrer', 'coeurs', 'mucus', 'gisements', 'intentions', 'contacts', 'structuresDues', 'structures', 'territoires', 'rivales',
+    'objectifs', 'bilans', 'finDePouls', 'observateur']);
+  const e = nom => monde.etapes.find(x => x.nom === nom);
+  assert.deepEqual([e('contacts').periode, e('contacts').phase], [10, 1], 'contacts au tic ≡ 1');
+  assert.deepEqual([e('finDePouls').periode, e('finDePouls').phase], [60, 59], 'expression, marques, aperçus et Humeur en fin de pouls');
+  assert.equal(e('lieu').periode, 1); assert.equal(e('observateur').periode, 1);
+});
+
+test('ordre du J2 : avec deux organismes, la passe de l\'organisme 1 suit les contacts du tic ≡ 1, celle du 2 tombe au tic ≡ 3 ; territoires après chaque passe, rivales au tic ≡ 2o (J2-04)', () => {
+  const { monde } = sceneDeuxOrganismes({ graine: 3 });
+  const vus = [];
+  for (const nom of ['contacts', 'structures', 'territoires', 'rivales']) {
+    const x = monde.etapes.find(s => s.nom === nom), f = x.fonction;
+    x.fonction = m => { vus.push([m.tic, nom]); return f(m); };
+  }
+  for (let t = 0; t < 20; t++) avancer(monde);
+  const au = tic => vus.filter(v => v[0] === tic).map(v => v[1]);
+  assert.deepEqual(au(1).filter(n => n !== 'rivales'), ['contacts', 'structures', 'territoires']);
+  assert.deepEqual(au(11).filter(n => n !== 'rivales'), ['contacts', 'structures', 'territoires']);
+  assert.ok(au(3).includes('structures') && au(3).includes('territoires') && !au(3).includes('contacts'));
+  assert.ok(!au(2).includes('contacts'));
+});

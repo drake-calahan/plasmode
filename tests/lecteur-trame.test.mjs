@@ -105,7 +105,7 @@ test('lecteur : aller-retour fabrique → lecteur, champ par champ', () => {
 
 test('fabrique : les octets sont aux décalages du § 3.5 (relus sans le lecteur, petit-boutistes)', () => {
   const t = fabriquerTrame(RICHE), o = new DataView(t), n = N;
-  assert.equal(t.byteLength, 59 * n + 9788);
+  assert.equal(t.byteLength, 63 * n + 13812, 'refondu au J2 (cahier du jalon 2, § 3.5) : 63·N + 13 812 octets, au J1 59·N + 9 788');
   assert.deepEqual([0, 4, 8, 12, 16].map(a => o.getUint32(a, true)), [125, 2, W, H, 10]);
   const i = id(2, 3);
   assert.equal(o.getFloat32(20 + 16 * i + 4, true), f32(0.5 + 2 / 16), 'sat de (2, 3)');
