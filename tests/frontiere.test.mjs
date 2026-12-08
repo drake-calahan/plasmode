@@ -558,7 +558,7 @@ test('souches (J2, § 3.11) : chaque souche rend sa valeur neutre, et les points
   const A = monde.appels;
   assert.ok(Object.isFrozen(A), 'monde.appels est gelé après installerRegles');
   assert.deepEqual(Object.keys(A).sort(), ['arbitrageNaissance', 'bordFige', 'bornesVeines', 'demandeContact', 'departOnde', 'facteurEntretien',
-    'fonteRendre', 'naissancePermise', 'parametresCellule', 'pointsPointe', 'solDe', 'versementPoussee'].sort());
+    'fonteRendre', 'masqueDescente', 'naissancePermise', 'parametresCellule', 'pointsPointe', 'solDe', 'versementPoussee'].sort());
   assert.equal(A.bordFige, null);
   assert.equal(A.naissancePermise(monde, 1, 0), true);
   assert.equal(A.arbitrageNaissance(monde, 0, 1, 2), 1);
@@ -566,6 +566,8 @@ test('souches (J2, § 3.11) : chaque souche rend sa valeur neutre, et les points
   assert.equal(A.pointsPointe(monde, 1, 0, 0), 0);
   assert.equal(A.pointsPointe(monde, 1, 0, -1), 1, 'cible −1 : le facteur de gd');
   const b = new Float64Array([1, 2]); A.bornesVeines(monde, b); assert.deepEqual([...b], [1, 2], 'bornesVeines neutre : les valeurs du J1 passées');
+  // (décision 58 du § 0.10 : masqueDescente, veines.js ; neutre, il n'écrit rien dans le facteur des arêtes)
+  const fd = new Float64Array(4 * N).fill(1); A.masqueDescente(monde, 1, fd); assert.ok(fd.every(v => v === 1), 'masqueDescente neutre : facteur 1');
   const org = monde.organismes[1], H = org.etat.coeurs[0];
   assert.equal(A.departOnde(monde, org, 0, H), H.cellule, 'departOnde : la cellule du cœur');
   const diag = new Float64Array(N), rhs = new Float64Array(N);
