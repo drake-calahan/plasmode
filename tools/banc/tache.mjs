@@ -4,6 +4,10 @@
 // capture la première sortie de « tache », celle de « tenu », le premier retour de « tache » après une autre ligne, et la
 // fin (88 s de jeu). « lire » ne doit jamais paraître.
 //   powershell -ExecutionPolicy Bypass -File tools\banc.ps1 -Script tools\banc\tache.mjs -Requete "mute"
+// `&pref=partie2` (arbitrages du cinquième contrôle du lot C, point 1) : la préférence est posée à l'état que laisse une
+// première partie jouée sans Appel vers une tache (["appel","deuxJetons","atteint","lentille"], relevé en Node avec le
+// carnet de cette version), plus l'entrée « tache » qu'une version précédente écrivait dès l'affichage : c'est la partie
+// rejouée après une défaite. « tache » doit sortir, et « lire » jamais.
 const attendre = ms => new Promise(r => setTimeout(r, ms));
 export default async (a) => {
   const origine = new URL(await a.eval('location.href')).origin;
@@ -16,7 +20,9 @@ export default async (a) => {
     for (let k = 0; k < 40 && !(await a.eval('!!window.__v2')); k++) await attendre(250);
   };
   await aller();
-  await a.eval("try { localStorage.removeItem('plasmode.v2.conseils'); } catch (e) {} 1");
+  const partie2 = new URL(await a.eval('location.href')).searchParams.get('pref') === 'partie2';
+  const PARTIE2 = JSON.stringify(['appel', 'deuxJetons', 'atteint', 'lentille', 'tache']);
+  await a.eval(partie2 ? `try { localStorage.setItem('plasmode.v2.conseils', ${JSON.stringify(PARTIE2)}); } catch (e) {} 1` : "try { localStorage.removeItem('plasmode.v2.conseils'); } catch (e) {} 1");
   await aller();
   const touche = (type, x, y) => a.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1, radiusX: 4, radiusY: 4, force: 1 }] });
   async function toucher(x, y) { await touche('touchStart', x, y); await attendre(70); await touche('touchEnd', x, y); await attendre(250); }
@@ -41,15 +47,16 @@ export default async (a) => {
     if (texte !== precedent) {
       journal.push({ s: Math.round(s * 10) / 10, tic: i.tic, texte });
       const tache = /Une tache/.test(texte), tenu = /déjà tenu/.test(texte), lecture = /Appui long/.test(texte);
-      if (tache && vus.tache === 0) await a.shot(`j1-tache-sort-${i.tic}`);
-      if (tache && autre && !vus.retour) { vus.retour = true; await a.shot(`j1-tache-retour-${i.tic}`); }
-      if (tenu && vus.tenu === 0) await a.shot(`j1-tache-tenu-${i.tic}`);
+      if (tache && vus.tache === 0) await a.shot(`${partie2 ? 'j1-tache-p2' : 'j1-tache'}-sort-${i.tic}`);
+      if (tache && autre && !vus.retour) { vus.retour = true; await a.shot(`${partie2 ? 'j1-tache-p2' : 'j1-tache'}-retour-${i.tic}`); }
+      if (tenu && vus.tenu === 0) await a.shot(`${partie2 ? 'j1-tache-p2' : 'j1-tache'}-tenu-${i.tic}`);
       if (tache) vus.tache++; if (tenu) vus.tenu++; if (lecture) vus.lire++;
       if (vus.tache > 0 && !tache) autre = true;
     }
     precedent = texte;
     await attendre(700);
   }
-  await a.shot('j1-tache-fin');
-  return { vus, journal, erreurs: await lire('window.__errs || []') };
+  const nom = partie2 ? 'j1-tache-p2' : 'j1-tache';
+  await a.shot(`${nom}-fin`);
+  return { pref: partie2 ? 'partie2' : 'effacee', preference: await lire("localStorage.getItem('plasmode.v2.conseils')"), vus, journal, erreurs: await lire('window.__errs || []') };
 };
