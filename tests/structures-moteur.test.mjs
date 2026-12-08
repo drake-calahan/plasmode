@@ -226,6 +226,22 @@ test('R2 : la passe n\'alloue rien après la 300e même quand la boucle des cell
   assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout)`);
 });
 
+// R2, neuvième reste (décision 60, boucle de 30 sous charge après les corrections ci-dessus) : un essai sur 30 de la seconde
+// série a échoué, « médiane 16 octets par passe sans événement ». Le délai imposé de 100 ms le reproduit une partie sur
+// deux environ (16 octets à chaque passe dès la passe 157 ou 219, jusqu'à la fin) : etatSites (sites.js), appelée une
+// fois par passe, n'était jamais compilée (marquée 5 et 43 fois, jamais compilée, deux journaux --trace-opt), et lisait
+// dans l'interpréteur les réserves des cellules des gisements, des décimaux mis en boîte dès qu'un gisement est entamé.
+// %NeverOptimizeFunction(etatSites) (ni compilée, ni fondue dans son appelant) la laisse à l'interpréteur pour toute la
+// partie : avant la correction, « 590 passes sur 590, 2 936 248 octets », 5 792 octets par passe, sur 1 000 passes.
+test('R2 : la passe n\'alloue rien après la 300e même quand l\'état des gisements (etatSites) n\'est jamais compilé (décision 60)', () => {
+  const P = `const { etatSites: e0 } = await import('./src/logique/structures/sites.js'); %NeverOptimizeFunction(e0);\n`
+    + PARTIE.replace('while (passes < 1000)', 'while (passes < 600)');
+  const { apres, nonNuls, octetsApres, mediane } = processus(P);
+  assert.ok(apres >= 250, `${apres} passes sans événement après la 300e`);
+  assert.equal(mediane, 0, `médiane ${mediane} octets par passe sans événement`);
+  assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout)`);
+});
+
 test('la chauffe du moteur ne change rien à ce que la reconnaissance trouve', () => {
   // le même dessin, d'abord sans chauffe (premier monde du processus), puis avec (la chauffe a lieu à son installation)
   const r = processus(`
