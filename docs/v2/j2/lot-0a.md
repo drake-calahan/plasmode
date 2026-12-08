@@ -519,3 +519,88 @@ dans ces fichiers et l'essai des souches (ci-dessous) y échouent. Sur 9e115d4, 
    (chauffe des commandes).
 6. **Mort d'une branche entière** : une cellule rendue seule de son organisme rend tout au sol (règle « seule » du J1),
    pas 0,8. Proposition : garder.
+
+## Second passage (08/12) — tâche 7 : Merci, Traiter, cœur tué hors de Traiter, refuge (§ 7.2, J2-09, J2-10 a à d)
+
+### Ce qui est fait
+
+- `src/logique/traiter.js` remplace la souche. Il exporte `MERCI` (pas 6, durée 180 tics, richesse du lysat 2,
+  Humeur d'Épargner +3), `installerTraiter`, `evaluerMercis`, `finirMercis`, `aMerci`, `traiter` et `marquesDeLActe`.
+- **Merci** : `evaluerMercis` est appelée par contact.js après la boucle de tenue et de pression, avant la phase 2.
+  Après 6 pas de contact sous pression, la merci est posée : ligne de `monde.etatJ2.mercis` avec fin = t + 180 et
+  événement `coeurAMerci`. Un pas sans pression remet le compte à zéro. À l'étape 'lieu' (`finirMercis`), la merci
+  arrivée à fin est levée avec `merciLeve`.
+- **Dévorer** : chaque cellule devient lysat (réserve + matière, richesse max(r, 2), pertes au détritus). Les trésors
+  vont au sol. On publie `devore`, puis `organismeMort`. Les lignes du vaincu sont libérées, et `devoresAPorter` est
+  incrémenté si c'est le joueur qui dévore.
+- **Épargner** : Humeur max(H + 3 ; 3) (cause 'epargner'). Les Morsures de l'attaquant sur le vaincu sont levées,
+  et leur jeton est verrouillé 60 tics. On pose `epargnee`, on libère la ligne et on publie `epargne`.
+- Refus : 14 (pas à merci), 1 (acte fermé par le lieu), 15 (déjà épargnée). Aucun ne change l'état.
+- `coeur.js` (`tuerCoeur`) : le rang de cœur des mercis suit le retrait. La merci d'un cœur mort passe à coeur −1, puis
+  elle est levée.
+- `regles.js` : `installerTraiter` est appelé. L'étape 'lieu' passe par `etapeLieu` (effets datés, puis
+  `finirMercis`). Les marques de l'acte (faits 17 et 5) sont posées dans `etapeObservateur`. La liste des étapes ne
+  change pas.
+- `trame.js` : le champ 28 écrit VIDE pour une ligne qui compte encore (fin < 0).
+- `docs/v2/modele.md` : nouveau § 3.14 « La merci et Traiter » ; la ligne traiter du tableau des commandes est mise à jour.
+- Refuge (R7, décision 33) : les cas tournent tels quels. Le cœur tué au contact ou par coupe, le relais, le refuge
+  simultané du joueur et d'un rival, deux cœurs rivaux et l'absence de voisine éligible sont gardés par
+  `tests/coeur-tue.test.mjs`.
+
+### Essais vus en échec (8ca26d8, avant le code)
+
+- `tests/traiter.test.mjs` : les 10 essais échouaient. J2-10 a : merci au 6e pas, levée, remise à zéro. J2-10 a,
+  reprise : compte dans l'empreinte. Rang suivi au retrait du cœur. J2-10 b : refus. J2-10 c : Dévorer, lysat, trésors,
+  matière à 1e-12. J2-10 d : Humeur 3 / 8 / 10, Morsure levée et verrou. Épargner et veine. Marques de l'acte.
+  Dévorer par un rival.
+- `tests/coeur-tue.test.mjs` : 1 essai sur 7 échouait (Dévorer n'applique pas le refuge). Les 6 autres passaient
+  déjà, car R7 est sur v2.
+- Mutations essayées après le code (copie dans le dossier de travail), toutes prises par les essais :
+  - compte caché dans `monde.travail` ;
+  - pas de mise à jour du rang dans tuerCoeur ;
+  - drapeau de l'acte non posé ;
+  - lysat à richesse 1 ;
+  - Morsure retirée sans verrou.
+
+### Commits
+
+8ca26d8 (essais), e5678b8 (code), 15d861f (modele.md), et ce rapport.
+
+### Mesures (sous charge)
+
+- Coût, scène contact (graine 1, morsure [0,1], 600 tics après 600). Aucune merci ne survient dans cette scène.
+  - Témoin edd7a05 : 0,139 et 0,198 ms par tic.
+  - Après : 0,149 et 0,139 ms par tic.
+  - Charge 8,97 : c'est du bruit de charge.
+- Matière à 1e-12 avant et après Dévorer (J2-10 c).
+- `npm test` en 4 tranches sous `nice -n 19` :
+  - témoin edd7a05 (copie par git archive) : 992 essais, 21 échecs ;
+  - après : 1 009 essais, 21 échecs ;
+  - les listes d'échecs sont identiques (diff vide), et ce sont les 21 du rapport de la tâche 6 ;
+  - charge 4,73 en fin de passe.
+- `npm run verifier` : « vérification : 156 fichiers, syntaxe correcte ».
+
+### Écarts et choix
+
+- Un `lieu.actes` vide ouvre les deux actes, car le chargeur L ne recopie pas `actes`. Le refus 1 n'apparaît que si
+  la liste est donnée et ne contient pas l'acte.
+- La richesse du lysat de Dévorer est max(r, 2). Une cellule déjà plus riche le reste.
+- Les 4 lignes de merci servent aussi au compte des pas, avec fin = −1. Sans ligne libre, une nouvelle paire attend.
+- Épargner par le joueur libère la merci sans `merciLeve`, car l'acte la clôt.
+- La merci d'un cœur mort (hors Traiter) est levée avec `merciLeve`, coeur −1.
+- `devoresAPorter` ne compte que les Dévorer du joueur.
+- La merci exige un cœur vivant (coeur ≥ 0).
+- Les marques de l'acte sont dans l'étape observateur plutôt qu'une étape propre. ordre.test fige la liste des étapes
+  du J2.
+- Le cas d'une cellule vivante isolée sans maigreur, hors cœur, n'est pas éprouvé à part.
+- Défaut 4 de la contre-épreuve (reste d'une Poussée perdu à la mort du cœur) : toujours ouvert, hors de cette tâche.
+
+### Au directeur
+
+1. **Actes du lieu** : faut-il recopier `lieu.actes` dans le chargeur L ? Proposition : oui, avec ['devorer',
+   'epargner'] par défaut, puis retirer la règle « liste vide = tout ouvert ».
+2. **Traiter par un rival** : un rival vainqueur doit-il passer le contrôle des actes du lieu ? Le code l'applique
+   aussi aux rivaux. Proposition : garder, les actes fermés le sont pour tous.
+3. **Plus de 4 paires sous pression** : une cinquième paire attend une ligne libre. Proposition : garder 4 (taille
+   figée par la trame) et le dire au cahier.
+4. **Défaut 4 de la contre-épreuve** : à confier à la tâche qui touche la Poussée.
