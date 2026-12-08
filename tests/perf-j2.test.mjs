@@ -143,6 +143,10 @@ test('alloc et desopt acceptent les scènes contact et duelMiroir', async () => 
   for (const scene of ['contact', 'duelMiroir']) {
     const r = lancer([outil('alloc.mjs'), '--scene', scene, '--chauffe', '20', '--tics', '20', '--profil', '0'], ['--expose-gc']);
     assert.match(r.stdout, /le tic seul/, `alloc ${scene}`);
+    // J2-43 (b) : les événements du tic seul se comptent (rejeu déterministe de la même partie), et le seuil s'en déduit
+    const m = r.stdout.match(/événements du tic seul \(rejeu\) : (\d+) du corps, (\d+) des structures ; seuil \(J2-43 b\) : (\d+) octets/);
+    assert.ok(m, `alloc ${scene} : compte des événements et seuil`);
+    assert.equal(Number(m[3]), 16384 + 100 * Number(m[1]) + 1024 * Number(m[2]));
   }
   const { desoptimisations } = await import('../tools/desopt.mjs');
   for (const scene of ['contact', 'duelMiroir']) assert.ok(Array.isArray(desoptimisations({ scene, tics: 30, apres: 0 })), `desopt ${scene}`);
