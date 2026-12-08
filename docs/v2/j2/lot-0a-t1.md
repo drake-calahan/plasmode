@@ -53,7 +53,7 @@ pour chaque module de la « Base du J2 »).
   - État simple `org.etatJ2` : souche, epargnee, jetons, telegraphes, feuille, etc.
   - Tout cet état est dans l'instantané, l'état creux (format VERSION 2, la version 1 se lit toujours) et l'empreinte.
   - L'empreinte ne compte la part J2 que quand elle s'écarte de sa valeur de chargement (`monde.neutreJ2`). C'est
-    pourquoi l'empreinte du J1 est inchangée : tests/arene.test.mjs rejoue j1-01-g1, tic 600 = 1552108506 et
+    pourquoi l'empreinte du J1 est inchangée : tests/jumelle.test.mjs rejoue j1-01-g1 (partie neuve et état du J1 relu), tic 600 = 1552108506 et
     tic 1200 = 4252065937.
 - **Étapes et points d'appel (§ 3.2, § 3.11)** :
   - src/logique/appels.js définit les 12 points d'appel : arbitrageNaissance, bordFige, bornesVeines, demandeContact,
@@ -180,7 +180,7 @@ début de la mesure, plus de 1,5. Elles n'ont pas valeur de verdict.
 | restaurerPartie d'un état de versionEtat 1 | atteint | — | jumelle.test.mjs |
 | L'état déclaré neuf compte dans l'empreinte, l'instantané et l'état creux ; il vaut 0 à la création | atteint (chaque champ muté) | — | jumelle.test.mjs |
 | Souches : chaque fichier neuf exporte ses noms et rend sa valeur neutre ; points d'appel gelés et neutres | atteint | — | frontiere.test.mjs |
-| Empreinte du J1 inchangée | tic 600 = 1552108506, tic 1200 = 4252065937 | — | tests/arene.test.mjs |
+| Empreinte du J1 inchangée | tic 600 = 1552108506, tic 1200 = 4252065937 | — | tests/jumelle.test.mjs (restaurerPartie d’un état de versionEtat 1) |
 | Redessin de l'écran (J1-21) | aucun panneau, trames 400 : 49,7 o (seuil 96) ; trames 1 000 : 22,5 ; lecture sur flocon : 107,9 (seuil 256) ; question : 39,7 | — | `node --expose-gc --no-concurrent-recompilation --min-semi-space-size=64 tests/aides/allocations-ecran.mjs 2000 [panneau] --debut 400 --court` |
 | Coût par tic avant et après | voir ci-dessous | 1,62 → 1,27 | script entrelacé (ci-dessous) |
 
