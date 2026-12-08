@@ -8,7 +8,8 @@
 // porte (32 au plus).
 //
 // Événements. Les événements du monde (monde.evenements, objets) sont codés en entiers (§ 3.6) dans une file circulaire de
-// FILE_MAX événements, dans leur ordre ; ceux d'un autre organisme que le joueur (org 2 à 4) n'entrent pas dans la trame.
+// FILE_MAX événements, dans leur ordre ; ceux du J1 d'un autre organisme que le joueur (org 2 à 4) n'entrent pas dans la
+// trame ; ceux du J2 (22 à 37, cahier du jalon 2, § 3.6) y entrent pour tout organisme.
 // Une trame porte les 32 plus anciens de la file qui n'ont pas été validés. validerEvenements(E, n) retire de la file les n
 // premiers, quand la trame qui les porte a été prise par le lecteur : une trame publiée et remplacée sans avoir été prise
 // (sautée) ne valide rien, et la suivante porte donc ses événements en tête, dans l'ordre (protocole du § 3.1). Ce qui
@@ -21,11 +22,22 @@
 // (numéro du monde − 1) ; les cibles en attente des jetons ; les tronçons épais recopiés de org.troncons (rangés par la
 // passe des structures : structures/installation.js, rangerTroncons). E.structuresTronquees compte les trames qui ont
 // laissé des structures visibles hors des 64 lignes.
+//
+// J2 (cahier du jalon 2, § 3.5 ; docs/v2/trame.md) : masque de pénombre — les champs 1, 2, 3, 5, 6, 20 et 21 ne portent
+// une autre souche que sur les cellules révélées à l'organisme 1 (0 ailleurs, le mur à 255 aux champs 3 et 20) ; un
+// gisement sansTache (monde.etatJ2.sansTache) n'a pas de tache floue au champ 8 tant qu'il n'est pas révélé ; les champs
+// 20 à 35 sont écrits depuis l'état déclaré du J2 (monde.etatJ2, org.etatJ2 et les champs j2) ; le champ 22 n'est écrit
+// que par une trame republiée (partie.js, republierTrame : E.republiee), 0 dans la trame d'un tic.
 
 import {
   disposition, EN_TIC, EN_POULS, EN_W, EN_H, EN_VIVANTES, PROPRIO_MUR, VIDE, GI_LIGNES, TA_LIGNES, EP_LIGNES, JE_LIGNES, CO_LIGNES,
   ST_LIGNES, TR_LIGNES, TR_LARGEUR, EV_LIGNES, EVENEMENTS, COMMANDES, GENRES, TYPES_STRUCTURE, CLASSES_STRUCTURE, CAUSES_PERTE,
   CAUSES_DEPLACEMENT, DEBORDEMENTS, OBJECTIFS, REPU_PROVISOIRE, cleSelection, coderStructure, coderEtat, coderTenu,
+  ACTES_SORT, GENRES_ANNONCE, CAUSES_HUMEUR, SO_LARGEUR, SO_LIGNES, IA_LARGEUR, IA_LIGNES, FE_LARGEUR, FE_LIGNES, 
+  AN_LARGEUR, AN_LIGNES, PO_LARGEUR, PO_LIGNES, ME_LIGNES, MC_LARGEUR, CI_LIGNES, CI_PREMIERE, TB_LARGEUR, TB_CRAN, TB_CURIOSITE,
+  TB_PHI_COEUR, TB_VERROU, PI_LARGEUR, PI_CARTES, PI_CARTE_LARGEUR, PI_FOCUS, PI_LOCUS_ATTENTE, PI_ALLELE_ATTENTE, AC_LARGEUR,
+  AC_PROGRESSION, AC_PERTE, PA_REPUBLIEE, AF_LARGEUR, SA_LARGEUR, SA_LIGNES, MA_LARGEUR, PF_LARGEUR, CT_LIGNES, EJ_LARGEUR,
+  EJ_LIGNES, JJ_PREMIERE, JJ_LIGNES, SO_VIVANT,
 } from './trame-format.js';
 import { plafondCoeur } from './coeur.js';
 import { tache } from './sol.js';
@@ -47,6 +59,8 @@ function vues(tampon, d) {
   // les cellules du joueur à la dernière écriture de ce tampon : ailleurs, ses champs 2, 5 et 19 sont déjà à zéro (1 au
   // départ : la première écriture remet tout à zéro, quel que soit le contenu du tampon)
   v.joueurAvant = new Uint8Array(d.N).fill(1);
+  // champ 22 (fantôme et aperçu) : écrit par une trame republiée seulement ; remis à zéro ici, une fois par tampon
+  v.fantome.fill(0); v.fantomeSale = false;
   return v;
 }
 
@@ -77,7 +91,7 @@ export function creerEcrivain(monde, tampons) {
   const maxPistes = monde.organismes[1] && monde.organismes[1].structPistes ? (monde.organismes[1].structPistes.length / NF) | 0 : 1;
   return {
     monde, d, tampons, places: tampons.map(t => vues(t, d)),
-    file: new Int32Array(4 * FILE_MAX), debut: 0, fin: 0, lus: 0, perdus: 0, structuresTronquees: 0,
+    file: new Int32Array(4 * FILE_MAX), debut: 0, fin: 0, lus: 0, perdus: 0, structuresTronquees: 0, republiee: 0,
     cles: new Float64Array(maxPistes), pistes: new Int32Array(maxPistes), compteCorps: new Int32Array(monde.N + 1),
     tache: { cx: 0, cy: 0, rayon: 0, classe: 0 },
     murs: Int32Array.from(listeMurs(monde)),
@@ -107,11 +121,11 @@ function ranger(E, type, a1, a2, a3) {
 
 // code l'événement e du monde (§ 3.6) et le range, s'il est du joueur (ou sans organisme)
 function coder(E, e, L) {
-  const org = e.org;
-  if (org !== undefined && org !== 0 && org !== 1) return;
-  const type = e.type;
+  const org = e.org, type = e.type;
   if (!aCle(EVENEMENTS, type)) return;
   const T = EVENEMENTS[type];
+  if (T >= 22) { coderJ2(E, e, T); return; }   // J2 : pour tout organisme
+  if (org !== undefined && org !== 0 && org !== 1) return;
   switch (type) {
     case 'gisementRevele': ranger(E, T, e.gisement - 1, org | 0, 0); break;
     case 'gisementAtteint': ranger(E, T, e.numero - 1, org | 0, 0); break;
@@ -143,6 +157,34 @@ function coder(E, e, L) {
   }
 }
 
+// le code d'une valeur donnée par son nom ou par son code (un nombre passe tel quel)
+const code = (table, x) => (typeof x === 'number' ? x | 0 : aCle(table, x) ? table[x] : 0);
+const milliemes = x => Math.round(1000 * (+x || 0));
+
+// code un événement du J2 (22 à 37 ; docs/v2/trame.md, table des événements) : les champs de l'objet publié portent les
+// noms des colonnes a1, a2, a3 de la table
+function coderJ2(E, e, T) {
+  switch (e.type) {
+    case 'coeurAMerci': ranger(E, T, e.coeur | 0, e.org | 0, e.attaquant | 0); break;
+    case 'sortAnnonce': ranger(E, T, e.org | 0, code(ACTES_SORT, e.acte), e.tEffet | 0); break;
+    case 'annonce': ranger(E, T, code(GENRES_ANNONCE, e.genre), e.tEffet | 0, e.cible | 0); break;
+    case 'intervention': ranger(E, T, e.genre | 0, e.cellules | 0, milliemes(e.matiere)); break;
+    case 'marque': ranger(E, T, e.categorie | 0, e.fait | 0, e.org | 0); break;
+    case 'piocheOuverte': ranger(E, T, e.cartes | 0, 0, 0); break;
+    case 'telegraphe': ranger(E, T, e.org | 0, e.genre | 0, e.tEffet | 0); break;
+    case 'poussee': ranger(E, T, e.org | 0, e.epingle | 0, milliemes(e.quantite)); break;
+    case 'retracte': ranger(E, T, e.org | 0, e.identite | 0, e.cellules | 0); break;
+    case 'entaille': ranger(E, T, e.org | 0, e.cellule | 0, 0); break;
+    case 'expression': ranger(E, T, e.org | 0, e.locus | 0, e.allele | 0); break;
+    case 'humeur': ranger(E, T, e.org | 0, e.valeur | 0, code(CAUSES_HUMEUR, e.cause)); break;
+    case 'devore': ranger(E, T, e.org | 0, e.par | 0, 0); break;
+    case 'epargne': ranger(E, T, e.org | 0, e.par | 0, 0); break;
+    case 'contactNoue': ranger(E, T, e.org | 0, e.autre | 0, 0); break;
+    case 'merciLeve': ranger(E, T, e.coeur | 0, e.org | 0, 0); break;
+    default: break;
+  }
+}
+
 /**
  * Écrit dans tampons[rang] la trame de l'état du monde après le tic monde.tic − 1 (§ 3.5) ; les événements publiés depuis
  * l'appel précédent sont d'abord codés dans la file. Rend le nombre d'événements portés (à valider par validerEvenements
@@ -155,31 +197,42 @@ export function ecrireTrame(E, rang) {
   for (let a = E.lus; a < ev.length; a++) coder(E, ev[a], monde.L);
   E.lus = ev.length;
   const tic = monde.tic - 1, { L: W, H, N, mur, proprio } = monde, org = monde.organismes.length > 1 ? monde.organismes[1] : null;
-  // 1. en-tête
+  // 1. en-tête (le compte des cellules vivantes, celles du joueur et les cellules révélées des autres souches, est fait par
+  // la passe sur la maille)
   let vivantes = 0;
-  for (let o = 1; o < monde.organismes.length; o++) vivantes += monde.organismes[o].n;
   const en = v.entete;
-  en[EN_TIC] = tic < 0 ? 0 : tic; en[EN_POULS] = tic < 0 ? 0 : Math.floor(tic / 60); en[EN_W] = W; en[EN_H] = H; en[EN_VIVANTES] = vivantes;
+  en[EN_TIC] = tic < 0 ? 0 : tic; en[EN_POULS] = tic < 0 ? 0 : Math.floor(tic / 60); en[EN_W] = W; en[EN_H] = H;
   // 2, 3, 5, 6, 19 : une passe sur la maille, dans l'ordre des indices (les tableaux du monde et de la trame sont lus et
   // écrits dans l'ordre de la mémoire) : propriétaire, pénombre, et, sur les cellules du joueur, cellules, veines et
   // concentration (0 ailleurs : remises à zéro d'abord) ; les corps déliés y sont comptés (champ 13)
-  const pr = v.proprio, ce = v.cellules, ve = v.veines, ph = v.phi, rv = v.revele, rs = v.resteSol;
+  const pr = v.proprio, ce = v.cellules, ve = v.veines, ph = v.phi, rv = v.revele, rs = v.resteSol, tt = v.territoire, ct = v.contact;
+  const terr = monde.territoire, contactN = monde.contactN;
   let maxCorps = 0;
   if (org !== null) {
     const m = monde.m, sat = monde.sat, ne = monde.ne, prov = monde.provision[0], phi = monde.phi[0], revele = org.revele, reserve = monde.reserve[0];
     const D = monde.D, Qm = monde.Qm[0], voisin = monde.voisin, vE = voisin[DIRECTION_ARETE[0]], vS = voisin[DIRECTION_ARETE[1]];
     const vSE = voisin[DIRECTION_ARETE[2]], vSO = voisin[DIRECTION_ARETE[3]];
     const corps = monde.corps, tDelie = monde.tDelie, compte = E.compteCorps, delies = tDelie !== undefined ? 1 : 0;
-    pr.set(proprio); rv.set(revele);
+    rv.set(revele);
+    // 3, 20, 21 : propriétaire, territoire et contact, sous le masque de pénombre (une autre souche sur une cellule révélée
+    // seulement ; le territoire du joueur partout)
+    if (terr !== undefined) {
+      for (let i = 0; i < N; i++) {
+        const p = proprio[i], vu = (p === 1) | (revele[i] === 1), t = terr[i];
+        pr[i] = vu === 1 ? p : 0; tt[i] = (t <= 1) | (revele[i] === 1) ? t : 0; ct[i] = vu === 1 && p !== 0 ? contactN[i] : 0;
+      }
+    } else { for (let i = 0; i < N; i++) { const p = proprio[i]; pr[i] = (p === 1) | (revele[i] === 1) ? p : 0; } tt.fill(0); ct.fill(0); }
     // (trois passes de peu de tableaux chacune plutôt qu'une seule : le code compilé garde ses tableaux en registres)
     for (let i = 0; i < N; i++) rs[i] = revele[i] === 1 ? reserve[i] : 0;
     const avant = v.joueurAvant;
+    // 2, 6 : cellules et concentration du joueur, et des autres souches sur les cellules révélées (masque de pénombre)
     for (let i = 0; i < N; i++) {
-      const j4 = 4 * i;
-      if (proprio[i] !== 1) {
+      const j4 = 4 * i, p = proprio[i];
+      if ((p !== 1) & ((p === 0) | (revele[i] === 0))) {
         if (avant[i] !== 0) { ce[j4] = 0; ce[j4 + 1] = 0; ce[j4 + 2] = 0; ce[j4 + 3] = 0; ph[i] = 0; }
         continue;
       }
+      vivantes++;
       const jeune = 1 - (tic - ne[i]) / 12;
       ce[j4] = m[i]; ce[j4 + 1] = sat[i]; ce[j4 + 2] = jeune > 0 ? jeune : 0; ce[j4 + 3] = prov[i];
       ph[i] = phi[i];
@@ -191,21 +244,26 @@ export function ecrireTrame(E, rang) {
     for (let lab = 1; lab <= nCorps; lab++) sansCoeur |= orgDe[lab] === 1 && avecCoeur[lab] === 0 ? 1 : 0;
     maxCorps = compterDelies(org.liste, delies === 1 && sansCoeur === 1 ? org.n : 0, corps, tDelie, compte);
     for (let i = 0; i < N; i++) {
-      const j4 = 4 * i, j8 = 8 * i;
-      if (proprio[i] !== 1) {   // (chaque octet de la trame est écrit une fois au plus : la trame est bornée par la mémoire)
+      const j4 = 4 * i, j8 = 8 * i, p = proprio[i];
+      if ((p !== 1) & ((p === 0) | (revele[i] === 0))) {   // (chaque octet de la trame est écrit une fois au plus : la trame est bornée par la mémoire)
         if (avant[i] !== 0) { ve[j8] = 0; ve[j8 + 1] = 0; ve[j8 + 2] = 0; ve[j8 + 3] = 0; ve[j8 + 4] = 0; ve[j8 + 5] = 0; ve[j8 + 6] = 0; ve[j8 + 7] = 0; avant[i] = 0; }
         continue;
       }
       avant[i] = 1;
-      const e1 = proprio[i + vE] === 1, e2 = proprio[i + vS] === 1, e3 = proprio[i + vSE] === 1, e4 = proprio[i + vSO] === 1;
+      const e1 = proprio[i + vE] === p, e2 = proprio[i + vS] === p, e3 = proprio[i + vSE] === p, e4 = proprio[i + vSO] === p;
       ve[j8] = e1 ? D[j4] : 0; ve[j8 + 1] = e2 ? D[j4 + 1] : 0; ve[j8 + 2] = e3 ? D[j4 + 2] : 0; ve[j8 + 3] = e4 ? D[j4 + 3] : 0;
       ve[j8 + 4] = e1 ? Qm[j4] : 0; ve[j8 + 5] = e2 ? Qm[j4 + 1] : 0; ve[j8 + 6] = e3 ? Qm[j4 + 2] : 0; ve[j8 + 7] = e4 ? Qm[j4 + 3] : 0;
     }
-  } else { pr.set(proprio); rv.fill(0); rs.fill(0); ce.fill(0); ve.fill(0); ph.fill(0); v.joueurAvant.fill(0); }
+  } else {
+    pr.set(proprio); rv.fill(0); rs.fill(0); ce.fill(0); ve.fill(0); ph.fill(0); v.joueurAvant.fill(0); tt.fill(0); ct.fill(0);
+    for (let o = 1; o < monde.organismes.length; o++) vivantes += monde.organismes[o].n;
+  }
+  en[EN_VIVANTES] = vivantes;
   const murs = E.murs;   // (les murs ne changent pas en cours de partie : leur liste est faite avec l'écrivain)
-  for (let a = 0; a < murs.length; a++) pr[murs[a]] = PROPRIO_MUR;
+  for (let a = 0; a < murs.length; a++) { pr[murs[a]] = PROPRIO_MUR; tt[murs[a]] = PROPRIO_MUR; }
   // 7, 8 : gisements révélés au joueur, taches des autres (numéros du lieu)
   const G = monde.etat.gisements, Rv = monde.etat.gisementsReveles, lieu = monde.etat.lieu, gi = v.gisements, ta = v.taches, sortieTache = E.tache;
+  const J2 = monde.etatJ2 !== undefined && monde.etatJ2.sansTache !== undefined ? monde.etatJ2 : null, sansTache = J2 !== null ? J2.sansTache : null;
   let ng = 0, nt = 0;
   if (G !== undefined) {
     for (let g = 1; g < G.length; g++) {
@@ -216,7 +274,8 @@ export function ecrireTrame(E, rang) {
         gi[o] = g - 1; gi[o + 1] = f.x; gi[o + 2] = f.y; gi[o + 3] = f.reste; gi[o + 4] = f.initial;
         gi[o + 5] = lieu ? lieu.gisements.debit[g] : 0; gi[o + 6] = coderTenu(tenu, f.rayon);
       } else {
-        if (nt >= TA_LIGNES) continue;
+        // (un gisement sansTache n'a pas de tache floue tant qu'il n'est pas révélé : cahier du jalon 2, § 3.7)
+        if (nt >= TA_LIGNES || (sansTache !== null && sansTache[g] === 1)) continue;
         tache(monde, g, sortieTache);
         const o = 5 * nt++;
         ta[o] = g - 1; ta[o + 1] = sortieTache.cx; ta[o + 2] = sortieTache.cy; ta[o + 3] = sortieTache.rayon; ta[o + 4] = sortieTache.classe;
@@ -293,7 +352,172 @@ export function ecrireTrame(E, rang) {
     const o = 4 * a, s = 4 * ((E.debut + a) % FILE_MAX), oui = a < nEv;
     evs[o] = oui ? f[s] : 0; evs[o + 1] = oui ? f[s + 1] : 0; evs[o + 2] = oui ? f[s + 2] : 0; evs[o + 3] = oui ? f[s + 3] : 0;
   }
+  // 23 à 35 : les champs du J2, depuis l'état déclaré
+  ecrireJ2(E, v, monde, org, tic, W);
   return nEv;
+}
+
+// Champs 23 à 35 (cahier du jalon 2, § 3.5 ; docs/v2/trame.md). Une ligne vide commence par VIDE (−1), le reste à 0.
+function ecrireJ2(E, v, monde, org, tic, W) {
+  // 22 : 0 dans la trame d'un tic (une republication du fantôme ou d'une carte l'a peut-être écrit dans ce tampon)
+  if (v.fantomeSale === true) { v.fantome.fill(0); v.fantomeSale = false; }
+  const J = monde.etatJ2, orgs = monde.organismes, nO = orgs.length, revele = org !== null ? org.revele : null;
+  // 23. souches : une ligne par numéro d'organisme ; une autre souche sans cellule révélée au joueur : ligne vide (Choix)
+  const so = v.souches;
+  for (let r = 0; r < SO_LIGNES; r++) {
+    const o = r + 1, b = SO_LARGEUR * r, x = o < nO ? orgs[o] : null;
+    let vues = 0;
+    if (x !== null && revele !== null) {
+      if (o === 1) vues = x.n;
+      else for (let a = 0; a < x.n; a++) vues += revele[x.liste[a]];
+    }
+    if (x === null || x.etatJ2 === undefined || vues === 0 && o !== 1) { so[b] = VIDE; for (let c = 1; c < SO_LARGEUR; c++) so[b + c] = 0; continue; }
+    const H0 = x.etat.coeurs !== undefined && x.etat.coeurs.length > 0 ? x.etat.coeurs[0] : null, per = x.P.periodePouls | 0;
+    const g = x.genome;
+    let merci = 0;
+    if (J !== undefined) for (let m = 0; m < J.mercis.length; m++) merci |= (J.mercis[m].org === o) & (J.mercis[m].fin > tic) ? 1 : 0;
+    let tresor = 0;
+    if (x.etat.coeurs !== undefined) for (let h = 0; h < x.etat.coeurs.length; h++) tresor += x.etat.coeurs[h].tresor[0];
+    so[b] = o; so[b + 1] = x.etatJ2.souche; so[b + 2] = per; so[b + 3] = H0 !== null ? H0.prochain - per : -1;
+    so[b + 4] = (g[0] & 3) | (g[1] & 3) << 2 | (g[2] & 3) << 4 | (g[3] & 3) << 6;
+    so[b + 5] = o === 1 ? 0 : x.humeur[0];
+    so[b + 6] = (x.n > 0 ? SO_VIVANT : 0) | (x.etatJ2.epargnee ? 2 : 0) | (merci << 3);
+    so[b + 7] = vues; so[b + 8] = x.etat.bilan !== undefined ? milliemes(x.etat.bilan.matiere[0]) : 0; so[b + 9] = milliemes(tresor);
+  }
+  // 24. intentions des autres souches : leurs épingles dont la cible est révélée au joueur (genre 1 ou 2, tEffet −1)
+  const ia = v.intentionsAutres;
+  let ni = 0;
+  for (let o = 2; o < nO && revele !== null; o++) {
+    const I = orgs[o].etat.intentions;
+    if (I === undefined) continue;
+    for (let a = 0; a < I.length && ni < IA_LIGNES; a++) {
+      const p = I[a];
+      if (revele[p.y * W + p.x] !== 1) continue;
+      const b = IA_LARGEUR * ni++;
+      ia[b] = o; ia[b + 1] = p.type; ia[b + 2] = p.x; ia[b + 3] = p.y; ia[b + 4] = 0; ia[b + 5] = -1;
+    }
+  }
+  for (let r = ni; r < IA_LIGNES; r++) { const b = IA_LARGEUR * r; ia[b] = VIDE; for (let c = 1; c < IA_LARGEUR; c++) ia[b + c] = 0; }
+  // 25. feuille des rivales (organismes 2 à 4) : leur feuille (org.etatJ2.feuille), 0 sans rivale
+  const fe = v.feuilles;
+  for (let r = 0; r < FE_LIGNES; r++) {
+    const x = r + 2 < nO ? orgs[r + 2] : null, F = x !== null && x.etatJ2 !== undefined ? x.etatJ2.feuille : null, b = FE_LARGEUR * r;
+    for (let c = 0; c < 5; c++) fe[b + c] = F !== null ? F.g[c] : 0;
+    fe[b + 5] = F !== null ? F.genre : 0; fe[b + 6] = F !== null ? F.x : 0; fe[b + 7] = F !== null ? F.y : 0;
+    fe[b + 8] = F !== null ? F.U : 0; fe[b + 9] = F !== null ? F.prix : 0;
+  }
+  if (J === undefined) return;
+  // 26. observateur et ses annonces
+  const ob = v.observateur, Ob = J.observateur, an = v.annonces;
+  ob[0] = Ob.points; ob[1] = Ob.niveau; ob[2] = Ob.plafond; ob[3] = Ob.finRonde; ob[4] = 0; ob[5] = 0; ob[6] = 0; ob[7] = Ob.vigilanceDepart;
+  for (let r = 0; r < AN_LIGNES; r++) {
+    const A = Ob.annonces[r], b = AN_LARGEUR * r;
+    an[b] = A.genre; an[b + 1] = A.tAnnonce; an[b + 2] = A.tEffet; an[b + 3] = A.fin; an[b + 4] = A.cible; an[b + 5] = A.cx;
+    an[b + 6] = A.cy; an[b + 7] = A.n; an[b + 8] = A.c0; an[b + 9] = A.c1; an[b + 10] = A.c2; an[b + 11] = A.etat;
+  }
+  // 27. poussées, une ligne par organisme
+  const po = v.poussees;
+  for (let r = 0; r < PO_LIGNES; r++) {
+    const Q = J.poussees[r], b = PO_LARGEUR * r;
+    po[b] = Q.org; po[b + 1] = Q.coeur; po[b + 2] = Q.epingle; po[b + 3] = Q.reste; po[b + 4] = Q.fin;
+  }
+  // 28. merci (ligne vide : org 0) puis les cicatrices actives (rayon > 0, fin > tic), dans l'ordre de l'état
+  const mc = v.mercisCicatrices;
+  for (let r = 0; r < ME_LIGNES; r++) {
+    const M = J.mercis[r], b = MC_LARGEUR * r;
+    if (M.org === 0) { mc[b] = VIDE; mc[b + 1] = 0; mc[b + 2] = 0; mc[b + 3] = 0; continue; }
+    mc[b] = M.org; mc[b + 1] = M.coeur; mc[b + 2] = M.fin; mc[b + 3] = M.attaquant;
+  }
+  let nc = 0;
+  for (let a = 0; a < J.cicatrices.length && nc < CI_LIGNES; a++) {
+    const C = J.cicatrices[a];
+    if (!(C.rayon > 0 && C.fin > tic)) continue;
+    const b = MC_LARGEUR * (CI_PREMIERE + nc++);
+    mc[b] = C.x; mc[b + 1] = C.y; mc[b + 2] = C.rayon; mc[b + 3] = C.fin;
+  }
+  for (let r = nc; r < CI_LIGNES; r++) { const b = MC_LARGEUR * (CI_PREMIERE + r); mc[b] = VIDE; mc[b + 1] = 0; mc[b + 2] = 0; mc[b + 3] = 0; }
+  // 29. tableau de bord et aperçus du joueur : les aperçus de la dernière fin de pouls (monde.travail.apercus, apercus.js),
+  // puis ses réglages
+  const tb = v.tableauBord, ap = monde.travail !== undefined ? monde.travail.apercus : undefined;
+  for (let c = 0; c < TB_LARGEUR; c++) tb[c] = ap !== undefined ? ap[c] : 0;
+  if (org !== null) {
+    const Es = org.etat, vr = Es.verrous;
+    tb[TB_CRAN] = Es.cran; tb[TB_CURIOSITE] = Es.curiosite; tb[TB_PHI_COEUR] = org.P.phiCoeur[0];
+    // (la plus lointaine fin de verrou à venir des réglages cran, curiosite et garde ; −1 sans verrou)
+    const f0 = vr !== undefined ? vr.cran : -1, f1 = vr !== undefined ? vr.curiosite : -1, f2 = vr !== undefined && vr.garde !== undefined ? vr.garde : -1;
+    let fin = f0 > tic ? f0 : -1; fin = f1 > tic && f1 > fin ? f1 : fin; fin = f2 > tic && f2 > fin ? f2 : fin;
+    tb[TB_VERROU] = fin;
+  }
+  // 30. pioche, et l'expression en attente du joueur
+  const pi = v.pioche, Pi = J.pioche, ac = v.apercusCartes, X = org !== null ? org.etatJ2.expressionEnAttente : null;
+  let ncartes = 0;
+  pi[0] = Pi.etat;
+  for (let r = 0; r < Pi.cartes.length; r++) {
+    const C = Pi.cartes[r], b = PI_CARTES + PI_CARTE_LARGEUR * r;
+    ncartes += C.locus >= 0 ? 1 : 0; pi[b] = C.locus; pi[b + 1] = C.allele; pi[b + 2] = C.greffe;
+  }
+  pi[1] = ncartes; pi[PI_FOCUS] = Pi.focus;
+  pi[PI_LOCUS_ATTENTE] = X !== null ? X.locus : -1; pi[PI_ALLELE_ATTENTE] = X !== null ? X.allele : -1;
+  for (let c = 0; c < AC_PROGRESSION; c++) ac[c] = Pi.apercus[c];
+  ac[AC_PROGRESSION] = Pi.progression; ac[AC_PERTE] = Pi.perte;
+  for (let c = AC_PERTE + 1; c < AC_LARGEUR; c++) ac[c] = 0;
+  // 31. pause et fantôme : republiée ; le fantôme (statut, progression, prévisions) n'existe pas encore (lot L)
+  const pa = v.pause, af = v.additionFantome;
+  pa[PA_REPUBLIEE] = E.republiee; pa[1] = 0; pa[2] = 0; pa[3] = 0;
+  for (let c = 0; c < AF_LARGEUR; c++) af[c] = 0;
+  // 32. structures des autres souches dont la puce est révélée au joueur
+  ecrireStructuresAutres(E, v, monde, revele, W);
+  // 33. marques du joueur (lieu, campagne) ; s_c des catégories de fin : à 0 tant que l'évolution ne les calcule pas (lot E)
+  const ma = v.marques, pf = v.profilFin, Mq = org !== null ? org.marques : null;
+  for (let c = 0; c < MA_LARGEUR; c++) ma[c] = Mq !== null && Mq !== undefined ? Mq[c] : 0;
+  for (let c = 0; c < PF_LARGEUR; c++) pf[c] = 0;
+  // 34. les cellules au contact révélées au joueur, par indice croissant (64 au plus) ; tenue et pression : 0 tant que la
+  // règle du contact ne les calcule pas
+  const ci = v.contactIndices, cf = v.contactForces, contactN = monde.contactN;
+  let nk = 0;
+  if (contactN !== undefined && revele !== null) for (let i = 0; i < monde.N && nk < CT_LIGNES; i++) if (contactN[i] !== 0 && revele[i] === 1) ci[nk++] = i;
+  for (let r = nk; r < CT_LIGNES; r++) ci[r] = VIDE;
+  cf.fill(0);
+  // 35. épingles du joueur dans l'ordre du champ 9, puis ses jetons dans l'ordre du champ 10 (une ligne sans jeton : 0, −1, 0)
+  const ej = v.epinglesJetons, I = org !== null ? org.etat.intentions : undefined, Jt = org !== null ? org.etat.jetons : undefined;
+  for (let r = 0; r < EJ_LIGNES; r++) {
+    const p = I !== undefined && r < I.length ? I[r] : null, b = EJ_LARGEUR * r;
+    ej[b] = p !== null ? p.n : VIDE; ej[b + 1] = p !== null ? p.type : 0; ej[b + 2] = p !== null && p.cible !== undefined ? p.cible : 0;
+  }
+  for (let r = 0; r < JJ_LIGNES; r++) {
+    const T = Jt !== undefined && r < Jt.length ? Jt[r] : null, C = org !== null ? org.etatJ2.jetons[r] : null, b = EJ_LARGEUR * (JJ_PREMIERE + r);
+    ej[b] = T !== null ? T.etat : 0; ej[b + 1] = T !== null ? T.fin : -1; ej[b + 2] = C !== null ? C.cause : 0;
+  }
+}
+
+// Champ 32 : les structures visibles (confirmées, ni latentes ni éteintes) des organismes 2 à 4 dont la puce est révélée au
+// joueur, par organisme puis dans l'ordre des pistes, 32 au plus ; normale, gisements servis et cellules déliées : 0 tant
+// que les structures des autres souches ne les calculent pas (lot 0b)
+function ecrireStructuresAutres(E, v, monde, revele, W) {
+  const sa = v.structuresAutres, orgs = monde.organismes, xs = E.xs, ys = E.ys;
+  let n = 0;
+  for (let o = 2; o < orgs.length && revele !== null; o++) {
+    const x = orgs[o], Pi = x.structPistes;
+    if (!Pi) continue;
+    const np = x.structEtat[E_NPISTES], Ce = x.structCellules;
+    for (let k = 0; k < np && n < SA_LIGNES; k++) {
+      const b = k * NF;
+      if (Pi[b + P_CONFIRME] === 0 || Pi[b + P_LATENT] !== 0 || Pi[b + P_ETEINTE] !== 0) continue;
+      const t = Pi[b + P_TYPE], deb = Pi[b + P_DEB], nc = Pi[b + P_N];
+      let sx = 0, sy = 0;
+      for (let a = 0; a < nc; a++) { const i = Ce[deb + a]; sx += xs[i]; sy += ys[i]; }
+      let puce = -1, bd = Infinity;
+      for (let a = 0; a < nc; a++) {
+        const i = Ce[deb + a], ex = nc * xs[i] - sx, ey = nc * ys[i] - sy, d = ex * ex + ey * ey;
+        if (d < bd || (d === bd && i < puce)) { bd = d; puce = i; }
+      }
+      if (puce < 0 || revele[puce] !== 1 || t < 0 || t >= NT) continue;
+      const rl = RANG_LONGUEUR[t], longueur = rl >= 0 ? Math.round(Pi[b + P_A + rl]) : nc, s = SA_LARGEUR * n++;
+      sa[s] = o; sa[s + 1] = Pi[b + P_NUM]; sa[s + 2] = coderStructure(t, Pi[b + P_CLASSE]); sa[s + 3] = puce % W; sa[s + 4] = (puce / W) | 0;
+      sa[s + 5] = coderEtat(Pi[b + P_MANQUES] > 0, longueur); sa[s + 6] = 0; sa[s + 7] = 0; sa[s + 8] = 0; sa[s + 9] = 0;
+    }
+  }
+  for (let r = n; r < SA_LIGNES; r++) { const s = SA_LARGEUR * r; sa[s] = VIDE; for (let c = 1; c < SA_LARGEUR; c++) sa[s + c] = 0; }
 }
 
 // Champs 15 et 4 : les structures visibles (confirmées, ni latentes ni éteintes) rangées par cleSelection (tri par

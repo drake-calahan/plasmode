@@ -230,7 +230,10 @@ test('trame-j2 : masque de pénombre, une cellule d\'Azur non révélée changé
   const lit = (p, j) => new (p.type === 'Float32' ? Float32Array : p.type === 'Uint8' ? Uint8Array : Int32Array)(vue.buffer, p.decalage, p.nombre)[j];
   assert.equal(lit(d.parties.proprio, i), 2, 'champ 3 : Azur sur une cellule révélée');
   assert.equal(lit(d.parties.cellules, 4 * i + F.CE_M), Math.fround(monde.m[i]), 'champ 2 : m d\'Azur sur une cellule révélée');
-  assert.equal(lit(d.parties.veines, 8 * i + F.VE_D), 77, 'champ 5 : D d\'Azur sur une cellule révélée');
+  // (l'arête vers le sud : la cellule choisie est un coin de la barre d'Azur, sans voisine d'Azur à l'est, et le champ 5
+  // n'écrit que les arêtes entre deux cellules du même organisme)
+  assert.equal(monde.proprio[i + monde.L], 2, 'la voisine du sud est d\'Azur');
+  assert.equal(lit(d.parties.veines, 8 * i + F.VE_D + 1), 77, 'champ 5 : D d\'Azur sur une cellule révélée');
   assert.equal(lit(d.parties.territoire, i), 2, 'champ 20 : territoire sur une cellule révélée');
 });
 
@@ -250,21 +253,23 @@ test('trame-j2 : un gisement sansTache n\'a pas de tache floue tant qu\'il n\'es
   const caches = []; for (let g = 1; g < G.length; g++) if ((Rv[g] & 1) === 0) caches.push(g);
   assert.ok(caches.length >= 2, 'Éveil a au moins deux gisements cachés au départ');
   const [a, b] = caches;
+  // (les champs 7 et 8 portent le numéro du gisement dans le lieu, celui du monde − 1 : trame.md)
+  const la = a - 1, lb = b - 1;
   assert.equal(monde.etatJ2.sansTache.length, G.length, 'un drapeau par gisement');
   assert.ok([...monde.etatJ2.sansTache].every(v => v === 0), 'sansTache vaut 0 par défaut');
   const d = F.disposition(monde.L, monde.H);
   const taches = v => { const t = new Int16Array(v.buffer, d.parties.taches.decalage, d.parties.taches.nombre), l = []; for (let r = 0; r < 32 && t[5 * r] !== F.VIDE; r++) l.push(t[5 * r]); return l; };
   const gisements = v => { const t = new Float32Array(v.buffer, d.parties.gisements.decalage, d.parties.gisements.nombre), l = []; for (let r = 0; r < 32 && t[7 * r] !== F.VIDE; r++) l.push(t[7 * r]); return l; };
   const v0 = octets(P);
-  assert.ok(taches(v0).includes(a) && taches(v0).includes(b), 'les deux ont leur tache');
+  assert.ok(taches(v0).includes(la) && taches(v0).includes(lb), 'les deux ont leur tache');
   monde.etatJ2.sansTache[a] = 1;
   const v1 = octets(P);
-  assert.ok(!taches(v1).includes(a), 'sansTache : pas de tache tant qu\'il n\'est pas révélé');
-  assert.ok(taches(v1).includes(b), 'un gisement à 0 garde sa tache');
+  assert.ok(!taches(v1).includes(la), 'sansTache : pas de tache tant qu\'il n\'est pas révélé');
+  assert.ok(taches(v1).includes(lb), 'un gisement à 0 garde sa tache');
   Rv[a] |= 1;
   const v2 = octets(P);
-  assert.ok(gisements(v2).includes(a), 'une fois révélé, il s\'écrit au champ 7 comme les autres');
-  assert.ok(!taches(v2).includes(a));
+  assert.ok(gisements(v2).includes(la), 'une fois révélé, il s\'écrit au champ 7 comme les autres');
+  assert.ok(!taches(v2).includes(la));
 });
 
 test('trame-j2 : les champs neufs sont écrits depuis l\'état déclaré', () => {
