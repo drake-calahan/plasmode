@@ -50,8 +50,8 @@ test('sélection J2 : une cellule d\'une rivale est dans l\'aimant à 14 px au p
   // à 3 cellules sous Azur (y 61) : 11 px au palier × 1 du portrait (3,69 px), dans l'aimant ; 44 px à 14,76 px, dehors
   assert.deepEqual(genres(selectionnerJ2(v, 78.5, 65, 3.69, AIMANT)), ['rivale']);
   assert.deepEqual(genres(selectionnerJ2(v, 78.5, 65, 14.76, AIMANT)), []);
-  // à la souris (3 px), il faut être sur la cellule
-  assert.deepEqual(genres(selectionnerJ2(v, 78.5, 62.3, 7.07, 3)), []);
+  // à la souris (3 px), il faut être sur la cellule ou à 3 px au plus (0,5 cellule sous Azur : 3,5 px, dehors)
+  assert.deepEqual(genres(selectionnerJ2(v, 78.5, 62.5, 7.07, 3)), []);
   assert.deepEqual(genres(selectionnerJ2(v, 78.5, 61.9, 7.07, 3)), ['rivale']);
 });
 

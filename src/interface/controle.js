@@ -33,10 +33,10 @@
 import { creerGestes, TOUCHES_J1, TOUCHES_J2 } from './gestes.js';
 import {
   versMonde, versEcran, zoomer as zoomerCamera, deplacer as deplacerCamera, changerPalier, allerAuPalier, palierProche, dansMarges,
-  garderAuDessus, animer,
+  garderAuDessus, animer, estPortrait,
 } from './camera.js';
-import { selectionner, sousLeDoigt, cibleAppel, loupeOuverte, surCorps, memeCible, ligneStructure, floconDessine, PUCES } from './selection.js';
-import { jetonsVus, gisementDe, mercis, structuresAutres } from './vue-ecran.js';
+import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, loupeOuverte, surCorps, memeCible, ligneStructure, floconDessine, PUCES } from './selection.js';
+import { jetonsVus, gisementDe, mercis, structuresAutres, epinglesRivales } from './vue-ecran.js';
 import {
   JOUEUR, PROPRIO_MUR, VIDE, EP_NUMERO, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, ST_LARGEUR, ST_TYPE, ST_X, ST_Y,
   ST_LIGNES, VE_D, VE_LARGEUR, ARETE_DX, ARETE_DY, EV_TYPE, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EVENEMENTS, PI_ETAT, PI_NOMBRE,
@@ -46,6 +46,10 @@ import {
 export const LOUPE_RAYON = 80, LOUPE_FACTEUR = 2;
 /** La hauteur de la feuille du bas, au plus (§ 5.6). */
 export const HAUTEUR_FEUILLE = 200;
+/** (J2, § 5.7) En portrait, la loupe grossit × 3 (8 px par cellule au palier × 1) et la feuille du bas tient 344 px. */
+export const LOUPE_FACTEUR_PORTRAIT = 3, HAUTEUR_FEUILLE_PORTRAIT = 344;
+/** Le grossissement de la loupe de sélection pour cette caméra : × 3 au J2 en portrait, × 2 sinon. */
+export const facteurLoupe = (camera, j2) => (j2 && estPortrait(camera) ? LOUPE_FACTEUR_PORTRAIT : LOUPE_FACTEUR);
 /** La vitesse de la vue aux flèches, ZQSD ou WASD, en pixels par seconde. */
 export const VITESSE_CLAVIER = 600;
 /** Les vitesses du bouton Temps et des touches 1, 2 et 3. */
@@ -58,8 +62,6 @@ export const RANGEES = Object.freeze({
 });
 /** (J2) La portée du segment de [Trancher] de part et d'autre de la puce, en cellules (de puce − 2·n à puce + 2·n). */
 export const DEMI_COUPE = 2;
-/** (J2) Une structure d'une autre souche est candidate quand sa puce est à 1,5 cellule au plus du toucher. */
-const PORTEE_AUTRE = 1.5;
 
 // (J2) Les boutons de la feuille du J1, refusés pendant qu'un fantôme attend [Confirmer].
 const FEUILLE_J1 = new Set(['lever', 'puce', 'remplacer', 'structure', 'bilan']);
@@ -67,9 +69,13 @@ const AIMANT_DOIGT = 14, AIMANT_SOURIS = 3;   // rayonDoigt et rayonSouris de ge
 const CRAN_PALIER = 100 * 0.002;              // un cran de molette de 100 px (ou une touche de zoom) : un palier
 
 // La description courte d'un candidat, pour la rangée de puces.
-const puceDe = c => c.genre === 'coeur' ? { genre: c.genre, rang: c.rang } : c.genre === 'structure' ? { genre: c.genre, numero: c.numero, t: c.t, rang: c.rang } : { genre: c.genre, numero: c.numero, rang: c.rang };
+const puceDe = c => c.genre === 'coeur' ? { genre: c.genre, rang: c.rang } : c.genre === 'structure' ? { genre: c.genre, numero: c.numero, t: c.t, rang: c.rang }
+  : c.genre === 'rivale' ? { genre: c.genre, org: c.org, x: c.x, y: c.y } : c.genre === 'epingleRivale' ? { genre: c.genre, org: c.org, rang: c.rang }
+    : c.genre === 'structureAutre' ? { genre: c.genre, org: c.org, numero: c.numero, t: c.t, rang: c.rang } : { genre: c.genre, numero: c.numero, rang: c.rang };
 // Les champs d'identité d'une cible ouverte (une structure se nomme par son numéro et son type t, § 3.5).
-const identite = c => c.genre === 'coeur' ? {} : c.genre === 'structure' ? { numero: c.numero, t: c.t } : { numero: c.numero };
+const identite = c => c.genre === 'coeur' ? {} : c.genre === 'structure' ? { numero: c.numero, t: c.t }
+  : c.genre === 'rivale' || c.genre === 'epingleRivale' ? { org: c.org }
+    : c.genre === 'structureAutre' ? { org: c.org, numero: c.numero, t: c.t, nx: c.nx, ny: c.ny } : { numero: c.numero };
 
 /**
  * Crée le contrôle. `camera` : la caméra de l'écran (poserBoite faite) ; `soumettre(commande)`, `regler(vitesse)`,
@@ -96,6 +102,9 @@ export function creerControle({
   const jetons = { libres: 0, pris: 0, verrouilles: 0, prochainLibre: -1, attentes: [] };
 
   const aimant = () => (genre === 'souris' ? AIMANT_SOURIS : AIMANT_DOIGT);
+  const choisir = j2 ? selectionnerJ2 : selectionner;
+  // (J2) en portrait, la feuille du bas tient 344 px, sauf si la page en donne une autre hauteur
+  const hFeuille = () => (j2 && estPortrait(camera) && hauteurFeuille === HAUTEUR_FEUILLE ? HAUTEUR_FEUILLE_PORTRAIT : hauteurFeuille);
   const centreUtile = () => versEcran(camera, camera.cx, camera.cy);
   // Un glisser part du corps à rayon px au plus d'une cellule du joueur, jamais dans les marges de 58 px (§ 6.2).
   function corpsSous(x, y, rayon) {
@@ -141,7 +150,7 @@ export function creerControle({
 
   function ouvrirFeuille(c, puces) {
     feuille = { genre: c.genre, ...identite(c), rang: c.rang, x: c.x, y: c.y, leve: false, puces: puces.map(puceDe) };
-    garderAuDessus(camera, c.x + 0.5, c.y + 0.5, hauteurFeuille);
+    garderAuDessus(camera, c.x + 0.5, c.y + 0.5, hFeuille());
   }
 
   function libres() { return vue ? jetonsVus(vue, jetons).libres - enVol : 0; }
@@ -167,40 +176,15 @@ export function creerControle({
 
   // Un toucher sans état ouvert, au point de l'écran (sx, sy) : la loupe, la feuille du premier candidat, ou le sol.
   function toucherRien(sx, sy) {
-    const w = versMonde(camera, sx, sy), sel = selectionner(vue, w.x, w.y, camera.echelle, aimant());
+    const w = versMonde(camera, sx, sy), sel = choisir(vue, w.x, w.y, camera.echelle, aimant());
     if (loupeOuverte(sel, camera.echelle)) {
       const r = LOUPE_RAYON;
       loupe = { x: sx, y: sy, cx: Math.min(Math.max(sx, r), Math.max(r, camera.largeurEcran - r)), cy: Math.min(Math.max(sy, r), Math.max(r, camera.hauteurEcran - r)),
-        rayon: r, facteur: LOUPE_FACTEUR, candidats: sel.candidats.map(puceDe) };
+        rayon: r, facteur: facteurLoupe(camera, j2), candidats: sel.candidats.map(puceDe) };
       return;
     }
     if (sel.candidats.length > 0) { ouvrirFeuille(sel.candidats[0], sel.candidats.slice(0, PUCES)); return; }
-    if (j2 && toucherRivale(w)) return;
     toucherSol(w, camera.echelle);
-  }
-
-  // (J2) Un toucher sans candidat du J1 : la structure d'une autre souche dont la puce est à portée, puis la cellule d'une
-  // rivale sous le doigt ; rend vrai si une feuille s'est ouverte.
-  const autres = { n: 0, lignes: [] };
-  function toucherRivale(w) {
-    structuresAutres(vue, autres);
-    let meilleure = -1, dMin = Infinity;
-    for (let r = 0; r < autres.n; r++) {
-      const l = autres.lignes[r], dx = w.x < l.x ? l.x - w.x : w.x > l.x + 1 ? w.x - l.x - 1 : 0, dy = w.y < l.y ? l.y - w.y : w.y > l.y + 1 ? w.y - l.y - 1 : 0;
-      const d = Math.sqrt(dx * dx + dy * dy);
-      if (d <= PORTEE_AUTRE && d < dMin) { dMin = d; meilleure = r; }
-    }
-    if (meilleure >= 0) {
-      const l = autres.lignes[meilleure];
-      feuille = { genre: 'structureAutre', org: l.org, numero: l.numero, t: l.t, x: l.x, y: l.y, nx: l.nx, ny: l.ny, leve: false, puces: [] };
-      garderAuDessus(camera, l.x + 0.5, l.y + 0.5, hauteurFeuille);
-      return true;
-    }
-    const x = Math.floor(w.x), y = Math.floor(w.y), p = proprioSous(x, y);
-    if (!etrangere(p)) return false;
-    feuille = { genre: 'rivale', org: p, x, y, leve: false, puces: [] };
-    garderAuDessus(camera, x + 0.5, y + 0.5, hauteurFeuille);
-    return true;
   }
 
   function toucher(x, y) {
@@ -211,7 +195,7 @@ export function creerControle({
       if (Math.hypot(x - l.cx, y - l.cy) > l.rayon) return;   // dehors : la loupe se ferme
       // dedans : le point du monde sous le doigt, vu à l'échelle de la loupe
       const w = versMonde(camera, l.x + (x - l.cx) / l.facteur, l.y + (y - l.cy) / l.facteur), echelle = camera.echelle * l.facteur;
-      const { choisi, selection } = sousLeDoigt(vue, w.x, w.y, echelle, aimant());
+      const { choisi, selection } = sousLeDoigt(vue, w.x, w.y, echelle, aimant(), { j2 });
       if (choisi) ouvrirFeuille(choisi, [choisi, ...selection.candidats.filter(c => c !== choisi)].slice(0, PUCES));
       else toucherSol(w, echelle);
       return;
@@ -271,12 +255,21 @@ export function creerControle({
   const etrangere = p => p >= 2 && p <= 4;
 
   // Le propriétaire de la première cellule vivante croisée le long du segment, depuis son départ (§ 6.1, la Lame) ; 0 si
-  // le segment ne croise aucune cellule vivante. Pas d'un quart de cellule.
+  // le segment ne croise aucune cellule vivante. Pas d'un quart de cellule ; quand deux pas voisins changent de cellule en
+  // diagonale, les deux cellules du coin passé comptent aussi (une veine en diagonale se traverse par son coin).
+  const vivante = p => (p >= 1 && p <= 4 ? p : 0);
   function premiereVivante(x0, y0, x1, y1) {
     const n = Math.max(1, Math.ceil(4 * Math.hypot(x1 - x0, y1 - y0)));
+    let px = -1, py = -1;
     for (let k = 0; k <= n; k++) {
-      const p = proprioSous(Math.floor(x0 + 0.5 + (x1 - x0) * k / n), Math.floor(y0 + 0.5 + (y1 - y0) * k / n));
-      if (p >= 1 && p <= 4) return p;
+      const qx = Math.floor(x0 + 0.5 + (x1 - x0) * k / n), qy = Math.floor(y0 + 0.5 + (y1 - y0) * k / n);
+      if (k > 0 && qx !== px && qy !== py) {
+        const a = vivante(proprioSous(qx, py)), b = vivante(proprioSous(px, qy));
+        if (a || b) return a || b;
+      }
+      const p = vivante(proprioSous(qx, qy));
+      if (p) return p;
+      px = qx; py = qy;
     }
     return 0;
   }
@@ -612,7 +605,7 @@ export function creerControle({
     if (cible) c.cible = cible;
     return c;
   }
-  const lesMercis = { n: 0, lignes: [] };
+  const lesMercis = { n: 0, lignes: [] }, rivalesVues = { n: 0, lignes: [] }, autresVues = { n: 0, lignes: [] };
   function aMerci(org) {
     mercis(vue, lesMercis);
     for (let r = 0; r < lesMercis.n; r++) if (lesMercis.lignes[r].org === org && lesMercis.lignes[r].attaquant === JOUEUR) return true;
@@ -621,6 +614,20 @@ export function creerControle({
 
   // Le candidat décrit par une puce, relu dans la trame (sa position a pu changer).
   function trouver(p) {
+    if (p.genre === 'rivale') return vue.proprio[p.y * vue.W + p.x] === p.org ? { genre: 'rivale', org: p.org, x: p.x, y: p.y } : null;
+    if (p.genre === 'epingleRivale') {
+      epinglesRivales(vue, rivalesVues);
+      const l = rivalesVues.lignes[p.rang];
+      return p.rang < rivalesVues.n && l.org === p.org ? { genre: 'epingleRivale', org: l.org, rang: p.rang, x: l.x, y: l.y } : null;
+    }
+    if (p.genre === 'structureAutre') {
+      structuresAutres(vue, autresVues);
+      for (let r = 0; r < autresVues.n; r++) {
+        const l = autresVues.lignes[r];
+        if (l.org === p.org && l.numero === p.numero) { const n = Math.hypot(l.nx, l.ny) || 1; return { genre: 'structureAutre', org: l.org, numero: l.numero, t: l.t, rang: r, x: l.x, y: l.y, nx: l.nx / n, ny: l.ny / n }; }
+      }
+      return null;
+    }
     if (p.genre === 'epingle') {
       for (let r = 0; r < EP_LIGNES; r++) if (vue.epingles[r * EP_LARGEUR + EP_NUMERO] === p.numero) return { genre: 'epingle', numero: p.numero, rang: r, x: vue.epingles[r * EP_LARGEUR + 1], y: vue.epingles[r * EP_LARGEUR + 2] };
     } else if (p.genre === 'coeur') {

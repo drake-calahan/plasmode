@@ -13,7 +13,7 @@
 // la question et les cartes les prennent, et ce qui tombe ailleurs va à la toile, que gestes.js écoute. Aucun bouton ne
 // prend le focus du clavier (Espace reste la pause, Tab la lentille).
 import { versEcran, versEcranDans, versMonde, cellule } from './camera.js';
-import { LOUPE_RAYON, LOUPE_FACTEUR, HAUTEUR_FEUILLE } from './controle.js';
+import { LOUPE_RAYON, LOUPE_FACTEUR, HAUTEUR_FEUILLE, RANGEES } from './controle.js';
 import { memeCible, ligneStructure, enScene, PUCES } from './selection.js';
 import { distancesCorps, gisementDe, tacheDe, jetonsVus, LOIN } from './vue-ecran.js';
 import {
@@ -54,6 +54,55 @@ const borner = (v, a, b) => Math.min(Math.max(v, a), Math.max(a, b));
 
 // ---------------------------------------------------------------- la mise en page
 
+/** (J2, § 5.6) Les cartes de la pioche : 190 × 420 px en paysage (4 visibles), 172 × 400 px en portrait (2 par rangée). */
+export const CARTE_PIOCHE = Object.freeze({ paysage: Object.freeze([190, 420]), portrait: Object.freeze([172, 400]) });
+/** (J2, § 5.3) La hauteur d'un cran du panneau Pouls. */
+export const HAUTEUR_CRAN = 56;
+
+/**
+ * (J2, § 5.6) Les cartes de la pioche entièrement visibles pour `nombre` cartes et un défilement de `defilement` px
+ * (horizontal en paysage, vertical en portrait) : `[{ k, x, y, l, h }]`, k le rang de la carte.
+ */
+export function cartesPioche(d, nombre, defilement = 0) {
+  const [l, h] = d.portrait ? CARTE_PIOCHE.portrait : CARTE_PIOCHE.paysage, cartes = [], dec = Number.isFinite(defilement) ? defilement : 0;
+  if (d.portrait) {
+    const x0 = (d.largeur - 2 * l - ECART) / 2;
+    for (let k = 0; k < nombre; k++) {
+      const x = x0 + (k % 2) * (l + ECART), y = 2 * ETAGE + Math.floor(k / 2) * (h + ECART) - dec;
+      if (y >= 0 && y + h <= d.hauteur) cartes.push({ k, x, y, l, h });
+    }
+  } else {
+    const x0 = (d.largeur - 4 * l - 3 * ECART) / 2, y = Math.max(2 * ETAGE, Math.round((d.hauteur - h) / 2));
+    for (let k = 0; k < nombre; k++) {
+      const x = x0 + k * (l + ECART) - dec;
+      if (x >= 0 && x + l <= d.largeur) cartes.push({ k, x, y, l, h });
+    }
+  }
+  return cartes;
+}
+
+/**
+ * (J2, § 5.3) Les crans du panneau Pouls, dans la feuille du bas : une rangée de trois crans de 56 px par réglage ouvert
+ * (`rangees`, dans l'ordre Cran, Curiosité, Garde), `[{ parametre, valeur, x, y, l, h }]`.
+ */
+export function cransPouls(d, rangees) {
+  const f = d.places.feuille, crans = [], l = Math.floor((f.l - 4 * ECART) / 3);
+  let r = 0;
+  for (const parametre of ['cran', 'curiosite', 'garde']) {
+    if (!rangees.includes(parametre)) continue;
+    const y = f.y + ECART + r * (HAUTEUR_CRAN + ECART / 2);
+    RANGEES[parametre].forEach((valeur, c) => crans.push({ parametre, valeur, x: f.x + ECART + c * (l + ECART), y, l, h: HAUTEUR_CRAN }));
+    r++;
+  }
+  return crans;
+}
+
+/** Le rang du premier rectangle `{ x, y, l, h }` qui contient le point (x, y), −1 sinon. */
+export function placeSous(rects, x, y) {
+  for (let k = 0; k < rects.length; k++) { const r = rects[k]; if (x >= r.x && x < r.x + r.l && y >= r.y && y < r.y + r.h) return k; }
+  return -1;
+}
+
 /**
  * La place de chaque chose pour un écran de `largeur × hauteur` px CSS (§ 5.1) : `{ largeur, hauteur, portrait, disque:
  * { cx, cy, rayon }, marges, places }`. `marges` : celles que la caméra laisse à l'interface (redimensionner), pour que la
@@ -63,13 +112,14 @@ const borner = (v, a, b) => Math.min(Math.max(v, a), Math.max(a, b));
  * Paysage : le disque occupe toute la hauteur, le bandeau tient sur deux étages de 40 px de chaque côté du disque, les
  * boutons aux coins du bas. Portrait : le bandeau passe au-dessus du disque, les boutons au-dessous, la feuille en bas.
  */
-export function disposition(largeur, hauteur) {
+export function disposition(largeur, hauteur, { j2 = false } = {}) {
   const L = Number.isFinite(largeur) && largeur > 0 ? largeur : 0, H = Number.isFinite(hauteur) && hauteur > 0 ? hauteur : 0;
   const portrait = H > L;
   let disque, places, marges;
   if (!portrait) {
     disque = { cx: L / 2, cy: H / 2, rayon: H / 2 };
-    const feuille = rect(BOUTON + ECART, H - HAUTEUR_FEUILLE, L - 3 * BOUTON - 2 * ECART, HAUTEUR_FEUILLE), lc = Math.round(1.6 * disque.rayon);
+    // (J2) la Lame prend la place à gauche de Temps : la feuille s'arrête avant elle ; Pouls monte au-dessus de Lentille
+    const feuille = rect(BOUTON + ECART, H - HAUTEUR_FEUILLE, L - (j2 ? 4 : 3) * BOUTON - 2 * ECART, HAUTEUR_FEUILLE), lc = Math.round(1.6 * disque.rayon);
     places = {
       addition: rect(0, 0, LARGEUR_ADDITION, ETAGE), alterne: rect(0, ETAGE, LARGEUR_ETAGE, ETAGE),
       tresor: rect(L - LARGEUR_ADDITION, 0, LARGEUR_ADDITION, ETAGE), objectif: rect(L - LARGEUR_ETAGE, ETAGE, LARGEUR_ETAGE, ETAGE),
@@ -79,11 +129,13 @@ export function disposition(largeur, hauteur) {
       feuille, puces: rect(feuille.x, feuille.y - PUCE_TOUCHER - ECART, feuille.l, PUCE_TOUCHER),
       carnet: rect(Math.round(disque.cx - lc / 2), H - LIGNE_CARNET - ECART, lc, LIGNE_CARNET),
     };
+    if (j2) { places.pouls = rect(0, H - 2 * BOUTON, BOUTON, BOUTON); places.lame = rect(L - 3 * BOUTON, H - BOUTON, BOUTON, BOUTON); }
     marges = { haut: 0, bas: 0, gauche: 0, droite: 0 };
   } else {
     const d = L, haut = 2 * ETAGE, bas = haut + d, lc = Math.round(0.8 * d);
     disque = { cx: L / 2, cy: haut + d / 2, rayon: d / 2 };
-    const feuille = rect(0, H - HAUTEUR_FEUILLE, L, HAUTEUR_FEUILLE);
+    // (J2, § 5.7) la feuille tient dans ce qui reste sous les deux rangées de boutons (344 px à 369 × 905)
+    const feuille = j2 ? rect(0, bas + 2 * BOUTON, L, Math.max(0, H - bas - 2 * BOUTON)) : rect(0, H - HAUTEUR_FEUILLE, L, HAUTEUR_FEUILLE);
     places = {
       addition: rect(0, 0, LARGEUR_ETAGE, ETAGE), tresor: rect(L - LARGEUR_ETAGE, 0, LARGEUR_ETAGE, ETAGE),
       alterne: rect(0, ETAGE, LARGEUR_ETAGE, ETAGE), objectif: rect(L - LARGEUR_ETAGE, ETAGE, LARGEUR_ETAGE, ETAGE),
@@ -93,6 +145,10 @@ export function disposition(largeur, hauteur) {
       feuille, puces: rect(0, feuille.y - PUCE_TOUCHER - ECART, L, PUCE_TOUCHER),
       carnet: rect(Math.round(disque.cx - lc / 2), bas - LIGNE_CARNET - ECART, lc, LIGNE_CARNET),
     };
+    if (j2) {
+      places.pouls = rect(BOUTON, bas, BOUTON, BOUTON); places.lame = rect(2 * BOUTON, bas, BOUTON, BOUTON);
+      places.puces = rect(0, bas + BOUTON + (BOUTON - PUCE_TOUCHER) / 2, L - 2 * BOUTON - ECART, PUCE_TOUCHER);   // à gauche de Temps
+    }
     marges = { haut, bas: H - bas, gauche: 0, droite: 0 };
   }
   return { largeur: L, hauteur: H, portrait, disque, marges, places };

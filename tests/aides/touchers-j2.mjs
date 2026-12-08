@@ -17,8 +17,8 @@ import { BRUITS, BOITE_EVEIL } from './touchers.mjs';
 export const NOTIONS_LAMPE = Object.freeze(['appel', 'cran', 'poussee', 'rendre', 'coupe', 'morsure', 'traiter', 'curiosite', 'garde']);
 /** Les deux écrans de J2-55. */
 export const ECRANS = Object.freeze({ paysage: Object.freeze([823, 707]), portrait: Object.freeze([369, 905]) });
-/** Le Pont d'Azur : numéro 9, puce (72, 72), normale (0, 1). L'épingle d'Azur : (92, 60). */
-export const PONT_AZUR = Object.freeze({ numero: 9, x: 72, y: 72 }), EPINGLE_AZUR = Object.freeze({ x: 92, y: 60 });
+/** Le Pont d'Azur : numéro 9, puce (74, 72), à 4 cellules du bord ouest de la bande, normale (0, 1). L'épingle d'Azur : (92, 60). */
+export const PONT_AZUR = Object.freeze({ numero: 9, x: 74, y: 72 }), EPINGLE_AZUR = Object.freeze({ x: 92, y: 60 });
 
 const libre = (x, y) => (x - CX) ** 2 + (y - CY) ** 2 <= RAYON * RAYON;
 
