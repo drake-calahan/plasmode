@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import {
   creerPartie, avancerPartie, mondeDe, evenements, etatPartie, choisirCarte, empreintePartie, creerJumelle, prendreTrame, rendreTrame,
 } from '../src/jeu/partie.js';
-import { creerLecteur } from '../src/interface/lecteur-trame.js';
+import { disposition } from '../src/logique/trame-format.js';
 import { blocDe } from '../src/logique/pointes.js';
 import { periodeArythmie } from '../src/logique/evolution/alleles.js';
 import {
@@ -171,7 +171,10 @@ test('choisirCarte { focus } : l\'aperçu de la carte en focus passe au champ 22
   const P = enPause(), m = mondeDe(P);
   poser(m, [[0, 3], [1, 1], [2, 2], [4, 1]]);
   choisirCarte(P, { focus: 0 });
-  const t = prendreTrame(P), v = creerLecteur().lire(t.buffer);
+  // (le lecteur du J1 ne lit pas les champs du J2 : ils se lisent par la disposition de trame-format.js)
+  const t = prendreTrame(P), d = disposition(m.L, m.H);
+  const vue = (nom, T) => new T(t.buffer, d.parties[nom].decalage, d.parties[nom].nombre);
+  const v = { fantome: vue('fantome', Uint16Array), apercusCartes: vue('apercusCartes', Float32Array) };
   const attendu = new Uint16Array(m.N); apercuCarte(m, 0, attendu);
   let diff = 0; for (let i = 0; i < m.N; i++) if ((v.fantome[i] & 0x7f8) !== attendu[i]) diff++;
   assert.equal(diff, 0, 'champ 22 : les bits de la carte en focus');
@@ -244,6 +247,10 @@ test('fantôme de carte : un toucher pendant le calcul l\'annule sans trace ; le
   const h3 = lancerFantomeCarte(J.monde, m, 1);
   let r3; do r3 = avancerFantomeCarte(h3, 8, horloge); while (!r3.fini);
   assert.equal(resultatFantomeCarte(h3).surplus, a, 'déterministe, quel que soit le découpage en appels');
-  avancerPartie(P, 1);
-  assert.equal(empreintePartie(P), e0, 'la pioche ouverte, la partie reste en pause');
+  // un fantôme fini laisse sa progression (1) jusqu'au choix suivant ; la partie, elle, reste en pause
+  assert.equal(m.etatJ2.pioche.progression, 1);
+  const e1 = empreintePartie(P);
+  assert.equal(avancerPartie(P, 1), 0); assert.equal(empreintePartie(P), e1, 'la pioche ouverte, la partie reste en pause');
+  annulerFantomeCarte(h3);
+  assert.equal(empreintePartie(P), e0, 'le toucher efface la progression : aucune trace');
 });
