@@ -63,3 +63,11 @@ test('chauffe du corps : restaurerPartie la joue aussi quand elle est la premiè
   for (const k of CHEMINS) assert.ok(o.apres[k] >= 1, `${k} : ${o.apres[k]}`);
   assert.equal(o.empreinte, empreintePartie(A), 'la partie restaurée est celle sauvée');
 });
+
+test('chauffe du corps : le territoire à égalité (une cellule libre à la même distance de deux souches) est vu au chargement', async () => {
+  // (chemin rare de calculerTerritoire : sans lui, la scène contact désoptimisait etapeTerritoires vers le tic 3 700,
+  // tools/desopt.mjs --scene contact)
+  const { chaufferCorps, chauffeCorps } = await module();
+  chaufferCorps();
+  assert.ok(chauffeCorps().territoireEgal >= 1, `cellules à égalité : ${chauffeCorps().territoireEgal}`);
+});
