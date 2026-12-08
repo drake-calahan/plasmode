@@ -198,6 +198,34 @@ for (const f of ['isthmes', 'cheminsChanges']) {
   });
 }
 
+// R2, sixième à huitième restes (décision 60, même chasse : les deux restes ci-dessus corrigés, le délai imposé de 50 ms
+// montrait encore, une partie sur trois environ, trois signatures). (a) « 305:3344 312:3344 … 337:4464 » aux passes où les
+// chemins du tableau de bord sont refaits : distancesSites (sites.js), compilée tard, recopiait sans code compilé les
+// distances entre gisements (décimaux mis en boîte ; 85 passes sur 590, 158 432 octets, sur 1 000 passes, quand aucun
+// compilateur n'a le droit de la compiler). (b) « 670:128 … 688:128 » : boucles (mailles.js), compilée tard, sommait le
+// périmètre d'une maille et recopiait son centre sans code compilé dès la première boucle de la partie, à la passe 670
+// (80 passes sur 590, 10 496 octets, quand aucun compilateur ne la compile). (c) « 301:288 … 337:288 » : la boucle des
+// cellules de l'Empreinte (qualifierEmpreinte, lignes.js) n'avait que son code compilé en cours d'exécution (OSR), et
+// chaque appel faisait son début dans l'interpréteur, qui mettait en boîte les décimaux de la première cellule (288
+// octets) ; les drapeaux ne l'y forcent pas, parce qu'elle est fondue dans empreintes : %NeverOptimizeFunction(empreintes)
+// laisse empreintes à l'interpréteur, qui l'appelle à part (avant la correction, « 588 passes sur 588 », de 35 à 87 Kio
+// par passe, quand de plus aucun compilateur ne compile qualifierEmpreinte).
+for (const [f, n] of [['distancesSites', 600], ['boucles', 1000]]) {
+  test(`R2 : la passe n'alloue rien après la 300e même quand aucun compilateur ne compile ${f} (décision 60)`, () => {
+    const P = PARTIE.replace('while (passes < 1000)', `while (passes < ${n})`);
+    const { apres, nonNuls, octetsApres } = processus(P, [`--turbo-filter=-${f}`, `--maglev-filter=-${f}`]);
+    assert.ok(apres >= (n === 600 ? 250 : 500), `${apres} passes sans événement après la 300e`);
+    assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout)`);
+  });
+}
+test('R2 : la passe n\'alloue rien après la 300e même quand la boucle des cellules de l\'Empreinte n\'est ni compilée ni fondue (décision 60)', () => {
+  const P = `const { empreintes: e0 } = await import('./src/logique/structures/lignes.js'); %NeverOptimizeFunction(e0);\n`
+    + PARTIE.replace('while (passes < 1000)', 'while (passes < 600)');
+  const { apres, nonNuls, octetsApres } = processus(P, ['--turbo-filter=-qualifierEmpreinte', '--maglev-filter=-qualifierEmpreinte']);
+  assert.ok(apres >= 250, `${apres} passes sans événement après la 300e`);
+  assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout)`);
+});
+
 test('la chauffe du moteur ne change rien à ce que la reconnaissance trouve', () => {
   // le même dessin, d'abord sans chauffe (premier monde du processus), puis avec (la chauffe a lieu à son installation)
   const r = processus(`
