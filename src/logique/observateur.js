@@ -3,8 +3,8 @@
 //
 // - Installation (installerObservateur, par installerRegles, avant les organismes) : le champ `lampe` (Uint8 par cellule,
 //   fu10 sous la lampe, 0 ailleurs ; vivant : il tombe avec la cellule), le champ `qmFige` (Float64 par arête, −1 hors du
-//   couloir d'une Poussée du joueur, sinon le |Qm| figé au départ), le compte `sorti` de l'invariant de matière (§ 3.10.11)
-//   et les tableaux de travail. Tout est neutre tant qu'aucun observateur n'est configuré : le tic du J1 est inchangé.
+//   couloir d'une Poussée du joueur, sinon le |Qm| figé au départ) et les tableaux de travail (le compte `sorti` de
+//   l'invariant de matière, § 3.10.11, est déclaré par corps.js). Tout est neutre tant qu'aucun observateur n'est configuré : le tic du J1 est inchangé.
 // - Configuration (configurerObservateur, par le chargeur des lieux, ou par un essai) : les données `observateur` du lieu
 //   (§ 4.3, § 4.5) entrent dans l'état déclaré monde.etatJ2.observateur (genre, tics, réglages, accumulateurs).
 // - Étape 3 (effetsDates) : fin de la lampe ; relevé du sol des cellules du joueur (l'extraction du tic) ; couloir de la
@@ -22,7 +22,7 @@
 // est le plus court chemin (pas 5 et 7, murs bloquants, diagonale fermée par un coin de mur) du cœur à l'épingle, élargi
 // de 3 cellules (15) de chaque côté, et ses arêtes sont celles entre deux de ses cellules.
 
-import { champ, compte, publier, retirer } from './monde.js';
+import { champ, publier, retirer } from './monde.js';
 import { cicatriser, COUPE } from './coupe.js';
 import { TYPES, T_PONT, T_TRONC } from './structures/types.js';
 import { E_NPISTES, NF, P_TYPE, P_NUM, P_DEB, P_N, P_CONFIRME, P_LATENT, P_ETEINTE } from './structures/etat.js';
@@ -49,12 +49,15 @@ export function facteurLampe(monde, i) {
   return l === 0 ? 1 : l / 10;
 }
 
-/** Installe l'observateur sur un monde neuf (installerRegles, avant les organismes) : champs, compte sorti, travail. */
+/**
+ * Installe l'observateur sur un monde neuf (installerRegles, avant les organismes) : champs et travail. Le compte `sorti`
+ * de l'invariant est déclaré une seule fois, par installerCorps (corps.js, avec sortirCellule) : le déclarer ici aussi
+ * le compterait deux fois.
+ */
 export function installerObservateur(monde) {
   const N = monde.N;
   champ(monde, 'lampe', { type: Uint8Array, j2: true });
   champ(monde, 'qmFige', { par: 'arete', defaut: -1, vivant: false, j2: true });
-  compte(monde, 'sorti', (m, k) => (m.etatJ2 ? m.etatJ2.sorti[k] : 0));
   monde.travail.observateur = {
     // relevé du sol des cellules du joueur à l'étape 3 : cellules, sol, et [nombre, tic du relevé]
     liste: new Int32Array(N), sol: new Float64Array(N), info: new Int32Array([0, -1]),
