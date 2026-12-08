@@ -102,6 +102,23 @@ test('décision 45 : largeur du front, bloc et inertie de la cellule (pointes, t
   equivalence('Éclaireuse', jeu(2, 3), 40);
 });
 
+// le même essai dans la place de référence sans joueur (graine 7, 300 tics) : sans Appel, aucune pointe n'est dirigée, et
+// le bloc et le coût d'exploration de l'Éclaireuse, qui ne touchent que les exploratrices, changent le tic (dans la partie
+// du joueur scripté, presque toutes les pointes sont dirigées : mesuré, 0 à 2 exploratrices sur 63 à 87 pointes en 200 tics)
+function equivalenceSeule(nom, j, tics) {
+  const seule = () => { const { monde, org } = sceneReference({ graine: 7, bruitLongueur: 0.15 }); for (let t = 0; t < 300; t++) avancer(monde); return { monde, org }; };
+  const A = seule(), B = seule(), C = seule();
+  onde(A.org, j, 100000); ondeFinie(B.org, j);
+  for (let t = 0; t < tics; t++) { avancer(A.monde); avancer(B.monde); avancer(C.monde); }
+  assert.ok(pareil(A.monde.D, B.monde.D), `${nom} : veines de l'onde couvrante = veines du jeu neuf`);
+  assert.ok(pareil(A.monde.m, B.monde.m) && pareil(A.monde.proprio, B.monde.proprio) && egauxPhi(A, B), `${nom} : corps de l'onde couvrante = corps du jeu neuf`);
+  assert.ok(!(pareil(C.monde.D, B.monde.D) && pareil(C.monde.m, B.monde.m) && pareil(C.monde.proprio, B.monde.proprio)), `${nom} : l'allèle change le tic`);
+}
+
+test('décision 45 : bloc et coût d\'exploration de la cellule (pointes, transport, croissance) — Éclaireuse, place sans joueur', () => {
+  equivalenceSeule('Éclaireuse', jeu(2, 3), 200);
+});
+
 test('décision 45 : pendant l\'onde, seules les cellules atteintes changent de jeu (onde de rayon 0 : la cellule du cœur seule)', () => {
   // Tranchante sur la seule cellule du cœur : les arêtes qui ne touchent pas le cœur suivent le sauvage
   const A = place(), C = place(), j = jeu(0, 3);
