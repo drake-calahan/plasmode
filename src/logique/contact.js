@@ -3,8 +3,10 @@
 //
 // Demande (chaque tic, transport.js, point d'appel demandeContact) : une cellule vivante i de o reçoit γ = 0,25 /s si elle a
 // une voisine d'une autre souche (8 voisines, pas ouvert : une diagonale dont une cellule de coin est un mur est fermée) et
-// si φ_S,i > φM = 0,3 au tic précédent (la concentration du début du tic) ; γM = 2 /s si de plus o mord cette souche (option
-// morsure de la scène contact ; les couloirs de Morsure des épingles, § 3.10.3, à la tâche 4). Dans le seul système de S
+// si φ_S,i > φM = 0,3 au tic précédent (la concentration du début du tic) ; γM = 2 /s si de plus i est dans un couloir de
+// Morsure de o qui vise l'organisme de cette voisine (bit de son numéro dans org.couloir, § 3.10.3 ; décision 56 du cahier :
+// « qui vise cette souche » se lit « qui vise cet organisme »), ou si o mord partout (option morsure de la scène contact).
+// Dans le seul système de S
 // (nutriment 0) : diag += γ, rhs += γ·φM. La consommation κ = γ·max(0 ; φ* − φM), lue sur la solution, est brûlée (ligne
 // Entretien de o) et mise au livre (org.livre, par cellule) : transport.js, avec les autres transferts.
 // Forces, au tic ≡ 1 (étape 11, etapeContacts), phase 1 sur l'état figé : F_i = livre_i/(10·dt) ; k_i, le nombre de voisines
@@ -96,7 +98,8 @@ export function demandeContact(monde, diag, rhs) {
   for (let a = 0; a < n; a++) {
     const i = liste[a];
     if (!(phi[i] > phiM)) continue;
-    // γM si la cellule est dans un couloir de Morsure de o vers la souche d'une voisine étrangère (§ 3.10.1, § 3.10.3),
+    // γM si la cellule est dans un couloir de Morsure de o vers l'organisme d'une voisine étrangère (bit de son numéro ;
+    // § 3.10.1, § 3.10.3, décision 56),
     // ou si toutes mordent (option morsure de la scène contact)
     let v = 0, m = tous ? 1 : 0;
     for (let d = 0; d < 8; d++) if (etrangere(monde, i, d, si, soucheDe)) { v = 1; m |= (couloir[i] >> proprio[i + voisin[d]]) & 1; }
@@ -257,7 +260,8 @@ export function etapeContacts(monde) {
 // **Choix** (au directeur, docs/v2/j2/lot-0a.md) :
 // - « plus de 10 pouls de suite » : plus de 600 tics écoulés entre deux tics de changement, ou entre la pose (ou le dernier
 //   changement) et le retrait ; exactement 600 ne fige pas ;
-// - le couloir est celui de l'organisme vers la souche visée (bit `cible` de org.couloir, tel qu'il est après le tic) :
+// - le couloir est celui de l'organisme vers l'organisme visé (bit `cible`, son numéro, de org.couloir, tel qu'il est après
+//   le tic ; décision 56) :
 //   deux épingles de même cible le partagent, et un changement y compte pour les deux ;
 // - un changement de propriétaire est toute différence de monde.proprio d'un tic au suivant dans le couloir : prise,
 //   mort, naissance, de l'attaquante comme de la mordue ;

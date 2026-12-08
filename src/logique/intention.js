@@ -221,7 +221,8 @@ export function poserMorsure(monde, org, x, y, cible) {
 }
 
 /**
- * Fin de pouls (acte ≥ 1) : les épingles de Morsure dont la cible n'est plus une cellule vivante de la souche visée
+ * Fin de pouls (acte ≥ 1) : les épingles de Morsure dont la cible n'est plus une cellule vivante de l'organisme visé (son
+ * numéro, décision 56)
  * tombent (jeton libre, sans verrou, cause 0) ; puis les couloirs de chaque organisme sont recalculés (§ 3.10.3) :
  * pour une Morsure de cible T, c_o est la cellule vivante de o la plus proche de T (cellules étrangères franchissables,
  * murs bloquants ; départage par indice), P le plus court chemin de c_o à T (au prédécesseur d'indice le plus petit),

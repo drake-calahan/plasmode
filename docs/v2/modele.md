@@ -722,7 +722,9 @@ tous les cœurs de `coeurs[]` : une composante du corps qui en porte un n'est pa
 - **Cœur tué** (`tuerCoeur`, au moment où meurt la cellule d'un cœur : mort naturelle sans refuge ou coupe, hors de
   Traiter, qui n'existe pas au J1) : son trésor tombe au sol de sa cellule (`deposerTresor`) : réserve du sol += trésor, richesse
   portée à 2 au moins pour chaque nutriment dont il avait du trésor ; c'est compté parmi les pertes de l'organisme vers le
-  sol (`cumul.detritus`), jamais comme apporté, et la matière reste exacte. Il quitte `coeurs[]` (les suivants avancent
+  sol (`cumul.detritus`), jamais comme apporté, et la matière reste exacte. Le reste d'une Poussée en cours de ce cœur
+  (`poussee.reste`, compté parmi les trésors) tombe de même au sol de sa cellule, avec le trésor (jalon 2 ; décision 56,
+  adoptée). Il quitte `coeurs[]` (les suivants avancent
   d'un rang : au J1, aucun relais ne remplace `coeurs[0]`) ; `coeurPerdu` { coeur, cellule }. Son corps devient délié
   s'il n'y reste aucun cœur, au calcul des corps suivant. Un cœur mort ne renaît jamais : sans cœur, l'organisme n'a ni
   battement ni prélèvement, et ses pointes sont gelées.
@@ -837,8 +839,13 @@ Lobe gras). Constantes (`CONTACT`) : γ = 0,25 /s, γM = 2 /s, φM = 0,3, r0 = 1
 
 - **Demande** (chaque tic, point d'appel `demandeContact` du transport, système de S seulement) : une cellule vivante i
   qui a une voisine d'une autre souche (`etatJ2.souche` ; 8 voisines, une diagonale dont une cellule de coin est un mur
-  est fermée) et dont φ_S au début du tic dépasse φM reçoit γ_i (γM si son organisme mord : option `morsure` de la scène
-  contact, `etatJ2.morsure` = 1 ; les couloirs des épingles viennent avec la tâche 4) : diag += γ_i, rhs += γ_i·φM.
+  est fermée) et dont φ_S au début du tic dépasse φM reçoit γ_i (γM si elle est dans un couloir de Morsure de son
+  organisme qui vise l'organisme de cette voisine, bit de son **numéro** dans `org.couloir` ; ou si son organisme mord
+  partout : option `morsure` de la scène contact, `etatJ2.morsure` = 1) : diag += γ_i, rhs += γ_i·φM. La cible d'une
+  Morsure est un numéro d'organisme (cahier du jalon 2, § 3.4 ; décision 56 : « qui vise cette souche » du § 3.10.1 se
+  lit « qui vise cet organisme ») : couloir, γM, chute de l'épingle et compte du fait 6 (`evolution.morsure`, le S que le
+  joueur prend en mordant, phase 2) lisent tous le numéro, jamais la souche ; un essai le garde pour un organisme 2 de
+  souche 3 (tests/contact.test.mjs).
   Le transport lit γ_i dans `travail.gC` (indice local). Comme les autres termes bornés, le puits est retiré pour le tic
   (`retenir`, marque 8) si la solution passe sous φM : il rendrait alors γ·(φM − φ*) que la consommation ne compte pas.
 - **Consommation** : κ_i = γ_i·max(0 ; φ*_i − φM), multipliée par theta comme les autres sorties, brûlée (ligne L2,
@@ -945,6 +952,9 @@ Cahier du jalon 2, § 3.10.6 et § 3.10.7.
     q paraît sont libérées ; un Dévorer du joueur ajoute 1 à `observateur.devoresAPorter`.
   - *Épargner* : Humeur de q = max(H + 3 ; 3) (cause `epargner`), Morsures de o sur q levées (`leverEpingle` : jeton
     verrouillé 60 tics), `epargnee` = true, `epargne { org, par }`, merci de q par o libérée sans `merciLeve`.
+- **Ordre de la merci** : la merci se lit sur l'état figé de la phase 1, avant les transferts et les morts du pas ; une
+  voisine du cœur qui meurt à ce pas compte encore. Un essai le garde (tests/traiter.test.mjs, « la merci se lit sur l'état
+  figé du pas ») : la mutation « merci après les morts » le fait échouer (décision 56).
 - **Marques de l'acte** : un Dévorer ou un Épargner du joueur lève `monde.travail.acteJoueur` (transitoire, rabattu au même
   tic) ; l'étape `observateur` appelle alors `evaluerMarques` (faits 5 et 17) hors d'une fin de pouls.
 - **Rivale** : son Dévorer passe par la même commande (`rivales/rivale.js`) ; son Épargner reste dans `rivale.js`.
@@ -1039,7 +1049,7 @@ entier de 1 au nombre d'organismes) et « organisme mort » (il n'a plus aucune 
 | `{ type: 'deplacerCoeur', org, coeur, x, y }` | commande du J3 | « notion fermée », toujours au J1 | — |
 | `{ type: 'rendre', org, structure }` | J2 (cahier du jalon 2, § 3.4) : rend une branche (rendre.js, § 3.13) | « notion fermée » (rendre), « organisme inconnu », « organisme mort », « structure inconnue » (16), « cœur » (3) | — |
 | `{ type: 'pousser', org, epingle }` | J2 : la Poussée vers une épingle (poussee.js, souche) | « notion fermée » (poussee), « organisme inconnu », « organisme mort » | — |
-| `{ type: 'mordre', org, cible, x, y }` | J2 : la Morsure de l'organisme cible en (x, y) (souche) | « notion fermée » (morsure), « cible invalide » (soi-même, ou pas un organisme de la maille), « coordonnées invalides » | — |
+| `{ type: 'mordre', org, cible, x, y }` | J2 : la Morsure de l'organisme cible (numéro d'organisme, décision 56) en (x, y) | « notion fermée » (morsure), « cible invalide » (soi-même, ou pas un organisme de la maille), « coordonnées invalides » | — |
 | `{ type: 'traiter', org, cible, acte }` | J2 : Dévorer ou Épargner l'organisme cible, acte 'devorer' ou 'epargner' (traiter.js, § 3.14) | « notion fermée » (traiter, ou acte fermé dans le lieu), « cible invalide », « invalide » (acte), « pas à merci », « déjà épargnée » | — |
 | `{ type: 'exprimer', org, locus, allele }` | J2 : demande l'expression d'un allèle (evolution/, souche) | « notion fermée » (exprimer), « expression en attente » | — |
 | `{ type: 'pioche', org, carte }` | J2 : choisit une carte de la pioche (evolution/pioche.js, souche) ; ce n'est pas une notion : elle n'est reçue que pioche ouverte | « pas de pioche » (aucune pioche ouverte), « organisme inconnu », « organisme mort » | — |

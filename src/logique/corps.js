@@ -343,7 +343,7 @@ export function installerEtatJ2(monde) {
   champ(monde, 'rendue', { type: Uint8Array, j2: true });                              // cellule d'une branche rendue (§ 3.10.5) ; 0 à sa mort
   champOrganisme(monde, 'humeur', { type: Int8Array, taille: 1, j2: true });           // envers l'organisme 1
   champOrganisme(monde, 'livre', { j2: true });                                         // sur ses cellules (§ 3.10.11)
-  champOrganisme(monde, 'couloir', { type: Uint8Array, j2: true });                    // couloirs de Morsure : bit q, souche visée (§ 3.10.3)
+  champOrganisme(monde, 'couloir', { type: Uint8Array, j2: true });                    // couloirs de Morsure : bit q, numéro de l'organisme visé (§ 3.10.3, décision 56)
   champOrganisme(monde, 'pasContactSuite', { type: Uint8Array, taille: ORGANISMES_MAX, j2: true });
   champOrganisme(monde, 'genome', { type: Uint8Array, taille: 8, j2: true });
   champOrganisme(monde, 'marques', { type: Uint8Array, taille: 2 * CATEGORIES, j2: true });   // lieu (7), campagne (7)
