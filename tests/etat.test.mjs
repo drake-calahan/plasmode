@@ -266,6 +266,9 @@ const EXCLUS = [
   ['etatJ2.', 'notion d\'après : état du monde du J2'], ['organismes[].etatJ2.', 'notion d\'après : état d\'un organisme du J2'],
   ...['territoire', 'contactN', 'cicatrice', 'entaillee'].map(c => [`champs.${c}`, 'notion d\'après : champ du J2']),
   ...['humeur', 'livre', 'pasContactSuite', 'genome', 'marques', 'profil'].map(c => [`organismes[].${c}`, 'notion d\'après : champ du J2']),
+  // compteurs des types de structures du J2 (la Veine en déclin, lot 0b du J2, tâche 2) : la scène n'en confirme aucune ;
+  // tests/structures-suivi.test.mjs les voit changer (J2-20 c)
+  ['organismes[].structJ2', 'notion d\'après : compteurs des types de structures du J2'],
 ];
 const exclu = chemin => {
   // le drapeau sansTache d'un gisement : poserGisement (une règle du J1) en pose un par gisement, il est donc exigé

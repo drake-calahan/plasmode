@@ -15,6 +15,8 @@ export const CLASSES = {
   bouture: ['fragment', 'le fragment', 'm'], lambeau: ['fragment', 'le fragment', 'm'],
   avancee: ['avancée', 'l\'avancée', 'f'], fourche: ['fourche', 'la fourche', 'f'],
   etoile: ['étoile', 'l\'étoile', 'f'], empreinte: ['empreinte', 'l\'empreinte', 'f'], isthme: ['isthme', 'l\'isthme', 'm'],
+  // la Veine en déclin (lot 0b du J2 : nom à l'écran du cahier, § 3.10.12 ; le lot I en reprend les textes)
+  declin: ['veine en déclin', 'la veine en déclin', 'f'],
 };
 const nom = cl => (CLASSES[cl] || [cl])[0];
 const le = cl => (CLASSES[cl] || [0, cl])[1];
@@ -59,6 +61,7 @@ export function decrire(type, classe, a, partLissee = null) {
     case 'fourche': return 'trois branches à environ 120°';
     case 'etoile': return `${entier(a.branches)} gisements reliés à un même nœud`;
     case 'empreinte': return `longueur ${entier(a.longueur)}, empreinte ${pourcent(a.empreinte)}, veine presque éteinte`;
+    case 'declin': return `longueur ${entier(a.longueur)}, ${pourcent(a.part)} du flux, veine qui ne sert presque plus`;
     case 'isthme': return `la plus petite part pèse ${pourcent(a.part)} du corps, passage de ${decimal(a.largeur)} cellules`;
     default: return '';
   }

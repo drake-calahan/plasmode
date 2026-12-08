@@ -232,7 +232,7 @@ test('lexique : les textes des structures n\'emploient que le lexique (noms, des
     tronc: { longueur: 35, part: 0.13 }, delta: { gisement: 2, rayons: 5 }, boucle: { aire: 2280, perimetre: 181.2, enferme: 'obstacle' },
     pont: { longueur: 12, isole: 2 }, charniere: { groupes: 3, gisement: 2 }, plexus: { jonctions: 4, branches: 5 },
     fragment: { taille: 9, nourri: 1 }, avancee: { taille: 6, rythme: 2, cap: 'NE' }, fourche: {}, etoile: { branches: 4 },
-    empreinte: { longueur: 20, empreinte: 0.4 }, isthme: { part: 0.2, largeur: 1.5 },
+    empreinte: { longueur: 20, empreinte: 0.4 }, isthme: { part: 0.2, largeur: 1.5 }, declin: { longueur: 12, part: 0.01 },
   };
   for (const t of TYPES) for (const cl of t.classes) conforme(decrire(t.nom, cl, exemples[t.nom] || {}));
   for (const cap of CAPS.filter(Boolean)) conforme(decrire('avancee', 'avancee', { taille: 7, rythme: 1.25, cap }));

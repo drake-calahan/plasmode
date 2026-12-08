@@ -59,6 +59,13 @@ export const PARAMETRES = {
   empreinteSeuil: [0.5, '-', 'empreinte de veine (mémoire de service) d\'une cellule de la chaîne'],
   empreinteLong: [8, 'cellules', 'longueur de la chaîne, à l\'entrée'],
   empreinteLongBas: [6, 'cellules', 'au maintien'],
+  // --- Veine en déclin (cahier du jalon 2, § 3.10.12 ; mêmes seuils à l'entrée et au maintien) ---
+  declinLong: [8, 'cellules', 'cellules de la chaîne (segment du squelette entre deux nœuds), au moins, à l\'entrée'],
+  declinPart: [0.02, '-', 'part du flux de l\'organisme (Σ|Qm| de ses arêtes sur Σ|Qm| de toutes), sous laquelle elle reste pendant `confirme` passes'],
+  declinImp: [0.5, '-', 'empreinte de veine (imp) moyenne de ses arêtes, en dessous'],
+  declinLongBas: [6, 'cellules', 'au maintien (le cahier ne fixe que l\'entrée ; choix du lot 0b, soumis au directeur)'],
+  declinPartBas: [0.08, '-', 'au maintien'],
+  declinImpBas: [0.8, '-', 'au maintien'],
   // --- isthme (nouveau) ---
   isthmeErosion: [2, 'cellules', 'profondeur de l\'érosion du corps'],
   isthmePart: [0.05, '-', 'part de la biomasse de l\'organisme que pèse la plus petite part, à l\'entrée'],

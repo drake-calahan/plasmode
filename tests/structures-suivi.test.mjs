@@ -756,6 +756,9 @@ test('structures : J2-20 (c) — une branche de 8 cellules sous 2 % du flux pend
   assert.ok(v.a.part < 0.02, `part ${v.a.part}`); assert.ok(v.a.imp < 0.5, `imp ${v.a.imp}`);
   for (const i of d.branche.slice(1)) assert.ok(v.cellules.includes(i), `la cellule ${i} de la branche est dans son empreinte`);
   assert.equal(annonces(d, ['declin']), 1, 'annoncée une fois');
+  // ses compteurs vivent dans org.structJ2 (numéro, premier tic + 1), la disposition de structEtat restant celle du J1
+  assert.equal(premiereStructure(d.monde, d.org, 'declin'), d.monde.tic, 'premier tic : celui de la troisième passe');
+  assert.equal(v.id, 'VD1');
   // structureSous la rend : sur la branche, au milieu
   const s = structureSous(d.monde, d.org, 35, 34, 0);
   assert.ok(s && s.type === 'declin' && s.id === v.id, `structureSous rend la Veine en déclin (${s && s.type})`);
