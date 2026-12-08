@@ -741,3 +741,86 @@ Chaque défaut a été rejoué ; tout ce qui suit vient de commandes lancées da
 
 67542c4, 677a02c (essais R2), 64c2ccc, aa029df (code R2), 443dd5f (essai C5), puis ce rapport avec
 docs/v2/structures.md § 13.5.
+
+## 14. Fusion de j2-structures dans j2, second passage (08/12, soir ; décisions 52 à 62)
+
+Fusion de j2-structures (293afed) dans j2 (e1299c1), commit de fusion b05bef2, puis deux corrections de fusion
+(d1832c3, 65208f3). Aucune règle ajoutée, aucun essai touché.
+
+### 14.1 Conflits, résolus en gardant les deux côtés
+
+- `src/logique/regles.js` : les imports de rendre.js (j2) et d'installerObservateur, facteurLampe, installerApercus
+  (0b) ; `facteurEntretien: facteurTerritoireEtLampe` (0b) avec `fonteRendre` et `parametresCellule` (0a, décision 45)
+  dans le même installerAppels, puis installerRendre et installerTraiter (0a).
+- `src/logique/evolution/expression.js` : `fluxOuvert` (0a) et `installerMarques` (E) importés tous deux.
+- `src/logique/evolution/marques.js` : le fait 9 lit `evolution.exploration`, le compte que corps.js déclare et que
+  croissance.js écrit (0a, décision 45) ; le commentaire d'en-tête le nomme. Le nom `evolution.exploratrice` de l'essai
+  du lot E reste au directeur (§ 14.4).
+- `docs/v2/modele.md` : la ligne `tresors` de 0a (reste des Poussées) ; la ligne `sorti` réunit les deux textes.
+- `tests/etat.test.mjs` : les exclusions des deux côtés, `champs.rendue` (0a) et `champs.lampe`, `champs.qmFige` (0b).
+
+### 14.2 Deux défauts nés de la fusion, corrigés (chaque côté était juste seul)
+
+1. **Compte de matière `sorti` déclaré deux fois** (corps.js côté 0a, observateur.js côté 0b) : l'invariant comptait
+   deux fois la matière prélevée par le scalpel. Vu en échec après b05bef2 : J2-13 (scalpel fabriqué), J2-14 (c, d) et
+   J2-14 (c) partie jouée, 4 échecs sur observateur.test + matiere-acte1.test + marques.test (dont le fait 9, § 14.4).
+   Un relevé des comptes d'une scène contact donnait `comptes en double [ [ 'sorti', 2 ] ]`. Correction d1832c3 : le
+   compte n'est déclaré que par installerCorps (corps.js) ; après, `comptes en double []` et 26 sur 26 sur
+   observateur.test + matiere-acte1.test.
+2. **Blocs de la Curiosité** : apercus.js (0b) pavait les blocs depuis x = 0, alors que blocDe (pointes.js) suit le
+   pavage centré adopté par la décision 53 (c8c7827, côté 0a) ; l'essai des aperçus recalcule X par blocDe. Vu en échec
+   après la fusion : « Curiosité 0 : 3.833954095840454 au lieu de 3.5039825430444314 ». Correction 65208f3 : blocsBloc
+   prend la bande de chaque axe par blocAxe (exportée par pointes.js) et le nombre de bandes par nombreBlocsAxe ; aucun
+   littéral ni fermeture ajouté. Après : apercus.test 7 sur 7, dont « calculerApercus n'alloue rien ».
+
+### 14.3 npm test avant et après (nice -n 19, en tranches de fichiers, chacune sous 3 minutes, sous charge)
+
+- Avant (j2 à e1299c1, 125 fichiers) : 1 071 essais, 1 053 réussis, **18 échecs**.
+- Après (j2 à 65208f3, 129 fichiers) : 1 116 essais, 1 094 réussis, **22 échecs**.
+- Les 18 échecs d'avant sont les mêmes après, nom pour nom ; aucun essai qui passait avant n'échoue après. Les 4 de
+  plus sont des essais neufs apportés par la fusion (absents de e1299c1, `git grep` sur leur nom), écrits avant leur
+  code par les lots R et E au second passage ; 3 d'entre eux échouaient déjà sur j2-structures seule.
+- `npm run verifier` : « vérification : 162 fichiers, syntaxe correcte ».
+
+Les 22 échecs, par lot et par cause :
+
+- **Dette du J1 (décision 31), 4** : « émergence : la coupe d'une vraie boucle est contournée, celle d'un pont ne l'est
+  pas, sur le même instantané (5 graines) » (a) ; « émergence : famine, … (graines 1 à 5) » (b) ; « émergence : famine,
+  … (graines 1 à 20) » (c) ; « trésor : à deux nutriments, … base de non-régression prise à 05807ab (graines 1 à 3) » (d).
+- **Lot 0a, essais à graine fixe que le pavage centré fait tomber (décision 53 : à rejouer un par un, ou
+  réenregistrer), 7** : « arène : le journal enregistré de la graine 1 de J1-01 se rejoue à l'identique » et
+  « restaurerPartie : un état de versionEtat 1 (J1, Éveil) se relit » (enregistrements à réenregistrer, empreinte
+  37375535 contre 1552108506 à la minute 1) ; « cœur repu : partie de référence, graine 1, plafond 15 S » ; « J1-04a :
+  600 s, 3 organismes, K = 3 » (« les trois corps vivent à 600 s (0,11,302) ») ; « tresor-croissance : Éveil avec la
+  Poussée ouverte » (« poussées : 0 ») — ces trois attribués au pavage par contre-0a.md (verts à 0277494, rouges dès
+  c8c7827) ; « émergence : une coupe de tronc est contournée s'il existe une boucle » (graine 2) ; « délié : scène de la
+  contre-épreuve (référence, graine 2…) » (délié de 62 cellules pour 31) ; « émergence : l'exploration sans cible reste
+  clairsemée » (graine 2, 300 s) — listés au même défaut 1 de contre-0a.md ; je n'en ai pas rejoué la bissection.
+- **Lot 0a, contact (décisions 43 et 55), 2** : « J2-01 c » (0 cellule perdue en 10 pouls) ; « J2-01 d » (le tronc perd
+  2 cellules).
+- **Lot 0a, J2-06 (décision 54), 2** : les deux essais de rendre.test (part 0,74468 pour 0,760 ; 0,50172 pour 0,570) ;
+  la décision 54 corrige le cahier (m = 2 ; 0,50 ± 0,01), les essais ne sont pas encore refondés.
+- **Lot 0a, J2-43 b (décision 59), 1** : « aucune désoptimisation après le 1 000e tic sur les scènes contact et
+  duelMiroir » (duelMiroir).
+- **Lot 0a, décision 45, 1** : « décision 45 : largeur du front, bloc et inertie de la cellule … Éclaireuse »
+  (« Éclaireuse : l'allèle change le tic » ; lot-0a.md l'explique).
+- **Lot 0a, code dû aux essais neufs de R (décision 44), 2** : « rivale : une rivale seulement … toutes les rivales
+  décident au même tic, ≡ 2 (mod 10) » (tics de décision 4, 14, 24, 34 : etapeRivales de regles.js décide encore
+  l'organisme o au tic ≡ 2·o) ; « rivales : duelMiroir pose sansTache = 1 pour tous ses gisements » (scenes.js ne le pose
+  pas). Rouges aussi sur j2-structures seule.
+- **Lot 0a, code dû à l'essai neuf de E (décision 47), 1** : « fantôme de carte : la trame republiée pendant le calcul
+  montre la progression au champ 30 » (« champ 30 : 0 au lieu de 0.0267 » : trame.js écrit Pi.progression, non
+  progressionCarte). Rouge aussi sur j2-structures seule.
+- **Fusion, nom du compte du fait 9, 1** : « marques : fait 9, une exploratrice seule atteint un gisement … ; 0 ne suffit
+  pas » : l'essai de E pose `evolution.exploratrice`, le compte déclaré par 0a s'appelle `evolution.exploration`
+  (corps.js, branchements.test l'exige sous ce nom). Vert sur j2-structures seule (le code de E y lisait
+  `exploratrice`).
+
+### 14.4 Au directeur
+
+1. **Fait 9** : deux noms pour un même compte (`exploration`, déclaré et écrit par 0a, exigé par branchements.test ;
+   `exploratrice`, posé par l'essai du lot E). Proposition : le nom déclaré `evolution.exploration` reste, et l'essai
+   de marques.test est refondé sur ce nom (refonte de montage comme celles de la décision 52, aucun seuil changé) ;
+   sinon, renommer le compte partout (corps.js, croissance.js, branchements.test).
+2. Les 3 essais neufs de R et E (décisions 44 et 47) attendent leur code dans les fichiers de 0a (regles.js, scenes.js,
+   trame.js) : à porter à la suite sur j2.
