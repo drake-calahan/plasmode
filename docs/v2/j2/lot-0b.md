@@ -562,8 +562,10 @@ Commits : `621e231` et `0e2d4f1` (essais des aperçus), `2be33c2` (aperçus), `2
   `creerLecteur().lire()` ; aucune assertion changée.
 - Mutation : l'état des aperçus gardé dans `monde.travail` : l'essai d'état déclaré (prises 1 230 et 1 290, restauration
   et copie) échoue.
-- `0da61d7` : les quatre essais des replis échouent avant `0a2d52d` ; la mutation M10 (échange tournant) fait échouer
-  l'essai de la veine coudée.
+- `0da61d7` (rejoué par `git worktree`, `--test-name-pattern=repli`) : 5 réussis, 2 échecs, les deux essais neufs qui
+  portent du code neuf (tableaux créés au chargement ; règle de moyeu) ; les deux autres essais neufs (veine coudée,
+  option veines dans l'étape) gardent un comportement déjà là : la mutation M10 de l'échange tournant fait échouer
+  celui de la veine coudée.
 - `a1f9597` : tests/murray.test.mjs échoue à l'import (tools/murray.mjs absent). Avec le code, l'essai des jonctions
   échouait (5 jonctions au lieu de 1) : le graphe dessiné de l'essai partageait ses bouts, qui devenaient des nœuds de
   degré 3. `2bca9f5` donne à chaque bout son segment ; les assertions sont inchangées.
