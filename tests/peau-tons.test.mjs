@@ -16,4 +16,9 @@ test('peau : le genou des tons est un réglage du pilote, porté dans P.tons', (
   peau.regler({ tonGenou: 0.6, tonPente: 0.4 });
   assert.equal(peau.P.tons[0], Math.fround(0.6));
   assert.equal(peau.P.tons[1], Math.fround(0.4));
+  // le genou peut ne viser que les veines fortes : tonVeine [de, à] (force de veine au sommet, corps.G) ; [0, 0] : partout
+  assert.ok(Array.isArray(REGLAGES_PEAU.tonVeine) && REGLAGES_PEAU.tonVeine.length === 2, 'réglage tonVeine [de, à] déclaré');
+  peau.regler({ tonVeine: [0.2, 0.7] });
+  assert.equal(peau.P.tons[2], Math.fround(0.2));
+  assert.equal(peau.P.tons[3], Math.fround(0.7));
 });
