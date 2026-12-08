@@ -23,6 +23,8 @@ import {
 } from '../logique/trame-format.js';
 import { creerLecteur } from '../interface/lecteur-trame.js';
 import { exprimerGenome } from '../logique/evolution/alleles.js';
+import { piocher } from '../logique/evolution/pioche.js';
+import { calculerApercusCartes } from '../logique/evolution/apercus-cartes.js';
 import { tailleCreux, creerEcrivainCreux, lireCreux, enteteCreux, erreur } from './creux.js';
 
 const TAMPONS = 3, PRETS_MAX = 2;
@@ -230,8 +232,9 @@ export function avancerPartie(P, n, { auDela = false } = {}) {
   if (!(Number.isInteger(n) && n >= 0)) throw new RangeError(`partie : avancer de ${n} tics (un entier ≥ 0)`);
   const monde = P.monde, org = monde.organismes[1];
   let joues = 0;
-  // la pioche de fin de lieu ouverte : la logique est en pause (§ 3.3, etatPartie)
-  if (piocheOuverte(P)) return 0;
+  // la pioche de fin de lieu ouverte : la logique est en pause (§ 3.3, etatPartie) ; un choix du journal à ce tic est
+  // rejoué d'abord (choisirCarte, lot E)
+  if (piocheOuverte(P)) { rejouerPioche(P); if (piocheOuverte(P)) return 0; }
   for (; joues < n; joues++) {
     if (!auDela && issueDecidee(P)) break;
     const rejeu = P.rejeu;
@@ -309,11 +312,29 @@ export function etatPartie(P) {
 export function choisirCarte(P, choix) {
   if (!piocheOuverte(P)) return false;
   const c = choix !== null && typeof choix === 'object' ? { ...choix } : {};
-  const Pi = P.monde.etatJ2.pioche;
-  if (Number.isInteger(c.focus)) Pi.focus = c.focus;
-  P.journal.push({ tic: P.monde.tic, commande: { type: 'pioche', ...c, org: 1 } });
+  const commande = { type: 'pioche', ...c, org: 1 };
+  P.journal.push({ tic: P.monde.tic, commande });
+  appliquerChoix(P, commande);
   republierTrame(P);
   return true;
+}
+
+// un choix de la pioche, appliqué aussitôt (pendant la pause, aucun tic ne joue) : le focus, puis une carte ou passer,
+// par la règle de la pioche (evolution/pioche.js) ; les aperçus de carte sont recalculés
+function appliquerChoix(P, c) {
+  const m = P.monde, Pi = m.etatJ2.pioche;
+  if (Number.isInteger(c.focus) && c.focus >= -1 && c.focus < Pi.cartes.length) Pi.focus = c.focus;
+  if (c.carte !== undefined || c.passer !== undefined) piocher(m, c);
+  calculerApercusCartes(m);
+}
+
+// au rejeu : les choix de la pioche inscrits au tic de la pause, dans l'ordre du journal
+function rejouerPioche(P) {
+  const rejeu = P.rejeu, m = P.monde;
+  while (P.prochain < rejeu.length && rejeu[P.prochain].tic === m.tic && piocheOuverte(P)) {
+    const c = rejeu[P.prochain++].commande;
+    if (c !== null && typeof c === 'object' && c.type === 'pioche') appliquerChoix(P, c); else soumettre(m, c);
+  }
 }
 
 /**

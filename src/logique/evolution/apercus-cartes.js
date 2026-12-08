@@ -4,3 +4,6 @@
 /** L'aperçu de Plasticité de la carte `carte` dans `sortie` (Uint16Array(N), bits 3 à 10 du champ 22). Neutre : sortie
  * intacte. */
 export function apercuCarte(monde, carte, sortie) { void monde; void carte; void sortie; }
+
+/** Les aperçus de toutes les cartes tirées (pioche.apercus, 5 × 2). Souche jusqu'à la tâche 4 du lot E : rien. */
+export function calculerApercusCartes(monde) { void monde; }

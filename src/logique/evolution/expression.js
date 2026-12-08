@@ -24,6 +24,7 @@ import { creerDistances, LOIN, PAS } from '../distances.js';
 import { refuser } from '../commandes.js';
 import { LOCUS, ALLELE_MAX } from './genome.js';
 import { PC_TAILLE, jeuGenome, appliquerJeu } from './alleles.js';
+import { suivrePic } from './pioche.js';
 
 /** L'onde gagne 4 cellules par pouls. */
 export const RAYON_PAR_POULS = 4;
@@ -96,6 +97,7 @@ const enListe = jeu => { const t = []; for (let c = 0; c < jeu.length; c++) t.pu
 /** Étape 15, fin de pouls : l'onde de chaque organisme avance, puis son expression en attente se paie (voir l'en-tête). */
 export function etapeExpression(monde) {
   if (monde.tic % 60 !== 59) return;
+  suivrePic(monde);
   const nO = monde.organismes.length;
   for (let o = 1; o < nO; o++) {
     const org = monde.organismes[o], J = org.etatJ2;

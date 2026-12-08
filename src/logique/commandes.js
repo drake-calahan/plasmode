@@ -14,6 +14,7 @@ import { pousser as pousserRegle } from './poussee.js';
 import { rendre as rendreRegle } from './rendre.js';
 import { traiter as traiterRegle } from './traiter.js';
 import { exprimer as exprimerRegle } from './evolution/expression.js';
+import { piocher as piocherRegle } from './evolution/pioche.js';
 
 /**
  * Code de chaque raison de refus (cahier du jalon 1, § 3.6) : 1 notion fermée, 2 aucun jeton, 3 cœur, 4 commande
@@ -245,7 +246,8 @@ function exprimer(monde, c) {
 /** `{ type : 'pioche', org, carte }` ou `{ type : 'pioche', org, passer : true }` : acceptée seulement pioche ouverte. */
 function pioche(monde, c) {
   if (monde.etatJ2.pioche.etat !== 1) { refuser(monde, c, 0, 'pas de pioche'); return; }
-  organismeDe(monde, c);
+  if (!organismeDe(monde, c)) return;
+  piocherRegle(monde, c);   // (la règle : evolution/pioche.js, lot E)
 }
 
 /** Installe les exécuteurs des commandes. */
