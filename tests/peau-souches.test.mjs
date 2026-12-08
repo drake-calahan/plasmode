@@ -79,7 +79,7 @@ test('pilote : chaque organisme bat à son propre battement, réglé par la pér
   for (let i = 0; i < N; i++) corps.alive[i] = i % W < 4 ? 1 : 2;
   corps.souche.set([0, 1, 2, 0, 0]); corps.periode.set([0, 60, 60, 0, 0]); corps.phase.set([0, 0, 30, 0, 0]);
   const peau = new Peau({ W, H, cell: 8, agents: 1024, finesse: 1 });
-  const bat = (tic, sous, per, ph) => Math.sin(2 * Math.PI * (((tic - ph) * 6 + sous) % (6 * per) + 6 * per) % (6 * per) / (6 * per));
+  const bat = (tic, sous, per, ph) => { const L = 6 * per, k = (((tic - ph) * 6 + sous) % L + L) % L; return Math.sin(2 * Math.PI * k / L); };
   for (const tick of [100, 115, 137]) {
     corps.tick = tick; peau.tic(corps, true);
     for (let s = 0; s < 6; s++) {
@@ -104,8 +104,8 @@ test('pilote : sans souches (la page d\'essai, le corps du J1), le battement est
     corps.tick = tick; peau.tic(corps, true);
     for (let s = 0; s < 6; s++) {
       const P = peau.pas(), ph = ((tick * 6 + s) % 360) / 360, sn = Math.sin(2 * Math.PI * ph);
-      assert.ok(Math.abs(P.pouls[3] - (0.5 + 0.5 * sn)) < 1e-9, `systole, tic ${tick}`);
-      assert.ok(Math.abs(P.battements[0] - sn) < 1e-9);
+      assert.equal(P.pouls[3], Math.fround(0.5 + 0.5 * sn), `systole, tic ${tick}`);   // au bit près : le calcul d'avant
+      assert.ok(Math.abs(P.battements[0] - sn) < 1e-6);                 // battements est en Float32
       assert.equal(peau.forme[1], 1);
     }
   }
