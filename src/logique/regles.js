@@ -44,9 +44,19 @@ import { installerCoupes, naissanceCicatrice } from './coupe.js';
 import { versementPoussee } from './poussee.js';
 import { effetsDates, accumuler, finDeRonde } from './observateur.js';
 import { calculerApercus } from './apercus.js';
-import { deciderRivale } from './rivales/rivale.js';
+import { deciderRivale, prechaufferRivales } from './rivales/rivale.js';
+import { naissanceAzur } from './rivales/azur.js';
 import { etapeExpression } from './evolution/expression.js';
 import { evaluerMarques } from './evolution/marques.js';
+
+/**
+ * Point d'appel naissancePermise (appels.js) : les deux règles de l'étape 9 (§ 3.2) qui l'occupent, sans en changer
+ * aucune. La cicatrice (coupe.js, lot 0a) vaut pour toute souche et efface la cicatrice échue : elle est lue d'abord ; la
+ * règle d'Azur (rivales/azur.js, lot R) ne vaut que pour la souche Azur. Une cellule naît si les deux le permettent.
+ */
+function naissanceCicatriceEtAzur(monde, o, i) {
+  return naissanceCicatrice(monde, o, i) && naissanceAzur(monde, o, i);
+}
 
 /** Options des règles (communes à tous les organismes, gardées dans monde.etat.regles). */
 export const REGLES = {
@@ -68,8 +78,11 @@ export function installerRegles(monde, options = {}) {
   // les points d'appel du J2 (appels.js ; cahier du jalon 2, § 3.11) : posés avant tout, gelés, jamais réassignés
   // (le contact, contact.js, installe ses deux points : la demande dans le système de S et la naissance disputée ; le
   // territoire, territoire.js, la préemption des pointes et l'attrition ; ils ne jouent que dans un lieu ou une scène du
-  // J2, acte ≥ 1, deux organismes au moins)
-  installerAppels(monde, { demandeContact, arbitrageNaissance, pointsPointe: pointsTerritoire, facteurEntretien: facteurTerritoire, naissancePermise: naissanceCicatrice, versementPoussee, ...appels });
+  // J2, acte ≥ 1, deux organismes au moins ; naissancePermise : la cicatrice, coupe.js, lot 0a, puis la règle d'Azur,
+  // rivales/azur.js, lot R, composées par naissanceCicatriceEtAzur ci-dessous)
+  installerAppels(monde, { demandeContact, arbitrageNaissance, pointsPointe: pointsTerritoire, facteurEntretien: facteurTerritoire, naissancePermise: naissanceCicatriceEtAzur, versementPoussee, ...appels });
+  // la chauffe de la décision des rivales, une fois par processus, avec les structures (lot R ; rivales/rivale.js)
+  if (structures !== false) prechaufferRivales(monde);
   installerSol(monde, { ...REGLES, ...regles });
   installerCorps(monde);
   installerPouls(monde);
@@ -131,7 +144,8 @@ function etapeTerritoires(monde) {
 
 function etapeRivales(monde) {
   const r = monde.tic % 10, nO = monde.organismes.length, sortie = monde.travail.decisionRivale;
-  for (let o = 2; o < nO; o++) if ((2 * o) % 10 === r) deciderRivale(monde, o, sortie);
+  // (dès l'organisme 1 : deux rivales sauvages dans duelMiroir, lot R, tâche 6 ; deciderRivale ne joue que les rivales)
+  for (let o = 1; o < nO; o++) if ((2 * o) % 10 === r) deciderRivale(monde, o, sortie);
 }
 
 function finDePouls(monde) {

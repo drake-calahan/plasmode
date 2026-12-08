@@ -271,7 +271,13 @@ export function etatMondeJ2(monde) {
 export function etatOrganismeJ2(org) {
   const K = org.P && org.P.composition ? org.P.composition.length : 1;
   return {
-    souche: org.joueur ? 1 : 2, epargnee: false, touchees: 0,
+    // souche 1 par défaut, joueur ou non (la souche sauvage, aux règles du J1) ; la souche 2, Azur, et sa règle de naissance
+    // (rivales/azur.js) sont posées par la scène ou le lieu qui l'accueille (sceneReference, option souche ; le chargeur
+    // des lieux) : un second organisme des scènes du J1 et de duelMiroir n'est pas Azur (lot R, tâche 1)
+    // rivale : l'organisme est joué par la décision des rivales (rivales/rivale.js ; posé par la scène ou le lieu, avec sa
+    // souche ; lot R) ; prise : la matière que le joueur lui a prise dans le lieu, contact et coupes (§ 3.10.6, § 3.10.8 ;
+    // le contact et les coupes du lot 0a l'augmentent)
+    souche: 1, epargnee: false, touchees: 0, rivale: false, prise: 0,
     parametresExprimes: [], onde: { depart: -1, rayon: 0 }, expressionEnAttente: null,
     formes: nombres(FORMES, -1), accusFlux: { depense: 0, prelevement: 0, tempsRepu: 0 },
     jetons: lignes(JETONS_MAX, () => ({ cause: 0, fin: -1 })),
@@ -284,7 +290,8 @@ export function etatOrganismeJ2(org) {
     // moitié laissée au sol « combat » ; cellules mortes au contact ; paires nouées (un bit par numéro d'organisme)
     contact: { brule: nombres(K), recu: nombres(K), cede: nombres(K), sol: nombres(K), mortes: 0 }, noues: 0,
     // rivale (§ 3.7)
-    telegraphes: lignes(TELEGRAPHES_MAX, () => ({ genre: 0, x: -1, y: -1, cible: -1, tEffet: -1 })),
+    // (x1, y1 : l'autre bout du segment d'une coupe étrangère ; acte : celui d'un sort, 1 dévorer, 2 épargner ; lot R)
+    telegraphes: lignes(TELEGRAPHES_MAX, () => ({ genre: 0, x: -1, y: -1, cible: -1, tEffet: -1, x1: -1, y1: -1, acte: 0 })),
     feuille: { g: nombres(5), genre: 0, x: -1, y: -1, U: 0, prix: 0 },
     derniereCoupe: -1, cibleCoeur: false,
   };
