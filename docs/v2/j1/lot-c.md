@@ -424,3 +424,94 @@ non-régression prise à 05807ab ». `npm run verifier` : 115 fichiers, syntaxe 
   `j1-19-souris-360-simple.jpg` (vue simple, veines nettes, « Flocons tenus 0/3 » à 1:59 : cette partie à la souris
   n'a pas tenu ses flocons à temps, le geste du banc n'est pas un joueur) ; `j1-puce-1200.jpg` (puce Tronc sous le trait,
   « Cœur affamé → flocon » lisible en entier au-dessus, rien sous les places du HUD).
+
+## 13. Corrections après le quatrième contrôle
+
+Arbitrages du directeur du 08/12 (4 h 15), points 1 et 2. Les blocs précédents restent valables sauf où celui-ci les
+remplace (la file du conseil « tache » du 08/12 à 3 h 30, point 3 ; le seuil des panneaux). Les quatre essais rouges de
+la dette nommée sont intouchés.
+
+| Point | Cause | Correction | Essai | Commits |
+|---|---|---|---|---|
+| 1. Conseil « tache » | la file du troisième contrôle perdait « tache » sur deux chemins (carnet.js de 846148f) : (a) un aparté le suspendait en posant une reprise, puis un conseil nouveau (souvent « lire ») entrait par `mettre()`, qui retire toutes les reprises ; (b) tache → tenu → lire : le retour exigeait `!courante.remplace`, et `retenue()` ne retenait « lire » que si « tache » était affiché. Reproduit avec la politique « le plus proche » et lectures 0 : « lire » sortait avant le geste dans 12 graines sur 12 | « tache » n'entre plus dans la file : c'est le conseil par défaut de la ligne. Tant que sa condition tient (aucun flocon net libre, une tache existe), qu'aucun Appel n'a visé une tache et qu'il n'est pas déjà connu d'une partie précédente, il prend la ligne dès qu'elle est libre ; un aparté et l'Appel atteint la gardent leurs 6 s ; un conseil sans fin (« tenu », deuxJetons, lentille, appel) la garde 6 s, puis cède à « tache » comme au conseil suivant (règle du contrôle final). « lire » attend le geste dès que « tache » est sorti ou que sa condition tient. Une ligne retenue sort à l'instant où elle est libérée (avant : à son arrivée dans la file, donc dans le passé) | textes-eveil.test.mjs « J1-16 : … « tache » est le conseil par défaut … (point 1 du quatrième contrôle, lectures 0) » : chemins (a) aparté puis « lire », (a') aparté puis conseil daté, (b) tache → tenu → lire avec des Appels répétés sur le flocon tenu, conseil sans fin, condition qui cesse puis revient, « tache » déjà connu, début exact de « lire » libéré. Sur le carnet de 846148f : « not ok » (« lire » au lieu de « tache ») ; les 13 autres essais du fichier passent avant et après | 729efaa, d0c6a5c |
+| 2. Allocation des panneaux | sans objet : la limite écrite est de 128 octets ; aucune variante ne la dépasse | aucun changement du code de l'écran. Le harnais prend `--debut`, `--sur flocon`, `--souris`, `--court` | ecran-allocations.test.mjs : 14 variantes (sans panneau ≤ 64 ; carte de lecture au centre et sur F1, au doigt et à la souris ; question ; feuille ; trames 400 à 499 et 1 000 à 1 099) à 128, 0 ramassage, quatre processus à la fois (20 s). Il ne pouvait pas échouer d'abord : le code tient déjà la limite | 05dd92c |
+
+Le premier commit du point 1 laissait « tenu » garder la ligne jusqu'à son effacement. Au banc (`tools/banc/tache.mjs`,
+f20c91c), un joueur qui rappelle F1 toutes les 5 s ne l'efface jamais : « tenu » restait affiché de 61,5 s à la fin, sans
+retour de « tache ». d0c6a5c le fait céder après ses 6 s ; « tenu » remplacé reste en cours et ne reprend la ligne
+qu'après avoir été effacé puis être ressorti.
+
+**Point 1, mesure sur 20 graines** (`node tools/difficulte-proche.mjs --graines 1-20 --lectures 0 --sans-tache
+[--sauf-tenus]`, sur d0c6a5c, en 4 tranches ; fenêtre : de la première sortie de « tache » à la fin de la partie, puisque
+la politique n'appelle jamais de tache) :
+
+| Politique (lectures 0, sans tache) | « tache » sorti | Part de « tache » | Part de « lire » | Ce qui prend le reste |
+|---|---|---|---|---|
+| le plus proche, sauf flocons tenus | 20 sur 20, à 51,9 à 77,9 s | **0,793 à 0,941**, médiane 0,918 (seuil 0,60) | **0** dans les 20 | apartés, et 0 à 57,5 s de ligne vide où un flocon net redevient libre (la condition ne tient plus) |
+| le plus proche, flocons tenus compris | 20 sur 20, à 51 à 75 s | **0,317 à 0,593**, médiane 0,442 | **0** dans les 20 | « tenu », 131 à 186 s par partie : ce joueur appelle un flocon tenu toutes les 3 s, et le bruit de ±2 cases fait tomber assez d'Appels hors du flocon pour effacer « tenu », qui ressort aussitôt (déclencheur du 08/12 à 3 h 30) ; 18 à 97 s de ligne vide |
+
+Le seuil de 60 % tient pour la politique qui ne fait que l'erreur que « tache » corrige ; il ne tient pas pour celle qui
+fait aussi l'erreur de « tenu », parce que les deux conseils se partagent la ligne comme les arbitrages le veulent
+(« tenu » la prend 6 s à chaque sortie). La règle écrite (« tenu » peut prendre la ligne ; il peut revenir) ne laisse pas
+monter « tache » au-dessus de 0,6 sur ce joueur sans retenir « tenu ». **À trancher par le directeur** : la mesure se
+juge-t-elle sur la politique « sauf flocons tenus » (proposition : c'est elle qui isole le geste de « tache »), ou faut-il
+une règle de plus (par exemple, « tenu » ne ressort pas plus d'une fois par 20 s tant que « tache » attend) ?
+
+Le chemin du contrôle (politique « le plus proche » avec les taches, lectures 0, graines 1 à 12) : « lire » ne sort plus
+avant le geste dans aucune des 12 graines (part 0) ; « tache » sort de 51 à 69 s, le geste se fait de 225 à 279 s (jamais
+pour les graines 4 et 8), part de « tache » 0,131 à 0,456 (la même concurrence de « tenu »). La politique « le plus
+proche, flocons tenus compris » (lectures 1, graines 1 à 50) donne toujours « tenu » 50 fois sur 50, premier tic 90 à
+180, 3 victoires.
+
+**Point 2, mesure des allocations** (`node --expose-gc --no-concurrent-recompilation --min-semi-space-size=64
+tests/aides/allocations-ecran.mjs 2000 [panneau] [--debut 400] [--sur flocon] [--souris] --court`, sur 05dd92c), octets
+par redessin en moyenne sur 2 000 redessins, 0 ramassage partout :
+
+| Variante | Trames 1 000 à 1 099 | Trames 400 à 499 | Seuil |
+|---|---|---|---|
+| sans panneau | 22,52 | 49,70 | 64 |
+| carte de lecture au centre, doigt / souris | 42,99 / 42,99 | 71,37 / 71,37 | 128 |
+| carte de lecture sur F1 (521 ; 353), doigt / souris | 107,88 / 107,88 | **124,93** / 123,63 | 128 |
+| question « Remplacer quelle épingle ? » | 39,67 | 100,71 | 128 |
+| feuille du cœur | 49,53 | 65,88 | 128 |
+
+La pire variante (lecture sur F1, début de partie) est à 3 octets du seuil. Le diagnostic par étapes du harnais en donne
+la cause : la carte sur un flocon refait sa ligne « Vu » (trois morceaux assemblés) chaque fois que le reste du flocon
+change, c'est-à-dire à chaque trame au début de la partie ; le harnais passe une trame par redessin, la page une trame
+pour six images. Les valeurs sont reproductibles à l'octet près d'une exécution à l'autre (le contrôle avait trouvé
+107,876 sur F1, comme ici). Si une version de Node fait passer cette variante au-dessus de 128, la ligne « Vu » pourra
+être écrite d'avance par classe et par reste, comme L_RESTE.
+
+**Vérifications.** `npm test` en 8 tranches de `node --test` (sur d0c6a5c) : 700 essais, 696 passent, 0 annulé, 0 sauté,
+exactement les 4 échecs de la dette nommée (coupe d'une vraie boucle, 5 graines ; famine, graines 1 à 5 ; famine,
+graines 1 à 20 ; trésor à deux nutriments, base 05807ab). Le compte passe de 688 à 700 : l'essai nouveau de J1-16, et
+ecran-allocations qui passe de 4 essais à 1 essai de 14 sous-essais. `npm run verifier` : 115 fichiers, syntaxe correcte.
+
+**Passe complète du banc (`j1-banc`, `tools\banc.ps1`, le PC du banc).** Départ et J1-19 souris sur 05dd92c, J1-05b sur
+f20c91c (le carnet seul a changé depuis, et ni l'un ni l'autre ne le lit), tout le reste sur d0c6a5c.
+- `jalon1.mjs` départ : `erreurs` vide, `commencer` vrai.
+- J1-19 doigt (823 × 707) : commandes 1, 1, 1, 1, 0, 0 ; carte de lecture vraie aux 4 captures (tics 24, 663, 1 859,
+  3 656) ; `"loupe":true` ; palier + puis − : 1 puis 0 ; × 4 ; `erreurs` vide.
+- J1-19 souris (1 280 × 720) : commandes 1, 1, 1, 1, 0, 0, 0 ; glisser droit : la vue passe de (52,5 ; 52,5) à
+  (63,7 ; 59,5) ; lecture au survol vraie ; `erreurs` vide.
+- J1-05b : graines 1 à 3, 280 secondes égales sur 280 et 8 minutes égales sur 8 ; `erreurs` vide.
+- J1-22 : pilote 0,680 / 0,669 / 0,696 ms par tic (seuil 1) ; 1 185, 1 186, 1 185 cellules ; `erreurs` vide.
+- J1-24 (`&essai=1|2|3`) : pire seconde 0,850 / 0,853 / 0,895 ms (seuil 4) ; au plus 2, 1 et 1 tic par image ; vitesse
+  effective 4,0 ; gagnées aux tics 3 618 / 3 619 / 3 604 ; `erreurs` vide.
+- puce : aux tics 1 150, 1 200 et 1 250, la puce « Tronc » est « dessous », boîte [433, 358, 64, 48] ; `erreurs` vide.
+- mesure : `PM1 2k1:1.84/6.30/12.3 … 7k3:34.3/40.2/42.7 pil:2.03/3.20 img:.05/.20` ; `erreurs` vide.
+- `tache.mjs` (nouveau ; au doigt, × 1, préférence effacée, F1 rappelé toutes les 5 s, ni lecture ni tache) : « tache »
+  à 55,5 s (tic 565), « tenu » à 61,6 s, « tache » revenu à 67,6 s et affiché jusqu'à la fin (88 s) ; « lire » jamais ;
+  `erreurs` vide.
+- `substitut.mjs` référence + joueur : page 1,402 ms, pire seconde 2,342 ms (attente de la carte 1,273 ms) ; forcé
+  2,804 ms ; surcouche 0,074 ms, HUD 0,005 ms. Éveil scripté : page 1,273 ms, pire seconde 1,832 ms. Témoin v1 :
+  0,823 ms (attente 0,738 ms). J1-23 : 5 063 cellules, tic moyenne 116,0 ms, p99 147, pire 149,7 ; pilote 9,85 ms ;
+  image 8,80 ms. ABBA (`&paires=2`) : rapports 2,743 et 1,227 ; J1-21 reste en dette nommée (aucun chiffre n'a changé
+  de nature).
+- Captures regardées : `j1-tache-tenu-626.jpg` (ligne du carnet « Ce flocon est déjà tenu. L'épingle peut aller
+  ailleurs. » en italique, Flocons tenus 1/3) ; `j1-tache-retour-694.jpg` et `j1-tache-fin.jpg` (« Plus un flocon net de
+  libre. Une tache, ça s'appelle aussi. » revenu, lisible en entier, rien sous les boutons) ; `j1-19-doigt-060-lecture.jpg`
+  (loupe en pointillé, carte de lecture du flocon lisible en entier, aparté du premier Tronc) ; `j1-19-doigt-180-flux.jpg`
+  (Flux, « + 16 S repu », marques 1 et 2, restes 337 S, 234 S et 31 S lisibles) ; `j1-19-doigt-360-simple.jpg` (« Cœur
+  affamé → flocon », 1/3 à 1:59) ; `j1-puce-1200.jpg` (puce Tronc sous la flèche, étiquette de la flèche lisible, rien
+  sous les places du HUD).
