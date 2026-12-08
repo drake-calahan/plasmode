@@ -11,6 +11,10 @@
 //   recomptés et annoncés, les Appels atteints sont retirés) → passe des structures de l'organisme o, d'un seul tenant,
 //   aux tics ≡ 2o − 1 mod 10 (structures/) → objectifs (la règle du lieu : lieux/regle.js) → bilans (sommes faites à chaque tic, écrites une fois par seconde ; bilan du
 //   pouls à sa fin).
+// Au J2 (cahier du jalon 2, § 3.2) s'ajoutent : le lieu (effets datés) après les commandes ; les contacts aux tics ≡ 1
+//   (mod 10) avant les structures ; le territoire de o après sa passe et la décision des rivales aux tics ≡ 2o ; après les
+//   bilans, la fin de pouls (tic ≡ 59 mod 60 : expression, marques, aperçus, Humeur) puis l'observateur. Ces étapes
+//   sont des souches neutres à la tâche 1 du lot 0a : le tic du J1 est inchangé.
 // « Une fois par seconde » : au tic de reste 9. Une étape d'une fois par seconde reste interprétée pendant des milliers de
 // tics, et l'interpréteur met en boîte chaque nombre à virgule qu'il calcule (une allocation) : celles qui calculent avec
 // des nombres à virgule (cœurs, bilans) sont appelées à chaque tic et n'écrivent qu'une fois par seconde ; les autres
@@ -32,6 +36,15 @@ import { installerCommandes } from './commandes.js';
 import { installerBilans, faireBilans } from './bilan.js';
 import { installerStructures } from './structures/index.js';
 import { etapeObjectifs } from './lieux/regle.js';
+import { installerAppels } from './appels.js';
+import { installerContacts, etapeContacts } from './contact.js';
+import { calculerTerritoire } from './territoire.js';
+import { humeurFinDePouls } from './humeur.js';
+import { effetsDates, accumuler, finDeRonde } from './observateur.js';
+import { calculerApercus } from './apercus.js';
+import { deciderRivale } from './rivales/rivale.js';
+import { etapeExpression } from './evolution/expression.js';
+import { evaluerMarques } from './evolution/marques.js';
 
 /** Options des règles (communes à tous les organismes, gardées dans monde.etat.regles). */
 export const REGLES = {
@@ -47,9 +60,11 @@ export const REGLES = {
  * @param {Partial<typeof REGLES> & { structures?: object | false }} [options]
  */
 export function installerRegles(monde, options = {}) {
-  const { structures = {}, ...regles } = options;
+  const { structures = {}, appels = {}, ...regles } = options;
   for (const nom of Object.keys(regles)) if (!(nom in REGLES)) throw new RangeError(`installerRegles : option inconnue « ${nom} »`);
   monde.travail = {};
+  // les points d'appel du J2 (appels.js ; cahier du jalon 2, § 3.11) : posés avant tout, gelés, jamais réassignés
+  installerAppels(monde, appels);
   installerSol(monde, { ...REGLES, ...regles });
   installerCorps(monde);
   installerPouls(monde);
@@ -63,6 +78,8 @@ export function installerRegles(monde, options = {}) {
   // commande de ce tic ; intention.js) : la seule étape placée avant celle des commandes
   etape(monde, 'jetons', finirVerrous);
   monde.etapes.unshift(monde.etapes.pop());
+  // J2, étape 3 : les effets datés du lieu (observateur.js ; cahier du jalon 2, § 3.2), juste après les commandes
+  etape(monde, 'lieu', effetsDates);
   etape(monde, 'pouls', battre);
   etape(monde, 'pointes', evaluerPointes);
   etape(monde, 'transport', transporter);
@@ -76,12 +93,48 @@ export function installerRegles(monde, options = {}) {
   etape(monde, 'mucus', effacerMucus, { periode: 10, phase: 9 });
   etape(monde, 'gisements', releverGisements, { periode: 10, phase: 9 });
   etape(monde, 'intentions', verifierIntentions, { periode: 10, phase: 9 });
+  // J2, étape 11 : les contacts entre organismes, aux tics ≡ 1 (mod 10), avant la passe des structures de l'organisme 1
+  installerContacts(monde);
+  etape(monde, 'contacts', etapeContacts, { periode: 10, phase: 1 });
   if (structures !== false) installerStructures(monde, structures);
+  // J2, étape 12 : le territoire de l'organisme o après sa passe (tics ≡ 2o − 1 mod 10) ; étape 13 : la décision de la
+  // rivale o ≥ 2 aux tics ≡ 2o (mod 10), dans un tableau préalloué
+  etape(monde, 'territoires', etapeTerritoires);
+  monde.travail.decisionRivale = new Int32Array(8);
+  etape(monde, 'rivales', etapeRivales);
   // la règle du lieu (lieux/regle.js ; cahier du jalon 1, § 4.6) : défaites à chaque tic, objectif aux tics ≡ 0 (mod 10),
   // fin datée au tic fin − 1 ; rien sur un monde sans lieu
   etape(monde, 'objectifs', etapeObjectifs);
   // les bilans ne sont écrits qu'une fois par seconde (tic de reste 9), mais leurs sommes sont faites à chaque tic (bilan.js)
   etape(monde, 'bilans', m => faireBilans(m, m.tic % 10 === 9));
+  // J2, étape 15 : en fin de pouls (tic ≡ 59 mod 60) l'expression, les marques, les aperçus et l'Humeur ; à chaque tic
+  // l'observateur accumule, et sa ronde finit aux tics ≡ 1 799 (mod 1 800)
+  monde.travail.apercus = new Float32Array(24);
+  etape(monde, 'finDePouls', finDePouls, { periode: 60, phase: 59 });
+  etape(monde, 'observateur', etapeObservateur);
   installerCommandes(monde);
   return monde;
+}
+
+function etapeTerritoires(monde) {
+  const r = monde.tic % 10, nO = monde.organismes.length;
+  for (let o = 1; o < nO; o++) if ((2 * o - 1) % 10 === r) calculerTerritoire(monde, o);
+}
+
+function etapeRivales(monde) {
+  const r = monde.tic % 10, nO = monde.organismes.length, sortie = monde.travail.decisionRivale;
+  for (let o = 2; o < nO; o++) if ((2 * o) % 10 === r) deciderRivale(monde, o, sortie);
+}
+
+function finDePouls(monde) {
+  etapeExpression(monde);
+  evaluerMarques(monde);
+  const nO = monde.organismes.length, sortie = monde.travail.apercus;
+  for (let o = 1; o < nO; o++) calculerApercus(monde, o, sortie);
+  humeurFinDePouls(monde);
+}
+
+function etapeObservateur(monde) {
+  accumuler(monde);
+  if (monde.tic % 1800 === 1799) finDeRonde(monde);
 }

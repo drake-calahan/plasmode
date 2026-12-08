@@ -11,6 +11,7 @@
 // L'épaississement (vers la cible) se fait dans transport.js, avec la matière des chantiers.
 
 import { ordre } from './monde.js';
+import { estNeutre } from './appels.js';
 import { verserBrule } from './corps.js';
 
 /**
@@ -20,6 +21,8 @@ import { verserBrule } from './corps.js';
 export function ajusterTissu(monde) {
   const orgs = ordre(monde);
   for (let o = 0; o < orgs.length; o++) tissuOrganisme(monde, orgs[o]);
+  // (point d'appel fonteRendre du J2 : la fonte des branches rendues, rendre.js ; neutre, rien)
+  if (monde.appels !== null) monde.appels.fonteRendre(monde);
   verserBrule(monde);
 }
 
@@ -33,6 +36,7 @@ function tissuOrganisme(monde, org) {
   const recy = P.recyclage, sLow = P.sFaim, kFaim = P.kFaim * dt;
   // les cellules des cœurs repus de l'organisme (vivants, sur une cellule de l'organisme), marquées pour ce tic
   const repuIci = T.coeurRepuIci, coeurs = org.etat.coeurs, proprio = monde.proprio;
+  const facteur = monde.appels === null || estNeutre(monde, 'facteurEntretien') ? null : monde.appels.facteurEntretien;
   for (let h = 0; h < coeurs.length; h++) {
     const H = coeurs[h], c = H.cellule, cv = c >= 0 ? c : 0;
     let repu = 0; for (let k = 0; k < K; k++) repu |= H.repu[k] === 1 ? 1 : 0;
@@ -54,7 +58,8 @@ function tissuOrganisme(monde, org) {
     }
     cible[i] = t;
     if (t < mi) {
-      const dm = (mi - t) * kM; mi -= dm;
+      // (point d'appel facteurEntretien du J2 : attrition du territoire, lampe ; appelé seulement s'il n'est pas neutre)
+      const dm = facteur !== null ? (mi - t) * kM * facteur(monde, i) : (mi - t) * kM; mi -= dm;
       for (let k = 0; k < K; k++) {
         const q = P.composition[k] * dm, r = recy * q, br = q - r;
         monde.provision[k][i] += r; bo[base + k] += br; cu.recycle[k] += r; cu.pertes[k] += br; cu.pertesDelie[k] += delie ? br : 0;

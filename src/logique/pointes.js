@@ -17,6 +17,7 @@
 // Le service des pointes (qui puise, et combien) se décide dans transport.js, la naissance dans croissance.js.
 
 import { ordre, VX, VY } from './monde.js';
+import { estNeutre } from './appels.js';
 import { hache } from './alea.js';
 import { essayerAttrait } from './intention.js';
 
@@ -57,6 +58,8 @@ function pointesOrganisme(monde, org) {
   const wI2 = 0.5 * wI, wIm = -wI;   // (calculés une fois : un bras de condition sans calcul ne désoptimise rien)
   const g = graineBruit(monde, org, tick);
   const reveles = monde.etat.gisementsReveles, bit = id - 1;   // gisements révélés : un bit par organisme (sol.js)
+  // (point d'appel pointsPointe du J2 : points ajoutés à la note d'une voisine ; appelé seulement s'il n'est pas neutre)
+  const pp = monde.appels === null ? null : monde.appels.pointsPointe, actif = pp !== null && !estNeutre(monde, 'pointsPointe');
   for (let a = 0; a < n; a++) {
     const i = liste[a];
     if (((tick - ne[i]) & 3) !== 0) continue;
@@ -77,6 +80,7 @@ function pointesOrganisme(monde, org) {
       // vide, révélé ou non)
       const revele = (reveles[gisement[j]] >> bit) & 1;
       let sc = at + wO * odeur[j] - wS * mucus[j] + wB * bruitPointe(j, g); sc += (nourrit & (revele === 1)) ? wF : 0;
+      if (actif) sc += pp(monde, id, j, d);
       if (ai >= 0) { const da0 = Math.abs(ANGLE[d] - ai), dw = 8 - da0, da = da0 > 4 ? dw : da0; sc += da === 0 ? wI : da === 1 ? wI2 : da >= 3 ? wIm : 0; }
       // meilleure note et égalité exacte avec elle, sans branche (une égalité est rare en partie, avec le bruit fixe : un
       // chemin jamais pris par la fonction optimisée la désoptimiserait le jour où il l'est)
@@ -98,6 +102,7 @@ function pointesCap(monde, org) {
   const wF = P.wNourriture, wO = P.wOdeur, wS = P.wMucus, wB = P.wBruit, sBloc = P.mucusBloquant;
   const g = graineBruit(monde, org, tick);
   const reveles = monde.etat.gisementsReveles, bit = id - 1;
+  const pp = monde.appels === null ? null : monde.appels.pointsPointe, actif = pp !== null && !estNeutre(monde, 'pointsPointe');
   for (let a = 0; a < n; a++) {
     const i = liste[a];
     if (((tick - ne[i]) & 3) !== 0) continue;
@@ -113,6 +118,7 @@ function pointesCap(monde, org) {
       if ((mucus[j] > sBloc) & (at <= 0) & !nourrit & (odeur[j] <= 0)) continue;
       const revele = (reveles[gisement[j]] >> bit) & 1;
       let sc = at + wO * odeur[j] - wS * mucus[j] + wB * bruitPointe(j, g); sc += (nourrit & (revele === 1)) ? wF : 0;
+      if (actif) sc += pp(monde, id, j, d);
       ADMISE[d] = 1; NOTE[d] = sc; min = sc < min ? sc : min; admises++;
     }
     if (admises === 0) { front[i] = 0; continue; }

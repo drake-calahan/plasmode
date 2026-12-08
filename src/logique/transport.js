@@ -67,6 +67,11 @@ export function installerTransport(monde) {
   // cellule (coeurDe) ; onde sur la phase du cœur, puits du nutriment en cours, repu, retenue du Lobe, prélèvement du tic
   T.coeurDe = new Uint8Array(N); T.ondeH = new Float64Array(5); T.hKH = new Float64Array(5); T.repuH = new Int32Array(5);
   T.retientH = new Int32Array(5); T.upH = new Float64Array(5);
+  // points d'appel du J2 (appels.js ; cahier du jalon 2, § 3.11) : le contexte du système en cours, que lisent
+  // demandeContact et versementPoussee (organisme, nutriment, taille : diag et rhs sont dans l'ordre de org.liste) ; la
+  // région du solveur (bordFige : masque Uint8 × N, null aucune) que pose copierDans dans une jumelle
+  T.systeme = { o: 0, k: 0, n: 0 };
+  T.bordFige = monde.appels === null ? null : monde.appels.bordFige;
   // cœur en détresse (corps de moins de COEUR_DETRESSE cellules), par rang : étiquette du corps de sa cellule, sa taille,
   // détresse (lue aussi par evaluerRepu, au même tic)
   T.labH = new Int32Array(4); T.tailleH = new Int32Array(4); T.detresseH = new Int32Array(4);
@@ -215,6 +220,17 @@ export function transporter(monde) {
   const orgs = ordre(monde), e0 = monde.evenements.length;
   for (let o = 0; o < orgs.length; o++) transporterOrganisme(monde, orgs[o]);
   verserBrule(monde); rangerAnnonces(monde, e0);
+}
+
+// bordFige (jumelle, partie.js copierDans) : hors de la région (masque à 0), φ est tenu à sa valeur de début de tic par un
+// terme de rappel très raide (symétrique : le gradient conjugué s'applique tel quel) ; dans la région, ces cellules
+// sont un bord de Dirichlet. La matière des cellules figées n'est pas comptée exactement : la jumelle sert à estimer.
+const RAIDEUR_BORD = 1e9;
+function figerBord(region, liste, n, phi, dg, b, x) {
+  for (let a = 0; a < n; a++) {
+    const i = liste[a]; if (region[i] !== 0) continue;
+    const r = RAIDEUR_BORD * (dg[a] > 1 ? dg[a] : 1); dg[a] += r; b[a] += r * phi[i]; x[a] = phi[i];
+  }
 }
 
 function transporterOrganisme(monde, org) {
@@ -410,6 +426,10 @@ function transporterOrganisme(monde, org) {
       if (extrap) { const v = ph + variation[i]; x[a] = v > 0 ? v : 0; } else x[a] = ph;
       iK[a] = ik; d0t[a] = d0; dTt[a] = dT; aGkt[a] = aG; krt[a] = kr; psit[a] = psi; Jt[a] = J; vide[a] = 0;
     }
+    // points d'appel du J2 : le puits du contact, le versement de la Poussée (nutriment 0), la région figée d'une jumelle
+    const A = monde.appels, sys = T.systeme; sys.o = id; sys.k = k; sys.n = n;
+    if (A !== null) { A.demandeContact(monde, dg, b); if (k === 0) A.versementPoussee(monde, b); }
+    if (T.bordFige !== null) figerBord(T.bordFige, liste, n, phi, dg, b, x);
     T.bornes[0] = phiC; T.bornes[1] = dt;
     // résolution, puis termes bornés : un terme dont l'activité se décide au début du tic (le puits du cœur, l'appétit
     // d'une pointe) ou qui puise dans un compte (chantier, réserve) devient une source quand la concentration de fin de

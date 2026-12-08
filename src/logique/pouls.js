@@ -31,6 +31,8 @@ export function battre(monde) {
   for (let o = 0; o < orgs.length; o++) battreOrganisme(monde, orgs[o]);
 }
 
+function departCoeur(monde, org, h, H) { void monde; void org; void h; return H.cellule; }
+
 function battreOrganisme(monde, org) {
   const n = org.n; if (n === 0) return;
   const P = org.P, per = P.periodePouls | 0, refract = P.refractaire, tick = monde.tic, id = org.id;
@@ -39,6 +41,7 @@ function battreOrganisme(monde, org) {
   // front : les cellules allumées au tic précédent, sauf un cœur qui venait de battre (ses voisines l'ont relayé) : au
   // plus quatre cœurs (coeurs[] ; -1 : pas de cœur, ou il n'a pas battu au tic précédent)
   const coeurs = org.etat.coeurs, nH = coeurs.length < 4 ? coeurs.length : 4, avant = tick - 1;
+  const depart = monde.appels === null ? departCoeur : monde.appels.departOnde;
   let x0 = -1, x1 = -1, x2 = -1, x3 = -1;
   for (let h = 0; h < nH; h++) {
     const H = coeurs[h], x = H.prochain - per === avant ? H.cellule : -1;
@@ -51,7 +54,8 @@ function battreOrganisme(monde, org) {
   // mur, reçoit sa propre valeur quand rien ne s'allume) : une version optimisée avant le premier battement ne garde ainsi
   // aucun accès sans retour de type, que désoptimiserait le battement suivant (consigne 10 c)
   for (let h = 0; h < nH; h++) {
-    const H = coeurs[h], c = H.cellule, bat = (tick >= H.prochain) & (proprio[c] === id), ci = bat === 1 ? c : 0;
+    // (point d'appel departOnde du J2 : la cellule d'où part l'onde ; neutre, celle du cœur : appels.js)
+    const H = coeurs[h], c = depart(monde, org, h, H), bat = (tick >= H.prochain) & (proprio[c] === id), ci = bat === 1 ? c : 0;
     tFeu[ci] = bat === 1 ? tick : tFeu[ci]; fA[nA] = ci; nA += bat;
     H.rang += bat; H.prochain = bat === 1 ? tick + per : H.prochain;
   }

@@ -14,6 +14,7 @@
 // meurt au même tic ne recevant rien, ou au sol si elles n'en ont aucune).
 
 import { ordre, ORGANISMES_MAX, VX, VY } from './monde.js';
+import { estNeutre } from './appels.js';
 import { naitre, mourir, leguer } from './corps.js';
 import { refugierCoeurs } from './coeur.js';
 
@@ -54,6 +55,7 @@ function demander(monde, org) {
   const { mur, proprio, voisin, pasX, pasY, front, bdir } = monde, id = org.id;
   const valeur = T.valeurDemande, qui = T.quiDemande, egal = T.egaliteDemande, cibles = T.demandees, demandeurs = T.demandeurs;
   let nC = T.nCibles, nD = T.nDemandeurs;
+  const permise = monde.appels === null || estNeutre(monde, 'naissancePermise') ? null : monde.appels.naissancePermise;
   for (let a = 0; a < n; a++) {
     const i = liste[a];
     if (front[i] !== 1) continue;
@@ -66,6 +68,8 @@ function demander(monde, org) {
     const prise = ((mur[j] | proprio[j]) !== 0) | ((pa !== 0) & (pa !== id)) | ((pb !== 0) & (pb !== id));
     front[i] = prise ? 0 : 1;
     if (prise) continue;
+    // (point d'appel naissancePermise du J2 : cicatrice, règle d'Azur ; appelé seulement s'il n'est pas neutre)
+    if (permise !== null && !permise(monde, id, j)) continue;
     let v = Infinity;
     for (let k = 0; k < K; k++) { const c = comp[k]; if (c > 0) { const q = monde.chantier[k][i] / c; v = q < v ? q : v; } }
     // la plus forte demande de la cellule j et l'égalité exacte avec elle (sans branche : l'ordre des demandes ne compte pas ;
@@ -111,8 +115,12 @@ function naissances(monde) {
     const j = cibles[a], i = qui[j], id = proprio[i], d = bdir[i], ga = gagnant(monde, i + pasX[d]), gb = gagnant(monde, i + pasY[d]);
     annule[j] = (egal[j] === 1) | ((ga !== 0) & (ga !== id)) | ((gb !== 0) & (gb !== id)) ? 1 : 0;
   }
+  // (point d'appel arbitrageNaissance du J2 : l'organisme qui gagne une cellule ; o1, le gagnant de la règle du J1, et o2 = 0 :
+  // la règle du J1 ne garde pas de second ; appelé seulement s'il n'est pas neutre)
+  const arbitre = monde.appels === null || estNeutre(monde, 'arbitrageNaissance') ? null : monde.appels.arbitrageNaissance;
   for (let a = 0; a < nC; a++) {
     const j = cibles[a]; if (annule[j] === 1) continue;
+    if (arbitre !== null && arbitre(monde, j, proprio[qui[j]], 0) !== proprio[qui[j]]) continue;
     const i = qui[j], org = monde.organismes[proprio[i]], P = org.P, mNeuve = P.mNeuve, comp = P.composition, cu = org.etat.cumul, d = bdir[i];
     // (la biomasse est écrite ici : un nombre à virgule passé à une fonction non incorporée serait mis en boîte)
     naitre(monde, org, j, 0); m[j] = mNeuve; monde.cible[j] = mNeuve;

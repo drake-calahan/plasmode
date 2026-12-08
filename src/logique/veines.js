@@ -17,6 +17,7 @@ export function installerVeines(monde) {
   T.dmx = new Float64Array(N);   // plus grosse conductance des arêtes de la cellule
   T.imx = new Float64Array(N);   // plus forte empreinte des arêtes de la cellule
   T.coeurRepuIci = new Uint8Array(N);   // cellule d'un cœur repu (marquée et effacée par l'étape du tissu : tissu.js)
+  T.bornesVeines = new Float64Array(2); // Dmax et Qh de l'organisme en cours, passés au point d'appel bornesVeines (J2)
 }
 
 /** Étape du tic : adaptation des veines de chaque organisme. */
@@ -31,7 +32,9 @@ function veinesOrganisme(monde, org) {
   const { proprio, voisin, mur, pasX, pasY, D, Q, empreinte, vol, usage, demiLongueur, inverseLongueur } = monde, Qm = monde.Qm, pF = P.poidsFlux;
   const T = monde.travail, sup = T.sup, dmx = T.dmx, imx = T.imx, uA = T.usageAvant, phiFin = T.phiFin, kQ = dt / P.tauFluxNet;
   const kUp = dt / P.tauMonte, kDown = dt / P.tauDescend, kI = dt / P.tauMarquage, kO = dt / P.tauOubli, kImp = P.kEmpreinte, Dimp = P.Dempreinte;
-  const Dmin = P.Dmin, Dmax = P.Dmax, iQh = 1 / P.Qh;
+  // (point d'appel bornesVeines du J2 : Dmax et Qh lus par l'étape, préremplis des valeurs de l'organisme ; appels.js)
+  const bv = T.bornesVeines; bv[0] = P.Dmax; bv[1] = P.Qh; if (monde.appels !== null) monde.appels.bornesVeines(monde, bv);
+  const Dmin = P.Dmin, Dmax = bv[0], iQh = 1 / bv[1];
   let h8 = huitiemes(P.mu); if (h8 < 0) h8 = 8;
   const entier = h8 >> 3, racine = (h8 & 7) !== 0, demi = (h8 & 4) !== 0, quart = (h8 & 2) !== 0, huitieme = (h8 & 1) !== 0;
   const un = K === 1, pf0 = phiFin[0], qm0 = Qm[0], pF0 = pF[0];   // un seul nutriment : sans boucle sur k (même calcul)
