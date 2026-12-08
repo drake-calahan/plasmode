@@ -659,3 +659,85 @@ Toutes sur 20 graines (1 à 20), sous `nice -n 19`, joueur scripté de la scène
   J2-04 a et b ; adaptateur ; pilote). Aucun essai sauté ni à faire ; les 14 essais neufs de ce passage (7 aperçus,
   4 replis, 3 Murray) passent.
 - `npm run verifier` : « 159 fichiers, syntaxe correcte ».
+
+## 13. Corrections après contre-épreuve (docs/v2/j2/contre-0b.md, c688ab8)
+
+Chaque défaut a été rejoué ; tout ce qui suit vient de commandes lancées dans ce passage. Temps et séries mesurés
+**sous charge** (charge de la machine 5,4 à 11,6 pendant les séries).
+
+### 13.1 Défaut 1 (bloquant) : R2, la passe allouait encore après la 300e
+
+- **Reproduit** : la signature « 267 passes, 6 144 octets » revient avec `--concurrent-recompilation-delay=15` (environ
+  une partie sur deux ou trois). Cause, vue par `--trace-opt` et `--trace-turbo-inlining` : `auCentre` (extraction.js)
+  était compilée avant `tracer` et n'y était pas fondue ; elle rendait un décimal mis en boîte, 16 octets par lien
+  direct cellule-nœud vers site (premier à la passe 407). Seconde signature « 39 passes, 12 736 octets » (passes
+  697–714, 898–912, 968–984) : `fragments` (tissus.js), rendue à l'interpréteur au premier fragment d'une partie,
+  mettait en boîte la position copiée et le décimal lu par `celluleNourrie`.
+- **Essais d'abord** (tests/structures-moteur.test.mjs), rendus déterministes par `--turbo-filter=-<fonction>` :
+  `tracer` non compilée, vu en échec « 98 passes sur 261, 2 048 octets » (67542c4) ; `fragments` non compilée, vu en
+  échec « 165 passes sur 596, 19 520 octets » (677a02c).
+- **Correction à la racine** : 64c2ccc, la longueur au centre est calculée dans `sectionSegment` (marque entière
+  `AU_CENTRE = -1`, plus de fonction rendant un décimal) ; aa029df, `fragments` copie la position par mots de 16 bits
+  (vues `cSx16`, `cSy16` de travail.js) et lit la cellule nourrie notée par `etatSites` au tampon de la passe
+  (`celNourrie`, `celNourrieSt`, remis à zéro avec `gMarque` au tour du tampon dans installation.js).
+- **Mêmes structures** : sonde d'empreinte identique avant et après (graine 7 : 136 événements, 409465514 ; graine 3 :
+  129, 3864690842).
+- **Vérifié** : structures-moteur.test 6/6 ; délai imposé 15 ms : 0 partie sur 16 en défaut ; délais 5 à 35 ms : 0 ;
+  série sous vraie charge (copie git-archive, commandes du § 10.1, npm test tournant à côté) : **64/64**, au-delà des
+  30/30 de la décision 48.
+- **Résidu** (au directeur) : à 40–50 ms de délai imposé seulement, des allocations reviennent parfois dans des
+  fonctions froides (isthmes, 16 octets par passe via `X.biomasse` ; chemins changés, 32 à 128 octets). À 50 ms la base
+  1b9b754 allouait aussi (§ 10.4). Non corrigé ici : jamais vu sans délai imposé ; docs/v2/structures.md § 13.5 le dit.
+
+### 13.2 Défaut 2 : J2-15 (règle), la lampe
+
+- **Reproduit** à l'identique, tic 4 200, avec − sans lampe : entretien −1,725, pertes +5,330, recyclé +7,995 (et
+  extrait −3,537, construit +8,134). Le `facteurEntretien` multiplie la résorption des tissus dans tissu.js (fichier
+  de 0a) : le surcoût part en Pertes et Recyclé, non en Entretien.
+- **Non corrigé** : le cahier se contredit (§ 3.11 : facteurEntretien sur l'entretien des structures ; § 3.10.11 et
+  J2-15 : surcoût lu dans la ligne Entretien) et tissu.js n'est pas à 0b (décision 26 h). J2-15 (règle) est donc coté
+  **« en attente d'arbitrage »**, non « atteint ». Propositions : (a) J2-15 lit la différence Pertes + Recyclé ; ou
+  (b) 0a cumule un `entretienLampe` affiché dans Entretien.
+
+### 13.3 Défaut 3 : npm test
+
+- `nice -n 19 node --test` en 8 tranches (chacune sous 3 minutes) : **1 008 essais, 987 réussis, 21 échecs**, aucun
+  sauté ni à faire. Les 4 de la dette (décision 31) : coupe d'une vraie boucle, famine graines 1–5 et 1–20, trésor à
+  deux nutriments. Les 17 autres, aucun dans un fichier de 0b : contact J2-01 a, b, c, d, f, souche touchée,
+  instantané (0a) ; J2-04 a et b (scène contact de 0a) ; brèche J2-08 h ; marques 17 et 5, deux essais (E/L) ;
+  adaptateur et pilote de peau-souches (P) ; fantôme de carte champ 30 dans apercus-cartes (E) ; rivale, deux essais
+  (R : tic ≡ 2, duelMiroir sansTache). Les trois de plus qu'au § 12.6 viennent des lots R et E (fba6e57).
+  Non corrigés ici : fichiers d'autres lots (§ 7.1, décision 26 h) ; J2-04 à rejouer quand la scène contact refera
+  contact.
+- `npm run verifier` : « vérification : 159 fichiers, syntaxe correcte ».
+
+### 13.4 Défaut 4 : C5, l'accumulateur de J2-14 (b)
+
+- Essai neuf (tests/observateur.test.mjs, 443dd5f) : sur le couloir d'une Poussée, chaque arête compte son |Qm| figé
+  au départ (qmFige à 0,5 trois tics : 3 × 0,5 × paires ; à 0 : rien ne bouge ; rendu à −1 : + la somme attendue). Il
+  passe sur le code et échoue sur la mutation C5 (« T1 : 372 contre 93 ») : c'était un trou d'essai, non de code.
+
+### 13.5 Défaut 5 : replis moyeu et etalee
+
+- La règle du moyeu (`masqueMoyeu`) est codée et essayée (structures.test, « replis : règle de moyeu ») ; son point
+  d'appel `masqueDescente` est dans veines.js, fichier de 0a (décision 26 h) : au directeur (§ 12.5, point 6).
+- `etalee` n'est pas codée : le cahier ne dit ni comment l'entrelacer avec les passes de plusieurs organismes qui
+  partagent X, ni ce qu'elle voit des structures ; J2-43d tient sous charge, le repli n'est pas déclenché. Au
+  directeur, proposition inchangée (§ 12.5, point 7).
+
+### 13.6 Défaut 6 : essais commis après le code dans l'historique
+
+- Reconnu ; l'historique n'est pas réécrit (jamais de réécriture ni de poussée). La preuve par mutation M-b a été
+  reproduite par la contre-épreuve. Ce passage-ci commet chaque essai avant son code (67542c4, 677a02c avant 64c2ccc,
+  aa029df).
+
+### 13.7 Défaut 7 : coût de l'observateur
+
+- Mesuré sous charge (10,4) : observateur.test 17,3 s, dont état déclaré 7,86 s, allocation 2,19 s, configuration et
+  import 1,54 s, partie du laborantin 3,08 s, scalpel 1,43 s, Poussée 0,56 s, le reste sous 0,11 s. Aucun seuil touché.
+  Au directeur : proposition de l'auteur, J2-14 compte les essais 1 à 13.
+
+### 13.8 Commits de ce passage
+
+67542c4, 677a02c (essais R2), 64c2ccc, aa029df (code R2), 443dd5f (essai C5), puis ce rapport avec
+docs/v2/structures.md § 13.5.

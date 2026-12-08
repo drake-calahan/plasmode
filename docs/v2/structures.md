@@ -1140,11 +1140,26 @@ que tout étage du moteur lit sans boîte. L'essai `R2 : la passe n'alloue rien 
 compile pas la copie des attributs (lier)` le rend déterministe : `--turbo-filter=-lier` interdit la compilation de
 `lier` ; avant la correction, 126 passes sur 261 allouaient (46 288 octets).
 
-Reste, **déjà présent à la base `1b9b754`** : une suite de passes à 16 ou 32 octets (un ou deux nombres mis en boîte),
-de la passe 407 à la passe 514 environ, une partie sur 20 à 40 sous charge (rapport du lot, section « Corrections après
-contre-épreuve »). Sa cause n'est pas trouvée. Au second passage (`lot-0b.md`, § 10.4), il ne s'est montré dans aucune des 180 parties jouées
-sous charge à `ccbe6de` ; le mécanisme probable (compilations remises à plus tard quand la file du compilateur est pleine)
-se reproduit avec `--concurrent-recompilation-delay=50`, à la base comme à la tête.
+Reste, **déjà présent à la base `1b9b754`** : une suite de passes à 16, 32, 48 ou 64 octets de la passe 407 à la fin
+(« 267 passes sur 596, 6 144 octets »), une partie sur 30 environ sous `npm test` en parallèle (contre-épreuve du
+troisième passage, défaut 1). **Cause trouvée et corrigée** (`lot-0b.md`, « Corrections après contre-épreuve ») :
+`--concurrent-recompilation-delay=15` la reproduit une fois sur deux ou trois, avec la même signature ; le journal
+`--trace-opt` montre alors `auCentre` compilée à part avant `tracer`. La longueur d'un lien direct entre une
+cellule-nœud et un site était un décimal rendu par `auCentre` ; appelée sans être fondue dans `tracer`, elle le mettait
+en boîte (16 octets par lien ; le premier de la partie est à la passe 407). Elle est retirée : `tracer` range la marque
+`AU_CENTRE` (−1, un entier) et `sectionSegment`, compilée dès les premières passes, calcule la distance, par la même
+formule (structures identiques, octet pour octet, sur deux parties de 6 000 tics). Le même délai montrait ensuite un
+second reste, « 39 passes, 12 736 octets » aux passes des Fragments (697 à 714, 898 à 912, 968 à 984) : `fragments`,
+compilée avant le premier fragment de la partie, revenait à l'interpréteur à ce fragment et y lisait des décimaux (la
+position `cSx`, `cSy`, et les réserves dans `celluleNourrie`). La position est copiée par mots de 16 bits (`X.cSx16`,
+`X.cSy16`, `X.cA16`) et la cellule nourrie est notée par `etatSites` au tampon de la passe (`X.celNourrie`,
+`X.celNourrieSt`). Deux essais déterministes les gardent : `--turbo-filter=-tracer` (600 passes) et
+`--turbo-filter=-fragments` (1 000 passes : le premier fragment est à la passe 697).
+
+Ce qui reste, sous un délai imposé de 40 ou 50 ms seulement (jamais vu sous la charge réelle) : des fonctions d'une fois
+par passe que le moteur n'a pas encore compilées à la 300e passe, quand sa file est ainsi retardée (`isthmes`, 16
+octets par passe, par la lecture de `X.biomasse` ; `cheminsChanges`, 32 à 128 octets aux passes où les chemins sont
+dus). À 50 ms, la base `1b9b754` allouait aussi (`lot-0b.md`, § 10.4).
 
 ### 13.6 Replis en option (`replis.js`)
 
