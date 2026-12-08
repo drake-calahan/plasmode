@@ -604,3 +604,119 @@ dans ces fichiers et l'essai des souches (ci-dessous) y échouent. Sur 9e115d4, 
 3. **Plus de 4 paires sous pression** : une cinquième paire attend une ligne libre. Proposition : garder 4 (taille
    figée par la trame) et le dire au cahier.
 4. **Défaut 4 de la contre-épreuve** : à confier à la tâche qui touche la Poussée.
+
+## Second passage (08/12) — décisions 45 et 46 : les branchements et le plafond au prix de la carte
+
+### Ce qui est fait
+
+- **parametresCellule** est installé par `installerRegles` (regles.js). `modeJeu(monde, org, sortie)` (appels.js) dit
+  comment lire le jeu : 0, org.P seul ; 1, un jeu pour tout le corps ; 2, une onde en cours, où chaque cellule suit son
+  jeu. Les règles le lisent :
+  - veines.js : μ et Qh de chaque arête ;
+  - pouls.js : la période du cœur, et le réfractaire de la propagation ;
+  - pointes.js : l'inertie du cap ;
+  - transport.js : la largeur du front, le bloc des exploratrices, le coût d'exploration, les détritus et les flocons ;
+  - tissu.js : l'entretien du sucre dans l'autodigestion ;
+  - croissance.js : le coût d'exploration.
+- **Arythmie** : chaque battement lit `periodeArythmie(o, c, rang, graine)`.
+- **Éclaireuse** : une exploratrice (pointe non dirigée) garde jusqu'à `coutExploration` fois le prix d'une cellule
+  neuve, et ne bourgeonne qu'à ce prix. La neuve reçoit le prix et le reste du chantier. Le surplus brûle, compté aux
+  Pertes de l'organisme et au compte brûlé du monde.
+- **Charognard** : sur un sol hors gisement (un détritus), la richesse lue vaut `richesseDetritus` fois la richesse. Sur
+  un gisement (un flocon), l'absorption vaut `floconsFrais` fois l'absorption.
+- **Fait 9** : une cellule née d'une exploratrice sur un gisement ajoute 1 à `etatJ2.evolution.exploration`. L'état est
+  déclaré dans corps.js et gardé par jumelle (NEUFS). Il n'est compté que dans un lieu qui offre le fait 9 ; sans cette
+  garde, l'empreinte des scènes du J1 changerait. marques.js lève le fait 9 en fin de pouls.
+- **Fait 6 et prise** (contact.js) : le S qu'une cellule du joueur reçoit d'une rivale compte à `prise` de la rivale. Si
+  la cellule mord (option morsure, ou couloir de Morsure vers la mordue), ce S compte aussi à `evolution.morsure` du
+  joueur. Une coupe étrangère du joueur (coupe.js) ajoute à `prise` de la rivale le S de ses cellules ôtées (Δ détritus).
+- **Trame** : le champ 24 reçoit les télégraphes des rivales (genre ≠ 0, lieu révélé au joueur), après leurs épingles.
+  `GENRES_INTENTION.cran` vaut 9, et `GENRE_CRAN` (estimateurs.js) le reprend.
+- **Décision 46** (coeur.js, `plafondCoeur`) : tant qu'une carte attend son expression, le plafond du cœur de départ,
+  pour le nutriment du prix, monte au prix (40 S à l'acte I). Il revient à 15 S une fois le prix brûlé.
+- **J2-28 (c)** de nouveau vert (expression.js) : une onde qui finit laisse un pouls au corps couvert. L'expression en
+  attente part à la fin de pouls suivante.
+- docs/v2/modele.md (plafond, § 3.15) ; docs/v2/trame.md (champ 24).
+
+### Essais vus en échec, avant le code
+
+- 2005765 et 0e32299 : tests/branchements.test.mjs (18 essais), trame-j2 (le code cran), jumelle (NEUFS). Tous ont été
+  vus en échec sur la base, sauf l'essai « parametresCellule installé », vu en échec avant regles.js.
+- 3809656 : l'essai de l'Éclaireuse dans la place sans joueur. Sur la base, il échoue sur « veines de l'onde couvrante =
+  veines du jeu neuf » (code mis de côté par `git stash`, puis rendu).
+
+### Commits
+
+2005765, 0e32299 (essais) ; 979eb17 (décision 46) ; 3809656 (essai de l'Éclaireuse) ; 6702627 (parametresCellule,
+Arythmie, Éclaireuse, Charognard, fait 9) ; b3ba53a (prise, fait 6) ; e5acd2e (champ 24, cran) ; 62f38c6 (J2-28 c) ;
+f9ec170 (modele.md) ; 247fbbe (lecture sans branche : désoptimisations).
+
+### Mesures (sous charge, charge 3,8 à 4,0)
+
+- `nice -n 19 npm test` :
+  - après (247fbbe) : 1 028 essais, 1 007 réussis, 21 échecs, en 5 min 48 s ;
+  - témoin 0f904ec : 1 009 essais, 988 réussis, 21 échecs ;
+  - écart entre les deux listes : J2-28 (c) passe désormais, et « décision 45 : largeur du front… » échoue (ci-dessous).
+- `npm run verifier` : « vérification : 156 fichiers, syntaxe correcte ».
+- tests/tic.test.mjs : 5 essais sur 6 passent. Le sixième, la scène disque (partsIsthme au tic 3 400), échoue aussi sur
+  le témoin. Avant 247fbbe, transporterOrganisme était désoptimisé au tic 2 500, au premier détritus d'exploration graine
+  8, ce qui faisait échouer les essais d'allocation et de désoptimisation.
+- `node tools/desopt.mjs --scene partie --tics 4000` : 0 désoptimisation après le tic 1 000, après comme témoin.
+- `node --expose-gc tools/alloc.mjs --scene partie --tics 1000 --chauffe 1000 --profil 0` :
+  - le tic seul alloue 82 752 octets, contre 76 688 sur le témoin, pour 3 événements ;
+  - 0 ramassage.
+- Allocation pendant une onde (sonde hors dépôt, suiteActeII graine 7, Éclaireuse, 400 tics en onde, partie entière avec
+  le scripté et la trame) : 96 984 octets jeunes. Un ramassage est compté, celui que provoque `global.gc()`, appelé
+  après la pose de l'observateur.
+- Coût, partie de référence graine 7 avec joueur, 2 000 tics après 2 000, 625 cellules, trois essais alternés :
+  - témoin : 0,537, 0,486 et 0,507 ms par tic ;
+  - après : 0,484, 0,479 et 0,476 ms par tic.
+  - Le nombre de cellules est le même des deux côtés : hors onde, le tic du J1 est inchangé.
+- Éclaireuse, place sans joueur (graine 7, 300 + 900 tics) :
+  - sauvage : de 24 à 61 cellules ;
+  - Éclaireuse : de 24 à 30 cellules ;
+  - avant la garde du chantier au double prix (étape 4 du transport), l'Éclaireuse tombait de 24 à 14 cellules : le
+    chantier était rabattu au prix simple à chaque tic.
+- Place du joueur scripté (graine 7, 600 + 200 tics) : 0 à 2 exploratrices sur 63 à 87 pointes. Aucune différence
+  entre l'Éclaireuse et le sauvage en 200 tics.
+
+### Écarts
+
+- **« décision 45 : largeur du front… » reste en échec**, sur sa troisième ligne (l'Éclaireuse, place du joueur). Nappe
+  et Filamenteuse y passent. Cause : dans cette place, presque toutes les pointes sont dirigées, et le bloc et le coût
+  d'exploration ne touchent que les exploratrices. L'essai ajouté (3809656, place sans joueur) passe et mord. Je n'ai ni
+  retiré ni changé la ligne (au directeur, 1).
+- **Fichiers d'autres lots touchés** :
+  - lot E : evolution/marques.js (fait 9), evolution/expression.js (J2-28 c) ;
+  - lot R : rivales/estimateurs.js (GENRE_CRAN) ;
+  - trame : trame.js, trame-format.js, docs/v2/trame.md ;
+  - essais : tests/trame-j2.test.mjs et tests/jumelle.test.mjs.
+- **Non faits** (au directeur, 3 et 4) : d_r recalculé une fois par pouls ; l'aperçu de Rétracter au champ 29.
+- **Choix** :
+  - une exploratrice est une pointe non dirigée (`dirige` = 0) ;
+  - le surplus du prix brûle ;
+  - « détritus » désigne un sol hors gisement, « flocon » un gisement ;
+  - la prise et le fait 6 comptent le S (k = 0) reçu, pour les seuls actes du joueur ;
+  - « rayons » (Filamenteuse) reste un effet, pas un paramètre lu.
+- Pendant une onde, la consommation d'entretien du transport (u0, u1) et l'extraction suivent encore org.P, pas la
+  cellule. La décision 45 ne nomme pour l'entretien que tissu.js.
+
+### Au directeur
+
+1. **Ligne Éclaireuse de l'essai « largeur du front »** : sa prémisse ne tient pas dans la place du joueur scripté (0 à
+   2 exploratrices). Proposition : retirer cette ligne, l'essai 3809656 la couvrant dans la place sans joueur.
+2. **J2-28 (c)** : l'expression en attente part maintenant à la fin de pouls qui suit la fin de l'onde, au lieu de la
+   même. Sans ce pouls, l'essai ne voit jamais l'onde finie, puisque le trésor paie à la même fin de pouls ; il était
+   rouge depuis 9e115d4. Proposition : garder ce pouls au corps couvert d'un seul jeu, et l'écrire au cahier.
+3. **d_r une fois par pouls, puis à 5 % de variation de r** : un d_r gardé d'un pouls à l'autre est un état (N nombres
+   par rivale). Pour rester déterministe à la reprise d'un instantané, il faudrait le déclarer et l'écrire à
+   l'instantané. Aujourd'hui, d_r est recalculé à chaque décision (`preparerEstimateurs`), donc exact. Proposition :
+   garder le calcul par décision, et ne prendre la règle des 5 % que si la mesure J2-12 g l'exige ; dans ce cas,
+   déclarer l'état.
+4. **Aperçu de Rétracter au champ 29** : toujours aucune colonne libre (taille 63·N + 13 812 figée par J2-44). Même
+   proposition qu'à la tâche 6 : B, l'aperçu passe par `apercuRendre` côté page.
+5. **Décision 46 et l'interface** : la trame publie le trésor, pas le plafond. Une jauge de l'interface calculée sur 15 S
+   déborderait à 40 S. Proposition : l'interface appelle `plafondCoeur`, ou le plafond va au champ 23.
+6. **Première onde d'une partie** : les chemins du mode 2 (un appel à parametresCellule par cellule) ne tournent que
+   pendant une onde. La première onde peut donc désoptimiser une fois les fonctions du tic, et aucun essai ne le
+   surveille. Proposition : une chauffe du mode 2 au chargement, sur un monde jumeau, à confier à la tâche de chauffe.
