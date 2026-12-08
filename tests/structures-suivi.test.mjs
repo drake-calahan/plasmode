@@ -11,6 +11,9 @@ import { evenementsReseau } from '../src/logique/structures/tableau.js';
 import { initialiserEtat, NE, E_TB, M, E_R_RELIES } from '../src/logique/structures/etat.js';
 import { mondeDessin, vivant, poserArete, veine, grain, tissu, tuer, coeur, passer, lire, parType, mondeMaille } from './aides-structures.mjs';
 import { E_NCELLULES } from '../src/logique/structures/etat.js';
+import { couperSegment } from '../src/logique/coupe.js';
+import { creerCorps, naitre } from '../src/logique/corps.js';
+import { ouverte } from '../src/logique/monde.js';
 
 const annonces = (d, types) => d.evenements.filter(e => (e.genre === 'premier' || e.genre === 'naissance') && types.includes(e.structure)).length;
 const reseau = (d, mesure) => d.evenements.filter(e => e.genre === 'reseau' && e.valeurs.mesure === mesure);
@@ -232,10 +235,14 @@ test('structures : sursis (une structure annoncée reste visible sans « retour 
   assert.ok(d.monde.tic - dernier > (SURSIS + MEMOIRE) * 10, 'publiée après la mémoire latente');
 });
 
-test('structures : sursis par type, long pour les types à éclipses (tronc, pont, charnière), court pour les autres', () => {
-  const SC = PARAMETRES.sursisCourt[0]; assert.ok(SC < SURSIS);
-  assert.deepEqual(TYPES.filter(t => t.eclipses).map(t => t.nom), ['tronc', 'pont', 'charniere']);
-  // un tronc et une empreinte (chaîne de 12 cellules maigres qui ont servi), annoncés, disparaissent à la même passe
+// Sursis selon D5 (cahier du jalon 1, § 7.4, lot 0b, tâche 13) : visible tant que l'absence ne dépasse pas 10 passes, pour
+// tous les types ; latente de 11 à 25 passes (de 11 à 55 pour Pont et Charnière), puis finie ; fin immédiate si une cellule
+// ou une arête de son empreinte a été coupée ou est morte depuis la dernière observation ; toute fin datée de la dernière
+// observation. (Avant D5 : 4 passes de sursis pour les types autres que Tronc, Pont et Charnière, et pas de fin immédiate.)
+test('structures : sursis D5, le même pour tous les types (un tronc et une empreinte absents restent visibles 10 passes, latents à la 11e)', () => {
+  assert.equal(SURSIS, 10, 'D5 : 10 passes');
+  // un tronc et une empreinte (chaîne de 12 cellules maigres qui ont servi), annoncés, disparaissent à la même passe, sans
+  // qu'aucune de leurs cellules meure ni qu'aucune de leurs arêtes soit coupée
   const d = ligne(), L = d.monde.L; tissu(d, 10, 42, 50, 48); const emp = [];
   for (let x = 15; x < 27; x++) { const e = poserArete(d, 45 * L + x, 45 * L + x + 1, 2, 0); d.monde.empreinte[e] = 0.8; emp.push(e); }
   let r = passer(d, 12); assert.equal(parType(r, 'tronc').length, 1, 'un tronc'); assert.equal(parType(r, 'empreinte').length, 1, 'une empreinte');
@@ -243,7 +250,101 @@ test('structures : sursis par type, long pour les types à éclipses (tronc, pon
   for (let k = 1; k <= SURSIS + 1; k++) {
     r = passer(d, 1);
     assert.equal(parType(r, 'tronc').length, k <= SURSIS ? 1 : 0, `tronc après ${k} passe(s) d'absence`);
-    assert.equal(parType(r, 'empreinte').length, k <= SC ? 1 : 0, `empreinte après ${k} passe(s) d'absence`);
+    assert.equal(parType(r, 'empreinte').length, k <= SURSIS ? 1 : 0, `empreinte après ${k} passe(s) d'absence`);
+  }
+});
+
+// chaque fin publiée depuis le rang n0 des événements cumulés est datée de la dernière observation de sa structure
+// (derniers : identité → tic), et sa durée va de sa naissance à cette observation
+function finsDatees(d, n0, derniers) {
+  const fins = d.evenements.slice(n0).filter(e => e.genre === 'fin');
+  for (const f of fins) {
+    assert.ok(f.id in derniers, `fin inattendue de ${f.id}`);
+    assert.equal(f.date, derniers[f.id], `${f.id} : fin datée de sa dernière observation`);
+    assert.equal(f.duree, (f.date - f.depuis) * d.monde.dt, `${f.id} : durée jusqu'à sa dernière observation`);
+  }
+  return fins;
+}
+
+test('structures : sursis D5 — un tronc tranché sort de la liste visible à la passe suivante, sa fin datée de sa dernière observation', () => {
+  // G1 – G2 par une veine de 15 cellules hors des disques : un tronc et un pont ; la coupe en détruit trois au milieu, les
+  // deux morceaux sont trop courts pour être des troncs (troncLongBas) : le tronc est absent à la passe suivante
+  const monde2 = () => { const d = mondeDessin(); grain(d, 15, 30); grain(d, 35, 30); coeur(d, 15, 30); d.cells = veine(d, [[15, 30], [35, 30]], 40, 2); return d; };
+  const d = monde2(); let r = passer(d, 12);
+  const T = parType(r, 'tronc'), P = parType(r, 'pont'); assert.equal(T.length, 1, 'un tronc'); assert.equal(P.length, 1, 'un pont');
+  const dernier = d.monde.tic, n0 = d.evenements.length;
+  assert.equal(couperSegment(d.monde, d.org, 25, 25, 25, 35), 3, 'trois cellules de la veine coupées');
+  r = passer(d, 1);
+  assert.equal(parType(r, 'tronc').length, 0, 'le tronc tranché quitte la liste visible à la passe suivante');
+  assert.equal(parType(r, 'pont').length, 0, 'le pont tranché aussi');
+  const fins = finsDatees(d, n0, { [T[0].id]: dernier, [P[0].id]: dernier });
+  assert.deepEqual(fins.map(f => f.id).sort(), [P[0].id, T[0].id].sort(), 'leurs fins sont publiées à cette passe');
+  assert.equal(fins.find(f => f.id === T[0].id).depuis, T[0].depuis);
+  // la même absence sans coupe (la veine sort du masque, ses cellules restent) : le tronc reste visible, en sursis
+  const s = monde2(); passer(s, 12); regler(s, s.cells, 0, 0); r = passer(s, 1);
+  assert.deepEqual(parType(r, 'tronc').map(t => t.manques), [1], 'sans coupe : en sursis, toujours visible');
+});
+
+test('structures : sursis D5 — une arête de l\'empreinte coupée depuis la dernière observation (diagonale fermée par un autre organisme) finit la structure absente aussitôt', () => {
+  // un tronc en diagonale ; sa veine sort du masque (absent) ; une cellule d'un autre organisme naît au coin d'une de ses
+  // diagonales, qu'elle ferme (monde.js, fermerCoins)
+  const essai = coin => {
+    const d = mondeDessin(); const rival = creerCorps(d.monde, { nom: 'rival' });
+    grain(d, 15, 20); grain(d, 32, 37); coeur(d, 15, 20); d.cells = veine(d, [[15, 20], [32, 37]], 40, 2);
+    let r = passer(d, 12); const T = parType(r, 'tronc'), P = parType(r, 'pont'); assert.equal(T.length, 1, 'un tronc'); assert.equal(P.length, 1, 'un pont');
+    const dernier = d.monde.tic, n0 = d.evenements.length, L = d.monde.L;
+    regler(d, d.cells, 0, 0);
+    r = passer(d, 1, () => { if (coin) naitre(d.monde, rival, 28 * L + 24, 1); });   // coin de la diagonale (23, 28) – (24, 29)
+    assert.equal(ouverte(d.monde, 28 * L + 23, 4), !coin, coin ? 'la diagonale est fermée' : 'la diagonale est ouverte');
+    const fins = finsDatees(d, n0, { [T[0].id]: dernier, [P[0].id]: dernier }).map(f => f.id).sort();
+    return { visibles: r.structures.filter(s => s.type === 'tronc' || s.type === 'pont').map(s => s.id).sort(), fins, ids: [P[0].id, T[0].id].sort() };
+  };
+  const sans = essai(false), avec = essai(true);
+  assert.deepEqual(sans.visibles, sans.ids, 'sans coupe : tronc et pont en sursis, toujours visibles'); assert.deepEqual(sans.fins, []);
+  assert.deepEqual(avec.visibles, [], 'diagonale coupée : le tronc et le pont quittent la liste à la passe suivante');
+  assert.deepEqual(avec.fins, avec.ids, 'leurs fins sont publiées à cette passe');
+});
+
+// une avancée : un front de six cellules qui gagne une colonne par passe (arêtes de conductance 2, sous le masque des
+// veines), puis s'arrête ; ses cellules vieillissent (avanceeAge passes) et l'avancée n'est plus observée, sans qu'aucune
+// de ses cellules meure ni qu'aucune de ses arêtes soit coupée
+function avanceeQuiSArrete(colonnes) {
+  const d = mondeDessin(); grain(d, 15, 30); coeur(d, 15, 30); passer(d, 1);
+  const L = d.monde.L; let x = 20;
+  passer(d, colonnes, () => {
+    for (let y = 27; y <= 32; y++) { const i = vivant(d, x, y); if (y > 27) poserArete(d, i - L, i, 2); if (x > 20) poserArete(d, i - 1, i, 2); }
+    x++;
+  });
+  return d;
+}
+test('structures : sursis D5 — une avancée absente 10 passes reste visible ; 11, latente ; 26, finie, datée de sa dernière observation', () => {
+  const d = avanceeQuiSArrete(12);
+  let r = lire(d); const A = parType(r, 'avancee'); assert.equal(A.length, 1, 'une avancée annoncée'); const id = A[0].id, n0 = d.evenements.length;
+  let dernier = d.monde.tic, absence = 0;
+  for (let k = 0; k < 60 && absence < 27; k++) {
+    r = passer(d, 1);
+    const a = parType(r, 'avancee').find(s => s.id === id), fin = d.evenements.slice(n0).filter(e => e.genre === 'fin' && e.id === id);
+    if (absence === 0 && a && a.manques === 0) { dernier = d.monde.tic; continue; }   // encore observée (le front s'efface)
+    absence = (d.monde.tic - dernier) / 10;
+    if (absence <= 10) { assert.ok(a, `absente ${absence} passe(s) : visible`); assert.equal(a.manques, absence); }
+    else assert.equal(a, undefined, `absente ${absence} passes : latente, plus visible`);
+    assert.equal(fin.length, absence >= 26 ? 1 : 0, `absente ${absence} passes : ${absence >= 26 ? 'finie' : 'pas encore finie'}`);
+  }
+  assert.equal(absence, 27, 'suivie jusqu\'à 27 passes d\'absence');
+  finsDatees(d, n0, { [id]: dernier });
+});
+
+test('structures : sursis D5 — un pont absent 55 passes reste latent ; 56, il finit (le tronc à 26), datés de leur dernière observation', () => {
+  const d = ligne(); let r = passer(d, 15);
+  const P = parType(r, 'pont'), T = parType(r, 'tronc'); assert.equal(P.length, 1, 'un pont'); assert.equal(T.length, 1, 'un tronc');
+  const dernier = d.monde.tic, n0 = d.evenements.length;
+  regler(d, d.cells, 0, 0);                         // la veine sort du masque : ses cellules et ses arêtes restent
+  for (let a = 1; a <= 57; a++) {
+    r = passer(d, 1);
+    const fins = finsDatees(d, n0, { [P[0].id]: dernier, [T[0].id]: dernier });
+    assert.equal(parType(r, 'pont').length, a <= SURSIS ? 1 : 0, `pont absent ${a} passe(s)`);
+    assert.equal(fins.filter(f => f.id === P[0].id).length, a >= 56 ? 1 : 0, `pont absent ${a} passe(s) : ${a >= 56 ? 'fini' : 'pas encore fini'}`);
+    assert.equal(fins.filter(f => f.id === T[0].id).length, a >= 26 ? 1 : 0, `tronc absent ${a} passe(s) : ${a >= 26 ? 'fini' : 'pas encore fini'}`);
   }
 });
 
@@ -365,6 +466,73 @@ test('structures : une charnière sur un gisement (rayon 0 à 3) et une boucle p
     for (let k = 1; k <= 6; k++) {
       r = passer(d, 1); assert.equal(parType(r, 'charniere').length, 1, `rayon ${rj} : charnière observée (passe ${k})`);
       assert.equal(parType(r, 'boucle').length, 0, `rayon ${rj} : boucle en sursis affichée sur la charnière observée (passe ${k})`);
+    }
+  }
+});
+
+// le nœud d'un gisement absorbe les jonctions voisines reliées au disque par une seule cellule (fusion par un segment
+// court) : une boucle qui passe par ces jonctions passe par le nœud du gisement, parfois à trois cellules du disque (cas
+// réel : obstacle, graine 8, CH1 aux tics 5 059 et 5 069 ; cahier du jalon 1, § 7.4, restes du contrôle des structures).
+// J, gisement de rayon 2 ; KN et KS, jonctions à deux cellules du disque ; les veines des autres gisements en partent en
+// diagonale (diagonales) ou à l'horizontale (droites : à deux cellules du disque, déjà vues par le disque dilaté).
+function charniereFusionnee(variante) {
+  const d = mondeDessin(), X = d.X, L = d.monde.L;
+  const J = [40, 34], KN = [40, 30], KS = [40, 38], G1 = [20, 14], G3 = [60, 14], G2 = [20, 54], G4 = [60, 54];
+  for (const g of [J, G1, G2, G3, G4]) grain(d, ...g, 2);
+  veine(d, [J, KN], 40, 1); veine(d, [J, KS], 40, 1);
+  const dx = variante === 'diagonales' ? 4 : 10, dy = variante === 'diagonales' ? 4 : 0;
+  veine(d, [KN, [40 - dx, 30 - dy], G1], 40, 1); veine(d, [KN, [40 + dx, 30 - dy], G3], 40, 1);
+  veine(d, [KS, [40 - dx, 38 + dy], G2], 40, 1); veine(d, [KS, [40 + dx, 38 + dy], G4], 40, 1);
+  coeur(d, ...G1);
+  const fermer = () => [veine(d, [G1, [10, 34], G2], 40, 1), veine(d, [G3, [70, 34], G4], 40, 1), veine(d, [G1, [40, 4], G3], 40, 1)];
+  // cellules du nœud de J à la dernière passe : son disque, et les proto-nœuds qu'il a absorbés
+  const noeudJ = () => {
+    const g = X.siteGis[1], v = X.gNoeud[g], disque = [], absorbes = [];
+    for (let k = X.siteDeb[g]; k < X.siteDeb[g + 1]; k++) disque.push(X.siteCells[k]);
+    for (let a = 0; a < X.nProto; a++) if (X.pnId[a] === v && X.pnCell[a] >= 0) absorbes.push(X.pnCell[a]);
+    return { disque, absorbes };
+  };
+  const ecart = (A, B) => { let m = Infinity; for (const i of A) for (const j of B) m = Math.min(m, Math.max(Math.abs(i % L - j % L), Math.abs(((i / L) | 0) - ((j / L) | 0)))); return m; };
+  return { d, fermer, noeudJ, ecart, xy: i => [i % L, (i / L) | 0] };
+}
+test('structures : une charnière sur un gisement et une boucle par une jonction que son nœud a absorbée : celle qui est en sursis quitte la liste quand l\'autre est observée, dans les deux sens', () => {
+  for (const variante of ['diagonales', 'droites']) {
+    // sens 1 : J sépare les quatre gisements (charnière) ; trois veines extérieures ferment trois boucles par KN et KS
+    {
+      const { d, fermer, noeudJ, ecart, xy } = charniereFusionnee(variante);
+      let r = passer(d, 15); assert.equal(parType(r, 'charniere').length, 1, `${variante} : une charnière`);
+      const { disque, absorbes } = noeudJ();
+      assert.deepEqual(absorbes.map(xy), variante === 'diagonales' ? [[40, 30], [40, 38]] : [[40, 31], [40, 37]], `${variante} : le nœud de J a absorbé les deux jonctions`);
+      fermer();
+      let duo = 0, boucles = 0;
+      for (let k = 0; k < 20; k++) {
+        r = passer(d, 1); const B = parType(r, 'boucle'); boucles = Math.max(boucles, B.length);
+        for (const b of B) {
+          assert.equal(ecart(b.cellules, absorbes), 1, `${variante} : ${b.id} passe par une jonction absorbée`);
+          if (variante === 'diagonales') assert.ok(ecart(b.cellules, disque) >= 3, `${variante} : ${b.id} à trois cellules du disque au moins (${ecart(b.cellules, disque)})`);
+        }
+        if (B.length && parType(r, 'charniere').length) duo++;
+      }
+      assert.equal(boucles, 3, `${variante} : trois boucles annoncées`);
+      assert.equal(duo, 0, `${variante} : la charnière en sursis n'est jamais affichée avec les boucles observées (${duo} passes)`);
+    }
+    // sens 2 : les trois boucles d'abord ; la veine nord coupée, J sépare {G1, G2} de {G3, G4} (une charnière, sans pont :
+    // les boucles ouest et est restent, observées, affichées avec elle) ; la boucle nord, en sursis, passe par KN : elle
+    // quitte la liste dès que la charnière est affichée (8 s de tenue, avant la fin de son sursis de 10 passes)
+    {
+      const { d, fermer } = charniereFusionnee(variante); const exterieures = fermer();
+      let r = passer(d, 15);
+      assert.equal(parType(r, 'boucle').length, 3, `${variante} : trois boucles`); assert.equal(parType(r, 'charniere').length, 0, `${variante} : pas de charnière`);
+      regler(d, exterieures[2].slice(8, 12), 0, 0);
+      let duo = 0, vue = 0, sursis = 0;
+      for (let k = 0; k < 20; k++) {
+        r = passer(d, 1); const C = parType(r, 'charniere'), Bs = parType(r, 'boucle').filter(b => b.manques > 0);
+        vue += C.length ? 1 : 0; sursis += Bs.length ? 1 : 0;
+        assert.equal(parType(r, 'pont').length, 0, `${variante} : aucun pont (passe ${k + 1})`);
+        if (C.length && Bs.length) duo++;
+      }
+      assert.ok(sursis > 0, `${variante} : la boucle nord est en sursis`); assert.ok(vue > 0, `${variante} : la charnière est affichée`);
+      assert.equal(duo, 0, `${variante} : la boucle en sursis n'est jamais affichée avec la charnière observée (${duo} passes)`);
     }
   }
 });

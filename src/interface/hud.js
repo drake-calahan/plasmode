@@ -1,0 +1,1216 @@
+// PLASMODE v2 — l'écran au-dessus de la toile (cahier du J1, § 5.1, § 5.5 à § 5.7, § 6.3) : le bandeau sur deux étages,
+// les boutons de coin et de marge, la feuille du bas (Vu / Pourquoi / Décision) et la phrase de cause, la question
+// « Remplacer quelle épingle ? », la carte de lecture et les deux loupes, la ligne du carnet, la rangée de puces et les
+// puces des premières apparitions, les cartes de titre et de fin avec la planche datée. DOM sans dépendance.
+//
+// Deux couches. La première est pure : disposition(largeur, hauteur) place chaque chose ; modeleHud(...) dit ce que
+// chaque place montre, tiré de la trame (la vue du lecteur), de l'état du contrôle (controle.etat()), de la ligne du
+// carnet, de la vitesse de l'horloge et de la caméra ; creerEmergences() suit les premières apparitions. Les tests la
+// lisent sous Node. La seconde, creerHud, pose ce modèle dans le DOM (un texte n'est réécrit que s'il change) et rend
+// chaque bouton au contrôle par controle.bouton(nom, k) ; le rendu à l'œil est vu au banc par le lot C.
+//
+// La racine du bandeau couvre la toile sans prendre les gestes (pointer-events: none) : seuls ses boutons, la feuille,
+// la question et les cartes les prennent, et ce qui tombe ailleurs va à la toile, que gestes.js écoute. Aucun bouton ne
+// prend le focus du clavier (Espace reste la pause, Tab la lentille).
+import { versEcran, versEcranDans, versMonde, cellule } from './camera.js';
+import { LOUPE_RAYON, LOUPE_FACTEUR, HAUTEUR_FEUILLE } from './controle.js';
+import { memeCible, ligneStructure, enScene, PUCES } from './selection.js';
+import { distancesCorps, gisementDe, tacheDe, jetonsVus, LOIN } from './vue-ecran.js';
+import {
+  JOUEUR, PROPRIO_MUR, VIDE, CE_M, CE_STOCK, CE_LARGEUR, VE_D, VE_QM, VE_LARGEUR, ARETE_DX, ARETE_DY, GI_NUMERO, GI_X, GI_Y,
+  GI_RESTE, GI_RESTE_INITIAL, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR, TA_NUMERO, TA_CX, TA_CY, TA_CLASSE, TA_LARGEUR,
+  EP_NUMERO, EP_X, EP_Y, EP_T0, EP_LARGEUR, EP_LIGNES, CO_X, CO_TRESOR, CO_PLAFOND, CO_REPU, CO_FAIM, CO_LARGEUR,
+  CO_LIGNES, BI_REVENU, BI_ENTRETIEN, BI_PERTES, BI_ECHANGES, BI_SURPLUS, BI_ARRONDI, BI_ECART, OB_PROGRES, OB_CIBLE,
+  OB_FIN, ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_ETAT, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT,
+  TR_LARGEUR, TR_LIGNES, LI_LARGEUR, tenuDe, typeDeCode, classeDeCode, longueurDe,
+} from './lecteur-trame.js';
+import {
+  ETIQUETTES, PAGE_JOUR_1, addition, additionCourte, tresor, delie, objectifAbrege, decompteVerrou, attentePouls, vitesse as texteVitesse,
+  calibreDe, classeDe, nomStructure, phraseCause, feuilleEpingle, feuilleCoeur, feuilleStructure, feuilleFlocon, feuilleTache,
+  feuilleBilan, carteLecture, carteTitre, carteFin, lignePlanche, rnd, ligneBiomasse, ligneConcentration, ligneStock,
+  ligneCalibre, ligneReste, LIGNE_CACHE, teteFlocon, queueFlocon, CLASSES, debutEpingle, duree, teteCalibre, queueCalibre, CALIBRES,
+} from './textes/eveil.js';
+import { memoire, tableEntiers, tronquer } from './garde.js';
+
+/** La hauteur d'un étage du bandeau ; le côté d'un bouton de coin ; la plus petite taille de texte (px). */
+export const ETAGE = 40, BOUTON = 56, TEXTE_MIN = 14;
+/** Le côté de la zone de toucher d'une puce (px). */
+export const PUCE_TOUCHER = 48;
+/** La durée d'une puce de première apparition, en secondes d'affichage (au moins 3 s, § 5.7). */
+export const DUREE_PUCE = 6;
+/** « Cœur repu » et la ligne Délié alternent toutes les 3 s quand ils existent tous deux. */
+export const ALTERNANCE = 3;
+/** La largeur de la carte de lecture (px). */
+export const CARTE_LARGEUR = 240;
+
+const ECART = 8;                 // px entre deux places voisines
+const LARGEUR_ADDITION = 240, LARGEUR_ETAGE = 180;
+const LIGNE = 18, MARGE_CARTE = 12, SIGNES_PAR_LIGNE = 27, DECALAGE_SOURIS = 16, ECART_LOUPE = 24;
+const LIGNE_CARNET = 40;         // deux lignes de 14 px au plus
+
+const rect = (x, y, l, h) => ({ x, y, l, h });
+const dedans = (vue, x, y) => Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < vue.W && y < vue.H;
+const borner = (v, a, b) => Math.min(Math.max(v, a), Math.max(a, b));
+
+// ---------------------------------------------------------------- la mise en page
+
+/**
+ * La place de chaque chose pour un écran de `largeur × hauteur` px CSS (§ 5.1) : `{ largeur, hauteur, portrait, disque:
+ * { cx, cy, rayon }, marges, places }`. `marges` : celles que la caméra laisse à l'interface (redimensionner), pour que la
+ * boîte remplisse le disque au palier × 1. `places` : addition, alterne (Cœur repu et Délié), tresor (trésor, jetons,
+ * décompte), objectif, lentille, temps (et ses moitiés pause et vitesse), plus, moins, feuille, puces (la rangée, au-dessus
+ * de la feuille), carnet (la ligne au bas du disque), chacune `{ x, y, l, h }`.
+ * Paysage : le disque occupe toute la hauteur, le bandeau tient sur deux étages de 40 px de chaque côté du disque, les
+ * boutons aux coins du bas. Portrait : le bandeau passe au-dessus du disque, les boutons au-dessous, la feuille en bas.
+ */
+export function disposition(largeur, hauteur) {
+  const L = Number.isFinite(largeur) && largeur > 0 ? largeur : 0, H = Number.isFinite(hauteur) && hauteur > 0 ? hauteur : 0;
+  const portrait = H > L;
+  let disque, places, marges;
+  if (!portrait) {
+    disque = { cx: L / 2, cy: H / 2, rayon: H / 2 };
+    const feuille = rect(BOUTON + ECART, H - HAUTEUR_FEUILLE, L - 3 * BOUTON - 2 * ECART, HAUTEUR_FEUILLE), lc = Math.round(1.6 * disque.rayon);
+    places = {
+      addition: rect(0, 0, LARGEUR_ADDITION, ETAGE), alterne: rect(0, ETAGE, LARGEUR_ETAGE, ETAGE),
+      tresor: rect(L - LARGEUR_ADDITION, 0, LARGEUR_ADDITION, ETAGE), objectif: rect(L - LARGEUR_ETAGE, ETAGE, LARGEUR_ETAGE, ETAGE),
+      lentille: rect(0, H - BOUTON, BOUTON, BOUTON), temps: rect(L - 2 * BOUTON, H - BOUTON, 2 * BOUTON, BOUTON),
+      pause: rect(L - 2 * BOUTON, H - BOUTON, BOUTON, BOUTON), vitesse: rect(L - BOUTON, H - BOUTON, BOUTON, BOUTON),
+      moins: rect(L - 2 * BOUTON, H - 2 * BOUTON, BOUTON, BOUTON), plus: rect(L - BOUTON, H - 2 * BOUTON, BOUTON, BOUTON),
+      feuille, puces: rect(feuille.x, feuille.y - PUCE_TOUCHER - ECART, feuille.l, PUCE_TOUCHER),
+      carnet: rect(Math.round(disque.cx - lc / 2), H - LIGNE_CARNET - ECART, lc, LIGNE_CARNET),
+    };
+    marges = { haut: 0, bas: 0, gauche: 0, droite: 0 };
+  } else {
+    const d = L, haut = 2 * ETAGE, bas = haut + d, lc = Math.round(0.8 * d);
+    disque = { cx: L / 2, cy: haut + d / 2, rayon: d / 2 };
+    const feuille = rect(0, H - HAUTEUR_FEUILLE, L, HAUTEUR_FEUILLE);
+    places = {
+      addition: rect(0, 0, LARGEUR_ETAGE, ETAGE), tresor: rect(L - LARGEUR_ETAGE, 0, LARGEUR_ETAGE, ETAGE),
+      alterne: rect(0, ETAGE, LARGEUR_ETAGE, ETAGE), objectif: rect(L - LARGEUR_ETAGE, ETAGE, LARGEUR_ETAGE, ETAGE),
+      lentille: rect(0, bas, BOUTON, BOUTON), moins: rect(L - 2 * BOUTON, bas, BOUTON, BOUTON), plus: rect(L - BOUTON, bas, BOUTON, BOUTON),
+      temps: rect(L - 2 * BOUTON, bas + BOUTON, 2 * BOUTON, BOUTON), pause: rect(L - 2 * BOUTON, bas + BOUTON, BOUTON, BOUTON),
+      vitesse: rect(L - BOUTON, bas + BOUTON, BOUTON, BOUTON),
+      feuille, puces: rect(0, feuille.y - PUCE_TOUCHER - ECART, L, PUCE_TOUCHER),
+      carnet: rect(Math.round(disque.cx - lc / 2), bas - LIGNE_CARNET - ECART, lc, LIGNE_CARNET),
+    };
+    marges = { haut, bas: H - bas, gauche: 0, droite: 0 };
+  }
+  return { largeur: L, hauteur: H, portrait, disque, marges, places };
+}
+
+// ---------------------------------------------------------------- le bandeau
+
+// Les textes du bandeau, gardés par ce qu'ils affichent (garde.js : un redessin n'alloue rien) : l'addition par ses
+// quatre termes arrondis, l'attente du premier pouls et le décompte du verrou par leurs secondes (écrits d'avance), le
+// temps restant de l'objectif par ses secondes (écrit d'avance jusqu'à 20 minutes), le reste par ses entiers.
+const ADDITION = memoire((r, e, p, x) => addition({ revenu: r, entretien: e, pertes: p, echanges: x }));
+const ADDITION_COURTE = memoire((r, e, p, x) => additionCourte({ revenu: r, entretien: e, pertes: p, echanges: x }));
+const ATTENTE = tableEntiers(k => attentePouls(59 - 10 * k), 6);
+const DELIE = memoire((n, x) => delie(n, x));
+const TRESOR = memoire((t, plafond) => tresor(t, plafond));
+const DECOMPTE = tableEntiers(k => (k === 0 ? decompteVerrou(0) : decompteVerrou(10 * k)), 6), ANNONCE = decompteVerrou(60);
+const OBJECTIF = memoire((progres, cible) => objectifAbrege({ progres, cible, resteTics: 0 })[0]);
+const RESTE_OBJECTIF = tableEntiers(sec => objectifAbrege({ resteTics: 10 * sec })[1], 1200);
+const TRAVAUX_BANDEAU = new WeakMap();   // pour chaque bandeau : les jetons vus, la paire de lignes de l'objectif
+function travailBandeau(b) {
+  let t = TRAVAUX_BANDEAU.get(b);
+  if (t === undefined) { t = { jetons: { libres: 0, pris: 0, verrouilles: 0, prochainLibre: -1, attentes: [] }, paire: ['', ''] }; TRAVAUX_BANDEAU.set(b, t); }
+  return t;
+}
+
+/**
+ * Le bandeau d'une trame à l'instant `temps` (secondes d'affichage) : `{ addition, alterne, tresor, jetons, decompte,
+ * objectif }`. addition : celle du dernier pouls (raccourcie en portrait) ; alterne : « Cœur repu » et la ligne Délié, en
+ * alternance toutes les 3 s quand ils existent (null sans eux) ; tresor : « 60 / 60 S » (le premier cœur ; null sans
+ * cœur) ; jetons : 'libre', 'pris' puis 'verrou' pour chaque jeton (épingles pleines, creuses, barrées) ; decompte : celui
+ * du verrou le plus proche (null sans verrou) ; objectif : ses deux lignes (null sans objectif). `sortie` : le bandeau
+ * écrit, repris d'un appel à l'autre (ses listes aussi ; un objet neuf par défaut).
+ */
+export function bandeau(vue, temps, { portrait = false } = {}, sortie = { addition: '', alterne: null, tresor: null, jetons: [], decompte: null, objectif: null }) {
+  return bandeauDans(vue, phaseDe(temps), portrait, sortie);
+}
+// la phase de l'alternance à l'instant temps : un entier (un nombre à virgule passé à une fonction serait mis en boîte)
+const phaseDe = temps => Math.floor((Number.isFinite(temps) && temps > 0 ? temps : 0) / ALTERNANCE) | 0;
+function bandeauDans(vue, phase, portrait, b) {
+  const B = vue.bilan, C = vue.coeurs, O = vue.objectif;
+  // (les clés des textes gardés passent en entiers 32 bits : un −0, que rnd rend pour un terme entre −0,5 et 0, serait
+  // mis en boîte à chaque appel)
+  const r = rnd(B[BI_REVENU]) | 0, e = rnd(B[BI_ENTRETIEN]) | 0, p = rnd(B[BI_PERTES]) | 0, x = rnd(B[BI_ECHANGES]) | 0;
+  let repu = false, premier = -1;
+  for (let k = 0; k < CO_LIGNES; k++) {
+    if (C[k * CO_LARGEUR + CO_X] < 0) continue;
+    if (premier < 0) premier = k;
+    if ((C[k * CO_LARGEUR + CO_REPU] & 1) === 1) repu = true;
+  }
+  // avant le premier pouls, la trame porte un bilan tout nul : l'attente du premier pouls, pas « ± 0 ± 0 ± 0 ± 0 = ± 0 »
+  b.addition = vue.tic < 59 && B[BI_REVENU] === 0 && B[BI_ENTRETIEN] === 0 && B[BI_PERTES] === 0 && B[BI_ECHANGES] === 0
+    ? ATTENTE(Math.ceil(Math.max(0, 59 - vue.tic) / 10) | 0) : portrait ? ADDITION_COURTE(r, e, p, x) : ADDITION(r, e, p, x);
+  const nAlternes = (repu ? 1 : 0) + (vue.delieN >= 1 ? 1 : 0);
+  b.alterne = nAlternes === 0 ? null : repu && (nAlternes === 1 || phase % 2 === 0) ? ETIQUETTES.coeurRepu
+    : DELIE(Math.round(vue.delieN) | 0, Math.round(Math.abs(vue.delieX)) | 0);
+  b.tresor = premier < 0 ? null : TRESOR(Math.round(C[premier * CO_LARGEUR + CO_TRESOR]) | 0, Math.round(C[premier * CO_LARGEUR + CO_PLAFOND]) | 0);
+  const t = travailBandeau(b), j = jetonsVus(vue, t.jetons), jetons = b.jetons;
+  let n = 0;
+  for (let k = 0; k < j.libres; k++) jetons[n++] = 'libre';
+  for (let k = 0; k < j.pris; k++) jetons[n++] = 'pris';
+  for (let k = 0; k < j.verrouilles; k++) jetons[n++] = 'verrou';
+  tronquer(jetons, n);
+  const reste = j.prochainLibre - vue.tic;
+  b.decompte = j.prochainLibre < 0 ? null : reste >= 60 ? ANNONCE : DECOMPTE(Math.max(0, Math.ceil(reste / 10)) | 0);
+  if (O[OB_CIBLE] > 0 || O[OB_FIN] >= 0) {
+    const paire = t.paire;
+    paire[0] = OBJECTIF(Math.round(O[OB_PROGRES]) | 0, Math.round(O[OB_CIBLE]) | 0);
+    paire[1] = RESTE_OBJECTIF(Math.max(0, Math.floor((O[OB_FIN] >= 0 ? O[OB_FIN] - vue.tic : 0) / 10)) | 0);
+    b.objectif = paire;
+  } else b.objectif = null;
+  return b;
+}
+
+// ---------------------------------------------------------------- les feuilles
+
+// La ligne d'une structure (numéro, type t) dans le champ 15 : ligneStructure de selection.js (la logique numérote les
+// structures par type).
+function ligneEpingle(vue, numero) {
+  for (let r = 0; r < EP_LIGNES; r++) if (vue.epingles[r * EP_LARGEUR + EP_NUMERO] !== VIDE && vue.epingles[r * EP_LARGEUR + EP_NUMERO] === numero) return r;
+  return -1;
+}
+// La cible d'une épingle posée en (x, y) : 'flocon' (classe du gisement visé), 'tache' (sa classe) ou 'sol'.
+function cibleEpingle(vue, x, y) {
+  const i = dedans(vue, x, y) ? y * vue.W + x : -1, g = gisementDe(vue, i);
+  if (g >= 0) return { cible: 'flocon', classe: classeDe(vue.gisements[g * GI_LARGEUR + GI_RESTE_INITIAL]) };
+  const t = tacheDe(vue, i);
+  return t >= 0 ? { cible: 'tache', classe: vue.taches[t * TA_LARGEUR + TA_CLASSE] } : { cible: 'sol', classe: 0 };
+}
+const nomDe = (vue, r) => nomStructure(typeDeCode(vue.structures[r * ST_LARGEUR + ST_TYPE]), classeDeCode(vue.structures[r * ST_LARGEUR + ST_TYPE]));
+
+/**
+ * Le débit d'une structure (§ 5.6) : le plus fort débit des tronçons épais (champ 16) dont la cellule du milieu (le
+ * milieu de leurs deux bouts, arrondi) porte son rang au champ 4 (`rang`, de 1 à 64) ; null s'il n'y en a pas (« — »).
+ */
+export function debitStructure(vue, rang) {
+  const T = vue.troncons;
+  let m = null;
+  for (let r = 0; r < TR_LIGNES; r++) {
+    const b = r * TR_LARGEUR;
+    if (T[b + TR_X0] < 0) continue;
+    const x = Math.round((T[b + TR_X0] + T[b + TR_X1]) / 2), y = Math.round((T[b + TR_Y0] + T[b + TR_Y1]) / 2);
+    if (dedans(vue, x, y) && vue.structure[y * vue.W + x] === rang && (m === null || T[b + TR_DEBIT] > m)) m = T[b + TR_DEBIT];
+  }
+  return m;
+}
+
+const FLUX_MIN = 1e-6, PAS_MAX = 200;
+/**
+ * La cause du débit d'une structure (§ 5.6), depuis sa puce (x, y) : à chaque pas, la voisine reliée par une arête du
+ * joueur (D > 0, champ 5) dont le flux net de sucre entre le plus fort dans la cellule courante ; arrêt sur une cellule
+ * d'un gisement révélé, sur un flux entrant de moins de 1e-6, ou après 200 pas. Le frein est l'arête du chemin de plus
+ * forte perte de charge h = |Qm|·ℓ/D (ℓ = 1, ou √2 en diagonale ; à égalité, la plus proche de la puce). Rend
+ * `{ source: 'flocon' | 'corps', pas, calibre }` (pas : le rang de l'arête qui freine sur le chemin, de 1 à 200 ; calibre :
+ * rang dans CALIBRES de son D), ou null si aucun flux n'entre dans la puce.
+ */
+export function causeDe(vue, x, y) {
+  return causeDans(vue, x, y, {});
+}
+// causeDe, écrite dans `sortie` (`{ source, pas, calibre }`) : la feuille gardée d'une structure la relit à chaque image
+function causeDans(vue, x, y, sortie) {
+  if (!dedans(vue, x, y)) return null;
+  const W = vue.W, P = vue.proprio, V = vue.veines;
+  let i = y * W + x, source = 'corps', pas = 0, frein = -1, hMax = -1, dFrein = 0;
+  if (P[i] !== JOUEUR) return null;
+  for (let n = 0; n < PAS_MAX; n++) {
+    if (gisementDe(vue, i) >= 0) { source = 'flocon'; break; }
+    const cx = i % W, cy = (i - cx) / W;
+    let suivante = -1, entree = 0, D = 0, l = 1;
+    for (let k = 0; k < 4; k++) {
+      const diag = k >= 2 ? Math.SQRT2 : 1;
+      // l'arête « avant » k de la cellule : Qm va de la cellule vers la voisine, il entre donc pour −Qm
+      let nx = cx + ARETE_DX[k], ny = cy + ARETE_DY[k];
+      if (dedans(vue, nx, ny)) {
+        const j = ny * W + nx, d = V[i * VE_LARGEUR + VE_D + k], e = -V[i * VE_LARGEUR + VE_QM + k];
+        if (d > 0 && P[j] === JOUEUR && e >= FLUX_MIN && e > entree) { suivante = j; entree = e; D = d; l = diag; }
+      }
+      // l'arête « avant » k de la voisine d'en face, qui arrive sur la cellule : il entre pour +Qm
+      nx = cx - ARETE_DX[k]; ny = cy - ARETE_DY[k];
+      if (dedans(vue, nx, ny)) {
+        const j = ny * W + nx, d = V[j * VE_LARGEUR + VE_D + k], e = V[j * VE_LARGEUR + VE_QM + k];
+        if (d > 0 && P[j] === JOUEUR && e >= FLUX_MIN && e > entree) { suivante = j; entree = e; D = d; l = diag; }
+      }
+    }
+    if (suivante < 0) break;
+    pas++;
+    const h = entree * l / D;
+    if (h > hMax) { hMax = h; frein = pas; dFrein = D; }
+    i = suivante;
+  }
+  if (frein < 0) return null;
+  sortie.source = source; sortie.pas = frein; sortie.calibre = calibreDe(dFrein);
+  return sortie;
+}
+
+// Les distances d'écran du corps (distancesCorps), gardées pour la dernière trame lue : la carte de lecture les demande
+// à chaque image tant qu'elle est ouverte.
+let distances = new Int32Array(0), vueDistances = null, ticDistances = -1;
+function distanceA(vue, x, y) {
+  if (vue !== vueDistances || vue.tic !== ticDistances) {
+    if (distances.length < vue.N) distances = new Int32Array(vue.N);
+    distancesCorps(vue, distances); vueDistances = vue; ticDistances = vue.tic;
+  }
+  if (!dedans(vue, x, y)) return Infinity;
+  const d = distances[y * vue.W + x];
+  return d >= LOIN ? Infinity : d / 5;
+}
+
+/**
+ * Ce que la carte de lecture dit de la cellule (x, y) (§ 5.5) : `{ biomasse, concentration, stock, calibre, debit,
+ * reste, cache, flocon, tache }`, ou null hors de la maille ou sur un mur. La veine la plus forte est l'arête de plus
+ * grand D parmi les 8 de la cellule (ses 4 arêtes « avant » et celles de ses voisines O, N, NO et NE qui arrivent sur
+ * elle ; à égalité de D, le plus fort |Qm|) ; débit = 6·|Qm| S par pouls ; calibre −1 sans arête. Sur un flocon révélé,
+ * `flocon` porte le contenu de sa feuille (reste, reste initial, débit du dernier pouls, tenu, distance de ta cellule la
+ * plus proche) ; sur une tache, `tache` porte sa classe et cette distance, et le reste est caché.
+ */
+export function lectureDe(vue, x, y) {
+  const s = lectureDans(vue, x, y, {}, {}, {});
+  if (s !== null) s.reste = s.flocon !== null ? s.flocon.reste : null;
+  return s;
+}
+// lectureDe, écrite dans `s` (son flocon dans `f`, sa tache dans `t`), sans fermeture : la carte de lecture gardée la relit
+// à chaque trame (troisième contrôle du lot C, arbitrage 2 du 08/12 à 3 h 30)
+function lectureDans(vue, x, y, s, f, t) {
+  if (!dedans(vue, x, y)) return null;
+  const W = vue.W, i = y * W + x, V = vue.veines;
+  if (vue.proprio[i] === PROPRIO_MUR) return null;
+  let dMax = 0, q = 0;
+  for (let k = 0; k < 4; k++) {
+    if (dedans(vue, x + ARETE_DX[k], y + ARETE_DY[k])) {
+      const d = V[i * VE_LARGEUR + VE_D + k], a = Math.abs(V[i * VE_LARGEUR + VE_QM + k]);
+      if (d > dMax || (d === dMax && d > 0 && a > q)) { dMax = d; q = a; }
+    }
+    const nx = x - ARETE_DX[k], ny = y - ARETE_DY[k];
+    if (dedans(vue, nx, ny)) {
+      const j = ny * W + nx, d = V[j * VE_LARGEUR + VE_D + k], a = Math.abs(V[j * VE_LARGEUR + VE_QM + k]);
+      if (d > dMax || (d === dMax && d > 0 && a > q)) { dMax = d; q = a; }
+    }
+  }
+  const g = gisementDe(vue, i), ta = g < 0 ? tacheDe(vue, i) : -1, G = vue.gisements, T = vue.taches;
+  if (g >= 0) {
+    f.reste = G[g * GI_LARGEUR + GI_RESTE]; f.resteInitial = G[g * GI_LARGEUR + GI_RESTE_INITIAL]; f.debit = G[g * GI_LARGEUR + GI_DEBIT];
+    f.tenu = tenuDe(G[g * GI_LARGEUR + GI_TENU_RAYON]) === 1; f.distance = distanceA(vue, G[g * GI_LARGEUR + GI_X], G[g * GI_LARGEUR + GI_Y]);
+  }
+  if (ta >= 0) { t.classe = T[ta * TA_LARGEUR + TA_CLASSE]; t.distance = distanceA(vue, T[ta * TA_LARGEUR + TA_CX], T[ta * TA_LARGEUR + TA_CY]); }
+  s.biomasse = vue.cellules[i * CE_LARGEUR + CE_M]; s.concentration = vue.phi[i]; s.stock = vue.cellules[i * CE_LARGEUR + CE_STOCK];
+  s.calibre = dMax > 0 ? calibreDe(dMax) : -1; s.debit = dMax > 0 ? 6 * q : 0;
+  // (le reste, nombre ou null, n'est pas écrit ici : un champ qui mêle les deux mettrait le nombre en boîte à chaque trame ;
+  // lectureDe l'ajoute, carteDans le lit sur le flocon)
+  s.cache = ta >= 0; s.flocon = g >= 0 ? f : null; s.tache = ta >= 0 ? t : null;
+  return s;
+}
+
+/**
+ * La feuille du bas de l'état `feuille` du contrôle (§ 5.6) : `{ genre, vu: [lignes], pourquoi: [lignes], decision:
+ * { nom, texte } | null }`, ou null (aucune feuille, ou sa cible a disparu ; la feuille d'une épingle levée reste, sans
+ * bouton). Épingle : cible et âge, état du jeton, [Lever] ; cœur : trésor sur plafond, repu ou affamé, surplus du pouls ;
+ * structure : nom, longueur, débit, phrase de cause ; bilan : les termes et leurs lignes, l'écart et l'arrondi.
+ */
+export function feuilleDe(vue, feuille) {
+  if (!feuille) return null;
+  const forme = f => ({ genre: feuille.genre, vu: [f.vu].flat(), pourquoi: [f.pourquoi].flat(), decision: f.decision ? { nom: 'lever', texte: f.decision } : null });
+  switch (feuille.genre) {
+    case 'epingle': {
+      const r = ligneEpingle(vue, feuille.numero);
+      if (r < 0) return feuille.leve ? { genre: 'epingle', vu: [], pourquoi: [ETIQUETTES.annonceVerrou], decision: null } : null;
+      const E = vue.epingles, b = r * EP_LARGEUR;
+      return forme(feuilleEpingle({ ...cibleEpingle(vue, E[b + EP_X], E[b + EP_Y]), age: vue.tic - E[b + EP_T0], leve: !!feuille.leve }));
+    }
+    case 'coeur': {
+      const C = vue.coeurs, b = (feuille.rang | 0) * CO_LARGEUR;
+      if (!(feuille.rang >= 0 && feuille.rang < CO_LIGNES) || C[b + CO_X] < 0) return null;
+      return forme(feuilleCoeur({ tresor: C[b + CO_TRESOR], plafond: C[b + CO_PLAFOND], repu: (C[b + CO_REPU] & 1) === 1, faim: C[b + CO_FAIM], surplus: vue.bilan[BI_SURPLUS] }));
+    }
+    case 'structure': {
+      const r = ligneStructure(vue, feuille.numero, feuille.t);
+      if (r < 0) return null;
+      const S = vue.structures, b = r * ST_LARGEUR, code = S[b + ST_TYPE];
+      return forme(feuilleStructure({ t: typeDeCode(code), c: classeDeCode(code), longueur: longueurDe(S[b + ST_ETAT]), debit: debitStructure(vue, r + 1),
+        cause: phraseCause(causeDe(vue, S[b + ST_X], S[b + ST_Y])) }));
+    }
+    case 'bilan': {
+      const B = vue.bilan, lignes = [];
+      for (let k = 0; k < LI_LARGEUR; k++) lignes.push(vue.lignes[k]);
+      return forme(feuilleBilan({ revenu: B[BI_REVENU], entretien: B[BI_ENTRETIEN], pertes: B[BI_PERTES], echanges: B[BI_ECHANGES], surplus: B[BI_SURPLUS],
+        arrondi: B[BI_ARRONDI], ecart: B[BI_ECART] }, lignes));
+    }
+    default: return null;
+  }
+}
+
+/**
+ * La question « Remplacer quelle épingle ? » (§ 6.1, § 6.2) : `{ texte, annonce, epingles: [{ numero, texte }] }` — son
+ * texte, l'annonce du verrou (« jeton libre dans 1 pouls ») et les épingles posées, la plus ancienne d'abord (t0, puis
+ * numéro), chacune décrite par sa cible et son âge ; null sans question.
+ */
+export function questionDe(vue, question) {
+  if (!question) return null;
+  const E = vue.epingles, liste = [];
+  for (let r = 0; r < EP_LIGNES; r++) {
+    const b = r * EP_LARGEUR, numero = E[b + EP_NUMERO];
+    if (numero === VIDE) continue;
+    liste.push({ numero, t0: E[b + EP_T0], texte: feuilleEpingle({ ...cibleEpingle(vue, E[b + EP_X], E[b + EP_Y]), age: vue.tic - E[b + EP_T0] }).vu });
+  }
+  liste.sort((a, b) => a.t0 - b.t0 || a.numero - b.numero);
+  // chaque choix porte son rang (1, 2…), que la surcouche écrit près de son épingle sur la carte (lentilles.js, marques)
+  return { texte: ETIQUETTES.question, annonce: ETIQUETTES.annonceVerrou, epingles: liste.map(({ numero, texte }, k) => ({ numero, rang: k + 1, texte: texte.replace(/^Cible :/, `Cible ${k + 1} :`) })) };
+}
+
+/**
+ * La carte de lecture de l'état `lecture` du contrôle (`{ x, y, doigt }`, en px de l'écran), posée pour ne masquer ni
+ * le point lu ni sa loupe : `{ lignes, x, y, l, h, loupe }` (null hors de la maille ou sur un mur). Au doigt, une loupe
+ * × 2 en cadre pointillé (`{ cx, cy, rayon, facteur, x, y, pointille: true }`) s'ouvre au-dessus du doigt (au-dessous
+ * près du haut de l'écran) et la carte se pose à côté d'elle ; à la souris, la carte suit le pointeur, 16 px en bas à
+ * droite (de l'autre côté près d'un bord). La hauteur de la carte compte ses lignes coupées à 27 signes.
+ */
+export function carteDe(vue, lecture, camera, d) {
+  if (!lecture) return null;
+  const w = versMonde(camera, lecture.x, lecture.y), l = lectureDe(vue, Math.floor(w.x), Math.floor(w.y));
+  if (!l) return null;
+  const lignes = carteLecture(l);
+  if (l.flocon) { const f = feuilleFlocon(l.flocon); lignes.push(f.vu, f.pourquoi); }
+  else if (l.tache) { const f = feuilleTache(l.tache); lignes.push(f.vu, f.pourquoi); }
+  const h = 2 * MARGE_CARTE + LIGNE * lignes.reduce((n, s) => n + Math.max(1, Math.ceil(s.length / SIGNES_PAR_LIGNE)), 0), L = d.largeur, H = d.hauteur;
+  const px = lecture.x, py = lecture.y;
+  if (lecture.doigt) {
+    const R = LOUPE_RAYON, haut = py - R - ECART_LOUPE - R >= 0;
+    const cx = borner(px, R, L - R), cy = borner(haut ? py - R - ECART_LOUPE : py + R + ECART_LOUPE, R, H - R);
+    let x = cx + R + ECART;
+    if (x + CARTE_LARGEUR > L) x = cx - R - ECART - CARTE_LARGEUR;
+    return { lignes, x: Math.max(0, x), y: borner(cy - R, 0, H - h), l: CARTE_LARGEUR, h, loupe: { cx, cy, rayon: R, facteur: LOUPE_FACTEUR, x: px, y: py, pointille: true } };
+  }
+  let x = px + DECALAGE_SOURIS, y = py + DECALAGE_SOURIS;
+  if (x + CARTE_LARGEUR > L) x = px - DECALAGE_SOURIS - CARTE_LARGEUR;
+  if (y + h > H) y = py - DECALAGE_SOURIS - h;
+  return { lignes, x: Math.max(0, x), y: Math.max(0, y), l: CARTE_LARGEUR, h, loupe: null };
+}
+
+// La carte de lecture gardée (troisième contrôle du lot C, arbitrage 2 du 08/12 à 3 h 30) : les mêmes lignes que carteDe,
+// chacune gardée par la valeur qu'elle affiche (arrondie comme son texte l'arrondit), écrites dans une liste et un objet
+// repris ; une trame nouvelle qui ne change pas l'affichage ne fabrique aucune chaîne. (L'égalité avec carteDe est essayée
+// sur des trames réelles dans tests/hud.test.mjs.)
+// (les valeurs qui changent presque à chaque trame sont écrites d'avance, sur leur plage d'Éveil : biomasse de 0 à 200 %,
+// concentration de 0 à 10, Stock de 0 à 200 S, reste de 0 à 3 000 S ; au-delà, gardées par leur dernière valeur)
+const L_BIOMASSE = tableEntiers(n => ligneBiomasse(n / 100), 200), L_CONCENTRATION = tableEntiers(n => ligneConcentration(n / 100), 1000);
+const L_STOCK = tableEntiers(n => ligneStock(n / 10), 2000), L_RESTE = tableEntiers(ligneReste, 3000);
+// la ligne du calibre : son début par calibre écrit d'avance, son débit (dixièmes de 0 à 200 S par pouls) aussi
+const TETES_CALIBRE = CALIBRES.map((_, c) => teteCalibre(c)), QUEUES_CALIBRE = tableEntiers(n => queueCalibre(n / 10), 2000);
+const L_CALIBRE = memoire((c, n) => (c >= 0 ? TETES_CALIBRE[c] + QUEUES_CALIBRE(n) : ligneCalibre(-1, 0)));
+// le Vu d'un flocon : son début par classe et sa fin écrits d'avance ou gardés, le reste par la table ; un reste qui change
+// ne coûte que l'assemblage des trois morceaux
+const TETES_FLOCON = CLASSES.map((_, c) => teteFlocon(c)), QUEUE_FLOCON = memoire((debit, tenu) => queueFlocon(debit, tenu === 1));
+const L_FLOCON_VU = memoire((classe, reste, debit, tenu) => TETES_FLOCON[classe] + L_RESTE(reste) + QUEUE_FLOCON(debit, tenu));
+const L_FLOCON_POURQUOI = memoire(d => feuilleFlocon({ distance: d }).pourquoi);   // (les distances sont des cinquièmes : gardées telles quelles)
+const L_TACHE_VU = memoire(c => feuilleTache({ classe: c }).vu), L_TACHE_POURQUOI = memoire(d => feuilleTache({ distance: d }).pourquoi);
+const travailLecture = () => ({
+  s: { biomasse: 0.5, concentration: 0.5, stock: 0.5, calibre: 0, debit: 0.5, cache: false, flocon: null, tache: null },
+  f: { reste: 0.5, resteInitial: 0.5, debit: 0.5, tenu: false, distance: 0.5 }, t: { classe: 0, distance: 0.5 },
+  lignes: [], sortie: { lignes: null, x: 0.5, y: 0.5, l: 0, h: 0, loupe: null },
+  loupe: { cx: 0.5, cy: 0.5, rayon: 0, facteur: 0, x: 0.5, y: 0.5, pointille: true },
+});
+function carteDans(vue, lecture, camera, d, c) {
+  // (la cellule lue, sans objet neuf : celle de carteDe, Math.floor du point du monde ; hors de la maille, aucune carte)
+  const i = cellule(camera, lecture.x, lecture.y);
+  if (i < 0 || camera.largeur !== vue.W) return carteDe(vue, lecture, camera, d);
+  const x0 = i % vue.W, l = lectureDans(vue, x0, (i - x0) / vue.W, c.s, c.f, c.t);
+  if (!l) return null;
+  const L = c.lignes;
+  let n = 0;
+  L[n++] = L_BIOMASSE(Math.round(100 * l.biomasse)); L[n++] = L_CONCENTRATION(Math.round(100 * l.concentration)); L[n++] = L_STOCK(Math.round(10 * l.stock));
+  L[n++] = L_CALIBRE(l.calibre, l.calibre >= 0 ? Math.round(10 * l.debit) : 0);
+  if (l.cache) L[n++] = LIGNE_CACHE;
+  const f = l.flocon, t = l.tache;
+  if (!l.cache && f !== null) L[n++] = L_RESTE(Math.round(f.reste));
+  if (f !== null) { L[n++] = L_FLOCON_VU(classeDe(f.resteInitial), Math.round(f.reste) | 0, Math.round(f.debit) | 0, f.tenu ? 1 : 0); L[n++] = L_FLOCON_POURQUOI(f.distance); }
+  else if (t !== null) { L[n++] = L_TACHE_VU(t.classe); L[n++] = L_TACHE_POURQUOI(t.distance); }
+  tronquer(L, n);
+  let k = 0;
+  for (let a = 0; a < n; a++) k += Math.max(1, Math.ceil(L[a].length / SIGNES_PAR_LIGNE));
+  const h = 2 * MARGE_CARTE + LIGNE * k, LL = d.largeur, H = d.hauteur, px = lecture.x, py = lecture.y, o = c.sortie;
+  o.lignes = L; o.l = CARTE_LARGEUR; o.h = h;
+  if (lecture.doigt) {
+    const R = LOUPE_RAYON, haut = py - R - ECART_LOUPE - R >= 0;
+    const cx = borner(px, R, LL - R), cy = borner(haut ? py - R - ECART_LOUPE : py + R + ECART_LOUPE, R, H - R);
+    let x = cx + R + ECART;
+    if (x + CARTE_LARGEUR > LL) x = cx - R - ECART - CARTE_LARGEUR;
+    const lo = c.loupe;
+    lo.cx = cx; lo.cy = cy; lo.rayon = R; lo.facteur = LOUPE_FACTEUR; lo.x = px; lo.y = py;
+    o.x = Math.max(0, x); o.y = borner(cy - R, 0, H - h); o.loupe = lo;
+    return o;
+  }
+  let x = px + DECALAGE_SOURIS, y = py + DECALAGE_SOURIS;
+  if (x + CARTE_LARGEUR > LL) x = px - DECALAGE_SOURIS - CARTE_LARGEUR;
+  if (y + h > H) y = py - DECALAGE_SOURIS - h;
+  o.x = Math.max(0, x); o.y = Math.max(0, y); o.loupe = null;
+  return o;
+}
+
+// La question gardée : les mêmes choix que questionDe, dans une liste et des objets repris ; le texte de chaque choix est
+// gardé par son rang, sa cible (code : 8 × genre + classe ; genre 0 sol, 1 flocon, 2 tache) et l'âge en secondes affiché.
+function cibleCode(vue, x, y) {
+  const i = dedans(vue, x, y) ? y * vue.W + x : -1, g = gisementDe(vue, i);
+  if (g >= 0) return 8 + classeDe(vue.gisements[g * GI_LARGEUR + GI_RESTE_INITIAL]);
+  const t = tacheDe(vue, i);
+  return t >= 0 ? 16 + vue.taches[t * TA_LARGEUR + TA_CLASSE] : 0;
+}
+const GENRES_CIBLE = ['sol', 'flocon', 'tache'];
+// (le début de chaque choix, gardé par son rang et sa cible ; l'âge, écrit d'avance jusqu'à 20 minutes : un âge qui change
+// ne coûte que l'assemblage des deux morceaux)
+const DEBUTS_CHOIX = Array.from({ length: EP_LIGNES }, () => memoire((rang, code) => debutEpingle(GENRES_CIBLE[code >> 3], code & 7, rang)));
+const AGES = tableEntiers(secondes => duree(10 * secondes), 1200, EP_LIGNES);
+const TEXTES_CHOIX = Array.from({ length: EP_LIGNES }, (_, k) => memoire((rang, code, secondes) => DEBUTS_CHOIX[k](rang, code) + AGES(secondes, k)));
+const travailQuestion = () => ({ sortie: { texte: ETIQUETTES.question, annonce: ETIQUETTES.annonceVerrou, epingles: [] }, reserve: [], rangs: new Int32Array(EP_LIGNES) });
+function questionDans(vue, c) {
+  const E = vue.epingles, R = c.rangs, liste = c.sortie.epingles;
+  let n = 0;
+  for (let r = 0; r < EP_LIGNES; r++) {
+    const b = r * EP_LARGEUR;
+    if (E[b + EP_NUMERO] === VIDE) continue;
+    // rangée par t0 puis numéro (la plus ancienne d'abord), en place
+    let k = n++;
+    while (k > 0) {
+      const p = R[k - 1] * EP_LARGEUR;
+      if (E[p + EP_T0] < E[b + EP_T0] || (E[p + EP_T0] === E[b + EP_T0] && E[p + EP_NUMERO] < E[b + EP_NUMERO])) break;
+      R[k] = R[k - 1]; k--;
+    }
+    R[k] = r;
+  }
+  for (let k = 0; k < n; k++) {
+    const b = R[k] * EP_LARGEUR;
+    let o = c.reserve[k];
+    if (o === undefined) { o = { numero: 0, rang: 0, texte: '' }; c.reserve[k] = o; }
+    o.numero = E[b + EP_NUMERO]; o.rang = k + 1;
+    o.texte = TEXTES_CHOIX[k](k + 1, cibleCode(vue, E[b + EP_X], E[b + EP_Y]), Math.max(0, Math.floor((vue.tic - E[b + EP_T0]) / 10)));
+    liste[k] = o;
+  }
+  tronquer(liste, n);
+  return c.sortie;
+}
+
+// La signature d'une feuille : les valeurs qu'elle affiche, arrondies comme ses textes les arrondissent (écrites dans
+// `sig`, leur nombre rendu). Tant qu'elle ne change pas, la feuille gardée n'est pas refaite.
+const CAUSE = { source: 'corps', pas: 0, calibre: 0 };
+// (une fonction par genre : une seule fonction pour les quatre n'était pas optimisée et mettait en boîte chaque nombre lu)
+function signatureEpingle(vue, numero, sig) {
+  const r = ligneEpingle(vue, numero);
+  if (r < 0) { sig[0] = 0; return 1; }
+  const E = vue.epingles, b = r * EP_LARGEUR;
+  sig[0] = 1; sig[1] = cibleCode(vue, E[b + EP_X], E[b + EP_Y]); sig[2] = Math.max(0, Math.floor((vue.tic - E[b + EP_T0]) / 10)) | 0;
+  return 3;
+}
+function signatureStructure(vue, numero, t, sig) {
+  const r = ligneStructure(vue, numero, t);
+  if (r < 0) { sig[0] = 0; return 1; }
+  const S = vue.structures, b = r * ST_LARGEUR, debit = debitStructure(vue, r + 1), cause = causeDans(vue, S[b + ST_X], S[b + ST_Y], CAUSE);
+  sig[0] = 1; sig[1] = S[b + ST_TYPE]; sig[2] = Math.round(longueurDe(S[b + ST_ETAT])); sig[3] = debit === null ? -Infinity : Math.round(debit);
+  sig[4] = cause === null ? -1 : cause.source === 'flocon' ? 1 : 0; sig[5] = cause === null ? 0 : Math.round(cause.pas); sig[6] = cause === null ? 0 : cause.calibre;
+  return 7;
+}
+function signatureBilan(vue, sig) {
+  const B = vue.bilan;
+  sig[0] = B[BI_REVENU]; sig[1] = B[BI_ENTRETIEN]; sig[2] = B[BI_PERTES]; sig[3] = B[BI_ECHANGES]; sig[4] = B[BI_SURPLUS]; sig[5] = B[BI_ARRONDI]; sig[6] = B[BI_ECART];
+  for (let k = 0; k < LI_LARGEUR; k++) sig[7 + k] = vue.lignes[k];
+  return 7 + LI_LARGEUR;
+}
+function signatureCoeur(vue, rang, sig) {
+  const C = vue.coeurs, b = rang * CO_LARGEUR;
+  if (!(rang >= 0 && rang < CO_LIGNES) || C[b + CO_X] < 0) { sig[0] = 0; return 1; }
+  sig[0] = 1; sig[1] = Math.round(C[b + CO_TRESOR]) | 0; sig[2] = Math.round(C[b + CO_PLAFOND]) | 0; sig[3] = C[b + CO_REPU] & 1;
+  sig[4] = C[b + CO_FAIM] >= 3 ? 1 : 0; sig[5] = rnd(vue.bilan[BI_SURPLUS]) | 0;
+  return 6;
+}
+function signatureFeuille(vue, f, sig) {
+  switch (f.genre) {
+    case 'epingle': return signatureEpingle(vue, f.numero, sig);
+    case 'coeur': return signatureCoeur(vue, f.rang | 0, sig);
+    case 'structure': return signatureStructure(vue, f.numero, f.t, sig);
+    case 'bilan': return signatureBilan(vue, sig);
+    default: sig[0] = -1; return 1;
+  }
+}
+
+/**
+ * La rangée de puces de la feuille ouverte (§ 6.3) : 4 au plus, chacune `{ k, texte, ouverte }` — le nom de son candidat
+ * (Épingle, Cœur, ou le nom de la structure), et la puce de la cible ouverte marquée ; [] sans feuille ou sans puces.
+ */
+export function pucesRangee(vue, feuille) {
+  if (!feuille || !Array.isArray(feuille.puces) || feuille.puces.length === 0) return [];
+  return feuille.puces.slice(0, PUCES).map((p, k) => {
+    const r = p.genre === 'structure' ? ligneStructure(vue, p.numero, p.t) : -1;
+    const texte = p.genre === 'epingle' ? ETIQUETTES.epingle : p.genre === 'coeur' ? ETIQUETTES.coeur : r >= 0 ? nomDe(vue, r) : '';
+    return { k, texte, ouverte: memeCible(p, feuille) };
+  });
+}
+
+// ---------------------------------------------------------------- les premières apparitions (§ 5.7, J1-15)
+
+/**
+ * Le suivi des premières apparitions. `capturer({ nom, numero, tic, x, y })` : appelé à chaque nom nouveau, il rend
+ * l'image que la page prend pour la planche datée (une URL, une toile ; null sans image).
+ * - `trame(vue, temps)`, à chaque trame prise : le premier nom (nomStructure du type et de la classe, champ 15) qui
+ *   paraît ouvre une apparition, datée du tic de la trame et de l'instant d'affichage `temps` (secondes) ;
+ * - `actives(vue, temps, ligne)` : les puces à montrer — chaque apparition de moins de DUREE_PUCE s dont la structure
+ *   est encore visible (relue par son identité : sa puce et son nom du moment), puis celle de la ligne du carnet qui en
+ *   porte une (l'aparté du premier Tronc), tant qu'elle est affichée ; `[{ numero, t, nom, x, y, rang }]` (x, y : la
+ *   cellule de sa puce ; rang : sa ligne au champ 15, le champ 4 portant rang + 1) ; la liste et ses objets sont repris
+ *   d'un appel à l'autre ;
+ * - `planche()` : les premières apparitions dans l'ordre du temps, `[{ nom, numero, tic, image }]`.
+ */
+export function creerEmergences({ capturer = null } = {}) {
+  const vus = new Set(), apparitions = [], planche = [];
+  // la liste que rend actives(), reprise d'un appel à l'autre avec ses objets (un redessin n'alloue rien)
+  const actifs = [], reserve = [];
+  function ajouter(vue, n, numero, t) {
+    for (let k = 0; k < n; k++) if (actifs[k].numero === numero && actifs[k].t === t) return n;
+    const r = ligneStructure(vue, numero, t);
+    if (r < 0) return n;
+    let o = reserve[n];
+    if (o === undefined) { o = { numero: 0, t: 0, nom: '', x: 0, y: 0, rang: 0 }; reserve[n] = o; }
+    o.numero = numero; o.t = t; o.nom = nomDe(vue, r); o.x = vue.structures[r * ST_LARGEUR + ST_X]; o.y = vue.structures[r * ST_LARGEUR + ST_Y]; o.rang = r;
+    actifs[n] = o;
+    return n + 1;
+  }
+  return {
+    trame(vue, temps) {
+      const S = vue.structures;
+      for (let r = 0; r < ST_LIGNES; r++) {
+        const b = r * ST_LARGEUR, numero = S[b + ST_NUMERO];
+        if (numero === VIDE || !enScene(S[b + ST_TYPE])) continue;
+        const nom = nomDe(vue, r), t = S[b + ST_TYPE] & 15;
+        if (!nom || vus.has(nom)) continue;
+        vus.add(nom);
+        apparitions.push({ nom, numero, t, tic: vue.tic, debut: temps });
+        const entree = { nom, numero, t, tic: vue.tic, image: null };
+        if (typeof capturer === 'function') { try { entree.image = capturer({ nom, numero, tic: vue.tic, x: S[b + ST_X], y: S[b + ST_Y] }) ?? null; } catch { entree.image = null; } }
+        planche.push(entree);
+      }
+    },
+    actives(vue, temps, ligne) {
+      // (à un milliardième près : des instants comptés en 1/60 de seconde ne tombent pas juste en flottants)
+      let n = 0;
+      for (let k = 0; k < apparitions.length; k++) {
+        const a = apparitions[k];
+        if (temps >= a.debut && temps - a.debut < DUREE_PUCE - 1e-9) n = ajouter(vue, n, a.numero, a.t);
+      }
+      if (ligne && ligne.puce && temps >= ligne.debut && temps < ligne.fin) n = ajouter(vue, n, ligne.puce.identite, 0);   // le premier Tronc
+      return tronquer(actifs, n);
+    },
+    planche: () => planche.map(e => ({ ...e })),
+  };
+}
+
+/** L'écart, en px, entre la pointe d'une puce de première apparition et son bouton. */
+export const ECART_PUCE = 6;
+/** Les places d'une puce de première apparition autour de sa pointe, dans l'ordre où elles sont essayées. */
+export const PLACES_PUCE = Object.freeze(['dessus', 'dessous', 'droite', 'gauche']);
+// la largeur d'une puce : son nom en 14 px (8 px par signe, une borne haute de system-ui), 14 px de marge de chaque côté et
+// le bord ; 48 px au moins (le toucher)
+const largeurPuce = nom => Math.max(PUCE_TOUCHER, 30 + 8 * nom.length);
+/**
+ * La boîte à l'écran d'une puce de première apparition `{ nom, x, y, place }` (x, y : sa pointe, en px) : `{ x, y, l, h }`
+ * (coin haut gauche), écrite dans `sortie`. Le bouton est posé comme elle (CSS de data-place).
+ */
+export function boitePuce(p, sortie) {
+  return boiteA(p, largeurPuce(p.nom), p.place, sortie);
+}
+// (la pointe passe dans un objet : des nombres à virgule passés seuls à une fonction que le compilateur n'insère pas
+// seraient mis en boîte à chaque appel)
+function boiteA(pointe, l, place, b) {
+  const h = PUCE_TOUCHER, x = pointe.x, y = pointe.y;
+  if (place === 'dessous') { b.x = x - l / 2; b.y = y + ECART_PUCE; }
+  else if (place === 'droite') { b.x = x + ECART_PUCE; b.y = y - h / 2; }
+  else if (place === 'gauche') { b.x = x - ECART_PUCE - l; b.y = y - h / 2; }
+  else { b.x = x - l / 2; b.y = y - ECART_PUCE - h; }
+  b.l = l; b.h = h;
+  return b;
+}
+// la part de la boîte b couverte par les étiquettes (centrées, l × h), par les places fixes du HUD (coin haut gauche,
+// l × h) et par les k premières puces déjà posées
+function recouvrement(b, etiquettes, places, posees, k) {
+  let aire = 0;
+  for (let a = 0; a < places.length; a++) {
+    const q = places[a];
+    const lx = Math.min(b.x + b.l, q.x + q.l) - Math.max(b.x, q.x), ly = Math.min(b.y + b.h, q.y + q.h) - Math.max(b.y, q.y);
+    if (lx > 0 && ly > 0) aire += lx * ly;
+  }
+  for (let a = 0; a < etiquettes.length; a++) {
+    const e = etiquettes[a];
+    const lx = Math.min(b.x + b.l, e.x + e.l / 2) - Math.max(b.x, e.x - e.l / 2), ly = Math.min(b.y + b.h, e.y + e.h / 2) - Math.max(b.y, e.y - e.h / 2);
+    if (lx > 0 && ly > 0) aire += lx * ly;
+  }
+  for (let a = 0; a < k; a++) {
+    const q = posees[a].boite;
+    const lx = Math.min(b.x + b.l, q.x + q.l) - Math.max(b.x, q.x), ly = Math.min(b.y + b.h, q.y + q.h) - Math.max(b.y, q.y);
+    if (lx > 0 && ly > 0) aire += lx * ly;
+  }
+  return Math.ceil(aire) | 0;   // en px entiers (un entier rendu n'est pas mis en boîte)
+}
+// (les boîtes commencent par l et h : une forme { x, y, l, h } prolongerait celle de la place des étiquettes de
+// lentilles.js, { x, y, l }, et ses écritures y deviendraient des nombres mis en boîte — mesuré par l'essai d'allocation)
+const essai = { l: 0.5, h: 0.5, x: 0.5, y: 0.5 }, POINTE = { x: 0, y: 0 };
+
+/**
+ * Les puces des premières apparitions à l'écran : `[{ numero, t, rang, nom, x, y, place, dessus, boite }]` — (x, y) en px,
+ * le centre de la cellule de leur puce vu par la caméra de l'image (la pointe de la puce, à moins d'une cellule de son
+ * empreinte) ; place : la première de PLACES_PUCE dont la boîte tient dans l'écran sans couvrir aucune des `etiquettes`
+ * de la toile (lentilles.js, etiquettesScene : `{ x, y, l, h }` centrées) ni les puces déjà posées ; si aucune n'est
+ * libre, celle qui en couvre le moins (arbitrages du directeur sur le second contrôle du lot C, point 4 : la puce
+ * « Tronc » couvrait l'étiquette de la flèche de faim) ; dessus : place === 'dessus' ; boite : boitePuce.
+ * `places` : les places fixes du HUD à éviter aussi, `{ x, y, l, h }` (coin haut gauche) — modeleHud passe le bandeau, la
+ * carte d'objectif, la ligne du carnet et les boutons de coin (troisième contrôle du lot C, point 4).
+ */
+export function pucesEcran(vue, actives, camera, etiquettes = [], places = []) {
+  return pucesEcranDans(vue, actives, camera, [], [], etiquettes, places);
+}
+function pucesEcranDans(vue, actives, camera, liste, reserve, etiquettes, places) {
+  const L = camera.largeurEcran, H = camera.hauteurEcran;
+  for (let k = 0; k < actives.length; k++) {
+    const a = actives[k];
+    let o = reserve[k];
+    if (o === undefined) { o = { numero: 0, t: 0, rang: 0, nom: '', x: 0.5, y: 0.5, place: 'dessus', dessus: false, boite: { l: 0.5, h: 0.5, x: 0.5, y: 0.5 } }; reserve[k] = o; }
+    // (la pointe dans un point de travail de la forme { x, y }, comme ceux de lentilles.js : versEcranDans, partagé, reste
+    // monomorphe, et ses écritures de nombres à virgule ne sont pas mises en boîte)
+    const p = versEcranDans(camera, 2 * a.x + 1, 2 * a.y + 1, POINTE, 0.5);
+    o.x = p.x; o.y = p.y; o.numero = a.numero; o.t = a.t; o.rang = a.rang; o.nom = a.nom;
+    const l = largeurPuce(a.nom);
+    let choisie = -1, moindre = Infinity;
+    for (let c = 0; c < PLACES_PUCE.length; c++) {
+      const b = boiteA(p, l, PLACES_PUCE[c], essai);
+      // dans l'écran (au-dessus : la règle d'avant, la place d'un toucher et un écart sous le haut)
+      if (b.x < 0 || b.x + b.l > L || b.y + b.h > H || (c === 0 ? p.y < PUCE_TOUCHER + ECART : b.y < 0)) continue;
+      const r = recouvrement(b, etiquettes, places, liste, k);
+      if (r < moindre) { moindre = r; choisie = c; }
+      if (r === 0) break;
+    }
+    // aucune place dans l'écran : la règle d'avant (dessus, ou dessous près du haut)
+    if (choisie < 0) choisie = p.y >= PUCE_TOUCHER + ECART ? 0 : 1;
+    o.place = PLACES_PUCE[choisie]; o.dessus = choisie === 0;
+    boiteA(p, l, o.place, o.boite);
+    liste[k] = o;
+  }
+  return tronquer(liste, actives.length);
+}
+
+// ---------------------------------------------------------------- le modèle de l'écran et les cartes
+
+// Les longueurs CSS « n px » des entiers de −1 024 à 8 191, écrites d'avance (une place du HUD au pixel entier).
+const PX_MIN = -1024, PX = Array.from({ length: 8192 - PX_MIN }, (_, k) => `${k + PX_MIN}px`);
+const px = n => (n >= PX_MIN && n < 8192 ? PX[n - PX_MIN] : `${n}px`);
+
+// La vitesse du bouton Temps, gardée par la vitesse choisie et l'effective au dixième (garde.js).
+const AUCUNE = Object.freeze([]);   // pas d'étiquettes de la toile
+const VITESSE = memoire((choisie, dixiemes) => texteVitesse(choisie, dixiemes < 0 ? null : dixiemes / 10));
+const TRAVAUX_HUD = new WeakMap();
+function travailHud(m) {
+  let t = TRAVAUX_HUD.get(m);
+  if (t === undefined) {
+    t = {
+      carnet: { voix: '', texte: '', place: { x: 0, y: 0, l: 0, h: 0 } },
+      loupe: { x: 0.5, y: 0.5, cx: 0.5, cy: 0.5, rayon: 0.5, facteur: 0.5, plein: true },
+      reserveEmergences: [],
+      // les places fixes du HUD que la puce d'une première apparition évite (reprises : aucune liste neuve par image)
+      placesHud: [],
+      // les feuilles, la question, la rangée et la carte de lecture : refaites seulement quand leur trame ou leur état change
+      feuille: { vue: null, tic: -1, f: null, genre: '', numero: 0, rang: 0, t: 0, leve: false, valeur: null, sig: new Float64Array(32), n: 0, tampon: new Float64Array(32),
+        coeur: { genre: 'coeur', vu: [''], pourquoi: [''], decision: null } },
+      question: { vue: null, tic: -1, q: null, valeur: null, travail: travailQuestion() },
+      puces: { vue: null, tic: -1, f: null, liste: null, n: -1, valeur: null, sig: new Float64Array(2 * PUCES), ns: 0, tampon: new Float64Array(2 * PUCES) },
+      lecture: { vue: null, tic: -1, x: NaN, y: NaN, doigt: false, cx: NaN, cy: NaN, echelle: NaN, L: NaN, H: NaN, valeur: null, travail: travailLecture() },
+    };
+    TRAVAUX_HUD.set(m, t);
+  }
+  return t;
+}
+const nouveauModele = () => ({
+  bandeau: { addition: '', alterne: null, tresor: null, jetons: [], decompte: null, objectif: null },
+  temps: { pause: false, vitesse: '' }, lentille: { active: false, texte: ETIQUETTES.lentille },
+  feuille: null, question: null, puces: [], carnet: null, lecture: null, loupe: null, emergences: [],
+});
+// La feuille de l'état f, gardée tant que la cible de f et ce qu'elle affiche (signatureFeuille) ne changent pas : une trame
+// nouvelle la relit sans la refaire ; elle n'est refaite (feuilleDe) que quand son contenu change (troisième contrôle du lot C,
+// arbitrage 2 du 08/12 à 3 h 30).
+function feuilleGardee(c, vue, f) {
+  if (!f) return null;
+  const memeCible = c.f === f && c.genre === f.genre && c.numero === f.numero && c.rang === f.rang && c.t === f.t && c.leve === f.leve;
+  if (memeCible && c.vue === vue && c.tic === vue.tic) return c.valeur;
+  const sig = c.tampon, n = signatureFeuille(vue, f, sig);
+  c.vue = vue; c.tic = vue.tic;
+  if (memeCible && n === c.n) {
+    let pareil = true;
+    for (let k = 0; k < n && pareil; k++) pareil = sig[k] === c.sig[k];
+    if (pareil) return c.valeur;
+  }
+  c.f = f; c.genre = f.genre; c.numero = f.numero; c.rang = f.rang; c.t = f.t; c.leve = f.leve;
+  c.tampon = c.sig; c.sig = sig; c.n = n;
+  // la feuille du cœur (celle qu'on garde ouverte en jouant) : ses deux lignes gardées par leurs valeurs, dans un objet repris
+  if (f.genre === 'coeur' && sig[0] === 1) {
+    const o = c.coeur;
+    o.vu[0] = VU_COEUR(sig[1], sig[2], sig[3], sig[4]); o.pourquoi[0] = POURQUOI_COEUR(sig[5]);
+    return (c.valeur = o);
+  }
+  return (c.valeur = feuilleDe(vue, f));
+}
+const VU_COEUR = memoire((tresor, plafond, repu, affame) => feuilleCoeur({ tresor, plafond, repu: repu === 1, faim: affame === 1 ? 3 : 0 }).vu);
+const POURQUOI_COEUR = memoire(surplus => feuilleCoeur({ surplus }).pourquoi);
+// la question, relue à chaque trame dans ses objets repris (questionDans)
+function questionGardee(c, vue, q) {
+  if (!q) return null;
+  if (c.vue === vue && c.tic === vue.tic && c.q === q) return c.valeur;
+  c.vue = vue; c.tic = vue.tic; c.q = q;
+  return (c.valeur = questionDans(vue, c.travail));
+}
+// la rangée de puces, gardée tant que la feuille, sa liste de puces et leurs noms (signaturePuces) ne changent pas
+function pucesGardees(c, vue, f, vide) {
+  const l = f && Array.isArray(f.puces) ? f.puces : null;
+  if (!l || l.length === 0) return vide;
+  const meme = c.f === f && c.liste === l && c.n === l.length;
+  if (meme && c.vue === vue && c.tic === vue.tic) return c.valeur;
+  c.vue = vue; c.tic = vue.tic;
+  const sig = c.tampon, n = signaturePuces(vue, l, sig);
+  if (meme && n === c.ns) {
+    let pareil = true;
+    for (let k = 0; k < n && pareil; k++) pareil = sig[k] === c.sig[k];
+    if (pareil) return c.valeur;
+  }
+  c.f = f; c.liste = l; c.n = l.length; c.tampon = c.sig; c.sig = sig; c.ns = n;
+  return (c.valeur = pucesRangee(vue, f));
+}
+// ce que nomme chaque puce : son genre (1 épingle, 2 cœur, 3 structure) et, pour une structure, son type et sa classe du
+// moment (−1 : disparue)
+function signaturePuces(vue, l, sig) {
+  const n = Math.min(l.length, PUCES);
+  for (let k = 0; k < n; k++) {
+    const p = l[k], structure = p.genre === 'structure';
+    const r = structure ? ligneStructure(vue, p.numero, p.t) : -1;
+    sig[2 * k] = p.genre === 'epingle' ? 1 : p.genre === 'coeur' ? 2 : structure ? 3 : 0;
+    sig[2 * k + 1] = r >= 0 ? vue.structures[r * ST_LARGEUR + ST_TYPE] : -1;
+  }
+  return 2 * n;
+}
+function lectureGardee(c, vue, l, camera, d) {
+  if (!l) return null;
+  if (c.vue === vue && c.tic === vue.tic && c.x === l.x && c.y === l.y && c.doigt === !!l.doigt && c.cx === camera.cx && c.cy === camera.cy
+    && c.echelle === camera.echelle && c.L === d.largeur && c.H === d.hauteur) return c.valeur;
+  c.vue = vue; c.tic = vue.tic; c.x = l.x; c.y = l.y; c.doigt = !!l.doigt; c.cx = camera.cx; c.cy = camera.cy; c.echelle = camera.echelle; c.L = d.largeur; c.H = d.hauteur;
+  return (c.valeur = carteDans(vue, l, camera, d, c.travail));
+}
+const AUCUNE_PUCE = Object.freeze([]);
+
+/**
+ * Ce que l'écran montre à une image. Entrées : `vue` (la dernière trame lue), `etat` (controle.etat()), `ligne`
+ * (carnet.ligne()), `temps` (secondes d'affichage), `vitesse` (`{ choisie, effective }`, vitesseAffichee de l'horloge),
+ * `camera`, `disposition`, `emergences` (actives() du suivi), `etiquettes` (celles de la toile, etiquettesScene de
+ * lentilles.js : les puces d'apparition les évitent). Rend `{ bandeau, temps: { pause, vitesse }, lentille:
+ * { active, texte }, feuille, question, puces, carnet: { voix, texte, place } | null, lecture, loupe, emergences }`.
+ * La loupe de sélection a un cadre plein (`plein: true`) ; la ligne du carnet monte au-dessus de la rangée de puces quand
+ * une feuille est ouverte.
+ * `sortie` : le modèle écrit, que la page garde d'une image à l'autre : ses objets et ses listes sont repris, ses textes
+ * gardés par ce qu'ils affichent, et la feuille, la question, la rangée de puces et la carte de lecture ne sont refaites
+ * que si leur trame (vue et tic) ou leur état change ; un redessin n'alloue alors rien (arbitrage du 08/12, J1-21). Sans
+ * sortie, un modèle neuf, entièrement recalculé.
+ */
+export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE }, sortie) {
+  const garder = sortie !== undefined, m = garder ? sortie : nouveauModele(), t = travailHud(m), e = etat ?? {}, pause = !!e.pause;
+  if (m.bandeau === undefined) Object.assign(m, nouveauModele());
+  // (la phase calculée ici : temps, nombre à virgule, passé à une fonction que le compilateur n'insère pas, serait mis en boîte)
+  bandeauDans(vue, Math.floor((Number.isFinite(temps) && temps > 0 ? temps : 0) / ALTERNANCE) | 0, d.portrait, m.bandeau);
+  m.temps.pause = pause;
+  const effective = pause ? null : vitesse?.effective ?? null;
+  m.temps.vitesse = VITESSE(pause ? 0 : vitesse?.choisie ?? 1, effective === null ? -1 : Math.round(effective * 10) | 0);
+  m.lentille.active = (e.lentille | 0) > 0;
+  m.feuille = garder ? feuilleGardee(t.feuille, vue, e.feuille) : feuilleDe(vue, e.feuille);
+  m.question = garder ? questionGardee(t.question, vue, e.question) : questionDe(vue, e.question);
+  m.puces = garder ? pucesGardees(t.puces, vue, e.feuille, AUCUNE_PUCE) : pucesRangee(vue, e.feuille);
+  m.carnet = null;
+  if (ligne && typeof ligne.texte === 'string') {
+    const p = d.places.carnet, c = t.carnet, q = c.place;
+    // une feuille ouverte : au-dessus de la rangée de puces ; la question : au-dessus d'elle (jamais en transparence dessous)
+    q.x = p.x; q.l = p.l; q.h = p.h;
+    q.y = e.question ? d.places.feuille.y - ECART - p.h : e.feuille ? d.places.puces.y - ECART - p.h : p.y;
+    c.voix = ligne.carnet === true ? 'carnet' : ligne.voix; c.texte = ligne.texte;   // les deux gestes : voix du carnet
+    m.carnet = c;
+  }
+  m.lecture = garder ? lectureGardee(t.lecture, vue, e.lecture, camera, d) : carteDe(vue, e.lecture, camera, d);
+  const l = e.loupe;
+  if (l) { const o = t.loupe; o.x = l.x; o.y = l.y; o.cx = l.cx; o.cy = l.cy; o.rayon = l.rayon; o.facteur = l.facteur; m.loupe = o; } else m.loupe = null;
+  // la puce évite aussi les places fixes du HUD : le bandeau, la carte d'objectif, la ligne du carnet (là où elle est
+  // montrée, sa place au bas du disque sinon) et les boutons de coin (troisième contrôle du lot C, point 4)
+  const P = d.places, F = t.placesHud;
+  F[0] = P.addition; F[1] = P.alterne; F[2] = P.tresor; F[3] = P.objectif; F[4] = m.carnet !== null ? m.carnet.place : P.carnet;
+  F[5] = P.lentille; F[6] = P.temps; F[7] = P.plus; F[8] = P.moins;
+  m.emergences = pucesEcranDans(vue, emergences, camera, m.emergences, t.reserveEmergences, etiquettes, F);
+  return m;
+}
+
+/** La carte de titre (§ 1, 1) : PLASMODE, « Éveil », la page Jour 1, [Continuer] s'il y a une sauvegarde, [Commencer]. */
+export function carteTitreModele({ sauvegarde = false } = {}) {
+  const t = carteTitre({ sauvegarde });
+  const nom = texte => (texte === ETIQUETTES.continuer ? 'continuer' : 'commencer');
+  return { jeu: ETIQUETTES.jeu, lieu: ETIQUETTES.lieu, page: { titre: PAGE_JOUR_1.titre, texte: PAGE_JOUR_1.texte }, boutons: t.boutons.map(texte => ({ nom: nom(texte), texte })) };
+}
+
+/**
+ * La carte de fin (§ 5.7) et la planche datée sous elle : l'issue et sa cause, la durée, le pic de cellules (que la page
+ * passe : la trame ne le porte pas), les flocons tenus, [Rejouer] ; puis chaque première apparition dans l'ordre du temps,
+ * son image (prise par la page), son nom et son heure.
+ */
+export function carteFinModele(fin, planche = []) {
+  const c = carteFin(fin);
+  const entrees = [...planche].sort((a, b) => a.tic - b.tic).map(e => ({ nom: e.nom, tic: e.tic, texte: lignePlanche(e.nom, e.tic), image: e.image ?? null }));
+  return { titre: c.titre, lignes: c.lignes, bouton: c.bouton, planche: { titre: ETIQUETTES.planche, entrees } };
+}
+
+// ---------------------------------------------------------------- le DOM
+
+/** La feuille de style du bandeau : aucun texte sous 14 px, les puces à 48 px au toucher, les boutons de coin de 56 px. */
+export const STYLE = `
+.hud { position: absolute; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; pointer-events: none; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 14px; line-height: 17px; color: #ece5d0; user-select: none; -webkit-user-select: none; }
+.hud [hidden] { display: none !important; }
+.hud .place { position: absolute; box-sizing: border-box; }
+.hud button { pointer-events: auto; font: inherit; font-size: 14px; color: inherit; background: rgba(22, 19, 14, 0.74); border: 1px solid rgba(236, 229, 208, 0.32); border-radius: 8px; padding: 0; margin: 0; touch-action: manipulation; cursor: pointer; }
+.hud .addition { text-align: left; padding: 0 10px; white-space: nowrap; border-radius: 0 0 8px 0; }
+.hud .etage2 { padding: 3px 10px; overflow: hidden; }
+.hud .etage2 .ligne { display: block; white-space: nowrap; }
+.hud .tresor { padding: 3px 10px; text-align: right; }
+.hud .jetons { margin-left: 8px; }
+.hud .jeton { display: inline-block; box-sizing: border-box; width: 11px; height: 14px; margin-left: 4px; vertical-align: -2px; border: 2px solid currentColor; border-radius: 6px 6px 6px 0; }
+.hud .jeton[data-etat="libre"] { background: currentColor; }
+.hud .jeton[data-etat="verrou"] { opacity: 0.65; background: linear-gradient(to top right, transparent 42%, currentColor 42%, currentColor 58%, transparent 58%); }
+.hud .decompte { display: block; }
+.hud .coin { font-size: 14px; letter-spacing: -0.2px; }
+.hud .coin[aria-pressed="true"] { background: rgba(214, 170, 60, 0.42); }
+.hud .temps { display: flex; }
+.hud .moitie { width: 56px; height: 56px; white-space: pre-line; line-height: 16px; }
+.hud .carnet { text-align: center; font-size: 14px; line-height: 18px; text-shadow: 0 1px 3px #000, 0 0 2px #000; overflow: hidden; }
+.hud .carnet[data-voix="aparte"], .hud .carnet[data-voix="carnet"] { font-style: italic; }
+.hud .feuille { pointer-events: auto; background: rgba(18, 16, 12, 0.92); border-radius: 12px 12px 0 0; padding: 10px 14px; overflow-y: auto; display: flex; gap: 14px; }
+.hud .feuille section { flex: 1 1 0; min-width: 0; }
+.hud .feuille section.decision { flex: 0 0 auto; }
+.hud .feuille h3 { margin: 0 0 6px; font-size: 14px; font-weight: 600; opacity: 0.7; }
+.hud .feuille .action { min-width: 96px; min-height: 48px; padding: 0 14px; }
+.hud .question { pointer-events: auto; background: rgba(18, 16, 12, 0.92); border-radius: 12px 12px 0 0; padding: 10px 14px; overflow-y: auto; }
+.hud .question .annonce { opacity: 0.8; margin: 4px 0 8px; }
+.hud .question .choix { display: block; width: 100%; min-height: 48px; margin: 0 0 6px; padding: 0 12px; text-align: left; }
+.hud .rangee { display: flex; gap: 8px; justify-content: center; }
+.hud .puce { min-width: 48px; min-height: 48px; padding: 0 14px; border-radius: 24px; white-space: nowrap; }
+.hud .puce[aria-pressed="true"] { background: rgba(214, 170, 60, 0.5); }
+.hud .emergences .puce { position: absolute; transform: translate(-50%, calc(-100% - 6px)); background: rgba(22, 19, 14, 0.82); }
+.hud .emergences .puce[data-place="dessous"] { transform: translate(-50%, 6px); }
+.hud .emergences .puce[data-place="droite"] { transform: translate(6px, -50%); }
+.hud .emergences .puce[data-place="gauche"] { transform: translate(calc(-100% - 6px), -50%); }
+.hud .loupe { position: absolute; box-sizing: border-box; border-radius: 50%; overflow: hidden; background: #000; }
+.hud .loupe[data-cadre="plein"] { border: 2px solid #f2e7c6; }
+.hud .loupe[data-cadre="pointille"] { border: 2px dashed #f2e7c6; }
+.hud .loupe canvas { display: block; width: 100%; height: 100%; }
+.hud .carte { position: absolute; box-sizing: border-box; width: 240px; padding: 12px; background: rgba(18, 16, 12, 0.9); border-radius: 8px; font-size: 14px; line-height: 18px; }
+.hud .cartePleine { position: absolute; left: 0; top: 0; right: 0; bottom: 0; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; pointer-events: auto; background: rgba(10, 9, 7, 0.95); text-align: center; padding: 48px 16px; }
+.hud .cartePleine h1 { margin: 0 0 6px; font-size: 40px; line-height: 44px; letter-spacing: 0.18em; font-weight: 600; }
+.hud .cartePleine h2 { margin: 0 0 18px; font-size: 22px; line-height: 28px; font-weight: 400; }
+.hud .cartePleine h3 { margin: 18px 0 4px; font-size: 16px; font-weight: 600; }
+.hud .cartePleine p { margin: 0 auto 18px; max-width: 32em; font-size: 16px; line-height: 24px; font-style: italic; }
+.hud .cartePleine .lignes div { font-size: 16px; line-height: 24px; }
+.hud .cartePleine button { min-width: 160px; min-height: 48px; margin: 8px; font-size: 16px; padding: 0 18px; }
+.hud .planche { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin-top: 8px; }
+.hud .planche figure { margin: 0; width: 160px; }
+.hud .planche img, .hud .planche canvas, .hud .planche .vide { display: block; width: 160px; height: 160px; object-fit: cover; border-radius: 8px; background: #1a1712; }
+.hud .planche figcaption { font-size: 14px; margin-top: 4px; }
+`;
+
+/**
+ * Crée l'écran au-dessus de la toile, dans `racine` (l'élément qui contient la toile, en position relative). `controle` :
+ * le contrôle, dont chaque bouton appelle bouton(nom, k) ; `commencer`, `continuer`, `rejouer` : les rappels des cartes ;
+ * `toiles` : les toiles que les loupes grossissent (la toile WebGL et celle des lentilles ; sans elles, les loupes ne
+ * montrent que leur cadre). Rend `{ racine, disposer(largeur, hauteur), image(modele), titre({ sauvegarde }),
+ * fin(fin, planche), cacher(), modele() }` : disposer place tout et rend la disposition (ses marges vont à la caméra) ;
+ * image pose un modèle de modeleHud.
+ */
+export function creerHud({ document = globalThis.document, racine, controle, commencer = () => {}, continuer = () => {}, rejouer = () => {}, toiles = [] } = {}) {
+  const creer = (tag, classe, role, parent) => {
+    const e = document.createElement(tag);
+    if (classe) e.className = classe;
+    if (role) e.setAttribute('data-role', role);
+    if (parent) parent.appendChild(e);
+    return e;
+  };
+  const bouton = (classe, role, parent, texte, action) => {
+    const b = creer('button', classe, role, parent);
+    b.setAttribute('type', 'button'); b.tabIndex = -1;
+    if (texte !== undefined) b.textContent = texte;
+    b.addEventListener('click', ev => { if (ev && typeof ev.preventDefault === 'function') ev.preventDefault(); if (typeof b.blur === 'function') b.blur(); action(); });
+    return b;
+  };
+  // Poser le modèle n'alloue rien quand rien ne change (arbitrage du 08/12, J1-21) : un texte, un attribut, une place ou
+  // une liste d'enfants ne s'écrit que s'il diffère de ce que l'élément porte déjà (gardé sur l'élément).
+  // Le texte est porté par un nœud de texte gardé, dont on réécrit `data` : textContent ferait un nœud neuf à chaque écriture
+  // (troisième contrôle du lot C, arbitrage 2 : les lignes d'un panneau changent presque à chaque trame). Sans
+  // createTextNode (un document réduit), textContent.
+  const poser = (e, texte) => {
+    const t = texte ?? '';
+    if (e.texteHud === t) return;
+    const n = e.noeudHud;
+    if (n !== undefined) n.data = t;
+    else if (typeof document.createTextNode === 'function') { e.textContent = ''; const m = document.createTextNode(t); e.appendChild(m); e.noeudHud = m; }
+    else e.textContent = t;
+    e.texteHud = t;
+  };
+  const montrer = (e, oui) => { if (e.hidden === !!oui) e.hidden = !oui; };
+  // Une place, côté par côté, au pixel entier : « 412px » vient d'une table écrite d'avance, alors qu'un nombre à virgule
+  // ferait une chaîne neuve à chaque déplacement d'une puce. (Les nombres passent dans un objet : seuls, ils seraient mis
+  // en boîte à chaque appel.)
+  const gauche = (e, o) => { const n = Math.round(o.x) | 0; if (e.gaucheHud !== n) { e.gaucheHud = n; e.style.left = px(n); } };
+  const haut = (e, o) => { const n = Math.round(o.y) | 0; if (e.hautHud !== n) { e.hautHud = n; e.style.top = px(n); } };
+  const placer = (e, r) => {
+    gauche(e, r); haut(e, r);
+    const l = Math.round(r.l) | 0, h = Math.round(r.h) | 0;
+    if (e.largeurHud !== l) { e.largeurHud = l; e.style.width = px(l); }
+    if (e.hauteurHud !== h) { e.hauteurHud = h; e.style.height = px(h); }
+  };
+  const attribut = (e, nom, v) => {
+    const a = (e.attributsHud ??= {}), s = typeof v === 'string' ? v : String(v);
+    if (a[nom] !== s) { a[nom] = s; e.setAttribute(nom, s); }
+  };
+  // Une liste d'enfants refaite seulement quand ce qu'elle montre change : `pareil(ancienne, nouvelle)` compare la copie
+  // gardée à la liste du modèle, `copier` en garde une copie (au changement seulement), `fabriquer` refait les enfants.
+  // (fabriquer(valeur) est une fonction faite une fois : une fonction fléchée écrite à l'appel naîtrait à chaque image)
+  const liste = (conteneur, valeur, pareil, copier, fabriquer) => {
+    if (conteneur.listeHud !== undefined && pareil(conteneur.listeHud, valeur)) return false;
+    conteneur.listeHud = copier(valeur); conteneur.replaceChildren(...fabriquer(valeur));
+    return true;
+  };
+  // une liste des cartes de titre et de fin, refaite quand sa clé change (elles ne se posent pas à chaque image)
+  const listeCle = (conteneur, cle, fabriquer) => { if (conteneur.cleHud === cle) return false; conteneur.cleHud = cle; conteneur.replaceChildren(...fabriquer()); return true; };
+  const memesTextes = (a, b) => { if (a.length !== b.length) return false; for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) return false; return true; };
+  const copieTextes = l => l.slice();
+  const fabriquerLignes = textes => textes.map(t => { const e = creer('div', 'ligne'); poser(e, t); return e; });
+  // des lignes de texte : au même nombre, chaque ligne est réécrite en place (seulement si son texte change) ; refaites
+  // seulement quand leur nombre change (troisième contrôle du lot C, arbitrage 2 : un panneau ouvert n'alloue rien)
+  const lignes = (conteneur, textes) => {
+    const enfants = conteneur.enfantsHud;
+    if (enfants !== undefined && enfants.length === textes.length) { for (let k = 0; k < textes.length; k++) poser(enfants[k], textes[k]); return false; }
+    const nouveaux = fabriquerLignes(textes);
+    conteneur.enfantsHud = nouveaux; conteneur.replaceChildren(...nouveaux);
+    return true;
+  };
+  const memesPuces = (a, b) => { if (a.length !== b.length) return false; for (let k = 0; k < a.length; k++) if (a[k].k !== b[k].k || a[k].texte !== b[k].texte || a[k].ouverte !== b[k].ouverte) return false; return true; };
+  const copieObjets = l => l.map(o => ({ ...o }));
+  const VITESSE_BOUTON = memoire(t => t.replace(' → ', '\n→ '));
+
+  const hud = creer('div', 'hud', 'hud', racine);
+  creer('style', null, null, hud).textContent = STYLE;
+  // le bandeau
+  const additionB = bouton('place addition', 'addition', hud, '', () => controle.bouton('bilan'));
+  const alterne = creer('div', 'place etage2', 'alterne', hud);
+  const tresorP = creer('div', 'place tresor', 'tresor', hud);
+  const tresorTexte = creer('span', 'valeur', 'tresor-texte', tresorP), jetonsP = creer('span', 'jetons', 'jetons', tresorP), decompte = creer('span', 'decompte', 'decompte', tresorP);
+  const objectif = creer('div', 'place etage2', 'objectif', hud);
+  const objectif1 = creer('span', 'ligne', null, objectif), objectif2 = creer('span', 'ligne', null, objectif);
+  // les boutons de coin et de marge
+  const lentille = bouton('place coin', 'lentille', hud, ETIQUETTES.lentille, () => controle.bouton('lentille'));
+  const temps = creer('div', 'place temps', 'temps', hud);
+  const pauseB = bouton('moitie', 'pause', temps, '❚❚', () => controle.bouton('pause'));
+  const vitesseB = bouton('moitie', 'vitesse', temps, '', () => controle.bouton('vitesse'));
+  const plus = bouton('place coin', 'plus', hud, ETIQUETTES.plus, () => controle.bouton('plus'));
+  const moins = bouton('place coin', 'moins', hud, ETIQUETTES.moins, () => controle.bouton('moins'));
+  lentille.setAttribute('aria-label', ETIQUETTES.lentille); plus.setAttribute('aria-label', ETIQUETTES.plus); moins.setAttribute('aria-label', ETIQUETTES.moins);
+  temps.setAttribute('aria-label', ETIQUETTES.temps); vitesseB.setAttribute('aria-label', ETIQUETTES.temps);
+  // la ligne du carnet
+  const carnet = creer('div', 'place carnet', 'carnet', hud);
+  // la feuille du bas
+  const feuille = creer('div', 'place feuille', 'feuille', hud);
+  const section = (role, titre) => { const s = creer('section', role, role, feuille); creer('h3', null, null, s).textContent = titre; return s; };
+  const vu = section('vu', ETIQUETTES.vu), vuLignes = creer('div', 'lignes', null, vu);
+  const pourquoi = section('pourquoi', ETIQUETTES.pourquoi), pourquoiLignes = creer('div', 'lignes', null, pourquoi);
+  const decision = section('decision', ETIQUETTES.decision);
+  bouton('action', 'lever', decision, ETIQUETTES.lever, () => controle.bouton('lever'));
+  // la question
+  const question = creer('div', 'place question', 'question', hud);
+  const questionTexte = creer('div', 'texte', 'texte', question), questionAnnonce = creer('div', 'annonce', 'annonce', question), questionChoix = creer('div', 'liste', null, question);
+  // la rangée de puces, les puces des premières apparitions
+  const puces = creer('div', 'place rangee', 'puces', hud);
+  const emergences = creer('div', 'emergences', 'emergences', hud);
+  // la lecture (loupe pointillée et carte), la loupe de sélection (cadre plein)
+  const lecture = creer('div', 'lecture', 'lecture', hud);
+  const loupeLecture = creer('div', 'loupe', 'loupe-lecture', lecture);
+  loupeLecture.setAttribute('data-cadre', 'pointille');
+  const toileLecture = creer('canvas', null, null, loupeLecture);
+  const carte = creer('div', 'carte', 'carte', lecture);
+  const loupe = creer('div', 'loupe', 'loupe', hud);
+  loupe.setAttribute('data-cadre', 'plein');
+  const toileLoupe = creer('canvas', null, null, loupe);
+  // les cartes de titre et de fin
+  const titre = creer('div', 'cartePleine', 'titre', hud);
+  const titreJeu = creer('h1', null, null, titre), titreLieu = creer('h2', null, null, titre), titrePage = creer('h3', null, null, titre), titreTexte = creer('p', null, null, titre);
+  const titreBoutons = creer('div', 'boutons', null, titre);
+  const fin = creer('div', 'cartePleine', 'fin', hud);
+  const finTitre = creer('h2', null, null, fin), finLignes = creer('div', 'lignes', null, fin), finBouton = creer('div', 'boutons', null, fin);
+  const planche = creer('section', 'planche-section', 'planche', fin), plancheTitre = creer('h3', null, null, planche), plancheEntrees = creer('div', 'planche', null, planche);
+  for (const e of [feuille, question, lecture, loupe, titre, fin]) e.hidden = true;
+
+  let d = disposition(0, 0), dernier = null;
+
+  // La loupe grossit les toiles autour du point (l.x, l.y) de l'écran, vu au centre de son cadre.
+  function grossir(toile, l) {
+    if (!toiles.length || !d.largeur) return;
+    const ctx = toile.getContext && toile.getContext('2d');
+    if (!ctx) return;
+    const cote = Math.max(1, Math.round(2 * l.rayon * (globalThis.devicePixelRatio || 1)));
+    if (toile.width !== cote) { toile.width = cote; toile.height = cote; }
+    ctx.clearRect(0, 0, cote, cote);
+    const demi = l.rayon / l.facteur;
+    for (const source of toiles) {
+      if (!source || !source.width) continue;
+      const k = source.width / d.largeur;
+      try { ctx.drawImage(source, (l.x - demi) * k, (l.y - demi) * k, 2 * demi * k, 2 * demi * k, 0, 0, cote, cote); } catch { /* toile pas prête */ }
+    }
+  }
+
+  function disposer(largeur, hauteur) {
+    d = disposition(largeur, hauteur);
+    const P = d.places;
+    placer(additionB, P.addition); placer(alterne, P.alterne); placer(tresorP, P.tresor); placer(objectif, P.objectif);
+    placer(lentille, P.lentille); placer(temps, P.temps); placer(plus, P.plus); placer(moins, P.moins);
+    placer(carnet, P.carnet); placer(feuille, P.feuille); placer(question, P.feuille); placer(puces, P.puces);
+    return d;
+  }
+
+  // les jetons du bandeau : un enfant par jeton, refaits quand la suite des états change
+  const fabriquerJetons = l => l.map(etat => {
+    const j = creer('span', 'jeton');
+    j.setAttribute('data-etat', etat);
+    j.setAttribute('aria-label', etat === 'libre' ? ETIQUETTES.jetonLibre : etat === 'pris' ? ETIQUETTES.jetonPris : ETIQUETTES.jetonVerrouille);
+    return j;
+  });
+  const fabriquerChoix = l => l.map(e => {
+    const numero = e.numero, c = bouton('choix', null, null, undefined, () => controle.bouton('remplacer', numero));
+    c.setAttribute('data-epingle', String(numero)); c.numeroHud = numero;
+    poser(c, e.texte);
+    return c;
+  });
+  // les choix de la question : les mêmes épingles dans le même ordre, leurs textes réécrits en place ; refaits sinon
+  const choix = (conteneur, l) => {
+    const b = conteneur.choixHud;
+    let memes = b !== undefined && b.length === l.length;
+    for (let k = 0; memes && k < l.length; k++) memes = b[k].numeroHud === l[k].numero;
+    if (memes) { for (let k = 0; k < l.length; k++) poser(b[k], l[k].texte); return false; }
+    const nouveaux = fabriquerChoix(l);
+    conteneur.choixHud = nouveaux; conteneur.replaceChildren(...nouveaux);
+    return true;
+  };
+  const fabriquerPuces = l => l.map(p => {
+    const k = p.k, c = bouton('puce', null, null, p.texte, () => controle.bouton('puce', k));
+    c.setAttribute('data-puce', String(k)); c.setAttribute('aria-pressed', String(p.ouverte));
+    return c;
+  });
+  const boutonsApparitions = [];
+  const boutonApparition = () => { const c = bouton('puce', null, null, undefined, () => controle.bouton('structure', c.numeroHud, c.tHud)); return c; };
+  const cadre = { x: 0.5, y: 0.5, l: 0.5, h: 0.5 };   // le cadre d'une loupe
+  const cadreLoupe = l => { cadre.x = l.cx - l.rayon; cadre.y = l.cy - l.rayon; cadre.l = 2 * l.rayon; cadre.h = 2 * l.rayon; return cadre; };
+
+  function image(m) {
+    dernier = m;
+    const b = m.bandeau;
+    poser(additionB, b.addition);
+    poser(alterne, b.alterne); montrer(alterne, b.alterne !== null);
+    poser(tresorTexte, b.tresor); montrer(tresorP, b.tresor !== null || b.jetons.length > 0);
+    liste(jetonsP, b.jetons, memesTextes, copieTextes, fabriquerJetons);
+    poser(decompte, b.decompte); montrer(decompte, b.decompte !== null);
+    poser(objectif1, b.objectif ? b.objectif[0] : ''); poser(objectif2, b.objectif ? b.objectif[1] : ''); montrer(objectif, b.objectif !== null);
+    // les boutons
+    attribut(lentille, 'aria-pressed', m.lentille.active);
+    poser(pauseB, m.temps.pause ? '▶' : '❚❚');
+    attribut(pauseB, 'aria-label', m.temps.pause ? ETIQUETTES.reprendre : ETIQUETTES.pause);
+    poser(vitesseB, VITESSE_BOUTON(m.temps.vitesse));
+    // la ligne du carnet
+    if (m.carnet) { poser(carnet, m.carnet.texte); attribut(carnet, 'data-voix', m.carnet.voix); placer(carnet, m.carnet.place); }
+    montrer(carnet, m.carnet !== null);
+    // la feuille, ou la question (la plus haute des deux)
+    const f = m.question ? null : m.feuille;
+    montrer(feuille, f !== null);
+    if (f) {
+      attribut(feuille, 'data-genre', f.genre);
+      lignes(vuLignes, f.vu); lignes(pourquoiLignes, f.pourquoi);
+      montrer(vu, f.vu.length > 0); montrer(decision, f.decision !== null);
+    }
+    montrer(question, m.question !== null);
+    if (m.question) {
+      const q = m.question;
+      poser(questionTexte, q.texte); poser(questionAnnonce, q.annonce);
+      choix(questionChoix, q.epingles);
+    }
+    // la rangée de puces
+    const P = m.puces;
+    liste(puces, P, memesPuces, copieObjets, fabriquerPuces);
+    montrer(puces, P.length > 0 && m.question === null);
+    // les puces des premières apparitions : des boutons gardés (le k-ième au rang k), ajoutés ou retirés au bout quand la
+    // liste s'allonge ou raccourcit, renommés et replacés à chaque image
+    const A = m.emergences;
+    for (let k = 0; k < A.length; k++) {
+      const p = A[k];
+      let c = boutonsApparitions[k];
+      if (c === undefined) { c = boutonApparition(); boutonsApparitions[k] = c; }
+      if (emergences.children[k] !== c) emergences.appendChild(c);
+      c.numeroHud = p.numero; c.tHud = p.t;
+      if (c.numeroAttribut !== p.numero) { c.numeroAttribut = p.numero; c.setAttribute('data-numero', String(p.numero)); }
+      poser(c, p.nom);
+      gauche(c, p); haut(c, p);
+      attribut(c, 'data-dessus', p.dessus ? 'oui' : 'non');
+      attribut(c, 'data-place', p.place);
+    }
+    while (emergences.children.length > A.length) emergences.removeChild(emergences.children[emergences.children.length - 1]);
+    // la lecture
+    montrer(lecture, m.lecture !== null);
+    if (m.lecture) {
+      const c = m.lecture;
+      lignes(carte, c.lignes);
+      gauche(carte, c); haut(carte, c);
+      montrer(loupeLecture, c.loupe !== null);
+      if (c.loupe) { placer(loupeLecture, cadreLoupe(c.loupe)); grossir(toileLecture, c.loupe); }
+    }
+    // la loupe de sélection
+    montrer(loupe, m.loupe !== null);
+    if (m.loupe) { placer(loupe, cadreLoupe(m.loupe)); grossir(toileLoupe, m.loupe); }
+  }
+
+  function montrerTitre(o = {}) {
+    const t = carteTitreModele(o);
+    poser(titreJeu, t.jeu); poser(titreLieu, t.lieu); poser(titrePage, t.page.titre); poser(titreTexte, t.page.texte);
+    listeCle(titreBoutons, JSON.stringify(t.boutons), () => t.boutons.map(x => {
+      const c = bouton(null, null, null, x.texte, () => (x.nom === 'continuer' ? continuer() : commencer()));
+      c.setAttribute('data-nom', x.nom);
+      return c;
+    }));
+    montrer(fin, false); montrer(titre, true);
+  }
+
+  function montrerFin(o, entrees = []) {
+    const f = carteFinModele(o, entrees);
+    poser(finTitre, f.titre); lignes(finLignes, f.lignes);
+    listeCle(finBouton, f.bouton, () => { const c = bouton(null, null, null, f.bouton, () => rejouer()); c.setAttribute('data-nom', 'rejouer'); return [c]; });
+    poser(plancheTitre, f.planche.titre);
+    listeCle(plancheEntrees, JSON.stringify(f.planche.entrees.map(e => [e.tic, e.texte, typeof e.image === 'string' ? e.image : !!e.image])), () => f.planche.entrees.map(e => {
+      const fig = creer('figure');
+      fig.setAttribute('data-tic', String(e.tic));
+      if (typeof e.image === 'string') { const img = creer('img', null, null, fig); img.setAttribute('src', e.image); img.setAttribute('alt', e.texte); }
+      else if (e.image && typeof e.image === 'object' && 'tagName' in e.image) fig.appendChild(e.image);
+      else creer('div', 'vide', null, fig);
+      creer('figcaption', null, null, fig).textContent = e.texte;
+      return fig;
+    }));
+    montrer(titre, false); montrer(fin, true);
+  }
+
+  return {
+    racine: hud,
+    disposer,
+    image,
+    titre: montrerTitre,
+    fin: montrerFin,
+    cacher() { montrer(titre, false); montrer(fin, false); },
+    modele: () => dernier,
+  };
+}

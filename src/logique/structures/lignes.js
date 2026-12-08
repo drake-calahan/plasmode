@@ -42,9 +42,15 @@ export function troncs(monde, X) {
     if (b2 < 0) continue; if (nDeg[v] > 2 && (D2 < P.troncProlonge * D1 || D3 > P.troncRival * D2)) continue;
     if (sA[b1] === v) suivA[b1] = b2; else suivB[b1] = b2; if (sA[b2] === v) suivA[b2] = b1; else suivB[b2] = b1;
   }
+  // chaînes ouvertes (premier tour : depuis un segment sans suivant d'un côté, entrée par ce côté), puis fermées (second
+  // tour : entrée par sA) ; un seul appel de chaine et des conditions lues sans court-circuit : la première chaîne fermée
+  // d'une partie ne désoptimise pas troncs (vers le tic 6 700 de la partie de référence, passe des structures comprise)
   const st = ++X.stSeg;
-  for (let s = 0; s < ns; s++) { if (segVu[s] === st || sA[s] === sB[s]) continue; if (suivA[s] < 0) chaine(X, s, sA[s], st); else if (suivB[s] < 0) chaine(X, s, sB[s], st); }
-  for (let s = 0; s < ns; s++) if (segVu[s] !== st && sA[s] !== sB[s]) chaine(X, s, sA[s], st);         // chaînes fermées
+  for (let tour = 0; tour < 2; tour++) for (let s = 0; s < ns; s++) {
+    const a = sA[s], b = sB[s], libre = (segVu[s] !== st) & (a !== b), debutA = suivA[s] < 0, debutB = suivB[s] < 0;
+    if (!(libre & (tour === 1 ? 1 : debutA | debutB))) continue;
+    chaine(X, s, (tour === 0) & !debutA ? b : a, st);
+  }
 }
 
 const E_LONG = attribut(T_EMPREINTE, 'longueur'), E_EMP = attribut(T_EMPREINTE, 'empreinte'), E_COND = attribut(T_EMPREINTE, 'conductance'),
@@ -87,11 +93,13 @@ function chainesEmpreinte(monde, X, st) {
       const i = pile[--sp]; pousser(X, i); nb++; se += imx[i]; sc += smx[i]; sx += i % L; sy += (i / L) | 0;
       for (let d = 0; d < 8; d++) {
         const j = i + vDecal[d]; if (qual[j] !== st || vis[j] === sv) continue;
-        if (d >= 4 && (mur[i + dOx[d]] || mur[i + dOy[d]])) continue;          // pas de diagonale au coin d'un mur
+        if ((d >= 4) & ((mur[i + dOx[d]] | mur[i + dOy[d]]) !== 0)) continue;          // pas de diagonale au coin d'un mur
         vis[j] = sv; pile[sp++] = j;
       }
     }
-    if (nb < P.empreinteLongBas) { abandonner(X, deb); continue; }
+    // chaîne trop courte : abandonnée (écritures faites à chaque fois : la première chaîne courte d'une partie ne
+    // désoptimise pas chainesEmpreinte, vers le tic 4 400 de la partie de référence, passe des structures comprise)
+    const courte = nb < P.empreinteLongBas; X.cPos = courte ? deb : X.cPos; X.cPleine = courte ? false : X.cPleine; if (courte) continue;
     const c = deposer(X, T_EMPREINTE, nb >= P.empreinteLong, deb, -1, 0); if (c < 0) continue;
     const b = c * NA, A = X.cA; A[b + E_LONG] = nb; A[b + E_EMP] = se / nb; A[b + E_COND] = sc / nb; A[b + E_X] = sx / nb; A[b + E_Y] = sy / nb;
   }

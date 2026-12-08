@@ -7,6 +7,22 @@
 //   node tools/perf.mjs --etapes [--rayons 50] [--scene gelose]
 //   node tools/perf.mjs --partie [--graines 7] [--essais 3]   (pire tic : moyenne, p99 et pire tic sur 6 000 tics)
 //   node tools/perf.mjs --partie --scene gelose --rayons 25   (le même sur une scène de tools/perf.mjs)
+//   Jalon 1 (cahier, § 2.1 protocole des temps D10, § 2.3 J1-13a, J1-13c, J1-23) :
+//   node tools/perf.mjs --j1 [--cellules 2000] [--K 1] [--graine 1] [--tics 3000] [--executions 3] [--temoin /tmp/temoin-j0]
+//       la scène disque par partie.js (structures et trame comprises), jouée `executions` fois ; pour chaque tic la médiane
+//       des exécutions, puis moyenne, p99 et pire sur ces médianes, et les itérations du DIC par résolution. Avec
+//       --temoin, le témoin (la version étiquetée v2-j0, dans une copie jetable : git worktree add --detach
+//       /tmp/temoin-j0 v2-j0) joue sa propre scène disque (structures comprises, sans trame : il n'en a pas) en
+//       alternance avec la version mesurée. La charge est relevée avant et après ; au-delà de 1,5 la mesure est invalide.
+//   node tools/perf.mjs --nutriments 3 --j1 --cellules 2000,5000,8000,10000   (J1-23 : à K = 3)
+//   node tools/perf.mjs --j1 --K 3 --cellules 10000 --executions 1 --brut e1.json   (une exécution par processus, pour
+//       tenir chaque processus sous 2 minutes : les durées de chaque tic dans e1.json) ;
+//   node tools/perf.mjs --combiner e1.json e2.json e3.json   (médiane par tic des exécutions, puis moyenne, p99, pire)
+//   node tools/perf.mjs --trame [--cellules 7000] [--executions 3] [--appels 3000]   (J1-13c : remplir une trame)
+//   node tools/perf.mjs --regles [--temoin /tmp/temoin-j0]   (coût de chaque étape du tic, mesurée et témoin, alternés)
+//   node tools/perf.mjs --distances [--sources 2000]   (distances du § 0 à b = 0,15 par source : bornée à 60, complète)
+//   node tools/perf.mjs --copie [--graine 1] [--tics 4800] [--executions 3]   (§ 3.8 : copierEtat à Éveil, scripté d'Éveil,
+//       une copie à chaque fin de seconde, après 4 000 copies de chauffe hors partie ; médiane des exécutions par copie)
 //   --structures : avec la reconnaissance des structures (par défaut le corps seul, comme le prototype du corps ; le coût
 //   des structures se mesure avec tools/cout-structures.mjs)
 //
@@ -33,7 +49,7 @@ import { creerMonde, avancer } from '../src/logique/monde.js';
 import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps } from '../src/logique/corps.js';
 import { poserGisement } from '../src/logique/sol.js';
-import { semer, boiteRonde, sceneReference, creerJoueurPrototype } from '../src/logique/scenes.js';
+import { semer, sceneReference, creerJoueurPrototype, sceneDisque as sceneDisqueScene } from '../src/logique/scenes.js';
 
 /** La charge de la machine : moyenne sur une minute et les trois processus les plus actifs (priorité, % d'un cœur). */
 export function charge() {
@@ -47,20 +63,8 @@ export function charge() {
 
 const REGLES = process.argv.includes('--structures') ? {} : { structures: false };
 
-/** Un corps en disque d'environ `cellules` cellules dans une boîte ronde un peu plus grande (`regles` : options d'installerRegles). */
-export function sceneDisque(cellules, K, surcharges = {}, regles = REGLES) {
-  const R = Math.round(Math.sqrt(cellules / Math.PI)), cote = 2 * R + 24, c = cote >> 1;
-  const monde = creerMonde({ largeur: cote, hauteur: cote, graine: 11, nutriments: K });
-  installerRegles(monde, regles);
-  boiteRonde(monde, c, c, R + 10);
-  for (let g = 0; g < 6; g++) {
-    const a = g * Math.PI / 3, x = Math.round(c + 0.6 * R * Math.cos(a)), y = Math.round(c + 0.6 * R * Math.sin(a));
-    poserGisement(monde, { k: g % K, x, y, rayon: 3, quantite: 60, richesse: 1.5, odorat: 6 });
-  }
-  const org = creerCorps(monde, { nom: 'disque', joueur: true, surcharges });
-  semer(monde, org, c, c, R, { phi: 1.2, psi: 1 });
-  return { monde, org };
-}
+/** La scène disque vient de scenes.js (cahier du jalon 1, § 2.2) ; sans --structures, les mesures la jouent sans structures. */
+const sceneDisque = (cellules, K, surcharges = {}, regles = REGLES) => sceneDisqueScene(cellules, K, surcharges, regles);
 
 /** Les scènes de exp-perf.mjs du prototype : disque de rayon R sur gélose (« gelose ») ou nourri par 12 grains (« reseau »). */
 export function sceneGelose(R, mode = 'gelose', surcharges = {}, regles = REGLES) {
@@ -124,8 +128,138 @@ export function etapes(scene, chauffe, tics) {
   return { total: (performance.now() - t0) / tics, temps: Object.fromEntries(Object.entries(temps).map(([k, v]) => [k, v / tics])), iterations: iterations / tics, cellules: org.n };
 }
 
+// ---------------------------------------------------------------- jalon 1 : protocole des temps (D10)
+
+const chargeMoyenne = () => os.loadavg()[0];
+const statsTics = d => {
+  const s = Float64Array.from(d).sort(); let m = 0; for (const v of d) m += v;
+  return { moyenne: m / d.length, p99: s[Math.floor(0.99 * (s.length - 1))], pire: s[s.length - 1] };
+};
+const medianes = executions => { const n = executions[0].length, r = new Float64Array(n), t = new Float64Array(executions.length); for (let i = 0; i < n; i++) { for (let e = 0; e < executions.length; e++) t[e] = executions[e][i]; t.sort(); r[i] = t[t.length >> 1]; } return r; };
+
+// Une exécution de la version mesurée : la scène disque par partie.js (structures et trame), `tics` tics chronométrés.
+async function executionMesuree(cellules, K, graine, tics) {
+  const { creerPartie, avancerPartie, mondeDe } = await import('../src/jeu/partie.js');
+  const P = creerPartie({ scene: 'disque', cellules, K }, { graine }), org = mondeDe(P).organismes[1], d = new Float64Array(tics);
+  let iterations = 0, resolutions = 0;
+  for (let t = 0; t < tics; t++) { const t0 = performance.now(); avancerPartie(P, 1, { auDela: true }); d[t] = performance.now() - t0; iterations += org.etat.iterations; resolutions += K; }
+  return { d, iterations: iterations / resolutions, cellules: org.n };
+}
+// Une exécution du témoin : sa scène disque (graine fixe 11 de son perf.mjs), structures comprises, sans trame.
+async function executionTemoin(dossier, cellules, K, tics) {
+  const racine = pathToFileURL(path.resolve(dossier) + '/').href;
+  const { avancer: avancerT } = await import(racine + 'src/logique/monde.js');
+  const { sceneDisque: sceneT } = await import(racine + 'tools/perf.mjs');
+  const { monde, org } = sceneT(cellules, K, {}, {}), d = new Float64Array(tics);
+  let iterations = 0;
+  for (let t = 0; t < tics; t++) { const t0 = performance.now(); avancerT(monde); d[t] = performance.now() - t0; iterations += org.etat.iterations; }
+  return { d, iterations: iterations / (tics * K), cellules: org.n };
+}
+
+async function jalon1(o) {
+  const f = x => x.toFixed(3), ligne = x => console.log(JSON.stringify(x));
+  const c0 = chargeMoyenne();
+  console.log(`# ${charge()} ; Node ${process.version}`);
+  if (o.trame) {
+    const { creerPartie, avancerPartie, mondeDe } = await import('../src/jeu/partie.js');
+    const { creerEcrivain, ecrireTrame, validerEvenements } = await import('../src/logique/trame.js');
+    const { tailleTrame } = await import('../src/logique/trame-format.js');
+    for (const cellules of o.cellules ?? [7000]) {
+      const execs = [];
+      for (let e = 0; e < o.executions; e++) {
+        const P = creerPartie({ scene: 'disque', cellules, K: 1 }, { graine: o.graine }), m = mondeDe(P);
+        avancerPartie(P, 300, { auDela: true });   // veines formées, structures passées
+        const t = [0, 1, 2].map(() => new ArrayBuffer(tailleTrame(m.L, m.H))), E = creerEcrivain(m, t), d = new Float64Array(o.appels);
+        for (let a = 0; a < 2000; a++) validerEvenements(E, ecrireTrame(E, a % 3));   // chauffe
+        for (let a = 0; a < o.appels; a++) { const t0 = performance.now(); const n = ecrireTrame(E, a % 3); d[a] = performance.now() - t0; validerEvenements(E, n); }
+        execs.push(d);
+      }
+      const m = creerPartie({ scene: 'disque', cellules, K: 1 }), w = mondeDe(m);
+      ligne({ mesure: 'trame', cellules, vivantes: w.organismes[1].n, maille: `${w.L} × ${w.H}`, N: w.N, executions: o.executions, appels: o.appels, ...statsTics(medianes(execs)), charge: [c0, chargeMoyenne()] });
+    }
+  }
+  if (o.j1) {
+    const K = o.Kj ?? o.nutriments[0] ?? 1, tics = o.tics ?? 3000;
+    for (const cellules of o.cellules ?? [2000]) {
+      const mes = [], tem = [];
+      let itM = 0, itT = 0, nM = 0, nT = 0;
+      for (let e = 0; e < o.executions; e++) {
+        if (o.temoin) { const r = await executionTemoin(o.temoin, cellules, K, tics); tem.push(r.d); itT += r.iterations; nT = r.cellules; }
+        const r = await executionMesuree(cellules, K, o.graine, tics); mes.push(r.d); itM += r.iterations; nM = r.cellules;
+      }
+      if (o.brut) { const { writeFileSync } = await import('node:fs'); writeFileSync(o.brut, JSON.stringify({ cellules, K, graine: o.graine, tics, cellulesFin: nM, iterationsDIC: itM / o.executions, charge: [c0, chargeMoyenne()], d: mes.map(x => Array.from(x)) })); }
+      const c1 = chargeMoyenne(), sm = statsTics(medianes(mes));
+      const r = { mesure: 'tic', scene: 'disque', cellules, K, graine: o.graine, tics, executions: o.executions, cellulesFin: nM, ...sm, p99SurMoyenne: sm.p99 / sm.moyenne, iterationsDIC: itM / o.executions, charge: [c0, c1], valide: Math.max(c0, c1) <= 1.5 };
+      if (o.temoin) { const st = statsTics(medianes(tem)); r.temoin = { version: 'v2-j0', graine: 11, structures: true, trame: false, cellulesFin: nT, ...st, iterationsDIC: itT / o.executions }; }
+      ligne(r);
+    }
+  }
+  if (o.regles) {
+    // le coût de chaque étape du tic, version mesurée et témoin, alternés : les règles nouvelles du J1 (Lobe gras et
+    // migration de faim dans « coeurs », pénombre dans « croissance » et « commandes », composerCorps dans « coeurs »)
+    // se lisent dans l'écart des étapes qui les portent
+    const cellules = (o.cellules ?? [2000])[0], chauffe = o.chauffe ?? 300, tics = o.tics ?? 2000, res = { mesuree: [], temoin: [] };
+    const etapesDe = async (monde, org, avancerF) => {
+      const temps = {};
+      for (const e of monde.etapes) { const fn = e.fonction, nom = e.nom; temps[nom] = 0; e.fonction = m => { const t0 = performance.now(); fn(m); temps[nom] += performance.now() - t0; }; }
+      for (let t = 0; t < chauffe; t++) avancerF(monde);
+      for (const k in temps) temps[k] = 0;
+      const t0 = performance.now(); for (let t = 0; t < tics; t++) avancerF(monde);
+      return { total: (performance.now() - t0) / tics, temps: Object.fromEntries(Object.entries(temps).map(([k, v]) => [k, v / tics])), cellules: org.n };
+    };
+    for (let e = 0; e < o.executions; e++) {
+      if (o.temoin) {
+        const racine = pathToFileURL(path.resolve(o.temoin) + '/').href;
+        const { avancer: aT } = await import(racine + 'src/logique/monde.js'), { sceneDisque: sT } = await import(racine + 'tools/perf.mjs');
+        const { monde, org } = sT(cellules, 1, {}, {}); res.temoin.push(await etapesDe(monde, org, aT));
+      }
+      const { monde, org } = sceneDisqueScene(cellules, 1, {}, {}, o.graine); res.mesuree.push(await etapesDe(monde, org, avancer));
+    }
+    const med = l => { const s = l.slice().sort((a, b) => a - b); return s[s.length >> 1]; };
+    const resume = l => { if (!l.length) return null; const noms = Object.keys(l[0].temps), r = { total: med(l.map(x => x.total)), cellules: l[0].cellules, etapes: {} }; for (const n of noms) r.etapes[n] = med(l.map(x => x.temps[n] ?? 0)); return r; };
+    ligne({ mesure: 'etapes', cellules, chauffe, tics, executions: o.executions, mesuree: resume(res.mesuree), temoin: resume(res.temoin), charge: [c0, chargeMoyenne()] });
+  }
+  if (o.copie) {
+    const { creerPartie, avancerPartie, evenements, copierEtat, tailleEtat } = await import('../src/jeu/partie.js');
+    const { creerAutomate } = await import('./automates/automates.mjs');
+    const { readFileSync } = await import('node:fs');
+    const lieu = JSON.parse(readFileSync(new URL('../src/logique/lieux/eveil.json', import.meta.url), 'utf8'));
+    const tics = o.tics ?? 4800, execs = [];
+    let octets = 0, taille = 0;
+    for (let e = 0; e < o.executions; e++) {
+      const P = creerPartie(lieu, { graine: o.graine }), A = creerAutomate('eveil'), tampon = new ArrayBuffer(tailleEtat(P));
+      taille = tampon.byteLength;
+      for (let a = 0; a < 4000; a++) copierEtat(P, tampon);   // chauffe : le code des écrivains compilés optimisé
+      A.avant(P);
+      const d = [];
+      for (let t = 0; t < tics; t++) {
+        avancerPartie(P, 1, { auDela: true }); A.apres(P, evenements(P));
+        if (t % 10 !== 9) continue;
+        const t0 = performance.now(); octets = copierEtat(P, tampon); d.push(performance.now() - t0);
+      }
+      execs.push(Float64Array.from(d));
+    }
+    ligne({ mesure: 'copierEtat', lieu: 'eveil', automate: 'eveil', graine: o.graine, tics, copies: execs[0].length, executions: o.executions, ...statsTics(medianes(execs)), derniereCopie: octets, tailleEtat: taille, charge: [c0, chargeMoyenne()] });
+  }
+  if (o.distances) {
+    const { readFileSync } = await import('node:fs');
+    const { chargerLieu } = await import('../src/logique/lieux/charger.js');
+    const { creerDistances, LOIN } = await import('../src/logique/distances.js');
+    const lieu = JSON.parse(readFileSync(new URL('../src/logique/lieux/eveil.json', import.meta.url), 'utf8'));
+    const m = chargerLieu(lieu, { graine: 1, bruitLongueur: 0.15 }), calc = creerDistances(m.L, m.H), src = new Int32Array(1);
+    const libres = []; for (let i = 0; i < m.N; i++) if (!m.mur[i]) libres.push(i);
+    for (const [nom, max] of [['bornee 60', 60], ['complete', LOIN]]) {
+      const d = new Float64Array(o.sources);
+      for (let a = 0; a < 500; a++) { src[0] = libres[(a * 7919) % libres.length]; calc.calculer(m.mur, src, 1, max, m.facteurLongueur); }
+      for (let a = 0; a < o.sources; a++) { src[0] = libres[(a * 104729) % libres.length]; const t0 = performance.now(); calc.calculer(m.mur, src, 1, max, m.facteurLongueur); d[a] = performance.now() - t0; }
+      const st = statsTics(d);
+      ligne({ mesure: 'distances', lieu: 'eveil', b: 0.15, recherche: nom, sources: o.sources, moyenne: st.moyenne, p99: st.p99, pire: st.pire, charge: [c0, chargeMoyenne()] });
+    }
+  }
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-const args = process.argv.slice(2), o = { tailles: [2000, 5000, 8000, 10000, 20000], nutriments: [1, 2], essais: 3, chauffe: null, tics: null, surcharges: {}, proto: {}, contre: null, etapes: false, rayons: [25, 50], scene: 'gelose', partie: false, graines: [7] };
+const args = process.argv.slice(2), o = { j1: false, trame: false, regles: false, distances: false, copie: false, brut: null, combiner: null, cellules: null, Kj: null, graine: 1, executions: 3, temoin: null, appels: 3000, sources: 2000, tailles: [2000, 5000, 8000, 10000, 20000], nutriments: [1, 2], essais: 3, chauffe: null, tics: null, surcharges: {}, proto: {}, contre: null, etapes: false, rayons: [25, 50], scene: 'gelose', partie: false, graines: [7] };
 for (let a = 0; a < args.length; a++) {
   const v = args[a], suite = () => args[++a];
   if (v === '--tailles') o.tailles = suite().split(',').map(Number);
@@ -141,11 +275,30 @@ for (let a = 0; a < args.length; a++) {
   else if (v === '--proto') { const [nom, x] = suite().split('='); o.proto[nom] = Number(x); }
   else if (v === '--partie') o.partie = true;
   else if (v === '--graines') o.graines = suite().split(',').map(Number);
+  else if (v === '--j1') o.j1 = true;
+  else if (v === '--trame') o.trame = true;
+  else if (v === '--regles') o.regles = true;
+  else if (v === '--distances') o.distances = true;
+  else if (v === '--copie') o.copie = true;
+  else if (v === '--brut') o.brut = suite();
+  else if (v === '--combiner') { o.combiner = args.slice(a + 1); break; }
+  else if (v === '--cellules') o.cellules = suite().split(',').map(Number);
+  else if (v === '--K') o.Kj = Number(suite());
+  else if (v === '--graine') o.graine = Number(suite());
+  else if (v === '--executions') o.executions = Number(suite());
+  else if (v === '--temoin') o.temoin = suite();
+  else if (v === '--appels') o.appels = Number(suite());
+  else if (v === '--sources') o.sources = Number(suite());
   else throw new Error(`perf : option inconnue ${v}`);
 }
 const params = Object.keys(o.surcharges).length ? ', paramètres ' + JSON.stringify(o.surcharges) : '';
 
-if (o.partie) {
+if (o.combiner) {
+  const { readFileSync } = await import('node:fs');
+  const l = o.combiner.map(f => JSON.parse(readFileSync(f, 'utf8'))), execs = l.flatMap(x => x.d.map(d => Float64Array.from(d))), sm = statsTics(medianes(execs));
+  console.log(JSON.stringify({ mesure: 'tic', scene: 'disque', cellules: l[0].cellules, K: l[0].K, graine: l[0].graine, tics: l[0].tics, executions: execs.length, cellulesFin: l.map(x => x.cellulesFin), ...sm, p99SurMoyenne: sm.p99 / sm.moyenne, iterationsDIC: l.reduce((a, x) => a + x.iterationsDIC, 0) / l.length, charges: l.map(x => x.charge), valide: l.every(x => Math.max(...x.charge) <= 1.5) }));
+} else if (o.j1 || o.trame || o.regles || o.distances || o.copie) await jalon1(o);
+else if (o.partie) {
   const f = x => x.toFixed(3);
   const partie = !o.sceneDonnee, cas = partie ? o.graines.map(g => ({ graine: g, nom: `graine ${g}` })) : o.rayons.map(R => ({ graine: 7, rayon: R, nom: `R=${R}` }));
   console.log(`${partie ? 'partie de référence' : 'scène ' + o.scene}, 6 000 tics, meilleur de ${o.essais} essais (plus petit p99)${params}`);

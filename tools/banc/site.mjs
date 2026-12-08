@@ -1,5 +1,6 @@
 // Essai du site publié, sur la vraie carte graphique : le jeu publié et l'aperçu de la branche v2 (sous /v2/) se chargent-ils,
-// en fenêtre de PC et à la taille d'un téléphone tactile, et leurs caches hors connexion cohabitent-ils ?
+// en fenêtre de PC et à la taille d'un téléphone tactile, et leurs caches hors connexion cohabitent-ils ? J1-26 (lot C) : après
+// la publication de v2, l'aperçu sous /v2/ est le nouveau jeu (nouveauJeu : window.__v2), avec window.__errs vide.
 //   powershell -ExecutionPolicy Bypass -File tools\banc.ps1 -Script tools\banc\site.mjs
 //   (adresse du site : variable d'environnement PLASMODE_SITE, par défaut le site public du dépôt)
 const SITE = (process.env.PLASMODE_SITE || 'https://drake-calahan.github.io/plasmode/').replace(/\/?$/, '/');
@@ -33,7 +34,7 @@ export default async (a) => {
         statut: nav ? nav.responseStatus : null, titre: document.title, fenetre: innerWidth + ' × ' + innerHeight, tactile: matchMedia('(pointer: coarse)').matches,
         carte: g ? (d ? g.getParameter(d.UNMASKED_RENDERER_WEBGL) : 'inconnue') : 'pas de WebGL2',
         portees: inscriptions.map(r => new URL(r.scope).pathname), pilote: navigator.serviceWorker && navigator.serviceWorker.controller ? new URL(navigator.serviceWorker.controller.scriptURL).pathname : null,
-        caches: await caches.keys(), version, manifeste, jeu: !!window.__g,
+        caches: await caches.keys(), version, manifeste, jeu: !!window.__g, nouveauJeu: !!window.__v2,
       });
     })()`)));
     if (v.jeu) {

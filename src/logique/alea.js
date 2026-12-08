@@ -34,6 +34,27 @@ export function melanger(tableau, alea) {
   return tableau;
 }
 
+/**
+ * Tri déterministe (cahier du jalon 1, § 3.1 : aucune autre fonction de src/logique/ ne trie) : rend un nouveau tableau des
+ * éléments de `t` rangés par `cle(élément)` croissante, deux clés égales gardant l'ordre de leurs indices. L'ordre est
+ * total, donc le même quel que soit l'algorithme du moteur : une clé NaN vient après toutes les autres (entre elles,
+ * dans l'ordre des indices) ; −0 et +0 sont égales. `t` ne change pas.
+ */
+export function trier(t, cle) {
+  const n = t.length, c = new Array(n), ix = new Array(n);
+  for (let i = 0; i < n; i++) { c[i] = cle(t[i]); ix[i] = i; }
+  ix.sort((a, b) => {
+    const x = c[a], y = c[b], nx = x !== x, ny = y !== y;
+    if (nx !== ny) return nx ? 1 : -1;
+    if (!nx && x < y) return -1;
+    if (!nx && x > y) return 1;
+    return a - b;
+  });
+  const r = new Array(n);
+  for (let i = 0; i < n; i++) r[i] = t[ix[i]];
+  return r;
+}
+
 // Empreinte (FNV-1a, 32 bits) d'une suite de données : sert à prouver que deux parties sont identiques.
 // Accepte des nombres, des tableaux typés et des données simples (booléens, textes, listes, objets, null) ; les clés d'un
 // objet sont parcourues dans l'ordre alphabétique, pour que l'empreinte ne dépende pas de l'ordre où elles ont été posées.

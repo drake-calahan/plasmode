@@ -1,0 +1,59 @@
+# Déterminisme entre moteurs (cahier du jalon 1, J1-05a, D9) : Éveil joué par le scripté d'Éveil, graines 1 à 3,
+# 4 800 tics, le lieu chargé deux fois, sous 3 moteurs et 5 environnements : Node 22 (la version de verification.yml) et
+# la majeure suivante (24 : la majeure paire suivante, publiée en version suivie ; 23, impaire, n'a jamais eu de suivi
+# long et n'est plus maintenue ; arbitrage 6 du directeur sur le rapport du lot A), Chromium (V8), Firefox (SpiderMonkey)
+# et WebKit (JavaScriptCore) installés par Playwright.
+# Seuil : la même empreinte à chaque seconde partout, et aux deux chargements. À la demande et la nuit ; jamais à chaque
+# poussée (verification.yml ne gagne aucune mesure).
+name: Moteurs
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 2 * * *'
+permissions:
+  contents: read
+jobs:
+  node:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node tools/moteurs/node.mjs --graines 1-3 --tics 4800 --sortie moteurs-node${{ matrix.node }}.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: moteurs-node${{ matrix.node }}
+          path: moteurs-node${{ matrix.node }}.json
+  navigateurs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Playwright n'est pas une dépendance du dépôt : installé ici seulement, à version figée
+      - run: npm install --no-save --no-package-lock playwright@1.49.1
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: node tools/moteurs/navigateurs.mjs --navigateurs chromium,firefox,webkit --graines 1-3 --tics 4800 --sortie moteurs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: moteurs-navigateurs
+          path: moteurs-*.json
+  comparer:
+    needs: [node, navigateurs]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          path: resultats
+          merge-multiple: true
+      - run: node tools/moteurs/node.mjs --comparer resultats/moteurs-node22.json resultats/moteurs-node24.json resultats/moteurs-chromium.json resultats/moteurs-firefox.json resultats/moteurs-webkit.json

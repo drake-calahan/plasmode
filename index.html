@@ -5,19 +5,35 @@
 <title>PLASMODE</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#050a10">
-<meta name="description" content="PLASMODE : tu es l’instinct d’une chose qui pousse. Un jeu solo de croissance, simulé sur la carte graphique.">
+<meta name="description" content="PLASMODE : tu es l’instinct d’une chose qui pousse. Un jeu solo de croissance.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icone-192.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23050a10'/%3E%3Cg fill='none' stroke='%23ffb21a' stroke-width='3.2' stroke-linecap='round'%3E%3Cpath d='M32 32C22 26 16 20 12 10M32 32c10-6 16-4 22-12M32 32c2 10-4 16-8 22M32 32c8 6 14 6 20 14'/%3E%3C/g%3E%3Ccircle cx='32' cy='32' r='7' fill='%23fff0a8'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #010203; overflow: hidden; color: #ece5d0; -webkit-user-select: none; user-select: none; overscroll-behavior: none; }
+  #jeu { position: fixed; inset: 0; }
+  #jeu > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #c { touch-action: none; }
+  #lentilles { pointer-events: none; }
+</style>
+<script>
+  window.__errs = [];
+  addEventListener('error', e => window.__errs.push(String(e.message)));
+  addEventListener('unhandledrejection', e => window.__errs.push(String(e.reason && e.reason.stack || e.reason)));
+</script>
 </head>
 <body>
-<canvas id="c"></canvas>
-<div id="ui"></div>
-<div id="tourne">Tourne l’appareil : PLASMODE se joue couché.</div>
-<script type="module" src="src/main.js"></script>
+<div id="jeu">
+  <canvas id="c"></canvas>
+  <canvas id="lentilles"></canvas>
+</div>
+<script type="module" src="src/jeu/principal.js"></script>
+<script>
+  // hors du poste local, le service worker garde le jeu pour le jouer hors ligne (tools/sw.modele.js)
+  if (!['localhost', '127.0.0.1'].includes(location.hostname) && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});
+</script>
 </body>
 </html>

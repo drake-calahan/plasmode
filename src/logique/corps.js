@@ -1,12 +1,14 @@
 // PLASMODE v2 — le corps : les champs d'une cellule vivante et de ses arêtes, la naissance et la mort d'une cellule,
 // les comptes de matière du corps. Toute la matière d'un nutriment k se trouve, à tout instant, dans l'un de ces
 // comptes : le stock mobile des veines (capacité × phi), la réserve locale (provision), le chantier (matière mise de
-// côté pour construire), le tissu (composition × biomasse) et le trésor de l'organisme. Une cellule qui meurt la
-// rend toute : aux voisines de son organisme (moins la part brûlée du tissu), ou au sol si elle meurt seule.
+// côté pour construire), le tissu (composition × biomasse) et le trésor de chaque cœur de l'organisme. Une cellule qui
+// meurt la rend toute : aux voisines vivantes de son organisme (moins la part brûlée du tissu), ou au sol si elle n'en a
+// aucune.
 
-import { champ, champOrganisme, compte, aLaNaissance, apresRestauration, ajouter, retirer, arete, ouverte, creerOrganisme, variables, listeObjets } from './monde.js';
+import { champ, champOrganisme, compte, aLaNaissance, apresRestauration, ajouter, retirer, arete, ouverte, creerOrganisme, variables, listeObjets, ORGANISMES_MAX } from './monde.js';
 import { parametres } from './parametres.js';
 import { deposerDetritus } from './sol.js';
+import { nouveauJeton, JETONS_ACTE_I } from './intention.js';
 
 export const JAMAIS = -(1 << 30);   // date de dernier passage de l'onde d'une cellule que l'onde n'a jamais touchée
 
@@ -29,6 +31,10 @@ export function installerCorps(monde) {
   champ(monde, 'bdir', { type: Uint8Array });               // direction de cette voisine (0 à 7)
   champ(monde, 'dirige', { type: Uint8Array });             // 1 : cette voisine est attirée par une intention
   champ(monde, 'dir', { type: Uint8Array, defaut: 255 });   // direction dans laquelle la cellule est née (255 : aucune)
+  champ(monde, 'capX', { type: Int32Array });               // cap continu (pointes.js) : cap (cx, cy), entiers de norme 256, ou nul
+  // (Int32Array comme les autres champs entiers : une sorte de tableau de plus rend polymorphes les boucles sur les champs)
+  champ(monde, 'capY', { type: Int32Array });
+  champ(monde, 'ecart', { type: Int32Array });              // écart entier de la cellule au trait de son cap (Σ cap × u de ses pas)
   champ(monde, 'elu', { type: Uint8Array });                // 1 : exploratrice élue de son bloc au dernier tic
   champ(monde, 'tFeu', { type: Int32Array, defaut: JAMAIS });   // tic du dernier passage de l'onde du pouls
   champ(monde, 'ne', { type: Int32Array });                 // tic de naissance
@@ -46,6 +52,10 @@ export function installerCorps(monde) {
   // longtemps interprété, et l'interpréteur met en boîte chaque nombre à virgule qu'il lit (une allocation).
   const D0 = new Float64Array(256);   // (moins de 256 organismes : monde.proprio)
   monde.travail.D0 = D0;
+  // 1 : cellule relevée pour mourir à ce tic (croissance.js, releverMorts) ; leguer ne lui donne rien
+  monde.travail.mourante = new Uint8Array(monde.N);
+  // ce qu'une étape a brûlé pour chaque organisme (indice id·K + k), versé à monde.brule par numéro croissant (verserBrule)
+  monde.travail.bruleOrg = new Float64Array((ORGANISMES_MAX + 1) * monde.K);
   monde.travail.vueD0 = Array.from({ length: 256 }, (_, id) => D0.subarray(id, id + 1));
   aLaNaissance(monde, (m, org, i) => {
     const proprio = m.proprio, voisin = m.voisin, D = m.D, d0 = m.travail.vueD0[org.id];
@@ -79,7 +89,21 @@ export function installerCorps(monde) {
     for (let id = 1; id < m.organismes.length; id++) { const org = m.organismes[id]; let b = 0; for (let a = 0; a < org.n; a++) b += m.m[org.liste[a]]; s += org.P.composition[k] * b; }
     return s;
   });
-  compte(monde, 'tresors', (m, k) => { let s = 0; for (let id = 1; id < m.organismes.length; id++) s += m.organismes[id].etat.tresor[k]; return s; });
+  compte(monde, 'tresors', (m, k) => {
+    let s = 0;
+    for (let id = 1; id < m.organismes.length; id++) { const coeurs = m.organismes[id].etat.coeurs; for (let h = 0; h < coeurs.length; h++) s += coeurs[h].tresor[k]; }
+    return s;
+  });
+}
+
+/**
+ * Verse au compte brûlé du monde (monde.brule) ce qu'une étape a brûlé pour chaque organisme (monde.travail.bruleOrg),
+ * par numéro d'organisme croissant, et remet ces sommes à 0 : une étape qui sert les organismes dans l'ordre de la
+ * rotation fait ainsi la même somme quel que soit l'ordre de service (cahier du jalon 1, § 7.4, tâche 6).
+ */
+export function verserBrule(monde) {
+  const b = monde.travail.bruleOrg, brule = monde.brule, K = monde.K, n = monde.organismes.length;
+  for (let id = 1; id < n; id++) for (let k = 0; k < K; k++) { const x = id * K + k; brule[k] += b[x]; b[x] = 0; }
 }
 
 function somme(m, t) {
@@ -94,25 +118,50 @@ function somme(m, t) {
  * mort), le périssable ; rendu à la réserve (recycle : tissu résorbé, mortes entourées) ; construit (épaississement et
  * cellules neuves) ; prélevé par le cœur ; gaspillé (trop-plein du trésor, brûlé) ; laissé au sol (détritus) ; dépensé.
  */
-export const CUMULS = ['extrait', 'entretien', 'pompe', 'faim', 'pertes', 'perissable', 'recycle', 'construit', 'coeur', 'gaspille', 'detritus', 'depense'];
-/** Stocks du bilan, par nutriment : stock mobile, réserve, chantier, tissu, trésor. */
-export const STOCKS = ['mobile', 'provision', 'chantier', 'tissu', 'tresor'];
+// (extraitGisement : la part de extrait prise sur une cellule de gisement, ligne L0 du bilan du pouls ; tropPlein : le trésor
+// d'un cœur fondu qui ne trouve place ni dans l'autre cœur ni dans son Lobe gras, L6 ; pertesDelie : les pertes, entretien,
+// pompe, périssable, résorption, famine et morts, des cellules d'un corps délié : bilan.js, bilanPouls)
+export const CUMULS = ['extrait', 'entretien', 'pompe', 'faim', 'pertes', 'perissable', 'recycle', 'construit', 'coeur', 'gaspille', 'detritus', 'depense', 'extraitGisement', 'tropPlein', 'pertesDelie'];
+
+/**
+ * Un cœur neuf de coeurs[] (cahier du jalon 1, § 7.3, tâche 2 ; coeur.js) : sa cellule ; son trésor par nutriment (un
+ * compte de matière) ; phase, le décalage de son battement (0 au J1 ; celui d'un relais, plus tard) ; prochain, le tic de
+ * son prochain battement ; rang, ses battements depuis sa naissance ; repu par nutriment (1 : son puits est éteint) ; faim,
+ * ses pouls de faim d'affilée ; provisoire (1 : né sur un corps délié, plafond [40, 20, 15]) ; cible, la cellule visée
+ * par sa migration de faim (-1 hors d'un épisode) ; deplacement { x, y, actif }, la cible d'un deplacerCoeur (commande
+ * fermée au J1 : jamais actif) ; detresse (1 : en détresse) et arme (1 : son corps a compté COEUR_SORTIE cellules au moins
+ * une fois ; coeur.js, transport.js). Monde à K nutriments.
+ */
+export function nouveauCoeur(K, cellule = -1, prochain = 0, provisoire = 0, phase = 0) {
+  // trésor : nombres à virgule dès le départ, comme les tableaux de l'état (voir etatOrganisme) ; sans Array.from ni
+  // variables (Object.keys) : un cœur provisoire naît en cours de partie, et le tic n'alloue que ce qu'il crée et annonce
+  // (1 360 octets par cœur avant, 1 512 au premier)
+  const tresor = [0.5], repu = [0];
+  for (let k = 1; k < K; k++) { tresor.push(0.5); repu.push(0); }
+  // (chaque case est écrite ici : un tableau tiré d'un littéral partage le stockage du modèle jusqu'à sa première
+  // écriture, et le code optimisé qui écrit repu[k] est désoptimisé par le premier cœur né en cours de partie)
+  for (let k = 0; k < K; k++) { tresor[k] = 0; repu[k] = 0; }
+  return { cellule, tresor, phase, prochain, rang: 0, repu, faim: 0, provisoire, cible: -1, deplacement: { x: -1, y: -1, actif: 0 }, detresse: 0, arme: 0 };
+}
+// Les formes des cœurs sont fixées dès le chargement du module, sur deux cœurs jetés : leurs champs simples sont rendus
+// « variables » (monde.js : un champ jamais réécrit est tenu pour constant, et le code qui l'a lu est désoptimisé le
+// jour où il change), ce qui vaut pour tous les cœurs, qui ont la même forme ; et au deuxième cœur, le moteur fait le
+// modèle du littéral et généralise le type du champ `deplacement`, ce qui désoptimise le code qui lit les cœurs (un cœur
+// provisoire né tard dans une partie le faisait : migrerCoeurs, partie de référence graine 1, vers le tic 6 990).
+for (let n = 0; n < 2; n++) { const c = nouveauCoeur(1); variables(c); variables(c.deplacement); }
 
 /** État simple d'un organisme neuf (monde à K nutriments). */
 export function etatOrganisme(K) {
   // tableaux de nombres à virgule dès le départ : un tableau d'entiers qui reçoit son premier nombre à virgule (le
   // premier trop-plein du trésor, au bout de quelques minutes) désoptimise les fonctions qui l'écrivent
-  const zeros = () => Array.from({ length: K }, () => 0.5).fill(0), cumul = {}, vu = {}, bilan = {};
-  for (const c of CUMULS) { cumul[c] = zeros(); vu[c] = zeros(); bilan[c] = zeros(); }
-  bilan.brule = zeros();
-  for (const s of STOCKS) bilan[s] = zeros();
-  bilan.total = zeros();
+  const zerosN = n => Array.from({ length: n }, () => 0.5).fill(0), zeros = () => zerosN(K), cumul = {};
+  for (const c of CUMULS) cumul[c] = zeros();
   const etat = {
-    coeur: -1,             // cellule du cœur (-1 : aucune, ou mort jusqu'au battement suivant : coeur.js)
-    coeurMort: -1,         // cellule où le cœur est mort, jusqu'au battement qui le fait renaître (-1 : aucune)
-    tresor: zeros(),       // trésor de l'organisme, par nutriment (compte de matière)
-    revenu: zeros(),       // prélèvement du cœur, par seconde, lissé
-    prelevement: zeros(),  // prélèvement du cœur au dernier tic, par seconde
+    // les cœurs, quatre au plus (nouveauCoeur ; coeur.js) : coeurs[0] est le cœur de départ (placerCoeur) ; une liste
+    // d'objets dès le départ (listeObjets : monde.js)
+    coeurs: listeObjets(),
+    revenu: zeros(),       // prélèvement des cœurs, par seconde, lissé
+    prelevement: zeros(),  // prélèvement des cœurs au dernier tic, par seconde
     smax: 0.5,             // meilleure note d'une pointe dirigée au dernier tic (sélection du front ; -1e9 : aucune)
     phiMoy: 0.5,           // concentration moyenne du sucre, pondérée par la biomasse, au dernier tic
     pointes: 0, exploratrices: 0,   // pointes servies au dernier tic
@@ -121,18 +170,34 @@ export function etatOrganisme(K) {
     // nutriments : transport.js) ; 0 quand le solveur a convergé
     reduction: 0.5,
     // absorption de nourriture lissée (tous nutriments) et ses moments en x et en y : leur rapport est le barycentre de
-    // l'absorption, vers lequel se déplace un cœur affamé (coeur.js)
+    // l'absorption, vers lequel migre un cœur affamé (coeur.js, migrerCoeurs)
     baryPoids: 0.5, baryX: 0.5, baryY: 0.5,
     nees: 0, mortes: 0,    // cellules nées et mortes depuis le début
+    // tic de la dernière coupe (joueur ou rivale) qui a ôté des cellules, -1 : aucune (coupe.js) ; un corps qui se sépare
+    // sans coupe depuis le dernier calcul des corps garde son cœur dans le plus grand morceau (coeur.js, composerCorps)
+    ticCoupe: -1,
     cumul,
-    // intentions (intention.js) : { numero, x, y } de la plus ancienne à la plus récente, dernier numéro donné, et cible
-    // de scène (commande viser du joueur scripté, -1 : aucune)
+    // épingles (intention.js) : { n, x, y, type, t0 } de la plus ancienne à la plus récente, dernier numéro donné, cible
+    // de scène (commande viser du joueur scripté, -1 : aucune) et jetons { etat, fin, x, y, type }, deux à l'acte I
     intentions: listeObjets(), numeroIntention: 0, visee: -1,   // (listeObjets : monde.js)
-    // bilan de la dernière seconde (bilan.js), mis à jour une fois par seconde : tic de la mise à jour, cellules,
-    // biomasse, cellules nées et mortes pendant la seconde ; par nutriment, la différence de chaque cumul sur la
-    // seconde, le total brûlé, les stocks et leur total
-    bilan: { tic: -1, cellules: 0, biomasse: 0.5, nees: 0, mortes: 0, ...bilan },
-    vu: { nees: 0, mortes: 0, ...vu },   // les cumuls et les compteurs à la dernière mise à jour du bilan
+    jetons: listeObjets(Array.from({ length: JETONS_ACTE_I }, nouveauJeton)),
+    // réglages de jeu (commande regler ; parametres.js, REGLAGES) : cran kc, curiosité, garde (notion d'après, toujours 0
+    // au J1), le premier tic où chaque réglage se peut de nouveau (verrou de 300 tics), et l'entretien à la curiosité 1
+    // (par nutriment, posé par creerCorps : la curiosité 2 le multiplie par 1,15)
+    cran: 1, curiosite: 1, garde: 0, verrous: { cran: 0, curiosite: 0, garde: 0, phaseRelais: 0 }, entretien1: zeros(),
+    bilan: {
+      // bilan du pouls (cahier du jalon 1, § 5.1 et § 7.3, tâche 5 ; bilan.js, bilanPouls ; les bilans à 1 Hz sont retirés
+      // du jeu, arbitrage 10 du § 7.4), par nutriment k : matiere, la matière de l'organisme (matiereOrganisme) ; cumul,
+      // les lignes L0 à L7 depuis le départ (indice 8k + ligne) ; cumulPouls, les quatre termes exacts (Revenu,
+      // Entretien, Pertes, Échanges ; indice 4k + terme) à la dernière fin de pouls ; lignesPouls, les lignes à la
+      // dernière fin de pouls ; cumulDelie et deliePouls, les pertes des corps déliés ; ecart, la somme des R ; arrondi,
+      // la somme des surplus affichés (affiche) moins la variation de matière depuis le départ (matiere − matiere0) ;
+      // et ce qu'affiche le dernier pouls (ticPouls) : termes (entiers), surplus, lignes (non arrondies), echanges
+      // (exacts), delie (entier). depart : le tic du premier bilan (−1 : pas encore)
+      depart: -1, ticPouls: -1, cumul: zerosN(8 * K), cumulPouls: zerosN(4 * K), lignesPouls: zerosN(8 * K),
+      cumulDelie: zeros(), deliePouls: zeros(), ecart: zeros(), arrondi: zeros(), affiche: zeros(), matiere: zeros(),
+      matiere0: zeros(), termes: zerosN(4 * K), surplus: zeros(), lignes: zerosN(8 * K), echanges: zeros(), delie: zeros(),
+    },
     mort: false,           // organismeMort a été publié
   };
   // les champs à virgule sont créés avec un nombre à virgule, comme les tableaux ci-dessus, puis mis à leur valeur de
@@ -140,21 +205,23 @@ export function etatOrganisme(K) {
   // (pour smax, la première pointe dirigée, qui peut attendre une commande tardive), ce qui change la forme de l'objet
   // et désoptimise toutes les fonctions qui le lisent (consigne 10 c)
   etat.smax = -1e9; etat.phiMoy = 0; etat.reduction = 0; etat.baryPoids = 0; etat.baryX = 0; etat.baryY = 0;
-  etat.bilan.biomasse = 0;
-  variables(etat); variables(etat.bilan); variables(etat.vu);   // (monde.js : un champ jamais réécrit est tenu pour constant)
+  variables(etat); variables(etat.bilan);   // (monde.js : un champ jamais réécrit est tenu pour constant)
   return etat;
 }
 
 /**
  * Range les valeurs de `lu` dans l'objet neuf `neuf`, clé par clé et seulement pour les clés de `neuf` (sa forme reste
- * celle de la création) : listes de nombres copiées terme à terme, liste des intentions refaite par listeObjets
- * (une liste d'objets dès le départ : monde.js).
+ * celle de la création) : listes de nombres copiées terme à terme, liste des épingles refaite par listeObjets
+ * (une liste d'objets dès le départ : monde.js), listes des cœurs et des jetons refaites de même, chacun rempli dans un
+ * cœur neuf (nouveauCoeur) ou un jeton neuf (nouveauJeton).
  */
 function remplir(neuf, lu) {
   for (const cle of Object.keys(neuf)) {
     if (!(cle in lu)) continue;
     const n = neuf[cle], v = lu[cle];
     if (cle === 'intentions') neuf[cle] = listeObjets(v);
+    else if (cle === 'jetons') { const t = listeObjets(); for (let a = 0; a < v.length; a++) t.push(remplir(nouveauJeton(), v[a])); neuf[cle] = t; }
+    else if (cle === 'coeurs') { const t = listeObjets(); for (let h = 0; h < v.length; h++) t.push(remplir(nouveauCoeur(neuf.revenu.length), v[h])); neuf[cle] = t; }
     else if (Array.isArray(n)) { for (let k = 0; k < n.length; k++) n[k] = v[k]; }
     else if (n !== null && typeof n === 'object') { if (v !== null && typeof v === 'object') remplir(n, v); }
     else neuf[cle] = v;
@@ -165,12 +232,17 @@ function remplir(neuf, lu) {
 /** Crée un organisme avec ses paramètres (valeurs par défaut + surcharges) et son état initial. */
 export function creerCorps(monde, { nom = '', joueur = false, surcharges = {} } = {}) {
   const org = creerOrganisme(monde, { nom, joueur, parametres: parametres(surcharges, monde.K), etat: etatOrganisme(monde.K) });
+  for (let k = 0; k < monde.K; k++) org.etat.entretien1[k] = org.P.entretien[k];
   monde.travail.D0[org.id] = org.P.D0;   // (pour les cellules semées avant le premier tic : voir installerCorps)
   return org;
 }
 
-/** Fait naître la cellule i dans `org` avec la biomasse `m` (et rien d'autre : ses stocks sont vides). */
+/**
+ * Fait naître la cellule i dans `org` avec la biomasse `m` (et rien d'autre : ses stocks sont vides). Rend false, sans
+ * rien changer, si la cellule n'est pas libre ou si la biomasse n'est pas un nombre fini positif ou nul.
+ */
 export function naitre(monde, org, i, m) {
+  if (!(typeof m === 'number' && Number.isFinite(m) && m >= 0)) return false;
   if (!ajouter(monde, org, i)) return false;
   monde.m[i] = m; monde.cible[i] = m; org.etat.nees++;
   return true;
@@ -189,36 +261,40 @@ export function mourir(monde, org, i) {
 }
 
 /**
- * Ce que laisse la cellule i de `org` en mourant : si elle a des voisines de son organisme, sa matière (le tissu, moins
- * la part brûlée, et tous ses stocks) passe à leurs réserves, en parts égales ; sinon tout reste au sol, comme détritus
- * (ce que fait mourirAuSol). `ecrire` : 1 pour une mort ; 0 pour un essai, qui fait tous les calculs et récrit chaque
- * valeur telle qu'elle était (enterrer en fait un à chaque tic sur une cellule vivante : la fonction est optimisée avant
- * les premières morts, qui ne sont alors pas traitées par l'interpréteur). Tout est écrit dans le même chemin, sans
- * branche : le cas sans voisine (le reste à déposer vaut 0 quand tout est passé aux voisines) comme l'essai ; une mort,
- * même isolée, n'emprunte aucun chemin que la version optimisée n'a jamais vu (une désoptimisation).
+ * Ce que laisse la cellule i de `org` en mourant : si elle a des voisines vivantes de son organisme, sa matière (le
+ * tissu, moins la part brûlée, et tous ses stocks) passe à leurs réserves, en parts égales ; sinon tout reste au sol,
+ * comme détritus (ce que fait mourirAuSol). Morts en deux phases (cahier du jalon 1, § 7.4, tâche 6) : une voisine qui
+ * meurt au même tic (monde.travail.mourante) n'est pas vivante, elle ne reçoit rien. `ecrire` : 1 pour une mort ; 0
+ * pour un essai, qui fait tous les calculs et récrit chaque valeur telle qu'elle était (enterrer en fait un à chaque tic
+ * sur une cellule vivante : la fonction est optimisée avant les premières morts, qui ne sont alors pas traitées par
+ * l'interpréteur). Tout est écrit dans le même chemin, sans branche : le cas sans voisine (le reste à déposer vaut 0
+ * quand tout est passé aux voisines) comme l'essai ; une mort, même isolée, n'emprunte aucun chemin que la version
+ * optimisée n'a jamais vu (une désoptimisation).
  */
 export function leguer(monde, org, i, ecrire) {
-  const { proprio, voisin, K } = monde, id = org.id, e = ecrire === 1;
-  // les voisines de son organisme qui la touchent par un pas ouvert (une diagonale fermée par un mur ne compte pas)
+  const { proprio, voisin, K } = monde, id = org.id, e = ecrire === 1, mourante = monde.travail.mourante;
+  // ses voisines vivantes de son organisme qui la touchent par un pas ouvert (une diagonale fermée par un mur ne compte
+  // pas ; une voisine qui meurt au même tic non plus)
   let nb = 0;
-  for (let d = 0; d < 8; d++) nb += (proprio[i + voisin[d]] === id) & ouverte(monde, i, d);
+  for (let d = 0; d < 8; d++) { const j = i + voisin[d]; nb += (proprio[j] === id) & ouverte(monde, i, d) & (mourante[j] === 0); }
   const seule = nb === 0, P = org.P, mi = monde.m[i], vi = monde.vol[i], recy0 = P.recyclage, recy = seule ? 1 : recy0;
-  const cumul = org.etat.cumul, rDet = monde.etat.regles.richesseDetritus;
+  const cumul = org.etat.cumul, rDet = monde.etat.regles.richesseDetritus, delie = monde.tDelie[i] >= 0;
   for (let k = 0; k < K; k++) {
     const bio = P.composition[k] * mi, stock = (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.phi[k][i];
     const total = recy * bio + stock + monde.provision[k][i] + monde.chantier[k][i], part = total / nb, prov = monde.provision[k];
     let reste = total, vus = 0;
     for (let d = 0; d < 8; d++) {
-      const j = i + voisin[d]; if (proprio[j] !== id || !ouverte(monde, i, d)) continue;
+      const j = i + voisin[d]; if (proprio[j] !== id || !ouverte(monde, i, d) || mourante[j] !== 0) continue;
       vus++; const q = vus < nb ? part : reste, v = prov[j], w = v + q; prov[j] = e ? w : v; reste -= q;
     }
     // reste : 0 quand la dernière voisine a pris ce qui restait, tout quand il n'y a pas de voisine (au sol)
     const sol = monde.reserve[k], richesse = monde.richesse[k], ri = richesse[i], s = sol[i], s1 = s + reste;
     sol[i] = e ? s1 : s; richesse[i] = e & seule & (ri < rDet) ? rDet : ri;
     const brule = bio - recy * bio, rb = recy * bio, recycle = seule ? 0 : rb;
-    const b0 = monde.brule[k], p0 = cumul.pertes[k], r0 = cumul.recycle[k], d0 = cumul.detritus[k];
-    const b1 = b0 + brule, p1 = p0 + brule, r1 = r0 + recycle, d1 = d0 + reste;
+    const b0 = monde.brule[k], p0 = cumul.pertes[k], r0 = cumul.recycle[k], d0 = cumul.detritus[k], q0 = cumul.pertesDelie[k];
+    const perdu = brule + reste, b1 = b0 + brule, p1 = p0 + brule, r1 = r0 + recycle, d1 = d0 + reste, q1 = q0 + (delie ? perdu : 0);
     monde.brule[k] = e ? b1 : b0; cumul.pertes[k] = e ? p1 : p0; cumul.recycle[k] = e ? r1 : r0; cumul.detritus[k] = e ? d1 : d0;
+    cumul.pertesDelie[k] = e ? q1 : q0;
   }
 }
 
@@ -227,10 +303,10 @@ export function leguer(monde, org, i, ecrire) {
  * comme détritus. `mucus` : le mucus laissé (1 pour une mort naturelle). Sert aux morts sans voisine et aux coupes.
  */
 export function mourirAuSol(monde, org, i, mucus = 1) {
-  const P = org.P, mi = monde.m[i], vi = monde.vol[i], cumul = org.etat.cumul;
+  const P = org.P, mi = monde.m[i], vi = monde.vol[i], cumul = org.etat.cumul, delie = monde.tDelie[i] >= 0;
   for (let k = 0; k < monde.K; k++) {
     const q = P.composition[k] * mi + (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.phi[k][i] + monde.provision[k][i] + monde.chantier[k][i];
-    deposerDetritus(monde, i, k, q); cumul.detritus[k] += q;
+    deposerDetritus(monde, i, k, q); cumul.detritus[k] += q; cumul.pertesDelie[k] += delie ? q : 0;
   }
   retirer(monde, i);
   monde.mucus[i] = mucus; org.etat.mortes++;

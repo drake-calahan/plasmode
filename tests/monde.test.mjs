@@ -108,8 +108,13 @@ test('monde : les commandes s\'appliquent au tic suivant, dans l\'ordre, et le j
   avancer(m);
   assert.equal(m.proprio[i], 2); assert.equal(m.tic, 1); assert.equal(m.attente.length, 0);
   assert.deepEqual(m.journal.map(c => [c.type, c.tic]), [['naitre', 0], ['mourir', 0], ['naitre', 0]]);
-  soumettre(m, { type: 'inconnue' }); assert.throws(() => avancer(m), /aucune règle/);
-  assert.throws(() => soumettre(m, {}), TypeError);
+  // une commande inconnue, ou sans type, ne lève plus (cahier du jalon 1, § 7.4, tâche 10 : réécriture décidée par le
+  // directeur le 06/12) : avancer ne lève pas, la commande entre au journal et le refus « commande inconnue » est publié
+  const n = m.evenements.length;
+  soumettre(m, { type: 'inconnue' }); assert.doesNotThrow(() => avancer(m));
+  assert.doesNotThrow(() => soumettre(m, {})); assert.doesNotThrow(() => avancer(m));
+  assert.deepEqual(m.evenements.slice(n).map(e => [e.type, e.commande, e.raison]), [['refus', 'inconnue', 'commande inconnue'], ['refus', null, 'commande inconnue']]);
+  assert.deepEqual(m.journal.slice(-2).map(c => [c.type ?? null, c.tic]), [['inconnue', 1], [null, 2]]);
   publier(m, 'essai', { x: 4 }); assert.deepEqual(m.evenements.at(-1), { tic: m.tic, type: 'essai', x: 4 });
 });
 

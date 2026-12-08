@@ -96,21 +96,43 @@ export function deplacer(c, dxEcran, dyEcran) {
   return c;
 }
 
+// Les ondes de la peau (docs/v2/peau.md) : l'affichage courbe la maille, un point affiché q montre le point logique
+// versLogique(q). Quand la page les donne (`c.ondes = { versLogique(x, y), versAffiche(x, y) }`, en cellules, chacune
+// rendant [x, y]), versMonde et versEcran passent par elles, pour que la surcouche, la sélection et les gestes tombent
+// sur la cellule que la peau montre ; sans elles (Node, essais), la projection reste linéaire. Le reste de la caméra
+// (zoom, cadrage, visée) ne regarde que la projection linéaire ; cellule suit versMonde.
 /** Le point du monde (en cellules) sous un point de l'écran. */
 export function versMonde(c, xEcran, yEcran) {
-  return { x: c.cx + (xEcran - centreX(c)) / c.echelle, y: c.cy + (yEcran - centreY(c)) / c.echelle };
+  const x = c.cx + (xEcran - centreX(c)) / c.echelle, y = c.cy + (yEcran - centreY(c)) / c.echelle;
+  if (!c.ondes) return { x, y };
+  const l = c.ondes.versLogique(x, y);
+  return { x: l[0], y: l[1] };
 }
 
 /** Le point de l'écran où se trouve un point du monde. */
 export function versEcran(c, x, y) {
+  if (c.ondes) { const a = c.ondes.versAffiche(x, y); x = a[0]; y = a[1]; }
   return { x: centreX(c) + (x - c.cx) * c.echelle, y: centreY(c) + (y - c.cy) * c.echelle };
+}
+
+/**
+ * versEcran sans objet neuf : le point (k·x, k·y) du monde, à l'écran, écrit dans `p` (`{ x, y }`) et rendu (un redessin
+ * n'alloue rien ; k = ½ laisse passer des coordonnées doublées en entiers, qu'un appel ne met pas en boîte).
+ */
+export function versEcranDans(c, x, y, p, k = 1) {
+  x *= k; y *= k;
+  if (c.ondes) { const a = c.ondes.versAffiche(x, y); x = a[0]; y = a[1]; }
+  p.x = centreX(c) + (x - c.cx) * c.echelle; p.y = centreY(c) + (y - c.cy) * c.echelle;
+  return p;
 }
 
 /** L'indice `y · largeur + x` de la cellule sous un point de l'écran, ou −1 hors de la maille. */
 export function cellule(c, xEcran, yEcran) {
-  const p = versMonde(c, xEcran, yEcran);
-  if (!(p.x >= 0 && p.x < c.largeur && p.y >= 0 && p.y < c.hauteur)) return -1;   // NaN compris
-  return Math.floor(p.y) * c.largeur + Math.floor(p.x);
+  // (sans objet neuf : la carte de lecture la demande à chaque trame, troisième contrôle du lot C, arbitrage 2)
+  let x = c.cx + (xEcran - centreX(c)) / c.echelle, y = c.cy + (yEcran - centreY(c)) / c.echelle;
+  if (c.ondes) { const l = c.ondes.versLogique(x, y); x = l[0]; y = l[1]; }
+  if (!(x >= 0 && x < c.largeur && y >= 0 && y < c.hauteur)) return -1;   // NaN compris
+  return Math.floor(y) * c.largeur + Math.floor(x);
 }
 
 /** Une longueur de l'écran (pixels) en cellules. */
@@ -174,4 +196,112 @@ export function projection(c, pixelsParPixelCss) {
   // l'origine du monde, en pixels de la toile (chaque axe a son rapport : la toile arrondit chacune de ses dimensions)
   const ox = Math.round((centreX(c) - c.cx * c.echelle) * toileX / largeur), oy = Math.round((centreY(c) - c.cy * c.echelle) * toileY / hauteur);
   return { sx: 2 * c.echelle / largeur, sy: -2 * c.echelle / hauteur, tx: 2 * ox / toileX - 1, ty: 1 - 2 * oy / toileY };
+}
+
+// ---------------------------------------------------------------- les ajouts du J1 (cahier du J1, § 6.6 et § 6.2)
+// Les paliers de zoom : × 1 est l'échelle où la boîte remplit le disque (diamètre du disque en px / (2 × rayon de la boîte)),
+// le disque étant le plus grand carré de la zone utile ; × 1,5 et × 2 en sont des multiples fixes. La caméra garde le
+// palier visé dans `palier` (0, 1 ou 2) et la boîte dans `boite` ({ cx, cy, rayon }, en cellules), posés par poserBoite.
+// Les marges de 58 px longent les quatre bords de l'écran : un glisser qui y part est une vue (le contrôle y rend surCorps
+// faux). À 823 × 707, celles des côtés sont exactement la place hors du disque.
+
+/** Les paliers de zoom, en multiples de l'échelle où la boîte remplit le disque. */
+export const PALIERS = Object.freeze([1, 1.5, 2]);
+/** La largeur des marges de la vue, en pixels CSS, le long de chaque bord de l'écran. */
+export const MARGE_VUE = 58;
+const JEU_FEUILLE = 24;   // px : l'espace gardé entre une cible sélectionnée et le haut de la feuille du bas
+
+// La boîte de la caméra : celle que poserBoite a donnée, sinon le disque qui couvre la maille.
+const boiteDe = c => c.boite ?? { cx: c.largeur / 2, cy: c.hauteur / 2, rayon: Math.max(c.largeur, c.hauteur) / 2 };
+const palierDe = c => Number.isInteger(c.palier) && c.palier >= 0 && c.palier < PALIERS.length ? c.palier : 0;
+// la borne haute suit le palier × 2 sur un très grand écran (au-delà de 48 px par cellule)
+function bornerHaut(c) { c.echelleMax = Math.max(ECHELLE_MAX, echellePalier(c, PALIERS.length - 1)); }
+
+/**
+ * Pose la boîte `{ cx, cy, rayon }` (en cellules ; à Éveil, (52, 52) et 50) qui fixe le palier × 1, et montre la boîte
+ * entière à ce palier, centrée dans la zone utile. Une boîte illisible ne change rien.
+ */
+export function poserBoite(c, boite) {
+  const b = boite ?? {};
+  if (![b.cx, b.cy, b.rayon].every(Number.isFinite) || !(b.rayon > 0)) return c;
+  c.boite = { cx: b.cx, cy: b.cy, rayon: b.rayon };
+  c.palier = 0;
+  bornerHaut(c);
+  c.cx = borner(b.cx, 0, c.largeur); c.cy = borner(b.cy, 0, c.hauteur);
+  c.echelle = borner(echellePalier(c, 0), c.echelleMin, maxi(c));
+  c.cible = null;
+  return c;
+}
+
+/** L'échelle du palier n (0 : × 1, 1 : × 1,5, 2 : × 2), en pixels par cellule, pour l'écran et les marges du moment. */
+export function echellePalier(c, n) {
+  const i = Number.isInteger(n) ? Math.min(PALIERS.length - 1, Math.max(0, n)) : 0;
+  const zoneX = Math.max(1, c.largeurEcran - c.marges.gauche - c.marges.droite);
+  const zoneY = Math.max(1, c.hauteurEcran - c.marges.haut - c.marges.bas);
+  return PALIERS[i] * Math.min(zoneX, zoneY) / (2 * boiteDe(c).rayon);
+}
+
+/** Le palier le plus proche d'une échelle (celle de la caméra par défaut), en échelle logarithmique ; à égalité, le plus loin. */
+export function palierProche(c, echelle = c.echelle) {
+  if (!(Number.isFinite(echelle) && echelle > 0)) return palierDe(c);
+  let meilleur = 0, ecartMin = Infinity;
+  for (let n = 0; n < PALIERS.length; n++) {
+    const e = Math.abs(Math.log(echelle / echellePalier(c, n)));
+    if (e < ecartMin) { ecartMin = e; meilleur = n; }
+  }
+  return meilleur;
+}
+
+/**
+ * Vise le palier n (borné de 0 à 2) en gardant sous le point de l'écran (xEcran, yEcran) le point du monde qui y est
+ * (sans point : le centre de la zone utile) ; le palier × 1 recadre la boîte entière. La vue y va en douceur (animer) ;
+ * pendant une visée, le calcul part de la vue visée, et deux appels rapprochés enchaînent deux paliers.
+ */
+export function allerAuPalier(c, n, xEcran, yEcran) {
+  if (!Number.isFinite(n)) return c;
+  const palier = Math.min(PALIERS.length - 1, Math.max(0, Math.round(n)));
+  bornerHaut(c);
+  const depart = c.cible ?? c, echelle = borner(echellePalier(c, palier), c.echelleMin, maxi(c));
+  let cx, cy;
+  if (palier === 0) { const b = boiteDe(c); cx = b.cx; cy = b.cy; }
+  else {
+    const x = Number.isFinite(xEcran) ? xEcran : centreX(c), y = Number.isFinite(yEcran) ? yEcran : centreY(c);
+    const k = 1 / depart.echelle - 1 / echelle;   // le point visé ne bouge pas à l'écran
+    cx = depart.cx + (x - centreX(c)) * k; cy = depart.cy + (y - centreY(c)) * k;
+  }
+  c.palier = palier;
+  return viser(c, { cx, cy, echelle });
+}
+
+/** Passe au palier voisin : `pas` > 0 vers × 2, < 0 vers × 1 (un palier par appel) ; un pas nul ou illisible ne fait rien. */
+export function changerPalier(c, pas, xEcran, yEcran) {
+  if (typeof pas !== 'number' || !Number.isFinite(pas) || pas === 0) return c;
+  return allerAuPalier(c, palierDe(c) + Math.sign(pas), xEcran, yEcran);
+}
+
+/** Après redimensionner : le palier en cours reprend aussitôt son échelle pour le nouvel écran, autour du même centre. */
+export function ajusterPalier(c) {
+  bornerHaut(c);
+  c.palier = palierDe(c);
+  c.echelle = borner(echellePalier(c, c.palier), c.echelleMin, maxi(c));
+  c.cible = null;
+  return c;
+}
+
+/** Le point de l'écran est-il dans les marges de la vue (à moins de `marge` px d'un bord, ou hors de l'écran) ? */
+export function dansMarges(c, xEcran, yEcran, marge = MARGE_VUE) {
+  if (!Number.isFinite(xEcran) || !Number.isFinite(yEcran)) return false;
+  return xEcran < marge || yEcran < marge || xEcran > c.largeurEcran - marge || yEcran > c.hauteurEcran - marge;
+}
+
+/**
+ * Une sélection recadre la vue pour garder sa cible (x, y), en cellules, au-dessus de la feuille du bas, haute de
+ * `hauteurFeuille` px, avec 24 px de jeu : la vue monte juste assez (en douceur), sans changer de palier.
+ */
+export function garderAuDessus(c, x, y, hauteurFeuille) {
+  if (![x, y, hauteurFeuille].every(Number.isFinite)) return c;
+  const depart = c.cible ?? c;
+  const ecranY = centreY(c) + (y - depart.cy) * depart.echelle, limite = c.hauteurEcran - hauteurFeuille - JEU_FEUILLE;
+  if (ecranY <= limite) return c;
+  return viser(c, { cx: depart.cx, cy: depart.cy + (ecranY - limite) / depart.echelle, echelle: depart.echelle });
 }

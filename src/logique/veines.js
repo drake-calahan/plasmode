@@ -16,6 +16,7 @@ export function installerVeines(monde) {
   T.sup = new Float64Array(N);   // plus fort usage d'une voisine au tic précédent (gaine)
   T.dmx = new Float64Array(N);   // plus grosse conductance des arêtes de la cellule
   T.imx = new Float64Array(N);   // plus forte empreinte des arêtes de la cellule
+  T.coeurRepuIci = new Uint8Array(N);   // cellule d'un cœur repu (marquée et effacée par l'étape du tissu : tissu.js)
 }
 
 /** Étape du tic : adaptation des veines de chaque organisme. */

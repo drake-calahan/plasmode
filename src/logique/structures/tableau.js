@@ -10,7 +10,7 @@
 // Une mesure indéfinie vaut −1 dans l'état (null dans l'API) : moins de deux gisements reliés, ou, pour la dépendance au
 // cœur, cœur hors de l'ossature de la composante principale (hors du réseau, ailleurs, ou sur une branche élaguée).
 
-import { publier } from '../monde.js';
+import { publierSi } from '../monde.js';
 import { BOUT, JONCTION } from './extraction.js';
 import { distancesSites, empreinteMurs } from './sites.js';
 import {
@@ -47,7 +47,8 @@ export function tableau(monde, X, S) {
   S[TB + M.cellules] = X.nCellules; S[TB + M.fluxTotal] = X.fluxTotal; S[TB + M.noeuds] = nn; S[TB + M.segments] = ns; S[TB + M.bouts] = bouts;
   S[TB + M.jonctions] = jonctions; S[TB + M.composantes] = X.nComp; S[TB + M.cycles] = ns - nn + X.nComp; S[TB + M.longueurVeines] = som[1];
   S[TB + M.volumeVeines] = som[0]; S[TB + M.gisementsVivants] = viv; S[TB + M.gisementsTouches] = touches;
-  S[TB + M.fragments] = X.nCompCorps > 1 ? X.nCompCorps - 1 : 0;           // corps mort : 0 fragment
+  // composantes sans cœur (tissus.js : un corps qui n'en porte aucun garde sa plus grande composante) ; corps mort : 0
+  S[TB + M.fragments] = X.nCompCoeur > 0 ? X.nCompCorps - X.nCompCoeur : X.nCompCorps > 1 ? X.nCompCorps - 1 : 0;
   S[TB + M.gisementsRelies] = pr >= 0 ? compT[pr] : 0; S[TB + M.coeurSurReseau] = X.noeudCoeur >= 0 ? 1 : 0;
   S[TB + M.noeudsPrincipale] = 0; S[TB + M.liaisons] = 0; S[TB + M.terminaux] = 0; S[TB + M.calculChemins] = S[E_C_TIC];
   for (let k = 0; k < INDEFINIES.length; k++) S[TB + INDEFINIES[k]] = -1;
@@ -91,7 +92,7 @@ export function tableau(monde, X, S) {
   if (due) {
     X.mursEmpreinte = empreinteMurs(monde); signer(sig, X.mursEmpreinte);
     if (X.mursEmpreinte !== X.sitesMurs) X.sitesVersion = -1;     // les amas de gisements dépendent des murs : index refait à la passe suivante
-    if (jamais || cheminsChanges(X, S, P.tableauDerive)) { chemins(monde, X, S, nO, nt, coeurO); S[E_C_SIG] = sig[0]; S[E_C_RES] = som[4]; S[E_C_PASSE] = S[E_PASSE]; S[E_C_TIC] = X.tic; }
+    if (jamais || cheminsChanges(X, S, P)) { chemins(monde, X, S, nO, nt, coeurO); S[E_C_SIG] = sig[0]; S[E_C_RES] = som[4]; S[E_C_PASSE] = S[E_PASSE]; S[E_C_TIC] = X.tic; }
   }
   S[TB + M.calculChemins] = S[E_C_TIC];
   const acm = S[E_C_ACM], sArb = S[E_C_ARB];
@@ -116,7 +117,9 @@ function signerLiaison(X, k) {
   sig[0] = melanger(melanger(melanger(melanger(sig[0], nCell[lA[k]]), nCell[lB[k]]), X.lDeb[k + 1] - X.lDeb[k]), Math.round(X.lLen[k] * 8));
 }
 function signer(sig, x) { sig[0] = melanger(sig[0], x); }
-function cheminsChanges(X, S, derive) { const r = X.somme[4]; return X.sig[0] !== S[E_C_SIG] || Math.abs(r - S[E_C_RES]) > derive * S[E_C_RES]; }
+// (appelée une passe sur tableauPeriode, elle n'est pas intégrée à tableau : elle reçoit P et non la dérive, un nombre
+// décimal qui serait mis en boîte sur le tas à chaque appel)
+function cheminsChanges(X, S, P) { const r = X.somme[4]; return X.sig[0] !== S[E_C_SIG] || Math.abs(r - S[E_C_RES]) > P.tableauDerive * S[E_C_RES]; }
 
 // Chemins entre terminaux : moindre résistance (Σ L/D des liaisons) depuis chacun, longueur de ces chemins, passage
 // par le nœud du cœur ; arbre couvrant minimal des gisements (Prim) et distances le long de l'arbre. Garde leurs sommes.
@@ -166,31 +169,37 @@ function chemins(monde, X, S, nO, nt, coeurO) {
 // de gisements ou de nœuds) interrompt sa tenue. Un débordement rend les mesures partielles : celui du graphe (nœuds,
 // segments) suspend les trois records, celui des gisements que touche l'organisme les deux premiers, celui des terminaux
 // la dépendance au cœur ; leur tenue recommence après.
+// Appelée une fois par passe : toutes les lectures, comparaisons et additions sont faites à chaque appel, et les valeurs
+// choisies sans branche ; l'annonce passe par publierSi (une seule écriture, toujours faite). Un record qu'une partie bat
+// pour la première fois ne désoptimise donc pas la fonction (avant : vers le tic 1 200 de la partie de référence, une
+// comparaison jamais faite pendant la chauffe ; cahier du jalon 1, § 7.4, lot 0b, tâche 12).
 export function evenementsReseau(monde, X, S) {
-  const TB = E_TB, relies = S[TB + M.gisementsRelies], T = X.tic;
-  const graphe = X.debordeNoeuds > 0 || X.debordeSegments > 0, sites = X.sitesDebordeOrg > 0, chemins = X.debordeTerminaux > 0;
-  if (!graphe && !sites && relies > S[E_R_RELIES] && relies >= 2) {
-    S[E_R_ATTENTE] = S[E_R_ATTENTE_N] === relies ? S[E_R_ATTENTE] + 1 : 1; S[E_R_ATTENTE_N] = relies;
-    if (S[E_R_ATTENTE] >= 3) { S[E_R_RELIES] = relies; S[E_R_ATTENTE] = 0; reseau(monde, X, T, 'gisementsRelies', 0, relies); }
-  } else S[E_R_ATTENTE] = 0;
-  const d = S[TB + M.dependanceCoeur];
-  if (!graphe && !sites && !chemins && d >= 0 && relies >= 4) {
-    const niveau = d < 0.55 ? 2 : d < 0.70 ? 1 : 0;
-    if (niveau > S[E_R_COEUR]) {
-      S[E_R_COEUR_N] = S[E_R_COEUR_VU] === niveau ? S[E_R_COEUR_N] + 1 : 1; S[E_R_COEUR_VU] = niveau;
-      if (S[E_R_COEUR_N] >= 5) { S[E_R_COEUR] = niveau; reseau(monde, X, T, 'dependanceCoeur', niveau, d); }
-    } else S[E_R_COEUR_N] = 0;
-  } else S[E_R_COEUR_N] = 0;
-  const a = S[TB + M.maillage];
-  if (!graphe && a >= 0 && S[TB + M.noeudsPrincipale] >= 8) {
-    const niveau = a >= 0.2 ? 3 : a >= 0.1 ? 2 : a >= 0.05 ? 1 : 0;
-    if (niveau > S[E_R_MAILLAGE]) {
-      S[E_R_MAIL_N] = S[E_R_MAIL_VU] === niveau ? S[E_R_MAIL_N] + 1 : 1; S[E_R_MAIL_VU] = niveau;
-      if (S[E_R_MAIL_N] >= 5) { S[E_R_MAILLAGE] = niveau; reseau(monde, X, T, 'maillage', niveau, a); }
-    } else S[E_R_MAIL_N] = 0;
-  } else S[E_R_MAIL_N] = 0;
+  const TB = E_TB, relies = S[TB + M.gisementsRelies], d = S[TB + M.dependanceCoeur], a = S[TB + M.maillage], noeuds = S[TB + M.noeudsPrincipale];
+  const T = X.tic, id = X.id, graphe = (X.debordeNoeuds > 0 ? 1 : 0) | (X.debordeSegments > 0 ? 1 : 0), sites = X.sitesDebordeOrg > 0 ? 1 : 0;
+  const chemins = X.debordeTerminaux > 0 ? 1 : 0, essai = X.essaiReseau > 0 ? 1 : 0;
+  // les deux premières passes d'un monde créent l'objet de chaque annonce sans le publier (un littéral jamais exécuté
+  // désoptimise la fonction le jour où il l'est : ici à la première annonce d'une partie, comme dans coeur.js)
+  X.essaiReseau -= essai;
+  // gisements reliés
+  const rN = S[E_R_ATTENTE_N], rAtt = S[E_R_ATTENTE], r0 = S[E_R_RELIES];
+  const okR = ((graphe | sites) === 0 ? 1 : 0) & (relies > r0 ? 1 : 0) & (relies >= 2 ? 1 : 0);
+  const attR = (rN === relies ? rAtt : 0) + 1, recR = okR & (attR >= 3 ? 1 : 0);
+  S[E_R_ATTENTE] = (okR & (attR < 3 ? 1 : 0)) === 1 ? attR : 0; S[E_R_ATTENTE_N] = okR === 1 ? relies : rN; S[E_R_RELIES] = recR === 1 ? relies : r0;
+  publierSi(monde, recR, (recR | essai) === 1 ? { tic: T, type: 'structure', genre: 'reseau', org: id, id: null, numero: 0, structure: null, classe: null, poids: 1, depuis: T, date: T,
+    duree: null, valeurs: { mesure: 'gisementsRelies', niveau: 0, valeur: relies } } : SANS_ANNONCE);
+  // décentralisation (d < 0 : indéfinie, la tenue est interrompue)
+  const cN = S[E_R_COEUR_N], cVu = S[E_R_COEUR_VU], c0 = S[E_R_COEUR], niveauC = (d < 0.55 ? 1 : 0) + (d < 0.70 ? 1 : 0);
+  const montC = ((graphe | sites | chemins) === 0 ? 1 : 0) & (d >= 0 ? 1 : 0) & (relies >= 4 ? 1 : 0) & (niveauC > c0 ? 1 : 0);
+  const nC = (cVu === niveauC ? cN : 0) + 1, recC = montC & (nC >= 5 ? 1 : 0);
+  S[E_R_COEUR_N] = montC === 1 ? nC : 0; S[E_R_COEUR_VU] = montC === 1 ? niveauC : cVu; S[E_R_COEUR] = recC === 1 ? niveauC : c0;
+  publierSi(monde, recC, (recC | essai) === 1 ? { tic: T, type: 'structure', genre: 'reseau', org: id, id: null, numero: 0, structure: null, classe: null, poids: 1, depuis: T, date: T,
+    duree: null, valeurs: { mesure: 'dependanceCoeur', niveau: niveauC, valeur: d } } : SANS_ANNONCE);
+  // maillage
+  const mN = S[E_R_MAIL_N], mVu = S[E_R_MAIL_VU], m0 = S[E_R_MAILLAGE], niveauM = (a >= 0.2 ? 1 : 0) + (a >= 0.1 ? 1 : 0) + (a >= 0.05 ? 1 : 0);
+  const montM = (graphe === 0 ? 1 : 0) & (a >= 0 ? 1 : 0) & (noeuds >= 8 ? 1 : 0) & (niveauM > m0 ? 1 : 0);
+  const nM = (mVu === niveauM ? mN : 0) + 1, recM = montM & (nM >= 5 ? 1 : 0);
+  S[E_R_MAIL_N] = montM === 1 ? nM : 0; S[E_R_MAIL_VU] = montM === 1 ? niveauM : mVu; S[E_R_MAILLAGE] = recM === 1 ? niveauM : m0;
+  publierSi(monde, recM, (recM | essai) === 1 ? { tic: T, type: 'structure', genre: 'reseau', org: id, id: null, numero: 0, structure: null, classe: null, poids: 1, depuis: T, date: T,
+    duree: null, valeurs: { mesure: 'maillage', niveau: niveauM, valeur: a } } : SANS_ANNONCE);
 }
-function reseau(monde, X, T, mesure, niveau, valeur) {
-  publier(monde, 'structure', { genre: 'reseau', org: X.id, id: null, numero: 0, structure: null, classe: null, poids: 1, depuis: T, date: T, duree: null,
-    valeurs: { mesure, niveau, valeur } });
-}
+const SANS_ANNONCE = {};   // (ce que publierSi range à l'écart quand il n'y a rien à annoncer)

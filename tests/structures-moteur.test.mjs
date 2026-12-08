@@ -83,12 +83,18 @@ const PARTIE = `
     %FinalizeOptimization();
     return T[1] < T[0] || T[2] < T[1] ? NaN : (T[2] - T[1]) - (T[1] - T[0]);
   };
-  const sans = [], sans300 = []; let tics = 0, passes = 0, structures = 0, corps = 0, ecartees = 0;
+  const sans = [], sans300 = []; let tics = 0, passes = 0, structures = 0, corps = 0, ecartees = 0, apres = 0, nonNuls = 0, octetsApres = 0;
   for (const e of monde.etapes) {
     const f = e.fonction, nom = e.nom;
     e.fonction = m => {
       const n0 = m.evenements.length, x = mesurer(f, m), comptee = x === x;
-      if (nom === 'structures') { passes++; if (comptee && m.evenements.length === n0) { sans.push(x); if (passes <= 300) sans300.push(x); } }
+      if (nom === 'structures') {
+        passes++;
+        if (comptee && m.evenements.length === n0) {
+          sans.push(x); if (passes <= 300) sans300.push(x);
+          else { apres++; if (x > 0) { nonNuls++; octetsApres += x; } }
+        }
+      }
       if (tics >= 3000) return;
       if (!comptee) ecartees++; else if (nom === 'structures') structures += x; else corps += x;
     };
@@ -99,12 +105,13 @@ const PARTIE = `
     if (tics < 3000) { if (x === x) corps += x; else ecartees++; }
     avancer(monde); tics++; monde.evenements.length = 0;
   }
-  const somme = t => t.reduce((x, y) => x + Math.max(0, y), 0);
-  console.log(JSON.stringify({ n300: sans300.length, total300: somme(sans300), n: sans.length, moyenne: somme(sans) / sans.length, structures, corps, ecartees }));
+  const somme = t => t.reduce((x, y) => x + Math.max(0, y), 0), tri = [...sans].sort((x, y) => x - y);
+  console.log(JSON.stringify({ n300: sans300.length, total300: somme(sans300), n: sans.length, moyenne: somme(sans) / sans.length, mediane: tri[tri.length >> 1],
+    apres, nonNuls, octetsApres, structures, corps, ecartees }));
 `;
 
 test('une partie neuve : la passe alloue au plus 1 Kio par passe sans événement sur ses 1 000 premières passes, et presque rien de ce que le tic alloue', () => {
-  const { n300, total300, n, moyenne, structures, corps } = processus(PARTIE);
+  const { n300, total300, n, moyenne, mediane, apres, nonNuls, octetsApres, structures, corps } = processus(PARTIE);
   assert.ok(n300 >= 250 && n >= 800, `${n300} passes sans événement sur les 300 premières, ${n} sur 1 000`);
   // décision 8 c du directeur : au plus 1 Kio par passe en moyenne hors des événements, après la chauffe, sur 1 000 passes
   // (mesuré : de 456 à 485 octets sur 99 essais, dont 53 sous une charge de 5 à 15 et 20 sur deux cœurs ; avant les
@@ -119,6 +126,13 @@ test('une partie neuve : la passe alloue au plus 1 Kio par passe sans événemen
   // le reste du tic allouant de 33,2 à 33,4 Mio ; l'ancienne mesure lui comptait de 43,8 à 84,6 Mio, d'où de 0,45 à
   // 1,32 % ; tolérance : le double du pire du tour 2, 0,86 %, mesuré avec l'ancienne mesure)
   assert.ok(structures <= 0.0172 * corps, `structures ${(structures / 1024).toFixed(0)} Kio, reste du tic ${(corps / 1024).toFixed(0)} Kio`);
+  // zéro allocation par passe (cahier du jalon 1, § 7.4, lot 0b, tâche 12) : la passe sans événement n'alloue rien en
+  // médiane, et plus rien du tout à partir de la 301e passe, quand ont servi les chemins que la chauffe ne prend pas
+  // encore (mesuré : aucun octet sur les 633 passes sans événement qui suivent la 300e, médiane nulle ; avant la tâche,
+  // 15 passes de 400 à 960 octets après la 300e, de 456 à 485 octets par passe en moyenne au début du lot)
+  assert.equal(mediane, 0, `médiane ${mediane} octets par passe sans événement`);
+  assert.ok(apres >= 500, `${apres} passes sans événement après la 300e`);
+  assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout)`);
 });
 
 test('la chauffe du moteur ne change rien à ce que la reconnaissance trouve', () => {

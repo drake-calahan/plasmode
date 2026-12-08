@@ -11,7 +11,9 @@ import { creerCorps, naitre } from './corps.js';
 import { poserGisement } from './sol.js';
 import { placerCoeur } from './coeur.js';
 import { recalculerAttrait } from './intention.js';
-import { organismeDe, celluleValide, refuser } from './commandes.js';
+import { organismeDe, celluleValide, refuser, notionOuverte } from './commandes.js';
+import { trier } from './alea.js';
+import { chargerLieu } from './lieux/charger.js';
 
 /** Les 9 grains de la partie de référence : [x, y, rayon, quantité par cellule]. */
 export const GRAINS9 = [[60, 45, 2, 60], [38, 30, 3, 60], [84, 28, 3, 60], [88, 62, 3, 60], [40, 66, 3, 60], [60, 14, 2, 50], [26, 48, 2, 50], [62, 78, 2, 50], [96, 44, 2, 50]];
@@ -31,6 +33,7 @@ export function boiteRonde(monde, cx, cy, R) {
 export function semer(monde, org, cx, cy, r, { phi = 1.2, m = 1, psi = 1 } = {}) {
   const P = org.P, L = monde.L, H = monde.H;
   if (!(Number.isInteger(r) && r >= 0)) throw new RangeError(`semer : rayon ${r} (un entier positif ou nul)`);
+  if (!(typeof m === 'number' && Number.isFinite(m) && m >= 0)) throw new RangeError(`semer : biomasse ${String(m)} (un nombre fini positif ou nul)`);
   if (!celluleValide(monde, cx, cy)) throw new RangeError(`semer : centre (${cx}, ${cy}) hors de la maille`);
   const centre = cy * L + cx;
   if (monde.mur[centre] || monde.proprio[centre]) throw new Error(`semer : le centre (${cx}, ${cy}) est un mur ou une cellule déjà prise`);
@@ -48,13 +51,17 @@ export function semer(monde, org, cx, cy, r, { phi = 1.2, m = 1, psi = 1 } = {})
  * Commande de scène `{ type: 'viser', org, x, y }` : la cible unique du joueur scripté du prototype (x < 0 : plus de
  * cible). Elle remplace la cible précédente et s'ajoute aux intentions de l'organisme dans son attrait ; à la
  * différence d'une intention, elle n'est pas retirée quand le corps l'atteint (le joueur scripté choisit lui-même
- * quand changer de cible, comme dans le prototype). Refus : ceux de la commande appeler, sauf le mur et la portée.
+ * quand changer de cible, comme dans le prototype). Refus : 'notion fermée' (notion d'outil visee, cahier du jalon 1,
+ * § 3.4), puis ceux de la commande appeler, sauf le mur et la portée.
  */
 export function installerVisee(monde) {
   executeur(monde, 'viser', (m, c) => {
+    if (!notionOuverte(m, 'visee')) { refuser(m, c, 0, 'notion fermée'); return; }
     const org = organismeDe(m, c); if (!org) return;
     if (typeof c.x === 'number' && c.x < 0) org.etat.visee = -1;
-    else if (celluleValide(m, c.x, c.y)) org.etat.visee = c.y * m.L + c.x;
+    // | 0 : un petit entier, même quand x et y arrivent en décimaux entiers (7.0) ; un champ visee qui passerait d'un
+    // petit entier à un décimal changerait la forme de org.etat et désoptimiserait tout ce qui le lit (tâche 12)
+    else if (celluleValide(m, c.x, c.y)) org.etat.visee = (c.y * m.L + c.x) | 0;
     else { refuser(m, c, org.id, 'coordonnées invalides'); return; }
     recalculerAttrait(m, org);
   });
@@ -62,15 +69,18 @@ export function installerVisee(monde) {
 
 /**
  * La scène de référence du prototype : boîte ronde 120 × 90 (rayon 42), 9 grains, corps de 13 cellules, graine 7.
- * `bruitLongueur` : bruit des longueurs d'arêtes du monde (0 : la maille exacte du prototype).
+ * `bruitLongueur` : bruit des longueurs d'arêtes du monde (0 : la maille exacte du prototype). `notions` : les notions
+ * ouvertes (null : toutes celles du J1 ; creerPartie, au lot A, ouvre celles de la table du § 2.2, appel et visee).
+ * `grains` : la liste des grains [x, y, rayon, quantité] (GRAINS9 par défaut ; tools/anisotropie.mjs --tourner y passe
+ * les grains tournés autour du départ, arbitrage 1 du directeur sur le lot 0b).
  * @returns {{ monde, org }} le monde (règles installées, commande `viser` comprise) et l'organisme du joueur.
  */
-export function sceneReference({ graine = 7, surcharges = {}, quota = 1, regles = {}, bruitLongueur = 0 } = {}) {
-  const monde = creerMonde({ largeur: 120, hauteur: 90, graine, nutriments: 1, bruitLongueur });
+export function sceneReference({ graine = 7, surcharges = {}, quota = 1, regles = {}, bruitLongueur = 0, notions = null, grains = GRAINS9 } = {}) {
+  const monde = creerMonde({ largeur: 120, hauteur: 90, graine, nutriments: 1, bruitLongueur, notions });
   installerRegles(monde, regles);
   installerVisee(monde);
   boiteRonde(monde, 60, 45, 42);
-  for (const [x, y, rayon, q] of GRAINS9) poserGisement(monde, { k: 0, x, y, rayon, quantite: q * quota, richesse: 1.5, odorat: 6 });
+  for (const [x, y, rayon, q] of grains) poserGisement(monde, { k: 0, x, y, rayon, quantite: q * quota, richesse: 1.5, odorat: 6 });
   const org = creerCorps(monde, { nom: 'joueur', joueur: true, surcharges });
   semer(monde, org, 60, 45, 2);
   monde.etat.cadre = [16, 1, 105, 90];   // la partie utile de la maille, pour les images
@@ -112,8 +122,8 @@ export function creerJoueurPrototype(monde, org) {
  * Joueur scripté à intentions, pour les scènes à plusieurs organismes ou nutriments : toutes les 2 s (tic de reste
  * `phase`), si l'organisme n'a plus d'intention, il appelle le gisement non épuisé le plus proche d'une de ses cellules
  * dont le centre n'est occupé par aucun organisme. Avec plusieurs nutriments, il va d'abord chercher ceux qu'il n'a
- * encore jamais extraits, puis celui qui lui manque le plus (réserve et stock mobile de son dernier bilan, rapportés à
- * la composition du tissu). Son intention est rappelée si le gisement s'épuise ou si un autre organisme en occupe le
+ * encore jamais extraits, puis celui qui lui manque le plus (réserve et stock mobile du corps, recomptés à la décision,
+ * rapportés à la composition du tissu). Son intention est rappelée si le gisement s'épuise ou si un autre organisme en occupe le
  * centre. Il ne garde rien : il lit le monde.
  */
 export function creerJoueurIntentions(monde, org, { phase = 1 } = {}) {
@@ -124,6 +134,15 @@ export function creerJoueurIntentions(monde, org, { phase = 1 } = {}) {
     return d;
   };
   const libre = g => g && !g.epuise && g.reste > 0 && monde.proprio[centre(g)] === 0;
+  // réserve et stock mobile du nutriment k dans le corps, recomptés depuis le monde à la décision (mineur de la
+  // contre-épreuve, arbitrage 5 du directeur sur la correction du lot A : le joueur ne garde aucun état caché, et un
+  // joueur neuf posé sur un monde restauré décide comme celui qui a joué depuis le début)
+  const stockLibre = k => {
+    const P = org.P, m = monde.m, vol = monde.vol, phi = monde.phi[k], prov = monde.provision[k], cap = P.capacite[k], capV = P.capaciteVeine[k];
+    let mobile = 0, provision = 0;
+    for (let a = 0; a < org.n; a++) { const i = org.liste[a]; mobile += (cap * m[i] + capV * vol[i]) * phi[i]; provision += prov[i]; }
+    return provision + mobile;
+  };
   return {
     tic() {
       if (monde.tic % 20 !== phase || org.n === 0) return;
@@ -134,9 +153,10 @@ export function creerJoueurIntentions(monde, org, { phase = 1 } = {}) {
         if (perdue) soumettre(monde, { type: 'rappeler', org: org.id, tout: true });
         return;
       }
-      const P = org.P, B = E.bilan;
-      const manque = k => E.cumul.extrait[k] === 0 ? -1e18 + k : P.composition[k] > 0 ? (B.provision[k] + B.mobile[k]) / P.composition[k] : 1e18;
-      const nutriments = [...Array(monde.K).keys()].filter(k => G.some(g => libre(g) && g.k === k)).sort((a, b) => manque(a) - manque(b) || a - b);
+      const P = org.P;
+      const manque = k => E.cumul.extrait[k] === 0 ? -1e18 + k : P.composition[k] > 0 ? stockLibre(k) / P.composition[k] : 1e18;
+      // (trier : par manque croissant, deux manques égaux dans l'ordre des nutriments, le même résultat sur tout moteur)
+      const nutriments = trier([...Array(monde.K).keys()].filter(k => G.some(g => libre(g) && g.k === k)), manque);
       if (nutriments.length === 0) return;
       let best = null, bd = 1e18;
       for (const g of G) { if (!libre(g) || g.k !== nutriments[0]) continue; const d = distance2(g); if (d < bd) { bd = d; best = g; } }
@@ -148,11 +168,11 @@ export function creerJoueurIntentions(monde, org, { phase = 1 } = {}) {
 /**
  * Deux organismes dans la boîte ronde aux 9 grains de la partie de référence : l'un part de l'ouest, l'autre de l'est,
  * chacun avec son joueur scripté à intentions. Une cellule de l'autre organisme est un obstacle, comme un mur.
- * `surcharges2` : paramètres du second (les mêmes que le premier par défaut).
+ * `surcharges2` : paramètres du second (les mêmes que le premier par défaut). `bruitLongueur` : celui du monde (monde.js).
  * @returns {{ monde, orgs, joueurs }}
  */
-export function sceneDeuxOrganismes({ graine = 7, surcharges = {}, surcharges2 = surcharges, regles = {} } = {}) {
-  const monde = creerMonde({ largeur: 120, hauteur: 90, graine, nutriments: 1 });
+export function sceneDeuxOrganismes({ graine = 7, surcharges = {}, surcharges2 = surcharges, regles = {}, bruitLongueur = 0 } = {}) {
+  const monde = creerMonde({ largeur: 120, hauteur: 90, graine, nutriments: 1, bruitLongueur });
   installerRegles(monde, regles);
   boiteRonde(monde, 60, 45, 42);
   for (const [x, y, rayon, q] of GRAINS9) poserGisement(monde, { k: 0, x, y, rayon, quantite: q, richesse: 1.5, odorat: 6 });
@@ -201,12 +221,137 @@ export function sceneCordon({ graine = 7, deuxGisements = false, surcharges = {}
   installerRegles(monde, regles);
   poserGisement(monde, { k: 0, x: 68, y: 20, rayon: 3, quantite: 1e7, richesse: 1.5, odorat: 0 });
   if (deuxGisements) poserGisement(monde, { k: 0, x: 22, y: 20, rayon: 3, quantite: 1e7, richesse: 1.5, odorat: 0 });
-  const org = creerCorps(monde, { nom: 'cordon', joueur: true, surcharges: { gExploratrice: 0, coeurMobile: 0, ...surcharges } });
+  const org = creerCorps(monde, { nom: 'cordon', joueur: true, surcharges: { gExploratrice: 0, faimCoeur: -1, ...surcharges } });
   for (let y = 15; y <= 25; y++) for (let x = 20; x <= 71; x++) {
     const i = y * monde.L + x;
     if (naitre(monde, org, i, 0.5)) { monde.phi[0][i] = 0.8; monde.provision[0][i] = org.P.capaciteReserve[0] * 0.5 * 0.8; }
   }
   placerCoeur(monde, org, 20 * monde.L + 22);
   monde.etat.cadre = [14, 8, 78, 33];
+  return { monde, org };
+}
+
+/**
+ * Le disque nourri de J1-27 (cahier du jalon 1, § 2.2) : les `cellules` cellules libres les plus proches du centre
+ * d'une maille de 26 × 26, rangées par (dx² + dy², indice), de biomasse 1, posées sur un gisement inépuisable de richesse
+ * `phi` qui tient leur concentration et leurs réserves vers ce niveau (φ ≈ 0,8) ; tout le reste de la maille est mur,
+ * si bien qu'aucune pointe ne trouve de voisine libre et que le disque garde ses cellules. Concentration de départ
+ * `phi`, réserves au niveau `phi` de leur capacité ordinaire ; cœur au centre ; acte `acte` (1 : plafond du trésor
+ * [60, 0, 0], monde.etat.acte, coeur.js). `bruitLongueur` : bruit des longueurs d'arêtes, tiré à la graine (0,15 par
+ * défaut, la valeur du jeu : la graine change la partie, arbitrage 6 du directeur sur le lot 0a ; 0 : la maille exacte).
+ * @returns {{ monde, org }}
+ */
+export function sceneDisqueNourri({ graine = 1, cellules = 200, phi = 0.8, acte = 1, surcharges = {}, regles = {}, bruitLongueur = 0.15 } = {}) {
+  const cote = 26, c = cote >> 1, monde = creerMonde({ largeur: cote, hauteur: cote, graine, nutriments: 1, bruitLongueur });
+  installerRegles(monde, regles);
+  monde.etat.acte = acte;
+  // les cellules de la maille (hors du bord) par carré de la distance au centre, puis par indice croissant : celles des
+  // plus petits carrés, et au carré du seuil les premières par indice, jusqu'à en avoir `cellules`
+  const d2 = i => { const x = i % cote - c, y = ((i / cote) | 0) - c; return x * x + y * y; }, dedans = i => i % cote > 0 && i % cote < cote - 1 && i >= cote && i < monde.N - cote;
+  const parCarre = new Int32Array(2 * cote * cote);
+  for (let i = 0; i < monde.N; i++) if (dedans(i)) parCarre[d2(i)]++;
+  let seuil = 0, avant = 0;
+  while (avant + parCarre[seuil] < cellules) avant += parCarre[seuil++];
+  const pris = new Uint8Array(monde.N);
+  for (let i = 0, auSeuil = 0; i < monde.N; i++) {
+    if (!dedans(i)) continue;
+    const d = d2(i);
+    if (d < seuil || (d === seuil && auSeuil++ < cellules - avant)) pris[i] = 1;
+  }
+  for (let i = 0; i < monde.N; i++) if (!pris[i]) monde.mur[i] = 1;
+  poserGisement(monde, { k: 0, x: c, y: c, rayon: cote, quantite: 1e4, richesse: phi, odorat: 0 });
+  const org = creerCorps(monde, { nom: 'disque', joueur: true, surcharges });
+  for (let i = 0; i < monde.N; i++) {
+    if (!pris[i] || !naitre(monde, org, i, 1)) continue;
+    monde.phi[0][i] = phi; monde.provision[0][i] = org.P.capaciteReserve[0] * phi;
+  }
+  placerCoeur(monde, org, c * cote + c);
+  monde.etat.cadre = [0, 0, cote, cote];
+  return { monde, org };
+}
+
+/**
+ * La scène `barre` de J1-09 (cahier du jalon 1, § 2.2 et § 2.3) : une maille de 60 × 20, toute en murs sauf une barre de
+ * 40 × 5 (x de 10 à 49, y de 8 à 12) ; la goutte de 200 cellules la remplit et le cœur est en (12, 10) ; aucun gisement ;
+ * la notion « coupe » seule ouverte ; acte I (plafond du trésor [60, 0, 0], 2 jetons) ; maille exacte (bruitLongueur 0).
+ * Les cellules de la goutte sont celles du départ d'un lieu (§ 4.3) : biomasse 0,6, φ 0,5, réserve 0,5·capR·m de chaque
+ * nutriment, ne0 = −(i mod 4) (les notes des pointes étalées sur quatre tics), trésor 0. Les coupes passent par le
+ * journal (soumettre) : coupe A de (44, 8) à (44, 12), qui laisse 20 cellules sans cœur ; coupe B de (22, 8) à (22, 12),
+ * qui en laisse 55 avec le cœur et 130 sans.
+ * @returns {{ monde, org }}
+ */
+export function sceneBarre({ graine = 1, surcharges = {}, regles = {} } = {}) {
+  const monde = creerMonde({ largeur: 60, hauteur: 20, graine, nutriments: 1, notions: ['coupe'] });
+  installerRegles(monde, regles);
+  monde.etat.acte = 1;
+  const L = monde.L;
+  for (let i = 0; i < monde.N; i++) { const x = i % L, y = (i / L) | 0; if (x < 10 || x > 49 || y < 8 || y > 12) monde.mur[i] = 1; }
+  const org = creerCorps(monde, { nom: 'barre', joueur: true, surcharges }), P = org.P;
+  // la goutte : les 200 cellules libres les plus proches du départ, rangées par (dx² + dy², indice) ; ici toute la barre
+  const libres = [];
+  for (let i = 0; i < monde.N; i++) if (!monde.mur[i]) libres.push(i);
+  const goutte = trier(libres, i => { const dx = i % L - 12, dy = ((i / L) | 0) - 10; return dx * dx + dy * dy; }).slice(0, 200);
+  for (const i of goutte) {
+    if (!naitre(monde, org, i, 0.6)) continue;
+    monde.ne[i] = monde.tic - (i % 4);
+    for (let k = 0; k < monde.K; k++) { monde.phi[k][i] = 0.5; monde.provision[k][i] = 0.5 * P.capaciteReserve[k] * 0.6; }
+  }
+  placerCoeur(monde, org, 10 * L + 12);
+  monde.etat.cadre = [0, 0, 60, 20];
+  return { monde, org };
+}
+
+/** Le flocon cible de la scène `appel` (J1-03) : 13 cellules (rayon 2) en (92, 52), à 40 cellules du centre. */
+export const CIBLE_APPEL = Object.freeze({ x: 92, y: 52 });
+
+/**
+ * La scène `appel` de J1-03 (cahier du jalon 1, § 2.2 et § 2.3) : la boîte d'Éveil (maille 104 × 104, boîte ronde de
+ * centre (52, 52) et de rayon 50) ; F0 d'Éveil sous la goutte (§ 4.2, mêmes données : rayon 2, 23 S par cellule, richesse
+ * 1,5, odorat 6 ; arbitrage 1 du directeur sur le rapport du lot A : sans lui, la goutte meurt de faim avant tout contact
+ * et la scène mesure la faim, pas l'Appel) ; le flocon cible de 13 cellules (rayon 2) en (92, 52), à 40 cellules du
+ * centre, 55 S par cellule (715 S), richesse 1,5, odorat 6 ; la goutte de 40 cellules au centre (§ 4.3) ; acte I,
+ * Curiosité 1, notion « appel » seule ; maille exacte (bruitLongueur 0) ; ni fin datée ni objectif. Chargée comme un lieu :
+ * F0 porte le numéro 0 du lieu, le flocon cible le numéro 1 (cibleAppel rend son numéro dans le monde).
+ * @returns {{ monde, org }}
+ */
+export function sceneAppel({ graine = 1, bruitLongueur = 0 } = {}) {
+  const monde = chargerLieu({
+    nom: 'appel', refLieu: 2000, acte: 1, largeur: 104, hauteur: 104,
+    murs: { boiteRonde: { cx: 52, cy: 52, rayon: 50 } }, depart: { x: 52, y: 52 }, goutte: 40,
+    gisements: [
+      { numero: 0, x: 52, y: 52, rayon: 2, parCellule: 23, richesse10: 15, odorat: 6 },
+      { numero: 1, x: CIBLE_APPEL.x, y: CIBLE_APPEL.y, rayon: 2, parCellule: 55, richesse10: 15, odorat: 6 },
+    ],
+    notions: ['appel'], fin: null, objectif: null, observateur: null, vigilanceDepart: 0, curiositeDepart: 1, zonesCachees: [],
+  }, { graine, bruitLongueur });
+  return { monde, org: monde.organismes[1] };
+}
+
+/** Le numéro, dans le monde (monde.gisement), du flocon cible de la scène `appel` ; −1 s'il n'y est pas. */
+export function cibleAppel(monde) {
+  for (const g of monde.etat.gisements) if (g && g.x === CIBLE_APPEL.x && g.y === CIBLE_APPEL.y) return g.numero;
+  return -1;
+}
+
+/**
+ * La scène `disque` (§ 2.2), déplacée de tools/perf.mjs : un corps en disque d'environ `cellules` cellules (φ 1,2,
+ * réserve pleine) dans une boîte ronde de 10 cellules de plus de rayon, 6 gisements de rayon 3 (60 S par cellule) à 0,6 R
+ * du centre, nutriments alternés sur K ; maille exacte. `regles` : options d'installerRegles ; graine 11 par défaut (celle
+ * des mesures de temps du J0).
+ * @returns {{ monde, org }}
+ */
+export function sceneDisque(cellules, K, surcharges = {}, regles = {}, graine = 11) {
+  const R = Math.round(Math.sqrt(cellules / Math.PI)), cote = 2 * R + 24, c = cote >> 1;
+  const monde = creerMonde({ largeur: cote, hauteur: cote, graine, nutriments: K });
+  installerRegles(monde, regles);
+  boiteRonde(monde, c, c, R + 10);
+  // les 6 gisements aux angles g·60° (cosinus et sinus exacts : la logique n'appelle pas Math.cos, alea.js)
+  const s3 = Math.sqrt(3) / 2, COS = [1, 0.5, -0.5, -1, -0.5, 0.5], SIN = [0, s3, s3, 0, -s3, -s3];
+  for (let g = 0; g < 6; g++) {
+    const x = Math.round(c + 0.6 * R * COS[g]), y = Math.round(c + 0.6 * R * SIN[g]);
+    poserGisement(monde, { k: g % K, x, y, rayon: 3, quantite: 60, richesse: 1.5, odorat: 6 });
+  }
+  const org = creerCorps(monde, { nom: 'disque', joueur: true, surcharges });
+  semer(monde, org, c, c, R, { phi: 1.2, psi: 1 });
   return { monde, org };
 }

@@ -148,7 +148,11 @@ export function faces(monde, X) {
         while (sp) {
           const c = pile[--sp]; aire++; sx += c % L; sy += (c / L) | 0;
           if (mur[c]) nmur++; else if (proprio[c] === id) corps++; else if (proprio[c] !== 0) rival++; else vide++;
-          const g = gis[c]; if (g > 0 && g <= nIdx && gVivant[siteGis[g]]) { for (let qq = 0; qq < K; qq++) if (reserve[qq][c] > 0) { fd++; break; } }
+          // nourriture : une cellule d'un gisement vivant qui garde de la réserve ; lu sans branche (la première face qui
+          // enferme un gisement désoptimisait faces : scène de croissance, tic 7 300 ; cahier du jalon 1, § 7.4, tâche 12)
+          const g = gis[c], ok = (g > 0 ? 1 : 0) & (g <= nIdx ? 1 : 0), sg = siteGis[ok === 1 ? g : 0], viv = (sg >= 0 ? 1 : 0) & gVivant[sg >= 0 ? sg : 0];
+          let garde = 0; for (let qq = 0; qq < K; qq++) garde |= reserve[qq][c] > 0 ? 1 : 0;
+          fd += ok & viv & garde;
           let r;
           r = c - L; if (!m[r] && !face[r]) { face[r] = f; pile[sp++] = r; }
           r = c + L; if (!m[r] && !face[r]) { face[r] = f; pile[sp++] = r; }
@@ -176,7 +180,9 @@ export function faces(monde, X) {
 
 // Composantes du corps : deux cellules de l'organisme sont liées si l'arête qui les joint vit (D > 0) ; c'est le
 // voisinage 8-connexe du prototype tant que toutes les arêtes entre cellules voisines d'un organisme vivent, et cela
-// reste juste si le corps ferme certaines arêtes (diagonales au coin d'un mur). Refait à chaque passe.
+// reste juste si le corps ferme certaines arêtes (diagonales au coin d'un mur). Refait à chaque passe. Puis les
+// composantes qui portent un cœur (un élément de coeurs[] : cœur de départ, cœur provisoire ; les relais, quand il y en
+// aura) : celles qui n'en portent aucun sont les Fragments (tissus.js ; cahier du jalon 1, § 7.4, tâche 11).
 export function corps(monde, X) {
   const { cellules, cLab, pile, cTaille, cSx, cSy, vDecal, aDecal } = X, n = X.nCellules, D = monde.D, L = X.L, proprio = monde.proprio, id = X.id;
   for (let a = 0; a < n; a++) cLab[cellules[a]] = -1;
@@ -193,4 +199,12 @@ export function corps(monde, X) {
     cTaille[c] = taille; cSx[c] = sx / taille; cSy[c] = sy / taille; if (best < 0 || taille > cTaille[best]) best = c;
   }
   X.nCompCorps = nc; X.corpsPrincipal = best; X.biomasse = masse;
+  const cC = X.cCoeur, org = monde.organismes[id], coeurs = org && org.etat ? org.etat.coeurs : null, N = monde.N;
+  for (let c = 0; c < nc; c++) cC[c] = 0;
+  let avec = 0;
+  if (coeurs) for (let h = 0; h < coeurs.length; h++) {
+    const c = coeurs[h].cellule; if (!(c >= 0 && c < N) || proprio[c] !== id) continue;
+    const k = cLab[c]; avec += cC[k] === 0 ? 1 : 0; cC[k] = 1;
+  }
+  X.nCompCoeur = avec;
 }

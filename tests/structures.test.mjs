@@ -264,7 +264,8 @@ test('structures : deux gisements collés sont un seul site, un seul nœud (cycl
 });
 
 // gisements collés sans veine propre ou par un seul coin : des gisements qui se touchent (une cellule de l'un voisine
-// d'une cellule de l'autre, en 8-connexité) sont un seul site, un seul nœud — les grains du prototype — même quand l'un
+// d'une cellule de l'autre, en 8-connexité) sont un seul site, un seul nœud — comme des grains du prototype, qui suivaient
+// pourtant la nourriture et non la carte (essai suivant) — même quand l'un
 // d'eux n'est pas ancré ; une diagonale au coin d'un mur ne les colle pas
 const types = r => r.structures.map(s => s.id.replace(/[0-9]+$/, '')).sort().join(' ');
 test('structures : gisements collés (chaîne de trois sans veine au milieu, contact par un coin) : un seul site, le cycle passe par eux, ni pont ni charnière', () => {
@@ -307,6 +308,23 @@ test('structures : gisements collés (chaîne de trois sans veine au milieu, con
   d = coin(false); r = passer(d, 14); assert.equal(types(r), 'B T T');
   d.monde.mur[21 * d.monde.L + 21] = 1; r = passer(d, 6);
   assert.notEqual(d.X.siteGis[1], d.X.siteGis[2], 'mur posé : deux sites'); assert.equal(r.tableau.cycles, 0, 'mur posé : plus de cycle');
+});
+
+// décision du directeur (cahier du jalon 1, § 7.4, restes du contrôle des structures) : un gisement épuisé reste un site
+// et son amas ne change pas — les sites suivent la carte des gisements, pas la nourriture (le prototype, dont les grains
+// suivaient la nourriture, coupait la même chaîne au milieu épuisé en T1 T2 P1 P2 PA1)
+test('structures : un gisement épuisé reste un site et son amas ne change pas (chaîne G1 – G2 – G3 au milieu épuisé : deux troncs et une boucle)', () => {
+  const d = mondeDessin(), { monde } = d; grain(d, 20, 20); grain(d, 24, 20); grain(d, 28, 20); grain(d, 24, 50); coeur(d, 24, 50);
+  veine(d, [[20, 20], [10, 35], [24, 50]], 40, 1); veine(d, [[28, 20], [38, 35], [24, 50]], 40, 1);
+  let r = passer(d, 14); assert.equal(types(r), 'B T T', `avant l'épuisement : ${r.structures.map(s => s.id)}`);
+  const avant = r.structures.map(s => s.id).sort();
+  let n = 0; for (let i = 0; i < monde.N; i++) if (monde.gisement[i] === 2) { for (let k = 0; k < monde.K; k++) monde.reserve[k][i] = 0; n++; }
+  assert.ok(n > 0, 'G2 a des cellules');
+  r = passer(d, 30); const X = d.X;
+  assert.ok(X.siteGis[1] === X.siteGis[2] && X.siteGis[2] === X.siteGis[3], 'G1, G2 épuisé et G3 : un seul site');
+  assert.equal(r.tableau.cycles, 1, 'le cycle passe encore par la chaîne');
+  assert.deepEqual(r.structures.map(s => s.id).sort(), avant, `mêmes structures, mêmes noms : ${r.structures.map(s => s.id)}`);
+  assert.equal(d.evenements.filter(e => e.genre === 'fin').length, 0, 'aucune fin');
 });
 
 // deux veines de part et d'autre d'un mur mince en diagonale (escalier x + y = 90) : leurs cellules se touchent en

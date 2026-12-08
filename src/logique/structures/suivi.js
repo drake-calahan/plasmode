@@ -8,7 +8,8 @@
 //      candidats puis des pistes) ;
 //   2. les candidats forts restants ouvrent des pistes ;
 //   3. bilan de chaque piste : confirmation (annonce) après `confirme` observations fortes et la tenue du type, sursis
-//      (long pour les types à éclipses, court sinon), mémoire latente, reprise d'identité, changement de classe, fin ;
+//      (le même pour tous les types : D5), mémoire latente, fin immédiate d'une structure absente coupée ou morte (D5),
+//      reprise d'identité, changement de classe, fin ;
 //      une structure finie reste une piste éteinte (invisible, jamais appariée) dont le nom est réservé `memoireNom`
 //      passes : la même structure qui revient (même clé, ou `renom` de chaque empreinte à une cellule près) le reprend.
 // Puis les démentis (deux structures contraires visibles — coupe et boucle, tronc et empreinte — ne sont jamais
@@ -21,12 +22,11 @@
 // attend une passe complète (le débordement peut la cacher sans qu'elle ait disparu), elle garde donc son identité si
 // elle revient. Une piste non confirmée (invisible) attend telle quelle.
 
-import { publier } from '../monde.js';
 import { NA, NT, TYPES, T_TRONC, T_BOUCLE, T_EMPREINTE, T_FRAGMENT, valeurAttribut, attribut } from './types.js';
 import {
   E_NPISTES, E_NCELLULES, E_COMPTEUR, E_PREMIER, NF, P_TYPE, P_NUM, P_T0, P_TVU, P_VUES, P_FORTES, P_MANQUES, P_CONFIRME,
   P_LATENT, P_VU, P_ABSORBE, P_FINI, P_CLE, P_CLASSE, P_CLASSE_VUE, P_CLASSE_N, P_CLASSE_OBS, P_PART, P_FLUX, P_FLUX_REF, P_TABSENT,
-  P_DEB, P_N, P_FORT, P_CAND, P_ETEINTE, P_A,
+  P_DEB, P_N, P_FORT, P_CAND, P_ETEINTE, P_VIVANTES, P_A,
 } from './etat.js';
 
 const STAMP_MAX = 1 << 30;
@@ -43,7 +43,7 @@ export function suivre(monde, X, org) {
     bilan(monde, X, org, ty);
   }
   if (X.P.dementis) dementir(X, org);
-  compacter(X, org);
+  compacter(monde, X, org);
 }
 
 // ------------------------------------------------------------------------------------------------- appariement
@@ -60,8 +60,10 @@ function peindre(X, q, r, st, val) {
   const carteSt = X.carteSt, carteVal = X.carteVal;
   if (r === 0) { carteSt[q] = st; carteVal[q] = val; return; }
   if (r === 1) { const o8 = X.o8; carteSt[q] = st; carteVal[q] = val; for (let d = 0; d < 8; d++) { const z = q + o8[d]; carteSt[z] = st; carteVal[z] = val; } return; }
-  const L = X.L, H = X.H, x = q % L, y = (q / L) | 0;
-  const xa = x - r < 0 ? 0 : x - r, xb = x + r > L - 1 ? L - 1 : x + r, ya = y - r < 0 ? 0 : y - r, yb = y + r > H - 1 ? H - 1 : y + r;
+  // (bornes calculées à chaque appel, puis choisies : au bord droit ou au bord bas de la maille, la première dilatation
+  // désoptimisait l'appariement, qui ne l'avait jamais vue — graphe gélosé, cahier du jalon 1, § 7.4, lot 0b, tâche 12)
+  const L1 = X.L - 1, H1 = X.H - 1, x = q % X.L, y = (q / X.L) | 0, x0 = x - r, x1 = x + r, y0 = y - r, y1 = y + r;
+  const xa = x0 < 0 ? 0 : x0, xb = x1 > L1 ? L1 : x1, ya = y0 < 0 ? 0 : y0, yb = y1 > H1 ? H1 : y1, L = X.L;
   for (let yy = ya; yy <= yb; yy++) for (let xx = xa; xx <= xb; xx++) { const z = yy * L + xx; carteSt[z] = st; carteVal[z] = val; }
 }
 function tamponCarte(X) { let st = ++X.stCarte; if (st >= STAMP_MAX) { X.carteSt.fill(0); st = X.stCarte = 1; } return st; }
@@ -158,9 +160,12 @@ function reprendre(X, org, ty, k) {
     empreinteDe(X, org, q, EMP_Q);
     const st = tamponCarte(X), tq = EMP_Q.t, dq = EMP_Q.deb, nq = EMP_Q.n;
     for (let a = 0; a < nq; a++) peindre(X, tq[dq + a], r, st, 1);
-    let n = 0; for (let a = 0; a < npc; a++) if (carteSt[tp[dp + a]] === st) n++;
-    const mn = npc < nq ? npc : nq;
-    if (n >= rep * mn && n > meilleurV) { meilleure = q; meilleurV = n; }
+    // le compte et le choix sans branche : la chauffe ne fait aucune reprise depuis la tâche 13 du lot 0b (son avancée
+    // finit et renaît), et la première reprise d'une partie désoptimisait reprendre (partie de référence graine 8, tic
+    // 2 200 : un compte qui n'avait jamais été incrémenté)
+    let n = 0; for (let a = 0; a < npc; a++) n += carteSt[tp[dp + a]] === st ? 1 : 0;
+    const mn = npc < nq ? npc : nq, mieux = (n >= rep * mn ? 1 : 0) & (n > meilleurV ? 1 : 0);
+    meilleure = mieux === 1 ? q : meilleure; meilleurV = mieux === 1 ? n : meilleurV;
   }
   return meilleure;
 }
@@ -177,7 +182,8 @@ function renommer(X, org, ty, k) {
   for (let q = 0; q < np; q++) {
     const b = q * NF;
     if (q === k || Pi[b + P_TYPE] !== ty || !Pi[b + P_ETEINTE] || Pi[b + P_ABSORBE] || Pi[b + P_FINI]) continue;
-    if (cle) { if (Pi[b + P_CLE] === Pi[k * NF + P_CLE]) { meilleure = q; break; } continue; }
+    const memeCle = Pi[b + P_CLE] === Pi[k * NF + P_CLE];      // lu pour tous les types (le premier delta renommé d'une partie ne désoptimise rien)
+    if (cle) { if (memeCle) { meilleure = q; break; } continue; }
     empreinteDe(X, org, q, EMP_Q);
     const tq = EMP_Q.t, dq = EMP_Q.deb, nq = EMP_Q.n;
     let st = tamponCarte(X); for (let a = 0; a < nq; a++) peindre(X, tq[dq + a], 1, st, 1);
@@ -190,10 +196,16 @@ function renommer(X, org, ty, k) {
   return meilleure;
 }
 
+// Sursis selon D5 (cahier du jalon 1, § 7.4, lot 0b, tâche 13) : une structure annoncée et absente reste visible tant que
+// son absence ne dépasse pas `sursis` passes (10), quel que soit son type ; latente ensuite jusqu'à sursis + memoire passes
+// (25 ; sursis + memoireCoupe pour Pont et Charnière, 55), elle finit au-delà, datée de sa dernière observation. Elle finit
+// aussitôt, datée de même, si une cellule de son empreinte est morte ou si une arête entre deux de ses cellules a été coupée
+// depuis cette observation (coupee). Les démentis restent (dementir). La révision 3 gardait 4 passes de sursis pour les
+// types autres que Tronc, Pont et Charnière, et remettait la fin immédiate au J2 : D5 l'emporte.
 function bilan(monde, X, org, ty) {
   const P = X.P, S = org.structEtat, Pi = org.structPistes, np = S[E_NPISTES], T = X.tic, dt = monde.dt, Ty = TYPES[ty];
-  const grace = Ty.eclipses ? P.sursis : P.sursisCourt, limite = grace + (Ty.coupe ? P.memoireCoupe : P.memoire), tenue = Math.round((Ty.lent ? P.tenue : P.dureeMin) / dt);
-  const finCourte = Math.round(P.finCourte / dt), deborde = X.debordeType[ty] !== 0, lam = P.troncLissage;
+  const grace = P.sursis, limite = grace + (Ty.coupe ? P.memoireCoupe : P.memoire), tenue = Math.round((Ty.lent ? P.tenue : P.dureeMin) / dt);
+  const finCourte = Math.round(P.finCourte / dt), deborde = X.debordeType[ty] !== 0, lam = P.troncLissage, imm = P.finImmediate !== 0;
   for (let k = 0; k < np; k++) {
     const b = k * NF; if (Pi[b + P_TYPE] !== ty || Pi[b + P_ABSORBE] || Pi[b + P_FINI]) continue;
     if (Pi[b + P_ETEINTE]) { if (++Pi[b + P_MANQUES] > limite + P.memoireNom) Pi[b + P_FINI] = 1; continue; }   // nom oublié
@@ -211,9 +223,10 @@ function bilan(monde, X, org, ty) {
     }
     if (vu) { Pi[b + P_TVU] = T; Pi[b + P_VUES]++; if (Pi[b + P_FORT]) Pi[b + P_FORTES]++; Pi[b + P_MANQUES] = 0; }
     if (deborde) {                      // détection incomplète : l'absence d'une structure annoncée compte (elle quitte la
-      if (!vu && Pi[b + P_CONFIRME]) {  // liste visible après le sursis), sa fin attend une passe complète ; une piste non
-        Pi[b + P_MANQUES]++;            // confirmée (invisible) attend telle quelle
-        if (Pi[b + P_MANQUES] > grace && !Pi[b + P_LATENT]) { Pi[b + P_LATENT] = 1; Pi[b + P_TABSENT] = Pi[b + P_TVU]; }
+      if (!vu && Pi[b + P_CONFIRME]) {  // liste visible après le sursis, ou aussitôt si elle a été coupée), sa fin attend une
+        Pi[b + P_MANQUES]++;            // passe complète ; une piste non confirmée (invisible) attend telle quelle
+        const coupe = imm && coupee(monde, X, org, k);
+        if ((Pi[b + P_MANQUES] > grace || coupe) && !Pi[b + P_LATENT]) { Pi[b + P_LATENT] = 1; Pi[b + P_TABSENT] = Pi[b + P_TVU]; }
       }
       continue;
     }
@@ -223,8 +236,9 @@ function bilan(monde, X, org, ty) {
     }
     if (!vu) {
       Pi[b + P_MANQUES]++;
-      if (Pi[b + P_CONFIRME] && Pi[b + P_MANQUES] > grace && !Pi[b + P_LATENT]) { Pi[b + P_LATENT] = 1; Pi[b + P_TABSENT] = Pi[b + P_TVU]; }
-      if (!Pi[b + P_CONFIRME] || Pi[b + P_MANQUES] > limite) {
+      const confirmee = Pi[b + P_CONFIRME] !== 0, coupe = confirmee && imm && coupee(monde, X, org, k);
+      if (confirmee && Pi[b + P_MANQUES] > grace && !Pi[b + P_LATENT]) { Pi[b + P_LATENT] = 1; Pi[b + P_TABSENT] = Pi[b + P_TVU]; }
+      if (!confirmee || Pi[b + P_MANQUES] > limite || coupe) {
         if (Pi[b + P_CONFIRME]) {        // la fin est datée de la dernière observation, et sa durée aussi
           const vie = Pi[b + P_TVU] - Pi[b + P_T0];
           evenement(monde, X, org, 'fin', vie < finCourte ? 3 : Ty.poids, ty, b, Pi[b + P_TVU], vie * dt, 'cause', ty === T_FRAGMENT ? causeFragment(monde, X, org, k) : null);
@@ -266,23 +280,59 @@ function bilan(monde, X, org, ty) {
   }
 }
 
+// Fin immédiate (D5) : la piste k, absente, a-t-elle perdu depuis sa dernière observation (P_TVU) une cellule ou une arête
+// de son empreinte rangée ? Une cellule est morte si elle n'est plus à l'organisme ou si elle y est née de nouveau
+// (monde.ne > P_TVU) : le compte des cellules de l'empreinte qui étaient à l'organisme, nées au plus tard à P_TVU, ne peut
+// que baisser, et il baisse dès que l'une d'elles meurt (P_VIVANTES, fait au rangement ; une cellule de site qui n'était
+// pas au corps n'y compte pas). Une arête est coupée si elle s'est fermée : entre deux cellules vivantes de l'organisme,
+// un côté reste ouvert (les murs ne changent pas), une diagonale se ferme quand une cellule d'un autre organisme prend
+// l'un de ses coins (monde.js, fermerCoins) — née depuis l'observation, alors que l'autre coin n'en était pas une. Tout est
+// lu sans court-circuit : la première structure coupée d'une partie ne désoptimise pas le suivi.
+function coupee(monde, X, org, k) {
+  const Pi = org.structPistes, Ce = org.structCellules, b = k * NF, d0 = Pi[b + P_DEB], n = Pi[b + P_N], tvu = Pi[b + P_TVU];
+  const proprio = monde.proprio, ne = monde.ne, voisin = monde.voisin, pasX = monde.pasX, pasY = monde.pasY, id = X.id, carteSt = X.carteSt;
+  const st = tamponCarte(X); let viv = 0, coupe = 0;
+  for (let a = 0; a < n; a++) {
+    const i = Ce[d0 + a], v = (proprio[i] === id ? 1 : 0) & (ne[i] <= tvu ? 1 : 0);
+    viv += v; carteSt[i] = v === 1 ? st : carteSt[i];
+  }
+  for (let a = 0; a < n; a++) {
+    const i = Ce[d0 + a]; if (carteSt[i] !== st) continue;
+    for (let d = 4; d < 8; d += 3) {                 // diagonales SE (4) et NE (7) : chaque paire de cellules une fois
+      if (carteSt[i + voisin[d]] !== st) continue;
+      const ca = i + pasX[d], cb = i + pasY[d], pa = proprio[ca], pb = proprio[cb];
+      const ra = (pa !== 0 ? 1 : 0) & (pa !== id ? 1 : 0), rb = (pb !== 0 ? 1 : 0) & (pb !== id ? 1 : 0);
+      const na = ne[ca] > tvu ? 1 : 0, nb = ne[cb] > tvu ? 1 : 0;
+      coupe |= ((ra & na) | (rb & nb)) & (((ra & (1 - na)) | (rb & (1 - nb))) ^ 1);
+    }
+  }
+  return ((viv < Pi[b + P_VIVANTES] ? 1 : 0) | coupe) !== 0;
+}
+
 // Démentis, après le bilan de tous les types : deux structures contraires visibles ne sont jamais affichées l'une sur
 // l'autre — une coupe (pont, charnière) et une boucle (une cellule est sur un cycle ou sur un pont, jamais les deux), un
 // tronc et une empreinte (une veine porte, ou ne porte plus). Quand l'une est observée à cette passe et que l'autre, en
 // sursis, est sur ses cellules, celle en sursis quitte la liste aussitôt (latente, comme au bout du sursis ; elle garde son
 // identité, sans événement). « Sur ses cellules » : une cellule commune, ou bien l'empreinte rangée, dilatée comme pour
 // l'appariement, couvre au moins `recouvrement` de la plus petite des deux empreintes (squelette décalé d'une cellule ;
-// une charnière n'a qu'une cellule, celle de son nœud, qui n'est la cellule d'aucun segment). La cellule du nœud d'un
-// gisement (son centre arrondi) tient lieu du nœud, c'est-à-dire du disque entier : c'est lui que traverse une boucle,
-// dont les segments commencent au bord du disque, à plus de deux cellules du centre dès le rayon 2 ; elle est couverte
-// (ou commune) dès qu'une cellule du disque l'est. Une charnière et une boucle observées toutes deux restent affichées
+// une charnière n'a qu'une cellule, celle de son nœud, qui n'est la cellule d'aucun segment). Une cellule d'un nœud tient
+// lieu du nœud entier, c'est-à-dire de toutes ses cellules (etendre) : le disque d'un gisement, dont la cellule du nœud
+// est le centre arrondi (une boucle le traverse, ses segments commencent au bord du disque, à plus de deux cellules du
+// centre dès le rayon 2), et les jonctions voisines que le nœud a absorbées (fusion par un segment court), avec les
+// cellules de ces segments (une boucle qui passe par une jonction absorbée passe par le nœud, parfois à trois cellules du
+// disque : cahier du jalon 1, § 7.4, restes du contrôle des structures) ; elle est couverte (ou commune) dès qu'une
+// cellule du nœud l'est. Une charnière et une boucle observées toutes deux restent affichées
 // toutes deux (un nœud peut séparer des gisements et être sur un cycle) : seule celle qui est en sursis est démentie.
 // Une structure observée mais pas encore annoncée ne dément rien : invisible, elle ne contredit pas l'affichage, et une
 // boucle qui ne fait que clignoter ne cache pas les ponts qu'elle double.
 // Les paires de types contraires sont lues dans des tables, et la visibilité sans court-circuit : toutes les comparaisons
 // sont faites à chaque appel, si bien qu'une paire qu'une partie rencontre pour la première fois ne désoptimise pas le
-// suivi (la paire tronc–empreinte, absente de la chauffe, le désoptimisait jusque-là pour 200 passes).
-const visible = (Pi, b) => ((Pi[b + P_CONFIRME] !== 0) & (Pi[b + P_LATENT] === 0) & (Pi[b + P_FINI] === 0) & (Pi[b + P_ABSORBE] === 0) & (Pi[b + P_ETEINTE] === 0)) !== 0;
+// suivi (la paire tronc–empreinte, absente de la chauffe, le désoptimisait jusque-là pour 200 passes). La visibilité de
+// chaque piste est lue une fois, au début, dans dementir même (X.visibles) : lue par une petite fonction appelée de trois
+// endroits, elle n'était pas toujours incorporée au code compilé de dementir et tournait sans être compilée, chaque case
+// lue mise en boîte (5 Kio sur onze passes sans événement de la partie de référence, vers la 450e ; cahier du jalon 1,
+// § 7.4, lot 0b, tâche 12). Un démenti ne change que la piste démentie, qui n'est pas observée : il ne change donc la
+// visibilité d'aucune piste lue ensuite.
 const CONTRAIRE = new Uint8Array(NT * NT), DEMENTISSABLE = new Uint8Array(NT);
 for (let a = 0; a < NT; a++) {
   DEMENTISSABLE[a] = a === T_BOUCLE || a === T_TRONC || a === T_EMPREINTE || TYPES[a].coupe ? 1 : 0;
@@ -290,37 +340,54 @@ for (let a = 0; a < NT; a++) {
 }
 const contraire = (ta, tb) => CONTRAIRE[ta * NT + tb] !== 0;
 const dementissable = ty => DEMENTISSABLE[ty] !== 0;
-// Cellules que vaut la cellule z d'une empreinte : elle seule, ou tout le site dont elle est la cellule du nœud (son centre
-// arrondi ; pour des gisements collés, il peut n'être sur aucun d'eux). Rend j0 (−1 : z seule ; sinon le début du site dans
-// siteCells) et met la fin dans X.siteFin ; la cellule de rang j est cellule(X, z, j). Les lectures sont faites quelle que
-// soit la cellule (indices ramenés à 0) : le premier nœud de gisement qu'une partie rencontre dans un démenti ne
-// désoptimise pas le suivi (il le faisait vers la 800e passe de la partie de référence).
-function sitesDe(X, z) {
-  const g = X.siteCentre[z], h = g < 0 ? 0 : g, j0 = X.siteDeb[h], j1 = X.siteDeb[h + 1];
-  X.siteFin = g < 0 ? 0 : j1; return g < 0 ? -1 : j0;
+// Cellules que vaut la cellule z d'une empreinte, rangées dans X.etendus ; rend leur nombre (au moins 1). La cellule d'un
+// nœud de cette passe vaut toutes celles du nœud : le centre d'un site (la cellule de son nœud ; pour des gisements
+// collés, il peut n'être sur aucun d'eux) vaut le disque du site, la cellule d'un proto-nœud vaut celles du nœud qui l'a
+// absorbé, et un nœud compte, en plus du disque de son site s'il en a un, les cellules chaînées par assembler (ses
+// proto-nœuds, ses segments internes). Le centre d'un site hors du graphe vaut encore son disque ; une autre cellule ne
+// vaut qu'elle-même. Les lectures sont faites quelle que soit la cellule (indices ramenés à 0) et chaque boucle fait un
+// tour au moins (écritures sans effet au-delà du compte et dans la case N) : le premier nœud de gisement, ou le premier
+// nœud qui a absorbé une jonction, qu'une partie rencontre dans un démenti ne désoptimise pas le suivi (un nœud de
+// gisement le faisait vers la 800e passe de la partie de référence).
+function etendre(X, z) {
+  const et = X.etendus, siteDeb = X.siteDeb, siteCells = X.siteCells, ncSuiv = X.ncSuiv, N = X.N;
+  const g = X.siteCentre[z], vg = X.gNoeud[g < 0 ? 0 : g];                                   // z, centre du site g, de nœud vg
+  const a0 = X.noeud[z], a = a0 < 0 ? 0 : a0, vp = X.pnId[a];                               // z, cellule du proto-nœud a0 ?
+  const pn = (a0 >= 0 ? 1 : 0) & (a0 < X.nProto ? 1 : 0) & (X.pnCell[a] === z ? 1 : 0);
+  const okg = (vg >= 0 ? 1 : 0) & (vg < X.nN ? 1 : 0);
+  const v = g >= 0 ? (okg === 1 ? vg : -1) : (pn === 1 ? vp : -1), sv = X.nSite[v < 0 ? 0 : v], s = g >= 0 ? g : (v >= 0 ? sv : -1);
+  let n = 0, j = siteDeb[s < 0 ? 0 : s];                                                     // le disque du site s
+  const jf = s < 0 ? j : siteDeb[(s < 0 ? 0 : s) + 1];
+  do { const dedans = j < jf, y = siteCells[dedans ? j : 0]; et[n] = y; n += dedans ? 1 : 0; j++; } while (j < jf);
+  const t0 = X.ncTete[v < 0 ? 0 : v]; let c = v < 0 ? -1 : t0;                              // les cellules chaînées du nœud v
+  do { const dedans = c >= 0, q = dedans ? c : N, suiv = ncSuiv[q]; et[n] = q; n += dedans ? 1 : 0; c = dedans ? suiv : -1; } while (c >= 0);
+  et[n] = z; return n === 0 ? 1 : n;                                                         // sinon, z seule
 }
-function cellule(X, z, j) { const y = X.siteCells[j < 0 ? 0 : j]; return j < 0 ? z : y; }
 function dementir(X, org) {
   const S = org.structEtat, Pi = org.structPistes, Ce = org.structCellules, np = S[E_NPISTES], rec = X.P.recouvrement;
-  const carteSt = X.carteSt, carteVal = X.carteVal, { cDeb, cN, cPool } = X;
+  const carteSt = X.carteSt, carteVal = X.carteVal, vis = X.visibles, et = X.etendus, { cDeb, cN, cPool } = X;
+  for (let k = 0; k < np; k++) {
+    const b = k * NF;
+    vis[k] = (Pi[b + P_CONFIRME] !== 0 ? 1 : 0) & (Pi[b + P_LATENT] === 0 ? 1 : 0) & (Pi[b + P_FINI] === 0 ? 1 : 0) & (Pi[b + P_ABSORBE] === 0 ? 1 : 0) & (Pi[b + P_ETEINTE] === 0 ? 1 : 0);
+  }
   for (let k = 0; k < np; k++) {
     const b = k * NF, ty = Pi[b + P_TYPE];
-    if (!dementissable(ty) || Pi[b + P_VU] || !visible(Pi, b)) continue;
+    if (!dementissable(ty) || Pi[b + P_VU] || vis[k] === 0) continue;
     let q = 0;                                      // une structure contraire visible et observée à cette passe ?
-    for (; q < np; q++) { const bq = q * NF; if (Pi[bq + P_VU] && Pi[bq + P_CAND] >= 0 && visible(Pi, bq) && contraire(ty, Pi[bq + P_TYPE])) break; }
+    for (; q < np; q++) { const bq = q * NF; if (Pi[bq + P_VU] && Pi[bq + P_CAND] >= 0 && vis[q] !== 0 && contraire(ty, Pi[bq + P_TYPE])) break; }
     if (q === np) continue;
     const d0 = Pi[b + P_DEB], n = Pi[b + P_N]; if (n === 0) continue;
     const st = tamponCarte(X), r = TYPES[ty].dilate;
-    // l'empreinte en sursis, dilatée (1), puis elle-même (2) ; la cellule du nœud d'un gisement vaut tout le disque
-    for (let a = 0; a < n; a++) { const z = Ce[d0 + a]; for (let j = sitesDe(X, z), j1 = X.siteFin; j < j1; j++) peindre(X, cellule(X, z, j), r, st, 1); }
-    for (let a = 0; a < n; a++) { const z = Ce[d0 + a]; for (let j = sitesDe(X, z), j1 = X.siteFin; j < j1; j++) { const y = cellule(X, z, j); carteSt[y] = st; carteVal[y] = 2; } }
+    // l'empreinte en sursis, dilatée (1), puis elle-même (2) ; une cellule d'un nœud vaut toutes celles du nœud
+    for (let a = 0; a < n; a++) { const ne = etendre(X, Ce[d0 + a]); for (let j = 0; j < ne; j++) peindre(X, et[j], r, st, 1); }
+    for (let a = 0; a < n; a++) { const ne = etendre(X, Ce[d0 + a]); for (let j = 0; j < ne; j++) { const y = et[j]; carteSt[y] = st; carteVal[y] = 2; } }
     let dementie = false;
     for (; q < np && !dementie; q++) {
-      const bq = q * NF; if (!Pi[bq + P_VU] || Pi[bq + P_CAND] < 0 || !visible(Pi, bq) || !contraire(ty, Pi[bq + P_TYPE])) continue;
+      const bq = q * NF; if (!Pi[bq + P_VU] || Pi[bq + P_CAND] < 0 || vis[q] === 0 || !contraire(ty, Pi[bq + P_TYPE])) continue;
       const c = Pi[bq + P_CAND], e = cDeb[c], m = cN[c]; let v = 0;
       for (let a = 0; a < m; a++) {
-        const z = cPool[e + a]; let t = 0;                                // 0 libre, 1 couverte, 2 commune
-        for (let j = sitesDe(X, z), j1 = X.siteFin; j < j1 && t < 2; j++) { const y = cellule(X, z, j); if (carteSt[y] === st && carteVal[y] > t) t = carteVal[y]; }
+        const ne = etendre(X, cPool[e + a]); let t = 0;                   // 0 libre, 1 couverte, 2 commune
+        for (let j = 0; j < ne && t < 2; j++) { const y = et[j]; if (carteSt[y] === st && carteVal[y] > t) t = carteVal[y]; }
         if (t === 2) { dementie = true; break; }
         if (t === 1) v++;
       }
@@ -344,14 +411,34 @@ function causeFragment(monde, X, org, k) {
  * `valeurs` : les attributs de la dernière observation (et, pour un tronc, sa part lissée), plus une valeur propre au
  * genre (absence d'un retour en secondes, cause de la fin d'un fragment, classe d'avant un changement).
  */
+// L'objet valeurs d'un événement reçoit ses propriétés une à une, toujours dans le même ordre pour un type et un genre
+// (attributs, partLissee d'un tronc, puis la valeur propre au genre) : le moteur lui donne une forme par suite de noms, et
+// dans chaque forme un champ qui n'a reçu que des nombres serait rangé comme décimal, dans une boîte à part que chaque
+// nouvel objet allouerait (16 octets par attribut, en plus du nombre lui-même). Ces formes sont faites ici, au chargement,
+// avec des champs quelconques (null, puis un nombre) : chaque valeur y est rangée telle quelle (cahier du jalon 1, § 7.4,
+// lot 0b, tâche 12). Sans effet sur ce que voient les lecteurs des événements.
+// Noms des valeurs d'un événement, par type : ses attributs, puis la part lissée pour un tronc. Elles sont toutes écrites
+// par la même ligne (une écriture par nom, qui a vu tous les types) : une écriture réservée aux troncs n'avait encore rien
+// vu quand le moteur compilait evenement dans la chauffe, sur les seules avancées du rodage, et la première annonce d'un
+// tronc d'une partie le désoptimisait (exploration graine 8, appel au tic 3 000 : trois essais sur quatre, après la tâche
+// 13 du lot 0b, qui fait finir et renaître l'avancée du rodage à chaque cycle au lieu d'y revenir).
+const NOMS_EVENEMENT = TYPES.map((t, ty) => t.attributs.concat(ty === T_TRONC ? ['partLissee'] : []));
+for (let ty = 0; ty < NT; ty++) for (const cle of [null, 'absence', 'cause', 'avant']) {
+  const v = {}, noms = NOMS_EVENEMENT[ty].concat(cle === null ? [] : [cle]);
+  for (let r = 0; r < noms.length; r++) { v[noms[r]] = null; v[noms[r]] = 0; }
+}
+
 function evenement(monde, X, org, genre, poids, ty, b, date, duree, cle, valeur) {
-  const Pi = org.structPistes, Ty = TYPES[ty], valeurs = {};
-  for (let r = 0; r < Ty.attributs.length; r++) valeurs[Ty.attributs[r]] = valeurAttribut(ty, r, Pi[b + P_A + r]);
-  if (ty === T_TRONC) valeurs.partLissee = Pi[b + P_PART];
+  const Pi = org.structPistes, Ty = TYPES[ty], noms = NOMS_EVENEMENT[ty], na = Ty.attributs.length, part = Pi[b + P_PART], valeurs = {};
+  for (let r = 0; r < noms.length; r++) valeurs[noms[r]] = r < na ? valeurAttribut(ty, r, Pi[b + P_A + r]) : part;
   if (cle !== null && valeur !== null) valeurs[cle] = valeur;
-  publier(monde, 'structure', {
-    genre, org: X.id, id: Ty.prefixe + Pi[b + P_NUM], numero: Pi[b + P_NUM], structure: Ty.nom, classe: Ty.classes[Pi[b + P_CLASSE]], poids,
-    depuis: Pi[b + P_T0], date, duree, valeurs,
+  // l'objet écrit d'un seul tenant, dans l'ordre des champs de publier (tic, type, puis les données), et chaque case de la
+  // piste lue une fois : publier recopierait un second objet champ par champ, et l'interpréteur met en boîte chaque nombre
+  // lu dans un tableau de décimaux (cahier du jalon 1, § 7.4, lot 0b, tâche 12)
+  const numero = Pi[b + P_NUM] | 0, classe = Pi[b + P_CLASSE] | 0, depuis = Pi[b + P_T0] | 0;
+  monde.evenements.push({
+    tic: monde.tic, type: 'structure', genre, org: X.id, id: Ty.prefixe + numero, numero, structure: Ty.nom, classe: Ty.classes[classe], poids,
+    depuis, date, duree, valeurs,
   });
 }
 
@@ -362,9 +449,12 @@ function evenement(monde, X, org, genre, poids, ty, b, date, duree, cle, valeur)
 // l'ancienne sinon. Une empreinte n'est jamais tronquée. Réserve trop petite (débordement compté) : une piste ancienne
 // vue à cette passe garde la plus petite de ses deux empreintes (les anciennes tenaient dans la réserve, la somme tient
 // donc encore) ; une piste ouverte à cette passe (pas encore confirmée, invisible) qui ne tient pas est abandonnée, sans
-// événement — elle sera rouverte quand la place reviendra.
-function compacter(X, org) {
+// événement — elle sera rouverte quand la place reviendra. Une piste appariée à cette passe compte les cellules de son
+// empreinte rangée qui sont à l'organisme, nées au plus tard à sa dernière observation (P_VIVANTES : fin immédiate) ; une
+// autre garde le compte de la passe où elle a été rangée.
+function compacter(monde, X, org) {
   const S = org.structEtat, Pi = org.structPistes, Ce = org.structCellules, neuf = X.poolNeuf, cap = neuf.length, np = S[E_NPISTES], usage = S[E_NCELLULES], n0 = X.npAvant;
+  const proprio = monde.proprio, nee = monde.ne, id = X.id;
   // une piste éteinte ne prend jamais la place d'une piste vivante : avec les vivantes, les éteintes occupent au plus la
   // moitié de la table et de la réserve des empreintes ; au-delà, la plus longtemps absente est oubliée d'abord (sans
   // débordement : ce n'est qu'un nom réservé)
@@ -391,8 +481,9 @@ function compacter(X, org) {
       if (k >= n0) { if (pos + nc > cap) continue; src = X.cPool; d0 = X.cDeb[c]; n = nc; }
       else if (!plein || nc <= n) { src = X.cPool; d0 = X.cDeb[c]; n = nc; }
     }
-    for (let a = 0; a < n; a++) neuf[pos + a] = src[d0 + a];
-    Pi[b + P_DEB] = pos; Pi[b + P_N] = n; pos += n;
+    const tvu = Pi[b + P_TVU]; let viv = 0;
+    for (let a = 0; a < n; a++) { const i = src[d0 + a]; neuf[pos + a] = i; viv += (proprio[i] === id ? 1 : 0) & (nee[i] <= tvu ? 1 : 0); }
+    Pi[b + P_DEB] = pos; Pi[b + P_N] = n; pos += n; Pi[b + P_VIVANTES] = c >= 0 ? viv : Pi[b + P_VIVANTES];
     if (w !== k) { const bw = w * NF; for (let f = 0; f < NF; f++) Pi[bw + f] = Pi[b + f]; }
     w++;
   }

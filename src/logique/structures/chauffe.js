@@ -12,19 +12,24 @@
 // arêtes porte un débit négatif). Les durées du suivi sont raccourcies (mêmes types) pour que les fins, les retours et
 // les noms repris arrivent en peu de passes.
 // Rien n'en reste dans le monde réel ni dans un autre : son monde, ses organismes, ses tableaux de travail et ses
-// événements sont jetés ; seul le moteur a appris. Coût unique : de 0,23 à 0,39 s au chargement (docs § 10.3).
+// événements sont jetés ; seul le moteur a appris. Coût unique, au chargement : de 0,68 à 0,97 s (médiane 0,83 s sur
+// sept essais, dont de 0,43 à 0,68 s pour le rodage), contre de 0,24 à 0,31 s pour la v2 (80bce8e), sans rodage (docs § 10.3).
 
 import { creerMonde, arete, retirer, VX, VY } from '../monde.js';
 import { installerRegles } from '../regles.js';
-import { creerCorps, naitre } from '../corps.js';
+import { creerCorps, naitre, nouveauCoeur } from '../corps.js';
 import { poserGisement } from '../sol.js';
 import { passeStructures } from './installation.js';
 import { tableau, evenementsReseau } from './tableau.js';
+import { E_C_PASSE } from './etat.js';
 
-let faite = false;
+let faite = false, finie = false;
+
+/** La chauffe de ce processus est-elle finie ? (fausse avant elle et pendant elle : ses propres mondes) */
+export function chauffeFinie() { return finie; }
 
 // durées du suivi raccourcies (entiers comme les valeurs par défaut) ; chemins du tableau de bord à chaque passe utile
-const RAPIDE = { confirme: 2, dureeMin: 1, tenue: 2, finCourte: 6, sursis: 3, sursisCourt: 2, memoire: 3, memoireCoupe: 4, memoireNom: 9, classeDelai: 2, tableauPeriode: 2 };
+const RAPIDE = { confirme: 2, dureeMin: 1, tenue: 2, finCourte: 6, sursis: 3, memoire: 3, memoireCoupe: 4, memoireNom: 9, classeDelai: 2, tableauPeriode: 2 };
 // capacités minuscules : chaque débordement passe au moins une fois
 // bouts des sept rayons du delta autour du gisement (10, 10), de 30° en 30° (de 120° à 300°, hors des côtés de la boucle)
 const RAYONS = Int32Array.of(6, 18, 2, 15, 1, 10, 2, 6, 6, 2, 10, 1, 15, 2);
@@ -44,21 +49,17 @@ export function prechaufferStructures(modele) {
   // 1 000 premières, au lieu de 1 Kio au plus : docs § 10.3)
   jouer(modele, PETIT, 30);
   jouer(modele, RAPIDE, 150);
+  completer(modele, RAPIDE, 12);
+  roder(modele, RAPIDE, RODAGE);
+  finie = true;
   return true;
 }
 
-function jouer(modele, options, passes) {
-  const L = 80, H = 60;
-  const monde = creerMonde({ largeur: L, hauteur: H, graine: 1, nutriments: modele.K, dt: modele.dt, bruitLongueur: modele.bruitLongueur });
-  installerRegles(monde, { structures: options });
-  // le rival d'abord : la passe traite les organismes dans l'ordre de leur numéro (tic multiple de 10), et les tableaux de
-  // travail gardent à la fin de la passe l'état du dernier, le corps dessiné, que reprennent les appels qui suivent la passe
-  const B = creerCorps(monde, { nom: 'rival' }), A = creerCorps(monde, { nom: 'chauffe' }), X = monde.travail.structures;
-  const mur = monde.mur, proprio = monde.proprio, D = monde.D, emp = monde.empreinte, Qm = monde.Qm;
-  const f = (A.P.Dmax > 0 ? A.P.Dmax : 400) / 400;                  // conductances données pour Dmax = 400, comme les seuils
-  for (let x = 0; x < L; x++) { mur[x] = 1; mur[(H - 1) * L + x] = 1; }
-  for (let y = 0; y < H; y++) { mur[y * L] = 1; mur[y * L + L - 1] = 1; }
-  for (let y = 22; y <= 27; y++) for (let x = 30; x <= 33; x++) mur[y * L + x] = 1;          // mur enclos par la boucle
+// Outils de dessin d'un monde de chauffe, pour le corps A : conductances données pour Dmax = 400 (facteur f), comme les
+// seuils ; les débits portent le signe du sens de parcours (une veine parcourue à rebours de ses arêtes porte un débit
+// négatif).
+function atelier(monde, A, f) {
+  const L = monde.L, H = monde.H, mur = monde.mur, proprio = monde.proprio, D = monde.D, Qm = monde.Qm;
   const vivant = (o, x, y) => { const i = y * L + x; if (!proprio[i] && !mur[i]) naitre(monde, o, i, 1.37); return i; };
   const tuer = (x, y) => { const i = y * L + x; if (proprio[i]) retirer(monde, i); };
   const poser = (a, b, d, q) => {
@@ -80,6 +81,94 @@ function jouer(modele, options, passes) {
       for (let k = 0; k < 8; k++) { const j = i + monde.voisin[k]; if (proprio[j] === o) { const e = arete(monde, i, k); if (!(D[e] > 0)) D[e] = 1.3 * f; } }
     }
   };
+  const murs = () => { for (let x = 0; x < L; x++) { mur[x] = 1; mur[(H - 1) * L + x] = 1; } for (let y = 0; y < H; y++) { mur[y * L] = 1; mur[y * L + L - 1] = 1; } };
+  return { vivant, tuer, veine, grain, disque, bloc, tisser, murs };
+}
+
+// Compléments du monde dessiné, sur un monde à part (la place y manque) : un corps en trois masses reliées par deux
+// couloirs (isthme à deux frontières : la seconde paire de parts et les coupes entre plusieurs paires), un amas de quatre
+// jonctions (deux veines croisées par deux autres, à 4 cellules l'une de l'autre) et un amas étiré (quatre jonctions sur
+// une veine, à 5 cellules l'une de l'autre, abandonné). Sans eux, le premier amas, le premier amas étiré ou le premier
+// corps en trois parts d'une partie désoptimisait plexus ou partsIsthme (scène de croissance vers le tic 2 900, gélose
+// vers le tic 1 400 ; cahier du jalon 1, § 7.4, lot 0b, tâche 12).
+function completer(modele, options, passes) {
+  const L = 48, H = 30;
+  const monde = creerMonde({ largeur: L, hauteur: H, graine: 1, nutriments: modele.K, dt: modele.dt, bruitLongueur: modele.bruitLongueur });
+  installerRegles(monde, { structures: options });
+  const A = creerCorps(monde, { nom: 'complements' });
+  const f = (A.P.Dmax > 0 ? A.P.Dmax : 400) / 400, { veine, disque, bloc, tisser, murs } = atelier(monde, A, f);
+  murs();
+  disque(A, 7, 8, 4); disque(A, 21, 8, 4); disque(A, 35, 8, 4); bloc(A, 11, 8, 17, 9); bloc(A, 25, 8, 31, 9);   // trois parts
+  veine(4, 19, 20, 19, 30.5, 1.1); veine(4, 23, 20, 23, 30.5, 1.1); veine(9, 14, 9, 28, 30.5, 1.1); veine(13, 14, 13, 28, 30.5, 1.1);   // amas
+  veine(22, 21, 46, 21, 30.5, 1.1); for (let x = 27; x <= 42; x += 5) veine(x, 15, x, 27, 30.5, 1.1);   // amas étiré
+  for (let k = 0; k < passes; k++) {
+    monde.tic += 10;
+    tisser();
+    passeStructures(monde);
+    monde.evenements.length = 0;
+  }
+}
+
+// Rodage : `passes` passes sur un petit monde fixe — une boucle autour d'un mur, un pont vers une feuille, un tissu à
+// empreinte collé à la boucle, une avancée qui naît et meurt — jouées après le monde dessiné, dont le moteur a déjà noté
+// les chemins. Le moteur ne compile une fonction qu'après qu'elle a assez servi : quelque 5 000 appels pour une fonction
+// appelée une fois par passe et presque sans boucle (records du réseau, tableau de bord, reconnaitre, liaisons d'une
+// ossature courte, détecteurs qui ne trouvent rien ou peu), et chaque nombre décimal qu'elle lit d'ici là est mis en
+// boîte sur le tas (de 100 à 400 octets par passe dans la partie de référence, jusqu'à la 700e passe et au-delà).
+// Une passe y coûte environ 90 µs : le rodage prend de 0,43 à 0,68 s au chargement (cahier du jalon 1, § 7.4, lot 0b,
+// tâche 12).
+const RODAGE = 5000;
+function roder(modele, options, passes) {
+  const L = 32, H = 20;
+  const monde = creerMonde({ largeur: L, hauteur: H, graine: 1, nutriments: modele.K, dt: modele.dt, bruitLongueur: modele.bruitLongueur });
+  installerRegles(monde, { structures: options });
+  // un cadre, comme les scènes de partie (sans effet sur la passe : il ne sert qu'aux images) : le moteur voit monde.etat
+  // sous ses deux formes, avec et sans cadre, et majSites, compilé ici pour les deux, ne se désoptimise pas à la première
+  // passe d'une partie
+  monde.etat.cadre = [0, 0, L, H];
+  const A = creerCorps(monde, { nom: 'rodage' }), mur = monde.mur, emp = monde.empreinte, X = monde.travail.structures;
+  const f = (A.P.Dmax > 0 ? A.P.Dmax : 400) / 400, { vivant, tuer, veine, grain, bloc, tisser, murs } = atelier(monde, A, f);
+  murs();
+  for (let y = 8; y <= 11; y++) for (let x = 14; x <= 17; x++) mur[y * L + x] = 1;            // mur enclos par la boucle
+  grain(5, 4, 1); grain(26, 4, 1); grain(26, 15, 1); grain(5, 15, 1); grain(29, 10, 1);
+  veine(5, 4, 26, 4, 40.3, 2.1); veine(26, 4, 26, 15, 20.7, 0.6); veine(26, 15, 5, 15, 30.1, 1.2); veine(5, 15, 5, 4, 25.4, 0.9);
+  veine(26, 10, 29, 10, 12.3, 0.4);                                                             // pont vers une feuille
+  // branche en équerre sur le côté haut, avec un éperon d'une cellule à son coin : l'élagage coupe l'éperon à chaque passe
+  // et le coin, redevenu simple, est aminci (reamincir le retire) ; la partie retirait ses premières cellules ainsi sans
+  // code compilé jusque vers sa 375e passe (de 3 à 4 Kio sur ses 300 premières passes ; cahier du jalon 1, § 7.4, lot 0b,
+  // tâche 12)
+  veine(12, 4, 12, 2, 40.3, 2.1); veine(12, 2, 16, 2, 40.3, 2.1); veine(12, 2, 11, 1, 40.3, 2.1);
+  bloc(A, 8, 16, 13, 18);                                                                        // tissu collé à la boucle
+  for (let x = 8; x <= 13; x++) { const i = 17 * L + x; for (let d = 0; d < 4; d++) emp[4 * i + d] = 0.71; }   // empreinte
+  if (A.etat.coeurs.length === 0) A.etat.coeurs.push(nouveauCoeur(monde.K));
+  A.etat.coeurs[0].cellule = 4 * L + 5;
+  for (let k = 0; k < passes; k++) {
+    monde.tic += 10;
+    const x = 19 + (k & 3); for (let y = 16; y <= 18; y++) { if (k & 4) tuer(x, y); else vivant(A, x, y); }   // avancée
+    // toutes les seize passes, l'index des sites, les distances entre gisements (lignes libres, géodésiques) et les
+    // chemins du tableau de bord sont refaits, comme après une restauration : le réseau du rodage ne change pas, et une
+    // partie reprenait ces fonctions sans code compilé pendant ses 300 premières passes (de 100 à 700 octets par passe) ;
+    // majSites, qui rend la main dès sa première ligne quand rien n'a changé, n'était recompilé qu'à la première passe
+    // d'une partie (2,7 Kio sur ses dix premières passes)
+    if ((k & 15) === 0) { X.sitesVersion = -1; X.dGeoValide = false; A.structEtat[E_C_PASSE] = -1; }
+    tisser();
+    passeStructures(monde);
+    monde.evenements.length = 0;
+  }
+}
+
+function jouer(modele, options, passes) {
+  const L = 80, H = 60;
+  const monde = creerMonde({ largeur: L, hauteur: H, graine: 1, nutriments: modele.K, dt: modele.dt, bruitLongueur: modele.bruitLongueur });
+  installerRegles(monde, { structures: options });
+  // le rival d'abord : la passe traite les organismes dans l'ordre de leur numéro (tic multiple de 10), et les tableaux de
+  // travail gardent à la fin de la passe l'état du dernier, le corps dessiné, que reprennent les appels qui suivent la passe
+  const B = creerCorps(monde, { nom: 'rival' }), A = creerCorps(monde, { nom: 'chauffe' }), X = monde.travail.structures;
+  const mur = monde.mur, D = monde.D, emp = monde.empreinte;
+  const f = (A.P.Dmax > 0 ? A.P.Dmax : 400) / 400;                  // conductances données pour Dmax = 400, comme les seuils
+  const { vivant, tuer, veine, grain, disque, bloc, tisser, murs } = atelier(monde, A, f);
+  murs();
+  for (let y = 22; y <= 27; y++) for (let x = 30; x <= 33; x++) mur[y * L + x] = 1;          // mur enclos par la boucle
   // gisements : quatre coins de la boucle, une feuille au bout d'un pont, trois feuilles d'une étoile, un sous le fragment
   grain(10, 10, 2); grain(50, 10, 2); grain(50, 40, 2); grain(10, 40, 2); grain(30, 4, 1);
   grain(70, 17, 1); grain(73, 25, 1); grain(69, 32, 1); poserGisement(monde, { k: 0, x: 72, y: 52, rayon: 1, quantite: 20.5, richesse: 1.5, odorat: 0 });
@@ -115,7 +204,8 @@ function jouer(modele, options, passes) {
     if (t >= 12 && t < 24) for (let y = 11; y < 40; y++) { const i = y * L + 10; for (let d = 0; d < 8; d++) D[arete(monde, i, d)] = 0; }   // boucle coupée
     if (t >= 20 && t < 26) for (let y = 51; y <= 52; y++) tuer(14, y);                              // isthme rompu : deux fragments
     else for (let y = 51; y <= 52; y++) vivant(A, 14, y);
-    A.etat.coeur = coeur[(k / 25 | 0) & 1];
+    if (A.etat.coeurs.length === 0) A.etat.coeurs.push(nouveauCoeur(monde.K));   // le cœur de départ, sans battement
+    A.etat.coeurs[0].cellule = coeur[(k / 25 | 0) & 1];
     if (k === passes - 8) for (let y = 25; y <= 27; y++) for (let x = 24; x <= 26; x++) tuer(x, y);   // le rival meurt
     // un mur posé puis retiré loin du corps : les caches déduits des murs sont refaits en cours de partie (et pas seulement
     // à la première passe, quand le moteur n'a encore rien noté), comme après une restauration ou un mur posé par le joueur

@@ -1,7 +1,11 @@
 // PLASMODE v2 — convergence du solveur (consigne 10 a) : trois indicateurs du comportement à plusieurs tolérances du
 // gradient conjugué, sur plusieurs graines (moyenne, minimum, maximum), et leur écart quand la tolérance est divisée par 10.
 //
-//   node tools/convergence.mjs [--tolerances 1e-2,1e-3,1e-4] [--graines 1,2,3,4,5] [--param nom=valeur]...
+//   node tools/convergence.mjs [--tolerances 1e-2,1e-3,1e-4] [--graines 1,2,3,4,5 | a-b] [--param nom=valeur]... [--json]
+//
+// --json : une ligne JSON par tolérance et par graine (les quatre grandeurs), sans tableau ; des tranches de graines se
+// réunissent ensuite (cahier du jalon 1, J1-06b : les cas stables sur 20 graines appariées, règle actuelle contre cap
+// continu, --param capContinu=1).
 //
 // cordon : bande de tissu de 11 cellules de large (x 20 à 71, y 15 à 25 ; m 0,5, φ 0,8, réserve 0,8) entre un grain
 //   inépuisable en (68, 20) et le cœur fixe en (22, 20), sans exploration (expérience 1a du prototype, exp-cordon.mjs) ;
@@ -57,12 +61,16 @@ export function partie(graine, surcharges) {
 }
 
 if (process.argv[1] && process.argv[1].endsWith('convergence.mjs')) {
-  const args = process.argv.slice(2), o = { tolerances: [1e-2, 1e-3, 1e-4], graines: [1, 2, 3, 4, 5], surcharges: {} };
+  const args = process.argv.slice(2), o = { tolerances: [1e-2, 1e-3, 1e-4], graines: [1, 2, 3, 4, 5], surcharges: {}, json: false };
   for (let a = 0; a < args.length; a++) {
     const v = args[a];
     if (v === '--tolerances') o.tolerances = args[++a].split(',').map(Number);
-    else if (v === '--graines') o.graines = args[++a].split(',').map(Number);
+    else if (v === '--graines') {
+      const t = args[++a], m = /^(\d+)-(\d+)$/.exec(t);
+      o.graines = m ? Array.from({ length: Number(m[2]) - Number(m[1]) + 1 }, (_, k) => Number(m[1]) + k) : t.split(',').map(Number);
+    }
     else if (v === '--param') { const [nom, x] = args[++a].split('='); o.surcharges[nom] = Number(x); }
+    else if (v === '--json') o.json = true;
     else throw new Error(`convergence : option inconnue ${v}`);
   }
   const noms = { une: 'cordon : une seule veine dès (s)', largeur60: 'cordon : largeur à 60 s', livraison: 'livraison au cœur à 420 s', moitie: 'famine : moitié perdue en (s)' };
@@ -72,9 +80,13 @@ if (process.argv[1] && process.argv[1].endsWith('convergence.mjs')) {
     for (const graine of o.graines) {
       const s = { tolerance: tol, ...o.surcharges }, c = cordon(graine, s), p = partie(graine, s);
       r.une.push(c.une); r.largeur60.push(c.largeur60); r.livraison.push(p.livraison); r.moitie.push(p.moitie);
+      // (JSON écrit l'infini « null » : « jamais » est écrit en clair)
+      const v = x => Number.isFinite(x) ? x : 'jamais';
+      if (o.json) console.log(JSON.stringify({ tolerance: tol, graine, parametres: o.surcharges, une: v(c.une), largeur60: v(c.largeur60), livraison: v(p.livraison), moitie: v(p.moitie) }));
     }
     resultats.push(r);
   }
+  if (o.json) process.exit(0);
   const moy = l => l.reduce((s, v) => s + v, 0) / l.length, f = v => Number.isFinite(v) ? (Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(2)) : 'jamais';
   console.log(`graines ${o.graines.join(',')} ; moyenne [minimum, maximum] ; écart : à la tolérance divisée par 10${Object.keys(o.surcharges).length ? ' ; paramètres ' + JSON.stringify(o.surcharges) : ''}`);
   for (const cle of Object.keys(noms)) {

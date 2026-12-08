@@ -21,6 +21,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { avancer, ouverte } from '../src/logique/monde.js';
 import { sceneReference, creerJoueurPrototype } from '../src/logique/scenes.js';
 import { couperSegment } from '../src/logique/coupe.js';
+import { celluleCoeur } from '../src/logique/coeur.js';
 import { image, mosaique, ecrireImage } from './voir.mjs';
 
 const args = process.argv.slice(2), o = { dossier: '/tmp/proto-final', pompes: [null], secondes: [60, 180, 360, 600], S: 5, graines: null, coupe: null, proto: {}, param: {} };
@@ -48,7 +49,7 @@ const nomReglage = pompe => pompe === null ? 'defaut' : `pompe${pompe}`;
 // --- mesures du portage, dans les formes qu'attendent les mesures du prototype ---
 const vueGraphe = (monde, org) => ({ W: monde.L, H: monde.H, N: monde.N, n: org.n, list: org.liste, D: monde.D });
 function grainsReliesPortage(monde, org) {
-  const vu = new Uint8Array(monde.N), c = org.etat.coeur, pile = [];
+  const vu = new Uint8Array(monde.N), c = celluleCoeur(org), pile = [];
   if (c >= 0 && monde.proprio[c] === org.id) { vu[c] = 1; pile.push(c); }
   // (par des pas ouverts : une diagonale fermée par un mur ne relie pas)
   while (pile.length) { const i = pile.pop(); for (let d = 0; d < 8; d++) { const j = i + monde.voisin[d]; if (monde.proprio[j] === org.id && !vu[j] && ouverte(monde, i, d)) { vu[j] = 1; pile.push(j); } } }
@@ -77,7 +78,7 @@ function mesurerPrototype(M, hist) {
     longueur: g.longueur, volume: g.volume, boucles: g.boucles, ponts: g.ponts, lacm: a > 0 ? g.longueur / a : 0, its: M.its, depl: Math.hypot(c % M.W - 60, ((c / M.W) | 0) - 45) };
 }
 function mesurerPortage(monde, org, hist) {
-  const g = rendu.mesures(vueGraphe(monde, org), SEUIL), r = grainsReliesPortage(monde, org), a = rendu.acm(r), cu = org.etat.cumul, c = org.etat.coeur;
+  const g = rendu.mesures(vueGraphe(monde, org), SEUIL), r = grainsReliesPortage(monde, org), a = rendu.acm(r), cu = org.etat.cumul, c = celluleCoeur(org);
   return { cellules: org.n, biomasse: somme(monde.m, org.liste, org.n), extrait: cu.extrait[0], coeur: cu.coeur[0], livre: livraison(hist, hist.length - 1), nees: org.etat.nees, mortes: org.etat.mortes, relies: r.length,
     longueur: g.longueur, volume: g.volume, boucles: g.boucles, ponts: g.ponts, lacm: a > 0 ? g.longueur / a : 0, its: org.etat.iterations, depl: Math.hypot(c % monde.L - 60, ((c / monde.L) | 0) - 45) };
 }
