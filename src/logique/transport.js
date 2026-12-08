@@ -670,7 +670,7 @@ function transporterOrganisme(monde, org) {
     // le prélèvement de chaque cœur (les sorties multipliées par theta), à son trésor ; celui de l'organisme, leur somme
     let preleve = 0;
     // (le theta du corps de la cellule du cœur ; un cœur hors de l'organisme n'a rien prélevé)
-    for (let h = 0; h < nH; h++) { const c = coeurs[h].cellule, ac = c >= 0 && proprio[c] === id ? pos[c] : 0, q = cTh[rac[ac]] * upH[h + 1]; crediterTresor(monde, org, k, q, h); preleve += q; }
+    for (let h = 0; h < nH; h++) { const c = coeurs[h].cellule, ac = c >= 0 && proprio[c] === id ? pos[c] : 0, q = cTh[rac[ac]] * upH[h + 1]; T.credit[0] = q; crediterTresor(monde, org, k, h); preleve += q; }
     const taux = preleve / dt;
     E.prelevement[k] = taux; E.revenu[k] += (taux - E.revenu[k]) * dt / P.tauRevenu;
   }

@@ -611,8 +611,8 @@ cellule du cœur c, −1 s'il n'existe pas. Le cœur que lisent les structures e
 tous les cœurs de `coeurs[]` : une composante du corps qui en porte un n'est pas un Fragment.
 
 - **Prélèvement** : le puits h·(φ' − `phiCoeur`) du transport sur la cellule de chaque cœur (§ 3.3), chaque nutriment pour
-  lui-même. La quantité q que prend le cœur c (`crediterTresor(monde, org, k, q, c)`) remplit d'abord son trésor jusqu'à
-  son plafond : trésor += min(q, (plafond − trésor)⁺). Le reste va aux réserves de son Lobe gras (`verserAuLobe`) au
+  lui-même. La quantité q que prend le cœur c (`crediterTresor(monde, org, k, c)`, q lue dans monde.travail.credit[0])
+  remplit d'abord son trésor jusqu'à son plafond : trésor += min(q, (plafond − trésor)⁺). Le reste va aux réserves de son Lobe gras (`verserAuLobe`) au
   prorata de la place libre (Rc − réserve)⁺ de chaque cellule, et, au-delà de la place libre totale, au prorata de Rc.
   Rien ne brûle au cœur : `cumul.gaspille` reste nul. `cumul.coeur` += q ; pour l'organisme, `prelevement` = Σ q / dt sur
   ses cœurs et `revenu` += (`prelevement` − `revenu`)·dt / `tauRevenu`, à chaque tic.
