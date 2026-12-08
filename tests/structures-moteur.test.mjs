@@ -258,6 +258,24 @@ test('R2 : la passe n\'alloue rien après la 300e même quand la découpe des tr
   assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout)`);
 });
 
+// R2, onzième reste (même chasse, échantillons pris aux passes 150 à 240 sous délai imposé de 100 ms) : dans la partie
+// propre, la passe tombe de 32 octets à 0 entre la 218e et la 219e, quand reconnaitre est compilée avec suivre fondue en
+// elle ; dans la partie qui alloue, suivre n'est ni compilée ni fondue et la passe garde 16 octets. Cause : toute lecture
+// d'un élément de Float64Array sans code optimisé rend un nombre en boîte (16 octets), entier ou non ; suivre lit
+// S[E_NPISTES] et reconnaitre S[E_PASSE] une fois par passe. Avant la correction, %NeverOptimizeFunction(suivre) :
+// « 264 passes sur 264, 4 224 octets », 16 par passe ; %NeverOptimizeFunction(reconnaitre) : 32 par passe (sa lecture et
+// celle de suivre, qui ne peut plus être fondue en elle), sur 600 passes.
+for (const [f, m] of [['suivre', 'suivi'], ['reconnaitre', 'installation']]) {
+  test(`R2 : la passe n'alloue rien après la 300e même quand ${f} n'est jamais compilée (décision 60)`, () => {
+    const P = `const { ${f}: e0 } = await import('./src/logique/structures/${m}.js'); %NeverOptimizeFunction(e0);\n`
+      + PARTIE.replace('while (passes < 1000)', 'while (passes < 600)');
+    const { apres, nonNuls, octetsApres, mediane } = processus(P);
+    assert.ok(apres >= 250, `${apres} passes sans événement après la 300e`);
+    assert.equal(mediane, 0, `médiane ${mediane} octets par passe sans événement`);
+    assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout)`);
+  });
+}
+
 test('la chauffe du moteur ne change rien à ce que la reconnaissance trouve', () => {
   // le même dessin, d'abord sans chauffe (premier monde du processus), puis avec (la chauffe a lieu à son installation)
   const r = processus(`
