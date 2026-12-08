@@ -22,6 +22,10 @@ import { RENDRE } from './parametres.js';
 
 export { RENDRE };
 
+// 1 − e^−3 (180 tics de dt = 0,1 s en τ = 6 s), écrit en littéral : Math.exp n'est pas tenu pour déterministe
+// d'une plateforme à l'autre (tools/construire.mjs --verifier) ; égal au bit près à 1 - Math.exp(-3) sous Node 22.
+const UN_MOINS_E_M3 = 0.950212931632136;
+
 /** Tableaux de travail de la règle (alloués une fois par installerRegles, à la taille de la maille). */
 export function installerRendre(monde) {
   monde.travail.rendre = { marque: new Uint8Array(monde.N), pile: new Int32Array(monde.N), structures: [] };
@@ -146,7 +150,7 @@ export function apercuRendre(monde, o, structure, sortie) {
   let M = 0;
   for (let a = 0; a < org.n; a++) { const i = liste[a]; if (dansBranche(marque[i]) === 1) M += c0 * monde.m[i]; }
   effacer(monde, org);
-  const f = 1 - Math.exp(-3);
+  const f = UN_MOINS_E_M3;
   sortie[0] = n; sortie[1] = M; sortie[2] = RENDRE.recyclage * f * M; sortie[3] = org.P.recyclage * f * M;
   return true;
 }
