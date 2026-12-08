@@ -152,10 +152,12 @@ test('aperçus : l\'organisme 1 seul (un autre laisse la sortie intacte) ; aucun
 });
 
 test('aperçus : champ 29 de la trame, écrit depuis la dernière fin de pouls (entretiens et aperçus), réglages par-dessus', () => {
-  const P = creerPartie({ scene: 'reference', joueur: true }, { graine: 7 });
+  // (la place de référence de partie.js n'ouvre que appel et visee : aucun réglage, donc aucun aperçu ; duelMiroir ouvre
+  // le cran)
+  const P = creerPartie({ scene: 'duelMiroir' }, { graine: 1 });
   avancerPartie(P, 1201);   // tics 0 à 1 200 : la dernière fin de pouls est celle du tic 1 199
   const monde = mondeDe(P), org = monde.organismes[1], t = prendreTrame(P);
-  const v = creerLecteur().lire(t.buffer).vue, T = v.tableauBord;
+  const v = creerLecteur().lire(t.buffer), T = v.tableauBord;
   for (let c = F.TB_ENTRETIEN_VEINES; c < F.TB_CRAN; c++) assert.equal(T[c], Math.fround(org.apercus[c]), `colonne ${c}`);
   assert.ok(T[F.TB_APERCU_CRAN] > 0 && T[F.TB_APERCU_CURIOSITE + 1] > 0, 'aperçus non nuls');
   assert.equal(T[F.TB_CRAN], org.etat.cran);
