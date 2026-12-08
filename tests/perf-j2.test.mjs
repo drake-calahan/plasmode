@@ -151,3 +151,15 @@ test('alloc et desopt acceptent les scènes contact et duelMiroir', async () => 
   const { desoptimisations } = await import('../tools/desopt.mjs');
   for (const scene of ['contact', 'duelMiroir']) assert.ok(Array.isArray(desoptimisations({ scene, tics: 30, apres: 0 })), `desopt ${scene}`);
 });
+
+// J2-43 (b), jugé comme le cahier le dit (§ 7.2) : 5 000 tics après 2 000 de chauffe, le tic seul alloue au plus
+// 16 384 octets plus 100 par événement du corps et 1 024 par événement des structures, sans ramassage. La contre-épreuve
+// du lot 0a mesurait 403 184 octets (contact) et 360 280 (duelMiroir) : la promesse était tenue sur le papier seulement.
+test('J2-43 b : le tic seul tient son budget d\'allocation sur les scènes contact et duelMiroir', () => {
+  for (const scene of ['contact', 'duelMiroir']) {
+    const r = lancer([outil('alloc.mjs'), '--scene', scene, '--chauffe', '2000', '--tics', '5000', '--profil', '0'], ['--expose-gc']);
+    const m = r.stdout.match(/seuil \(J2-43 b\) : (\d+) octets ; (tenu|manqué) \((\d+) octets, (\d+) ramassage\)/);
+    assert.ok(m, `alloc ${scene} : verdict rendu`);
+    assert.equal(m[2], 'tenu', `alloc ${scene} : ${m[3]} octets pour un seuil de ${m[1]}, ${m[4]} ramassage`);
+  }
+});
