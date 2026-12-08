@@ -12,6 +12,7 @@
 import { publier } from './monde.js';
 import { jetonDans, rangEpingle, LIBRE, IMMOBILISE, CAUSE_POUSSEE, TYPE_MORSURE } from './intention.js';
 import { refuser } from './commandes.js';
+import { fluxOuvert } from './coeur.js';
 
 /** Bornes de la règle : quantité au plus (S), durée (tics), facteur de gd. */
 export const POUSSEE = Object.freeze({ quantite: 40, duree: 60, facteur: 3, tresorMin: 1 });
@@ -68,6 +69,7 @@ export function pousser(monde, c) {
   if (p === null) { refuser(monde, c, o, 'verrou'); return; }
   const q0 = H.tresor[0] < POUSSEE.quantite ? H.tresor[0] : POUSSEE.quantite, fin = monde.tic + POUSSEE.duree;
   H.tresor[0] -= q0;
+  org.etatJ2.accusFlux.depense += q0 * fluxOuvert(monde);   // J2-23 : la dépense, jusqu'à l'issue du lieu
   p.org = o; p.coeur = h; p.epingle = e.n; p.reste = q0; p.fin = fin;
   const jeton = org.etat.jetons[j]; jeton.etat = IMMOBILISE; jeton.fin = fin;
   org.etatJ2.jetons[j].cause = CAUSE_POUSSEE; org.etatJ2.jetons[j].fin = fin;

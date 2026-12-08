@@ -180,6 +180,9 @@ export function evaluerRepu(monde, org) {
     }
   }
   T.essaiAnnonces[ESSAI_REPU] -= essai & (coeurs.length > 0 ? 1 : 0);
+  // J2-24 : les tics où coeurs[0] est repu en S, jusqu'à l'issue du lieu (evaluerRepu : une fois par tic et par organisme)
+  const J = org.etatJ2;
+  if (J !== undefined && coeurs.length > 0) J.accusFlux.tempsRepu += coeurs[0].repu[0] * fluxOuvert(monde);
 }
 const SANS_ANNONCE = {};   // (ce que publierSi range à l'écart quand il n'y a rien à annoncer)
 // Les annonces rares (cœur repu, tué, corps délié, pas de faim) : une fonction optimisée qui crée pour la première fois
@@ -196,6 +199,15 @@ const ESSAI_REPU = 0, ESSAI_TUER = 1, ESSAI_CORPS = 2, ESSAI_MIGRER = 3, ESSAI_R
  * (monde.travail.lobeListes[c] : verserAuLobe, sans rien brûler). Rien ne brûle au cœur. Le prélèvement de l'organisme
  * (etat.prelevement, etat.revenu) est noté par le transport, sur la somme de ses cœurs.
  */
+/**
+ * Les compteurs accusFlux (J2-23, J2-24) avancent-ils ? 1 sans lieu ou tant que son issue est en cours, 0 après : ils se
+ * comptent jusqu'à l'issue de la partie, jamais au-delà (exception au prolongement, cahier du jalon 2, § 2.1).
+ */
+export function fluxOuvert(monde) {
+  const L = monde.etat.lieu;
+  return L === undefined || L === null || L.issue.etat === 'enCours' ? 1 : 0;
+}
+
 export function crediterTresor(monde, org, k, quantite, c = 0) {
   const e = org.etat, T = monde.travail, H = e.coeurs[c];
   // (les deux comparaisons sont faites à chaque appel : la seconde, lue seulement quand le trésor atteint son plafond,
@@ -203,6 +215,9 @@ export function crediterTresor(monde, org, k, quantite, c = 0) {
   const t0 = H.tresor[k], place = plafondCoeur(monde, org, k, c) - t0, positive = place > 0, vers = quantite < place ? quantite : positive ? place : 0;
   H.tresor[k] = t0 + vers;
   e.cumul.coeur[k] += quantite;
+  // J2-23 : le prélèvement, les crédits du puits au trésor S (sans le Lobe gras), jusqu'à l'issue du lieu
+  const J = org.etatJ2;
+  if (J !== undefined) J.accusFlux.prelevement += (k === 0 ? vers : 0) * fluxOuvert(monde);
   verserAuLobe(monde, org, k, quantite - vers, T.lobeListes[c & 3], T.lobeN[c & 3], 0);
 }
 

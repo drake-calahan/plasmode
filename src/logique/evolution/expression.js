@@ -28,6 +28,7 @@ import { refuser } from '../commandes.js';
 import { LOCUS, ALLELE_MAX } from './genome.js';
 import { PC_TAILLE, jeuGenome, appliquerJeu } from './alleles.js';
 import { suivrePic } from './pioche.js';
+import { fluxOuvert } from '../coeur.js';
 
 /** L'onde gagne 4 cellules par pouls. */
 export const RAYON_PAR_POULS = 4;
@@ -136,6 +137,7 @@ export function etapeExpression(monde) {
     const prix = prixExpression(monde.etat.acte ?? 1), k = prix.k, q = prix.quantite;
     if (k >= monde.K || !(H.tresor[k] >= q)) continue;
     H.tresor[k] -= q; monde.brule[k] += q; org.etat.cumul.pertes[k] += q;
+    J.accusFlux.depense += q * fluxOuvert(monde);   // J2-23 (lot 0a) : exprimer, quand il s'exécute, est une dépense
     // l'ancien jeu : celui en place, sinon (aucune expression encore) celui du génome ; le jeu neuf, celui du génome changé
     const T = travail(monde), L = J.parametresExprimes;
     if (L.length === 0) L.push(jeuListe(T, jeuGenome(org.genome, T.evoJeu)));
