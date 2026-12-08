@@ -41,3 +41,18 @@ for (const [L, H] of CAS) for (const t of [12, 16]) {
     }
   });
 }
+
+// Contre-épreuve du lot 0a (défaut 1) : le pavage symétrique est **centré** (Choix de ce lot, au directeur). Sur un axe de
+// longueur L, les ceil(L/t) bandes sont décalées de la moitié du reste : une maille multiple de t garde le pavage parti
+// de 0 ; sinon les deux bandes des bords sont rognées d'autant, et aucune bande étroite ne naît au milieu de la maille
+// (le demi-pavage depuis chaque bord en mettait deux, de 4 cellules, au centre d'Éveil, 104 × 104 en 16).
+test('décision 44 : pavage centré — une maille multiple de t garde le pavage parti de 0 ; les bandes rognées sont aux bords', () => {
+  const bandes = (L, t) => { const m = creerMonde({ largeur: L, hauteur: 3 }), b = []; for (let x = 0; x < L; x++) b.push(blocDe(m, x, t)); return b; };
+  const largeurs = b => { const n = new Map(); for (const v of b) n.set(v, (n.get(v) || 0) + 1); return [...n.values()]; };
+  for (const [L, t] of [[120, 12], [96, 16], [48, 16], [60, 12]]) assert.deepEqual(bandes(L, t), Array.from({ length: L }, (_, x) => (x / t) | 0), `${L} en ${t} : le pavage parti de 0`);
+  assert.deepEqual(largeurs(bandes(104, 16)), [12, 16, 16, 16, 16, 16, 12], 'Éveil, 104 en 16 : 7 bandes, les bords rognés de 4');
+  assert.deepEqual(largeurs(bandes(120, 16)), [12, 16, 16, 16, 16, 16, 16, 12], 'référence, 120 en 16 : 8 bandes');
+  assert.deepEqual(largeurs(bandes(90, 16)), [13, 16, 16, 16, 16, 13], '90 en 16 : 6 bandes');
+  assert.deepEqual(largeurs(bandes(121, 16)), [5, 16, 16, 16, 15, 16, 16, 16, 5], '121 en 16 (reste impair, t pair) : une bande centrale de 15, 53 cellules de chaque côté');
+  assert.deepEqual(largeurs(bandes(34, 15)), [2, 15, 15, 2], '34 en 15 (reste impair, t impair) : une bande de plus');
+});
