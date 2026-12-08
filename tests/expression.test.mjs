@@ -152,3 +152,31 @@ test('expression : déterminisme ; l\'instantané pris pendant l\'onde reprend a
   for (let t = 0; t < 300; t++) { avancer(mA); avancer(m2); }
   assert.equal(empreinteMonde(m2), empreinteMonde(mA), 'même empreinte 300 tics après la reprise');
 });
+
+// Aucune allocation dans le tic hors des événements (§ 8 ; contre-épreuve du lot E, défaut 9) : le prix est une valeur
+// gelée, rendue sans copie à chaque fin de pouls où une expression attend ; la liste des jeux et les jeux eux-mêmes sont
+// gardés d'une expression à la suivante (l'onde finie ne crée pas de liste, l'ancien jeu d'une expression neuve est le
+// jeu en place, et le jeu libéré par une onde sert au jeu neuf suivant).
+test('expression : ni prix copié ni liste neuve dans le tic (le prix gelé, les jeux repris)', () => {
+  for (const acte of [1, 2, 3]) {
+    assert.equal(prixExpression(acte), prixExpression(acte), `acte ${acte} : le même objet`);
+    assert.ok(Object.isFrozen(prixExpression(acte)), `acte ${acte} : gelé`);
+  }
+  const P = creerPartie({ scene: 'suiteActeII', joueur: true, expression: { locus: 2, allele: 2 } }, { graine: 7 });
+  const m = mondeDe(P), o = m.organismes[1], J = o.etatJ2;
+  assert.ok(jusquA(P), 'première expression');
+  const liste = J.parametresExprimes, neuf1 = liste[1], ancien1 = liste[0];
+  assert.equal(liste.length, 2);
+  while (J.onde.depart >= 0) avancerPartie(P, 60, { auDela: true });
+  assert.equal(J.parametresExprimes, liste, 'l\'onde finie garde la liste');
+  assert.equal(J.parametresExprimes.length, 1);
+  assert.equal(J.parametresExprimes[0], neuf1, 'le jeu neuf reste le même tableau');
+  // une seconde expression : l'ancien jeu est le jeu en place, le jeu neuf reprend le tableau libéré par la première onde
+  J.expressionEnAttente = { locus: 2, allele: 1 };
+  o.etat.coeurs[0].tresor[0] = 200;
+  assert.ok(jusquA(P, 120), 'seconde expression');
+  assert.equal(J.parametresExprimes, liste, 'même liste');
+  assert.equal(J.parametresExprimes[0], neuf1, 'l\'ancien jeu est le jeu en place');
+  assert.equal(J.parametresExprimes[1], ancien1, 'le jeu neuf reprend le tableau libéré');
+  assert.equal(J.parametresExprimes[1][PC.largeur0], 0.2, 'Filamenteuse (largeur0 0,2) dans le tableau repris');
+});
