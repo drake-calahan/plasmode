@@ -7,6 +7,8 @@
 
 import { champ, champOrganisme, compte, aLaNaissance, apresRestauration, ajouter, retirer, arete, ouverte, creerOrganisme, variables, listeObjets, ORGANISMES_MAX } from './monde.js';
 import { parametres, RENDRE } from './parametres.js';
+
+const RECYCLAGE_RENDRE = RENDRE.recyclage;
 import { deposerDetritus } from './sol.js';
 import { nouveauJeton, JETONS_ACTE_I } from './intention.js';
 
@@ -400,8 +402,10 @@ export function leguer(monde, org, i, ecrire) {
   // pas ; une voisine qui meurt au même tic non plus)
   let nb = 0;
   for (let d = 0; d < 8; d++) { const j = i + voisin[d]; nb += (proprio[j] === id) & ouverte(monde, i, d) & (mourante[j] === 0); }
-  // (une cellule d'une branche rendue meurt avec le recyclage de Rendre, 0,8 : cahier du jalon 2, § 3.10.5)
-  const seule = nb === 0, P = org.P, mi = monde.m[i], vi = monde.vol[i], recy0 = monde.rendue[i] === 1 ? RENDRE.recyclage : P.recyclage, recy = seule ? 1 : recy0;
+  // (une cellule d'une branche rendue meurt avec le recyclage de Rendre, 0,8 : cahier du jalon 2, § 3.10.5 ; en
+  // arithmétique, sans branche : la première mort d'une cellule rendue, tardive, ne désoptimise pas leguer)
+  const rr = monde.rendue[i], P = org.P, recy0 = (1 - rr) * P.recyclage + rr * RECYCLAGE_RENDRE;
+  const seule = nb === 0, mi = monde.m[i], vi = monde.vol[i], recy = seule ? 1 : recy0;
   const cumul = org.etat.cumul, rDet = monde.etat.regles.richesseDetritus, delie = monde.tDelie[i] >= 0;
   for (let k = 0; k < K; k++) {
     const bio = P.composition[k] * mi, stock = (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.phi[k][i];

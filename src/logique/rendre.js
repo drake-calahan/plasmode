@@ -111,9 +111,11 @@ export function fonteRendre(monde) {
   const k0 = monde.dt / RENDRE.tauM, recy = RENDRE.recyclage, bo = monde.travail.bruleOrg;
   for (let id = 1; id < O.length; id++) {
     const org = O[id], liste = org.liste, n = org.n, P = org.P, cu = org.etat.cumul, base = id * K;
+    // (toutes les cellules, sans branche : dm = 0 hors d'une branche rendue, et chaque ajout vaut alors 0 ; la première
+    // branche rendue, souvent tardive, n'emprunte ainsi aucun chemin que la version optimisée n'a jamais vu)
     for (let a = 0; a < n; a++) {
-      const i = liste[a]; if (rendue[i] === 0) continue;
-      const mAvant = m[i], dm = mAvant * k0, mi = mAvant - dm, delie = tDelie[i] >= 0;
+      const i = liste[a], ri = rendue[i];
+      const mAvant = m[i], dm = mAvant * k0 * ri, mi = mAvant - dm, delie = tDelie[i] >= 0;
       for (let k = 0; k < K; k++) {
         const q = P.composition[k] * dm, r = recy * q, br = q - r;
         monde.provision[k][i] += r; bo[base + k] += br; cu.recycle[k] += r; cu.pertes[k] += br; cu.pertesDelie[k] += delie ? br : 0;
@@ -121,8 +123,8 @@ export function fonteRendre(monde) {
       m[i] = mi;
       const vi = vol[i];
       for (let k = 0; k < K; k++) {
-        const cap = P.capacite[k], capV = P.capaciteVeine[k];
-        monde.phi[k][i] *= (cap * mAvant + capV * vi) / (cap * mi + capV * vi);
+        const cap = P.capacite[k], capV = P.capaciteVeine[k], f = (cap * mAvant + capV * vi) / (cap * mi + capV * vi);
+        monde.phi[k][i] *= ri === 1 ? f : 1;
       }
     }
   }
