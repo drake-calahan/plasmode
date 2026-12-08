@@ -20,7 +20,7 @@ import { pickProfile } from '../quality.js';
 import { creerScenario, NEUF_GRAINS } from './scenario.js';
 import { Peau, REGLAGES_PEAU } from './peau.js';
 import { creerScenarioPartie, sourceDePartie } from './partie-peau.js';
-import { rapportChapelet } from '../../tools/banc/peau-mesures.mjs';   // C6 (J2-75) : le repli sur le plus long tronçon (banc)
+import { rapportChapelet } from './peau-mesures.js';   // C6 (J2-75) : le repli sur le plus long tronçon (banc)
 
 const q = new URLSearchParams(location.search);
 const num = (k, d) => (q.has(k) && q.get(k) !== '' && isFinite(Number(q.get(k))) ? Number(q.get(k)) : d);
