@@ -129,6 +129,34 @@ test('J2-14 : accumulateurs — Σ|Qm| de chaque Pont et Tronc suivi du joueur s
   assert.ok(T, 'le tronc de bout en bout');
 });
 
+// (contre-épreuve du lot 0b du jalon 2, défaut 4 : la mutation « l'accumulateur ignore le |Qm| figé » survivait)
+test('J2-14 (b) : accumulateurs — sur le couloir d\'une Poussée, chaque arête compte son |Qm| figé au départ, non le |Qm| du tic', () => {
+  const d = dessinScalpel(), monde = d.monde;
+  configurerObservateur(monde, SCALPEL, {});
+  const s = []; lireStructures(monde, d.org, s);
+  const suivis = s.filter(x => x.type === 'pont' || x.type === 'tronc');
+  assert.ok(suivis.length >= 3, `des ponts et des troncs (${s.map(x => x.id)})`);
+  // paires de cellules voisines de l'empreinte (chaque arête une fois), avec et sans flux
+  const paires = x => { const c = Array.from(x.cellules); let n = 0; for (let a = 0; a < c.length; a++) for (let b = a + 1; b < c.length; b++) if (qmEntre(monde, c[a], c[b]) >= 0) n++; return n; };
+  const somme = x => lireAccumulateurs(monde).structures.find(l => l.type === x.type && l.numero === x.numero).somme;
+  // tout le monde est un couloir figé à 0,5 par arête : 3 tics comptent 3 × 0,5 par arête, quel que soit le |Qm| du tic
+  monde.qmFige.fill(0.5); monde.tic = 200;
+  for (let t = 0; t < 3; t++) { accumuler(monde); monde.tic++; }
+  for (const x of suivis) {
+    const attendu = 3 * 0.5 * paires(x), qm = 3 * sommeAttendue(monde, x);
+    assert.ok(attendu > 0 && Math.abs(somme(x) - attendu) <= 1e-9 * attendu, `${x.id} : ${somme(x)} contre ${attendu} (|Qm| du tic : ${qm})`);
+  }
+  // figé à 0 : le couloir ne compte plus rien, même sous une veine forte
+  const avant = suivis.map(somme);
+  monde.qmFige.fill(0);
+  for (let t = 0; t < 3; t++) { accumuler(monde); monde.tic++; }
+  suivis.forEach((x, k) => assert.equal(somme(x), avant[k], `${x.id} : rien de plus sur un couloir figé à 0`));
+  // hors du couloir (−1) : de nouveau le |Qm| du tic
+  monde.qmFige.fill(-1);
+  accumuler(monde);
+  suivis.forEach((x, k) => { const attendu = avant[k] + sommeAttendue(monde, x); assert.ok(Math.abs(somme(x) - attendu) <= 1e-9 * attendu, `${x.id} : |Qm| du tic hors du couloir`); });
+});
+
 test('J2-14 : accumulateurs — extraction par gisement et par octant autour de coeurs[0], dans l\'octant de la cellule qui extrait', () => {
   const d = dessinScalpel(), monde = d.monde, R = monde.reserve[0];
   configurerObservateur(monde, LAMPE, { vigilanceDepart: 8 });
