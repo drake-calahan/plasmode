@@ -108,6 +108,7 @@ class Travail {
     this.carteSt = I(N); this.carteVal = I(N); this.votes = I(TP + 1); this.votants = I(TP + 1); this.paires = I(3 * P.maxPaires); this.poolNeuf = I(P.cellulesPistes); this.listeType = I(TP); this.visibles = U(TP);
     this.vuesReserve = [null, null, null, null]; this.vuesReserveSrc = [null, null, null, null];   // (sites.js, etatSites : réserves en mots de 16 bits, décision 60)
     this.vuesPistes = [null, null, null, null, null, null, null, null]; this.vuesPistesSrc = [null, null, null, null, null, null, null, null];   // (suivi.js, vuePistes)
+    this.vuesEtat = [null, null, null, null, null, null, null, null]; this.vuesEtatSrc = [null, null, null, null, null, null, null, null];   // (etat.js, vueEtat : entiers de l'état lus par mots, décision 60)
     this.etendus = I(N + 1);   // cellules que vaut une cellule d'empreinte dans un démenti (suivi.js : etendre)
     this.quot = F(9);   // numérateurs et dénominateurs des moyennes de coordonnées (tissus.js)
     // --- sélection du joueur (selection.js ; décision 59 du cahier du jalon 2) : rangée à la passe de l'organisme 1,

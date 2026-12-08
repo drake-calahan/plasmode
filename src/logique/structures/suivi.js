@@ -26,7 +26,7 @@ import { NA, NT, TYPES, T_TRONC, T_BOUCLE, T_EMPREINTE, T_FRAGMENT, valeurAttrib
 import {
   E_NPISTES, E_NCELLULES, E_COMPTEUR, E_PREMIER, NT_J1, NF, P_TYPE, P_NUM, P_T0, P_TVU, P_VUES, P_FORTES, P_MANQUES, P_CONFIRME,
   P_LATENT, P_VU, P_ABSORBE, P_FINI, P_CLE, P_CLASSE, P_CLASSE_VUE, P_CLASSE_N, P_CLASSE_OBS, P_PART, P_FLUX, P_FLUX_REF, P_TABSENT,
-  P_DEB, P_N, P_FORT, P_CAND, P_ETEINTE, P_VIVANTES, P_A,
+  P_DEB, P_N, P_FORT, P_CAND, P_ETEINTE, P_VIVANTES, P_A, vueEtat, entierEtat,
 } from './etat.js';
 
 const STAMP_MAX = 1 << 30;
@@ -34,7 +34,8 @@ const A_FLUX = attribut(T_TRONC, 'flux'), A_PART = attribut(T_TRONC, 'part');
 
 /** Le suivi de l'organisme en cours (X.id) pour cette passe. */
 export function suivre(monde, X, org) {
-  const S = org.structEtat, Pi = org.structPistes, np = S[E_NPISTES];
+  // (le nombre de pistes lu par mots : une fois par passe, suivre peut rester sans code optimisé ; décision 60, etat.js)
+  const S = org.structEtat, Pi = org.structPistes, np = entierEtat(vueEtat(X, S), S, E_NPISTES);
   for (let k = 0; k < np; k++) { const b = k * NF; Pi[b + P_VU] = 0; Pi[b + P_CAND] = -1; Pi[b + P_ABSORBE] = 0; Pi[b + P_FINI] = 0; }
   X.npAvant = np;                       // les pistes de rang ≥ npAvant sont ouvertes à cette passe (rangement)
   for (let ty = 0; ty < NT; ty++) {

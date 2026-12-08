@@ -12,7 +12,7 @@ import { parametresStructures } from './parametres.js';
 import { TYPES, NT, T_BOUCLE } from './types.js';
 import {
   NE, NF, NJ2, E_INIT, E_PASSE, E_PREMIERE, E_DEBORDE, E_DEBORDE_PASSE, initialiserEtat, D_GISEMENTS, D_NOEUDS, D_SEGMENTS, D_FACES,
-  D_CANDIDATS, D_CELLULES_CAND, D_PISTES, D_CELLULES_PISTES, D_PAIRES, D_NOYAUX, D_TERMINAUX,
+  D_CANDIDATS, D_CELLULES_CAND, D_PISTES, D_CELLULES_PISTES, D_PAIRES, D_NOYAUX, D_TERMINAUX, vueEtat, entierEtat,
 } from './etat.js';
 import { creerTravail } from './travail.js';
 import { rangerSelection, refaireSelection } from './selection.js';
@@ -194,6 +194,6 @@ export function reconnaitre(monde, X, org) {
   noterDebordement(S, D_FACES, X.debordeFaces); noterDebordement(S, D_CANDIDATS, X.debordeCandidats); noterDebordement(S, D_CELLULES_CAND, X.debordeCellulesCand);
   noterDebordement(S, D_PISTES, X.debordePistes); noterDebordement(S, D_CELLULES_PISTES, X.debordeCellulesPistes); noterDebordement(S, D_PAIRES, X.debordePaires);
   noterDebordement(S, D_NOYAUX, X.debordeNoyaux); noterDebordement(S, D_TERMINAUX, X.debordeTerminaux);
-  S[E_PASSE]++;
+  S[E_PASSE] = entierEtat(vueEtat(X, S), S, E_PASSE) + 1;   // (lu par mots : reconnaitre peut rester sans code optimisé ; décision 60)
 }
 function noterDebordement(S, d, n) { S[E_DEBORDE_PASSE + d] = n; S[E_DEBORDE + d] += n; }
