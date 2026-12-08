@@ -106,7 +106,7 @@ function ranger(E, type, a1, a2, a3) {
 }
 
 // code l'événement e du monde (§ 3.6) et le range, s'il est du joueur (ou sans organisme)
-function coder(E, e) {
+function coder(E, e, L) {
   const org = e.org;
   if (org !== undefined && org !== 0 && org !== 1) return;
   const type = e.type;
@@ -116,7 +116,7 @@ function coder(E, e) {
     case 'gisementRevele': ranger(E, T, e.gisement - 1, org | 0, 0); break;
     case 'gisementAtteint': ranger(E, T, e.numero - 1, org | 0, 0); break;
     case 'gisementEpuise': ranger(E, T, e.numero - 1, 0, 0); break;
-    case 'intentionAtteinte': ranger(E, T, e.epingle | 0, org | 0, 0); break;
+    case 'intentionAtteinte': ranger(E, T, e.epingle | 0, org | 0, (e.y | 0) * L + (e.x | 0)); break;   // a3 : la cible (indice de cellule)
     case 'coupe': ranger(E, T, org | 0, e.cellules | 0, e.partiel ? 1 : 0); break;
     case 'delie': ranger(E, T, org | 0, e.corps | 0, e.cellules | 0); break;
     case 'coeurAffame': ranger(E, T, e.coeur | 0, e.cible | 0, org | 0); break;
@@ -152,7 +152,7 @@ export function ecrireTrame(E, rang) {
   const monde = E.monde, v = E.places[rang];
   if (v === undefined) throw new RangeError(`trame : pas de tampon de rang ${rang}`);
   const ev = monde.evenements;
-  for (let a = E.lus; a < ev.length; a++) coder(E, ev[a]);
+  for (let a = E.lus; a < ev.length; a++) coder(E, ev[a], monde.L);
   E.lus = ev.length;
   const tic = monde.tic - 1, { L: W, H, N, mur, proprio } = monde, org = monde.organismes.length > 1 ? monde.organismes[1] : null;
   // 1. en-tête

@@ -38,7 +38,7 @@ function partieEveil() {
 }
 
 // L'événement e du monde, codé selon le § 3.6 (null s'il n'est pas du joueur) : [type, a1, a2, a3].
-function coder(e) {
+function coder(e, L) {
   if (e.org !== undefined && e.org !== 0 && e.org !== 1) return null;
   const T = EVENEMENTS[e.type];
   assert.ok(T, `événement sans code : ${e.type}`);
@@ -46,7 +46,7 @@ function coder(e) {
     case 'gisementRevele': return [T, e.gisement - 1, e.org, 0];
     case 'gisementAtteint': return [T, e.numero - 1, e.org, 0];
     case 'gisementEpuise': return [T, e.numero - 1, 0, 0];
-    case 'intentionAtteinte': return [T, e.epingle, e.org, 0];
+    case 'intentionAtteinte': return [T, e.epingle, e.org, e.y * L + e.x];
     case 'coupe': return [T, e.org, e.cellules, e.partiel ? 1 : 0];
     case 'delie': return [T, e.org, e.corps, e.cellules];
     case 'coeurAffame': return [T, e.coeur, e.cible, e.org];
@@ -193,7 +193,7 @@ test('trame : aller-retour écriture → lecteur, champ par champ contre le mond
     if (controles.has(t)) { structuresVues = Math.max(structuresVues, comparer(v, monde)); tronconsVus = Math.max(tronconsVus, monde.organismes[1].troncons[0]); }
   }
   assert.equal(evenementsEnAttente(E), 0);
-  const attendus = monde.evenements.map(coder).filter(e => e !== null);
+  const attendus = monde.evenements.map(e => coder(e, monde.L)).filter(e => e !== null);
   assert.deepEqual(recus, attendus);
   const types = new Set(attendus.map(e => e[0]));
   for (const nom of ['gisementRevele', 'gisementAtteint', 'intentionAtteinte', 'structure', 'refus', 'premierTronc', 'floconTenu'])

@@ -17,10 +17,17 @@
 //   tache       aucun flocon net (révélé, non vide) n'est libre     effacé au premier Appel vers une tache (une épingle,
 //               (non tenu) et une tache existe, sans Appel vers     ou la cible en attente d'un jeton, dans son disque)
 //               une tache
-//   tenu        une épingle reste plus de 20 s (EPINGLE_TENUE)      effacé quand elle n'y est plus (levée, remplacée ou
-//               sur un flocon tenu                                 atteinte)
+//   tenu        au deuxième Appel (épingle ou jeton) posé en       effacé quand un Appel vise une cible non tenue, ou
+//               moins de 60 s (FENETRE_TENU) sur un flocon déjà    après 20 s (SILENCE_TENU) sans nouvel Appel sur un
+//               tenu par le corps                                  flocon tenu ; il peut revenir
+// (« tenu » : déclencheur des arbitrages du troisième contrôle du lot C, point 1, qui remplace celui du second contrôle,
+// une épingle plus de 20 s sur un flocon tenu, qui ne pouvait pas se produire : une épingle posée sur le corps est atteinte
+// à la pose. Un Appel atteint à la pose ne laisse aucune épingle : il se lit dans l'événement intentionAtteinte, dont a3
+// porte la cible ; une cible en attente d'un jeton est un Appel, et l'épingle qui la pose à la fin du verrou n'en est pas
+// un second. L'Appel non tenu posé dans la trame même où le conseil entre ne l'efface pas.)
 // Un conseil effacé avant de sortir quitte la file. Un conseil sorti ou effacé ne revient pas dans les parties suivantes :
-// c'est une préférence locale (`memoire`, localStorage par défaut), lue et écrite sous try/catch.
+// c'est une préférence locale (`memoire`, localStorage par défaut), lue et écrite sous try/catch. Seul « tenu » échappe à
+// cette règle : il peut revenir, dans la partie comme dans les suivantes (point 1 du troisième contrôle).
 //
 // Le temps est en secondes, celui de l'écran : la page passe le sien, un rejeu passe tic / 10. À appeler une fois par
 // trame prise : `trame(vue, temps, ecran)`, puis `avancer(temps)` à chaque image.
@@ -40,8 +47,10 @@ export const CONSEILS_DATES = Object.freeze(['atteint']);
 export const LECTURE_ATTENDUE = 600;
 /** Les conseils dits dans la voix du carnet (leur ligne porte `carnet: true`) : les deux gestes du second contrôle. */
 export const CONSEILS_CARNET = Object.freeze(['tache', 'tenu']);
-/** Le conseil « tenu » sort quand une épingle reste plus de 20 s de jeu sur un flocon tenu : plus de 200 tics. */
-export const EPINGLE_TENUE = 200;
+/** Le conseil « tenu » sort au deuxième Appel posé sur un flocon tenu moins de 60 s après le précédent : 600 tics. */
+export const FENETRE_TENU = 600;
+/** Le conseil « tenu » s'efface après 20 s sans nouvel Appel sur un flocon tenu : 200 tics. */
+export const SILENCE_TENU = 200;
 /** La clé de la préférence locale : la liste des conseils déjà donnés. */
 export const CLE_CONSEILS = 'plasmode.v2.conseils';
 
@@ -61,9 +70,11 @@ export function memoireLocale() {
 export function creerCarnet({ memoire = memoireLocale() } = {}) {
   const file = [], historique = [], sortis = new Set();
   let courante = null, finale = null, appelPose = false;
-  // le geste « tenu » : depuis quel tic chaque épingle (par numéro) est sur un flocon tenu, et celle qui l'a fait sortir
-  const surTenu = new Map();
-  let epingleTenue = VIDE;
+  // le geste « tenu » : le plus grand numéro d'épingle déjà compté comme Appel, les cibles en attente des jetons à la trame
+  // précédente (indices de cellule, -1 : aucune), le tic du dernier Appel sur un flocon tenu, le tic où le conseil est
+  // entré (-1 : il n'est pas en cours)
+  let numeroVu = 0, dernierTenu = -Infinity, tenuDepuis = -1;
+  const attentesAvant = new Int32Array(JE_LIGNES).fill(-1);
   const connus = new Set();
   try { const v = JSON.parse(memoire.lire(CLE_CONSEILS) ?? '[]'); if (Array.isArray(v)) for (const c of v) if (typeof c === 'string') connus.add(c); } catch { /* illisible : aucun */ }
   const retenir = cle => {
@@ -74,7 +85,7 @@ export function creerCarnet({ memoire = memoireLocale() } = {}) {
 
   // Une ligne entre dans la file : une fois par clé et par partie ; un conseil déjà connu n'y entre pas.
   function mettre(cle, voix, temps, puce) {
-    if (sortis.has(cle) || (voix === 'conseil' && connus.has(cle))) return;
+    if (sortis.has(cle) || (voix === 'conseil' && cle !== 'tenu' && connus.has(cle))) return;
     sortis.add(cle);
     // un conseil nouveau remplace celui qui attendait sa reprise
     if (voix === 'conseil') for (let k = file.length - 1; k >= 0; k--) if (file[k].reprise) file.splice(k, 1);
@@ -87,8 +98,9 @@ export function creerCarnet({ memoire = memoireLocale() } = {}) {
   function effacer(cle, temps) {
     for (let k = file.length - 1; k >= 0; k--) if (file[k].cle === cle) file.splice(k, 1);   // sa sortie ou sa reprise
     if (courante && courante.cle === cle && temps < courante.fin) { courante.fin = Math.max(courante.debut, temps); courante.efface = true; }
-    sortis.add(cle);
-    retenir(cle);
+    // « tenu » peut revenir : il ne reste ni dans les lignes sorties de la partie ni dans la préférence locale
+    if (cle === 'tenu') sortis.delete(cle);
+    else { sortis.add(cle); retenir(cle); }
   }
 
   function avancer(temps) {
@@ -111,7 +123,7 @@ export function creerCarnet({ memoire = memoireLocale() } = {}) {
       const fin = l.voix === 'conseil' && !CONSEILS_DATES.includes(l.cle) ? Infinity : d + DUREE_LIGNE;
       courante = { cle: l.cle, voix: l.voix, texte: l.texte, debut: d, fin, ...(l.puce ? { puce: l.puce } : {}), ...(l.reprise ? { reprise: true } : {}), ...(l.carnet ? { carnet: true } : {}) };
       historique.push(courante);
-      if (courante.voix === 'conseil') retenir(courante.cle);
+      if (courante.voix === 'conseil' && courante.cle !== 'tenu') retenir(courante.cle);
     }
     return courante;
   }
@@ -145,21 +157,39 @@ export function creerCarnet({ memoire = memoireLocale() } = {}) {
       for (let r = 0; r < TA_LIGNES && !tache; r++) tache = A[r * TA_LARGEUR + TA_NUMERO] >= 0;
       if (!libre && tache) mettre('tache', 'conseil', temps);
     }
-    // les épingles sur un flocon tenu, et depuis quand (la première trame où elles y sont vues)
-    let encore = false;
-    for (const n of surTenu.keys()) surTenu.set(n, -1 - surTenu.get(n));   // marquées « pas revues »
+    // les Appels de cette trame (point 1 du troisième contrôle) : les cibles en attente nouvelles, les épingles nouvelles
+    // (un numéro plus grand que tous ceux déjà comptés), vues sur la trame ou atteintes dès la pose (intentionAtteinte,
+    // a3 : la cible) ; une épingle posée sur une cible qui attendait à la trame précédente est cet Appel-là, déjà compté
+    const seuil = numeroVu;
+    let tenus = 0, ailleurs = 0;
+    const compter = i => { const g = gisementDe(vue, i); if (g >= 0 && tenuDe(G[g * GI_LARGEUR + GI_TENU_RAYON]) === 1) tenus++; else ailleurs++; };
+    const attendait = i => { for (let j = 0; j < JE_LIGNES; j++) if (attentesAvant[j] === i) return true; return false; };
+    const V = vue.evenements;
+    for (let r = 0; r < EV_LIGNES; r++) {
+      const b = r * EV_LARGEUR;
+      if (V[b + EV_TYPE] !== EVENEMENTS.intentionAtteinte || V[b + EV_A2] !== JOUEUR || V[b + EV_A1] <= seuil) continue;
+      numeroVu = Math.max(numeroVu, V[b + EV_A1]);
+      if (!attendait(V[b + EV_A3])) compter(V[b + EV_A3]);
+    }
     for (let r = 0; r < EP_LIGNES; r++) {
       const b = r * EP_LARGEUR, n = E[b + EP_NUMERO];
-      if (n === VIDE) continue;
-      const g = gisementDe(vue, E[b + EP_Y] * W + E[b + EP_X]);
-      if (g < 0 || tenuDe(G[g * GI_LARGEUR + GI_TENU_RAYON]) !== 1) continue;
-      const depuis = surTenu.has(n) ? -1 - surTenu.get(n) : vue.tic;
-      surTenu.set(n, depuis);
-      if (n === epingleTenue) encore = true;
-      if (vue.tic - depuis > EPINGLE_TENUE && epingleTenue === VIDE && !sortis.has('tenu')) { epingleTenue = n; encore = true; mettre('tenu', 'conseil', temps); }
+      if (n === VIDE || n <= seuil) continue;
+      numeroVu = Math.max(numeroVu, n);
+      const i = E[b + EP_Y] * W + E[b + EP_X];
+      if (!attendait(i)) compter(i);
     }
-    for (const [n, v] of surTenu) if (v < 0) surTenu.delete(n);
-    if (epingleTenue !== VIDE && !encore) { effacer('tenu', temps); epingleTenue = VIDE; }
+    for (let j = 0; j < JE_LIGNES; j++) {
+      const b = JE_PREMIER + j * JE_LARGEUR, x = J[b + JE_X], i = x < 0 ? -1 : J[b + JE_Y] * W + x;
+      if (i >= 0 && i !== attentesAvant[j]) compter(i);
+      attentesAvant[j] = i;
+    }
+    // le conseil entre au deuxième Appel sur un flocon tenu en moins de 60 s ; il s'efface au premier Appel ailleurs posé
+    // après la trame où il est entré, ou après 20 s sans nouvel Appel sur un flocon tenu
+    for (let k = 0; k < tenus; k++) {
+      if (vue.tic - dernierTenu < FENETRE_TENU && tenuDepuis < 0) { tenuDepuis = vue.tic; mettre('tenu', 'conseil', temps); }
+      dernierTenu = vue.tic;
+    }
+    if (tenuDepuis >= 0 && ((ailleurs > 0 && vue.tic > tenuDepuis) || vue.tic - dernierTenu >= SILENCE_TENU)) { effacer('tenu', temps); tenuDepuis = -1; }
   }
 
   return {

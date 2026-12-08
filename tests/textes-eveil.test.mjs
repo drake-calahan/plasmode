@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { relever, decrireManques } from './aides/lexique.mjs';
 import * as T from '../src/interface/textes/eveil.js';
-import { creerCarnet, memoireLocale, DUREE_LIGNE, LECTURE_ATTENDUE, CONSEILS_DATES, CONSEILS_CARNET, EPINGLE_TENUE } from '../src/interface/carnet.js';
+import { creerCarnet, memoireLocale, DUREE_LIGNE, LECTURE_ATTENDUE, CONSEILS_DATES, CONSEILS_CARNET, FENETRE_TENU, SILENCE_TENU } from '../src/interface/carnet.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { trameEveil } from './aides/eveil-trame.mjs';
 
@@ -244,8 +244,8 @@ test('J1-16 : file du carnet — les conseils, leurs déclencheurs et leurs effa
 // difficulté a montrés décisifs (scratchpad difficulte/resultat.json : 0 victoire sur 50 sans Appel vers une tache ; 19
 // défaites sur 20 en ré-épinglant le flocon déjà tenu). « tache » : aucun flocon net (révélé, non vide) n'est libre (non
 // tenu) et une tache existe ; effacé au premier Appel vers une tache (une épingle ou une attente dans son disque).
-// « tenu » : une épingle reste plus de 20 s (EPINGLE_TENUE tics) sur un flocon tenu ; effacé quand elle n'y est plus
-// (levée, remplacée ou atteinte). Comme les autres conseils, ils ne s'effacent jamais par minuterie.
+// « tenu » : son déclencheur est celui du troisième contrôle (point 1), essayé plus bas. Comme les autres conseils, « tache »
+// ne s'efface jamais par minuterie.
 // (une lecture faite : le conseil de lecture ne vient pas remplacer ceux-ci après 60 s)
 const geste = () => { const e = essai(); e.ecran.lectures = 1; return e; };
 const TENUS = [{ numero: 0, x: 52, y: 52, reste: 299, tenu: 1, rayon: 3 }, { numero: 1, x: 68, y: 52, reste: 200, resteInitial: 234, tenu: 1, rayon: 3 }];
@@ -288,43 +288,92 @@ test('J1-16 : file du carnet — « une tache, ça s\'appelle » quand aucun flo
   assert.deepEqual(cles(e.carnet), []);
 });
 
-test('J1-16 : file du carnet — « ce flocon est tenu, l\'épingle peut aller ailleurs » après 20 s d\'une épingle sur un flocon tenu', () => {
-  assert.equal(EPINGLE_TENUE, 200, '20 s de jeu');
+// Arbitrages du directeur sur le troisième contrôle du lot C (08/12, 3 h 30, point 1) : le déclencheur du 08/12 à 1 h 00
+// (une épingle plus de 20 s sur un flocon tenu) ne pouvait pas se produire (une épingle posée sur le corps est atteinte à
+// la pose). Il est remplacé : le conseil « tenu » sort au deuxième Appel (épingle ou jeton) posé en moins de 60 s sur un
+// flocon déjà tenu par le corps ; il s'efface quand un Appel vise une cible non tenue, ou après 20 s sans nouvel Appel sur
+// un flocon tenu ; il peut revenir. Un Appel atteint dès la pose ne laisse aucune épingle : le carnet le lit dans
+// l'événement intentionAtteinte (a3 : la cible). Une cible en attente d'un jeton (remplacement) est un Appel ; l'épingle
+// qui la pose à la fin du verrou n'en est pas un second.
+const sur = (numero, x = 70, y = 53) => ({ numero, x, y });                  // dans le disque de F1, tenu
+const atteinteSur = (numero, x = 69, y = 52) => ev('intentionAtteinte', numero, 1, y * 104 + x);   // Appel atteint à la pose
+test('J1-16 : file du carnet — « ce flocon est tenu » au deuxième Appel en moins de 60 s sur un flocon tenu (point 1 du troisième contrôle)', () => {
+  assert.equal(FENETRE_TENU, 600, '60 s de jeu');
+  assert.equal(SILENCE_TENU, 200, '20 s de jeu');
   const taches = [{ numero: 2, cx: 72, cy: 30 }];   // une tache non épinglée : celui de la tache ne sort pas ici
   const gisements = [TENUS[0], TENUS[1], { numero: 4, x: 27, y: 77, reste: 481, tenu: 0, rayon: 3 }];
-  const sur = { numero: 1, x: 70, y: 53, t0: 100 };   // dans le disque de F1, tenu
-  // 20 s pile : rien encore ; au-delà : le conseil
-  let e = geste();
-  e.trame(10, { gisements, taches, epingles: [sur] });
-  e.trame(30, { gisements, taches, epingles: [sur] });
-  assert.equal(e.carnet.ligne(), null, '20 s pile');
-  e.trame(30.1, { gisements, taches, epingles: [sur] });
-  const l = e.carnet.ligne();
-  assert.equal(l?.cle, 'tenu');
+  const vu = { gisements, taches };
+  const appris = () => { const m = memoireMorte(); m.ecrire('plasmode.v2.conseils', JSON.stringify(['atteint', 'deuxJetons'])); const e = essai({ memoire: m }); e.ecran.lectures = 1; return e; };
+  // une épingle sur F1 tenu (premier Appel), atteinte peu après ; puis un Appel atteint dès la pose sur F1 : le conseil
+  let e = appris();
+  e.trame(10, { ...vu, epingles: [sur(1)] });
+  e.trame(12, { ...vu, evenements: [ev('intentionAtteinte', 1, 1, 53 * 104 + 70)] });   // la même épingle, atteinte : pas un Appel
+  assert.equal(e.carnet.ligne(), null, 'un seul Appel sur un flocon tenu');
+  e.trame(40, { ...vu, evenements: [atteinteSur(2)] });
+  let l = e.carnet.ligne();
+  assert.equal(l?.cle, 'tenu', 'le deuxième, 30 s après le premier');
   assert.equal(l.carnet, true, 'dans la voix du carnet');
   assert.equal(l.texte, T.CONSEILS.tenu);
-  // il reste tant que l'épingle y est, puis s'efface quand elle va ailleurs (remplacée vers F4, libre)
-  assert.equal(e.trame(80, { gisements, taches, epingles: [sur] }).cle, 'tenu');
-  e.trame(81, { gisements, taches, epingles: [{ numero: 2, x: 27, y: 77, t0: 810 }] });
-  assert.equal(e.carnet.ligne(), null, 'effacé quand l\'épingle va ailleurs');
-  assert.deepEqual(e.carnet.historique().map(x => [x.cle, x.debut, x.fin, !!x.efface]), [['tenu', 30.1, 81, true]]);
-  // la durée court depuis la première trame où l'épingle est sur un flocon tenu, et repart si elle le quitte
-  e = geste();
-  e.trame(10, { gisements: [TENUS[0], { ...TENUS[1], tenu: 0 }, gisements[2]], taches, epingles: [sur] });   // F1 pas encore tenu
-  e.trame(25, { gisements, taches, epingles: [sur] });                                                      // tenu depuis 25 s
-  e.trame(40, { gisements, taches, epingles: [sur] });
-  assert.equal(e.carnet.ligne(), null, '15 s sur un flocon tenu');
-  e.trame(45.1, { gisements, taches, epingles: [sur] });
+  // il reste tant que des Appels reviennent sur un flocon tenu (aucune minuterie de 6 s), puis s'efface au premier Appel
+  // vers une cible non tenue (F4, libre)
+  assert.equal(e.trame(55, { ...vu, evenements: [atteinteSur(3, 52, 52)] }).cle, 'tenu', 'F0, tenu lui aussi');
+  assert.equal(e.trame(70, vu).cle, 'tenu', '15 s sans nouvel Appel');
+  e.trame(71, { ...vu, epingles: [sur(4, 27, 77)] });
+  assert.equal(e.carnet.ligne(), null, 'effacé par un Appel vers un flocon libre');
+  assert.deepEqual(e.carnet.historique().map(x => [x.cle, x.debut, x.fin, !!x.efface]), [['tenu', 40, 71, true]]);
+  // ... ou après 20 s sans nouvel Appel sur un flocon tenu ; puis il peut revenir, au deuxième Appel en moins de 60 s
+  e = appris();
+  e.trame(10, { ...vu, evenements: [atteinteSur(1)] });
+  e.trame(20, { ...vu, evenements: [atteinteSur(2)] });
   assert.equal(e.carnet.ligne()?.cle, 'tenu');
-  // une épingle sur un flocon libre, ou levée avant 20 s : rien
-  e = geste();
-  e.trame(10, { gisements, taches, epingles: [{ numero: 1, x: 27, y: 77 }] });
-  e.trame(60, { gisements, taches, epingles: [{ numero: 1, x: 27, y: 77 }] });
-  e.trame(61, { gisements, taches, epingles: [sur] });
-  e.trame(75, { gisements, taches, epingles: [] });
-  e.trame(200, { gisements, taches, epingles: [] });
+  assert.equal(e.trame(39.9, vu).cle, 'tenu', '19,9 s');
+  e.trame(40, vu);
+  assert.equal(e.carnet.ligne(), null, 'effacé après 20 s sans nouvel Appel sur un flocon tenu');
+  e.trame(100, { ...vu, evenements: [atteinteSur(3)] });
+  assert.equal(e.carnet.ligne(), null, 'le précédent est à 80 s : un seul Appel dans la fenêtre');
+  e.trame(130, { ...vu, epingles: [sur(4)] });
+  assert.equal(e.carnet.ligne()?.cle, 'tenu', 'il revient');
+  assert.deepEqual(e.carnet.historique().map(x => [x.cle, x.debut, x.fin, !!x.efface]), [['tenu', 20, 40, true], ['tenu', 130, Infinity, false]]);
+  // 60 s ou plus entre deux Appels sur un flocon tenu : rien ; le troisième, 10 s après le deuxième : le conseil
+  e = appris();
+  e.trame(10, { ...vu, evenements: [atteinteSur(1)] });
+  e.trame(70, { ...vu, evenements: [atteinteSur(2)] });
+  assert.equal(e.carnet.ligne(), null, '60 s pile');
+  e.trame(80, { ...vu, evenements: [atteinteSur(3)] });
+  assert.equal(e.carnet.ligne()?.cle, 'tenu');
+  // un Appel par un jeton (cible en attente d'un remplacement) compte ; l'épingle qui la pose à la fin du verrou, non
+  e = appris();
+  e.trame(10, { ...vu, epingles: [sur(1, 27, 77)], jetons: { libres: 0, verrous: [{ fin: 160, x: 69, y: 52, type: 1 }] } });
+  e.trame(16, { ...vu, epingles: [sur(1, 27, 77), sur(2, 69, 52)] });
+  assert.equal(e.carnet.ligne(), null, 'l\'attente puis son épingle : un seul Appel');
+  e.trame(20, { ...vu, epingles: [sur(1, 27, 77)], evenements: [atteinteSur(3, 52, 52)] });
+  assert.equal(e.carnet.ligne()?.cle, 'tenu', 'le deuxième Appel sur un flocon tenu');
+  // deux Appels au même instant, l'un sur un flocon tenu, l'autre ailleurs : le conseil sort quand même (l'Appel non tenu
+  // qui l'accompagne ne l'efface pas), et c'est l'Appel non tenu suivant qui l'efface
+  e = appris();
+  e.trame(10, { ...vu, evenements: [atteinteSur(1)] });
+  e.trame(13, { ...vu, epingles: [sur(3, 27, 77)], evenements: [atteinteSur(2)] });
+  assert.equal(e.carnet.ligne()?.cle, 'tenu');
+  e.trame(16, { ...vu, epingles: [sur(3, 27, 77), sur(4, 74, 33)] });
+  assert.equal(e.carnet.ligne(), null, 'effacé par l\'Appel vers la tache');
+  // des Appels ailleurs que sur un flocon tenu (F1 pas encore tenu, flocon libre, tache) : rien
+  e = appris();
+  const pasTenu = { gisements: [TENUS[0], { ...TENUS[1], tenu: 0 }, gisements[2]], taches };
+  e.trame(10, { ...pasTenu, evenements: [atteinteSur(1)] });
+  e.trame(20, { ...pasTenu, epingles: [sur(2)] });
+  e.trame(30, { ...vu, epingles: [sur(2), sur(3, 27, 77)] });
+  e.trame(40, { ...vu, epingles: [sur(3, 27, 77), sur(4, 74, 33)] });
   e.a(300);
   assert.deepEqual(cles(e.carnet), []);
+  // il peut revenir d'une partie à l'autre : sa sortie n'entre pas dans la préférence locale
+  const m = memoireMorte();
+  for (let partie = 0; partie < 2; partie++) {
+    e = essai({ memoire: m }); e.ecran.lectures = 1;
+    e.trame(10, { ...vu, evenements: [atteinteSur(1)] });
+    e.trame(20, { ...vu, evenements: [atteinteSur(2)] });
+    e.a(40);
+    assert.ok(cles(e.carnet).includes('tenu'), `partie ${partie + 1}`);
+  }
 });
 
 // Arbitrage du directeur sur le contrôle final du lot C (point 4) : le § 5.3 est confirmé (un conseil s'efface à son

@@ -8,7 +8,8 @@
 // n'est touché ; le carnet n'y joue aucun rôle (un automate ne lit pas les conseils).
 //
 // Le carnet de l'écran (carnet.js) lit les trames de chaque partie, comme la page (une lecture faite, Flux jamais ouvert) :
-// chaque ligne dit au bout de combien de secondes de jeu sont sortis les deux gestes (tache, tenu ; null : jamais).
+// chaque ligne dit au bout de combien de secondes de jeu sont sortis les deux gestes (tache, tenu ; null : jamais), le tic
+// de la première sortie de « tenu » (ticTenu) et le nombre de ses sorties (il peut revenir : troisième contrôle, point 1).
 //
 //   node tools/difficulte-proche.mjs [--graines 1-50] [--sauf-tenus]
 // Une ligne JSON par partie, puis une ligne de bilan : { politique, parties, victoires, wilson, ticMedian, causes, … }.
@@ -66,7 +67,8 @@ for (let g = graines[0]; g <= graines[1]; g++) {
     }
   }
   const st = etatPartie(P), h = carnet.historique(), sortie = cle => h.find(x => x.cle === cle)?.debut ?? null;
-  const l = { graine: g, etat: st.etat, cause: st.cause, tic: st.tic, maxTenus, appels, appelsTenus, appelsTaches, refus, tache: sortie('tache'), tenu: sortie('tenu') };
+  const l = { graine: g, etat: st.etat, cause: st.cause, tic: st.tic, maxTenus, appels, appelsTenus, appelsTaches, refus, tache: sortie('tache'), tenu: sortie('tenu'),
+    ticTenu: sortie('tenu') === null ? null : Math.round(sortie('tenu') * 10), sortiesTenu: h.filter(x => x.cle === 'tenu' && !x.reprise).length };
   lignes.push(l);
   console.log(JSON.stringify(l));
 }
@@ -77,5 +79,6 @@ console.log(JSON.stringify({
   parties: lignes.length, victoires: gagnees.length, wilson: wilson(gagnees.length, lignes.length), ticMedian: mediane(gagnees.map(l => l.tic)),
   causes, conseilTache: lignes.filter(l => l.tache !== null).length, conseilTenu: lignes.filter(l => l.tenu !== null).length,
   sortieTache: mediane(lignes.filter(l => l.tache !== null).map(l => l.tache)), sortieTenu: mediane(lignes.filter(l => l.tenu !== null).map(l => l.tenu)),
+  ticTenuMedian: mediane(lignes.filter(l => l.ticTenu !== null).map(l => l.ticTenu)), ticTenuMax: Math.max(...lignes.filter(l => l.ticTenu !== null).map(l => l.ticTenu)),
   appelsMoyens: Math.round(lignes.reduce((a, l) => a + l.appels, 0) / lignes.length), appelsTenusMoyens: Math.round(lignes.reduce((a, l) => a + l.appelsTenus, 0) / lignes.length),
 }));

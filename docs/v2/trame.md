@@ -70,7 +70,7 @@ Une trame fait **59·N + 9 788 octets**, soit 647 932 octets (0,65 Mo) à Éveil
 | gisementRevele | 1 | gisement | org | — |
 | gisementAtteint | 2 | gisement | org | — |
 | gisementEpuise | 3 | gisement | — | — |
-| intentionAtteinte | 4 | épingle | org | — |
+| intentionAtteinte | 4 | épingle | org | cible (indice de cellule ; arbitrages du troisième contrôle du lot C, point 1 : le carnet y lit l'Appel atteint dès la pose) |
 | coupe | 5 | org | cellules coupées | 1 si refus partiel « cœur » |
 | delie | 6 | org | corps | cellules |
 | coeurAffame | 7 | cœur (rang) | cible (indice de cellule) | org |
