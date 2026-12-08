@@ -21,8 +21,10 @@
 // même source, copié par copierMondeDans, comme copierDans de partie.js), où tout le corps exprime l'allèle dès le départ,
 // sans onde ni prix. Il avance par appels qui prennent un budget en millisecondes et une horloge (la page passe les deux ;
 // la logique ne lit aucune horloge) : un appel joue au moins un tic, puis un autre tant que le temps écoulé plus le pire
-// tic vu reste dans le budget. Sa progression est publiée dans pioche.progression (champ 30) ; un toucher l'annule
-// (annulerFantomeCarte) : la progression revient à 0, rien d'autre de la partie n'a changé. Repli (§ 2.4) : { pouls : 5 }.
+// tic vu reste dans le budget. Sa progression est publiée hors de l'état de la partie (monde.travail.progressionCarte,
+// lue par progressionCarte et montrée au champ 30 ; décision 47 : état de l'aperçu, non de la partie, hors de
+// l'empreinte) ; un toucher l'annule (annulerFantomeCarte) : la progression revient à 0, rien d'autre de la partie n'a
+// changé. Repli (§ 2.4) : { pouls : 5 }.
 
 import { puissance } from '../alea.js';
 import { avancer, copierMondeDans } from '../monde.js';
@@ -107,7 +109,7 @@ export function calculerApercusCartes(monde) {
   const J = monde.etatJ2; if (J === undefined || J.pioche === undefined) return;
   const Pi = J.pioche, ap = Pi.apercus, org = monde.organismes[1];
   for (let c = 0; c < ap.length; c++) ap[c] = 0;
-  Pi.progression = 0;
+  monde.travail.progressionCarte = 0;
   if (org === undefined) return;
   for (let c = 0; c < Pi.cartes.length; c++) {
     const C = carteDe(monde, c); if (C === null) continue;
@@ -180,7 +182,7 @@ export function lancerFantomeCarte(jumelle, monde, carte, { pouls = POULS_FANTOM
   appliquerJeu(o.P, jeuGenome(o.genome, new Float64Array(PC_TAILLE)), o.etat.entretien1, o.etat.curiosite);
   X.parametresExprimes.length = 0; X.onde.depart = -1; X.onde.rayon = 0; X.expressionEnAttente = null;
   const org = monde.organismes[1];
-  monde.etatJ2.pioche.progression = 0;
+  monde.travail.progressionCarte = 0;
   return {
     jumelle, monde, carte, locus: C.locus, pouls, total: TICS_POULS * pouls, fait: 0, pire: 0, etat: EN_COURS,
     D0: Float64Array.from(monde.D), matiere0: org.etat.bilan.matiere[0], n0: org.n,
@@ -191,7 +193,7 @@ export function lancerFantomeCarte(jumelle, monde, carte, { pouls = POULS_FANTOM
 /**
  * Avance le fantôme de carte dans un budget de `budgetMs` millisecondes lues sur `horloge()` (la page passe l'une et
  * l'autre) : au moins un tic, puis un autre tant que le temps écoulé plus le pire tic vu tient dans le budget. Publie la
- * progression (pioche.progression). Rend `{ fini, progression }` (le même objet à chaque appel).
+ * progression (progressionCarte, hors de l'état de la partie). Rend `{ fini, progression }` (le même objet à chaque appel).
  */
 export function avancerFantomeCarte(h, budgetMs, horloge) {
   const R = h.retour;
@@ -204,7 +206,7 @@ export function avancerFantomeCarte(h, budgetMs, horloge) {
   } while (h.fait < h.total && (t - t0) + h.pire <= budgetMs);
   if (h.fait >= h.total) finir(h);
   R.fini = h.etat === FINI; R.progression = h.etat === FINI ? 1 : h.fait / h.total;
-  h.monde.etatJ2.pioche.progression = R.progression;
+  h.monde.travail.progressionCarte = R.progression;
   return R;
 }
 
@@ -228,10 +230,19 @@ function finir(h) {
   h.etat = FINI;
 }
 
+/**
+ * La progression du fantôme de carte (0 à 1 ; 0 sans fantôme), montrée au champ 30 de la trame : un nombre de
+ * monde.travail, hors de l'état déclaré et de l'empreinte (décision 47).
+ */
+export function progressionCarte(monde) {
+  const p = monde.travail.progressionCarte;
+  return p === undefined ? 0 : p;
+}
+
 /** Un toucher : le fantôme s'arrête, la progression revient à 0 ; la partie n'en garde aucune trace. */
 export function annulerFantomeCarte(h) {
   if (h === null) return;
-  if (h.etat !== ANNULE) { h.etat = ANNULE; h.monde.etatJ2.pioche.progression = 0; }
+  if (h.etat !== ANNULE) { h.etat = ANNULE; h.monde.travail.progressionCarte = 0; }
 }
 
 /**

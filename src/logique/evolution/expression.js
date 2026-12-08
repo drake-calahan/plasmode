@@ -22,12 +22,13 @@
 // l'ancien jeu à une réserve de travail (monde.travail.evoLibres), où l'expression suivante reprend le tableau de son jeu
 // neuf (rempli en entier : la réserve n'est pas un état).
 
-import { publier } from '../monde.js';
+import { publier, ORGANISMES_MAX } from '../monde.js';
 import { creerDistances, LOIN, PAS } from '../distances.js';
 import { refuser } from '../commandes.js';
 import { LOCUS, ALLELE_MAX } from './genome.js';
 import { PC_TAILLE, jeuGenome, appliquerJeu } from './alleles.js';
 import { suivrePic } from './pioche.js';
+import { installerMarques } from './marques.js';
 
 /** L'onde gagne 4 cellules par pouls. */
 export const RAYON_PAR_POULS = 4;
@@ -50,10 +51,25 @@ function travail(monde) {
     T.evoSource = new Int32Array(1);
     T.evoCle = new Float64Array(2).fill(-1);   // tic et organisme des distances gardées
     T.evoJeu = new Float64Array(PC_TAILLE);
-    T.evoLibres = [];   // jeux (listes de PC_TAILLE nombres) libérés par une onde finie, repris par l'expression suivante
+    if (T.evoLibres === undefined) T.evoLibres = [];   // jeux (listes de PC_TAILLE nombres) libres, repris par l'expression
     if (T.distances === undefined) T.distances = creerDistances(monde.L, monde.H);
   }
   return T;
+}
+
+/**
+ * Installation du lot E (au chargement du lieu ; le lot 0a l'appelle depuis installerRegles ; idempotente) : les
+ * tableaux de travail de l'onde et des marques, et une réserve de 2 × ORGANISMES_MAX jeux (deux par organisme : le jeu
+ * en place et le jeu neuf d'une onde), où l'expression prend ses jeux : aucun tableau n'est créé dans un tic (mineur 8
+ * de la contre-épreuve du lot E). Un jeu libéré par une onde finie revient à la réserve.
+ */
+export function installerEvolution(monde) {
+  const T = travail(monde);
+  if (T.evoReserve !== 1) {
+    for (let k = 0; k < 2 * ORGANISMES_MAX; k++) T.evoLibres.push(new Array(PC_TAILLE).fill(0));
+    T.evoReserve = 1;
+  }
+  installerMarques(monde);
 }
 
 // les distances depuis le départ de l'onde de o (unités de chanfrein), recalculées au plus une fois par tic
@@ -99,8 +115,9 @@ function couvert(monde, o) {
   return true;
 }
 
-// un jeu (liste de PC_TAILLE nombres, état déclaré) rempli depuis `jeu` : un jeu libéré par une onde finie, sinon un
-// tableau neuf (au plus deux par monde : la première expression, puis les jeux tournent)
+// un jeu (liste de PC_TAILLE nombres, état déclaré) rempli depuis `jeu` : un jeu de la réserve (installerEvolution) ou
+// libéré par une onde finie ; un tableau neuf seulement sur un monde que installerEvolution n'a pas préparé, ou dont la
+// réserve est partie dans des instantanés (restaurer copie les jeux)
 function jeuListe(T, jeu) {
   const t = T.evoLibres.length > 0 ? T.evoLibres.pop() : new Array(PC_TAILLE).fill(0);
   for (let c = 0; c < PC_TAILLE; c++) t[c] = jeu[c];
