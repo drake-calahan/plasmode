@@ -354,3 +354,79 @@ l'essai du fait 9 échoue. L'essai du comptage passait déjà (le code est juste
 2. Lecture du gain apparié (moyenne des différences / moyenne du sauvage, et non moyenne des gains relatifs) : à
    confirmer ; les deux lectures donnent ici le même verdict pour Fermentation (min +4,6 % ; la matière gagne sur
    chaque graine).
+
+## 12. Stabilisation du J2 (08/12, nuit) : décision 62 et échecs restants des lots E et R
+
+Travail à la suite sur j2, depuis 212da88 (§ 0.10 du cahier, décisions 52 à 62). Commits : 346bfac, 93fbd5d, 0ea5be7,
+5967717 (échecs de R et E, voir aussi lot-r.md § 12), d30b250, d545060, b3f437f, 39c66ba (décision 62). Tout temps est
+pris **sous charge** (conteneur à 4 cœurs partagé, `nice -n 19`).
+
+### 12.1 Champ 30 (décision 47)
+
+trame.js écrit `ac[AC_PROGRESSION] = progressionCarte(monde)` (import depuis evolution/apercus-cartes.js) au lieu de
+`pioche.progression`, qui reste déclaré et vaut 0 (5967717). L'essai « fantôme de carte : la trame republiée pendant le
+calcul montre la progression au champ 30 (décision 47) », commis par E au second passage et rouge au départ de ce travail,
+passe ; apercus-cartes.test et frontiere.test : 22 sur 22.
+
+### 12.2 Décision 62
+
+1. **L'expression en attente part au pouls qui suit la fin de l'onde.** Le code de 0a le tient déjà (garde `finie`
+   d'etapeExpression). Essai neuf, commis seul avant les documents (d30b250) : « expression (suiteActeII) : l'expression en
+   attente part à la fin de pouls qui suit la fin de l'onde, pas à la même (décision 62) » ; le prix est posé au trésor à
+   chaque fin de pouls, si bien que seul l'ordre des pouls retient l'expression ; il vérifie l'absence d'expression à la
+   fin de pouls où l'onde finit (un seul jeu, génome inchangé), puis l'expression 60 tics plus tard. Vu en échec sous la
+   mutation « finie retiré de la garde » (expression.test : 2 échecs, lui et l'essai « puis un seul »), vert sur le code.
+   Écrit dans l'en-tête d'expression.js et au modele.md § 3.15 (d545060). Le cahier lui-même est hors de ce dossier.
+2. **Lecture du gain de Métabolisme** : moyenne des différences appariées sur la moyenne du sauvage. C'est la lecture de
+   `critereMetabolisme` (tools/alleles.mjs) depuis 8ea22e7 ; l'essai « appariement par graine » la distingue de la moyenne
+   des gains relatifs (gains 1 et 0 sur des sauvages 100 et 300 : 0,25, et non 0,5). Rien à changer.
+3. **Détritus de proie de la place de référence, avant tout recalage du Charognard.** Relevé neuf `releveDetritus(monde,
+   o)` et mode `detritus` de tools/alleles.mjs (essais d'abord, b3f437f, vus en échec : export absent ; code 39c66ba ;
+   sous la mutation « les détritus de o comptés comme proie », le premier essai échoue). Mesure : `nice -n 19 node
+   tools/alleles.mjs detritus --graines 1-10|11-20 --tics 9000 --allele 0|2` (place de référence, objectif ouvrage, joueur
+   scripté), à 900 s, sommes sur les graines 1 à 20 :
+
+   | Génome | Organismes (max) | Détritus de proie (S) | Détritus propres (S) | Repris hors gisement (S) | Extrait (S) |
+   |---|---|---|---|---|---|
+   | sauvage | 1 | 0 | 712,89 | 9,32 | 197 313,3 |
+   | Charognard | 1 | 0 | 379,00 | 13,16 | 168 027,3 |
+
+   **La place de référence ne produit aucun détritus de proie** : elle n'a qu'un organisme sur chaque graine (essai « la
+   place de référence n'a qu'un organisme »). Les seuls détritus sont ceux du corps lui-même (cellules seules mortes au sol),
+   et ce qui en est repris pèse 0,66 S par graine pour le Charognard, moins de 0,01 % de son extraction. La part
+   `richesseDetritus` (1,5) du Charognard n'a donc rien à lire sur cette place : un recalage de cette part n'y serait pas
+   mesurable. Aucun recalage n'est fait (au directeur, § 12.4).
+   Remesure du critère des 900 s sur j2 à 39c66ba (`node tools/alleles.mjs parties --locus -1|4 --allele 0|1|2 --graines
+   1-10|11-20 --tics 9000`, puis `critereMetabolisme`), joueur scripté, sans verdict de l'expert :
+   - Fermentation : cellules +8,76 % [−2,01 % ; +25,88 %], matière **+20,49 %** [+5,83 % ; +43,95 %] : atteint ;
+   - Charognard : cellules +3,03 % [−11,19 % ; +31,04 %], matière **+14,75 %** [−0,77 % ; +37,68 %] : manqué de peu.
+   Le Charognard n'est plus identique au sauvage (§ 11.1, mesure faite avant les branchements de la décision 45) : depuis
+   que transport.js lit le jeu, ses flocons frais (× 0,7) font baisser l'extraction de 14,8 % ; le gain de matière vient
+   donc des flocons, non des détritus. alleles.md et chiffres.json (clé critere900) gardent le chiffre de 8ea22e7 : ils
+   ne sont pas réécrits ici (le mode `assembler` réécrit toutes les clés).
+
+### 12.3 npm test avant et après (nice -n 19, en 5 tranches de fichiers, chacune sous 3 minutes, sous charge)
+
+- Avant (212da88) : 1 133 essais, 1 116 réussis, **17 échecs**.
+- Après (39c66ba) : 1 136 essais (3 neufs : expression décision 62, deux de alleles-detritus), 1 122 réussis,
+  **14 échecs**. `diff` des deux listes : seuls disparaissent « fantôme de carte … champ 30 (décision 47) », « rivale : …
+  ≡ 2 (mod 10) (décision 44) » et « rivales : duelMiroir pose sansTache = 1 … (décision 44) » ; aucun échec ajouté.
+- Les 14 restants, chacun avec sa cause : les 4 de la dette du J1 (décision 31 : coupe d'une vraie boucle ; famine
+  graines 1 à 5 ; famine graines 1 à 20 ; trésor à deux nutriments) ; 7 essais à graine fixe du lot 0a que le pavage
+  centré fait tomber (décision 53 : J1-04a, cœur repu, délié, tresor-croissance, restaurerPartie versionEtat 1, exploration
+  sans cible, coupe de tronc contournée s'il existe une boucle ; lot-0b.md § 14.3) ; J2-01 c (contact, décision 55, 0a) ;
+  décision 45, ligne Éclaireuse (0a, lot-0a.md, au directeur 1) ; marques fait 9 (nom du compte, ci-dessous).
+- `npm run verifier` : « documents : 6 actes, un épilogue, 23 lieux, tableau des actes à jour ; vérification : 165
+  fichiers, syntaxe correcte ».
+
+### 12.4 Au directeur
+
+1. **Charognard** : la place de référence n'a pas de proie, donc pas de détritus de proie (§ 12.2, 3). Proposition :
+   ne pas recaler `richesseDetritus` sur elle ; mesurer le Charognard là où une proie laisse des détritus (Premier
+   contact : Dévorer, coupes et Morsure d'Azur, ou la scène duelMiroir), ou reporter son critère des 900 s au J3 avec les
+   rivales qui reviennent ; sinon, ligne Allèles du § 2.4 (le gain de matière actuel, +14,75 %, vient des flocons).
+2. **Fait 9** (inchangé depuis lot-0b.md § 14.4, 1) : l'essai de marques.test pose `evolution.exploratrice`, le compte
+   déclaré et écrit par 0a s'appelle `evolution.exploration` (branchements.test l'exige sous ce nom). Proposition reprise :
+   garder `exploration` et refonder le montage de l'essai sur ce nom, aucun seuil changé.
+3. **chiffres.json et alleles.md** : republier critere900 (et t300 à t900) après les branchements de la décision 45, avec
+   l'expert du lot L ; les chiffres de 8ea22e7 ne décrivent plus le jeu.

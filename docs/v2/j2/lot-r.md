@@ -459,3 +459,24 @@ flottant 7,9e-15 ; rivale, azur, estimateurs : 46 sur 46.
 
 1. D4 : composer `arbitrageAzur` dans `arbitrageNaissance` (proposition : oui, au lot 0a, avec l'essai de azur.test.mjs).
 2. PHASE_RIVALES = 2 et sansTache = 1 dans duelMiroir appliquent les propositions du § 9 (points 2 et 3) : à confirmer.
+
+## 12. Stabilisation du J2 (08/12, nuit) : décision 44 portée sur j2
+
+Les deux essais neufs de R au second passage (décision 44), rouges au départ (212da88), passent ; voir lot-e.md § 12 pour
+la liste complète des échecs avant et après (17 puis 14, aucun ajouté).
+
+- **Même tic pour toutes les rivales** (93fbd5d) : `etapeRivales` (regles.js) appelle `deciderRivales` au tic ≡
+  PHASE_RIVALES = 2 (mod 10) : échéances de chaque rivale, décisions sur l'état figé, actions dans l'ordre des indices.
+  La sortie préallouée (`monde.travail.decisionRivale`) a une ligne de 8 entiers par organisme (8·(ORGANISMES_MAX + 1)),
+  hors de l'état déclaré. Essai vert : « rivale : une rivale seulement … ≡ 2 (mod 10) (décision 44) » ; rivale.test 27 sur
+  27. J2-43 b (allocation et désoptimisations sur contact et duelMiroir) reste vert (sous-ensemble de 60 fichiers : seuls
+  les 4 échecs déjà là).
+- **duelMiroir sans taches** (0ea5be7) : `sceneDuelMiroir` pose `sansTache = 1` pour tous ses gisements. Essai vert.
+- **Essai refondu** (346bfac, vu en échec avant 93fbd5d) : tests/perf-j2.test.mjs. Ancien : « perf : la marque « décision
+  de rivale » au tic ≡ 2o (mod 10) d'une rivale o, étape des rivales installée » (marque au tic ≡ 4 pour Azur, rien au tic
+  ≡ 2). Nouveau : « perf : la marque « décision de rivale » au tic ≡ 2 (mod 10) de toutes les rivales (décision 44),
+  étape des rivales installée » (marque au tic ≡ 2, rien au tic ≡ 4, rien sans rivale). Preuve : sur marquesTic d'avant
+  ((2·o) mod 10 === r), il échoue sur « tic ≡ 2 : la décision de toutes les rivales » ; vert après la correction de
+  tools/perf.mjs. Le titre change avec la règle que la décision 44 retire (au directeur s'il faut garder l'ancien titre).
+- Documents : ordre du tic de regles.js et de modele.md, commentaire d'estimateurs.js (d_r recalculée à chaque décision,
+  tic ≡ 2 mod 10).
