@@ -197,3 +197,77 @@ entre deux souches) ; leurs règles sont aux tâches 4, 5 et 8, non faites : ni 
 - `tools/desopt.mjs`, `tools/perf.mjs --scene` et l'allocation de la scène contact ne sont pas mesurés (tâche 9).
 - Les sondes et scripts de mesure sont hors dépôt (scratchpad de la session : `perce.mjs`, `cout.mjs`, `sonde*.mjs`) ;
   leurs sorties brutes : `mesures/j2-02a-cahier.jsonl`, `mesures/npm-test-final.txt`.
+
+## Corrections après contre-épreuve
+
+Contre-épreuve : docs/v2/j2/contre-0a.md (commit f832813). Chaque défaut a été rejoué ; un défaut réel a reçu un essai
+d'abord, vu échouer et commis avant le code. Commits de la correction : 9288a11 à HEAD de j2-corps (liste au bas de la
+section). Mesures de temps : sous charge (conteneur partagé, suites sous `nice -n 19`).
+
+### Défauts corrigés
+
+- **(majeur) Reprise au milieu d'un contact, mutation M3.** Essai neuf dans tests/contact.test.mjs : instantané passé par
+  JSON à un tic ≡ 5 après contactNoue, livre plein, restauré dans une scène d'une autre graine, 600 tics comparés
+  (événements et empreinte), aucun contactNoue republié, matière cédée pendant la suite. La mutation M3 (paires nouées
+  rangées dans monde.travail) le fait échouer : contactNoue republié au tic 261. Commit 9288a11.
+- **(mineur) J2-04 b sur 60 s sans contact.** Variante neuve au contact dans tests/ordre.test.mjs : scène contact
+  (b = 0,15, morsure [0, 1]), 900 tics, trois rotations, au moins 10 pas de contact et de la matière cédée. Commit 9288a11.
+- **(mineur) Scripts de mesure hors dépôt.** tools/percee.mjs rejoue J2-02 a et le repli r0, kC
+  (`node tools/percee.mjs --json`). Commit 5965209.
+- **(mineur) MIROIR_FIXE.phiExploratrice à 1e9, hors des BORNES.** Essai des BORNES (seule la tolérance du solveur, qui
+  n'a pas de bornes, en est exclue), vu échouer sur phiExploratrice ; la scène éteint les exploratrices par
+  gExploratrice 0 (Curiosité 0, dans les BORNES) ; commentaire juste. Commits a087b4b, 087e442.
+- **(bloquant, en partie) Tâches 3 à 10 absentes.** Faites dans cette correction :
+  - tâche 3, territoire et Humeur (J2-11 a, b) : tests/territoire.test.mjs, tests/humeur.test.mjs ; src/logique/territoire.js,
+    humeur.js. Commits ca4ed44, 2df7e58, 1a89888 ;
+  - tâche 4, coupes (J2-08 a à h) : tests/coupe-etrangere.test.mjs ; src/logique/coupe.js (coupe étrangère, entaille,
+    drapeaux E et C, cicatrice de toute coupe par le point naissancePermise, verrou d'une rivale, jeton immobilisé 180
+    tics). Commits 5f16ec8, cbef760 ;
+  - tâche 4, Morsure (§ 3.4, § 3.10.3) : tests/morsure.test.mjs ; intention.js (poserMorsure, entretenirMorsures,
+    couloirs), commandes.js (mordre), contact.js (γM dans le couloir). Commits 2291990, 2bb4d93 ;
+  - tâche 5, Poussée (J2-05) : tests/poussee.test.mjs ; src/logique/poussee.js, versement compté dans l'identité du
+    transport (transport.js), hK = 0, gd × 3 (pointes.js), reste dans les trésors (corps.js, bilan.js). Commits 4e35c09,
+    b6354fa.
+
+### Défauts non corrigés
+
+- **(bloquant, reste) Tâches 6 à 10** : J2-06 (rendre), J2-09, J2-10 a à d (merci, Traiter, cœur tué), J2-13, J2-42,
+  J2-43, les outils de budget de la tâche 9 et releverEpisodes (J2-02 b, tâche 10) ne sont pas faits. Le contexte de
+  travail de cette correction s'est épuisé avant eux. Pour J2-06, un calcul (node) montre un conflit à trancher avant
+  le code : avec τM = 6 s, la branche rend 0,7612 en 180 tics si aucune cellule ne meurt, mais m = 1 passe sous
+  mMort = 0,08 au tic 151, et la mort « avec ce recyclage de 0,8 » porte alors la part à 0,80 (hors de 0,760 ± 0,01) ;
+  la résorption du J1 (tauTissu 10 s, recyclage 0,6) rend 0,5017 en 180 tics, et non 0,570 (passe sous mMort au tic
+  252).
+- **(majeur) J2-01 c (0 cellule perdue en 10 pouls) et J2-02 a (1 percée sur 20).** Rejoués : tools/percee.mjs rend 1
+  percée (13,15 pouls) à la paroi 1, 1 percée (13,78) à 1,5. Le repli r0 puis kC du § 2.4 est épuisé ; le cahier dit
+  qu'ensuite le directeur revoit le puits. Aucune règle n'est inventée ici : au directeur.
+- **(majeur) npm test à 5 échecs** : voir le résultat ci-dessous.
+
+### Essais refondus (signalés)
+
+- J2-04 a passe de la graine 1 à la graine 2 (avec le territoire, la graine 1 ne tue plus au contact ; la graine 2
+  tue dès le tic 352). jumelle : « territoire à 0 à la création » lu avant le premier tic ; champ couloir ajouté à
+  NEUFS. etat : territoire, cicatrice et lignes de cicatrice exigés (la scène les change), couloir en notion d'après.
+- Mes essais commis avant le code, corrigés de leur propre géométrie : J2-11 a (cellule de vision), J2-08 b (territoire
+  et couloir posés sur la case arrondie du bout, (19, 12) et (19, 17), comme l'essai le dit), J2-08 f ((21, 18) est à
+  3,4 cellules de (20, 15) par la distance du § 0 : permise ; (21, 17), à 2,4, refusée).
+
+### Choix de ce lot (au directeur)
+
+Territoire, Humeur et contact seulement à l'acte ≥ 1 avec deux organismes au moins ; territoire de toutes les souches
+recalculé à chaque passe, chanfrein nominal ; facteurEntretien multiplie le dépérissement ; squelette = masqueVeine
+pour le chevauchement ; case d'un bout de segment = coordonnées arrondies ; verrou de coupe d'une rivale par pouls
+⌊tic/60⌋ ; cicatrice à toute coupe, à tout acte, recherche du § 0 bornée à 15 avec murs et cellules vivantes
+bloquants, fin modulo 65 536 effacée à la lecture ; une épingle de Morsure n'attire pas les pointes ; gd = terme
+d'attrait de la note d'une voisine ; cœur d'une Poussée choisi à vol d'oiseau (5·max + 2·min) ; pas de cœur
+non provisoire : refus 5.
+
+### Résultat final
+
+- `npm test` (sous `nice -n 19`) : 769 essais, 764 réussis, 5 échecs : les quatre de la dette (décision 31 : coupe d'une
+  vraie boucle contournée, famine graines 1 à 5, famine graines 1 à 20, trésor à deux nutriments) et J2-01 c (au
+  directeur, ci-dessus). La cicatrice de toute coupe ne rend pas vert l'essai (a) de la dette.
+- `npm run verifier` : « 144 fichiers, syntaxe correcte ».
+- Fichiers d'autres lots touchés, là où le cahier les nomme (§ 3.11, tableau des fichiers) : transport.js et pointes.js
+  (Poussée), corps.js et bilan.js (reste de la Poussée, champ couloir), contact.js (γM du couloir) ; rivales/azur.js
+  n'est pas touché : la règle d'Azur au point naissancePermise reste au lot R, qui devra la composer avec la cicatrice.
