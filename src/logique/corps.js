@@ -100,6 +100,9 @@ export function installerCorps(monde) {
     if (k === 0 && m.etatJ2) { const P = m.etatJ2.poussees; for (let a = 0; a < P.length; a++) s += P[a].reste; }
     return s;
   });
+  // la matière sortie du monde par le scalpel (sortirCellule ; cahier du jalon 2, § 3.10.10 et § 3.10.11) : un compte de
+  // l'invariant, comme le brûlé
+  compte(monde, 'sorti', (m, k) => m.etatJ2 ? m.etatJ2.sorti[k] : 0);
 }
 
 /**
@@ -425,6 +428,23 @@ export function leguer(monde, org, i, ecrire) {
     monde.brule[k] = e ? b1 : b0; cumul.pertes[k] = e ? p1 : p0; cumul.recycle[k] = e ? r1 : r0; cumul.detritus[k] = e ? d1 : d0;
     cumul.pertesDelie[k] = e ? q1 : q0;
   }
+}
+
+/**
+ * La cellule i de `org` sort du monde (le prélèvement du scalpel, cahier du jalon 2, § 3.10.10) : toute sa matière (tissu,
+ * stock mobile, réserve, chantiers) va à monde.etatJ2.sorti[k], le compte de l'invariant (§ 3.10.11), et aux Pertes de
+ * l'organisme (cumul pertes, ligne L4 ; pertesDelie pour un corps délié : Choix du § 3.10.11) ; elle meurt sans recyclage
+ * ni sol, et laisse du mucus. Le corps se recompose au transport suivant (correction par corps : transport.js). Le
+ * scalpel ne prend jamais une cellule de cœur (§ 3.10.10) : c'est à l'appelant de l'éviter.
+ */
+export function sortirCellule(monde, org, i) {
+  const P = org.P, mi = monde.m[i], vi = monde.vol[i], cumul = org.etat.cumul, delie = monde.tDelie[i] >= 0, sorti = monde.etatJ2.sorti;
+  for (let k = 0; k < monde.K; k++) {
+    const q = P.composition[k] * mi + (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.phi[k][i] + monde.provision[k][i] + monde.chantier[k][i];
+    sorti[k] += q; cumul.pertes[k] += q; cumul.pertesDelie[k] += delie ? q : 0;
+  }
+  retirer(monde, i);
+  monde.mucus[i] = 1; org.etat.mortes++;
 }
 
 /**
