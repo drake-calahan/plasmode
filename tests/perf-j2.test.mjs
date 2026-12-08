@@ -98,7 +98,7 @@ test('perf --lieu : un lieu fabriqué joué par un automate, chaque tic rangé e
   assert.deepEqual(p.tranches.map(t => [t.de, t.tics]), [[0, 40]]);
 });
 
-test('perf --scene contact et duelMiroir : pas de contact et décisions de rivale marqués', () => {
+test('perf --scene contact et duelMiroir : passes et pas de contact marqués', () => {
   const c = lignesJson(lancer([outil('perf.mjs'), '--scene', 'contact', '--tics', '30', '--executions', '1']).stdout).find(x => x.mesure === 'partie');
   champsPartie(c, 30);
   assert.equal(c.scene, 'contact');
@@ -108,7 +108,23 @@ test('perf --scene contact et duelMiroir : pas de contact et décisions de rival
   const m = lignesJson(lancer([outil('perf.mjs'), '--scene', 'duelMiroir', '--tics', '30', '--executions', '1']).stdout).find(x => x.mesure === 'partie');
   champsPartie(m, 30);
   assert.equal(m.scene, 'duelMiroir');
-  assert.ok(m.marques.rivale >= 3, `décisions de rivale : ${m.marques.rivale}`);
+  // (duelMiroir, § 2.2 : les deux organismes sont joués par l'expert, aucun n'est une rivale : aucune décision de rivale)
+  assert.equal(m.marques.rivale, 0);
+  assert.equal(m.marques.contact, 3);
+});
+
+test('perf : la marque « décision de rivale » au tic ≡ 2o (mod 10) d\'une rivale o, étape des rivales installée', async () => {
+  const { marquesTic } = await import('../tools/perf.mjs');
+  const { estRivale } = await import('../src/logique/rivales/rivale.js');
+  const { sceneContact } = await import('../src/logique/scenes.js');
+  const { monde } = sceneContact({ graine: 1, souche2: 2 });   // l'organisme 2 est Azur (souche 2)
+  const marques = t => { monde.tic = t; return marquesTic(monde, estRivale, true); };
+  assert.equal(marques(4), 4, 'tic ≡ 4 : la décision d\'Azur (o = 2)');
+  assert.equal(marques(14), 4);
+  assert.equal(marques(2), 0, 'tic ≡ 2 : l\'organisme 1 n\'est pas une rivale');
+  assert.equal(marques(1), 1 | 2, 'tic ≡ 1 : passe de l\'organisme 1 et pas de contact');
+  assert.equal(marques(3), 1, 'tic ≡ 3 : passe de l\'organisme 2');
+  monde.tic = 4; assert.equal(marquesTic(monde, estRivale, false), 0, 'sans étape des rivales');
 });
 
 test('perf --j1 --temoin-partie : la scène disque chronométrée aussi par le partie.js du témoin', () => {
