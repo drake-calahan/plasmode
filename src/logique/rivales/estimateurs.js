@@ -30,7 +30,7 @@
 // - Poussée sur une épingle d'étendue : g_E = e × (cellules hors territoire à ≤ 6) × (max(0 ; 10 − t/2) − max(0 ; 10 − t))/10
 //   (le gain d'étendue n'a pas de terme de temps : celui-ci est le temps gagné, Choix).
 // - Cran : R_iso est donné par l'appelant (candidat.valeur, des structures de r) ; E_veines = e/10 × cellules de r, par
-//   pouls ; le genre de la feuille d'un cran est 9 (GENRE_CRAN), hors des codes du champ 24.
+//   pouls ; le genre de la feuille d'un cran est 9 (GENRE_CRAN, le code cran de la feuille : décision 45).
 
 import { DONNEES_RIVALES } from './donnees.js';
 import { creerDistances, LOIN, PAS } from '../distances.js';
@@ -39,8 +39,8 @@ import { gisementRevele, tache } from '../sol.js';
 
 const D = DONNEES_RIVALES.estimateurs, C = D.contact;
 const H = D.horizon, V0 = D.v, MAXD = D.portee * PAS;
-/** Genre d'un cran dans la feuille de la rivale (Choix : le champ 24 n'a pas de code pour un réglage). */
-export const GENRE_CRAN = 9;
+/** Genre d'un cran dans la feuille de la rivale (le code cran de GENRES_INTENTION, décision 45). */
+export const GENRE_CRAN = GENRES_INTENTION.cran;
 export const G_V = 0, G_E = 1, G_P = 2, G_R = 3, G_F = 4;
 const RANG_CRAN = c => (c === 1 ? 0 : c === 2 ? 1 : 2);
 

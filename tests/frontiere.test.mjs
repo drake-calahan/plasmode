@@ -529,7 +529,9 @@ test('souches (J2, § 3.11) : chaque fichier neuf des autres lots existe et expo
 test('souches (J2, § 3.11) : chaque souche rend sa valeur neutre, et les points d\'appel ont la leur', async () => {
   const imp = c => import(pathToFileURL(join(RACINE, c)).href);
   const { creerPartie, avancerPartie, mondeDe } = await imp('src/jeu/partie.js');
-  const P = creerPartie({ scene: 'contact' }, { graine: 1 }); avancerPartie(P, 3, { auDela: true });
+  // (scène contact en miroir : l'organisme 2 y est de la souche 3, sans règle propre ni décision de rivale ; sans miroir, il
+  // est Azur, que le lot R fait décider : rivale.js n'est plus une souche)
+  const P = creerPartie({ scene: 'contact', miroir: true }, { graine: 1 }); avancerPartie(P, 3, { auDela: true });
   const monde = mondeDe(P), N = monde.N;
   const { empreinteMonde } = await imp('src/logique/monde.js');
   const e0 = empreinteMonde(monde);

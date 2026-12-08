@@ -42,12 +42,14 @@ import { calculerTerritoire, installerTerritoire, pointsTerritoire, facteurTerri
 import { humeurFinDePouls } from './humeur.js';
 import { installerCoupes, naissanceCicatrice } from './coupe.js';
 import { versementPoussee } from './poussee.js';
+import { fonteRendre, installerRendre } from './rendre.js';
 import { effetsDates, accumuler, finDeRonde } from './observateur.js';
 import { calculerApercus } from './apercus.js';
 import { deciderRivale, prechaufferRivales } from './rivales/rivale.js';
 import { naissanceAzur } from './rivales/azur.js';
-import { etapeExpression } from './evolution/expression.js';
+import { etapeExpression, parametresCellule } from './evolution/expression.js';
 import { evaluerMarques } from './evolution/marques.js';
+import { installerTraiter, finirMercis, marquesDeLActe } from './traiter.js';
 
 /**
  * Point d'appel naissancePermise (appels.js) : les deux règles de l'étape 9 (§ 3.2) qui l'occupent, sans en changer
@@ -79,8 +81,14 @@ export function installerRegles(monde, options = {}) {
   // (le contact, contact.js, installe ses deux points : la demande dans le système de S et la naissance disputée ; le
   // territoire, territoire.js, la préemption des pointes et l'attrition ; ils ne jouent que dans un lieu ou une scène du
   // J2, acte ≥ 1, deux organismes au moins ; naissancePermise : la cicatrice, coupe.js, lot 0a, puis la règle d'Azur,
-  // rivales/azur.js, lot R, composées par naissanceCicatriceEtAzur ci-dessous)
-  installerAppels(monde, { demandeContact, arbitrageNaissance, pointsPointe: pointsTerritoire, facteurEntretien: facteurTerritoire, naissancePermise: naissanceCicatriceEtAzur, versementPoussee, ...appels });
+  // rivales/azur.js, lot R, composées par naissanceCicatriceEtAzur ci-dessous ; parametresCellule : le jeu de paramètres
+  // de chaque cellule pendant une onde d'expression, evolution/expression.js, lot E, lu par le pouls, les pointes, le
+  // transport, les veines, le tissu et la croissance : appels.js, modeJeu ; décision 45 du cahier)
+  installerAppels(monde, { demandeContact, arbitrageNaissance, pointsPointe: pointsTerritoire, facteurEntretien: facteurTerritoire, naissancePermise: naissanceCicatriceEtAzur, versementPoussee, fonteRendre, parametresCellule, ...appels });
+  // Rendre (rendre.js, lot 0a, tâche 6) : ses tableaux de travail (branche aval, structures lues)
+  installerRendre(monde);
+  // Traiter (traiter.js, lot 0a, tâche 7) : le drapeau d'acte du joueur, lu à l'étape 15
+  installerTraiter(monde);
   // la chauffe de la décision des rivales, une fois par processus, avec les structures (lot R ; rivales/rivale.js)
   if (structures !== false) prechaufferRivales(monde);
   installerSol(monde, { ...REGLES, ...regles });
@@ -99,7 +107,8 @@ export function installerRegles(monde, options = {}) {
   etape(monde, 'jetons', finirVerrous);
   monde.etapes.unshift(monde.etapes.pop());
   // J2, étape 3 : les effets datés du lieu (observateur.js ; cahier du jalon 2, § 3.2), juste après les commandes
-  etape(monde, 'lieu', effetsDates);
+  // (et la fin des mercis : traiter.js)
+  etape(monde, 'lieu', etapeLieu);
   etape(monde, 'pouls', battre);
   etape(monde, 'pointes', evaluerPointes);
   etape(monde, 'transport', transporter);
@@ -137,6 +146,11 @@ export function installerRegles(monde, options = {}) {
   return monde;
 }
 
+function etapeLieu(monde) {
+  effetsDates(monde);
+  finirMercis(monde);
+}
+
 function etapeTerritoires(monde) {
   const r = monde.tic % 10, nO = monde.organismes.length;
   for (let o = 1; o < nO; o++) if ((2 * o - 1) % 10 === r) calculerTerritoire(monde, o);
@@ -159,6 +173,9 @@ function finDePouls(monde) {
 }
 
 function etapeObservateur(monde) {
+  // (étape 15, après la fin de pouls : au tic d'un Dévorer ou d'un Épargner du joueur hors d'une fin de pouls, les marques,
+  // faits 5 et 17 ; traiter.js)
+  marquesDeLActe(monde, evaluerMarques);
   accumuler(monde);
   if (monde.tic % 1800 === 1799) finDeRonde(monde);
 }

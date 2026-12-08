@@ -1,7 +1,7 @@
 // PLASMODE v2 — désoptimisations du tic (consigne 10 c) : aucune fonction du tic ne doit être désoptimisée après le
 // 1 000e tic (une version optimisée qui rencontre un cas jamais vu repasse par l'interpréteur : tic lent, allocations).
 //
-//   node tools/desopt.mjs [--scene partie|explo|gelose|reseau|deux-organismes|deux-nutriments|disque|eveil] [--graine 1] [--rayon 35]
+//   node tools/desopt.mjs [--scene partie|explo|gelose|reseau|deux-organismes|deux-nutriments|disque|eveil|contact|duelMiroir] [--graine 1] [--rayon 35]
 //                         [--tics 6000] [--apres 1000] [--appel 3000] [--structures]
 //
 // partie : partie de référence avec son joueur scripté ; explo : la même sans joueur (le corps ne fait qu'explorer) ;
@@ -10,7 +10,8 @@
 // l'organisme appelle le gisement le plus loin de son cœur (la première commande de l'exploration, qui n'en a aucune).
 // disque (J1-13a) : la scène disque de partie.js, 2 000 cellules à K = 1, menée par avancerPartie (structures et trame
 // comprises, la trame prise puis rendue à chaque tic) ; eveil : le lieu Éveil joué par le scripté d'Éveil (comme l'arène,
-// événements lus à chaque tic), la trame prise puis rendue à chaque tic.
+// événements lus à chaque tic), la trame prise puis rendue à chaque tic ; contact, duelMiroir (cahier du jalon 2, J2-43 b) :
+// les scènes du J2 de partie.js, menées de même (la trame prise puis rendue, aucune commande du joueur).
 // --structures : avec la passe des structures (par défaut le corps seul, comme les consignes du corps).
 // L'outil se relance avec `node --trace-deopt`, marque les tics sur sa sortie et rend chaque désoptimisation survenue
 // après le tic `apres` : tic, fonction, raison.
@@ -63,8 +64,8 @@ function enfant(scene, graine, rayon, tics, appel, structures) {
     const s = (scene === 'deux-organismes' ? sceneDeuxOrganismes : sceneDeuxNutriments)({ graine, regles });
     monde = s.monde;
     j = { tic() { for (const joueur of s.joueurs) joueur.tic(); } };
-  } else if (scene === 'disque' || scene === 'eveil') {
-    const P = creerPartie(scene === 'disque' ? { scene: 'disque', cellules: 2000, K: 1 } : lireLieu('eveil'), { graine });
+  } else if (scene === 'disque' || scene === 'eveil' || scene === 'contact' || scene === 'duelMiroir') {
+    const P = creerPartie(scene === 'disque' ? { scene: 'disque', cellules: 2000, K: 1 } : scene === 'eveil' ? lireLieu('eveil') : { scene }, { graine });
     const A = scene === 'eveil' ? creerAutomate('eveil') : null;
     if (A !== null) A.avant(P);
     for (let t = 0; t < tics; t++) {

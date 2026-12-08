@@ -15,6 +15,7 @@
 
 import { publierSi, publier, auDeces, champ, VX, VY } from './monde.js';
 import { nouveauCoeur } from './corps.js';
+import { prixExpression } from './evolution/expression.js';
 
 // ---------------------------------------------------------------- trésor, Lobe gras, repu (cahier du jalon 1, § 7.3)
 
@@ -41,15 +42,23 @@ export const COEUR_SORTIE = 20;
 /** Plafond d'un relais ou d'un cœur provisoire, à tout acte (hors d'un lieu : pas de plafond). */
 export const PLAFOND_PROVISOIRE = [40, 20, 15];
 
-/** Plafond du trésor du nutriment k pour le cœur c (rang dans coeurs[], 0 par défaut) de `org` (voir PLAFONDS). */
+/**
+ * Plafond du trésor du nutriment k pour le cœur c (rang dans coeurs[], 0 par défaut) de `org` (voir PLAFONDS). Le trésor
+ * paie l'évolution (cahier du jalon 2, § 0.9, décision 46) : tant qu'une carte attend son expression
+ * (org.etatJ2.expressionEnAttente), le plafond du cœur de départ (coeurs[0], celui que l'expression paie) monte au prix
+ * de l'expression à l'acte en cours, pour son nutriment (40 S à l'acte I : evolution/expression.js, prixExpression) ; il
+ * revient au plafond de l'acte une fois le prix brûlé (l'attente levée).
+ */
 export function plafondCoeur(monde, org, k, c = 0) {
   const acte = monde.etat.acte | 0;
   if (acte < 1) return Infinity;
   if (k > 2) return 0;
   const H = org.etat.coeurs[c];
-  if (H !== undefined && H.provisoire === 1) return PLAFOND_PROVISOIRE[k];
-  if (acte === 1) return k === 0 ? org.P.plafondActeI : 0;
-  return PLAFONDS[acte < 3 ? acte : 3][k];
+  const base = H !== undefined && H.provisoire === 1 ? PLAFOND_PROVISOIRE[k] : acte === 1 ? (k === 0 ? org.P.plafondActeI : 0) : PLAFONDS[acte < 3 ? acte : 3][k];
+  const J = org.etatJ2;
+  if (c !== 0 || J === undefined || J.expressionEnAttente === null || J.expressionEnAttente === undefined) return base;
+  const prix = prixExpression(acte);
+  return prix.k === k && prix.quantite > base ? prix.quantite : base;
 }
 
 // Les cellules à distance ≤ 15 (3 cellules) sur les pas nominaux 5 et 7 : 29 décalages, rangés par distance du chanfrein,
@@ -131,17 +140,19 @@ export function lobeGras(monde, c, sortie) {
 /**
  * Verse `q` du nutriment k dans les réserves du Lobe gras `liste` (n cellules ; capacité Rc = 2·capR·m) : au prorata de
  * leur place libre (Rc − res)⁺ ; ce qui dépasse la place libre totale va au prorata de Rc (`bruler` = 0 : le prélèvement du
- * cœur, rien ne brûle) ou brûle (`bruler` = 1 : le trop-plein d'un trésor plein par fonte, ligne L6). Rend ce qui n'a pas
- * trouvé place (à brûler par l'appelant) : 0 sans `bruler`, sauf sans aucune cellule.
+ * cœur, rien ne brûle) ou brûle (`bruler` = 1 : le trop-plein d'un trésor plein par fonte, ligne L6). q se lit dans
+ * monde.travail.credit[1], où l'appel laisse ce qui n'a pas trouvé place (à brûler par l'appelant) : 0 sans `bruler`, sauf
+ * sans aucune cellule. (Un nombre à virgule passé en argument ou rendu par une fonction que le moteur n'incorpore pas est
+ * mis en boîte : 16 octets par appel, J2-43 b.)
  */
-export function verserAuLobe(monde, org, k, q, liste, n, bruler) {
-  const prov = monde.provision[k], m = monde.m, capR2 = 2 * org.P.capaciteReserve[k];
+export function verserAuLobe(monde, org, k, liste, n, bruler) {
+  const q = monde.travail.credit[1], prov = monde.provision[k], m = monde.m, capR2 = 2 * org.P.capaciteReserve[k];
   let libre = 0, rc = 0;
   for (let a = 0; a < n; a++) { const i = liste[a], R = capR2 * m[i], l = R - prov[i]; libre += l > 0 ? l : 0; rc += R; }
   const dans = q < libre ? q : libre, reste = q - dans, garde = (bruler === 0) & (rc > 0);
   const fL = libre > 0 ? dans / libre : 0, fR = garde === 1 ? reste / rc : 0;
   for (let a = 0; a < n; a++) { const i = liste[a], R = capR2 * m[i], l = R - prov[i]; prov[i] += (l > 0 ? l : 0) * fL + R * fR; }
-  return garde === 1 ? 0 : reste;
+  monde.travail.credit[1] = garde === 1 ? 0 : reste;
 }
 
 /**
@@ -171,6 +182,9 @@ export function evaluerRepu(monde, org) {
     }
   }
   T.essaiAnnonces[ESSAI_REPU] -= essai & (coeurs.length > 0 ? 1 : 0);
+  // J2-24 : les tics où coeurs[0] est repu en S, jusqu'à l'issue du lieu (evaluerRepu : une fois par tic et par organisme)
+  const J = org.etatJ2;
+  if (J !== undefined && coeurs.length > 0) J.accusFlux.tempsRepu += coeurs[0].repu[0] * fluxOuvert(monde);
 }
 const SANS_ANNONCE = {};   // (ce que publierSi range à l'écart quand il n'y a rien à annoncer)
 // Les annonces rares (cœur repu, tué, corps délié, pas de faim) : une fonction optimisée qui crée pour la première fois
@@ -182,19 +196,33 @@ const SANS_ANNONCE = {};   // (ce que publierSi range à l'écart quand il n'y a
 const ESSAI_REPU = 0, ESSAI_TUER = 1, ESSAI_CORPS = 2, ESSAI_MIGRER = 3, ESSAI_REFUGE = 4, ESSAI_MORCEAU = 5, ESSAIS_ANNONCE = 16;
 
 /**
- * Crédite le prélèvement du cœur c de `org` (`quantite` du nutriment k pendant ce tic) : il remplit d'abord son trésor
- * jusqu'à son plafond (plafondCoeur), le reste va aux réserves de son Lobe gras que le transport vient de calculer
- * (monde.travail.lobeListes[c] : verserAuLobe, sans rien brûler). Rien ne brûle au cœur. Le prélèvement de l'organisme
+ * Les compteurs accusFlux (J2-23, J2-24) avancent-ils ? 1 sans lieu ou tant que son issue est en cours, 0 après : ils se
+ * comptent jusqu'à l'issue de la partie, jamais au-delà (exception au prolongement, cahier du jalon 2, § 2.1).
+ */
+export function fluxOuvert(monde) {
+  const L = monde.etat.lieu;
+  return L === undefined || L === null || L.issue.etat === 'enCours' ? 1 : 0;
+}
+
+/**
+ * Crédite le prélèvement du cœur c de `org` (la quantité du nutriment k prise pendant ce tic, lue dans
+ * monde.travail.credit[0] : un nombre à virgule passé en argument serait mis en boîte à chaque appel, J2-43 b) : il
+ * remplit d'abord son trésor jusqu'à son plafond (plafondCoeur), le reste va aux réserves de son Lobe gras que le
+ * transport vient de calculer (monde.travail.lobeListes[c] : verserAuLobe, sans rien brûler). Rien ne brûle au cœur. Le prélèvement de l'organisme
  * (etat.prelevement, etat.revenu) est noté par le transport, sur la somme de ses cœurs.
  */
-export function crediterTresor(monde, org, k, quantite, c = 0) {
-  const e = org.etat, T = monde.travail, H = e.coeurs[c];
+export function crediterTresor(monde, org, k, c) {
+  const e = org.etat, T = monde.travail, H = e.coeurs[c], quantite = T.credit[0];
   // (les deux comparaisons sont faites à chaque appel : la seconde, lue seulement quand le trésor atteint son plafond,
   // vers le tic 1 100 d'Éveil, désoptimisait le transport ce jour-là et le tic allouait ≈ 820 Kio pendant 25 tics)
   const t0 = H.tresor[k], place = plafondCoeur(monde, org, k, c) - t0, positive = place > 0, vers = quantite < place ? quantite : positive ? place : 0;
   H.tresor[k] = t0 + vers;
   e.cumul.coeur[k] += quantite;
-  verserAuLobe(monde, org, k, quantite - vers, T.lobeListes[c & 3], T.lobeN[c & 3], 0);
+  // J2-23 : le prélèvement, les crédits du puits au trésor S (sans le Lobe gras), jusqu'à l'issue du lieu
+  const J = org.etatJ2;
+  if (J !== undefined) J.accusFlux.prelevement += (k === 0 ? vers : 0) * fluxOuvert(monde);
+  T.credit[1] = quantite - vers;
+  verserAuLobe(monde, org, k, T.lobeListes[c & 3], T.lobeN[c & 3], 0);
 }
 
 /**
@@ -296,6 +324,7 @@ export function installerCoeur(monde) {
   // d'un calcul de passage (fonte, transport), marque des cellules du Lobe (rang du cœur + 1)
   T.lobeDist = new Int32Array(NL); T.lobeCellule = new Int32Array(NL); T.lobeBloque = new Uint8Array(NL);
   T.lobeListes = Array.from({ length: 4 }, () => new Int32Array(NL)); T.lobeTmp = new Int32Array(NL); T.lobeN = new Int32Array(4);
+  T.credit = new Float64Array(2);   // quantité créditée au trésor (crediterTresor) ; versée au Lobe gras (verserAuLobe)
   T.lobeMarque = new Uint8Array(N);
   // corps du cœur dans lobeGras : candidates (1 à portée, 2 atteinte), marque des cellules vues (génération), file
   T.lobeCandidat = new Uint8Array(NL); T.lobeVu = new Int32Array(N); T.lobeFile = new Int32Array(N); T.lobeGen = new Int32Array(1);
@@ -365,6 +394,25 @@ export function tuerCoeur(monde, org, h) {
   // d'une vraie mort, désoptimiserait la fonction le jour de la première mort d'un cœur)
   for (let a = 0; a < n; a++) { const s = a + ((e === 1) & (a >= hv) ? 1 : 0), lu = s < n ? s : a; coeurs[a] = coeurs[lu]; }
   coeurs.length = n - e;
+  // les lignes de merci de l'organisme suivent le rang de leur cœur ; celle du cœur tué passe au rang −1 (levée à l'étape
+  // du lieu : traiter.js, finirMercis)
+  const M = monde.etatJ2.mercis, id = org.id;
+  for (let a = 0; a < M.length; a++) {
+    const l = M[a], r = l.coeur, s = (e === 1) & (l.org === id);
+    l.coeur = s === 1 ? (r === hv ? -1 : r > hv ? r - 1 : r) : r;
+  }
+  // la Poussée en cours de l'organisme suit de même le rang de son cœur ; celle du cœur tué verse son reste au sol de sa
+  // cellule, avec le trésor (poussee.reste compte dans les trésors, § 3.10.4 ; trésor au sol, § 3.10.7 ; Choix de ce lot,
+  // au directeur), et s'éteint (rang −1 : versementPoussee ne verse plus rien, la ligne est remise à fin)
+  const P = monde.etatJ2.poussees, sol = monde.reserve[0], ri = monde.richesse[0], cumul = org.etat.cumul, cv = c >= 0 ? c : 0;
+  for (let a = 0; a < P.length; a++) {
+    const p = P[a], r = p.coeur, s = (e === 1) & (p.org === id) & (tic < p.fin), tombe = s & (r === hv);
+    const q = tombe === 1 ? p.reste : 0, r0 = ri[cv];
+    sol[cv] = sol[cv] + q; cumul.detritus[0] += q;
+    ri[cv] = (tombe === 1) & (q > 0) & (r0 < 2) ? 2 : r0;
+    p.reste = tombe === 1 ? 0 : p.reste;
+    p.coeur = s === 1 ? (r === hv ? -1 : r > hv ? r - 1 : r) : r;
+  }
   const essai = essais[ESSAI_TUER] > 0 ? 1 : 0, cree = e | essai;
   publierSi(monde, e, cree === 1 ? { tic, type: 'coeurPerdu', org: org.id, coeur: h, cellule: c } : SANS_ANNONCE);
   essais[ESSAI_TUER] -= essai;
@@ -567,7 +615,8 @@ function fondreCoeur(monde, org, p, r) {
   for (let k = 0; k < monde.K; k++) {
     const t = Pc.tresor[k], place = plafondCoeur(monde, org, k, r) - R.tresor[k], vers = t < place ? t : place > 0 ? place : 0;
     R.tresor[k] += vers;
-    const brule = verserAuLobe(monde, org, k, t - vers, liste, n, 1);
+    T.credit[1] = t - vers; verserAuLobe(monde, org, k, liste, n, 1);
+    const brule = T.credit[1];
     monde.brule[k] += brule; E.cumul.tropPlein[k] += brule;
     Pc.tresor[k] = 0;
   }

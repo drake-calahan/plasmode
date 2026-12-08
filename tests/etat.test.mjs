@@ -268,6 +268,9 @@ const EXCLUS = [
   // n'est plus une notion d'après, il doit changer)
   // (la cicatrice, règle de la tâche 4 du lot 0a, suit toute coupe, et la scène en fait : elle doit changer)
   ...['contactN', 'entaillee'].map(c => [`champs.${c}`, 'notion d\'après : champ du J2']),
+  // (rendue, drapeau d'une branche rendue, § 3.10.5, lot 0a, tâche 6 : la scène ne Rétracte rien ; tests/rendre.test.mjs
+  // le garde, et tests/jumelle.test.mjs l'exige dans l'instantané et l'empreinte)
+  ['champs.rendue', 'notion d\'après : Rétracter, champ du J2'],
   ...['humeur', 'livre', 'couloir', 'pasContactSuite', 'genome', 'marques', 'profil'].map(c => [`organismes[].${c}`, 'notion d\'après : champ du J2']),
   // compteurs des types de structures du J2 (la Veine en déclin, lot 0b du J2, tâche 2) : la scène n'en confirme aucune ;
   // tests/structures-suivi.test.mjs les voit changer (J2-20 c)
@@ -278,6 +281,10 @@ const exclu = chemin => {
   if (chemin === 'etatJ2.sansTache') return null;
   // les lignes de cicatrice (toute coupe, règle de la tâche 4 du lot 0a) : la scène coupe, elles sont donc exigées
   if (chemin.startsWith('etatJ2.cicatrices[].')) return null;
+  // les accus du flux (J2-23, J2-24) : le prélèvement du cœur (crediterTresor) et le temps repu (evaluerRepu), règles du
+  // jalon 1 dans la scène, y avancent depuis les corrections après contre-épreuve du lot 0a ; ils sont donc exigés (la
+  // dépense, que seule la Poussée écrit, reste une notion d'après pour cette scène)
+  if (chemin === 'organismes[].etatJ2.accusFlux.prelevement' || chemin === 'organismes[].etatJ2.accusFlux.tempsRepu') return null;
   if (chemin.startsWith('organismes[].P.') && Object.hasOwn(REGLE_PAR, chemin.slice('organismes[].P.'.length))) return null;
   const e = EXCLUS.find(([p]) => (p.endsWith('.') ? chemin.startsWith(p) : chemin === p));
   return e ? e[1] : null;

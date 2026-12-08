@@ -17,7 +17,8 @@
 // Le service des pointes (qui puise, et combien) se décide dans transport.js, la naissance dans croissance.js.
 
 import { ordre, VX, VY } from './monde.js';
-import { estNeutre } from './appels.js';
+import { estNeutre, modeJeu } from './appels.js';
+import { PC, PC_TAILLE } from './evolution/alleles.js';
 import { hache } from './alea.js';
 import { essayerAttrait } from './intention.js';
 
@@ -25,6 +26,8 @@ import { essayerAttrait } from './intention.js';
 const ANGLE = [0, 4, 2, 6, 1, 5, 3, 7];
 // pas (dx, dy) de chaque direction, et notes des voisines admises d'une cellule (cap continu ; tableaux de travail)
 const UX = Int32Array.from(VX), UY = Int32Array.from(VY), NOTE = new Float64Array(8), ADMISE = new Uint8Array(8);
+// le jeu de paramètres d'une cellule pendant une onde d'expression (décision 45 ; appels.js, modeJeu)
+const JEU = new Float64Array(PC_TAILLE);
 /** rnd(x) = signe(x)·floor(|x| + 0,5) : l'arrondi du cap continu, symétrique (rnd(−x) = −rnd(x)). */
 function rnd(x) { return x < 0 ? -Math.floor(0.5 - x) : Math.floor(x + 0.5); }
 
@@ -36,10 +39,37 @@ export function graineBruit(monde, org, tick) {
 /** Bruit fixe de la cellule i pour la graine d'époque `g`, dans [0, 1) (16 bits). */
 export function bruitPointe(i, g) { return (hache(i, g) & 65535) / 65536; }
 
-/** Bloc d'inhibition latérale de la cellule i (une exploratrice au plus par bloc de `taille` × `taille` cellules). */
+/**
+ * Bloc d'inhibition latérale de la cellule i (une exploratrice au plus par bloc d'au plus `taille` × `taille` cellules).
+ * Pavage symétrique dans les deux axes (cahier du jalon 2, décision 44), **centré** : sur un axe de longueur L, les
+ * nb = ceil(L/t) bandes de t cellules sont décalées de la moitié du reste (nb·t − L)/2, si bien que les deux bandes des
+ * bords sont rognées d'autant et que l'image d'une bande par x ↔ L − 1 − x est une bande ; quand ce reste est impair, t
+ * impair prend une bande de plus (reste + t, pair), et t pair (L impair) une bande centrale de t − 1 cellules sur la
+ * colonne du milieu, les autres pavées de t depuis elle. Une maille multiple de t garde le pavage parti de 0. (Le pavage
+ * parti de x = 0 n'avait pas d'image par le miroir : piste du biais de position, rapport du lot R, § 7.) Numéro dans
+ * [0, nb_x·nb_y) (nombreBlocsAxe ; transport.js dimensionne ses tableaux par lui).
+ */
 export function blocDe(monde, i, taille) {
-  const L = monde.L, x = i % L, y = (i / L) | 0, nbx = ((L + taille - 1) / taille) | 0;
-  return ((y / taille) | 0) * nbx + ((x / taille) | 0);
+  const L = monde.L, x = i % L, y = (i / L) | 0;
+  return blocAxe(y, monde.H, taille) * nombreBlocsAxe(L, taille) + blocAxe(x, L, taille);
+}
+
+/** Nombre de bandes du pavage centré sur un axe de longueur L (bandes de t). */
+export function nombreBlocsAxe(L, t) {
+  const nb = ((L + t - 1) / t) | 0, reste = nb * t - L;
+  if ((reste & 1) === 0) return nb;
+  if ((t & 1) === 1) return nb + 1;
+  const xl = (L - t + 1) >> 1, kc = xl > 0 ? (((xl + t - 1) / t) | 0) : 0;
+  return 2 * kc + 1;
+}
+
+/** Bande de la coordonnée x sur un axe de longueur L (pavage centré, bandes de t). */
+function blocAxe(x, L, t) {
+  const nb = ((L + t - 1) / t) | 0, reste = nb * t - L;
+  if ((reste & 1) === 0) return ((x + (reste >> 1)) / t) | 0;
+  if ((t & 1) === 1) return ((x + ((reste + t) >> 1)) / t) | 0;
+  const xl = (L - t + 1) >> 1, xr = L - 1 - xl, kc = xl > 0 ? (((xl + t - 1) / t) | 0) : 0;
+  return x < xl ? kc - 1 - (((xl - 1 - x) / t) | 0) : x > xr ? kc + 1 + (((x - xr - 1) / t) | 0) : kc;
 }
 
 /** Étape du tic : évaluation des pointes de chaque organisme (et l'essai du calcul de leur attrait : intention.js). */
@@ -52,10 +82,12 @@ export function evaluerPointes(monde) {
 function pointesOrganisme(monde, org) {
   const n = org.n; if (n === 0) return;
   const P = org.P, tick = monde.tic, liste = org.liste, attrait = org.attrait, id = org.id;
-  const { mur, proprio, voisin, pasX, pasY, odeur, mucus, gisement, front, score, bdir, dirige, dir, K, ne } = monde;
+  const { mur, proprio, voisin, pasX, pasY, odeur, mucus, gisement, front, score, bdir, dirige, dir, K, ne, rendue } = monde;
   const reserve = monde.reserve;
   const wF = P.wNourriture, wO = P.wOdeur, wS = P.wMucus, wB = P.wBruit, wI = P.wInertie, sBloc = P.mucusBloquant;
-  const wI2 = 0.5 * wI, wIm = -wI;   // (calculés une fois : un bras de condition sans calcul ne désoptimise rien)
+  const wI20 = 0.5 * wI, wIm0 = -wI;   // (calculés une fois : un bras de condition sans calcul ne désoptimise rien)
+  // une onde d'expression en cours (décision 45 du cahier) : l'inertie du jeu de la cellule qui note
+  const parCellule = modeJeu(monde, org, JEU) === 2;
   const g = graineBruit(monde, org, tick);
   const reveles = monde.etat.gisementsReveles, bit = id - 1;   // gisements révélés : un bit par organisme (sol.js)
   // (point d'appel pointsPointe du J2 : points ajoutés à la note d'une voisine ; appelé seulement s'il n'est pas neutre)
@@ -65,6 +97,8 @@ function pointesOrganisme(monde, org) {
     if (((tick - ne[i]) & 3) !== 0) continue;
     // (le facteur de gd, × 3 sous Poussée vers l'épingle la plus proche : point d'appel pointsPointe, cible −1)
     const fg = actif ? pp(monde, id, i, -1) : 1;
+    let wIi = wI, wI2 = wI20, wIm = wIm0;
+    if (parCellule) { monde.appels.parametresCellule(monde, id, i, JEU); wIi = JEU[PC.inertie]; wI2 = 0.5 * wIi; wIm = -wIi; }
     let best = -1e9, bd = 0, egal = 0;
     const di = dir[i], ai = di < 8 ? ANGLE[di] : -1;
     for (let d = 0; d < 8; d++) {
@@ -83,7 +117,7 @@ function pointesOrganisme(monde, org) {
       const revele = (reveles[gisement[j]] >> bit) & 1;
       let sc = at + wO * odeur[j] - wS * mucus[j] + wB * bruitPointe(j, g); sc += (nourrit & (revele === 1)) ? wF : 0;
       if (actif) sc += pp(monde, id, j, d);
-      if (ai >= 0) { const da0 = Math.abs(ANGLE[d] - ai), dw = 8 - da0, da = da0 > 4 ? dw : da0; sc += da === 0 ? wI : da === 1 ? wI2 : da >= 3 ? wIm : 0; }
+      if (ai >= 0) { const da0 = Math.abs(ANGLE[d] - ai), dw = 8 - da0, da = da0 > 4 ? dw : da0; sc += da === 0 ? wIi : da === 1 ? wI2 : da >= 3 ? wIm : 0; }
       // meilleure note et égalité exacte avec elle, sans branche (une égalité est rare en partie, avec le bruit fixe : un
       // chemin jamais pris par la fonction optimisée la désoptimiserait le jour où il l'est)
       const plus = sc > best, pareil = sc === best;
@@ -91,7 +125,8 @@ function pointesOrganisme(monde, org) {
     }
     // aucune voisine admise, ou deux à égalité exacte de la meilleure note : aucune n'est choisie ce tic
     if ((best < -1e8) | (egal === 1)) { front[i] = 0; continue; }
-    front[i] = 1; score[i] = best; bdir[i] = bd; dirige[i] = attrait[i + voisin[bd]] > 0 ? 1 : 0;
+    // (une cellule d'une branche rendue n'est jamais une pointe : rendre.js, § 3.10.5)
+    front[i] = rendue[i] === 0 ? 1 : 0; score[i] = best; bdir[i] = bd; dirige[i] = attrait[i + voisin[bd]] > 0 ? 1 : 0;
   }
 }
 
@@ -99,7 +134,7 @@ function pointesOrganisme(monde, org) {
 function pointesCap(monde, org) {
   const n = org.n; if (n === 0) return;
   const P = org.P, tick = monde.tic, liste = org.liste, attrait = org.attrait, id = org.id;
-  const { mur, proprio, voisin, pasX, pasY, odeur, mucus, gisement, front, score, bdir, dirige, K, ne, capX, capY, ecart } = monde;
+  const { mur, proprio, voisin, pasX, pasY, odeur, mucus, gisement, front, score, bdir, dirige, K, ne, capX, capY, ecart, rendue } = monde;
   const reserve = monde.reserve;
   const wF = P.wNourriture, wO = P.wOdeur, wS = P.wMucus, wB = P.wBruit, sBloc = P.mucusBloquant;
   const g = graineBruit(monde, org, tick);
@@ -156,6 +191,6 @@ function pointesCap(monde, org) {
       egal = mieux ? 0 : pareil ? 1 : egal; bd = mieux ? d : bd; bSc = mieux ? sc : bSc; bE = mieux ? v : bE;
     }
     if ((bd < 0) | (egal === 1)) { front[i] = 0; continue; }
-    front[i] = 1; score[i] = bSc; bdir[i] = bd; dirige[i] = attrait[i + voisin[bd]] > 0 ? 1 : 0;
+    front[i] = rendue[i] === 0 ? 1 : 0; score[i] = bSc; bdir[i] = bd; dirige[i] = attrait[i + voisin[bd]] > 0 ? 1 : 0;
   }
 }

@@ -28,6 +28,7 @@ import { refuser } from '../commandes.js';
 import { LOCUS, ALLELE_MAX } from './genome.js';
 import { PC_TAILLE, jeuGenome, appliquerJeu } from './alleles.js';
 import { suivrePic } from './pioche.js';
+import { fluxOuvert } from '../coeur.js';
 
 /** L'onde gagne 4 cellules par pouls. */
 export const RAYON_PAR_POULS = 4;
@@ -115,7 +116,9 @@ export function etapeExpression(monde) {
   for (let o = 1; o < nO; o++) {
     const org = monde.organismes[o], J = org.etatJ2;
     if (J === undefined || J.onde === undefined) continue;
-    // 1. l'onde en cours
+    // 1. l'onde en cours ; une onde qui finit à cette fin de pouls laisse un pouls au corps couvert d'un seul jeu :
+    // l'expression en attente part à la fin de pouls suivante (lot 0a, décision 45 ; J2-28 c)
+    let finie = false;
     if (J.onde.depart >= 0) {
       J.onde.rayon += RAYON_PAR_POULS;
       if (org.n === 0 || couvert(monde, o)) {
@@ -123,17 +126,18 @@ export function etapeExpression(monde) {
         const L = J.parametresExprimes;
         if (L.length === 2) travail(monde).evoLibres.push(L.shift());
         appliquerJeu(org.P, L[0], org.etat.entretien1, org.etat.curiosite);
-        J.onde.depart = -1; J.onde.rayon = 0;
+        J.onde.depart = -1; J.onde.rayon = 0; finie = true;
       }
     }
     // 2. l'expression en attente
     const X = J.expressionEnAttente;
-    if (X === null || J.onde.depart >= 0 || org.n === 0) continue;
+    if (X === null || J.onde.depart >= 0 || finie || org.n === 0) continue;
     const H = org.etat.coeurs[0];
     if (H === undefined || H.cellule < 0 || monde.proprio[H.cellule] !== o) continue;
     const prix = prixExpression(monde.etat.acte ?? 1), k = prix.k, q = prix.quantite;
     if (k >= monde.K || !(H.tresor[k] >= q)) continue;
     H.tresor[k] -= q; monde.brule[k] += q; org.etat.cumul.pertes[k] += q;
+    J.accusFlux.depense += q * fluxOuvert(monde);   // J2-23 (lot 0a) : exprimer, quand il s'exécute, est une dépense
     // l'ancien jeu : celui en place, sinon (aucune expression encore) celui du génome ; le jeu neuf, celui du génome changé
     const T = travail(monde), L = J.parametresExprimes;
     if (L.length === 0) L.push(jeuListe(T, jeuGenome(org.genome, T.evoJeu)));

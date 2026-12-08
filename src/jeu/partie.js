@@ -26,6 +26,7 @@ import { exprimerGenome } from '../logique/evolution/alleles.js';
 import { piocher } from '../logique/evolution/pioche.js';
 import { calculerApercusCartes, apercuCarte } from '../logique/evolution/apercus-cartes.js';
 import { chaufferEvolution } from '../logique/evolution/chauffe.js';
+import { chaufferCorps } from '../logique/chauffe-corps.js';
 import { tailleCreux, creerEcrivainCreux, lireCreux, enteteCreux, erreur } from './creux.js';
 
 const TAMPONS = 3, PRETS_MAX = 2;
@@ -121,6 +122,9 @@ function nouvellePartie(source, b) {
   return {
     source, monde, nom: b.nom, graine: b.graine, joueur: b.joueur,
     tampons, ecrivain: creerEcrivain(monde, tampons), lecteur: creerLecteur(),
+    // la prise rendue par prendreTrame, une par tampon (J2-43 b : rien d'alloué par tic) ; un tampon n'est prêté qu'une
+    // fois à la fois, sa prise n'est réécrite qu'après rendreTrame
+    prises: tampons.map(buffer => ({ buffer, tic: -1 })),
     prete: [false, false, false], publie: -1, publieN: 0, publieTic: -1, derniere: -1, suite: false,
     tramesSautees: 0, evenementsReportes: 0, evenementsOublies: 0,
     journal: [], rejeu: [], prochain: 0,   // journal de la partie ; entrées à rejouer (rangées par tic) et la suivante
@@ -176,6 +180,7 @@ function inscrireRejeu(P, entrees) {
 export function creerPartie(source, { graine, journal = [], bruitLongueur, porte, reglagesForces } = {}) {
   verifierJournal(journal);
   chaufferEvolution();   // (une fois par processus : evolution/chauffe.js, lot E)
+  chaufferCorps();       // (une fois par processus : chauffe-corps.js, lot 0a, tâche 9)
   const b = construire(source, graine, bruitLongueur);
   appliquerPorte(b.monde, porte); forcerReglages(b.monde, reglagesForces);
   const P = nouvellePartie(source, b);
@@ -253,7 +258,8 @@ export function avancerPartie(P, n, { auDela = false } = {}) {
   return joues;
 }
 
-/** `{ buffer, tic }` de la trame publiée non prise (celle du dernier tic joué), ou null ; son tampon est prêté au lecteur. */
+/** `{ buffer, tic }` de la trame publiée non prise (celle du dernier tic joué), ou null ; son tampon est prêté au lecteur.
+ * L'objet rendu est celui du tampon, réutilisé : son `tic` vaut jusqu'à rendreTrame de ce tampon. */
 export function prendreTrame(P) {
   if (P.publie < 0) return null;
   let prets = 0; for (let k = 0; k < TAMPONS; k++) prets += P.prete[k] ? 1 : 0;
@@ -262,7 +268,8 @@ export function prendreTrame(P) {
   P.prete[r] = true; P.publie = -1;
   validerEvenements(P.ecrivain, P.publieN); P.publieN = 0;
   if (P.suite && evenementsEnAttente(P.ecrivain) > 0) publier(P);
-  return { buffer: P.tampons[r], tic };
+  const prise = P.prises[r]; prise.tic = tic;
+  return prise;
 }
 
 /**
@@ -486,6 +493,7 @@ export function copierEtat(P, tampon) {
 export function restaurerPartie(source, sauvegarde, { queue = [] } = {}) {
   verifierJournal(queue);
   chaufferEvolution();
+  chaufferCorps();
   let nom, graine, pic, journalPartie, inst;
   if (sauvegarde instanceof ArrayBuffer) ({ nom, graine } = enteteCreux(sauvegarde));
   else if (sauvegarde && typeof sauvegarde === 'object' && sauvegarde.version === 1) ({ lieu: nom, graine } = sauvegarde);

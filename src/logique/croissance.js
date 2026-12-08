@@ -14,7 +14,8 @@
 // meurt au même tic ne recevant rien, ou au sol si elles n'en ont aucune).
 
 import { ordre, ORGANISMES_MAX, VX, VY } from './monde.js';
-import { estNeutre } from './appels.js';
+import { estNeutre, modeJeu } from './appels.js';
+import { PC, PC_TAILLE } from './evolution/alleles.js';
 import { naitre, mourir, leguer } from './corps.js';
 import { refugierCoeurs } from './coeur.js';
 
@@ -39,6 +40,26 @@ export function installerCroissance(monde) {
   // morts du tic, organisme par organisme (fin de chacun par numéro) ; T.mourante (corps.js) les marque
   T.morts = new Int32Array(N);
   T.mortsFin = new Int32Array(ORGANISMES_MAX + 1);
+  // le jeu de paramètres de l'organisme ou d'une cellule (cahier du jalon 2, § 0.9, décision 45 ; appels.js, modeJeu)
+  T.jeuCroissance = new Float64Array(PC_TAILLE);
+}
+
+/** Le lieu offre le fait 9 (monde.etatJ2.lieu.marquesOffertes ; marques.js) et `org` porte l'état de l'évolution. */
+function faitNeufOffert(monde, org) {
+  const J = monde.etatJ2, lieu = J === undefined ? undefined : J.lieu;
+  if (lieu === undefined || lieu === null || !Array.isArray(lieu.marquesOffertes)) return false;
+  return lieu.marquesOffertes.indexOf(9) >= 0 && org.etatJ2 !== undefined && org.etatJ2.evolution !== undefined;
+}
+
+/**
+ * Coût d'exploration de la pointe i de `org` (décision 45 : l'Éclaireuse paie coutExploration fois le prix de la cellule
+ * neuve d'une exploratrice, pointe non dirigée ; 1 pour une pointe dirigée ou hors de l'Éclaireuse). `mode` et `jeu` :
+ * appels.js, modeJeu (mode 1, `jeu` est le jeu du corps ; mode 2, le jeu de la cellule i est lu).
+ */
+function coutExploration(monde, org, i, mode, jeu) {
+  if (mode === 0 || monde.dirige[i] !== 0) return 1;
+  if (mode === 2) monde.appels.parametresCellule(monde, org.id, i, jeu);
+  return jeu[PC.coutExploration];
 }
 
 /** Étape du tic : les demandes des pointes (phase 1), puis les naissances (phase 2). */
@@ -59,11 +80,14 @@ function demander(monde, org) {
   let nC = T.nCibles, nD = T.nDemandeurs;
   const permise = monde.appels === null || estNeutre(monde, 'naissancePermise') ? null : monde.appels.naissancePermise;
   const valOrg = T.valeurOrg, baseOrg = id * monde.N;
+  const jeu = T.jeuCroissance, mode = jeu === undefined ? 0 : modeJeu(monde, org, jeu);
   for (let a = 0; a < n; a++) {
     const i = liste[a];
     if (front[i] !== 1) continue;
+    // (le prix d'une exploratrice de l'Éclaireuse : coutExploration fois celui d'une cellule neuve, décision 45)
+    const ce = coutExploration(monde, org, i, mode, jeu);
     let pret = true;
-    for (let k = 0; k < K; k++) if (comp[k] > 0 && monde.chantier[k][i] < comp[k] * mNeuve) { pret = false; break; }
+    for (let k = 0; k < K; k++) if (comp[k] > 0 && monde.chantier[k][i] < comp[k] * mNeuve * ce) { pret = false; break; }
     if (!pret) continue;
     const d = bdir[i], j = i + voisin[d], pa = proprio[i + pasX[d]], pb = proprio[i + pasY[d]];
     // la voisine visée a été prise depuis la note, ou le pas s'est fermé : la pointe s'éteint (écrit à chaque fois, pour
@@ -128,6 +152,14 @@ function naissances(monde) {
     const j = cibles[a]; if (annule[j] === 1) continue;
     if (arbitre !== null && arbitre(monde, j, proprio[qui[j]], 0) !== proprio[qui[j]]) continue;
     const i = qui[j], org = monde.organismes[proprio[i]], P = org.P, mNeuve = P.mNeuve, comp = P.composition, cu = org.etat.cumul, d = bdir[i];
+    // (Éclaireuse, décision 45 : la cellule née d'une exploratrice coûte ce fois le prix ; le surplus brûle, aux Pertes de
+    // l'organisme et au compte brûlé du monde ; la source du fait 9, une exploratrice qui atteint un gisement, n'est
+    // comptée que dans un lieu qui offre le fait 9 : l'état des scènes du J1 reste celui du J1)
+    const jeu = T.jeuCroissance, ce = coutExploration(monde, org, i, jeu === undefined ? 0 : modeJeu(monde, org, jeu), jeu);
+    // (faitNeufOffert est appelée à chaque naissance : un appel fait seulement à la première exploratrice qui atteint un
+    // gisement désoptimiserait naissances ce jour-là)
+    const offert = faitNeufOffert(monde, org);
+    if (offert && monde.dirige[i] === 0 && monde.gisement[j] !== 0) org.etatJ2.evolution.exploration += 1;
     // (la biomasse est écrite ici : un nombre à virgule passé à une fonction non incorporée serait mis en boîte)
     naitre(monde, org, j, 0); m[j] = mNeuve; monde.cible[j] = mNeuve;
     // cap continu (pointes.js) : la neuve prend le cap de sa mère et l'écart e + cap × u (u le pas de la mère vers elle ;
@@ -136,7 +168,9 @@ function naissances(monde) {
     dir[j] = d; capX[j] = cx; capY[j] = cy; ecart[j] = ecart[i] + cx * UY[d] - cy * UX[d];
     for (let k = 0; k < K; k++) {
       const prix = comp[k] * mNeuve, chi = monde.chantier[k];
-      chi[j] = chi[i] - prix; chi[i] = 0; cu.construit[k] += prix;
+      const surplus = (ce - 1) * prix;
+      chi[j] = chi[i] - prix - surplus; chi[i] = 0; cu.construit[k] += prix;
+      if (surplus > 0) { cu.pertes[k] += surplus; monde.brule[k] += surplus; }
       const cap = P.capacite[k], phi = monde.phi[k], Ci = cap * m[i] + P.capaciteVeine[k] * vol[i], Cj = cap * mNeuve;
       const pm = Ci * phi[i] / (Ci + Cj); phi[i] = pm; phi[j] = pm;
     }

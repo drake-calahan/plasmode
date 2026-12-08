@@ -98,6 +98,7 @@ const NEUFS = [
   ['contactN', m => { m.contactN[m.L + 2] = 3; }],
   ['cicatrice', m => { m.cicatrice[m.L + 3] = 900; }],
   ['entaillee', m => { m.entaillee[4 * (m.L + 4) + 1] = 1; }],
+  ['rendue', m => { m.rendue[m.organismes[1].liste[0]] = 1; }],
   ['observateur', m => { m.etatJ2.observateur.points = 5; }],
   ['sorti', m => { m.etatJ2.sorti[0] = 0.25; }],
   ['poussees', m => { m.etatJ2.poussees[1].reste = 2; }],
@@ -125,6 +126,8 @@ const NEUFS = [
   ['accusFlux', m => { m.organismes[1].etatJ2.accusFlux.depense = 1.5; }],
   ['cause d\'un jeton', m => { m.organismes[1].etatJ2.jetons[0].cause = 3; }],
   ['fin d\'état d\'un jeton', m => { m.organismes[1].etatJ2.jetons[1].fin = 60; }],
+  // (décision 45 : cellules nées d'une exploratrice sur un gisement, source du fait 9)
+  ['evolution.exploration', m => { m.organismes[1].etatJ2.evolution.exploration = 1; }],
 ];
 
 test('état déclaré neuf : chacun compte dans l\'empreinte, passe par l\'instantané et l\'état creux ; à 0 à la création', () => {

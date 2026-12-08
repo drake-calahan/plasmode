@@ -274,8 +274,9 @@ export const CAUSES_PERTE = Object.freeze({ finDatee: 1, plusDeCellule: 2, plusD
 export const CAUSES_DEPLACEMENT = Object.freeze({ faim: 1, commande: 2, refuge: 3, morceau: 4 });
 /** L'identifiant de l'objectif (champ 14). */
 export const OBJECTIFS = Object.freeze({ flocons: 1, relie: 2, rivale: 3, tenir: 4, ouvrage: 5 });
-/** Champ 24 : le genre d'une intention (et l'action préparée du champ 25, le genre de l'événement telegraphe). */
-export const GENRES_INTENTION = Object.freeze({ appelGisement: 1, appelEtendue: 2, appelFlair: 3, morsure: 4, poussee: 5, coupeEtrangere: 6, sort: 7, retracter: 8 });
+/** Champ 24 : le genre d'une intention (et l'action préparée du champ 25, le genre de l'événement telegraphe) ; cran : le
+ * genre d'un réglage de cran dans la feuille d'une rivale (décision 45). */
+export const GENRES_INTENTION = Object.freeze({ appelGisement: 1, appelEtendue: 2, appelFlair: 3, morsure: 4, poussee: 5, coupeEtrangere: 6, sort: 7, retracter: 8, cran: 9 });
 /** Champ 33 et événement marque : les catégories de marques. */
 export const CATEGORIES_MARQUE = Object.freeze({ reseau: 1, predation: 2, alliance: 3, exploration: 4, sobriete: 5, apprentissage: 6, organes: 7 });
 /** Champ 35 : la cause de l'état d'un jeton. */

@@ -6,7 +6,9 @@
 // aucune.
 
 import { champ, champOrganisme, compte, aLaNaissance, apresRestauration, ajouter, retirer, arete, ouverte, creerOrganisme, variables, listeObjets, ORGANISMES_MAX } from './monde.js';
-import { parametres } from './parametres.js';
+import { parametres, RENDRE } from './parametres.js';
+
+const RECYCLAGE_RENDRE = RENDRE.recyclage;
 import { deposerDetritus } from './sol.js';
 import { nouveauJeton, JETONS_ACTE_I } from './intention.js';
 
@@ -98,6 +100,9 @@ export function installerCorps(monde) {
     if (k === 0 && m.etatJ2) { const P = m.etatJ2.poussees; for (let a = 0; a < P.length; a++) s += P[a].reste; }
     return s;
   });
+  // la matière sortie du monde par le scalpel (sortirCellule ; cahier du jalon 2, § 3.10.10 et § 3.10.11) : un compte de
+  // l'invariant, comme le brûlé
+  compte(monde, 'sorti', (m, k) => m.etatJ2 ? m.etatJ2.sorti[k] : 0);
 }
 
 /**
@@ -132,7 +137,7 @@ export const CUMULS = ['extrait', 'entretien', 'pompe', 'faim', 'pertes', 'peris
  * compte de matière) ; phase, le décalage de son battement (0 au J1 ; celui d'un relais, plus tard) ; prochain, le tic de
  * son prochain battement ; rang, ses battements depuis sa naissance ; repu par nutriment (1 : son puits est éteint) ; faim,
  * ses pouls de faim d'affilée ; provisoire (1 : né sur un corps délié, plafond [40, 20, 15]) ; cible, la cellule visée
- * par sa migration de faim (-1 hors d'un épisode) ; deplacement { x, y, actif }, la cible d'un deplacerCoeur (commande
+ * par sa migration de faim (-1 hors d'un épisode) ; deplacement { actif, x, y }, la cible d'un deplacerCoeur (commande
  * fermée au J1 : jamais actif) ; detresse (1 : en détresse) et arme (1 : son corps a compté COEUR_SORTIE cellules au moins
  * une fois ; coeur.js, transport.js). Monde à K nutriments.
  */
@@ -145,8 +150,10 @@ export function nouveauCoeur(K, cellule = -1, prochain = 0, provisoire = 0, phas
   // (chaque case est écrite ici : un tableau tiré d'un littéral partage le stockage du modèle jusqu'à sa première
   // écriture, et le code optimisé qui écrit repu[k] est désoptimisé par le premier cœur né en cours de partie)
   for (let k = 0; k < K; k++) { tresor[k] = 0; repu[k] = 0; }
-  return { cellule, tresor, phase, prochain, rang: 0, repu, faim: 0, provisoire, cible: -1, deplacement: { x: -1, y: -1, actif: 0 }, detresse: 0, arme: 0 };
+  return { cellule, tresor, phase, prochain, rang: 0, repu, faim: 0, provisoire, cible: -1, deplacement: { actif: 0, x: -1, y: -1 }, detresse: 0, arme: 0 };
 }
+// (deplacement ne commence pas par x, y entiers : la forme cachée de { x, y } est celle des points de l'écran, qu'un objet
+// de la logique ne partage pas ; docs/v2/architecture.md, décision 42 e du cahier du jalon 2)
 // Les formes des cœurs sont fixées dès le chargement du module, sur deux cœurs jetés : leurs champs simples sont rendus
 // « variables » (monde.js : un champ jamais réécrit est tenu pour constant, et le code qui l'a lu est désoptimisé le
 // jour où il change), ce qui vaut pour tous les cœurs, qui ont la même forme ; et au deuxième cœur, le moteur fait le
@@ -298,9 +305,10 @@ export function etatOrganismeJ2(org) {
     // lieu (bits 1 à 17), offertes du lieu comptées au profil (0 ou 1), pic de biomasse du lieu (fins de pouls), S pris
     // par Morsure, coupes du joueur, et les suivis des faits tenus : début de la Fourche, ronde en cours (revenu,
     // pertes, cœur repu à chaque fin de pouls, Calme avec 3 gisements reliés), gisements reliés au pouls précédent
-    // (nombre), tic de la dernière baisse et nombre d'avant, et tic de la dernière fin de pouls évaluée (marques.js)
+    // (nombre), tic de la dernière baisse et nombre d'avant, et tic de la dernière fin de pouls évaluée (marques.js) ;
+    // exploration : cellules nées d'une exploratrice sur un gisement, source du fait 9 (décision 45, croissance.js)
     evolution: {
-      faits: 0, offertes: 0, picBiomasse: 0, morsure: 0, coupes: 0, fourche: -1, evalue: -1,
+      faits: 0, offertes: 0, picBiomasse: 0, morsure: 0, coupes: 0, fourche: -1, evalue: -1, exploration: 0,
       ronde: { revenu: 0, pertes: 0, repu: 1, calme: 1 }, relies: 0, perte: -1, perdus: 0,
     },
   };
@@ -332,6 +340,7 @@ export function installerEtatJ2(monde) {
   champ(monde, 'contactN', { type: Uint8Array, vivant: false, j2: true });              // N du contact (§ 3.10.1)
   champ(monde, 'cicatrice', { type: Uint16Array, vivant: false, j2: true });            // fin de la cicatrice (tic, modulo)
   champ(monde, 'entaillee', { type: Uint8Array, par: 'arete', vivant: false, j2: true }); // arête entaillée (§ 3.10.3)
+  champ(monde, 'rendue', { type: Uint8Array, j2: true });                              // cellule d'une branche rendue (§ 3.10.5) ; 0 à sa mort
   champOrganisme(monde, 'humeur', { type: Int8Array, taille: 1, j2: true });           // envers l'organisme 1
   champOrganisme(monde, 'livre', { j2: true });                                         // sur ses cellules (§ 3.10.11)
   champOrganisme(monde, 'couloir', { type: Uint8Array, j2: true });                    // couloirs de Morsure : bit q, souche visée (§ 3.10.3)
@@ -399,7 +408,10 @@ export function leguer(monde, org, i, ecrire) {
   // pas ; une voisine qui meurt au même tic non plus)
   let nb = 0;
   for (let d = 0; d < 8; d++) { const j = i + voisin[d]; nb += (proprio[j] === id) & ouverte(monde, i, d) & (mourante[j] === 0); }
-  const seule = nb === 0, P = org.P, mi = monde.m[i], vi = monde.vol[i], recy0 = P.recyclage, recy = seule ? 1 : recy0;
+  // (une cellule d'une branche rendue meurt avec le recyclage de Rendre, 0,8 : cahier du jalon 2, § 3.10.5 ; en
+  // arithmétique, sans branche : la première mort d'une cellule rendue, tardive, ne désoptimise pas leguer)
+  const rr = monde.rendue[i], P = org.P, recy0 = (1 - rr) * P.recyclage + rr * RECYCLAGE_RENDRE;
+  const seule = nb === 0, mi = monde.m[i], vi = monde.vol[i], recy = seule ? 1 : recy0;
   const cumul = org.etat.cumul, rDet = monde.etat.regles.richesseDetritus, delie = monde.tDelie[i] >= 0;
   for (let k = 0; k < K; k++) {
     const bio = P.composition[k] * mi, stock = (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.phi[k][i];
@@ -418,6 +430,23 @@ export function leguer(monde, org, i, ecrire) {
     monde.brule[k] = e ? b1 : b0; cumul.pertes[k] = e ? p1 : p0; cumul.recycle[k] = e ? r1 : r0; cumul.detritus[k] = e ? d1 : d0;
     cumul.pertesDelie[k] = e ? q1 : q0;
   }
+}
+
+/**
+ * La cellule i de `org` sort du monde (le prélèvement du scalpel, cahier du jalon 2, § 3.10.10) : toute sa matière (tissu,
+ * stock mobile, réserve, chantiers) va à monde.etatJ2.sorti[k], le compte de l'invariant (§ 3.10.11), et aux Pertes de
+ * l'organisme (cumul pertes, ligne L4 ; pertesDelie pour un corps délié : Choix du § 3.10.11) ; elle meurt sans recyclage
+ * ni sol, et laisse du mucus. Le corps se recompose au transport suivant (correction par corps : transport.js). Le
+ * scalpel ne prend jamais une cellule de cœur (§ 3.10.10) : c'est à l'appelant de l'éviter.
+ */
+export function sortirCellule(monde, org, i) {
+  const P = org.P, mi = monde.m[i], vi = monde.vol[i], cumul = org.etat.cumul, delie = monde.tDelie[i] >= 0, sorti = monde.etatJ2.sorti;
+  for (let k = 0; k < monde.K; k++) {
+    const q = P.composition[k] * mi + (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.phi[k][i] + monde.provision[k][i] + monde.chantier[k][i];
+    sorti[k] += q; cumul.pertes[k] += q; cumul.pertesDelie[k] += delie ? q : 0;
+  }
+  retirer(monde, i);
+  monde.mucus[i] = 1; org.etat.mortes++;
 }
 
 /**

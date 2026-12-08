@@ -124,7 +124,8 @@ test('trame-j2 : parties et colonnes des champs 20 à 35', () => {
   assert.deepEqual([F.SOUCHE_JOUEUR, F.SOUCHE_AZUR], [1, 2]);
   assert.deepEqual([F.SO_VIVANT, F.SO_EPARGNEE, F.SO_DEVOREE, F.SO_A_MERCI], [1, 2, 4, 8], 'état : bits 0 à 3');
   assert.deepEqual([F.IA_ORG, F.IA_GENRE, F.IA_X, F.IA_Y, F.IA_CIBLE, F.IA_T_EFFET, F.IA_LARGEUR, F.IA_LIGNES], [0, 1, 2, 3, 4, 5, 6, 24]);
-  assert.deepEqual(F.GENRES_INTENTION, { appelGisement: 1, appelEtendue: 2, appelFlair: 3, morsure: 4, poussee: 5, coupeEtrangere: 6, sort: 7, retracter: 8 });
+  // (décision 45 du cahier, § 0.9 : le genre du cran, 9, entre dans les codes de la feuille, champ 25)
+  assert.deepEqual(F.GENRES_INTENTION, { appelGisement: 1, appelEtendue: 2, appelFlair: 3, morsure: 4, poussee: 5, coupeEtrangere: 6, sort: 7, retracter: 8, cran: 9 });
   assert.deepEqual([F.FE_VORACITE, F.FE_EXPANSION, F.FE_PRUDENCE, F.FE_RANCUNE, F.FE_FLAIR, F.FE_GENRE, F.FE_X, F.FE_Y, F.FE_U, F.FE_PRIX,
     F.FE_LARGEUR, F.FE_LIGNES], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 3]);
   assert.deepEqual([F.OBS_POINTS, F.OBS_NIVEAU, F.OBS_PLAFOND, F.OBS_FIN_RONDE, F.OBS_PART, F.OBS_EXTRACTION, F.OBS_GAINS, F.OBS_VIGILANCE,

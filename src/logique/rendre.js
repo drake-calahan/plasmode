@@ -1,5 +1,156 @@
-// PLASMODE v2 — Rendre, ou Rétracter (cahier du jalon 2, § 3.10.5 ; tâche 6). Souche de la tâche 1 du lot 0a (cahier du jalon 2, § 3.11) : exports nommés, corps neutre ;
-// le lot 0a y écrit la règle à sa tâche indiquée.
+// PLASMODE v2 — Rendre, ou Rétracter (cahier du jalon 2, § 3.10.5 ; lot 0a, tâche 6).
+// `rendre { org, structure }` : la structure doit être une structure visible de org (sinon 16, « structure inconnue »),
+// dont l'empreinte ne porte aucune cellule de cœur (sinon 3, « cœur »). La branche aval est l'empreinte de la structure,
+// plus les cellules du corps qui ne sont plus reliées à un cœur quand on ôte l'empreinte (la connexité de composerCorps,
+// coeur.js : 8 voisines, une diagonale fermée par un mur ou par une cellule d'un autre organisme). Ses cellules sont
+// marquées (champ déclaré `rendue`, corps.js) : mC = 0 (cible 0, plus de construction : tissu.js ; plus de pointe, donc plus
+// de naissance depuis elles : pointes.js) ; à chaque tic, m ← m − dt·m/τM, τM = 6 s (fonteRendre, point d'appel de
+// tissu.js, à la place de la résorption) ; la part RENDRE.recyclage (0,8) de la matière libérée va au stock de la cellule
+// (sa réserve, comme le recyclé de la résorption), le reste brûle (la destination de la part non recyclée d'une mort du
+// J1) ; sous mMort, la cellule meurt avec ce recyclage de 0,8 (corps.js, leguer). Une branche déjà rendue entièrement
+// donne le refus 16. `retracte { org, identite, cellules }` est publié (identite : le numéro de la structure).
+// Identité de la structure (**Choix** de ce lot, au directeur) : son identifiant (« VD1 », celui de lireStructures, que
+// les rivales passent), ou son numéro quand une seule structure visible le porte (l'écran envoie le numéro du champ 15) ;
+// un numéro que portent deux structures visibles de types différents est refusé (16).
+// Aperçu (§ 5.8 ; décision 45) : apercuRendre rend, pour une structure, les cellules et la matière (S) de sa branche aval,
+// 0,8 × (1 − e^−3) de cette matière (ce que Rétracter rend en 3 pouls) et 0,6 × (1 − e^−3) (la résorption).
 
-/** Étape 2 : `{ type : 'rendre', org, structure }`, notion rendre ouverte et organisme valide (commandes.js). Neutre : rien. */
-export function rendre(monde, commande) { void monde; void commande; }
+import { publier } from './monde.js';
+import { refuser } from './commandes.js';
+import { lireStructures } from './structures/api.js';
+import { RENDRE } from './parametres.js';
+
+export { RENDRE };
+
+// 1 − e^−3 (180 tics de dt = 0,1 s en τ = 6 s), écrit en littéral : Math.exp n'est pas tenu pour déterministe
+// d'une plateforme à l'autre (tools/construire.mjs --verifier) ; égal au bit près à 1 - Math.exp(-3) sous Node 22.
+const UN_MOINS_E_M3 = 0.950212931632136;
+
+/** Tableaux de travail de la règle (alloués une fois par installerRegles, à la taille de la maille). */
+export function installerRendre(monde) {
+  monde.travail.rendre = { marque: new Uint8Array(monde.N), pile: new Int32Array(monde.N), structures: [] };
+}
+
+const VU_EMPREINTE = 1, VU_SANS = 2, VU_AVEC = 4;
+
+// la structure visible `structure` de org (identifiant, ou numéro porté par une seule), ou null
+function structureDe(monde, org, structure) {
+  if (!org.structEtat || structure === null || structure === undefined) return null;
+  const S = monde.travail.rendre.structures, n = lireStructures(monde, org, S);
+  if (typeof structure === 'string') { for (let a = 0; a < n; a++) if (S[a].id === structure) return S[a]; return null; }
+  if (!Number.isInteger(structure)) return null;
+  let trouve = null;
+  for (let a = 0; a < n; a++) if (S[a].numero === structure) { if (trouve !== null) return null; trouve = S[a]; }
+  return trouve;
+}
+
+function porteCoeur(monde, org, s) {
+  const cs = org.etat.coeurs, c = s.cellules;
+  for (let a = 0; a < s.nCellules; a++) for (let h = 0; h < cs.length; h++) if (cs[h].cellule === c[a]) return true;
+  return false;
+}
+
+// parcours depuis les cœurs de org sur ses cellules, l'empreinte comprise ou non (bit `bit` de la marque)
+function parcourir(monde, org, bit, sansEmpreinte) {
+  const { proprio, voisin, mur, pasX, pasY } = monde, R = monde.travail.rendre, marque = R.marque, pile = R.pile, id = org.id;
+  const cs = org.etat.coeurs;
+  let h = 0;
+  for (let q = 0; q < cs.length; q++) {
+    const c = cs[q].cellule;
+    if (c < 0 || proprio[c] !== id || (marque[c] & bit) !== 0 || (sansEmpreinte && (marque[c] & VU_EMPREINTE) !== 0)) continue;
+    marque[c] |= bit; pile[h++] = c;
+  }
+  while (h > 0) {
+    const i = pile[--h];
+    for (let d = 0; d < 8; d++) {
+      const j = i + voisin[d], ca = i + pasX[d], cb = i + pasY[d], pa = proprio[ca], pb = proprio[cb];
+      const ouvert = ((mur[ca] | mur[cb]) === 0) & ((pa === 0) | (pa === id)) & ((pb === 0) | (pb === id));
+      if (proprio[j] !== id || ouvert !== 1 || (marque[j] & bit) !== 0) continue;
+      if (sansEmpreinte && (marque[j] & VU_EMPREINTE) !== 0) continue;
+      marque[j] |= bit; pile[h++] = j;
+    }
+  }
+}
+
+// marque la branche aval de la structure s de org (marque : bits VU_*) ; rend son nombre de cellules. Les cellules de la
+// branche sont celles de org qui ont VU_EMPREINTE, ou VU_AVEC sans VU_SANS. effacer() remet la marque à 0.
+function marquerBranche(monde, org, s) {
+  const marque = monde.travail.rendre.marque, proprio = monde.proprio, c = s.cellules, id = org.id;
+  for (let a = 0; a < s.nCellules; a++) { const i = c[a]; if (proprio[i] === id) marque[i] |= VU_EMPREINTE; }
+  parcourir(monde, org, VU_SANS, true);
+  parcourir(monde, org, VU_AVEC, false);
+  let n = 0;
+  for (let a = 0; a < org.n; a++) n += dansBranche(marque[org.liste[a]]);
+  return n;
+}
+const dansBranche = v => ((v & VU_EMPREINTE) !== 0 || ((v & VU_AVEC) !== 0 && (v & VU_SANS) === 0)) ? 1 : 0;
+function effacer(monde, org) { const marque = monde.travail.rendre.marque, liste = org.liste; for (let a = 0; a < org.n; a++) marque[liste[a]] = 0; }
+
+/** Étape 2 : `{ type : 'rendre', org, structure }`, notion rendre ouverte et organisme valide (commandes.js). */
+export function rendre(monde, c) {
+  const org = monde.organismes[c.org], o = org.id;
+  const s = structureDe(monde, org, c.structure);
+  if (s === null) { refuser(monde, c, o, 'structure inconnue'); return; }
+  if (porteCoeur(monde, org, s)) { refuser(monde, c, o, 'cœur'); return; }
+  const n = marquerBranche(monde, org, s), marque = monde.travail.rendre.marque, rendue = monde.rendue, liste = org.liste;
+  let neuves = 0;
+  for (let a = 0; a < org.n; a++) { const i = liste[a]; neuves += dansBranche(marque[i]) & (rendue[i] === 0 ? 1 : 0); }
+  if (neuves === 0) { effacer(monde, org); refuser(monde, c, o, 'structure inconnue'); return; }
+  const { cible, front } = monde;
+  for (let a = 0; a < org.n; a++) {
+    const i = liste[a]; if (dansBranche(marque[i]) === 0) continue;
+    rendue[i] = 1; cible[i] = 0; front[i] = 0;
+  }
+  effacer(monde, org);
+  publier(monde, 'retracte', { org: o, identite: s.numero, cellules: n });
+}
+
+/**
+ * Point d'appel fonteRendre (tissu.js, étape 8, après le tissu de chaque organisme et avant le versement du brûlé) : sur
+ * chaque cellule rendue, m ← m − dt·m/τM ; RENDRE.recyclage de la matière libérée va à sa réserve (cumul recycle), le
+ * reste brûle (cumul pertes, pertesDelie pour un corps délié) ; la concentration suit la capacité, comme au tissu.
+ */
+export function fonteRendre(monde) {
+  const O = monde.organismes, rendue = monde.rendue, m = monde.m, vol = monde.vol, tDelie = monde.tDelie, K = monde.K;
+  const k0 = monde.dt / RENDRE.tauM, recy = RENDRE.recyclage, bo = monde.travail.bruleOrg;
+  for (let id = 1; id < O.length; id++) {
+    const org = O[id], liste = org.liste, n = org.n, P = org.P, cu = org.etat.cumul, base = id * K;
+    // (toutes les cellules, sans branche : dm = 0 hors d'une branche rendue, et chaque ajout vaut alors 0 ; la première
+    // branche rendue, souvent tardive, n'emprunte ainsi aucun chemin que la version optimisée n'a jamais vu)
+    for (let a = 0; a < n; a++) {
+      const i = liste[a], ri = rendue[i];
+      const mAvant = m[i], dm = mAvant * k0 * ri, mi = mAvant - dm, delie = tDelie[i] >= 0;
+      for (let k = 0; k < K; k++) {
+        const q = P.composition[k] * dm, r = recy * q, br = q - r;
+        monde.provision[k][i] += r; bo[base + k] += br; cu.recycle[k] += r; cu.pertes[k] += br; cu.pertesDelie[k] += delie ? br : 0;
+      }
+      m[i] = mi;
+      const vi = vol[i];
+      for (let k = 0; k < K; k++) {
+        const cap = P.capacite[k], capV = P.capaciteVeine[k], f = (cap * mAvant + capV * vi) / (cap * mi + capV * vi);
+        monde.phi[k][i] *= ri === 1 ? f : 1;
+      }
+    }
+  }
+}
+
+/**
+ * L'aperçu de Rétracter (§ 5.8 ; décision 45) pour la structure `structure` de l'organisme o : sortie (Float64Array(4)) =
+ * [cellules de la branche aval, sa matière en S (Σ composition·m, nutriment 0), 0,8 × (1 − e^−3) de cette matière,
+ * P.recyclage (0,6, la résorption) × (1 − e^−3)]. Rend false, sortie à 0, quand rendre refuserait la structure (inconnue, cœur dans l'empreinte).
+ * Ne change rien au monde.
+ */
+export function apercuRendre(monde, o, structure, sortie) {
+  sortie[0] = 0; sortie[1] = 0; sortie[2] = 0; sortie[3] = 0;
+  const org = monde.organismes[o];
+  if (org === undefined || o < 1) return false;
+  const s = structureDe(monde, org, structure);
+  if (s === null || porteCoeur(monde, org, s)) return false;
+  const n = marquerBranche(monde, org, s), marque = monde.travail.rendre.marque, liste = org.liste, c0 = org.P.composition[0];
+  let M = 0;
+  for (let a = 0; a < org.n; a++) { const i = liste[a]; if (dansBranche(marque[i]) === 1) M += c0 * monde.m[i]; }
+  effacer(monde, org);
+  const f = UN_MOINS_E_M3;
+  sortie[0] = n; sortie[1] = M; sortie[2] = RENDRE.recyclage * f * M; sortie[3] = org.P.recyclage * f * M;
+  return true;
+}

@@ -15,13 +15,13 @@ import { sceneContact } from '../src/logique/scenes.js';
 import { REGLAGE_CONTACT, CONTACT } from '../src/logique/contact.js';
 
 function lireArgs(argv) {
-  const a = { paroi2: 1, morsure2: 0, r0: CONTACT.r0, kC: CONTACT.kC, graines: '1-20', tics: 1200, json: false };
+  const a = { paroi2: 1, morsure2: 0, r0: CONTACT.r0, kC: CONTACT.kC, force: REGLAGE_CONTACT.force, souche2: 2, graines: '1-20', tics: 1200, json: false };
   for (let k = 0; k < argv.length; k++) {
     const n = argv[k];
     if (n === '--json') { a.json = true; continue; }
     const v = argv[++k];
     if (n === '--paroi2') a.paroi2 = +v; else if (n === '--morsure2') a.morsure2 = +v; else if (n === '--r0') a.r0 = +v;
-    else if (n === '--kC') a.kC = +v; else if (n === '--graines') a.graines = v; else if (n === '--tics') a.tics = +v;
+    else if (n === '--kC') a.kC = +v; else if (n === '--force') a.force = +v; else if (n === '--souche2') a.souche2 = +v; else if (n === '--graines') a.graines = v; else if (n === '--tics') a.tics = +v;
     else throw new RangeError(`percee.mjs : option inconnue ${n}`);
   }
   return a;
@@ -33,8 +33,8 @@ function graines(texte) {
 }
 
 /** Une partie : { graine, t0, x0, tp, pouls (ou null), mortes1, mortes2 }. */
-export function mesurerPercee(graine, { paroi2 = 1, morsure2 = 0, tics = 1200 } = {}) {
-  const { monde, orgs } = sceneContact({ graine, paroi: [1, paroi2], morsure: [1, morsure2], bruitLongueur: 0.15 });
+export function mesurerPercee(graine, { paroi2 = 1, morsure2 = 0, souche2 = 2, tics = 1200 } = {}) {
+  const { monde, orgs } = sceneContact({ graine, paroi: [1, paroi2], morsure: [1, morsure2], souche2, bruitLongueur: 0.15 });
   const L = monde.L, [a, b] = orgs;
   const xMin = org => { let v = Infinity; for (let s = 0; s < org.n; s++) v = Math.min(v, org.liste[s] % L); return v; };
   const xMax = org => { let v = -1; for (let s = 0; s < org.n; s++) v = Math.max(v, org.liste[s] % L); return v; };
@@ -53,10 +53,10 @@ export function mesurerPercee(graine, { paroi2 = 1, morsure2 = 0, tics = 1200 } 
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const args = lireArgs(process.argv.slice(2));
-  REGLAGE_CONTACT.r0 = args.r0; REGLAGE_CONTACT.kC = args.kC;
+  REGLAGE_CONTACT.r0 = args.r0; REGLAGE_CONTACT.kC = args.kC; REGLAGE_CONTACT.force = args.force;
   const res = graines(args.graines).map(g => mesurerPercee(g, args));
   if (args.json) for (const r of res) console.log(JSON.stringify(r));
   const p = res.filter(r => r.pouls !== null), moy = p.length ? p.reduce((s, r) => s + r.pouls, 0) / p.length : null;
-  console.log(JSON.stringify({ paroi2: args.paroi2, morsure2: args.morsure2, r0: args.r0, kC: args.kC, parties: res.length, percees: p.length,
+  console.log(JSON.stringify({ paroi2: args.paroi2, morsure2: args.morsure2, souche2: args.souche2, force: args.force, r0: args.r0, kC: args.kC, parties: res.length, percees: p.length,
     moyennePouls: moy === null ? null : Math.round(moy * 100) / 100, sansContact: res.filter(r => r.t0 < 0).length }));
 }

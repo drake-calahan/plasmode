@@ -92,3 +92,16 @@ test('J2-11 b : à chaque fin de ronde, un point vers 0, après les pertes du po
   monde.tic = 59; b.humeur[0] = -3; humeurFinDePouls(monde);
   assert.equal(b.humeur[0], -3, 'une fin de pouls hors fin de ronde : pas de retour');
 });
+
+// Contre-épreuve du lot 0a (défaut 7, défaut 5 de la passe précédente) : l'ordre « retour après les pertes du pouls » se
+// voit près de 0. H = 0, une Morsure du joueur, fin de ronde : −2 (Morsure), puis un point vers 0 : −1. Dans l'ordre faux
+// (retour d'abord, à 0 rien, puis −2), −2.
+test('J2-11 b : fin de ronde avec une perte du même pouls, depuis H = 0 — la Morsure d\'abord (−2), puis le retour (+1) : −1', () => {
+  const { monde, a, b } = monde2();
+  a.etat.intentions.push({ n: 1, x: 40, y: 20, type: 5, t0: 0, cible: 2 });
+  monde.evenements.length = 0;
+  monde.tic = 1799;
+  humeurFinDePouls(monde);
+  assert.equal(b.humeur[0], -1, 'H = 0, Morsure −2, retour +1');
+  assert.deepEqual(humeurs(monde), [[2, -2, 'morsure'], [2, -1, 'retour']]);
+});

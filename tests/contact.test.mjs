@@ -15,7 +15,8 @@ import { bourgeonner } from '../src/logique/croissance.js';
 import { matiereOrganisme } from '../src/logique/bilan.js';
 import { sceneContact, MIROIR_FIXE } from '../src/logique/scenes.js';
 import { BORNES } from '../src/logique/parametres.js';
-import { CONTACT, etapeContacts } from '../src/logique/contact.js';
+import { CONTACT, etapeContacts, REGLAGE_CONTACT, CALME_FIGE, releverEpisodes, creerSuiviEpisodes, suivreEpisodes, cloreSuivi } from '../src/logique/contact.js';
+import { poserMorsure, leverEpingle } from '../src/logique/intention.js';
 
 const W = 60, H = 20;
 const voisines = (monde, i) => { const r = []; for (let d = 0; d < 8; d++) r.push(i + monde.voisin[d]); return r; };
@@ -67,6 +68,9 @@ function miroirContact() {
   installerRegles(monde, { structures: false });
   monde.etat.acte = 1;
   const L = monde.L, a = creerCorps(monde, { nom: 'joueur', joueur: true }), b = creerCorps(monde, { nom: 'azur' });
+  // (une souche étrangère sans règle propre, comme l'option miroir de la scène : depuis la fusion du lot R, un organisme
+  // non joueur naît de la souche 1, et deux organismes de même souche ne se touchent pas ; second passage du lot 0a)
+  b.etatJ2.souche = 3;
   for (let y = 3; y <= 11; y++) for (let x = 9; x <= 16; x++) {
     if (x === 16 && (y < 5 || y > 9)) continue;
     const v = 1 + 0.05 * x + 0.03 * y;
@@ -155,7 +159,8 @@ function suivrePertes(monde, org, filtre = () => true) {
 
 test('J2-01 c : une veine de D ≥ 0,25·Dmax sous Morsure contre un bord capillaire : le bord perd au moins 1 cellule par pouls en moyenne sur 10 pouls', () => {
   const D = 0.25 * 3600;
-  const { monde, orgs } = sceneContact({ graine: 1, veine: D, morsure: [0, 1] });
+  // (décision 43 : la veine « imposée » est tenue à D pendant l'essai, option de scène déclarée)
+  const { monde, orgs } = sceneContact({ graine: 1, veine: D, tenirVeine: true, morsure: [0, 1] });
   assert.equal(orgs[1].P.Dmax, 3600);
   const pertes = suivrePertes(monde, orgs[0]);
   while (!touche(monde, orgs[0])) { avancer(monde); assert.ok(monde.tic < 1200, 'contact avant 1 200 tics'); }
@@ -293,4 +298,258 @@ test('scène miroir : chaque paramètre de MIROIR_FIXE qui a des BORNES y est (c
     const b = BORNES[nom]; if (!b) continue;
     assert.ok(v >= b.min && v <= b.max, `${nom} = ${v} dans [${b.min} ; ${b.max}]`);
   }
+});
+
+// ---------------------------------------------------------------- second passage du lot 0a (cahier du jalon 2, § 0.9)
+
+test('scène contact (second passage, après la fusion du lot R) : l\'organisme 2 est Azur (souche 2), sans décision de rivale ; en miroir, souche 3 ; option souche2', () => {
+  const s = sceneContact({ graine: 1 });
+  assert.equal(s.orgs[0].etatJ2.souche, 1, 'le joueur');
+  assert.equal(s.orgs[1].etatJ2.souche, 2, 'l\'organisme 2 est Azur');
+  assert.ok(!s.monde.etapes.some(e => e.nom === 'rivales'), 'aucune étape de rivale : seuls les Appels du tic 0 jouent');
+  assert.equal(sceneContact({ miroir: true }).orgs[1].etatJ2.souche, 3, 'en miroir, une souche sans règle propre');
+  assert.equal(sceneContact({ souche2: 3 }).orgs[1].etatJ2.souche, 3, 'option souche2');
+  assert.throws(() => sceneContact({ souche2: 1 }), RangeError, 'la souche du joueur n\'est pas une souche étrangère');
+  // les deux corps se touchent et le contact joue (demande brûlée des deux côtés) en 1 200 tics
+  for (let t = 0; t < 1200; t++) { avancer(s.monde); s.monde.evenements.length = 0; }
+  assert.ok(s.orgs.every(o => cx(o).brule[0] > 0), 'chaque organisme a brûlé de la demande au contact');
+  // aucune épingle de l'organisme 2 hors de celle du tic 0, en (30, 10)
+  assert.ok(s.orgs[1].etat.intentions.every(e => e.x === 30 && e.y === 10), 'aucune commande d\'Azur hors de l\'Appel du tic 0');
+});
+
+test('J2-01 c, veine tenue (décision 43) : tenirVeine tient D à chaque tic sur la ligne y = 10 du corps 2 ; l\'état déclaré (monde.etat.veineTenue) passe par l\'instantané', () => {
+  const D = 900, L = W;
+  const tenues = m => {
+    let n = 0;
+    for (let x = 35; x < 54; x++) { const i = 10 * L + x; if (m.proprio[i] === 2 && m.proprio[i + 1] === 2) { assert.equal(m.D[4 * i], D, `arête (${x}, 10) au tic ${m.tic}`); n++; } }
+    return n;
+  };
+  assert.throws(() => sceneContact({ tenirVeine: true }), RangeError, 'tenirVeine sans veine');
+  const a = sceneContact({ graine: 1, veine: D, tenirVeine: true, morsure: [0, 1] });
+  assert.equal(a.monde.etat.veineTenue, D, 'état déclaré');
+  for (let t = 0; t < 300; t++) { avancer(a.monde); a.monde.evenements.length = 0; assert.ok(tenues(a.monde) >= 15, `veine tenue au tic ${a.monde.tic}`); }
+  // sans l'option, la veine posée au tic 0 descend
+  const libre = sceneContact({ graine: 1, veine: D, morsure: [0, 1] });
+  assert.equal(libre.monde.etat.veineTenue, 0);
+  for (let t = 0; t < 300; t++) { avancer(libre.monde); libre.monde.evenements.length = 0; }
+  assert.ok(libre.monde.D[4 * (10 * L + 44)] < 0.5 * D, `sans l'option, la veine descend (${libre.monde.D[4 * (10 * L + 44)]})`);
+  // reprise : un instantané passé par JSON, restauré dans une scène sans l'option, garde la veine tenue
+  const photo = JSON.parse(JSON.stringify(instantane(a.monde)));
+  const b = sceneContact({ graine: 5, morsure: [0, 1] });
+  restaurer(b.monde, photo);
+  for (let t = 0; t < 300; t++) {
+    avancer(a.monde); avancer(b.monde); a.monde.evenements.length = 0; b.monde.evenements.length = 0;
+    assert.equal(empreinteMonde(b.monde), empreinteMonde(a.monde), `tic ${a.monde.tic} : empreinte`);
+    assert.ok(tenues(b.monde) >= 15, `veine tenue après la reprise, tic ${b.monde.tic}`);
+  }
+});
+
+/** Pression attendue N_j = Σ_i f_ij − F_j d'un état (F = livre/(10·dt) ; f_ij = F_i/k_i, ou F_i sans division par k). */
+function pressionAttendue(monde, sansK) {
+  const N = new Float64Array(monde.N), F = new Float64Array(monde.N), k = new Uint8Array(monde.N), O = monde.organismes;
+  const souche = i => O[monde.proprio[i]].etatJ2.souche;
+  const etrangere = (i, j) => monde.proprio[j] !== 0 && souche(j) !== souche(i);
+  for (const org of O.slice(1)) for (let a = 0; a < org.n; a++) {
+    const i = org.liste[a]; F[i] = org.livre[i] / (10 * monde.dt);
+    for (const j of voisines(monde, i)) if (etrangere(i, j)) k[i]++;
+  }
+  for (let i = 0; i < monde.N; i++) if (k[i] > 0) { N[i] -= F[i]; for (const j of voisines(monde, i)) if (etrangere(i, j)) N[j] += sansK ? F[i] : F[i] / k[i]; }
+  return { N, k };
+}
+
+test('décision 43, grille : REGLAGE_CONTACT.force vaut 0 (le cahier) ; 1 met au livre la demande γ·(φ_avant − φM)·dt ; 2 donne f_ij = F_i, sans division par k ; la matière reste exacte', () => {
+  assert.equal(REGLAGE_CONTACT.force, 0, 'la règle du cahier en jeu');
+  try {
+    // (2), et (0) : la pression du pas de contact sur l'état fabriqué
+    for (const force of [0, 2]) {
+      REGLAGE_CONTACT.force = force;
+      const s = miroirContact(), { N, k } = pressionAttendue(s.monde, force === 2);
+      etapeContacts(s.monde);
+      let vus = 0;
+      for (let i = 0; i < s.monde.N; i++) if (k[i] > 0) { vus++; assert.ok(Math.abs(s.monde.contactPression[i] - N[i]) <= 1e-12 * (1 + Math.abs(N[i])), `force ${force}, cellule ${i} : N ${s.monde.contactPression[i]} pour ${N[i]}`); }
+      assert.ok(vus >= 10, `cellules au contact (${vus})`);
+    }
+    // (1) : un tic depuis le même état, force 0 puis 1 : la demande va au livre, le brûlé ne change pas
+    REGLAGE_CONTACT.force = 0;
+    const a = sceneContact({ graine: 1, morsure: [0, 1] });
+    while (!(touche(a.monde, a.orgs[0]) && a.monde.tic % 10 === 3)) { avancer(a.monde); a.monde.evenements.length = 0; assert.ok(a.monde.tic < 1200); }
+    const photo = instantane(a.monde), phiAvant = a.monde.phi[0].slice();
+    const b = sceneContact({ graine: 1, morsure: [0, 1] }); restaurer(b.monde, photo);
+    const livres = a.orgs.map(o => o.livre.slice());
+    avancer(a.monde);
+    REGLAGE_CONTACT.force = 1; avancer(b.monde);
+    let vus = 0;
+    b.orgs.forEach((o, n) => {
+      assert.equal(cx(o).brule[0], cx(a.orgs[n]).brule[0], `organisme ${o.id} : le brûlé ne dépend pas de la force`);
+      for (let i = 0; i < b.monde.N; i++) {
+        const dl = o.livre[i] - livres[n][i]; if (!(dl > 0)) continue;
+        vus++;
+        const g = dl / (b.monde.dt * (phiAvant[i] - CONTACT.phiM));
+        assert.ok(Math.abs(g - CONTACT.gamma) <= 1e-9 || Math.abs(g - CONTACT.gammaM) <= 1e-9, `cellule ${i} : γ ${g}`);
+      }
+    });
+    assert.ok(vus > 0, 'des cellules ont mis de la demande au livre');
+    // matière exacte sous chaque variante, 600 tics de contact
+    for (const force of [1, 2, 3]) {
+      REGLAGE_CONTACT.force = force;
+      const { monde, orgs } = sceneContact({ graine: 2 });
+      const M0 = matiere(monde, 0);
+      for (let t = 0; t < 900; t++) {
+        avancer(monde); monde.evenements.length = 0;
+        const e = Math.abs(matiere(monde, 0) - M0) / M0;
+        assert.ok(e <= 1e-12, `force ${force}, tic ${monde.tic} : matière ${e}`);
+      }
+      assert.ok(orgs.some(o => cx(o).cede[0] > 0), `force ${force} : de la matière cédée`);
+    }
+  } finally { REGLAGE_CONTACT.force = 0; }
+});
+
+// ---------------------------------------------------------------- J2-02 b : relevé des épisodes de Morsure (tâche 10)
+// Un épisode de Morsure va de la pose de l'épingle à son retrait ; il est figé si son couloir passe plus de 10 pouls de
+// suite (plus de 600 tics écoulés) sans qu'aucune cellule n'y change de propriétaire. releverEpisodes lit une suite
+// d'événements du relevé (morsurePosee, morsureLevee, couloirChange, finReleve), que le suivi (creerSuiviEpisodes,
+// suivreEpisodes après chaque tic, cloreSuivi) écrit hors du monde ; les autres types sont ignorés.
+const posee = (tic, org, epingle, cible) => ({ tic, type: 'morsurePosee', org, epingle, cible });
+const levee = (tic, org, epingle) => ({ tic, type: 'morsureLevee', org, epingle });
+const change = (tic, org, cible, cellules = 1) => ({ tic, type: 'couloirChange', org, cible, cellules });
+const resume = e => [e.org, e.epingle, e.cible, e.debut, e.fin, e.changements, e.calmeMax, e.fige, e.coupe];
+
+test('J2-02 b, relevé : un couloir qui change au moins toutes les 600 tics n\'est pas figé ; 650 tics de calme le figent', () => {
+  assert.equal(CALME_FIGE, 600);
+  const r1 = releverEpisodes([posee(0, 1, 3, 2), change(100, 1, 2), change(650, 1, 2, 4), levee(1200, 1, 3)]);
+  assert.deepEqual(r1.episodes.map(resume), [[1, 3, 2, 0, 1200, 2, 550, false, false]]);
+  assert.deepEqual(r1.figes, []);
+  const r2 = releverEpisodes([posee(10, 1, 1, 2), change(60, 1, 2), levee(710, 1, 1)]);
+  assert.deepEqual(r2.episodes.map(resume), [[1, 1, 2, 10, 710, 1, 650, true, false]]);
+  assert.equal(r2.figes.length, 1);
+  assert.equal(r2.figes[0], r2.episodes[0], 'figes : les épisodes figés eux-mêmes');
+});
+
+test('J2-02 b, relevé : la borne — exactement 600 tics de calme ne figent pas, 601 figent (plus de 10 pouls)', () => {
+  assert.equal(releverEpisodes([posee(0, 1, 1, 2), change(600, 1, 2), levee(1200, 1, 1)]).figes.length, 0);
+  assert.equal(releverEpisodes([posee(0, 1, 1, 2), change(601, 1, 2), levee(1000, 1, 1)]).figes.length, 1);
+  assert.equal(releverEpisodes([posee(0, 1, 1, 2), change(399, 1, 2), levee(1000, 1, 1)]).figes.length, 1, 'le calme final compte');
+  assert.equal(releverEpisodes([posee(0, 1, 1, 2), levee(601, 1, 1)]).figes.length, 1, 'aucun changement de toute la Morsure');
+});
+
+test('J2-02 b, relevé : les changements vont au couloir de (org, cible) ; deux épingles de même cible le partagent ; les autres types sont ignorés', () => {
+  const ev = [
+    { tic: 0, type: 'gisementRevele', org: 1, gisement: 0 },
+    change(5, 1, 2),                            // avant toute pose : ignoré
+    posee(10, 1, 1, 2), posee(20, 1, 2, 2), posee(30, 2, 1, 1), posee(40, 1, 3, 3),
+    change(300, 1, 2), change(310, 2, 1), { tic: 320, type: 'refus', org: 1, raison: 'aucun jeton' },
+    change(700, 1, 2),
+    levee(800, 1, 1), levee(800, 1, 2), levee(900, 2, 1), levee(950, 1, 3),
+    change(1000, 1, 2), levee(1001, 1, 9),      // après le retrait ; une épingle inconnue : ignorés
+  ];
+  const r = releverEpisodes(ev);
+  assert.deepEqual(r.episodes.map(resume), [
+    [1, 1, 2, 10, 800, 2, 400, false, false],
+    [1, 2, 2, 20, 800, 2, 400, false, false],
+    [2, 1, 1, 30, 900, 1, 590, false, false],
+    [1, 3, 3, 40, 950, 0, 910, true, false],
+  ]);
+  assert.deepEqual(r.figes.map(e => [e.org, e.epingle]), [[1, 3]]);
+});
+
+test('J2-02 b, relevé : un épisode que la partie coupe se clôt à finReleve (coupe), sinon au dernier tic lu ; une pose répétée ne rouvre rien', () => {
+  const r = releverEpisodes([posee(0, 1, 1, 2), posee(50, 1, 1, 2), change(100, 1, 2), { tic: 900, type: 'finReleve' }]);
+  assert.deepEqual(r.episodes.map(resume), [[1, 1, 2, 0, 900, 1, 800, true, true]]);
+  const r2 = releverEpisodes([posee(0, 1, 1, 2), change(100, 1, 2), change(500, 1, 2)]);
+  assert.deepEqual(r2.episodes.map(resume), [[1, 1, 2, 0, 500, 2, 400, false, true]]);
+  assert.deepEqual(releverEpisodes([]), { episodes: [], figes: [] });
+});
+
+test('J2-02 b, suivi sur la scène contact : les changements de propriétaire du couloir, tic par tic, sont ceux d\'un recompte direct ; le monde n\'est pas touché', () => {
+  const TICS = 1200, LEVEE = 900;
+  const jouer = suivre => {
+    const { monde, orgs: [a] } = sceneContact({ graine: 1, morsure: [0, 0] });
+    const n = poserMorsure(monde, a, 35, 10, 2);
+    assert.ok(n > 0);
+    const suivi = suivre ? creerSuiviEpisodes(monde) : null;
+    const attendus = [];
+    let avant = monde.proprio.slice();
+    for (let t = 0; t < TICS; t++) {
+      if (t === LEVEE) assert.equal(leverEpingle(monde, a, n), true);
+      avancer(monde);
+      if (!suivre) continue;
+      suivreEpisodes(suivi, monde);
+      // recompte direct : cellules du couloir de 1 vers 2 dont le propriétaire a changé à ce tic, tant que l'épingle vit
+      if (t < LEVEE) {
+        let c = 0;
+        for (let i = 0; i < monde.N; i++) if ((a.couloir[i] & 4) !== 0 && monde.proprio[i] !== avant[i]) c++;
+        if (c > 0) attendus.push([t, c]);
+      }
+      avant = monde.proprio.slice();
+    }
+    if (suivre) cloreSuivi(suivi, monde);
+    return { monde, suivi, attendus, n };
+  };
+  const { monde, suivi, attendus, n } = jouer(true);
+  const ev = suivi.evenements;
+  assert.ok(attendus.length >= 3, `le couloir change (${attendus.length} tics)`);
+  assert.deepEqual(ev.filter(e => e.type === 'couloirChange').map(e => [e.tic, e.cellules]), attendus);
+  assert.ok(ev.every(e => e.type !== 'couloirChange' || (e.org === 1 && e.cible === 2)));
+  assert.deepEqual(ev.filter(e => e.type === 'morsurePosee').map(e => [e.tic, e.org, e.epingle, e.cible]), [[0, 1, n, 2]]);
+  assert.deepEqual(ev.filter(e => e.type === 'morsureLevee').map(e => [e.tic, e.org, e.epingle]), [[LEVEE, 1, n]]);
+  assert.deepEqual(ev.at(-1), { tic: TICS - 1, type: 'finReleve' });
+  const r = releverEpisodes(ev);
+  assert.equal(r.episodes.length, 1);
+  const e = r.episodes[0];
+  assert.deepEqual([e.org, e.epingle, e.cible, e.debut, e.fin, e.changements, e.coupe], [1, n, 2, 0, LEVEE, attendus.length, false]);
+  let calme = 0, der = 0;
+  for (const [t] of attendus) { calme = Math.max(calme, t - der); der = t; }
+  calme = Math.max(calme, LEVEE - der);
+  assert.equal(e.calmeMax, calme);
+  assert.equal(e.fige, calme > 600);
+  assert.equal(empreinteMonde(monde), empreinteMonde(jouer(false).monde), 'le suivi ne touche pas la partie');
+});
+
+test('J2-02 b, relevé : deux organismes qui mordent la même souche ont chacun leur couloir — le changement de l\'un ne compte pas pour l\'autre', () => {
+  const r = releverEpisodes([posee(0, 1, 1, 3), posee(0, 2, 1, 3), change(300, 1, 3), change(500, 1, 3), levee(1000, 1, 1), levee(1000, 2, 1)]);
+  assert.deepEqual(r.episodes.map(resume), [[1, 1, 3, 0, 1000, 2, 500, false, false], [2, 1, 3, 0, 1000, 0, 1000, true, false]]);
+  assert.deepEqual(r.figes.map(e => e.org), [2]);
+});
+
+test('J2-02 b, suivi : rien n\'est écrit dans le monde — monde.travail (clés et contenu), monde.evenements, l\'instantané et l\'empreinte égaux avec et sans suivi', () => {
+  const jouer = suivre => {
+    const { monde, orgs: [a] } = sceneContact({ graine: 2, morsure: [0, 0] });
+    poserMorsure(monde, a, 35, 10, 2);
+    const suivi = suivre ? creerSuiviEpisodes(monde) : null;
+    for (let t = 0; t < 400; t++) { avancer(monde); if (suivre) suivreEpisodes(suivi, monde); }
+    if (suivre) { cloreSuivi(suivi, monde); assert.ok(suivi.evenements.length > 2); }
+    return monde;
+  };
+  const avec = jouer(true), sans = jouer(false);
+  assert.deepEqual(Object.keys(avec.travail).sort(), Object.keys(sans.travail).sort());
+  for (const k of Object.keys(sans.travail)) {
+    const x = avec.travail[k], y = sans.travail[k];
+    if (ArrayBuffer.isView(x)) assert.ok(Buffer.from(x.buffer, x.byteOffset, x.byteLength).equals(Buffer.from(y.buffer, y.byteOffset, y.byteLength)), k);
+    else if (typeof x !== 'object' || x === null) assert.equal(x, y, k);
+  }
+  assert.deepEqual(avec.evenements, sans.evenements);
+  assert.deepEqual(instantane(avec), instantane(sans));
+  assert.equal(empreinteMonde(avec), empreinteMonde(sans));
+});
+
+// Contre-épreuve du lot 0a (défaut 6) : la cible d'une Morsure est un numéro d'organisme (§ 3.4 : « (x, y), une cellule
+// vivante de l'organisme cible » ; raison 18), et le couloir porte le bit de cet organisme. Par la commande mordre, une
+// Morsure du joueur sur l'organisme 2 trace son couloir et nourrit le fait 6 de la même façon que l'organisme 2 soit de la
+// souche 2 ou de la souche 3 (numéro différent de la souche).
+test('J2-01 : Morsure par la commande mordre sur l\'organisme 2, de souche 2 ou 3 — couloir tracé, γM et fait 6 identiques', () => {
+  const r = [];
+  for (const souche2 of [2, 3]) {
+    const { monde, orgs: [a, b] } = sceneContact({ graine: 1, morsure: [0, 0], souche2 });
+    for (let i = 0; i < monde.N; i++) a.revele[i] = 1;
+    monde.notions = Object.freeze([...monde.notions, 'morsure']);
+    monde.executeurs.mordre(monde, { type: 'mordre', org: 1, cible: 2, x: 35, y: 10 });
+    assert.equal(monde.evenements.filter(e => e.type === 'refus').length, 0, `souche ${souche2} : Morsure acceptée`);
+    assert.equal(a.etat.intentions.at(-1).cible, 2, 'la cible est le numéro de l\'organisme');
+    let tics = 0;
+    for (let t = 0; t < 600; t++) { avancer(monde); if (a.couloir.some(v => ((v >> 2) & 1) === 1)) tics++; }
+    assert.ok(tics > 500, `souche ${souche2} : couloir vers l'organisme 2 tracé (${tics} tics sur 600)`);
+    assert.ok(a.etatJ2.evolution.morsure > 0, `souche ${souche2} : fait 6 (${a.etatJ2.evolution.morsure})`);
+    r.push([tics, a.etatJ2.evolution.morsure, b.etatJ2.prise]);
+  }
+  assert.deepEqual(r[0], r[1], 'souche 2 et souche 3 : même partie');
 });

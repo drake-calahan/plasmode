@@ -66,6 +66,7 @@ restent.
 | `corps` | cellule | corps de la cellule au dernier calcul des corps (composantes connexes des arêtes de son organisme, § 3.9) ; 0 avant le premier |
 | `tDelie` | cellule | tic où son corps est devenu délié, sans cœur (§ 3.9) ; −1 : pas délié |
 | `droitProvisoire` | cellule | 1 : son corps délié a droit au cœur provisoire (né délié à 30 cellules ou plus, encore 15 au moins ; § 3.9) |
+| `rendue` | cellule (Uint8, J2) | 1 : la cellule appartient à une branche rendue par Rétracter (§ 3.13) ; mC = 0, plus de pointe, fonte en τM ; 0 sinon |
 | `D` | arête | conductance (la veine) |
 | `Q` | arête | débit du dernier tic : Σ_k `poidsFlux` · \|flux_k\| |
 | `Qm[k]` | arête | flux net lissé de chaque nutriment (signé, de la cellule de départ vers l'autre) |
@@ -122,7 +123,7 @@ provisoires à ce tic-là, et la migration de faim, calculée à chaque tic, ne 
 | `pointes` | `evaluerPointes` (`pointes.js`) | un quart des cellules note ses voisines libres | 3.2 |
 | `transport` | `transporter` (`transport.js`) | pointes servies, pas implicite de chaque nutriment, transferts, épaississement | 3.3 |
 | `veines` | `adapterVeines` (`veines.js`) | flux des arêtes, conductances, empreinte, volume, usage | 3.4 |
-| `tissu` | `ajusterTissu` (`tissu.js`) | biomasse visée, résorption, autodigestion | 3.5 |
+| `tissu` | `ajusterTissu` (`tissu.js`) | biomasse visée, résorption, fonte des cellules rendues (`fonteRendre`, 3.13), autodigestion | 3.5 |
 | `croissance` | `bourgeonner` (`croissance.js`) | en deux phases : les pointes prêtes demandent leur voisine, puis chaque cellule demandée naît de la plus forte demande | 3.6 |
 | `morts` | `releverMorts` (`croissance.js`) | relevé des cellules trop maigres, sur l'état du début de l'étape | 3.7 |
 | `enterrer` | `enterrer` (`croissance.js`) | elles meurent ; leur matière va à leurs voisines vivantes, ou au sol | 3.7 |
@@ -279,8 +280,10 @@ sont ni servies, ni candidates à l'élection, ni prêtes à bourgeonner. Option
   seuil p = `phiPointe`.
 - Une pointe non dirigée avec φ > `phiExploratrice` est servie si elle a été élue au tic précédent (`elu` = 1) :
   a₀ = `gExploratrice`, p = `phiExploratrice`. Elle est aussi candidate à l'élection de ce tic, avec sa note augmentée de
-  `wJeune`·(1 − âge / `ageJeune`) si son âge (tics depuis sa naissance) est inférieur à `ageJeune`. Dans chaque bloc de
-  `bloc` × `bloc` cellules de la maille, la meilleure candidate (la première de `org.liste` en cas d'égalité) est élue
+  `wJeune`·(1 − âge / `ageJeune`) si son âge (tics depuis sa naissance) est inférieur à `ageJeune`. Dans chaque bloc d'au
+  plus `bloc` × `bloc` cellules de la maille (pavage symétrique dans les deux axes, jalon 2, décision 44 : chaque moitié
+  de la maille est pavée depuis son bord, la colonne ou la ligne du milieu d'une maille impaire est une bande à part ;
+  `blocDe`, `tests/pavage.test.mjs`), la meilleure candidate (la première de `org.liste` en cas d'égalité) est élue
   pour le tic suivant : une seule exploratrice par bloc (inhibition latérale), et le pseudopode qui avance garde le rôle
   (`tests/regles.test.mjs`).
 - smax et φmoy de ce tic sont gardés pour le suivant ; `org.etat.pointes` et `org.etat.exploratrices` comptent les
@@ -380,7 +383,7 @@ nutriments, et ses moments en x et en y, nourrissent le barycentre de l'absorpti
 baryPoids += (dt / `tauBarycentre`)·(absorption du tic − baryPoids), de même pour baryX et baryY avec Σ absorption·x et
 Σ absorption·y ; leur rapport (baryX / baryPoids, baryY / baryPoids) est le barycentre lissé.
 
-**Les sorties bornées.** Aucune sortie ne dépasse ce que l'organisme contient. Ses sorties sont l'entretien, l'échange
+**Les sorties bornées.** Aucune sortie ne dépasse ce que le corps (au J1, l'organisme) contient. Ses sorties sont l'entretien, l'échange
 vers la réserve quand il est positif, le prélèvement du cœur, et l'épaississement plus l'appétit de pointe quand leur
 somme est positive ; sa base B est Σ C·φ plus ce que rendent les chantiers et les réserves plus la part mobile de la
 pompe. Si les sorties dépassent B, elles sont toutes multipliées par θ = B / sorties (θ = 1 sinon). Avec un solveur
@@ -388,7 +391,14 @@ convergé, cela n'arrive pas (les termes bornés y pourvoient : aucune partie de
 sort de `tests/sorties.test.mjs`) ; un solveur arrêté trop tôt (`iterationsMax` 0) y conduit. `org.etat.reduction` garde
 1 − θ du dernier tic (le plus grand sur les nutriments).
 
-**La correction par organisme** (cahier du jalon 1, § 7.3, tâche 8). Chaque sortie est le terme de la matrice évalué en
+**La correction par corps** (cahier du jalon 1, § 7.3, tâche 8 ; cahier du jalon 2, § 3.10.11 : par organisme au J1, par
+corps au J2). Les corps du tic sont les composantes du graphe des arêtes du transport de l'organisme (les pas ouverts,
+la règle de `composerCorps`), calculées à chaque tic au transport (`monde.travail.racine`, rien n'est gardé d'un tic à
+l'autre) : une coupe ou un prélèvement de l'étape 2 est vu par la correction du même tic, une mort du tic précédent par
+celle du tic suivant. La réduction θ, Ma, E et la correction ci-dessous se font corps par corps : chaque corps reçoit la
+correction de son propre écart, et aucune matière ne passe d'un corps à l'autre (`tests/matiere-acte1.test.mjs`). Un
+organisme d'un seul corps fait exactement les sommes du J1. Ma de l'organisme (l'identité ci-dessous) est la somme de
+ceux de ses corps, et `org.etat.reduction` le plus grand 1 − θ de ses corps. Chaque sortie est le terme de la matrice évalué en
 φ*, avec le même coefficient (s = φ*⁺/(K½ + φ), φ du début du tic), puis bornée par son compte. Le contenu mobile attendu
 de l'organisme est Ma = Σ (C·φ − entretien − épaississement − appétit de pointe − échange + part mobile de la pompe −
 prélèvement du cœur), sur ses cellules, les sorties multipliées par θ. Le contenu provisoire de chaque cellule est
@@ -475,6 +485,8 @@ Pour chaque cellule :
   fondait jusqu'à la mort (partie de référence, graine 1, plafond 15 S : m 0,08 au tic 6 500, cœur perdu au tic 6 692) ;
 - nourriture : si t < `mNourrie` et que la cellule porte un gisement non vide, t = `mNourrie` ;
 - `cible` = t (elle sert à l'épaississement du tic suivant, § 3.3) ;
+- cellule rendue (`rendue` = 1, § 3.13) : `cible` = 0, ni résorption ni épaississement ; à la place, la fonte (`fonteRendre`,
+  appelée par `ajusterTissu` avant le versement du brûlé) ; l'autodigestion reste ;
 - résorption : si t < m, Δm = (m − t)·dt / `tauTissu` ; m −= Δm ; pour chaque nutriment, `recyclage`·`composition`·Δm
   va à la réserve de la cellule (`cumul.recycle`), le reste brûle (`cumul.pertes`) ;
 - autodigestion (la famine) : Δm = `kFaim`·dt·(1 − `sat` / `sFaim`)⁺·m ; m −= Δm ; pour chaque nutriment,
@@ -599,8 +611,8 @@ cellule du cœur c, −1 s'il n'existe pas. Le cœur que lisent les structures e
 tous les cœurs de `coeurs[]` : une composante du corps qui en porte un n'est pas un Fragment.
 
 - **Prélèvement** : le puits h·(φ' − `phiCoeur`) du transport sur la cellule de chaque cœur (§ 3.3), chaque nutriment pour
-  lui-même. La quantité q que prend le cœur c (`crediterTresor(monde, org, k, q, c)`) remplit d'abord son trésor jusqu'à
-  son plafond : trésor += min(q, (plafond − trésor)⁺). Le reste va aux réserves de son Lobe gras (`verserAuLobe`) au
+  lui-même. La quantité q que prend le cœur c (`crediterTresor(monde, org, k, c)`, q lue dans monde.travail.credit[0])
+  remplit d'abord son trésor jusqu'à son plafond : trésor += min(q, (plafond − trésor)⁺). Le reste va aux réserves de son Lobe gras (`verserAuLobe`) au
   prorata de la place libre (Rc − réserve)⁺ de chaque cellule, et, au-delà de la place libre totale, au prorata de Rc.
   Rien ne brûle au cœur : `cumul.gaspille` reste nul. `cumul.coeur` += q ; pour l'organisme, `prelevement` = Σ q / dt sur
   ses cœurs et `revenu` += (`prelevement` − `revenu`)·dt / `tauRevenu`, à chaque tic.
@@ -608,7 +620,9 @@ tous les cœurs de `coeurs[]` : une composante du corps qui en porte un n'est pa
   [`plafondActeI`, 0, 0] à l'acte I (`plafondActeI` = 15 au jeu depuis la chronique recalée, arbitrage 2 du directeur sur la correction du lot A ; 60, la valeur d'avant, à laquelle J1-27 se juge ; 120 au repli « puits éteint »), [120, 60, 0] à l'acte II et
   [200, 80, 45] à l'acte III et après ; [40, 20, 15] pour un cœur provisoire, à tout acte ; 0 pour un quatrième nutriment.
   Hors d'un lieu (acte 0 : les scènes du corps, ses essais et ses outils), le trésor n'a pas de plafond et les cœurs n'ont
-  pas de Lobe gras.
+  pas de Lobe gras. Décision 46 (jalon 2) : tant qu'une carte attend son expression (`etatJ2.expressionEnAttente`), le
+  plafond du cœur de départ (rang 0) pour le nutriment du prix (`prixExpression`) monte au prix s'il le dépasse (40 S à
+  l'acte I) ; il revient à la valeur de l'acte quand le prix est brûlé.
 - **Lobe gras** (`lobeGras(monde, c, sortie)`, à chaque tic, dans le transport, pour chaque cœur) : les cellules du corps
   du cœur à distance ≤ 15 de sa cellule c, au plus 29. Le corps est la composante connexe de c par les pas ouverts entre
   cellules de l'organisme (la règle de `composerCorps`), prise sur l'état présent par un parcours depuis c (le champ
@@ -854,6 +868,104 @@ Lobe gras). Constantes (`CONTACT`) : γ = 0,25 /s, γM = 2 /s, φM = 0,3, r0 = 1
   `pasContactSuite[o2 − 1]` compte les pas de suite (0 sinon) ; à 6, `etatJ2.touchees` reçoit le bit de la souche de o2.
   Au premier contact d'une paire, `contactNoue { org, autre }` (org < autre) est publié, une fois (`etatJ2.noues`).
 - **Réglage** (`REGLAGE_CONTACT`) : r0 et kC en jeu, ceux du cahier ; le repli du § 6 (J2-02) les ferait varier.
+  `force` (décision 43, grille ; 0 en jeu, la règle du cahier) : bit 1, le livre reçoit la demande γ_i·(φ_avant − φM)·dt
+  (φ du début du tic) au lieu de κ_i·dt, le brûlé ne change pas ; bit 2, f_ij = F_i sans division par k_i (transferts au
+  même prorata). Aucune n'est adoptée (rapport du lot 0a, second passage) ; `tools/percee.mjs --force`.
+- **Scène contact** : l'organisme 2 est Azur (souche 2 ; 3, sans règle propre, en miroir ou par l'option `souche2`) ; la
+  scène retire l'étape des rivales (seuls les Appels du tic 0 jouent) ; l'option `tenirVeine` tient la veine imposée à D
+  à chaque tic (étape `veineTenue` après les veines, état déclaré `monde.etat.veineTenue`, 0 sinon).
+- **Relevé des épisodes de Morsure** (J2-02 b, tâche 10 ; hors du tic, pour l'arène). Les événements du monde ne disent
+  ni la pose ni le retrait d'une épingle, ni les cellules d'un couloir. `creerSuiviEpisodes(monde)` alloue un suivi (une
+  copie de `proprio`, les épingles de Morsure ouvertes) ; `suivreEpisodes(suivi, monde)`, appelé après chaque tic, range
+  dans `suivi.evenements` : `morsurePosee { org, epingle, cible }` (au tic t0 de l'épingle), `morsureLevee { org, epingle }`
+  (l'épingle a quitté `org.etat.intentions`, ou l'organisme n'a plus de cellule) et `couloirChange { org, cible,
+  cellules }` (au moins une cellule du couloir de org vers cible, bit `cible` de `org.couloir`, a changé de propriétaire à
+  ce tic : prise, mort ou naissance, de l'une ou l'autre ; une fois par couple (org, cible)) ; `cloreSuivi(suivi, monde)`
+  range `finReleve` au dernier tic joué. Le suivi n'écrit rien dans la partie et n'alloue que pour ranger un événement.
+  `releverEpisodes(evenements)` → `{ episodes, figes }` : chaque épisode `{ org, epingle, cible, debut, fin, changements,
+  calmeMax, fige, coupe }` va de la pose au retrait (ou à `finReleve`, sinon au dernier tic lu : `coupe`) ; deux épingles
+  de même cible partagent le couloir ; il est figé si `calmeMax`, le plus long écart en tics entre la pose, les
+  changements et la fin, dépasse `CALME_FIGE` = 600 (plus de 10 pouls ; 600 juste ne fige pas). Les autres types
+  d'événements sont ignorés. `figes` : les épisodes figés eux-mêmes, dans l'ordre des poses.
+
+### 3.13 Rendre (`rendre.js`, jalon 2, lot 0a tâche 6)
+
+Cahier du jalon 2, § 3.10.5. Commande `{ type: 'rendre', org, structure }` (notion `rendre` ouverte, organisme valide).
+
+- **Structure** : son identifiant (`'VD1'`, celui de `lireStructures`) ou son numéro, s'il n'est porté que par une seule
+  structure visible de org (le numéro est propre à chaque type) ; sinon refus 16 (« structure inconnue »). Une cellule de
+  cœur dans son empreinte : refus 3. Une branche déjà rendue tout entière : refus 16. Un refus laisse l'état intact.
+- **Branche aval** : l'empreinte de la structure, plus les cellules de org reliées à un cœur avec l'empreinte et qui ne
+  le sont plus sans elle (parcours depuis les cœurs sur les arêtes de `composerCorps` ; tableaux de travail
+  `monde.travail.rendre`, transitoires, refaits à chaque commande).
+- **Effet** : `rendue` = 1, `cible` = 0, `front` = 0 sur la branche ; publie `retracte { org, identite, cellules }`
+  (code 30, identite : le numéro de la structure).
+- **Fonte**, à chaque tic dans `tissu` : dm = m·dt / τM (τM = `RENDRE.tauM` = 6 s) ; pour chaque nutriment,
+  `RENDRE.recyclage` (0,8)·`composition`·dm va à la réserve (`cumul.recycle`), le reste brûle (`cumul.pertes`, et
+  `pertesDelie` si la cellule est déliée) ; la concentration du stock est conservée en matière comme à la résorption.
+  Le calcul parcourt toutes les cellules sans branche (dm = 0 hors d'une branche rendue), pour qu'un premier Rétracter
+  tardif ne désoptimise pas le tic.
+- **Mort** : sous `mMort`, la cellule meurt (§ 3.7) ; sa matière est léguée avec le recyclage 0,8 au lieu de
+  `recyclage` (`leguer`, corps.js). Une cellule rendue seule de son organisme rend tout au sol, comme au J1.
+- **Aperçu** : `apercuRendre(monde, o, structure, sortie)` écrit [cellules de la branche, M = Σ composition[0]·m,
+  0,8·(1 − e^−3)·M, `recyclage`·(1 − e^−3)·M] (part rendue en 180 tics par Rétracter, puis par la résorption) ; false et
+  une sortie nulle quand rendre refuserait. Il n'est pas écrit au champ 29 de la trame (rapport du lot 0a, au directeur).
+- **Paramètres** : `RENDRE` (parametres.js) = { tauM: 6, recyclage: 0.8 }, gelés, hors des paramètres d'organisme.
+
+### 3.14 La merci et Traiter (`traiter.js`, jalon 2, lot 0a tâche 7)
+
+Cahier du jalon 2, § 3.10.6 et § 3.10.7.
+
+- **Merci** (`evaluerMercis`, appelée par `etapeContacts` au tic ≡ 1, après la tenue et avant les transferts, sur l'état
+  figé de la phase 1) : pour chaque cœur (rang h) d'un organisme q et chaque attaquante o d'une autre souche, s'il existe
+  une voisine j de la cellule du cœur (8 voisines, pas ouvert, cellule de q) où N_j(o) = Σ_{i de o} f_ij − F_j > R_j
+  (f_ij = F_i/k_i, ou F_i sous le repli `force & 2` du contact), le compte de la paire monte de 1 ; sinon la ligne de
+  comptage est libérée. À 6, la merci court 180 tics : `fin` = tic + 180, `coeurAMerci { coeur, org, attaquant }`.
+- **État** : `monde.etatJ2.mercis`, 4 lignes `{ org, coeur, fin, attaquant, compte }` (org 0 : libre ; fin −1 : ligne de
+  comptage, non écrite au champ 28 de la trame). Sans ligne libre, une paire nouvelle attend. `tuerCoeur` tient le rang
+  des lignes quand un cœur quitte `coeurs[]` (rang −1 pour le cœur tué).
+- **Fin** (`finirMercis`, étape `lieu`) : une merci échue (tic ≥ fin) est levée (`merciLeve { coeur, org, attaquant }`) ;
+  une ligne dont le cœur est mort ou l'organisme vide est libérée, avec `merciLeve` si la merci était active.
+- **traiter** `{ org: o, cible: q, acte }` : un cœur vivant de q à merci de o (sinon 14) ; l'acte ouvert dans
+  `etatJ2.lieu.actes` (une liste vide ouvre les deux ; sinon 1) ; Épargner une souche déjà épargnée : 15. Un refus laisse
+  l'état intact.
+  - *Dévorer* : chaque cellule de q (tous corps) verse composition·m, stock mobile, réserve et chantier au sol de sa case
+    (`reserve`), richesse portée à 2 au moins, compté en `cumul.detritus` (L7) ; ses cœurs meurent avec leur cellule
+    (crochet `auDeces`, sans refuge), trésors au sol ; `devore { org, par }` ; `organismeMort` à la seconde ; les mercis où
+    q paraît sont libérées ; un Dévorer du joueur ajoute 1 à `observateur.devoresAPorter`.
+  - *Épargner* : Humeur de q = max(H + 3 ; 3) (cause `epargner`), Morsures de o sur q levées (`leverEpingle` : jeton
+    verrouillé 60 tics), `epargnee` = true, `epargne { org, par }`, merci de q par o libérée sans `merciLeve`.
+- **Marques de l'acte** : un Dévorer ou un Épargner du joueur lève `monde.travail.acteJoueur` (transitoire, rabattu au même
+  tic) ; l'étape `observateur` appelle alors `evaluerMarques` (faits 5 et 17) hors d'une fin de pouls.
+- **Rivale** : son Dévorer passe par la même commande (`rivales/rivale.js`) ; son Épargner reste dans `rivale.js`.
+
+### 3.15 Les paramètres de chaque cellule (jalon 2, décision 45)
+
+Le point d'appel `parametresCellule(monde, o, i, sortie)` (`evolution/expression.js`) est installé par `installerRegles`.
+`modeJeu(monde, org, sortie)` (`appels.js`) dit comment une règle lit le jeu : 0, org.P seul (génome sauvage, rien
+d'exprimé, ou point d'appel neutre) ; 1, un jeu pour tout le corps, écrit dans `sortie` (et dans org.P par `appliquerJeu`) ;
+2, une onde d'expression en cours (deux jeux, `onde.depart` ≥ 0) : chaque cellule suit le jeu de son côté de l'onde,
+relu par `parametresCellule(monde, o, i, sortie)`. Une onde qui couvre tout le corps fait le même tic que le jeu neuf
+écrit dans org.P.
+
+- **Veines** : en mode 2, μ et Qh de chaque arête sont ceux du jeu de sa cellule d'origine.
+- **Pouls** : la période du battement de chaque cœur est celle de la cellule du cœur (mode 2) ; sous l'Arythmie, chaque
+  battement lit `periodeArythmie(o, c, rang, graine)` (40 à 80 tics). Le réfractaire de la propagation suit la cellule.
+- **Pointes** : l'inertie du cap continu suit la cellule (mode 2).
+- **Transport** : la largeur du front (seuil) et le bloc des exploratrices suivent la cellule (un pavage d'une autre
+  taille prend des numéros au-delà de ceux du pavage du corps) ; le besoin d'une exploratrice (pointe non dirigée) est
+  `coutExploration` fois le prix d'une cellule neuve (Éclaireuse : 2), et son chantier est gardé jusque-là. Le Charognard :
+  sur un sol hors gisement (détritus), la richesse lue est `richesseDetritus` fois la richesse ; sur un gisement (flocon),
+  l'absorption est multipliée par `floconsFrais`.
+- **Croissance** : une exploratrice ne bourgeonne qu'avec `coutExploration` fois le prix ; la neuve reçoit le prix et le
+  reste du chantier, le surplus (coût − 1)·prix brûle (`cumul.pertes`, `monde.brule`). Une cellule née d'une exploratrice
+  sur un gisement ajoute 1 à `etatJ2.evolution.exploration` (source du fait 9), dans un lieu qui offre le fait 9 seulement.
+- **Tissu** : en mode 2, l'autodigestion du sucre ne brûle que si le jeu de la cellule a un entretien (tissu ou veines).
+- **Contact** : le S qu'une cellule du joueur reçoit d'une rivale compte à `prise` de la rivale ; s'il vient d'une cellule
+  qui mord (option morsure, ou couloir de Morsure vers la mordue), à `evolution.morsure` du joueur (source du fait 6).
+- **Coupe étrangère** du joueur sur une rivale : le S de ses cellules ôtées (détritus) compte à sa `prise`.
+- **Trame** : les télégraphes des rivales (`etatJ2.telegraphes`, genre ≠ 0, lieu révélé au joueur) suivent leurs épingles
+  au champ 24 ; le cran a le genre 9 (`GENRES_INTENTION.cran`, la feuille du champ 25).
 
 ## 4. Les commandes (`commandes.js`)
 
@@ -901,10 +1013,10 @@ entier de 1 au nombre d'organismes) et « organisme mort » (il n'a plus aucune 
 | `{ type: 'couper', org, x0, y0, x1, y1 }` | tue les cellules de l'organisme à une distance au plus `rayonCoupe` du segment ; leur matière va au sol (détritus, richesse au moins `richesseDetritus`) et chacune laisse du mucus 1 (§ 3.7). Jamais un cœur : t* est la plus petite projection sur le segment (bornée à [0, 1]) d'une cellule de cœur à au plus `rayonCoupe` du segment ; s'il y en a une, seules les cellules dont la projection est strictement avant t* sont coupées (la cellule du cœur, de projection t*, ne l'est jamais) et la coupe est partielle | « coordonnées invalides » (les extrémités ne sont pas deux points de la maille : x de 0 à L − 1, y de 0 à H − 1, pas forcément entiers) ; « cœur » quand la coupe est partielle (elle a eu lieu en deçà du cœur) | `coupe` (partiel = 1, puis le refus « cœur », si un cœur l'a arrêtée) |
 | `{ type: 'regler', org, parametre, valeur }` | un réglage de jeu (`REGLAGES`, parametres.js) : `cran` kc ∈ {1, 2, 4} → `pompe` 0,15·kc, `aspiration` kc, `modulationCoeur` min(1 ; 0,5·kc) ; `curiosite` 0 → `gExploratrice` 0 (et `phiExploratrice` 0,4, `bloc` 16) ; 1 → 0,3, 0,4, 16 ; 2 → 0,6, 0,3, 12 et `entretien` × 1,15 (de l'entretien à la curiosité 1, gardé dans `org.etat.entretien1`) ; `org.etat.cran` ou `org.etat.curiosite` prend la valeur, et le réglage est verrouillé 300 tics (`org.etat.verrous[parametre]` = tic + 300, le premier tic où il se peut de nouveau). Au départ : cran 1, curiosité 1, garde 0 | dans l'ordre : « paramètre non réglable » (pas un réglage de `REGLAGES` ; les anciens champs `nom` et `k` ne sont plus lus), « notion fermée » (sa notion ; `garde` et `phaseRelais` toujours au J1), « valeur invalide » (hors de la table, ou un champ `k`), « verrou » | — |
 | `{ type: 'deplacerCoeur', org, coeur, x, y }` | commande du J3 | « notion fermée », toujours au J1 | — |
-| `{ type: 'rendre', org, structure }` | J2 (cahier du jalon 2, § 3.4) : rend une branche (rendre.js, souche neutre à la tâche 1 du lot 0a) | « notion fermée » (rendre), « organisme inconnu », « organisme mort » | — |
+| `{ type: 'rendre', org, structure }` | J2 (cahier du jalon 2, § 3.4) : rend une branche (rendre.js, § 3.13) | « notion fermée » (rendre), « organisme inconnu », « organisme mort », « structure inconnue » (16), « cœur » (3) | — |
 | `{ type: 'pousser', org, epingle }` | J2 : la Poussée vers une épingle (poussee.js, souche) | « notion fermée » (poussee), « organisme inconnu », « organisme mort » | — |
 | `{ type: 'mordre', org, cible, x, y }` | J2 : la Morsure de l'organisme cible en (x, y) (souche) | « notion fermée » (morsure), « cible invalide » (soi-même, ou pas un organisme de la maille), « coordonnées invalides » | — |
-| `{ type: 'traiter', org, cible, acte }` | J2 : Dévorer ou Épargner l'organisme cible, acte 'devorer' ou 'epargner' (traiter.js, souche) | « notion fermée » (traiter), « cible invalide », « invalide » (acte) | — |
+| `{ type: 'traiter', org, cible, acte }` | J2 : Dévorer ou Épargner l'organisme cible, acte 'devorer' ou 'epargner' (traiter.js, § 3.14) | « notion fermée » (traiter, ou acte fermé dans le lieu), « cible invalide », « invalide » (acte), « pas à merci », « déjà épargnée » | — |
 | `{ type: 'exprimer', org, locus, allele }` | J2 : demande l'expression d'un allèle (evolution/, souche) | « notion fermée » (exprimer), « expression en attente » | — |
 | `{ type: 'pioche', org, carte }` | J2 : choisit une carte de la pioche (evolution/pioche.js, souche) ; ce n'est pas une notion : elle n'est reçue que pioche ouverte | « pas de pioche » (aucune pioche ouverte), « organisme inconnu », « organisme mort » | — |
 | `{ type: 'viser', org, x, y }` (commande de scène, `scenes.js`) | la cible unique du joueur scripté du prototype, qui remplace la précédente ; x < 0 : plus de cible ; elle n'est pas retirée quand le corps l'atteint | « notion fermée » (visee), « coordonnées invalides » (ni le mur ni la portée ne sont refusés) | — |
@@ -944,11 +1056,12 @@ Pour chaque nutriment k, `matiere(monde, k)` = Σ des comptes + `monde.brule[k]`
 | `provisions` | Σ des réserves locales |
 | `chantiers` | Σ des chantiers |
 | `tissus` | `composition` × Σ des biomasses |
-| `tresors` | Σ des trésors des cœurs de tous les organismes (`coeurs[c].tresor`) |
+| `tresors` | Σ des trésors des cœurs de tous les organismes (`coeurs[c].tresor`), et le reste des Poussées en cours |
+| `sorti` | `monde.etatJ2.sorti[k]`, la matière sortie du monde par le scalpel (cahier du jalon 2, § 3.10.10 et § 3.10.11) : `sortirCellule` (corps.js) y verse toute la matière d'une cellule prélevée (tissu, stock mobile, réserve, chantiers), la compte aux Pertes de l'organisme (`cumul.pertes`, ligne L4 ; `pertesDelie` pour un corps délié) et la retire sans recyclage ni sol |
 
 Toute règle déplace la matière en forme de flux : chaque transfert est retiré d'un compte et ajouté à un autre, et un
 transfert qui sort d'une réserve, d'un chantier ou du sol est borné par son contenu. Le stock mobile, que le solveur
-recalcule, est rendu exact par la correction par organisme, et ses sorties ensemble ne dépassent jamais ce qu'il
+recalcule, est rendu exact par la correction par corps (§ 3.3), et ses sorties ensemble ne dépassent jamais ce qu'il
 contient (§ 3.3) : aucun compte ne reçoit une quantité négative de ce qui brûle, et le brûlé ne décroît jamais (sauf le cas
 Ma < 0 de la correction, qu'un état au stock mobile négatif est seul à produire). Un stock n'est jamais « rogné » à zéro : une
 concentration à peine négative est lue comme zéro par les règles, et la diffusion la comble.
