@@ -22,6 +22,7 @@ import {
   tailleTrame, PA_REPUBLIEE, GI_LIGNES, TA_LIGNES, EP_LIGNES, JE_LIGNES, CO_LIGNES, VIDE, NUTRIMENTS, REPU_PROVISOIRE, tenuDe, rayonDe,
 } from '../logique/trame-format.js';
 import { creerLecteur } from '../interface/lecteur-trame.js';
+import { exprimerGenome } from '../logique/evolution/alleles.js';
 import { tailleCreux, creerEcrivainCreux, lireCreux, enteteCreux, erreur } from './creux.js';
 
 const TAMPONS = 3, PRETS_MAX = 2;
@@ -132,7 +133,8 @@ function appliquerPorte(monde, porte) {
   if (typeof porte !== 'object') throw new TypeError('partie : porte est l\'état porté de la campagne (porteePartie)');
   const o1 = monde.organismes[1], az = monde.organismes[2];
   if (o1) {
-    if (porte.genome) o1.genome.set(porte.genome);
+    // (le génome porté est exprimé d'un coup avant le tic 0 : lot E, evolution/alleles.js)
+    if (porte.genome) { o1.genome.set(porte.genome); exprimerGenome(o1); }
     if (porte.expressionEnAttente !== undefined) o1.etatJ2.expressionEnAttente = porte.expressionEnAttente === null ? null : { ...porte.expressionEnAttente };
     if (porte.marques) o1.marques.set(porte.marques);
     if (porte.profil) o1.profil.set(porte.profil);
