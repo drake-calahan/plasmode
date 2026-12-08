@@ -28,10 +28,12 @@
 // « tache » n'entre pas dans la file : c'est le conseil par défaut de la ligne (arbitrages du quatrième contrôle du lot C,
 // point 1, règle simple qui remplace la file du troisième contrôle). Tant que sa condition tient (aucun flocon net libre,
 // une tache existe) et qu'aucun Appel n'a visé une tache, il prend la ligne dès qu'elle est libre. Une autre ligne peut la
-// prendre pendant sa durée propre : un aparté ses 6 s, le conseil de l'Appel atteint ses 6 s, « tenu » jusqu'à son
-// effacement (borné par ses 20 s de silence) ; un conseil effacé seulement par un geste du joueur (deuxJetons, lentille,
-// appel) la prend ses 6 s, puis cède à « tache » comme à tout conseil suivant (sinon « tache » pourrait ne jamais revenir).
-// Ensuite « tache » revient, quel que soit l'enchaînement. « lire » n'est jamais montré avant que ce geste soit fait, dès
+// prendre pendant sa durée propre, celle d'une ligne : un aparté ses 6 s, le conseil de l'Appel atteint ses 6 s ; un
+// conseil sans fin (« tenu », deuxJetons, lentille, appel) la prend ses 6 s, puis cède à « tache » comme à tout conseil
+// suivant (règle du contrôle final : un conseil sans fin cède au suivant après ses 6 s). Sans cela, un joueur qui
+// rappelle sans cesse un flocon tenu (« tenu » n'est alors jamais effacé) ou qui ne lève jamais d'épingle ne reverrait
+// jamais « tache ». « tenu » remplacé reste en cours (il ne reprend pas la ligne avant d'avoir été effacé, puis de
+// ressortir). Ensuite « tache » revient, quel que soit l'enchaînement. « lire » n'est jamais montré avant que ce geste soit fait, dès
 // que « tache » est sorti ou que sa condition tient : il attend dans la file. Un « tache » déjà connu d'une partie
 // précédente (préférence locale) n'est plus le défaut.
 // Un conseil effacé avant de sortir quitte la file. Un conseil sorti ou effacé ne revient pas dans les parties suivantes :
@@ -121,9 +123,9 @@ export function creerCarnet({ memoire = memoireLocale() } = {}) {
 
   // « lire » attend tant que le geste de « tache » n'est pas fait, dès que « tache » est sorti ou que sa condition tient
   const retenue = l => l.cle === 'lire' && tachePossible && !tacheFaite && (tacheSortie || tacheCondition);
-  // les conseils qui gardent la ligne pour leur durée propre devant « tache » : « tache » lui-même, et « tenu » (son
-  // effacement est borné par ses 20 s de silence) ; les datés (l'Appel atteint) et les apartés ont une fin, ils la gardent
-  const garde = cle => cle === 'tache' || cle === 'tenu';
+  // un conseil sans fin cède au défaut « tache » après ses 6 s (« tache » lui-même garde la ligne) ; les datés (l'Appel
+  // atteint) et les apartés ont une fin, ils la gardent jusqu'à elle
+  const garde = cle => cle === 'tache';
   const ligneTache = arrivee => ({ cle: 'tache', voix: 'conseil', texte: CONSEILS.tache, arrivee, carnet: true });
   // une ligne retenue ne peut pas sortir avant d'être libérée : son arrivée suit le temps tant qu'elle est retenue (appelé
   // aussi au début de chaque trame, avant que la trame ne la libère)

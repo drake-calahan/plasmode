@@ -449,8 +449,9 @@ test('J1-16 : file du carnet — « tache » est le conseil par défaut tant que
   e.trame(LECTURE_ATTENDUE / 10, sans);
   assert.equal(e.trame(120, sans).cle, 'tache');
   assert.ok(!cles(e.carnet).includes('lire'));
-  // (b) tache → tenu → lire : « tenu » prend la ligne pour sa durée propre (jusqu'à son effacement, ici 20 s sans nouvel
-  // Appel sur un flocon tenu), « lire » arrive pendant lui et ne passe pas, puis « tache » revient
+  // (b) tache → tenu → lire : « tenu » prend la ligne ses 6 s (la durée d'une ligne : un conseil sans fin cède au conseil
+  // suivant après elles, et « tache » est toujours le suivant), puis « tache » revient, même si le joueur continue
+  // d'appeler le flocon tenu (« tenu » reste en cours sans reprendre la ligne) ; « lire », arrivé entre-temps, ne passe pas
   const vu = { gisements: TENUS, taches: [{ numero: 2, cx: 72, cy: 30 }] };
   const appris = memoireMorte(); appris.ecrire('plasmode.v2.conseils', JSON.stringify(['atteint']));   // l'aparté de l'Appel atteint ne s'en mêle pas
   e = essai({ memoire: appris });
@@ -459,13 +460,12 @@ test('J1-16 : file du carnet — « tache » est le conseil par défaut tant que
   e.trame(40, { ...vu, evenements: [atteinteSur(1)] });
   e.trame(45, { ...vu, evenements: [atteinteSur(2)] });
   assert.equal(e.carnet.ligne()?.cle, 'tenu', '« tenu » prend la ligne');
-  assert.equal(e.trame(55, vu).cle, 'tenu', 'pour sa durée propre, pas seulement 6 s');
-  e.trame(LECTURE_ATTENDUE / 10, vu);
-  assert.equal(e.trame(64.9, vu).cle, 'tenu', '« lire » ne le remplace pas');
-  l = e.trame(65, vu);
-  assert.equal(l?.cle, 'tache', '« tenu » effacé (20 s), « tache » revient');
+  assert.equal(e.trame(48, { ...vu, evenements: [atteinteSur(3)] }).cle, 'tenu');
+  l = e.trame(51, { ...vu, evenements: [atteinteSur(4)] });
+  assert.equal(l?.cle, 'tache', 'après ses 6 s, « tache » revient');
+  for (let s = 54, n = 5; s <= 99; s += 3, n++) assert.equal(e.trame(s, { ...vu, evenements: [atteinteSur(n)] })?.cle, 'tache', `à ${s} s, des Appels sur le flocon tenu continuent`);
   assert.equal(e.trame(200, vu).cle, 'tache');
-  assert.deepEqual(e.carnet.historique().map(x => [x.cle, x.debut, x.fin]), [['tache', 30, 45], ['tenu', 45, 65], ['tache', 65, Infinity]]);
+  assert.deepEqual(e.carnet.historique().map(x => [x.cle, x.debut, x.fin]), [['tache', 30, 45], ['tenu', 45, 51], ['tache', 51, Infinity]]);
   // le geste fait (un Appel vers une tache), « lire » sort enfin
   e.trame(201, { ...vu, epingles: [{ numero: 3, x: 74, y: 33 }] });
   assert.equal(e.carnet.ligne()?.cle, 'lire');
