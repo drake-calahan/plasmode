@@ -113,18 +113,28 @@ test('perf --scene contact et duelMiroir : passes et pas de contact marqués', (
   assert.equal(m.marques.contact, 3);
 });
 
-test('perf : la marque « décision de rivale » au tic ≡ 2o (mod 10) d\'une rivale o, étape des rivales installée', async () => {
+// (refondu après la décision 44 du directeur, § 0.9 : « les rivales décident toutes au même tic sur l'état figé » ; la
+// logique l'applique depuis ce passage (regles.js, etapeRivales → deciderRivales au tic ≡ PHASE_RIVALES = 2 mod 10).
+// Ancien essai : « perf : la marque « décision de rivale » au tic ≡ 2o (mod 10) d'une rivale o, étape des rivales
+// installée », qui attendait la marque au tic ≡ 4 pour Azur (o = 2) et rien au tic ≡ 2 ; nouvel essai : la marque au tic
+// ≡ 2 dès qu'une rivale vit, rien au tic ≡ 4 ni sans rivale. Preuve par mutation : avec l'ancienne règle de marquesTic
+// ((2·o) mod 10 === r), cet essai échoue sur « tic ≡ 2 : la décision de toutes les rivales »)
+test('perf : la marque « décision de rivale » au tic ≡ 2 (mod 10) de toutes les rivales (décision 44), étape des rivales installée', async () => {
   const { marquesTic } = await import('../tools/perf.mjs');
-  const { estRivale } = await import('../src/logique/rivales/rivale.js');
+  const { estRivale, PHASE_RIVALES } = await import('../src/logique/rivales/rivale.js');
   const { sceneContact } = await import('../src/logique/scenes.js');
+  assert.equal(PHASE_RIVALES, 2);
   const { monde } = sceneContact({ graine: 1, souche2: 2 });   // l'organisme 2 est Azur (souche 2)
   const marques = t => { monde.tic = t; return marquesTic(monde, estRivale, true); };
-  assert.equal(marques(4), 4, 'tic ≡ 4 : la décision d\'Azur (o = 2)');
-  assert.equal(marques(14), 4);
-  assert.equal(marques(2), 0, 'tic ≡ 2 : l\'organisme 1 n\'est pas une rivale');
+  assert.equal(marques(2), 4, 'tic ≡ 2 : la décision de toutes les rivales');
+  assert.equal(marques(12), 4);
+  assert.equal(marques(4), 0, 'tic ≡ 4 : plus de décision propre à l\'organisme 2');
   assert.equal(marques(1), 1 | 2, 'tic ≡ 1 : passe de l\'organisme 1 et pas de contact');
   assert.equal(marques(3), 1, 'tic ≡ 3 : passe de l\'organisme 2');
-  monde.tic = 4; assert.equal(marquesTic(monde, estRivale, false), 0, 'sans étape des rivales');
+  monde.tic = 2; assert.equal(marquesTic(monde, estRivale, false), 0, 'sans étape des rivales');
+  // sans rivale (organisme 2 de souche 3, sans drapeau) : aucune décision
+  const { monde: sans } = sceneContact({ graine: 1, souche2: 3 });
+  sans.tic = 2; assert.equal(marquesTic(sans, estRivale, true), 0, 'aucune rivale : aucune marque');
 });
 
 test('perf --j1 --temoin-partie : la scène disque chronométrée aussi par le partie.js du témoin', () => {
