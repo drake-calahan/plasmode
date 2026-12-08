@@ -12,8 +12,8 @@
 //   aux tics ≡ 2o − 1 mod 10 (structures/) → objectifs (la règle du lieu : lieux/regle.js) → bilans (sommes faites à chaque tic, écrites une fois par seconde ; bilan du
 //   pouls à sa fin).
 // Au J2 (cahier du jalon 2, § 3.2) s'ajoutent : le lieu (effets datés) après les commandes ; les contacts aux tics ≡ 1
-//   (mod 10) avant les structures ; le territoire de o après sa passe et la décision des rivales aux tics ≡ 2o ; après les
-//   bilans, la fin de pouls (tic ≡ 59 mod 60 : expression, marques, aperçus, Humeur) puis l'observateur. Ces étapes
+//   (mod 10) avant les structures ; le territoire de o après sa passe et la décision des rivales, toutes au tic ≡ 2 (mod
+//   10 ; décision 44) ; après les bilans, la fin de pouls (tic ≡ 59 mod 60 : expression, marques, aperçus, Humeur) puis l'observateur. Ces étapes
 //   sont des souches neutres à la tâche 1 du lot 0a : le tic du J1 est inchangé.
 // « Une fois par seconde » : au tic de reste 9. Une étape d'une fois par seconde reste interprétée pendant des milliers de
 // tics, et l'interpréteur met en boîte chaque nombre à virgule qu'il calcule (une allocation) : celles qui calculent avec
@@ -21,7 +21,7 @@
 // (gisements, intentions) ne manipulent que des entiers et confient leurs nombres à virgule à des
 // fonctions optimisées tôt (longues boucles, ou appelées à chaque tic).
 
-import { etape } from './monde.js';
+import { etape, ORGANISMES_MAX } from './monde.js';
 import { installerSol, effacerMucus, releverGisements } from './sol.js';
 import { installerCorps } from './corps.js';
 import { installerPouls, battre } from './pouls.js';
@@ -45,7 +45,7 @@ import { versementPoussee } from './poussee.js';
 import { fonteRendre, installerRendre } from './rendre.js';
 import { effetsDates, accumuler, finDeRonde, installerObservateur, facteurLampe } from './observateur.js';
 import { calculerApercus, installerApercus } from './apercus.js';
-import { deciderRivale, prechaufferRivales } from './rivales/rivale.js';
+import { deciderRivales, prechaufferRivales, PHASE_RIVALES } from './rivales/rivale.js';
 import { naissanceAzur } from './rivales/azur.js';
 import { etapeExpression, parametresCellule } from './evolution/expression.js';
 import { evaluerMarques } from './evolution/marques.js';
@@ -135,11 +135,13 @@ export function installerRegles(monde, options = {}) {
   installerContacts(monde);
   etape(monde, 'contacts', etapeContacts, { periode: 10, phase: 1 });
   if (structures !== false) installerStructures(monde, structures);
-  // J2, étape 12 : le territoire de l'organisme o après sa passe (tics ≡ 2o − 1 mod 10) ; étape 13 : la décision de la
-  // rivale o ≥ 2 aux tics ≡ 2o (mod 10), dans un tableau préalloué
+  // J2, étape 12 : le territoire de l'organisme o après sa passe (tics ≡ 2o − 1 mod 10) ; étape 13 : la décision de
+  // toutes les rivales au même tic, ≡ PHASE_RIVALES = 2 (mod 10), sur l'état figé, puis leurs actions dans l'ordre des
+  // indices (décision 44 du directeur, § 0.9 ; rivales/rivale.js, deciderRivales), dans un tableau préalloué (une ligne
+  // de 8 entiers par organisme)
   installerTerritoire(monde);
   etape(monde, 'territoires', etapeTerritoires);
-  monde.travail.decisionRivale = new Int32Array(8);
+  monde.travail.decisionRivale = new Int32Array(8 * (ORGANISMES_MAX + 1));
   etape(monde, 'rivales', etapeRivales);
   // la règle du lieu (lieux/regle.js ; cahier du jalon 1, § 4.6) : défaites à chaque tic, objectif aux tics ≡ 0 (mod 10),
   // fin datée au tic fin − 1 ; rien sur un monde sans lieu
@@ -167,9 +169,8 @@ function etapeTerritoires(monde) {
 }
 
 function etapeRivales(monde) {
-  const r = monde.tic % 10, nO = monde.organismes.length, sortie = monde.travail.decisionRivale;
-  // (dès l'organisme 1 : deux rivales sauvages dans duelMiroir, lot R, tâche 6 ; deciderRivale ne joue que les rivales)
-  for (let o = 1; o < nO; o++) if ((2 * o) % 10 === r) deciderRivale(monde, o, sortie);
+  // (dès l'organisme 1 : deux rivales sauvages dans duelMiroir, lot R, tâche 6 ; deciderRivales ne joue que les rivales)
+  if (monde.tic % 10 === PHASE_RIVALES) deciderRivales(monde, monde.travail.decisionRivale);
 }
 
 function finDePouls(monde) {

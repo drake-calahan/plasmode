@@ -451,7 +451,7 @@ async function mesurerRivale(o) {
 // exécutions, puis moyenne, p99 et pire sur ces médianes (protocole D10). Chaque tic est rangé par la taille du corps du
 // joueur à la fin du tic (tranches de `tranche` cellules ; « sous2000 » : les tics à 2 000 cellules au plus, seuil (a)) et
 // marqué s'il porte une passe de structures (tic ≡ 2o − 1 mod 10 d'un organisme o), un pas de contact (tic ≡ 1, acte ≥ 1,
-// deux organismes au moins) ou une décision de rivale (tic ≡ 2o mod 10 d'une rivale o, étape des rivales installée) ;
+// deux organismes au moins) ou une décision de rivale (tic ≡ 2 mod 10 où une rivale vit, étape des rivales installée) ;
 // « sansMarque » : les tics sans aucune des trois (p99 ≤ 3 × moyenne, seuil (a)). Le pic est le tic le plus long. La
 // charge est relevée avant et après ; au-delà de 1,5 la mesure est invalide (hors fenêtre P12 : « sous charge »).
 
@@ -468,7 +468,8 @@ export function marquesTic(monde, estRivale, rivales) {
   let m = 0;
   if (monde.travail.structures !== undefined && (r & 1) === 1 && (r + 1) >> 1 < nO) m |= 1;
   if (r === 1 && (monde.etat.acte | 0) >= 1 && nO > 2) m |= 2;
-  if (rivales) for (let o = 1; o < nO; o++) if ((2 * o) % 10 === r && estRivale(monde, o)) { m |= 4; break; }
+  // (toutes les rivales décident au même tic, ≡ 2 mod 10 : décision 44, regles.js et rivales/rivale.js, PHASE_RIVALES)
+  if (rivales && r === 2) for (let o = 1; o < nO; o++) if (estRivale(monde, o)) { m |= 4; break; }
   return m;
 }
 
