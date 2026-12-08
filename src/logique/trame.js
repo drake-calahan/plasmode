@@ -17,8 +17,9 @@
 // plus anciens sont oubliés et comptés (E.perdus) ; les outils lisent les événements complets du monde, pas la trame.
 //
 // Champs calculés (§ 3.5) : la puce d'une structure (cellule de l'empreinte la plus proche du barycentre, en entiers,
-// départage par indice) ; l'ordre de la Sélection des structures visibles (cleSelection, tri par insertion sur une clé
-// entière, sans .sort) et le rang par cellule de la première qui la couvre ; les gisements par leur numéro dans le lieu
+// départage par indice) ; l'ordre de la Sélection des structures visibles du joueur (cleSelection, tri par insertion sur
+// une clé entière, sans .sort) et le rang par cellule de la première qui la couvre, rangés par la passe des structures
+// (structures/selection.js ; décision 59 du cahier du jalon 2) et recopiés ici ; les gisements par leur numéro dans le lieu
 // (numéro du monde − 1) ; les cibles en attente des jetons ; les tronçons épais recopiés de org.troncons (rangés par la
 // passe des structures : structures/installation.js, rangerTroncons). E.structuresTronquees compte les trames qui ont
 // laissé des structures visibles hors des 64 lignes.
@@ -32,7 +33,7 @@
 import {
   disposition, EN_TIC, EN_POULS, EN_W, EN_H, EN_VIVANTES, PROPRIO_MUR, VIDE, GI_LIGNES, TA_LIGNES, EP_LIGNES, JE_LIGNES, CO_LIGNES,
   ST_LIGNES, TR_LIGNES, TR_LARGEUR, EV_LIGNES, EVENEMENTS, COMMANDES, GENRES, TYPES_STRUCTURE, CLASSES_STRUCTURE, CAUSES_PERTE,
-  CAUSES_DEPLACEMENT, DEBORDEMENTS, OBJECTIFS, REPU_PROVISOIRE, cleSelection, coderStructure, coderEtat, coderTenu,
+  CAUSES_DEPLACEMENT, DEBORDEMENTS, OBJECTIFS, REPU_PROVISOIRE, coderStructure, coderEtat, coderTenu,
   ACTES_SORT, GENRES_ANNONCE, CAUSES_HUMEUR, SO_LARGEUR, SO_LIGNES, IA_LARGEUR, IA_LIGNES, FE_LARGEUR, FE_LIGNES, 
   AN_LARGEUR, AN_LIGNES, PO_LARGEUR, PO_LIGNES, ME_LIGNES, MC_LARGEUR, CI_LIGNES, CI_PREMIERE, TB_LARGEUR, TB_CRAN, TB_CURIOSITE,
   TB_PHI_COEUR, TB_VERROU, PI_LARGEUR, PI_CARTES, PI_CARTE_LARGEUR, PI_FOCUS, PI_LOCUS_ATTENTE, PI_ALLELE_ATTENTE, AC_LARGEUR,
@@ -90,11 +91,12 @@ export function creerEcrivain(monde, tampons) {
   const d = disposition(monde.L, monde.H);
   if (!Array.isArray(tampons) || tampons.length === 0) throw new RangeError('trame : au moins un tampon');
   for (const t of tampons) if (!(t instanceof ArrayBuffer) || t.byteLength < d.taille) throw new RangeError(`trame : un tampon d'au moins ${d.taille} octets`);
-  const maxPistes = monde.organismes[1] && monde.organismes[1].structPistes ? (monde.organismes[1].structPistes.length / NF) | 0 : 1;
   const E = {
     monde, d, tampons, places: tampons.map(t => vues(t, d)),
     file: new Int32Array(4 * FILE_MAX), debut: 0, fin: 0, lus: 0, perdus: 0, structuresTronquees: 0, republiee: 0,
-    cles: new Float64Array(maxPistes), pistes: new Int32Array(maxPistes), compteCorps: new Int32Array(monde.N + 1),
+    compteCorps: new Int32Array(monde.N + 1),
+    // lignes vides du champ 16, au pas de org.troncons ([n, puis les lignes]) : VIDE puis des zéros (ecrireTrame)
+    tronconsVides: Float64Array.from({ length: 1 + TR_LIGNES * TR_LARGEUR }, (_, k) => k > 0 && (k - 1) % TR_LARGEUR === 0 ? VIDE : 0),
     tache: { cx: 0, cy: 0, rayon: 0, classe: 0 },
     murs: Int32Array.from(listeMurs(monde)),
     // abscisse et ordonnée de chaque cellule (les puces des structures les somment sans division)
@@ -105,21 +107,20 @@ export function creerEcrivain(monde, tampons) {
 }
 
 /**
- * Chauffe des écritures des structures (J2-43 b : aucune désoptimisation après le 1 000e tic). Une fonction compilée
- * avant d'avoir vu passer une branche est désoptimisée la première fois qu'elle la prend : sur duelMiroir, la première
- * structure confirmée du joueur (vers le tic 1 800), la première d'une rivale révélée (vers 2 100), le premier tri qui
- * déplace une piste. Une fois par processus, au premier écrivain d'une partie à structures, ecrireStructuresAutres
- * passe donc chacune de ses branches sur des pistes fabriquées (types avec et sans longueur, puces à égalité, pistes non
- * confirmées ou latentes, une ligne des autres non révélée), écrites dans le tampon 0, que la première trame réécrit en
- * entier (champs 4, 15 et 32). Rien d'autre n'est touché. ecrireStructures ne passe que sa branche sans organisme :
- * chauffée sur une piste confirmée (même sans tri, même d'un seul type), elle faisait allouer au tic de la scène contact
- * ≈ 85 Kio sur 5 000 tics (seuil J2-43 b : 18 732 octets ; ≈ 10 Kio sans elle), mesuré trois fois ; la désoptimisation de
- * la première structure confirmée de duelMiroir reste donc (au directeur).
+ * Chauffe de l'écriture des structures des autres souches (J2-43 b : aucune désoptimisation après le 1 000e tic). Une
+ * fonction compilée avant d'avoir vu passer une branche est désoptimisée la première fois qu'elle la prend : sur
+ * duelMiroir, la première structure d'une rivale révélée (vers le tic 2 100). Une fois par processus, au premier écrivain
+ * d'une partie à structures, ecrireStructuresAutres passe donc chacune de ses branches sur des pistes fabriquées (types
+ * avec et sans longueur, puces à égalité, pistes non confirmées ou latentes, une ligne des autres non révélée), écrites
+ * dans le tampon 0, que la première trame réécrit en entier (champ 32). Rien d'autre n'est touché. Les structures du
+ * joueur (champs 15 et 4) ne sont plus triées ici : la passe les range (structures/selection.js), chauffée avec elle sur
+ * de vraies pistes, et la trame les recopie (décision 59 ; la chauffe d'ici sur des pistes fabriquées faisait allouer
+ * ≈ 85 Kio sur 5 000 tics à la scène contact).
  */
 let structuresChauffees = false;
 function chaufferStructures(E) {
   const np = 6, W = E.monde.L;
-  if (structuresChauffees || E.cles.length < np || W < 20 || E.monde.H < 4) return;
+  if (structuresChauffees || W < 20 || E.monde.H < 4) return;
   structuresChauffees = true;
   let tLong = 0, tCourt = 0;
   for (let t = NT - 1; t >= 0; t--) if (RANG_LONGUEUR[t] >= 0) tLong = t; else tCourt = t;
@@ -138,10 +139,7 @@ function chaufferStructures(E) {
   for (let k = 0; k < np; k++) if (k !== 1) for (let c = 0; c < 4; c++) revele[Ce[4 * k + c]] = 1;
   const org = { structPistes: Pi, structEtat: S, structCellules: Ce, structAutres: A }, faux = { organismes: [null, null, org] };
   const v = E.places[0], tronquees = E.structuresTronquees;
-  for (let r = 0; r < 3; r++) {
-    ecrireStructures(E, v, null, W);
-    ecrireStructuresAutres(E, v, faux, revele, W); ecrireStructuresAutres(E, v, faux, null, W);
-  }
+  for (let r = 0; r < 3; r++) { ecrireStructuresAutres(E, v, faux, revele, W); ecrireStructuresAutres(E, v, faux, null, W); }
   E.structuresTronquees = tronquees;
 }
 
@@ -383,13 +381,14 @@ export function ecrireTrame(E, rang) {
   ob[0] = objectif !== null && aCle(OBJECTIFS, objectif.type) ? OBJECTIFS[objectif.type] : 0;
   ob[1] = objectif !== null ? lieu.etatObjectif.progres : 0; ob[2] = objectif !== null ? objectif.n : 0; ob[3] = lieu ? lieu.fin : -1;
   // 15, 4 : structures visibles dans l'ordre de la Sélection, rang par cellule
-  ecrireStructures(E, v, org, W);
+  ecrireStructures(E, v, monde);
   // 16. tronçons épais
-  const tr = v.troncons, Tr = org !== null && org.troncons ? org.troncons : null, nTr = Tr !== null ? Tr[0] : 0;
+  // (chaque ligne est recopiée de org.troncons, ou d'une ligne vide de E.tronconsVides : la même boucle tourne dès le
+  // premier tic, et le premier tronçon épais d'une partie ne prend aucun chemin neuf ; J2-43 b, décision 59)
+  const tr = v.troncons, Tr = org !== null && org.troncons ? org.troncons : null, nTr = Tr !== null ? Tr[0] : 0, Tv = E.tronconsVides;
   for (let r = 0; r < TR_LIGNES; r++) {
-    const o = TR_LARGEUR * r;
-    if (r < nTr) for (let c = 0; c < TR_LARGEUR; c++) tr[o + c] = Tr[1 + o + c];
-    else { tr[o] = VIDE; for (let c = 1; c < TR_LARGEUR; c++) tr[o + c] = 0; }
+    const o = TR_LARGEUR * r, S = r < nTr ? Tr : Tv;
+    for (let c = 0; c < TR_LARGEUR; c++) tr[o + c] = S[1 + o + c];
   }
   // 17. événements : les plus anciens de la file
   const evs = v.evenements, f = E.file, nEv = E.fin - E.debut < EV_LIGNES ? E.fin - E.debut : EV_LIGNES;
@@ -584,46 +583,18 @@ function ecrireStructuresAutres(E, v, monde, revele, W) {
   for (let r = n; r < SA_LIGNES; r++) { const s = SA_LARGEUR * r; sa[s] = VIDE; for (let c = 1; c < SA_LARGEUR; c++) sa[s + c] = 0; }
 }
 
-// Champs 15 et 4 : les structures visibles (confirmées, ni latentes ni éteintes) rangées par cleSelection (tri par
-// insertion sur la clé, départage par l'ordre des pistes : les clés sont distinctes), 64 au plus ; le rang de la première
-// qui couvre chaque cellule.
-function ecrireStructures(E, v, org, W) {
-  const st = v.structures, rg = v.structure;
-  rg.fill(0);
-  let n = 0;
-  const Pi = org !== null && org.structPistes ? org.structPistes : null;
-  if (Pi !== null) {
-    const S = org.structEtat, np = S[E_NPISTES], cles = E.cles, pistes = E.pistes;
-    for (let k = 0; k < np; k++) {
-      const b = k * NF;
-      if (Pi[b + P_CONFIRME] === 0 || Pi[b + P_LATENT] !== 0 || Pi[b + P_ETEINTE] !== 0) continue;
-      const t = Pi[b + P_TYPE], cle = t >= 0 && t < NT ? cleSelection(t, Pi[b + P_NUM]) : Infinity;
-      let a = n++;
-      while (a > 0 && cles[a - 1] > cle) { cles[a] = cles[a - 1]; pistes[a] = pistes[a - 1]; a--; }
-      cles[a] = cle; pistes[a] = b;
-    }
-    if (n > ST_LIGNES) E.structuresTronquees++;
-    const m = n < ST_LIGNES ? n : ST_LIGNES, Ce = org.structCellules;
-    for (let r = m - 1; r >= 0; r--) {
-      const b = pistes[r], deb = Pi[b + P_DEB], nc = Pi[b + P_N];
-      for (let a = 0; a < nc; a++) rg[Ce[deb + a]] = r + 1;
-    }
-    const xs = E.xs, ys = E.ys;
-    for (let r = 0; r < m; r++) {
-      const b = pistes[r], t = Pi[b + P_TYPE], deb = Pi[b + P_DEB], nc = Pi[b + P_N], o = 5 * r;
-      let sx = 0, sy = 0;
-      for (let a = 0; a < nc; a++) { const i = Ce[deb + a]; sx += xs[i]; sy += ys[i]; }
-      let puce = -1, bd = Infinity;
-      for (let a = 0; a < nc; a++) {
-        const i = Ce[deb + a], ex = nc * xs[i] - sx, ey = nc * ys[i] - sy, d = ex * ex + ey * ey;
-        if (d < bd || (d === bd && i < puce)) { bd = d; puce = i; }
-      }
-      const rl = RANG_LONGUEUR[t], longueur = rl >= 0 ? Math.round(Pi[b + P_A + rl]) : nc;
-      st[o] = Pi[b + P_NUM]; st[o + 1] = coderStructure(t, Pi[b + P_CLASSE]);
-      st[o + 2] = puce < 0 ? -1 : puce % W; st[o + 3] = puce < 0 ? -1 : (puce / W) | 0;
-      st[o + 4] = coderEtat(Pi[b + P_MANQUES] > 0, longueur);
-    }
-    n = m;
+// Champs 15 et 4 : les structures visibles du joueur dans l'ordre de la Sélection et le rang par cellule, rangés à la
+// passe des structures de l'organisme 1 (structures/selection.js, monde.travail.structures : selLignes, selRang, selN ;
+// décision 59 du cahier du jalon 2) et recopiés ici ; E.structuresTronquees compte une trame à plus de 64 structures
+// visibles. Sans structures installées : aucune ligne, aucun rang.
+function ecrireStructures(E, v, monde) {
+  const X = monde.travail ? monde.travail.structures : undefined;
+  if (X !== undefined) {
+    v.structures.set(X.selLignes); v.structure.set(X.selRang);
+    E.structuresTronquees += X.selN > ST_LIGNES ? 1 : 0;
+    return;
   }
-  for (let r = n; r < ST_LIGNES; r++) { const o = 5 * r; st[o] = VIDE; st[o + 1] = 0; st[o + 2] = 0; st[o + 3] = 0; st[o + 4] = 0; }
+  const st = v.structures;
+  v.structure.fill(0);
+  for (let r = 0; r < ST_LIGNES; r++) { const o = 5 * r; st[o] = VIDE; st[o + 1] = 0; st[o + 2] = 0; st[o + 3] = 0; st[o + 4] = 0; }
 }

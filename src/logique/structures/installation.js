@@ -15,6 +15,7 @@ import {
   D_CANDIDATS, D_CELLULES_CAND, D_PISTES, D_CELLULES_PISTES, D_PAIRES, D_NOYAUX, D_TERMINAUX,
 } from './etat.js';
 import { creerTravail } from './travail.js';
+import { rangerSelection, refaireSelection } from './selection.js';
 import { lignesAutres, AU_LIGNES, AU_LARGEUR } from './autres.js';
 import { majSites, etatSites } from './sites.js';
 import { extraire } from './extraction.js';
@@ -55,8 +56,9 @@ export function installerStructures(monde, options = {}) {
   // passes d'essai d'un monde neuf ne serviraient qu'à allouer (1,2 Kio sur les deux premières passes d'une partie)
   if (chauffeFinie()) X.essaiReseau = 0;
   // les caches déduits des murs et des gisements sont refaits après une restauration
-  apresRestauration(monde, () => { X.sitesVersion = -1; X.dGeoValide = false; });
-  apresCopie(monde, () => { X.sitesVersion = -1; X.dGeoValide = false; });   // (jumelle du J2 : monde.js, copierMondeDans)
+  // (la sélection du joueur, déduite de ses pistes : refaite aussi ; décision 59)
+  apresRestauration(monde, () => { X.sitesVersion = -1; X.dGeoValide = false; refaireSelection(monde, X); });
+  apresCopie(monde, () => { X.sitesVersion = -1; X.dGeoValide = false; refaireSelection(monde, X); });   // (jumelle du J2 : monde.js, copierMondeDans)
   // l'étape « structures » ne joue qu'aux tics où tombe la passe d'un organisme : structuresDues, à chaque tic juste
   // avant elle, lui en donne la période (1, ou A_LA_DEMANDE : monde.js, avancer) ; qui l'enveloppe (essais, outils) la
   // voit donc une fois par passe, comme une étape d'une fois par seconde
@@ -117,6 +119,8 @@ function passeOrganisme(monde, X, org) {
   extraire(monde, X); analyser(monde, X);
   reconnaitre(monde, X, org);
   rangerTroncons(monde, X, org);
+  // les structures visibles du joueur dans l'ordre de la Sélection, recopiées par la trame (champs 15 et 4 ; décision 59)
+  if (org.id === 1) rangerSelection(X, org);
 }
 
 /** Lignes des tronçons épais gardés par organisme (champ 16 de la trame), et valeurs par ligne. */

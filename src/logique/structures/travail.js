@@ -3,11 +3,13 @@
 // (les tampons « st » ne servent qu'à éviter des remises à zéro : un tampon neuf ne peut égaler aucun tampon ancien).
 // Seuls les caches déduits des murs et des gisements (index des gisements, distances entre gisements) survivent d'une
 // passe à l'autre ; ils sont refaits quand les murs (leur empreinte) ou les gisements changent, et après
-// une restauration.
+// une restauration. De même la sélection du joueur (selection.js), déduite de ses pistes : refaite à chacune de ses
+// passes, après une restauration et après une copie.
 
 import { creerDistances } from '../distances.js';
 import { VX, VY } from '../monde.js';
 import { NA, NT } from './types.js';
+import { ST_LIGNES, ST_LARGEUR, VIDE } from '../trame-format.js';
 
 /** Tableaux de travail : une classe, et non un littéral, pour que toutes les instances (un monde neuf, une partie
  *  recommencée, un essai) partagent la même forme d'objet dans le moteur ; un littéral de plus de 127 propriétés reçoit
@@ -99,6 +101,11 @@ class Travail {
     this.vuesPistes = [null, null, null, null, null, null, null, null]; this.vuesPistesSrc = [null, null, null, null, null, null, null, null];   // (suivi.js, vuePistes)
     this.etendus = I(N + 1);   // cellules que vaut une cellule d'empreinte dans un démenti (suivi.js : etendre)
     this.quot = F(9);   // numérateurs et dénominateurs des moyennes de coordonnées (tissus.js)
+    // --- sélection du joueur (selection.js ; décision 59 du cahier du jalon 2) : rangée à la passe de l'organisme 1,
+    // recopiée par la trame (champs 15 et 4) ; elle survit d'une passe à l'autre comme les caches des sites, et elle est
+    // refaite après une restauration ou une copie (elle se déduit des pistes)
+    this.selCles = F(TP); this.selPistes = I(TP); this.selLignes = I(ST_LIGNES * ST_LARGEUR).fill(VIDE); this.selRang = U(N); this.selN = 0;
+    for (let r = 0; r < ST_LIGNES; r++) this.selLignes.fill(0, ST_LARGEUR * r + 1, ST_LARGEUR * (r + 1));
   }
 }
 

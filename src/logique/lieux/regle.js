@@ -50,6 +50,13 @@ export function installerLieu(monde, d) {
     premierTronc: 0,
     gisements: { tenu: liste(nG, () => 0), debit: liste(nG, () => 0), resteFin: liste(nG, g => (g === 0 ? 0 : G[g].initial)) },
   };
+  // (forme de l'issue : chaque champ reçoit une fois une valeur de son type final, puis la sienne. Le moteur les tient
+  // dès lors pour variables et de type général ; sans cela, la première issue, tard dans la partie (la défaite du joueur
+  // vers le tic 5 000 de duelMiroir), changeait la forme de l'objet et désoptimisait le code qui la lit : etapeObjectifs,
+  // fluxOuvert, crediterTresor, evaluerRepu (J2-43 b, décision 59 ; mesuré par --trace-compilation-dependencies).
+  // Les valeurs sont celles du départ : rien ne change pour la partie.)
+  const I = monde.etat.lieu.issue;
+  I.etat = 'perdu'; I.tic = 0; I.cause = 'objectif'; I.etat = 'enCours'; I.tic = -1; I.cause = null;
   preparerTravail(monde);
 }
 
