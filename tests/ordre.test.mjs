@@ -468,7 +468,9 @@ test('ordre du J2 : avec deux organismes, la passe de l\'organisme 1 suit les co
  * qu'elle observe ; `muter` déplace la passe (structuresDues, structures) avant les contacts.
  */
 function passeApresContacts(muter) {
-  const { monde, orgs } = sceneContact({ graine: 1, morsure: [0, 1] });
+  // (graine 2 : avec le territoire, tâche 3 du lot 0a, la graine 1 ne tue plus au contact en 1 800 tics ; la graine 2 tue
+  // dès le tic 352)
+  const { monde, orgs } = sceneContact({ graine: 2, morsure: [0, 1] });
   const [a] = orgs, et = monde.etapes, nom = n => et.findIndex(s => s.nom === n);
   if (muter) { const passe = et.splice(nom('structuresDues'), 2); et.splice(nom('contacts'), 0, ...passe); }
   let tuees = null, vuesVivantes = 0, tuant = 0, observees = 0, dansEmpreinte = 0;

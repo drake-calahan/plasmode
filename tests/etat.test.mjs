@@ -264,7 +264,9 @@ const EXCLUS = [
   // (souches neutres à cette tâche) n'écrivent pas encore ; il est exigé dans l'instantané et l'empreinte par
   // tests/jumelle.test.mjs (chaque champ neuf, muté, change l'empreinte et passe par l'instantané et l'état creux)
   ['etatJ2.', 'notion d\'après : état du monde du J2'], ['organismes[].etatJ2.', 'notion d\'après : état d\'un organisme du J2'],
-  ...['territoire', 'contactN', 'cicatrice', 'entaillee'].map(c => [`champs.${c}`, 'notion d\'après : champ du J2']),
+  // (le territoire, règle de la tâche 3 du lot 0a, joue dans la scène de tous les champs, acte I à quatre organismes : il
+  // n'est plus une notion d'après, il doit changer)
+  ...['contactN', 'cicatrice', 'entaillee'].map(c => [`champs.${c}`, 'notion d\'après : champ du J2']),
   ...['humeur', 'livre', 'pasContactSuite', 'genome', 'marques', 'profil'].map(c => [`organismes[].${c}`, 'notion d\'après : champ du J2']),
 ];
 const exclu = chemin => {

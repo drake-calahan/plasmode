@@ -85,7 +85,7 @@ test('J2-11 a : effets — vision (cellules du territoire révélées), préempt
   naitre(monde, b, ix(14, 15), 0.5); naitre(monde, b, ix(25, 15), 0.5); placerCoeur(monde, b, ix(25, 15));
   a.revele.fill(0);
   calculerTerritoire(monde, 1);
-  assert.equal(a.revele[ix(16, 15)], 1, 'une cellule du territoire est révélée au joueur');
+  assert.equal(a.revele[ix(10, 19)], 1, 'une cellule du territoire est révélée au joueur');
   assert.equal(a.revele[ix(18, 15)], 0, 'hors du territoire : pas révélée');
   assert.equal(a.revele[ix(14, 15)], 1, 'la cellule d\'Azur dans le territoire du joueur lui est révélée');
   const pp = monde.appels.pointsPointe, fe = monde.appels.facteurEntretien;
