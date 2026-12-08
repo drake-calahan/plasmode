@@ -67,7 +67,8 @@ export const REGLAGES_PEAU = {
   traitK: 0.11,       // demi-largeur du trait de secours (débogage, bouton « Veines »), en cellules, par unité de D^(1/4)
   monte: 0.7, tombe: 0.6,   // lissage de la biomasse et de la présence affichées, par tic : part du chemin faite en montant, part gardée en tombant
   seuilCorps: 0.06,   // biomasse affichée sous laquelle une cellule qui meurt est éteinte
-  jeune: 12,          // tics pendant lesquels une cellule neuve est « jeune » (les agents y naissent plus volontiers : le front s'allume)
+  jeune: 40,          // tics pendant lesquels une cellule neuve est « jeune » (les agents y naissent plus volontiers : le front s'allume) ;
+                      // 12 jusqu'au lot P du J2 : la pointe s'éteignait après 1 s (C7, J2-76 : 0,33 de sa lumière de 1 s à 3 s)
   barreau: 50,        // la gaine d'un tronc : une arête dont les deux bouts touchent (à une cellule près) une veine tant de fois plus forte
                       // qu'elle n'est pas montrée comme une veine (les capillaires qui doublent un tronc) ; leurs cellules restent du tissu
   creteMin: 0.3, creteMax: 1.45, creteExp: 1.1,   // amplitude de veine (dentelle.G, pour les outils de banc) : celle d'une veine dont la
@@ -79,10 +80,13 @@ export const REGLAGES_PEAU = {
   ondeBiais: 4,       // écart (degrés) tiré à la graine entre la direction d'une onde et son axe ou sa diagonale
   // ---- le pouls ----
   periode: 360,       // pas de peau par battement (6 s), quand le corps ne dit pas la période de ses organismes (champ 23)
-  tonGenou: 1, tonPente: 1, tonVeine: [0, 0],
+  tonGenou: 0.55, tonPente: 0.25, tonVeine: [0.1, 0.25],
                       // J2-71 (lot P du J2) : au-dessus du genou (densité affichée d, 0 à 1), la lumière de la matière monte pente fois
                       // moins vite (genou 1 : la matière telle qu'elle était) ; tonVeine [de, à] : le genou ne vaut que sur les veines,
-                      // en plein au-dessus de la force « à » (corps.G), pas du tout sous « de » ([0, 0] : partout)
+                      // en plein au-dessus de la force « à » (corps.G), pas du tout sous « de » ([0, 0] : partout). Essais du lot P
+                      // (shots/p71-essai-*, téléphone, tirage 0) : sur toute la matière (0,7 ; 0,2) les très clairs du tronc franc
+                      // tombent à 0,27 mais le tissu à 0,04 ; sur les veines seules (0,55 ; 0,25 ; [0,1 ; 0,25]) le tronc franc passe
+                      // de 0,37 à 0,68 à 0,15 à 0,36 (J2-71 : 0,429 au plus) et le tissu reste à 0,19 à 0,29
   stries: { azur: 1, pas: 0.6, angle: 22.5, force: 0.35 },
                       // peau par souche (cahier du J2, § 7.8) : les stries fines d'Azur (souche 2), de pas cellules, à angle degrés de
                       // l'axe x (loin des axes et des diagonales de la maille, que C1 juge), qui ôtent jusqu'à force de la densité
@@ -139,7 +143,9 @@ export const REGLAGES_PEAU = {
   marge: 1.25, margeFixe: 0.004,   // places actives : la population voulue × marge + une part fixe de toutes les places
   pleine: 0,                       // banc : 1 rend toutes les places actives (le pire cas du coût) ; les naissances suivent, la population reste la même
   sursautNaissance: 60,            // les naissances sont jusqu'à tant de fois plus probables sur une cellule jeune : une pointe neuve s'allume en 1 s
-  eclatFront: 3, dureeFront: 1.2,  // un agent né sur une cellule jeune dépose (1 + eclatFront × (1 − âge / dureeFront)) fois plus : la pointe s'allume
+  eclatFront: 1.5, dureeFront: 6,  // un agent né sur une cellule jeune dépose (1 + eclatFront × (1 − âge / dureeFront)) fois plus : la pointe s'allume
+                                   // (lot P du J2, essais shots/p7-essai-* : 3 et 1,2 s éteignaient la pointe après 1 s ; 1,5 et 6 s, avec
+                                   // jeune 40, la gardent de 1,02 à 1,14 fois sa lumière de 1 s jusqu'à 3 s, allumée à 80 % en 0,75 s)
                                    // à 80 % du tissu mûr en 0,5 s (C7 ; à 0, 0,72 à 0,76 à 1 s : les agents de la passe 5 vont trois fois plus vite)
 };
 
