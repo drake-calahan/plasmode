@@ -67,7 +67,7 @@ export function etapeObjectifs(monde) {
   const org = monde.organismes[1], tic = monde.tic;
   if (org === undefined) return;
   if (L.premierTronc === 0) chercherPremierTronc(monde, L, org);
-  if (tic % 60 === 59) debits(monde, L);   // (même après l'issue : la trame continue de les montrer, outils et mode banc)
+  debits(monde, L, tic % 60 === 59 ? 1 : 0);   // (même après l'issue : la trame continue de les montrer, outils et mode banc)
   if (L.issue.etat !== 'enCours') return;
   // 1. défaites
   if (org.n === 0) { perdre(monde, L, 'plusDeCellule'); return; }
@@ -138,17 +138,18 @@ function evaluer(monde, L, org) {
   }
 }
 
-/** Fin de pouls : débit du dernier pouls de chaque gisement (baisse de son reste exact depuis la fin de pouls précédente). */
-function debits(monde, L) {
-  const G = monde.etat.gisements, { L: W, gisement } = monde, D = L.gisements;
+/**
+ * Fin de pouls (`fin` = 1) : débit du dernier pouls de chaque gisement (baisse de son reste exact depuis la fin de pouls
+ * précédente). Le reste est celui que l'étape « gisements » vient de recompter à ce tic (≡ 59 mod 60, donc ≡ 9 mod 10 :
+ * recompterGisement, mêmes cellules dans le même ordre, fiche.reste). Appelée à chaque tic, sans rien changer hors des fins
+ * de pouls : une fonction appelée une fois par pouls reste interprétée, et l'interpréteur met en boîte chaque nombre à
+ * virgule qu'il lit ou calcule (J2-43 b, rien d'alloué par tic).
+ */
+function debits(monde, L, fin) {
+  const G = monde.etat.gisements, D = L.gisements, debit = D.debit, resteFin = D.resteFin;
   for (let g = 1; g < G.length; g++) {
-    const f = G[g], r = monde.reserve[f.k];
-    let reste = 0;
-    for (let dy = -f.rayon; dy <= f.rayon; dy++) for (let dx = -f.rayon; dx <= f.rayon; dx++) {
-      const x = f.x + dx, y = f.y + dy; if (x < 0 || y < 0 || x >= W || y >= monde.H) continue;
-      const i = y * W + x; if (gisement[i] === g) reste += r[i];
-    }
-    D.debit[g] = D.resteFin[g] - reste; D.resteFin[g] = reste;
+    const r = G[g].reste, avant = resteFin[g];
+    debit[g] = fin === 1 ? avant - r : debit[g]; resteFin[g] = fin === 1 ? r : avant;
   }
 }
 
