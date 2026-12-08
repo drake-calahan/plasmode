@@ -4,12 +4,13 @@
 // les outils et les essais lisent les cumuls (`org.etat.cumul`) et recomptent les stocks depuis l'état.
 // Un organisme qui n'a plus aucune cellule publie organismeMort, une seule fois.
 
-import { publierSi, apresRestauration } from './monde.js';
+import { publierSi, apresRestauration, apresCopie } from './monde.js';
 
 /** Prépare l'annonce organismeMort de chaque organisme (et un brouillon) : publiée au plus une fois, sans branche. */
 export function installerBilans(monde) {
   monde.travail.annoncesMort = [];
   apresRestauration(monde, m => { m.travail.annoncesMort.length = 0; });
+  apresCopie(monde, m => { m.travail.annoncesMort.length = 0; });   // (jumelle du J2 : monde.js, copierMondeDans)
 }
 
 /**

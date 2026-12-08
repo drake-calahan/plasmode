@@ -7,7 +7,7 @@
 // structEtat, structPistes, structCellules (voir etat.js) et troncons (les tronçons épais de la trame : rangerTroncons).
 // Les tableaux de travail sont créés ici, une fois.
 
-import { champ, champOrganisme, etape, apresRestauration, A_LA_DEMANDE } from '../monde.js';
+import { champ, champOrganisme, etape, apresRestauration, apresCopie, A_LA_DEMANDE } from '../monde.js';
 import { parametresStructures } from './parametres.js';
 import { TYPES, NT, T_BOUCLE } from './types.js';
 import {
@@ -51,6 +51,7 @@ export function installerStructures(monde, options = {}) {
   if (chauffeFinie()) X.essaiReseau = 0;
   // les caches déduits des murs et des gisements sont refaits après une restauration
   apresRestauration(monde, () => { X.sitesVersion = -1; X.dGeoValide = false; });
+  apresCopie(monde, () => { X.sitesVersion = -1; X.dGeoValide = false; });   // (jumelle du J2 : monde.js, copierMondeDans)
   // l'étape « structures » ne joue qu'aux tics où tombe la passe d'un organisme : structuresDues, à chaque tic juste
   // avant elle, lui en donne la période (1, ou A_LA_DEMANDE : monde.js, avancer) ; qui l'enveloppe (essais, outils) la
   // voit donc une fois par passe, comme une étape d'une fois par seconde

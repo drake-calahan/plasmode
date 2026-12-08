@@ -64,15 +64,16 @@ test('jumelle : avancerJumelle ne publie rien à l\'interface', () => {
 
 test('restaurerPartie : un état de versionEtat 1 (J1, Éveil) se relit ; les champs absents prennent leur valeur de chargement', () => {
   const brut = readFileSync(new URL('./donnees/sauvegarde-j1-eveil.plsm', import.meta.url));
-  const d = decoder(brut.buffer.slice(brut.byteOffset, brut.byteOffset + brut.byteLength));
+  const d = decoder(new Uint8Array(brut.buffer, brut.byteOffset, brut.byteLength));   // (decoder lit un Uint8Array)
   assert.equal(d.format, 'creux'); assert.equal(d.tic, 600);
   const octets = d.octets.buffer.slice(d.octets.byteOffset, d.octets.byteOffset + d.octets.byteLength);
   assert.equal(new DataView(octets).getUint32(4, true), 1, 'versionEtat 1');
-  const P = restaurerPartie(eveil(), octets);
+  // la partie du J1 rejouée dans le J2 : même journal, même graine ; l'état relu reçoit en queue les commandes du journal
+  // d'après sa sauvegarde (restaurerPartie ne rejoue que sa queue, comme au J1)
+  const journal = JSON.parse(readFileSync(new URL('./donnees/j1-01-g1.json', import.meta.url), 'utf8')).journal;
+  const P = restaurerPartie(eveil(), octets, { queue: journal.filter(e => e.tic >= 600) });
   assert.equal(etatPartie(P).tic, 599);
   assert.equal(mondeDe(P).tic, 600);
-  // la partie du J1 rejouée dans le J2 : même journal, même graine
-  const journal = JSON.parse(readFileSync(new URL('./donnees/j1-01-g1.json', import.meta.url), 'utf8')).journal;
   const Q = creerPartie(eveil(), { graine: 1, journal });
   avancerPartie(Q, 600, { auDela: true });
   assert.equal(empreintePartie(P), empreintePartie(Q), 'tic 600 : l\'état relu est celui de la partie rejouée');

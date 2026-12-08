@@ -58,7 +58,7 @@ export function creerMonde({ largeur, hauteur, graine = 1, nutriments = 1, dt = 
     // commandes et événements
     attente: listeObjets(), journal: listeObjets(), evenements: listeObjets(),
     // ce que les règles installent (jamais sauvegardé : réinstallé à l'identique)
-    etapes: [], executeurs: Object.create(null), naissances: [], deces: [], restaurations: [], installe: [], passage: [],
+    etapes: [], executeurs: Object.create(null), naissances: [], deces: [], restaurations: [], copies: [], installe: [], passage: [],
     // crochet de la rotation, pour les essais seulement (jamais sauvegardé) : sens 1 ou -1 (ordre de service inversé),
     // décalage entier ; aucun résultat ne doit en dépendre (cahier du jalon 1, § 7.4, tâche 6 : voir ordre)
     sensRotation: 1, decalageRotation: 0,
@@ -139,6 +139,12 @@ export function aLaNaissance(monde, fonction) { monde.naissances.push(fonction);
 export function auDeces(monde, fonction) { monde.deces.push(fonction); }
 /** `fonction(monde)` appelée à la fin de restaurer() : pour refaire ce qui se déduit de l'état (tables, index) sans être sauvegardé. */
 export function apresRestauration(monde, fonction) { monde.restaurations.push(fonction); }
+/**
+ * `fonction(monde)` appelée à la fin de copierMondeDans (jumelle du J2) : ce qui se déduit de l'état sans être copié et
+ * que la copie en place doit refaire (caches, files de travail), sans allocation ; une fonction d'après restauration qui
+ * remet l'état en forme (objets neufs) n'en est pas.
+ */
+export function apresCopie(monde, fonction) { monde.copies.push(fonction); }
 /** Déclare un compte de matière : `total(monde, k)` renvoie la quantité du nutriment k qu'il détient. */
 export function compte(monde, nom, total) { monde.comptes.push({ nom, total }); }
 
@@ -455,6 +461,133 @@ export function empreinteMonde(monde) {
   }
   if (j2.length) parties.push('etatJ2', j2);
   return empreinte(...parties);
+}
+
+// copie en place de la valeur src dans dst (même forme : objets aux mêmes clés, listes, tableaux typés de même longueur) ;
+// rend la valeur à garder (dst, rempli, ou src quand c'est un nombre, un texte, un booléen ou null). Une liste qui change
+// de longueur est raccourcie sans allocation ; elle n'alloue qu'en grandissant (un objet neuf, copié de src).
+function copierDansValeur(dst, src) {
+  if (src === null || typeof src !== 'object') return src;
+  if (ArrayBuffer.isView(src)) { if (dst !== null && ArrayBuffer.isView(dst) && dst.length === src.length) { dst.set(src); return dst; } return src.slice(); }
+  if (Array.isArray(src)) {
+    if (!Array.isArray(dst)) return copie(src);
+    const n = src.length;
+    if (dst.length > n) dst.length = n;
+    for (let a = 0; a < n; a++) {
+      if (a >= dst.length) { dst.push(copie(src[a])); continue; }
+      const v = src[a], d = dst[a], r = v === null || typeof v !== 'object' ? v : copierDansValeur(d, v);
+      if (r !== d) dst[a] = r;
+    }
+    return dst;
+  }
+  if (dst === null || typeof dst !== 'object' || Array.isArray(dst)) return copie(src);
+  // (une valeur égale n'est pas récrite : un nombre à virgule écrit dans un objet y serait mis en boîte, une allocation)
+  for (const cle in src) {
+    const v = src[cle], d = dst[cle], r = v === null || typeof v !== 'object' ? v : copierDansValeur(d, v);
+    if (r !== d) dst[cle] = r;
+  }
+  return dst;
+}
+
+// vrai si v est un objet simple dont les clés propres énumérées sont exactement K, dans cet ordre (sans allocation)
+function memesCles(v, K) {
+  if (v === null || typeof v !== 'object' || Array.isArray(v) || ArrayBuffer.isView(v)) return false;
+  let i = 0;
+  for (const cle in v) { if (i >= K.length || cle !== K[i]) return false; i++; }
+  return i === K.length;
+}
+
+// Un copieur compilé pour la forme de `exemple` (un objet de l'état simple) : du code qui lit et écrit chaque clé connue
+// par son nom, de sorte que le moteur copie les nombres à virgule sans les mettre en boîte (une lecture par une clé
+// variable, elle, alloue). Une forme différente (clé ajoutée ou retirée, liste d'une autre longueur pour une liste
+// d'objets) passe par copierDansValeur, et le copieur se signale à recompiler (copieur.aRecompiler). Sans Function
+// (politique de sécurité du navigateur), tout passe par copierDansValeur.
+function compilerCopieur(exemple) {
+  const consts = [], fonctions = [], etat = { aRecompiler: false };
+  const lit = JSON.stringify;
+  function fonction(v) {
+    const i = fonctions.length;
+    fonctions.push('');
+    fonctions[i] = `function f${i}(d, s) {\n${corps(v)}return d;\n}\n`;
+    return i;
+  }
+  // le code qui copie s dans d, de la forme de v (d et s : deux valeurs de cette forme)
+  function corps(v) {
+    if (Array.isArray(v)) {
+      if (v.length > 0 && v.every(e => e === null || typeof e !== 'object')) {
+        return `if (!Array.isArray(d) || !Array.isArray(s) || d.length !== s.length) return G(d, s);\n` +
+          `for (let a = 0; a < s.length; a++) { const x = s[a]; if (d[a] !== x) d[a] = x; }\n`;
+      }
+      // une liste d'objets de même forme, des null parmi eux (les fiches des gisements, la case 0 à null)
+      const objets = v.filter(e => e !== null);
+      if (objets.length > 0 && objets.every(e => typeof e === 'object' && !Array.isArray(e) && !ArrayBuffer.isView(e))) {
+        const f = fonction(objets[0]);
+        return `if (!Array.isArray(d) || !Array.isArray(s) || d.length !== s.length) { R(); return G(d, s); }\n` +
+          `for (let a = 0; a < s.length; a++) { const x = s[a], w = d[a]; if (x === null || w === null) { if (w !== x) d[a] = G(w, x); continue; } const r = f${f}(w, x); if (r !== w) d[a] = r; }\n`;
+      }
+      return `return G(d, s);\n`;
+    }
+    if (v === null || typeof v !== 'object' || ArrayBuffer.isView(v)) return `return G(d, s);\n`;
+    const K = Object.keys(v), k = consts.length; consts.push(K);
+    let c = `if (!M(s, C[${k}]) || !M(d, C[${k}])) { R(); return G(d, s); }\n`;
+    for (const cle of K) {
+      const e = v[cle], q = lit(cle);
+      if (e === null || typeof e !== 'object') c += `{ const x = s[${q}]; if (d[${q}] !== x) d[${q}] = (x !== null && typeof x === 'object') ? G(d[${q}], x) : x; }\n`;
+      else if (ArrayBuffer.isView(e)) c += `{ const x = s[${q}], w = d[${q}], r = G(w, x); if (r !== w) d[${q}] = r; }\n`;
+      else c += `{ const x = s[${q}], w = d[${q}]; if (x === null || typeof x !== 'object' || w === null || typeof w !== 'object') { const r = G(w, x); if (r !== w) d[${q}] = r; } else { const r = f${fonction(e)}(w, x); if (r !== w) d[${q}] = r; } }\n`;
+    }
+    return c;
+  }
+  let f;
+  try {
+    fonction(exemple);
+    f = new Function('C', 'G', 'M', 'R', `${fonctions.join('')}return f0;`)(consts, copierDansValeur, memesCles, () => { etat.aRecompiler = true; });
+  } catch (e) {
+    if (!(e instanceof EvalError)) throw e;
+    f = copierDansValeur;
+  }
+  return { copier: f, etat };
+}
+
+// copie src dans dst par le copieur de la case `rang` de la liste `copieurs` (compilé à la première copie, ou recompilé
+// quand la forme a changé)
+function copierRacine(copieurs, rang, dst, src) {
+  let c = copieurs[rang];
+  if (c === undefined || c.etat.aRecompiler) { c = compilerCopieur(src); copieurs[rang] = c; }
+  return c.copier(dst, src);
+}
+
+/**
+ * Copie l'état déclaré du monde `src` dans le monde `dst`, de même maille et de mêmes organismes, en place : les champs
+ * par .set(), l'état simple valeur par valeur dans ses objets (jumelle du J2 : cahier du jalon 2, § 3.3, copierDans). La
+ * file d'attente est copiée, le journal et les événements de dst sont vidés, puis les fonctions d'après copie tournent
+ * (apresCopie : caches et files de travail ; celles d'après restauration, qui remettent l'état en forme, n'ont rien à
+ * faire sur un état déjà en forme). Rend dst.
+ */
+export function copierMondeDans(dst, src) {
+  if (dst.L !== src.L || dst.H !== src.H || dst.K !== src.K || dst.organismes.length !== src.organismes.length) throw new Error('monde : copie vers un monde d\'une autre maille');
+  dst.dt = src.dt; dst.tic = src.tic; dst.alea.etat = src.alea.etat;
+  dst.brule.set(src.brule); dst.apporte.set(src.apporte);
+  // (les copieurs de chaque racine, rangés par numéro : aucun nom fabriqué, donc aucune allocation, à chaque copie)
+  const cp = dst.travail.copieurs ??= { monde: [], P: [], etat: [], etatJ2: [] };
+  dst.etat = copierRacine(cp.monde, 0, dst.etat, src.etat); dst.etatJ2 = copierRacine(cp.monde, 1, dst.etatJ2, src.etatJ2);
+  const champs = dst.champs;
+  for (let c = 0; c < champs.length; c++) {
+    const ch = champs[c], a = dst[ch.nom], b = src[ch.nom];
+    if (ch.nutriment) for (let k = 0; k < dst.K; k++) a[k].set(b[k]); else a.set(b);
+  }
+  const co = dst.champsOrganisme;
+  for (let id = 1; id < dst.organismes.length; id++) {
+    const o = dst.organismes[id], q = src.organismes[id];
+    o.P = copierRacine(cp.P, id, o.P, q.P); o.etat = copierRacine(cp.etat, id, o.etat, q.etat);
+    o.etatJ2 = copierRacine(cp.etatJ2, id, o.etatJ2, q.etatJ2);
+    o.n = q.n; o.liste.set(q.liste);
+    for (let c = 0; c < co.length; c++) o[co[c].nom].set(q[co[c].nom]);
+  }
+  dst.attente = copierDansValeur(dst.attente, src.attente); dst.journal.length = 0; dst.evenements.length = 0;
+  suivreFile(dst);
+  const f = dst.copies; for (let a = 0; a < f.length; a++) f[a](dst);
+  return dst;
 }
 
 /**

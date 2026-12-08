@@ -314,6 +314,8 @@ export function installerEtatJ2(monde) {
   monde.etatJ2 = etatMondeJ2(monde);
   apresRestauration(monde, m => {
     m.etatJ2 = remplirJ2(etatMondeJ2(m), m.etatJ2);
+    // un état sans état du J2 (versionEtat 1) : un drapeau sansTache à 0 par gisement
+    const st = m.etatJ2.sansTache; while (st.length < m.etat.gisements.length) st.push(0);
     for (let id = 1; id < m.organismes.length; id++) { const org = m.organismes[id]; org.etatJ2 = remplirJ2(etatOrganismeJ2(org), org.etatJ2); }
   });
 }

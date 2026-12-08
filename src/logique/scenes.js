@@ -8,7 +8,7 @@
 import { creerMonde, executeur, soumettre } from './monde.js';
 import { installerRegles } from './regles.js';
 import { creerCorps, naitre } from './corps.js';
-import { poserGisement } from './sol.js';
+import { poserGisement, recalculerOdeur } from './sol.js';
 import { placerCoeur } from './coeur.js';
 import { recalculerAttrait } from './intention.js';
 import { organismeDe, celluleValide, refuser, notionOuverte } from './commandes.js';
@@ -75,13 +75,16 @@ export function installerVisee(monde) {
  * les grains tournés autour du départ, arbitrage 1 du directeur sur le lot 0b).
  * @returns {{ monde, org }} le monde (règles installées, commande `viser` comprise) et l'organisme du joueur.
  */
-export function sceneReference({ graine = 7, surcharges = {}, quota = 1, regles = {}, bruitLongueur = 0, notions = null, grains = GRAINS9 } = {}) {
+export function sceneReference({ graine = 7, surcharges = {}, quota = 1, regles = {}, bruitLongueur = 0, notions = null, grains = GRAINS9, souche = 1 } = {}) {
+  if (souche !== 1 && souche !== 2) throw new RangeError(`sceneReference : souche ${souche} (1 ou 2)`);
   const monde = creerMonde({ largeur: 120, hauteur: 90, graine, nutriments: 1, bruitLongueur, notions });
   installerRegles(monde, regles);
   installerVisee(monde);
   boiteRonde(monde, 60, 45, 42);
   for (const [x, y, rayon, q] of grains) poserGisement(monde, { k: 0, x, y, rayon, quantite: q * quota, richesse: 1.5, odorat: 6 });
   const org = creerCorps(monde, { nom: 'joueur', joueur: true, surcharges });
+  // option souche 2 (cahier du jalon 2, § 2.2 ; J2-12) : l'organisme suit la règle d'Azur (lue par les règles de la souche)
+  org.etatJ2.souche = souche;
   semer(monde, org, 60, 45, 2);
   monde.etat.cadre = [16, 1, 105, 90];   // la partie utile de la maille, pour les images
   return { monde, org };
@@ -354,4 +357,97 @@ export function sceneDisque(cellules, K, surcharges = {}, regles = {}, graine = 
   const org = creerCorps(monde, { nom: 'disque', joueur: true, surcharges });
   semer(monde, org, c, c, R, { phi: 1.2, psi: 1 });
   return { monde, org };
+}
+
+// ---------------------------------------------------------------- scènes du J2 (cahier du jalon 2, § 2.2)
+
+// une goutte de `n` cellules : les n cellules libres les plus proches de (cx, cy), rangées par (dx² + dy², indice)
+function goutte(monde, cx, cy, n) {
+  const L = monde.L, libres = [];
+  for (let i = 0; i < monde.N; i++) if (!monde.mur[i] && !monde.proprio[i]) libres.push(i);
+  return trier(libres, i => { const dx = i % L - cx, dy = ((i / L) | 0) - cy; return dx * dx + dy * dy; }).slice(0, n);
+}
+
+// fait naître les cellules (une liste d'indices) pour org, biomasse m, concentration phi, réserve au niveau psi
+function peupler(monde, org, cellules, { m = 0.6, phi = 0.5, psi = 0.5 } = {}) {
+  const P = org.P;
+  for (const i of cellules) {
+    if (!naitre(monde, org, i, m)) continue;
+    for (let k = 0; k < monde.K; k++) { monde.phi[k][i] = phi; monde.provision[k][i] = psi * P.capaciteReserve[k] * m; }
+  }
+}
+
+/** Les paramètres de la scène miroir (b = 0 à part) : bruit des pointes nul, solveur à 1e-12 (tests/ordre.test.mjs, FIXE). */
+export const MIROIR_FIXE = Object.freeze({ wBruit: 0, tolerance: 1e-12 });
+
+/**
+ * La scène `contact` du J2 (cahier du jalon 2, § 2.2 ; J2-01, J2-02a). **Choix** du cahier : maille 60 × 20 sans mur (hors
+ * du bord) ; deux barres de 20 × 5 cellules, y de 8 à 12, x de 5 à 24 (organisme 1, cœur en (6, 10)) et de 35 à 54
+ * (organisme 2, Azur, cœur en (53, 10)) ; symétrique par x ↔ 59 − x. Au tic 0, chaque barre pousse vers l'autre par un
+ * Appel : l'organisme 1 sur (29, 10), l'organisme 2 sur (30, 10). φ des barres tenu par un gisement de 1 000 S, de rayon 1,
+ * centré sous chaque cœur. Options : paroi [p1, p2] et morsure [b1, b2] (org.etatJ2, lues par la règle du contact), veine D
+ * (une veine de calibre D sur la ligne y = 10 du corps 2), miroir (b = 0, bruit des pointes nul, solveur à 1e-12 ; sans
+ * veine). Notions : appel et coupe.
+ * @returns {{ monde, orgs: [org1, org2] }}
+ */
+export function sceneContact({ graine = 1, paroi = [1, 1], morsure = [1, 1], veine = null, miroir = false, bruitLongueur = 0.15, regles = {} } = {}) {
+  if (miroir && veine !== null) throw new RangeError('sceneContact : miroir et veine ne vont pas ensemble');
+  const surcharges = miroir ? MIROIR_FIXE : {};
+  const monde = creerMonde({ largeur: 60, hauteur: 20, graine, nutriments: 1, bruitLongueur: miroir ? 0 : bruitLongueur, notions: ['appel', 'coupe'] });
+  installerRegles(monde, regles);
+  monde.etat.acte = 1;
+  const L = monde.L;
+  // (un gisement par cœur : 1 000 S sur le disque de rayon 1, 5 cellules, soit 200 S par cellule)
+  poserGisement(monde, { k: 0, x: 6, y: 10, rayon: 1, quantite: 200, richesse: 1.5, odorat: 6 });
+  poserGisement(monde, { k: 0, x: 53, y: 10, rayon: 1, quantite: 200, richesse: 1.5, odorat: 6 });
+  const a = creerCorps(monde, { nom: 'joueur', joueur: true, surcharges }), b = creerCorps(monde, { nom: 'azur', surcharges });
+  const barre = (x0, x1) => { const l = []; for (let y = 8; y <= 12; y++) for (let x = x0; x <= x1; x++) l.push(y * L + x); return l; };
+  peupler(monde, a, barre(5, 24));
+  // (l'image miroir de la barre 1, dans l'ordre miroir : x ↔ 59 − x)
+  peupler(monde, b, barre(5, 24).map(i => ((i / L) | 0) * L + (59 - i % L)));
+  placerCoeur(monde, a, 10 * L + 6); placerCoeur(monde, b, 10 * L + 53);
+  a.etatJ2.paroi = paroi[0]; b.etatJ2.paroi = paroi[1]; a.etatJ2.morsure = morsure[0]; b.etatJ2.morsure = morsure[1];
+  if (veine !== null) {
+    if (!(typeof veine === 'number' && veine > 0 && Number.isFinite(veine))) throw new RangeError(`sceneContact : veine ${veine} (un calibre D > 0)`);
+    for (let x = 35; x < 54; x++) monde.D[4 * (10 * L + x)] = veine;   // arêtes vers l'est de la ligne y = 10 du corps 2
+  }
+  soumettre(monde, { type: 'appeler', org: 1, x: 29, y: 10 });
+  soumettre(monde, { type: 'appeler', org: 2, x: 30, y: 10 });
+  monde.etat.cadre = [0, 0, 60, 20];
+  return { monde, orgs: [a, b] };
+}
+
+/**
+ * La scène `duelMiroir` du J2 (cahier du jalon 2, § 2.2 ; J2-03). **Choix** du cahier : maille 120 × 120, boîte ronde de
+ * centre (59,5 ; 59,5) et de rayon 56 ; gouttes de 40 cellules en (28, 60) et (91, 60), organismes 1 et 2 ; gisements sous
+ * chaque goutte (rayon 2, 23 S par cellule, 299 S), en (40, 40), (79, 40), (40, 79) et (79, 79) (rayon 2, 55 S par
+ * cellule, 715 S, richesse 1,5) et au centre le bloc de 4 × 4 cellules x et y de 58 à 61 (88 S par cellule, 1 408 S,
+ * richesse 2 : un seul gisement) ; symétrique par x ↔ 119 − x ; b = 0,15. Notions appel, cran, poussee, rendre, coupe,
+ * morsure et traiter. La règle de victoire (biomasse à 6 000 tics) est celle de l'arène (lot L).
+ * @returns {{ monde, orgs: [org1, org2] }}
+ */
+export function sceneDuelMiroir({ graine = 1, bruitLongueur = 0.15, regles = {}, surcharges = {} } = {}) {
+  const monde = creerMonde({ largeur: 120, hauteur: 120, graine, nutriments: 1, bruitLongueur,
+    notions: ['appel', 'cran', 'poussee', 'rendre', 'coupe', 'morsure', 'traiter'] });
+  installerRegles(monde, regles);
+  monde.etat.acte = 1;
+  boiteRonde(monde, 59.5, 59.5, 56);
+  const L = monde.L;
+  poserGisement(monde, { k: 0, x: 28, y: 60, rayon: 2, quantite: 23, richesse: 1.5, odorat: 6 });
+  poserGisement(monde, { k: 0, x: 91, y: 60, rayon: 2, quantite: 23, richesse: 1.5, odorat: 6 });
+  for (const [x, y] of [[40, 40], [79, 40], [40, 79], [79, 79]]) poserGisement(monde, { k: 0, x, y, rayon: 2, quantite: 55, richesse: 1.5, odorat: 6 });
+  // le bloc central : un gisement d'une cellule en (58, 58), étendu aux 15 autres cellules du bloc
+  const g = poserGisement(monde, { k: 0, x: 58, y: 58, rayon: 0, quantite: 88, richesse: 2, odorat: 6 }), fiche = monde.etat.gisements[g];
+  for (let y = 58; y <= 61; y++) for (let x = 58; x <= 61; x++) {
+    const i = y * L + x; if (monde.gisement[i] === g) continue;
+    monde.reserve[0][i] += 88; if (monde.richesse[0][i] < 2) monde.richesse[0][i] = 2; monde.gisement[i] = g;
+    fiche.initial += 88; fiche.reste += 88;
+  }
+  recalculerOdeur(monde);
+  const a = creerCorps(monde, { nom: 'joueur', joueur: true, surcharges }), b = creerCorps(monde, { nom: 'azur', surcharges });
+  const ga = goutte(monde, 28, 60, 40);
+  peupler(monde, a, ga); peupler(monde, b, ga.map(i => ((i / L) | 0) * L + (119 - i % L)));
+  placerCoeur(monde, a, 60 * L + 28); placerCoeur(monde, b, 60 * L + 91);
+  monde.etat.cadre = [0, 0, 120, 120];
+  return { monde, orgs: [a, b] };
 }
