@@ -802,6 +802,8 @@ avant usage. sorti[k] est déclaré (`etatMondeJ2`), et jumelle.test (NEUFS) le 
   - « modele.md : chaque … compte … y est nommé » échouait sur le compte `sorti`, corrigé par le commit de modele.md
     (`tests/modele.test.mjs` : 3 sur 3 ensuite).
   - Les 20 autres sont ceux du rapport des décisions 45 et 46, dont les quatre de la dette (décision 31).
+- `nice -n 19 npm test` final (975c49a, modele.md compris) : 1 037 essais, 1 017 réussis, **20 échecs** (6 min 28 s) :
+  les 21 du témoin, moins « cœur repu ». Aucun essai neuf n'échoue. Les quatre de la dette sont dans la liste.
 - Dette, après la correction par corps : les quatre restent rouges. Famine (b), graine 1 à +180 s : lointain 0,376 pour
   proche 0,343 (0,4019 / 0,3952 au relevé de la tâche 0, sur une autre base). La correction par corps ne déplace plus
   de matière d'un corps à l'autre, mais elle ne rend pas le tiers lointain plus maigre que le proche.
