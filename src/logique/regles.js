@@ -41,6 +41,7 @@ import { installerContacts, etapeContacts, demandeContact, arbitrageNaissance } 
 import { calculerTerritoire, installerTerritoire, pointsTerritoire, facteurTerritoire } from './territoire.js';
 import { humeurFinDePouls } from './humeur.js';
 import { installerCoupes, naissanceCicatrice } from './coupe.js';
+import { versementPoussee } from './poussee.js';
 import { effetsDates, accumuler, finDeRonde } from './observateur.js';
 import { calculerApercus } from './apercus.js';
 import { deciderRivale } from './rivales/rivale.js';
@@ -68,7 +69,7 @@ export function installerRegles(monde, options = {}) {
   // (le contact, contact.js, installe ses deux points : la demande dans le système de S et la naissance disputée ; le
   // territoire, territoire.js, la préemption des pointes et l'attrition ; ils ne jouent que dans un lieu ou une scène du
   // J2, acte ≥ 1, deux organismes au moins)
-  installerAppels(monde, { demandeContact, arbitrageNaissance, pointsPointe: pointsTerritoire, facteurEntretien: facteurTerritoire, naissancePermise: naissanceCicatrice, ...appels });
+  installerAppels(monde, { demandeContact, arbitrageNaissance, pointsPointe: pointsTerritoire, facteurEntretien: facteurTerritoire, naissancePermise: naissanceCicatrice, versementPoussee, ...appels });
   installerSol(monde, { ...REGLES, ...regles });
   installerCorps(monde);
   installerPouls(monde);

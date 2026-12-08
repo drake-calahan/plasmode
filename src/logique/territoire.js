@@ -19,6 +19,7 @@
 // dépérissement du tissu, écart signalé au directeur).
 
 import { ORGANISMES_MAX } from './monde.js';
+import { facteurPoussee } from './poussee.js';
 
 /** Bornes de la règle (§ 3.10.2), en unités du chanfrein (une cellule : 5). */
 export const TERRITOIRE = Object.freeze({ portee: 30, decalageArete: 15, decalageTronc: 5, seuilArete: 72, seuilTronc: 100, preemption: -3, attrition: 1.5 });
@@ -128,7 +129,7 @@ export function calculerTerritoire(monde, o) {
  * demande le facteur de gd (la Poussée, tâche 5) : 1 ici.
  */
 export function pointsTerritoire(monde, o, i, d) {
-  if (d === -1) return 1;
+  if (d === -1) return facteurPoussee(monde, o, i);   // le facteur de gd (Poussée, poussee.js)
   const t = monde.territoire[i];
   return (t !== 0) & (t !== 255) & (t !== o) ? TERRITOIRE.preemption : 0;
 }

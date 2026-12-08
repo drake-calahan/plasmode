@@ -94,6 +94,8 @@ export function installerCorps(monde) {
   compte(monde, 'tresors', (m, k) => {
     let s = 0;
     for (let id = 1; id < m.organismes.length; id++) { const coeurs = m.organismes[id].etat.coeurs; for (let h = 0; h < coeurs.length; h++) s += coeurs[h].tresor[k]; }
+    // le reste d'une Poussée en cours (poussee.js, nutriment 0) compte dans les trésors (cahier du jalon 2, § 3.10.4)
+    if (k === 0 && m.etatJ2) { const P = m.etatJ2.poussees; for (let a = 0; a < P.length; a++) s += P[a].reste; }
     return s;
   });
 }

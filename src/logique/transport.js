@@ -44,6 +44,7 @@ import { ordre, publier, rangerAnnonces } from './monde.js';
 import { verserBrule } from './corps.js';
 import { blocDe } from './pointes.js';
 import { crediterTresor, lobeGras, evaluerRepu, plafondCoeur, COEUR_DETRESSE, COEUR_SORTIE } from './coeur.js';
+import { coeurPousse } from './poussee.js';
 
 /**
  * Interrupteurs d'essai des tests (des mutations qui doivent faire échouer leur test ; 0 en jeu) : psiLobe, ψ = res/(capR·m)
@@ -63,6 +64,8 @@ export function installerTransport(monde) {
   // l'optimiseur n'incorpore pas serait mis en boîte : une allocation par appel) ; puits d'un cœur de chaque cellule (hK :
   // 0 hors d'un cœur) et prélèvement du tic (qC)
   T.bornes = new Float64Array(2); T.hK = new Float64Array(N); T.qC = new Float64Array(N);
+  // le versement de la Poussée du tic (poussee.js) : indice local de la cellule du cœur (−1 : aucun) et quantité
+  T.verse = new Float64Array(2);
   // les cœurs de l'organisme (au plus quatre), indexés par rang + 1 (l'indice 0 : pas de cœur) : rang + 1 de chaque
   // cellule (coeurDe) ; onde sur la phase du cœur, puits du nutriment en cours, repu, retenue du Lobe, prélèvement du tic
   T.coeurDe = new Uint8Array(N); T.ondeH = new Float64Array(5); T.hKH = new Float64Array(5); T.repuH = new Int32Array(5);
@@ -401,10 +404,11 @@ function transporterOrganisme(monde, org) {
     // Lobe d'un cœur ne rend rien tant que son trésor est à 0,9 du plafond, sauf en famine
     // un cœur en détresse (detH) n'a pas de puits, et pas de dégel : son trésor reste gelé (arbitrage 2 du directeur sur
     // la correction 4 du lot A : le dégel de la correction 4 vidait le trésor en oscillant, docs/v2/j1/lot-a.md, § 15.2)
+    const pz = coeurPousse(monde, id);   // le cœur sous Poussée : hK = 0 jusqu'à fin (poussee.js)
     for (let h = 0; h < nH; h++) {
       const H = coeurs[h], r = h + 1, haut = H.tresor[k] >= 0.9 * plafondCoeur(monde, org, k, h) ? 1 : 0, det = detH[h];
       const hk = gC * (1 + modulation * ondeH[r]);
-      hKH[r] = det === 1 ? 0 : hk; repuH[r] = (H.repu[k] === 1 ? 1 : 0) & haut; retientH[r] = retenueLobe & haut; upH[r] = 0;
+      hKH[r] = (det === 1) | (h === pz) ? 0 : hk; repuH[r] = (H.repu[k] === 1 ? 1 : 0) & haut; retientH[r] = retenueLobe & haut; upH[r] = 0;
     }
     for (let a = 0; a < n; a++) {
       const i = liste[a], mi = m[i], vi = vol[i], Cm = cap * mi + capV * vi, Ct = Cm * iDt; C[a] = Cm;
@@ -436,6 +440,7 @@ function transporterOrganisme(monde, org) {
     }
     // points d'appel du J2 : le puits du contact, le versement de la Poussée (nutriment 0), la région figée d'une jumelle
     const A = monde.appels, sys = T.systeme; sys.o = id; sys.k = k; sys.n = n;
+    T.verse[0] = -1; T.verse[1] = 0;
     if (A !== null) { A.demandeContact(monde, dg, b); if (k === 0) A.versementPoussee(monde, b); }
     if (T.bordFige !== null) figerBord(T.bordFige, liste, n, phi, dg, b, x);
     T.bornes[0] = phiC; T.bornes[1] = dt;
@@ -471,6 +476,7 @@ function transporterOrganisme(monde, org) {
     // Σ C·min(φ* ; 0) (negatifs). Alors R = termes − (contenu − Ma) + negatifs, et E = Ma − Σσ = dt·Σr + R.
     // (sommes parties de −0 : des nombres à virgule dès le départ, voir extraitG plus bas)
     let attendu = 0, base = 0, sorties = 0, provisoire = 0, termes = -0, contenu = -0, negatifs = -0;
+    const verseA = T.verse[0], verseQ = T.verse[1];
     for (let a = 0; a < n; a++) {
       const i = liste[a], phn = x[a], phr = phn > 0 ? phn : 0, marque = vide[a];
       const s = mutPD === 1 ? phr / (Kh + phr) : phr * iK[a];
@@ -499,10 +505,12 @@ function transporterOrganisme(monde, org) {
       const tEpa = ret1 ? 0 : e1, tPt = ret1 ? p1 : p0, tRes = ret2 ? r1 : r0, tCo = ret4 ? 0 : c0;
       // le puits du contact, γ·(φ* − φM) ; sa consommation κ = γ·max(0 ; φ* − φM), comptée comme l'entretien (brûle)
       const gCa = (marque & 8) !== 0 ? 0 : gCt[a], tG = gCa * (phn - phiMc), kap = gCa * (phr > phiMc ? phr - phiMc : 0) * dt;
-      termes += (tEnt + tEpa + tPt + tRes + tP + tCo + tG) * dt;
+      // le versement de la Poussée (q, une source du système : rhs += q/dt) entre au stock comme la pompe
+      const vP = a === verseA ? verseQ : 0;
+      termes += (tEnt + tEpa + tPt + tRes + tP + tCo + tG) * dt - vP;
       const Cp = C[a] * phi[i]; contenu += Cp; negatifs += C[a] * (phn < 0 ? phn : 0);
-      attendu += Cp - brule - epais - pointe - ech + pompeMobile - up - kap;
-      base += C[a] * phi[i] + (rendC > 0 ? rendC : 0) + (rendR > 0 ? rendR : 0) + pompeMobile;
+      attendu += Cp - brule - epais - pointe - ech + pompeMobile - up - kap + vP;
+      base += C[a] * phi[i] + (rendC > 0 ? rendC : 0) + (rendR > 0 ? rendR : 0) + pompeMobile + vP;
       sorties += brule + (netC > 0 ? netC : 0) + (ech > 0 ? ech : 0) + up + kap;
       qP[a] = pointe; qR[a] = ech; qC[a] = up; upH[coeurDe[i]] += up;
       const c = C[a] * phr; S[a] = c; provisoire += c;

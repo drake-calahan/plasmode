@@ -55,6 +55,8 @@ export function matiereOrganisme(monde, org) {
     for (let a = 0; a < n; a++) { const i = liste[a]; mobile += (cap * m[i] + capV * vol[i]) * phi[i]; provision += prov[i]; chantier += chan[i]; }
     let tresor = 0;
     for (let h = 0; h < E.coeurs.length; h++) tresor += E.coeurs[h].tresor[k];
+    // (le reste d'une Poussée en cours de l'organisme, poussee.js, compte dans ses trésors)
+    if (k === 0 && monde.etatJ2) { const PZ = monde.etatJ2.poussees; for (let a = 0; a < PZ.length; a++) if (PZ[a].org === org.id) tresor += PZ[a].reste; }
     B.matiere[k] = mobile + provision + chantier + P.composition[k] * bio + tresor;
   }
 }
