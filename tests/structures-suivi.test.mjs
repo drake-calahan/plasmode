@@ -728,3 +728,70 @@ test('structures : R3 — lecture stricte des retours (nom repris moins de 30 s 
   assert.deepEqual({ vies: b.pont.vies, retours: b.pont.retours }, { vies: 1, retours: 0 });
   assert.equal(b.tronc.parVie, 2 / 3);
 });
+
+// ---------------------------------------------------------------------------------------------- J2-20 (c), Anneau
+// Veine en déclin (cahier du jalon 2, § 3.10.12) : une chaîne du squelette (segment entre deux nœuds) d'au moins 8
+// cellules, dont la part du flux de l'organisme (Σ|Qm| de ses arêtes sur Σ|Qm| de toutes) reste sous 2 % pendant 3
+// passes, et dont l'imp (monde.empreinte) moyen est sous 0,5. Dessin : un tronc de 40 cellules entre deux gisements
+// (Q 2), et une branche morte qui en part vers le sud, de n cellules hors du tronc, de débit q et d'empreinte imp.
+function branche({ n = 8, q = 0.05, imp = 0 } = {}) {
+  const d = mondeDessin(); grain(d, 15, 30); grain(d, 55, 30); coeur(d, 15, 30);
+  d.tronc = veine(d, [[15, 30], [55, 30]], 40, 2);
+  d.branche = veine(d, [[35, 30], [35, 30 + n]], 40, q);     // la première cellule est celle du tronc
+  const e = d.monde.empreinte;
+  for (let k = 0; k + 1 < d.branche.length; k++) e[poserArete(d, d.branche[k], d.branche[k + 1], 40, q)] = imp;
+  return d;
+}
+const declins = r => parType(r, 'declin');
+
+test('structures : J2-20 (c) — une branche de 8 cellules sous 2 % du flux pendant 3 passes, imp sous 0,5, est une Veine en déclin', () => {
+  assert.equal(TYPES[12] && TYPES[12].nom, 'declin', 'rang 12 de TYPES');
+  const d = branche({ n: 8, q: 0.05 });          // part : 8 × 0,05 / (40 × 2 + 8 × 0,05) ≈ 0,5 %
+  let r = passer(d, 2);
+  assert.equal(declins(r).length, 0, 'deux passes : pas encore');
+  r = passer(d, 1);
+  const V = declins(r); assert.equal(V.length, 1, 'troisième passe : détectée');
+  const v = V[0];
+  assert.ok(v.a.longueur >= 8, `au moins 8 cellules (${v.a.longueur})`);
+  assert.ok(v.a.part < 0.02, `part ${v.a.part}`); assert.ok(v.a.imp < 0.5, `imp ${v.a.imp}`);
+  for (const i of d.branche.slice(1)) assert.ok(v.cellules.includes(i), `la cellule ${i} de la branche est dans son empreinte`);
+  assert.equal(annonces(d, ['declin']), 1, 'annoncée une fois');
+  // structureSous la rend : sur la branche, au milieu
+  const s = structureSous(d.monde, d.org, 35, 34, 0);
+  assert.ok(s && s.type === 'declin' && s.id === v.id, `structureSous rend la Veine en déclin (${s && s.type})`);
+  // rendre l'accepte (§ 3.10.5) : une structure visible de l'organisme, dont l'empreinte ne porte aucune cellule de cœur
+  const coeurs = d.org.etat.coeurs.map(c => c.cellule);
+  assert.ok(r.structures.some(x => x.id === v.id), 'visible');
+  assert.ok(!v.cellules.some(i => coeurs.includes(i)), 'aucune cellule de cœur');
+  // elle reste tant que sa part et son empreinte restent basses
+  r = passer(d, 10); assert.equal(declins(r).length, 1, 'toujours là dix passes plus tard');
+});
+
+test('structures : J2-20 (c) — 7 cellules, part à 3 %, imp à 0,6, ou part remontée avant la 3e passe : pas de Veine en déclin', () => {
+  for (const [texte, o] of [['7 cellules', { n: 7, q: 0.05 }], ['part à 3 %', { n: 8, q: 0.31 }], ['imp à 0,6', { n: 8, q: 0.05, imp: 0.6 }]]) {
+    const d = branche(o), r = passer(d, 12);
+    assert.equal(declins(r).length, 0, `${texte} : pas de Veine en déclin`);
+    assert.equal(annonces(d, ['declin']), 0, `${texte} : rien d'annoncé`);
+  }
+  // part sous 2 % deux passes, au-dessus à la troisième, puis de nouveau dessous : le compte repart de zéro
+  const d = branche({ n: 8, q: 0.05 });
+  passer(d, 2); regler(d, d.branche, 40, 0.31); passer(d, 1); regler(d, d.branche, 40, 0.05);
+  let r = passer(d, 2); assert.equal(declins(r).length, 0, 'deux passes basses après la remontée : pas encore');
+  r = passer(d, 1); assert.equal(declins(r).length, 1, 'trois passes basses de suite : détectée');
+});
+
+// Anneau (§ 3.10.12) : une Boucle qui enferme au moins 3 cellules de mur (drapeau enferme : 'obstacle', ENFERME) ; à 2
+// cellules de mur, l'intérieur fait de tissu, c'est une Boucle simple.
+test('structures : Anneau — une Boucle autour de 3 cellules de mur est un Anneau qui enferme un obstacle ; autour de 2, une Boucle', () => {
+  for (const murs of [3, 2]) {
+    const d = mondeDessin(), c = [40, 30], R = 9, pts = [];
+    for (let k = 0; k < murs; k++) d.monde.mur[c[1] * d.monde.L + c[0] - 1 + k] = 1;
+    for (let k = 0; k <= 48; k++) { const a = 2 * Math.PI * k / 48; pts.push([Math.round(c[0] + R * Math.cos(a)), Math.round(c[1] + R * Math.sin(a))]); }
+    const G = [0, 16, 32].map(k => pts[k]); for (const g of G) grain(d, g[0], g[1]); veine(d, pts, 30, 1); coeur(d, G[0][0], G[0][1]);
+    tissu(d, c[0] - 5, c[1] - 5, c[0] + 5, c[1] + 5);   // l'intérieur : du tissu sans veine, autour des murs
+    const r = passer(d), B = parType(r, 'boucle');
+    assert.equal(B.length, 1, `${murs} murs : une boucle`);
+    if (murs === 3) { assert.equal(B[0].classe, 'anneau'); assert.equal(B[0].a.enferme, 'obstacle'); assert.equal(B[0].a.murs, 3); }
+    else { assert.equal(B[0].classe, 'boucle'); assert.notEqual(B[0].a.enferme, 'obstacle'); assert.equal(B[0].a.murs, 2); }
+  }
+});
