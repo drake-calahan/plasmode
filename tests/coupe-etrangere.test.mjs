@@ -63,11 +63,11 @@ test('J2-08 b : acceptation — un bout à ≤ 2 cellules de ton corps, ou dans 
   couper(trois.monde, seg);
   assert.deepEqual(refus(trois.monde), [11], 'à 3 cellules : refus');
   // dans ton territoire
-  const ter = scene(); ter.monde.territoire[ter.ix(18, 12)] = 1;
+  const ter = scene(); ter.monde.territoire[ter.ix(19, 12)] = 1;   // la case du bout (18,5 ; 12)
   couper(ter.monde, seg);
   assert.deepEqual(refus(ter.monde), [], 'bout dans le territoire du joueur : acceptée');
   // dans ton couloir de Morsure (bit de la souche visée)
-  const cou = scene(); cou.a.couloir[cou.ix(18, 17)] = 1 << 2;
+  const cou = scene(); cou.a.couloir[cou.ix(19, 17)] = 1 << 2;   // la case du bout (18,5 ; 17)
   couper(cou.monde, seg);
   assert.deepEqual(refus(cou.monde), [], 'bout dans un couloir de Morsure du joueur : acceptée');
 });
@@ -143,7 +143,9 @@ test('J2-08 f : cicatrice — aucune naissance à ≤ 3 cellules d\'une cellule 
       assert.equal(permise(s.monde, o, s.ix(18, 18)), false, `${qui} : à 3 cellules de (18, 15), organisme ${o}`);
       assert.equal(permise(s.monde, o, s.ix(23, 15)), true, `${qui} : à 3 cellules de la dernière coupée (20, 15) : ${o}`);
     }
-    assert.equal(permise(s.monde, 1, s.ix(21, 18)), false, `${qui} : (21, 18) à 3 cellules de (20, 15) en diagonale et droit`);
+    // (distance du § 0 en cellules : max + 0,4·min ; (21, 17) est à 2,4 cellules de (20, 15), (21, 18) à 3,4)
+    assert.equal(permise(s.monde, 1, s.ix(21, 17)), false, `${qui} : (21, 17) à 2,4 cellules de (20, 15)`);
+    assert.equal(permise(s.monde, 1, s.ix(21, 18)), true, `${qui} : (21, 18) à 3,4 cellules de (20, 15)`);
     assert.equal(permise(s.monde, 1, s.ix(18, 19)), true, `${qui} : à 4 cellules`);
     s.monde.tic = 459;
     assert.equal(permise(s.monde, 1, s.ix(18, 18)), false, `${qui} : au tic 459`);

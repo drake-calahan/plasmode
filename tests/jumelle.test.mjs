@@ -110,6 +110,7 @@ const NEUFS = [
   ['humeur', m => { m.organismes[1].humeur[0] = -3; }],
   ['epargnee', m => { m.organismes[1].etatJ2.epargnee = true; }],
   ['livre', m => { m.organismes[1].livre[m.organismes[1].liste[0]] = 0.5; }],
+  ['couloir', m => { m.organismes[1].couloir[m.L + 5] = 4; }],
   ['touchees', m => { m.organismes[1].etatJ2.touchees = 2; }],
   ['pasContactSuite', m => { m.organismes[1].pasContactSuite[1] = 4; }],
   ['genome', m => { m.organismes[1].genome[3] = 2; }],

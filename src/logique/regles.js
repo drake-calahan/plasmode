@@ -40,6 +40,7 @@ import { installerAppels } from './appels.js';
 import { installerContacts, etapeContacts, demandeContact, arbitrageNaissance } from './contact.js';
 import { calculerTerritoire, installerTerritoire, pointsTerritoire, facteurTerritoire } from './territoire.js';
 import { humeurFinDePouls } from './humeur.js';
+import { installerCoupes, naissanceCicatrice } from './coupe.js';
 import { effetsDates, accumuler, finDeRonde } from './observateur.js';
 import { calculerApercus } from './apercus.js';
 import { deciderRivale } from './rivales/rivale.js';
@@ -67,13 +68,15 @@ export function installerRegles(monde, options = {}) {
   // (le contact, contact.js, installe ses deux points : la demande dans le système de S et la naissance disputée ; le
   // territoire, territoire.js, la préemption des pointes et l'attrition ; ils ne jouent que dans un lieu ou une scène du
   // J2, acte ≥ 1, deux organismes au moins)
-  installerAppels(monde, { demandeContact, arbitrageNaissance, pointsPointe: pointsTerritoire, facteurEntretien: facteurTerritoire, ...appels });
+  installerAppels(monde, { demandeContact, arbitrageNaissance, pointsPointe: pointsTerritoire, facteurEntretien: facteurTerritoire, naissancePermise: naissanceCicatrice, ...appels });
   installerSol(monde, { ...REGLES, ...regles });
   installerCorps(monde);
   installerPouls(monde);
   installerTransport(monde);
   installerVeines(monde);
   installerIntention(monde);
+  // les coupes du J2 (coupe.js) : cellules coupées, recherche bornée, chute du drapeau entaillee avec son arête
+  installerCoupes(monde);
   installerCroissance(monde);
   installerCoeur(monde);
   installerBilans(monde);

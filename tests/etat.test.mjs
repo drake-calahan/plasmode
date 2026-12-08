@@ -266,12 +266,15 @@ const EXCLUS = [
   ['etatJ2.', 'notion d\'après : état du monde du J2'], ['organismes[].etatJ2.', 'notion d\'après : état d\'un organisme du J2'],
   // (le territoire, règle de la tâche 3 du lot 0a, joue dans la scène de tous les champs, acte I à quatre organismes : il
   // n'est plus une notion d'après, il doit changer)
-  ...['contactN', 'cicatrice', 'entaillee'].map(c => [`champs.${c}`, 'notion d\'après : champ du J2']),
-  ...['humeur', 'livre', 'pasContactSuite', 'genome', 'marques', 'profil'].map(c => [`organismes[].${c}`, 'notion d\'après : champ du J2']),
+  // (la cicatrice, règle de la tâche 4 du lot 0a, suit toute coupe, et la scène en fait : elle doit changer)
+  ...['contactN', 'entaillee'].map(c => [`champs.${c}`, 'notion d\'après : champ du J2']),
+  ...['humeur', 'livre', 'couloir', 'pasContactSuite', 'genome', 'marques', 'profil'].map(c => [`organismes[].${c}`, 'notion d\'après : champ du J2']),
 ];
 const exclu = chemin => {
   // le drapeau sansTache d'un gisement : poserGisement (une règle du J1) en pose un par gisement, il est donc exigé
   if (chemin === 'etatJ2.sansTache') return null;
+  // les lignes de cicatrice (toute coupe, règle de la tâche 4 du lot 0a) : la scène coupe, elles sont donc exigées
+  if (chemin.startsWith('etatJ2.cicatrices[].')) return null;
   if (chemin.startsWith('organismes[].P.') && Object.hasOwn(REGLE_PAR, chemin.slice('organismes[].P.'.length))) return null;
   const e = EXCLUS.find(([p]) => (p.endsWith('.') ? chemin.startsWith(p) : chemin === p));
   return e ? e[1] : null;

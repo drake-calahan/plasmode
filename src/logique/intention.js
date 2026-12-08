@@ -226,13 +226,18 @@ export function remplacerEpingle(monde, org, n, x, y) {
 export function finirVerrous(monde) {
   const tic = monde.tic, O = monde.organismes;
   for (let id = 1; id < O.length; id++) {
-    const J = O[id].etat.jetons;
+    const J = O[id].etat.jetons, J2 = O[id].etatJ2.jetons;
     for (let a = 0; a < J.length; a++) {
       // (chaque champ est lu et le jeton récrit à chaque tour, sans branche : une lecture ou une écriture faite seulement
       // quand un verrou finit, rare, désoptimiserait la fonction ce jour-là)
       const jeton = J[a], etat = jeton.etat, fin = jeton.fin, x = jeton.x, y = jeton.y, type = jeton.type;
-      const finit = (etat === VERROUILLE) & (fin <= tic), libere = finit & (x < 0);
+      // J2 : une immobilisation datée (coupe étrangère 180 tics, Poussée 60 tics ; fin ≥ 0) finit aussi ; celle d'une
+      // Morsure (fin −1) dure tant que son épingle tient. Sa cause (org.etatJ2.jetons) revient à 0.
+      const finitI = (etat === IMMOBILISE) & (fin >= 0) & (fin <= tic);
+      const finit = (etat === VERROUILLE) & (fin <= tic), libere = (finit & (x < 0)) | finitI;
       jeton.etat = libere === 1 ? LIBRE : etat; jeton.fin = libere === 1 ? -1 : fin;
+      const c = J2[a], cause = c.cause, finC = c.fin;
+      c.cause = finitI === 1 ? 0 : cause; c.fin = finitI === 1 ? -1 : finC;
       if ((finit & (x >= 0)) === 1) poserEpingle(monde, O[id], a, x, y, type, fin);
     }
   }

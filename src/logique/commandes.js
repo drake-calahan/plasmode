@@ -9,7 +9,7 @@
 import { executeur, publier, REFUS_COMMANDE_INCONNUE } from './monde.js';
 import { REGLAGES, VERROU_REGLAGE, appliquerReglage } from './parametres.js';
 import { appelerEpingle, leverEpingle, leverTout, remplacerEpingle, rangEpingle, jetonDans, typeDeCible, aPortee, LIBRE, TYPE_GISEMENT, TYPE_ETENDUE } from './intention.js';
-import { couperSegment, projectionCoeur, couperEtranger } from './coupe.js';
+import { couperSegment, projectionCoeur, couperEtranger, cicatriser } from './coupe.js';
 import { pousser as pousserRegle } from './poussee.js';
 import { rendre as rendreRegle } from './rendre.js';
 import { traiter as traiterRegle } from './traiter.js';
@@ -163,6 +163,8 @@ function couper(monde, c) {
   const tStar = projectionCoeur(monde, org, x0, y0, x1, y1), partiel = tStar <= 1 ? 1 : 0;
   const cellules = couperSegment(monde, org, x0, y0, x1, y1, org.P.rayonCoupe, 1, tStar);
   publier(monde, 'coupe', { org: org.id, cellules, x0, y0, x1, y1, partiel });
+  // la cicatrice de toute coupe (cahier du jalon 2, § 3.10.3 ; coupe.js)
+  cicatriser(monde, cellules);
   if (partiel === 1) refuser(monde, c, org.id, 'cœur');
 }
 
