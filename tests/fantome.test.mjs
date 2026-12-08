@@ -301,14 +301,17 @@ test('fantôme, effet direct : bits 0 et 1 du champ 22 publiés au lancement, av
   assert.equal(F.joues, 0, 'aucun tic du fantôme joué');
   ecrireFantome(P, F);
   const { bits, pause, addition } = lireFantome(P);
-  // la même commande dans une copie de la partie, un tic : ce qu'elle ôte et ce qu'elle délie
+  // la même commande dans une copie de la partie : ce qu'elle ôte, au tic de la commande ; ce qu'elle délie, au calcul des
+  // corps suivant (composerCorps, une fois par seconde : 10 tics au plus), hors du corps du cœur du joueur
   const Q = duel(1200); soumettreJoueur(Q, c); avancerPartie(Q, 1, { auDela: true });
-  const q = mondeDe(Q);
+  const q = mondeDe(Q), proprio1 = Uint8Array.from(q.proprio);
+  avancerPartie(Q, 9, { auDela: true });
+  const corpsCoeur = q.corps[q.organismes[1].etat.coeurs[0].cellule];
   let n0 = 0, n1 = 0;
   for (let i = 0; i < m.N; i++) {
     const b = bits[i];
-    if (b & 1) { n0++; assert.equal(avant[i], 1, `bit 0 sur la cellule ${i} : elle était au joueur`); assert.notEqual(q.proprio[i], 1, `bit 0 sur la cellule ${i} : la coupe l'ôte`); }
-    if (b & 2) { n1++; assert.equal(avant[i], 1, `bit 1 sur la cellule ${i} : elle était au joueur`); assert.ok(q.proprio[i] !== 1 || q.tDelie[i] >= 0, `bit 1 sur la cellule ${i} : la coupe la délie`); }
+    if (b & 1) { n0++; assert.equal(avant[i], 1, `bit 0 sur la cellule ${i} : elle était au joueur`); assert.notEqual(proprio1[i], 1, `bit 0 sur la cellule ${i} : la coupe l'ôte`); }
+    if (b & 2) { n1++; assert.equal(avant[i], 1, `bit 1 sur la cellule ${i} : elle était au joueur`); assert.ok(q.proprio[i] !== 1 || q.corps[i] !== corpsCoeur, `bit 1 sur la cellule ${i} : la coupe la délie du corps du cœur`); }
     assert.equal(b & 3 & ((b & 1) << 1), 0, `cellule ${i} : morte ou tombée, pas les deux`);
     assert.equal((b >> 2) & 1, F.region[i] ? 1 : 0, `bit 2 sur la cellule ${i} : la région du fantôme local`);
   }
