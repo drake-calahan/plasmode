@@ -10,7 +10,8 @@
 // rejouée après une défaite. « tache » doit sortir, et « lire » jamais.
 const attendre = ms => new Promise(r => setTimeout(r, ms));
 export default async (a) => {
-  const origine = new URL(await a.eval('location.href')).origin;
+  const ici = new URL(await a.eval('location.href')), origine = ici.origin;
+  const partie2 = ici.searchParams.get('pref') === 'partie2';   // lu avant de naviguer (l'adresse du jeu ne le porte pas)
   const lire = async expr => JSON.parse(await a.eval(`JSON.stringify((${expr}) ?? null)`));
   await a.send('Emulation.setDeviceMetricsOverride', { width: 823, height: 707, deviceScaleFactor: 2, mobile: true });
   await a.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
@@ -20,7 +21,6 @@ export default async (a) => {
     for (let k = 0; k < 40 && !(await a.eval('!!window.__v2')); k++) await attendre(250);
   };
   await aller();
-  const partie2 = new URL(await a.eval('location.href')).searchParams.get('pref') === 'partie2';
   const PARTIE2 = JSON.stringify(['appel', 'deuxJetons', 'atteint', 'lentille', 'tache']);
   await a.eval(partie2 ? `try { localStorage.setItem('plasmode.v2.conseils', ${JSON.stringify(PARTIE2)}); } catch (e) {} 1` : "try { localStorage.removeItem('plasmode.v2.conseils'); } catch (e) {} 1");
   await aller();
