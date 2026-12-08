@@ -210,3 +210,44 @@ test('marques : P_c = obtenues/offertes sur la campagne (0 sans offre), s_c = P_
   assert.equal(ma[0], 1); assert.equal(ma[7], 2);
   rendreTrame(partie, t.buffer);
 });
+
+// Reprise d'un instantané au milieu des suivis des marques (contre-épreuve du lot E, défaut 5) : la Fourche (fait 1), la
+// forme Filet (fait 14), la ronde au Calme (fait 10) et le chemin rouvert (fait 13) sont en cours au tic de l'instantané ;
+// le monde repris donne les mêmes marques aux mêmes tics et la même empreinte, au bit près. Un suivi tenu hors de l'état
+// déclaré (dans monde.travail, par exemple) est perdu à la reprise et fait échouer l'essai.
+test('marques : l\'instantané pris pendant les suivis (Fourche, Filet, ronde, chemin rouvert) reprend au bit près', async () => {
+  const { instantane, restaurer, empreinteMonde } = await import('../src/logique/monde.js');
+  const { T_EMPREINTE } = await import('../src/logique/structures/types.js');
+  const { P_N } = await import('../src/logique/structures/etat.js');
+  const offertes = [1, 10, 13, 14];
+  const A = monde(offertes);
+  // l'état fabriqué de la k-ième fin de pouls depuis le tic 1 859 : Fourche et Empreinte de 8 cellules visibles,
+  // Maillage 0,2 ; 9 gisements reliés, 8 aux fins de pouls 3 à 5 (baisse, puis retour à la 6e : chemin rouvert ; le Filet
+  // tient) ; Calme, sauf à la 2e (Franc : pas de fait 10 sur la première ronde, il vient à la fin de la seconde)
+  const fabriquer = (m, k) => {
+    const org = m.organismes[1], S = org.structEtat, Pi = org.structPistes;
+    S[E_NPISTES] = 2;
+    Pi[P_TYPE] = T_FOURCHE; Pi[P_CONFIRME] = 1; Pi[P_LATENT] = 0; Pi[P_ETEINTE] = 0;
+    Pi[NF + P_TYPE] = T_EMPREINTE; Pi[NF + P_CONFIRME] = 1; Pi[NF + P_LATENT] = 0; Pi[NF + P_ETEINTE] = 0; Pi[NF + P_N] = 8;
+    S[E_TB + M.maillage] = 0.2; S[E_TB + M.gisementsRelies] = k >= 3 && k <= 5 ? 8 : 9;
+    org.etat.cran = k === 2 ? 2 : 1;
+  };
+  const pas = (m, k) => { fabriquer(m, k); aTic(m, 1859 + 60 * k); };
+  const COUPE = 5, FIN = 59;
+  for (let k = 0; k <= COUPE; k++) pas(A.m, k);
+  const E = A.org.etatJ2.evolution;
+  assert.ok(E.fourche >= 0 && E.perte >= 0 && A.org.etatJ2.formes[0] >= 0, 'au tic de l\'instantané : Fourche, chemin rouvert et Filet suivis');
+  assert.equal(E.ronde.calme, 0, 'ronde suivie : un pouls au Franc');
+  assert.equal(marquesVues(A.m).length, 0, 'aucune marque avant l\'instantané');
+  const s = JSON.parse(JSON.stringify(instantane(A.m)));
+  const n0 = A.m.evenements.length;
+  const B = monde(offertes);
+  restaurer(B.m, s);
+  assert.equal(empreinteMonde(B.m), empreinteMonde(A.m), 'empreinte à la reprise');
+  for (let k = COUPE + 1; k <= FIN; k++) { pas(A.m, k); pas(B.m, k); }
+  const vusA = marquesVues(A.m, n0).map(e => [e.fait, e.tic]), vusB = marquesVues(B.m).map(e => [e.fait, e.tic]);
+  assert.deepEqual(vusA.map(v => v[0]).sort((a, b) => a - b), [1, 10, 13, 14], 'les quatre suivis aboutissent');
+  assert.deepEqual(vusA.find(v => v[0] === 10), [10, 5399], 'fait 10 à la fin de la seconde ronde, pas de la première');
+  assert.deepEqual(vusB, vusA, 'mêmes marques aux mêmes tics après la reprise');
+  assert.equal(empreinteMonde(B.m), empreinteMonde(A.m), `même empreinte au tic ${1859 + 60 * FIN}`);
+});
