@@ -18,7 +18,7 @@ const lieu = () => ({
   murs: { boiteRonde: { cx: 20, cy: 20, rayon: 18 } }, depart: { x: 20, y: 20 }, goutte: 40,
   gisements: [
     { numero: 0, x: 20, y: 20, rayon: 2, parCellule: 23, richesse10: 15, odorat: 6 },
-    { numero: 1, x: 30, y: 30, rayon: 2, parCellule: 40, richesse10: 15, odorat: 6 },
+    { numero: 1, x: 25, y: 20, rayon: 2, parCellule: 40, richesse10: 15, odorat: 6 },
   ],
   notions: ['appel'], fin: 9000, objectif: { type: 'flocons', n: 1, exclus: [0] },
   observateur: null, vigilanceDepart: 0, curiositeDepart: 1, zonesCachees: [],
