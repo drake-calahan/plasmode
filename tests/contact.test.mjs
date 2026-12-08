@@ -504,3 +504,30 @@ test('J2-02 b, suivi sur la scène contact : les changements de propriétaire du
   assert.equal(e.fige, calme > 600);
   assert.equal(empreinteMonde(monde), empreinteMonde(jouer(false).monde), 'le suivi ne touche pas la partie');
 });
+
+test('J2-02 b, relevé : deux organismes qui mordent la même souche ont chacun leur couloir — le changement de l\'un ne compte pas pour l\'autre', () => {
+  const r = releverEpisodes([posee(0, 1, 1, 3), posee(0, 2, 1, 3), change(300, 1, 3), change(500, 1, 3), levee(1000, 1, 1), levee(1000, 2, 1)]);
+  assert.deepEqual(r.episodes.map(resume), [[1, 1, 3, 0, 1000, 2, 500, false, false], [2, 1, 3, 0, 1000, 0, 1000, true, false]]);
+  assert.deepEqual(r.figes.map(e => e.org), [2]);
+});
+
+test('J2-02 b, suivi : rien n\'est écrit dans le monde — monde.travail (clés et contenu), monde.evenements, l\'instantané et l\'empreinte égaux avec et sans suivi', () => {
+  const jouer = suivre => {
+    const { monde, orgs: [a] } = sceneContact({ graine: 2, morsure: [0, 0] });
+    poserMorsure(monde, a, 35, 10, 2);
+    const suivi = suivre ? creerSuiviEpisodes(monde) : null;
+    for (let t = 0; t < 400; t++) { avancer(monde); if (suivre) suivreEpisodes(suivi, monde); }
+    if (suivre) { cloreSuivi(suivi, monde); assert.ok(suivi.evenements.length > 2); }
+    return monde;
+  };
+  const avec = jouer(true), sans = jouer(false);
+  assert.deepEqual(Object.keys(avec.travail).sort(), Object.keys(sans.travail).sort());
+  for (const k of Object.keys(sans.travail)) {
+    const x = avec.travail[k], y = sans.travail[k];
+    if (ArrayBuffer.isView(x)) assert.ok(Buffer.from(x.buffer, x.byteOffset, x.byteLength).equals(Buffer.from(y.buffer, y.byteOffset, y.byteLength)), k);
+    else if (typeof x !== 'object' || x === null) assert.equal(x, y, k);
+  }
+  assert.deepEqual(avec.evenements, sans.evenements);
+  assert.deepEqual(instantane(avec), instantane(sans));
+  assert.equal(empreinteMonde(avec), empreinteMonde(sans));
+});
