@@ -8,6 +8,8 @@
 // - Elle ne lit que ses cellules révélées : changer une cellule cachée ne change aucune de ses décisions (J2-12 e).
 // - À H ≤ −5, ses candidats de Morsure se restreignent aux 4 cibles les plus proches de ta cellule de cœur la plus proche.
 import test from 'node:test';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { creerMonde, avancer, empreinteMonde, instantane, restaurer, arete, VX, VY } from '../src/logique/monde.js';
 import { passeStructures, lireStructures } from '../src/logique/structures/index.js';
@@ -19,7 +21,7 @@ import { appelerEpingle, TYPE_GISEMENT } from '../src/logique/intention.js';
 import { GENRES_INTENTION as G } from '../src/logique/trame-format.js';
 import { DONNEES_RIVALES } from '../src/logique/rivales/donnees.js';
 import { estimer, preparerEstimateurs } from '../src/logique/rivales/estimateurs.js';
-import { deciderRivale, utilite, poidsRivale, candidatsRivale, listeCandidats, choisirCandidat, estRivale, sortDuCoeur, genresChauffes } from '../src/logique/rivales/rivale.js';
+import { deciderRivale, deciderRivales, PHASE_RIVALES, utilite, poidsRivale, candidatsRivale, listeCandidats, choisirCandidat, estRivale, sortDuCoeur, genresChauffes } from '../src/logique/rivales/rivale.js';
 
 const pres = (a, b, quoi) => assert.ok(Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b)), `${quoi} : ${a} au lieu de ${b}`);
 const W = DONNEES_RIVALES.azur.poids;
@@ -85,7 +87,11 @@ test('rivale : agit si et seulement si max U > 0, une action au plus, et c\'est 
   assert.equal(b.azur.etatJ2.feuille.genre, 0);
 });
 
-test('rivale : une rivale seulement (souche d\'Azur ou drapeau rivale) ; décision au tic ≡ 2o (mod 10)', () => {
+// (refondu, décision 44 du directeur, § 0.9 : « les rivales décident toutes au même tic sur l'état figé, puis leurs actions
+// s'appliquent dans l'ordre des indices » ; l'ancienne règle, la décision de la rivale o au tic ≡ 2o, donnait ici le tic ≡ 4
+// pour Azur, organisme 2 ; la règle neuve, proposée par le lot R (lot-r.md, § 9, point 2), est le tic ≡ 2 pour toutes, et
+// dans duelMiroir à deux rivales, les deux feuilles s'écrivent aux mêmes tics)
+test('rivale : une rivale seulement (souche d\'Azur ou drapeau rivale) ; toutes les rivales décident au même tic, ≡ 2 (mod 10) (décision 44)', () => {
   const { monde, joueur, azur } = monde0({ notions: ['appel'] });
   assert.equal(estRivale(monde, joueur.id), false); assert.equal(estRivale(monde, azur.id), false, 'sans cellule');
   bloc(monde, azur, 20, 18, 24, 22);
@@ -95,7 +101,18 @@ test('rivale : une rivale seulement (souche d\'Azur ou drapeau rivale) ; décisi
   for (let t = 0; t < 40; t++) { avancer(monde); if (monde.travail.estim) vus.add(monde.travail.estim.tic); }
   const tics = [...vus];
   assert.ok(tics.length >= 3);
-  assert.ok(tics.every(t => t % 10 === 4), `tics de décision ${tics}`);
+  assert.equal(PHASE_RIVALES, 2);
+  assert.ok(tics.every(t => t % 10 === PHASE_RIVALES), `tics de décision ${tics}`);
+  // deux rivales : leurs feuilles s'écrivent aux mêmes tics, ceux ≡ 2
+  const { monde: d, orgs } = duelRivales();
+  const ecrites = [[], []];
+  for (let t = 0; t < 30; t++) {
+    for (const o of orgs) o.etatJ2.feuille.U = NaN;
+    avancer(d);
+    orgs.forEach((o, k) => { if (!Number.isNaN(o.etatJ2.feuille.U)) ecrites[k].push(d.tic - 1); });
+  }
+  assert.deepEqual(ecrites[0], ecrites[1], 'les deux rivales décident aux mêmes tics');
+  assert.ok(ecrites[0].length >= 2 && ecrites[0].every(t => t % 10 === PHASE_RIVALES), `tics ${ecrites[0]}`);
 });
 
 test('rivale : télégraphe de Morsure — épingle montrée 60 tics, revalidée à tEffet ; refusée, son refus est publié', () => {
@@ -337,7 +354,7 @@ test('rivale : symétrie — à un état miroir, la décision de l\'organisme 1 
 // horizontal en y = 22 (caché) et 9 branches de veine vers le bas (x = 24, 32, …, 88), chacune finie par un grain en
 // y = 37 : sa partie basse et son grain sont révélés à Azur, un bloc de y = 40 à 52. Chaque branche est un Pont du joueur
 // pour la passe des structures. Son territoire est posé à la main (6 rangées libres au-dessus d'elle) là où `territoire(x)`.
-function scenePonts({ omis = null, territoire = () => true, coeur = null, notions = ['coupe'] } = {}) {
+function scenePonts({ omis = null, territoire = () => true, coeur = null, notions = ['coupe'], connecteur = false } = {}) {
   const monde = creerMonde({ largeur: 110, hauteur: 64, graine: 1, nutriments: 2, notions });
   installerRegles(monde, { structures: {} });
   const J = creerCorps(monde, { nom: 'joueur', joueur: true, surcharges: { Dmax: 400 } }), A = creerCorps(monde, { nom: 'azur' });
@@ -360,6 +377,9 @@ function scenePonts({ omis = null, territoire = () => true, coeur = null, notion
     poserGisement(monde, { k: 0, x, y: 37, rayon: 2, quantite: 50, richesse: 1.5, odorat: 0 });
     for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (dx * dx + dy * dy <= 4) vivant(J, x + dx, 37 + dy);
   }
+  // (option connecteur : une veine vue en y = 30 entre les branches x = 24 et x = 32 ; avec le tronc caché en y = 22, elle
+  // ferme un cycle qui passe par des cellules vues et des cellules cachées)
+  if (connecteur) veine(24, 30, 32, 30, 60);
   for (let y = 40; y <= 52; y++) for (let x = 10; x <= 100; x++) vivant(A, x, y);
   for (let y = 34; y <= 39; y++) for (let x = 10; x <= 100; x++) if (monde.proprio[y * L + x] === 0 && territoire(x)) monde.territoire[y * L + x] = A.id;
   for (let k = 0; k < 40; k++) { monde.tic += 10; passeStructures(monde); monde.evenements.length = 0; }
@@ -507,4 +527,99 @@ test('rivale : après l\'effet d\'une Morsure revalidée, une Morsure au plus re
   const t = azur.etatJ2.telegraphes.filter(x => x.genre === G.morsure);
   assert.ok(t.length <= 1, `${t.length} Morsures en attente`);
   for (const x of t) assert.equal(x.tEffet, 124);
+});
+
+// ---------------------------------------------------------------- second passage du J2 (08/12) : décision 44 et mineurs
+// de la contre-épreuve du lot R (docs/v2/j2/contre-r.md : N1, N2, D9r)
+
+// Décision 44 : deciderRivales joue, au même tic, (1) les échéances des télégraphes de chaque rivale, dans l'ordre des
+// indices ; (2) la décision de chaque rivale, sur l'état figé (aucune action n'est appliquée avant que toutes aient
+// décidé) ; (3) les actions, dans l'ordre des indices. L'essai écoute les exécuteurs de commandes et les événements : un
+// refus d'échéance est publié avant toute décision, et la première commande jouée vient après les deux décisions.
+test('rivales : deciderRivales — échéances, puis toutes les décisions sur l\'état figé, puis les actions dans l\'ordre des indices (décision 44)', () => {
+  const { monde, orgs } = duelRivales(); avancer(monde);
+  for (let g = 0; g < monde.etatJ2.sansTache.length; g++) monde.etatJ2.sansTache[g] = 1;
+  monde.tic = 12;
+  // une Morsure de la rivale 2 vient à échéance sur une cellule qui n'est pas à sa cible : son refus est publié
+  const l = orgs[1].etatJ2.telegraphes[0];
+  l.genre = G.morsure; l.x = 5; l.y = 5; l.cible = 1; l.tEffet = 12;
+  for (const o of orgs) o.etatJ2.feuille.U = NaN;
+  const ecrites = () => orgs.map(o => !Number.isNaN(o.etatJ2.feuille.U));
+  const journal = [];
+  for (const type of Object.keys(monde.executeurs)) {
+    const f = monde.executeurs[type];
+    monde.executeurs[type] = (m, c) => { journal.push(['commande', c.org, ...ecrites()]); return f(m, c); };
+  }
+  const pousser = monde.evenements.push;
+  monde.evenements.push = function (e) { if (e.type === 'refus') journal.push(['refus', e.org, ...ecrites()]); return pousser.call(this, e); };
+  const s = new Int32Array(8 * 5);
+  const n = deciderRivales(monde, s);
+  monde.evenements.push = pousser;
+  assert.equal(n, 2, 'les deux rivales agissent');
+  assert.deepEqual(journal[0], ['refus', 2, false, false], 'le refus de l\'échéance vient avant toute décision');
+  const commandes = journal.filter(j => j[0] === 'commande');
+  assert.ok(commandes.length >= 2, `commandes ${JSON.stringify(journal)}`);
+  for (const c of commandes) assert.deepEqual(c.slice(2), [true, true], 'chaque action vient après les deux décisions');
+  assert.deepEqual(commandes.map(c => c[1]), [...commandes.map(c => c[1])].sort((a, b) => a - b), 'actions dans l\'ordre des indices');
+  // la sortie : une ligne de 8 par organisme (genre, x, y, cible, tEffet, x1, y1, acte), images miroir l'une de l'autre
+  assert.ok(s[8] > 0 && s[8] === s[16], 'même genre');
+  assert.equal(s[9], 119 - s[17], 'x ↔ 119 − x'); assert.equal(s[10], s[18]);
+});
+
+// Contre-épreuve du lot R, N1 : un cycle du joueur fermé par des cellules cachées (la veine vue de y = 30 et le tronc caché
+// de y = 22). Lire les cellules cachées dans la recherche des points d'articulation ôterait les cellules vues de ce cycle
+// des coupes candidates ; ôter une cellule cachée du tronc (28, 22) ouvre le cycle sans rien changer de ce que voit Azur.
+test('rivale : un cycle du joueur fermé par des cellules cachées — ôter une cellule cachée du cycle ne change aucune décision (J2-12 e, N1)', () => {
+  const jouer = omis => {
+    const { monde, A } = scenePonts({ omis, connecteur: true });
+    if (omis !== null) assert.equal(A.revele[omis[1] * monde.L + omis[0]], 0, `(${omis}) cachée à Azur`);
+    for (let x = 24; x <= 32; x++) assert.equal(A.revele[30 * monde.L + x], 1, `(${x}, 30) vue`);
+    const res = [JSON.stringify(coupes(monde, A.id))];
+    for (let t = 4; t < 200; t += 10) {
+      monde.tic = t; const s = sortie(); deciderRivale(monde, A.id, s);
+      res.push([...s].join(','), A.etatJ2.feuille.U, [...A.etatJ2.feuille.g].join(','));
+    }
+    return res;
+  };
+  const ref = jouer(null);
+  assert.ok(JSON.parse(ref[0]).length >= 4, 'des coupes candidates');
+  assert.deepEqual(jouer([28, 22]), ref, 'cellule cachée (28, 22) du cycle ôtée');
+});
+
+// Contre-épreuve du lot R, N2 : à tEffet, les échéances sont revalidées et jouées avant la décision du tic ; la décision voit
+// donc le monde où la Morsure est partie, et peut en télégraphier une nouvelle au tic même, d'effet à tEffet + 60.
+test('rivale : à tEffet, la Morsure part avant la décision du tic, qui peut en télégraphier une nouvelle d\'effet à tEffet + 60 (N2)', () => {
+  const { monde, joueur, azur } = monde0({ notions: ['morsure'] });
+  bloc(monde, azur, 10, 10, 12, 12);
+  bloc(monde, joueur, 13, 11, 13, 11);
+  azur.etatJ2.prise = 100; monde.contactN[11 * monde.L + 12] = 3; monde.tic = 4;
+  assert.equal(deciderRivale(monde, azur.id, sortie()), G.morsure);
+  monde.evenements.length = 0; monde.tic = 64;
+  const s = sortie();
+  assert.equal(deciderRivale(monde, azur.id, s), G.morsure, 'une nouvelle Morsure au tic de l\'effet');
+  assert.equal(s[4], 124);
+  const t = azur.etatJ2.telegraphes.filter(x => x.genre === G.morsure).map(x => x.tEffet);
+  assert.deepEqual(t, [124], 'la Morsure d\'effet 64 est partie, une seule attend, d\'effet 124');
+  assert.ok(monde.evenements.some(e => e.type === 'telegraphe' && e.org === azur.id && e.tEffet === 124));
+});
+
+// Contre-épreuve du lot R, D9r (§ 8 : aucune allocation dans un tic hors des événements) : une décision qui calcule tous
+// ses candidats et ne publie aucun événement n'alloue rien (processus à part, tests/aides/allocations-rivale.mjs).
+test('rivale : une décision sans événement n\'alloue rien (1 000 décisions après 6 000 de chauffe, processus à part ; D9r)', () => {
+  const r = spawnSync(process.execPath, ['--expose-gc', '--no-concurrent-recompilation', fileURLToPath(new URL('./aides/allocations-rivale.mjs', import.meta.url))], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const l = JSON.parse(r.stdout.trim().split('\n').pop());
+  assert.equal(l.evenements, 0, JSON.stringify(l));
+  assert.ok(l.genre > 0, `la décision choisit une action : ${JSON.stringify(l)}`);
+  assert.equal(l.ramassages, 0, JSON.stringify(l));
+  assert.ok(l.nouveaux <= 0, JSON.stringify(l));
+});
+
+// Décision 44 (seconde moitié) : la scène duelMiroir pose sansTache = 1 pour tous ses gisements (les taches floues, tirées
+// du numéro du gisement, ne sont pas symétriques, et le flair les vise : lot-r.md, § 9, point 3).
+test('rivales : duelMiroir pose sansTache = 1 pour tous ses gisements (décision 44)', () => {
+  const { monde } = sceneDuelMiroir({ graine: 1 });
+  const st = monde.etatJ2.sansTache, n = monde.etat.gisements.length;
+  assert.ok(n >= 7);
+  for (let g = 1; g < n; g++) assert.equal(st[g], 1, `gisement ${g}`);
 });

@@ -15,7 +15,9 @@
 //   5 un devore { org : souche 2, par : 1 } de ce tic ; 17 un epargne { org : souche 2, par : 1 } de ce tic ;
 //   6 evolution.morsure ≥ 100 S (le compte des S pris par Morsure, que la règle du contact doit tenir : au directeur) ;
 //   8 au moins 90 % des gisements du lieu révélés au joueur ;
-//   9 une exploratrice seule atteint un gisement : aucune source dans l'état (au directeur), jamais vrai ici ;
+//   9 une exploratrice seule atteint un gisement : evolution.exploration ≥ 1 (le compte des cellules nées d'une
+//     exploratrice, pointe non dirigée, sur une cellule d'un gisement, que la croissance du lot 0a tient et déclare,
+//     corps.js ; décision 45) ;
 //   10 une ronde entière (ses 30 fins de pouls) au Calme (cran 1) avec au moins 3 gisements reliés ;
 //   11 au tic de la victoire, aucune coupe du joueur dans le lieu (evolution.coupes, tenu par commandes.js) ;
 //   12 sur une ronde entière, cœur repu (sucre) à chaque fin de pouls et Pertes < 10 % du revenu (termes du bilan) ;
@@ -43,6 +45,9 @@ const FORME_FAIT = [14, 15, 16];
 const PART_TRONC = TYPES[T_TRONC].attributs.indexOf('part');
 
 // tampons (alloués une fois par monde, au premier appel dans un lieu qui offre des faits)
+/** Alloue les tableaux de travail des marques (au chargement du lieu, par installerEvolution ; idempotente). */
+export function installerMarques(monde) { travail(monde); }
+
 function travail(monde) {
   const T = monde.travail;
   if (T.mqVrais === undefined) {
@@ -105,7 +110,8 @@ function finDePouls(monde, org, E, J, V) {
   if (dep >= 0 && dep < 0.55) V[4] = 1;
   // 6 : Morsure
   if (E.morsure >= 100) V[6] = 1;
-  // 9 : une cellule née d'une exploratrice sur un gisement (source : croissance.js, décision 45)
+  // 9 : une exploratrice seule atteint un gisement : une cellule née d'une exploratrice sur un gisement (source :
+  // evolution.exploration, croissance.js, décision 45)
   if (E.exploration >= 1) V[9] = 1;
   // 8 : gisements révélés
   const R = monde.etat.gisementsReveles, bit = 1 << (org.id - 1);

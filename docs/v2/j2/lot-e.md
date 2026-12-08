@@ -271,3 +271,86 @@ sauté, affaibli ni renommé.
 
 `npm run verifier` : « documents : 6 actes, un épilogue, 23 lieux, tableau des actes à jour ; vérification :
 145 fichiers, syntaxe correcte ».
+
+## 11. Second passage du J2 (08/12)
+
+Commits : 57b319e (essais, avant le code), 868b687 (correction d'un essai neuf, ci-dessous), 8ea22e7 (code), acc711b
+(critère des 900 s). Fichiers : src/logique/evolution/apercus-cartes.js, pioche.js, marques.js, expression.js ;
+tools/alleles.mjs ; tests/apercus-cartes.test.mjs, marques.test.mjs, expression.test.mjs, alleles-metabolisme.test.mjs
+(neuf) ; docs/v2/j2/alleles.md, assets/pioche/chiffres.json.
+
+### 11.1 Fait
+
+- **Décision 47, progression.** La progression du fantôme de carte quitte `etatJ2.pioche.progression` : elle est tenue
+  dans `monde.travail.progressionCarte` et lue par `progressionCarte(monde)` (apercus-cartes.js). Elle n'entre plus dans
+  l'empreinte (essai : empreinte inchangée pendant le calcul et après un fantôme fini). Le champ de corps.js reste déclaré
+  et vaut 0 ; pioche.js ne l'écrit plus.
+- **Décision 47, Métabolisme.** `critereMetabolisme(sauvage, allele)` et `GAIN_METABOLISME = 0.15` (tools/alleles.mjs,
+  exportés ; le mode ligne de commande ne tourne plus à l'import) : gain = moyenne des différences appariées / moyenne du
+  sauvage apparié, min et max des écarts relatifs par graine, verdict sur 20 graines appariées. Résultat sur 8ea22e7
+  (20 graines, 9 000 tics, joueur scripté) : **Fermentation tenu par la matière, +19,67 % [+4,58 % ; +39,20 %]** (cellules
+  +7,97 % [−11,99 % ; +24,44 %]) ; **Charognard manque**, identique au sauvage graine à graine. Publié dans alleles.md et
+  chiffres.json (clé critere900).
+- **Fait 9** : `if (E.exploratrice >= 1) V[9] = 1` (marques.js). La source (compte déclaré
+  `etatJ2.evolution.exploratrice`, incrémenté à la naissance d'une cellule d'exploratrice élue sur un gisement non vide)
+  est au lot 0a.
+- **Comptage des faits offerts (B3bis)** : essai neuf (quatre faits offerts, dix fins de pouls, un Épargner) qui lit le
+  profil (offertes une seule fois, obtenues) et le champ 33. Sous la mutation B3bis (`E.offertes === 0` → `>= 0`),
+  il échoue (vu : 14 passent, 4 échouent dans marques.test.mjs, dont lui).
+- **Mineur 8** : `installerEvolution(monde)` (expression.js, idempotente) alloue les tableaux de travail de l'onde et
+  des marques (`installerMarques`, marques.js) et une réserve de 2 × ORGANISMES_MAX jeux ; la première expression y prend
+  ses deux jeux. Mutation (jeuListe crée toujours un tableau neuf) : l'essai neuf et l'essai « ni prix copié ni liste
+  neuve » échouent.
+- **Suivi de la Fourche** : déjà déclaré (`evolution.fourche`, corps.js) ; l'essai de 0307c04 (instantané pendant les
+  suivis) passe toujours. Faits 6, 13, 15, 16 : les scènes du premier passage restent ; la source du fait 6
+  (`evolution.morsure`, règle du contact) est au lot 0a.
+
+### 11.2 Essais vus en échec avant le code
+
+Sur 57b319e (essais seuls) : apercus-cartes.test.mjs et expression.test.mjs ne chargent pas (progressionCarte et
+installerEvolution absents), alleles-metabolisme.test.mjs non plus (critereMetabolisme absent) ; dans marques.test.mjs,
+l'essai du fait 9 échoue. L'essai du comptage passait déjà (le code est juste) et n'échoue que sous B3bis (ci-dessus).
+
+### 11.3 Essais refondus (règle retirée par la décision 47)
+
+- « fantôme de carte : 10 pouls dans la jumelle, … ; progression publiée » devient « … ; progression publiée hors de la
+  partie (décision 47) » : l'ancienne assertion `m.etatJ2.pioche.progression === r.progression` devient
+  `progressionCarte(m) === r.progression` et `pioche.progression === 0`, empreinte inchangée.
+- « fantôme de carte : un toucher pendant le calcul l'annule sans trace ; … » (titre inchangé) : les lectures de
+  `pioche.progression` deviennent `progressionCarte(m)` ; l'empreinte est désormais inchangée aussi pendant le calcul.
+- Preuve : sur le code d'avant, le fichier ne charge pas ; avec la progression réécrite dans pioche.progression,
+  l'assertion `pioche.progression === 0` échoue.
+
+### 11.4 Écarts
+
+1. 868b687 corrige un essai neuf de 57b319e : le lieu « non offert » de l'essai du fait 9 offrait le fait 8, qui vaut
+   dans le lieu fabriqué (gisements tous révélés) ; il offre le fait 2. De même l'essai du comptage offre le fait 9
+   au lieu du 8. Aucun seuil ni règle changé.
+2. Un essai reste rouge jusqu'au lot 0a : « fantôme de carte : la trame republiée pendant le calcul montre la progression
+   au champ 30 (décision 47) » (trame.js lit encore `Pi.progression`).
+3. Les clés t300, t600, t900 de chiffres.json restent celles du premier passage ; seul critere900 est neuf (8ea22e7).
+
+### 11.5 Branchements dus au lot 0a (fichiers non touchés)
+
+- trame.js : `ac[AC_PROGRESSION] = progressionCarte(monde)` (import depuis evolution/apercus-cartes.js) ; corps.js peut
+  alors retirer `pioche.progression` de l'état déclaré.
+- corps.js : `exploratrice: 0` dans `etatJ2.evolution` ; croissance.js : `+1` à la naissance d'une cellule dont la mère
+  est l'exploratrice élue de son bloc, sur une cellule d'un gisement non vide (fait 9).
+- regles.js : `installerEvolution(monde)` dans installerRegles (mineur 8).
+- contact.js : `E.morsure` (S pris par Morsure) pour le fait 6.
+
+### 11.6 Mesures et suites
+
+- Parties de Métabolisme : six tranches de 10 graines lancées ensemble sous `nice -n 19`, environ 2 min de mur, sous
+  charge.
+- `nice -n 19 npm test` sur acc711b : 1 005 essais, 984 passent, 21 échouent (le détail est au § 11.6 de lot-r.md : 3
+  essais en attente de 0a, 18 échecs déjà là au départ, hors des fichiers de R et de E). `npm run verifier` : « 159
+  fichiers, syntaxe correcte ».
+
+### 11.7 Au directeur
+
+1. Charognard manque le critère des 900 s (gain nul, identique au sauvage) : proposition, vérifier que la place de
+   référence produit des détritus avant tout recalage, puis la ligne Allèles du § 2.4.
+2. Lecture du gain apparié (moyenne des différences / moyenne du sauvage, et non moyenne des gains relatifs) : à
+   confirmer ; les deux lectures donnent ici le même verdict pour Fermentation (min +4,6 % ; la matière gagne sur
+   chaque graine).

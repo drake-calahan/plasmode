@@ -82,19 +82,26 @@ export function majSites(monde, X) {
 /** État des sites pour l'organisme en cours : vivant (matière restante), touché (une cellule de l'organisme). */
 export function etatSites(monde, X) {
   const { siteDeb, siteCells, gVivant, gTouche, gNoeud } = X, proprio = monde.proprio, id = X.id, K = monde.K, reserve = monde.reserve;
+  // (chaque cellule de site est notée nourrie ou non, au tampon de la passe : fragments lit cette note, un entier, au lieu
+  // de relire les réserves, des décimaux qu'elle mettait en boîte quand elle tournait dans l'interpréteur ; essai R2
+  // « fragments », contre-épreuve du lot 0b du jalon 2, défaut 1)
+  const nourrie = X.celNourrie, nourrieSt = X.celNourrieSt, st = X.stPasse;
   for (let s = 0; s < X.nSites; s++) {
     let reste = 0, t = 0;
     for (let k = siteDeb[s]; k < siteDeb[s + 1]; k++) {
-      const c = siteCells[k];
-      for (let q = 0; q < K; q++) { const v = reserve[q][c]; if (v > 0) reste += v; }
+      const c = siteCells[k]; let nc = 0;
+      for (let q = 0; q < K; q++) { const v = reserve[q][c]; if (v > 0) { reste += v; nc = 1; } }
+      nourrie[c] = nc; nourrieSt[c] = st;
       if (proprio[c] === id) t = 1;
     }
     gVivant[s] = reste > 0 ? 1 : 0; gTouche[s] = t; gNoeud[s] = -1;
   }
 }
 
-/** La cellule c porte-t-elle encore de la matière (tous nutriments) ? */
-export function celluleNourrie(monde, c) {
+/** La cellule c porte-t-elle encore de la matière (tous nutriments) ? (Une cellule de site : sa note de la passe,
+ *  posée par etatSites ; une autre : ses réserves, relues.) */
+export function celluleNourrie(monde, c, X = null) {
+  if (X !== null && X.celNourrieSt[c] === X.stPasse) return X.celNourrie[c] === 1;
   const K = monde.K, reserve = monde.reserve;
   for (let q = 0; q < K; q++) if (reserve[q][c] > 0) return true;
   return false;

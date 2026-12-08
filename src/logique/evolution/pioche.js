@@ -58,7 +58,7 @@ export function ouvrirPioche(monde) {
     } else { C.locus = -1; C.allele = -1; C.greffe = 0; }
   }
   let tirees = 0; for (let i = 0; i < CARTES_MAX; i++) tirees += Pi.cartes[i].locus >= 0 ? 1 : 0;
-  Pi.perte = perte; Pi.focus = -1; Pi.progression = 0; Pi.etat = 1;
+  Pi.perte = perte; Pi.focus = -1; Pi.etat = 1;   // la progression du fantôme : progressionCarte (décision 47)
   calculerApercusCartes(monde);
   publier(monde, 'piocheOuverte', { cartes: tirees });
 }

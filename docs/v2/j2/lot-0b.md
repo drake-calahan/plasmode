@@ -309,3 +309,435 @@ J1. La contre-épreuve a fait aussi M3b (rejeu du journal J1-01, `tests/arene.te
 
 Commits de cette correction : 664eb77, 48a81fe, 75b0c8a, a160da7, 461b2fe, 2b9fc13, ab12eb9, 5efb130, et celui de ce
 rapport.
+
+## 10. Second passage, 08/12 : R2 (décision 48)
+
+Travail demandé, et rien d'autre : bissection de la régression R2 entre `1b9b754` et la tête, cause corrigée, puis 30
+essais de suite sous charge. Branche j2-structures, avancée par avance rapide à `ccbe6de` (j2 après la fusion de tous
+les lots). Toutes les mesures sont **sous charge** (machine de 4 cœurs partagée ; charge sur une minute donnée).
+
+### 10.1 Commande de la boucle de 30 (publiée)
+
+`npm test` entier tourne en boucle dans une autre copie (extraite par `git archive <commit> | tar -x -C <autre copie>`)
+pendant que l'essai R2 est lancé 30 fois de suite dans la copie de travail :
+
+```bash
+#!/bin/bash
+# boucle.sh <copie de travail> <autre copie> [N=30] [motif]
+COPIE=$1; AUTRE=$2; N=${3:-30}; MOTIF=${4:-une partie neuve}
+setsid bash -c "cd '$AUTRE'; while :; do nice -n 19 npm test >/dev/null 2>&1; done" & CH=$!
+trap "kill -- -$CH 2>/dev/null" EXIT
+sleep 20
+cd "$COPIE"; ko=0
+for k in $(seq 1 $N); do
+  L=$(cut -d' ' -f1 /proc/loadavg)
+  O=$(nice -n 19 node --test --test-name-pattern="$MOTIF" tests/structures-moteur.test.mjs 2>&1)
+  R=$(echo "$O" | grep -E "^# (pass|fail)" | tr '\n' ' ')
+  echo "$O" | grep -q "^# fail 0" || ko=$((ko+1))
+  echo "essai $k charge $L : $R"
+done
+echo "échecs : $ko sur $N"
+```
+
+### 10.2 Bissection
+
+Critère de la bissection : la partie de l'essai R2 (le script `PARTIE` de tests/structures-moteur.test.mjs, 1 000
+passes, mêmes drapeaux du moteur), jouée 10 fois de suite par commit, sous charge (`npm test` en boucle dans une autre
+copie et deux parties tracées en même temps) ; on compte les parties où une passe sans événement alloue après la 300e.
+Les commits de code du lot entre `1b9b754` et `6c5c32b` :
+
+| commit | contenu | parties qui allouent | charge |
+|---|---|---|---|
+| `1b9b754` | base | **0 sur 10** | 11 à 14 |
+| `e540083` | R8, R3 | **0 sur 10** | 11 à 14 |
+| `6b3d1ff` | Veine en déclin | **2 sur 10** (53 et 48 passes, 15 312 et 12 672 octets) | 13,9 |
+| `163f59c` | champ 32 | **4 sur 10** | 12,5 à 13,1 |
+| `d48c9a0` | normale sans trigonométrie | **5 sur 10** | 12,5 à 13,6 |
+| `75b0c8a` | copie de `lier` par mots de 16 bits | **0 sur 10** | 11 à 14 |
+
+La régression naît à `6b3d1ff` (Veine en déclin) et disparaît à `75b0c8a`. Preuves de la cause :
+
+- **Déterministe** : la même partie avec `--turbo-filter=-lier` (le moteur n'a pas le droit de compiler `lier`) alloue à
+  chaque commit jusqu'à `d48c9a0` (de 177 à 208 passes, de 57 376 à 67 056 octets ; 190 passes et 61 248 octets à la
+  base `1b9b754`), et n'alloue plus rien à `75b0c8a` ni à `6c5c32b`. Le danger existait donc à la base ; la Veine en
+  déclin (`6b3d1ff`) a créé le chemin qui le déclenche dans la partie de l'essai (la naissance des Veines en déclin de la
+  passe 446, déjà décrite au § 9.1).
+- **Contre-preuve** : `6b3d1ff` avec le seul correctif de `75b0c8a` (suivi.js, travail.js) appliqué : `--turbo-filter=-lier`
+  n'alloue plus (0 passe), et **0 partie sur 10** sous charge.
+
+La cause est donc celle du § 9.1, corrigée par `75b0c8a` et gardée par l'essai déterministe `R2 : la passe n'alloue rien
+après la 300e même quand le moteur ne compile pas la copie des attributs (lier)` (vu en échec à `664eb77`). Ce passage
+ne change aucun fichier de code : il n'y avait plus rien à corriger qu'une mesure montre.
+
+### 10.3 R2 à la tête (`ccbe6de`) : 30 sur 30, deux fois
+
+| série | commande | résultat | charge |
+|---|---|---|---|
+| 1 | `boucle.sh <copie de travail> <autre copie> 30` | **0 échec sur 30** | 4,0 à 17,0 |
+| 2 | idem, pendant que tournaient aussi les 120 parties tracées de 10.4 | **0 échec sur 30** | 13,1 à 26,4 |
+
+### 10.4 Le reste rare du § 9.1 (16 ou 32 octets par passe, passes 407 à 514)
+
+- **Chasse.** 120 parties de l'essai à la tête, tracées (`--trace-deopt --trace-opt`), deux à la fois, sous charge
+  (`npm test` en boucle dans une autre copie ; charge 6,2 à 26,4) : **aucune n'alloue** après la 300e. Avec les deux
+  séries de 10.3, cela fait 180 parties sans un octet à la tête ; le § 9.1 en voyait une sur 40 environ, et je ne l'ai
+  plus vu.
+- **Mécanisme, reproduit autrement.** Le drapeau du moteur `--concurrent-recompilation-delay=<ms>` (retard artificiel des
+  compilations en tâche de fond) imite un compilateur affamé par la charge. Sans retard, la tête n'alloue rien ; avec
+  `--no-concurrent-recompilation` (compilation immédiate) non plus, et aucune désoptimisation n'a lieu après la 300e
+  passe. À 50 ms, la tête et la base allouent toutes deux (base `1b9b754` : 93 passes ; `6c5c32b` : 94 et 44 ; tête :
+  de 39 à 516 passes sur 596). `--trace-concurrent-recompilation` y montre la cause : la file des
+  compilations (8 places) est pleine, des fonctions de la passe (`passeOrganisme`, `extraire`, `empreintes`, `avancees`,
+  `deltas`, `faces`…) voient leur compilation remise à plus tard, et tournent sans code compilé, donc mettent leurs
+  décimaux en boîte, jusqu'à leur prochaine demande. C'est un retard de compilation imposé, non un défaut du code : il
+  frappe la base comme la tête, et la tête ne le montre pas sous la charge réelle mesurée ici.
+
+### 10.5 Essais, npm test, npm run verifier
+
+- Aucun essai neuf : aucune ligne de code n'a changé ; l'essai qui garde la cause existe (`664eb77`, vu en échec).
+- `nice -n 19 npm test` à `ccbe6de` avant ce passage (363 s sous charge) : 963 essais, 945 réussis, **18 échecs**. Les
+  quatre de la dette (décision 31 : coupe d'une vraie boucle, famine graines 1 à 5 et 1 à 20, trésor à deux nutriments)
+  et quatorze hors de ce lot, nés de la fusion : contact (J2-01 a, b, c, d, f ; souche touchée ; instantané au contact),
+  J2-08 h (brèche), marques (faits 17 et 5, deux essais), J2-04 a et b (« des tics ≡ 1 où le contact tue (0) », « des pas
+  de contact (0) » : la scène contact n'a plus de contact, fichiers de 0a), adaptateur et pilote (peau). Aucun n'est dans
+  src/logique/structures/ ni dans ses essais.
+- Fin de passage, avec ce rapport (le code est celui de `ccbe6de`) : `nice -n 19 npm test` (311 s sous charge, charge
+  6,7 à 11,2) : 963 essais, 945 réussis, **les mêmes 18 échecs** (n° 142 à 145, 147 à 149, 193, 195, 254, 255, 521,
+  528, 603, 604, 629, 630, 932), aucun sauté ni à faire ; les deux essais de tests/structures-moteur.test.mjs passent.
+  `nice -n 19 npm run verifier` : « 156 fichiers, syntaxe correcte ».
+
+### 10.6 Au directeur
+
+1. **R2.** Bissection faite, cause (`lier`, `6b3d1ff`) démontrée et corrigée (`75b0c8a`), 30 sur 30 deux fois à la tête
+   sous `npm test` en parallèle. Proposition : tenir R2 pour établi, la contre-épreuve rejouant `boucle.sh`.
+2. **Fragilité de fond.** Le « zéro allocation après la 300e passe » dépend de la vitesse de compilation du moteur
+   (10.4) ; une machine plus chargée encore peut le faire échouer, à la base comme à la tête. Proposition : ne rien
+   recaler, et si l'échec revient, le traiter comme `lier` : trouver la fonction remise à plus tard (journal
+   `--trace-concurrent-recompilation`), la rendre insensible à l'étage du moteur, et garder la correction par un essai
+   `--turbo-filter=-<fonction>`.
+3. **Les quatorze échecs hors dette de `ccbe6de`** (10.5) appartiennent à 0a (contact), à L ou E (marques, brèche) et à P
+   (adaptateur, pilote). Proposition : les renvoyer à ces lots ; ce passage n'y touche pas.
+
+## 11. Troisième passage, 08/12 : tâche 4, l'observateur (§ 7.3, J2-14)
+
+Travail demandé, et rien d'autre : la tâche 4 du lot 0b (§ 3.10.10 ; J2-14 et la règle de J2-15). Essais écrits
+d'abord et commis (`1d596cd`), code ensuite (`92256ea`). Mesures de temps **sous charge** (machine de 4 cœurs partagée).
+
+### 11.1 Ce qui est fait
+
+- **src/logique/observateur.js** (la souche du lot 0a remplacée). Exports : `OBSERVATEUR` (ronde 1 800, 64 lignes de
+  structures, couloir 15, genres scalpel 1 et laborantin 2), `octant(dx, dy)` (signes et comparaison de |dx|, |dy|, sans
+  angle ; (0, 0) dans l'octant 0), `facteurLampe(monde, i)` (1 hors lampe, sinon fu10/10), `installerObservateur(monde)`,
+  `configurerObservateur(monde, donnees, { vigilanceDepart, refLieu, sansIntervention })` (données du § 4.3 et du § 4.5
+  validées, RangeError sinon), `lireAccumulateurs(monde)` (données simples, hors du tic), et les trois étapes déjà
+  nommées par 0a : `effetsDates` (étape 3), `accumuler` et `finDeRonde` (étape 15).
+- **État neuf, déclaré** : `monde.etatJ2.observateur` (points, niveau, plafond, finRonde, annonces, réglages du lieu,
+  accumulateurs : lignes de structures `sType/sNum/sSomme`, `gisements`, `octants`, `extraction`, `poussee`) ; champs
+  `lampe` (Uint8 par cellule, vivant) et `qmFige` (par arête, −1 par défaut) ; compte `sorti` dans `matiere()`.
+  `monde.travail.observateur` ne garde que des tableaux de calcul refaits à chaque tic.
+- **Scalpel** : cible = argmax de Σ|Qm| sur la ronde parmi les Ponts et Troncs visibles et vivants du joueur ; zone de 3
+  cellules fixée à l'annonce (la puce, puis l'alternance arrière/avant sur la chaîne de l'empreinte, cœurs sautés) ;
+  prélèvement à la fin de la ronde suivante (tissu, stock mobile, réserve, chantier vers `sorti[k]` et vers Pertes,
+  mucus, `cicatriser` de rayon 3 pendant 360 tics) ; au tic 3 599 le prélèvement passe avant l'annonce suivante.
+- **Laborantin** : la lampe annoncée tombe à la fin de r + 1 (fu = fu10/10 sur les cellules du joueur des deux octants,
+  `duree` tics) ; points ← floor(points/2) + floor(100·n/(12·max(Σn, refLieu))) + floor(extraction/30/25) +
+  4·devoresAPorter (remis à 0) ; niveau = min(floor(points/seuilNiveau), plafond) ; au niveau 1 une lampe est annoncée
+  sur la paire d'octants voisins de plus grande extraction autour de `coeurs[0]`.
+- **Poussée** : un couloir (plus court chemin du § 0, pas 5 et 7, du cœur à l'épingle, élargi de 15) dont chaque arête
+  compte le |Qm| figé au départ, rendu à la fin de la Poussée.
+- **sansIntervention** (option d'essai de J2-15) : annonces et points inchangés, rien prélevé ni éclairé, aucun événement
+  `intervention`.
+- **regles.js** (fichier de 0a ; le point d'appel `facteurEntretien` est nommé au § 3.11, ligne « tissu.js, 8 … 0b
+  (lampe) ») : `installerObservateur` après `installerBilans`, et `facteurTerritoireEtLampe` = territoire × lampe à la
+  place de `facteurTerritoire`.
+- **tests/etat.test.mjs** (0a/0b) : `champs.lampe` et `champs.qmFige` rangés parmi les notions d'après du J2 de la scène
+  du J1, comme `contactN` et `entaillee` (la scène ne configure aucun observateur ; observateur.test les voit changer).
+  **docs/v2/modele.md** : ligne du compte `sorti` (modele.test l'exige).
+
+### 11.2 Essais vus en échec
+
+- `1d596cd` (essais seuls, code souche) : `node --test tests/observateur.test.mjs` échoue à l'import (« does not provide
+  an export named 'OBSERVATEUR' ») : 1 échec, 0 réussi. C'est le seul échec vu avant le code.
+- Après le code, deux défauts de l'aide `jouer` de l'essai (elle relisait la liste cumulée des événements à chaque tic,
+  que la boucle du jeu vide, partie.js) : corrigée pour vider la liste après chaque tic, comme partie.js ; l'essai de la
+  Poussée lit donc l'événement `poussee` dans le rappel du tic. Aucune assertion n'a été affaiblie.
+- **Mutations, vues en échec** : (1) accumulateurs gardés dans `monde.travail` (copie profonde au premier usage) : l'essai
+  « état déclaré » échoue ; (2) lampe débranchée de `facteurEntretien` : l'essai neuf « la lampe coûte du tissu » (partie
+  jouée, branche `sansIntervention` sur le même journal) échoue avec des pertes égales (149,24104000330817 des deux
+  côtés). Le code est rendu après chaque mutation.
+- Échecs nés puis réparés dans npm test : n° 282 (etat.test, `champs.lampe`, `champs.qmFige` ne changent pas dans la
+  scène du J1) et n° 539 (modele.test, « compte sorti ») : voir 11.1.
+
+### 11.3 Mesures
+
+- `node --test tests/observateur.test.mjs` : 16 essais, 16 réussis ; 13,3 s, 13,2 s et 13,7 s (charge 2,7 à 1,4). Les
+  plus longs : état déclaré (harnais de prises à 1 790 et 3 590, 6,6 s), zéro allocation (processus à part, 2,1 s),
+  parties jouées laborantin et scalpel (1,4 s chacune avant l'essai neuf de la lampe).
+- Zéro allocation (`node --expose-gc --no-concurrent-recompilation tests/aides/allocations-observateur.mjs`, 2 000 appels
+  après 4 000 de chauffe, deux fois, sous `nice -n 19`) : scalpel `nouveaux 0, ramassages 0` ; laborantin `nouveaux 0,
+  ramassages 0`.
+- Matière à 1e-12 à chaque tic des deux parties jouées (laborantin jusqu'à 3 700, scalpel jusqu'à 3 700) : tenue.
+
+### 11.4 Écarts
+
+1. **Coût de J2-14** : le cahier dit « npm test, 4 s » ; le fichier prend environ 13 s sous charge, dont 6,6 s pour
+   l'essai d'état déclaré et 2,1 s pour l'essai d'allocation, qu'exigent les règles de travail et non J2-14 ; aucun
+   seuil n'est recalé.
+2. **J2-14 (f)** (Dévorer porté sur une campagne fabriquée) n'est pas joué ici : il revient à L (« L pour (f) »). La
+   règle (4 × devoresAPorter, puis 0) est gardée par l'essai des gains.
+3. **Surcoût de la lampe** : il passe par `facteurEntretien`, qui multiplie le dépérissement du tissu (tissu.js) ; ce
+   surcoût est donc rangé en Recyclé et en Pertes au bilan, non sur la ligne Entretien que J2-15 nomme (annexe A).
+4. **Le chargeur des lieux** (charger.js, lot L) n'appelle pas encore `configurerObservateur` : hors d'un essai,
+   aucun lieu n'a d'observateur.
+
+### 11.5 Au directeur
+
+1. **Ligne du surcoût de la lampe** (11.4, 3). Proposition : garder le point d'appel du § 3.11 (une seule voie pour le
+   territoire et la lampe) et faire compter par J2-15 la part de Pertes et de Recyclé que la lampe ajoute (la différence
+   avec la branche `sansIntervention`, que l'essai neuf mesure déjà) ; sinon, ajouter un cumul `entretienLampe` au
+   bilan (tâche de 0a).
+2. **Appel de `configurerObservateur`** (11.4, 4). Proposition : L l'appelle dans charger.js avec les données
+   `observateur` du lieu, `vigilanceDepart` et `refLieu` du § 4.5, après la création des organismes et avant
+   `devoresAPorter` (partie.js le pose déjà ensuite).
+3. **Champs de la trame** : trame.js (0a) écrit encore 0 pour la part, l'extraction et les gains dans l'en-tête du
+   champ 26. Proposition : 0a les lit dans `lireAccumulateurs` et `etatJ2.observateur` à la trame.
+4. **Coût de J2-14** (11.4, 1). Proposition : compter J2-14 à 4 s pour les essais 1 à 13 du fichier et ranger l'état
+   déclaré et l'allocation dans le budget des essais d'état, sans rien raccourcir.
+5. **Choix de lecture** (en tête d'observateur.js) : identité d'une structure = son numéro ; départage à somme égale par
+   rang de type (tronc avant pont) puis numéro ; structure « vivante » = piste visible dont toutes les cellules sont au
+   joueur ; matière d'une cellule prélevée en Pertes avec mucus ; extraction = perte du sol entre l'étape 3 et l'étape
+   15 ; couloir élargi de 3 cellules de chaque côté. Proposition : les confirmer ou les trancher autrement.
+
+### 11.6 npm test, npm run verifier
+
+- Base (`e827a34`, avant les essais de ce passage) : `nice -n 19 npm test` : 963 essais, 945 réussis, 18 échecs
+  (ceux du § 10.5).
+- Premier passage avec le code : 979 essais, 959 réussis, 20 échecs : les 18 de la base, plus n° 282 (etat.test) et
+  n° 539 (modele.test), réparés (11.2).
+- `92256ea` : `nice -n 19 npm test` (236 s sous charge, charge 2,6 à la fin) : 979 essais, **961 réussis, 18 échecs**,
+  les mêmes que la base (n° 142 à 145, 147 à 149, 193, 195, 254, 255, 521, 528, 619, 620, 645, 646, 948 ; numéros
+  décalés de 16 par les essais neufs) : les quatre de la dette (coupe d'une vraie boucle, famine graines 1 à 5 et 1 à
+  20, trésor à deux nutriments) et les quatorze hors de ce lot du § 10.5 (contact, brèche, marques, J2-04 a et b,
+  adaptateur, pilote). Aucun essai sauté ni à faire ; les 16 essais de tests/observateur.test.mjs passent.
+- `npm run verifier` : « 156 fichiers, syntaxe correcte ».
+
+## 12. Quatrième passage, 08/12 : tâches 5, 6 et 7 (§ 7.3)
+
+Travail demandé, et rien d'autre : les aperçus des réglages et le premier passage de J2-25 (tâche 5), les replis en
+option (tâche 6), les premiers passages sur 20 graines (tâche 7), publiés sans valeur de verdict (§ 0.6, décision 22 ;
+décision 48 : les tâches 4 à 7 se font maintenant). Essais écrits d'abord, vus en échec et commis avant le code. Toute
+mesure de temps est **sous charge** (machine partagée de 4 cœurs, charge 0,5 à 4,8 pendant ce passage).
+
+Commits : `621e231` et `0e2d4f1` (essais des aperçus), `2be33c2` (aperçus), `2bfdd6b` (tools/apercus.mjs), `0da61d7`
+(essais des replis), `0a2d52d` (replis), `a1f9597` et `2bca9f5` (essais de Murray), `fd4a9df` (tools/murray.mjs),
+`a25d9db` (tools/premiers-passages.mjs), `3f6ad24` (docs), `affc7a8` (aperçus en noyaux, correction d'allocation).
+
+### 12.1 Ce qui est fait
+
+- **Tâche 5, src/logique/apercus.js** (la souche remplacée). Exports : `APERCUS` (longueurs 293, 387, 554 ; fu 1, 1,
+  1,15 ; blocs 0, 16, 12 ; Gardes 0,45, 0,6, 0,8), `AP_TAILLE` (28), `installerApercus`, `apercusOuverts`,
+  `calculerApercus(monde, o, sortie)`. À chaque fin de pouls, pour l'organisme 1 et seulement quand une notion cran,
+  curiosite ou garde est ouverte : entretien des veines et du tissu du pouls, aperçus du cran, de la Curiosité (et
+  exploratrices prévues) et de la Garde, écrits au champ 29 (colonnes 6 à 19). État neuf déclaré : le champ d'organisme
+  `apercus` (Float64Array(28), j2 : l'empreinte ne le compte que s'il a servi) ; `monde.travail.apercus` n'en est qu'une
+  copie, refaite par `apresRestauration` et `apresCopie`. Les calculs sont faits par quatre noyaux qui ne lisent que des
+  tableaux et des entiers passés en arguments, chauffés une fois par processus (voir 12.2).
+- **regles.js** (fichier de 0a, une ligne) : `monde.travail.apercus = new Float32Array(24)` remplacé par
+  `installerApercus(monde)`. Aucun autre fichier de 0a touché.
+- **tools/apercus.mjs** : J2-25, premier passage sur la place de référence (joueur scripté), un état par graine au pouls
+  tiré p = 5 + hash32(graine, 25) mod 45, une branche de 600 tics par réglage et par valeur, sans autre commande.
+- **Tâche 6, src/logique/structures/replis.js** : `appelsReplis(options, cadre)` ; `cadre.N` fait créer les tableaux de
+  l'échange tournant au chargement ; `moyeu` : la règle est livrée (`masqueMoyeu(monde, org, masque)`), mais aucun point
+  d'appel du § 3.11 ne la porte dans l'étape des veines : l'option allumée lève une RangeError (12.5, 6) ; `etalee` n'est
+  pas codée (12.4, 3).
+- **Tâche 7** : `tools/murray.mjs` (J2-22 : `alphaMurray`, `jonctionsMurray`, `murrayMonde`, extraction à part sur un
+  travail, un état et un masque copiés : la partie n'en est pas touchée) ; `tools/premiers-passages.mjs --cadran`
+  (J2-16, J2-17, J2-18 b, J2-22) et `--scenes` (J2-18 a et c, J2-19 a, J2-21), `--agreger`.
+- **Docs** : docs/v2/modele.md § 3.13 (aperçus) ; docs/v2/structures.md § 13.6 (cadre, moyeu, etalee).
+
+### 12.2 Essais vus en échec
+
+- `621e231` : tests/apercus.test.mjs échoue à l'import (APERCUS absent). `0e2d4f1` : l'essai du champ 29 déplacé sur
+  duelMiroir (la place de référence de partie.js n'ouvre que appel et visee, donc aucun réglage) et la vue lue par
+  `creerLecteur().lire()` ; aucune assertion changée.
+- Mutation : l'état des aperçus gardé dans `monde.travail` : l'essai d'état déclaré (prises 1 230 et 1 290, restauration
+  et copie) échoue.
+- `0da61d7` (rejoué par `git worktree`, `--test-name-pattern=repli`) : 5 réussis, 2 échecs, les deux essais neufs qui
+  portent du code neuf (tableaux créés au chargement ; règle de moyeu) ; les deux autres essais neufs (veine coudée,
+  option veines dans l'étape) gardent un comportement déjà là : la mutation M10 de l'échange tournant fait échouer
+  celui de la veine coudée.
+- `a1f9597` : tests/murray.test.mjs échoue à l'import (tools/murray.mjs absent). Avec le code, l'essai des jonctions
+  échouait (5 jonctions au lieu de 1) : le graphe dessiné de l'essai partageait ses bouts, qui devenaient des nœuds de
+  degré 3. `2bca9f5` donne à chaque bout son segment ; les assertions sont inchangées.
+- **Né de ce passage puis corrigé** : tests/tic.test.mjs, les deux essais d'allocation (« aucun ramassage, le tic seul
+  alloue moins de 16 Ko hors de ses événements »), échouent à `2be33c2` et passent à `0e2d4f1` (vu par `git worktree`) :
+  `calculerApercus`, jouée une fois par pouls, était désoptimisée (« code dependencies ») puis interprétée, et
+  l'interpréteur mettait en boîte ses nombres à virgule. Mesures `node --expose-gc tools/alloc.mjs --chauffe 2000 --tics
+  5000 --profil 0` : exploration graine 8, tic seul 312 octets à `0e2d4f1`, 71 352 à `2be33c2`, 312 à `affc7a8` ;
+  partie graine 1, objets jeunes de la partie entière 417 096, 1 616 688 (un ramassage), 418 808 (aucun). Une première
+  chauffe sur un petit monde ne suffisait pas (désoptimisée à nouveau) ; les noyaux sur tableaux, si.
+
+### 12.3 Mesures (premier passage, sans valeur de verdict)
+
+Toutes sur 20 graines (1 à 20), sous `nice -n 19`, joueur scripté de la scène. Fichiers bruts hors du dépôt (scratchpad).
+
+- **J2-25** (`node tools/apercus.mjs --graines 1-10` et `11-20`, `--agreger`), 180 cas, rejoué après `affc7a8` (mêmes
+  comptes ; les aperçus changent au plus de 1e-15 en relatif, ordre des sommes par blocs) : cas tenus cran 1 : 0/20,
+  cran 2 : 3/20, cran 4 : 14/20 ; Curiosité 0, 1, 2 : 0/20 chacune ; Garde 0,45 : 4/20, 0,6 : 3/20, 0,8 : 16/20. Écart
+  relatif médian (aperçu − mesure)/|mesure| : −0,34, −0,22, −0,03 ; −0,43, −0,32, −0,28 ; +0,47, −0,21, 0,00. Seuil (95 %
+  par réglage et par valeur) non tenu. Lecture : les états tirés sont en pleine croissance, l'entretien mesuré sur les
+  10 pouls de la branche dépasse de 20 à 40 % celui du pouls de l'état ; le puits de la Garde 0,45 est surestimé (le
+  cœur tire moins quand φ baisse : effet d'équilibre). Environ 15 s par 10 graines.
+- **J2-16** (`node tools/arene.mjs --critere 28 --graines 1-20`, 61 s ; identique, graine par graine, à
+  `premiers-passages.mjs --cadran`) : Calme ponts 0,983, boucles 0,05 ; Franc ponts 0,985, boucles 0,05 ; Fort ponts 1,
+  boucles 0. Lu contre les seuils : Calme ≥ 0,95 tenu ; Franc ≥ 1 boucle manqué ; Fort ≥ 3 boucles et ponts ≤ 0,85
+  manqué.
+- **J2-17** (`node tools/premiers-passages.mjs --cadran --graines 1-5` à `16-20`, quatre commandes de 1 à 2,5 min, deux
+  en parallèle ; 120 parties de 6 000 tics, 3,9 s en moyenne) : revenu cumulé sans coupe Calme 131 771, Fort 184 562,
+  (R_Calme − R_Fort)/R_Fort = −28,6 % (seuil +10 %, 0 graine sur 20 au-dessus) ; avec coupes Calme 115 602, Fort
+  167 690, (R_Fort − R_Calme)/R_Calme = +45,1 % (seuil +15 %, 20 graines sur 20). 180 coupes demandées, 180 sur un Pont
+  visible. (b) Calme, pont principal coupé au tic 3 000 : plus longue suite de pouls à −30 % ou pire, moyenne 1,55
+  pouls (seuil 5 ; de 0 à 3 par graine). Aucune partie perdue.
+- **J2-18 b** (mêmes parties, Franc, 6 000 tics) : 81 Boucles, vie médiane 470 tics (seuil 900), 22 Boucles à 900 tics
+  ou plus, la plus longue 2 680 ; une graine sans Boucle.
+- **J2-22** (`murrayMonde` au tic 3 000 des parties du Franc ; `node tools/murray.mjs --graines 1-3` rend les mêmes
+  valeurs) : 13 jonctions retenues dans 11 graines, 10 sans changement de signe sur [1, 6] ; 3 graines ont un α
+  (4,11 ; 3,28 ; 4,33) ; médiane des graines 4,11 (seuil 2,5 à 3,3 ; non jugeable : 3 graines).
+- **J2-18 a, c ; J2-19 a ; J2-21** (`node tools/premiers-passages.mjs --scenes --graines 1-10` et `11-20`, 6 000 tics) :
+
+  | scène | J2-18 a : part ≥ 300 tics | J2-18 c : suivies ≥ 300, instant médian | J2-19 a : retours / Troncs | J2-21 : graines à ≥ 2, 4, 6 types (1 200, 3 000, 4 800) |
+  |---|---|---|---|---|
+  | reference (partie) | 831/1 135 = 0,732 | 831, tic 2 821 | 23/176 = 0,131 | 20, 20, 2 sur 20 |
+  | jeu | 797/987 = 0,807 | 797, tic 2 691 | 18/171 = 0,105 | 20, 19, 5 sur 20 |
+  | obstacle | 681/881 = 0,773 | 681, tic 2 556 | 8/163 = 0,049 | 20, 19, 4 sur 20 |
+
+  Lu contre les seuils : J2-18 a (80 %) tenu sur jeu seulement ; J2-19 a (≤ 0,2) tenu partout ; J2-21 (80 % des
+  graines) tenu à 1 200 et 3 000, manqué à 4 800 (moyennes 4,8, 5,05, 4,8 types).
+- **J2-43d** (`node tools/cout-structures.mjs`, 3 essais) : gélose de 2 225 cellules, moyenne 0,668 ms, pire 1,027 ms
+  (cibles 1,5 et 5) ; graphe maillé de 9 845 cellules au pas 5, moyenne 3,41 ms, 99e centile 6,47 ms (cibles 4 et 10) ;
+  partie de référence 0,254 ms en moyenne. Tenu ; le repli « passe étalée » n'est pas déclenché.
+
+### 12.4 Écarts
+
+1. **J2-25** manqué au premier passage (12.3) ; aucun seuil recalé.
+2. **J2-16, J2-17, J2-18 b, J2-22** lus manqués en partie au premier passage du joueur scripté ; décision 22 : aucun
+   repli n'est ouvert par ce passage, le verdict est à L, avec l'expert.
+3. **`etalee`** n'est pas codée : il lui faudrait un état intermédiaire déclaré sur 10 tics, et J2-43d tient.
+4. **`moyeu`** : la règle est livrée et essayée, son branchement attend un point d'appel dans veines.js (lot 0a).
+5. **Notion coupe** : `premiers-passages.mjs` l'ouvre dans les parties `--cadran` (l'arène coupe, pas le joueur).
+6. Un corps sans cellule garde ses derniers aperçus (`calculerApercus` ne fait rien quand n = 0).
+
+### 12.5 Au directeur
+
+1. **Choix des aperçus** (en tête d'apercus.js) : le partage veines / tissu au prorata de Σu1·vol·s et Σu0·m·s à la fin
+   du pouls (vérifié à 1–2 % près contre l'exact par tic) ; cX = cellules gagnées / max(1, pointes + exploratrices) ;
+   puits sur les cœurs hors détresse et hors repu ; nutriment 0 ; rien quand aucun réglage n'est ouvert (l'Éveil garde
+   l'empreinte du J1). Proposition : les confirmer.
+2. **Colonnes 0 à 5 du champ 29** (tableau de bord) : personne ne les remplit. Proposition : 0a les écrit dans trame.js
+   depuis `tableauDeBord`.
+3. **Place de référence de partie.js** : n'ouvre aucun réglage ; J2-25 a donc été joué en ouvrant les notions dans
+   l'outil. Proposition : une option `notions` de la scène, ou ouvrir cran, curiosite et garde quand `joueur` est vrai.
+4. **J2-25 en croissance** : les états tirés au pouls 5 à 49 sont en croissance. Proposition : que L tire les états
+   des lieux 2 à 4 comme prévu et, si l'écart demeure, que l'aperçu du cran et de la Curiosité projette la croissance
+   (entretien × n_fin/n) ; la Garde 0,45 mesurée sur l'équilibre.
+5. **Pouls tiré** 5 + hash32(graine, 25) mod 45 (Choix). Proposition : le confirmer.
+6. **Point d'appel du moyeu** : `masqueDescente(monde, org, sortie Uint8Array(4N))` dans veines.js (lot 0a), appelé une
+   fois par organisme avant la descente, neutre par défaut ; kDown/3 sur les arêtes marquées.
+7. **`etalee`** : ne la coder que si J2-43d casse sur la machine de L.
+8. **Ligne de regles.js** touchée (12.1).
+9. **Coupe de l'arène** (J2-17) : direction du squelette par l'axe principal des cellules de l'empreinte à au plus 3
+   cellules de la puce ; Σ flux du Pont échantillonné tous les 10 tics. Proposition : les confirmer pour l'arène de L.
+10. **Murray** : nœud de gisement exclu, nœud à boucle sur soi exclu, jonction sans changement de signe comptée à part.
+    Proposition : les confirmer.
+
+### 12.6 npm test, npm run verifier
+
+- `nice -n 19 node --test` sur les 116 fichiers d'essais en trois tranches (chacune sous 3 minutes ; 1 min 55, 2 min 35,
+  1 min 59) : 331 + 333 + 329 = **993 essais, 975 réussis, 18 échecs**, les mêmes que la base : les quatre de la dette
+  (coupe d'une vraie boucle, famine graines 1 à 5 et 1 à 20, trésor à deux nutriments) et les quatorze hors de ce lot
+  (contact J2-01 a, b, c, d, f, souche touchée, instantané du contact ; brèche J2-08 h ; marques 17 et 5, deux essais ;
+  J2-04 a et b ; adaptateur ; pilote). Aucun essai sauté ni à faire ; les 14 essais neufs de ce passage (7 aperçus,
+  4 replis, 3 Murray) passent.
+- `npm run verifier` : « 159 fichiers, syntaxe correcte ».
+
+## 13. Corrections après contre-épreuve (docs/v2/j2/contre-0b.md, c688ab8)
+
+Chaque défaut a été rejoué ; tout ce qui suit vient de commandes lancées dans ce passage. Temps et séries mesurés
+**sous charge** (charge de la machine 5,4 à 11,6 pendant les séries).
+
+### 13.1 Défaut 1 (bloquant) : R2, la passe allouait encore après la 300e
+
+- **Reproduit** : la signature « 267 passes, 6 144 octets » revient avec `--concurrent-recompilation-delay=15` (environ
+  une partie sur deux ou trois). Cause, vue par `--trace-opt` et `--trace-turbo-inlining` : `auCentre` (extraction.js)
+  était compilée avant `tracer` et n'y était pas fondue ; elle rendait un décimal mis en boîte, 16 octets par lien
+  direct cellule-nœud vers site (premier à la passe 407). Seconde signature « 39 passes, 12 736 octets » (passes
+  697–714, 898–912, 968–984) : `fragments` (tissus.js), rendue à l'interpréteur au premier fragment d'une partie,
+  mettait en boîte la position copiée et le décimal lu par `celluleNourrie`.
+- **Essais d'abord** (tests/structures-moteur.test.mjs), rendus déterministes par `--turbo-filter=-<fonction>` :
+  `tracer` non compilée, vu en échec « 98 passes sur 261, 2 048 octets » (67542c4) ; `fragments` non compilée, vu en
+  échec « 165 passes sur 596, 19 520 octets » (677a02c).
+- **Correction à la racine** : 64c2ccc, la longueur au centre est calculée dans `sectionSegment` (marque entière
+  `AU_CENTRE = -1`, plus de fonction rendant un décimal) ; aa029df, `fragments` copie la position par mots de 16 bits
+  (vues `cSx16`, `cSy16` de travail.js) et lit la cellule nourrie notée par `etatSites` au tampon de la passe
+  (`celNourrie`, `celNourrieSt`, remis à zéro avec `gMarque` au tour du tampon dans installation.js).
+- **Mêmes structures** : sonde d'empreinte identique avant et après (graine 7 : 136 événements, 409465514 ; graine 3 :
+  129, 3864690842).
+- **Vérifié** : structures-moteur.test 6/6 ; délai imposé 15 ms : 0 partie sur 16 en défaut ; délais 5 à 35 ms : 0 ;
+  série sous vraie charge (copie git-archive, commandes du § 10.1, npm test tournant à côté) : **64/64**, au-delà des
+  30/30 de la décision 48.
+- **Résidu** (au directeur) : à 40–50 ms de délai imposé seulement, des allocations reviennent parfois dans des
+  fonctions froides (isthmes, 16 octets par passe via `X.biomasse` ; chemins changés, 32 à 128 octets). À 50 ms la base
+  1b9b754 allouait aussi (§ 10.4). Non corrigé ici : jamais vu sans délai imposé ; docs/v2/structures.md § 13.5 le dit.
+
+### 13.2 Défaut 2 : J2-15 (règle), la lampe
+
+- **Reproduit** à l'identique, tic 4 200, avec − sans lampe : entretien −1,725, pertes +5,330, recyclé +7,995 (et
+  extrait −3,537, construit +8,134). Le `facteurEntretien` multiplie la résorption des tissus dans tissu.js (fichier
+  de 0a) : le surcoût part en Pertes et Recyclé, non en Entretien.
+- **Non corrigé** : le cahier se contredit (§ 3.11 : facteurEntretien sur l'entretien des structures ; § 3.10.11 et
+  J2-15 : surcoût lu dans la ligne Entretien) et tissu.js n'est pas à 0b (décision 26 h). J2-15 (règle) est donc coté
+  **« en attente d'arbitrage »**, non « atteint ». Propositions : (a) J2-15 lit la différence Pertes + Recyclé ; ou
+  (b) 0a cumule un `entretienLampe` affiché dans Entretien.
+
+### 13.3 Défaut 3 : npm test
+
+- `nice -n 19 node --test` en 8 tranches (chacune sous 3 minutes) : **1 008 essais, 987 réussis, 21 échecs**, aucun
+  sauté ni à faire. Les 4 de la dette (décision 31) : coupe d'une vraie boucle, famine graines 1–5 et 1–20, trésor à
+  deux nutriments. Les 17 autres, aucun dans un fichier de 0b : contact J2-01 a, b, c, d, f, souche touchée,
+  instantané (0a) ; J2-04 a et b (scène contact de 0a) ; brèche J2-08 h ; marques 17 et 5, deux essais (E/L) ;
+  adaptateur et pilote de peau-souches (P) ; fantôme de carte champ 30 dans apercus-cartes (E) ; rivale, deux essais
+  (R : tic ≡ 2, duelMiroir sansTache). Les trois de plus qu'au § 12.6 viennent des lots R et E (fba6e57).
+  Non corrigés ici : fichiers d'autres lots (§ 7.1, décision 26 h) ; J2-04 à rejouer quand la scène contact refera
+  contact.
+- `npm run verifier` : « vérification : 159 fichiers, syntaxe correcte ».
+
+### 13.4 Défaut 4 : C5, l'accumulateur de J2-14 (b)
+
+- Essai neuf (tests/observateur.test.mjs, 443dd5f) : sur le couloir d'une Poussée, chaque arête compte son |Qm| figé
+  au départ (qmFige à 0,5 trois tics : 3 × 0,5 × paires ; à 0 : rien ne bouge ; rendu à −1 : + la somme attendue). Il
+  passe sur le code et échoue sur la mutation C5 (« T1 : 372 contre 93 ») : c'était un trou d'essai, non de code.
+
+### 13.5 Défaut 5 : replis moyeu et etalee
+
+- La règle du moyeu (`masqueMoyeu`) est codée et essayée (structures.test, « replis : règle de moyeu ») ; son point
+  d'appel `masqueDescente` est dans veines.js, fichier de 0a (décision 26 h) : au directeur (§ 12.5, point 6).
+- `etalee` n'est pas codée : le cahier ne dit ni comment l'entrelacer avec les passes de plusieurs organismes qui
+  partagent X, ni ce qu'elle voit des structures ; J2-43d tient sous charge, le repli n'est pas déclenché. Au
+  directeur, proposition inchangée (§ 12.5, point 7).
+
+### 13.6 Défaut 6 : essais commis après le code dans l'historique
+
+- Reconnu ; l'historique n'est pas réécrit (jamais de réécriture ni de poussée). La preuve par mutation M-b a été
+  reproduite par la contre-épreuve. Ce passage-ci commet chaque essai avant son code (67542c4, 677a02c avant 64c2ccc,
+  aa029df).
+
+### 13.7 Défaut 7 : coût de l'observateur
+
+- Mesuré sous charge (10,4) : observateur.test 17,3 s, dont état déclaré 7,86 s, allocation 2,19 s, configuration et
+  import 1,54 s, partie du laborantin 3,08 s, scalpel 1,43 s, Poussée 0,56 s, le reste sous 0,11 s. Aucun seuil touché.
+  Au directeur : proposition de l'auteur, J2-14 compte les essais 1 à 13.
+
+### 13.8 Commits de ce passage
+
+67542c4, 677a02c (essais R2), 64c2ccc, aa029df (code R2), 443dd5f (essai C5), puis ce rapport avec
+docs/v2/structures.md § 13.5.

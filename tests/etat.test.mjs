@@ -271,6 +271,9 @@ const EXCLUS = [
   // (rendue, drapeau d'une branche rendue, § 3.10.5, lot 0a, tâche 6 : la scène ne Rétracte rien ; tests/rendre.test.mjs
   // le garde, et tests/jumelle.test.mjs l'exige dans l'instantané et l'empreinte)
   ['champs.rendue', 'notion d\'après : Rétracter, champ du J2'],
+  // les champs de l'observateur du J2 (lot 0b, tâche 4) : la scène ne configure aucun observateur (configurerObservateur,
+  // appelé par un lieu du J2) ; tests/observateur.test.mjs voit la lampe s'allumer et le couloir de la Poussée se figer
+  ...['lampe', 'qmFige'].map(c => [`champs.${c}`, 'notion d\'après : champ de l\'observateur du J2']),
   ...['humeur', 'livre', 'couloir', 'pasContactSuite', 'genome', 'marques', 'profil'].map(c => [`organismes[].${c}`, 'notion d\'après : champ du J2']),
   // compteurs des types de structures du J2 (la Veine en déclin, lot 0b du J2, tâche 2) : la scène n'en confirme aucune ;
   // tests/structures-suivi.test.mjs les voit changer (J2-20 c)

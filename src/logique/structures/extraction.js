@@ -367,8 +367,11 @@ function reamincir(monde, X, q0) {
   }
 }
 
-// Distance d'une cellule au centre d'un site : un segment qui touche un site est mesuré jusqu'à son centre.
-function auCentre(X, g, q) { const L = X.L, dx = q % L - X.gX[g], dy = ((q / L) | 0) - X.gY[g]; return Math.sqrt(dx * dx + dy * dy); }
+// Longueur d'un lien direct entre une cellule-nœud et un site, laissée à calculer : elle est la distance de la cellule au
+// centre du site, calculée par sectionSegment (un nombre décimal rendu par une fonction est mis en boîte quand elle n'est
+// pas fondue dans son appelante : auCentre, appelée par tracer, allouait 16 octets par lien quand elle était compilée
+// avant tracer ; essai R2 « tracer », contre-épreuve du lot 0b du jalon 2, défaut 1).
+const AU_CENTRE = -1;
 // Marche le long des cellules de degré 2 depuis le proto-nœud A0 (entité entA, vue depuis la première cellule q0).
 // Longueur : somme de cordes entre points d'appui pris toutes les CORDE cellules (et aux deux bouts).
 const CORDE = 4;
@@ -428,7 +431,7 @@ export function tracer(monde, X) {
       // partie de référence, passe des structures comprise)
       const x = ent[b], site = x < 0, g = site ? -x - 1 : 0, nx = site ? -1 : noeud[x], dd = x - q, droit = (dd === 1) | (dd === L);
       let Bn = -1, len = 1;
-      if (site) { Bn = gNoeud[g]; len = auCentre(X, g, q); } else if ((nx >= 0) & (x > q)) { Bn = nx; len = droit ? 1 : R2; }
+      if (site) { Bn = gNoeud[g]; len = AU_CENTRE; } else if ((nx >= 0) & (x > q)) { Bn = nx; len = droit ? 1 : R2; }
       if (Bn < 0) continue; if (ns >= X.CS) { X.debordeSegments++; break; }
       scDeb[ns] = pos; scFin[ns] = pos; sA[ns] = a; sB[ns] = Bn; sLen[ns] = len; ns++;
     }
@@ -492,9 +495,13 @@ export function sectionSegment(X, k, w, pa, pb, a, b, d0, d1) {
   const nbv = nb > 0 ? nb : 1, mD = xd / nbv, mQ = xq / nbv, mL = xl / nbv, avec = nb > 0, vide = nb === 0;
   sDs[w] = ds;
   sD[w] = avec ? mD : vide ? ds : sD[w]; sQ[w] = avec ? mQ : vide ? repliQ : sQ[w]; sLarg[w] = avec ? mL : vide ? 1 : sLarg[w];
-  // un bout arrêté sur une cellule-nœud fusionnée dans un site est prolongé jusqu'au centre du site (auCentre, écrit ici :
-  // une fonction qui rend un nombre décimal le met en boîte quand elle n'est pas fondue dans son appelante)
-  let len = sLen[k];
+  // un lien direct de tracer entre une cellule-nœud (pa) et un site (pb) a pour longueur la distance de la cellule au
+  // centre du site (AU_CENTRE : calculée ici, toujours, puis choisie)
+  const l0 = sLen[k], gc = pnSite[pb], gcv = gc >= 0 ? gc : 0, qc = pnCell[pa], qcv = qc >= 0 ? qc : 0;
+  const dxc = qcv % L - gX[gcv], dyc = ((qcv / L) | 0) - gY[gcv], lc = Math.sqrt(dxc * dxc + dyc * dyc);
+  // un bout arrêté sur une cellule-nœud fusionnée dans un site est prolongé jusqu'au centre du site (écrit ici : une
+  // fonction qui rend un nombre décimal le met en boîte quand elle n'est pas fondue dans son appelante)
+  let len = l0 === AU_CENTRE ? lc : l0;
   const ga = nSite[a], gb = nSite[b], gav = ga >= 0 ? ga : 0, gbv = gb >= 0 ? gb : 0;
   const pa2 = pnCell[pa], pb2 = pnCell[pb], dxa = pa2 % L - gX[gav], dya = ((pa2 / L) | 0) - gY[gav];
   const dxb = pb2 % L - gX[gbv], dyb = ((pb2 / L) | 0) - gY[gbv];

@@ -1124,7 +1124,8 @@ D'où viennent les passes longues qui restent :
   (`tools/stabilite-structures.mjs`, graines 7 à 9) : jeu 0,22 → 0,00 (lecture stricte R3 : 0,07), obstacle 0,08 →
   0,00 ; vie moyenne des troncs jeu 136 → 75 s, obstacle 126 → 96 s. Les durées de D5 ne changent pas.
 - R3 : `tools/stabilite-structures.mjs` relève les retours (`releveRetours`, garde `principal`).
-- R2 : défaut ouvert, voir `docs/v2/j2/lot-0b.md`.
+- R2 : régression née de la Veine en déclin (`6b3d1ff`), corrigée par la copie de `lier` (§ 13.5, `75b0c8a`) ; bissection
+  et 30 essais sur 30 sous charge au second passage (`docs/v2/j2/lot-0b.md`, § 10).
 
 ### 13.5 R2 : la copie des attributs d'une piste (`suivi.js`, `lier`)
 
@@ -1139,9 +1140,26 @@ que tout étage du moteur lit sans boîte. L'essai `R2 : la passe n'alloue rien 
 compile pas la copie des attributs (lier)` le rend déterministe : `--turbo-filter=-lier` interdit la compilation de
 `lier` ; avant la correction, 126 passes sur 261 allouaient (46 288 octets).
 
-Reste, **déjà présent à la base `1b9b754`** : une suite de passes à 16 ou 32 octets (un ou deux nombres mis en boîte),
-de la passe 407 à la passe 514 environ, une partie sur 20 à 40 sous charge (rapport du lot, section « Corrections après
-contre-épreuve »). Sa cause n'est pas trouvée.
+Reste, **déjà présent à la base `1b9b754`** : une suite de passes à 16, 32, 48 ou 64 octets de la passe 407 à la fin
+(« 267 passes sur 596, 6 144 octets »), une partie sur 30 environ sous `npm test` en parallèle (contre-épreuve du
+troisième passage, défaut 1). **Cause trouvée et corrigée** (`lot-0b.md`, « Corrections après contre-épreuve ») :
+`--concurrent-recompilation-delay=15` la reproduit une fois sur deux ou trois, avec la même signature ; le journal
+`--trace-opt` montre alors `auCentre` compilée à part avant `tracer`. La longueur d'un lien direct entre une
+cellule-nœud et un site était un décimal rendu par `auCentre` ; appelée sans être fondue dans `tracer`, elle le mettait
+en boîte (16 octets par lien ; le premier de la partie est à la passe 407). Elle est retirée : `tracer` range la marque
+`AU_CENTRE` (−1, un entier) et `sectionSegment`, compilée dès les premières passes, calcule la distance, par la même
+formule (structures identiques, octet pour octet, sur deux parties de 6 000 tics). Le même délai montrait ensuite un
+second reste, « 39 passes, 12 736 octets » aux passes des Fragments (697 à 714, 898 à 912, 968 à 984) : `fragments`,
+compilée avant le premier fragment de la partie, revenait à l'interpréteur à ce fragment et y lisait des décimaux (la
+position `cSx`, `cSy`, et les réserves dans `celluleNourrie`). La position est copiée par mots de 16 bits (`X.cSx16`,
+`X.cSy16`, `X.cA16`) et la cellule nourrie est notée par `etatSites` au tampon de la passe (`X.celNourrie`,
+`X.celNourrieSt`). Deux essais déterministes les gardent : `--turbo-filter=-tracer` (600 passes) et
+`--turbo-filter=-fragments` (1 000 passes : le premier fragment est à la passe 697).
+
+Ce qui reste, sous un délai imposé de 40 ou 50 ms seulement (jamais vu sous la charge réelle) : des fonctions d'une fois
+par passe que le moteur n'a pas encore compilées à la 300e passe, quand sa file est ainsi retardée (`isthmes`, 16
+octets par passe, par la lecture de `X.biomasse` ; `cheminsChanges`, 32 à 128 octets aux passes où les chemins sont
+dus). À 50 ms, la base `1b9b754` allouait aussi (`lot-0b.md`, § 10.4).
 
 ### 13.6 Replis en option (`replis.js`)
 
@@ -1149,5 +1167,12 @@ contre-épreuve »). Sa cause n'est pas trouvée.
 du cahier du jalon 2) pour `installerRegles({ appels })` ; une option éteinte n'y met rien (le monde est celui du J1, au
 bit près). `veines` : Dmax 1 200 et Qh 3. `echangeTournant` : aux pouls pairs du cœur de départ l'onde part du cœur ;
 aux pouls impairs, du centre du gisement relié de rang ⌊pouls/2⌋ mod n (gisements non épuisés dont le centre est une
-cellule de l'organisme reliée au cœur par des arêtes de conductance positive, par numéro croissant). Les options `moyeu`
-et `etalee` ne sont pas codées (rapport du lot).
+cellule de l'organisme reliée au cœur par des arêtes de conductance positive, par numéro croissant). Le second argument,
+`cadre` ({ N }), donne la taille de la maille au chargement : les tableaux de l'échange tournant sont alors créés avec la
+fonction, jamais dans un tic.
+
+`moyeu` (ligne « Seuils de détection ; structures rares » du § 2.4) : la règle est livrée par `masqueMoyeu(monde, org,
+masque)` (masque Uint8Array(4N), une case par arête) : une cellule d'où partent au moins 3 arêtes de D ≥ 0,25·Dmax est
+une jonction, et ces arêtes sont marquées pour descendre 3 fois plus lentement. Aucun point d'appel du § 3.11 ne la porte
+dans l'étape des veines (veines.js, lot 0a) : `appelsReplis({ moyeu: true })` lève une RangeError en attendant l'arrêt du
+directeur. `etalee` (passe étalée, D12) n'est pas codée : J2-43d tient sans elle (rapport du lot 0b, § 12).

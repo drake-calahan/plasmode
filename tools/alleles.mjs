@@ -23,7 +23,8 @@
 //   node tools/alleles.mjs largeur --allele A [--graines 1-20] --sortie f.json
 //       J2-27 (d), Largeur : scène avancee (ci-dessous) ; tics jusqu'à gisementAtteint du gisement de (52, 20).
 //   node tools/alleles.mjs assembler --dossier d
-//       Rassemble les sorties : assets/pioche/chiffres.json (allèle moins sauvage, moyenne des graines) et le résumé.
+//       Rassemble les sorties : assets/pioche/chiffres.json (allèle moins sauvage, moyenne des graines) et le résumé ;
+//       pour Métabolisme, le critère des 900 s (décision 47 : critereMetabolisme, exporté).
 //   node tools/alleles.mjs planches [--graine 1] [--tics 3000]
 //       assets/pioche/<locus>-<allele>-A.png (sauvage) et -B.png (allèle), même échelle, à 300 s de la graine 1.
 // Toute mesure de temps de ce fichier est prise sous la charge du conteneur (nice -n 19 recommandé).
@@ -212,6 +213,39 @@ function largeur() {
   ecrire(opt('sortie'), { mode: 'largeur', allele, res });
 }
 
+/** Le seuil du critère des 900 s de Métabolisme (décision 47) : 15 % de cellules ou de matière. */
+export const GAIN_METABOLISME = 0.15;
+const GRAINES_METABOLISME = 20;
+
+/**
+ * Le critère des 900 s de Métabolisme (§ 0.9, décision 47) sur deux listes de parties ({ graine, t900: { cellules,
+ * matiere } }), sauvage et allèle, appariées par graine. Pour chaque grandeur : gain = moyenne des différences appariées
+ * (allèle − sauvage) / moyenne du sauvage apparié ; min et max : le plus petit et le plus grand écart relatif d'une
+ * graine ((a − s)/s). Atteint si l'un des deux gains vaut au moins 15 %, sur 20 graines appariées au moins. Rend
+ * { graines, sansPaire, cellules: { gain, min, max }, matiere: { … }, atteint, verdict }.
+ */
+export function critereMetabolisme(sauvage, allele) {
+  const parGraine = new Map(sauvage.filter(r => r.t900).map(r => [r.graine, r.t900]));
+  const paires = [], vus = new Set();
+  for (const r of allele) if (r.t900 && parGraine.has(r.graine)) { paires.push([parGraine.get(r.graine), r.t900]); vus.add(r.graine); }
+  const sansPaire = [...new Set([...sauvage, ...allele].map(r => r.graine))].filter(g => !vus.has(g)).sort((a, b) => a - b);
+  const grandeur = cle => {
+    if (paires.length === 0) return { gain: null, min: null, max: null };
+    let d = 0, t = 0, min = Infinity, max = -Infinity;
+    for (const [s, a] of paires) {
+      d += a[cle] - s[cle]; t += s[cle];
+      const e = s[cle] !== 0 ? (a[cle] - s[cle]) / s[cle] : null;
+      if (e !== null) { if (e < min) min = e; if (e > max) max = e; }
+    }
+    return { gain: t !== 0 ? d / t : null, min: Number.isFinite(min) ? min : null, max: Number.isFinite(max) ? max : null };
+  };
+  const cellules = grandeur('cellules'), matiere = grandeur('matiere');
+  const assez = paires.length >= GRAINES_METABOLISME;
+  const vaut = g => g !== null && g >= GAIN_METABOLISME;
+  const atteint = assez && (vaut(cellules.gain) || vaut(matiere.gain));
+  return { graines: paires.length, sansPaire, cellules, matiere, atteint, verdict: !assez ? 'graines insuffisantes' : atteint ? 'atteint' : 'manqué' };
+}
+
 const moyenne = a => { const v = a.filter(x => x !== null && x !== undefined && Number.isFinite(x)); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
 const ecart = (a, s) => (a === null || s === null || s === 0 ? null : Math.abs(a - s) / Math.abs(s));
 
@@ -236,7 +270,7 @@ function assembler() {
     (chiffres[f.locus] ??= {})[f.allele] = c;
     signatures[nom] = Object.fromEntries(['longueur', 'largeurFronts', 'periode', 'mucus'].map(k => [k, { allele: sig(f, k), sauvage: sig(sauvage, k), ecart: ecart(sig(f, k), sig(sauvage, k)) }]));
     if (f.locus === 0) distinction[nom] = { mesure: 'Longueur/ACM à 300 s', ecart: ecart(sig(f, 'longueur'), sig(sauvage, 'longueur')) };
-    if (f.locus === 4) distinction[nom] = { mesure: 'chiffres à 900 s (publiés ; le critère des 900 s est jugé au J3)', t900: c.t900 };
+    if (f.locus === 4) distinction[nom] = { mesure: 'critère des 900 s (décision 47) : gain apparié de cellules ou de matière ≥ 15 %', t900: c.t900, critere: critereMetabolisme(sauvage.res, f.res) };
   }
   for (const mode of ['rythme', 'largeur']) {
     const F = fichiers.filter(f => f.mode === mode), s = F.find(f => f.allele === 0); if (!s) continue;
@@ -269,5 +303,8 @@ function planches() {
 }
 
 const modes = { plasticite, parties, rythme, largeur, assembler, planches };
-if (!modes[mode]) { console.error(`modes : ${Object.keys(modes).join(', ')}`); process.exit(2); }
-modes[mode]();
+// lancé en ligne de commande seulement (les essais importent critereMetabolisme)
+if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (!modes[mode]) { console.error(`modes : ${Object.keys(modes).join(', ')}`); process.exit(2); }
+  modes[mode]();
+}

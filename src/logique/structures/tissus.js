@@ -22,7 +22,7 @@ const F_TAILLE = attribut(T_FRAGMENT, 'taille'), F_NOURRI = attribut(T_FRAGMENT,
 export function fragments(monde, X) {
   const nc = X.nCompCorps, avecCoeur = X.nCompCoeur > 0;
   if (nc === 0 || (avecCoeur && X.nCompCoeur === nc) || (!avecCoeur && nc <= 1)) return;
-  const P = X.P, { cellules, cLab, cTaille, cSx, cSy, fragDeb, fragPos, fragNourri, gVivant, cCoeur } = X, pr = X.corpsPrincipal, gis = monde.gisement;
+  const P = X.P, { cellules, cLab, cTaille, fragDeb, fragPos, fragNourri, gVivant, cCoeur } = X, pr = X.corpsPrincipal, gis = monde.gisement;
   let pos = X.cPos;
   for (let c = 0; c < nc; c++) {
     fragNourri[c] = 0;
@@ -31,16 +31,21 @@ export function fragments(monde, X) {
     fragDeb[c] = pos; fragPos[c] = pos; pos += cTaille[c];
   }
   if (pos > X.cPool.length) { X.debordeCellulesCand++; X.debordeType[T_FRAGMENT] = 1; return; }
-  const cPool = X.cPool; X.cPos = pos;
+  const cPool = X.cPool, A16 = X.cA16, sx16 = X.cSx16, sy16 = X.cSy16; X.cPos = pos;
   for (let a = 0; a < X.nCellules; a++) {
     const i = cellules[a], c = cLab[i]; if (fragDeb[c] < 0) continue;
     cPool[fragPos[c]++] = i;
-    const g = gis[i]; if (g > 0 && g <= X.nGisIndex && gVivant[X.siteGis[g]] && celluleNourrie(monde, i)) fragNourri[c] = 1;
+    const g = gis[i]; if (g > 0 && g <= X.nGisIndex && gVivant[X.siteGis[g]] && celluleNourrie(monde, i, X)) fragNourri[c] = 1;
   }
   for (let c = 0; c < nc; c++) {
     if (fragDeb[c] < 0) continue;
     const k = deposerBloc(X, T_FRAGMENT, cTaille[c] >= P.fragmentTaille, fragDeb[c], cTaille[c], -1, fragNourri[c] ? 0 : 1); if (k < 0) continue;
-    const B = k * NA, A = X.cA; A[B + F_TAILLE] = cTaille[c]; A[B + F_NOURRI] = fragNourri[c]; A[B + F_X] = cSx[c]; A[B + F_Y] = cSy[c];
+    const B = k * NA, A = X.cA; A[B + F_TAILLE] = cTaille[c]; A[B + F_NOURRI] = fragNourri[c];
+    // la position (décimaux) est copiée par mots de 16 bits, entiers que tout étage du moteur lit sans les mettre en boîte :
+    // fragments, compilée avant le premier fragment d'une partie, est rendue à l'interpréteur à ce fragment, et y mettait
+    // en boîte ces décimaux (essai R2 « fragments », contre-épreuve du lot 0b du jalon 2, défaut 1)
+    const dx = 4 * (B + F_X), dy = 4 * (B + F_Y), s0 = 4 * c;
+    for (let r = 0; r < 4; r++) { A16[dx + r] = sx16[s0 + r]; A16[dy + r] = sy16[s0 + r]; }
   }
 }
 

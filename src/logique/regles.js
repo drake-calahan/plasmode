@@ -43,8 +43,8 @@ import { humeurFinDePouls } from './humeur.js';
 import { installerCoupes, naissanceCicatrice } from './coupe.js';
 import { versementPoussee } from './poussee.js';
 import { fonteRendre, installerRendre } from './rendre.js';
-import { effetsDates, accumuler, finDeRonde } from './observateur.js';
-import { calculerApercus } from './apercus.js';
+import { effetsDates, accumuler, finDeRonde, installerObservateur, facteurLampe } from './observateur.js';
+import { calculerApercus, installerApercus } from './apercus.js';
 import { deciderRivale, prechaufferRivales } from './rivales/rivale.js';
 import { naissanceAzur } from './rivales/azur.js';
 import { etapeExpression, parametresCellule } from './evolution/expression.js';
@@ -56,6 +56,12 @@ import { installerTraiter, finirMercis, marquesDeLActe } from './traiter.js';
  * aucune. La cicatrice (coupe.js, lot 0a) vaut pour toute souche et efface la cicatrice échue : elle est lue d'abord ; la
  * règle d'Azur (rivales/azur.js, lot R) ne vaut que pour la souche Azur. Une cellule naît si les deux le permettent.
  */
+/** Le facteur d'entretien du J2 : l'attrition du territoire (territoire.js) puis la lampe du laborantin
+ *  (observateur.js, § 3.10.11), multipliés ; chacun vaut 1 hors de sa règle. */
+function facteurTerritoireEtLampe(monde, i) {
+  return facteurTerritoire(monde, i) * facteurLampe(monde, i);
+}
+
 function naissanceCicatriceEtAzur(monde, o, i) {
   return naissanceCicatrice(monde, o, i) && naissanceAzur(monde, o, i);
 }
@@ -81,10 +87,11 @@ export function installerRegles(monde, options = {}) {
   // (le contact, contact.js, installe ses deux points : la demande dans le système de S et la naissance disputée ; le
   // territoire, territoire.js, la préemption des pointes et l'attrition ; ils ne jouent que dans un lieu ou une scène du
   // J2, acte ≥ 1, deux organismes au moins ; naissancePermise : la cicatrice, coupe.js, lot 0a, puis la règle d'Azur,
-  // rivales/azur.js, lot R, composées par naissanceCicatriceEtAzur ci-dessous ; parametresCellule : le jeu de paramètres
-  // de chaque cellule pendant une onde d'expression, evolution/expression.js, lot E, lu par le pouls, les pointes, le
-  // transport, les veines, le tissu et la croissance : appels.js, modeJeu ; décision 45 du cahier)
-  installerAppels(monde, { demandeContact, arbitrageNaissance, pointsPointe: pointsTerritoire, facteurEntretien: facteurTerritoire, naissancePermise: naissanceCicatriceEtAzur, versementPoussee, fonteRendre, parametresCellule, ...appels });
+  // rivales/azur.js, lot R, composées par naissanceCicatriceEtAzur ci-dessous ; facteurEntretien : l'attrition du
+  // territoire puis la lampe du laborantin, composées par facteurTerritoireEtLampe ci-dessus ; parametresCellule : le jeu
+  // de paramètres de chaque cellule pendant une onde d'expression, evolution/expression.js, lot E, lu par le pouls, les
+  // pointes, le transport, les veines, le tissu et la croissance : appels.js, modeJeu ; décision 45 du cahier)
+  installerAppels(monde, { demandeContact, arbitrageNaissance, pointsPointe: pointsTerritoire, facteurEntretien: facteurTerritoireEtLampe, naissancePermise: naissanceCicatriceEtAzur, versementPoussee, fonteRendre, parametresCellule, ...appels });
   // Rendre (rendre.js, lot 0a, tâche 6) : ses tableaux de travail (branche aval, structures lues)
   installerRendre(monde);
   // Traiter (traiter.js, lot 0a, tâche 7) : le drapeau d'acte du joueur, lu à l'étape 15
@@ -102,6 +109,8 @@ export function installerRegles(monde, options = {}) {
   installerCroissance(monde);
   installerCoeur(monde);
   installerBilans(monde);
+  // l'observateur du J2 (observateur.js, lot 0b, § 3.10.10) : champs lampe et qmFige, compte sorti, travail
+  installerObservateur(monde);
   // les verrous des jetons qui finissent à ce tic, avant les commandes du tic (un jeton libéré au tic fin sert à une
   // commande de ce tic ; intention.js) : la seule étape placée avant celle des commandes
   etape(monde, 'jetons', finirVerrous);
@@ -139,7 +148,8 @@ export function installerRegles(monde, options = {}) {
   etape(monde, 'bilans', m => faireBilans(m, m.tic % 10 === 9));
   // J2, étape 15 : en fin de pouls (tic ≡ 59 mod 60) l'expression, les marques, les aperçus et l'Humeur ; à chaque tic
   // l'observateur accumule, et sa ronde finit aux tics ≡ 1 799 (mod 1 800)
-  monde.travail.apercus = new Float32Array(24);
+  // les aperçus des réglages (apercus.js, lot 0b, § 3.10.13) : état déclaré `apercus`, sortie monde.travail.apercus
+  installerApercus(monde);
   etape(monde, 'finDePouls', finDePouls, { periode: 60, phase: 59 });
   etape(monde, 'observateur', etapeObservateur);
   installerCommandes(monde);

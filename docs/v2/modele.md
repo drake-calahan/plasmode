@@ -967,6 +967,20 @@ relu par `parametresCellule(monde, o, i, sortie)`. Une onde qui couvre tout le c
 - **Trame** : les télégraphes des rivales (`etatJ2.telegraphes`, genre ≠ 0, lieu révélé au joueur) suivent leurs épingles
   au champ 24 ; le cran a le genre 9 (`GENRES_INTENTION.cran`, la feuille du champ 25).
 
+### 3.13 Les aperçus des réglages (`apercus.js`, jalon 2)
+
+Cahier du jalon 2, § 3.10.13 ; champ 29 de la trame, colonnes 6 à 23. À la fin de chaque pouls (étape `finDePouls`),
+pour l'organisme 1 seulement et seulement quand une notion de réglage (cran, curiosite ou garde) est ouverte (sinon rien
+n'est calculé : le tic du J1 reste au bit près), `calculerApercus` écrit dans l'état déclaré
+`org.apercus` (Float64Array(28), champ d'organisme du J2) l'entretien des veines et du tissu du pouls écoulé, puis
+l'aperçu de chaque valeur de chaque réglage : cran, E_v·L(c′)/L(c) (L : 293, 387, 554) ; Curiosité,
+E_t·fu′/fu + (X′ − Xc)·cX·(E_t/n), X le nombre de blocs (16 ou 12 cellules) touchés par le front et cX le rendement des
+pointes du pouls ; Garde, le puits Σ gC·max(0, φc − φC′)·60·dt sur les cœurs hors détresse et hors repu. Le total
+d'entretien du pouls est la différence du cumul Entretien moins le brûlé du contact ; il est partagé entre veines et
+tissu au prorata de leurs termes du dernier tic (**Choix**, au rapport du lot 0b). Les quatre dernières valeurs gardent
+les cumuls de la fin du pouls précédent. `monde.travail.apercus` (Float32Array(24)) n'est qu'une copie refaite pour la
+trame, et `apresRestauration` / `apresCopie` la refont.
+
 ## 4. Les commandes (`commandes.js`)
 
 `soumettre(monde, commande)` : la commande ({ type, org, … }) s'applique au début du prochain tic (étape `commandes`,
@@ -1057,7 +1071,7 @@ Pour chaque nutriment k, `matiere(monde, k)` = Σ des comptes + `monde.brule[k]`
 | `chantiers` | Σ des chantiers |
 | `tissus` | `composition` × Σ des biomasses |
 | `tresors` | Σ des trésors des cœurs de tous les organismes (`coeurs[c].tresor`), et le reste des Poussées en cours |
-| `sorti` | `monde.etatJ2.sorti[k]`, la matière sortie du monde par le scalpel (cahier du jalon 2, § 3.10.10 et § 3.10.11) : `sortirCellule` (corps.js) y verse toute la matière d'une cellule prélevée (tissu, stock mobile, réserve, chantiers), la compte aux Pertes de l'organisme (`cumul.pertes`, ligne L4 ; `pertesDelie` pour un corps délié) et la retire sans recyclage ni sol |
+| `sorti` | `monde.etatJ2.sorti[k]`, la matière sortie du monde par le scalpel (cahier du jalon 2, § 3.10.10 et § 3.10.11 ; prélèvement du Détour, observateur.js) : `sortirCellule` (corps.js), comme le prélèvement de l'observateur, y verse toute la matière d'une cellule prélevée (tissu, stock mobile, réserve, chantiers), la compte aux Pertes de l'organisme (`cumul.pertes`, ligne L4 ; `pertesDelie` pour un corps délié) et la retire sans recyclage ni sol ; la matière y entre et n'en ressort pas. Le compte est déclaré une seule fois (corps.js) |
 
 Toute règle déplace la matière en forme de flux : chaque transfert est retiré d'un compte et ajouté à un autre, et un
 transfert qui sort d'une réserve, d'un chantier ou du sol est borné par son contenu. Le stock mobile, que le solveur
