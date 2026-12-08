@@ -16,7 +16,7 @@ import { A_LA_DEMANDE, soumettre, ouverte } from '../logique/monde.js';
 import { COMMANDES } from '../logique/commandes.js';
 import { creerDistances, LOIN, PAS, DIAGONALE } from '../logique/distances.js';
 import { lireStructures } from '../logique/structures/index.js';
-import { creerJumelle, copierDans, avancerJumelle } from './partie.js';
+import { creerJumelle, copierDans, avancerJumelle, republierTrame } from './partie.js';
 
 /** Bornes du fantôme (§ 6.3) : tics joués (un pouls), statuts du champ 31. */
 export const FANTOME = Object.freeze({ tics: 60, marge: 12, celluleMax: 1500 });
@@ -138,7 +138,7 @@ export function lancerFantome(P, commande, options) {
   F.nMorts = 0; F.nChutes = 0; F.humeur = 0;
   // copie et commande ; l'effet direct
   copierEtAppliquer(C, P, c, null);
-  F.refus = refusDuJoueur(m);
+  F.refus = refusDuJoueur(m, c);
   effetDirect(C, F);
   // la région de l'acte (§ 6.3) ; au-delà de celluleMax cellules vivantes, le fantôme complet
   C.region.fill(0); F.regionCellules = 0;
@@ -169,9 +169,13 @@ function finirPremierTic(C, F) {
 }
 
 // le code du refus de la commande du joueur dans la jumelle, 0 sans refus
-function refusDuJoueur(m) {
-  const ev = m.evenements;
-  for (let a = 0; a < ev.length; a++) { const e = ev[a]; if (e.type === 'refus' && e.org === 1) return e.code | 0; }
+function refusDuJoueur(m, c) {
+  const ev = m.evenements, type = c !== null ? c.type : null;
+  for (let a = 0; a < ev.length; a++) {
+    const e = ev[a];
+    // (une notion fermée, ou un organisme inconnu, est refusée sans organisme : org 0, la commande nommée)
+    if (e.type === 'refus' && (e.org === 1 || (e.org === 0 && e.commande === type))) return e.code | 0;
+  }
   return 0;
 }
 
@@ -393,8 +397,42 @@ export function resultatFantome(F) {
   };
 }
 
-/** Écrit le fantôme dans la trame : republierTrame(partie, { fantome }) remplit les bits 0 à 2 du champ 22 et le champ 31 (tâche 3). */
-export function ecrireFantome(P, F) { void P; void F; }
+/**
+ * Écrit le fantôme dans la trame (§ 6.3) : republierTrame(partie, { fantome }) remplit les bits 0 à 2 du champ 22 et le
+ * champ 31. En calcul : l'effet direct (bit 0 ôtées, bit 1 déliées), statut 1 ou 3, progression en millièmes, et dans
+ * l'addition, les cellules de l'effet direct ; prêt : ce qui meurt et ce qui tombe au pouls, statut 2, l'addition, l'effet
+ * sur l'Humeur ; annulé : tout à zéro. Bits 0 et 1 sur les cellules du joueur et les cellules révélées seulement ; bit 2,
+ * la région du fantôme local. Sans allocation.
+ */
+export function ecrireFantome(P, F) {
+  const C = contexte(P), T = C.trame, b = T.bits, e = T.entiers, r = T.reels, N = C.N;
+  if (F.annule || F.statut === AUCUN) {
+    b.fill(0); e.fill(0); r.fill(0);
+    republierTrame(P, C.options);
+    return;
+  }
+  const vu = C.vu, region = C.region, direct = C.direct;
+  if (!F.fini) {
+    let n0 = 0, n1 = 0;
+    for (let i = 0; i < N; i++) {
+      const d = vu[i] !== 0 ? direct[i] & 3 : 0;
+      b[i] = d | (region[i] !== 0 ? 4 : 0);
+      n0 += d & 1; n1 += d >> 1;
+    }
+    e[0] = 0; e[1] = F.statut; e[2] = Math.floor(1000 * F.joues / F.tics); e[3] = F.code;
+    r.fill(0); r[5] = n0; r[6] = n1;
+  } else {
+    for (let i = 0; i < N; i++) b[i] = region[i] !== 0 ? 4 : 0;
+    // (morts et chutes ne retiennent que les cellules vues : conclure)
+    for (let a = 0; a < F.nMorts; a++) b[C.morts[a]] |= 1;
+    for (let a = 0; a < F.nChutes; a++) b[C.chutes[a]] |= 2;
+    const A = F.addition;
+    e[0] = 0; e[1] = PRET; e[2] = 1000; e[3] = F.code;
+    r[0] = A.revenu; r[1] = A.entretien; r[2] = A.pertes; r[3] = A.echanges; r[4] = A.surplus;
+    r[5] = F.nMorts; r[6] = F.nChutes; r[7] = F.humeur;
+  }
+  republierTrame(P, C.options);
+}
 
 /** Annule le fantôme : la partie n'a jamais été touchée ; la poignée est finie, sans résultat. */
 export function annulerFantome(F) {
