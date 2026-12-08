@@ -1097,3 +1097,107 @@ Les mutations 3 et 4 passaient les cinq premiers essais. Les deux essais de 7a1e
    J2-32, puis `cloreSuivi` et `releverEpisodes`.
 3. **J2-01 d** est en échec à la base de ce passage. La contre-épreuve l'avait vu vert à 69be445. Proposition : une
    bissection de 69be445 à 57fbcc8, au prochain passage de 0a.
+
+## Corrections après contre-épreuve
+
+La contre-épreuve (docs/v2/j2/contre-0a.md, 589ea01) renvoyait le lot avec 12 défauts. Chacun a été rejoué. Les essais
+neufs sont commis avant le code. Ceux qui gardent une mutation sont verts sur le code et rouges sous la mutation. Les
+mesures de temps et d'allocation ont été prises sous charge : la suite tournait en parallèle, charge de 3 à 6.
+
+### Défauts corrigés
+
+| Défaut | Correction | Preuve |
+|---|---|---|
+| 1, 4. `npm test` hors de la dette, régressions du pavage | Le pavage centré a été posé : c8c7827 (bandes décalées de la moitié du reste, bords rognés), avec son essai d'abord en 0277494. Il guérit l'aperçu de Largeur, « la famine rétracte », J1-08, R2 et tic.test « désoptimisations ». Les essais à graine fixe qui restent rouges sont listés au directeur (point 2). | `npm test` à 6d7d9fe : voir « Suite » plus bas. |
+| 5. Merci sur l'état figé | Essai gardien ajouté dans tests/traiter.test.mjs (c1c6027). | Vert sur le code, rouge sous la mutation O. |
+| 6. Morsure : numéro d'organisme pris pour la souche | Non reproduit, voir « Défauts refusés ». Un essai gardien a été ajouté dans tests/contact.test.mjs (c1c6027) : l'organisme 2 est de souche 3, et la Morsure vise le numéro 2. | Vert. |
+| 7. Défauts 4, 5 et 6 de la contre-épreuve précédente | Défaut 4 : la Poussée dont le cœur est tué verse son reste au sol de sa cellule, avec le trésor, et sa ligne suit le rang de son cœur (f836394, tuerCoeur). Défauts 5 et 6 : essais gardiens Humeur O1 et derniereCoupe E1 (c1c6027). | Les deux essais de la Poussée échouaient avant f836394. La matière tient à 1e-12. O1 et E1 sont pris. |
+| 8. J2-08 h | L'aide `scene` de tests/coupe-etrangere.test.mjs pose la souche 2 d'Azur. C'est une fixation seule, aucun seuil ne change (c1c6027). | Vert. |
+| 9. Budget J2-43 b, allocation | Essai d'abord (52ecf38), vu à 565 192 octets pour un seuil de 18 732. Corrections : huitième de mu en place (305deff), prise du tampon réutilisée et `debits` hors de l'interpréteur (ceffa9e), option d'alloc.mjs faite une fois (1314023), quantité de crediterTresor et verserAuLobe passée par `monde.travail.credit` (ba75051 ; une partie à plusieurs cœurs passe de 132 Ko à 24 Ko par 5 000 tics, et tic.test « allocations » revient au vert). Enfin, la chauffe de `ecrireStructures` sur une piste confirmée a été retirée (6d7d9fe) : elle faisait remonter la scène contact à ≈ 85 Kio. | `alloc.mjs --chauffe 2000 --tics 5000` à 6d7d9fe : contact 8 512 octets pour un seuil de 18 732, duelMiroir 1 096 pour un seuil de 16 484, 0 ramassage. L'essai J2-43 b « budget d'allocation » passe trois fois sur trois. |
+| 9. Budget J2-43 b, désoptimisation | Essai d'abord (452f220), vu avec 5 désoptimisations sur duelMiroir. Une chauffe, une fois par processus, a été ajoutée : `ecrireStructuresAutres` sur des pistes fabriquées, et la branche sans organisme de `ecrireStructures` (trame.js), plus les trois défaites d'un lieu (chauffe-corps.js, bf66170). | `desopt.mjs --scene duelMiroir --tics 6000` à 6d7d9fe : il en reste 2, toutes deux dans `ecrireStructures` (vers les tics 1 800 et 3 100, « Insufficient type feedback »). S'y ajoute parfois `etapeObjectifs` vers le tic 5 000, à la défaite du joueur (paresseuse, « code dependencies »). L'essai reste rouge : voir au directeur, point 6. |
+| 9. J2-23, J2-24 (`accusFlux`) | Essai d'abord (0e661a6). Écrits par fe98a8d : la dépense de pousser et d'exprimer, le prélèvement du puits au trésor S (crediterTresor), les tics repus de coeurs[0] (evaluerRepu). Ils n'avancent plus après l'issue du lieu (`fluxOuvert`). La scène de tous les champs les exige désormais (49cc23d). | tests/accus-flux.test.mjs : 4 essais verts. |
+| 9. J2-42 publié | tools/puits-seuil.mjs (dd4709a) : place de référence, joueur, cran Fort, graines 1 à 20, 6 000 tics, écart[S] de l'organisme 1. | Sur 20 graines : max \|écart[S]\| = 1,19e-10 S, moyenne −9,6e-12 S, 0 partie au-dessus de 0,1 S ; 984 à 1 121 cellules en fin de partie. |
+| 11. Inexactitudes | Le pavage échouait sur **11** cas sur 14 à 68a2cf8, pas 12. La trame **publie** le plafond du cœur : `plafondCoeur`, au champ 11 de trame.js. Le rapport plus haut disait le contraire. | `node --test tests/pavage.test.mjs` (contre-épreuve) ; lecture de trame.js. |
+
+### Défauts refusés
+
+- **6. Numéro et souche.** Le cahier, à la table des commandes du § 3.4, écrit « mordre { org, cible, x, y } ; (x, y),
+  une cellule vivante de l'organisme cible ». La cible est donc un numéro d'organisme, et `proprio === t.cible` est la
+  bonne comparaison. La contre-épreuve suppose qu'une Morsure vise une souche. Seule la tournure « qui vise cette
+  souche » (jalon2.md, vers la ligne 1713) va dans ce sens : c'est au directeur de trancher (point 4).
+- **10. Essais changés avec leur code** (9e115d4, 0abac8c). C'est de l'histoire commise, que l'on ne peut pas
+  réécrire. Tous les essais de ce passage sont commis avant leur code.
+- **12. J2-43 f.** Aucune mesure n'est valable sous charge, et le conteneur est chargé par la suite. C'est au
+  directeur (point 9).
+
+### Biais de position (décision 44)
+
+`tools/biais-position.mjs`, 200 parties (graines 1 à 200), 6 000 tics, sous charge :
+
+| Pavage | p(ouest) | Wilson 95 % |
+|---|---|---|
+| demi-pavage depuis chaque bord (ccbe6de) | 114/200 = 0,570 | [0,501 ; 0,637] |
+| centré (c8c7827) | 99/200 = 0,495 | [0,426 ; 0,564] |
+
+Avec le pavage centré, l'intervalle contient 0,5. Avec le demi-pavage, il l'exclut de peu.
+
+### Suite à 6d7d9fe
+
+`nice -n 19 node --test "tests/**/*.test.mjs"` (archive de 6d7d9fe, 4 min 24 s sous charge) : 1 053 essais réussis,
+18 échecs. La contre-épreuve en comptait 20. Les 18 échecs se répartissent ainsi :
+
+- **les quatre essais de la dette** : (a) la coupe d'une vraie boucle, (b) la famine sur les graines 1 à 5, (c) la
+  famine sur les graines 1 à 20, (d) le trésor à deux nutriments ;
+- **à graine fixe, sous le pavage centré** (au directeur, point 2) :
+  - le journal de J1-01 ;
+  - la décision 45 ;
+  - le cœur repu ;
+  - la coupe de tronc ;
+  - le délié ;
+  - l'exploration clairsemée ;
+  - versionEtat 1 ;
+  - J1-04a à trois organismes ;
+  - tresor-croissance ;
+- **J2-01 c et J2-01 d** (point 1) ;
+- **J2-06, deux essais** (point 3) ;
+- **J2-43 b, la désoptimisation** (point 6).
+
+`npm run verifier` : « 159 fichiers, syntaxe correcte ».
+
+### Fichiers hors du lot
+
+src/logique/evolution/expression.js (lot E) a été touché, pour une ligne : la dépense de J2-23 au moment où l'on
+exprime. Le cahier la nomme au § 7.2, tâche 8.
+
+### Au directeur
+
+1. **Décision 43, J2-01 c et J2-01 d** : ils restent rouges, sans changement dans ce passage. La grille est à trancher.
+2. **Pavage centré et essais du J1 à graine fixe.** Le pavage centré guérit cinq essais. Il en fait échouer d'autres,
+   tous à graine fixe : cœur repu (graine 1), J1-04a à trois organismes, tresor-croissance (« poussées : 0 »), et la
+   dette (a), verte avec le demi-pavage. Restent rouges, avec l'un comme avec l'autre pavage :
+   - le journal j1-01-g1 ;
+   - la décision 45 (ligne de l'Éclaireuse) ;
+   - la coupe de tronc ;
+   - le délié ;
+   - l'exploration clairsemée ;
+   - versionEtat 1.
+
+   Proposition : garder le pavage centré, réenregistrer le journal j1-01-g1 et la sauvegarde figée, et confier chaque
+   essai à graine fixe à son lot.
+3. **J2-06** : deux seuils sont en conflit dans le cahier. 0,760 suppose qu'aucune cellule ne meure, or elle meurt au
+   tic 151. 0,570 suppose τ = 6 s, alors que le tissu a τ = 10 s. Aucun seuil n'est recalé.
+4. **Morsure** : la cible est un numéro d'organisme (§ 3.4), alors que la tournure « qui vise cette souche » laisse
+   croire à une souche. Proposition : garder le numéro, et corriger la tournure.
+5. **Poussée dont le cœur est tué** : son reste va au sol avec le trésor. C'est un Choix de ce passage, car la règle
+   n'était pas écrite (f836394).
+6. **J2-43 b, les deux moitiés se gênent.** Chauffer `ecrireStructures` sur une piste confirmée retire sa
+   désoptimisation de duelMiroir, au tic 1 800. Mais cela fait allouer ≈ 85 Kio au tic de la scène contact, pour un
+   seuil de 18 732 : mesuré trois fois, et la même chose sans tri et avec un seul type. Sans cette chauffe, l'allocation
+   tient, et deux désoptimisations reviennent. La cause semble être l'incorporation que fait V8, non démontrée.
+   Restent aussi la désoptimisation paresseuse d'`etapeObjectifs` à la défaite du joueur, qui est intermittente, et
+   l'essai de désoptimisation, rouge à 6d7d9fe. Proposition : garder l'allocation, qui est un budget, et confier la
+   désoptimisation au prochain passage. Pistes : séparer `ecrireStructures` du reste de la trame, ou chauffer par une
+   vraie partie à structures.
+7. **Décision 45, non faite** : l'aperçu de Rétracter au champ 29, et le d_r recalculé par pouls.
+8. **J2-13, non fait** : l'essai de la correction au tic qui suit une mort par contact.
+9. **J2-43 f** : la trame doit être mesurée hors charge, au banc.
