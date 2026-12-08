@@ -381,6 +381,18 @@ export function tuerCoeur(monde, org, h) {
     const l = M[a], r = l.coeur, s = (e === 1) & (l.org === id);
     l.coeur = s === 1 ? (r === hv ? -1 : r > hv ? r - 1 : r) : r;
   }
+  // la Poussée en cours de l'organisme suit de même le rang de son cœur ; celle du cœur tué verse son reste au sol de sa
+  // cellule, avec le trésor (poussee.reste compte dans les trésors, § 3.10.4 ; trésor au sol, § 3.10.7 ; Choix de ce lot,
+  // au directeur), et s'éteint (rang −1 : versementPoussee ne verse plus rien, la ligne est remise à fin)
+  const P = monde.etatJ2.poussees, sol = monde.reserve[0], ri = monde.richesse[0], cumul = org.etat.cumul, cv = c >= 0 ? c : 0;
+  for (let a = 0; a < P.length; a++) {
+    const p = P[a], r = p.coeur, s = (e === 1) & (p.org === id) & (tic < p.fin), tombe = s & (r === hv);
+    const q = tombe === 1 ? p.reste : 0, r0 = ri[cv];
+    sol[cv] = sol[cv] + q; cumul.detritus[0] += q;
+    ri[cv] = (tombe === 1) & (q > 0) & (r0 < 2) ? 2 : r0;
+    p.reste = tombe === 1 ? 0 : p.reste;
+    p.coeur = s === 1 ? (r === hv ? -1 : r > hv ? r - 1 : r) : r;
+  }
   const essai = essais[ESSAI_TUER] > 0 ? 1 : 0, cree = e | essai;
   publierSi(monde, e, cree === 1 ? { tic, type: 'coeurPerdu', org: org.id, coeur: h, cellule: c } : SANS_ANNONCE);
   essais[ESSAI_TUER] -= essai;
