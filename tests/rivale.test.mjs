@@ -1,0 +1,201 @@
+// Cahier du jalon 2, § 3.10.8, J2-11 (restriction des cibles) et J2-12 (c à f) ; lot R, tâche 3 : la décision d'une rivale.
+// - U(a) = Σ_p w_p·clamp((g_p − a_p)/(b_p − a_p) ; 0 ; 1)·g_p − prix(a), seuils V (5 ; 40), E (5 ; 30), P (10 ; 60),
+//   R (0 ; 20), F (3 ; 20) ; U calculé à la main sur trois états dessinés.
+// - Elle agit si et seulement si max U > 0, une action au plus ; départage par (U décroissant, code du type, indice de cible).
+// - Décision au tic ≡ 2o (mod 10).
+// - Télégraphe : Morsure, Poussée, coupe étrangère montrent leur épingle 60 tics avant l'effet ; à tEffet la commande est
+//   revalidée ; refusée, elle publie son refus.
+// - Elle ne lit que ses cellules révélées : changer une cellule cachée ne change aucune de ses décisions (J2-12 e).
+// - À H ≤ −5, ses candidats de Morsure se restreignent aux 4 cibles les plus proches de ta cellule de cœur la plus proche.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { creerMonde, avancer } from '../src/logique/monde.js';
+import { installerRegles } from '../src/logique/regles.js';
+import { creerCorps, naitre, nouveauCoeur } from '../src/logique/corps.js';
+import { poserGisement } from '../src/logique/sol.js';
+import { appelerEpingle, TYPE_GISEMENT } from '../src/logique/intention.js';
+import { GENRES_INTENTION as G } from '../src/logique/trame-format.js';
+import { DONNEES_RIVALES } from '../src/logique/rivales/donnees.js';
+import { estimer, preparerEstimateurs } from '../src/logique/rivales/estimateurs.js';
+import { deciderRivale, utilite, poidsRivale, candidatsRivale, listeCandidats, choisirCandidat, estRivale } from '../src/logique/rivales/rivale.js';
+
+const pres = (a, b, quoi) => assert.ok(Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b)), `${quoi} : ${a} au lieu de ${b}`);
+const W = DONNEES_RIVALES.azur.poids;
+
+function monde0({ L = 60, H = 40, notions = null } = {}) {
+  const monde = creerMonde({ largeur: L, hauteur: H, graine: 1, notions });
+  installerRegles(monde, { structures: false });
+  const joueur = creerCorps(monde, { nom: 'joueur', joueur: true }), azur = creerCorps(monde, { nom: 'azur' });
+  azur.etatJ2.souche = 2; azur.etatJ2.rivale = true;
+  return { monde, joueur, azur };
+}
+function bloc(monde, org, x0, y0, x1, y1, m = 1) {
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (!naitre(monde, org, y * monde.L + x, m)) throw new Error(`(${x}, ${y}) non libre`);
+}
+const sortie = () => new Int32Array(8);
+
+test('rivale : U calculé à la main sur trois états dessinés (seuils, poids d\'Azur)', () => {
+  const w = poidsRivale({ etatJ2: { souche: 2 } });
+  assert.deepEqual([...w], [W.voracite, W.expansion, W.prudence, W.rancune, W.flair]);
+  // 1. Appel de gisement : g_V = 57 (au-delà du seuil haut 40 : clamp 1), prix 38,1333…
+  pres(utilite(Float64Array.of(57, 0, 0, 0, 0), w, 19.8 + 55 / 3), 1.0 * 57 - (19.8 + 55 / 3), 'U gisement');
+  // 2. g_V = 20 : clamp (20 − 5)/35 = 3/7 ; prix 10
+  pres(utilite(Float64Array.of(20, 0, 0, 0, 0), w, 10), 1.0 * (3 / 7) * 20 - 10, 'U sous le seuil haut');
+  // 3. Morsure : g_V = 1,5 (sous le seuil bas 5 : 0) et g_R = 15 (clamp 15/20) ; prix 50
+  pres(utilite(Float64Array.of(1.5, 0, 0, 15, 0), w, 50), 0.8 * 0.75 * 15 - 50, 'U Morsure');
+  // pulsion d'expansion et de flair
+  pres(utilite(Float64Array.of(0, 55.2, 0, 0, 10), w, 10.4), 1.2 * 55.2 + 0.8 * (7 / 17) * 10 - 10.4, 'U étendue et flair');
+});
+
+test('rivale : départage par (U décroissant, code du type, indice de cible) ; rien si max U ≤ 0', () => {
+  const c = (genre, rang, U) => ({ genre, rang, U });
+  assert.equal(choisirCandidat([c(2, 10, 5), c(1, 30, 5), c(1, 20, 5), c(3, 1, 4)], 4), 2);
+  assert.equal(choisirCandidat([c(2, 10, 6), c(1, 30, 5)], 2), 0);
+  assert.equal(choisirCandidat([c(2, 10, 0), c(1, 30, -3)], 2), -1);
+  assert.equal(choisirCandidat([], 0), -1);
+});
+
+test('rivale : agit si et seulement si max U > 0, une action au plus, et c\'est la meilleure', () => {
+  // Azur au milieu d'une maille ouverte, deux gisements riches à portée
+  const { monde, azur } = monde0({ notions: ['appel'] });
+  bloc(monde, azur, 20, 18, 24, 22);
+  poserGisement(monde, { x: 32, y: 20, rayon: 2, quantite: 20 });
+  poserGisement(monde, { x: 12, y: 20, rayon: 2, quantite: 20 });
+  const n = candidatsRivale(monde, azur.id), L = listeCandidats(monde);
+  assert.ok(n > 0);
+  let meilleur = -Infinity;
+  for (let a = 0; a < n; a++) meilleur = Math.max(meilleur, L[a].U);
+  const s = sortie(), genre = deciderRivale(monde, azur.id, s);
+  assert.ok(meilleur > 0 && genre > 0);
+  assert.equal(azur.etat.intentions.length, 1, 'une action au plus : une épingle');
+  const F = azur.etatJ2.feuille;
+  pres(F.U, meilleur, 'U de la feuille'); assert.equal(F.genre, genre); assert.equal(s[0], genre);
+  // la feuille porte les 5 g_p de l'action, et son prix : U se recalcule
+  pres(utilite(Float64Array.from(F.g), poidsRivale(azur), F.prix), F.U, 'U recalculé');
+
+  // Azur enfermée dans une chambre qu'elle remplit : aucun candidat de U > 0, rien
+  const b = monde0({ L: 20, H: 12, notions: ['appel'] });
+  for (let x = 3; x <= 9; x++) { b.monde.mur[3 * b.monde.L + x] = 1; b.monde.mur[9 * b.monde.L + x] = 1; }
+  for (let y = 3; y <= 9; y++) { b.monde.mur[y * b.monde.L + 3] = 1; b.monde.mur[y * b.monde.L + 9] = 1; }
+  bloc(b.monde, b.azur, 4, 4, 8, 8);
+  assert.equal(deciderRivale(b.monde, b.azur.id, sortie()), 0);
+  assert.equal(b.azur.etat.intentions.length, 0);
+  assert.equal(b.azur.etatJ2.feuille.genre, 0);
+});
+
+test('rivale : une rivale seulement (souche d\'Azur ou drapeau rivale) ; décision au tic ≡ 2o (mod 10)', () => {
+  const { monde, joueur, azur } = monde0({ notions: ['appel'] });
+  assert.equal(estRivale(monde, joueur.id), false); assert.equal(estRivale(monde, azur.id), false, 'sans cellule');
+  bloc(monde, azur, 20, 18, 24, 22);
+  bloc(monde, joueur, 40, 18, 42, 20);
+  assert.equal(estRivale(monde, azur.id), true);
+  const vus = new Set();
+  for (let t = 0; t < 40; t++) { avancer(monde); if (monde.travail.estim) vus.add(monde.travail.estim.tic); }
+  const tics = [...vus];
+  assert.ok(tics.length >= 3);
+  assert.ok(tics.every(t => t % 10 === 4), `tics de décision ${tics}`);
+});
+
+test('rivale : télégraphe de Morsure — épingle montrée 60 tics, revalidée à tEffet ; refusée, son refus est publié', () => {
+  const { monde, joueur, azur } = monde0({ notions: ['morsure'] });
+  bloc(monde, azur, 10, 10, 12, 12);
+  bloc(monde, joueur, 13, 11, 13, 11);
+  azur.etatJ2.prise = 100;          // g_R = 100 × 0,5 = 50 : U = 0,8 × 50 − 50 < 0… avec une cellule qui tombe : 100
+  monde.contactN[11 * monde.L + 12] = 3;
+  monde.tic = 4;
+  const s = sortie();
+  assert.equal(deciderRivale(monde, azur.id, s), G.morsure);
+  assert.equal(s[4], 64, 'tEffet = tic + 60');
+  const t0 = azur.etatJ2.telegraphes.find(t => t.genre === G.morsure);
+  assert.ok(t0); assert.equal(t0.tEffet, 64); assert.equal(t0.x, 13); assert.equal(t0.y, 11); assert.equal(t0.cible, joueur.id);
+  assert.ok(monde.evenements.some(e => e.type === 'telegraphe' && e.org === azur.id && e.genre === G.morsure && e.tEffet === 64));
+  // pendant les 60 tics, pas de seconde Morsure
+  monde.tic = 14; deciderRivale(monde, azur.id, s);
+  assert.equal(azur.etatJ2.telegraphes.filter(t => t.genre === G.morsure).length, 1);
+  // à tEffet, la cible a disparu : la commande est refusée et le refus publié ; le télégraphe tombe
+  monde.proprio[11 * monde.L + 13] = 0;
+  monde.evenements.length = 0; monde.tic = 64;
+  deciderRivale(monde, azur.id, s);
+  assert.ok(monde.evenements.some(e => e.type === 'refus' && e.commande === 'mordre' && e.org === azur.id), 'refus publié');
+  assert.equal(azur.etatJ2.telegraphes.filter(t => t.genre === G.morsure).length, 0);
+});
+
+test('rivale : la Morsure revalidée à tEffet part (aucun refus) ; son télégraphe tombe', () => {
+  const { monde, joueur, azur } = monde0({ notions: ['morsure'] });
+  bloc(monde, azur, 10, 10, 12, 12);
+  bloc(monde, joueur, 13, 11, 13, 11);
+  azur.etatJ2.prise = 100; monde.contactN[11 * monde.L + 12] = 3; monde.tic = 4;
+  deciderRivale(monde, azur.id, sortie());
+  monde.evenements.length = 0; monde.tic = 64;
+  deciderRivale(monde, azur.id, sortie());
+  assert.ok(!monde.evenements.some(e => e.type === 'refus'), 'commande valide : pas de refus');
+  assert.equal(azur.etatJ2.telegraphes.filter(t => t.genre === G.morsure).length, 0, 'la Morsure est partie');
+});
+
+test('rivale : elle ne lit que ses cellules révélées — changer une cellule cachée ne change aucune décision (J2-12 e)', () => {
+  const faire = muter => {
+    const { monde, joueur, azur } = monde0({ L: 100, H: 40 });
+    bloc(monde, azur, 10, 15, 14, 19);
+    bloc(monde, joueur, 15, 16, 16, 18);
+    bloc(monde, joueur, 80, 10, 90, 30);          // loin : caché à Azur
+    joueur.etat.coeurs.push(nouveauCoeur(monde.K)); joueur.etat.coeurs[0].cellule = 17 * monde.L + 16;
+    poserGisement(monde, { x: 25, y: 17, rayon: 2, quantite: 20 });
+    poserGisement(monde, { x: 85, y: 20, rayon: 2, quantite: 300 });   // caché
+    azur.etatJ2.prise = 30;
+    if (muter) { const i = 20 * monde.L + 85; assert.equal(azur.revele[i], 0); monde.m[i] = 9; naitre(monde, joueur, 20 * monde.L + 92, 1); monde.phi[0][20 * monde.L + 84] = 5; }
+    const res = [];
+    for (let t = 4; t < 200; t += 10) { monde.tic = t; const s = sortie(); deciderRivale(monde, azur.id, s); res.push([...s].join(','), azur.etatJ2.feuille.U, [...azur.etatJ2.feuille.g].join(',')); }
+    return res;
+  };
+  assert.deepEqual(faire(true), faire(false));
+});
+
+test('rivale : à H ≤ −5, les cibles de Morsure se restreignent aux 4 plus proches de ta cellule de cœur la plus proche (J2-11)', () => {
+  const { monde, joueur, azur } = monde0({ notions: ['morsure'] });
+  bloc(monde, azur, 10, 5, 10, 30);
+  bloc(monde, joueur, 11, 5, 11, 30);
+  joueur.etat.coeurs.push(nouveauCoeur(monde.K)); joueur.etat.coeurs[0].cellule = 20 * monde.L + 11;
+  azur.etatJ2.prise = 100; monde.contactN[20 * monde.L + 10] = 3;
+  const cibles = () => {
+    const n = candidatsRivale(monde, azur.id), L = listeCandidats(monde), t = [];
+    for (let a = 0; a < n; a++) if (L[a].genre === G.morsure) t.push(L[a].y);
+    return t.sort((a, b) => a - b);
+  };
+  assert.deepEqual(cibles(), [16, 17, 18, 19, 20, 21, 22, 23], 'H = 0 : les 8 plus proches du cœur');
+  azur.humeur[0] = -5;
+  assert.deepEqual(cibles(), [18, 19, 20, 21], 'H = −5 : les 4 plus proches (départage par indice)');
+  // le choix porte sur l'une d'elles
+  monde.tic = 4; const s = sortie();
+  assert.equal(deciderRivale(monde, azur.id, s), G.morsure);
+  assert.ok([18, 19, 20, 21].includes(s[2]));
+});
+
+test('rivale : la feuille (champ 25) porte les g_p de la décision ; les g_p des candidats sont ceux de estimer', () => {
+  const { monde, azur } = monde0({ notions: ['appel'] });
+  bloc(monde, azur, 20, 18, 24, 22);
+  poserGisement(monde, { x: 32, y: 20, rayon: 2, quantite: 20 });
+  const n = candidatsRivale(monde, azur.id), L = listeCandidats(monde), g = new Float64Array(5);
+  preparerEstimateurs(monde, azur.id);
+  for (let a = 0; a < n; a++) {
+    const prix = estimer(monde, azur.id, L[a], g);
+    pres(L[a].U, utilite(g, poidsRivale(azur), prix), `U du candidat ${a}`);
+  }
+});
+
+test('rivale : télégraphe de Poussée — épingle montrée 60 tics avant le départ (J2-12 f)', () => {
+  const { monde, azur } = monde0({ notions: ['poussee'] });
+  bloc(monde, azur, 5, 10, 9, 14);
+  azur.etat.coeurs.push(nouveauCoeur(monde.K)); azur.etat.coeurs[0].cellule = 12 * monde.L + 7; azur.etat.coeurs[0].tresor[0] = 10;
+  poserGisement(monde, { x: 29, y: 12, rayon: 2, quantite: 10 });
+  const n = appelerEpingle(monde, azur, 29, 12, TYPE_GISEMENT);
+  monde.tic = 4; const s = sortie();
+  assert.equal(deciderRivale(monde, azur.id, s), G.poussee);
+  assert.equal(s[3], n); assert.equal(s[4], 64);
+  assert.ok(monde.evenements.some(e => e.type === 'telegraphe' && e.genre === G.poussee && e.tEffet === 64));
+  const t = azur.etatJ2.telegraphes.find(x => x.genre === G.poussee);
+  assert.equal(t.x, 29); assert.equal(t.y, 12); assert.equal(t.cible, n);
+  // l'épingle partie avant tEffet : refus publié (intention inconnue)
+  azur.etat.intentions.length = 0; monde.evenements.length = 0; monde.tic = 64;
+  deciderRivale(monde, azur.id, s);
+  assert.ok(monde.evenements.some(e => e.type === 'refus' && e.commande === 'pousser' && e.org === azur.id));
+});
