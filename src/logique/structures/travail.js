@@ -48,7 +48,7 @@ class Travail {
     //     siteCentre[cellule] : site dont c'est la cellule centrale (gCentre), −1 ailleurs ---
     this.sitesVersion = -1; this.nSites = 0; this.nGisIndex = 0; this.sitesIgnores = 0; this.sitesMurs = 0; this.siteGis = I(G + 1); this.gNumero = I(G); this.ufGis = I(G + 1);
     this.siteDeb = I(G + 1); this.siteCells = I(N); this.gX = F(G); this.gY = F(G); this.gRayon = F(G); this.gTaille = I(G); this.gCentre = I(G); this.gCx = I(G); this.gCy = I(G); this.siteCentre = I(N).fill(-1);
-    this.coupe = U(N); this.gVivant = U(G); this.gTouche = U(G); this.gNoeud = I(G).fill(-1); this.gMarque = I(G); this.gListe = I(G); this.lienDe = I(Math.max(G, CS));
+    this.coupe = U(N); this.gVivant = U(G); this.gTouche = U(G); this.gNoeud = I(G).fill(-1); this.gMarque = I(G); this.celNourrie = U(N); this.celNourrieSt = I(N); this.gListe = I(G); this.lienDe = I(Math.max(G, CS));
     // distances entre gisements (arbre couvrant minimal) : −1 = pas encore calculée ; refaites avec les murs et les gisements
     this.dGeo = new Float32Array(G * G).fill(-1); this.dLibre = new Int8Array(G * G).fill(-1); this.dGeoMurs = 0; this.dGeoValide = false; this.mursEmpreinte = 0; this.distances = creerDistances(L, H); this.sourceGeo = I(1);
     // --- graphe : proto-nœuds, nœuds, segments ---
@@ -70,6 +70,7 @@ class Travail {
     this.fDeb = I(CF + 2); this.fSegs = I(2 * CS); this.fPos = I(CF + 2); this.sF1 = I(CS); this.sF2 = I(CS);
     // composantes du corps (liaisons par les arêtes vivantes, D > 0)
     this.cLab = I(N); this.nCompCorps = 0; this.corpsPrincipal = -1; this.cTaille = I(N); this.cSx = F(N); this.cSy = F(N);
+    this.cSx16 = new Uint16Array(this.cSx.buffer); this.cSy16 = new Uint16Array(this.cSy.buffer);   // en mots de 16 bits (tissus.js, fragments)
     // composantes qui portent un cœur de coeurs[] (1 ; relais compris quand il y en aura) et leur nombre (tissus.js : Fragment)
     this.cCoeur = U(N); this.nCompCoeur = 0;
     // records du réseau (tableau.js, evenementsReseau) : nombre de passes qui créent encore l'objet d'une annonce sans la

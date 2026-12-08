@@ -107,7 +107,7 @@ export function preparer(monde, X, org) {
   if (X.stTampon > STAMP_MAX) { X.tampon.fill(0); X.stTampon = 0; }
   if (X.stVis > STAMP_MAX) { X.vis.fill(0); X.stVis = 0; }
   if (X.stSeg > STAMP_MAX) { X.segVu.fill(0); X.stSeg = 0; }
-  if (X.stPasse > STAMP_MAX) { X.gMarque.fill(0); X.stPasse = 0; }
+  if (X.stPasse > STAMP_MAX) { X.gMarque.fill(0); X.celNourrieSt.fill(0); X.stPasse = 0; }
   X.stPasse++;
   majSites(monde, X); etatSites(monde, X);
 }
