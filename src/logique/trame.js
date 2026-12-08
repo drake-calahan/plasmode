@@ -43,6 +43,7 @@ import {
 import { plafondCoeur } from './coeur.js';
 import { tache } from './sol.js';
 import { profilFin } from './evolution/marques.js';
+import { progressionCarte } from './evolution/apercus-cartes.js';
 import { TYPES, NT } from './structures/types.js';
 import { NF, E_NPISTES, P_TYPE, P_NUM, P_CONFIRME, P_LATENT, P_ETEINTE, P_CLASSE, P_DEB, P_N, P_MANQUES, P_A } from './structures/etat.js';
 import { AU_LIGNES, AU_LARGEUR, AU_PISTE, AU_RANG, AU_NX, AU_NY, AU_GISEMENTS, AU_CELLULES } from './structures/autres.js';
@@ -515,7 +516,8 @@ function ecrireJ2(E, v, monde, org, tic, W) {
   pi[1] = ncartes; pi[PI_FOCUS] = Pi.focus;
   pi[PI_LOCUS_ATTENTE] = X !== null ? X.locus : -1; pi[PI_ALLELE_ATTENTE] = X !== null ? X.allele : -1;
   for (let c = 0; c < AC_PROGRESSION; c++) ac[c] = Pi.apercus[c];
-  ac[AC_PROGRESSION] = Pi.progression; ac[AC_PERTE] = Pi.perte;
+  // (la progression du fantôme de carte est tenue hors de l'état de la partie, décision 47 : progressionCarte)
+  ac[AC_PROGRESSION] = progressionCarte(monde); ac[AC_PERTE] = Pi.perte;
   for (let c = AC_PERTE + 1; c < AC_LARGEUR; c++) ac[c] = 0;
   // 31. pause et fantôme : republiée ; le fantôme (statut, progression, prévisions) n'existe pas encore (lot L)
   const pa = v.pause, af = v.additionFantome;
