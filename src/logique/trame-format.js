@@ -4,17 +4,20 @@
 // tests/trame-format.test.mjs relit docs/v2/trame.md contre lui. Il n'importe rien : l'interface le charge par le lecteur
 // sans rien tirer d'autre de src/logique/.
 //
-// La trame tient en 19 champs qui se suivent, petit-boutistes, sans remplissage. N = W·H ; W et H sont pairs, donc N est
-// multiple de 4 et tous les décalages le sont aussi. Les blocs par cellule sont entrelacés par cellule (i = y·W + x). Une
-// liste a une taille fixe ; une ligne vide porte VIDE (−1) dans son premier champ, 0 pour le type d'un événement. Les
-// données sont celles du joueur (organisme 1), sauf le propriétaire et l'en-tête. Une trame fait 59·N + 9 788 octets.
+// La trame tient en 35 champs qui se suivent, petit-boutistes, sans remplissage : les 19 du J1, avec leurs décalages, puis
+// les champs 20 à 35 du J2 (cahier du jalon 2, § 3.5), à partir de B = 9 788 + 59N. N = W·H ; W et H sont pairs, donc N
+// est multiple de 4 et tous les décalages le sont aussi (le champ 22, Uint16 × N, garde les suivants alignés sur 4). Les
+// blocs par cellule sont entrelacés par cellule (i = y·W + x). Une liste a une taille fixe ; une ligne vide porte VIDE
+// (−1) dans son premier champ, 0 pour le type d'un événement. Les données sont celles que voit le joueur (organisme 1) :
+// les siennes, et celles de toute souche sur les cellules qui lui sont révélées (masque de pénombre, § 3.5). Une trame
+// fait 63·N + 13 812 octets.
 
 /** La plus grande largeur ou hauteur : les coordonnées des taches (champ 8) sont des Int16, donc x et y ≤ 32 767. */
 export const MAILLE_MAX = 32768;
 
-const OCTETS = { Uint8: 1, Int16: 2, Int32: 4, Uint32: 4, Float32: 4 };
+const OCTETS = { Uint8: 1, Uint16: 2, Int16: 2, Int32: 4, Uint32: 4, Float32: 4 };
 
-// Les 19 champs du § 3.5, dans leur ordre : numéro, nom, titre (celui du tableau du cahier), parties. Une partie : nom,
+// Les 35 champs du § 3.5, dans leur ordre : numéro, nom, titre (celui du tableau du cahier), parties. Une partie : nom,
 // type, nombre de lignes (0 : une ligne par cellule, N), largeur d'une ligne (valeurs par ligne).
 const CHAMPS = [
   [1, 'entete', 'En-tête', [['entete', 'Uint32', 1, 5]]],
@@ -36,6 +39,23 @@ const CHAMPS = [
   [17, 'evenements', 'Événements du tic', [['evenements', 'Int32', 32, 4]]],
   [18, 'lignes', 'Lignes du bilan', [['lignes', 'Float32', 3, 8]]],
   [19, 'phi', 'Concentration', [['phi', 'Float32', 0, 1]]],
+  // champs du J2 (cahier du jalon 2, § 3.5) ; les noms des parties sont des Choix du lot 0a (tâche 1)
+  [20, 'territoire', 'Territoire', [['territoire', 'Uint8', 0, 1]]],
+  [21, 'contact', 'Contact', [['contact', 'Uint8', 0, 1]]],
+  [22, 'fantome', 'Fantôme et aperçu', [['fantome', 'Uint16', 0, 1]]],
+  [23, 'souches', 'Souches', [['souches', 'Int32', 4, 10]]],
+  [24, 'intentionsAutres', 'Intentions des autres souches', [['intentionsAutres', 'Int32', 24, 6]]],
+  [25, 'feuilles', 'Feuille des rivales', [['feuilles', 'Float32', 3, 10]]],
+  [26, 'observateur', 'Observateur', [['observateur', 'Int32', 1, 8], ['annonces', 'Int32', 4, 12]]],
+  [27, 'poussees', 'Poussées', [['poussees', 'Float32', 4, 5]]],
+  [28, 'mercisCicatrices', 'Merci et cicatrices', [['mercisCicatrices', 'Int32', 20, 4]]],
+  [29, 'tableauBord', 'Tableau de bord et aperçus', [['tableauBord', 'Float32', 1, 24]]],
+  [30, 'pioche', 'Pioche', [['pioche', 'Int32', 1, 20], ['apercusCartes', 'Float32', 1, 12]]],
+  [31, 'pause', 'Pause et fantôme', [['pause', 'Int32', 1, 4], ['additionFantome', 'Float32', 1, 8]]],
+  [32, 'structuresAutres', 'Structures des autres souches', [['structuresAutres', 'Int32', 32, 10]]],
+  [33, 'marques', 'Marques', [['marques', 'Int32', 1, 14], ['profilFin', 'Float32', 1, 6]]],
+  [34, 'contacts', 'Contact', [['contactIndices', 'Int32', 64, 1], ['contactForces', 'Float32', 64, 2]]],
+  [35, 'epinglesJetons', 'Épingles et jetons du joueur', [['epinglesJetons', 'Int32', 12, 3]]],
 ];
 
 function verifierMaille(W, H) {
@@ -43,20 +63,20 @@ function verifierMaille(W, H) {
     throw new RangeError(`trame : maille ${W} × ${H} refusée (largeur et hauteur entières, paires, de 2 à ${MAILLE_MAX})`);
 }
 
-/** La taille d'une trame de la maille W × H, en octets : 59·N + 9 788. */
+/** La taille d'une trame de la maille W × H, en octets : 63·N + 13 812 (au J1 : 59·N + 9 788). */
 export function tailleTrame(W, H) {
   verifierMaille(W, H);
-  return 59 * W * H + 9788;
+  return 63 * W * H + 13812;
 }
 
 /**
  * La disposition de la trame d'une maille W × H (W et H pairs, de 2 à MAILLE_MAX ; sinon RangeError) :
  * `{ W, H, N, taille, champs, parties, codes }`, gelé.
- * - `champs` : les 19 champs dans l'ordre, chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
+ * - `champs` : les 35 champs dans l'ordre, chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
  * - `parties` : les blocs typés de la trame, par nom (ceux des champs, dans l'ordre : entete, cellules, proprio,
  *   structure, veines, revele, resteSol, gisements, taches, epingles, jetons, coeurs, bilan, delieN, delieX, objectif,
- *   structures, troncons, evenements, lignes, phi), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
- *   type ∈ Uint8, Int16, Int32, Uint32, Float32 ; nombre = lignes × largeur valeurs ; octets = nombre × taille du type ;
+ *   structures, troncons, evenements, lignes, phi, puis celles des champs 20 à 35), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
+ *   type ∈ Uint8, Uint16, Int16, Int32, Uint32, Float32 ; nombre = lignes × largeur valeurs ; octets = nombre × taille du type ;
  * - `codes` : les tables de codes du § 3.6 (les mêmes objets que les exports de ce module).
  */
 export function disposition(W, H) {
@@ -126,8 +146,78 @@ export const TR_X0 = 0, TR_Y0 = 1, TR_X1 = 2, TR_Y1 = 3, TR_DEBIT = 4, TR_CLASSE
 export const EV_TYPE = 0, EV_A1 = 1, EV_A2 = 2, EV_A3 = 3, EV_LARGEUR = 4, EV_LIGNES = 32;
 /** Champ 18, 3 blocs (S, P, M) de 8 valeurs : les lignes L0 à L7 du bilan (§ 5.1). */
 export const LI_LARGEUR = 8, LI_LIGNES = 3;
-/** Le premier champ d'une ligne vide (champs 7 à 11, 15, 16 ; un événement vide a le type 0). */
+/** Le premier champ d'une ligne vide (champs 7 à 11, 15, 16, 23 à 28, 32, 34, 35 ; un événement vide a le type 0). */
 export const VIDE = -1;
+
+// ---- Colonnes des champs 20 à 35 (cahier du jalon 2, § 3.5) ----
+
+/** Champ 21 : 255 au contact sans perte ; 1 à 254 « tombe dans N pouls » ; 0 hors du contact. */
+export const CONTACT_SANS_PERTE = 255;
+/** Champ 22 : bit 0 meurt, bit 1 tombe, bit 2 dans la région du fantôme ; aperçu de Plasticité sur 2 bits par arête E, S, SE,
+ * SO, à partir du bit FA_APERCU_DECALAGE (0 rien, 1 hausse, 2 baisse, 3 stable). */
+export const FA_MEURT = 1, FA_TOMBE = 2, FA_REGION = 4, FA_APERCU_DECALAGE = 3;
+/** Champ 23, 4 lignes par numéro d'organisme : numéro, souche, période, phase, allèles visibles, Humeur, état (bits),
+ * cellules vivantes, matière totale (millièmes de S), trésor S (millièmes) ; ligne à VIDE pour une souche jamais vue. */
+export const SO_NUMERO = 0, SO_SOUCHE = 1, SO_PERIODE = 2, SO_PHASE = 3, SO_ALLELES = 4, SO_HUMEUR = 5, SO_ETAT = 6, SO_CELLULES = 7,
+  SO_MATIERE = 8, SO_TRESOR = 9, SO_LARGEUR = 10, SO_LIGNES = 4;
+export const SOUCHE_JOUEUR = 1, SOUCHE_AZUR = 2;
+/** Champ 23, état : bit 0 vivant, 1 épargnée dans ce lieu, 2 dévorée, 3 un cœur à merci. */
+export const SO_VIVANT = 1, SO_EPARGNEE = 2, SO_DEVOREE = 4, SO_A_MERCI = 8;
+/** Champ 24, 24 lignes : org, genre (GENRES_INTENTION), x, y, cible, tEffet (−1 pour une épingle d'Appel posée). */
+export const IA_ORG = 0, IA_GENRE = 1, IA_X = 2, IA_Y = 3, IA_CIBLE = 4, IA_T_EFFET = 5, IA_LARGEUR = 6, IA_LIGNES = 24;
+/** Champ 25, 3 lignes (organismes 2 à 4) : les cinq g_p (S sur 10 pouls), genre de l'action préparée, x, y, U, prix. */
+export const FE_VORACITE = 0, FE_EXPANSION = 1, FE_PRUDENCE = 2, FE_RANCUNE = 3, FE_FLAIR = 4, FE_GENRE = 5, FE_X = 6, FE_Y = 7, FE_U = 8,
+  FE_PRIX = 9, FE_LARGEUR = 10, FE_LIGNES = 3;
+/** Champ 26, en-tête de l'observateur (partie observateur). */
+export const OBS_POINTS = 0, OBS_NIVEAU = 1, OBS_PLAFOND = 2, OBS_FIN_RONDE = 3, OBS_PART = 4, OBS_EXTRACTION = 5, OBS_GAINS = 6,
+  OBS_VIGILANCE = 7, OBS_LARGEUR = 8;
+/** Champ 26, 4 annonces (partie annonces) : genre (GENRES_ANNONCE), tAnnonce, tEffet, fin, cible, cx, cy, n, c0, c1, c2, état
+ * (0 annoncée, 1 en cours, 2 finie). */
+export const AN_GENRE = 0, AN_T_ANNONCE = 1, AN_T_EFFET = 2, AN_FIN = 3, AN_CIBLE = 4, AN_CX = 5, AN_CY = 6, AN_N = 7, AN_C0 = 8,
+  AN_C1 = 9, AN_C2 = 10, AN_ETAT = 11, AN_LARGEUR = 12, AN_LIGNES = 4;
+/** Champ 27, 4 lignes : org, cœur (rang), épingle, reste (S), fin (tic). */
+export const PO_ORG = 0, PO_COEUR = 1, PO_EPINGLE = 2, PO_RESTE = 3, PO_FIN = 4, PO_LARGEUR = 5, PO_LIGNES = 4;
+/** Champ 28, lignes de 4 (MC_LARGEUR) : 4 mercis (org, cœur, fin, attaquant), puis, à partir de la ligne CI_PREMIERE, 16
+ * cicatrices (x, y, rayon, fin), les plus récentes. */
+export const ME_ORG = 0, ME_COEUR = 1, ME_FIN = 2, ME_ATTAQUANT = 3, ME_LIGNES = 4;
+export const CI_X = 0, CI_Y = 1, CI_RAYON = 2, CI_FIN = 3, CI_PREMIERE = 4, CI_LIGNES = 16, MC_LARGEUR = 4;
+/** Champ 29 : Coût, Longueur, Détour, Fragilité, Dépendance au cœur, α ; entretien des veines et du tissu ; aperçus (3
+ * valeurs chacun : crans 1, 2, 4 ; Curiosité 0, 1, 2 ; exploratrices 0, 1, 2 ; Garde Forte, Moyenne, Faible) ; cran,
+ * Curiosité, φC ; fin du verrou de réglage (−1). */
+export const TB_COUT = 0, TB_LONGUEUR = 1, TB_DETOUR = 2, TB_FRAGILITE = 3, TB_DEPENDANCE = 4, TB_ALPHA = 5, TB_ENTRETIEN_VEINES = 6,
+  TB_ENTRETIEN_TISSU = 7, TB_APERCU_CRAN = 8, TB_APERCU_CURIOSITE = 11, TB_APERCU_EXPLORATRICES = 14, TB_APERCU_GARDE = 17, TB_CRAN = 20,
+  TB_CURIOSITE = 21, TB_PHI_COEUR = 22, TB_VERROU = 23, TB_LARGEUR = 24;
+/** Champ 30, partie pioche : état (0 fermée, 1 ouverte, 2 choisie), nombre de cartes, 5 × (locus, allèle, greffe), carte en
+ * focus, locus et allèle en attente (−1). */
+export const PI_ETAT = 0, PI_NOMBRE = 1, PI_CARTES = 2, PI_CARTE_LARGEUR = 3, PI_FOCUS = 17, PI_LOCUS_ATTENTE = 18, PI_ALLELE_ATTENTE = 19,
+  PI_LARGEUR = 20;
+/** Champ 30, partie apercusCartes : 5 × 2 aperçus de carte, progression du fantôme de carte, perte de biomasse du lieu. */
+export const AC_APERCUS = 0, AC_PROGRESSION = 10, AC_PERTE = 11, AC_LARGEUR = 12;
+/** Champ 31, partie pause : republiée (0, 1), statut du fantôme (0 aucun, 1 local en calcul, 2 prêt, 3 complet en calcul),
+ * progression (millièmes), code de la commande en attente. */
+export const PA_REPUBLIEE = 0, PA_STATUT = 1, PA_PROGRESSION = 2, PA_COMMANDE = 3, PA_LARGEUR = 4;
+/** Champ 31, partie additionFantome : Revenu, Entretien, Pertes, Échanges, Surplus prévus (S), cellules qui meurent, qui
+ * tombent, effet sur l'Humeur. */
+export const AF_REVENU = 0, AF_ENTRETIEN = 1, AF_PERTES = 2, AF_ECHANGES = 3, AF_SURPLUS = 4, AF_MEURENT = 5, AF_TOMBENT = 6, AF_HUMEUR = 7,
+  AF_LARGEUR = 8;
+/** Champ 32, 32 lignes : org, identité, type (t + 16·c), x et y de la puce, état (comme le champ 15), normale (millièmes),
+ * gisements servis (bits), cellules que la coupe délierait. */
+export const SA_ORG = 0, SA_NUMERO = 1, SA_TYPE = 2, SA_X = 3, SA_Y = 4, SA_ETAT = 5, SA_NX = 6, SA_NY = 7, SA_GISEMENTS = 8, SA_CELLULES = 9,
+  SA_LARGEUR = 10, SA_LIGNES = 32;
+/** Champ 33 : marques du lieu par catégorie (7, à partir de MA_LIEU), de la campagne (7, à partir de MA_CAMPAGNE) ; puis
+ * (partie profilFin) s_c des 6 catégories de fin. */
+export const MA_LIEU = 0, MA_CAMPAGNE = 7, MA_LARGEUR = 14, PF_LARGEUR = 6;
+/** Champ 34, 64 lignes triées par indice : contactIndices (indice de cellule, VIDE sans ligne) ; contactForces (tenue R_j,
+ * pression N_j, S/s). */
+export const CT_LIGNES = 64, CT_TENUE = 0, CT_PRESSION = 1, CT_LARGEUR = 2;
+/** Champ 35, lignes de 3 : 6 épingles (numéro, type, organisme visé), puis, à partir de la ligne JJ_PREMIERE, 6 jetons (état,
+ * fin de l'état, cause : CAUSES_JETON). */
+export const EJ_NUMERO = 0, EJ_TYPE = 1, EJ_VISE = 2, EJ_LARGEUR = 3, EJ_LIGNES = 6;
+export const JJ_ETAT = 0, JJ_FIN = 1, JJ_CAUSE = 2, JJ_PREMIERE = 6, JJ_LIGNES = 6;
+/** Le type d'épingle d'une Morsure (champ 35 ; 1 à 4 comme au champ 9). */
+export const TYPE_MORSURE = 5;
+/** Champ 15 : la Veine en déclin, t = 12 (rang 12 de TYPES, ajouté par le lot 0b). */
+export const T_DECLIN = 12;
 
 // ---- Codes du § 3.6 et des champs ----
 
@@ -145,14 +235,23 @@ export const EVENEMENTS = Object.freeze({
   gisementRevele: 1, gisementAtteint: 2, gisementEpuise: 3, intentionAtteinte: 4, coupe: 5, delie: 6, coeurAffame: 7,
   coeurDeplace: 8, coeurRepu: 9, coeurProvisoire: 10, coeurFondu: 11, coeurPerdu: 12, organismeMort: 13, refus: 14,
   structure: 15, debordement: 16, objectifAtteint: 17, floconTenu: 18, premierTronc: 19, lieuGagne: 20, lieuPerdu: 21,
+  // J2 (cahier du jalon 2, § 3.6)
+  coeurAMerci: 22, sortAnnonce: 23, annonce: 24, intervention: 25, marque: 26, piocheOuverte: 27, telegraphe: 28, poussee: 29,
+  retracte: 30, entaille: 31, expression: 32, humeur: 33, devore: 34, epargne: 35, contactNoue: 36, merciLeve: 37,
 });
 /** Refus : la commande refusée (a1). */
-export const COMMANDES = Object.freeze({ appeler: 1, remplacer: 2, rappeler: 3, couper: 4, regler: 5, deplacerCoeur: 6, autre: 7 });
+export const COMMANDES = Object.freeze({
+  appeler: 1, remplacer: 2, rappeler: 3, couper: 4, regler: 5, deplacerCoeur: 6, autre: 7,
+  rendre: 8, pousser: 9, mordre: 10, traiter: 11, exprimer: 12, pioche: 13,   // J2 (§ 3.4)
+});
 /** Refus : la raison (a2), dans l'ordre du § 3.6 (notion fermée, aucun jeton, cœur, commande inconnue, invalide, verrou,
  * épingle inconnue, organisme inconnu, organisme mort, hors de portée). */
 export const RAISONS = Object.freeze({
   notionFermee: 1, aucunJeton: 2, coeur: 3, commandeInconnue: 4, invalide: 5, verrou: 6, epingleInconnue: 7,
   organismeInconnu: 8, organismeMort: 9, horsDePortee: 10,
+  // J2 (cahier du jalon 2, § 3.4)
+  horsTerritoire: 11, lieuGagne: 12, exclu: 13, pasAMerci: 14, dejaEpargnee: 15, structureInconnue: 16, tresorVide: 17, cibleInvalide: 18,
+  pasDePioche: 19, expressionEnAttente: 20,
 });
 /** Structure : le genre (a1). */
 export const GENRES = Object.freeze({ premier: 1, naissance: 2, fin: 3, retour: 4, classe: 5, reseau: 6 });
@@ -170,11 +269,23 @@ export const CLASSES_TACHE = Object.freeze({ petite: 0, moyenne: 1, riche: 2 });
 /** La classe d'un tronçon épais (champ 16), selon son D moyen. */
 export const CLASSES_TRONCON = Object.freeze({ veine: 1, tronc: 2, artere: 3 });
 /** lieuPerdu : la cause (a1). */
-export const CAUSES_PERTE = Object.freeze({ finDatee: 1, plusDeCellule: 2, plusDeCoeur: 3 });
+export const CAUSES_PERTE = Object.freeze({ finDatee: 1, plusDeCellule: 2, plusDeCoeur: 3, objectifManque: 4 });
 /** coeurDeplace : la cause (a3) ; refuge (3) et morceau (4) ajoutés par le lot A (arbitrage 2 du lot 0b ; coeur.js). */
 export const CAUSES_DEPLACEMENT = Object.freeze({ faim: 1, commande: 2, refuge: 3, morceau: 4 });
 /** L'identifiant de l'objectif (champ 14). */
-export const OBJECTIFS = Object.freeze({ flocons: 1 });
+export const OBJECTIFS = Object.freeze({ flocons: 1, relie: 2, rivale: 3, tenir: 4, ouvrage: 5 });
+/** Champ 24 : le genre d'une intention (et l'action préparée du champ 25, le genre de l'événement telegraphe). */
+export const GENRES_INTENTION = Object.freeze({ appelGisement: 1, appelEtendue: 2, appelFlair: 3, morsure: 4, poussee: 5, coupeEtrangere: 6, sort: 7, retracter: 8 });
+/** Champ 33 et événement marque : les catégories de marques. */
+export const CATEGORIES_MARQUE = Object.freeze({ reseau: 1, predation: 2, alliance: 3, exploration: 4, sobriete: 5, apprentissage: 6, organes: 7 });
+/** Champ 35 : la cause de l'état d'un jeton. */
+export const CAUSES_JETON = Object.freeze({ aucune: 0, poussee: 1, coupeEtrangere: 2, morsure: 3 });
+/** sortAnnonce : l'acte (a2). */
+export const ACTES_SORT = Object.freeze({ devorer: 1, epargner: 2 });
+/** annonce, intervention et champ 26 : le genre. */
+export const GENRES_ANNONCE = Object.freeze({ prelevement: 1, lampe: 2 });
+/** humeur : la cause (a3). */
+export const CAUSES_HUMEUR = Object.freeze({ morsure: 1, coupe: 2, chevauchement: 3, retour: 4, epargner: 5 });
 /** Les types de structures, dans l'ordre de TYPES (structures/types.js) : t, de 0 à 11. */
 export const TYPES_STRUCTURE = Object.freeze({
   tronc: 0, delta: 1, boucle: 2, pont: 3, charniere: 4, plexus: 5, fragment: 6, avancee: 7, fourche: 8, etoile: 9, empreinte: 10, isthme: 11,
@@ -197,6 +308,8 @@ const CODES = Object.freeze({
   evenements: EVENEMENTS, commandes: COMMANDES, raisons: RAISONS, genres: GENRES, debordements: DEBORDEMENTS,
   typesEpingle: TYPES_EPINGLE, classesTache: CLASSES_TACHE, classesTroncon: CLASSES_TRONCON, causesPerte: CAUSES_PERTE,
   causesDeplacement: CAUSES_DEPLACEMENT, objectifs: OBJECTIFS, typesStructure: TYPES_STRUCTURE,
+  genresIntention: GENRES_INTENTION, categoriesMarque: CATEGORIES_MARQUE, causesJeton: CAUSES_JETON, actesSort: ACTES_SORT,
+  genresAnnonce: GENRES_ANNONCE, causesHumeur: CAUSES_HUMEUR,
 });
 
 // ---- Codages en bits (tailles de la révision 3) ----
