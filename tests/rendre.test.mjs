@@ -132,29 +132,44 @@ test('J2-06 : sous mMort, la cellule rendue meurt avec un recyclage de 0,8 (sa v
   assert.ok(Math.abs(matiere(m, 0) - M0) <= 1e-12 * M0, 'matière');
 });
 
-// La mesure du cahier, branche synthétique sans flux : la branche de 8 cellules à m = 1 du dessin, rendue, et les seules
-// étapes qui la touchent quand rien ne coule (la fonte, le brûlé versé, les morts) ; la part de sa matière rendue au corps
-// en 180 tics est le recyclé (au stock de ses cellules, puis aux voisines vivantes à leur mort) sur sa matière de départ.
-test('J2-06 : branche synthétique de cellules à m = 1 sans flux — part rendue au corps en 180 tics : 0,8 × (1 − e^−3) = 0,760 à 0,01 près', () => {
+// La mesure du cahier, branche synthétique sans flux : la branche de 8 cellules du dessin, portée à m = 2, rendue, et les
+// seules étapes qui la touchent quand rien ne coule (la fonte, le brûlé versé, les morts) ; la part de sa matière rendue au
+// corps en 180 tics est le recyclé (au stock de ses cellules, puis aux voisines vivantes à leur mort) sur sa matière de
+// départ.
+// Essai refondé par la décision 54 du cahier du jalon 2 (§ 0.10) : la branche synthétique a m = 2, pour que la cellule ne
+// meure pas, ce que suppose le seuil 0,760. L'essai d'avant, « J2-06 : branche synthétique de cellules à m = 1 sans flux —
+// part rendue au corps en 180 tics : 0,8 × (1 − e^−3) = 0,760 à 0,01 près », gardait m = 1 : ses cellules passaient sous
+// mMort (0,08) au tic 151, et la suite partait par leguer (0,7447). Le seuil ne change pas.
+/** Porte à `mb` la biomasse des cellules de la branche du dessin (état fabriqué, hors de toute règle). */
+function porterBranche(d, mb) { for (const i of d.empreinte) d.monde.m[i] = mb; }
+test('J2-06 : branche synthétique de cellules à m = 2 sans flux (décision 54) — part rendue au corps en 180 tics : 0,8 × (1 − e^−3) = 0,760 à 0,01 près, sans mort', () => {
   const d = dessin(), m = d.monde, comp = d.org.P.composition[0], cu = d.org.etat.cumul;
-  for (const i of d.empreinte) assert.equal(m.m[i], 1);
-  const M0 = comp * d.empreinte.length, r0 = cu.recycle[0];
+  porterBranche(d, 2);
+  for (const i of d.empreinte) assert.equal(m.m[i], 2);
+  const M0 = comp * 2 * d.empreinte.length, r0 = cu.recycle[0];
   exec(m, { type: 'rendre', org: 1, structure: 'VD1' });
   assert.deepEqual(refus(m), []);
   for (let t = 0; t < 180; t++) { m.tic++; m.appels.fonteRendre(m); verserBrule(m); releverMorts(m); enterrer(m); }
+  for (const i of d.empreinte) assert.equal(m.proprio[i], d.org.id, 'aucune cellule de la branche ne meurt en 180 tics');
   const part = (cu.recycle[0] - r0) / M0;
   console.log(`J2-06 : part rendue en 180 tics ${part.toFixed(4)} (cahier 0,760 ; sans mort ${(0.8 * (1 - DECROIT ** 180)).toFixed(4)})`);
   assert.ok(Math.abs(part - 0.8 * (1 - Math.exp(-3))) <= 0.01, `part ${part}`);
 });
 
-test('J2-06 : résorption de la même branche, sans Rétracter : 0,6 × (1 − e^−3) = 0,570 à 0,01 près en 180 tics', () => {
+// Essai refondé par la décision 54 du cahier du jalon 2 (§ 0.10) : le seuil de la résorption se tire de tauTissu = 10 s,
+// 0,6 × (1 − e^−1,8) ≈ 0,50 à 0,01 près ; le 0,570 du cahier supposait τ = 6 s. L'essai d'avant, « J2-06 : résorption de la
+// même branche, sans Rétracter : 0,6 × (1 − e^−3) = 0,570 à 0,01 près en 180 tics », mesurait 0,5017. La branche est celle
+// de l'essai précédent (m = 2).
+test('J2-06 : résorption de la même branche, sans Rétracter (décision 54) : 0,6 × (1 − e^−1,8) = 0,50 à 0,01 près en 180 tics (tauTissu = 10 s)', () => {
   const d = dessin(), m = d.monde, comp = d.org.P.composition[0];
-  const M0 = comp * d.empreinte.length, tissu = m.etapes.find(e => e.nom === 'tissu').fonction;
+  porterBranche(d, 2);
+  assert.equal(d.org.P.tauTissu, 10, 'tauTissu du J1');
+  const M0 = comp * 2 * d.empreinte.length, tissu = m.etapes.find(e => e.nom === 'tissu').fonction;
   for (let t = 0; t < 180; t++) { m.tic++; tissu(m); }
   // sans flux ni mort, le recyclé de chaque cellule reste dans sa réserve
   const part = d.empreinte.reduce((s, i) => s + m.provision[0][i], 0) / M0;
-  console.log(`J2-06 : résorption en 180 tics ${part.toFixed(4)} (cahier 0,570 ; tauTissu ${d.org.P.tauTissu} s)`);
-  assert.ok(Math.abs(part - 0.6 * (1 - Math.exp(-3))) <= 0.01, `part ${part}`);
+  console.log(`J2-06 : résorption en 180 tics ${part.toFixed(4)} (décision 54 : 0,50 ; tauTissu ${d.org.P.tauTissu} s)`);
+  assert.ok(Math.abs(part - 0.50) <= 0.01, `part ${part}`);
 });
 
 test('J2-06 : la même règle, sans mort, rend 0,8 × (1 − (1 − dt/τM)^n) de la branche à 1e-12 (n = 150, avant mMort)', () => {
