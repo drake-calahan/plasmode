@@ -43,7 +43,7 @@ import { humeurFinDePouls } from './humeur.js';
 import { installerCoupes, naissanceCicatrice } from './coupe.js';
 import { versementPoussee } from './poussee.js';
 import { effetsDates, accumuler, finDeRonde, installerObservateur, facteurLampe } from './observateur.js';
-import { calculerApercus } from './apercus.js';
+import { calculerApercus, installerApercus } from './apercus.js';
 import { deciderRivale, prechaufferRivales } from './rivales/rivale.js';
 import { naissanceAzur } from './rivales/azur.js';
 import { etapeExpression } from './evolution/expression.js';
@@ -138,7 +138,8 @@ export function installerRegles(monde, options = {}) {
   etape(monde, 'bilans', m => faireBilans(m, m.tic % 10 === 9));
   // J2, étape 15 : en fin de pouls (tic ≡ 59 mod 60) l'expression, les marques, les aperçus et l'Humeur ; à chaque tic
   // l'observateur accumule, et sa ronde finit aux tics ≡ 1 799 (mod 1 800)
-  monde.travail.apercus = new Float32Array(24);
+  // les aperçus des réglages (apercus.js, lot 0b, § 3.10.13) : état déclaré `apercus`, sortie monde.travail.apercus
+  installerApercus(monde);
   etape(monde, 'finDePouls', finDePouls, { periode: 60, phase: 59 });
   etape(monde, 'observateur', etapeObservateur);
   installerCommandes(monde);
