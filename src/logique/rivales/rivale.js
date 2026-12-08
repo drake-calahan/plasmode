@@ -20,7 +20,8 @@
 //   territoire (le « bord ») ; les 8 qui ont le plus de cellules hors territoire à ≤ 6.
 // - Morsure : les cellules vues du joueur au contact de r, les 8 plus proches (euclidiennes) de la cellule de cœur vue du
 //   joueur la plus proche de r (4 à H ≤ −5, § 3.10.2) ; départage par indice. Coupe étrangère : à travers chaque Pont vu
-//   du joueur, perpendiculaire à sa corde en sa cellule du milieu, de ± 2 cellules, si un bout est à ≤ 2 cellules de r ou
+//   du joueur, perpendiculaire à sa corde (de sa première à sa dernière cellule) en sa cellule vue la plus proche de r (la
+//   puce de l'expert est le milieu ; la rivale coupe où elle atteint), de ± 2 cellules, si un bout est à ≤ 2 cellules de r ou
 //   dans son territoire (acceptation, § 3.10.3) ; les 4 plus proches du cœur à H ≤ −5.
 // - Un télégraphe en attente d'un genre empêche un second du même genre ; une Poussée exige un jeton libre, un trésor S
 //   ≥ 1 et aucune Poussée en cours.
@@ -36,6 +37,11 @@ import { gisementRevele, tache } from '../sol.js';
 import { jetonDans, LIBRE } from '../intention.js';
 import { lireStructures } from '../structures/index.js';
 import { REGLAGES } from '../parametres.js';
+import { creerMonde } from '../monde.js';
+import { installerRegles } from '../regles.js';
+import { creerCorps, naitre, nouveauCoeur } from '../corps.js';
+import { poserGisement } from '../sol.js';
+import { appelerEpingle, TYPE_GISEMENT } from '../intention.js';
 
 const G = GENRES_INTENTION, SEUILS = DONNEES_RIVALES.seuils, DELAI = DONNEES_RIVALES.telegraphe;
 const CANDIDATS_MAX = 128, MORSURES_MAX = 8, MORSURES_COEUR = 4, ETENDUES_MAX = 8, RETRACTER_MAX = 8, GISEMENTS_MAX = 32, TACHES_MAX = 32;
@@ -209,12 +215,12 @@ export function candidatsRivale(monde, o) {
     let nc = 0;
     for (let s = 0; s < n; s++) {
       const P = S[s]; if (P.type !== 'pont' || P.nCellules < 2) continue;
-      const c = P.cellules, mi = c[P.nCellules >> 1]; if (revele[mi] === 0) continue;
+      const mi = plusProche(monde, org, P); if (mi < 0) continue;
       const k = h < 0 ? 0 : ((mi % L) - hx) * ((mi % L) - hx) + (((mi - (mi % L)) / L) - hy) * (((mi - (mi % L)) / L) - hy);
       nc = garder(liste, cle, nc, H <= -5 ? MORSURES_COEUR : CANDIDATS_MAX >> 2, s, k);
     }
     for (let a = 0; a < nc; a++) {
-      const P = S[liste[a]], c = P.cellules, i0 = c[0], i1 = c[P.nCellules - 1], mi = c[P.nCellules >> 1];
+      const P = S[liste[a]], c = P.cellules, i0 = c[0], i1 = c[P.nCellules - 1], mi = plusProche(monde, org, P);
       const dx = (i1 % L) - (i0 % L), dy = ((i1 - (i1 % L)) / L) - ((i0 - (i0 % L)) / L), nn = Math.sqrt(dx * dx + dy * dy);
       if (!(nn > 0)) continue;
       const mx = mi % L, my = (mi - mx) / L, nx = -dy / nn, ny = dx / nn;
@@ -250,6 +256,20 @@ export function candidatsRivale(monde, o) {
   }
   for (let a = 0; a < T.n; a++) { const c = T.candidats[a]; c.prix = estimer(monde, o, c, g); c.U = utilite(g, w, c.prix); }
   return T.n;
+}
+
+// la cellule vue du Pont P la plus proche de r (par le d_r de ses voisines ; départage par indice), -1 si aucune n'est vue
+function plusProche(monde, org, P) {
+  const c = P.cellules, revele = org.revele;
+  let best = -1, bd = Infinity;
+  for (let a = 0; a < P.nCellules; a++) {
+    const i = c[a]; if (revele[i] === 0) continue;
+    // (une cellule du joueur bloque d_r : sa distance est celle de sa voisine la plus proche de r)
+    let d = Infinity;
+    for (let v = 0; v < 8; v++) { const e = distanceRivale(monde, i + monde.voisin[v]); if (e < d) d = e; }
+    if (best < 0 || d < bd || (d === bd && i < best)) { best = i; bd = d; }
+  }
+  return best;
 }
 
 // r a-t-elle une cellule sur le gisement f ?
@@ -404,6 +424,7 @@ export function deciderRivale(monde, o, sortie) {
     if (l !== null) {
       publier(monde, 'sortAnnonce', { org: o, acte: acte === ACTES_SORT.devorer ? 'devorer' : 'epargner', cible: q, tEffet: l.tEffet });
       sortie[0] = G.sort; sortie[1] = x; sortie[2] = y; sortie[3] = q; sortie[4] = l.tEffet; sortie[7] = acte;
+      if (enChauffe) JOUES.add(G.sort);
       return G.sort;
     }
   }
@@ -418,7 +439,13 @@ export function deciderRivale(monde, o, sortie) {
   if (c !== null) estimer(monde, o, c, T.g);
   ecrireFeuille(org, c, T.g, choix >= 0);
   if (choix < 0) return 0;
-  const k = L[choix];
+  return agir(monde, org, L[choix], sortie);
+}
+
+// joue le candidat k de la rivale org : les Appels, Rétracter et le cran tout de suite ; Morsure, Poussée et coupe
+// étrangère télégraphiées (effet à tEffet) ; rend le genre (0 si les lignes de télégraphe sont pleines)
+function agir(monde, org, k, sortie) {
+  const o = org.id;
   sortie[0] = k.genre; sortie[1] = k.x; sortie[2] = k.y; sortie[3] = k.cible; sortie[5] = k.x1; sortie[6] = k.y1;
   switch (k.genre) {
     case G.appelGisement: executer(monde, { type: 'appeler', org: o, x: k.x, y: k.y, typeAppel: 'gisement' }); break;
@@ -433,5 +460,85 @@ export function deciderRivale(monde, o, sortie) {
     }
     default: break;
   }
+  if (enChauffe) JOUES.add(k.genre);
   return k.genre;
+}
+
+// ---------------------------------------------------------------- chauffe (lot R, tâche 5)
+// Une fois par processus, à l'installation des règles d'un monde qui a les structures (regles.js) : chaque genre de
+// décision — Morsure, coupe étrangère, Poussée, flair, Rétracter, sort d'un cœur à merci — est joué sur un petit monde
+// dessiné, jeté ensuite, jusqu'à son échéance, pour que le moteur compile la décision sur ces chemins. Rien n'en reste
+// dans le monde réel (ses tableaux de travail sont créés à sa première décision).
+
+let faite = false, enChauffe = false;
+const JOUES = new Set();
+const TOURS = 12;
+
+/** Les genres joués par la chauffe de ce processus (vide avant elle). */
+export function genresChauffes() { return [...JOUES]; }
+
+function mondeChauffe(modele, notions, L = 60, H = 40) {
+  const monde = creerMonde({ largeur: L, hauteur: H, graine: 1, nutriments: modele.K, dt: modele.dt, bruitLongueur: modele.bruitLongueur, notions });
+  installerRegles(monde, { structures: false });
+  const joueur = creerCorps(monde, { nom: 'joueur', joueur: true }), azur = creerCorps(monde, { nom: 'azur' });
+  azur.etatJ2.souche = DONNEES_RIVALES.azur.souche; azur.etatJ2.rivale = true;
+  return { monde, joueur, azur };
+}
+const remplir = (monde, org, x0, y0, x1, y1) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) naitre(monde, org, y * monde.L + x, 1); };
+const coeur = (monde, org, x, y, tresor) => { const c = nouveauCoeur(monde.K); c.cellule = y * monde.L + x; c.tresor[0] = tresor; org.etat.coeurs.push(c); };
+function liberer(org) { org.etat.intentions.length = 0; const J = org.etat.jetons; for (let a = 0; a < J.length; a++) { J[a].etat = LIBRE; J[a].fin = -1; J[a].x = -1; J[a].y = -1; J[a].type = 0; } }
+// des décisions de 10 en 10 tics, jusqu'aux échéances
+function tours(monde, o, s, avant) { for (let t = 0; t < TOURS * 6; t++) { monde.tic = 4 + 10 * t; if (avant) avant(t); deciderRivale(monde, o, s); monde.evenements.length = 0; } }
+
+/** Chauffe la décision des rivales, une seule fois par processus (rend false ensuite). `modele` : le monde en installation. */
+export function prechaufferRivales(modele) {
+  if (faite) return false;
+  faite = true; enChauffe = true;
+  const s = new Int32Array(8);
+  try {
+    // Morsure
+    { const { monde, joueur, azur } = mondeChauffe(modele, ['morsure']);
+      remplir(monde, azur, 10, 10, 12, 12); remplir(monde, joueur, 13, 10, 13, 12); coeur(monde, joueur, 13, 11, 5);
+      azur.etatJ2.prise = 100; monde.contactN[11 * monde.L + 12] = 3; monde.phi[0][11 * monde.L + 12] = 1.3;
+      tours(monde, azur.id, s, () => liberer(azur)); }
+    // Poussée
+    { const { monde, azur } = mondeChauffe(modele, ['poussee']);
+      remplir(monde, azur, 5, 10, 9, 14); coeur(monde, azur, 7, 12, 10);
+      poserGisement(monde, { x: 29, y: 12, rayon: 2, quantite: 10 });
+      tours(monde, azur.id, s, () => { if (azur.etat.intentions.length === 0) { liberer(azur); appelerEpingle(monde, azur, 29, 12, TYPE_GISEMENT); } }); }
+    // flair : trois riches cachés, Azur dans un couloir
+    { const { monde, azur } = mondeChauffe(modele, ['appel'], 100, 40);
+      for (let y = 1; y < 39; y++) if (y < 15 || y > 19) for (let x = 1; x < 30; x++) monde.mur[y * monde.L + x] = 1;
+      remplir(monde, azur, 2, 15, 14, 19);
+      for (const y of [14, 20, 26]) poserGisement(monde, { x: 50, y, rayon: 1, quantite: 300 });
+      tours(monde, azur.id, s, () => liberer(azur)); }
+    // coupe étrangère et Rétracter : candidats dessinés, joués par agir puis à leur échéance
+    { const { monde, joueur, azur } = mondeChauffe(modele, null);
+      remplir(monde, azur, 25, 20, 25, 20); remplir(monde, joueur, 20, 15, 30, 15); coeur(monde, joueur, 20, 15, 5);
+      azur.etatJ2.prise = 10;
+      const T = travail(monde), k = T.candidats[0], g = T.g, branche = Int32Array.of(20 * monde.L + 25);
+      for (let t = 0; t < TOURS; t++) {
+        monde.tic = 4 + 60 * t; liberer(azur);
+        k.genre = G.coupeEtrangere; k.cible = joueur.id; k.x = 25; k.y = 13; k.x1 = 25; k.y1 = 17; k.rang = 0; k.cellules = null; k.n = 0; k.id = null;
+        k.prix = estimer(monde, azur.id, k, g); k.U = utilite(g, poidsRivale(azur), k.prix);
+        agir(monde, azur, k, s);
+        k.genre = G.retracter; k.cible = 1; k.x = -1; k.y = -1; k.x1 = -1; k.y1 = -1; k.cellules = branche; k.n = 1; k.id = 'P1';
+        k.prix = estimer(monde, azur.id, k, g); k.U = utilite(g, poidsRivale(azur), k.prix);
+        agir(monde, azur, k, s);
+        monde.tic += 60; deciderRivale(monde, azur.id, s); monde.evenements.length = 0;
+      } }
+    // sort d'un cœur à merci : dévorer et épargner, puis merci levée avant l'effet
+    for (const [n, tresor, H] of [[20, 25, 0], [4, 0, 2], [20, 25, 0]]) {
+      const { monde, joueur, azur } = mondeChauffe(modele, null);
+      remplir(monde, azur, 10, 10, 14, 14); remplir(monde, joueur, 15, 10, 15 + Math.ceil(n / 10) - 1, 10 + Math.min(n, 10) - 1);
+      coeur(monde, joueur, 15, 10, tresor); azur.humeur[0] = H;
+      const m = monde.etatJ2.mercis[0];
+      for (let t = 0; t < TOURS; t++) {
+        m.org = joueur.id; m.coeur = 0; m.attaquant = azur.id; m.fin = 4 + 120 * t + (H === 0 && tresor === 25 && t % 2 ? 30 : 180);
+        monde.tic = 4 + 120 * t; deciderRivale(monde, azur.id, s);
+        monde.tic += 60; deciderRivale(monde, azur.id, s); monde.evenements.length = 0;
+      }
+    }
+  } finally { enChauffe = false; }
+  return true;
 }

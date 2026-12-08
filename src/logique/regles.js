@@ -42,7 +42,7 @@ import { calculerTerritoire } from './territoire.js';
 import { humeurFinDePouls } from './humeur.js';
 import { effetsDates, accumuler, finDeRonde } from './observateur.js';
 import { calculerApercus } from './apercus.js';
-import { deciderRivale } from './rivales/rivale.js';
+import { deciderRivale, prechaufferRivales } from './rivales/rivale.js';
 import { naissanceAzur } from './rivales/azur.js';
 import { etapeExpression } from './evolution/expression.js';
 import { evaluerMarques } from './evolution/marques.js';
@@ -67,6 +67,8 @@ export function installerRegles(monde, options = {}) {
   // les points d'appel du J2 (appels.js ; cahier du jalon 2, § 3.11) : posés avant tout, gelés, jamais réassignés
   // (naissancePermise : la règle d'Azur, rivales/azur.js, lot R ; la cicatrice du lot 0a s'y ajoutera)
   installerAppels(monde, { naissancePermise: naissanceAzur, ...appels });
+  // la chauffe de la décision des rivales, une fois par processus, avec les structures (lot R ; rivales/rivale.js)
+  if (structures !== false && structures.chauffe !== false) prechaufferRivales(monde);
   installerSol(monde, { ...REGLES, ...regles });
   installerCorps(monde);
   installerPouls(monde);

@@ -61,17 +61,34 @@ function travail(monde) {
 
 /** Calcule d_r pour la rivale o (cellules de o comme sources ; murs et cellules étrangères vues bloquent). */
 export function preparerEstimateurs(monde, o) {
-  const T = travail(monde), org = monde.organismes[o], bloque = T.bloque, mur = monde.mur, proprio = monde.proprio, revele = org.revele, N = monde.N;
-  for (let i = 0; i < N; i++) { const p = proprio[i]; bloque[i] = (mur[i] | ((p !== 0) & (p !== o) & revele[i])) !== 0 ? 1 : 0; }
-  const liste = org.liste, n = org.n, s = T.sources;
-  for (let a = 0; a < n; a++) s[a] = liste[a];
-  T.calc.calculer(bloque, s, n, MAXD, monde.bruitLongueur > 0 ? monde.facteurLongueur : null);
+  const T = travail(monde), org = monde.organismes[o], bloque = T.bloque, mur = monde.mur, proprio = monde.proprio, revele = org.revele;
+  // les murs, puis les cellules vues des autres organismes
+  bloque.set(mur);
+  const O = monde.organismes;
+  for (let q = 1; q < O.length; q++) {
+    if (q === o) continue;
+    const lq = O[q].liste, nq = O[q].n;
+    for (let a = 0; a < nq; a++) { const i = lq[a]; if (revele[i] !== 0) bloque[i] = 1; }
+  }
+  // sources : les cellules de r qui ont une voisine hors de r ; ses cellules intérieures bloquent (d_r y vaut 0 : 
+  // distanceRivale) — la recherche ne les parcourt pas
+  const liste = org.liste, n = org.n, s = T.sources, voisin = monde.voisin;
+  let ns = 0;
+  for (let a = 0; a < n; a++) {
+    const i = liste[a];
+    let bord = 0;
+    for (let d = 0; d < 8; d++) if (proprio[i + voisin[d]] !== o) { bord = 1; break; }
+    if (bord === 1) s[ns++] = i; else bloque[i] = 1;
+  }
+  T.calc.calculer(bloque, s, ns, MAXD, monde.bruitLongueur > 0 ? monde.facteurLongueur : null);
   T.o = o; T.tic = monde.tic;
 }
 
-/** d_r(i) en cellules, du dernier calcul (Infinity au-delà de 60 cellules ou hors d'atteinte). */
+/** d_r(i) en cellules, du dernier calcul (0 sur une cellule de r ; Infinity au-delà de 60 cellules ou hors d'atteinte). */
 export function distanceRivale(monde, i) {
-  const d = travail(monde).calc.dist[i];
+  const T = travail(monde);
+  if (monde.proprio[i] === T.o) return 0;
+  const d = T.calc.dist[i];
   return d >= LOIN || d > MAXD ? Infinity : d / PAS;
 }
 
