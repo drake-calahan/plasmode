@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { creerMonde, instantane, avancer, matiere } from '../src/logique/monde.js';
 import { installerRegles } from '../src/logique/regles.js';
-import { creerCorps, naitre } from '../src/logique/corps.js';
+import { creerCorps, naitre, nouveauCoeur, mourirAuSol } from '../src/logique/corps.js';
 import { placerCoeur } from '../src/logique/coeur.js';
 import { IMMOBILISE, LIBRE } from '../src/logique/intention.js';
 
@@ -87,4 +87,47 @@ test('J2-05 : refus — épingle inconnue (7), aucun jeton (2), trésor vide (17
     assert.deepEqual(refus(s.monde), [code]);
     assert.equal(sansEv(s.monde), avant, `refus ${code} : état intact`);
   }
+});
+
+// Contre-épreuve du lot 0a (défaut 7, défaut 4 de la passe précédente) : le cœur d'une Poussée en cours meurt. poussee.reste
+// compte dans les trésors de l'invariant (§ 3.10.4) ; le trésor d'un cœur tué tombe au sol de sa cellule (§ 3.10.7, D1).
+// **Choix** de ce lot (au directeur) : le reste suit le trésor, au sol de la cellule du cœur tué, et la ligne s'éteint ;
+// quand un cœur de rang plus petit meurt, la ligne suit le rang de son cœur (comme les lignes de merci).
+test('J2-05 : le cœur meurt pendant la Poussée — le reste tombe au sol de sa cellule avec le trésor ; matière à 1e-12 à chaque tic', () => {
+  const s = scene(50); s.a.etat.jetons[1].etat = LIBRE;
+  exec(s.monde, { type: 'pousser', org: 1, epingle: s.n });
+  const p = s.monde.etatJ2.poussees.find(x => x.org === 1), M0 = matiere(s.monde, 0), c = s.ix(10, 15);
+  for (let t = 0; t < 10; t++) avancer(s.monde);
+  const reste = p.reste, tresor = s.a.etat.coeurs[0].tresor[0], sol0 = s.monde.reserve[0][c];
+  assert.ok(reste > 30, `reste ${reste} au tic 10`);
+  mourirAuSol(s.monde, s.a, c, 1);
+  assert.equal(s.a.etat.coeurs.length, 0, 'le cœur est tué');
+  assert.ok(Math.abs(p.reste) <= 1e-12, `le reste quitte la ligne (${p.reste})`);
+  assert.ok(s.monde.reserve[0][c] - sol0 >= reste + tresor - 1e-9, `le reste et le trésor au sol de la cellule du cœur : ${s.monde.reserve[0][c] - sol0} pour ${reste + tresor}`);
+  assert.ok(Math.abs(matiere(s.monde, 0) - M0) <= 1e-12 * Math.max(1, M0), 'matière juste après la mort');
+  for (let t = 0; t < 60; t++) {
+    avancer(s.monde);
+    assert.ok(Math.abs(matiere(s.monde, 0) - M0) <= 1e-12 * Math.max(1, M0), `tic ${s.monde.tic} : matière ${matiere(s.monde, 0) - M0}`);
+  }
+});
+
+test('J2-05 : un cœur de rang plus petit meurt pendant la Poussée — la ligne suit le rang de son cœur, qui reçoit le reste ; matière à 1e-12', () => {
+  const s = scene(0); s.a.etat.jetons[1].etat = LIBRE;
+  // un second cœur, plus près de l'épingle (20, 15) : c'est lui qui pousse
+  const r = s.ix(12, 15), H1 = nouveauCoeur(s.monde.K, r, s.a.etat.coeurs[0].prochain, 0);
+  H1.tresor[0] = 50; s.a.etat.coeurs.push(H1); s.monde.tissu[r] = 1;
+  exec(s.monde, { type: 'pousser', org: 1, epingle: s.n });
+  assert.deepEqual(refus(s.monde), []);
+  const p = s.monde.etatJ2.poussees.find(x => x.org === 1), M0 = matiere(s.monde, 0);
+  assert.equal(p.coeur, 1, 'le cœur de rang 1 pousse');
+  for (let t = 0; t < 10; t++) avancer(s.monde);
+  mourirAuSol(s.monde, s.a, s.ix(10, 15), 1);
+  assert.equal(s.a.etat.coeurs.length, 1);
+  assert.equal(s.a.etat.coeurs[0].cellule, r, 'le relais devient coeurs[0]');
+  assert.equal(p.coeur, 0, 'la ligne suit le rang de son cœur');
+  const reste = p.reste;
+  assert.ok(reste > 30);
+  for (let t = 0; t < 5; t++) avancer(s.monde);
+  assert.ok(p.reste < reste, `le versement continue (${p.reste} < ${reste})`);
+  assert.ok(Math.abs(matiere(s.monde, 0) - M0) <= 1e-12 * Math.max(1, M0), 'matière');
 });

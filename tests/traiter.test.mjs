@@ -19,7 +19,7 @@ import { couperSegment } from '../src/logique/coupe.js';
 
 const W = 30, H = 15;
 /** Joueur (organisme 1) en x 3..9, Azur (organisme 2, souche 2) en x 10..16, y 5..9 ; cœurs en (4, 7) et (11, 7). */
-function scene({ mAzur = 3, structures = false } = {}) {
+function scene({ mAzur = 3, mFront = mAzur, structures = false } = {}) {
   const monde = creerMonde({ largeur: W, hauteur: H, graine: 2 });
   installerRegles(monde, { structures });
   monde.etat.acte = 1;
@@ -28,7 +28,7 @@ function scene({ mAzur = 3, structures = false } = {}) {
   b.etatJ2.souche = 2;
   const ix = (x, y) => y * W + x;
   for (let y = 5; y <= 9; y++) for (let x = 3; x <= 16; x++) {
-    const org = x <= 9 ? a : b, m = x <= 9 ? 1 : mAzur, i = ix(x, y);
+    const org = x <= 9 ? a : b, m = x <= 9 ? 1 : x === 10 ? mFront : mAzur, i = ix(x, y);
     naitre(monde, org, i, m);
     monde.phi[0][i] = 0.5; monde.provision[0][i] = 0.2 * m;
   }
@@ -271,4 +271,17 @@ test('traiter : un Dévorer décidé par une rivale passe par la même règle (l
   assert.deepEqual(evs(monde, 'devore').map(e => [e.org, e.par]), [[1, 2]]);
   assert.ok(Math.abs(matiere(monde, 0) - M0) / M0 <= 1e-12);
   assert.equal(monde.etatJ2.observateur.devoresAPorter, d0, 'la Vigilance ne compte que les Dévorer du joueur');
+});
+
+// Contre-épreuve du lot 0a (défaut 5) : la merci se lit sur l'état figé de la phase 1 (forces, voisines, tenue du pas),
+// avant les transferts et les morts du pas (§ 3.10.6 : « au pas de contact » ; en-tête de traiter.js). Le front d'Azur
+// (x = 10, voisin du cœur (11, 7)) est maigre : ses cellules meurent au pas même où la pression les dépasse. Le compte
+// avance quand même ; évalué après les morts, il ne verrait plus aucune voisine et resterait à 0.
+test('J2-10 a : la merci se lit sur l\'état figé du pas — les voisines du cœur qui meurent à ce pas comptent (compte 1)', () => {
+  const s = scene({ mFront: 0.09 }), { monde, ix } = s;
+  pas(s, 1, 50);
+  const vivantes = [5, 6, 7, 8, 9].filter(y => monde.proprio[ix(10, y)] === 2).length;
+  assert.equal(vivantes, 0, 'le front d\'Azur meurt au pas');
+  const l = ligneDe(monde, 2, 1);
+  assert.ok(l && l.compte === 1, `compte ${l && l.compte} au premier pas`);
 });

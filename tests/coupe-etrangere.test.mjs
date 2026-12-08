@@ -7,18 +7,19 @@
 // à ≤ 3 cellules pendant 360 tics) ; drapeaux brecheE et brecheC de la brèche (§ 0.6, décision 19).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { creerMonde, matiere, instantane } from '../src/logique/monde.js';
+import { creerMonde, matiere, instantane, restaurer } from '../src/logique/monde.js';
 import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps, naitre } from '../src/logique/corps.js';
 import { placerCoeur } from '../src/logique/coeur.js';
 import { IMMOBILISE, LIBRE } from '../src/logique/intention.js';
 
 /** Monde de l'acte I, W × H, deux organismes : le joueur (1) et Azur (2), barre d'Azur sur y = yb, x de xa à xb. */
-function scene({ W = 40, H = 30, yb = 15, xa = 15, xb = 25, joueur = [[5, 15], [6, 15], [7, 15]], acte = 1 } = {}) {
+function scene({ W = 40, H = 30, yb = 15, xa = 15, xb = 25, joueur = [[5, 15], [6, 15], [7, 15]], acte = 1, souche = 0 } = {}) {
   const monde = creerMonde({ largeur: W, hauteur: H, graine: 1 });
   installerRegles(monde, { structures: false });
   monde.etat.acte = acte;
   const a = creerCorps(monde, { nom: 'joueur', joueur: true }), b = creerCorps(monde, { nom: 'azur' });
+  if (souche !== 0) b.etatJ2.souche = souche;   // (J2-08 h : Azur, souche 2 ; coupe.js ne pose la brèche que contre elle)
   const ix = (x, y) => y * W + x;
   for (const [x, y] of joueur) naitre(monde, a, ix(x, y), 1);
   placerCoeur(monde, a, ix(joueur[0][0], joueur[0][1]));
@@ -182,7 +183,7 @@ test('J2-08 g : une rivale fait au plus une coupe étrangère par pouls ; la sec
 test('J2-08 h : drapeaux E et C de la brèche (x 78 à 82, y 56 à 58), sur un état fabriqué', () => {
   const brèche = { x0: 78, y0: 56, x1: 82, y1: 58 };
   const fab = (declare = true) => {
-    const s = scene({ W: 100, H: 70, yb: 57, xa: 66, xb: 92, joueur: [[60, 40], [80, 54], [70, 54], [61, 40], [62, 40], [63, 40]] });
+    const s = scene({ W: 100, H: 70, yb: 57, xa: 66, xb: 92, joueur: [[60, 40], [80, 54], [70, 54], [61, 40], [62, 40], [63, 40]], souche: 2 });
     if (declare) s.monde.etatJ2.lieu.breche = { ...brèche };
     for (const x of [70, 80]) s.monde.D[4 * s.ix(x, 57)] = 2000;   // deux arêtes épaisses d'Azur : dans le rectangle et dehors
     return s;
@@ -213,4 +214,24 @@ test('J2-08 h : drapeaux E et C de la brèche (x 78 à 82, y 56 à 58), sur un �
   couper(u.monde, { org: 1, x0: 80.5, y0: 55, x1: 80.5, y1: 59, cible: 2 });
   libre(u); couper(u.monde, { org: 1, x0: 80.5, y0: 55, x1: 80.5, y1: 59, cible: 2 });
   assert.deepEqual([u.monde.etatJ2.brecheE, u.monde.etatJ2.brecheC], [0, 0], 'sans brèche : rien');
+});
+
+// Contre-épreuve du lot 0a (défaut 7, défaut 6 de la passe précédente) : le verrou de coupe d'une rivale
+// (etatJ2.derniereCoupe) est un état déclaré. Une reprise entre deux coupes étrangères de la rivale dans le même pouls
+// garde le verrou : la seconde est refusée « verrou » dans la partie et dans sa reprise.
+test('J2-08 g : reprise entre deux coupes étrangères d\'une rivale dans le même pouls — la seconde est refusée « verrou » des deux côtés', () => {
+  const opts = { joueur: [[5, 15], [6, 15], [7, 15], [8, 15], [9, 15], [10, 15], [11, 15]], xa: 13, xb: 25 };
+  const s = scene(opts), t = scene(opts);
+  const seg = { org: 2, x0: 11.5, y0: 13.5, x1: 11.5, y1: 17, cible: 1 };
+  s.monde.tic = 61;
+  couper(s.monde, seg);
+  assert.deepEqual(refus(s.monde), [], 'première coupe de la rivale');
+  for (const x of s.b.etat.jetons) x.etat = LIBRE;
+  s.monde.tic = 119;
+  restaurer(t.monde, JSON.parse(JSON.stringify(instantane(s.monde))));
+  t.monde.evenements.length = 0;
+  for (const m of [s.monde, t.monde]) {
+    couper(m, seg);
+    assert.deepEqual(refus(m).slice(-1), [6], 'seconde coupe dans le même pouls : verrou');
+  }
 });

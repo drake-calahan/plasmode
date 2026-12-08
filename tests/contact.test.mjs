@@ -531,3 +531,25 @@ test('J2-02 b, suivi : rien n\'est écrit dans le monde — monde.travail (clés
   assert.deepEqual(instantane(avec), instantane(sans));
   assert.equal(empreinteMonde(avec), empreinteMonde(sans));
 });
+
+// Contre-épreuve du lot 0a (défaut 6) : la cible d'une Morsure est un numéro d'organisme (§ 3.4 : « (x, y), une cellule
+// vivante de l'organisme cible » ; raison 18), et le couloir porte le bit de cet organisme. Par la commande mordre, une
+// Morsure du joueur sur l'organisme 2 trace son couloir et nourrit le fait 6 de la même façon que l'organisme 2 soit de la
+// souche 2 ou de la souche 3 (numéro différent de la souche).
+test('J2-01 : Morsure par la commande mordre sur l\'organisme 2, de souche 2 ou 3 — couloir tracé, γM et fait 6 identiques', () => {
+  const r = [];
+  for (const souche2 of [2, 3]) {
+    const { monde, orgs: [a, b] } = sceneContact({ graine: 1, morsure: [0, 0], souche2 });
+    for (let i = 0; i < monde.N; i++) a.revele[i] = 1;
+    monde.notions = Object.freeze([...monde.notions, 'morsure']);
+    monde.executeurs.mordre(monde, { type: 'mordre', org: 1, cible: 2, x: 35, y: 10 });
+    assert.equal(monde.evenements.filter(e => e.type === 'refus').length, 0, `souche ${souche2} : Morsure acceptée`);
+    assert.equal(a.etat.intentions.at(-1).cible, 2, 'la cible est le numéro de l\'organisme');
+    let tics = 0;
+    for (let t = 0; t < 600; t++) { avancer(monde); if (a.couloir.some(v => ((v >> 2) & 1) === 1)) tics++; }
+    assert.ok(tics > 500, `souche ${souche2} : couloir vers l'organisme 2 tracé (${tics} tics sur 600)`);
+    assert.ok(a.etatJ2.evolution.morsure > 0, `souche ${souche2} : fait 6 (${a.etatJ2.evolution.morsure})`);
+    r.push([tics, a.etatJ2.evolution.morsure, b.etatJ2.prise]);
+  }
+  assert.deepEqual(r[0], r[1], 'souche 2 et souche 3 : même partie');
+});
