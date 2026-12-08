@@ -18,10 +18,11 @@ import { couperSegment } from './coupe.js';
 import { poserGisement } from './sol.js';
 import { passeStructures, lireStructures } from './structures/index.js';
 
-const compte = { faite: false, coupeEtrangere: 0, entaille: 0, merci: 0, devorer: 0, epargner: 0, coeurTue: 0, poussee: 0, rendre: 0 };
+const compte = { faite: false, coupeEtrangere: 0, entaille: 0, merci: 0, devorer: 0, epargner: 0, coeurTue: 0, poussee: 0, rendre: 0, territoireEgal: 0 };
 
 /** Ce que la chauffe de ce processus a joué : `{ faite, coupeEtrangere, entaille, merci, devorer, epargner, coeurTue,
- * poussee, rendre }` (une copie ; tout à 0 et faite fausse avant elle). */
+ * poussee, rendre, territoireEgal }` (une copie ; tout à 0 et faite fausse avant elle ; territoireEgal : les cellules
+ * libres laissées à personne, à égalité entre deux souches, au dernier tic du territoire). */
 export function chauffeCorps() { return { ...compte }; }
 
 /** La chauffe du corps, une fois par processus (les appels suivants ne font rien). */
@@ -33,6 +34,7 @@ export function chaufferCorps() {
   coeurTue();
   poussee();
   rendre();
+  territoireEgal();
 }
 
 // ---------------------------------------------------------------- outils
@@ -185,4 +187,31 @@ function rendre() {
     break;
   }
   jouer(monde, 40);
+}
+
+// Le territoire à égalité (une cellule libre à la même distance de deux souches : à personne), chemin que les autres
+// scènes de chauffe ne prennent pas (deux corps collés) : deux corps séparés par un couloir libre de 5 cellules, cœurs à
+// la même distance du milieu ; puis les passes du territoire (tics ≡ 1 et 3).
+function territoireEgal() {
+  const W = 23, H = 13, monde = creerMonde({ largeur: W, hauteur: H, graine: 3 });
+  installerRegles(monde, { structures: false });
+  monde.etat.acte = 1;
+  const a = creerCorps(monde, { nom: 'joueur', joueur: true, surcharges: { gExploratrice: 0 } });
+  const b = creerCorps(monde, { nom: 'azur', surcharges: { gExploratrice: 0 } });
+  b.etatJ2.souche = 2;
+  for (let y = 4; y <= 8; y++) for (let x = 3; x <= 7; x++) {
+    for (const [org, xx] of [[a, x], [b, W - 1 - x]]) { const i = y * W + xx; naitre(monde, org, i, 1.25); monde.phi[0][i] = 0.5; monde.provision[0][i] = 0.25; }
+  }
+  placerCoeur(monde, a, 6 * W + 7); placerCoeur(monde, b, 6 * W + (W - 8));
+  jouer(monde, 24);
+  for (let i = 0; i < monde.N; i++) if (monde.proprio[i] === 0 && monde.territoire[i] === 0 && monde.travail.marqueTerr !== undefined && egalite(monde, i, W)) compte.territoireEgal++;
+}
+// (une cellule libre du couloir, à personne, entre deux cellules qui appartiennent l'une au joueur, l'autre à Azur, sur
+// sa rangée)
+function egalite(monde, i, W) {
+  const y = (i / W) | 0, x = i % W, t = monde.territoire;
+  let g = 0, d = 0;
+  for (let k = x - 1; k >= 0; k--) { const v = t[y * W + k]; if (v !== 0) { g = v; break; } }
+  for (let k = x + 1; k < W; k++) { const v = t[y * W + k]; if (v !== 0) { d = v; break; } }
+  return g === 1 && d === 2;
 }
