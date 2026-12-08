@@ -13,6 +13,7 @@ import { creerMonde, avancer, empreinteMonde } from '../src/logique/monde.js';
 import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps, naitre, nouveauCoeur } from '../src/logique/corps.js';
 import { poserGisement } from '../src/logique/sol.js';
+import { sceneDuelMiroir } from '../src/logique/scenes.js';
 import { appelerEpingle, TYPE_GISEMENT } from '../src/logique/intention.js';
 import { GENRES_INTENTION as G } from '../src/logique/trame-format.js';
 import { DONNEES_RIVALES } from '../src/logique/rivales/donnees.js';
@@ -279,4 +280,53 @@ test('rivale : la chauffe joue chaque genre de décision au chargement, sans tou
   assert.equal(empreinteMonde(m1), empreinteMonde(m2), 'la partie est intacte');
   assert.equal(m1.tic, 0); assert.equal(m1.evenements.length, 0);
   assert.equal(m1.travail.rivale, undefined); assert.equal(m1.travail.estim, undefined);
+});
+
+// Lot R, tâche 6 : symétrie. À b = 0, bruit des pointes nul (wBruit 0) et solveur à 1e-12, duelMiroir avec deux rivales
+// sauvages (souche 1, drapeau rivale ; l'organisme 1 n'est pas joué par le joueur) : un tic depuis l'état miroir rend l'état
+// miroir (organismes permutés : la cellule (x, y) de 1 est la cellule (119 − x, y) de 2) ; et à un état miroir, la décision
+// de l'une est l'image de la décision de l'autre. (L'écart des 600 tics à b = 0,15 est publié par tools/symetrie.mjs.)
+function duelRivales() {
+  const { monde, orgs } = sceneDuelMiroir({ graine: 1, bruitLongueur: 0, regles: { structures: false }, surcharges: { wBruit: 0, tolerance: 1e-12 } });
+  for (const o of orgs) { o.joueur = false; o.etatJ2.rivale = true; }
+  return { monde, orgs };
+}
+function ecartMiroir(monde) {
+  const L = monde.L, perm = p => (p === 1 ? 2 : p === 2 ? 1 : p);
+  let discret = 0, flottant = 0;
+  for (let y = 0; y < monde.H; y++) for (let x = 0; x < L; x++) {
+    const i = y * L + x, j = y * L + (L - 1 - x);
+    if (perm(monde.proprio[i]) !== monde.proprio[j] || monde.tissu[i] !== monde.tissu[j] || monde.front[i] !== monde.front[j]) discret++;
+    for (const f of [monde.m, monde.phi[0], monde.sat]) flottant = Math.max(flottant, Math.abs(f[i] - f[j]));
+  }
+  const [a, b] = [monde.organismes[1], monde.organismes[2]];
+  if (a.n !== b.n || a.etat.intentions.length !== b.etat.intentions.length) discret++;
+  return { discret, flottant };
+}
+
+test('rivale : symétrie — un tic de duelMiroir à b = 0 depuis l\'état miroir rend l\'état miroir ; les deux rivales décident', () => {
+  const { monde, orgs } = duelRivales();
+  assert.deepEqual(ecartMiroir(monde), { discret: 0, flottant: 0 }, 'état de départ miroir');
+  avancer(monde);
+  const e = ecartMiroir(monde);
+  assert.equal(e.discret, 0); assert.ok(e.flottant <= 1e-9, `écart ${e.flottant}`);
+  // l'organisme 1, rivale, décide au tic ≡ 2 ; l'organisme 2 au tic ≡ 4
+  while (monde.tic <= 4) avancer(monde);
+  assert.ok(monde.travail.rivale, 'les rivales ont décidé');
+  assert.ok(orgs[0].etatJ2.feuille.U !== 0 && orgs[1].etatJ2.feuille.U !== 0, 'les deux feuilles sont écrites');
+});
+
+test('rivale : symétrie — à un état miroir, la décision de l\'organisme 1 est l\'image de celle de l\'organisme 2', () => {
+  // (les taches floues de duelMiroir ne sont pas symétriques — décalage tiré du numéro du gisement, sol.js, tache — et le
+  // flair les vise : elles sont ôtées ici, sansTache = 1, et l'écart est signalé au directeur)
+  const d = o => {
+    const { monde } = duelRivales(); avancer(monde);
+    for (let g = 0; g < monde.etatJ2.sansTache.length; g++) monde.etatJ2.sansTache[g] = 1;
+    monde.tic = 2 * o; const s = sortie(); deciderRivale(monde, o, s); return { s, F: monde.organismes[o].etatJ2.feuille };
+  };
+  const a = d(1), b = d(2);
+  assert.ok(a.s[0] > 0, 'une action');
+  assert.equal(a.s[0], b.s[0], 'même genre');
+  assert.equal(a.s[1], 119 - b.s[1], 'x ↔ 119 − x'); assert.equal(a.s[2], b.s[2]);
+  pres(a.F.U, b.F.U, 'même U');
 });
