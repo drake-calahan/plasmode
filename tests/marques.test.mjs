@@ -404,7 +404,7 @@ test('marques : fait 9, une exploratrice seule atteint un gisement (le compte de
   // en ronde 1, rien ; sans offre, rien
   const a = monde([9]); a.org.etatJ2.evolution.exploratrice = 1; aTic(a.m, 1799);
   assert.equal(marquesVues(a.m).length, 0, 'ronde 1');
-  const b = monde([8]); b.org.etatJ2.evolution.exploratrice = 1; aTic(b.m, 1859);
+  const b = monde([2]); b.org.etatJ2.evolution.exploratrice = 1; aTic(b.m, 1859);
   assert.equal(marquesVues(b.m).length, 0, 'non offert');
 });
 
