@@ -81,21 +81,40 @@ export function majSites(monde, X) {
 
 /** État des sites pour l'organisme en cours : vivant (matière restante), touché (une cellule de l'organisme). */
 export function etatSites(monde, X) {
-  const { siteDeb, siteCells, gVivant, gTouche, gNoeud } = X, proprio = monde.proprio, id = X.id, K = monde.K, reserve = monde.reserve;
+  const { siteDeb, siteCells, gVivant, gTouche, gNoeud } = X, proprio = monde.proprio, id = X.id, K = monde.K;
   // (chaque cellule de site est notée nourrie ou non, au tampon de la passe : fragments lit cette note, un entier, au lieu
   // de relire les réserves, des décimaux qu'elle mettait en boîte quand elle tournait dans l'interpréteur ; essai R2
   // « fragments », contre-épreuve du lot 0b du jalon 2, défaut 1)
-  const nourrie = X.celNourrie, nourrieSt = X.celNourrieSt, st = X.stPasse;
+  // Décision 60 du cahier du jalon 2 : etatSites, appelée une fois par passe, peut rester sans code compilé toute une
+  // partie ; elle ne lit donc les réserves que par leurs mots de 16 bits (reservePositive), sans décimal. Un site est
+  // vivant si l'une de ses cellules est nourrie : la somme de leurs réserves positives qu'elle comparait à 0 l'est alors
+  // aussi, et seulement alors.
+  const nourrie = X.celNourrie, nourrieSt = X.celNourrieSt, st = X.stPasse, vues = vuesReserves(monde, X);
   for (let s = 0; s < X.nSites; s++) {
-    let reste = 0, t = 0;
+    let vivant = 0, t = 0;
     for (let k = siteDeb[s]; k < siteDeb[s + 1]; k++) {
       const c = siteCells[k]; let nc = 0;
-      for (let q = 0; q < K; q++) { const v = reserve[q][c]; if (v > 0) { reste += v; nc = 1; } }
-      nourrie[c] = nc; nourrieSt[c] = st;
+      for (let q = 0; q < K; q++) nc |= reservePositive(vues[q], c);
+      nourrie[c] = nc; nourrieSt[c] = st; vivant |= nc;
       if (proprio[c] === id) t = 1;
     }
-    gVivant[s] = reste > 0 ? 1 : 0; gTouche[s] = t; gNoeud[s] = -1;
+    gVivant[s] = vivant; gTouche[s] = t; gNoeud[s] = -1;
   }
+}
+// vues en mots de 16 bits des réserves du monde (une par nutriment), gardées dans le travail et refaites si le tableau
+// d'un nutriment a changé (il est le même toute la vie d'un monde : la restauration le remplit sur place)
+function vuesReserves(monde, X) {
+  const R = monde.reserve, vues = X.vuesReserve, src = X.vuesReserveSrc;
+  for (let q = 0; q < monde.K; q++) if (src[q] !== R[q]) { src[q] = R[q]; vues[q] = new Uint16Array(R[q].buffer, R[q].byteOffset, 4 * R[q].length); }
+  return vues;
+}
+// 1 si le décimal de la cellule c (lu par ses quatre mots de 16 bits) est strictement positif — signe nul, pas zéro, pas
+// NaN —, comme v > 0 ; 0 sinon. Mot de poids fort : le dernier sur une machine petit-boutiste, le premier sinon.
+const PETIT_BOUT = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1, W3 = PETIT_BOUT ? 3 : 0, W2 = PETIT_BOUT ? 2 : 1, W1 = PETIT_BOUT ? 1 : 2, W0 = PETIT_BOUT ? 0 : 3;
+function reservePositive(v16, c) {
+  const b = 4 * c, h = v16[b + W3], bas = v16[b + W2] | v16[b + W1] | v16[b + W0];
+  const signe = h >> 15, nul = (h | bas) === 0 ? 1 : 0, nan = (h & 0x7ff0) === 0x7ff0 && ((h & 0xf) | bas) !== 0 ? 1 : 0;
+  return (signe | nul | nan) === 0 ? 1 : 0;
 }
 
 /** La cellule c porte-t-elle encore de la matière (tous nutriments) ? (Une cellule de site : sa note de la passe,

@@ -106,6 +106,7 @@ class Travail {
     this.cPool = I(Math.max(16, Math.ceil(P.cellulesCandidats * N))); this.cPos = 0; this.cPleine = false;
     // --- suivi ---
     this.carteSt = I(N); this.carteVal = I(N); this.votes = I(TP + 1); this.votants = I(TP + 1); this.paires = I(3 * P.maxPaires); this.poolNeuf = I(P.cellulesPistes); this.listeType = I(TP); this.visibles = U(TP);
+    this.vuesReserve = [null, null, null, null]; this.vuesReserveSrc = [null, null, null, null];   // (sites.js, etatSites : réserves en mots de 16 bits, décision 60)
     this.vuesPistes = [null, null, null, null, null, null, null, null]; this.vuesPistesSrc = [null, null, null, null, null, null, null, null];   // (suivi.js, vuePistes)
     this.etendus = I(N + 1);   // cellules que vaut une cellule d'empreinte dans un démenti (suivi.js : etendre)
     this.quot = F(9);   // numérateurs et dénominateurs des moyennes de coordonnées (tissus.js)
