@@ -15,14 +15,24 @@
 import { versEcran, versEcranDans, versMonde, cellule } from './camera.js';
 import { LOUPE_RAYON, LOUPE_FACTEUR, HAUTEUR_FEUILLE, RANGEES } from './controle.js';
 import { memeCible, ligneStructure, enScene, PUCES } from './selection.js';
-import { distancesCorps, gisementDe, tacheDe, jetonsVus, LOIN } from './vue-ecran.js';
+import {
+  distancesCorps, gisementDe, tacheDe, jetonsVus, LOIN, feuilleRivale, observateurDe, mercis, structuresAutres, epinglesRivales, piocheDe,
+  marquesDe,
+} from './vue-ecran.js';
+import {
+  bouton as texteBouton, menaceScalpel, menaceLampe, menaceVigilance, decompteImmobilise, CAUSES, feuilleRivale as texteRivale,
+  feuilleStructureAutre, feuilleEpingleRivale, feuilleTraiter, feuilleObservateur, apercuCran, apercuCuriosite, apercuGarde,
+  verrouReglage, PIOCHE, ligneProfil, nomCarte, LOCUS_FANTOME, attenteCarte, FIN_ACTE, ligneAttenteFin,
+} from './textes/acte1.js';
 import {
   JOUEUR, PROPRIO_MUR, VIDE, CE_M, CE_STOCK, CE_LARGEUR, VE_D, VE_QM, VE_LARGEUR, ARETE_DX, ARETE_DY, GI_NUMERO, GI_X, GI_Y,
   GI_RESTE, GI_RESTE_INITIAL, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR, TA_NUMERO, TA_CX, TA_CY, TA_CLASSE, TA_LARGEUR,
   EP_NUMERO, EP_X, EP_Y, EP_T0, EP_LARGEUR, EP_LIGNES, CO_X, CO_TRESOR, CO_PLAFOND, CO_REPU, CO_FAIM, CO_LARGEUR,
   CO_LIGNES, BI_REVENU, BI_ENTRETIEN, BI_PERTES, BI_ECHANGES, BI_SURPLUS, BI_ARRONDI, BI_ECART, OB_PROGRES, OB_CIBLE,
   OB_FIN, ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_ETAT, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT,
-  TR_LARGEUR, TR_LIGNES, LI_LARGEUR, tenuDe, typeDeCode, classeDeCode, longueurDe,
+  TR_LARGEUR, TR_LIGNES, LI_LARGEUR, tenuDe, typeDeCode, classeDeCode, longueurDe, CO_Y, GENRES_ANNONCE, EJ_LARGEUR, JJ_PREMIERE,
+  JJ_LIGNES, TB_APERCU_CRAN, TB_APERCU_CURIOSITE, TB_APERCU_EXPLORATRICES, TB_APERCU_GARDE, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR,
+  TB_VERROU,
 } from './lecteur-trame.js';
 import {
   ETIQUETTES, PAGE_JOUR_1, addition, additionCourte, tresor, delie, objectifAbrege, decompteVerrou, attentePouls, vitesse as texteVitesse,
@@ -53,6 +63,14 @@ const dedans = (vue, x, y) => Number.isInteger(x) && Number.isInteger(y) && x >=
 const borner = (v, a, b) => Math.min(Math.max(v, a), Math.max(a, b));
 
 // ---------------------------------------------------------------- la mise en page
+
+/** (J2, § 5.1) Le marqueur de menace : étage 2 à gauche, 90 × 40 px ; « Cœur repu » et Délié passent à sa droite. */
+export const LARGEUR_MENACE = 90;
+function menaceA(places) {
+  const a = places.alterne;
+  places.menace = rect(a.x, a.y, LARGEUR_MENACE, a.h);
+  places.alterne = rect(a.x + LARGEUR_MENACE, a.y, LARGEUR_MENACE, a.h);
+}
 
 /** (J2, § 5.6) Les cartes de la pioche : 190 × 420 px en paysage (4 visibles), 172 × 400 px en portrait (2 par rangée). */
 export const CARTE_PIOCHE = Object.freeze({ paysage: Object.freeze([190, 420]), portrait: Object.freeze([172, 400]) });
@@ -129,7 +147,7 @@ export function disposition(largeur, hauteur, { j2 = false } = {}) {
       feuille, puces: rect(feuille.x, feuille.y - PUCE_TOUCHER - ECART, feuille.l, PUCE_TOUCHER),
       carnet: rect(Math.round(disque.cx - lc / 2), H - LIGNE_CARNET - ECART, lc, LIGNE_CARNET),
     };
-    if (j2) { places.pouls = rect(0, H - 2 * BOUTON, BOUTON, BOUTON); places.lame = rect(L - 3 * BOUTON, H - BOUTON, BOUTON, BOUTON); }
+    if (j2) { places.pouls = rect(0, H - 2 * BOUTON, BOUTON, BOUTON); places.lame = rect(L - 3 * BOUTON, H - BOUTON, BOUTON, BOUTON); menaceA(places); }
     marges = { haut: 0, bas: 0, gauche: 0, droite: 0 };
   } else {
     const d = L, haut = 2 * ETAGE, bas = haut + d, lc = Math.round(0.8 * d);
@@ -148,6 +166,7 @@ export function disposition(largeur, hauteur, { j2 = false } = {}) {
     if (j2) {
       places.pouls = rect(BOUTON, bas, BOUTON, BOUTON); places.lame = rect(2 * BOUTON, bas, BOUTON, BOUTON);
       places.puces = rect(0, bas + BOUTON + (BOUTON - PUCE_TOUCHER) / 2, L - 2 * BOUTON - ECART, PUCE_TOUCHER);   // à gauche de Temps
+      menaceA(places);
     }
     marges = { haut, bas: H - bas, gauche: 0, droite: 0 };
   }
@@ -182,8 +201,100 @@ function travailBandeau(b) {
  * du verrou le plus proche (null sans verrou) ; objectif : ses deux lignes (null sans objectif). `sortie` : le bandeau
  * écrit, repris d'un appel à l'autre (ses listes aussi ; un objet neuf par défaut).
  */
-export function bandeau(vue, temps, { portrait = false } = {}, sortie = { addition: '', alterne: null, tresor: null, jetons: [], decompte: null, objectif: null }) {
-  return bandeauDans(vue, phaseDe(temps), portrait, sortie);
+export function bandeau(vue, temps, { portrait = false, j2 = false } = {}, sortie = { addition: '', alterne: null, tresor: null, jetons: [], decompte: null, objectif: null }) {
+  bandeauDans(vue, phaseDe(temps), portrait, sortie);
+  if (j2) immobilisesDans(vue, sortie);
+  return sortie;
+}
+
+/**
+ * (J2, § 5.1) Les jetons immobilisés du champ 35 (état 2 : Morsure, coupe étrangère, Poussée), ajoutés au bandeau : un
+ * jeton 'immobilise' de plus par jeton, `immobilises` ([{ cause, fin }], dans l'ordre des jetons) et
+ * `decompteImmobilise`, le décompte du premier qui revient (null sans jeton immobilisé).
+ */
+function immobilisesDans(vue, b) {
+  const T = vue.epinglesJetons, liste = Array.isArray(b.immobilises) ? b.immobilises : (b.immobilises = []);
+  let n = 0, fin = Infinity;
+  for (let r = 0; r < JJ_LIGNES; r++) {
+    const o = (JJ_PREMIERE + r) * EJ_LARGEUR;
+    if (T[o] !== 2) continue;
+    const l = liste[n] ?? (liste[n] = { cause: 'aucune', fin: -1 });
+    l.cause = CAUSES[T[o + 2]] ?? CAUSES[0]; l.fin = T[o + 1]; n++;
+    b.jetons.push('immobilise');
+    if (T[o + 1] >= 0 && T[o + 1] < fin) fin = T[o + 1];
+  }
+  liste.length = n;
+  b.decompteImmobilise = n === 0 ? null : fin === Infinity ? null : decompteImmobilise(fin - vue.tic);
+  return b;
+}
+
+/**
+ * (J2, § 5.1) Le marqueur de menace, sans lentille : `{ genre, texte }` ou null. Pendant une annonce, « Scalpel · 0:40 »
+ * (le prélèvement), « Lampe · 2:10 » (annoncée) ou « Lampe · 0:50 » (allumée, jusqu'à sa fin) ; sinon, à La lampe,
+ * « Vigilance 6/6 » en permanence (Vigilance au champ 26 non nulle).
+ */
+export function marqueurMenace(vue) {
+  const o = observateurDe(vue, travailMenace);
+  for (let k = 0; k < o.n; k++) {
+    const a = o.annonces[k];
+    if (a.etat === 2) continue;
+    const reste = a.etat === 1 ? Math.max(0, a.fin - vue.tic) : a.decompte;
+    if (a.genre === GENRES_ANNONCE.prelevement) return { genre: 'scalpel', texte: menaceScalpel(reste) };
+    if (a.genre === GENRES_ANNONCE.lampe) return { genre: 'lampe', texte: menaceLampe(reste) };
+  }
+  return o.vigilance > 0 ? { genre: 'vigilance', texte: menaceVigilance(o.vigilance) } : null;
+}
+const travailMenace = {};
+
+/** (J2, § 5.3, § 6.1) Les boutons de coin neufs : Pouls dès qu'un réglage est ouvert, Lame avec la coupe. */
+export function boutonsCoin(notions) {
+  const n = Array.isArray(notions) ? notions : [];
+  return { pouls: n.includes('cran') || n.includes('curiosite') || n.includes('garde'), lame: n.includes('coupe') };
+}
+
+/**
+ * (J2, § 5.3) Le panneau Pouls : `{ rangees: [{ parametre, verrou, crans: [{ valeur, texte, courant }] }] }`, une rangée par
+ * réglage ouvert (Cran, Curiosité, Garde), chaque cran avec son aperçu chiffré du champ 29 ; le cran en cours marqué ; le
+ * verrou de réglage en décompte (null sans verrou).
+ */
+export function panneauPouls(vue, notions) {
+  const T = vue.tableauBord, n = Array.isArray(notions) ? notions : [], rangees = [];
+  const verrou = T[TB_VERROU] > vue.tic ? verrouReglage(T[TB_VERROU] - vue.tic) : null;
+  const proche = (valeurs, v) => { let k = 0; for (let i = 1; i < valeurs.length; i++) if (Math.abs(valeurs[i] - v) < Math.abs(valeurs[k] - v)) k = i; return k; };
+  if (n.includes('cran')) {
+    const c = proche(RANGEES.cran, T[TB_CRAN]), courant = T[TB_APERCU_CRAN + c];
+    rangees.push({ parametre: 'cran', verrou, crans: RANGEES.cran.map((valeur, k) => ({ valeur, texte: apercuCran(k, T[TB_APERCU_CRAN + k], courant), courant: k === c })) });
+  }
+  if (n.includes('curiosite')) {
+    const c = proche(RANGEES.curiosite, T[TB_CURIOSITE]);
+    rangees.push({ parametre: 'curiosite', verrou, crans: RANGEES.curiosite.map((valeur, k) => ({ valeur, texte: apercuCuriosite(k, T[TB_APERCU_CURIOSITE + k], T[TB_APERCU_EXPLORATRICES + k]), courant: k === c })) });
+  }
+  if (n.includes('garde')) {
+    const c = proche(RANGEES.garde, T[TB_PHI_COEUR]);
+    rangees.push({ parametre: 'garde', verrou, crans: RANGEES.garde.map((valeur, k) => ({ valeur, texte: apercuGarde(k, T[TB_APERCU_GARDE + k]), courant: k === c })) });
+  }
+  return { rangees };
+}
+
+/**
+ * (J2, § 5.6) L'écran de la pioche : `{ titre, profil: [6 lignes], cartes: [{ k, nom, fantome, x, y, l, h }], focus,
+ * prendre: { texte, actif }, fantome: texte, attente }` ; `etat` : celui du contrôle (focus, defilement).
+ */
+export function piocheModele(vue, d, { focus = -1, defilement = 0 } = {}) {
+  const p = piocheDe(vue), m = marquesDe(vue);
+  const cartes = cartesPioche(d, p.nombre, defilement).map(c => ({ ...c, nom: nomCarte(p.cartes[c.k].locus, p.cartes[c.k].allele), fantome: LOCUS_FANTOME.includes(p.cartes[c.k].locus) }));
+  return {
+    titre: PIOCHE.titre, profil: m.profil.map((v, k) => ligneProfil(k, v)), cartes, focus,
+    prendre: { texte: texteBouton('prendre'), actif: p.etat === 1 && focus >= 0 && focus < p.nombre }, fantome: texteBouton('fantomeCarte'),
+    attente: p.attente ? attenteCarte() : null,
+  };
+}
+
+/** (J2, § 4.6) La carte « Fin de l'acte I » : sort d'Azur, profil des marques, l'allèle en attente et son prix ; [Rejouer l'acte]. */
+export function carteFinActeModele({ sort = 'sans', profil = [0, 0, 0, 0, 0, 0], locus = null, allele = null } = {}) {
+  const lignes = [FIN_ACTE[sort] ?? FIN_ACTE.sans, profil.map((v, k) => ligneProfil(k, v)).join(' · ')];
+  if (Number.isInteger(locus) && Number.isInteger(allele)) lignes.push(ligneAttenteFin(locus, allele));
+  return { titre: FIN_ACTE.titre, lignes, bouton: { nom: 'rejouerActe', texte: texteBouton('rejouerActe') } };
 }
 // la phase de l'alternance à l'instant temps : un entier (un nombre à virgule passé à une fonction serait mis en boîte)
 const phaseDe = temps => Math.floor((Number.isFinite(temps) && temps > 0 ? temps : 0) / ALTERNANCE) | 0;
@@ -367,8 +478,9 @@ function lectureDans(vue, x, y, s, f, t) {
  * bouton). Épingle : cible et âge, état du jeton, [Lever] ; cœur : trésor sur plafond, repu ou affamé, surplus du pouls ;
  * structure : nom, longueur, débit, phrase de cause ; bilan : les termes et leurs lignes, l'écart et l'arrondi.
  */
-export function feuilleDe(vue, feuille) {
+export function feuilleDe(vue, feuille, options = null) {
   if (!feuille) return null;
+  if (options && Array.isArray(options.notions)) return feuilleJ2(vue, feuille, options);
   const forme = f => ({ genre: feuille.genre, vu: [f.vu].flat(), pourquoi: [f.pourquoi].flat(), decision: f.decision ? { nom: 'lever', texte: f.decision } : null });
   switch (feuille.genre) {
     case 'epingle': {
@@ -397,6 +509,85 @@ export function feuilleDe(vue, feuille) {
     }
     default: return null;
   }
+}
+
+/**
+ * (J2, § 5.4) La feuille du bas au J2 : celle du J1 et ses `decisions` ([{ nom, texte }], les boutons des notions ouvertes
+ * seulement), et les feuilles neuves : rivale (une cellule d'une rivale), structureAutre, epingleRivale, traiter,
+ * observateur (le marqueur de menace). `options` : `{ notions, actes }` (les actes du lieu, pour Traiter).
+ */
+function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'] }) {
+  const ouverte = n => notions.includes(n), decision = nom => ({ nom, texte: texteBouton(nom) });
+  const avec = (f, decisions) => ({ genre: feuille.genre, vu: [f.vu].flat(), pourquoi: [f.pourquoi].flat(), decision: decisions[0] ?? null, decisions });
+  switch (feuille.genre) {
+    case 'structure': {
+      const base = feuilleDe(vue, feuille);
+      if (!base) return null;
+      const r = ligneStructure(vue, feuille.numero, feuille.t), decisions = [];
+      if (ouverte('rendre') && !coeurDansEmpreinte(vue, r)) decisions.push(decision('retracter'));
+      if (ouverte('coupe')) decisions.push(decision('trancher'));
+      return { ...base, decision: decisions[0] ?? null, decisions };
+    }
+    case 'epingle': {
+      const base = feuilleDe(vue, feuille);
+      if (!base) return null;
+      const decisions = feuille.leve ? [] : [decision('lever')];
+      if (!feuille.leve && ouverte('poussee')) decisions.push(decision('poussee'));
+      return { ...base, decision: decisions[0] ?? null, decisions };
+    }
+    case 'rivale': {
+      const r = feuilleRivale(vue, feuille.org);
+      if (!r) return null;
+      const aMerci = merciDeToi(vue, feuille.org) !== null, decisions = [];
+      if (ouverte('morsure')) decisions.push(decision('morsure'));
+      if (ouverte('traiter') && aMerci) decisions.push(decision('traiter'));
+      return avec(texteRivale({ ...r, aMerci: aMerci || r.aMerci }), decisions);
+    }
+    case 'structureAutre': {
+      const l = structureAutreDe(vue, feuille.org, feuille.numero);
+      if (!l) return null;
+      const souche = feuilleRivale(vue, l.org)?.souche ?? l.org;
+      return avec(feuilleStructureAutre({ souche, t: l.t, c: l.c, longueur: l.longueur, gisements: l.gisements, cellules: l.cellules }), ouverte('coupe') ? [decision('trancher')] : []);
+    }
+    case 'epingleRivale': {
+      const e = epinglesRivales(vue), l = feuille.rang < e.n ? e.lignes[feuille.rang] : null;
+      if (!l || l.org !== feuille.org) return null;
+      return avec(feuilleEpingleRivale({ souche: feuilleRivale(vue, l.org)?.souche ?? l.org, genre: l.genre, x: l.x, y: l.y, decompte: l.decompte }), []);
+    }
+    case 'traiter': {
+      const r = feuilleRivale(vue, feuille.org), m = merciDeToi(vue, feuille.org);
+      if (!r) return null;
+      const decisions = ouverte('traiter') ? ['devorer', 'epargner'].filter(a => actes.includes(a)).map(decision) : [];
+      return avec(feuilleTraiter({ souche: r.souche, reste: m ? m.decompte : 0, cellules: r.cellules, tresor: r.tresor, humeur: r.humeur }), decisions);
+    }
+    case 'observateur': {
+      const o = observateurDe(vue), m = marqueurMenace(vue);
+      return avec(feuilleObservateur({ points: o.points, niveau: o.niveau, plafond: o.plafond, annonce: m && m.genre !== 'vigilance' ? m.texte : null, gains: o.gains, part: o.part, extraction: o.extraction }), []);
+    }
+    default: {
+      const base = feuilleDe(vue, feuille);
+      return base ? { ...base, decisions: base.decision ? [base.decision] : [] } : null;
+    }
+  }
+}
+// La merci posée par toi (l'attaquante est le joueur) sur le cœur de l'organisme org : sa ligne, ou null.
+function merciDeToi(vue, org) {
+  const m = mercis(vue);
+  for (let r = 0; r < m.n; r++) if (m.lignes[r].org === org && m.lignes[r].attaquant === JOUEUR) return m.lignes[r];
+  return null;
+}
+function structureAutreDe(vue, org, numero) {
+  const a = structuresAutres(vue);
+  for (let r = 0; r < a.n; r++) if (a.lignes[r].org === org && a.lignes[r].numero === numero) return a.lignes[r];
+  return null;
+}
+// Un cœur du joueur est-il sur l'empreinte (champ 4) de la structure de rang r ? [Rétracter] est alors absent (§ 5.4).
+function coeurDansEmpreinte(vue, r) {
+  for (let k = 0; k < CO_LIGNES; k++) {
+    const x = vue.coeurs[k * CO_LARGEUR + CO_X], y = vue.coeurs[k * CO_LARGEUR + CO_Y];
+    if (dedans(vue, x, y) && vue.structure[y * vue.W + x] === r + 1) return true;
+  }
+  return false;
 }
 
 /**
@@ -870,7 +1061,7 @@ const AUCUNE_PUCE = Object.freeze([]);
  * que si leur trame (vue et tic) ou leur état change ; un redessin n'alloue alors rien (arbitrage du 08/12, J1-21). Sans
  * sortie, un modèle neuf, entièrement recalculé.
  */
-export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE }, sortie) {
+export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined }, sortie) {
   const garder = sortie !== undefined, m = garder ? sortie : nouveauModele(), t = travailHud(m), e = etat ?? {}, pause = !!e.pause;
   if (m.bandeau === undefined) Object.assign(m, nouveauModele());
   // (la phase calculée ici : temps, nombre à virgule, passé à une fonction que le compilateur n'insère pas, serait mis en boîte)
@@ -900,7 +1091,23 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   F[0] = P.addition; F[1] = P.alterne; F[2] = P.tresor; F[3] = P.objectif; F[4] = m.carnet !== null ? m.carnet.place : P.carnet;
   F[5] = P.lentille; F[6] = P.temps; F[7] = P.plus; F[8] = P.moins;
   m.emergences = pucesEcranDans(vue, emergences, camera, m.emergences, t.reserveEmergences, etiquettes, F);
+  if (Array.isArray(notions)) modeleJ2(m, vue, e, d, notions, actes);
   return m;
+}
+
+// (J2) Ce que le modèle gagne au J2 : les jetons immobilisés au bandeau, le marqueur de menace, les boutons de coin neufs
+// (Lame armée), la feuille avec ses décisions (la feuille neuve d'une rivale, Traiter…), le panneau Pouls quand sa feuille
+// est ouverte, l'écran de la pioche quand elle est ouverte. Refaits à chaque image (Divergence au rapport du lot I : le
+// modèle gardé sans allocation du J1-21 ne couvre pas encore ces places).
+function modeleJ2(m, vue, e, d, notions, actes) {
+  immobilisesDans(vue, m.bandeau);
+  m.menace = marqueurMenace(vue);
+  m.boutons = { ...boutonsCoin(notions), lameArmee: !!e.lame };
+  const options = actes === undefined ? { notions } : { notions, actes };
+  m.feuille = e.feuille && e.feuille.genre !== 'pouls' ? feuilleDe(vue, e.feuille, options) : null;
+  m.pouls = e.feuille && e.feuille.genre === 'pouls' ? panneauPouls(vue, notions) : null;
+  m.pioche = e.pioche ? piocheModele(vue, d, e.pioche) : null;
+  m.fantome = e.fantome ? { confirmer: texteBouton('confirmer') } : null;
 }
 
 /** La carte de titre (§ 1, 1) : PLASMODE, « Éveil », la page Jour 1, [Continuer] s'il y a une sauvegarde, [Commencer]. */
@@ -939,6 +1146,13 @@ export const STYLE = `
 .hud .jeton[data-etat="verrou"] { opacity: 0.65; background: linear-gradient(to top right, transparent 42%, currentColor 42%, currentColor 58%, transparent 58%); }
 .hud .decompte { display: block; }
 .hud .coin { font-size: 14px; letter-spacing: -0.2px; }
+.hud .menace { padding: 3px 8px; font-size: 14px; line-height: 17px; overflow: hidden; }
+.hud .pouls, .hud .lame { font-size: 14px; }
+.hud .lame[data-armee="1"] { border-color: #ece5d0; }
+.hud .cran { min-height: 56px; font-size: 14px; line-height: 14px; text-align: left; padding: 6px 8px; }
+.hud .cran[data-courant="1"] { border-color: #ece5d0; }
+.hud .pioche { position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: auto; background: rgba(12, 10, 8, 0.94); font-size: 14px; }
+.hud .pioche .cartePioche { position: absolute; box-sizing: border-box; padding: 12px; font-size: 14px; line-height: 18px; }
 .hud .coin[aria-pressed="true"] { background: rgba(214, 170, 60, 0.42); }
 .hud .temps { display: flex; }
 .hud .moitie { width: 56px; height: 56px; white-space: pre-line; line-height: 16px; }
