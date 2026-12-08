@@ -129,7 +129,8 @@ test('rivale : la Morsure revalidée à tEffet part (aucun refus) ; son télégr
   monde.evenements.length = 0; monde.tic = 64;
   deciderRivale(monde, azur.id, sortie());
   assert.ok(!monde.evenements.some(e => e.type === 'refus'), 'commande valide : pas de refus');
-  assert.equal(azur.etatJ2.telegraphes.filter(t => t.genre === G.morsure).length, 0, 'la Morsure est partie');
+  // (la même décision peut en poser une seconde, d'effet à 124 : la première, d'effet à 64, est partie)
+  assert.equal(azur.etatJ2.telegraphes.filter(t => t.genre === G.morsure && t.tEffet === 64).length, 0, 'la Morsure est partie');
 });
 
 test('rivale : elle ne lit que ses cellules révélées — changer une cellule cachée ne change aucune décision (J2-12 e)', () => {
@@ -141,8 +142,12 @@ test('rivale : elle ne lit que ses cellules révélées — changer une cellule 
     joueur.etat.coeurs.push(nouveauCoeur(monde.K)); joueur.etat.coeurs[0].cellule = 17 * monde.L + 16;
     poserGisement(monde, { x: 25, y: 17, rayon: 2, quantite: 20 });
     poserGisement(monde, { x: 85, y: 20, rayon: 2, quantite: 300 });   // caché
+    // trois riches cachés : leur tache est la meilleure cible (flair), derrière le mur caché de la mutation
+    for (const y of [14, 20, 26]) poserGisement(monde, { x: 50, y, rayon: 1, quantite: 300 });
     azur.etatJ2.prise = 30;
-    if (muter) { const i = 20 * monde.L + 85; assert.equal(azur.revele[i], 0); monde.m[i] = 9; naitre(monde, joueur, 20 * monde.L + 92, 1); monde.phi[0][20 * monde.L + 84] = 5; }
+    if (muter) { const i = 20 * monde.L + 85; assert.equal(azur.revele[i], 0); monde.m[i] = 9; naitre(monde, joueur, 20 * monde.L + 92, 1); monde.phi[0][20 * monde.L + 84] = 5;
+      // un mur de cellules du joueur que la rivale ne voit pas, entre elle et la tache : il ne bloque pas d_r
+      for (let y = 1; y < 39; y++) { assert.equal(azur.revele[y * monde.L + 35], 0); naitre(monde, joueur, y * monde.L + 35, 1); } }
     const res = [];
     for (let t = 4; t < 200; t += 10) { monde.tic = t; const s = sortie(); deciderRivale(monde, azur.id, s); res.push([...s].join(','), azur.etatJ2.feuille.U, [...azur.etatJ2.feuille.g].join(',')); }
     return res;

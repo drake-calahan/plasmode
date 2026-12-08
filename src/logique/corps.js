@@ -281,7 +281,8 @@ export function etatOrganismeJ2(org) {
     // options de la scène contact (§ 2.2 : paroi, morsure ; Choix de rangement, lues par la règle du contact)
     paroi: 1, morsure: 1,
     // rivale (§ 3.7)
-    telegraphes: lignes(TELEGRAPHES_MAX, () => ({ genre: 0, x: -1, y: -1, cible: -1, tEffet: -1 })),
+    // (x1, y1 : l'autre bout du segment d'une coupe étrangère ; acte : celui d'un sort, 1 dévorer, 2 épargner ; lot R)
+    telegraphes: lignes(TELEGRAPHES_MAX, () => ({ genre: 0, x: -1, y: -1, cible: -1, tEffet: -1, x1: -1, y1: -1, acte: 0 })),
     feuille: { g: nombres(5), genre: 0, x: -1, y: -1, U: 0, prix: 0 },
     derniereCoupe: -1, cibleCoeur: false,
   };

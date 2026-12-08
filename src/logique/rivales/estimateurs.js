@@ -43,7 +43,7 @@ const RANG_CRAN = c => (c === 1 ? 0 : c === 2 ? 1 : 2);
 
 /** Un candidat neuf (forme fixe : les candidats de la décision sont pris d'une réserve, sans allocation au tic). */
 export function nouveauCandidat() {
-  return { genre: 0, cible: -1, x: -1, y: -1, x1: -1, y1: -1, valeur: 0, cellules: null, n: 0, rang: 0, U: 0, prix: 0 };
+  return { genre: 0, cible: -1, x: -1, y: -1, x1: -1, y1: -1, valeur: 0, cellules: null, n: 0, id: null, rang: 0, U: 0, prix: 0 };
 }
 
 // tableaux de travail, alloués au premier appel (la chauffe)
