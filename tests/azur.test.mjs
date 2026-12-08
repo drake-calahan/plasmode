@@ -13,7 +13,7 @@ import { creerCorps, naitre } from '../src/logique/corps.js';
 import { estNeutre } from '../src/logique/appels.js';
 import { sceneReference, creerJoueurPrototype } from '../src/logique/scenes.js';
 import { lireStructures } from '../src/logique/structures/index.js';
-import { SOUCHE_AZUR, naissanceAzur, arcsAzur } from '../src/logique/rivales/azur.js';
+import { SOUCHE_AZUR, naissanceAzur, arcsAzur, arbitrageAzur } from '../src/logique/rivales/azur.js';
 import { DONNEES_RIVALES } from '../src/logique/rivales/donnees.js';
 
 // une petite maille, deux organismes : 1 le joueur (souche 1), 2 Azur (souche 2)
@@ -112,4 +112,30 @@ test('azur : pouls de 6 s (le battement de la souche, periodePouls)', () => {
   const { azur } = petite();
   assert.equal(DONNEES_RIVALES.azur.periode, 60);
   assert.equal(azur.P.periodePouls, DONNEES_RIVALES.azur.periode);
+});
+
+// Contre-épreuve du lot R, D4 (second passage du J2, 08/12) : deux naissances du même tic, chacune permise sur l'état du
+// début de l'étape, ferment un anneau d'Azur. arbitrageAzur(suivant) compose le point d'appel arbitrageNaissance
+// (croissance.js, phase 2 : les naissances par indice croissant) avec la règle d'Azur rejugée sur l'état présent, où les
+// naissances déjà faites au même tic comptent. Cas dessiné : Azur tient (4, 6), (4, 7), (5, 8), (6, 8), (7, 8) et (7, 7) ;
+// b = (5, 6) et c = (6, 6) sont permises au début de l'étape ; b naît d'abord (indice plus petit) ; c aurait alors deux arcs
+// (SE et O) et fermerait l'anneau autour de (5, 7) et (6, 7) : l'arbitrage la refuse. Le branchement dans regles.js (le
+// point d'appel arbitrageNaissance) est au lot 0a.
+test('azur : la règle rejugée à l\'application de chaque naissance refuse la seconde naissance du même tic qui fermerait l\'anneau (D4)', () => {
+  const { monde, azur } = petite();
+  const L = monde.L;
+  for (const [x, y] of [[4, 6], [4, 7], [5, 8], [6, 8], [7, 8], [7, 7]]) naitre(monde, azur, y * L + x, 1);
+  const b = 6 * L + 5, c = 6 * L + 6;
+  assert.equal(naissanceAzur(monde, azur.id, b), true, 'b permise au début de l\'étape');
+  assert.equal(naissanceAzur(monde, azur.id, c), true, 'c permise au début de l\'étape');
+  // l'arbitrage du J1 (le gagnant o1), composé avec la règle d'Azur ; naissances dans l'ordre des indices
+  const arbitre = arbitrageAzur((m, i, o1) => o1);
+  const nees = [];
+  for (const i of [b, c]) if (arbitre(monde, i, azur.id, 0) === azur.id) { naitre(monde, azur, i, 1); nees.push(i); }
+  assert.deepEqual(nees, [b], 'b naît, c est refusée');
+  assert.equal(arcsAzur(monde, azur.id, c), 2, 'c aurait deux arcs');
+  // une autre souche n'y est pas soumise ; le suivant garde son verdict (0 : personne)
+  const { monde: m2, joueur } = petite();
+  assert.equal(arbitrageAzur((m, i, o1) => o1)(m2, 5 * m2.L + 5, joueur.id, 0), joueur.id);
+  assert.equal(arbitrageAzur(() => 0)(m2, 5 * m2.L + 5, joueur.id, 0), 0);
 });
