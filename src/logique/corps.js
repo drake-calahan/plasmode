@@ -137,7 +137,7 @@ export const CUMULS = ['extrait', 'entretien', 'pompe', 'faim', 'pertes', 'peris
  * compte de matière) ; phase, le décalage de son battement (0 au J1 ; celui d'un relais, plus tard) ; prochain, le tic de
  * son prochain battement ; rang, ses battements depuis sa naissance ; repu par nutriment (1 : son puits est éteint) ; faim,
  * ses pouls de faim d'affilée ; provisoire (1 : né sur un corps délié, plafond [40, 20, 15]) ; cible, la cellule visée
- * par sa migration de faim (-1 hors d'un épisode) ; deplacement { x, y, actif }, la cible d'un deplacerCoeur (commande
+ * par sa migration de faim (-1 hors d'un épisode) ; deplacement { actif, x, y }, la cible d'un deplacerCoeur (commande
  * fermée au J1 : jamais actif) ; detresse (1 : en détresse) et arme (1 : son corps a compté COEUR_SORTIE cellules au moins
  * une fois ; coeur.js, transport.js). Monde à K nutriments.
  */
@@ -150,8 +150,10 @@ export function nouveauCoeur(K, cellule = -1, prochain = 0, provisoire = 0, phas
   // (chaque case est écrite ici : un tableau tiré d'un littéral partage le stockage du modèle jusqu'à sa première
   // écriture, et le code optimisé qui écrit repu[k] est désoptimisé par le premier cœur né en cours de partie)
   for (let k = 0; k < K; k++) { tresor[k] = 0; repu[k] = 0; }
-  return { cellule, tresor, phase, prochain, rang: 0, repu, faim: 0, provisoire, cible: -1, deplacement: { x: -1, y: -1, actif: 0 }, detresse: 0, arme: 0 };
+  return { cellule, tresor, phase, prochain, rang: 0, repu, faim: 0, provisoire, cible: -1, deplacement: { actif: 0, x: -1, y: -1 }, detresse: 0, arme: 0 };
 }
+// (deplacement ne commence pas par x, y entiers : la forme cachée de { x, y } est celle des points de l'écran, qu'un objet
+// de la logique ne partage pas ; docs/v2/architecture.md, décision 42 e du cahier du jalon 2)
 // Les formes des cœurs sont fixées dès le chargement du module, sur deux cœurs jetés : leurs champs simples sont rendus
 // « variables » (monde.js : un champ jamais réécrit est tenu pour constant, et le code qui l'a lu est désoptimisé le
 // jour où il change), ce qui vaut pour tous les cœurs, qui ont la même forme ; et au deuxième cœur, le moteur fait le

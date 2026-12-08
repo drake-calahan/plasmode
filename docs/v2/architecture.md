@@ -85,6 +85,12 @@ Règles pour tout fichier de `src/logique/` (vérifiées par `npm run verifier`)
 - le hasard vient de `alea.js` (générateur à graine, bruit par cellule) ; une puissance non entière passe par `puissance()` ;
 - aucune itération sur un `Map`, un `Set` ou les clés d'un objet dont l'ordre dépendrait de l'histoire de la partie ;
 - aucune allocation dans un tic (les tableaux de travail sont créés avec le monde).
+- un objet de l'état de la logique ne commence pas par des champs `x`, `y` entiers (décision 42 e du cahier du jalon 2). V8
+  range les objets par forme cachée : l'ordre et le type de leurs premiers champs. Un objet de la logique qui commence
+  comme les points de l'écran (`{ x, y }` entiers) partage leur forme, et le code de l'écran qui les lit voit alors
+  plusieurs formes et alloue à chaque redessin (+192 octets par redessin constatés). Un tel objet met d'abord un autre
+  champ (par exemple `deplacement { actif, x, y }` d'un cœur). `tests/formes-etat.test.mjs` garde la règle sur l'état
+  vivant de parties du J2, et `tests/ecran-allocations.test.mjs` (l'allocation de l'écran) reste dans `npm test`.
 
 `empreinte()` (dans `alea.js`) résume un état en un entier : deux parties identiques ont la même empreinte à chaque tic.
 
