@@ -18,7 +18,7 @@
 
 import { publier, variables } from './monde.js';
 import { gisementRevele } from './sol.js';
-import { creerDistances, PAS, LOIN } from './distances.js';
+import { creerDistances, PAS, DIAGONALE, LOIN } from './distances.js';
 
 /**
  * Déclare les tableaux de travail : le calculateur de distances, la liste des cibles et une case de travail (l'essai
@@ -28,6 +28,7 @@ export function installerIntention(monde) {
   monde.travail.distances = creerDistances(monde.L, monde.H);
   monde.travail.cibles = new Int32Array(64);
   monde.travail.essaiAttrait = new Float64Array(1);
+  monde.travail.chemin = new Int32Array(monde.N);   // le chemin d'un couloir de Morsure (§ 3.10.3)
 }
 
 /**
@@ -98,7 +99,8 @@ function plusProcheBloc(m, liste, dist, a, b) {
 export function recalculerAttrait(monde, org) {
   const c = monde.travail.cibles, L = monde.L, E = org.etat, liste = E.intentions;
   let n = 0;
-  for (let a = 0; a < liste.length; a++) c[n++] = liste[a].y * L + liste[a].x;
+  // (une épingle de Morsure n'attire pas les pointes : le contact et son couloir font son effet)
+  for (let a = 0; a < liste.length; a++) if (liste[a].type !== TYPE_MORSURE) c[n++] = liste[a].y * L + liste[a].x;
   if (E.visee >= 0) c[n++] = E.visee;
   calculerAttrait(monde, org, c, n);
 }
@@ -107,6 +109,10 @@ export function recalculerAttrait(monde, org) {
 export const LIBRE = 0, PRIS = 1, IMMOBILISE = 2, VERROUILLE = 3;
 // types d'une épingle (soin 3 et route 4 : notions fermées au J1)
 export const TYPE_GISEMENT = 1, TYPE_ETENDUE = 2;
+/** Type d'une épingle de Morsure (cahier du jalon 2, § 3.4) : elle porte aussi `cible`, la souche visée. */
+export const TYPE_MORSURE = 5;
+/** Causes d'une immobilisation (org.etatJ2.jetons[j].cause) : 1 Poussée, 2 coupe étrangère, 3 Morsure. */
+export const CAUSE_POUSSEE = 1, CAUSE_COUPE = 2, CAUSE_MORSURE = 3;
 /** Jetons d'un organisme à l'acte I (le seul du J1 ; les relais en ajoutent dès le J3). */
 export const JETONS_ACTE_I = 2;
 /** Durée du verrou d'un jeton levé ou remplacé, en tics. */
@@ -183,11 +189,89 @@ export function appelerEpingle(monde, org, x, y, type) {
 export function leverEpingle(monde, org, n) {
   const a = rangEpingle(org, n);
   if (a < 0) return false;
+  const morsure = org.etat.intentions[a].type === TYPE_MORSURE;
   retirerEpingle(org, a);
-  verrouiller(monde, org.etat.jetons[jetonDans(org, PRIS)], -1, -1, 0);
+  // (le jeton d'une Morsure est immobilisé, cause Morsure : il est verrouillé 60 tics comme celui d'un Appel)
+  const j = morsure ? jetonMorsure(org) : jetonDans(org, PRIS);
+  if (morsure) { const c = org.etatJ2.jetons[j]; c.cause = 0; c.fin = -1; }
+  verrouiller(monde, org.etat.jetons[j], -1, -1, 0);
   recalculerAttrait(monde, org);
   return true;
 }
+/** Le premier jeton de `org` immobilisé par une Morsure (cause 3), -1 si aucun. */
+function jetonMorsure(org) {
+  const J = org.etat.jetons, J2 = org.etatJ2.jetons;
+  for (let a = 0; a < J.length; a++) if (J[a].etat === IMMOBILISE && J2[a].cause === CAUSE_MORSURE) return a;
+  return -1;
+}
+
+/**
+ * Morsure de `org` sur la cellule (x, y) de la souche `cible`, déjà validée (cellule vivante de la cible, révélée), avec
+ * son premier jeton libre : le jeton est immobilisé sans fin (cause Morsure), l'épingle { n, x, y, type 5, t0, cible } est
+ * posée ; elle n'attire pas les pointes (le contact et le couloir font son effet). @returns son numéro, ou -1 sans jeton.
+ */
+export function poserMorsure(monde, org, x, y, cible) {
+  const j = jetonDans(org, LIBRE);
+  if (j < 0) return -1;
+  const E = org.etat, n = ++E.numeroIntention, jeton = E.jetons[j], c = org.etatJ2.jetons[j];
+  jeton.etat = IMMOBILISE; jeton.fin = -1; jeton.x = -1; jeton.y = -1; jeton.type = 0;
+  c.cause = CAUSE_MORSURE; c.fin = -1;
+  E.intentions.push({ n, x: x | 0, y: y | 0, type: TYPE_MORSURE, t0: monde.tic, cible: cible | 0 });
+  return n;
+}
+
+/**
+ * Fin de pouls (acte ≥ 1) : les épingles de Morsure dont la cible n'est plus une cellule vivante de la souche visée
+ * tombent (jeton libre, sans verrou, cause 0) ; puis les couloirs de chaque organisme sont recalculés (§ 3.10.3) :
+ * pour une Morsure de cible T, c_o est la cellule vivante de o la plus proche de T (cellules étrangères franchissables,
+ * murs bloquants ; départage par indice), P le plus court chemin de c_o à T (au prédécesseur d'indice le plus petit),
+ * et le couloir les cellules à ≤ 3 cellules de P (murs bloquants) : bit `cible` de org.couloir.
+ */
+export function entretenirMorsures(monde) {
+  if ((monde.etat.acte | 0) < 1) return;
+  const O = monde.organismes, proprio = monde.proprio, L = monde.L;
+  for (let id = 1; id < O.length; id++) {
+    const org = O[id], liste = org.etat.intentions;
+    for (let a = 0; a < liste.length;) {
+      const t = liste[a];
+      if (t.type !== TYPE_MORSURE || proprio[t.y * L + t.x] === t.cible) { a++; continue; }
+      retirerEpingle(org, a);
+      const j = jetonMorsure(org), jeton = org.etat.jetons[j], c = org.etatJ2.jetons[j];
+      jeton.etat = LIBRE; jeton.fin = -1; c.cause = 0; c.fin = -1;
+    }
+    org.couloir.fill(0);
+    for (let a = 0; a < liste.length; a++) if (liste[a].type === TYPE_MORSURE) tracerCouloir(monde, org, liste[a]);
+  }
+}
+
+function tracerCouloir(monde, org, t) {
+  const T = monde.travail, calc = T.distances, c = T.cibles, L = monde.L, voisin = monde.voisin, mur = monde.mur;
+  c[0] = t.y * L + t.x;
+  calc.calculer(mur, c, 1);
+  let dist = calc.dist, best = LOIN, co = -1;
+  const liste = org.liste;
+  for (let a = 0; a < org.n; a++) { const i = liste[a], d = dist[i]; if (d < best || (d === best && i < co)) { best = d; co = i; } }
+  if (co < 0 || best >= LOIN) return;
+  // le chemin, de c_o vers T : à chaque pas, la voisine d'indice le plus petit qui est sur un plus court chemin
+  const chemin = T.chemin;
+  let n = 0, i = co;
+  chemin[n++] = i;
+  while (dist[i] > 0) {
+    let suivant = -1;
+    for (let d = 0; d < 8; d++) {
+      const j = i + voisin[d];
+      if (mur[j] || dist[j] >= LOIN) continue;
+      if (dist[j] + (d < 4 ? PAS : DIAGONALE) === dist[i] && (suivant < 0 || j < suivant)) suivant = j;
+    }
+    if (suivant < 0) break;
+    i = suivant; chemin[n++] = i;
+  }
+  calc.calculer(mur, chemin, n, 3 * PAS);
+  dist = calc.dist;
+  const bit = 1 << t.cible, cou = org.couloir, N = monde.N;
+  for (let k = 0; k < N; k++) if (dist[k] <= 3 * PAS) cou[k] |= bit;
+}
+
 
 /**
  * Lève toutes les épingles de `org` : chaque jeton pris est verrouillé 60 tics ; les cibles en attente sont annulées (leurs
@@ -199,6 +283,10 @@ export function leverTout(monde, org) {
     const jeton = J[a];
     if (jeton.etat === PRIS) verrouiller(monde, jeton, -1, -1, 0);
     else if (jeton.etat === VERROUILLE) { jeton.x = -1; jeton.y = -1; jeton.type = 0; }
+    else if (jeton.etat === IMMOBILISE && org.etatJ2.jetons[a].cause === CAUSE_MORSURE) {
+      // (une Morsure levée : son jeton est verrouillé 60 tics, comme celui d'un Appel)
+      org.etatJ2.jetons[a].cause = 0; org.etatJ2.jetons[a].fin = -1; verrouiller(monde, jeton, -1, -1, 0);
+    }
   }
   org.etat.intentions.length = 0;
   recalculerAttrait(monde, org);
@@ -226,13 +314,18 @@ export function remplacerEpingle(monde, org, n, x, y) {
 export function finirVerrous(monde) {
   const tic = monde.tic, O = monde.organismes;
   for (let id = 1; id < O.length; id++) {
-    const J = O[id].etat.jetons;
+    const J = O[id].etat.jetons, J2 = O[id].etatJ2.jetons;
     for (let a = 0; a < J.length; a++) {
       // (chaque champ est lu et le jeton récrit à chaque tour, sans branche : une lecture ou une écriture faite seulement
       // quand un verrou finit, rare, désoptimiserait la fonction ce jour-là)
       const jeton = J[a], etat = jeton.etat, fin = jeton.fin, x = jeton.x, y = jeton.y, type = jeton.type;
-      const finit = (etat === VERROUILLE) & (fin <= tic), libere = finit & (x < 0);
+      // J2 : une immobilisation datée (coupe étrangère 180 tics, Poussée 60 tics ; fin ≥ 0) finit aussi ; celle d'une
+      // Morsure (fin −1) dure tant que son épingle tient. Sa cause (org.etatJ2.jetons) revient à 0.
+      const finitI = (etat === IMMOBILISE) & (fin >= 0) & (fin <= tic);
+      const finit = (etat === VERROUILLE) & (fin <= tic), libere = (finit & (x < 0)) | finitI;
       jeton.etat = libere === 1 ? LIBRE : etat; jeton.fin = libere === 1 ? -1 : fin;
+      const c = J2[a], cause = c.cause, finC = c.fin;
+      c.cause = finitI === 1 ? 0 : cause; c.fin = finitI === 1 ? -1 : finC;
       if ((finit & (x >= 0)) === 1) poserEpingle(monde, O[id], a, x, y, type, fin);
     }
   }
@@ -249,7 +342,7 @@ export function verifierIntentions(monde) {
     let retirees = 0;
     for (let a = 0; a < liste.length;) {
       const t = liste[a];
-      if (proprio[t.y * L + t.x] !== id) { a++; continue; }
+      if (t.type === TYPE_MORSURE || proprio[t.y * L + t.x] !== id) { a++; continue; }   // une Morsure n'est jamais atteinte
       retirerEpingle(org, a); retirees++;
       org.etat.jetons[jetonDans(org, PRIS)].etat = LIBRE;
       publier(monde, 'intentionAtteinte', { org: id, epingle: t.n, x: t.x, y: t.y });

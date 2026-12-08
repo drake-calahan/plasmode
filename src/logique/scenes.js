@@ -377,8 +377,13 @@ function peupler(monde, org, cellules, { m = 0.6, phi = 0.5, psi = 0.5 } = {}) {
   }
 }
 
-/** Les paramètres de la scène miroir (b = 0 à part) : bruit des pointes nul, solveur à 1e-12 (tests/ordre.test.mjs, FIXE). */
-export const MIROIR_FIXE = Object.freeze({ wBruit: 0, tolerance: 1e-12 });
+/**
+ * Les paramètres de la scène miroir (b = 0 à part) : bruit des pointes nul, solveur à 1e-12, et les exploratrices éteintes
+ * par gExploratrice 0, la valeur de la Curiosité 0 (parametres.js, REGLAGES), dans les BORNES : leur élection par blocs
+ * de la maille n'est pas symétrique par x ↔ 59 − x et rompait le miroir au tic 233 (rapport du lot 0a, Divergence).
+ * Employés par tests/contact.test.mjs (J2-01 a).
+ */
+export const MIROIR_FIXE = Object.freeze({ wBruit: 0, tolerance: 1e-12, gExploratrice: 0 });
 
 /**
  * La scène `contact` du J2 (cahier du jalon 2, § 2.2 ; J2-01, J2-02a). **Choix** du cahier : maille 60 × 20 sans mur (hors

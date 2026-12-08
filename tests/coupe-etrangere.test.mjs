@@ -1,0 +1,216 @@
+// Cahier du jalon 2, § 3.10.3 et J2-08 (a à h) : les coupes. Ta coupe (celle du J1) et la coupe étrangère
+// `couper { org : o, x0, y0, x1, y1, cible : q }` : acceptation (un bout à ≤ 2 cellules d'une cellule vivante de o, ou dans
+// son territoire, ou dans son couloir de Morsure ; sinon refus 11 « hors territoire »), jeton immobilisé 180 tics (cause
+// coupe), verrou d'une coupe étrangère par pouls pour une rivale, cellules de q à moins de 1,5 du segment tronquées devant
+// un cœur (refus partiel), entaille d'une arête de D ≥ 0,5·Dmax (D divisé par 2, drapeau entaillee, aucune cellule ôtée ;
+// le coup suivant qui la croise la tranche), matière au sol, Humeur de q −3 ; cicatrice de toute coupe (aucune naissance
+// à ≤ 3 cellules pendant 360 tics) ; drapeaux brecheE et brecheC de la brèche (§ 0.6, décision 19).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { creerMonde, matiere, instantane } from '../src/logique/monde.js';
+import { installerRegles } from '../src/logique/regles.js';
+import { creerCorps, naitre } from '../src/logique/corps.js';
+import { placerCoeur } from '../src/logique/coeur.js';
+import { IMMOBILISE, LIBRE } from '../src/logique/intention.js';
+
+/** Monde de l'acte I, W × H, deux organismes : le joueur (1) et Azur (2), barre d'Azur sur y = yb, x de xa à xb. */
+function scene({ W = 40, H = 30, yb = 15, xa = 15, xb = 25, joueur = [[5, 15], [6, 15], [7, 15]], acte = 1 } = {}) {
+  const monde = creerMonde({ largeur: W, hauteur: H, graine: 1 });
+  installerRegles(monde, { structures: false });
+  monde.etat.acte = acte;
+  const a = creerCorps(monde, { nom: 'joueur', joueur: true }), b = creerCorps(monde, { nom: 'azur' });
+  const ix = (x, y) => y * W + x;
+  for (const [x, y] of joueur) naitre(monde, a, ix(x, y), 1);
+  placerCoeur(monde, a, ix(joueur[0][0], joueur[0][1]));
+  for (let x = xa; x <= xb; x++) naitre(monde, b, ix(x, yb), 1);
+  placerCoeur(monde, b, ix(xb, yb));
+  return { monde, a, b, ix };
+}
+const couper = (monde, c) => monde.executeurs.couper(monde, { type: 'couper', ...c });
+const refus = monde => monde.evenements.filter(e => e.type === 'refus').map(e => e.code);
+const etat = monde => { const s = instantane(monde); delete s.evenements; return JSON.stringify(s); };
+const libres = org => org.etat.jetons.filter(j => j.etat === LIBRE).length;
+
+test('J2-08 a : coupe sur le cœur, la tienne ou une étrangère — refus partiel (raison 3, coupe partiel 1), aucune cellule de cœur coupée', () => {
+  // étrangère : le joueur, tout près, coupe la barre d'Azur jusqu'à son cœur (25, 15)
+  const s = scene({ joueur: [[5, 15], [20, 12], [21, 12], [22, 12]] });
+  couper(s.monde, { org: 1, x0: 20.5, y0: 13, x1: 25, y1: 15, cible: 2 });
+  assert.equal(s.monde.proprio[s.ix(25, 15)], 2, 'le cœur d\'Azur reste');
+  const cp = s.monde.evenements.find(e => e.type === 'coupe');
+  assert.ok(cp && cp.partiel === 1, 'coupe partielle publiée');
+  assert.deepEqual(refus(s.monde), [3], 'refus partiel « cœur »');
+  // la tienne (règle du J1) : de même
+  const t = scene();
+  couper(t.monde, { org: 1, x0: 7, y0: 15, x1: 5, y1: 15 });
+  assert.equal(t.monde.proprio[t.ix(5, 15)], 1, 'ton cœur reste');
+  assert.deepEqual(refus(t.monde), [3]);
+});
+
+test('J2-08 b : acceptation — un bout à ≤ 2 cellules de ton corps, ou dans ton territoire, ou dans ton couloir de Morsure ; sinon « hors territoire », état intact', () => {
+  const seg = { org: 1, x0: 18.5, y0: 12, x1: 18.5, y1: 17, cible: 2 };
+  // trop loin : le joueur est en x ≤ 7
+  const loin = scene(), avant = etat(loin.monde);
+  couper(loin.monde, seg);
+  assert.deepEqual(refus(loin.monde), [11], 'hors territoire');
+  assert.equal(etat(loin.monde), avant, 'état intact');
+  // à 2 cellules : une cellule du joueur en (19, 10) ; le bout (18,5 ; 12) est dans la case (19, 12)
+  const pres = scene({ joueur: [[5, 15], [19, 10]] });
+  couper(pres.monde, seg);
+  assert.deepEqual(refus(pres.monde), [], 'à 2 cellules : acceptée');
+  assert.equal(pres.monde.proprio[pres.ix(18, 15)], 0, 'la cellule d\'Azur est coupée');
+  // à 3 cellules : refus
+  const trois = scene({ joueur: [[5, 15], [19, 9]] });
+  couper(trois.monde, seg);
+  assert.deepEqual(refus(trois.monde), [11], 'à 3 cellules : refus');
+  // dans ton territoire
+  const ter = scene(); ter.monde.territoire[ter.ix(19, 12)] = 1;   // la case du bout (18,5 ; 12)
+  couper(ter.monde, seg);
+  assert.deepEqual(refus(ter.monde), [], 'bout dans le territoire du joueur : acceptée');
+  // dans ton couloir de Morsure (bit de la souche visée)
+  const cou = scene(); cou.a.couloir[cou.ix(19, 17)] = 1 << 2;   // la case du bout (18,5 ; 17)
+  couper(cou.monde, seg);
+  assert.deepEqual(refus(cou.monde), [], 'bout dans un couloir de Morsure du joueur : acceptée');
+});
+
+test('J2-08 c : jeton immobilisé 180 tics (cause coupe), puis libre ; Humeur de la souche coupée −3 ; sans jeton libre, refus 2', () => {
+  const s = scene({ joueur: [[5, 15], [19, 10]] });
+  couper(s.monde, { org: 1, x0: 18.5, y0: 12, x1: 18.5, y1: 17, cible: 2 });
+  const j = s.a.etat.jetons.findIndex(x => x.etat === IMMOBILISE);
+  assert.ok(j >= 0, 'un jeton immobilisé');
+  assert.equal(s.a.etat.jetons[j].fin, 180);
+  assert.deepEqual([s.a.etatJ2.jetons[j].cause, s.a.etatJ2.jetons[j].fin], [2, 180], 'cause coupe, fin au tic 180');
+  assert.equal(s.b.humeur[0], -3, 'Humeur d\'Azur −3');
+  assert.ok(s.monde.evenements.some(e => e.type === 'humeur' && e.org === 2 && e.cause === 'coupe'));
+  const fin = s.monde.etapes.find(x => x.nom === 'jetons').fonction;
+  s.monde.tic = 179; fin(s.monde);
+  assert.equal(s.a.etat.jetons[j].etat, IMMOBILISE, 'au tic 179 : encore immobilisé');
+  s.monde.tic = 180; fin(s.monde);
+  assert.equal(s.a.etat.jetons[j].etat, LIBRE, 'au tic 180 : libre');
+  assert.deepEqual([s.a.etatJ2.jetons[j].cause, s.a.etatJ2.jetons[j].fin], [0, -1]);
+  // sans jeton libre
+  const t = scene({ joueur: [[5, 15], [19, 10]] });
+  for (const x of t.a.etat.jetons) x.etat = 1;
+  const avant = etat(t.monde);
+  couper(t.monde, { org: 1, x0: 18.5, y0: 12, x1: 18.5, y1: 17, cible: 2 });
+  assert.deepEqual(refus(t.monde), [2]);
+  assert.equal(etat(t.monde), avant, 'état intact');
+});
+
+test('J2-08 d : une arête de D ≥ 0,5·Dmax non entaillée est entamée (D / 2, drapeau, aucune cellule ôtée) ; le coup suivant la tranche, quel que soit son D', () => {
+  for (const [D0, Dentre] of [[3600, null], [1800, 3000]]) {
+    const s = scene({ joueur: [[5, 15], [19, 10]] }), e = 4 * s.ix(18, 15);   // arête Est de (18, 15)
+    s.monde.D[e] = D0;
+    const n0 = s.b.n;
+    couper(s.monde, { org: 1, x0: 18.5, y0: 12, x1: 18.5, y1: 17, cible: 2 });
+    assert.equal(s.monde.D[e], D0 / 2, `D ${D0} : divisé par 2`);
+    assert.equal(s.monde.entaillee[e], 1, 'drapeau entaillée');
+    assert.equal(s.b.n, n0, 'aucune cellule ôtée');
+    assert.deepEqual(s.monde.evenements.filter(x => x.type === 'entaille').map(x => [x.org, x.cellule]), [[2, s.ix(18, 15)]]);
+    if (Dentre !== null) s.monde.D[e] = Dentre;   // remonté au-dessus de 0,5·Dmax entre les deux coups
+    s.monde.evenements.length = 0;
+    couper(s.monde, { org: 1, x0: 18.5, y0: 12, x1: 18.5, y1: 17, cible: 2 });
+    assert.ok(s.b.n < n0, `D ${D0} : le second coup tranche`);
+    assert.equal(s.monde.proprio[s.ix(18, 15)], 0);
+    assert.equal(s.monde.entaillee[e], 0, 'le drapeau tombe avec l\'arête');
+  }
+  // une arête sous 0,5·Dmax est coupée tout de suite
+  const s = scene({ joueur: [[5, 15], [19, 10]] }); s.monde.D[4 * s.ix(18, 15)] = 1799;
+  couper(s.monde, { org: 1, x0: 18.5, y0: 12, x1: 18.5, y1: 17, cible: 2 });
+  assert.equal(s.monde.proprio[s.ix(18, 15)], 0, 'D 1 799 : coupée au premier coup');
+});
+
+test('J2-08 e : la matière des cellules coupées tombe au sol de leur case, par nutriment, à 1e-12', () => {
+  const s = scene({ joueur: [[5, 15], [19, 10]] }), M0 = matiere(s.monde, 0);
+  const cases = [17, 18, 19, 20].map(x => s.ix(x, 15));
+  const sol0 = cases.map(i => s.monde.reserve[0][i]);
+  const P = s.b.P, contenu = cases.map(i => P.composition[0] * s.monde.m[i] + (P.capacite[0] * s.monde.m[i] + P.capaciteVeine[0] * s.monde.vol[i]) * s.monde.phi[0][i] + s.monde.provision[0][i] + s.monde.chantier[0][i]);
+  couper(s.monde, { org: 1, x0: 18.5, y0: 12, x1: 18.5, y1: 17, cible: 2 });
+  cases.forEach((i, a) => {
+    assert.equal(s.monde.proprio[i], 0, `case ${a} coupée`);
+    assert.ok(Math.abs(s.monde.reserve[0][i] - sol0[a] - contenu[a]) <= 1e-12, `case ${a} : sa matière au sol`);
+  });
+  assert.ok(Math.abs(matiere(s.monde, 0) - M0) <= 1e-12 * Math.max(1, M0), 'matière totale');
+});
+
+test('J2-08 f : cicatrice — aucune naissance à ≤ 3 cellules d\'une cellule coupée pendant 360 tics, de quelque organisme, puis naissance possible', () => {
+  for (const etrangere of [true, false]) {
+    const s = scene({ joueur: [[5, 15], [19, 10]] }), permise = s.monde.appels.naissancePermise;
+    s.monde.tic = 100;
+    if (etrangere) couper(s.monde, { org: 1, x0: 18.5, y0: 12, x1: 18.5, y1: 17, cible: 2 });
+    else couper(s.monde, { org: 2, x0: 18.5, y0: 12, x1: 18.5, y1: 17 });
+    const qui = etrangere ? 'coupe étrangère' : 'ta coupe';
+    for (const o of [1, 2]) {
+      assert.equal(permise(s.monde, o, s.ix(18, 18)), false, `${qui} : à 3 cellules de (18, 15), organisme ${o}`);
+      assert.equal(permise(s.monde, o, s.ix(23, 15)), true, `${qui} : à 3 cellules de la dernière coupée (20, 15) : ${o}`);
+    }
+    // (distance du § 0 en cellules : max + 0,4·min ; (21, 17) est à 2,4 cellules de (20, 15), (21, 18) à 3,4)
+    assert.equal(permise(s.monde, 1, s.ix(21, 17)), false, `${qui} : (21, 17) à 2,4 cellules de (20, 15)`);
+    assert.equal(permise(s.monde, 1, s.ix(21, 18)), true, `${qui} : (21, 18) à 3,4 cellules de (20, 15)`);
+    assert.equal(permise(s.monde, 1, s.ix(18, 19)), true, `${qui} : à 4 cellules`);
+    s.monde.tic = 459;
+    assert.equal(permise(s.monde, 1, s.ix(18, 18)), false, `${qui} : au tic 459`);
+    s.monde.tic = 460;
+    assert.equal(permise(s.monde, 1, s.ix(18, 18)), true, `${qui} : après 360 tics`);
+    assert.ok(s.monde.etatJ2.cicatrices.some(c => c.fin === 460 && c.rayon > 0), `${qui} : une ligne de cicatrice pour la trame`);
+  }
+});
+
+test('J2-08 g : une rivale fait au plus une coupe étrangère par pouls ; la seconde est refusée, raison « verrou » ; au pouls suivant, permise', () => {
+  const s = scene({ joueur: [[5, 15], [6, 15], [7, 15], [8, 15], [9, 15], [10, 15], [11, 15]], xa: 13, xb: 25 });
+  const seg = { org: 2, x0: 11.5, y0: 13.5, x1: 11.5, y1: 17, cible: 1 };
+  s.monde.tic = 61;
+  couper(s.monde, seg);
+  assert.deepEqual(refus(s.monde), [], 'première coupe de la rivale');
+  assert.equal(s.monde.proprio[s.ix(11, 15)], 0, 'elle a coupé');
+  s.monde.tic = 119;
+  for (const x of s.b.etat.jetons) x.etat = LIBRE;
+  const avant = etat(s.monde);
+  couper(s.monde, seg);
+  assert.deepEqual(refus(s.monde), [6], 'seconde dans le même pouls : verrou');
+  assert.equal(etat(s.monde), avant, 'état intact');
+  s.monde.tic = 120; s.monde.evenements.length = 0;
+  couper(s.monde, seg);
+  assert.deepEqual(refus(s.monde), [], 'au pouls suivant : permise');
+  // le joueur n'a pas de verrou
+  const t = scene({ joueur: [[5, 15], [19, 10], [21, 10]] });
+  couper(t.monde, { org: 1, x0: 18.5, y0: 12, x1: 18.5, y1: 17, cible: 2 });
+  couper(t.monde, { org: 1, x0: 20.5, y0: 12, x1: 20.5, y1: 17, cible: 2 });
+  assert.deepEqual(refus(t.monde), [], 'le joueur coupe deux fois dans le pouls');
+  assert.equal(libres(t.a), 0);
+});
+
+test('J2-08 h : drapeaux E et C de la brèche (x 78 à 82, y 56 à 58), sur un état fabriqué', () => {
+  const brèche = { x0: 78, y0: 56, x1: 82, y1: 58 };
+  const fab = (declare = true) => {
+    const s = scene({ W: 100, H: 70, yb: 57, xa: 66, xb: 92, joueur: [[60, 40], [80, 54], [70, 54], [61, 40], [62, 40], [63, 40]] });
+    if (declare) s.monde.etatJ2.lieu.breche = { ...brèche };
+    for (const x of [70, 80]) s.monde.D[4 * s.ix(x, 57)] = 2000;   // deux arêtes épaisses d'Azur : dans le rectangle et dehors
+    return s;
+  };
+  const libre = s => { for (const x of s.a.etat.jetons) x.etat = LIBRE; for (const x of s.b.etat.jetons) x.etat = LIBRE; };
+  const s = fab();
+  assert.deepEqual([s.monde.etatJ2.brecheE, s.monde.etatJ2.brecheC], [0, 0], 'à la création');
+  couper(s.monde, { org: 1, x0: 70.5, y0: 55, x1: 70.5, y1: 59, cible: 2 });
+  assert.equal(s.monde.entaillee[4 * s.ix(70, 57)], 1, 'entaille hors du rectangle');
+  assert.deepEqual([s.monde.etatJ2.brecheE, s.monde.etatJ2.brecheC], [0, 0], 'entaille hors du rectangle : rien');
+  libre(s); couper(s.monde, { org: 1, x0: 70.5, y0: 55, x1: 70.5, y1: 59, cible: 2 });
+  assert.deepEqual([s.monde.etatJ2.brecheE, s.monde.etatJ2.brecheC], [0, 0], 'coupe hors du rectangle : rien');
+  libre(s); couper(s.monde, { org: 1, x0: 80.5, y0: 55, x1: 80.5, y1: 59, cible: 2 });
+  assert.equal(s.monde.entaillee[4 * s.ix(80, 57)], 1);
+  assert.deepEqual([s.monde.etatJ2.brecheE, s.monde.etatJ2.brecheC], [1, 0], 'entaille dans le rectangle : E');
+  libre(s); couper(s.monde, { org: 1, x0: 80.5, y0: 55, x1: 80.5, y1: 59, cible: 2 });
+  assert.equal(s.monde.proprio[s.ix(80, 57)], 0, 'l\'arête est coupée');
+  assert.deepEqual([s.monde.etatJ2.brecheE, s.monde.etatJ2.brecheC], [1, 1], 'second coup : C');
+  assert.equal(s.monde.entaillee[4 * s.ix(80, 57)], 0, 'le drapeau entaillée est tombé');
+  assert.deepEqual([s.monde.etatJ2.brecheE, s.monde.etatJ2.brecheC], [1, 1], 'ni E ni C ne revient à 0');
+  // une coupe d'Azur sur le joueur, et ta coupe sur ton corps, ne changent rien
+  const t = fab();
+  couper(t.monde, { org: 2, x0: 79.5, y0: 53, x1: 80.5, y1: 55, cible: 1 });
+  couper(t.monde, { org: 1, x0: 69.5, y0: 53, x1: 70.5, y1: 55 });
+  assert.deepEqual([t.monde.etatJ2.brecheE, t.monde.etatJ2.brecheC], [0, 0], 'coupe d\'Azur, coupe de soi : rien');
+  // sans brèche déclarée
+  const u = fab(false);
+  couper(u.monde, { org: 1, x0: 80.5, y0: 55, x1: 80.5, y1: 59, cible: 2 });
+  libre(u); couper(u.monde, { org: 1, x0: 80.5, y0: 55, x1: 80.5, y1: 59, cible: 2 });
+  assert.deepEqual([u.monde.etatJ2.brecheE, u.monde.etatJ2.brecheC], [0, 0], 'sans brèche : rien');
+});

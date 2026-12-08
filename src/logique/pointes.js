@@ -63,6 +63,8 @@ function pointesOrganisme(monde, org) {
   for (let a = 0; a < n; a++) {
     const i = liste[a];
     if (((tick - ne[i]) & 3) !== 0) continue;
+    // (le facteur de gd, × 3 sous Poussée vers l'épingle la plus proche : point d'appel pointsPointe, cible −1)
+    const fg = actif ? pp(monde, id, i, -1) : 1;
     let best = -1e9, bd = 0, egal = 0;
     const di = dir[i], ai = di < 8 ? ANGLE[di] : -1;
     for (let d = 0; d < 8; d++) {
@@ -74,7 +76,7 @@ function pointesOrganisme(monde, org) {
       // (conditions évaluées en entier, sans court-circuit : un cas rare, comme un gisement épuisé ou du mucus frais
       // sans odeur, ne désoptimise pas la fonction au bout de quelques minutes)
       for (let k = 0; k < K; k++) if ((gisement[j] !== 0) & (reserve[k][j] > 0)) nourrit = true;
-      const at = attrait[j];
+      const at = attrait[j] * fg;
       if ((mucus[j] > sBloc) & (at <= 0) & !nourrit & (odeur[j] <= 0)) continue;
       // la prime de gisement ne vaut que pour un gisement révélé à l'organisme (le mucus s'efface devant tout gisement non
       // vide, révélé ou non)
@@ -106,6 +108,8 @@ function pointesCap(monde, org) {
   for (let a = 0; a < n; a++) {
     const i = liste[a];
     if (((tick - ne[i]) & 3) !== 0) continue;
+    // (le facteur de gd, × 3 sous Poussée vers l'épingle la plus proche : point d'appel pointsPointe, cible −1)
+    const fg = actif ? pp(monde, id, i, -1) : 1;
     // notes des voisines admises (les mêmes règles d'admission et de note que pointesOrganisme, l'inertie en moins)
     let min = Infinity, admises = 0;
     for (let d = 0; d < 8; d++) {
@@ -114,7 +118,7 @@ function pointesCap(monde, org) {
       if (((mur[j] | proprio[j] | mur[ca] | mur[cb]) !== 0) | ((pa !== 0) & (pa !== id)) | ((pb !== 0) & (pb !== id))) continue;
       let nourrit = false;
       for (let k = 0; k < K; k++) if ((gisement[j] !== 0) & (reserve[k][j] > 0)) nourrit = true;
-      const at = attrait[j];
+      const at = attrait[j] * fg;
       if ((mucus[j] > sBloc) & (at <= 0) & !nourrit & (odeur[j] <= 0)) continue;
       const revele = (reveles[gisement[j]] >> bit) & 1;
       let sc = at + wO * odeur[j] - wS * mucus[j] + wB * bruitPointe(j, g); sc += (nourrit & (revele === 1)) ? wF : 0;
