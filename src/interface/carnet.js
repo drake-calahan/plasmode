@@ -52,6 +52,11 @@ import {
 } from './lecteur-trame.js';
 import { jetonsVus, gisementDe, tacheDe } from './vue-ecran.js';
 import { APARTES, CONSEILS } from './textes/eveil.js';
+import {
+  GENRES, GENRES_ANNONCE, GENRES_INTENTION, TYPES_STRUCTURE, ST_NUMERO, ST_ETAT, ST_LARGEUR, ST_LIGNES, TB_APERCU_CRAN, sursisDe,
+} from './lecteur-trame.js';
+import { structuresAutres, observateurDe } from './vue-ecran.js';
+import { LIGNES_ACTE_I, texteLigne } from './textes/acte1.js';
 
 /** La durée d'une ligne à l'écran, en secondes : celle d'un aparté, et le temps minimal d'un conseil avant qu'il cède. */
 export const DUREE_LIGNE = 6;
@@ -302,5 +307,147 @@ export function creerCarnet({ memoire = memoireLocale() } = {}) {
     gesteTache: () => tacheGeste,
     /** L'aparté de l'issue, quand la partie est finie (la carte de fin suit) : `{ cle, texte }`, ou null. */
     fin: () => (finale ? { cle: finale, texte: APARTES[finale] } : null),
+  };
+}
+
+// ---------------------------------------------------------------- le carnet de l'acte I (cahier du jalon 2, § 4.7)
+
+const E = EVENEMENTS;
+const evenement = (type, si = () => true) => Object.freeze({ evenement: type, si });
+const etatVu = si => Object.freeze({ etat: si });
+/**
+ * Les ancrages des lignes de l'acte I (LIGNES_ACTE_I d'acte1.js), par identifiant : `{ evenement, si(a1, a2, a3, ctx) }`
+ * (un événement du champ 17 de cette trame), `{ etat(vue, ctx) }` (une condition lue dans la trame), ou `{ debut: true }`
+ * (la première trame du lieu). ctx : `{ notions }` (les notions ouvertes, controle.etat()). Les ancrages marqués **Choix**
+ * ne sont pas écrits par le cahier : « sur toi » (le télégraphe d'une Morsure), la Veine en déclin (une structure en
+ * sursis au champ 15), la fin de la première lampe (son annonce finie au champ 26).
+ */
+export const ANCRAGES_ACTE_I = Object.freeze({
+  'detour.annonce.aparte': evenement(E.annonce, a1 => a1 === GENRES_ANNONCE.prelevement),
+  'detour.annonce.conseil': evenement(E.annonce, a1 => a1 === GENRES_ANNONCE.prelevement),
+  'detour.affame': evenement(E.coeurAffame),
+  'detour.repu': evenement(E.coeurRepu, (a1, a2, a3, ctx) => ctx.notions.includes('poussee')),
+  'detour.anneau.aparte': evenement(E.structure, (a1, a2, a3) => a1 === GENRES.premier && (a3 & 15) === TYPES_STRUCTURE.boucle && a3 >> 4 === 1),
+  'detour.boucle.conseil': evenement(E.structure, (a1, a2, a3) => a1 === GENRES.premier && (a3 & 15) === TYPES_STRUCTURE.boucle),
+  'detour.fourche': evenement(E.structure, (a1, a2, a3) => a1 === GENRES.premier && (a3 & 15) === TYPES_STRUCTURE.fourche),
+  'detour.intervention': evenement(E.intervention, a1 => a1 === GENRES_ANNONCE.prelevement),
+  // **Choix** : la Veine en déclin, une structure du joueur en sursis (champ 15, bit 0 de l'état)
+  'detour.declin': etatVu(vue => {
+    const S = vue.structures;
+    for (let r = 0; r < ST_LIGNES; r++) if (S[r * ST_LARGEUR + ST_NUMERO] !== VIDE && sursisDe(S[r * ST_LARGEUR + ST_ETAT]) === 1) return true;
+    return false;
+  }),
+  'detour.gagne': evenement(E.lieuGagne),
+  'detour.perdu': evenement(E.lieuPerdu),
+  'contact.noue.aparte': evenement(E.contactNoue),
+  'contact.noue.conseil': evenement(E.contactNoue),
+  // **Choix** : « sur toi », le télégraphe d'une Morsure d'une rivale
+  'contact.telegraphe': evenement(E.telegraphe, (a1, a2) => a1 !== JOUEUR && a2 === GENRES_INTENTION.morsure),
+  'contact.pont': etatVu((vue, ctx) => {
+    const A = structuresAutres(vue, ctx.autres);
+    for (let k = 0; k < A.n; k++) {
+      const l = A.lignes[k];
+      if (l.t === TYPES_STRUCTURE.pont && l.x >= 0 && l.y >= 0 && l.x < vue.W && l.y < vue.H && vue.territoire[l.y * vue.W + l.x] === JOUEUR) return true;
+    }
+    return false;
+  }),
+  'contact.entaille': evenement(E.entaille, a1 => a1 !== JOUEUR),
+  'contact.merci': evenement(E.coeurAMerci, (a1, a2, a3) => a3 === JOUEUR),
+  'contact.devore': evenement(E.devore, (a1, a2) => a2 === JOUEUR),
+  'contact.epargne': evenement(E.epargne, (a1, a2) => a2 === JOUEUR),
+  'contact.perdu': evenement(E.lieuPerdu),
+  'lampe.debut': Object.freeze({ debut: true }),
+  'lampe.annonce.aparte': evenement(E.annonce, a1 => a1 === GENRES_ANNONCE.lampe),
+  'lampe.annonce.conseil': evenement(E.annonce, a1 => a1 === GENRES_ANNONCE.lampe),
+  'lampe.intervention': evenement(E.intervention, a1 => a1 === GENRES_ANNONCE.lampe),
+  // **Choix** : la fin de la première lampe, son annonce finie (champ 26, état 2)
+  'lampe.finLampe': etatVu((vue, ctx) => {
+    const O = observateurDe(vue, ctx.observateur);
+    for (let k = 0; k < O.n; k++) if (O.annonces[k].genre === GENRES_ANNONCE.lampe && O.annonces[k].etat === 2) return true;
+    return false;
+  }),
+  'lampe.gagne': evenement(E.lieuGagne),
+  'lampe.perdu': evenement(E.lieuPerdu),
+});
+
+/**
+ * Les grandeurs des conseils lues dans la trame par défaut : e2, l'écart des veines du Franc au Calme (aperçus du champ
+ * 29, celui que le panneau Pouls affiche au Calme ; **proposé au directeur**) ; r80 et r60 (le fantôme de rendre) ne sont
+ * pas dans la trame : null, et le conseil qui les montre attend que la page les passe (`grandeurs`).
+ */
+export function grandeursTrame(vue) {
+  const T = vue.tableauBord, e2 = T[TB_APERCU_CRAN + 1] - T[TB_APERCU_CRAN];
+  return { r80: null, r60: null, e2: Number.isFinite(e2) ? e2 : null };
+}
+
+/**
+ * Le carnet d'un lieu de l'acte I (§ 4.7) : chaque aparté et chaque conseil de LIGNES_ACTE_I de ce lieu sort une fois, au
+ * premier de ses événements (ANCRAGES_ACTE_I) ; une ligne qui nomme une structure attend sa puce (l'événement structure,
+ * genre premier, de ce type ; ou une puce du champ 32 pour la structure d'une rivale) ; une ligne qui montre une grandeur
+ * attend qu'elle soit lue (`grandeurs(vue)` : grandeursTrame par défaut). Les lignes passent une à la fois, DUREE_LIGNE
+ * secondes chacune, dans l'ordre où elles sont prêtes. `trame(vue, temps, { notions })` à chaque trame prise ;
+ * `avancer(temps)` à chaque image ; `ligne()` : `{ id, voix, texte, debut }` ou null ; `historique` : les lignes sorties.
+ */
+export function creerCarnetActe1({ lieu, grandeurs = grandeursTrame } = {}) {
+  const lignes = LIGNES_ACTE_I.filter(l => l.lieu === lieu), declenchees = new Set(), attente = [], file = [], historique = [];
+  const puces = new Set(), ctx = { notions: [], autres: { n: 0, lignes: [] }, observateur: {} };
+  let premiere = true, courante = null;
+  const prete = (l, g) => l.structures.every(t => puces.has(t)) && l.grandeurs.every(n => g !== null && Number.isFinite(g[n]));
+  function montrer(temps) {
+    if (courante !== null || file.length === 0) return;
+    const l = file.shift();
+    courante = { id: l.id, voix: l.voix, texte: l.texte, debut: temps };
+    historique.push(courante);
+  }
+  function avancer(temps) {
+    while (courante !== null && temps >= courante.debut + DUREE_LIGNE) {
+      const fin = courante.debut + DUREE_LIGNE;
+      courante = null;
+      montrer(fin);
+    }
+    montrer(temps);
+    return courante;
+  }
+  function trame(vue, temps, ecran = {}) {
+    avancer(temps);
+    ctx.notions = Array.isArray(ecran?.notions) ? ecran.notions : [];
+    const V = vue.evenements;
+    // les puces : les premières apparitions du joueur (événement structure), les structures des rivales (champ 32)
+    for (let r = 0; r < EV_LIGNES; r++) {
+      const b = r * EV_LARGEUR;
+      if (V[b + EV_TYPE] === E.structure && V[b + EV_A1] === GENRES.premier) puces.add(V[b + EV_A3] & 15);
+    }
+    const A = structuresAutres(vue, ctx.autres);
+    for (let k = 0; k < A.n; k++) puces.add(A.lignes[k].t);
+    for (const l of lignes) {
+      if (declenchees.has(l.id)) continue;
+      const a = ANCRAGES_ACTE_I[l.id];
+      let vu = false;
+      if (a.debut) vu = premiere;
+      else if (a.etat) vu = a.etat(vue, ctx);
+      else for (let r = 0; r < EV_LIGNES && !vu; r++) {
+        const b = r * EV_LARGEUR;
+        vu = V[b + EV_TYPE] === a.evenement && a.si(V[b + EV_A1], V[b + EV_A2], V[b + EV_A3], ctx);
+      }
+      if (vu) { declenchees.add(l.id); attente.push(l); }
+    }
+    premiere = false;
+    const g = attente.length > 0 ? grandeurs(vue) : null;
+    for (let k = 0; k < attente.length;) {
+      const l = attente[k];
+      if (!prete(l, g)) { k++; continue; }
+      attente.splice(k, 1);
+      file.push({ id: l.id, voix: l.voix, texte: texteLigne(l, g) });
+    }
+    montrer(temps);
+  }
+  return {
+    trame, avancer,
+    /** La ligne affichée : `{ id, voix: 'aparte' | 'conseil', texte, debut }`, ou null. */
+    ligne: () => courante,
+    /** Les lignes sorties, dans l'ordre, avec leur début. */
+    get historique() { return historique.slice(); },
+    /** Les lignes dont l'événement est venu et qui attendent une puce ou une grandeur. */
+    attente: () => attente.map(l => l.id),
   };
 }

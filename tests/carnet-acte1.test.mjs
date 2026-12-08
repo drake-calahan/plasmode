@@ -33,12 +33,15 @@ test('I5 : aucun autre fichier de src/ n\'écrit un nom de lieu de l\'acte I (ho
   const parcourir = d => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) parcourir(p); else if (/\.(m?js|json)$/.test(f)) fichiers.push(p); } };
   for (const d of ['interface', 'jeu', 'logique', 'peau']) parcourir(join(RACINE, 'src', d));
   const exceptes = ['src/interface/textes/campagne.js', 'src/interface/textes/lexique.js'];
+  // la lampe de l'observateur, nom commun en tête d'un aparté du § 4.7 (lampe.intervention), n'est pas le lieu
+  const communs = [['src/interface/textes/acte1.js', "La lampe chauffe ce côté."]];
   const sansCommentaires = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
   const trouves = [];
   for (const f of fichiers) {
     const r = relative(RACINE, f);
     if (exceptes.includes(r)) continue;
-    const s = sansCommentaires(readFileSync(f, 'utf8'));
+    let s = sansCommentaires(readFileSync(f, 'utf8'));
+    for (const [g, phrase] of communs) if (g === r) s = s.split(phrase).join('');
     for (const n of noms) if (new RegExp(`(?<![\\p{L}])${n.replace(/ /g, '\\s+')}(?![\\p{L}])`, 'u').test(s)) trouves.push(`${r} : ${n}`);
   }
   assert.deepEqual(trouves, []);

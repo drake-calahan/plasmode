@@ -59,7 +59,9 @@ test('I5 : conseils, titres, questions, boutons, bandeau, feuilles, Pouls, pioch
     assert.ok(!/\{|undefined|NaN/.test(t), t);
     conforme(t);
   }
-  for (const c of CAMPAGNE) { conforme(c.titre); conforme(c.question); }
+  // « Acte I » : le chiffre romain n'est pas un terme du lexique (relevé : hors-lexique) ; le titre est imposé par le § 4.6,
+  // la question est soumise au directeur (rapport du lot I) ; le reste du titre passe le relevé
+  for (const c of CAMPAGNE) { assert.ok(c.titre.startsWith('Acte I · ')); conforme(c.titre.slice('Acte I · '.length)); conforme(c.question); }
   for (const nom of Object.keys(A.BOUTONS)) conforme(A.bouton(nom), { bouton: true });
   const textes = [
     A.menaceScalpel(400), A.menaceLampe(1200), A.menaceVigilance(3), A.decompteImmobilise(55),
@@ -70,10 +72,11 @@ test('I5 : conseils, titres, questions, boutons, bandeau, feuilles, Pouls, pioch
     ...chaines(A.feuilleObservateur({ points: 3, niveau: 1, plafond: 6, gains: 4, part: 0.3, extraction: 2.5 })),
     A.apercuCran(1, 3.2, 2.5), A.apercuCuriosite(2, 1.5, 3), A.apercuGarde(2, 0.8), A.verrouReglage(300),
     A.PIOCHE.titre, ...A.CATEGORIES_PROFIL.map((_, k) => A.ligneProfil(k, 250)), A.nomCarte(0, 2), A.attenteCarte(),
-    ...chaines(A.FIN_ACTE), A.ligneAttenteFin(1, 1),
+    ...chaines({ ...A.FIN_ACTE, titre: A.FIN_ACTE.titre.replace(/ I$/, '') }), A.ligneAttenteFin(1, 1),
     A.tombeDans(3), A.fragiliteDe(0.42), A.dansSecondes(100), A.restePoussee(30), A.decompteMenace(400),
   ];
   for (const t of textes) conforme(t);
+  assert.equal(A.FIN_ACTE.titre, "Fin de l'acte I", 'le titre du § 4.6, « I » au directeur comme celui des titres');
 });
 
 test('I5 : chaque ligne de l\'acte I a son ancrage, une seule fois, et sa grandeur nommée', () => {

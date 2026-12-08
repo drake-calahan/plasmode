@@ -24,6 +24,7 @@ import {
   feuilleStructureAutre, feuilleEpingleRivale, feuilleTraiter, feuilleObservateur, apercuCran, apercuCuriosite, apercuGarde,
   verrouReglage, PIOCHE, ligneProfil, nomCarte, LOCUS_FANTOME, attenteCarte, FIN_ACTE, ligneAttenteFin,
 } from './textes/acte1.js';
+import { nomLieu } from './textes/campagne.js';
 import {
   JOUEUR, PROPRIO_MUR, VIDE, CE_M, CE_STOCK, CE_LARGEUR, VE_D, VE_QM, VE_LARGEUR, ARETE_DX, ARETE_DY, GI_NUMERO, GI_X, GI_Y,
   GI_RESTE, GI_RESTE_INITIAL, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR, TA_NUMERO, TA_CX, TA_CY, TA_CLASSE, TA_LARGEUR,
@@ -1114,7 +1115,7 @@ function modeleJ2(m, vue, e, d, notions, actes) {
 export function carteTitreModele({ sauvegarde = false } = {}) {
   const t = carteTitre({ sauvegarde });
   const nom = texte => (texte === ETIQUETTES.continuer ? 'continuer' : 'commencer');
-  return { jeu: ETIQUETTES.jeu, lieu: ETIQUETTES.lieu, page: { titre: PAGE_JOUR_1.titre, texte: PAGE_JOUR_1.texte }, boutons: t.boutons.map(texte => ({ nom: nom(texte), texte })) };
+  return { jeu: ETIQUETTES.jeu, lieu: nomLieu(0), page: { titre: PAGE_JOUR_1.titre, texte: PAGE_JOUR_1.texte }, boutons: t.boutons.map(texte => ({ nom: nom(texte), texte })) };
 }
 
 /**

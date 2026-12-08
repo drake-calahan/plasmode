@@ -9,7 +9,8 @@
 // (RENOMMAGES_ARRETES est vide). Le relevé de textes-j2.test.mjs refuse chaque nom provisoire dont le terme est arrêté.
 import { LEXIQUE } from './lexique.js';
 import { duree } from './eveil.js';
-import { nomStructure } from './eveil.js';
+import { nomStructure, PAGE_JOUR_1 } from './eveil.js';
+import { TYPES_STRUCTURE } from '../lecteur-trame.js';
 
 const gele = o => Object.freeze(o);
 
@@ -37,7 +38,7 @@ export const BOUTONS = gele({
 export const NOMS_PROVISOIRES = gele([
   gele({ nom: 'Prendre', crochets: true, ou: 'bouton de la pioche (§ 5.6)', propose: 'Exprimer' }),
   gele({ nom: 'Fantôme 10 pouls', crochets: true, ou: 'bouton des cartes de Plasticité, Rythme et Largeur (§ 5.6)', propose: 'Lire' }),
-  gele({ nom: 'exploratrice', crochets: false, ou: 'aperçu de la Curiosité (§ 5.3) et conseil de La lampe', propose: 'Avancée' }),
+  gele({ nom: 'exploratrice', crochets: false, ou: 'aperçu de la Curiosité (§ 5.3) et conseil du tic 0 du jour 5 (§ 4.7)', propose: 'Avancée' }),
   gele({ nom: 'Poussée ici', crochets: true, ou: 'bouton de la feuille de ton épingle (§ 5.4)', propose: 'Poussée' }),
   gele({ nom: "Rejouer l'acte", crochets: true, ou: "bouton de la carte « Fin de l'acte I » (§ 4.6)", propose: 'Rejouer' }),
 ]);
@@ -144,3 +145,64 @@ export const LOCUS_FANTOME = gele([0, 1, 2]);
 export const attenteCarte = () => "En attente : s'exprimera au premier pouls de Carmin où le trésor atteint 80 S";
 export const FIN_ACTE = gele({ titre: "Fin de l'acte I", devoree: 'Azur dévorée', epargnee: 'Azur épargnée', sans: 'Azur jamais rencontrée' });
 export const ligneAttenteFin = (locus, allele) => `En attente : ${nomCarte(locus, allele)} · son prix : 80 S au trésor de Carmin`;
+
+// ---------------------------------------------------------------- le carnet de l'acte I (§ 4.7)
+
+/**
+ * Les pages du carnet par jour (la carte de titre de chaque lieu, § 4.6) : `{ titre, texte }` ; le jour 5 a deux variantes,
+ * `{ titre, devoree, epargnee }`. Le jour 1 est la page du J1 (eveil.js). CAMPAGNE (campagne.js) les porte.
+ */
+export const PAGES_ACTE_I = gele({
+  1: PAGE_JOUR_1,
+  2: gele({ titre: 'Jour 2', texte: "J'ai posé un éclat de verre au milieu. Je prélèverai deux fois au scalpel, là où elle fait passer le plus." }),
+  3: gele({ titre: 'Jour 3', texte: "J'ai mis la bleue dans la même boîte, derrière un cercle de verre ouvert d'un côté. Ses fils ne se rejoignent jamais." }),
+  5: gele({ titre: 'Jour 5', devoree: 'Elle a dévoré la bleue. Dévoré.', epargnee: "Elle a épargné la bleue. Elle la laisse vivre à côté d'elle." }),
+});
+/**
+ * La page du jour 5 selon le sort d'Azur (porte.azur.sort) : 'devoree', ou Azur sans cellule vivante à la fin de Premier
+ * contact (**Choix** du § 4.7), donne la première ; sinon la seconde ('epargnee' ; et, faute de sort écrit, **proposé au
+ * directeur** : la seconde, Azur vivante à côté d'elle).
+ */
+export const pageJour5 = ({ sort = null, azurVivante = true } = {}) =>
+  (sort === 'devoree' || (sort !== 'epargnee' && !azurVivante) ? PAGES_ACTE_I[5].devoree : PAGES_ACTE_I[5].epargnee);
+
+const S_ = n => `${Math.round(n)}`;
+const ligne = (id, voix, texte, { structures = [], grandeurs = [] } = {}) => gele({ id, lieu: id.split('.')[0], voix, texte, structures: gele(structures), grandeurs: gele(grandeurs) });
+/**
+ * Les apartés (voix du laborantin) et les conseils (voix de l'instinct) de l'acte I, dans l'ordre du § 4.7 : `{ id, lieu,
+ * voix: 'aparte' | 'conseil', texte, structures, grandeurs }`. texte : une chaîne, ou une fonction des grandeurs lues dans
+ * la trame (r80, r60 : ce que [Rétracter] rend en 3 pouls, ce que la branche laissée rendrait ; e2 : l'Entretien de plus au
+ * Franc) ; structures : les types (TYPES_STRUCTURE) que la ligne nomme, qui ne sort qu'après leur puce ; grandeurs : celles
+ * dont elle a besoin. Les ancrages sont dans carnet.js (ANCRAGES_ACTE_I).
+ */
+export const LIGNES_ACTE_I = gele([
+  ligne('detour.annonce.aparte', 'aparte', "Je note l'endroit où elle fait passer le plus."),
+  ligne('detour.annonce.conseil', 'conseil', 'Le scalpel prendra ce pont à la fin de la ronde. Un second chemin le double.', { structures: [TYPES_STRUCTURE.pont] }),
+  ligne('detour.affame', 'conseil', g => `Cette branche ne mange plus. [${BOUTONS.retracter}] en rend ${S_(g.r80)} S en 3 pouls ; laissée, elle en rendrait ${S_(g.r60)}.`, { grandeurs: ['r80', 'r60'] }),
+  ligne('detour.repu', 'conseil', `Ton cœur est repu : il ne tire plus. Touche une épingle, puis [${BOUTONS.poussee}] : 40 S partent vers elle.`),
+  ligne('detour.anneau.aparte', 'aparte', 'Elle a fait le tour de la pierre.'),
+  ligne('detour.boucle.conseil', 'conseil', g => `Au Franc, tes deux chemins tiennent : + ${virgule(g.e2)} S d'Entretien par pouls. Au Calme, le plus court gagne. Bouton Pouls.`, { grandeurs: ['e2'] }),
+  ligne('detour.fourche', 'aparte', 'Trois de ses chemins se rejoignent au même point.'),
+  ligne('detour.intervention', 'aparte', 'Trois coups de scalpel. Elle referme ailleurs.'),
+  ligne('detour.declin', 'conseil', g => `Ce chemin ne sert presque plus. [${BOUTONS.retracter}] en rend ${S_(g.r80)} S.`, { grandeurs: ['r80'] }),
+  ligne('detour.gagne', 'aparte', 'Le grain derrière la pierre est resté relié.'),
+  ligne('detour.perdu', 'aparte', 'Le grain derrière la pierre lui a échappé.'),
+  ligne('contact.noue.aparte', 'aparte', 'Elles se touchent. Aucune ne recule.'),
+  ligne('contact.noue.conseil', 'conseil', "Glisse depuis ton corps et relâche sur Azur : une Morsure. Elle tient un jeton tant que tu la gardes ; Humeur d'Azur − 2 par pouls."),
+  ligne('contact.telegraphe', 'conseil', 'Azur mordra ici dans 10 s. Double la cellule visée, ou coupe ce qui la nourrit.'),
+  ligne('contact.pont', 'conseil', `Arme la Lame et traverse son pont, puis [${BOUTONS.confirmer}]. À la souris : glisser au bouton droit.`, { structures: [TYPES_STRUCTURE.pont] }),
+  ligne('contact.entaille', 'conseil', 'Veine épaisse : ce coup l\'entaille. Le suivant la coupe.'),
+  ligne('contact.merci', 'aparte', 'Le cœur bleu ne tient plus.'),
+  ligne('contact.devore', 'aparte', 'Elle a tout pris de la bleue.'),
+  ligne('contact.epargne', 'aparte', "Elle s'est arrêtée au bord du cœur bleu."),
+  ligne('contact.perdu', 'aparte', 'La bleue tient toujours sa part de la boîte.'),
+  ligne('lampe.debut', 'conseil', 'Curiosité : tes exploratrices voient plus loin, et lui te voit mieux. Bouton Pouls.'),
+  ligne('lampe.annonce.aparte', 'aparte', 'Je règle la lampe sur le côté où elle mange le plus.'),
+  ligne('lampe.annonce.conseil', 'conseil', "Lampe à la fin de la ronde sur les secteurs marqués : 4 fois l'entretien pendant 10 pouls."),
+  ligne('lampe.intervention', 'aparte', 'La lampe chauffe ce côté. Elle y brûle plus qu\'elle ne mange.'),
+  ligne('lampe.finLampe', 'conseil', 'Garde Faible : ton cœur garde moins, tes pointes reçoivent plus. Bouton Pouls.'),
+  ligne('lampe.gagne', 'aparte', "Elle a atteint le grain d'en face."),
+  ligne('lampe.perdu', 'aparte', "Elle n'a pas traversé la boîte."),
+]);
+/** Le texte d'une ligne de l'acte I avec ses grandeurs. */
+export const texteLigne = (l, grandeurs = {}) => (typeof l.texte === 'function' ? l.texte(grandeurs) : l.texte);
