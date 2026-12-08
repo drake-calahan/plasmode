@@ -1094,8 +1094,10 @@ D'où viennent les passes longues qui restent :
   `cleSelection` passe de × 12 à × 16. Soumis au directeur.
 - L'Anneau (classe de la boucle) suit déjà la règle de J2-20c : boucle qui enferme au moins 3 cellules de mur ; l'essai
   (3 murs contre 2) passait avant le lot.
-- Mesure (scène jeu, 600 s, `tools/stabilite-structures.mjs`), graines 7, 8, 9 : naissances 21, 24, 17 ; vies 22, 27,
-  21 ; visibles en moyenne 1,74, 3,27, 1,33 ; vie médiane 52 s, 66 s, 35 s.
+- Mesure, scène jeu des essais (`sceneJeu` de `tests/aides-structures.mjs`, joueur scripté), 1 000 s, graines 7, 8, 9 :
+  naissances 21, 24, 17 ; fins 22, 27, 21 ; visibles en moyenne (relevé toutes les 10 s) 1,74, 3,27, 1,33 ; vie
+  médiane 52 s, 66 s, 35 s. `node tools/stabilite-structures.mjs --scene jeu --graines 7,8,9` (600 s) : 27 annoncées,
+  vie moyenne 90 s, retours par vie 0,10 ; `--scene obstacle` : 34 annoncées, vie moyenne 77 s, retours par vie 0,24.
 
 ### 13.2 État par organisme, compteurs du jalon 2
 
@@ -1117,7 +1119,9 @@ D'où viennent les passes longues qui restent :
 
 ### 13.4 Restes du jalon 1
 
-- R8 : hystérésis de retour du tronc (`suivi.js`). Part des troncs revenus après une fin : jeu 0,22 → 0,00 (R3 strict
-  0,07), obstacle 0,08 → 0,00 ; vie moyenne des troncs jeu 136 → 75 s, obstacle 126 → 96 s.
+- R8 : hystérésis de retour du tronc (`suivi.js`) : un tronc confirmé perdu par sa part (part lissée sous le maintien)
+  ne revient qu'au seuil d'entrée (`troncPart`), sans garde pendant son absence. Retours des troncs par vie
+  (`tools/stabilite-structures.mjs`, graines 7 à 9) : jeu 0,22 → 0,00 (lecture stricte R3 : 0,07), obstacle 0,08 →
+  0,00 ; vie moyenne des troncs jeu 136 → 75 s, obstacle 126 → 96 s. Les durées de D5 ne changent pas.
 - R3 : `tools/stabilite-structures.mjs` relève les retours (`releveRetours`, garde `principal`).
 - R2 : défaut ouvert, voir `docs/v2/j2/lot-0b.md`.
