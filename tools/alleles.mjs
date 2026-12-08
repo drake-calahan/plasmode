@@ -216,7 +216,15 @@ const moyenne = a => { const v = a.filter(x => x !== null && x !== undefined && 
 const ecart = (a, s) => (a === null || s === null || s === 0 ? null : Math.abs(a - s) / Math.abs(s));
 
 function assembler() {
-  const dossier = opt('dossier'), fichiers = readdirSync(dossier).filter(f => f.endsWith('.json')).map(f => JSON.parse(readFileSync(path.join(dossier, f), 'utf8')));
+  const dossier = opt('dossier'), lus = readdirSync(dossier).filter(f => f.endsWith('.json')).sort().map(f => JSON.parse(readFileSync(path.join(dossier, f), 'utf8')));
+  // les tranches de graines d'un même (mode, locus, allèle) sont réunies, triées par graine
+  const groupes = new Map();
+  for (const f of lus) {
+    const cle = `${f.mode}|${f.locus ?? ''}|${f.allele}`, g = groupes.get(cle);
+    if (g) g.res.push(...f.res); else groupes.set(cle, { ...f, res: [...f.res] });
+  }
+  const fichiers = [...groupes.values()];
+  for (const f of fichiers) f.res.sort((a, b) => a.graine - b.graine);
   const P = fichiers.filter(f => f.mode === 'parties'), sauvage = P.find(f => f.locus < 0);
   const chiffres = {}, signatures = {}, distinction = {};
   const moy = (f, t, cle) => moyenne(f.res.map(r => r[t]?.[cle]));
