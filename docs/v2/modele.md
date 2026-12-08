@@ -279,8 +279,10 @@ sont ni servies, ni candidates à l'élection, ni prêtes à bourgeonner. Option
   seuil p = `phiPointe`.
 - Une pointe non dirigée avec φ > `phiExploratrice` est servie si elle a été élue au tic précédent (`elu` = 1) :
   a₀ = `gExploratrice`, p = `phiExploratrice`. Elle est aussi candidate à l'élection de ce tic, avec sa note augmentée de
-  `wJeune`·(1 − âge / `ageJeune`) si son âge (tics depuis sa naissance) est inférieur à `ageJeune`. Dans chaque bloc de
-  `bloc` × `bloc` cellules de la maille, la meilleure candidate (la première de `org.liste` en cas d'égalité) est élue
+  `wJeune`·(1 − âge / `ageJeune`) si son âge (tics depuis sa naissance) est inférieur à `ageJeune`. Dans chaque bloc d'au
+  plus `bloc` × `bloc` cellules de la maille (pavage symétrique dans les deux axes, jalon 2, décision 44 : chaque moitié
+  de la maille est pavée depuis son bord, la colonne ou la ligne du milieu d'une maille impaire est une bande à part ;
+  `blocDe`, `tests/pavage.test.mjs`), la meilleure candidate (la première de `org.liste` en cas d'égalité) est élue
   pour le tic suivant : une seule exploratrice par bloc (inhibition latérale), et le pseudopode qui avance garde le rôle
   (`tests/regles.test.mjs`).
 - smax et φmoy de ce tic sont gardés pour le suivant ; `org.etat.pointes` et `org.etat.exploratrices` comptent les
@@ -854,6 +856,12 @@ Lobe gras). Constantes (`CONTACT`) : γ = 0,25 /s, γM = 2 /s, φM = 0,3, r0 = 1
   `pasContactSuite[o2 − 1]` compte les pas de suite (0 sinon) ; à 6, `etatJ2.touchees` reçoit le bit de la souche de o2.
   Au premier contact d'une paire, `contactNoue { org, autre }` (org < autre) est publié, une fois (`etatJ2.noues`).
 - **Réglage** (`REGLAGE_CONTACT`) : r0 et kC en jeu, ceux du cahier ; le repli du § 6 (J2-02) les ferait varier.
+  `force` (décision 43, grille ; 0 en jeu, la règle du cahier) : bit 1, le livre reçoit la demande γ_i·(φ_avant − φM)·dt
+  (φ du début du tic) au lieu de κ_i·dt, le brûlé ne change pas ; bit 2, f_ij = F_i sans division par k_i (transferts au
+  même prorata). Aucune n'est adoptée (rapport du lot 0a, second passage) ; `tools/percee.mjs --force`.
+- **Scène contact** : l'organisme 2 est Azur (souche 2 ; 3, sans règle propre, en miroir ou par l'option `souche2`) ; la
+  scène retire l'étape des rivales (seuls les Appels du tic 0 jouent) ; l'option `tenirVeine` tient la veine imposée à D
+  à chaque tic (étape `veineTenue` après les veines, état déclaré `monde.etat.veineTenue`, 0 sinon).
 
 ## 4. Les commandes (`commandes.js`)
 

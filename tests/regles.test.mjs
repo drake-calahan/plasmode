@@ -60,10 +60,13 @@ function disque(surcharges = {}, regles = {}) {
 }
 
 test('exploratrice : dans un bloc, l\'élue est la candidate à la meilleure note, et la prime à la jeunesse (wJeune) fait gagner la plus jeune', () => {
-  // deux pointes non dirigées du même bloc (bloc 16 : toute la maille), au-dessus de phiExploratrice : A, vieille, note
-  // 1 ; B, née il y a 10 tics, note 0 (avec la prime : 0 + wJeune × (1 − 10 / ageJeune) = 2,85)
+  // deux pointes non dirigées du même bloc, au-dessus de phiExploratrice : A, vieille, note 1 ; B, née il y a 10 tics,
+  // note 0 (avec la prime : 0 + wJeune × (1 − 10 / ageJeune) = 2,85). (Depuis le pavage symétrique des blocs, décision
+  // 44 du cahier du jalon 2, la maille de 21 × 21 se pave en moitiés depuis chaque bord et une bande au milieu : A et B,
+  // en (10, 8) et (10, 9), sont dans le bloc de la colonne du milieu, y sous 10 ; avant, en (12, 10) et (8, 10), dans le
+  // bloc 16 qui partait de 0.)
   const elire = (surcharges, ageB) => {
-    const { monde, org, c } = disque(surcharges), A = c(12, 10), B = c(8, 10), T = 1000;
+    const { monde, org, c } = disque(surcharges), A = c(10, 8), B = c(10, 9), T = 1000;
     for (const [i, note, age] of [[A, 1, 1000], [B, 0, ageB]]) {
       monde.front[i] = 1; monde.dirige[i] = 0; monde.score[i] = note; monde.phi[0][i] = 0.8; monde.ne[i] = T - age;
     }
