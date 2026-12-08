@@ -20,6 +20,7 @@ import { pickProfile } from '../quality.js';
 import { creerScenario, NEUF_GRAINS } from './scenario.js';
 import { Peau, REGLAGES_PEAU } from './peau.js';
 import { creerScenarioPartie, sourceDePartie } from './partie-peau.js';
+import { rapportChapelet } from '../../tools/banc/peau-mesures.mjs';   // C6 (J2-75) : le repli sur le plus long tronçon (banc)
 
 const q = new URLSearchParams(location.search);
 const num = (k, d) => (q.has(k) && q.get(k) !== '' && isFinite(Number(q.get(k))) ? Number(q.get(k)) : d);
@@ -729,7 +730,14 @@ window.__v2 = {
         }
         if (n0 > 40) periodique = +best.toFixed(3);
       }
-      if (lisse.length < 12) { out.push({ D: t.D, cellules: t.pts.length, carrefours: cf.length, largeur: +largeur.toFixed(2), px: lisse.length, rapport: null, periodique, periode }); continue; }
+      if (lisse.length < 12) {
+        // repli du cahier du J2 (J2-75, Choix) : un tronc sans tronçon assez long se mesure sur son plus long tronçon (sans carrefour
+        // ni grain) d'au moins deux fois sa largeur, lissé sur sa largeur (tools/banc/peau-mesures.mjs, rapportChapelet)
+        const rc = rapportChapelet({ prof, pos, carrefours: cf, largeur, fenetreMin, cellules: t.pts.length });
+        out.push({ D: t.D, cellules: t.pts.length, carrefours: cf.length, largeur: +largeur.toFixed(2), px: rc.px, repli: true,
+          rapport: rc.rapport === null ? null : +rc.rapport.toFixed(3), rapport95: rc.rapport95 === null ? null : +rc.rapport95.toFixed(3), periodique, periode });
+        continue;
+      }
       const tri = [...lisse].sort((u, v) => u - v), pc = f => tri[Math.min(tri.length - 1, Math.floor(f * tri.length))];
       const det = detail ? { lisse: lisse.map(v => +v.toFixed(3)), debut: peau.versEcran(t.pts[0][0], t.pts[0][1]), fin: peau.versEcran(t.pts[t.pts.length - 1][0], t.pts[t.pts.length - 1][1]), milieu: peau.versEcran(...t.pts[t.pts.length >> 1].slice(0, 2)) } : {};
       out.push({ ...det, D: t.D, cellules: t.pts.length, carrefours: cf.length, largeur: +largeur.toFixed(2), px: lisse.length, part: +(lisse.length / prof.length).toFixed(2),
