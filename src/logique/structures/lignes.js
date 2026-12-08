@@ -3,9 +3,11 @@
 //   Empreinte : chaîne de cellules dont l'empreinte de veine est forte mais la conductance sous le seuil d'entrée du
 //   masque, hors des veines de la passe (ni dans le masque brut, que l'hystérésis garde, ni dans le squelette) — une
 //   veine qui a servi, qui maigrit lentement et ne porte plus.
+//   Veine en déclin (J2) : segment du squelette d'au moins 8 cellules qui ne porte presque plus rien, d'empreinte faible.
 
-import { NA, T_TRONC, T_EMPREINTE, attribut } from './types.js';
+import { NA, T_TRONC, T_EMPREINTE, T_DECLIN, attribut } from './types.js';
 import { pousser, deposer, abandonner, empreinteSegment } from './candidats.js';
+import { BOUT } from './extraction.js';
 
 const EPS = 1e-9;
 const A_LONG = attribut(T_TRONC, 'longueur'), A_FLUX = attribut(T_TRONC, 'flux'), A_PART = attribut(T_TRONC, 'part'), A_COND = attribut(T_TRONC, 'conductance'),
@@ -103,4 +105,64 @@ function chainesEmpreinte(monde, X, st) {
     const c = deposer(X, T_EMPREINTE, nb >= P.empreinteLong, deb, -1, 0); if (c < 0) continue;
     const b = c * NA, A = X.cA; A[b + E_LONG] = nb; A[b + E_EMP] = se / nb; A[b + E_COND] = sc / nb; A[b + E_X] = sx / nb; A[b + E_Y] = sy / nb;
   }
+}
+
+const V_LONG = attribut(T_DECLIN, 'longueur'), V_PART = attribut(T_DECLIN, 'part'), V_IMP = attribut(T_DECLIN, 'imp'),
+  V_X = attribut(T_DECLIN, 'x'), V_Y = attribut(T_DECLIN, 'y');
+
+// Veine en déclin (cahier du jalon 2, § 3.10.12) : un segment du squelette (chaîne entre deux nœuds) d'au moins
+// declinLong cellules, dont la part du flux de l'organisme — Σ|Qm| (tous nutriments) des arêtes entre ses cellules
+// consécutives, sur Σ|Qm| de toutes les arêtes de l'organisme — est sous declinPart, et dont l'empreinte de veine (imp)
+// moyenne de ses cellules est sous declinImp (imp d'une cellule : la plus forte empreinte de ses arêtes, comme pour
+// l'Empreinte ; le cahier compte l'imp par cellule, « imp ≥ 0,5 sur au moins 8 cellules ») : observation forte. Le type, bref, est annoncé à sa `confirme`-ième
+// observation forte consécutive — « pendant 3 passes » (suivi.js : une observation faible, ou une absence, remet le
+// compte d'une piste non annoncée à zéro). Au maintien, une observation faible suffit (declinLongBas, declinPartBas,
+// declinImpBas : le cahier ne fixe pas de seuils de maintien ; sans eux, une veine annoncée dont la part oscille autour
+// de 2 % sortait et revenait sans cesse). Les cellules comptées sont celles du segment, et ses bouts quand ce
+// sont des cellules voisines de sa première ou de sa dernière cellule (le nœud d'une jonction ou d'un bout ; le centre
+// d'un gisement, plus loin, n'y entre pas).
+export function declins(monde, X) {
+  const P = X.P, ns = X.nS, { cellules, scDeb, scFin, segCells, sA, sB, nCell, nSite, nType, gVivant } = X, n = X.nCellules, Qm = monde.Qm, K = Qm.length;
+  let total = 0;
+  for (let a = 0; a < n; a++) { const e = 4 * cellules[a]; for (let k = 0; k < K; k++) { const q = Qm[k]; total += Math.abs(q[e]) + Math.abs(q[e + 1]) + Math.abs(q[e + 2]) + Math.abs(q[e + 3]); } }
+  if (!(total > EPS)) return;
+  const seuilQ = P.declinPart * total, seuilQb = P.declinPartBas * total, L = X.L;
+  for (let s = 0; s < ns; s++) {
+    const c0 = scDeb[s], c1 = scFin[s]; if (c1 <= c0) continue;
+    // un rayon d'un gisement vivant (segment d'un bout à ce gisement) n'est pas une veine : il est au gisement (delta)
+    const ga = nSite[sA[s]], gb = nSite[sB[s]], rayon = (nType[sA[s]] === BOUT && gb >= 0 && gVivant[gb] !== 0) || (nType[sB[s]] === BOUT && ga >= 0 && gVivant[ga] !== 0);
+    if (rayon) continue;
+    const ia = nCell[sA[s]], ib = nCell[sB[s]], premiere = segCells[c0], derniere = segCells[c1 - 1];
+    const bA = areteEntre(monde, X, ia, premiere), bB = areteEntre(monde, X, derniere, ib);
+    const nb = c1 - c0 + (bA >= 0 ? 1 : 0) + (bB >= 0 && ib !== ia ? 1 : 0);
+    if (nb < P.declinLongBas) continue;
+    let q = 0, imp = 0, na = 0, sx = 0, sy = 0;
+    for (let c = c0; c < c1; c++) { const i = segCells[c]; sx += i % L; sy += (i / L) | 0; imp += impCellule(monde, X, i); }
+    imp += (bA >= 0 ? impCellule(monde, X, ia) : 0) + (bB >= 0 && ib !== ia ? impCellule(monde, X, ib) : 0);
+    for (let c = c0 - 1; c < c1; c++) {
+      const e = c < c0 ? bA : c + 1 < c1 ? areteEntre(monde, X, segCells[c], segCells[c + 1]) : bB; if (e < 0) continue;
+      for (let k = 0; k < K; k++) q += Math.abs(Qm[k][e]);
+      na++;
+    }
+    if (na === 0 || !(q < seuilQb) || !(imp < P.declinImpBas * nb)) continue;
+    const fort = nb >= P.declinLong && q < seuilQ && imp < P.declinImp * nb;
+    const deb = X.cPos;
+    if (bA >= 0) pousser(X, ia);
+    empreinteSegment(X, s);
+    if (bB >= 0 && ib !== ia) pousser(X, ib);
+    const c = deposer(X, T_DECLIN, fort, deb, -1, 0); if (c < 0) continue;
+    const b = c * NA, A = X.cA; A[b + V_LONG] = nb; A[b + V_PART] = q / total; A[b + V_IMP] = imp / nb; A[b + V_X] = sx / (c1 - c0); A[b + V_Y] = sy / (c1 - c0);
+  }
+}
+// l'imp d'une cellule : la plus forte empreinte de veine de ses arêtes (comme pour l'Empreinte, qualifierEmpreinte)
+function impCellule(monde, X, i) {
+  const emp = monde.empreinte, a = X.aDecal; let im = 0;
+  for (let d = 0; d < 8; d++) { const v = emp[4 * i + a[d]]; im = v > im ? v : im; }
+  return im;
+}
+// l'arête entre deux cellules voisines i et j (−1 si elles ne sont pas voisines)
+function areteEntre(monde, X, i, j) {
+  const v = X.vDecal, a = X.aDecal, dif = j - i;
+  for (let d = 0; d < 8; d++) if (v[d] === dif) return 4 * i + a[d];
+  return -1;
 }

@@ -249,12 +249,13 @@ test('trame-format : types et classes des structures (champ 15), ordre de la Sé
     const code = F.coderStructure(t, c);
     assert.equal(code, t + 16 * c); assert.equal(F.typeDeCode(code), t); assert.equal(F.classeDeCode(code), c);
   }
-  assert.deepEqual([...F.RANG_SELECTION], [4, 2, 1, 6, 6, 0, 8, 5, 3, 2, 7, 6]);
+  // la Veine en déclin (rang 12 de TYPES, lot 0b du J2) se range avec l'Empreinte (rang 7 de la Sélection ; proposé au directeur)
+  assert.deepEqual([...F.RANG_SELECTION], [4, 2, 1, 6, 6, 0, 8, 5, 3, 2, 7, 6, 7]);
   // Plexus > Anneau ou Boucle > Delta, Éventail ou Étoile > Fourche > Tronc ou Artère > Avancée > Pont, Isthme ou
-  // Charnière > Empreinte > Fragment ; puis l'ordre des types, puis le numéro.
+  // Charnière > Empreinte ou Veine en déclin > Fragment ; puis l'ordre des types, puis le numéro.
   const ordre = TYPES.map((t, k) => k).sort((a, b) => F.cleSelection(a, 0) - F.cleSelection(b, 0));
   assert.deepEqual(ordre.map(k => TYPES[k].nom), ['plexus', 'boucle', 'delta', 'etoile', 'fourche', 'tronc', 'avancee', 'pont',
-    'charniere', 'isthme', 'empreinte', 'fragment']);
+    'charniere', 'isthme', 'empreinte', 'declin', 'fragment']);
   assert.ok(F.cleSelection(5, 999999) < F.cleSelection(2, 0), 'le rang passe avant le numéro');
   assert.ok(F.cleSelection(1, 7) < F.cleSelection(9, 1), 'à rang égal, l\'ordre des types passe avant le numéro');
   assert.ok(F.cleSelection(0, 3) < F.cleSelection(0, 4), 'à type égal, le plus petit numéro d\'abord');

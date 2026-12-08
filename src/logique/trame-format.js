@@ -286,18 +286,19 @@ export const ACTES_SORT = Object.freeze({ devorer: 1, epargner: 2 });
 export const GENRES_ANNONCE = Object.freeze({ prelevement: 1, lampe: 2 });
 /** humeur : la cause (a3). */
 export const CAUSES_HUMEUR = Object.freeze({ morsure: 1, coupe: 2, chevauchement: 3, retour: 4, epargner: 5 });
-/** Les types de structures, dans l'ordre de TYPES (structures/types.js) : t, de 0 à 11. */
+/** Les types de structures, dans l'ordre de TYPES (structures/types.js) : t, de 0 à 12 (12 : la Veine en déclin, lot 0b du J2). */
 export const TYPES_STRUCTURE = Object.freeze({
-  tronc: 0, delta: 1, boucle: 2, pont: 3, charniere: 4, plexus: 5, fragment: 6, avancee: 7, fourche: 8, etoile: 9, empreinte: 10, isthme: 11,
+  tronc: 0, delta: 1, boucle: 2, pont: 3, charniere: 4, plexus: 5, fragment: 6, avancee: 7, fourche: 8, etoile: 9, empreinte: 10, isthme: 11, declin: 12,
 });
 /** Les classes de chaque type, dans l'ordre de TYPES[t].classes : c est le rang dans cette liste. */
 export const CLASSES_STRUCTURE = Object.freeze([['tronc', 'artere'], ['delta', 'eventail'], ['boucle', 'anneau'], ['pont'], ['charniere'],
-  ['carrefour', 'amas'], ['bouture', 'lambeau'], ['avancee'], ['fourche'], ['etoile'], ['empreinte'], ['isthme']].map(c => Object.freeze(c)));
+  ['carrefour', 'amas'], ['bouture', 'lambeau'], ['avancee'], ['fourche'], ['etoile'], ['empreinte'], ['isthme'], ['declin']].map(c => Object.freeze(c)));
 /**
  * Le rang de chaque type dans la Sélection (§ 6.3), par t : Plexus > Anneau ou Boucle > Delta, Éventail ou Étoile >
- * Fourche > Tronc ou Artère > Avancée > Pont, Isthme ou Charnière > Empreinte > Fragment.
+ * Fourche > Tronc ou Artère > Avancée > Pont, Isthme ou Charnière > Empreinte ou Veine en déclin > Fragment (la Veine en
+ * déclin avec l'Empreinte : choix du lot 0b du J2, soumis au directeur).
  */
-export const RANG_SELECTION = Object.freeze([4, 2, 1, 6, 6, 0, 8, 5, 3, 2, 7, 6]);
+export const RANG_SELECTION = Object.freeze([4, 2, 1, 6, 6, 0, 8, 5, 3, 2, 7, 6, 7]);
 
 export const NOMS_EVENEMENTS = inverse(EVENEMENTS), NOMS_COMMANDES = inverse(COMMANDES), NOMS_RAISONS = inverse(RAISONS),
   NOMS_GENRES = inverse(GENRES), NOMS_DEBORDEMENTS = inverse(DEBORDEMENTS), NOMS_TYPES_EPINGLE = inverse(TYPES_EPINGLE),
@@ -319,7 +320,7 @@ export function coderStructure(t, c) { return t + 16 * c; }
 export function typeDeCode(code) { return code & 15; }
 export function classeDeCode(code) { return code >> 4; }
 /** La clé de tri des structures visibles (champ 15) : rang de la Sélection, puis ordre des types, puis numéro croissants. */
-export function cleSelection(t, numero) { return (RANG_SELECTION[t] * 12 + t) * 4294967296 + numero; }
+export function cleSelection(t, numero) { return (RANG_SELECTION[t] * 16 + t) * 4294967296 + numero; }   // (16 : au plus 16 types, codés sur 4 bits)
 /** L'état d'une structure (champ 15) : bit 0, en sursis ; bits 1 et plus, longueur en cellules. */
 export function coderEtat(sursis, longueur) { return (sursis ? 1 : 0) + 2 * longueur; }
 export function sursisDe(etat) { return etat & 1; }

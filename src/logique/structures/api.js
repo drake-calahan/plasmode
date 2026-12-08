@@ -4,7 +4,7 @@
 
 import { NT, TYPES, T_TRONC, typeDe, valeurAttribut } from './types.js';
 import {
-  E_INIT, E_NPISTES, E_PREMIER, E_TB, MESURES, M, DEBORDEMENTS, E_DEBORDE, E_DEBORDE_PASSE, NF, P_TYPE, P_NUM, P_T0, P_TVU, P_MANQUES,
+  E_INIT, E_NPISTES, premierTic, E_TB, MESURES, M, DEBORDEMENTS, E_DEBORDE, E_DEBORDE_PASSE, NF, P_TYPE, P_NUM, P_T0, P_TVU, P_MANQUES,
   P_CONFIRME, P_LATENT, P_ETEINTE, P_CLASSE, P_PART, P_DEB, P_N, P_FORT, P_A,
 } from './etat.js';
 
@@ -90,5 +90,5 @@ export function structureSous(monde, org, x, y, rayon, sortie = null) {
 export function premiereStructure(monde, org, type) {
   const t = typeof type === 'number' ? type : typeDe(type);
   if (!Number.isInteger(t) || t < 0 || t >= NT) throw new RangeError(`structures : type inconnu « ${type} »`);
-  const S = org.structEtat; return S[E_INIT] ? S[E_PREMIER + t] : -1;
+  return org.structEtat[E_INIT] ? premierTic(org, t) : -1;
 }

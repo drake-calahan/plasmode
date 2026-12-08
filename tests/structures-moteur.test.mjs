@@ -8,8 +8,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
-function processus(script) {
-  const r = spawnSync(process.execPath, ['--max-semi-space-size=64', '--min-semi-space-size=64', '--allow-natives-syntax', '--input-type=module', '-e', script],
+function processus(script, drapeaux = []) {
+  const r = spawnSync(process.execPath, ['--max-semi-space-size=64', '--min-semi-space-size=64', '--allow-natives-syntax', ...drapeaux, '--input-type=module', '-e', script],
     { cwd: racine, encoding: 'utf8', timeout: 100000 });
   assert.equal(r.status, 0, r.stderr);
   return JSON.parse(r.stdout.trim().split('\n').pop());
@@ -132,6 +132,20 @@ test('une partie neuve : la passe alloue au plus 1 Kio par passe sans événemen
   // 15 passes de 400 à 960 octets après la 300e, de 456 à 485 octets par passe en moyenne au début du lot)
   assert.equal(mediane, 0, `médiane ${mediane} octets par passe sans événement`);
   assert.ok(apres >= 500, `${apres} passes sans événement après la 300e`);
+  assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout)`);
+});
+
+// R2 rendu déterministe (contre-épreuve du lot 0b du jalon 2, défaut 1) : l'essai ci-dessus échouait une fois sur trois
+// sous charge, par une suite de passes à 176 octets (11 attributs de 16 octets) qui commençait à la passe 448, deux passes
+// après la naissance de deux Veines en déclin. Cause : la copie des attributs d'un candidat dans sa piste (lier, suivi.js),
+// quand elle passe par un appel que le moteur n'a ni intégré à l'appelant ni compilé — selon l'ordre des compilations en
+// tâche de fond, donc selon la charge — lit des nombres décimaux d'un Float64Array dans l'interpréteur, qui les met en
+// boîte sur le tas. Le drapeau --turbo-filter=-lier interdit au moteur de compiler lier : la même partie, jouée ainsi,
+// montrait cette suite à chaque fois (126 passes sur 300 à 176 octets). La passe ne doit rien allouer même alors.
+test('R2 : la passe n\'alloue rien après la 300e même quand le moteur ne compile pas la copie des attributs (lier)', () => {
+  const PARTIE600 = PARTIE.replace('while (passes < 1000)', 'while (passes < 600)');
+  const { apres, nonNuls, octetsApres } = processus(PARTIE600, ['--turbo-filter=-lier']);
+  assert.ok(apres >= 250, `${apres} passes sans événement après la 300e`);
   assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout)`);
 });
 

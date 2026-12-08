@@ -11,11 +11,17 @@
 
 import { NT, NA } from './types.js';
 
+// Les types du J1 (rangs 0 à 11) ont leurs compteurs dans structEtat ; ceux du J2 (la Veine en déclin, rang 12) dans le
+// champ org.structJ2, déclaré j2 (installation.js) : 2 valeurs par type, le dernier numéro donné et le tic de la première
+// confirmation plus un (0 : jamais). La disposition de structEtat (NE) reste celle du J1 : un état sauvé au J1 se relit,
+// et l'empreinte d'un monde où aucun type neuf n'a jamais été confirmé ne change pas par eux.
+export const NT_J1 = 12, NJ2 = 2 * (NT - NT_J1);
+
 let r = 0;
 const rang = (n = 1) => { const a = r; r += n; return a; };
 export const E_INIT = rang(), E_PASSE = rang(), E_PREMIERE = rang(), E_NPISTES = rang(), E_NCELLULES = rang();   // E_INIT : 1 après la première passe
-export const E_COMPTEUR = rang(NT);        // dernier numéro donné, par type
-export const E_PREMIER = rang(NT);         // tic de la première confirmation, par type (−1 : jamais)
+export const E_COMPTEUR = rang(NT_J1);        // dernier numéro donné, par type
+export const E_PREMIER = rang(NT_J1);       // tic de la première confirmation, par type (−1 : jamais)
 // records du réseau (événements « reseau ») : valeur annoncée, attente (passes consécutives), valeur en attente
 export const E_R_RELIES = rang(), E_R_ATTENTE = rang(), E_R_ATTENTE_N = rang(), E_R_COEUR = rang(), E_R_COEUR_N = rang(), E_R_COEUR_VU = rang(),
   E_R_MAILLAGE = rang(), E_R_MAIL_N = rang(), E_R_MAIL_VU = rang();
@@ -48,10 +54,13 @@ export const P_TYPE = rang(), P_NUM = rang(), P_T0 = rang(), P_TVU = rang(), P_V
   P_DEB = rang(), P_N = rang(), P_FORT = rang(), P_CAND = rang(), P_ETEINTE = rang(), P_VIVANTES = rang(), P_A = rang(NA);
 export const NF = r;
 
+/** Tic de la première confirmation d'une structure de type t chez org (−1 : jamais). */
+export function premierTic(org, t) { return t < NT_J1 ? org.structEtat[E_PREMIER + t] : org.structJ2[2 * (t - NT_J1) + 1] - 1; }
+
 /** Valeurs d'un organisme neuf, posées à sa première passe (un champ d'organisme naît rempli de zéros). */
 export function initialiserEtat(S) {
   S.fill(0); S[E_INIT] = 1; S[E_PREMIERE] = -1;
-  for (let t = 0; t < NT; t++) S[E_PREMIER + t] = -1;
+  for (let t = 0; t < NT_J1; t++) S[E_PREMIER + t] = -1;
   for (let k = 0; k < MESURES.length; k++) S[E_TB + k] = -1;
   S[E_C_SIG] = -1; S[E_C_PASSE] = -1; S[E_C_TIC] = -1; S[E_C_DEP] = -1;
 }

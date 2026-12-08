@@ -3,7 +3,7 @@
 // (candidats.js) ; il ne connaît ni les autres détecteurs ni le suivi. Ajouter un type : une entrée dans TYPES et sa
 // fonction ici.
 
-import { troncs, empreintes } from './lignes.js';
+import { troncs, empreintes, declins } from './lignes.js';
 import { deltas } from './deltas.js';
 import { boucles } from './mailles.js';
 import { ponts, charnieres, etoiles } from './coupes.js';
@@ -11,5 +11,5 @@ import { plexus, fourches } from './carrefours.js';
 import { fragments, avancees, isthmes } from './tissus.js';
 import { TYPES } from './types.js';
 
-export const DETECTEURS = [troncs, deltas, boucles, ponts, charnieres, plexus, fragments, avancees, fourches, etoiles, empreintes, isthmes];
+export const DETECTEURS = [troncs, deltas, boucles, ponts, charnieres, plexus, fragments, avancees, fourches, etoiles, empreintes, isthmes, declins];
 if (DETECTEURS.length !== TYPES.length) throw new Error('structures : un détecteur par type');

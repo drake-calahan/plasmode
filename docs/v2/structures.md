@@ -185,6 +185,7 @@ un détecteur dans `detecteurs.js`.
 | étoile (E) | nœud de l'ossature relié directement (une liaison) à au moins 3 gisements feuilles | toujours fort | — | etoile | branches, gisement, x, y |
 | empreinte (EM), nouveau | chaîne de cellules (composante 8-connexe, sans passer en diagonale au coin d'un mur) dont la plus forte empreinte de veine (mémoire de service) atteint 0,5 alors que la plus forte conductance est sous le seuil d'entrée et que la cellule est hors des veines de la passe — ni dans le masque brut (une veine que l'hystérésis garde entre les deux seuils porte encore : un tronc peut y passer), ni dans le squelette (cellule ajoutée par la fermeture) : une veine qui a servi, maigrit et ne porte plus ; une empreinte observée ne partage donc jamais une cellule avec un tronc, un pont ou une boucle observés | ≥ 8 cellules | ≥ 6 cellules | empreinte | longueur, empreinte, conductance, x, y |
 | isthme (I), nouveau | après une érosion de 2 cellules (8-connexe ; tout ce qui n'est pas le corps érode, mur compris, et l'érosion ne passe que par le corps : elle ne traverse pas un mur), une composante du corps se scinde en parts : chaque noyau (composante du corps érodé) d'au moins 1 % de la biomasse, avec les cellules les plus proches de lui ; un isthme est une frontière entre deux parts dont la coupe sépare la composante ; empreinte : la bande des cellules érodées de part et d'autre ; largeur : le plus petit des deux côtés de la bande. Une porte de 1 à 4 cellules remplie par le corps est un isthme, comme un couloir de même largeur en plein vide (à 5 cellules, le noyau passe) | plus petite part ≥ 5 % de la biomasse | ≥ 3 % | isthme | part, masse, largeur, x, y |
+| declin (VD), jalon 2 | segment de veine (chaîne de cellules du graphe entre deux nœuds) dont la part du débit total (Σ\|Qm\| sur les arêtes de ses cellules, rapportée à la même somme sur toutes les arêtes du corps, tous nutriments) est faible et dont l'empreinte moyenne (moyenne par cellule du max de l'empreinte de veine) a baissé ; les rayons d'un gisement vivant (segment dont un bout touche un gisement vivant) sont exclus ; longueur = cellules du segment + bouts | longueur ≥ `declinLong` (8), part < `declinPart` (0,02), imp < `declinImp` (0,5) | longueur ≥ `declinLongBas` (6), part < `declinPartBas` (0,08), imp < `declinImpBas` (0,8) | declin | longueur, part, imp, x, y |
 
 Les types « lents » (pont, charnière, plexus, fourche, étoile, isthme) attendent `tenue` (8 s) d'observation
 avant l'annonce, les autres `dureeMin` (5 s). Les ponts et charnières ont une mémoire latente longue
@@ -1074,3 +1075,79 @@ D'où viennent les passes longues qui restent :
   rendent un décimal ne sont plus intégrées à leur appelant) : il montre des allocations qui n'existent pas sans lui.
 - `node --trace-deopt-verbose` donne, pour chaque sortie du code compilé, la fonction, la raison et la position
   (fichier, ligne, colonne) de la branche jamais prise : c'est ainsi que les causes du § 10.3 ont été trouvées.
+
+## 13. Jalon 2, lot 0b (cahier du jalon 2, § 7.3)
+
+### 13.1 Veine en déclin (`lignes.js`, `declins`) et Anneau (J2-20c)
+
+- Type `declin`, préfixe VD, une classe (`declin`), attributs longueur, part, imp, x, y (ligne du tableau du § 4).
+  Seuils d'entrée du cahier : 8 cellules, part < 2 %, empreinte moyenne < 0,5. Le cahier ne fixe pas de seuils de
+  maintien : `declinLongBas` 6, `declinPartBas` 0,08, `declinImpBas` 0,8 (proposés au directeur).
+- Drapeau de type neuf `bref` (`types.js`) : tenue 0 (la piste est annoncée dès sa 3e observation forte consécutive), et
+  une observation faible remet à zéro le compte des observations fortes d'une piste non encore confirmée. Calcul sans
+  branche dans `suivi.js`.
+- Les **rayons d'un gisement vivant** (segment dont un bout est un gisement vivant) ne sont pas candidats : ces segments
+  de 4 à 6 cellules autour d'un delta oscillent et faisaient naître environ 60 Veines en déclin par partie (essai du
+  moteur, « au moins 800 passes sans événement », à 752). Avec l'exclusion : 857 passes, environ 20 vies par partie.
+  Choix soumis au directeur.
+- Rang de Sélection : la Veine en déclin prend le rang 7 (13e entrée de `RANG_SELECTION` dans `trame-format.js`) et
+  `cleSelection` passe de × 12 à × 16. Soumis au directeur.
+- L'Anneau (classe de la boucle) suit déjà la règle de J2-20c : boucle qui enferme au moins 3 cellules de mur ; l'essai
+  (3 murs contre 2) passait avant le lot.
+- Mesure, scène jeu des essais (`sceneJeu` de `tests/aides-structures.mjs`, joueur scripté), 1 000 s, graines 7, 8, 9 :
+  naissances 21, 24, 17 ; fins 22, 27, 21 ; visibles en moyenne (relevé toutes les 10 s) 1,74, 3,27, 1,33 ; vie
+  médiane 52 s, 66 s, 35 s. `node tools/stabilite-structures.mjs --scene jeu --graines 7,8,9` (600 s) : 27 annoncées,
+  vie moyenne 90 s, retours par vie 0,10 ; `--scene obstacle` : 34 annoncées, vie moyenne 77 s, retours par vie 0,24.
+
+### 13.2 État par organisme, compteurs du jalon 2
+
+- `etat.js` : `NT_J1 = 12` types du jalon 1 ; les compteurs (nombre, premier tic) des types ajoutés au jalon 2 vivent
+  dans `org.structJ2` (`NJ2 = 2 × (NT − NT_J1)`, champ déclaré `j2: true` dans `installation.js`), pas dans
+  `structEtat` : la taille de `structEtat` ne change pas, et un état sauvé au jalon 1 se relit avec la même empreinte.
+  `premierTic(org, t)` lit l'un ou l'autre (`api.js`, `premiereStructure`).
+
+### 13.3 Passes à plusieurs organismes et champ 32 (`autres.js`)
+
+- `lignesAutres(monde, X, org)`, appelée après le suivi pour tout organisme d'id ≥ 2 : écrit dans `org.structAutres`
+  (`AU_LIGNES` 32 lignes de `AU_LARGEUR` 6 entiers) les ponts, charnières, isthmes et troncs confirmés de l'organisme :
+  piste + 1, rang du type, normale (nx, ny en millièmes ; moments de l'empreinte dans un rayon de 3, signe vers y+),
+  bits des gisements isolés ou desservis (1 << (gisement − 1)), cellules déliées (parcours depuis les cœurs sur les
+  arêtes D > 0, empreinte ôtée).
+- `trame.js` (`ecrireStructuresAutres`, champ 32 : `SA_LARGEUR` 10, `SA_LIGNES` 32) fusionne ces lignes par rang de
+  type, puis par organisme, puis dans l'ordre des lignes.
+- La passe de l'organisme o tombe aux tics ≡ 2o − 1 (mod 10).
+
+### 13.4 Restes du jalon 1
+
+- R8 : hystérésis de retour du tronc (`suivi.js`) : un tronc confirmé perdu par sa part (part lissée sous le maintien)
+  ne revient qu'au seuil d'entrée (`troncPart`), sans garde pendant son absence. Retours des troncs par vie
+  (`tools/stabilite-structures.mjs`, graines 7 à 9) : jeu 0,22 → 0,00 (lecture stricte R3 : 0,07), obstacle 0,08 →
+  0,00 ; vie moyenne des troncs jeu 136 → 75 s, obstacle 126 → 96 s. Les durées de D5 ne changent pas.
+- R3 : `tools/stabilite-structures.mjs` relève les retours (`releveRetours`, garde `principal`).
+- R2 : défaut ouvert, voir `docs/v2/j2/lot-0b.md`.
+
+### 13.5 R2 : la copie des attributs d'une piste (`suivi.js`, `lier`)
+
+L'essai de zéro allocation de la passe échouait par intermittence (11 fois sur 30 sous charge à `06c842d`) : une suite de
+passes à 176 octets, dès la passe 448 de la partie de l'essai, deux passes après la naissance de deux Veines en déclin.
+176 octets, ce sont les 11 attributs (`NA`) d'une observation, mis en boîte un à un : `lier` copiait `X.cA` (décimaux)
+dans `org.structPistes`, et l'interpréteur met en boîte chaque décimal qu'il lit d'un `Float64Array`. Selon l'ordre des
+compilations en tâche de fond (donc la charge), le moteur avait ou non compilé `lier` à part ; quand il ne l'avait ni
+compilée ni intégrée à l'appelant, la copie passait par l'interpréteur. La copie se fait maintenant par mots de 16 bits
+(`X.cA16`, et une vue `Uint16Array` de `structPistes` gardée par numéro d'organisme dans `X.vuesPistes`) : des entiers
+que tout étage du moteur lit sans boîte. L'essai `R2 : la passe n'alloue rien après la 300e même quand le moteur ne
+compile pas la copie des attributs (lier)` le rend déterministe : `--turbo-filter=-lier` interdit la compilation de
+`lier` ; avant la correction, 126 passes sur 261 allouaient (46 288 octets).
+
+Reste, **déjà présent à la base `1b9b754`** : une suite de passes à 16 ou 32 octets (un ou deux nombres mis en boîte),
+de la passe 407 à la passe 514 environ, une partie sur 20 à 40 sous charge (rapport du lot, section « Corrections après
+contre-épreuve »). Sa cause n'est pas trouvée.
+
+### 13.6 Replis en option (`replis.js`)
+
+`appelsReplis({ echangeTournant, veines })` rend les fonctions des points d'appel `departOnde` et `bornesVeines` (§ 3.11
+du cahier du jalon 2) pour `installerRegles({ appels })` ; une option éteinte n'y met rien (le monde est celui du J1, au
+bit près). `veines` : Dmax 1 200 et Qh 3. `echangeTournant` : aux pouls pairs du cœur de départ l'onde part du cœur ;
+aux pouls impairs, du centre du gisement relié de rang ⌊pouls/2⌋ mod n (gisements non épuisés dont le centre est une
+cellule de l'organisme reliée au cœur par des arêtes de conductance positive, par numéro croissant). Les options `moyeu`
+et `etalee` ne sont pas codées (rapport du lot).

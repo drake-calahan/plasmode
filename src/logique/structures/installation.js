@@ -11,10 +11,11 @@ import { champ, champOrganisme, etape, apresRestauration, apresCopie, A_LA_DEMAN
 import { parametresStructures } from './parametres.js';
 import { TYPES, NT, T_BOUCLE } from './types.js';
 import {
-  NE, NF, E_INIT, E_PASSE, E_PREMIERE, E_DEBORDE, E_DEBORDE_PASSE, initialiserEtat, D_GISEMENTS, D_NOEUDS, D_SEGMENTS, D_FACES,
+  NE, NF, NJ2, E_INIT, E_PASSE, E_PREMIERE, E_DEBORDE, E_DEBORDE_PASSE, initialiserEtat, D_GISEMENTS, D_NOEUDS, D_SEGMENTS, D_FACES,
   D_CANDIDATS, D_CELLULES_CAND, D_PISTES, D_CELLULES_PISTES, D_PAIRES, D_NOYAUX, D_TERMINAUX,
 } from './etat.js';
 import { creerTravail } from './travail.js';
+import { lignesAutres, AU_LIGNES, AU_LARGEUR } from './autres.js';
 import { majSites, etatSites } from './sites.js';
 import { extraire } from './extraction.js';
 import { tarjan, ossature, faces, corps } from './analyse.js';
@@ -42,6 +43,10 @@ export function installerStructures(monde, options = {}) {
   // tronçons épais de la dernière passe (cahier du jalon 1, § 3.5, champ 16) : [n, puis TRONCONS_MAX lignes de
   // TRONCON_LARGEUR valeurs : x0, y0, x1, y1, débit (S par pouls), classe (1 veine, 2 tronc, 3 artère)]
   champOrganisme(monde, 'troncons', { type: Float64Array, taille: 1 + TRONCONS_MAX * TRONCON_LARGEUR });
+  // compteurs des types du J2 (etat.js, NT_J1) : champ du J2, que l'empreinte ne compte que s'il a servi
+  champOrganisme(monde, 'structJ2', { type: Float64Array, taille: NJ2, j2: true });
+  // lignes des autres souches (organismes 2 à 4 : champ 32 de la trame ; autres.js)
+  champOrganisme(monde, 'structAutres', { type: Float64Array, taille: AU_LIGNES * AU_LARGEUR, j2: true });
   if (!monde.travail) monde.travail = {};
   const X = creerTravail(monde, P);
   X.troncons = creerTroncons(TRONCONS_MAX);
@@ -179,6 +184,7 @@ export function reconnaitre(monde, X, org) {
   for (let k = 0; k < DETECTEURS.length; k++) DETECTEURS[k](monde, X);
   tableau(monde, X, S);
   suivre(monde, X, org);
+  if (org.id >= 2) lignesAutres(monde, X, org);
   evenementsReseau(monde, X, S);
   noterDebordement(S, D_GISEMENTS, X.sitesIgnores); noterDebordement(S, D_NOEUDS, X.debordeNoeuds); noterDebordement(S, D_SEGMENTS, X.debordeSegments);
   noterDebordement(S, D_FACES, X.debordeFaces); noterDebordement(S, D_CANDIDATS, X.debordeCandidats); noterDebordement(S, D_CELLULES_CAND, X.debordeCellulesCand);

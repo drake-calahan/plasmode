@@ -24,7 +24,7 @@
 
 import { NA, NT, TYPES, T_TRONC, T_BOUCLE, T_EMPREINTE, T_FRAGMENT, valeurAttribut, attribut } from './types.js';
 import {
-  E_NPISTES, E_NCELLULES, E_COMPTEUR, E_PREMIER, NF, P_TYPE, P_NUM, P_T0, P_TVU, P_VUES, P_FORTES, P_MANQUES, P_CONFIRME,
+  E_NPISTES, E_NCELLULES, E_COMPTEUR, E_PREMIER, NT_J1, NF, P_TYPE, P_NUM, P_T0, P_TVU, P_VUES, P_FORTES, P_MANQUES, P_CONFIRME,
   P_LATENT, P_VU, P_ABSORBE, P_FINI, P_CLE, P_CLASSE, P_CLASSE_VUE, P_CLASSE_N, P_CLASSE_OBS, P_PART, P_FLUX, P_FLUX_REF, P_TABSENT,
   P_DEB, P_N, P_FORT, P_CAND, P_ETEINTE, P_VIVANTES, P_A,
 } from './etat.js';
@@ -50,9 +50,20 @@ export function suivre(monde, X, org) {
 
 /** Lie la piste k au candidat c : observation de la passe (attributs, force, classe) ; l'empreinte est rangée à la fin. */
 function lier(X, Pi, k, c) {
-  const b = k * NF, a = c * NA, cA = X.cA;
+  const b = k * NF;
   Pi[b + P_VU] = 1; Pi[b + P_CAND] = c; X.cPris[c] = 1; Pi[b + P_FORT] = X.cFort[c]; Pi[b + P_CLASSE_OBS] = X.cClasse[c];
-  for (let r = 0; r < NA; r++) Pi[b + P_A + r] = cA[a + r];
+  // Les attributs (décimaux) sont copiés par mots de 16 bits, entiers que tout étage du moteur lit sans les mettre en
+  // boîte. Copiés comme décimaux, ils allouaient 16 octets chacun (176 par piste liée) quand l'appel passait par une
+  // version de lier ni compilée ni intégrée à l'appelant, ce qui dépend de l'ordre des compilations en tâche de fond
+  // (essai R2 : une partie sur trois sous charge, passes 448 et suivantes, après deux Veines en déclin).
+  const src = X.cA16, dst = vuePistes(X, Pi), d0 = 4 * (b + P_A), s0 = 4 * NA * c;
+  for (let r = 0; r < 4 * NA; r++) dst[d0 + r] = src[s0 + r];
+}
+/** Vue en mots de 16 bits de org.structPistes (Pi), gardée par numéro d'organisme ; refaite si le tableau a changé. */
+function vuePistes(X, Pi) {
+  const id = X.id & 7, sources = X.vuesPistesSrc;
+  if (sources[id] !== Pi) { sources[id] = Pi; X.vuesPistes[id] = new Uint16Array(Pi.buffer, Pi.byteOffset, 4 * Pi.length); }
+  return X.vuesPistes[id];
 }
 
 /** Peint la cellule q dilatée de r (0 : elle seule ; 1 : ses 8 voisines ; 2 : le carré 5 × 5) avec le tampon st. */
@@ -204,8 +215,9 @@ function renommer(X, org, ty, k) {
 // types autres que Tronc, Pont et Charnière, et remettait la fin immédiate au J2 : D5 l'emporte.
 function bilan(monde, X, org, ty) {
   const P = X.P, S = org.structEtat, Pi = org.structPistes, np = S[E_NPISTES], T = X.tic, dt = monde.dt, Ty = TYPES[ty];
-  const grace = P.sursis, limite = grace + (Ty.coupe ? P.memoireCoupe : P.memoire), tenue = Math.round((Ty.lent ? P.tenue : P.dureeMin) / dt);
+  const grace = P.sursis, limite = grace + (Ty.coupe ? P.memoireCoupe : P.memoire), tenue = Math.round((Ty.lent ? P.tenue : Ty.bref ? 0 : P.dureeMin) / dt);
   const finCourte = Math.round(P.finCourte / dt), deborde = X.debordeType[ty] !== 0, lam = P.troncLissage, imm = P.finImmediate !== 0;
+  const partEntree = P.troncPart, partBas = P.troncPartBas, garde0 = P.troncGarde, raz = Ty.bref ? 1 : 0;   // (lus une fois : aucun accès nommé qu'un premier tronc absent ferait voir au moteur)
   for (let k = 0; k < np; k++) {
     const b = k * NF; if (Pi[b + P_TYPE] !== ty || Pi[b + P_ABSORBE] || Pi[b + P_FINI]) continue;
     if (Pi[b + P_ETEINTE]) { if (++Pi[b + P_MANQUES] > limite + P.memoireNom) Pi[b + P_FINI] = 1; continue; }   // nom oublié
@@ -216,12 +228,19 @@ function bilan(monde, X, org, ty) {
       const part = Pi[b + P_A + A_PART], flux = Pi[b + P_A + A_FLUX];
       if (Pi[b + P_VUES] === 0) { Pi[b + P_PART] = part; Pi[b + P_FLUX] = flux; }
       else { Pi[b + P_PART] = (1 - lam) * Pi[b + P_PART] + lam * part; Pi[b + P_FLUX] = (1 - lam) * Pi[b + P_FLUX] + lam * flux; }
-      // les trois termes sont lus à chaque passe (une part qui passe sous le seuil pour la première fois ne désoptimise rien)
-      const bas = Pi[b + P_PART] < P.troncPartBas, confirme = Pi[b + P_CONFIRME] !== 0, garde = Pi[b + P_FLUX] >= P.troncGarde * Pi[b + P_FLUX_REF];
+      // les trois termes sont lus à chaque passe (une part qui passe sous le seuil pour la première fois ne désoptimise rien).
+      // Hystérésis de retour (R8, cahier du jalon 2, § 7.3, tâche 1) : un tronc absent (en sursis ou latent) ne revient
+      // que si sa part lissée passe de nouveau le seuil d'entrée troncPart, et la garde ne vaut que pour un tronc présent ;
+      // sans elle, une part qui oscille autour de troncPartBas faisait sortir le tronc de la liste et l'y ramenait
+      const absent = Pi[b + P_MANQUES] > 0 ? 1 : 0, seuil = absent === 1 ? partEntree : partBas;
+      const bas = Pi[b + P_PART] < seuil, confirme = Pi[b + P_CONFIRME] !== 0;
+      const garde = ((Pi[b + P_FLUX] >= garde0 * Pi[b + P_FLUX_REF] ? 1 : 0) & (1 - absent)) === 1;
       const perdu = !deborde && bas && !(confirme && garde); if (perdu) vu = false;
       Pi[b + P_VU] = perdu ? 0 : Pi[b + P_VU];
     }
-    if (vu) { Pi[b + P_TVU] = T; Pi[b + P_VUES]++; if (Pi[b + P_FORT]) Pi[b + P_FORTES]++; Pi[b + P_MANQUES] = 0; }
+    // type bref (la Veine en déclin) : ses observations fortes ne comptent que consécutives tant qu'il n'est pas annoncé
+    // (une observation faible remet le compte à zéro : « pendant 3 passes ») ; lu sans branche
+    if (vu) { Pi[b + P_TVU] = T; Pi[b + P_VUES]++; const fo = Pi[b + P_FORT] !== 0 ? 1 : 0; Pi[b + P_FORTES] = fo * (Pi[b + P_FORTES] + 1) + (1 - fo) * (raz * (1 - Pi[b + P_CONFIRME]) === 1 ? 0 : Pi[b + P_FORTES]); Pi[b + P_MANQUES] = 0; }
     if (deborde) {                      // détection incomplète : l'absence d'une structure annoncée compte (elle quitte la
       if (!vu && Pi[b + P_CONFIRME]) {  // liste visible après le sursis, ou aussitôt si elle a été coupée), sa fin attend une
         Pi[b + P_MANQUES]++;            // passe complète ; une piste non confirmée (invisible) attend telle quelle
@@ -266,8 +285,10 @@ function bilan(monde, X, org, ty) {
           evenement(monde, X, org, 'retour', 3, ty, b, T, null, 'absence', (T - Pi[bq + P_TABSENT]) * dt);
           continue;
         }
-        Pi[b + P_NUM] = ++S[E_COMPTEUR + ty];
-        if (S[E_PREMIER + ty] < 0) { S[E_PREMIER + ty] = T; evenement(monde, X, org, 'premier', 1, ty, b, T, null, null, null); }
+        // compteurs du type : structEtat pour les types du J1, org.structJ2 pour ceux du J2 (premier tic + 1 ; etat.js)
+        const neuf = ty >= NT_J1, Sx = neuf ? org.structJ2 : S, kc = neuf ? 2 * (ty - NT_J1) : E_COMPTEUR + ty, kp = neuf ? kc + 1 : E_PREMIER + ty, dp = neuf ? 1 : 0;
+        Pi[b + P_NUM] = ++Sx[kc];
+        if (Sx[kp] - dp < 0) { Sx[kp] = T + dp; evenement(monde, X, org, 'premier', 1, ty, b, T, null, null, null); }
         else evenement(monde, X, org, 'naissance', Ty.poids, ty, b, T, null, null, null);
       }
     } else if (cl !== Pi[b + P_CLASSE]) {

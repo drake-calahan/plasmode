@@ -455,3 +455,72 @@ test('structures : Tarjan contre la force brute sur des graphes tirés au sort (
     comparerTarjan(X, `graphe ${essai}`);
   }
 });
+
+// ------------------------------------------------------------------------------------------- replis en option (J2)
+// Cahier du jalon 2, § 7.3, tâche 6, et § 2.4 (lignes Cadran et Veines) : les options echangeTournant et veines passent
+// par les points d'appel departOnde (pouls.js) et bornesVeines (veines.js). appelsReplis(options), de
+// src/logique/structures/replis.js, rend les fonctions à passer à installerRegles (option `appels`) ; une option éteinte
+// n'y met rien, et le monde est celui du J1, au bit près.
+test('replis : les options echangeTournant et veines éteintes rendent le même monde que sans elles (même empreinte)', async () => {
+  const { appelsReplis } = await import('../src/logique/structures/replis.js');
+  const { sceneReference, creerJoueurPrototype } = await import('../src/logique/scenes.js');
+  const { avancer, empreinteMonde } = await import('../src/logique/monde.js');
+  assert.deepEqual(Object.keys(appelsReplis({})), []);
+  assert.deepEqual(Object.keys(appelsReplis({ echangeTournant: false, veines: false })), []);
+  const jouer = regles => {
+    const { monde, org } = sceneReference({ graine: 7, regles }), j = creerJoueurPrototype(monde, org);
+    for (let t = 0; t < 900; t++) { j.tic(); avancer(monde); }
+    return empreinteMonde(monde);
+  };
+  const sans = jouer({ structures: false });
+  assert.equal(jouer({ structures: false, appels: appelsReplis({ echangeTournant: false, veines: false }) }), sans);
+  // allumées, elles changent le monde
+  assert.notEqual(jouer({ structures: false, appels: appelsReplis({ veines: true }) }), sans, 'veines allumée');
+  assert.notEqual(jouer({ structures: false, appels: appelsReplis({ echangeTournant: true }) }), sans, 'échange tournant allumé');
+});
+
+test('replis : l\'option veines fait lire Dmax 1 200 et Qh 3 à l\'étape des veines', async () => {
+  const { appelsReplis } = await import('../src/logique/structures/replis.js');
+  const { bornesVeines } = appelsReplis({ veines: true });
+  const sortie = Float64Array.of(3600, 9);
+  bornesVeines(null, sortie);
+  assert.deepEqual(Array.from(sortie), [1200, 3]);
+  // dans une partie : l'étape des veines appelle le point prérempli des valeurs de l'organisme (3 600, 9), puis lit
+  // 1 200 et 3 ; aucune veine ne passe 1 200 à aucun tic
+  const { sceneReference, creerJoueurPrototype } = await import('../src/logique/scenes.js');
+  const { avancer } = await import('../src/logique/monde.js');
+  const vus = new Set();
+  const espion = (m, s) => { vus.add(`${s[0]},${s[1]}`); bornesVeines(m, s); };
+  const { monde, org } = sceneReference({ graine: 7, regles: { structures: false, appels: { bornesVeines: espion } } }), j = creerJoueurPrototype(monde, org);
+  let m = 0;
+  for (let t = 0; t < 3000; t++) { j.tic(); avancer(monde); for (let e = 0; e < monde.D.length; e++) m = monde.D[e] > m ? monde.D[e] : m; }
+  assert.deepEqual([...vus], ['3600,9'], 'le point est appelé avec les valeurs de l\'organisme');
+  assert.ok(m <= 1200 + 1e-9, `D max ${m} avec l'option`);
+});
+
+// Échange tournant (§ 2.4, Choix de forme) : aux pouls pairs l'onde part du cœur ; aux pouls impairs, du pôle relié de rang
+// (pouls/2) mod n, n le nombre de gisements reliés, dans l'ordre de leur numéro. Lecture (Choix de ce lot, au rapport) :
+// le pouls est le rang du cœur de départ (coeurs[0]) au battement ; un gisement est relié s'il est vivant et que son
+// centre est une cellule de l'organisme reliée à la cellule du cœur par des arêtes de conductance positive entre cellules
+// de l'organisme (la connexité de composerCorps) ; l'onde part de ce centre. Hors d'un battement, ou sans pôle relié, la
+// cellule du cœur.
+test('replis : échange tournant — pouls pairs au cœur, pouls impairs au pôle relié de rang (pouls/2) mod n', async () => {
+  const { appelsReplis } = await import('../src/logique/structures/replis.js');
+  const { departOnde } = appelsReplis({ echangeTournant: true });
+  const d = mondeDessin(), { monde, org } = d, L = monde.L;
+  const g1 = grain(d, 15, 30), g2 = grain(d, 55, 30), g3 = grain(d, 35, 50);
+  coeur(d, 35, 30); veine(d, [[15, 30], [55, 30]], 40, 1);
+  // g3 : son disque est au corps, mais rien ne le relie au reste (aucune arête) : il n'est pas relié
+  const H = org.etat.coeurs[0], c = H.cellule, centre = g => monde.etat.gisements[g].y * L + monde.etat.gisements[g].x;
+  assert.ok(g1 < g2 && g3 > g2);
+  monde.tic = 500; H.prochain = 500;
+  const attendu = [c, centre(g1), c, centre(g2), c, centre(g1), c, centre(g2)];
+  for (let r = 0; r < attendu.length; r++) { H.rang = r; assert.equal(departOnde(monde, org, 0, H), attendu[r], `pouls ${r}`); }
+  // hors d'un battement : le cœur
+  H.rang = 1; H.prochain = 560; assert.equal(departOnde(monde, org, 0, H), c, 'hors battement');
+  // un autre cœur que coeurs[0] : sa propre cellule
+  H.prochain = 500; assert.equal(departOnde(monde, org, 1, { cellule: 7 * L + 7, rang: 1, prochain: 500 }), 7 * L + 7, 'second cœur');
+  // sans pôle relié : le cœur
+  for (let e = 0; e < monde.D.length; e++) monde.D[e] = 0;
+  H.rang = 1; assert.equal(departOnde(monde, org, 0, H), c, 'aucun pôle relié');
+});
