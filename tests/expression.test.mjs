@@ -10,7 +10,8 @@ import { sceneReference } from '../src/logique/scenes.js';
 import { installerLieu } from '../src/logique/lieux/regle.js';
 import { creerDistances, LOIN } from '../src/logique/distances.js';
 import { PC, PC_TAILLE } from '../src/logique/evolution/alleles.js';
-import { prixExpression, jeuDeCellule, parametresCellule, RAYON_PAR_POULS } from '../src/logique/evolution/expression.js';
+import { prixExpression, jeuDeCellule, parametresCellule, RAYON_PAR_POULS, installerEvolution } from '../src/logique/evolution/expression.js';
+import { ORGANISMES_MAX } from '../src/logique/monde.js';
 
 // joue la partie jusqu'à l'événement expression (au plus `max` tics) ; rend { tic, tresorAvant, matiereAvant } du tic
 function jusquA(P, max = 6000) {
@@ -179,4 +180,24 @@ test('expression : ni prix copié ni liste neuve dans le tic (le prix gelé, les
   assert.equal(J.parametresExprimes[0], neuf1, 'l\'ancien jeu est le jeu en place');
   assert.equal(J.parametresExprimes[1], ancien1, 'le jeu neuf reprend le tableau libéré');
   assert.equal(J.parametresExprimes[1][PC.largeur0], 0.2, 'Filamenteuse (largeur0 0,2) dans le tableau repris');
+});
+
+// Second passage du J2 (08/12), contre-épreuve du lot E, mineur 8 : les tableaux de travail de l'onde et des marques, et une
+// réserve de jeux (deux par organisme), sont alloués à l'installation (installerEvolution), non au premier usage dans un
+// tic ; la première expression prend ses deux jeux dans la réserve.
+test('expression : installerEvolution alloue la réserve de jeux et les tableaux de travail ; la première expression y prend ses jeux', () => {
+  const P = creerPartie({ scene: 'suiteActeII', joueur: true, expression: { locus: 2, allele: 2 } }, { graine: 7 });
+  const m = mondeDe(P), J = m.organismes[1].etatJ2, T = m.travail;
+  installerEvolution(m);
+  assert.equal(T.evoLibres.length, 2 * ORGANISMES_MAX, 'deux jeux par organisme');
+  for (const j of T.evoLibres) assert.equal(j.length, PC_TAILLE);
+  for (const nom of ['evoDist', 'evoBloque', 'evoSource', 'evoCle', 'evoJeu', 'mqVrais', 'mqBloque', 'mqSource', 'distances']) assert.ok(T[nom] !== undefined, `travail : ${nom}`);
+  const reserve = new Set(T.evoLibres), evoDist = T.evoDist, mqVrais = T.mqVrais;
+  installerEvolution(m);
+  assert.equal(T.evoLibres.length, 2 * ORGANISMES_MAX, 'idempotente : la réserve n\'est pas doublée');
+  assert.equal(T.evoDist, evoDist); assert.equal(T.mqVrais, mqVrais);
+  assert.ok(jusquA(P), 'première expression');
+  assert.equal(J.parametresExprimes.length, 2);
+  for (const j of J.parametresExprimes) assert.ok(reserve.has(j), 'un jeu de la réserve, pas un tableau neuf');
+  assert.equal(T.evoDist, evoDist, 'pas de tableau de travail neuf'); assert.equal(T.mqVrais, mqVrais);
 });

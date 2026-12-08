@@ -12,14 +12,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  creerPartie, avancerPartie, mondeDe, evenements, etatPartie, choisirCarte, empreintePartie, creerJumelle, prendreTrame, rendreTrame,
+  creerPartie, avancerPartie, mondeDe, evenements, etatPartie, choisirCarte, empreintePartie, creerJumelle, prendreTrame, rendreTrame, republierTrame,
 } from '../src/jeu/partie.js';
 import { disposition } from '../src/logique/trame-format.js';
 import { blocDe } from '../src/logique/pointes.js';
 import { periodeArythmie } from '../src/logique/evolution/alleles.js';
 import {
   apercuCarte, calculerApercusCartes, lancerFantomeCarte, avancerFantomeCarte, annulerFantomeCarte, resultatFantomeCarte, POULS_FANTOME,
+  progressionCarte,
 } from '../src/logique/evolution/apercus-cartes.js';
+import { AC_PROGRESSION } from '../src/logique/trame-format.js';
 
 const lieu = () => ({
   nom: 'essai', refLieu: 2000, acte: 1, largeur: 40, hauteur: 40,
@@ -183,7 +185,11 @@ test('choisirCarte { focus } : l\'aperçu de la carte en focus passe au champ 22
   rendreTrame(P, t.buffer);
 });
 
-test('fantôme de carte : 10 pouls dans la jumelle, tout le corps exprime l\'allèle sans onde ; budget par appel tenu ; progression publiée', () => {
+// (refondu au second passage du J2, décision 47 du directeur, § 0.9 : « pioche.progression sort de l'empreinte (état de
+// l'aperçu, non de la partie) ». Ancienne règle : la progression publiée dans m.etatJ2.pioche.progression, que la partie
+// gardait jusqu'au toucher ; règle neuve : publiée par progressionCarte(monde), hors de l'état de la partie, dont
+// l'empreinte ne bouge pas pendant le fantôme, ni après lui)
+test('fantôme de carte : 10 pouls dans la jumelle, tout le corps exprime l\'allèle sans onde ; budget par appel tenu ; progression publiée hors de la partie (décision 47)', () => {
   const P = enPause(), m = mondeDe(P), org = m.organismes[1];
   poser(m, [[0, 3], [1, 1], [2, 2], [4, 1]]);
   const J = creerJumelle(P), e0 = empreintePartie(P), mu0 = org.P.mu, D0 = Float64Array.from(m.D);
@@ -207,7 +213,9 @@ test('fantôme de carte : 10 pouls dans la jumelle, tout le corps exprime l\'all
     assert.ok(fait >= 1, 'au moins un tic par appel');
     assert.ok(1.5 * fait <= 8, `appel ${appels} : ${fait} tics de 1,5 ms dans un budget de 8 ms`);
     assert.ok(r.progression > avant, 'la progression avance'); avant = r.progression;
-    assert.equal(m.etatJ2.pioche.progression, r.progression, 'progression publiée (pioche.progression, champ 30)');
+    assert.equal(progressionCarte(m), r.progression, 'progression publiée (progressionCarte, champ 30)');
+    assert.equal(m.etatJ2.pioche.progression, 0, 'hors de l\'état de la partie');
+    assert.equal(empreintePartie(P), e0, `appel ${appels} : l'empreinte de la partie ne bouge pas (décision 47)`);
     assert.equal(m.tic, mondeDe(P).tic, 'aucun tic de la partie');
   } while (!r.fini && appels < 10000);
   assert.equal(r.fini, true); assert.equal(r.progression, 1);
@@ -219,10 +227,11 @@ test('fantôme de carte : 10 pouls dans la jumelle, tout le corps exprime l\'all
   for (const e of aretes(m)) { const c = (R.bits[e >> 2] >> (3 + 2 * (e & 3))) & 3; if (c !== code(J.monde.D[e] - D0[e])) faux++; }
   assert.equal(faux, 0);
   assert.ok(Number.isFinite(R.surplus) && Number.isFinite(R.cellules));
-  // la partie n'a changé que par la progression ; un toucher l'efface : aucune trace
+  // la partie n'a pas changé ; un toucher efface la progression : aucune trace
   assert.equal(m.D.every((d, e) => d === D0[e]), true);
+  assert.equal(empreintePartie(P), e0, 'fini sans trace dans la partie');
   annulerFantomeCarte(h);
-  assert.equal(m.etatJ2.pioche.progression, 0);
+  assert.equal(progressionCarte(m), 0);
   assert.equal(empreintePartie(P), e0, 'annulé sans trace');
 });
 
@@ -233,12 +242,13 @@ test('fantôme de carte : un toucher pendant le calcul l\'annule sans trace ; le
   let t = 0; const horloge = () => (t += 1);
   const h = lancerFantomeCarte(J.monde, m, 1);
   avancerFantomeCarte(h, 8, horloge); avancerFantomeCarte(h, 8, horloge);
-  assert.ok(m.etatJ2.pioche.progression > 0 && m.etatJ2.pioche.progression < 1);
+  assert.ok(progressionCarte(m) > 0 && progressionCarte(m) < 1);
+  assert.equal(empreintePartie(P), e0, 'en cours : l\'empreinte de la partie ne bouge pas (décision 47)');
   annulerFantomeCarte(h);
-  assert.equal(m.etatJ2.pioche.progression, 0);
+  assert.equal(progressionCarte(m), 0);
   assert.equal(empreintePartie(P), e0, 'aucune trace');
   const r = avancerFantomeCarte(h, 8, horloge);
-  assert.equal(r.fini, false, 'un fantôme annulé ne reprend pas'); assert.equal(m.etatJ2.pioche.progression, 0);
+  assert.equal(r.fini, false, 'un fantôme annulé ne reprend pas'); assert.equal(progressionCarte(m), 0);
   // un fantôme neuf de la même carte, avec une horloge réelle (pas de limite de temps vérifiée ici) : même résultat que
   // la jumelle avancée tic par tic depuis l'état de la partie
   const h2 = lancerFantomeCarte(J.monde, m, 1);
@@ -247,10 +257,30 @@ test('fantôme de carte : un toucher pendant le calcul l\'annule sans trace ; le
   const h3 = lancerFantomeCarte(J.monde, m, 1);
   let r3; do r3 = avancerFantomeCarte(h3, 8, horloge); while (!r3.fini);
   assert.equal(resultatFantomeCarte(h3).surplus, a, 'déterministe, quel que soit le découpage en appels');
-  // un fantôme fini laisse sa progression (1) jusqu'au choix suivant ; la partie, elle, reste en pause
-  assert.equal(m.etatJ2.pioche.progression, 1);
+  // un fantôme fini laisse sa progression (1) jusqu'au choix suivant, hors de la partie, qui reste en pause
+  assert.equal(progressionCarte(m), 1);
   const e1 = empreintePartie(P);
+  assert.equal(e1, e0, 'un fantôme fini ne laisse aucune trace dans la partie (décision 47)');
   assert.equal(avancerPartie(P, 1), 0); assert.equal(empreintePartie(P), e1, 'la pioche ouverte, la partie reste en pause');
   annulerFantomeCarte(h3);
   assert.equal(empreintePartie(P), e0, 'le toucher efface la progression : aucune trace');
+});
+
+// Décision 47 : la progression du fantôme de carte, hors de l'état de la partie, reste montrée au champ 30 de la trame
+// (apercusCartes[AC_PROGRESSION]) ; trame.js la lit par progressionCarte (branchement du lot 0a).
+test('fantôme de carte : la trame republiée pendant le calcul montre la progression au champ 30 (décision 47)', () => {
+  const P = enPause(), m = mondeDe(P);
+  poser(m, [[1, 1], [2, 1]]);
+  const J = creerJumelle(P);
+  let t = 0; const horloge = () => (t += 1);
+  const h = lancerFantomeCarte(J.monde, m, 1);
+  avancerFantomeCarte(h, 8, horloge); avancerFantomeCarte(h, 8, horloge);
+  const p = progressionCarte(m);
+  assert.ok(p > 0 && p < 1);
+  republierTrame(P);
+  const tr = prendreTrame(P), d = disposition(m.L, m.H);
+  const ac = new Float32Array(tr.buffer, d.parties.apercusCartes.decalage, d.parties.apercusCartes.nombre);
+  assert.ok(Math.abs(ac[AC_PROGRESSION] - p) < 1e-6, `champ 30 : ${ac[AC_PROGRESSION]} au lieu de ${p}`);
+  rendreTrame(P, tr.buffer);
+  annulerFantomeCarte(h);
 });

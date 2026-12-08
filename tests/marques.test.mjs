@@ -385,3 +385,43 @@ test('marques : un Épargner ou un Dévorer refusé (raisons 1, 14, 15) ne donne
   assert.equal(marquesVues(m).length, 0);
   assert.equal(org.marques[1] + org.marques[2], 0);
 });
+
+// ---------------------------------------------------------------- second passage du J2 (08/12) : manques de la
+// contre-épreuve du lot E (docs/v2/j2/contre-e.md, défauts 4 et 5)
+
+// Fait 9 (Exploration) : « une exploratrice seule atteint un gisement ». La source est le compte
+// org.etatJ2.evolution.exploratrice : les cellules nées d'une exploratrice (mère élue de son bloc) sur une cellule d'un
+// gisement non vide, dans le lieu, que la croissance du lot 0a tient (décision 45) ; le fait vaut dès qu'il atteint 1.
+test('marques : fait 9, une exploratrice seule atteint un gisement (le compte des cellules nées d\'exploratrice sur un gisement) ; 0 ne suffit pas', () => {
+  const { m, org } = monde([9]);
+  const E = org.etatJ2.evolution;
+  E.exploratrice = 0; aTic(m, 1859);
+  assert.equal(marquesVues(m).length, 0, 'aucune cellule née d\'exploratrice sur un gisement');
+  E.exploratrice = 1; aTic(m, 1919);
+  assert.deepEqual(marquesVues(m).map(e => [e.fait, e.categorie, e.tic]), [[9, 3, 1919]]);
+  E.exploratrice = 4; aTic(m, 1979);
+  assert.equal(marquesVues(m).length, 1, 'une fois par lieu');
+  // en ronde 1, rien ; sans offre, rien
+  const a = monde([9]); a.org.etatJ2.evolution.exploratrice = 1; aTic(a.m, 1799);
+  assert.equal(marquesVues(a.m).length, 0, 'ronde 1');
+  const b = monde([8]); b.org.etatJ2.evolution.exploratrice = 1; aTic(b.m, 1859);
+  assert.equal(marquesVues(b.m).length, 0, 'non offert');
+});
+
+// Contre-épreuve du lot E, défaut 5 (mutation B3bis) : les faits offerts du lieu entrent au profil (offertes) une seule fois
+// par lieu, quel que soit le nombre d'évaluations ; P_c et s_c (champ 33) se lisent ensuite sur ce profil.
+test('marques : les faits offerts du lieu comptent une fois au profil, sur dix fins de pouls et un Épargner ; P_c et s_c au champ 33', () => {
+  const { P, m, org, S } = monde([3, 9, 13, 17]);
+  for (let k = 0; k < 10; k++) { S[E_TB + M.dependanceCoeur] = k === 6 ? 0.6 : 0.9; aTic(m, 1859 + 60 * k); }
+  m.tic = 2500; m.evenements.push({ tic: 2500, type: 'epargne', org: 2, par: 1 }); evaluerMarques(m);
+  // offertes : Réseau (3), Exploration (9 ; le fait 8 vaudrait ici, les gisements du lieu fabriqué étant tous révélés), Apprentissage (13), Alliance (17), une fois chacune
+  assert.deepEqual([...org.profil.slice(0, 6)], [1, 0, 1, 1, 0, 1], 'offertes du lieu, comptées une fois');
+  // obtenues : le fait 3 (Dépendance 0,6 < 0,70) à la 7e fin de pouls
+  assert.deepEqual([...org.profil.slice(6, 12)], [1, 0, 0, 0, 0, 0], 'obtenues');
+  assert.equal(org.etatJ2.evolution.offertes, 1);
+  republierTrame(P);
+  const t = prendreTrame(P), d = disposition(m.L, m.H);
+  const pf = new Float32Array(t.buffer, d.parties.profilFin.decalage, d.parties.profilFin.nombre);
+  assert.deepEqual([...pf].map(v => Math.round(v * 1e6) / 1e6), [1, 0, 0, 0, 0, 0], 'champ 33 : s_Réseau = 1 (P = 1/1), les autres 0');
+  rendreTrame(P, t.buffer);
+});
