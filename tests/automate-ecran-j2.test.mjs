@@ -23,7 +23,7 @@ function banc({ notions, decider, L = 823, Ht = 707 } = {}) {
 
 test('I7 : chaque commande a sa notion ; l\'automate ne joue que les notions ouvertes, et lit l\'observateur du J2', () => {
   assert.deepEqual(['appeler', 'remplacer', 'rappeler', 'couper', 'regler', 'rendre', 'pousser', 'mordre', 'traiter'].map(notionDe),
-    ['appel', 'appel', 'appel', 'coupe', 'cran', 'retracter', 'poussee', 'morsure', 'traiter']);
+    ['appel', 'appel', 'appel', 'coupe', 'cran', 'rendre', 'poussee', 'morsure', 'traiter']);
   // une fin de pouls (tic ≡ 59) avec deux flocons à appeler : l'Appel ouvert, deux glissers ; fermé, rien
   const vue = creerLecteur().lire(trameEveil({ tic: 59, corps: goutte(52, 52) }));
   const ouvert = banc({ notions: ['appel'] });
