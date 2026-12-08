@@ -1654,3 +1654,122 @@ Commande : `node --test --test-reporter=tap` sur les 129 fichiers `tests/**/*.te
   forme fonctionnelle ; l'argument des bornes ne vaut que pour une perte croissante en N − R, nulle sous R et bornée par m.
 - J2-01 c et d sont mesurés sur la graine 1 seulement, comme leurs essais ; les sondes `diag-c.mjs`, `diag-d.mjs`,
   `sonde-p.mjs` et les données brutes de la grille sont hors dépôt (scratchpad de la session, dossier d55).
+
+## Stabilisation (08/12, soir) — décisions 54 et 56 : J2-06 ; Morsure par numéro d'organisme, fait 6, ordre de la merci
+
+Sur j2, à la suite de 72d5aa1. Commits : 273aad1 (J2-06 refondus), 6458eff (essai gardien de la décision 56), ab5cf3b
+(commentaires et modele.md), puis ce rapport. Toutes les mesures de temps sont **sous charge** (machine partagée, suite
+sous `nice -n 19`).
+
+### Décision 54 : J2-06 refondus (tests/rendre.test.mjs)
+
+Aucun code n'est changé : le cahier portait deux seuils faux (décision 54), le code suit le § 3.10.5.
+
+| | Ancien essai | Nouvel essai | Mesure (`node --test tests/rendre.test.mjs`) |
+|---|---|---|---|
+| Part rendue | « J2-06 : branche synthétique de cellules à m = 1 sans flux — part rendue au corps en 180 tics : 0,8 × (1 − e^−3) = 0,760 à 0,01 près » ; m = 1, la cellule meurt au tic 151 | « J2-06 : branche synthétique de cellules à m = 2 sans flux (décision 54) — part rendue au corps en 180 tics : 0,8 × (1 − e^−3) = 0,760 à 0,01 près, sans mort » ; m = 2 (état fabriqué, `porterBranche`), et aucune cellule ne meurt en 180 tics (assertion neuve) ; seuil inchangé | 0,7612 (avant : 0,7447, rouge) |
+| Résorption | « J2-06 : résorption de la même branche, sans Rétracter : 0,6 × (1 − e^−3) = 0,570 à 0,01 près en 180 tics » | « J2-06 : résorption de la même branche, sans Rétracter (décision 54) : 0,6 × (1 − e^−1,8) = 0,50 à 0,01 près en 180 tics (tauTissu = 10 s) » ; même branche (m = 2), seuil 0,50 ± 0,01 tiré de tauTissu = 10 s, et tauTissu = 10 vérifié | 0,5017 (avant : 0,5017 contre 0,570, rouge) |
+
+Les noms changent parce qu'ils portaient les valeurs que la décision 54 corrige (m = 1, 0,570) ; les anciens noms sont
+cités en commentaire au-dessus de chaque essai. Aucun seuil n'est recalé sur le code : 0,760 est inchangé, 0,50 vient de
+tauTissu.
+
+Preuve par mutation (une à la fois, `node --test tests/rendre.test.mjs`, fichier rendu par `git checkout`) :
+
+| Mutation | Essais refondus rouges |
+|---|---|
+| R1 : `RENDRE.recyclage` 0,8 → 0,75 | part rendue (et 5 autres essais de rendre) |
+| R2 : `RENDRE.tauM` 6 → 5 | part rendue (et 2 autres) |
+| R3 : `recyclage` du tissu 0,6 → 0,65 | résorption (et l'aperçu) |
+| R4 : `tauTissu` 10 → 6 | résorption (seule) |
+| R5 : `mMort` 0,08 → 0,1 (la branche meurt avant 180 tics) | part rendue (« aucune cellule de la branche ne meurt »), et l'essai n = 150 |
+
+### Décision 56 : Morsure par numéro d'organisme, fait 6, ordre de la merci
+
+- **Essai neuf** (tests/contact.test.mjs, 6458eff) : « décision 56 : Morsure sur l'organisme 2 de souche 3 — couloir au
+  bit du numéro (2, jamais 3), fait 6 obtenu par le S pris en mordant, comme pour la souche 2 ». Scène contact, graine 1,
+  organisme 2 de souche 3 puis 2, lieu qui n'offre que le fait 6, compte `evolution.morsure` amorcé à 100 − 1e-6,
+  `mordre { org : 1, cible : 2, x : 35, y : 10 }`, 1 860 tics : à chaque tic, toute cellule du couloir vaut le seul bit 2 ;
+  aucune ne porte le bit 3 ; le compte finit ≥ 100 (100,2209 en souche 3) ; une seule marque, `[fait 6, Prédation,
+  org 1, tic 1 859]`. Chaque souche est jugée pour elle-même : la souche 2 a sa règle de naissance (`naissanceAzur`,
+  azur.js), et les deux parties s'écartent après 600 tics (compte 100,220893 contre 100,220890) ; l'essai de c1c6027 les
+  compare sur 600 tics.
+- **Mutations** (une à la fois ; contact, morsure, traiter et marques ; échecs de base : J2-01 c et le fait 9) :
+
+| Mutation | Essais qui tombent (en plus de la base) |
+|---|---|
+| Ma : γM lu au bit de la souche de la voisine (contact.js, demande) | c1c6027 « Morsure par la commande mordre … souche 2 ou 3 » |
+| Mb : compte du fait 6 lu au bit de la souche de la mordue (contact.js, phase 2) | c1c6027 ; **décision 56** |
+| Mc : bit du couloir posé à la souche de la cible (intention.js, tracerCouloir) | c1c6027 ; **décision 56** ; morsure.test « couloir » |
+| Md : épingle gardée si la souche du propriétaire égale la cible (intention.js, entretenirMorsures) | c1c6027 ; **décision 56** ; morsure.test « couloir » et « épingle de Morsure : tombe … » |
+| O : `evaluerMercis` déplacée après les morts du pas (contact.js) | traiter.test « J2-10 a : la merci se lit sur l'état figé du pas … (compte 1) » |
+
+  Ma n'est prise que par l'essai de c1c6027 (comparaison des deux souches sur 600 tics) ; l'essai neuf ne mesure pas γM.
+  Les deux ensemble gardent le couloir, γM, la chute de l'épingle et le fait 6 pour un organisme de souche 3.
+- **Ordre de la merci** : l'essai gardien existait (c1c6027) ; la mutation O le fait tomber, rejouée ici. Il n'est pas
+  changé.
+- **Poussée dont le cœur est tué** (adopté) : le code est celui de f836394 (son reste au sol avec le trésor) ; écrit
+  maintenant dans modele.md (§ 3.9, Cœur tué).
+- **Tournure** : commentaires de contact.js, intention.js, corps.js et modele.md (§ 3.12 demande, table des commandes)
+  lisent « qui vise cet organisme » (ab5cf3b). Le diff de src/ entre 273aad1 et ab5cf3b ne touche que des commentaires
+  (`git diff -U0 -- src`, lignes hors commentaire : aucune).
+
+### Suite
+
+`npm test` en quatre tranches de fichiers (`nice -n 19 node --test --test-reporter=tap`, une sur quatre de la liste
+triée des 129 fichiers ; 45 s, 3 min 15 s pour deux tranches, 40 s avant ; 1 min 27 s pour deux, 2 min 7 s, 1 min 8 s
+après ; sous charge) :
+
+- avant (72d5aa1) : 1 117 essais, **20 échecs** ;
+- après (ab5cf3b) : 1 118 essais (un neuf), **18 échecs** ; partis : les deux essais de J2-06 (refondus, verts sous leur
+  nouveau nom) ; apparus : aucun.
+
+Les 18 échecs d'après :
+- `tests/apercus-cartes.test.mjs` : « fantôme de carte : la trame republiée pendant le calcul montre la progression au champ 30 (décision 47) »
+- `tests/branchements.test.mjs` : « décision 45 : largeur du front, bloc et inertie de la cellule (pointes, transport) — Nappe, Filamenteuse, Éclaireuse »
+- `tests/coeur-repu.test.mjs` : « cœur repu : partie de référence, graine 1, plafond 15 S : le cœur de départ est vivant au tic 12 000, et la cellule d'un cœur repu vise au moins pEmpreinte »
+- `tests/contact.test.mjs` : « J2-01 c : une veine de D ≥ 0,25·Dmax sous Morsure contre un bord capillaire : le bord perd au moins 1 cellule par pouls en moyenne sur 10 pouls »
+- `tests/coupe.test.mjs` : « émergence : la coupe d'une vraie boucle est contournée, celle d'un pont ne l'est pas, sur le même instantané (5 graines) »
+- `tests/coupe.test.mjs` : « émergence : une coupe de tronc est contournée s'il existe une boucle (partie de référence, coupe à 420 s, 5 graines) »
+- `tests/delie.test.mjs` : « délié : scène de la contre-épreuve (référence, graine 2, coupe au tic 4 200 de (56, 38) à (56, 42)) : le délié de 31 cellules sur le gisement 1 reçoit son cœur provisoire »
+- `tests/emergence.test.mjs` : « émergence : famine, à +180 s, le tiers lointain survit au plus comme le proche dans chaque graine, et 0,03 au moins sous lui en moyenne (graines 1 à 20) »
+- `tests/emergence.test.mjs` : « émergence : famine, à +180 s, le tiers lointain survit au plus comme le proche dans chaque graine, et 0,03 au moins sous lui en moyenne (graines 1 à 5) »
+- `tests/emergence.test.mjs` : « émergence : l'exploration sans cible reste clairsemée, graine par graine comme le prototype (boîte ronde sans joueur, 600 s ; pointes du délié dégelées, delieGele = 0) »
+- `tests/jumelle.test.mjs` : « restaurerPartie : un état de versionEtat 1 (J1, Éveil) se relit ; les champs absents prennent leur valeur de chargement »
+- `tests/lignes.test.mjs` : « J1-04a : 600 s, 3 organismes, K = 3 (graine 2, un gisement de chaque nutriment près de chaque corps) : à chaque tic, l'invariant de chaque nutriment, l'identité du transport et le recalcul de chaque ligne tiennent à 1e-12 »
+- `tests/marques.test.mjs` : « marques : fait 9, une exploratrice seule atteint un gisement (le compte des cellules nées d'exploratrice sur un gisement) ; 0 ne suffit pas »
+- `tests/perf-j2.test.mjs` : « J2-43 b : aucune désoptimisation après le 1 000e tic sur les scènes contact et duelMiroir (6 000 tics) »
+- `tests/rivale.test.mjs` : « rivale : une rivale seulement (souche d'Azur ou drapeau rivale) ; toutes les rivales décident au même tic, ≡ 2 (mod 10) (décision 44) »
+- `tests/rivale.test.mjs` : « rivales : duelMiroir pose sansTache = 1 pour tous ses gisements (décision 44) »
+- `tests/tresor-croissance.test.mjs` : « tresor-croissance : Éveil avec la Poussée ouverte et demandée à chaque fin de pouls, partTresor = poussee / construit »
+- `tests/tresor.test.mjs` : « trésor : à deux nutriments, le cœur prélève chacun pour lui-même ; à 600 s, le trésor atteint au moins la base de non-régression prise à 05807ab (graines 1 à 3) »
+
+Causes, inchangées : dette du J1 (décision 31 : coupe d'une vraie boucle, famine graines 1 à 5 et 1 à 20, trésor à deux
+nutriments) ; pavage centré (régressions publiées, décision 53) ; versionEtat 1 ; J2-01 c (décision 55) ; J2-43 b
+(décision 59) ; décision 45 (Éclaireuse) ; rivales (décision 44) ; fantôme de carte (décision 47) ; fait 9 ;
+tresor-croissance.
+
+`npm run verifier` : « vérification : 164 fichiers, syntaxe correcte ».
+
+### Écarts
+
+- Deux essais refondus et renommés (J2-06, décision 54) : anciens et nouveaux noms ci-dessus et dans le source. Aucun
+  essai sauté ni retiré ; aucun seuil recalé.
+- Aucun code exécuté changé : ni état neuf, ni allocation, ni matière, ni déterminisme en jeu.
+- Les noms de trois essais de tests/morsure.test.mjs parlent encore de « souche » (« une épingle de type 5 qui vise la
+  souche », « cible qui n'est pas une cellule vivante de la souche », « bit de la souche ») : non renommés (§ 8), au
+  directeur.
+
+### Au directeur
+
+1. **Noms d'essais de morsure.test** : proposition, les renommer en « organisme » à la prochaine refonte de ce fichier,
+   en citant l'ancien nom ; leur contenu vise déjà le numéro (la mutation Mc les fait tomber).
+2. **Faits 5 et 17** (hors de ma tâche, vu en lisant marques.js) : ils exigent `cible.etatJ2.souche === 2` (Azur),
+   donc une souche, ce qui suit le cahier (« Azur épargnée », « cœur dévoré » à Premier contact) ; rien à faire à
+   l'acte I, à revoir au J3 quand Carmin (souche 3) pourra être dévorée.
+
+### Limites
+
+- Le fait 6 n'est pas atteignable par la seule Morsure dans la scène contact (0,22 S pris en 3 000 tics, graine 1) :
+  l'essai amorce le compte à 100 − 1e-6 et mesure qu'un S pris en mordant le fait passer, non que 100 S se prennent.
+- L'essai neuf ne mesure pas γM ; seul l'essai de c1c6027 le garde, par la comparaison des souches 2 et 3 sur 600 tics.
