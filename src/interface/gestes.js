@@ -11,6 +11,9 @@
 //   intention  glisser parti du corps du joueur (intention:debut, intention:bouge, puis intention:fin ou intention:annule)
 //   vue        glisser parti du vide, ou bouton droit ou du milieu de la souris tenu (vue:debut, vue:bouge, vue:fin)
 //   lecture    la loupe suit le contact jusqu'à sa levée (lecture:debut, lecture:bouge, lecture:fin)
+//   coupe      (J2, option coupe) glisser au bouton droit de la souris quand coupe.droit() est vrai, ou tout glisser quand
+//              coupe.armee() est vrai (la Lame armée) : coupe:debut, coupe:bouge, puis coupe:fin ou coupe:annule ; le
+//              segment va du point d'appui au point de levée
 //   pincement  deux doigts, ou deux stylets : la vue suit leur milieu (vue:bouge) et zoome du rapport de leurs écarts
 //              (vue:zoom) ; tant qu'un contact est suivi, un contact d'un autre genre (la souris près d'un doigt, une paume
 //              sous le stylet) est ignoré
@@ -61,13 +64,19 @@ export const TOUCHES = Object.freeze({
  */
 export const TOUCHES_J1 = Object.freeze({ ...TOUCHES, ShiftLeft: 'lent', ShiftRight: 'lent' });
 
+/**
+ * La table du J2 (cahier du jalon 2, § 6.1 et § 5.3) : celle du J1, plus L (arme ou désarme la Lame) et P (ouvre et ferme
+ * le panneau Pouls), émises comme actions.
+ */
+export const TOUCHES_J2 = Object.freeze({ ...TOUCHES_J1, KeyL: 'lame', KeyP: 'pouls' });
+
 const ECART_MIN = 8;                            // px : en deçà, l'écart d'un pincement compte pour 8
 const ZOOM_MAX = 4;                             // un vue:zoom ne dépasse jamais × 4 ni ÷ 4
 const LIGNE = 16, PAGE = 400, CRAN_MAX = 400;   // px : ce que valent une ligne et une page de molette, et la borne d'un cran
 const ZOOM_PAR_PIXEL = 0.002;                   // un cran ordinaire de 100 px zoome de exp(0,2), soit 22 %
 const CRAN = Math.exp(100 * ZOOM_PAR_PIXEL);    // ce que vaut une touche de zoom
 // ce qu'émet un geste que l'on quitte sans l'accomplir
-const FERMETURES = { intention: 'intention:annule', vue: 'vue:fin', pincement: 'vue:fin', lecture: 'lecture:fin' };
+const FERMETURES = { intention: 'intention:annule', vue: 'vue:fin', pincement: 'vue:fin', lecture: 'lecture:fin', coupe: 'coupe:annule' };
 const fini = Number.isFinite;
 // Une entrée (ou les options) est un objet ; toute autre valeur, null compris, compte pour une entrée absente.
 const objet = e => typeof e === 'object' && e !== null;
@@ -90,8 +99,11 @@ const survolant = genre => genre === 'souris' || genre === 'stylet';
 export function creerGestes(options) {
   const {
     surCorps = () => false, emettre: livrer = () => {}, jeuDoigt = 10, jeuSouris = 4, dureeLecture = 350,
-    rayonDoigt = 14, rayonSouris = 3, dureeRepos = 350, touches = TOUCHES, centre = () => ({ x: 0, y: 0 }),
+    rayonDoigt = 14, rayonSouris = 3, dureeRepos = 350, touches = TOUCHES, centre = () => ({ x: 0, y: 0 }), coupe = null,
   } = objet(options) ? options : {};
+  // (J2) le glisser droit est une coupe ; la Lame armée fait de tout glisser une coupe
+  const droitCoupe = () => objet(coupe) && typeof coupe.droit === 'function' && coupe.droit() === true;
+  const lameArmee = () => objet(coupe) && typeof coupe.armee === 'function' && coupe.armee() === true;
   let etat = 'repos';
   const contacts = new Map();   // les contacts suivis, deux au plus : id → { x, y, genre }, leur dernière position
   let appui = null;             // l'appui qui a ouvert le geste : { x, y, t, jeu, corps, long }
@@ -156,7 +168,12 @@ export function creerGestes(options) {
     if (!fini(x) || !fini(y) || (souris && bouton !== 0 && bouton !== 1 && bouton !== 2)) return;
     if (contacts.has(id)) lever(id, true);   // la fin du contact précédent s'est perdue : il est annulé
     if (contacts.size === 2) return;         // deux contacts au plus sont suivis
-    if (etat === 'repos' && souris && bouton !== 0) {   // bouton droit ou du milieu : la vue, d'où que l'on parte
+    if (etat === 'repos' && souris && bouton === 2 && droitCoupe()) {   // (J2) bouton droit : une coupe, d'où que l'on parte
+      appui = { x, y, t, jeu: jeuSouris, corps: false, long: false };
+      contacts.set(id, { x, y, genre });
+      etat = 'coupe';
+      emettre({ type: 'coupe:debut', x, y });
+    } else if (etat === 'repos' && souris && bouton !== 0) {   // bouton droit ou du milieu : la vue, d'où que l'on parte
       contacts.set(id, { x, y, genre });
       etat = 'vue';
       emettre({ type: 'vue:debut' });
@@ -186,10 +203,15 @@ export function creerGestes(options) {
     const dx = x - contact.x, dy = y - contact.y;
     contact.x = x; contact.y = y;
     if (etat === 'intention') emettre({ type: 'intention:bouge', x0: appui.x, y0: appui.y, x, y });
+    else if (etat === 'coupe') emettre({ type: 'coupe:bouge', x0: appui.x, y0: appui.y, x, y });
     else if (etat === 'vue') deplacer(dx, dy);
     else if (etat === 'lecture') emettre({ type: 'lecture:bouge', x, y });
     else if (etat === 'appui' && Math.hypot(x - appui.x, y - appui.y) >= appui.jeu) {   // le jeu se mesure depuis le point d'appui
-      if (appui.corps) {
+      if (lameArmee()) {   // (J2) Lame armée : le glisser est une coupe, d'où qu'il parte
+        etat = 'coupe';
+        emettre({ type: 'coupe:debut', x: appui.x, y: appui.y });
+        emettre({ type: 'coupe:bouge', x0: appui.x, y0: appui.y, x, y });
+      } else if (appui.corps) {
         etat = 'intention';
         emettre({ type: 'intention:debut', x: appui.x, y: appui.y });
         emettre({ type: 'intention:bouge', x0: appui.x, y0: appui.y, x, y });
@@ -211,6 +233,9 @@ export function creerGestes(options) {
     } else if (etat === 'intention' && !annule && Math.hypot(x - appui.x, y - appui.y) >= appui.jeu) {
       etat = 'repos';
       emettre({ type: 'intention:fin', x0: appui.x, y0: appui.y, x, y });
+    } else if (etat === 'coupe' && !annule) {
+      etat = contacts.size ? 'attente' : 'repos';
+      emettre({ type: 'coupe:fin', x0: appui.x, y0: appui.y, x, y });
     } else quitter(contacts.size ? 'attente' : 'repos');   // d'un pincement, le doigt qui reste ne fait plus rien
   }
 
