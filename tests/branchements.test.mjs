@@ -11,7 +11,8 @@
 //   - le plafond du trésor au prix de la carte qui attend son expression (décision 46).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { matiere, creerMonde } from '../src/logique/monde.js';
+import { matiere, creerMonde, avancer } from '../src/logique/monde.js';
+import { sceneReference } from '../src/logique/scenes.js';
 import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps, naitre } from '../src/logique/corps.js';
 import { placerCoeur, plafondCoeur } from '../src/logique/coeur.js';
@@ -67,12 +68,11 @@ test('décision 45 : parametresCellule est installé par installerRegles (point 
   assert.equal(estNeutre(monde, 'parametresCellule'), false, 'le point d\'appel porte la règle de l\'expression');
 });
 
-test('décision 45 : état neuf déclaré à sa valeur de chargement (cellules nées d\'exploratrice, fait 9, prise)', () => {
+test('décision 45 : état neuf déclaré à sa valeur de chargement (source du fait 9, prise)', () => {
   const { monde, org } = place(0);
-  assert.equal(org.etatJ2.explorees, 0, 'explorees : 0 à la création');
   assert.equal(org.etatJ2.evolution.exploration, 0, 'evolution.exploration : 0 à la création');
   assert.equal(org.etatJ2.prise, 0);
-  assert.equal(monde.travail.explorees, undefined, 'rien dans monde.travail');
+  assert.equal(monde.travail.exploration, undefined, 'rien dans monde.travail');
 });
 
 // une onde qui couvre tout le corps (deux jeux) fait le même tic que le jeu neuf écrit dans org.P (onde finie), et pas le
@@ -199,17 +199,19 @@ test('décision 45 : croissance.js — l\'Éclaireuse paie la cellule née d\'un
   assert.ok(Math.abs(f.monde.brule[0] - b0 - f.prix) <= 1e-12, 'brûlé au compte du monde');
   assert.ok(Math.abs(f.monde.chantier[0][f.j] - 0.5 * f.prix) <= 1e-12, 'le reste du chantier va à la neuve');
   assert.ok(Math.abs(matiere(f.monde, 0) - M0) <= 1e-12 * M0, 'matière exacte');
-  assert.equal(f.org.etatJ2.explorees, 1, 'une cellule née d\'une exploratrice');
 });
 
 test('décision 45 : transport.js — le chantier d\'une exploratrice de l\'Éclaireuse se remplit jusqu\'au double prix (elle bourgeonne encore)', () => {
-  const C = place(300), B = place(300);
+  // la place de référence sans joueur : aucune pointe n'est dirigée, toute naissance est celle d'une exploratrice
+  const seule = () => { const { monde, org } = sceneReference({ graine: 7, bruitLongueur: 0.15 }); for (let t = 0; t < 300; t++) avancer(monde); return { monde, org }; };
+  const C = seule(), B = seule();
   ondeFinie(B.org, jeuFabrique({ coutExploration: 2 }));
-  const e0 = B.org.etatJ2.explorees, c0 = C.org.etatJ2.explorees;
-  pas(B, 900); pas(C, 900);
-  assert.ok(C.org.etatJ2.explorees - c0 > 0, 'sauvage : des cellules naissent d\'exploratrices');
-  assert.ok(B.org.etatJ2.explorees - e0 > 0, 'Éclaireuse : des exploratrices bourgeonnent encore, au double prix');
-  assert.ok(B.org.etatJ2.explorees - e0 < C.org.etatJ2.explorees - c0, 'moins qu\'au prix simple');
+  const n0 = C.org.n;
+  assert.equal(B.org.n, n0);
+  for (let t = 0; t < 900; t++) { avancer(B.monde); avancer(C.monde); }
+  assert.ok(C.org.n > n0, `sauvage : le corps pousse (${n0} → ${C.org.n})`);
+  assert.ok(B.org.n > n0, `Éclaireuse : les exploratrices bourgeonnent encore, au double prix (${n0} → ${B.org.n})`);
+  assert.ok(B.org.n < C.org.n, 'moins qu\'au prix simple');
 });
 
 // ---- Charognard : détritus et flocons frais ----
@@ -273,16 +275,22 @@ test('décision 45 : coupe étrangère du joueur — la prise de la rivale compt
 test('décision 45 : fait 9 — une cellule née d\'une exploratrice sur un gisement en est la source ; la marque suit', () => {
   // la mère (5, 4) bourgeonne vers l'est, sur un gisement
   const s = mondeBourgeon(1.5);
-  s.monde.gisement[s.j] = 1; s.monde.reserve[0][s.j] = 3;
+  s.monde.gisement[s.j] = 1; s.monde.reserve[0][s.j] = 3; s.monde.etatJ2.lieu.marquesOffertes = [9];
   bourgeonner(s.monde);
   assert.equal(s.monde.proprio[s.j], 1);
   assert.equal(s.org.etatJ2.evolution.exploration, 1, 'une exploratrice seule a atteint un gisement');
   // dirigée : ce n'est pas une exploratrice
   const d = mondeBourgeon(1.5, null, 1);
-  d.monde.gisement[d.j] = 1; d.monde.reserve[0][d.j] = 3;
+  d.monde.gisement[d.j] = 1; d.monde.reserve[0][d.j] = 3; d.monde.etatJ2.lieu.marquesOffertes = [9];
   bourgeonner(d.monde);
   assert.equal(d.monde.proprio[d.j], 1);
   assert.equal(d.org.etatJ2.evolution.exploration, 0, 'pointe dirigée : pas le fait 9');
+  // un lieu qui n'offre pas le fait 9 (Éveil, les scènes du J1) : rien n'est compté (l'état du J1 reste celui du J1)
+  const n = mondeBourgeon(1.5);
+  n.monde.gisement[n.j] = 1; n.monde.reserve[0][n.j] = 3;
+  bourgeonner(n.monde);
+  assert.equal(n.monde.proprio[n.j], 1);
+  assert.equal(n.org.etatJ2.evolution.exploration, 0, 'fait 9 non offert : pas de compte');
   // la marque, en fin de pouls, dans un lieu qui offre le fait 9, après la ronde 1 (place de référence, structures
   // installées) : la source seule la donne
   const { monde: m, org } = place(60);

@@ -126,8 +126,7 @@ const NEUFS = [
   ['accusFlux', m => { m.organismes[1].etatJ2.accusFlux.depense = 1.5; }],
   ['cause d\'un jeton', m => { m.organismes[1].etatJ2.jetons[0].cause = 3; }],
   ['fin d\'état d\'un jeton', m => { m.organismes[1].etatJ2.jetons[1].fin = 60; }],
-  // (décision 45 : cellules nées d'une exploratrice, et celles nées sur un gisement, source du fait 9)
-  ['explorees', m => { m.organismes[1].etatJ2.explorees = 3; }],
+  // (décision 45 : cellules nées d'une exploratrice sur un gisement, source du fait 9)
   ['evolution.exploration', m => { m.organismes[1].etatJ2.evolution.exploration = 1; }],
 ];
 
