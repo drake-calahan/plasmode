@@ -36,10 +36,20 @@ export function graineBruit(monde, org, tick) {
 /** Bruit fixe de la cellule i pour la graine d'époque `g`, dans [0, 1) (16 bits). */
 export function bruitPointe(i, g) { return (hache(i, g) & 65535) / 65536; }
 
-/** Bloc d'inhibition latérale de la cellule i (une exploratrice au plus par bloc de `taille` × `taille` cellules). */
+/**
+ * Bloc d'inhibition latérale de la cellule i (une exploratrice au plus par bloc d'au plus `taille` × `taille` cellules).
+ * Pavage symétrique dans les deux axes (cahier du jalon 2, décision 44) : chaque moitié de la maille est pavée depuis son
+ * bord, la colonne (ou la ligne) du milieu d'une maille impaire est une bande à part ; l'image d'un bloc par x ↔ L − 1 − x
+ * ou y ↔ H − 1 − y est un bloc (avant, le pavage partait de x = 0 et ses bords n'avaient pas d'image : piste du biais de
+ * position, rapport du lot R, § 7). Numéro dans [0, nb_x·nb_y), nb = 2·ceil((L >> 1)/taille) + 1.
+ */
 export function blocDe(monde, i, taille) {
-  const L = monde.L, x = i % L, y = (i / L) | 0, nbx = ((L + taille - 1) / taille) | 0;
-  return ((y / taille) | 0) * nbx + ((x / taille) | 0);
+  const L = monde.L, H = monde.H, x = i % L, y = (i / L) | 0;
+  const nbx = 2 * ((((L >> 1) + taille - 1) / taille) | 0) + 1, nby = 2 * ((((H >> 1) + taille - 1) / taille) | 0) + 1;
+  const dx = 2 * x - (L - 1), dy = 2 * y - (H - 1);
+  const bx = dx < 0 ? (x / taille) | 0 : dx > 0 ? nbx - 1 - (((L - 1 - x) / taille) | 0) : nbx >> 1;
+  const by = dy < 0 ? (y / taille) | 0 : dy > 0 ? nby - 1 - (((H - 1 - y) / taille) | 0) : nby >> 1;
+  return by * nbx + bx;
 }
 
 /** Étape du tic : évaluation des pointes de chaque organisme (et l'essai du calcul de leur attrait : intention.js). */
