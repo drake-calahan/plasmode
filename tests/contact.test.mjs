@@ -14,7 +14,7 @@ import { placerCoeur } from '../src/logique/coeur.js';
 import { bourgeonner } from '../src/logique/croissance.js';
 import { matiereOrganisme } from '../src/logique/bilan.js';
 import { sceneContact } from '../src/logique/scenes.js';
-import { CONTACT } from '../src/logique/contact.js';
+import { CONTACT, etapeContacts } from '../src/logique/contact.js';
 
 const W = 60, H = 20;
 const voisines = (monde, i) => { const r = []; for (let d = 0; d < 8; d++) r.push(i + monde.voisin[d]); return r; };
@@ -55,17 +55,63 @@ test('J2-01 : les constantes du contact sont celles du cahier (γ, γM, φM, r0,
   assert.deepEqual({ ...CONTACT }, { gamma: 0.25, gammaM: 2, phiM: 0.3, r0: 1, kC: 0.1 });
 });
 
+/**
+ * Un état miroir (x ↔ 33 − x) à deux organismes, acte I, sur 34 × 15 : l'organisme 1 à l'ouest (x 9..16), le 2 son image
+ * (cellules créées dans l'ordre miroir) ; leurs fronts se touchent entre x = 16 et x = 17 sur y de 5 à 9 seulement (les
+ * cellules de front des lignes 3, 4, 10 et 11 manquent), cœurs en (11, 7) et (22, 7). Livre posé sur les cellules du front
+ * (F de 1,5 à 1,9 S/s), biomasse du front 0,2 (tenue 0,1 à s = 0) ; (16, 6) et (17, 6) maigres (0,09) : elles meurent au pas.
+ */
+function miroirContact() {
+  const monde = creerMonde({ largeur: 34, hauteur: 15, graine: 4 });
+  installerRegles(monde, { structures: false });
+  monde.etat.acte = 1;
+  const L = monde.L, a = creerCorps(monde, { nom: 'joueur', joueur: true }), b = creerCorps(monde, { nom: 'azur' });
+  for (let y = 3; y <= 11; y++) for (let x = 9; x <= 16; x++) {
+    if (x === 16 && (y < 5 || y > 9)) continue;
+    const v = 1 + 0.05 * x + 0.03 * y;
+    for (const [org, xx] of [[a, x], [b, 33 - x]]) {
+      const i = y * L + xx; naitre(monde, org, i, x === 16 ? (y === 6 ? 0.09 : 0.2) : v);
+      monde.phi[0][i] = 0.6 + 0.02 * x; monde.provision[0][i] = 0.3 * v;
+      if (x === 16) org.livre[i] = 1 + 0.1 * y;
+    }
+  }
+  placerCoeur(monde, a, 7 * L + 11); placerCoeur(monde, b, 7 * L + 22);
+  return { monde, orgs: [a, b] };
+}
+/** L'écart à la symétrie x ↔ 33 − x (34 × 15) : propriétaire, m, φ, réserves, sol, champ 21. */
+function asymetrie34(monde) {
+  let pire = 0;
+  const L = monde.L, ecart = (u, v) => Math.abs(u - v) / (1 + Math.abs(u));
+  for (let y = 0; y < monde.H; y++) for (let x = 0; x < L; x++) {
+    const i = y * L + x, j = y * L + 33 - x, p = monde.proprio[i], q = monde.proprio[j];
+    if ((p === 0 ? 0 : 3 - p) !== q || monde.contactN[i] !== monde.contactN[j]) return Infinity;
+    pire = Math.max(pire, ecart(monde.m[i], monde.m[j]), ecart(monde.phi[0][i], monde.phi[0][j]), ecart(monde.provision[0][i], monde.provision[0][j]),
+      ecart(monde.reserve[0][i], monde.reserve[0][j]), ecart(monde.contactPression[i], monde.contactPression[j]));
+  }
+  return pire;
+}
+
 test('J2-01 a : depuis un état miroir d\'un tic ≡ 0 où les corps se touchent, un tic de contact rend un état miroir à 1e-9', () => {
+  // la scène contact, option miroir : jusqu'au premier tic ≡ 0 d'après le premier contact, puis le tic de contact
   const { monde, orgs } = sceneContact({ miroir: true });
-  // jusqu'au premier tic ≡ 0 (mod 10) d'après le premier contact : l'état est alors miroir (b = 0, bruit nul, solveur à 1e-12)
   while (!(touche(monde, orgs[0]) && monde.tic % 10 === 1)) { avancer(monde); assert.ok(monde.tic < 1200, 'les corps se touchent avant 1 200 tics'); }
   assert.ok(asymetrie(monde) <= 1e-9, `état de départ miroir (${asymetrie(monde)})`);
-  const cede0 = cx(orgs[0]).cede[0] + cx(orgs[1]).cede[0], livre0 = orgs[0].livre.reduce((s, v) => s + v, 0);
+  const livre0 = orgs[0].livre.reduce((s, v) => s + v, 0);
   assert.ok(livre0 > 0, 'les cellules au contact ont mis de la demande au livre');
   avancer(monde);   // le tic ≡ 1 : forces, transferts, morts
-  assert.ok(cx(orgs[0]).cede[0] + cx(orgs[1]).cede[0] > cede0, 'le tic de contact a fait perdre de la matière');
+  assert.ok(monde.contactN.some(v => v !== 0), 'le champ 21 marque les cellules au contact');
   assert.ok(asymetrie(monde) <= 1e-9, `état d'après miroir à 1e-9 (${asymetrie(monde)})`);
   assert.ok(orgs[0].livre.every(v => v === 0) && orgs[1].livre.every(v => v === 0), 'livre remis à zéro');
+  // (dans la scène, les fronts miroir se mordent également : N_j = 0 à chaque cellule au contact, aucun transfert ; le cas
+  // fabriqué ci-dessous a des transferts et des morts, et le partage des mortes entre leurs voisines)
+  const s = miroirContact(), [a, b] = s.orgs;
+  assert.ok(asymetrie34(s.monde) <= 1e-12, 'état fabriqué miroir');
+  const mortes0 = a.etat.mortes;
+  etapeContacts(s.monde);
+  assert.ok(a.etatJ2.contact.cede[0] > 0 && b.etatJ2.contact.recu[0] > 0, 'le pas a transféré');
+  assert.equal(a.etat.mortes - mortes0, b.etat.mortes - mortes0, 'autant de mortes de chaque côté');
+  assert.ok(a.etatJ2.contact.mortes > 0, 'des cellules sont mortes au contact');
+  assert.ok(asymetrie34(s.monde) <= 1e-9, `état d'après miroir à 1e-9 (${asymetrie34(s.monde)})`);
 });
 
 test('J2-01 b : matière exacte à 1e-12 à chaque tic d\'un contact, avec le brûlé, les parts en réserve et la moitié au sol ; chaque organisme rend ses lignes', () => {
