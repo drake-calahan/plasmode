@@ -890,6 +890,33 @@ Cahier du jalon 2, § 3.10.5. Commande `{ type: 'rendre', org, structure }` (not
   une sortie nulle quand rendre refuserait. Il n'est pas écrit au champ 29 de la trame (rapport du lot 0a, au directeur).
 - **Paramètres** : `RENDRE` (parametres.js) = { tauM: 6, recyclage: 0.8 }, gelés, hors des paramètres d'organisme.
 
+### 3.14 La merci et Traiter (`traiter.js`, jalon 2, lot 0a tâche 7)
+
+Cahier du jalon 2, § 3.10.6 et § 3.10.7.
+
+- **Merci** (`evaluerMercis`, appelée par `etapeContacts` au tic ≡ 1, après la tenue et avant les transferts, sur l'état
+  figé de la phase 1) : pour chaque cœur (rang h) d'un organisme q et chaque attaquante o d'une autre souche, s'il existe
+  une voisine j de la cellule du cœur (8 voisines, pas ouvert, cellule de q) où N_j(o) = Σ_{i de o} f_ij − F_j > R_j
+  (f_ij = F_i/k_i, ou F_i sous le repli `force & 2` du contact), le compte de la paire monte de 1 ; sinon la ligne de
+  comptage est libérée. À 6, la merci court 180 tics : `fin` = tic + 180, `coeurAMerci { coeur, org, attaquant }`.
+- **État** : `monde.etatJ2.mercis`, 4 lignes `{ org, coeur, fin, attaquant, compte }` (org 0 : libre ; fin −1 : ligne de
+  comptage, non écrite au champ 28 de la trame). Sans ligne libre, une paire nouvelle attend. `tuerCoeur` tient le rang
+  des lignes quand un cœur quitte `coeurs[]` (rang −1 pour le cœur tué).
+- **Fin** (`finirMercis`, étape `lieu`) : une merci échue (tic ≥ fin) est levée (`merciLeve { coeur, org, attaquant }`) ;
+  une ligne dont le cœur est mort ou l'organisme vide est libérée, avec `merciLeve` si la merci était active.
+- **traiter** `{ org: o, cible: q, acte }` : un cœur vivant de q à merci de o (sinon 14) ; l'acte ouvert dans
+  `etatJ2.lieu.actes` (une liste vide ouvre les deux ; sinon 1) ; Épargner une souche déjà épargnée : 15. Un refus laisse
+  l'état intact.
+  - *Dévorer* : chaque cellule de q (tous corps) verse composition·m, stock mobile, réserve et chantier au sol de sa case
+    (`reserve`), richesse portée à 2 au moins, compté en `cumul.detritus` (L7) ; ses cœurs meurent avec leur cellule
+    (crochet `auDeces`, sans refuge), trésors au sol ; `devore { org, par }` ; `organismeMort` à la seconde ; les mercis où
+    q paraît sont libérées ; un Dévorer du joueur ajoute 1 à `observateur.devoresAPorter`.
+  - *Épargner* : Humeur de q = max(H + 3 ; 3) (cause `epargner`), Morsures de o sur q levées (`leverEpingle` : jeton
+    verrouillé 60 tics), `epargnee` = true, `epargne { org, par }`, merci de q par o libérée sans `merciLeve`.
+- **Marques de l'acte** : un Dévorer ou un Épargner du joueur lève `monde.travail.acteJoueur` (transitoire, rabattu au même
+  tic) ; l'étape `observateur` appelle alors `evaluerMarques` (faits 5 et 17) hors d'une fin de pouls.
+- **Rivale** : son Dévorer passe par la même commande (`rivales/rivale.js`) ; son Épargner reste dans `rivale.js`.
+
 ## 4. Les commandes (`commandes.js`)
 
 `soumettre(monde, commande)` : la commande ({ type, org, … }) s'applique au début du prochain tic (étape `commandes`,
@@ -939,7 +966,7 @@ entier de 1 au nombre d'organismes) et « organisme mort » (il n'a plus aucune 
 | `{ type: 'rendre', org, structure }` | J2 (cahier du jalon 2, § 3.4) : rend une branche (rendre.js, § 3.13) | « notion fermée » (rendre), « organisme inconnu », « organisme mort », « structure inconnue » (16), « cœur » (3) | — |
 | `{ type: 'pousser', org, epingle }` | J2 : la Poussée vers une épingle (poussee.js, souche) | « notion fermée » (poussee), « organisme inconnu », « organisme mort » | — |
 | `{ type: 'mordre', org, cible, x, y }` | J2 : la Morsure de l'organisme cible en (x, y) (souche) | « notion fermée » (morsure), « cible invalide » (soi-même, ou pas un organisme de la maille), « coordonnées invalides » | — |
-| `{ type: 'traiter', org, cible, acte }` | J2 : Dévorer ou Épargner l'organisme cible, acte 'devorer' ou 'epargner' (traiter.js, souche) | « notion fermée » (traiter), « cible invalide », « invalide » (acte) | — |
+| `{ type: 'traiter', org, cible, acte }` | J2 : Dévorer ou Épargner l'organisme cible, acte 'devorer' ou 'epargner' (traiter.js, § 3.14) | « notion fermée » (traiter, ou acte fermé dans le lieu), « cible invalide », « invalide » (acte), « pas à merci », « déjà épargnée » | — |
 | `{ type: 'exprimer', org, locus, allele }` | J2 : demande l'expression d'un allèle (evolution/, souche) | « notion fermée » (exprimer), « expression en attente » | — |
 | `{ type: 'pioche', org, carte }` | J2 : choisit une carte de la pioche (evolution/pioche.js, souche) ; ce n'est pas une notion : elle n'est reçue que pioche ouverte | « pas de pioche » (aucune pioche ouverte), « organisme inconnu », « organisme mort » | — |
 | `{ type: 'viser', org, x, y }` (commande de scène, `scenes.js`) | la cible unique du joueur scripté du prototype, qui remplace la précédente ; x < 0 : plus de cible ; elle n'est pas retirée quand le corps l'atteint | « notion fermée » (visee), « coordonnées invalides » (ni le mur ni la portée ne sont refusés) | — |
