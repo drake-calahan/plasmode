@@ -12,7 +12,7 @@
 // La racine du bandeau couvre la toile sans prendre les gestes (pointer-events: none) : seuls ses boutons, la feuille,
 // la question et les cartes les prennent, et ce qui tombe ailleurs va à la toile, que gestes.js écoute. Aucun bouton ne
 // prend le focus du clavier (Espace reste la pause, Tab la lentille).
-import { versEcran, versEcranDans, versMonde } from './camera.js';
+import { versEcran, versEcranDans, versMonde, cellule } from './camera.js';
 import { LOUPE_RAYON, LOUPE_FACTEUR, HAUTEUR_FEUILLE } from './controle.js';
 import { memeCible, ligneStructure, enScene, PUCES } from './selection.js';
 import { distancesCorps, gisementDe, tacheDe, jetonsVus, LOIN } from './vue-ecran.js';
@@ -27,7 +27,8 @@ import {
 import {
   ETIQUETTES, PAGE_JOUR_1, addition, additionCourte, tresor, delie, objectifAbrege, decompteVerrou, attentePouls, vitesse as texteVitesse,
   calibreDe, classeDe, nomStructure, phraseCause, feuilleEpingle, feuilleCoeur, feuilleStructure, feuilleFlocon, feuilleTache,
-  feuilleBilan, carteLecture, carteTitre, carteFin, lignePlanche, rnd,
+  feuilleBilan, carteLecture, carteTitre, carteFin, lignePlanche, rnd, ligneBiomasse, ligneConcentration, ligneStock,
+  ligneCalibre, ligneReste, LIGNE_CACHE, teteFlocon, queueFlocon, CLASSES, debutEpingle, duree, teteCalibre, queueCalibre, CALIBRES,
 } from './textes/eveil.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 
@@ -208,6 +209,10 @@ const FLUX_MIN = 1e-6, PAS_MAX = 200;
  * rang dans CALIBRES de son D), ou null si aucun flux n'entre dans la puce.
  */
 export function causeDe(vue, x, y) {
+  return causeDans(vue, x, y, {});
+}
+// causeDe, écrite dans `sortie` (`{ source, pas, calibre }`) : la feuille gardée d'une structure la relit à chaque image
+function causeDans(vue, x, y, sortie) {
   if (!dedans(vue, x, y)) return null;
   const W = vue.W, P = vue.proprio, V = vue.veines;
   let i = y * W + x, source = 'corps', pas = 0, frein = -1, hMax = -1, dFrein = 0;
@@ -237,7 +242,9 @@ export function causeDe(vue, x, y) {
     if (h > hMax) { hMax = h; frein = pas; dFrein = D; }
     i = suivante;
   }
-  return frein < 0 ? null : { source, pas: frein, calibre: calibreDe(dFrein) };
+  if (frein < 0) return null;
+  sortie.source = source; sortie.pas = frein; sortie.calibre = calibreDe(dFrein);
+  return sortie;
 }
 
 // Les distances d'écran du corps (distancesCorps), gardées pour la dernière trame lue : la carte de lecture les demande
@@ -262,27 +269,40 @@ function distanceA(vue, x, y) {
  * plus proche) ; sur une tache, `tache` porte sa classe et cette distance, et le reste est caché.
  */
 export function lectureDe(vue, x, y) {
+  const s = lectureDans(vue, x, y, {}, {}, {});
+  if (s !== null) s.reste = s.flocon !== null ? s.flocon.reste : null;
+  return s;
+}
+// lectureDe, écrite dans `s` (son flocon dans `f`, sa tache dans `t`), sans fermeture : la carte de lecture gardée la relit
+// à chaque trame (troisième contrôle du lot C, arbitrage 2 du 08/12 à 3 h 30)
+function lectureDans(vue, x, y, s, f, t) {
   if (!dedans(vue, x, y)) return null;
   const W = vue.W, i = y * W + x, V = vue.veines;
   if (vue.proprio[i] === PROPRIO_MUR) return null;
   let dMax = 0, q = 0;
-  const voir = (d, qm) => { const a = Math.abs(qm); if (d > dMax || (d === dMax && d > 0 && a > q)) { dMax = d; q = a; } };
   for (let k = 0; k < 4; k++) {
-    if (dedans(vue, x + ARETE_DX[k], y + ARETE_DY[k])) voir(V[i * VE_LARGEUR + VE_D + k], V[i * VE_LARGEUR + VE_QM + k]);
+    if (dedans(vue, x + ARETE_DX[k], y + ARETE_DY[k])) {
+      const d = V[i * VE_LARGEUR + VE_D + k], a = Math.abs(V[i * VE_LARGEUR + VE_QM + k]);
+      if (d > dMax || (d === dMax && d > 0 && a > q)) { dMax = d; q = a; }
+    }
     const nx = x - ARETE_DX[k], ny = y - ARETE_DY[k];
-    if (dedans(vue, nx, ny)) { const j = ny * W + nx; voir(V[j * VE_LARGEUR + VE_D + k], V[j * VE_LARGEUR + VE_QM + k]); }
+    if (dedans(vue, nx, ny)) {
+      const j = ny * W + nx, d = V[j * VE_LARGEUR + VE_D + k], a = Math.abs(V[j * VE_LARGEUR + VE_QM + k]);
+      if (d > dMax || (d === dMax && d > 0 && a > q)) { dMax = d; q = a; }
+    }
   }
-  const g = gisementDe(vue, i), t = g < 0 ? tacheDe(vue, i) : -1, G = vue.gisements, T = vue.taches;
-  const flocon = g < 0 ? null : {
-    reste: G[g * GI_LARGEUR + GI_RESTE], resteInitial: G[g * GI_LARGEUR + GI_RESTE_INITIAL], debit: G[g * GI_LARGEUR + GI_DEBIT],
-    tenu: tenuDe(G[g * GI_LARGEUR + GI_TENU_RAYON]) === 1, distance: distanceA(vue, G[g * GI_LARGEUR + GI_X], G[g * GI_LARGEUR + GI_Y]),
-  };
-  const tache = t < 0 ? null : { classe: T[t * TA_LARGEUR + TA_CLASSE], distance: distanceA(vue, T[t * TA_LARGEUR + TA_CX], T[t * TA_LARGEUR + TA_CY]) };
-  return {
-    biomasse: vue.cellules[i * CE_LARGEUR + CE_M], concentration: vue.phi[i], stock: vue.cellules[i * CE_LARGEUR + CE_STOCK],
-    calibre: dMax > 0 ? calibreDe(dMax) : -1, debit: dMax > 0 ? 6 * q : 0,
-    reste: flocon ? flocon.reste : null, cache: tache !== null, flocon, tache,
-  };
+  const g = gisementDe(vue, i), ta = g < 0 ? tacheDe(vue, i) : -1, G = vue.gisements, T = vue.taches;
+  if (g >= 0) {
+    f.reste = G[g * GI_LARGEUR + GI_RESTE]; f.resteInitial = G[g * GI_LARGEUR + GI_RESTE_INITIAL]; f.debit = G[g * GI_LARGEUR + GI_DEBIT];
+    f.tenu = tenuDe(G[g * GI_LARGEUR + GI_TENU_RAYON]) === 1; f.distance = distanceA(vue, G[g * GI_LARGEUR + GI_X], G[g * GI_LARGEUR + GI_Y]);
+  }
+  if (ta >= 0) { t.classe = T[ta * TA_LARGEUR + TA_CLASSE]; t.distance = distanceA(vue, T[ta * TA_LARGEUR + TA_CX], T[ta * TA_LARGEUR + TA_CY]); }
+  s.biomasse = vue.cellules[i * CE_LARGEUR + CE_M]; s.concentration = vue.phi[i]; s.stock = vue.cellules[i * CE_LARGEUR + CE_STOCK];
+  s.calibre = dMax > 0 ? calibreDe(dMax) : -1; s.debit = dMax > 0 ? 6 * q : 0;
+  // (le reste, nombre ou null, n'est pas écrit ici : un champ qui mêle les deux mettrait le nombre en boîte à chaque trame ;
+  // lectureDe l'ajoute, carteDans le lit sur le flocon)
+  s.cache = ta >= 0; s.flocon = g >= 0 ? f : null; s.tache = ta >= 0 ? t : null;
+  return s;
 }
 
 /**
@@ -368,6 +388,150 @@ export function carteDe(vue, lecture, camera, d) {
   if (x + CARTE_LARGEUR > L) x = px - DECALAGE_SOURIS - CARTE_LARGEUR;
   if (y + h > H) y = py - DECALAGE_SOURIS - h;
   return { lignes, x: Math.max(0, x), y: Math.max(0, y), l: CARTE_LARGEUR, h, loupe: null };
+}
+
+// La carte de lecture gardée (troisième contrôle du lot C, arbitrage 2 du 08/12 à 3 h 30) : les mêmes lignes que carteDe,
+// chacune gardée par la valeur qu'elle affiche (arrondie comme son texte l'arrondit), écrites dans une liste et un objet
+// repris ; une trame nouvelle qui ne change pas l'affichage ne fabrique aucune chaîne. (L'égalité avec carteDe est essayée
+// sur des trames réelles dans tests/hud.test.mjs.)
+// (les valeurs qui changent presque à chaque trame sont écrites d'avance, sur leur plage d'Éveil : biomasse de 0 à 200 %,
+// concentration de 0 à 10, Stock de 0 à 200 S, reste de 0 à 3 000 S ; au-delà, gardées par leur dernière valeur)
+const L_BIOMASSE = tableEntiers(n => ligneBiomasse(n / 100), 200), L_CONCENTRATION = tableEntiers(n => ligneConcentration(n / 100), 1000);
+const L_STOCK = tableEntiers(n => ligneStock(n / 10), 2000), L_RESTE = tableEntiers(ligneReste, 3000);
+// la ligne du calibre : son début par calibre écrit d'avance, son débit (dixièmes de 0 à 200 S par pouls) aussi
+const TETES_CALIBRE = CALIBRES.map((_, c) => teteCalibre(c)), QUEUES_CALIBRE = tableEntiers(n => queueCalibre(n / 10), 2000);
+const L_CALIBRE = memoire((c, n) => (c >= 0 ? TETES_CALIBRE[c] + QUEUES_CALIBRE(n) : ligneCalibre(-1, 0)));
+// le Vu d'un flocon : son début par classe et sa fin écrits d'avance ou gardés, le reste par la table ; un reste qui change
+// ne coûte que l'assemblage des trois morceaux
+const TETES_FLOCON = CLASSES.map((_, c) => teteFlocon(c)), QUEUE_FLOCON = memoire((debit, tenu) => queueFlocon(debit, tenu === 1));
+const L_FLOCON_VU = memoire((classe, reste, debit, tenu) => TETES_FLOCON[classe] + L_RESTE(reste) + QUEUE_FLOCON(debit, tenu));
+const L_FLOCON_POURQUOI = memoire(d => feuilleFlocon({ distance: d }).pourquoi);   // (les distances sont des cinquièmes : gardées telles quelles)
+const L_TACHE_VU = memoire(c => feuilleTache({ classe: c }).vu), L_TACHE_POURQUOI = memoire(d => feuilleTache({ distance: d }).pourquoi);
+const travailLecture = () => ({
+  s: { biomasse: 0.5, concentration: 0.5, stock: 0.5, calibre: 0, debit: 0.5, cache: false, flocon: null, tache: null },
+  f: { reste: 0.5, resteInitial: 0.5, debit: 0.5, tenu: false, distance: 0.5 }, t: { classe: 0, distance: 0.5 },
+  lignes: [], sortie: { lignes: null, x: 0.5, y: 0.5, l: 0, h: 0, loupe: null },
+  loupe: { cx: 0.5, cy: 0.5, rayon: 0, facteur: 0, x: 0.5, y: 0.5, pointille: true },
+});
+function carteDans(vue, lecture, camera, d, c) {
+  // (la cellule lue, sans objet neuf : celle de carteDe, Math.floor du point du monde ; hors de la maille, aucune carte)
+  const i = cellule(camera, lecture.x, lecture.y);
+  if (i < 0 || camera.largeur !== vue.W) return carteDe(vue, lecture, camera, d);
+  const x0 = i % vue.W, l = lectureDans(vue, x0, (i - x0) / vue.W, c.s, c.f, c.t);
+  if (!l) return null;
+  const L = c.lignes;
+  let n = 0;
+  L[n++] = L_BIOMASSE(Math.round(100 * l.biomasse)); L[n++] = L_CONCENTRATION(Math.round(100 * l.concentration)); L[n++] = L_STOCK(Math.round(10 * l.stock));
+  L[n++] = L_CALIBRE(l.calibre, l.calibre >= 0 ? Math.round(10 * l.debit) : 0);
+  if (l.cache) L[n++] = LIGNE_CACHE;
+  const f = l.flocon, t = l.tache;
+  if (!l.cache && f !== null) L[n++] = L_RESTE(Math.round(f.reste));
+  if (f !== null) { L[n++] = L_FLOCON_VU(classeDe(f.resteInitial), Math.round(f.reste) | 0, Math.round(f.debit) | 0, f.tenu ? 1 : 0); L[n++] = L_FLOCON_POURQUOI(f.distance); }
+  else if (t !== null) { L[n++] = L_TACHE_VU(t.classe); L[n++] = L_TACHE_POURQUOI(t.distance); }
+  tronquer(L, n);
+  let k = 0;
+  for (let a = 0; a < n; a++) k += Math.max(1, Math.ceil(L[a].length / SIGNES_PAR_LIGNE));
+  const h = 2 * MARGE_CARTE + LIGNE * k, LL = d.largeur, H = d.hauteur, px = lecture.x, py = lecture.y, o = c.sortie;
+  o.lignes = L; o.l = CARTE_LARGEUR; o.h = h;
+  if (lecture.doigt) {
+    const R = LOUPE_RAYON, haut = py - R - ECART_LOUPE - R >= 0;
+    const cx = borner(px, R, LL - R), cy = borner(haut ? py - R - ECART_LOUPE : py + R + ECART_LOUPE, R, H - R);
+    let x = cx + R + ECART;
+    if (x + CARTE_LARGEUR > LL) x = cx - R - ECART - CARTE_LARGEUR;
+    const lo = c.loupe;
+    lo.cx = cx; lo.cy = cy; lo.rayon = R; lo.facteur = LOUPE_FACTEUR; lo.x = px; lo.y = py;
+    o.x = Math.max(0, x); o.y = borner(cy - R, 0, H - h); o.loupe = lo;
+    return o;
+  }
+  let x = px + DECALAGE_SOURIS, y = py + DECALAGE_SOURIS;
+  if (x + CARTE_LARGEUR > LL) x = px - DECALAGE_SOURIS - CARTE_LARGEUR;
+  if (y + h > H) y = py - DECALAGE_SOURIS - h;
+  o.x = Math.max(0, x); o.y = Math.max(0, y); o.loupe = null;
+  return o;
+}
+
+// La question gardée : les mêmes choix que questionDe, dans une liste et des objets repris ; le texte de chaque choix est
+// gardé par son rang, sa cible (code : 8 × genre + classe ; genre 0 sol, 1 flocon, 2 tache) et l'âge en secondes affiché.
+function cibleCode(vue, x, y) {
+  const i = dedans(vue, x, y) ? y * vue.W + x : -1, g = gisementDe(vue, i);
+  if (g >= 0) return 8 + classeDe(vue.gisements[g * GI_LARGEUR + GI_RESTE_INITIAL]);
+  const t = tacheDe(vue, i);
+  return t >= 0 ? 16 + vue.taches[t * TA_LARGEUR + TA_CLASSE] : 0;
+}
+const GENRES_CIBLE = ['sol', 'flocon', 'tache'];
+// (le début de chaque choix, gardé par son rang et sa cible ; l'âge, écrit d'avance jusqu'à 20 minutes : un âge qui change
+// ne coûte que l'assemblage des deux morceaux)
+const DEBUTS_CHOIX = Array.from({ length: EP_LIGNES }, () => memoire((rang, code) => debutEpingle(GENRES_CIBLE[code >> 3], code & 7, rang)));
+const AGES = tableEntiers(secondes => duree(10 * secondes), 1200, EP_LIGNES);
+const TEXTES_CHOIX = Array.from({ length: EP_LIGNES }, (_, k) => memoire((rang, code, secondes) => DEBUTS_CHOIX[k](rang, code) + AGES(secondes, k)));
+const travailQuestion = () => ({ sortie: { texte: ETIQUETTES.question, annonce: ETIQUETTES.annonceVerrou, epingles: [] }, reserve: [], rangs: new Int32Array(EP_LIGNES) });
+function questionDans(vue, c) {
+  const E = vue.epingles, R = c.rangs, liste = c.sortie.epingles;
+  let n = 0;
+  for (let r = 0; r < EP_LIGNES; r++) {
+    const b = r * EP_LARGEUR;
+    if (E[b + EP_NUMERO] === VIDE) continue;
+    // rangée par t0 puis numéro (la plus ancienne d'abord), en place
+    let k = n++;
+    while (k > 0) {
+      const p = R[k - 1] * EP_LARGEUR;
+      if (E[p + EP_T0] < E[b + EP_T0] || (E[p + EP_T0] === E[b + EP_T0] && E[p + EP_NUMERO] < E[b + EP_NUMERO])) break;
+      R[k] = R[k - 1]; k--;
+    }
+    R[k] = r;
+  }
+  for (let k = 0; k < n; k++) {
+    const b = R[k] * EP_LARGEUR;
+    let o = c.reserve[k];
+    if (o === undefined) { o = { numero: 0, rang: 0, texte: '' }; c.reserve[k] = o; }
+    o.numero = E[b + EP_NUMERO]; o.rang = k + 1;
+    o.texte = TEXTES_CHOIX[k](k + 1, cibleCode(vue, E[b + EP_X], E[b + EP_Y]), Math.max(0, Math.floor((vue.tic - E[b + EP_T0]) / 10)));
+    liste[k] = o;
+  }
+  tronquer(liste, n);
+  return c.sortie;
+}
+
+// La signature d'une feuille : les valeurs qu'elle affiche, arrondies comme ses textes les arrondissent (écrites dans
+// `sig`, leur nombre rendu). Tant qu'elle ne change pas, la feuille gardée n'est pas refaite.
+const CAUSE = { source: 'corps', pas: 0, calibre: 0 };
+// (une fonction par genre : une seule fonction pour les quatre n'était pas optimisée et mettait en boîte chaque nombre lu)
+function signatureEpingle(vue, numero, sig) {
+  const r = ligneEpingle(vue, numero);
+  if (r < 0) { sig[0] = 0; return 1; }
+  const E = vue.epingles, b = r * EP_LARGEUR;
+  sig[0] = 1; sig[1] = cibleCode(vue, E[b + EP_X], E[b + EP_Y]); sig[2] = Math.max(0, Math.floor((vue.tic - E[b + EP_T0]) / 10)) | 0;
+  return 3;
+}
+function signatureStructure(vue, numero, t, sig) {
+  const r = ligneStructure(vue, numero, t);
+  if (r < 0) { sig[0] = 0; return 1; }
+  const S = vue.structures, b = r * ST_LARGEUR, debit = debitStructure(vue, r + 1), cause = causeDans(vue, S[b + ST_X], S[b + ST_Y], CAUSE);
+  sig[0] = 1; sig[1] = S[b + ST_TYPE]; sig[2] = Math.round(longueurDe(S[b + ST_ETAT])); sig[3] = debit === null ? -Infinity : Math.round(debit);
+  sig[4] = cause === null ? -1 : cause.source === 'flocon' ? 1 : 0; sig[5] = cause === null ? 0 : Math.round(cause.pas); sig[6] = cause === null ? 0 : cause.calibre;
+  return 7;
+}
+function signatureBilan(vue, sig) {
+  const B = vue.bilan;
+  sig[0] = B[BI_REVENU]; sig[1] = B[BI_ENTRETIEN]; sig[2] = B[BI_PERTES]; sig[3] = B[BI_ECHANGES]; sig[4] = B[BI_SURPLUS]; sig[5] = B[BI_ARRONDI]; sig[6] = B[BI_ECART];
+  for (let k = 0; k < LI_LARGEUR; k++) sig[7 + k] = vue.lignes[k];
+  return 7 + LI_LARGEUR;
+}
+function signatureCoeur(vue, rang, sig) {
+  const C = vue.coeurs, b = rang * CO_LARGEUR;
+  if (!(rang >= 0 && rang < CO_LIGNES) || C[b + CO_X] < 0) { sig[0] = 0; return 1; }
+  sig[0] = 1; sig[1] = Math.round(C[b + CO_TRESOR]) | 0; sig[2] = Math.round(C[b + CO_PLAFOND]) | 0; sig[3] = C[b + CO_REPU] & 1;
+  sig[4] = C[b + CO_FAIM] >= 3 ? 1 : 0; sig[5] = rnd(vue.bilan[BI_SURPLUS]) | 0;
+  return 6;
+}
+function signatureFeuille(vue, f, sig) {
+  switch (f.genre) {
+    case 'epingle': return signatureEpingle(vue, f.numero, sig);
+    case 'coeur': return signatureCoeur(vue, f.rang | 0, sig);
+    case 'structure': return signatureStructure(vue, f.numero, f.t, sig);
+    case 'bilan': return signatureBilan(vue, sig);
+    default: sig[0] = -1; return 1;
+  }
 }
 
 /**
@@ -542,10 +706,11 @@ function travailHud(m) {
       loupe: { x: 0.5, y: 0.5, cx: 0.5, cy: 0.5, rayon: 0.5, facteur: 0.5, plein: true },
       reserveEmergences: [],
       // les feuilles, la question, la rangée et la carte de lecture : refaites seulement quand leur trame ou leur état change
-      feuille: { vue: null, tic: -1, f: null, genre: '', numero: 0, rang: 0, t: 0, leve: false, valeur: null },
-      question: { vue: null, tic: -1, q: null, valeur: null },
-      puces: { vue: null, tic: -1, f: null, liste: null, n: -1, valeur: null },
-      lecture: { vue: null, tic: -1, x: NaN, y: NaN, doigt: false, cx: NaN, cy: NaN, echelle: NaN, L: NaN, H: NaN, valeur: null },
+      feuille: { vue: null, tic: -1, f: null, genre: '', numero: 0, rang: 0, t: 0, leve: false, valeur: null, sig: new Float64Array(32), n: 0, tampon: new Float64Array(32),
+        coeur: { genre: 'coeur', vu: [''], pourquoi: [''], decision: null } },
+      question: { vue: null, tic: -1, q: null, valeur: null, travail: travailQuestion() },
+      puces: { vue: null, tic: -1, f: null, liste: null, n: -1, valeur: null, sig: new Float64Array(2 * PUCES), ns: 0, tampon: new Float64Array(2 * PUCES) },
+      lecture: { vue: null, tic: -1, x: NaN, y: NaN, doigt: false, cx: NaN, cy: NaN, echelle: NaN, L: NaN, H: NaN, valeur: null, travail: travailLecture() },
     };
     TRAVAUX_HUD.set(m, t);
   }
@@ -556,32 +721,73 @@ const nouveauModele = () => ({
   temps: { pause: false, vitesse: '' }, lentille: { active: false, texte: ETIQUETTES.lentille },
   feuille: null, question: null, puces: [], carnet: null, lecture: null, loupe: null, emergences: [],
 });
-// la feuille de l'état f, gardée tant que la trame (vue, tic) et la cible de f ne changent pas
+// La feuille de l'état f, gardée tant que la cible de f et ce qu'elle affiche (signatureFeuille) ne changent pas : une trame
+// nouvelle la relit sans la refaire ; elle n'est refaite (feuilleDe) que quand son contenu change (troisième contrôle du lot C,
+// arbitrage 2 du 08/12 à 3 h 30).
 function feuilleGardee(c, vue, f) {
   if (!f) return null;
-  if (c.vue === vue && c.tic === vue.tic && c.f === f && c.genre === f.genre && c.numero === f.numero && c.rang === f.rang && c.t === f.t && c.leve === f.leve) return c.valeur;
-  c.vue = vue; c.tic = vue.tic; c.f = f; c.genre = f.genre; c.numero = f.numero; c.rang = f.rang; c.t = f.t; c.leve = f.leve;
+  const memeCible = c.f === f && c.genre === f.genre && c.numero === f.numero && c.rang === f.rang && c.t === f.t && c.leve === f.leve;
+  if (memeCible && c.vue === vue && c.tic === vue.tic) return c.valeur;
+  const sig = c.tampon, n = signatureFeuille(vue, f, sig);
+  c.vue = vue; c.tic = vue.tic;
+  if (memeCible && n === c.n) {
+    let pareil = true;
+    for (let k = 0; k < n && pareil; k++) pareil = sig[k] === c.sig[k];
+    if (pareil) return c.valeur;
+  }
+  c.f = f; c.genre = f.genre; c.numero = f.numero; c.rang = f.rang; c.t = f.t; c.leve = f.leve;
+  c.tampon = c.sig; c.sig = sig; c.n = n;
+  // la feuille du cœur (celle qu'on garde ouverte en jouant) : ses deux lignes gardées par leurs valeurs, dans un objet repris
+  if (f.genre === 'coeur' && sig[0] === 1) {
+    const o = c.coeur;
+    o.vu[0] = VU_COEUR(sig[1], sig[2], sig[3], sig[4]); o.pourquoi[0] = POURQUOI_COEUR(sig[5]);
+    return (c.valeur = o);
+  }
   return (c.valeur = feuilleDe(vue, f));
 }
+const VU_COEUR = memoire((tresor, plafond, repu, affame) => feuilleCoeur({ tresor, plafond, repu: repu === 1, faim: affame === 1 ? 3 : 0 }).vu);
+const POURQUOI_COEUR = memoire(surplus => feuilleCoeur({ surplus }).pourquoi);
+// la question, relue à chaque trame dans ses objets repris (questionDans)
 function questionGardee(c, vue, q) {
   if (!q) return null;
   if (c.vue === vue && c.tic === vue.tic && c.q === q) return c.valeur;
   c.vue = vue; c.tic = vue.tic; c.q = q;
-  return (c.valeur = questionDe(vue, q));
+  return (c.valeur = questionDans(vue, c.travail));
 }
+// la rangée de puces, gardée tant que la feuille, sa liste de puces et leurs noms (signaturePuces) ne changent pas
 function pucesGardees(c, vue, f, vide) {
   const l = f && Array.isArray(f.puces) ? f.puces : null;
   if (!l || l.length === 0) return vide;
-  if (c.vue === vue && c.tic === vue.tic && c.f === f && c.liste === l && c.n === l.length) return c.valeur;
-  c.vue = vue; c.tic = vue.tic; c.f = f; c.liste = l; c.n = l.length;
+  const meme = c.f === f && c.liste === l && c.n === l.length;
+  if (meme && c.vue === vue && c.tic === vue.tic) return c.valeur;
+  c.vue = vue; c.tic = vue.tic;
+  const sig = c.tampon, n = signaturePuces(vue, l, sig);
+  if (meme && n === c.ns) {
+    let pareil = true;
+    for (let k = 0; k < n && pareil; k++) pareil = sig[k] === c.sig[k];
+    if (pareil) return c.valeur;
+  }
+  c.f = f; c.liste = l; c.n = l.length; c.tampon = c.sig; c.sig = sig; c.ns = n;
   return (c.valeur = pucesRangee(vue, f));
+}
+// ce que nomme chaque puce : son genre (1 épingle, 2 cœur, 3 structure) et, pour une structure, son type et sa classe du
+// moment (−1 : disparue)
+function signaturePuces(vue, l, sig) {
+  const n = Math.min(l.length, PUCES);
+  for (let k = 0; k < n; k++) {
+    const p = l[k], structure = p.genre === 'structure';
+    const r = structure ? ligneStructure(vue, p.numero, p.t) : -1;
+    sig[2 * k] = p.genre === 'epingle' ? 1 : p.genre === 'coeur' ? 2 : structure ? 3 : 0;
+    sig[2 * k + 1] = r >= 0 ? vue.structures[r * ST_LARGEUR + ST_TYPE] : -1;
+  }
+  return 2 * n;
 }
 function lectureGardee(c, vue, l, camera, d) {
   if (!l) return null;
   if (c.vue === vue && c.tic === vue.tic && c.x === l.x && c.y === l.y && c.doigt === !!l.doigt && c.cx === camera.cx && c.cy === camera.cy
     && c.echelle === camera.echelle && c.L === d.largeur && c.H === d.hauteur) return c.valeur;
   c.vue = vue; c.tic = vue.tic; c.x = l.x; c.y = l.y; c.doigt = !!l.doigt; c.cx = camera.cx; c.cy = camera.cy; c.echelle = camera.echelle; c.L = d.largeur; c.H = d.hauteur;
-  return (c.valeur = carteDe(vue, l, camera, d));
+  return (c.valeur = carteDans(vue, l, camera, d, c.travail));
 }
 const AUCUNE_PUCE = Object.freeze([]);
 
@@ -725,7 +931,18 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   };
   // Poser le modèle n'alloue rien quand rien ne change (arbitrage du 08/12, J1-21) : un texte, un attribut, une place ou
   // une liste d'enfants ne s'écrit que s'il diffère de ce que l'élément porte déjà (gardé sur l'élément).
-  const poser = (e, texte) => { const t = texte ?? ''; if (e.texteHud !== t) { e.textContent = t; e.texteHud = t; } };
+  // Le texte est porté par un nœud de texte gardé, dont on réécrit `data` : textContent ferait un nœud neuf à chaque écriture
+  // (troisième contrôle du lot C, arbitrage 2 : les lignes d'un panneau changent presque à chaque trame). Sans
+  // createTextNode (un document réduit), textContent.
+  const poser = (e, texte) => {
+    const t = texte ?? '';
+    if (e.texteHud === t) return;
+    const n = e.noeudHud;
+    if (n !== undefined) n.data = t;
+    else if (typeof document.createTextNode === 'function') { e.textContent = ''; const m = document.createTextNode(t); e.appendChild(m); e.noeudHud = m; }
+    else e.textContent = t;
+    e.texteHud = t;
+  };
   const montrer = (e, oui) => { if (e.hidden === !!oui) e.hidden = !oui; };
   // Une place, côté par côté, au pixel entier : « 412px » vient d'une table écrite d'avance, alors qu'un nombre à virgule
   // ferait une chaîne neuve à chaque déplacement d'une puce. (Les nombres passent dans un objet : seuls, ils seraient mis
@@ -754,9 +971,16 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   const listeCle = (conteneur, cle, fabriquer) => { if (conteneur.cleHud === cle) return false; conteneur.cleHud = cle; conteneur.replaceChildren(...fabriquer()); return true; };
   const memesTextes = (a, b) => { if (a.length !== b.length) return false; for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) return false; return true; };
   const copieTextes = l => l.slice();
-  const fabriquerLignes = textes => textes.map(t => { const e = creer('div', 'ligne'); e.textContent = t; return e; });
-  const lignes = (conteneur, textes) => liste(conteneur, textes, memesTextes, copieTextes, fabriquerLignes);
-  const memesChoix = (a, b) => { if (a.length !== b.length) return false; for (let k = 0; k < a.length; k++) if (a[k].numero !== b[k].numero || a[k].texte !== b[k].texte) return false; return true; };
+  const fabriquerLignes = textes => textes.map(t => { const e = creer('div', 'ligne'); poser(e, t); return e; });
+  // des lignes de texte : au même nombre, chaque ligne est réécrite en place (seulement si son texte change) ; refaites
+  // seulement quand leur nombre change (troisième contrôle du lot C, arbitrage 2 : un panneau ouvert n'alloue rien)
+  const lignes = (conteneur, textes) => {
+    const enfants = conteneur.enfantsHud;
+    if (enfants !== undefined && enfants.length === textes.length) { for (let k = 0; k < textes.length; k++) poser(enfants[k], textes[k]); return false; }
+    const nouveaux = fabriquerLignes(textes);
+    conteneur.enfantsHud = nouveaux; conteneur.replaceChildren(...nouveaux);
+    return true;
+  };
   const memesPuces = (a, b) => { if (a.length !== b.length) return false; for (let k = 0; k < a.length; k++) if (a[k].k !== b[k].k || a[k].texte !== b[k].texte || a[k].ouverte !== b[k].ouverte) return false; return true; };
   const copieObjets = l => l.map(o => ({ ...o }));
   const VITESSE_BOUTON = memoire(t => t.replace(' → ', '\n→ '));
@@ -847,10 +1071,21 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     return j;
   });
   const fabriquerChoix = l => l.map(e => {
-    const numero = e.numero, c = bouton('choix', null, null, e.texte, () => controle.bouton('remplacer', numero));
-    c.setAttribute('data-epingle', String(numero));
+    const numero = e.numero, c = bouton('choix', null, null, undefined, () => controle.bouton('remplacer', numero));
+    c.setAttribute('data-epingle', String(numero)); c.numeroHud = numero;
+    poser(c, e.texte);
     return c;
   });
+  // les choix de la question : les mêmes épingles dans le même ordre, leurs textes réécrits en place ; refaits sinon
+  const choix = (conteneur, l) => {
+    const b = conteneur.choixHud;
+    let memes = b !== undefined && b.length === l.length;
+    for (let k = 0; memes && k < l.length; k++) memes = b[k].numeroHud === l[k].numero;
+    if (memes) { for (let k = 0; k < l.length; k++) poser(b[k], l[k].texte); return false; }
+    const nouveaux = fabriquerChoix(l);
+    conteneur.choixHud = nouveaux; conteneur.replaceChildren(...nouveaux);
+    return true;
+  };
   const fabriquerPuces = l => l.map(p => {
     const k = p.k, c = bouton('puce', null, null, p.texte, () => controle.bouton('puce', k));
     c.setAttribute('data-puce', String(k)); c.setAttribute('aria-pressed', String(p.ouverte));
@@ -890,7 +1125,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     if (m.question) {
       const q = m.question;
       poser(questionTexte, q.texte); poser(questionAnnonce, q.annonce);
-      liste(questionChoix, q.epingles, memesChoix, copieObjets, fabriquerChoix);
+      choix(questionChoix, q.epingles);
     }
     // la rangée de puces
     const P = m.puces;

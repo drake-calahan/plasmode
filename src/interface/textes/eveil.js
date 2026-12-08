@@ -182,10 +182,15 @@ export function phraseDistance(d) {
 const cibleEpingle = (cible, classe) => (cible === 'flocon' ? `flocon de classe ${CLASSES[classe] ?? CLASSES[0]}`
   : cible === 'tache' ? `tache ${CLASSES[classe] ?? CLASSES[0]}` : 'sol');
 
+/**
+ * Le début du Vu d'une épingle, jusqu'à son âge : « Cible : flocon de classe moyenne · âge » ; avec un rang (les choix de
+ * la question), « Cible 2 : … » (hud.js le garde et n'ajoute que l'âge, qui change chaque seconde).
+ */
+export const debutEpingle = (cible, classe, rang = 0) => `Cible${rang > 0 ? ` ${rang}` : ''} : ${cibleEpingle(cible, classe)} · âge `;
 /** La feuille d'une épingle : `{ cible: 'flocon' | 'tache' | 'sol', classe, age (tics), leve }` → { vu, pourquoi, decision }. */
 export function feuilleEpingle({ cible = 'sol', classe = 0, age = 0, leve = false } = {}) {
   return {
-    vu: `Cible : ${cibleEpingle(cible, classe)} · âge ${duree(age)}`,
+    vu: `${debutEpingle(cible, classe)}${duree(age)}`,
     pourquoi: leve ? ETIQUETTES.annonceVerrou : 'Son jeton est pris tant qu’elle tient.',
     decision: leve ? null : ETIQUETTES.lever,
   };
@@ -204,11 +209,14 @@ export function feuilleStructure({ t = 0, c = 0, longueur = 0, debit = null, cau
 }
 /** La feuille d'un flocon révélé : `{ reste, resteInitial, debit, tenu, distance }` ; aucun bouton. */
 export function feuilleFlocon({ reste = 0, resteInitial = 0, debit = 0, tenu = false, distance = 0 } = {}) {
-  return {
-    vu: `Flocon de classe ${CLASSES[classeDe(resteInitial)]} · reste ${entier(reste)} S · débit ${entier(debit)} S par pouls · ${tenu ? 'tenu' : 'pas tenu'}`,
-    pourquoi: phraseDistance(distance), decision: null,
-  };
+  return { vu: `${teteFlocon(classeDe(resteInitial))}${ligneReste(reste)}${queueFlocon(debit, tenu)}`, pourquoi: phraseDistance(distance), decision: null };
 }
+// Le Vu d'un flocon en trois morceaux (hud.js garde chacun par sa valeur : le reste change presque à chaque trame) :
+// « Flocon de classe moyenne · », « reste 104 S », « · débit 11 S par pouls · tenu ».
+/** Le début du Vu d'un flocon, d'après sa classe (rang dans CLASSES). */
+export const teteFlocon = classe => `Flocon de classe ${CLASSES[classe] ?? CLASSES[0]} · `;
+/** La fin du Vu d'un flocon : son débit du dernier pouls et s'il est tenu. */
+export const queueFlocon = (debit, tenu) => ` · débit ${entier(debit)} S par pouls · ${tenu ? 'tenu' : 'pas tenu'}`;
 /** La feuille d'une tache : `{ classe, distance }` ; aucun bouton. */
 export const feuilleTache = ({ classe = 0, distance = 0 } = {}) => ({ vu: `Tache ${CLASSES[classe] ?? CLASSES[0]} · reste caché`, pourquoi: phraseDistance(distance), decision: null });
 
@@ -217,12 +225,29 @@ export const feuilleTache = ({ classe = 0, distance = 0 } = {}) => ({ vu: `Tache
  * arête), debit (S par pouls), reste (null : aucun gisement), cache (sur une tache) }` → ses lignes.
  */
 export function carteLecture({ biomasse = 0, concentration = 0, stock = 0, calibre = -1, debit = 0, reste = null, cache = false } = {}) {
-  const lignes = [`biomasse ${entier(100 * biomasse)} %`, `concentration ${(Math.round(concentration * 100) / 100).toFixed(2).replace('.', ',')}`, `Stock ${decimal(stock)} S`];
-  lignes.push(calibre >= 0 ? `calibre ${CALIBRES[calibre]} · débit ${decimal(debit)} S par pouls` : 'calibre — · débit —');
-  if (cache) lignes.push('reste caché');
-  else if (reste !== null && reste !== undefined) lignes.push(`reste ${entier(reste)} S`);
+  const lignes = [ligneBiomasse(biomasse), ligneConcentration(concentration), ligneStock(stock), ligneCalibre(calibre, debit)];
+  if (cache) lignes.push(LIGNE_CACHE);
+  else if (reste !== null && reste !== undefined) lignes.push(ligneReste(reste));
   return lignes;
 }
+// Les lignes de la carte de lecture, une à une (hud.js les garde par la valeur qu'elles affichent : troisième contrôle du
+// lot C, arbitrage 2 du 08/12 à 3 h 30).
+/** « biomasse 63 % » (m, en part de la pleine biomasse). */
+export const ligneBiomasse = m => `biomasse ${entier(100 * m)} %`;
+/** « concentration 0,41 » (φ_S, deux décimales). */
+export const ligneConcentration = c => `concentration ${(Math.round(c * 100) / 100).toFixed(2).replace('.', ',')}`;
+/** « Stock 2,3 S » (res_S, une décimale). */
+export const ligneStock = s => `Stock ${decimal(s)} S`;
+/** « calibre veine · débit 0,7 S par pouls » (calibre : rang dans CALIBRES ; −1 : aucune arête). */
+export const ligneCalibre = (calibre, debit) => (calibre >= 0 ? `${teteCalibre(calibre)}${queueCalibre(debit)}` : 'calibre — · débit —');
+/** Le début de la ligne du calibre : « calibre veine · débit ». */
+export const teteCalibre = calibre => `calibre ${CALIBRES[calibre]} · débit `;
+/** La fin de la ligne du calibre : « 0,7 S par pouls ». */
+export const queueCalibre = debit => `${decimal(debit)} S par pouls`;
+/** « reste 299 S » (le reste d'un flocon révélé sous la cellule). */
+export const ligneReste = r => `reste ${entier(r)} S`;
+/** La ligne d'une tache : son reste est caché. */
+export const LIGNE_CACHE = 'reste caché';
 
 /** La flèche du cœur affamé (§ 1, 4) : « Cœur affamé → flocon » vers un flocon révélé, « Cœur affamé » ailleurs. */
 export const etiquetteFaim = versFlocon => (versFlocon ? `${ETIQUETTES.coeurAffame} → flocon` : ETIQUETTES.coeurAffame);

@@ -128,9 +128,11 @@ export function versEcranDans(c, x, y, p, k = 1) {
 
 /** L'indice `y · largeur + x` de la cellule sous un point de l'écran, ou −1 hors de la maille. */
 export function cellule(c, xEcran, yEcran) {
-  const p = versMonde(c, xEcran, yEcran);
-  if (!(p.x >= 0 && p.x < c.largeur && p.y >= 0 && p.y < c.hauteur)) return -1;   // NaN compris
-  return Math.floor(p.y) * c.largeur + Math.floor(p.x);
+  // (sans objet neuf : la carte de lecture la demande à chaque trame, troisième contrôle du lot C, arbitrage 2)
+  let x = c.cx + (xEcran - centreX(c)) / c.echelle, y = c.cy + (yEcran - centreY(c)) / c.echelle;
+  if (c.ondes) { const l = c.ondes.versLogique(x, y); x = l[0]; y = l[1]; }
+  if (!(x >= 0 && x < c.largeur && y >= 0 && y < c.hauteur)) return -1;   // NaN compris
+  return Math.floor(y) * c.largeur + Math.floor(x);
 }
 
 /** Une longueur de l'écran (pixels) en cellules. */

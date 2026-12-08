@@ -421,3 +421,61 @@ test('B2 : la puce d\'une première apparition évite les étiquettes de la toil
   const bouton = chercher(role(racine, 'emergences'), e => e.getAttribute('data-numero') === '7')[0];
   assert.equal(bouton.getAttribute('data-place'), apres.place);
 });
+
+// Troisième contrôle du lot C, arbitrage 2 du 08/12 à 3 h 30 : le modèle gardé (modeleHud avec `sortie`, relu à chaque trame
+// dans ses objets repris, ses lignes gardées par leurs valeurs) montre exactement ce que montre le modèle neuf (sans sortie,
+// fait par carteDe, questionDe, feuilleDe et pucesRangee), trame après trame, sur 300 trames réelles d'Éveil (graine 1,
+// journal de J1-01, tics 900 à 1 199), avec chaque panneau ouvert : la carte de lecture (doigt et souris, en plusieurs
+// points : un flocon, une tache, le corps, le sol), la question, la feuille de l'épingle, du cœur, d'une structure et du
+// bilan, et la rangée de puces.
+test('B2 : le modèle gardé d\'un panneau ouvert montre ce que montre le modèle neuf, sur 300 trames réelles', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { creerPartie, avancerPartie, prendreTrame, rendreTrame } = await import('../src/jeu/partie.js');
+  const lieu = JSON.parse(readFileSync(new URL('../src/logique/lieux/eveil.json', import.meta.url), 'utf8'));
+  const journal = JSON.parse(readFileSync(new URL('./donnees/j1-01-g1.json', import.meta.url), 'utf8')).journal;
+  const P = creerPartie(lieu, { graine: 1, journal });
+  avancerPartie(P, 900, { auDela: true });
+  const d = disposition(823, 707), cam = camera(), lire = creerLecteur();
+  const sorties = new Map(), points = [[411, 353], [300, 250], [520, 420], [600, 300], [200, 500], [450, 200]];
+  let vues = 0, ouverts = { lecture: 0, question: 0, epingle: 0, coeur: 0, structure: 0, bilan: 0 };
+  const comparer = (cle, etat, vue) => {
+    if (!sorties.has(cle)) sorties.set(cle, {});
+    const entree = { vue, etat, ligne: null, temps: vue.tic / 10, camera: cam, disposition: d, emergences: [], etiquettes: [] };
+    const garde = modeleHud(entree, sorties.get(cle)), neuf = modeleHud(entree);
+    const lignes = m => (m.lecture ? { lignes: [...m.lecture.lignes], x: m.lecture.x, y: m.lecture.y, h: m.lecture.h, loupe: m.lecture.loupe && { ...m.lecture.loupe } } : null);
+    assert.deepEqual(lignes(garde), lignes(neuf), `${cle}, tic ${vue.tic} : carte de lecture`);
+    assert.deepEqual(garde.question && { ...garde.question, epingles: garde.question.epingles.map(e => ({ ...e })) }, neuf.question, `${cle}, tic ${vue.tic} : question`);
+    assert.deepEqual(garde.feuille && { ...garde.feuille, vu: [...garde.feuille.vu], pourquoi: [...garde.feuille.pourquoi] }, neuf.feuille, `${cle}, tic ${vue.tic} : feuille`);
+    assert.deepEqual(garde.puces.map(p => ({ ...p })), neuf.puces, `${cle}, tic ${vue.tic} : puces`);
+    if (neuf.lecture) ouverts.lecture++;
+    if (neuf.question && neuf.question.epingles.length > 0) ouverts.question++;
+    if (neuf.feuille) ouverts[neuf.feuille.genre]++;
+  };
+  const etats = new Map();   // un état par panneau, gardé d'une trame à l'autre (comme celui du contrôle)
+  const etatDe = (cle, f) => { if (!etats.has(cle)) etats.set(cle, f()); return etats.get(cle); };
+  let prise = null;
+  while (vues < 300) {
+    avancerPartie(P, 1, { auDela: true });
+    const t = prendreTrame(P);
+    if (t === null) continue;
+    if (prise !== null) rendreTrame(P, prise.buffer);
+    prise = t;
+    const vue = lire.lire(t.buffer);
+    vues++;
+    for (const [k, [x, y]] of points.entries()) {
+      comparer(`doigt ${k}`, etatDe(`doigt ${k}`, () => ({ lecture: { x, y, doigt: true } })), vue);
+      comparer(`souris ${k}`, etatDe(`souris ${k}`, () => ({ lecture: { x, y, doigt: false } })), vue);
+    }
+    comparer('question', etatDe('question', () => ({ question: { x: 60, y: 52, typeAppel: 'etendue' } })), vue);
+    const E = vue.epingles;
+    if (E[0] >= 0) comparer(`épingle ${E[0]}`, etatDe(`épingle ${E[0]}`, () => ({ feuille: { genre: 'epingle', numero: E[0], rang: 0, leve: false, puces: [{ genre: 'epingle', numero: E[0] }] } })), vue);
+    comparer('cœur', etatDe('cœur', () => ({ feuille: { genre: 'coeur', rang: 0, leve: false, puces: [{ genre: 'coeur', rang: 0 }] } })), vue);
+    comparer('bilan', etatDe('bilan', () => ({ feuille: { genre: 'bilan', leve: false, puces: [] } })), vue);
+    const S = vue.structures;
+    if (S[0] >= 0) {
+      const numero = S[0], t = S[1] & 15;
+      comparer(`structure ${numero}`, etatDe(`structure ${numero}/${t}`, () => ({ feuille: { genre: 'structure', numero, t, rang: 0, leve: false, puces: [{ genre: 'structure', numero, t }, { genre: 'coeur', rang: 0 }] } })), vue);
+    }
+  }
+  for (const [nom, n] of Object.entries(ouverts)) assert.ok(n > 0, `aucun panneau ${nom} ouvert`);
+});

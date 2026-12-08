@@ -53,9 +53,23 @@ class Element {
   }
 }
 
-/** Un document factice : `createElement(tag)`, et `body`. */
+// Un nœud de texte : son texte (data), compté comme une écriture quand il change ; sans attribut ni enfant.
+class Texte {
+  constructor(data, document) {
+    this.nodeType = 3; this.ownerDocument = document; this.parentNode = null; this.children = []; this.hidden = false;
+    this.className = ''; this.ecritures = 0; this.texte = ''; this.valeur = String(data);
+  }
+  get data() { return this.valeur; }
+  set data(v) { this.valeur = String(v); this.ecritures++; }
+  get textContent() { return this.valeur; }
+  set textContent(v) { this.data = v; }
+  getAttribute() { return null; }
+  remove() { if (this.parentNode) this.parentNode.removeChild(this); }
+}
+
+/** Un document factice : `createElement(tag)`, `createTextNode(texte)`, et `body`. */
 export function creerDocument() {
-  const document = { createElement: tag => new Element(tag, document) };
+  const document = { createElement: tag => new Element(tag, document), createTextNode: t => new Texte(t, document) };
   document.body = new Element('body', document);
   return document;
 }

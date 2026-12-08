@@ -339,7 +339,9 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
       const b = choix[k] * EP_LARGEUR;
       centreDans(camera, P[b + EP_X], P[b + EP_Y], p);
       const o = objet(R.marques, marques, n++);
-      o.texte = RANGS[k]; o.ax = p.x; o.ay = p.y; o.x = p.x; o.y = p.y - RAYON_EPINGLE - HAUTEUR_ETIQUETTE / 2 - 2;
+      // (le rang posé au pixel entier : des nombres à virgule passés à la toile y seraient mis en boîte à chaque image ;
+      // troisième contrôle du lot C, arbitrage 2, la question ouverte)
+      o.texte = RANGS[k]; o.ax = p.x; o.ay = p.y; o.x = Math.round(p.x) | 0; o.y = Math.round(p.y - RAYON_EPINGLE - HAUTEUR_ETIQUETTE / 2 - 2) | 0;
       o.l = mesurer(o.texte) + 6; o.h = HAUTEUR_ETIQUETTE;
     }
   }
@@ -560,7 +562,9 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
       texte(r.texte, placer(Math.min(Math.max(r.x1, l / 2 + m), largeur - l / 2 - m), Math.max(r.y1 - 28, HAUTEUR_ETIQUETTE / 2 + m), l));
     }
     // le rang de chaque épingle dans « Remplacer quelle épingle ? »
-    for (let k = 0; k < s.marques.length; k++) { const m = s.marques[k]; texte(m.texte, placer(m.x, m.y, m.l)); }
+    // (posé par sa marque, aux pixels entiers, comme les nombres de Flux : la place de travail, faite de nombres à virgule,
+    // mettrait chacun en boîte à l'appel de la toile)
+    for (let k = 0; k < s.marques.length; k++) { const m = s.marques[k]; texte(m.texte, m); }
     // la lentille Flux
     if (s.etiquettes) for (let k = 0; k < s.etiquettes.posees.length; k++) { const e = s.etiquettes.posees[k]; texte(e.texte, e); }
     return s;
