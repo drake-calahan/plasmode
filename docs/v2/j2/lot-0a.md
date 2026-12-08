@@ -1201,3 +1201,112 @@ exprime. Le cahier la nomme au § 7.2, tâche 8.
 7. **Décision 45, non faite** : l'aperçu de Rétracter au champ 29, et le d_r recalculé par pouls.
 8. **J2-13, non fait** : l'essai de la correction au tic qui suit une mort par contact.
 9. **J2-43 f** : la trame doit être mesurée hors charge, au banc.
+
+## Stabilisation sur j2 (08/12, soir) — décision 52 : la souche par défaut
+
+Règle tenue (décision 52, § 0.10) : souche 1 pour tout organisme (`etatOrganismeJ2`, corps.js, inchangé) ; la scène, le
+lieu ou l'état fabriqué qui suppose une autre souche la pose lui-même. Refonte de montage seulement : aucun seuil changé,
+aucun essai sauté, affaibli, renommé ni retiré. Mesures sous charge (machine partagée, nice -n 19).
+
+### Relevé de départ (j2 à f31fea6)
+
+`npm test` en six tranches de fichiers (`nice -n 19 node --test <fichiers>`, chacune sous 3 minutes) : 129 fichiers,
+1 116 essais, 1 094 réussis, 22 échecs, 0 sauté, 0 à faire. Les montages que la décision nomme étaient déjà posés par des
+commits antérieurs de j2, et leurs essais sont verts au départ :
+
+| Cible de la décision 52 | Montage, commit | Essais (état au départ et à l'arrivée) |
+|---|---|---|
+| Scène contact : 2, ou 3 en miroir | `sceneContact` pose `souche2` (défaut 2, miroir 3, option), 4f5a265 ; essai bbc6c10 | J2-01 a, b, f, « souche touchée », « contact : un instantané pris entre deux pas de contact », « scène contact (second passage…) », J2-04 a et la variante au contact de J2-04 b : verts |
+| État fabriqué de contact.test | souche 3 posée par l'aide (bbc6c10) | idem |
+| Aide de coupe-etrangere : 2 | option `souche` de l'aide `scene`, J2-08 h joué avec `souche: 2` (c1c6027) | « J2-08 h : drapeaux E et C de la brèche » : vert |
+| Marques 17 et 5 | jouées sur `creerPartie({ scene: 'contact' })`, Azur de souche 2 par la scène (marques.test l'affirme) | « marques : faits 17 (Azur épargnée) et 5 (cœur dévoré) au tic de l'acte… » et « marques : faits 17 et 5 hors d'une fin de pouls… » : verts |
+| Adaptateur et pilote | peau-souches.test joué sur la scène contact | « adaptateur : toute cellule vivante passe au pilote… (champ 23) » et les trois « pilote : … » : verts |
+| États fabriqués d'Azur (traiter, coeur-tue, matiere-acte1, branchements, estimateurs, rivale, allocations-rivale, chauffe-corps.js) | `etatJ2.souche = 2` posé à la main | verts |
+
+### Ce que ce passage ajoute : duelMiroir
+
+Une scène supposait encore une autre souche sans la poser : **duelMiroir** (§ 2.2 ; J2-03, J2-04 b), un duel (Morsure,
+contact, merci, Dévorer ; victoire quand l'adversaire n'a plus de cellule) dont les deux organismes restaient de la
+souche 1. Deux organismes de même souche ne se touchent pas (`etrangere`, contact.js) : sonde
+`node <scratchpad>/duel-contact.mjs <souche2> 3000` (la scène, un Appel de chacun vers le centre, 3 000 tics) :
+
+| Souche de l'organisme 2 | Cellules voisines de l'autre corps (max) | `touchees` (1 ; 2) | Premier tic où 1 a touché |
+|---|---|---|---|
+| 1 (avant) | 9 | 0 ; 0 | jamais |
+| 3 (après) | 16 | 8 ; 2 | 850 |
+
+- Essai d'abord (ad9114d, tests/contact.test.mjs) : « duelMiroir (décision 52) : l'organisme 2 est de la souche 3, sans
+  règle propre ; un Appel de chacun vers le centre, ils se touchent », vu en échec (« l'organisme 2 : une souche étrangère
+  sans règle propre, 1 !== 3 »). Code (be9953e, src/logique/scenes.js) : `b.etatJ2.souche = 3` dans `sceneDuelMiroir`,
+  comme la scène contact en miroir (la règle d'Azur, souche 2, romprait la symétrie x ↔ 119 − x ; la souche 3 a les poids
+  de la souche sauvage dans `poidsRivale`, comme la souche 1). L'essai est vert après ; sa preuve par mutation est son
+  échec sur le code d'avant.
+- Essais qui jouent duelMiroir, rejoués après (accus-flux, apercus, chauffe-corps, fantome, formes-etat, ordre, rivale,
+  perf-j2) : mêmes résultats qu'au départ (J2-04 b vert ; rivale : les deux mêmes rouges ; perf-j2 : le même rouge).
+- `tools/symetrie.mjs --b 0 --sans-bruit --tolerance 1e-12` : sortie identique avant (copie à f31fea6) et après (premier
+  écart discret au tic 5, flottant au tic 8, 73 et 73 cellules à 600 tics ; les corps ne se touchent pas encore).
+- `tools/desopt.mjs --scene duelMiroir --tics 6000`, deux fois de chaque côté : à f31fea6, 3 puis 2 désoptimisations
+  (`ecrireStructures` vers 1 800 et 3 100, et une fois `etapeObjectifs` vers 5 000) ; après, 2 et 2. Le rouge de J2-43 b
+  reste celui de la décision 59 ; le troisième site est intermittent des deux côtés.
+
+### Audit des autres montages (laissés tels quels)
+
+- humeur.test, morsure.test, territoire.test, poussee.test : un second organisme nommé « azur » reste de la souche 1. Les
+  règles qu'ils essaient vont par numéro d'organisme (Humeur, couloir de Morsure par numéro, décision 56 ; territoire par
+  numéro, territoire.js), non par souche : ils ne supposent pas une autre souche. Verts.
+- Scènes du J1 à plusieurs organismes (sceneDeuxOrganismes, `mondeTrois` de lignes.test, aides.mjs) : acte 0, règles du
+  J1, donc souche 1 ; c'est ce que la décision 52 rétablit.
+- tools/biais-position.mjs : sa propre copie de la scène miroir, notions `appel` seules et « aucune commande à effet entre
+  eux » ; diagnostic du biais de position, non le duel. Non touché (au directeur, ci-dessous).
+
+### Les cibles qui restent rouges, et leur vraie cause
+
+- **J2-01 c** (« le bord capillaire a perdu 0 cellules en 10 pouls ») et **J2-01 d** (« le tronc a perdu 2 cellules »).
+  Sonde `node <scratchpad>/j201cd.mjs` (les deux essais rejoués avec l'organisme 2 de souche 2 puis 3) : c perd 0 cellule
+  dans les deux cas ; d perd 2 cellules en souche 2 et 3 en souche 3. La souche n'en est pas la cause : c'est l'échelle
+  de la perte du contact (décision 55, kC·(N − R) de l'ordre de 0,01 S/s), à recaler par le lot 0a.
+- **Rivale, deux essais** : « rivale : une rivale seulement … ≡ 2 (mod 10) (décision 44) » (« tics de décision
+  4,14,24,34 » : `etapeRivales` de regles.js décide encore l'organisme o au tic ≡ 2o) et « rivales : duelMiroir pose
+  sansTache = 1 pour tous ses gisements (décision 44) » (« gisement 1 : 0 !== 1 » : scenes.js ne le pose pas). Cause :
+  le code de la décision 44, non la souche ; hors de ce point.
+
+### npm test avant et après (mêmes six tranches, nice -n 19, sous charge)
+
+- Avant (f31fea6) : 1 116 essais, 1 094 réussis, 22 échecs. Après (be9953e) : 1 117 essais (l'essai neuf), 1 095 réussis,
+  22 échecs. Les 22 noms sont les mêmes, un pour un (`diff` des deux listes sans les durées : aucune ligne) ; aucun essai
+  ajouté aux échecs. `npm run verifier` : « vérification : 162 fichiers, syntaxe correcte ».
+- Les 22 (dont les 4 de la dette du J1, décision 31) :
+- `tests/apercus-cartes.test.mjs` : « fantôme de carte : la trame republiée pendant le calcul montre la progression au champ 30 (décision 47) »
+- `tests/arene.test.mjs` : « arène : le journal enregistré de la graine 1 de J1-01 se rejoue à l'identique (empreintes de chaque minute, issue) »
+- `tests/branchements.test.mjs` : « décision 45 : largeur du front, bloc et inertie de la cellule (pointes, transport) — Nappe, Filamenteuse, Éclaireuse »
+- `tests/coeur-repu.test.mjs` : « cœur repu : partie de référence, graine 1, plafond 15 S : le cœur de départ est vivant au tic 12 000, et la cellule d'un cœur repu vise au moins pEmpreinte »
+- `tests/contact.test.mjs` : « J2-01 c : une veine de D ≥ 0,25·Dmax sous Morsure contre un bord capillaire : le bord perd au moins 1 cellule par pouls en moyenne sur 10 pouls »
+- `tests/contact.test.mjs` : « J2-01 d : capillaire sous Morsure contre une veine de classe tronc (100 ≤ D < 900) : le tronc ne perd aucune cellule en 20 pouls »
+- `tests/coupe.test.mjs` : « émergence : la coupe d'une vraie boucle est contournée, celle d'un pont ne l'est pas, sur le même instantané (5 graines) »
+- `tests/coupe.test.mjs` : « émergence : une coupe de tronc est contournée s'il existe une boucle (partie de référence, coupe à 420 s, 5 graines) »
+- `tests/delie.test.mjs` : « délié : scène de la contre-épreuve (référence, graine 2, coupe au tic 4 200 de (56, 38) à (56, 42)) : le délié de 31 cellules sur le gisement 1 reçoit son cœur provisoire »
+- `tests/emergence.test.mjs` : « émergence : l'exploration sans cible reste clairsemée, graine par graine comme le prototype (boîte ronde sans joueur, 600 s ; pointes du délié dégelées, delieGele = 0) »
+- `tests/emergence.test.mjs` : « émergence : famine, à +180 s, le tiers lointain survit au plus comme le proche dans chaque graine, et 0,03 au moins sous lui en moyenne (graines 1 à 5) »
+- `tests/emergence.test.mjs` : « émergence : famine, à +180 s, le tiers lointain survit au plus comme le proche dans chaque graine, et 0,03 au moins sous lui en moyenne (graines 1 à 20) »
+- `tests/jumelle.test.mjs` : « restaurerPartie : un état de versionEtat 1 (J1, Éveil) se relit ; les champs absents prennent leur valeur de chargement »
+- `tests/lignes.test.mjs` : « J1-04a : 600 s, 3 organismes, K = 3 (graine 2, un gisement de chaque nutriment près de chaque corps) : à chaque tic, l'invariant de chaque nutriment, l'identité du transport et le recalcul de chaque ligne tiennent à 1e-12 »
+- `tests/marques.test.mjs` : « marques : fait 9, une exploratrice seule atteint un gisement (le compte des cellules nées d'exploratrice sur un gisement) ; 0 ne suffit pas »
+- `tests/perf-j2.test.mjs` : « J2-43 b : aucune désoptimisation après le 1 000e tic sur les scènes contact et duelMiroir (6 000 tics) »
+- `tests/rendre.test.mjs` : « J2-06 : branche synthétique de cellules à m = 1 sans flux — part rendue au corps en 180 tics : 0,8 × (1 − e^−3) = 0,760 à 0,01 près »
+- `tests/rendre.test.mjs` : « J2-06 : résorption de la même branche, sans Rétracter : 0,6 × (1 − e^−3) = 0,570 à 0,01 près en 180 tics »
+- `tests/rivale.test.mjs` : « rivales : duelMiroir pose sansTache = 1 pour tous ses gisements (décision 44) »
+- `tests/rivale.test.mjs` : « rivale : une rivale seulement (souche d'Azur ou drapeau rivale) ; toutes les rivales décident au même tic, ≡ 2 (mod 10) (décision 44) »
+- `tests/tresor-croissance.test.mjs` : « tresor-croissance : Éveil avec la Poussée ouverte et demandée à chaque fin de pouls, partTresor = poussee / construit »
+- `tests/tresor.test.mjs` : « trésor : à deux nutriments, le cœur prélève chacun pour lui-même ; à 600 s, le trésor atteint au moins la base de non-régression prise à 05807ab (graines 1 à 3) »
+
+### Au directeur
+
+1. **duelMiroir, souche 3** : la décision 52 ne nomme pas duelMiroir ; je l'y ai lue (un duel suppose deux souches, sinon
+   ni contact, ni merci, ni Dévorer). Proposition : garder 3 (sans règle propre, symétrique), comme la scène contact en
+   miroir. Autre choix possible : une option `souche2` comme celle de la scène contact.
+2. **Biais de position** : p(ouest) de la décision 53 (99/200) est mesuré par tools/biais-position.mjs sur une scène
+   miroir sans contact entre les corps ; il n'est pas touché par ce changement. J2-03 (lot L) se mesurera sur duelMiroir,
+   où le contact joue désormais. Proposition : L mesure J2-03 tel quel ; si l'écart dépasse [40 %, 60 %], la bissection
+   reprend avec le contact.
+3. Les états fabriqués qui nomment « azur » un organisme de souche 1 (humeur, morsure, territoire, poussee) : proposition,
+   les laisser ; leurs règles vont par numéro d'organisme.
