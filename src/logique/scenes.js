@@ -476,6 +476,10 @@ export function sceneDuelMiroir({ graine = 1, bruitLongueur = 0.15, regles = {},
     fiche.initial += 88; fiche.reste += 88;
   }
   recalculerOdeur(monde);
+  // décision 44 du directeur (§ 0.9) : aucun gisement n'a de tache floue (les taches, tirées du numéro du gisement, ne
+  // sont pas symétriques x ↔ 119 − x, et le flair des rivales les vise)
+  const st = monde.etatJ2.sansTache;
+  for (let n = 1; n < st.length; n++) st[n] = 1;
   const a = creerCorps(monde, { nom: 'joueur', joueur: true, surcharges }), b = creerCorps(monde, { nom: 'azur', surcharges });
   // décision 52 du directeur (§ 0.10) : souche 1 par défaut ; un duel suppose deux souches (deux organismes de même souche
   // ne se touchent pas : ni contact, ni Morsure qui morde, ni merci) ; comme la scène contact en miroir, l'organisme 2 est
