@@ -248,7 +248,11 @@ export function couperEtranger(monde, c) {
         }
       }
     }
+    // (décision 45 : le S des cellules qu'une coupe du joueur ôte à une rivale, ses détritus, compte à la prise de la
+    // rivale, § 3.10.6)
+    const d0 = cib.etat.cumul.detritus[0];
     cellules = couperSegment(monde, cib, x0, y0, x1, y1, cib.P.rayonCoupe, 1, tStar);
+    if (org.joueur && !cib.joueur) cib.etatJ2.prise += cib.etat.cumul.detritus[0] - d0;
     publier(monde, 'coupe', { org: q, cellules, x0, y0, x1, y1, partiel, attaquant: o });
     cicatriser(monde, cellules);
   }
