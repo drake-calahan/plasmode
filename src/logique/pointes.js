@@ -62,7 +62,7 @@ export function evaluerPointes(monde) {
 function pointesOrganisme(monde, org) {
   const n = org.n; if (n === 0) return;
   const P = org.P, tick = monde.tic, liste = org.liste, attrait = org.attrait, id = org.id;
-  const { mur, proprio, voisin, pasX, pasY, odeur, mucus, gisement, front, score, bdir, dirige, dir, K, ne } = monde;
+  const { mur, proprio, voisin, pasX, pasY, odeur, mucus, gisement, front, score, bdir, dirige, dir, K, ne, rendue } = monde;
   const reserve = monde.reserve;
   const wF = P.wNourriture, wO = P.wOdeur, wS = P.wMucus, wB = P.wBruit, wI = P.wInertie, sBloc = P.mucusBloquant;
   const wI2 = 0.5 * wI, wIm = -wI;   // (calculés une fois : un bras de condition sans calcul ne désoptimise rien)
@@ -101,7 +101,8 @@ function pointesOrganisme(monde, org) {
     }
     // aucune voisine admise, ou deux à égalité exacte de la meilleure note : aucune n'est choisie ce tic
     if ((best < -1e8) | (egal === 1)) { front[i] = 0; continue; }
-    front[i] = 1; score[i] = best; bdir[i] = bd; dirige[i] = attrait[i + voisin[bd]] > 0 ? 1 : 0;
+    // (une cellule d'une branche rendue n'est jamais une pointe : rendre.js, § 3.10.5)
+    front[i] = rendue[i] === 0 ? 1 : 0; score[i] = best; bdir[i] = bd; dirige[i] = attrait[i + voisin[bd]] > 0 ? 1 : 0;
   }
 }
 
@@ -109,7 +110,7 @@ function pointesOrganisme(monde, org) {
 function pointesCap(monde, org) {
   const n = org.n; if (n === 0) return;
   const P = org.P, tick = monde.tic, liste = org.liste, attrait = org.attrait, id = org.id;
-  const { mur, proprio, voisin, pasX, pasY, odeur, mucus, gisement, front, score, bdir, dirige, K, ne, capX, capY, ecart } = monde;
+  const { mur, proprio, voisin, pasX, pasY, odeur, mucus, gisement, front, score, bdir, dirige, K, ne, capX, capY, ecart, rendue } = monde;
   const reserve = monde.reserve;
   const wF = P.wNourriture, wO = P.wOdeur, wS = P.wMucus, wB = P.wBruit, sBloc = P.mucusBloquant;
   const g = graineBruit(monde, org, tick);
@@ -166,6 +167,6 @@ function pointesCap(monde, org) {
       egal = mieux ? 0 : pareil ? 1 : egal; bd = mieux ? d : bd; bSc = mieux ? sc : bSc; bE = mieux ? v : bE;
     }
     if ((bd < 0) | (egal === 1)) { front[i] = 0; continue; }
-    front[i] = 1; score[i] = bSc; bdir[i] = bd; dirige[i] = attrait[i + voisin[bd]] > 0 ? 1 : 0;
+    front[i] = rendue[i] === 0 ? 1 : 0; score[i] = bSc; bdir[i] = bd; dirige[i] = attrait[i + voisin[bd]] > 0 ? 1 : 0;
   }
 }

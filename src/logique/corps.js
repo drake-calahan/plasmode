@@ -6,7 +6,7 @@
 // aucune.
 
 import { champ, champOrganisme, compte, aLaNaissance, apresRestauration, ajouter, retirer, arete, ouverte, creerOrganisme, variables, listeObjets, ORGANISMES_MAX } from './monde.js';
-import { parametres } from './parametres.js';
+import { parametres, RENDRE } from './parametres.js';
 import { deposerDetritus } from './sol.js';
 import { nouveauJeton, JETONS_ACTE_I } from './intention.js';
 
@@ -332,6 +332,7 @@ export function installerEtatJ2(monde) {
   champ(monde, 'contactN', { type: Uint8Array, vivant: false, j2: true });              // N du contact (§ 3.10.1)
   champ(monde, 'cicatrice', { type: Uint16Array, vivant: false, j2: true });            // fin de la cicatrice (tic, modulo)
   champ(monde, 'entaillee', { type: Uint8Array, par: 'arete', vivant: false, j2: true }); // arête entaillée (§ 3.10.3)
+  champ(monde, 'rendue', { type: Uint8Array, j2: true });                              // cellule d'une branche rendue (§ 3.10.5) ; 0 à sa mort
   champOrganisme(monde, 'humeur', { type: Int8Array, taille: 1, j2: true });           // envers l'organisme 1
   champOrganisme(monde, 'livre', { j2: true });                                         // sur ses cellules (§ 3.10.11)
   champOrganisme(monde, 'couloir', { type: Uint8Array, j2: true });                    // couloirs de Morsure : bit q, souche visée (§ 3.10.3)
@@ -399,7 +400,8 @@ export function leguer(monde, org, i, ecrire) {
   // pas ; une voisine qui meurt au même tic non plus)
   let nb = 0;
   for (let d = 0; d < 8; d++) { const j = i + voisin[d]; nb += (proprio[j] === id) & ouverte(monde, i, d) & (mourante[j] === 0); }
-  const seule = nb === 0, P = org.P, mi = monde.m[i], vi = monde.vol[i], recy0 = P.recyclage, recy = seule ? 1 : recy0;
+  // (une cellule d'une branche rendue meurt avec le recyclage de Rendre, 0,8 : cahier du jalon 2, § 3.10.5)
+  const seule = nb === 0, P = org.P, mi = monde.m[i], vi = monde.vol[i], recy0 = monde.rendue[i] === 1 ? RENDRE.recyclage : P.recyclage, recy = seule ? 1 : recy0;
   const cumul = org.etat.cumul, rDet = monde.etat.regles.richesseDetritus, delie = monde.tDelie[i] >= 0;
   for (let k = 0; k < K; k++) {
     const bio = P.composition[k] * mi, stock = (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.phi[k][i];

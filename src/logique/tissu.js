@@ -29,7 +29,7 @@ export function ajusterTissu(monde) {
 function tissuOrganisme(monde, org) {
   const n = org.n; if (n === 0) return;
   const P = org.P, dt = monde.dt, K = monde.K, liste = org.liste, cu = org.etat.cumul;
-  const { m, cible, usage, sat, vol, gisement, tDelie } = monde, T = monde.travail, sup = T.sup, dmx = T.dmx, imx = T.imx;
+  const { m, cible, usage, sat, vol, gisement, tDelie, rendue } = monde, T = monde.travail, sup = T.sup, dmx = T.dmx, imx = T.imx;
   const bo = T.bruleOrg, base = org.id * K;   // le brûlé de l'organisme (versé à monde.brule par ajusterTissu)
   const kM = dt / P.tauTissu, use0 = P.usage0, useH = P.usageDemi, kGa = P.kGaine, qGa = P.qGaine;
   const pV = P.pVeine, Dprot = P.Dprotege, DprotH = P.DprotegeDemi, pI = P.pEmpreinte, mAlim = P.mNourrie;
@@ -56,8 +56,11 @@ function tissuOrganisme(monde, org) {
       for (let k = 0; k < K; k++) if ((gisement[i] !== 0) & (monde.reserve[k][i] > 0)) nourrie = true;
       if (nourrie) t = mAlim;
     }
-    cible[i] = t;
-    if (t < mi) {
+    // une cellule d'une branche rendue (rendre.js) : mC = 0, et sa fonte (fonteRendre, appelée par ajusterTissu
+    // après cette boucle) remplace la résorption
+    const ri = rendue[i];
+    cible[i] = ri === 0 ? t : 0;
+    if ((t < mi) & (ri === 0)) {
       // (point d'appel facteurEntretien du J2 : attrition du territoire, lampe ; appelé seulement s'il n'est pas neutre)
       const dm = facteur !== null ? (mi - t) * kM * facteur(monde, i) : (mi - t) * kM; mi -= dm;
       for (let k = 0; k < K; k++) {
