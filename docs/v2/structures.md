@@ -1125,3 +1125,29 @@ D'où viennent les passes longues qui restent :
   0,00 ; vie moyenne des troncs jeu 136 → 75 s, obstacle 126 → 96 s. Les durées de D5 ne changent pas.
 - R3 : `tools/stabilite-structures.mjs` relève les retours (`releveRetours`, garde `principal`).
 - R2 : défaut ouvert, voir `docs/v2/j2/lot-0b.md`.
+
+### 13.5 R2 : la copie des attributs d'une piste (`suivi.js`, `lier`)
+
+L'essai de zéro allocation de la passe échouait par intermittence (11 fois sur 30 sous charge à `06c842d`) : une suite de
+passes à 176 octets, dès la passe 448 de la partie de l'essai, deux passes après la naissance de deux Veines en déclin.
+176 octets, ce sont les 11 attributs (`NA`) d'une observation, mis en boîte un à un : `lier` copiait `X.cA` (décimaux)
+dans `org.structPistes`, et l'interpréteur met en boîte chaque décimal qu'il lit d'un `Float64Array`. Selon l'ordre des
+compilations en tâche de fond (donc la charge), le moteur avait ou non compilé `lier` à part ; quand il ne l'avait ni
+compilée ni intégrée à l'appelant, la copie passait par l'interpréteur. La copie se fait maintenant par mots de 16 bits
+(`X.cA16`, et une vue `Uint16Array` de `structPistes` gardée par numéro d'organisme dans `X.vuesPistes`) : des entiers
+que tout étage du moteur lit sans boîte. L'essai `R2 : la passe n'alloue rien après la 300e même quand le moteur ne
+compile pas la copie des attributs (lier)` le rend déterministe : `--turbo-filter=-lier` interdit la compilation de
+`lier` ; avant la correction, 126 passes sur 261 allouaient (46 288 octets).
+
+Reste, **déjà présent à la base `1b9b754`** : une suite de passes à 16 ou 32 octets (un ou deux nombres mis en boîte),
+de la passe 407 à la passe 514 environ, une partie sur 20 à 40 sous charge (rapport du lot, section « Corrections après
+contre-épreuve »). Sa cause n'est pas trouvée.
+
+### 13.6 Replis en option (`replis.js`)
+
+`appelsReplis({ echangeTournant, veines })` rend les fonctions des points d'appel `departOnde` et `bornesVeines` (§ 3.11
+du cahier du jalon 2) pour `installerRegles({ appels })` ; une option éteinte n'y met rien (le monde est celui du J1, au
+bit près). `veines` : Dmax 1 200 et Qh 3. `echangeTournant` : aux pouls pairs du cœur de départ l'onde part du cœur ;
+aux pouls impairs, du centre du gisement relié de rang ⌊pouls/2⌋ mod n (gisements non épuisés dont le centre est une
+cellule de l'organisme reliée au cœur par des arêtes de conductance positive, par numéro croissant). Les options `moyeu`
+et `etalee` ne sont pas codées (rapport du lot).
