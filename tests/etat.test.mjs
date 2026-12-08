@@ -281,6 +281,10 @@ const exclu = chemin => {
   if (chemin === 'etatJ2.sansTache') return null;
   // les lignes de cicatrice (toute coupe, règle de la tâche 4 du lot 0a) : la scène coupe, elles sont donc exigées
   if (chemin.startsWith('etatJ2.cicatrices[].')) return null;
+  // les accus du flux (J2-23, J2-24) : le prélèvement du cœur (crediterTresor) et le temps repu (evaluerRepu), règles du
+  // jalon 1 dans la scène, y avancent depuis les corrections après contre-épreuve du lot 0a ; ils sont donc exigés (la
+  // dépense, que seule la Poussée écrit, reste une notion d'après pour cette scène)
+  if (chemin === 'organismes[].etatJ2.accusFlux.prelevement' || chemin === 'organismes[].etatJ2.accusFlux.tempsRepu') return null;
   if (chemin.startsWith('organismes[].P.') && Object.hasOwn(REGLE_PAR, chemin.slice('organismes[].P.'.length))) return null;
   const e = EXCLUS.find(([p]) => (p.endsWith('.') ? chemin.startsWith(p) : chemin === p));
   return e ? e[1] : null;
