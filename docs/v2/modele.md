@@ -66,6 +66,7 @@ restent.
 | `corps` | cellule | corps de la cellule au dernier calcul des corps (composantes connexes des arêtes de son organisme, § 3.9) ; 0 avant le premier |
 | `tDelie` | cellule | tic où son corps est devenu délié, sans cœur (§ 3.9) ; −1 : pas délié |
 | `droitProvisoire` | cellule | 1 : son corps délié a droit au cœur provisoire (né délié à 30 cellules ou plus, encore 15 au moins ; § 3.9) |
+| `rendue` | cellule (Uint8, J2) | 1 : la cellule appartient à une branche rendue par Rétracter (§ 3.13) ; mC = 0, plus de pointe, fonte en τM ; 0 sinon |
 | `D` | arête | conductance (la veine) |
 | `Q` | arête | débit du dernier tic : Σ_k `poidsFlux` · \|flux_k\| |
 | `Qm[k]` | arête | flux net lissé de chaque nutriment (signé, de la cellule de départ vers l'autre) |
@@ -122,7 +123,7 @@ provisoires à ce tic-là, et la migration de faim, calculée à chaque tic, ne 
 | `pointes` | `evaluerPointes` (`pointes.js`) | un quart des cellules note ses voisines libres | 3.2 |
 | `transport` | `transporter` (`transport.js`) | pointes servies, pas implicite de chaque nutriment, transferts, épaississement | 3.3 |
 | `veines` | `adapterVeines` (`veines.js`) | flux des arêtes, conductances, empreinte, volume, usage | 3.4 |
-| `tissu` | `ajusterTissu` (`tissu.js`) | biomasse visée, résorption, autodigestion | 3.5 |
+| `tissu` | `ajusterTissu` (`tissu.js`) | biomasse visée, résorption, fonte des cellules rendues (`fonteRendre`, 3.13), autodigestion | 3.5 |
 | `croissance` | `bourgeonner` (`croissance.js`) | en deux phases : les pointes prêtes demandent leur voisine, puis chaque cellule demandée naît de la plus forte demande | 3.6 |
 | `morts` | `releverMorts` (`croissance.js`) | relevé des cellules trop maigres, sur l'état du début de l'étape | 3.7 |
 | `enterrer` | `enterrer` (`croissance.js`) | elles meurent ; leur matière va à leurs voisines vivantes, ou au sol | 3.7 |
@@ -477,6 +478,8 @@ Pour chaque cellule :
   fondait jusqu'à la mort (partie de référence, graine 1, plafond 15 S : m 0,08 au tic 6 500, cœur perdu au tic 6 692) ;
 - nourriture : si t < `mNourrie` et que la cellule porte un gisement non vide, t = `mNourrie` ;
 - `cible` = t (elle sert à l'épaississement du tic suivant, § 3.3) ;
+- cellule rendue (`rendue` = 1, § 3.13) : `cible` = 0, ni résorption ni épaississement ; à la place, la fonte (`fonteRendre`,
+  appelée par `ajusterTissu` avant le versement du brûlé) ; l'autodigestion reste ;
 - résorption : si t < m, Δm = (m − t)·dt / `tauTissu` ; m −= Δm ; pour chaque nutriment, `recyclage`·`composition`·Δm
   va à la réserve de la cellule (`cumul.recycle`), le reste brûle (`cumul.pertes`) ;
 - autodigestion (la famine) : Δm = `kFaim`·dt·(1 − `sat` / `sFaim`)⁺·m ; m −= Δm ; pour chaque nutriment,
@@ -863,6 +866,30 @@ Lobe gras). Constantes (`CONTACT`) : γ = 0,25 /s, γM = 2 /s, φM = 0,3, r0 = 1
   scène retire l'étape des rivales (seuls les Appels du tic 0 jouent) ; l'option `tenirVeine` tient la veine imposée à D
   à chaque tic (étape `veineTenue` après les veines, état déclaré `monde.etat.veineTenue`, 0 sinon).
 
+### 3.13 Rendre (`rendre.js`, jalon 2, lot 0a tâche 6)
+
+Cahier du jalon 2, § 3.10.5. Commande `{ type: 'rendre', org, structure }` (notion `rendre` ouverte, organisme valide).
+
+- **Structure** : son identifiant (`'VD1'`, celui de `lireStructures`) ou son numéro, s'il n'est porté que par une seule
+  structure visible de org (le numéro est propre à chaque type) ; sinon refus 16 (« structure inconnue »). Une cellule de
+  cœur dans son empreinte : refus 3. Une branche déjà rendue tout entière : refus 16. Un refus laisse l'état intact.
+- **Branche aval** : l'empreinte de la structure, plus les cellules de org reliées à un cœur avec l'empreinte et qui ne
+  le sont plus sans elle (parcours depuis les cœurs sur les arêtes de `composerCorps` ; tableaux de travail
+  `monde.travail.rendre`, transitoires, refaits à chaque commande).
+- **Effet** : `rendue` = 1, `cible` = 0, `front` = 0 sur la branche ; publie `retracte { org, identite, cellules }`
+  (code 30, identite : le numéro de la structure).
+- **Fonte**, à chaque tic dans `tissu` : dm = m·dt / τM (τM = `RENDRE.tauM` = 6 s) ; pour chaque nutriment,
+  `RENDRE.recyclage` (0,8)·`composition`·dm va à la réserve (`cumul.recycle`), le reste brûle (`cumul.pertes`, et
+  `pertesDelie` si la cellule est déliée) ; la concentration du stock est conservée en matière comme à la résorption.
+  Le calcul parcourt toutes les cellules sans branche (dm = 0 hors d'une branche rendue), pour qu'un premier Rétracter
+  tardif ne désoptimise pas le tic.
+- **Mort** : sous `mMort`, la cellule meurt (§ 3.7) ; sa matière est léguée avec le recyclage 0,8 au lieu de
+  `recyclage` (`leguer`, corps.js). Une cellule rendue seule de son organisme rend tout au sol, comme au J1.
+- **Aperçu** : `apercuRendre(monde, o, structure, sortie)` écrit [cellules de la branche, M = Σ composition[0]·m,
+  0,8·(1 − e^−3)·M, `recyclage`·(1 − e^−3)·M] (part rendue en 180 tics par Rétracter, puis par la résorption) ; false et
+  une sortie nulle quand rendre refuserait. Il n'est pas écrit au champ 29 de la trame (rapport du lot 0a, au directeur).
+- **Paramètres** : `RENDRE` (parametres.js) = { tauM: 6, recyclage: 0.8 }, gelés, hors des paramètres d'organisme.
+
 ## 4. Les commandes (`commandes.js`)
 
 `soumettre(monde, commande)` : la commande ({ type, org, … }) s'applique au début du prochain tic (étape `commandes`,
@@ -909,7 +936,7 @@ entier de 1 au nombre d'organismes) et « organisme mort » (il n'a plus aucune 
 | `{ type: 'couper', org, x0, y0, x1, y1 }` | tue les cellules de l'organisme à une distance au plus `rayonCoupe` du segment ; leur matière va au sol (détritus, richesse au moins `richesseDetritus`) et chacune laisse du mucus 1 (§ 3.7). Jamais un cœur : t* est la plus petite projection sur le segment (bornée à [0, 1]) d'une cellule de cœur à au plus `rayonCoupe` du segment ; s'il y en a une, seules les cellules dont la projection est strictement avant t* sont coupées (la cellule du cœur, de projection t*, ne l'est jamais) et la coupe est partielle | « coordonnées invalides » (les extrémités ne sont pas deux points de la maille : x de 0 à L − 1, y de 0 à H − 1, pas forcément entiers) ; « cœur » quand la coupe est partielle (elle a eu lieu en deçà du cœur) | `coupe` (partiel = 1, puis le refus « cœur », si un cœur l'a arrêtée) |
 | `{ type: 'regler', org, parametre, valeur }` | un réglage de jeu (`REGLAGES`, parametres.js) : `cran` kc ∈ {1, 2, 4} → `pompe` 0,15·kc, `aspiration` kc, `modulationCoeur` min(1 ; 0,5·kc) ; `curiosite` 0 → `gExploratrice` 0 (et `phiExploratrice` 0,4, `bloc` 16) ; 1 → 0,3, 0,4, 16 ; 2 → 0,6, 0,3, 12 et `entretien` × 1,15 (de l'entretien à la curiosité 1, gardé dans `org.etat.entretien1`) ; `org.etat.cran` ou `org.etat.curiosite` prend la valeur, et le réglage est verrouillé 300 tics (`org.etat.verrous[parametre]` = tic + 300, le premier tic où il se peut de nouveau). Au départ : cran 1, curiosité 1, garde 0 | dans l'ordre : « paramètre non réglable » (pas un réglage de `REGLAGES` ; les anciens champs `nom` et `k` ne sont plus lus), « notion fermée » (sa notion ; `garde` et `phaseRelais` toujours au J1), « valeur invalide » (hors de la table, ou un champ `k`), « verrou » | — |
 | `{ type: 'deplacerCoeur', org, coeur, x, y }` | commande du J3 | « notion fermée », toujours au J1 | — |
-| `{ type: 'rendre', org, structure }` | J2 (cahier du jalon 2, § 3.4) : rend une branche (rendre.js, souche neutre à la tâche 1 du lot 0a) | « notion fermée » (rendre), « organisme inconnu », « organisme mort » | — |
+| `{ type: 'rendre', org, structure }` | J2 (cahier du jalon 2, § 3.4) : rend une branche (rendre.js, § 3.13) | « notion fermée » (rendre), « organisme inconnu », « organisme mort », « structure inconnue » (16), « cœur » (3) | — |
 | `{ type: 'pousser', org, epingle }` | J2 : la Poussée vers une épingle (poussee.js, souche) | « notion fermée » (poussee), « organisme inconnu », « organisme mort » | — |
 | `{ type: 'mordre', org, cible, x, y }` | J2 : la Morsure de l'organisme cible en (x, y) (souche) | « notion fermée » (morsure), « cible invalide » (soi-même, ou pas un organisme de la maille), « coordonnées invalides » | — |
 | `{ type: 'traiter', org, cible, acte }` | J2 : Dévorer ou Épargner l'organisme cible, acte 'devorer' ou 'epargner' (traiter.js, souche) | « notion fermée » (traiter), « cible invalide », « invalide » (acte) | — |
