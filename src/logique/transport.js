@@ -43,6 +43,7 @@
 import { ordre, publier, rangerAnnonces } from './monde.js';
 import { verserBrule } from './corps.js';
 import { blocDe } from './pointes.js';
+import { REGLAGE_CONTACT } from './contact.js';
 import { crediterTresor, lobeGras, evaluerRepu, plafondCoeur, COEUR_DETRESSE, COEUR_SORTIE } from './coeur.js';
 import { coeurPousse } from './poussee.js';
 
@@ -389,7 +390,7 @@ function transporterOrganisme(monde, org) {
   const mutPsi = MUTATIONS.psiLobe | 0, retenueLobe = P.retenueLobe === 1 ? 1 : 0, sLow = P.sFaim, modulation = P.modulationCoeur;
   const { x, x0, b, dg, S, C, iK, d0: d0t, dT: dTt, aGk: aGkt, kr: krt, psi: psit, J: Jt, qP, qR, vide } = T;
   // demande du contact (contact.js) par indice local, φM ; consommation du contact κ·dt de chaque cellule (qK)
-  const gCt = T.gC, phiMc = T.phiM, livre = org.livre;
+  const gCt = T.gC, phiMc = T.phiM, livre = org.livre, forceDemande = (REGLAGE_CONTACT.force & 1) === 1 ? 1 : 0;
   let bruleContact = -0;
   let iterations = 0, baryP = 0, baryX = 0, baryY = 0, reduction = 0;
   for (let k = 0; k < K; k++) {
@@ -565,7 +566,8 @@ function transporterOrganisme(monde, org) {
       brEntretien += brule; brPompe += Jd - gain * Jd;
       // le contact : κ·dt brûlé (Entretien), mis au livre de la cellule (les sorties multipliées par theta)
       const gCa = (vide[a] & 8) !== 0 ? 0 : gCt[a], phC = x[a] > phiMc ? x[a] - phiMc : 0, kap = theta * gCa * phC * dt;
-      brEntretien += kap; bruleContact += kap; livre[i] += kap;
+      const dem = x0[a] > phiMc ? gCt[a] * (x0[a] - phiMc) * dt : 0;
+      brEntretien += kap; bruleContact += kap; livre[i] += forceDemande === 1 ? dem : kap;
       // contenu mobile : le contenu provisoire, corrigé
       let st = S[a] * facteur;
       // le périssable : une part du stock mobile et de la réserve périt (brûle)

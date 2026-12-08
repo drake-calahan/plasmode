@@ -39,7 +39,7 @@ export const EGALITE_NAISSANCE = 1e-12;
  * Réglage du contact (repli du § 6 du cahier sur J2-02 : r0 puis kC dans les données, par pas de 10 %) : les valeurs en jeu,
  * celles du cahier tant que le repli n'est pas pris. Les outils de mesure le changent avant de créer leurs parties.
  */
-export const REGLAGE_CONTACT = { r0: CONTACT.r0, kC: CONTACT.kC };
+export const REGLAGE_CONTACT = { r0: CONTACT.r0, kC: CONTACT.kC, force: 0 };
 const PAS_TOUCHEE = 6;
 
 /** Les règles du contact jouent-elles dans ce monde ? (un lieu ou une scène du J2, deux organismes au moins) */
@@ -135,7 +135,7 @@ export function etapeContacts(monde) {
   const T = monde.travail, O = monde.organismes, nO = O.length, N = monde.N, K = monde.K, dt = monde.dt;
   const { proprio, voisin, m, vol } = monde, soucheDe = T.soucheDe, cF = T.cF, cK = T.cK, cA = T.cA, cDm = T.cDm, cQ = T.cQ;
   const contactN = monde.contactN, tenue = T.contactTenue, pression = T.contactPression, liste = T.cListe;
-  const kC = REGLAGE_CONTACT.kC, r0 = REGLAGE_CONTACT.r0, paires = T.paires, LO = ORGANISMES_MAX + 1;
+  const kC = REGLAGE_CONTACT.kC, r0 = REGLAGE_CONTACT.r0, paires = T.paires, LO = ORGANISMES_MAX + 1, sansK = (REGLAGE_CONTACT.force & 2) === 2 ? 1 : 0;
   contactN.fill(0); tenue.fill(0); pression.fill(0); paires.fill(0);
   // ---- phase 1 : forces propres, voisines étrangères, cellules au contact (par organisme croissant, liste dans l'ordre) ----
   let nL = 0;
@@ -152,7 +152,7 @@ export function etapeContacts(monde) {
   // forces reçues : f_ij = F_i/k_i vers chaque voisine étrangère
   for (let c = 0; c < nL; c++) {
     const i = liste[c], F = cF[i]; if (!(F > 0)) continue;
-    const f = F / cK[i], si = soucheDe[proprio[i]];
+    const f = sansK === 1 ? F : F / cK[i], si = soucheDe[proprio[i]];
     for (let d = 0; d < 8; d++) if (etrangere(monde, i, d, si, soucheDe)) cA[i + voisin[d]] += f;
   }
   // tenue, pression, perte, champ 21
@@ -202,7 +202,7 @@ export function etapeContacts(monde) {
         const i = j + voisin[d];
         if (!(proprio[i] !== 0 && cF[i] > 0 && cK[i] > 0 && etrangere(monde, j, d, soucheDe[proprio[j]], soucheDe))) continue;
         vus++;
-        const q = vus < nb ? moitie * (cF[i] / cK[i]) / A : reste;
+        const q = vus < nb ? moitie * (sansK === 1 ? cF[i] : cF[i] / cK[i]) / A : reste;
         reste -= q;
         monde.provision[k][i] += q; O[proprio[i]].etatJ2.contact.recu[k] += q;
       }

@@ -391,16 +391,25 @@ export const MIROIR_FIXE = Object.freeze({ wBruit: 0, tolerance: 1e-12, gExplora
  * (organisme 2, Azur, cœur en (53, 10)) ; symétrique par x ↔ 59 − x. Au tic 0, chaque barre pousse vers l'autre par un
  * Appel : l'organisme 1 sur (29, 10), l'organisme 2 sur (30, 10). φ des barres tenu par un gisement de 1 000 S, de rayon 1,
  * centré sous chaque cœur. Options : paroi [p1, p2] et morsure [b1, b2] (org.etatJ2, lues par la règle du contact), veine D
- * (une veine de calibre D sur la ligne y = 10 du corps 2), miroir (b = 0, bruit des pointes nul, solveur à 1e-12 ; sans
- * veine). Notions : appel et coupe.
+ * (une veine de calibre D sur la ligne y = 10 du corps 2), tenirVeine (cette veine tenue à D à chaque tic, état déclaré
+ * monde.etat.veineTenue : décision 43), miroir (b = 0, bruit des pointes nul, solveur à 1e-12 ; sans veine ; l'organisme 2
+ * y est de souche 3). Notions : appel et coupe. Sans décision de rivale.
  * @returns {{ monde, orgs: [org1, org2] }}
  */
-export function sceneContact({ graine = 1, paroi = [1, 1], morsure = [1, 1], veine = null, miroir = false, bruitLongueur = 0.15, regles = {} } = {}) {
+export function sceneContact({ graine = 1, paroi = [1, 1], morsure = [1, 1], veine = null, tenirVeine = false, souche2 = null, miroir = false, bruitLongueur = 0.15, regles = {} } = {}) {
   if (miroir && veine !== null) throw new RangeError('sceneContact : miroir et veine ne vont pas ensemble');
+  if (tenirVeine && veine === null) throw new RangeError('sceneContact : tenirVeine sans veine');
   const surcharges = miroir ? MIROIR_FIXE : {};
   const monde = creerMonde({ largeur: 60, hauteur: 20, graine, nutriments: 1, bruitLongueur: miroir ? 0 : bruitLongueur, notions: ['appel', 'coupe'] });
   installerRegles(monde, regles);
   monde.etat.acte = 1;
+  // une scène de règles, sans décision de rivale (Choix, docs/v2/j2/lot-0a.md, second passage) : seuls les Appels du tic 0
+  // jouent ; et la veine tenue (décision 43), une étape juste après celle des veines, qui lit l'état déclaré
+  // monde.etat.veineTenue (0 : rien ; une partie reprise d'un instantané la garde)
+  const rang = monde.etapes.findIndex(e => e.nom === 'rivales'); if (rang >= 0) monde.etapes.splice(rang, 1);
+  const rangV = monde.etapes.findIndex(e => e.nom === 'veines');
+  monde.etapes.splice(rangV + 1, 0, { nom: 'veineTenue', fonction: tenirVeineContact, periode: 1, phase: 0 });
+  monde.etat.veineTenue = 0;
   const L = monde.L;
   // (un gisement par cœur : 1 000 S sur le disque de rayon 1, 5 cellules, soit 200 S par cellule)
   poserGisement(monde, { k: 0, x: 6, y: 10, rayon: 1, quantite: 200, richesse: 1.5, odorat: 6 });
@@ -412,14 +421,31 @@ export function sceneContact({ graine = 1, paroi = [1, 1], morsure = [1, 1], vei
   peupler(monde, b, barre(5, 24).map(i => ((i / L) | 0) * L + (59 - i % L)));
   placerCoeur(monde, a, 10 * L + 6); placerCoeur(monde, b, 10 * L + 53);
   a.etatJ2.paroi = paroi[0]; b.etatJ2.paroi = paroi[1]; a.etatJ2.morsure = morsure[0]; b.etatJ2.morsure = morsure[1];
+  // l'organisme 2 est Azur (souche 2) ; en miroir, une souche étrangère sans règle propre (3), car la règle de naissance
+  // d'Azur n'est pas celle de l'organisme 1 et romprait le miroir (Choix, docs/v2/j2/lot-0a.md, second passage)
+  if (souche2 !== null && !(souche2 === 2 || souche2 === 3)) throw new RangeError(`sceneContact : souche2 ${souche2} (2 ou 3)`);
+  b.etatJ2.souche = souche2 !== null ? souche2 : miroir ? 3 : 2;
   if (veine !== null) {
     if (!(typeof veine === 'number' && veine > 0 && Number.isFinite(veine))) throw new RangeError(`sceneContact : veine ${veine} (un calibre D > 0)`);
     for (let x = 35; x < 54; x++) monde.D[4 * (10 * L + x)] = veine;   // arêtes vers l'est de la ligne y = 10 du corps 2
+    if (tenirVeine) monde.etat.veineTenue = veine;
   }
   soumettre(monde, { type: 'appeler', org: 1, x: 29, y: 10 });
   soumettre(monde, { type: 'appeler', org: 2, x: 30, y: 10 });
   monde.etat.cadre = [0, 0, 60, 20];
   return { monde, orgs: [a, b] };
+}
+
+/**
+ * Étape de la scène contact : la veine imposée tenue à son calibre (décision 43 du cahier du jalon 2, pour J2-01 c). Après
+ * l'adaptation des veines, chaque arête vers l'est de la ligne y = 10, x de 35 à 53, dont les deux cellules sont au corps
+ * 2, reprend D = monde.etat.veineTenue (le volume des veines reste celui que l'étape des veines vient de compter : la
+ * matière n'est pas touchée). Rien si veineTenue vaut 0.
+ */
+function tenirVeineContact(monde) {
+  const D0 = monde.etat.veineTenue; if (!(D0 > 0)) return;
+  const L = monde.L, proprio = monde.proprio, D = monde.D;
+  for (let x = 35; x < 54; x++) { const i = 10 * L + x; if (proprio[i] === 2 && proprio[i + 1] === 2) D[4 * i] = D0; }
 }
 
 /**
