@@ -399,6 +399,18 @@ function ecrireJ2(E, v, monde, org, tic, W) {
       ia[b] = o; ia[b + 1] = p.type; ia[b + 2] = p.x; ia[b + 3] = p.y; ia[b + 4] = 0; ia[b + 5] = -1;
     }
   }
+  // puis leurs télégraphes (org.etatJ2.telegraphes, genre ≠ 0) dont le lieu est révélé au joueur : genre, x, y, cible,
+  // tEffet (décision 45 du cahier du jalon 2)
+  for (let o = 2; o < nO && revele !== null; o++) {
+    const T2 = orgs[o].etatJ2 !== undefined ? orgs[o].etatJ2.telegraphes : undefined;
+    if (T2 === undefined) continue;
+    for (let a = 0; a < T2.length && ni < IA_LIGNES; a++) {
+      const t = T2[a];
+      if (t.genre === 0 || t.x < 0 || t.y < 0 || t.x >= W || revele[t.y * W + t.x] !== 1) continue;
+      const b = IA_LARGEUR * ni++;
+      ia[b] = o; ia[b + 1] = t.genre; ia[b + 2] = t.x; ia[b + 3] = t.y; ia[b + 4] = t.cible; ia[b + 5] = t.tEffet;
+    }
+  }
   for (let r = ni; r < IA_LIGNES; r++) { const b = IA_LARGEUR * r; ia[b] = VIDE; for (let c = 1; c < IA_LARGEUR; c++) ia[b + c] = 0; }
   // 25. feuille des rivales (organismes 2 à 4) : leur feuille (org.etatJ2.feuille), 0 sans rivale
   const fe = v.feuilles;
