@@ -42,7 +42,7 @@ import { calculerTerritoire, installerTerritoire, pointsTerritoire, facteurTerri
 import { humeurFinDePouls } from './humeur.js';
 import { installerCoupes, naissanceCicatrice } from './coupe.js';
 import { versementPoussee } from './poussee.js';
-import { effetsDates, accumuler, finDeRonde } from './observateur.js';
+import { effetsDates, accumuler, finDeRonde, installerObservateur, facteurLampe } from './observateur.js';
 import { calculerApercus } from './apercus.js';
 import { deciderRivale, prechaufferRivales } from './rivales/rivale.js';
 import { naissanceAzur } from './rivales/azur.js';
@@ -54,6 +54,12 @@ import { evaluerMarques } from './evolution/marques.js';
  * aucune. La cicatrice (coupe.js, lot 0a) vaut pour toute souche et efface la cicatrice échue : elle est lue d'abord ; la
  * règle d'Azur (rivales/azur.js, lot R) ne vaut que pour la souche Azur. Une cellule naît si les deux le permettent.
  */
+/** Le facteur d'entretien du J2 : l'attrition du territoire (territoire.js) puis la lampe du laborantin
+ *  (observateur.js, § 3.10.11), multipliés ; chacun vaut 1 hors de sa règle. */
+function facteurTerritoireEtLampe(monde, i) {
+  return facteurTerritoire(monde, i) * facteurLampe(monde, i);
+}
+
 function naissanceCicatriceEtAzur(monde, o, i) {
   return naissanceCicatrice(monde, o, i) && naissanceAzur(monde, o, i);
 }
@@ -80,7 +86,7 @@ export function installerRegles(monde, options = {}) {
   // territoire, territoire.js, la préemption des pointes et l'attrition ; ils ne jouent que dans un lieu ou une scène du
   // J2, acte ≥ 1, deux organismes au moins ; naissancePermise : la cicatrice, coupe.js, lot 0a, puis la règle d'Azur,
   // rivales/azur.js, lot R, composées par naissanceCicatriceEtAzur ci-dessous)
-  installerAppels(monde, { demandeContact, arbitrageNaissance, pointsPointe: pointsTerritoire, facteurEntretien: facteurTerritoire, naissancePermise: naissanceCicatriceEtAzur, versementPoussee, ...appels });
+  installerAppels(monde, { demandeContact, arbitrageNaissance, pointsPointe: pointsTerritoire, facteurEntretien: facteurTerritoireEtLampe, naissancePermise: naissanceCicatriceEtAzur, versementPoussee, ...appels });
   // la chauffe de la décision des rivales, une fois par processus, avec les structures (lot R ; rivales/rivale.js)
   if (structures !== false) prechaufferRivales(monde);
   installerSol(monde, { ...REGLES, ...regles });
@@ -94,6 +100,8 @@ export function installerRegles(monde, options = {}) {
   installerCroissance(monde);
   installerCoeur(monde);
   installerBilans(monde);
+  // l'observateur du J2 (observateur.js, lot 0b, § 3.10.10) : champs lampe et qmFige, compte sorti, travail
+  installerObservateur(monde);
   // les verrous des jetons qui finissent à ce tic, avant les commandes du tic (un jeton libéré au tic fin sert à une
   // commande de ce tic ; intention.js) : la seule étape placée avant celle des commandes
   etape(monde, 'jetons', finirVerrous);

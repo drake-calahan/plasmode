@@ -356,7 +356,7 @@ function partie(donnees, { vigilanceDepart = 0, graine = 7, journal = null, opti
 }
 function jouer(p, jusque, chaqueTic = null) {
   const ev = [];
-  while (p.monde.tic < jusque) { p.avantTic(p.monde); avancer(p.monde); for (const e of p.monde.evenements) if (e.type === 'annonce' || e.type === 'intervention') ev.push({ ...e }); if (chaqueTic) chaqueTic(p.monde); }
+  while (p.monde.tic < jusque) { p.avantTic(p.monde); avancer(p.monde); for (const e of p.monde.evenements) if (e.type === 'annonce' || e.type === 'intervention') ev.push({ ...e }); if (chaqueTic) chaqueTic(p.monde); p.monde.evenements.length = 0; }
   return ev;
 }
 
@@ -372,6 +372,15 @@ test('J2-14 (a, c) : partie jouée, laborantin — annonce à 1 799, lampe à 3 
   const ev2 = jouer(q, 3700);
   assert.equal(empreinteMonde(q.monde), empreinteMonde(p.monde), 'journal rejoué : même empreinte');
   assert.deepEqual(ev2, ev);
+  // la lampe passe par le point d'appel facteurEntretien de tissu.js : la branche sansIntervention, même journal, perd
+  // moins de tissu sur les 100 tics éclairés (même partie jusqu'au tic 3 599)
+  const r = partie(LAMPE, { vigilanceDepart: 12, journal: p.monde.journal, options: { sansIntervention: true } });
+  jouer(r, 3599);
+  const pertes = w => w.organismes[1].etat.cumul.pertes[0];
+  const avant = partie(LAMPE, { vigilanceDepart: 12, journal: p.monde.journal }); jouer(avant, 3599);
+  assert.equal(pertes(r.monde), pertes(avant.monde), 'mêmes pertes avant la lampe');
+  jouer(r, 3700);
+  assert.ok(pertes(p.monde) > pertes(r.monde), `la lampe coûte du tissu : ${pertes(p.monde)} contre ${pertes(r.monde)} sans elle`);
 });
 
 test('J2-14 (c) : partie jouée, scalpel — prélèvement à 3 599, sorti[k] dans l\'invariant à 1e-12 à chaque tic ; journal rejoué, même empreinte', () => {
@@ -397,8 +406,9 @@ test('J2-14 (b) : une Poussée lancée dans les 60 derniers tics d\'une ronde ne
   assert.ok(e, 'une épingle'); assert.ok(org.etat.coeurs[0].tresor[0] >= 1, 'un trésor');
   const qAvant = Float64Array.from({ length: 4 * m.N }, (_, a) => { let q = 0; for (let k = 0; k < m.K; k++) q += Math.abs(m.Qm[k][a]); return q; });
   soumettre(m, { type: 'pousser', org: 1, epingle: e.n });
-  jouer(avec, 1746);
-  assert.equal(m.evenements.filter(x => x.type === 'poussee').length, 1, 'la Poussée est lancée au tic 1 745');
+  let lancees = 0;
+  jouer(avec, 1746, w => { lancees += w.evenements.filter(x => x.type === 'poussee').length; });
+  assert.equal(lancees, 1, 'la Poussée est lancée au tic 1 745');
   const fige = m.qmFige; let n = 0;
   for (let a = 0; a < fige.length; a++) if (fige[a] >= 0) { n++; assert.equal(fige[a], qAvant[a], `arête ${a} : |Qm| figé au départ`); }
   assert.ok(n > 20, `un couloir (${n} arêtes)`);

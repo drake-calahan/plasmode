@@ -945,6 +945,7 @@ Pour chaque nutriment k, `matiere(monde, k)` = Σ des comptes + `monde.brule[k]`
 | `chantiers` | Σ des chantiers |
 | `tissus` | `composition` × Σ des biomasses |
 | `tresors` | Σ des trésors des cœurs de tous les organismes (`coeurs[c].tresor`) |
+| `sorti` | J2 : Σ de ce que l'observateur a prélevé (scalpel du Détour, `etatJ2.sorti[k]`, observateur.js) ; la matière y entre et n'en ressort pas, elle est aussi rangée en Pertes au bilan |
 
 Toute règle déplace la matière en forme de flux : chaque transfert est retiré d'un compte et ajouté à un autre, et un
 transfert qui sort d'une réserve, d'un chantier ou du sol est borné par son contenu. Le stock mobile, que le solveur
