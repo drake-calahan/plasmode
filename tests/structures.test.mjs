@@ -485,17 +485,17 @@ test('replis : l\'option veines fait lire Dmax 1 200 et Qh 3 à l\'étape des ve
   const sortie = Float64Array.of(3600, 9);
   bornesVeines(null, sortie);
   assert.deepEqual(Array.from(sortie), [1200, 3]);
-  // dans une partie : aucune veine ne passe 1 200 (Dmax du J1 : 3 600)
+  // dans une partie : l'étape des veines appelle le point prérempli des valeurs de l'organisme (3 600, 9), puis lit
+  // 1 200 et 3 ; aucune veine ne passe 1 200 à aucun tic
   const { sceneReference, creerJoueurPrototype } = await import('../src/logique/scenes.js');
   const { avancer } = await import('../src/logique/monde.js');
-  const max = regles => {
-    const { monde, org } = sceneReference({ graine: 7, regles }), j = creerJoueurPrototype(monde, org);
-    for (let t = 0; t < 3000; t++) { j.tic(); avancer(monde); }
-    let m = 0; for (let e = 0; e < monde.D.length; e++) m = monde.D[e] > m ? monde.D[e] : m; return m;
-  };
-  const avec = max({ structures: false, appels: appelsReplis({ veines: true }) }), sans = max({ structures: false });
-  assert.ok(avec <= 1200 + 1e-9, `D max ${avec} avec l'option`);
-  assert.ok(sans > 1200, `D max ${sans} sans elle (le cas éprouve quelque chose)`);
+  const vus = new Set();
+  const espion = (m, s) => { vus.add(`${s[0]},${s[1]}`); bornesVeines(m, s); };
+  const { monde, org } = sceneReference({ graine: 7, regles: { structures: false, appels: { bornesVeines: espion } } }), j = creerJoueurPrototype(monde, org);
+  let m = 0;
+  for (let t = 0; t < 3000; t++) { j.tic(); avancer(monde); for (let e = 0; e < monde.D.length; e++) m = monde.D[e] > m ? monde.D[e] : m; }
+  assert.deepEqual([...vus], ['3600,9'], 'le point est appelé avec les valeurs de l\'organisme');
+  assert.ok(m <= 1200 + 1e-9, `D max ${m} avec l'option`);
 });
 
 // Échange tournant (§ 2.4, Choix de forme) : aux pouls pairs l'onde part du cœur ; aux pouls impairs, du pôle relié de rang
@@ -511,7 +511,7 @@ test('replis : échange tournant — pouls pairs au cœur, pouls impairs au pôl
   const g1 = grain(d, 15, 30), g2 = grain(d, 55, 30), g3 = grain(d, 35, 50);
   coeur(d, 35, 30); veine(d, [[15, 30], [55, 30]], 40, 1);
   // g3 : son disque est au corps, mais rien ne le relie au reste (aucune arête) : il n'est pas relié
-  const H = org.etat.coeurs[0], c = H.cellule, centre = g => monde.etat.gisements[g - 1].y * L + monde.etat.gisements[g - 1].x;
+  const H = org.etat.coeurs[0], c = H.cellule, centre = g => monde.etat.gisements[g].y * L + monde.etat.gisements[g].x;
   assert.ok(g1 < g2 && g3 > g2);
   monde.tic = 500; H.prochain = 500;
   const attendu = [c, centre(g1), c, centre(g2), c, centre(g1), c, centre(g2)];
