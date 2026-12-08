@@ -19,27 +19,39 @@ export function creerTroncons(capacite) {
  * dont le D moyen (moyenne de la section de leurs cellules) atteint `Dmin`, par segment puis le long du segment. Rend
  * leur nombre (sortie.n) ; sortie.deborde compte ceux qui n'ont pas trouvé de place.
  */
+// La boucle des segments ne manie que des entiers (décision 60 du cahier du jalon 2) : appelée une fois par passe, elle
+// peut n'avoir que son code compilé en cours d'exécution (OSR), et chaque appel fait alors son début sans code compilé ;
+// la somme des sections et la moyenne d'un morceau, des décimaux, sont faites par garderMorceau, appelée pour chaque
+// morceau (avant : 16 octets par passe sous un délai de compilation imposé, de 5 à 6,5 Kio quand elle n'est jamais compilée).
 export function couperTroncons(squelette, sortie, { longueurMin = 0, Dmin = 0 } = {}) {
-  const { nS, scDeb, scFin, segCells, X5 } = squelette, { seg, deb, fin, D } = sortie, cap = seg.length;
+  const { nS, scDeb, scFin } = squelette, { seg, deb, fin } = sortie, cap = seg.length;
   let n = 0, deborde = 0;
   for (let k = 0; k < nS; k++) {
     const d0 = scDeb[k], L = scFin[k] - d0;
     if (L < longueurMin || L === 0) continue;
-    const p = L < 8 ? 1 : (L / 8) | 0;
+    // (quotients entiers sans décimal : ⌊x/p⌋ = (x − x mod p)/p, division exacte, pour x ≥ 0 ; ⌊L/8⌋ = L >> 3)
+    const p = L < 8 ? 1 : L >> 3;
     for (let r = 0; r < p; r++) {
-      const a = d0 + ((r * L / p) | 0), b = d0 + (((r + 1) * L / p) | 0);
-      let s = 0;
-      // (sans branche jamais prise : la section du tissu est lue à chaque cellule, le débordement compté à chaque morceau ;
-      // la passe la fait à chaque seconde, et une opération vue pour la première fois au milieu d'une partie — une cellule
-      // sans veine dans un segment, une place qui manque — désoptimisait la fonction ce jour-là)
-      for (let c = a; c < b; c++) { const o = 5 * segCells[c], x = X5[o], y = X5[o + 4]; s += x > 0 ? x : y; }
-      const moyenne = s / (b - a), garde = moyenne >= Dmin ? 1 : 0, place = n < cap ? 1 : 0;
+      const xa = r * L, xb = xa + L, a = d0 + (xa - xa % p) / p, b = d0 + (xb - xb % p) / p, place = n < cap ? 1 : 0;
+      const garde = garderMorceau(squelette, sortie, a, b, n, place, Dmin);
       deborde += garde & (1 - place);
-      if ((garde & place) === 1) { seg[n] = k; deb[n] = a; fin[n] = b; D[n] = moyenne; n++; }
+      if ((garde & place) === 1) { seg[n] = k; deb[n] = a; fin[n] = b; n++; }
     }
   }
   sortie.n = n; sortie.deborde = deborde;
   return n;
+}
+// morceau [a, b[ d'un segment : 1 si son D moyen (section des veines de ses cellules, à défaut celle du tissu) atteint
+// Dmin, 0 sinon ; gardé et avec une place, son D moyen est rangé en D[n]
+// (sans branche jamais prise : la section du tissu est lue à chaque cellule, le débordement compté à chaque morceau ;
+// la passe la fait à chaque seconde, et une opération vue pour la première fois au milieu d'une partie — une cellule
+// sans veine dans un segment, une place qui manque — désoptimisait la fonction ce jour-là)
+function garderMorceau(squelette, sortie, a, b, n, place, Dmin) {
+  const segCells = squelette.segCells, X5 = squelette.X5; let s = 0;
+  for (let c = a; c < b; c++) { const o = 5 * segCells[c], x = X5[o], y = X5[o + 4]; s += x > 0 ? x : y; }
+  const moyenne = s / (b - a), garde = moyenne >= Dmin ? 1 : 0;
+  if ((garde & place) === 1) sortie.D[n] = moyenne;
+  return garde;
 }
 
 /**
