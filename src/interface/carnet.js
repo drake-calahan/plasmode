@@ -376,7 +376,8 @@ export const ANCRAGES_ACTE_I = Object.freeze({
 /**
  * Les grandeurs des conseils lues dans la trame par défaut : e2, l'écart des veines du Franc au Calme (aperçus du champ
  * 29, celui que le panneau Pouls affiche au Calme ; **proposé au directeur**) ; r80 et r60 (le fantôme de rendre) ne sont
- * pas dans la trame : null, et le conseil qui les montre attend que la page les passe (`grandeurs`).
+ * pas dans la trame : null, et le conseil qui les montre attend que la page les passe (`grandeurs`) ; la page les prend
+ * de jeu/partie.js, grandeursRetracter (décision 57, proposition B).
  */
 export function grandeursTrame(vue) {
   const T = vue.tableauBord, e2 = T[TB_APERCU_CRAN + 1] - T[TB_APERCU_CRAN];

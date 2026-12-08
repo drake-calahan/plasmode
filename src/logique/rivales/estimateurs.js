@@ -11,6 +11,8 @@
 // la reprennent sans la recalculer, jusqu'à invaliderEstimateurs(monde) (la décision d'une rivale la ferme à sa fin). Hors
 // d'une session (l'expert du lot L, ou après toute modification du monde), estimer la recalcule à chaque appel : elle ne
 // lit jamais un d_r périmé (contre-épreuve du lot R, D10).
+// Cahier du jalon 2, § 0.10, décision 57 : d_r est recalculée sans état gardé, à chaque décision (tic ≡ 2o mod 10, donc
+// au moins une fois par pouls) ; elle ne deviendrait un état déclaré que si J2-12 g manquait au banc.
 //
 // Choix de formalisation (la révision 3 nomme chaque estimateur sans l'écrire ; le cahier écrit la formule, les points
 // laissés ouverts sont tranchés ici et signalés au directeur dans docs/v2/j2/lot-r.md) :

@@ -926,7 +926,10 @@ Cahier du jalon 2, § 3.10.5. Commande `{ type: 'rendre', org, structure }` (not
   `recyclage` (`leguer`, corps.js). Une cellule rendue seule de son organisme rend tout au sol, comme au J1.
 - **Aperçu** : `apercuRendre(monde, o, structure, sortie)` écrit [cellules de la branche, M = Σ composition[0]·m,
   0,8·(1 − e^−3)·M, `recyclage`·(1 − e^−3)·M] (part rendue en 180 tics par Rétracter, puis par la résorption) ; false et
-  une sortie nulle quand rendre refuserait. Il n'est pas écrit au champ 29 de la trame (rapport du lot 0a, au directeur).
+  une sortie nulle quand rendre refuserait. La page le lit hors de la trame (cahier du jalon 2, § 0.10, décision 57,
+  proposition B) : `apercuRetracter(P, structure, sortie)` et `grandeursRetracter(P, structure)` → `{ r80, r60 }` (null
+  quand rendre refuserait), dans `jeu/partie.js`, pour l'organisme 1 ; la trame ne change pas, la partie non plus
+  (tests/apercu-retracter.test.mjs).
 - **Paramètres** : `RENDRE` (parametres.js) = { tauM: 6, recyclage: 0.8 }, gelés, hors des paramètres d'organisme.
 
 ### 3.14 La merci et Traiter (`traiter.js`, jalon 2, lot 0a tâche 7)
