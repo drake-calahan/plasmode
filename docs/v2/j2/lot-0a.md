@@ -720,3 +720,133 @@ f9ec170 (modele.md) ; 247fbbe (lecture sans branche : désoptimisations).
 6. **Première onde d'une partie** : les chemins du mode 2 (un appel à parametresCellule par cellule) ne tournent que
    pendant une onde. La première onde peut donc désoptimiser une fois les fonctions du tic, et aucun essai ne le
    surveille. Proposition : une chauffe du mode 2 au chargement, sur un monde jumeau, à confier à la tâche de chauffe.
+
+## Second passage (08/12, soir) — tâche 8 : matière de l'acte I (§ 7.2, J2-13)
+
+Travail étroit, sur la seule J2-13 (note du directeur du second passage) : `tests/matiere-acte1.test.mjs`, sorti[k], la
+correction de matière par corps. Base 7071fe6 (j2-corps, qui contient ccbe6de). Tous les temps sont pris **sous charge**
+(conteneur à 4 cœurs partagé, `nice -n 19`, charge 2,2 à 5,7).
+
+### Ce qui est fait
+
+- **tests/matiere-acte1.test.mjs** (9 essais). Un suivi vérifie après chaque tic, sur chaque scène :
+  - l'invariant du monde par nutriment, sorti compris, à 1e-12 en relatif ;
+  - pour chaque organisme, l'identité de son bilan : matière recomptée depuis l'état (tissu, stock mobile, réserves,
+    chantiers, trésors, reste de Poussée) − `bilan.matiere0` = Revenu + Entretien + Pertes + Échanges recalculés
+    depuis ses cumuls, à 1e-12 (un transfert sans ligne fait un écart) ;
+  - chaque ligne L0 à L7 (`bilan.cumul`) égale son recalcul (hors fin de pouls, où l'expression joue après les bilans) ;
+  - à chaque fin de pouls : surplus affiché = somme des termes affichés, arrondi dans [−2, 2], Échanges du pouls =
+    variation de reçu − cédé + moitié au sol − dépense.
+  - Scènes : contact (sceneContact graine 1, 1 200 tics), coupe étrangère (J2-08 e), Poussée, Rendre (dessin de
+    J2-06), Dévorer (J2-10 c), expression (40 S à l'acte I), scalpel fabriqué (trois cellules d'une queue prélevées par
+    `sortirCellule`).
+  - Correction par corps, deux essais : une coupe au tic 13 (≢ 9) par l'exécuteur `couper`, puis le transport ; trois
+    cellules prélevées au tic 24, puis le transport du tic 25. Joueur sans perte (entretien, périssable et coût de pompe
+    nuls, pas de sol sous lui) et φ inégal : chaque part doit garder sa matière à 1e-12.
+- **corps.js** : compte `sorti` de l'invariant (`monde.etatJ2.sorti[k]`, déjà déclaré et gardé par jumelle, NEUFS) ;
+  `sortirCellule(monde, org, i)` : toute la matière de la cellule (tissu, stock mobile, réserve, chantiers) à sorti[k] et
+  aux Pertes de l'organisme (`cumul.pertes`, L4 ; `pertesDelie` si délié), mort sans recyclage ni sol, mucus. C'est
+  la primitive du scalpel ; le scalpel lui-même (zone, annonce, cicatrice) reste au lot 0b (observateur.js).
+- **transport.js** : correction de matière **par corps**. Les corps du tic sont les composantes du graphe des arêtes
+  du transport de l'organisme (union par le plus petit indice, `monde.travail.racine`, recalculée à chaque tic et
+  jamais gardée). θ, Ma, le facteur Ma/Σσ (ou Ma/ΣC), le cas Ma < 0 se font corps par corps ; le trésor d'un cœur
+  reçoit le prélèvement au θ du corps de sa cellule. Ma de l'organisme (identité, écart) = somme des Ma de ses corps ;
+  `reduction` = le plus grand 1 − θ. Un organisme d'un seul corps fait exactement les mêmes sommes qu'avant : la partie
+  de référence graine 7 a 691 cellules au tic 4 000 avant et après.
+- **docs/v2/modele.md** : compte `sorti`, la correction par corps, les sorties bornées par corps.
+
+### Essais vus en échec, avant le code
+
+- 27bcbd4 (essais) : 3 sur 9 échouaient sur la base. Le scalpel fabriqué et la correction après prélèvement échouaient
+  sur « corps.js exporte sortirCellule ». La correction après coupe échouait : la part de 28 cellules passait de 58,194
+  à 58,194005075 au transport (écart relatif 8,7e-8, la correction par organisme). Les 6 autres (contact, coupe
+  étrangère, Poussée, Rendre, Dévorer, expression) passaient déjà : leurs transferts avaient leur ligne. Leur morsure est
+  prouvée par les mutations ci-dessous.
+- a3feee9 : `tests/lignes.test.mjs` recalcule le transport à part ; son recalcul suit désormais la correction par corps
+  (composantes recalculées dans l'essai). Sur l'ancien transport, 3 essais sur 6 de ce fichier échouaient (recalcul,
+  J1-04a, lignes L4 à L7 : « phi …, recalculé … » aux tics des coupes). Voir Écarts, 1.
+- 856a35f (code), puis le fichier passe : 9 sur 9 ; lignes, matière, sorties : 21 sur 21.
+
+### Mutations (copie jetable, `tests/matiere-acte1.test.mjs` seul)
+
+Chacune fait échouer l'essai nommé :
+
+| Mutation | Essai en échec |
+|---|---|
+| sorti hors de l'invariant (compte retiré) | scalpel fabriqué |
+| sortirCellule sans `cumul.pertes` | scalpel fabriqué |
+| contact : reçu non compté (`contact.recu`) | contact |
+| contact : moitié au sol non comptée (`contact.sol`) | contact |
+| bilan.js : L7 sans le sol « combat » | contact |
+| bilan.js : Échanges sans le contact | contact |
+| Dévorer sans `cumul.detritus` | Dévorer |
+| expression sans `cumul.pertes` | expression |
+| Rendre sans `cu.pertes` | Rendre |
+| reste de Poussée hors des trésors | Poussée |
+| mourirAuSol (cellule coupée) sans `cumul.detritus` | coupe étrangère |
+| correction par organisme (toutes les racines à 0) | les deux essais de correction par corps |
+| θ du premier corps pour toutes les cellules | aucun dans ce fichier ; `tests/sorties.test.mjs` échoue (« sorties bornées même sans résolution ») |
+
+Aucun état neuf n'est caché dans `monde.travail` : la racine et les sommes par corps sont recalculées à chaque tic
+avant usage. sorti[k] est déclaré (`etatMondeJ2`), et jumelle.test (NEUFS) le garde.
+
+### Commits
+
+27bcbd4 (essais), a3feee9 (recalcul de lignes.test), 856a35f (code), modele.md, et ce rapport.
+
+### Mesures (sous charge)
+
+- `nice -n 19 npm test` après le code : 1 037 essais, 1 016 réussis, **21 échecs** (7 min 19 s). Témoin 7071fe6 :
+  1 028 essais, 1 007 réussis, 21 échecs (5 min 4 s). Comparaison des deux listes :
+  - « cœur repu : partie de référence, graine 1, plafond 15 S… » passe désormais ;
+  - « modele.md : chaque … compte … y est nommé » échouait sur le compte `sorti`, corrigé par le commit de modele.md
+    (`tests/modele.test.mjs` : 3 sur 3 ensuite).
+  - Les 20 autres sont ceux du rapport des décisions 45 et 46, dont les quatre de la dette (décision 31).
+- Dette, après la correction par corps : les quatre restent rouges. Famine (b), graine 1 à +180 s : lointain 0,376 pour
+  proche 0,343 (0,4019 / 0,3952 au relevé de la tâche 0, sur une autre base). La correction par corps ne déplace plus
+  de matière d'un corps à l'autre, mais elle ne rend pas le tiers lointain plus maigre que le proche.
+- Coût, partie de référence graine 7 avec joueur, 2 000 tics après 2 000, 691 cellules, trois essais alternés :
+  - témoin 7071fe6 : 0,342, 0,383 et 0,376 ms par tic ;
+  - après : 0,391, 0,395 et 0,396 ms par tic, soit environ +7 % (deux passes de plus sur les arêtes et les cellules).
+- `node --expose-gc tools/alloc.mjs --scene partie --tics 1000 --chauffe 1000 --profil 0` : le tic seul alloue
+  78 368 octets pour 3 événements, 0 ramassage (82 752 au rapport précédent).
+- `node tools/desopt.mjs --scene partie --tics 4000` : 0 désoptimisation après le tic 1 000.
+- `npm run verifier` : « vérification : 156 fichiers, syntaxe correcte ».
+
+### Écarts
+
+1. **tests/lignes.test.mjs modifié** (fichier d'essai du J1, hors de la liste du § 7.2). Son recalcul à part du
+   transport suivait la règle du J1 (une correction par organisme). La règle du J2 (§ 3.10.11) la remplace. Le recalcul
+   suit maintenant la correction par corps, toujours à 1e-12 et sans seuil changé. Aucun essai n'est retiré ni renommé.
+   Le commit est séparé (a3feee9) et vu en échec sur l'ancien transport.
+2. **Les corps de la correction ne viennent pas du champ `corps`.** Le cahier écrit : « composerCorps recompose le
+   champ corps à chaque tic, au début de l'étape 6 ». Je calcule les composantes dans le transport, sur ses propres
+   arêtes (même règle des pas ouverts que composerCorps), dans un tableau de travail recalculé à chaque tic. Le champ
+   `corps` (déclaré, dans l'empreinte) reste calculé au tic ≡ 9. Raisons :
+   - le récrire à chaque tic changerait l'empreinte des parties du J1 ;
+   - il changerait aussi le sens de `corpsAvant` (morceauCoeurs, « le cœur reste dans le plus grand morceau ») ;
+   - le Choix du § 3.10.11 garde déjà le délié et ses minuteries au tic ≡ 9.
+
+   Le critère mesurable (une coupe ou un prélèvement de l'étape 2 vu par la correction du même tic) est tenu.
+3. **θ par corps.** Le cahier ne dit rien de la réduction θ. Gardée par organisme, elle laissait un corps avec Ma < 0
+   (`tests/sorties.test.mjs` : « le brûlé diminue »). Elle se fait donc aussi par corps.
+4. **Scalpel aux Pertes, ligne L4** (`cumul.pertes`, comme l'expression du lot E). Le Choix du § 3.10.11 dit « en
+   Pertes » sans nommer la ligne.
+5. **Non faits dans ce passage** (hors de la note du directeur, qui limite le travail à J2-13) :
+   - les compteurs `accusFlux` (dépense, prélèvement, temps repu) de J2-23 et J2-24 : l'état est déclaré, mais rien ne
+     l'écrit ;
+   - la publication de J2-42 ;
+   - le cas « au tic qui suit une mort par contact » de la correction par corps : aucun essai propre. La correction
+     n'y dépend que des composantes du tic, comme après une coupe ;
+   - les parties de l'arène (Scripté des lieux 2 à 4), qui sont au lot L.
+
+### Au directeur
+
+1. **Écart 2** (corps de la correction calculés dans le transport, champ `corps` au tic ≡ 9). Proposition : l'adopter,
+   et lire le § 3.10.11 comme « les corps du transport sont recomposés à chaque tic ».
+2. **Écart 1** (le recalcul de lignes.test suit la règle du J2). Proposition : l'accepter.
+3. **Ligne du scalpel** : L4 (avec l'expression) ou une ligne propre ? La trame n'a que L0 à L7. Proposition : L4.
+4. **Dette (b), (c)** : la correction par corps ne les rend pas vertes. Elles attendent l'arbitrage du directeur, avec la
+   mesure ci-dessus. Proposition : tenir les seuils, et rechercher la cause côté autodigestion et migration de faim
+   (hors du § 3.10.11).
+5. **accusFlux et J2-42** : à confier au prochain passage de 0a, ou au lot L avec sa batterie (J2-23, J2-24).
