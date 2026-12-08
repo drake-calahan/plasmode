@@ -504,6 +504,28 @@ test('J2-04 a : scène contact — à un tic ≡ 1 où le contact tue, la passe 
   assert.ok(mu.tuant > 0 && mu.vuesVivantes > 0, `mutation : la passe déplacée voit des cellules que le contact tue ensuite (${mu.vuesVivantes})`);
 });
 
+test('J2-04 b, variante au contact : scène contact (b = 0,15, Morsure du corps 2), rotation inversée puis décalée sur 900 tics qui comptent des pas de contact avec transfert : empreinte identique à chaque seconde', () => {
+  const variantes = [[1, 0], [-1, 0], [1, 1]];
+  const parties = variantes.map(([sens, decalage]) => {
+    const p = sceneContact({ graine: 1, morsure: [0, 1], bruitLongueur: 0.15 });
+    p.monde.sensRotation = sens; p.monde.decalageRotation = decalage;
+    return p;
+  });
+  let pas = 0;
+  for (let t = 1; t <= 900; t++) {
+    for (const p of parties) avancer(p.monde);
+    const ev = parties.map(p => JSON.stringify(p.monde.evenements));
+    assert.equal(ev[1], ev[0], `tic ${t} : événements, rotation inversée`); assert.equal(ev[2], ev[0], `tic ${t} : événements, rotation décalée`);
+    for (const p of parties) p.monde.evenements.length = 0;
+    if (parties[0].monde.tic % 10 === 2 && parties[0].monde.contactN.some(v => v !== 0)) pas++;
+    if (t % 10 !== 0) continue;
+    const e = parties.map(p => empreinteMonde(p.monde));
+    assert.equal(e[1], e[0], `tic ${t} : empreinte, rotation inversée`); assert.equal(e[2], e[0], `tic ${t} : empreinte, rotation décalée`);
+  }
+  assert.ok(pas >= 10, `des pas de contact (${pas})`);
+  assert.ok(parties[0].orgs[0].etatJ2.contact.cede[0] + parties[0].orgs[1].etatJ2.contact.cede[0] > 0, 'de la matière cédée au contact');
+});
+
 test('J2-04 b : duelMiroir (b = 0,15), un Appel de chaque organisme vers le centre au tic 0 : rotation inversée puis décalée, empreinte identique à chaque seconde sur 60 s', () => {
   const variantes = [[1, 0], [-1, 0], [1, 1]];
   const parties = variantes.map(([sens, decalage]) => {

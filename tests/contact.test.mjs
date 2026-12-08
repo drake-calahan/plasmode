@@ -7,13 +7,14 @@
 // contactNoue au premier contact de la paire.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { avancer, matiere, creerMonde } from '../src/logique/monde.js';
+import { avancer, matiere, creerMonde, instantane, restaurer, empreinteMonde } from '../src/logique/monde.js';
 import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps, naitre } from '../src/logique/corps.js';
 import { placerCoeur } from '../src/logique/coeur.js';
 import { bourgeonner } from '../src/logique/croissance.js';
 import { matiereOrganisme } from '../src/logique/bilan.js';
-import { sceneContact } from '../src/logique/scenes.js';
+import { sceneContact, MIROIR_FIXE } from '../src/logique/scenes.js';
+import { BORNES } from '../src/logique/parametres.js';
 import { CONTACT, etapeContacts } from '../src/logique/contact.js';
 
 const W = 60, H = 20;
@@ -251,4 +252,45 @@ test('souche touchée : 6 pas de contact de suite posent le bit de la souche (to
   assert.ok(touchee >= premier + 50 && touchee <= premier + 1200, `souche touchée au tic ${touchee} (premier contact ${premier})`);
   assert.ok((orgs[1].etatJ2.touchees & (1 << 1)) !== 0, 'l\'organisme 2 a touché la souche 1');
   assert.equal(orgs[0].etatJ2.touchees & (1 << 1), 0, 'pas sa propre souche');
+});
+
+/**
+ * Reprise au milieu d'un contact (contre-épreuve du lot 0a, défaut 5 ; § 8, déterminisme : tout état neuf déclaré). Scène
+ * contact (graine 1, Morsure du corps 2) : la paire est nouée, puis l'instantané est pris à un tic ≡ 5 (mod 10), entre deux
+ * pas de contact, livre plein ; il passe par JSON et se restaure dans une scène neuve d'une autre graine. Les deux suites
+ * rendent la même empreinte à chaque tic et les mêmes événements (dont aucun contactNoue republié), sur 600 tics qui
+ * comptent des pas de contact avec transfert. Preuve par mutation (rapport du lot) : les paires nouées rangées hors de
+ * l'état déclaré (monde.travail) font republier contactNoue dans la suite reprise.
+ */
+test('contact : un instantané pris entre deux pas de contact, livre plein, se restaure à l\'identique (empreinte et événements)', () => {
+  const a = sceneContact({ graine: 1, morsure: [0, 1] });
+  let noue = -1;
+  while (noue < 0 || a.monde.tic % 10 !== 5) {
+    avancer(a.monde);
+    for (const e of a.monde.evenements) if (e.type === 'contactNoue') noue = a.monde.tic;
+    a.monde.evenements.length = 0;
+    assert.ok(a.monde.tic < 2000, 'la paire se noue avant le tic 2000');
+  }
+  assert.ok(a.orgs.some(o => o.livre.some(v => v > 0)), 'le livre est plein à la prise');
+  const photo = JSON.parse(JSON.stringify(instantane(a.monde)));
+  const b = sceneContact({ graine: 7, morsure: [0, 1] });
+  restaurer(b.monde, photo);
+  assert.equal(empreinteMonde(b.monde), empreinteMonde(a.monde), 'empreinte à la reprise');
+  const cede0 = a.orgs[0].etatJ2.contact.cede[0];
+  for (let t = 0; t < 600; t++) {
+    avancer(a.monde); avancer(b.monde);
+    assert.equal(JSON.stringify(b.monde.evenements), JSON.stringify(a.monde.evenements), `tic ${a.monde.tic} : événements`);
+    assert.ok(!b.monde.evenements.some(e => e.type === 'contactNoue'), `tic ${a.monde.tic} : aucun contactNoue republié`);
+    a.monde.evenements.length = 0; b.monde.evenements.length = 0;
+    assert.equal(empreinteMonde(b.monde), empreinteMonde(a.monde), `tic ${a.monde.tic} : empreinte`);
+  }
+  assert.ok(a.orgs[0].etatJ2.contact.cede[0] > cede0, 'des pas de contact ont transféré de la matière pendant la suite');
+});
+
+test('scène miroir : chaque paramètre de MIROIR_FIXE est un paramètre borné, dans ses BORNES (contre-épreuve du lot 0a, défaut 8)', () => {
+  for (const [nom, v] of Object.entries(MIROIR_FIXE)) {
+    const b = BORNES[nom];
+    assert.ok(b, `${nom} a des bornes`);
+    assert.ok(v >= b.min && v <= b.max, `${nom} = ${v} dans [${b.min} ; ${b.max}]`);
+  }
 });
