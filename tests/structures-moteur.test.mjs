@@ -242,6 +242,22 @@ test('R2 : la passe n\'alloue rien après la 300e même quand l\'état des gisem
   assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout)`);
 });
 
+// R2, dixième reste (même chasse) : le délai imposé de 100 ms laissait encore, une partie sur deux ou trois, 16 octets à
+// chaque passe dès la passe 216 ou 219. %GetOptimizationStatus relevé à la 600e passe sur toutes les fonctions exportées
+// des structures : couperTroncons (troncons.js) restait non optimisée dans la partie qui alloue, et compilée dans celle qui
+// n'alloue pas ; appelée une fois par passe, sa boucle peut n'avoir que son code compilé en cours d'exécution, et chaque
+// appel faisait le début de la boucle (le premier segment : somme des sections et moyenne, des décimaux) sans code
+// compilé. %NeverOptimizeFunction(couperTroncons) la laisse à l'interpréteur toute la partie : avant la correction,
+// « 590 passes sur 590, 4 979 568 octets », de 5 024 à 6 576 octets par passe, sur 1 000 passes.
+test('R2 : la passe n\'alloue rien après la 300e même quand la découpe des tronçons (couperTroncons) n\'est jamais compilée (décision 60)', () => {
+  const P = `const { couperTroncons: e0 } = await import('./src/logique/structures/troncons.js'); %NeverOptimizeFunction(e0);\n`
+    + PARTIE.replace('while (passes < 1000)', 'while (passes < 600)');
+  const { apres, nonNuls, octetsApres, mediane } = processus(P);
+  assert.ok(apres >= 250, `${apres} passes sans événement après la 300e`);
+  assert.equal(mediane, 0, `médiane ${mediane} octets par passe sans événement`);
+  assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout)`);
+});
+
 test('la chauffe du moteur ne change rien à ce que la reconnaissance trouve', () => {
   // le même dessin, d'abord sans chauffe (premier monde du processus), puis avec (la chauffe a lieu à son installation)
   const r = processus(`
