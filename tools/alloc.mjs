@@ -1,6 +1,6 @@
 // PLASMODE v2 — allocations du tic (consigne 10 b), mesurées et non cherchées au grep.
 //
-//   node --expose-gc tools/alloc.mjs [--scene gelose|reseau|partie|explo|disque] [--rayon 35] [--graine 1] [--chauffe 2000] [--tics 2000]
+//   node --expose-gc tools/alloc.mjs [--scene gelose|reseau|partie|explo|disque|contact|duelMiroir] [--rayon 35] [--graine 1] [--chauffe 2000] [--tics 2000]
 //                                    [--cellules 2000] [--K 1]   (scène disque seulement)
 //                                    [--profil 0 : sans la mesure 3]
 //                                    [--structures : avec la passe des structures ; par défaut le corps seul, comme les
@@ -12,7 +12,9 @@
 // partie de référence avec son joueur scripté (« partie », environ 1 000 cellules), ou sans joueur (« explo » : le
 // corps explore seul, aucune commande), ou « disque » (J1-13a : la scène disque de partie.js, `cellules` cellules à K
 // nutriments, menée par avancerPartie : passe des structures et écriture de la trame comprises, à chaque tic ; la trame
-// est prise puis rendue comme le ferait la vue, et --structures est sans objet).
+// est prise puis rendue comme le ferait la vue, et --structures est sans objet) ; « contact » et « duelMiroir » (cahier du
+// jalon 2, J2-43 b) : les scènes du J2 de partie.js, menées de même par avancerPartie (structures, contacts, décisions des
+// rivales de duelMiroir et trame compris ; aucune commande du joueur).
 // Après la chauffe, trois mesures de `tics` tics chacune :
 //   1. la partie entière (avec le joueur scripté de « partie ») : nombre de ramassages du tas (PerformanceObserver
 //      « gc »), croissance du tas et objets jeunes alloués (croissance de l'espace des objets jeunes, moins ce que coûte
@@ -105,12 +107,12 @@ if (process.argv[1] && process.argv[1].endsWith('alloc.mjs')) {
     if (!(cle in o)) throw new Error(`alloc : option inconnue ${v}`);
     o[cle] = cle === 'scene' ? args[++a] : Number(args[++a]);
   }
-  if (!['gelose', 'reseau', 'partie', 'explo', 'disque'].includes(o.scene)) throw new Error(`alloc : scène inconnue ${o.scene}`);
-  const reference = o.scene === 'partie' || o.scene === 'explo', disque = o.scene === 'disque';
+  if (!['gelose', 'reseau', 'partie', 'explo', 'disque', 'contact', 'duelMiroir'].includes(o.scene)) throw new Error(`alloc : scène inconnue ${o.scene}`);
+  const reference = o.scene === 'partie' || o.scene === 'explo', disque = o.scene === 'disque' || o.scene === 'contact' || o.scene === 'duelMiroir';
   const regles = o.structures ? {} : { structures: false };
   let monde, org, P = null;
   if (disque) {
-    P = creerPartie({ scene: 'disque', cellules: o.cellules, K: o.K }, { graine: o.graine });
+    P = creerPartie(o.scene === 'disque' ? { scene: 'disque', cellules: o.cellules, K: o.K } : { scene: o.scene }, { graine: o.graine });
     monde = mondeDe(P); org = monde.organismes[1];
   } else ({ monde, org } = reference ? sceneReference({ graine: o.graine, regles }) : sceneGelose(o.rayon, o.scene, {}, regles));
   const j = o.scene === 'partie' ? creerJoueurPrototype(monde, org) : { tic() {} };
@@ -131,7 +133,7 @@ if (process.argv[1] && process.argv[1].endsWith('alloc.mjs')) {
   const c1 = compte(), s = await compterRamassages(tic, o.tics);
   const c2 = compte(), e = o.profil ? await echantillonner(pas, o.tics) : null, c3 = compte();
   const sansGc = globalThis.gc ? '' : ' (sans --expose-gc : un ramassage commencé pendant la chauffe peut finir dans la mesure)';
-  console.log(`scène ${o.scene}${disque ? ` de ${o.cellules} cellules à K = ${o.K} (graine ${o.graine}, partie.js : structures et trame comprises)` : reference ? ' (graine ' + o.graine + ')' : ' de rayon ' + o.rayon} ; après ${o.chauffe} tics de chauffe, ${o.tics} tics par mesure : de ${nMin} à ${nMax} cellules ; ` +
+  console.log(`scène ${o.scene}${disque ? `${o.scene === 'disque' ? ` de ${o.cellules} cellules à K = ${o.K}` : ''} (graine ${o.graine}, partie.js : structures et trame comprises)` : reference ? ' (graine ' + o.graine + ')' : ' de rayon ' + o.rayon} ; après ${o.chauffe} tics de chauffe, ${o.tics} tics par mesure : de ${nMin} à ${nMax} cellules ; ` +
     `mesure 1 : ${ecart(c0, c1)} ; mesure 2 : ${ecart(c1, c2)}${e ? ' ; mesure 3 : ' + ecart(c2, c3) : ''}`);
   console.log(`1. la partie entière${o.scene === 'partie' ? ' (joueur scripté compris)' : ''} : ramassages du tas : ${r.ramassages} ; tas : ${r.tas >= 0 ? '+' : ''}${r.tas} octets${sansGc} ; ` +
     `objets jeunes : ${r.nouveaux} octets`);
