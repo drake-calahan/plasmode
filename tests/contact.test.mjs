@@ -1,0 +1,208 @@
+// Cahier du jalon 2, § 3.10.1 et J2-01 (a à f) : le contact entre deux organismes de souches différentes. Demande γ dans
+// le seul système de S (diag += γ, rhs += γ·φM), consommation κ = γ·max(0 ; φ* − φM) brûlée (Entretien de l'attaquante)
+// et mise au livre ; au tic ≡ 1, forces sur l'état figé (F = livre/(10·dt), f_ij = F/k, N = Σ f − F, tenue
+// R = r0·m·paroi·(0,5 + s), moitié en diastole), perte Δm = min(m ; kC·max(0 ; N − R)), puis transferts au prorata de
+// f_ij (moitié à la réserve de l'attaquante, moitié au sol « combat »), morts sans refuge, livre remis à zéro. Naissance
+// disputée à 1e-12 près ; « tombe dans N pouls » (champ 21) ; souche touchée après 6 pas de contact de suite et
+// contactNoue au premier contact de la paire.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { avancer, matiere, creerMonde } from '../src/logique/monde.js';
+import { installerRegles } from '../src/logique/regles.js';
+import { creerCorps, naitre } from '../src/logique/corps.js';
+import { placerCoeur } from '../src/logique/coeur.js';
+import { bourgeonner } from '../src/logique/croissance.js';
+import { matiereOrganisme } from '../src/logique/bilan.js';
+import { sceneContact } from '../src/logique/scenes.js';
+import { CONTACT } from '../src/logique/contact.js';
+
+const W = 60, H = 20;
+const voisines = (monde, i) => { const r = []; for (let d = 0; d < 8; d++) r.push(i + monde.voisin[d]); return r; };
+/** Les deux corps se touchent-ils (une cellule de 1 a une voisine de 2) ? */
+function touche(monde, org) {
+  for (let a = 0; a < org.n; a++) for (const j of voisines(monde, org.liste[a])) if (monde.proprio[j] === 2) return true;
+  return false;
+}
+/** Les cumuls du contact de l'organisme, nutriment 0 : brûlé, reçu, cédé, laissé au sol. */
+const cx = org => org.etatJ2.contact;
+/** Somme des lignes du bilan d'un organisme (nutriment 0), écart du transport et échanges du contact compris. */
+function lignes(org) {
+  const cu = org.etat.cumul, c = cx(org);
+  return cu.extrait[0] - cu.entretien[0] - cu.pompe[0] - cu.pertes[0] - cu.faim[0] - cu.perissable[0] - cu.tropPlein[0] - cu.gaspille[0]
+    - cu.detritus[0] - cu.depense[0] + org.etat.bilan.ecart[0] + c.recu[0] - c.cede[0];
+}
+/** L'écart à la symétrie miroir x ↔ 59 − x (organismes 1 ↔ 2) : propriétaire, m, φ, réserves, chantiers, D, champ 21. */
+function asymetrie(monde) {
+  let pire = 0;
+  const L = monde.L, D = monde.D;
+  // arête k (0 E, 1 S, 2 SE, 3 SO) de (x, y) ↔ arête de l'image : E de (58 − x, y), S de (59 − x, y), SO et SE de (59 − x, y)
+  const image = (x, y, k) => k === 0 ? 4 * (y * L + 58 - x) : k === 1 ? 4 * (y * L + 59 - x) + 1 : 4 * (y * L + 59 - x) + (k === 2 ? 3 : 2);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * L + x, j = y * L + 59 - x, p = monde.proprio[i], q = monde.proprio[j];
+    if ((p === 0 ? 0 : 3 - p) !== q) return Infinity;
+    if (monde.contactN[i] !== monde.contactN[j]) return Infinity;
+    const ecart = (a, b) => Math.abs(a - b) / (1 + Math.abs(a));
+    pire = Math.max(pire, ecart(monde.m[i], monde.m[j]), ecart(monde.phi[0][i], monde.phi[0][j]), ecart(monde.provision[0][i], monde.provision[0][j]),
+      ecart(monde.chantier[0][i], monde.chantier[0][j]), ecart(monde.reserve[0][i], monde.reserve[0][j]));
+    if (p !== 0) for (let k = 0; k < 4; k++) if (x < 59 || k === 1) {
+      const e = image(x, y, k); if (e >= 0 && e < D.length) pire = Math.max(pire, ecart(D[4 * i + k], D[e]));
+    }
+  }
+  return pire;
+}
+
+test('J2-01 : les constantes du contact sont celles du cahier (γ, γM, φM, r0, kC)', () => {
+  assert.deepEqual({ ...CONTACT }, { gamma: 0.25, gammaM: 2, phiM: 0.3, r0: 1, kC: 0.1 });
+});
+
+test('J2-01 a : depuis un état miroir d\'un tic ≡ 0 où les corps se touchent, un tic de contact rend un état miroir à 1e-9', () => {
+  const { monde, orgs } = sceneContact({ miroir: true });
+  // jusqu'au premier tic ≡ 0 (mod 10) d'après le premier contact : l'état est alors miroir (b = 0, bruit nul, solveur à 1e-12)
+  while (!(touche(monde, orgs[0]) && monde.tic % 10 === 1)) { avancer(monde); assert.ok(monde.tic < 1200, 'les corps se touchent avant 1 200 tics'); }
+  assert.ok(asymetrie(monde) <= 1e-9, `état de départ miroir (${asymetrie(monde)})`);
+  const cede0 = cx(orgs[0]).cede[0] + cx(orgs[1]).cede[0], livre0 = orgs[0].livre.reduce((s, v) => s + v, 0);
+  assert.ok(livre0 > 0, 'les cellules au contact ont mis de la demande au livre');
+  avancer(monde);   // le tic ≡ 1 : forces, transferts, morts
+  assert.ok(cx(orgs[0]).cede[0] + cx(orgs[1]).cede[0] > cede0, 'le tic de contact a fait perdre de la matière');
+  assert.ok(asymetrie(monde) <= 1e-9, `état d'après miroir à 1e-9 (${asymetrie(monde)})`);
+  assert.ok(orgs[0].livre.every(v => v === 0) && orgs[1].livre.every(v => v === 0), 'livre remis à zéro');
+});
+
+test('J2-01 b : matière exacte à 1e-12 à chaque tic d\'un contact, avec le brûlé, les parts en réserve et la moitié au sol ; chaque organisme rend ses lignes', () => {
+  const { monde, orgs } = sceneContact({ graine: 1 });
+  const M0 = matiere(monde, 0);
+  const base = orgs.map(o => { matiereOrganisme(monde, o); return o.etat.bilan.matiere[0] - lignes(o); });
+  let pas = 0;
+  for (let t = 0; t < 1200; t++) {
+    avancer(monde);
+    const e = Math.abs(matiere(monde, 0) - M0) / M0;
+    assert.ok(e <= 1e-12, `tic ${monde.tic} : matière ${e}`);
+    orgs.forEach((o, a) => {
+      matiereOrganisme(monde, o);
+      const r = Math.abs(o.etat.bilan.matiere[0] - lignes(o) - base[a]) / Math.max(1, o.etat.bilan.matiere[0]);
+      assert.ok(r <= 1e-12, `tic ${monde.tic}, org ${o.id} : lignes ${r}`);
+    });
+    // la moitié au sol égale la somme des parts reçues ; ce qui est cédé est leur somme
+    const recu = cx(orgs[0]).recu[0] + cx(orgs[1]).recu[0], sol = cx(orgs[0]).sol[0] + cx(orgs[1]).sol[0];
+    const cede = cx(orgs[0]).cede[0] + cx(orgs[1]).cede[0];
+    assert.ok(Math.abs(recu - sol) <= 1e-12 * (1 + recu), `tic ${monde.tic} : reçu ${recu}, sol ${sol}`);
+    assert.ok(Math.abs(cede - recu - sol) <= 1e-12 * (1 + cede), `tic ${monde.tic} : cédé ${cede}`);
+    if (monde.tic % 10 === 2 && cede > 0) pas++;
+  }
+  assert.ok(pas > 10, `des pas de contact ont transféré (${pas})`);
+  assert.ok(orgs.every(o => cx(o).brule[0] > 0), 'chaque attaquante a brûlé de la demande');
+  assert.ok(orgs.every(o => cx(o).recu[0] > 0), 'chaque organisme a reçu une part en réserve');
+  assert.ok(orgs.every(o => o.etat.cumul.entretien[0] >= cx(o).brule[0]), 'le brûlé du contact est dans l\'Entretien');
+});
+
+/** Cellules de `org` mortes au pas de contact (étape contacts), relevées par pas ; `filtre(i)` : celles qui comptent. */
+function suivrePertes(monde, org, filtre = () => true) {
+  const x = monde.etapes.find(s => s.nom === 'contacts'), f = x.fonction, pertes = [];
+  x.fonction = m => {
+    const avant = []; for (let a = 0; a < org.n; a++) if (filtre(org.liste[a])) avant.push(org.liste[a]);
+    f(m);
+    pertes.push({ tic: m.tic, n: avant.filter(i => m.proprio[i] !== org.id).length });
+  };
+  return pertes;
+}
+
+test('J2-01 c : une veine de D ≥ 0,25·Dmax sous Morsure contre un bord capillaire : le bord perd au moins 1 cellule par pouls en moyenne sur 10 pouls', () => {
+  const D = 0.25 * 3600;
+  const { monde, orgs } = sceneContact({ graine: 1, veine: D, morsure: [0, 1] });
+  assert.equal(orgs[1].P.Dmax, 3600);
+  const pertes = suivrePertes(monde, orgs[0]);
+  while (!touche(monde, orgs[0])) { avancer(monde); assert.ok(monde.tic < 1200, 'contact avant 1 200 tics'); }
+  const t0 = monde.tic;
+  while (monde.tic < t0 + 600) avancer(monde);
+  const n = pertes.filter(p => p.tic >= t0).reduce((s, p) => s + p.n, 0);
+  assert.ok(n >= 10, `le bord capillaire a perdu ${n} cellules en 10 pouls`);
+});
+
+test('J2-01 d : capillaire sous Morsure contre une veine de classe tronc (100 ≤ D < 900) : le tronc ne perd aucune cellule en 20 pouls', () => {
+  const { monde, orgs } = sceneContact({ graine: 1, veine: 400, morsure: [1, 0] });
+  const L = monde.L, ligne = i => ((i / L) | 0) === 10;
+  const pertes = suivrePertes(monde, orgs[1], ligne);
+  const cede = () => cx(orgs[1]).cede[0];
+  while (!touche(monde, orgs[0])) { avancer(monde); assert.ok(monde.tic < 1200, 'contact avant 1 200 tics'); }
+  const t0 = monde.tic;
+  while (monde.tic < t0 + 1200) avancer(monde);
+  assert.ok(cx(orgs[0]).brule[0] > 0, 'le capillaire a mordu');
+  const n = pertes.filter(p => p.tic >= t0).reduce((s, p) => s + p.n, 0);
+  assert.equal(n, 0, `le tronc a perdu ${n} cellules (cédé ${cede()})`);
+});
+
+/** Petit monde (acte I) à deux organismes : deux pointes, l'une de chaque, demandent la même cellule libre (10, 5). */
+function disputee(c1, c2) {
+  const monde = creerMonde({ largeur: 21, hauteur: 11, graine: 2 });
+  installerRegles(monde, { structures: false });
+  monde.etat.acte = 1;
+  const L = monde.L, a = creerCorps(monde, { nom: 'joueur', joueur: true }), b = creerCorps(monde, { nom: 'azur' });
+  for (let y = 3; y <= 7; y++) for (let x = 4; x <= 9; x++) { naitre(monde, a, y * L + x, 1); naitre(monde, b, y * L + 20 - x, 1); }
+  placerCoeur(monde, a, 5 * L + 5); placerCoeur(monde, b, 5 * L + 15);
+  const prix = a.P.composition[0] * a.P.mNeuve;
+  const pointe = (i, d, c) => { monde.front[i] = 1; monde.bdir[i] = d; monde.ne[i] = -1; monde.chantier[0][i] = c * prix; };
+  pointe(5 * L + 9, 0, c1); pointe(5 * L + 11, 1, c2);
+  return { monde, j: 5 * L + 10, i1: 5 * L + 9, i2: 5 * L + 11, prix };
+}
+
+test('J2-01 e : naissance disputée — la cellule va au plus grand min_k chantier/comp ; à égalité (écart ≤ 1e-12), à personne, et les deux chantiers restent', () => {
+  // un écart net : l'organisme au plus grand chantier gagne
+  let s = disputee(1.5, 1.5 + 1e-9); bourgeonner(s.monde);
+  assert.equal(s.monde.proprio[s.j], 2, 'écart de 1e-9 : l\'organisme 2 gagne');
+  s = disputee(1.5 + 1e-9, 1.5); bourgeonner(s.monde);
+  assert.equal(s.monde.proprio[s.j], 1, 'écart de 1e-9 : l\'organisme 1 gagne');
+  // écart sous 1e-12 (Choix contre l'ordre des sommes flottantes) : à personne ; égalité exacte : à personne
+  for (const [c1, c2] of [[1.5, 1.5 + 4e-13], [1.5 + 4e-13, 1.5], [1.5, 1.5]]) {
+    s = disputee(c1, c2);
+    const ch1 = s.monde.chantier[0][s.i1], ch2 = s.monde.chantier[0][s.i2];
+    assert.ok(ch1 !== ch2 || c1 === c2);
+    bourgeonner(s.monde);
+    assert.equal(s.monde.proprio[s.j], 0, `chantiers ${c1} et ${c2} : la cellule reste libre`);
+    assert.equal(s.monde.chantier[0][s.i1], ch1, 'le chantier de l\'organisme 1 reste'); assert.equal(s.monde.chantier[0][s.i2], ch2, 'celui du 2 aussi');
+  }
+});
+
+test('J2-01 f : « tombe dans N pouls » (champ 21) vaut ceil(m/(6·kC·(N − R))) à chaque pas de contact ; 255 au contact sans perte ; 0 ailleurs', () => {
+  const { monde, orgs } = sceneContact({ graine: 2 });
+  const x = monde.etapes.find(s => s.nom === 'contacts'), f = x.fonction;
+  let mAvant = null, pas = 0, perdants = 0, tenants = 0;
+  x.fonction = m => { mAvant = m.m.slice(); f(m); };
+  for (let t = 0; t < 1200; t++) {
+    avancer(monde);
+    if (monde.tic % 10 !== 2 || mAvant === null) continue;
+    let auContact = 0;
+    for (let i = 0; i < monde.N; i++) {
+      const p = monde.proprio[i], c = monde.contactN[i];
+      const Np = monde.contactPression[i], R = monde.contactTenue[i];
+      // une cellule au contact : elle a une voisine d'une autre souche (elle peut être morte au pas, gardant son N)
+      const etrangere = mAvant[i] > 0 && voisines(monde, i).some(j => monde.proprio[j] !== 0 && p !== 0 && monde.proprio[j] !== p);
+      if (c === 0) { assert.ok(!(etrangere && p !== 0), `tic ${monde.tic}, cellule ${i} au contact sans champ 21`); continue; }
+      auContact++;
+      if (Np > R) {
+        const attendu = Math.min(254, Math.ceil(mAvant[i] / (6 * CONTACT.kC * (Np - R))));
+        assert.equal(c, attendu, `tic ${monde.tic}, cellule ${i} : N ${Np}, R ${R}, m ${mAvant[i]}`); perdants++;
+      } else { assert.equal(c, 255, `tic ${monde.tic}, cellule ${i} : au contact sans perte`); tenants++; }
+    }
+    if (auContact > 0) pas++;
+  }
+  assert.ok(pas > 10 && perdants > 0 && tenants > 0, `pas ${pas}, cellules qui perdent ${perdants}, qui tiennent ${tenants}`);
+  void orgs;
+});
+
+test('souche touchée : 6 pas de contact de suite posent le bit de la souche (touchees) ; contactNoue est publié une fois, au premier contact de la paire', () => {
+  const { monde, orgs } = sceneContact({ graine: 1 });
+  const noues = [];
+  let premier = -1, touchee = -1;
+  for (let t = 0; t < 1200; t++) {
+    avancer(monde);
+    for (const e of monde.evenements) if (e.type === 'contactNoue') noues.push(e);
+    monde.evenements.length = 0;
+    if (premier < 0 && monde.tic % 10 === 2 && orgs[0].pasContactSuite[1] > 0) premier = monde.tic - 1;
+    if (touchee < 0 && (orgs[0].etatJ2.touchees & (1 << 2)) !== 0) touchee = monde.tic - 1;
+  }
+  assert.equal(noues.length, 1, 'contactNoue publié une fois');
+  assert.deepEqual([noues[0].org, noues[0].autre, noues[0].tic], [1, 2, premier]);
+  assert.ok(touchee >= premier + 50 && touchee <= premier + 1200, `souche touchée au tic ${touchee} (premier contact ${premier})`);
+  assert.ok((orgs[1].etatJ2.touchees & (1 << 1)) !== 0, 'l\'organisme 2 a touché la souche 1');
+  assert.equal(orgs[0].etatJ2.touchees & (1 << 1), 0, 'pas sa propre souche');
+});
