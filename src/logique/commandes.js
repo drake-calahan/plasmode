@@ -8,7 +8,7 @@
 
 import { executeur, publier, REFUS_COMMANDE_INCONNUE } from './monde.js';
 import { REGLAGES, VERROU_REGLAGE, appliquerReglage } from './parametres.js';
-import { appelerEpingle, leverEpingle, leverTout, remplacerEpingle, rangEpingle, jetonDans, typeDeCible, aPortee, LIBRE, TYPE_GISEMENT, TYPE_ETENDUE } from './intention.js';
+import { appelerEpingle, leverEpingle, leverTout, remplacerEpingle, rangEpingle, jetonDans, typeDeCible, aPortee, poserMorsure, LIBRE, TYPE_GISEMENT, TYPE_ETENDUE } from './intention.js';
 import { couperSegment, projectionCoeur, couperEtranger, cicatriser } from './coupe.js';
 import { pousser as pousserRegle } from './poussee.js';
 import { rendre as rendreRegle } from './rendre.js';
@@ -218,12 +218,21 @@ function pousser(monde, c) {
   pousserRegle(monde, c);
 }
 
-/** `{ type : 'mordre', org, cible, x, y }` : notion morsure ; refus « cible invalide » sur soi-même ou hors des souches. */
+/**
+ * `{ type : 'mordre', org, cible, x, y }` : notion morsure ; (x, y), une cellule vivante de l'organisme cible, révélée à
+ * org (§ 3.4) ; un jeton libre est immobilisé tant que l'épingle vit (intention.js, poserMorsure). Refus : « cible
+ * invalide » (soi-même ou hors des souches), « coordonnées invalides », « invalide » (pas une cellule vivante de la cible,
+ * ou cachée à org), « aucun jeton ».
+ */
 function mordre(monde, c) {
   if (fermee(monde, c, 'morsure')) return;
   const org = organismeDe(monde, c); if (!org) return;
   if (!cibleSouche(monde, c, org)) return;
-  if (!celluleValide(monde, c.x, c.y)) refuser(monde, c, org.id, 'coordonnées invalides');
+  if (!celluleValide(monde, c.x, c.y)) { refuser(monde, c, org.id, 'coordonnées invalides'); return; }
+  const i = c.y * monde.L + c.x;
+  if (monde.proprio[i] !== c.cible || !org.revele[i]) { refuser(monde, c, org.id, 'invalide'); return; }
+  if (jetonDans(org, LIBRE) < 0) { refuser(monde, c, org.id, 'aucun jeton'); return; }
+  poserMorsure(monde, org, c.x, c.y, c.cible);
 }
 
 /** `{ type : 'traiter', org, cible, acte }` : notion traiter, acte 'devorer' ou 'epargner' (traiter.js). */

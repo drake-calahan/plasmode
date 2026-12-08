@@ -88,14 +88,18 @@ export function demandeContact(monde, diag, rhs) {
   if (sys.k !== 0 || !actif(monde)) return;
   remplirSouches(monde);
   const org = monde.organismes[sys.o], n = sys.n, liste = org.liste, phi = monde.phi[0], soucheDe = T.soucheDe;
-  const si = soucheDe[org.id], phiM = CONTACT.phiM, gM = org.etatJ2.morsure === 1 ? CONTACT.gammaM : CONTACT.gamma, gC = T.gC;
+  const si = soucheDe[org.id], phiM = CONTACT.phiM, tous = org.etatJ2.morsure === 1, gC = T.gC;
+  const couloir = org.couloir, proprio = monde.proprio, voisin = monde.voisin;
   for (let a = 0; a < n; a++) {
     const i = liste[a];
     if (!(phi[i] > phiM)) continue;
-    let v = 0;
-    for (let d = 0; d < 8; d++) if (etrangere(monde, i, d, si, soucheDe)) { v = 1; break; }
+    // γM si la cellule est dans un couloir de Morsure de o vers la souche d'une voisine étrangère (§ 3.10.1, § 3.10.3),
+    // ou si toutes mordent (option morsure de la scène contact)
+    let v = 0, m = tous ? 1 : 0;
+    for (let d = 0; d < 8; d++) if (etrangere(monde, i, d, si, soucheDe)) { v = 1; m |= (couloir[i] >> proprio[i + voisin[d]]) & 1; }
     if (v === 0) continue;
-    gC[a] = gM; diag[a] += gM; rhs[a] += gM * phiM;
+    const g = m === 1 ? CONTACT.gammaM : CONTACT.gamma;
+    gC[a] = g; diag[a] += g; rhs[a] += g * phiM;
   }
 }
 

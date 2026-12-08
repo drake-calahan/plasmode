@@ -31,7 +31,7 @@ import { installerVeines, adapterVeines } from './veines.js';
 import { ajusterTissu } from './tissu.js';
 import { installerCroissance, bourgeonner, releverMorts, enterrer } from './croissance.js';
 import { installerCoeur, etapeCoeurs } from './coeur.js';
-import { installerIntention, verifierIntentions, finirVerrous } from './intention.js';
+import { installerIntention, verifierIntentions, finirVerrous, entretenirMorsures } from './intention.js';
 import { installerCommandes } from './commandes.js';
 import { installerBilans, faireBilans } from './bilan.js';
 import { installerStructures } from './structures/index.js';
@@ -138,6 +138,8 @@ function finDePouls(monde) {
   evaluerMarques(monde);
   const nO = monde.organismes.length, sortie = monde.travail.apercus;
   for (let o = 1; o < nO; o++) calculerApercus(monde, o, sortie);
+  // les épingles de Morsure dont la cible est morte tombent, les couloirs sont recalculés (intention.js), puis l'Humeur
+  entretenirMorsures(monde);
   humeurFinDePouls(monde);
 }
 
