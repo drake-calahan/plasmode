@@ -25,8 +25,15 @@
 // à la pose. Un Appel atteint à la pose ne laisse aucune épingle : il se lit dans l'événement intentionAtteinte, dont a3
 // porte la cible ; une cible en attente d'un jeton est un Appel, et l'épingle qui la pose à la fin du verrou n'en est pas
 // un second. L'Appel non tenu posé dans la trame même où le conseil entre ne l'efface pas.)
-// « tache » prime sur « lire » tant que son geste n'est pas fait : « lire » attend derrière lui ; s'il cède à un autre
-// conseil, il revient dès que ce conseil s'efface (arbitrages du troisième contrôle du lot C, point 3).
+// « tache » n'entre pas dans la file : c'est le conseil par défaut de la ligne (arbitrages du quatrième contrôle du lot C,
+// point 1, règle simple qui remplace la file du troisième contrôle). Tant que sa condition tient (aucun flocon net libre,
+// une tache existe) et qu'aucun Appel n'a visé une tache, il prend la ligne dès qu'elle est libre. Une autre ligne peut la
+// prendre pendant sa durée propre : un aparté ses 6 s, le conseil de l'Appel atteint ses 6 s, « tenu » jusqu'à son
+// effacement (borné par ses 20 s de silence) ; un conseil effacé seulement par un geste du joueur (deuxJetons, lentille,
+// appel) la prend ses 6 s, puis cède à « tache » comme à tout conseil suivant (sinon « tache » pourrait ne jamais revenir).
+// Ensuite « tache » revient, quel que soit l'enchaînement. « lire » n'est jamais montré avant que ce geste soit fait, dès
+// que « tache » est sorti ou que sa condition tient : il attend dans la file. Un « tache » déjà connu d'une partie
+// précédente (préférence locale) n'est plus le défaut.
 // Un conseil effacé avant de sortir quitte la file. Un conseil sorti ou effacé ne revient pas dans les parties suivantes :
 // c'est une préférence locale (`memoire`, localStorage par défaut), lue et écrite sous try/catch. Seul « tenu » échappe à
 // cette règle : il peut revenir, dans la partie comme dans les suivantes (point 1 du troisième contrôle).
@@ -76,13 +83,15 @@ export function creerCarnet({ memoire = memoireLocale() } = {}) {
   // précédente (indices de cellule, -1 : aucune), le tic du dernier Appel sur un flocon tenu, le tic où le conseil est
   // entré (-1 : il n'est pas en cours)
   let numeroVu = 0, dernierTenu = -Infinity, tenuDepuis = -1;
-  // le conseil « tache » (point 3 du troisième contrôle) : son geste est fait (un Appel a visé une tache) ; il a cédé à un
-  // autre conseil et attend que celui-ci s'efface pour revenir
-  let tacheFaite = false, tacheCedee = false;
-  const TACHE = () => ({ cle: 'tache', voix: 'conseil', texte: CONSEILS.tache, carnet: true });
   const attentesAvant = new Int32Array(JE_LIGNES).fill(-1);
   const connus = new Set();
   try { const v = JSON.parse(memoire.lire(CLE_CONSEILS) ?? '[]'); if (Array.isArray(v)) for (const c of v) if (typeof c === 'string') connus.add(c); } catch { /* illisible : aucun */ }
+  // le conseil par défaut « tache » (point 1 du quatrième contrôle) : il peut servir dans cette partie (pas connu d'une
+  // précédente), son geste est fait (un Appel a visé une tache), sa condition tient à la dernière trame, depuis quand
+  // (secondes), il est déjà sorti dans cette partie
+  const tachePossible = !connus.has('tache');
+  let tacheFaite = false, tacheCondition = false, tacheDepuis = 0, tacheSortie = false, tacheGeste = null;
+  const tacheDefaut = () => tachePossible && !tacheFaite && tacheCondition;
   const retenir = cle => {
     if (connus.has(cle)) return;
     connus.add(cle);
@@ -102,7 +111,7 @@ export function creerCarnet({ memoire = memoireLocale() } = {}) {
   // affiché, sa ligne s'arrête à cet instant (fin = temps, marquée `efface`) et la suivante de la file peut sortir. Il ne
   // reviendra plus.
   function effacer(cle, temps) {
-    if (cle === 'tache') { tacheFaite = true; tacheCedee = false; }
+    if (cle === 'tache' && !tacheFaite) { tacheFaite = true; tacheGeste = temps; }
     for (let k = file.length - 1; k >= 0; k--) if (file[k].cle === cle) file.splice(k, 1);   // sa sortie ou sa reprise
     if (courante && courante.cle === cle && temps < courante.fin) { courante.fin = Math.max(courante.debut, temps); courante.efface = true; }
     // « tenu » peut revenir : il ne reste ni dans les lignes sorties de la partie ni dans la préférence locale
@@ -110,36 +119,50 @@ export function creerCarnet({ memoire = memoireLocale() } = {}) {
     else { sortis.add(cle); retenir(cle); }
   }
 
-  // « tache » tient « lire » derrière lui tant que son geste n'est pas fait (point 3 du troisième contrôle)
-  const retenue = l => l.cle === 'lire' && courante !== null && courante.cle === 'tache' && !tacheFaite;
+  // « lire » attend tant que le geste de « tache » n'est pas fait, dès que « tache » est sorti ou que sa condition tient
+  const retenue = l => l.cle === 'lire' && tachePossible && !tacheFaite && (tacheSortie || tacheCondition);
+  // les conseils qui gardent la ligne pour leur durée propre devant « tache » : « tache » lui-même, et « tenu » (son
+  // effacement est borné par ses 20 s de silence) ; les datés (l'Appel atteint) et les apartés ont une fin, ils la gardent
+  const garde = cle => cle === 'tache' || cle === 'tenu';
+  const ligneTache = arrivee => ({ cle: 'tache', voix: 'conseil', texte: CONSEILS.tache, arrivee, carnet: true });
+  // une ligne retenue ne peut pas sortir avant d'être libérée : son arrivée suit le temps tant qu'elle est retenue (appelé
+  // aussi au début de chaque trame, avant que la trame ne la libère)
+  function retarder(temps) { for (const l of file) if (retenue(l) && l.arrivee < temps) l.arrivee = temps; }
   function avancer(temps) {
+    retarder(temps);
     for (;;) {
       if (courante && temps < courante.fin) {
-        // un conseil sans fin cède à la ligne suivante de la file, après ses 6 s : un conseil le remplace ; un aparté le
-        // suspend, et il reprend après lui (en fin de file), sauf si un conseil y attend déjà
+        // un conseil sans fin cède à la ligne suivante de la file, après ses 6 s (ou au défaut « tache », s'il ne garde pas
+        // la ligne) : un conseil le remplace ; un aparté le suspend, et il reprend après lui (en fin de file), sauf si un
+        // conseil y attend déjà ; « tache » suspendu n'a pas besoin de reprise : il revient par défaut
         if (courante.fin !== Infinity) break;
         let j = 0;
         while (j < file.length && retenue(file[j])) j++;
-        if (j === file.length) break;
-        const d = Math.max(courante.debut + DUREE_LIGNE, file[j].arrivee);
+        let suivante = j < file.length ? file[j] : null;
+        if (!suivante && tacheDefaut() && !garde(courante.cle)) suivante = ligneTache(tacheDepuis);
+        if (!suivante) break;
+        const d = Math.max(courante.debut + DUREE_LIGNE, suivante.arrivee);
         if (d > temps) break;
-        if (j > 0) file.unshift(file.splice(j, 1)[0]);   // la ligne qui passe devant « lire », retenu
+        if (j < file.length) { if (j > 0) file.unshift(file.splice(j, 1)[0]); }   // la ligne qui passe devant « lire », retenu
+        else file.unshift(suivante);
         courante.fin = d;
-        if (file[0].voix === 'conseil') { courante.remplace = true; if (courante.cle === 'tache' && !tacheFaite) tacheCedee = true; }
-        else if (!file.some(l => l.voix === 'conseil')) file.push({ cle: courante.cle, voix: 'conseil', texte: courante.texte, arrivee: d, reprise: true, ...(courante.carnet ? { carnet: true } : {}) });
+        if (file[0].voix === 'conseil') courante.remplace = true;
+        else if (courante.cle !== 'tache' && !file.some(l => l.voix === 'conseil')) file.push({ cle: courante.cle, voix: 'conseil', texte: courante.texte, arrivee: d, reprise: true, ...(courante.carnet ? { carnet: true } : {}) });
       }
       const debut = courante ? courante.fin : -Infinity;
-      // un conseil qui a remplacé « tache » s'efface (ou finit ses 6 s) : « tache » revient aussitôt, en tête de file
-      if (courante && courante.voix === 'conseil' && courante.cle !== 'tache' && !courante.remplace && tacheCedee && !tacheFaite) {
-        tacheCedee = false;
-        file.unshift({ ...TACHE(), arrivee: debut, reprise: true });
-      }
       courante = null;
-      if (file.length === 0) break;
+      // la ligne libre et rien de montrable dans la file : le défaut « tache »
+      let j = 0;
+      while (j < file.length && retenue(file[j])) j++;
+      if (j === file.length && tacheDefaut()) file.unshift(ligneTache(Math.max(debut, tacheDepuis)));
+      else if (j > 0 && j < file.length) file.unshift(file.splice(j, 1)[0]);
+      if (file.length === 0 || retenue(file[0])) break;
       const l = file.shift(), d = Math.max(debut, l.arrivee);
       if (d > temps) { file.unshift(l); break; }
       const fin = l.voix === 'conseil' && !CONSEILS_DATES.includes(l.cle) ? Infinity : d + DUREE_LIGNE;
-      courante = { cle: l.cle, voix: l.voix, texte: l.texte, debut: d, fin, ...(l.puce ? { puce: l.puce } : {}), ...(l.reprise ? { reprise: true } : {}), ...(l.carnet ? { carnet: true } : {}) };
+      const reprise = l.reprise || (l.cle === 'tache' && tacheSortie);
+      courante = { cle: l.cle, voix: l.voix, texte: l.texte, debut: d, fin, ...(l.puce ? { puce: l.puce } : {}), ...(reprise ? { reprise: true } : {}), ...(l.carnet ? { carnet: true } : {}) };
+      if (l.cle === 'tache') tacheSortie = true;
       historique.push(courante);
       if (courante.voix === 'conseil' && courante.cle !== 'tenu') retenir(courante.cle);
     }
@@ -173,7 +196,9 @@ export function creerCarnet({ memoire = memoireLocale() } = {}) {
         libre = G[b + GI_RESTE] > 0 && tenuDe(G[b + GI_TENU_RAYON]) === 0;
       }
       for (let r = 0; r < TA_LIGNES && !tache; r++) tache = A[r * TA_LARGEUR + TA_NUMERO] >= 0;
-      if (!libre && tache) mettre('tache', 'conseil', temps);
+      const avant = tacheCondition;
+      tacheCondition = !libre && tache;
+      if (tacheCondition && !avant) tacheDepuis = temps;
     }
     // les Appels de cette trame (point 1 du troisième contrôle) : les cibles en attente nouvelles, les épingles nouvelles
     // (un numéro plus grand que tous ceux déjà comptés), vues sur la trame ou atteintes dès la pose (intentionAtteinte,
@@ -216,6 +241,7 @@ export function creerCarnet({ memoire = memoireLocale() } = {}) {
 
     /** Une trame prise : ses événements, puis les conseils qu'elle déclenche ou efface. */
     trame(vue, temps, ecran = {}) {
+      retarder(temps);
       const E = vue.evenements;
       for (let r = 0; r < EV_LIGNES; r++) {
         const b = r * EV_LARGEUR, type = E[b + EV_TYPE], a1 = E[b + EV_A1], a2 = E[b + EV_A2], a3 = E[b + EV_A3];
@@ -251,6 +277,8 @@ export function creerCarnet({ memoire = memoireLocale() } = {}) {
     ligne: () => courante,
     /** Les lignes sorties, dans l'ordre, avec leur début et leur fin. */
     historique: () => historique.slice(),
+    /** L'instant (secondes) où le geste de « tache » a été fait (un Appel a visé une tache), ou null. */
+    gesteTache: () => tacheGeste,
     /** L'aparté de l'issue, quand la partie est finie (la carte de fin suit) : `{ cle, texte }`, ou null. */
     fin: () => (finale ? { cle: finale, texte: APARTES[finale] } : null),
   };

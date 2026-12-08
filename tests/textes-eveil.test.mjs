@@ -416,6 +416,95 @@ test('J1-16 : file du carnet — « ce flocon est tenu » au deuxième Appel en 
   }
 });
 
+// Arbitrages du directeur sur le quatrième contrôle du lot C (08/12, 4 h 15, point 1) : règle simple qui remplace la file.
+// Tant que la condition du conseil « tache » tient (aucun flocon net libre, une tache existe) et qu'aucun Appel n'a visé une
+// tache, « tache » est le conseil par défaut de la ligne du carnet. Un autre conseil (« tenu », un aparté) peut prendre la
+// ligne pendant sa durée propre, puis « tache » revient, quel que soit l'enchaînement ; « lire » n'est jamais montré avant
+// que ce geste soit fait. Les deux chemins relevés par le contrôle (lectures 0) : (a) un aparté suspend « tache », puis un
+// conseil nouveau entre ; (b) tache → tenu → lire.
+test('J1-16 : file du carnet — « tache » est le conseil par défaut tant que sa condition tient et que son geste n\'est pas fait (point 1 du quatrième contrôle, lectures 0)', () => {
+  const sans = { gisements: TENUS };   // aucun flocon net libre, des taches : la condition de « tache » tient
+  // (a) un aparté suspend « tache », puis « lire » (conseil nouveau) entre pendant l'aparté : « tache » revient après lui
+  let e = essai();
+  assert.equal(e.ecran.lectures, 0);
+  e.trame(48, sans);
+  assert.equal(e.carnet.ligne()?.cle, 'tache');
+  e.trame(54, { ...sans, evenements: [ev('coeurRepu', 0, 3, 1)] });
+  assert.equal(e.carnet.ligne()?.cle, 'coeurRepu', 'l\'aparté prend la ligne');
+  e.trame(LECTURE_ATTENDUE / 10, sans);
+  let l = e.trame(LECTURE_ATTENDUE / 10, sans);
+  assert.equal(l?.cle, 'tache', '« tache » revient après l\'aparté, « lire » ne passe pas');
+  assert.equal(l.reprise, true);
+  assert.equal(e.trame(100, sans).cle, 'tache', 'et reste');
+  assert.deepEqual(e.carnet.historique().map(x => x.cle), ['tache', 'coeurRepu', 'tache']);
+  // (a') un aparté, puis un conseil nouveau qui a sa propre durée (deux jetons pris, puis l'Appel atteint) : chacun passe,
+  // puis « tache » revient ; jamais « lire »
+  e = essai();
+  e.trame(30, sans);
+  e.trame(40, { ...sans, evenements: [ev('coeurAffame', 0, 5000, 1)] });
+  e.trame(42, { ...sans, evenements: [ev('intentionAtteinte', 1, 1)] });
+  assert.equal(e.trame(45.9, sans).cle, 'coeurAffame');
+  assert.equal(e.trame(47, sans).cle, 'atteint', 'le conseil de l\'Appel atteint, 6 s');
+  assert.equal(e.trame(52, sans).cle, 'tache', 'puis « tache »');
+  e.trame(LECTURE_ATTENDUE / 10, sans);
+  assert.equal(e.trame(120, sans).cle, 'tache');
+  assert.ok(!cles(e.carnet).includes('lire'));
+  // (b) tache → tenu → lire : « tenu » prend la ligne pour sa durée propre (jusqu'à son effacement, ici 20 s sans nouvel
+  // Appel sur un flocon tenu), « lire » arrive pendant lui et ne passe pas, puis « tache » revient
+  const vu = { gisements: TENUS, taches: [{ numero: 2, cx: 72, cy: 30 }] };
+  const appris = memoireMorte(); appris.ecrire('plasmode.v2.conseils', JSON.stringify(['atteint']));   // l'aparté de l'Appel atteint ne s'en mêle pas
+  e = essai({ memoire: appris });
+  e.trame(30, vu);
+  assert.equal(e.carnet.ligne()?.cle, 'tache');
+  e.trame(40, { ...vu, evenements: [atteinteSur(1)] });
+  e.trame(45, { ...vu, evenements: [atteinteSur(2)] });
+  assert.equal(e.carnet.ligne()?.cle, 'tenu', '« tenu » prend la ligne');
+  assert.equal(e.trame(55, vu).cle, 'tenu', 'pour sa durée propre, pas seulement 6 s');
+  e.trame(LECTURE_ATTENDUE / 10, vu);
+  assert.equal(e.trame(64.9, vu).cle, 'tenu', '« lire » ne le remplace pas');
+  l = e.trame(65, vu);
+  assert.equal(l?.cle, 'tache', '« tenu » effacé (20 s), « tache » revient');
+  assert.equal(e.trame(200, vu).cle, 'tache');
+  assert.deepEqual(e.carnet.historique().map(x => [x.cle, x.debut, x.fin]), [['tache', 30, 45], ['tenu', 45, 65], ['tache', 65, Infinity]]);
+  // le geste fait (un Appel vers une tache), « lire » sort enfin
+  e.trame(201, { ...vu, epingles: [{ numero: 3, x: 74, y: 33 }] });
+  assert.equal(e.carnet.ligne()?.cle, 'lire');
+  // un conseil sans durée propre (deux jetons pris, effacé seulement par un geste) prend la ligne ses 6 s, puis « tache »
+  // revient : sinon un joueur qui ne lève jamais d'épingle ne reverrait jamais « tache »
+  e = essai();
+  e.trame(30, sans);
+  e.trame(40, { ...sans, epingles: [{ numero: 1, x: 60, y: 60 }, { numero: 2, x: 40, y: 60 }] });
+  assert.equal(e.carnet.ligne()?.cle, 'deuxJetons');
+  assert.equal(e.trame(45.9, { ...sans, epingles: [{ numero: 1, x: 60, y: 60 }, { numero: 2, x: 40, y: 60 }] }).cle, 'deuxJetons');
+  assert.equal(e.trame(46, { ...sans, epingles: [{ numero: 1, x: 60, y: 60 }, { numero: 2, x: 40, y: 60 }] }).cle, 'tache');
+  // la condition ne tient plus (un flocon net redevient libre) pendant un aparté : « tache » n'est plus le défaut et ne
+  // revient pas ; « lire » attend toujours le geste
+  e = essai();
+  e.trame(30, sans);
+  e.trame(40, { ...sans, evenements: [ev('coeurRepu', 0, 3, 1)] });
+  e.trame(43, { gisements: [TENUS[0], { ...TENUS[1], tenu: 0 }] });
+  assert.equal(e.trame(46, { gisements: [TENUS[0], { ...TENUS[1], tenu: 0 }] }), null);
+  e.trame(LECTURE_ATTENDUE / 10, { gisements: [TENUS[0], { ...TENUS[1], tenu: 0 }] });
+  assert.equal(e.trame(70, { gisements: [TENUS[0], { ...TENUS[1], tenu: 0 }] }), null, '« lire » n\'est pas montré avant le geste');
+  // elle tient de nouveau : « tache » revient
+  assert.equal(e.trame(71, sans)?.cle, 'tache');
+  // la ligne vide, « lire » retenu : le geste fait, il sort à cet instant (pas à son arrivée dans la file, à 60 s)
+  e = essai();
+  e.trame(30, sans);
+  e.trame(40, { ...sans, evenements: [ev('coeurRepu', 0, 3, 1)] });
+  e.trame(43, { gisements: [TENUS[0], { ...TENUS[1], tenu: 0 }] });
+  e.trame(LECTURE_ATTENDUE / 10, { gisements: [TENUS[0], { ...TENUS[1], tenu: 0 }] });
+  e.trame(70, { gisements: [TENUS[0], { ...TENUS[1], tenu: 0 }] });
+  l = e.trame(80, { gisements: [TENUS[0], { ...TENUS[1], tenu: 0 }], epingles: [{ numero: 3, x: 74, y: 33 }] });
+  assert.deepEqual([l?.cle, l?.debut], ['lire', 80]);
+  // « tache » déjà connu d'une partie précédente (préférence locale) : il n'est plus le défaut, « lire » sort comme avant
+  const m = memoireMorte(); m.ecrire('plasmode.v2.conseils', JSON.stringify(['tache']));
+  e = essai({ memoire: m });
+  e.trame(30, sans);
+  assert.equal(e.carnet.ligne(), null);
+  assert.equal(e.trame(LECTURE_ATTENDUE / 10, sans)?.cle, 'lire');
+});
+
 // Arbitrage du directeur sur le contrôle final du lot C (point 4) : le § 5.3 est confirmé (un conseil s'efface à son
 // événement), et un conseil ne s'efface jamais par minuterie : il reste jusqu'à son événement ou jusqu'au conseil suivant.
 // Le premier conseil ne disparaît donc plus après 6 s sans Appel. Un aparté qui tombe pendant un conseil passe à son tour
