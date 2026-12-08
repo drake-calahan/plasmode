@@ -98,6 +98,7 @@ const NEUFS = [
   ['contactN', m => { m.contactN[m.L + 2] = 3; }],
   ['cicatrice', m => { m.cicatrice[m.L + 3] = 900; }],
   ['entaillee', m => { m.entaillee[4 * (m.L + 4) + 1] = 1; }],
+  ['rendue', m => { m.rendue[m.organismes[1].liste[0]] = 1; }],
   ['observateur', m => { m.etatJ2.observateur.points = 5; }],
   ['sorti', m => { m.etatJ2.sorti[0] = 0.25; }],
   ['poussees', m => { m.etatJ2.poussees[1].reste = 2; }],

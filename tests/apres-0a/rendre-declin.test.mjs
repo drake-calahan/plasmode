@@ -1,8 +1,7 @@
-// Essai en attente (contre-épreuve du lot 0b, défaut 4) : la clause « rendre l'accepte » de J2-20 (c). Il dépend de la
-// règle rendre (src/logique/rendre.js, lot 0a, tâche 6 ; cahier du jalon 2, § 3.10.5), encore une souche sur la branche
-// j2-structures : il échoue tant qu'elle l'est. Son nom (.essai.mjs) le tient hors de `npm test` (tests/**/*.test.mjs) ;
-// il passe dans la suite, renommé rendre-declin.test.mjs, à la fusion du rendre de 0a (proposition au directeur, rapport
-// du lot 0b, section « Corrections après contre-épreuve »). Lancer : node --test tests/apres-0a/rendre-declin.essai.mjs
+// La clause « rendre l'accepte » de J2-20 (c) (contre-épreuve du lot 0b, défaut 4). Écrit par le lot 0b en essai en
+// attente (rendre-declin.essai.mjs, hors de `npm test`) tant que la règle rendre (src/logique/rendre.js, lot 0a, tâche
+// 6 ; cahier du jalon 2, § 3.10.5) était une souche ; renommé rendre-declin.test.mjs avec la règle (lot 0a, second
+// passage, comme le proposait le rapport du lot 0b), il est dans la suite. Corps de l'essai inchangé.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { soumettre, avancer } from '../../src/logique/monde.js';
