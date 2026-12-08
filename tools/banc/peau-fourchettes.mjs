@@ -7,7 +7,7 @@
 //   node tools/banc/peau-fourchettes.mjs dent <profil> fichier…     sorties de dentelle-court.mjs (C2, très clairs de J2-71)
 // profil : tel, bas ou pc (les seuils de C2 et de J2-71 en dépendent : téléphone et cran bas contre la v1 du téléphone).
 import { readFileSync } from 'node:fs';
-import { fourchette, presDuSeuil } from './peau-mesures.mjs';
+import { fourchette, presDuSeuil, jugerFront } from './peau-mesures.mjs';
 
 // J2-70 : seuils absolus tirés des médianes de la v1 (docs/v2/peau.md) ; J2-71 : très clairs ≤ 1,5 fois la v1
 export const SEUILS_C2 = {
@@ -64,6 +64,12 @@ export function lignesDentelle(sorties, profil) {
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, '/').split('/').pop())) {
   const [mode, profil, ...fichiers] = process.argv.slice(2);
   const sorties = fichiers.map(lire);
+  if (mode === 'front') {                                   // C7 (J2-76) : chaque fichier est une poussée suivie (peau-front.mjs)
+    const j = jugerFront(sorties.map(s => s.serie || []));
+    console.log(`${j.tenu ? 'tenu ' : 'MANQUE'}  C7 : ${j.allumees} allumées sur ${j.poussees} ; garde au pire ${j.gardeMin === null ? '-' : j.gardeMin.toFixed(3)} (seuil 0,8, 3 poussées au moins)`);
+    for (const [k, g] of j.garde.entries()) console.log(`  ${fichiers[k].split(/[\\/]/).pop()} : allumée à ${(sorties[k].allume80 ?? '-')} s ; garde ${g.map(x => x.toFixed(2)).join(' ')}`);
+    process.exit(0);
+  }
   const lignes = mode === 'dent' ? lignesDentelle(sorties, profil) : lignesCriteres(sorties);
   for (const l of lignes) console.log(`${l.tenu ? 'tenu ' : 'MANQUE'}${l.proche ? ' proche' : '       '}  ${l.critere} : ${l.min} à ${l.max} (n ${l.n}) ; seuil ${JSON.stringify(l.seuil)}`);
 }
