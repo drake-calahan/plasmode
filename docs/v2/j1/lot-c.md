@@ -93,7 +93,7 @@ sans les copier. Aucun seuil, aucune scène, aucune graine n'a changé.
 | Borne de la distance d'écran (§ 2.2) | oui | 0 sur 30 000 |
 | J1-19 Vrais événements | oui | souris et doigt, `__errs` vide, commandes au journal, glisser droit sans commande ; captures regardées |
 | J1-20 Directions des veines | publié | 6 images et chiffres publiés ; à juger par le contradicteur (A4 > 0,15 : la croix est là, les troncs suivent surtout les diagonales) |
-| J1-21 Peau au substitut | non, dette nommée | ABBA, 7 paires par profil : médiane des rapports v2 / témoin 2,153 (profil plein), 2,513 (profil inférieur), 1,917 (`dpr=1`), seuil 1,3 ; aucun profil ne tient (§ 11) |
+| J1-21 Peau au substitut | non, dette nommée | ABBA, 7 paires par profil : médiane des rapports v2 / témoin 2,153 (profil plein), 2,513 (profil inférieur), 1,917 (`dpr=1`) ; rejoué sur bba8636 : médianes 2,404, 2,451, 2,188 et rapports des moyennes 1,619, 1,734, 1,627 ; seuil 1,3 ; aucun profil ne tient (§ 11, § 12) |
 | J1-22 Pilote | oui | ≤ 0,73 ms par tic |
 | J1-23 au substitut | publié | 5 000 cellules, K = 3 : 116,7 ms par tic |
 | J1-24 Vitesses avant le Worker | oui | ≤ 1,11 ms par image chaque seconde (86e783b), ≤ 2 tics par image, vitesse effective 4,0 |
@@ -311,9 +311,25 @@ sur 7695be7). La paire k joue v2 puis témoin si k est pair, témoin puis v2 sin
 Les deux modes, publiés : le témoin a un mode bas (image 0,785 à 1,06 ms, attente de la carte 0,615 à 0,835 ms) et un
 mode haut (image 1,23 à 2,15 ms, attente 1,04 à 1,92 ms). Dans les trois profils, le mode haut tombe sur les paires où le
 témoin passe en premier (paires impaires), donc juste après un autre passage du témoin ; le mode bas sur les paires
-paires, juste après un passage de la v2. La v2 reste dans un seul mode, 1,8 à 2,5 ms (attente 1,56 à 2,24 ms), quel que
-soit l'ordre. Rapport de la paire quand le témoin est au mode bas : 1,92 à 2,95 ; au mode haut : 0,93 à 1,85. Le profil inférieur ne
-gagne rien (moitié des agents, même image), `dpr=1` gagne peu (médiane 1,917).
+paires, juste après un passage de la v2. Dans ce bloc, la v2 est restée entre 1,8 et 2,5 ms (attente 1,56 à 2,24 ms), sans que
+cela prouve qu'elle n'a pas de mode bas : le troisième contrôle l'a vue entre 1,585 et 2,15 ms, et le rejeu sur bba8636 (§ 12)
+montre un passage de la v2 au mode bas (0,525 ms, attente 0,407 ms, profil inférieur, paire 5). Rapport de la paire quand
+le témoin est au mode bas : 1,92 à 2,95 ; au mode haut : 0,93 à 1,85.
+
+Rapport des moyennes du bloc (moyenne des images de la v2 sur moyenne des images du témoin), à côté de la médiane des
+paires : ce bloc sur 7695be7 n'a gardé que les rapports par paire et les fourchettes, pas les images de chaque passage ;
+le bloc a donc été rejoué en entier sur bba8636 (mêmes appels, 7 paires par profil) et publié avec ses moyennes :
+
+| Profil | Médiane des rapports (7695be7) | Médiane des rapports (bba8636) | Moyenne v2 (ms) | Moyenne témoin (ms) | Rapport des moyennes (bba8636) |
+|---|---|---|---|---|---|
+| plein | 2,153 | **2,404** | 2,019 | 1,247 | **1,619** |
+| inférieur (`&f=0`) | 2,513 | **2,451** | 1,717 | 0,990 | **1,734** |
+| `&dpr=1` | 1,917 | **2,188** | 1,831 | 1,125 | **1,627** |
+
+Les profils ne déplacent pas la mesure : l'attente de la carte domine l'image dans tous les profils (v2 : 1,43 à 2,12 ms
+d'attente sur 1,61 à 2,29 ms d'image au mode haut ; la surcouche et le HUD, 0,07 à 0,10 ms ; le pas et la composition,
+moins de 0,13 ms). Diviser les agents par deux (profil inférieur) ou la densité (`dpr=1`) ne change ni la médiane ni le
+rapport des moyennes au-delà de l'écart d'un bloc à l'autre.
 
 Aucun profil ne tient 1,3 sur la médiane : **J1-21 part en dette nommée avec ces chiffres.** Le choix automatique du profil
 n'a pas été écrit, l'arbitrage ne le demande que si un profil tient ; les images du profil inférieur n'ont donc pas été
@@ -345,3 +361,66 @@ jugées à côté du profil plein et de la v1.
   lui. »), `j1-19-doigt-360-flux.jpg` (Flux, « + 13 S repu », marques 1 et 2, « Flocons tenus 1/3 »),
   `j1-19-souris-180-flux.jpg` (Flux, « + 16 S repu »), `j1-19-souris-360-simple.jpg` (vue simple, « Flocons tenus 2/3 »).
   Halos, gradients et veines sont nets, les textes se lisent.
+
+## 12. Corrections après le troisième contrôle
+
+Arbitrages du directeur du 08/12 (3 h 30), points 1 à 5 dans l'ordre. Les blocs du 07/12 (§ 10) et du 08/12 à 1 h 00
+(§ 11) restent valables sauf où celui-ci les remplace (le déclencheur du conseil « tenu »). Les points 1 à 4 ont été
+commités par un premier correcteur avant un redémarrage du conteneur ; ils ont été vérifiés ici un par un : chaque essai
+nouveau, posé sur le code d'avant son commit, échoue (sortie de `node --test` ci-dessous), et passe sur le code d'après.
+
+| Point | Cause | Correction | Essai (rouge avant, vert après) | Commit |
+|---|---|---|---|---|
+| 1. Conseil « tenu » | le déclencheur du 08/12 à 1 h 00 (une épingle plus de 20 s sur un flocon tenu) ne se produit pas : une épingle posée sur une cellule du corps est atteinte à la pose ; 0 sortie sur 10 parties au contrôle | carnet.js compte les Appels de chaque trame : épingles nouvelles (numéro jamais vu), cibles en attente nouvelles des jetons, Appels atteints dès la pose lus dans l'événement `intentionAtteinte` (trame.js : `a3` porte désormais la cible). Le conseil entre au deuxième Appel sur un flocon tenu moins de 60 s (600 tics) après le précédent ; il s'efface au premier Appel vers une cible non tenue posé après son entrée, ou après 20 s (200 tics) sans Appel sur un flocon tenu ; il peut revenir (ni gardé dans les lignes sorties de la partie, ni dans la préférence locale) | textes-eveil.test.mjs « J1-16 : … « ce flocon est tenu » au deuxième Appel en moins de 60 s … » (sortie, effacement par un Appel ailleurs, effacement après 20 s, retour, fenêtre de 60 s, Appel ailleurs dans la même trame) ; trame.test.mjs (aller-retour avec `a3`). Sur le code de 4670ddb : « not ok » sur les deux fichiers | 22af683 |
+| 2. Allocation, panneau ouvert | la carte de lecture, la question et la feuille refaisaient leur modèle (objets, listes, chaînes) à chaque redessin : 3 966, 3 047 et 1 493 octets par redessin au contrôle | ces panneaux sont relus dans des objets repris, leurs lignes gardées par la valeur affichée (tables écrites d'avance pour ce qui change à chaque trame) ; la feuille et la rangée de puces ne sont refaites que quand leur signature change ; le HUD réécrit ses textes dans un nœud de texte gardé | ecran-allocations.test.mjs, trois essais nouveaux (carte de lecture, question, feuille du cœur), au plus 64 octets par redessin en moyenne sur 2 000 redessins d'une vue qui change ; hud.test.mjs compare le modèle gardé au modèle neuf sur 300 trames réelles. Sur le code de 22af683 : les trois essais « not ok » | e489578 |
+| 3. Conseil « tache » | « lire » (tic 600) remplaçait « tache » 6 s après sa sortie, même si personne n'avait appelé de tache | « lire » attend derrière « tache » tant qu'aucun Appel n'a visé une tache ; si « tache » cède à un autre conseil, il revient en tête de file dès que ce conseil s'efface | textes-eveil.test.mjs « J1-16 : … « tache » prime sur « lire » … (lectures 0) ». Sur le code de e489578 : « not ok » | 9b53079 |
+| 4. Puce d'apparition | `recouvrement()` (hud.js) ne regardait que les étiquettes de la toile et les puces déjà posées | il compte aussi les places fixes du HUD que `modeleHud` lui passe : bandeau (addition, alterne, trésor), carte d'objectif, ligne du carnet (sa place affichée, sinon sa place par défaut), boutons de coin (lentille, temps, plus, moins), dans une liste reprise | hud.test.mjs « B2 : la puce d'une première apparition évite les places fixes du HUD (structure près du bas, flèche au-dessus) ». Sur le code de 9b53079 : « not ok » | bba8636 |
+| 5. Rapport | § 11 : « la v2 reste dans un seul mode » sans preuve ; rapport des moyennes absent | § 11 corrigé : la phrase est retirée (le rejeu montre un passage de la v2 au mode bas) ; bloc ABBA rejoué sur bba8636 et publié avec la médiane et le rapport des moyennes ; les profils ne déplacent pas la mesure, l'attente de la carte domine | sans objet (document) | ce commit |
+
+**Point 1, politique « le plus proche, flocons tenus compris » rejouée** (`node tools/difficulte-proche.mjs --graines 1-50`,
+sur bba8636 ; le carnet lit chaque trame de la partie, comme la page qui l'appelle à chaque tic) :
+
+| Parties | Victoires | Conseil « tenu » sorti | Tic de première sortie | Sorties de « tenu » par partie | Conseil « tache » sorti |
+|---|---|---|---|---|---|
+| 50 | 3 (47 fins datées), Wilson [2,1 ; 16,2] % | **50 sur 50** (seuil : 45) | 90 à 180, médiane 120 (9 à 18 s de jeu) | 26 à 49, moyenne 38,1 | 50 sur 50, médiane 54 s |
+
+Ce joueur pose environ 231 Appels par partie, dont 223 sur un flocon tenu : le conseil sort tôt et revient chaque fois
+qu'il s'est effacé (Appel ailleurs ou 20 s de silence sur les flocons tenus).
+
+**Point 2, mesure des allocations** (`node --expose-gc --no-concurrent-recompilation --min-semi-space-size=64
+tests/aides/allocations-ecran.mjs 2000 [panneau]`, sur bba8636) : 22,52 octets par redessin sans panneau ; 42,99 avec la
+carte de lecture ; 39,67 avec la question ; 49,53 avec la feuille du cœur ; 0 ramassage dans les quatre cas (seuil 64).
+
+**Vérifications.** `npm test` (une seule exécution, 174 s) : 688 essais, 684 passent, 0 annulé, 0 sauté, exactement les 4
+échecs de la dette nommée : « émergence : la coupe d'une vraie boucle est contournée … (5 graines) », « émergence :
+famine … (graines 1 à 5) », « émergence : famine … (graines 1 à 20) », « trésor : à deux nutriments … base de
+non-régression prise à 05807ab ». `npm run verifier` : 115 fichiers, syntaxe correcte.
+
+**Passe complète du banc sur bba8636 (`j1-banc`, `tools\banc.ps1`, le PC du banc).**
+- `jalon1.mjs` départ : `erreurs` vide, `commencer` vrai.
+- J1-19 doigt (823 × 707) : commandes 1, 1, 1, 1, 0, 0 ; carte de lecture vraie aux 4 captures (tics 24, 663, 1 860,
+  3 661) ; `"loupe":true` ; palier + puis − : 1 puis 0 ; × 4 ; tic 3 706, 180 cellules ; `erreurs` vide.
+- J1-19 souris (1 280 × 720) : commandes 1, 1, 1, 1, 0, 0, 0 ; glisser droit : la vue passe de (52,5 ; 52,5) à
+  (63,7 ; 59,5) sans commande ; lecture au survol vraie ; tic 3 679, 196 cellules ; `erreurs` vide.
+- J1-05b : graines 1 à 3, 280 secondes égales sur 280 et 8 minutes égales sur 8 ; `erreurs` vide.
+- J1-22 : pilote 0,711 / 0,679 / 0,678 ms par tic (seuil 1 ms) ; 1 186, 1 185, 1 186 cellules ; `erreurs` vide.
+- J1-24 (`&essai=1|2|3`) : tic + pilote par image, moyenne 0,695 / 0,691 / 0,690 ms, pire seconde 0,836 / 0,847 /
+  0,877 ms (seuil 4) ; au plus 2, 1 et 1 tic par image ; vitesse effective 4,0 chaque seconde ; gagnées aux tics 3 618 /
+  3 618 / 3 603 ; `erreurs` vide.
+- puce : aux tics 1 150, 1 200 et 1 250, la puce « Tronc » est posée « dessous », boîte [433, 358, 64, 48] ; `erreurs`
+  vide.
+- `substitut.mjs` référence + joueur : page 1,569 ms en moyenne, pire seconde 2,237 ms (attente de la carte 1,43 ms en
+  moyenne) ; forcé 3,097 ms ; surcouche 0,069 ms, HUD 0,005 ms (page).
+- Éveil scripté : page 1,315 ms, pire seconde 1,88 ms ; forcé 2,374 ms.
+- Témoin v1 niveau 7 : 0,751 ms (attente 0,664 ms).
+- J1-23 : 5 063 cellules, K = 3 : tic moyenne 116,6 ms, p99 155,6, pire 161,4 (300 tics) ; pilote 9,55 ms ; image
+  8,94 ms.
+- ABBA (`&etape=abba&paires=7`, `&f=0`, `&dpr=1`) : rapports des paires, plein 2,54 ; 1,104 ; 2,922 ; 0,923 ; 2,404 ;
+  1,069 ; 3,068 — inférieur 2,814 ; 1,49 ; 2,491 ; 1,466 ; 2,451 ; 0,37 ; 2,676 — `dpr=1` 2,229 ; 1,005 ; 2,242 ; 1,047 ;
+  2,188 ; 1,769 ; 2,484 ; médianes et rapports des moyennes au § 11 ; `erreurs` vide. J1-21 reste en dette nommée.
+- Captures regardées : `j1-19-doigt-060-lecture.jpg` (loupe en pointillé sur la flèche de faim, carte de lecture du
+  flocon lisible en entier, ligne du carnet en italique « Un de ses chemins épaissit. Tout passe par lui. ») ;
+  `j1-19-doigt-180-flux.jpg` (Flux, « + 16 S repu », marques 1 et 3, puce Tronc, restes 345 S et 229 S lisibles) ;
+  `j1-19-souris-360-simple.jpg` (vue simple, veines nettes, « Flocons tenus 0/3 » à 1:59 : cette partie à la souris
+  n'a pas tenu ses flocons à temps, le geste du banc n'est pas un joueur) ; `j1-puce-1200.jpg` (puce Tronc sous le trait,
+  « Cœur affamé → flocon » lisible en entier au-dessus, rien sous les places du HUD).
