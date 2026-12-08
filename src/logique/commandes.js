@@ -13,6 +13,7 @@ import { couperSegment, projectionCoeur, couperEtranger } from './coupe.js';
 import { pousser as pousserRegle } from './poussee.js';
 import { rendre as rendreRegle } from './rendre.js';
 import { traiter as traiterRegle } from './traiter.js';
+import { exprimer as exprimerRegle } from './evolution/expression.js';
 
 /**
  * Code de chaque raison de refus (cahier du jalon 1, § 3.6) : 1 notion fermée, 2 aucun jeton, 3 cœur, 4 commande
@@ -237,7 +238,8 @@ function traiter(monde, c) {
 function exprimer(monde, c) {
   if (fermee(monde, c, 'exprimer')) return;
   const org = organismeDe(monde, c); if (!org) return;
-  if (org.etatJ2.expressionEnAttente !== null) refuser(monde, c, org.id, 'expression en attente');
+  if (org.etatJ2.expressionEnAttente !== null) { refuser(monde, c, org.id, 'expression en attente'); return; }
+  exprimerRegle(monde, c);   // (la règle : evolution/expression.js, lot E)
 }
 
 /** `{ type : 'pioche', org, carte }` ou `{ type : 'pioche', org, passer : true }` : acceptée seulement pioche ouverte. */
