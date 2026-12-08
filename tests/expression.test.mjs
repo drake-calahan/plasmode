@@ -143,12 +143,12 @@ test('expression : déterminisme ; l\'instantané pris pendant l\'onde reprend a
   const A = jouer(), B = jouer();
   assert.equal(empreintePartie(A), empreintePartie(B));
   avancerPartie(A, 90, { auDela: true });
-  const mA = mondeDe(A), s = JSON.parse(JSON.stringify(instantane(mA)));
-  avancerPartie(A, 200, { auDela: true });
-  const { monde: m2 } = sceneReference({ graine: 7, bruitLongueur: 0.15, notions: ['appel', 'visee'] });
+  const mA = mondeDe(A);
+  assert.ok(mA.organismes[1].etatJ2.onde.depart >= 0, 'pendant l\'onde');
+  const s = JSON.parse(JSON.stringify(instantane(mA)));
+  const m2 = mondeDe(creerPartie({ scene: 'suiteActeII', expression: { locus: 2, allele: 2 } }, { graine: 7 }));
   restaurer(m2, s);
-  // la partie B joue les mêmes tics : même empreinte (la reprise de l'instantané est jugée par monde.js, J1-05)
-  avancerPartie(B, 290, { auDela: true });
-  assert.equal(empreintePartie(A), empreintePartie(B));
-  assert.ok(mondeDe(B).organismes[1].etatJ2.onde.rayon >= 0);
+  assert.equal(empreinteMonde(m2), empreinteMonde(mA));
+  for (let t = 0; t < 300; t++) { avancer(mA); avancer(m2); }
+  assert.equal(empreinteMonde(m2), empreinteMonde(mA), 'même empreinte 300 tics après la reprise');
 });
