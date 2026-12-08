@@ -156,7 +156,10 @@ function naissances(monde) {
     // l'organisme et au compte brûlé du monde ; la source du fait 9, une exploratrice qui atteint un gisement, n'est
     // comptée que dans un lieu qui offre le fait 9 : l'état des scènes du J1 reste celui du J1)
     const jeu = T.jeuCroissance, ce = coutExploration(monde, org, i, jeu === undefined ? 0 : modeJeu(monde, org, jeu), jeu);
-    if (monde.dirige[i] === 0 && monde.gisement[j] !== 0 && faitNeufOffert(monde, org)) org.etatJ2.evolution.exploration += 1;
+    // (faitNeufOffert est appelée à chaque naissance : un appel fait seulement à la première exploratrice qui atteint un
+    // gisement désoptimiserait naissances ce jour-là)
+    const offert = faitNeufOffert(monde, org);
+    if (offert && monde.dirige[i] === 0 && monde.gisement[j] !== 0) org.etatJ2.evolution.exploration += 1;
     // (la biomasse est écrite ici : un nombre à virgule passé à une fonction non incorporée serait mis en boîte)
     naitre(monde, org, j, 0); m[j] = mNeuve; monde.cible[j] = mNeuve;
     // cap continu (pointes.js) : la neuve prend le cap de sa mère et l'écart e + cap × u (u le pas de la mère vers elle ;

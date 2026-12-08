@@ -321,6 +321,9 @@ function transporterOrganisme(monde, org) {
     let aG = 0, pr = 0;
     front[i] = (tDelie[i] >= 0) & (gele === 1) ? 0 : front[i];
     let seuil = seuil0, tA = taille, decal = 0;
+    // (les trois places du jeu sont écrites et lues pour toute cellule, à tout mode : une lecture faite seulement au
+    // premier détritus ou à la première exploratrice désoptimiserait la fonction ce jour-là)
+    jxE[a] = explo; jxD[a] = riD; jxF[a] = flF;
     if (parCellule) {
       monde.appels.parametresCellule(monde, id, i, jeu);
       seuil = E.smax - (jeu[PC.largeur0] + jeu[PC.largeur1] * E.phiMoy);
@@ -446,7 +449,7 @@ function transporterOrganisme(monde, org) {
       if (nEntretien > 1 && entretient) { const sk = phr / (Kh + phr); if (sk > 0) d0 *= sigma[a] / sk; }
       // (le prix d'une cellule neuve d'une exploratrice, pointe non dirigée : coutExploration fois le prix, Éclaireuse ;
       // croissance.js)
-      const cE = front[i] !== 0 && dirige[i] === 0 ? (parCellule ? jxE[a] : explo) : 1;
+      const cE = (front[i] !== 0) & (dirige[i] === 0) ? jxE[a] : 1;
       const manque = cible[i] - mi, besoin = comp * ((manque > 0 ? manque : 0) + (front[i] !== 0 ? mNeuve * cE : 0)), ouvert = chan[i] < besoin;
       const dT = manque > 0 && ouvert ? comp * manque * iTauM : 0;
       const ik = 1 / (Kh + phr), c = (d0 + dT) * ik;
@@ -589,9 +592,11 @@ function transporterOrganisme(monde, org) {
       if (rs > 0) {
         // (le Charognard, décision 45 : un détritus, sol hors gisement, lui rend richesseDetritus fois sa richesse ; un
         // flocon frais, floconsFrais fois l'absorption ; 1 et 1 hors du Charognard)
-        const surG = gis[i] !== 0, ri = surG ? richesse[i] : richesse[i] * (parCellule ? jxD[a] : riD);
+        // (les deux produits sont calculés sur tout sol : un produit fait seulement au premier détritus désoptimiserait la
+        // fonction ce jour-là)
+        const surG = gis[i] !== 0, r0 = richesse[i], rD = r0 * jxD[a], ri = surG ? r0 : rD;
         let xa = ri > 0 ? absorption * (1 - psit[a] / ri) : 0;
-        xa *= surG ? (parCellule ? jxF[a] : flF) : 1;
+        const xF = xa * jxF[a]; xa = surG ? xF : xa;
         if (xa > 0) { if (xa > rs) xa = rs; sol[i] = mutDO === 1 ? rs : rs - xa; pv += xa; extrait += xa; extraitG += gis[i] !== 0 ? xa : 0; u += xa * iDt; baryP += xa; baryX += xa * (i % L); baryY += xa * ((i / L) | 0); }
       }
       u += theta * qC[a] * iDt;
@@ -663,7 +668,7 @@ function transporterOrganisme(monde, org) {
         }
       }
       // (une exploratrice de l'Éclaireuse garde coutExploration fois le prix : décision 45, croissance.js)
-      const cE = front[i] !== 0 && dirige[i] === 0 ? (parCellule ? jxE[a] : explo) : 1;
+      const cE = (front[i] !== 0) & (dirige[i] === 0) ? jxE[a] : 1;
       const reste = cible[i] - mi, besoin = comp0 * ((reste > 0 ? reste : 0) + (front[i] !== 0 ? mNeuve * cE : 0)), ch = chan0[i];
       if (ch > besoin) { const Cm = cap0 * mi + capV0 * vol[i]; chan0[i] = besoin; phi0[i] += (ch - besoin) / Cm; }
     }
@@ -690,7 +695,7 @@ function transporterOrganisme(monde, org) {
         }
       }
     }
-    const cE = front[i] !== 0 && dirige[i] === 0 ? (parCellule ? jxE[a] : explo) : 1;
+    const cE = (front[i] !== 0) & (dirige[i] === 0) ? jxE[a] : 1;
     const reste = cible[i] - mi, prix = front[i] !== 0 ? mNeuve * cE : 0;
     for (let k = 0; k < K; k++) {
       const besoin = P.composition[k] * ((reste > 0 ? reste : 0) + prix), ch = monde.chantier[k][i];
