@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  creerPartie, avancerPartie, mondeDe, evenements, etatPartie, empreintePartie, republierTrame, prendreTrame, rendreTrame,
+  creerPartie, avancerPartie, mondeDe, evenements, etatPartie, empreintePartie, republierTrame, prendreTrame, rendreTrame, soumettreJoueur,
 } from '../src/jeu/partie.js';
 import { disposition } from '../src/logique/trame-format.js';
 import { E_INIT, E_TB, M, E_NPISTES, NF, P_TYPE, P_CONFIRME, P_LATENT, P_ETEINTE } from '../src/logique/structures/etat.js';
@@ -250,4 +250,138 @@ test('marques : l\'instantané pris pendant les suivis (Fourche, Filet, ronde, c
   assert.deepEqual(vusA.find(v => v[0] === 10), [10, 5399], 'fait 10 à la fin de la seconde ronde, pas de la première');
   assert.deepEqual(vusB, vusA, 'mêmes marques aux mêmes tics après la reprise');
   assert.equal(empreinteMonde(B.m), empreinteMonde(A.m), `même empreinte au tic ${1859 + 60 * FIN}`);
+});
+
+// Les faits qui n'avaient pas leur scène (contre-épreuve du lot E, défaut 4) : 6 (Morsure), 13 (chemin rouvert), 15 (Harpon)
+// et 16 (Bulbe), chacun sur un état fabriqué, sous la lecture de marques.js (les lectures des faits 13 et 15, et la source
+// du compte du fait 6, sont au directeur : docs/v2/j2/lot-e.md) ; le fait 9 n'a pas de source dans l'état (au directeur).
+test('marques : fait 6, 100 S pris par Morsure dans le lieu (Prédation) ; 99,9 S ne suffisent pas', () => {
+  const { m, org } = monde([6]);
+  org.etatJ2.evolution.morsure = 99.9; aTic(m, 1859);
+  assert.equal(marquesVues(m).length, 0, '99,9 S');
+  org.etatJ2.evolution.morsure = 100; aTic(m, 1919);
+  assert.deepEqual(marquesVues(m).map(e => [e.fait, e.categorie, e.tic]), [[6, 1, 1919]]);
+  org.etatJ2.evolution.morsure = 300; aTic(m, 1979);
+  assert.equal(marquesVues(m).length, 1, 'une fois par lieu');
+});
+
+test('marques : fait 13, chemin rouvert en moins de 20 s le long d\'une Empreinte d\'au moins 8 cellules (Apprentissage)', async () => {
+  const { T_EMPREINTE } = await import('../src/logique/structures/types.js');
+  const { P_N } = await import('../src/logique/structures/etat.js');
+  // relies : les gisements reliés de chaque fin de pouls depuis 1 859 ; n : les cellules de l'Empreinte visible
+  const jouer = (relies, n) => {
+    const { m, org, S } = monde([13]);
+    const Pi = org.structPistes;
+    S[E_NPISTES] = 1; Pi[P_TYPE] = T_EMPREINTE; Pi[P_CONFIRME] = 1; Pi[P_LATENT] = 0; Pi[P_ETEINTE] = 0; Pi[P_N] = n;
+    relies.forEach((r, k) => { S[E_TB + M.gisementsRelies] = r; aTic(m, 1859 + 60 * k); });
+    return marquesVues(m).map(e => [e.fait, e.categorie, e.tic]);
+  };
+  assert.deepEqual(jouer([3, 2, 2, 3], 8), [[13, 5, 1859 + 180]], 'perdu au tic 1 919, rouvert 180 tics après');
+  assert.deepEqual(jouer([3, 2, 2, 2, 2, 3], 8), [], 'rouvert 240 tics après la perte : trop tard');
+  assert.deepEqual(jouer([3, 2, 3], 7), [], 'Empreinte de 7 cellules');
+  assert.deepEqual(jouer([3, 3, 3, 3], 8), [], 'rien de perdu');
+});
+
+test('marques : fait 15, Harpon tenu 1 800 tics (Prédation) ; rompu à la dernière fin de pouls, rien', async () => {
+  const { T_TRONC, TYPES } = await import('../src/logique/structures/types.js');
+  const { P_CLASSE, P_DEB, P_N, P_A } = await import('../src/logique/structures/etat.js');
+  const PART = TYPES[T_TRONC].attributs.indexOf('part');
+  // un Tronc visible de classe artère, de 3 cellules du corps dont la dernière touche une rivale, portant `part` du flux
+  const jouer = (parts) => {
+    const { m, org, S } = monde([15]);
+    const Pi = org.structPistes, Ce = org.structCellules;
+    S[E_NPISTES] = 1; Pi[P_TYPE] = T_TRONC; Pi[P_CONFIRME] = 1; Pi[P_LATENT] = 0; Pi[P_ETEINTE] = 0; Pi[P_CLASSE] = 1;
+    Pi[P_DEB] = 0; Pi[P_N] = 3; for (let a = 0; a < 3; a++) Ce[a] = org.liste[a];
+    m.contactN.fill(0); m.contactN[org.liste[2]] = 1;
+    parts.forEach((p, k) => { Pi[P_A + PART] = p; aTic(m, 1859 + 60 * k); });
+    return { vus: marquesVues(m).map(e => [e.fait, e.categorie, e.tic]), m, org };
+  };
+  const fins = TENUE_FORME / 60;
+  assert.deepEqual(jouer(new Array(fins).fill(0.4)).vus, [[15, 1, 1859 + 60 * (fins - 1)]], 'tenu 30 fins de pouls');
+  assert.deepEqual(jouer([...new Array(fins - 1).fill(0.5), 0.39]).vus, [], 'rompu à la 30e (39 % du flux)');
+  assert.deepEqual(jouer(new Array(fins - 1).fill(0.5)).vus, [], '29 fins de pouls');
+  // sans contact au bout : rien
+  const { m, org, S } = monde([15]);
+  const Pi = org.structPistes, Ce = org.structCellules;
+  S[E_NPISTES] = 1; Pi[P_TYPE] = T_TRONC; Pi[P_CONFIRME] = 1; Pi[P_LATENT] = 0; Pi[P_ETEINTE] = 0; Pi[P_CLASSE] = 1;
+  Pi[P_DEB] = 0; Pi[P_N] = 3; for (let a = 0; a < 3; a++) Ce[a] = org.liste[a]; Pi[P_A + PART] = 0.9; m.contactN.fill(0);
+  for (let k = 0; k < fins; k++) aTic(m, 1859 + 60 * k);
+  assert.equal(marquesVues(m).length, 0, 'aucune cellule au contact');
+});
+
+test('marques : fait 16, Bulbe tenu 1 800 tics (Sobriété : 70 % des cellules à 12 cellules du cœur, 3 gisements reliés)', () => {
+  const fins = TENUE_FORME / 60;
+  const jouer = (relies) => {
+    const { m, org, S } = monde([16]);
+    relies.forEach((r, k) => { S[E_TB + M.gisementsRelies] = r; aTic(m, 1859 + 60 * k); });
+    return { vus: marquesVues(m).map(e => [e.fait, e.categorie, e.tic]), org };
+  };
+  const a = jouer(new Array(fins).fill(3));
+  assert.ok(a.org.n > 0, 'un corps');
+  assert.deepEqual(a.vus, [[16, 4, 1859 + 60 * (fins - 1)]], 'le corps du départ, ramassé autour du cœur, tenu 30 fins de pouls');
+  assert.deepEqual(jouer([...new Array(fins - 1).fill(3), 2]).vus, [], 'rompu à la 30e (2 gisements reliés)');
+  // un corps fabriqué en ligne droite de 21 cellules, de (10, 20) à (30, 20) : le cœur au milieu, toutes sont à 12 cellules
+  // au plus (10 pas, 11,5 au plus avec le bruit des longueurs de 0,15), c'est un Bulbe ; le cœur au bout, au plus 13 sur
+  // 21 (62 %) le sont, ce n'en est pas un
+  const ligne = (xCoeur) => {
+    const { m, org, S } = monde([16]);
+    for (let a = 0; a < org.n; a++) m.proprio[org.liste[a]] = 0;
+    let n = 0; for (let x = 10; x <= 30; x++) { const i = 20 * m.L + x; m.proprio[i] = org.id; org.liste[n++] = i; }
+    org.n = n; org.etat.coeurs[0].cellule = 20 * m.L + xCoeur;
+    S[E_TB + M.gisementsRelies] = 3;
+    for (let k = 0; k < fins; k++) aTic(m, 1859 + 60 * k);
+    return marquesVues(m).map(e => e.fait);
+  };
+  assert.deepEqual(ligne(20), [16], 'cœur au milieu de la ligne');
+  assert.deepEqual(ligne(10), [], 'cœur au bout de la ligne');
+});
+
+// Les faits 5 et 17 jusqu'à la trame (contre-épreuve du lot E, défaut 4 e). Dans une partie, la marque d'un Dévorer ou
+// d'un Épargner exécuté hors d'une fin de pouls vient de l'appel d'evaluerMarques que 0a pose à l'étape 15 du tic de l'acte
+// (sa tâche 7 ; traiter.js est neutre dans la base) : l'essai le fait à la main, au tic de l'acte, à la fin du tic, puis
+// lit la trame que la partie écrit : l'événement marque (code 26 : catégorie, fait, organisme) et les marques du champ 33.
+test('marques : faits 17 et 5 hors d\'une fin de pouls, jusqu\'à la trame du tic de l\'acte (événement 26, champ 33)', async () => {
+  const F = await import('../src/logique/trame-format.js');
+  for (const [type, fait, categorie] of [['epargne', 17, 2], ['devore', 5, 1]]) {
+    for (const n of [300, 1830]) {
+      const P = creerPartie({ scene: 'contact' }, { graine: 1 });
+      avancerPartie(P, n); evenements(P);
+      const m = mondeDe(P), azur = m.organismes[2];
+      m.etatJ2.lieu.marquesOffertes = [5, 17];
+      const t = m.tic;
+      assert.notEqual(t % 60, 59, 'hors d\'une fin de pouls');
+      m.evenements.push({ tic: t, type, org: azur.id, par: 1 });
+      evaluerMarques(m);
+      const vus = evenements(P).filter(e => e.type === 'marque');
+      assert.deepEqual(vus.map(e => [e.fait, e.categorie, e.tic]), [[fait, categorie, t]], `${type} au tic ${t}`);
+      republierTrame(P);
+      const f = prendreTrame(P), d = disposition(m.L, m.H);
+      const ev = new Int32Array(f.buffer, d.parties.evenements.decalage, d.parties.evenements.nombre);
+      const ma = new Int32Array(f.buffer, d.parties.marques.decalage, d.parties.marques.nombre);
+      let trouve = 0;
+      for (let r = 0; r < 32 && ev[4 * r] !== 0; r++) if (ev[4 * r] === F.EVENEMENTS.marque) { assert.deepEqual([ev[4 * r + 1], ev[4 * r + 2], ev[4 * r + 3]], [categorie, fait, 1]); trouve++; }
+      assert.equal(trouve, 1, 'l\'événement marque est dans la trame');
+      assert.equal(ma[categorie], 1, 'champ 33 : la marque du lieu');
+      assert.equal(ma[7 + categorie], 1, 'champ 33 : la marque de la campagne');
+      rendreTrame(P, f.buffer);
+    }
+  }
+});
+
+test('marques : un Épargner ou un Dévorer refusé (raisons 1, 14, 15) ne donne pas sa marque', () => {
+  // raison 1 (notion fermée), par la vraie commande : le lieu fabriqué n'ouvre que l'Appel
+  const { P, m, org } = monde([5, 17]);
+  soumettreJoueur(P, { type: 'traiter', cible: 2, acte: 'epargner' });
+  soumettreJoueur(P, { type: 'traiter', cible: 2, acte: 'devorer' });
+  avancerPartie(P, 1);
+  const refus = m.evenements.filter(e => e.type === 'refus' && e.commande === 'traiter');
+  assert.deepEqual(refus.map(e => e.code), [1, 1], 'deux refus « notion fermée »');
+  evaluerMarques(m);
+  // raisons 14 (pas à merci) et 15 (déjà épargnée), fabriquées au tic suivant
+  m.tic++;
+  m.evenements.push({ tic: m.tic, type: 'refus', commande: 'traiter', org: 1, raison: 'pas à merci', code: 14, epingle: 0 });
+  m.evenements.push({ tic: m.tic, type: 'refus', commande: 'traiter', org: 1, raison: 'déjà épargnée', code: 15, epingle: 0 });
+  evaluerMarques(m);
+  assert.equal(marquesVues(m).length, 0);
+  assert.equal(org.marques[1] + org.marques[2], 0);
 });
