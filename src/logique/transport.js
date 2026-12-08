@@ -58,7 +58,7 @@ export function installerTransport(monde) {
   const N = monde.N, T = monde.travail, f = () => new Float64Array(N);
   // système local d'un organisme : indices 0..n-1 dans l'ordre de org.liste
   for (const nom of ['x', 'x0', 'b', 'dg', 'sg', 'di', 'rD', 'r', 'z', 'p', 'q', 'S', 'C', 'iK', 'd0', 'dT', 'aGk', 'kr', 'psi', 'J', 'w', 'fm', 'aG', 'pr', 'sigma', 'qP', 'qR']) T[nom] = f();
-  T.vide = new Uint8Array(N);   // termes bornés retenus de chaque cellule (retenir) : 1 chantier, 2 réserve, 4 cœur
+  T.vide = new Uint8Array(N);   // termes bornés retenus de chaque cellule (retenir) : 1 chantier, 2 réserve, 4 cœur, 8 contact
   // phiCoeur et dt du nutriment en cours, que lit retenir (un nombre à virgule passé en argument à une fonction que
   // l'optimiseur n'incorpore pas serait mis en boîte : une allocation par appel) ; puits d'un cœur de chaque cellule (hK :
   // 0 hors d'un cœur) et prélèvement du tic (qC)
@@ -190,6 +190,7 @@ const PASSES_BORNES = 4;
  */
 function retenir(T, n, liste, chan, prov) {
   const { x, dg, b, aGk, pr, dT, iK, kr, psi, J, vide, bornes, hK } = T, phiC = bornes[0], dt = bornes[1];
+  const gC = T.gC, phiM = T.phiM;
   const iDt = 1 / dt;
   let nouveaux = 0;
   for (let a = 0; a < n; a++) {
@@ -203,10 +204,13 @@ function retenir(T, n, liste, chan, prov) {
     const pv = prov[i], pvp = pv > 0 ? pv : 0, Jd0 = J[a] * dt, dispo = pvp - (Jd0 < pvp ? Jd0 : pvp);
     const kra = kr[a], ech = kra * (phr - psi[a]) * dt, rendR = dispo * iDt - kra * psi[a];
     const reserve = (ech < -dispo) & ((marque & 2) === 0);
-    dg[a] -= coeur * hKa + chantier * agT + reserve * kra;
-    b[a] += chantier * rendC + reserve * rendR - coeur * hKa * phiC;
-    vide[a] = marque | chantier | (reserve << 1) | (coeur << 2);
-    nouveaux += coeur + chantier + reserve;
+    // le puits du contact (contact.js) : sous φM, il rendrait (γ·(φM − φ*)) ce que la consommation κ = γ·max(0 ; φ* − φM)
+    // ne compte pas ; il est retiré pour ce tic
+    const g = gC[a], contact = (g > 0) & (phn < phiM) & ((marque & 8) === 0);
+    dg[a] -= coeur * hKa + chantier * agT + reserve * kra + contact * g;
+    b[a] += chantier * rendC + reserve * rendR - coeur * hKa * phiC - contact * g * phiM;
+    vide[a] = marque | chantier | (reserve << 1) | (coeur << 2) | (contact << 3);
+    nouveaux += coeur + chantier + reserve + contact;
   }
   return nouveaux;
 }
@@ -381,6 +385,9 @@ function transporterOrganisme(monde, org) {
   }
   const mutPsi = MUTATIONS.psiLobe | 0, retenueLobe = P.retenueLobe === 1 ? 1 : 0, sLow = P.sFaim, modulation = P.modulationCoeur;
   const { x, x0, b, dg, S, C, iK, d0: d0t, dT: dTt, aGk: aGkt, kr: krt, psi: psit, J: Jt, qP, qR, vide } = T;
+  // demande du contact (contact.js) par indice local, φM ; consommation du contact κ·dt de chaque cellule (qK)
+  const gCt = T.gC, phiMc = T.phiM, livre = org.livre;
+  let bruleContact = -0;
   let iterations = 0, baryP = 0, baryX = 0, baryY = 0, reduction = 0;
   for (let k = 0; k < K; k++) {
     const phi = monde.phi[k], prov = monde.provision[k], chan = monde.chantier[k], phiFin = T.phiFin[k], sK = T.sK[k];
@@ -425,6 +432,7 @@ function transporterOrganisme(monde, org) {
       x0[a] = ph;
       if (extrap) { const v = ph + variation[i]; x[a] = v > 0 ? v : 0; } else x[a] = ph;
       iK[a] = ik; d0t[a] = d0; dTt[a] = dT; aGkt[a] = aG; krt[a] = kr; psit[a] = psi; Jt[a] = J; vide[a] = 0;
+      gCt[a] = 0;   // (la demande du contact : demandeContact la pose, nutriment 0)
     }
     // points d'appel du J2 : le puits du contact, le versement de la Poussée (nutriment 0), la région figée d'une jumelle
     const A = monde.appels, sys = T.systeme; sys.o = id; sys.k = k; sys.n = n;
@@ -489,11 +497,13 @@ function transporterOrganisme(monde, org) {
       const tEnt = d0t[a] * ik * phn, e1 = dTt[a] * ik * phn, p0 = aGkt[a] * (phn - prt[a]), p1 = 0 - chan[i] * iDt;
       const r0 = krt[a] * (phn - psit[a]), r1 = (Jd - pvp) * iDt, c0 = hKa * (phn - phiC), tP = 0 - gain * Jt[a];
       const tEpa = ret1 ? 0 : e1, tPt = ret1 ? p1 : p0, tRes = ret2 ? r1 : r0, tCo = ret4 ? 0 : c0;
-      termes += (tEnt + tEpa + tPt + tRes + tP + tCo) * dt;
+      // le puits du contact, γ·(φ* − φM) ; sa consommation κ = γ·max(0 ; φ* − φM), comptée comme l'entretien (brûle)
+      const gCa = (marque & 8) !== 0 ? 0 : gCt[a], tG = gCa * (phn - phiMc), kap = gCa * (phr > phiMc ? phr - phiMc : 0) * dt;
+      termes += (tEnt + tEpa + tPt + tRes + tP + tCo + tG) * dt;
       const Cp = C[a] * phi[i]; contenu += Cp; negatifs += C[a] * (phn < 0 ? phn : 0);
-      attendu += Cp - brule - epais - pointe - ech + pompeMobile - up;
+      attendu += Cp - brule - epais - pointe - ech + pompeMobile - up - kap;
       base += C[a] * phi[i] + (rendC > 0 ? rendC : 0) + (rendR > 0 ? rendR : 0) + pompeMobile;
-      sorties += brule + (netC > 0 ? netC : 0) + (ech > 0 ? ech : 0) + up;
+      sorties += brule + (netC > 0 ? netC : 0) + (ech > 0 ? ech : 0) + up + kap;
       qP[a] = pointe; qR[a] = ech; qC[a] = up; upH[coeurDe[i]] += up;
       const c = C[a] * phr; S[a] = c; provisoire += c;
     }
@@ -545,6 +555,9 @@ function transporterOrganisme(monde, org) {
       prov[i] = pv;
       usage[i] += pF * u;
       brEntretien += brule; brPompe += Jd - gain * Jd;
+      // le contact : κ·dt brûlé (Entretien), mis au livre de la cellule (les sorties multipliées par theta)
+      const gCa = (vide[a] & 8) !== 0 ? 0 : gCt[a], phC = x[a] > phiMc ? x[a] - phiMc : 0, kap = theta * gCa * phC * dt;
+      brEntretien += kap; bruleContact += kap; livre[i] += kap;
       // contenu mobile : le contenu provisoire, corrigé
       let st = S[a] * facteur;
       // le périssable : une part du stock mobile et de la réserve périt (brûle)
@@ -566,6 +579,7 @@ function transporterOrganisme(monde, org) {
     ecartB[k] += R + dL2;
     if (negatif === 1) publier(monde, 'debordement', { debordement: 'stock', org: id, k });
     cu.extraitGisement[k] += extraitG; cu.pertesDelie[k] += brDelie;
+    org.etatJ2.contact.brule[k] += bruleContact; bruleContact = -0;
     // le prélèvement de chaque cœur (les sorties multipliées par theta), à son trésor ; celui de l'organisme, leur somme
     let preleve = 0;
     for (let h = 0; h < nH; h++) { const q = theta * upH[h + 1]; crediterTresor(monde, org, k, q, h); preleve += q; }

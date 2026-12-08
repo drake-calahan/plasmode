@@ -32,6 +32,8 @@ export function installerCroissance(monde) {
   T.annuleDemande = new Uint8Array(N);
   T.demandees = new Int32Array(N); T.demandeurs = new Int32Array(N);
   T.nCibles = 0; T.nDemandeurs = 0;
+  // J2 (naissance disputée, contact.js) : la plus forte demande de chaque organisme pour chaque cellule (-1 : aucune)
+  T.valeurOrg = new Float64Array((ORGANISMES_MAX + 1) * N).fill(-1);
   // deux cellules dans le désordre, rangées à chaque tic par l'essai de rangerCibles (voir naissances)
   T.essaiCibles = new Int32Array(2);
   // morts du tic, organisme par organisme (fin de chacun par numéro) ; T.mourante (corps.js) les marque
@@ -56,6 +58,7 @@ function demander(monde, org) {
   const valeur = T.valeurDemande, qui = T.quiDemande, egal = T.egaliteDemande, cibles = T.demandees, demandeurs = T.demandeurs;
   let nC = T.nCibles, nD = T.nDemandeurs;
   const permise = monde.appels === null || estNeutre(monde, 'naissancePermise') ? null : monde.appels.naissancePermise;
+  const valOrg = T.valeurOrg, baseOrg = id * monde.N;
   for (let a = 0; a < n; a++) {
     const i = liste[a];
     if (front[i] !== 1) continue;
@@ -79,6 +82,8 @@ function demander(monde, org) {
     cibles[nC] = j; nC += v0 < 0 ? 1 : 0;
     egal[j] = plus ? 0 : pareil ? 1 : e0; qui[j] = plus ? i : q0; valeur[j] = plus ? v : v0;
     demandeurs[nD++] = i;
+    // (la plus forte demande de l'organisme pour j, tenue à chaque demande, sans branche : naissance disputée du J2)
+    const c = baseOrg + j, w = valOrg[c]; valOrg[c] = v > w ? v : w;
   }
   T.nCibles = nC; T.nDemandeurs = nD;
 }
@@ -116,7 +121,8 @@ function naissances(monde) {
     annule[j] = (egal[j] === 1) | ((ga !== 0) & (ga !== id)) | ((gb !== 0) & (gb !== id)) ? 1 : 0;
   }
   // (point d'appel arbitrageNaissance du J2 : l'organisme qui gagne une cellule ; o1, le gagnant de la règle du J1, et o2 = 0 :
-  // la règle du J1 ne garde pas de second ; appelé seulement s'il n'est pas neutre)
+  // la règle du J1 ne garde pas de second, le contact le cherche dans travail.valeurOrg ; appelé seulement s'il n'est pas
+  // neutre)
   const arbitre = monde.appels === null || estNeutre(monde, 'arbitrageNaissance') ? null : monde.appels.arbitrageNaissance;
   for (let a = 0; a < nC; a++) {
     const j = cibles[a]; if (annule[j] === 1) continue;
@@ -141,6 +147,8 @@ function naissances(monde) {
     front[i] = gagne === 1 ? f : 0;
   }
   for (let a = 0; a < nC; a++) { const j = cibles[a]; valeur[j] = -1; qui[j] = -1; egal[j] = 0; annule[j] = 0; }
+  const vo = T.valeurOrg, NN = monde.N;
+  for (let a = 0; a < nC; a++) { const j = cibles[a]; for (let o = 1; o <= ORGANISMES_MAX; o++) vo[o * NN + j] = -1; }
   T.nCibles = 0; T.nDemandeurs = 0;
 }
 

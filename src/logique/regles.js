@@ -37,7 +37,7 @@ import { installerBilans, faireBilans } from './bilan.js';
 import { installerStructures } from './structures/index.js';
 import { etapeObjectifs } from './lieux/regle.js';
 import { installerAppels } from './appels.js';
-import { installerContacts, etapeContacts } from './contact.js';
+import { installerContacts, etapeContacts, demandeContact, arbitrageNaissance } from './contact.js';
 import { calculerTerritoire } from './territoire.js';
 import { humeurFinDePouls } from './humeur.js';
 import { effetsDates, accumuler, finDeRonde } from './observateur.js';
@@ -64,7 +64,9 @@ export function installerRegles(monde, options = {}) {
   for (const nom of Object.keys(regles)) if (!(nom in REGLES)) throw new RangeError(`installerRegles : option inconnue « ${nom} »`);
   monde.travail = {};
   // les points d'appel du J2 (appels.js ; cahier du jalon 2, § 3.11) : posés avant tout, gelés, jamais réassignés
-  installerAppels(monde, appels);
+  // (le contact, contact.js, installe ses deux points : la demande dans le système de S et la naissance disputée ; ils ne
+  // jouent que dans un lieu ou une scène du J2, acte ≥ 1)
+  installerAppels(monde, { demandeContact, arbitrageNaissance, ...appels });
   installerSol(monde, { ...REGLES, ...regles });
   installerCorps(monde);
   installerPouls(monde);

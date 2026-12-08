@@ -378,7 +378,7 @@ function peupler(monde, org, cellules, { m = 0.6, phi = 0.5, psi = 0.5 } = {}) {
 }
 
 /** Les paramètres de la scène miroir (b = 0 à part) : bruit des pointes nul, solveur à 1e-12 (tests/ordre.test.mjs, FIXE). */
-export const MIROIR_FIXE = Object.freeze({ wBruit: 0, tolerance: 1e-12 });
+export const MIROIR_FIXE = Object.freeze({ wBruit: 0, tolerance: 1e-12, phiExploratrice: 1e9 });
 
 /**
  * La scène `contact` du J2 (cahier du jalon 2, § 2.2 ; J2-01, J2-02a). **Choix** du cahier : maille 60 × 20 sans mur (hors

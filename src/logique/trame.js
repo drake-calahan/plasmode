@@ -36,7 +36,7 @@ import {
   ACTES_SORT, GENRES_ANNONCE, CAUSES_HUMEUR, SO_LARGEUR, SO_LIGNES, IA_LARGEUR, IA_LIGNES, FE_LARGEUR, FE_LIGNES, 
   AN_LARGEUR, AN_LIGNES, PO_LARGEUR, PO_LIGNES, ME_LIGNES, MC_LARGEUR, CI_LIGNES, CI_PREMIERE, TB_LARGEUR, TB_CRAN, TB_CURIOSITE,
   TB_PHI_COEUR, TB_VERROU, PI_LARGEUR, PI_CARTES, PI_CARTE_LARGEUR, PI_FOCUS, PI_LOCUS_ATTENTE, PI_ALLELE_ATTENTE, AC_LARGEUR,
-  AC_PROGRESSION, AC_PERTE, PA_REPUBLIEE, AF_LARGEUR, SA_LARGEUR, SA_LIGNES, MA_LARGEUR, PF_LARGEUR, CT_LIGNES, EJ_LARGEUR,
+  AC_PROGRESSION, AC_PERTE, PA_REPUBLIEE, AF_LARGEUR, SA_LARGEUR, SA_LIGNES, MA_LARGEUR, PF_LARGEUR, CT_LIGNES, CT_LARGEUR, CT_TENUE, CT_PRESSION, EJ_LARGEUR,
   EJ_LIGNES, JJ_PREMIERE, JJ_LIGNES, SO_VIVANT,
 } from './trame-format.js';
 import { plafondCoeur } from './coeur.js';
@@ -471,13 +471,15 @@ function ecrireJ2(E, v, monde, org, tic, W) {
   const ma = v.marques, pf = v.profilFin, Mq = org !== null ? org.marques : null;
   for (let c = 0; c < MA_LARGEUR; c++) ma[c] = Mq !== null && Mq !== undefined ? Mq[c] : 0;
   for (let c = 0; c < PF_LARGEUR; c++) pf[c] = 0;
-  // 34. les cellules au contact révélées au joueur, par indice croissant (64 au plus) ; tenue et pression : 0 tant que la
-  // règle du contact ne les calcule pas
+  // 34. les cellules au contact révélées au joueur, par indice croissant (64 au plus), avec leur tenue et leur pression
   const ci = v.contactIndices, cf = v.contactForces, contactN = monde.contactN;
   let nk = 0;
   if (contactN !== undefined && revele !== null) for (let i = 0; i < monde.N && nk < CT_LIGNES; i++) if (contactN[i] !== 0 && revele[i] === 1) ci[nk++] = i;
   for (let r = nk; r < CT_LIGNES; r++) ci[r] = VIDE;
   cf.fill(0);
+  // tenue R_j et pression N_j du dernier pas de contact (contact.js ; monde.travail, absents d'un monde sans règles)
+  const tR = monde.travail ? monde.travail.contactTenue : undefined, tN = monde.travail ? monde.travail.contactPression : undefined;
+  if (tR !== undefined) for (let r = 0; r < nk; r++) { const i = ci[r]; cf[CT_LARGEUR * r + CT_TENUE] = tR[i]; cf[CT_LARGEUR * r + CT_PRESSION] = tN[i]; }
   // 35. épingles du joueur dans l'ordre du champ 9, puis ses jetons dans l'ordre du champ 10 (une ligne sans jeton : 0, −1, 0)
   const ej = v.epinglesJetons, I = org !== null ? org.etat.intentions : undefined, Jt = org !== null ? org.etat.jetons : undefined;
   for (let r = 0; r < EJ_LIGNES; r++) {

@@ -267,13 +267,20 @@ export function etatMondeJ2(monde) {
 
 /** L'état simple du J2 d'un organisme, à sa valeur de chargement (org.etatJ2 ; § 3.7). */
 export function etatOrganismeJ2(org) {
+  const K = org.P && org.P.composition ? org.P.composition.length : 1;
   return {
     souche: org.joueur ? 1 : 2, epargnee: false, touchees: 0,
     parametresExprimes: [], onde: { depart: -1, rayon: 0 }, expressionEnAttente: null,
     formes: nombres(FORMES, -1), accusFlux: { depense: 0, prelevement: 0, tempsRepu: 0 },
     jetons: lignes(JETONS_MAX, () => ({ cause: 0, fin: -1 })),
-    // options de la scène contact (§ 2.2 : paroi, morsure ; Choix de rangement, lues par la règle du contact)
-    paroi: 1, morsure: 1,
+    // options de la scène contact (§ 2.2 : paroi, morsure ; Choix de rangement, lues par la règle du contact) : morsure 1,
+    // toutes les cellules au contact de l'organisme mordent (γM) ; 0, la valeur hors de la scène (les couloirs de Morsure
+    // des épingles viennent des commandes, § 3.10.3)
+    paroi: 1, morsure: 0,
+    // le contact (§ 3.10.1 ; contact.js), cumuls par nutriment : brûlé de la demande (dans l'Entretien), parts reçues en
+    // réserve (Échange +), matière cédée (Échange − pour la moitié reçue par l'attaquante, Perte pour la moitié au sol),
+    // moitié laissée au sol « combat » ; cellules mortes au contact ; paires nouées (un bit par numéro d'organisme)
+    contact: { brule: nombres(K), recu: nombres(K), cede: nombres(K), sol: nombres(K), mortes: 0 }, noues: 0,
     // rivale (§ 3.7)
     telegraphes: lignes(TELEGRAPHES_MAX, () => ({ genre: 0, x: -1, y: -1, cible: -1, tEffet: -1 })),
     feuille: { g: nombres(5), genre: 0, x: -1, y: -1, U: 0, prix: 0 },
