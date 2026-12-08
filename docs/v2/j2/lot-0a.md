@@ -1018,9 +1018,9 @@ Travail limité par la note du directeur : la tâche 10 du § 7.2, puis la relec
 - 60f7edc : les cinq premiers essais. Avec une souche jetable (exports neutres, non commise), les cinq échouent un à un,
   et les 11 essais du fichier qui passaient passent encore. Sans elle, le fichier échoue à l'import (`CALME_FIGE`
   absent).
-- 4e9b6e5 : deux essais de plus, écrits après les mutations ci-dessous. Avant le code commis, ils échouent à l'import.
+- 7a1e698 : deux essais de plus, écrits après les mutations ci-dessous. Avant le code commis, ils échouent à l'import.
   Contre le code, ils échouent sous les mutations 3, 4 et 5.
-- 6ae3c8f : le code. Puis le commit de modele.md, puis ce rapport.
+- 6ae3c8f : le code ; b9e275a : modele.md ; puis ce rapport.
 
 ### Mutations (copie de `contact.js` remise ensuite ; `node --test --test-name-pattern="J2-02 b" tests/contact.test.mjs`)
 
@@ -1032,7 +1032,7 @@ Travail limité par la note du directeur : la tâche 10 du § 7.2, puis la relec
 | 4. le suivi écrit `monde.travail.suiviCache` | rien n'est écrit dans le monde |
 | 5. le suivi écrit dans `monde.travail.cK` | rien n'est écrit dans le monde |
 
-Les mutations 3 et 4 passaient les cinq premiers essais. Les deux essais de 4e9b6e5 ont été ajoutés pour elles.
+Les mutations 3 et 4 passaient les cinq premiers essais. Les deux essais de 7a1e698 ont été ajoutés pour elles.
 
 ### Mesures (sous charge)
 
@@ -1077,7 +1077,7 @@ Les mutations 3 et 4 passaient les cinq premiers essais. Les deux essais de 4e9b
    (§ 3.6) ne portent ni la pose, ni le retrait d'une épingle, ni les cellules du couloir. Ce passage n'ajoute pas de
    code d'événement : la table du § 3.6 et la trame ne changent pas. Le suivi range des événements propres au relevé,
    hors de la partie. L'arène (lot L) doit appeler `suivreEpisodes` après chaque tic.
-2. **Essais ajoutés après une mutation.** Deux essais (4e9b6e5) ont été écrits après le code, encore non commis, parce
+2. **Essais ajoutés après une mutation.** Deux essais (7a1e698) ont été écrits après le code, encore non commis, parce
    que les mutations 3 et 4 passaient les cinq premiers. Ils sont commis avant le code et échouent sous les mutations.
    Aucun essai n'est affaibli.
 
