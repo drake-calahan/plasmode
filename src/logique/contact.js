@@ -32,6 +32,7 @@
 import { ORGANISMES_MAX, publier } from './monde.js';
 import { mourir } from './corps.js';
 import { evaluerMercis } from './traiter.js';
+import { TYPE_MORSURE } from './intention.js';
 
 /** Les constantes du cahier (§ 3.10.1). */
 export const CONTACT = Object.freeze({ gamma: 0.25, gammaM: 2, phiM: 0.3, r0: 1, kC: 0.1 });
@@ -247,8 +248,122 @@ export function etapeContacts(monde) {
   }
 }
 
+// ---------------------------------------------------------------- J2-02 b : relevé des épisodes de Morsure (tâche 10)
+// Cahier du jalon 2, J2-02 (b) : un épisode de Morsure va de la pose de l'épingle à son retrait ; il est figé si son couloir
+// passe plus de 10 pouls de suite sans qu'aucune cellule n'y change de propriétaire. Les événements du monde (§ 3.6) ne
+// disent ni la pose ni le retrait d'une épingle, ni les cellules d'un couloir : le suivi ci-dessous (creerSuiviEpisodes,
+// suivreEpisodes après chaque tic, cloreSuivi à la fin) les relève HORS du monde, dans sa propre liste d'événements du
+// relevé, sans rien écrire dans la partie (ni état, ni monde.travail, ni monde.evenements) ; releverEpisodes les lit.
+// **Choix** (au directeur, docs/v2/j2/lot-0a.md) :
+// - « plus de 10 pouls de suite » : plus de 600 tics écoulés entre deux tics de changement, ou entre la pose (ou le dernier
+//   changement) et le retrait ; exactement 600 ne fige pas ;
+// - le couloir est celui de l'organisme vers la souche visée (bit `cible` de org.couloir, tel qu'il est après le tic) :
+//   deux épingles de même cible le partagent, et un changement y compte pour les deux ;
+// - un changement de propriétaire est toute différence de monde.proprio d'un tic au suivant dans le couloir : prise,
+//   mort, naissance, de l'attaquante comme de la mordue ;
+// - le retrait : l'épingle a quitté org.etat.intentions (rappeler, cible perdue en fin de pouls), ou l'organisme n'a plus de
+//   cellule ; un épisode encore ouvert à la fin de la partie se clôt à finReleve (ou, sans elle, au dernier tic lu) et
+//   compte, marqué coupe (comme la vie d'une Boucle coupée par la fin de partie, Choix 13).
+
+/** Calme au-delà duquel un épisode est figé : 10 pouls, en tics (plus de 600 tics écoulés sans changement). */
+export const CALME_FIGE = 600;
+
 /**
- * Relevé des épisodes de contact (J2-02 b, tâche 10) : `evenements`, une suite d'événements du monde ; rend
- * `{ episodes, figes }`. Neutre : deux listes vides.
+ * Le suivi des épisodes d'une partie : tout est alloué ici, une fois ; suivreEpisodes n'alloue que pour ranger un
+ * événement du relevé. Il garde, hors du monde, le propriétaire de chaque cellule au tic précédent et les épingles de
+ * Morsure ouvertes. @returns {{ evenements: object[] }} et ses tableaux de travail
  */
-export function releverEpisodes(evenements) { void evenements; return { episodes: [], figes: [] }; }
+export function creerSuiviEpisodes(monde) {
+  const LO = ORGANISMES_MAX + 1;
+  return {
+    evenements: [],
+    avant: Uint8Array.from(monde.proprio),
+    vu: new Int32Array(LO),                 // par organisme, le plus grand numéro d'épingle déjà vu
+    ouvOrg: [], ouvN: [], ouvCible: [],      // les épingles de Morsure ouvertes
+    paire: new Uint8Array(LO * LO),          // (org, cible) déjà comptée à ce tic
+  };
+}
+
+/**
+ * Après chaque tic (monde.tic vient d'avancer : le tic joué est monde.tic − 1) : range morsurePosee { org, epingle, cible }
+ * (au tic t0 de l'épingle), morsureLevee { org, epingle } et couloirChange { org, cible, cellules } (une fois par couple
+ * (org, cible) ouvert dont le couloir a au moins une cellule qui a changé de propriétaire à ce tic).
+ */
+export function suivreEpisodes(suivi, monde) {
+  const tic = monde.tic - 1, O = monde.organismes, ev = suivi.evenements, vu = suivi.vu;
+  const ouvOrg = suivi.ouvOrg, ouvN = suivi.ouvN, ouvCible = suivi.ouvCible;
+  // les retraits
+  for (let a = 0; a < ouvOrg.length;) {
+    const org = O[ouvOrg[a]], n = ouvN[a], liste = org.etat.intentions;
+    let vit = false;
+    if (org.n > 0) for (let b = 0; b < liste.length; b++) if (liste[b].n === n && liste[b].type === TYPE_MORSURE) { vit = true; break; }
+    if (vit) { a++; continue; }
+    ev.push({ tic, type: 'morsureLevee', org: ouvOrg[a], epingle: n });
+    ouvOrg.splice(a, 1); ouvN.splice(a, 1); ouvCible.splice(a, 1);
+  }
+  // les poses (numéros d'épingle croissants par organisme)
+  for (let id = 1; id < O.length; id++) {
+    const org = O[id], liste = org.etat.intentions;
+    let max = vu[id];
+    for (let b = 0; b < liste.length; b++) {
+      const t = liste[b];
+      if (t.n <= vu[id]) continue;
+      if (t.n > max) max = t.n;
+      if (t.type !== TYPE_MORSURE || org.n === 0) continue;
+      ev.push({ tic: t.t0, type: 'morsurePosee', org: id, epingle: t.n, cible: t.cible });
+      ouvOrg.push(id); ouvN.push(t.n); ouvCible.push(t.cible);
+    }
+    vu[id] = max;
+  }
+  // les changements de propriétaire dans les couloirs ouverts
+  const proprio = monde.proprio, avant = suivi.avant, paire = suivi.paire, N = monde.N, LO = ORGANISMES_MAX + 1;
+  for (let a = 0; a < ouvOrg.length; a++) {
+    const id = ouvOrg[a], cible = ouvCible[a], p = id * LO + cible;
+    if (paire[p] !== 0) continue;
+    paire[p] = 1;
+    const cou = O[id].couloir, bit = 1 << cible;
+    let c = 0;
+    for (let i = 0; i < N; i++) if ((cou[i] & bit) !== 0 && proprio[i] !== avant[i]) c++;
+    if (c > 0) ev.push({ tic, type: 'couloirChange', org: id, cible, cellules: c });
+  }
+  for (let a = 0; a < ouvOrg.length; a++) paire[ouvOrg[a] * LO + ouvCible[a]] = 0;
+  avant.set(proprio);
+}
+
+/** Fin de la partie relevée : range finReleve au dernier tic joué (les épisodes encore ouverts s'y closent, coupés). */
+export function cloreSuivi(suivi, monde) { suivi.evenements.push({ tic: monde.tic - 1, type: 'finReleve' }); }
+
+/**
+ * Relevé des épisodes de Morsure (J2-02 b) : `evenements`, la suite des événements du relevé dans l'ordre des tics (les
+ * autres types, dont ceux du monde, sont ignorés). @returns {{ episodes, figes }} : episodes, dans l'ordre des poses,
+ * chacun { org, epingle, cible, debut, fin, changements, calmeMax, fige, coupe } (calmeMax : le plus long calme en tics) ;
+ * figes, ceux d'entre eux qui sont figés (calmeMax > CALME_FIGE).
+ */
+export function releverEpisodes(evenements) {
+  const episodes = [], ouverts = [];
+  let dernierTic = 0;
+  const clore = (e, tic, coupe) => {
+    e.fin = tic; e.calmeMax = Math.max(e.calmeMax, tic - e.dernier); e.coupe = coupe; e.fige = e.calmeMax > CALME_FIGE;
+  };
+  let fin = null;
+  for (const x of evenements) {
+    if (x.type === 'morsurePosee') {
+      if (ouverts.some(e => e.org === x.org && e.epingle === x.epingle)) continue;
+      const e = { org: x.org, epingle: x.epingle, cible: x.cible, debut: x.tic, fin: x.tic, changements: 0, calmeMax: 0, fige: false, coupe: false, dernier: x.tic };
+      episodes.push(e); ouverts.push(e);
+    } else if (x.type === 'morsureLevee') {
+      const a = ouverts.findIndex(e => e.org === x.org && e.epingle === x.epingle);
+      if (a >= 0) { clore(ouverts[a], x.tic, false); ouverts.splice(a, 1); }
+    } else if (x.type === 'couloirChange') {
+      for (const e of ouverts) {
+        if (e.org !== x.org || e.cible !== x.cible) continue;
+        e.calmeMax = Math.max(e.calmeMax, x.tic - e.dernier); e.dernier = x.tic; e.changements++;
+      }
+    } else if (x.type === 'finReleve') { fin = x.tic; break; }
+    else continue;
+    dernierTic = x.tic;
+  }
+  for (const e of ouverts) clore(e, fin !== null ? fin : dernierTic, true);
+  for (const e of episodes) delete e.dernier;
+  return { episodes, figes: episodes.filter(e => e.fige) };
+}
