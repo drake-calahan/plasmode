@@ -9,7 +9,8 @@
 // - À H ≤ −5, ses candidats de Morsure se restreignent aux 4 cibles les plus proches de ta cellule de cœur la plus proche.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { creerMonde, avancer, empreinteMonde } from '../src/logique/monde.js';
+import { creerMonde, avancer, empreinteMonde, instantane, restaurer, arete, VX, VY } from '../src/logique/monde.js';
+import { passeStructures, lireStructures } from '../src/logique/structures/index.js';
 import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps, naitre, nouveauCoeur } from '../src/logique/corps.js';
 import { poserGisement } from '../src/logique/sol.js';
@@ -329,4 +330,181 @@ test('rivale : symétrie — à un état miroir, la décision de l\'organisme 1 
   assert.equal(a.s[0], b.s[0], 'même genre');
   assert.equal(a.s[1], 119 - b.s[1], 'x ↔ 119 − x'); assert.equal(a.s[2], b.s[2]);
   pres(a.F.U, b.F.U, 'même U');
+});
+
+// ---------------------------------------------------------------- corrections après contre-épreuve (docs/v2/j2/contre-r.md)
+// Scène des Ponts (structures installées et à jour) : le joueur a un tissu autour de son cœur (caché à Azur), un tronc
+// horizontal en y = 22 (caché) et 9 branches de veine vers le bas (x = 24, 32, …, 88), chacune finie par un grain en
+// y = 37 : sa partie basse et son grain sont révélés à Azur, un bloc de y = 40 à 52. Chaque branche est un Pont du joueur
+// pour la passe des structures. Son territoire est posé à la main (6 rangées libres au-dessus d'elle) là où `territoire(x)`.
+function scenePonts({ omis = null, territoire = () => true, coeur = null, notions = ['coupe'] } = {}) {
+  const monde = creerMonde({ largeur: 110, hauteur: 64, graine: 1, nutriments: 2, notions });
+  installerRegles(monde, { structures: {} });
+  const J = creerCorps(monde, { nom: 'joueur', joueur: true, surcharges: { Dmax: 400 } }), A = creerCorps(monde, { nom: 'azur' });
+  A.etatJ2.souche = 2; A.etatJ2.rivale = true;
+  const L = monde.L;
+  const vivant = (org, x, y) => {
+    if (org === J && omis !== null && omis[0] === x && omis[1] === y) return -1;
+    const i = y * L + x; if (!monde.proprio[i] && !monde.mur[i]) naitre(monde, org, i, 1); return i;
+  };
+  const lier = (a, b, D) => { const dx = b % L - a % L, dy = ((b / L) | 0) - ((a / L) | 0); for (let k = 0; k < 8; k++) if (VX[k] === dx && VY[k] === dy) { const e = arete(monde, a, k); monde.D[e] = D; monde.Qm[0][e] = 1; return; } };
+  const veine = (x0, y0, x1, y1, D) => {
+    let p = -1; const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+    for (let t = 0; t <= n; t++) { const i = vivant(J, Math.round(x0 + (x1 - x0) * t / n), Math.round(y0 + (y1 - y0) * t / n)); if (i < 0) { p = -1; continue; } if (p >= 0 && p !== i) lier(p, i, D); p = i; }
+  };
+  for (let y = 4; y <= 18; y++) for (let x = 8; x <= 30; x++) vivant(J, x, y);
+  const c = nouveauCoeur(monde.K); c.cellule = coeur === null ? 11 * L + 19 : coeur[1] * L + coeur[0]; J.etat.coeurs.push(c);
+  veine(19, 11, 19, 22, 200); veine(19, 22, 95, 22, 200);
+  for (let b = 0; b < 9; b++) {
+    const x = 24 + 8 * b; veine(x, 22, x, 35, 60);
+    poserGisement(monde, { k: 0, x, y: 37, rayon: 2, quantite: 50, richesse: 1.5, odorat: 0 });
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (dx * dx + dy * dy <= 4) vivant(J, x + dx, 37 + dy);
+  }
+  for (let y = 40; y <= 52; y++) for (let x = 10; x <= 100; x++) vivant(A, x, y);
+  for (let y = 34; y <= 39; y++) for (let x = 10; x <= 100; x++) if (monde.proprio[y * L + x] === 0 && territoire(x)) monde.territoire[y * L + x] = A.id;
+  for (let k = 0; k < 40; k++) { monde.tic += 10; passeStructures(monde); monde.evenements.length = 0; }
+  monde.tic = 0;
+  return { monde, J, A };
+}
+// les coupes candidates de la rivale o : [x du milieu du segment, y], dans l'ordre de la liste
+function coupes(monde, o) {
+  const n = candidatsRivale(monde, o), L = listeCandidats(monde), t = [];
+  for (let a = 0; a < n; a++) if (L[a].genre === G.coupeEtrangere) t.push([(L[a].x + L[a].x1) / 2, (L[a].y + L[a].y1) / 2]);
+  return t;
+}
+
+test('rivale : avec les structures et des coupes candidates, ôter une cellule cachée du joueur ne change aucune décision (J2-12 e)', () => {
+  // la base : les structures reconnaissent des Ponts du joueur, et la rivale a des coupes candidates
+  const base = scenePonts();
+  const S = [], ns = lireStructures(base.monde, base.J, S);
+  assert.ok(S.slice(0, ns).some(s => s.type === 'pont'), 'la passe des structures reconnaît des Ponts du joueur');
+  assert.ok(coupes(base.monde, base.A.id).length >= 4, 'des coupes candidates');
+  const jouer = omis => {
+    const { monde, A } = scenePonts({ omis });
+    if (omis !== null) assert.equal(A.revele[omis[1] * monde.L + omis[0]], 0, `(${omis}) cachée à Azur`);
+    const res = [];
+    for (let t = 4; t < 200; t += 10) {
+      monde.tic = t; const s = sortie(); deciderRivale(monde, A.id, s);
+      res.push([...s].join(','), A.etatJ2.feuille.U, [...A.etatJ2.feuille.g].join(','));
+    }
+    return res;
+  };
+  const ref = jouer(null);
+  assert.ok(ref.some(r => typeof r === 'string' && r.startsWith(`${G.coupeEtrangere},`)), 'une coupe étrangère est décidée');
+  // une cellule cachée du tronc (le Pont des branches de l'est n'est plus relié au cœur), puis une cellule cachée d'une branche
+  assert.deepEqual(jouer([27, 22]), ref, 'cellule cachée (27, 22) ôtée');
+  assert.deepEqual(jouer([56, 24]), ref, 'cellule cachée (56, 24) ôtée');
+});
+
+test('rivale : télégraphe de coupe étrangère — épingle montrée 60 tics, revalidée à tEffet ; refusée, son refus est publié (J2-12 f)', () => {
+  const { monde, J, A } = scenePonts();
+  monde.tic = 4; const s = sortie();
+  assert.equal(deciderRivale(monde, A.id, s), G.coupeEtrangere);
+  assert.equal(s[3], J.id); assert.equal(s[4], 64, 'tEffet = tic + 60');
+  const t = A.etatJ2.telegraphes.find(x => x.genre === G.coupeEtrangere);
+  assert.ok(t); assert.equal(t.tEffet, 64); assert.equal(t.cible, J.id);
+  assert.deepEqual([t.x, t.y, t.x1, t.y1], [s[1], s[2], s[5], s[6]], 'les deux bouts du segment sont gardés');
+  assert.ok(monde.evenements.some(e => e.type === 'telegraphe' && e.org === A.id && e.genre === G.coupeEtrangere && e.tEffet === 64));
+  // pendant les 60 tics, pas de seconde coupe étrangère
+  monde.tic = 14; deciderRivale(monde, A.id, s);
+  assert.equal(A.etatJ2.telegraphes.filter(x => x.genre === G.coupeEtrangere).length, 1);
+  // à tEffet, aucun bout n'est plus acceptable (territoire perdu, Azur à plus de 2 cellules) : refus « hors territoire »
+  monde.territoire.fill(0); monde.evenements.length = 0; monde.tic = 64;
+  deciderRivale(monde, A.id, s);
+  assert.ok(monde.evenements.some(e => e.type === 'refus' && e.commande === 'couper' && e.org === A.id && e.raison === 'hors territoire'), 'refus publié');
+  assert.equal(A.etatJ2.telegraphes.filter(x => x.genre === G.coupeEtrangere && x.tEffet === 64).length, 0, 'le télégraphe tombe');
+  // revalidée et acceptable : la commande part, sans refus
+  const b = scenePonts(); b.monde.tic = 4; deciderRivale(b.monde, b.A.id, sortie());
+  b.monde.evenements.length = 0; b.monde.tic = 64; deciderRivale(b.monde, b.A.id, sortie());
+  assert.ok(!b.monde.evenements.some(e => e.type === 'refus'), 'commande valide : pas de refus');
+  assert.equal(b.A.etatJ2.telegraphes.filter(x => x.genre === G.coupeEtrangere && x.tEffet === 64).length, 0, 'la coupe est partie');
+});
+
+test('rivale : à H ≤ −5, les coupes candidates sont les 4 plus proches du cœur parmi les coupes acceptables (J2-11, § 3.10.2)', () => {
+  // le cœur du joueur sur le grain de la branche x = 64 (vu) ; la branche x = 56 est hors territoire (inacceptable)
+  const { monde, A } = scenePonts({ coeur: [64, 37], territoire: x => x < 50 || x > 60 });
+  const tout = coupes(monde, A.id);
+  assert.ok(!tout.some(([x]) => x === 56), 'la branche x = 56 n\'est pas acceptable');
+  assert.ok(tout.length >= 5);
+  const cle = ([x, y]) => (x - 64) * (x - 64) + (y - 37) * (y - 37);
+  const attendu = tout.slice().sort((p, q) => cle(p) - cle(q) || (p[1] * 110 + p[0]) - (q[1] * 110 + q[0])).slice(0, 4).map(([x]) => x).sort((a, b) => a - b);
+  A.humeur[0] = -5;
+  const quatre = coupes(monde, A.id).map(([x]) => x).sort((a, b) => a - b);
+  assert.deepEqual(quatre, attendu, 'les 4 plus proches des coupes acceptables');
+  assert.equal(quatre.length, 4);
+});
+
+test('rivale : sort d\'un cœur à merci — la prise fait basculer le sort (3 + 0,8 × 30 ≥ 0,6 × 40 ; sans elle, épargne) (J2-10 e)', () => {
+  const avec = merci({ cellules: 4, tresor: 0, prise: 30, H: 2 }), g = new Float64Array(3);
+  assert.equal(sortDuCoeur(avec.monde, avec.azur.id, avec.joueur.id, g), 'devorer');
+  assert.deepEqual([...g], [3, 30, 40]);
+  pres(W.voracite * 3 + W.rancune * 30, 27, 'w_V·g_V + w_R·g_R'); pres(W.prudence * 40, 24, 'w_P·g_P');
+  const sans = merci({ cellules: 4, tresor: 0, prise: 0, H: 2 });
+  assert.equal(sortDuCoeur(sans.monde, sans.azur.id, sans.joueur.id, g), 'epargner');
+  const s = sortie();
+  assert.equal(deciderRivale(avec.monde, avec.azur.id, s), G.sort); assert.equal(s[7], 1, 'acte 1 : dévorer');
+});
+
+test('rivale : état déclaré du lot R — rivale, prise et les lignes de télégraphe (x1, y1, acte) à leur valeur de chargement, dans l\'instantané, la restauration et l\'empreinte ; une décision sans prise posée à la main', () => {
+  const faire = () => {
+    const monde = creerMonde({ largeur: 60, hauteur: 40, graine: 1, notions: ['morsure', 'appel'] });
+    installerRegles(monde, { structures: false });
+    const joueur = creerCorps(monde, { nom: 'joueur', joueur: true }), azur = creerCorps(monde, { nom: 'azur' });
+    azur.etatJ2.souche = 2;            // rivale par sa souche ; rivale et prise restent à leur valeur de chargement
+    bloc(monde, azur, 10, 10, 12, 12); bloc(monde, joueur, 13, 11, 13, 11);
+    return { monde, joueur, azur };
+  };
+  const { monde, joueur, azur } = faire();
+  for (const org of [joueur, azur]) {
+    assert.equal(org.etatJ2.rivale, false, 'rivale : false au chargement');
+    assert.equal(org.etatJ2.prise, 0, 'prise : 0 au chargement');
+    assert.ok(org.etatJ2.telegraphes.length > 0);
+    for (const l of org.etatJ2.telegraphes) { assert.equal(l.x1, -1); assert.equal(l.y1, -1); assert.equal(l.acte, 0); }
+  }
+  // une décision sans prise posée : tous les U sont des nombres finis, et la Morsure a g_R = 0
+  const n = candidatsRivale(monde, azur.id), L = listeCandidats(monde), g = new Float64Array(5);
+  assert.ok(n > 0);
+  let morsure = false;
+  for (let a = 0; a < n; a++) {
+    assert.ok(Number.isFinite(L[a].U), `U du candidat ${a} (genre ${L[a].genre}) : ${L[a].U}`);
+    if (L[a].genre === G.morsure) { preparerEstimateurs(monde, azur.id); estimer(monde, azur.id, L[a], g); assert.equal(g[3], 0, 'g_R sans prise'); morsure = true; }
+  }
+  assert.ok(morsure, 'une Morsure candidate');
+  monde.tic = 4; deciderRivale(monde, azur.id, sortie());
+  assert.ok(Number.isFinite(azur.etatJ2.feuille.U), 'U de la feuille');
+  // l'empreinte suit chaque champ neuf
+  const { monde: m2, azur: a2 } = faire(), e0 = empreinteMonde(m2);
+  for (const [poser, remettre] of [
+    [() => { a2.etatJ2.prise = 7.5; }, () => { a2.etatJ2.prise = 0; }],
+    [() => { a2.etatJ2.rivale = true; }, () => { a2.etatJ2.rivale = false; }],
+    [() => { a2.etatJ2.telegraphes[1].x1 = 3; }, () => { a2.etatJ2.telegraphes[1].x1 = -1; }],
+    [() => { a2.etatJ2.telegraphes[1].y1 = 4; }, () => { a2.etatJ2.telegraphes[1].y1 = -1; }],
+    [() => { a2.etatJ2.telegraphes[1].acte = 2; }, () => { a2.etatJ2.telegraphes[1].acte = 0; }],
+  ]) {
+    poser(); assert.notEqual(empreinteMonde(m2), e0, 'l\'empreinte change'); remettre(); assert.equal(empreinteMonde(m2), e0, 'et revient');
+  }
+  // instantané puis restauration dans un monde neuf : les champs neufs passent, l'empreinte est la même
+  a2.etatJ2.prise = 7.5; a2.etatJ2.rivale = true; Object.assign(a2.etatJ2.telegraphes[2], { genre: G.coupeEtrangere, x: 5, y: 6, cible: 1, tEffet: 70, x1: 3, y1: 4, acte: 0 });
+  Object.assign(a2.etatJ2.telegraphes[3], { genre: G.sort, x: 13, y: 11, cible: 1, tEffet: 80, x1: -1, y1: -1, acte: 2 });
+  const s = instantane(m2), { monde: m3, azur: a3 } = faire();
+  restaurer(m3, JSON.parse(JSON.stringify(s)));
+  assert.equal(a3.etatJ2.prise, 7.5); assert.equal(a3.etatJ2.rivale, true);
+  assert.deepEqual({ ...m3.organismes[a3.id].etatJ2.telegraphes[2] }, { genre: G.coupeEtrangere, x: 5, y: 6, cible: 1, tEffet: 70, x1: 3, y1: 4, acte: 0 });
+  assert.equal(m3.organismes[a3.id].etatJ2.telegraphes[3].acte, 2);
+  assert.equal(empreinteMonde(m3), empreinteMonde(m2));
+});
+
+test('rivale : après l\'effet d\'une Morsure revalidée, une Morsure au plus reste en attente, d\'effet à tic + 60', () => {
+  // (complète l'essai « la Morsure revalidée à tEffet part », dont l'assertion a été restreinte à la Morsure d'effet 64 par
+  // 3dd21de : la décision du tic d'effet peut en poser une seconde)
+  const { monde, joueur, azur } = monde0({ notions: ['morsure'] });
+  bloc(monde, azur, 10, 10, 12, 12);
+  bloc(monde, joueur, 13, 11, 13, 11);
+  azur.etatJ2.prise = 100; monde.contactN[11 * monde.L + 12] = 3; monde.tic = 4;
+  deciderRivale(monde, azur.id, sortie());
+  monde.evenements.length = 0; monde.tic = 64;
+  deciderRivale(monde, azur.id, sortie());
+  const t = azur.etatJ2.telegraphes.filter(x => x.genre === G.morsure);
+  assert.ok(t.length <= 1, `${t.length} Morsures en attente`);
+  for (const x of t) assert.equal(x.tEffet, 124);
 });

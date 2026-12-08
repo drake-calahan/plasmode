@@ -164,3 +164,29 @@ test('estimateurs : cran — g_P = R_iso × (P(c) − P(c\'))/P(c) (+ économie)
   pres(r2.g[P], 50 * (0.92 - 1) / 0.92 + 10 * 0.6 * (387 - 293) / 387, 'g_P (2 → 1, avec l\'économie)');
   assert.equal(r2.prix, 0);
 });
+
+// Corrections après contre-épreuve (docs/v2/j2/contre-r.md, D10) : estimer ne lit jamais un d_r périmé. Appelé hors d'une
+// décision (l'expert du lot L), après une modification du monde au même tic, il rend ce que rend un monde neuf qui porte
+// déjà cette modification.
+const murer = monde => { for (let y = 1; y < 39; y++) monde.mur[y * monde.L + 20] = y === 22 ? 0 : 1; };
+test('estimateurs : estimer recalcule d_r après une modification du monde au même tic (aucun d_r périmé)', () => {
+  const faire = mur => {
+    const { monde, azur } = monde0();
+    bloc(monde, azur, 10, 18, 12, 20);
+    poserGisement(monde, { x: 30, y: 19, rayon: 1, quantite: 50 });
+    if (mur) murer(monde);
+    return { monde, azur };
+  };
+  const c = nouveauCandidat(); Object.assign(c, { genre: G.appelGisement, cible: 1, x: 30, y: 19 });
+  const g = new Float64Array(5);
+  const { monde, azur } = faire(false);
+  monde.tic = 4;
+  const avant = estimer(monde, azur.id, c, g);
+  // même tic : un mur, percé en (20, 22), entre Azur et le gisement
+  murer(monde);
+  const apres = estimer(monde, azur.id, c, g);
+  const ref = faire(true); ref.monde.tic = 4;
+  const attendu = estimer(ref.monde, ref.azur.id, c, new Float64Array(5));
+  assert.ok(attendu > avant, `le mur allonge le chemin (${attendu} contre ${avant})`);
+  pres(apres, attendu, 'prix après le mur, au même tic');
+});
