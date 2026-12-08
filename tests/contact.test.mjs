@@ -15,7 +15,8 @@ import { bourgeonner } from '../src/logique/croissance.js';
 import { matiereOrganisme } from '../src/logique/bilan.js';
 import { sceneContact, MIROIR_FIXE } from '../src/logique/scenes.js';
 import { BORNES } from '../src/logique/parametres.js';
-import { CONTACT, etapeContacts, REGLAGE_CONTACT } from '../src/logique/contact.js';
+import { CONTACT, etapeContacts, REGLAGE_CONTACT, CALME_FIGE, releverEpisodes, creerSuiviEpisodes, suivreEpisodes, cloreSuivi } from '../src/logique/contact.js';
+import { poserMorsure, leverEpingle } from '../src/logique/intention.js';
 
 const W = 60, H = 20;
 const voisines = (monde, i) => { const r = []; for (let d = 0; d < 8; d++) r.push(i + monde.voisin[d]); return r; };
@@ -401,4 +402,105 @@ test('décision 43, grille : REGLAGE_CONTACT.force vaut 0 (le cahier) ; 1 met au
       assert.ok(orgs.some(o => cx(o).cede[0] > 0), `force ${force} : de la matière cédée`);
     }
   } finally { REGLAGE_CONTACT.force = 0; }
+});
+
+// ---------------------------------------------------------------- J2-02 b : relevé des épisodes de Morsure (tâche 10)
+// Un épisode de Morsure va de la pose de l'épingle à son retrait ; il est figé si son couloir passe plus de 10 pouls de
+// suite (plus de 600 tics écoulés) sans qu'aucune cellule n'y change de propriétaire. releverEpisodes lit une suite
+// d'événements du relevé (morsurePosee, morsureLevee, couloirChange, finReleve), que le suivi (creerSuiviEpisodes,
+// suivreEpisodes après chaque tic, cloreSuivi) écrit hors du monde ; les autres types sont ignorés.
+const posee = (tic, org, epingle, cible) => ({ tic, type: 'morsurePosee', org, epingle, cible });
+const levee = (tic, org, epingle) => ({ tic, type: 'morsureLevee', org, epingle });
+const change = (tic, org, cible, cellules = 1) => ({ tic, type: 'couloirChange', org, cible, cellules });
+const resume = e => [e.org, e.epingle, e.cible, e.debut, e.fin, e.changements, e.calmeMax, e.fige, e.coupe];
+
+test('J2-02 b, relevé : un couloir qui change au moins toutes les 600 tics n\'est pas figé ; 650 tics de calme le figent', () => {
+  assert.equal(CALME_FIGE, 600);
+  const r1 = releverEpisodes([posee(0, 1, 3, 2), change(100, 1, 2), change(650, 1, 2, 4), levee(1200, 1, 3)]);
+  assert.deepEqual(r1.episodes.map(resume), [[1, 3, 2, 0, 1200, 2, 550, false, false]]);
+  assert.deepEqual(r1.figes, []);
+  const r2 = releverEpisodes([posee(10, 1, 1, 2), change(60, 1, 2), levee(710, 1, 1)]);
+  assert.deepEqual(r2.episodes.map(resume), [[1, 1, 2, 10, 710, 1, 650, true, false]]);
+  assert.equal(r2.figes.length, 1);
+  assert.equal(r2.figes[0], r2.episodes[0], 'figes : les épisodes figés eux-mêmes');
+});
+
+test('J2-02 b, relevé : la borne — exactement 600 tics de calme ne figent pas, 601 figent (plus de 10 pouls)', () => {
+  assert.equal(releverEpisodes([posee(0, 1, 1, 2), change(600, 1, 2), levee(1200, 1, 1)]).figes.length, 0);
+  assert.equal(releverEpisodes([posee(0, 1, 1, 2), change(601, 1, 2), levee(1000, 1, 1)]).figes.length, 1);
+  assert.equal(releverEpisodes([posee(0, 1, 1, 2), change(399, 1, 2), levee(1000, 1, 1)]).figes.length, 1, 'le calme final compte');
+  assert.equal(releverEpisodes([posee(0, 1, 1, 2), levee(601, 1, 1)]).figes.length, 1, 'aucun changement de toute la Morsure');
+});
+
+test('J2-02 b, relevé : les changements vont au couloir de (org, cible) ; deux épingles de même cible le partagent ; les autres types sont ignorés', () => {
+  const ev = [
+    { tic: 0, type: 'gisementRevele', org: 1, gisement: 0 },
+    change(5, 1, 2),                            // avant toute pose : ignoré
+    posee(10, 1, 1, 2), posee(20, 1, 2, 2), posee(30, 2, 1, 1), posee(40, 1, 3, 3),
+    change(300, 1, 2), change(310, 2, 1), { tic: 320, type: 'refus', org: 1, raison: 'aucun jeton' },
+    change(700, 1, 2),
+    levee(800, 1, 1), levee(800, 1, 2), levee(900, 2, 1), levee(950, 1, 3),
+    change(1000, 1, 2), levee(1001, 1, 9),      // après le retrait ; une épingle inconnue : ignorés
+  ];
+  const r = releverEpisodes(ev);
+  assert.deepEqual(r.episodes.map(resume), [
+    [1, 1, 2, 10, 800, 2, 400, false, false],
+    [1, 2, 2, 20, 800, 2, 400, false, false],
+    [2, 1, 1, 30, 900, 1, 590, false, false],
+    [1, 3, 3, 40, 950, 0, 910, true, false],
+  ]);
+  assert.deepEqual(r.figes.map(e => [e.org, e.epingle]), [[1, 3]]);
+});
+
+test('J2-02 b, relevé : un épisode que la partie coupe se clôt à finReleve (coupe), sinon au dernier tic lu ; une pose répétée ne rouvre rien', () => {
+  const r = releverEpisodes([posee(0, 1, 1, 2), posee(50, 1, 1, 2), change(100, 1, 2), { tic: 900, type: 'finReleve' }]);
+  assert.deepEqual(r.episodes.map(resume), [[1, 1, 2, 0, 900, 1, 800, true, true]]);
+  const r2 = releverEpisodes([posee(0, 1, 1, 2), change(100, 1, 2), change(500, 1, 2)]);
+  assert.deepEqual(r2.episodes.map(resume), [[1, 1, 2, 0, 500, 2, 400, false, true]]);
+  assert.deepEqual(releverEpisodes([]), { episodes: [], figes: [] });
+});
+
+test('J2-02 b, suivi sur la scène contact : les changements de propriétaire du couloir, tic par tic, sont ceux d\'un recompte direct ; le monde n\'est pas touché', () => {
+  const TICS = 1200, LEVEE = 900;
+  const jouer = suivre => {
+    const { monde, orgs: [a] } = sceneContact({ graine: 1, morsure: [0, 0] });
+    const n = poserMorsure(monde, a, 35, 10, 2);
+    assert.ok(n > 0);
+    const suivi = suivre ? creerSuiviEpisodes(monde) : null;
+    const attendus = [];
+    let avant = monde.proprio.slice();
+    for (let t = 0; t < TICS; t++) {
+      if (t === LEVEE) assert.equal(leverEpingle(monde, a, n), true);
+      avancer(monde);
+      if (!suivre) continue;
+      suivreEpisodes(suivi, monde);
+      // recompte direct : cellules du couloir de 1 vers 2 dont le propriétaire a changé à ce tic, tant que l'épingle vit
+      if (t < LEVEE) {
+        let c = 0;
+        for (let i = 0; i < monde.N; i++) if ((a.couloir[i] & 4) !== 0 && monde.proprio[i] !== avant[i]) c++;
+        if (c > 0) attendus.push([t, c]);
+      }
+      avant = monde.proprio.slice();
+    }
+    if (suivre) cloreSuivi(suivi, monde);
+    return { monde, suivi, attendus, n };
+  };
+  const { monde, suivi, attendus, n } = jouer(true);
+  const ev = suivi.evenements;
+  assert.ok(attendus.length >= 3, `le couloir change (${attendus.length} tics)`);
+  assert.deepEqual(ev.filter(e => e.type === 'couloirChange').map(e => [e.tic, e.cellules]), attendus);
+  assert.ok(ev.every(e => e.type !== 'couloirChange' || (e.org === 1 && e.cible === 2)));
+  assert.deepEqual(ev.filter(e => e.type === 'morsurePosee').map(e => [e.tic, e.org, e.epingle, e.cible]), [[0, 1, n, 2]]);
+  assert.deepEqual(ev.filter(e => e.type === 'morsureLevee').map(e => [e.tic, e.org, e.epingle]), [[LEVEE, 1, n]]);
+  assert.deepEqual(ev.at(-1), { tic: TICS - 1, type: 'finReleve' });
+  const r = releverEpisodes(ev);
+  assert.equal(r.episodes.length, 1);
+  const e = r.episodes[0];
+  assert.deepEqual([e.org, e.epingle, e.cible, e.debut, e.fin, e.changements, e.coupe], [1, n, 2, 0, LEVEE, attendus.length, false]);
+  let calme = 0, der = 0;
+  for (const [t] of attendus) { calme = Math.max(calme, t - der); der = t; }
+  calme = Math.max(calme, LEVEE - der);
+  assert.equal(e.calmeMax, calme);
+  assert.equal(e.fige, calme > 600);
+  assert.equal(empreinteMonde(monde), empreinteMonde(jouer(false).monde), 'le suivi ne touche pas la partie');
 });
