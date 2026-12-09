@@ -498,3 +498,137 @@ tranche ; les échecs sont les lignes `^not ok` des sorties, triées).
    garder ; ou l'appeler de creerPartie, à côté de chaufferCorps (partie.js n'est pas au lot L).
 9. **Fenêtre de l'essai d'allocation** : tics 400 à 1 200, plus tôt que la chauffe de 2 000 tics de J2-43 b
    (tools/alloc.mjs). Proposition : garder cette fenêtre (elle tient, et elle couvre le début des lieux).
+
+## Tâche 3 (09/12) : campagne et état porté (§ 7.7, tâche 3)
+
+Point de départ : j2 à 9d79e29 (fin de la tâche 2). Portée : la tâche 3 du § 7.7 seule ; src/jeu/campagne.js et l'état
+porté ; critères portés : J2-37 (sans la page), J2-14 (f), J2-46 (état de campagne).
+
+### Ce qui est fait
+
+| Point | État | Commit |
+|---|---|---|
+| Essais d'abord (tests/campagne.test.mjs, 7 essais) | vus en échec (7 sur 7 sous la souche), commis avant le code | 4e3a225 |
+| Montage de deux essais corrigé avant le code (voir Écarts, 1) | assertions et seuils inchangés | 47ab6d2 |
+| creerCampagne, partieDuLieu, finirLieu, rejouer (§ 3.3) | **fait** | 786e42b |
+| État porté : marques du lieu remises à 0, sort et Humeur d'Azur reportés d'un lieu sans Azur, état porté gelé | **fait** | 786e42b |
+| Bloc de campagne du § 3.8 (ecrireBlocCampagne, lireBlocCampagne) | **fait** (le conteneur PLSM 2 qui le porte reste au lot C2) | 786e42b |
+
+### Fichiers et API
+
+- `src/jeu/campagne.js` (la souche de 0a, réécrite) :
+  - `LIEUX_ACTE_I` (inchangé) ; `TAILLE_BLOC_CAMPAGNE = 58`.
+  - `creerCampagne({ graine = 1, lieux = null })` → `{ rang: 0, graine, porte: null, essais: 0 }` ; graine entière de 1
+    à 2^32 − 1 (RangeError sinon) ; `lieux` (les JSON du § 4 par nom) est gardé dans une propriété non énumérable, hors
+    de l'état (il ne se sauve pas).
+  - `graineDuLieu(graine, rang)` → `hash32(graine, rang)` de evolution/genome.js, 1 si le hachage rend 0.
+  - `partieDuLieu(campagne)` → `creerPartie(lieux[LIEUX_ACTE_I[rang]], { graine: graineDuLieu(graine, rang), porte })` ;
+    null au rang 4 (acte fini) ; TypeError si les données du lieu manquent ou ne sont pas celles du rang.
+  - `finirLieu(campagne, partie)` : victoire (`etatPartie(partie).etat === 'gagne'`) : porte = porteePartie(partie), les
+    7 marques du lieu mises à 0, `azur` repris de l'état porté d'avant si le monde n'a aucun organisme de la souche 2,
+    gelé (Object.freeze, tableaux compris), puis rang + 1 ; défaite : essais + 1, rang et porte inchangés ; partie en
+    cours : RangeError. Rend la campagne.
+  - `rejouer(campagne)` → partieDuLieu(campagne) (même graine, même état porté : même empreinte au tic 0).
+  - `ecrireBlocCampagne(campagne, vue, decalage = 0)` → décalage de fin ; `vue` est une DataView ; disposition du
+    § 3.8, petit-boutiste : rang Uint8 (0), graine Uint32 (1), essais Uint16 (5, borné à 65 535), génome Uint8 × 8 (7),
+    expressionEnAttente Int8 × 2 (15, −1 sans), marques Uint8 × 14 (17), profil Uint16 × 12 (31), sort Uint8 (55 :
+    0 aucun, 1 dévorée, 2 épargnée), humeur Int8 (56), devoresAPorter Uint8 (57). Aucune allocation (des setX sur la vue).
+  - `lireBlocCampagne(vue, decalage = 0, { lieux = null })` → la campagne (porte null au rang 0, gelée sinon) ;
+    RangeError pour un rang au-delà de 4, un sort au-delà de 2, une graine 0 ou une vue trop courte.
+- `tests/campagne.test.mjs` (neuf, 7 essais).
+
+Aucun fichier de la logique n'est touché : partie.js (appliquerPorte, porteePartie, de 0a) est employé tel quel. Aucun
+état neuf du monde ; aucune allocation par tic (rien n'est ajouté au tic) ; l'état de campagne est le bloc, gardé par
+l'essai J2-46 (aller-retour, octet par octet) et par l'essai J2-14 (f) (la campagne relue joue La lampe).
+
+### Essais vus en échec
+
+À 4e3a225 (essais seuls, souche de 0a) : le fichier tombe à l'import (exports graineDuLieu, ecrireBlocCampagne,
+lireBlocCampagne, TAILLE_BLOC_CAMPAGNE absents). Avec ces exports ajoutés à vide dans la souche (copie de travail,
+remise par `git checkout`) : **7 échecs sur 7** (`partieDuLieu` rend null : « Cannot read properties of null » ;
+J2-46 et l'ordre par assertion). Commande : `timeout 170 nice -n 19 node --test tests/campagne.test.mjs`.
+
+Après (786e42b) : **7 sur 7** (même commande).
+
+Mutations (une à la fois dans src/jeu/campagne.js, remis ensuite ; même commande) : toutes prises.
+
+| Mutation | Essai qui tombe |
+|---|---|
+| marques du lieu portées telles quelles | 2 (état porté) |
+| Azur non reportée d'un lieu sans elle | 2 (état porté) |
+| devoresAPorter non écrit au bloc | 6 (J2-14 f) et 7 (J2-46) |
+| une défaite qui avance aussi | 4 (défaite, [Rejouer]) |
+| graine de campagne au lieu de hash32(graine, rang) | 1 (ordre et graines) |
+| [Rejouer] qui rend la partie après un tic | 4 (défaite, [Rejouer]) |
+
+### Critères
+
+| Critère | Valeur | Intervalle | Charge | Commande |
+|---|---|---|---|---|
+| J2-37 : ordre des lieux | eveil, detour, contact, lampe ; égal à CAMPAGNE de textes/campagne.js ; quatre victoires mènent au rang 4, puis plus de lieu | égalité | — | essai 1 |
+| J2-37 : graine d'un lieu | hash32(graine, rang) (graine 5, rangs 0 à 3) | égalité | — | essai 1 |
+| J2-37 : état porté | génome, expressionEnAttente, marques de la campagne, profil, devoresAPorter appliqués avant le tic 0 et rendus au lieu suivant ; Humeur d'Azur appliquée à Premier contact (4) et ce que le lieu en fait passe (−2) ; sort et Humeur passent Le détour et La lampe, sans Azur | égalité | — | essai 2 |
+| J2-37 : état d'entrée | 4 lieux, avec et sans état porté : 40 cellules, trésor 0, 2 jetons libres, E et C à 0, tic 0 | égalité | — | essai 3 |
+| J2-37 : défaite, [Rejouer] | défaite : rang 2 gardé, essais 1 puis 2, état porté identique ; [Rejouer] : empreinte du tic 0 de la première entrée, deux fois ; partie en cours refusée | égalité | — | essai 4 |
+| Matière avec un état porté (génome non sauvage, Le détour, 300 tics) | écart ≤ 1e-12 | 1e-12 | — | essai 5 |
+| J2-14 (f) | dévorée (sauvegarde relue entre les lieux) : devoresAPorter 1 jusqu'au tic 1 799, puis 0 ; points 8, niveau 1, lampe annoncée au tic 1 799 à la Curiosité 0 ; épargnée : points 4, niveau 0 ; écart **4** | égalité à 4 ; ≥ 6 et annonce | — | essai 6 ; sonde ci-dessous |
+| J2-46 (état de campagne) | bloc de 58 octets à la disposition du § 3.8, rien écrit hors du bloc, relu à l'identique (rang 3, graine 0xA1B2C3D4, essais 513, humeur −5, sorts 0, 1 et 2, sans expression) ; la campagne relue rend la même partie ; blocs faux refusés | égalité | — | essai 7 |
+
+Sonde de J2-14 (f) (les gestes de l'essai, valeurs imprimées) : `nice -n 19 node sonde-14f.mjs /home/user/plasmode-j2` →
+dévorée : victoire de Premier contact au tic 30 (cause objectif), porte.devoresAPorter 1, sort « devoree » ; La lampe :
+points 8, niveau 1, devoresAPorter 0, annonce [1 799, genre 2] ; épargnée : victoire au tic 30, sort « epargnee » ; La
+lampe : points 4, niveau 0, aucune annonce.
+
+Coût de tests/campagne.test.mjs : 7,1 s (sous charge 2,5 ; `nice -n 19 node --test tests/campagne.test.mjs`), pour
+5 + 4 + 8 s au cahier (J2-37, J2-14, J2-46).
+
+### npm test et npm run verifier
+
+Même méthode que les tâches 0 à 2 (copie extraite du commit par `git archive <sha> | tar -x` ; `nice -n 19 node --test
+--test-reporter=tap` par tranche, les fichiers de rang ≡ n modulo le nombre de tranches, deux tranches à la fois ; les
+échecs sont les lignes `^not ok` des sorties, sans numéro, triées).
+
+- **Avant** (9d79e29, 24 tranches, charge de 0,35 à 4,17, sous charge) : **1 219 essais, 1 213 réussis, 6 échecs**,
+  0 sauté, 0 à faire. Durées de 11 à 170 s, toutes sous 3 minutes.
+- **Après** (786e42b, le dernier commit de code ; le commit de ce rapport ne touche que lot-l.md ; 32 tranches, charge
+  de 1,45 à 4,56, sous charge) : **1 226 essais, 1 220 réussis, 6 échecs**, 0 sauté, 0 à faire. Durées de 1 à 154 s.
+  Les 7 essais de plus sont ceux de tests/campagne.test.mjs, verts.
+- Liste des échecs **identique nom pour nom** (`diff` vide) : les 6 de la dette nommée (coupe de tronc contournée, coupe
+  d'une vraie boucle, exploration clairsemée, famine graines 1 à 5, famine graines 1 à 20, trésor à deux nutriments).
+
+`npm run verifier` (après) : « vérification : 167 fichiers, syntaxe correcte ».
+
+### Écarts
+
+1. **Montage de deux essais changé après leur commit, avant le code** (47ab6d2) : l'essai 4 entrait à Premier contact
+   avec le sort « épargnée » porté, ce qui y donne la victoire au tic 0 (appliquerPorte pose epargnee, et goal() la lit) ;
+   il entre désormais avec le sort null (Azur non traitée, ce que la campagne donne toujours à cet endroit). L'essai 6
+   fabriquait la merci sans contact : porteePartie ne rend « devoree » que pour une Azur touchée (etatJ2.touchees) ; le
+   contact fabriqué pose ce bit des deux côtés. Aucune assertion ni seuil changé.
+2. **creerCampagne prend `lieux`** (le § 3.3 écrit `creerCampagne({ graine })`) : partieDuLieu a besoin des données des
+   lieux, et le module ne lit ni fichier ni réseau ; elles sont gardées hors de l'état (propriété non énumérable).
+3. **Exports en plus du § 3.3** : graineDuLieu, TAILLE_BLOC_CAMPAGNE, ecrireBlocCampagne, lireBlocCampagne.
+4. **hash32 qui rend 0** : la graine du lieu vaut alors 1 (creerPartie refuse une graine 0).
+5. **finirLieu sur une partie en cours** : refusé (RangeError) ; le cahier ne dit que victoire et défaite.
+
+### Au directeur
+
+1. **Marques du lieu** : à la fin d'un lieu gagné, les 7 marques du lieu (plafonnées à 3 par catégorie et par lieu,
+   § 3.10.15) sont remises à 0 dans l'état porté ; les 7 de la campagne et le profil passent. Sans cela, les marques d'un
+   lieu compteraient contre le plafond du suivant. La partie « lieu » du bloc du § 3.8 vaut donc toujours 0.
+   Proposition : garder la règle et la disposition du bloc telles quelles.
+2. **Azur dans un lieu sans elle** (Le détour, La lampe) : porteePartie y rendrait sort null et Humeur 0 ; la campagne
+   garde ceux du lieu d'avant. Proposition : garder (c'est ce qui laisse la carte « Fin de l'acte I » et la page du
+   jour 5 lire le sort d'Azur).
+3. **Sort « épargnée » porté à l'entrée de Premier contact** : il donne la victoire au tic 0. La campagne n'y arrive
+   jamais (Premier contact est le premier lieu d'Azur, et une victoire fait avancer le rang). Proposition : que la page
+   (C2) n'appelle finirLieu qu'à [Continuer] et à la défaite, et que [Rejouer] sur une carte de victoire appelle rejouer
+   sans finirLieu.
+4. **essais** : cumulés sur la campagne (une victoire ne les remet pas à 0) ; le cahier ne dit rien. Proposition :
+   garder (un seul compteur dans le bloc).
+5. **[Rejouer l'acte]** (§ 4.6 : Éveil, graine + 1, génome sauvage) : non écrit dans campagne.js (c'est la page).
+   Proposition : C2 le fait par `creerCampagne({ graine: graine + 1, lieux })` ; ou L ajoute `rejouerActe` si le
+   directeur le veut dans le module.
+6. **« Dévorée » par porteePartie** (partie.js, 0a) : Azur sans cellule et touchée ; une Azur morte sans avoir touché le
+   joueur ne compterait pas, alors que la page du jour 5 compte toute Azur sans cellule vivante. Proposition : garder
+   (la merci, donc Dévorer, suppose le contact).
