@@ -1202,3 +1202,224 @@ fois, `timeout 175 nice -n 19 node --test --test-reporter=tap`, échecs = lignes
    graine 5 et dans le journal du Scripté de graine 1 elle s'éteint (5 081, 5 424). Proposition : le noter pour la
    bande de Premier contact (une victoire par extinction sans jeu de contact compte comme merci par la décision 26 e) et
    le relire avec le revenu d'Azur par la brèche quand (a) sera tranché.
+
+## Tâche 7, seconde partie (09/12) : vérification de La lampe et coût de l'expert (§ 7.7, tâche 7 ; § 4.5 ; décisions 25, 28 et 29 ; J2-43 g)
+
+Point de départ : j2 à e2bb0cb (fin de la première partie de la tâche 7). Portée : la vérification de La lampe seule,
+hors campagne, sur les graines 1 à 20, F6 dans les données de base (§ 4.5 : J2-33 privé à 0, J2-15, J2-38, la ligne
+« Quand avancer » de J2-41 et la condition de nécessité de F6), les leviers dans l'ordre et les seuls sens écrits
+(décision 29), la projection du Choix 59 avant chaque essai ; puis le coût de l'expert reporté sur la table du § 2.1
+(J2-43 g). **Verdict : l'essai 1 manque (J2-15, J2-38 et la condition b) ; le levier qui suit est l'échec publié**
+(J2-38 et (b) manquent au premier essai, où la hausse de richesse est impossible, et la cause de J2-15 n'a pas de
+levier) ; la vérification s'arrête là et revient au directeur. J2-26, ligne Curiosité, n'est pas jouée : aucun essai
+n'est retenu. Rien n'est recalé.
+
+### Ce qui est fait
+
+| Point | État | Commit |
+|---|---|---|
+| Essais d'abord : tests/verif-lampe.test.mjs (17 essais), souche neutre de tools/verif-lampe.mjs | vus en échec (**17 sur 17**), commis avant le code | db711d9 |
+| tools/verif-lampe.mjs : données d'un essai, places de F6, partie jouée (sept variantes), branche de J2-15, verdict des cinq lignes, leviers, projection, score de lieu, J2-26 ; ligne de commande | **fait**, 17 sur 17 | 017ffb2 |
+| Essai ajouté : F6 révélé au tic de son gisementRevele, avant d'être tenu (graine 9) | vu en échec (**1 sur 1** : l'outil cherchait le numéro 7 du monde) | af34d7b |
+| Correctif : evenements() rend les gisements au numéro du lieu (F6 = 6) ; événements pris dès avant le premier tic | **fait**, 18 sur 18 | c5a6a7d |
+| Essai 1 (données de base) joué et publié : docs/v2/j2/verif-lampe-e01.jsonl (100 parties), verif-lampe-e01-verdict.jsonl (cinq lignes, coût, levier suivant) | **manqué** : J2-15, J2-38, (b) | 111fc3e |
+| Coût de l'expert reporté sur la table du § 2.1 (J2-43 g), mesuré par tools/perf.mjs --expert sur Éveil, Le détour et La lampe | **publié** ci-dessous (Critères) : 13,58 à 40,44 heures-cœur | ce rapport |
+
+### Fichiers et API
+
+- `tools/verif-lampe.mjs` (neuf) :
+  - Constantes : `GRAINES_LAMPE` (1 à 20) ; `DONNEES_BASE` = `{ richesse10: 15, pasQuantite: 0, richesseF6: 20, place:
+    [10, 43], dureeLampe: 600 }` ; `PLACES_OUEST` (les 16 places du levier 3, région ouest par distance au départ
+    décroissante) ; `VARIANTES` (complet, force0, avance0, avance5400 : le Scripté de La lampe, options `curiosite` et
+    `avance` ; prive : l'expert à l'horizon 1, Curiosité forcée à 0 ; niche0 à niche2 : l'expert à l'horizon 10,
+    Curiosité forcée à 0, 1 et 2) ; `TABLE_SANS_VERIFICATION` = 31,82.
+  - `lieuLampe()` ; `distanceChanfrein(dx, dy)` (§ 0) ; `placeValide([x, y])` → `{ tient, manques, segment, F1…F5,
+    centre, depart }` (décision 25 : ≥ 20 du segment départ–centre de F3, ≥ 30 de chaque tache F1 à F5) ;
+    `regionOuest()` (68 places, (10, 43) au rang 22).
+  - `donneesEssai(lieu, donnees)` → le lieu de l'essai (richesse10 de F1, F2, F4 et F5 ; quantités par pas de 10 % ;
+    richesse10 et place de F6 ; durée de la lampe) ; RangeError hors des bornes des leviers.
+  - `jouerLampe({ graine, variante, donnees, lieu, duree = 7200, fenetre = 1800 })` → une ligne : issue, ticGagne,
+    avancement, score de lieu, biomasse, cellules, Curiosité finale, `f6 { ticRevele, ticTenu, distMin }`, ticEtape4,
+    `lampe { annonces, interventions }`, `j215` (branche restaurée au tic d'application, sansIntervention, même
+    journal, 1 800 tics), `exploratrices { distMin, auReveil }`, empreinteFin, `matiere.ecartMax`, secondes.
+  - `verdictLampe(lignes)` → `{ passe, tient { j233, j215, j238, avance0, avance5400, a, b, c }, manques, detail, j215 {
+    moyenne, min, max, sansLampe, avecLampe, cause } }` (somme compensée).
+  - `prochainEssai(essais, { projection })` → `{ action: 'tenu' | 'essai' | 'echec' | 'directeur', levier, donnees,
+    raison }` : leviers 1, 2, 2 bis, 3, Vigilance, échec, directeur (décisions 28 a et 29).
+  - `projeter({ joues, prochain, secondesPartie, table })`, `heuresEssai(lignes)`, `scoreLieu(l, fin)` (§ 2.1),
+    `nicheCuriosite(lignes)` (J2-26, décision 28 b).
+  - Ligne de commande : `nice -n 19 node tools/verif-lampe.mjs --variante v --graines a-b --essai eNN [--richesse10 n]
+    [--quantite n] [--richesseF6 n] [--place x,y] [--duree-lampe n] --sortie f.jsonl` ; `--verdict f.jsonl` (code de
+    sortie 1 si manqué) ; `--prochain f1.jsonl …` ; `--niches f.jsonl`.
+- `tests/verif-lampe.test.mjs` (neuf, 18 essais).
+- `docs/v2/j2/verif-lampe-e01.jsonl`, `docs/v2/j2/verif-lampe-e01-verdict.jsonl` (neufs).
+
+Aucun fichier de src/ n'est touché. Aucun état neuf : les essais 14 et 15 jouent chaque variante de l'outil contre
+l'automate seul (même empreinte finale, même nombre de tics) ; l'outil joue hors du tic, rien n'est ajouté au tic du
+monde, donc aucune allocation par tic. Matière : écart relatif au plus **2,48e-15** sur les 100 parties (≤ 1e-12).
+
+### Essais vus en échec
+
+- À db711d9 (souche neutre) : **17 échecs sur 17** (`timeout 175 nice -n 19 node --test tests/verif-lampe.test.mjs`).
+- À af34d7b (essai de la révélation de F6, outil de 017ffb2) : **1 échec sur 18**, l'essai neuf ; à c5a6a7d : 18 sur 18.
+- Mutations (copie de travail, restaurée ensuite ; même commande) : seuil de J2-33 à 15 graines, branche de J2-15 sans
+  sansIntervention, « Quand avancer » sans les 10 %, (b) compté au tic de l'étape 4 compris, expert absent de la
+  variante prive : **1 essai tombe** pour chacune. La mutation « premier essai → échec » supprimé ne fait tomber aucun
+  essai : elle est équivalente (le garde « richesse10 déjà à 15 » rend aussi l'échec au premier essai, comme le cahier
+  le dit) ; voir Écarts, 4.
+
+### Critères
+
+**Essai 1, données de base** (`DONNEES_BASE` : richesse10 = 15 pour F1, F2, F4 et F5, quantités entières, F6 à (10, 43)
+et richesse10 20, lampe de 600 tics ; La lampe seule, hors campagne, graines 1 à 20 ; 100 parties). Projection du
+Choix 59 avant l'essai : **32,135** heures-cœur (table écrite 31,82 et l'essai au coût haut de 0,315 ;
+`projeter({ prochain: 0.315 })`), sous 40 ; après l'essai, avant le suivant : **32,01** (essai joué 0,096, essai
+suivant compté au coût mesuré ; `--prochain`), sous 40.
+
+| Ligne (§ 4.5) | Valeur | Seuil | Verdict | Charge | Commande |
+|---|---|---|---|---|---|
+| J2-33, novice privé à 0 (expert, horizon 1, Curiosité forcée à 0) | **20 défaites sur 20** (Wilson à 95 % [0,839 ; 1]) | ≥ 16 sur 20 | tient | sous charge, 3,03 ; 3,30 à 8,82 s par partie | `nice -n 19 node tools/verif-lampe.mjs --variante prive --graines 1-10 --essai e01 --sortie …` (puis 11-20) |
+| (a) Scripté forcé à 0 (option curiosite : 0) | **perd 20 sur 20** | ≥ 18 | tient | 2,39 ; 2,07 à 6,92 s | `… --variante force0 --graines 1-20 …` |
+| (b) Scripté complet : F6 tenu avant l'étape 4 | **0 sur 20** (F6 révélé sur 6 graines, médiane 3 829 ; tenu sur 2, à 4 379 et 4 399, après l'étape 4 au tic 4 199) | ≥ 16 | **manque** | 2,33 ; 2,10 à 7,27 s | `… --variante complet --graines 1-20 …` |
+| (c) Novice privé : aucune cellule à 12 cellules ou moins de F6 | **20 sur 20** (plus courte distance 18,2) | ≥ 18 | tient | 3,03 | (parties de J2-33) |
+| J2-38 : le Scripté complet gagne avant 6 000 sur chaque graine | **1 sur 20** (graine 7, 5 980) ; 14 victoires, médiane des t_v 6 365, maximum 6 760 ; 6 défaites (2, 12, 13, 19, 20 par la fin datée ; 17, plus de cœur à 5 864) | chaque graine | **manque** | 2,33 | (parties de (b)) |
+| J2-41, « Quand avancer », variante du tic 0 (option avance : 0) | **20 sur 20** (aucune victoire) | ≥ 16, perd ou gagne ≥ 10 % plus tard | tient | 2,33 ; 1,95 à 7,15 s | `… --variante avance0 --graines 1-20 …` |
+| J2-41, « Quand avancer », variante du tic 5 400 | **20 sur 20** (aucune victoire ; étape 4 au tic 5 399) | ≥ 16 | tient | 2,34 ; 2,29 à 8,08 s | `… --variante avance5400 --graines 1-20 …` |
+| J2-15 (branche sans intervention restaurée au tic d'application, 1 800 tics) | **aucune lampe sur 20 graines** : aucune annonce, aucune intervention ; coût non mesurable | au plus 2 graines sans lampe ; moyenne dans [8 %, 12 %] | **manque** (cause : sansLampe) | — | (parties de (b)) |
+| Verdict | **manqué** : J2-15, J2-38, (b) | les cinq lignes | — | — | `node tools/verif-lampe.mjs --verdict docs/v2/j2/verif-lampe-e01.jsonl` (code de sortie 1) |
+| Levier suivant (décision 29) | **échec** : « j238, b manque au premier essai : la hausse est impossible » | — | arrêt, au directeur | — | `node tools/verif-lampe.mjs --prochain docs/v2/j2/verif-lampe-e01.jsonl` |
+| J2-26, ligne Curiosité | **non jouée** (aucun essai retenu) | — | — | — | — |
+| Coût de l'essai | **0,0958 heure-cœur** (100 parties, 345 s de calcul) ; moyenne par partie : complet 3,23 s, force0 2,87, avance0 3,31, avance5400 3,37, prive 4,47 | 0,315 au coût haut (§ 2.1) | — | sous charge, 2,33 à 3,03 | somme du champ `secondes` (verdict, `heures`) |
+| Matière | au plus **2,48e-15** | ≤ 1e-12 | tient | — | champ `matiere.ecartMax` |
+
+Les cinq variantes tournent trois à la fois au plus (`nice -n 19`, `timeout 175`, 45 à 67 s par lot de 20 ou de 10
+parties). La première partie de chaque processus coûte 7 à 9 s (chauffe), d'où les maxima.
+
+**Coût de l'expert (J2-43 g) reporté sur la table du § 2.1.** Une décision de l'expert par pouls (fin datée / 60
+décisions par organisme joué), graine 1, 3 exécutions, médiane par décision :
+
+| Lieu | Décisions | Cellules | Moyenne | p99 | Pire | Charge | Commande |
+|---|---|---|---|---|---|---|---|
+| Éveil | 80 | 40 à 294 | 1,51 ms | 1,88 | 2,75 | sous charge, 2,95 à 3,70 | `nice -n 19 node tools/perf.mjs --expert eveil --executions 3` |
+| Le détour | 92 | 23 à 170 | 1,62 ms | 2,17 | 3,27 | sous charge, 2,95 à 3,70 | `… --expert detour …` |
+| Premier contact (tâche 4) | 120 | 40 à 324 | 2,07 ms | 2,82 | 2,91 | sous charge, 0,42 à 0,85 | `… --expert contact …` |
+| duelMiroir (tâche 4) | 100 | 25 à 486 | 2,36 ms | 3,39 | 3,50 | sous charge, 0,85 à 0,89 | `… --expert duelMiroir …` |
+| **La lampe** | 75 | 40 à 102 | **7,18 ms** | 9,22 | 10,29 | sous charge, 2,95 à 3,48 | `… --expert lampe …` |
+| La lampe, diagnostic (script du bloc-notes : novice h1 Curiosité 0, graines 1 à 6 ; expert h10 Curiosité 1, graines 1 à 3 ; une exécution) | 74 à 120 | 80 à 118 en moyenne | 6,37 à **8,79 ms** | jusqu'à 14,59 | jusqu'à **19,59** | sous charge, 1,57 à 1,79 | (non commis) |
+
+Report : pour chaque ligne, surcoût = heures de la ligne × part × f, où f = 120 décisions × c / coût d'une partie de
+7 200 tics (7,2 s au bas, 10,8 s au haut, § 2.1), c = **3,35 ms au bas** (moyenne des quatre lieux pondérée par leurs
+décisions : 80, 92, 120 et 120) et **8,79 ms au haut** (la plus haute moyenne mesurée, La lampe), soit f = 0,0558 et
+0,0977 ; la part est le nombre d'organismes joués par l'expert (ou ses variantes : novice, charges fixes, Symbiote,
+Prédateur), pondéré par la durée des parties qu'il joue. Le surcoût est un majorant : il suppose que les 15 à 35 % de
+la table pour « les automates » ne comptaient pas l'expert, et il ne baisse pas les lignes de Premier contact (× 1,3)
+ni du duel (9,6 à 14,4 s).
+
+| Batterie | Part de l'expert | Table, bas | Table, haut | Expert, bas | Expert, haut |
+|---|---|---|---|---|---|
+| Cadran (expert ; scripté publié) | 0,833 (1 200 000 tics sur 1 440 000) | 0,40 | 0,60 | +0,019 | +0,049 |
+| Bandes, novice et expert | 1 | 1,49 | 5,37 | +0,083 | +0,524 |
+| Ablation (novice privé) | 1 | 1,42 | 5,11 | +0,079 | +0,499 |
+| Ouvrage, expert et charges fixes (l'expert, cran bloqué) | 1 | 0,33 | 1,20 | +0,018 | +0,117 |
+| Duel en miroir (deux experts) | 2 | 0,53 | 1,92 | +0,059 | +0,375 |
+| Automate à l'écran (Scripté sur observer()) | 0 | 0,75 | 2,69 | 0 | 0 |
+| Fourche (l'expert finit le lieu) | 1 | 2,10 | 6,20 | +0,117 | +0,606 |
+| Niches des crans | 1 | 0,49 | 0,73 | +0,027 | +0,071 |
+| Allèles (expert ; la part scriptée à 300 s comptée à l'expert, majorant) | 1 | 2,25 | 3,37 | +0,126 | +0,329 |
+| Rétracter | 1 | 0,12 | 0,18 | +0,007 | +0,018 |
+| Croisements de coupe, puits à seuil | 1 | 0,33 | 0,50 | +0,018 | +0,049 |
+| Scripté, inerte, chroniques, lampe | 0 | 0,74 | 1,10 | 0 | 0 |
+| Aperçus, fantôme local, contact (cas tirés des parties de l'expert, majorant) | 1 | 0,14 | 0,37 | +0,008 | +0,036 |
+| Nécessité des notions (J2-41, Scripté) | 0 | 0,23 | 0,35 | 0 | 0 |
+| Vérification de La lampe (novice privé : 20 parties sur 105) | 0,19 | 0,21 | 4,41 | +0,002 | +0,082 |
+| Vigilance pendant la vérification | 0,19 | 0 | 1,26 | 0 | +0,023 |
+| Carnet : campagnes du Symbiote et du Prédateur | 1 | 0,30 | 0,45 | +0,017 | +0,044 |
+| Moteurs (Scriptés) | 0 | 0,09 | 0,14 | 0 | 0 |
+| Rejeu de non-régression (part moyenne des batteries) | — | 1,03 | 1,54 | +0,050 | +0,121 |
+| **Total** | | **13,0** (12,95) | **37,5** | **+0,63 → 13,58** | **+2,94 → 40,44** |
+
+Commande : `node table-expert.mjs 3.35 8.79` (script d'arithmétique du bloc-notes, non commis ; la formule et les
+entrées sont celles ci-dessus). Sans la vérification, le haut passe de 31,82 à **34,66** ; la projection du Choix 59
+avant l'essai 2, refaite sur ce haut, vaudrait **34,85** heures-cœur (34,66 + 0,096 + 0,096), sous 40. Le haut total
+(40,44) dépasse le plafond de 40 de 0,44 : voir Au directeur, 3.
+
+### npm test et npm run verifier
+
+Même méthode que les tâches précédentes (`git archive <sha> | tar -x`, 48 tranches par rang de fichier modulo 48, trois
+à la fois, `timeout 175 nice -n 19 node --test --test-reporter=tap`, échecs = lignes `^not ok` sans numéro, triées).
+
+- **Avant** (e2bb0cb, sous charge 1,14 à 7,26) : **1 292 essais, 1 286 réussis, 6 échecs**, 0 sauté, 0 à faire,
+  0 annulé ; tranches de 4 à 147 s.
+- **Après** (111fc3e, le dernier commit avant ce rapport ; le commit du rapport ne touche que lot-l.md ; sous charge
+  1,00 à 5,41) : **1 310 essais, 1 304 réussis, 6 échecs**, 0 sauté, 0 à faire, 0 annulé ; tranches de 4 à 137 s. Les
+  18 essais de plus sont ceux de tests/verif-lampe.test.mjs, verts.
+- Liste des échecs **identique nom pour nom** (`diff` vide) : les 6 de la dette nommée (coupe de tronc contournée, coupe
+  d'une vraie boucle, exploration clairsemée, famine graines 1 à 5, famine graines 1 à 20, trésor à deux nutriments).
+  Aucun échec ajouté.
+
+`npm run verifier` (à 111fc3e) : « vérification : 174 fichiers, syntaxe correcte ».
+
+### Écarts
+
+1. **Fichiers en plus** : tools/verif-lampe.mjs, tests/verif-lampe.test.mjs et les deux relevés
+   docs/v2/j2/verif-lampe-e01*.jsonl ne sont pas dans la liste des fichiers du § 7.7 ; la tâche demande des essais
+   « publiés » sans nommer d'outil. tools/arene.mjs n'est pas touché (sa tâche est la 8).
+2. **(c), distance** : « aucune cellule du novice privé ne passe à 12 cellules ou moins de F6 » est lu à la distance du
+   § 0 (chanfrein (5·max + 2·min)/5) entre chaque cellule vivante et le centre de F6, relevée à chaque tic.
+3. **« Quand avancer »** (décision 26 c) : sur une graine où le Scripté complet perd, la variante ne tient la ligne que si
+   elle perd aussi (aucun t_v à comparer) ; J2-33 privé est jugé à 16 sur 20 sans D13 (les 20 graines de vérification
+   sont le plan de la décision 25) ; les parties s'arrêtent à l'issue, sauf la fenêtre de 1 800 tics de J2-15 après
+   l'application, et la pioche du Scripté prend la carte 0.
+4. **Mutation équivalente** : l'essai « premier essai → échec » ne distingue pas les deux chemins qui mènent à l'échec
+   (le cas du premier essai et la hausse au-delà de 15) ; aucun essai n'est ajouté après le code.
+5. **Projection** : faite avec la table écrite (31,82), le coût mesuré d'une partie (3,23 s, sous la valeur haute
+   de 10,8 s, ne la baisse pas) et l'essai joué ; le report du coût de l'expert, fait après l'essai comme la tâche
+   l'ordonne, la porterait à 34,85 (voir Critères), toujours sous 40.
+
+### Au directeur
+
+1. **La lampe ne tombe jamais** (J2-15 manque par 20 graines sans lampe sur 20 ; aucune annonce dans aucune des 100
+   parties de l'essai 1). Mesure (script de diagnostic du bloc-notes, non commis ; Scripté complet, graines 1 à 12,
+   points relevés à chaque fin de ronde) : le joueur n'a que 99 à 178 cellules aux fins de ronde, d'où `part` =
+   floor(100·n / (12·max(tous, refLieu = 2000))) = 0 ; l'extraction d'une ronde vaut 204 à 446 S, sous les 750 qui
+   donnent un point, d'où 0 ; les points vont donc 8 (vigilanceDepart de lampe.json) → 4 → 2 → 1 et n'atteignent jamais
+   le seuil de 6. La chronique du § 4.5 supposait une part visible de 24 % (2 points), soit environ 480 cellules à la fin
+   de la première ronde ; le Scripté en a quatre fois moins. Aucun levier de la décision 29 ne touche l'observateur, et
+   le repli Vigilance ne joue que si J2-15 manque seule. Proposition : trancher l'une de ces données de La lampe, puis
+   rejouer l'essai 1 : refLieu de 2000 à 300 pour La lampe (part = floor(n/36) = 2 à 4 points pour 99 à 178 cellules,
+   donc 6 points dès la première fin de ronde) ; ou vigilanceDepart de 8 à 12 (annonce à la première fin de ronde,
+   1 799, lampe posée à 3 599, comme dans l'essai 17 de tests/verif-lampe.test.mjs, mais sans lien avec le jeu du
+   joueur). Ma préférence va à refLieu, qui garde le sens de la chronique (la lampe répond à la taille visible du
+   joueur). Ces deux chiffres sont calculés sur les relevés, non joués.
+2. **J2-38 et (b) manquent au premier essai** : le Scripté complet gagne 14 graines sur 20, une seule avant 6 000
+   (graine 7, 5 980 ; médiane des t_v 6 365, maximum 6 760) ; F6 n'est tenu avant l'étape 4 (tic 4 199) sur aucune
+   graine (seuil 16) : il est révélé sur 6 graines (médiane 3 829) et tenu sur 2 (4 379 et 4 399, après l'étape 4).
+   Au tic de la révélation, l'exploratrice la plus proche du centre de F6 est à 12,8 à 13,2 cellules (blocs 17 ou
+   25) : la révélation se fait à la limite de la portée ; sur les 14 graines où F6 reste caché, les exploratrices ne
+   passent jamais à moins de 14,2 à 24 cellules de son centre. La décision 29 ne laisse que l'échec publié : la hausse de
+   richesse10 est impossible depuis 15, et le levier 2 bis (F6 plus riche) ne joue qu'avec (a). Proposition : (i)
+   ouvrir le levier 3 (place de F6, région ouest, plus près du départ) aussi pour (b), puisque (b) manque par la
+   distance des exploratrices et non par la richesse ; (ii) ou décaler l'étape 4 du Scripté de La lampe à la ronde
+   suivante pour qu'elle suive la prise de F6 ; (iii) pour J2-38, l'absence de lampe n'en est pas la cause (sans
+   lampe, le joueur n'est pas freiné) : la richesse de base ne suffit pas à gagner avant 6 000 ; rejouer J2-38 après
+   l'arbitrage de 1 et de (i) avant tout autre levier.
+3. **Coût de l'expert : La lampe est trois fois plus chère que les autres lieux, et le haut de la table passe 40** :
+   une décision y coûte 7,18 ms en moyenne (perf.mjs, graine 1) et jusqu'à 8,79 ms (diagnostic), pire 19,59 ms, pour
+   un corps de 40 à 174 cellules, contre 1,51 à 2,36 ms ailleurs (Éveil, Le détour, Premier contact, duelMiroir), sous
+   charge. Le seuil de J2-43 g (≤ 5 ms en moyenne, ≤ 20 ms au pire) se juge sur Premier contact et duelMiroir et y
+   tient sous charge ; La lampe le dépasserait en moyenne. Reportée sur la table du § 2.1, la décision ajoute 0,63
+   heure-cœur au bas (13,58) et 2,94 au haut (**40,44**, au-dessus du plafond de 40 du Choix 59 ; 34,66 sans la
+   vérification). Le haut est un majorant (coût de La lampe pour tous les lieux, parties au coût haut du cahier alors
+   que la partie mesurée de La lampe coûte 3,2 à 4,5 s). Proposition : (i) chercher avant les batteries ce qui coûte
+   dans la décision de l'expert à La lampe (pistes non mesurées : La lampe est le seul lieu où la rangée Curiosité
+   existe, et elle a six gisements dont un caché) et le ramener vers 2 ms, puis rejouer J2-43 g sur La lampe dans la fenêtre P12 ; (ii)
+   en attendant, garder la règle d'arrêt du Choix 59 telle quelle : la projection avant chaque essai (34,85 avant
+   l'essai 2 avec ce report) reste sous 40, et la reprojection de J2-43 e sur le tic mesuré devrait baisser la table (la partie mesurée coûte moins que le
+   bas du cahier).
+4. **Coût d'une partie de La lampe plus bas que le cahier** : 3,23 s en moyenne pour le Scripté complet (2,10 à 7,27 s,
+   la première partie de chaque processus portant la chauffe), 4,47 s pour le novice privé, sous charge, contre 7,2 à
+   10,8 s au § 2.1. La projection du Choix 59 garde la table écrite (l'outil ne la baisse jamais). Proposition : que la
+   reprojection de J2-43 e (dette datée) remplace la table sur le tic mesuré avant la première nuit.
+5. **J2-26, ligne Curiosité, n'est pas jouée** : elle ne se joue que sur l'essai retenu, et il n'y en a pas.
+   Proposition : la jouer (`--variante niche0|niche1|niche2`, puis `--niches`) sur l'essai que retiendra l'arbitrage
+   de 1 et 2.
