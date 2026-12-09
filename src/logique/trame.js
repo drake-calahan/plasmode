@@ -39,7 +39,7 @@ import {
   TB_COUT, TB_LONGUEUR, TB_DETOUR, TB_FRAGILITE, TB_DEPENDANCE, TB_ALPHA,
   TB_PHI_COEUR, TB_VERROU, PI_LARGEUR, PI_CARTES, PI_CARTE_LARGEUR, PI_FOCUS, PI_LOCUS_ATTENTE, PI_ALLELE_ATTENTE, AC_LARGEUR,
   AC_PROGRESSION, AC_PERTE, PA_REPUBLIEE, AF_LARGEUR, SA_LARGEUR, SA_LIGNES, MA_LARGEUR, PF_LARGEUR, CT_LIGNES, CT_LARGEUR, CT_TENUE, CT_PRESSION, EJ_LARGEUR,
-  EJ_LIGNES, JJ_PREMIERE, JJ_LIGNES, SO_VIVANT,
+  EJ_LIGNES, JJ_PREMIERE, JJ_LIGNES, SO_VIVANT, GENRES_INTENTION, TYPE_MORSURE,
 } from './trame-format.js';
 import { plafondCoeur } from './coeur.js';
 import { tache } from './sol.js';
@@ -381,7 +381,8 @@ export function ecrireTrame(E, rang) {
   // 14. objectif
   const ob = v.objectif, objectif = lieu ? lieu.objectif : null;
   ob[0] = objectif !== null && aCle(OBJECTIFS, objectif.type) ? OBJECTIFS[objectif.type] : 0;
-  ob[1] = objectif !== null ? lieu.etatObjectif.progres : 0; ob[2] = objectif !== null ? objectif.n : 0; ob[3] = lieu ? lieu.fin : -1;
+  // cible : n des flocons ; 1 000 pour les types 2 à 5, dont le progrès est en millièmes (décision 77 d du cahier du jalon 2)
+  ob[1] = objectif !== null ? lieu.etatObjectif.progres : 0; ob[2] = objectif === null ? 0 : ob[0] === OBJECTIFS.flocons ? objectif.n : 1000; ob[3] = lieu ? lieu.fin : -1;
   // 15, 4 : structures visibles dans l'ordre de la Sélection, rang par cellule
   ecrireStructures(E, v, monde);
   // 16. tronçons épais
@@ -443,7 +444,8 @@ function ecrireJ2(E, v, monde, org, tic, W) {
       const p = I[a];
       if (revele[p.y * W + p.x] !== 1) continue;
       const b = IA_LARGEUR * ni++;
-      ia[b] = o; ia[b + 1] = p.type; ia[b + 2] = p.x; ia[b + 3] = p.y; ia[b + 4] = 0; ia[b + 5] = -1;
+      // le type 5 d'une épingle de Morsure s'écrit sous son genre, 4 (décision 77 d) ; les Appels gardent leur type (1, 2)
+      ia[b] = o; ia[b + 1] = p.type === TYPE_MORSURE ? GENRES_INTENTION.morsure : p.type; ia[b + 2] = p.x; ia[b + 3] = p.y; ia[b + 4] = 0; ia[b + 5] = -1;
     }
   }
   // puis leurs télégraphes (org.etatJ2.telegraphes, genre ≠ 0) dont le lieu est révélé au joueur : genre, x, y, cible,
