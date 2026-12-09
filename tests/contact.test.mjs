@@ -413,6 +413,11 @@ function pressionAttendue(monde, sansK) {
 
 test('décision 43, grille : REGLAGE_CONTACT.force vaut 0 (le cahier) ; 1 met au livre la demande γ·(φ_avant − φM)·dt ; 2 donne f_ij = F_i, sans division par k ; la matière reste exacte', () => {
   assert.equal(REGLAGE_CONTACT.force, 0, 'la règle du cahier en jeu');
+  // (décision 71 : le point adopté joue à mordant 2 ; les variantes de la force se jugent ici à mordant 1, comme la
+  // grille de la décision 43 et la pression attendue ci-dessus, F = livre/(10·dt) ; l'essai d'avant le jouait à la valeur
+  // en jeu, alors 1. Assertions et seuils inchangés ; mordant rendu à la fin.)
+  const mordantEnJeu = REGLAGE_CONTACT.mordant;
+  REGLAGE_CONTACT.mordant = 1;
   try {
     // (2), et (0) : la pression du pas de contact sur l'état fabriqué
     for (const force of [0, 2]) {
@@ -455,7 +460,7 @@ test('décision 43, grille : REGLAGE_CONTACT.force vaut 0 (le cahier) ; 1 met au
       }
       assert.ok(orgs.some(o => cx(o).cede[0] > 0), `force ${force} : de la matière cédée`);
     }
-  } finally { REGLAGE_CONTACT.force = 0; }
+  } finally { REGLAGE_CONTACT.force = 0; REGLAGE_CONTACT.mordant = mordantEnJeu; }
 });
 
 // ---------------------------------------------------------------- J2-02 b : relevé des épisodes de Morsure (tâche 10)
@@ -723,11 +728,11 @@ test('scène contact, décision 68 (a) : l\'option couloir mure les lignes y ≤
       assert.equal(monde.mur[i], y <= 7 || y >= 13 ? 1 : sans.mur[i], `attaque ${attaque} : mur en (${x}, ${y})`);
     }
     assert.deepEqual(Object.keys(monde.etat).sort(), Object.keys(sans.etat).sort(), 'aucun état neuf');
-    let renouvelles = 0, atteintes = 0;
+    let renouvelles = 0, atteintes = 0, atteintesAtt = 0, x0 = null, percee = false;
     for (let t = 0; t < 1200; t++) {
       const avant = orgs[def - 1].etat.intentions.map(e => e.n).join();
       avancer(monde);
-      for (const e of monde.evenements) if (e.type === 'intentionAtteinte' && e.org === def) atteintes++;
+      for (const e of monde.evenements) { if (e.type === 'intentionAtteinte' && e.org === def) atteintes++; if (e.type === 'intentionAtteinte' && e.org === attaque) atteintesAtt++; }
       monde.evenements.length = 0;
       for (const o of orgs) for (let a = 0; a < o.n; a++) { const y = (o.liste[a] / L) | 0; assert.ok(y >= 8 && y <= 12, `tic ${monde.tic} : cellule de ${o.id} hors du couloir`); }
       const E = orgs[def - 1].etat.intentions;
@@ -738,8 +743,18 @@ test('scène contact, décision 68 (a) : l\'option couloir mure les lignes y ≤
         const f = frontDefense(monde, def);
         assert.deepEqual([E[0].x, E[0].y], [def === 2 ? f - 1 : f + 1, 10], `attaque ${attaque}, tic ${monde.tic} : l'Appel renouvelé est juste au-delà du front`);
       }
-      // l'attaquante garde son Appel du tic 0, au-delà du front
-      assert.deepEqual(orgs[attaque - 1].etat.intentions.map(e => [e.x, e.y]), [[...Scenes.CIBLES_ATTAQUE[attaque]]], `attaque ${attaque}, tic ${monde.tic} : l'Appel de l'attaquante`);
+      // l'attaquante garde son Appel du tic 0, au-delà du front, jusqu'à la percée
+      // (décision 71, essai refondu : au point adopté, la morsure perce la barre et l'attaquante finit par atteindre sa
+      // cible, (14, 10) pour l'organisme 2, au tic 1 160 de la graine 1. Ancien : l'Appel est gardé aux 1 200 tics. Nouveau :
+      // il est gardé à chaque tic avant la percée, ce que la décision 63 demande (« jamais atteinte avant la percée ») ;
+      // percée comme au relevé de J2-02 a : x0, le bord de la défenseuse au premier contact, et une cellule de
+      // l'attaquante à 5 colonnes au-delà ; après elle, l'Appel n'est perdu que par son atteinte. Nom inchangé.)
+      const att = orgs[attaque - 1], dfs = orgs[def - 1];
+      if (x0 === null && touche(monde, orgs[0])) { x0 = def === 2 ? Infinity : -Infinity; for (let a = 0; a < dfs.n; a++) { const x = dfs.liste[a] % L; x0 = def === 2 ? Math.min(x0, x) : Math.max(x0, x); } }
+      if (x0 !== null && !percee) for (let a = 0; a < att.n; a++) { const x = att.liste[a] % L; if (def === 2 ? x >= x0 + 5 : x <= x0 - 5) percee = true; }
+      if (!percee) assert.deepEqual(att.etat.intentions.map(e => [e.x, e.y]), [[...Scenes.CIBLES_ATTAQUE[attaque]]], `attaque ${attaque}, tic ${monde.tic} : l'Appel de l'attaquante`);
+      else if (att.etat.intentions.length > 0) assert.deepEqual(att.etat.intentions.map(e => [e.x, e.y]), [[...Scenes.CIBLES_ATTAQUE[attaque]]], `attaque ${attaque}, tic ${monde.tic} : après la percée, l'Appel de l'attaquante ou rien`);
+      else assert.ok(atteintesAtt >= 1, `attaque ${attaque}, tic ${monde.tic} : l'Appel de l'attaquante n'est perdu que par son atteinte`);
     }
     assert.ok(atteintes >= 1 && renouvelles >= 1, `attaque ${attaque} : Appels de la défenseuse atteints ${atteintes}, renouvelés ${renouvelles}`);
   }
