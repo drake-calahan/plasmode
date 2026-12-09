@@ -36,6 +36,7 @@ import {
   CAUSES_DEPLACEMENT, DEBORDEMENTS, OBJECTIFS, REPU_PROVISOIRE, coderStructure, coderEtat, coderTenu,
   ACTES_SORT, GENRES_ANNONCE, CAUSES_HUMEUR, SO_LARGEUR, SO_LIGNES, IA_LARGEUR, IA_LIGNES, FE_LARGEUR, FE_LIGNES, 
   AN_LARGEUR, AN_LIGNES, PO_LARGEUR, PO_LIGNES, ME_LIGNES, MC_LARGEUR, CI_LIGNES, CI_PREMIERE, TB_LARGEUR, TB_CRAN, TB_CURIOSITE,
+  TB_COUT, TB_LONGUEUR, TB_DETOUR, TB_FRAGILITE, TB_DEPENDANCE, TB_ALPHA,
   TB_PHI_COEUR, TB_VERROU, PI_LARGEUR, PI_CARTES, PI_CARTE_LARGEUR, PI_FOCUS, PI_LOCUS_ATTENTE, PI_ALLELE_ATTENTE, AC_LARGEUR,
   AC_PROGRESSION, AC_PERTE, PA_REPUBLIEE, AF_LARGEUR, SA_LARGEUR, SA_LIGNES, MA_LARGEUR, PF_LARGEUR, CT_LIGNES, CT_LARGEUR, CT_TENUE, CT_PRESSION, EJ_LARGEUR,
   EJ_LIGNES, JJ_PREMIERE, JJ_LIGNES, SO_VIVANT,
@@ -45,7 +46,7 @@ import { tache } from './sol.js';
 import { profilFin } from './evolution/marques.js';
 import { progressionCarte } from './evolution/apercus-cartes.js';
 import { TYPES, NT } from './structures/types.js';
-import { NF, E_NPISTES, P_TYPE, P_NUM, P_CONFIRME, P_LATENT, P_ETEINTE, P_CLASSE, P_DEB, P_N, P_MANQUES, P_A } from './structures/etat.js';
+import { NF, E_NPISTES, P_TYPE, P_NUM, P_CONFIRME, P_LATENT, P_ETEINTE, P_CLASSE, P_DEB, P_N, P_MANQUES, P_A, E_INIT, E_TB, M as MESURE } from './structures/etat.js';
 import { AU_LIGNES, AU_LARGEUR, AU_PISTE, AU_RANG, AU_NX, AU_NY, AU_GISEMENTS, AU_CELLULES } from './structures/autres.js';
 
 /** Événements que la file des événements codés garde au plus avant d'oublier les plus anciens. */
@@ -503,6 +504,13 @@ function ecrireJ2(E, v, monde, org, tic, W) {
   if (org !== null) {
     const Es = org.etat, vr = Es.verrous;
     tb[TB_CRAN] = Es.cran; tb[TB_CURIOSITE] = Es.curiosite; tb[TB_PHI_COEUR] = org.P.phiCoeur[0];
+    // les colonnes 0 à 5 : le tableau de bord de la dernière passe des structures (décision 61 ; celui de tableauDeBord,
+    // structures/api.js, lu dans l'état sans objet) : Coût, Longueur, Détour, Fragilité, Dépendance au cœur, α (le
+    // maillage de la composante principale) ; −1 pour une mesure indéfinie ou avant la première passe
+    const S = org.structEtat, init = S !== undefined && S !== null && S[E_INIT] !== 0;
+    tb[TB_COUT] = init ? S[E_TB + MESURE.cout] : -1; tb[TB_LONGUEUR] = init ? S[E_TB + MESURE.longueur] : -1;
+    tb[TB_DETOUR] = init ? S[E_TB + MESURE.detour] : -1; tb[TB_FRAGILITE] = init ? S[E_TB + MESURE.fragilite] : -1;
+    tb[TB_DEPENDANCE] = init ? S[E_TB + MESURE.dependanceCoeur] : -1; tb[TB_ALPHA] = init ? S[E_TB + MESURE.maillage] : -1;
     // (la plus lointaine fin de verrou à venir des réglages cran, curiosite et garde ; −1 sans verrou)
     const f0 = vr !== undefined ? vr.cran : -1, f1 = vr !== undefined ? vr.curiosite : -1, f2 = vr !== undefined && vr.garde !== undefined ? vr.garde : -1;
     let fin = f0 > tic ? f0 : -1; fin = f1 > tic && f1 > fin ? f1 : fin; fin = f2 > tic && f2 > fin ? f2 : fin;

@@ -44,6 +44,7 @@ import { estimer, estimerCandidat, preparerEstimateurs, nouveauCandidat, distanc
 import { GENRES_INTENTION, ACTES_SORT } from '../trame-format.js';
 import { publier } from '../monde.js';
 import { notionOuverte, refuser } from '../commandes.js';
+import { acteOuvert } from '../traiter.js';
 import { gisementRevele, tache } from '../sol.js';
 import { jetonDans, LIBRE } from '../intention.js';
 import { lireStructures } from '../structures/index.js';
@@ -495,6 +496,8 @@ function echeances(monde, org, T) {
       const m = merciDe(monde, o, cible);
       if (m === null) { refuser(monde, c, o, 'pas à merci'); continue; }
       if (nom === 'devorer') { executer(monde, c); continue; }
+      // (décision 61 : l'Épargner d'une rivale suit aussi les actes du lieu ; Dévorer passe par traiter, qui le vérifie)
+      if (!acteOuvert(monde, 'epargner')) { refuser(monde, c, o, 'notion fermée'); continue; }
       // Épargner décidé par la rivale : ses Morsures sur toi retirées (télégraphes compris), la merci levée ; ni Humeur ni
       // epargnee ne changent (§ 3.10.6)
       for (let b = 0; b < t.length; b++) if (t[b].genre === G.morsure && t[b].cible === cible) vider(t[b]);
@@ -573,8 +576,12 @@ function decider(monde, o, org, T, ch) {
   ch.genre = 0; ch.sort = 0;
   // le sort d'un cœur à merci (si une ligne de télégraphe est libre pour l'annoncer)
   const q = adversaireDe(monde, o), m = q !== 0 ? merciDe(monde, o, q) : null;
-  if (m !== null && !enAttente(org, G.sort) && ligneLibre(org)) {
-    const acte = sortDuCoeur(monde, o, q, T.gs) === 'devorer' ? ACTES_SORT.devorer : ACTES_SORT.epargner;
+  // (décision 61 : le sort suit les actes du lieu ; l'acte de la formule fermé, l'autre le remplace s'il est ouvert ; aucun
+  // des deux ouvert, aucun sort)
+  const ouvertD = m !== null ? acteOuvert(monde, 'devorer') : false, ouvertE = m !== null ? acteOuvert(monde, 'epargner') : false;
+  if (m !== null && (ouvertD || ouvertE) && !enAttente(org, G.sort) && ligneLibre(org)) {
+    const formule = sortDuCoeur(monde, o, q, T.gs) === 'devorer' ? ACTES_SORT.devorer : ACTES_SORT.epargner;
+    const acte = formule === ACTES_SORT.devorer ? (ouvertD ? ACTES_SORT.devorer : ACTES_SORT.epargner) : (ouvertE ? ACTES_SORT.epargner : ACTES_SORT.devorer);
     const i = m.coeur >= 0 && m.coeur < monde.organismes[q].etat.coeurs.length ? monde.organismes[q].etat.coeurs[m.coeur].cellule : -1;
     const x = i >= 0 ? i % monde.L : -1, y = i >= 0 ? (i - x) / monde.L : -1;
     ch.genre = G.sort; ch.sort = 1; ch.x = x; ch.y = y; ch.cible = q; ch.x1 = -1; ch.y1 = -1; ch.acte = acte; ch.id = null;

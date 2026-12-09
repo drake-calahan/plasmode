@@ -44,7 +44,7 @@ export function installerLieu(monde, d) {
   const o = d.objectif ?? null;
   monde.etat.lieu = {
     nom: d.nom, fin: Number.isInteger(d.fin) ? d.fin : -1,
-    objectif: o === null ? null : { type: o.type, n: o.n, exclus: (o.exclus ?? []).slice() },
+    objectif: o === null ? null : objectifDeclare(o),
     etatObjectif: { progres: 0, depuis: -1, compte: 0 },
     issue: { etat: 'enCours', tic: -1, cause: null },
     premierTronc: 0,
@@ -58,6 +58,15 @@ export function installerLieu(monde, d) {
   const I = monde.etat.lieu.issue;
   I.etat = 'perdu'; I.tic = 0; I.cause = 'objectif'; I.etat = 'enCours'; I.tic = -1; I.cause = null;
   preparerTravail(monde);
+}
+
+// L'objectif déclaré : { type, n, exclus }, sans clé n quand la donnée n'en a pas (les objectifs relie, rivale et tenir
+// du J2, que la tâche 2 évaluera) : une clé de valeur undefined disparaît au passage par JSON et changeait l'empreinte
+// d'un instantané restauré. Sans n, la comparaison progres >= n reste fausse, comme avant.
+function objectifDeclare(o) {
+  const r = { type: o.type, exclus: (o.exclus ?? []).slice() };
+  if (o.n !== undefined) r.n = o.n;
+  return r;
 }
 
 function preparerTravail(monde) {

@@ -111,8 +111,8 @@ export function aMerci(monde, q, o) {
   return false;
 }
 
-// l'acte est-il ouvert dans le lieu ? (une liste vide : les deux)
-function acteOuvert(monde, acte) {
+/** L'acte (« devorer », « epargner ») est-il ouvert dans le lieu (monde.etatJ2.lieu.actes ; une liste vide : les deux) ? */
+export function acteOuvert(monde, acte) {
   const A = monde.etatJ2.lieu.actes;
   if (!Array.isArray(A) || A.length === 0) return true;
   for (let a = 0; a < A.length; a++) if (A[a] === acte) return true;

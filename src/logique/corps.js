@@ -265,9 +265,11 @@ export function etatMondeJ2(monde) {
     // par redessin, tests/ecran-allocations.test.mjs)
     cicatrices: lignes(CICATRICES_MAX, () => ({ fin: -1, x: -1, y: -1, rayon: 0 })),
     pioche: { etat: 0, cartes: lignes(CARTES_MAX, () => ({ locus: -1, allele: -1, greffe: 0 })), focus: -1, perte: 0, apercus: nombres(2 * CARTES_MAX), progression: 0 },
-    // lieu : rang dans la campagne, actes ouverts (Dévorer, Épargner), rectangle de la brèche (§ 4.4) ou null ; les notions
-    // du lieu restent monde.notions (une donnée de la partie, comme au J1)
-    lieu: { rang: 0, actes: [], breche: null },
+    // lieu : rang dans la campagne, actes ouverts (Dévorer, Épargner ; décision 61 : les deux par défaut), rectangle de la
+    // brèche (§ 4.4) ou null, pioche à la victoire, faits offerts (§ 3.10.15) et L* en dixièmes (décision 47 : copiés du
+    // lieu par le chargeur, lot L ; 35, la valeur de la place de référence, sans lieu) ; les notions du lieu restent
+    // monde.notions (une donnée de la partie, comme au J1). Éveil a ces valeurs : son empreinte reste celle du J1.
+    lieu: { rang: 0, actes: ['devorer', 'epargner'], breche: null, pioche: false, marquesOffertes: [], longueurCible10: 35 },
     brecheE: 0, brecheC: 0,
     // sansTache[numero] du gisement numéro (1 : pas de tache floue tant qu'il n'est pas révélé ; sol.js, poserGisement)
     sansTache: [],
