@@ -113,7 +113,7 @@ test('lieux : les quatre JSON sont faits d\'entiers, maille paire, numéros 0, 1
     if (nom === 'eveil') { assert.deepEqual(d.marquesOffertes, []); continue; }
     assert.deepEqual([d.largeur, d.hauteur], [114, 114]);
     assert.deepEqual(d.murs.boiteRonde, { cx: 57, cy: 57, rayon: 55 });
-    assert.equal(d.refLieu, 2000); assert.equal(d.curiositeDepart, 1); assert.deepEqual(d.zonesCachees, []); assert.equal(d.longueurCible10, 35);
+    assert.equal(d.refLieu, nom === 'lampe' ? 300 : 2000, `${nom} : refLieu (décision 76)`); assert.equal(d.curiositeDepart, 1); assert.deepEqual(d.zonesCachees, []); assert.equal(d.longueurCible10, 35);
     for (const g of d.gisements) { assert.equal(g.rayon, 2); assert.equal(g.odorat, 6); }
   }
   assert.deepEqual(lire('detour').marquesOffertes, [1, 2, 3, 4, 8, 9, 10, 12, 13]);
@@ -276,7 +276,7 @@ test('lieux : l\'observateur est configuré depuis les données (scalpel du Dét
   assert.equal(det.cellules, 3); assert.equal(det.points, 0); assert.equal(det.refLieu, 2000);
   const lam = chargerLieu(lire('lampe'), { graine: 1 }).etatJ2.observateur;
   assert.equal(lam.genre, 2); assert.equal(lam.points, 8); assert.equal(lam.vigilanceDepart, 8); assert.equal(lam.plafond, 1);
-  assert.equal(lam.seuilNiveau, 6); assert.equal(lam.fu10, 40); assert.equal(lam.duree, 600); assert.equal(lam.refLieu, 2000);
+  assert.equal(lam.seuilNiveau, 6); assert.equal(lam.fu10, 40); assert.equal(lam.duree, 600); assert.equal(lam.refLieu, 300); // décision 76 : échelle du lieu calée sur le corps qu'on y a
   for (const nom of ['eveil', 'contact']) assert.equal(chargerLieu(lire(nom), { graine: 1 }).etatJ2.observateur.genre, undefined, nom);
 });
 
