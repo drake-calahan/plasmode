@@ -171,17 +171,24 @@ test('J2-01 c : une veine de D ≥ 0,25·Dmax sous Morsure contre un bord capill
 });
 
 test('J2-01 d : capillaire sous Morsure contre une veine de classe tronc (100 ≤ D < 900) : le tronc ne perd aucune cellule en 20 pouls', () => {
-  const { monde, orgs } = sceneContact({ graine: 1, veine: 400, morsure: [1, 0] });
+  // (correction après la contre-épreuve du lot corps, défaut 3 : la veine imposée est tenue à D = 400 pendant l'essai,
+  // option tenirVeine déclarée de la décision 43, pour rester de classe tronc les 20 pouls ; et l'essai exige au moins un
+  // tic où une cellule de la veine est au contact (champ 21 non nul), sans quoi « le tronc ne perd aucune cellule » ne dit
+  // rien de la tenue : l'essai d'avant, sans ces deux conditions, restait vert sous la mutation « tenue nulle », R = 0)
+  const { monde, orgs } = sceneContact({ graine: 1, veine: 400, tenirVeine: true, morsure: [1, 0] });
   // (décision 55 du cahier : J2-01 d compte les seules cellules de la veine imposée, celles de la ligne y = 10 de x = 35 à
   // 54, que relient les arêtes vers l'est posées à D par l'option veine ; l'essai d'avant comptait toute la ligne y = 10 du
   // corps 2, dont les cellules capillaires que le corps 2 pousse à l'ouest de la veine, x de 30 à 34)
   const L = monde.L, veine = i => ((i / L) | 0) === 10 && i % L >= 35 && i % L <= 54;
   const pertes = suivrePertes(monde, orgs[1], veine);
   const cede = () => cx(orgs[1]).cede[0];
+  const veineAuContact = () => { for (let x = 35; x <= 54; x++) { const i = 10 * L + x; if (monde.proprio[i] === 2 && monde.contactN[i] > 0) return true; } return false; };
   while (!touche(monde, orgs[0])) { avancer(monde); assert.ok(monde.tic < 1200, 'contact avant 1 200 tics'); }
   const t0 = monde.tic;
-  while (monde.tic < t0 + 1200) avancer(monde);
+  let auContact = 0;
+  while (monde.tic < t0 + 1200) { avancer(monde); if (veineAuContact()) auContact++; }
   assert.ok(cx(orgs[0]).brule[0] > 0, 'le capillaire a mordu');
+  assert.ok(auContact >= 1, `la veine imposée a été au contact pendant ${auContact} tics sur 1 200`);
   const n = pertes.filter(p => p.tic >= t0).reduce((s, p) => s + p.n, 0);
   assert.equal(n, 0, `le tronc a perdu ${n} cellules (cédé ${cede()})`);
 });
