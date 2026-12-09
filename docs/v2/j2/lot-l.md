@@ -1702,3 +1702,30 @@ Lecture :
 
 Le lieu n'a donc pas de réglage de données où le combat décide : Azur faible meurt seule, Azur forte ne peut être mise à
 merci. La suite est une passe de conception du combat de Premier contact (la merci, l'anneau, la brèche), mesurée.
+
+### Premier contact, géométrie : l'anneau d'Azur rapproché
+
+Copies jetables (scratchpad : `essai-geo.sh D X P`, `essai-entree.sh`) : l'anneau d'Azur (centre, brèche de l'anneau et de
+l'objectif, départ d'Azur, F3, et les constantes COEUR_AZUR et BRECHE du Scripté) déplacé de D cellules vers l'ouest ;
+réserve d'Azur 23 S. Scripté, graines 1 à 10.
+
+| D | F2 x | Scripté gagne | Défaites |
+|---|---|---|---|
+| 0 (dépôt) | 49 | 9 | 1 (cœur affamé, Azur prend F2) |
+| 4 | 49 | 6 | 2 cœur tué, 2 fin datée |
+| 6 | 49 | 4 | 1 plus de cellule, 1 cœur tué, 4 fin datée |
+| 4 | 53 | 2 | 2 plus de cellule, 6 fin datée |
+| 6 | 53 | 4 | 3 plus de cellule ou de cœur, 3 fin datée |
+| 8 | 57 | 1 | 4 plus de cellule, 1 cœur tué, 4 fin datée |
+| 12 | 57 | 1 | 5 cœur tué, 1 plus de cellule, 3 fin datée |
+| 12 (réserve 40) | 57 | 0 | |
+| 12 (réserve 40) | 49 | 1 | |
+
+À D = 12 (F2 en 57, réserve 23), expert : 1 merci (par extinction) sur 5, 0 coupe ; novice : 2 coupes, 0 merci. Azur
+sans la notion de Morsure : mêmes issues aux mêmes tics (le cœur du joueur meurt du contact, pas d'une Morsure ni d'un
+Dévorer). Un Scripté qui entre par la brèche quand il n'y a rien à couper (anneau à sa place, réserve 80) : mêmes
+issues, ses deux jetons ne se libèrent jamais (épingle de la bouche jamais atteinte).
+
+Lecture : plus le combat est proche, plus Azur gagne ; aucun point ne fait décider le combat en faveur d'un joueur de
+référence. Le levier n'est plus dans les données : il est dans la manière dont les automates du joueur se battent (aucun
+ne presse le cœur d'Azur), ou dans l'équilibre du contact au cœur.
