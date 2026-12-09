@@ -906,3 +906,80 @@ qui alloue, suivre n'était ni compilée ni fondue et lisait `S[E_NPISTES]`.
   fait 9, restaurerPartie versionEtat 1, rivale ≡ 2 (mod 10), rivales duelMiroir sansTache, tresor-croissance,
   exploration sans cible, coupe de tronc contournée s'il existe une boucle (§ 14.3).
 - `npm run verifier` : « vérification : 165 fichiers, syntaxe correcte ».
+
+## 16. Décision 73 : R2 « une partie neuve », 50 rejeux dans les conditions de la suite (09/12)
+
+Cahier, § 0.13, décision 73 : R2 « une partie neuve » (défaut 4 de la contre-épreuve du lot corps, rouvert : 1 échec sur
+30 sous charge, « médiane 16 octets par passe sans événement ») ; méthode de la décision 70 : 50 rejeux dans les
+conditions de la suite ; s'il retombe, la fonction d'une fois par passe qui dépend encore de sa compilation est trouvée en
+privant les fonctions une à une (`--turbo-filter=-F --maglev-filter=-F`) et réparée dans le code, essai d'abord ; le seuil
+ne bouge pas. Puis la série R2 (30 sur 30 sous charge, deux fois). Branche j2 à 2b12828. Toutes les mesures sont **sous
+charge** (machine de 4 cœurs partagée avec d'autres agents ; charge = `/proc/loadavg` sur une minute, relevée avant
+chaque rejeu).
+
+### 16.1 Conditions et commandes (publiées)
+
+Trois copies extraites de 2b12828 (`git archive 2b12828 | tar -x -C <copie>`) : la copie des rejeux, bis et ter.
+La charge tourne à part pendant tous les rejeux (pendant les 50 premiers, la même sans le relevé du verdict ; pendant
+les deux séries, avec lui, qui note le verdict de R2 dans chacun de ses tours) :
+
+```bash
+# charge.sh <dossier> : npm test entier en boucle dans bis, et la tranche t.06 de la suite (les 19 fichiers de sol.test
+# à tresor.test, dont structures-moteur, découpés comme au § « npm test » par `split -l 19` de la liste triée) en boucle
+# dans ter, tous deux sous nice -n 19
+R2='^(not )?ok [0-9]+ - une partie neuve'
+setsid bash -c "cd $D/bis; while :; do L=\$(cut -d' ' -f1 /proc/loadavg); r=\$(nice -n 19 node --test --test-reporter=tap 'tests/**/*.test.mjs' 2>&1 | grep -E '$R2|médiane [0-9]+ octets' | head -2 | cut -c1-60 | tr '\n' ' '); echo \"npm test charge \$L : \$r\" >> $D/suite-bis.txt; done" &
+setsid bash -c "cd $D/ter; while :; do L=\$(cut -d' ' -f1 /proc/loadavg); r=\$(nice -n 19 node --test --test-reporter=tap \$(cat $D/t.06) 2>&1 | grep -E '$R2|médiane [0-9]+ octets' | head -2 | cut -c1-60 | tr '\n' ' '); echo \"t.06 charge \$L : \$r\" >> $D/suite-ter.txt; done" &
+```
+
+Les rejeux (dans la copie des rejeux, par paquets de 6 pour que chaque commande reste sous 3 minutes) :
+
+```bash
+# rejeux.sh <copie> <journal> <de> <à> [motif]
+cd $C
+for k in $(seq $3 $4); do
+  L=$(cut -d' ' -f1 /proc/loadavg)
+  O=$(nice -n 19 node --test --test-reporter=tap --test-name-pattern="${5:-une partie neuve}" tests/structures-moteur.test.mjs 2>&1)
+  R=$(echo "$O" | grep -E "^# (pass|fail)" | tr '\n' ' ')
+  M=$(echo "$O" | grep -E "^\s+(error|expected|actual):" | head -3 | tr -s ' ' | tr '\n' ' ')
+  echo "rejeu $k charge $L : $R $M" | tee -a $J
+done
+```
+
+Ainsi chaque rejeu joue l'essai pendant que la tranche de la suite qui le contient tourne à côté (avec ses propres
+processus d'allocation : structures-moteur, tic, perf-j2, alloc, desopt) et que la suite entière tourne aussi : trois
+à sept processus de calcul pour quatre cœurs, comme dans la tranche où la contre-épreuve l'a vu tomber (charge 4,3 à
+4,9), mais plus chargé.
+
+### 16.2 Résultats
+
+| Série | Rejeux | Échecs | Charge (1 min) |
+|---|---|---|---|
+| 50 rejeux (décision 73) | **50 sur 50** | 0 | 1,12 au premier (la charge montait), puis 3,86 à 11,23 |
+| Série R2, première | **30 sur 30** | 0 | 6,68 à 11,69 |
+| Série R2, seconde | **30 sur 30** | 0 | 6,83 à 9,25 |
+| R2 dans les tours de la charge, pendant les séries : tranche t.06 entière (ter) | 4 sur 4 | 0 | 6,68 à 7,28 (au départ du tour) |
+| R2 dans les tours de la charge : `npm test` entier (bis), seul tour fini | 1 sur 1 | 0 | 7,09 (au départ du tour) |
+
+L'essai n'est pas retombé : 110 rejeux sur 110 dans les conditions décrites, et 5 sur 5 dans les tours de la suite et de la tranche
+joués en même temps (l'essai y tourne exactement comme dans `npm test`). La recherche par privation de compilation et la réparation que la décision prévoit « s'il retombe » n'ont donc
+pas été faites : aucun code n'est changé, aucun essai n'est ajouté, aucun seuil ne bouge.
+
+Lecture honnête de ce résultat : au taux vu par la contre-épreuve (1 sur 30), 110 rejeux sans échec avaient environ
+2,5 % de chances d'arriver ((29/30)^110 ≈ 0,024). Le résultat dit que le taux est bien plus bas dans ces conditions à
+2b12828 ; il ne prouve pas que la cause est partie. Elle n'a jamais été trouvée (lot-corps.md, défaut 4) : la signature
+« médiane 16 octets » est celle d'une fonction d'une fois par passe qui lit un décimal sans code compilé, une seule fois
+par passe, dès le milieu de la partie.
+
+### 16.3 npm test, npm run verifier
+
+Avant (2b12828, copie extraite, nice -n 19, 8 tranches de 19 fichiers, chacune sous 3 minutes, charge 2,0 à 4,3) :
+1 179 essais, 1 173 réussis, **6 échecs**, 0 sauté, 0 à faire. Ce sont les 6 de la dette nommée (décision 64 d) :
+- « émergence : une coupe de tronc est contournée s'il existe une boucle (partie de référence, coupe à 420 s, 5 graines) » ;
+- « émergence : la coupe d'une vraie boucle est contournée, celle d'un pont ne l'est pas, sur le même instantané (5 graines) » ;
+- « émergence : l'exploration sans cible reste clairsemée, graine par graine comme le prototype (boîte ronde sans joueur,
+  600 s ; pointes du délié dégelées, delieGele = 0) » ;
+- « émergence : famine, à +180 s, le tiers lointain survit au plus comme le proche dans chaque graine, et 0,03 au moins
+  sous lui en moyenne (graines 1 à 5) », et la même « (graines 1 à 20) » ;
+- « trésor : à deux nutriments, le cœur prélève chacun pour lui-même ; à 600 s, le trésor atteint au moins la base de
+  non-régression prise à 05807ab (graines 1 à 3) ».
