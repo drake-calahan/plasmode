@@ -2122,3 +2122,140 @@ d63/tranches.sh), puis relevé des « not ok » de premier niveau (d63/echecs.sh
 - J2-01 c et d se mesurent sur la graine 1 seulement, comme leurs essais.
 - Les sondes du diagnostic et la variante en couloir sont hors dépôt et ne jugent rien.
 - La grille ne couvre que la forme du cahier et ses bornes, comme celle du 08/12.
+
+## Stabilisation (09/12) — décision 64 (a), (b) et (c) : les trois refontes ; (d) : la dette nommée
+
+Les décisions du § 0.11 l'emportent. Trois essais tombés par le pavage centré sont refondus, chacun sur le critère que la
+décision désigne, seuil gardé, avec sa preuve par mutation (copie jetable du dépôt, la mutation seule appliquée). Aucun
+fichier de src/ n'est touché : ni état neuf, ni allocation, ni matière ou déterminisme en jeu.
+
+### Commits
+
+- f53ecf2 : (b), refonte de l'essai du délié (tests/delie.test.mjs).
+- b750d57 : (a), refonte de l'essai du cœur repu (tests/coeur-repu.test.mjs).
+- 84bfcb9 : (c), essai d'abord (tests/lignes.test.mjs), vu en échec.
+- ba0c6ed : (c), montage : option `ecart` de mondeTrois (tests/aides.mjs).
+
+### (a) Cœur repu
+
+- Ancien : « cœur repu : partie de référence, graine 1, plafond 15 S : le cœur de départ est vivant au tic 12 000, et la
+  cellule d'un cœur repu vise au moins pEmpreinte ».
+- Nouveau : « cœur repu : partie de référence, graines 1 à 5, plafond 15 S : la cellule d'un cœur repu ne passe jamais
+  sous pEmpreinte, et aucun cœur n'est perdu pendant qu'il est repu ».
+- Seuils gardés : 0 s sous pEmpreinte pour la cellule de tout cœur repu (tous les cœurs de l'organisme, tout nutriment) ;
+  aucun cœur perdu alors qu'il était repu au tic d'avant sa perte ; le cœur de départ repu plus de 100 s ; m de la
+  cellule d'un cœur repu toujours au-dessus de mMort.
+- Mesure (sonde hors dépôt, sur partie.js, 12 000 tics) :
+
+  | Graine | Repu (s) | Sous pEmpreinte | m min de la cellule | Pertes de cœur |
+  |---|---|---|---|---|
+  | 1 | 1 076 | 0 | 0,139 | 1, au tic 11 803 : le second cœur, pas repu |
+  | 2 | 1 082 | 0 | 0,130 | aucune |
+  | 3 | 1 087 | 0 | 0,134 | aucune |
+  | 4 | 1 016 | 0 | 0,226 | aucune |
+  | 5 | 1 063 | 0 | 0,317 | aucune |
+
+- La perte du tic 11 803 de la graine 1 précise le constat du 08/12. Le cœur perdu est `coeur: 1`, le second. Il est en
+  faim depuis le tic 9 240, puis en refuge aux tics 11 043 et 11 647. Le cœur de départ, lui, est repu (trésor 15 S) et
+  vivant. L'ancien essai comptait tout coeurPerdu comme une perte du cœur de départ.
+- Preuve par mutation : avec le plancher retiré (tissu.js, `pc = 0`), l'essai échoue : « graine 1 : cible de la
+  cellule d'un cœur repu sous pEmpreinte pendant 815 s ». Avec la même mutation et l'assertion du plancher ôtée de la
+  copie de l'essai, la clause de perte échoue seule : « graine 4 : cœurs perdus pendant qu'ils étaient repus ». Les deux
+  clauses mordent.
+- Durée : 46 s sous charge (5 graines × 12 000 tics), contre 11 s pour l'ancien.
+
+### (b) Délié
+
+- Ancien : « délié : scène de la contre-épreuve (référence, graine 2, coupe au tic 4 200 de (56, 38) à (56, 42)) : le
+  délié de 31 cellules sur le gisement 1 reçoit son cœur provisoire ».
+- Nouveau : « délié : référence, graine 2, coupe au tic 3 000 de (48, 69) à (48, 79) : le délié de 32 cellules sur le
+  gisement 8, passé sous 30, reçoit son cœur provisoire au 180e tic ».
+- Recherche (sonde hors dépôt, `cherche-delie.mjs`) : partie de référence, graines 1 à 3, tics 2 000 et 3 000, coupes de
+  11 cellules, verticales et horizontales, centrées sur les cellules paires du corps. On garde les déliés nés à 30 à 45
+  cellules sur un gisement. Cas trouvés (né à 30 ou plus, sous 30 avant son cœur, cœur au 180e tic) : 1 à la graine 1
+  tic 2 000, 1 à la graine 1 tic 3 000, 5 à la graine 2 tic 3 000, 2 à la graine 3 tic 3 000.
+- Cas retenu : il a la plus grande marge, avec un minimum de 21 cellules (sous 30, et au-dessus de 15 où le droit se
+  perd). Rejoué de bout en bout dans l'essai, sans instantané : vert.
+- Seuils gardés : délié né à 30 ou plus (taille exacte de la scène, 32, comme l'ancien écrivait 31), passé sous 30
+  avant son cœur, cœur provisoire au 180e tic. Une garde est ajoutée : au moins 15 cellules (la scène reste dans le cas
+  de la règle).
+- Preuve par mutation : avec « le droit ne se garde qu'à 30 cellules » (coeur.js, composerCorps, `t >= 30` au lieu de
+  `t >= 15` dans `garde`), l'essai échoue : « cœur provisoire au 180e tic : null !== 3189 ».
+
+### (c) J1-04a à trois organismes
+
+- Le nom et les seuils sont inchangés : invariants de chaque nutriment, identité du transport et recalcul de chaque
+  ligne à 1e-12 à chaque tic, pendant 600 s ; les trois corps vivent à 600 s, qui est la précondition de la scène.
+- Ancien montage : `mondeTrois(2, { nourri: true })`, avec les gisements de nourrissage à 6 cellules de chaque corps. À
+  600 s : 0, 11 et 302 cellules (« un » meurt au tic 3 858).
+- Nouveau montage : `mondeTrois(2, { nourri: true, ecart: 4 })`, avec les mêmes gisements (rayon 2, 150 S, richesse 2)
+  à 4 cellules de chaque corps. L'option `ecart` de tests/aides.mjs vaut 6 par défaut, si bien que etat.test garde son
+  montage.
+- Grille (sonde hors dépôt, cellules par corps à 600 s, graine 2) :
+
+  | Écart | Quantité | Rayon | À 600 s |
+  |---|---|---|---|
+  | 6 | 150 | 2 | 0, 11, 302 |
+  | 6 | 400 | 2 | 0, 11, 302 |
+  | 4 | 150 | 2 | 108, 148, 249 |
+  | 4 | 400 | 3 | 127, 247, 486 |
+
+  Le montage retenu change le seul écart. Avec lui, les graines 1, 3, 4 et 5 gardent aussi leurs trois corps
+  (16/172/16, 16/263/119, 20/152/181, 19/134/121) ; la pompe et le périssable jouent.
+- Vu en échec avant l'option : « les trois corps vivent à 600 s (0,11,302) ». Après, l'essai est vert (19 s sous
+  charge).
+- Preuve par mutation : avec « le périssable ne brûle pas » (transport.js, brPerissable retiré de `bruleOrg`), l'essai
+  échoue dès la première seconde (écarts de matière, « 600 s, 3 organismes, K = 3 »).
+
+### (d) La dette nommée : 6 essais (décision 31 étendue)
+
+1. « émergence : la coupe d'une vraie boucle est contournée, celle d'un pont ne l'est pas, sur le même instantané (5
+   graines) » (J1, a).
+2. « émergence : famine, à +180 s, le tiers lointain survit au plus comme le proche dans chaque graine, et 0,03 au moins
+   sous lui en moyenne (graines 1 à 5) » (J1, b).
+3. « émergence : famine, à +180 s, le tiers lointain survit au plus comme le proche dans chaque graine, et 0,03 au moins
+   sous lui en moyenne (graines 1 à 20) » (J1, c).
+4. « trésor : à deux nutriments, le cœur prélève chacun pour lui-même ; à 600 s, le trésor atteint au moins la base de
+   non-régression prise à 05807ab (graines 1 à 3) » (J1, d).
+5. « émergence : une coupe de tronc est contournée s'il existe une boucle (partie de référence, coupe à 420 s, 5
+   graines) » (pavage centré, décision 64 d ; graines 2 et 5 sous 0,97 du témoin).
+6. « émergence : l'exploration sans cible reste clairsemée, graine par graine comme le prototype (boîte ronde sans
+   joueur, 600 s ; pointes du délié dégelées, delieGele = 0) » (pavage centré, décision 64 d ; graines 2 et 5 hors des
+   ±15 %).
+
+Les causes de 5 et 6 sont les mesures de la section « Stabilisation sur j2 (08/12, soir) — décision 53 ». Elles sont à
+rejuger au lot L, avec la règle statistique sur 20 graines.
+
+### npm test, avant et après (sept tranches de fichiers, nice -n 19, chacune sous 3 minutes, sous charge)
+
+- Les tranches sont 7 tranches de `find tests -name "*.test.mjs" | sort` (139 fichiers), jouées par
+  `nice -n 19 node --test --test-reporter=tap`. Elles prennent de 21 à 98 s chacune, à une charge de 2,0 à 4,7.
+- Avant (j2 à 1258f79) : 1 146 essais, 1 133 réussis, **13 échecs**, 0 sauté, 0 à faire, 0 annulé. Ce sont les 6 de
+  la dette, les 3 essais refondus ici (cœur repu, délié, J1-04a), J2-01 c, J2-01 d, J2-43 b et la décision 45.
+- Après (j2 à ba0c6ed) : 1 146 essais, 1 136 réussis, **10 échecs**, 0 sauté, 0 à faire, 0 annulé. `diff` des deux
+  listes de noms : trois lignes retirées, les trois anciens noms ; aucune ligne ajoutée. Les deux noms neufs et J1-04a
+  passent.
+- Les 10 échecs d'après sont les 6 de la dette nommée ci-dessus, plus 4 hors de mon point :
+  - J2-01 c et J2-01 d : contact, décision 63, grille au directeur ;
+  - « décision 45 : largeur du front, bloc et inertie de la cellule (pointes, transport) — Nappe, Filamenteuse,
+    Éclaireuse » : décision 65 ;
+  - « J2-43 b : le tic seul tient son budget d'allocation sur les scènes contact et duelMiroir » : décision 66.
+- `npm run verifier` : « documents : 6 actes, un épilogue, 23 lieux, tableau des actes à jour ; vérification : 165
+  fichiers, syntaxe correcte ».
+
+### Écarts
+
+- Deux essais changent de nom avec leur scène ou leur critère, (a) et (b), comme la décision le prévoit pour (b). Pour
+  (a), la décision dit « refondu sur ce critère » ; le nom ancien affirmait « vivant au tic 12 000 », qui n'est plus le
+  critère, et le garder aurait menti. **Au directeur** : confirmer le nom neuf de (a). Sinon, je propose de garder
+  l'ancien nom tel quel sur le nouvel essai, ce qui serait faux sur son contenu.
+- Garde ajoutée à (b), « au moins 15 cellules ». Elle exige que la scène reste dans le cas de la règle ; elle n'est pas
+  un seuil du critère.
+- (a) juge le plancher sur tous les cœurs repus, provisoires compris. L'ancien ne jugeait que le cœur de départ non
+  provisoire. La règle vaut pour tout cœur (point 3 de la correction 4 du lot A).
+
+### Limites
+
+- Les scènes de (b) et (c) sont des graines fixes ; elles peuvent de nouveau sortir de leur cas si une règle du corps
+  change (le montage, non le critère).
+- Les sondes (cherche-delie, sonde-repu, sonde-perte, sonde-trois) sont hors dépôt et ne jugent rien.
