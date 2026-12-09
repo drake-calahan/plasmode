@@ -490,3 +490,30 @@ test('observateur : zéro allocation des étapes de l\'observateur (relevé, acc
     assert.ok(m.nouveaux <= 1024, `${m.groupe} : ${m.nouveaux} octets sur ${m.appels} appels`);
   }
 });
+
+// Correction après la contre-épreuve du lot corps (défaut 6) : J2-15 (règle) relu selon la décision 58 (§ 0.10 : « J2-15
+// se lit sur la différence Pertes + Recyclé avec et sans lampe (§ 3.11 l'emporte) »). La lampe passe par le point d'appel
+// facteurEntretien de tissu.js (§ 3.11) : son surcoût est la résorption du tissu éclairé, rangée en Pertes (la part brûlée)
+// et en Recyclé (la part rendue à la réserve). Branche avec la lampe, et branche sansIntervention (option d'essai de J2-15)
+// au même journal : identiques jusqu'à l'application (tic 3 599) ; sur les 1 800 tics qui suivent, Pertes et Recyclé sont
+// chacun plus hauts avec la lampe (les deux termes se publient à part), et leur somme est le surcoût que J2-15 lit.
+test('J2-15 (règle, décision 58) : le surcoût de la lampe se lit sur la différence Pertes + Recyclé avec et sans lampe — mêmes jusqu\'à l\'application, puis chacun plus haut sous la lampe sur 1 800 tics', () => {
+  const p = partie(LAMPE, { vigilanceDepart: 12 });
+  const ev = jouer(p, 3599);
+  const r = partie(LAMPE, { vigilanceDepart: 12, journal: p.monde.journal, options: { sansIntervention: true } });
+  jouer(r, 3599);
+  const lignes = w => { const c = w.organismes[1].etat.cumul; return { pertes: c.pertes[0], recycle: c.recycle[0] }; };
+  assert.deepEqual(lignes(r.monde), lignes(p.monde), 'mêmes Pertes et même Recyclé avant la lampe');
+  // (l'empreinte, elle, diffère : l'option sansIntervention est dans l'état déclaré de l'observateur)
+  assert.deepEqual([r.monde.organismes[1].n, r.monde.etatJ2.observateur.points], [p.monde.organismes[1].n, p.monde.etatJ2.observateur.points], 'même corps et mêmes points jusqu\'au tic 3 599');
+  const a0 = lignes(p.monde);
+  const iv = jouer(p, 3599 + 1800).filter(e => e.type === 'intervention');
+  jouer(r, 3599 + 1800);
+  assert.ok(iv.length >= 1 && iv[0].tic === 3599 && iv[0].genre === 2 && iv[0].cellules > 0, `la lampe tombe au tic 3 599 : ${JSON.stringify(iv)}`);
+  const avec = lignes(p.monde), sans = lignes(r.monde);
+  const dPertes = avec.pertes - sans.pertes, dRecycle = avec.recycle - sans.recycle;
+  assert.ok(dPertes > 0, `Pertes : ${avec.pertes - a0.pertes} avec la lampe, ${sans.pertes - a0.pertes} sans`);
+  assert.ok(dRecycle > 0, `Recyclé : ${avec.recycle - a0.recycle} avec la lampe, ${sans.recycle - a0.recycle} sans`);
+  console.log(`J2-15 (règle) : surcoût de la lampe sur 1 800 tics, Pertes ${dPertes.toFixed(3)} S + Recyclé ${dRecycle.toFixed(3)} S = ${(dPertes + dRecycle).toFixed(3)} S (graine 7)`);
+  void ev;
+});
