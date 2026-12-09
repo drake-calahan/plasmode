@@ -9,7 +9,11 @@ import { creerMonde, instantane, avancer, matiere } from '../src/logique/monde.j
 import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps, naitre, nouveauCoeur, mourirAuSol } from '../src/logique/corps.js';
 import { placerCoeur } from '../src/logique/coeur.js';
-import { IMMOBILISE, LIBRE } from '../src/logique/intention.js';
+import { IMMOBILISE, LIBRE, appelerEpingle, TYPE_GISEMENT } from '../src/logique/intention.js';
+import { sceneDisqueNourri } from '../src/logique/scenes.js';
+import { poserGisement } from '../src/logique/sol.js';
+import { deciderRivale } from '../src/logique/rivales/rivale.js';
+import { GENRES_INTENTION as G } from '../src/logique/trame-format.js';
 
 function scene(tresor = 50) {
   const W = 40, H = 30, monde = creerMonde({ largeur: W, hauteur: H, graine: 1 });
@@ -130,4 +134,74 @@ test('J2-05 : un cœur de rang plus petit meurt pendant la Poussée — la ligne
   for (let t = 0; t < 5; t++) avancer(s.monde);
   assert.ok(p.reste < reste, `le versement continue (${p.reste} < ${reste})`);
   assert.ok(Math.abs(matiere(s.monde, 0) - M0) <= 1e-12 * Math.max(1, M0), 'matière');
+});
+
+// Correction après la contre-épreuve du lot corps (défaut 6) : les deux assertions de J2-05 restées sans essai.
+
+// « Le puits se rallume sur un cœur repu » (J2-05 ; § 4.3, 4:40 : « pousser 40 S vers F3 et rallumer le puits »). Le cœur
+// de la scène disqueNourri devient repu (trésor à son plafond de 15 S, Lobe gras plein) : son puits est éteint (hK = 0) bien
+// que φ dépasse φC. Une Poussée prend le trésor (min(40 ; 15)) : repu tombe, hK reste 0 jusqu'à fin (Poussée), puis le puits
+// tire de nouveau et le trésor se remplit. Sans Poussée, le même cœur reste repu, puits éteint, sur la même fenêtre.
+test('J2-05 : le puits se rallume sur un cœur repu — éteint tant qu\'il est repu ; la Poussée vide le trésor, hK = 0 jusqu\'à fin, puis le puits tire et le trésor remonte ; sans Poussée, il reste éteint', () => {
+  const branche = pousse => {
+    const { monde, org } = sceneDisqueNourri({ graine: 1 }), H = org.etat.coeurs[0], c = H.cellule, phiC = org.P.phiCoeur[0];
+    while (H.repu[0] !== 1) { avancer(monde); assert.ok(monde.tic < 2000, 'le cœur devient repu'); }
+    for (let t = 0; t < 30; t++) avancer(monde);
+    assert.equal(H.repu[0], 1); assert.equal(H.tresor[0], 15, 'trésor au plafond de l\'acte I');
+    const n = appelerEpingle(monde, org, 1, 13, TYPE_GISEMENT);
+    if (pousse) {
+      exec(monde, { type: 'pousser', org: 1, epingle: n });
+      assert.deepEqual(refus(monde), []);
+      assert.equal(H.tresor[0], 0, 'min(40 ; 15) quitte le trésor');
+    }
+    const t0 = monde.tic, suite = [];
+    for (let t = 0; t < 120; t++) { avancer(monde); suite.push({ dt: monde.tic - t0, repu: H.repu[0], hK: monde.travail.hK[monde.pos[c]], phi: monde.phi[0][c], tresor: H.tresor[0] }); }
+    return { suite, phiC };
+  };
+  const sans = branche(false);
+  for (const e of sans.suite) assert.ok(e.repu === 1 && e.hK === 0, `sans Poussée, +${e.dt} : repu ${e.repu}, hK ${e.hK}`);
+  assert.ok(sans.suite.every(e => e.phi > sans.phiC), 'φ du cœur au-dessus de φC : le puits est éteint par repu seul');
+  const avec = branche(true);
+  for (const e of avec.suite) {
+    assert.equal(e.repu, 0, `avec Poussée, +${e.dt} : repu tombé`);
+    // (dt compte les tics après le avancer : le transport de +dt est celui du tic t0 + dt − 1, sous Poussée jusqu'à +60)
+    if (e.dt <= 60) assert.equal(e.hK, 0, `+${e.dt} : hK = 0 jusqu'à fin`);
+  }
+  const apres = avec.suite.filter(e => e.dt > 60 && e.phi > avec.phiC);
+  assert.ok(apres.length > 0 && apres.every(e => e.hK > 0), 'après fin, le puits tire dès que φ dépasse φC');
+  const fin = avec.suite.find(e => e.dt === 60), dernier = avec.suite[avec.suite.length - 1];
+  assert.ok(dernier.tresor > fin.tresor + 1, `le trésor se remplit de nouveau : ${fin.tresor} puis ${dernier.tresor}`);
+});
+
+// « Une Poussée d'Azur montre son épingle 60 tics avant » (J2-05 ; § 3.10.8 ; la décision et le télégraphe sont gardés par
+// rivale.test, J2-12 f) : au tic de la décision, le télégraphe est publié et rien n'est poussé (trésor, ligne et jeton
+// intacts) ; à tEffet = décision + 60, la Poussée part sur l'épingle montrée.
+test('J2-05 : une Poussée d\'Azur montre son épingle 60 tics avant — télégraphe à la décision, rien de poussé avant tEffet, la Poussée part à tEffet sur cette épingle', () => {
+  const monde = creerMonde({ largeur: 60, hauteur: 40, graine: 1, notions: ['poussee'] });
+  installerRegles(monde, { structures: false });
+  creerCorps(monde, { nom: 'joueur', joueur: true });
+  const azur = creerCorps(monde, { nom: 'azur' }); azur.etatJ2.souche = 2; azur.etatJ2.rivale = true;
+  for (let y = 10; y <= 14; y++) for (let x = 5; x <= 9; x++) naitre(monde, azur, y * monde.L + x, 1);
+  azur.etat.coeurs.push(nouveauCoeur(monde.K)); azur.etat.coeurs[0].cellule = 12 * monde.L + 7; azur.etat.coeurs[0].tresor[0] = 10;
+  poserGisement(monde, { x: 29, y: 12, rayon: 2, quantite: 10 });
+  const n = appelerEpingle(monde, azur, 29, 12, TYPE_GISEMENT);
+  const ligne = () => monde.etatJ2.poussees.find(x => x.org === azur.id && monde.tic < x.fin);
+  monde.tic = 4; const s = new Int32Array(8);
+  assert.equal(deciderRivale(monde, azur.id, s), G.poussee, 'Azur décide une Poussée');
+  assert.equal(s[3], n); assert.equal(s[4], 64, 'tEffet = décision + 60');
+  const tg = monde.evenements.find(e => e.type === 'telegraphe' && e.genre === G.poussee);
+  assert.ok(tg && tg.tic === 4 && tg.tEffet === 64, 'télégraphe au tic de la décision');
+  const t = azur.etatJ2.telegraphes.find(x => x.genre === G.poussee);
+  assert.deepEqual([t.x, t.y, t.cible], [29, 12, n], 'l\'épingle montrée est celle de la Poussée');
+  assert.equal(azur.etat.coeurs[0].tresor[0], 10, 'rien de pris au trésor avant tEffet');
+  assert.equal(ligne(), undefined, 'aucune ligne de Poussée avant tEffet');
+  assert.ok(!monde.evenements.some(e => e.type === 'poussee'), 'aucune Poussée publiée avant tEffet');
+  monde.evenements.length = 0; monde.tic = 64;
+  deciderRivale(monde, azur.id, s);
+  const p = monde.evenements.find(e => e.type === 'poussee' && e.org === azur.id);
+  assert.ok(p, `la Poussée part à tEffet : ${JSON.stringify(monde.evenements.map(e => e.type))}`);
+  assert.equal(p.epingle, n, 'sur l\'épingle montrée');
+  assert.equal(p.quantite, 10, 'min(40 ; trésor S)');
+  assert.equal(azur.etat.coeurs[0].tresor[0], 0);
+  assert.ok(ligne() && ligne().epingle === n && ligne().fin === 64 + 60, 'la ligne de Poussée court de tEffet à tEffet + 60');
 });
