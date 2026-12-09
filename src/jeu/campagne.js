@@ -19,7 +19,7 @@
 // Le conteneur PLSM 2 qui le porte est celui du lot C2 (sauvegarde.js, enregistrement.js).
 
 import { creerPartie, etatPartie, porteePartie, mondeDe } from './partie.js';
-import { hash32 } from '../logique/evolution/genome.js';
+import { hache } from '../logique/alea.js';
 
 /** Les lieux de l'acte I, dans l'ordre de textes/campagne.js. */
 export const LIEUX_ACTE_I = Object.freeze(['eveil', 'detour', 'contact', 'lampe']);
@@ -34,8 +34,14 @@ const verifierGraine = g => {
   if (!(Number.isInteger(g) && g >= 1 && g <= 0xffffffff)) throw new RangeError(`campagne : graine ${g} (un entier de 1 à 2^32 − 1)`);
 };
 
-/** La graine du lieu de rang `rang` : hash32(graine, rang) (§ 3.3) ; 1 si le hachage rend 0 (une graine vaut au moins 1). */
-export function graineDuLieu(graine, rang) { return hash32(graine, rang) || 1; }
+/** Le sel de la graine d'un lieu (« LIEU » en ASCII). */
+const SEL_LIEU = 0x4C494555;
+/**
+ * La graine du lieu de rang `rang` (§ 3.3) : hache(rang, hache(graine, SEL_LIEU)), la graine mélangée d'abord, puis le rang ;
+ * 1 si le hachage rend 0 (une graine vaut au moins 1). Décision 77 (b) : l'ancienne forme hash32(graine, rang) ne dépendait
+ * que de graine XOR rang ((1, 2), (2, 1) et (3, 0) rendaient la même graine).
+ */
+export function graineDuLieu(graine, rang) { return hache(rang, hache(graine, SEL_LIEU)) || 1; }
 
 function avecLieux(c, lieux) {
   Object.defineProperty(c, 'lieux', { value: lieux, enumerable: false, writable: true, configurable: true });
@@ -52,7 +58,7 @@ export function creerCampagne({ graine = 1, lieux = null } = {}) {
 }
 
 /**
- * La partie du lieu de rang : creerPartie(le lieu, { graine : hash32(graine, rang), porte }) ; null quand l'acte est fini
+ * La partie du lieu de rang : creerPartie(le lieu, { graine : graineDuLieu(graine, rang), porte }) ; null quand l'acte est fini
  * (rang 4).
  */
 export function partieDuLieu(campagne) {

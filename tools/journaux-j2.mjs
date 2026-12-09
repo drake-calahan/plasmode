@@ -12,7 +12,7 @@
 // - `matiere.ecartMax` : le plus grand |matiere(k) − matiere₀(k)| / max(1, |matiere₀(k)|) relevé à chaque seconde, pour
 //   chaque nutriment (seuil 1e-12, vérifié avant l'écriture).
 // Une campagne (j2-campagne-g<n>.json) joue Éveil puis Le détour, Premier contact et La lampe par leurs Scriptés
-// (campagne.js : graine du lieu hash32(graine, rang), état porté du lieu gagné), et s'arrête à la première défaite :
+// (campagne.js : graine du lieu graineDuLieu(graine, rang), état porté du lieu gagné), et s'arrête à la première défaite :
 //   { critere : 'J2-45', campagne : graine, lieux : [ le bloc d'un lieu, comme ci-dessus, sans critere ], rang, essais }.
 // Le rejeu (tests/journaux-j2.test.mjs) recrée chaque partie avec creerPartie(lieu, { graine, porte, journal }).
 import { writeFileSync } from 'node:fs';
