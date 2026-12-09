@@ -18,7 +18,13 @@ import {
   avancerPartie, etatPartie, empreintePartie, mondeDe, soumettreJoueur, instantanePartie,
 } from '../src/jeu/partie.js';
 import { matiere } from '../src/logique/monde.js';
-import { hash32 } from '../src/logique/evolution/genome.js';
+import { hache } from '../src/logique/alea.js';
+
+// Décision 77 (b) : la graine d'un lieu mélange ses deux arguments. Ancienne forme : hash32(graine, rang) || 1, qui ne
+// dépend que de graine XOR rang (graineDuLieu(1, 2) = graineDuLieu(2, 1) = graineDuLieu(3, 0)). Nouvelle forme :
+// hache(rang, hache(graine, SEL_LIEU)) || 1, le mélange de la graine d'abord, puis le rang.
+const SEL_LIEU = 0x4C494555;
+const graineAttendue = (g, r) => hache(r, hache(g, SEL_LIEU)) || 1;
 
 const lire = nom => JSON.parse(readFileSync(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8'));
 const LIEUX = Object.fromEntries(LIEUX_ACTE_I.map(n => [n, lire(n)]));
@@ -39,19 +45,32 @@ const porteFabrique = () => ({
   devoresAPorter: 1,
 });
 
-test('J2-37 : l\'ordre des lieux est celui de textes/campagne.js ; creerCampagne rend { rang, graine, porte, essais } ; la graine d\'un lieu vaut hash32(graine, rang)', () => {
+test('décision 77 (b) : graineDuLieu mélange ses deux arguments (aucune collision sur les graines 1 à 1 000 et les rangs 0 à 3)', () => {
+  assert.notEqual(graineDuLieu(1, 2), graineDuLieu(2, 1), '(1, 2) contre (2, 1)');
+  assert.notEqual(graineDuLieu(1, 2), graineDuLieu(3, 0), '(1, 2) contre (3, 0)');
+  for (let g = 1; g <= 3; g++) assert.notEqual(graineDuLieu(g, g), 1, `(${g}, ${g}) ne vaut pas 1`);
+  const vues = new Map();
+  for (let g = 1; g <= 1000; g++) for (let r = 0; r < 4; r++) {
+    const v = graineDuLieu(g, r);
+    assert.ok(Number.isInteger(v) && v >= 1 && v <= 0xffffffff, `(${g}, ${r}) : ${v}`);
+    assert.ok(!vues.has(v), `(${g}, ${r}) entre en collision avec ${vues.get(v)}`);
+    vues.set(v, `(${g}, ${r})`);
+  }
+});
+
+test('J2-37 : l\'ordre des lieux est celui de textes/campagne.js ; creerCampagne rend { rang, graine, porte, essais } ; la graine d\'un lieu vaut hache(rang, hache(graine, SEL_LIEU)) (décision 77 b ; avant : hash32(graine, rang))', () => {
   assert.deepEqual([...LIEUX_ACTE_I], CAMPAGNE.map(c => c.lieu));
   assert.deepEqual([...LIEUX_ACTE_I], ['eveil', 'detour', 'contact', 'lampe']);
   const c = creerCampagne({ graine: 5, lieux: LIEUX });
   assert.deepEqual(Object.keys(c), ['rang', 'graine', 'porte', 'essais']);
   assert.deepEqual({ ...c }, { rang: 0, graine: 5, porte: null, essais: 0 });
-  for (let r = 0; r < 4; r++) assert.equal(graineDuLieu(5, r), hash32(5, r) || 1, `rang ${r}`);
+  for (let r = 0; r < 4; r++) assert.equal(graineDuLieu(5, r), graineAttendue(5, r), `rang ${r}`);
   // la campagne avance par victoires, dans l'ordre ; après La lampe, plus de lieu
   const vus = [];
   for (let r = 0; r < 4; r++) {
     const P = partieDuLieu(c), s = instantanePartie(P);
     vus.push(s.lieu);
-    assert.equal(s.graine, hash32(5, r) || 1, `${s.lieu} : graine du lieu`);
+    assert.equal(s.graine, graineAttendue(5, r), `${s.lieu} : graine du lieu`);
     issue(P, 'gagne', 'objectif');
     finirLieu(c, P);
     assert.equal(c.rang, r + 1);
