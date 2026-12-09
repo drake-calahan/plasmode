@@ -1047,3 +1047,158 @@ fois, `timeout 175 nice -n 19 node --test --test-reporter=tap`, échecs = lignes
    la plus proche d'une structure ou d'un organisme ».
 5. **Ancrages d'Éveil** : la chronique du J1 a été recalée (décision 35) ; l'outil prend toutes les 300 tics. Proposition :
    prendre les tics de la chronique recalée (F1 300, F2 700, victoire 1 750) quand I8 fixera la liste.
+
+## Tâche 7, première partie (09/12) : vérification de Premier contact (§ 7.7, tâche 7 ; J2-32 préalable)
+
+Point de départ : j2 à e9931e6 (fin de la tâche 6). Portée : la première vérification de la tâche 7 seule (§ 0.5,
+décision 10 ; § 0.6, décision 21 ; § 0.7, décision 26 e ; § 0.14, décision 74 e) : les graines 1 à 5 de Premier contact
+jouées par l'expert puis par le novice, instants de l'entaille, de la coupe, de la merci ou de l'extinction publiés. La
+vérification de La lampe (seconde partie de la tâche 7) n'est pas jouée ici. **Verdict : manqué**, au directeur avant
+J2-32 ; rien n'est recalé.
+
+### Ce qui est fait
+
+| Point | État | Commit |
+|---|---|---|
+| Essais d'abord : tests/verif-contact.test.mjs (7 essais), souche neutre de tools/verif-contact.mjs | vus en échec (**7 sur 7**), commis avant le code | 2c85326 |
+| tools/verif-contact.mjs : relevé, verdict, partie jouée, ligne de commande | **fait**, 7 sur 7 | e4ffa5d |
+| Vérification jouée : graines 1 à 5, expert puis novice ; relevés publiés (docs/v2/j2/verif-contact-expert.jsonl, verif-contact-novice.jsonl) | **manquée** (voir Critères et Au directeur) | ff861ab |
+
+### Fichiers et API
+
+- `tools/verif-contact.mjs` (neuf) :
+  - `AUTOMATES_CONTACT` (gelé) : `{ expert: 10, novice: 1 }` (horizons, § 2.2) ; `GRAINES_CONTACT` : [1, 2, 3, 4, 5] ;
+    `lieuContact()` → l'objet de src/logique/lieux/contact.json.
+  - `nouveauReleve()` → `{ ticE, ticC, ticMerci, ticExtinction, ticEntaille, ticCoupe, ticContact, ticTraite (−1),
+    acte (null), azurMin (Infinity) }`.
+  - `suivreContact(r, monde, evs, azur = 2)` : après chaque tic, au tic joué (monde.tic − 1) : ticE quand
+    etatJ2.brecheE passe à 1, ticC quand etatJ2.brecheC passe à 1 (coupe.js) ; ticMerci au premier coeurAMerci dont
+    org est Azur et l'attaquant 1 ; ticExtinction quand Azur n'a plus de cellule ; hors verdict, la première entaille et
+    la première coupe du joueur sur Azur (dans la brèche ou non), le premier contactNoue, l'acte (devore ou epargne). Le
+    premier instant de chaque chose est gardé.
+  - `mercieAtteinte(r)` (merci, ou extinction : décision 26 e) ; `extinctionAvantMerci(r)`.
+  - `verdictContact(lignes)` → `{ passe, manques: [{ automate, graine, manque }], expert, novice }` (par automate :
+    `{ coupes, mercis, extinctions }`) ; RangeError sans les graines 1 à 5 de chaque automate, une fois chacune.
+    L'expert : coupe (ticC ≥ 0) et merci atteinte sur chaque graine ; le novice : coupe sur chaque graine, merci sur au
+    moins 3 des 5.
+  - `jouerContact({ graine, automate, duree = 7200, lieu })` → la ligne d'une partie : le lieu seul, graine n, sans état
+    porté ; l'organisme 1 joué par creerExpert(1, { horizon }) ; arrêt à l'issue ou à `duree` ; instants ci-dessus,
+    issue, cellules d'Azur (fin, minimum), du joueur, diagnostic des décisions (commandes jouées par type ; décisions où
+    une coupe d'un Pont d'Azur ou une Morsure était candidate et jouable, la meilleure V de chacune, par evaluerExpert),
+    empreinteFin, matière (écart relatif le plus grand, relevé toutes les 10 tics et à la fin), secondes.
+  - Ligne de commande : `nice -n 19 node tools/verif-contact.mjs --automate expert|novice [--graines 1-5] [--duree
+    7200] [--sortie f.jsonl]` ; `node tools/verif-contact.mjs --verdict f1.jsonl f2.jsonl` (une ligne par partie, puis le
+    verdict en JSON ; code de sortie 1 si manqué).
+- `tests/verif-contact.test.mjs` (neuf, 7 essais).
+- `docs/v2/j2/verif-contact-expert.jsonl`, `docs/v2/j2/verif-contact-novice.jsonl` (neufs) : les dix lignes.
+
+Aucun fichier de src/ n'est touché. Aucun état neuf : l'essai 7 joue le novice avec relevé et diagnostic et l'expert à
+l'horizon 1 seul, sans rien d'autre : même empreinte finale, même nombre de tics ; deux parties de l'outil sont égales
+champ pour champ (hors durée de calcul). L'outil joue hors du tic : rien n'est ajouté au tic du monde, donc aucune
+allocation par tic. Matière : écart relatif au plus **3,64e-15** sur les dix parties (≤ 1e-12).
+
+### Essais vus en échec
+
+- À 2c85326 (souche neutre) : **7 échecs sur 7** (`timeout 175 nice -n 19 node --test tests/verif-contact.test.mjs`).
+- Après (e4ffa5d) : **7 sur 7**, même commande.
+- Mutations (copie extraite, restaurée ensuite) : merci comptée sans l'extinction (`mercieAtteinte` sur ticMerci seul) :
+  **2** essais tombent ; ticC levé par le drapeau E : **1** essai tombe. La mutation « merci sans le test de
+  l'attaquant » ne fait tomber aucun essai : elle est équivalente à Premier contact (une merci sur un cœur d'Azur ne peut
+  venir que du joueur, seul autre organisme) ; voir Écarts, 3.
+
+### Critères
+
+Les dix parties, graines 1 à 5 (le lieu seul, `creerPartie(contact, { graine: n })`), instants en tics joués (−1 : jamais) :
+
+| Automate | Graine | E (entaille de la brèche) | C (coupe de la brèche) | Merci | Extinction d'Azur | Issue | Azur fin (min) | Contact noué | Autres |
+|---|---|---|---|---|---|---|---|---|---|
+| expert | 1 | −1 | −1 | −1 | −1 | perdu, fin datée, 7 199 | 11 (11) | 891 | 97 décisions « rien » sur 119 ; Morsure candidate 46 fois, V max −107,3 ; aucune coupe candidate |
+| expert | 2 | −1 | −1 | −1 | −1 | perdu, fin datée, 7 199 | 38 (38) | −1 | une coupe d'Azur hors de la brèche au tic 3 300 (V 32,8), seule fois où une coupe est candidate |
+| expert | 3 | −1 | −1 | −1 | −1 | perdu, plus de cœur, 6 733 | 80 (40) | 861 | Morsure candidate 9 fois, V max −106,9 |
+| expert | 4 | −1 | −1 | −1 | −1 | perdu, fin datée, 7 199 | 40 (39) | −1 | ni coupe ni Morsure candidate |
+| expert | 5 | −1 | −1 | −1 | **5 081** | **gagné**, 5 090 | 0 | 951 | victoire par l'extinction d'Azur ; Morsure candidate 11 fois, V max −108,8 |
+| novice | 1 à 5 | idem | idem | idem | idem (5 081 à la graine 5) | idem | idem | idem | **mêmes parties que l'expert** : même empreinte finale sur chaque graine (1 765 297 636, 921 558 070, 740 405 254, 1 901 172 264, 2 588 321 497) ; V des Morsures à un dixième (−10,7…) et de la coupe 28,5 |
+
+| Critère | Valeur | Seuil | Charge | Commande |
+|---|---|---|---|---|
+| Expert : coupe le pont de la brèche (C à 1) sur chaque graine | **0 sur 5** | 5 sur 5 | sous charge, 2,66 à 2,96 ; 9,4 à 11,3 s par partie | `nice -n 19 node tools/verif-contact.mjs --automate expert --graines g-g --sortie docs/v2/j2/verif-contact-expert.jsonl` (g = 1 à 5) |
+| Expert : merci atteinte (ou extinction) avant 7 200 sur chaque graine | **1 sur 5** (graine 5, extinction au tic 5 081, aucune merci) | 5 sur 5 | idem | idem |
+| Novice : coupe sur chaque graine | **0 sur 5** | 5 sur 5 | sous charge, 2,91 à 4,84 ; 7,5 à 10,9 s | `… --automate novice … --sortie docs/v2/j2/verif-contact-novice.jsonl` |
+| Novice : merci atteinte sur au moins 3 des 5 | **1 sur 5** (graine 5, extinction) | ≥ 3 | idem | idem |
+| Verdict (décision 21) | **manqué** : 15 manques nommés | aucun manque | — | `node tools/verif-contact.mjs --verdict docs/v2/j2/verif-contact-expert.jsonl docs/v2/j2/verif-contact-novice.jsonl` (code de sortie 1) |
+| Matière des dix parties | au plus 3,64e-15 | ≤ 1e-12 | — | champ `matiere.ecartMax` des relevés |
+
+Mesures de diagnostic, hors verdict (scripts du bloc-notes, non commis ; expert, horizon 10) :
+
+- **Le lien d'Azur dans la brèche n'est presque jamais un Pont** : relevé toutes les 600 tics (graines 1 et 3), Azur tient
+  5 à 10 cellules du rectangle de la brèche jusqu'à 4 800 (graine 1) ou 6 600 (graine 3), rangées dans un **Tronc** ; un
+  Pont d'Azur n'existe qu'au relevé du tic 1 200 des deux graines. Les cellules de la brèche ne sont révélées au joueur
+  qu'à partir de 6 000 (graine 1 : 9 sur 15) et de 4 200 (graine 3 : 2 sur 15). Or le candidat « couper étranger » de
+  l'expert (§ 2.2) et l'étape 4 du Scripté (§ 4.4) ne visent qu'un **Pont visible** : la coupe de la brèche n'est
+  jamais proposée.
+- **L'expert ne mord jamais** : la Morsure, candidate et jouable de 9 à 46 décisions par partie (graines 1, 3 et 5), vaut
+  au mieux V ≈ −107 à l'horizon 10 (prix 50 + 3 × 2 × 10 = 110 S, gain ΔR = g_V + g_R de quelques S, ΔA nul) ; « rien »
+  (V = 0) l'emporte. La merci (6 pas de contact de suite où une voisine du cœur perd) n'est donc jamais préparée.
+- **Le Scripté non plus** : ses journaux de graines 1 à 3 (tests/donnees/j2-contact-g1..3.json, tâche 5), rejoués avec
+  suivreContact : E, C et merci jamais ; graine 1 gagnée par l'extinction d'Azur (5 424, lieuGagne 5 430) ; graine 2
+  perdue (plus de cellule, 4 819) ; graine 3 perdue (fin datée).
+
+### npm test et npm run verifier
+
+Même méthode que les tâches 0 à 6 (`git archive <sha> | tar -x`, 48 tranches par rang de fichier modulo 48, deux à la
+fois, `timeout 175 nice -n 19 node --test --test-reporter=tap`, échecs = lignes `^not ok` sans numéro, triées).
+
+- **Avant** (e9931e6, sous charge 0,29 à 5,15) : **1 285 essais, 1 279 réussis, 6 échecs**, 0 sauté, 0 à faire,
+  0 annulé ; tranches de 2 à 149 s.
+- **Après** (ff861ab, le dernier commit avant ce rapport ; le commit du rapport ne touche que lot-l.md ; sous charge 1,45
+  à 5,01) : **1 292 essais, 1 286 réussis, 6 échecs**, 0 sauté, 0 à faire, 0 annulé ; tranches de 3 à 146 s. Les 7
+  essais de plus sont ceux de tests/verif-contact.test.mjs, verts.
+- Liste des échecs **identique nom pour nom** (`diff` vide) : les 6 de la dette nommée (coupe de tronc contournée, coupe
+  d'une vraie boucle, exploration clairsemée, famine graines 1 à 5, famine graines 1 à 20, trésor à deux nutriments).
+  Aucun échec ajouté.
+
+`npm run verifier` (à ff861ab) : « vérification : 173 fichiers, syntaxe correcte ».
+
+### Écarts
+
+1. **Fichiers en plus** : tools/verif-contact.mjs, tests/verif-contact.test.mjs et les deux relevés
+   docs/v2/j2/verif-contact-*.jsonl ne sont pas dans la liste des fichiers du § 7.7 ; la tâche 7 demande des
+   vérifications « publiées » sans nommer d'outil. tools/arene.mjs n'est pas touché (sa tâche est la 8).
+2. **« Instant de la coupe »** pris comme le drapeau C à 1 (le second coup qui ôte une arête d'Azur dans le rectangle de
+   la brèche, § 3.10.3 point 5), comme J2-32 l'écrit ; la première coupe du joueur sur Azur ailleurs (graine 2, tic
+   3 300) est publiée à part (ticCoupe) et ne compte pas. Instants en tics joués (le tic où la chose arrive).
+3. **Mutation équivalente** : l'essai du relevé ne distingue pas « merci donnée par le joueur » de « merci sur Azur par un
+   autre organisme », qui n'existe pas à Premier contact (deux organismes) ; aucun essai n'est ajouté après le code.
+4. Le diagnostic des décisions (evaluerExpert appelé une fois de plus à chaque fin de pouls) double le coût des
+   décisions dans l'outil, pas dans la partie ; il ne change pas la partie (essai 7).
+
+### Au directeur
+
+1. **La vérification de Premier contact est manquée, entièrement** (décision 21 ; décision 74 e) : l'expert et le
+   novice ne coupent la brèche sur aucune graine (0 sur 5) et ne mettent jamais Azur à merci ; la seule « merci
+   atteinte » est l'extinction d'Azur à la graine 5 (tic 5 081, victoire au tic 5 090). E n'est jamais levé non plus.
+   Rien n'est recalé : J2-32 et les batteries de Premier contact attendent l'arbitrage. Les mesures disent trois causes,
+   chacune hors de ce que la tâche 7 permet de changer :
+   - (a) **pas de Pont à couper** : le lien d'Azur dans la brèche est rangé en Tronc presque tout le temps (un Pont
+     n'apparaît qu'au relevé du tic 1 200), et la brèche n'est révélée au joueur que tard (4 200 à 6 000) ; or l'expert
+     (§ 2.2) et le Scripté (§ 4.4, étape 4) ne coupent qu'un Pont visible. Proposition : que le candidat « couper
+     étranger » de l'expert et l'étape 4 du Scripté visent aussi le squelette d'Azur qui traverse le rectangle `breche`
+     de l'objectif (Pont ou Tronc), à la puce ou au milieu du rectangle, sous la même règle d'acceptation (§ 3.10.3) ;
+     ou bien que les données du lieu fassent du lien de la brèche un Pont (par exemple A1 et A2 plus loin, que le fil
+     soit plus long), ce qui touche J2-32 par le repli « données du lieu » du § 2.4.
+   - (b) **l'expert ne mord jamais** : V d'une Morsure ≈ −107 S à l'horizon 10 (prix 50 + 60 S pour un gain de quelques
+     S, ΔA nul tant que la merci ne compte pas) ; « rien » gagne. Proposition : soit régler les constantes de l'expert
+     (§ 2.2 le permet au lot L avant les batteries, chaque changement publié : prix de la Morsure, ou ΔA qui compte le
+     pas de merci vers m/6), soit que le directeur le fasse ; je ne l'ai pas fait, la tâche le renvoyant au directeur.
+   - (c) **le Scripté ne coupe pas non plus** (journaux de graines 1 à 3) : sa victoire de la graine 1 (J2-38, 5 430)
+     vient de l'extinction d'Azur, non de la merci. La chronique de Premier contact (4:00, 4:30, 7:00, 8:00) n'est donc
+     jouée par aucun automate. Proposition : rejouer cette vérification et J2-38 sur Premier contact après l'arbitrage
+     de (a) et (b).
+2. **Le novice joue les mêmes parties que l'expert** sur les 5 graines (même empreinte finale) : à l'horizon H, ΔR, ΔE et
+   prix sont pris à H/10 (Choix de la tâche 4) et ΔA est nul ici, donc l'ordre des candidats ne change pas. Les bandes
+   de J2-32 (novice 50 à 80 %, expert au moins 90 %) ne peuvent pas se séparer ainsi. Proposition : trancher la forme du
+   novice (par exemple ΔA estimé à 1 pouls mais ΔR, ΔE et prix à leur valeur sur 10 pouls, ou l'inverse), avant J2-32.
+3. **Azur s'affaiblit seule** : à la graine 1 elle passe de 97 cellules (1 200) à 11 (7 200) sans être mordue ; à la
+   graine 5 et dans le journal du Scripté de graine 1 elle s'éteint (5 081, 5 424). Proposition : le noter pour la
+   bande de Premier contact (une victoire par extinction sans jeu de contact compte comme merci par la décision 26 e) et
+   le relire avec le revenu d'Azur par la brèche quand (a) sera tranché.
