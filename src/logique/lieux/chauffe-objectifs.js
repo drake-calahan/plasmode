@@ -38,9 +38,13 @@ export function chaufferObjectifs() {
   ];
   const mondes = [];
   for (const objectif of types) for (const g of [0, 1]) mondes.push(chargerLieu(lieu(objectif(g)), { graine: 5 }));
+  // (le premier tronc tenu pour déjà vu : chercherPremierTronc, qui lit les événements du tic, ne tourne pas ici ; joué
+  // sans événement, il se compilait sans rien savoir d'eux et se désoptimisait vers le tic 1 000 de la scène contact,
+  // J2-43 b ; la chauffe du corps le chauffe sur de vrais événements)
   // (et un monde fait à la main, sans lieu chargé, comme ceux des chauffes du corps et des essais : sans lui, le premier
   // de ces mondes qui passe ensuite par l'étape désoptimisait debits, recompilé vers le tic 500 de la partie suivante)
   mondes.push(sceneMain());
+  for (const monde of mondes) monde.etat.lieu.premierTronc = 1;
   // (les scènes tic par tic, toutes ensemble : le code se compile après avoir vu chaque forme d'objectif)
   for (let t = 0; t < CHAUFFE_TICS; t++) for (const monde of mondes) jouer(monde, t);
   compte.scenes = mondes.length; compte.tics = CHAUFFE_TICS * mondes.length;

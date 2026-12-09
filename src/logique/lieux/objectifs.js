@@ -382,6 +382,7 @@ function avancementDuel(monde, o, ajoutO, ajoutAutres) {
  * drapeaux E et C de la brèche (rivale). Les cellules des autres organismes ne bloquent que là où o les voit.
  */
 export function estimerAvancement(lieu, etat, commande, H) {
+  if (etat === null || etat === undefined) return 0;   // (sans monde : la valeur neutre, frontiere.test.mjs)
   const monde = etat, L0 = monde.etat.lieu ?? null, L = lieu ?? L0;
   const ob = L !== null ? L.objectif : null;
   if (ob === null || ob === undefined) return 0;
