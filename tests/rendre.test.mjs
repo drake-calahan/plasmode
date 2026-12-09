@@ -182,15 +182,29 @@ test('J2-06 : la même règle, sans mort, rend 0,8 × (1 − (1 − dt/τM)^n) d
   assert.ok(Math.abs(part - 0.8 * (1 - DECROIT ** 150)) <= 1e-12, `part ${part}`);
 });
 
-test('J2-06 : aperçu de Rétracter — cellules, matière de la branche aval (S), 0,8 et 0,6 × (1 − e^−3) de cette matière ; rien pour une structure refusée', () => {
+// Essai refondu après la contre-épreuve du lot corps (défaut 10), selon la décision 54 : la résorption de l'aperçu se tire
+// de tauTissu, comme le seuil de J2-06 (0,6 × (1 − e^(−18/τ)), 180 tics de 0,1 s ; τ = 10 s : ≈ 0,50 de la matière).
+// L'essai d'avant, « J2-06 : aperçu de Rétracter — cellules, matière de la branche aval (S), 0,8 et 0,6 × (1 − e^−3) de
+// cette matière ; rien pour une structure refusée », figeait 0,6 × (1 − e^−3) ≈ 0,57 (τ = 6 s), que la simulation ne
+// suit plus. La part de Rétracter, 0,8 × (1 − e^−3) (τM = 6 s), ne change pas.
+test('J2-06 : aperçu de Rétracter — cellules, matière de la branche aval (S), 0,8 × (1 − e^−3) et 0,6 × (1 − e^(−18/tauTissu)) de cette matière (décision 54) ; rien pour une structure refusée', () => {
   const d = dessin({ rallonge: true }), m = d.monde, comp = d.org.P.composition[0];
   for (const [a, i] of d.rallonge.entries()) m.m[i] = 0.5 + 0.1 * a;
   const sortie = new Float64Array(4);
   assert.equal(apercuRendre(m, 1, 'VD1', sortie), true);
   const cellules = [...d.empreinte, ...d.rallonge], M = comp * cellules.reduce((s, i) => s + m.m[i], 0), f = 1 - Math.exp(-3);
+  assert.equal(d.org.P.tauTissu, 10, 'tauTissu du J1 : 10 s');
+  const fT = tau => 1 - Math.exp(-18 / tau);
   assert.equal(sortie[0], cellules.length);
   assert.ok(Math.abs(sortie[1] - M) <= 1e-12, `matière ${sortie[1]} attendue ${M}`);
-  assert.ok(Math.abs(sortie[2] - 0.8 * f * M) <= 1e-12); assert.ok(Math.abs(sortie[3] - 0.6 * f * M) <= 1e-12);
+  assert.ok(Math.abs(sortie[2] - 0.8 * f * M) <= 1e-12);
+  assert.ok(Math.abs(sortie[3] - 0.6 * fT(10) * M) <= 1e-12, `résorption ${sortie[3] / M} de la matière, attendue ${0.6 * fT(10)}`);
+  // la part suit tauTissu de l'organisme : à 6 s, l'ancienne 0,6 × (1 − e^−3) ; à 20 s, 0,6 × (1 − e^−0,9)
+  for (const tau of [6, 20]) {
+    d.org.P.tauTissu = tau; apercuRendre(m, 1, 'VD1', sortie);
+    assert.ok(Math.abs(sortie[3] - 0.6 * fT(tau) * M) <= 1e-12, `tauTissu ${tau} : ${sortie[3] / M}`);
+  }
+  d.org.P.tauTissu = 10;
   assert.ok(rendues(m).length === 0, 'l\'aperçu ne rend rien');
   const avant = sansEv(m);
   for (const s of ['VD99', null]) { sortie.fill(7); assert.equal(apercuRendre(m, 1, s, sortie), false); assert.ok(sortie.every(v => v === 0)); }
