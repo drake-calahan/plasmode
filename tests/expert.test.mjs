@@ -68,7 +68,7 @@ test('expert, candidats : rien d\'abord, puis rangés par code de commande et in
       { x: 30, y: 4 },                    // F3 révélé, libre
       { x: 30, y: 16 },                   // F4 révélé, épinglé
       { x: 40, y: 4, quantite: 0 },       // F5 révélé, vide
-      { x: 50, y: 15, quantite: 300 },    // F6 caché (sa tache se montre)
+      { x: 50, y: 10, quantite: 300 },    // F6 caché (sa tache se montre)
     ],
     reveles: [1, 2, 3, 4, 5],
     autre: { x0: 8, x1: 12, y0: 8, y1: 12, cx: 11, cy: 10 },
@@ -83,10 +83,10 @@ test('expert, candidats : rien d\'abord, puis rangés par code de commande et in
   const de = type => L.filter(c => c.commande && c.commande.type === type).map(c => c.commande);
   // appeler : F2 et F3 en leur centre (typeAppel gisement), la tache de F6 (etendue) ; ni F1 (tenu), ni F4 (épinglé), ni F5 (vide)
   const ap = de('appeler');
-  assert.deepEqual(ap.filter(c => c.typeAppel === 'gisement').map(c => [c.x, c.y]), [[20, 10], [30, 4]]);
+  assert.deepEqual(ap.filter(c => c.typeAppel === 'gisement').map(c => [c.x, c.y]), [[30, 4], [20, 10]], 'par indice de cible');
   const et = ap.filter(c => c.typeAppel === 'etendue');
   assert.equal(et.length, 1, 'une tache : celle de F6');
-  assert.ok(Math.hypot(et[0].x - 50, et[0].y - 15) <= 6 + 1e-9, 'la tache de F6 est centrée à ≤ 6 de son gisement');
+  assert.ok(Math.hypot(et[0].x - 50, et[0].y - 10) <= 6 + 1e-9, 'la tache de F6 est centrée à ≤ 6 de son gisement');
   for (const c of ap) assert.equal(c.org, 1);
   assert.equal(de('remplacer').length, 0, 'un jeton libre : aucun remplacer');
   assert.deepEqual(de('rappeler').map(c => c.epingle), [n4]);

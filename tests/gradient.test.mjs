@@ -41,7 +41,7 @@ test('aléatoire : un geste toutes les 10 s (tics 0, 100, 200…), un Appel (ou 
   assert.equal(GESTE_ALEATOIRE, 100);
   const P = creerPartie(lieu('detour'), { graine: 1 }), A = creerAleatoire(1, { graine: 5 });
   const D = decisions(P, A, 1000);
-  assert.deepEqual(D.map(d => d.tic), [0, 100, 200, 300, 400, 500, 600, 700, 800, 900]);
+  assert.deepEqual(D.map(d => d.tic), [0, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000]);
   let n = 0;
   for (const d of D) {
     if (d.commande === null) { assert.equal(d.cibles.length, 0, `tic ${d.tic} : rien, alors que des cibles sont visibles`); continue; }
@@ -84,7 +84,7 @@ test('aléatoire : les cibles visibles sont les centres des gisements révélés
 
 /**
  * Scène G : maille 40 × 20 ; le joueur en x 3..7, y 8..12, cœur en (5, 10) ; F1 (5, 10) sous le corps (centre occupé),
- * F2 (9, 10) de rayon 2, que le corps touche (tenu en partie, centre libre), F3 (20, 10), F4 (30, 4) vide, F5 (30, 16)
+ * F2 (9, 10) de rayon 2, que le corps touche (tenu en partie, centre libre), F3 (20, 10), F4 (30, 4) vide, F5 (30, 12)
  * caché ; tout le reste révélé.
  */
 function sceneG() {
@@ -92,7 +92,7 @@ function sceneG() {
   const monde = creerMonde({ largeur: W, hauteur: H, graine: 3, notions: ['appel', 'cran', 'poussee', 'rendre'] });
   installerRegles(monde, { structures: false });
   monde.etat.acte = 1;
-  const G = [[5, 10, 1, 100], [9, 10, 2, 100], [20, 10, 1, 100], [30, 4, 1, 0], [30, 16, 1, 300]];
+  const G = [[5, 10, 1, 100], [9, 10, 2, 100], [20, 10, 1, 100], [30, 4, 1, 0], [30, 12, 1, 300]];
   const nums = G.map(([x, y, rayon, quantite]) => poserGisement(monde, { k: 0, x, y, rayon, quantite, richesse: 1.5, odorat: 6 }));
   const a = creerCorps(monde, { nom: 'joueur', joueur: true, surcharges: { gExploratrice: 0 } });
   for (let y = 8; y <= 12; y++) for (let x = 3; x <= 7; x++) { const i = y * W + x; naitre(monde, a, i, 1); monde.phi[0][i] = 0.5; }
