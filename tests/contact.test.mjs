@@ -246,10 +246,16 @@ test('J2-01 e : naissance disputée — la cellule va au plus grand min_k chanti
 });
 
 test('J2-01 f : « tombe dans N pouls » (champ 21) vaut ceil(m/(6·kC·(N − R))) à chaque pas de contact ; 255 au contact sans perte ; 0 ailleurs', () => {
-  const { monde, orgs } = sceneContact({ graine: 2 });
+  // (décision 71, essai refondu : « l'affichage suit la règle : tombe dans N pouls = ceil(paroi_j·m_j/(6·kC·(N_j − R_j))) ».
+  // Ancien : sceneContact({ graine: 2 }), parois égales, attendu ceil(m/(6·CONTACT.kC·(N − R))), kC la constante du cahier.
+  // Nouveau : la même scène, paroi du corps 2 à 1,5 (celle de la Chitineuse, pour que la paroi se voie), attendu
+  // ceil(paroi_j^e·m_j/(6·kC·(N_j − R_j))), kC et e (REGLAGE_CONTACT.paroiPerte, 1 pour la forme de la décision 71) ceux
+  // du jeu, paroi_j celle de l'organisme de j avant le pas ; et des cellules qui perdent de chaque paroi. Nom inchangé.)
+  const { monde, orgs } = sceneContact({ graine: 2, paroi: [1, 1.5] });
   const x = monde.etapes.find(s => s.nom === 'contacts'), f = x.fonction;
-  let mAvant = null, pas = 0, perdants = 0, tenants = 0;
-  x.fonction = m => { mAvant = m.m.slice(); f(m); };
+  let mAvant = null, pAvant = null, pas = 0, perdants = 0, tenants = 0;
+  const perdantsParoi = [0, 0, 0];
+  x.fonction = m => { mAvant = m.m.slice(); pAvant = m.proprio.slice(); f(m); };
   for (let t = 0; t < 1200; t++) {
     avancer(monde);
     if (monde.tic % 10 !== 2 || mAvant === null) continue;
@@ -262,13 +268,16 @@ test('J2-01 f : « tombe dans N pouls » (champ 21) vaut ceil(m/(6·kC·(N − R
       if (c === 0) { assert.ok(!(etrangere && p !== 0), `tic ${monde.tic}, cellule ${i} au contact sans champ 21`); continue; }
       auContact++;
       if (Np > R) {
-        const attendu = Math.min(254, Math.ceil(mAvant[i] / (6 * CONTACT.kC * (Np - R))));
-        assert.equal(c, attendu, `tic ${monde.tic}, cellule ${i} : N ${Np}, R ${R}, m ${mAvant[i]}`); perdants++;
+        const paroi = monde.organismes[pAvant[i]].etatJ2.paroi;
+        const attendu = Math.min(254, Math.ceil(paroi ** REGLAGE_CONTACT.paroiPerte * mAvant[i] / (6 * REGLAGE_CONTACT.kC * (Np - R))));
+        assert.equal(c, attendu, `tic ${monde.tic}, cellule ${i} : N ${Np}, R ${R}, m ${mAvant[i]}, paroi ${paroi}`); perdants++; perdantsParoi[pAvant[i]]++;
       } else { assert.equal(c, 255, `tic ${monde.tic}, cellule ${i} : au contact sans perte`); tenants++; }
     }
     if (auContact > 0) pas++;
   }
   assert.ok(pas > 10 && perdants > 0 && tenants > 0, `pas ${pas}, cellules qui perdent ${perdants}, qui tiennent ${tenants}`);
+  assert.ok(perdantsParoi[1] > 0 && perdantsParoi[2] > 0, `des cellules qui perdent à chaque paroi (1 : ${perdantsParoi[1]}, 1,5 : ${perdantsParoi[2]})`);
+  assert.ok(REGLAGE_CONTACT.paroiPerte >= 1, 'la paroi divise la perte en jeu (décision 71)');
   void orgs;
 });
 
@@ -818,4 +827,97 @@ test('duelMiroir, décision 66 : l\'option nourri pose 230 S par cellule sous ch
   const P = creerPartie({ scene: 'duelMiroir', nourri: true }, { graine: 1 }), m = mondeDe(P);
   assert.deepEqual(fiches(m), fn, 'creerPartie : les gisements de la scène nourrie');
   assert.deepEqual(fiches(mondeDe(creerPartie({ scene: 'duelMiroir' }, { graine: 1 }))), fb, 'creerPartie sans l\'option : la scène du cahier');
+});
+
+// ---------------------------------------------------------------- décisions 71 et 72 (§ 0.13 du cahier du jalon 2)
+// Décision 71 : la perte du contact se divise par la paroi, Δm_j = min(m_j ; kC·max(0 ; N_j − R_j)/paroi_j), la tenue
+// R_j restant r0·m_j·paroi_j·(0,5 + s_j) ; si aucun point de la grille ne tient le rapport 1,5 de J2-02 a, la perte se
+// divise par paroi². L'exposant est REGLAGE_CONTACT.paroiPerte (0 : la forme d'avant, gardée pour rejouer les grilles
+// d55 et d68 ; 1 : la décision 71 ; 2 : son repli paroi²) ; en jeu, 1 ou 2.
+test('décision 71 : la perte se divise par la paroi (exposant REGLAGE_CONTACT.paroiPerte, 1 ou 2 en jeu) : Δm_j = min(m_j ; kC·max(0 ; N_j − R_j)/paroi_j^e), la tenue restant r0·m_j·paroi_j·(0,5 + s_j) ; les morts suivent ; la matière reste exacte', () => {
+  assert.ok(REGLAGE_CONTACT.paroiPerte === 1 || REGLAGE_CONTACT.paroiPerte === 2, `la forme de la décision 71 en jeu (paroiPerte ${REGLAGE_CONTACT.paroiPerte})`);
+  const garde = { ...REGLAGE_CONTACT };
+  try {
+    // (constantes fixées pour que la perte reste sous m : le cas fabriqué éprouve la forme, non l'échelle adoptée)
+    Object.assign(REGLAGE_CONTACT, { r0: 1, kC: 0.1, force: 0, mordant: 1 });
+    for (const e of [0, 1, 2]) {
+      REGLAGE_CONTACT.paroiPerte = e;
+      // l'état fabriqué miroir ; l'organisme 2 ne mord pas (livre nul) et porte la paroi de la Chitineuse
+      const s = miroirContact(), [a, b] = s.orgs, monde = s.monde;
+      b.etatJ2.paroi = 1.5; b.livre.fill(0);
+      // (la pression de l'organisme 1 ramenée au cinquième, pour que des cellules mordues survivent au pas)
+      for (let i = 0; i < a.livre.length; i++) a.livre[i] *= 0.2;
+      const mAvant = monde.m.slice(), pAvant = monde.proprio.slice(), mMort = b.P.mMort, M0 = matiere(monde, 0);
+      etapeContacts(monde);
+      assert.ok(Math.abs(matiere(monde, 0) - M0) <= 1e-12 * M0, `e = ${e} : matière exacte`);
+      let survivantes = 0, mortes = 0;
+      for (let j = 0; j < monde.N; j++) {
+        if (pAvant[j] !== b.id) continue;
+        const Np = monde.contactPression[j], R = monde.contactTenue[j];
+        if (!(Np > R)) continue;
+        // la tenue : r0·m·paroi·(0,5 + s), moitié en diastole ; s ∈ [0 ; 1]
+        const q = R / (mAvant[j] * 1.5);
+        assert.ok(q >= 0.25 - 1e-12 && q <= 1.5 + 1e-12, `e = ${e}, cellule ${j} : tenue ${R} pour m ${mAvant[j]} et paroi 1,5`);
+        const dm = Math.min(mAvant[j], 0.1 * (Np - R) / 1.5 ** e);
+        if (mAvant[j] - dm <= mMort) { mortes++; assert.notEqual(monde.proprio[j], b.id, `e = ${e}, cellule ${j} : morte`); continue; }
+        survivantes++;
+        assert.equal(monde.proprio[j], b.id, `e = ${e}, cellule ${j} : vivante`);
+        assert.ok(Math.abs(monde.m[j] - (mAvant[j] - dm)) <= 1e-12, `e = ${e}, cellule ${j} : m ${monde.m[j]} pour ${mAvant[j] - dm}`);
+      }
+      assert.ok(survivantes >= 3, `e = ${e} : cellules mordues qui survivent (${survivantes}, mortes ${mortes})`);
+      assert.ok(b.etatJ2.contact.cede[0] > 0 && a.etatJ2.contact.recu[0] > 0, `e = ${e} : le pas a transféré`);
+    }
+  } finally { Object.assign(REGLAGE_CONTACT, garde); }
+});
+
+// Décision 71 : « l'affichage suit la règle : « tombe dans N pouls » = ceil(paroi_j·m_j/(6·kC·(N_j − R_j))) ; J2-01 f est
+// refondé sur cette formule ». Voir l'essai J2-01 f refondu, plus haut ; celui-ci garde la formule sous chaque exposant.
+test('décision 71 : « tombe dans N pouls » (champ 21) vaut ceil(paroi_j^e·m_j/(6·kC·(N_j − R_j))) sous chaque exposant e de la paroi', () => {
+  const garde = { ...REGLAGE_CONTACT };
+  try {
+    Object.assign(REGLAGE_CONTACT, { r0: 1, kC: 0.1, force: 0, mordant: 1 });
+    for (const e of [0, 1, 2]) {
+      REGLAGE_CONTACT.paroiPerte = e;
+      const s = miroirContact(), [a, b] = s.orgs, monde = s.monde;
+      b.etatJ2.paroi = 1.5; b.livre.fill(0);
+      // (la pression de l'organisme 1 ramenée au cinquième, pour que des cellules mordues survivent au pas)
+      for (let i = 0; i < a.livre.length; i++) a.livre[i] *= 0.2;
+      const mAvant = monde.m.slice(), pAvant = monde.proprio.slice();
+      etapeContacts(monde);
+      let vus = 0;
+      for (let j = 0; j < monde.N; j++) {
+        if (pAvant[j] !== b.id) continue;
+        const Np = monde.contactPression[j], R = monde.contactTenue[j];
+        if (!(Np > R)) continue;
+        vus++;
+        assert.equal(monde.contactN[j], Math.min(254, Math.ceil(1.5 ** e * mAvant[j] / (6 * 0.1 * (Np - R)))), `e = ${e}, cellule ${j}`);
+      }
+      assert.ok(vus >= 3, `e = ${e} : cellules qui perdent (${vus})`);
+    }
+  } finally { Object.assign(REGLAGE_CONTACT, garde); }
+});
+
+// Défaut 23 de la contre-épreuve du lot corps (décision 72) : la veine tenue jusqu'au front (option veineFront) s'arrête au
+// front : aucune arête dont une cellule n'est pas au corps 2 ne reçoit le calibre tenu, à aucun tic (la mutation N6,
+// « l'arête écrite avant le test d'arrêt », fait déborder la veine d'une arête au-delà du front).
+test('décision 72, défaut 23 : la veine tenue (veineFront) s\'arrête au front — aucune arête hors du corps 2 ne reçoit le calibre, à aucun tic', () => {
+  const D = 400, L = W;
+  for (const [graine, attaque, morsure] of [[1, 1, [1, 0]], [2, 1, [1, 0]], [1, 2, [0, 1]]]) {
+    const { monde } = sceneContact({ graine, veine: D, tenirVeine: true, veineFront: true, morsure, attaque, couloir: true });
+    let tenues = 0, horsCorps = 0;
+    for (let t = 0; t < 1500; t++) {
+      avancer(monde); monde.evenements.length = 0;
+      for (let y = 8; y <= 12; y++) for (let x = 0; x < L - 1; x++) {
+        const i = y * L + x;
+        for (let k = 0; k < 4; k++) {
+          if (monde.D[4 * i + k] !== D) continue;
+          const j = i + (k === 0 ? 1 : k === 1 ? L : k === 2 ? L + 1 : L - 1);
+          assert.ok(monde.proprio[i] === 2 && monde.proprio[j] === 2, `graine ${graine}, attaque ${attaque}, tic ${monde.tic} : l'arête ${k} de (${x}, ${y}) tient ${D} hors du corps 2 (${monde.proprio[i]}, ${monde.proprio[j]})`);
+          tenues++;
+        }
+        if (monde.proprio[10 * L + x] !== 2 && monde.proprio[10 * L + x + 1] === 2) horsCorps++;
+      }
+    }
+    assert.ok(tenues > 0 && horsCorps > 0, `graine ${graine} : ${tenues} arêtes tenues relevées, ${horsCorps} fronts vus`);
+  }
 });

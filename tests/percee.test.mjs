@@ -63,3 +63,41 @@ test('tools/percee.mjs, décision 68 (c) : les grilles — celle de la décision
   assert.equal(G68.length, 4 * 7 * 3, 'l\'extension : r0 (1, 0,5, 0,2, 0,1) × kC (0,1, 0,2, 0,5, 0,667, 1, 2, 3) × mordant (2, 5, 10)');
   assert.ok(G68.every(p => p.r0 >= 0.1 && p.r0 <= 1 && p.kC >= 0.1 && p.kC <= 3 && [2, 5, 10].includes(p.mordant) && p.force === 0), 'dans les bornes de la décision 68');
 });
+
+// Décision 71 du cahier du jalon 2 (§ 0.13) : la perte du contact se divise par la paroi, Δm_j = min(m_j ; kC·max(0 ;
+// N_j − R_j)/paroi_j), la tenue restant r0·m_j·paroi_j·(0,5 + s_j) ; grille sur cette forme : r0 ∈ {0,1 ; 0,2 ; 0,5},
+// kC ∈ {0,5 ; 0,667 ; 1}, mordant ∈ {1 ; 2 ; 4} ; si aucun point ne tient le rapport 1,5, la perte se divise par paroi²
+// (même grille). Le cinquième champ d'un point, paroiPerte, est l'exposant de la paroi qui divise la perte (0 : la forme
+// d'avant, celle des grilles d55 et d68 ; 1 : la décision 71 ; 2 : son repli paroi²).
+test('tools/percee.mjs, décision 71 : les grilles sur la forme divisée par la paroi (27 points r0 × kC × mordant), puis par paroi² ; lirePoint lit le cinquième champ paroiPerte ; les points des grilles d55 et d68 se jouent sous la forme d\'avant', () => {
+  assert.deepEqual(Percee.lirePoint('0.2,0.667,0,2,1'), { r0: 0.2, kC: 0.667, force: 0, mordant: 2, paroiPerte: 1 });
+  assert.deepEqual(Percee.lirePoint('0.5,1,0,4,2'), { r0: 0.5, kC: 1, force: 0, mordant: 4, paroiPerte: 2 });
+  const G1 = Percee.GRILLE_D71, G2 = Percee.GRILLE_D71_PAROI2;
+  assert.ok(Array.isArray(G1) && Array.isArray(G2), 'tools/percee.mjs exporte GRILLE_D71 et GRILLE_D71_PAROI2');
+  for (const [G, e] of [[G1, 1], [G2, 2]]) {
+    assert.equal(G.length, 27, `paroi^${e} : 3 × 3 × 3 points`);
+    const cle = p => `${p.r0},${p.kC},${p.mordant}`, attendues = [];
+    for (const r0 of [0.1, 0.2, 0.5]) for (const kC of [0.5, 0.667, 1]) for (const mordant of [1, 2, 4]) attendues.push(`${r0},${kC},${mordant}`);
+    assert.deepEqual(G.map(cle).sort(), attendues.sort(), `paroi^${e} : les points de la décision 71`);
+    assert.ok(G.every(p => p.force === 0 && p.paroiPerte === e), `paroi^${e} : force 0, exposant ${e}`);
+  }
+  assert.equal(Percee.exposantParoi(Percee.GRILLE_D55[0]), 0, 'un point de la grille d55 : la forme d\'avant');
+  assert.equal(Percee.exposantParoi(Percee.GRILLE_D68[0]), 0, 'un point de la grille d68 : la forme d\'avant');
+  assert.equal(Percee.exposantParoi(G2[0]), 2);
+});
+
+// Départage de la décision 71 : parmi les points qui tiennent, le plus proche du point 24 de la décision 68 (r0 0,1,
+// kC 0,667, mordant 2). **Choix** de la distance (au directeur) : la somme des |ln| des rapports de r0, kC et mordant.
+test('tools/percee.mjs, décision 71 : le départage choisit, parmi les points qui tiennent, le plus proche du point 24 de la décision 68 (somme des |ln| des rapports)', () => {
+  assert.deepEqual(Percee.POINT_D68_24, { r0: 0.1, kC: 0.667, mordant: 2 });
+  assert.equal(Percee.distanceD68(Percee.POINT_D68_24), 0);
+  assert.ok(Math.abs(Percee.distanceD68({ r0: 0.2, kC: 0.667, mordant: 4 }) - 2 * Math.log(2)) <= 1e-12);
+  const lignes = [
+    { r0: 0.5, kC: 1, mordant: 4, tient: { J2_02a: true, c: true, d: true }, essais: { a: true, b: true, c: true, d: true, e: true, f: true } },
+    { r0: 0.1, kC: 0.5, mordant: 2, tient: { J2_02a: true, c: true, d: true }, essais: { a: true, b: true, c: true, d: true, e: true, f: true } },
+    { r0: 0.1, kC: 0.667, mordant: 2, tient: { J2_02a: false, c: true, d: true }, essais: { a: true, b: true, c: true, d: true, e: true, f: true } },
+    { r0: 0.1, kC: 0.667, mordant: 1, tient: { J2_02a: true, c: true, d: true }, essais: { a: true, b: true, c: true, d: true, e: true, f: false } },
+  ];
+  assert.equal(Percee.choisirPoint(lignes), lignes[1], 'le plus proche de ceux qui tiennent tout (J2-02 a, J2-01 a à f)');
+  assert.equal(Percee.choisirPoint(lignes.slice(2)), null, 'aucun ne tient');
+});
