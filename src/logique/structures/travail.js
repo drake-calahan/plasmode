@@ -30,7 +30,7 @@ class Travail {
     // les deux 4-voisines que longe la diagonale d (d ≥ 4) : i + dOx[d] et i + dOy[d]
     this.dOx = Int32Array.from(VX); this.dOy = Int32Array.from(VY, v => v * L);
     // organisme en cours
-    this.id = 0; this.passe = 0; this.tic = 0; this.Thi = 0; this.Tlo = 0; this.epais = 0; this.epaisBas = 0; this.nCellules = 0; this.biomasse = 0; this.biomasseVive = 0; this.coeur = -1; this.premiereTic = -1;
+    this.id = 0; this.passe = 0; this.tic = 0; this.Thi = 0; this.Tlo = 0; this.epais = 0; this.epaisBas = 0; this.seuilsP = null; this.nCellules = 0; this.biomasse = 0; this.biomasseVive = 0; this.coeur = -1; this.premiereTic = -1;
     // débordements de la passe en cours (recopiés dans l'état de l'organisme à la fin de sa passe) ; debordeType[t] = 1 :
     // une capacité a débordé pour le type t, le suivi n'annonce rien de neuf pour lui à cette passe
     this.debordeNoeuds = 0; this.debordeSegments = 0; this.debordeFaces = 0; this.debordeCandidats = 0; this.debordeCellulesCand = 0; this.debordeNoyaux = 0;
