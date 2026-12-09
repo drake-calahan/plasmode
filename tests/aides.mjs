@@ -91,9 +91,11 @@ export function jouerAuHasard(monde, alea, tics, apres) {
  * Trois organismes et trois nutriments sur une maille de 72 × 56, douze gisements (J1-04a : « 600 s, 3 organismes,
  * K = 3 ») : « un » (joueur), « deux » (entretien des trois nutriments, pompe), « trois » (le second nutriment périt).
  * Sans joueur, les corps s'affament et meurent avant 600 s (graine 1 : tous à 540 s) ; `nourri` pose en plus, près de
- * chaque corps, un gisement de chaque nutriment (graine 2 : les trois vivent encore à 600 s).
+ * chaque corps, un gisement de chaque nutriment, à `ecart` cellules de son centre (6 par défaut ; sous le pavage centré
+ * de blocDe, à 6, « un » meurt au tic 3 858 de la graine 2 ; à 4, les trois vivent encore à 600 s, graines 1 à 5 :
+ * décision 64 (c) du cahier du J2).
  */
-export function mondeTrois(graine, { nourri = false } = {}) {
+export function mondeTrois(graine, { nourri = false, ecart = 6 } = {}) {
   const monde = creerMonde({ largeur: 72, hauteur: 56, graine, nutriments: 3 });
   installerRegles(monde);
   const alea = creerAlea(graine * 104729 + 7);
@@ -109,7 +111,7 @@ export function mondeTrois(graine, { nourri = false } = {}) {
     for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { monde.mur[(y + dy) * monde.L + x + dx] = 0; monde.gisement[(y + dy) * monde.L + x + dx] = 0; }
     semer(monde, org, x, y, 2, { phi: 1.1, psi: 0.9 });
   });
-  if (nourri) places.forEach(([x, y]) => [[6, 0], [0, 6], [-6, 0]].forEach(([dx, dy], k) => poserGisement(monde, { k, x: x + dx, y: y + dy, rayon: 2, quantite: 150, richesse: 2, odorat: 5 })));
+  if (nourri) places.forEach(([x, y]) => [[ecart, 0], [0, ecart], [-ecart, 0]].forEach(([dx, dy], k) => poserGisement(monde, { k, x: x + dx, y: y + dy, rayon: 2, quantite: 150, richesse: 2, odorat: 5 })));
   return { monde, orgs };
 }
 
