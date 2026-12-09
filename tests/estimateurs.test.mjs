@@ -13,6 +13,7 @@ import { appelerEpingle, TYPE_GISEMENT } from '../src/logique/intention.js';
 import { GENRES_INTENTION as G } from '../src/logique/trame-format.js';
 import { DONNEES_RIVALES } from '../src/logique/rivales/donnees.js';
 import { estimer, preparerEstimateurs, nouveauCandidat, distanceRivale, GENRE_CRAN } from '../src/logique/rivales/estimateurs.js';
+import { REGLAGE_CONTACT } from '../src/logique/contact.js';
 
 const V = 0, E = 1, P = 2, R = 3, F = 4;
 const pres = (a, b, quoi) => assert.ok(Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b)), `${quoi} : ${a} au lieu de ${b}`);
@@ -128,6 +129,54 @@ test('estimateurs : Morsure — g_R = prise × 1 ou 0,5 ; g_V = 0,5 × Σ couloi
   assert.equal(s[E] + s[P] + s[F], 0); assert.equal(prix, 50);
   monde.contactN[at(10, 10)] = 255;  // au contact sans perte : × 0,5
   pres(cas(monde, azur, { genre: G.morsure, cible: joueur.id, x: 11, y: 10 }).g[R], 20, 'g_R (× 0,5)');
+});
+
+// Décision 74 (d) du cahier du jalon 2 (§ 0.14 ; contre-épreuve du lot corps, défaut 25) : l'estimateur de Morsure lit
+// REGLAGE_CONTACT, la règle qui se joue (contact.js), et divise la perte par paroi^e. Forme jouée par pas de contact :
+// F_i = mordant × force propre, f_ij = F_i/k_i (F_i sans division par k si le bit 2 de force est posé), N_j = Σ f_ij − F_j,
+// R_j = r0·m_j·paroi_j·(0,5 + s_j), perte min(m_j ; kC·max(0 ; N_j − R_j)/paroi_j^e), e = REGLAGE_CONTACT.paroiPerte ; sur
+// 10 pouls (60 pas), g_V = 0,5 × Σ couloir min(m ; 60·kC·max(0 ; N^M − F − R)/paroi^e) × matière/m. Avant (lot R), la
+// formule lisait les constantes du cahier (r0 1, kC 0,1, sans mordant ni paroi au dénominateur).
+test('estimateurs, décision 74 (d) : Morsure — g_V suit REGLAGE_CONTACT (r0, kC, mordant, force, paroiPerte) et divise la perte par paroi^e', () => {
+  const { monde, joueur, azur } = monde0();
+  const L = monde.L, at = (x, y) => y * L + x;
+  bloc(monde, azur, 10, 10, 10, 11, 1);
+  bloc(monde, joueur, 11, 10, 11, 11, 20);
+  // φ d'Azur 1,3 : force propre γM·(1,3 − 0,3) = 2 par cellule, 2 voisines étrangères ; φ du joueur 0,3 : sa force est
+  // nulle ; m = 20, s = 0,5, réserve 0,5, paroi du joueur 1,5 (celle de la Chitineuse)
+  for (const i of [at(10, 10), at(10, 11)]) monde.phi[0][i] = 1.3;
+  for (const i of [at(11, 10), at(11, 11)]) { monde.phi[0][i] = 0.3; monde.sat[i] = 0.5; monde.provision[0][i] = 0.5; }
+  joueur.etatJ2.paroi = 1.5;
+  const gV = () => cas(monde, azur, { genre: G.morsure, cible: joueur.id, x: 11, y: 10 }).g[V];
+  // la même formule, écrite ici pour chaque réglage : 2 cellules du joueur, chacune touchée par les 2 cellules d'Azur
+  const attendu = ({ r0, kC, mordant, force, paroiPerte }) => {
+    const F = 2 * mordant, f = (force & 2) === 2 ? F : F / 2, N = 2 * f, Rj = r0 * 20 * 1.5 * (0.5 + 0.5);
+    return 0.5 * 2 * Math.min(20, 60 * kC * Math.max(0, N - 0 - Rj) / 1.5 ** paroiPerte) * (1 + 0.5 / 20);
+  };
+  const garde = { ...REGLAGE_CONTACT };
+  try {
+    // le point adopté (décision 71) : N = 4, R = 3, perte sur 10 pouls 60 × 0,667 × 1/2,25 = 17,787 (sous m = 20)
+    assert.deepEqual({ ...REGLAGE_CONTACT }, { r0: 0.1, kC: 0.667, force: 0, mordant: 2, paroiPerte: 2 });
+    pres(gV(), 0.5 * 2 * (60 * 0.667 * (4 - 3) / 2.25) * 1.025, 'g_V au point adopté');
+    // chaque champ du réglage est lu : exposant de la paroi, mordant, force sans division par k, r0, kC
+    const reglages = [];
+    for (const paroiPerte of [0, 1, 2]) for (const mordant of [1, 2, 4]) for (const force of [0, 2]) reglages.push({ r0: 0.1, kC: 0.667, force, mordant, paroiPerte });
+    reglages.push({ r0: 0.05, kC: 0.5, force: 0, mordant: 2, paroiPerte: 2 }, { r0: 0.1, kC: 1, force: 0, mordant: 4, paroiPerte: 1 });
+    let positifs = 0;
+    for (const r of reglages) {
+      Object.assign(REGLAGE_CONTACT, r);
+      const a = attendu(r); if (a > 0) positifs++;
+      pres(gV(), a, `g_V sous ${JSON.stringify(r)}`);
+    }
+    assert.ok(positifs >= 12, `réglages où la Morsure gagne : ${positifs}`);
+    // au point du cahier (r0 1, kC 0,1, mordant 1, force 0, paroiPerte 0), la formule d'avant : sur l'état du cas du lot R
+    // (m = 1, paroi 1), g_V = 0,5 × 2 × min(1 ; 6 × (2 − 1)) × 1,5
+    Object.assign(REGLAGE_CONTACT, { r0: 1, kC: 0.1, force: 0, mordant: 1, paroiPerte: 0 });
+    for (const i of [at(11, 10), at(11, 11)]) monde.m[i] = 1;
+    joueur.etatJ2.paroi = 1;
+    pres(gV(), 0.5 * 2 * Math.min(1, 60 * 0.1 * (2 - 1)) * (1 + 0.5 / 1), 'g_V au point du cahier');
+  } finally { Object.assign(REGLAGE_CONTACT, garde); }
+  assert.deepEqual({ ...REGLAGE_CONTACT }, garde, 'le réglage en jeu est rendu');
 });
 
 test('estimateurs : coupe étrangère — g_R comme la Morsure ; g_E = e × cellules du joueur déliées ; prix 15', () => {
