@@ -186,6 +186,23 @@ function pontsVisibles(monde, org, Q) {
   return r;
 }
 
+/**
+ * Décision 75 (a) : le segment qui coupe la brèche `r` (rectangle x0..x1, y0..y1) en travers : le long de son côté court,
+ * par son centre (arrondi vers le bas), prolongé d'une cellule de chaque côté ; à côtés égaux, vertical. Rend aussi le
+ * centre (cx, cy).
+ */
+export function segmentBreche(r) {
+  const cx = (r.x0 + r.x1) >> 1, cy = (r.y0 + r.y1) >> 1;
+  if (r.x1 - r.x0 >= r.y1 - r.y0) return { x0: cx, y0: r.y0 - 1, x1: cx, y1: r.y1 + 1, cx, cy };
+  return { x0: r.x0 - 1, y0: cy, x1: r.x1 + 1, y1: cy, cx, cy };
+}
+// une cellule de q révélée à o est-elle dans le rectangle r ?
+function celluleVueDans(monde, org, q, r) {
+  const L = monde.L, P = monde.proprio, rev = org.revele;
+  for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) { const i = y * L + x; if (rev[i] === 1 && P[i] === q) return true; }
+  return false;
+}
+
 // un bout de coupe (x, y) est-il acceptable pour o : à ≤ 2 cellules d'une de ses cellules, ou dans son territoire ?
 function bout(monde, org, x, y) {
   const L = monde.L, o = org.id, rev = org.revele;
@@ -237,6 +254,17 @@ export function candidatsExpert(monde, o, options = {}) {
       if (!bout(monde, org, x0, y0) && !bout(monde, org, x1, y1)) continue;
       const e = estimation(GI.coupeEtrangere, q, x0 + 0, y0 + 0); e.x1 = x1 + 0; e.y1 = y1 + 0;
       cp.push(candidat(CODE.couper, p.puce, { type: 'couper', org: o, x0: x0 + 0, y0: y0 + 0, x1: x1 + 0, y1: y1 + 0, cible: q }, e));
+    }
+    // décision 75 (a) : la brèche de l'objectif rivale, coupée en travers quelle que soit la classe du lien
+    const ob = opt.objectif ?? (monde.etat.lieu ? monde.etat.lieu.objectif : null);
+    if (ob && ob.type === 'rivale' && ob.breche) {
+      const s = segmentBreche(ob.breche);
+      for (const q of autres(monde, o)) {
+        if (souche(monde.organismes[q]) !== (ob.souche ?? 2) || !celluleVueDans(monde, org, q, ob.breche)) continue;
+        if (!bout(monde, org, s.x0, s.y0) && !bout(monde, org, s.x1, s.y1)) continue;
+        const e = estimation(GI.coupeEtrangere, q, s.x0, s.y0); e.x1 = s.x1; e.y1 = s.y1;
+        cp.push(candidat(CODE.couper, s.cy * L + s.cx, { type: 'couper', org: o, x0: s.x0, y0: s.y0, x1: s.x1, y1: s.y1, cible: q }, e));
+      }
     }
     cp.sort((p, q) => p.cible - q.cible || p.commande.cible - q.commande.cible);
     liste.push(...cp);
@@ -333,6 +361,14 @@ function valeurAppel(monde, o, e) {
   const gain = e.genre === GI.appelGisement ? g5[G_V] : g5[G_F];
   return { gain, entretien: 3 * D.e * d, prix: C.prixJeton * Math.min(D.horizon, d / D.v) };
 }
+// la masse moyenne des cellules de q révélées à o (décision 75 b : les cellules qu'une Morsure prend = 2·g_V / cette masse,
+// Choix : la part mise en réserve et celle laissée au sol sont égales) ; 1 sans cellule vue
+function masseVue(monde, org, q) {
+  const P = monde.proprio, m = monde.m, rev = org.revele, N = P.length;
+  let s = 0, n = 0;
+  for (let i = 0; i < N; i++) if (rev[i] === 1 && P[i] === q) { s += m[i]; n++; }
+  return n > 0 && s > 0 ? s / n : 1;
+}
 const prixMorsure = () => D.prixMorsure + C.prixHumeur * C.humeurMorsure * D.horizon;
 
 // la valeur sur 10 pouls de l'épingle a de o (rappeler la retire)
@@ -376,32 +412,36 @@ export function evaluerExpert(monde, o, options = {}) {
 function evaluerListe(monde, o, org, liste, lieu, base, H, s) {
   for (const c of liste) {
     if (c.commande === null) continue;
-    let dR = 0, dE = 0, prix = 0, jouable = true;
+    let dR = 0, dE = 0, prix = 0, fixe = 0, prises = 0, jouable = true;
     const e = c.est;
     switch (c.code) {
       case CODE.appeler: case CODE.remplacer: {
         const v = valeurAppel(monde, o, e);
         if (v === null) { jouable = false; break; }
-        dR = v.gain; dE = v.entretien; prix = v.prix + (c.code === CODE.remplacer ? C.prixJeton * C.verrouPouls : 0);
+        dR = v.gain; dE = v.entretien; prix = v.prix; fixe = c.code === CODE.remplacer ? C.prixJeton * C.verrouPouls : 0;
         break;
       }
       case CODE.rappeler: {
         const I = org.etat.intentions; let p = null;
         for (let a = 0; a < I.length; a++) if (I[a].n === c.cible) p = I[a];
         const v = valeurEpingle(monde, org, p);
-        dR = -v.gain; dE = -v.entretien; prix = C.prixJeton * C.verrouPouls - v.prix;
+        dR = -v.gain; dE = -v.entretien; prix = -v.prix; fixe = C.prixJeton * C.verrouPouls;
         break;
       }
-      case CODE.couper: estimerCandidat(monde, o, e, g5); dR = g5[G_R] + g5[G_E]; prix = D.prixCoupe + C.prixHumeur * C.humeurCoupe; break;
-      case CODE.mordre: estimerCandidat(monde, o, e, g5); dR = g5[G_V] + g5[G_R]; prix = prixMorsure(); break;
-      case CODE.pousser: estimerCandidat(monde, o, e, g5); dR = g5[G_V] + g5[G_E]; prix = D.prixPoussee; break;
-      case CODE.rendre: estimerCandidat(monde, o, e, g5); dR = g5[G_P]; prix = e.prix; break;
+      case CODE.couper: estimerCandidat(monde, o, e, g5); dR = g5[G_R] + g5[G_E]; fixe = D.prixCoupe + C.prixHumeur * C.humeurCoupe; break;
+      case CODE.mordre:
+        estimerCandidat(monde, o, e, g5); dR = g5[G_V] + g5[G_R]; fixe = D.prixMorsure; prix = C.prixHumeur * C.humeurMorsure * D.horizon;
+        prises = Math.floor(2 * s * g5[G_V] / masseVue(monde, org, c.commande.cible));
+        break;
+      case CODE.pousser: estimerCandidat(monde, o, e, g5); dR = g5[G_V] + g5[G_E]; fixe = D.prixPoussee; break;
+      case CODE.rendre: estimerCandidat(monde, o, e, g5); dR = g5[G_P]; fixe = e.prix; break;
       case CODE.regler: if (e !== null) { e.valeur = rIso(monde, org); estimerCandidat(monde, o, e, g5); dR = g5[G_P]; dE = e.prix; } break;
       default: break;
     }
     if (!jouable) { c.V = -Infinity; continue; }
-    c.dA = estimerAvancement(lieu, monde, c.commande, H) - base;
-    c.dR = s * dR; c.dE = s * dE; c.prix = s * prix;
+    c.dA = estimerAvancement(lieu, monde, c.commande, H, prises) - base;
+    // décision 75 (c) : les gains, l'entretien et les prix par pouls à H/10 ; les prix d'une fois entiers
+    c.dR = s * dR; c.dE = s * dE; c.prix = fixe + s * prix;
     c.V = c.force ? Infinity : C.poidsAvancement * c.dA + c.dR - c.dE - c.prix;
   }
 }

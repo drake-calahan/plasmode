@@ -5,7 +5,11 @@
 // 2. intentionAtteinte : le jeton revenu va à F2 s'il n'est pas tenu (Appel de gisement s'il est révélé, d'étendue sur sa
 //    tache sinon), sinon reste libre ;
 // 3. télégraphe d'une Morsure d'Azur sur une de ses cellules : rien (il garde ses jetons pour la coupe) ;
-// 4. un Pont d'Azur visible (champ 32) dont la puce est à 2 cellules au plus de son corps (distance d'écran) ou dans son
+// 4. (décision 75 a, d'abord) une cellule d'Azur visible dans la brèche de l'objectif (option `breche`, celle de
+//    contact.json par défaut), un bout de la coupe à 2 cellules au plus de son corps ou dans son territoire : couper la
+//    brèche en travers (son côté court, par son centre, prolongé d'une cellule), quelle que soit la classe du lien, tant
+//    qu'Azur y a une cellule ; la brèche vidée après une coupe vaut « pont tombé » pour l'étape 5. Puis
+//    un Pont d'Azur visible (champ 32) dont la puce est à 2 cellules au plus de son corps (distance d'écran) ou dans son
 //    territoire (champ 20) : couper en travers à sa puce, de puce − 2·n à puce + 2·n (n la normale du champ 32, arrondi
 //    aux cellules), cible Azur ; le coup suivant dès qu'un jeton est libre, tant que le pont tient (sa ligne au champ 32) ;
 // 5. pont d'Azur coupé par lui tombé (sa ligne disparue) et cicatrice finie (aucune ligne du champ 28 dont la fin est à
@@ -31,13 +35,20 @@ import {
 export const AZUR = 2, F2 = 2, PORTEE_PONT = 10;
 /** Le cœur d'Azur par défaut (contact.json, rivales[0].depart) ; l'anneau le plus large cherché à l'étape 5. */
 export const COEUR_AZUR = Object.freeze({ x: 92, y: 57 }), ANNEAU_MAX = 16;
+/** La brèche de l'objectif (contact.json, objectif.breche) ; décision 75 (a). */
+export const BRECHE = Object.freeze({ x0: 78, y0: 56, x1: 82, y1: 58 });
 
 /** La mémoire neuve du Scripté de Premier contact ; options : `sort` ('devorer' par défaut), `coeurAzur`. */
-export function creerMemoireContact({ sort = 'devorer', coeurAzur = COEUR_AZUR } = {}) {
+export function creerMemoireContact({ sort = 'devorer', coeurAzur = COEUR_AZUR, breche = BRECHE } = {}) {
   if (sort !== 'devorer' && sort !== 'epargner') throw new RangeError(`politiqueContact : sort « ${sort} » (devorer ou epargner)`);
-  return { sort, coeurAzur: { x: coeurAzur.x, y: coeurAzur.y }, debut: false, suivi: creerSuivi(), coupes: [], tombe: false, entree: false, mordues: [], traite: false };
+  return { sort, coeurAzur: { x: coeurAzur.x, y: coeurAzur.y }, breche: { x0: breche.x0, y0: breche.y0, x1: breche.x1, y1: breche.y1 }, coupeBreche: false, debut: false, suivi: creerSuivi(), coupes: [], tombe: false, entree: false, mordues: [], traite: false };
 }
 
+// une cellule d'Azur (visible : le propriétaire de la trame ne montre que le révélé) dans le rectangle B ?
+function azurDansBreche(P, W, B) {
+  for (let y = B.y0; y <= B.y1; y++) for (let x = B.x0; x <= B.x1; x++) if (P[y * W + x] === AZUR) return true;
+  return false;
+}
 const presentPont = (vue, id) => {
   const T = vue.structuresAutres;
   for (let r = 0; r < SA_LIGNES; r++) { const b = r * SA_LARGEUR; if (T[b + SA_ORG] === AZUR && T[b + SA_NUMERO] === id) return true; }
@@ -79,6 +90,21 @@ export function politiqueContact(vue, distances, sortie, memoire) {
     break;
   }
   // 3. télégraphe d'une Morsure d'Azur : rien.
+  // 4 (décision 75 a). une cellule d'Azur visible dans la brèche, un bout à portée : couper la brèche en travers (son côté
+  // court, par son centre, prolongé d'une cellule), quelle que soit la classe du lien ; tant qu'Azur y a une cellule
+  {
+    const B = memoire.breche, azurDans = azurDansBreche(P, W, B);
+    if (azurDans && libres > 0) {
+      const cx = (B.x0 + B.x1) >> 1, cy = (B.y0 + B.y1) >> 1;
+      const s = B.x1 - B.x0 >= B.y1 - B.y0 ? { x0: cx, y0: B.y0 - 1, x1: cx, y1: B.y1 + 1 } : { x0: B.x0 - 1, y0: cy, x1: B.x1 + 1, y1: cy };
+      const aPortee = (x, y) => x >= 0 && y >= 0 && x < W && y < H && (distanceBloquee(vue, distances, x, y) <= PORTEE_PONT || vue.territoire[y * W + x] === JOUEUR);
+      if (aPortee(s.x0, s.y0) || aPortee(s.x1, s.y1)) {
+        sortie.push({ type: 'couper', x0: s.x0, y0: s.y0, x1: s.x1, y1: s.y1, cible: AZUR }); libres--;
+        memoire.coupeBreche = true;
+      }
+    }
+    if (memoire.coupeBreche && !azurDans) memoire.tombe = true;
+  }
   // 4. un Pont d'Azur à portée : couper en travers à sa puce
   const S = vue.structuresAutres;
   for (let r = 0; r < SA_LIGNES && libres > 0; r++) {

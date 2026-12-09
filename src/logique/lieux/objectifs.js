@@ -382,8 +382,9 @@ function avancementDuel(monde, o, ajoutO, ajoutAutres) {
  * des interventions annoncées est compté dans l'horizon : prélèvement du scalpel sur sa zone (relie), lampe annoncée
  * (tenir : l'avance des pouls qui suivent son effet est réduite de moitié), chute d'un pont entaillé au coup suivant et
  * drapeaux E et C de la brèche (rivale). Les cellules des autres organismes ne bloquent que là où o les voit.
+ * `prises` (décision 75 b) : pour une Morsure sur la rivale, les cellules qu'elle prendrait sur l'horizon (n en baisse).
  */
-export function estimerAvancement(lieu, etat, commande, H) {
+export function estimerAvancement(lieu, etat, commande, H, prises = 0) {
   if (etat === null || etat === undefined) return 0;   // (sans monde : la valeur neutre, frontiere.test.mjs)
   const monde = etat, L0 = monde.etat.lieu ?? null, L = lieu ?? L0;
   const ob = L !== null ? L.objectif : null;
@@ -393,7 +394,7 @@ export function estimerAvancement(lieu, etat, commande, H) {
   switch (ob.type) {
     case 'flocons': return estimerFlocons(monde, L0, ob, o, commande, H);
     case 'relie': return estimerRelie(monde, ob, o, commande, H);
-    case 'rivale': return estimerRivale(monde, L0, ob, o, commande, H);
+    case 'rivale': return estimerRivale(monde, L0, ob, o, commande, H, prises);
     case 'tenir': return estimerTenir(monde, L0, ob, o, commande, H);
     case 'ouvrage': return estimerOuvrage(monde, L0, ob, o, commande, H);
     case 'duel': {
@@ -501,7 +502,7 @@ function estimerRelie(monde, ob, o, c, H) {
   return millièmesRelie(ob, th, tenuA(th)) / 1000;
 }
 
-function estimerRivale(monde, L, ob, o, c, H) {
+function estimerRivale(monde, L, ob, o, c, H, prises = 0) {
   const az = organismeDeSouche(monde, ob.souche ?? 2);
   if (az === null) return 1;
   let n = az.n, E = monde.etatJ2.brecheE, C = monde.etatJ2.brecheC, m = compteMerci(monde, az, o), Hu = az.humeur[0];
@@ -514,6 +515,8 @@ function estimerRivale(monde, L, ob, o, c, H) {
       Hu -= 3;
     } else if (c.type === 'mordre' && Number.isInteger(c.x) && Number.isInteger(c.y)) {
       if (voisineDuCoeur(monde, az, c.y * monde.L + c.x)) m = Math.min(6, m + 6 * H);
+      // décision 75 (b) : les cellules que l'estimateur prévoit de prendre sur l'horizon (l'expert les passe)
+      if (prises > 0) n -= Math.min(n, prises);
       Hu -= 2 * H;
     }
   }
