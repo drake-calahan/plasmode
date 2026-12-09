@@ -199,3 +199,26 @@ test('J2-43 b : le tic seul se mesure sur les 5 000 tics qui suivent les 2 000 d
     assert.ok(Number(f[3]) > 0 && Number(f[4]) > 0, `alloc ${scene} : ${f[3]} naissances et ${f[4]} morts pendant la mesure du tic seul`);
   }
 });
+
+// Décision 66 du cahier du jalon 2 (§ 0.11) : « la fenêtre est celle du cahier (après 2 000 tics de chauffe), dans une
+// partie où le monde vit pendant toute la fenêtre (duelMiroir allongé ou nourri si son monde meurt) ». L'essai précédent
+// ne demande que des naissances et des morts quelque part dans la fenêtre : sur duelMiroir (sans commande), les deux corps
+// y meurent de faim (graine 1 : 0 et 2 cellules au tic 6 000), et la fin de la fenêtre se mesure sur un monde mort. Le
+// monde vit pendant toute la fenêtre : dans chaque tranche de 1 000 tics, des naissances et des morts, et chaque organisme
+// a encore des cellules au tic 7 000 (rejeu de la même partie, après les mesures). duelMiroir s'y joue nourri (option de
+// la scène, montage déclaré : 10 fois la quantité du cahier sous chaque goutte).
+test('J2-43 b (décision 66) : le monde vit pendant toute la fenêtre du tic seul — naissances et morts dans chaque tranche de 1 000 tics, chaque organisme vivant au tic 7 000 (contact ; duelMiroir nourri)', () => {
+  for (const scene of ['contact', 'duelMiroir']) {
+    const r = lancer([outil('alloc.mjs'), '--scene', scene, '--chauffe', '2000', '--tics', '5000', '--profil', '0'], ['--expose-gc']);
+    if (scene === 'duelMiroir') assert.match(r.stdout, /scène duelMiroir nourri /, 'duelMiroir : la scène nourrie (décision 66)');
+    const v = r.stdout.match(/vie de la fenêtre \(rejeu\) : (.*) ; cellules au tic (\d+) : ([\d, ]+)$/m);
+    assert.ok(v, `alloc ${scene} : vie de la fenêtre rendue`);
+    const tranches = v[1].split(' ; ').map(t => t.match(/^(\d+)–(\d+) : (\d+) naissances, (\d+) morts$/));
+    assert.deepEqual(tranches.map(t => t && [Number(t[1]), Number(t[2])]), [[2000, 3000], [3000, 4000], [4000, 5000], [5000, 6000], [6000, 7000]], `alloc ${scene} : tranches de 1 000 tics`);
+    for (const t of tranches) assert.ok(Number(t[3]) > 0 && Number(t[4]) > 0, `alloc ${scene}, tics ${t[1]} à ${t[2]} : ${t[3]} naissances et ${t[4]} morts`);
+    assert.equal(Number(v[2]), 7000);
+    const cellules = v[3].split(', ').map(Number);
+    assert.equal(cellules.length, 2, `alloc ${scene} : deux organismes`);
+    assert.ok(cellules.every(c => c > 0), `alloc ${scene} : cellules de chaque organisme au tic 7 000 : ${v[3]}`);
+  }
+});

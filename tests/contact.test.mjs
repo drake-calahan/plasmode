@@ -661,3 +661,38 @@ test('scène contact, décision 63 : l\'option attaque pose l\'Appel de l\'attaq
   assert.ok(t0 >= 0, 'les corps se touchent');
   assert.ok(atteinte < 0 || (tp >= 0 && atteinte >= tp), `l'Appel de l'attaquante n'est pas atteint avant la percée (atteint au tic ${atteinte}, percée au tic ${tp})`);
 });
+
+// Décision 66 du cahier du jalon 2 (§ 0.11) : J2-43 b se juge « dans une partie où le monde vit pendant toute la fenêtre
+// (duelMiroir allongé ou nourri si son monde meurt) ». Sans commande, les deux corps de duelMiroir meurent de faim entre
+// les tics 5 000 et 7 500 (graine 1 : 5 et 7 cellules au tic 5 000, 0 et 2 au tic 6 000). L'option nourri de la scène
+// (montage déclaré, comme l'option attaque de la scène contact ; aucun état neuf) pose 10 fois la quantité du cahier sous
+// chaque goutte (230 S par cellule au lieu de 23, soit 2 990 S par gisement au lieu de 299) ; le reste de la scène est
+// celui du cahier, et la symétrie x ↔ 119 − x tient.
+test('duelMiroir, décision 66 : l\'option nourri pose 230 S par cellule sous chaque goutte (10 fois le cahier), le reste inchangé, symétrique, sans état neuf ; creerPartie la passe', async () => {
+  const { sceneDuelMiroir } = await import('../src/logique/scenes.js');
+  const { creerPartie, mondeDe } = await import('../src/jeu/partie.js');
+  const base = sceneDuelMiroir({ graine: 1 }).monde, n = sceneDuelMiroir({ graine: 1, nourri: true }).monde, L = n.L;
+  const fiches = m => m.etat.gisements.map(f => f && [f.numero, f.x, f.y, f.rayon, f.initial, f.reste, f.richesse]);
+  const fb = fiches(base), fn = fiches(n);
+  assert.equal(fn.length, fb.length, 'mêmes gisements');
+  for (let g = 0; g < fb.length; g++) {
+    if (fb[g] === null) { assert.equal(fn[g], null); continue; }
+    const sousGoutte = (fb[g][1] === 28 || fb[g][1] === 91) && fb[g][2] === 60;
+    const attendu = sousGoutte ? [...fb[g].slice(0, 4), fb[g][4] * 10, fb[g][5] * 10, fb[g][6]] : fb[g];
+    assert.deepEqual(fn[g], attendu, `gisement ${g}${sousGoutte ? ' (sous une goutte : 10 fois)' : ''}`);
+    if (sousGoutte) assert.equal(fn[g][4], 2990, 'gisement sous une goutte : 2 990 S');
+  }
+  for (let i = 0; i < n.N; i++) {
+    const g = n.gisement[i], f = g > 0 ? n.etat.gisements[g] : null, sousGoutte = f !== null && (f.x === 28 || f.x === 91) && f.y === 60;
+    assert.equal(n.reserve[0][i], sousGoutte ? 230 : base.reserve[0][i], `réserve de la cellule ${i}`);
+    assert.equal(n.reserve[0][i], n.reserve[0][((i / L) | 0) * L + (L - 1 - i % L)], `symétrie x ↔ 119 − x, cellule ${i}`);
+  }
+  for (const o of [1, 2]) assert.deepEqual(Array.from(n.organismes[o].liste.subarray(0, n.organismes[o].n)), Array.from(base.organismes[o].liste.subarray(0, base.organismes[o].n)), `corps ${o}`);
+  assert.deepEqual(Object.keys(n.etat).sort(), Object.keys(base.etat).sort(), 'aucun état neuf');
+  assert.deepEqual(Object.keys(n.etatJ2).sort(), Object.keys(base.etatJ2).sort(), 'aucun état neuf (J2)');
+  for (const v of [1, 'oui', null]) assert.throws(() => sceneDuelMiroir({ nourri: v }), RangeError, `nourri ${v}`);
+  // par creerPartie ({ scene: 'duelMiroir', nourri: true }) : le même monde que la scène
+  const P = creerPartie({ scene: 'duelMiroir', nourri: true }, { graine: 1 }), m = mondeDe(P);
+  assert.deepEqual(fiches(m), fn, 'creerPartie : les gisements de la scène nourrie');
+  assert.deepEqual(fiches(mondeDe(creerPartie({ scene: 'duelMiroir' }, { graine: 1 }))), fb, 'creerPartie sans l\'option : la scène du cahier');
+});
