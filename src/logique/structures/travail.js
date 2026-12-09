@@ -89,7 +89,7 @@ class Travail {
     this.suivA = I(CS); this.suivB = I(CS); this.segVu = I(CS); this.ufN = I(CN); this.amasN = I(CN); this.ux = F(3); this.uy = F(3);
     this.fragDeb = I(N); this.fragPos = I(N); this.fragNourri = U(N);
     this.qual = I(N); this.imx = F(N); this.smx = F(N);  // empreinte : tampon des cellules qualifiées, empreinte et conductance maximales
-    this.erod = U(N); this.noyau = I(N); this.region = I(N); this.nMasse = F(N);  // isthme : couche d'érosion (1, 2 ; 0 : noyau), noyau, part, masse de chaque noyau
+    this.erod = U(N); this.noyau = I(N); this.region = I(N); this.nMasse = F(N); this.masseNoyau = F(1);  // isthme : couche d'érosion (1, 2 ; 0 : noyau), noyau, part, masse de chaque noyau
     this.noyauMasse = F(P.maxNoyaux + 1); this.regionMasse = F(P.maxNoyaux + 1); this.noyauComp = I(P.maxNoyaux + 1); this.noyauCellule = I(P.maxNoyaux + 1);
     this.pairesNoyaux = I(2 * 4 * P.maxNoyaux); this.regVu = U(P.maxNoyaux + 1); this.regPile = I(P.maxNoyaux + 1);
     // --- tableau de bord ---

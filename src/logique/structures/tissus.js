@@ -131,23 +131,37 @@ function eroder(monde, X) {
 //    nMasse[k] devient −1 − r pour le noyau k retenu comme part r (dans l'ordre des noyaux), 0 sinon ; rend le nombre de
 //    parts. Le tri se fait dans la boucle des noyaux (et non dans une boucle à part sur nMasse) : une fonction appelée une
 //    fois par passe n'est jamais optimisée par le moteur, qui y mettrait en boîte la masse lue de chaque noyau.
+//    noyaux ne lit ni ne calcule aucun décimal (décision 60 du cahier du jalon 2, contre-épreuve du lot corps) : sans code
+//    compilé, l'interpréteur mettait en boîte le seuil des parts calculé à son début (48 octets à chaque passe), puis,
+//    sans même la boucle compilée, chaque masse sommée et chaque arête lue. La lecture d'une arête (areteVive) et la somme
+//    de la masse du noyau avec sa comparaison au seuil (ajouterMasseNoyau, X.masseNoyau préalloué) sont des fonctions
+//    appelées pour chaque cellule, compilées dès les premières passes, qui ne rendent que des entiers ; même somme, dans
+//    le même ordre, et même comparaison que mk >= isthmeNoyau × biomasse.
 function noyaux(monde, X) {
-  const P = X.P, n = X.nCellules, { cellules, erod, noyau, pile, vDecal, aDecal, nMasse } = X, proprio = monde.proprio, D = monde.D, m = monde.m, id = X.id;
-  const MN = P.maxNoyaux, seuilNoyau = P.isthmeNoyau * X.biomasse;
+  const n = X.nCellules, { cellules, erod, noyau, pile, vDecal, aDecal, nMasse } = X, proprio = monde.proprio, D = monde.D, m = monde.m, id = X.id;
+  const MN = X.P.maxNoyaux, masse = X.masseNoyau;
   for (let a = 0; a < n; a++) noyau[cellules[a]] = -1;
   let nNoy = 0, nSig = 0, debord = 0;
   for (let a = 0; a < n; a++) {
     const i0 = cellules[a]; if (erod[i0] !== 0 || noyau[i0] !== -1) continue;
-    const k = nNoy++; let sp = 0, mk = 0; noyau[i0] = k; pile[sp++] = i0;
+    const k = nNoy++; let sp = 0, lourd = 0; noyau[i0] = k; pile[sp++] = i0; masse[0] = 0;
     while (sp) {
-      const i = pile[--sp]; mk += m[i];
-      for (let d = 0; d < 8; d++) { if (!(D[4 * i + aDecal[d]] > 0)) continue; const j = i + vDecal[d]; if (erod[j] === 0 && noyau[j] === -1 && proprio[j] === id) { noyau[j] = k; pile[sp++] = j; } }
+      const i = pile[--sp]; lourd = ajouterMasseNoyau(X, m, i);
+      for (let d = 0; d < 8; d++) { if (areteVive(D, 4 * i + aDecal[d]) === 0) continue; const j = i + vDecal[d]; if (erod[j] === 0 && noyau[j] === -1 && proprio[j] === id) { noyau[j] = k; pile[sp++] = j; } }
     }
-    nMasse[k] = mk >= seuilNoyau ? (nSig < MN ? -1 - nSig++ : (debord++, 0)) : 0;
+    nMasse[k] = lourd === 1 ? (nSig < MN ? -1 - nSig++ : (debord++, 0)) : 0;
   }
   if (debord) { X.debordeNoyaux += debord; X.debordeType[T_ISTHME] = 1; }
   X.nNoyaux = nSig + debord;                                   // noyaux assez lourds (retenus ou non), pour la mesure des plafonds
   return nSig;
+}
+// 1 si l'arête e est vivante (D > 0), 0 sinon
+function areteVive(D, e) { return D[e] > 0 ? 1 : 0; }
+// ajoute la masse de la cellule i à celle du noyau en cours (X.masseNoyau[0]) ; 1 si elle atteint le seuil des parts
+// (isthmeNoyau × biomasse), 0 sinon
+function ajouterMasseNoyau(X, m, i) {
+  const s = X.masseNoyau[0] + m[i]; X.masseNoyau[0] = s;
+  return s >= X.P.isthmeNoyau * X.biomasse ? 1 : 0;
 }
 // Parts, frontières et isthmes quand il y a au moins deux noyaux retenus : une fonction à part, pour que le code
 // optimisé de l'érosion et des noyaux (à chaque passe) ne contienne pas ce chemin rare.
