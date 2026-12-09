@@ -1,0 +1,347 @@
+// Lot L, tâche 7, seconde partie (cahier du jalon 2, § 7.7 ; § 4.5 ; § 0.7, décisions 25, 28 et 29) : la vérification
+// de La lampe avant toute batterie, faite par tools/verif-lampe.mjs.
+// - Les données d'un essai : richesse10 de F1, F2, F4 et F5 (15 à 8), pas de quantité (0 à 4, 10 % de la table chacun),
+//   richesse10 de F6 (20 à 25), place de F6 (la place de départ ou l'une des 16 places de la région ouest), durée de la
+//   lampe (Vigilance, pas de 60 tics) ; F0 et F3 ne changent jamais.
+// - Les places de F6 : les distances de la décision 25 (chanfrein 5-7 du § 0), la région ouest et l'ordre du levier 3.
+// - Le verdict d'un essai sur les cinq lignes (J2-33 privé, J2-15, J2-38, « Quand avancer », nécessité a, b, c).
+// - Les leviers dans l'ordre et dans les seuls sens écrits (décision 29) ; les cas contradictoires ou non couverts
+//   reviennent au directeur ; la projection du Choix 59.
+// - J2-26, ligne Curiosité (décision 28 b), et le score de lieu (§ 2.1).
+// - Les parties jouées : aucun état neuf (la partie est celle de l'automate joué seul), déterministes, matière à 1e-12 ;
+//   la branche de J2-15 (sansIntervention, restaurée au tic d'application, même journal).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { creerPartie, avancerPartie, mondeDe, empreintePartie } from '../src/jeu/partie.js';
+import { creerExpert } from '../src/jeu/automates/expert.js';
+import { jouerScripte } from '../tools/automates/scriptes.mjs';
+import * as V from '../tools/verif-lampe.mjs';
+
+const lampe = () => JSON.parse(readFileSync(new URL('../src/logique/lieux/lampe.json', import.meta.url), 'utf8'));
+const BASE = { richesse10: 15, pasQuantite: 0, richesseF6: 20, place: [10, 43], dureeLampe: 600 };
+const gis = (d, n) => d.gisements.find(g => g.numero === n);
+
+// ------------------------------------------------------------------------------------------------- données d'un essai
+
+test('données d\'un essai : la base est celle de lampe.json ; richesse, quantité, F6 et durée de la lampe changent seuls', () => {
+  assert.deepEqual(V.DONNEES_BASE, BASE);
+  const l = lampe(), b = V.donneesEssai(l, BASE);
+  assert.deepEqual(b, l, 'la base rend lampe.json tel quel');
+  assert.notEqual(b, l, 'une copie');
+  const d = V.donneesEssai(l, { ...BASE, richesse10: 12, pasQuantite: 2, richesseF6: 23, place: [7, 44], dureeLampe: 720 });
+  for (const n of [1, 2, 4, 5]) assert.equal(gis(d, n).richesse10, 12, `richesse de F${n}`);
+  assert.equal(gis(d, 1).parCellule, 55 * 0.8); assert.equal(gis(d, 2).parCellule, 55 * 0.8);
+  assert.equal(gis(d, 4).parCellule, 7 * 0.8); assert.equal(gis(d, 5).parCellule, 7 * 0.8);
+  for (const n of [0, 3]) assert.deepEqual(gis(d, n), gis(l, n), `F${n} ne change pas`);
+  const f6 = gis(d, 6);
+  assert.deepEqual([f6.x, f6.y, f6.richesse10, f6.parCellule, f6.sansTache, f6.rayon], [7, 44, 23, 108, true, 2]);
+  assert.equal(d.observateur.lampe.duree, 720); assert.equal(d.observateur.lampe.fu10, 40);
+  assert.deepEqual(l, lampe(), 'les données de départ ne sont pas touchées');
+  // quantité à 60 % : 429 S pour F1 et F2 (13 cellules), comme le § 4.5
+  const q = V.donneesEssai(l, { ...BASE, pasQuantite: 4 });
+  assert.equal(Math.round(gis(q, 1).parCellule * 13), 429);
+  // hors des bornes des décisions 25, 28 et 29
+  for (const faux of [{ richesse10: 16 }, { richesse10: 7 }, { richesse10: 14.5 }, { pasQuantite: 5 }, { pasQuantite: -1 },
+    { richesseF6: 19 }, { richesseF6: 26 }, { place: [22, 88] }, { place: [10, 38] }, { dureeLampe: 630 }, { dureeLampe: 900 }]) {
+    assert.throws(() => V.donneesEssai(l, { ...BASE, ...faux }), RangeError, JSON.stringify(faux));
+  }
+});
+
+// ------------------------------------------------------------------------------------------------------ places de F6
+
+test('places de F6 : distances de la décision 25 (chanfrein du § 0) ; (10, 43) tient, (22, 88) manque F4 à 18,8', () => {
+  assert.equal(V.distanceChanfrein(30, 3), 31.2); assert.equal(V.distanceChanfrein(-10, 27), 31);
+  const p = V.placeValide([10, 43]);
+  assert.equal(p.tient, true);
+  assert.equal(p.segment, 47); assert.equal(p.F1, 31.2); assert.equal(p.F4, 31); assert.equal(p.depart, 58.6);
+  assert.ok(Math.abs(p.centre - 49.04) < 0.01);
+  const q = V.placeValide([22, 88]);
+  assert.equal(q.tient, false); assert.equal(q.F4, 18.8); assert.deepEqual(q.manques, ['F4']);
+  assert.equal(V.placeValide([45, 43]).tient, false, 'trop près de l\'axe d\'avance');
+});
+
+test('places de F6 : la région ouest compte 68 places, (10, 43) y est la 22e ; les 16 premières sont la liste du § 4.5', () => {
+  const r = V.regionOuest();
+  assert.equal(r.length, 68);
+  assert.equal(r.findIndex(([x, y]) => x === 10 && y === 43), 21);
+  assert.deepEqual(V.PLACES_OUEST, [[6, 45], [6, 44], [6, 43], [7, 45], [7, 44], [7, 43], [7, 42], [8, 44], [7, 41], [8, 43],
+    [7, 40], [8, 42], [9, 44], [8, 41], [9, 43], [8, 40]]);
+  assert.deepEqual(r.slice(0, 16), V.PLACES_OUEST);
+  for (const pl of V.PLACES_OUEST) assert.equal(V.placeValide(pl).tient, true);
+  assert.equal(V.placeValide([9, 42]).depart, 59.2);
+});
+
+// ------------------------------------------------------------------------------------------------------------ verdict
+
+// une ligne fabriquée de la vérification
+function ligne(variante, graine, o = {}) {
+  return { variante, graine, issue: { etat: o.gagne === false || o.ticGagne === null ? 'perdu' : 'gagne' }, ticGagne: o.ticGagne ?? null,
+    f6: { ticRevele: o.revele ?? -1, ticTenu: o.tenu ?? -1, distMin: o.dist ?? 40 }, ticEtape4: o.etape4 ?? null,
+    j215: o.j215 ?? null, avancement: o.avancement ?? 0.3, biomasse: o.biomasse ?? 100 };
+}
+// un essai fabriqué où les cinq lignes tiennent ; `change(v, g)` rend des options pour la ligne de la variante v, graine g
+function essai(change = () => ({})) {
+  const L = [];
+  for (let g = 1; g <= 20; g++) {
+    const o = (v, base) => ({ ...base, ...change(v, g) });
+    L.push(ligne('complet', g, o('complet', { ticGagne: 5000, tenu: 2500, etape4: 4199, j215: { cout: 0.1 } })));
+    L.push(ligne('force0', g, o('force0', { ticGagne: null })));
+    L.push(ligne('avance0', g, o('avance0', { ticGagne: 5500 })));
+    L.push(ligne('avance5400', g, o('avance5400', { ticGagne: null })));
+    L.push(ligne('prive', g, o('prive', { ticGagne: null, dist: 30 })));
+  }
+  return L;
+}
+
+test('verdict : les cinq lignes tiennent sur un essai fabriqué ; il faut les 20 graines de chaque variante', () => {
+  const v = V.verdictLampe(essai());
+  assert.equal(v.passe, true);
+  assert.deepEqual(v.tient, { j233: true, j215: true, j238: true, avance0: true, avance5400: true, a: true, b: true, c: true });
+  assert.deepEqual(v.manques, []);
+  assert.equal(v.j215.moyenne, 0.1); assert.equal(v.j215.sansLampe, 0);
+  assert.throws(() => V.verdictLampe(essai().filter(l => !(l.variante === 'prive' && l.graine === 20))), RangeError);
+  assert.throws(() => V.verdictLampe([...essai(), ligne('complet', 3)]), RangeError);
+});
+
+test('verdict : seuils de chaque ligne, aux bornes (16, 18 graines, 6 000 tics, 10 % plus tard, 8 et 12 %)', () => {
+  const tient = ch => V.verdictLampe(essai(ch)).tient;
+  // J2-33 : le novice privé perd sur au moins 16 graines (80 %)
+  assert.equal(tient((v, g) => v === 'prive' && g <= 4 ? { ticGagne: 7000 } : {}).j233, true);
+  assert.equal(tient((v, g) => v === 'prive' && g <= 5 ? { ticGagne: 7000 } : {}).j233, false);
+  // J2-38 : le Scripté complet gagne avant 6 000 tics sur chaque graine
+  assert.equal(tient((v, g) => v === 'complet' && g === 7 ? { ticGagne: 5999 } : {}).j238, true);
+  assert.equal(tient((v, g) => v === 'complet' && g === 7 ? { ticGagne: 6000 } : {}).j238, false);
+  assert.equal(tient((v, g) => v === 'complet' && g === 7 ? { ticGagne: null } : {}).j238, false);
+  // Quand avancer : la variante perd, ou gagne au moins 10 % plus tard, sur au moins 16 graines
+  assert.equal(tient((v, g) => v === 'avance0' && g <= 4 ? { ticGagne: 5499 } : {}).avance0, true);
+  assert.equal(tient((v, g) => v === 'avance0' && g <= 5 ? { ticGagne: 5499 } : {}).avance0, false);
+  assert.equal(tient((v, g) => v === 'avance5400' && g <= 5 ? { ticGagne: 5500 } : {}).avance5400, true, '5 500 = 1,1 × 5 000');
+  // une graine où le Scripté complet perd : seule une variante qui perd aussi y tient (lecture du rapport)
+  assert.equal(tient((v, g) => (v === 'complet' && g <= 5 ? { ticGagne: null } : {})).avance0, false);
+  assert.equal(tient((v, g) => (v === 'complet' && g <= 5 ? { ticGagne: null } : v === 'avance0' && g <= 5 ? { ticGagne: null } : {})).avance0, true);
+  // (a) le Scripté forcé à 0 perd sur au moins 18 graines
+  assert.equal(tient((v, g) => v === 'force0' && g <= 2 ? { ticGagne: 6500 } : {}).a, true);
+  assert.equal(tient((v, g) => v === 'force0' && g <= 3 ? { ticGagne: 6500 } : {}).a, false);
+  // (b) le Scripté complet tient F6 avant l'étape 4 sur au moins 16 graines
+  assert.equal(tient((v, g) => v === 'complet' && g <= 4 ? { tenu: 4300 } : {}).b, true);
+  assert.equal(tient((v, g) => v === 'complet' && g <= 5 ? { tenu: -1 } : {}).b, false);
+  assert.equal(tient((v, g) => v === 'complet' && g <= 5 ? { tenu: 4199 } : {}).b, false, 'au tic de l\'étape 4 : trop tard');
+  assert.equal(tient((v, g) => v === 'complet' && g <= 5 ? { tenu: 4000, etape4: null } : {}).b, true, 'sans étape 4 jouée');
+  // (c) aucune cellule du novice privé à 12 cellules ou moins de F6 sur au moins 18 graines
+  assert.equal(tient((v, g) => v === 'prive' && g <= 2 ? { dist: 12 } : {}).c, true);
+  assert.equal(tient((v, g) => v === 'prive' && g <= 3 ? { dist: 12 } : {}).c, false);
+  assert.equal(tient((v, g) => v === 'prive' && g <= 3 ? { dist: 12.2 } : {}).c, true);
+  // J2-15 : moyenne dans [8 %, 12 %] sur les graines à lampe ; au plus 2 graines sans lampe
+  assert.equal(tient((v, g) => v === 'complet' ? { j215: { cout: g <= 10 ? 0.06 : 0.1 } } : {}).j215, true, 'moyenne 8 %');
+  assert.equal(tient((v, g) => v === 'complet' ? { j215: { cout: g <= 10 ? 0.06 : 0.0999 } } : {}).j215, false);
+  assert.equal(tient((v, g) => v === 'complet' ? { j215: { cout: 0.121 } } : {}).j215, false);
+  assert.equal(tient((v, g) => v === 'complet' && g <= 2 ? { j215: null } : {}).j215, true);
+  const v3 = V.verdictLampe(essai((v, g) => v === 'complet' && g <= 3 ? { j215: null } : {}));
+  assert.equal(v3.tient.j215, false); assert.equal(v3.j215.sansLampe, 3); assert.equal(v3.j215.cause, 'sansLampe');
+  assert.equal(V.verdictLampe(essai((v) => v === 'complet' ? { j215: { cout: 0.05 } } : {})).j215.cause, 'bas');
+  assert.equal(V.verdictLampe(essai((v) => v === 'complet' ? { j215: { cout: 0.2 } } : {})).j215.cause, 'haut');
+  assert.equal(V.verdictLampe(essai((v) => v === 'complet' ? { j215: null } : {})).j215.cause, 'sansLampe');
+  const m = V.verdictLampe(essai((v, g) => v === 'force0' ? { ticGagne: 5000 } : v === 'complet' && g === 1 ? { ticGagne: 6100 } : {}));
+  assert.deepEqual(m.manques.sort(), ['J2-38', 'a']);
+});
+
+// ---------------------------------------------------------------------------------------------------------- leviers
+
+const TOUT = { j233: true, j215: true, j238: true, avance0: true, avance5400: true, a: true, b: true, c: true };
+const ess = (donnees, manque = [], j215 = { moyenne: 0.1, sansLampe: 0 }) => {
+  const tient = { ...TOUT }; for (const k of manque) tient[k] = false;
+  return { donnees: { ...BASE, ...donnees }, verdict: { tient, j215 } };
+};
+
+test('leviers : tout tient → tenu ; J2-38 ou (b) seule au premier essai → échec publié ; (a) seule → richesse à la baisse', () => {
+  assert.equal(V.prochainEssai([ess({})]).action, 'tenu');
+  for (const k of ['j238', 'b']) {
+    const r = V.prochainEssai([ess({}, [k])]);
+    assert.equal(r.action, 'echec', k);
+  }
+  const r = V.prochainEssai([ess({}, ['a'])]);
+  assert.equal(r.action, 'essai'); assert.equal(r.levier, '1');
+  assert.deepEqual(r.donnees, { ...BASE, richesse10: 14 });
+  // J2-33 privé ou la variante du tic 0 : levier 1 à la baisse aussi (décision 29 c)
+  for (const k of ['j233', 'avance0']) assert.deepEqual(V.prochainEssai([ess({}, [k])]).donnees, { ...BASE, richesse10: 14 }, k);
+});
+
+test('leviers : (a) avec J2-38 ou (b) → levier 2 bis (F6 de 20 à 25) ; une autre ligne de baisse avec eux → directeur', () => {
+  const r = V.prochainEssai([ess({}, ['a', 'j238'])]);
+  assert.equal(r.action, 'essai'); assert.equal(r.levier, '2 bis');
+  assert.deepEqual(r.donnees, { ...BASE, richesseF6: 21 });
+  const s = V.prochainEssai([ess({}, ['a', 'b']), ess({ richesseF6: 21 }, ['a', 'b'])]);
+  assert.deepEqual(s.donnees, { ...BASE, richesseF6: 22 });
+  // 2 bis épuisé
+  const h = [20, 21, 22, 23, 24, 25].map(f => ess({ richesseF6: f }, ['a', 'j238']));
+  assert.equal(V.prochainEssai(h).action, 'echec');
+  // contradiction : une ligne de baisse autre que (a) avec une ligne de hausse
+  for (const m of [['j233', 'j238'], ['avance0', 'b'], ['a', 'j233', 'j238']]) assert.equal(V.prochainEssai([ess({}, m)]).action, 'directeur', m.join(' '));
+});
+
+test('leviers : richesse sans valeur rejouée ; quantités à la richesse 8 ; fin du levier 1', () => {
+  // 15 (a manque) → 14 (J2-38 seule manque) : la hausse rejouerait 15 → le levier 1 prend fin, échec publié
+  const h = [ess({}, ['a']), ess({ richesse10: 14 }, ['j238'])];
+  assert.equal(V.prochainEssai(h).action, 'echec');
+  // 15 → 14 → 13 (a manque) → 12 ; puis J2-38 seule à 12 → la hausse va à 13 ? déjà jouée → échec
+  const k = [ess({}, ['a']), ess({ richesse10: 14 }, ['a']), ess({ richesse10: 13 }, ['a'])];
+  assert.deepEqual(V.prochainEssai(k).donnees, { ...BASE, richesse10: 12 });
+  // à la richesse 8, (a) manque encore → quantité par pas de 10 %
+  const q = [15, 14, 13, 12, 11, 10, 9, 8].map(r => ess({ richesse10: r }, ['a']));
+  const r = V.prochainEssai(q);
+  assert.equal(r.levier, '2'); assert.deepEqual(r.donnees, { ...BASE, richesse10: 8, pasQuantite: 1 });
+  const q4 = [...q, ...[1, 2, 3, 4].map(p => ess({ richesse10: 8, pasQuantite: p }, ['a']))];
+  assert.equal(V.prochainEssai(q4).action, 'echec');
+  // à la richesse 8, J2-33 seule manque : la quantité ne joue que pour (a) → échec
+  const j = [15, 14, 13, 12, 11, 10, 9].map(x => ess({ richesse10: x }, ['a'])).concat([ess({ richesse10: 8 }, ['j233'])]);
+  assert.equal(V.prochainEssai(j).action, 'echec');
+});
+
+test('leviers : (c) → places de la région ouest, données du pas où le plus de lignes tenaient (à égalité, la plus haute)', () => {
+  const r = V.prochainEssai([ess({}, ['c'])]);
+  assert.equal(r.levier, '3'); assert.deepEqual(r.donnees, { ...BASE, place: [6, 45] });
+  // (c) avec (a) : le levier 1 d'abord
+  assert.equal(V.prochainEssai([ess({}, ['a', 'c'])]).levier, '1');
+  // meilleur pas : 14 (une ligne manque) plutôt que 15 (deux) ; à égalité, 15 plutôt que 14
+  const h = [ess({}, ['a', 'c']), ess({ richesse10: 14 }, ['c'])];
+  assert.deepEqual(V.prochainEssai(h).donnees, { ...BASE, richesse10: 14, place: [6, 45] });
+  const g = [ess({}, ['a', 'c']), ess({ richesse10: 14 }, ['j238', 'c'])];
+  assert.equal(V.prochainEssai(g).action, 'echec', 'J2-38 avec (c) après une baisse : la hausse rejouerait 15');
+  const p = [ess({}, ['c']), ess({ place: [6, 45] }, ['c'])];
+  assert.deepEqual(V.prochainEssai(p).donnees, { ...BASE, place: [6, 44] });
+  const tout = [ess({}, ['c']), ...V.PLACES_OUEST.map(pl => ess({ place: pl }, ['c']))];
+  assert.equal(V.prochainEssai(tout).action, 'echec');
+  // une autre ligne qui manque à une place neuve : cas non couvert
+  assert.equal(V.prochainEssai([ess({}, ['c']), ess({ place: [6, 45] }, ['j238'])]).action, 'directeur');
+});
+
+test('leviers : J2-15 seule → Vigilance (durée ± 60 tics, au plus 4 pas) ; avec une autre ligne, les leviers de l\'autre', () => {
+  const bas = V.prochainEssai([ess({}, ['j215'], { moyenne: 0.05, sansLampe: 0, cause: 'bas' })]);
+  assert.equal(bas.levier, 'vigilance'); assert.deepEqual(bas.donnees, { ...BASE, dureeLampe: 660 });
+  const haut = V.prochainEssai([ess({}, ['j215'], { moyenne: 0.2, sansLampe: 0, cause: 'haut' })]);
+  assert.deepEqual(haut.donnees, { ...BASE, dureeLampe: 540 });
+  const quatre = [600, 660, 720, 780, 840].map(d => ess({ dureeLampe: d }, ['j215'], { moyenne: 0.05, sansLampe: 0, cause: 'bas' }));
+  assert.equal(V.prochainEssai(quatre).action, 'echec');
+  // trop de graines sans lampe : la durée n'y peut rien → directeur
+  assert.equal(V.prochainEssai([ess({}, ['j215'], { moyenne: 0.1, sansLampe: 5, cause: 'sansLampe' })]).action, 'directeur');
+  assert.equal(V.prochainEssai([ess({}, ['j215', 'a'])]).levier, '1');
+});
+
+test('leviers : une ligne qu\'aucun levier ne couvre (variante du tic 5 400) → directeur ; projection au-delà de 40 heures-cœur → directeur', () => {
+  assert.equal(V.prochainEssai([ess({}, ['avance5400'])]).action, 'directeur');
+  assert.equal(V.prochainEssai([ess({}, ['a'])], { projection: 40.01 }).action, 'directeur');
+  assert.equal(V.prochainEssai([ess({}, ['a'])], { projection: 40 }).action, 'essai');
+  // la borne de 37 essais
+  const h = Array.from({ length: 37 }, () => ess({}, ['a']));
+  assert.equal(V.prochainEssai(h).action, 'directeur');
+});
+
+test('projection du Choix 59 : table du § 2.1 sans la vérification, essais joués, essai suivant, au coût mesuré', () => {
+  assert.equal(V.TABLE_SANS_VERIFICATION, 31.82);
+  assert.equal(V.projeter({ joues: [], prochain: 0.3 }), 32.12);
+  assert.ok(Math.abs(V.projeter({ joues: [0.3, 0.4], prochain: 0.3 }) - 32.82) < 1e-9);
+  // au coût mesuré : la table se met à l'échelle quand la partie mesurée coûte plus que le haut du cahier (10,8 s)
+  assert.ok(Math.abs(V.projeter({ joues: [], prochain: 0.3, secondesPartie: 21.6 }) - (2 * 31.82 + 0.3)) < 1e-9);
+  assert.equal(V.projeter({ joues: [], prochain: 0.3, secondesPartie: 5 }), 32.12, 'jamais en dessous de la table écrite');
+  assert.equal(V.heuresEssai([{ secondes: 3600 }, { secondes: 1800 }]), 1.5);
+});
+
+// --------------------------------------------------------------------------------------------- J2-26, score de lieu
+
+test('score de lieu (§ 2.1) et J2-26, ligne Curiosité (décision 28 b) : 0 publié hors seuil ; entre 1 et 2, au plus 70 %, au moins 2 graines chacune', () => {
+  assert.equal(V.scoreLieu({ ticGagne: 3600, avancement: 0.4 }), 1.5);
+  assert.equal(V.scoreLieu({ ticGagne: null, avancement: 0.4 }), 0.4);
+  const niches = gagnant => {
+    const L = [];
+    for (let g = 1; g <= 20; g++) for (const c of [0, 1, 2]) {
+      const w = gagnant(g);
+      L.push({ variante: `niche${c}`, graine: g, ticGagne: c === 0 ? null : c === w ? 4000 : 5000, avancement: 0.2, biomasse: 100 });
+    }
+    return L;
+  };
+  const a = V.nicheCuriosite(niches(g => (g <= 14 ? 1 : 2)));
+  assert.equal(a.passe, true); assert.deepEqual([a.meilleur[1], a.meilleur[2]], [14, 6]);
+  assert.equal(V.nicheCuriosite(niches(g => (g <= 15 ? 1 : 2))).passe, false, '15 sur 20 : plus de 70 %');
+  assert.equal(V.nicheCuriosite(niches(g => (g <= 1 ? 2 : 1))).passe, false, 'une seule graine pour 2');
+  // la valeur 0 meilleure partout ne compte pas
+  const z = niches(g => (g <= 10 ? 1 : 2)).map(l => (l.variante === 'niche0' ? { ...l, ticGagne: 100 } : l));
+  const vz = V.nicheCuriosite(z);
+  assert.equal(vz.passe, true); assert.ok(vz.moyennes[0] > vz.moyennes[1]);
+  // égalité de score : la biomasse départage ; égalité persistante : aucune
+  const e = niches(() => 1).map(l => (l.variante !== 'niche0' ? { ...l, ticGagne: 4000, biomasse: l.variante === 'niche2' && l.graine <= 6 ? 120 : 100 } : l));
+  const ve = V.nicheCuriosite(e);
+  assert.deepEqual([ve.meilleur[1], ve.meilleur[2], ve.egalites], [0, 6, 14]);
+  assert.throws(() => V.nicheCuriosite(niches(() => 1).slice(3)), RangeError);
+});
+
+// ------------------------------------------------------------------------------------------------- parties jouées
+
+test('partie jouée : le Scripté complet de l\'outil joue la partie du Scripté seul (aucun état neuf), déterministe, matière à 1e-12', () => {
+  const a = V.jouerLampe({ graine: 1, variante: 'complet', duree: 600 });
+  const b = V.jouerLampe({ graine: 1, variante: 'complet', duree: 600 });
+  const { secondes: s1, ...ra } = a, { secondes: s2, ...rb } = b;
+  assert.deepEqual(ra, rb); assert.ok(s1 >= 0 && s2 >= 0);
+  const seul = jouerScripte('lampe', { graine: 1, duree: 600 });
+  assert.equal(a.empreinteFin, empreintePartie(seul.P));
+  assert.equal(a.tics, 600); assert.equal(a.variante, 'complet'); assert.equal(a.graine, 1);
+  assert.ok(a.matiere.ecartMax <= 1e-12, `matière ${a.matiere.ecartMax}`);
+  assert.ok(Number.isFinite(a.f6.distMin) && a.f6.distMin > 0);
+  assert.ok(a.exploratrices && 'distMin' in a.exploratrices);
+  assert.deepEqual(a.donnees, BASE);
+  // le Scripté forcé à 0 règle la Curiosité à 0 au tic 0
+  const f = V.jouerLampe({ graine: 1, variante: 'force0', duree: 300 });
+  assert.equal(f.curiositeFin, 0);
+  assert.equal(a.curiositeFin, 1);
+  assert.throws(() => V.jouerLampe({ graine: 1, variante: 'autre', duree: 10 }), RangeError);
+  assert.throws(() => V.jouerLampe({ graine: 0, variante: 'complet', duree: 10 }), RangeError);
+});
+
+test('partie jouée : le novice privé (horizon 1, Curiosité forcée à 0) et l\'expert des niches jouent la partie de l\'expert seul', () => {
+  for (const [variante, horizon, curiosite] of [['prive', 1, 0], ['niche2', 10, 2]]) {
+    const a = V.jouerLampe({ graine: 2, variante, duree: 600 });
+    const P = creerPartie(lampe(), { graine: 2, reglagesForces: { curiosite } }), X = creerExpert(1, { horizon });
+    for (let t = 0; t < 600; t++) { avancerPartie(P, 1); X.jouer(P); }
+    assert.equal(a.empreinteFin, empreintePartie(P), variante);
+    assert.equal(a.curiositeFin, curiosite, variante);
+    assert.equal(mondeDe(P).organismes[1].etat.curiosite, curiosite);
+    assert.ok(a.matiere.ecartMax <= 1e-12);
+  }
+});
+
+test('partie jouée : les données d\'un essai entrent dans la partie (richesse de F1, place de F6) ; la base rejoue lampe.json', () => {
+  const a = V.jouerLampe({ graine: 3, variante: 'complet', duree: 200 });
+  const P = creerPartie(lampe(), { graine: 3 }); avancerPartie(P, 1);
+  const d = V.donneesEssai(lampe(), { ...BASE, richesse10: 9, place: [6, 45] });
+  const Q = creerPartie(d, { graine: 3 }), m = mondeDe(Q);
+  assert.equal(m.richesse[0][40 * m.L + 40], 0.9, 'F1 à la richesse 0,9');
+  assert.equal(m.gisement[45 * m.L + 6], 7, 'F6 (numéro 7 du monde) en (6, 45)');
+  assert.equal(m.gisement[43 * m.L + 10], 0);
+  const b = V.jouerLampe({ graine: 3, variante: 'complet', duree: 200, donnees: { ...BASE, richesse10: 9, place: [6, 45] } });
+  assert.notEqual(a.empreinteFin, b.empreinteFin);
+  assert.deepEqual(b.donnees, { ...BASE, richesse10: 9, place: [6, 45] });
+  void P;
+});
+
+test('J2-15 : branche restaurée au tic d\'application, sans intervention, même journal ; mêmes cumuls au départ, la lampe coûte', () => {
+  // la lampe tôt : vigilanceDepart 12 (annonce à la fin de la ronde 1, lampe à la fin de la ronde 2) ; fenêtre réduite
+  const l = { ...lampe(), vigilanceDepart: 12 };
+  const r = V.jouerLampe({ graine: 1, variante: 'complet', lieu: l, duree: 3800, fenetre: 120 });
+  const j = r.j215;
+  assert.ok(j !== null, 'une lampe');
+  assert.equal(j.fenetre, 120);
+  assert.ok(r.lampe.interventions.length >= 1 && r.lampe.interventions[0].tic === j.tEffet, JSON.stringify(r.lampe));
+  assert.ok(r.lampe.annonces.length >= 1 && r.lampe.annonces[0] < j.tEffet);
+  assert.ok(r.tics >= j.tEffet + 120, `la partie va jusqu'au bout de la fenêtre (${r.tics})`);
+  for (const k of ['pertes', 'recycle', 'extrait']) assert.equal(j.depart.avec[k], j.depart.sans[k], `${k} au départ`);
+  const dPR = (j.fin.avec.pertes + j.fin.avec.recycle - j.depart.avec.pertes - j.depart.avec.recycle)
+    - (j.fin.sans.pertes + j.fin.sans.recycle - j.depart.sans.pertes - j.depart.sans.recycle);
+  const Rs = j.fin.sans.extrait - j.depart.sans.extrait, Ra = j.fin.avec.extrait - j.depart.avec.extrait;
+  assert.ok(dPR > 0, `la lampe coûte du tissu : ${dPR}`);
+  assert.ok(Math.abs(j.surcout - dPR) < 1e-9); assert.ok(Math.abs(j.revenuPerdu - (Rs - Ra)) < 1e-9);
+  assert.ok(Math.abs(j.cout - (dPR + Rs - Ra) / Rs) < 1e-12);
+  assert.ok(j.sans.matiere.ecartMax <= 1e-12);
+  // la branche est déterministe
+  const r2 = V.jouerLampe({ graine: 1, variante: 'complet', lieu: l, duree: 3800, fenetre: 120 });
+  assert.deepEqual(r2.j215, r.j215);
+});
