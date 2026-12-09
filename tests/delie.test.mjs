@@ -275,31 +275,36 @@ test('droit au cœur provisoire, remis à 0 par un cœur : un morceau de 15 à 2
   assert.equal(org.etat.coeurs.length, 2, 'aucun nouveau cœur provisoire');
 });
 
-// (Scène de la contre-épreuve 2, rendue : la correction 4 l'avait déplacée en (60, 76)-(60, 80), parce que la graine de
-// 13 cellules de la scène entrait en détresse dès le tic 11 et changeait la trajectoire. La détresse ne s'arme plus qu'à
-// 20 cellules (arbitrage 2 du directeur sur la correction 4 du lot A) : la trajectoire d'avant revient, et cette coupe
-// délie de nouveau 31 cellules sur le gisement 1.)
-test('délié : scène de la contre-épreuve (référence, graine 2, coupe au tic 4 200 de (56, 38) à (56, 42)) : le délié de 31 cellules sur le gisement 1 reçoit son cœur provisoire', async () => {
+// Le cas discriminant de l'arbitrage 3 du directeur sur la correction 2 du lot A (cahier du J1) : un délié né à 30
+// cellules ou plus, passé sous 30 avant son cœur, garde son droit (il reste au moins 15 cellules) et reçoit son cœur
+// provisoire au 180e tic. Refonte de la décision 64 (b) du cahier du J2 : l'ancien essai « délié : scène de la
+// contre-épreuve (référence, graine 2, coupe au tic 4 200 de (56, 38) à (56, 42)) : le délié de 31 cellules sur le
+// gisement 1 reçoit son cœur provisoire » n'exerçait plus le cas sous le pavage centré de blocDe (la coupe y délie 62
+// cellules, jamais sous 30) ; la scène ci-dessous l'exerce (graine et coupe trouvées par une recherche sur la référence :
+// graines 1 à 3, tics 2 000 et 3 000, coupes de 11 cellules centrées sur les cellules paires du corps). Seuils inchangés :
+// né à 30 ou plus, passé sous 30 avant son cœur, cœur au 180e tic.
+test('délié : référence, graine 2, coupe au tic 3 000 de (48, 69) à (48, 79) : le délié de 32 cellules sur le gisement 8, passé sous 30, reçoit son cœur provisoire au 180e tic', async () => {
   const { sceneReference, creerJoueurPrototype } = await import('../src/logique/scenes.js');
-  const { monde, org } = sceneReference({ graine: 2 }), j = creerJoueurPrototype(monde, org), L = monde.L;
-  while (monde.tic < 4200) { j.tic(); avancer(monde); }
-  soumettre(monde, { type: 'couper', org: org.id, x0: 56, y0: 38, x1: 56, y1: 42 });
-  while (monde.tic % 10 !== 0 || monde.tic === 4200) { j.tic(); avancer(monde); }   // jusqu'au calcul des corps suivant, joué
-  // le morceau : le corps délié né à ce calcul qui touche le gisement 1
+  const { monde, org } = sceneReference({ graine: 2 }), j = creerJoueurPrototype(monde, org);
+  while (monde.tic < 3000) { j.tic(); avancer(monde); }
+  soumettre(monde, { type: 'couper', org: org.id, x0: 48, y0: 69, x1: 48, y1: 79 });
+  while (monde.tic % 10 !== 0 || monde.tic === 3000) { j.tic(); avancer(monde); }   // jusqu'au calcul des corps suivant, joué
+  // le morceau : le corps délié né à ce calcul qui touche le gisement 8
   const tailles = new Map();
   for (let a = 0; a < org.n; a++) { const i = org.liste[a]; if (monde.tDelie[i] === monde.tic - 1) tailles.set(monde.corps[i], (tailles.get(monde.corps[i]) ?? 0) + 1); }
   let lab = -1;
-  for (let a = 0; a < org.n; a++) { const i = org.liste[a]; if (tailles.has(monde.corps[i]) && monde.gisement[i] === 1) lab = monde.corps[i]; }
-  assert.ok(lab > 0, 'un délié né de la coupe touche le gisement 1');
-  assert.equal(tailles.get(lab), 31, 'délié de 31 cellules');
+  for (let a = 0; a < org.n; a++) { const i = org.liste[a]; if (tailles.has(monde.corps[i]) && monde.gisement[i] === 8) lab = monde.corps[i]; }
+  assert.ok(lab > 0, 'un délié né de la coupe touche le gisement 8');
+  assert.equal(tailles.get(lab), 32, 'délié de 32 cellules');
   const cellules = new Set(org.liste.subarray(0, org.n).filter(i => monde.corps[i] === lab)), naissance = monde.tic - 1;
-  let provisoire = null, minimum = 31;
+  let provisoire = null, minimum = 32;
   while (monde.tic <= naissance + 200 && provisoire === null) {
     j.tic(); avancer(monde);
     for (const e of monde.evenements) if (e.type === 'coeurProvisoire' && e.tic === monde.tic - 1 && cellules.has(e.cellule)) provisoire = e.tic;
     if (monde.tic % 10 === 0) { let n = 0; for (const i of cellules) n += monde.proprio[i] === org.id && monde.tDelie[i] >= 0 ? 1 : 0; if (provisoire === null && n < minimum) minimum = n; }
   }
   assert.ok(minimum < 30, `le délié est passé sous 30 cellules avant son cœur (${minimum})`);
+  assert.ok(minimum >= 15, `le délié garde au moins 15 cellules (${minimum})`);
   assert.equal(provisoire, naissance + 180, 'cœur provisoire au 180e tic');
 });
 
