@@ -296,6 +296,34 @@ test('Scripté de La lampe, étapes 2, 3, 5 et 6 : le gisement le plus riche hor
   assert.deepEqual(decider(politiqueLampe, m5, { tic: 4321, j2: { pioche: [1, 4] } }), []);
 });
 
+test('décision 83 (a), Scripté de La lampe, étape 4 : à la fin de la première lampe vue, même quand une annonce plus récente porte une fin plus lointaine (une lampe par ronde : la fin la plus lointaine recule à chaque annonce et l\'étape 4 ne venait jamais)', () => {
+  const m = creerMemoireLampe();
+  decider(politiqueLampe, m, { tic: 0, taches: TACHES_L });
+  const ep = [{ numero: 3, x: 20, y: 31, type: 1 }];
+  const une = [[2, 1799, 3599, 4199, 0b11, 30, 30, 0, -1, -1, -1, 0]];
+  const deux = [une[0], [2, 3599, 5399, 5999, 0b11000000, 30, 30, 0, -1, -1, -1, 0]];
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 1799, epingles: ep, jetons: { libres: 1 }, j2: { annonces: une } }), []);
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 3599, epingles: ep, jetons: { libres: 1 }, j2: { annonces: deux } }), []);
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 4199, epingles: ep, jetons: { libres: 1 }, j2: { annonces: deux } }),
+    [{ type: 'regler', parametre: 'garde', valeur: 0.8 }, appel(30, 52, 'etendue')]);
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 5999, epingles: ep, jetons: { libres: 1 }, j2: { annonces: deux } }), [], 'une seule fois');
+});
+
+test('décision 83 (b), Scripté de La lampe, étape 2 : un gisement appelé, atteint mais toujours pas tenu n\'est pas rappelé avant 600 tics (le jeton revenait à chaque pouls sur le même gisement, sans rien gagner)', () => {
+  const m = creerMemoireLampe();
+  decider(politiqueLampe, m, { tic: 0, taches: TACHES_L });
+  const ep = [{ numero: 1, x: 20, y: 30, type: 2 }, { numero: 2, x: 44, y: 18, type: 2 }];
+  decider(politiqueLampe, m, { tic: 59, epingles: ep, jetons: { libres: 0 } });
+  const f1 = { numero: 1, x: 20, y: 31, reste: 700, resteInitial: 715 };
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 119, epingles: [ep[1]], gisements: [f1], jetons: { libres: 1 } }), [appel(20, 31, 'gisement')]);
+  // l'Appel atteint au pouls suivant (son épingle a disparu), F1 toujours pas tenu : pas de nouvel Appel
+  decider(politiqueLampe, m, { tic: 179, epingles: [ep[1], { numero: 3, x: 20, y: 31, type: 1 }], gisements: [f1], jetons: { libres: 0 } });
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 239, epingles: [ep[1]], gisements: [f1], jetons: { libres: 1 } }), []);
+  // 600 tics après l'Appel : de nouveau permis
+  decider(politiqueLampe, m, { tic: 719, epingles: [ep[1], { numero: 4, x: 50, y: 50, type: 1 }], gisements: [f1], jetons: { libres: 0 } });
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 779, epingles: [ep[1]], gisements: [f1], jetons: { libres: 1 } }), [appel(20, 31, 'gisement')]);
+});
+
 test('aucun état neuf : la mémoire d\'un Scripté est un objet hors du monde, neuf à chaque création', () => {
   for (const creer of [creerMemoireDetour, creerMemoireContact, creerMemoireLampe]) {
     const a = creer(), b = creer();
