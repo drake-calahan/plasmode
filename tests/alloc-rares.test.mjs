@@ -134,3 +134,51 @@ for (const f of [null, 'seuilsOrganisme']) {
     assert.equal(nonNuls, 0, `${nonNuls} passes sur ${appels} allouent (${octets} octets en tout)`);
   });
 }
+
+// Défaut 20 de la contre-épreuve du lot corps (cinquième, docs/v2/j2/contre-corps.md) : la décision 70 dans un monde à
+// deux organismes. Tant que l'autre organisme vit, il réécrit les seuils de la passe à chacune de ses passes ; l'organisme
+// mort ne doit pas les recalculer à chacune des siennes. Scène duelMiroir (graines 1 à 3, sans nourriture), jusqu'à la
+// mort des deux organismes (12 000 tics au plus) ; on mesure les seules passes d'un organisme sans cellule pendant que
+// l'autre en a (tic ≡ 2o − 1 mod 10), avec les mêmes relevés du tas que la sonde précédente, et l'on compte celles qui
+// allouent sans avoir publié d'événement.
+const SONDE_DEUX = `
+  const { sceneDuelMiroir } = await import('./src/logique/scenes.js');
+  const { avancer } = await import('./src/logique/monde.js');
+  const { createRequire } = await import('node:module');
+  const { internalBinding } = createRequire(process.cwd() + '/')('internal/test/binding');
+  const B8 = internalBinding('v8'), majTas = B8.updateHeapStatisticsBuffer, IU = 4 * B8.kUsedHeapSizeIndex;
+  const W = new Uint16Array(B8.heapStatisticsBuffer.buffer, B8.heapStatisticsBuffer.byteOffset, 4 * B8.heapStatisticsBuffer.length);
+  const tas = () => { majTas(); const h = W[IU + 3], e = (h >> 4) - 1023, t = (h & 0xf) | 0x10; if (h === 0) return 0;
+    return e <= 20 ? (t << (e - 4)) | (W[IU + 2] >> (20 - e)) : (t << (e - 4)) | (W[IU + 2] << (e - 20)) | (W[IU + 1] >> (36 - e)); };
+  const T = new Int32Array(3);
+  const mesurer = (g, x) => { %DisableOptimizationFinalization(); for (let i = 0; i < 3; i++) { if (i === 2) g(x); T[i] = tas(); } %FinalizeOptimization(); return T[1] < T[0] || T[2] < T[1] ? NaN : (T[2] - T[1]) - (T[1] - T[0]); };
+  const res = [];
+  for (const graine of [1, 2, 3]) {
+    const { monde: m, orgs } = sceneDuelMiroir({ graine });
+    const [o1, o2] = orgs; let appels = 0, nonNuls = 0, octets = 0, avecEv = 0;
+    for (const e of m.etapes) if (e.nom === 'structures') {
+      const f = e.fonction;
+      e.fonction = mm => {
+        const n0 = mm.evenements.length, x = mesurer(f, mm);
+        const o = mm.tic % 10 === 1 ? o1 : mm.tic % 10 === 3 ? o2 : null; if (!o) return;
+        const autre = o === o1 ? o2 : o1;
+        if (o.n !== 0 || autre.n === 0) return;
+        if (mm.evenements.length !== n0) { avecEv++; return; }
+        if (x === x) { appels++; if (x > 0) { nonNuls++; octets += x; } }
+      };
+    }
+    while (m.tic < 12000 && (o1.n > 0 || o2.n > 0)) { avancer(m); m.evenements.length = 0; }
+    res.push({ graine, fin: m.tic, appels, nonNuls, octets, avecEv });
+  }
+  console.log(JSON.stringify(res));
+`;
+for (const f of [null, 'seuilsOrganisme']) {
+  test(`décision 70, deux organismes (défaut 20) : la passe d'un organisme sans cellule n'alloue rien pendant que l'autre vit (duelMiroir graines 1 à 3)${f ? ` même quand aucun compilateur ne compile ${f}` : ''}`, () => {
+    const r = spawnSync(process.execPath, ['--allow-natives-syntax', '--expose-internals', '--no-warnings', ...interdire(f), '--input-type=module', '-e', SONDE_DEUX], { cwd: racine, encoding: 'utf8', timeout: 170000 });
+    assert.equal(r.status, 0, r.stderr);
+    const res = JSON.parse(r.stdout.trim().split('\n').pop());
+    const appels = res.reduce((s, x) => s + x.appels, 0), nonNuls = res.reduce((s, x) => s + x.nonNuls, 0), octets = res.reduce((s, x) => s + x.octets, 0);
+    assert.ok(appels >= 100, `${appels} passes d'un organisme mort pendant que l'autre vit (${JSON.stringify(res)})`);
+    assert.equal(nonNuls, 0, `${nonNuls} passes sur ${appels} allouent (${octets} octets en tout ; ${JSON.stringify(res)})`);
+  });
+}
