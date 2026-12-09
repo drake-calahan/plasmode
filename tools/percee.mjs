@@ -18,7 +18,7 @@
 // graines sans percée) ; J2-01 c mesuré comme son essai (graine 1, veine de 900 tenue, Morsure du corps 2 : cellules du
 // bord perdues en 10 pouls après le premier contact, seuil ≥ 10) ; J2-01 d mesuré comme son essai refondu par la décision
 // 55 (graine 1, veine de 400 posée au tic 0, Morsure du corps 1 : cellules de la veine imposée, y = 10, x de 35 à 54,
-// perdues en 20 pouls, seuil 0), avec le nombre de pas où une cellule de cette veine est au contact et son calibre au
+// perdues en 20 pouls, seuil 0, et au moins un tic où une cellule de cette veine est au contact), avec le nombre de tics où une cellule de cette veine est au contact et son calibre au
 // premier contact ; avec --essais, l'issue des essais J2-01 a à f de tests/contact.test.mjs rejoués à ce point
 // (tools/reglage-contact.mjs ; J2-01 f compare à CONTACT.kC, la constante du cahier, et tombe par construction à un autre
 // kC). « tient » : J2-01 c et d à leur seuil, toutes les graines percent dans les deux batteries, moyenne à parois égales
@@ -129,7 +129,8 @@ export function mesurerTronc(graine = 1) {
   while (monde.tic < t0 + 1200) {
     avancer(monde); monde.evenements.length = 0;
     for (let s = 0; s < orgs[0].n; s++) xMax1 = Math.max(xMax1, orgs[0].liste[s] % L);
-    if (monde.tic % 10 === 2) { let v = 0; for (let x = 35; x <= 54; x++) if (monde.contactN[10 * L + x] !== 0 && monde.proprio[10 * L + x] === 2) v = 1; pasVeine += v; }
+    // (les tics où une cellule de la veine est au contact, comptés comme l'essai J2-01 d : à chaque tic, champ 21 non nul)
+    { let v = 0; for (let x = 35; x <= 54; x++) if (monde.contactN[10 * L + x] !== 0 && monde.proprio[10 * L + x] === 2) v = 1; pasVeine += v; }
   }
   return { t0, perdues: pertes.filter(p => p.tic >= t0).reduce((s, p) => s + p.n, 0), pasVeine, Dcontact: [Math.round(Dmin), Math.round(Dmax)], xMax1 };
 }
@@ -165,7 +166,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       const egales = batterie(gs, { ...args, paroi2: 1 }), chitine = batterie(gs, { ...args, paroi2: 1.5 });
       const c = mesurerFrontVeine(1), d = mesurerTronc(1);
       const percee = egales.sansPercee === 0 && chitine.sansPercee === 0 && egales.moyenne >= 5 && egales.moyenne <= 15 && chitine.moyenne >= 1.5 * egales.moyenne;
-      const ligne = { r0, kC, force, egales, chitine, c, d, tient: { J2_02a: percee, c: c.perdues >= 10, d: d.t0 >= 0 && d.perdues === 0 } };
+      const ligne = { r0, kC, force, egales, chitine, c, d, tient: { J2_02a: percee, c: c.perdues >= 10, d: d.t0 >= 0 && d.perdues === 0 && d.pasVeine >= 1 } };
       if (args.essais) ligne.essais = essais(r0, kC, force);
       console.log(JSON.stringify(ligne));
     }
