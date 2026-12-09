@@ -3,7 +3,9 @@
 // tic 0 (morsure [1, morsure2]), b = 0,15, 1 200 tics par graine. **Choix** de définition du cahier : x0 est le plus petit x
 // du corps 2 au tic du premier contact (une cellule du corps 1 voisine d'une cellule du corps 2) ; la percée est le premier
 // tic où une cellule du corps 1 a x ≥ x0 + 5. La durée se compte en pouls (60 tics) du premier contact à la percée ; une
-// graine sans percée en 1 200 tics est comptée à part. Seuil du cahier : moyenne dans [5 ; 15] pouls à parois égales ; avec
+// graine sans percée en 1 200 tics est comptée à part. Décision 63 (§ 0.11) : chaque mesure joue la scène avec l'Appel de
+// l'attaquante au-delà du front (option attaque de sceneContact, OPTIONS_MESURE ci-dessous) : (45, 10) pour le corps 1
+// (percée, J2-01 d), (14, 10) pour le corps 2 (J2-01 c) ; J2-01 d tient sa veine à 400 (tenirVeine), comme son essai. Seuil du cahier : moyenne dans [5 ; 15] pouls à parois égales ; avec
 // --paroi2 1.5, au moins 1,5 fois celle des parois égales. Mesure sans temps (aucun verdict de temps).
 //
 //   node tools/percee.mjs [--paroi2 1] [--morsure2 0] [--r0 1] [--kC 0.1] [--force 0] [--graines 1-20] [--tics 1200] [--json]
@@ -51,9 +53,20 @@ function graines(texte) {
   return texte.split(',').map(Number);
 }
 
-/** Une partie : { graine, t0, x0, tp, pouls (ou null), mortes1, mortes2 }. */
+/**
+ * Le montage de chaque mesure (décision 63 du cahier du jalon 2) : l'attaquante appelle au-delà du front (option attaque
+ * de sceneContact), comme les essais J2-01 c et J2-01 d de tests/contact.test.mjs.
+ */
+export const OPTIONS_MESURE = Object.freeze({
+  percee: Object.freeze({ attaque: 1, morsure: Object.freeze([1, 0]) }),
+  frontVeine: Object.freeze({ graine: 1, veine: 900, tenirVeine: true, morsure: Object.freeze([0, 1]), attaque: 2 }),
+  tronc: Object.freeze({ graine: 1, veine: 400, tenirVeine: true, morsure: Object.freeze([1, 0]), attaque: 1 }),
+});
+
+/** Une partie : { graine, t0, x0, tp, pouls (ou null), mortes1, mortes2, appel1 (la cible de l'épingle du corps 1 au tic 1) }. */
 export function mesurerPercee(graine, { paroi2 = 1, morsure2 = 0, souche2 = 2, tics = 1200, appel1 = null } = {}) {
-  const { monde, orgs } = sceneContact({ graine, paroi: [1, paroi2], morsure: [1, morsure2], souche2, bruitLongueur: 0.15 });
+  const P = OPTIONS_MESURE.percee;
+  const { monde, orgs } = sceneContact({ graine, paroi: [1, paroi2], morsure: [P.morsure[0], morsure2], souche2, attaque: P.attaque, bruitLongueur: 0.15 });
   // (diagnostic hors cahier : l'Appel du corps 1, la première commande en attente, vise (appel1, 10))
   if (appel1 !== null) monde.attente[0].x = appel1;
   const L = monde.L, [a, b] = orgs;
@@ -63,13 +76,14 @@ export function mesurerPercee(graine, { paroi2 = 1, morsure2 = 0, souche2 = 2, t
     for (let s = 0; s < a.n; s++) { const i = a.liste[s]; for (let d = 0; d < 8; d++) if (monde.proprio[i + monde.voisin[d]] === b.id) return true; }
     return false;
   };
-  let t0 = -1, x0 = 0, tp = -1;
+  let t0 = -1, x0 = 0, tp = -1, cible1 = null;
   while (monde.tic < tics) {
     avancer(monde); monde.evenements.length = 0;
+    if (cible1 === null) { const e = a.etat.intentions[0]; cible1 = e ? [e.x, e.y] : []; }
     if (t0 < 0 && touche()) { t0 = monde.tic; x0 = xMin(b); }
     if (t0 >= 0 && xMax(a) >= x0 + 5) { tp = monde.tic; break; }
   }
-  return { graine, t0, x0, tp, pouls: tp >= 0 ? (tp - t0) / 60 : null, mortes1: a.etatJ2.contact.mortes, mortes2: b.etatJ2.contact.mortes };
+  return { graine, t0, x0, tp, pouls: tp >= 0 ? (tp - t0) / 60 : null, mortes1: a.etatJ2.contact.mortes, mortes2: b.etatJ2.contact.mortes, appel1: cible1 };
 }
 
 /** Les deux corps se touchent-ils (une cellule du corps 1 voisine d'une cellule du corps 2) ? */
@@ -91,7 +105,7 @@ function suivrePertes(monde, org, filtre) {
 
 /** J2-01 c, comme son essai : cellules du bord capillaire (corps 1) perdues en 10 pouls après le premier contact. */
 export function mesurerFrontVeine(graine = 1) {
-  const { monde, orgs } = sceneContact({ graine, veine: 900, tenirVeine: true, morsure: [0, 1] });
+  const { monde, orgs } = sceneContact({ ...OPTIONS_MESURE.frontVeine, graine });
   const pertes = suivrePertes(monde, orgs[0], () => true);
   while (!touchent(monde, orgs[0])) { avancer(monde); monde.evenements.length = 0; if (monde.tic >= 1200) return { t0: -1, perdues: 0 }; }
   const t0 = monde.tic;
@@ -105,7 +119,7 @@ export function mesurerFrontVeine(graine = 1) {
  * premier contact (min et max des arêtes vers l'est tenues par le corps 2), le plus grand x du corps 1.
  */
 export function mesurerTronc(graine = 1) {
-  const { monde, orgs } = sceneContact({ graine, veine: 400, morsure: [1, 0] });
+  const { monde, orgs } = sceneContact({ ...OPTIONS_MESURE.tronc, graine });
   const L = monde.L, veine = i => ((i / L) | 0) === 10 && i % L >= 35 && i % L <= 54;
   const pertes = suivrePertes(monde, orgs[1], veine);
   while (!touchent(monde, orgs[0])) { avancer(monde); monde.evenements.length = 0; if (monde.tic >= 1200) return { t0: -1, perdues: 0 }; }

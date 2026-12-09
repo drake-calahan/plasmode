@@ -386,6 +386,15 @@ function peupler(monde, org, cellules, { m = 0.6, phi = 0.5, psi = 0.5 } = {}) {
 export const MIROIR_FIXE = Object.freeze({ wBruit: 0, tolerance: 1e-12, gExploratrice: 0 });
 
 /**
+ * Cibles de l'Appel du tic 0 de l'attaquante dans la scène contact, option attaque (décision 63 du cahier du jalon 2,
+ * § 0.11) : au-delà du front, au milieu de la barre de la défenseuse ((45, 10) dans la barre de l'organisme 2, x de 35 à 54 ;
+ * (14, 10), son image par x ↔ 59 − x, dans celle de l'organisme 1), pour qu'elle ne soit jamais atteinte avant la percée
+ * (première cellule de l'attaquante à 5 cellules au-delà du premier contact, vers x = 35 ou x = 24), comme en jeu.
+ * Indice : le numéro de l'attaquante.
+ */
+export const CIBLES_ATTAQUE = Object.freeze([null, Object.freeze([45, 10]), Object.freeze([14, 10])]);
+
+/**
  * La scène `contact` du J2 (cahier du jalon 2, § 2.2 ; J2-01, J2-02a). **Choix** du cahier : maille 60 × 20 sans mur (hors
  * du bord) ; deux barres de 20 × 5 cellules, y de 8 à 12, x de 5 à 24 (organisme 1, cœur en (6, 10)) et de 35 à 54
  * (organisme 2, Azur, cœur en (53, 10)) ; symétrique par x ↔ 59 − x. Au tic 0, chaque barre pousse vers l'autre par un
@@ -393,11 +402,15 @@ export const MIROIR_FIXE = Object.freeze({ wBruit: 0, tolerance: 1e-12, gExplora
  * centré sous chaque cœur. Options : paroi [p1, p2] et morsure [b1, b2] (org.etatJ2, lues par la règle du contact), veine D
  * (une veine de calibre D sur la ligne y = 10 du corps 2), tenirVeine (cette veine tenue à D à chaque tic, état déclaré
  * monde.etat.veineTenue : décision 43), miroir (b = 0, bruit des pointes nul, solveur à 1e-12 ; sans veine ; l'organisme 2
- * y est de souche 3). Notions : appel et coupe. Sans décision de rivale.
+ * y est de souche 3), attaque (1 ou 2 : l'Appel du tic 0 de cet organisme vise CIBLES_ATTAQUE[attaque], au-delà du
+ * front, au lieu de (29, 10) ou (30, 10) ; décision 63, montage déclaré des scènes de J2-01 c, J2-01 d et J2-02 a ; sans
+ * miroir ; aucun état neuf : l'épingle est déjà déclarée). Notions : appel et coupe. Sans décision de rivale.
  * @returns {{ monde, orgs: [org1, org2] }}
  */
-export function sceneContact({ graine = 1, paroi = [1, 1], morsure = [1, 1], veine = null, tenirVeine = false, souche2 = null, miroir = false, bruitLongueur = 0.15, regles = {} } = {}) {
+export function sceneContact({ graine = 1, paroi = [1, 1], morsure = [1, 1], veine = null, tenirVeine = false, souche2 = null, miroir = false, attaque = null, bruitLongueur = 0.15, regles = {} } = {}) {
   if (miroir && veine !== null) throw new RangeError('sceneContact : miroir et veine ne vont pas ensemble');
+  if (attaque !== null && !(attaque === 1 || attaque === 2)) throw new RangeError(`sceneContact : attaque ${attaque} (1 ou 2)`);
+  if (miroir && attaque !== null) throw new RangeError('sceneContact : miroir et attaque ne vont pas ensemble');
   if (tenirVeine && veine === null) throw new RangeError('sceneContact : tenirVeine sans veine');
   const surcharges = miroir ? MIROIR_FIXE : {};
   const monde = creerMonde({ largeur: 60, hauteur: 20, graine, nutriments: 1, bruitLongueur: miroir ? 0 : bruitLongueur, notions: ['appel', 'coupe'] });
@@ -430,8 +443,10 @@ export function sceneContact({ graine = 1, paroi = [1, 1], morsure = [1, 1], vei
     for (let x = 35; x < 54; x++) monde.D[4 * (10 * L + x)] = veine;   // arêtes vers l'est de la ligne y = 10 du corps 2
     if (tenirVeine) monde.etat.veineTenue = veine;
   }
-  soumettre(monde, { type: 'appeler', org: 1, x: 29, y: 10 });
-  soumettre(monde, { type: 'appeler', org: 2, x: 30, y: 10 });
+  // (décision 63 : l'attaquante appelle au-delà du front, dans la barre de la défenseuse ; l'autre garde l'Appel du cahier)
+  const c1 = attaque === 1 ? CIBLES_ATTAQUE[1] : [29, 10], c2 = attaque === 2 ? CIBLES_ATTAQUE[2] : [30, 10];
+  soumettre(monde, { type: 'appeler', org: 1, x: c1[0], y: c1[1] });
+  soumettre(monde, { type: 'appeler', org: 2, x: c2[0], y: c2[1] });
   monde.etat.cadre = [0, 0, 60, 20];
   return { monde, orgs: [a, b] };
 }
