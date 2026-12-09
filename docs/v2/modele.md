@@ -835,7 +835,7 @@ Puis chaque organisme qui n'a plus aucune cellule publie `organismeMort`, une se
 
 Cahier du jalon 2, § 3.10.1. Les règles du contact jouent dans un lieu ou une scène du J2 (`monde.etat.acte` ≥ 1) qui a
 au moins deux organismes ; à l'acte 0, un monde du J1 à deux organismes garde son tic au bit près (**Choix**, comme le
-Lobe gras). Constantes (`CONTACT`) : γ = 0,25 /s, γM = 2 /s, φM = 0,3, r0 = 1 S/s par unité de biomasse, kC = 0,1.
+Lobe gras). Constantes (`CONTACT`) : γ = 0,25 /s, γM = 2 /s, φM = 0,3, r0 = 1 S/s par unité de biomasse, kC = 0,1 (celles du cahier ; en jeu, `REGLAGE_CONTACT`, décision 71, ci-dessous).
 
 - **Demande** (chaque tic, point d'appel `demandeContact` du transport, système de S seulement) : une cellule vivante i
   qui a une voisine d'une autre souche (`etatJ2.souche` ; 8 voisines, une diagonale dont une cellule de coin est un mur
@@ -854,7 +854,9 @@ Lobe gras). Constantes (`CONTACT`) : γ = 0,25 /s, γM = 2 /s, φM = 0,3, r0 = 1
 - **Forces** (étape 11, tic ≡ 1), phase 1 sur l'état figé : F_i = livre_i/(10·dt) ; k_i, nombre de voisines d'une autre
   souche ; f_ij = F_i/k_i ; N_j = Σ_i f_ij − F_j ; R_j = r0·m_j·paroi·(0,5 + s_j) (s_j : satisfaction en S du transport du
   tic ; paroi : `etatJ2.paroi`), divisée par 2 si l'organisme de j est en diastole (âge du battement de `coeurs[0]` ≥ la
-  moitié de la période ; sans cœur, jamais) ; Δm_j = min(m_j ; kC·max(0 ; N_j − R_j)).
+  moitié de la période ; sans cœur, jamais) ; Δm_j = min(m_j ; kC·max(0 ; N_j − R_j)/paroi_j^e), e =
+  `REGLAGE_CONTACT.paroiPerte` (décision 71 : 2 en jeu, voir « Forme et point adoptés » ci-dessous ; la forme du cahier
+  est e = 0). En jeu, F_i porte le facteur `mordant` (2) et r0, kC sont ceux de `REGLAGE_CONTACT` (0,1 et 0,667).
 - **Transferts**, phase 2 : pour chaque nutriment, Q_jk = (Δm_j/m_j)·(tissu + stock mobile + réserve) de j, toutes les
   parts calculées avant d'en appliquer une ; le chantier reste (**Choix**). Le tissu perd Δm_j, le stock mobile la part
   Δm/m (la concentration suit la capacité), la réserve aussi. La moitié de Q_jk va au sol de la case j (point d'appel
@@ -865,7 +867,8 @@ Lobe gras). Constantes (`CONTACT`) : γ = 0,25 /s, γM = 2 /s, φM = 0,3, r0 = 1
 - **Bilan** : le reçu (`etatJ2.contact.recu`) est un Échange positif ; le cédé (`etatJ2.contact.cede`) compte Q entier ;
   la moitié au sol (`etatJ2.contact.sol`) est une Perte (ajoutée à la ligne L7 par `bilanPouls`) ; Échanges = reçu −
   (cédé − sol) − dépense. D'une seconde à l'autre, la matière de l'organisme suit les cumuls plus reçu − cédé.
-- **Affichage** : champ 21 (`contactN`) = min(254 ; ceil(m_j/(6·kC·(N_j − R_j)))) si N_j > R_j, 255 pour une cellule au
+- **Affichage** : champ 21 (`contactN`) = min(254 ; ceil(paroi_j^e·m_j/(6·kC·(N_j − R_j)))) si N_j > R_j (décision 71 :
+  l'affichage suit la perte ; e et kC ceux du jeu), 255 pour une cellule au
   contact qui ne perd pas, 0 ailleurs (remis à 0 à chaque pas) ; R_j et N_j du dernier pas dans `travail.contactTenue` et
   `travail.contactPression` (champ 34 de la trame ; non déclarés).
 - **Naissance disputée** (point d'appel `arbitrageNaissance`) : la croissance tient la plus forte demande de chaque
@@ -874,7 +877,8 @@ Lobe gras). Constantes (`CONTACT`) : γ = 0,25 /s, γM = 2 /s, φM = 0,3, r0 = 1
 - **Souche touchée** : à chaque pas, deux organismes dont des cellules sont voisines (autres souches) sont au contact ;
   `pasContactSuite[o2 − 1]` compte les pas de suite (0 sinon) ; à 6, `etatJ2.touchees` reçoit le bit de la souche de o2.
   Au premier contact d'une paire, `contactNoue { org, autre }` (org < autre) est publié, une fois (`etatJ2.noues`).
-- **Réglage** (`REGLAGE_CONTACT`) : r0 et kC en jeu, ceux du cahier ; le repli du § 6 (J2-02) les ferait varier.
+- **Réglage** (`REGLAGE_CONTACT`) : r0, kC, mordant et paroiPerte en jeu, ceux du point adopté par la décision 71 (r0 0,1,
+  kC 0,667, mordant 2, paroiPerte 2) ; `CONTACT` garde le cahier (r0 1, kC 0,1).
   `force` (décision 43, grille ; 0 en jeu, la règle du cahier) : bit 1, le livre reçoit la demande γ_i·(φ_avant − φM)·dt
   (φ du début du tic) au lieu de κ_i·dt, le brûlé ne change pas ; bit 2, f_ij = F_i sans division par k_i (transferts au
   même prorata). Aucune n'est adoptée (rapport du lot 0a, second passage) ; `tools/percee.mjs --force`. `mordant`
@@ -916,6 +920,21 @@ Lobe gras). Constantes (`CONTACT`) : γ = 0,25 /s, γM = 2 /s, φM = 0,3, r0 = 1
   bien que la paroi, qui ne multiplie que R, ne change presque rien ; au point du cahier, la tenue l'emporte (N 0,038, R
   0,335 ; 4 % des cellules au contact perdent) et la percée ne se fait que dans 8 graines sur 20, par le recul de la
   défenseuse (1 cellule tuée au contact par percée). La grille revient au directeur.
+- **Forme et point adoptés** (décision 71 du cahier du jalon 2, § 0.13, 09/12 ; rapport du lot 0a, section « Quatrième
+  stabilisation » ; `tools/percee.mjs --grille --grille-d71` puis `--grille-d71-paroi2`, `--essais` ; les 54 lignes dans
+  `docs/v2/j2/grille-d71.jsonl`). **Forme adoptée** : Δm_j = min(m_j ; kC·max(0 ; N_j − R_j)/paroi_j²), la tenue restant
+  R_j = r0·m_j·paroi_j·(0,5 + s_j) ; affichage ceil(paroi_j²·m_j/(6·kC·(N_j − R_j))). **Constantes adoptées**
+  (`REGLAGE_CONTACT`) : r0 = 0,1, kC = 0,667, mordant 2, force 0, paroiPerte 2 ; `CONTACT` garde celles du cahier.
+  **Raison.** La grille de la décision 68 a montré que la paroi ne multipliait que la tenue R : là où la morsure perce,
+  N dépasse de loin R et la paroi ne compte plus. La décision 71 fait donc diviser la perte par la paroi (la Chitineuse
+  résiste même mordue), sur la grille r0 ∈ {0,1 ; 0,2 ; 0,5} × kC ∈ {0,5 ; 0,667 ; 1} × mordant ∈ {1 ; 2 ; 4}. Sous la
+  division par paroi, aucun des 27 points ne tient le rapport 1,5 de J2-02 a (0,80 à 1,22) ; sous la division par
+  paroi², aucun non plus (0,82 à 1,46). La décision adopte alors le meilleur point quand même : le seul des 54 où J2-01 a
+  à f passent tous (c : 15 cellules ; d : 0 cellule, 230 tics au contact) et où J2-02 a perce les 20 graines à parois
+  égales, en 7,38 pouls de moyenne ; c'est aussi le point 24 de la décision 68 (distance 0 au départage). À paroi 1,5,
+  14 graines sur 20 percent, en 7,82 pouls (rapport 1,06 pour 1,5, écart −0,44) ; les 6 autres ne percent pas en
+  1 200 tics. J2-02 a (rapport) entre à la dette nommée avec cet écart, à rejuger au lot L avec la Chitineuse jouée en
+  lieu. La perte ne dépend que de kC·mordant/paroi^e (gain de la pression) et de kC·r0/paroi^(e−1) (gain de la tenue).
 - **Scène contact** : l'organisme 2 est Azur (souche 2 ; 3, sans règle propre, en miroir ou par l'option `souche2`) ; la
   scène retire l'étape des rivales (seuls les Appels du tic 0 jouent) ; l'option `tenirVeine` tient la veine imposée à D
   à chaque tic (étape `veineTenue` après les veines, état déclaré `monde.etat.veineTenue`, 0 sinon). L'option `attaque`

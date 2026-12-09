@@ -2610,3 +2610,264 @@ temps).
 - Le premier essai de la décision 70 (sans drapeau) passait avant la correction : il ne juge que le cas où le moteur a
   compilé seuilsOrganisme à temps. Le second porte la preuve.
 - Les rejeux d'après se sont faits à une charge parfois plus basse (dès 1,6) que ceux d'avant (dès 3,5).
+
+## Quatrième stabilisation (09/12) — décisions 71 et 72 : la perte du contact divisée par la paroi, le point adopté, J2-01 d sous R = 0, la veine qui s'arrête au front
+
+Ce travail se fait sur j2, à la suite de d44aa91, et porte sur les décisions 71 et 72 seules (la décision 73, R2, n'est
+pas de ce point). Fichiers : src/logique/contact.js, tools/percee.mjs, tools/reglage-contact.mjs, tests/contact.test.mjs,
+tests/percee.test.mjs, docs/v2/modele.md (§ 3.12, qui tient le § 3.10.1 du cahier), la grille docs/v2/j2/grille-d71.jsonl
+(nouveau) et ce rapport. L'adoption a fait tomber six essais hors du contact ; leurs suites touchent aussi
+src/logique/chauffe-corps.js, src/logique/trame.js, tests/traiter.test.mjs et tests/ordre.test.mjs (voir « Ce que
+l'adoption a fait tomber »). scenes.js n'a pas changé : la veine tenue s'arrêtait déjà au front, et l'essai du défaut 23
+le garde désormais.
+
+### Commits
+
+- 10f3d89 : essais d'abord (forme divisée par la paroi, affichage, J2-01 f refondu, grilles et départage, défaut 23).
+- ab2b595 : la forme (`REGLAGE_CONTACT.paroiPerte`), les grilles `GRILLE_D71` et `GRILLE_D71_PAROI2`, `choisirPoint`.
+- a58d375 : essais d'abord (le point adopté, la décision 68 (c) refondue, le témoin de J2-01 d).
+- 0dd0424 : essais refondus (décision 68 (a), décision 43).
+- 13f1df2 : l'adoption (`REGLAGE_CONTACT`).
+- 7582957 : les suites de l'adoption dans le code (chauffe, trame).
+- 481a0d1 : les montages refondus de J2-10 a et J2-04 a.
+- Le commit de ce rapport, de docs/v2/modele.md et de la grille.
+
+### La forme (décision 71)
+
+- Δm_j = min(m_j ; kC·max(0 ; N_j − R_j)/paroi_j^e), la tenue restant R_j = r0·m_j·paroi_j·(0,5 + s_j).
+- Affichage (champ 21) : ceil(paroi_j^e·m_j/(6·kC·(N_j − R_j))).
+- e = `REGLAGE_CONTACT.paroiPerte` : 1 pour la forme de la décision, 2 pour son repli paroi², 0 pour la forme d'avant,
+  gardée pour rejouer les grilles d55 et d68 (leurs points, sans cinquième champ, se jouent avec e = 0).
+- Aucun état neuf : `REGLAGE_CONTACT` est un réglage de module, comme r0, kC et mordant avant lui. Aucune allocation
+  neuve : `pe` est un nombre local du pas.
+
+### La grille (décision 71)
+
+Commandes, sur une copie de ab2b595 (scratchpad d71/grille-code), sous nice -n 19, deux tranches en parallèle, la
+machine partagée chargée (charge de 3 à 6) ; mesure sans temps :
+
+`node tools/percee.mjs --grille --grille-d71 --de <p> --a <p + 2> --essais`, puis la même avec `--grille-d71-paroi2`.
+
+Graines 1 à 20, 1 200 tics, b = 0,15, le montage de la décision 68 (couloir, veine au front). Les 54 lignes sont dans
+docs/v2/j2/grille-d71.jsonl (champ `grille` : d71 ou d71-paroi2). Colonne `essais` : J2-01 a à f rejoués au point par
+tools/reglage-contact.mjs, avec le fichier d'essais de ab2b595 (J2-01 f refondu, sans le témoin de J2-01 d, ajouté
+ensuite).
+
+**Sous la division par paroi (e = 1) : aucun point ne tient le rapport 1,5.**
+- Rapports de 0,80 à 1,22.
+- Les essais J2-01 a à f passent tous à 3 points seulement (r0, kC, mordant) : (0,1 ; 0,5 ; 2), (0,2 ; 1 ; 2),
+  (0,5 ; 1 ; 2). Aucun des trois ne perce les 20 graines à parois égales (19, 19, 17).
+- Ailleurs, J2-01 c manque (moins de 10 cellules) à mordant 1, J2-01 d perd une cellule à kC·mordant ≥ 2,7 avec
+  r0 0,1 ou 0,2, et J2-01 b ou f tombent sur leurs préconditions de scène (moins de 11 pas de contact, ou un organisme
+  qui ne reçoit rien) quand le contact finit vite.
+
+**Sous la division par paroi² (e = 2) : aucun point ne tient non plus.**
+- Rapports de 0,82 à 1,46.
+- Le meilleur rapport, 1,46 (0,1 ; 1 ; 4), perd une cellule à J2-01 d.
+
+**Point adopté** (le meilleur, « adopté quand même », décision 71) : e = 2, r0 = 0,1, kC = 0,667, mordant 2, force 0.
+**Choix** de « meilleur » (au directeur, point 2) : parmi les 54 points, c'est le seul où les six essais J2-01 a à f
+passent et où J2-02 a perce les 20 graines à parois égales avec une moyenne dans [5 ; 15]. C'est aussi le point 24 de la
+décision 68 (distance 0 au départage).
+
+| Critère | Seuil | Mesuré au point adopté | Écart |
+|---|---|---|---|
+| J2-02 a, percées à parois égales | 20 sur 20 | 20 sur 20 | tient |
+| J2-02 a, moyenne à parois égales | 5 à 15 pouls | 7,38 | tient |
+| J2-02 a, percées à paroi 1,5 | 20 sur 20 (Choix du relevé) | 14 sur 20 (6 graines ne percent pas en 1 200 tics) | 6 graines |
+| J2-02 a, rapport paroi 1,5 / parois égales | ≥ 1,5 | 7,82 / 7,38 = 1,06 | −0,44 |
+| J2-01 a, b, e, f | verts | verts | tient |
+| J2-01 c | ≥ 10 cellules | 15 | tient |
+| J2-01 d | 0 cellule, ≥ 1 tic au contact | 0, 230 tics | tient |
+
+**J2-02 a (rapport) entre à la dette nommée**, avec son écart (−0,44), à rejuger au lot L avec la Chitineuse jouée en
+lieu (décision 71). À paroi 1,5, la Chitineuse résiste surtout en ne cédant pas du tout dans 6 graines : le relevé compte
+ces graines comme un manque, et le rapport ne porte que sur les 14 qui percent (au directeur, point 3).
+
+`REGLAGE_CONTACT` vaut { r0 0,1, kC 0,667, force 0, mordant 2, paroiPerte 2 } ; `CONTACT` garde le cahier. La forme et
+les constantes sont écrites avec leur raison au § 3.12 de docs/v2/modele.md.
+
+### Décision 72
+
+- **J2-01 d sous R = 0, à l'échelle adoptée** : sur une copie, `let R = 0 * m[j]`, J2-01 d au point adopté
+  (`PLASMODE_CONTACT=0.1,0.667,0,2,2`) : l'essai d'avant le témoin reste **vert**. La veine tient sans tenue, comme au
+  point du cahier. Le témoin s'ajoute donc dans le même essai.
+- **Le témoin** (seuil neuf, adopté par la décision) : la même scène sans veine imposée (bord capillaire contre bord
+  capillaire) ; les cellules du corps 2 sur la même ligne y = 10, de son front au premier contact à x = 54, perdent au
+  moins une cellule en 20 pouls.
+  - J'ai pris les cellules de la même ligne, et non tout le corps 2, pour que le témoin compare les mêmes cellules avec
+    et sans veine.
+  - Mesuré (sonde d71/temoin2.mjs, graine 1) : 4 cellules au point adopté, 0 avec la veine ; 0 au point du cahier.
+    L'essai était donc rouge avant l'adoption (« a perdu 0 cellules », vu en a58d375) et vert après.
+  - Sous R = 0, J2-01 d (avec le témoin) **tombe**, mais par le témoin : sans tenue, la défenseuse recule, et sa ligne
+    y = 10 ne perd plus de cellule au contact. La première assertion, seule, ne prend toujours pas R = 0 (au
+    directeur, point 4).
+- **Défaut 23** : essai neuf, « décision 72, défaut 23 : la veine tenue (veineFront) s'arrête au front ». À chaque tic
+  de 1 500, sur trois scènes, aucune arête de calibre tenu n'a une extrémité hors du corps 2. Vert dès l'écriture,
+  puisque le code était juste. Il prend la mutation N6 de la contre-épreuve : « graine 1, attaque 1, tic 1 : l'arête 0
+  de (34, 10) tient 400 hors du corps 2 (0, 2) ».
+
+### Essais
+
+Neufs (tests/contact.test.mjs) :
+- « décision 71 : la perte se divise par la paroi … » : sur le cas fabriqué 34 × 15, paroi 1,5 au corps 2, pour e = 0, 1
+  et 2, à constantes fixées. Vu en échec : « paroiPerte undefined ».
+- « décision 71 : « tombe dans N pouls » (champ 21) vaut ceil(paroi_j^e·m_j/(6·kC·(N_j − R_j))) sous chaque
+  exposant ». Vu en échec avant ab2b595.
+- « décision 72, défaut 23 … » (ci-dessus).
+- « décision 71 : le point adopté est en jeu … ». Vu en échec avant 13f1df2.
+
+Neufs (tests/percee.test.mjs) : « décision 71 : les grilles … » et « décision 71 : le départage … ». Vus en échec
+(exports absents).
+
+Refondus (noms inchangés, seuils inchangés) :
+- **J2-01 f.**
+  - Ancien : `sceneContact({ graine: 2 })`, attendu ceil(m/(6·CONTACT.kC·(N − R))).
+  - Nouveau : `sceneContact({ graine: 2, paroi: [1, 1.5] })`, attendu ceil(paroi_j^e·m_j/(6·kC·(N_j − R_j))) avec le kC
+    et l'exposant en jeu, et des cellules qui perdent de chaque paroi.
+  - Il ne tombe plus par construction à un autre kC (limite des grilles d55 et d68).
+  - **Le nom** cite encore la formule d'avant. La règle interdit de le renommer (au directeur, point 5).
+- **J2-01 d** : le témoin s'ajoute (décision 72) ; la première assertion est inchangée.
+- **Décision 68 (c)** (« REGLAGE_CONTACT.mordant vaut 1 (le cahier) … »).
+  - Ancien : mordant vaut 1, et l'essai le remettait à 1 en sortant.
+  - Nouveau : mordant vaut 2, celui du point adopté ; la pression est vérifiée à mordant 1 puis 2, et la valeur en jeu
+    est rendue en sortant.
+  - Le nom cite l'ancienne valeur (point 5).
+- **Décision 43** : les variantes de la force se jugent à mordant 1, comme la pression attendue qu'elles comparent (à
+  mordant 2, « N −0,433 pour −0,217 »). La valeur en jeu est rendue en sortant.
+- **Décision 68 (a).**
+  - Ancien : l'attaquante garde son Appel pendant 1 200 tics.
+  - Nouveau : elle le garde à chaque tic avant la percée (« jamais atteinte avant la percée », décision 63). Après la
+    percée, elle ne le perd que par son atteinte.
+  - Au point adopté, l'organisme 2 atteint (14, 10) au tic 1 160 de la graine 1, après avoir percé.
+
+**Preuves par mutation** (copie d71/mut, d71/muter.sh ; essais du contact et de percee.mjs) :
+
+| Mutation | Essais qui tombent |
+|---|---|
+| MA : perte sans paroi (`dm = kC·exces`) | décision 71 (forme), J2-01 f |
+| MB : affichage sans paroi | décision 71 (affichage), J2-01 f |
+| MC : perte divisée par paroi au lieu de paroi² | décision 71 (forme), décision 71 (affichage), J2-01 f |
+| MD : `REGLAGE_CONTACT` du cahier | J2-01 c, J2-01 d (témoin), J2-01 f, décision 68 (c), point adopté |
+| ME : tenue nulle (R = 0) | J2-01 a, J2-01 d (par le témoin), J2-02 b (suivi), décision 71 (forme) |
+| MF : mordant ignoré | J2-01 b, c, d, décision 68 (c) |
+| MG : Appel de l'attaquante au cahier | J2-01 d, décision 63, décision 68 (a), percee.mjs décision 63 |
+| N6 : veine écrite avant le test d'arrêt | décision 72, défaut 23 |
+| J2-10 a : la merci n'est jamais pressée | les 4 essais J2-10 a de la merci |
+| J2-04 a : la passe avant les contacts | J2-04 a |
+
+### Ce que l'adoption a fait tomber
+
+Premier `npm test` après 13f1df2 : 14 échecs. 7 étaient attendus (les 6 de la dette nommée et R2, voir plus bas) ; 8
+étaient neufs. Les essais de rivales, d'Azur, de Morsure et de Premier contact sont restés verts. Chacun des 8 neufs est
+rejoué ci-dessous, avec sa cause mesurée. Aucun seuil ni aucune assertion n'a changé.
+
+1. « chauffe du corps : chaque chemin rare … » et « … restaurerPartie la joue aussi … » (« merci : 0 »).
+   - Cause : le montage de la chauffe (livre 3,5 sur le front, src/logique/chauffe-corps.js) tue au point adopté la
+     colonne voisine du cœur d'Azur avant le sixième pas. La merci n'était plus jouée.
+   - Correction (code, 7582957) : les six pas se jouent à l'échelle du cahier, et le réglage est rendu ensuite.
+2. « J2-43 b : le tic seul tient son budget d'allocation … » (contact : 391 776 octets pour 24 728) et « J2-43 b :
+   aucune désoptimisation … » (« ecrireJ2 vers le tic 3000 »).
+   - Cause : au point adopté, la souche 2 sort de la vue du joueur vers le tic 3 071 de la graine 1 (0 cellule
+     révélée). La comparaison `o !== 1` d'ecrireJ2 (trame.js), jamais évaluée avant, désoptimise la fonction, qui
+     alloue ensuite.
+   - Une fois ce point réparé, le premier tronc « premier » du lieu (tic 6 100) désoptimisait à son tour
+     etapeObjectifs (chercherPremierTronc, « generic named access »).
+   - Corrections (7582957), par le remède de la décision 66 :
+     - les deux comparaisons d'ecrireJ2 sont évaluées sans court-circuit ;
+     - la chauffe joue le premier tronc d'un lieu.
+     - Lire tous les champs dans chercherPremierTronc désoptimisait duelMiroir (« not a Smi ») : essayé, puis retiré.
+   - Après correction : contact 11 320 octets (tenu) ; desopt contact et duelMiroir : aucune désoptimisation après le
+     tic 1 000.
+3. « J2-10 a : six pas … », « … un pas sans pression … », « … le compte de la merci … » (« pas 2 : N 0 > R 0 »).
+   - Cause : les pas fabriqués de tests/traiter.test.mjs (livre 3) tuent au premier pas, au point adopté, la cellule
+     voisine du cœur ; il n'y a plus de pression au deuxième.
+   - Montage refondu (481a0d1) : le pas fabriqué se joue à l'échelle du cahier, pour laquelle il a été écrit. La règle
+     de la merci (N_j > R_j, six pas) ne dépend pas de l'échelle de la perte. Assertions inchangées.
+   - Prise de mutation : `presse` jamais vrai fait tomber les 4 essais de la merci.
+4. « J2-04 a : scène contact … » (« la passe observe des structures à ces tics (0) »).
+   - Cause : au point adopté, aucune passe n'observe de structure aux tics tuants des graines 1 à 4 et 6. La graine 5
+     en observe une, sur 4 tics tuants (sonde d71/j204.mjs).
+   - Montage refondu comme à la décision 44 : graine 3 → 5, assertions inchangées.
+   - La mutation de l'essai (passe avant les contacts) y voit 4 cellules tuées.
+
+**Écart déclaré** (au directeur, point 1) : la décision 71 dit qu'un essai qui tombe est « rapporté, jamais recalé ».
+- Les points 1 et 2 sont des corrections du code, qui gardent les essais tels quels.
+- Les points 3 et 4 changent un montage (l'échelle d'un pas fabriqué, une graine), non un seuil, comme les décisions 44,
+  52 et 64 (b) l'ont admis.
+- Si le directeur lit la décision plus strictement, `git revert 481a0d1` rend J2-10 a (3 essais) et J2-04 a rouges, avec
+  leur cause ci-dessus.
+
+### npm test, avant et après
+
+Toutes les mesures sont sous charge : nice -n 19, sept tranches de 19 fichiers (scratchpad d71/tranches.sh,
+d71/echecs.sh), sur des copies (git archive) de chaque commit, la grille tournant en même temps (charge de 3 à 6).
+
+| | Commit | Essais | Réussis | Échecs | Sautés | À faire |
+|---|---|---|---|---|---|---|
+| **Avant** | d44aa91 | 1 173 | 1 166 | **7** | 0 | 0 |
+| Après l'adoption | 13f1df2 | 1 179 | 1 165 | 14 | 0 | 0 |
+| **Après** | 481a0d1 | 1 179 (6 neufs) | 1 172 | **7** | 0 | 0 |
+
+Échecs d'avant : les 6 de la dette nommée, et « J2-01 c : une veine de D ≥ 0,25·Dmax sous Morsure contre un bord
+capillaire : le bord perd au moins 1 cellule par pouls en moyenne sur 10 pouls ». Les 6 de la dette nommée :
+- « émergence : une coupe de tronc est contournée s'il existe une boucle (partie de référence, coupe à 420 s,
+  5 graines) » ;
+- « émergence : la coupe d'une vraie boucle est contournée, celle d'un pont ne l'est pas, sur le même instantané
+  (5 graines) » ;
+- « émergence : l'exploration sans cible reste clairsemée, graine par graine comme le prototype (boîte ronde sans
+  joueur, 600 s ; pointes du délié dégelées, delieGele = 0) » ;
+- « émergence : famine, à +180 s, le tiers lointain survit au plus comme le proche dans chaque graine, et 0,03 au moins
+  sous lui en moyenne (graines 1 à 5) », et la même « (graines 1 à 20) » ;
+- « trésor : à deux nutriments, le cœur prélève chacun pour lui-même ; à 600 s, le trésor atteint au moins la base de
+  non-régression prise à 05807ab (graines 1 à 3) ».
+
+Échecs d'après : les mêmes 6, et « une partie neuve : la passe alloue au plus 1 Kio par passe sans événement sur ses
+1 000 premières passes, et presque rien de ce que le tic alloue ».
+- Ce dernier est l'intermittent R2 de la décision 73, à sa signature (« médiane 16 octets par passe sans événement »),
+  sur une partie à un seul organisme, où le contact ne joue pas.
+- Rejoué seul 3 fois : vert. Tranche t.06 entière rejouée 2 fois : seul l'essai du trésor (dette) y tombe.
+- La décision 73 n'est pas de ce point.
+- `diff` des listes : J2-01 c sort ; R2 (intermittent) entre ; aucun autre essai n'entre.
+
+`npm run verifier` : « vérification : 166 fichiers, syntaxe correcte ».
+
+### Écarts
+
+- Les essais refondus, l'ancien, le nouveau et leurs mutations sont ci-dessus. Aucun seuil n'est changé ; aucun essai
+  n'est sauté, retiré ni renommé.
+- Fichiers hors de la liste du point, touchés pour les suites de l'adoption : src/logique/chauffe-corps.js (montage de
+  la merci, premier tronc), src/logique/trame.js (ecrireJ2), tests/traiter.test.mjs et tests/ordre.test.mjs (montages),
+  tools/reglage-contact.mjs (cinquième champ).
+- J2-02 a entre à la dette nommée (rapport), comme la décision le prévoit. Ce n'est pas un essai de `npm test` : il se
+  mesure par tools/percee.mjs (au directeur, point 3).
+
+### Au directeur
+
+1. **Lecture de « rapporté, jamais recalé »** : J2-10 a et J2-04 a ont été refondus sur leur montage (échelle du pas
+   fabriqué, graine), sans seuil changé. Proposition : confirmer ; sinon `git revert 481a0d1`.
+2. **« Meilleur point »** (la décision ne le définit pas) : j'ai pris le seul des 54 qui tient J2-01 a à f et les
+   percées et la moyenne de J2-02 a, et c'est aussi le plus proche du point 24 de la décision 68. Proposition :
+   confirmer.
+3. **J2-02 a à la dette** : il n'a pas d'essai dans `npm test`, donc la dette des essais reste de 6. Au point adopté,
+   la Chitineuse ne cède pas du tout dans 6 graines sur 20 ; le relevé les compte comme des manques. Proposition : au
+   lot L, juger le rapport en comptant une graine sans percée à la durée de la partie (borne basse), ou en pas de
+   contact jusqu'à la première cellule tuée (voie (b) du rapport de la décision 68).
+4. **J2-01 d** : avec le témoin, il prend R = 0, mais par le témoin seul. La première assertion ne le prend toujours
+   pas : sans tenue, la pression d'un capillaire sur une veine reste trop faible pour tuer en 20 pouls. Proposition :
+   accepter, ou ajouter une assertion de tenue directe (R_j > N_j sur les cellules de la veine au contact).
+5. **Noms d'essais** qui citent une valeur ou une formule d'avant (J2-01 f, « ceil(m/(6·kC·(N − R))) » ; décision
+   68 (c), « mordant vaut 1 (le cahier) ») : la règle interdit de les renommer. Proposition : autoriser le renommage.
+6. **L'estimateur de Morsure des rivales** (src/logique/rivales/estimateurs.js, voraciteMorsure, lot R) garde la forme
+   et les constantes du cahier (`D.contact` de rivales/donnees.js : r0 1, kC 0,1, sans mordant ni division par la
+   paroi). Les rivales estiment donc la perte au contact autrement qu'elle ne se joue. Proposition : que l'estimateur
+   lise `REGLAGE_CONTACT` et divise par paroi^e, avec ses essais, au lot R.
+
+### Limites
+
+- La grille ne se joue que sur la scène contact ; J2-01 c et d, sur la graine 1 seulement.
+- La colonne `essais` de la grille date d'avant le témoin de J2-01 d. Au point adopté, l'essai complet est vert (suite
+  du contact, 40 essais sur 40).
+- Les sondes (d71/temoin.mjs, temoin2.mjs, j204.mjs, sonde1.mjs) sont hors dépôt et ne jugent rien.
+- Au point adopté, le contact est bien plus mordant en jeu : tout ce qui joue le contact (Premier contact, rivales) se
+  rejuge au lot L sur les lieux.
