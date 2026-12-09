@@ -123,7 +123,8 @@ test('J2-37 : chaque lieu part de son état d\'entrée (goutte de 40 cellules, t
 
 test('J2-37 : une défaite n\'avance pas ; [Rejouer] rend l\'empreinte du tic 0 de la première entrée ; une partie en cours ne finit pas le lieu', () => {
   const c = creerCampagne({ graine: 4, lieux: LIEUX });
-  c.rang = 2; c.porte = porteFabrique();
+  // (Premier contact entré avec Azur non encore traitée : un sort « épargnée » porté y donnerait la victoire au tic 0)
+  c.rang = 2; c.porte = { ...porteFabrique(), azur: { sort: null, humeur: 4 } };
   const porte0 = c.porte;
   const P = partieDuLieu(c), e0 = empreintePartie(P);
   avancerPartie(P, 40);
@@ -143,7 +144,7 @@ test('J2-37 : une défaite n\'avance pas ; [Rejouer] rend l\'empreinte du tic 0 
   assert.equal(c.essais, 2);
   assert.equal(empreintePartie(rejouer(c)), e0);
   // deux campagnes de même graine : mêmes parties
-  const d = creerCampagne({ graine: 4, lieux: LIEUX }); d.rang = 2; d.porte = porteFabrique();
+  const d = creerCampagne({ graine: 4, lieux: LIEUX }); d.rang = 2; d.porte = { ...porteFabrique(), azur: { sort: null, humeur: 4 } };
   assert.equal(empreintePartie(partieDuLieu(d)), e0, 'déterminisme');
 });
 
@@ -164,6 +165,8 @@ function contactTraite(acte) {
   c.rang = 2; c.porte = { genome: [0, 0, 0, 0, 0, 0, 0, 0], expressionEnAttente: null, marques: new Array(14).fill(0), profil: new Array(12).fill(0), azur: { sort: null, humeur: 0 }, devoresAPorter: 0 };
   const P = partieDuLieu(c), m = mondeDe(P);
   avancerPartie(P, 30);
+  // (le contact fabriqué : chacun a touché l'autre, comme le contact le tient, etatJ2.touchees, bit de la souche)
+  m.organismes[1].etatJ2.touchees |= 1 << 2; m.organismes[2].etatJ2.touchees |= 1 << 1;
   const l = m.etatJ2.mercis[0];
   l.org = 2; l.coeur = 0; l.attaquant = 1; l.fin = m.tic + 180; l.compte = 6;
   soumettreJoueur(P, { type: 'traiter', cible: 2, acte });
