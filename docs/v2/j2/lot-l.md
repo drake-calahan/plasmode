@@ -771,3 +771,158 @@ sous `timeout 175` ; les échecs sont les lignes `^not ok` des sorties, sans num
    les deux parties pour le reste, et rejouer les quatre commandes dans la fenêtre P12.
 6. **Cible hors maille** : une tache dont le centre tombe hors de la maille (ou sur son bord) n'est la cible d'aucun
    automate (comme rivale.js). Proposition : garder ; sinon ramener le centre dans la maille dans `tache`.
+
+## Tâche 5 (09/12) : Scriptés et journaux (§ 7.7, tâche 5)
+
+Point de départ : j2 à 5910e79 (fin de la tâche 4). Portée : la tâche 5 du § 7.7 seule (scriptes.test.mjs d'abord ; les
+politiques du Détour, de Premier contact et de La lampe, options `avance` et `curiosite` comprises ; les journaux des
+graines 1 à 3 de chaque lieu et des campagnes 1 à 3 ; journaux-j2.test.mjs). Aucune batterie n'est jouée ici ; la
+vérification de La lampe (tâche 7) non plus.
+
+### Ce qui est fait
+
+| Point | État | Commit |
+|---|---|---|
+| Essais d'abord : tests/scriptes.test.mjs (14 essais), avec le harnais tools/automates/scriptes.mjs et les aides src/interface/automates/scripte.js ; politiques neutres à la nouvelle signature | vus en échec (**14 sur 14**), commis avant les politiques | 3e6c9dc |
+| politique-detour.js, politique-contact.js, politique-lampe.js (§ 4.3 à § 4.5 ; options avance et curiosite, décisions 25 et 26 a) | **fait**, 14 sur 14 | 50b39ff |
+| Essais d'abord : tests/journaux-j2.test.mjs (6 essais) et l'enregistreur tools/journaux-j2.mjs | vus en échec (**6 sur 6**, fichiers absents), commis avant les journaux | 8e8fdcc |
+| Journaux des graines 1 à 3 de chaque lieu et des campagnes 1 à 3 (J2-45), 12 fichiers, 136 Kio | **enregistrés**, 6 sur 6 | 6f37d8d |
+| J2-38 (graine 1) | Détour et Premier contact **tenus** ; La lampe **manqué** (6 370 ≥ 6 000) | 6f37d8d |
+| J2-52 (part de L) | **tenu** sur la graine 1 des trois lieux | 50b39ff |
+
+### Fichiers et API
+
+- `src/interface/automates/scripte.js` (neuf) : ce que les trois Scriptés partagent, sur la vue de la trame seule.
+  `decide(tic)` (tic 0 ou tic ≡ 59 mod 60) ; `classeQuantite(q)` (petite < 200 S, moyenne < 1 000, riche au-delà) ;
+  `distanceA`, `distanceBloquee` (une cellule bloquée prend la distance de sa voisine la plus proche plus un pas) ;
+  `tacheProche`, `tacheLaPlusRiche`, `gisementLePlusRiche` (classe, puis reste, puis numéro), `centreTache`,
+  `centreGisement`, `ligneGisement`, `tenu`, `jetonsLibres`, `epingleLaPlusAncienne`, `epingleLaPlusProche`, `repu`,
+  `appelOuRemplacement` ; le suivi des Appels atteints : `creerSuivi()` → `{ vues: Int32Array(6), levees, poses }`,
+  `suivreAtteintes(vue, suivi)` (épingles vues à la décision d'avant, disparues sans rappel ni remplacement du Scripté,
+  plus les Appels posés à la décision d'avant qui n'ont laissé ni épingle neuve ni cible en attente), `finDecision`,
+  `lever`.
+- Les trois politiques ont la signature de `politiqueEveil` : `politiqueX(vue, distances, sortie, memoire)` remplit
+  `sortie` (vidée d'abord) et rend son nombre ; rien hors de `decide(tic)` (sauf la pioche de La lampe).
+  - `politique-detour.js` : `CRAN_FRANC = 2`, `DECLIN_MIN = 8`, `F1 = 1`, `creerMemoireDetour()`,
+    `politiqueDetour(...)` : étapes 1 à 6 du § 4.3 (tic 0 : tache moyenne la plus proche puis tache riche ; Appel
+    atteint : le gisement révélé non tenu le plus riche, sinon la tache la plus riche non épinglée ; cœur repu et jeton
+    libre : pousser sur l'épingle la plus proche de la tache riche ; première Boucle : cran 2, une fois ; Délié passé à
+    n ≥ 1 : F1 s'il n'est plus tenu ; Veine en déclin d'au moins 8 cellules : rendre, une fois par structure).
+  - `politique-contact.js` : `AZUR = 2`, `F2 = 2`, `PORTEE_PONT = 10` (cinquièmes), `COEUR_AZUR = (92, 57)`,
+    `ANNEAU_MAX = 16`, `creerMemoireContact({ sort = 'devorer', coeurAzur })` (RangeError pour un autre sort),
+    `politiqueContact(...)` : étapes 1 à 7 du § 4.4.
+  - `politique-lampe.js` : `GARDE_FAIBLE = 0.8`, `TIC_SANS_LAMPE = 4200`, `AVANCES = ['lampe', 0, 5400]`,
+    `octant(dx, dy)` (celui d'observateur.js), `creerMemoireLampe({ curiosite = 1, avance = 'lampe' })` (RangeError
+    hors des valeurs permises), `politiqueLampe(...)` : étapes 1 à 6 du § 4.5 ; `avance: 0` joue l'étape 4 au tic 0 à
+    la place de l'Appel sur F5, Curiosité laissée à 1 ; `avance: 5400` joue l'étape 4 sur la trame du tic 5 399 (effet
+    au tic 5 400) ; sans jeton libre, l'Appel de l'étape 4 remplace l'épingle la plus ancienne ; à l'étape 2, F6
+    compris s'il est révélé (départage : quantité, puis numéro) ; pioche ouverte : la carte 0, une fois.
+- `tools/automates/scriptes.mjs` (neuf) : `SCRIPTES`, `lireLieu(nom)`, `creerScripteLieu(nom, options)` →
+  `{ nom, decisions, memoire, avant, apres }` (prendreTrame au tic 0, aux fins de pouls et pendant la pioche ; la
+  politique ; soumettreJoueur, ou choisirCarte pour la pioche ; option `envelopper(vue, tic)` pour le relevé de J2-52) ;
+  `jouerScripte(nom, { graine, source, duree, options, suivre, porte })` → `{ P, scripte, ticGagne, issue, empreintes,
+  journal, monde }`. Éveil y joue politiqueEveil.
+- `tools/journaux-j2.mjs` (neuf) : `PAS = 10`, `DUREE = 7200`, `SEUIL_MATIERE = 1e-12`, `enregistrerLieu(nom, graine,
+  { porte, options })`, `journalLieu(nom, graine)`, `journalCampagne(graine)` ; en ligne de commande `--lieu nom` ou
+  `--campagne`, `--graine n`, `--sortie f.json`. Format d'un lieu : `{ critere: 'J2-45', lieu, automate: 'scripte',
+  options, graine, porte, duree, pas, journal, empreintes (une par seconde), empreinteFin (après la pioche), issue,
+  ticGagne, matiere: { ecartMax } }` ; une campagne : `{ critere, campagne, lieux: [bloc + rang, porteApres], rang,
+  essais }`, arrêtée à la première défaite.
+- `tests/scriptes.test.mjs`, `tests/journaux-j2.test.mjs`, `tests/donnees/j2-{detour,contact,lampe}-g{1,2,3}.json`,
+  `tests/donnees/j2-campagne-g{1,2,3}.json` (neufs).
+
+État : aucun fichier de src/logique ni de src/jeu n'est touché (`git diff --stat 5910e79 HEAD` : 20 fichiers, tous
+ci-dessus). Les mémoires des Scriptés sont hors du monde (essai 11 : objet neuf à chaque création, sans lien au monde) ;
+une politique ne change pas la trame qu'elle lit (chaque décision des essais 1 à 10 le vérifie) ; les Scriptés jouent
+hors du tic, au tic 0 et aux fins de pouls seulement (aucune allocation ajoutée au tic). Matière : à chaque seconde de
+chaque journal, l'écart relatif le plus grand est 2,57e-15 (contact, graine 3).
+
+### Essais vus en échec
+
+- À 3e6c9dc (essais, harnais et politiques neutres) : **14 échecs sur 14** (`timeout 175 nice -n 19 node --test
+  tests/scriptes.test.mjs`). Après (50b39ff) : **14 sur 14** ; avec frontiere.test.mjs et automates.test.mjs, 35 sur 35.
+- À 8e8fdcc (essais et enregistreur, sans fichiers) : **6 échecs sur 6** (ENOENT). Après (6f37d8d) : **6 sur 6** en
+  70 s sous charge (charge 5,27) (`timeout 175 nice -n 19 node --test tests/journaux-j2.test.mjs`).
+
+### Critères
+
+| Critère | Valeur | Intervalle | Charge | Commande |
+|---|---|---|---|---|
+| **J2-38, Le détour, graine 1** | gagné à l'évaluation du tic **5 510** (lieuGagne 5 510, 38 commandes) | à 5 510 | — | `nice -n 19 node tools/journaux-j2.mjs --lieu detour --graine 1` ; essai 6 de journaux-j2 |
+| **J2-38, Premier contact, graine 1** | gagné au tic **5 430** (3 commandes) | < 6 000 | — | `… --lieu contact --graine 1` ; essai 6 |
+| **J2-38, La lampe, graine 1** | gagné au tic **6 370** : **manqué** | < 6 000 | — | `… --lieu lampe --graine 1` |
+| J2-38, graines 2 et 3 (publiées, hors seuil de la tâche) | Détour : perdus au tic 3 600 (objectifManque) ; Premier contact : g2 perdu au tic 4 819 (plusDeCellule), g3 perdu au tic 7 199 (finDatee) ; La lampe : g2 perdu au tic 7 199 (finDatee), g3 gagné au tic 6 070 | — | — | `… --graine 2` et `--graine 3` |
+| **J2-52**, graine 1 de chaque lieu (part de L) | chaque champ de la vue lu par le Scripté (relevé par un Proxy) figure dans observer(vue, écran) du même tic ; décisions au tic 0 et aux fins de pouls seulement (au moins 40 sur 2 400 tics) ; au tic 0, les Appels aux centres des taches montrées (moyenne puis riche ; La lampe : moyenne puis petite) | aucun champ hors de l'écran | — | essais 12 à 14 de `node --test tests/scriptes.test.mjs` |
+| Étapes du § 4.3 à § 4.5 sur trames fabriquées | chaque décision attendue, rien hors du tic 0 et des fins de pouls, options avance (0, 5 400) et curiosite | égalité | — | essais 1 à 10 |
+| **J2-45** (part de L : les journaux) | 9 journaux de lieu et 3 de campagne enregistrés ; ceux de graine 1 rejoués à l'identique (une empreinte par seconde, issue, empreinte après la pioche ; campagne : état porté recomposé lieu après lieu) | égalité | sous charge, 70 s (charge 5,27) | `nice -n 19 node --test tests/journaux-j2.test.mjs` |
+| Matière (invariant) | au pire **2,57e-15** relatif, à chaque seconde des 16 parties enregistrées | ≤ 1e-12 | — | tools/journaux-j2.mjs (refuse d'écrire au-delà) ; rejeu |
+| Campagnes 1 à 3 (publiées) | g1 : Éveil gagné (1 410), Détour gagné (5 510), Premier contact perdu (5 452, plusDeCellule) ; g2 : Éveil gagné (1 370), Détour perdu (3 600) ; g3 : Éveil gagné (1 380), Détour perdu (3 610) ; aucune n'atteint La lampe | — | — | `nice -n 19 node tools/journaux-j2.mjs --campagne --graine n` |
+
+Durées d'enregistrement, sous charge (charge 2,25 à 5) : 13 à 26 s par lieu, 20 à 41 s par campagne.
+
+### npm test et npm run verifier
+
+Même méthode que les tâches 0 à 4 (copie extraite du commit par `git archive <sha> | tar -x` ; `nice -n 19 node --test
+--test-reporter=tap` par tranche, les fichiers de rang ≡ n modulo 48, deux tranches à la fois, chacune sous `timeout
+175` ; les échecs sont les lignes `^not ok` des sorties, sans numéro, triées).
+
+- **Avant** (5910e79, 48 tranches, charge de 0,52 à 5,75, sous charge) : **1 248 essais, 1 242 réussis, 6 échecs**,
+  0 sauté, 0 à faire, 0 annulé. Durées de 1 à 162 s, toutes sous 3 minutes.
+- **Après** (6f37d8d, le dernier commit de code et de données ; le commit de ce rapport ne touche que lot-l.md ; 48
+  tranches, charge de 1,52 à 4,01, sous charge) : **1 268 essais, 1 262 réussis, 6 échecs**, 0 sauté, 0 à faire, 0
+  annulé. Durées de 4 à 145 s. Les 20 essais de plus sont ceux de tests/scriptes.test.mjs (14) et
+  tests/journaux-j2.test.mjs (6), verts.
+- Liste des échecs **identique nom pour nom** (`diff` vide) : les 6 de la dette nommée (coupe de tronc contournée, coupe
+  d'une vraie boucle, exploration clairsemée, famine graines 1 à 5, famine graines 1 à 20, trésor à deux nutriments).
+  Aucun échec ajouté.
+
+`npm run verifier` (à 6f37d8d) : « vérification : 171 fichiers, syntaxe correcte ».
+
+### Écarts
+
+1. **Signature des souches changée** : la souche de 0a rendait une commande ou null (`politiqueX(vue, memoire)`) ; les
+   politiques prennent celle de `politiqueEveil` (`vue, distances, sortie, memoire`, nombre de commandes), parce qu'une
+   fin de pouls en demande souvent plusieurs (étape 1 : deux Appels ; La lampe, étape 4 : garde puis Appel). Les
+   mémoires se créent par `creerMemoireDetour`, `creerMemoireContact`, `creerMemoireLampe` (exports en plus).
+   frontiere.test.mjs ne liste aucun export requis pour ces fichiers et reste vert.
+2. **Le commit des essais porte aussi le harnais et les aides** (3e6c9dc) : tools/automates/scriptes.mjs importe
+   `decide` de scripte.js ; sans eux, les essais ne se chargent pas. Les règles des trois lieux sont dans 50b39ff seul.
+3. **« Appel atteint » vu par l'écran** : la trame ne porte pas l'événement intentionAtteinte de façon sûre entre deux
+   décisions (un Appel posé puis atteint entre deux fins de pouls ne laisse rien). Le Scripté compte une épingle vue à
+   la décision d'avant et disparue sans qu'il l'ait rappelée ou remplacée, plus les Appels qu'il a posés à la décision
+   d'avant qui n'ont laissé ni épingle neuve ni cible en attente. Un Appel refusé (horsDePortee, vu au Détour, graine 2,
+   tics 1 et 60) compte donc aussi : le Scripté le repose à la fin de pouls suivante.
+4. **Empreintes de chaque seconde** (J2-45 dit « de chaque seconde ») et non de chaque minute comme j1-01-g1.json ;
+   l'empreinte de fin est prise après le choix de la pioche.
+5. **tools/automates/automates.mjs inchangé** (sa liste est gardée par un essai) ; les Scriptés des lieux 2 à 4 sont
+   dans tools/automates/scriptes.mjs.
+
+### Au directeur
+
+1. **J2-38 manqué à La lampe, graine 1 (6 370 tics)**, et sur la graine 2 (perdue). Le § 4.5 fait jouer cette ligne sur
+   les données que la vérification tient (tâche 7, décision 25) ; aucune lampe n'est annoncée et F6 ne se révèle pas sur
+   la graine 1. Proposition : la traiter à la tâche 7 par ses leviers dans l'ordre ; aucun essai rouge n'est ajouté à
+   npm test (l'essai J2-38 de journaux-j2 ne porte que Le détour et Premier contact).
+2. **Graines 2 et 3 : Le détour et Premier contact perdus** (J2-38 porte les graines 1 à 10). Premier contact : le
+   Scripté n'a coupé aucun Pont sur les graines 1 à 3 (3 commandes au journal, aucune coupe) ; la graine 1 est gagnée
+   quand Azur meurt (organismeMort au tic 5 429). Proposition : mesurer les graines 1 à 10 à la tâche 7, avant toute batterie,
+   et revoir la portée de l'étape 4 (Pont à 2 cellules) ou les données si la ligne manque.
+3. **graineDuLieu entre en collision** : hash32(graine, rang) ne dépend que de graine XOR rang (mesure : graineDuLieu(1,
+   2) = graineDuLieu(2, 1) = graineDuLieu(3, 0) = 3 546 750 422 ; graineDuLieu(g, g) = 1 pour g = 1, 2, 3). Les
+   campagnes 1 à 3 rejouent donc les mêmes graines de lieu (le Détour de la campagne 1 est celui de la graine 1). La
+   tâche ne touche pas campagne.js. Proposition : graineDuLieu = hash32(graine, rang + 1, une constante) ou un hachage
+   qui mélange ses deux arguments ; les journaux de campagne se réenregistrent alors (une commande par graine).
+4. **Pioche** : le Scripté de La lampe choisit la carte 0 (Choix : la trame ne porte pas les chiffres d'arène) ; ceux
+   du Détour et de Premier contact n'en ouvrent aucune sur les graines jouées (aucun choix au journal). Proposition :
+   garder jusqu'à la tâche des batteries.
+5. **Le cœur d'Azur** n'est pas dans la trame : le Scripté de Premier contact le lit dans ses options (le départ de la
+   rivale, (92, 57) par défaut). Étape 5 : la cellule libre voisine du cœur est cherchée par anneaux de Chebyshev (le
+   premier anneau qui en porte une, puis la plus petite distance d'écran, puis le plus petit indice). Proposition :
+   garder ; sinon marquer le cœur d'Azur dans la trame (lot I).
+6. **« Tic 0 »** : la trame du tic 0, effet au tic 1 ; `avance: 5400` décide sur la trame du tic 5 399 (effet au tic
+   5 400). Sans jeton libre, l'Appel de l'étape 4 remplace l'épingle la plus ancienne dans toutes les variantes, pas
+   seulement à 5 400. Proposition : garder.
+7. **J2-52, correspondance champ → écran** (essais 12 à 14) : proprio et gisements → flocons, taches, epingles, jetons,
+   coeurs → cœur, delieN → délié, structures, territoire → territoires, structuresAutres et intentionsAutres →
+   rivales, mercisCicatrices → contact, annonces → observateur, pioche ; tic, W, H, N toujours permis ; la distance
+   d'écran (distancesCorps) compte comme lue sur proprio. Proposition : que I la relise avec sa part de J2-52.
