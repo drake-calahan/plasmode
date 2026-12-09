@@ -23,14 +23,17 @@ test('tresor-croissance : Éveil avec la Poussée ouverte et demandée à chaque
   // demande sa Poussée (17 refus « aucun jeton », 2 « trésor vide ») ; sous le demi-pavage de 0277494, 2 Poussées. Le
   // critère qu'il porte (décisions 37 et 46 : l'outil rend partTresor = poussee / construit, au plus 40 S par Poussée) ne
   // nomme aucune graine : il se rejoue sur les graines 1 à 3, dans chacune, et il faut au moins une Poussée en tout.
+  // Décision 65 (§ 0.11) : les graines sont celles de la décision 37, 1 à 10 ; l'ancien « for (const graine of [1, 2, 3])
+  // … poussées, graines 1 à 3 ≥ 1 » devient « graines 1 à 10, dans chacune, au moins une Poussée en tout » ; seuils gardés
+  // (au plus 40 S par Poussée, du S si et seulement si une Poussée part, partTresor = poussee / construit à 1e-12).
   const { casEveil } = await outil();
   let poussees = 0;
-  for (const graine of [1, 2, 3]) {
+  for (const graine of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
     const r = casEveil(graine, { pousser: true, tics: 1200 });
     poussees += r.poussees;
     assert.ok(r.poussee >= 0 && r.poussee <= 40 * r.poussees + 1e-9, `graine ${graine} : au plus 40 S par Poussée`);
     assert.equal(r.poussee > 0, r.poussees > 0, `graine ${graine} : du S passe si et seulement si une Poussée part`);
     assert.ok(Math.abs(r.partTresor - r.poussee / r.construit) <= 1e-12, `graine ${graine} : partTresor ${r.partTresor}`);
   }
-  assert.ok(poussees >= 1, `poussées, graines 1 à 3 : ${poussees}`);
+  assert.ok(poussees >= 1, `poussées, graines 1 à 10 : ${poussees}`);
 });

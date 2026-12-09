@@ -96,10 +96,16 @@ test('décision 45 : veines.js, Maillée et Fidèle de même', () => {
   equivalence('Fidèle', jeu(0, 2));
 });
 
+// Décision 65 (cahier du jalon 2, § 0.11) : la ligne de l'Éclaireuse se joue dans la place sans joueur, où des
+// exploratrices existent (la prémisse de la place du joueur scripté était fausse : 0 exploratrice en 40 tics comme en
+// 400 à partir du tic 600, graine 7). Nom de l'essai et ligne gardés, seuil gardé (40 tics, mêmes trois assertions) ;
+// seule la scène de la ligne change : l'ancienne « equivalence('Éclaireuse', jeu(2, 3), 40) » (place du joueur scripté,
+// tic 600) devient « equivalenceSeule('Éclaireuse', jeu(2, 3), 40) » (place de référence sans joueur, graine 7, 300 tics
+// de chauffe). Preuve par mutation au rapport du lot corps (docs/v2/j2/lot-corps.md, section du 09/12).
 test('décision 45 : largeur du front, bloc et inertie de la cellule (pointes, transport) — Nappe, Filamenteuse, Éclaireuse', () => {
   equivalence('Nappe', jeu(2, 2), 40);
   equivalence('Filamenteuse', jeu(2, 1), 40);
-  equivalence('Éclaireuse', jeu(2, 3), 40);
+  equivalenceSeule('Éclaireuse', jeu(2, 3), 40);
 });
 
 // le même essai dans la place de référence sans joueur (graine 7, 300 tics) : sans Appel, aucune pointe n'est dirigée, et
