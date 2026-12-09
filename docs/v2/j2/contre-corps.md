@@ -1,9 +1,240 @@
 # Contre-épreuve du lot corps (0a, 0b, R et E sur j2)
 
-Trois passages, le plus récent d'abord : la troisième contre-épreuve (j2 à c4b7c7b, après la seconde stabilisation et
-les décisions 63 à 67), la seconde (j2 à a46976a, après les corrections), puis la première (j2 à 8eefa77). Les deux
-plus anciennes sont gardées telles quelles. La troisième reprend leurs numéros de défauts et numérote les siens à partir
-de 16.
+Quatre passages, le plus récent d'abord : la quatrième contre-épreuve (j2 à dee878d, après la correction du défaut 16),
+la troisième (j2 à c4b7c7b, après la seconde stabilisation et les décisions 63 à 67), la seconde (j2 à a46976a, après
+les corrections), puis la première (j2 à 8eefa77). Les trois plus anciennes sont gardées telles quelles. La quatrième
+reprend leurs numéros de défauts et numérote les siens à partir de 18.
+
+## Quatrième contre-épreuve (j2 à dee878d, 09/12)
+
+Agent : **contre-epreuves** (P13, cahier du jalon 2, § 0.3 et § 0.8, décision 40). Il n'a codé aucun des lots 0a, 0b, R
+et E, ni aucune des corrections jugées ici.
+
+- Branche jugée : **j2 à dee878d**. Commits jugés : `git log 4384c7a..dee878d`, 3 commits :
+  - 16e5605 : deux essais neufs dans tests/percee.test.mjs (défaut 16) ;
+  - f819b05 : tools/percee.mjs, le verdict « tient » de la grille sort dans une fonction exportée `verdict()` ;
+  - dee878d : rapport, section « Corrections après contre-épreuve (troisième contre-épreuve, 09/12) » de lot-corps.md.
+- `git diff --stat c4b7c7b dee878d -- src tests/aides.mjs` est vide : **aucune ligne du jeu n'a changé** depuis la
+  troisième contre-épreuve. Seuls changent tools/percee.mjs, tests/percee.test.mjs et les deux rapports.
+- Portée : seconde contre-épreuve d'ensemble des lots 0a, 0b, R et E sur j2. Je relance chaque critère porté des § 7.2 à
+  § 7.5 : par la suite entière et par mes commandes, ou je reprends le verdict de la troisième contre-épreuve quand le
+  code jugé est identique (je le dis à chaque fois). Je juge aussi le défaut 16 et je remesure le défaut 17. Le but du
+  directeur (§ 0.11) est que `npm test` n'échoue plus que sur la dette nommée, 6 essais (décision 64 d).
+- Copie propre : `git worktree add --detach /tmp/contre-j2-corps dee878d`. Deux copies jetables :
+  - `/tmp/contre-j2-corps-bis` : les essais neufs rejoués sur 16e5605 puis sur f819b05, puis la série R2 à dee878d ;
+  - `/tmp/contre-j2-corps-mut` : les mutations et la mesure sans rodage. Chaque fichier y est remis par
+    `git checkout` après l'essai (`git status --short` vide à la fin).
+- Scripts, dans le scratchpad de la session (`contre-corps4/`) :
+  - `suite.sh` : `npm test` en huit tranches ;
+  - `muter.sh` et `lot-mut.sh` : une mutation par `perl`, vérifiée appliquée (diff gardé), essais lancés, fichier remis ;
+  - `diag-d.mjs` : où se fait le contact dans la scène de J2-01 d ;
+  - `r2.sh` : série R2, 10 reprises.
+- **Toutes les mesures sont sous charge** : 4 cœurs partagés, tout sous `nice -n 19`, charge relevée de 0,4 à 7,8.
+  Aucun temps de ce document n'a valeur de verdict.
+
+### Verdict : **renvoyé**
+
+Tout ce que j'ai rejoué du rapport de l'auteur est exact :
+- la suite donne **1 163 essais, 1 155 réussis, 8 échecs, 0 sauté, 0 à faire, 0 annulé** : les 1 161 de la troisième
+  contre-épreuve et les 2 essais neufs ;
+- les 8 échecs sont les 6 essais de la dette nommée (décision 64 d), plus J2-01 c et J2-01 d ;
+- le défaut 16 est levé : les deux essais neufs échouent sur 16e5605 (« Percee.verdict is not a function ») et passent
+  sur f819b05. La mutation de l'auteur (la formule d'avant 8efce15) les fait tomber tous les deux ;
+- la grille au point (1 ; 5 ; 2), graines 1 et 2, rend à l'identique les chiffres du rapport : 5,82 pouls contre 6,07,
+  c = 6 cellules, `pasVeine` = 0, et les trois « tient » sont faux ;
+- le diagnostic de J2-01 d se reproduit par mon propre script : premier contact au tic 402, contact entre x = 31 et 34,
+  et (32, 10) 150 fois au contact ; au tic 1 600, la ligne 10 est vide de x = 28 à 34 et pleine de x = 35 à 54 ;
+- les mesures du défaut 17 se reproduisent dans leur sens : avec le rodage, duelMiroir tient largement ; sur disque, le
+  rodage fait monter l'allocation (290 888 octets contre 208 440 sans lui) ;
+- `npm run verifier` passe.
+
+Le lot reste renvoyé pour la même raison qu'à la troisième contre-épreuve, qui n'est pas entre ses mains : **J2-01 c,
+J2-01 d et J2-02 a ne sont pas reproduits** (défaut 2, majeur, au directeur par la décision 63). Le but de la
+stabilisation (6 échecs) n'est donc pas atteint : il y a 8 échecs, et les deux de plus sont ceux du contact.
+
+Deux défauts mineurs neufs, sans effet sur le verdict :
+- une de mes trois mutations n'est prise par aucun essai : le départage par rang du cœur de la Poussée, que le § 3.10.4
+  écrit, n'a pas d'essai (défaut 18) ;
+- le second essai neuf fige l'état manqué du contact (`pasVeine` = 0) : il tombera le jour où l'arbitrage du contact
+  mettra la veine au contact (défaut 19). La troisième contre-épreuve avait demandé ce cas ; la faute est d'abord la
+  mienne.
+
+### Commandes rejouées
+
+| Quoi | Commande | Résultat |
+|---|---|---|
+| Suite entière | `contre-corps4/suite.sh` : `find tests -name "*.test.mjs" \| sort` (135 fichiers), huit tranches, `nice -n 19 node --test --test-reporter=tap`, de 40 à 191 s par tranche, charge 0,4 à 7,8 | **1 163 essais, 1 155 réussis, 8 échecs, 0 sauté, 0 à faire, 0 annulé.** |
+| Vérificateur | `npm run verifier` | « documents : 6 actes, un épilogue, 23 lieux, tableau des actes à jour ; vérification : 166 fichiers, syntaxe correcte » |
+| Essais neufs avant le code | `node --test tests/percee.test.mjs` sur 16e5605 puis sur f819b05 (copie bis) | 16e5605 : **2 échecs sur 4** (« Percee.verdict is not a function »). f819b05 : **4 sur 4.** |
+| Grille, point du rapport | `nice -n 19 node tools/percee.mjs --grille --points "1,5,2" --graines 1,2` | égales 2/2 en **5,82** pouls, chitine 2/2 en **6,07** (rapport 1,04 pour 1,5) ; c : t0 728, **6 perdues** ; d : t0 394, 0 perdue, **pasVeine 0** ; `tient` : J2_02a, c et d **faux**. Ce sont les chiffres du rapport. |
+| J2-02 a | `nice -n 19 node tools/percee.mjs` puis `--paroi2 1.5` | 18 percées sur 20 en **7,23** pouls ; 18 sur 20 en **7,09** à 1,5 ; 2 graines sans contact. Rapport 0,98 pour 1,5 exigé. **Manqué**, comme à la troisième contre-épreuve. |
+| Diagnostic de J2-01 d | `nice -n 19 node contre-corps4/diag-d.mjs /tmp/contre-j2-corps` (scène `OPTIONS_MESURE.tronc` de percee.mjs, graine 1, 1 600 tics ; à chaque tic, les cellules où `contactN` n'est pas nul) | options `{ veine: 400, tenirVeine: true, morsure: [1, 0], attaque: 1 }` ; premier contact au **tic 402** ; contact de **x = 31 à 34** ; côté défenseuse, **(32, 10) 150 fois** puis (33, 13) 137 fois ; ligne 10 au tic 1 600, de x = 28 à 56 : `00000002222222222222222222200`. La veine imposée (x de 35 à 54) n'est jamais au contact. |
+| J2-43 b, allocation | `nice -n 19 node --expose-gc tools/alloc.mjs --scene contact\|duelMiroir\|disque --chauffe 2000 --tics 5000 --profil 0` | contact : **6 448 octets pour 16 384, tenu**, 0 ramassage. duelMiroir nourri (539 naissances, 528 morts ; 61 événements du corps et 19 des structures) : **21 952 pour 41 940, tenu**, 0 ramassage. disque : **290 888 pour 316 792, tenu**. |
+| Défaut 17, sans le rodage | les mêmes mesures dans la copie mut, `roderTic()` mis en commentaire dans chaufferCorps, puis le fichier remis | duelMiroir, graine 1 : **40 080 octets (tenu)** au premier lancer (lancé en même temps que disque), **47 112 (manqué)** au second (seul). disque : **208 440** (tenu). |
+| Structures identiques | `nice -n 19 node tools/stabilite-structures.mjs --scene obstacle --graines 7,8,9`, `md5sum` | **05307f7f0ca18ae2a7fbad3e729cb74d** : le md5 des trois contre-épreuves précédentes. Troncs, lecture stricte : 0,08 (J2-19 b, seuil 0,2). |
+| Série R2 | `contre-corps4/r2.sh` (copie bis à dee878d) : 10 reprises des 10 essais d'allocation de structures-moteur que prend le motif « une partie neuve\|quand aucun compilateur ne compile », `nice -n 19` | **10 reprises sur 10 sans échec** (100 essais sur 100), charge 1,08 à 1,70 |
+
+Les 8 échecs de la suite :
+- dette nommée (décisions 31 et 64 d), 6 :
+  - « émergence : la coupe d'une vraie boucle est contournée, celle d'un pont ne l'est pas, sur le même instantané (5 graines) » ;
+  - « émergence : famine, à +180 s, … (graines 1 à 5) » et « … (graines 1 à 20) » ;
+  - « trésor : à deux nutriments, … base de non-régression prise à 05807ab (graines 1 à 3) » ;
+  - « émergence : une coupe de tronc est contournée s'il existe une boucle (partie de référence, coupe à 420 s, 5 graines) » ;
+  - « émergence : l'exploration sans cible reste clairsemée, graine par graine comme le prototype (…) » ;
+- contact (décision 63, grille au directeur), 2 :
+  - J2-01 c : « le bord capillaire a perdu 1 cellules en 10 pouls » ;
+  - J2-01 d : « la veine imposée a été au contact pendant 0 tics sur 1 200 ».
+
+### Les essais précèdent-ils le code ?
+
+`git log -p 4384c7a..dee878d` : un seul commit change un outil (f819b05, tools/percee.mjs). Il suit son essai, commis
+seul (16e5605, tests/percee.test.mjs seul), qui échoue sur son commit et passe sur le code qui le suit (tableau
+ci-dessus). dee878d ne touche que le rapport. Aucun commit ne touche src/.
+
+### Mutations
+
+Toutes dans la copie mut, par `contre-corps4/muter.sh`. Chaque fichier est remis après l'essai.
+
+| Mutation | Fichier | Essais lancés | Résultat |
+|---|---|---|---|
+| D16 (auteur, défaut 16) : la formule d'avant 8efce15, `d: d.t0 >= 0 && d.perdues === 0` (sans `pasVeine`) | tools/percee.mjs | percee | **prise** : les 2 essais neufs (2 échecs sur 4) |
+| G (reprise, d0d5a67) : l'option attaque ignorée | scenes.js | contact, percee | prise : l'essai de l'option attaque et « une partie de percée … en (45, 10) » (J2-01 c et d, déjà rouges, le restent) |
+| S (reprise, à moi) : `(wo - v1 <= EGALITE_NAISSANCE)` dans le jugement de la naissance disputée | croissance.js | contact, ordre, organismes | prise : J2-01 e |
+| E3 (reprise, à moi) : l'empreinte saute les champs d'organisme déclarés du J2 | monde.js | jumelle, partie | prise : « état déclaré neuf : chacun compte dans l'empreinte, … » |
+| **M1, signe** (à moi, neuve) : le retour de l'Humeur en fin de ronde s'éloigne de 0 (`h > 0 ? 1 : -1`) | humeur.js | humeur, rivale | **prise** : les deux essais J2-11 b du retour |
+| **M2b, ordre** (à moi, neuve) : départage du cœur de la Poussée par le dernier rang au lieu du premier (`d <= dMin` dans coeurPlusProche) | poussee.js | poussee, puis 12 fichiers (poussee, commandes-j2, matiere-acte1, etat, detresse, accus-flux, tresor-croissance, rivale, estimateurs, observateur, commandes, chauffe-corps) | **non prise** : 8 sur 8, puis 129 sur 129 (défaut 18) |
+| M2 (à moi, neuve) : le même départage dans facteurPoussee (rang des épingles) | poussee.js | poussee | non prise : 8 sur 8. Le cahier ne fixe pas ce départage-là (§ 3.10.4 : « la cible la plus proche ») ; je ne le compte pas comme un manque d'essai. |
+| **M2c, ordre** (à moi, neuve) : l'étape « enterrer » jouée avant « morts » | regles.js | ordre, matiere-acte1, organismes | **prise** : « ordre du J2 : les étapes neuves à leur place … (§ 3.2) », et un essai de comportement, « un tic depuis un état miroir … rend un état symétrique à 1e-9 » |
+| **M3, oubli d'état déclaré** (à moi, neuve) : l'instantané n'emporte pas le champ déclaré `couloir` | monde.js (instantane) | jumelle, etat, coupe-etrangere, partie, sauvegarde | **prise** : 8 échecs, dont « instantané (harnais) : … 500 tics identiques », « instantané aux 60 tics qui précèdent un renouvellement du bruit … » et J2-08 g |
+
+Mes trois mutations comptées sont M1 (signe), M2c (ordre) et M3 (oubli d'état déclaré) : toutes prises. M2b est une
+quatrième mutation, un ordre aussi, et elle montre un trou des essais (défaut 18).
+
+### Série R2 sous charge (décisions 60 et 66)
+
+Le code de la passe est identique à c4b7c7b (`git diff` vide sur src/). La troisième contre-épreuve y a tenu deux séries
+de 30 sur 30 sous charge. Je rejoue une série courte de 10 reprises à dee878d, pour vérifier que rien n'a bougé autour du
+code : **10 reprises sur 10 sans échec** (100 essais sur 100), charge 1,08 à 1,70. La charge est plus basse que celle de
+la troisième contre-épreuve (2,2 à 8,4) ; la série longue sous forte charge n'est pas rejouée, puisque le code est le même.
+
+### Lecture du diff (4384c7a..dee878d ; tools/ : 1 fichier, +11 −2 ; tests/ : 1 fichier, +18)
+
+- **tools/percee.mjs.** `verdict(egales, chitine, c, d)` refait mot pour mot les trois formules du bloc principal
+  d'avant f819b05 (J2_02a, `c.perdues >= 10`, `d.t0 >= 0 && d.perdues === 0 && d.pasVeine >= 1`). La ligne JSON de la
+  grille garde ses clés et leur ordre. La sortie au point (1 ; 5 ; 2) est celle du rapport. C'est un outil de mesure :
+  il n'est pas dans src/logique, et il ne touche ni au déterminisme, ni à l'allocation, ni à l'état du jeu.
+- **tests/percee.test.mjs.** Le premier essai couvre les quatre cas de `d` (pas de contact de la veine ; contact sans
+  perte ; une perte ; aucun contact). Deux remarques :
+  - le cas « aucun contact » (`t0 = -1`) a aussi `pasVeine = 0` : la clause `d.t0 >= 0` n'est donc départagée par aucun
+    cas. Elle est redondante en pratique, puisque `mesurerTronc` rend `{ t0: -1, perdues: 0 }` sans `pasVeine` quand il
+    n'y a pas de contact ;
+  - seule la clé `d` est lue. Les formules de J2_02a et de c ne sont pas essayées. Elles n'ont pas changé, et le défaut
+    16 ne portait que sur `d` ; je ne le compte pas comme un défaut.
+  Le second essai fige `pasVeine === 0` au point du cahier : voir le défaut 19.
+- **Essais affaiblis, seuils recalés** : aucun. `git diff c4b7c7b dee878d -- tests` n'ajoute ni `skip`, ni `todo`, ni
+  `only`, et ne retire aucune ligne.
+- **Le rapport (dee878d)** : chaque chiffre que j'ai rejoué est exact (grille, échecs, diagnostic, sens des mesures
+  d'allocation). Une nuance pour le défaut 17 : la mesure sans rodage de duelMiroir est très dispersée, près du seuil
+  (rapport : 50 552 ; troisième contre-épreuve : 45 400 ; ici : 40 080 puis 47 112, pour 41 940). Avec le rodage, la
+  marge est large (21 952 ici, 25 248 au rapport, 25 536 à la troisième contre-épreuve).
+
+### Verdict par défaut des contre-épreuves précédentes
+
+| Défaut | Verdict | Constat |
+|---|---|---|
+| 1. npm test hors de la dette | **non levé** | 2 échecs hors de la dette nommée (J2-01 c et d). Les 6 de la dette sont rouges sous leur nom ; aucun n'est sauté ni affaibli. |
+| 2. contact (J2-01 c, J2-01 d, J2-02 a) | **non levé** (au directeur) | Rien n'a changé dans src/. La grille rend les chiffres du rapport, et J2-02 a ceux de la troisième contre-épreuve. Le diagnostic de J2-01 d (veine imposée jamais au contact) se reproduit. |
+| 16. outil sans essai d'abord | **levé** | Essai d'abord (2 échecs sur 4), code ensuite (4 sur 4) ; la mutation D16 fait tomber les deux essais neufs. Le second essai pose un problème neuf (défaut 19). |
+| 17. rodage | **non levé** (mineur, au directeur) | Mesures de l'auteur reproduites dans leur sens ; la mesure sans rodage est dispersée autour du seuil. Rien n'est à faire par 0a tant que le directeur garde la chauffe (décision 66). |
+
+### Verdict par critère porté
+
+| Lot | Critère | Verdict | Constat |
+|---|---|---|---|
+| 0a | J2-01 a, b, e, f | tenu | Verts dans la suite ; S fait tomber J2-01 e. |
+| 0a | J2-01 c, J2-01 d | **non reproduit** | Rouges dans la suite (défaut 2). |
+| 0a | J2-02 a | **non reproduit** | 18/20 en 7,23 pouls et 18/20 en 7,09 : rapport 0,98 pour 1,5 ; 2 graines sans contact (défaut 2). |
+| 0a | J2-02 b (fonction releverEpisodes, cas fabriqués) | tenu | Les essais « J2-02 b, relevé : … » sont verts. |
+| 0a | J2-04 | tenu | Verts dans la suite. |
+| 0a | J2-05 | tenu, avec un trou d'essai | Essais verts ; le départage par rang du cœur n'a pas d'essai (défaut 18). |
+| 0a | J2-06 (et l'aperçu, décisions 54 et 57) | tenu | Verts dans la suite. |
+| 0a | J2-08 (a à h), J2-09, J2-10 (a à d) | tenu | Verts ; M3 fait tomber J2-08 g. |
+| 0a | J2-11 (a, b) | tenu | Verts ; M1 fait tomber les deux essais du retour (J2-11 b). |
+| 0a | J2-13, J2-42 | tenu | matiere-acte1 vert ; J2-42 est une publication (rapport de 0a), rien ne la touche ici. |
+| 0a | J2-43 b, allocation | tenu | 6 448 / 16 384 et 21 952 / 41 940, 0 ramassage ; essai vert dans la suite. Reste : défaut 17. |
+| 0a | J2-43 b, désoptimisations | tenu | Essai « aucune désoptimisation après le 1 000e tic … » vert dans la suite. |
+| 0a | J2-43 a, f (temps) | non vérifiable | Temps hors de la fenêtre P12, sous charge (§ 8) ; les essais sans temps de perf-j2 sont verts. |
+| 0a | J2-44 | tenu | trame-j2, commandes-j2, jumelle et frontiere verts ; E3 et M3 pris. |
+| 0b | J2-14, J2-15 (règle), J2-20 | tenu | Verts dans la suite. |
+| 0b | J2-19 b | tenu | 0,08 (obstacle, graines 7 à 9), seuil 0,2 ; md5 inchangé. |
+| 0b | R2 (décisions 60 et 66) | tenu | Code identique à c4b7c7b, deux séries de 30 sur 30 à la troisième contre-épreuve ; série courte ici : 10 sur 10. |
+| 0b | J2-43 d (temps) | non vérifiable | Temps sous charge (§ 8). |
+| 0b | J2-16, J2-17, J2-22, J2-18 (a, b), J2-19 a, J2-21, J2-25 (premiers passages) | non vérifiable | Publiés au rapport de 0b, sans verdict ici (le verdict est à L) ; la passe est identique à l'octet. |
+| R | J2-10 e, J2-11 (restriction), J2-12 (sauf a sur Premier contact, et g) | tenu | Aucun fichier de R touché depuis c4b7c7b ; azur, rivale et estimateurs verts dans la suite. |
+| R | J2-43 c (temps) | non vérifiable | Temps sous charge ; le banc est hors d'atteinte (décision 67). |
+| E | J2-27 (b, c, d), J2-28, J2-29, J2-62 b (calcul) | tenu | Aucun fichier de E touché ; genome, expression, pioche, marques, apercus-cartes, branchements verts dans la suite. |
+
+### Défauts
+
+2. **Majeur, au directeur. Contact : J2-01 c, J2-01 d et J2-02 a manqués** (repris).
+   - Reproduction : la suite (« le bord capillaire a perdu 1 cellules en 10 pouls » ; « la veine imposée a été au contact
+     pendant 0 tics sur 1 200 ») ; `nice -n 19 node tools/percee.mjs` et `--paroi2 1.5` (18/20 en 7,23 et 18/20 en
+     7,09 pouls) ; `node tools/percee.mjs --grille --points "1,5,2" --graines 1,2` (les trois « tient » faux) ;
+     `node contre-corps4/diag-d.mjs <copie>` (contact de x = 31 à 34, veine imposée de 35 à 54).
+   - Constat : rien n'a changé dans le jeu depuis la troisième contre-épreuve. Le diagnostic neuf de l'auteur se
+     reproduit : à J2-01 d, le front de l'attaquante s'arrête à l'amorce capillaire de la défenseuse, à l'ouest de la
+     veine imposée. L'essai échoue donc sur sa précondition (aucun tic au contact), non sur sa règle (aucune cellule de
+     la veine perdue).
+   - Attendu : l'arbitrage du directeur (décision 63 : « sinon la grille revient au directeur »). La proposition de
+     l'auteur pour J2-01 d (poser la veine imposée jusqu'au front, de x = 31 à 54, seuil inchangé) est cohérente avec ma
+     mesure : le contact se fait de x = 31 à 34.
+17. **Mineur, au directeur. J2-43 b sur duelMiroir tenu par le rodage** (repris).
+   - Reproduction : copie mut, `roderTic()` mis en commentaire dans chaufferCorps (src/logique/chauffe-corps.js, ligne
+     43), puis `nice -n 19 node --expose-gc tools/alloc.mjs --scene duelMiroir --chauffe 2000 --tics 5000 --profil 0` :
+     40 080 octets (tenu) puis 47 112 (manqué), pour 41 940 ; avec le rodage, 21 952. Scène disque : 208 440 sans le
+     rodage, 290 888 avec, pour 316 792.
+   - Constat : sans le rodage, la mesure de duelMiroir est dispersée autour du seuil. Avec lui, elle a une marge large.
+     Sur disque, le rodage coûte de la marge (8 % au lieu de 34 %).
+   - Attendu : l'arbitrage du directeur. Je reprends la proposition de l'auteur : L rejoue alloc.mjs sur ses lieux, avec
+     et sans le rodage.
+18. **Mineur, neuf. Le départage par rang du cœur de la Poussée (§ 3.10.4) n'a pas d'essai.**
+   - Reproduction : copie mut, dans coeurPlusProche (src/logique/poussee.js),
+     `if (d < dMin) { dMin = d; meilleur = h; }` devient `if (d <= dMin) …` (à égalité, le dernier cœur l'emporte au lieu
+     du premier). Puis `node --test` sur tests/poussee.test.mjs (8 sur 8 verts), puis sur 12 fichiers qui parlent de la
+     Poussée (129 sur 129 verts).
+   - Constat : le § 3.10.4 écrit « le cœur non provisoire de org dont le corps est le plus proche de l'épingle
+     (départage par rang) ». Le code le fait (`<`, rang croissant). Mais aucun essai ne pose deux cœurs à égale distance
+     de l'épingle, donc une faute d'ordre passerait. C'est un manque d'essai, pas une faute du code.
+   - Attendu : un essai J2-05 sur un état fabriqué, avec deux cœurs non provisoires dont les corps sont à la même
+     distance (chanfrein) de l'épingle. La Poussée doit prendre le cœur de plus petit rang. Il faut le voir échouer sous
+     la mutation ci-dessus.
+19. **Mineur, neuf. Le second essai de 16e5605 fige l'état manqué du contact.**
+   - Reproduction : `grep -n "pasVeine, 0" tests/percee.test.mjs` ; l'essai « au point du cahier (graine 1), la veine
+     imposée n'est jamais au contact, donc J2-01 d ne tient pas » exige `d.pasVeine === 0` sur la scène de mesure.
+   - Constat : cet essai ne juge pas une règle. Il fixe la mesure qui fait échouer J2-01 d. Si le directeur adopte la
+     proposition de l'auteur (veine posée jusqu'au front, sur la scène `OPTIONS_MESURE.tronc` que lit `mesurerTronc`),
+     J2-01 d peut passer, et cet essai tombera. Il faudra alors le changer, et le § 8 interdit de retirer ou d'affaiblir
+     un essai. C'est la troisième contre-épreuve qui avait demandé ce cas (« graine 1 au point du cahier : `pasVeine` 0,
+     donc `tient.d` faux ») : l'auteur l'a suivie, et la faute est d'abord la mienne. Le premier essai, sur des cas
+     fabriqués, suffit à prouver le verdict.
+   - Attendu : au directeur. Je propose de dire maintenant, dans la décision qui arbitre le contact, que cet essai sera
+     refondu avec la scène (§ 8 : l'ancien et le nouveau cités, preuve par mutation). Il deviendrait par exemple « au
+     point adopté, `tient.d` égale le verdict de l'essai J2-01 d ».
+
+### Au directeur
+
+1. **Contact** (défaut 2) : la grille de la décision 55, rejouée sur la scène de la décision 63, est dans lot-0a.md. Le
+   diagnostic de J2-01 d (dee878d) se reproduit : la veine imposée n'est jamais au contact. La proposition de l'auteur
+   (veine posée de x = 31 à 54) attend votre arbitrage. C'est le seul point qui sépare `npm test` du but de la
+   stabilisation : 8 échecs au lieu de 6.
+2. **Rodage** (défaut 17) : garder la chauffe et faire rejouer alloc.mjs par L sur ses lieux, avec et sans le rodage. La
+   mesure sans rodage de duelMiroir est dispersée autour du seuil : de 40 080 à 50 552 octets selon les lancers, pour
+   41 940.
+3. **Défaut 19** : dire, dans l'arbitrage du contact, que le second essai de 16e5605 sera refondu avec la scène.
+4. **Épingle de Morsure** : le point 3 de la troisième contre-épreuve reste ouvert. Les scènes mordent par l'option
+   `morsure`, sans épingle. Je ne l'ai pas rejoué ici, et le code n'a pas changé.
+5. **Proposition** : après l'arbitrage du contact, une contre-épreuve courte rejouera la suite, J2-01, J2-02 a, les
+   mutations G, S et D16, et l'essai du défaut 18 s'il est écrit.
 
 ## Troisième contre-épreuve (j2 à c4b7c7b, 09/12)
 
