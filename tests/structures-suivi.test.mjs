@@ -921,3 +921,30 @@ test('structures : passes à plusieurs organismes — normale du champ 32 sur un
     for (const n of vues.get(o)) assert.deepEqual(n, attendu[o], `organisme ${o} : normale ${JSON.stringify(n)}`);
   }
 });
+
+// La sélection du joueur (selLignes, selRang, selN : monde.travail.structures), déduite de ses pistes à sa passe, est
+// refaite après une copie dans la jumelle (installation.js, apresCopie ; décision 59), comme après une restauration
+// (essai de fcfa854). Aucune trame n'est encore écrite d'une jumelle : la mutation « sélection non refaite après une
+// copie » ne faisait tomber aucun essai (contre-épreuve du lot corps, défaut 11, mutation E2). Un monde copié entre deux
+// passes écrit les mêmes champs 15 (structures) et 4 (structure) que la partie continue, sans passe entre la copie et la
+// trame.
+test('structures : un monde copié (jumelle) entre deux passes écrit les mêmes champs 15 et 4 que la partie continue (sélection refaite après la copie)', async () => {
+  const { creerEcrivain, ecrireTrame } = await import('../src/logique/trame.js');
+  const { copierMondeDans } = await import('../src/logique/monde.js');
+  const F = await import('../src/logique/trame-format.js');
+  const faire = () => { const d = mondeDessin({ L: 80, H: 40 }); grain(d, 15, 20); grain(d, 60, 20); coeur(d, 15, 20); veine(d, [[15, 20], [60, 20]], 40, 2); return d; };
+  const champs = d => {
+    d.monde.organismes[1].revele.fill(1);
+    const E = creerEcrivain(d.monde, [new ArrayBuffer(F.tailleTrame(d.monde.L, d.monde.H))]);
+    ecrireTrame(E, 0);
+    const v = E.places[0], octets = a => Array.from(new Uint8Array(a.buffer, a.byteOffset, a.byteLength));
+    return { structures: octets(v.structures), structure: octets(v.structure) };
+  };
+  const A = faire(); passer(A, 12);
+  const reference = champs(A);
+  assert.ok(reference.structure.some(x => x !== 0), 'la partie continue a des structures sélectionnées (champ 4)');
+  const C = faire(); copierMondeDans(C.monde, A.monde);
+  const copie = champs(C);
+  assert.deepEqual(copie.structures, reference.structures, 'copié : même champ 15');
+  assert.deepEqual(copie.structure, reference.structure, 'copié : même champ 4');
+});
