@@ -32,8 +32,34 @@ test('tools/percee.mjs, défaut 16 : le verdict « tient » de J2-01 d est faux 
 });
 
 test('tools/percee.mjs, défaut 16 : au point du cahier (graine 1), la veine imposée n\'est jamais au contact, donc J2-01 d ne tient pas', () => {
-  const d = Percee.mesurerTronc(1);
+  // (décision 68 : mesurerTronc joue désormais le montage du couloir, où la veine va jusqu'au front ; cet essai garde le
+  // montage de la décision 63 qu'il jugeait, passé en clair : l'essai d'avant appelait mesurerTronc(1), qui le jouait par
+  // défaut ; nom, scène et assertions inchangés)
+  const d = Percee.mesurerTronc(1, { veine: 400, tenirVeine: true, morsure: [1, 0], attaque: 1 });
   assert.ok(d.t0 >= 0, 'les corps se touchent');
   assert.equal(d.pasVeine, 0, 'aucun tic au contact pour la veine imposée (comme l\'essai J2-01 d : « 0 tics sur 1 200 »)');
   assert.equal(Percee.verdict({ sansPercee: 0, moyenne: 6 }, { sansPercee: 0, moyenne: 9 }, { t0: 10, perdues: 10 }, d).d, false, 'tient.d faux');
+});
+
+// Décision 68 du cahier du jalon 2 (§ 0.12) : les mesures se jouent dans le couloir de murs (option couloir), la veine de
+// J2-01 c et d tenue jusqu'au front (option veineFront) ; la grille de la décision 55 est rejouée, puis étendue dans la
+// même forme (kC jusqu'à 3, r0 jusqu'à 0,1, mordant jusqu'à 10).
+test('tools/percee.mjs, décision 68 : chaque mesure joue le couloir ; J2-01 c et d tiennent leur veine jusqu\'au front', () => {
+  const O = Percee.OPTIONS_MESURE;
+  for (const n of ['percee', 'frontVeine', 'tronc']) assert.equal(O[n].couloir, true, `${n} : couloir`);
+  assert.equal(O.frontVeine.veineFront, true, 'J2-01 c : veineFront');
+  assert.equal(O.tronc.veineFront, true, 'J2-01 d : veineFront');
+  assert.equal(O.percee.veineFront, undefined, 'J2-02 a : sans veine');
+});
+
+test('tools/percee.mjs, décision 68 (c) : les grilles — celle de la décision 55 (49 points r0,kC,force), puis son extension (r0 de 1 à 0,1, kC de 0,1 à 3, mordant 2, 5 et 10) ; lirePoint lit « r0,kC[,force[,mordant]] »', () => {
+  assert.equal(typeof Percee.lirePoint, 'function', 'tools/percee.mjs exporte lirePoint');
+  assert.deepEqual(Percee.lirePoint('1,0.1'), { r0: 1, kC: 0.1, force: 0, mordant: 1 });
+  assert.deepEqual(Percee.lirePoint('0.2,3,0,10'), { r0: 0.2, kC: 3, force: 0, mordant: 10 });
+  const G55 = Percee.GRILLE_D55, G68 = Percee.GRILLE_D68;
+  assert.equal(G55.length, 49, 'la grille de la décision 55');
+  assert.deepEqual(G55[0], { r0: 1, kC: 0.1, force: 0, mordant: 1 }, 'son premier point, celui du cahier');
+  assert.ok(G55.every(p => p.mordant === 1), 'mordant 1 dans la grille de la décision 55');
+  assert.equal(G68.length, 4 * 7 * 3, 'l\'extension : r0 (1, 0,5, 0,2, 0,1) × kC (0,1, 0,2, 0,5, 0,667, 1, 2, 3) × mordant (2, 5, 10)');
+  assert.ok(G68.every(p => p.r0 >= 0.1 && p.r0 <= 1 && p.kC >= 0.1 && p.kC <= 3 && [2, 5, 10].includes(p.mordant) && p.force === 0), 'dans les bornes de la décision 68');
 });

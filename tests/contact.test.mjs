@@ -165,7 +165,12 @@ test('J2-01 c : une veine de D ≥ 0,25·Dmax sous Morsure contre un bord capill
   // dans la barre de la défenseuse, en (14, 10), pour ne jamais atteindre son Appel avant la percée ; l'essai d'avant
   // gardait l'Appel du cahier, (30, 10), atteint dès le premier contact, après quoi rien ne poussait la veine au front ;
   // nom et seuil inchangés)
-  const { monde, orgs } = sceneContact({ graine: 1, veine: D, tenirVeine: true, morsure: [0, 1], attaque: 2 });
+  // (décision 68, montage de scène déclaré : la scène se joue dans un couloir de murs, option couloir, où la défenseuse,
+  // l'organisme 1, garde un Appel renouvelé au-delà de son front, et la veine tenue suit le corps 2 jusqu'à son front,
+  // option veineFront : un front sur veine, comme le critère le dit ; l'essai d'avant, sceneContact({ graine: 1, veine: D,
+  // tenirVeine: true, morsure: [0, 1], attaque: 2 }), laissait la veine à x ≥ 35, à 5 cellules derrière le front, et
+  // l'organisme 2 contournait le bord par le sol libre ; nom et seuil inchangés)
+  const { monde, orgs } = sceneContact({ graine: 1, veine: D, tenirVeine: true, veineFront: true, morsure: [0, 1], attaque: 2, couloir: true });
   assert.equal(orgs[1].P.Dmax, 3600);
   const pertes = suivrePertes(monde, orgs[0]);
   while (!touche(monde, orgs[0])) { avancer(monde); assert.ok(monde.tic < 1200, 'contact avant 1 200 tics'); }
@@ -182,16 +187,25 @@ test('J2-01 d : capillaire sous Morsure contre une veine de classe tronc (100 �
   // rien de la tenue : l'essai d'avant, sans ces deux conditions, restait vert sous la mutation « tenue nulle », R = 0)
   // (décision 63, montage de scène déclaré : l'attaquante, l'organisme 1, appelle au-delà du front, dans la barre de la
   // défenseuse, en (45, 10), au lieu de (29, 10), atteint dès le premier contact ; nom et seuil inchangés)
-  const { monde, orgs } = sceneContact({ graine: 1, veine: 400, tenirVeine: true, morsure: [1, 0], attaque: 1 });
-  // (décision 55 du cahier : J2-01 d compte les seules cellules de la veine imposée, celles de la ligne y = 10 de x = 35 à
-  // 54, que relient les arêtes vers l'est posées à D par l'option veine ; l'essai d'avant comptait toute la ligne y = 10 du
-  // corps 2, dont les cellules capillaires que le corps 2 pousse à l'ouest de la veine, x de 30 à 34)
-  const L = monde.L, veine = i => ((i / L) | 0) === 10 && i % L >= 35 && i % L <= 54;
+  // (décision 68, montage de scène déclaré : couloir de murs, option couloir, où la défenseuse, l'organisme 2, garde un
+  // Appel renouvelé au-delà de son front ; et la veine imposée est posée jusqu'à la colonne du premier contact : tenue sur
+  // la ligne y = 10 du corps 2 jusqu'à son front, option veineFront ; l'essai d'avant, sceneContact({ graine: 1, veine: 400,
+  // tenirVeine: true, morsure: [1, 0], attaque: 1 }), tenait la veine de x = 35 à 54, et le front s'arrêtait entre x = 31
+  // et 34 sans jamais la toucher ; nom et seuil inchangés)
+  const { monde, orgs } = sceneContact({ graine: 1, veine: 400, tenirVeine: true, veineFront: true, morsure: [1, 0], attaque: 1, couloir: true });
+  // (décision 55 du cahier : J2-01 d compte les seules cellules de la veine imposée, celles de la ligne y = 10 que relient
+  // les arêtes vers l'est posées à D ; décision 68 : de la colonne du premier contact, xV (le front du corps 2 sur y = 10
+  // au premier contact), à x = 54 ; l'essai d'avant comptait x de 35 à 54)
+  const L = monde.L; let xV = 35;
+  const veine = i => ((i / L) | 0) === 10 && i % L >= xV && i % L <= 54;
   const pertes = suivrePertes(monde, orgs[1], veine);
   const cede = () => cx(orgs[1]).cede[0];
-  const veineAuContact = () => { for (let x = 35; x <= 54; x++) { const i = 10 * L + x; if (monde.proprio[i] === 2 && monde.contactN[i] > 0) return true; } return false; };
+  const veineAuContact = () => { for (let x = xV; x <= 54; x++) { const i = 10 * L + x; if (monde.proprio[i] === 2 && monde.contactN[i] > 0) return true; } return false; };
   while (!touche(monde, orgs[0])) { avancer(monde); assert.ok(monde.tic < 1200, 'contact avant 1 200 tics'); }
   const t0 = monde.tic;
+  xV = frontDefense(monde, 2);
+  assert.ok(xV < 35, `le front du corps 2 au premier contact (x = ${xV})`);
+  for (let x = xV; x < 53; x++) assert.equal(monde.D[4 * (10 * L + x)], 400, `la veine imposée est posée jusqu'à la colonne du premier contact : arête (${x}, 10)`);
   let auContact = 0;
   while (monde.tic < t0 + 1200) { avancer(monde); if (veineAuContact()) auContact++; }
   assert.ok(cx(orgs[0]).brule[0] > 0, 'le capillaire a mordu');
@@ -660,6 +674,98 @@ test('scène contact, décision 63 : l\'option attaque pose l\'Appel de l\'attaq
   }
   assert.ok(t0 >= 0, 'les corps se touchent');
   assert.ok(atteinte < 0 || (tp >= 0 && atteinte >= tp), `l'Appel de l'attaquante n'est pas atteint avant la percée (atteint au tic ${atteinte}, percée au tic ${tp})`);
+});
+
+// Décision 68 du cahier du jalon 2 (§ 0.12) : les scènes de J2-01 c, J2-01 d et J2-02 a se jouent dans un couloir de murs
+// qui borne les lignes de la barre (option couloir de sceneContact : murs aux lignes y ≤ 7 et y ≥ 13, montage déclaré,
+// sans état neuf) ; l'attaquante garde son Appel au-delà du front (option attaque, décision 63) et la défenseuse
+// (l'organisme 3 − attaque) tient le sien sur la ligne de sa barre, renouvelé s'il est atteint : à la fin de chaque tic,
+// elle a un Appel, posé sur la cellule de la ligne y = 10 juste au-delà de son front (**Choix** de lecture, au directeur).
+/** Le front de la défenseuse sur la ligne y = 10, vers l'attaquante : son plus petit x (organisme 2) ou son plus grand (1). */
+function frontDefense(monde, def) {
+  const L = monde.L; let f = def === 2 ? Infinity : -Infinity;
+  for (let x = 1; x < L - 1; x++) if (monde.proprio[10 * L + x] === def) f = def === 2 ? Math.min(f, x) : Math.max(f, x);
+  return f;
+}
+test('scène contact, décision 68 (a) : l\'option couloir mure les lignes y ≤ 7 et y ≥ 13 ; aucune cellule n\'en sort ; la défenseuse (3 − attaque) a un Appel à la fin de chaque tic, renouvelé au-delà de son front sur y = 10 quand il est atteint ; refus ; aucun état neuf ; reprise à l\'identique', () => {
+  assert.equal(typeof Scenes.MURS_COULOIR, 'object', 'scenes.js exporte MURS_COULOIR');
+  assert.deepEqual([...Scenes.MURS_COULOIR], [7, 13], 'les murs du couloir : y ≤ 7 et y ≥ 13');
+  for (const o of [{ couloir: true }, { couloir: true, miroir: true }, { couloir: 1, attaque: 1 }, { couloir: 'oui', attaque: 2 }])
+    assert.throws(() => sceneContact(o), RangeError, `refus : ${JSON.stringify(o)}`);
+  const L = W, sans = sceneContact({ graine: 1, attaque: 1 }).monde;
+  for (const attaque of [1, 2]) {
+    const def = 3 - attaque, { monde, orgs } = sceneContact({ graine: 1, morsure: attaque === 1 ? [1, 0] : [0, 1], attaque, couloir: true });
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * L + x;
+      assert.equal(monde.mur[i], y <= 7 || y >= 13 ? 1 : sans.mur[i], `attaque ${attaque} : mur en (${x}, ${y})`);
+    }
+    assert.deepEqual(Object.keys(monde.etat).sort(), Object.keys(sans.etat).sort(), 'aucun état neuf');
+    let renouvelles = 0, atteintes = 0;
+    for (let t = 0; t < 1200; t++) {
+      const avant = orgs[def - 1].etat.intentions.map(e => e.n).join();
+      avancer(monde);
+      for (const e of monde.evenements) if (e.type === 'intentionAtteinte' && e.org === def) atteintes++;
+      monde.evenements.length = 0;
+      for (const o of orgs) for (let a = 0; a < o.n; a++) { const y = (o.liste[a] / L) | 0; assert.ok(y >= 8 && y <= 12, `tic ${monde.tic} : cellule de ${o.id} hors du couloir`); }
+      const E = orgs[def - 1].etat.intentions;
+      if (orgs[def - 1].n === 0) break;
+      assert.equal(E.length, 1, `attaque ${attaque}, tic ${monde.tic} : la défenseuse a un Appel`);
+      if (E.map(e => e.n).join() !== avant && monde.tic > 1) {
+        renouvelles++;
+        const f = frontDefense(monde, def);
+        assert.deepEqual([E[0].x, E[0].y], [def === 2 ? f - 1 : f + 1, 10], `attaque ${attaque}, tic ${monde.tic} : l'Appel renouvelé est juste au-delà du front`);
+      }
+      // l'attaquante garde son Appel du tic 0, au-delà du front
+      assert.deepEqual(orgs[attaque - 1].etat.intentions.map(e => [e.x, e.y]), [[...Scenes.CIBLES_ATTAQUE[attaque]]], `attaque ${attaque}, tic ${monde.tic} : l'Appel de l'attaquante`);
+    }
+    assert.ok(atteintes >= 1 && renouvelles >= 1, `attaque ${attaque} : Appels de la défenseuse atteints ${atteintes}, renouvelés ${renouvelles}`);
+  }
+  // reprise : un instantané passé par JSON, restauré dans la même scène (même option), rejoue la partie à l'identique
+  const a = sceneContact({ graine: 1, morsure: [1, 0], attaque: 1, couloir: true });
+  for (let t = 0; t < 400; t++) { avancer(a.monde); a.monde.evenements.length = 0; }
+  const photo = JSON.parse(JSON.stringify(instantane(a.monde)));
+  const b = sceneContact({ graine: 5, morsure: [1, 0], attaque: 1, couloir: true });
+  restaurer(b.monde, photo);
+  for (let t = 0; t < 400; t++) {
+    avancer(a.monde); avancer(b.monde); a.monde.evenements.length = 0; b.monde.evenements.length = 0;
+    assert.equal(empreinteMonde(b.monde), empreinteMonde(a.monde), `tic ${a.monde.tic} : empreinte`);
+  }
+});
+
+test('scène contact, décision 68 (b) : l\'option veineFront tient la veine imposée sur la ligne y = 10 du corps 2, du front de ce corps à x = 53 ; refus sans tenirVeine', () => {
+  assert.throws(() => sceneContact({ veine: 400, veineFront: true }), RangeError, 'veineFront sans tenirVeine');
+  assert.throws(() => sceneContact({ veine: 400, tenirVeine: true, veineFront: 1 }), RangeError, 'veineFront hors booléen');
+  const D = 400, L = W, { monde } = sceneContact({ graine: 1, veine: D, tenirVeine: true, veineFront: true, morsure: [1, 0], attaque: 1, couloir: true });
+  assert.deepEqual(Object.keys(monde.etat).sort(), Object.keys(sceneContact({ graine: 1, attaque: 1 }).monde.etat).sort(), 'aucun état neuf');
+  let auFront = 0;
+  for (let t = 0; t < 600; t++) {
+    avancer(monde); monde.evenements.length = 0;
+    // la suite des cellules du corps 2 sur y = 10, de x = 53 vers l'ouest sans trou : chacune de ses arêtes vers l'est tient D
+    let x = 53; while (x > 1 && monde.proprio[10 * L + x - 1] === 2) x--;
+    for (let u = x; u < 53; u++) assert.equal(monde.D[4 * (10 * L + u)], D, `tic ${monde.tic} : arête (${u}, 10)`);
+    if (x < 35) auFront++;
+  }
+  assert.ok(auFront > 0, `la veine tenue passe à l'ouest de x = 35 (${auFront} tics)`);
+});
+
+test('décision 68 (c), grille : REGLAGE_CONTACT.mordant vaut 1 (le cahier) ; à mordant 2 la force F_i double (N_j suit, f_ij = 2·F_i/k_i) ; la matière reste exacte', () => {
+  assert.equal(REGLAGE_CONTACT.mordant, 1, 'la règle du cahier en jeu');
+  try {
+    REGLAGE_CONTACT.mordant = 2;
+    const s = miroirContact(), { N, k } = pressionAttendue(s.monde, false);
+    etapeContacts(s.monde);
+    let vus = 0;
+    for (let i = 0; i < s.monde.N; i++) if (k[i] > 0) { vus++; assert.ok(Math.abs(s.monde.contactPression[i] - 2 * N[i]) <= 1e-12 * (1 + Math.abs(N[i])), `cellule ${i} : N ${s.monde.contactPression[i]} pour ${2 * N[i]}`); }
+    assert.ok(vus >= 10, `cellules au contact (${vus})`);
+    const { monde, orgs } = sceneContact({ graine: 2 });
+    const M0 = matiere(monde, 0);
+    for (let t = 0; t < 900; t++) {
+      avancer(monde); monde.evenements.length = 0;
+      const e = Math.abs(matiere(monde, 0) - M0) / M0;
+      assert.ok(e <= 1e-12, `mordant 2, tic ${monde.tic} : matière ${e}`);
+    }
+    assert.ok(orgs.some(o => cx(o).cede[0] > 0), 'de la matière cédée');
+  } finally { REGLAGE_CONTACT.mordant = 1; }
 });
 
 // Décision 66 du cahier du jalon 2 (§ 0.11) : J2-43 b se juge « dans une partie où le monde vit pendant toute la fenêtre
