@@ -154,12 +154,12 @@ const ess = (donnees, manque = [], j215 = { moyenne: 0.1, sansLampe: 0 }) => {
   return { donnees: { ...BASE, ...donnees }, verdict: { tient, j215 } };
 };
 
-test('leviers : tout tient → tenu ; J2-38 ou (b) seule au premier essai → échec publié ; (a) seule → richesse à la baisse', () => {
+// Refondé (décision 76, § 0.15) : avant, « J2-38 ou (b) seule au premier essai → échec publié » (boucle sur ['j238', 'b']) ;
+// désormais le levier 3 (place de F6) s'ouvre aussi pour (b) avant l'échec publié : (b) est éprouvée par l'essai suivant,
+// J2-38 seule garde l'échec. Mutation : retirer l'ouverture du levier 3 pour (b) fait tomber l'essai suivant.
+test('leviers : tout tient → tenu ; J2-38 seule au premier essai → échec publié ; (a) seule → richesse à la baisse', () => {
   assert.equal(V.prochainEssai([ess({})]).action, 'tenu');
-  for (const k of ['j238', 'b']) {
-    const r = V.prochainEssai([ess({}, [k])]);
-    assert.equal(r.action, 'echec', k);
-  }
+  assert.equal(V.prochainEssai([ess({}, ['j238'])]).action, 'echec', 'j238');
   const r = V.prochainEssai([ess({}, ['a'])]);
   assert.equal(r.action, 'essai'); assert.equal(r.levier, '1');
   assert.deepEqual(r.donnees, { ...BASE, richesse10: 14 });
@@ -214,6 +214,25 @@ test('leviers : (c) → places de la région ouest, données du pas où le plus 
   assert.equal(V.prochainEssai(tout).action, 'echec');
   // une autre ligne qui manque à une place neuve : cas non couvert
   assert.equal(V.prochainEssai([ess({}, ['c']), ess({ place: [6, 45] }, ['j238'])]).action, 'directeur');
+});
+
+test('leviers : (b) qui manque, seule ou avec J2-38 ou (c), là où la hausse mènerait à l\'échec → levier 3 (décision 76) ; à une place neuve, (b) encore → place suivante', () => {
+  for (const m of [['b'], ['b', 'j238'], ['b', 'c'], ['b', 'j238', 'c']]) {
+    const r = V.prochainEssai([ess({}, m)]);
+    assert.equal(r.action, 'essai', m.join(' ')); assert.equal(r.levier, '3', m.join(' '));
+    assert.deepEqual(r.donnees, { ...BASE, place: [6, 45] }, m.join(' '));
+  }
+  // à la place neuve, (b) ou (b) et J2-38 manquent encore : la place suivante
+  for (const m of [['b'], ['b', 'j238'], ['c', 'b']]) {
+    assert.deepEqual(V.prochainEssai([ess({}, ['b']), ess({ place: [6, 45] }, m)]).donnees, { ...BASE, place: [6, 44] }, m.join(' '));
+  }
+  // J2-38 seule à une place neuve : cas non couvert (comme avant)
+  assert.equal(V.prochainEssai([ess({}, ['b']), ess({ place: [6, 45] }, ['j238'])]).action, 'directeur');
+  // les 16 places jouées : échec publié
+  const tout = [ess({}, ['b']), ...V.PLACES_OUEST.map(pl => ess({ place: pl }, ['b']))];
+  assert.equal(V.prochainEssai(tout).action, 'echec');
+  // (a) avec (b) : le levier 2 bis d'abord (inchangé)
+  assert.equal(V.prochainEssai([ess({}, ['a', 'b'])]).levier, '2 bis');
 });
 
 test('leviers : J2-15 seule → Vigilance (durée ± 60 tics, au plus 4 pas) ; avec une autre ligne, les leviers de l\'autre', () => {
