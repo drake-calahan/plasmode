@@ -9,7 +9,8 @@
 // Dans le seul système de S
 // (nutriment 0) : diag += γ, rhs += γ·φM. La consommation κ = γ·max(0 ; φ* − φM), lue sur la solution, est brûlée (ligne
 // Entretien de o) et mise au livre (org.livre, par cellule) : transport.js, avec les autres transferts.
-// Forces, au tic ≡ 1 (étape 11, etapeContacts), phase 1 sur l'état figé : F_i = livre_i/(10·dt) ; k_i, le nombre de voisines
+// Forces, au tic ≡ 1 (étape 11, etapeContacts), phase 1 sur l'état figé : F_i = livre_i/(10·dt) × mordant (1 au cahier ;
+// REGLAGE_CONTACT.mordant) ; k_i, le nombre de voisines
 // d'une autre souche ; f_ij = F_i/k_i ; N_j = Σ_i f_ij − F_j ; tenue R_j = r0·m_j·paroi·(0,5 + s_j), divisée par 2 si
 // l'organisme de j est en diastole (seconde moitié du battement de son cœur de départ, coeurs[0] ; un organisme sans cœur :
 // pas de diastole, Choix) ; Δm_j = min(m_j ; kC·max(0 ; N_j − R_j)). Phase 2 : pour chaque nutriment, la part Δm_j/m_j du
@@ -44,7 +45,9 @@ export const EGALITE_NAISSANCE = 1e-12;
  * Réglage du contact (repli du § 6 du cahier sur J2-02 : r0 puis kC dans les données, par pas de 10 %) : les valeurs en jeu,
  * celles du cahier tant que le repli n'est pas pris. Les outils de mesure le changent avant de créer leurs parties.
  */
-export const REGLAGE_CONTACT = { r0: CONTACT.r0, kC: CONTACT.kC, force: 0 };
+// (mordant, décision 68 du cahier du jalon 2 : le facteur de F_i = livre_i/(10·dt) × mordant du § 3.10.1, 1 au cahier ;
+// la grille l'étend jusqu'à 10)
+export const REGLAGE_CONTACT = { r0: CONTACT.r0, kC: CONTACT.kC, force: 0, mordant: 1 };
 const PAS_TOUCHEE = 6;
 
 /** Les règles du contact jouent-elles dans ce monde ? (un lieu ou une scène du J2, deux organismes au moins) */
@@ -150,7 +153,7 @@ export function etapeContacts(monde) {
   // ---- phase 1 : forces propres, voisines étrangères, cellules au contact (par organisme croissant, liste dans l'ordre) ----
   let nL = 0;
   for (let id = 1; id < nO; id++) {
-    const org = O[id], si = soucheDe[id], livre = org.livre, iF = 1 / (10 * dt);
+    const org = O[id], si = soucheDe[id], livre = org.livre, iF = REGLAGE_CONTACT.mordant / (10 * dt);
     for (let a = 0; a < org.n; a++) {
       const i = org.liste[a];
       let k = 0;

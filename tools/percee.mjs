@@ -11,7 +11,16 @@
 //   node tools/percee.mjs [--paroi2 1] [--morsure2 0] [--r0 1] [--kC 0.1] [--force 0] [--graines 1-20] [--tics 1200] [--json]
 //   node tools/percee.mjs --grille --points "r0,kC[,force];…" [--graines 1-20] [--essais]
 //
-// --r0, --kC, --force : les valeurs du repli et des grilles (REGLAGE_CONTACT de contact.js), celles du cahier par défaut.
+// Décision 68 (§ 0.12) : chaque mesure se joue dans le couloir de murs (option couloir de sceneContact : murs aux lignes
+// y ≤ 7 et y ≥ 13, la défenseuse tient un Appel renouvelé au-delà de son front) ; J2-01 c et d tiennent leur veine jusqu'au
+// front (option veineFront), et J2-01 d compte la veine de la colonne du premier contact (front du corps 2 sur y = 10) à
+// x = 54. La grille de la décision 55 (GRILLE_D55, --grille-d55) se rejoue, puis son extension dans la même forme
+// (GRILLE_D68, --grille-d68 : r0 de 1 à 0,1, kC de 0,1 à 3, mordant 2, 5 et 10).
+//
+//   node tools/percee.mjs --grille --grille-d55 | --grille-d68 [--de N] [--a N] [--essais]
+//
+// --r0, --kC, --force, --mordant : les valeurs du repli et des grilles (REGLAGE_CONTACT de contact.js), celles du cahier
+// par défaut.
 // --appel1 X : diagnostic hors cahier (décision 55, rapport du lot 0a) : l'Appel du tic 0 du corps 1 vise (X, 10) au lieu
 // de (29, 10) ; jamais pour juger J2-02 a.
 // --grille : pour chaque point de --points, une ligne JSON : J2-02 a à parois égales et à paroi 2 = 1,5 (percées, moyenne,
@@ -31,8 +40,8 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 function lireArgs(argv) {
-  const a = { paroi2: 1, morsure2: 0, r0: CONTACT.r0, kC: CONTACT.kC, force: REGLAGE_CONTACT.force, souche2: 2, graines: '1-20', tics: 1200, json: false,
-    appel1: null, grille: false, points: null, essais: false };
+  const a = { paroi2: 1, morsure2: 0, r0: CONTACT.r0, kC: CONTACT.kC, force: REGLAGE_CONTACT.force, mordant: 1, souche2: 2, graines: '1-20', tics: 1200, json: false,
+    appel1: null, grille: false, points: null, essais: false, de: 0, a: Infinity };
   for (let k = 0; k < argv.length; k++) {
     const n = argv[k];
     if (n === '--json') { a.json = true; continue; }
@@ -40,6 +49,11 @@ function lireArgs(argv) {
     if (n === '--essais') { a.essais = true; continue; }
     if (n === '--appel1') { a.appel1 = +argv[++k]; continue; }
     if (n === '--points') { a.points = argv[++k]; continue; }
+    if (n === '--grille-d55') { a.points = GRILLE_D55; continue; }
+    if (n === '--grille-d68') { a.points = GRILLE_D68; continue; }
+    if (n === '--de') { a.de = +argv[++k]; continue; }
+    if (n === '--a') { a.a = +argv[++k]; continue; }
+    if (n === '--mordant') { a.mordant = +argv[++k]; continue; }
     const v = argv[++k];
     if (n === '--paroi2') a.paroi2 = +v; else if (n === '--morsure2') a.morsure2 = +v; else if (n === '--r0') a.r0 = +v;
     else if (n === '--kC') a.kC = +v; else if (n === '--force') a.force = +v; else if (n === '--souche2') a.souche2 = +v; else if (n === '--graines') a.graines = v; else if (n === '--tics') a.tics = +v;
@@ -54,19 +68,36 @@ function graines(texte) {
 }
 
 /**
- * Le montage de chaque mesure (décision 63 du cahier du jalon 2) : l'attaquante appelle au-delà du front (option attaque
- * de sceneContact), comme les essais J2-01 c et J2-01 d de tests/contact.test.mjs.
+ * Le montage de chaque mesure (décisions 63 et 68 du cahier du jalon 2) : l'attaquante appelle au-delà du front (option
+ * attaque de sceneContact), dans le couloir de murs où la défenseuse tient son Appel (option couloir) ; J2-01 c et d
+ * tiennent leur veine jusqu'au front (veineFront) ; comme les essais J2-01 c et J2-01 d de tests/contact.test.mjs.
  */
 export const OPTIONS_MESURE = Object.freeze({
-  percee: Object.freeze({ attaque: 1, morsure: Object.freeze([1, 0]) }),
-  frontVeine: Object.freeze({ graine: 1, veine: 900, tenirVeine: true, morsure: Object.freeze([0, 1]), attaque: 2 }),
-  tronc: Object.freeze({ graine: 1, veine: 400, tenirVeine: true, morsure: Object.freeze([1, 0]), attaque: 1 }),
+  percee: Object.freeze({ attaque: 1, morsure: Object.freeze([1, 0]), couloir: true }),
+  frontVeine: Object.freeze({ graine: 1, veine: 900, tenirVeine: true, veineFront: true, morsure: Object.freeze([0, 1]), attaque: 2, couloir: true }),
+  tronc: Object.freeze({ graine: 1, veine: 400, tenirVeine: true, veineFront: true, morsure: Object.freeze([1, 0]), attaque: 1, couloir: true }),
 });
+
+/** Un point de grille « r0,kC[,force[,mordant]] » → { r0, kC, force, mordant } (force 0 et mordant 1 par défaut). */
+export function lirePoint(texte) {
+  const [r0, kC, force = 0, mordant = 1] = texte.split(',').map(Number);
+  return { r0, kC, force, mordant };
+}
+
+/** La grille de la décision 55 (49 points, rapport du lot 0a du 08/12), mordant 1. */
+export const GRILLE_D55 = Object.freeze([
+  ...[1, 0.5, 0.2, 0.1, 0].flatMap(r0 => [0.1, 0.2, 0.5, 0.667, 1, 2, 5, 1e9].map(kC => ({ r0, kC, force: 0, mordant: 1 }))),
+  ...[1, 0.2, 0].flatMap(r0 => [0.667, 5, 1e9].map(kC => ({ r0, kC, force: 2, mordant: 1 }))),
+].map(Object.freeze));
+
+/** Son extension par la décision 68, dans la même forme : r0 de 1 à 0,1, kC de 0,1 à 3, mordant 2, 5 et 10, force 0. */
+export const GRILLE_D68 = Object.freeze([2, 5, 10].flatMap(mordant => [1, 0.5, 0.2, 0.1].flatMap(r0 =>
+  [0.1, 0.2, 0.5, 0.667, 1, 2, 3].map(kC => Object.freeze({ r0, kC, force: 0, mordant })))));
 
 /** Une partie : { graine, t0, x0, tp, pouls (ou null), mortes1, mortes2, appel1 (la cible de l'épingle du corps 1 au tic 1) }. */
 export function mesurerPercee(graine, { paroi2 = 1, morsure2 = 0, souche2 = 2, tics = 1200, appel1 = null } = {}) {
   const P = OPTIONS_MESURE.percee;
-  const { monde, orgs } = sceneContact({ graine, paroi: [1, paroi2], morsure: [P.morsure[0], morsure2], souche2, attaque: P.attaque, bruitLongueur: 0.15 });
+  const { monde, orgs } = sceneContact({ graine, paroi: [1, paroi2], morsure: [P.morsure[0], morsure2], souche2, attaque: P.attaque, couloir: P.couloir, bruitLongueur: 0.15 });
   // (diagnostic hors cahier : l'Appel du corps 1, la première commande en attente, vise (appel1, 10))
   if (appel1 !== null) monde.attente[0].x = appel1;
   const L = monde.L, [a, b] = orgs;
@@ -104,8 +135,8 @@ function suivrePertes(monde, org, filtre) {
 }
 
 /** J2-01 c, comme son essai : cellules du bord capillaire (corps 1) perdues en 10 pouls après le premier contact. */
-export function mesurerFrontVeine(graine = 1) {
-  const { monde, orgs } = sceneContact({ ...OPTIONS_MESURE.frontVeine, graine });
+export function mesurerFrontVeine(graine = 1, options = OPTIONS_MESURE.frontVeine) {
+  const { monde, orgs } = sceneContact({ ...options, graine });
   const pertes = suivrePertes(monde, orgs[0], () => true);
   while (!touchent(monde, orgs[0])) { avancer(monde); monde.evenements.length = 0; if (monde.tic >= 1200) return { t0: -1, perdues: 0 }; }
   const t0 = monde.tic;
@@ -114,25 +145,28 @@ export function mesurerFrontVeine(graine = 1) {
 }
 
 /**
- * J2-01 d, comme son essai refondu (décision 55) : cellules de la veine imposée (y = 10, x de 35 à 54) du corps 2 perdues en
- * 20 pouls après le premier contact ; et les pas où l'une d'elles est au contact (champ 21), le calibre de la veine au
- * premier contact (min et max des arêtes vers l'est tenues par le corps 2), le plus grand x du corps 1.
+ * J2-01 d, comme son essai refondu (décisions 55 et 68) : cellules de la veine imposée (y = 10, de xV à 54 ; xV : avec
+ * veineFront, le front du corps 2 sur y = 10 au premier contact, la colonne du premier contact ; sinon 35) du corps 2
+ * perdues en 20 pouls après le premier contact ; et les pas où l'une d'elles est au contact (champ 21), le calibre de la
+ * veine au premier contact (min et max des arêtes vers l'est tenues par le corps 2), le plus grand x du corps 1.
  */
-export function mesurerTronc(graine = 1) {
-  const { monde, orgs } = sceneContact({ ...OPTIONS_MESURE.tronc, graine });
-  const L = monde.L, veine = i => ((i / L) | 0) === 10 && i % L >= 35 && i % L <= 54;
+export function mesurerTronc(graine = 1, options = OPTIONS_MESURE.tronc) {
+  const { monde, orgs } = sceneContact({ ...options, graine });
+  const L = monde.L; let xV = 35;
+  const veine = i => ((i / L) | 0) === 10 && i % L >= xV && i % L <= 54;
   const pertes = suivrePertes(monde, orgs[1], veine);
   while (!touchent(monde, orgs[0])) { avancer(monde); monde.evenements.length = 0; if (monde.tic >= 1200) return { t0: -1, perdues: 0 }; }
   const t0 = monde.tic;
+  if (options.veineFront) for (let x = 1; x < L - 1; x++) if (monde.proprio[10 * L + x] === 2) { xV = x; break; }
   let Dmin = Infinity, Dmax = 0, pasVeine = 0, xMax1 = 0;
-  for (let x = 35; x < 54; x++) { const i = 10 * L + x; if (monde.proprio[i] === 2 && monde.proprio[i + 1] === 2) { Dmin = Math.min(Dmin, monde.D[4 * i]); Dmax = Math.max(Dmax, monde.D[4 * i]); } }
+  for (let x = xV; x < 54; x++) { const i = 10 * L + x; if (monde.proprio[i] === 2 && monde.proprio[i + 1] === 2) { Dmin = Math.min(Dmin, monde.D[4 * i]); Dmax = Math.max(Dmax, monde.D[4 * i]); } }
   while (monde.tic < t0 + 1200) {
     avancer(monde); monde.evenements.length = 0;
     for (let s = 0; s < orgs[0].n; s++) xMax1 = Math.max(xMax1, orgs[0].liste[s] % L);
     // (les tics où une cellule de la veine est au contact, comptés comme l'essai J2-01 d : à chaque tic, champ 21 non nul)
-    { let v = 0; for (let x = 35; x <= 54; x++) if (monde.contactN[10 * L + x] !== 0 && monde.proprio[10 * L + x] === 2) v = 1; pasVeine += v; }
+    { let v = 0; for (let x = xV; x <= 54; x++) if (monde.contactN[10 * L + x] !== 0 && monde.proprio[10 * L + x] === 2) v = 1; pasVeine += v; }
   }
-  return { t0, perdues: pertes.filter(p => p.tic >= t0).reduce((s, p) => s + p.n, 0), pasVeine, Dcontact: [Math.round(Dmin), Math.round(Dmax)], xMax1 };
+  return { t0, xV, perdues: pertes.filter(p => p.tic >= t0).reduce((s, p) => s + p.n, 0), pasVeine, Dcontact: [Math.round(Dmin), Math.round(Dmax)], xMax1 };
 }
 
 /** Une batterie de percée : { percees, moyenne, sans }. */
@@ -153,12 +187,12 @@ export function verdict(egales, chitine, c, d) {
 }
 
 /** Les essais J2-01 a à f rejoués au point (r0, kC, force), par le préchargement tools/reglage-contact.mjs. */
-function essais(r0, kC, force) {
+function essais(r0, kC, force, mordant) {
   const racine = fileURLToPath(new URL('..', import.meta.url));
   let sortie;
   try {
     sortie = execFileSync(process.execPath, ['--import', './tools/reglage-contact.mjs', '--test', '--test-reporter=tap', '--test-name-pattern=^J2-01 [a-f] :', 'tests/contact.test.mjs'],
-      { cwd: racine, env: { ...process.env, PLASMODE_CONTACT: `${r0},${kC},${force}` }, encoding: 'utf8' });
+      { cwd: racine, env: { ...process.env, PLASMODE_CONTACT: `${r0},${kC},${force},${mordant}` }, encoding: 'utf8' });
   } catch (e) { sortie = e.stdout || ''; }
   const issue = {};
   for (const l of sortie.split('\n')) { const m = /^(not ok|ok) \d+ - J2-01 ([a-f]) :/.exec(l); if (m) issue[m[2]] = m[1] === 'ok'; }
@@ -170,21 +204,23 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (args.grille) {
     if (!args.points) throw new RangeError('percee.mjs : --grille sans --points');
     const gs = graines(args.graines);
-    for (const texte of args.points.split(';')) {
-      const [r0, kC, force = 0] = texte.split(',').map(Number);
-      REGLAGE_CONTACT.r0 = r0; REGLAGE_CONTACT.kC = kC; REGLAGE_CONTACT.force = force;
+    const points = typeof args.points === 'string' ? args.points.split(';').map(lirePoint) : args.points;
+    for (let p = 0; p < points.length; p++) {
+      if (p < args.de || p >= args.a) continue;
+      const { r0, kC, force, mordant } = points[p];
+      REGLAGE_CONTACT.r0 = r0; REGLAGE_CONTACT.kC = kC; REGLAGE_CONTACT.force = force; REGLAGE_CONTACT.mordant = mordant;
       const egales = batterie(gs, { ...args, paroi2: 1 }), chitine = batterie(gs, { ...args, paroi2: 1.5 });
       const c = mesurerFrontVeine(1), d = mesurerTronc(1);
-      const ligne = { r0, kC, force, egales, chitine, c, d, tient: verdict(egales, chitine, c, d) };
-      if (args.essais) ligne.essais = essais(r0, kC, force);
+      const ligne = { point: p, r0, kC, force, mordant, egales, chitine, c, d, tient: verdict(egales, chitine, c, d) };
+      if (args.essais) ligne.essais = essais(r0, kC, force, mordant);
       console.log(JSON.stringify(ligne));
     }
   } else {
-    REGLAGE_CONTACT.r0 = args.r0; REGLAGE_CONTACT.kC = args.kC; REGLAGE_CONTACT.force = args.force;
+    REGLAGE_CONTACT.r0 = args.r0; REGLAGE_CONTACT.kC = args.kC; REGLAGE_CONTACT.force = args.force; REGLAGE_CONTACT.mordant = args.mordant;
     const res = graines(args.graines).map(g => mesurerPercee(g, args));
     if (args.json) for (const r of res) console.log(JSON.stringify(r));
     const p = res.filter(r => r.pouls !== null), moy = p.length ? p.reduce((s, r) => s + r.pouls, 0) / p.length : null;
-    console.log(JSON.stringify({ paroi2: args.paroi2, morsure2: args.morsure2, souche2: args.souche2, force: args.force, r0: args.r0, kC: args.kC, appel1: args.appel1, parties: res.length, percees: p.length,
+    console.log(JSON.stringify({ paroi2: args.paroi2, morsure2: args.morsure2, souche2: args.souche2, force: args.force, mordant: args.mordant, r0: args.r0, kC: args.kC, appel1: args.appel1, parties: res.length, percees: p.length,
       moyennePouls: moy === null ? null : Math.round(moy * 100) / 100, sansContact: res.filter(r => r.t0 < 0).length }));
   }
 }

@@ -10,7 +10,7 @@ import { installerRegles } from './regles.js';
 import { creerCorps, naitre } from './corps.js';
 import { poserGisement, recalculerOdeur } from './sol.js';
 import { placerCoeur } from './coeur.js';
-import { recalculerAttrait } from './intention.js';
+import { recalculerAttrait, appelerEpingle, typeDeCible } from './intention.js';
 import { organismeDe, celluleValide, refuser, notionOuverte } from './commandes.js';
 import { trier } from './alea.js';
 import { chargerLieu } from './lieux/charger.js';
@@ -395,6 +395,13 @@ export const MIROIR_FIXE = Object.freeze({ wBruit: 0, tolerance: 1e-12, gExplora
 export const CIBLES_ATTAQUE = Object.freeze([null, Object.freeze([45, 10]), Object.freeze([14, 10])]);
 
 /**
+ * Le couloir de la scène contact, option couloir (décision 68 du cahier du jalon 2, § 0.12) : murs aux lignes y ≤ 7 et
+ * y ≥ 13, sur toute la largeur ; seules les lignes de la barre, y de 8 à 12, restent libres, et la percée doit passer par
+ * la morsure au lieu de contourner la barre par le sol libre.
+ */
+export const MURS_COULOIR = Object.freeze([7, 13]);
+
+/**
  * La scène `contact` du J2 (cahier du jalon 2, § 2.2 ; J2-01, J2-02a). **Choix** du cahier : maille 60 × 20 sans mur (hors
  * du bord) ; deux barres de 20 × 5 cellules, y de 8 à 12, x de 5 à 24 (organisme 1, cœur en (6, 10)) et de 35 à 54
  * (organisme 2, Azur, cœur en (53, 10)) ; symétrique par x ↔ 59 − x. Au tic 0, chaque barre pousse vers l'autre par un
@@ -404,16 +411,27 @@ export const CIBLES_ATTAQUE = Object.freeze([null, Object.freeze([45, 10]), Obje
  * monde.etat.veineTenue : décision 43), miroir (b = 0, bruit des pointes nul, solveur à 1e-12 ; sans veine ; l'organisme 2
  * y est de souche 3), attaque (1 ou 2 : l'Appel du tic 0 de cet organisme vise CIBLES_ATTAQUE[attaque], au-delà du
  * front, au lieu de (29, 10) ou (30, 10) ; décision 63, montage déclaré des scènes de J2-01 c, J2-01 d et J2-02 a ; sans
- * miroir ; aucun état neuf : l'épingle est déjà déclarée). Notions : appel et coupe. Sans décision de rivale.
+ * miroir ; aucun état neuf : l'épingle est déjà déclarée), couloir (décision 68, montage déclaré des scènes de J2-01 c,
+ * J2-01 d et J2-02 a, avec attaque : murs aux lignes y ≤ 7 et y ≥ 13, MURS_COULOIR, et la défenseuse, 3 − attaque, tient
+ * un Appel renouvelé au-delà de son front sur y = 10, étape defenseTenue ; aucun état neuf : murs et épingles sont déjà
+ * déclarés, et une partie reprise d'un instantané rejoue la défense dans une scène créée avec la même option), veineFront
+ * (décision 68 (b), avec tenirVeine : la veine tenue suit la ligne y = 10 du corps 2 jusqu'à son front, au lieu de x ≥ 35).
+ * Notions : appel et coupe. Sans décision de rivale.
  * @returns {{ monde, orgs: [org1, org2] }}
  */
-export function sceneContact({ graine = 1, paroi = [1, 1], morsure = [1, 1], veine = null, tenirVeine = false, souche2 = null, miroir = false, attaque = null, bruitLongueur = 0.15, regles = {} } = {}) {
+export function sceneContact({ graine = 1, paroi = [1, 1], morsure = [1, 1], veine = null, tenirVeine = false, veineFront = false, souche2 = null, miroir = false, attaque = null, couloir = false, bruitLongueur = 0.15, regles = {} } = {}) {
   if (miroir && veine !== null) throw new RangeError('sceneContact : miroir et veine ne vont pas ensemble');
   if (attaque !== null && !(attaque === 1 || attaque === 2)) throw new RangeError(`sceneContact : attaque ${attaque} (1 ou 2)`);
   if (miroir && attaque !== null) throw new RangeError('sceneContact : miroir et attaque ne vont pas ensemble');
   if (tenirVeine && veine === null) throw new RangeError('sceneContact : tenirVeine sans veine');
+  if (typeof couloir !== 'boolean') throw new RangeError(`sceneContact : couloir ${couloir} (un booléen)`);
+  if (couloir && attaque === null) throw new RangeError('sceneContact : couloir sans attaque (la défenseuse est 3 − attaque)');
+  if (typeof veineFront !== 'boolean') throw new RangeError(`sceneContact : veineFront ${veineFront} (un booléen)`);
+  if (veineFront && !tenirVeine) throw new RangeError('sceneContact : veineFront sans tenirVeine');
   const surcharges = miroir ? MIROIR_FIXE : {};
   const monde = creerMonde({ largeur: 60, hauteur: 20, graine, nutriments: 1, bruitLongueur: miroir ? 0 : bruitLongueur, notions: ['appel', 'coupe'] });
+  // (décision 68 : le couloir de murs, posé avant les gisements, donc avant le calcul de leur odeur)
+  if (couloir) for (let y = 0; y < 20; y++) if (y <= MURS_COULOIR[0] || y >= MURS_COULOIR[1]) for (let x = 0; x < 60; x++) monde.mur[y * 60 + x] = 1;
   installerRegles(monde, regles);
   monde.etat.acte = 1;
   // une scène de règles, sans décision de rivale (Choix, docs/v2/j2/lot-0a.md, second passage) : seuls les Appels du tic 0
@@ -421,7 +439,7 @@ export function sceneContact({ graine = 1, paroi = [1, 1], morsure = [1, 1], vei
   // monde.etat.veineTenue (0 : rien ; une partie reprise d'un instantané la garde)
   const rang = monde.etapes.findIndex(e => e.nom === 'rivales'); if (rang >= 0) monde.etapes.splice(rang, 1);
   const rangV = monde.etapes.findIndex(e => e.nom === 'veines');
-  monde.etapes.splice(rangV + 1, 0, { nom: 'veineTenue', fonction: tenirVeineContact, periode: 1, phase: 0 });
+  monde.etapes.splice(rangV + 1, 0, { nom: 'veineTenue', fonction: veineFront ? tenirVeineFront : tenirVeineContact, periode: 1, phase: 0 });
   monde.etat.veineTenue = 0;
   const L = monde.L;
   // (un gisement par cœur : 1 000 S sur le disque de rayon 1, 5 cellules, soit 200 S par cellule)
@@ -447,8 +465,34 @@ export function sceneContact({ graine = 1, paroi = [1, 1], morsure = [1, 1], vei
   const c1 = attaque === 1 ? CIBLES_ATTAQUE[1] : [29, 10], c2 = attaque === 2 ? CIBLES_ATTAQUE[2] : [30, 10];
   soumettre(monde, { type: 'appeler', org: 1, x: c1[0], y: c1[1] });
   soumettre(monde, { type: 'appeler', org: 2, x: c2[0], y: c2[1] });
+  // (décision 68 (b) : la veine qui suit le front est aussi tenue en fin de tic, pour l'arête d'une cellule née après
+  // l'étape des veines ; décision 68 (a) : dans le couloir, la défenseuse tient son Appel, renouvelé en dernier)
+  if (veineFront) monde.etapes.push({ nom: 'veineTenueFin', fonction: tenirVeineFront, periode: 1, phase: 0 });
+  if (couloir) monde.etapes.push({ nom: 'defenseTenue', fonction: defenseur(3 - attaque), periode: 1, phase: 0 });
   monde.etat.cadre = [0, 0, 60, 20];
   return { monde, orgs: [a, b] };
+}
+
+/**
+ * Étape de la scène contact, option couloir (décision 68 du cahier du jalon 2) : la défenseuse `def` tient son Appel sur
+ * la ligne de sa barre. À la fin de chaque tic, si elle n'a plus d'épingle (son Appel a été atteint), elle en reçoit une
+ * sur la cellule de la ligne y = 10 juste au-delà de son front, vers l'attaquante (plus petit x de ses cellules de cette
+ * ligne, moins 1, pour l'organisme 2 ; plus grand, plus 1, pour l'organisme 1), avec son jeton libre. **Choix** de
+ * lecture de « tient le sien sur sa propre barre, renouvelé s'il est atteint » (au directeur) : un Appel posé sur une de
+ * ses propres cellules est atteint à la pose et n'attire rien. Rien si elle n'a pas de cellule sur cette ligne ou si la
+ * cellule visée est un mur. Lit l'état déclaré (épingles, propriétaires) ; n'alloue que l'épingle posée (un événement).
+ */
+function defenseur(def) {
+  return function tenirDefense(monde) {
+    const org = monde.organismes[def];
+    if (org.n === 0 || org.etat.intentions.length > 0) return;
+    const L = monde.L, proprio = monde.proprio;
+    let f = -1;
+    if (def === 2) { for (let x = 1; x < L - 1; x++) if (proprio[10 * L + x] === 2) { f = x - 1; break; } }
+    else for (let x = L - 2; x > 0; x--) if (proprio[10 * L + x] === 1) { f = x + 1; break; }
+    if (f < 0 || monde.mur[10 * L + f] === 1) return;
+    appelerEpingle(monde, org, f, 10, typeDeCible(monde, org, f, 10));
+  };
 }
 
 /**
@@ -461,6 +505,18 @@ function tenirVeineContact(monde) {
   const D0 = monde.etat.veineTenue; if (!(D0 > 0)) return;
   const L = monde.L, proprio = monde.proprio, D = monde.D;
   for (let x = 35; x < 54; x++) { const i = 10 * L + x; if (proprio[i] === 2 && proprio[i + 1] === 2) D[4 * i] = D0; }
+}
+
+/**
+ * Variante de l'étape veineTenue, option veineFront (décision 68 (b) du cahier du jalon 2 : la veine imposée posée jusqu'à
+ * la colonne du premier contact) : chaque arête vers l'est de la ligne y = 10 tenue par le corps 2, de x = 53 (arête vers x = 54) vers
+ * l'ouest tant que les cellules sont au corps 2 sans trou, reprend D = monde.etat.veineTenue ; la veine suit le corps 2 jusqu'à
+ * son front, où qu'il soit. Rien si veineTenue vaut 0.
+ */
+function tenirVeineFront(monde) {
+  const D0 = monde.etat.veineTenue; if (!(D0 > 0)) return;
+  const L = monde.L, proprio = monde.proprio, D = monde.D;
+  for (let x = 53; x > 0; x--) { const i = 10 * L + x; if (proprio[i] !== 2 || proprio[i + 1] !== 2) break; D[4 * i] = D0; }
 }
 
 /**
