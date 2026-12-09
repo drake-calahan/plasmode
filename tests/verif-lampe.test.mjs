@@ -345,3 +345,10 @@ test('J2-15 : branche restaurée au tic d\'application, sans intervention, même
   const r2 = V.jouerLampe({ graine: 1, variante: 'complet', lieu: l, duree: 3800, fenetre: 120 });
   assert.deepEqual(r2.j215, r.j215);
 });
+
+test('partie jouée : F6 révélé au joueur au tic de son gisementRevele (numéro 6 du lieu), avant d\'être tenu (graine 9)', () => {
+  const a = V.jouerLampe({ graine: 9, variante: 'complet', duree: 4400 });
+  assert.ok(a.f6.ticTenu >= 0, `F6 tenu (${a.f6.ticTenu})`);
+  assert.ok(a.f6.ticRevele >= 0 && a.f6.ticRevele <= a.f6.ticTenu, `révélé (${a.f6.ticRevele}) avant d'être tenu (${a.f6.ticTenu})`);
+  assert.ok(a.exploratrices.auReveil === null || a.exploratrices.auReveil.tic === a.f6.ticRevele);
+});
