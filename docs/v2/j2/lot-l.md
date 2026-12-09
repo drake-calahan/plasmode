@@ -926,3 +926,124 @@ Même méthode que les tâches 0 à 4 (copie extraite du commit par `git archive
    coeurs → cœur, delieN → délié, structures, territoire → territoires, structuresAutres et intentionsAutres →
    rivales, mercisCicatrices → contact, annonces → observateur, pioche ; tic, W, H, N toujours permis ; la distance
    d'écran (distancesCorps) compte comme lue sur proprio. Proposition : que I la relise avec sa part de J2-52.
+
+## Tâche 6 (09/12) : grandeurs des chroniques (§ 7.7, tâche 6)
+
+Point de départ : j2 à 4417ceb (fin de la tâche 5). Portée : la tâche 6 du § 7.7 seule (grandeurs.test.mjs d'abord, puis
+tools/grandeurs.mjs par mondeDe ; J2-51, part de l'outil). Le passage d'arène de J2-51 (graines 1 à 10) reste à la tâche 9,
+avec J2-40.
+
+### Ce qui est fait
+
+| Point | État | Commit |
+|---|---|---|
+| Essais d'abord : tests/grandeurs.test.mjs (18 essais), souche neutre de tools/grandeurs.mjs | vus en échec (**18 sur 18**), commis avant le code | e698f93 |
+| Montage corrigé avant le code (deux fois ; voir Écarts, 1 et 2) | valeurs du monde fabriqué et assertions inchangées ; 18 sur 18 en échec | da1cfa4, 90d8060 |
+| tools/grandeurs.mjs : chaque définition du § 5.8 sur le monde, grandeursDe(partie), comparer(observer, grandeurs), ligne de commande `--comparer` | **fait**, 18 sur 18 | 8b30aba |
+| J2-51 (part de l'outil), graine 1 des lieux 1 à 4 aux ancrages des chroniques | **mesuré** : un seul écart, systématique, à Premier contact (voir Au directeur, 1) | 8b30aba |
+
+### Fichiers et API
+
+- `tools/grandeurs.mjs` (neuf). Tout lit le monde, rien n'y écrit ; `o` vaut 1 par défaut ; numéros de gisement du lieu ;
+  tic des grandeurs = monde.tic − 1 (`ticDe`).
+  - Distance d'écran (§ 2.2) : `distancesOrganisme(monde, o, { masque })` → `{ dist (cinquièmes), bloque }` ;
+    `distanceA(monde, o, cellules)` (cellules ; Infinity sans cible ; cible étrangère : voisine + un pas ; mur : jamais) ;
+    `distanceGisement(monde, o, n)`, `distanceTache(monde, o, n)` (au centre, « celles du J1 »).
+  - `taches(monde, o)`, `tenus(monde, o)` → `{ compte, tenu }`, `flocons(monde, o)` (reste, resteInitial, debit, rayon,
+    tenu : ≥ 8 cellules reliées à un cœur non provisoire par les pas ouverts, gisement non vide).
+  - `jetons(monde, o)` → `{ libres, pris, verrouilles, immobilises, prochainLibre, finImmobilisation, attentes, causes }` ;
+    `epingles(monde, o)` → `[{ numero, x, y, type, age }]`.
+  - `structures(monde, o)` → `[{ numero, type, classe, x, y (puce), longueur, sursis, cellules, debit }]` (débit : Σ|Qm|,
+    par seconde, sur les arêtes entre deux cellules de l'empreinte) ; `tableau(monde, o)` → `{ fragilite, cran }` ;
+    `retracter(monde, o, numero)` → `{ cellules, matiere, rendu = 0,8 × (1 − e^−3) × matiere }` ou null.
+  - `bilan`, `coeur` (trésor, plafond par plafondCoeur, repu, faim, provisoire), `apercus` (champ 29 et réglages), `delie`
+    (`{ n, cellules, x }`), `observateur` (points, niveau, plafond, finRonde, vigilance, annonces avec secteurs et zone,
+    extraction des gisements tenus, lampe `{ cellules, fin }`), `rivales`, `contact(monde, { pour })` (cellules, voisines
+    des cœurs des autres, mercis, cicatrices), `territoires(monde, { pour })`, `pioche`, `objectif` (goal()), `fantome(F)`
+    (resultatFantome de F aux noms du champ 31).
+  - `grandeurs(monde, { o })` (17 clés) ; `grandeursDe(P, options)` = grandeurs(mondeDe(P)).
+  - `ANCRAGES` (m:ss des chroniques du § 4 en tics ; Éveil : toutes les 300 tics jusqu'à 1 800, **Choix** de l'outil) ;
+    `comparer(o, g, monde)` → `[{ champ, ecran, monde }]` (égalité exacte, à l'arrondi Float32 ou en millièmes).
+  - Ligne de commande : `node tools/grandeurs.mjs --lieu <nom> [--graine n] [--tics a,b,…] [--comparer]` : le Scripté du
+    lieu joue (tools/automates/scriptes.mjs) ; aux ancrages, les grandeurs, ou, avec --comparer, les écarts entre
+    observer(vue, { j2: true }) et le monde, sur une trame écrite par un écrivain à part (la partie et le Scripté n'en
+    voient rien).
+- `tests/grandeurs.test.mjs` (neuf, 18 essais).
+
+Aucun fichier de src/ n'est touché. Aucun état neuf (essai 18 : empreinte, état et état du J2 inchangés après lecture,
+suite de la partie identique à sa jumelle non lue) ; l'outil joue hors du tic (rien n'est ajouté au tic, donc aucune
+allocation par tic) ; il n'écrit aucune matière.
+
+### Essais vus en échec
+
+- À e698f93, da1cfa4 et 90d8060 (souche) : **18 échecs sur 18** (`timeout 175 nice -n 19 node --test
+  tests/grandeurs.test.mjs`), chacun sur la valeur nulle de la souche.
+- Après (8b30aba) : **18 sur 18** ; avec frontiere.test.mjs, 32 sur 32.
+- Mutations (copie restaurée ensuite) : coin de diagonale ignoré, gisement vide tenu, cellule étrangère cachée qui bloque,
+  débit compté hors de l'empreinte : chacune fait tomber **1** essai.
+
+### Critères
+
+| Critère | Valeur | Intervalle | Charge | Commande |
+|---|---|---|---|---|
+| Définitions du § 5.8 sur monde fabriqué (valeur exacte) | 18 essais verts : distance 4 ; 4,2 (21/5) ; 6,8 autour d'un mur (34/5) ; 4,8 avec Azur révélée, 4 cachée ; 2 vers une cellule d'Azur ; tenu à 8 cellules, pas à 7, ni coupé du cœur, ni cœur provisoire, ni gisement vide ; débit 4 et 0,75 ; Rétracter 5 cellules, 0,8 × 0,950212931632136 × M ; plafond 15, puis 40 avec une carte en attente ; etc. | égalité | — | `nice -n 19 node --test tests/grandeurs.test.mjs` |
+| **J2-51, part de l'outil, graine 1** : écarts observer ↔ monde aux ancrages | Éveil (0 à 1 200, la partie est gagnée avant 1 500) : **0** ; Le détour (13 ancrages) : **0** ; La lampe (7 ancrages) : **0** ; Premier contact (8 ancrages) : **0 sauf** `rivales[2].cellules` de 1 200 à 4 800 (écran 17, 26, 25, 20, 14, 15 ; monde 94, 82, 66, 60, 32, 28) | égalité | Éveil 3 s (charge 2,68) | `nice -n 19 node tools/grandeurs.mjs --lieu <eveil,detour,contact,lampe> --comparer` |
+| Ce que les comparaisons ont vu (Le détour) | de 0 à 6 flocons (jusqu'à 5 tenus), 0 à 5 taches, 0 à 5 structures, 0 à 2 épingles, 1 annonce à partir de 3 600 | — | — | script de comptage sur grandeurs() aux ANCRAGES (scratchpad) |
+
+### npm test et npm run verifier
+
+Même méthode que les tâches 0 à 5 (`git archive <sha> | tar -x`, 48 tranches par rang de fichier modulo 48, deux à la
+fois, `timeout 175 nice -n 19 node --test --test-reporter=tap`, échecs = lignes `^not ok` sans numéro, triées).
+
+- **Avant** (4417ceb, sous charge 1,39 à 4,90) : **1 268 essais, 1 262 réussis, 6 échecs**, 0 sauté, 0 à faire, 0 annulé ;
+  tranches de 3 à 157 s.
+- **Après** (8b30aba, le dernier commit de code ; sous charge 1,52 à 4,50) : **1 286 essais, 1 280 réussis, 6 échecs**,
+  0 sauté, 0 à faire, 0 annulé ; tranches de 3 à 136 s. Les 18 de plus sont ceux de tests/grandeurs.test.mjs, verts.
+- Liste des échecs **identique nom pour nom** (`diff` vide) : les 6 de la dette nommée (coupe de tronc contournée, coupe
+  d'une vraie boucle, exploration clairsemée, famine graines 1 à 5, famine graines 1 à 20, trésor à deux nutriments).
+
+`npm run verifier` (à 8b30aba) : « vérification : 172 fichiers, syntaxe correcte ».
+
+### Écarts
+
+1. **Montage corrigé avant le code (da1cfa4)** : mes attentes donnaient aux annonces les noms des observateurs (scalpel,
+   laborantin) et un décompte non borné (−2) ; l'écran nomme les genres d'annonce par GENRES_ANNONCE (prelevement, lampe)
+   et borne le décompte à 0 ; les épingles et l'action d'une rivale passent du code au nom (appel, morsure). Les valeurs du
+   monde fabriqué ne changent pas.
+2. **Montage corrigé avant le code (90d8060)** : les naissances révèlent les gisements à moins de 12 cellules (revelerAutour)
+   ; deux essais remettent la révélation à zéro après leurs naissances (aide `cacher`).
+3. **« Longueur et entretien d'un bras »** n'est pas dans l'outil : le squelette de la dernière passe vit dans les tableaux
+   de travail partagés (structures/travail.js, réécrits par la passe de chaque organisme) et l'entretien n'est gardé que
+   par organisme (cumul du pouls), pas par cellule. Le refaire ici demanderait d'extraire de nouveau (masqueBrut écrit
+   masqueVeine dans le monde) ou un état neuf. Au directeur, 2.
+4. **Fantôme** : défini sur la poignée F (fantome(F) = resultatFantome(F)), non sur le monde ; grandeurs() ne le porte
+   donc pas (17 clés).
+5. **Distances au centre** d'une tache et d'un gisement (§ 4.7 du cahier du jalon 1, « celles du J1 ») ; « la cellule la plus
+   proche de la cible » du § 5.8 est appliquée aux cibles faites de cellules (structure, cellules d'Azur). La pénombre
+   s'applique : une cellule étrangère ne bloque que si elle est révélée à l'organisme mesuré (option `masque: false`).
+6. **Débit d'une structure** : Σ|Qm| à l'état du monde (le Qm de la dernière passe n'est pas gardé) ; en S par seconde, tous
+   nutriments. L'écran (observer) n'a pas de champ de débit par structure.
+7. **Territoires** : sans masque par défaut (le monde) ; `{ pour: 1 }` donne le masque de l'écran (c'est lui que compare
+   --comparer). **Contact** : avec le masque de l'écran par défaut (`pour: 1`).
+8. **jetons.pris** : par l'état des jetons ; l'écran compte les épingles posées (Morsure comprise, dont le jeton est
+   immobilisé). La comparaison met l'écran en face du nombre d'épingles.
+
+### Au directeur
+
+1. **Cellules d'Azur (champ 23)** : la trame porte les cellules d'Azur **révélées** au joueur, le monde toutes ses
+   cellules (Premier contact, graine 1 : 17 contre 94 au tic 1 200). Proposition : la grandeur « Cellules d'Azur » de la
+   chronique se lit comme les cellules révélées ; grandeurs.rivales gagne un champ `vues` (essai d'abord) et J2-51 compare
+   celui-là ; « cellules » reste la vérité du monde (pour l'objectif et les batteries).
+2. **Bras** (Écarts, 3) : proposition, la passe des structures range pour le joueur, par bras (jonction → pointe vivante),
+   la longueur en cellules du squelette dans un état déclaré, et la tissu.js cumule l'entretien par cellule sur le pouls ;
+   ou bien la ligne « Payer deux bras » du Détour lit ces deux nombres dans la feuille de la structure seulement (champ 15),
+   et la grandeur sort de la table du § 5.8. Rien n'est fait sans arbitrage.
+3. **Morsure d'une rivale à l'écran** (lu dans le code, non vu en partie) : trame.js écrit au champ 24 le type brut d'une
+   épingle de rivale ; une épingle de Morsure (type 5, TYPE_MORSURE) y devient le genre 5, que GENRES_INTENTION nomme
+   « poussee ». Proposition : que le lot qui tient trame.js écrive GENRES_INTENTION.morsure (4) pour le type 5, essai
+   d'abord ; grandeurs.rivales la nomme déjà « morsure ».
+4. **Distance au centre ou à la cellule la plus proche** (Écarts, 5) : proposition, garder le centre pour les taches et les
+   gisements (comme l'écran et le J1) et écrire au § 5.8 « jusqu'au centre d'une tache ou d'un gisement, jusqu'à la cellule
+   la plus proche d'une structure ou d'un organisme ».
+5. **Ancrages d'Éveil** : la chronique du J1 a été recalée (décision 35) ; l'outil prend toutes les 300 tics. Proposition :
+   prendre les tics de la chronique recalée (F1 300, F2 700, victoire 1 750) quand I8 fixera la liste.
