@@ -102,3 +102,12 @@ test('I4 : sans lentille — les épingles des rivales (décompte « dans 10 s �
     ...couchesJ2(vue(), { lentille: 2 }, c, { solidite: 2 }).solidite.tombe.map(e => e.texte), 'Fragilité 0,42'];
   for (const t of textes.filter(Boolean)) { const m = relever(t); assert.equal(m.length, 0, decrireManques(t, m)); }
 });
+
+test('I4, décision 77 (h) : une Fragilité −1 (mesure indéfinie au champ 29) n\'écrit rien, comme NaN', () => {
+  const avant = TB[3];
+  try {
+    TB[3] = -1;
+    assert.equal(couchesJ2(vue(), { lentille: 2 }, camera(), { solidite: 2 }).solidite.fragilite, null);
+  } finally { TB[3] = avant; }
+  assert.equal(couchesJ2(vue(), { lentille: 2 }, camera(), { solidite: 2 }).solidite.fragilite, 'Fragilité 0,42');
+});
