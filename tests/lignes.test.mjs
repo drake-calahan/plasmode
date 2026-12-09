@@ -676,8 +676,13 @@ test('cas écrits de la correction : Σσ = 0 (Ma réparti selon la capacité) e
   }
 });
 
+// Décision 64 (c) du cahier du J2 : « les trois corps vivent à 600 s » est une précondition de la scène, non le critère
+// (les invariants à 1e-12 à chaque tic). Sous le pavage centré de blocDe, l'ancien montage, mondeTrois(2, { nourri: true })
+// (les trois gisements posés à 6 cellules de chaque corps), ne la tenait plus (0, 11, 302 cellules à 600 s : « un » meurt
+// au tic 3 858). Le montage change, non le nom ni les seuils : les gisements sont posés à 4 cellules de chaque corps
+// (écart 4) ; les trois corps vivent à 600 s (graine 2 : 108, 148, 249 cellules ; graines 1, 3, 4, 5 aussi).
 test('J1-04a : 600 s, 3 organismes, K = 3 (graine 2, un gisement de chaque nutriment près de chaque corps) : à chaque tic, l\'invariant de chaque nutriment, l\'identité du transport et le recalcul de chaque ligne tiennent à 1e-12', () => {
-  const { monde, orgs } = mondeTrois(2, { nourri: true });
+  const { monde, orgs } = mondeTrois(2, { nourri: true, ecart: 4 });
   assert.deepEqual(jouer(monde, 6000, { lignes: true }), [], '600 s, 3 organismes, K = 3');
   assert.ok(orgs.every(o => o.n > 5), `les trois corps vivent à 600 s (${orgs.map(o => o.n)})`);
   const c = orgs.map(o => o.etat.cumul);
