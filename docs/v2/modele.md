@@ -888,9 +888,25 @@ Lobe gras). Constantes (`CONTACT`) : γ = 0,25 /s, γM = 2 /s, φM = 0,3, r0 = 1
   cellule mordue meurt, et la veine imposée de J2-01 c et d n'est jamais au contact (les corps se touchent en x = 30 ou
   31, la veine commence en x = 35). Une autre échelle ne changerait que la vitesse à laquelle meurent les 2 à 4
   cellules du front ; le cahier garde donc la sienne, et la grille revient au directeur.
+- **Grille rejouée sur la scène de la décision 63** (09/12 ; rapport du lot 0a, section du 09/12 ; même commande, mêmes 49
+  points, l'Appel de l'attaquante au-delà du front). **Forme retenue : toujours celle du cahier, constantes inchangées**
+  (r0 = 1, kC = 0,1, force 0). **Raison** : aucun point ne tient. J2-02 a : 16 à 18 percées sur 20 dans chaque batterie
+  (2 graines sans contact en 1 200 tics), moyennes de 5,66 à 7,59 pouls, et la paroi 1,5 ne change rien (rapport de 0,92
+  à 1,12 ; à r0 = 0 la tenue est nulle et les deux batteries sont identiques) ; J2-01 c : 0 à 6 cellules perdues pour 10 ;
+  J2-01 d : la veine imposée n'est jamais au contact (0 tic, à chaque point). Mesuré : la percée ne passe pas par la
+  morsure. L'attaquante contourne la barre de la défenseuse par le sol libre (la cellule qui franchit x0 + 5 est hors des
+  lignes de la barre dans 15 percées sur 18, au point du cahier), et la défenseuse perd sa matière d'elle-même (dans un
+  couloir de murs, sonde hors dépôt : 50 à 93 cellules perdues entre le premier contact et la percée, dont 0 à 2 au
+  contact). L'échelle de la perte ne joue donc pas sur ces trois critères ; la grille revient au directeur.
 - **Scène contact** : l'organisme 2 est Azur (souche 2 ; 3, sans règle propre, en miroir ou par l'option `souche2`) ; la
   scène retire l'étape des rivales (seuls les Appels du tic 0 jouent) ; l'option `tenirVeine` tient la veine imposée à D
-  à chaque tic (étape `veineTenue` après les veines, état déclaré `monde.etat.veineTenue`, 0 sinon).
+  à chaque tic (étape `veineTenue` après les veines, état déclaré `monde.etat.veineTenue`, 0 sinon). L'option `attaque`
+  (1 ou 2 ; décision 63 du cahier du jalon 2, montage déclaré des scènes de J2-01 c, J2-01 d et J2-02 a) fait viser à
+  l'Appel du tic 0 de l'attaquante `CIBLES_ATTAQUE[attaque]`, au-delà du front, au milieu de la barre de la défenseuse :
+  (45, 10) pour l'organisme 1, (14, 10) pour le 2 ; l'autre garde l'Appel du cahier ; pas en miroir ; aucun état neuf
+  (l'épingle est déjà déclarée). La Morsure de ces scènes est l'option `morsure` (toutes les cellules mordent), sans
+  épingle : il n'y a pas d'épingle de Morsure à placer. `tools/percee.mjs` (`OPTIONS_MESURE`) joue ses mesures sur ce
+  montage.
 - **Relevé des épisodes de Morsure** (J2-02 b, tâche 10 ; hors du tic, pour l'arène). Les événements du monde ne disent
   ni la pose ni le retrait d'une épingle, ni les cellules d'un couloir. `creerSuiviEpisodes(monde)` alloue un suivi (une
   copie de `proprio`, les épingles de Morsure ouvertes) ; `suivreEpisodes(suivi, monde)`, appelé après chaque tic, range

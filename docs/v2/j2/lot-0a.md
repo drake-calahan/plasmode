@@ -1889,3 +1889,236 @@ En quatre tranches (`node --test`, `nice -n 19`), sous charge :
   charge.
 - Les mesures desopt et alloc ont été prises à 3deb490 ; les commits suivants ne touchent pas le tic (une fonction de
   page, des documents et des commentaires).
+
+
+## Stabilisation (09/12) — décision 63 : la scène du contact, cible au-delà du front, et la grille de la décision 55 rejouée
+
+Ce travail se fait sur j2, à la suite de f811610. Il porte sur la décision 63, puis sur la grille de la décision 55 rejouée
+sur la scène qu'elle définit, et sur rien d'autre. La décision 63 : la scène place la cible de l'Appel de l'attaquante dans
+le territoire de la défenseuse, au-delà du front ; c'est un montage déclaré, et aucun seuil ne change.
+
+Fichiers touchés : src/logique/scenes.js, tools/percee.mjs, tests/contact.test.mjs, tests/percee.test.mjs (nouveau),
+docs/v2/modele.md (§ 3.12) et ce rapport. contact.js n'est pas touché, puisqu'aucune échelle n'est adoptée.
+
+### Commits
+
+- cba9310 : les essais d'abord (option attaque, J2-01 c et d refondus sur le montage, essais de l'outil), vus en échec.
+- d0d5a67 : l'option attaque de sceneContact et OPTIONS_MESURE de tools/percee.mjs.
+- 8efce15 : la grille juge J2-01 d comme son essai (au moins un tic où la veine est au contact).
+- Le commit de ce rapport et de docs/v2/modele.md.
+
+### Le montage (décision 63)
+
+- `sceneContact({ attaque: 1 | 2 })` : l'Appel du tic 0 de l'attaquante vise `CIBLES_ATTAQUE[attaque]`, au milieu de la
+  barre de la défenseuse.
+  - Pour l'organisme 1, la cible est (45, 10) ; pour l'organisme 2, (14, 10), son image par x ↔ 59 − x.
+  - L'autre organisme garde l'Appel du cahier, (29, 10) ou (30, 10).
+  - Refus (RangeError) hors de 1 et 2, et avec `miroir`.
+  - Sans l'option, la scène reste celle du cahier (§ 2.2). Les autres essais et outils qui jouent la scène contact ne
+    changent pas.
+- La cible n'est pas atteinte avant la percée. Au premier contact, x0 vaut 30 (sonde ci-dessous), la percée se juge donc à
+  x = 35, et la cible est à x = 45. L'essai neuf le vérifie sur la graine 1.
+- **Épingle de Morsure** : ces scènes font mordre par l'option `morsure`, où toutes les cellules de l'attaquante mordent
+  sans épingle. Il n'y a donc pas d'épingle de Morsure à placer, et je n'en ai pas ajouté (au directeur, point 3).
+- **Aucun état neuf** : l'option ne change que la commande du tic 0, et l'épingle est déjà déclarée. L'essai neuf vérifie
+  que les clés de `monde.etat` sont celles de la scène sans l'option.
+- Qui attaque dans chaque scène :
+  - J2-01 c joue `attaque: 2`, parce que l'attaquante est l'organisme 2, qui porte la veine ;
+  - J2-01 d et J2-02 a jouent `attaque: 1`.
+
+### Essais
+
+- **J2-01 c refondu.** Le nom et le seuil (10 cellules en 10 pouls) sont inchangés.
+  - Ancien : scène contact, graine 1, veine 900 tenue, `morsure: [0, 1]`, Appels du cahier.
+  - Nouveau : la même scène, avec `attaque: 2`.
+  - Rouge avant et après. Avant : « le bord capillaire a perdu 0 cellules en 10 pouls ». Après : « 1 cellules ».
+- **J2-01 d refondu.** Le nom et le seuil sont inchangés : 0 cellule de la veine perdue, et au moins un tic au contact.
+  - Ancien : graine 1, veine 400 tenue, `morsure: [1, 0]`, Appels du cahier.
+  - Nouveau : la même scène, avec `attaque: 1`.
+  - Rouge avant et après : « la veine imposée a été au contact pendant 0 tics sur 1 200 ».
+- **Essai neuf** (contact.test.mjs) : « scène contact, décision 63 : l'option attaque pose l'Appel de l'attaquante au-delà
+  du front… ». Il vérifie :
+  - les cibles ;
+  - les épingles du tic 1, avec et sans l'option ;
+  - les refus ;
+  - qu'il n'y a pas d'état neuf ;
+  - que l'épingle de l'organisme 1 n'est pas atteinte avant la percée (graine 1).
+  Vu en échec avant le code : CIBLES_ATTAQUE indéfini.
+- **Deux essais neufs** (tests/percee.test.mjs), vus en échec avant le code :
+  - tools/percee.mjs exporte OPTIONS_MESURE (percée : attaque 1 ; J2-01 c : attaque 2, veine 900 tenue ; J2-01 d :
+    attaque 1, veine 400 tenue) ;
+  - une partie de percée joue l'Appel du corps 1 en (45, 10).
+- **Preuve par mutation.** Mutation : `const c1 = [29, 10]` dans sceneContact, c'est-à-dire l'option attaque ignorée pour
+  l'organisme 1 ; puis `git checkout` du fichier. contact.test et percee.test tombent alors à 4 échecs, contre 2 sur le
+  code. Tombent, en plus de J2-01 c et d :
+  - l'essai neuf de l'option ;
+  - l'essai « une partie de percée joue l'Appel du corps 1 en (45, 10) ».
+- **tools/percee.mjs** :
+  - J2-01 d se mesure désormais avec la veine tenue à 400, comme son essai depuis la correction du défaut 3 ;
+  - les tics où la veine est au contact se comptent à chaque tic, et non plus aux seuls tics ≡ 2 ;
+  - « tient » exige au moins un tic au contact.
+
+### La grille de la décision 55, rejouée sur cette scène
+
+Commande, sur la machine partagée (charge 0,6 à 2,8) ; mesure sans temps, donc aucun verdict de temps :
+
+`nice -n 19 node tools/percee.mjs --grille --essais --points "<les 49 points de la grille du 08/12>"`
+
+Graines 1 à 20, 1 200 tics, b = 0,15. Les colonnes sont celles de la grille du 08/12 :
+- J2-02 a : percées sur 20, et entre parenthèses la moyenne en pouls des percées ;
+- J2-01 c : cellules perdues, pour un seuil de 10 ;
+- J2-01 d : cellules de la veine perdues, pour un seuil de 0, et tics où la veine est au contact (il en faut au moins 1) ;
+- les essais J2-01 a à f en échec au point.
+
+Dans chaque batterie, les 2 graines sans percée (13 et 19) sont aussi sans contact en 1 200 tics. Données brutes : 49
+lignes JSON, dans le scratchpad de la session (d63/grille.jsonl).
+
+| r0 | kC | force | J2-02 a, parois égales | paroi 2 = 1,5 | J2-01 c (≥ 10) | J2-01 d (0) | tics de la veine au contact | essais J2-01 en échec |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 0,1 | 0 | 18/20 (7,23) | 18/20 (7,09) | 1 | 0 | 0 | c, d |
+| 1 | 0,2 | 0 | 17/20 (6,81) | 18/20 (7,11) | 1 | 0 | 0 | c, d, f |
+| 1 | 0,5 | 0 | 17/20 (6,8) | 18/20 (7,28) | 2 | 0 | 0 | c, d, f |
+| 1 | 0,667 | 0 | 18/20 (7,07) | 18/20 (7,35) | 2 | 0 | 0 | c, d, f |
+| 1 | 1 | 0 | 17/20 (6,53) | 18/20 (7,29) | 2 | 0 | 0 | c, d, f |
+| 1 | 2 | 0 | 18/20 (6,99) | 18/20 (7,07) | 3 | 0 | 0 | c, d, f |
+| 1 | 5 | 0 | 18/20 (7,2) | 18/20 (7,23) | 4 | 0 | 0 | c, d, f |
+| 1 | 1e9 | 0 | 18/20 (7,3) | 17/20 (7,19) | 3 | 0 | 0 | c, d, f |
+| 0,5 | 0,1 | 0 | 18/20 (7,34) | 18/20 (7,16) | 1 | 0 | 0 | c, d |
+| 0,5 | 0,2 | 0 | 18/20 (7,1) | 18/20 (7,25) | 0 | 0 | 0 | c, d, f |
+| 0,5 | 0,5 | 0 | 17/20 (6,49) | 18/20 (6,94) | 2 | 0 | 0 | c, d, f |
+| 0,5 | 0,667 | 0 | 18/20 (6,93) | 18/20 (7,09) | 3 | 0 | 0 | c, d, f |
+| 0,5 | 1 | 0 | 17/20 (6,74) | 16/20 (6,69) | 1 | 0 | 0 | c, d, f |
+| 0,5 | 2 | 0 | 17/20 (6,21) | 17/20 (6,46) | 1 | 0 | 0 | c, d, f |
+| 0,5 | 5 | 0 | 18/20 (7,04) | 18/20 (6,88) | 2 | 0 | 0 | c, d, f |
+| 0,5 | 1e9 | 0 | 18/20 (6,58) | 17/20 (6,46) | 3 | 0 | 0 | b, c, d, f |
+| 0,2 | 0,1 | 0 | 18/20 (7,13) | 18/20 (7,06) | 2 | 0 | 0 | c, d |
+| 0,2 | 0,2 | 0 | 18/20 (6,79) | 18/20 (6,82) | 0 | 0 | 0 | c, d, f |
+| 0,2 | 0,5 | 0 | 18/20 (7,07) | 18/20 (7) | 2 | 0 | 0 | c, d, f |
+| 0,2 | 0,667 | 0 | 18/20 (6,5) | 17/20 (6,25) | 2 | 0 | 0 | c, d, f |
+| 0,2 | 1 | 0 | 18/20 (6,5) | 18/20 (6,51) | 3 | 0 | 0 | b, c, d, f |
+| 0,2 | 2 | 0 | 18/20 (6,72) | 17/20 (6,19) | 2 | 0 | 0 | c, d, f |
+| 0,2 | 5 | 0 | 18/20 (6,23) | 18/20 (6,57) | 3 | 0 | 0 | c, d, f |
+| 0,2 | 1e9 | 0 | 18/20 (6,45) | 18/20 (6,24) | 2 | 0 | 0 | b, c, d, f |
+| 0,1 | 0,1 | 0 | 17/20 (6,82) | 17/20 (6,81) | 2 | 0 | 0 | c, d |
+| 0,1 | 0,2 | 0 | 18/20 (6,85) | 17/20 (6,36) | 2 | 0 | 0 | c, d, f |
+| 0,1 | 0,5 | 0 | 18/20 (6,74) | 18/20 (7) | 2 | 0 | 0 | c, d, f |
+| 0,1 | 0,667 | 0 | 18/20 (6,48) | 18/20 (6,48) | 2 | 0 | 0 | b, c, d, f |
+| 0,1 | 1 | 0 | 18/20 (6,44) | 17/20 (6,53) | 2 | 0 | 0 | b, c, d, f |
+| 0,1 | 2 | 0 | 17/20 (5,85) | 18/20 (6,16) | 3 | 0 | 0 | c, d, f |
+| 0,1 | 5 | 0 | 18/20 (6,77) | 18/20 (6,48) | 3 | 0 | 0 | c, d, f |
+| 0,1 | 1e9 | 0 | 17/20 (5,71) | 17/20 (5,66) | 2 | 0 | 0 | b, c, d, f |
+| 0 | 0,1 | 0 | 17/20 (6,61) | 17/20 (6,61) | 2 | 0 | 0 | a, c, d |
+| 0 | 0,2 | 0 | 18/20 (6,93) | 18/20 (6,93) | 1 | 0 | 0 | a, c, d, f |
+| 0 | 0,5 | 0 | 18/20 (6,66) | 18/20 (6,66) | 2 | 0 | 0 | a, b, c, d, f |
+| 0 | 0,667 | 0 | 18/20 (6,3) | 18/20 (6,3) | 2 | 0 | 0 | a, b, c, d, f |
+| 0 | 1 | 0 | 18/20 (6,4) | 18/20 (6,4) | 3 | 0 | 0 | a, c, d, f |
+| 0 | 2 | 0 | 18/20 (6,45) | 18/20 (6,45) | 3 | 0 | 0 | a, c, d, f |
+| 0 | 5 | 0 | 18/20 (5,84) | 18/20 (5,84) | 2 | 0 | 0 | a, b, c, d, f |
+| 0 | 1e9 | 0 | 17/20 (6,23) | 17/20 (6,23) | 1 | 0 | 0 | a, b, c, d, f |
+| 1 | 0,667 | 2 | 17/20 (6,8) | 18/20 (7,11) | 5 | 0 | 0 | b, c, d, f |
+| 1 | 5 | 2 | 18/20 (7,5) | 17/20 (7,59) | 6 | 0 | 0 | b, c, d, f |
+| 1 | 1e9 | 2 | 18/20 (6,83) | 17/20 (6,74) | 6 | 0 | 0 | b, c, d, f |
+| 0,2 | 0,667 | 2 | 18/20 (6,74) | 18/20 (6,81) | 2 | 0 | 0 | b, c, d, f |
+| 0,2 | 5 | 2 | 17/20 (6,19) | 17/20 (6,26) | 3 | 0 | 0 | c, d, f |
+| 0,2 | 1e9 | 2 | 18/20 (6,13) | 18/20 (6) | 2 | 0 | 0 | c, d, f |
+| 0 | 0,667 | 2 | 18/20 (6,1) | 18/20 (6,1) | 2 | 0 | 0 | a, b, c, d, f |
+| 0 | 5 | 2 | 18/20 (5,74) | 18/20 (5,74) | 2 | 0 | 0 | a, b, c, d, f |
+| 0 | 1e9 | 2 | 17/20 (6,24) | 17/20 (6,24) | 1 | 0 | 0 | a, b, c, d, f |
+
+**Verdict : aucun point ne tient.**
+- J2-02 a :
+  - 16 à 18 percées sur 20, avec des moyennes de 5,66 à 7,59 pouls (dans [5 ; 15] pour les percées faites) ;
+  - mais le rapport paroi 1,5 sur parois égales vaut 0,92 à 1,12, pour 1,5 exigé ;
+  - et 2 graines sur 20 ne percent pas.
+- J2-01 c : 0 à 6 cellules perdues, pour 10 exigées.
+- J2-01 d : la veine n'est jamais au contact, à aucun point.
+- Essais J2-01 a à f :
+  - aucun point ne les fait passer tous ensemble ;
+  - a, b, e et f passent ensemble aux seuls points kC = 0,1 (r0 de 1 à 0,1) ;
+  - f tombe par construction dès que kC change, puisqu'il lit CONTACT.kC ;
+  - au point du cahier, seuls c et d manquent.
+
+**Cause mesurée : la percée ne passe pas par la morsure.** Mesures faites au point du cahier, avec des sondes hors dépôt
+(scratchpad d63 : voie.mjs, couloir.mjs, couloir2.mjs, ascii.mjs).
+- **Scène ouverte** (voie.mjs, graines 1 à 20), 18 percées.
+  - La cellule du corps 1 qui franchit x0 + 5 est hors des lignes de la barre (y de 8 à 12) dans 15 cas sur 18.
+  - Elle est sur une cellule qui était au corps 2 au premier contact dans 3 cas seulement.
+  - À la percée, le corps 2 n'a perdu au contact que 0 ou 1 cellule.
+  - Les distances d'attrait contournent les cellules étrangères (§ 3.10). L'Appel au-delà du front tire donc l'attaquante
+    autour de la barre, par le sol libre : la maille a 20 cellules de haut, les barres 5.
+- **J2-01 c** (ascii.mjs, graine 1).
+  - L'organisme 2 pousse un filament en diagonale par le bas, autour du corps 1.
+  - La veine tenue (x de 35 à 53) reste à 5 cellules derrière le front.
+  - Les corps se touchent pour la première fois au tic 728.
+- **Dans un couloir de murs** (lignes y ≤ 7 et y ≥ 13 murées ; couloir.mjs ; une proposition, jamais pour juger), la paroi
+  ne joue toujours pas.
+  - Au point du cahier : 17 percées sur 20, 9,90 pouls aux parois égales, 9,94 à 1,5.
+  - À r0 = 0,2 et kC = 1 : 10,64 et 11,27 pouls.
+  - J2-01 c y perd 1 à 4 cellules.
+  - couloir2.mjs (graines 1 à 6) montre pourquoi. Entre le premier contact et la percée, la défenseuse perd 50 à 93 cellules
+    d'elle-même, et seulement 0 à 2 au contact. Son propre Appel, en (30, 10), est atteint dès le premier contact : elle se
+    résorbe, et l'attaquante pousse dans la place laissée.
+
+La forme reste donc celle du cahier, constantes inchangées (r0 = 1, kC = 0,1, force 0) ; elle est écrite avec sa raison au
+§ 3.12 de docs/v2/modele.md. Selon la décision 63, la grille revient au directeur.
+
+### npm test, avant et après
+
+Toutes les mesures sont sous charge : nice -n 19, sept tranches de 19 fichiers.
+
+Commande : `node --test --test-reporter=tap` sur les fichiers `tests/**/*.test.mjs` triés, par tranches de 19 (scratchpad
+d63/tranches.sh), puis relevé des « not ok » de premier niveau (d63/echecs.sh).
+
+| | Commit | Essais | Réussis | Échecs | Sautés | À faire |
+|---|---|---|---|---|---|---|
+| **Avant** | f811610 | 1 143 | 1 130 | **13** | 0 | 0 |
+| **Après** | 8efce15, docs/v2/modele.md modifié | 1 146 (3 neufs, tous verts) | 1 133 | **13** | 0 | 0 |
+
+- Les listes d'échecs avant et après sont identiques : `diff` ne rend aucune ligne. Aucun essai n'est ajouté en échec.
+- Les 13 échecs d'après :
+  - « décision 45 : largeur du front, bloc et inertie de la cellule (pointes, transport) — Nappe, Filamenteuse, Éclaireuse »
+  - « cœur repu : partie de référence, graine 1, plafond 15 S : le cœur de départ est vivant au tic 12 000, et la cellule d'un cœur repu vise au moins pEmpreinte »
+  - « J2-01 c : une veine de D ≥ 0,25·Dmax sous Morsure contre un bord capillaire : le bord perd au moins 1 cellule par pouls en moyenne sur 10 pouls »
+  - « J2-01 d : capillaire sous Morsure contre une veine de classe tronc (100 ≤ D < 900) : le tronc ne perd aucune cellule en 20 pouls »
+  - « émergence : une coupe de tronc est contournée s'il existe une boucle (partie de référence, coupe à 420 s, 5 graines) »
+  - « émergence : la coupe d'une vraie boucle est contournée, celle d'un pont ne l'est pas, sur le même instantané (5 graines) »
+  - « délié : scène de la contre-épreuve (référence, graine 2, coupe au tic 4 200 de (56, 38) à (56, 42)) : le délié de 31 cellules sur le gisement 1 reçoit son cœur provisoire »
+  - « émergence : l'exploration sans cible reste clairsemée, graine par graine comme le prototype (boîte ronde sans joueur, 600 s ; pointes du délié dégelées, delieGele = 0) »
+  - « émergence : famine, à +180 s, le tiers lointain survit au plus comme le proche dans chaque graine, et 0,03 au moins sous lui en moyenne (graines 1 à 5) »
+  - « émergence : famine, à +180 s, le tiers lointain survit au plus comme le proche dans chaque graine, et 0,03 au moins sous lui en moyenne (graines 1 à 20) »
+  - « J1-04a : 600 s, 3 organismes, K = 3 (graine 2, un gisement de chaque nutriment près de chaque corps) : à chaque tic, l'invariant de chaque nutriment, l'identité du transport et le recalcul de chaque ligne tiennent à 1e-12 »
+  - « J2-43 b : le tic seul tient son budget d'allocation sur les scènes contact et duelMiroir »
+  - « trésor : à deux nutriments, le cœur prélève chacun pour lui-même ; à 600 s, le trésor atteint au moins la base de non-régression prise à 05807ab (graines 1 à 3) »
+- `npm run verifier` : « vérification : 165 fichiers, syntaxe correcte ».
+- Mon point n'a que deux essais en échec, J2-01 c et d. Ils restent rouges pour la cause mesurée ci-dessus : ce sont des
+  manques nommés, au directeur.
+- Les autres échecs sont hors de mon point ; ils relèvent des décisions 64 (dette nommée et refontes), 65 et 66.
+
+### Écarts
+
+- Essais refondus : J2-01 c et d, pour le montage de la décision 63. L'ancien et le nouveau, et la preuve par mutation,
+  sont ci-dessus. Aucun seuil n'est changé ; aucun essai n'est sauté, retiré ni renommé.
+- Le jeu n'est pas touché : sans l'option, la scène contact est la même. Il n'y a ni état neuf, ni allocation dans le tic.
+  La matière et le déterminisme ne sont pas en jeu : l'option ne joue qu'au tic 0, et J2-01 b reste vert.
+
+### Au directeur
+
+1. **Décision 63 : aucune échelle ne tient sur la scène à cible lointaine** (grille ci-dessus). Ce n'est pas la morsure qui
+   fait la percée : l'attaquante contourne la barre, et la défenseuse se résorbe d'elle-même une fois son propre Appel
+   atteint. Deux propositions, à trancher (aucune n'est faite) :
+   - (a) Donner aussi à la défenseuse une cible au-delà du front, pour qu'elle continue de pousser comme une rivale qui
+     tient sa place, et fermer le sol libre par des murs (un couloir de 5 de haut). Seul le contact déciderait alors, et la
+     paroi pourrait jouer. La grille serait ensuite rejouée.
+   - (b) Ou ne compter, pour J2-02 a, comme percée qu'une cellule de l'attaquante née sur une cellule prise au contact. Mais
+     c'est changer une définition du cahier (Choix 9 de l'annexe A).
+2. **J2-01 c et J2-01 d.** Avec ce montage, la veine imposée reste derrière le front : elle est en x ≥ 35, et le contact se
+   fait vers x = 30. Pour que ces essais exercent leur règle, la veine doit porter le front : soit tenue de x = 30 à 53, soit
+   avec la barre de la défenseuse posée au contact dès le tic 0. Ce montage est à trancher.
+3. **Épingle de Morsure.** Ces scènes mordent par l'option `morsure`, sans épingle, et je n'en ai pas ajouté. Si le
+   directeur veut une vraie Morsure (commande mordre, épingle au-delà du front), c'est un autre montage.
+
+### Limites
+
+- J2-01 c et d se mesurent sur la graine 1 seulement, comme leurs essais.
+- Les sondes du diagnostic et la variante en couloir sont hors dépôt et ne jugent rien.
+- La grille ne couvre que la forme du cahier et ses bornes, comme celle du 08/12.
