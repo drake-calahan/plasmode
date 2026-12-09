@@ -524,7 +524,7 @@ export function restaurerPartie(source, sauvegarde, { queue = [] } = {}) {
 export function apercuRetracter(P, structure, sortie) { return apercuRendre(P.monde, 1, structure, sortie); }
 
 const APERCU_RENDRE = new Float64Array(4);
-/** `{ r80, r60 }` de apercuRetracter pour les conseils du carnet de l'acte I (grandeurs), null quand rendre refuserait. */
+/** `{ r80, r60 }` de apercuRetracter pour les conseils du carnet de l'acte I (grandeurs) ; `{ r80: null, r60: null }` quand rendre refuserait. */
 export function grandeursRetracter(P, structure) {
   return apercuRetracter(P, structure, APERCU_RENDRE) ? { r80: APERCU_RENDRE[2], r60: APERCU_RENDRE[3] } : { r80: null, r60: null };
 }
