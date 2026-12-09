@@ -228,6 +228,27 @@ test('J2-01 d : capillaire sous Morsure contre une veine de classe tronc (100 �
   assert.ok(nT >= 1, `témoin sans veine : le bord capillaire de la défenseuse (y = 10, x de ${xT} à 54) a perdu ${nT} cellules en 20 pouls`);
 });
 
+test('J2-01 d (décision 77 a) : assertion différentielle de la tenue — la même scène rejouée avec r0 = 0 fait perdre à la veine au contact strictement plus de matière qu\'au point adopté', () => {
+  // la veine imposée de J2-01 d (y = 10, du front du corps 2 au premier contact à x = 54) ; sa matière perdue en 20 pouls
+  // après le premier contact : Σ m de ses cellules au premier contact, moins Σ m de celles qui sont encore au corps 2
+  const perte = r0 => {
+    const sauve = REGLAGE_CONTACT.r0; REGLAGE_CONTACT.r0 = r0;
+    try {
+      const { monde, orgs } = sceneContact({ graine: 1, veine: 400, tenirVeine: true, veineFront: true, morsure: [1, 0], attaque: 1, couloir: true });
+      const L = monde.L;
+      while (!touche(monde, orgs[0])) { avancer(monde); monde.evenements.length = 0; assert.ok(monde.tic < 1200, 'contact avant 1 200 tics'); }
+      const t0 = monde.tic, xV = frontDefense(monde, 2), cellules = [];
+      for (let x = xV; x <= 54; x++) { const i = 10 * L + x; if (monde.proprio[i] === 2) cellules.push(i); }
+      const m0 = cellules.reduce((s, i) => s + monde.m[i], 0);
+      while (monde.tic < t0 + 1200) { avancer(monde); monde.evenements.length = 0; }
+      const m1 = cellules.reduce((s, i) => s + (monde.proprio[i] === 2 ? monde.m[i] : 0), 0);
+      return m0 - m1;
+    } finally { REGLAGE_CONTACT.r0 = sauve; }
+  };
+  const adopte = perte(REGLAGE_CONTACT.r0), sansTenue = perte(0);
+  assert.ok(sansTenue > adopte, `r0 = 0 : ${sansTenue} perdus ; point adopté (r0 = ${REGLAGE_CONTACT.r0}) : ${adopte} perdus`);
+});
+
 /** Petit monde (acte I) à deux organismes : deux pointes, l'une de chaque, demandent la même cellule libre (10, 5). */
 function disputee(c1, c2) {
   const monde = creerMonde({ largeur: 21, hauteur: 11, graine: 2 });
