@@ -292,3 +292,10 @@ test('partie : evenements() d\'un premier appel tardif rend exactement la fin de
   jouer(P, true);
   assert.equal(evenementsOublies(P), oublies);
 });
+
+test('partie : décision 77 (e), l\'Ouvrage de la place de référence a sa fin datée à 6 000 tics (§ 3.10.9, § 4.8) ; sans objectif, aucune fin', () => {
+  const P = creerPartie({ scene: 'reference', objectif: 'ouvrage' }, { graine: 7 });
+  assert.equal(mondeDe(P).etat.lieu.fin, 6000);
+  assert.equal(mondeDe(P).etat.lieu.objectif.type, 'ouvrage');
+  assert.equal(mondeDe(creerPartie({ scene: 'reference' }, { graine: 7 })).etat.lieu.fin, -1);
+});
