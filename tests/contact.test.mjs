@@ -14,6 +14,7 @@ import { placerCoeur } from '../src/logique/coeur.js';
 import { bourgeonner } from '../src/logique/croissance.js';
 import { matiereOrganisme } from '../src/logique/bilan.js';
 import { sceneContact, MIROIR_FIXE } from '../src/logique/scenes.js';
+import * as Scenes from '../src/logique/scenes.js';
 import { BORNES } from '../src/logique/parametres.js';
 import { CONTACT, etapeContacts, REGLAGE_CONTACT, CALME_FIGE, releverEpisodes, creerSuiviEpisodes, suivreEpisodes, cloreSuivi } from '../src/logique/contact.js';
 import { poserMorsure, leverEpingle } from '../src/logique/intention.js';
@@ -160,7 +161,11 @@ function suivrePertes(monde, org, filtre = () => true) {
 test('J2-01 c : une veine de D ≥ 0,25·Dmax sous Morsure contre un bord capillaire : le bord perd au moins 1 cellule par pouls en moyenne sur 10 pouls', () => {
   const D = 0.25 * 3600;
   // (décision 43 : la veine « imposée » est tenue à D pendant l'essai, option de scène déclarée)
-  const { monde, orgs } = sceneContact({ graine: 1, veine: D, tenirVeine: true, morsure: [0, 1] });
+  // (décision 63, montage de scène déclaré : l'attaquante, ici l'organisme 2 qui porte la veine, appelle au-delà du front,
+  // dans la barre de la défenseuse, en (14, 10), pour ne jamais atteindre son Appel avant la percée ; l'essai d'avant
+  // gardait l'Appel du cahier, (30, 10), atteint dès le premier contact, après quoi rien ne poussait la veine au front ;
+  // nom et seuil inchangés)
+  const { monde, orgs } = sceneContact({ graine: 1, veine: D, tenirVeine: true, morsure: [0, 1], attaque: 2 });
   assert.equal(orgs[1].P.Dmax, 3600);
   const pertes = suivrePertes(monde, orgs[0]);
   while (!touche(monde, orgs[0])) { avancer(monde); assert.ok(monde.tic < 1200, 'contact avant 1 200 tics'); }
@@ -175,7 +180,9 @@ test('J2-01 d : capillaire sous Morsure contre une veine de classe tronc (100 �
   // option tenirVeine déclarée de la décision 43, pour rester de classe tronc les 20 pouls ; et l'essai exige au moins un
   // tic où une cellule de la veine est au contact (champ 21 non nul), sans quoi « le tronc ne perd aucune cellule » ne dit
   // rien de la tenue : l'essai d'avant, sans ces deux conditions, restait vert sous la mutation « tenue nulle », R = 0)
-  const { monde, orgs } = sceneContact({ graine: 1, veine: 400, tenirVeine: true, morsure: [1, 0] });
+  // (décision 63, montage de scène déclaré : l'attaquante, l'organisme 1, appelle au-delà du front, dans la barre de la
+  // défenseuse, en (45, 10), au lieu de (29, 10), atteint dès le premier contact ; nom et seuil inchangés)
+  const { monde, orgs } = sceneContact({ graine: 1, veine: 400, tenirVeine: true, morsure: [1, 0], attaque: 1 });
   // (décision 55 du cahier : J2-01 d compte les seules cellules de la veine imposée, celles de la ligne y = 10 de x = 35 à
   // 54, que relient les arêtes vers l'est posées à D par l'option veine ; l'essai d'avant comptait toute la ligne y = 10 du
   // corps 2, dont les cellules capillaires que le corps 2 pousse à l'ouest de la veine, x de 30 à 34)
@@ -622,4 +629,35 @@ test('décision 56 : Morsure sur l\'organisme 2 de souche 3 — couloir au bit d
     assert.ok(E.morsure >= 100, `souche ${souche2} : compte du fait 6 ${E.morsure}`);
     assert.deepEqual(marques, [[6, 1, 1, 1859]], `souche ${souche2} : fait 6 (Prédation) à la première fin de pouls de la ronde 2`);
   }
+});
+
+test('scène contact, décision 63 : l\'option attaque pose l\'Appel de l\'attaquante au-delà du front, au milieu de la barre de la défenseuse ((45, 10) pour l\'organisme 1, (14, 10) pour le 2) ; l\'autre garde l\'Appel du cahier ; l\'épingle n\'est pas atteinte avant la percée', () => {
+  assert.deepEqual((Scenes.CIBLES_ATTAQUE ?? []).map(c => c && [...c]), [null, [45, 10], [14, 10]], 'les cibles de la décision 63, images l\'une de l\'autre par x ↔ 59 − x');
+  const epingles = s => s.orgs.map(o => o.etat.intentions.map(e => [e.x, e.y]));
+  // sans l'option : les Appels du cahier, (29, 10) et (30, 10)
+  let s = sceneContact({ graine: 1 }); avancer(s.monde);
+  assert.deepEqual(epingles(s), [[[29, 10]], [[30, 10]]], 'sans attaque, les Appels du cahier');
+  s = sceneContact({ graine: 1, attaque: 1 }); avancer(s.monde);
+  assert.deepEqual(epingles(s), [[[45, 10]], [[30, 10]]], 'attaque 1');
+  s = sceneContact({ graine: 1, attaque: 2 }); avancer(s.monde);
+  assert.deepEqual(epingles(s), [[[29, 10]], [[14, 10]]], 'attaque 2');
+  for (const v of [0, 3, '1', true]) assert.throws(() => sceneContact({ attaque: v }), RangeError, `attaque ${v}`);
+  assert.throws(() => sceneContact({ miroir: true, attaque: 1 }), RangeError, 'miroir et attaque ne vont pas ensemble');
+  // aucun état neuf : l'option ne change que la commande du tic 0 (l'épingle est déjà déclarée) ; les clés de monde.etat
+  // sont celles de la scène sans l'option
+  assert.deepEqual(Object.keys(sceneContact({ attaque: 1 }).monde.etat).sort(), Object.keys(sceneContact({}).monde.etat).sort());
+  // J2-02 a, graine 1 (Morsure du corps 1, b = 0,15) : l'épingle de l'organisme 1 n'est pas atteinte avant la percée
+  // (x0 : le plus petit x du corps 2 au premier contact ; percée : une cellule du corps 1 en x ≥ x0 + 5)
+  s = sceneContact({ graine: 1, morsure: [1, 0], attaque: 1 });
+  const [a, b] = s.orgs, L = s.monde.L;
+  let t0 = -1, x0 = 0, tp = -1, atteinte = -1;
+  while (s.monde.tic < 1200 && tp < 0) {
+    avancer(s.monde);
+    for (const e of s.monde.evenements) if (e.type === 'intentionAtteinte' && e.org === 1 && atteinte < 0) atteinte = s.monde.tic;
+    s.monde.evenements.length = 0;
+    if (t0 < 0 && touche(s.monde, a)) { t0 = s.monde.tic; x0 = Math.min(...Array.from(b.liste.subarray(0, b.n), i => i % L)); }
+    if (t0 >= 0 && Array.from(a.liste.subarray(0, a.n), i => i % L).some(x => x >= x0 + 5)) tp = s.monde.tic;
+  }
+  assert.ok(t0 >= 0, 'les corps se touchent');
+  assert.ok(atteinte < 0 || (tp >= 0 && atteinte >= tp), `l'Appel de l'attaquante n'est pas atteint avant la percée (atteint au tic ${atteinte}, percée au tic ${tp})`);
 });
