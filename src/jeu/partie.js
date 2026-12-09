@@ -41,6 +41,9 @@ const estLieu = s => s !== null && typeof s === 'object' && typeof s.scene !== '
 
 // Construit le monde de la source : { monde, nom, graine, joueur (tic() avant chaque tic, ou null) }.
 // Scènes du J2 (cahier du jalon 2, § 2.2) : contact, duelMiroir, suiteActeII ; options de reference cran, objectif, souche.
+/** Fin datée de l'Ouvrage sur la place de référence, en tics (§ 3.10.9 ; décision 77 e du cahier du jalon 2). */
+export const FIN_OUVRAGE = 6000;
+
 function construire(source, graine, bruitLongueur) {
   if (estLieu(source)) {
     const g = graine ?? 1;
@@ -98,10 +101,10 @@ function construire(source, graine, bruitLongueur) {
     case 'duelMiroir': monde = sceneDuelMiroir({ graine: g, bruitLongueur: bruitLongueur ?? 0.15, nourri: source.nourri ?? false }).monde; break;
     default: throw new RangeError(`partie : scène inconnue « ${scene} »`);
   }
-  // toutes les scènes de partie : acte I (II pour suiteActeII), sans fin datée ni objectif, sauf l'Ouvrage (seules les
-  // défaites les arrêtent)
+  // toutes les scènes de partie : acte I (II pour suiteActeII), sans fin datée ni objectif (seules les défaites les
+  // arrêtent), sauf l'Ouvrage : son objectif et sa fin datée à 6 000 tics (§ 3.10.9, § 4.8 ; décision 77 e)
   monde.etat.acte = acte;
-  installerLieu(monde, { nom: scene, fin: null, objectif });
+  installerLieu(monde, { nom: scene, fin: objectif !== null && objectif.type === 'ouvrage' ? FIN_OUVRAGE : null, objectif });
   return { monde, nom: scene, graine: g, joueur };
 }
 
