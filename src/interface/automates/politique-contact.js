@@ -1,9 +1,146 @@
-// PLASMODE v2 — souche posée par le lot 0a à sa tâche 1 (cahier du jalon 2, § 3.11) : ses exports nommés, au corps
-// neutre. Le fichier appartient au lot L, qui y écrit la règle (§ 4 : la politique du Scripté de Premier contact, sur la trame seule).
-// Lot L, tâche 5, essais d'abord : signature de politiqueEveil (vue, distances, sortie, mémoire) ; corps neutre.
+// PLASMODE v2 — le Scripté de Premier contact (cahier du jalon 2, § 4.4, Choix ; lot L, tâche 5), option `sort :
+// 'devorer' | 'epargner'` (Dévorer par défaut). Il lit la trame à chaque fin de pouls (et celle du tic 0 ; scripte.js) et
+// répond, dans cet ordre :
+// 1. tic 0 : Appel d'étendue au centre de la tache moyenne la plus proche (F1), puis au centre de la tache riche (F2) ;
+// 2. intentionAtteinte : le jeton revenu va à F2 s'il n'est pas tenu (Appel de gisement s'il est révélé, d'étendue sur sa
+//    tache sinon), sinon reste libre ;
+// 3. télégraphe d'une Morsure d'Azur sur une de ses cellules : rien (il garde ses jetons pour la coupe) ;
+// 4. un Pont d'Azur visible (champ 32) dont la puce est à 2 cellules au plus de son corps (distance d'écran) ou dans son
+//    territoire (champ 20) : couper en travers à sa puce, de puce − 2·n à puce + 2·n (n la normale du champ 32, arrondi
+//    aux cellules), cible Azur ; le coup suivant dès qu'un jeton est libre, tant que le pont tient (sa ligne au champ 32) ;
+// 5. pont d'Azur coupé par lui tombé (sa ligne disparue) et cicatrice finie (aucune ligne du champ 28 dont la fin est à
+//    venir) : Appel d'étendue sur la cellule libre voisine du cœur d'Azur la plus proche de son corps (Choix : l'anneau
+//    de cellules à r = 1, 2… du cœur, le premier qui porte une cellule libre, et sur cet anneau la cellule de plus petite
+//    distance d'écran, puis de plus petit indice) ;
+// 6. une cellule d'Azur voisine de son cœur (à une cellule au plus, 8 voisines) au contact de son corps (une de ses 8
+//    voisines est au joueur) : mordre cette cellule (une fois par cellule) ;
+// 7. coeurAMerci, attaquant 1 (champ 28) : traiter avec l'acte de son option.
+// Le cœur d'Azur : la trame ne le marque pas ; le Scripté le lit dans ses options (`coeurAzur`, le départ de la rivale
+// dans les données du lieu, (92, 57) par défaut : la goutte bleue que l'écran montre au départ).
+import {
+  SA_ORG, SA_NUMERO, SA_TYPE, SA_X, SA_Y, SA_NX, SA_NY, SA_LARGEUR, SA_LIGNES, ME_ORG, ME_ATTAQUANT, CI_PREMIERE, CI_FIN,
+  CI_LIGNES, MC_LARGEUR, TA_NUMERO, TA_LARGEUR, TA_LIGNES, VIDE, JOUEUR, PROPRIO_LIBRE, TYPES_STRUCTURE, typeDeCode,
+} from '../lecteur-trame.js';
+import { LOIN } from '../vue-ecran.js';
+import {
+  decide, jetonsLibres, tacheProche, creerSuivi, suivreAtteintes, finDecision, centreTache, centreGisement, ligneGisement, tenu,
+  distanceBloquee, MOYENNE, RICHE,
+} from './scripte.js';
 
-/** La mémoire neuve du Scripté de Premier contact. Neutre : un objet vide (les options sont ignorées). */
-export function creerMemoireContact(options) { void options; return {}; }
+/** Azur : son numéro d'organisme ; F2 : son numéro dans le lieu ; la portée d'un Pont coupable (cinquièmes : 2 cellules). */
+export const AZUR = 2, F2 = 2, PORTEE_PONT = 10;
+/** Le cœur d'Azur par défaut (contact.json, rivales[0].depart) ; l'anneau le plus large cherché à l'étape 5. */
+export const COEUR_AZUR = Object.freeze({ x: 92, y: 57 }), ANNEAU_MAX = 16;
 
-/** La décision du Scripté de Premier contact sur la vue de la trame : remplit `sortie`, rend son nombre. Neutre : aucune. */
-export function politiqueContact(vue, distances, sortie, memoire) { void vue; void distances; void memoire; sortie.length = 0; return 0; }
+/** La mémoire neuve du Scripté de Premier contact ; options : `sort` ('devorer' par défaut), `coeurAzur`. */
+export function creerMemoireContact({ sort = 'devorer', coeurAzur = COEUR_AZUR } = {}) {
+  if (sort !== 'devorer' && sort !== 'epargner') throw new RangeError(`politiqueContact : sort « ${sort} » (devorer ou epargner)`);
+  return { sort, coeurAzur: { x: coeurAzur.x, y: coeurAzur.y }, debut: false, suivi: creerSuivi(), coupes: [], tombe: false, entree: false, mordues: [], traite: false };
+}
+
+const presentPont = (vue, id) => {
+  const T = vue.structuresAutres;
+  for (let r = 0; r < SA_LIGNES; r++) { const b = r * SA_LARGEUR; if (T[b + SA_ORG] === AZUR && T[b + SA_NUMERO] === id) return true; }
+  return false;
+};
+
+/**
+ * Remplit `sortie` (vidée d'abord) des commandes du Scripté de Premier contact pour la trame lue dans `vue`, avec
+ * `distances` la distance d'écran de ses cellules et `memoire` (creerMemoireContact) ; rend leur nombre.
+ */
+export function politiqueContact(vue, distances, sortie, memoire) {
+  sortie.length = 0;
+  if (!decide(vue.tic)) return 0;
+  const W = vue.W, H = vue.H, P = vue.proprio;
+  let libres = jetonsLibres(vue);
+  const atteintes = suivreAtteintes(vue, memoire.suivi);
+  // 1. tic 0
+  if (!memoire.debut) {
+    memoire.debut = true;
+    for (const classe of [MOYENNE, RICHE]) {
+      const t = tacheProche(vue, distances, classe, sortie, true);
+      if (t >= 0 && libres > 0) { const c = centreTache(vue, t); sortie.push({ type: 'appeler', x: c.x, y: c.y, typeAppel: 'etendue' }); libres--; }
+    }
+    return finDecision(memoire.suivi, sortie);
+  }
+  // 2. intentionAtteinte : F2 s'il n'est pas tenu
+  for (let k = 0; k < atteintes && libres > 0; k++) {
+    const g = ligneGisement(vue, F2);
+    if (g >= 0) {
+      if (tenu(vue, g)) break;
+      const c = centreGisement(vue, g); sortie.push({ type: 'appeler', x: c.x, y: c.y, typeAppel: 'gisement' }); libres--;
+      break;
+    }
+    const T = vue.taches;
+    let t = -1;
+    for (let r = 0; r < TA_LIGNES; r++) if (T[r * TA_LARGEUR + TA_NUMERO] === F2) { t = r; break; }
+    if (t < 0) break;
+    const c = centreTache(vue, t); sortie.push({ type: 'appeler', x: c.x, y: c.y, typeAppel: 'etendue' }); libres--;
+    break;
+  }
+  // 3. télégraphe d'une Morsure d'Azur : rien.
+  // 4. un Pont d'Azur à portée : couper en travers à sa puce
+  const S = vue.structuresAutres;
+  for (let r = 0; r < SA_LIGNES && libres > 0; r++) {
+    const b = r * SA_LARGEUR;
+    if (S[b + SA_ORG] !== AZUR || typeDeCode(S[b + SA_TYPE]) !== TYPES_STRUCTURE.pont) continue;
+    const x = S[b + SA_X], y = S[b + SA_Y];
+    if (!(x >= 0 && y >= 0 && x < W && y < H)) continue;
+    const proche = distanceBloquee(vue, distances, x, y) <= PORTEE_PONT || vue.territoire[y * W + x] === JOUEUR;
+    if (!proche) continue;
+    const nx = S[b + SA_NX] / 1000, ny = S[b + SA_NY] / 1000, id = S[b + SA_NUMERO];
+    sortie.push({ type: 'couper', x0: Math.round(x - 2 * nx), y0: Math.round(y - 2 * ny), x1: Math.round(x + 2 * nx), y1: Math.round(y + 2 * ny), cible: AZUR });
+    libres--;
+    if (!memoire.coupes.includes(id)) memoire.coupes.push(id);
+  }
+  // 5. le pont tombé et la cicatrice finie : un Appel au bord du cœur d'Azur
+  if (!memoire.tombe) for (const id of memoire.coupes) if (!presentPont(vue, id)) { memoire.tombe = true; break; }
+  if (memoire.tombe && !memoire.entree && libres > 0) {
+    const M = vue.mercisCicatrices;
+    let cicatrice = false;
+    for (let r = 0; r < CI_LIGNES; r++) { const b = (CI_PREMIERE + r) * MC_LARGEUR; if (M[b] !== VIDE && M[b + CI_FIN] > vue.tic) { cicatrice = true; break; } }
+    if (!cicatrice) {
+      const cx = memoire.coeurAzur.x, cy = memoire.coeurAzur.y;
+      let meilleure = -1, dM = LOIN;
+      for (let a = 1; a <= ANNEAU_MAX && meilleure < 0; a++) {
+        for (let y = cy - a; y <= cy + a; y++) for (let x = cx - a; x <= cx + a; x++) {
+          if (Math.max(Math.abs(x - cx), Math.abs(y - cy)) !== a || !(x >= 0 && y >= 0 && x < W && y < H)) continue;
+          const i = y * W + x;
+          if (P[i] !== PROPRIO_LIBRE) continue;
+          const d = distances[i];
+          if (meilleure < 0 || d < dM || (d === dM && i < meilleure)) { meilleure = i; dM = d; }
+        }
+      }
+      if (meilleure >= 0) {
+        memoire.entree = true;
+        sortie.push({ type: 'appeler', x: meilleure % W, y: (meilleure - (meilleure % W)) / W, typeAppel: 'etendue' }); libres--;
+      }
+    }
+  }
+  // 6. une voisine du cœur d'Azur au contact de son corps : mordre
+  {
+    const cx = memoire.coeurAzur.x, cy = memoire.coeurAzur.y;
+    for (let y = cy - 1; y <= cy + 1 && libres > 0; y++) for (let x = cx - 1; x <= cx + 1 && libres > 0; x++) {
+      if (!(x >= 0 && y >= 0 && x < W && y < H) || P[y * W + x] !== AZUR) continue;
+      const i = y * W + x;
+      if (memoire.mordues.includes(i)) continue;
+      let contact = false;
+      for (let v = -1; v <= 1 && !contact; v++) for (let u = -1; u <= 1; u++) {
+        const a = x + u, c = y + v;
+        if ((u !== 0 || v !== 0) && a >= 0 && c >= 0 && a < W && c < H && P[c * W + a] === JOUEUR) { contact = true; break; }
+      }
+      if (!contact) continue;
+      memoire.mordues.push(i);
+      sortie.push({ type: 'mordre', cible: AZUR, x, y }); libres--;
+    }
+  }
+  // 7. coeurAMerci, attaquant 1 : traiter
+  if (!memoire.traite) {
+    const M = vue.mercisCicatrices;
+    for (let r = 0; r < 4; r++) {
+      const b = r * MC_LARGEUR;
+      if (M[b + ME_ORG] === AZUR && M[b + ME_ATTAQUANT] === JOUEUR) { memoire.traite = true; sortie.push({ type: 'traiter', cible: AZUR, acte: memoire.sort }); break; }
+    }
+  }
+  return finDecision(memoire.suivi, sortie);
+}
