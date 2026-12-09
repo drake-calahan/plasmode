@@ -221,17 +221,19 @@ test('lieux : le plafond de l\'acte I vient des données du lieu (15 par défaut
   assert.throws(() => chargerLieu(faux, { graine: 1 }), /plafondActeI/);
 });
 
-test('lieux : La lampe, F6 numéro 6, 1 404 S, sansTache, aux distances du § 4.5 ; F1, F2, F4, F5 dans les bornes des décisions 25 et 28 ; F0 et F3 inchangés', () => {
+test('lieux : La lampe, F6 numéro 6, 1 404 S, sansTache, aux distances du § 4.5 ; F1, F2, F4, F5 dans les bornes des décisions 25 et 28 ; F0 inchangé, F3 en (57, 80) (décision 84)', () => {
   const d = lire('lampe'), G = d.gisements;
   assert.equal(G.length, 7);
   const f6 = G[6];
   assert.equal(f6.numero, 6); assert.equal(13 * f6.parCellule, 1404); assert.equal(f6.sansTache, true);
   assert.ok(f6.richesse10 >= 20 && f6.richesse10 <= 25, `richesse10 de F6 ${f6.richesse10} (20 à 25, levier 2 bis)`);
-  assert.ok(d0Segment(f6.x, f6.y, 57, 14, 57, 100) >= 20, 'F6 à au moins 20 cellules du segment départ–F3');
+  assert.ok(d0Segment(f6.x, f6.y, 57, 14, G[3].x, G[3].y) >= 20, 'F6 à au moins 20 cellules du segment départ–F3');
   for (let n = 1; n <= 5; n++) assert.ok(d0(f6.x - G[n].x, f6.y - G[n].y) >= 30, `F6 à au moins 30 cellules de F${n} (${d0(f6.x - G[n].x, f6.y - G[n].y)})`);
   assert.ok((f6.x - 57) ** 2 + (f6.y - 57) ** 2 <= 53 * 53, 'F6 dans la boîte, disque compris');
   assert.deepEqual([G[0].x, G[0].y, G[0].parCellule, G[0].richesse10, G[0].sansTache ?? false], [57, 14, 23, 15, false]);
-  assert.deepEqual([G[3].x, G[3].y, G[3].parCellule, G[3].richesse10, G[3].sansTache ?? false], [57, 100, 108, 20, false], 'F3 visible dès 0:00');
+  // Refondé à la décision 84 (a) : l'ancienne forme attendait F3 en (57, 100) (« [57, 100, 108, 20, false] ») ; F3 passe en
+  // (57, 80), à 66 cellules du départ au lieu de 86 ; sa quantité, sa richesse et sa tache visible ne changent pas.
+  assert.deepEqual([G[3].x, G[3].y, G[3].parCellule, G[3].richesse10, G[3].sansTache ?? false], [57, 80, 108, 20, false], 'F3 visible dès 0:00');
   const table = { 1: [40, 40, 715], 2: [74, 62, 715], 4: [20, 70, 91], 5: [94, 40, 91] };
   for (const [n, [x, y, q]] of Object.entries(table)) {
     const g = G[n];
