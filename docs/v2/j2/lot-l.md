@@ -1711,12 +1711,12 @@ réserve d'Azur 23 S. Scripté, graines 1 à 10.
 
 | D | F2 x | Scripté gagne | Défaites |
 |---|---|---|---|
-| 0 (dépôt) | 49 | 9 | 1 (cœur affamé, Azur prend F2) |
+| 0 (F2 déplacé seul) | 49 | 9 | 1 plus de cellule (Azur prend F2) |
 | 4 | 49 | 6 | 2 cœur tué, 2 fin datée |
 | 6 | 49 | 4 | 1 plus de cellule, 1 cœur tué, 4 fin datée |
 | 4 | 53 | 2 | 2 plus de cellule, 6 fin datée |
 | 6 | 53 | 4 | 3 plus de cellule ou de cœur, 3 fin datée |
-| 8 | 57 | 1 | 4 plus de cellule, 1 cœur tué, 4 fin datée |
+| 8 | 57 | 1 | 5 plus de cellule, 1 cœur tué, 3 fin datée |
 | 12 | 57 | 1 | 5 cœur tué, 1 plus de cellule, 3 fin datée |
 | 12 (réserve 40) | 57 | 0 | |
 | 12 (réserve 40) | 49 | 1 | |
