@@ -209,3 +209,65 @@ seul, puis la correction ; sinon la raison, avec le cahier cité.
 6. **À confirmer** (appliqués par le premier correcteur sans arbitrage écrit) : le nom `evolution.exploration` pour le
    fait 9 (défaut 7) ; la refonte de versionEtat 1 hors d'accusFlux (défaut 1) ; la cause unique de tresor-croissance et
    son critère rejoué sur les graines 1 à 3 (défaut 5).
+
+## Décision 65 (09/12) — ligne Éclaireuse et tresor-croissance
+
+Base : j2 à 0f588e2. Essais seulement : aucun fichier de src/ ni de tools/ n'est changé, donc ni le tic, ni l'état
+déclaré, ni la matière, ni l'allocation ne bougent (aucun état neuf ; déterminisme et matière portés par les essais
+existants, inchangés). Commit des essais : 2f7da40.
+
+### Ligne Éclaireuse (défaut 8)
+
+- Essai : `tests/branchements.test.mjs`, « décision 45 : largeur du front, bloc et inertie de la cellule (pointes,
+  transport) — Nappe, Filamenteuse, Éclaireuse ». Nom et ligne gardés ; seule la scène de la ligne change.
+- Ancien : `equivalence('Éclaireuse', jeu(2, 3), 40)` — place du joueur scripté (graine 7) au tic 600, où aucune
+  exploratrice n'existe (mesure du défaut 8) : « Éclaireuse : l'allèle change le tic » ne pouvait pas tenir.
+- Nouveau : `equivalenceSeule('Éclaireuse', jeu(2, 3), 40)` — place de référence sans joueur (graine 7, b = 0,15,
+  300 tics de chauffe), la fonction de l'essai voisin « … Éclaireuse, place sans joueur ». Seuil gardé : 40 tics, les
+  mêmes trois assertions (veines de l'onde couvrante = veines du jeu neuf ; corps et φ égaux ; l'allèle change le tic).
+- Mesure (sonde du bloc-notes, `sonde.mjs`) : dans cette scène, l'Éclaireuse et le sauvage diffèrent dès le 2e tic après
+  la chauffe.
+- Preuve par mutation (`nice -n 19 node --test --test-name-pattern="largeur du front" tests/branchements.test.mjs`) :
+  - vert sur le code ;
+  - M1, « le bloc de la cellule n'est pas lu » (transport.js, ligne 347 : `tA = cur2 ? 12 : 16`) : rouge, « Éclaireuse :
+    veines de l'onde couvrante = veines du jeu neuf » ;
+  - M2, « l'Éclaireuse n'a aucune valeur » (alleles.js, ligne 44 : `valeurs: {}`) : rouge, « Éclaireuse : l'allèle change
+    le tic ».
+- Limite constatée : la mutation M3, « le coût d'exploration n'est pas lu » (transport.js lignes 323 et 349, croissance.js
+  ligne 62 : 1 au lieu de `jeu[PC.coutExploration]`), laisse vertes les deux équivalences (40 et 200 tics) ; elle est prise
+  par les deux essais fabriqués du même fichier (« croissance.js — l'Éclaireuse paie la cellule née d'une exploratrice
+  2 fois… » et « transport.js — le chantier d'une exploratrice de l'Éclaireuse se remplit jusqu'au double prix… »).
+
+### tresor-croissance (défaut 15 de la seconde contre-épreuve)
+
+- Essai : `tests/tresor-croissance.test.mjs`, « tresor-croissance : Éveil avec la Poussée ouverte et demandée à chaque fin
+  de pouls, partTresor = poussee / construit ». Nom gardé.
+- Ancien : graines 1 à 3 (`for (const graine of [1, 2, 3])`, « poussées, graines 1 à 3 ≥ 1 »). Nouveau : graines 1 à 10,
+  celles de la décision 37. Seuils gardés : au plus 40 S par Poussée, du S si et seulement si une Poussée part,
+  partTresor = poussee / construit à 1e-12 dans chaque graine, au moins une Poussée en tout.
+- Mesure (`casEveil(g, { pousser: true, tics: 1200 })`) : Poussées par graine 1 à 10 : 0, 2, 2, 2, 1, 1, 0, 1, 1, 0
+  (10 en tout) ; partTresor de 0 à 0,0773.
+- Preuve par mutation : vert sur le code ; rouge sous A2 (tools/tresor-croissance.mjs, `partTresor = poussee /
+  (construit + 1)`) : « graine 2 : partTresor 0.0320… ».
+
+### npm test et npm run verifier
+
+`npm test` en huit tranches de fichiers (sonde du bloc-notes `tranche.sh` : `find tests -name "*.test.mjs" | sort`,
+133 fichiers, tranche n = fichiers d'indice ≡ n mod 8, `nice -n 19 node --test --test-reporter=tap`, de 26 à 89 s par
+tranche sous charge, charge de 1,7 à 4,1).
+
+- Avant (0f588e2) : 1 146 essais, 1 136 réussis, 10 échecs, 0 sauté, 0 à faire, 0 annulé.
+- Après (2f7da40) : 1 146 essais, 1 137 réussis, 9 échecs, 0 sauté, 0 à faire, 0 annulé.
+- Sorti : « décision 45 : largeur du front, bloc et inertie de la cellule (pointes, transport) — Nappe, Filamenteuse,
+  Éclaireuse ». Ajouté : aucun (comparaison des deux listes, `comm`).
+- Les 9 échecs qui restent :
+  - dette nommée (décision 64 d), 6 : « émergence : la coupe d'une vraie boucle est contournée, celle d'un pont ne l'est
+    pas, sur le même instantané (5 graines) » ; « émergence : famine, à +180 s, … (graines 1 à 5) » ; « émergence : famine,
+    à +180 s, … (graines 1 à 20) » ; « trésor : à deux nutriments, … (graines 1 à 3) » ; « émergence : une coupe de tronc
+    est contournée s'il existe une boucle (partie de référence, coupe à 420 s, 5 graines) » ; « émergence : l'exploration
+    sans cible reste clairsemée, graine par graine comme le prototype (boîte ronde sans joueur, 600 s ; pointes du délié
+    dégelées, delieGele = 0) » ;
+  - contact (décision 63, grille au directeur), 2 : J2-01 c ; J2-01 d ;
+  - J2-43 b, budget d'allocation (décision 66), 1.
+- `npm run verifier` : « documents : 6 actes, un épilogue, 23 lieux, tableau des actes à jour ; vérification : 165
+  fichiers, syntaxe correcte ».
