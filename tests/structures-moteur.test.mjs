@@ -311,3 +311,16 @@ test('R2 : la passe n\'alloue rien après la 300e même quand aucun compilateur 
   assert.ok(apres >= 250, `${apres} passes sans événement après la 300e`);
   assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout)`);
 });
+
+// Décision 66 du cahier du jalon 2 (§ 0.11) : le remède de la décision 60 (aucune fonction d'une fois par passe ne dépend
+// de sa propre compilation) s'étend aux fonctions que la décision nomme : preparer, tableau, evenementsReseau et
+// rangerTroncons (la passe des structures ; lot-0b.md, § 15.4, les relevait sans leur code). Même partie, mêmes drapeaux :
+// aucun des deux compilateurs n'a le droit de compiler la fonction. La passe ne doit rien allouer même alors.
+for (const f of ['preparer', 'tableau', 'evenementsReseau', 'rangerTroncons']) {
+  test(`R2 : la passe n'alloue rien après la 300e même quand aucun compilateur ne compile ${f} (décision 66)`, () => {
+    const PARTIE600 = PARTIE.replace('while (passes < 1000)', 'while (passes < 600)');
+    const { apres, nonNuls, octetsApres } = processus(PARTIE600, [`--turbo-filter=-${f}`, `--maglev-filter=-${f}`]);
+    assert.ok(apres >= 250, `${apres} passes sans événement après la 300e`);
+    assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout)`);
+  });
+}
