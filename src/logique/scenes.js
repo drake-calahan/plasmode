@@ -473,15 +473,21 @@ function tenirVeineContact(monde) {
  * (décision 52).
  * @returns {{ monde, orgs: [org1, org2] }}
  */
-export function sceneDuelMiroir({ graine = 1, bruitLongueur = 0.15, regles = {}, surcharges = {} } = {}) {
+// Option nourri (décision 66 du cahier du jalon 2, § 0.11 : J2-43 b se juge « dans une partie où le monde vit pendant
+// toute la fenêtre ») : sans commande, les deux corps meurent de faim avant le tic 7 000 ; nourrie, la scène pose 10 fois
+// la quantité du cahier sous chaque goutte (230 S par cellule au lieu de 23). Montage déclaré ; aucun état neuf.
+export const QUANTITE_GOUTTE_NOURRIE = 230;
+export function sceneDuelMiroir({ graine = 1, bruitLongueur = 0.15, regles = {}, surcharges = {}, nourri = false } = {}) {
+  if (typeof nourri !== 'boolean') throw new RangeError(`duelMiroir : nourri ${nourri} (un booléen)`);
   const monde = creerMonde({ largeur: 120, hauteur: 120, graine, nutriments: 1, bruitLongueur,
     notions: ['appel', 'cran', 'poussee', 'rendre', 'coupe', 'morsure', 'traiter'] });
   installerRegles(monde, regles);
   monde.etat.acte = 1;
   boiteRonde(monde, 59.5, 59.5, 56);
   const L = monde.L;
-  poserGisement(monde, { k: 0, x: 28, y: 60, rayon: 2, quantite: 23, richesse: 1.5, odorat: 6 });
-  poserGisement(monde, { k: 0, x: 91, y: 60, rayon: 2, quantite: 23, richesse: 1.5, odorat: 6 });
+  const qGoutte = nourri ? QUANTITE_GOUTTE_NOURRIE : 23;
+  poserGisement(monde, { k: 0, x: 28, y: 60, rayon: 2, quantite: qGoutte, richesse: 1.5, odorat: 6 });
+  poserGisement(monde, { k: 0, x: 91, y: 60, rayon: 2, quantite: qGoutte, richesse: 1.5, odorat: 6 });
   for (const [x, y] of [[40, 40], [79, 40], [40, 79], [79, 79]]) poserGisement(monde, { k: 0, x, y, rayon: 2, quantite: 55, richesse: 1.5, odorat: 6 });
   // le bloc central : un gisement d'une cellule en (58, 58), étendu aux 15 autres cellules du bloc
   const g = poserGisement(monde, { k: 0, x: 58, y: 58, rayon: 0, quantite: 88, richesse: 2, odorat: 6 }), fiche = monde.etat.gisements[g];

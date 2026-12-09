@@ -14,7 +14,9 @@
 // nutriments, menée par avancerPartie : passe des structures et écriture de la trame comprises, à chaque tic ; la trame
 // est prise puis rendue comme le ferait la vue, et --structures est sans objet) ; « contact » et « duelMiroir » (cahier du
 // jalon 2, J2-43 b) : les scènes du J2 de partie.js, menées de même par avancerPartie (structures, contacts, décisions des
-// rivales de duelMiroir et trame compris ; aucune commande du joueur).
+// rivales de duelMiroir et trame compris ; aucune commande du joueur). duelMiroir s'y joue nourri (décision 66 du cahier
+// du jalon 2 : la fenêtre de J2-43 b dans une partie où le monde vit ; sans commande, ses deux corps meurent de faim avant
+// le tic 7 000) : 10 fois la quantité du cahier sous chaque goutte (option nourri de la scène).
 // Après la chauffe, trois mesures de `tics` tics chacune :
 //   1. la partie entière (avec le joueur scripté de « partie ») : nombre de ramassages du tas (PerformanceObserver
 //      « gc »), croissance du tas et objets jeunes alloués (croissance de l'espace des objets jeunes, moins ce que coûte
@@ -111,8 +113,10 @@ if (process.argv[1] && process.argv[1].endsWith('alloc.mjs')) {
   const reference = o.scene === 'partie' || o.scene === 'explo', disque = o.scene === 'disque' || o.scene === 'contact' || o.scene === 'duelMiroir';
   const regles = o.structures ? {} : { structures: false };
   let monde, org, P = null;
+  // la source de la partie (décision 66 : duelMiroir nourri)
+  const source = () => o.scene === 'disque' ? { scene: 'disque', cellules: o.cellules, K: o.K } : o.scene === 'duelMiroir' ? { scene: 'duelMiroir', nourri: true } : { scene: o.scene };
   if (disque) {
-    P = creerPartie(o.scene === 'disque' ? { scene: 'disque', cellules: o.cellules, K: o.K } : { scene: o.scene }, { graine: o.graine });
+    P = creerPartie(source(), { graine: o.graine });
     monde = mondeDe(P); org = monde.organismes[1];
   } else ({ monde, org } = reference ? sceneReference({ graine: o.graine, regles }) : sceneGelose(o.rayon, o.scene, {}, regles));
   const j = o.scene === 'partie' ? creerJoueurPrototype(monde, org) : { tic() {} };
@@ -154,16 +158,24 @@ if (process.argv[1] && process.argv[1].endsWith('alloc.mjs')) {
   // structures (cahier § 7.2 ; jugé sur 5 000 tics après 2 000 de chauffe).
   let rejeu = null;
   if (disque) {
-    const Q = creerPartie(o.scene === 'disque' ? { scene: 'disque', cellules: o.cellules, K: o.K } : { scene: o.scene }, { graine: o.graine });
+    const Q = creerPartie(source(), { graine: o.graine }), mQ = mondeDe(Q);
     evenements(Q);
     const unTic = () => { avancerPartie(Q, 1, AU_DELA); const b = prendreTrame(Q); if (b !== null) rendreTrame(Q, b.buffer); return evenements(Q); };
     for (let t = 0; t < o.chauffe; t++) unTic();
-    rejeu = { corps: 0, structures: 0 };
-    for (let t = 0; t < o.tics; t++) for (const ev of unTic()) { if (ev.type === 'structure') rejeu.structures++; else rejeu.corps++; }
+    rejeu = { corps: 0, structures: 0, tranches: [] };
+    // la vie de la fenêtre (décision 66) : naissances et morts de tous les organismes par tranche de 1 000 tics, et les
+    // cellules de chaque organisme à la fin de la fenêtre
+    const vie = () => { let nees = 0, mortes = 0; for (const x of mQ.organismes) if (x) { nees += x.etat.nees; mortes += x.etat.mortes; } return [nees, mortes]; };
+    let v0 = vie(), t0 = mQ.tic;
+    for (let t = 0; t < o.tics; t++) {
+      for (const ev of unTic()) { if (ev.type === 'structure') rejeu.structures++; else rejeu.corps++; }
+      if ((t + 1) % 1000 === 0 || t + 1 === o.tics) { const v1 = vie(); rejeu.tranches.push(`${t0}–${mQ.tic} : ${v1[0] - v0[0]} naissances, ${v1[1] - v0[1]} morts`); v0 = v1; t0 = mQ.tic; }
+    }
+    rejeu.fin = mQ.tic; rejeu.cellules = mQ.organismes.filter(x => x).map(x => x.n);
     rejeu.seuil = 16384 + 100 * rejeu.corps + 1024 * rejeu.structures;
   }
   const sansGc = globalThis.gc ? '' : ' (sans --expose-gc : un ramassage commencé pendant la chauffe peut finir dans la mesure)';
-  console.log(`scène ${o.scene}${disque ? `${o.scene === 'disque' ? ` de ${o.cellules} cellules à K = ${o.K}` : ''} (graine ${o.graine}, partie.js : structures et trame comprises)` : reference ? ' (graine ' + o.graine + ')' : ' de rayon ' + o.rayon} ; après ${o.chauffe} tics de chauffe, ${o.tics} tics par mesure : de ${nMin} à ${nMax} cellules ; ` +
+  console.log(`scène ${o.scene}${o.scene === 'duelMiroir' ? ' nourri' : ''}${disque ? `${o.scene === 'disque' ? ` de ${o.cellules} cellules à K = ${o.K}` : ''} (graine ${o.graine}, partie.js : structures et trame comprises)` : reference ? ' (graine ' + o.graine + ')' : ' de rayon ' + o.rayon} ; après ${o.chauffe} tics de chauffe, ${o.tics} tics par mesure : de ${nMin} à ${nMax} cellules ; ` +
     `mesure 1 : ${ecart(cR0, cR1)} ; mesure 2 : ${ecart(cS0, cS1)}${e ? ' ; mesure 3 : ' + ecart(c2, c3) : ''}`);
   console.log(`1. la partie entière${o.scene === 'partie' ? ' (joueur scripté compris)' : ''} : ramassages du tas : ${r.ramassages} ; tas : ${r.tas >= 0 ? '+' : ''}${r.tas} octets${sansGc} ; ` +
     `objets jeunes : ${r.nouveaux} octets`);
@@ -172,6 +184,7 @@ if (process.argv[1] && process.argv[1].endsWith('alloc.mjs')) {
     const juge = o.chauffe === 2000 && o.tics === 5000;
     console.log(`   événements du tic seul (rejeu) : ${rejeu.corps} du corps, ${rejeu.structures} des structures ; seuil (J2-43 b) : ${rejeu.seuil} octets ; ` +
       (juge ? `${s.nouveaux <= rejeu.seuil && s.ramassages === 0 ? 'tenu' : 'manqué'} (${s.nouveaux} octets, ${s.ramassages} ramassage)` : 'non jugé (le cahier le juge à --chauffe 2000 --tics 5000)'));
+    console.log(`   vie de la fenêtre (rejeu) : ${rejeu.tranches.join(' ; ')} ; cellules au tic ${rejeu.fin} : ${rejeu.cellules.join(', ')}`);
   }
   if (!e) process.exit(0);
   console.log(`3. profil (joueur scripté compris, code optimisé compris) : alloué pendant le tic : ${(e.tic / o.tics).toFixed(1)} octets par tic (${e.tic} octets échantillonnés) ; par tout src/logique/ (joueur scripté compris) : ${(e.logique / o.tics).toFixed(1)} ; par tout le processus, profil compris : ${(e.total / o.tics).toFixed(1)}`);

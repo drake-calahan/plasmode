@@ -93,7 +93,9 @@ function construire(source, graine, bruitLongueur) {
       monde = sceneContact({ graine: g, bruitLongueur: bruitLongueur ?? 0.15, paroi, morsure, veine: veine ?? null, miroir: miroir === true }).monde;
       break;
     }
-    case 'duelMiroir': monde = sceneDuelMiroir({ graine: g, bruitLongueur: bruitLongueur ?? 0.15 }).monde; break;
+    // option nourri (décision 66 : la fenêtre de J2-43 b dans un monde qui vit) : 10 fois la quantité du cahier sous
+    // chaque goutte
+    case 'duelMiroir': monde = sceneDuelMiroir({ graine: g, bruitLongueur: bruitLongueur ?? 0.15, nourri: source.nourri ?? false }).monde; break;
     default: throw new RangeError(`partie : scène inconnue « ${scene} »`);
   }
   // toutes les scènes de partie : acte I (II pour suiteActeII), sans fin datée ni objectif, sauf l'Ouvrage (seules les
