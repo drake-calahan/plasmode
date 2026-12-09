@@ -271,3 +271,161 @@ tranche sous charge, charge de 1,7 à 4,1).
   - J2-43 b, budget d'allocation (décision 66), 1.
 - `npm run verifier` : « documents : 6 actes, un épilogue, 23 lieux, tableau des actes à jour ; vérification : 165
   fichiers, syntaxe correcte ».
+
+## Décision 66 (09/12) — J2-43 b dans un monde vivant, remède de la décision 60 étendu
+
+Base : j2 à 29a0c22. Deux agents se sont suivis : le premier, arrêté par le redémarrage de la machine, a commis les
+essais et le montage (5383745, cb92e2c, b80c38d, aa7a9dc) et laissé le code non commis ; le second a relu ce code, l'a
+gardé tel quel, l'a commis (67747f9), puis a corrigé une régression qu'il portait (b8c926e) et refondu le relevé du tas
+de la sonde d'alloc-rares (b8e631c). **Toutes les mesures sont sous charge** (machine de 4 cœurs partagée avec d'autres
+agents, `nice -n 19`, charge relevée à `/proc/loadavg` à 1 minute) ; aucun temps n'a valeur de verdict.
+
+### Commits
+
+- 5383745 (essais) : `tests/contact.test.mjs`, option nourri de duelMiroir ; `tests/perf-j2.test.mjs`, « J2-43 b
+  (décision 66) : le monde vit pendant toute la fenêtre du tic seul — naissances et morts dans chaque tranche de 1 000
+  tics, chaque organisme vivant au tic 7 000 (contact ; duelMiroir nourri) ». Vus en échec (ligne de vie absente ;
+  gisement sous goutte 299 au lieu de 2 990).
+- cb92e2c (montage) : option `nourri` de sceneDuelMiroir (230 S par cellule sous chaque goutte au lieu de 23, refus hors
+  booléen, aucun état neuf), passée par `creerPartie({ scene: 'duelMiroir', nourri: true })` ; tools/alloc.mjs joue
+  duelMiroir nourri et publie la vie de la fenêtre (rejeu).
+- b80c38d (essais) : `tests/alloc-rares.test.mjs` (neuf, 8 essais : étape des gisements sur contact, croissance sur
+  duelMiroir nourri, sans drapeau et sous `--turbo-filter=-f --maglev-filter=-f` pour recompterGisement,
+  releverGisements, gagnant, arbitrageNaissance, revelerAutour, annoncerGisement) ; `tests/structures-moteur.test.mjs`,
+  4 essais R2 neufs (preparer, tableau, evenementsReseau, rangerTroncons). Vus en échec 12 sur 12.
+- aa7a9dc (essais) : `tests/chauffe-corps.test.mjs`, « chauffe du corps : le tic entier tourne au moins 1 500 tics sur
+  deux corps qui croissent (rodage du tic, décision 66) » (vu en échec : « tics du rodage : undefined ») ; première
+  refonte du montage d'alloc-rares (l'étape est mesurée dès le premier tic, comptée à partir du 2 001e).
+- 67747f9 (code, écrit par le premier agent, relu et commis par le second) — détail plus bas.
+- b8e631c (essai refondu) : seconde refonte du relevé du tas d'alloc-rares — détail plus bas.
+- b8c926e (correction) : `src/logique/sol.js`, le drapeau `travail.dijkstraRev` reposé après chaque restauration.
+
+### Le code (67747f9, b8c926e)
+
+Remède de la décision 60 (« aucune fonction d'une fois par seconde ou par passe ne dépend de sa compilation »), étendu aux
+fonctions que la décision 66 nomme, et aux fonctions d'une fois par naissance que la mesure a montrées :
+- **Étape des gisements** (sol.js) : recompterGisement ne manipule plus que des entiers ; la somme des réserves, son
+  écriture dans `fiche.reste` et le drapeau « vide » passent par `ajouterReserve`, appelée pour chaque cellule de chaque
+  gisement (compilée tôt), sur les tampons `travail.sommeGisement` et `travail.videGisement` ; même somme, même ordre.
+  revelerAutour lit le drapeau entier `travail.dijkstraRev` (posé à l'installation et, depuis b8c926e, après chaque
+  restauration) au lieu du décimal bruitLongueur.
+- **Croissance** (croissance.js, contact.js) : `gagnant` ne lit que des entiers (une cellule demandée a sa pointe,
+  `quiDemande ≥ 0`) ; la naissance disputée (§ 3.10.1, EGALITE_NAISSANCE) est jugée à chaque demande dans le corps de
+  `demander`, sur l'état courant des demandes (la dernière demande d'une cellule laisse le verdict de l'état final), dans
+  le tampon `travail.disputeNaissance` ; `arbitrageNaissance`, appelée par naissance avec o2 = 0 (seul appelant :
+  naissances), ne lit plus que ce drapeau. Même règle.
+- **Passe des structures** : preparer, tableau, evenementsReseau et rangerTroncons ne lisent ni ne calculent aucun
+  décimal. L'état est lu par mots (`entierEtat`, et `entierSigneEtat`, `negatifEtat` neufs dans structures/etat.js) ; les
+  décimaux sont confiés aux primitives de `structures/decimaux.js` (neuf : copies, quotients, comparaisons ; mêmes
+  opérations dans le même ordre, valeurs identiques au bit près) ; tampons préalloués `X.flux`, `X.seuils`,
+  `X.debitTroncon` (travail.js). Les seuils de la passe à l'échelle du Dmax sont écrits par `noterCellule` (une fois par
+  cellule de l'organisme) ou `seuilsOrganisme` (organisme sans cellule).
+- **Chauffe** (chauffe-corps.js) : rodage du tic, 2 250 tics de la scène duelMiroir nourrie (graine 2), structures
+  comprises, une fois par processus ; `chauffeCorps()` rend `rodageTics`, `rodageNaissances`, `rodagePasses`. Il est
+  porteur : sans lui (appel mis en commentaire, sonde du bloc-notes), duelMiroir nourri manque le budget (44 416 et
+  46 264 octets pour 41 940, deux lancers) ; avec lui, il le tient (ci-dessous). Coût : première `creerPartie` d'un
+  processus 2 418 ms contre 1 857 ms à aa7a9dc (une mesure chacune, sous charge).
+
+Aucun état neuf : tout ce qui est ajouté vit dans `monde.travail` ou le travail de la passe (tampons recalculés, jamais
+sauvegardés) ; l'essai de l'option nourri garde les clés de `monde.etat` et `monde.etatJ2`. Déterminisme et matière :
+portés par les essais existants (empreintes, journaux rejoués, matiere-acte1), tous verts dans la suite d'après hors de la
+liste ci-dessous.
+
+**Régression trouvée et corrigée (b8c926e).** Le drapeau `dijkstraRev`, posé seulement à l'installation, gardait le
+bruitLongueur du monde neuf quand `restaurer` reprenait celui de l'instantané. L'essai existant « longueurs :
+déterminisme (mêmes empreintes), instantané restauré dans un monde d'une autre graine et sans bruit » l'a pris dans la
+suite d'après à 67747f9 (empreinte 4215382608 au lieu de 1747735335) ; vert après la correction (4 sur 4 dans
+tests/longueurs.test.mjs).
+
+### Essai refondu : relevé du tas d'alloc-rares (b8e631c)
+
+- Essais : les 8 de `tests/alloc-rares.test.mjs`, noms, fenêtre, drapeaux des compilateurs et attendus gardés.
+- Ancien relevé : `process.memoryUsage().heapUsed`, qui alloue l'objet rendu à chaque lecture. Sous charge, à 67747f9,
+  les trois essais des gisements tombaient de temps en temps à une seconde sur 300, par 8 à 72 octets (série du
+  bloc-notes `gis.sh`, 15 reprises avec `npm test` en boucle dans une autre copie, charge 3,1 à 7,2 : 7 échecs sur 45
+  essais ; un aussi dans la suite d'après, « 1 secondes sur 300 allouent (16 octets en tout) »).
+- Cause mesurée (sondes du bloc-notes) : le bruit du relevé, non l'étape. Un témoin vide, mesuré de même à côté de
+  l'étape, montre la même signature (20 processus en parallèle : 2 secondes du témoin, 3 de l'étape) ; 8 octets n'est la
+  taille d'aucun objet (node 22 sans compression des pointeurs : le plus petit fait 16 octets) ; lu par espace
+  (`v8.getHeapSpaceStatistics`), le témoin et l'étape montrent des écarts de new_space positifs et négatifs de même
+  ampleur (−120 à +120 octets) ; aucune compilation, désoptimisation ni ramassage dans la seconde fautive
+  (`--trace-opt --trace-deopt --trace-gc`, `--single-threaded`).
+- Nouveau relevé : la même grandeur (used_heap_size) lue dans le tampon des statistiques du tas de node
+  (`internalBinding('v8').updateHeapStatisticsBuffer`, drapeau `--expose-internals`), par mots de 16 bits, sans aucune
+  allocation (exact contre le tampon lu directement, 1 000 lectures). Sonde du bloc-notes : 20 processus en parallèle,
+  charge 15 : 0 seconde non nulle, pour l'étape comme pour le témoin.
+- Preuve par mutation : sur le code de b80c38d (avant le remède), le nouveau montage est rouge 8 sur 8 (gisements
+  71 secondes sur 300, 29 536 octets ; 300 sur 300 sous recompterGisement, 124 800 octets ; 71 sous releverGisements ;
+  croissance 307 tics sur 2 998, 46 064 octets, 325 naissances, sous chacun des cinq drapeaux) ; vert 8 sur 8 à la tête.
+- Les essais R2 de structures-moteur gardent leur relevé (`process.memoryUsage`) : la série R2 ci-dessous ne les montre
+  pas en défaut.
+
+### J2-43 b mesuré (sous charge)
+
+Commande : `nice -n 19 node --expose-gc tools/alloc.mjs --scene contact|duelMiroir --chauffe 2000 --tics 5000 --profil 0`
+(duelMiroir s'y joue nourri ; fenêtre des tics 2 000 à 7 000).
+- contact : à 67747f9, 5 696 à 7 192 octets (5 lancers, charge 3,8 à 8,9) ; à b8c926e, 4 960 à 7 120 (3 lancers, charge
+  jusqu'à 8) ; seuil 16 384 ; 0 ramassage. Vie de la fenêtre : 6 à 11 naissances et 8 à 10 morts par tranche de 1 000
+  tics, 49 et 59 cellules au tic 7 000.
+- duelMiroir nourri : à 67747f9, 23 368 à 28 864 octets (5 lancers) ; à b8c926e, 21 952 à 26 344 (3 lancers) ; seuil
+  41 940 (61 événements du corps, 19 des structures) ; 0 ramassage. Vie : 91 à 118 naissances et 88 à 129 morts par
+  tranche, 92 et 98 cellules au tic 7 000.
+- Avant le remède (29a0c22, rapport précédent) : contact 46 504 octets pour 16 384 ; duelMiroir 55 048 pour 40 992.
+- Désoptimisations après le 1 000e tic (« J2-43 b : aucune désoptimisation après le 1 000e tic sur les scènes contact et
+  duelMiroir (6 000 tics) ») : essai vert dans les deux suites d'après.
+
+### Série R2 rejouée deux fois (décision 66)
+
+Sonde du bloc-notes `r2.sh` : à chaque reprise, les huit essais d'allocation de `tests/structures-moteur.test.mjs`
+(« une partie neuve… », et « … quand aucun compilateur ne compile » isthmes, cheminsChanges, noyaux, preparer, tableau,
+evenementsReseau, rangerTroncons), `nice -n 19 node --test --test-name-pattern=…`, pendant que `npm test` tourne en
+boucle (`nice -n 19`) dans une autre copie de la même tête ; charge relevée au début de chaque reprise.
+- Série 1 (b8c926e) : **30 reprises sur 30 sans échec** (240 essais sur 240), charge 4,79 à 14,73 (une seconde boucle de
+  charge, `gis.sh`, a tourné pendant ses 15 premières reprises).
+- Série 2 (b8c926e) : **30 reprises sur 30 sans échec** (240 essais sur 240), charge 4,37 à 28,11.
+- En plus, la sonde `gis.sh` (les 8 essais d'alloc-rares, nouveau relevé, `npm test` en boucle à côté) : 15 reprises sur
+  15 sans échec (120 essais), charge 5,21 à 14,52.
+
+### npm test et npm run verifier
+
+`npm test` en tranches de fichiers (`find tests -name "*.test.mjs" | sort`, 136 fichiers ; tranche n = fichiers d'indice
+≡ n modulo 8, 12 ou 16 ; `nice -n 19 node --test --test-reporter=tap`), sondes du bloc-notes `tranche.sh`,
+`tranche12.sh`, `trancheM.sh` et `bilan.sh` (totaux et noms des « not ok »).
+- Avant (aa7a9dc, code de la décision 66 non commis ; 8 tranches de 69 à 198 s, charge 3,2 à 8,9) : 1 161 essais,
+  1 139 réussis, **22 échecs**, 0 sauté, 0 à faire, 0 annulé. Les 9 de la fin du rapport précédent, et les 13 essais
+  neufs de la décision 66 (rouges avant leur code) : les 8 d'alloc-rares, les 4 R2 de preparer, tableau,
+  evenementsReseau et rangerTroncons, et le rodage de chauffe-corps.
+- Intermédiaire (67747f9 ; 12 tranches de 38 à 155 s) : 1 161 essais, 10 échecs ; ajouté par rapport à avant : « longueurs :
+  déterminisme… » (corrigé par b8c926e) ; et l'essai des gisements d'alloc-rares tombé une fois (relevé refondu par
+  b8e631c).
+- Après (b8c926e ; 16 tranches de 17 à 210 s, charge 5,6 à 9,8) : 1 161 essais, 1 152 réussis, **9 échecs**, 0 sauté,
+  0 à faire, 0 annulé. Sortis : les 13 essais neufs et « J2-43 b : le tic seul tient son budget d'allocation sur les
+  scènes contact et duelMiroir ». Les 9 :
+  - dette nommée (décision 64 d), 6 : les quatre du J1 (coupe d'une vraie boucle contournée, 5 graines ; famine graines 1
+    à 5 ; famine graines 1 à 20 ; trésor à deux nutriments), coupe de tronc contournée (5 graines), exploration
+    clairsemée ;
+  - contact (décision 63, grille au directeur), 2 : J2-01 c ; J2-01 d ;
+  - **1 intermittent, hors de mon point :** « allocations avec la passe des structures : sur 5 000 tics après 2 000 de
+    chauffe, aucun ramassage, et le tic seul alloue moins de 16 Ko hors de ses événements (partie graine 1, exploration
+    graine 8) » (tests/tic.test.mjs) : une fois, « explo graine 8 : 18584 octets pour 3 événements, dont 0 des structures
+    (seuil 16684) ». Vert dans les suites d'avant et intermédiaire, puis 3 fois sur 3 (tests/tic.test.mjs seul, charge 6,4
+    à 8,6). Mesure de l'essai rejouée 24 fois à la tête et 24 fois à 29a0c22 (`tools/alloc.mjs --scene explo --graine 8
+    --chauffe 2000 --tics 5000 --profil 0 --structures`, 6 à la fois, sous charge) : tête de 424 à 3 608 octets, 29a0c22
+    de 1 552 à 3 856 ; aucun lancer près du seuil. Cause non trouvée ; il mesure par process.memoryUsage, comme l'ancien
+    relevé d'alloc-rares (au directeur, ci-dessous).
+- `npm run verifier` : « documents : 6 actes, un épilogue, 23 lieux, tableau des actes à jour ; vérification : 166
+  fichiers, syntaxe correcte ».
+- Une tranche a dépassé 3 minutes dans la suite d'avant (198 s) et dans celle d'après (210 s), sous une charge que mes
+  propres séries augmentaient ; aucune commande n'a été coupée.
+
+### Au directeur
+
+1. **L'essai intermittent de tic.test.mjs** (ci-dessus) : vu une fois sur trois suites et sur 27 rejeux. Proposition :
+   lui donner le relevé du tas sans allocation de b8e631c (même grandeur, même seuil), refonte de montage citée, au même
+   titre que la mesure de tools/alloc.mjs qu'il lit ; sinon le garder et le surveiller à la prochaine contre-épreuve.
+2. **Le relevé du tas par `internalBinding`** demande `--expose-internals` (API interne de node, stable en Node 22, non
+   garantie d'une version à l'autre). Proposition : l'accepter pour les sondes d'essai (aucune dans src/), avec repli à
+   écrire si une version de node la retire.
+3. **Le rodage de la chauffe** (2 250 tics, environ 0,5 s de plus au premier `creerPartie` de chaque processus, mesure
+   unique sous charge) est porteur pour duelMiroir nourri. Proposition : le garder ; le cahier (décision 66) admet « la
+   chauffe » comme remède.
