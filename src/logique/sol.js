@@ -234,7 +234,10 @@ function installerRevelation(monde) {
   T.seauxRev = Array.from({ length: 8 }, () => new Int32Array(N)); T.tailleRev = new Int32Array(8);
   T.gisRev = new Int32Array(N);                    // gisements rencontrés qui ne sont pas encore révélés (doublons permis)
   T.nRev = new Int32Array(2);                      // taille du tas, cellules touchées
-  T.dijkstraRev = monde.bruitLongueur > 0 ? 1 : 0; // Dijkstra (b > 0) ou Dial (b = 0) : bruitLongueur est fixé à la création du monde
+  // Dijkstra (b > 0) ou Dial (b = 0) : drapeau entier de bruitLongueur, posé à la création du monde et reposé après chaque
+  // restauration (restaurer reprend le bruitLongueur de l'instantané)
+  T.dijkstraRev = monde.bruitLongueur > 0 ? 1 : 0;
+  apresRestauration(monde, m => { m.travail.dijkstraRev = m.bruitLongueur > 0 ? 1 : 0; });
   aLaNaissance(monde, revelerAutour);
 }
 
