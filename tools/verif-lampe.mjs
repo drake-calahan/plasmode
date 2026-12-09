@@ -274,7 +274,8 @@ export function jouerLampe({ graine, variante, donnees = DONNEES_BASE, lieu = nu
 // --------------------------------------------------------------------------------------------- verdict d'un essai
 
 /** Le score de lieu du § 2.1 : 1 + (fin − t_v)/fin pour une victoire au tic t_v, sinon l'avancement final. */
-export function scoreLieu(l, fin = FIN) { return l.ticGagne !== null && l.ticGagne !== undefined ? 1 + (fin - l.ticGagne) / fin : l.avancement; }
+// décision 77 (c) : un lieu non gagné est borné à 0,999 (goal() peut rendre l'avancement 1 sans victoire)
+export function scoreLieu(l, fin = FIN) { return l.ticGagne !== null && l.ticGagne !== undefined ? 1 + (fin - l.ticGagne) / fin : Math.min(l.avancement, 0.999); }
 
 // somme compensée (Neumaier) : la moyenne de valeurs égales leur est égale
 function somme(v) {
