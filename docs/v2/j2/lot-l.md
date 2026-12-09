@@ -632,3 +632,142 @@ Même méthode que les tâches 0 à 2 (copie extraite du commit par `git archive
 6. **« Dévorée » par porteePartie** (partie.js, 0a) : Azur sans cellule et touchée ; une Azur morte sans avoir touché le
    joueur ne compterait pas, alors que la page du jour 5 compte toute Azur sans cellule vivante. Proposition : garder
    (la merci, donc Dévorer, suppose le contact).
+
+## Tâche 4 (09/12) : automates expert, inerte, aléatoire et naïf (§ 7.7, tâche 4)
+
+Point de départ : j2 à 3009596 (fin de la tâche 3). Portée : la tâche 4 du § 7.7 seule (expert.test.mjs, inerte ; puis
+expert.js, inerte.js ; les constantes ; le coût d'une décision, J2-43 g), plus, pour J2-80 (§ 0.8, décision 36),
+l'aléatoire et le naïf. Aucune batterie n'est jouée ici.
+
+### Ce qui est fait
+
+| Point | État | Commit |
+|---|---|---|
+| Essais d'abord : tests/expert.test.mjs (17 essais), tests/gradient.test.mjs (5 essais), l'aide du relevé (tests/aides/releve.mjs) ; souches neutres | vus en échec (21 sur 22 ; l'essai de l'aide du relevé passe seul), commis avant le code | 7eda1a4 |
+| Montage de quatre essais corrigé avant le code (voir Écarts, 1) | assertions et seuils inchangés | a26d9eb |
+| expert.js (§ 2.2), inerte.js, aleatoire.js, naif.js | **fait** | e07d6b5 |
+| Lectures des objectifs et des estimateurs réordonnées : rien de caché n'est lu (voir Écarts, 2 et 3) | **fait** | e07d6b5 |
+| Coût d'une décision de l'expert (J2-43 g) : d_r une fois par décision ; tools/perf.mjs --expert | **mesuré sous charge** (hors fenêtre P12) | 0d08e2f |
+| Constantes de l'expert publiées (CONSTANTES_EXPERT) | **publiées**, aucun réglage fait (aucune batterie jouée) | e07d6b5 |
+
+### Fichiers et API
+
+- `src/jeu/automates/expert.js` (la souche, réécrite) :
+  - `CONSTANTES_EXPERT` (gelé) : horizon 10, candidatsMax 64, rendreMax 8, mordreMax 8, poidsAvancement 1 000,
+    prixJeton 5, prixHumeur 3, humeurCoupe 3, humeurMorsure 2, verrouPouls 1, periode 60.
+  - `candidatsExpert(monde, o, options)` → liste neuve de `{ code, cible, acte, commande, est, force, V, dA, dR, dE,
+    prix }`, rien (code 0, commande null) en tête, puis rangée par (code de commande, indice de cible, acte), au plus 64.
+  - `evaluerExpert(monde, o, options)` → la même liste, V = 1 000 × dA + dR − dE − prix (−Infinity : pas jouable ;
+    +Infinity : le retour du cran bloqué) ; d_r calculée une fois (session des estimateurs, fermée à la fin).
+  - `choisirExpert(liste)` → le rang du meilleur par (V décroissant, code, indice de cible, acte : Dévorer avant Épargner).
+  - `deciderExpert(monde, o, options)` → la commande choisie ou null.
+  - `creerExpert(o, options)` → `{ nom: 'expert', o, options, derniereDecision, jouer(partie), avant(), apres(partie) }` :
+    une décision à chaque fin de pouls (monde.tic ≡ 0 mod 60, tic > 0), soumise par soumettreAutomate (effet au tic
+    suivant, hors du journal du joueur) ; rien quand la partie n'est plus en cours ou que la pioche est ouverte.
+  - Options : `horizon` (entier ≥ 1 ; 1 : le novice), `cranBloque` (une valeur du cran), `objectif` (objet d'objectif ;
+    `{ type: 'duel' }` pour duelMiroir), `sort` ('devorer' ou 'epargner') ; RangeError sinon.
+- `src/jeu/automates/inerte.js` : `creerInerte()` → `{ nom: 'inerte', derniereDecision: null, jouer() → null, avant(),
+  apres() }`.
+- `src/jeu/automates/aleatoire.js` (neuf) : `GESTE_ALEATOIRE = 100` ; `ciblesVisibles(monde, o)` → `[{ x, y,
+  typeAppel }]` (centres des gisements révélés non vides, puis centres des taches visibles) ; `creerAleatoire(o, {
+  graine })` (graine entière ≥ 1, RangeError sinon) : un geste aux tics 0 (dans avant), 100, 200…, un Appel sur la cible
+  `hache(tic / 100, graine) mod n`, ou, sans jeton libre, remplacer de l'épingle d'Appel la plus ancienne ;
+  `derniereDecision` : `{ tic, commande, cibles }`.
+- `src/jeu/automates/naif.js` (neuf) : `cibleNaif(monde, o)` → l'Appel du plus proche gisement visible (distance de
+  chanfrein depuis les cellules de o) ou null ; `creerNaif(o)` : une décision par fin de pouls, Appels seulement.
+- `src/logique/lieux/objectifs.js` : `gisementVu` et `avancementDuelVu` (internes) ; distanceA, tenuVivant,
+  estimerCoupe réordonnés ou restreints aux cellules révélées (voir Écarts, 2).
+- `src/logique/rivales/estimateurs.js` : conditions réordonnées (révélé d'abord), même résultat (voir Écarts, 3).
+- `tools/perf.mjs` : `--expert azur|joueur` (scène dessinée de --rivale) et `--expert contact|duelMiroir` (partie).
+- `tests/expert.test.mjs`, `tests/gradient.test.mjs`, `tests/aides/releve.mjs` (neufs). `enveloppe(monde, o)` →
+  `{ monde, cachees }` : une vue du monde (Proxy) qui relève chaque lecture, par indice de cellule, d'un champ par
+  cellule (proprio, m, sat, tissu, contactN, territoire, ne, gisement, phi, provision, reserve, richesse, D, entaillee)
+  en une cellule non révélée à o et hors mur (le sol d'un gisement révélé est permis).
+
+Aucun état neuf du monde : la décision ne change ni l'empreinte ni l'instantané (essai 15) ; les automates jouent hors
+du tic (aucune allocation ajoutée au tic) ; matière : la décision n'écrit rien dans le monde.
+
+### Essais vus en échec
+
+À 7eda1a4 (essais et souches neutres) : **21 échecs sur 22** (17 de l'expert et de l'inerte moins l'essai de l'aide du
+relevé, qui passe seul ; 5 de gradient.test.mjs). Commandes : `timeout 175 nice -n 19 node --test
+tests/expert.test.mjs` et `… tests/gradient.test.mjs`.
+
+Après (0d08e2f) : expert.test.mjs **17 sur 17** (16 s), gradient.test.mjs **5 sur 5** (6 s) ; estimateurs 12 sur 12,
+rivale 27 sur 27, objectifs 21 sur 21, frontiere 14 sur 14, azur 8 sur 8, perf-j2 10 sur 10 (mêmes commandes).
+
+### Critères
+
+| Critère | Valeur | Intervalle | Charge | Commande |
+|---|---|---|---|---|
+| Candidats ≤ 64 dans l'ordre (§ 2.2) | rien en tête ; codes croissants, indices croissants ; 80 gisements révélés → 64 | égalité | — | essais 1 à 3 |
+| Valeur V et départage | V d'un Appel à 13 cellules égal à la formule (ΔR = 6·1,5·(10 − 13/3), ΔE = 3·0,6·13, prix = 5·13/3) ; novice ; deux traiter de même V : Dévorer d'abord ; rien avant un réglage nul ; deux Appels égaux : le plus petit indice | 1e-9 | — | essais 4 à 7 |
+| Options horizon, cranBloque, objectif, sort | comme le § 2.2 | égalité | — | essais 5, 8 à 10 |
+| Aucune lecture de cellule non révélée | 0 lecture relevée : état fabriqué ; Le détour, Premier contact, La lampe à chaque fin de pouls (tous les 300 tics) jusqu'au tic 1 200 ; mêmes valeurs qu'à découvert | 0 | — | essais 11 à 13 |
+| Jouer, état neuf, déterminisme | décisions aux tics 60, 120… 1 200, aucune ailleurs ; même empreinte au tic 1 200 sur deux parties | égalité | — | essais 14, 15 |
+| J2-03, essai miroir | sur duelMiroir (b = 0) miroir, 3 états : commandes images par x ↔ 119 − x, au moins une non nulle | égalité | — | essai 16 |
+| Inerte | aucune commande, aucun refus ; perd Le détour, Premier contact, La lampe | égalité | — | essai 17 |
+| J2-80 : aléatoire | gestes aux tics 0, 100… 1 000 ; Appels ou remplacer sur une cible visible ; même graine, même partie ; autre graine, autres gestes ; aucune lecture cachée | égalité | — | gradient, essais 1 à 3 |
+| J2-80 : naïf | F2 (tenu en partie) puis F3, puis rien sans jeton ; Appels seulement, à chaque fin de pouls, sur Le détour et La lampe ; aucune lecture cachée | égalité | — | gradient, essais 4, 5 |
+| **J2-43 g**, scène dessinée, l'expert joue Azur (5 000 cellules, contre un joueur de 2 000, 37 Ponts dont 20 vus, 38 candidats : 22 Appels, 7 réglages, 8 Morsures) | moyenne **2,00 ms**, p99 2,60, pire **3,45 ms** (90 décisions × 3) ; avant la session des estimateurs : moyenne 23,35, pire 36,24 | ≤ 5 ms en moyenne, ≤ 20 ms au pire | **sous charge**, hors fenêtre P12 (décision 67) : charge 0,82 à 0,83 | `nice -n 19 node tools/perf.mjs --expert azur --decisions 100 --executions 3` |
+| J2-43 g, même scène, l'expert joue le joueur (2 000 cellules, 24 candidats) | moyenne 1,63 ms, p99 2,05, pire 2,25 | idem | sous charge : 0,82 | `nice -n 19 node tools/perf.mjs --expert joueur --decisions 60 --executions 3` |
+| J2-43 g, Premier contact (l'expert joue le joueur, 7 200 tics, 120 décisions) | moyenne 2,07 ms, p99 2,82, pire 2,91 ; corps de 40 à **324** cellules (5 000 non atteint) | idem | sous charge : 0,42 à 0,85 | `nice -n 19 node tools/perf.mjs --expert contact --executions 3` |
+| J2-43 g, duelMiroir nourri (objectif duel, 6 000 tics, 100 décisions) | moyenne 2,36 ms, p99 3,39, pire 3,50 ; corps de 25 à **486** cellules | idem | sous charge : 0,85 à 0,89 | `nice -n 19 node tools/perf.mjs --expert duelMiroir --executions 3` |
+
+Le verdict de J2-43 g reste au banc (fenêtre P12) : ces valeurs sont sous le seuil, mais sous charge.
+
+### npm test et npm run verifier
+
+Même méthode que les tâches 0 à 3 (copie extraite du commit par `git archive <sha> | tar -x` ; `nice -n 19 node --test
+--test-reporter=tap` par tranche, les fichiers de rang ≡ n modulo le nombre de tranches, deux tranches à la fois, chacune
+sous `timeout 175` ; les échecs sont les lignes `^not ok` des sorties, sans numéro, triées).
+
+- **Avant** (3009596, 40 tranches, charge de 0,28 à 3,44, sous charge) : **1 226 essais, 1 220 réussis, 6 échecs**,
+  0 sauté, 0 à faire, 0 annulé. Durées de 2 à 172 s, toutes sous 3 minutes.
+- **Après** (0d08e2f, le dernier commit de code ; le commit de ce rapport ne touche que lot-l.md ; 48 tranches, charge
+  de 1,22 à 4,19, sous charge) : **1 248 essais, 1 242 réussis, 6 échecs**, 0 sauté, 0 à faire, 0 annulé. Durées de 2
+  à 147 s. Les 22 essais de plus sont ceux de tests/expert.test.mjs (17) et tests/gradient.test.mjs (5), verts.
+- Liste des échecs **identique nom pour nom** (`diff` vide) : les 6 de la dette nommée (coupe de tronc contournée, coupe
+  d'une vraie boucle, exploration clairsemée, famine graines 1 à 5, famine graines 1 à 20, trésor à deux nutriments).
+  Aucun échec ajouté.
+
+`npm run verifier` (après, à 0d08e2f) : « vérification : 169 fichiers, syntaxe correcte ».
+
+### Écarts
+
+1. **Montage de quatre essais changé après leur commit, avant le code** (a26d9eb) : (a) l'ordre attendu des Appels de
+   gisement contredisait l'énoncé du même essai (par indice de cible : [30, 4] avant [20, 10]) ; (b) F6 (expert) et F5
+   (gradient) étaient posés de sorte que le centre de leur tache tombe hors de la maille (en y = 19 et y = 21), où
+   aucune tache n'est une cible ; ils sont déplacés (y = 10 et y = 12) ; (c) l'aléatoire joue aussi au tic 1 000, fin de
+   la dernière période d'une partie de 1 000 tics (comme l'expert au tic 1 200). Aucune assertion ni seuil changé.
+2. **estimerAvancement ne lit que le révélé** (objectifs.js, employé par l'expert seul) : le gisement visé est celui que
+   o voit (gisementVu : la cellule révélée, ou le centre d'un gisement révélé) ; le duel est compté sur les cellules des
+   autres révélées à o (avancementDuelVu ; 1 quand les autres n'ont plus de cellule) ; estimerCoupe ne compte que les
+   cellules d'Azur révélées à celui qui coupe. Le § 2.2 l'impose (aucune cellule non révélée), le § 3.10.9 ne le disait
+   pas.
+3. **Estimateurs des rivales (lot R) touchés** : conditions réordonnées pour lire `revele` avant `proprio` ou
+   `gisement` (calculerDr, distanceRivale, voraciteMorsure, deliees, estimateur de Poussée) ; même résultat (une cellule
+   cachée à o n'est jamais à o) ; rivale.test.mjs et estimateurs.test.mjs verts.
+4. **Fichiers et exports en plus** : aleatoire.js et naif.js (J2-80, nommés par la décision 36, pas par le § 7.7) ;
+   `derniereDecision` sur chaque automate ; `candidatsExpert`, `evaluerExpert`, `choisirExpert`, `deciderExpert`.
+5. **tools/automates/automates.mjs inchangé** : sa liste (chronique, eveil, inerte, minimal) est gardée par un essai
+   existant ; l'expert et les deux automates de J2-80 n'y sont pas inscrits.
+
+### Au directeur
+
+1. **Lecture des estimateurs par l'expert** (Choix, en tête d'expert.js) : Appel de gisement ΔR = g_V, d'une tache
+   ΔR = g_F, ΔE = 3·e·d, prix = 5·min(10 ; t) ; couper ΔR = g_R + g_E, prix 15 + 9 ; mordre ΔR = g_V + g_R, prix
+   50 + 60 ; pousser ΔR = g_V + g_E, prix 5 ; rendre ΔR = g_P ; cran ΔR = g_P, ΔE = le prix de l'estimateur ;
+   curiosite, garde, traiter : 0 (hors ΔA) ; à l'horizon H, ΔR, ΔE et prix pris à H/10. Proposition : garder jusqu'aux
+   batteries, et régler ces constantes là (chaque changement publié).
+2. **« Tenu »** pour un Appel de l'expert : une cellule de o sur le gisement ; le naïf, lui, garde un gisement tenu en
+   partie (flocons tenus compris) mais écarte un gisement dont le centre est à lui ou déjà épinglé. Proposition : garder.
+3. **Duel** : ΔA ne compte que Dévorer à merci (estimerAvancement du § 3.10.9) ; sur duelMiroir l'expert reste donc
+   surtout sur ΔR. Proposition : garder pour J2-03, revoir si la bande du duel le demande.
+4. **Pioche** : l'expert ne choisit aucune carte ; il ne décide pas tant qu'elle est ouverte. Proposition : la carte
+   d'un automate se choisit à l'arène (lot L, tâche des batteries).
+5. **J2-43 g à 5 000 cellules sur Premier contact et duelMiroir** : l'expert n'y dépasse pas 324 et 486 cellules ; la
+   mesure à 5 000 est faite sur la scène dessinée de --rivale. Proposition : accepter la scène dessinée pour la taille,
+   les deux parties pour le reste, et rejouer les quatre commandes dans la fenêtre P12.
+6. **Cible hors maille** : une tache dont le centre tombe hors de la maille (ou sur son bord) n'est la cible d'aucun
+   automate (comme rivale.js). Proposition : garder ; sinon ramener le centre dans la maille dans `tache`.
