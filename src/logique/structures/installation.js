@@ -58,8 +58,8 @@ export function installerStructures(monde, options = {}) {
   if (chauffeFinie()) X.essaiReseau = 0;
   // les caches déduits des murs et des gisements sont refaits après une restauration
   // (la sélection du joueur, déduite de ses pistes : refaite aussi ; décision 59)
-  apresRestauration(monde, () => { X.seuilsP = null; X.sitesVersion = -1; X.dGeoValide = false; refaireSelection(monde, X); });
-  apresCopie(monde, () => { X.seuilsP = null; X.sitesVersion = -1; X.dGeoValide = false; refaireSelection(monde, X); });   // (jumelle du J2 : monde.js, copierMondeDans)
+  apresRestauration(monde, () => { X.sitesVersion = -1; X.dGeoValide = false; refaireSelection(monde, X); });
+  apresCopie(monde, () => { X.sitesVersion = -1; X.dGeoValide = false; refaireSelection(monde, X); });   // (jumelle du J2 : monde.js, copierMondeDans)
   // l'étape « structures » ne joue qu'aux tics où tombe la passe d'un organisme : structuresDues, à chaque tic juste
   // avant elle, lui en donne la période (1, ou A_LA_DEMANDE : monde.js, avancer) ; qui l'enveloppe (essais, outils) la
   // voit donc une fois par passe, comme une étape d'une fois par seconde
@@ -94,12 +94,14 @@ export function passeStructures(monde) {
 export function preparer(monde, X, org) {
   // (décision 66 du cahier du jalon 2 : appelée une fois par passe, preparer peut rester sans code compilé ; elle ne lit ni
   // ne calcule aucun décimal. L'état est lu par mots (vueEtat, entierEtat, negatifEtat) ; les seuils à l'échelle du Dmax
-  // de l'organisme sont écrits par noterCellule, appelée pour chacune de ses cellules, compilée dès les premières passes ;
-  // par seuilsOrganisme pour un organisme sans cellule, où rien ne les lit). Décision 70 : pour un organisme sans cellule,
-  // seuilsOrganisme n'est appelée que si les seuils écrits ne sont pas déjà ceux de ses paramètres (X.seuilsP, l'objet P
-  // dont ils viennent : org.P n'est jamais modifié en place, il est remplacé) ; appelée seule une fois par passe, elle
-  // pouvait rester sans code compilé (sous charge, file des compilations pleine pendant la chauffe), et l'interpréteur
-  // mettait ses décimaux en boîte, 160 octets par passe, à chaque passe d'un organisme mort (tests/tic.test.mjs)
+  // de l'organisme sont écrits par noterCellule, appelée pour chacune de ses cellules, compilée dès les premières passes).
+  // Décision 70 et défaut 20 de la contre-épreuve du lot corps : pour un organisme sans cellule, rien n'est calculé.
+  // Rien n'y lit les seuils (chaque lecteur parcourt les cellules, le masque, les sommets ou les liaisons de l'organisme,
+  // tous vides ; le tableau de bord rend la main avant X.seuils quand il n'a aucune liaison) : ils gardent les valeurs de
+  // la dernière passe d'un organisme à cellules, sans effet (empreintes identiques, docs/v2/j2/lot-corps.md). Appelée
+  // seule une fois par passe, seuilsOrganisme pouvait rester sans code compilé (sous charge, file des compilations
+  // pleine), et l'interpréteur mettait ses décimaux en boîte, 160 octets à chaque passe d'un organisme mort, qu'un autre
+  // organisme vive ou non (tests/tic.test.mjs, tests/alloc-rares.test.mjs)
   const S = org.structEtat, id = org.id, proprio = monde.proprio, N = monde.N;
   X.id = id;
   let v = vueEtat(X, S);
@@ -107,7 +109,6 @@ export function preparer(monde, X, org) {
   if (negatifEtat(v, E_PREMIERE)) S[E_PREMIERE] = monde.tic;
   X.tic = monde.tic; X.passe = entierEtat(v, S, E_PASSE); X.premiereTic = entierEtat(v, S, E_PREMIERE);
   let n = 0; for (let i = 0; i < N; i++) if (proprio[i] === id) { noterCellule(X, org, i, n); n++; }
-  if (n === 0 && X.seuilsP !== org.P) seuilsOrganisme(X, org);
   X.nCellules = n;
   const cs = org.etat ? org.etat.coeurs : null, c = cs && cs.length > 0 ? cs[0].cellule : -1;   // le cœur de départ (coeurs[0])
   X.coeur = Number.isInteger(c) && c >= 0 && c < N && proprio[c] === id ? c : -1;
@@ -129,7 +130,6 @@ function seuilsOrganisme(X, org) {
   const P = X.P, ech = (org.P && org.P.Dmax > 0 ? org.P.Dmax : 400) / 400;
   X.Thi = P.seuilHaut * ech; X.Tlo = P.seuilBas * ech; X.epais = P.plexusEpais * ech; X.epaisBas = P.plexusEpaisBas * ech;
   X.seuils[0] = X.Thi; X.seuils[1] = Math.sqrt(X.Thi);   // (lus par tableau à travers ses primitives)
-  X.seuilsP = org.P;   // (les paramètres dont viennent ces seuils : décision 70)
 }
 
 /** Range la cellule i, n-ième de `org` par indice, et écrit les seuils de la passe (les mêmes à chaque cellule ; décision 66). */
