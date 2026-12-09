@@ -1,0 +1,238 @@
+# Lot L du jalon 2 : lieux, campagne, automates et arène
+
+Rapport du lot L (cahier du jalon 2, § 7.7), tenu sur la branche j2 (décision du directeur : pas de branche j2-lieux).
+Chaque tâche y ajoute sa section datée.
+
+## Tâche 0 (09/12) : suites du contact, décision 74 (c), (d), (f) et (g)
+
+Point de départ : j2 à 6aa9ecb (corps stabilisé, septième contre-épreuve « tenu »). Portée : la décision 74 du § 0.14,
+points (c), (d), (f) et (g), et rien d'autre. Les points (a), (b) et (e) ne demandent rien ici : (b) et (e) se jouent aux
+tâches 7 et 9 du lot.
+
+### Ce qui est fait
+
+| Point | État | Commits |
+|---|---|---|
+| (d) estimateur de Morsure sur REGLAGE_CONTACT, perte divisée par paroi^e | **fait**, essai d'abord | d26056a (essai), ba65c98 (code) |
+| (f) renommages permis | **fait** (2 essais) | 97da7e6 |
+| (g) message d'échec de R2 | **fait** (message seul) | c0522ea |
+| (c) assertion directe de tenue dans J2-01 d | **non commis : l'assertion échoue au point adopté**, pas seulement sous R = 0 ; mesures ci-dessous, au directeur | aucun |
+
+### Fichiers et API
+
+- `src/logique/rivales/estimateurs.js` : `voraciteMorsure` (interne, appelée par `estimer` pour le genre Morsure) lit
+  `REGLAGE_CONTACT` (import de `../contact.js`) : r0, kC, mordant, le bit 2 de force (f_ij = F_i sans division par k_i,
+  comme contact.js) et paroiPerte (e). La forme estimée sur 10 pouls (60 pas de contact) devient :
+  g_V = 0,5 × Σ couloir min(m_j ; 60·kC·max(0 ; N^M_j − F_j − R_j)/paroi^e) × (1 + Σ_k réserve_k/m_j), avec
+  F_i = mordant·γM·max(0 ; φ_S,i − φM), F_j = mordant·γ·max(0 ; φ_S,j − φM), R_j = r0·m_j·paroi·(0,5 + s_j).
+  γ, γM et φM restent lus dans les données des rivales (`DONNEES_RIVALES.estimateurs.contact`). Aucune signature
+  exportée ne change ; aucun état neuf ; aucune allocation ajoutée (six constantes locales par appel).
+- `tests/estimateurs.test.mjs` : un essai neuf, « estimateurs, décision 74 (d) : Morsure — g_V suit REGLAGE_CONTACT (r0,
+  kC, mordant, force, paroiPerte) et divise la perte par paroi^e ».
+- `tests/contact.test.mjs` : deux noms changés (point (f)), corps des essais inchangés.
+- `tests/structures-moteur.test.mjs` : la partie mesurée relève les passes non nulles ; les messages d'échec des essais R2
+  les listent (point (g)).
+
+### (d) L'estimateur de Morsure des rivales (défaut 25)
+
+Essai d'abord (d26056a), sur un état fabriqué : deux cellules d'Azur (φ 1,3) contre deux cellules du joueur (m 20,
+s 0,5, réserve 0,5, paroi 1,5, φ 0,3). Il juge g_V :
+- au point adopté, valeur écrite : 0,5 × 2 × (60 × 0,667 × (4 − 3)/2,25) × 1,025 = 18,2313 ;
+- sous 20 réglages (paroiPerte 0, 1, 2 × mordant 1, 2, 4 × force 0, 2, et deux autres points r0, kC), contre la même forme
+  écrite dans l'essai ; au moins 12 réglages où la Morsure gagne (17 sur 20 ici, dont 15 où la perte est bornée par
+  m = 20 : la division par la paroi y est jugée surtout par le point adopté et par les réglages non bornés) ;
+- au point du cahier (r0 1, kC 0,1, mordant 1, force 0, paroiPerte 0), sur l'état du cas du lot R (m 1, paroi 1) : la
+  formule d'avant, 1,5 ;
+- le réglage en jeu est rendu à la fin.
+
+Vu en échec sous la formule d'avant (à d26056a) : « g_V au point adopté : 0 au lieu de 18.231333333333335 ».
+Commande : `nice -n 19 node --test --test-name-pattern="74 \(d\)" tests/estimateurs.test.mjs`.
+
+Après le code (ba65c98) : tests/estimateurs.test.mjs, 12 sur 12 ; azur, frontière, morsure, rivale et alloc-rares,
+65 sur 65 (`nice -n 19 node --test tests/azur.test.mjs tests/frontiere.test.mjs tests/morsure.test.mjs
+tests/rivale.test.mjs tests/alloc-rares.test.mjs`, 96 s sous charge).
+
+Preuve par mutation (copie jetable de ba65c98, une mutation à la fois, même commande) : les quatre sont prises.
+
+| Mutation dans voraciteMorsure | Message de l'essai |
+|---|---|
+| sans `/ pe` (perte non divisée par la paroi) | « g_V au point adopté : 20.5 au lieu de 18.231333333333335 » |
+| sans `mordant` sur F_i | « g_V au point adopté : 0 au lieu de 18.231333333333335 » |
+| division par k_i toujours (bit 2 de force ignoré) | « g_V sous {"r0":0.1,"kC":0.667,"force":2,"mordant":1,"paroiPerte":0} : 0 au lieu de 20.5 » |
+| `C.r0` (donnée du cahier) au lieu de REGLAGE_CONTACT.r0 | « g_V au point adopté : 0 au lieu de 18.231333333333335 » |
+
+L'essai du lot R (« estimateurs : Morsure — g_R = prise × 1 ou 0,5 ; g_V = 0,5 × Σ couloir min(m ; 60·kC·max(0 ; N^M −
+R)) × matière/m ») reste tel quel et vert : sur son état (m 1), la perte est bornée par m sous l'ancienne forme comme sous
+la nouvelle (1,5 dans les deux cas).
+
+### (f) Renommages
+
+Deux essais de tests/contact.test.mjs, corps inchangés, ancien nom gardé en commentaire dans l'essai :
+
+| Ancien nom | Nouveau nom |
+|---|---|
+| J2-01 f : « tombe dans N pouls » (champ 21) vaut ceil(m/(6·kC·(N − R))) à chaque pas de contact ; 255 au contact sans perte ; 0 ailleurs | J2-01 f : « tombe dans N pouls » (champ 21) vaut ceil(paroi^e·m/(6·kC·(N − R))) à chaque pas de contact ; 255 au contact sans perte ; 0 ailleurs |
+| décision 68 (c), grille : REGLAGE_CONTACT.mordant vaut 1 (le cahier) ; à mordant 2 la force F_i double (N_j suit, f_ij = 2·F_i/k_i) ; la matière reste exacte | décision 68 (c), grille : REGLAGE_CONTACT.mordant vaut 2 (le point adopté, décision 71 ; 1 au cahier) ; à mordant 2 la force F_i double (N_j suit, f_ij = 2·F_i/k_i) ; la matière reste exacte |
+
+Les deux sont verts sous leur nouveau nom (`nice -n 19 node --test --test-name-pattern="J2-01 f|68 \(c\), grille"
+tests/contact.test.mjs`).
+
+### (g) Le message d'échec de R2
+
+La partie mesurée (`PARTIE`) relève, hors des fenêtres de mesure (comme `sans.push`), les paires (numéro de passe, octets)
+des passes sans événement comptées qui allouent ; elle les rend dans son JSON (`listeNonNuls`). Les douze assertions
+« passes … allouent encore après la 300e » ajoutent « passes non nulles après la 300e (numéro : octets) : … », et les
+quatre assertions de la médiane ajoutent la liste de toutes les passes non nulles. Aucun seuil, aucun montage, aucune
+mesure ne change.
+
+Vu sur une copie jetable de c0522ea où `passeDuTic` (structures/installation.js) alloue un tableau à une passe sur 97
+après la 400e : « 5 passes sans événement sur 590 allouent encore après la 300e (760 octets en tout) ; passes non nulles
+après la 300e (numéro : octets) : 485 : 336 o, 486 : 40 o, 679 : 128 o, 776 : 128 o, 873 : 128 o ». Commande :
+`nice -n 19 node --test --test-name-pattern="une partie neuve" tests/structures-moteur.test.mjs`.
+
+### (c) J2-01 d, l'assertion directe de tenue : elle ne tient pas au point adopté
+
+L'assertion écrite comme la décision la dit : dans J2-01 d, à chaque pas de contact (tic ≡ 2 après `avancer`, comme
+J2-01 f), pour chaque cellule de la veine imposée (y = 10, x de xV à 54, corps 2) au contact (champ 21 non nul),
+`monde.contactTenue[i] > monde.contactPression[i]`, et au moins une cellule jugée. Le texte exact de l'essai est en bas de
+cette section.
+
+- **Sous R = 0** (copie jetable, `let R = 0 * m[j]` dans contact.js) : elle tombe, « tic 202, veine (28, 10) au contact :
+  tenue R 0 ≤ pression N 0.05704101569647549 ».
+- **Au point adopté, sans mutation** (6aa9ecb, comme à ba65c98) : **elle tombe aussi**, « tic 212, veine (28, 10) au
+  contact : tenue R 0.030498175979932374 ≤ pression N 0.0752545652083828 ».
+
+Elle n'est donc pas commise : J2-01 d deviendrait un septième échec de `npm test`, hors de la dette nommée. Le seuil n'est
+pas touché ; rien n'est recalé.
+
+Mesures (sonde ci-dessous, la scène de J2-01 d sur 1 200 tics après le premier contact ; « jugées » = paires (cellule
+de la veine au contact, pas) ; sous charge, sans effet sur ces valeurs, la logique étant déterministe) :
+
+| Graine | Réglage | xV | jugées | R ≤ N | colonnes fautives | N ≤ 0 | perte estimée de la veine (S) | cellules de la veine mortes |
+|---|---|---|---|---|---|---|---|---|
+| 1 | point adopté | 28 | 56 | 3 (tics 212, 262, 272) | 28 seule | 21 | 0,091 | 0 |
+| 1 | r0 = 0 | 28 | 46 | 8 | 28 seule | 38 | 0,343 | 0 |
+| 2 | point adopté | 30 | 91 | 29 | 30, 31, 34, 35 | 24 | 2,283 | 1 |
+| 2 | r0 = 0 | 30 | 116 | 82 | 30 à 47 | 38 | 3,214 | 2 |
+| 3 | point adopté | 35 | 51 | 0 | — | 44 | 0 | 0 |
+| 3 | r0 = 0 | 35 | 92 | 12 | 42 à 44 | 80 | 0,139 | 0 |
+
+(« r0 = 0 » : REGLAGE_CONTACT.r0 posé à 0 avant la scène ; sur la graine 1, la sonde sous la mutation de contact.js rend
+les mêmes 46 paires et 8 fautes.) Commandes : `nice -n 19 node <sonde>/tenue.mjs /home/user/plasmode-j2 <graine>` et
+`nice -n 19 node <sonde>/perte.mjs /home/user/plasmode-j2 <graine> [r0]`.
+
+Lecture :
+1. Au point adopté, la cellule de tête de la veine (x = xV, au front, m 0,49 à 0,51 sur la graine 1) a une tenue
+   r0·m·paroi·(0,5 + s) de 0,03 à 0,06, sous une pression de 0,06 à 0,13 : elle perd un peu de matière à trois pas, ne
+   meurt pas, et J2-01 d (« aucune cellule perdue ») reste vrai. La veine ne tient donc pas « par R > N à chaque pas ».
+2. Ce qui tient la veine, à ce point, est surtout sa propre force : N_j = Σ f_ij − F_j est négatif ou nul sur 21 des 56
+   paires au point adopté, et sur 38 des 46 sous r0 = 0 (graine 1). C'est pourquoi la mutation R = 0 ne tue aucune cellule
+   de la veine sur la graine 1 (défaut 21, puis 24).
+3. La tenue compte quand même : la perte estimée de la veine est 3,8 fois plus grande sous r0 = 0 sur la graine 1 (0,343
+   contre 0,091 S), 1,4 fois sur la graine 2, et passe de 0 à 0,139 S sur la graine 3.
+
+Texte de l'assertion essayée (dans J2-01 d, à la place de la boucle `while (monde.tic < t0 + 1200)`) :
+
+```js
+  let auContact = 0, tenues = 0;
+  const tenir = () => {
+    for (let x = xV; x <= 54; x++) {
+      const i = 10 * L + x; if (monde.proprio[i] !== 2 || monde.contactN[i] === 0) continue;
+      const R = monde.contactTenue[i], Np = monde.contactPression[i];
+      assert.ok(R > Np, `tic ${monde.tic}, veine (${x}, 10) au contact : tenue R ${R} ≤ pression N ${Np}`); tenues++;
+    }
+  };
+  while (monde.tic < t0 + 1200) { avancer(monde); if (veineAuContact()) auContact++; if (monde.tic % 10 === 2) tenir(); }
+  // puis, après « la veine imposée a été au contact » :
+  assert.ok(tenues >= 1, `cellules de la veine au contact jugées sur leur tenue : ${tenues}`);
+```
+
+Sonde `tenue.mjs` (la scène et la fenêtre de J2-01 d ; `perte.mjs` est la même, qui somme en plus
+kC·max(0 ; N − R)/paroi^e sur les paires jugées et compte les cellules de la veine mortes, avec r0 en troisième argument) :
+
+```js
+const racine = process.argv[2], graine = +(process.argv[3] || 1);
+const { avancer } = await import(racine + '/src/logique/monde.js');
+const { sceneContact } = await import(racine + '/src/logique/scenes.js');
+const { monde, orgs } = sceneContact({ graine, veine: 400, tenirVeine: true, veineFront: true, morsure: [1, 0], attaque: 1, couloir: true });
+const L = monde.L;
+const touche = () => { const o = orgs[0]; for (let a = 0; a < o.n; a++) for (let d = 0; d < 8; d++) if (monde.proprio[o.liste[a] + monde.voisin[d]] === 2) return true; return false; };
+while (!touche()) { avancer(monde); monde.evenements.length = 0; }
+const t0 = monde.tic;
+let xV = 999; for (let x = 1; x < L; x++) if (monde.proprio[10 * L + x] === 2) { xV = x; break; }
+let jugees = 0, fautes = 0;
+while (monde.tic < t0 + 1200) {
+  avancer(monde); monde.evenements.length = 0;
+  if (monde.tic % 10 !== 2) continue;
+  for (let x = xV; x <= 54; x++) {
+    const i = 10 * L + x; if (monde.proprio[i] !== 2 || monde.contactN[i] === 0) continue;
+    jugees++; if (!(monde.contactTenue[i] > monde.contactPression[i])) fautes++;
+  }
+}
+console.log(JSON.stringify({ graine, t0, xV, jugees, fautes }));
+```
+
+### npm test et npm run verifier
+
+Commandes : copie extraite du commit (`git archive <sha> | tar -x`), puis, par tranche de fichiers
+(`find tests -name "*.test.mjs" | sort`, une tranche = les fichiers de rang ≡ n modulo le nombre de tranches),
+`nice -n 19 node --test --test-reporter=tap <fichiers>` ; les échecs sont les lignes `^not ok` des sorties, triées.
+
+- **Avant** (6aa9ecb, 8 tranches, charge de 0,25 à 5,45, sous charge) : **1 179 essais, 1 173 réussis, 6 échecs**,
+  0 sauté, 0 à faire. Durées : 168 et 188 s (tranches 0 et 1, jouées ensemble), puis 147, 73, 91, 64, **239** et 47 s.
+- **Après** (c0522ea, le dernier commit de code ; le commit de ce rapport ne touche que lot-l.md ; 12 tranches, charge
+  de 1,52 à 4,46, sous charge) : **1 180 essais, 1 174 réussis, 6 échecs**, 0 sauté, 0 à faire. Durées : 41, 54, 144,
+  49, 107, 111, 138, 69, 48, 49, **206** et 50 s. L'essai de plus est celui de la décision 74 (d), vert.
+- La liste des échecs est **identique nom pour nom** avant et après (`diff` vide) : ce sont les 6 de la dette nommée
+  (décision 64 d) :
+  - « émergence : une coupe de tronc est contournée s'il existe une boucle (partie de référence, coupe à 420 s, 5 graines) » ;
+  - « émergence : la coupe d'une vraie boucle est contournée, celle d'un pont ne l'est pas, sur le même instantané (5 graines) » ;
+  - « émergence : l'exploration sans cible reste clairsemée, graine par graine comme le prototype (boîte ronde sans joueur,
+    600 s ; pointes du délié dégelées, delieGele = 0) » ;
+  - « émergence : famine, à +180 s, le tiers lointain survit au plus comme le proche dans chaque graine, et 0,03 au moins
+    sous lui en moyenne (graines 1 à 5) », et la même « (graines 1 à 20) » ;
+  - « trésor : à deux nutriments, le cœur prélève chacun pour lui-même ; à 600 s, le trésor atteint au moins la base de
+    non-régression prise à 05807ab (graines 1 à 3) ».
+- Verts après, sous leur nom : l'essai de la décision 74 (d), J2-01 f et décision 68 (c) (nouveaux noms), R2 « une
+  partie neuve » et les autres essais R2.
+
+`npm run verifier` (après) : « vérification : 166 fichiers, syntaxe correcte ».
+
+### Écarts
+
+1. **(c) non livré** : l'assertion de la décision échoue au point adopté (ci-dessus). Elle n'est pas commise, pour ne pas
+   ajouter un échec à `npm test` ; rien n'est affaibli ni recalé.
+2. **(g) étendu à tous les essais R2 du fichier** (seize messages : douze « après la 300e », quatre médianes), et non au
+   seul « une partie neuve » : ils partagent la même partie mesurée, et le message ne change ni seuil ni montage.
+3. **(d), choix de lecture** : « lit REGLAGE_CONTACT » est lu comme tous les champs qui entrent dans la perte de
+   contact.js : r0, kC, mordant (sur F_i et sur F_j, comme cF = livre × mordant), le bit 2 de force (pas de division par
+   k_i) et paroiPerte. Le bit 1 de force (la demande au livre, dans transport.js) n'a pas d'équivalent dans l'estimateur,
+   qui estime déjà F par la demande γM·max(0 ; φ − φM) : il n'est pas lu. La diastole (R divisé par 2) n'était pas
+   estimée et ne l'est toujours pas. r0 et kC de `DONNEES_RIVALES.estimateurs.contact` ne sont plus lus par l'estimateur
+   (γ, γM et φM le sont) ; ils restent dans les données.
+4. **Durée des tranches** : avant, en 8 tranches, la tranche 1 a pris 188 s (jouée en même temps que la 0) et la tranche 6, 239 s ; après, en 12 tranches, la tranche 10 a pris
+   206 s. Les deux dépassent la borne de 3 minutes par commande (sous une charge de 2 à 5, d'autres agents travaillant
+   sur la machine) ; une prochaine passe prendra 16 tranches.
+
+### Au directeur
+
+1. **J2-01 d, décision 74 (c)** : au point adopté, la tête de la veine a R < N à 3 pas sur 56 (graine 1) sans perdre de
+   cellule ; la veine tient d'abord par sa propre force (N ≤ 0). L'assertion « R_j > N_j à chaque pas » prend R = 0, mais
+   elle tombe aussi sans mutation. Proposition, au choix du directeur :
+   (A) **assertion différentielle** dans J2-01 d, sans seuil neuf : la même scène rejouée avec REGLAGE_CONTACT.r0 = 0, la
+   perte de la veine au contact (Σ kC·max(0 ; N − R)/paroi^e sur ses cellules au contact) est strictement plus petite au
+   point adopté que sous r0 = 0 (graine 1 : 0,091 contre 0,343 S). Sous la mutation R = 0 de contact.js, les deux parties
+   sont égales et l'assertion tombe ;
+   (B) garder la lettre « R_j > N_j » mais seulement là où la morsure pousse et hors de la cellule de tête (x > xV, N > 0) :
+   **elle ne prend plus R = 0** sur la graine 1 (les 8 fautes sous r0 = 0 sont toutes en x = 28), donc à écarter ;
+   (C) accepter que J2-01 d ne prouve pas la tenue par R, et l'écrire au § 3.10.1 de modele.md.
+   Je propose (A).
+2. **Comportement des rivales** : sous l'estimateur corrigé, la Morsure d'une rivale vaut, au point adopté, bien plus
+   qu'avant contre une cellule de m élevé (exemple de l'essai : 18,2 au lieu de 0) ; les décisions d'Azur sur Premier
+   contact peuvent changer. Les essais de R restent verts ; les vérifications de la tâche 7 (J2-32) et les batteries le
+   mesureront.
+3. **docs/v2/trame.md, champ 21**, écrit encore « min(254 ; ceil(m/(6·kC·(N − R)))) » sans paroi^e (et lot-0a.md, ligne
+   de J2-01 f, de même). Proposition : que le propriétaire de trame.md écrive la formule de la décision 71 ; ce n'est pas
+   fait ici (hors de la tâche).
+4. **r0 et kC des données des rivales**, que plus rien ne lit dans l'estimateur : proposition, les garder (ce sont les
+   constantes du cahier, et l'essai « J2-01 : les constantes du contact sont celles du cahier » garde leur jumeau CONTACT).
