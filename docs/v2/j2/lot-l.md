@@ -1670,3 +1670,35 @@ chemin que verif-lampe.mjs) : graines 1 à 10 gagnées aux tics 5 780, 5 500, 5 
 Décision 85 (cahier, § 0.20) : La lampe est jouable au sens de J2-38 sans son défi ; J2-15, (a), (b) et J2-38 sur 20
 graines entrent à la dette nommée ; la lampe qui affame est publiée comme candidate, non adoptée, pour la passe de
 conception de l'acte I (au plus tard au J3). Suite : Premier contact.
+
+## Tâche 7, sixième partie (09/12, nuit) : Premier contact, relevé
+
+Copies jetables du dépôt à 33d9ba6 (scratchpad : `essai-contact2.sh X P`, `grille-contact.sh`, `azur-seule.mjs`), F2 en
+(X, 57) et la réserve d'Azur (F3, parCellule) à P S par cellule. Scripté graines 1 à 10 ; vérification de la décision 21
+(verif-contact.mjs, expert et novice, graines 1 à 5).
+
+| F2 x | Azur P | Scripté gagne (sur 10) | Expert : coupes, mercis (extinctions) | Novice : coupes, mercis |
+|---|---|---|---|---|
+| 49 | 23 | **9** (graine 7 perdue, 4 925 à 5 110) | 1, 5 (5) | 3, 4 |
+| 49 | 30 | 7 | 0, 5 (5) | 3, 4 |
+| 49 | 40 | 4 | 1, 5 (5) | 4, 3 |
+| 51 | 23 | 5 | 2, 3 | 3, 5 |
+| 51 | 30 | 3 | 0, 3 | 1, 5 |
+| 51 | 40 | 0 | 0, 2 | 1, 4 |
+| 53 | 23 | 4 | | |
+| 49 | 80 et 120 | 0 (fin datée) | 2, 0 | 2, 1 |
+
+Lecture :
+- Azur seule (joueur sans commande, graines 1 et 2) : sa réserve de 299 S s'épuise, son cœur quitte l'anneau (migration
+  de faim, (88, 57) puis (76, 57) ou (72, 53)) et elle s'éteint d'elle-même entre 5 400 et 7 200 tics. Aux réserves de
+  23 à 40 S, toutes les victoires de l'expert sont des extinctions, sans coupe : la coupe de la brèche n'est presque jamais
+  candidate (0 décision sur 5 graines sur 4 à P 23), parce que le joueur n'approche jamais la brèche, et rien ne l'y
+  pousse puisqu'Azur meurt seule.
+- Azur qui dure (P 80 ou plus, résultats identiques à 80 et 120 : la quantité ne limite plus) : personne ne gagne. La
+  merci demande que le joueur presse une voisine du cœur d'Azur six pas de contact de suite (traiter.js), donc qu'il passe
+  la brèche et l'emporte dans l'anneau ; aucun automate n'y arrive (expert 0 merci sur 5, Scripté 0 sur 10).
+- La graine 7 perdue à P 23 : Azur prend F2 avant le joueur ; le corps du joueur fond (99 cellules au plus) pendant
+  qu'Azur extrait F2.
+
+Le lieu n'a donc pas de réglage de données où le combat décide : Azur faible meurt seule, Azur forte ne peut être mise à
+merci. La suite est une passe de conception du combat de Premier contact (la merci, l'anneau, la brèche), mesurée.
