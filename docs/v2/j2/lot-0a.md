@@ -2485,3 +2485,128 @@ d68/echecs.sh), la grille tournant en même temps (charge de 3 à 6).
 - Les sondes du diagnostic (s1 à s5) sont hors dépôt et ne jugent rien.
 - La grille ne couvre que la forme du cahier (et la variante force 2 de la grille du 08/12) dans les bornes de la décision.
 - Le relevé compte une graine sans percée en 1 200 tics comme un manque de J2-02 a (Choix du relevé, comme au 08/12).
+
+## Troisième stabilisation (09/12) — décisions 69 et 70 : le départage par rang de la Poussée, l'intermittent de tic.test
+
+Base : j2 à 3f3f84d. Toutes les mesures sont sous charge (nice -n 19 ; charge de 1,1 à 6,9 selon les séries, relevée
+dans /proc/loadavg) ; les sondes sont hors dépôt (scratchpad d69/).
+
+### Commits
+
+- fc6667a : essai neuf de la décision 69 (tests/poussee.test.mjs), vert sur le code, rouge sous M2b.
+- 8438b7a : essais d'abord de la décision 70 (tests/alloc-rares.test.mjs), vus en échec.
+- 98a699b : correction de la décision 70 (src/logique/structures/installation.js, travail.js).
+
+### Décision 69 : le départage par rang du cœur de la Poussée (défaut 18 de la contre-épreuve du lot corps)
+
+Essai neuf : « J2-05 : deux corps à égale distance de l'épingle — la Poussée prend le cœur de plus petit rang, dans les
+deux ordres de coeurs[], même s'il est lui-même plus loin (départage par rang, § 3.10.4) ». Un organisme, deux corps
+séparés (x de 8 à 12 et de 28 à 36, y de 13 à 17), un cœur non provisoire dans chacun, (10, 15) et (34, 15), 50 S de
+trésor chacun ; épingle en (20, 15). Les deux corps sont à 40 de l'épingle (chanfrein 5·max + 2·min), les cœurs à 50 et
+70. Dans les deux ordres de coeurs[], la ligne de Poussée porte coeur = 0, le rang 0 donne 40 S et le rang 1 garde 50 S.
+Le code n'est pas retouché.
+
+| Mutation (dans coeurPlusProche, remise après l'essai) | Résultat de tests/poussee.test.mjs |
+|---|---|
+| Aucune | 9 sur 9 |
+| M2b : `d <= dMin` au lieu de `d < dMin` | 8 sur 9 : « ordre ouest, est : le cœur de rang 0 pousse » |
+| Distance au cœur seul (`if (false)` au lieu de `if (lab !== 0)` devant la boucle du corps) | 8 sur 9 : « ordre est, ouest : le cœur de rang 0 pousse » |
+
+Commande : `nice -n 19 node --test tests/poussee.test.mjs`, la mutation posée par sed puis retirée par `git checkout`.
+
+### Décision 70 : l'intermittent de tests/tic.test.mjs
+
+**Rejeux (avant correction, 3f3f84d).** La mesure de l'essai « allocations avec la passe des structures … (partie
+graine 1, exploration graine 8) », 50 fois, deux à la fois, pendant la suite d'avant :
+`nice -n 19 node --expose-gc tools/alloc.mjs --scene explo --graine 8 --chauffe 2000 --tics 5000 --profil 0 --structures`
+(scratchpad d69/rejeux.sh). Charge de 3,5 à 6,7. Il retombe **une fois sur 50** : 27 800 octets pour 3 événements, dont
+0 des structures, au-dessus du seuil de 16 684. Les 49 autres vont de 264 à 3 608 octets (264 : 2 fois ; 1 304 : 2 ;
+1 808 : 40 ; 2 960 : 3 ; 3 608 : 2). Aucun ramassage dans aucun.
+
+**Cause.** Une sonde (d69/sonde-tic.mjs) rejoue la mesure 2 de l'outil (tics 7 000 à 12 000) et relève l'espace jeune
+après chaque tic sans allocation (tampon des statistiques de node, comme alloc-rares). Sur 80 lancers sous charge, un
+seul alloue beaucoup (53 576 octets) : **160 octets à chaque passe des structures (tic ≡ 1, de 7 222 à 10 402)**, puis
+576 octets au tic 10 410 et plus rien. Les 79 autres vont de 416 à 4 912 octets, en quelques tics isolés. Le même
+lancer sous `--trace-opt --trace-deopt` (120 lancers, un mauvais) montre la différence : dans le mauvais,
+seuilsOrganisme est marquée quatre fois pour TurboFan pendant la chauffe des structures sans jamais être compilée (la
+file des compilations de fond est pleine), et n'est compilée qu'au début de la mesure ; dans les bons, elle est compilée
+pendant la chauffe. Le lien : l'organisme de l'exploration graine 8 n'a plus de cellule depuis le tic 7 213. Tant qu'il
+vit, preparer écrit les seuils par noterCellule (appelée à chaque cellule, compilée, seuilsOrganisme fondue en elle) ;
+sans cellule, preparer appelle seuilsOrganisme seule, une fois par passe. Non compilée, elle tourne dans
+l'interpréteur, qui met en boîte ses quatre produits et sa racine (160 octets), jusqu'à ce qu'elle redevienne chaude,
+320 passes plus tard.
+
+**Essais d'abord (8438b7a).** Dans tests/alloc-rares.test.mjs, sur la sonde d'alloc-rares (même relevé du tas sans
+allocation, même étalonnage, compilations finies hors de la fenêtre) : l'étape « structures » de l'exploration graine 8
+est mesurée sur 200 passes, à partir du 100e tic après la mort de l'organisme ; on compte les passes qui allouent sans
+événement. Deux essais : « décision 70 : la passe des structures d'un organisme sans cellule n'alloue rien (exploration
+graine 8, 200 passes après sa mort) », et le même « … même quand aucun compilateur ne compile seuilsOrganisme »
+(`--turbo-filter=-seuilsOrganisme --maglev-filter=-seuilsOrganisme`, qui rend le cas déterministe). Vus en échec sur
+3f3f84d : le second, « 200 passes sur 200 allouent (32000 octets en tout) » ; le premier passe.
+
+**Correction (98a699b).** Pour un organisme sans cellule, preparer n'appelle seuilsOrganisme que si les seuils écrits
+ne viennent pas déjà de ses paramètres : X.seuilsP, l'objet org.P dont viennent les seuils, posé par seuilsOrganisme,
+remis à null après restauration et après copie (jumelle). org.P n'est jamais modifié en place, il est remplacé
+(corps.js, monde.js) ; la comparaison est celle de deux références, sans décimal. X.seuilsP est un champ du travail des
+structures (monde.travail), non de l'état : rien n'entre dans l'instantané. Le seuil de tic.test ne bouge pas.
+
+**Après.**
+- Les deux essais de la décision 70 passent (`nice -n 19 node --test --test-name-pattern="décision 70"
+  tests/alloc-rares.test.mjs`).
+- Valeurs identiques au bit près : empreinte (sha256 des événements et de l'instantané final) de l'exploration graine 8
+  sur 9 000 tics, et de contact et duelMiroir (partie.js) sur 6 000 tics, la même à 8438b7a et à 98a699b
+  (d69/identite.mjs) : 811b89cb98008e1e, 331612839d9f330e, d16a742a72e70ed2.
+- 50 rejeux de la mesure de l'essai, même commande, pendant la suite d'après (charge de 1,6 à 6,9) : de 264 à 3 608
+  octets (264 : 1 ; 568 : 2 ; 1 304 : 4 ; 1 808 : 41 ; 2 960 : 1 ; 3 608 : 1), aucun ramassage, aucun au-dessus du seuil.
+- 80 lancers de la sonde tic par tic : aucun ne montre les 160 octets par passe ; hors du premier tic (qui porte les
+  écritures de la sonde elle-même), de 264 à 4 912 octets. Ces séries ne prouvent rien seules (1 sur 50 avant) ; la
+  preuve est l'essai sous drapeaux.
+
+### npm test, avant et après
+
+Huit tranches de 19 fichiers (`find tests -name "*.test.mjs" | sort`, 140 fichiers), `nice -n 19 node --test
+--test-reporter=tap` (d69/tranches.sh, d69/echecs.sh), de 2 à 157 s chacune, sous charge (les rejeux tournaient en même
+temps).
+
+| | Commit | Essais | Réussis | Échecs | Sautés | À faire |
+|---|---|---|---|---|---|---|
+| **Avant** | 3f3f84d | 1 168 | 1 161 | **7** | 0 | 0 |
+| **Après** | 98a699b | 1 171 (3 neufs, tous verts) | 1 164 | **7** | 0 | 0 |
+
+- Avant : la septième tranche (sol à trame) a fini 24 s après que j'ai écrit la correction dans src/ ; elle est
+  rejouée seule sur une copie de 3f3f84d (`git archive 3f3f84d`), et c'est ce rejeu qui compte. Dans la tranche
+  d'origine, un échec de plus : « R2 : la passe n'alloue rien après la 300e même quand aucun compilateur ne compile
+  boucles (décision 60) » ; vert dans le rejeu propre, dans la suite d'après et 6 fois sur 6 seul à 98a699b
+  (charge 1,1).
+- Échecs, avant et après (`diff` des deux listes vide) : les 6 de la dette nommée (décision 64 d) — « émergence : une
+  coupe de tronc est contournée s'il existe une boucle (partie de référence, coupe à 420 s, 5 graines) », « émergence :
+  la coupe d'une vraie boucle est contournée, celle d'un pont ne l'est pas, sur le même instantané (5 graines) »,
+  « émergence : l'exploration sans cible reste clairsemée, graine par graine comme le prototype (boîte ronde sans
+  joueur, 600 s ; pointes du délié dégelées, delieGele = 0) », « émergence : famine, à +180 s, le tiers lointain survit
+  au plus comme le proche dans chaque graine, et 0,03 au moins sous lui en moyenne (graines 1 à 5) », la même
+  « (graines 1 à 20) », « trésor : à deux nutriments, le cœur prélève chacun pour lui-même ; à 600 s, le trésor atteint
+  au moins la base de non-régression prise à 05807ab (graines 1 à 3) » — et « J2-01 c : une veine de D ≥ 0,25·Dmax sous
+  Morsure contre un bord capillaire : le bord perd au moins 1 cellule par pouls en moyenne sur 10 pouls » (décision 68,
+  hors de mon point : voir la section précédente, Au directeur, points 1 et 5).
+- `npm run verifier` : « documents : 6 actes, un épilogue, 23 lieux, tableau des actes à jour ; vérification : 166
+  fichiers, syntaxe correcte ».
+
+### Écarts
+
+- Aucun. Le code de la Poussée n'est pas touché ; le seuil de tic.test non plus.
+
+### Au directeur
+
+1. **Le même motif peut rester dans une scène à plusieurs organismes** où l'un est mort et l'autre vit : les passes des
+   deux alternent, X.seuilsP change à chaque passe, et seuilsOrganisme est rappelée pour le mort. Elle est alors aussi
+   appelée seule, mais par la même voie qu'avant. Aucun essai ne le montre encore (contact et duelMiroir n'ont pas
+   d'organisme mort dans la fenêtre de J2-43 b). Proposition : garder les seuils par organisme (une ligne de six
+   décimaux par organisme, écrite par noterCellule, recopiée par `copyWithin` pour un mort), avec un essai sous drapeaux
+   sur une scène où une rivale meurt ; à placer au lot L ou à la prochaine stabilisation.
+2. **J2-01 c** reste le seul échec hors de la dette nommée (décision 68).
+
+### Limites
+
+- Le premier essai de la décision 70 (sans drapeau) passait avant la correction : il ne juge que le cas où le moteur a
+  compilé seuilsOrganisme à temps. Le second porte la preuve.
+- Les rejeux d'après se sont faits à une charge parfois plus basse (dès 1,6) que ceux d'avant (dès 3,5).
