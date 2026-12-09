@@ -1729,3 +1729,28 @@ issues, ses deux jetons ne se libèrent jamais (épingle de la bouche jamais att
 Lecture : plus le combat est proche, plus Azur gagne ; aucun point ne fait décider le combat en faveur d'un joueur de
 référence. Le levier n'est plus dans les données : il est dans la manière dont les automates du joueur se battent (aucun
 ne presse le cœur d'Azur), ou dans l'équilibre du contact au cœur.
+
+### Premier contact, la merci par le siège (piste)
+
+Copies jetables (scratchpad : `essai-geo2.sh D X P V`, variable AZ = siege, siege2, siege3). Une seule règle essayée,
+la merci (traiter.js, evaluerMercis) : en plus de la pression au cœur, un cœur d'Azur compte vers la merci du joueur
+quand la brèche est coupée (brecheC à 1) et qu'aucune cellule d'Azur n'est sur un gisement qui a encore de la matière
+(« coupée de tout gisement ») ; mêmes 6 pas, même durée. siege2 : l'estimateur de l'expert (estimerRivale) compte cette
+merci quand la coupe ou l'approche de la brèche pose C et qu'Azur n'est pas nourrie. siege3 : en plus, le Scripté
+n'appelle plus F2 plus d'une fois par 600 tics s'il n'est pas tenu ; il appelle alors le gisement révélé le plus riche.
+
+| Essai | F2 x, réserve | Scripté gagne | Victoires du Scripté (tics) | Expert coupes, mercis | Novice coupes, mercis |
+|---|---|---|---|---|---|
+| sans siège | 49, 23 | 9 | 4 870 à 6 580 | 1, 5 (5 extinctions) | 3, 4 |
+| siège | 49, 23 | 9 | 1 980 à 2 700 (7 graines), 4 870, 5 630 | 1, 5 | 3, 5 |
+| siège, anneau à D = 4 | 49, 23 | 7 | 1 740 à 5 640 | 0, 5 | 3, 3 |
+| siege2 | 49, 23 | 9 | | 3, 5 | 4, 5 |
+| siege2 | 49, 30 | 9 | 1 980 à 3 420 | 3, 5 | 4, 4 |
+| siege2 | 49, 40 | 9 | 2 940 à 6 520 | 4, 5 | 4, 4 |
+| siege3 | 49, 40 | 9 (la graine 7 tient jusqu'à la fin datée au lieu de mourir à 4 925) | | 4, 5 | 4, 4 |
+
+Lecture : avec le siège, le Scripté gagne par le combat (couper la brèche, la merci, Dévorer : coupe à 2 640, Dévorer à
+2 700 sur la graine 1) au lieu d'attendre la mort d'Azur ; l'expert coupe dès que sa valeur voit la merci. Restent : la
+graine 7 du Scripté (ses deux jetons ne reviennent plus après 1 320), une graine de l'expert et une du novice sans
+coupe (Azur meurt avant). Pas encore au dépôt : la règle de la merci est commune aux rivales, son changement passe par
+le cahier (décision du directeur) et par ses essais d'abord.
