@@ -516,7 +516,8 @@ export function couchesJ2(vue, etat = {}, camera, { solidite = 0, mesurer = larg
     if (complete) {
       const f = vue.tableauBord[TB_FRAGILITE];
       if (!(f === t.fragilite.valeur)) { t.fragilite.valeur = f; t.fragilite.texte = fragiliteDe(f); }
-      s.fragilite = Number.isFinite(f) ? t.fragilite.texte : null;
+      // −1 au champ 29 : mesure indéfinie, rien d'écrit, comme NaN (décision 77 h ; la Fragilité est dans [0, 1])
+      s.fragilite = Number.isFinite(f) && f >= 0 ? t.fragilite.texte : null;
     } else s.fragilite = null;
     n = 0;
     if (complete) {
