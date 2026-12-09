@@ -522,3 +522,112 @@ Le but de la stabilisation (6 échecs) n'est donc pas atteint, pour la seule rai
 ### Fichiers d'autres lots touchés
 
 Aucun : tools/percee.mjs et tests/percee.test.mjs sont du lot corps (contact, décisions 55 et 63).
+
+## Corrections après contre-épreuve (cinquième contre-épreuve, 09/12)
+
+Contre-épreuve : docs/v2/j2/contre-corps.md (9eb5d93, j2 jugée à 0a5a1ca), renvoyée pour le contact (défaut 2) et pour
+le défaut 20 (décision 70 dans un monde à deux organismes), avec deux défauts mineurs (21 et 22). **Toutes les mesures
+sont sous charge** (`nice -n 19`, charge de 1,6 à 3,6 à `/proc/loadavg`) ; aucun temps n'a valeur de verdict. Scripts de
+la correction hors dépôt, dans le dossier de travail de la session (corr-corps6).
+
+| Défaut | Gravité | Verdict | Commits |
+|---|---|---|---|
+| 20 : la décision 70 ne couvre qu'un monde à un seul organisme | majeur | reproduit ; corrigé | 5693bdc (essais), a18c0f7 (code) |
+| 2 : J2-01 c et J2-02 a ne tiennent sur aucun point de la grille | majeur | reproduit ; au directeur (décision 68 (c), « si rien ne tient encore ») | aucun |
+| 22 : la reprise d'une scène veineFront n'a pas d'essai | mineur | reproduit ; essai ajouté (aucun code à changer) | 4ad64c8 |
+| 21 : J2-01 d reste vert sous R = 0 | mineur | reproduit ; au directeur (seuil neuf ou jugement à l'échelle adoptée) | aucun |
+
+### Défaut 20 : rien n'est calculé pour un organisme sans cellule
+
+- Reproduction : la sonde de la contre-épreuve (sonde-deux.mjs, duelMiroir, drapeaux `--turbo-filter=-seuilsOrganisme
+  --maglev-filter=-seuilsOrganisme`) donne, à 9eb5d93, graine 1 : 146 passes sur 146 de l'organisme mort allouent,
+  23 360 octets ; graine 3 : 37 sur 37, 5 920 octets.
+- Cause : le cache `X.seuilsP` de la décision 70 (98a699b) n'évite le recalcul que si le dernier organisme passé est le
+  même. Dans un monde à deux organismes, l'organisme vivant réécrit les seuils à chacune de ses passes (noterCellule) ;
+  l'organisme mort rappelle donc seuilsOrganisme seule à chacune des siennes, et l'interpréteur met ses décimaux en boîte.
+- Essais d'abord (5693bdc), tests/alloc-rares.test.mjs : « décision 70, deux organismes (défaut 20) : la passe d'un
+  organisme sans cellule n'alloue rien pendant que l'autre vit (duelMiroir graines 1 à 3) », avec et sans compilation de
+  seuilsOrganisme. Ce sont les relevés du tas de la sonde de la décision 70. Seules comptent les passes d'un organisme
+  sans cellule pendant que l'autre en a. Il faut au moins 100 passes et 0 passe qui alloue. Vu en échec sans
+  compilation : « 366 passes sur 366 allouent (58560 octets en tout) » (graines 1, 2, 3 : 146, 183, 37). La variante
+  compilée passe.
+- Correction (a18c0f7) : la voie « rien de calculé pour un organisme sans cellule si rien ne les lit » de la contre-épreuve.
+  preparer n'appelle plus seuilsOrganisme quand l'organisme n'a pas de cellule. Le cache `X.seuilsP` est retiré
+  (installation.js, travail.js) : il ne sert plus. seuilsOrganisme n'est plus appelée que par noterCellule.
+- Pourquoi rien ne lit ces seuils : chaque lecteur parcourt les cellules, le masque, les sommets ou les liaisons de
+  l'organisme. Ce sont lignes.js (X.Thi), extraction.js (X.Tlo, X.Thi), carrefours.js (X.epais, X.epaisBas) et
+  tableau.js (X.seuils). Pour un organisme sans cellule, tout cela est vide. Le tableau de bord rend la main
+  (`nt < 2 || nLp === 0`) avant de lire X.seuils. Preuve par sentinelle : les seuils d'un organisme sans cellule sont
+  mis à NaN, à la place du calcul. Les empreintes et un hachage des événements sont alors identiques à ceux d'avant. Six
+  parties sont mesurées : exploration graine 8 (9 000 tics), duelMiroir graines 1, 2, 3 (7 500 tics), contact en couloir
+  graine 1 (3 000 tics), référence graine 3 (6 000 tics). Exemples : 3404068720 et 715450066, les chiffres de la
+  contre-épreuve. Ils sont identiques encore après la correction.
+- Vérification : les quatre essais de la décision 70 passent, trois reprises sous charge sur trois. Le md5 de
+  `tools/stabilite-structures.mjs --scene obstacle --graines 7,8,9` est inchangé (05307f7f0ca18ae2a7fbad3e729cb74d).
+  tests/structures-parties, etat, troncons et tic : 44 sur 44.
+
+### Défaut 22 : la reprise de veineFront a son essai
+
+- Reproduction : la mutation N3 de la contre-épreuve (tenirVeineFront lit une variable du module, posée par sceneContact,
+  au lieu de `monde.etat.veineTenue`) n'est prise par aucun essai sur le code de 0a5a1ca.
+- Essai (4ad64c8), dans l'essai « scène contact, décision 68 (b) » de tests/contact.test.mjs, sans rien retirer :
+  1. une scène veineFront (graine 1, calibre 400) joue 300 tics ;
+  2. son instantané, passé par JSON, est restauré dans une scène veineFront de graine 5 et de calibre 250 ;
+  3. on vérifie alors la veine tenue de l'instantané (400), puis 300 tics aux mêmes empreintes ;
+  4. chaque arête vers l'est de la ligne y = 10 du corps 2, du front à x = 53, doit tenir 400.
+- Vert sur le code. Vu en échec sous N3 : « reprise, tic 301 : arête (25, 10) ». Aucun code n'est changé : le code lisait
+  déjà l'état déclaré ; il manquait l'essai.
+
+### Défaut 2 : contact, reproduit, au directeur
+
+- `node --test --test-name-pattern="J2-01" tests/contact.test.mjs` : 8 sur 9. Seul échoue J2-01 c : « le bord capillaire
+  a perdu 1 cellules en 10 pouls ».
+- `nice -n 19 node tools/percee.mjs --grille --points "1,0.1,0,1" --graines 1-20`, au point du cahier :
+  - percées : 8/20 à parois égales et 8/20 en chitine ;
+  - moyennes : 8,32 et 8,41 pouls, soit un rapport de 1,01 pour 1,5 exigé ;
+  - J2-01 c : 1 cellule ; J2-01 d : 0 cellule perdue, 340 tics au contact ;
+  - `tient` : J2_02a faux, c faux, d vrai.
+
+  C'est la ligne publiée dans docs/v2/j2/grille-d68.jsonl.
+- La décision 68 (c) prévoit le cas où rien ne tient encore : le rapport donne l'écart au seuil du meilleur point, ce que
+  lot-0a.md fait déjà, et la grille revient au directeur. Je ne choisis pas d'échelle : aucune ne tient tout, et adopter
+  une échelle sans ce critère serait recaler une donnée sans arbitrage (§ 8). npm test garde donc J2-01 c rouge, hors de
+  la dette nommée.
+
+### Défaut 21 : J2-01 d sous R = 0, au directeur
+
+- Reproduction : dans etapeContacts, `let R = r0 * m[j]` devient `let R = 0 * m[j]`. On lance
+  `node --test --test-name-pattern="J2-01" tests/contact.test.mjs`. J2-01 d reste vert ; J2-01 a et J2-01 c tombent
+  (7 sur 9).
+- Ce n'est pas un trou de montage. Au point du cahier, la veine imposée est au contact (340 tics), et la perte du contact
+  ne suffit pas à lui faire perdre une cellule, même sans tenue. C'est la même cause que le défaut 2 : l'échelle de la
+  perte. J2-01 d juge la lettre du cahier (« le tronc ne perd aucune cellule en 20 pouls »). Lui ajouter un témoin sans
+  veine qui doit perdre « au moins une cellule » serait un seuil neuf, que le cahier n'écrit pas. Il revient au
+  directeur, avec l'échelle.
+
+### npm test et npm run verifier
+
+- `npm test` en 16 tranches (fichiers de `find tests -name "*.test.mjs" | sort`, `nice -n 19 node --test
+  --test-reporter=tap`, de 7 à 150 s par tranche) :
+  - **1 173 essais, 1 166 réussis, 7 échecs, 0 sauté, 0 à faire, 0 annulé**. Il y a deux essais de plus qu'à 0a5a1ca, ceux
+    du défaut 20 ;
+  - les 7 échecs : les 6 de la dette nommée (décision 64 d) et J2-01 c (défaut 2, au directeur).
+- `npm run verifier` : « documents : 6 actes, un épilogue, 23 lieux, tableau des actes à jour ; vérification :
+  166 fichiers, syntaxe correcte ».
+
+### Au directeur
+
+1. **Contact (défaut 2)** : arbitrer entre les trois voies du rapport de l'auteur (lot-0a.md, décision 68). Aucun des
+   133 points de la grille ne tient J2-01 c et J2-02 a ensemble. Seul ce choix peut ramener npm test à la dette nommée.
+2. **J2-01 d (défaut 21)** : deux voies. (a) Juger J2-01 d à l'échelle qui sera adoptée et rejouer la mutation R = 0
+   dessus. (b) Ajouter un témoin sans veine (R = 0 ou capillaire) qui doit perdre au moins une cellule en 20 pouls, ce
+   qui est un seuil neuf. Proposition : (a) d'abord. Si l'échelle adoptée fait perdre le témoin, l'essai (b) suit, sans
+   seuil à inventer.
+3. **Décision 70** : `X.seuilsP` (98a699b, décrit dans lot-0a.md) n'existe plus. La règle tenue est désormais « rien de
+   calculé pour un organisme sans cellule ». La section de lot-0a.md n'a pas été réécrite : c'est le rapport d'un autre
+   lot. Celle-ci la complète.
+
+### Fichiers d'autres lots touchés
+
+src/logique/structures/installation.js et travail.js (0b, structures), tests/alloc-rares.test.mjs, tests/contact.test.mjs :
+ce sont les fichiers nommés par les défauts 20 et 22 de la contre-épreuve.
