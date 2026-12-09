@@ -127,13 +127,26 @@ if (process.argv[1] && process.argv[1].endsWith('alloc.mjs')) {
   let nMin = org.n, nMax = org.n;
   function tic() { avancerUn(); if (org.n < nMin) nMin = org.n; if (org.n > nMax) nMax = org.n; }
   function pas() { joueur(); tic(); }
-  const compte = () => ({ nees: org.etat.nees, mortes: org.etat.mortes, ev: monde.evenements.length, cmd: monde.journal.length });
+  // naissances et morts de tous les organismes du monde (une scène à deux organismes vit aussi par l'autre)
+  const compte = () => {
+    let nees = 0, mortes = 0;
+    for (const x of monde.organismes) if (x) { nees += x.etat.nees; mortes += x.etat.mortes; }
+    return { nees, mortes, ev: monde.evenements.length, cmd: monde.journal.length, tic: monde.tic };
+  };
   // événements des structures publiés depuis le rang a de la liste (la liste n'est pas vidée pendant les mesures)
   const structures = a => { let n = 0; for (let k = a; k < monde.evenements.length; k++) if (monde.evenements[k].type === 'structure') n++; return n; };
   // scène disque : partie.js vide la liste des événements déjà écrits dans les trames, ils ne se comptent pas à sa longueur
   const ecart = (a, b) => `${b.nees - a.nees} naissances, ${b.mortes - a.mortes} morts, ${disque ? 'événements non comptés (liste raccourcie par partie.js)' : (b.ev - a.ev) + ' événements'}, ${b.cmd - a.cmd} commandes`;
-  const c0 = compte(), r = await compterRamassages(pas, o.tics);
-  const c1 = compte(), s = await compterRamassages(tic, o.tics);
+  // scènes menées par partie.js (disque, contact, duelMiroir ; J2-43 b, « sur 5 000 tics après 2 000 de chauffe ») : le
+  // tic seul se mesure d'abord, sur les `tics` tics qui suivent la chauffe, puis la partie entière ; mesuré après la partie
+  // entière, il portait sur les tics 7 000 à 12 000, où le monde de duelMiroir est mort (contre-épreuve du lot corps,
+  // défaut 13). Les autres scènes gardent l'ordre de tests/tic.test.mjs (partie entière, puis tic seul).
+  let r, s, cR0, cR1, cS0, cS1;
+  if (disque) {
+    cS0 = compte(); s = await compterRamassages(tic, o.tics); cS1 = cR0 = compte(); r = await compterRamassages(pas, o.tics); cR1 = compte();
+  } else {
+    cR0 = compte(); r = await compterRamassages(pas, o.tics); cR1 = cS0 = compte(); s = await compterRamassages(tic, o.tics); cS1 = compte();
+  }
   const c2 = compte(), e = o.profil ? await echantillonner(pas, o.tics) : null, c3 = compte();
   // partie.js vide la liste des événements : le compte du tic seul vient d'un rejeu de la même partie (même source, même
   // graine, aucune commande : mêmes tics), dont evenements() rend chaque tic ce qu'il a publié ; fait après les mesures,
@@ -144,17 +157,17 @@ if (process.argv[1] && process.argv[1].endsWith('alloc.mjs')) {
     const Q = creerPartie(o.scene === 'disque' ? { scene: 'disque', cellules: o.cellules, K: o.K } : { scene: o.scene }, { graine: o.graine });
     evenements(Q);
     const unTic = () => { avancerPartie(Q, 1, AU_DELA); const b = prendreTrame(Q); if (b !== null) rendreTrame(Q, b.buffer); return evenements(Q); };
-    for (let t = 0; t < o.chauffe + o.tics; t++) unTic();
+    for (let t = 0; t < o.chauffe; t++) unTic();
     rejeu = { corps: 0, structures: 0 };
     for (let t = 0; t < o.tics; t++) for (const ev of unTic()) { if (ev.type === 'structure') rejeu.structures++; else rejeu.corps++; }
     rejeu.seuil = 16384 + 100 * rejeu.corps + 1024 * rejeu.structures;
   }
   const sansGc = globalThis.gc ? '' : ' (sans --expose-gc : un ramassage commencé pendant la chauffe peut finir dans la mesure)';
   console.log(`scène ${o.scene}${disque ? `${o.scene === 'disque' ? ` de ${o.cellules} cellules à K = ${o.K}` : ''} (graine ${o.graine}, partie.js : structures et trame comprises)` : reference ? ' (graine ' + o.graine + ')' : ' de rayon ' + o.rayon} ; après ${o.chauffe} tics de chauffe, ${o.tics} tics par mesure : de ${nMin} à ${nMax} cellules ; ` +
-    `mesure 1 : ${ecart(c0, c1)} ; mesure 2 : ${ecart(c1, c2)}${e ? ' ; mesure 3 : ' + ecart(c2, c3) : ''}`);
+    `mesure 1 : ${ecart(cR0, cR1)} ; mesure 2 : ${ecart(cS0, cS1)}${e ? ' ; mesure 3 : ' + ecart(c2, c3) : ''}`);
   console.log(`1. la partie entière${o.scene === 'partie' ? ' (joueur scripté compris)' : ''} : ramassages du tas : ${r.ramassages} ; tas : ${r.tas >= 0 ? '+' : ''}${r.tas} octets${sansGc} ; ` +
     `objets jeunes : ${r.nouveaux} octets`);
-  console.log(`2. le tic seul${o.scene === 'partie' ? ' (joueur scripté en pause)' : ''} : ramassages : ${s.ramassages} ; objets jeunes alloués par le tic : ${s.nouveaux} octets, ${disque ? 'événements publiés compris' : `pour ${c2.ev - c1.ev} événements publiés, dont ${structures(c1.ev) - structures(c2.ev)} des structures`} ; soit ${(s.nouveaux / o.tics).toFixed(1)} octets par tic`);
+  console.log(`2. le tic seul (tics ${cS0.tic} à ${cS1.tic} ; ${cS1.nees - cS0.nees} naissances, ${cS1.mortes - cS0.mortes} morts, tous organismes)${o.scene === 'partie' ? ' (joueur scripté en pause)' : ''} : ramassages : ${s.ramassages} ; objets jeunes alloués par le tic : ${s.nouveaux} octets, ${disque ? 'événements publiés compris' : `pour ${cS1.ev - cS0.ev} événements publiés, dont ${structures(cS0.ev) - structures(cS1.ev)} des structures`} ; soit ${(s.nouveaux / o.tics).toFixed(1)} octets par tic`);
   if (rejeu) {
     const juge = o.chauffe === 2000 && o.tics === 5000;
     console.log(`   événements du tic seul (rejeu) : ${rejeu.corps} du corps, ${rejeu.structures} des structures ; seuil (J2-43 b) : ${rejeu.seuil} octets ; ` +
