@@ -451,7 +451,13 @@ export function heuresEssai(lignes) { return lignes.reduce((s, l) => s + l.secon
  * du coût mesuré d'une partie de La lampe quand il dépasse le haut du cahier (10,8 s ; jamais en dessous de la table
  * écrite), plus les essais joués et l'essai suivant (heures-cœur).
  */
-export function projeter({ joues = [], prochain, secondesPartie = null, table = TABLE_SANS_VERIFICATION }) {
+export function projeter({ joues = [], prochain, secondesPartie = null, secondesAvant = [], table = TABLE_SANS_VERIFICATION }) {
+  // décision 82 (c) : un coût par partie au-delà du double de la médiane des essais d'avant est une mesure faussée (une
+  // autre charge sur la machine) ; l'outil refuse d'en projeter
+  if (secondesPartie !== null && secondesAvant.length > 0) {
+    const t = [...secondesAvant].sort((x, y) => x - y), k = t.length >> 1, med = t.length % 2 ? t[k] : (t[k - 1] + t[k]) / 2;
+    if (secondesPartie > 2 * med) throw new RangeError(`coût faussé : ${secondesPartie} s par partie, plus du double de la médiane d'avant (${med} s) ; rejouer l'essai seul sur la machine (décision 82 c)`);
+  }
   const facteur = secondesPartie === null ? 1 : Math.max(1, secondesPartie / SECONDES_HAUT);
   return Math.round((table * facteur + joues.reduce((a, b) => a + b, 0) + prochain) * 1e9) / 1e9;
 }
@@ -492,8 +498,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   } else if (args.includes('--prochain')) {
     const fichiers = args.slice(args.indexOf('--prochain') + 1), essais = [], heures = [];
     for (const f of fichiers) { const L = lire(f); essais.push({ donnees: L[0].donnees, verdict: verdictLampe(L) }); heures.push(heuresEssai(L)); }
-    const C = lire(fichiers[fichiers.length - 1]).filter(l => l.variante === 'complet'), sp = C.reduce((s, l) => s + l.secondes, 0) / C.length;
-    const projection = projeter({ joues: heures, prochain: heures[heures.length - 1], secondesPartie: sp });
+    const parPartie = f => { const C = lire(f).filter(l => l.variante === 'complet'); return C.reduce((s, l) => s + l.secondes, 0) / C.length; };
+    const sp = parPartie(fichiers[fichiers.length - 1]), avant = fichiers.slice(0, -1).map(parPartie);
+    const projection = projeter({ joues: heures, prochain: heures[heures.length - 1], secondesPartie: sp, secondesAvant: avant });
     console.log(JSON.stringify({ projection, secondesPartieComplet: sp, heuresJouees: heures, ...prochainEssai(essais, { projection }) }));
   } else if (args.includes('--niches')) {
     console.log(JSON.stringify(nicheCuriosite(lire(args[args.indexOf('--niches') + 1]))));
