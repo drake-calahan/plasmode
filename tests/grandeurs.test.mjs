@@ -319,12 +319,24 @@ test('§ 5.8, rivales (champs 23 à 25) : Humeur, cellules et trésor ; épingle
   const r = G.rivales(monde);
   assert.equal(r.length, 1);
   assert.deepEqual(r[0], {
-    org: 2, souche: 2, humeur: -3, cellules: 3, tresor: 2.5, vivant: true, epargnee: true, aMerci: true,
+    org: 2, souche: 2, humeur: -3, cellules: 3, vues: 0, tresor: 2.5, vivant: true, epargnee: true, aMerci: true,
     pulsions: [1.5, 2.25, -0.5, 4, 0.75], action: { genre: 'morsure', x: 3, y: 7 }, U: 12.5, prix: 3,
     epingles: [{ genre: 'appel', x: 20, y: 7, cible: 0, tEffet: -1, decompte: -1 }, { genre: 'morsure', x: 3, y: 7, cible: 1, tEffet: 700, decompte: 100 }],
   });
   L.fin = 600;
   assert.equal(G.rivales(monde)[0].aMerci, false, 'merci finie');
+});
+
+test('§ 5.8, décision 77 (f) : rivales, « vues » compte les cellules de la rivale révélées au joueur, comme l\'écran (champ 23, SO_CELLULES) ; cellules reste le compte entier', () => {
+  const { monde, a, b, ix } = monde0();
+  monde.tic = 601;
+  semer(monde, a, [[3, 7]], ix);
+  semer(monde, b, ligne(30, 32, 10), ix);
+  placerCoeur(monde, b, ix(31, 10));
+  a.revele.fill(0); a.revele[ix(30, 10)] = 1; a.revele[ix(31, 10)] = 1;
+  const r = G.rivales(monde)[0];
+  assert.equal(r.cellules, 3);
+  assert.equal(r.vues, 2);
 });
 
 test('§ 5.8, contact (champs 21, 28, 34) : N des cellules, « tombe dans N pouls », tenue et pression, voisines du cœur ; fins de la cicatrice et de la merci', () => {
