@@ -13,7 +13,7 @@ import { creerMonde, avancer, soumettre, matiere, instantane, restaurer, emprein
 import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps, naitre, nouveauCoeur } from '../src/logique/corps.js';
 import { placerCoeur } from '../src/logique/coeur.js';
-import { etapeContacts } from '../src/logique/contact.js';
+import { etapeContacts, REGLAGE_CONTACT, CONTACT } from '../src/logique/contact.js';
 import { VERROUILLE } from '../src/logique/intention.js';
 import { couperSegment } from '../src/logique/coupe.js';
 
@@ -42,13 +42,20 @@ const codes = monde => evs(monde, 'refus').map(e => e.code);
 const sansEvenements = monde => { const t = instantane(monde); delete t.evenements; return JSON.stringify(t); };
 
 /** Un pas de contact fabriqué au tic t (≡ 1) : livre `F` sur le front du joueur (x = 9), 0 ailleurs ; s = 0 chez Azur. */
+// (décision 71 du cahier du jalon 2, montage refondu : au point adopté du contact, plus mordant, la livre 3 tue au
+// premier pas la colonne d'Azur voisine du cœur, et la pression n'existe plus au deuxième ; ce pas fabriqué se joue donc à
+// l'échelle du cahier, r0 1, kC 0,1, mordant 1, forme d'avant, pour laquelle il a été écrit, le réglage en jeu rendu
+// ensuite. La règle de la merci (N_j > R_j, six pas de suite) ne dépend pas de l'échelle de la perte. Ancien : le pas à la
+// valeur en jeu, alors celle du cahier. Assertions et seuils inchangés.)
 function pas(s, t, F) {
   const { monde, a, b, ix } = s;
   monde.tic = t;
   a.livre.fill(0); b.livre.fill(0);
   for (let y = 5; y <= 9; y++) a.livre[ix(9, y)] = F;
   for (let a2 = 0; a2 < b.n; a2++) monde.travail.sK[0][b.liste[a2]] = 0;
-  etapeContacts(monde);
+  const garde = { ...REGLAGE_CONTACT };
+  Object.assign(REGLAGE_CONTACT, { r0: CONTACT.r0, kC: CONTACT.kC, mordant: 1, paroiPerte: 0 });
+  try { etapeContacts(monde); } finally { Object.assign(REGLAGE_CONTACT, garde); }
 }
 const ligneDe = (monde, q, o) => monde.etatJ2.mercis.find(l => l.org === q && l.attaquant === o);
 /** Une merci active fabriquée : le cœur 0 de q à merci de o jusqu'à `fin`. */
