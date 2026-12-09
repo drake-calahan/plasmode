@@ -13,7 +13,8 @@
 // REGLAGE_CONTACT.mordant) ; k_i, le nombre de voisines
 // d'une autre souche ; f_ij = F_i/k_i ; N_j = Σ_i f_ij − F_j ; tenue R_j = r0·m_j·paroi·(0,5 + s_j), divisée par 2 si
 // l'organisme de j est en diastole (seconde moitié du battement de son cœur de départ, coeurs[0] ; un organisme sans cœur :
-// pas de diastole, Choix) ; Δm_j = min(m_j ; kC·max(0 ; N_j − R_j)). Phase 2 : pour chaque nutriment, la part Δm_j/m_j du
+// pas de diastole, Choix) ; Δm_j = min(m_j ; kC·max(0 ; N_j − R_j)/paroi_j) (décision 71 du cahier du jalon 2, § 0.13 :
+// la paroi divise aussi la perte, exposant REGLAGE_CONTACT.paroiPerte). Phase 2 : pour chaque nutriment, la part Δm_j/m_j du
 // tissu, du stock mobile et de la réserve de j (le chantier reste : Choix) quitte j ; toutes les parts sont calculées sur
 // l'état figé avant d'être appliquées ; chacune se partage entre les attaquantes au prorata de f_ij, moitié à leur réserve,
 // moitié au sol de la case j (sol « combat » : le point d'appel solDe, nature 2 ; neutre, des détritus ordinaires). Puis
@@ -23,7 +24,7 @@
 // (etatJ2.contact.cede, qui compte aussi la moitié au sol) ; la moitié au sol (etatJ2.contact.sol) est une Perte de la
 // mordue, ajoutée à la ligne L7 par le bilan du pouls (bilan.js) ;
 // le brûlé de la demande est l'Entretien de l'attaquante (ligne L2 ; etatJ2.contact.brule à part).
-// Affichage : champ 21 (contactN) = min(254 ; ceil(m_j/(6·kC·(N_j − R_j)))) quand N_j > R_j, 255 pour une cellule au
+// Affichage : champ 21 (contactN) = min(254 ; ceil(paroi_j·m_j/(6·kC·(N_j − R_j)))) quand N_j > R_j (décision 71), 255 pour une cellule au
 // contact qui ne perd pas, 0 ailleurs ; tenue et pression du dernier pas dans monde.travail (champ 34).
 // Naissance disputée (croissance.js, point d'appel arbitrageNaissance) : la cellule va au plus grand min_k chantier/comp ;
 // si la meilleure demande d'un autre organisme en est à 1e-12 ou moins, à personne (les chantiers restent).
@@ -47,7 +48,10 @@ export const EGALITE_NAISSANCE = 1e-12;
  */
 // (mordant, décision 68 du cahier du jalon 2 : le facteur de F_i = livre_i/(10·dt) × mordant du § 3.10.1, 1 au cahier ;
 // la grille l'étend jusqu'à 10)
-export const REGLAGE_CONTACT = { r0: CONTACT.r0, kC: CONTACT.kC, force: 0, mordant: 1 };
+// (paroiPerte, décision 71 du cahier du jalon 2, § 0.13 : l'exposant de la paroi qui divise la perte, Δm_j = min(m_j ;
+// kC·max(0 ; N_j − R_j)/paroi_j^paroiPerte), et l'affichage qui la suit ; 1 en jeu, la forme adoptée ; 2, son repli
+// paroi² ; 0, la forme d'avant, gardée pour rejouer les grilles des décisions 55 et 68)
+export const REGLAGE_CONTACT = { r0: CONTACT.r0, kC: CONTACT.kC, force: 0, mordant: 1, paroiPerte: 1 };
 const PAS_TOUCHEE = 6;
 
 /** Les règles du contact jouent-elles dans ce monde ? (un lieu ou une scène du J2, deux organismes au moins) */
@@ -148,7 +152,7 @@ export function etapeContacts(monde) {
   const T = monde.travail, O = monde.organismes, nO = O.length, N = monde.N, K = monde.K, dt = monde.dt;
   const { proprio, voisin, m, vol } = monde, soucheDe = T.soucheDe, cF = T.cF, cK = T.cK, cA = T.cA, cDm = T.cDm, cQ = T.cQ;
   const contactN = monde.contactN, tenue = T.contactTenue, pression = T.contactPression, liste = T.cListe;
-  const kC = REGLAGE_CONTACT.kC, r0 = REGLAGE_CONTACT.r0, paires = T.paires, LO = ORGANISMES_MAX + 1, sansK = (REGLAGE_CONTACT.force & 2) === 2 ? 1 : 0;
+  const kC = REGLAGE_CONTACT.kC, r0 = REGLAGE_CONTACT.r0, ePerte = REGLAGE_CONTACT.paroiPerte, paires = T.paires, LO = ORGANISMES_MAX + 1, sansK = (REGLAGE_CONTACT.force & 2) === 2 ? 1 : 0;
   contactN.fill(0); tenue.fill(0); pression.fill(0); paires.fill(0);
   // ---- phase 1 : forces propres, voisines étrangères, cellules au contact (par organisme croissant, liste dans l'ordre) ----
   let nL = 0;
@@ -171,14 +175,17 @@ export function etapeContacts(monde) {
   // tenue, pression, perte, champ 21
   for (let c = 0; c < nL; c++) {
     const j = liste[c], org = O[proprio[j]], Nj = cA[j] - cF[j], sj = T.sK[0][j];
-    let R = r0 * m[j] * org.etatJ2.paroi * (0.5 + sj);
+    const paroi = org.etatJ2.paroi;
+    let R = r0 * m[j] * paroi * (0.5 + sj);
     if (diastole(monde, org)) R *= 0.5;
     tenue[j] = R; pression[j] = Nj;
     const exces = Nj - R;
     if (exces > 0) {
-      const dm = kC * exces;
+      // (décision 71 : la perte se divise par paroi^e, e = REGLAGE_CONTACT.paroiPerte ; l'affichage la suit)
+      const pe = ePerte === 0 ? 1 : ePerte === 1 ? paroi : paroi * paroi;
+      const dm = kC * exces / pe;
       cDm[j] = dm < m[j] ? dm : m[j];
-      const t = Math.ceil(m[j] / (6 * kC * exces));
+      const t = Math.ceil(pe * m[j] / (6 * kC * exces));
       contactN[j] = t < 254 ? t : 254;
     } else contactN[j] = 255;
   }
