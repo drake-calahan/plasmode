@@ -24,9 +24,14 @@
 //   par pouls ; revenu = q_ref·richesse de chaque gisement non vide qu'une cellule de la branche touche ; g_P = 10 ×
 //   max(0 ; entretien − revenu).
 // - Morsure : le couloir estimé est l'ensemble des cellules vues du joueur à ≤ 3 cellules (euclidiennes) de la cible qui
-//   touchent r ; F_i = γM·max(0 ; φ_S,i − φM) pour une cellule i de r, partagée entre ses k_i voisines étrangères ;
-//   N^M_j = Σ_i f_ij − F_j, F_j = γ·max(0 ; φ_S,j − φM) ; R_j = r0·m_j·paroi·(0,5 + s_j) ; matière par unité de m =
-//   1 + Σ_k réserve_k/m. « Tombe dans 10 pouls ou moins » : champ 21 (contactN) de 1 à 10 sur une cellule de r.
+//   touchent r ; F_i = mordant·γM·max(0 ; φ_S,i − φM) pour une cellule i de r, partagée entre ses k_i voisines
+//   étrangères (f_ij = F_i, sans division, si le bit 2 de REGLAGE_CONTACT.force est posé, comme contact.js) ;
+//   N^M_j = Σ_i f_ij − F_j, F_j = mordant·γ·max(0 ; φ_S,j − φM) ; R_j = r0·m_j·paroi·(0,5 + s_j) ; perte sur 10 pouls
+//   (60 pas) min(m_j ; 60·kC·max(0 ; N^M_j − R_j)/paroi^e) ; r0, kC, mordant, force et e (paroiPerte) lus dans
+//   REGLAGE_CONTACT, la règle qui se joue (décision 74 (d) du cahier du jalon 2, défaut 25 de la contre-épreuve du lot
+//   corps ; avant, les constantes du cahier, r0 1 et kC 0,1, sans mordant ni paroi au dénominateur) ; γ, γM et φM restent
+//   des données ; matière par unité de m = 1 + Σ_k réserve_k/m. « Tombe dans 10 pouls ou moins » : champ 21 (contactN)
+//   de 1 à 10 sur une cellule de r.
 // - Coupe étrangère : cellules ôtées à < 1,5 du segment (jamais un cœur) ; déliées : cellules vues du joueur que la
 //   recherche depuis ses cœurs vus, à travers ses cellules vues non ôtées, n'atteint plus.
 // - Poussée sur une épingle d'étendue : g_E = e × (cellules hors territoire à ≤ 6) × (max(0 ; 10 − t/2) − max(0 ; 10 − t))/10
@@ -38,6 +43,7 @@ import { DONNEES_RIVALES } from './donnees.js';
 import { creerDistances, LOIN, PAS } from '../distances.js';
 import { GENRES_INTENTION } from '../trame-format.js';
 import { gisementRevele, tache } from '../sol.js';
+import { REGLAGE_CONTACT } from '../contact.js';
 
 const D = DONNEES_RIVALES.estimateurs, C = D.contact;
 const H = D.horizon, V0 = D.v, MAXD = D.portee * PAS;
@@ -140,10 +146,12 @@ function rancune(monde, org) {
 // le pas d de i vers sa voisine est-il ouvert ? (une diagonale est fermée si une cellule de coin est un mur)
 const ouvert = (monde, i, d) => (monde.mur[i + monde.pasX[d]] | monde.mur[i + monde.pasY[d]]) === 0;
 
-// Morsure : 0,5 × Σ sur le couloir de min(m ; 60·kC·max(0 ; N^M − R)) × matière par unité de m
+// Morsure : 0,5 × Σ sur le couloir de min(m ; 60·kC·max(0 ; N^M − R)/paroi^e) × matière par unité de m (REGLAGE_CONTACT)
 function voraciteMorsure(monde, o, q, j) {
   const { L, proprio, voisin, m, sat } = monde, phi = monde.phi[0], revele = monde.organismes[o].revele, paroi = monde.organismes[q].etatJ2.paroi;
   const xj = j % L, yj = (j - xj) / L, R = D.rayonCouloir, R2 = R * R;
+  const r0 = REGLAGE_CONTACT.r0, kC = REGLAGE_CONTACT.kC, mordant = REGLAGE_CONTACT.mordant, sansK = (REGLAGE_CONTACT.force & 2) === 2;
+  const ePerte = REGLAGE_CONTACT.paroiPerte, pe = ePerte === 0 ? 1 : ePerte === 1 ? paroi : paroi * paroi;
   let somme = 0;
   for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
     if (dx * dx + dy * dy > R2) continue;
@@ -156,13 +164,13 @@ function voraciteMorsure(monde, o, q, j) {
       touche = 1;
       let k = 0;
       for (let e = 0; e < 8; e++) { const b = a + voisin[e], p = proprio[b]; if (p !== 0 && p !== o && ouvert(monde, a, e)) k++; }
-      if (k > 0) NM += C.gammaM * Math.max(0, phi[a] - C.phiM) / k;
+      if (k > 0) NM += mordant * C.gammaM * Math.max(0, phi[a] - C.phiM) / (sansK ? 1 : k);
     }
     if (touche === 0) continue;
     const mc = m[c]; if (!(mc > 0)) continue;
-    const Fc = C.gamma * Math.max(0, phi[c] - C.phiM), Rc = C.r0 * mc * paroi * (0.5 + sat[c]);
+    const Fc = mordant * C.gamma * Math.max(0, phi[c] - C.phiM), Rc = r0 * mc * paroi * (0.5 + sat[c]);
     let reserve = 0; for (let k = 0; k < monde.K; k++) reserve += monde.provision[k][c];
-    somme += Math.min(mc, 60 * C.kC * Math.max(0, NM - Fc - Rc)) * (1 + reserve / mc);
+    somme += Math.min(mc, 60 * kC * Math.max(0, NM - Fc - Rc) / pe) * (1 + reserve / mc);
   }
   return 0.5 * somme;
 }
