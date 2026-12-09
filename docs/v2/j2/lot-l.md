@@ -1423,3 +1423,100 @@ Même méthode que les tâches précédentes (`git archive <sha> | tar -x`, 48 t
 5. **J2-26, ligne Curiosité, n'est pas jouée** : elle ne se joue que sur l'essai retenu, et il n'y en a pas.
    Proposition : la jouer (`--variante niche0|niche1|niche2`, puis `--niches`) sur l'essai que retiendra l'arbitrage
    de 1 et 2.
+
+## Tâche 7, troisième partie (09/12, soir) : décisions 75 à 82 (§ 0.16 et § 0.17), travail en solo
+
+Point de départ : j2 à fb7d54c (contre-épreuve du lot L). Portée : les décisions 75, 76, 77 (a, b), 79, 80, puis les
+mesures qui ont mené aux décisions 81 et 82. Le travail s'est fait sans équipe d'agents, à la demande du coordinateur.
+**Verdict : aucun des trois lieux qui suivent Éveil n'est jouable au sens de J2-38.** Premier contact et Le détour
+entrent à la dette nommée comme bloquants du J2 (décision 81), La lampe les rejoint (décision 82), et une passe de
+conception du Scripté est ouverte.
+
+### Ce qui est fait
+
+| Pièce | État | Commits |
+|---|---|---|
+| Décision 75 : coupe de la brèche quelle que soit la classe du lien (expert, étape 4 du Scripté), Morsure qui compte son pas vers la merci, prix d'une fois du novice | essais d'abord vus en échec, puis code | b0fd7fc, b9d561c |
+| Décision 76 : refLieu de La lampe à 300 ; levier 3 ouvert pour (b) ; journaux de La lampe réenregistrés | essais d'abord, donnée, outil, journaux | 1fd4085, e0b280c, 175ed06, 6470b92, 7f11849 |
+| Décision 79 (a, b, c) : brèche à 2 cellules ; étape 2 bis du Scripté (bouche de la brèche) ; candidat « appeler la brèche » de l'expert | essais d'abord vus en échec, puis code | ed728ef, ca63ed1 |
+| Décision 77 (a) : J2-01 d, assertion différentielle (r0 = 0 contre le point adopté), vue en échec sous R = 0 dans une copie jetable | fait | c65e9fc |
+| Décision 77 (b) : graineDuLieu = hache(rang, hache(graine, SEL_LIEU)) ; aucune collision sur 1 000 graines × 4 rangs ; journaux des campagnes 1 à 3 réenregistrés | essai d'abord vu en échec, puis code | 4812ebb, dfab7cb |
+| Décision 79 (d) : vérification de la décision 21 et J2-38 du Scripté rejoués, critères inchangés | **manqués**, relevés publiés (docs/v2/j2/verif-contact-d79-expert.jsonl, -novice.jsonl, -scripte.jsonl) ; journaux de Premier contact réenregistrés | 4812ebb, 22ff26e |
+| Décision 80 : échelle de La lampe sans arrêt du directeur | 10 essais joués, arrêtée au directeur sur une projection faussée (décision 82) ; essais publiés (verif-lampe-d76-e01.jsonl à -e10.jsonl, verif-lampe-d76-echelle.log) | ce commit |
+| J2-38 mesuré sur les graines 1 à 10 d'Éveil et du Détour (jamais fait au-delà de la graine 1 pour Le détour) | Éveil 10 sur 10 ; Le détour **1 sur 10** | mesure, publiée ici |
+| Décision 77 (c) à (h) | non commencés | — |
+
+### Mesures
+
+**Premier contact après la décision 79** (j2 à ca63ed1) :
+
+| Joueur | Graines | Victoires | Coupes de la brèche | Mercis |
+|---|---|---|---|---|
+| expert (H = 10) | 1 à 5 | 1, 3, 4 (4 910, 4 920, 6 000), toutes par l'extinction d'Azur | 0 | 3 (extinction) |
+| novice (H = 1) | 1 à 5 | 1 (coupe 2 160, merci 2 621, victoire 2 640), 3 (extinction, 5 240) | 1 | 2 |
+| Scripté (J2-38) | 1 à 10 | 1 (4 800), 7 (3 360), 9 (4 260), chaque fois après la coupe de la brèche (4 680, 3 180, 2 040) | 4 | 3 |
+
+Le Scripté perd les graines 2, 4, 6, 8 et 10 par plus de cœur ou plus de cellule (0 à 9 cellules à la fin) et les
+graines 3 et 5 à la fin datée. L'approche de la décision 79 sert (les trois victoires suivent une coupe) mais ne suffit
+pas. Diagnostic de la graine 2 (scripts du bloc-notes, diag/economie.mjs) : le joueur ne mange que F0 (299 S, vide à
+1 500) ; l'Appel d'étendue du tic 0 va au centre de la tache de F1, à 4 cellules du gisement, que le corps ne touche
+pas ; l'étape 2 ne vise que F2, si bien que F1 n'est jamais appelé en gisement ; Azur prend F2 à 1 200 sur les 10
+graines ; le joueur fond de 114 à 25 cellules sans être mordu.
+
+**Le détour, J2-38, graines 1 à 10** : gagné sur la graine 1 seule (5 510) ; perdu à 3 600 (objectifManque) sur les
+graines 2 à 9, par plus de cœur sur la 10. F3 se révèle entre 3 277 et 3 523 sur les graines 2, 3, 4, 6, 8 et 10 (2 337
+sur la graine 1), trop tard pour être tenu à 3 600 ; sur les graines 5 et 7 il se révèle plus tôt (2 102, 1 712) mais le
+corps, étiré autour de la roche, reste à 110 à 180 cellules et ne le tient pas. Sur la graine 1, un jeton rappelle F2,
+déjà touché mais non tenu, à chaque pouls de 1 140 à 3 000 : la victoire de la graine 1 tient en partie à ce jeton
+immobilisé, qui laisse la croissance aller vers F3.
+
+**Campagnes 1 à 3** (graine des lieux corrigée) : Éveil gagné, Le détour perdu dans les trois. La collision de l'ancienne
+graine cachait ce défaut : la campagne 1 rejouait le Détour de la graine 1, le seul qui se gagne.
+
+**La lampe** (échelle de la décision 80, Scripté complet, 20 graines par essai) :
+
+| Essai | F6 | Victoires | Avant 6 000 | (b) F6 tenu avant l'étape 4 | J2-15, coût moyen | Partie (s) |
+|---|---|---|---|---|---|---|
+| e01 | (10, 43), base | 1 | 0 | 2 | 1,83 % | 10,4 |
+| e02 à e08 | (6, 45) à (7, 42) | 1 | 0 | 0 ou 1 | 1,77 à 1,79 % | 6,0 à 7,6 |
+| e09 | (8, 44) | 0 | 0 | 0 | 1,78 % | 6,7 |
+| e10 | (7, 41) | 0 | 0 | 1 | 1,80 % | **15,7** |
+
+J2-33 privé, (a), (c) et « Quand avancer » tiennent à chaque essai. La lampe tombe désormais (refLieu 300). L'échelle
+s'arrête au directeur après e10 sur la règle du Choix 59 (projection 48,6 heures-cœur), mais le coût de e10 est faussé
+par mes propres diagnostics lancés en même temps (décision 82 c).
+
+**Essais de conception en copie jetable** (rien dans le dépôt ; décision 81 b, étape 2) :
+- Le détour, V1 (une tache petite n'est jamais appelée ; le jeton reste libre) : la première fenêtre tient sur 5 graines
+  sur 10 (contre 1), mais toutes perdent à 5 400 : le second prélèvement coupe le chemin du cœur vers F3. V2 (V1 et un
+  Appel qui double le chemin au symétrique de la zone annoncée) : aucun changement, la zone marquée est près du cœur.
+- Premier contact, C1 (le jeton revenu va au gisement révélé non tenu le plus riche, F1 compris) : F1 est atteint sur les
+  10 graines ; 3 victoires. C2 (C1, et quand Azur tient F2, les épingles posées sur F2 sont levées et l'approche de la
+  brèche part tout de suite) : la brèche est coupée sur 7 graines, 3 victoires ; les autres finissent à la fin datée,
+  le joueur fondu à 30 à 50 cellules : avec F0 et F1 seuls, son économie ne porte pas la suite (entrer, mordre jusqu'à
+  la merci).
+
+### npm test et npm run verifier
+
+Avant (fb7d54c) : 1 311 essais, 6 échecs, la dette nommée. Après (22ff26e, sous charge) : **1 320 essais, 6 échecs**,
+exactement la dette nommée (coupe de tronc contournée, coupe d'une vraie boucle, exploration clairsemée, famine 1-5 et
+1-20, trésor à deux nutriments). npm run verifier : 174 fichiers, syntaxe correcte. Un vert de npm test ne dit rien de
+J2-38 au-delà de la graine 1 : les journaux J2-45 ne portent que les graines 1 à 3, et l'essai J2-38 de journaux-j2 que
+la graine 1.
+
+### Écarts
+
+1. Essai de l'étape 2 bis (décision 79 b) corrigé après le code : il attendait aucun Appel quand F2 n'est pas tenu, or
+   l'étape 2 y appelle F2 ; l'essai n'affirme plus que l'absence d'Appel sur la bouche.
+2. Le premier commit des essais de la décision 76 a été amendé avant le push (l'assertion commune de refLieu manquait).
+3. Le détour n'avait été mesuré que sur la graine 1 alors que J2-38 porte les graines 1 à 10 et que la tâche 6 avait vu
+   les graines 2 et 3 perdues : faute de pilotage, notée à la décision 81.
+4. L'essai 10 de La lampe a tourné sous la charge de mes diagnostics : coût faussé, arrêt de l'échelle non probant
+   (décision 82).
+
+### Au directeur
+
+Tranché aux décisions 81 et 82. La passe de conception continue : un Scripté qui tienne l'économie dans les trois
+lieux (gisements révélés appelés en gisement, épingles levées quand la cible est prise ou hors d'atteinte, pas de tache
+petite), puis, si J2-38 manque encore, les données d'un lieu à la fois (Premier contact : place de F2 et économie de la
+maison d'Azur ; Le détour : chemin de F3 au second prélèvement).
