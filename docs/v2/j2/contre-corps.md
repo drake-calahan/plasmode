@@ -1,4 +1,263 @@
-# Contre-épreuve du lot corps (0a, 0b, R et E sur j2), stabilisation du 08/12 au soir
+# Contre-épreuve du lot corps (0a, 0b, R et E sur j2)
+
+Deux passages, le plus récent d'abord : la seconde contre-épreuve (j2 à a46976a, après les corrections), puis la
+première (j2 à 8eefa77), gardée telle quelle ; ses numéros de défauts sont ceux que la seconde reprend.
+
+## Seconde contre-épreuve (j2 à a46976a, 09/12)
+
+Agent : **contre-epreuves** (P13, cahier du jalon 2, § 0.3 et § 0.8, décision 40). Il n'a codé aucun des lots 0a, 0b, R
+et E, ni aucune des corrections jugées ici.
+
+- Branche jugée : **j2 à a46976a**. Commits jugés : `git log 5c685a6..a46976a`, soit les 15 commits des deux correcteurs
+  (49273f0 à 1f1f88e) et le rapport docs/v2/j2/lot-corps.md (a46976a).
+- Portée : les 13 défauts de la première contre-épreuve (plus bas), et de nouveau chaque critère porté des § 7.2 à § 7.5
+  que ces commits touchent, avec la suite entière.
+- Copie propre : `git worktree add --detach /tmp/contre-j2-corps a46976a`. Deux copies jetables :
+  - `/tmp/contre-j2-corps-bis`, pour rejouer chaque essai sur son commit puis sur le commit de code qui le suit, puis
+    comme charge (`npm test` en boucle) pendant la série R2 ;
+  - `/tmp/contre-j2-corps-mut`, pour les mutations et les mesures de structures avant et après. Chaque fichier y est
+    remis par `git checkout` après l'essai (`git status --short` vide à la fin).
+- Scripts, dans le scratchpad de la session (`contre-corps2/`) : `suite.sh` (`npm test` en sept tranches), `muter.sh` et
+  `mutations.sh` (une mutation par `perl`, vérifiée appliquée, essais lancés, fichier remis), `r2.sh` (série R2 sous
+  charge), `poussees.mjs` (Poussées d'Éveil, graines 1 à 10).
+- **Toutes les mesures sont sous charge** : 4 cœurs partagés, tout sous `nice -n 19`, charge relevée de 0,3 à
+  6,6. Aucun temps de ce document n'a valeur de verdict.
+
+### Verdict : **renvoyé**
+
+Le rapport des correcteurs est exact sur tout ce que j'ai rejoué :
+- la suite donne **1 143 essais, 1 130 réussis, 13 échecs**, les 13 noms du rapport ;
+- les trois paires essai puis code (798261b puis 201e66f ; 452a48c puis 7c58150 ; 94fba3e puis 30339d6) sont dans le
+  bon ordre, et chaque essai échoue sur son commit et passe sur le code qui le suit ;
+- les huit mutations des correcteurs que j'ai rejouées (A1 à A8) sont toutes prises, et mes quatre mutations aussi (un signe, un
+  ordre, deux oublis d'état, dont un état déclaré) ;
+- la passe des structures est identique avant et après la décision 60 (même md5 que le rapport) ;
+- `npm run verifier` passe.
+
+Les défauts 3, 5, 6, 7, 10, 11, 12 et 13 sont levés. Le lot n'est pas rendu pour autant, parce que des critères portés
+restent non reproduits :
+1. **J2-43 b** (budget d'allocation du tic seul sur contact et duelMiroir) : mesuré à la lettre du cahier depuis 7c58150,
+   il manque, et il fait un échec neuf dans `npm test` (défaut 14). Le remède est déjà écrit dans la décision 59 (« se
+   chauffe par une vraie partie à structures ») et dans le Choix 77 : il n'attend pas d'arbitrage.
+2. **J2-01 c, J2-01 d, J2-02 a** (contact) : au directeur, par la décision 55 (défaut 2).
+3. **Ligne Éclaireuse de la décision 45** : au directeur, la prémisse de la ligne manque (défaut 8).
+4. **Cinq régressions du pavage centré** : au directeur, par la décision 53 (défaut 9).
+5. **Décision 60** : pas tenue à la lettre : dans ma série de 30 reprises sous charge, l'essai R2 de base (« une partie neuve ») échoue une fois, à une signature neuve (« médiane 16 octets par passe sans événement ») ; la décision demande 30 sur 30, deux fois (défaut 4).
+
+`npm test` échoue sur 13 essais : les 4 de la dette du J1 et 9 autres, chacun avec sa cause nommée. C'est le but de la
+stabilisation du 08/12 au soir pour 8 d'entre eux, qui attendent un arbitrage ; le neuvième (J2-43 b) est un manque du
+lot.
+
+### Commandes rejouées
+
+| Quoi | Commande | Résultat |
+|---|---|---|
+| Suite entière | `contre-corps2/suite.sh` : `find tests -name "*.test.mjs"` (133 fichiers), sept tranches, `nice -n 19 node --test --test-reporter=tap`, de 21 à 94 s par tranche, charge 0,3 à 4,7 | **1 143 essais, 1 130 réussis, 13 échecs, 0 sauté, 0 à faire, 0 annulé.** |
+| Vérificateur | `npm run verifier` | « documents : 6 actes, un épilogue, 23 lieux, tableau des actes à jour ; vérification : 165 fichiers, syntaxe correcte » |
+| J2-43 b, allocation | `nice -n 19 node --expose-gc tools/alloc.mjs --scene contact\|duelMiroir --chauffe 2000 --tics 5000 --profil 0` (à 7c58150, même outil qu'à a46976a) | contact, tics 2 000 à 7 000, 45 naissances et 44 morts : **43 872 octets pour un seuil de 16 384, manqué** ; duelMiroir, 131 naissances et 308 morts, 72 événements du corps et 17 des structures : **57 528 octets pour 40 992, manqué**. 0 ramassage. Dans la suite, l'essai du budget lit 49 440 octets sur contact : le chiffre varie d'un lancement à l'autre (le rapport : 46 504), le verdict non. |
+| J2-43 b, désoptimisations | `nice -n 19 node tools/desopt.mjs --scene contact\|duelMiroir --tics 6000` | 0 et 0 après le tic 1 000. |
+| J2-02 a | `nice -n 19 node tools/percee.mjs --json` | **0 percée sur 20** (force 0, r0 1, kC 0,1, souche 2, paroi 1). |
+| Structures identiques (décision 60) | `nice -n 19 node tools/stabilite-structures.mjs --scene obstacle --graines 7,8,9` à 94fba3e puis à a46976a, `md5sum` de la sortie | **05307f7f0ca18ae2a7fbad3e729cb74d** les deux fois (le chiffre du rapport). Troncs, lecture stricte : 2/25 = 0,08 (obstacle) ; scène jeu : 2/28 (J2-19 b, seuil 0,2). |
+| Poussées d'Éveil (défaut 5) | `node contre-corps2/poussees.mjs` : `casEveil(g, { pousser: true, tics: 1200 })` pour g de 1 à 10 | Poussées par graine : 0, 2, 2, 2, 1, 1, 0, 1, 1, 0 ; partTresor = poussee / construit sur les dix ; graine 1 : 19 refus. |
+| Série R2 | `contre-corps2/r2.sh` : les quatre essais d'allocation de structures-moteur (« une partie neuve », isthmes, cheminsChanges, noyaux), 30 fois de suite, avec `npm test` en boucle dans la copie bis | **29 reprises sur 30 sans échec**, charge 3,2 à 6,6. isthmes, cheminsChanges et noyaux : 30 sur 30. « une partie neuve » : 29 sur 30, échec à la reprise 12 (charge 5,30), « médiane 16 octets par passe sans événement ». |
+
+Les 13 échecs de la suite :
+- dette du J1 (décision 31) : « la coupe d'une vraie boucle… (5 graines) », les deux famines (graines 1 à 5, 1 à 20),
+  « trésor : à deux nutriments… (graines 1 à 3) » ;
+- pavage centré (décision 53) : cœur repu, J1-04a à 3 organismes, coupe de tronc contournée, délié de la contre-épreuve,
+  exploration clairsemée ;
+- contact (décision 55) : J2-01 c (« le bord capillaire a perdu 0 cellules en 10 pouls ») et J2-01 d (« la veine imposée
+  a été au contact pendant 0 tics sur 1 200 ») ;
+- décision 45 : « Éclaireuse : l'allèle change le tic » ;
+- J2-43 b : « alloc contact : 49440 octets pour un seuil de 16384, 0 ramassage ».
+
+Sont verts dans la même suite : restaurerPartie versionEtat 1, les deux tresor-croissance, marques fait 9, les deux
+essais neufs de J2-05, J2-13 après une mort par contact, J2-15 (règle), l'aperçu de Rétracter, la fenêtre du tic seul,
+R2 noyaux et la sélection après copie.
+
+### Verdict par défaut de la première contre-épreuve
+
+| Défaut | Verdict | Constat |
+|---|---|---|
+| 1. npm test hors de la dette | **non levé** | 9 échecs hors de la dette au lieu de 10 : trois levés (versionEtat 1, tresor-croissance, fait 9), un entré (J2-43 b, défaut 14). Chacun a sa cause écrite. |
+| 2. J2-01 c, J2-02 a | **non levé** (au directeur) | Rouge et 0 percée sur 20. La décision 55 renvoie la grille au directeur ; aucun geste n'est laissé au lot. |
+| 3. J2-01 d vide | levé | L'essai tient la veine à 400 (`tenirVeine`) et exige au moins un tic de la veine au contact : il est maintenant rouge pour la cause de J2-01 c (0 tic sur 1 200). Nom et seuil inchangés. L'essai est plus strict, pas plus faible. |
+| 4. décision 60 | **non levé** | noyaux : l'essai neuf échoue à 94fba3e (« 264 passes sans événement sur 264 allouent encore après la 300e (205152 octets en tout) ») et passe à 30339d6 ; ma mutation E2 (le cumul de masse du noyau n'est plus remis à 0) en fait tomber quatre. Ma série : 29 sur 30, avec un échec neuf de l'essai R2 de base (voir la série R2). La signature 225 sur 264 du rapport ne revient pas chez moi, mais le rapport l'a vue 2 fois sur 30 après la correction. |
+| 5. tresor-croissance | levé, avec un reste mineur | Une seule cause est écrite : le pavage (vert au demi-pavage de 0277494, rouge dès c8c7827), ce que j'avais mesuré. La mutation de l'auteur est prise. Reste (défaut 15) : les graines 1 à 3 ne viennent pas du cahier. |
+| 6. J2-05, J2-13, J2-15 | levé | Quatre essais neufs, verts ; chacun tombe sous la mutation de son commit (A3, A4, A5, A6 plus bas). |
+| 7. fait 9 | levé, à confirmer | L'essai pose `evolution.exploration`, le nom déclaré ; il tombe si marques.js lit `exploratrice` (A7). La décision 42 b ne parle que de matiereOrganisme : le nom reste à confirmer par le directeur. |
+| 8. ligne Éclaireuse | **non levé** (au directeur) | Rouge. L'essai voisin de la place sans joueur passe ; son commentaire mesure déjà la prémisse (0 à 2 exploratrices sur 63 à 87 pointes dans la partie du joueur scripté). Le § 8 interdit de retirer ou d'affaiblir la ligne : au directeur. |
+| 9. pavage | **non levé** (au directeur) | Les cinq restent rouges ; la décision 53 en fait des régressions publiées. |
+| 10. aperçu de Rétracter | levé | 798261b échoue (1 sur 13 de rendre et apercu-retracter), 201e66f passe (13 sur 13). L'aperçu tire la résorption de tauTissu (décision 54) ; ma mutation S1 (signe de la série) en fait tomber deux. |
+| 11. sélection après copie | levé | L'essai de 1f1f88e tombe sous E2 (A8). |
+| 12. doc de grandeursRetracter | levé | `git show 49024c2` : un commentaire seul. |
+| 13. alloc sur duelMiroir | levé | 452a48c échoue (« alloc contact : fenêtre du tic seul nommée »), l'outil de 7c58150 mesure les tics 2 000 à 7 000, où le monde vit (131 naissances, 308 morts sur duelMiroir). Ma mutation O1 (ordre des deux mesures inversé) fait tomber l'essai. |
+
+### Verdict par critère porté (ce que ces commits touchent)
+
+| Critère | Verdict | Constat |
+|---|---|---|
+| J2-01 a, b, e, f (0a) | tenu | Verts dans la suite. |
+| J2-01 c, d ; J2-02 a (0a) | **non reproduit** | Voir les défauts 2 et 3. |
+| J2-05 (0a) | tenu | 8 essais de poussee.test verts, dont les deux neufs. |
+| J2-06 et l'aperçu (0a, décisions 54 et 57) | tenu | rendre et apercu-retracter : 13 sur 13. |
+| J2-13 (0a) | tenu | 10 essais de matiere-acte1 verts ; A5 en fait tomber trois, dont le neuf. |
+| J2-43 b, désoptimisations (0a) | tenu | 0 et 0. |
+| J2-43 b, allocation (0a) | **non reproduit** | Défaut 14. |
+| J2-15, règle (0b, décision 58) | tenu | L'essai neuf est vert et tombe sous A6 (« facteurLampe rend 1 »), avec deux essais de J2-14. Il juge la règle (signe des deux termes), non le seuil de 8 à 12 % de J2-15, qui est à L. |
+| J2-19 b (0b) | tenu | 0,08 (obstacle) et 2/28 (jeu), seuil 0,2. |
+| R2 et décision 60 (0b) | **non reproduit** | Voir la série R2. |
+| J2-29, fait 9 (E) | tenu | marques.test vert ; A7 le fait tomber. |
+| Décision 45, ligne Éclaireuse (0a pour E) | **non reproduit** | Défaut 8, au directeur. |
+| Versions d'état (§ 3.8, restaurerPartie versionEtat 1) | tenu | Refondu (voir la lecture du diff), vert ; A1 et E1 le font tomber. |
+| Lot R (§ 7.4) | tenu | Aucun commit jugé ne touche ses fichiers (`git diff --stat 5c685a6 a46976a`) ; rivale, azur et estimateurs sont verts dans la suite. |
+
+### Les essais précèdent-ils le code ?
+
+`git log -p 5c685a6..a46976a` : trois commits changent du code exécuté (201e66f, 7c58150, 30339d6), et chacun suit son
+essai, commis seul. 49024c2 ne change qu'un commentaire.
+
+| Essai | Code | Sur l'essai | Sur le code |
+|---|---|---|---|
+| 798261b (rendre.test) | 201e66f (rendre.js) | 1 échec sur 13 | 13 sur 13 |
+| 452a48c (perf-j2, fenêtre du tic seul) | 7c58150 (tools/alloc.mjs) | 1 échec (« fenêtre du tic seul nommée ») | fenêtre 2 000 à 7 000, monde vivant ; vert dans la suite |
+| 94fba3e (structures-moteur, noyaux) | 30339d6 (tissus.js, travail.js) | 1 échec (264 sur 264, 205 152 octets) | vert |
+
+Les autres commits n'ajoutent ou ne refondent que des essais, sur un code qui tient déjà la règle. Pour chacun, la
+preuve qu'il n'est pas vide est la mutation qui le fait tomber (tableau suivant).
+
+### Mutations
+
+Toutes dans la copie mut, par `contre-corps2/mutations.sh` ; chaque fichier est remis après l'essai.
+
+| Mutation | Fichier | Essais lancés | Résultat |
+|---|---|---|---|
+| A1 (b17e4fe) : le prélèvement compté croît avec lui-même | coeur.js:223 | jumelle | prise : versionEtat 1 |
+| A2 (21b546d) : partTresor = poussee / (construit + 1) | tools/tresor-croissance.mjs | tresor-croissance | prise |
+| A3 (b9db29a) : repu ne tombe plus sous 0,9 du plafond | coeur.js:178 | poussee | prise : « le puits se rallume sur un cœur repu » |
+| A4 (b9db29a) : télégraphe de 0 tic | rivales/donnees.js | poussee | prise : « une Poussée d'Azur montre son épingle 60 tics avant » |
+| A5 (7beb067) : toutes les racines du transport à 0 | transport.js:310 | matiere-acte1 | prise : 3 échecs, dont « au tic qui suit une mort par contact » |
+| A6 (babbf76) : facteurLampe rend 1 | observateur.js:50 | observateur | prise : J2-15 (règle) et deux essais de J2-14 |
+| A7 (49273f0) : marques.js lit `exploratrice` | evolution/marques.js:115 | marques | prise : fait 9 |
+| A8 (1f1f88e = E2 d'avant) : sélection non refaite après une copie | structures/installation.js:61 | structures-suivi | prise : « un monde copié (jumelle)… » |
+| **S1, signe** (à moi) : `terme *= y / n` dans unMoinsExpMoins | rendre.js | rendre, apercu-retracter | prise : 2 échecs (J2-06 aperçu, décision 57) |
+| **O1, ordre** (à moi) : pour contact et duelMiroir, la partie entière mesurée avant le tic seul (`if (!disque)`) | tools/alloc.mjs | perf-j2, « le tic seul se mesure… » | prise |
+| **E1, oubli d'état déclaré** (à moi) : l'empreinte saute accusFlux (`partiesJ2`) | monde.js:434 | jumelle, partie | prise : versionEtat 1 et « état déclaré neuf : chacun compte dans l'empreinte… » |
+| **E2, oubli d'état** (à moi) : le cumul de masse du noyau (`X.masseNoyau[0]`) n'est plus remis à 0 à chaque noyau | structures/tissus.js | structures-moteur, structures, structures-suivi | prise : 4 échecs, dont l'isthme dessiné et deux essais R2 |
+
+### Série R2 sous charge (décision 60)
+
+Le script `r2.sh` enchaîne 30 lancements de quatre essais de structures-moteur :
+- « une partie neuve : la passe alloue au plus 1 Kio par passe sans événement… » (R2 du § 0.2) ;
+- « … quand aucun compilateur ne compile isthmes », « … cheminsChanges » (décision 60) ;
+- « … quand aucun compilateur ne compile noyaux » (94fba3e).
+
+Pendant ce temps, `npm test` tourne en boucle dans la copie bis (à a46976a), et la charge reste de 3,2 à 6,6.
+
+Résultats sur 30 reprises :
+- isthmes, cheminsChanges, noyaux : **30 sur 30** chacun ;
+- **« une partie neuve » : 29 sur 30.** À la reprise 12 (charge 5,30) : « médiane 16 octets par passe sans
+  événement », `16 !== 0`. C'est la médiane qui tombe : plus de la moitié des passes sans événement allouent 16 octets,
+  un nombre mis en boîte par passe. Cette signature n'avait été vue ni dans ma première série (60 sur 60 pour cet essai)
+  ni dans celle du rapport (28 sur 30, deux échecs à 225 sur 264 sur isthmes et noyaux).
+
+La décision 60 demande 30 sur 30 sous charge, deux fois. Ni ma série (29 sur 30) ni celle du rapport (28 sur 30) ne la
+tiennent. Je n'ai pas cherché la fonction : ce n'est pas le rôle de la contre-épreuve. L'essai est dans `npm test` : la
+suite peut échouer hors de la dette sans changement de code.
+
+### Lecture du diff (5c685a6..a46976a, src/ et tools/ : 5 fichiers, +63 −18 ; tests/ : 11 fichiers, +264 −21)
+
+- **Déterminisme.**
+  - unMoinsExpMoins (rendre.js) n'utilise que + − × ÷ : réduction par moitiés jusqu'à y ≤ 1/16 (au plus 60), série de
+    Taylor d'ordre 12, puis k mises au carré. Elle sert à l'aperçu, côté page, hors du tic.
+  - noyaux (tissus.js) : la somme se fait dans le même ordre (cellule dépilée, `X.masseNoyau[0] += m[i]`, Float64), et
+    `lourd` vaut la comparaison faite après la dernière cellule, donc celle de la somme entière, comme
+    `mk >= seuilNoyau`. `areteVive` rend 0 pour NaN comme `!(D > 0)`. La sortie de stabilite-structures est identique à
+    l'octet.
+- **Allocations.** `X.masseNoyau` est un Float64Array(1) alloué une fois par Travail ; areteVive et ajouterMasseNoyau ne
+  rendent que des entiers. Aucune fermeture ni aucun objet neuf dans le tic.
+- **État caché.** Aucun : masseNoyau est un tampon de travail remis à 0 à chaque noyau (E2 le garde).
+- **Essais affaiblis, seuils recalés.**
+  - restaurerPartie versionEtat 1 : refondu selon la règle d'un essai qui cède (§ 8), ancien et nouveau cités, nom
+    inchangé. Il compare l'état relu à la partie rejouée hors d'accusFlux, état déclaré du J2 que l'état du J1 n'a pas ;
+    il garde le littéral du tic 600 (1552108506), vérifie que les accusFlux croissent des mêmes pas de 600 à 1 200, et lit
+    l'empreinte du tic 1 200 dans le journal réenregistré (`empreintes[1]` = 2326382651, minute 2). A1 et E1 le font
+    tomber. Je le tiens pour une refonte, non un affaiblissement.
+  - J2-01 d : plus strict (veine tenue, contact exigé).
+  - aperçu de Rétracter : seuil tiré de la décision 54, ancien titre et ancienne formule cités.
+  - tresor-croissance : « au moins une Poussée à la graine 1 » devient « au moins une Poussée sur les graines 1 à 3, et
+    sur chacune partTresor = poussee / construit, au plus 40 S par Poussée ». Le critère qu'il porte (décisions 37 et 46)
+    ne demande pas de Poussée ; il nomme les graines 1 à 10, pas 1 à 3 (défaut 15).
+  - fait 9 : seul le nom du compte change ; assertions inchangées.
+  - Aucun seuil n'est recalé sur le code.
+- **tools/alloc.mjs.** Pour les trois scènes menées par partie.js (disque, contact, duelMiroir), le tic seul se mesure
+  maintenant sur les tics 2 000 à 7 000, puis la partie entière sur 7 000 à 12 000. Deux conséquences, sans défaut pour
+  le cahier : la mesure de la partie entière de duelMiroir porte à son tour sur un monde mort (« mesure 1 : 0 naissances,
+  2 morts ») ; elle ne juge rien, J2-43 b se lisant sur le tic seul. Les essais du J1 qui lancent alloc.mjs (tic.test,
+  scènes partie et explo) gardent l'ordre d'avant.
+
+### Défauts
+
+1. **Majeur. `npm test` échoue sur 9 essais hors de la dette (décision 31).**
+   - Reproduction : `contre-corps2/suite.sh`, 13 échecs (liste plus haut).
+   - Constat : chacun a sa cause nommée. Huit attendent un arbitrage (défauts 2, 8 et 9) ; le neuvième est le défaut 14.
+   - Attendu : vos arbitrages, et le défaut 14 corrigé.
+2. **Majeur, au directeur. Contact : J2-01 c, J2-01 d et J2-02 a manqués.**
+   - Reproduction : `npm test` (0 cellule pour 10 ; 0 tic de la veine au contact sur 1 200) et
+     `node tools/percee.mjs --json` (0 percée sur 20).
+   - Attendu : l'arbitrage de la grille de lot-0a.md (décision 55).
+4. **Majeur. Décision 60 : la passe alloue encore sous charge, à une signature neuve.**
+   - Reproduction : `contre-corps2/r2.sh` (30 reprises des quatre essais d'allocation de structures-moteur, `npm test`
+     en boucle à côté). Reprise 12, charge 5,30 : « une partie neuve… » échoue, « médiane 16 octets par passe sans
+     événement ». Le rapport, lui, a vu 2 fois sur 30 la signature 225 sur 264 (12 256 octets).
+   - Attendu : 30 sur 30 sous charge, deux fois (décision 60), ou votre arbitrage de la proposition du rapport (porter le
+     remède de la décision 60 à preparer, tableau, evenementsReseau et rangerTroncons). La lecture « aucune fonction
+     d'une fois par passe ne dépend de sa propre compilation » est la lettre de la décision (« quel que soit l'état du
+     compilateur ») : elle me semble ne demander aucun arbitrage, seulement le travail.**
+8. **Majeur, au directeur. Décision 45, ligne Éclaireuse.**
+   - Reproduction : `npm test`, branchements, « Éclaireuse : l'allèle change le tic ».
+   - Attendu : votre décision sur la proposition des correcteurs (retirer la ligne de l'essai « largeur du front », que
+     l'essai de la place sans joueur couvre, ou la jouer dans la place sans joueur). C'est un changement d'essai que seul
+     le directeur peut autoriser (§ 8).
+9. **Majeur, au directeur. Les cinq régressions publiées du pavage centré** (cœur repu, coupe de tronc, délié,
+   exploration, J1-04a). Reproduction : `npm test`. Attendu : votre arbitrage (décision 53).
+14. **Majeur. J2-43 b : le tic seul manque son budget d'allocation sur contact et duelMiroir.**
+    - Reproduction : `nice -n 19 node --expose-gc tools/alloc.mjs --scene contact --chauffe 2000 --tics 5000 --profil 0`
+      : 43 872 octets pour 16 384 ; duelMiroir : 57 528 pour 40 992. L'essai « J2-43 b : le tic seul tient son budget… »
+      est rouge dans la suite (49 440 octets sur contact).
+    - Cause, selon le rapport : des fonctions d'une fois par seconde ou par passe compilées après le tic 2 000
+      (recompterGisement vers 2 600, releverGisements vers 4 250, d'autres vers 5 000). Je ne l'ai pas rejouée.
+    - L'essai était vert à 5c685a6 parce que l'outil mesurait les tics 7 000 à 12 000 (défaut 13) : ce n'est pas une
+      régression du code, c'est un manque que la mesure juste montre.
+    - Attendu : le budget tenu sans le relâcher (décision 59). La décision 59 et le Choix 77 (« chauffe des chemins rares
+      neufs au chargement, sur une petite scène ») permettent déjà la proposition (a) du rapport : chauffer ces fonctions
+      par une vraie partie, ou leur appliquer le remède de la décision 60. Elle ne demande pas d'arbitrage. La
+      proposition (b) (juger « après au moins 2 000 tics » sur une autre fenêtre) changerait la lecture du cahier : elle
+      seule est au directeur.
+15. **Mineur, à confirmer. tresor-croissance joue les graines 1 à 3**, que le cahier ne nomme pas (la décision 37 dit
+    « graines 1 à 10 » pour la publication).
+    - Reproduction : `node contre-corps2/poussees.mjs` : sur les graines 1 à 10, 7 ont au moins une Poussée, et partTresor
+      = poussee / construit sur les dix. L'essai tiendrait donc aussi sur 1 à 10.
+    - Attendu : votre confirmation, ou les graines 1 à 10 de la décision 37.
+
+Les défauts 3, 5, 6, 7, 10, 11, 12 et 13 de la première contre-épreuve sont levés (tableau plus haut).
+
+### Au directeur
+
+1. **Contact** (défaut 2) : la grille de la décision 55, dans lot-0a.md.
+2. **Pavage** (défaut 9) : les cinq régressions. La proposition des correcteurs est de les garder rouges sous leur nom et
+   d'autoriser une refonte de scène pour le délié et J1-04a.
+3. **Éclaireuse** (défaut 8) : la ligne de l'essai « largeur du front ».
+4. **J2-43 b** (défaut 14) : rien à trancher pour la voie (a), déjà permise ; seule la voie (b) serait votre décision.
+   Je propose (a).
+5. **Décision 60** (défaut 4) : deux signatures sous charge restent (la mienne : médiane 16 octets, 1 sur 30 ; celle du rapport : 225 sur 264, 2 sur 30). Je propose de renvoyer 0b pour porter le remède de la décision 60 aux autres fonctions d'une fois par passe, comme le rapport le propose, puis de rejouer deux séries de 30.
+6. **À confirmer** : le nom `evolution.exploration` du fait 9 ; la refonte de versionEtat 1 hors d'accusFlux (je la tiens
+   pour conforme au § 8) ; les graines 1 à 3 de tresor-croissance (défaut 15).
+7. **Proposition** : renvoyer 0a pour le défaut 14, et 0b pour le défaut 4 (et pour le défaut 14 si la chauffe touche la
+   passe des structures). Après vos arbitrages 1 à 6, une contre-épreuve courte rejouera la suite, les mutations
+   ci-dessus et deux séries R2.
+
+## Première contre-épreuve (j2 à 8eefa77, stabilisation du 08/12 au soir)
 
 Agent : **contre-epreuves** (P13, cahier du jalon 2, § 0.3 et § 0.8, décision 40). Il n'a codé aucun des lots 0a, 0b, R
 et E.
@@ -22,7 +281,7 @@ et E.
 - **Toutes les mesures sont sous charge.** La machine cloud a 4 cœurs partagés ; tout tourne sous `nice -n 19`, et
   `uptime` relève une charge de 0,3 à 7,1. Aucun temps de ce document n'a valeur de verdict.
 
-## Verdict : **renvoyé**
+### Verdict : **renvoyé**
 
 Le rapport de l'auteur est exact sur tout ce que j'ai rejoué :
 - la suite donne les **mêmes 14 échecs**, nom pour nom ;
@@ -46,7 +305,7 @@ Mes trois mutations (un signe, un ordre, un oubli d'état) sont toutes prises. L
 3. **Deux essais de la décision 60 sont intermittents sous charge** (défaut 4). La décision elle-même (« ne rien
    allouer quel que soit l'état du compilateur ») n'est pas tenue, et l'auteur le dit.
 
-## Commandes rejouées
+### Commandes rejouées
 
 | Quoi | Commande | Résultat |
 |---|---|---|
@@ -77,9 +336,9 @@ Les 14 échecs, identiques à la liste de l'auteur :
   - décision 45, ligne Éclaireuse ;
   - marques, fait 9 (nom du compte).
 
-## Verdict par critère porté
+### Verdict par critère porté
 
-### Lot 0a (§ 7.2)
+#### Lot 0a (§ 7.2)
 
 | Critère | Verdict | Constat |
 |---|---|---|
@@ -105,7 +364,7 @@ Les 14 échecs, identiques à la liste de l'auteur :
 | Décision 58 (masqueDescente) | tenu ; J2-15 non | masque-descente.test est rouge à 3a7182f et vert à 26e6ef0. La lecture de J2-15 qu'elle fixe n'est reprise par aucun essai : défaut 6. |
 | Décision 59 (J2-43 b) | tenu | desopt 0 ; allocation tenue. Ma mutation E1 (la sélection n'est pas refaite après restauration) fait tomber l'essai gardien de fcfa854. |
 
-### Lot 0b (§ 7.3)
+#### Lot 0b (§ 7.3)
 
 | Critère | Verdict | Constat |
 |---|---|---|
@@ -119,7 +378,7 @@ Les 14 échecs, identiques à la liste de l'auteur :
 | J2-16, J2-17, J2-18 b, J2-22 (premier passage) | non jugés | Décision 22. |
 | J2-18 a, J2-19 a, J2-21, J2-25 (premier passage), options des replis | non rejoués | Fichiers et outils non touchés par les commits jugés, hors des tableaux de la décision 60, dont les structures sont identiques. apercus.test est rouge à d1832c3 et vert à 65208f3 (blocs au pavage centré). |
 
-### Lot R (§ 7.4)
+#### Lot R (§ 7.4)
 
 | Critère | Verdict | Constat |
 |---|---|---|
@@ -128,7 +387,7 @@ Les 14 échecs, identiques à la liste de l'auteur :
 | J2-10 e, J2-11 (restriction), J2-12 (sauf a sur Premier contact) | tenu | Essais verts (rivale, azur, estimateurs : 46 essais, 0 échec hors mutation). |
 | J2-12 g, J2-43 c | non vérifiable | Un temps, dans la fenêtre P12 (contre-r.md). |
 
-### Lot E (§ 7.5)
+#### Lot E (§ 7.5)
 
 | Critère | Verdict | Constat |
 |---|---|---|
@@ -136,7 +395,7 @@ Les 14 échecs, identiques à la liste de l'auteur :
 | J2-29 | **non reproduit** | marques.test, fait 9 : rouge. Le code lit evolution.exploration, l'essai pose evolution.exploratrice. Défaut 7. |
 | Décision 62 | tenu | L'essai de l'expression en attente (d30b250) est vert ; la mutation de l'auteur, « finie » retiré de la garde, le fait échouer avec un autre (2 échecs). alleles-detritus.test échoue à b3f437f (export absent) et passe à 39c66ba. La mesure des 20 graines du Charognard n'est pas rejouée. |
 
-## Les essais précèdent-ils le code ?
+### Les essais précèdent-ils le code ?
 
 Chaque essai a été lancé sur son propre commit, puis sur le commit de code qui le suit (copie bis).
 
@@ -166,7 +425,7 @@ Les commits sans essai à eux ne changent aucun code exécuté :
 Dans le commit de fusion b05bef2, seul tests/etat.test.mjs change côté essais (`git show --cc b05bef2 -- tests`) : les
 exclusions des deux côtés sont gardées.
 
-## Mutations
+### Mutations
 
 | Mutation | Fichier | Essais lancés | Résultat |
 |---|---|---|---|
@@ -179,7 +438,7 @@ exclusions des deux côtés sont gardées.
 | **E1, oubli d'état** (à moi) : la sélection du joueur (déduite des pistes, gardée dans le travail) n'est plus refaite après une restauration | structures/installation.js:60 | trame-structures, jumelle, trame-j2 | prise : l'essai de fcfa854 (« une partie restaurée au milieu d'un pouls publie au premier tic les champs 15 et 4… ») et versionEtat 1 |
 | E2 (à moi) : la même chose après une copie dans la jumelle | structures/installation.js:61 | trame-structures, jumelle, trame-j2, apercus-cartes | non prise : seul versionEtat 1, déjà rouge, tombe. Sans effet aujourd'hui, car aucune trame n'est écrite d'une jumelle (défaut 11). |
 
-## Série R2 sous charge (décision 60)
+### Série R2 sous charge (décision 60)
 
 Le script `r2.sh` enchaîne 60 lancements de trois essais de structures-moteur :
 - « une partie neuve : la passe alloue au plus 1 Kio… » (R2 du § 0.2) ;
@@ -197,7 +456,7 @@ Résultats sur 60 reprises :
 
 Cet essai est dans `npm test` : la suite peut donc échouer hors de la dette sans aucun changement de code (défaut 4).
 
-## Lecture du diff (b05bef2..8eefa77, src/ et tools/ : 33 fichiers, +603 −187)
+### Lecture du diff (b05bef2..8eefa77, src/ et tools/ : 33 fichiers, +603 −187)
 
 - **Déterminisme.** Ni Date, ni Math.random, ni ordre d'itération neuf.
   - entierEtat (structures/etat.js) lit les mots de 16 bits d'un Float64 selon le boutisme détecté au chargement
@@ -227,7 +486,7 @@ Cet essai est dans `npm test` : la suite peut donc échouer hors de la dette san
 - **Écarts relevés** : l'aperçu de Rétracter garde la résorption à 1 − e^−3 (défaut 10) ; la doc de grandeursRetracter
   dit « null », le code rend `{ r80: null, r60: null }` (défaut 12).
 
-## Défauts
+### Défauts
 
 1. **Bloquant. `npm test` échoue hors de la dette (décision 31, § 8).**
    - Reproduction : `contre-corps/suite.sh` donne 14 échecs, dont 10 hors de la dette :
@@ -297,7 +556,7 @@ Cet essai est dans `npm test` : la suite peut donc échouer hors de la dette san
 13. **Mineur, repris de contre-0a.md (défaut 7).** La seconde mesure d'alloc sur duelMiroir porte sur un monde sans
     naissance ni mort (« de 0 à 98 cellules ; mesure 2 : 0 naissances, 0 morts ») : le budget y est tenu sans effort.
 
-## Au directeur
+### Au directeur
 
 1. **Contact.** Il faut trancher la grille de la décision 55 et la refonte de J2-01 d (défauts 2 et 3).
 2. **Pavage.**
