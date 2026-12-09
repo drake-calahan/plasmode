@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { creerMonde, instantane, avancer, matiere } from '../src/logique/monde.js';
 import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps, naitre, nouveauCoeur, mourirAuSol } from '../src/logique/corps.js';
-import { placerCoeur } from '../src/logique/coeur.js';
+import { placerCoeur, composerCorps } from '../src/logique/coeur.js';
 import { IMMOBILISE, LIBRE, appelerEpingle, TYPE_GISEMENT } from '../src/logique/intention.js';
 import { sceneDisqueNourri } from '../src/logique/scenes.js';
 import { poserGisement } from '../src/logique/sol.js';
@@ -204,4 +204,37 @@ test('J2-05 : une Poussée d\'Azur montre son épingle 60 tics avant — télég
   assert.equal(p.quantite, 10, 'min(40 ; trésor S)');
   assert.equal(azur.etat.coeurs[0].tresor[0], 0);
   assert.ok(ligne() && ligne().epingle === n && ligne().fin === 64 + 60, 'la ligne de Poussée court de tEffet à tEffet + 60');
+});
+
+// Décision 69 du cahier (défaut 18 de la contre-épreuve du lot corps) : le départage par rang du cœur de la Poussée. « Le
+// cœur non provisoire de org dont le corps est le plus proche de l'épingle (départage par rang) » (§ 3.10.4) : deux corps
+// du même organisme, chacun avec son cœur, à la même distance (5·max + 2·min) de l'épingle (20, 15) — l'ouest finit à
+// x = 12, l'est commence à x = 28 : 40 de part et d'autre —, alors que leurs cœurs n'y sont pas (10, 15) à 50 et (34, 15)
+// à 70. Dans les deux ordres de coeurs[], c'est le cœur de rang 0 qui pousse : le cœur dont le corps est à égalité, même si
+// lui-même est plus loin. Vu en échec sous la mutation M2b (`d <= dMin` dans coeurPlusProche : le dernier rang l'emporte).
+test('J2-05 : deux corps à égale distance de l\'épingle — la Poussée prend le cœur de plus petit rang, dans les deux ordres de coeurs[], même s\'il est lui-même plus loin (départage par rang, § 3.10.4)', () => {
+  for (const ordre of [['ouest', 'est'], ['est', 'ouest']]) {
+    const W = 40, H = 30, monde = creerMonde({ largeur: W, hauteur: H, graine: 1 });
+    installerRegles(monde, { structures: false });
+    monde.etat.acte = 1;
+    const a = creerCorps(monde, { nom: 'joueur', joueur: true });
+    const ix = (x, y) => y * W + x;
+    for (let y = 13; y <= 17; y++) { for (let x = 8; x <= 12; x++) naitre(monde, a, ix(x, y), 1); for (let x = 28; x <= 36; x++) naitre(monde, a, ix(x, y), 1); }
+    const cellule = { ouest: ix(10, 15), est: ix(34, 15) };
+    for (const nom of ordre) { const C = nouveauCoeur(monde.K, cellule[nom], 0, 0); C.tresor[0] = 50; a.etat.coeurs.push(C); monde.tissu[cellule[nom]] = 1; }
+    composerCorps(monde);
+    assert.ok(monde.corps[cellule.ouest] > 0 && monde.corps[cellule.est] > 0 && monde.corps[cellule.ouest] !== monde.corps[cellule.est], 'deux corps');
+    assert.equal(a.etat.coeurs.length, 2, 'deux cœurs, aucun provisoire ajouté');
+    assert.ok(a.etat.coeurs.every(C => C.provisoire === 0), 'non provisoires');
+    monde.executeurs.appeler(monde, { type: 'appeler', org: 1, x: 20, y: 15, typeAppel: 'etendue' });
+    const n = a.etat.intentions[0].n;
+    a.etat.jetons[1].etat = LIBRE;
+    exec(monde, { type: 'pousser', org: 1, epingle: n });
+    assert.deepEqual(refus(monde), []);
+    const p = monde.etatJ2.poussees.find(x => x.org === 1);
+    assert.ok(p, 'une ligne de poussee');
+    assert.equal(p.coeur, 0, `ordre ${ordre.join(', ')} : le cœur de rang 0 pousse`);
+    assert.equal(a.etat.coeurs[0].tresor[0], 10, `ordre ${ordre.join(', ')} : le trésor du rang 0 donne 40 S`);
+    assert.equal(a.etat.coeurs[1].tresor[0], 50, `ordre ${ordre.join(', ')} : le rang 1 garde son trésor`);
+  }
 });
