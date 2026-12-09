@@ -247,7 +247,8 @@ function distanceAuGisement(monde, o, g, vus) {
 function distanceA(monde, o, cible, vus) {
   const X = travail(monde), bloque = X.bloque, mur = monde.mur, proprio = monde.proprio, N = monde.N;
   const org = monde.organismes[o], rev = org.revele;
-  for (let i = 0; i < N; i++) { const p = proprio[i]; bloque[i] = mur[i] !== 0 || (p !== 0 && p !== o && (vus === 0 || rev[i] !== 0)) ? 1 : 0; }
+  // (vus = 1 : une cellule cachée à o n'est pas lue, elle ne bloque pas ; ses propres cellules lui sont révélées)
+  for (let i = 0; i < N; i++) { const p = vus === 0 || rev[i] !== 0 ? proprio[i] : 0; bloque[i] = mur[i] !== 0 || (p !== 0 && p !== o) ? 1 : 0; }
   X.file[0] = cible;
   X.calc.calculer(bloque, X.file, 1);
   const de = X.calc.de, liste = org.liste;
@@ -287,7 +288,8 @@ function tenuVivant(monde, o, g, avecOte) {
     if (gisement[i] === g) n++;
     for (let d = 0; d < 8; d++) {
       const j = i + voisin[d];
-      if (proprio[j] !== o || vu[j] === gen || (avecOte && ote[j] !== 0) || !ouverte(monde, i, d)) continue;
+      // (le pas d'abord : une voisine par un pas ouvert d'une cellule de o lui est révélée ; l'expert ne lit rien de caché)
+      if (vu[j] === gen || !ouverte(monde, i, d) || proprio[j] !== o || (avecOte && ote[j] !== 0)) continue;
       vu[j] = gen; file[fin++] = j;
     }
   }
@@ -396,10 +398,35 @@ export function estimerAvancement(lieu, etat, commande, H) {
     case 'ouvrage': return estimerOuvrage(monde, L0, ob, o, commande, H);
     case 'duel': {
       if (commande && commande.type === 'traiter' && commande.acte === 'devorer' && aMerci(monde, commande.cible, o)) return 1;
-      return avancementDuel(monde, o, 0, 0);
+      return avancementDuelVu(monde, o);
     }
     default: return 0;
   }
+}
+
+// Ce que l'expert lit (cahier du jalon 2, § 2.2 : aucune cellule cachée à l'organisme joué ; lot L, tâche 4) : le gisement
+// en la cellule i vu de o — celui de la cellule si elle est révélée à o, sinon celui dont i est le centre s'il est révélé
+// à o (sa place est publiée), sinon 0.
+function gisementVu(monde, o, i) {
+  const org = monde.organismes[o];
+  if (org.revele[i] === 1) return monde.gisement[i];
+  const Gs = monde.etat.gisements, L = monde.L, bit = 1 << (o - 1), R = monde.etat.gisementsReveles;
+  for (let g = 1; g < Gs.length; g++) if (Gs[g].y * L + Gs[g].x === i && ((R[g] ?? 0) & bit) !== 0) return g;
+  return 0;
+}
+// le duel vu de o : Σ m de o / (Σ m de o + Σ m des cellules des autres révélées à o) ; 1 quand les autres n'ont plus de
+// cellule (leur nombre est publié)
+function avancementDuelVu(monde, o) {
+  const O = monde.organismes, m = monde.m, rev = O[o].revele;
+  let so = 0, sa = 0, autres = 0;
+  for (let q = 1; q < O.length; q++) {
+    const org = O[q]; if (!org) continue;
+    let s = 0;
+    for (let a = 0; a < org.n; a++) { const i = org.liste[a]; if (q === o || rev[i] === 1) s += m[i]; }
+    if (q === o) so += s; else { sa += s; autres += org.n; }
+  }
+  if (autres === 0) return 1;
+  return so + sa > 0 ? Math.max(0, Math.min(1, so / (so + sa))) : 0;
 }
 
 // la cible (indice de cellule) et le facteur de vitesse d'une commande qui déplace le front : appeler et remplacer (1),
@@ -427,7 +454,7 @@ function estimerFlocons(monde, L, ob, o, c, H) {
   let p = L.etatObjectif.progres;
   const ci = cibleDe(monde, o, c);
   if (ci !== null) {
-    const g = monde.gisement[ci.i], G = monde.etat.gisements[g];
+    const g = gisementVu(monde, o, ci.i), G = monde.etat.gisements[g];
     if (g > 0 && L.gisements.tenu[g] === 0 && !(ob.exclus ?? []).includes(g - 1) && !G.epuise && atteinte(monde, o, ci, H)) p++;
   }
   return Math.min(1, p / n);
@@ -438,7 +465,7 @@ function estimerOuvrage(monde, L, ob, o, c, H) {
   let r = s.relies;
   const ci = cibleDe(monde, o, c);
   if (ci !== null) {
-    const g = monde.gisement[ci.i];
+    const g = gisementVu(monde, o, ci.i);
     if (g > 0 && L.gisements.tenu[g] === 0 && !monde.etat.gisements[g].epuise && atteinte(monde, o, ci, H)) r++;
   }
   return Math.min(1, 0.5 * Math.min(1, r / ob.n) + 0.25 * s.cf + 0.25 * s.cl);
@@ -450,7 +477,7 @@ function estimerRelie(monde, ob, o, c, H) {
   // un Appel ou une Poussée vers le gisement : tenu dès qu'il est atteint
   let tAtteint = Infinity;
   const ci = cibleDe(monde, o, c);
-  if (tenu === 0 && ci !== null && monde.gisement[ci.i] === g) {
+  if (tenu === 0 && ci !== null && gisementVu(monde, o, ci.i) === g) {
     const d = distanceA(monde, o, ci.i, 1);
     if (d < LOIN) tAtteint = tic + 60 * Math.ceil(d / (PAS * V * ci.k));
   }
@@ -482,7 +509,7 @@ function estimerRivale(monde, L, ob, o, c, H) {
   if (c && c.cible === az.id) {
     if (c.type === 'traiter' && aMerci(monde, az.id, o)) return 1;
     if (c.type === 'couper') {
-      const r = estimerCoupe(monde, az, c, ob.breche);
+      const r = estimerCoupe(monde, az, c, ob.breche, monde.organismes[o].revele);
       if (r.entaille) E = E | r.breche; else { n -= r.otees; C = C | r.breche; }
       Hu -= 3;
     } else if (c.type === 'mordre' && Number.isInteger(c.x) && Number.isInteger(c.y)) {
@@ -517,15 +544,16 @@ const dansRect = (r, L, i) => { const x = i % L, y = (i / L) | 0; return x >= r.
 // cœur) : entaille si le segment croise une arête de az de D ≥ 0,5·Dmax non entaillée (breche : une telle arête touche le
 // rectangle), sinon coupe des cellules de az à moins de rayonCoupe du segment, cœurs exceptés (breche : une cellule ôtée
 // a une voisine de az, elle ou la voisine dans le rectangle).
-function estimerCoupe(monde, az, c, rect) {
+function estimerCoupe(monde, az, c, rect, rev) {
   const { L, D, entaillee, proprio, voisin } = monde, q = az.id, seuil = COUPE.entaille * az.P.Dmax;
   const { x0, y0, x1, y1 } = c;
   let entaille = false, breche = 0, otees = 0;
   for (let a = 0; a < az.n; a++) {
     const i = az.liste[a], xi = i % L, yi = (i / L) | 0;
+    if (rev[i] !== 1) continue;   // (seules les cellules d'Azur révélées à celui qui coupe : lot L, tâche 4)
     for (let k = 0; k < 4; k++) {
       const e = 4 * i + k, nb = i + voisin[2 * k];
-      if (proprio[nb] !== q || D[e] < seuil || entaillee[e] !== 0) continue;
+      if (rev[nb] !== 1 || proprio[nb] !== q || D[e] < seuil || entaillee[e] !== 0) continue;
       if (!croise(x0, y0, x1, y1, xi, yi, nb % L, (nb / L) | 0)) continue;
       entaille = true;
       if (rect && (dansRect(rect, L, i) || dansRect(rect, L, nb))) breche = 1;
@@ -535,12 +563,12 @@ function estimerCoupe(monde, az, c, rect) {
   const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy, r2 = az.P.rayonCoupe * az.P.rayonCoupe;
   const coeur = new Set(); for (const h of az.etat.coeurs) if (h.cellule >= 0) coeur.add(h.cellule);
   for (let a = 0; a < az.n; a++) {
-    const i = az.liste[a]; if (coeur.has(i)) continue;
+    const i = az.liste[a]; if (rev[i] !== 1 || coeur.has(i)) continue;
     const px = i % L - x0, py = ((i / L) | 0) - y0, t = l2 > 0 ? Math.max(0, Math.min(1, (px * dx + py * dy) / l2)) : 0;
     const ex = px - t * dx, ey = py - t * dy;
     if (ex * ex + ey * ey >= r2) continue;
     otees++;
-    if (rect && breche === 0) for (let d = 0; d < 8; d++) { const nb = i + voisin[d]; if (proprio[nb] === q && (dansRect(rect, L, i) || dansRect(rect, L, nb))) { breche = 1; break; } }
+    if (rect && breche === 0) for (let d = 0; d < 8; d++) { const nb = i + voisin[d]; if (rev[nb] === 1 && proprio[nb] === q && (dansRect(rect, L, i) || dansRect(rect, L, nb))) { breche = 1; break; } }
   }
   return { entaille, breche, otees };
 }

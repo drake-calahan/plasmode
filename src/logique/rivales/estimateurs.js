@@ -103,7 +103,9 @@ function calculerDr(monde, o) {
   for (let a = 0; a < n; a++) {
     const i = liste[a];
     let bord = 0;
-    for (let d = 0; d < 8; d++) if (proprio[i + voisin[d]] !== o) { bord = 1; break; }
+    // (revele d'abord : une cellule cachée à o n'est pas lue, et n'est pas à o, ses cellules lui étant révélées ; même
+    // résultat, et l'expert du lot L ne lit rien de caché)
+    for (let d = 0; d < 8; d++) { const j = i + voisin[d]; if (revele[j] === 0 || proprio[j] !== o) { bord = 1; break; } }
     if (bord === 1) s[ns++] = i; else bloque[i] = 1;
   }
   T.calc.calculer(bloque, s, ns, MAXD, monde.bruitLongueur > 0 ? monde.facteurLongueur : null);
@@ -113,7 +115,8 @@ function calculerDr(monde, o) {
 /** d_r(i) en cellules, du dernier calcul (0 sur une cellule de r ; Infinity au-delà de 60 cellules ou hors d'atteinte). */
 export function distanceRivale(monde, i) {
   const T = travail(monde);
-  if (monde.proprio[i] === T.o) return 0;
+  // (revele d'abord : une cellule cachée à T.o n'est pas la sienne ; même résultat, rien de caché n'est lu)
+  if (monde.organismes[T.o].revele[i] === 1 && monde.proprio[i] === T.o) return 0;
   const d = T.calc.dist[i];
   return d >= LOIN || d > MAXD ? Infinity : d / PAS;
 }
@@ -157,13 +160,13 @@ function voraciteMorsure(monde, o, q, j) {
     if (dx * dx + dy * dy > R2) continue;
     const X = xj + dx, Y = yj + dy; if (X < 1 || Y < 1 || X >= L - 1 || Y >= monde.H - 1) continue;
     const c = Y * L + X;
-    if (proprio[c] !== q || revele[c] === 0) continue;
+    if (revele[c] === 0 || proprio[c] !== q) continue;
     let NM = 0, touche = 0;
     for (let d = 0; d < 8; d++) {
-      const a = c + voisin[d]; if (proprio[a] !== o || !ouvert(monde, c, d)) continue;
+      const a = c + voisin[d]; if (!ouvert(monde, c, d) || revele[a] === 0 || proprio[a] !== o) continue;
       touche = 1;
       let k = 0;
-      for (let e = 0; e < 8; e++) { const b = a + voisin[e], p = proprio[b]; if (p !== 0 && p !== o && ouvert(monde, a, e)) k++; }
+      for (let e = 0; e < 8; e++) { if (!ouvert(monde, a, e)) continue; const b = a + voisin[e], p = proprio[b]; if (p !== 0 && p !== o) k++; }
       if (k > 0) NM += mordant * C.gammaM * Math.max(0, phi[a] - C.phiM) / (sansK ? 1 : k);
     }
     if (touche === 0) continue;
@@ -184,7 +187,7 @@ function deliees(monde, o, q, x0, y0, x1, y1) {
   const ya = Math.max(1, Math.floor(Math.min(y0, y1) - r)), yb = Math.min(monde.H - 2, Math.ceil(Math.max(y0, y1) + r));
   let no = 0;
   for (let Y = ya; Y <= yb; Y++) for (let X = xa; X <= xb; X++) {
-    const i = Y * L + X; if (proprio[i] !== q || revele[i] === 0 || tissu[i] === 1) continue;
+    const i = Y * L + X; if (revele[i] === 0 || proprio[i] !== q || tissu[i] === 1) continue;
     let t = uu > 0 ? ((X - x0) * ux + (Y - y0) * uy) / uu : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
     const ex = X - x0 - t * ux, ey = Y - y0 - t * uy;
     if (ex * ex + ey * ey < r2) { ote[i] = 1; otees[no++] = i; }
@@ -192,12 +195,12 @@ function deliees(monde, o, q, x0, y0, x1, y1) {
   // recherche depuis les cœurs vus de q
   let nf = 0, lu = 0;
   const cs = Q.etat.coeurs;
-  for (let k = 0; k < cs.length; k++) { const i = cs[k].cellule; if (i >= 0 && proprio[i] === q && revele[i] === 1 && ote[i] === 0 && vu[i] === 0) { vu[i] = 1; file[nf++] = i; } }
+  for (let k = 0; k < cs.length; k++) { const i = cs[k].cellule; if (i >= 0 && revele[i] === 1 && proprio[i] === q && ote[i] === 0 && vu[i] === 0) { vu[i] = 1; file[nf++] = i; } }
   while (lu < nf) {
     const i = file[lu++];
     for (let d = 0; d < 8; d++) {
       const j = i + voisin[d];
-      if (proprio[j] !== q || revele[j] === 0 || ote[j] === 1 || vu[j] === 1 || !ouvert(monde, i, d)) continue;
+      if (revele[j] === 0 || proprio[j] !== q || ote[j] === 1 || vu[j] === 1 || !ouvert(monde, i, d)) continue;
       vu[j] = 1; file[nf++] = j;
     }
   }
@@ -264,7 +267,7 @@ export function estimerCandidat(monde, o, candidat, sortie) {
       if (e === null) { c.prix = Infinity; return; }
       const i = e.y * L + e.x, d = distanceRivale(monde, i);
       if (d === Infinity) { c.prix = Infinity; return; }
-      const g = monde.gisement[i];
+      const g = e.type === 1 ? monde.gisement[i] : 0;
       if (e.type === 1 && g !== 0) { const f = monde.etat.gisements[g]; sortie[G_V] = gainGisement(f, d, 2 * V0) - gainGisement(f, d, V0); }
       else sortie[G_E] = D.e * horsTerritoire(monde, o, e.x, e.y) * (Math.max(0, H - d / (2 * V0)) - Math.max(0, H - d / V0)) / H;
       { c.prix = D.prixPoussee; return; }

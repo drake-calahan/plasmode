@@ -1,10 +1,454 @@
-// PLASMODE v2 — souche posée par le lot 0a à sa tâche 1 (cahier du jalon 2, § 3.11) : ses exports nommés, au corps
-// neutre. Le fichier appartient au lot L, qui y écrit la règle (§ 2.2 : l'expert, le novice, les joueurs à charges fixes, Symbiote et Prédateur).
+// PLASMODE v2 — l'expert (cahier du jalon 2, § 2.2 ; lot L, tâche 4 du § 7.7) : il joue l'organisme o. À chaque fin de
+// pouls (après le tic ≡ 59 mod 60 : monde.tic ≡ 0), il lit l'état et soumet, par soumettreAutomate pour le tic suivant, la
+// commande ouverte de plus grande valeur V sur l'horizon H (10 pouls ; 1 pour le novice). Il ne joue aucun fantôme, ne
+// lit aucun état futur, et ne lit une cellule que si elle est révélée à o (ses propres cellules le sont ; les murs sont la
+// carte ; le sol d'un gisement révélé est connu) : tests/expert.test.mjs l'éprouve sur un monde enveloppé d'un relevé.
+//
+// Candidats (§ 2.2), pour les seules notions ouvertes, rangés par code de commande (§ 3.4) puis par indice de cible, au
+// plus 64, la liste tronquée au-delà ; « ne rien faire » (code 0, valeur 0) en tête :
+//   1 appeler — chaque gisement révélé non vide, ni tenu (une cellule de o dessus, Choix) ni déjà épinglé, en son centre
+//     (typeAppel « gisement ») ; le centre de chaque tache visible (gisement non révélé, non épuisé, avec tache ;
+//     « etendue ») ; indice de cible : la cellule ;
+//   2 remplacer — sans jeton libre, les mêmes cibles, en remplacement de l'épingle d'Appel la plus ancienne (plus petit
+//     numéro) ;
+//   3 rappeler — chaque épingle (Appel ou Morsure) ; indice : son numéro ;
+//   4 couper (étranger) — un segment à travers chaque Pont visible d'une autre souche (sa puce révélée à o), de puce − 2·n à
+//     puce + 2·n arrondi aux cellules, n la normale unitaire au squelette à la puce (calculée comme structures/autres.js),
+//     si un bout est acceptable (§ 3.10.3 : à ≤ 2 cellules d'une cellule de o, ou dans son territoire) ; indice : la puce ;
+//   5 regler — chaque autre valeur des réglages ouverts hors verrou (cran, curiosite, garde) ; indice : 100 × rang du
+//     réglage + rang de la valeur ; option cranBloque : aucun réglage du cran, sauf le retour à sa valeur ;
+//   8 rendre — chaque structure visible de o dont l'empreinte ne porte aucune cellule de cœur, les 8 de plus petit revenu
+//     estimé (Σ q_ref·richesse des gisements non vides que touche l'empreinte ; départage par numéro) ; indice : numéro ;
+//   9 pousser — chaque épingle de gisement, s'il a un jeton libre, un trésor S ≥ 1 et aucune Poussée en cours ;
+//   10 mordre — s'il a un jeton libre, les cellules révélées d'une autre souche au contact (pas ouvert) d'une des siennes,
+//     les 8 plus proches (euclidiennes) de la cellule de cœur révélée de leur souche (sans cœur révélé : par indice) ;
+//   11 traiter — Dévorer et Épargner (actes ouverts du lieu ; option sort : un seul) quand un cœur est à merci de o ;
+//     Épargner ne l'est plus pour une souche déjà épargnée ; indice : la souche ; acte : Dévorer (0) avant Épargner (1).
+//
+// Valeur (§ 2.2) : V(c) = 1 000 × ΔA + ΔR − ΔE − prix, en S, sur l'horizon H.
+//   ΔA = estimerAvancement(lieu, monde, c, H) − estimerAvancement(lieu, monde, rien, H) (lieux/objectifs.js ; option
+//   objectif : l'objectif à la place de celui du lieu, { type : 'duel' } pour duelMiroir) ;
+//   ΔR, ΔE et prix viennent des estimateurs du § 3.10.8 (rivales/estimateurs.js, sur 10 pouls), lus pour o ; à l'horizon
+//   H, ils sont pris à H/10 de leur valeur (Choix). Lecture des estimateurs (Choix, au directeur) :
+//   - Appel de gisement : ΔR = g_V ; Appel d'une tache : ΔR = g_F (Appel de flair) ; ΔE = 3·e·d_o (le couloir) ;
+//     prix = 5·min(10 ; t) (le jeton) ; d_o infinie : la commande n'est pas jouable (V = −∞) ;
+//   - remplacer : l'Appel, plus 5 S (le jeton verrouillé un pouls) ;
+//   - rappeler : l'opposé de la valeur sur 10 pouls de l'épingle à sa cible (un Appel, ou une Morsure), moins 5 S (le
+//     verrou d'un pouls) ; une cible hors d'atteinte vaut 0 de gain et 50 S de prix (le jeton immobilisé 10 pouls) ;
+//   - couper : ΔR = g_R + g_E (les cellules de l'autre déliées), prix = 15 + 3 × 3 (3 points d'Humeur, comme
+//     estimerAvancement) ;
+//   - mordre : ΔR = g_V + g_R, prix = 50 + 3 × 2 × 10 (2 points d'Humeur par pouls) ;
+//   - pousser : ΔR = g_V + g_E, prix = 5 ;
+//   - rendre : ΔR = g_P (l'économie), prix = 0,2 × matière de la branche + e × ses cellules ;
+//   - regler cran : ΔR = g_P, ΔE = le prix de l'estimateur (veines plus longues) ; curiosite et garde : 0 ;
+//   - traiter : 0 (sa valeur est dans ΔA).
+// Départage : (V décroissant, code croissant, indice de cible croissant, acte : Dévorer avant Épargner ; § 0.6, décision
+// 24 b). Rien (V = 0, code 0) l'emporte sur toute commande de valeur nulle.
+//
+// Options : horizon (10 ; 1 : le novice), cranBloque (1 : le joueur à charges fixes, cadran bloqué sur Calme), objectif
+// (objet d'objectif, § 3.10.9), sort ('epargner' : le Symbiote ; 'devorer' : le Prédateur).
+// Pioche : hors de ce module (la pioche ouverte suspend les décisions : etatPartie(partie).pioche).
+//
+// État : aucun dans le monde (la décision ne change ni l'empreinte ni l'instantané) ; l'automate garde sa dernière
+// décision ({ tic, commande }) pour l'arène et les essais. L'expert joue hors du tic : ses listes sont des objets neufs à
+// chaque décision (une par pouls).
 
-/** Un expert qui joue l'organisme o ; `jouer(partie)` soumet sa commande par soumettreAutomate. Neutre : ne soumet rien. */
-export function creerExpert(o, options = {}) { return { o, options, jouer(partie) { void partie; } }; }
-// (exports neutres posés avec les essais de la tâche 4 du lot L, avant le code : tests/expert.test.mjs)
-export const CONSTANTES_EXPERT = Object.freeze({ candidatsMax: 0 });
-export function candidatsExpert() { return []; }
-export function evaluerExpert() { return []; }
-export function deciderExpert() { return null; }
+import { soumettreAutomate, etatPartie } from '../partie.js';
+import { estimerAvancement } from '../../logique/lieux/objectifs.js';
+import { estimerCandidat, nouveauCandidat, distanceRivale, G_V, G_E, G_P, G_R, G_F, GENRE_CRAN } from '../../logique/rivales/estimateurs.js';
+import { DONNEES_RIVALES } from '../../logique/rivales/donnees.js';
+import { GENRES_INTENTION } from '../../logique/trame-format.js';
+import { notionOuverte, COMMANDES } from '../../logique/commandes.js';
+import { REGLAGES } from '../../logique/parametres.js';
+import { jetonDans, LIBRE, TYPE_GISEMENT, TYPE_ETENDUE, TYPE_MORSURE } from '../../logique/intention.js';
+import { gisementRevele, tache } from '../../logique/sol.js';
+import { aMerci, acteOuvert } from '../../logique/traiter.js';
+import { lireStructures } from '../../logique/structures/index.js';
+import { poussee } from '../../logique/poussee.js';
+
+const D = DONNEES_RIVALES.estimateurs, GI = GENRES_INTENTION;
+
+/** Les constantes de l'expert (données ; § 2.2 : le lot L les règle avant les batteries, chaque changement publié). */
+export const CONSTANTES_EXPERT = Object.freeze({
+  horizon: 10,            // pouls (le novice : 1)
+  candidatsMax: 64,
+  rendreMax: 8, mordreMax: 8,
+  poidsAvancement: 1000,  // S par unité d'avancement
+  prixJeton: D.prixJeton, // S par jeton et par pouls d'immobilisation
+  prixHumeur: D.prixHumeur, humeurCoupe: 3, humeurMorsure: 2,   // S par point d'Humeur perdu ; points par coupe, par pouls de Morsure
+  verrouPouls: 1,         // pouls de verrou d'un jeton rappelé ou remplacé
+  periode: 60,            // tics d'un pouls : une décision par fin de pouls
+});
+const C = CONSTANTES_EXPERT;
+const CODE = Object.freeze({ rien: 0, ...COMMANDES });
+const PARAMETRES = ['cran', 'curiosite', 'garde'];
+const SORTS = ['devorer', 'epargner'];
+
+// ------------------------------------------------------------------------------------------------- lectures permises
+
+// le gisement que o voit en la cellule i : celui de la cellule si elle lui est révélée ; sinon celui dont i est le
+// centre, s'il est révélé à o ; 0 sinon
+function gisementVu(monde, org, i) {
+  if (org.revele[i] === 1) return monde.gisement[i];
+  const Gs = monde.etat.gisements, L = monde.L;
+  for (let g = 1; g < Gs.length; g++) if (Gs[g].y * L + Gs[g].x === i && gisementRevele(monde, g, org)) return g;
+  return 0;
+}
+const ouvert = (monde, i, d) => (monde.mur[i + monde.pasX[d]] | monde.mur[i + monde.pasY[d]]) === 0;
+const souche = org => (org.etatJ2 ? org.etatJ2.souche | 0 : 0);
+// les autres organismes vivants, d'une autre souche que o
+function autres(monde, o) {
+  const O = monde.organismes, s = souche(O[o]), r = [];
+  for (let q = 1; q < O.length; q++) if (q !== o && O[q] && O[q].n > 0 && souche(O[q]) !== s) r.push(q);
+  return r;
+}
+function verifierOptions(options) {
+  const { horizon = C.horizon, cranBloque = null, sort = null } = options;
+  if (!(Number.isInteger(horizon) && horizon >= 1)) throw new RangeError(`expert : horizon ${horizon} (un entier ≥ 1)`);
+  if (cranBloque !== null && !REGLAGES.cran.includes(cranBloque)) throw new RangeError(`expert : cranBloque ${cranBloque} (${REGLAGES.cran.join(', ')})`);
+  if (sort !== null && !SORTS.includes(sort)) throw new RangeError(`expert : sort ${sort} (${SORTS.join(', ')})`);
+  return { horizon, cranBloque, sort, objectif: options.objectif ?? null };
+}
+
+// ----------------------------------------------------------------------------------------------------- candidats
+
+function candidat(code, cible, commande, est = null, acte = 0) {
+  return { code, cible, acte, commande, est, force: false, V: 0, dA: 0, dR: 0, dE: 0, prix: 0 };
+}
+function estimation(genre, cible, x, y) {
+  const e = nouveauCandidat(); e.genre = genre; e.cible = cible; e.x = x; e.y = y; return e;
+}
+
+// les cibles d'Appel : gisements révélés non vides, ni tenus ni épinglés ; centres des taches visibles
+function ciblesAppel(monde, org) {
+  const Gs = monde.etat.gisements, L = monde.L, mur = monde.mur, st = monde.etatJ2 ? monde.etatJ2.sansTache : null;
+  const tenu = new Uint8Array(Gs.length), epingle = new Uint8Array(Gs.length), liste = org.liste, I = org.etat.intentions;
+  for (let a = 0; a < org.n; a++) { const g = monde.gisement[liste[a]]; if (g > 0) tenu[g] = 1; }
+  const cellulesEpinglees = new Set();
+  for (let a = 0; a < I.length; a++) {
+    if (I[a].type === TYPE_MORSURE) continue;
+    const i = I[a].y * L + I[a].x; cellulesEpinglees.add(i);
+    const g = gisementVu(monde, org, i); if (g > 0) epingle[g] = 1;
+  }
+  const r = [];
+  for (let g = 1; g < Gs.length; g++) {
+    const f = Gs[g];
+    if (gisementRevele(monde, g, org)) {
+      if (f.epuise || !(f.reste > 0) || tenu[g] === 1 || epingle[g] === 1) continue;
+      const i = f.y * L + f.x; if (mur[i] !== 0) continue;
+      r.push({ i, x: f.x, y: f.y, typeAppel: 'gisement', genre: GI.appelGisement, g });
+    } else {
+      if (f.epuise || (st !== null && st[g] === 1)) continue;
+      const t = tache(monde, g, {});
+      if (t.cx < 1 || t.cy < 1 || t.cx >= L - 1 || t.cy >= monde.H - 1) continue;
+      const i = t.cy * L + t.cx; if (mur[i] !== 0 || cellulesEpinglees.has(i)) continue;
+      r.push({ i, x: t.cx, y: t.cy, typeAppel: 'etendue', genre: GI.appelFlair, g });
+    }
+  }
+  r.sort((p, q) => p.i - q.i);
+  return r;
+}
+
+// les Ponts visibles de l'organisme q pour o : { puce, nx, ny } (normale unitaire au squelette à la puce)
+function pontsVisibles(monde, org, Q) {
+  if (!Q.structEtat) return [];
+  const S = [], n = lireStructures(monde, Q, S), L = monde.L, r = [];
+  for (let s = 0; s < n; s++) {
+    const P = S[s]; if (P.type !== 'pont' || P.nCellules === 0) continue;
+    const Ce = P.cellules, nc = P.nCellules;
+    let sx = 0, sy = 0;
+    for (let c = 0; c < nc; c++) { sx += Ce[c] % L; sy += (Ce[c] / L) | 0; }
+    let puce = -1, bd = Infinity;
+    for (let c = 0; c < nc; c++) {
+      const i = Ce[c], ex = nc * (i % L) - sx, ey = nc * ((i / L) | 0) - sy, dd = ex * ex + ey * ey;
+      if (dd < bd || (dd === bd && i < puce)) { bd = dd; puce = i; }
+    }
+    if (puce < 0 || org.revele[puce] !== 1) continue;
+    // normale : axe principal des cellules de l'empreinte à ≤ 3 de la puce, tourné d'un quart de tour (structures/autres.js)
+    const px = puce % L, py = (puce / L) | 0;
+    let m = 0, mx = 0, my = 0;
+    for (let c = 0; c < nc; c++) { const dx = Ce[c] % L - px, dy = ((Ce[c] / L) | 0) - py; if (dx * dx + dy * dy <= 9) { m++; mx += dx; my += dy; } }
+    let sxx = 0, syy = 0, sxy = 0;
+    if (m > 1) {
+      const cx = mx / m, cy = my / m;
+      for (let c = 0; c < nc; c++) {
+        const dx = Ce[c] % L - px, dy = ((Ce[c] / L) | 0) - py;
+        if (dx * dx + dy * dy <= 9) { const u = dx - cx, v = dy - cy; sxx += u * u; syy += v * v; sxy += u * v; }
+      }
+    }
+    if (!(sxx + syy > 0)) continue;
+    const d = sxx - syy, rr = Math.sqrt(d * d + 4 * sxy * sxy), c2 = rr > 0 ? d / rr : 1;
+    const cth = Math.sqrt(Math.max(0, (1 + c2) / 2)), sth = (sxy < 0 ? -1 : 1) * Math.sqrt(Math.max(0, (1 - c2) / 2));
+    let nx = -sth, ny = cth;
+    if (ny < 0 || (ny === 0 && nx < 0)) { nx = -nx; ny = -ny; }
+    r.push({ puce, px, py, nx, ny });
+  }
+  return r;
+}
+
+// un bout de coupe (x, y) est-il acceptable pour o : à ≤ 2 cellules d'une de ses cellules, ou dans son territoire ?
+function bout(monde, org, x, y) {
+  const L = monde.L, o = org.id, rev = org.revele;
+  if (x < 1 || y < 1 || x >= L - 1 || y >= monde.H - 1) return false;
+  const i = y * L + x;
+  if (rev[i] === 1 && monde.territoire && monde.territoire[i] === o) return true;
+  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+    if (dx * dx + dy * dy > 4) continue;
+    const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= L || Y >= monde.H) continue;
+    const j = Y * L + X; if (rev[j] === 1 && monde.proprio[j] === o) return true;
+  }
+  return false;
+}
+
+/**
+ * Les candidats de l'expert pour l'organisme o (voir l'en-tête) : une liste neuve de { code, cible, acte, commande }
+ * (commande null pour rien), rangée par (code, indice de cible, acte), au plus CONSTANTES_EXPERT.candidatsMax.
+ */
+export function candidatsExpert(monde, o, options = {}) {
+  const opt = verifierOptions(options);
+  const org = monde.organismes[o], liste = [candidat(CODE.rien, -1, null)];
+  if (!org || org.n === 0) return liste;
+  const L = monde.L, E = org.etat, I = E.intentions, rev = org.revele;
+  const libre = jetonDans(org, LIBRE) >= 0;
+  // 1, 2 : appeler, remplacer
+  if (notionOuverte(monde, 'appel')) {
+    const cibles = ciblesAppel(monde, org);
+    if (libre) {
+      for (const c of cibles) liste.push(candidat(CODE.appeler, c.i, { type: 'appeler', org: o, x: c.x, y: c.y, typeAppel: c.typeAppel }, estimation(c.genre, c.g, c.x, c.y)));
+    } else {
+      let ancienne = null;
+      for (let a = 0; a < I.length; a++) if (I[a].type !== TYPE_MORSURE && (ancienne === null || I[a].n < ancienne.n)) ancienne = I[a];
+      if (ancienne !== null) for (const c of cibles) {
+        const k = candidat(CODE.remplacer, c.i, { type: 'remplacer', org: o, epingle: ancienne.n, x: c.x, y: c.y }, estimation(c.genre, c.g, c.x, c.y));
+        k.remplace = ancienne.n; liste.push(k);
+      }
+    }
+    // 3 : rappeler
+    const rp = [];
+    for (let a = 0; a < I.length; a++) rp.push(candidat(CODE.rappeler, I[a].n, { type: 'rappeler', org: o, epingle: I[a].n }));
+    rp.sort((p, q) => p.cible - q.cible);
+    liste.push(...rp);
+  }
+  // 4 : couper (étranger)
+  if (notionOuverte(monde, 'coupe')) {
+    const cp = [];
+    for (const q of autres(monde, o)) for (const p of pontsVisibles(monde, org, monde.organismes[q])) {
+      const x0 = Math.round(p.px - 2 * p.nx), y0 = Math.round(p.py - 2 * p.ny), x1 = Math.round(p.px + 2 * p.nx), y1 = Math.round(p.py + 2 * p.ny);
+      if (!bout(monde, org, x0, y0) && !bout(monde, org, x1, y1)) continue;
+      const e = estimation(GI.coupeEtrangere, q, x0 + 0, y0 + 0); e.x1 = x1 + 0; e.y1 = y1 + 0;
+      cp.push(candidat(CODE.couper, p.puce, { type: 'couper', org: o, x0: x0 + 0, y0: y0 + 0, x1: x1 + 0, y1: y1 + 0, cible: q }, e));
+    }
+    cp.sort((p, q) => p.cible - q.cible || p.commande.cible - q.commande.cible);
+    liste.push(...cp);
+  }
+  // 5 : regler
+  for (let r = 0; r < PARAMETRES.length; r++) {
+    const p = PARAMETRES[r];
+    if (!notionOuverte(monde, p) || monde.tic < (E.verrous[p] ?? 0)) continue;
+    const V = REGLAGES[p];
+    for (let k = 0; k < V.length; k++) {
+      if (V[k] === E[p]) continue;
+      if (p === 'cran' && opt.cranBloque !== null && V[k] !== opt.cranBloque) continue;
+      const c = candidat(CODE.regler, 100 * r + k, { type: 'regler', org: o, parametre: p, valeur: V[k] }, p === 'cran' ? estimation(GENRE_CRAN, V[k], -1, -1) : null);
+      if (p === 'cran' && opt.cranBloque !== null) c.force = true;
+      liste.push(c);
+    }
+  }
+  // 8 : rendre
+  if (notionOuverte(monde, 'rendre') && org.structEtat) {
+    const S = [], n = lireStructures(monde, org, S), coeurs = new Set(), Gs = monde.etat.gisements, rd = [];
+    for (const h of E.coeurs) if (h.cellule >= 0) coeurs.add(h.cellule);
+    for (let s = 0; s < n; s++) {
+      const P = S[s]; if (P.nCellules === 0) continue;
+      let coeur = false; const vus = new Set(); let revenu = 0;
+      for (let a = 0; a < P.nCellules; a++) {
+        const i = P.cellules[a]; if (coeurs.has(i)) { coeur = true; break; }
+        const g = monde.gisement[i]; if (g === 0 || vus.has(g)) continue;
+        vus.add(g); if (Gs[g].reste > 0) revenu += D.qRef * Gs[g].richesse;
+      }
+      if (coeur) continue;
+      const e = estimation(GI.retracter, P.numero, -1, -1); e.cellules = P.cellules.slice(); e.n = P.nCellules; e.id = P.id;
+      rd.push({ revenu, c: candidat(CODE.rendre, P.numero, { type: 'rendre', org: o, structure: P.id }, e) });
+    }
+    rd.sort((p, q) => p.revenu - q.revenu || p.c.cible - q.c.cible);
+    const garde = rd.slice(0, C.rendreMax).map(x => x.c).sort((p, q) => p.cible - q.cible);
+    liste.push(...garde);
+  }
+  // 9 : pousser
+  if (notionOuverte(monde, 'poussee') && libre && poussee(monde, o) === null) {
+    let s = 0; for (const h of E.coeurs) if (h.tresor[0] > s) s = h.tresor[0];
+    if (s >= 1) {
+      const ps = [];
+      for (let a = 0; a < I.length; a++) if (I[a].type === TYPE_GISEMENT) ps.push(candidat(CODE.pousser, I[a].n, { type: 'pousser', org: o, epingle: I[a].n }, estimation(GI.poussee, I[a].n, I[a].x, I[a].y)));
+      ps.sort((p, q) => p.cible - q.cible);
+      liste.push(...ps);
+    }
+  }
+  // 10 : mordre
+  if (notionOuverte(monde, 'morsure') && libre) {
+    const vues = [], deja = new Set(), ol = org.liste, voisin = monde.voisin, proprio = monde.proprio;
+    const qs = autres(monde, o);
+    for (let a = 0; a < org.n; a++) {
+      const i = ol[a];
+      for (let d = 0; d < 8; d++) {
+        const j = i + voisin[d];
+        if (!ouvert(monde, i, d) || rev[j] !== 1 || deja.has(j)) continue;
+        const q = proprio[j]; if (q === 0 || q === o || !qs.includes(q)) continue;
+        deja.add(j);
+        const Q = monde.organismes[q];
+        let k = 0, h = -1;
+        for (const H of Q.etat.coeurs) { const c = H.cellule; if (c >= 0 && rev[c] === 1 && proprio[c] === q) { h = c; break; } }
+        if (h >= 0) { const dx = j % L - h % L, dy = ((j / L) | 0) - ((h / L) | 0); k = dx * dx + dy * dy; }
+        vues.push({ j, q, k });
+      }
+    }
+    vues.sort((p, q) => p.k - q.k || p.j - q.j);
+    const mo = vues.slice(0, C.mordreMax).sort((p, q) => p.j - q.j);
+    for (const v of mo) { const x = v.j % L, y = (v.j - x) / L; liste.push(candidat(CODE.mordre, v.j, { type: 'mordre', org: o, cible: v.q, x, y }, estimation(GI.morsure, v.q, x, y))); }
+  }
+  // 11 : traiter
+  if (notionOuverte(monde, 'traiter')) {
+    for (let q = 1; q < monde.organismes.length; q++) {
+      if (q === o || !monde.organismes[q] || !aMerci(monde, q, o)) continue;
+      for (let a = 0; a < SORTS.length; a++) {
+        const acte = SORTS[a];
+        if (!acteOuvert(monde, acte) || (opt.sort !== null && opt.sort !== acte)) continue;
+        if (acte === 'epargner' && monde.organismes[q].etatJ2 && monde.organismes[q].etatJ2.epargnee === true) continue;
+        liste.push(candidat(CODE.traiter, q, { type: 'traiter', org: o, cible: q, acte }, null, a));
+      }
+    }
+  }
+  return liste.length > C.candidatsMax ? liste.slice(0, C.candidatsMax) : liste;
+}
+
+// ------------------------------------------------------------------------------------------------------- valeur
+
+const g5 = new Float64Array(5);
+// la valeur sur 10 pouls (gain, entretien, prix) d'un Appel (gisement ou tache) ; d infinie : null
+function valeurAppel(monde, o, e) {
+  estimerCandidat(monde, o, e, g5);
+  if (!(e.prix < Infinity)) return null;
+  const d = distanceRivale(monde, e.y * monde.L + e.x);
+  if (!(d < Infinity)) return null;
+  const gain = e.genre === GI.appelGisement ? g5[G_V] : g5[G_F];
+  return { gain, entretien: 3 * D.e * d, prix: C.prixJeton * Math.min(D.horizon, d / D.v) };
+}
+const prixMorsure = () => D.prixMorsure + C.prixHumeur * C.humeurMorsure * D.horizon;
+
+// la valeur sur 10 pouls de l'épingle a de o (rappeler la retire)
+function valeurEpingle(monde, org, e) {
+  const L = monde.L, o = org.id;
+  if (e.type === TYPE_MORSURE) {
+    const k = estimation(GI.morsure, e.cible, e.x, e.y);
+    estimerCandidat(monde, o, k, g5);
+    return { gain: g5[G_V] + g5[G_R], entretien: 0, prix: prixMorsure() };
+  }
+  const i = e.y * L + e.x;
+  let k = null;
+  if (e.type === TYPE_GISEMENT) { const g = gisementVu(monde, org, i); if (g > 0) k = estimation(GI.appelGisement, g, e.x, e.y); }
+  else if (e.type === TYPE_ETENDUE) {
+    const Gs = monde.etat.gisements;
+    for (let g = 1; g < Gs.length && k === null; g++) {
+      if (gisementRevele(monde, g, org) || Gs[g].epuise) continue;
+      const t = tache(monde, g, {}); if (t.cy * L + t.cx === i) k = estimation(GI.appelFlair, g, e.x, e.y);
+    }
+  }
+  const v = k === null ? null : valeurAppel(monde, o, k);
+  return v === null ? { gain: 0, entretien: 0, prix: C.prixJeton * D.horizon } : v;
+}
+
+/**
+ * Les candidats de l'expert (candidatsExpert) avec leur valeur : chacun reçoit dA, dR, dE, prix (en S, à l'horizon H)
+ * et V = 1 000 × dA + dR − dE − prix (−Infinity : pas jouable ; +Infinity : le retour du cran bloqué). Même ordre.
+ */
+export function evaluerExpert(monde, o, options = {}) {
+  const opt = verifierOptions(options), H = opt.horizon, s = H / D.horizon;
+  const liste = candidatsExpert(monde, o, options), org = monde.organismes[o];
+  if (!org || org.n === 0) return liste;
+  const lieu = opt.objectif !== null ? { objectif: opt.objectif } : null;
+  const base = estimerAvancement(lieu, monde, null, H);
+  for (const c of liste) {
+    if (c.commande === null) continue;
+    let dR = 0, dE = 0, prix = 0, jouable = true;
+    const e = c.est;
+    switch (c.code) {
+      case CODE.appeler: case CODE.remplacer: {
+        const v = valeurAppel(monde, o, e);
+        if (v === null) { jouable = false; break; }
+        dR = v.gain; dE = v.entretien; prix = v.prix + (c.code === CODE.remplacer ? C.prixJeton * C.verrouPouls : 0);
+        break;
+      }
+      case CODE.rappeler: {
+        const I = org.etat.intentions; let p = null;
+        for (let a = 0; a < I.length; a++) if (I[a].n === c.cible) p = I[a];
+        const v = valeurEpingle(monde, org, p);
+        dR = -v.gain; dE = -v.entretien; prix = C.prixJeton * C.verrouPouls - v.prix;
+        break;
+      }
+      case CODE.couper: estimerCandidat(monde, o, e, g5); dR = g5[G_R] + g5[G_E]; prix = D.prixCoupe + C.prixHumeur * C.humeurCoupe; break;
+      case CODE.mordre: estimerCandidat(monde, o, e, g5); dR = g5[G_V] + g5[G_R]; prix = prixMorsure(); break;
+      case CODE.pousser: estimerCandidat(monde, o, e, g5); dR = g5[G_V] + g5[G_E]; prix = D.prixPoussee; break;
+      case CODE.rendre: estimerCandidat(monde, o, e, g5); dR = g5[G_P]; prix = e.prix; break;
+      case CODE.regler: if (e !== null) { e.valeur = rIso(monde, org); estimerCandidat(monde, o, e, g5); dR = g5[G_P]; dE = e.prix; } break;
+      default: break;
+    }
+    if (!jouable) { c.V = -Infinity; continue; }
+    c.dA = estimerAvancement(lieu, monde, c.commande, H) - base;
+    c.dR = s * dR; c.dE = s * dE; c.prix = s * prix;
+    c.V = c.force ? Infinity : C.poidsAvancement * c.dA + c.dR - c.dE - c.prix;
+  }
+  return liste;
+}
+
+// R_iso = 10 × le débit des Ponts de o qui isolent un gisement (comme les rivales, rivale.js)
+function rIso(monde, org) {
+  if (!org.structEtat) return 0;
+  const S = [], n = lireStructures(monde, org, S);
+  let s = 0;
+  for (let a = 0; a < n; a++) { const P = S[a]; if (P.type === 'pont' && P.a.isole && P.a.flux > 0) s += P.a.flux; }
+  return 10 * s;
+}
+
+/** Le meilleur candidat d'une liste évaluée : par (V décroissant, code, indice de cible, acte) ; son rang. */
+export function choisirExpert(liste) {
+  let b = 0;
+  for (let a = 1; a < liste.length; a++) {
+    const c = liste[a], d = liste[b];
+    if (!(c.V > -Infinity)) continue;
+    if (c.V > d.V || (c.V === d.V && (c.code < d.code || (c.code === d.code && (c.cible < d.cible || (c.cible === d.cible && c.acte < d.acte)))))) b = a;
+  }
+  return b;
+}
+
+/** La commande que l'expert joue pour o sur l'état présent (null : ne rien faire). Ne change rien au monde. */
+export function deciderExpert(monde, o, options = {}) {
+  const liste = evaluerExpert(monde, o, options);
+  return liste[choisirExpert(liste)].commande;
+}
+
+/**
+ * Un expert qui joue l'organisme o : `jouer(partie)`, appelé après chaque tic, décide à chaque fin de pouls (monde.tic ≡ 0
+ * mod 60, après le tic ≡ 59), soumet sa commande par soumettreAutomate (effet au tic suivant) et la rend ; null sinon.
+ * `derniereDecision` : { tic, commande } de la dernière décision (null avant la première). avant(P) et apres(P) : la forme
+ * des automates de l'arène (tools/automates/automates.mjs).
+ */
+export function creerExpert(o, options = {}) {
+  verifierOptions(options);
+  const ex = {
+    nom: 'expert', o, options, derniereDecision: null,
+    jouer(partie) {
+      const monde = partie.monde, tic = monde.tic;
+      if (tic === 0 || tic % C.periode !== 0) return null;
+      if (ex.derniereDecision !== null && ex.derniereDecision.tic === tic) return null;
+      const e = etatPartie(partie);
+      if (e.etat !== 'enCours' || e.pioche) return null;
+      const commande = deciderExpert(monde, o, options);
+      ex.derniereDecision = { tic, commande };
+      if (commande !== null) soumettreAutomate(partie, o, commande);
+      return commande;
+    },
+    avant() {},
+    apres(partie) { ex.jouer(partie); },
+  };
+  return ex;
+}
