@@ -1,4 +1,4 @@
-{ "nom": "lampe", "rang": 3, "refLieu": 2000, "acte": 1, "plafondActeI": 15, "largeur": 114, "hauteur": 114,
+{ "nom": "lampe", "rang": 3, "refLieu": 300, "acte": 1, "plafondActeI": 15, "largeur": 114, "hauteur": 114,
   "murs": { "boiteRonde": { "cx": 57, "cy": 57, "rayon": 55 } },
   "depart": { "x": 57, "y": 14 }, "goutte": 40,
   "gisements": [
