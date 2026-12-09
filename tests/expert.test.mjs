@@ -162,6 +162,43 @@ test('expert, valeur : ΔA = estimerAvancement(c, H) − estimerAvancement(rien,
   proche(c.V, 1000 * c.dA + c.dR - c.dE - c.prix, 'V de l\'expert');
 });
 
+// ------------------------------------------------------------------------------------------------ décision 75 (§ 0.15)
+
+test('décision 75 (a) : couper la brèche — avec un objectif rivale qui porte une brèche, un segment en travers du rectangle (son côté court, par son centre, prolongé d\'une cellule) est candidat dès qu\'une cellule de la souche y est révélée, quelle que soit la classe du lien (sans aucune structure)', () => {
+  const breche = { x0: 7, y0: 9, x1: 11, y1: 11 };
+  const { monde, b } = sceneE({ autre: { x0: 8, x1: 16, y0: 7, y1: 13, cx: 15, cy: 10 }, objectif: { type: 'rivale', souche: 3, breche }, notions: ['coupe'] });
+  const L = evaluerExpert(monde, 1);
+  const k = L.find(c => c.code === CODES.couper);
+  assert.ok(k, `aucune coupe candidate (${L.map(c => c.code).join(',')})`);
+  assert.deepEqual(k.commande, { type: 'couper', org: 1, x0: 9, y0: 8, x1: 9, y1: 12, cible: b.id });
+  assert.ok(k.dA > 0, `la coupe de la brèche avance l\'objectif (ΔA = ${k.dA})`);
+  // aucune cellule de la souche révélée dans le rectangle : pas de coupe de brèche
+  const s2 = sceneE({ autre: { x0: 8, x1: 16, y0: 7, y1: 13, cx: 15, cy: 10 }, objectif: { type: 'rivale', souche: 3, breche }, notions: ['coupe'] });
+  for (let y = 9; y <= 11; y++) for (let x = 8; x <= 11; x++) s2.a.revele[y * 60 + x] = 0;
+  assert.equal(evaluerExpert(s2.monde, 1).filter(c => c.code === CODES.couper).length, 0);
+  // les deux bouts loin du joueur : pas candidate
+  const s3 = sceneE({ autre: { x0: 8, x1: 30, y0: 7, y1: 13, cx: 28, cy: 10 }, objectif: { type: 'rivale', souche: 3, breche: { x0: 18, y0: 9, x1: 22, y1: 11 } }, notions: ['coupe'] });
+  assert.equal(evaluerExpert(s3.monde, 1).filter(c => c.code === CODES.couper).length, 0);
+});
+
+test('décision 75 (b) : la Morsure compte son pas vers la merci — une Morsure dont l\'estimateur prévoit des cellules prises a ΔA > 0, même loin du cœur de la rivale', () => {
+  const { monde } = sceneE({ autre: { x0: 8, x1: 30, y0: 7, y1: 13, cx: 28, cy: 10 }, objectif: { type: 'rivale', souche: 3, breche: null }, notions: ['morsure'] });
+  const L = evaluerExpert(monde, 1);
+  const ms = L.filter(c => c.code === CODES.mordre);
+  assert.ok(ms.length > 0, 'des Morsures candidates');
+  const m = ms.find(c => c.dR > 0);
+  assert.ok(m, `une Morsure qui prend de la matière (ΔR : ${ms.map(c => c.dR).join(', ')})`);
+  assert.ok(m.dA > 0, `ΔA = ${m.dA} pour une Morsure qui prend ${m.dR} S`);
+});
+
+test('décision 75 (c) : le novice joue sur son horizon — les prix d\'une fois (coupe, Morsure, Poussée, Rendre, verrou) ne se divisent pas ; seuls les gains, l\'entretien et les prix par pouls se prennent à H/10', () => {
+  const { monde } = sceneE({ autre: { x0: 8, x1: 30, y0: 7, y1: 13, cx: 28, cy: 10 }, objectif: { type: 'rivale', souche: 3, breche: null }, notions: ['morsure'] });
+  const ex = evaluerExpert(monde, 1).find(c => c.code === CODES.mordre), no = evaluerExpert(monde, 1, { horizon: 1 }).find(c => c.code === CODES.mordre);
+  proche(ex.prix, 50 + 3 * 2 * 10, 'prix de la Morsure, expert');
+  proche(no.prix, 50 + 3 * 2 * 1, 'prix de la Morsure, novice : 50 d\'une fois, l\'Humeur d\'un pouls');
+  proche(no.dR, ex.dR / 10, 'gain du novice au dixième');
+});
+
 // ------------------------------------------------------------------------------------------------------- départage
 
 test('expert, départage par (V, code, indice de cible, acte) : deux traiter de même V sur le même cœur, Dévorer d\'abord (décision 24 b) ; à V égal, rien (code 0) avant un réglage', () => {

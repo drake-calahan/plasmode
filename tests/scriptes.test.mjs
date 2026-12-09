@@ -145,6 +145,30 @@ test('Scripté de Premier contact, étape 4 : un Pont d\'Azur à 2 cellules du c
   assert.deepEqual(decider(politiqueContact, m2, d(119, 40, 30, 1, { territoire: (x, y) => (x === 40 && y === 30 ? 1 : 0) })), [{ type: 'couper', x0: 40, y0: 28, x1: 40, y1: 32, cible: 2 }]);
 });
 
+test('décision 75 (a), Scripté de Premier contact, étape 4 : une cellule d\'Azur visible dans la brèche (option breche), un bout de la coupe à 2 cellules du corps : couper en travers de la brèche (son côté court, par son centre, prolongé d\'une cellule), quelle que soit la classe du lien ; le coup suivant tant qu\'Azur y a une cellule ; le lien tombé ouvre l\'étape 5', () => {
+  const breche = { x0: 33, y0: 29, x1: 37, y1: 31 };
+  const m = creerMemoireContact({ coeurAzur: COEUR_A, breche });
+  decider(politiqueContact, m, { tic: 0, taches: TACHES });
+  const corps = [...CORPS, [33, 30], [34, 30], [35, 30]];
+  const lien = [[36, 30, 2], [37, 30, 2], [38, 30, 2], [39, 30, 2], [40, 30, 2], [41, 30, 2], [42, 30, 2]];
+  const coupe = { type: 'couper', x0: 35, y0: 28, x1: 35, y1: 32, cible: 2 };
+  // aucune structure au champ 32 (le lien est un Tronc ou n'est pas classé) : la brèche est coupée quand même
+  assert.deepEqual(decider(politiqueContact, m, { tic: 59, proprio: proprio(corps, [...AZUR, ...lien]), jetons: { libres: 1 } }), [coupe]);
+  assert.deepEqual(decider(politiqueContact, m, { tic: 119, proprio: proprio(corps, [...AZUR, ...lien]), jetons: { libres: 0 } }), [], 'sans jeton libre : rien');
+  assert.deepEqual(decider(politiqueContact, m, { tic: 179, proprio: proprio(corps, [...AZUR, ...lien]), jetons: { libres: 1 } }), [coupe], 'le coup suivant');
+  // Azur n'a plus de cellule dans la brèche : plus de coupe, et l'étape 5 s'ouvre (Appel au bord du cœur d'Azur)
+  const r = decider(politiqueContact, m, { tic: 239, proprio: proprio(corps, [...AZUR, [38, 30, 2]]), jetons: { libres: 1 } });
+  assert.ok(!r.some(c => c.type === 'couper'), 'plus de coupe');
+  assert.ok(r.some(c => c.type === 'appeler'), `l'étape 5 : ${JSON.stringify(r)}`);
+  // aucune cellule d'Azur dans la brèche, ou les bouts loin du corps : rien
+  const m2 = creerMemoireContact({ coeurAzur: COEUR_A, breche });
+  decider(politiqueContact, m2, { tic: 0, taches: TACHES });
+  assert.deepEqual(decider(politiqueContact, m2, { tic: 59, proprio: proprio(corps, [...AZUR, [38, 30, 2]]), jetons: { libres: 1 } }), []);
+  assert.deepEqual(decider(politiqueContact, m2, { tic: 119, proprio: proprio(CORPS, [...AZUR, ...lien]), jetons: { libres: 1 } }), []);
+  // la brèche par défaut est celle de contact.json
+  assert.deepEqual(creerMemoireContact().breche, { x0: 78, y0: 56, x1: 82, y1: 58 });
+});
+
 test('Scripté de Premier contact, étapes 5 à 7 : pont tombé et cicatrice finie, Appel à la cellule libre voisine du cœur d\'Azur ; Morsure d\'une voisine du cœur au contact ; traiter à la merci, avec l\'acte de l\'option', () => {
   for (const sort of ['devorer', 'epargner']) {
     const m = creerMemoireContact({ sort, coeurAzur: COEUR_A });
