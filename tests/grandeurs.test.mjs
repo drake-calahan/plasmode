@@ -51,6 +51,8 @@ function monde0() {
 function semer(monde, org, cellules, ix) { for (const [x, y] of cellules) assert.ok(naitre(monde, org, ix(x, y), 1), `naissance (${x}, ${y})`); }
 const ligne = (x0, x1, y) => Array.from({ length: x1 - x0 + 1 }, (_, k) => [x0 + k, y]);
 const toutReveler = org => org.revele.fill(1);
+// aucun gisement révélé (les naissances en révèlent : sol.js, revelerAutour)
+const cacher = monde => { const R = monde.etat.gisementsReveles; for (let g = 0; g < R.length; g++) R[g] = 0; };
 
 // ---------------------------------------------------------------- taches et flocons
 
@@ -73,6 +75,7 @@ test('§ 5.8, flocons : reste, reste initial, débit, rayon ; tenu = au moins 8 
   // cœur en (14, 7), ligne jusqu'à (22, 7), plus (19..21, 6) : 8 cellules dans le disque de F0
   semer(monde, a, [...ligne(14, 22, 7), ...ligne(19, 21, 6)], ix);
   placerCoeur(monde, a, ix(14, 7));
+  cacher(monde);   // (les naissances ont révélé F0 et F1 au joueur : seule la révélation de F0 est posée ici)
   let dans = 0; for (let i = 0; i < monde.N; i++) if (monde.gisement[i] === 1 && monde.proprio[i] === 1) dans++;
   assert.equal(dans, 8, 'montage : 8 cellules du joueur sur F0');
   monde.etat.gisementsReveles[1] = 1;
@@ -109,6 +112,7 @@ test('§ 5.8, flocons : reste, reste initial, débit, rayon ; tenu = au moins 8 
 test('§ 5.8, distance d\'écran du § 2.2 : chanfrein 5-7 sur les pas nominaux, depuis les cellules vivantes, jusqu\'à la cellule la plus proche', () => {
   const { monde, a, ix } = monde0();
   semer(monde, a, [[3, 7]], ix);
+  cacher(monde);   // (la naissance a révélé F1 : sa tache n'existerait plus)
   assert.equal(G.distanceA(monde, 1, [ix(7, 7)]), 4, 'quatre pas droits');
   assert.equal(G.distanceA(monde, 1, [ix(6, 10)]), 4.2, 'trois diagonales : 21/5');
   assert.equal(G.distanceA(monde, 1, [ix(9, 7), ix(6, 10), ix(3, 12)]), 4.2, 'la cible la plus proche d\'un ensemble');
