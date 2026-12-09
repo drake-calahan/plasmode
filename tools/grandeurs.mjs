@@ -17,7 +17,7 @@
 //   n'est jamais atteint (Infinity). La cible d'une tache ou d'un gisement est son centre (« Celles du J1 », § 4.7 du
 //   cahier du jalon 1) ; celle d'une structure, ses cellules.
 //
-// Hors de l'outil (au directeur, rapport du lot L, tâche 6) : « longueur et entretien d'un bras » (le squelette de la
+// Hors de l'outil (rapport du lot L, tâche 6 ; décision 77 f : sorti du § 5.8 au J2, rapporté au J3) : « longueur et entretien d'un bras » (le squelette de la
 // dernière passe et l'entretien par cellule ne sont pas gardés dans le monde) ; l'addition du fantôme se lit sur la poignée
 // du fantôme (fantome(F)), non sur le monde.
 
@@ -373,16 +373,21 @@ export function observateur(monde) {
 // ---------------------------------------------------------------------------------------------- rivales
 
 /**
- * Les organismes 2 à 4 (champs 23 à 25, § 3.10.8) : souche, Humeur envers le joueur, cellules, trésor (somme des cœurs,
+ * Les organismes 2 à 4 (champs 23 à 25, § 3.10.8) : souche, Humeur envers le joueur, cellules, vues (ses cellules
+ * révélées au joueur, comme le champ 23 de l'écran : décision 77 f), trésor (somme des cœurs,
  * nutriment 0), vivant, épargnée, à merci (une ligne de merci de cet organisme qui finit après le tic) ; pulsions g_p,
  * action préparée, U et prix (la feuille) ; épingles : ses Appels et Morsures (cible : l'organisme visé, 0 pour un Appel ;
  * tEffet −1), puis ses télégraphes (genre, lieu, cible, tEffet), décompte tEffet − tic borné à 0 (−1 sans tEffet).
  */
 export function rivales(monde) {
   const orgs = monde.organismes, tic = ticDe(monde), J = monde.etatJ2, r = [];
+  const j = organisme(monde, 1), revele = j !== null ? j.revele : null;
   for (let o = 2; o < orgs.length; o++) {
     const x = orgs[o];
     if (x === undefined || x === null || x.etatJ2 === undefined) continue;
+    // vues : ses cellules révélées au joueur, comme le champ 23 (SO_CELLULES) de l'écran (décision 77 f)
+    let vues = 0;
+    if (revele !== null) for (let a = 0; a < x.n; a++) vues += revele[x.liste[a]];
     let tresor = 0;
     for (const C of x.etat.coeurs ?? []) tresor += C.tresor[0];
     let aMerci = false;
@@ -393,7 +398,7 @@ export function rivales(monde) {
       if (t.genre === 0 || t.x < 0 || t.y < 0) continue;
       epingles.push({ genre: NOMS_INTENTION[t.genre] ?? null, x: t.x, y: t.y, cible: t.cible, tEffet: t.tEffet, decompte: t.tEffet >= 0 ? Math.max(0, t.tEffet - tic) : -1 });
     }
-    r.push({ org: o, souche: x.etatJ2.souche, humeur: x.humeur[0], cellules: x.n, tresor, vivant: x.n > 0, epargnee: !!x.etatJ2.epargnee, aMerci,
+    r.push({ org: o, souche: x.etatJ2.souche, humeur: x.humeur[0], cellules: x.n, vues, tresor, vivant: x.n > 0, epargnee: !!x.etatJ2.epargnee, aMerci,
       pulsions: Array.from(F.g), action: { genre: NOMS_INTENTION[F.genre] ?? null, x: F.x, y: F.y }, U: F.U, prix: F.prix, epingles });
   }
   return r;
@@ -544,7 +549,9 @@ export function comparer(o, g, monde) {
   if (o.rivales) for (const r of o.rivales) {
     const u = g.rivales.find(x => x.org === r.org);
     if (!u) { voir(`rivales[${r.org}]`, 'présente', 'absente'); continue; }
-    for (const k of ['souche', 'humeur', 'vivant', 'epargnee', 'aMerci', 'cellules', 'tresor', 'U', 'prix']) voir(`rivales[${r.org}].${k}`, r[k], u[k]);
+    for (const k of ['souche', 'humeur', 'vivant', 'epargnee', 'aMerci', 'tresor', 'U', 'prix']) voir(`rivales[${r.org}].${k}`, r[k], u[k]);
+    // l'écran ne compte que les cellules révélées (champ 23) : l'outil les compte de même (décision 77 f)
+    voir(`rivales[${r.org}].cellules (vues)`, r.cellules, u.vues);
     voir(`rivales[${r.org}].action`, `${r.action.genre}:${r.action.x},${r.action.y}`, `${u.action.genre}:${u.action.x},${u.action.y}`);
   }
   if (o.observateur && g.observateur) for (const k of ['points', 'niveau', 'plafond', 'finRonde', 'vigilance']) voir(`observateur.${k}`, o.observateur[k], g.observateur[k]);
