@@ -76,15 +76,36 @@ test('restaurerPartie : un état de versionEtat 1 (J1, Éveil) se relit ; les ch
   assert.equal(mondeDe(P).tic, 600);
   const Q = creerPartie(eveil(), { graine: 1, journal });
   avancerPartie(Q, 600, { auDela: true });
-  assert.equal(empreintePartie(P), empreintePartie(Q), 'tic 600 : l\'état relu est celui de la partie rejouée');
+  // Refondu après la contre-épreuve du lot corps (règle d'un essai qui cède, § 8). L'essai d'avant exigeait, au tic 600,
+  // empreinte(état relu) = empreinte(partie rejouée), puis la même égalité au tic 1 200 et le littéral 270398188. Mais le
+  // J2 déclare accusFlux (dépense, prélèvement, temps repu : § 3.7), compté dès le tic 0 d'Éveil (crediterTresor), donc
+  // dans l'empreinte : l'état du J1 n'en a pas, et il prend sa valeur de chargement, 0 (§ 3.7, § 3.8). Le critère tel que
+  // le cahier l'écrit : l'état relu est celui de la partie rejouée, hors des compteurs que le J1 n'a pas, qui partent de 0
+  // et croissent ensuite des mêmes pas ; l'empreinte du tic 1 200 de la partie rejouée se lit dans le journal réenregistré
+  // (empreintes de chaque minute, décision 53), non dans un nombre écrit ici.
+  const enregistre = JSON.parse(readFileSync(new URL('./donnees/j1-01-g1.json', import.meta.url), 'utf8')).empreintes;
+  const accus = X => mondeDe(X).organismes.slice(1).map(o => ({ ...o.etatJ2.accusFlux }));
+  // l'empreinte de X calculée avec les accusFlux `a` (ceux de X sont remis ensuite)
+  const empreinteAvec = (X, a) => {
+    const os = mondeDe(X).organismes.slice(1), g = accus(X);
+    os.forEach((o, i) => Object.assign(o.etatJ2.accusFlux, a[i]));
+    const e = empreintePartie(X);
+    os.forEach((o, i) => Object.assign(o.etatJ2.accusFlux, g[i]));
+    return e;
+  };
+  for (const a of accus(P)) assert.deepEqual(a, { depense: 0, prelevement: 0, tempsRepu: 0 }, 'accusFlux absent du J1 : valeur de chargement');
+  assert.equal(empreinteAvec(Q, accus(P)), empreintePartie(P), 'tic 600 : l\'état relu est celui de la partie rejouée, hors accusFlux');
+  const ecart = (A, B) => A.map((a, i) => [a.depense - B[i].depense, a.prelevement - B[i].prelevement, a.tempsRepu - B[i].tempsRepu]);
+  const ecart600 = ecart(accus(Q), accus(P));
   assert.equal(empreintePartie(P), 1552108506, 'tic 600 : l\'empreinte du J1');
   const m = mondeDe(P), n = mondeDe(Q);
-  assert.deepEqual(instantane(m).etatJ2, instantane(n).etatJ2, 'état neuf : valeurs de chargement');
+  const sansAccus = t => { const u = structuredClone(t); for (const o of u.organismes ?? []) if (o && o.etatJ2) delete o.etatJ2.accusFlux; return u; };
+  assert.deepEqual(sansAccus(instantane(m)).etatJ2, sansAccus(instantane(n)).etatJ2, 'état neuf : valeurs de chargement');
   avancerPartie(P, 600, { auDela: true }); avancerPartie(Q, 600, { auDela: true });
-  assert.equal(empreintePartie(P), empreintePartie(Q), 'tic 1 200');
-  // tic 1 200 : 4252065937 au J1 ; 270398188 depuis l'hystérésis de retour du tronc (R8, lot 0b du J2, tâche 1 : une règle
-  // du suivi du J1 qui cède à celle du J2 ; le tic 600 ne change pas, et l'issue de la partie non plus)
-  assert.equal(empreintePartie(P), 270398188, 'tic 1 200 : l\'empreinte du J1, suivi des structures du J2');
+  assert.equal(empreinteAvec(Q, accus(P)), empreintePartie(P), 'tic 1 200, hors accusFlux');
+  const ecart1200 = ecart(accus(Q), accus(P));
+  for (let o = 0; o < ecart600.length; o++) for (let c = 0; c < 3; c++) assert.ok(Math.abs(ecart1200[o][c] - ecart600[o][c]) <= 1e-9, `accusFlux : mêmes pas de 600 à 1 200 (organisme ${o + 1}, compteur ${c})`);
+  assert.equal(empreintePartie(Q), enregistre[1], 'tic 1 200 : la partie rejouée a l\'empreinte enregistrée de la minute 2');
   // et l'état du J2 se réécrit puis se relit (versionEtat 2)
   const tampon = new ArrayBuffer(tailleEtat(P)), nb = copierEtat(P, tampon);
   assert.equal(new DataView(tampon).getUint32(4, true), 2, 'versionEtat 2');
