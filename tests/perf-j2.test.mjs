@@ -184,3 +184,18 @@ test('J2-43 b : aucune désoptimisation après le 1 000e tic sur les scènes con
     assert.deepEqual(l.map(x => `${x.fonction} vers le tic ${x.tic} (${x.raison})`), [], scene);
   }
 });
+
+// J2-43 (b) : « sur 5 000 tics après 2 000 de chauffe » (§ 2.3). La contre-épreuve du lot corps (défaut 13) a relevé que
+// la mesure du tic seul de tools/alloc.mjs portait sur les tics 7 000 à 12 000 (après la mesure de la partie entière),
+// où le monde de duelMiroir est mort (« mesure 2 : 0 naissances, 0 morts ») : le budget y était tenu sans effort. Le tic
+// seul se mesure sur les 5 000 tics qui suivent la chauffe, et les naissances et les morts de la fenêtre se comptent sur
+// tous les organismes : sur les deux scènes, le monde vit pendant la mesure.
+test('J2-43 b : le tic seul se mesure sur les 5 000 tics qui suivent les 2 000 de chauffe, dans un monde qui vit (contact et duelMiroir)', () => {
+  for (const scene of ['contact', 'duelMiroir']) {
+    const r = lancer([outil('alloc.mjs'), '--scene', scene, '--chauffe', '2000', '--tics', '5000', '--profil', '0'], ['--expose-gc']);
+    const f = r.stdout.match(/2\. le tic seul \(tics (\d+) à (\d+) ; (\d+) naissances, (\d+) morts, tous organismes\)/);
+    assert.ok(f, `alloc ${scene} : fenêtre du tic seul nommée`);
+    assert.deepEqual([Number(f[1]), Number(f[2])], [2000, 7000], `alloc ${scene} : fenêtre du tic seul`);
+    assert.ok(Number(f[3]) > 0 && Number(f[4]) > 0, `alloc ${scene} : ${f[3]} naissances et ${f[4]} morts pendant la mesure du tic seul`);
+  }
+});
