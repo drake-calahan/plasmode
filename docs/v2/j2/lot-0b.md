@@ -983,3 +983,21 @@ Avant (2b12828, copie extraite, nice -n 19, 8 tranches de 19 fichiers, chacune s
   sous lui en moyenne (graines 1 à 5) », et la même « (graines 1 à 20) » ;
 - « trésor : à deux nutriments, le cœur prélève chacun pour lui-même ; à 600 s, le trésor atteint au moins la base de
   non-régression prise à 05807ab (graines 1 à 3) ».
+
+Après (ed54d85, qui ne change que ce rapport ; mêmes tranches, nice -n 19, charge 1,9 à 4,9, sans la charge des
+rejeux) : 1 179 essais, 1 173 réussis, **6 échecs**, 0 sauté, 0 à faire ; la liste est identique nom pour nom à celle
+d'avant (`diff` vide) : aucun échec ajouté. R2 « une partie neuve » est vert dans les deux passes (« ok 14 » de la
+tranche t.06).
+
+`npm run verifier` : « vérification : 166 fichiers, syntaxe correcte ».
+
+### 16.4 Au directeur
+
+1. **R2 n'est pas retombé** (110 sur 110, et 5 sur 5 dans les tours de la suite). La décision 73 est tenue à la lettre
+   (50 rejeux, puis 30 sur 30 deux fois). La cause du 1 sur 30 de la contre-épreuve n'est pas trouvée, puisque la
+   recherche ne se déclenchait que sur une rechute. Proposition : laisser la contre-épreuve suivante rejouer la série ;
+   si l'essai retombe un jour, appliquer la recherche par privation de compilation à ce moment-là, sur le commit fautif.
+2. **Pour qu'une rechute rare se diagnostique du premier coup** : l'essai ne rend aujourd'hui que la médiane, sans dire
+   quelles passes allouent. Proposition : ajouter au message d'échec la liste des passes non nulles (numéro et octets),
+   comme les sondes de la décision 60 le faisaient. C'est un changement du message seulement, ni du seuil ni du
+   montage. Il n'est pas fait ici, parce qu'il touche un essai que la décision 73 ne demande pas de toucher.
