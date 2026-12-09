@@ -83,7 +83,7 @@ const PARTIE = `
     %FinalizeOptimization();
     return T[1] < T[0] || T[2] < T[1] ? NaN : (T[2] - T[1]) - (T[1] - T[0]);
   };
-  const sans = [], sans300 = []; let tics = 0, passes = 0, structures = 0, corps = 0, ecartees = 0, apres = 0, nonNuls = 0, octetsApres = 0;
+  const sans = [], sans300 = [], listeNonNuls = []; let tics = 0, passes = 0, structures = 0, corps = 0, ecartees = 0, apres = 0, nonNuls = 0, octetsApres = 0;
   for (const e of monde.etapes) {
     const f = e.fonction, nom = e.nom;
     e.fonction = m => {
@@ -91,7 +91,7 @@ const PARTIE = `
       if (nom === 'structures') {
         passes++;
         if (comptee && m.evenements.length === n0) {
-          sans.push(x); if (passes <= 300) sans300.push(x);
+          sans.push(x); if (x > 0) listeNonNuls.push(passes, x); if (passes <= 300) sans300.push(x);
           else { apres++; if (x > 0) { nonNuls++; octetsApres += x; } }
         }
       }
@@ -107,11 +107,21 @@ const PARTIE = `
   }
   const somme = t => t.reduce((x, y) => x + Math.max(0, y), 0), tri = [...sans].sort((x, y) => x - y);
   console.log(JSON.stringify({ n300: sans300.length, total300: somme(sans300), n: sans.length, moyenne: somme(sans) / sans.length, mediane: tri[tri.length >> 1],
-    apres, nonNuls, octetsApres, structures, corps, ecartees }));
+    apres, nonNuls, octetsApres, structures, corps, ecartees, listeNonNuls }));
 `;
 
+// Décision 74 (g) du cahier du jalon 2 (§ 0.14) : le message d'échec de R2 liste les passes non nulles, chacune par son
+// numéro (rang de la passe dans la partie) et ses octets, pour qu'une rechute rare se diagnostique du premier coup
+// (listeNonNuls : paires numéro, octets, des passes sans événement comptées qui allouent). Changement du message seul :
+// ni seuil, ni montage, ni mesure ne changent.
+const passesNonNulles = (liste, depuis = 0) => {
+  const t = [];
+  for (let k = 0; k < liste.length; k += 2) if (liste[k] > depuis) t.push(`${liste[k]} : ${liste[k + 1]} o`);
+  return `passes non nulles${depuis > 0 ? ` après la ${depuis}e` : ''} (numéro : octets) : ${t.length > 0 ? t.join(', ') : 'aucune'}`;
+};
+
 test('une partie neuve : la passe alloue au plus 1 Kio par passe sans événement sur ses 1 000 premières passes, et presque rien de ce que le tic alloue', () => {
-  const { n300, total300, n, moyenne, mediane, apres, nonNuls, octetsApres, structures, corps } = processus(PARTIE);
+  const { n300, total300, n, moyenne, mediane, apres, nonNuls, octetsApres, structures, corps, listeNonNuls } = processus(PARTIE);
   assert.ok(n300 >= 250 && n >= 800, `${n300} passes sans événement sur les 300 premières, ${n} sur 1 000`);
   // décision 8 c du directeur : au plus 1 Kio par passe en moyenne hors des événements, après la chauffe, sur 1 000 passes
   // (mesuré : de 456 à 485 octets sur 99 essais, dont 53 sous une charge de 5 à 15 et 20 sur deux cœurs ; avant les
@@ -130,9 +140,9 @@ test('une partie neuve : la passe alloue au plus 1 Kio par passe sans événemen
   // médiane, et plus rien du tout à partir de la 301e passe, quand ont servi les chemins que la chauffe ne prend pas
   // encore (mesuré : aucun octet sur les 633 passes sans événement qui suivent la 300e, médiane nulle ; avant la tâche,
   // 15 passes de 400 à 960 octets après la 300e, de 456 à 485 octets par passe en moyenne au début du lot)
-  assert.equal(mediane, 0, `médiane ${mediane} octets par passe sans événement`);
+  assert.equal(mediane, 0, `médiane ${mediane} octets par passe sans événement ; ${passesNonNulles(listeNonNuls)}`);
   assert.ok(apres >= 500, `${apres} passes sans événement après la 300e`);
-  assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout)`);
+  assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout) ; ${passesNonNulles(listeNonNuls, 300)}`);
 });
 
 // R2 rendu déterministe (contre-épreuve du lot 0b du jalon 2, défaut 1) : l'essai ci-dessus échouait une fois sur trois
@@ -144,9 +154,9 @@ test('une partie neuve : la passe alloue au plus 1 Kio par passe sans événemen
 // montrait cette suite à chaque fois (126 passes sur 300 à 176 octets). La passe ne doit rien allouer même alors.
 test('R2 : la passe n\'alloue rien après la 300e même quand le moteur ne compile pas la copie des attributs (lier)', () => {
   const PARTIE600 = PARTIE.replace('while (passes < 1000)', 'while (passes < 600)');
-  const { apres, nonNuls, octetsApres } = processus(PARTIE600, ['--turbo-filter=-lier']);
+  const { apres, nonNuls, octetsApres, listeNonNuls } = processus(PARTIE600, ['--turbo-filter=-lier']);
   assert.ok(apres >= 250, `${apres} passes sans événement après la 300e`);
-  assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout)`);
+  assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout) ; ${passesNonNulles(listeNonNuls, 300)}`);
 });
 
 // R2, second reste (contre-épreuve du lot 0b du jalon 2, troisième passage, défaut 1) : l'essai d'une partie neuve
@@ -160,9 +170,9 @@ test('R2 : la passe n\'alloue rien après la 300e même quand le moteur ne compi
 // passe ne doit rien allouer même alors.
 test('R2 : la passe n\'alloue rien après la 300e même quand le moteur ne compile pas le traçage des segments (tracer)', () => {
   const PARTIE600 = PARTIE.replace('while (passes < 1000)', 'while (passes < 600)');
-  const { apres, nonNuls, octetsApres } = processus(PARTIE600, ['--turbo-filter=-tracer']);
+  const { apres, nonNuls, octetsApres, listeNonNuls } = processus(PARTIE600, ['--turbo-filter=-tracer']);
   assert.ok(apres >= 250, `${apres} passes sans événement après la 300e`);
-  assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout)`);
+  assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout) ; ${passesNonNulles(listeNonNuls, 300)}`);
 });
 
 // R2, troisième reste (même chasse) : une fois le reste de tracer corrigé, le drapeau --concurrent-recompilation-delay=15
@@ -174,9 +184,9 @@ test('R2 : la passe n\'alloue rien après la 300e même quand le moteur ne compi
 // montre à chaque fois, sur les 1 000 passes de la partie (le premier fragment est à la passe 697) : la passe ne doit
 // rien allouer même alors.
 test('R2 : la passe n\'alloue rien après la 300e même quand le moteur ne compile pas les Fragments (fragments)', () => {
-  const { apres, nonNuls, octetsApres } = processus(PARTIE, ['--turbo-filter=-fragments']);
+  const { apres, nonNuls, octetsApres, listeNonNuls } = processus(PARTIE, ['--turbo-filter=-fragments']);
   assert.ok(apres >= 500, `${apres} passes sans événement après la 300e`);
-  assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout)`);
+  assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout) ; ${passesNonNulles(listeNonNuls, 300)}`);
 });
 
 // R2, quatrième et cinquième restes (décision 60 du cahier du jalon 2 : la passe ne doit rien allouer quel que soit l'état
@@ -192,9 +202,9 @@ test('R2 : la passe n\'alloue rien après la 300e même quand le moteur ne compi
 for (const f of ['isthmes', 'cheminsChanges']) {
   test(`R2 : la passe n'alloue rien après la 300e même quand aucun compilateur ne compile ${f} (décision 60)`, () => {
     const PARTIE600 = PARTIE.replace('while (passes < 1000)', 'while (passes < 600)');
-    const { apres, nonNuls, octetsApres } = processus(PARTIE600, [`--turbo-filter=-${f}`, `--maglev-filter=-${f}`]);
+    const { apres, nonNuls, octetsApres, listeNonNuls } = processus(PARTIE600, [`--turbo-filter=-${f}`, `--maglev-filter=-${f}`]);
     assert.ok(apres >= 250, `${apres} passes sans événement après la 300e`);
-    assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout)`);
+    assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout) ; ${passesNonNulles(listeNonNuls, 300)}`);
   });
 }
 
@@ -213,17 +223,17 @@ for (const f of ['isthmes', 'cheminsChanges']) {
 for (const [f, n] of [['distancesSites', 600], ['boucles', 1000]]) {
   test(`R2 : la passe n'alloue rien après la 300e même quand aucun compilateur ne compile ${f} (décision 60)`, () => {
     const P = PARTIE.replace('while (passes < 1000)', `while (passes < ${n})`);
-    const { apres, nonNuls, octetsApres } = processus(P, [`--turbo-filter=-${f}`, `--maglev-filter=-${f}`]);
+    const { apres, nonNuls, octetsApres, listeNonNuls } = processus(P, [`--turbo-filter=-${f}`, `--maglev-filter=-${f}`]);
     assert.ok(apres >= (n === 600 ? 250 : 500), `${apres} passes sans événement après la 300e`);
-    assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout)`);
+    assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout) ; ${passesNonNulles(listeNonNuls, 300)}`);
   });
 }
 test('R2 : la passe n\'alloue rien après la 300e même quand la boucle des cellules de l\'Empreinte n\'est ni compilée ni fondue (décision 60)', () => {
   const P = `const { empreintes: e0 } = await import('./src/logique/structures/lignes.js'); %NeverOptimizeFunction(e0);\n`
     + PARTIE.replace('while (passes < 1000)', 'while (passes < 600)');
-  const { apres, nonNuls, octetsApres } = processus(P, ['--turbo-filter=-qualifierEmpreinte', '--maglev-filter=-qualifierEmpreinte']);
+  const { apres, nonNuls, octetsApres, listeNonNuls } = processus(P, ['--turbo-filter=-qualifierEmpreinte', '--maglev-filter=-qualifierEmpreinte']);
   assert.ok(apres >= 250, `${apres} passes sans événement après la 300e`);
-  assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout)`);
+  assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout) ; ${passesNonNulles(listeNonNuls, 300)}`);
 });
 
 // R2, neuvième reste (décision 60, boucle de 30 sous charge après les corrections ci-dessus) : un essai sur 30 de la seconde
@@ -236,10 +246,10 @@ test('R2 : la passe n\'alloue rien après la 300e même quand la boucle des cell
 test('R2 : la passe n\'alloue rien après la 300e même quand l\'état des gisements (etatSites) n\'est jamais compilé (décision 60)', () => {
   const P = `const { etatSites: e0 } = await import('./src/logique/structures/sites.js'); %NeverOptimizeFunction(e0);\n`
     + PARTIE.replace('while (passes < 1000)', 'while (passes < 600)');
-  const { apres, nonNuls, octetsApres, mediane } = processus(P);
+  const { apres, nonNuls, octetsApres, mediane, listeNonNuls } = processus(P);
   assert.ok(apres >= 250, `${apres} passes sans événement après la 300e`);
-  assert.equal(mediane, 0, `médiane ${mediane} octets par passe sans événement`);
-  assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout)`);
+  assert.equal(mediane, 0, `médiane ${mediane} octets par passe sans événement ; ${passesNonNulles(listeNonNuls)}`);
+  assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout) ; ${passesNonNulles(listeNonNuls, 300)}`);
 });
 
 // R2, dixième reste (même chasse) : le délai imposé de 100 ms laissait encore, une partie sur deux ou trois, 16 octets à
@@ -252,10 +262,10 @@ test('R2 : la passe n\'alloue rien après la 300e même quand l\'état des gisem
 test('R2 : la passe n\'alloue rien après la 300e même quand la découpe des tronçons (couperTroncons) n\'est jamais compilée (décision 60)', () => {
   const P = `const { couperTroncons: e0 } = await import('./src/logique/structures/troncons.js'); %NeverOptimizeFunction(e0);\n`
     + PARTIE.replace('while (passes < 1000)', 'while (passes < 600)');
-  const { apres, nonNuls, octetsApres, mediane } = processus(P);
+  const { apres, nonNuls, octetsApres, mediane, listeNonNuls } = processus(P);
   assert.ok(apres >= 250, `${apres} passes sans événement après la 300e`);
-  assert.equal(mediane, 0, `médiane ${mediane} octets par passe sans événement`);
-  assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout)`);
+  assert.equal(mediane, 0, `médiane ${mediane} octets par passe sans événement ; ${passesNonNulles(listeNonNuls)}`);
+  assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout) ; ${passesNonNulles(listeNonNuls, 300)}`);
 });
 
 // R2, onzième reste (même chasse, échantillons pris aux passes 150 à 240 sous délai imposé de 100 ms) : dans la partie
@@ -269,10 +279,10 @@ for (const [f, m] of [['suivre', 'suivi'], ['reconnaitre', 'installation']]) {
   test(`R2 : la passe n'alloue rien après la 300e même quand ${f} n'est jamais compilée (décision 60)`, () => {
     const P = `const { ${f}: e0 } = await import('./src/logique/structures/${m}.js'); %NeverOptimizeFunction(e0);\n`
       + PARTIE.replace('while (passes < 1000)', 'while (passes < 600)');
-    const { apres, nonNuls, octetsApres, mediane } = processus(P);
+    const { apres, nonNuls, octetsApres, mediane, listeNonNuls } = processus(P);
     assert.ok(apres >= 250, `${apres} passes sans événement après la 300e`);
-    assert.equal(mediane, 0, `médiane ${mediane} octets par passe sans événement`);
-    assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout)`);
+    assert.equal(mediane, 0, `médiane ${mediane} octets par passe sans événement ; ${passesNonNulles(listeNonNuls)}`);
+    assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout) ; ${passesNonNulles(listeNonNuls, 300)}`);
   });
 }
 
@@ -307,9 +317,9 @@ test('la chauffe du moteur ne change rien à ce que la reconnaissance trouve', (
 // par passe).
 test('R2 : la passe n\'alloue rien après la 300e même quand aucun compilateur ne compile noyaux (décision 60, contre-épreuve du lot corps)', () => {
   const PARTIE600 = PARTIE.replace('while (passes < 1000)', 'while (passes < 600)');
-  const { apres, nonNuls, octetsApres } = processus(PARTIE600, ['--turbo-filter=-noyaux', '--maglev-filter=-noyaux']);
+  const { apres, nonNuls, octetsApres, listeNonNuls } = processus(PARTIE600, ['--turbo-filter=-noyaux', '--maglev-filter=-noyaux']);
   assert.ok(apres >= 250, `${apres} passes sans événement après la 300e`);
-  assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout)`);
+  assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout) ; ${passesNonNulles(listeNonNuls, 300)}`);
 });
 
 // Décision 66 du cahier du jalon 2 (§ 0.11) : le remède de la décision 60 (aucune fonction d'une fois par passe ne dépend
@@ -319,8 +329,8 @@ test('R2 : la passe n\'alloue rien après la 300e même quand aucun compilateur 
 for (const f of ['preparer', 'tableau', 'evenementsReseau', 'rangerTroncons']) {
   test(`R2 : la passe n'alloue rien après la 300e même quand aucun compilateur ne compile ${f} (décision 66)`, () => {
     const PARTIE600 = PARTIE.replace('while (passes < 1000)', 'while (passes < 600)');
-    const { apres, nonNuls, octetsApres } = processus(PARTIE600, [`--turbo-filter=-${f}`, `--maglev-filter=-${f}`]);
+    const { apres, nonNuls, octetsApres, listeNonNuls } = processus(PARTIE600, [`--turbo-filter=-${f}`, `--maglev-filter=-${f}`]);
     assert.ok(apres >= 250, `${apres} passes sans événement après la 300e`);
-    assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout)`);
+    assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout) ; ${passesNonNulles(listeNonNuls, 300)}`);
   });
 }
