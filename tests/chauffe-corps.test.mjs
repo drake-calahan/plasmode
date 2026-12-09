@@ -71,3 +71,17 @@ test('chauffe du corps : le territoire à égalité (une cellule libre à la mê
   chaufferCorps();
   assert.ok(chauffeCorps().territoireEgal >= 1, `cellules à égalité : ${chauffeCorps().territoireEgal}`);
 });
+
+// Décision 66 du cahier du jalon 2 (§ 0.11, J2-43 b) : les fonctions du tic appelées une fois par tic (naissances, par
+// exemple) n'étaient compilées par le moteur que vers le tic 2 200 à 2 500 d'une partie, donc dans la fenêtre du budget
+// (tics 2 000 à 7 000) : 26 tics de la croissance allouaient de 300 à 400 octets chacun (duelMiroir nourri). La chauffe
+// fait tourner le tic entier (structures comprises) au moins 1 500 tics sur deux corps de souches différentes qui croissent
+// vers des gisements (rodage du tic), et les naissances y sont nombreuses.
+test('chauffe du corps : le tic entier tourne au moins 1 500 tics sur deux corps qui croissent (rodage du tic, décision 66)', async () => {
+  const { chaufferCorps, chauffeCorps } = await module();
+  chaufferCorps();
+  const c = chauffeCorps();
+  assert.ok(c.rodageTics >= 1500, `tics du rodage : ${c.rodageTics}`);
+  assert.ok(c.rodageNaissances >= 200, `naissances du rodage : ${c.rodageNaissances}`);
+  assert.ok(c.rodagePasses >= 100, `passes des structures du rodage : ${c.rodagePasses}`);
+});

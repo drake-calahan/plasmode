@@ -8,7 +8,11 @@
 // qu'il lit ou calcule : une naissance est un événement rare, comme une seconde.
 // Mesure : l'étape (gisements ou croissance) entourée de trois relevés du tas (le coût du relevé déduit), les compilations
 // faites en tâche de fond installées hors de la fenêtre (%DisableOptimizationFinalization) ; on compte les appels de
-// l'étape qui allouent sans avoir publié d'événement, après 2 000 tics de chauffe, sur 3 000 tics. Les drapeaux
+// l'étape qui allouent sans avoir publié d'événement, après 2 000 tics de chauffe, sur 3 000 tics. L'étape est mesurée
+// dès le premier tic, et comptée à partir du 2 001e (refonte du montage, 09/12 : la sonde de b80c38d ne mesurait qu'à
+// partir du 2 001e, « if (!actif) return f(mm) » ; le relevé, neuf à ce tic, et le changement de chemin de la sonde
+// coûtaient à eux seuls 2 624 octets à chacune des trois premières secondes mesurées, que l'étape soit sans reste ou non :
+// voir docs/v2/j2/lot-corps.md, section « Décision 66 (09/12) »). Les drapeaux
 // --turbo-filter=-f et --maglev-filter=-f interdisent aux deux compilateurs de compiler f : l'étape ne doit rien allouer
 // même alors.
 import { test } from 'node:test';
@@ -26,8 +30,8 @@ const SONDE = (scene, etape) => `
   for (const e of m.etapes) if (e.nom === '${etape}') {
     const f = e.fonction;
     e.fonction = mm => {
-      if (!actif) return f(mm);
       const n0 = mm.evenements.length, x = mesurer(f, mm);
+      if (!actif) return;
       if (mm.evenements.length !== n0) { avecEv++; return; }
       if (x === x) { appels++; if (x > 0) { nonNuls++; octets += x; } }
     };
