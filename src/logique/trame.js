@@ -416,7 +416,10 @@ function ecrireJ2(E, v, monde, org, tic, W) {
       if (o === 1) vues = x.n;
       else for (let a = 0; a < x.n; a++) vues += revele[x.liste[a]];
     }
-    if (x === null || x.etatJ2 === undefined || vues === 0 && o !== 1) { so[b] = VIDE; for (let c = 1; c < SO_LARGEUR; c++) so[b + c] = 0; continue; }
+    // (les deux comparaisons sont toujours évaluées, sans court-circuit : une souche qui sort de la vue du joueur, chemin
+    // rare, ne désoptimise pas la fonction ; décision 66 du cahier du jalon 2, révélé au point du contact de la décision 71)
+    const cachee = (vues === 0) & (o !== 1);
+    if (x === null || x.etatJ2 === undefined || cachee === 1) { so[b] = VIDE; for (let c = 1; c < SO_LARGEUR; c++) so[b + c] = 0; continue; }
     const H0 = x.etat.coeurs !== undefined && x.etat.coeurs.length > 0 ? x.etat.coeurs[0] : null, per = x.P.periodePouls | 0;
     const g = x.genome;
     let merci = 0;

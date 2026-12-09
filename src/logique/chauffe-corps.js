@@ -9,11 +9,11 @@
 // événements sont jetés ; la partie a la même empreinte avec ou sans elle (tests/chauffe-corps.test.mjs). Elle ne lit que
 // les règles et ne pose aucun point d'appel.
 
-import { creerMonde, avancer, arete, VX, VY } from './monde.js';
+import { creerMonde, avancer, arete, VX, VY, publier } from './monde.js';
 import { installerRegles } from './regles.js';
 import { creerCorps, naitre, nouveauCoeur } from './corps.js';
 import { placerCoeur } from './coeur.js';
-import { etapeContacts } from './contact.js';
+import { etapeContacts, REGLAGE_CONTACT, CONTACT } from './contact.js';
 import { couperSegment } from './coupe.js';
 import { poserGisement } from './sol.js';
 import { passeStructures, lireStructures } from './structures/index.js';
@@ -92,15 +92,25 @@ function deuxCorps() {
 // ---------------------------------------------------------------- les chemins
 
 // La merci au pas de contact (six pas de suite où le front du joueur presse la voisine du cœur d'Azur), puis Traiter.
+// (décision 71 du cahier du jalon 2 : le point adopté du contact, plus mordant, tue le front d'Azur avant le sixième pas
+// de ce montage, et la merci n'était plus jouée ; les six pas se jouent donc à l'échelle du cahier, r0 1, kC 0,1, mordant
+// 1, forme d'avant, où la pression dépasse la tenue sans tuer ; le réglage en jeu est rendu ensuite. La chauffe joue le
+// chemin, non l'échelle.)
 function merciPuisTraiter(acte) {
   const { monde, a, b, W } = deuxCorps(), sK = monde.travail.sK[0];
-  for (let p = 0; p < 6; p++) {
-    monde.tic = 1 + 10 * p;
-    a.livre.fill(0); b.livre.fill(0);
-    for (let y = 5; y <= 9; y++) a.livre[y * W + 9] = 3.5;
-    for (let k = 0; k < b.n; k++) sK[b.liste[k]] = 0;
-    etapeContacts(monde);
-    relever(monde);
+  const r0 = REGLAGE_CONTACT.r0, kC = REGLAGE_CONTACT.kC, mordant = REGLAGE_CONTACT.mordant, paroiPerte = REGLAGE_CONTACT.paroiPerte;
+  REGLAGE_CONTACT.r0 = CONTACT.r0; REGLAGE_CONTACT.kC = CONTACT.kC; REGLAGE_CONTACT.mordant = 1; REGLAGE_CONTACT.paroiPerte = 0;
+  try {
+    for (let p = 0; p < 6; p++) {
+      monde.tic = 1 + 10 * p;
+      a.livre.fill(0); b.livre.fill(0);
+      for (let y = 5; y <= 9; y++) a.livre[y * W + 9] = 3.5;
+      for (let k = 0; k < b.n; k++) sK[b.liste[k]] = 0;
+      etapeContacts(monde);
+      relever(monde);
+    }
+  } finally {
+    REGLAGE_CONTACT.r0 = r0; REGLAGE_CONTACT.kC = kC; REGLAGE_CONTACT.mordant = mordant; REGLAGE_CONTACT.paroiPerte = paroiPerte;
   }
   monde.tic = 52;
   executer(monde, { type: 'traiter', org: 1, cible: 2, acte });
@@ -236,6 +246,13 @@ function defaites() {
     if (cas !== 'plusDeCellule') { for (let y = 4; y <= 5; y++) for (let x = 4; x <= 6; x++) naitre(monde, a, y * W + x, 1.25); }
     if (cas === 'finDatee') placerCoeur(monde, a, 4 * W + 5);
     installerLieu(monde, { nom: 'chauffe', fin: cas === 'finDatee' ? monde.tic + 1 : null, objectif: null });
+    // (le premier tronc d'un lieu, chemin d'une fois par partie de chercherPremierTronc, joué ici : un tronc « premier »
+    // d'une autre souche puis du joueur, publiés à ce tic ; au point du contact de la décision 71, il n'arrive qu'au tic
+    // 6 100 de la scène contact et désoptimisait etapeObjectifs, J2-43 b)
+    if (cas === 'finDatee') {
+      publier(monde, 'structure', { genre: 'premier', org: 2, numero: 1, structure: 'tronc' });
+      publier(monde, 'structure', { genre: 'premier', org: 1, numero: 1, structure: 'tronc' });
+    }
     etapeObjectifs(monde);
     relever(monde);
   }
