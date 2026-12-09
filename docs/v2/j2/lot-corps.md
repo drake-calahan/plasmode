@@ -429,3 +429,96 @@ boucle (`nice -n 19`) dans une autre copie de la même tête ; charge relevée a
 3. **Le rodage de la chauffe** (2 250 tics, environ 0,5 s de plus au premier `creerPartie` de chaque processus, mesure
    unique sous charge) est porteur pour duelMiroir nourri. Proposition : le garder ; le cahier (décision 66) admet « la
    chauffe » comme remède.
+
+## Corrections après contre-épreuve (troisième contre-épreuve, 09/12)
+
+Contre-épreuve : docs/v2/j2/contre-corps.md (4384c7a, j2 jugée à c4b7c7b), renvoyée pour le seul contact, avec deux
+défauts mineurs neufs (16 et 17). **Toutes les mesures sont sous charge** (`nice -n 19`, charge de 0,6 à 3,9 à
+`uptime`) ; aucun temps n'a valeur de verdict. Scripts de la correction hors dépôt, dans le dossier de travail de la
+session (corps-corr4).
+
+| Défaut | Gravité | Verdict | Commits |
+|---|---|---|---|
+| Contact : J2-01 c, J2-01 d, J2-02 a ne tiennent sur aucun point de la grille | majeur | reproduit ; au directeur (décision 63 : « sinon la grille revient au directeur ») | aucun |
+| 16 : 8efce15 change le verdict « tient » de J2-01 d sans essai | mineur | corrigé | 16e5605 (essais), f819b05 (code) |
+| 17 : J2-43 b sur duelMiroir tenu par un rodage joué sur la même scène | mineur | mesures ajoutées ; au directeur (la décision 66 permet la chauffe) | aucun |
+
+### Défaut 16 : le verdict de la grille a son essai
+
+- Essais d'abord (16e5605) : deux essais dans tests/percee.test.mjs. Le premier lit `verdict(egales, chitine, c, d).d`
+  sur quatre cas fabriqués (veine jamais au contact, contact sans perte, une cellule perdue, aucun contact). Le second
+  joue `mesurerTronc(1)` au point du cahier : contact au tic 394, `pasVeine` = 0, donc `tient.d` est faux. Vus en échec :
+  `Percee.verdict is not a function` (2 échecs sur 4).
+- Code (f819b05) : le verdict « tient » de la grille sort du bloc principal de tools/percee.mjs dans une fonction
+  exportée `verdict()`, avec les mêmes formules. Les 4 essais passent. Sortie de la grille au point (1 ; 5 ; 2), graines
+  1 et 2 : les trois « tient » restent faux, `d.pasVeine` = 0.
+- Preuve par mutation : remettre la formule d'avant 8efce15 (`d.t0 >= 0 && d.perdues === 0`, sans `pasVeine`) fait
+  tomber les deux essais neufs (2 échecs sur 4).
+- Limite : le compte « à chaque tic » de `pasVeine` (l'autre moitié de 8efce15, contre « aux tics ≡ 2 » avant) n'est pas
+  départagé par ces essais, puisqu'il vaut 0 dans les deux cas au point du cahier. Aucune scène de la grille ne met la
+  veine imposée au contact. Un essai qui le départage attend une scène où elle l'est (voir le contact ci-dessous).
+
+### Contact (majeur) : reproduit, au directeur
+
+- `node --test --test-name-pattern="^J2-01 [cd] :" tests/contact.test.mjs` : « le bord capillaire a perdu 1 cellules en
+  10 pouls » (J2-01 c) et « la veine imposée a été au contact pendant 0 tics sur 1 200 » (J2-01 d).
+- Grille, point (1 ; 5 ; 2), graines 1 et 2 : J2-02 a faux (5,82 pouls à parois égales contre 6,07 en chitine : rapport
+  1,04 pour 1,5 exigé), c faux (6 cellules), d faux.
+- Diagnostic de J2-01 d (script diag-d.mjs, graine 1, OPTIONS_MESURE.tronc, 1 600 tics) : le premier contact se fait au
+  tic 402, et toutes les cellules au contact sont entre x = 31 et x = 34, sur les lignes 10, 11, 13 et 14. La cellule la
+  plus souvent au contact côté défenseuse est (32, 10) : 150 cellule-tics. Elle est sur la ligne de la veine, mais à
+  l'ouest de la veine imposée (x de 35 à 54, le compte de la décision 55). Au tic 1 600, la ligne 10 porte encore la
+  veine entière de x = 35 à 54, et x = 30 à 34 est vide. Le front de l'attaquante ne dépasse donc jamais l'amorce
+  capillaire de la défenseuse, à 1 à 3 cellules de la veine. La veine imposée n'est jamais au contact, et J2-01 d
+  échoue sur sa précondition, pas sur sa règle.
+- **Proposition au directeur** (rien n'est appliqué) : pour J2-01 d, poser la veine imposée jusqu'au front de contact
+  (de x = 31 à 54, ou commencer la veine à la colonne du premier contact). C'est un montage de scène, déclaré comme celui
+  de la décision 63, et le seuil reste 0 cellule perdue. Pour J2-01 c et J2-02 a, la grille de la décision 55 sur la
+  scène de la décision 63 n'a aucun point qui tient (contre-épreuve : 49 points sur 49). L'échelle de la perte reste
+  donc au directeur, avec la grille publiée dans lot-0a.md.
+
+### Défaut 17 : le rodage, mesuré hors de sa graine et sur d'autres scènes
+
+Le rodage (`roderTic`, chauffe-corps.js) joue 2 250 tics de duelMiroir nourri en **graine 2**. J2-43 b se mesure en
+graine 1. La décision 66 permet la chauffe (« ou par la chauffe »), donc ce n'est pas un écart au cahier. Pour éclairer
+le directeur, j'ai rejoué `nice -n 19 node --expose-gc tools/alloc.mjs --scene S --graine G --chauffe 2000 --tics 5000
+--profil 0` avec le rodage (j2 à f819b05) et sans (copie jetable, `roderTic()` mis en commentaire, retirée ensuite) :
+
+| Scène, graine | Seuil (octets) | Avec rodage | Sans rodage |
+|---|---|---|---|
+| duelMiroir, 1 | 41 940 | tenu (25 248) | manqué (50 552) |
+| duelMiroir, 3 | 46 160 | tenu (32 240) | manqué (52 728) |
+| duelMiroir, 5 | 50 156 | tenu (26 400) | manqué (51 200) |
+| contact, 1 | 16 384 | tenu (4 960) | tenu (8 536) |
+| contact, 3 | 17 484 | tenu (6 104) | tenu (14 888) |
+| disque, 1 | 316 792 | tenu (291 552) | tenu (205 152) |
+
+Ce que les chiffres disent :
+- Le rodage tient duelMiroir sur trois graines, dont aucune n'est la sienne. Il ne joue donc pas seulement « la partie
+  mesurée ».
+- Sans rodage, duelMiroir manque son budget sur les trois graines. La cause d'origine (naissances compilées tard) reste
+  donc dans le code.
+- Sur la scène disque (un seul corps), le rodage *augmente* l'allocation de la fenêtre : 291 552 contre 205 152, avec
+  8 % de marge contre 35 %. La cause n'est pas cherchée. C'est un point à suivre si L rejoue alloc.mjs sur ses lieux.
+- Le coût au chargement (+0,56 s au rapport précédent) n'est pas rejoué ici : il se mesure au banc, avec J2-62, qui
+  attend le retour du banc (décision 67).
+
+**Proposition au directeur** : garder la chauffe pour le J2 (décision 66), et demander à L de rejouer alloc.mjs sur ses
+lieux, avec et sans rodage. Si un lieu manque son budget, ou si la hausse vue sur disque s'y retrouve, il faudra le
+remède de la décision 60 pour les naissances : croissance sans dépendance à la compilation.
+
+### npm test et npm run verifier
+
+`npm test` en 10 tranches (les 135 fichiers de tests/, `nice -n 19 node --test`, sous charge) : **1 163 essais, 1 155
+réussis, 8 échecs**, 0 sauté, 0 todo, 0 annulé. Les 1 163 sont les 1 161 de la contre-épreuve plus les 2 essais neufs du
+défaut 16. Les 8 échecs :
+- les 6 de la dette nommée (décision 64 d) : coupe de tronc contournée ; coupe d'une vraie boucle (5 graines) ;
+  exploration clairsemée ; famine (graines 1 à 5) ; famine (graines 1 à 20) ; trésor à deux nutriments (base 05807ab) ;
+- J2-01 c et J2-01 d (le contact, au directeur).
+
+Le but de la stabilisation (6 échecs) n'est donc pas atteint, pour la seule raison du contact. Aucun échec n'est ajouté.
+`npm run verifier` passe : « 166 fichiers, syntaxe correcte ».
+
+### Fichiers d'autres lots touchés
+
+Aucun : tools/percee.mjs et tests/percee.test.mjs sont du lot corps (contact, décisions 55 et 63).
