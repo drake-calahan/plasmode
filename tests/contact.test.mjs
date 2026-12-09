@@ -259,12 +259,14 @@ test('J2-01 e : naissance disputée — la cellule va au plus grand min_k chanti
   }
 });
 
-test('J2-01 f : « tombe dans N pouls » (champ 21) vaut ceil(m/(6·kC·(N − R))) à chaque pas de contact ; 255 au contact sans perte ; 0 ailleurs', () => {
+test('J2-01 f : « tombe dans N pouls » (champ 21) vaut ceil(paroi^e·m/(6·kC·(N − R))) à chaque pas de contact ; 255 au contact sans perte ; 0 ailleurs', () => {
   // (décision 71, essai refondu : « l'affichage suit la règle : tombe dans N pouls = ceil(paroi_j·m_j/(6·kC·(N_j − R_j))) ».
   // Ancien : sceneContact({ graine: 2 }), parois égales, attendu ceil(m/(6·CONTACT.kC·(N − R))), kC la constante du cahier.
   // Nouveau : la même scène, paroi du corps 2 à 1,5 (celle de la Chitineuse, pour que la paroi se voie), attendu
   // ceil(paroi_j^e·m_j/(6·kC·(N_j − R_j))), kC et e (REGLAGE_CONTACT.paroiPerte, 1 pour la forme de la décision 71) ceux
-  // du jeu, paroi_j celle de l'organisme de j avant le pas ; et des cellules qui perdent de chaque paroi. Nom inchangé.)
+  // du jeu, paroi_j celle de l'organisme de j avant le pas ; et des cellules qui perdent de chaque paroi.
+  // Décision 74 (f) : nom changé pour la formule de la décision 71. Ancien nom : « J2-01 f : « tombe dans N pouls »
+  // (champ 21) vaut ceil(m/(6·kC·(N − R))) à chaque pas de contact ; 255 au contact sans perte ; 0 ailleurs ».)
   const { monde, orgs } = sceneContact({ graine: 2, paroi: [1, 1.5] });
   const x = monde.etapes.find(s => s.nom === 'contacts'), f = x.fonction;
   let mAvant = null, pAvant = null, pas = 0, perdants = 0, tenants = 0;
@@ -803,10 +805,12 @@ test('scène contact, décision 68 (b) : l\'option veineFront tient la veine imp
   assert.ok(tenues > 0, `reprise : ${tenues} arêtes tenues relevées`);
 });
 
-test('décision 68 (c), grille : REGLAGE_CONTACT.mordant vaut 1 (le cahier) ; à mordant 2 la force F_i double (N_j suit, f_ij = 2·F_i/k_i) ; la matière reste exacte', () => {
+test('décision 68 (c), grille : REGLAGE_CONTACT.mordant vaut 2 (le point adopté, décision 71 ; 1 au cahier) ; à mordant 2 la force F_i double (N_j suit, f_ij = 2·F_i/k_i) ; la matière reste exacte', () => {
   // (décision 71, essai refondu : le point adopté est écrit dans REGLAGE_CONTACT, mordant 2 compris. Ancien : « mordant
   // vaut 1 (le cahier) », puis remis à 1 en fin d'essai. Nouveau : mordant vaut celui du point adopté (2), et l'essai rend
-  // à la fin la valeur en jeu ; la force qui double à mordant 2 et la matière exacte sont inchangées. Nom inchangé.)
+  // à la fin la valeur en jeu ; la force qui double à mordant 2 et la matière exacte sont inchangées.
+  // Décision 74 (f) : nom changé pour la valeur en jeu. Ancien nom : « décision 68 (c), grille : REGLAGE_CONTACT.mordant
+  // vaut 1 (le cahier) ; à mordant 2 la force F_i double (N_j suit, f_ij = 2·F_i/k_i) ; la matière reste exacte ».)
   assert.equal(REGLAGE_CONTACT.mordant, 2, 'le point adopté par la décision 71 en jeu');
   const garde = REGLAGE_CONTACT.mordant;
   try {
