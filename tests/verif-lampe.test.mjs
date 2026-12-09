@@ -266,6 +266,13 @@ test('projection du Choix 59 : table du § 2.1 sans la vérification, essais jou
   assert.equal(V.heuresEssai([{ secondes: 3600 }, { secondes: 1800 }]), 1.5);
 });
 
+test('décision 82 (c) : l\'outil refuse de projeter sur un essai dont le coût par partie dépasse le double de la médiane des essais d\'avant', () => {
+  // essai 10 de l'échelle d'avant : 15,7 s par partie, contre 6 à 7 s aux essais 1 à 9 (charge d'autres calculs)
+  assert.throws(() => V.projeter({ joues: [1, 1, 1], prochain: 1, secondesPartie: 15.7, secondesAvant: [6, 7, 6.5] }), /faussé/);
+  assert.doesNotThrow(() => V.projeter({ joues: [1, 1, 1], prochain: 1, secondesPartie: 13, secondesAvant: [6, 7, 6.5] }), 'au double de la médiane (6,5 s), la projection a lieu');
+  assert.doesNotThrow(() => V.projeter({ joues: [], prochain: 1, secondesPartie: 50, secondesAvant: [] }), 'premier essai : rien à comparer');
+});
+
 // --------------------------------------------------------------------------------------------- J2-26, score de lieu
 
 test('score de lieu (§ 2.1) et J2-26, ligne Curiosité (décision 28 b) : 0 publié hors seuil ; entre 1 et 2, au plus 70 %, au moins 2 graines chacune', () => {
