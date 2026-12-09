@@ -5,7 +5,7 @@
     { "numero": 0, "x": 57, "y": 14, "rayon": 2, "parCellule": 23, "richesse10": 15, "odorat": 6 },
     { "numero": 1, "x": 40, "y": 40, "rayon": 2, "parCellule": 55, "richesse10": 15, "odorat": 6 },
     { "numero": 2, "x": 74, "y": 62, "rayon": 2, "parCellule": 55, "richesse10": 15, "odorat": 6 },
-    { "numero": 3, "x": 57, "y": 100, "rayon": 2, "parCellule": 108, "richesse10": 20, "odorat": 6 },
+    { "numero": 3, "x": 57, "y": 80, "rayon": 2, "parCellule": 108, "richesse10": 20, "odorat": 6 },
     { "numero": 4, "x": 20, "y": 70, "rayon": 2, "parCellule": 7, "richesse10": 15, "odorat": 6 },
     { "numero": 5, "x": 94, "y": 40, "rayon": 2, "parCellule": 7, "richesse10": 15, "odorat": 6 },
     { "numero": 6, "x": 10, "y": 43, "rayon": 2, "parCellule": 108, "richesse10": 20, "odorat": 6, "sansTache": true } ],

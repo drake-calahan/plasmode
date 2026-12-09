@@ -53,8 +53,11 @@ const FIN = 7200, FENETRE = 1800, SEUIL_J238 = 6000, F6 = 6;
 export const GRAINES_LAMPE = Object.freeze(Array.from({ length: 20 }, (_, k) => k + 1));
 /** Les données de La lampe au premier essai (lampe.json ; décisions 25, 28 a et 29 a). */
 export const DONNEES_BASE = Object.freeze({ richesse10: 15, pasQuantite: 0, richesseF6: 20, place: Object.freeze([10, 43]), dureeLampe: 600 });
-const MAIGRES = [1, 2, 4, 5], FACTEURS = [1, 0.9, 0.8, 0.7, 0.6], DEPART = [57, 14], F3 = [57, 100];
-const CENTRES = { F1: [40, 40], F2: [74, 62], F3: [57, 100], F4: [20, 70], F5: [94, 40] };
+const MAIGRES = [1, 2, 4, 5], FACTEURS = [1, 0.9, 0.8, 0.7, 0.6], DEPART = [57, 14];
+// les centres F1 à F5 sont lus dans lampe.json (F3 en (57, 80) depuis la décision 84 a ; avant, (57, 100))
+const G0 = JSON.parse(readFileSync(new URL('../src/logique/lieux/lampe.json', import.meta.url), 'utf8')).gisements;
+const F3 = [G0[3].x, G0[3].y];
+const CENTRES = Object.fromEntries([1, 2, 3, 4, 5].map(n => [`F${n}`, [G0[n].x, G0[n].y]]));
 
 export const lieuLampe = () => JSON.parse(readFileSync(new URL('../src/logique/lieux/lampe.json', import.meta.url), 'utf8'));
 
