@@ -122,7 +122,7 @@ test('lieux : les quatre JSON sont faits d\'entiers, maille paire, numéros 0, 1
   assert.deepEqual(['eveil', 'detour', 'contact', 'lampe'].map(n => lire(n).actes ?? null), [null, [], ['devorer', 'epargner'], ['devorer', 'epargner']]);
   assert.deepEqual(['detour', 'contact', 'lampe'].map(n => lire(n).fin), [5520, 7200, 7200]);
   assert.deepEqual(lire('detour').objectif, { type: 'relie', gisement: 3, prelevements: [3599, 5399], duree: 120 });
-  assert.deepEqual(lire('contact').objectif, { type: 'rivale', souche: 2, breche: { x0: 78, y0: 56, x1: 82, y1: 58 } });
+  assert.deepEqual(lire('contact').objectif, { type: 'rivale', souche: 2, breche: { x0: 78, y0: 56, x1: 82, y1: 57 } }); // décision 79 (a) : 2 cellules
   assert.deepEqual(lire('lampe').objectif, { type: 'tenir', gisement: 3 });
   assert.equal(lire('detour').vigilanceDepart, 0); assert.equal(lire('lampe').vigilanceDepart, 8);
 });
@@ -140,19 +140,21 @@ test('lieux : le détour, la roche x 46 à 67, y 50 à 63 est en murs (22 × 14 
   }
 });
 
-test('lieux : Premier contact, l\'anneau de rayons 11 et 13 autour de (92, 57) est en murs, hors d\'une brèche de 3 cellules à l\'ouest (x 78 à 82, y 56 à 58)', () => {
+// Refondé (décision 79 a, repli de la décision 75) : avant, « une brèche de 3 cellules à l'ouest (x 78 à 82, y 56 à 58) » ;
+// désormais 2 cellules (y 56 à 57). Mutation : remettre y1 à 58 dans contact.json fait tomber l'essai (58 libre).
+test('lieux : Premier contact, l\'anneau de rayons 11 et 13 autour de (92, 57) est en murs, hors d\'une brèche de 2 cellules à l\'ouest (x 78 à 82, y 56 à 57)', () => {
   const d = lire('contact'), monde = chargerLieu(d, { graine: 1 }), W = monde.L;
   let ouvertes = 0;
   for (let y = 0; y < monde.H; y++) for (let x = 0; x < W; x++) {
     const r2 = (x - 92) ** 2 + (y - 57) ** 2;
     if (!(121 < r2 && r2 <= 169)) continue;
-    const breche = x >= 78 && x <= 82 && y >= 56 && y <= 58;
+    const breche = x >= 78 && x <= 82 && y >= 56 && y <= 57;
     assert.equal(monde.mur[y * W + x], breche ? 0 : 1, `(${x}, ${y}) de l'anneau`);
     ouvertes += breche ? 1 : 0;
   }
   assert.ok(ouvertes > 0, 'la brèche ôte des cellules de l\'anneau');
-  // la brèche fait 3 cellules de large : sur les colonnes de l'anneau à l'ouest, y de 56 à 58 libres, 55 et 59 en murs
-  for (const x of [80, 81]) { for (let y = 56; y <= 58; y++) assert.equal(monde.mur[y * W + x], 0); assert.equal(monde.mur[55 * W + x], 1); assert.equal(monde.mur[59 * W + x], 1); }
+  // la brèche fait 2 cellules de large : sur les colonnes de l'anneau à l'ouest, y de 56 à 57 libres, 55 et 58 en murs
+  for (const x of [80, 81]) { for (let y = 56; y <= 57; y++) assert.equal(monde.mur[y * W + x], 0); assert.equal(monde.mur[55 * W + x], 1); assert.equal(monde.mur[58 * W + x], 1); }
   // l'intérieur de l'anneau ne communique avec l'extérieur que par la brèche (remplissage 4-connexe depuis le cœur d'Azur,
   // sans les cellules de la brèche : il reste dans le disque de rayon 11)
   const vu = new Uint8Array(monde.N), pile = [57 * W + 92]; vu[pile[0]] = 1;
@@ -252,7 +254,7 @@ test('lieux : le chargeur copie rang, actes (défaut devorer, epargner), brèche
   const lu = nom => { const L = chargerLieu(lire(nom), { graine: 1 }).etatJ2.lieu; return [L.rang, L.actes, L.breche, L.pioche, L.marquesOffertes, L.longueurCible10]; };
   assert.deepEqual(lu('eveil'), [0, ['devorer', 'epargner'], null, false, [], 35]);
   assert.deepEqual(lu('detour'), [1, [], null, false, [1, 2, 3, 4, 8, 9, 10, 12, 13], 35]);
-  assert.deepEqual(lu('contact'), [2, ['devorer', 'epargner'], { x0: 78, y0: 56, x1: 82, y1: 58 }, false, [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 17], 35]);
+  assert.deepEqual(lu('contact'), [2, ['devorer', 'epargner'], { x0: 78, y0: 56, x1: 82, y1: 57 }, false, [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 17], 35]);
   assert.deepEqual(lu('lampe'), [3, ['devorer', 'epargner'], null, true, [1, 2, 3, 4, 8, 9, 10, 11, 12, 13], 35]);
   // la valeur de chargement de l'état déclaré (une scène sans lieu) : celle d'Éveil
   const neutre = etatMondeJ2({ K: 1, etat: { gisements: [] } }).lieu;

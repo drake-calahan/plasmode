@@ -16,7 +16,7 @@ import { placerCoeur } from '../src/logique/coeur.js';
 import { poserGisement } from '../src/logique/sol.js';
 import { installerLieu } from '../src/logique/lieux/regle.js';
 import { estimerAvancement } from '../src/logique/lieux/objectifs.js';
-import { appelerEpingle, TYPE_GISEMENT, LIBRE } from '../src/logique/intention.js';
+import { appelerEpingle, TYPE_GISEMENT, TYPE_ETENDUE, LIBRE } from '../src/logique/intention.js';
 import { appliquerReglage } from '../src/logique/parametres.js';
 import { creerPartie, avancerPartie, mondeDe, etatPartie, journal, evenements } from '../src/jeu/partie.js';
 import { creerExpert, candidatsExpert, evaluerExpert, deciderExpert, CONSTANTES_EXPERT } from '../src/jeu/automates/expert.js';
@@ -197,6 +197,35 @@ test('décision 75 (c) : le novice joue sur son horizon — les prix d\'une fois
   proche(ex.prix, 50 + 3 * 2 * 10, 'prix de la Morsure, expert');
   proche(no.prix, 50 + 3 * 2 * 1, 'prix de la Morsure, novice : 50 d\'une fois, l\'Humeur d\'un pouls');
   proche(no.dR, ex.dR / 10, 'gain du novice au dixième');
+});
+
+// ------------------------------------------------------------------------------------------------ décision 79 (§ 0.16)
+
+test('décision 79 (c) : appeler la brèche — avec un objectif rivale qui porte une brèche, C à 0 et les bouts hors de portée, un Appel d\'étendue sur la bouche (hors du rectangle, côté opposé au cœur de la souche, rangée du milieu) est candidat ; ΔA est celui de la coupe qu\'il prépare, ΔR nul ; absent si C vaut 1, si une épingle y est, ou si les bouts sont déjà à portée', () => {
+  const breche = { x0: 28, y0: 9, x1: 32, y1: 11 };
+  const scene = () => sceneE({ autre: { x0: 30, x1: 40, y0: 7, y1: 13, cx: 38, cy: 10 }, objectif: { type: 'rivale', souche: 3, breche }, notions: ['appel', 'coupe'] });
+  const { monde, ix } = scene();
+  const L = evaluerExpert(monde, 1);
+  const k = L.find(c => c.code === CODES.appeler && c.commande.x === 27 && c.commande.y === 10);
+  assert.ok(k, `aucun Appel sur la bouche (${JSON.stringify(L.filter(c => c.code === CODES.appeler).map(c => c.commande))})`);
+  assert.deepEqual(k.commande, { type: 'appeler', org: 1, x: 27, y: 10, typeAppel: 'etendue' });
+  assert.equal(k.cible, ix(27, 10));
+  proche(k.dA, 0.1, 'ΔA de la coupe préparée (le drapeau C, 0,1)');
+  assert.equal(k.dR, 0);
+  assert.ok(k.dE > 0 && k.prix > 0, `entretien ${k.dE} et prix ${k.prix} d'un Appel`);
+  proche(k.V, 1000 * k.dA + k.dR - k.dE - k.prix, 'V');
+  // C déjà à 1 : pas d'approche
+  const s2 = scene(); s2.monde.etatJ2.brecheC = 1;
+  assert.ok(!evaluerExpert(s2.monde, 1).some(c => c.code === CODES.appeler && c.commande.x === 27), 'C à 1');
+  // une épingle déjà sur la bouche : pas d'approche
+  const s3 = scene(); assert.ok(appelerEpingle(s3.monde, s3.a, 27, 10, TYPE_ETENDUE) >= 0);
+  assert.ok(s3.a.etat.intentions.some(I => I.x === 27 && I.y === 10), 'l\'épingle est posée');
+  assert.ok(!evaluerExpert(s3.monde, 1).some(c => c.code === CODES.appeler && c.commande.x === 27 && c.commande.y === 10), 'épingle sur la bouche');
+  // les bouts déjà à portée (la coupe de la brèche est candidate) : pas d'approche
+  const s4 = sceneE({ autre: { x0: 8, x1: 16, y0: 7, y1: 13, cx: 15, cy: 10 }, objectif: { type: 'rivale', souche: 3, breche: { x0: 7, y0: 9, x1: 11, y1: 11 } }, notions: ['appel', 'coupe'] });
+  const L4 = evaluerExpert(s4.monde, 1);
+  assert.ok(L4.some(c => c.code === CODES.couper), 'la coupe est candidate');
+  assert.ok(!L4.some(c => c.code === CODES.appeler && c.commande.typeAppel === 'etendue' && c.commande.y === 10 && c.commande.x === 6), 'pas d\'approche quand la coupe est à portée');
 });
 
 // ------------------------------------------------------------------------------------------------------- départage

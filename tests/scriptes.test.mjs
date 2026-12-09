@@ -166,7 +166,33 @@ test('décision 75 (a), Scripté de Premier contact, étape 4 : une cellule d\'A
   assert.deepEqual(decider(politiqueContact, m2, { tic: 59, proprio: proprio(corps, [...AZUR, [38, 30, 2]]), jetons: { libres: 1 } }), []);
   assert.deepEqual(decider(politiqueContact, m2, { tic: 119, proprio: proprio(CORPS, [...AZUR, ...lien]), jetons: { libres: 1 } }), []);
   // la brèche par défaut est celle de contact.json
-  assert.deepEqual(creerMemoireContact().breche, { x0: 78, y0: 56, x1: 82, y1: 58 });
+  assert.deepEqual(creerMemoireContact().breche, { x0: 78, y0: 56, x1: 82, y1: 57 }); // décision 79 (a)
+});
+
+test('décision 79 (b), Scripté de Premier contact, étape 2 bis : F2 tenu, la brèche pas coupée, un jeton libre : un Appel d\'étendue sur la bouche de la brèche (hors du rectangle, côté opposé au cœur d\'Azur, rangée du milieu), une fois', () => {
+  const tenuF2 = { gisements: [{ numero: 2, x: 30, y: 53, reste: 1300, tenu: 1 }] };
+  // brèche couchée (x 40 à 44), cœur d'Azur à l'est : la bouche est à l'ouest, (39, 30)
+  const m = creerMemoireContact({ coeurAzur: { x: 52, y: 30 }, breche: { x0: 40, y0: 29, x1: 44, y1: 31 } });
+  decider(politiqueContact, m, { tic: 0, taches: TACHES });
+  assert.deepEqual(decider(politiqueContact, m, { tic: 59, ...tenuF2, jetons: { libres: 0 } }), [], 'sans jeton libre : rien');
+  assert.deepEqual(decider(politiqueContact, m, { tic: 119, ...tenuF2, jetons: { libres: 1 } }), [appel(39, 30, 'etendue')]);
+  assert.deepEqual(decider(politiqueContact, m, { tic: 179, ...tenuF2, jetons: { libres: 1 } }), [], 'une fois');
+  // brèche debout (y 40 à 44), cœur au sud : la bouche est au nord, (30, 39)
+  const m2 = creerMemoireContact({ coeurAzur: { x: 30, y: 52 }, breche: { x0: 29, y0: 40, x1: 31, y1: 44 } });
+  decider(politiqueContact, m2, { tic: 0, taches: TACHES });
+  assert.deepEqual(decider(politiqueContact, m2, { tic: 59, ...tenuF2, jetons: { libres: 1 } }), [appel(30, 39, 'etendue')]);
+  // F2 pas tenu : pas d'approche
+  const m3 = creerMemoireContact({ coeurAzur: { x: 52, y: 30 }, breche: { x0: 40, y0: 29, x1: 44, y1: 31 } });
+  decider(politiqueContact, m3, { tic: 0, taches: TACHES });
+  assert.deepEqual(decider(politiqueContact, m3, { tic: 59, gisements: [{ numero: 2, x: 30, y: 53, reste: 1300 }], jetons: { libres: 1 } }), []);
+  // la brèche déjà coupée : pas d'approche
+  const m4 = creerMemoireContact({ coeurAzur: { x: 52, y: 30 }, breche: { x0: 40, y0: 29, x1: 44, y1: 31 } });
+  decider(politiqueContact, m4, { tic: 0, taches: TACHES }); m4.coupeBreche = true;
+  assert.ok(!decider(politiqueContact, m4, { tic: 59, ...tenuF2, jetons: { libres: 1 } }).some(c => c.type === 'appeler' && c.x === 39), 'coupée');
+  // la bouche hors de l'écran (la brèche par défaut sur une trame de 60) : rien
+  const m5 = creerMemoireContact({ coeurAzur: COEUR_A });
+  decider(politiqueContact, m5, { tic: 0, taches: TACHES });
+  assert.deepEqual(decider(politiqueContact, m5, { tic: 59, ...tenuF2, jetons: { libres: 1 } }), []);
 });
 
 test('Scripté de Premier contact, étapes 5 à 7 : pont tombé et cicatrice finie, Appel à la cellule libre voisine du cœur d\'Azur ; Morsure d\'une voisine du cœur au contact ; traiter à la merci, avec l\'acte de l\'option', () => {
