@@ -97,6 +97,9 @@ class Travail {
     // décision 60 du cahier du jalon 2 : ce que cheminsChanges compare, en entiers que tout étage du moteur lit sans boîte
     // (signature du cache recopiée et dérive jugée par signerLiaison ; signatures lues par mots de 16 bits)
     this.sigCache = I(1); this.sig16 = new Uint16Array(this.sig.buffer); this.sigCache16 = new Uint16Array(this.sigCache.buffer); this.derive = U(1);
+    // décision 66 : les décimaux d'une fois par passe que tableau et rangerTroncons confient aux primitives (decimaux.js) :
+    // flux puisé (posé par l'extraction), seuil haut et sa racine (posés par preparer), débit cumulé d'un tronçon
+    this.flux = F(1); this.seuils = F(2); this.debitTroncon = F(1);
     this.oIdx = I(CN); this.oNoeud = I(CN); this.oDeb = I(CN + 1); this.oLien = I(2 * CS); this.oAutre = I(2 * CS); this.oPos = I(CN);
     this.hk = F(2 * CS + 16); this.hv = I(2 * CS + 16); this.dist = F(CN); this.dlen = F(CN); this.regle = U(CN); this.cible = I(CN);
     this.dRes = F(T * T); this.dLen = F(T * T); this.dArbre = F(T * T); this.dTerm = F(T * T); this.dTerm16 = new Uint16Array(this.dTerm.buffer); this.term = I(T); this.termSite = I(T); this.dCoeurRes = F(T); this.primD = F(T); this.primP = I(T); this.primVu = U(T);

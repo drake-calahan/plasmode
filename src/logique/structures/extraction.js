@@ -172,7 +172,7 @@ export function balayer(monde, X) {
     }
   }
   X.nCand = nc;
-  X.fluxTotal = fluxSortant(monde, X);
+  const flux = fluxSortant(monde, X); X.fluxTotal = flux; X.flux[0] = flux;   // (et pour tableau, décision 66)
 }
 // Débit puisé : somme des |débit| des arêtes qui sortent des sites vivants touchés (d'une cellule de l'organisme du
 // site vers une cellule hors du site : une arête entre deux gisements collés est intérieure). Une arête vers une cellule

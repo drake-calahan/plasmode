@@ -118,6 +118,10 @@ export function demandeContact(monde, diag, rhs) {
  */
 export function arbitrageNaissance(monde, i, o1, o2) {
   if (o1 === 0 || (monde.etat.acte | 0) < 1) return o1;
+  // (décision 66 du cahier du jalon 2 : appelée une fois par naissance, sans o2, elle ne lit que le drapeau entier que
+  // demander (croissance.js, disputee) a noté pour o1 = le gagnant de la règle du J1, l'organisme de la pointe qui fait
+  // la plus forte demande ; même règle, faite à chaque demande par une fonction compilée tôt)
+  if (o2 === 0 && o1 === monde.proprio[monde.travail.quiDemande[i]]) return monde.travail.disputeNaissance[i] === 1 ? 0 : o1;
   const v = monde.travail.valeurOrg, N = monde.N, v1 = v[o1 * N + i];
   for (let o = 1; o <= ORGANISMES_MAX; o++) {
     if (o === o1 || (o2 !== 0 && o !== o2)) continue;

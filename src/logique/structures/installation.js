@@ -12,7 +12,7 @@ import { parametresStructures } from './parametres.js';
 import { TYPES, NT, T_BOUCLE } from './types.js';
 import {
   NE, NF, NJ2, E_INIT, E_PASSE, E_PREMIERE, E_DEBORDE, E_DEBORDE_PASSE, initialiserEtat, D_GISEMENTS, D_NOEUDS, D_SEGMENTS, D_FACES,
-  D_CANDIDATS, D_CELLULES_CAND, D_PISTES, D_CELLULES_PISTES, D_PAIRES, D_NOYAUX, D_TERMINAUX, vueEtat, entierEtat,
+  D_CANDIDATS, D_CELLULES_CAND, D_PISTES, D_CELLULES_PISTES, D_PAIRES, D_NOYAUX, D_TERMINAUX, vueEtat, entierEtat, negatifEtat,
 } from './etat.js';
 import { creerTravail } from './travail.js';
 import { rangerSelection, refaireSelection } from './selection.js';
@@ -25,6 +25,7 @@ import { tableau, evenementsReseau } from './tableau.js';
 import { suivre } from './suivi.js';
 import { prechaufferStructures, chauffeFinie } from './chauffe.js';
 import { creerTroncons, couperTroncons } from './troncons.js';
+import { quotientParEntier, auDessus } from './decimaux.js';
 
 const STAMP_MAX = 1 << 30;
 
@@ -91,13 +92,18 @@ export function passeStructures(monde) {
  * (qui enchaînent ensuite les étapes de l'extraction une à une).
  */
 export function preparer(monde, X, org) {
-  const S = org.structEtat, P = X.P, id = org.id, proprio = monde.proprio, N = monde.N, cellules = X.cellules;
-  if (!S[E_INIT]) initialiserEtat(S);
-  if (S[E_PREMIERE] < 0) S[E_PREMIERE] = monde.tic;
-  X.id = id; X.tic = monde.tic; X.passe = S[E_PASSE]; X.premiereTic = S[E_PREMIERE];
-  const ech = (org.P && org.P.Dmax > 0 ? org.P.Dmax : 400) / 400;
-  X.Thi = P.seuilHaut * ech; X.Tlo = P.seuilBas * ech; X.epais = P.plexusEpais * ech; X.epaisBas = P.plexusEpaisBas * ech;
-  let n = 0; for (let i = 0; i < N; i++) if (proprio[i] === id) cellules[n++] = i;
+  // (décision 66 du cahier du jalon 2 : appelée une fois par passe, preparer peut rester sans code compilé ; elle ne lit ni
+  // ne calcule aucun décimal. L'état est lu par mots (vueEtat, entierEtat, negatifEtat) ; les seuils à l'échelle du Dmax
+  // de l'organisme sont écrits par noterCellule, appelée pour chacune de ses cellules, compilée dès les premières passes ;
+  // par seuilsOrganisme pour un organisme sans cellule, où rien ne les lit)
+  const S = org.structEtat, id = org.id, proprio = monde.proprio, N = monde.N;
+  X.id = id;
+  let v = vueEtat(X, S);
+  if (entierEtat(v, S, E_INIT) === 0) { initialiserEtat(S); v = vueEtat(X, S); }
+  if (negatifEtat(v, E_PREMIERE)) S[E_PREMIERE] = monde.tic;
+  X.tic = monde.tic; X.passe = entierEtat(v, S, E_PASSE); X.premiereTic = entierEtat(v, S, E_PREMIERE);
+  let n = 0; for (let i = 0; i < N; i++) if (proprio[i] === id) { noterCellule(X, org, i, n); n++; }
+  if (n === 0) seuilsOrganisme(X, org);
   X.nCellules = n;
   const cs = org.etat ? org.etat.coeurs : null, c = cs && cs.length > 0 ? cs[0].cellule : -1;   // le cœur de départ (coeurs[0])
   X.coeur = Number.isInteger(c) && c >= 0 && c < N && proprio[c] === id ? c : -1;
@@ -113,6 +119,16 @@ export function preparer(monde, X, org) {
   X.stPasse++;
   majSites(monde, X); etatSites(monde, X);
 }
+
+/** Seuils de la passe à l'échelle du Dmax de `org` (Dmax/400 ; 400 sans paramètres) : Thi, Tlo, epais, epaisBas. */
+function seuilsOrganisme(X, org) {
+  const P = X.P, ech = (org.P && org.P.Dmax > 0 ? org.P.Dmax : 400) / 400;
+  X.Thi = P.seuilHaut * ech; X.Tlo = P.seuilBas * ech; X.epais = P.plexusEpais * ech; X.epaisBas = P.plexusEpaisBas * ech;
+  X.seuils[0] = X.Thi; X.seuils[1] = Math.sqrt(X.Thi);   // (lus par tableau à travers ses primitives)
+}
+
+/** Range la cellule i, n-ième de `org` par indice, et écrit les seuils de la passe (les mêmes à chaque cellule ; décision 66). */
+function noterCellule(X, org, i, n) { X.cellules[n] = i; seuilsOrganisme(X, org); }
 
 function passeOrganisme(monde, X, org) {
   preparer(monde, X, org);
@@ -137,12 +153,14 @@ const DECOUPE_EPAISSE = Object.freeze({ longueurMin: 0, Dmin: D_EPAIS });   // (
  * son D moyen. Sans allocation.
  */
 export function rangerTroncons(monde, X, org) {
-  const Tr = X.troncons, sortie = org.troncons, seg = X.segCells, W = X.L, voisin = monde.voisin, Qm = monde.Qm, K = monde.K;
+  const Tr = X.troncons, sortie = org.troncons, seg = X.segCells, W = X.L, voisin = monde.voisin, Qm = monde.Qm, K = monde.K, acc = X.debitTroncon;
   const n = couperTroncons(X, Tr, DECOUPE_EPAISSE);
   sortie[0] = n;
+  // (décision 66 : appelée une fois par passe, elle ne lit que des entiers ; le débit est cumulé par ajouterDebit, appelée
+  // à chaque arête, et la moyenne, la classe et les décimaux du tronçon passent par les primitives de decimaux.js)
   for (let r = 0; r < n; r++) {
-    const a = Tr.deb[r], b = Tr.fin[r], D = Tr.D[r], o = 1 + r * TRONCON_LARGEUR, q0 = seg[a], q1 = seg[b - 1];
-    let somme = 0, aretes = 0;
+    const a = Tr.deb[r], b = Tr.fin[r], o = 1 + r * TRONCON_LARGEUR, q0 = seg[a], q1 = seg[b - 1];
+    let aretes = 0; acc[0] = 0;
     for (let c = a + 1; c < b; c++) {
       const i = seg[c - 1], j = seg[c];
       let e = -1;
@@ -150,17 +168,22 @@ export function rangerTroncons(monde, X, org) {
       // prise seulement par les chaînes rangées à rebours des arêtes désoptimisait la fonction le jour de la première)
       for (let d = 0; d < 8; d++) { const ed = 4 * ((d & 1) !== 0 ? j : i) + (d >> 1); e = i + voisin[d] === j ? ed : e; }
       if (e < 0) continue;
-      let q = 0;
-      for (let k = 0; k < K; k++) q += Math.abs(Qm[k][e]);
-      somme += 6 * q; aretes++;
+      ajouterDebit(acc, Qm, K, e); aretes++;
     }
-    sortie[o] = q0 % W; sortie[o + 1] = (q0 / W) | 0; sortie[o + 2] = q1 % W; sortie[o + 3] = (q1 / W) | 0;
-    sortie[o + 4] = aretes > 0 ? somme / aretes : 0;
+    // (colonne et ligne par une division exacte : un quotient décimal, même tronqué ensuite, serait mis en boîte)
+    const x0 = q0 % W, x1 = q1 % W;
+    sortie[o] = x0; sortie[o + 1] = (q0 - x0) / W; sortie[o + 2] = x1; sortie[o + 3] = (q1 - x1) / W;
+    quotientParEntier(sortie, o + 4, acc, 0, aretes, 0);
     // (les deux comparaisons à chaque tronçon : la seconde, faite seulement au-delà de 100, n'aurait pas de retour de type
     // avant la première veine épaisse, et désoptimiserait la fonction ce jour-là)
-    const c1 = D >= D_TRONC ? 1 : 0, c2 = D >= D_ARTERE ? 1 : 0;
-    sortie[o + 5] = 1 + c1 + c2;
+    sortie[o + 5] = 1 + auDessus(Tr.D, r, D_TRONC) + auDessus(Tr.D, r, D_ARTERE);
   }
+}
+// débit de l'arête e (6·Σ_k |Qm_k|, S par pouls) ajouté au cumul du tronçon, dans l'ordre de l'ancienne somme
+function ajouterDebit(acc, Qm, K, e) {
+  let q = 0;
+  for (let k = 0; k < K; k++) q += Math.abs(Qm[k][e]);
+  acc[0] += 6 * q;
 }
 
 /** Analyse du graphe extrait : ponts et composantes (Tarjan), ossature, faces, composantes du corps. */

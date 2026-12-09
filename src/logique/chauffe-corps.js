@@ -18,12 +18,15 @@ import { couperSegment } from './coupe.js';
 import { poserGisement } from './sol.js';
 import { passeStructures, lireStructures } from './structures/index.js';
 import { installerLieu, etapeObjectifs } from './lieux/regle.js';
+import { E_PASSE } from './structures/etat.js';
+import { sceneDuelMiroir } from './scenes.js';
 
-const compte = { faite: false, coupeEtrangere: 0, entaille: 0, merci: 0, devorer: 0, epargner: 0, coeurTue: 0, poussee: 0, rendre: 0, territoireEgal: 0 };
+const compte = { faite: false, coupeEtrangere: 0, entaille: 0, merci: 0, devorer: 0, epargner: 0, coeurTue: 0, poussee: 0, rendre: 0, territoireEgal: 0, rodageTics: 0, rodageNaissances: 0, rodagePasses: 0 };
 
 /** Ce que la chauffe de ce processus a joué : `{ faite, coupeEtrangere, entaille, merci, devorer, epargner, coeurTue,
- * poussee, rendre, territoireEgal }` (une copie ; tout à 0 et faite fausse avant elle ; territoireEgal : les cellules
- * libres laissées à personne, à égalité entre deux souches, au dernier tic du territoire). */
+ * poussee, rendre, territoireEgal, rodageTics, rodageNaissances, rodagePasses }` (une copie ; tout à 0 et faite fausse
+ * avant elle ; territoireEgal : les cellules libres laissées à personne, à égalité entre deux souches, au dernier tic du
+ * territoire ; rodage : tics, naissances et passes des structures du rodage du tic). */
 export function chauffeCorps() { return { ...compte }; }
 
 /** La chauffe du corps, une fois par processus (les appels suivants ne font rien). */
@@ -37,6 +40,7 @@ export function chaufferCorps() {
   rendre();
   territoireEgal();
   defaites();
+  roderTic();
 }
 
 // ---------------------------------------------------------------- outils
@@ -235,4 +239,22 @@ function defaites() {
     etapeObjectifs(monde);
     relever(monde);
   }
+}
+
+/**
+ * Rodage du tic (décision 66 du cahier du jalon 2, J2-43 b) : les fonctions appelées une fois par tic (naissances, par
+ * exemple) n'étaient compilées par le moteur que vers le tic 2 200 à 2 500 d'une partie, dans la fenêtre du budget
+ * (tics 2 000 à 7 000), et la croissance allouait jusque-là à chaque naissance (26 tics de 300 à 400 octets, duelMiroir
+ * nourri). Le tic entier, structures comprises, tourne ici RODAGE_TICS tics sur la scène duelMiroir nourrie (deux corps de
+ * souches différentes qui croissent et meurent sous leurs gouttes, et se rencontrent) : assez pour que ces fonctions soient
+ * compilées avant la première partie, et que plus de 200 naissances y passent (213 sur la graine 2).
+ */
+const RODAGE_TICS = 2250;
+function roderTic() {
+  const { monde } = sceneDuelMiroir({ graine: 2, nourri: true }), orgs = monde.organismes.filter(o => o);
+  const nees = () => { let n = 0; for (const o of orgs) n += o.etat.nees; return n; }, nees0 = nees();
+  jouer(monde, RODAGE_TICS);
+  compte.rodageTics += RODAGE_TICS;
+  compte.rodageNaissances += nees() - nees0;
+  for (const o of orgs) compte.rodagePasses += o.structEtat[E_PASSE];
 }

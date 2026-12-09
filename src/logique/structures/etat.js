@@ -68,6 +68,8 @@ const PETIT_BOUT = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1, W3 = PE
 /** Vue en mots de 16 bits de org.structEtat (S), gardée dans le travail par numéro d'organisme ; refaite si le tableau a changé. */
 export function vueEtat(X, S) {
   const id = X.id & 7, sources = X.vuesEtatSrc;
+  // (un contexte réduit, sans travail de la passe — essais fabriqués d'une étape seule — reçoit une vue neuve)
+  if (sources === undefined) return new Uint16Array(S.buffer, S.byteOffset, 4 * S.length);
   if (sources[id] !== S) { sources[id] = S; X.vuesEtat[id] = new Uint16Array(S.buffer, S.byteOffset, 4 * S.length); }
   return X.vuesEtat[id];
 }
@@ -82,6 +84,17 @@ export function entierEtat(v, S, i) {
   if (e <= 20) return (w2 & ((1 << (20 - e)) - 1)) === 0 && (w1 | w0) === 0 ? (t << (e - 4)) | (w2 >> (20 - e)) : S[i];
   return (w1 & ((1 << (36 - e)) - 1)) === 0 && w0 === 0 ? (t << (e - 4)) | (w2 << (e - 20)) | (w1 >> (36 - e)) : S[i];
 }
+
+/** Comme entierEtat, et −1 (la valeur des mesures indéfinies et des caches vides) lu lui aussi sans boîte ; tout autre
+ * négatif est lu comme décimal, en boîte (décision 66). */
+export function entierSigneEtat(v, S, i) {
+  const b = 4 * i, h = v[b + W3];
+  if ((h & 0x8000) === 0) return entierEtat(v, S, i);
+  return h === 0xbff0 && (v[b + W2] | v[b + W1] | v[b + W0]) === 0 ? -1 : S[i];
+}
+
+/** L'élément i de l'état (vue en mots `v`) est-il négatif ? Le bit de signe, lu par mots (décision 66 : sans boîte). */
+export function negatifEtat(v, i) { return (v[4 * i + W3] & 0x8000) !== 0; }
 
 /** Valeurs d'un organisme neuf, posées à sa première passe (un champ d'organisme naît rempli de zéros). */
 export function initialiserEtat(S) {

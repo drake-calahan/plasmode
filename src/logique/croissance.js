@@ -18,6 +18,7 @@ import { estNeutre, modeJeu } from './appels.js';
 import { PC, PC_TAILLE } from './evolution/alleles.js';
 import { naitre, mourir, leguer } from './corps.js';
 import { refugierCoeurs } from './coeur.js';
+import { EGALITE_NAISSANCE } from './contact.js';
 
 const UX = Int32Array.from(VX), UY = Int32Array.from(VY);   // pas (dx, dy) de chaque direction
 
@@ -35,6 +36,9 @@ export function installerCroissance(monde) {
   T.nCibles = 0; T.nDemandeurs = 0;
   // J2 (naissance disputée, contact.js) : la plus forte demande de chaque organisme pour chaque cellule (-1 : aucune)
   T.valeurOrg = new Float64Array((ORGANISMES_MAX + 1) * N).fill(-1);
+  // la naissance en j disputée (1) ou non (0), notée à chaque demande (demander, disputee) et lue par arbitrageNaissance
+  // (contact.js) ; décision 66
+  T.disputeNaissance = new Uint8Array(N);
   // deux cellules dans le désordre, rangées à chaque tic par l'essai de rangerCibles (voir naissances)
   T.essaiCibles = new Int32Array(2);
   // morts du tic, organisme par organisme (fin de chacun par numéro) ; T.mourante (corps.js) les marque
@@ -79,7 +83,7 @@ function demander(monde, org) {
   const valeur = T.valeurDemande, qui = T.quiDemande, egal = T.egaliteDemande, cibles = T.demandees, demandeurs = T.demandeurs;
   let nC = T.nCibles, nD = T.nDemandeurs;
   const permise = monde.appels === null || estNeutre(monde, 'naissancePermise') ? null : monde.appels.naissancePermise;
-  const valOrg = T.valeurOrg, baseOrg = id * monde.N;
+  const valOrg = T.valeurOrg, NN = monde.N, baseOrg = id * NN;
   const jeu = T.jeuCroissance, mode = jeu === undefined ? 0 : modeJeu(monde, org, jeu);
   for (let a = 0; a < n; a++) {
     const i = liste[a];
@@ -108,6 +112,16 @@ function demander(monde, org) {
     demandeurs[nD++] = i;
     // (la plus forte demande de l'organisme pour j, tenue à chaque demande, sans branche : naissance disputée du J2)
     const c = baseOrg + j, w = valOrg[c]; valOrg[c] = v > w ? v : w;
+    // (naissance disputée, décision 66 du cahier du jalon 2 : la comparaison décimale du contact (arbitrageNaissance,
+    // contact.js), refaite ici à chaque demande sur l'état courant des demandes ; la dernière demande de j laisse le
+    // drapeau de l'état final. arbitrageNaissance, appelée une fois par naissance, ne lit plus que ce drapeau entier)
+    // (écrite ici, dans le corps de demander, et non dans une fonction à part : une demande est rare, une fonction
+    // appelée seulement aux demandes resterait sans code compilé ; la règle : disputée quand un autre organisme a une
+    // demande w ≥ 0 pour j à EGALITE_NAISSANCE ou moins de celle de o1, le gagnant de la règle du J1, sans branche)
+    const o1 = proprio[qui[j]], v1 = valOrg[o1 * NN + j];
+    let disputee = 0;
+    for (let o = 1; o <= ORGANISMES_MAX; o++) { const wo = valOrg[o * NN + j]; disputee |= (o !== o1) & (wo >= 0) & (v1 - wo <= EGALITE_NAISSANCE); }
+    T.disputeNaissance[j] = disputee;
   }
   T.nCibles = nC; T.nDemandeurs = nD;
 }
@@ -116,8 +130,11 @@ function demander(monde, org) {
 function gagnant(monde, c) {
   // (proprio est lu à chaque appel, à la case 0, un mur, quand personne ne demande c : une lecture faite seulement quand
   // un coin est lui-même demandé, rare, désoptimiserait la fonction)
+  // (décision 66 du cahier du jalon 2 : appelée une fois par naissance, elle ne lit que des entiers ; une cellule demandée
+  // a sa pointe (quiDemande ≥ 0) et sa valeur (valeurDemande ≥ 0, une demande valant au moins mNeuve > 0) ensemble, une
+  // cellule non demandée ni l'une ni l'autre (-1, -1))
   const T = monde.travail, q = T.quiDemande[c], p = monde.proprio[q < 0 ? 0 : q];
-  return (T.valeurDemande[c] >= 0) & (T.egaliteDemande[c] === 0) ? p : 0;
+  return (q >= 0) & (T.egaliteDemande[c] === 0) ? p : 0;
 }
 
 /**
