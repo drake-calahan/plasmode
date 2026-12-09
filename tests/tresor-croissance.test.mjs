@@ -17,9 +17,20 @@ test('tresor-croissance : Éveil sans Poussée, la part du trésor est nulle ; c
 });
 
 test('tresor-croissance : Éveil avec la Poussée ouverte et demandée à chaque fin de pouls, partTresor = poussee / construit', async () => {
+  // Refondu après la contre-épreuve du lot corps (défaut 5), selon la décision 53 (pavage centré de blocDe, c8c7827) :
+  // l'essai d'avant jouait la seule graine 1 (« casEveil(1, { pousser: true, tics: 1200 }) ; poussées ≥ 1 ») ; sous le
+  // pavage centré, comme sous le pavage parti de x = 0, la partie de la graine 1 n'a jamais de jeton libre quand elle
+  // demande sa Poussée (17 refus « aucun jeton », 2 « trésor vide ») ; sous le demi-pavage de 0277494, 2 Poussées. Le
+  // critère qu'il porte (décisions 37 et 46 : l'outil rend partTresor = poussee / construit, au plus 40 S par Poussée) ne
+  // nomme aucune graine : il se rejoue sur les graines 1 à 3, dans chacune, et il faut au moins une Poussée en tout.
   const { casEveil } = await outil();
-  const r = casEveil(1, { pousser: true, tics: 1200 });
-  assert.ok(r.poussees >= 1, `poussées : ${r.poussees}`);
-  assert.ok(r.poussee > 0 && r.poussee <= 40 * r.poussees + 1e-9, 'au plus 40 S par Poussée');
-  assert.ok(Math.abs(r.partTresor - r.poussee / r.construit) <= 1e-12);
+  let poussees = 0;
+  for (const graine of [1, 2, 3]) {
+    const r = casEveil(graine, { pousser: true, tics: 1200 });
+    poussees += r.poussees;
+    assert.ok(r.poussee >= 0 && r.poussee <= 40 * r.poussees + 1e-9, `graine ${graine} : au plus 40 S par Poussée`);
+    assert.equal(r.poussee > 0, r.poussees > 0, `graine ${graine} : du S passe si et seulement si une Poussée part`);
+    assert.ok(Math.abs(r.partTresor - r.poussee / r.construit) <= 1e-12, `graine ${graine} : partTresor ${r.partTresor}`);
+  }
+  assert.ok(poussees >= 1, `poussées, graines 1 à 3 : ${poussees}`);
 });
