@@ -1,11 +1,244 @@
 # Contre-épreuve du lot corps (0a, 0b, R et E sur j2)
 
-Six passages, le plus récent d'abord : la sixième contre-épreuve (j2 à 74b840a, après la correction des défauts 20 et
-22), la cinquième (j2 à 0a5a1ca, après la troisième stabilisation et les décisions 68 à 70), la quatrième (j2 à dee878d,
-après la correction du défaut 16), la troisième (j2 à c4b7c7b, après la seconde stabilisation et les décisions 63 à 67),
-la seconde (j2 à a46976a, après les corrections), puis la première (j2 à 8eefa77). Les cinq plus anciennes sont gardées
-telles quelles. La quatrième numérote ses défauts à partir de 18, la cinquième à partir de 20, la sixième à partir de 23 ;
+Sept passages, le plus récent d'abord : la septième contre-épreuve (j2 à 6455c93, après la quatrième stabilisation et
+les décisions 71 à 73), la sixième (j2 à 74b840a, après la correction des défauts 20 et 22), la cinquième (j2 à 0a5a1ca,
+après la troisième stabilisation et les décisions 68 à 70), la quatrième (j2 à dee878d, après la correction du défaut
+16), la troisième (j2 à c4b7c7b, après la seconde stabilisation et les décisions 63 à 67), la seconde (j2 à a46976a,
+après les corrections), puis la première (j2 à 8eefa77). Les six plus anciennes sont gardées telles quelles. La quatrième
+numérote ses défauts à partir de 18, la cinquième à partir de 20, la sixième à partir de 23, la septième à partir de 24 ;
 chacune reprend les numéros des précédentes.
+
+## Septième contre-épreuve (j2 à 6455c93, 09/12)
+
+Agent : **contre-epreuves** (P13, cahier du jalon 2, § 0.3 et § 0.8, décision 40). Il n'a codé aucun des lots 0a, 0b, R
+et E, ni aucune des corrections jugées ici.
+
+- Branche jugée : **j2 à 6455c93**. Commits jugés : `git log d44aa91..6455c93`, 10 commits :
+  - décisions 71 et 72 : 10f3d89 (essais d'abord), ab2b595 (la forme), a58d375 (essais d'abord), 0dd0424 (essais
+    refondus), 13f1df2 (l'adoption), 7582957 (suites de l'adoption : chauffe-corps.js, trame.js), 481a0d1 (montages
+    refondus de J2-10 a et J2-04 a), 2b12828 (rapport, modele.md, grille) ;
+  - décision 73 : ed54d85 et 6455c93 (rapport du lot 0b seul).
+- `git log --stat d44aa91..6455c93` : dans src/, seuls changent contact.js (+17 −6), chauffe-corps.js (+25 −10) et
+  trame.js (+4 −1) ; dans tools/, percee.mjs et reglage-contact.mjs ; dans tests/, contact, percee, traiter et ordre.
+- Portée : contre-épreuve d'ensemble des lots 0a, 0b, R et E sur j2, sur les critères portés des § 7.2 à § 7.5, et sur
+  le but du § 0.13 : `npm test` n'échoue plus que sur la dette nommée (6 essais, décision 64 d). Pour un critère dont le
+  code n'a pas changé depuis la sixième contre-épreuve, je reprends son verdict quand la suite le garde vert, et je le dis.
+- Copie propre : `git worktree add --detach /tmp/contre-j2-corps 6455c93`. Deux copies jetables, du même commit :
+  `/tmp/contre-j2-corps-bis` (l'historique, les sondes, la grille, les allocations, les séries R2) et
+  `/tmp/contre-j2-corps-mut` (les mutations ; chaque fichier y est remis par `git checkout`, `git status --short` vide à
+  la fin).
+- Scripts, dans le scratchpad de la session (`contre-corps7/`) : `suite.sh` (`npm test` en seize tranches), `muter.sh`
+  et `lot-mut.sh` (une mutation par `perl`, vérifiée appliquée, essais lancés, fichier remis), `percee7.mjs` (J2-02 a
+  mesuré par mon propre relevé), `merci7.mjs`, `temoin7.mjs` et `temoin7b.mjs` (sondes), `r2.sh`, `r2b.sh`, `r2c.sh`
+  (séries R2).
+- **Toutes les mesures sont sous charge** : 4 cœurs partagés, tout sous `nice -n 19`, charge relevée de 0,4 à 7,8.
+  Aucun temps de ce document n'a valeur de verdict.
+
+### Verdict : **tenu**
+
+- `npm test` : **1 179 essais, 1 173 réussis, 6 échecs**, 0 sauté, 0 à faire. Les 6 sont exactement la dette nommée
+  (décisions 31 et 64 d). J2-01 c et l'intermittent R2 n'y sont plus.
+- `npm run verifier` passe.
+- Décision 71 : la forme, les deux grilles et le point adopté sont reproduits. Ma propre mesure de J2-02 a, écrite sans
+  le relevé de l'auteur, rend les mêmes chiffres (20/20 en 7,378 pouls ; 14/20 en 7,820 à paroi 1,5 ; rapport 1,06).
+  J2-02 a (rapport) entre à la dette nommée comme la décision le prévoit ; c'est le seul point porté qui n'est pas
+  reproduit, et la décision le range avec la dette (décision 31 : la dette ne retient pas un lot).
+- Décision 72 : le témoin de J2-01 d est ajouté, et la mutation R = 0 le fait tomber ; l'essai du défaut 23 prend N6.
+- Décision 73 : R2 « une partie neuve » passe **83 fois sur 83** sous charge chez moi (la suite, trois séries de 30, 30
+  et 20, et deux tours de la tranche 6 joués en même temps).
+- Chaque essai neuf ou refondu précède son code et a été vu en échec ; chaque preuve par mutation de l'auteur que j'ai
+  refaite tombe ; mes trois mutations (signe, ordre, oubli d'état) et une quatrième tombent toutes.
+
+Restent trois défauts mineurs (24 à 26), au directeur, et l'écart que l'auteur déclare sur deux montages refondus.
+Aucun défaut bloquant ni majeur.
+
+### Commandes rejouées
+
+| Quoi | Commande | Résultat |
+|---|---|---|
+| Suite entière | `contre-corps7/suite.sh /tmp/contre-j2-corps …` : 135 fichiers, seize tranches, `nice -n 19 node --test --test-reporter=tap`, de 8 à 161 s par tranche, charge 0,4 à 7,0 (mes sondes et mes séries tournaient à côté) | **1 179 essais, 1 173 réussis, 6 échecs, 0 sauté, 0 à faire, 0 annulé.** |
+| Vérificateur | `npm run verifier` | « documents : 6 actes, un épilogue, 23 lieux, tableau des actes à jour ; vérification : 166 fichiers, syntaxe correcte » |
+| Point adopté, grille | `nice -n 19 node tools/percee.mjs --grille --points "0.1,0.667,0,2,2" --graines 1-20 --essais` | égales **20/20, 7,38** pouls ; chitine **14/20, 7,82** (6 sans percée) ; c : **15** cellules ; d : 0 perdue, 230 tics au contact ; essais a à f : tous verts. **Identique** à la ligne d71-paroi2, point 4, de grille-d71.jsonl. |
+| Deux autres points | la même, `--points "0.1,1,0,4,2;0.5,1,0,2,1"` | identiques aux lignes d71-paroi2 point 8 (20/20 en 4,99 ; 20/20 en 7,28 ; d : 1 perdue) et d71 point 25. |
+| Grille publiée | lecture de grille-d71.jsonl par `node -e` | 27 lignes d71, 27 lignes d71-paroi2. Rapports de 0,797 à 1,223 sous paroi, de 0,815 à 1,459 sous paroi². Les points où les six essais passent : 3 sous paroi (19, 19, 17 percées à parois égales), 4 sous paroi² ; un seul perce 20/20 à parois égales, le point adopté. L'affirmation de l'auteur est exacte. |
+| J2-02 a, mon relevé | `nice -n 19 node contre-corps7/percee7.mjs /tmp/contre-j2-corps-bis` (x0 et percée recalculés sur toute la maille, sans le code de percee.mjs) | parois égales : **20/20, 7,378** pouls ; paroi 1,5 : **14/20, 7,820** pouls, sans percée aux graines 9, 10, 12, 15, 16, 18. Rapport **1,060** pour 1,5 (écart −0,44). |
+| J2-43 b, allocation | `nice -n 19 node --expose-gc tools/alloc.mjs --scene contact\|duelMiroir --chauffe 2000 --tics 5000 --profil 0` | contact : **12 016 octets pour 24 728, tenu**, 0 ramassage (seuil tiré des événements : 22 du corps, 6 des structures) ; les deux corps vivent toute la fenêtre (34 et 36 cellules au tic 7 000). duelMiroir : **23 800 pour 41 940, tenu**, 0 ramassage. |
+| Structures identiques | `nice -n 19 node tools/stabilite-structures.mjs --scene obstacle --graines 7,8,9 \| md5sum` | **05307f7f0ca18ae2a7fbad3e729cb74d**, le md5 des six contre-épreuves précédentes (J2-19 b inchangé). |
+| R2, décision 73 | `contre-corps7/r2.sh` (copie bis) et `r2b.sh` (copie propre), lancés ensemble : 30 reprises chacun de `--test-name-pattern="une partie neuve" tests/structures-moteur.test.mjs` ; puis `r2c.sh` : la tranche 6 deux fois en même temps (copies propre et bis) et 20 reprises à côté | **30 sur 30** (charge 1,75 à 3,82) ; **30 sur 30** (charge 1,30 à 3,82) ; **20 sur 20** (charge 0,90 à 7,78), et la tranche 6 deux fois sans échec (64 sur 64, deux fois). Avec la suite : **83 sur 83**. |
+
+Les 6 échecs de la suite, tous de la dette nommée :
+- « émergence : une coupe de tronc est contournée s'il existe une boucle (partie de référence, coupe à 420 s, 5 graines) » ;
+- « émergence : la coupe d'une vraie boucle est contournée, celle d'un pont ne l'est pas, sur le même instantané (5 graines) » ;
+- « émergence : l'exploration sans cible reste clairsemée, graine par graine comme le prototype (boîte ronde sans joueur,
+  600 s ; pointes du délié dégelées, delieGele = 0) » ;
+- « émergence : famine, à +180 s, … (graines 1 à 5) » et « … (graines 1 à 20) » ;
+- « trésor : à deux nutriments, … base de non-régression prise à 05807ab (graines 1 à 3) ».
+
+### Les essais précèdent-ils le code ?
+
+Essais rejoués sur chaque commit (copie bis), fichiers tests/contact, percee (puis aussi chauffe-corps, perf-j2,
+traiter, ordre) :
+
+| Commit | Rôle | Résultat |
+|---|---|---|
+| 10f3d89 | essais d'abord | **6 échecs** : J2-01 c (rouge d'avant), J2-01 f refondu, les deux essais « décision 71 » de la forme et de l'affichage, les deux essais de percee.mjs (exports absents) |
+| ab2b595 | la forme | 2 échecs : J2-01 c, et J2-01 f (« des cellules qui perdent à chaque paroi (1 : 29, 1,5 : 0) » : à l'échelle du cahier, la paroi 1,5 ne perd rien) |
+| a58d375 | essais d'abord | **5 échecs** sur 85 : J2-01 c, J2-01 d (« témoin sans veine : … a perdu 0 cellules en 20 pouls »), J2-01 f, décision 68 (c), « le point adopté est en jeu » |
+| 0dd0424 | essais refondus | les mêmes 5 |
+| 13f1df2 | l'adoption | 8 échecs, tous hors du contact : chauffe (2, « merci : 0 »), J2-04 a (« la passe observe des structures à ces tics (0) »), J2-43 b (2), J2-10 a (3, « pas 2 : N 0 > R 0 »). J2-01 c, d, f, 68 (c) et le point adopté sont verts. |
+| 7582957 | code : chauffe, trame | 4 échecs : J2-04 a et J2-10 a (3) ; la chauffe et J2-43 b sont verts avec leurs essais inchangés |
+| 481a0d1 | montages refondus | 0 échec sur 85 |
+
+Chaque essai neuf est commis avant son code et vu en échec. Les deux corrections de code de 7582957 sont jugées par des
+essais déjà là, inchangés. Les refontes de 481a0d1 viennent après le code qui les fait tomber : ce sont des refontes de
+montage, non des essais neufs (voir l'écart, plus bas).
+
+### Mutations
+
+Toutes dans la copie mut, par `contre-corps7/muter.sh` (diff et sortie gardés dans `contre-corps7/mut/`).
+
+| Mutation | Fichier | Essais lancés | Résultat |
+|---|---|---|---|
+| MA (auteur) : perte sans paroi, `dm = kC * exces` | contact.js | contact, « J2-01\|décision 71 » | **prise** : J2-01 f, décision 71 (forme) |
+| MB (auteur) : affichage sans paroi | contact.js | idem | **prise** : J2-01 f, décision 71 (affichage) |
+| MC (auteur) : paroi au lieu de paroi² | contact.js | idem | **prise** : J2-01 f, décision 71 (forme), décision 71 (affichage) |
+| ME (auteur) : `let R = 0 * m[j]` | contact.js | « J2-01 d » | **prise**, par le témoin : « … (y = 10, x de 30 à 54) a perdu 0 cellules en 20 pouls ». Voir le défaut 24. |
+| N6 (sixième contre-épreuve) : l'arête écrite avant le test d'arrêt | scenes.js | « défaut 23\|décision 68\|J2-01 » | **prise** : « décision 72, défaut 23 » (défaut 23 levé) |
+| MG (auteur) : l'Appel de l'attaquante au cahier, `c1 = [29, 10], c2 = [30, 10]` | scenes.js | « décision 68 \(a\)\|J2-01 d » | **prise** : J2-01 d et décision 68 (a) refondu |
+| Merci (auteur) : `presse` jamais vrai | traiter.js | « J2-10 a » | **prise** : 4 essais sur 5 (dont les 3 au montage refondu) |
+| CH (preuve de 7582957, à moi) : la chauffe de la merci rendue à l'échelle en jeu | chauffe-corps.js | chauffe-corps | **prise** : les 2 essais de la chauffe |
+| TR (preuve de 7582957, à moi) : ecrireJ2 revenu au court-circuit d'avant 7582957 | trame.js | perf-j2, « J2-43 b » | **prise** : les 2 essais J2-43 b (allocation et désoptimisation) |
+| **N9, signe** (à moi) : `Nj = cA[j] + cF[j]` (la force propre ajoutée au lieu d'être ôtée) | contact.js | contact (32 essais) | **prise** : 7 échecs, dont J2-01 b, J2-01 f, la souche touchée, la décision 43 et J2-02 b (suivi) |
+| **N10, ordre** (à moi) : la tenue publiée avant la moitié de diastole (`tenue[j] = R` avant `R *= 0.5`) | contact.js | contact | **prise** : J2-01 f |
+| **N12, oubli d'état déclaré** (à moi) : la paroi lue une fois par numéro d'organisme et gardée dans un tableau du module, au lieu de `org.etatJ2.paroi` à chaque pas | contact.js | contact | **prise** : J2-01 f et les deux essais « décision 71 » |
+| N11, oubli (à moi) : la chauffe de la merci ne rend pas `paroiPerte` | chauffe-corps.js | chauffe-corps, contact | **prise** : « décision 71 (forme) » et « le point adopté est en jeu » |
+
+Mes trois mutations comptées sont N9 (signe), N10 (ordre) et N12 (oubli d'état déclaré). Les trois sont prises. N11 est
+en plus, prise elle aussi. MA, MB et MC refont la preuve de la refonte de J2-01 f, MG celle de la décision 68 (a), Merci
+celle de J2-10 a, et la mutation incluse dans J2-04 a (la passe avant les contacts) est jouée par l'essai lui-même, vert
+dans la suite.
+
+### Lecture du diff (d44aa91..6455c93)
+
+- **contact.js** : `pe` vaut 1, paroi ou paroi² selon `REGLAGE_CONTACT.paroiPerte` ; la perte `kC·exces/pe` et
+  l'affichage `ceil(pe·m/(6·kC·exces))` suivent la même forme. Aucun état neuf (un réglage de module, comme r0, kC et
+  mordant avant lui), aucune allocation (un nombre local), aucun hasard, aucun ordre changé. `REGLAGE_CONTACT` vaut
+  { r0 0,1, kC 0,667, force 0, mordant 2, paroiPerte 2 } ; `CONTACT` garde le cahier.
+- **chauffe-corps.js** : la merci se chauffe à l'échelle du cahier, le réglage en jeu rendu dans un `finally` ; la
+  chauffe publie deux troncs « premier » dans son monde jetable. Le réglage du module est changé puis rendu pendant la
+  chauffe : cela ne vaut que parce que la chauffe tourne seule, au chargement. N11 montre qu'un oubli serait vu.
+- **trame.js** : `cachee = (vues === 0) & (o !== 1)`, puis `cachee === 1`. Même valeur que l'ancienne condition pour
+  tous les cas (x nul : `vues` vaut 0 et la ligne est vidée par `x === null` comme avant). TR montre que le court-circuit
+  d'avant fait retomber J2-43 b.
+- **tools/percee.mjs** : `GRILLE_D71`, `GRILLE_D71_PAROI2` (27 points chacune), `exposantParoi` (0 pour les points
+  d55 et d68), `distanceD68` (somme des |ln| des rapports, **Choix** déclaré) et `choisirPoint`. Hors grille, les
+  valeurs par défaut sont celles du jeu.
+- **Essais** : `git diff d44aa91 6455c93 -- tests` retire 15 lignes, toutes dans les refontes déclarées (J2-01 f,
+  décision 43, décision 68 (a) et (c), J2-04 a, le pas fabriqué de J2-10 a). Ni `skip`, ni `todo`, ni `only` ; aucun
+  seuil changé. Deux noms citent encore une valeur d'avant (J2-01 f, décision 68 (c)) ; la règle interdit de les
+  renommer, et l'auteur le porte au directeur.
+- **Refonte de la décision 68 (a)** : l'Appel de l'attaquante est exigé à chaque tic avant la percée (décision 63), et
+  après elle il n'est perdu que par son atteinte. C'est plus faible que l'ancien « aux 1 200 tics », mais c'est la
+  lettre de la décision 63 ; la percée y est relevée comme J2-02 a. MG la fait tomber.
+- **Commits** : les dix finissent par les deux lignes demandées ; aucun autre identifiant de modèle.
+
+### Écart déclaré par l'auteur : deux montages refondus (481a0d1)
+
+La décision 71 dit qu'un essai qui tombe est « rapporté, jamais recalé ». L'auteur a refondu le montage de deux essais
+tombés à l'adoption, sans toucher aux assertions. J'ai vérifié chacun :
+- **J2-04 a** (graine 3 → 5) : sur 13f1df2, l'essai tombe sur sa **précondition** (« la passe observe des structures à
+  ces tics (0) »), non sur sa règle : aucune passe n'observe de structure aux tics tuants de la graine 3. C'est le cas
+  des décisions 44 et 64 (b) (« la scène n'exerce plus le cas », graine libre pour un essai de règle). À la graine 5,
+  l'essai est vert et sa mutation incluse y voit des cellules tuées.
+- **J2-10 a** (pas fabriqué à l'échelle du cahier) : sur 13f1df2, « pas 2 : N 0 > R 0 » : au point adopté, le premier
+  pas fabriqué tue la voisine du cœur, et il n'y a plus de pression à presser. La règle de la merci (N_j > R_j, six pas
+  de suite) ne lit pas l'échelle de la perte. La mutation Merci fait tomber les trois essais refondus.
+- Je ne compte pas ces refontes comme des défauts : elles changent un montage, aucun seuil, et elles sont déclarées. La
+  lecture stricte reste au directeur (point 1 de l'auteur ; `git revert 481a0d1` les rend rouges).
+
+### Verdict par défaut des contre-épreuves précédentes
+
+| Défaut | Verdict | Constat |
+|---|---|---|
+| 1. npm test hors de la dette | **levé** | 6 échecs, exactement la dette nommée. |
+| 2. contact (J2-01 c, J2-02 a) | **levé sous la décision 71** | J2-01 c est vert (15 cellules pour 10). J2-02 a : percées et moyenne tenues à parois égales ; le rapport (1,06 pour 1,5) entre à la dette nommée, comme la décision le prévoit. |
+| 4. décision 60 (R2) sous charge | **levé** | 83 sur 83 chez moi, après les 110 sur 110 de l'auteur. Au taux de 1 sur 30 de la sixième contre-épreuve, 83 passages de suite avaient environ 6 % de chances d'arriver. |
+| 21. J2-01 d sous R = 0 | **levé à la lettre de la décision 72** | Le témoin est ajouté dans le même essai, et ME le fait tomber. Mais la prise vient de la fenêtre du témoin, non de la tenue (défaut 24). |
+| 23. veine au front sans essai | **levé** | N6 est prise par l'essai neuf. |
+
+### Verdict par critère porté
+
+| Lot | Critère | Verdict | Constat |
+|---|---|---|---|
+| 0a | J2-01 a, b, e | tenu | Verts dans la suite ; N9 fait tomber J2-01 b. |
+| 0a | J2-01 c | tenu | Vert ; 15 cellules (seuil 10) au point adopté, par l'essai et par percee.mjs. |
+| 0a | J2-01 d | tenu | Vert ; 0 cellule, 230 tics au contact. Le témoin de la décision 72 est vert (4 cellules). Limite : défaut 24. |
+| 0a | J2-01 f (refondu, décision 71) | tenu | Vert ; MA, MB, MC, N9, N10 et N12 le font tomber. Ancien et nouveau cités dans l'essai et dans lot-0a.md. |
+| 0a | J2-02 a (percées, moyenne à parois égales) | tenu | 20/20, 7,378 pouls, par mon relevé et par percee.mjs. |
+| 0a | J2-02 a (rapport à paroi 1,5) | non reproduit, **à la dette nommée** | 1,06 pour 1,5 (écart −0,44) ; 6 graines sans percée à paroi 1,5. La décision 71 le range à la dette, à rejuger au lot L. |
+| 0a | J2-02 b (fonction de relevé), J2-04 b, J2-05, J2-06, J2-08 (a à h), J2-09, J2-11 (a, b), J2-13, J2-42, J2-44 | tenu | Code inchangé hors du contact ; verts dans la suite. |
+| 0a | J2-04 a | tenu | Vert à la graine 5 (montage refondu, déclaré) ; sa mutation incluse est vue. |
+| 0a | J2-10 (a à d) | tenu | Verts ; Merci fait tomber les essais refondus de (a). |
+| 0a | J2-43 b, allocation et désoptimisations | tenu | contact 12 016 / 24 728 ; duelMiroir 23 800 / 41 940 ; 0 ramassage ; essais de désoptimisation verts ; TR les fait tomber. |
+| 0a | J2-43 a, f (temps) | non vérifiable | Temps sous charge (§ 8). |
+| 0b | R2 (décisions 60, 66, 73) | tenu | 83 sur 83 sous charge, dont trois séries (30, 30, 20). |
+| 0b | J2-14, J2-15 (règle), J2-20 | tenu | Aucun fichier de 0b touché ; verts dans la suite. |
+| 0b | J2-19 b | tenu | md5 inchangé (05307f7f…). |
+| 0b | J2-43 d (temps) ; J2-16, J2-17, J2-18 (a, b), J2-19 a, J2-21, J2-22, J2-25 (premiers passages) | non vérifiable | Temps sous charge ; publications sans verdict ici (le verdict est à L). |
+| R | J2-10 e, J2-11 (restriction), J2-12 (sauf a sur Premier contact, et g) | tenu | Aucun fichier de R touché ; verts dans la suite au point adopté. Limite : défaut 25. |
+| R | J2-43 c (temps) | non vérifiable | Temps sous charge ; banc hors d'atteinte (décision 67). |
+| E | J2-27 (b, c, d), J2-28, J2-29, J2-62 b (calcul) | tenu | Aucun fichier de E touché ; verts dans la suite. |
+
+### Défauts
+
+24. **Mineur, au directeur. Le témoin de J2-01 d prend R = 0 par sa fenêtre, non par la tenue.**
+   - Reproduction : `nice -n 19 node contre-corps7/temoin7b.mjs /tmp/contre-j2-corps-bis` (la scène du témoin, graine 1 ;
+     r0 = 0 rend R = 0 comme ME) :
+     - point adopté : premier contact au tic 212, front de la défenseuse sur y = 10 en xT = 30 ; 15 cellules de la ligne
+       y = 10 meurent au contact en 20 pouls, dont 4 à x ≥ 30 (celles que le témoin compte) ;
+     - r0 = 0 : 11 cellules de la même ligne meurent, toutes à x = 25 ou 26, donc 0 à x ≥ 30, et le témoin tombe.
+     - `contre-corps7/temoin7.mjs`, graines 1 à 3 : sous r0 = 0, la défenseuse perd 33, 56 et 46 cellules au contact
+       (34, 55 et 37 au point adopté) ; son x minimal passe de 29 à 25 ou 26 : elle avance, elle ne recule pas.
+   - Constat : sans tenue, la défenseuse perd autant de cellules ; seulement, son front a avancé au-delà de xT avant de
+     mourir, et le témoin ne compte que x ≥ xT. Le témoin tel que la décision 72 l'écrit (« la défenseuse perd au moins
+     une cellule en 20 pouls ») resterait vert sous R = 0. L'explication du rapport (« sans tenue, la défenseuse
+     recule ») est démentie par la mesure. La décision 72 est tenue à la lettre (le témoin est ajouté), mais J2-01 d ne
+     vérifie toujours pas que la veine tient par sa tenue.
+   - Attendu : le directeur tranche. Proposition : la voie (b) du point 4 de l'auteur, une assertion directe de tenue
+     dans J2-01 d (R_j > N_j sur les cellules de la veine au contact), vue en échec sous ME.
+25. **Mineur, au directeur (lot R). L'estimateur de Morsure des rivales garde la forme du cahier.**
+   - Reproduction : src/logique/rivales/estimateurs.js:163-165 lit `C = D.contact` (rivales/donnees.js:39 : r0 1,
+     kC 0,1) et calcule `min(mc, 60·kC·max(0 ; NM − Fc − Rc))`, sans `mordant`, sans division par la paroi.
+   - Constat : en jeu, la perte vaut kC 0,667 × mordant 2 sur paroi². Les rivales estiment la Morsure sur une autre
+     règle que celle qui se joue ; les essais de R restent verts parce qu'ils jugent l'estimateur sur sa propre formule.
+     C'est le point 6 de l'auteur.
+   - Attendu : que l'estimateur lise `REGLAGE_CONTACT` et divise par paroi^e, essai d'abord, au lot R ; ou que le
+     directeur garde la formule du cahier par décision.
+26. **Mineur, au directeur. La merci n'est plus éprouvée qu'à l'échelle du cahier.**
+   - Reproduction : tests/traiter.test.mjs (`pas`, 481a0d1) et src/logique/chauffe-corps.js (`merciPuisTraiter`,
+     7582957) jouent leurs pas à r0 1, kC 0,1, mordant 1, forme d'avant ; au point adopté, le pas fabriqué tue la voisine
+     du cœur au premier pas (« pas 2 : N 0 > R 0 », 13f1df2).
+   - Constat : la règle ne lit pas l'échelle, et la mutation Merci est prise ; mais aucun essai ne montre une merci
+     atteinte au point adopté. Ma sonde `contre-corps7/merci7.mjs` (scène contact, Morsure du corps 1, graines 1 à 10,
+     4 000 tics) ne voit aucun `coeurAMerci`, ni au point adopté ni au point du cahier : la scène ne départage pas.
+   - Attendu : au lot L, sur Premier contact, relever que la merci arrive au point adopté (J2-10 d, dont la victoire est
+     à L) ; sinon, le directeur revoit le compte de six pas avec l'échelle.
+
+### Au directeur
+
+1. **Écart des montages refondus** (481a0d1) : je le juge conforme aux décisions 44, 52 et 64 (b), parce que les deux
+   essais tombaient sur leur précondition, non sur leur règle, et que leurs mutations sont prises. La lecture stricte de
+   « jamais recalé » reste la vôtre.
+2. **« Meilleur point »** : le choix de l'auteur se vérifie sur la grille publiée. À noter : le point (r0 0,1 ; kC 1 ;
+   mordant 4 ; paroi²) donne le meilleur rapport (1,459, et 20/20 dans les deux batteries), mais sa moyenne à parois
+   égales vaut 4,99 pour 5 et J2-01 d y perd une cellule.
+3. **J2-02 a à la dette** : la dette des essais de `npm test` reste de 6 noms ; J2-02 a se mesure par percee.mjs.
+   Le relevé compte une graine sans percée comme un manque ; à paroi 1,5, la Chitineuse résiste surtout en ne cédant pas
+   du tout (6 graines). La proposition 3 de l'auteur (borne basse, ou pas jusqu'à la première cellule tuée) mérite
+   d'être tranchée avant le lot L.
+4. **Défauts 24 à 26** : mineurs, sans effet sur `npm test`. Le 24 se règle par un essai, le 25 au lot R, le 26 au lot L.
+5. **Décision 73** : R2 est vert partout chez moi. La proposition 2 de l'auteur (dire, dans le message d'échec, quelles
+   passes allouent) rendrait une rechute diagnosticable du premier coup ; elle ne touche ni seuil ni montage.
 
 ## Sixième contre-épreuve (j2 à 74b840a, 09/12)
 
