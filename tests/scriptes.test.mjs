@@ -195,6 +195,45 @@ test('décision 79 (b), Scripté de Premier contact, étape 2 bis : F2 tenu, la 
   assert.deepEqual(decider(politiqueContact, m5, { tic: 59, ...tenuF2, jetons: { libres: 1 } }), []);
 });
 
+test('décision 86 (c), Scripté de Premier contact, étape 2 : un Appel de F2 n\'est pas refait moins de 600 tics après le précédent (dans ce délai, le gisement révélé le plus riche hors F2) ; un jeton libre est servi même sans atteinte', () => {
+  const m = creerMemoireContact({ coeurAzur: COEUR_A });
+  decider(politiqueContact, m, { tic: 0, taches: TACHES });
+  const gis = [{ numero: 2, x: 30, y: 53, reste: 1404 }, { numero: 1, x: 20, y: 31, reste: 700, resteInitial: 715 }];
+  // les deux épingles du tic 0 atteintes : F2
+  assert.deepEqual(decider(politiqueContact, m, { tic: 59, gisements: gis, jetons: { libres: 2 } }), [appel(30, 53, 'gisement')]);
+  // aucune atteinte, un jeton libre, F2 appelé il y a 60 tics : le plus riche hors F2
+  const ep = [{ numero: 3, x: 30, y: 53, type: 1 }];
+  assert.deepEqual(decider(politiqueContact, m, { tic: 119, gisements: gis, epingles: ep, jetons: { libres: 1 } }), [appel(20, 31, 'gisement')]);
+  // 600 tics après : F2 de nouveau
+  const ep2 = [...ep, { numero: 4, x: 20, y: 31, type: 1 }];
+  assert.deepEqual(decider(politiqueContact, m, { tic: 659, gisements: gis, epingles: ep2, jetons: { libres: 1 } }), [appel(30, 53, 'gisement')]);
+  // F2 tenu : rien
+  assert.deepEqual(decider(politiqueContact, m, { tic: 719, gisements: [{ ...gis[0], tenu: 1 }, gis[1]], epingles: ep2, jetons: { libres: 1 } }), []);
+});
+
+test('décision 86 (c), Scripté de Premier contact, étape 2 ter : F2 pris par Azur — rappeler les épingles à 2 cellules au plus de son centre (au plus une fois par 600 tics) ; mordre les cellules d\'Azur de la zone au contact du corps (une même cellule au plus une fois par 300 tics)', () => {
+  const m = creerMemoireContact({ coeurAzur: COEUR_A });
+  decider(politiqueContact, m, { tic: 0, taches: TACHES });
+  const gis = [{ numero: 2, x: 30, y: 53, reste: 1404 }];
+  const corps = [...CORPS, [28, 53], [29, 53]], azurF2 = [[30, 53, 2], [31, 53, 2], [32, 55, 2]];
+  const ep = [{ numero: 3, x: 30, y: 53, type: 1 }, { numero: 4, x: 31, y: 54, type: 1 }, { numero: 5, x: 20, y: 31, type: 1 }];
+  const d = (tic, libres, e = ep) => decider(politiqueContact, m, { tic, proprio: proprio(corps, azurF2), gisements: gis, epingles: e, jetons: { libres } });
+  // sans jeton libre : les rappels seuls (pas l'épingle 5, loin de F2)
+  assert.deepEqual(d(59, 0), [{ type: 'rappeler', epingle: 3 }, { type: 'rappeler', epingle: 4 }]);
+  // les épingles levées ne comptent pas comme atteintes ; au pouls suivant, deux jetons libres : l'Appel de F2 (étape 2),
+  // puis la Morsure de la cellule au contact ((30, 53) touche (29, 53) ; (31, 53) et (32, 55) ne touchent pas le corps) ;
+  // pas de nouveau rappel
+  const ep5 = [ep[2]];
+  assert.deepEqual(d(119, 2, ep5), [appel(30, 53, 'gisement'), { type: 'mordre', cible: 2, x: 30, y: 53 }]);
+  // la même cellule pas avant 300 tics
+  assert.ok(!d(179, 1, ep5).some(c => c.type === 'mordre'), 'pas deux fois en 300 tics');
+  assert.ok(d(419, 1, ep5).some(c => c.type === 'mordre' && c.x === 30 && c.y === 53), 'de nouveau après 300 tics');
+  // F2 libre d'Azur : rien de l'étape 2 ter
+  const m2 = creerMemoireContact({ coeurAzur: COEUR_A });
+  decider(politiqueContact, m2, { tic: 0, taches: TACHES });
+  assert.ok(!decider(politiqueContact, m2, { tic: 59, proprio: proprio(corps, []), gisements: gis, epingles: ep, jetons: { libres: 0 } }).some(c => c.type === 'rappeler' || c.type === 'mordre'));
+});
+
 test('Scripté de Premier contact, étapes 5 à 7 : pont tombé et cicatrice finie, Appel à la cellule libre voisine du cœur d\'Azur ; Morsure d\'une voisine du cœur au contact ; traiter à la merci, avec l\'acte de l\'option', () => {
   for (const sort of ['devorer', 'epargner']) {
     const m = creerMemoireContact({ sort, coeurAzur: COEUR_A });

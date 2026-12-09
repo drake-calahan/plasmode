@@ -292,3 +292,39 @@ test('J2-10 a : la merci se lit sur l\'état figé du pas — les voisines du c�
   const l = ligneDe(monde, 2, 1);
   assert.ok(l && l.compte === 1, `compte ${l && l.compte} au premier pas`);
 });
+
+// Décision 86 (a) du cahier du jalon 2 : le siège. La brèche coupée (C = 1), le pas compte pour le joueur quand aucune
+// cellule de la souche n'est sur un gisement nourri, même sans pression au contact ; sinon, rien ne change.
+test('décision 86 (a) : le siège — brèche coupée et Azur sur aucun gisement nourri, chaque pas compte pour le joueur sans pression (merci au sixième) ; brèche non coupée, ou une cellule d\'Azur sur un gisement nourri : le pas sans pression remet à 0', async () => {
+  const { poserGisement } = await import('../src/logique/sol.js');
+  // assiégée : six pas sans pression, merci au sixième
+  {
+    const s = scene(), { monde } = s;
+    monde.etatJ2.brecheC = 1;
+    for (let p = 0; p < 6; p++) {
+      pas(s, 1 + 10 * p, 0);
+      assert.ok(!(monde.contactPression[s.ix(10, 7)] > monde.contactTenue[s.ix(10, 7)]), 'aucune pression au contact');
+      if (p < 5) assert.equal(ligneDe(monde, 2, 1).compte, p + 1, `pas ${p + 1}`);
+    }
+    assert.deepEqual(evs(monde, 'coeurAMerci').map(e => [e.tic, e.org, e.attaquant]), [[51, 2, 1]]);
+    // le siège ne vaut que pour le joueur : Azur n'a pas le joueur à merci
+    assert.equal(monde.etatJ2.mercis.filter(l => l.org === 1).length, 0);
+  }
+  // la brèche non coupée : rien
+  {
+    const s = scene(), { monde } = s;
+    for (let p = 0; p < 6; p++) pas(s, 1 + 10 * p, 0);
+    assert.equal(ligneDe(monde, 2, 1), undefined); assert.equal(evs(monde, 'coeurAMerci').length, 0);
+  }
+  // une cellule d'Azur sur un gisement nourri : rien ; le gisement vidé, le siège reprend
+  {
+    const s = scene(), { monde, ix } = s;
+    monde.etatJ2.brecheC = 1;
+    poserGisement(monde, { k: 0, x: 15, y: 7, rayon: 0, quantite: 50 });
+    for (let p = 0; p < 6; p++) pas(s, 1 + 10 * p, 0);
+    assert.equal(ligneDe(monde, 2, 1), undefined, 'nourrie : pas de compte'); assert.equal(evs(monde, 'coeurAMerci').length, 0);
+    monde.reserve[0][ix(15, 7)] = 0;
+    pas(s, 61, 0);
+    assert.equal(ligneDe(monde, 2, 1).compte, 1, 'le gisement vide ne nourrit plus');
+  }
+});

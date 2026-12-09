@@ -496,7 +496,10 @@ test('estimerAvancement : rivale — l\'entaille de la brèche lève E, le coup 
   monde.executeurs.couper(monde, { ...coup });
   for (const x of a.etat.jetons) x.etat = LIBRE;
   proche(estimerAvancement(L, monde, null, 10), 0.1, 'E levé, rien de plus');
-  proche(estimerAvancement(L, monde, coup, 1), 0.2, 'le coup suivant coupe l\'arête entaillée : C');
+  // Refondé (décision 86 b, le siège) : avant, 0,2 (E et C seuls) ; désormais la brèche coupée et Azur sur aucun gisement
+  // nourri vu du joueur (cette scène n'a aucun gisement), m compte 6 : 0,1 + 0,1 + 0,6. Le cas nourri : l'essai de la
+  // décision 86 (b) ci-dessous.
+  proche(estimerAvancement(L, monde, coup, 1), 0.8, 'le coup suivant coupe l\'arête entaillée : C, et Azur assiégée : m = 6');
   // une coupe hors de la brèche ne lève rien
   proche(estimerAvancement(L, monde, { ...coup, x0: 60.5, x1: 60.5 }, 1), 0.1, 'hors de la brèche');
   // traiter à merci
@@ -508,6 +511,32 @@ test('estimerAvancement : rivale — l\'entaille de la brèche lève E, le coup 
   const base = estimerAvancement(L, monde, null, 1);
   proche(estimerAvancement(L, monde, { type: 'mordre', org: 1, cible: 2, x: 94, y: 57 }, 1), Math.max(base, 0.1 + 0.6), 'Morsure d\'une voisine du cœur');
   proche(estimerAvancement(L, monde, { type: 'mordre', org: 1, cible: 2, x: 40, y: 57 }, 1), base, 'Morsure loin du cœur');
+});
+
+test('décision 86 (b) : estimerAvancement, rivale — la brèche coupée (posée ou prévue), m compte 6 si aucune cellule d\'Azur révélée au joueur n\'est sur un gisement nourri ; une cellule cachée compte pour non nourrie', () => {
+  const W = 100, H = 70, monde = creerMonde({ largeur: W, hauteur: H, graine: 1 });
+  installerRegles(monde, { structures: false }); monde.etat.acte = 1;
+  const a = creerCorps(monde, { nom: 'joueur', joueur: true }), b = creerCorps(monde, { nom: 'azur' });
+  b.etatJ2.souche = 2;
+  const ix = (x, y) => y * W + x;
+  for (const [x, y] of [[60, 40], [61, 40], [62, 40]]) naitre(monde, a, ix(x, y), 1);
+  placerCoeur(monde, a, ix(60, 40));
+  poserGisement(monde, { k: 0, x: 40, y: 57, rayon: 0, quantite: 100 });
+  for (let x = 30; x <= 95; x++) naitre(monde, b, ix(x, 57), 1);
+  placerCoeur(monde, b, ix(95, 57));
+  monde.etatJ2.lieu.breche = { ...BRECHE };
+  installerLieu(monde, { nom: 'contact', fin: 7200, objectif: RIVALE });
+  const L = monde.etat.lieu;
+  proche(estimerAvancement(L, monde, null, 1), 0, 'C à 0 : rien');
+  monde.etatJ2.brecheC = 1;
+  // la cellule (40, 57), sur le gisement nourri, cachée au joueur : comptée non nourrie
+  proche(estimerAvancement(L, monde, null, 1), 0.7, 'C et m = 6');
+  // révélée : Azur se nourrit, m reste 0
+  a.revele[ix(40, 57)] = 1;
+  proche(estimerAvancement(L, monde, null, 1), 0.1, 'C seul : Azur nourrie');
+  // le gisement vidé : assiégée
+  monde.reserve[0][ix(40, 57)] = 0;
+  proche(estimerAvancement(L, monde, null, 1), 0.7, 'gisement vide : m = 6');
 });
 
 test('estimerAvancement : relie — le prélèvement annoncé du scalpel sur la zone qui porte le seul lien de F3 fait manquer la fenêtre (0) ; sans annonce, l\'avancement suit les fenêtres', () => {

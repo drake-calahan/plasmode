@@ -210,10 +210,18 @@ test('décision 79 (c) : appeler la brèche — avec un objectif rivale qui port
   assert.ok(k, `aucun Appel sur la bouche (${JSON.stringify(L.filter(c => c.code === CODES.appeler).map(c => c.commande))})`);
   assert.deepEqual(k.commande, { type: 'appeler', org: 1, x: 27, y: 10, typeAppel: 'etendue' });
   assert.equal(k.cible, ix(27, 10));
-  proche(k.dA, 0.1, 'ΔA de la coupe préparée (le drapeau C, 0,1)');
+  // Refondé (décision 86 b) : avant, ΔA 0,1 (le drapeau C seul) ; désormais l'autre organisme, sur aucun gisement nourri,
+  // est assiégé une fois C posé : ΔA 0,1 + 0,6. Le cas nourri garde 0,1 (plus bas).
+  proche(k.dA, 0.7, 'ΔA de la coupe préparée (le drapeau C, 0,1, et le siège, 0,6)');
   assert.equal(k.dR, 0);
   assert.ok(k.dE > 0 && k.prix > 0, `entretien ${k.dE} et prix ${k.prix} d'un Appel`);
   proche(k.V, 1000 * k.dA + k.dR - k.dE - k.prix, 'V');
+  // l'autre organisme sur un gisement nourri (révélé) : ΔA du drapeau C seul, 0,1
+  {
+    const sn = sceneE({ autre: { x0: 30, x1: 40, y0: 7, y1: 13, cx: 38, cy: 10 }, objectif: { type: 'rivale', souche: 3, breche }, notions: ['appel', 'coupe'], gisements: [{ x: 36, y: 10 }] });
+    const kn = evaluerExpert(sn.monde, 1).find(c => c.code === CODES.appeler && c.commande.x === 27 && c.commande.y === 10);
+    proche(kn.dA, 0.1, 'nourri : le drapeau C seul');
+  }
   // C déjà à 1 : pas d'approche
   const s2 = scene(); s2.monde.etatJ2.brecheC = 1;
   assert.ok(!evaluerExpert(s2.monde, 1).some(c => c.code === CODES.appeler && c.commande.x === 27), 'C à 1');
@@ -226,6 +234,46 @@ test('décision 79 (c) : appeler la brèche — avec un objectif rivale qui port
   const L4 = evaluerExpert(s4.monde, 1);
   assert.ok(L4.some(c => c.code === CODES.couper), 'la coupe est candidate');
   assert.ok(!L4.some(c => c.code === CODES.appeler && c.commande.typeAppel === 'etendue' && c.commande.y === 10 && c.commande.x === 6), 'pas d\'approche quand la coupe est à portée');
+});
+
+// ------------------------------------------------------------------------------------------------ décision 86 (§ 0.21)
+
+test('décision 86 (d) : appeler la brèche — la bouche tenue par l\'autre organisme, les cellules libres à 2 au plus d\'un bout du segment de la coupe, hors du rectangle, sont des points d\'approche (même ΔA) ; aucune n\'est dans le rectangle ni sur une cellule prise', () => {
+  const breche = { x0: 28, y0: 9, x1: 32, y1: 11 };
+  const { monde } = sceneE({ autre: { x0: 27, x1: 40, y0: 7, y1: 13, cx: 38, cy: 10 }, objectif: { type: 'rivale', souche: 3, breche }, notions: ['appel', 'coupe'] });
+  const L = evaluerExpert(monde, 1), ap = L.filter(c => c.code === CODES.appeler && c.breche !== undefined);
+  const pts = ap.map(c => [c.commande.x, c.commande.y]);
+  assert.ok(!pts.some(([x, y]) => x === 27 && y === 10), 'la bouche est prise');
+  // le segment de la coupe va de (30, 8) à (30, 12) : (30, 6) et (30, 14), libres, sont à 2 cellules de ses bouts
+  for (const p of [[30, 6], [30, 14]]) assert.ok(pts.some(([x, y]) => x === p[0] && y === p[1]), `(${p}) candidat (${JSON.stringify(pts)})`);
+  for (const [x, y] of pts) {
+    assert.ok(!(x >= 28 && x <= 32 && y >= 9 && y <= 11), `(${x}, ${y}) hors du rectangle`);
+    assert.equal(monde.proprio[y * 60 + x], 0, `(${x}, ${y}) libre`);
+    assert.ok(Math.min((x - 30) ** 2 + (y - 8) ** 2, (x - 30) ** 2 + (y - 12) ** 2) <= 4, `(${x}, ${y}) à 2 au plus d'un bout`);
+  }
+  for (const c of ap) proche(c.dA, 0.7, 'ΔA de la coupe préparée');
+});
+
+test('décision 86 (d) : une coupe candidate sans jeton libre se joue en deux temps — l\'expert rappelle l\'épingle la plus ancienne (hors Morsure) ; sans épingle à rappeler, la coupe n\'est pas candidate', () => {
+  const s4 = () => sceneE({ autre: { x0: 8, x1: 16, y0: 7, y1: 13, cx: 15, cy: 10 }, objectif: { type: 'rivale', souche: 3, breche: { x0: 7, y0: 9, x1: 11, y1: 11 } }, notions: ['appel', 'coupe'] });
+  // avec un jeton libre : la coupe de la brèche
+  {
+    const { monde } = s4();
+    const c = deciderExpert(monde, 1);
+    assert.equal(c && c.type, 'couper', `la coupe d'abord (${JSON.stringify(c)})`);
+  }
+  // tous les jetons épinglés : rappeler la plus ancienne
+  {
+    const { monde, a } = s4();
+    const ns = [];
+    for (let k = 0; k < 20 && a.etat.jetons.some(j => j.etat === LIBRE); k++) { const n = appelerEpingle(monde, a, 3 + k, 2, TYPE_ETENDUE); if (n >= 0) ns.push(n); }
+    assert.ok(ns.length > 0 && !a.etat.jetons.some(j => j.etat === LIBRE), 'plus de jeton libre');
+    const L = evaluerExpert(monde, 1), k = L.find(c => c.code === CODES.couper);
+    assert.ok(k, 'la coupe reste candidate');
+    const plusAncienne = Math.min(...a.etat.intentions.map(I => I.n));
+    assert.equal(k.sansJeton, plusAncienne);
+    assert.deepEqual(deciderExpert(monde, 1), { type: 'rappeler', org: 1, epingle: plusAncienne });
+  }
 });
 
 // ------------------------------------------------------------------------------------------------------- départage

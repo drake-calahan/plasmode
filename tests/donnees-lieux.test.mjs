@@ -167,7 +167,8 @@ test('lieux : Premier contact, l\'anneau de rayons 11 et 13 autour de (92, 57) e
       vu[j] = 1; pile.push(j);
     }
   }
-  assert.deepEqual(d.gisements.map(g => [g.x, g.y, g.parCellule, g.richesse10]), [[22, 57, 23, 15], [34, 36, 55, 15], [57, 57, 108, 20], [92, 57, 23, 15], [68, 38, 55, 15], [68, 76, 55, 15]]);
+  // Refondé (décision 86 e) : avant, F2 en (57, 57) et F3 à 23 S par cellule ; désormais F2 en (49, 57), F3 à 40.
+  assert.deepEqual(d.gisements.map(g => [g.x, g.y, g.parCellule, g.richesse10]), [[22, 57, 23, 15], [34, 36, 55, 15], [49, 57, 108, 20], [92, 57, 40, 15], [68, 38, 55, 15], [68, 76, 55, 15]]);
   for (const g of d.gisements) assert.equal(monde.gisement[g.y * W + g.x], g.numero + 1);
 });
 

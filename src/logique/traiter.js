@@ -7,6 +7,9 @@
 // tics : la ligne porte fin = tic + 180, coeurAMerci { coeur, org : q, attaquant : o } est publié. Le contact continue
 // pendant la merci. Les lignes sont l'état déclaré monde.etatJ2.mercis (4 lignes { org, coeur, fin, attaquant, compte } ;
 // org 0 : libre ; fin −1 : ligne de comptage) ; sans ligne libre, le comptage d'une paire nouvelle attend (Choix).
+// Le siège (décision 86 a) : la brèche de l'objectif coupée (etatJ2.brecheC = 1), un pas sans pression compte aussi
+// quand o est le joueur, q la souche visée par l'objectif (2 par défaut) et q assiégée (aucune de ses cellules sur une
+// cellule de gisement dont une réserve n'est pas vide : assiegee).
 // Fin (finirMercis, étape 3 du tic, effets datés du lieu) : une merci dont la fin est venue (tic ≥ fin) est levée sans
 // traitement (merciLeve { coeur, org, attaquant }, ligne libérée, compte 0) ; une ligne dont le cœur est mort (rang −1 :
 // tuerCoeur, coeur.js, tient le rang des lignes quand un cœur quitte coeurs[]) ou dont l'organisme n'a plus de cellule
@@ -44,6 +47,23 @@ function ligne(M, q, h, o) {
   return -1;
 }
 function liberer(l) { l.org = 0; l.coeur = -1; l.fin = -1; l.attaquant = 0; l.compte = 0; }
+// la souche que vise l'objectif rivale du lieu (2 par défaut, comme objectifs.js)
+const soucheVisee = monde => (monde.etat.lieu && monde.etat.lieu.objectif && monde.etat.lieu.objectif.souche) ?? 2;
+/**
+ * Décision 86 (a, b) : l'organisme `org` est-il assiégé — aucune de ses cellules sur une cellule de gisement dont une
+ * réserve n'est pas vide ? Avec `revele` (le tableau des cellules révélées à un observateur), seules ses cellules révélées
+ * sont lues ; une cellule cachée compte pour non nourrie (l'estimateur de l'expert ne lit rien de caché).
+ */
+export function assiegee(monde, org, revele = null) {
+  const Lq = org.liste, R = monde.reserve, gis = monde.gisement;
+  for (let a = 0; a < org.n; a++) {
+    const i = Lq[a];
+    if (revele !== null && revele[i] !== 1) continue;
+    if (gis[i] === 0) continue;
+    for (let k = 0; k < R.length; k++) if (R[k][i] > 0) return false;
+  }
+  return true;
+}
 
 /**
  * La merci, au pas de contact (tic ≡ 1), sur l'état figé de la phase 1 : T.cF (F_i), T.cK (k_i), T.soucheDe, la tenue
@@ -72,6 +92,8 @@ export function evaluerMercis(monde, sansK) {
           }
           if (s - cF[j] > R[j]) presse = 1;
         }
+        // décision 86 (a) : le siège — la brèche coupée, le pas compte pour le joueur si la souche visée est assiégée
+        if (presse === 0 && monde.etatJ2.brecheC === 1 && O[o].joueur && O[q].etatJ2.souche === soucheVisee(monde) && assiegee(monde, O[q])) presse = 1;
         const a = ligne(M, q, h, o);
         if (a >= 0 && M[a].fin >= 0) continue;   // à merci : le contact continue, la merci court jusqu'à sa fin
         if (presse === 0) { if (a >= 0) liberer(M[a]); continue; }

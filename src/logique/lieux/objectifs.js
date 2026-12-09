@@ -42,7 +42,7 @@ import { E_INIT, E_TB, M, entierEtat, negatifEtat } from '../structures/etat.js'
 import { COUPE } from '../coupe.js';
 import { DONNEES_RIVALES } from '../rivales/donnees.js';
 import { ouverte } from '../monde.js';
-import { aMerci } from '../traiter.js';
+import { aMerci, assiegee } from '../traiter.js';
 
 /** Évaluations d'une ronde (1 800 tics, une évaluation tous les 10 tics). */
 export const EVALUATIONS_RONDE = 180;
@@ -383,6 +383,7 @@ function avancementDuel(monde, o, ajoutO, ajoutAutres) {
  * (tenir : l'avance des pouls qui suivent son effet est réduite de moitié), chute d'un pont entaillé au coup suivant et
  * drapeaux E et C de la brèche (rivale). Les cellules des autres organismes ne bloquent que là où o les voit.
  * `prises` (décision 75 b) : pour une Morsure sur la rivale, les cellules qu'elle prendrait sur l'horizon (n en baisse).
+ * Le siège (décision 86 b) : C à 1 (posé ou prévu) et la rivale assiégée à ses yeux (cellules révélées seules), m compte 6.
  */
 export function estimerAvancement(lieu, etat, commande, H, prises = 0) {
   if (etat === null || etat === undefined) return 0;   // (sans monde : la valeur neutre, frontiere.test.mjs)
@@ -523,6 +524,8 @@ function estimerRivale(monde, L, ob, o, c, H, prises = 0) {
       Hu -= 2 * H;
     }
   }
+  // décision 86 (b) : la brèche coupée (posée ou prévue), Azur assiégée à ses yeux (cellules révélées seules) : m = 6
+  if (C === 1 && m < 6 && assiegee(monde, az, monde.organismes[o].revele)) m = 6;
   return avancementRivale(n, c0, E, C, m, Hu, az.etatJ2.epargnee === true);
 }
 

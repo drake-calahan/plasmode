@@ -6,8 +6,8 @@
   "gisements": [
     { "numero": 0, "x": 22, "y": 57, "rayon": 2, "parCellule": 23, "richesse10": 15, "odorat": 6 },
     { "numero": 1, "x": 34, "y": 36, "rayon": 2, "parCellule": 55, "richesse10": 15, "odorat": 6 },
-    { "numero": 2, "x": 57, "y": 57, "rayon": 2, "parCellule": 108, "richesse10": 20, "odorat": 6 },
-    { "numero": 3, "x": 92, "y": 57, "rayon": 2, "parCellule": 23, "richesse10": 15, "odorat": 6 },
+    { "numero": 2, "x": 49, "y": 57, "rayon": 2, "parCellule": 108, "richesse10": 20, "odorat": 6 },
+    { "numero": 3, "x": 92, "y": 57, "rayon": 2, "parCellule": 40, "richesse10": 15, "odorat": 6 },
     { "numero": 4, "x": 68, "y": 38, "rayon": 2, "parCellule": 55, "richesse10": 15, "odorat": 6 },
     { "numero": 5, "x": 68, "y": 76, "rayon": 2, "parCellule": 55, "richesse10": 15, "odorat": 6 } ],
   "notions": ["appel", "cran", "poussee", "coupe", "morsure", "traiter"], "aides": ["rendre"],

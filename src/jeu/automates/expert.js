@@ -230,7 +230,9 @@ export function bouchesBreche(r) {
 // aucun bout du segment de la coupe à portée : un Appel d'étendue sur chaque bouche libre (ni mur, ni cellule d'un autre
 // organisme qui soit révélée à o, ni cellule de o, ni épingle) ; la bouche du côté du cœur de la souche n'est pas lisible
 // par l'expert (Choix) : les deux sont candidates, celle que o n'atteint pas (d_o infinie) n'est pas jouable. Le candidat
-// porte `breche`, le numéro de la souche visée, pour sa valeur.
+// porte `breche`, le numéro de la souche visée, pour sa valeur. Décision 86 (d) : les cellules à 2 au plus d'un bout du
+// segment de la coupe, hors du rectangle, sont aussi des points d'approche, aux mêmes conditions (la bouche peut être
+// tenue par la souche).
 function approchesBreche(monde, org, opt) {
   const ob = opt.objectif ?? (monde.etat.lieu ? monde.etat.lieu.objectif : null), r = [];
   if (!ob || ob.type !== 'rivale' || !ob.breche || !monde.etatJ2 || monde.etatJ2.brecheC !== 0) return r;
@@ -240,7 +242,15 @@ function approchesBreche(monde, org, opt) {
   const s = segmentBreche(ob.breche);
   if (bout(monde, org, s.x0, s.y0) || bout(monde, org, s.x1, s.y1)) return r;
   const L = monde.L, I = org.etat.intentions, rev = org.revele;
-  for (const b of bouchesBreche(ob.breche)) {
+  // décision 86 (d) : outre les bouches, les cellules à 2 au plus d'un bout du segment de la coupe, hors du rectangle
+  const pts = bouchesBreche(ob.breche), R = ob.breche;
+  for (const e of [{ x: s.x0, y: s.y0 }, { x: s.x1, y: s.y1 }]) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+    if (dx * dx + dy * dy > 4) continue;
+    const X = e.x + dx, Y = e.y + dy;
+    if (X >= R.x0 && X <= R.x1 && Y >= R.y0 && Y <= R.y1) continue;
+    if (!pts.some(p => p.x === X && p.y === Y)) pts.push({ x: X, y: Y });
+  }
+  for (const b of pts) {
     if (b.x < 1 || b.y < 1 || b.x >= L - 1 || b.y >= monde.H - 1) continue;
     const i = b.y * L + b.x;
     if (monde.mur[i] !== 0 || (rev[i] === 1 && monde.proprio[i] !== 0)) continue;   // (le propriétaire lu seulement révélé)
@@ -307,6 +317,13 @@ export function candidatsExpert(monde, o, options = {}) {
       }
     }
     cp.sort((p, q) => p.cible - q.cible || p.commande.cible - q.commande.cible);
+    // décision 86 (d) : sans jeton libre, la coupe se joue en deux temps (rappeler l'épingle la plus ancienne, hors
+    // Morsure, puis couper au pouls suivant) ; sans épingle à rappeler, elle n'est pas candidate
+    if (!libre) {
+      let anc = null;
+      for (let a = 0; a < I.length; a++) if (I[a].type !== TYPE_MORSURE && (anc === null || I[a].n < anc.n)) anc = I[a];
+      if (anc === null) cp.length = 0; else for (const k of cp) k.sansJeton = anc.n;
+    }
     liste.push(...cp);
   }
   // 5 : regler
@@ -517,7 +534,9 @@ export function choisirExpert(liste) {
 /** La commande que l'expert joue pour o sur l'état présent (null : ne rien faire). Ne change rien au monde. */
 export function deciderExpert(monde, o, options = {}) {
   const liste = evaluerExpert(monde, o, options);
-  return liste[choisirExpert(liste)].commande;
+  const c = liste[choisirExpert(liste)];
+  // décision 86 (d) : la coupe choisie sans jeton libre rappelle d'abord l'épingle la plus ancienne
+  return c.sansJeton !== undefined ? { type: 'rappeler', org: o, epingle: c.sansJeton } : c.commande;
 }
 
 /**

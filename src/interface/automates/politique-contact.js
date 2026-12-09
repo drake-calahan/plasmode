@@ -3,7 +3,12 @@
 // répond, dans cet ordre :
 // 1. tic 0 : Appel d'étendue au centre de la tache moyenne la plus proche (F1), puis au centre de la tache riche (F2) ;
 // 2. intentionAtteinte : le jeton revenu va à F2 s'il n'est pas tenu (Appel de gisement s'il est révélé, d'étendue sur sa
-//    tache sinon), sinon reste libre ;
+//    tache sinon), sinon reste libre ; décision 86 (c) : chaque jeton libre est servi, même sans atteinte, et F2 n'est pas
+//    rappelé moins de DELAI_F2 tics après le précédent Appel de gisement : dans ce délai, le gisement révélé le plus riche
+//    hors F2 ;
+// 2 ter. (décision 86 c) F2 pris par Azur (une de ses cellules à 2 au plus du centre de F2, F2 non tenu) : rappeler les
+//    épingles posées à 2 au plus de ce centre (au plus une fois par DELAI_F2) ; mordre les cellules d'Azur de cette zone
+//    au contact de son corps (une même cellule au plus une fois par DELAI_MORSURE_F2) ;
 // 2 bis. (décision 79 b) F2 tenu, la brèche pas encore coupée, un jeton libre : Appel d'étendue sur la bouche de la brèche
 //    (boucheBreche : hors du rectangle, du côté opposé au cœur d'Azur, rangée du milieu), une fois ; rien si la bouche est
 //    hors de l'écran ou un mur ;
@@ -26,16 +31,18 @@
 // dans les données du lieu, (92, 57) par défaut : la goutte bleue que l'écran montre au départ).
 import {
   PROPRIO_MUR, SA_ORG, SA_NUMERO, SA_TYPE, SA_X, SA_Y, SA_NX, SA_NY, SA_LARGEUR, SA_LIGNES, ME_ORG, ME_ATTAQUANT, CI_PREMIERE, CI_FIN,
-  CI_LIGNES, MC_LARGEUR, TA_NUMERO, TA_LARGEUR, TA_LIGNES, VIDE, JOUEUR, PROPRIO_LIBRE, TYPES_STRUCTURE, typeDeCode,
+  CI_LIGNES, MC_LARGEUR, TA_NUMERO, TA_LARGEUR, TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, VIDE, JOUEUR, PROPRIO_LIBRE, TYPES_STRUCTURE, typeDeCode,
 } from '../lecteur-trame.js';
 import { LOIN } from '../vue-ecran.js';
 import {
   decide, jetonsLibres, tacheProche, creerSuivi, suivreAtteintes, finDecision, centreTache, centreGisement, ligneGisement, tenu,
-  distanceBloquee, MOYENNE, RICHE,
+  distanceBloquee, MOYENNE, RICHE, gisementLePlusRiche, lever,
 } from './scripte.js';
 
 /** Azur : son numéro d'organisme ; F2 : son numéro dans le lieu ; la portée d'un Pont coupable (cinquièmes : 2 cellules). */
 export const AZUR = 2, F2 = 2, PORTEE_PONT = 10;
+/** Décision 86 (c) : le délai (tics) avant de rappeler F2 ou de relever ses épingles ; avant de remordre une même cellule sur F2. */
+export const DELAI_F2 = 600, DELAI_MORSURE_F2 = 300;
 /** Le cœur d'Azur par défaut (contact.json, rivales[0].depart) ; l'anneau le plus large cherché à l'étape 5. */
 export const COEUR_AZUR = Object.freeze({ x: 92, y: 57 }), ANNEAU_MAX = 16;
 /** La brèche de l'objectif (contact.json, objectif.breche ; 2 cellules depuis la décision 79 a) ; décision 75 (a). */
@@ -44,9 +51,17 @@ export const BRECHE = Object.freeze({ x0: 78, y0: 56, x1: 82, y1: 57 });
 /** La mémoire neuve du Scripté de Premier contact ; options : `sort` ('devorer' par défaut), `coeurAzur`. */
 export function creerMemoireContact({ sort = 'devorer', coeurAzur = COEUR_AZUR, breche = BRECHE } = {}) {
   if (sort !== 'devorer' && sort !== 'epargner') throw new RangeError(`politiqueContact : sort « ${sort} » (devorer ou epargner)`);
-  return { sort, coeurAzur: { x: coeurAzur.x, y: coeurAzur.y }, breche: { x0: breche.x0, y0: breche.y0, x1: breche.x1, y1: breche.y1 }, coupeBreche: false, approche: false, debut: false, suivi: creerSuivi(), coupes: [], tombe: false, entree: false, mordues: [], traite: false };
+  return { sort, coeurAzur: { x: coeurAzur.x, y: coeurAzur.y }, breche: { x0: breche.x0, y0: breche.y0, x1: breche.x1, y1: breche.y1 }, coupeBreche: false, approche: false, debut: false, suivi: creerSuivi(), coupes: [], tombe: false, entree: false, mordues: [], traite: false, f2t: -1, f2r: -1, mordF2: {} };
 }
 
+// une cellule du joueur parmi les 8 voisines de (x, y) ?
+function auContact(P, W, H, x, y) {
+  for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) {
+    const a = x + u, c = y + v;
+    if ((u !== 0 || v !== 0) && a >= 0 && c >= 0 && a < W && c < H && P[c * W + a] === JOUEUR) return true;
+  }
+  return false;
+}
 // une cellule d'Azur (visible : le propriétaire de la trame ne montre que le révélé) dans le rectangle B ?
 function azurDansBreche(P, W, B) {
   for (let y = B.y0; y <= B.y1; y++) for (let x = B.x0; x <= B.x1; x++) if (P[y * W + x] === AZUR) return true;
@@ -88,10 +103,17 @@ export function politiqueContact(vue, distances, sortie, memoire) {
     return finDecision(memoire.suivi, sortie);
   }
   // 2. intentionAtteinte : F2 s'il n'est pas tenu
-  for (let k = 0; k < atteintes && libres > 0; k++) {
+  for (let k = 0; k < Math.max(atteintes, libres) && libres > 0; k++) {
     const g = ligneGisement(vue, F2);
     if (g >= 0) {
       if (tenu(vue, g)) break;
+      // décision 86 (c) : F2 pas rappelé avant DELAI_F2 ; dans ce délai, le gisement révélé le plus riche hors F2
+      if (memoire.f2t >= 0 && vue.tic - memoire.f2t < DELAI_F2) {
+        const c0 = centreGisement(vue, g), h = gisementLePlusRiche(vue, sortie, (x, y) => x === c0.x && y === c0.y);
+        if (h >= 0) { const c2 = centreGisement(vue, h); sortie.push({ type: 'appeler', x: c2.x, y: c2.y, typeAppel: 'gisement' }); libres--; }
+        break;
+      }
+      memoire.f2t = vue.tic;
       const c = centreGisement(vue, g); sortie.push({ type: 'appeler', x: c.x, y: c.y, typeAppel: 'gisement' }); libres--;
       break;
     }
@@ -110,6 +132,35 @@ export function politiqueContact(vue, distances, sortie, memoire) {
       if (b.x >= 0 && b.y >= 0 && b.x < W && b.y < H && P[b.y * W + b.x] !== PROPRIO_MUR) {
         memoire.approche = true;
         sortie.push({ type: 'appeler', x: b.x, y: b.y, typeAppel: 'etendue' }); libres--;
+      }
+    }
+  }
+  // 2 ter (décision 86 c). F2 pris par Azur (une cellule d'Azur à 2 au plus de son centre, F2 non tenu) : rappeler les
+  // épingles de la zone (au plus une fois par DELAI_F2) ; mordre les cellules d'Azur de la zone au contact du corps (une
+  // même cellule au plus une fois par DELAI_MORSURE_F2)
+  {
+    const g = ligneGisement(vue, F2);
+    if (g >= 0 && !tenu(vue, g)) {
+      const c = centreGisement(vue, g);
+      let pris = false;
+      for (let y = c.y - 2; y <= c.y + 2 && !pris; y++) for (let x = c.x - 2; x <= c.x + 2; x++) if (x >= 0 && y >= 0 && x < W && y < H && P[y * W + x] === AZUR) { pris = true; break; }
+      if (pris) {
+        if (!(memoire.f2r >= 0) || vue.tic - memoire.f2r >= DELAI_F2) {
+          memoire.f2r = vue.tic;
+          const E = vue.epingles;
+          for (let p = 0; p < EP_LIGNES; p++) {
+            const b = p * EP_LARGEUR, n = E[b + EP_NUMERO];
+            if (n === VIDE || Math.abs(E[b + EP_X] - c.x) > 2 || Math.abs(E[b + EP_Y] - c.y) > 2) continue;
+            lever(memoire.suivi, n); sortie.push({ type: 'rappeler', epingle: n });
+          }
+        }
+        for (let y = c.y - 2; y <= c.y + 2 && libres > 0; y++) for (let x = c.x - 2; x <= c.x + 2 && libres > 0; x++) {
+          if (!(x >= 0 && y >= 0 && x < W && y < H) || P[y * W + x] !== AZUR) continue;
+          const i = y * W + x, t0 = memoire.mordF2[i];
+          if (t0 !== undefined && vue.tic - t0 < DELAI_MORSURE_F2) continue;
+          if (!auContact(P, W, H, x, y)) continue;
+          memoire.mordF2[i] = vue.tic; sortie.push({ type: 'mordre', cible: AZUR, x, y }); libres--;
+        }
       }
     }
   }

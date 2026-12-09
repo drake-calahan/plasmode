@@ -1003,6 +1003,10 @@ Cahier du jalon 2, § 3.10.6 et § 3.10.7.
   une voisine j de la cellule du cœur (8 voisines, pas ouvert, cellule de q) où N_j(o) = Σ_{i de o} f_ij − F_j > R_j
   (f_ij = F_i/k_i, ou F_i sous le repli `force & 2` du contact), le compte de la paire monte de 1 ; sinon la ligne de
   comptage est libérée. À 6, la merci court 180 tics : `fin` = tic + 180, `coeurAMerci { coeur, org, attaquant }`.
+- **Siège** (décision 86 a du cahier) : la brèche de l'objectif rivale coupée (`etatJ2.brecheC` = 1), un pas sans
+  pression compte aussi quand o est le joueur, q la souche visée par l'objectif (2 par défaut) et q assiégée (`assiegee` :
+  aucune de ses cellules sur une cellule de gisement dont une réserve n'est pas vide). L'estimateur de l'objectif rivale
+  (décision 86 b) compte m = 6 quand C vaut 1 et que la souche est assiégée sur les seules cellules révélées au joueur.
 - **État** : `monde.etatJ2.mercis`, 4 lignes `{ org, coeur, fin, attaquant, compte }` (org 0 : libre ; fin −1 : ligne de
   comptage, non écrite au champ 28 de la trame). Sans ligne libre, une paire nouvelle attend. `tuerCoeur` tient le rang
   des lignes quand un cœur quitte `coeurs[]` (rang −1 pour le cœur tué).

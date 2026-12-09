@@ -1754,3 +1754,34 @@ Lecture : avec le siège, le Scripté gagne par le combat (couper la brèche, la
 graine 7 du Scripté (ses deux jetons ne reviennent plus après 1 320), une graine de l'expert et une du novice sans
 coupe (Azur meurt avant). Pas encore au dépôt : la règle de la merci est commune aux rivales, son changement passe par
 le cahier (décision du directeur) et par ses essais d'abord.
+
+Suite (siege4 à siege7, même copie, F2 x 49, réserve de F3 40) : siege4, la boucle de l'étape 2 sert chaque jeton libre
+(plus seulement les atteintes) ; siege5, l'étape 2 ter (F2 pris par Azur : rappeler les épingles de F2, mordre ses
+cellules au contact), la graine 7 est gagnée : Scripté 10 sur 10. Graine 4 de l'expert : Azur tient la bouche de la
+brèche (8 cellules dans la brèche, jusqu'à 49 dehors), l'expert n'a plus d'Appel d'approche (diag : 0 coupe candidate) ;
+siege6, les cellules à 2 au plus d'un bout du segment de la coupe deviennent des points d'approche : expert 5 coupes,
+5 mercis. Graines 2 et 4 du novice : il choisit la coupe de la brèche à chaque pouls sans jeton libre (27 refus « aucun
+jeton ») ; siege7, la coupe sans jeton libre rappelle d'abord l'épingle la plus ancienne : novice 5 coupes, 4 mercis.
+
+### Décision 86 : le siège au dépôt
+
+Cahier, § 0.21, décision 86 (a) à (f) : la règle du siège (traiter.js, `assiegee`), l'estimateur (objectifs.js, cellules
+révélées seules : une lecture cachée était relevée par l'essai « aucune lecture de cellule non révélée » sur la copie),
+le Scripté (étapes 2 et 2 ter), l'expert (points d'approche, coupe en deux temps) et les données (F2 en (49, 57), F3 à
+40 S par cellule). Essais d'abord, vus en échec avant le code : traiter.test.mjs (siège), objectifs.test.mjs (siège de
+l'estimateur ; l'essai de la brèche refondé, 0,2 devenu 0,8), expert.test.mjs (points d'approche, coupe en deux temps ;
+l'essai 79 (c) refondé, ΔA 0,1 devenu 0,7, le cas nourri garde 0,1), scriptes.test.mjs (étapes 2 et 2 ter),
+donnees-lieux.test.mjs (F2 et F3 refondés).
+
+| Mesure (code du dépôt) | Résultat |
+|---|---|
+| J2-38, Scripté, graines 1 à 10 (harnais jouerScripte) | 10 sur 10 : 4 020, 3 240, 2 940, 3 060, 6 330, 3 120, 3 240, 2 940, 4 620, 2 940 ; 9 par la coupe de la brèche puis Dévorer, la graine 5 par l'extinction d'Azur |
+| Décision 21, expert (graines 1 à 5) | 5 coupes, 5 mercis, aucune extinction avant la merci |
+| Décision 21, novice (graines 1 à 5) | 5 coupes, 4 mercis (graine 4 perdue à la fin datée) ; verdict : passe |
+| Contre-épreuve | les tics du Scripté par jouerScripte sont ceux de la copie jetable (eco.mjs, autre chemin) |
+| npm test (1 334 essais) | 7 échecs : les 6 de la dette nommée, et R2 « aucun compilateur » (l'intermittent de la décision 70), rejoué seul 3 fois : passe |
+
+Relevés : docs/v2/j2/verif-contact-d86-expert.jsonl, -novice.jsonl, -scripte.jsonl. Journaux de Premier contact
+(tests/donnees/j2-contact-g1 à g3) réenregistrés ; ceux des campagnes ne changent pas (elles s'arrêtent au Détour).
+Premier contact sort de la dette bloquante du J2. Le gradient expert, novice, Scripté reste à mesurer aux batteries
+(tâche 8).
