@@ -390,21 +390,22 @@ test('marques : un Épargner ou un Dévorer refusé (raisons 1, 14, 15) ne donne
 // contre-épreuve du lot E (docs/v2/j2/contre-e.md, défauts 4 et 5)
 
 // Fait 9 (Exploration) : « une exploratrice seule atteint un gisement ». La source est le compte
-// org.etatJ2.evolution.exploratrice : les cellules nées d'une exploratrice (mère élue de son bloc) sur une cellule d'un
+// org.etatJ2.evolution.exploration (le nom déclaré par corps.js, seul nom, sans alias : décision 42 b ; correction après
+// contre-épreuve du lot corps, défaut 7) : les cellules nées d'une exploratrice (mère élue de son bloc) sur une cellule d'un
 // gisement non vide, dans le lieu, que la croissance du lot 0a tient (décision 45) ; le fait vaut dès qu'il atteint 1.
 test('marques : fait 9, une exploratrice seule atteint un gisement (le compte des cellules nées d\'exploratrice sur un gisement) ; 0 ne suffit pas', () => {
   const { m, org } = monde([9]);
   const E = org.etatJ2.evolution;
-  E.exploratrice = 0; aTic(m, 1859);
+  E.exploration = 0; aTic(m, 1859);
   assert.equal(marquesVues(m).length, 0, 'aucune cellule née d\'exploratrice sur un gisement');
-  E.exploratrice = 1; aTic(m, 1919);
+  E.exploration = 1; aTic(m, 1919);
   assert.deepEqual(marquesVues(m).map(e => [e.fait, e.categorie, e.tic]), [[9, 3, 1919]]);
-  E.exploratrice = 4; aTic(m, 1979);
+  E.exploration = 4; aTic(m, 1979);
   assert.equal(marquesVues(m).length, 1, 'une fois par lieu');
   // en ronde 1, rien ; sans offre, rien
-  const a = monde([9]); a.org.etatJ2.evolution.exploratrice = 1; aTic(a.m, 1799);
+  const a = monde([9]); a.org.etatJ2.evolution.exploration = 1; aTic(a.m, 1799);
   assert.equal(marquesVues(a.m).length, 0, 'ronde 1');
-  const b = monde([2]); b.org.etatJ2.evolution.exploratrice = 1; aTic(b.m, 1859);
+  const b = monde([2]); b.org.etatJ2.evolution.exploration = 1; aTic(b.m, 1859);
   assert.equal(marquesVues(b.m).length, 0, 'non offert');
 });
 
