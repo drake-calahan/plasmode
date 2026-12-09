@@ -1520,3 +1520,53 @@ Tranché aux décisions 81 et 82. La passe de conception continue : un Scripté 
 lieux (gisements révélés appelés en gisement, épingles levées quand la cible est prise ou hors d'atteinte, pas de tache
 petite), puis, si J2-38 manque encore, les données d'un lieu à la fois (Premier contact : place de F2 et économie de la
 maison d'Azur ; Le détour : chemin de F3 au second prélèvement).
+
+## Tâche 7, quatrième partie (09/12, nuit) : passe de conception du Scripté (décision 81 b), décision 83 (§ 0.18)
+
+### Ce qui est fait
+
+- La lampe, deux défauts du Scripté trouvés et corrigés, essais d'abord (3088eef, puis le code) :
+  - l'étape 4 retenait la fin la plus lointaine des lampes vues ; une lampe annoncée à chaque ronde la repousse, l'étape
+    ne se jouait jamais ; elle se joue maintenant à la fin de la première lampe vue (le texte de l'étape le disait déjà) ;
+  - l'étape 2 rappelait à chaque pouls un gisement atteint mais pas tenu (F1, 31 fois sur la graine 1) ; un gisement
+    appelé n'est plus rappelé avant 600 tics.
+- Le détour et Premier contact : variantes du Scripté et des données essayées en copies jetables du dépôt (aucun
+  changement au dépôt) ; résultats ci-dessous.
+
+### Mesures
+
+Graines 1 à 10, J2-38, Scripté du dépôt ou de la copie nommée.
+
+| Lieu | Essai | Victoires | Remarque |
+|---|---|---|---|
+| La lampe | dépôt avant la décision 83 | 0 ou 1 sur 20 (échelle, décision 82) | jamais avant 6 000 |
+| La lampe | étape 4 corrigée | 3 (6 150 à 6 940) | |
+| La lampe | étapes 4 et 2 corrigées (dépôt) | 4 (2, 5, 9, 10 ; 6 030 à 6 250) | aucune avant 6 000 : J2-38 manque |
+| La lampe | + seconde tache moyenne au lieu de la petite | 2 (5 160, 5 650) | plus mauvais, non retenu |
+| Le détour | 12 variantes du Scripté | 3 au mieux | voir le diagnostic |
+| Premier contact | F2 en (49, 57), Scripté corrigé à l'essai | 9 | décision 21 manquée : l'expert coupe 1 fois sur 5, toutes ses victoires sont des extinctions |
+| Premier contact | F2 en (47, 57) | 9 | l'expert coupe 2 fois sur 5 |
+| Premier contact | F2 en (49, 57), maison d'Azur à 55 S par cellule | 1 | l'expert ne gagne aucune graine |
+
+Diagnostic du Détour, sur les cartes du corps aux tics 3 590 et 5 390 (graines 1, 3, 5, 9) : le corps pousse en
+filaments d'une cellule ; la zone du scalpel (3 cellules de la chaîne du Tronc ou du Pont de plus fort flux) tranche le
+filament ; la cicatrice (rayon 3, 360 tics) couvre toute la fenêtre de 120 tics ; un Appel d'étendue posé à moins de 2 ou
+3 cellules du corps est atteint aussitôt sans pousser, donc le Scripté ne bâtit pas de second chemin parallèle à la zone,
+et un second bras par l'autre face de la roche n'atteint pas F3 en 1 800 tics. Variantes essayées : second bras au coin
+bas de la roche quand F3 est tenu, à la première annonce, ou dès le tic 0 ; second bras en trois étapes le long de la
+face ; détour local à 5 ou 6 cellules de la zone ; chemin le moins coûteux du cœur à F3 qui évite la zone (et son
+voisinage de 2), en étapes de 6 cellules ; cran Franc dès le tic 0 ; garde contre les Appels vains. Le cran Franc dès le
+tic 0 fait passer la première fenêtre sur 6 graines sur 10, mais la seconde coupe tranche toujours.
+
+### Écarts
+
+1. Les essais du Détour se sont faits sur une seule copie modifiée de variante en variante (sauvegardes .v4 à .v11 dans
+   la copie), pas en copies séparées : chaque variante cumule les précédentes sauf mention ; les résultats ne sont pas
+   indépendants.
+2. Les essais ont tourné jusqu'à 6 processus sur 4 cœurs : sans effet sur les issues (logique déterministe), mais aucune
+   durée n'est à lire dans ces essais.
+
+### Au directeur
+
+Tranché à la décision 83 : la passe du Scripté ne suffit pas, les trois lieux passent en refonte mesurée, un à la fois
+(La lampe, Premier contact, Le détour), en partant d'un relevé de ce que le corps fait vraiment sur chaque carte.

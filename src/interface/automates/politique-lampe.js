@@ -6,14 +6,16 @@
 //    proche), puis de F5 (la petite tache la plus proche). Avec `avance` à 0, l'étape 4 se joue au tic 0 à la place du
 //    second Appel : Appel d'étendue au centre de F1, puis garde à 0,8 et Appel d'étendue au centre de la tache riche ; pas
 //    d'Appel sur F5 ; la Curiosité reste à 1 ;
-// 2. intentionAtteinte : le jeton va au gisement révélé non tenu le plus riche hors des secteurs annoncés, F6 compris
-//    s'il est révélé (classe de quantité, puis à richesse égale la plus grande quantité, puis le plus petit numéro) ;
+// 2. intentionAtteinte : le jeton va au gisement révélé non tenu le plus riche hors des secteurs annoncés et non appelé
+//    depuis moins de 600 tics (décision 83 b), F6 compris s'il est révélé (classe de quantité, puis à richesse égale la
+//    plus grande quantité, puis le plus petit numéro) ;
 // 3. annonce de lampe (champ 26, genre 2, vue pour la première fois) : rappeler l'épingle dont la cible est dans un
 //    secteur annoncé (l'octant autour du centre de l'annonce, comme observateur.js) ;
-// 4. fin de la lampe (la première fin de pouls où la fin d'une lampe vue est passée), ou tic 4 200 sans lampe : regler
-//    garde 0,8, puis Appel d'étendue au centre de la tache riche (F3, son centre vu au tic 0). Avec `avance` à 0, cette
-//    étape a été jouée au tic 0 ; avec `avance` à 5 400, elle se joue sur la trame du tic 5 399 (effet au tic 5 400). Sans
-//    jeton libre, son Appel remplace l'épingle la plus ancienne (remplacer ; Choix : dans les trois variantes) ;
+// 4. fin de la lampe (la première fin de pouls où la fin de la première lampe vue est passée, décision 83 a), ou
+//    tic 4 200 sans lampe : regler garde 0,8, puis Appel d'étendue au centre de la tache riche (F3, son centre vu au
+//    tic 0). Avec `avance` à 0, cette étape a été jouée au tic 0 ; avec `avance` à 5 400, elle se joue sur la trame du
+//    tic 5 399 (effet au tic 5 400). Sans jeton libre, son Appel remplace l'épingle la plus ancienne (remplacer ;
+//    Choix : dans les trois variantes) ;
 // 5. coeurRepu et jeton libre après l'étape 4 : pousser sur l'épingle la plus proche de la tache riche ;
 // 6. pioche ouverte (champ 30) : la carte 0 (Choix : la trame ne porte pas les chiffres d'arène à 600 s, au directeur),
 //    sur la première trame où elle est ouverte, quel que soit le tic.
@@ -44,7 +46,16 @@ export function octant(dx, dy) {
 export function creerMemoireLampe({ curiosite = 1, avance = 'lampe' } = {}) {
   if (![0, 1, 2].includes(curiosite)) throw new RangeError(`politiqueLampe : curiosite ${curiosite} (0, 1 ou 2)`);
   if (!AVANCES.includes(avance)) throw new RangeError(`politiqueLampe : avance ${avance} ('lampe', 0 ou 5400)`);
-  return { curiosite, avance, debut: false, suivi: creerSuivi(), riche: null, etape4: false, annonces: [], finLampe: -1, repuAvant: false, pousserEnAttente: false, pioche: false };
+  return { curiosite, avance, debut: false, suivi: creerSuivi(), riche: null, etape4: false, annonces: [], finLampe: -1, repuAvant: false, pousserEnAttente: false, pioche: false, appels: [] };
+}
+
+/** Décision 83 (b) : le délai (tics) avant de rappeler un gisement déjà appelé (étape 2). */
+export const APPEL_VAIN = 600;
+// Le gisement de centre (x, y) a-t-il été appelé il y a moins de APPEL_VAIN tics ? (memoire.appels : x, y, tic à la suite)
+function vain(memoire, tic, x, y) {
+  const a = memoire.appels;
+  for (let k = a.length - 3; k >= 0; k -= 3) if (a[k] === x && a[k + 1] === y) return tic - a[k + 2] < APPEL_VAIN;
+  return false;
 }
 
 // Le point (x, y) est-il dans un secteur d'une lampe annoncée ou en cours (fin à venir) ?
@@ -101,9 +112,11 @@ export function politiqueLampe(vue, distances, sortie, memoire) {
   }
   // 2. intentionAtteinte : le gisement le plus riche hors des secteurs annoncés
   for (let k = 0; k < atteintes && libres > 0; k++) {
-    const g = gisementLePlusRiche(vue, sortie, (x, y) => dansSecteur(vue, x, y));
+    // (décision 83 b : pas un gisement appelé depuis moins de APPEL_VAIN tics ; atteint sans être tenu, il rendait le jeton à
+    // chaque pouls)
+    const g = gisementLePlusRiche(vue, sortie, (x, y) => dansSecteur(vue, x, y) || vain(memoire, vue.tic, x, y));
     if (g < 0) break;
-    const c = centreGisement(vue, g); sortie.push({ type: 'appeler', x: c.x, y: c.y, typeAppel: 'gisement' }); libres--;
+    const c = centreGisement(vue, g); memoire.appels.push(c.x, c.y, vue.tic); sortie.push({ type: 'appeler', x: c.x, y: c.y, typeAppel: 'gisement' }); libres--;
   }
   // 3. une annonce de lampe neuve : rappeler les épingles des secteurs annoncés
   const A = vue.annonces;
@@ -111,7 +124,8 @@ export function politiqueLampe(vue, distances, sortie, memoire) {
     const b = r * AN_LARGEUR;
     if (A[b + AN_GENRE] !== GENRES_ANNONCE.lampe) continue;
     const t = A[b + AN_T_ANNONCE];
-    if (A[b + AN_FIN] > memoire.finLampe) memoire.finLampe = A[b + AN_FIN];
+    // (décision 83 a : la fin de la première lampe vue ; une lampe par ronde, la plus lointaine reculait à chaque annonce)
+    if (memoire.finLampe < 0) memoire.finLampe = A[b + AN_FIN];
     if (memoire.annonces.includes(t)) continue;
     memoire.annonces.push(t);
     const E = vue.epingles;
