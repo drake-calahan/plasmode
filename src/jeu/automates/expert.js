@@ -3,3 +3,8 @@
 
 /** Un expert qui joue l'organisme o ; `jouer(partie)` soumet sa commande par soumettreAutomate. Neutre : ne soumet rien. */
 export function creerExpert(o, options = {}) { return { o, options, jouer(partie) { void partie; } }; }
+// (exports neutres posés avec les essais de la tâche 4 du lot L, avant le code : tests/expert.test.mjs)
+export const CONSTANTES_EXPERT = Object.freeze({ candidatsMax: 0 });
+export function candidatsExpert() { return []; }
+export function evaluerExpert() { return []; }
+export function deciderExpert() { return null; }
