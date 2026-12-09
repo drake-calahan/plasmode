@@ -877,7 +877,11 @@ Lobe gras). Constantes (`CONTACT`) : γ = 0,25 /s, γM = 2 /s, φM = 0,3, r0 = 1
 - **Réglage** (`REGLAGE_CONTACT`) : r0 et kC en jeu, ceux du cahier ; le repli du § 6 (J2-02) les ferait varier.
   `force` (décision 43, grille ; 0 en jeu, la règle du cahier) : bit 1, le livre reçoit la demande γ_i·(φ_avant − φM)·dt
   (φ du début du tic) au lieu de κ_i·dt, le brûlé ne change pas ; bit 2, f_ij = F_i sans division par k_i (transferts au
-  même prorata). Aucune n'est adoptée (rapport du lot 0a, second passage) ; `tools/percee.mjs --force`.
+  même prorata). Aucune n'est adoptée (rapport du lot 0a, second passage) ; `tools/percee.mjs --force`. `mordant`
+  (décision 68 ; 1 en jeu, la règle du cahier) : le facteur de F_i = livre_i/(10·dt) × mordant du § 3.10.1 du cahier ;
+  `tools/percee.mjs --mordant`. La perte ne dépend que de kC·mordant (gain de la pression) et de kC·r0 (gain de la
+  tenue) : Δm_j = min(m_j ; max(0 ; kC·mordant·N⁰_j − kC·r0·R⁰_j)), N⁰ et R⁰ étant la pression et la tenue à mordant et
+  r0 égaux à 1 ; deux points de grille qui ont ces deux produits égaux rendent la même partie.
 - **Échelle de la perte** (décision 55 du cahier du jalon 2 ; grille du 08/12 au rapport du lot 0a, `tools/percee.mjs
   --grille`). **Forme retenue : celle du cahier, inchangée** : Δm_j = min(m_j ; kC·max(0 ; N_j − R_j)), R_j =
   r0·m_j·paroi·(0,5 + s_j), r0 = 1, kC = 0,1. **Raison** : aucun point de la grille ne tient ensemble J2-01 a à f et J2-02
@@ -898,6 +902,20 @@ Lobe gras). Constantes (`CONTACT`) : γ = 0,25 /s, γM = 2 /s, φM = 0,3, r0 = 1
   lignes de la barre dans 15 percées sur 18, au point du cahier), et la défenseuse perd sa matière d'elle-même (dans un
   couloir de murs, sonde hors dépôt : 50 à 93 cellules perdues entre le premier contact et la percée, dont 0 à 2 au
   contact). L'échelle de la perte ne joue donc pas sur ces trois critères ; la grille revient au directeur.
+- **Grille rejouée sur la scène de la décision 68, puis étendue** (09/12 ; rapport du lot 0a, section « Décision 68 » ;
+  `tools/percee.mjs --grille --grille-d55` puis `--grille-d68`, `--essais` ; les 133 lignes dans
+  `docs/v2/j2/grille-d68.jsonl`). Montage : couloir de murs, Appel de l'attaquante au-delà du front, Appel de la
+  défenseuse renouvelé au-delà de son front, veine de J2-01 c et d tenue jusqu'au front (options `couloir` et
+  `veineFront`). **Forme retenue : toujours celle du cahier, constantes inchangées** (r0 = 1, kC = 0,1, force 0,
+  mordant 1). **Raison** : aucun des 133 points (les 49 de la décision 55, puis r0 de 1 à 0,1, kC de 0,1 à 3, mordant 2,
+  5 et 10) ne tient J2-01 a à f et J2-02 a ensemble ; le critère qui manque partout est le rapport des percées à paroi
+  1,5 et à parois égales, de 0,85 à 1,21 pour 1,5 exigé. Au meilleur point (r0 = 0,1, kC = 0,667, mordant 2), la percée
+  passe par la morsure (20 percées sur 20, 1 à 37 cellules de la défenseuse tuées au contact par graine, 19 en moyenne,
+  et la cellule qui franchit était à la défenseuse dans 16 cas sur 20), mais la pression y
+  dépasse de loin la tenue (N moyen 0,065, R moyen 0,037 sur les cellules de la défenseuse au contact, graines 1 à 5), si
+  bien que la paroi, qui ne multiplie que R, ne change presque rien ; au point du cahier, la tenue l'emporte (N 0,038, R
+  0,335 ; 4 % des cellules au contact perdent) et la percée ne se fait que dans 8 graines sur 20, par le recul de la
+  défenseuse (1 cellule tuée au contact par percée). La grille revient au directeur.
 - **Scène contact** : l'organisme 2 est Azur (souche 2 ; 3, sans règle propre, en miroir ou par l'option `souche2`) ; la
   scène retire l'étape des rivales (seuls les Appels du tic 0 jouent) ; l'option `tenirVeine` tient la veine imposée à D
   à chaque tic (étape `veineTenue` après les veines, état déclaré `monde.etat.veineTenue`, 0 sinon). L'option `attaque`
@@ -906,7 +924,16 @@ Lobe gras). Constantes (`CONTACT`) : γ = 0,25 /s, γM = 2 /s, φM = 0,3, r0 = 1
   (45, 10) pour l'organisme 1, (14, 10) pour le 2 ; l'autre garde l'Appel du cahier ; pas en miroir ; aucun état neuf
   (l'épingle est déjà déclarée). La Morsure de ces scènes est l'option `morsure` (toutes les cellules mordent), sans
   épingle : il n'y a pas d'épingle de Morsure à placer. `tools/percee.mjs` (`OPTIONS_MESURE`) joue ses mesures sur ce
-  montage.
+  montage. L'option `couloir` (décision 68 ; avec `attaque`, pas en miroir) mure les lignes y ≤ 7 et y ≥ 13
+  (`MURS_COULOIR`, posés avant les gisements) et ajoute en fin de tic l'étape `defenseTenue` : la défenseuse
+  (3 − attaque) qui n'a plus d'épingle reçoit un Appel sur la cellule de y = 10 juste au-delà de son front, vers
+  l'attaquante (**Choix** de lecture de « tient le sien sur sa propre barre, renouvelé s'il est atteint » : un Appel sur
+  une de ses propres cellules est atteint à la pose et n'attire rien). L'option `veineFront` (avec `tenirVeine`) tient la
+  veine sur la ligne y = 10 du corps 2 de x = 53 jusqu'à son front (étape `veineTenue` et `veineTenueFin` en fin de tic,
+  pour l'arête d'une cellule née après l'étape des veines). Aucun état neuf : murs, épingles et `veineTenue` sont déjà
+  déclarés ; une partie reprise d'un instantané rejoue la défense et la veine au front dans une scène créée avec les mêmes
+  options. `tools/percee.mjs` joue J2-02 a, J2-01 c et J2-01 d sur ce montage, et J2-01 d compte la veine de la colonne
+  du premier contact (le front du corps 2 sur y = 10) à x = 54.
 - **Relevé des épisodes de Morsure** (J2-02 b, tâche 10 ; hors du tic, pour l'arène). Les événements du monde ne disent
   ni la pose ni le retrait d'une épingle, ni les cellules d'un couloir. `creerSuiviEpisodes(monde)` alloue un suivi (une
   copie de `proprio`, les épingles de Morsure ouvertes) ; `suivreEpisodes(suivi, monde)`, appelé après chaque tic, range

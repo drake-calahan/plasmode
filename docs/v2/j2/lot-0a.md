@@ -2259,3 +2259,229 @@ rejuger au lot L, avec la règle statistique sur 20 graines.
 - Les scènes de (b) et (c) sont des graines fixes ; elles peuvent de nouveau sortir de leur cas si une règle du corps
   change (le montage, non le critère).
 - Les sondes (cherche-delie, sonde-repu, sonde-perte, sonde-trois) sont hors dépôt et ne jugent rien.
+
+## Stabilisation (09/12) — décision 68 : le contact dans un couloir de murs, la veine jusqu'au front, la grille rejouée puis étendue
+
+Ce travail se fait sur j2, à la suite de 25db666, et porte sur la décision 68 seule. Fichiers touchés :
+src/logique/scenes.js, src/logique/contact.js (le seul réglage mordant), tools/percee.mjs, tools/reglage-contact.mjs,
+tests/contact.test.mjs, tests/percee.test.mjs, docs/v2/modele.md (§ 3.12, qui tient le § 3.10.1 du cahier), la grille
+docs/v2/j2/grille-d68.jsonl (nouveau) et ce rapport.
+
+### Commits
+
+- 6ce5566 : les essais d'abord, vus en échec (montage, veine au front, mordant, J2-01 c et d refondus, essais de l'outil).
+- f3bf47c : le montage (options couloir et veineFront de sceneContact, REGLAGE_CONTACT.mordant, grilles de percee.mjs).
+- Le commit de ce rapport, de docs/v2/modele.md et de la grille.
+
+### Le montage (décision 68 (a) et (b))
+
+- `sceneContact({ couloir: true })`, avec `attaque` (sans miroir) :
+  - murs aux lignes y ≤ 7 et y ≥ 13 sur toute la largeur (`MURS_COULOIR` = [7, 13]), posés avant les gisements ;
+  - l'attaquante garde l'Appel de la décision 63, au-delà du front ;
+  - la défenseuse, l'organisme 3 − attaque, tient son Appel : une étape de la scène en fin de tic (`defenseTenue`) lui
+    pose un Appel, quand elle n'a plus d'épingle, sur la cellule de y = 10 juste au-delà de son front, vers
+    l'attaquante.
+  - **Choix de lecture** (au directeur, point 2) : « la défenseuse tient le sien sur sa propre barre, renouvelé s'il est
+    atteint ». Un Appel posé sur une cellule de la défenseuse est atteint à la pose (intention.js, poserEpingle) et
+    n'attire rien. J'ai donc lu « sur sa propre barre » comme « sur la ligne y = 10 de sa barre », au bord de son front.
+  - Refus (RangeError) : couloir hors booléen, couloir sans attaque.
+- `sceneContact({ veineFront: true })`, avec `tenirVeine` : la veine tenue suit la ligne y = 10 du corps 2, de x = 53
+  (arête vers x = 54) vers l'ouest tant que les cellules sont au corps 2, jusqu'à son front. Elle est tenue après l'étape
+  des veines, comme avant, et de nouveau en fin de tic (`veineTenueFin`), pour l'arête d'une cellule née après l'étape des
+  veines. Refus : hors booléen, sans tenirVeine.
+- **Aucun état neuf** : murs, épingles et `monde.etat.veineTenue` sont déjà déclarés. Les essais vérifient que les clés de
+  `monde.etat` sont celles de la scène sans les options. Une partie reprise d'un instantané rejoue la défense et la veine
+  au front dans une scène créée avec les mêmes options (essai : empreinte égale sur 400 tics après la reprise).
+- Allocation : l'étape de défense n'alloue que l'épingle qu'elle pose (un événement) ; les deux étapes ne touchent que des
+  tableaux existants. Matière : rien n'est transféré par le montage ; J2-01 b reste vert.
+- `REGLAGE_CONTACT.mordant` (1, le cahier) : F_i = livre_i/(10·dt) × mordant (§ 3.10.1 du cahier).
+- tools/percee.mjs : `OPTIONS_MESURE` joue les trois mesures au couloir, J2-01 c et d avec veineFront ; J2-01 d compte
+  la veine de la colonne du premier contact (le front du corps 2 sur y = 10 au premier contact) à x = 54 ; `lirePoint`,
+  `GRILLE_D55` (les 49 points du 08/12), `GRILLE_D68` (84 points), options `--grille-d55`, `--grille-d68`, `--de`, `--a`,
+  `--mordant` ; tools/reglage-contact.mjs lit « r0,kC,force,mordant ».
+
+### Essais
+
+Neufs (tests/contact.test.mjs), vus en échec avant le code (6ce5566) :
+- « scène contact, décision 68 (a) : l'option couloir mure les lignes y ≤ 7 et y ≥ 13 ; aucune cellule n'en sort ; la
+  défenseuse (3 − attaque) a un Appel à la fin de chaque tic, renouvelé au-delà de son front sur y = 10 quand il est
+  atteint ; refus ; aucun état neuf ; reprise à l'identique ». Échec vu : « scenes.js exporte MURS_COULOIR ».
+- « scène contact, décision 68 (b) : l'option veineFront tient la veine imposée sur la ligne y = 10 du corps 2, du front
+  de ce corps à x = 53 ; refus sans tenirVeine ». Échec vu : « Missing expected exception (RangeError): veineFront sans
+  tenirVeine ».
+- « décision 68 (c), grille : REGLAGE_CONTACT.mordant vaut 1 (le cahier) ; à mordant 2 la force F_i double (N_j suit,
+  f_ij = 2·F_i/k_i) ; la matière reste exacte ». Échec vu : « undefined !== 1 ».
+
+Neufs (tests/percee.test.mjs), vus en échec : « tools/percee.mjs, décision 68 : chaque mesure joue le couloir ; J2-01 c
+et d tiennent leur veine jusqu'au front » et « tools/percee.mjs, décision 68 (c) : les grilles — … ; lirePoint lit
+« r0,kC[,force[,mordant]] » ».
+
+Refondus (noms et seuils inchangés) :
+- **J2-01 c.**
+  - Ancien : `sceneContact({ graine: 1, veine: D, tenirVeine: true, morsure: [0, 1], attaque: 2 })`.
+  - Nouveau : la même scène avec `veineFront: true, couloir: true` (décision 68 (a) ; la veine au front, comme le
+    critère le dit : « front sur veine »).
+  - Rouge avant (1 cellule perdue pour 10) et après (1 cellule) : il reste rouge au point du cahier, voir la grille.
+  - **Écart déclaré** (au directeur, point 3) : la décision 68 (b) ne nomme que J2-01 d pour la veine au front ; je l'ai
+    appliquée aussi à J2-01 c, dont la veine restait à 5 cellules derrière le front (rapport de la décision 63).
+- **J2-01 d.**
+  - Ancien : `sceneContact({ graine: 1, veine: 400, tenirVeine: true, morsure: [1, 0], attaque: 1 })`, veine comptée de
+    x = 35 à 54.
+  - Nouveau : avec `veineFront: true, couloir: true` ; veine comptée de xV, le front du corps 2 sur y = 10 au premier
+    contact, à 54. L'essai exige en plus que la veine soit posée à 400 de xV à 53 au premier contact (sans quoi il
+    passait sur l'ancien code, en comptant des cellules capillaires : je l'ai vu vert avant d'ajouter cette assertion).
+  - Graine 1 : premier contact au tic 194, xV = 28, aucune cellule perdue, 340 tics au contact sur 1 200 (percee.mjs).
+  - Vert après. Rouge avant : « arête (32, 10) : 24,03 pour 400 ».
+- **Essai du défaut 16** (tests/percee.test.mjs, « au point du cahier (graine 1), la veine imposée n'est jamais au
+  contact, donc J2-01 d ne tient pas ») : `mesurerTronc` joue désormais le couloir. L'essai passe en clair le montage de
+  la décision 63 qu'il jugeait. Ancien : `mesurerTronc(1)` ; nouveau : `mesurerTronc(1, { veine: 400, tenirVeine: true,
+  morsure: [1, 0], attaque: 1 })`. Assertions inchangées ; vert.
+
+**Preuves par mutation** (dans le dépôt, chaque fichier remis par `git checkout` ; essais filtrés « décision 68 » et
+« J2-01 c, d ») :
+
+| Mutation | Essais qui tombent |
+|---|---|
+| M1 : mur du haut à y ≤ 6 au lieu de 7 | décision 68 (a) (et J2-01 c, déjà rouge) |
+| M2 : la défense n'est jamais renouvelée | décision 68 (a) |
+| M3 : veineFront sans effet (tenue de x = 35 à 53) | décision 68 (b), J2-01 d |
+| M4 : mordant ignoré (F = livre/(10·dt)) | décision 68 (c) |
+
+**Limite de J2-01 d** (au directeur, point 4) : sous la mutation « tenue nulle » (R = 0 dans etapeContacts), J2-01 d
+reste vert au point du cahier. La veine est au contact (340 tics), mais la pression du capillaire est si faible (N moyen
+0,038 sur les cellules mordues, voir plus bas) qu'aucune cellule ne meurt en 20 pouls, tenue ou non. L'essai ne prouve
+donc pas, à cette échelle, que la veine tient par sa tenue. C'était la cause du défaut 3 ; elle revient sous une autre
+forme.
+
+### La grille (décision 68 (c))
+
+Commandes, sur la copie du commit f3bf47c (scratchpad), sous nice -n 19, la machine partagée chargée (charge de 3 à 6) ;
+mesure sans temps :
+
+`node tools/percee.mjs --grille --grille-d55 --de <p> --a <p + 8> --essais` puis `--grille-d68`, par tranches de 8 points.
+
+Graines 1 à 20, 1 200 tics, b = 0,15. Les 133 lignes JSON sont publiées : docs/v2/j2/grille-d68.jsonl (champ `grille` :
+d55 ou d68). Colonnes du relevé :
+- J2-02 a : percées sur 20 à parois égales et à paroi 2 = 1,5, la moyenne en pouls, et leur rapport (≥ 1,5 exigé) ;
+- J2-01 c : cellules perdues (≥ 10) ;
+- J2-01 d : cellules de la veine perdues (0) et tics au contact (≥ 1) ;
+- les essais J2-01 a à f rejoués au point.
+
+J2-01 f compare le champ 21 à `CONTACT.kC`, la constante du cahier : à tout kC autre que 0,1 il tombe par construction.
+Je l'ai donc compté comme tenu à kC ≠ 0,1 dans le choix du meilleur point, et je le dis à chaque fois.
+
+**Verdict : aucun des 133 points ne tient tout.**
+- Le rapport des percées, paroi 1,5 sur parois égales, va de 0,85 à 1,21 sur toute la grille, pour 1,5 exigé. C'est le
+  critère qui manque partout.
+- 19 points font percer les 20 graines dans les deux batteries ; 12 d'entre eux ont leur moyenne à parois égales dans
+  [5 ; 15], les 7 autres sous 5 (4,74 au plus bas).
+- J2-01 c tient (≥ 10 cellules) à 79 points, jusqu'à 29 cellules.
+- J2-01 d tient à 92 points.
+- Deux points tiennent tout sauf le rapport : d68 24 et d68 71 (rapports 1,01).
+
+**Écart au seuil du meilleur point**, d68 24 : r0 = 0,1, kC = 0,667, mordant 2, force 0.
+
+| Critère | Seuil | Mesuré | Écart |
+|---|---|---|---|
+| J2-02 a, percées à parois égales | 20 sur 20 | 20 sur 20 | tient |
+| J2-02 a, percées à paroi 1,5 | 20 sur 20 | 20 sur 20 | tient |
+| J2-02 a, moyenne à parois égales | 5 à 15 pouls | 7,38 | tient |
+| J2-02 a, rapport paroi 1,5 / parois égales | ≥ 1,5 | 7,48 / 7,38 = 1,014 | −0,486 |
+| J2-01 a, b, e | verts | verts | tient |
+| J2-01 c | ≥ 10 cellules | 15 | tient |
+| J2-01 d | 0 cellule, ≥ 1 tic au contact | 0, 230 tics | tient |
+| J2-01 f | vert | rouge, par construction (kC ≠ 0,1) | — |
+
+Au meilleur point où les six essais J2-01 passent pour de vrai (kC = 0,1), d68 70 : r0 = 0,2, kC = 0,1, mordant 10.
+- J2-02 a : 19 percées sur 20 dans chaque batterie (écart : 1 graine dans chacune), 7,22 et 7,49 pouls, rapport 1,04
+  (écart −0,46).
+- J2-01 c : 14 cellules ; J2-01 d : 0 cellule, 130 tics au contact.
+- J2-01 a à f : tous verts.
+
+Au point du cahier (d55 0 : r0 = 1, kC = 0,1, mordant 1) :
+- J2-02 a : 8 percées sur 20 dans chaque batterie, 8,32 et 8,41 pouls, rapport 1,01 ;
+- J2-01 c : 1 cellule ; J2-01 d : tient (0 cellule, 340 tics) ;
+- essais : seul J2-01 c rouge.
+
+**Pourquoi la paroi ne joue pas.** Mesures hors dépôt (scratchpad d68/sondes : s4.mjs, s5.mjs ; même montage, graines
+1 à 20, puis 1 à 5) :
+- au point du cahier, la tenue l'emporte. Sur les cellules de la défenseuse au contact, aux pas de contact jusqu'au tic
+  900, N moyen 0,038 et R moyen 0,335, et 4 % de ces cellules perdent. Les 8 percées se font avec 1 cellule tuée au
+  contact chacune : la défenseuse recule d'elle-même ;
+- au meilleur point, la percée passe par la morsure (1 à 37 cellules de la défenseuse tuées au contact par graine, 19 en
+  moyenne ; la cellule qui franchit était à la défenseuse dans 16 cas sur 20), mais N moyen 0,065 dépasse de loin
+  R moyen 0,037 (45 % des cellules au contact perdent). Or la paroi ne multiplie que R : à paroi 1,5, 351 cellules tuées
+  au lieu de 380, et les durées ne bougent pas ;
+- à r0 = 1, kC = 0,1, mordant 10 : N 0,327 et R 0,359, 34 % des cellules perdent ; 18 et 14 percées sur 20, rapport 0,90.
+- Seule une pression voisine de la tenue pourrait rendre la paroi sensible. Mais dans cette zone, des graines ne percent
+  pas en 1 200 tics, et la croissance qui suit chaque mort compte dans la durée autant que la mort elle-même.
+- La perte ne dépend que de kC·mordant et de kC·r0 (Δm = kC·mordant·N⁰ − kC·r0·R⁰). Les points (r0 0,1, kC 5, mordant
+  1), (0,5, 1, 5) et (1, 0,5, 10) rendent des parties identiques, et la grille le montre.
+
+La forme reste celle du cahier, constantes inchangées (r0 = 1, kC = 0,1, force 0, mordant 1). Elle est écrite avec sa
+raison au § 3.12 de docs/v2/modele.md, qui tient le § 3.10.1 du cahier. Aucune échelle n'étant adoptée, la décision
+68 (d) (les autres essais de contact sous l'échelle adoptée) est sans objet.
+
+### npm test, avant et après
+
+Toutes les mesures sont sous charge : nice -n 19, sept tranches de 19 fichiers (scratchpad d68/tranches.sh,
+d68/echecs.sh), la grille tournant en même temps (charge de 3 à 6).
+
+| | Commit | Essais | Réussis | Échecs | Sautés | À faire |
+|---|---|---|---|---|---|---|
+| **Avant** | 25db666 | 1 163 | 1 154 | **9** | 0 | 0 |
+| **Après** | f3bf47c | 1 168 (5 neufs, tous verts) | 1 161 | **7** | 0 | 0 |
+
+Échecs d'avant :
+- les 6 de la dette nommée (décision 64 d) : « émergence : une coupe de tronc est contournée s'il existe une boucle
+  (partie de référence, coupe à 420 s, 5 graines) », « émergence : la coupe d'une vraie boucle est contournée, celle
+  d'un pont ne l'est pas, sur le même instantané (5 graines) », « émergence : l'exploration sans cible reste clairsemée,
+  graine par graine comme le prototype (boîte ronde sans joueur, 600 s ; pointes du délié dégelées, delieGele = 0) »,
+  « émergence : famine, à +180 s, le tiers lointain survit au plus comme le proche dans chaque graine, et 0,03 au moins
+  sous lui en moyenne (graines 1 à 5) », la même « (graines 1 à 20) », et « trésor : à deux nutriments, le cœur prélève
+  chacun pour lui-même ; à 600 s, le trésor atteint au moins la base de non-régression prise à 05807ab (graines 1 à 3) » ;
+- « J2-01 c : une veine de D ≥ 0,25·Dmax sous Morsure contre un bord capillaire : le bord perd au moins 1 cellule par
+  pouls en moyenne sur 10 pouls » ;
+- « J2-01 d : capillaire sous Morsure contre une veine de classe tronc (100 ≤ D < 900) : le tronc ne perd aucune cellule
+  en 20 pouls » ;
+- « R2 : la passe n'alloue rien après la 300e même quand le moteur ne compile pas la copie des attributs (lier) » : vu
+  une fois sous charge à la base ; rejoué seul sur la même copie, vert. Il est vert dans la suite d'après.
+
+Échecs d'après : les 6 de la dette nommée, et J2-01 c.
+- `diff` des deux listes : seules J2-01 d et R2 (lier) en sortent ; aucun essai n'entre.
+- `npm run verifier` : « vérification : 166 fichiers, syntaxe correcte ».
+
+### Écarts
+
+- J2-01 c, J2-01 d et l'essai du défaut 16 sont refondus. L'ancien, le nouveau et les mutations sont ci-dessus.
+- Aucun seuil n'est changé ; aucun essai n'est sauté, retiré ni renommé.
+- La veine au front est aussi appliquée à J2-01 c (au directeur, point 3).
+- Le jeu n'est pas touché. Sans les options, la scène contact est la même ; mordant vaut 1 en jeu.
+
+### Au directeur
+
+1. **Décision 68 : aucune échelle ne tient**, sur 133 points (grille ci-dessus et docs/v2/j2/grille-d68.jsonl). Le critère
+   qui manque partout est le rapport de J2-02 a (au mieux 1,21, et 1,01 aux deux points qui tiennent tout le reste),
+   parce que la paroi ne multiplie que la tenue R. Trois voies, à trancher (aucune n'est faite) :
+   - (a) faire jouer la paroi aussi sur la pression reçue (par exemple N_j / paroi_j), pour que la Chitineuse ralentisse
+     la percée quelle que soit l'échelle ;
+   - (b) juger le rapport 1,5 en nombre de pas de contact jusqu'à la première cellule tuée, et non en durée de percée,
+     qui inclut la croissance ;
+   - (c) adopter d68 24 (r0 = 0,1, kC = 0,667, mordant 2) ou d68 70 (r0 = 0,2, kC = 0,1, mordant 10, où J2-01 a à f
+     passent tous et seul J2-02 a manque d'une graine), et arbitrer le rapport 1,5 comme manqué.
+2. **Lecture de « tient le sien sur sa propre barre »** : un Appel sur une cellule de la défenseuse est atteint à la pose
+   et n'attire rien. J'ai posé l'Appel sur la cellule de y = 10 juste au-delà de son front. Proposition : confirmer.
+3. **La veine au front pour J2-01 c** : la décision ne la nomme que pour J2-01 d. Proposition : confirmer pour J2-01 c,
+   dont le critère est un « front sur veine ».
+4. **J2-01 d ne prouve pas la tenue à l'échelle du cahier** : il reste vert sous la mutation R = 0. Proposition : qu'il
+   se juge à l'échelle adoptée, si une est adoptée ; ou y ajouter un témoin, la même scène sans veine, qui doit perdre
+   au moins une cellule. Ce serait un seuil neuf, à trancher.
+5. **J2-01 c reste rouge au point du cahier** (1 cellule pour 10). C'est le seul échec hors de la dette nommée ; sa cause
+   est l'échelle, ci-dessus.
+
+### Limites
+
+- J2-01 c et d se mesurent sur la graine 1 seulement, comme leurs essais.
+- Les sondes du diagnostic (s1 à s5) sont hors dépôt et ne jugent rien.
+- La grille ne couvre que la forme du cahier (et la variante force 2 de la grille du 08/12) dans les bornes de la décision.
+- Le relevé compte une graine sans percée en 1 200 tics comme un manque de J2-02 a (Choix du relevé, comme au 08/12).
