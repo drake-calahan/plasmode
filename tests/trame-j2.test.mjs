@@ -318,3 +318,37 @@ test('trame-j2 : champ 35, les épingles du joueur dans l\'ordre du champ 9, Mor
   }
   assert.ok(ep[0] !== F.VIDE, 'l\'Appel du tic 0 de la scène contact est une épingle');
 });
+
+// ------------------------------------------------------------------- décision 77 (d) : champ 24 (Morsure) et champ 14 (cible)
+const lieuJ2 = nom => JSON.parse(readFileSync(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8'));
+
+test('trame-j2, décision 77 (d) : l\'épingle de Morsure d\'une rivale s\'écrit au champ 24 sous le genre 4 (GENRES_INTENTION.morsure), pas sous son type brut 5', () => {
+  const P = creerPartie(lieuJ2('contact'), { graine: 1 }), monde = mondeDe(P), d = F.disposition(monde.L, monde.H);
+  avancerPartie(P, 2);
+  const o1 = monde.organismes[1], azur = monde.organismes[2];
+  let i = -1;
+  for (let a = 0; a < monde.N && i < 0; a++) if (o1.revele[a] === 1 && monde.mur[a] === 0) i = a;
+  assert.ok(i >= 0, 'une cellule révélée au joueur');
+  const x = i % monde.L, y = (i / monde.L) | 0;
+  azur.etat.intentions.push({ n: 9, x, y, type: 5, t0: monde.tic, cible: 1 });
+  const v = octets(P);
+  const ia = new Int32Array(v.buffer, d.parties.intentionsAutres.decalage, d.parties.intentionsAutres.nombre);
+  let ligne = -1;
+  for (let r = 0; r < F.IA_LIGNES; r++) if (ia[r * F.IA_LARGEUR + F.IA_ORG] === 2 && ia[r * F.IA_LARGEUR + F.IA_X] === x && ia[r * F.IA_LARGEUR + F.IA_Y] === y) ligne = r;
+  assert.ok(ligne >= 0, 'la ligne de l\'épingle de Morsure d\'Azur');
+  assert.equal(ia[ligne * F.IA_LARGEUR + F.IA_GENRE], F.GENRES_INTENTION.morsure);
+});
+
+test('trame-j2, décision 77 (d) : la cible du champ 14 vaut 1 000 pour les objectifs des types 2 à 5 (le progrès est en millièmes), objectif.n pour les flocons', () => {
+  for (const [nom, type] of [['detour', 2], ['contact', 3], ['lampe', 4]]) {
+    const P = creerPartie(lieuJ2(nom), { graine: 1 }), monde = mondeDe(P), d = F.disposition(monde.L, monde.H);
+    avancerPartie(P, 2);
+    const v = octets(P), ob = new Int32Array(v.buffer, d.parties.objectif.decalage, d.parties.objectif.nombre);
+    assert.equal(ob[F.OB_ID], type, `${nom} : type`);
+    assert.equal(ob[F.OB_CIBLE], 1000, `${nom} : cible`);
+  }
+  const l = lieuJ2('eveil'), P = creerPartie(l, { graine: 1 }), monde = mondeDe(P), d = F.disposition(monde.L, monde.H);
+  avancerPartie(P, 2);
+  const v = octets(P), ob = new Int32Array(v.buffer, d.parties.objectif.decalage, d.parties.objectif.nombre);
+  assert.equal(ob[F.OB_ID], 1); assert.equal(ob[F.OB_CIBLE], l.objectif.n, 'Éveil : objectif.n');
+});
