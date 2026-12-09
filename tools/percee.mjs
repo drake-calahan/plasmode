@@ -142,6 +142,16 @@ function batterie(gs, options) {
   return { percees: p.length, moyenne: moy === null ? null : Math.round(moy * 100) / 100, sansPercee: res.length - p.length, sansContact: res.filter(r => r.t0 < 0).length };
 }
 
+/**
+ * Le verdict « tient » d'un point de la grille : J2-02 a (toutes les graines percent dans les deux batteries, moyenne à
+ * parois égales de 5 à 15 pouls, chitine au moins 1,5 fois plus longue), J2-01 c (au moins 10 cellules du bord perdues) et
+ * J2-01 d comme son essai (contact établi, aucune cellule de la veine imposée perdue, au moins un tic au contact).
+ */
+export function verdict(egales, chitine, c, d) {
+  const J2_02a = egales.sansPercee === 0 && chitine.sansPercee === 0 && egales.moyenne >= 5 && egales.moyenne <= 15 && chitine.moyenne >= 1.5 * egales.moyenne;
+  return { J2_02a, c: c.perdues >= 10, d: d.t0 >= 0 && d.perdues === 0 && d.pasVeine >= 1 };
+}
+
 /** Les essais J2-01 a à f rejoués au point (r0, kC, force), par le préchargement tools/reglage-contact.mjs. */
 function essais(r0, kC, force) {
   const racine = fileURLToPath(new URL('..', import.meta.url));
@@ -165,8 +175,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       REGLAGE_CONTACT.r0 = r0; REGLAGE_CONTACT.kC = kC; REGLAGE_CONTACT.force = force;
       const egales = batterie(gs, { ...args, paroi2: 1 }), chitine = batterie(gs, { ...args, paroi2: 1.5 });
       const c = mesurerFrontVeine(1), d = mesurerTronc(1);
-      const percee = egales.sansPercee === 0 && chitine.sansPercee === 0 && egales.moyenne >= 5 && egales.moyenne <= 15 && chitine.moyenne >= 1.5 * egales.moyenne;
-      const ligne = { r0, kC, force, egales, chitine, c, d, tient: { J2_02a: percee, c: c.perdues >= 10, d: d.t0 >= 0 && d.perdues === 0 && d.pasVeine >= 1 } };
+      const ligne = { r0, kC, force, egales, chitine, c, d, tient: verdict(egales, chitine, c, d) };
       if (args.essais) ligne.essais = essais(r0, kC, force);
       console.log(JSON.stringify(ligne));
     }
