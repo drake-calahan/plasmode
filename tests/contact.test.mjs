@@ -746,6 +746,23 @@ test('scène contact, décision 68 (b) : l\'option veineFront tient la veine imp
     if (x < 35) auFront++;
   }
   assert.ok(auFront > 0, `la veine tenue passe à l'ouest de x = 35 (${auFront} tics)`);
+  // reprise (défaut 22 de la contre-épreuve du lot corps) : un instantané passé par JSON, restauré dans une scène veineFront
+  // d'une autre graine et d'un autre calibre, rejoue la partie à l'identique ; la veine tenue est celle de l'instantané
+  // (monde.etat.veineTenue), non celle de la scène où il est restauré
+  const a = sceneContact({ graine: 1, veine: D, tenirVeine: true, veineFront: true, morsure: [1, 0], attaque: 1, couloir: true });
+  for (let t = 0; t < 300; t++) { avancer(a.monde); a.monde.evenements.length = 0; }
+  const photo = JSON.parse(JSON.stringify(instantane(a.monde)));
+  const b = sceneContact({ graine: 5, veine: 250, tenirVeine: true, veineFront: true, morsure: [1, 0], attaque: 1, couloir: true });
+  restaurer(b.monde, photo);
+  assert.equal(b.monde.etat.veineTenue, D, 'la veine tenue de l\'instantané');
+  let tenues = 0;
+  for (let t = 0; t < 300; t++) {
+    avancer(a.monde); avancer(b.monde); a.monde.evenements.length = 0; b.monde.evenements.length = 0;
+    assert.equal(empreinteMonde(b.monde), empreinteMonde(a.monde), `reprise, tic ${a.monde.tic} : empreinte`);
+    let x = 53; while (x > 1 && b.monde.proprio[10 * L + x - 1] === 2) x--;
+    for (let u = x; u < 53; u++) { assert.equal(b.monde.D[4 * (10 * L + u)], D, `reprise, tic ${b.monde.tic} : arête (${u}, 10)`); tenues++; }
+  }
+  assert.ok(tenues > 0, `reprise : ${tenues} arêtes tenues relevées`);
 });
 
 test('décision 68 (c), grille : REGLAGE_CONTACT.mordant vaut 1 (le cahier) ; à mordant 2 la force F_i double (N_j suit, f_ij = 2·F_i/k_i) ; la matière reste exacte', () => {
