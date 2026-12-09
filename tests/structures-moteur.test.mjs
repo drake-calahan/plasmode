@@ -294,3 +294,20 @@ test('la chauffe du moteur ne change rien à ce que la reconnaissance trouve', (
   assert.equal(r.memesEvenements, true);
   assert.deepEqual(r.chaud, r.froid);
 });
+
+// R2, reste de la contre-épreuve du lot corps (défaut 4) : sous la charge d'un `npm test` en boucle, l'essai « … quand
+// aucun compilateur ne compile isthmes » a échoué 2 fois sur 60, « 225 passes sans événement sur 264 allouent encore après
+// la 300e (12256 octets en tout) », soit 54 octets par passe : isthmes interdite de compilation, noyaux (tissus.js) ne s'y
+// fond plus et doit être compilée seule ; sous charge elle ne l'était pas encore, et chaque appel faisait son début dans
+// l'interpréteur, qui mettait en boîte le seuil des parts (part × biomasse : trois décimaux, 48 octets). Le délai imposé
+// et 20 reprises sous une charge de processus de calcul ne le reproduisent pas ; les drapeaux le rendent déterministe :
+// quand aucun compilateur ne compile noyaux, avant la correction, « 264 passes sans événement sur 264 allouent encore
+// après la 300e (205152 octets en tout) » (les sommes de masse et la lecture des arêtes, décimales, dans l'interpréteur).
+// La passe ne doit rien allouer même alors (décision 60 : ni décimal lu ni décimal calculé dans une fonction d'une fois
+// par passe).
+test('R2 : la passe n\'alloue rien après la 300e même quand aucun compilateur ne compile noyaux (décision 60, contre-épreuve du lot corps)', () => {
+  const PARTIE600 = PARTIE.replace('while (passes < 1000)', 'while (passes < 600)');
+  const { apres, nonNuls, octetsApres } = processus(PARTIE600, ['--turbo-filter=-noyaux', '--maglev-filter=-noyaux']);
+  assert.ok(apres >= 250, `${apres} passes sans événement après la 300e`);
+  assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout)`);
+});
