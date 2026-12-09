@@ -218,6 +218,42 @@ function bout(monde, org, x, y) {
 }
 
 /**
+ * Décision 79 (c) : les deux bouches de la brèche r, hors du rectangle, sur sa rangée (ou sa colonne) du milieu, aux deux
+ * bouts du passage (le long de son côté long ; à côtés égaux, de part et d'autre en x).
+ */
+export function bouchesBreche(r) {
+  const cx = (r.x0 + r.x1) >> 1, cy = (r.y0 + r.y1) >> 1;
+  if (r.x1 - r.x0 >= r.y1 - r.y0) return [{ x: r.x0 - 1, y: cy }, { x: r.x1 + 1, y: cy }];
+  return [{ x: cx, y: r.y0 - 1 }, { x: cx, y: r.y1 + 1 }];
+}
+// Décision 79 (c) : « appeler la brèche » — pour l'objectif rivale qui porte une brèche, C à 0, une souche visée vivante et
+// aucun bout du segment de la coupe à portée : un Appel d'étendue sur chaque bouche libre (ni mur, ni cellule d'un autre
+// organisme qui soit révélée à o, ni cellule de o, ni épingle) ; la bouche du côté du cœur de la souche n'est pas lisible
+// par l'expert (Choix) : les deux sont candidates, celle que o n'atteint pas (d_o infinie) n'est pas jouable. Le candidat
+// porte `breche`, le numéro de la souche visée, pour sa valeur.
+function approchesBreche(monde, org, opt) {
+  const ob = opt.objectif ?? (monde.etat.lieu ? monde.etat.lieu.objectif : null), r = [];
+  if (!ob || ob.type !== 'rivale' || !ob.breche || !monde.etatJ2 || monde.etatJ2.brecheC !== 0) return r;
+  let q = -1;
+  for (const k of autres(monde, org.id)) if (souche(monde.organismes[k]) === (ob.souche ?? 2)) { q = k; break; }
+  if (q < 0) return r;
+  const s = segmentBreche(ob.breche);
+  if (bout(monde, org, s.x0, s.y0) || bout(monde, org, s.x1, s.y1)) return r;
+  const L = monde.L, I = org.etat.intentions, rev = org.revele;
+  for (const b of bouchesBreche(ob.breche)) {
+    if (b.x < 1 || b.y < 1 || b.x >= L - 1 || b.y >= monde.H - 1) continue;
+    const i = b.y * L + b.x;
+    if (monde.mur[i] !== 0 || (rev[i] === 1 && monde.proprio[i] !== 0)) continue;   // (le propriétaire lu seulement révélé)
+    let pris = false;
+    for (let a = 0; a < I.length; a++) if (I[a].type !== TYPE_MORSURE && I[a].x === b.x && I[a].y === b.y) pris = true;
+    if (pris) continue;
+    const c = candidat(CODE.appeler, i, { type: 'appeler', org: org.id, x: b.x, y: b.y, typeAppel: 'etendue' }, null);
+    c.breche = q; r.push(c);
+  }
+  return r;
+}
+
+/**
  * Les candidats de l'expert pour l'organisme o (voir l'en-tête) : une liste neuve de { code, cible, acte, commande }
  * (commande null pour rien), rangée par (code, indice de cible, acte), au plus CONSTANTES_EXPERT.candidatsMax.
  */
@@ -231,7 +267,11 @@ export function candidatsExpert(monde, o, options = {}) {
   if (notionOuverte(monde, 'appel')) {
     const cibles = ciblesAppel(monde, org);
     if (libre) {
-      for (const c of cibles) liste.push(candidat(CODE.appeler, c.i, { type: 'appeler', org: o, x: c.x, y: c.y, typeAppel: c.typeAppel }, estimation(c.genre, c.g, c.x, c.y)));
+      const ap = [];
+      for (const c of cibles) ap.push(candidat(CODE.appeler, c.i, { type: 'appeler', org: o, x: c.x, y: c.y, typeAppel: c.typeAppel }, estimation(c.genre, c.g, c.x, c.y)));
+      ap.push(...approchesBreche(monde, org, opt));
+      ap.sort((p, q) => p.cible - q.cible);
+      liste.push(...ap);
     } else {
       let ancienne = null;
       for (let a = 0; a < I.length; a++) if (I[a].type !== TYPE_MORSURE && (ancienne === null || I[a].n < ancienne.n)) ancienne = I[a];
@@ -416,6 +456,13 @@ function evaluerListe(monde, o, org, liste, lieu, base, H, s) {
     const e = c.est;
     switch (c.code) {
       case CODE.appeler: case CODE.remplacer: {
+        if (c.breche !== undefined) {
+          // décision 79 (c) : l'Appel de la bouche, sans gain ; son couloir et son jeton comme un Appel
+          const d = distanceRivale(monde, c.cible);
+          if (!(d < Infinity)) { jouable = false; break; }
+          dE = 3 * D.e * d; prix = C.prixJeton * Math.min(D.horizon, d / D.v);
+          break;
+        }
         const v = valeurAppel(monde, o, e);
         if (v === null) { jouable = false; break; }
         dR = v.gain; dE = v.entretien; prix = v.prix; fixe = c.code === CODE.remplacer ? C.prixJeton * C.verrouPouls : 0;
@@ -439,7 +486,8 @@ function evaluerListe(monde, o, org, liste, lieu, base, H, s) {
       default: break;
     }
     if (!jouable) { c.V = -Infinity; continue; }
-    c.dA = estimerAvancement(lieu, monde, c.commande, H, prises) - base;
+    // (décision 79 c : l'Appel de la bouche vaut l'avancement de la coupe de la brèche qu'il prépare)
+    c.dA = estimerAvancement(lieu, monde, c.breche !== undefined ? { type: 'approcheBreche', cible: c.breche } : c.commande, H, prises) - base;
     // décision 75 (c) : les gains, l'entretien et les prix par pouls à H/10 ; les prix d'une fois entiers
     c.dR = s * dR; c.dE = s * dE; c.prix = fixe + s * prix;
     c.V = c.force ? Infinity : C.poidsAvancement * c.dA + c.dR - c.dE - c.prix;

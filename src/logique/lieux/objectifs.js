@@ -513,6 +513,9 @@ function estimerRivale(monde, L, ob, o, c, H, prises = 0) {
       const r = estimerCoupe(monde, az, c, ob.breche, monde.organismes[o].revele);
       if (r.entaille) E = E | r.breche; else { n -= r.otees; C = C | r.breche; }
       Hu -= 3;
+    } else if (c.type === 'approcheBreche') {
+      // décision 79 (c) : l'Appel de la bouche de la brèche (expert) vaut la coupe qu'il prépare : le drapeau C posé
+      C = 1;
     } else if (c.type === 'mordre' && Number.isInteger(c.x) && Number.isInteger(c.y)) {
       if (voisineDuCoeur(monde, az, c.y * monde.L + c.x)) m = Math.min(6, m + 6 * H);
       // décision 75 (b) : les cellules que l'estimateur prévoit de prendre sur l'horizon (l'expert les passe)

@@ -4,6 +4,9 @@
 // 1. tic 0 : Appel d'étendue au centre de la tache moyenne la plus proche (F1), puis au centre de la tache riche (F2) ;
 // 2. intentionAtteinte : le jeton revenu va à F2 s'il n'est pas tenu (Appel de gisement s'il est révélé, d'étendue sur sa
 //    tache sinon), sinon reste libre ;
+// 2 bis. (décision 79 b) F2 tenu, la brèche pas encore coupée, un jeton libre : Appel d'étendue sur la bouche de la brèche
+//    (boucheBreche : hors du rectangle, du côté opposé au cœur d'Azur, rangée du milieu), une fois ; rien si la bouche est
+//    hors de l'écran ou un mur ;
 // 3. télégraphe d'une Morsure d'Azur sur une de ses cellules : rien (il garde ses jetons pour la coupe) ;
 // 4. (décision 75 a, d'abord) une cellule d'Azur visible dans la brèche de l'objectif (option `breche`, celle de
 //    contact.json par défaut), un bout de la coupe à 2 cellules au plus de son corps ou dans son territoire : couper la
@@ -22,7 +25,7 @@
 // Le cœur d'Azur : la trame ne le marque pas ; le Scripté le lit dans ses options (`coeurAzur`, le départ de la rivale
 // dans les données du lieu, (92, 57) par défaut : la goutte bleue que l'écran montre au départ).
 import {
-  SA_ORG, SA_NUMERO, SA_TYPE, SA_X, SA_Y, SA_NX, SA_NY, SA_LARGEUR, SA_LIGNES, ME_ORG, ME_ATTAQUANT, CI_PREMIERE, CI_FIN,
+  PROPRIO_MUR, SA_ORG, SA_NUMERO, SA_TYPE, SA_X, SA_Y, SA_NX, SA_NY, SA_LARGEUR, SA_LIGNES, ME_ORG, ME_ATTAQUANT, CI_PREMIERE, CI_FIN,
   CI_LIGNES, MC_LARGEUR, TA_NUMERO, TA_LARGEUR, TA_LIGNES, VIDE, JOUEUR, PROPRIO_LIBRE, TYPES_STRUCTURE, typeDeCode,
 } from '../lecteur-trame.js';
 import { LOIN } from '../vue-ecran.js';
@@ -35,19 +38,29 @@ import {
 export const AZUR = 2, F2 = 2, PORTEE_PONT = 10;
 /** Le cœur d'Azur par défaut (contact.json, rivales[0].depart) ; l'anneau le plus large cherché à l'étape 5. */
 export const COEUR_AZUR = Object.freeze({ x: 92, y: 57 }), ANNEAU_MAX = 16;
-/** La brèche de l'objectif (contact.json, objectif.breche) ; décision 75 (a). */
-export const BRECHE = Object.freeze({ x0: 78, y0: 56, x1: 82, y1: 58 });
+/** La brèche de l'objectif (contact.json, objectif.breche ; 2 cellules depuis la décision 79 a) ; décision 75 (a). */
+export const BRECHE = Object.freeze({ x0: 78, y0: 56, x1: 82, y1: 57 });
 
 /** La mémoire neuve du Scripté de Premier contact ; options : `sort` ('devorer' par défaut), `coeurAzur`. */
 export function creerMemoireContact({ sort = 'devorer', coeurAzur = COEUR_AZUR, breche = BRECHE } = {}) {
   if (sort !== 'devorer' && sort !== 'epargner') throw new RangeError(`politiqueContact : sort « ${sort} » (devorer ou epargner)`);
-  return { sort, coeurAzur: { x: coeurAzur.x, y: coeurAzur.y }, breche: { x0: breche.x0, y0: breche.y0, x1: breche.x1, y1: breche.y1 }, coupeBreche: false, debut: false, suivi: creerSuivi(), coupes: [], tombe: false, entree: false, mordues: [], traite: false };
+  return { sort, coeurAzur: { x: coeurAzur.x, y: coeurAzur.y }, breche: { x0: breche.x0, y0: breche.y0, x1: breche.x1, y1: breche.y1 }, coupeBreche: false, approche: false, debut: false, suivi: creerSuivi(), coupes: [], tombe: false, entree: false, mordues: [], traite: false };
 }
 
 // une cellule d'Azur (visible : le propriétaire de la trame ne montre que le révélé) dans le rectangle B ?
 function azurDansBreche(P, W, B) {
   for (let y = B.y0; y <= B.y1; y++) for (let x = B.x0; x <= B.x1; x++) if (P[y * W + x] === AZUR) return true;
   return false;
+}
+/**
+ * La bouche de la brèche B (décision 79 b) : la cellule hors du rectangle, du côté opposé au cœur d'Azur, sur la rangée
+ * (ou la colonne) du milieu du rectangle ; le cœur dans la bande des x du rectangle : au nord ou au sud.
+ */
+export function boucheBreche(B, coeur) {
+  const cx = (B.x0 + B.x1) >> 1, cy = (B.y0 + B.y1) >> 1;
+  if (coeur.x > B.x1) return { x: B.x0 - 1, y: cy };
+  if (coeur.x < B.x0) return { x: B.x1 + 1, y: cy };
+  return coeur.y > B.y1 ? { x: cx, y: B.y0 - 1 } : { x: cx, y: B.y1 + 1 };
 }
 const presentPont = (vue, id) => {
   const T = vue.structuresAutres;
@@ -88,6 +101,17 @@ export function politiqueContact(vue, distances, sortie, memoire) {
     if (t < 0) break;
     const c = centreTache(vue, t); sortie.push({ type: 'appeler', x: c.x, y: c.y, typeAppel: 'etendue' }); libres--;
     break;
+  }
+  // 2 bis (décision 79 b). F2 tenu, la brèche pas coupée : un Appel d'étendue sur sa bouche, une fois
+  if (!memoire.approche && !memoire.coupeBreche && libres > 0) {
+    const g = ligneGisement(vue, F2);
+    if (g >= 0 && tenu(vue, g)) {
+      const b = boucheBreche(memoire.breche, memoire.coeurAzur);
+      if (b.x >= 0 && b.y >= 0 && b.x < W && b.y < H && P[b.y * W + b.x] !== PROPRIO_MUR) {
+        memoire.approche = true;
+        sortie.push({ type: 'appeler', x: b.x, y: b.y, typeAppel: 'etendue' }); libres--;
+      }
+    }
   }
   // 3. télégraphe d'une Morsure d'Azur : rien.
   // 4 (décision 75 a). une cellule d'Azur visible dans la brèche, un bout à portée : couper la brèche en travers (son côté

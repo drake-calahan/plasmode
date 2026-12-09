@@ -184,7 +184,7 @@ test('décision 79 (b), Scripté de Premier contact, étape 2 bis : F2 tenu, la 
   // F2 pas tenu : pas d'approche
   const m3 = creerMemoireContact({ coeurAzur: { x: 52, y: 30 }, breche: { x0: 40, y0: 29, x1: 44, y1: 31 } });
   decider(politiqueContact, m3, { tic: 0, taches: TACHES });
-  assert.deepEqual(decider(politiqueContact, m3, { tic: 59, gisements: [{ numero: 2, x: 30, y: 53, reste: 1300 }], jetons: { libres: 1 } }), []);
+  assert.ok(!decider(politiqueContact, m3, { tic: 59, gisements: [{ numero: 2, x: 30, y: 53, reste: 1300 }], jetons: { libres: 1 } }).some(c => c.type === 'appeler' && c.x === 39), 'F2 pas tenu');
   // la brèche déjà coupée : pas d'approche
   const m4 = creerMemoireContact({ coeurAzur: { x: 52, y: 30 }, breche: { x0: 40, y0: 29, x1: 44, y1: 31 } });
   decider(politiqueContact, m4, { tic: 0, taches: TACHES }); m4.coupeBreche = true;
