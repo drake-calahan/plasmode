@@ -12,7 +12,15 @@
 // dès le premier tic, et comptée à partir du 2 001e (refonte du montage, 09/12 : la sonde de b80c38d ne mesurait qu'à
 // partir du 2 001e, « if (!actif) return f(mm) » ; le relevé, neuf à ce tic, et le changement de chemin de la sonde
 // coûtaient à eux seuls 2 624 octets à chacune des trois premières secondes mesurées, que l'étape soit sans reste ou non :
-// voir docs/v2/j2/lot-corps.md, section « Décision 66 (09/12) »). Les drapeaux
+// voir docs/v2/j2/lot-corps.md, section « Décision 66 (09/12) »).
+// Seconde refonte du montage (09/12, reprise de la décision 66) : le relevé du tas, process.memoryUsage().heapUsed, allouait
+// à chaque lecture (l'objet rendu), si bien que les intervalles d'étalonnage du relevé allouaient eux aussi ; sous charge,
+// leur comptage variait de 8 à 72 octets une seconde sur 300 environ (7 reprises sur 45 en échec, scène contact), et une
+// fonction témoin vide, mesurée de même, montrait la même signature (8 octets, qu'aucun objet ne peut avoir : sans
+// compression des pointeurs, le plus petit fait 16 octets). Le relevé lit désormais le tampon des statistiques du tas de
+// node (internalBinding('v8'), drapeau --expose-internals), rempli en C++ et lu par mots de 16 bits, sans allocation :
+// même grandeur (used_heap_size), mêmes noms, même fenêtre, mêmes attendus. Voir docs/v2/j2/lot-corps.md, section
+// « Décision 66 (09/12) ». Les drapeaux
 // --turbo-filter=-f et --maglev-filter=-f interdisent aux deux compilateurs de compiler f : l'étape ne doit rien allouer
 // même alors.
 import { test } from 'node:test';
@@ -24,7 +32,15 @@ const racine = fileURLToPath(new URL('..', import.meta.url));
 const SONDE = (scene, etape) => `
   const { creerPartie, avancerPartie, prendreTrame, rendreTrame, mondeDe } = await import('./src/jeu/partie.js');
   const P = creerPartie(${scene === 'duelMiroir' ? "{ scene: 'duelMiroir', nourri: true }" : `{ scene: '${scene}' }`}, { graine: 1 }), m = mondeDe(P), A = { auDela: true };
-  const tas = () => process.memoryUsage().heapUsed, T = new Float64Array(3);
+  const { createRequire } = await import('node:module');
+  const { internalBinding } = createRequire(process.cwd() + '/')('internal/test/binding');
+  const B8 = internalBinding('v8'), majTas = B8.updateHeapStatisticsBuffer, IU = 4 * B8.kUsedHeapSizeIndex;
+  const W = new Uint16Array(B8.heapStatisticsBuffer.buffer, B8.heapStatisticsBuffer.byteOffset, 4 * B8.heapStatisticsBuffer.length);
+  // le tas occupé (used_heap_size, la grandeur de process.memoryUsage().heapUsed), relu sans rien allouer : le tampon des
+  // statistiques de node, rempli en C++, lu par mots de 16 bits (entier exact d'un double positif sous 2^31, petit-boutiste)
+  const tas = () => { majTas(); const h = W[IU + 3], e = (h >> 4) - 1023, t = (h & 0xf) | 0x10; if (h === 0) return 0;
+    return e <= 20 ? (t << (e - 4)) | (W[IU + 2] >> (20 - e)) : (t << (e - 4)) | (W[IU + 2] << (e - 20)) | (W[IU + 1] >> (36 - e)); };
+  const T = new Int32Array(3);
   let actif = false, appels = 0, nonNuls = 0, octets = 0, avecEv = 0;
   const mesurer = (g, x) => { %DisableOptimizationFinalization(); for (let i = 0; i < 3; i++) { if (i === 2) g(x); T[i] = tas(); } %FinalizeOptimization(); return T[1] < T[0] || T[2] < T[1] ? NaN : (T[2] - T[1]) - (T[1] - T[0]); };
   for (const e of m.etapes) if (e.nom === '${etape}') {
@@ -45,7 +61,7 @@ const SONDE = (scene, etape) => `
   console.log(JSON.stringify({ appels, nonNuls, octets, avecEv, nees }));
 `;
 function sonder(scene, etape, drapeaux = []) {
-  const r = spawnSync(process.execPath, ['--allow-natives-syntax', ...drapeaux, '--input-type=module', '-e', SONDE(scene, etape)], { cwd: racine, encoding: 'utf8', timeout: 170000 });
+  const r = spawnSync(process.execPath, ['--allow-natives-syntax', '--expose-internals', '--no-warnings', ...drapeaux, '--input-type=module', '-e', SONDE(scene, etape)], { cwd: racine, encoding: 'utf8', timeout: 170000 });
   assert.equal(r.status, 0, r.stderr);
   return JSON.parse(r.stdout.trim().split('\n').pop());
 }
