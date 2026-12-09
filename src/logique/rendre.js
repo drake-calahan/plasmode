@@ -13,7 +13,8 @@
 // les rivales passent), ou son numéro quand une seule structure visible le porte (l'écran envoie le numéro du champ 15) ;
 // un numéro que portent deux structures visibles de types différents est refusé (16).
 // Aperçu (§ 5.8 ; décision 45) : apercuRendre rend, pour une structure, les cellules et la matière (S) de sa branche aval,
-// 0,8 × (1 − e^−3) de cette matière (ce que Rétracter rend en 3 pouls) et 0,6 × (1 − e^−3) (la résorption).
+// 0,8 × (1 − e^−3) de cette matière (ce que Rétracter rend en 3 pouls) et 0,6 × (1 − e^(−18/tauTissu)) (la résorption en
+// 180 tics de la branche laissée, tauTissu = 10 s : ≈ 0,50 ; décision 54).
 
 import { publier } from './monde.js';
 import { refuser } from './commandes.js';
@@ -25,6 +26,21 @@ export { RENDRE };
 // 1 − e^−3 (180 tics de dt = 0,1 s en τ = 6 s), écrit en littéral : Math.exp n'est pas tenu pour déterministe
 // d'une plateforme à l'autre (tools/construire.mjs --verifier) ; égal au bit près à 1 - Math.exp(-3) sous Node 22.
 const UN_MOINS_E_M3 = 0.950212931632136;
+
+/**
+ * 1 − e^−x pour x ≥ 0, sans Math.exp (tools/construire.mjs --verifier) : x est réduit à y = x/2^k ≤ 1/16, e^−y vient de sa
+ * série de Taylor à l'ordre 12 (reste sous 1e-17), puis k mises au carré. Seulement + − × ÷ : le même résultat partout.
+ * Sert à l'aperçu (la résorption de la branche laissée, 1 − e^(−18/tauTissu) : décision 54).
+ */
+export function unMoinsExpMoins(x) {
+  if (!(x > 0)) return 0;
+  let y = x, k = 0;
+  while (y > 0.0625 && k < 60) { y *= 0.5; k++; }
+  let terme = 1, somme = 1;
+  for (let n = 1; n <= 12; n++) { terme *= -y / n; somme += terme; }
+  for (let c = 0; c < k; c++) somme *= somme;
+  return 1 - somme;
+}
 
 /** Tableaux de travail de la règle (alloués une fois par installerRegles, à la taille de la maille). */
 export function installerRendre(monde) {
@@ -137,7 +153,7 @@ export function fonteRendre(monde) {
 /**
  * L'aperçu de Rétracter (§ 5.8 ; décision 45) pour la structure `structure` de l'organisme o : sortie (Float64Array(4)) =
  * [cellules de la branche aval, sa matière en S (Σ composition·m, nutriment 0), 0,8 × (1 − e^−3) de cette matière,
- * P.recyclage (0,6, la résorption) × (1 − e^−3)]. Rend false, sortie à 0, quand rendre refuserait la structure (inconnue, cœur dans l'empreinte).
+ * P.recyclage (0,6, la résorption) × (1 − e^(−18/P.tauTissu))]. Rend false, sortie à 0, quand rendre refuserait la structure (inconnue, cœur dans l'empreinte).
  * Ne change rien au monde.
  */
 export function apercuRendre(monde, o, structure, sortie) {
@@ -150,7 +166,9 @@ export function apercuRendre(monde, o, structure, sortie) {
   let M = 0;
   for (let a = 0; a < org.n; a++) { const i = liste[a]; if (dansBranche(marque[i]) === 1) M += c0 * monde.m[i]; }
   effacer(monde, org);
-  const f = UN_MOINS_E_M3;
-  sortie[0] = n; sortie[1] = M; sortie[2] = RENDRE.recyclage * f * M; sortie[3] = org.P.recyclage * f * M;
+  // Rétracter rend en 3 pouls 0,8 × (1 − e^−3) (τM = 6 s) ; laissée, la branche se résorbe en 180 tics de
+  // 0,6 × (1 − e^(−18/tauTissu)) (le tissu suit sa cible en tauTissu : décision 54, ≈ 0,50 à 10 s)
+  const f = UN_MOINS_E_M3, fT = unMoinsExpMoins(18 / org.P.tauTissu);
+  sortie[0] = n; sortie[1] = M; sortie[2] = RENDRE.recyclage * f * M; sortie[3] = org.P.recyclage * fT * M;
   return true;
 }
