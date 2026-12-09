@@ -193,6 +193,7 @@ export function jouerLampe({ graine, variante, donnees = DONNEES_BASE, lieu = nu
   const lampe = { annonces: [], interventions: [] };
   const explo = complet ? { distMin: Infinity, auReveil: null } : null;
   let tEffet = -1, copie = null, departAvec = null, finAvec = null;
+  evenements(P);   // (avant le premier tic : l'outil reçoit tous les événements de la partie)
   if (A !== null) A.avant(P);
   for (let t = 0; t < duree; t++) {
     if (complet && tEffet >= 0 && copie === null && monde.tic === tEffet) { copie = instantanePartie(P); departAvec = cumuls(monde); }
@@ -205,7 +206,8 @@ export function jouerLampe({ graine, variante, donnees = DONNEES_BASE, lieu = nu
     const ev = evenements(P), tic = monde.tic - 1;
     for (const e of ev) {
       if (e.type === 'lieuGagne' && ticGagne === null) ticGagne = e.tic;
-      else if (e.type === 'gisementRevele' && e.gisement === gF6 && e.org === 1 && ticRevele < 0) {
+      // (evenements() rend les gisements à leur numéro dans le lieu : F6 est 6)
+      else if (e.type === 'gisementRevele' && e.gisement === F6 && e.org === 1 && ticRevele < 0) {
         ticRevele = e.tic;
         if (explo !== null) {
           const r = distanceF6(monde, org.liste, org.n, f6, i => monde.elu[i] !== 0);
