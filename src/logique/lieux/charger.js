@@ -28,6 +28,7 @@ import { configurerObservateur } from '../observateur.js';
 import { JETONS_ACTE_I } from '../intention.js';
 import { ORGANISMES_MAX } from '../monde.js';
 import { installerLieu } from './regle.js';
+import { chaufferObjectifs } from './chauffe-objectifs.js';
 
 /** La plus grande boîte d'un lieu, en cellules (§ 4.1 : au palier × 1, la boîte remplit le disque de l'écran). */
 export const BOITE_MAX = 132;
@@ -171,6 +172,9 @@ function poserRivale(monde, d, r, surcharges, curiosite, ouvertes) {
  */
 export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15 } = {}) {
   verifierLieu(donnees);
+  // (la chauffe de l'étape des objectifs, une fois par processus, avant le premier lieu chargé : chauffe-objectifs.js ;
+  // elle charge ses propres petits lieux par cette fonction, sur ses mondes, sans rien toucher ici)
+  chaufferObjectifs();
   const d = donnees, W = d.largeur, H = d.hauteur;
   // les aides sont des commandes ouvertes hors du plafond des notions (§ 4.1) : le monde les ouvre avec les notions
   const ouvertes = [...d.notions];

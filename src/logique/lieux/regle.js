@@ -27,6 +27,7 @@ import { P_TYPE, P_NUM, P_DEB, P_N, P_CONFIRME, P_ETEINTE, NF, E_NPISTES } from 
 import { T_TRONC } from '../structures/types.js';
 import { evaluerMarques } from '../evolution/marques.js';
 import { ouvrirPioche } from '../evolution/pioche.js';
+import { declarerObjectif, preparerObjectif, suivreObjectif, evaluerObjectif } from './objectifs.js';
 
 /** Le nombre de cellules qui tiennent un flocon (§ 4.6). */
 export const TENU_MIN = 8;
@@ -48,7 +49,8 @@ export function installerLieu(monde, d) {
     etatObjectif: { progres: 0, depuis: -1, compte: 0 },
     issue: { etat: 'enCours', tic: -1, cause: null },
     premierTronc: 0,
-    gisements: { tenu: liste(nG, () => 0), debit: liste(nG, () => 0), resteFin: liste(nG, g => (g === 0 ? 0 : G[g].initial)) },
+    // (tenu : des entiers, lus sans boîte par l'évaluation interprétée ; debit et resteFin : des décimaux)
+    gisements: { tenu: Array.from({ length: nG }, () => 0), debit: liste(nG, () => 0), resteFin: liste(nG, g => (g === 0 ? 0 : G[g].initial)) },
   };
   // (forme de l'issue : chaque champ reçoit une fois une valeur de son type final, puis la sienne. Le moteur les tient
   // dès lors pour variables et de type général ; sans cela, la première issue, tard dans la partie (la défaite du joueur
@@ -58,12 +60,17 @@ export function installerLieu(monde, d) {
   const I = monde.etat.lieu.issue;
   I.etat = 'perdu'; I.tic = 0; I.cause = 'objectif'; I.etat = 'enCours'; I.tic = -1; I.cause = null;
   preparerTravail(monde);
+  // les objectifs du J2 (lieux/objectifs.js ; cahier du jalon 2, § 3.10.9) : brecheE et brecheC remis à 0 à l'entrée du
+  // lieu, puis l'état neuf de l'objectif (pic, d0, serie), aucun pour les flocons
+  preparerObjectif(monde, monde.etat.lieu);
 }
 
 // L'objectif déclaré : { type, n, exclus }, sans clé n quand la donnée n'en a pas (les objectifs relie, rivale et tenir
 // du J2, que la tâche 2 évaluera) : une clé de valeur undefined disparaît au passage par JSON et changeait l'empreinte
 // d'un instantané restauré. Sans n, la comparaison progres >= n reste fausse, comme avant.
+// Les objectifs du J2 portent en plus leurs données (gisement, fenêtres, souche, brèche : objectifs.js, declarerObjectif).
 function objectifDeclare(o) {
+  if (o.type !== 'flocons') return declarerObjectif(o);
   const r = { type: o.type, exclus: (o.exclus ?? []).slice() };
   if (o.n !== undefined) r.n = o.n;
   return r;
@@ -74,6 +81,8 @@ function preparerTravail(monde) {
   if (!T.lieuVu || T.lieuVu.length !== monde.N) { T.lieuVu = new Int32Array(monde.N); T.lieuFile = new Int32Array(monde.N); T.lieuGen = new Int32Array(1); }
   const nG = monde.etat.gisements.length;
   if (!T.lieuCompte || T.lieuCompte.length < nG) T.lieuCompte = new Int32Array(nG + 8);
+  // (copie entière de L.gisements.tenu, écrite par l'évaluation, lue par les objectifs du J2 : lieux/objectifs.js)
+  if (!T.lieuTenu || T.lieuTenu.length < nG) { T.lieuTenu = new Int32Array(nG + 8); T.lieuPlein = new Int32Array(nG + 8); }
 }
 
 /** L'étape « objectifs » (posée par installerRegles) : la règle du lieu, si le monde en a un. */
@@ -91,6 +100,8 @@ export function etapeObjectifs(monde) {
   const cs = org.etat.coeurs;
   for (let h = 0; h < cs.length; h++) if (cs[h].provisoire === 0) coeur = 1;
   if (coeur === 0) { perdre(monde, L, 'plusDeCoeur'); return; }
+  // (le pic des cellules d'Azur, à chaque tic : objectif rivale du J2)
+  suivreObjectif(monde, L);
   // 2. objectif
   if (tic % 10 === 0 && L.objectif !== null) evaluer(monde, L, org);
   if (L.issue.etat !== 'enCours') return;
@@ -130,28 +141,40 @@ function evaluer(monde, L, org) {
       vu[j] = gen; file[fin++] = j;
     }
   }
-  const tenu = L.gisements.tenu, exclus = L.objectif.exclus;
+  const tenu = L.gisements.tenu, tenuI = T.lieuTenu, plein = T.lieuPlein, exclus = L.objectif.exclus;
   let progres = 0;
   for (let g = 1; g < nG; g++) {
     // (reste et exclusion sont lus pour chaque flocon, tenu ou non : lus seulement au premier flocon tenu, ils
     // désoptimisaient l'évaluation ce jour-là)
-    const reste = G[g].reste, exclu = exclus.includes(g - 1), t = (compte[g] >= TENU_MIN) & (reste > 0);
+    // (« non vide » : reste > 0, relevé par debits à ce tic dans monde.travail.lieuPlein, en entiers : lu ici dans
+    // G[g].reste, un décimal, il se lisait en boîte tant que l'évaluation, une fois par seconde, restait interprétée)
+    const exclu = exclus.includes(g - 1), t = (compte[g] >= TENU_MIN) & plein[g];
     if (t === 1 && tenu[g] === 0) publier(monde, 'floconTenu', { gisement: g, org: id });
-    tenu[g] = t;
+    tenu[g] = t; tenuI[g] = t;
     progres += t & !exclu;
+  }
+  // les objectifs du J2 (relie, rivale, tenir, ouvrage : objectifs.js) : progrès en millièmes, victoire ou défaite
+  // « objectif manqué » (cause 4)
+  if (L.objectif.type !== 'flocons') {
+    const r = evaluerObjectif(monde, L, org);
+    if (r === 1) gagner(monde, L, id, L.etatObjectif.progres);
+    else if (r === 2) perdre(monde, L, 'objectifManque');
+    return;
   }
   const E = L.etatObjectif;
   if (E.progres !== progres || E.depuis < 0) E.depuis = monde.tic;
   E.progres = progres; E.compte++;
-  if (progres >= L.objectif.n) {
-    publier(monde, 'objectifAtteint', { objectif: L.objectif.type, progres, org: id });
-    publier(monde, 'lieuGagne', { org: id });
-    L.issue.etat = 'gagne'; L.issue.tic = monde.tic; L.issue.cause = 'objectif';
-    // le fait 11 des marques (lieu gagné sans Trancher) se note au tic de la victoire (lot E, evolution/marques.js)
-    evaluerMarques(monde);
-    // un lieu à pioche (La lampe) : la pioche s'ouvre, la logique se met en pause (lot E, evolution/pioche.js)
-    if (monde.etatJ2 !== undefined && monde.etatJ2.lieu.pioche === true) ouvrirPioche(monde);
-  }
+  if (progres >= L.objectif.n) gagner(monde, L, id, progres);
+}
+
+function gagner(monde, L, id, progres) {
+  publier(monde, 'objectifAtteint', { objectif: L.objectif.type, progres, org: id });
+  publier(monde, 'lieuGagne', { org: id });
+  L.issue.etat = 'gagne'; L.issue.tic = monde.tic; L.issue.cause = 'objectif';
+  // le fait 11 des marques (lieu gagné sans Trancher) se note au tic de la victoire (lot E, evolution/marques.js)
+  evaluerMarques(monde);
+  // un lieu à pioche (La lampe) : la pioche s'ouvre, la logique se met en pause (lot E, evolution/pioche.js)
+  if (monde.etatJ2 !== undefined && monde.etatJ2.lieu.pioche === true) ouvrirPioche(monde);
 }
 
 /**
@@ -159,13 +182,15 @@ function evaluer(monde, L, org) {
  * précédente). Le reste est celui que l'étape « gisements » vient de recompter à ce tic (≡ 59 mod 60, donc ≡ 9 mod 10 :
  * recompterGisement, mêmes cellules dans le même ordre, fiche.reste). Appelée à chaque tic, sans rien changer hors des fins
  * de pouls : une fonction appelée une fois par pouls reste interprétée, et l'interpréteur met en boîte chaque nombre à
- * virgule qu'il lit ou calcule (J2-43 b, rien d'alloué par tic).
+ * virgule qu'il lit ou calcule (J2-43 b, rien d'alloué par tic). Relève aussi, à chaque tic, les gisements non vides
+ * (monde.travail.lieuPlein, entiers), que l'évaluation lit.
  */
 function debits(monde, L, fin) {
-  const G = monde.etat.gisements, D = L.gisements, debit = D.debit, resteFin = D.resteFin;
+  const G = monde.etat.gisements, D = L.gisements, debit = D.debit, resteFin = D.resteFin, plein = monde.travail.lieuPlein;
   for (let g = 1; g < G.length; g++) {
     const r = G[g].reste, avant = resteFin[g];
     debit[g] = fin === 1 ? avant - r : debit[g]; resteFin[g] = fin === 1 ? r : avant;
+    plein[g] = r > 0 ? 1 : 0;   // (le gisement non vide, pour l'évaluation de ce tic : evaluer)
   }
 }
 
