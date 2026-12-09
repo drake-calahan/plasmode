@@ -271,6 +271,9 @@ test('projection du Choix 59 : table du § 2.1 sans la vérification, essais jou
 test('score de lieu (§ 2.1) et J2-26, ligne Curiosité (décision 28 b) : 0 publié hors seuil ; entre 1 et 2, au plus 70 %, au moins 2 graines chacune', () => {
   assert.equal(V.scoreLieu({ ticGagne: 3600, avancement: 0.4 }), 1.5);
   assert.equal(V.scoreLieu({ ticGagne: null, avancement: 0.4 }), 0.4);
+  // décision 77 (c) : un lieu non gagné reste sous 1, même à l'avancement 1 (goal() peut rendre 1 sans victoire)
+  assert.equal(V.scoreLieu({ ticGagne: null, avancement: 1 }), 0.999);
+  assert.equal(V.scoreLieu({ ticGagne: null, avancement: 0.9995 }), 0.999);
   const niches = gagnant => {
     const L = [];
     for (let g = 1; g <= 20; g++) for (const c of [0, 1, 2]) {
