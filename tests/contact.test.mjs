@@ -212,6 +212,20 @@ test('J2-01 d : capillaire sous Morsure contre une veine de classe tronc (100 �
   assert.ok(auContact >= 1, `la veine imposée a été au contact pendant ${auContact} tics sur 1 200`);
   const n = pertes.filter(p => p.tic >= t0).reduce((s, p) => s + p.n, 0);
   assert.equal(n, 0, `le tronc a perdu ${n} cellules (cédé ${cede()})`);
+  // (décision 72, défaut 21 : J2-01 d se juge à l'échelle adoptée, et la mutation R = 0 y reste non prise ; d'où ce
+  // témoin, seuil neuf adopté par la décision : la même scène sans veine imposée, bord capillaire contre bord capillaire ;
+  // les cellules du corps 2 sur la même ligne y = 10, de son front au premier contact à x = 54, perdent au moins une
+  // cellule en 20 pouls. Sans lui, « le tronc ne perd aucune cellule » pourrait tenir parce que la morsure ne tue rien.)
+  const t = sceneContact({ graine: 1, morsure: [1, 0], attaque: 1, couloir: true });
+  let xT = Infinity;
+  const ligneT = i => ((i / L) | 0) === 10 && i % L >= xT && i % L <= 54;
+  const pertesT = suivrePertes(t.monde, t.orgs[1], ligneT);
+  while (!touche(t.monde, t.orgs[0])) { avancer(t.monde); t.monde.evenements.length = 0; assert.ok(t.monde.tic < 1200, 'témoin : contact avant 1 200 tics'); }
+  const t0T = t.monde.tic;
+  xT = frontDefense(t.monde, 2);
+  while (t.monde.tic < t0T + 1200) { avancer(t.monde); t.monde.evenements.length = 0; }
+  const nT = pertesT.filter(p => p.tic > t0T).reduce((s, p) => s + p.n, 0);
+  assert.ok(nT >= 1, `témoin sans veine : le bord capillaire de la défenseuse (y = 10, x de ${xT} à 54) a perdu ${nT} cellules en 20 pouls`);
 });
 
 /** Petit monde (acte I) à deux organismes : deux pointes, l'une de chaque, demandent la même cellule libre (10, 5). */
@@ -775,8 +789,16 @@ test('scène contact, décision 68 (b) : l\'option veineFront tient la veine imp
 });
 
 test('décision 68 (c), grille : REGLAGE_CONTACT.mordant vaut 1 (le cahier) ; à mordant 2 la force F_i double (N_j suit, f_ij = 2·F_i/k_i) ; la matière reste exacte', () => {
-  assert.equal(REGLAGE_CONTACT.mordant, 1, 'la règle du cahier en jeu');
+  // (décision 71, essai refondu : le point adopté est écrit dans REGLAGE_CONTACT, mordant 2 compris. Ancien : « mordant
+  // vaut 1 (le cahier) », puis remis à 1 en fin d'essai. Nouveau : mordant vaut celui du point adopté (2), et l'essai rend
+  // à la fin la valeur en jeu ; la force qui double à mordant 2 et la matière exacte sont inchangées. Nom inchangé.)
+  assert.equal(REGLAGE_CONTACT.mordant, 2, 'le point adopté par la décision 71 en jeu');
+  const garde = REGLAGE_CONTACT.mordant;
   try {
+    REGLAGE_CONTACT.mordant = 1;
+    const s1 = miroirContact(), r1 = pressionAttendue(s1.monde, false);
+    etapeContacts(s1.monde);
+    for (let i = 0; i < s1.monde.N; i++) if (r1.k[i] > 0) assert.ok(Math.abs(s1.monde.contactPression[i] - r1.N[i]) <= 1e-12 * (1 + Math.abs(r1.N[i])), `mordant 1, cellule ${i}`);
     REGLAGE_CONTACT.mordant = 2;
     const s = miroirContact(), { N, k } = pressionAttendue(s.monde, false);
     etapeContacts(s.monde);
@@ -791,7 +813,7 @@ test('décision 68 (c), grille : REGLAGE_CONTACT.mordant vaut 1 (le cahier) ; à
       assert.ok(e <= 1e-12, `mordant 2, tic ${monde.tic} : matière ${e}`);
     }
     assert.ok(orgs.some(o => cx(o).cede[0] > 0), 'de la matière cédée');
-  } finally { REGLAGE_CONTACT.mordant = 1; }
+  } finally { REGLAGE_CONTACT.mordant = garde; }
 });
 
 // Décision 66 du cahier du jalon 2 (§ 0.11) : J2-43 b se juge « dans une partie où le monde vit pendant toute la fenêtre
@@ -920,4 +942,12 @@ test('décision 72, défaut 23 : la veine tenue (veineFront) s\'arrête au front
     }
     assert.ok(tenues > 0 && horsCorps > 0, `graine ${graine} : ${tenues} arêtes tenues relevées, ${horsCorps} fronts vus`);
   }
+});
+
+// Décision 71 : aucun point des deux grilles (paroi, puis paroi²) ne tient le rapport 1,5 de J2-02 a ; le meilleur point
+// est adopté quand même : la forme divisée par paroi², au point (r0 0,1, kC 0,667, mordant 2), celui du point 24 de la
+// décision 68 (docs/v2/j2/grille-d71.jsonl, rapport du lot 0a). CONTACT garde les constantes du cahier.
+test('décision 71 : le point adopté est en jeu — REGLAGE_CONTACT = { r0 0,1, kC 0,667, force 0, mordant 2, paroiPerte 2 } ; CONTACT garde les constantes du cahier', () => {
+  assert.deepEqual({ ...REGLAGE_CONTACT }, { r0: 0.1, kC: 0.667, force: 0, mordant: 2, paroiPerte: 2 });
+  assert.deepEqual({ ...CONTACT }, { gamma: 0.25, gammaM: 2, phiM: 0.3, r0: 1, kC: 0.1 });
 });
