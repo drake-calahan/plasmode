@@ -289,8 +289,8 @@ test('§ 5.8, observateur (champ 26) : points, niveau, annonces (cible, zone, se
   const o = G.observateur(monde);
   assert.deepEqual([o.points, o.niveau, o.plafond, o.finRonde, o.vigilance], [7, 1, 12, 1799, 8]);
   assert.deepEqual(o.annonces, [
-    { genre: 'laborantin', tAnnonce: 1799, tEffet: 3599, fin: 4199, cible: 12, secteurs: [2, 3], cx: 14, cy: 7, zone: [], etat: 1, decompte: -2 },
-    { genre: 'scalpel', tAnnonce: 1799, tEffet: 3599, fin: 3599, cible: 4, secteurs: [], cx: 17, cy: 7, zone: [[16, 7], [17, 7], [18, 7]], etat: 2, decompte: -2 },
+    { genre: 'lampe', tAnnonce: 1799, tEffet: 3599, fin: 4199, cible: 12, secteurs: [2, 3], cx: 14, cy: 7, zone: [], etat: 1, decompte: 0 },
+    { genre: 'prelevement', tAnnonce: 1799, tEffet: 3599, fin: 3599, cible: 4, secteurs: [], cx: 17, cy: 7, zone: [[16, 7], [17, 7], [18, 7]], etat: 2, decompte: 0 },
   ]);
   assert.deepEqual(o.extraction, [{ numero: 0, extraction: 33.5 }]);
   assert.deepEqual(o.lampe, { cellules: 3, fin: 4199 });
@@ -316,8 +316,8 @@ test('§ 5.8, rivales (champs 23 à 25) : Humeur, cellules et trésor ; épingle
   assert.equal(r.length, 1);
   assert.deepEqual(r[0], {
     org: 2, souche: 2, humeur: -3, cellules: 3, tresor: 2.5, vivant: true, epargnee: true, aMerci: true,
-    pulsions: [1.5, 2.25, -0.5, 4, 0.75], action: { genre: 4, x: 3, y: 7 }, U: 12.5, prix: 3,
-    epingles: [{ genre: 2, x: 20, y: 7, cible: 0, tEffet: -1, decompte: -1 }, { genre: 4, x: 3, y: 7, cible: 1, tEffet: 700, decompte: 100 }],
+    pulsions: [1.5, 2.25, -0.5, 4, 0.75], action: { genre: 'morsure', x: 3, y: 7 }, U: 12.5, prix: 3,
+    epingles: [{ genre: 'appel', x: 20, y: 7, cible: 0, tEffet: -1, decompte: -1 }, { genre: 'morsure', x: 3, y: 7, cible: 1, tEffet: 700, decompte: 100 }],
   });
   L.fin = 600;
   assert.equal(G.rivales(monde)[0].aMerci, false, 'merci finie');
