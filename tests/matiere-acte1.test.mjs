@@ -320,3 +320,32 @@ test('J2-13 : correction par corps — au tic qui suit un prélèvement du scalp
   monde.tic = 25;
   transportSansFuite(monde, a, 'scalpel au tic 24');
 });
+
+// Correction après la contre-épreuve du lot corps (défaut 6) : « De même au tic qui suit […] une mort par contact »
+// (J2-13). Un organisme de souche 2 (Azur) borde la queue du joueur en (16..18, 14) et (16..18, 16), son livre plein sur
+// ces cellules ; les trois cellules de la queue en (16..18, 15) sont maigres. Le pas de contact du tic 21 (étape 11,
+// tic ≡ 1, contact.js) les tue : le corps du joueur est en deux parts ; le transport du tic 22 ne déplace aucune matière de
+// l'une à l'autre.
+test('J2-13 : correction par corps — au tic qui suit une mort par contact, le transport ne déplace aucune matière entre les deux parts', () => {
+  const { monde, a, ix } = sceneSansPerte();
+  const b = CORPS.creerCorps(monde, { nom: 'azur', surcharges: { entretien: [0], entretienVeine: [0], perte: [0], coutPompe: 0 } });
+  b.etatJ2.souche = 2;
+  for (const y of [14, 16]) for (const x of [16, 17, 18]) { const i = ix(x, y); CORPS.naitre(monde, b, i, 1); monde.phi[0][i] = 0.6; b.livre[i] = 3; }
+  for (const x of [16, 17, 18]) monde.m[ix(x, 15)] = 0.09;
+  assert.equal(parts(monde, a).length, 1, 'un seul corps avant le contact');
+  monde.tic = 21;
+  const pas = monde.etapes.find(e => e.nom === 'contacts');
+  assert.ok(pas && pas.periode === 10 && pas.phase === 1, 'le pas de contact tombe au tic ≡ 1');
+  const mortes0 = a.etatJ2.contact.mortes;
+  pas.fonction(monde);
+  assert.ok(a.etatJ2.contact.mortes - mortes0 >= 1, `des cellules du joueur sont mortes par contact (${a.etatJ2.contact.mortes - mortes0})`);
+  assert.equal(monde.proprio[ix(17, 15)], 0, 'la queue est tranchée par le contact');
+  // (l'attaquante se retire ensuite — ses cellules meurent, leur matière au sol, hors des parts du joueur — pour que le
+  // transport du tic 22 n'ait aucun flux propre de contact, le puits du contact κ ; la correction seule est jugée)
+  for (const y of [14, 16]) for (const x of [16, 17, 18]) if (monde.proprio[ix(x, y)] === b.id) CORPS.mourir(monde, b, ix(x, y));
+  // (et le sol que le contact a laissé sous les cellules du joueur — la moitié « combat » — est ôté, comme dans la scène
+  // sans perte, qui n'a pas de sol sous le joueur : sans quoi l'extraction, flux propre d'une part, la changerait)
+  for (let q = 0; q < a.n; q++) monde.reserve[0][a.liste[q]] = 0;
+  monde.tic = 22;
+  transportSansFuite(monde, a, 'mort par contact au tic 21');
+});
