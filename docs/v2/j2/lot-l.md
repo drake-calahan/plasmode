@@ -1625,4 +1625,48 @@ journaux-j2.test.mjs 6 sur 6.
 ### Échelle (décision 84 b)
 
 Copie du dépôt à l'instant du lancement (scratchpad/echelle84), seule sur la machine, trois processus par variante ;
-essais publiés en docs/v2/j2/verif-lampe-d84-eNN.jsonl. Résultat ci-dessous quand elle finit.
+essais publiés en docs/v2/j2/verif-lampe-d84-e01.jsonl à -e06.jsonl et verif-lampe-d84-echelle.log.
+
+| Essai | Donnée | J2-38 | (a) | (b) | J2-15 | Heures-cœur |
+|---|---|---|---|---|---|---|
+| 1 | données de base, richesse10 de F6 20 | 17 | 17 | 0 (révélé 4) | −1,7 % bas | 0,103 |
+| 2 à 6 | richesse10 de F6 21 à 25 (levier 2 bis) | 17 | 17 | 0 | −1,7 % bas | 0,095 à 0,109 |
+
+Issues identiques d'un essai à l'autre : F6 n'est jamais atteint, sa richesse ne change rien. J2-33 privé, (c),
+« Quand avancer » tiennent. Fin : échec, levier 2 bis épuisé ; le levier 3 ne joue pas ((c) tient). Projection du Choix 59
+à 32,5 heures-cœur, coût par partie 4,0 à 5,0 s (garde-fou 82 c jamais déclenché).
+
+### Sondes de la règle de la lampe (décision 84 c)
+
+Copies jetables du dépôt (scratchpad : `essai-fu.sh`, `essai-kl.sh`, `essai-preavis.sh`, `essai-cible.sh`,
+`essai-ckl.sh`, `essai-live.sh`, `essai-rendre.sh`), Scripté complet, graines 1 à 20, une règle à la fois.
+
+| Lampe | J2-38 sur 20 (graines 1 à 10) | J2-15 moyen (min, max) |
+|---|---|---|
+| écrite : entretien × 4, octants de l'annonce | 17 (10) | −1,7 % (−29 %, +7 %) |
+| entretien × 8 | 16 | −0,3 % |
+| entretien × 16 | 16 | 0,4 % |
+| paire d'octants choisie à la chute (cœur de l'annonce) | 16 (10) | 0,4 % |
+| la même, centre au cœur de la chute | 16 (10) | 0,6 % |
+| la même, entretien × 16 | 15 (10) | 3,0 % |
+| la même, entretien × 25,5 | 14 (9) | 2,3 % |
+| absorption coupée sous la lampe | 16 | 0,5 % |
+| absorption × 0,5 | 16 | −0,1 % |
+| préavis 300 tics | non probant : la chute ne se lit qu'en fin de ronde, aucune lampe ne tombe | |
+| absorption coupée, octants choisis à la chute, centre de la chute | 13 (7) | 12,5 % |
+| absorption coupée, octants choisis à la chute, centre de l'annonce | 15 (8) | 11,1 % |
+| **absorption coupée, octants qui suivent la ronde en cours (centre de l'annonce)** | **14 (7)** | **9,8 % (−14 %, +34 %)** |
+| la même, Scripté qui rappelle à chaque changement de secteurs | 9 (5) | 13,4 % |
+| la même, Scripté qui rend les structures éclairées | 10 (6) | 6,3 % (branches faussées par les Rétracter rejoués) |
+
+Lecture : l'entretien des 25 à 50 cellules éclairées pèse moins de 1 % du revenu d'une ronde (300 à 400 S), même
+multiplié par 25, et le Scripté a quitté les secteurs annoncés quand la lampe tombe. Seule une lampe qui affame mord ;
+elle coûte alors au Scripté 2 à 3 graines sur 10, et ni rappeler plus souvent ni Rétracter ne le rattrape.
+
+Contre-épreuve de J2-38 sur la lampe écrite, par le harnais du dépôt (`jouerScripte`, tools/automates/scriptes.mjs, autre
+chemin que verif-lampe.mjs) : graines 1 à 10 gagnées aux tics 5 780, 5 500, 5 060, 5 030, 4 890, 4 870, 4 800, 5 760,
+5 130 et 5 240, les mêmes que la vérification.
+
+Décision 85 (cahier, § 0.20) : La lampe est jouable au sens de J2-38 sans son défi ; J2-15, (a), (b) et J2-38 sur 20
+graines entrent à la dette nommée ; la lampe qui affame est publiée comme candidate, non adoptée, pour la passe de
+conception de l'acte I (au plus tard au J3). Suite : Premier contact.
