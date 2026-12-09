@@ -236,3 +236,120 @@ Commandes : copie extraite du commit (`git archive <sha> | tar -x`), puis, par t
    fait ici (hors de la tâche).
 4. **r0 et kC des données des rivales**, que plus rien ne lit dans l'estimateur : proposition, les garder (ce sont les
    constantes du cahier, et l'essai « J2-01 : les constantes du contact sont celles du cahier » garde leur jumeau CONTACT).
+
+## Tâche 1 (09/12) : données et chargeur (§ 7.7, tâche 1)
+
+Point de départ : j2 à 0fa6600 (fin de la tâche 0). Portée : la tâche 1 du § 7.7 seule ; les JSON du § 4, notions.json,
+le chargeur (sansTache, brèche, décisions 61, 42 a et 47) ; critère porté : J2-50.
+
+### Ce qui est fait
+
+| Point | État | Commit |
+|---|---|---|
+| Essais d'abord (tests/donnees-lieux.test.mjs, 18 essais) | vus en échec, commis avant le code | 1fb3eb8 |
+| detour.json, contact.json, lampe.json, ajouts à eveil.json, notions.json | **fait** | 5ce94b8 |
+| Chargeur : murs (boîte, rectangles, anneaux hors des brèches), sansTache, rivales, plafondActeI (42 a), état du lieu (47, 61), observateur (61) | **fait** | 5ce94b8 |
+| Décision 61 : Traiter par une rivale suit les actes du lieu | **fait** | 5ce94b8 |
+| Décision 61 : 4 lignes de merci | **déjà vrai** (MERCIS_MAX = ME_LIGNES = 4), gardé par un essai | 5ce94b8 |
+| Décision 61 : colonnes 0 à 5 du champ 29 écrites par trame.js | **fait** | 5ce94b8 |
+| Décision 61 : pouls de J2-25 | **confirmé existant** : `poulsTire(graine) = 5 + (hash32(graine, 25) % 45)` dans tools/apercus.mjs ; rien n'est changé | aucun |
+
+### Fichiers et API
+
+- `src/logique/lieux/detour.json`, `contact.json`, `lampe.json` (neufs) : le JSON du cahier (§ 4.3, § 4.4, § 4.5), plus
+  `"plafondActeI": 15`. La lampe : F6 en (10, 43), 108 S par cellule, 1 404 S, sansTache ; F1, F2, F4, F5 aux valeurs de
+  la révision 3.
+- `src/logique/lieux/eveil.json` : ajouts `rang 0, plafondActeI 15, aides [], lentilles ["flux"], marquesOffertes [],
+  pioche false` (ni `actes` ni `longueurCible10` : les valeurs par défaut de l'état sont celles d'Éveil).
+- `src/logique/lieux/notions.json` (neuf) : `{ lieux: [{ nom, neuves, aides, necessite: {notion: phrase}, criteres:
+  {notion: [critères]}, regles: {notion: champ du lieu} }] }`. Neuves : eveil appel ; detour cran, poussee (aide rendre) ;
+  contact coupe, morsure, traiter ; lampe curiosite (aide garde).
+- `src/logique/lieux/charger.js` : `export function verifierNotions(table)` (refuse plus de 3 neuves par lieu, une phrase,
+  un critère ou une règle manquants, une règle qui ne nomme pas un champ du lieu, une notion qui se referme ou déjà
+  ouverte) ; `verifierLieu` valide en plus aides, actes, rectangles, anneaux, brèches, rang, marquesOffertes,
+  longueurCible10, pioche, rivales, sansTache ; `chargerLieu` ouvre notions ∪ aides, rastérise les murs avant les
+  gisements, pose `etatJ2.sansTache[numero + 1] = 1`, passe `{ plafondActeI }` à creerCorps, pose les rivales (goutte,
+  cœur, 2 jetons, génome sauvage, révélation), copie rang, actes, brèche, pioche, marquesOffertes et longueurCible10 dans
+  `monde.etatJ2.lieu`, appelle `configurerObservateur(monde, d.observateur ?? null, { vigilanceDepart, refLieu })`.
+- `src/logique/corps.js` : `etatJ2.lieu` par défaut `{ rang 0, actes ['devorer', 'epargner'], breche null, pioche false,
+  marquesOffertes [], longueurCible10 35 }`.
+- `src/logique/traiter.js` : `export function acteOuvert(monde, acte)` (une liste vide ouvre les deux actes, comme avant).
+- `src/logique/rivales/rivale.js` : le sort annoncé suit les actes ouverts ; l'Épargner d'une rivale à l'échéance est
+  refusé (« notion fermée ») si l'acte est fermé.
+- `src/logique/trame.js` : champ 29, colonnes 0 à 5 = `S[E_TB + M.{cout, longueur, detour, fragilite, dependanceCoeur,
+  maillage}]`, −1 avant la première passe ; docs/v2/trame.md le dit.
+- `src/logique/lieux/regle.js` : l'objectif déclaré ne porte plus de clé `n` de valeur undefined (voir Écarts, 1).
+
+Aucun état neuf hors de `etatJ2.lieu` (déclaré, à sa valeur de chargement pour Éveil) ; aucune allocation par tic
+ajoutée (les colonnes sont écrites dans le Float32Array de la trame).
+
+### Essais vus en échec
+
+À 1fb3eb8 (essais seuls) : le fichier tombe à l'import (« does not provide an export named 'verifierNotions' »). Avec un
+`verifierNotions` vide ajouté dans une copie jetable : **16 échecs sur 18** ; restent verts l'essai 13 (neutralité de
+l'empreinte d'Éveil, un garde) et l'essai 16 (4 lignes de merci, déjà vrai). Commande : `nice -n 19 node --test
+tests/donnees-lieux.test.mjs`.
+
+Après (5ce94b8) : **18 sur 18**, 10 s sous charge (charge 4,64).
+
+Mutations (copie jetable de 5ce94b8, une à la fois, même commande) : toutes prises.
+
+| Mutation | Essai qui tombe |
+|---|---|
+| trame.js sans trois des six colonnes | 18 (colonnes 0 à 5) |
+| rivale.js d'avant | 17 (Traiter d'une rivale) |
+| regle.js d'avant (clé n undefined) | 15 (instantané par JSON) |
+| charger.js sans sansTache | 11 (La lampe) |
+| charger.js sans plafondActeI | 10 (plafond de l'acte I) |
+| charger.js sans copie des actes | 12 (état du lieu copié) |
+
+### Critères
+
+| Critère | Valeur | Intervalle | Charge | Commande |
+|---|---|---|---|---|
+| J2-50 : au plus 3 notions neuves par lieu, phrase, critère, règle existante | 1, 2, 3, 1 neuves ; refus d'une 4e, d'une phrase manquante, d'une notion qui se referme | ≤ 3 | — | essais 1 à 4 |
+| J2-50 : notions ouvertes cumulées | eveil 1, detour 3 (+ rendre), contact 6 (+ rendre), lampe 7 (+ rendre, garde) | égal à la table | — | essai 3 |
+| Matière, 300 tics par lieu | écart ≤ 1e-12 | 1e-12 | — | essai 15 |
+| Déterminisme et reprise (instantané par JSON, copierEtat) | empreintes égales | égalité | — | essai 15 |
+| Empreinte d'Éveil | inchangée (journal j1-01-g1 rejoue) | égalité | — | essai 13 |
+| Colonnes 0 à 5 du champ 29 | égales au tableau de bord, 5 mesures définies à 1 200 tics (journal j1-01-g1) | ≥ 3 définies | — | essai 18 |
+
+### npm test et npm run verifier
+
+Même méthode que la tâche 0, en 16 tranches (`nice -n 19 node --test --test-reporter=tap`).
+
+- **Avant** (0fa6600, sous charge, de 0,33 à 4,40) : **1 180 essais, 1 174 réussis, 6 échecs**, 0 sauté. Durées de 9 à
+  170 s, toutes sous 3 minutes.
+- **Après** (5ce94b8, sous charge, de 1,35 à 3,60) : **1 198 essais, 1 192 réussis, 6 échecs**, 0 sauté. Durées de 11 à
+  161 s. Les 18 essais de plus sont ceux de tests/donnees-lieux.test.mjs.
+- Liste des échecs **identique** (`diff` vide) : les 6 de la dette (coupe de tronc contournée, coupe d'une vraie boucle,
+  exploration clairsemée, famine graines 1 à 5, famine graines 1 à 20, trésor à deux nutriments).
+
+`npm run verifier` (après) : « vérification : 166 fichiers, syntaxe correcte ».
+
+### Écarts
+
+1. **regle.js touché** (hors de la liste de la tâche) : `installerLieu` copiait `n: o.n`, undefined pour les objectifs
+   relie, rivale et tenir ; JSON retire cette clé, et l'empreinte d'un instantané restauré changeait (detour :
+   2937296055 au lieu de 1177675666). La clé n'est plus écrite sans valeur ; la comparaison `progres >= n` reste fausse
+   comme avant. L'empreinte d'Éveil ne bouge pas (les clés sont triées).
+2. **Montage de l'essai 18 changé après son commit** : sans commande, Éveil ne définit qu'une mesure à 1 200 tics ; il
+   rejoue le journal j1-01-g1. Le seuil (3 mesures) n'a pas changé.
+3. Les objectifs relie, rivale et tenir ne sont que chargés : leur évaluation est la tâche 2.
+
+### Au directeur
+
+1. **Aides** : ouvertes comme notions (monde.notions = notions ∪ aides). Proposition : garder.
+2. **Notions d'une rivale** : seulement validées comme sous-ensemble des notions du lieu, sans état par organisme.
+   Proposition : garder jusqu'à ce qu'une rivale ait besoin d'une notion que le joueur n'a pas.
+3. **Rivales** : curiositeDepart s'applique aussi à elles ; jetons forcés à 2 ; génome sauvage seul (un autre est
+   refusé). Proposition : garder, le cahier ne donnant rien d'autre.
+4. **Sort d'une rivale sous un acte fermé** : l'autre acte s'il est ouvert, aucun sort si les deux sont fermés.
+   Proposition : garder.
+5. **« Liste vide = les deux actes »** gardée (traiter.js) ; detour.json porte `actes: []`, donc les deux actes y sont
+   ouverts, alors que traiter n'y est pas ouvert. Proposition : sans effet tant que traiter est fermé ; sinon, lire []
+   comme « aucun acte » à la tâche où Traiter entre au Détour.
+6. **Format de notions.json** (criteres et regles à côté de necessite). Proposition : garder.
+7. **−1 pour une mesure indéfinie** au champ 29 : lentilles.js (Number.isFinite) afficherait −1 pour la Fragilité.
+   Proposition : que le lot I lise −1 comme « indéfini ».
+8. **F4 et F5 à 7 S par cellule** : ne se règlent pas par pas entiers de 10 %. Proposition : le traiter à la tâche 7.
