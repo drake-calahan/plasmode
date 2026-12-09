@@ -49,9 +49,13 @@ export const EGALITE_NAISSANCE = 1e-12;
 // (mordant, décision 68 du cahier du jalon 2 : le facteur de F_i = livre_i/(10·dt) × mordant du § 3.10.1, 1 au cahier ;
 // la grille l'étend jusqu'à 10)
 // (paroiPerte, décision 71 du cahier du jalon 2, § 0.13 : l'exposant de la paroi qui divise la perte, Δm_j = min(m_j ;
-// kC·max(0 ; N_j − R_j)/paroi_j^paroiPerte), et l'affichage qui la suit ; 1 en jeu, la forme adoptée ; 2, son repli
-// paroi² ; 0, la forme d'avant, gardée pour rejouer les grilles des décisions 55 et 68)
-export const REGLAGE_CONTACT = { r0: CONTACT.r0, kC: CONTACT.kC, force: 0, mordant: 1, paroiPerte: 1 };
+// kC·max(0 ; N_j − R_j)/paroi_j^paroiPerte), et l'affichage qui la suit ; 1, la forme de la décision ; 2, son repli
+// paroi² ; 0, la forme d'avant, gardée pour rejouer les grilles des décisions 55 et 68.)
+// Point adopté (décision 71, docs/v2/j2/grille-d71.jsonl ; raison au § 3.12 de docs/v2/modele.md) : aucun point des deux
+// grilles ne tient le rapport 1,5 de J2-02 a ; le meilleur est adopté quand même, la forme divisée par paroi², r0 = 0,1,
+// kC = 0,667, mordant 2 (le point 24 de la décision 68), où J2-01 a à f tiennent tous et J2-02 a perce 20 graines sur 20
+// à parois égales (7,38 pouls) ; le rapport (1,06 pour 1,5) entre à la dette nommée. CONTACT garde le cahier.
+export const REGLAGE_CONTACT = { r0: 0.1, kC: 0.667, force: 0, mordant: 2, paroiPerte: 2 };
 const PAS_TOUCHEE = 6;
 
 /** Les règles du contact jouent-elles dans ce monde ? (un lieu ou une scène du J2, deux organismes au moins) */
