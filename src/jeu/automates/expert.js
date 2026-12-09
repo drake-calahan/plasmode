@@ -55,7 +55,7 @@
 
 import { soumettreAutomate, etatPartie } from '../partie.js';
 import { estimerAvancement } from '../../logique/lieux/objectifs.js';
-import { estimerCandidat, nouveauCandidat, distanceRivale, G_V, G_E, G_P, G_R, G_F, GENRE_CRAN } from '../../logique/rivales/estimateurs.js';
+import { estimerCandidat, preparerEstimateurs, invaliderEstimateurs, nouveauCandidat, distanceRivale, G_V, G_E, G_P, G_R, G_F, GENRE_CRAN } from '../../logique/rivales/estimateurs.js';
 import { DONNEES_RIVALES } from '../../logique/rivales/donnees.js';
 import { GENRES_INTENTION } from '../../logique/trame-format.js';
 import { notionOuverte, COMMANDES } from '../../logique/commandes.js';
@@ -367,6 +367,13 @@ export function evaluerExpert(monde, o, options = {}) {
   if (!org || org.n === 0) return liste;
   const lieu = opt.objectif !== null ? { objectif: opt.objectif } : null;
   const base = estimerAvancement(lieu, monde, null, H);
+  // d_r calculée une fois pour la décision (session des estimateurs : le monde ne change pas pendant elle), fermée à la fin
+  preparerEstimateurs(monde, o);
+  try { evaluerListe(monde, o, org, liste, lieu, base, H, s); } finally { invaliderEstimateurs(monde); }
+  return liste;
+}
+
+function evaluerListe(monde, o, org, liste, lieu, base, H, s) {
   for (const c of liste) {
     if (c.commande === null) continue;
     let dR = 0, dE = 0, prix = 0, jouable = true;
@@ -397,7 +404,6 @@ export function evaluerExpert(monde, o, options = {}) {
     c.dR = s * dR; c.dE = s * dE; c.prix = s * prix;
     c.V = c.force ? Infinity : C.poidsAvancement * c.dA + c.dR - c.dE - c.prix;
   }
-  return liste;
 }
 
 // R_iso = 10 × le débit des Ponts de o qui isolent un gisement (comme les rivales, rivale.js)

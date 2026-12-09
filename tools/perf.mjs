@@ -21,6 +21,10 @@
 //   node tools/perf.mjs --trame [--cellules 7000] [--executions 3] [--appels 3000]   (J1-13c : remplir une trame)
 //   node tools/perf.mjs --regles [--temoin /tmp/temoin-j0]   (coût de chaque étape du tic, mesurée et témoin, alternés)
 //   node tools/perf.mjs --distances [--sources 2000]   (distances du § 0 à b = 0,15 par source : bornée à 60, complète)
+//   node tools/perf.mjs --expert azur|joueur [--decisions 100] [--executions 3]   (J2-43 g : une décision de l'expert sur la
+//     scène dessinée de --rivale)
+//   node tools/perf.mjs --expert contact|duelMiroir [--tics n] [--executions 3]   (J2-43 g : les décisions de l'expert dans
+//     une partie de Premier contact ou de duelMiroir, par tranche de 1 000 cellules)
 //   node tools/perf.mjs --rivale [--decisions 300] [--executions 3]   (J2-12 g : une décision d'Azur de 5 000 cellules au
 //       contact d'un joueur de 2 000 cellules, K = 2, au moins 10 Ponts visibles, structures à jour ; lot R)
 //   node tools/perf.mjs --copie [--graine 1] [--tics 4800] [--executions 3]   (§ 3.8 : copierEtat à Éveil, scripté d'Éveil,
@@ -313,12 +317,14 @@ for (let a = 0; a < args.length; a++) {
   else if (v === '--appels') o.appels = Number(suite());
   else if (v === '--sources') o.sources = Number(suite());
   else if (v === '--rivale') o.rivale = true;
+  else if (v === '--expert') { o.expert = suite(); if (o.expert === 'azur' || o.expert === 'joueur') o.rivale = true; }
   else if (v === '--decisions') o.decisions = Number(suite());
   else throw new Error(`perf : option inconnue ${v}`);
 }
 const params = Object.keys(o.surcharges).length ? ', paramètres ' + JSON.stringify(o.surcharges) : '';
 
 if (o.rivale) await mesurerRivale(o);
+else if (o.expert) await mesurerExpertPartie(o);
 else if (o.lieu || (o.sceneDonnee && ['contact', 'duelMiroir'].includes(o.scene))) await mesurerPartieJ2(o);
 else if (o.combiner) {
   const { readFileSync } = await import('node:fs');
@@ -423,6 +429,7 @@ async function mesurerRivale(o) {
   const vus = ponts.filter(s => A.revele[s.cellules[s.nCellules >> 1]] === 1).length;
   const s = new Int32Array(8), execs = [];
   const remettre = () => { A.etat.intentions.length = 0; for (const j of A.etat.jetons) { j.etat = 0; j.fin = -1; j.x = -1; j.y = -1; j.type = 0; } for (const t of A.etatJ2.telegraphes) { t.genre = 0; t.tEffet = -1; } };
+  if (o.expert) return mesurerExpertDessine(o, monde, o.expert === 'azur' ? A : J, A, J, ponts.length, vus);
   const ch0 = charge(), c0 = chargeMoyenne();
   for (let e = 0; e < E; e++) {
     const dur = new Float64Array(N0 - 50);
@@ -440,6 +447,69 @@ async function mesurerRivale(o) {
   console.log(JSON.stringify({ mesure: 'décision de rivale (J2-12 g)', protocole: 'D10 : médiane des exécutions par décision, puis moyenne, p99 et pire', azur: A.n, joueur: J.n, K: monde.K, pontsJoueur: ponts.length, pontsVus: vus,
     candidats: n, parGenre: genres, executions: E, decisions: N0 - 50, moyenneMs: +st.moyenne.toFixed(4), p99Ms: +st.p99.toFixed(4), pireMs: +st.pire.toFixed(4),
     valide, sousCharge: !valide, tenu: valide && st.pire <= 1, charge: [ch0, charge()] }));
+}
+
+// ------------------------------------------------- jalon 2 : coût d'une décision de l'expert (J2-43 g, lot L, tâche 4)
+// La scène dessinée de --rivale (Azur 5 000 cellules au contact d'un joueur de 2 000 cellules, 22 Ponts), l'expert jouant
+// Azur (--expert azur : Morsures, coupes des Ponts vus, Appels) ou le joueur (--expert joueur). Même protocole D10 : la même
+// suite de `decisions` décisions (100 par défaut ; les 10 premières de chaque exécution non comptées : chauffe), jouée
+// `executions` fois, médiane par décision, puis moyenne, p99 et pire. La décision ne change pas le monde (état neuf) ; le
+// tic avance de 60 entre deux décisions.
+async function mesurerExpertDessine(o, monde, org, A, J, nPonts, vus) {
+  const { deciderExpert, evaluerExpert } = await import('../src/jeu/automates/expert.js');
+  const N0 = o.decisions || 100, E = o.executions || 3, CH = 10, execs = [];
+  const ch0 = charge(), c0 = chargeMoyenne();
+  for (let e = 0; e < E; e++) {
+    const dur = new Float64Array(N0 - CH);
+    for (let d = 0; d < N0; d++) {
+      monde.tic = 600 + 60 * d;
+      const t0 = performance.now(); deciderExpert(monde, org.id); const t1 = performance.now();
+      if (d >= CH) dur[d - CH] = t1 - t0;
+    }
+    execs.push(dur);
+  }
+  const c1 = chargeMoyenne(), st = statsTics(medianes(execs)), valide = Math.max(c0, c1) <= 1.5;
+  const liste = evaluerExpert(monde, org.id), parCode = {};
+  for (const k of liste) parCode[k.code] = (parCode[k.code] || 0) + 1;
+  console.log(JSON.stringify({ mesure: "décision de l'expert (J2-43 g), scène dessinée", protocole: 'D10 : médiane des exécutions par décision, puis moyenne, p99 et pire',
+    expertJoue: org === A ? 'azur' : 'joueur', cellules: org.n, azur: A.n, joueur: J.n, K: monde.K, pontsJoueur: nPonts, pontsVus: vus, candidats: liste.length, parCode,
+    executions: E, decisions: N0 - CH, moyenneMs: +st.moyenne.toFixed(4), p99Ms: +st.p99.toFixed(4), pireMs: +st.pire.toFixed(4),
+    valide, sousCharge: !valide, charge: [ch0, charge()] }));
+}
+
+// L'expert dans une partie (J2-43 g) : --expert contact (le lieu Premier contact) ou --expert duelMiroir (la scène, objectif
+// duel) ; l'expert joue l'organisme 1 et soumet ses commandes ; chaque décision (une par pouls) est chronométrée, avec la
+// taille du corps de l'organisme 1 à ce moment. `executions` parties (3), médiane par décision, puis moyenne, p99, pire, par
+// tranche de 1 000 cellules.
+async function mesurerExpertPartie(o) {
+  const { creerPartie, avancerPartie, mondeDe, soumettreAutomate } = await import('../src/jeu/partie.js');
+  const { deciderExpert } = await import('../src/jeu/automates/expert.js');
+  const duel = o.expert === 'duelMiroir';
+  const source = duel ? { scene: 'duelMiroir', nourri: true } : await lieuDe(o.expert);
+  const duree = o.tics ?? (duel ? 6000 : source.fin), E = o.executions || 3, options = duel ? { objectif: { type: 'duel' } } : {};
+  const ch0 = charge(), c0 = chargeMoyenne(), execs = [];
+  let tailles = null, candidats = 0;
+  for (let e = 0; e < E; e++) {
+    const P = creerPartie(source, { graine: o.graine }), monde = mondeDe(P), d = [], n = [];
+    for (let t = 0; t < duree; t++) {
+      avancerPartie(P, 1, { auDela: true });
+      if (monde.tic % 60 !== 0) continue;
+      const org = monde.organismes[1]; if (!org || org.n === 0) break;
+      const t0 = performance.now(); const c = deciderExpert(monde, 1, options); const t1 = performance.now();
+      d.push(t1 - t0); n.push(org.n);
+      if (c !== null) soumettreAutomate(P, 1, c);
+    }
+    execs.push(d); if (tailles === null || n.length < tailles.length) tailles = n;
+    void candidats;
+  }
+  const m = Math.min(...execs.map(x => x.length)), med = medianes(execs.map(x => x.slice(0, m))), st = statsTics(med), c1 = chargeMoyenne();
+  const tranches = {};
+  for (let k = 0; k < m; k++) { const b = Math.floor(tailles[k] / 1000) * 1000; (tranches[b] ??= []).push(med[k]); }
+  const parTranche = Object.fromEntries(Object.entries(tranches).map(([b, l]) => [b, { decisions: l.length, ...Object.fromEntries(Object.entries(statsTics(l)).map(([k, v]) => [k + 'Ms', +v.toFixed(4)])) }]));
+  const valide = Math.max(c0, c1) <= 1.5;
+  console.log(JSON.stringify({ mesure: "décision de l'expert (J2-43 g), partie", partie: o.expert, graine: o.graine, tics: duree, executions: E, decisions: m,
+    cellulesMin: Math.min(...tailles.slice(0, m)), cellulesMax: Math.max(...tailles.slice(0, m)), moyenneMs: +st.moyenne.toFixed(4), p99Ms: +st.p99.toFixed(4), pireMs: +st.pire.toFixed(4),
+    parTranche, valide, sousCharge: !valide, charge: [ch0, charge()] }));
 }
 
 // ---------------------------------------------------------------- jalon 2 : le tic complet d'une partie (J2-43 a)
