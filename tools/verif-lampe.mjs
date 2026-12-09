@@ -377,6 +377,8 @@ export function prochainEssai(essais, { projection = 0 } = {}) {
   if (enVigilance) return { action: 'directeur', raison: `${autres.join(', ')} manque pendant la Vigilance` };
   if (enPlace) {
     if (autres.length === 1 && autres[0] === 'c') return placeSuivante(essais);
+    // décision 76 : à une place neuve, (b) encore (avec J2-38 ou (c)) → la place suivante
+    if (autres.includes('b') && autres.every(k => k === 'b' || k === 'c' || k === 'j238')) return placeSuivante(essais);
     return { action: 'directeur', raison: `${autres.join(', ')} manque à une place neuve de F6` };
   }
   const sansC = autres.filter(k => k !== 'c'), baisse = sansC.filter(k => BAISSE.includes(k)), hausse = sansC.filter(k => HAUSSE.includes(k));
@@ -391,11 +393,9 @@ export function prochainEssai(essais, { projection = 0 } = {}) {
     return { action: 'directeur', raison: `les leviers se contredisent : ${baisse.join(', ')} à la baisse, ${hausse.join(', ')} à la hausse` };
   }
   if (hausse.length > 0) {
-    if (essais.length === 1) return { action: 'echec', raison: `${hausse.join(', ')} manque au premier essai : la hausse est impossible` };
-    if (fin1) return { action: 'echec', raison: 'le levier 1 a pris fin' };
-    if (d.richesseF6 !== DONNEES_BASE.richesseF6 || d.pasQuantite !== 0) return { action: 'echec', raison: `${hausse.join(', ')} manque après les leviers 2 ou 2 bis` };
-    if (d.richesse10 >= 15) return { action: 'echec', raison: 'richesse10 déjà à 15' };
-    return essai('1', { ...d, richesse10: d.richesse10 + 1 }, `${hausse.join(', ')} manque : richesse10 ${d.richesse10 + 1}`);
+    const r = hausseSuivante(essais, d, hausse, fin1, essai);
+    // décision 76 : le levier 3 (place de F6) s'ouvre aussi pour (b), avant l'échec publié
+    return r.action === 'echec' && hausse.includes('b') ? placeSuivante(essais) : r;
   }
   // baisse seule
   if (!fin1 && d.pasQuantite === 0 && d.richesseF6 === DONNEES_BASE.richesseF6 && d.richesse10 > 8) {
@@ -407,6 +407,17 @@ export function prochainEssai(essais, { projection = 0 } = {}) {
   }
   return { action: 'echec', raison: `${baisse.join(', ')} manque et aucun levier ne reste` };
 }
+
+// levier 1 à la hausse (J2-38, (b)) ; un échec y ouvre le levier 3 quand (b) manque (décision 76)
+function hausseSuivante(essais, d, hausse, fin1, essai) {
+  if (essais.length === 1) return { action: 'echec', raison: `${hausse.join(', ')} manque au premier essai : la hausse est impossible` };
+  if (fin1) return { action: 'echec', raison: 'le levier 1 a pris fin' };
+  if (d.richesseF6 !== DONNEES_BASE.richesseF6 || d.pasQuantite !== 0) return { action: 'echec', raison: `${hausse.join(', ')} manque après les leviers 2 ou 2 bis` };
+  if (d.richesse10 >= 15) return { action: 'echec', raison: 'richesse10 déjà à 15' };
+  return essai('1', { ...d, richesse10: d.richesse10 + 1 }, `${hausse.join(', ')} manque : richesse10 ${d.richesse10 + 1}`);
+}
+
+const manquesDe = e => Object.keys(e.verdict.tient).filter(k => e.verdict.tient[k] === false);
 
 // levier 3 : la place suivante de la liste, avec les données du pas où le plus de lignes tenaient (à égalité, la plus haute)
 function placeSuivante(essais) {
@@ -421,7 +432,7 @@ function placeSuivante(essais) {
   const joues = essais.map(e => e.donnees.place);
   const p = PLACES_OUEST.find(pl => !joues.some(j => memePlace(j, pl)));
   if (p === undefined) return { action: 'echec', raison: 'levier 3 épuisé (16 places)' };
-  return { action: 'essai', levier: '3', donnees: { ...meilleur.donnees, place: [...p] }, raison: `(c) manque : F6 en (${p[0]}, ${p[1]})` };
+  return { action: 'essai', levier: '3', donnees: { ...meilleur.donnees, place: [...p] }, raison: `${manquesDe(essais[essais.length - 1]).join(', ')} manque : F6 en (${p[0]}, ${p[1]})` };
 }
 
 // --------------------------------------------------------------------------------------------- coût
