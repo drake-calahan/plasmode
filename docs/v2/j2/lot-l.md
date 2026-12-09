@@ -1570,3 +1570,59 @@ tic 0 fait passer la première fenêtre sur 6 graines sur 10, mais la seconde co
 
 Tranché à la décision 83 : la passe du Scripté ne suffit pas, les trois lieux passent en refonte mesurée, un à la fois
 (La lampe, Premier contact, Le détour), en partant d'un relevé de ce que le corps fait vraiment sur chaque carte.
+
+## Tâche 7, cinquième partie (09/12, soir) : refonte de La lampe, restes de la décision 77
+
+Travail en solo. Décisions 82 (c), 84 (cahier, § 0.19) et 77 (c) à (h).
+
+### Restes de la décision 77
+
+| Point | Fait | Essai d'abord, puis code |
+|---|---|---|
+| (c) score d'un lieu non gagné borné à 0,999 (`scoreLieu`, tools/verif-lampe.mjs ; l'arène n'a pas de score de lieu) | **fait** | verif-lampe.test.mjs, « score de lieu » |
+| (d) champ 24 : l'épingle de Morsure d'une rivale (type 5) sous le genre 4 ; champ 14 : cible 1 000 pour les types 2 à 5 ; trame.md : cible du champ 14, champ 21 avec paroi^e | **fait** | trame-j2.test.mjs, deux essais « décision 77 (d) » |
+| (e) fin datée à 6 000 de l'Ouvrage (partie.js, `FIN_OUVRAGE`) | **fait** | partie.test.mjs, « décision 77 (e) » |
+| (f) grandeurs.rivales : `vues` (cellules révélées au joueur, comme le champ 23) ; J2-51 compare l'écran à `vues` ; le bras rapporté au J3 | **fait** | grandeurs.test.mjs (l'essai des rivales gagne le champ `vues` ; essai neuf « décision 77 (f) ») |
+| (g) [Rejouer l'acte] par `creerCampagne({ graine: graine + 1, lieux })` | à la page (C2), rien dans le module | — |
+| (h) lentilles.js : une Fragilité −1 n'écrit rien | **fait** | lentilles-j2.test.mjs, « décision 77 (h) » |
+
+Vus en échec avant le code : (c) 1 contre 0,999 ; (d) genre 5 contre 4, cible 0 contre 1 000 ; (e) fin −1 contre 6 000 ;
+(f) `vues` absent ; (h) « Fragilité −1,00 » écrit. Après le code : trame-j2, trame, lecteur-j2, observer-j2,
+branchements 48 sur 48 ; hud-j2, hud, observer, vue-ecran, automate-ecran-j2 46 sur 46 ; partie et objectifs 34 sur 34 ;
+grandeurs 19 sur 19 ; lentilles-j2 et lentilles 14 sur 14.
+
+### Décision 82 (c) : garde-fou du coût
+
+`projeter({ …, secondesAvant })` lève « coût faussé » quand le coût par partie du Scripté complet dépasse le double de la
+médiane des essais d'avant ; `--prochain` lui passe le coût de chaque essai joué. Essai d'abord (vu en échec : aucune
+levée), puis code : verif-lampe.test.mjs 20 sur 20.
+
+### Relevé de La lampe et F3 (décision 84 a)
+
+Copies jetables du dépôt (scratchpad, `essai-lampe.sh`), Scripté de la décision 83, graines 1 à 10, une donnée à la fois.
+
+| Données | Victoires | Tics de victoire | Lecture |
+|---|---|---|---|
+| F3 en (57, 100) (dépôt à b9298e4) | 4 | 6 030 à 6 250 | aucune avant 6 000 |
+| F3 en (57, 88) | 7 avant 6 000 | | |
+| F3 en (57, 84) | 8 | 4 780 à 5 740 | graines 2 et 3 perdues : la pointe d'un filament touche F3 (4 à 5 cellules, 8 exigées), le cœur affamé à 50 cellules ; le second jeton part vers F5 (91 S) |
+| F3 en (57, 84), F2 en (54, 58) | 9 | 4 780 à 6 930 | graine 6 perdue, graine 3 après 6 000 ; non retenu |
+| **F3 en (57, 80)** | **10** | **4 800 à 5 780** | retenu |
+
+Carte de la graine 2 à F3 en (57, 84), tic 6 600 (outil diag/x-zoom.mjs) : 102 cellules en filaments d'une cellule, du
+départ à F1 (40, 40) puis jusqu'à F3 ; F2 (74, 62) jamais touché (révélé à 5 993).
+
+Vérification du § 4.5 à F3 en (57, 80), graines 1 à 20, cinq variantes (avant l'échelle, sous charge d'autres calculs :
+les issues sont justes, pas les durées) : J2-38 17 sur 20 (médiane 5 080, au plus 5 780) ; J2-33 privé 20 perdues sur 20 ;
+(c) 20 sur 20 ; « Quand avancer » 0 : 17 tenues, 5 400 : 19 ; **(a) 17 perdues sur 20 (18 exigées)** ; **(b) F6 tenu sur
+0 graine (révélé sur 4)** ; **J2-15 : coût moyen −1,7 % (de −29 % à +7 %), cause « bas »**.
+
+Fichiers du dépôt : `src/logique/lieux/lampe.json` (F3 y = 80) ; `tools/verif-lampe.mjs` (centres F1 à F5 lus dans
+lampe.json) ; `tests/donnees-lieux.test.mjs` et `tests/verif-lampe.test.mjs` (refondés en citant l'ancienne forme) ;
+`tests/donnees/j2-lampe-g1.json` à `-g3.json` réenregistrés (gagnés à 5 780, 5 500, 5 060 ; matière ≤ 1,6e-15) ;
+journaux-j2.test.mjs 6 sur 6.
+
+### Échelle (décision 84 b)
+
+Copie du dépôt à l'instant du lancement (scratchpad/echelle84), seule sur la machine, trois processus par variante ;
+essais publiés en docs/v2/j2/verif-lampe-d84-eNN.jsonl. Résultat ci-dessous quand elle finit.
