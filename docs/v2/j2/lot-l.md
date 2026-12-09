@@ -353,3 +353,148 @@ Même méthode que la tâche 0, en 16 tranches (`nice -n 19 node --test --test-r
 7. **−1 pour une mesure indéfinie** au champ 29 : lentilles.js (Number.isFinite) afficherait −1 pour la Fragilité.
    Proposition : que le lot I lise −1 comme « indéfini ».
 8. **F4 et F5 à 7 S par cellule** : ne se règlent pas par pas entiers de 10 %. Proposition : le traiter à la tâche 7.
+
+## Tâche 2 (09/12) : objectifs et goal() (§ 7.7, tâche 2)
+
+Point de départ : j2 à b01780f (fin de la tâche 1). Portée : la tâche 2 du § 7.7 seule ; la règle des objectifs du
+§ 3.10.9, goal() et estimerAvancement de chaque type ; critère porté : la victoire de J2-10 (d).
+
+### Ce qui est fait
+
+| Point | État | Commit |
+|---|---|---|
+| Essais d'abord (tests/objectifs.test.mjs, 21 essais) | vus en échec (21 sur 21 sous le stub), commis avant le code | 402248a |
+| goal(monde, o, objectif) de chaque type : flocons, relie, rivale, tenir, ouvrage, duel | **fait** | fd8c847 |
+| Règle des objectifs dans l'étape : fenêtres du Détour et défaite cause 4 (objectifManque), pic de c_A à chaque tic, victoire de Premier contact par extinction ou par la merci, tenir à La lampe, ronde de l'ouvrage | **fait** | fd8c847 |
+| estimerAvancement(lieu, etat, commande, H) de chaque type | **fait** (Choix d'estimation : voir Au directeur, 5) | fd8c847 |
+| État neuf déclaré (etatObjectif.pic, d0, serie), seulement pour les types du J2 ; brecheE et brecheC remis à 0 par installerLieu | **fait** | fd8c847 |
+| Étape des objectifs sans allocation hors événements (contact, lampe, detour, tics 400 à 1 200) | **fait** : évaluation en entiers, chauffe au premier lieu chargé | fd8c847 |
+| Deux échecs nés de fd8c847, vus à la première passe « après » (souches de frontiere.test.mjs ; J2-43 b, désoptimisation de chercherPremierTronc) | **corrigés** | 7762665 |
+| Cible 1 000 du champ 14 pour les types 2 à 5 (§ 3.5) | **non fait** (trame.js, hors de la tâche) : voir Au directeur, 7 | aucun |
+
+### Fichiers et API
+
+- `src/logique/lieux/objectifs.js` (le stub neutre de la tâche 1, réécrit) :
+  - `goal(monde, o = 1, objectif)` → `{ id, avancement, progres, cible }` (objet neuf ; hors du tic). id : OBJECTIFS de
+    trame-format.js (1 à 5), 6 pour le duel ; flocons : progrès et cible du J1 (tenus, n) ; autres : progrès =
+    floor(1 000 × avancement) en entiers, cible 1 000.
+  - `estimerAvancement(lieu, etat, commande, H)` → avancement estimé à H pouls (0 à 1), pour l'expert.
+  - `milliemes(p, q)` → ⌊1 000·p/q⌋ en entiers (dichotomie, aucun nombre à virgule).
+  - `declarerObjectif(o)`, `preparerObjectif(monde, L)` (installerLieu), `suivreObjectif(monde, L)` (pic de c_A, à
+    chaque tic), `evaluerObjectif(monde, L, org)` → 0, 1 (victoire) ou 2 (défaite « objectif manqué »), progrès rangé
+    en millièmes dans etatObjectif.progres ; `EVALUATIONS_RONDE = 180`.
+- `src/logique/lieux/regle.js` : l'objectif déclaré d'un type du J2 passe par declarerObjectif ; installerLieu appelle
+  preparerObjectif ; l'étape appelle suivreObjectif après les défaites ; l'évaluation, après le compte des flocons
+  tenus, appelle evaluerObjectif (1 : victoire, 2 : défaite `objectifManque`) ; la victoire est sortie dans
+  `gagner(monde, L, id, progres)`. `estimerAvancement(null, null, null, H)` rend 0 (valeur neutre des souches). Pour l'allocation : `debits` relève aussi les gisements non vides
+  (`monde.travail.lieuPlein`, entiers) et l'évaluation les lit au lieu de `G[g].reste` ; le tableau `tenu` est créé
+  d'entiers (il était de décimaux) et copié dans `monde.travail.lieuTenu`, que lit evaluerObjectif.
+- `src/logique/lieux/chauffe-objectifs.js` (neuf) : `chaufferObjectifs()` (une fois par processus), `chauffeObjectifs()`
+  → `{ faite, scenes, tics, victoires, defaites }` (11 scènes, 6 600 tics, 61 victoires, 24 défaites), `CHAUFFE_TICS =
+  600`. Dix petits lieux (un par type et par gisement, tenu ou non) chargés par chargerLieu et un monde fait à la main,
+  joués ensemble tic par tic par l'étape seule, issues remises à « en cours », premier tronc tenu pour vu
+  (chercherPremierTronc ne tourne pas) ; leurs mondes sont jetés.
+- `src/logique/lieux/charger.js` : `chargerLieu` appelle `chaufferObjectifs()` en premier.
+
+État neuf : `etatObjectif.pic` (rivale), `d0` (tenir), `serie` (ouvrage) ; Éveil garde `['progres', 'depuis',
+'compte']` (essai 1). Travail neuf (hors état) : `monde.travail.objectifs`, `lieuTenu`, `lieuPlein`.
+
+### Essais vus en échec
+
+À 402248a (essais seuls, code de b01780f) : **21 échecs sur 21**, tous par assertion (aucune erreur d'import), dont
+les trois essais d'allocation (115, 125 et 75 tics sur 800 qui allouent, sur contact, lampe et detour). Commande :
+`timeout 170 nice -n 19 node --test tests/objectifs.test.mjs`.
+
+Après (fd8c847, puis 7762665) : **21 sur 21** (même commande).
+
+L'allocation, pas à pas (sonde des essais 19 à 21 lancée seule ; sous charge, de 1 à 7) :
+1. code neuf, sans chauffe : 113 tics sur 800 allouent sur contact (288 octets à chaque tic jusqu'au tic 497, debits
+   interprété ; puis 112 à chaque évaluation, la lecture des décimaux G[g].reste et tenu[g]) ;
+2. le tableau tenu, de décimaux, se lisait en boîte, et un progrès calculé dessus (250 × 0,0) rendait décimaux les champs
+   d'etatObjectif (vu par `%DebugPrint` : `#progres: <HeapNumber 0.0>`) : copie entière lieuTenu ;
+3. une chauffe sur des mondes faits à la main désoptimisait au premier tic d'un vrai lieu (« wrong map ») : chauffe par
+   chargerLieu ; lancée à la création de la partie depuis la chauffe de l'évolution, puis désoptimisée par les mondes
+   de la chauffe du corps : un monde fait à la main ajouté aux dix lieux ;
+4. sous charge 6,57, 1 lancement sur 30 allouait encore à 15 évaluations (evaluer pas encore recompilé) : l'évaluation
+   ne lit plus de décimal (lieuPlein, tenu d'entiers) ; avec `--no-opt`, l'évaluation n'ajoute plus rien à debits ;
+5. 42 lancements sur 42 à 0 octet, sous charge 6,9 (6 sondes à la fois, 7 fois) ; après 7762665, 30 sur 30 sous
+   charge 6,8 (6 à la fois, 5 fois).
+
+La sonde : la fonction `SONDE` des essais 19 à 21 copiée dans un fichier, lancée par `node --allow-natives-syntax
+--expose-internals --no-warnings --input-type=module -e "$(cat sonde)" <lieu>` sous `nice -n 19`.
+
+### Critères
+
+| Critère | Valeur | Intervalle | Charge | Commande |
+|---|---|---|---|---|
+| J2-10 (d) : Épargner au tic ≡ 52, chevauchement (H_A de +3 à +2 à la fin du pouls) | victoire au tic 60, cause objectif ; matière à 1e-12 | victoire à l'évaluation du tic ≡ 0 suivant | — | essai 13 |
+| relie : victoire | tic 5 510, pas avant (en cours à 5 500) | 5 510 | — | essai 7 |
+| relie : défaite cause 4 | tic 3 600 au premier manque ; aucun manque hors fenêtre ; 3 650 dans un second montage | premier manque d'une fenêtre | — | essai 8 |
+| rivale : formule terme par terme | 1 − 30/35 ; E et C 0,2 ; m = 3 : 0,5 ; m borné à 6 ; H = +2 : 2/3 ; épargnée : 1 | à 1e-12 | — | essai 2 |
+| rivale : drapeaux de la brèche | +0,1 à la première entaille, +0,1 au second coup | à 1e-12 | — | essai 4 |
+| rivale : c_A0 = pic, E et C remis à 0 à l'entrée et par [Rejouer] | 35 au chargement, 40 après 5 naissances | égalité | — | essais 3 et 5 |
+| rivale : victoire par extinction, par Dévorer, par la merci | à l'évaluation suivante (tic 30 pour la merci, Humeur retombée sous +3) | égalité | — | essais 11 et 12 |
+| tenir : 1 − d/d0 | d0 = 210 (42 pas, chanfrein, mur contourné) ; 0,5 à 21 cellules ; victoire au tic de l'évaluation tenue | à 1e-12 | — | essais 6 et 9 |
+| ouvrage : ronde | victoire au tic 1 790 ; une évaluation manquée au tic 900 : victoire au tic 3 590 | égalité | — | essai 10 |
+| goal() de chaque type, estimerAvancement de chaque type | valeurs des essais | à 1e-12 | — | essais 1, 6, 14 à 17 |
+| État neuf déclaré | instantané, restaurer et empreinte portent pic, d0, serie ; deux parties de contact et une reprise : même empreinte | égalité | — | essai 18 |
+| Zéro allocation par tic hors événements | contact, lampe, detour : 0 tic sur 800 (799 pour lampe : un tic à événement), 80 évaluations | 0 | sous charge 6,8 (30 lancements sur 30) | essais 19 à 21, et la sonde seule |
+| Coût de la chauffe, une fois par processus | 135, 148 et 171 ms (3 lancements ; règles déjà installées) | — | sous charge 5,1 à 5,4 | `nice -n 19 node` : installerRegles d'un monde 40 × 40, puis chaufferObjectifs chronométrée |
+
+### npm test et npm run verifier
+
+Même méthode que les tâches 0 et 1 (copie extraite pour l'avant ; `nice -n 19 node --test --test-reporter=tap` par
+tranche ; les échecs sont les lignes `^not ok` des sorties, triées).
+
+- **Avant** (b01780f, copie extraite, 16 tranches jouées deux à deux, charge de 0,15 à 5,98, sous charge) : **1 198
+  essais, 1 192 réussis, 6 échecs**, 0 sauté, 0 à faire. Durées de 20 à **182 s** : une tranche (la 6) a dépassé les
+  3 minutes demandées ; d'où 24 tranches pour l'après.
+- **Première passe après** (fd8c847, 24 tranches) : 1 219 essais, **8 échecs** : les 6 de la dette et deux nouveaux,
+  « souches (J2, § 3.11) : chaque souche rend sa valeur neutre, et les points d'appel ont la leur »
+  (`estimerAvancement(null, null, null, 10)` lisait `null.etat`) et « J2-43 b : aucune désoptimisation après le
+  1 000e tic sur les scènes contact et duelMiroir (6 000 tics) » (« chercherPremierTronc vers le tic 1000 (Insufficient
+  type feedback for generic named access) », compilé pendant la chauffe sans événement). Corrigés à 7762665 ; les deux
+  essais, joués seuls, passent.
+- **Après** (7762665, le dernier commit de code ; le commit de ce rapport ne touche que lot-l.md ; 24 tranches jouées
+  deux à deux, charge de 1,52 à 6,89, sous charge) : **1 219 essais, 1 213 réussis, 6 échecs**, 0 sauté, 0 à faire.
+  Durées de 12 à 164 s, toutes sous 3 minutes. Les 21 essais de plus sont ceux de tests/objectifs.test.mjs.
+- Liste des échecs **identique nom pour nom** (`diff` des noms sans numéro, vide) : les 6 de la dette (coupe de tronc
+  contournée, coupe d'une vraie boucle, exploration clairsemée, famine graines 1 à 5, famine graines 1 à 20, trésor à
+  deux nutriments).
+
+`npm run verifier` (après) : « vérification : 167 fichiers, syntaxe correcte ».
+
+### Écarts
+
+1. **regle.js et charger.js touchés** (hors de la liste de la tâche) : dans l'évaluation du J1, la lecture de
+   `G[g].reste` passe par `lieuPlein` (relevé par debits au même tic, même valeur `reste > 0`) et `tenu` est un tableau
+   d'entiers ; charger.js appelle la chauffe. L'empreinte d'Éveil ne bouge pas : les journaux du J1 rejouent (npm test).
+2. **Fichier neuf** chauffe-objectifs.js, non prévu par la tâche : sans lui, les essais 19 à 21 échouent (debits n'est
+   compilé que vers le tic 480 d'une partie).
+3. **Champ 14** : la cible reste `objectif.n` (0 pour relie, rivale et tenir ; 9 pour l'ouvrage de la place de
+   référence), au lieu de 1 000 (§ 3.5) ; le progrès, lui, est bien en millièmes.
+4. **Fin 6 000 de l'ouvrage** (§ 3.10.9) : non posée ; la scène de référence de partie.js n'a pas de fin.
+
+### Au directeur
+
+1. **Ouvrage, rondes alignées** sur celles de l'observateur (tics 1 800·r à 1 800·r + 1 790) ; une ronde commencée
+   en cours de route ne compte pas. Proposition : garder.
+2. **Avancement 1 sans victoire** : goal() peut rendre 1 sans issue gagnée (rivale à H_A ≥ +3 non épargnée, tenir à
+   d = 0 avant l'évaluation, ouvrage tenu avant la fin de la ronde) ; le score d'un lieu perdu (§ 2.1) serait alors 1.
+   Proposition : l'arène borne le score d'un lieu non gagné à 0,999.
+3. **Fin 6 000 de l'ouvrage** : à poser dans partie.js (scène reference, objectif ouvrage), qui n'est pas au lot L.
+   Proposition : le lot qui tient partie.js la pose, avec un essai.
+4. **Duel** : id 6, hors de OBJECTIFS et de la trame (la scène duelMiroir n'a pas de règle de lieu). Proposition :
+   garder.
+5. **Choix des estimations** : un Appel ou une Poussée rapproche le front de v = 3 cellules par pouls (2v sous la
+   Poussée), sans dépasser la cible ; le prélèvement annoncé du scalpel compte sur sa zone ; la lampe annoncée réduit de
+   moitié l'avance des pouls qui suivent son effet ; la chute d'un pont entaillé au coup suivant lève C. Proposition :
+   garder, et les régler au banc de l'expert (tâche de l'expert).
+6. **floconTenu publié dans les lieux du J2** (le compte des flocons tourne pour tous les types). Proposition : garder
+   (la trame et l'écran en vivent).
+7. **Cible du champ 14** : `ob[2] = objectif.n` dans trame.js. Proposition : le lot qui tient la trame du J2 écrit 1 000
+   pour les types 2 à 5, avec tests/trame-j2.test.mjs.
+8. **Chauffe au premier lieu chargé** : ~150 ms (de 135 à 171, sous charge 5,1 à 5,4) de plus au premier chargerLieu d'un processus. Proposition :
+   garder ; ou l'appeler de creerPartie, à côté de chaufferCorps (partie.js n'est pas au lot L).
+9. **Fenêtre de l'essai d'allocation** : tics 400 à 1 200, plus tôt que la chauffe de 2 000 tics de J2-43 b
+   (tools/alloc.mjs). Proposition : garder cette fenêtre (elle tient, et elle couvre le début des lieux).
