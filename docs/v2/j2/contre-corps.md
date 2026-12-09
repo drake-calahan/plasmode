@@ -1,9 +1,281 @@
 # Contre-épreuve du lot corps (0a, 0b, R et E sur j2)
 
-Quatre passages, le plus récent d'abord : la quatrième contre-épreuve (j2 à dee878d, après la correction du défaut 16),
-la troisième (j2 à c4b7c7b, après la seconde stabilisation et les décisions 63 à 67), la seconde (j2 à a46976a, après
-les corrections), puis la première (j2 à 8eefa77). Les trois plus anciennes sont gardées telles quelles. La quatrième
-reprend leurs numéros de défauts et numérote les siens à partir de 18.
+Cinq passages, le plus récent d'abord : la cinquième contre-épreuve (j2 à 0a5a1ca, après la troisième stabilisation et
+les décisions 68 à 70), la quatrième (j2 à dee878d, après la correction du défaut 16), la troisième (j2 à c4b7c7b, après
+la seconde stabilisation et les décisions 63 à 67), la seconde (j2 à a46976a, après les corrections), puis la première
+(j2 à 8eefa77). Les quatre plus anciennes sont gardées telles quelles. La quatrième numérote ses défauts à partir de 18,
+la cinquième à partir de 20 ; chacune reprend les numéros des précédentes.
+
+## Cinquième contre-épreuve (j2 à 0a5a1ca, 09/12)
+
+Agent : **contre-epreuves** (P13, cahier du jalon 2, § 0.3 et § 0.8, décision 40). Il n'a codé aucun des lots 0a, 0b, R
+et E, ni aucune des corrections jugées ici.
+
+- Branche jugée : **j2 à 0a5a1ca**. Commits jugés : `git log 25db666..0a5a1ca`, 7 commits :
+  - décision 68 : 6ce5566 (essais d'abord), f3bf47c (montage), 3f3f84d (rapport, modele.md, grille) ;
+  - décision 69 : fc6667a (un essai neuf, sans retouche du code) ;
+  - décision 70 : 8438b7a (essais d'abord), 98a699b (correction) ;
+  - 0a5a1ca (rapport).
+- `git diff --stat 25db666 0a5a1ca -- src tests tools` : 10 fichiers. Dans src/, seuls changent scenes.js, contact.js
+  (le réglage `mordant`, 1 en jeu), structures/installation.js et structures/travail.js.
+- Portée : contre-épreuve d'ensemble des lots 0a, 0b, R et E sur j2, sur les critères portés des § 7.2 à § 7.5. Je
+  rejoue la suite entière et mes commandes. Pour un critère dont le code n'a pas changé depuis la quatrième
+  contre-épreuve, je reprends son verdict quand la suite le garde vert, et je le dis. Je juge aussi les décisions 68, 69
+  et 70 (§ 0.12). Le but du directeur est que `npm test` n'échoue plus que sur la dette nommée, 6 essais (décision 64 d).
+- Copie propre : `git worktree add --detach /tmp/contre-j2-corps 0a5a1ca`. Deux copies jetables :
+  - `/tmp/contre-j2-corps-bis` : l'historique (essais rejoués sur chaque commit), puis les séries R2 et tic à 0a5a1ca ;
+  - `/tmp/contre-j2-corps-mut` : les mutations, la sonde à deux organismes et les empreintes. Chaque fichier y est remis
+    par `git checkout` après l'essai (`git status --short` vide à la fin).
+- Scripts, dans le scratchpad de la session (`contre-corps5/`) :
+  - `suite.sh` : `npm test` en huit tranches ;
+  - `muter.sh` et `lot-mut.sh` : une mutation par `perl`, vérifiée appliquée (diff gardé), essais lancés, fichier remis ;
+  - `sonde-deux.mjs` : la passe des structures d'un organisme mort pendant qu'un autre vit (défaut 20) ;
+  - `empr.mjs` : empreintes de l'exploration graine 8 et de duelMiroir graine 1, avant et après la correction de la
+    décision 70 ;
+  - `series.sh` : la série R2 (10 reprises), puis 15 reprises de l'essai d'allocation de tests/tic.test.mjs.
+- **Toutes les mesures sont sous charge** : 4 cœurs partagés, tout sous `nice -n 19`, charge relevée de 0,5 à 6,1.
+  Aucun temps de ce document n'a valeur de verdict.
+
+### Verdict : **renvoyé**
+
+Tout ce que j'ai rejoué du rapport de l'auteur est exact :
+- la suite donne **1 171 essais, 1 164 réussis, 7 échecs, 0 sauté, 0 à faire, 0 annulé** ;
+- les 7 échecs sont les 6 essais de la dette nommée (décision 64 d), plus J2-01 c (« le bord capillaire a perdu 1
+  cellules en 10 pouls ») ;
+- J2-01 d est vert sur le montage de la décision 68 ;
+- chaque essai neuf est commis avant son code, et il échoue sur son commit (tableau de l'historique) ;
+- trois points de la grille, rejoués sur les 20 graines, rendent à l'identique les lignes publiées ;
+- la grille publiée (133 lignes) dit bien ce que dit le rapport : aucun point ne tient tout, et le rapport des percées
+  va de 0,846 à 1,210 ;
+- les mutations de l'auteur (M1 à M4, M2b, la correction de la décision 70 retirée) font toutes tomber un essai ;
+- sa limite de J2-01 d se reproduit : sous R = 0, J2-01 d reste vert ;
+- la correction de la décision 70 ne change aucune valeur (empreintes identiques) ;
+- `npm run verifier` passe.
+
+Le lot reste **renvoyé**, pour deux raisons :
+- **le contact** (défaut 2, majeur, au directeur) : J2-01 c et J2-02 a ne sont pas reproduits, et aucune échelle ne les
+  tient, comme le prévoit le cas « si rien ne tient encore » de la décision 68 (c). La suite a donc 7 échecs au lieu
+  des 6 visés ;
+- **la décision 70** (défaut 20, majeur, neuf) : la correction ne couvre qu'un monde où l'organisme mort est le seul. Dès
+  qu'un autre organisme vit, la passe de l'organisme mort dépend encore de la compilation de `seuilsOrganisme`. La
+  sonde le montre sur duelMiroir : 160 octets à chacune des 146 passes, au même octet qu'avant la correction. Les lieux
+  à rivales (Premier contact, La lampe) sont dans ce cas dès qu'une rivale meurt.
+
+Deux défauts mineurs neufs :
+- **J2-01 d ne prend pas la tenue** (défaut 21) : il reste vert sous R = 0. C'est la limite que l'auteur publie
+  lui-même ;
+- **la reprise de `veineFront` n'a pas d'essai** (défaut 22) : ma mutation d'état caché n'est prise par aucun essai.
+
+Défauts levés :
+- **18** : l'essai de la décision 69 prend la mutation M2b ;
+- **19** : l'essai qui figeait `pasVeine = 0` porte désormais en clair le montage de la décision 63 ; il ne tombera
+  plus quand le montage changera.
+
+### Commandes rejouées
+
+| Quoi | Commande | Résultat |
+|---|---|---|
+| Suite entière | `contre-corps5/suite.sh` : `find tests -name "*.test.mjs" \| sort` (135 fichiers), huit tranches, `nice -n 19 node --test --test-reporter=tap`, de 45 à 247 s par tranche, charge 0,5 à 6,0 | **1 171 essais, 1 164 réussis, 7 échecs, 0 sauté, 0 à faire, 0 annulé.** |
+| Vérificateur | `npm run verifier` | « documents : 6 actes, un épilogue, 23 lieux, tableau des actes à jour ; vérification : 166 fichiers, syntaxe correcte » |
+| Grille, trois points | `nice -n 19 node tools/percee.mjs --grille --points "1,0.1,0,1;0.1,0.667,0,2;0.2,0.1,0,10" --graines 1-20` (32 s) | Point du cahier : **8/20 et 8/20** percées, 8,32 et 8,41 pouls ; c : **1** cellule ; d : t0 194, xV 28, **0 perdue, 340 tics** au contact. d68 24 (0,1 ; 0,667 ; mordant 2) : **20/20 et 20/20**, 7,38 et 7,48 (rapport **1,014**) ; c : 15 ; d : 0 perdue, 230 tics. d68 70 (0,2 ; 0,1 ; mordant 10) : **19/20 et 19/20**, 7,22 et 7,49 ; c : 14 ; d : 0 perdue, 130 tics. Les trois lignes égalent celles de docs/v2/j2/grille-d68.jsonl. |
+| Grille publiée | lecture de docs/v2/j2/grille-d68.jsonl par un script `node -e` (rapport chitine/égales ; points à 20/20 dans les deux batteries, moyenne dans [5 ; 15], c et d tenus) | 133 lignes ; `tient` vrai pour J2_02a, c et d ensemble : **0** ; rapport de **0,846 à 1,210** ; quatre points tiennent tout sauf le rapport : d55 36 et d55 46 (r0 = 0, rapport 1,000, J2-01 a et f rouges), d68 24 (1,014) et d68 71 (1,008), où seul J2-01 f est rouge (kC ≠ 0,1). |
+| J2-43 b, allocation | `nice -n 19 node --expose-gc tools/alloc.mjs --scene contact\|duelMiroir --chauffe 2000 --tics 5000 --profil 0` | contact : **4 720 octets pour 16 384, tenu**, 0 ramassage. duelMiroir (avec le rodage) : **28 432 pour 41 940, tenu**, 0 ramassage. |
+| Structures identiques | `nice -n 19 node tools/stabilite-structures.mjs --scene obstacle --graines 7,8,9 \| md5sum`, à 0a5a1ca et à 25db666 | **05307f7f0ca18ae2a7fbad3e729cb74d** les deux fois : le md5 des quatre contre-épreuves précédentes. Troncs, lecture stricte : **0,08** (J2-19 b, seuil 0,2). |
+| Décision 70, valeurs | `nice -n 19 node contre-corps5/empr.mjs`, à 0a5a1ca puis à 3f3f84d | exploration graine 8, 9 000 tics : **3404068720** (50 événements) les deux fois ; duelMiroir graine 1, 7 500 tics : **715450066** (113 événements) les deux fois. |
+| Décision 70, deux organismes | `nice -n 19 node --allow-natives-syntax --expose-internals --no-warnings --turbo-filter=-seuilsOrganisme --maglev-filter=-seuilsOrganisme contre-corps5/sonde-deux.mjs <graine>` (les drapeaux de l'essai de l'auteur) | duelMiroir graine 1 : l'organisme 1 meurt au tic 5 821, le 2 au tic 7 275 ; **146 passes sur 146** de l'organisme mort allouent, **23 360 octets** (160 par passe). Graines 2 et 3 : 183 sur 183 (29 280 o), 37 sur 37 (5 920 o). Le même chiffre à 3f3f84d, avant la correction : 146 sur 146, 23 360 o. Sans les drapeaux : 0. |
+| Série R2 | `contre-corps5/series.sh` (copie bis à 0a5a1ca) : 10 reprises des 10 essais d'allocation de structures-moteur que prend le motif « une partie neuve\|quand aucun compilateur ne compile » | **10 reprises sur 10 sans échec** (100 essais sur 100), charge 1,1 à 5,8 |
+| Décision 70, rejeux | le même script : 15 reprises de l'essai « allocations avec la passe des structures … (partie graine 1, exploration graine 8) » de tests/tic.test.mjs | **15 reprises sur 15 sans échec**, charge 1,2 à 3,3 (deux processus de calcul parasites sous `nice -n 19` pendant les reprises 3 à 15, la machine s'étant calmée). Moins que les 50 rejeux de l'auteur : ce n'est qu'un recoupement. |
+
+Les 7 échecs de la suite :
+- la dette nommée (décisions 31 et 64 d), 6 :
+  - « émergence : une coupe de tronc est contournée s'il existe une boucle (partie de référence, coupe à 420 s, 5 graines) » ;
+  - « émergence : la coupe d'une vraie boucle est contournée, celle d'un pont ne l'est pas, sur le même instantané (5 graines) » ;
+  - « émergence : l'exploration sans cible reste clairsemée, graine par graine comme le prototype (…) » ;
+  - « émergence : famine, à +180 s, … (graines 1 à 5) » et « … (graines 1 à 20) » ;
+  - « trésor : à deux nutriments, … base de non-régression prise à 05807ab (graines 1 à 3) » ;
+- le contact (décision 68 (c), au directeur), 1 : J2-01 c, « le bord capillaire a perdu 1 cellules en 10 pouls ».
+
+### Les essais précèdent-ils le code ?
+
+Chaque essai est rejoué dans la copie bis, sur le commit des essais puis sur celui du code.
+
+| Commits | Essais | Sur le commit des essais | Sur le commit du code |
+|---|---|---|---|
+| 6ce5566 → f3bf47c (décision 68) | contact (motif « décision 68\|J2-01 [cd] ») | **5 échecs sur 6** : « la veine imposée est posée jusqu'à la colonne du premier contact : arête (32, 10) » (J2-01 d), « scenes.js exporte MURS_COULOIR », « Missing expected exception (RangeError): veineFront sans tenirVeine », « la règle du cahier en jeu, undefined !== 1 », J2-01 c | 1 échec sur 6 : J2-01 c seul (rouge avant comme après) |
+| 6ce5566 → f3bf47c | percee | **2 échecs sur 6** (les deux essais neufs) | 6 sur 6 |
+| fc6667a (décision 69) | poussee | sur fc6667a~1 : 8 sur 8 (l'essai n'existe pas) ; sur fc6667a : 9 sur 9. Aucun commit de code : la mutation M2b le fait tomber (plus bas). | — |
+| 8438b7a → 98a699b (décision 70) | alloc-rares (motif « décision 70 ») | **1 échec sur 2** : « 200 passes sur 200 allouent (32000 octets en tout) » (la variante sans compilation de seuilsOrganisme) | 2 sur 2 |
+
+`git log -p 25db666..0a5a1ca` : f3bf47c et 98a699b sont les deux seuls commits qui touchent src/, et chacun suit le
+commit de ses essais. 3f3f84d et 0a5a1ca ne touchent que docs/.
+
+### Mutations
+
+Toutes dans la copie mut, par `contre-corps5/muter.sh`. Chaque fichier est remis après l'essai. J2-01 c est rouge sur le
+code ; je ne compte pas sa chute comme une prise.
+
+| Mutation | Fichier | Essais lancés | Résultat |
+|---|---|---|---|
+| A-M1 (auteur) : mur du haut à y < 7 au lieu de y ≤ 7 | scenes.js | contact, « décision 68\|J2-01 » | **prise** : décision 68 (a) |
+| A-M2 (auteur) : la défense n'est jamais renouvelée (`return;`) | scenes.js | idem | **prise** : décision 68 (a) |
+| A-M3 (auteur) : veineFront sans effet (tenirVeineContact, pas d'étape de fin) | scenes.js | idem | **prise** : J2-01 d et décision 68 (b) |
+| A-M4 (auteur) : mordant ignoré (`iF = 1 / (10 * dt)`) | contact.js | idem | **prise** : décision 68 (c) |
+| A-R0 (limite de l'auteur) : tenue nulle (`let R = 0 * m[j]`) | contact.js | contact, « J2-01 » | J2-01 a tombe ; **J2-01 d reste vert** (défaut 21) |
+| A-M2b (auteur, défaut 18) : `d <= dMin` dans coeurPlusProche | poussee.js | poussee | **prise** : l'essai de la décision 69 (8 sur 9) |
+| A-D70 (auteur) : la correction retirée (`if (n === 0) seuilsOrganisme`) | structures/installation.js | alloc-rares, « décision 70 » | **prise** : la variante sans compilation (1 sur 2) |
+| **N1, signe** (à moi) : l'Appel renouvelé de l'organisme 2 posé à `x + 1` au lieu de `x − 1` (dans son propre front) | scenes.js | contact, « décision 68\|J2-01 » | **prise** : décision 68 (a) |
+| **N2, ordre** (à moi) : l'étape `defenseTenue` mise en tête du tic (`unshift`) au lieu de la fin | scenes.js | idem | **prise** : décision 68 (a) |
+| **N3, oubli d'état déclaré** (à moi) : la veine au front lit une variable du module, posée à la création de la scène, au lieu de `monde.etat.veineTenue` | scenes.js | contact, percee, jumelle, partie (53 essais) | **non prise** : 52 sur 53, seul J2-01 c, déjà rouge (défaut 22) |
+| N4, oubli d'état déclaré (reprise de M3 de la quatrième contre-épreuve) : l'instantané n'emporte pas le champ déclaré `couloir` | monde.js | jumelle, etat, coupe-etrangere | **prise** : 7 échecs, dont J2-08 g et « instantané (harnais) … 500 tics identiques » |
+
+Mes trois mutations sont N1 (signe), N2 (ordre) et N3 (oubli d'état déclaré). N1 et N2 sont prises, N3 ne l'est pas : la
+reprise d'une scène `veineFront` n'a pas d'essai (défaut 22). N4 montre que l'oubli d'un champ déclaré du corps reste pris
+à ce commit.
+
+### Lecture du diff (25db666..0a5a1ca)
+
+- **contact.js** : une seule ligne de code, `iF = REGLAGE_CONTACT.mordant / (10 * dt)`, avec `mordant` à 1. Le jeu est
+  donc inchangé (la suite le garde, et l'empreinte de duelMiroir est la même avant et après la décision 70). C'est un
+  réglage de mesure, comme `r0`, `kC` et `force`.
+- **scenes.js** :
+  - les options `couloir` et `veineFront` refusent tout ce qui n'est pas un booléen, `couloir` sans `attaque`, et
+    `veineFront` sans `tenirVeine` ;
+  - les murs sont posés avant les gisements, donc avant l'odeur ;
+  - `defenseur` et `tenirVeineFront` lisent l'état déclaré (épingles, propriétaires, `veineTenue`), dans un ordre fixe
+    (x croissant ou décroissant), sans hasard ;
+  - la seule allocation est l'épingle posée (un événement), dans une scène de mesure.
+  - **État caché** : le choix de `veineFront` et de `couloir` vit dans les étapes de la scène, non dans l'état. La
+    décision 68 (a) le demande (« sans état neuf ») et le rapport le dit (« une scène créée avec les mêmes options »).
+    Mais seule la reprise du couloir a un essai, pas celle de la veine au front (défaut 22).
+- **structures/installation.js, travail.js** : `X.seuilsP` est un cache du travail, hors de l'état ; il est remis à
+  `null` après une restauration et une copie.
+  - Valeurs : seuilsOrganisme écrit toujours `X.seuilsP = org.P`, et noterCellule l'appelle pour chaque cellule. Un
+    organisme mort ne garde donc jamais les seuils d'un autre : ses seuils sont recalculés dès qu'un autre organisme est
+    passé entre deux de ses passes. Les empreintes le confirment (tableau ci-dessus).
+  - Mais c'est aussi la limite de la correction : dans un monde à deux organismes, `X.seuilsP` change à chaque passe de
+    l'organisme vivant, et l'organisme mort rappelle seuilsOrganisme seule à chacune de ses passes (défaut 20).
+- **tools/percee.mjs** : `mesurerTronc` prend la colonne du premier contact au plus petit x du corps 2 sur y = 10, comme
+  `frontDefense` de l'essai. `lirePoint`, `GRILLE_D55` (49 points) et `GRILLE_D68` (84 points) suivent la décision 68 (c).
+- **Essais affaiblis, seuils recalés** : aucun.
+  - `git diff 25db666 0a5a1ca -- tests` n'ajoute ni `skip`, ni `todo`, ni `only`.
+  - Les lignes retirées sont les montages de J2-01 c et d et l'appel de l'essai du défaut 16, que le rapport cite
+    comme anciens.
+  - Les seuils sont inchangés : 10 cellules pour J2-01 c, 0 cellule et au moins 1 tic au contact pour J2-01 d.
+  - J2-01 d gagne même une assertion : la veine est posée jusqu'à la colonne du premier contact.
+- **Écart déclaré** : la veine au front est aussi appliquée à J2-01 c, alors que la décision 68 (b) ne nomme que J2-01 d.
+  L'auteur le porte au directeur ; je le reprends au même endroit.
+
+### Verdict par décision du § 0.12
+
+| Décision | Verdict | Constat |
+|---|---|---|
+| 68 (a) couloir, Appels | tenu | L'essai est vert ; il est pris par A-M1, A-M2, N1 et N2. La lecture de « sur sa propre barre » est un Choix, au directeur. |
+| 68 (b) J2-01 d, veine au front | tenu, avec une limite | Vert ; pris par A-M3. Il ne prend pas R = 0 (défaut 21). |
+| 68 (c) grille | tenu (comme procédure) | La grille est rejouée puis étendue (133 points, publiés). Aucun point ne tient tout, et l'écart au seuil du meilleur point est publié. Trois points rejoués à l'identique. La grille revient au directeur. |
+| 68 (d) autres essais de contact | sans objet | Aucune échelle n'est adoptée ; sous les constantes du cahier, contact.test n'a qu'un échec, J2-01 c. |
+| 69 départage par rang | tenu | L'essai est vert sur le code ; pris par M2b. |
+| 70 intermittent de tic.test | **non tenu en entier** | L'essai de la décision 70 échoue avant la correction (200 passes sur 200) et passe après. Les valeurs sont identiques, et 15 rejeux sur 15 sans échec sous charge. Mais la cause reste dès qu'un autre organisme vit (défaut 20). |
+
+### Verdict par défaut des contre-épreuves précédentes
+
+| Défaut | Verdict | Constat |
+|---|---|---|
+| 1. npm test hors de la dette | **non levé** | 1 échec hors de la dette nommée, J2-01 c (8 à la quatrième contre-épreuve, 7 ici). |
+| 2. contact (J2-01 c, J2-01 d, J2-02 a) | **non levé pour J2-01 c et J2-02 a** (au directeur) ; **levé pour J2-01 d** | J2-01 d est vert sur le montage de la décision 68. J2-01 c (1 cellule pour 10) et J2-02 a (8/20 percées, rapport 1,01) manquent au point du cahier, et aucun des 133 points ne tient tout. |
+| 17. rodage | clos par la décision 70 | La décision accepte le rodage. Marge mesurée ici : duelMiroir 28 432 octets pour 41 940. |
+| 18. départage par rang sans essai | **levé** | L'essai de fc6667a prend M2b. |
+| 19. essai qui fige `pasVeine = 0` | **levé** | L'essai passe en clair le montage de la décision 63 (`mesurerTronc(1, { veine: 400, … attaque: 1 })`). Le montage courant de `mesurerTronc` peut changer sans le faire tomber. |
+
+### Verdict par critère porté
+
+| Lot | Critère | Verdict | Constat |
+|---|---|---|---|
+| 0a | J2-01 a, b, e, f | tenu | Verts dans la suite. A-R0 fait tomber J2-01 a. |
+| 0a | J2-01 c | **non reproduit** | Rouge dans la suite : 1 cellule pour 10 (défaut 2). |
+| 0a | J2-01 d | tenu, avec une limite | Vert : 0 cellule perdue, 340 tics au contact, xV = 28. Il ne prend pas R = 0 (défaut 21). |
+| 0a | J2-02 a | **non reproduit** | Au point du cahier, 8/20 et 8/20 percées, rapport 1,01 pour 1,5 ; aucun point de la grille ne tient (défaut 2). |
+| 0a | J2-02 b (fonction releverEpisodes, cas fabriqués) | tenu | Code inchangé ; les essais « J2-02 b, relevé » sont verts. |
+| 0a | J2-04 | tenu | Verts dans la suite. |
+| 0a | J2-05 | tenu | Verts ; le trou du départage par rang est comblé (défaut 18). |
+| 0a | J2-06 (et l'aperçu, décisions 54 et 57) | tenu | Code inchangé ; verts dans la suite. |
+| 0a | J2-08 (a à h), J2-09, J2-10 (a à d) | tenu | Verts ; N4 fait tomber J2-08 g. |
+| 0a | J2-11 (a, b) | tenu | Code inchangé ; verts dans la suite. |
+| 0a | J2-13, J2-42 | tenu | matiere-acte1 vert. L'essai de la décision 68 (c) garde la matière exacte à mordant 2. J2-42 est une publication (rapport de 0a). |
+| 0a | J2-43 b, allocation | tenu sur les scènes | contact : 4 720 / 16 384 ; duelMiroir : 28 432 / 41 940 ; 0 ramassage ; essais verts. Reste le défaut 20 pour un monde où un organisme meurt avant l'autre. |
+| 0a | J2-43 b, désoptimisations | tenu | « J2-43 b : aucune désoptimisation après le 1 000e tic sur les scènes contact et duelMiroir » et les essais de désoptimisation de tic.test sont verts dans la suite. |
+| 0a | J2-43 a, f (temps) | non vérifiable | Temps hors de la fenêtre P12, sous charge (§ 8). |
+| 0a | J2-44 | tenu | trame-j2, commandes-j2, jumelle et frontiere verts ; N4 est pris. |
+| 0b | J2-14, J2-15 (règle), J2-20 | tenu | Verts dans la suite. |
+| 0b | J2-19 b | tenu | 0,08 (obstacle, graines 7 à 9), seuil 0,2 ; md5 inchangé. |
+| 0b | R2 (décisions 60 et 66) | tenu | La passe a changé (98a699b) ; série de 10 reprises sous charge : 10 sur 10 (100 essais), charge 1,1 à 5,8. |
+| 0b | J2-43 d (temps) | non vérifiable | Temps sous charge (§ 8). |
+| 0b | J2-16, J2-17, J2-22, J2-18 (a, b), J2-19 a, J2-21, J2-25 (premiers passages) | non vérifiable | Publiés au rapport de 0b, sans verdict ici (le verdict est à L). La sortie de stabilite-structures est identique à l'octet. |
+| R | J2-10 e, J2-11 (restriction), J2-12 (sauf a sur Premier contact, et g) | tenu | Aucun fichier de R touché ; azur, rivale et estimateurs verts dans la suite. |
+| R | J2-43 c (temps) | non vérifiable | Temps sous charge ; le banc est hors d'atteinte (décision 67). |
+| E | J2-27 (b, c, d), J2-28, J2-29, J2-62 b (calcul) | tenu | Aucun fichier de E touché ; genome, expression, pioche, marques, apercus-cartes et branchements verts dans la suite. |
+
+### Défauts
+
+2. **Majeur, au directeur. Contact : J2-01 c et J2-02 a manqués** (repris ; J2-01 d est levé).
+   - Reproduction : la suite (« le bord capillaire a perdu 1 cellules en 10 pouls ») ;
+     `nice -n 19 node tools/percee.mjs --grille --points "1,0.1,0,1;0.1,0.667,0,2;0.2,0.1,0,10" --graines 1-20` ;
+     lecture de docs/v2/j2/grille-d68.jsonl (0 point sur 133 tient tout ; rapport de 0,846 à 1,210).
+   - Constat : la décision 68 (c) est exécutée. Rien ne tient, et le rapport donne l'écart au seuil du meilleur point,
+     ce que la décision demande dans ce cas. Le critère qui manque partout est le rapport des percées, paroi 1,5 sur
+     parois égales.
+   - Attendu : l'arbitrage du directeur, entre les trois voies du rapport de l'auteur (point 1 de son « Au
+     directeur »).
+20. **Majeur, neuf. La correction de la décision 70 ne couvre pas un monde où un autre organisme vit.**
+   - Reproduction : dans la copie, à 0a5a1ca,
+     `nice -n 19 node --allow-natives-syntax --expose-internals --no-warnings --turbo-filter=-seuilsOrganisme --maglev-filter=-seuilsOrganisme contre-corps5/sonde-deux.mjs 1`.
+     La sonde reprend le relevé du tas de l'essai de l'auteur, sur sceneDuelMiroir graine 1 sans nourriture. Elle compte
+     les passes de l'organisme mort pendant que l'autre vit.
+   - Constat : 146 passes sur 146 allouent, 23 360 octets, soit 160 octets par passe : la signature de l'intermittent.
+     Le chiffre est le même à 3f3f84d, avant la correction. Graines 2 et 3 : 183 sur 183 et 37 sur 37.
+   - Cause, lue dans le code : seuilsOrganisme pose `X.seuilsP = org.P`, et noterCellule l'appelle à chaque cellule de
+     l'organisme vivant. À la passe suivante de l'organisme mort, `X.seuilsP !== org.P`, et seuilsOrganisme est de
+     nouveau appelée seule.
+   - Conséquence : la règle de la décision 66 (« aucune fonction d'une fois par passe ne dépend de sa compilation ») ne
+     tient que pour un monde à un seul organisme. Dans un lieu à rivales, une rivale morte rouvre le cas, et le budget de
+     J2-43 b, que L mesure sur ses lieux, peut tomber sous charge.
+   - Attendu : une correction qui ne dépend pas du voisin. Par exemple, un seuil gardé par organisme ; ou rien de calculé
+     pour un organisme sans cellule, si rien ne lit ses seuils (preparer le dit). Avec un essai d'abord : la sonde à
+     deux organismes, avec les drapeaux, 0 passe qui alloue.
+21. **Mineur, au directeur. J2-01 d ne prend pas la tenue** (point 4 du rapport de l'auteur ; il rouvre la question du
+    défaut 3).
+   - Reproduction : copie mut, dans etapeContacts (src/logique/contact.js), `let R = r0 * m[j]` devient
+     `let R = 0 * m[j]` ; `node --test --test-name-pattern="J2-01" tests/contact.test.mjs` : J2-01 d reste vert.
+   - Constat : au point du cahier, la pression du capillaire est trop faible pour tuer une cellule de la veine en
+     20 pouls, avec ou sans tenue. L'essai juge la lettre du critère (0 cellule perdue), et il passe. Mais il ne prouve
+     pas que la veine tient par sa tenue.
+   - Attendu : le directeur tranche, avec l'échelle. La proposition de l'auteur se défend : juger J2-01 d à l'échelle
+     adoptée, ou y ajouter un témoin sans veine qui doit perdre au moins une cellule. Ce témoin serait un seuil neuf ; il
+     revient donc au directeur.
+22. **Mineur, neuf. La reprise d'une scène `veineFront` n'a pas d'essai.**
+   - Reproduction : copie mut, mutation N3. `tenirVeineFront` lit `D0_FRONT`, une variable du module posée par
+     sceneContact, au lieu de `monde.etat.veineTenue`. Puis
+     `node --test tests/contact.test.mjs tests/percee.test.mjs tests/jumelle.test.mjs tests/partie.test.mjs` : 52 sur 53,
+     seul J2-01 c, déjà rouge.
+   - Constat : la veine imposée de `tenirVeineContact` a son essai de reprise, l'essai « J2-01 c, veine tenue (décision
+     43) ». Celle de `veineFront`, qui porte J2-01 c et d, n'en a pas. Une lecture d'un état non déclaré passerait donc.
+   - Attendu : dans l'essai de la décision 68 (b), une reprise comme celle de la décision 68 (a) : un instantané passé
+     par JSON et restauré dans une scène `veineFront` d'une autre graine et d'un autre `veine`, puis les mêmes empreintes
+     et la veine tenue à la valeur de l'instantané. Il faut voir cet essai échouer sous N3.
+
+### Au directeur
+
+1. **Contact** (défaut 2) : la grille de la décision 68 est faite, et rien ne tient. Il reste à choisir entre les trois
+   voies du rapport de l'auteur. C'est le seul échec qui sépare `npm test` du but de la stabilisation : 7 échecs au lieu
+   de 6.
+2. **Décision 70** (défaut 20) : la correction est à reprendre pour un monde à plusieurs organismes, avec la sonde à deux
+   organismes comme essai d'abord.
+3. **Lectures de l'auteur à confirmer** :
+   - « tient le sien sur sa propre barre » : l'Appel est posé juste au-delà du front, sur y = 10 ;
+   - la veine au front appliquée aussi à J2-01 c.
+   Les deux me semblent cohérentes avec la décision, et les essais les prennent (N1, A-M3).
+4. **J2-01 d sans prise sur la tenue** (défaut 21) : à trancher avec l'échelle.
+5. **Proposition** : après la reprise de la décision 70 et l'arbitrage du contact, une contre-épreuve courte rejouera la
+   suite, la sonde à deux organismes, les mutations A-R0 et N3, et la série tic.
 
 ## Quatrième contre-épreuve (j2 à dee878d, 09/12)
 
