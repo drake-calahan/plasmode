@@ -92,3 +92,15 @@ test('I6 : apercus (champ 29), fantome (champ 31), pioche (champ 30)', () => {
   assert.deepEqual(o.fantome, { statut: 2, progression: 1000, commande: 'pousser', revenu: 12.5, entretien: 4, pertes: 1, echanges: -2, surplus: 5.5, meurent: 3, tombent: 7, humeur: -3 });
   assert.deepEqual(o.pioche, { etat: 1, nombre: 3, cartes: [{ locus: 0, allele: 1 }, { locus: 1, allele: 2 }, { locus: 2, allele: 0 }], focus: 1, attente: null, progression: f32(0.375), perte: f32(0.42) });
 });
+
+// I8 (passage d'arène de J2-51, nuit 1 des batteries : 3 écarts « epingles » à Premier contact, graines 6, 7 et 8 au tic
+// 1 200) : une épingle de Morsure du joueur porte le type 5 au champ 9 (comme au champ 35, § 3.5) ; l'écran la nomme
+// « morsure », comme le monde (tools/grandeurs.mjs).
+test('I8 : une épingle de Morsure du joueur (type 5 du champ 9) a le type « morsure » à l\'écran', () => {
+  const v = F.creerLecteur().lire(trameEveil({
+    tic: 1200, corps: CORPS, etrangers: AZUR,
+    epingles: [{ numero: 6, x: 34, y: 36, type: 1, t0: 1140 }, { numero: 7, x: 70, y: 52, type: 5, t0: 1200 }],
+  }));
+  const o = observer(v, { j2: true });
+  assert.deepEqual(o.epingles.map(e => [e.numero, e.type, e.age]), [[6, 'gisement', 60], [7, 'morsure', 0]]);
+});

@@ -159,3 +159,25 @@ test('J2-45 : les tâches des navigateurs du workflow « moteurs » tournent sur
   assert.equal(taches.length, 2, 'navigateurs et navigateurs-j2');
   for (const t of taches) assert.match(t, /runs-on: ubuntu-24\.04/, t.split('\n')[0]);
 });
+
+// Décision 91 a (coût de J2-45 : environ 1,0 heure-cœur par passe, Chromium et Firefox 20 à 23 min chacun, lot I8) : les
+// navigateurs ne rejouent qu'une partie par lieu, la campagne j2-campagne-g1 (Éveil, Le détour, Premier contact, La lampe,
+// l'état porté composé lieu après lieu) ; Node rejoue tous les journaux, et comparer-j2 porte chaque partie des navigateurs
+// sur celle de Node 22.
+test('J2-45 : dans le workflow « moteurs », les navigateurs rejouent une partie par lieu (j2-campagne-g1), Node tous les journaux', () => {
+  const w = readFileSync(new URL('../.github/workflows/moteurs.yml', import.meta.url), 'utf8');
+  const ligne = motif => w.split('\n').find(l => motif.test(l)) ?? '';
+  assert.match(ligne(/navigateurs\.mjs --j2/), /--journaux j2-campagne-g1(\s|$)/);
+  assert.doesNotMatch(ligne(/node\.mjs --j2/), /--journaux/);
+  const parLieu = lireJournauxJ2(['j2-campagne-g1'])[0].donnees.lieux.map(b => b.lieu);
+  assert.deepEqual(parLieu, ['eveil', 'detour', 'contact', 'lampe'], 'une partie par lieu');
+});
+
+test('J2-45 : comparerJ2 accepte un environnement qui ne rejoue qu\'une partie des journaux de la référence', () => {
+  const partie = (graine, e) => ({ graine, empreintes: e, chargementsIdentiques: true, journal: { conforme: true, seconde: -1 }, relecture: { tic: 10, identique: true, seconde: -1 } });
+  const ref = { environnement: 'node', parties: [partie('a', [1, 2]), partie('b/0-eveil', [3, 4]), partie('b/1-detour', [5])] };
+  const sous = { environnement: 'nav', parties: [partie('b/0-eveil', [3, 4]), partie('b/1-detour', [5])] };
+  assert.equal(comparerJ2([ref, sous]).identiques, true);
+  const faux = { environnement: 'nav', parties: [partie('b/0-eveil', [3, 9])] };
+  assert.equal(comparerJ2([ref, faux]).identiques, false);
+});

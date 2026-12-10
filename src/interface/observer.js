@@ -6,7 +6,7 @@
 // plus proche au centre du gisement ou de la tache (à la cellule d'une épingle posée sur le sol). À Éveil, au palier × 1,
 // toute la boîte est à l'écran : l'observateur rend donc tout ce que la trame porte.
 import {
-  JOUEUR, VIDE, NOMS_TYPES_EPINGLE, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_RESTE_INITIAL, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR,
+  JOUEUR, VIDE, NOMS_TYPES_EPINGLE, TYPE_MORSURE, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_RESTE_INITIAL, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR,
   GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON, TA_CLASSE, TA_LARGEUR, TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_T0,
   EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, CO_TRESOR, CO_PLAFOND, CO_REPU, CO_FAIM, CO_CIBLE_X, CO_CIBLE_Y, BI_REVENU, BI_ENTRETIEN,
   BI_PERTES, BI_ECHANGES, BI_SURPLUS, BI_ARRONDI, BI_ECART, OB_PROGRES, OB_CIBLE, OB_FIN, ST_NUMERO, ST_TYPE, ST_X, ST_Y,
@@ -82,7 +82,9 @@ export function observer(vue, ecran = {}) {
       cible = t >= 0 ? { genre: 'tache', numero: T[t * TA_LARGEUR + TA_NUMERO], classe: CLASSES[T[t * TA_LARGEUR + TA_CLASSE]] ?? CLASSES[0], distance: distanceA(vue, T[t * TA_LARGEUR + TA_CX], T[t * TA_LARGEUR + TA_CY]) }
         : { genre: 'sol', distance: distanceA(vue, x, y) };
     }
-    epingles.push({ numero, x, y, type: NOMS_TYPES_EPINGLE[E[b + EP_TYPE]] ?? null, age: vue.tic - E[b + EP_T0], cible });
+    // (J2 : une épingle de Morsure porte le type 5 au champ 9, comme au champ 35, TYPE_MORSURE)
+    const ty = E[b + EP_TYPE];
+    epingles.push({ numero, x, y, type: ty === TYPE_MORSURE ? 'morsure' : NOMS_TYPES_EPINGLE[ty] ?? null, age: vue.tic - E[b + EP_T0], cible });
   }
   // le cœur du joueur : la première ligne du champ 11
   let coeur = null;

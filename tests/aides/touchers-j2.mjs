@@ -75,9 +75,9 @@ export function ciblesJ2(etat, d) {
   return cibles;
 }
 
-/** Le contrôle J2 neuf d'un toucher, avec ses sorties enregistrées et un pointeur à horloge. */
-export function banc(camera, vue, d) {
-  poserBoite(camera, BOITE_EVEIL);
+/** Le contrôle J2 neuf d'un toucher, avec ses sorties enregistrées et un pointeur à horloge (`boite` : celle du lieu, Éveil par défaut). */
+export function banc(camera, vue, d, boite = BOITE_EVEIL) {
+  poserBoite(camera, boite);
   const soumis = [], lances = [], ctl = creerControle({
     camera, notions: NOTIONS_LAMPE, solidite: 2, soumettre: c => soumis.push(c), lancerFantome: c => lances.push(c),
     hauteurFeuille: d.places.feuille.h,
@@ -108,12 +108,12 @@ function puceDe(vue, numero) {
  * ouvre ou la cible nommée par une puce ou parmi les candidats de la loupe ; type, le type du résultat obtenu (la feuille,
  * le type de la commande soumise ou lancée en fantôme, 'carte', ou 'rien').
  */
-export function toucherCibleJ2(camera, d, entree, cible, bx, by, lx, ly) {
-  const vue = cible.genre === 'carte' ? entree.pioche : entree.vue, b = banc(camera, vue, d);
+export function toucherCibleJ2(camera, d, entree, cible, bx, by, lx, ly, { boite = BOITE_EVEIL } = {}) {
+  const vue = cible.genre === 'carte' ? entree.pioche : entree.vue, b = banc(camera, vue, d, boite);
   let ouvre = false, atteint = false, loupe = false;
   if (cible.genre === 'carte') {
-    const k = placeSous(cartesPioche(d, 5, 0), cible.rect.x + cible.rect.l / 2 + bx, cible.rect.y + cible.rect.h / 2 + by);
-    if (k >= 0) b.ctl.bouton('carte', cartesPioche(d, 5, 0)[k].k);
+    const k = placeSous(cartesPioche(d, cible.nombre ?? 5, 0), cible.rect.x + cible.rect.l / 2 + bx, cible.rect.y + cible.rect.h / 2 + by);
+    if (k >= 0) b.ctl.bouton('carte', cartesPioche(d, cible.nombre ?? 5, 0)[k].k);
     ouvre = atteint = b.ctl.etat().pioche?.focus === cible.k;
     return { ouvre, atteint, loupe, type: k >= 0 ? 'carte' : 'rien' };
   }
@@ -126,9 +126,10 @@ export function toucherCibleJ2(camera, d, entree, cible, bx, by, lx, ly) {
     return { ouvre, atteint, loupe, type: s ? s.type : 'rien' };
   }
   if (cible.genre === 'lame') {
-    const c = cible.sur === 'pont' ? cible : { ...puceDe(vue, cible.numero), nx: 0, ny: 1 };
+    const c = cible.sur === 'pont' ? cible : cible.x !== undefined ? cible : { ...puceDe(vue, cible.numero), nx: 0, ny: 1 };
     // la structure : un squelette horizontal ou en pente ; la Lame la traverse de part et d'autre de sa puce, sur 6 cellules
-    const n = cible.sur === 'pont' ? [0, 1] : normaleEcran(vue, c);
+    // (un pont d'une rivale lu dans la trame porte sa normale (nx, ny) au champ 32)
+    const n = cible.sur === 'pont' ? (cible.nx !== undefined ? [cible.nx, cible.ny] : [0, 1]) : normaleEcran(vue, c);
     const a = versEcran(camera, c.x - 6 * n[0], c.y - 6 * n[1]), z = versEcran(camera, c.x + 6 * n[0], c.y + 6 * n[1]);
     b.ctl.bouton('lame');
     b.glisser({ x: a.x + bx, y: a.y + by }, { x: z.x + lx, y: z.y + ly });
@@ -145,7 +146,7 @@ export function toucherCibleJ2(camera, d, entree, cible, bx, by, lx, ly) {
     b.toucher(l.cx + (p.x - l.x) * l.facteur + lx, l.cy + (p.y - l.y) * l.facteur + ly);
     e = b.ctl.etat();
   }
-  const voulue = { ...cible, t: undefined };
+  const voulue = { ...cible, t: typeof cible.t === 'number' ? cible.t : undefined };
   ouvre = !!e.feuille && memeCible(e.feuille, voulue);
   atteint = ouvre || (!!e.feuille && (e.feuille.puces ?? []).some(q => memeCible(q, voulue))) || (!!candidats && candidats.some(q => memeCible(q, voulue)));
   const commande = b.lances[0] ?? b.soumis[0];

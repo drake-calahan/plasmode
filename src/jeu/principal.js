@@ -241,7 +241,8 @@ async function demarrer() {
 
   // la caméra, l'écran, le contrôle
   const W = vue.W, H = vue.H, boite = boiteDe(vue);
-  const camera = creerCamera({ largeur: W, hauteur: H });
+  // (I8) une caméra du J2 à la page du J2 : les paliers du portrait (§ 5.7)
+  const camera = creerCamera({ largeur: W, hauteur: H, j2: J2 });
   const horloge = creerHorloge({ dt: 0.1, ticsMax: 2 });
   const controle = creerControle({
     camera,
