@@ -135,7 +135,28 @@ export default async (a) => {
     return appuyer('button[data-nom=confirmer]');
   }
 
-  // ---------------------------------------------------------------- une commande du Scripté, en gestes
+  // une feuille ouverte d'un toucher au point d'écran (ex, ey), qui doit satisfaire `voulue(feuille)` ; si la loupe s'ouvre
+  // (deux candidats sous le doigt, § 6.4), un second toucher sur l'image du point dans la loupe ; une feuille ouverte sur
+  // une autre cible passe par ses puces (button[data-puce]) ; 3 essais, Échap entre deux
+  async function ouvrirFeuille(ex, ey, tic, voulue) {
+    for (let k = 0; k < 3; k++) {
+      await toucher(...(await bruite({ ex, ey }, tic)));
+      let e = await controle();
+      const l = e && e.loupe;
+      if (l) { await toucher(...(await bruite({ ex: l.cx + (ex - l.x) * l.facteur, ey: l.cy + (ey - l.y) * l.facteur }, tic))); e = await controle(); }
+      if (e && e.feuille && voulue(e.feuille)) return true;
+      const n = e && e.feuille && e.feuille.puces ? e.feuille.puces.length : 0;
+      for (let p = 0; p < n; p++) {
+        if (!(await appuyer(`button[data-puce="${p}"]`))) continue;
+        e = await controle();
+        if (e && e.feuille && voulue(e.feuille)) return true;
+      }
+      if (e && (e.feuille || e.loupe || e.question)) await echap();
+    }
+    return false;
+  }
+
+  // ---------------------------------------------------------------- une commande de l'automate à l'écran, en gestes
   async function jouer(c, tic, lieu, o = null) {
     if (VERBEUX) trace(`${lieu} tic ${tic} geste ${JSON.stringify(c)}`);
     const avant = (await lire('window.__v2.journal().length'));
@@ -168,16 +189,14 @@ export default async (a) => {
       }
       case 'rappeler': case 'pousser': {
         const e = (await lire('window.__v2.epingles()')).find(p => p.numero === c.epingle);
-        if (!e) { ok = false; break; }
-        await toucher(...(await bruite({ ex: e.ex, ey: e.ey }, tic)));
+        if (!e || !(await ouvrirFeuille(e.ex, e.ey, tic, f => f.genre === 'epingle' && f.numero === c.epingle))) { ok = false; diag = 'feuille de l\'épingle non ouverte'; break; }
         if (c.type === 'rappeler') ok = (await appuyer('button[data-nom=lever]')) || (await appuyer('button', 'Lever'));
         else { ok = await appuyer('button[data-nom=poussee]'); if (ok) ok = await confirmer(3, lieu, 'fantôme de la Poussée en pause, addition affichée'); }
         break;
       }
       case 'rendre': {
         const s = await lire(`window.__v2.structure(${c.structure})`);
-        if (!s) { ok = false; break; }
-        await toucher(s.ex, s.ey);
+        if (!s || !(await ouvrirFeuille(s.ex, s.ey, tic, f => f.genre === 'structure' && f.numero === c.structure))) { ok = false; diag = 'feuille de la structure non ouverte'; break; }
         ok = await appuyer('button[data-nom=retracter]');
         if (ok) ok = await confirmer();
         break;
@@ -323,7 +342,9 @@ export default async (a) => {
     // (contre-épreuve du lot C2) la coupe au bouton droit se fait sur un réseau formé, en travers d'une veine : après la
     // première minute et demie de Premier contact, non au premier pouls sur un corps encore petit
     if (profil === 'souris' && lieu === 'contact' && !rapport.coupeDroite && (await lire('window.__v2.info().tic')) >= 900) rapport.coupeDroite = await coupeDroite(lieu);
-    // l'instant de décision présent, s'il n'est pas encore décidé (le tic 0, la pioche ouverte), sinon le suivant
+    // l'instant de décision présent, s'il n'est pas encore décidé (le tic 0, la pioche ouverte), sinon le suivant ; au tic 0
+    // d'un lieu, la page refait d'abord son image (jusquaDecision(0) : aucun tic) pour que la vue se pose
+    if ((await lire('window.__v2.info().tic')) === 0) { await lire('window.__v2.jusquaDecision(0)'); await attendre(300); }
     let o = relireObservation(await lire(EXPR_OBSERVER));
     let commandes = robot.decider(o, lieu, `${C.essais}`);
     let r = { tic: o ? o.tic : -1, pause: null };
