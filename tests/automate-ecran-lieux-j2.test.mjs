@@ -103,3 +103,22 @@ test('I7 (90 d) : les gestes passent la loupe et les puces, refont un Appel manq
     assert.equal(r.refus.notion, 0);
   }
 });
+
+// Contre-épreuve d'I7 (docs/v2/j2/contre-i7.md, défaut 1) : l'essai qui précède ne retient que l'issue, et les 3 tracés
+// d'une coupe à la Lame alternent les deux bouts ; une coupe partie d'abord du mauvais bout passait donc inaperçue
+// (graines 1 à 20 : 21 manques au lieu de 14). Celui-ci retient, pour chaque coupe à la Lame, le bout de départ de son
+// premier tracé (bilan de l'automate, `coupes`) : le bout qui est à la cible sur la carte quand l'autre ne l'est pas, sinon
+// (x0, y0), l'ordre du segment du Scripté (aux deux bouts de la brèche d'Azur, les murs : 255).
+test('I7 (90 d) : chaque coupe à la Lame trace d\'abord depuis le bout de la cible, sinon depuis (x0, y0) (Premier contact, graines 3 et 7)', () => {
+  for (const graine of [3, 7]) {
+    const r = partieEcranJ2('contact', graine);
+    assert.ok(Array.isArray(r.coupes) && r.coupes.length > 0, `graine ${graine} : aucune coupe à la Lame au bilan`);
+    for (const c of r.coupes) {
+      const [x0, y0, x1, y1] = c.segment;
+      const depuisX1 = c.bouts[1] === c.cible && c.bouts[0] !== c.cible;
+      assert.deepEqual(c.premier, depuisX1 ? { x: x1, y: y1 } : { x: x0, y: y0 }, `graine ${graine}, tic ${c.tic} : ${JSON.stringify(c)}`);
+      assert.ok(c.traces >= 1 && c.traces <= 3, `graine ${graine}, tic ${c.tic} : ${c.traces} tracés`);
+      assert.equal(c.jouee, true, `graine ${graine}, tic ${c.tic}`);
+    }
+  }
+});
