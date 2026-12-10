@@ -13,8 +13,9 @@ import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
-  creerPartie, avancerPartie, copierEtat, tailleEtat, restaurerPartie, empreintePartie, etatPartie, soumettreJoueur,
+  creerPartie, avancerPartie, copierEtat, tailleEtat, restaurerPartie, empreintePartie, etatPartie, soumettreJoueur, mondeDe,
 } from '../src/jeu/partie.js';
+import { VERSION_CREUX } from '../src/jeu/creux.js';
 import { encoderPartie, decoderPartie, VERSION_CONTENEUR, ENTETE_CONTENEUR } from '../src/jeu/sauvegarde.js';
 import { creerCampagne, ecrireBlocCampagne, TAILLE_BLOC_CAMPAGNE, LIEUX_ACTE_I, graineDuLieu } from '../src/jeu/campagne.js';
 import { creerEnregistrement } from '../src/jeu/enregistrement.js';
@@ -210,4 +211,60 @@ test('J2-46 : une partie de campagne dont la graine dépasse 2^31 (Le détour, g
   const R = restaurerPartie(LIEUX.detour, r.etat, { queue: journal.filter(e => e.tic >= 300) });
   avancerPartie(P, 300); avancerPartie(R, 300);
   assert.equal(empreintePartie(R), empreintePartie(P));
+});
+
+// Décision 91 a (contrôle final du J2, défaut 1) : `monde.travail.sK`, la satisfaction de chaque nutriment au dernier
+// transport (transport.js), est lue au tic suivant par le contact (tenue R) et la demande de contact ; l'état creux de
+// version 2 ne la gardait pas. Contre-exemple du contrôle : Premier contact, journal j2-contact-g1, une sauvegarde prise
+// au tic 2 700 ou 3 000, encodée, décodée, restaurée puis rejouée 600 tics, rendait une autre empreinte (3165269432 contre
+// 2035429510 ; 356134084 contre 1378603135). L'état passe à la version 3 (sK sauvé) ; l'empreinte ne change pas.
+const premierContact = () => lire('./donnees/j2-contact-g1.json');
+
+test('J2-46 : Premier contact, journal j2-contact-g1, sauvegardes aux tics 2 700 et 3 000 (contre-exemple du contrôle final), 600 tics rejoués, même empreinte', () => {
+  const d = premierContact(), lieu = LIEUX.contact, tics = [2700, 3000];
+  const P = creerPartie(lieu, { graine: d.graine, journal: d.journal }), copies = new Map(), attendues = new Map();
+  const tampon = new ArrayBuffer(tailleEtat(P)), fin = tics[tics.length - 1] + 600;
+  for (let t = 0; t <= fin; t++) {
+    if (tics.includes(t)) copies.set(t, tampon.slice(0, copierEtat(P, tampon)));
+    if (tics.includes(t - 600)) attendues.set(t - 600, empreintePartie(P));
+    if (t < fin) avancerPartie(P, 1, { auDela: true });
+  }
+  for (const t of tics) {
+    const r = decoderPartie(encoderPartie(creerCampagne({ graine: 1 }), new Uint8Array(copies.get(t))), { lieux: LIEUX });
+    assert.equal(r.tic, t);
+    const R = restaurerPartie(lieu, r.etat, { queue: d.journal.filter(e => e.tic >= t) });
+    avancerPartie(R, 600, { auDela: true });
+    assert.equal(empreintePartie(R), attendues.get(t), `Premier contact : sauvegarde au tic ${t}, 600 tics rejoués`);
+  }
+});
+
+test('J2-46 : l\'état creux est de version 3 et garde monde.travail.sK tel quel ; l\'empreinte ne le lit pas', () => {
+  assert.equal(VERSION_CREUX, 3);
+  const d = premierContact(), P = creerPartie(LIEUX.contact, { graine: d.graine, journal: d.journal });
+  avancerPartie(P, 2700, { auDela: true });
+  const tampon = new ArrayBuffer(tailleEtat(P)), n = copierEtat(P, tampon);
+  assert.equal(new DataView(tampon).getUint32(4, true), 3, 'versionEtat 3 à l\'en-tête');
+  const R = restaurerPartie(LIEUX.contact, tampon.slice(0, n), { queue: d.journal.filter(e => e.tic >= 2700) });
+  const a = mondeDe(P).travail.sK, b = mondeDe(R).travail.sK;
+  assert.equal(b.length, a.length);
+  for (let k = 0; k < a.length; k++) {
+    assert.ok(a[k].some(v => v !== 0), `sK[${k}] porte des valeurs au tic 2 700`);
+    assert.deepEqual(b[k], a[k], `sK[${k}] restauré`);
+  }
+  // l'empreinte (journaux enregistrés) ne change pas : elle ne lit pas sK
+  const e = empreintePartie(P), garde = a.map(t => t.slice());
+  for (const t of a) t.fill(0.25);
+  assert.equal(empreintePartie(P), e, 'empreinte indépendante de sK');
+  a.forEach((t, k) => t.set(garde[k]));
+});
+
+test('J2-46 : un état de version 2 (Premier contact, tic 1 000, tests/donnees/sauvegarde-j2-contact-v2.plsm) se relit et rend la partie 600 tics plus loin', () => {
+  const brut = readFileSync(new URL('./donnees/sauvegarde-j2-contact-v2.plsm', import.meta.url));
+  const r = decoderPartie(new Uint8Array(brut.buffer, brut.byteOffset, brut.byteLength), { lieux: LIEUX });
+  assert.equal(new DataView(r.etat).getUint32(4, true), 2, 'versionEtat 2');
+  assert.deepEqual({ nom: r.nom, tic: r.tic }, { nom: 'contact', tic: 1000 });
+  const d = premierContact(), R = restaurerPartie(LIEUX.contact, r.etat, { queue: d.journal.filter(e => e.tic >= 1000) });
+  assert.equal(empreintePartie(R), d.empreintes[99], 'empreinte du journal au tic 1 000');
+  avancerPartie(R, 600, { auDela: true });
+  assert.equal(empreintePartie(R), d.empreintes[159], 'empreinte du journal au tic 1 600');
 });
