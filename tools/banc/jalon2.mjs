@@ -175,6 +175,16 @@ export default async (a) => {
         }
         // décision 90 (c) : la Morsure vise une cellule d'Azur à 2 cellules au moins de son bord (sur la carte d'observer())
         const vise = c.type === 'mordre' && o && o.carte ? auCoeurDe(o.carte, c.cible, c.x, c.y) : { x: c.x, y: c.y };
+        // la Morsure : d'abord la feuille de la rivale touchée là, puis [Morsure] (un glisser relâché à côté d'Azur serait un
+        // Appel) ; le glisser seulement si la feuille ne s'ouvre pas
+        if (c.type === 'mordre') {
+          const v = await ecran(vise.x, vise.y);
+          if (await ouvrirFeuille(v.ex, v.ey, tic, f => f.genre === 'rivale' && f.org === c.cible)) {
+            if ((await appuyer('button[data-nom=morsure]')) && (await confirmer())) { diag = 'feuille de la rivale, [Morsure]'; break; }
+            const e = await controle(); if (e && (e.feuille || e.loupe)) await echap();
+          }
+          diag = 'feuille de la rivale non ouverte, glisser ;';
+        }
         for (let k = 0; k < 2; k++) {
           const d = await lire(`window.__v2.corpsProche(${vise.x}, ${vise.y}, 5)`);
           if (!d) { ok = false; break; }
