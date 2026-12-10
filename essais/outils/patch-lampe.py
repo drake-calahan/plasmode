@@ -51,3 +51,10 @@ if E('ABRIG'):
     sub(p, "pioche: false, appels: [] };", "pioche: false, appels: [], abriG: false };")
     sub(p, "  // 4. fin de la lampe (ou tic 4 200 sans lampe ; ou le tic 5 400 de la variante)",
         "  if (!memoire.abriG && memoire.finLampe >= 0) { memoire.abriG = true; const k = appelOuRemplacement(vue, memoire.suivi, %s, %s, 'gisement', libres, true); if (k !== null) { sortie.push(k); if (k.type === 'appeler') libres--; } }\n  // 4. fin de la lampe (ou tic 4 200 sans lampe ; ou le tic 5 400 de la variante)" % (X, Y))
+# TENIR=1 : après l'étape 4, à chaque jeton libre, rappel de la tache riche (Appel sans type, au plus une fois par APPEL_VAIN).
+if E('TENIR') == '1':
+    sub(p, "  for (let k = 0; k < atteintes && libres > 0; k++) {",
+        """  if (memoire.etape4 && memoire.riche !== null && libres > 0 && !vain(memoire, vue.tic, memoire.riche.x, memoire.riche.y)) {
+    memoire.appels.push(memoire.riche.x, memoire.riche.y, vue.tic); sortie.push({ type: 'appeler', x: memoire.riche.x, y: memoire.riche.y }); libres--;
+  }
+  for (let k = 0; k < atteintes && libres > 0; k++) {""")
