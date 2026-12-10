@@ -143,7 +143,7 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
   // (J2) la politique du lieu sur observer() (décision 90 d) ; deciderEcran (Éveil) sinon
   const politiqueJ2 = decider === null && j2 && LIEUX_ECRAN_J2.includes(lieu) ? creerPolitiqueEcran(lieu, options) : null;
   const deciderLieu = decider ?? (politiqueJ2 ? politiqueJ2.decider : deciderEcran);
-  const bilan = { decidees: {}, jouees: {}, manques: [] };
+  const bilan = { decidees: {}, jouees: {}, manques: [], coupes: [] };
   let t = 0, joues = [];
   // le bruit des gestes (arbitrage du directeur sur le rapport du lot B, 06/12) : par axe, x et y tirés chacun uniformément
   // dans [−bruit ; +bruit] (forme « carre », la lecture retenue) ; « disque » : uniforme dans le disque de rayon bruit
@@ -287,15 +287,23 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
           if (bouton('trancher') && confirmer(f => f.type === 'couper' && f.cible === d.cible)) return true;
         }
         // sinon : la Lame armée, puis un glisser en travers ; le fantôme doit couper la souche voulue
-        // la coupe frappe la première cellule vivante du tracé (controle.js) : le glisser part du bout qui est à la cible
-        // (sur la carte), puis de l'autre bout à l'essai suivant
+        // la coupe frappe la première cellule vivante du tracé (controle.js) : le premier glisser part du bout qui est à la
+        // cible sur la carte quand l'autre ne l'est pas, sinon de (x0, y0), l'ordre du segment du Scripté ; puis les bouts
+        // alternent. Aux deux bouts de la brèche d'Azur, ce sont des murs (255) : la coupe part de (x0, y0) (graines 1 à
+        // 20 : 47 tracés réussis sur 96 depuis (x0, y0), 13 sur 35 depuis (x1, y1)). Chaque coupe à la Lame est gardée au
+        // bilan (coupes : segment, propriétaires des bouts, départ du premier tracé, tracés, jouée)
         const proprio = (x, y) => C.proprio[y * C.W + x];
         const cible = d.cible ?? JOUEUR, inverse = proprio(d.x0, d.y0) !== cible && proprio(d.x1, d.y1) === cible;
+        const coupe = { tic: o.tic, cible, segment: [d.x0, d.y0, d.x1, d.y1], bouts: [proprio(d.x0, d.y0), proprio(d.x1, d.y1)], premier: null, traces: 0, jouee: false };
+        bilan.coupes.push(coupe);
         for (let k = 0; k < ESSAIS; k++) {
           fermer();
           if (!bouton('lame')) return false;
-          if (inverse !== (k % 2 === 1)) glisser(point(d.x1, d.y1), point(d.x0, d.y0)); else glisser(point(d.x0, d.y0), point(d.x1, d.y1));
-          if (confirmer(f => f.type === 'couper' && (f.cible ?? JOUEUR) === (d.cible ?? JOUEUR))) return true;
+          const de = inverse !== (k % 2 === 1) ? [d.x1, d.y1, d.x0, d.y0] : [d.x0, d.y0, d.x1, d.y1];
+          glisser(point(de[0], de[1]), point(de[2], de[3]));
+          coupe.traces++;
+          if (k === 0) coupe.premier = { x: de[0], y: de[1] };
+          if (confirmer(f => f.type === 'couper' && (f.cible ?? JOUEUR) === (d.cible ?? JOUEUR))) { coupe.jouee = true; return true; }
         }
         return false;
       }
@@ -368,8 +376,11 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
     decisions: () => decisions.slice(),
     /** Les gestes joués au dernier appel de trame. */
     gestes: () => joues.slice(),
-    /** (J2) Les commandes décidées et jouées par type, et les manquées `[{ tic, type }]`. */
-    bilan: () => ({ decidees: { ...bilan.decidees }, jouees: { ...bilan.jouees }, manques: bilan.manques.slice() }),
+    /**
+     * (J2) Les commandes décidées et jouées par type, les manquées `[{ tic, type }]`, et les coupes à la Lame
+     * `[{ tic, cible, segment, bouts, premier, traces, jouee }]`.
+     */
+    bilan: () => ({ decidees: { ...bilan.decidees }, jouees: { ...bilan.jouees }, manques: bilan.manques.slice(), coupes: bilan.coupes.map(c => ({ ...c, bouts: c.bouts.slice() })) }),
     /** (J2) La politique du lieu (sa mémoire, sa dernière vue observée), ou null. */
     politique: () => politiqueJ2,
   };

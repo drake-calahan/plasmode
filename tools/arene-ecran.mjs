@@ -108,7 +108,7 @@ export function partieEcranJ2(nom, graine, { profil = 'paysage', forme = 'carre'
   }
   const issue = etatPartie(P), b = automate.bilan();
   return { critere: 36, lieu: nom, automate: 'ecran', profil, forme, graine, issue: { etat: issue.etat, cause: issue.cause ?? null, tic: issue.tic },
-    gagne: issue.etat === 'gagne', ticGagne, decidees: b.decidees, jouees: b.jouees, manques: b.manques.length, soumises, refus, pioche,
+    gagne: issue.etat === 'gagne', ticGagne, decidees: b.decidees, jouees: b.jouees, manques: b.manques.length, coupes: b.coupes, soumises, refus, pioche,
     cellules: mondeDe(P).organismes[1].n, empreinte: empreintePartie(P), temps: Math.round(performance.now() - t0) };
 }
 
