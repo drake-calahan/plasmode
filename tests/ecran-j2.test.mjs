@@ -1,0 +1,103 @@
+// L'écran du J2 sur la page (cahier du jalon 2, § 5.1, § 5.3, § 5.6, § 5.7 ; lot C2, contre-épreuve du lot C2, captures
+// c2-3, c2-5, c2-7, c2-8, c2-10 et c2-12) : ce qui s'écrit l'un sur l'autre ou se coupe, lu sous Node sur le document
+// factice (tests/aides/dom.mjs) et sur les places de hud.js. La taille d'un texte s'estime par largeurTexte (lentilles.js :
+// 8 px par caractère, plus que la police de 14 px n'en prend), et une ligne de texte prend 17 px (line-height du HUD).
+//   - § 5.1 : le marqueur de menace (90 × 40 px, à gauche) et « Cœur repu » / Délié (90 × 40 px, à sa droite) ne se
+//     recouvrent pas, au paysage comme au portrait, une fois la page disposée (hud puis écran du J2) ;
+//   - § 5.3 : chaque cran du panneau Pouls tient son texte (aperçu compris) dans sa case, et les cases dans la feuille ;
+//   - § 6.3 : [Confirmer] du fantôme est une cible de doigt de 48 px au moins, comme les actions des feuilles ;
+//   - § 5.6 : aucune carte de la pioche ne passe sous [Prendre] ;
+//   - § 5.7 : au portrait, la ligne du carnet ne passe pas sous les boutons quand une feuille est ouverte, et chaque ligne
+//     de l'acte I y tient.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { creerDocument } from './aides/dom.mjs';
+import { creerHud, disposition, cransPouls, cartesPioche, STYLE, placeCarnet, PUCE_TOUCHER } from '../src/interface/hud.js';
+import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
+import { largeurTexte } from '../src/interface/lentilles.js';
+import { apercuCran, apercuCuriosite, apercuGarde, LIGNES_ACTE_I, texteLigne } from '../src/interface/textes/acte1.js';
+
+const FORMES = [['paysage', 823, 707], ['portrait', 369, 905]];
+const LIGNE = 17, PREND = 48 + 2 * 8;   // la hauteur d'une ligne ; la zone de [Prendre] (48 px et ses marges)
+const lignes = (t, l) => Math.ceil(largeurTexte(t) / Math.max(1, l));
+const rectDe = e => ({ x: parseFloat(e.style.left), y: parseFloat(e.style.top), l: parseFloat(e.style.width), h: parseFloat(e.style.height) });
+const recouvre = (a, b) => a.x < b.x + b.l && b.x < a.x + a.l && a.y < b.y + b.h && b.y < a.y + a.h;
+function cherche(e, role) { for (const c of e.children ?? []) { if (c.getAttribute && c.getAttribute('data-role') === role) return c; const r = cherche(c, role); if (r) return r; } return null; }
+
+function page(L, H) {
+  const document = creerDocument(), controle = { bouton: () => true };
+  const hud = creerHud({ document, racine: document.body, controle });
+  const ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+  // comme principal.js : le HUD, puis l'écran du J2
+  hud.disposer(L, H);
+  const d = ecran.disposer(L, H);
+  return { document, hud, ecran, d };
+}
+
+test('§ 5.1 : le marqueur de menace et « Cœur repu » / Délié ne se recouvrent pas une fois la page disposée (c2-3, c2-8)', () => {
+  for (const [forme, L, H] of FORMES) {
+    const { hud, d } = page(L, H);
+    const menace = rectDe(cherche(hud.racine, 'menace')), alterne = rectDe(cherche(hud.racine, 'alterne'));
+    assert.deepEqual(alterne, d.places.alterne, `${forme} : « Cœur repu » à sa place du J2`);
+    assert.ok(!recouvre(menace, alterne), `${forme} : menace ${JSON.stringify(menace)} et alterne ${JSON.stringify(alterne)}`);
+  }
+});
+
+test('§ 5.3 : chaque cran du panneau Pouls tient son texte dans sa case, et les cases dans la feuille (c2-7)', () => {
+  // les aperçus les plus longs qu'une partie écrit (Curiosité : « 12 exploratrices » ; écarts à deux chiffres)
+  const textes = { cran: k => apercuCran(k, 17.9, 3.1), curiosite: k => apercuCuriosite(k, 12.6, 12), garde: k => apercuGarde(k, 10.4) };
+  for (const [forme, L, H] of FORMES) {
+    const d = disposition(L, H, { j2: true }), f = d.places.feuille;
+    for (const c of cransPouls(d, ['cran', 'curiosite', 'garde'])) {
+      const t = textes[c.parametre](c.valeur), n = lignes(t, c.l - 16);
+      assert.ok(n * LIGNE + 12 <= c.h, `${forme} : « ${t} » en ${n} lignes dans ${c.l} × ${c.h} px`);
+      assert.ok(c.y >= f.y && c.y + c.h <= f.y + f.h, `${forme} : cran dans la feuille (${c.y + c.h} ≤ ${f.y + f.h})`);
+    }
+  }
+  const regle = /\.hud \.cran \{[^}]*line-height:\s*(\d+)px/.exec(STYLE);
+  assert.ok(regle && Number(regle[1]) >= LIGNE, `line-height des crans : ${regle && regle[1]}`);
+});
+
+test('§ 6.3 : [Confirmer] du fantôme est une cible de doigt de 48 px au moins (c2-12 : 69 × 19 px)', () => {
+  const regle = /\.hud \.fantome-j2 \.action \{[^}]*min-height:\s*(\d+)px/.exec(STYLE);
+  assert.ok(regle && Number(regle[1]) >= PUCE_TOUCHER, `min-height de [Confirmer] : ${regle && regle[1]}`);
+  for (const [forme, L, H] of FORMES) {
+    const { hud } = page(L, H), boite = cherche(hud.racine, 'fantome');
+    assert.ok(rectDe(boite).h >= PUCE_TOUCHER, `${forme} : boîte du fantôme de ${rectDe(boite).h} px`);
+    assert.doesNotMatch(boite.style.cssText ?? '', /padding:\s*[1-9]\d*px\s/, `${forme} : pas de marge verticale qui rognerait le bouton`);
+  }
+});
+
+test('§ 6.3, § 5.7 : au portrait, la boîte du fantôme tient son addition sur deux lignes au plus, sous les boutons (c2-5)', () => {
+  const t = '+ 22 − 15 − 5 − 3 = − 1 · 10 meurent · 63 tombent', [, L, H] = FORMES[1];
+  const { hud, d } = page(L, H), boite = rectDe(cherche(hud.racine, 'fantome'));
+  assert.ok(lignes(t, boite.l - 96 - 30) * LIGNE <= boite.h, `addition en ${lignes(t, boite.l - 126)} lignes dans ${boite.l} × ${boite.h}`);
+  for (const b of ['lentille', 'pouls', 'lame', 'temps']) assert.ok(!recouvre(boite, d.places[b]), `boîte et ${b}`);
+});
+
+test('§ 5.6 : aucune carte de la pioche ne passe sous [Prendre] (c2-10), à tout défilement', () => {
+  for (const [forme, L, H] of FORMES) {
+    const d = disposition(L, H, { j2: true });
+    for (let dec = 0; dec <= 900; dec += 25) {
+      for (const c of cartesPioche(d, 5, dec)) assert.ok(c.y + c.h <= H - PREND, `${forme}, défilement ${dec} : carte ${c.k} jusqu'à ${c.y + c.h} (> ${H - PREND})`);
+    }
+    assert.ok(cartesPioche(d, 5, 0).length >= 2, `${forme} : des cartes visibles sans défilement`);
+  }
+});
+
+test('§ 5.7 : au portrait, la ligne du carnet reste au bas du disque quand une feuille est ouverte, et chaque ligne de l\'acte I y tient (c2-7)', () => {
+  const [, L, H] = FORMES[1], d = disposition(L, H, { j2: true }), q = { x: 0, y: 0, l: 0, h: 0 };
+  for (const etat of [{ feuille: null, question: null }, { feuille: { genre: 'epingle' }, question: null }]) {
+    placeCarnet(d, etat, q);
+    for (const b of ['lentille', 'pouls', 'lame', 'moins', 'plus', 'temps']) assert.ok(!recouvre(q, d.places[b]), `feuille ${!!etat.feuille} : carnet ${JSON.stringify(q)} et ${b}`);
+    assert.ok(q.y + q.h <= d.disque.cy + d.disque.rayon, 'sur le disque');
+  }
+  for (const l of LIGNES_ACTE_I) {
+    let t; try { t = String(texteLigne(l, {})); } catch { continue; }
+    assert.ok(lignes(t, q.l) * 18 <= q.h, `« ${t.slice(0, 40)}… » en ${lignes(t, q.l)} lignes dans ${q.l} × ${q.h}`);
+  }
+  // au paysage, la feuille est sur le disque : la ligne monte au-dessus de la rangée de puces, comme au J1
+  const p = disposition(823, 707, { j2: true });
+  placeCarnet(p, { feuille: { genre: 'epingle' }, question: null }, q);
+  assert.ok(q.y + q.h <= p.places.puces.y, 'paysage : au-dessus des puces');
+});
