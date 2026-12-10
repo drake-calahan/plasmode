@@ -97,6 +97,7 @@ export function configurerObservateur(monde, donnees, { vigilanceDepart = 0, ref
   if (!entier(refLieu) || refLieu < 1) refuser(`refLieu ${refLieu}`);
   const O = monde.etatJ2.observateur;
   let genre, tAnnonces = [], tPrelevements = [], cellules = 0, plafond = 0, seuilNiveau = 1, fu10 = 0, duree = 0, absorption10 = 10, abriX = -1, abriY = -1, abriR = 0;
+  let forme = 0, lampeGisement = 0, lampeRayon = 0, lampeCicatrice = 0;
   if (d.type === 'scalpel') {
     genre = 1;
     if (!Array.isArray(d.annonces) || !Array.isArray(d.prelevements) || d.annonces.length === 0 || d.annonces.length !== d.prelevements.length) refuser('annonces et prélèvements, deux listes de même longueur');
@@ -112,8 +113,22 @@ export function configurerObservateur(monde, donnees, { vigilanceDepart = 0, ref
     if (!entier(d.plafond) || d.plafond < 0) refuser(`plafond ${d.plafond}`);
     if (!entier(d.seuilNiveau) || d.seuilNiveau < 1) refuser(`seuilNiveau ${d.seuilNiveau}`);
     const l = d.lampe;
-    if (!l || !entier(l.fu10) || l.fu10 < 1 || l.fu10 > 255) refuser(`lampe.fu10 ${l && l.fu10}`);
+    if (!l) refuser('lampe absente');
     if (!entier(l.duree) || l.duree < 1 || l.duree >= OBSERVATEUR.ronde) refuser(`lampe.duree ${l.duree}`);
+    if (l.forme !== undefined && l.forme !== 'gisement') refuser(`lampe.forme ${l.forme} ('gisement', ou absente : les octants)`);
+  } else refuser(`type « ${d.type} »`);
+  if (genre === 2 && d.lampe.forme === 'gisement') {
+    // décision 89 (a) : la lampe qui brûle le disque du gisement visé ; ni octants, ni famine, ni entretien, ni paillasse
+    const l = d.lampe;
+    for (const k of ['fu10', 'octants', 'absorption10', 'abri']) if (l[k] !== undefined) refuser(`lampe.${k} (la forme gisement n'en a pas, décision 89)`);
+    if (!entier(l.gisement) || l.gisement < 0) refuser(`lampe.gisement ${l.gisement} (un gisement du lieu)`);
+    if (!entier(l.rayon) || l.rayon < 1 || l.rayon > 20) refuser(`lampe.rayon ${l.rayon} (1 à 20)`);
+    if (!entier(l.cicatrice) || l.cicatrice < 1 || l.cicatrice > OBSERVATEUR.ronde) refuser(`lampe.cicatrice ${l.cicatrice} (1 à ${OBSERVATEUR.ronde} tics)`);
+    plafond = d.plafond; seuilNiveau = d.seuilNiveau; duree = l.duree;
+    forme = 1; lampeGisement = l.gisement + 1; lampeRayon = l.rayon; lampeCicatrice = l.cicatrice;
+  } else if (genre === 2) {
+    const l = d.lampe;
+    if (!entier(l.fu10) || l.fu10 < 1 || l.fu10 > 255) refuser(`lampe.fu10 ${l.fu10}`);
     if (l.octants !== 2) refuser(`lampe.octants ${l.octants} (une paire d'octants voisins)`);
     // décision 88 (a) : absorption10 (0 à 10 ; 10, rien n'est ôté, si absent) ; abri, la paillasse où la lampe ne tombe pas
     if (l.absorption10 !== undefined && (!entier(l.absorption10) || l.absorption10 < 0 || l.absorption10 > 10)) refuser(`lampe.absorption10 ${l.absorption10} (un entier de 0 à 10)`);
@@ -122,10 +137,12 @@ export function configurerObservateur(monde, donnees, { vigilanceDepart = 0, ref
     plafond = d.plafond; seuilNiveau = d.seuilNiveau; fu10 = l.fu10; duree = l.duree;
     if (l.absorption10 !== undefined) absorption10 = l.absorption10;
     if (ab !== undefined) { abriX = ab.x; abriY = ab.y; abriR = ab.rayon; }
-  } else refuser(`type « ${d.type} »`);
+  }
   O.points = vigilanceDepart; O.niveau = 0; O.plafond = plafond; O.finRonde = OBSERVATEUR.ronde - 1; O.vigilanceDepart = vigilanceDepart;
   O.genre = genre; O.tAnnonces = tAnnonces; O.tPrelevements = tPrelevements; O.cellules = cellules; O.seuilNiveau = seuilNiveau;
   O.fu10 = fu10; O.duree = duree; O.absorption10 = absorption10; O.abriX = abriX; O.abriY = abriY; O.abriR = abriR; O.refLieu = refLieu; O.sansIntervention = sansIntervention ? 1 : 0;
+  // décision 89 (a) : forme 0, les octants (décision 88) ; 1, le disque du gisement visé (numéro du monde), qui brûle
+  O.forme = forme; O.lampeGisement = lampeGisement; O.lampeRayon = lampeRayon; O.lampeCicatrice = lampeCicatrice;
   const L = OBSERVATEUR.lignes, G = monde.etat.gisements.length + 1;
   O.accumulateurs = {
     sType: entiers(L, -1), sNum: entiers(L, -1), sSomme: doubles(L), gisements: doubles(G), octants: doubles(8),
@@ -156,6 +173,10 @@ export function effetsDates(monde) {
     if (a.genre === 2 && a.etat === 1 && tic > a.fin) { monde.lampe.fill(0); a.etat = 2; }
   }
   if (org === undefined) return;
+  // décision 89 (a) : la lampe qui brûle, allumée (des tics tEffet + 1 à fin) : le disque brûle à chaque tic
+  if (O.forme === 1 && O.sansIntervention !== 1) {
+    for (let r = 0; r < An.length; r++) { const a = An[r]; if (a.genre === 2 && a.etat === 1 && tic > a.tEffet && tic <= a.fin) brulerDisque(monde, O, org, a); }
+  }
   // relevé du sol (tous nutriments) de chaque cellule du joueur
   const T = monde.travail.observateur, liste = org.liste, n = org.n, K = monde.K, R = monde.reserve, sol = T.sol, l = T.liste;
   for (let a = 0; a < n; a++) { const i = liste[a]; let s = 0; for (let k = 0; k < K; k++) s += R[k][i]; l[a] = i; sol[a] = s; }
@@ -259,7 +280,7 @@ export function accumuler(monde) {
     A.extraction[0] += total;
     // décision 88 (a) : la paire d'octants d'une lampe annoncée suit l'extraction de la ronde en cours jusqu'à la chute
     // (la paire de plus grande extraction, comme à l'annonce ; sans extraction dans la ronde, la paire reste)
-    if (O.genre === 2) {
+    if (O.genre === 2 && O.forme === 0) {
       let o0 = 0, bs = -1;
       for (let o = 0; o < 8; o++) { const s2 = Oc[o] + Oc[(o + 1) & 7]; if (s2 > bs) { bs = s2; o0 = o; } }
       const An = O.annonces;
@@ -405,6 +426,51 @@ function prelever(monde, O, org, tic) {
   publier(monde, 'intervention', { genre: 1, cellules: n, matiere: total });
 }
 
+// le barycentre (arrondi) des cases du gisement g du monde, dans a.cx, a.cy ; a.c0 sa case (−1 sans case)
+function centreGisement(monde, g, a) {
+  const L = monde.L, gis = monde.gisement; let sx = 0, sy = 0, n = 0;
+  for (let i = 0; i < monde.N; i++) if (gis[i] === g) { sx += i % L; sy += (i / L) | 0; n++; }
+  if (n === 0) { a.cx = -1; a.cy = -1; a.c0 = -1; return; }
+  a.cx = Math.round(sx / n); a.cy = Math.round(sy / n); a.c0 = a.cy * L + a.cx;
+}
+
+/**
+ * Décision 89 (a) : la chute de la lampe qui brûle — la ligne de cicatrice du disque (centre, rayon, fin = extinction +
+ * cicatrice), pour l'écran ; la brûlure elle-même joue à l'étape 3, du tic tEffet + 1 à la fin (brulerDisque).
+ */
+function bruler(monde, O, org, a) {
+  void org;
+  publier(monde, 'intervention', { genre: 2, cellules: 0, matiere: 0 });
+  const lignes = monde.etatJ2.cicatrices; if (!lignes || a.cx < 0) return;
+  let k = 0;
+  for (let b = 1; b < lignes.length; b++) if (lignes[b].fin < lignes[k].fin) k = b;
+  const l = lignes[k]; l.fin = a.fin + 1 + O.lampeCicatrice; l.x = a.cx; l.y = a.cy; l.rayon = O.lampeRayon;
+}
+
+/**
+ * Décision 89 (a) : un tic de la lampe qui brûle — les cellules du joueur du disque (rayon O.lampeRayon autour du centre de
+ * l'annonce), ses cœurs exceptés, sortent du monde comme au scalpel (matière sortie, aux pertes ; du mucus), et leur case
+ * porte la cicatrice jusqu'à l'extinction + O.lampeCicatrice. Sans allocation : la liste est relue à l'envers.
+ */
+function brulerDisque(monde, O, org, a) {
+  if (a.cx < 0) return;
+  const L = monde.L, R2 = O.lampeRayon * O.lampeRayon, P = org.P, K = monde.K, sorti = monde.etatJ2.sorti, cu = org.etat.cumul;
+  const fin = a.fin + 1 + O.lampeCicatrice, f16 = (fin & 0xffff) || 1, cic = monde.cicatrice;
+  let n = 0, total = 0;
+  for (let k = org.n - 1; k >= 0; k--) {
+    const i = org.liste[k], dx = i % L - a.cx, dy = ((i / L) | 0) - a.cy;
+    if (dx * dx + dy * dy > R2 || estCoeur(org, i)) continue;
+    const mi = monde.m[i], vi = monde.vol[i], delie = monde.tDelie[i] >= 0;
+    for (let q = 0; q < K; q++) {
+      const v = P.composition[q] * mi + (P.capacite[q] * mi + P.capaciteVeine[q] * vi) * monde.phi[q][i] + monde.provision[q][i] + monde.chantier[q][i];
+      sorti[q] += v; cu.pertes[q] += v; if (delie) cu.pertesDelie[q] += v; total += v;
+    }
+    retirer(monde, i); monde.mucus[i] = 1; org.etat.mortes++; n++;
+    if (cic) cic[i] = f16;
+  }
+  if (n > 0) publier(monde, 'intervention', { genre: 2, cellules: n, matiere: total });
+}
+
 /** Le laborantin à la fin de la ronde : lampe annoncée appliquée, points, niveau, annonce, dans l'ordre du § 3.10.10. */
 function laborantin(monde, O, org, tic) {
   const A = O.accumulateurs, L = monde.L, An = O.annonces;
@@ -414,6 +480,7 @@ function laborantin(monde, O, org, tic) {
     if (a.genre !== 2 || a.etat !== 0 || a.tEffet !== tic) continue;
     a.etat = 1;
     if (O.sansIntervention === 1) continue;
+    if (O.forme === 1) { bruler(monde, O, org, a); continue; }
     const lampe = monde.lampe, liste = org.liste, fu = O.fu10, ax = O.abriX, ay = O.abriY, r2 = O.abriR * O.abriR; let n = 0;
     for (let k = 0; k < org.n; k++) {
       const i = liste[k], x = i % L, y = (i / L) | 0, o = octant(x - a.cx, y - a.cy);
@@ -443,5 +510,7 @@ function laborantin(monde, O, org, tic) {
   const a = ligneAnnonce(O), tEffet = tic + OBSERVATEUR.ronde;
   a.genre = 2; a.tAnnonce = tic; a.tEffet = tEffet; a.fin = tEffet + O.duree; a.cible = (1 << o0) | (1 << ((o0 + 1) % 8));
   a.cx = c % L; a.cy = (c / L) | 0; a.n = 0; a.c0 = -1; a.c1 = -1; a.c2 = -1; a.etat = 0;
+  // décision 89 (a) : la lampe qui brûle vise le barycentre du gisement (arrondi) ; la cellule visée, pour l'écran
+  if (O.forme === 1) { centreGisement(monde, O.lampeGisement, a); a.cible = O.lampeRayon; }
   publier(monde, 'annonce', { genre: 2, tEffet, cible: a.cible });
 }

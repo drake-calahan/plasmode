@@ -69,7 +69,7 @@ export function couperSegment(monde, org, x0, y0, x1, y1, rayon = org.P.rayonCou
 // ---------------------------------------------------------------- les coupes du J2 (cahier du jalon 2, § 3.10.3)
 
 /** Bornes de la règle : en unités du chanfrein 5-7 (une cellule : 5), et en tics. */
-export const COUPE = Object.freeze({ acceptation: 10, cicatrice: 15, dureeCicatrice: 360, immobilisation: 180, pouls: 60, entaille: 0.5 });
+export const COUPE = Object.freeze({ acceptation: 10, cicatrice: 15, dureeCicatrice: 360, lectureCicatrice: 1800, immobilisation: 180, pouls: 60, entaille: 0.5 });
 const LOIN = 0x3fffffff;
 
 /**
@@ -183,13 +183,15 @@ export function cicatriser(monde, n) {
 
 /**
  * Point d'appel naissancePermise (appels.js) : la cellule i peut-elle naître, pour tout organisme ? Non pendant sa
- * cicatrice : 0 < (fin − tic) mod 65 536 ≤ 360. Une fin passée est effacée à la lecture (le champ revient à 0).
+ * cicatrice : 0 < (fin − tic) mod 65 536 ≤ 1 800 (lectureCicatrice : une ronde ; avant la décision 89 a, ≤ 360, la durée
+ * des coupes, qui ne lisait pas la cicatrice de 600 tics de la lampe qui brûle). Une fin passée est effacée à la lecture
+ * (le champ revient à 0).
  */
 export function naissanceCicatrice(monde, o, i) {
   void o;
   const c = monde.cicatrice[i]; if (c === 0) return true;
   const reste = (c - monde.tic) & 0xffff;
-  if (reste > 0 && reste <= COUPE.dureeCicatrice) return false;
+  if (reste > 0 && reste <= COUPE.lectureCicatrice) return false;
   monde.cicatrice[i] = 0;
   return true;
 }

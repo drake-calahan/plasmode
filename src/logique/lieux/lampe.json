@@ -13,6 +13,6 @@
   "actes": ["devorer", "epargner"], "lentilles": ["flux", "solidite"], "rivales": [],
   "fin": 7200, "objectif": { "type": "tenir", "gisement": 3, "apres": 4320 },
   "observateur": { "type": "laborantin", "plafond": 1, "seuilNiveau": 6,
-                   "lampe": { "fu10": 40, "duree": 720, "octants": 2, "absorption10": 0, "abri": { "x": 57, "y": 80, "rayon": 10 } } },
+                   "lampe": { "forme": "gisement", "gisement": 3, "rayon": 4, "duree": 720, "cicatrice": 600 } },
   "vigilanceDepart": 8, "curiositeDepart": 1, "zonesCachees": [], "longueurCible10": 35,
   "marquesOffertes": [1, 2, 3, 4, 8, 9, 10, 11, 12, 13], "pioche": true }

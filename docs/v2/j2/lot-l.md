@@ -1884,3 +1884,65 @@ contact. npm test : 1 344 essais, 6 échecs, la dette nommée exacte.
 
 Reste pour l'interface : la paillasse n'est pas encore dessinée à l'écran (le Scripté vise le centre de la tache riche, qu'il voit) ; un joueur humain
 doit la voir. À faire avec la page (lot C2) ou au J3.
+
+## Tâche 7, neuvième partie (10/12) : La lampe, la ruée et la lampe qui brûle F3
+
+Demande du client : la ruée directe sur F3 doit coûter nettement plus cher que s'abriter, mesurée comme un joueur à part ;
+F6 peut rester en dette si l'on en sait la raison. La ruée est la variante `ruee` (le Scripté, étape 4 au tic 0, sans
+parade). Sur les données de la décision 88, elle gagnait 17 sur 20, au tic 4 320 : la paillasse était décorative.
+
+### Essais (copie patchée, branche essais/lampe-2, jamais fusionnée)
+
+Huit familles n'y changent rien ou cassent le jeu (cahier, § 0.24) : sans paillasse, étape 4 à la chute, entretien × 4 à
+× 16 ; lampe sur le disque du gisement le plus extrait ; F3 sous couvercle jusqu'à 3 600 ; F3 et F6 tenus ensemble ; F6 à
+portée, « F6 puis F3 » ; lampe qui brûle F3 sans cicatrice (la ruée repousse en quelques centaines de tics) ; lampe qui
+brûle le chemin direct (la ruée perd, mais le corps coupé de son cœur ne tient plus F3 : 3 à 5 sur 20 pour tous). Cause
+commune : l'objectif est une présence sur F3 après un tic, et le corps repousse là où il est déjà.
+
+Ce qui mord : la lampe brûle le disque de F3 (rayon 4) pendant 720 tics, et chaque case brûlée reste stérile 600 tics
+après. Essai retenu (attente en (57, 74), appel à 6 cellules au-delà du centre à l'extinction), 100 graines : Scripté 94,
+ruée 38, la ruée perd ou gagne 10 % plus tard 73 fois.
+
+F6 (dette, raison mesurée) : la décision 25 le place à 20 cellules au moins de l'axe et à 30 des taches ; les
+exploratrices révèlent à 13 cellules environ et le corps passe à 21 en médiane ; F6 n'est révélé que dans 6 parties sur
+100, après l'étape 4. Le rapprocher le fait tenir en passant, sans choix.
+
+### Décision 89 au dépôt
+
+Cahier, § 0.24, décision 89 (a) à (f). (a) observateur.js : forme 1 du laborantin (`"forme": "gisement"` dans les données),
+disque centré sur le barycentre du gisement de l'objectif, brûlure chaque tic (cœurs épargnés, matière aux pertes, comme
+le scalpel), cicatrice `cicatrice` tics après l'extinction, l'annonce porte la cellule visée (c0) ; la forme des octants
+reste écrite (forme 0). coupe.js : fenêtre de lecture des cicatrices 1 800 (avant, 360). lampe.json : gisement 3, rayon
+4, durée 720, cicatrice 600. (b) politique-lampe.js : point d'attente à rayon + 2 du centre sur l'axe départ–centre, rappel
+à l'extinction et appel à rayon + 2 au-delà du centre tant que F3 n'est pas tenu, étape 2 qui n'appelle pas un gisement du
+disque avant la première extinction. (c) tools/verif-lampe.mjs : variante `ruee`, ligne « Quand avancer » lue sur elle,
+J2-15 refondé (sans parade ≥ 2 × avec, avec ≤ 20 %) ; le défaut `--duree-lampe` de la ligne de commande suit la base
+(720 ; il valait encore 600). (f) Trois textes de La lampe (acte1.js). Essais d'abord, vus en échec : observateur.test.mjs
+(deux), scriptes.test.mjs (un) ; refondus, ancienne forme citée : donnees-lieux, verif-lampe, carnet-acte1.
+
+Contre-épreuve (le code du dépôt, autre chemin que la copie patchée ; relevés docs/v2/j2/verif-lampe-d89-*.jsonl et
+-bilan.txt) :
+
+| Variante (graines) | Victoires | Avant 6 000 | Médiane | Perd ou 10 % plus tard que le Scripté | J2-15 |
+|---|---|---|---|---|---|
+| Scripté complet (1 à 100) | 93 | 91 (1 à 20 : 20) | 4 660 | | 0,6 % |
+| ruée (1 à 100) | 39 | 28 | 5 190 | 84 (1 à 20 : 16) | 39 % |
+| sans parade (1 à 20) | 13 | | 5 150 | 13 | 35 % (15 à 69 %) |
+| avance0, avec parade (1 à 20) | 19 | | 5 000 | 7 | |
+| avance5400 (1 à 20) | 17 | | 6 520 | 20 | |
+| Curiosité 0 (1 à 20) | 19 | | 4 630 | | |
+| novice privé (1 à 20) | 3 | | | | |
+
+Verdict de l'outil sur les graines 1 à 20 : J2-38, J2-33, J2-15, ruée, avance5400 et (c) tiennent ; (a) et (b) manquent
+(dette nommée). Le dépôt fait mieux que la copie patchée (Scripté 93 contre 94 sur 100, mais 20 sur 20 sur les graines 1 à
+20 au lieu de 19 ; ruée 39 contre 38, perd ou 10 % plus tard 84 contre 73) ; l'écart vient de l'écriture du Scripté,
+qui diffère entre le patch et le dépôt (non analysé plus avant : le dépôt fait foi).
+
+Lecture : arriver tôt au bord ne coûte rien (avance0 gagne 19 fois), entrer sur F3 sous la lampe coûte cher (39 % contre
+0,6 %) et fait perdre deux fois sur trois. Le coût avec parade presque nul dit que la parade est une attente, non un
+sacrifice : la lampe punit qui l'ignore et ne taxe pas qui la lit.
+
+Journaux réenregistrés : La lampe g1 à g3 (4 520, 4 820, 4 500), Le détour g1 à g3 (l'état déclaré de l'observateur a des
+champs neufs : empreintes changées, issues et commandes inchangées), campagnes g1 à g3 : 1 et 2 gagnent l'acte I (La lampe
+à 4 680 et 4 490) ; la 3 perd toujours La lampe (plus de cœur, 5 614 ; avant, 5 767), avec l'état porté de Premier
+contact.

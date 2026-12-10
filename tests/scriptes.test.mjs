@@ -407,6 +407,36 @@ test('Scripté de La lampe, étapes 2, 3, 5 et 6 : le gisement le plus riche hor
   assert.deepEqual(decider(politiqueLampe, m5, { tic: 4321, j2: { pioche: [1, 4] } }), []);
 });
 
+test('décision 89 (b), Scripté de La lampe : la lampe qui brûle (annonce à cellule visée) — l\'étape 4 vise le point d\'attente (rayon + 2 avant le centre, sur l\'axe du départ) ; à l\'extinction, l\'épingle d\'attente rappelée et le point rayon + 2 au-delà appelé tant que le gisement n\'est pas tenu ; sans parade, la tache riche', () => {
+  // la lampe : centre (30, 52), rayon 4 (cible), cellule visée 52·W + 30 ; le départ du corps : (30, 30) ; l'axe : (0, 1)
+  const disque = [[2, 1799, 3599, 4319, 4, 30, 52, 0, 52 * W + 30, -1, -1, 0]];
+  const f3 = { numero: 3, x: 30, y: 52, reste: 1404 }, f3tenu = { ...f3, tenu: 1 };
+  const m = creerMemoireLampe();
+  decider(politiqueLampe, m, { tic: 0, taches: TACHES_L });
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 1799, epingles: [], jetons: { libres: 1 }, j2: { annonces: disque } }),
+    [{ type: 'regler', parametre: 'garde', valeur: 0.8 }, appel(30, 46, 'etendue')], 'étape 4 à l\'annonce : le point d\'attente');
+  // avant l'extinction, l'étape 2 n'appelle pas un gisement du disque (F3), mais un autre (F5)
+  const f5 = { numero: 5, x: 44, y: 18, reste: 300 };
+  decider(politiqueLampe, m, { tic: 2399, epingles: [{ numero: 7, x: 30, y: 46, type: 1 }, { numero: 9, x: 44, y: 30, type: 1 }], jetons: { libres: 0 }, j2: { annonces: disque } });
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 2459, epingles: [{ numero: 7, x: 30, y: 46, type: 1 }], gisements: [f3, f5], jetons: { libres: 1 }, j2: { annonces: disque } }),
+    [appel(44, 18, 'gisement')], 'l\'épingle 9 atteinte : le jeton va à F5, pas à F3 (dans le disque)');
+  // à l'extinction (trame du tic 4 319) : l'épingle d'attente rappelée, le point au-delà (30, 58) appelé
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 4319, epingles: [{ numero: 7, x: 30, y: 46, type: 1 }], gisements: [f3], jetons: { libres: 0 }, j2: { annonces: disque } }),
+    [{ type: 'rappeler', epingle: 7 }, appel(30, 58, 'etendue')]);
+  // ensuite : rappelé tant que F3 n'est pas tenu et qu'aucune épingle n'est au point au-delà ; plus rien une fois tenu
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 4499, epingles: [], gisements: [f3], jetons: { libres: 1 }, j2: { annonces: disque } }), [appel(30, 58, 'etendue')]);
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 4559, epingles: [{ numero: 8, x: 30, y: 58, type: 1 }], gisements: [f3], jetons: { libres: 1 }, j2: { annonces: disque } }), []);
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 4619, epingles: [], gisements: [f3tenu], jetons: { libres: 1 }, j2: { annonces: disque } }), []);
+  // sans parade : la tache riche, comme avant la décision 89
+  const s = creerMemoireLampe({ parade: false });
+  decider(politiqueLampe, s, { tic: 0, taches: TACHES_L });
+  assert.deepEqual(decider(politiqueLampe, s, { tic: 1799, epingles: [], jetons: { libres: 1 }, j2: { annonces: disque } }),
+    [{ type: 'regler', parametre: 'garde', valeur: 0.8 }, appel(30, 52, 'etendue')]);
+  // la ruée (avance 0, sans parade) : la tache riche au tic 0
+  const r = creerMemoireLampe({ avance: 0, parade: false });
+  assert.deepEqual(decider(politiqueLampe, r, { tic: 0, taches: TACHES_L }), [appel(20, 30, 'etendue'), { type: 'regler', parametre: 'garde', valeur: 0.8 }, appel(30, 52, 'etendue')]);
+});
+
 test('décision 83 (a), Scripté de La lampe, étape 4 : à la fin de la première lampe vue, même quand une annonce plus récente porte une fin plus lointaine (une lampe par ronde : la fin la plus lointaine recule à chaque annonce et l\'étape 4 ne venait jamais)', () => {
   // (décision 88 b : c'est l'option avance à 'lampe', le défaut d'avant)
   const m = creerMemoireLampe({ avance: 'lampe' });

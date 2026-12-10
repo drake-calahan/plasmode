@@ -285,10 +285,11 @@ test('lieux : l\'observateur est configuré depuis les données (scalpel du Dét
   assert.equal(det.cellules, 3); assert.equal(det.points, 0); assert.equal(det.refLieu, 2000);
   const lam = chargerLieu(lire('lampe'), { graine: 1 }).etatJ2.observateur;
   assert.equal(lam.genre, 2); assert.equal(lam.points, 8); assert.equal(lam.vigilanceDepart, 8); assert.equal(lam.plafond, 1);
-  // refondé (décision 88 a) : avant, « lam.duree, 600 » ; la lampe vivante coupe l'absorption (absorption10 0) hors de la
-  // paillasse (abri : disque de rayon 10 au centre de F3)
-  assert.equal(lam.seuilNiveau, 6); assert.equal(lam.fu10, 40); assert.equal(lam.duree, 720); assert.equal(lam.refLieu, 300); // décision 76 : échelle du lieu calée sur le corps qu'on y a
-  assert.equal(lam.absorption10, 0); assert.deepEqual([lam.abriX, lam.abriY, lam.abriR], [57, 80, 10]);
+  // refondé (décision 89 a) : avant (décision 88 a), « lam.fu10, 40 », « lam.absorption10, 0 » et l'abri [57, 80, 10] (la
+  // lampe vivante coupait l'absorption hors de la paillasse) ; la lampe de La lampe brûle maintenant F3 (gisement 3 du lieu,
+  // 4 du monde) : disque de rayon 4, cicatrice 600 tics
+  assert.equal(lam.seuilNiveau, 6); assert.equal(lam.duree, 720); assert.equal(lam.refLieu, 300); // décision 76 : échelle du lieu calée sur le corps qu'on y a
+  assert.equal(lam.forme, 1); assert.equal(lam.lampeGisement, 4); assert.equal(lam.lampeRayon, 4); assert.equal(lam.lampeCicatrice, 600);
   assert.equal(det.absorption10, 10); assert.equal(det.abriX, -1);
   for (const nom of ['eveil', 'contact']) assert.equal(chargerLieu(lire(nom), { graine: 1 }).etatJ2.observateur.genre, undefined, nom);
 });

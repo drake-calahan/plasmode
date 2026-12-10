@@ -38,7 +38,8 @@ test('données d\'un essai : la base est celle de lampe.json ; richesse, quantit
   for (const n of [0, 3]) assert.deepEqual(gis(d, n), gis(l, n), `F${n} ne change pas`);
   const f6 = gis(d, 6);
   assert.deepEqual([f6.x, f6.y, f6.richesse10, f6.parCellule, f6.sansTache, f6.rayon], [7, 44, 23, 108, true, 2]);
-  assert.equal(d.observateur.lampe.duree, 780); assert.equal(d.observateur.lampe.fu10, 40);
+  // (décision 89 a : la lampe qui brûle F3 ; avant, « d.observateur.lampe.fu10, 40 »)
+  assert.equal(d.observateur.lampe.duree, 780); assert.equal(d.observateur.lampe.forme, 'gisement'); assert.equal(d.observateur.lampe.gisement, 3);
   // décision 88 (c) : l'objectif ne se gagne qu'après la première lampe ; « apres » suit la durée essayée
   assert.equal(l.objectif.apres, 4320); assert.equal(d.objectif.apres, 4380);
   assert.equal(V.donneesEssai(l, { ...BASE, dureeLampe: 600 }).objectif.apres, 4200);
@@ -93,10 +94,13 @@ function essai(change = () => ({})) {
     const o = (v, base) => ({ ...base, ...change(v, g) });
     // (décision 88 b : J2-15 se lit sur le Scripté sans parade ; le Scripté complet porte le coût avec sa parade ; avant,
     // « j215: { cout: 0.1 } » sur la ligne complet, et pas de ligne sansParade)
-    L.push(ligne('complet', g, o('complet', { ticGagne: 5000, tenu: 2500, etape4: 4199, j215: { cout: 0.07 } })));
-    L.push(ligne('sansParade', g, o('sansParade', { ticGagne: 5000, j215: { cout: 0.1 } })));
+    // (décision 89 c : J2-15 refondé, le coût sans parade au moins le double du coût avec, celui-ci au plus 20 % ; avant,
+    // « cout: 0.07 » et « cout: 0.1 », moyenne sans parade dans [8 %, 12 %] ; la ligne « Quand avancer » se lit sur la
+    // ruée, avant sur « L.push(ligne('avance0', g, o('avance0', { ticGagne: 5500 }))) »)
+    L.push(ligne('complet', g, o('complet', { ticGagne: 5000, tenu: 2500, etape4: 4199, j215: { cout: 0.08 } })));
+    L.push(ligne('sansParade', g, o('sansParade', { ticGagne: 5000, j215: { cout: 0.2 } })));
     L.push(ligne('force0', g, o('force0', { ticGagne: null })));
-    L.push(ligne('avance0', g, o('avance0', { ticGagne: 5500 })));
+    L.push(ligne('ruee', g, o('ruee', { ticGagne: 5500 })));
     L.push(ligne('avance5400', g, o('avance5400', { ticGagne: null })));
     L.push(ligne('prive', g, o('prive', { ticGagne: null, dist: 30 })));
   }
@@ -106,17 +110,19 @@ function essai(change = () => ({})) {
 test('verdict : les cinq lignes tiennent sur un essai fabriqué ; il faut les 20 graines de chaque variante', () => {
   const v = V.verdictLampe(essai());
   assert.equal(v.passe, true);
-  assert.deepEqual(v.tient, { j233: true, j215: true, j238: true, avance0: true, avance5400: true, a: true, b: true, c: true });
+  // (décision 89 c : la ligne ruee ; avant, « avance0: true »)
+  assert.deepEqual(v.tient, { j233: true, j215: true, j238: true, ruee: true, avance5400: true, a: true, b: true, c: true });
   assert.deepEqual(v.manques, []);
-  assert.equal(v.j215.moyenne, 0.1); assert.equal(v.j215.sansLampe, 0);
+  assert.equal(v.j215.moyenne, 0.2); assert.equal(v.j215.sansLampe, 0); assert.equal(v.j215.parade, 0.08);
   // décision 88 (b) : le coût de la lampe avec la parade, publié (moyenne du Scripté complet, rapport aux sans parade)
-  assert.equal(v.detail.parade.avec, 0.07); assert.equal(v.detail.parade.sans, 0.1); assert.ok(Math.abs(v.detail.parade.rapport - 0.7) < 1e-12);
+  assert.equal(v.detail.parade.avec, 0.08); assert.equal(v.detail.parade.sans, 0.2); assert.ok(Math.abs(v.detail.parade.rapport - 0.4) < 1e-12);
+  assert.throws(() => V.verdictLampe(essai().filter(l => l.variante !== 'ruee')), RangeError, 'la ruée');
   assert.throws(() => V.verdictLampe(essai().filter(l => !(l.variante === 'prive' && l.graine === 20))), RangeError);
   assert.throws(() => V.verdictLampe(essai().filter(l => l.variante !== 'sansParade')), RangeError, 'les six lignes');
   assert.throws(() => V.verdictLampe([...essai(), ligne('complet', 3)]), RangeError);
 });
 
-test('verdict : seuils de chaque ligne, aux bornes (16, 18 graines, 6 000 tics, 10 % plus tard, 8 et 12 %)', () => {
+test('verdict : seuils de chaque ligne, aux bornes (16, 18 graines, 6 000 tics, 10 % plus tard ; J2-15 : double, 20 %)', () => {
   const tient = ch => V.verdictLampe(essai(ch)).tient;
   // J2-33 : le novice privé perd sur au moins 16 graines (80 %)
   assert.equal(tient((v, g) => v === 'prive' && g <= 4 ? { ticGagne: 7000 } : {}).j233, true);
@@ -126,12 +132,13 @@ test('verdict : seuils de chaque ligne, aux bornes (16, 18 graines, 6 000 tics, 
   assert.equal(tient((v, g) => v === 'complet' && g === 7 ? { ticGagne: 6000 } : {}).j238, false);
   assert.equal(tient((v, g) => v === 'complet' && g === 7 ? { ticGagne: null } : {}).j238, false);
   // Quand avancer : la variante perd, ou gagne au moins 10 % plus tard, sur au moins 16 graines
-  assert.equal(tient((v, g) => v === 'avance0' && g <= 4 ? { ticGagne: 5499 } : {}).avance0, true);
-  assert.equal(tient((v, g) => v === 'avance0' && g <= 5 ? { ticGagne: 5499 } : {}).avance0, false);
+  // (décision 89 c : la ruée ; avant, la variante avance0, « v === 'avance0' » et « .avance0 »)
+  assert.equal(tient((v, g) => v === 'ruee' && g <= 4 ? { ticGagne: 5499 } : {}).ruee, true);
+  assert.equal(tient((v, g) => v === 'ruee' && g <= 5 ? { ticGagne: 5499 } : {}).ruee, false);
   assert.equal(tient((v, g) => v === 'avance5400' && g <= 5 ? { ticGagne: 5500 } : {}).avance5400, true, '5 500 = 1,1 × 5 000');
   // une graine où le Scripté complet perd : seule une variante qui perd aussi y tient (lecture du rapport)
-  assert.equal(tient((v, g) => (v === 'complet' && g <= 5 ? { ticGagne: null } : {})).avance0, false);
-  assert.equal(tient((v, g) => (v === 'complet' && g <= 5 ? { ticGagne: null } : v === 'avance0' && g <= 5 ? { ticGagne: null } : {})).avance0, true);
+  assert.equal(tient((v, g) => (v === 'complet' && g <= 5 ? { ticGagne: null } : {})).ruee, false);
+  assert.equal(tient((v, g) => (v === 'complet' && g <= 5 ? { ticGagne: null } : v === 'ruee' && g <= 5 ? { ticGagne: null } : {})).ruee, true);
   // (a) le Scripté forcé à 0 perd sur au moins 18 graines
   assert.equal(tient((v, g) => v === 'force0' && g <= 2 ? { ticGagne: 6500 } : {}).a, true);
   assert.equal(tient((v, g) => v === 'force0' && g <= 3 ? { ticGagne: 6500 } : {}).a, false);
@@ -144,24 +151,31 @@ test('verdict : seuils de chaque ligne, aux bornes (16, 18 graines, 6 000 tics, 
   assert.equal(tient((v, g) => v === 'prive' && g <= 2 ? { dist: 12 } : {}).c, true);
   assert.equal(tient((v, g) => v === 'prive' && g <= 3 ? { dist: 12 } : {}).c, false);
   assert.equal(tient((v, g) => v === 'prive' && g <= 3 ? { dist: 12.2 } : {}).c, true);
-  // J2-15 : moyenne dans [8 %, 12 %] sur les graines à lampe ; au plus 2 graines sans lampe (décision 88 b : lue sur la
-  // ligne sansParade ; avant, « v === 'complet' »)
-  assert.equal(tient((v, g) => v === 'sansParade' ? { j215: { cout: g <= 10 ? 0.06 : 0.1 } } : {}).j215, true, 'moyenne 8 %');
-  assert.equal(tient((v, g) => v === 'sansParade' ? { j215: { cout: g <= 10 ? 0.06 : 0.0999 } } : {}).j215, false);
-  assert.equal(tient((v, g) => v === 'sansParade' ? { j215: { cout: 0.121 } } : {}).j215, false);
+  // J2-15, refondé à la décision 89 (c) : le coût moyen sans parade au moins le double du coût moyen avec la parade, celui-ci
+  // au plus 20 % ; au plus 2 graines sans lampe (sans parade). Avant (décision 88 b) : « moyenne dans [8 %, 12 %] » sur la
+  // ligne sansParade (« cout: g <= 10 ? 0.06 : 0.1 » tenait, « 0.121 » manquait, cause « bas » à 0,05, « haut » à 0,2)
+  const j215 = (sans, avec) => (v, g) => v === 'sansParade' ? { j215: { cout: typeof sans === 'function' ? sans(g) : sans } }
+    : v === 'complet' ? { j215: { cout: avec } } : {};
+  assert.equal(tient(j215(0.16, 0.08)).j215, true, 'le double tout juste');
+  assert.equal(tient(j215(g => g <= 10 ? 0.12 : 0.2, 0.08)).j215, true, 'moyenne 16 %');
+  assert.equal(tient(j215(0.1599, 0.08)).j215, false);
+  assert.equal(tient(j215(0.5, 0.2)).j215, true, 'parade à 20 %');
+  assert.equal(tient(j215(0.5, 0.2001)).j215, false);
   assert.equal(tient((v, g) => v === 'sansParade' && g <= 2 ? { j215: null } : {}).j215, true);
   const v3 = V.verdictLampe(essai((v, g) => v === 'sansParade' && g <= 3 ? { j215: null } : {}));
   assert.equal(v3.tient.j215, false); assert.equal(v3.j215.sansLampe, 3); assert.equal(v3.j215.cause, 'sansLampe');
-  assert.equal(V.verdictLampe(essai((v) => v === 'sansParade' ? { j215: { cout: 0.05 } } : {})).j215.cause, 'bas');
-  assert.equal(V.verdictLampe(essai((v) => v === 'sansParade' ? { j215: { cout: 0.2 } } : {})).j215.cause, 'haut');
+  assert.equal(V.verdictLampe(essai(j215(0.1, 0.08))).j215.cause, 'bas');
+  assert.equal(V.verdictLampe(essai(j215(0.6, 0.25))).j215.cause, 'haut');
   assert.equal(V.verdictLampe(essai((v) => v === 'sansParade' ? { j215: null } : {})).j215.cause, 'sansLampe');
+  assert.equal(V.verdictLampe(essai((v) => v === 'complet' ? { j215: null } : {})).j215.cause, 'sansLampe', 'aucune lampe avec la parade');
   const m = V.verdictLampe(essai((v, g) => v === 'force0' ? { ticGagne: 5000 } : v === 'complet' && g === 1 ? { ticGagne: 6100 } : {}));
   assert.deepEqual(m.manques.sort(), ['J2-38', 'a']);
 });
 
 // ---------------------------------------------------------------------------------------------------------- leviers
 
-const TOUT = { j233: true, j215: true, j238: true, avance0: true, avance5400: true, a: true, b: true, c: true };
+// (décision 89 c : ruee ; avant, avance0)
+const TOUT = { j233: true, j215: true, j238: true, ruee: true, avance5400: true, a: true, b: true, c: true };
 const ess = (donnees, manque = [], j215 = { moyenne: 0.1, sansLampe: 0 }) => {
   const tient = { ...TOUT }; for (const k of manque) tient[k] = false;
   return { donnees: { ...BASE, ...donnees }, verdict: { tient, j215 } };
@@ -177,7 +191,7 @@ test('leviers : tout tient → tenu ; J2-38 seule au premier essai → échec pu
   assert.equal(r.action, 'essai'); assert.equal(r.levier, '1');
   assert.deepEqual(r.donnees, { ...BASE, richesse10: 14 });
   // J2-33 privé ou la variante du tic 0 : levier 1 à la baisse aussi (décision 29 c)
-  for (const k of ['j233', 'avance0']) assert.deepEqual(V.prochainEssai([ess({}, [k])]).donnees, { ...BASE, richesse10: 14 }, k);
+  for (const k of ['j233', 'ruee']) assert.deepEqual(V.prochainEssai([ess({}, [k])]).donnees, { ...BASE, richesse10: 14 }, k);
 });
 
 test('leviers : (a) avec J2-38 ou (b) → levier 2 bis (F6 de 20 à 25) ; une autre ligne de baisse avec eux → directeur', () => {
@@ -190,7 +204,7 @@ test('leviers : (a) avec J2-38 ou (b) → levier 2 bis (F6 de 20 à 25) ; une au
   const h = [20, 21, 22, 23, 24, 25].map(f => ess({ richesseF6: f }, ['a', 'j238']));
   assert.equal(V.prochainEssai(h).action, 'echec');
   // contradiction : une ligne de baisse autre que (a) avec une ligne de hausse
-  for (const m of [['j233', 'j238'], ['avance0', 'b'], ['a', 'j233', 'j238']]) assert.equal(V.prochainEssai([ess({}, m)]).action, 'directeur', m.join(' '));
+  for (const m of [['j233', 'j238'], ['ruee', 'b'], ['a', 'j233', 'j238']]) assert.equal(V.prochainEssai([ess({}, m)]).action, 'directeur', m.join(' '));
 });
 
 test('leviers : richesse sans valeur rejouée ; quantités à la richesse 8 ; fin du levier 1', () => {
@@ -339,6 +353,8 @@ test('partie jouée : le Scripté complet de l\'outil joue la partie du Scripté
   assert.throws(() => V.jouerLampe({ graine: 1, variante: 'autre', duree: 10 }), RangeError);
   // décision 88 (b) : le Scripté sans parade (J2-15)
   assert.deepEqual(V.VARIANTES.sansParade, { automate: 'scripte', options: { parade: false } });
+  // décision 89 (b) : la ruée, droit à F3 dès le départ et sans parade
+  assert.deepEqual(V.VARIANTES.ruee, { automate: 'scripte', options: { avance: 0, parade: false } });
   assert.throws(() => V.jouerLampe({ graine: 0, variante: 'complet', duree: 10 }), RangeError);
 });
 
@@ -371,7 +387,10 @@ test('partie jouée : les données d\'un essai entrent dans la partie (richesse 
 test('J2-15 : branche restaurée au tic d\'application, sans intervention, même journal ; mêmes cumuls au départ, la lampe coûte', () => {
   // la lampe tôt : vigilanceDepart 12 (annonce à la fin de la ronde 1, lampe à la fin de la ronde 2) ; fenêtre réduite
   const l = { ...lampe(), vigilanceDepart: 12 };
-  const r = V.jouerLampe({ graine: 1, variante: 'complet', lieu: l, duree: 3800, fenetre: 120 });
+  // refondé (décision 89 b) : avant, la partie mesurée était celle du Scripté complet (« variante: 'complet' ») ; avec la lampe
+  // qui brûle F3, sa parade le tient hors du disque et la lampe ne lui coûte aucun tissu dans la fenêtre : la propriété
+  // « la lampe coûte » se lit sur la ruée (sur F3 quand la lampe tombe), la branche du complet est vérifiée plus bas
+  const r = V.jouerLampe({ graine: 1, variante: 'ruee', lieu: l, duree: 3800, fenetre: 120 });
   const j = r.j215;
   assert.ok(j !== null, 'une lampe');
   assert.equal(j.fenetre, 120);
@@ -387,11 +406,13 @@ test('J2-15 : branche restaurée au tic d\'application, sans intervention, même
   assert.ok(Math.abs(j.cout - (dPR + Rs - Ra) / Rs) < 1e-12);
   assert.ok(j.sans.matiere.ecartMax <= 1e-12);
   // la branche est déterministe
-  const r2 = V.jouerLampe({ graine: 1, variante: 'complet', lieu: l, duree: 3800, fenetre: 120 });
+  const r2 = V.jouerLampe({ graine: 1, variante: 'ruee', lieu: l, duree: 3800, fenetre: 120 });
   assert.deepEqual(r2.j215, r.j215);
-  // décision 88 (b) : la branche est jouée aussi pour le Scripté sans parade
-  const s = V.jouerLampe({ graine: 1, variante: 'sansParade', lieu: l, duree: 3800, fenetre: 120 });
-  assert.ok(s.j215 !== null && s.j215.fenetre === 120 && s.tics >= s.j215.tEffet + 120, JSON.stringify(s.j215));
+  // décision 88 (b) : la branche est jouée pour le Scripté complet et le Scripté sans parade (et la ruée, décision 89 b)
+  for (const variante of ['complet', 'sansParade']) {
+    const s = V.jouerLampe({ graine: 1, variante, lieu: l, duree: 3800, fenetre: 120 });
+    assert.ok(s.j215 !== null && s.j215.fenetre === 120 && s.tics >= s.j215.tEffet + 120, JSON.stringify(s.j215));
+  }
 });
 
 // Refondé à la décision 83 (a, b) : l'ancienne forme jouait la graine 9 (« graine: 9, variante: 'complet', duree: 4400 ») ;

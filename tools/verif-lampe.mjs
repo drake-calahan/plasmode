@@ -1,7 +1,7 @@
 // PLASMODE v2 — la vérification de La lampe avant toute batterie (cahier du jalon 2, § 7.7, tâche 7, seconde partie ;
 // § 4.5 ; § 0.6, décisions 17 et 18 ; § 0.7, décisions 25, 26, 28 et 29).
 //
-//   nice -n 19 node tools/verif-lampe.mjs --variante complet|sansParade|force0|avance0|avance5400|prive|niche0|niche1|niche2
+//   nice -n 19 node tools/verif-lampe.mjs --variante complet|sansParade|ruee|force0|avance0|avance5400|prive|niche0|niche1|niche2
 //        [--graines 1-20] [--essai nom] [--richesse10 15] [--quantite 0] [--richesseF6 20] [--place 10,43]
 //        [--duree-lampe 720] [--sortie f.jsonl]
 //   node tools/verif-lampe.mjs --verdict f.jsonl          (les cinq lignes d'un essai ; code de sortie 1 si manqué)
@@ -15,7 +15,10 @@
 //   sansParade  le Scripté sans parade (option parade : false ; décision 88 b) : J2-15 (branche restaurée au tic
 //               d'application) ;
 //   force0      le Scripté forcé à la Curiosité 0 (option curiosite : 0, autres étapes inchangées) : condition (a) ;
-//   avance0     le Scripté, option avance : 0 ; avance5400 : option avance : 5 400 (« Quand avancer », J2-41) ;
+//   ruee        le Scripté qui fonce droit à F3 dès le départ, sans parade (options avance : 0, parade : false ;
+//               décision 89 b) : « Quand avancer » (J2-41), lu sur la ruée depuis la décision 89 (c) ;
+//   avance0     le Scripté, option avance : 0, avec sa parade (jouée, publiée, plus lue par le verdict depuis la décision
+//               89 c) ; avance5400 : option avance : 5 400 (« Quand avancer », J2-41) ;
 //   prive       le novice (l'expert à l'horizon 1), Curiosité forcée et verrouillée à 0 (reglagesForces) : J2-33 privé et
 //               condition (c) ;
 // et, sur l'essai retenu seulement, niche0, niche1, niche2 : l'expert (horizon 10), Curiosité forcée à 0, 1 ou 2 (J2-26).
@@ -33,6 +36,8 @@
 // supprimée (sansIntervention de l'observateur), et rejoue le même journal de commandes ; sur les `fenetre` tics qui
 // suivent (1 800), surcoût = Δ(Pertes + Recyclé) avec − sans, revenu perdu = Δextrait sans − avec, coût = (surcoût +
 // revenu perdu) / Δextrait sans. La partie du Scripté complet continue au-delà de sa victoire jusqu'au bout de la fenêtre.
+// Le verdict (refondé à la décision 89 c ; avant, moyenne sans parade dans [8 %, 12 %], décision 88 b) : le coût moyen sans
+// parade au moins le double du coût moyen avec la parade, celui-ci au plus 20 %.
 //
 // Aucun état neuf : l'outil lit le monde après chaque tic et joue les automates hors du tic (essais : même empreinte que
 // l'automate joué seul) ; rien n'est ajouté au tic du monde.
@@ -141,6 +146,7 @@ export function donneesEssai(lieu, donnees = DONNEES_BASE) {
 export const VARIANTES = Object.freeze({
   complet: { automate: 'scripte', options: {} },
   sansParade: { automate: 'scripte', options: { parade: false } },
+  ruee: { automate: 'scripte', options: { avance: 0, parade: false } },
   force0: { automate: 'scripte', options: { curiosite: 0 } },
   avance0: { automate: 'scripte', options: { avance: 0 } },
   avance5400: { automate: 'scripte', options: { avance: 5400 } },
@@ -190,7 +196,7 @@ export function jouerLampe({ graine, variante, donnees = DONNEES_BASE, lieu = nu
   if (!(Number.isInteger(duree) && duree >= 1) || !(Number.isInteger(fenetre) && fenetre >= 1)) throw new RangeError(`La lampe : durée ${duree}, fenêtre ${fenetre}`);
   const t0 = performance.now(), Vr = VARIANTES[variante], complet = variante === 'complet';
   // la branche de J2-15 : le Scripté complet et le Scripté sans parade (décision 88 b)
-  const branche = complet || variante === 'sansParade';
+  const branche = complet || variante === 'sansParade' || variante === 'ruee';
   const dn = { ...DONNEES_BASE, ...donnees, place: [...(donnees.place ?? DONNEES_BASE.place)] };
   const source = donneesEssai(lieu ?? lieuLampe(), dn);
   const reglagesForces = Vr.automate === 'expert' ? { curiosite: Vr.curiosite } : undefined;
@@ -307,19 +313,21 @@ function parGraine(lignes, variante) {
 
 /**
  * Le verdict d'un essai sur les cinq lignes du § 4.5 (les graines 1 à 20 des variantes complet, sansParade, force0,
- * avance0, avance5400 et prive ; RangeError sinon ; J2-15 lu sur sansParade, décision 88 b, le coût avec la parade publié
- * dans detail.parade). Rend { passe, tient : { j233, j215, j238, avance0, avance5400, a, b, c },
- * manques (noms des lignes qui manquent), detail (comptes, médianes, Wilson), j215 : { moyenne, min, max, sansLampe,
- * cause } }.
+ * ruee, avance5400 et prive ; RangeError sinon). « Quand avancer » se lit sur la ruée (décision 89 c ; avant, sur avance0).
+ * J2-15 (refondé à la décision 89 c) : au plus 2 graines sans lampe sur sansParade ; le coût moyen sans parade (sansParade)
+ * au moins le double du coût moyen avec la parade (complet), celui-ci au plus 20 % ; avant (décision 88 b), « moyenne
+ * sansParade dans [8 %, 12 %] ». Rend { passe, tient : { j233, j215, j238, ruee, avance5400, a, b, c },
+ * manques (noms des lignes qui manquent), detail (comptes, médianes, Wilson), j215 : { moyenne (sans parade), parade (avec),
+ * min, max, sansLampe, cause : 'sansLampe' | 'bas' (sans < 2 × avec) | 'haut' (avec > 20 %) } }.
  */
 export function verdictLampe(lignes) {
-  const C = parGraine(lignes, 'complet'), F0 = parGraine(lignes, 'force0'), A0 = parGraine(lignes, 'avance0');
+  const C = parGraine(lignes, 'complet'), F0 = parGraine(lignes, 'force0'), A0 = parGraine(lignes, 'ruee');
   const A54 = parGraine(lignes, 'avance5400'), PR = parGraine(lignes, 'prive'), SP = parGraine(lignes, 'sansParade'), n = GRAINES_LAMPE.length;
   const compte = (L, f) => L.reduce((s, l, k) => s + (f(l, k) ? 1 : 0), 0);
   const priveePerd = compte(PR, l => !gagne(l));
   const victoiresAvant = compte(C, l => gagne(l) && l.ticGagne < SEUIL_J238);
   const plusTard = V => compte(V, (l, k) => !gagne(l) || (gagne(C[k]) && 10 * l.ticGagne >= 11 * C[k].ticGagne));
-  const avance0 = plusTard(A0), avance5400 = plusTard(A54);
+  const ruee = plusTard(A0), avance5400 = plusTard(A54);
   const forcePerd = compte(F0, l => !gagne(l));
   const f6Avant = compte(C, l => l.f6.ticTenu >= 0 && (l.ticEtape4 === null || l.ticEtape4 === undefined || l.f6.ticTenu < l.ticEtape4));
   const loin = compte(PR, l => l.f6.distMin > 12);
@@ -329,20 +337,20 @@ export function verdictLampe(lignes) {
   const moyenneParade = avecParade.length ? somme(avecParade) / avecParade.length : null;
   const EPS = 1e-12;
   let cause = null;
-  if (sansLampe > 2 || moyenne === null) cause = 'sansLampe';
-  else if (moyenne < 0.08 - EPS) cause = 'bas';
-  else if (moyenne > 0.12 + EPS) cause = 'haut';
+  if (sansLampe > 2 || moyenne === null || moyenneParade === null) cause = 'sansLampe';
+  else if (moyenneParade > 0.20 + EPS) cause = 'haut';
+  else if (moyenne < 2 * moyenneParade - EPS) cause = 'bas';
   const tient = {
-    j233: priveePerd >= 16, j215: cause === null, j238: victoiresAvant === n, avance0: avance0 >= 16, avance5400: avance5400 >= 16,
+    j233: priveePerd >= 16, j215: cause === null, j238: victoiresAvant === n, ruee: ruee >= 16, avance5400: avance5400 >= 16,
     a: forcePerd >= 18, b: f6Avant >= 16, c: loin >= 18,
   };
-  const NOMS = { j233: 'J2-33', j215: 'J2-15', j238: 'J2-38', avance0: 'avance0', avance5400: 'avance5400', a: 'a', b: 'b', c: 'c' };
+  const NOMS = { j233: 'J2-33', j215: 'J2-15', j238: 'J2-38', ruee: 'ruee', avance5400: 'avance5400', a: 'a', b: 'b', c: 'c' };
   const manques = Object.keys(tient).filter(k => !tient[k]).map(k => NOMS[k]);
   const tv = L => L.filter(gagne).map(l => l.ticGagne);
   const detail = {
     j233: { perdues: priveePerd, n, seuil: 16, wilson: wilson(priveePerd, n) },
     j238: { avant6000: victoiresAvant, victoires: tv(C).length, n, medianeTv: mediane(tv(C)), maxTv: tv(C).length ? Math.max(...tv(C)) : null },
-    avance0: { tenues: avance0, n, seuil: 16, victoires: tv(A0).length, medianeTv: mediane(tv(A0)) },
+    ruee: { tenues: ruee, n, seuil: 16, victoires: tv(A0).length, medianeTv: mediane(tv(A0)) },
     avance5400: { tenues: avance5400, n, seuil: 16, victoires: tv(A54).length, medianeTv: mediane(tv(A54)) },
     a: { perdues: forcePerd, n, seuil: 18, victoires: tv(F0).length, medianeTv: mediane(tv(F0)) },
     b: { tenues: f6Avant, n, seuil: 16, revele: compte(C, l => l.f6.ticRevele >= 0), medianeRevele: mediane(C.filter(l => l.f6.ticRevele >= 0).map(l => l.f6.ticRevele)) },
@@ -351,13 +359,13 @@ export function verdictLampe(lignes) {
   };
   return {
     passe: manques.length === 0, tient, manques, detail,
-    j215: { moyenne, min: couts.length ? Math.min(...couts) : null, max: couts.length ? Math.max(...couts) : null, sansLampe, avecLampe: couts.length, cause },
+    j215: { moyenne, parade: moyenneParade, min: couts.length ? Math.min(...couts) : null, max: couts.length ? Math.max(...couts) : null, sansLampe, avecLampe: couts.length, cause },
   };
 }
 
 // --------------------------------------------------------------------------------------------- leviers
 
-const BAISSE = ['a', 'j233', 'avance0'], HAUSSE = ['j238', 'b'], SANS_LEVIER = ['avance5400'], ESSAIS_MAX = 37, PLAFOND = 40;
+const BAISSE = ['a', 'j233', 'ruee'], HAUSSE = ['j238', 'b'], SANS_LEVIER = ['avance5400'], ESSAIS_MAX = 37, PLAFOND = 40;
 const memesDonnees = (a, b) => a.richesse10 === b.richesse10 && a.pasQuantite === b.pasQuantite && a.richesseF6 === b.richesseF6
   && memePlace(a.place, b.place) && a.dureeLampe === b.dureeLampe;
 
@@ -520,7 +528,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const variantes = val('--variante', 'complet').split(','), [a, b] = val('--graines', '1-20').split('-').map(Number);
     const donnees = {
       richesse10: Number(val('--richesse10', 15)), pasQuantite: Number(val('--quantite', 0)), richesseF6: Number(val('--richesseF6', 20)),
-      place: val('--place', '10,43').split(',').map(Number), dureeLampe: Number(val('--duree-lampe', 600)),
+      place: val('--place', '10,43').split(',').map(Number), dureeLampe: Number(val('--duree-lampe', DONNEES_BASE.dureeLampe)), // (la base, 720 depuis la décision 88 a ; avant, 600 écrit ici)
     };
     const sortie = val('--sortie', null), essai = val('--essai', null);
     for (const variante of variantes) for (let g = a; g <= (b ?? a); g++) {

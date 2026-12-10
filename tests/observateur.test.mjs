@@ -442,6 +442,68 @@ test('décision 88 (a) : la lampe vivante — la paire annoncée suit l\'extract
   assert.equal(facteurAbsorption(n, e.org.liste[0]), 1);
 });
 
+test('décision 89 (a) : la lampe qui brûle — disque du gisement visé, cellules brûlées chaque tic (cœurs exceptés), matière sortie, cicatrice jusqu\'à extinction + cicatrice', () => {
+  const d = dessinBloc(480), m = d.monde, org = d.org, H = org.etat.coeurs[0].cellule, [hx, hy] = xy(m, H);
+  // le gisement visé (numéro 1 du monde, 0 du lieu) : le disque de rayon 2 autour de (hx − 2, hy − 2) ; le cœur est à 2,8
+  const gx = hx - 2, gy = hy - 2;
+  for (let y = gy - 2; y <= gy + 2; y++) for (let x = gx - 2; x <= gx + 2; x++) if ((x - gx) ** 2 + (y - gy) ** 2 <= 4) m.gisement[indice(m, x, y)] = 1;
+  const L89 = { ...LAMPE, lampe: { forme: 'gisement', gisement: 0, rayon: 4, duree: 600, cicatrice: 600 } };
+  configurerObservateur(m, L89, { vigilanceDepart: 8, refLieu: 2000 });
+  const M0 = matiere(m, 0);
+  m.tic = 1799; effetsDates(m); accumuler(m); finDeRonde(m);
+  const a = annoncesPleines(m).find(x => x.tAnnonce === 1799);
+  assert.ok(a && a.genre === 2, 'lampe annoncée');
+  assert.deepEqual([a.cx, a.cy, a.c0], [gx, gy, indice(m, gx, gy)], 'l\'annonce porte le centre du gisement (barycentre), la cellule visée pour l\'écran');
+  const disque = [], hors = [];
+  for (let k = 0; k < org.n; k++) { const i = org.liste[k], [x, y] = xy(m, i); ((x - gx) ** 2 + (y - gy) ** 2 <= 16 ? disque : hors).push(i); }
+  assert.ok(disque.includes(H) && disque.length > 30, `${disque.length} cellules dans le disque, le cœur compris`);
+  for (m.tic = 1800; m.tic < 3599; m.tic++) { effetsDates(m); accumuler(m); }
+  effetsDates(m); accumuler(m); finDeRonde(m);
+  assert.equal(a.etat, 1, 'la lampe tombe à la fin de la ronde suivante');
+  for (const i of disque) assert.equal(m.proprio[i], org.id, 'rien ne brûle avant le premier tic de la lampe');
+  m.tic = 3600; effetsDates(m);
+  for (const i of disque) assert.equal(m.proprio[i], i === H ? org.id : 0, `cellule ${xy(m, i)} : brûlée, sauf le cœur`);
+  for (const i of hors) assert.equal(m.proprio[i], org.id, 'hors du disque, rien ne brûle');
+  assert.equal(evts(m, 'intervention').at(-1).genre, 2);
+  assert.ok(m.etatJ2.sorti[0] > 0 && Math.abs(matiere(m, 0) - M0) <= 1e-12 * Math.max(1, M0), 'matière sortie, invariant tenu');
+  // cicatrice : fin = extinction (3 599 + 600 + 1) + 600 = 4 800, lue dès la chute (plus de 360 tics avant la fin)
+  const b = disque.find(i => i !== H);
+  assert.equal(naissanceCicatrice(m, 0, b), false, 'rien ne naît sur une case brûlée pendant la lampe');
+  const l = m.etatJ2.cicatrices.find(c => c.fin === 4800);
+  assert.ok(l && l.x === gx && l.y === gy && l.rayon === 4, `ligne de cicatrice du disque : ${JSON.stringify(m.etatJ2.cicatrices.filter(c => c.fin > 0))}`);
+  // une cellule entrée dans le disque pendant la lampe (case jamais brûlée) brûle au tic suivant, et cicatrise
+  const neuve = indice(m, gx + 3, gy + 2);
+  assert.equal(m.proprio[neuve], 0); assert.ok(naitre(m, org, neuve, 1));
+  m.tic = 3700; effetsDates(m);
+  assert.equal(m.proprio[neuve], 0, 'brûlée'); assert.equal(naissanceCicatrice(m, 0, neuve), false);
+  // extinction : à 4 200, plus rien ne brûle ; la cicatrice tient jusqu'à 4 799 et s'efface à 4 800
+  m.tic = 4200; effetsDates(m); assert.ok(naitre(m, org, indice(m, gx + 3, gy - 2), 1));
+  m.tic = 4201; effetsDates(m); assert.equal(m.proprio[indice(m, gx + 3, gy - 2)], org.id, 'lampe éteinte : la cellule reste');
+  m.tic = 4799; assert.equal(naissanceCicatrice(m, 0, b), false);
+  m.tic = 4800; assert.equal(naissanceCicatrice(m, 0, b), true, 'cicatrice échue');
+  // sansIntervention : annonce faite, rien ne brûle
+  const e = dessinBloc(480), n = e.monde;
+  for (let y = gy - 2; y <= gy + 2; y++) for (let x = gx - 2; x <= gx + 2; x++) if ((x - gx) ** 2 + (y - gy) ** 2 <= 4) n.gisement[indice(n, x, y)] = 1;
+  configurerObservateur(n, L89, { vigilanceDepart: 8, refLieu: 2000, sansIntervention: true });
+  for (n.tic = 1799; n.tic <= 3600; n.tic++) { effetsDates(n); accumuler(n); if (n.tic % 1800 === 1799) finDeRonde(n); }
+  assert.equal(e.org.n, 480, 'sans intervention, rien ne brûle');
+});
+
+test('décision 89 (a) : données de la lampe qui brûle — forme, gisement, rayon, cicatrice (au plus une ronde) ; refusées', () => {
+  const ok = lampe => { const d = dessinBloc(40); configurerObservateur(d.monde, { ...LAMPE, lampe }, { vigilanceDepart: 8 }); return d.monde.etatJ2.observateur; };
+  const O = ok({ forme: 'gisement', gisement: 3, rayon: 4, duree: 720, cicatrice: 600 });
+  assert.deepEqual([O.forme, O.lampeGisement, O.lampeRayon, O.lampeCicatrice, O.duree], [1, 4, 4, 600, 720], 'gisement du lieu 3 : numéro 4 du monde');
+  assert.equal(ok({ fu10: 40, duree: 600, octants: 2 }).forme, 0, 'sans forme : les octants de la décision 88');
+  for (const lampe of [
+    { forme: 'carre', gisement: 3, rayon: 4, duree: 720, cicatrice: 600 },
+    { forme: 'gisement', gisement: -1, rayon: 4, duree: 720, cicatrice: 600 },
+    { forme: 'gisement', gisement: 3, rayon: 0, duree: 720, cicatrice: 600 },
+    { forme: 'gisement', gisement: 3, rayon: 4, duree: 720, cicatrice: 0 },
+    { forme: 'gisement', gisement: 3, rayon: 4, duree: 720, cicatrice: 1801 },
+    { forme: 'gisement', gisement: 3, rayon: 4, duree: 720, cicatrice: 600, abri: { x: 1, y: 1, rayon: 2 } },
+  ]) assert.throws(() => ok(lampe), RangeError, JSON.stringify(lampe));
+});
+
 // ---------------------------------------------------------------------------------------------- parties jouées
 
 /** La partie de référence (graine 7, joueur à intentions), l'observateur configuré ; `avant(monde)` avant chaque tic. */

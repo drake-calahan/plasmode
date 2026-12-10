@@ -34,7 +34,8 @@ test('I5 : aucun autre fichier de src/ n\'écrit un nom de lieu de l\'acte I (ho
   for (const d of ['interface', 'jeu', 'logique', 'peau']) parcourir(join(RACINE, 'src', d));
   const exceptes = ['src/interface/textes/campagne.js', 'src/interface/textes/lexique.js'];
   // la lampe de l'observateur, nom commun en tête d'un aparté du § 4.7 (lampe.intervention), n'est pas le lieu
-  const communs = [['src/interface/textes/acte1.js', "La lampe chauffe ce côté."]];
+  // (décision 89 : la lampe brûle le grain riche ; avant, « La lampe chauffe ce côté. »)
+  const communs = [['src/interface/textes/acte1.js', "La lampe chauffe le grain."]];
   const sansCommentaires = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
   const trouves = [];
   for (const f of fichiers) {
