@@ -50,6 +50,8 @@ export const ETAGE = 40, BOUTON = 56, TEXTE_MIN = 14;
 export const PUCE_TOUCHER = 48;
 /** La durée d'une puce de première apparition, en secondes d'affichage (au moins 3 s, § 5.7). */
 export const DUREE_PUCE = 6;
+/** (J2, décision 91 a, J2-58) Le temps (s) qu'une puce garde au moins, sur sa dernière cellule si sa structure est partie. */
+export const PUCE_MINIMUM = 3;
 /** « Cœur repu » et la ligne Délié alternent toutes les 3 s quand ils existent tous deux. */
 export const ALTERNANCE = 3;
 /** La largeur de la carte de lecture (px). */
@@ -862,7 +864,9 @@ export function pucesRangee(vue, feuille) {
  * - `trame(vue, temps)`, à chaque trame prise : le premier nom (nomStructure du type et de la classe, champ 15) qui
  *   paraît ouvre une apparition, datée du tic de la trame et de l'instant d'affichage `temps` (secondes) ;
  * - `actives(vue, temps, ligne)` : les puces à montrer — chaque apparition de moins de DUREE_PUCE s dont la structure
- *   est encore visible (relue par son identité : sa puce et son nom du moment), puis celle de la ligne du carnet qui en
+ *   est encore visible (relue par son identité : sa puce et son nom du moment) ; au J2 (décision 91 a, J2-58), pendant ses
+ *   PUCE_MINIMUM premières secondes, une apparition dont la structure est partie garde sa puce sur sa dernière cellule,
+ *   sous son dernier nom (rang −1) ; puis celle de la ligne du carnet qui en
  *   porte une (l'aparté du premier Tronc), tant qu'elle est affichée ; `[{ numero, t, nom, x, y, rang }]` (x, y : la
  *   cellule de sa puce ; rang : sa ligne au champ 15, le champ 4 portant rang + 1) ; la liste et ses objets sont repris
  *   d'un appel à l'autre ;
@@ -877,13 +881,20 @@ export function creerEmergences({ capturer = null, j2 = false } = {}) {
   const ligneDe = j2 ? ligneJ2 : ligneStructure;
   // la liste que rend actives(), reprise d'un appel à l'autre avec ses objets (un redessin n'alloue rien)
   const actifs = [], reserve = [];
-  function ajouter(vue, n, numero, t) {
+  // `a` : l'apparition (J2), qui garde la dernière cellule et le dernier nom de sa puce ; `garde` : sa puce reste sur cette
+  // cellule si sa structure est partie (décision 91 a, J2-58), rang −1
+  function ajouter(vue, n, numero, t, a = null, garde = false) {
     for (let k = 0; k < n; k++) if (actifs[k].numero === numero && actifs[k].t === t) return n;
     const r = ligneDe(vue, numero, t);
-    if (r < 0) return n;
+    if (r < 0 && !(garde && a !== null && a.dernierNom)) return n;
     let o = reserve[n];
     if (o === undefined) { o = { numero: 0, t: 0, nom: '', x: 0, y: 0, rang: 0 }; reserve[n] = o; }
-    o.numero = numero; o.t = t; o.nom = nomVu(vue, r); o.x = vue.structures[r * ST_LARGEUR + ST_X]; o.y = vue.structures[r * ST_LARGEUR + ST_Y]; o.rang = r;
+    o.numero = numero; o.t = t;
+    if (r < 0) { o.nom = a.dernierNom; o.x = a.dernierX; o.y = a.dernierY; o.rang = -1; }
+    else {
+      o.nom = nomVu(vue, r); o.x = vue.structures[r * ST_LARGEUR + ST_X]; o.y = vue.structures[r * ST_LARGEUR + ST_Y]; o.rang = r;
+      if (a !== null) { a.dernierNom = o.nom; a.dernierX = o.x; a.dernierY = o.y; }
+    }
     actifs[n] = o;
     return n + 1;
   }
@@ -896,7 +907,7 @@ export function creerEmergences({ capturer = null, j2 = false } = {}) {
         const nom = nomVu(vue, r), t = S[b + ST_TYPE] & 15;
         if (!nom || vus.has(nom)) continue;
         vus.add(nom);
-        apparitions.push({ nom, numero, t, tic: vue.tic, debut: temps });
+        apparitions.push({ nom, numero, t, tic: vue.tic, debut: temps, dernierNom: nom, dernierX: S[b + ST_X], dernierY: S[b + ST_Y] });
         const entree = { nom, numero, t, tic: vue.tic, image: null };
         if (typeof capturer === 'function') { try { entree.image = capturer({ nom, numero, tic: vue.tic, x: S[b + ST_X], y: S[b + ST_Y] }) ?? null; } catch { entree.image = null; } }
         planche.push(entree);
@@ -907,7 +918,7 @@ export function creerEmergences({ capturer = null, j2 = false } = {}) {
       let n = 0;
       for (let k = 0; k < apparitions.length; k++) {
         const a = apparitions[k];
-        if (temps >= a.debut && temps - a.debut < DUREE_PUCE - 1e-9) n = ajouter(vue, n, a.numero, a.t);
+        if (temps >= a.debut && temps - a.debut < DUREE_PUCE - 1e-9) n = ajouter(vue, n, a.numero, a.t, a, j2 && temps - a.debut < PUCE_MINIMUM - 1e-9);
       }
       if (ligne && ligne.puce && temps >= ligne.debut && temps < ligne.fin) n = ajouter(vue, n, ligne.puce.identite, 0);   // le premier Tronc
       return tronquer(actifs, n);
