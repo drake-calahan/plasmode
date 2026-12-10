@@ -229,3 +229,107 @@ Bilan : 11 des 12 captures désignées existent (la 2 incomplète, la 8 sans ce 
     lit le profil des marques de la trame de la partie en cours, la carte de fin le profil porté par la campagne.
     Proposition : la pioche montre le profil porté (la page peut le passer à piocheModele), ou le lot I tranche quel profil
     la pioche doit montrer. Je n'ai rien changé.
+
+## Corrections après contre-épreuve
+
+La contre-épreuve (docs/v2/j2/contre-c2.md) rend six défauts majeurs et quatre mineurs, aucun bloquant. Pour chacun, j'ai
+rejoué la reproduction. Quand le défaut est réel, l'essai est écrit d'abord, vu en échec et commis seul, puis le code
+est corrigé dans un commit à part. Les temps de ce passage sont pris **sous charge** (machine de 4 cœurs partagée, tout
+sous `nice -n 19`, deux processus lourds au plus).
+
+### Corrigés
+
+| Défaut | Reproduction | Essai (commis en échec) | Correction |
+|---|---|---|---|
+| Majeur : la pause du fantôme ne mord pas (sauvegarde-j2, lignes 177 à 181 ; mutation 3) | mutation 3 rejouée : l'essai passait | tests/sauvegarde-j2.test.mjs : cinq tics joués avant la suspension, la sauvegarde forcée doit rester au tic 100 (vu en échec sous la mutation : 105 au lieu de 100) | 522bb6c (essai seul, le code était juste) |
+| Majeur : `&automate=expert`, `novice` et `ecran` non branchés (principal.js:348) | la page écrivait l'erreur de banc | tests/page-j2.test.mjs, « &automate=expert et novice jouent par la séance » (5614ae2, retouché à Premier contact en 122f70a, toujours avant le code) | 75b3016 : `creerAutomateMonde` (page.js : deciderExpert, horizon 10 pour l'expert et 1 pour le novice, une décision par pouls, soumise par la séance, donc inscrite au journal) ; `creerAutomateEcran` sur la page pour `ecran`. Au conteneur (Premier contact, graine 1, 200 tics) : expert, appeler@60, appeler@120, remplacer@180, 0 erreur ; ecran, 2 Appels au tic 60 par gestes, 0 erreur |
+| Majeur : l'objectif d'Éveil dans les lieux 2 à 4 (bandeau) | c2-1, c2-3, c2-5 et c2-12 du rapport | tests/hud-j2.test.mjs, « § 5.1 : l'objectif abrégé de chaque lieu » (b4b8ff0, c83fe77) | eef4632 : textes/acte1.js porte OBJECTIFS_ABREGES (§ 4.3 à § 4.5 du cahier) ; hud.js les choisit par le champ de l'objectif, avec le décompte du prochain prélèvement au Détour et le temps restant au contact et à la lampe |
+| Majeur : textes coupés ou superposés (c2-3, c2-5, c2-7, c2-8, c2-10) | lus sur le document factice et sur les places de hud.js | tests/ecran-j2.test.mjs, six essais (5c78725, retouché en 421d96b avant le code) | 0aaf3bc : « Cœur repu » / Délié à droite du marqueur de menace ; crans du Pouls de 56 à 112 px, ligne de 16 px ; cartes de la pioche au-dessus de [Prendre] à tout défilement ; au portrait, ligne du carnet sur toute la largeur et quatre lignes, boîte du fantôme en haut de la feuille ; [Confirmer] de 48 px |
+| Majeur (repris au second passage) : l'objectif abrégé coupé au bord droit (« Flocon riche relié après 2 », « Azur : épargnée ou plus d ») | captures c2-3, c2-4 et c2-12 de ce passage | tests/ecran-j2.test.mjs, « l'objectif abrégé de chaque lieu du J2 tient dans sa carte » (4547b40, addc2e5) | 8f5ed0a : au J2, la première ligne de l'objectif va à la ligne (deux lignes au plus), le temps restant dessous ; la carte prend 17 px de plus |
+| Mineur : [Confirmer] de 69 × 19 px | règle CSS lue | essai « [Confirmer] du fantôme est une cible de doigt de 48 px au moins » (5c78725) | 0aaf3bc : `min-height: 48px; min-width: 96px` |
+| Mineur : les redessins allouent (principal.js:468 ; ecran-j2.js:150, 156, 199, 209, 237) | mesuré : 1 245 octets par redessin sans panneau, 1 301 avec une feuille, 6 517 avec le Pouls, 2 294 avec la pioche | tests/ecran-j2.test.mjs et tests/aides/allocations-ecran-j2.mjs (b0b1960 ; dc68521 : la toile muette ne fait plus de fonction à chaque lecture et la chauffe passe à 5 000 redessins, toujours en échec : 255, 299, 5 563, 1 242) ; tests/page-j2.test.mjs, résultat du fantôme de carte fait une fois (c233c57) | 655125a : clés gardées dans des tableaux et comparées valeur à valeur (plus de map/join ni de JSON.stringify), `traits` et `etiquette` faites une fois, options des couches et de l'écran reprises, résultat du fantôme de carte et sa ligne faits une fois par la séance. Après : 2, 2, 50 et 2 octets par redessin, 0 ramassage (seuils 96 et 256 de l'arbitrage du 08/12) |
+| Mineur : profil de la pioche à 0 % | le champ 33 porte s_c en fraction (trame-format.js, profilFin), ligneProfil attend des millièmes | tests/hud-j2.test.mjs, l'essai de la pioche nourri en fraction comme la trame l'écrit (1bd4391) | 44af9cc : piocheModele passe 1 000 × s_c à ligneProfil |
+
+### Refusés ou non corrigeables dans ce lot
+
+- **Retouches d'essai dans un commit de code (302a163, 7f226f9, b00f952).** Le défaut est réel, mais ces commits sont
+  publiés sur j2-page : les réécrire changerait l'histoire déjà poussée. Je ne réécris pas. La règle est tenue dans ce
+  passage : chaque retouche d'essai a son commit, avant le code (c83fe77, 122f70a, 421d96b, dc68521, addc2e5).
+- **Tâche 4 (J2-45, J2-61 final, J2-62, J2-62b, J2-63, rejeu).** Non faisable ici : le banc du PC ne répond pas
+  (« The device this session is bound to is not connected to the bridge », décision 67), le workflow « moteurs » n'est pas
+  sur la branche par défaut (gh : « workflow moteurs.yml not found on the default branch »), et je ne pousse que
+  j2-page (pas d'étiquette moteurs-*). Les moteurs de tools/moteurs/ ne jouent qu'Éveil : J2-45 demande d'abord leur
+  partie J2.
+- **J2-60, robot sur la politique de l'automate à l'écran, et vérification d'arène préalable.** Le cahier (J2-60) veut
+  que le robot joue la politique de l'automate à l'écran par `window.__v2.observer()`, et que l'arène vérifie d'abord que
+  cet automate gagne les graines de la campagne. Or creerAutomateEcran (src/interface/automates/ecran.js, lot I) n'a que
+  la politique d'Éveil : les politiques du J2 sur observer() (I7) ne sont pas écrites. Le robot continue donc de jouer le
+  conseil du Scripté, et la vérification d'arène n'a rien à vérifier. Au directeur.
+- **Gestes sans commande.** Rejoués au conteneur (ci-dessous) : les manques restants viennent de controle.js (lot I) :
+  Appel sur une cellule de son propre corps, Morsure qui donne un Appel. Au directeur.
+- **Captures 2, 6 et 8.** La 6 (feuille Traiter en pause, paysage) demande Azur à merci : la partie du Scripté au paysage
+  ne joue pas Traiter (le robot souris, oui, à 1 280 × 720). La 8 (secteurs en tirets de l'annonce de lampe) dépend des
+  couches du lot I. La 2 (conseil du cadran) dépend du moment du conseil. Au directeur.
+
+### J2-60 rejoué au conteneur après les corrections
+
+Mêmes commandes que plus haut (`nice -n 19 node tools/conteneur.mjs tools/banc/jalon2.mjs …`, graine 1, robot sur le
+conseil du Scripté), tête 44af9cc, sous charge. Rendu logiciel (SwiftShader) : les durées ne valent rien comme mesure.
+
+| Profil | Lieux (essais, issue) | Pioche | Erreurs | Gestes joués / inscrits | Durée |
+|---|---|---|---|---|---|
+| tactile paysage 823 × 707, `&dpr=0.5` | Éveil 1, Le détour 2, Premier contact 1, La lampe 1, tous gagnés ; fin de l'acte | ouverte, carte prise (tic 5 910) | aucune | 112 / 101 (11 manqués : 8 Appels sans commande, 3 Morsures qui donnent un Appel) | 524 s |
+| souris 1 280 × 720, `&profil=1&dpr=0.5` | 1, 1, 1, 1, tous gagnés ; fin de l'acte | ouverte, carte prise | aucune | 91 / 86 (4 Appels sans commande, 1 Poussée non produite) ; bouton du milieu et flèches bougent la vue ; coupe au bouton droit (tic 1 079) : fantôme prêt, Couper au journal, vue immobile, et de même aux tics 2 159 et 2 579 | 256 s |
+| tactile portrait 369 × 905, `&forme=portrait` | Éveil 1, Le détour 1, Premier contact 2 gagnés ; **La lampe perdue 3 fois**, le robot abandonne | non atteinte | aucune | 184 / 81 (103 manqués : 42 coupes courtes non produites, 57 Appels sans commande dont 42 « toucher sur le corps » qui ouvre la feuille ou la loupe, 3 Morsures, 1 Poussée et 1 Traiter non produits) | 2 780 s |
+
+Au portrait, les gestes de La lampe sont presque tous inscrits (1 Appel manqué au premier essai) et le lieu est perdu
+trois fois ; au passage d'avant les corrections, elle était gagnée au premier essai, après le même Premier contact en
+2 essais. Je n'en ai pas trouvé la cause : un Appel inscrit compte comme « inscrit » sans que sa cible soit celle du
+Scripté, et la partie diverge du journal dès le premier geste manqué. Je ne le compte ni comme tenu ni comme une
+régression prouvée (au directeur).
+
+Captures de ce passage (vues une à une) : c2-1, c2-3 (paysage, souris), c2-4, c2-9, c2-11 (paysage), c2-12 (souris,
+coupe sur un réseau formé, après le tic 900 : tools/banc/jalon2.mjs), c2-3, c2-5, c2-7, c2-8 (portrait). L'objectif
+abrégé tient sur sa carte (c2-3, c2-4, c2-12), le profil de la pioche dit Réseau 15 %, Exploration 62 %, Sobriété 23 %
+(c2-9), comme la carte de fin, et les crans du Pouls tiennent leur texte (c2-7). Restent : la puce d'apparition sur une
+étiquette de la toile (« Pont » sur « tombe dans 1 pouls », c2-4 ; « Fourche » sur « Cœur affamé → flocon », c2-5 : la
+place des puces, lot I) ; c2-8 sans secteurs en tirets (couches du lot I) ; c2-10 n'a pas été reprise (La lampe perdue
+au portrait ; La lampe seule au Scripté finit au tic 7 199 sans pioche), elle date du passage d'avant ; c2-2 et c2-6
+inchangées.
+
+### Passage final des essais
+
+- `nice -n 19 node --test --test-concurrency=1 "tests/**/*.test.mjs"` (la commande de `npm test`, un fichier à la fois
+  à côté du robot du portrait ; tête 44af9cc ; 21 min 29 s sous charge) : **1 369 essais, 1 363 réussis, 6 en échec**,
+  les six de la dette nommée : n° 288, 289 (coupe de tronc, vraie boucle), 372 (exploration clairsemée, n° 364 au passage
+  d'avant), 374 et 375 (famine du tiers lointain, n° 366 et 367 avant), 1311 (trésor à deux nutriments, base prise à
+  05807ab, n° 1301 avant). Les numéros ont glissé de 8 et de 10 avec les essais ajoutés ; les noms sont les mêmes.
+  Aucun intermittent ce passage.
+- `nice -n 19 npm run verifier` : « vérification : 176 fichiers, syntaxe correcte ».
+
+### Au directeur (après la contre-épreuve)
+
+1. **Politiques du J2 de l'automate à l'écran (I7, lot I).** Sans elles, J2-60 ne peut pas jouer « la politique de
+   l'automate à l'écran », et l'arène ne peut pas vérifier d'abord qu'il gagne les graines de la campagne. Proposition :
+   le lot I les écrit sur observer(), essayées égales au Scripté sur les parties de graine 1 (J2-52 le permet) ; le robot
+   passe alors de `window.__v2.conseil` à `window.__v2.observer()` sans autre changement.
+2. **Tâche 4.** Il faut le banc du PC joignable (décision 67) et le workflow « moteurs » lancé (fusion du workflow sur la
+   branche par défaut, ou une étiquette moteurs-* posée par le directeur), plus la partie J2 des moteurs de tools/moteurs/
+   (qui ne jouent qu'Éveil). Je n'ai rien mesuré de J2-45, J2-61 final, J2-62, J2-62b, J2-63 ni du rejeu.
+3. **Gestes sans commande (controle.js, lot I).** Appel sur une cellule de son corps (le toucher ouvre la feuille ou la
+   loupe), Morsure qui donne un Appel, coupe courte au portrait sous le jeu du doigt. Propositions du rapport d'avant
+   (points 1 et 2) maintenues.
+4. **La lampe perdue trois fois au portrait** dans ce passage (ci-dessus), cause non trouvée : à rejouer au banc, avec
+   l'automate à l'écran une fois le point 1 fait.
+5. **Longueur des objectifs abrégés.** Le § 5.1 dit 40 caractères au plus sur deux lignes ; « Flocon riche relié après 2
+   prélèvements » en a 39 sans son décompte. J'ai mis le texte sur deux lignes et le temps restant sur une troisième
+   (carte de 57 px au lieu de 40). Proposition : accepter la troisième ligne, ou raccourcir le texte du § 4.3.
+6. **Captures 2, 6, 8 et 10** : la 6 demande un passage paysage où le Scripté joue Traiter (il ne le joue qu'à la souris
+   à la graine 1) ; la 8, les secteurs en tirets du lot I ; la 10, un portrait qui aille au bout ; la 2, le moment du
+   conseil du cadran. Proposition : les reprendre au banc, avec l'automate à l'écran.
+7. **Réécriture de l'histoire refusée** (302a163, 7f226f9, b00f952 sont publiés) ; la règle est tenue depuis.
+8. **Le n° 1130 de la contre-épreuve** (R2 « ni compilée ni fondue ») n'a pas échoué dans ce passage ; la proposition
+   de la contre-épreuve (l'admettre comme intermittent de la décision 70) reste au directeur.
+9. **Mesure d'allocation** : à 500 redessins de chauffe, les fonctions des couches (lentilles.js, camera.js), appelées
+   deux fois par redessin, n'étaient pas compilées et leurs nombres en boîte comptaient 280 octets par redessin ; l'essai
+   chauffe donc 5 000 redessins. Sur une vraie page, la même chauffe prend une minute et demie.

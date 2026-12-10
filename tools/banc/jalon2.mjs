@@ -312,7 +312,9 @@ export default async (a) => {
       rapport.fini = true; break;
     }
     if (profil === 'souris' && rapport.souris === null) rapport.souris = await vueSouris();
-    if (profil === 'souris' && lieu === 'contact' && !rapport.coupeDroite) rapport.coupeDroite = await coupeDroite(lieu);
+    // (contre-épreuve du lot C2) la coupe au bouton droit se fait sur un réseau formé, en travers d'une veine : après la
+    // première minute et demie de Premier contact, non au premier pouls sur un corps encore petit
+    if (profil === 'souris' && lieu === 'contact' && !rapport.coupeDroite && (await lire('window.__v2.info().tic')) >= 900) rapport.coupeDroite = await coupeDroite(lieu);
     const r = await lire('window.__v2.jusquaConseil(600)');
     if (r.conseil || r.pause) trace(`${lieu} tic ${r.tic} ${r.conseil ? r.conseil.commandes.map(c => c.type).join(',') : ''} ${r.pause || ''}`);
     await moments(lieu);
