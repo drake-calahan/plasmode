@@ -90,3 +90,11 @@ if E('TENIR') == '6':
     if (!vise) { sortie.push({ type: 'appeler', x: memoire.riche.x, y: memoire.riche.y, typeAppel: 'etendue' }); libres--; }
   }
   for (let k = 0; k < atteintes && libres > 0; k++) {""" % E('TD', '4'))
+# F3=x,y : F3 déplacé (données de La lampe).
+if E('F3'):
+    import json
+    X, Y = map(int, E('F3').split(','))
+    q = d + '/logique/lieux/lampe.json'; j = json.load(open(q))
+    for g in j['gisements']:
+        if g['numero'] == 3: g['x'] = X; g['y'] = Y
+    json.dump(j, open(q, 'w'), ensure_ascii=False, indent=2)
