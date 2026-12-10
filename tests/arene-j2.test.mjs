@@ -115,3 +115,16 @@ test('fourche (J2-35) : une tranche de 2 graines de chaque lieu écrit ses déci
     assert.equal(r.status, 0, r.stderr);
   } finally { rmSync(dossier, { recursive: true, force: true }); }
 });
+
+test('agregerJ2 : les heures-cœur d’un critère somment le temps de toutes ses lignes, tous lieux et variantes', () => {
+  // coût relevé par les batteries (décision 90 g, projection contre plafond) : 1 800 s sur 4 lignes de 2 lieux = 0,5 h
+  const ligne = (critere, lieu, variante, graine, temps, gagne) => ({ critere, lieu, automate: variante, variante, graine, duree: null,
+    issue: { etat: gagne ? 'gagne' : 'perdu', cause: gagne ? 'objectif' : 'finDatee', tic: 6000 }, gagne, ticGagne: gagne ? 3000 : null,
+    avancement: gagne ? 1 : 0.5, score: gagne ? 1.5 : 0.5, cellules: 100, empreinte: 1, temps });
+  const L = [ligne('J2-32', 'eveil', 'novice', 1, 300, true), ligne('J2-32', 'eveil', 'expert', 1, 600, true),
+    ligne('J2-32', 'detour', 'novice', 1, 400, false), ligne('J2-32', 'detour', 'expert', 1, 500, true),
+    ligne('J2-36', 'eveil', 'paysage', 1, 360, true), ligne('J2-36', 'lampe', 'paysage', 1, 360, false)];
+  const a = J2.agregerJ2(L);
+  assert.ok(Math.abs(a['J2-32'].heures - 0.5) < 1e-9, `J2-32 : ${a['J2-32'].heures} h au lieu de 0,5`);
+  assert.ok(Math.abs(a['J2-36'].heures - 0.2) < 1e-9, `J2-36 : ${a['J2-36'].heures} h au lieu de 0,2`);
+});

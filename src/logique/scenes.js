@@ -533,8 +533,14 @@ function tenirVeineFront(monde) {
 // toute la fenêtre ») : sans commande, les deux corps meurent de faim avant le tic 7 000 ; nourrie, la scène pose 10 fois
 // la quantité du cahier sous chaque goutte (230 S par cellule au lieu de 23). Montage déclaré ; aucun état neuf.
 export const QUANTITE_GOUTTE_NOURRIE = 230;
-export function sceneDuelMiroir({ graine = 1, bruitLongueur = 0.15, regles = {}, surcharges = {}, nourri = false } = {}) {
+// option disposition (J2-03, les deux batteries du duel en miroir ; lot L) : 'base' (l'organisme 1 à l'ouest), 'permutee'
+// (numéros permutés : l'organisme 1 part à l'est, le 2 à l'ouest) ou 'tournee' (la carte tournée de 90° : (x, y) →
+// (119 − y, x) pour les gisements, les gouttes et les cœurs ; la boîte ronde, centrée, est sa propre image)
+export const DISPOSITIONS_DUEL = Object.freeze(['base', 'permutee', 'tournee']);
+export function sceneDuelMiroir({ graine = 1, bruitLongueur = 0.15, regles = {}, surcharges = {}, nourri = false, disposition = 'base' } = {}) {
   if (typeof nourri !== 'boolean') throw new RangeError(`duelMiroir : nourri ${nourri} (un booléen)`);
+  if (!DISPOSITIONS_DUEL.includes(disposition)) throw new RangeError(`duelMiroir : disposition ${disposition} (${DISPOSITIONS_DUEL.join(', ')})`);
+  const tourne = disposition === 'tournee', X = (x, y) => (tourne ? 119 - y : x), Y = (x, y) => (tourne ? x : y);
   const monde = creerMonde({ largeur: 120, hauteur: 120, graine, nutriments: 1, bruitLongueur,
     notions: ['appel', 'cran', 'poussee', 'rendre', 'coupe', 'morsure', 'traiter'] });
   installerRegles(monde, regles);
@@ -542,11 +548,12 @@ export function sceneDuelMiroir({ graine = 1, bruitLongueur = 0.15, regles = {},
   boiteRonde(monde, 59.5, 59.5, 56);
   const L = monde.L;
   const qGoutte = nourri ? QUANTITE_GOUTTE_NOURRIE : 23;
-  poserGisement(monde, { k: 0, x: 28, y: 60, rayon: 2, quantite: qGoutte, richesse: 1.5, odorat: 6 });
-  poserGisement(monde, { k: 0, x: 91, y: 60, rayon: 2, quantite: qGoutte, richesse: 1.5, odorat: 6 });
-  for (const [x, y] of [[40, 40], [79, 40], [40, 79], [79, 79]]) poserGisement(monde, { k: 0, x, y, rayon: 2, quantite: 55, richesse: 1.5, odorat: 6 });
-  // le bloc central : un gisement d'une cellule en (58, 58), étendu aux 15 autres cellules du bloc
-  const g = poserGisement(monde, { k: 0, x: 58, y: 58, rayon: 0, quantite: 88, richesse: 2, odorat: 6 }), fiche = monde.etat.gisements[g];
+  poserGisement(monde, { k: 0, x: X(28, 60), y: Y(28, 60), rayon: 2, quantite: qGoutte, richesse: 1.5, odorat: 6 });
+  poserGisement(monde, { k: 0, x: X(91, 60), y: Y(91, 60), rayon: 2, quantite: qGoutte, richesse: 1.5, odorat: 6 });
+  for (const [x, y] of [[40, 40], [79, 40], [40, 79], [79, 79]]) poserGisement(monde, { k: 0, x: X(x, y), y: Y(x, y), rayon: 2, quantite: 55, richesse: 1.5, odorat: 6 });
+  // le bloc central : un gisement d'une cellule en (58, 58), étendu aux 15 autres cellules du bloc (le bloc est sa propre
+  // image par la rotation ; la cellule de départ tourne avec lui)
+  const g = poserGisement(monde, { k: 0, x: X(58, 58), y: Y(58, 58), rayon: 0, quantite: 88, richesse: 2, odorat: 6 }), fiche = monde.etat.gisements[g];
   for (let y = 58; y <= 61; y++) for (let x = 58; x <= 61; x++) {
     const i = y * L + x; if (monde.gisement[i] === g) continue;
     monde.reserve[0][i] += 88; if (monde.richesse[0][i] < 2) monde.richesse[0][i] = 2; monde.gisement[i] = g;
@@ -562,9 +569,11 @@ export function sceneDuelMiroir({ graine = 1, bruitLongueur = 0.15, regles = {},
   // ne se touchent pas : ni contact, ni Morsure qui morde, ni merci) ; comme la scène contact en miroir, l'organisme 2 est
   // de la souche 3, sans règle propre (la règle d'Azur, souche 2, romprait la symétrie x ↔ 119 − x)
   b.etatJ2.souche = 3;
-  const ga = goutte(monde, 28, 60, 40);
-  peupler(monde, a, ga); peupler(monde, b, ga.map(i => ((i / L) | 0) * L + (119 - i % L)));
-  placerCoeur(monde, a, 60 * L + 28); placerCoeur(monde, b, 60 * L + 91);
+  const ga = goutte(monde, 28, 60, 40), gb = ga.map(i => ((i / L) | 0) * L + (119 - i % L));
+  const image = i => { const x = i % L, y = (i / L) | 0; return Y(x, y) * L + X(x, y); };
+  const [ca, cb] = disposition === 'permutee' ? [gb, ga] : [ga, gb], [ka, kb] = disposition === 'permutee' ? [60 * L + 91, 60 * L + 28] : [60 * L + 28, 60 * L + 91];
+  peupler(monde, a, ca.map(image)); peupler(monde, b, cb.map(image));
+  placerCoeur(monde, a, image(ka)); placerCoeur(monde, b, image(kb));
   monde.etat.cadre = [0, 0, 120, 120];
   return { monde, orgs: [a, b] };
 }
