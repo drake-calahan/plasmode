@@ -1,0 +1,94 @@
+// I7 (cahier du jalon 2, § 2.2, § 7.9, J2-36 et J2-52 ; décision 90 d) : l'automate à l'écran joue les lieux du J2. Chaque
+// lieu (Détour, Premier contact, La lampe) joue la politique de son Scripté, réécrite sur la seule sortie d'observer(vue,
+// { j2: true }) : la vue observée (automates/vue-observee.js) refait, depuis cette sortie, la vue que lit le Scripté. Ici :
+// - observer() au J2 rend les structures que l'écran du J2 nomme par une puce (J2-58 : Boucle, Pont, Charnière, Fourche,
+//   Empreinte, Isthme en plus de celles d'Éveil), pas la Veine en déclin, et la carte que l'écran dessine (carte) ;
+// - sur la graine 1 de chaque lieu, la politique à l'écran prend, à chaque tic de décision, les décisions du Scripté ;
+// - l'arène (tools/arene-ecran.mjs, partieEcranJ2) joue la graine 1 de chaque lieu par controle.js, gestes bruités de
+//   ± 12 px, notions et aides du lieu seulement, et la gagne ; La lampe prend la pioche par la carte et [Prendre].
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { observer } from '../src/interface/observer.js';
+import { creerLecteur } from '../src/interface/lecteur-trame.js';
+import { creerVueObservee } from '../src/interface/automates/vue-observee.js';
+import { creerPolitiqueEcran, LIEUX_ECRAN_J2 } from '../src/interface/automates/politiques-ecran.js';
+import { jouerScripte, lireLieu } from '../tools/automates/scriptes.mjs';
+import { partieEcranJ2, agreger36 } from '../tools/arene-ecran.mjs';
+import { trameEveil, segment } from './aides/eveil-trame.mjs';
+
+test('I7 (90 d) : observer() au J2 nomme les structures à puce du J2 (Boucle, Pont…), pas la Veine en déclin, et rend la carte', () => {
+  const structures = [
+    { numero: 10, t: 'tronc', cellules: segment(44, 52, 51, 52) },
+    { numero: 11, t: 'boucle', cellules: segment(53, 50, 53, 56) },
+    { numero: 12, t: 'pont', cellules: segment(56, 54, 60, 54) },
+    { numero: 13, t: 'declin', cellules: segment(45, 55, 50, 55) },
+  ];
+  const vue = creerLecteur().lire(trameEveil({ tic: 600, structures }));
+  // le J1 ne montre que les types d'Éveil (§ 1.5)
+  assert.deepEqual(observer(vue, {}).structures.map(s => s.numero), [10]);
+  const o = observer(vue, { j2: true });
+  assert.deepEqual(o.structures.map(s => s.numero).sort(), [10, 11, 12]);
+  assert.deepEqual(o.structures.map(s => s.type).sort(), ['boucle', 'pont', 'tronc']);
+  // la carte : propriétaire (masqué par la pénombre dans la trame même), territoire, cœurs du joueur ; copiée
+  assert.deepEqual([o.carte.W, o.carte.H], [vue.W, vue.H]);
+  assert.deepEqual([...o.carte.proprio], [...vue.proprio]);
+  assert.deepEqual([...o.carte.territoire], [...vue.territoire]);
+  assert.deepEqual(o.carte.coeurs, [{ x: 52, y: 52 }]);
+  vue.proprio[0] = 7;
+  assert.notEqual(o.carte.proprio[0], 7);
+  // la vue observée se refait de cette sortie seule, et refuse une sortie sans carte (observer du J1)
+  const v = creerVueObservee().lire(o);
+  assert.deepEqual([v.W, v.H, v.tic], [vue.W, vue.H, 600]);
+  assert.throws(() => creerVueObservee().lire(observer(vue, {})), /sans carte/);
+});
+
+test('I7 (90 d) : sur la graine 1 de chaque lieu, la politique à l\'écran (observer seul) décide comme le Scripté à chaque tic', () => {
+  assert.deepEqual(LIEUX_ECRAN_J2, ['detour', 'contact', 'lampe']);
+  for (const lieu of LIEUX_ECRAN_J2) {
+    const pe = creerPolitiqueEcran(lieu), sortie = [], ombre = new Map();
+    const r = jouerScripte(lieu, { graine: 1, options: { envelopper: (vue, tic) => {
+      const n = pe.decider(observer(vue, { j2: true }), sortie);
+      if (n > 0) ombre.set(tic, JSON.stringify(sortie.slice(0, n)));
+      return vue;
+    } } });
+    assert.equal(r.issue.etat, 'gagne', lieu);
+    const vrai = new Map(r.scripte.decisions.map(x => [x.tic, JSON.stringify(x.commandes)]));
+    assert.ok(vrai.size > 0, lieu);
+    assert.deepEqual([...ombre.entries()], [...vrai.entries()], lieu);
+  }
+});
+
+test('I7 (90 d) : l\'arène joue la graine 1 de chaque lieu du J2 par le contrôle (gestes bruités, notions du lieu) et la gagne', () => {
+  for (const nom of LIEUX_ECRAN_J2) {
+    const lieu = lireLieu(nom), ouvertes = new Set([...lieu.notions, ...(lieu.aides || [])]);
+    const r = partieEcranJ2(nom, 1);
+    assert.equal(r.critere, 36);
+    assert.equal(r.gagne, true, `${nom} : ${JSON.stringify(r.issue)}`);
+    assert.equal(r.refus.notion, 0, nom);
+    assert.equal(r.manques, 0, `${nom} : ${JSON.stringify([r.decidees, r.jouees])}`);
+    assert.deepEqual(r.jouees, r.decidees, nom);
+    // chaque commande soumise est d'une notion ouverte, ou le choix de la pioche
+    const NOTION = { appeler: 'appel', remplacer: 'appel', rappeler: 'appel', couper: 'coupe', regler: 'cran', rendre: 'rendre', pousser: 'poussee',
+      mordre: 'morsure', traiter: 'traiter' };
+    for (const type of Object.keys(r.soumises)) assert.ok(type === 'pioche' || ouvertes.has(NOTION[type]), `${nom} : ${type}`);
+    if (nom === 'lampe') assert.notEqual(r.pioche, null);
+  }
+});
+
+test('I7 (90 d) : agreger36 rend, par lieu et profil, la part de victoires, la règle D13 et le garde-fou des graines 1 à 10', () => {
+  const dossier = mkdtempSync(join(tmpdir(), 'i7-')), f = join(dossier, 'a.jsonl');
+  const ligne = (lieu, graine, gagne) => JSON.stringify({ critere: 36, lieu, profil: 'paysage', graine, gagne, issue: { etat: gagne ? 'gagne' : 'perdu', cause: gagne ? 'objectif' : 'temps' }, manques: 0, refus: { notion: 0 }, temps: 10 });
+  const lignes = [];
+  for (let g = 1; g <= 12; g++) lignes.push(ligne('detour', g, g !== 3 && g !== 11));
+  writeFileSync(f, lignes.join('\n') + '\n');
+  try {
+    const [a] = agreger36([f]);
+    assert.equal(a.cle, 'detour paysage');
+    assert.deepEqual([a.parties, a.victoires, a.gardeFou], [12, 10, { graines: 10, victoires: 9 }]);
+    assert.deepEqual(a.perdues, [[3, 'temps'], [11, 'temps']]);
+    assert.equal(a.d13.decision !== undefined, true);
+  } finally { rmSync(dossier, { recursive: true, force: true }); }
+});

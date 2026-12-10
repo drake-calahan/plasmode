@@ -47,7 +47,9 @@ test('I6 : sans j2, observer garde les champs du J1 ; avec, il ajoute rivales, c
   const v = vue();
   const J1 = ['bilan', 'coeur', 'delie', 'epingles', 'flocons', 'jetons', 'ligne', 'objectif', 'structures', 'taches', 'tic'];
   assert.deepEqual(Object.keys(observer(v, {})).sort(), J1);
-  assert.deepEqual(Object.keys(observer(v, { j2: true })).sort(), [...J1, 'apercus', 'contact', 'fantome', 'observateur', 'pioche', 'rivales', 'territoires'].sort());
+  // I7 (décision 90 d) ajoute la carte que l'écran dessine (carte : propriétaire, territoire, cœurs) ; forme d'avant :
+  // [...J1, 'apercus', 'contact', 'fantome', 'observateur', 'pioche', 'rivales', 'territoires']
+  assert.deepEqual(Object.keys(observer(v, { j2: true })).sort(), [...J1, 'apercus', 'carte', 'contact', 'fantome', 'observateur', 'pioche', 'rivales', 'territoires'].sort());
 });
 
 test('I6 : rivales — feuille (champs 23 et 25), épingles et décomptes (champ 24), structures (champ 32), distance de ton corps', () => {
