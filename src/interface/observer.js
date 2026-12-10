@@ -8,7 +8,7 @@
 import {
   JOUEUR, VIDE, NOMS_TYPES_EPINGLE, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_RESTE_INITIAL, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR,
   GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON, TA_CLASSE, TA_LARGEUR, TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_T0,
-  EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_TRESOR, CO_PLAFOND, CO_REPU, CO_FAIM, CO_CIBLE_X, CO_CIBLE_Y, BI_REVENU, BI_ENTRETIEN,
+  EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, CO_TRESOR, CO_PLAFOND, CO_REPU, CO_FAIM, CO_CIBLE_X, CO_CIBLE_Y, BI_REVENU, BI_ENTRETIEN,
   BI_PERTES, BI_ECHANGES, BI_SURPLUS, BI_ARRONDI, BI_ECART, OB_PROGRES, OB_CIBLE, OB_FIN, ST_NUMERO, ST_TYPE, ST_X, ST_Y,
   ST_ETAT, ST_LARGEUR, ST_LIGNES, CLASSES_STRUCTURE, NOMS_TYPES_STRUCTURE, tenuDe, rayonDe, typeDeCode, classeDeCode,
   longueurDe, sursisDe, GENRES_ANNONCE, NOMS_COMMANDES, TB_FRAGILITE, TB_APERCU_CRAN, TB_APERCU_CURIOSITE, TB_APERCU_EXPLORATRICES,
@@ -21,7 +21,7 @@ import {
 } from './vue-ecran.js';
 import { nomSouche } from './textes/acte1.js';
 import { CLASSES, nomStructure } from './textes/eveil.js';
-import { enScene } from './selection.js';
+import { enScene, STRUCTURES_PUCE_J2 } from './selection.js';
 
 /** Un cœur est affamé quand sa faim atteint 3 (pouls de suite sous le seuil, § 4.7). */
 export const FAIM_AFFAME = 3;
@@ -92,9 +92,11 @@ export function observer(vue, ecran = {}) {
       cible: cx >= 0 && cy >= 0 ? { x: cx, y: cy } : null };
   }
   const structures = [];
+  // ce que l'écran montre (§ 1.5) ; au J2, les types qu'une puce nomme (J2-58)
+  const montree = ecran.j2 === true ? (code => STRUCTURES_PUCE_J2.includes(code & 15)) : enScene;
   for (let r = 0; r < ST_LIGNES; r++) {
     const b = r * ST_LARGEUR;
-    if (S[b + ST_NUMERO] === VIDE || !enScene(S[b + ST_TYPE])) continue;   // ce que l'écran montre (§ 1.5)
+    if (S[b + ST_NUMERO] === VIDE || !montree(S[b + ST_TYPE])) continue;
     const t = typeDeCode(S[b + ST_TYPE]), c = classeDeCode(S[b + ST_TYPE]);
     structures.push({ numero: S[b + ST_NUMERO], type: NOMS_TYPES_STRUCTURE[t] ?? null, classe: CLASSES_STRUCTURE[t]?.[c] ?? null, nom: nomStructure(t, c),
       x: S[b + ST_X], y: S[b + ST_Y], longueur: longueurDe(S[b + ST_ETAT]), sursis: sursisDe(S[b + ST_ETAT]) === 1 });
@@ -123,11 +125,14 @@ const tb = (T, k, n) => Array.from({ length: n }, (_, j) => T[k + j]);
 /**
  * Les champs du J2 (§ 5.8), ajoutés à la sortie d'observer quand `ecran.j2` :
  * - rivales : `[{ org, souche, nom, humeur, vivant, epargnee, devoree, aMerci, cellules, matiere, tresor, pulsions,
- *   action: { genre, x, y }, U, prix, epingles: [{ genre, x, y, cible, tEffet, decompte }], structures: [{ numero, nom, x, y,
- *   longueur, cellules }], distance }]` (champs 23, 24, 25, 32 ; distance : celle du § 2.2, de ton corps à sa cellule la plus
+ *   action: { genre, x, y }, U, prix, epingles: [{ genre, x, y, cible, tEffet, decompte }], structures: [{ numero, nom, t, c,
+ *   x, y, nx, ny, longueur, cellules }], distance }]` (champs 23, 24, 25, 32 ; distance : celle du § 2.2, de ton corps à sa cellule la plus
  *   proche) ;
  * - contact : `{ cellules: [{ x, y, etat, tombe, tenue, pression }], tombeMin, mercis, cicatrices }` (champs 21, 34, 28) ;
  * - territoires : `{ comptes }`, les cellules des organismes 1 à 4 (champ 20) ;
+ * - carte (I7, décision 90 d) : `{ W, H, proprio, territoire, coeurs }`, la carte que l'écran dessine, copiée : le
+ *   propriétaire de chaque cellule (champ 3, masqué par la pénombre), son territoire (champ 20), les cœurs du joueur
+ *   `[{ x, y }]` (champ 11) ;
  * - observateur : `{ points, niveau, plafond, finRonde, part, extraction, gains, vigilance, annonces: [{ genre, tEffet, fin,
  *   cible, cx, cy, cellules: [[x, y]], etat, decompte }] }` (champ 26) ;
  * - apercus : `{ cran, curiosite, exploratrices, garde, reglages: { cran, curiosite, phiCoeur }, verrou, fragilite,
@@ -163,7 +168,7 @@ function champsJ2(vue, sortie) {
     const structures = [];
     for (let k = 0; k < autres.n; k++) {
       const l = autres.lignes[k];
-      if (l.org === org) structures.push({ numero: l.numero, nom: nomStructure(l.t, l.c), x: l.x, y: l.y, longueur: l.longueur, cellules: l.cellules });
+      if (l.org === org) structures.push({ numero: l.numero, nom: nomStructure(l.t, l.c), t: l.t, c: l.c, x: l.x, y: l.y, nx: l.nx, ny: l.ny, longueur: l.longueur, cellules: l.cellules });
     }
     rivales.push({ org, souche: f.souche, nom: nomSouche(f.souche), humeur: f.humeur, vivant: f.vivant, epargnee: f.epargnee, devoree: f.devoree,
       aMerci: f.aMerci, cellules: f.cellules, matiere: f.matiere, tresor: f.tresor, pulsions: [...f.pulsions],
@@ -190,7 +195,12 @@ function champsJ2(vue, sortie) {
   const T = vue.tableauBord, A = vue.pause, F = vue.additionFantome, Pi = piocheDe(vue);
   sortie.rivales = rivales;
   sortie.contact = { cellules, tombeMin, mercis: M.lignes.slice(0, M.n).map(l => ({ ...l })), cicatrices: C.lignes.slice(0, C.n).map(l => ({ ...l })) };
+  // la carte que l'écran dessine (I7, décision 90 d) : le propriétaire de chaque cellule (champ 3, masqué par la pénombre),
+  // le territoire (champ 20) et les disques des cœurs (champ 11), copiés : l'automate à l'écran les lit
+  const coeurs = [];
+  for (let r = 0; r < CO_LIGNES; r++) if (vue.coeurs[r * CO_LARGEUR + CO_X] >= 0) coeurs.push({ x: vue.coeurs[r * CO_LARGEUR + CO_X], y: vue.coeurs[r * CO_LARGEUR + CO_Y] });
   sortie.territoires = { comptes };
+  sortie.carte = { W, H: vue.H, proprio: Uint8Array.from(P), territoire: Uint8Array.from(vue.territoire), coeurs };
   sortie.observateur = { points: O.points, niveau: O.niveau, plafond: O.plafond, finRonde: O.finRonde, part: O.part, extraction: O.extraction, gains: O.gains, vigilance: O.vigilance, annonces };
   sortie.apercus = {
     cran: tb(T, TB_APERCU_CRAN, 3), curiosite: tb(T, TB_APERCU_CURIOSITE, 3), exploratrices: tb(T, TB_APERCU_EXPLORATRICES, 3), garde: tb(T, TB_APERCU_GARDE, 3),

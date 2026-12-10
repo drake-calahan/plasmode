@@ -6,10 +6,23 @@
 // le directeur le 06/12, forme 'carre' par défaut ; la lecture en disque reste disponible, forme 'disque'). Une commande mal
 // produite est jouée telle quelle ; un état resté ouvert par un geste mal produit (feuille, question, loupe) est fermé par
 // Échap avant le geste suivant.
+//
+// (J2, I7, décision 90 d) Dans les lieux du J2 (option `lieu`), la politique est celle du Scripté du lieu réécrite sur
+// observer() (politiques-ecran.js), et chaque commande se joue par les gestes de l'écran au contrôle (jouerJ2) : l'Appel
+// par un glisser depuis le corps, ou un toucher sur une cellule de son corps qui porte un gisement (décision 90 a) ; le
+// remplacement par le glisser puis l'épingle choisie dans la question ; Lever et Poussée ici par la feuille de l'épingle ;
+// Rétracter par la feuille de la structure ; le cran par le bouton Pouls ; la coupe d'un pont par [Trancher] dans sa
+// feuille, une autre coupe par la Lame armée et un glisser ; la Morsure par un glisser relâché sur une cellule d'Azur à 2
+// cellules au moins de son bord (décision 90 c) ; Traiter par sa feuille ; la pioche par la carte puis [Prendre]. Chaque
+// acte à fantôme est confirmé par [Confirmer] quand le fantôme est celui voulu (sinon annulé, et le geste refait, 3 fois au
+// plus) ; une feuille ouverte sur une autre cible que la voulue est fermée et le toucher refait (3 fois au plus). La
+// géométrie des gestes se lit sur la carte d'observer(), jamais sur la trame.
 import { observer } from '../observer.js';
 import { versEcran } from '../camera.js';
 import { LOIN } from '../vue-ecran.js';
 import { JOUEUR } from '../lecteur-trame.js';
+import { decide } from './scripte.js';
+import { creerPolitiqueEcran, LIEUX_ECRAN_J2 } from './politiques-ecran.js';
 
 /**
  * (J2, I7) La notion de chaque commande (§ 3.4 ; les noms des notions du monde : 'rendre' pour Rétracter) : l'automate à
@@ -99,8 +112,12 @@ function creerHasard(graine) {
  * La page, l'arène ou un test appellent `trame(vue)` à chaque trame lue, après controle.trame(vue).
  * @returns {{ trame: Function, decisions: Function, gestes: Function }}
  */
-export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT_GESTES, genre = 'doigt', forme = 'carre', notions = null, decider = deciderEcran } = {}) {
+export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT_GESTES, genre = 'doigt', forme = 'carre', notions = null, decider = null, lieu = null, options = {} } = {}) {
   const hasard = creerHasard(graine), decisions = [], j2 = Array.isArray(notions);
+  // (J2) la politique du lieu sur observer() (décision 90 d) ; deciderEcran (Éveil) sinon
+  const politiqueJ2 = decider === null && j2 && LIEUX_ECRAN_J2.includes(lieu) ? creerPolitiqueEcran(lieu, options) : null;
+  const deciderLieu = decider ?? (politiqueJ2 ? politiqueJ2.decider : deciderEcran);
+  const bilan = { decidees: {}, jouees: {}, manques: [] };
   let t = 0, joues = [];
   // le bruit des gestes (arbitrage du directeur sur le rapport du lot B, 06/12) : par axe, x et y tirés chacun uniformément
   // dans [−bruit ; +bruit] (forme « carre », la lecture retenue) ; « disque » : uniforme dans le disque de rayon bruit
@@ -122,7 +139,7 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
   function fermer() {
     for (let k = 0; k < 4; k++) {
       const e = controle.etat();
-      if (!e.feuille && !e.question && !e.loupe) return;
+      if (!e.feuille && !e.question && !e.loupe && !(j2 && (e.lame || e.fantome))) return;
       controle.gestes.touche({ phase: 'bas', code: 'Escape', t, repete: false }); controle.gestes.touche({ phase: 'haut', code: 'Escape', t, repete: false });
       joues.push({ genre: 'touche', code: 'Escape' });
     }
@@ -138,15 +155,167 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
     return meilleure < 0 ? null : { x: meilleure % vue.W, y: Math.floor(meilleure / vue.W) };
   }
 
+  // ---------------------------------------------------------------- (J2) les gestes de chaque commande (décision 90 d)
+  const ESSAIS = 3;
+  const echelle = () => camera.echelle;
+  // la cellule du joueur sur la carte d'observer()
+  const aMoi = (C, x, y) => x >= 0 && y >= 0 && x < C.W && y < C.H && C.proprio[y * C.W + x] === JOUEUR;
+  // le départ d'un glisser vers (x, y) : la cellule du corps la plus proche à `ecart` cellules au moins (le glisser passe le
+  // jeu du doigt), sinon la plus proche ; null sans corps
+  function departJ2(C, x, y) {
+    const ecart = Math.max(2, Math.ceil(20 / echelle())), e2 = ecart * ecart;
+    let m = -1, dm = Infinity, m2 = -1, dm2 = Infinity;
+    for (let i = 0; i < C.W * C.H; i++) {
+      if (C.proprio[i] !== JOUEUR) continue;
+      const cx = i % C.W, cy = (i - cx) / C.W, d = (cx - x) * (cx - x) + (cy - y) * (cy - y);
+      if (d < dm) { dm = d; m = i; }
+      if (d >= e2 && d < dm2) { dm2 = d; m2 = i; }
+    }
+    const k = m2 >= 0 ? m2 : m;
+    return k < 0 ? null : { x: k % C.W, y: (k - (k % C.W)) / C.W };
+  }
+  // décision 90 (c) : la cellule de l'organisme `org` la plus proche de (x, y) dont tout le voisinage à r cellules est à lui
+  // (r = 2, puis 1) ; (x, y) sinon
+  function auCoeurDe(C, org, x, y) {
+    for (let r = 2; r >= 1; r--) {
+      let m = -1, dm = Infinity;
+      for (let j = 0; j < C.H; j++) for (let i = 0; i < C.W; i++) {
+        if (C.proprio[j * C.W + i] !== org) continue;
+        const d = (i - x) * (i - x) + (j - y) * (j - y);
+        if (d >= dm) continue;
+        let plein = true;
+        for (let b = -r; b <= r && plein; b++) for (let a = -r; a <= r; a++) {
+          const u = i + a, w = j + b;
+          if (u < 0 || w < 0 || u >= C.W || w >= C.H || C.proprio[w * C.W + u] !== org) { plein = false; break; }
+        }
+        if (plein) { dm = d; m = j * C.W + i; }
+      }
+      if (m >= 0) return { x: m % C.W, y: (m - (m % C.W)) / C.W };
+    }
+    return { x, y };
+  }
+  // une feuille ouverte d'un toucher sur (x, y), qui doit satisfaire `voulue(feuille)` ; 3 essais, fermée sinon
+  function ouvrirFeuille(x, y, voulue) {
+    for (let k = 0; k < ESSAIS; k++) {
+      fermer();
+      toucher(point(x, y));
+      const f = controle.etat().feuille;
+      if (f && voulue(f)) return true;
+    }
+    fermer();
+    return false;
+  }
+  // [Confirmer] si le fantôme en attente satisfait `voulu`, sinon il est annulé ; rend vrai si la commande est soumise
+  function confirmer(voulu) {
+    const f = controle.etat().fantome;
+    if (!f) return false;
+    if (!voulu(f)) { fermer(); return false; }
+    const ok = controle.bouton('confirmer');
+    joues.push({ genre: 'bouton', nom: 'confirmer' });
+    if (controle.etat().pause) { controle.bouton('pause'); joues.push({ genre: 'bouton', nom: 'pause' }); }
+    return ok;
+  }
+  const bouton = (nom, k, v) => { joues.push({ genre: 'bouton', nom }); return controle.bouton(nom, k, v); };
+
+  /** Joue la commande `d` par gestes (J2) ; `o` : la sortie d'observer() de la décision. Rend vrai si elle est soumise. */
+  function jouerJ2(d, o) {
+    const C = o.carte;
+    switch (d.type) {
+      case 'appeler': {
+        const avant = controle.etat().appels;
+        if (aMoi(C, d.x, d.y)) toucher(point(d.x, d.y));   // décision 90 (a) : sur une cellule de son corps
+        else { const de = departJ2(C, d.x, d.y); if (!de) return false; glisser(point(de.x, de.y), point(d.x, d.y)); }
+        return controle.etat().appels > avant;
+      }
+      case 'remplacer': {
+        const de = departJ2(C, d.x, d.y);
+        if (!de) return false;
+        if (aMoi(C, d.x, d.y)) toucher(point(d.x, d.y)); else glisser(point(de.x, de.y), point(d.x, d.y));
+        return controle.etat().question ? bouton('remplacer', d.epingle) : false;
+      }
+      case 'rappeler': case 'pousser': {
+        const p = o.epingles.find(q => q.numero === d.epingle);
+        if (!p || !ouvrirFeuille(p.x, p.y, f => f.genre === 'epingle' && f.numero === d.epingle)) return false;
+        if (d.type === 'rappeler') return bouton('lever');
+        return bouton('poussee') && confirmer(f => f.type === 'pousser' && f.epingle === d.epingle);
+      }
+      case 'regler': {
+        if (!bouton('pouls')) return false;
+        const ok = bouton('cran', d.parametre, d.valeur);
+        if (controle.etat().feuille?.genre === 'pouls') bouton('pouls');
+        return ok;
+      }
+      case 'rendre': {
+        const s = o.structures.find(q => q.numero === d.structure);
+        if (!s || !ouvrirFeuille(s.x, s.y, f => f.genre === 'structure' && f.numero === d.structure)) return false;
+        return bouton('retracter') && confirmer(f => f.type === 'rendre' && f.structure === d.structure);
+      }
+      case 'couper': {
+        // un pont d'une rivale dont la puce est au milieu du segment : [Trancher] dans sa feuille
+        const mx = (d.x0 + d.x1) / 2, my = (d.y0 + d.y1) / 2;
+        for (const r of o.rivales ?? []) for (const s of r.structures) {
+          if (r.org !== d.cible || Math.abs(s.x - mx) > 0.5 || Math.abs(s.y - my) > 0.5) continue;
+          if (!ouvrirFeuille(s.x, s.y, f => f.genre === 'structureAutre' && f.org === r.org && f.numero === s.numero)) continue;
+          if (bouton('trancher') && confirmer(f => f.type === 'couper' && f.cible === d.cible)) return true;
+        }
+        // sinon : la Lame armée, puis un glisser en travers ; le fantôme doit couper la souche voulue
+        for (let k = 0; k < ESSAIS; k++) {
+          fermer();
+          if (!bouton('lame')) return false;
+          glisser(point(d.x0, d.y0), point(d.x1, d.y1));
+          if (confirmer(f => f.type === 'couper' && (f.cible ?? JOUEUR) === (d.cible ?? JOUEUR))) return true;
+        }
+        return false;
+      }
+      case 'mordre': {
+        const c = auCoeurDe(C, d.cible, d.x, d.y), de = departJ2(C, c.x, c.y);
+        if (!de) return false;
+        glisser(point(de.x, de.y), point(c.x, c.y));
+        return confirmer(f => f.type === 'mordre' && f.cible === d.cible);
+      }
+      case 'traiter': {
+        if (controle.etat().feuille?.genre !== 'traiter') {
+          // la feuille de la rivale, puis [Traiter]
+          let cellule = null, dm = Infinity;
+          for (let i = 0; i < C.W * C.H; i++) {
+            if (C.proprio[i] !== d.cible) continue;
+            const x = i % C.W, y = (i - x) / C.W, q = auCoeurDe(C, d.cible, x, y);
+            const dd = (q.x - x) ** 2 + (q.y - y) ** 2;
+            if (dd < dm) { dm = dd; cellule = q; }
+            if (dm === 0) break;
+          }
+          if (!cellule || !ouvrirFeuille(cellule.x, cellule.y, f => f.genre === 'rivale' && f.org === d.cible) || !bouton('traiter')) return false;
+        }
+        return bouton(d.acte) && confirmer(f => f.type === 'traiter' && f.cible === d.cible && f.acte === d.acte);
+      }
+      case 'pioche':
+        return bouton('carte', d.carte) && bouton('prendre');
+      default: return false;
+    }
+  }
+
   return {
     trame(vue) {
       joues = [];
       const e = controle.etat();
+      // (J2) une décision au tic 0, aux fins de pouls et quand la pioche est ouverte : l'écran n'est observé qu'alors
+      if (politiqueJ2 !== null && !decide(vue.tic) && !e.pioche) return 0;
       const o = observer(vue, { camera, feuille: e.feuille, question: e.question, loupe: e.loupe, pause: e.pause, lentille: e.lentille, vitesse: e.vitesse, vitesseEffective: null, ligne: null, j2 });
-      decider(o, decisions);
+      deciderLieu(o, decisions);
       // (J2) les seules notions ouvertes : une décision d'une notion fermée n'est pas jouée
-      if (j2) { let n = 0; for (const d of decisions) if (notions.includes(notionCommande(d))) decisions[n++] = d; decisions.length = n; }
+      // (la pioche n'est pas une notion : elle se joue toujours)
+      if (j2) { let n = 0; for (const d of decisions) if (notionCommande(d) === null || notions.includes(notionCommande(d))) decisions[n++] = d; decisions.length = n; }
       if (decisions.length === 0) return 0;
+      if (politiqueJ2 !== null) {
+        for (const d of decisions) {
+          bilan.decidees[d.type] = (bilan.decidees[d.type] ?? 0) + 1;
+          if (d.type !== 'pioche') fermer();
+          if (jouerJ2(d, o)) bilan.jouees[d.type] = (bilan.jouees[d.type] ?? 0) + 1;
+          else bilan.manques.push({ tic: o.tic, type: d.type });
+          if (d.type !== 'pioche') fermer();
+        }
+        return decisions.length;
+      }
       fermer();
       for (const d of decisions) {
         // (les gestes des commandes du J2 autres que l'Appel viendront avec les politiques des lieux de L)
@@ -166,5 +335,9 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
     decisions: () => decisions.slice(),
     /** Les gestes joués au dernier appel de trame. */
     gestes: () => joues.slice(),
+    /** (J2) Les commandes décidées et jouées par type, et les manquées `[{ tic, type }]`. */
+    bilan: () => ({ decidees: { ...bilan.decidees }, jouees: { ...bilan.jouees }, manques: bilan.manques.slice() }),
+    /** (J2) La politique du lieu (sa mémoire, sa dernière vue observée), ou null. */
+    politique: () => politiqueJ2,
   };
 }

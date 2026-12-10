@@ -14,7 +14,7 @@
 // prend le focus du clavier (Espace reste la pause, Tab la lentille).
 import { versEcran, versEcranDans, versMonde, cellule } from './camera.js';
 import { LOUPE_RAYON, LOUPE_FACTEUR, HAUTEUR_FEUILLE, RANGEES } from './controle.js';
-import { memeCible, ligneStructure, enScene, PUCES, STRUCTURES_EN_SCENE } from './selection.js';
+import { memeCible, ligneStructure, enScene, PUCES, STRUCTURES_PUCE_J2 } from './selection.js';
 import {
   distancesCorps, gisementDe, tacheDe, jetonsVus, LOIN, feuilleRivale, observateurDe, mercis, structuresAutres, epinglesRivales, piocheDe,
   marquesDe,
@@ -401,8 +401,7 @@ function cibleEpingle(vue, x, y) {
 }
 const nomDe = (vue, r) => nomStructure(typeDeCode(vue.structures[r * ST_LARGEUR + ST_TYPE]), classeDeCode(vue.structures[r * ST_LARGEUR + ST_TYPE]));
 // (J2, J2-58) les types que nomme une puce, et le nom d'une ligne : un Tronc en sursis est une Veine en déclin
-const TYPES_PUCE_J2 = Object.freeze([...STRUCTURES_EN_SCENE, TYPES_STRUCTURE.boucle, TYPES_STRUCTURE.pont, TYPES_STRUCTURE.charniere,
-  TYPES_STRUCTURE.fourche, TYPES_STRUCTURE.empreinte, TYPES_STRUCTURE.isthme]);
+const TYPES_PUCE_J2 = STRUCTURES_PUCE_J2;
 const nomJ2 = (vue, r) => ((vue.structures[r * ST_LARGEUR + ST_TYPE] & 15) === TYPES_STRUCTURE.tronc && sursisDe(vue.structures[r * ST_LARGEUR + ST_ETAT]) === 1
   ? VEINE_EN_DECLIN : nomDe(vue, r));
 function ligneJ2(vue, numero, t) {

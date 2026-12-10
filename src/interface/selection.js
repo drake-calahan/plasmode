@@ -31,6 +31,11 @@ export const PUCES = 4;
  * porte, mais l'écran ne les montre pas : ni contour, ni puce, ni feuille, ni candidat.
  */
 export const STRUCTURES_EN_SCENE = Object.freeze([0, 1, 6, 7, 9]);
+/**
+ * (J2, J2-58) Les types que l'écran du J2 nomme par une puce : ceux d'Éveil, plus Boucle (et Anneau), Pont, Charnière,
+ * Fourche, Empreinte et Isthme (rangs 2, 3, 4, 8, 10 et 11). La Veine en déclin (rang 12) n'a pas de puce.
+ */
+export const STRUCTURES_PUCE_J2 = Object.freeze([...STRUCTURES_EN_SCENE, 2, 3, 4, 8, 10, 11]);
 /** Le type codé (champ 15 : t + 16·c) est-il mis en scène ? */
 export const enScene = type => STRUCTURES_EN_SCENE.includes(type & 15);
 /**
