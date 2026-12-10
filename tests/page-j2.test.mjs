@@ -293,10 +293,11 @@ test('page : &automate=expert et novice jouent par la séance (horizon 10 et 1),
   assert.equal(creerAutomateMonde('expert').horizon, 10);
   assert.equal(creerAutomateMonde('novice').horizon, 1);
   for (const a of ['inerte', 'scripte', 'minimal', 'eveil', 'ecran', 'joueur']) assert.equal(creerAutomateMonde(a), null, a);
-  // Le détour seul, graine 1 : l'expert décide à la fin du premier pouls, sa commande passe par la séance et entre au
-  // journal de la partie (la sauvegarde et le rejeu la retrouvent), et c'est celle que deciderExpert choisit
+  // Premier contact seul, graine 1 (où l'expert appelle dès le premier pouls ; au Détour, il ne fait rien d'abord) : il
+  // décide à la fin du premier pouls, sa commande passe par la séance et entre au journal de la partie (la sauvegarde et le
+  // rejeu la retrouvent), et c'est celle que deciderExpert choisit
   for (const nom of ['expert', 'novice']) {
-    const S = creerSeance({ lieux: LIEUX, graine: 1, campagne: false, lieu: 'detour' }), A = creerAutomateMonde(nom);
+    const S = creerSeance({ lieux: LIEUX, graine: 1, campagne: false, lieu: 'contact' }), A = creerAutomateMonde(nom);
     let attendue = null;
     for (let t = 0; t < 130; t++) {
       const P = S.partie(), m = mondeDe(P);
