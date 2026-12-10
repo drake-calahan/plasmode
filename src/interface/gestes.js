@@ -82,13 +82,17 @@ const fini = Number.isFinite;
 const objet = e => typeof e === 'object' && e !== null;
 // Les genres qui pincent : deux doigts, ou deux stylets ; jamais la souris, qui n'a qu'un contact, ni un genre inconnu.
 const tactile = genre => genre === 'doigt' || genre === 'stylet';
+/** (J2, décision 90 b) Le jeu du doigt Lame armée, en px (10 px sinon). */
+export const JEU_LAME = 4;
+
 // Les genres qui bougent aussi sans contact, et seuls à survoler : la souris et le stylet (un doigt n'existe qu'au contact).
 const survolant = genre => genre === 'souris' || genre === 'stylet';
 
 /**
  * Crée la machine à gestes. Options : `surCorps(x, y, rayon)` dit si le point de l'écran touche le corps du joueur (par
  * défaut : jamais) ; `emettre(geste)` reçoit chaque geste ; `jeuDoigt` (10 px) et `jeuSouris` (4 px), déplacement en deçà
- * duquel un appui n'est pas un glisser ; `dureeLecture` (350 ms) ; `rayonDoigt` (14 px) et `rayonSouris` (3 px), passés à
+ * duquel un appui n'est pas un glisser ; `jeuLame` (4 px), le jeu du doigt Lame armée (J2, décision 90 b : une coupe
+ * courte au portrait ouvre son fantôme) ; `dureeLecture` (350 ms) ; `rayonDoigt` (14 px) et `rayonSouris` (3 px), passés à
  * surCorps ; `dureeRepos` (350 ms) d'immobilité avant survol:repos ; `touches` (table code → action) ; `centre()` rend
  * `{ x, y }`, le point de l'écran autour duquel se fait un zoom qui n'a pas de point à lui (touches de zoom, zoomer() sans
  * point, molette sans position) : le centre de la zone utile, que seul l'appelant connaît (par défaut le coin haut-gauche,
@@ -98,7 +102,7 @@ const survolant = genre => genre === 'souris' || genre === 'stylet';
  */
 export function creerGestes(options) {
   const {
-    surCorps = () => false, emettre: livrer = () => {}, jeuDoigt = 10, jeuSouris = 4, dureeLecture = 350,
+    surCorps = () => false, emettre: livrer = () => {}, jeuDoigt = 10, jeuSouris = 4, jeuLame = JEU_LAME, dureeLecture = 350,
     rayonDoigt = 14, rayonSouris = 3, dureeRepos = 350, touches = TOUCHES, centre = () => ({ x: 0, y: 0 }), coupe = null,
   } = objet(options) ? options : {};
   // (J2) le glisser droit est une coupe ; la Lame armée fait de tout glisser une coupe
@@ -178,7 +182,8 @@ export function creerGestes(options) {
       etat = 'vue';
       emettre({ type: 'vue:debut' });
     } else if (etat === 'repos') {
-      appui = { x, y, t, jeu: souris ? jeuSouris : jeuDoigt, corps: !!surCorps(x, y, souris ? rayonSouris : rayonDoigt), long: !souris };
+      // (J2, décision 90 b) Lame armée, le doigt glisse dès jeuLame px
+      appui = { x, y, t, jeu: souris ? jeuSouris : lameArmee() ? Math.min(jeuLame, jeuDoigt) : jeuDoigt, corps: !!surCorps(x, y, souris ? rayonSouris : rayonDoigt), long: !souris };
       contacts.set(id, { x, y, genre });
       etat = 'appui';
     } else {                                            // un second contact : seuls deux doigts, ou deux stylets, pincent

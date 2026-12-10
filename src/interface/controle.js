@@ -30,6 +30,8 @@
 // question, fantôme, Lame, feuille. Le glisser droit (souris, notion coupe ouverte) et le glisser Lame armée tracent une
 // coupe, dont la cible est la propriétaire de la première cellule vivante croisée ; le glisser droit ne bouge jamais la
 // vue (le bouton du milieu la bouge). Un glisser depuis le corps relâché sur une cellule étrangère est une Morsure.
+// (Décision 90 a) Au J2, toucher une cellule de son corps qui porte un gisement révélé donne l'Appel « gisement » quand
+// aucun autre candidat n'est sous le doigt (appelSurCorps) ; (décision 90 b) Lame armée, le jeu du doigt est de 4 px.
 import { creerGestes, TOUCHES_J1, TOUCHES_J2 } from './gestes.js';
 import {
   versMonde, versEcran, zoomer as zoomerCamera, deplacer as deplacerCamera, changerPalier, allerAuPalier, palierProche, dansMarges,
@@ -174,9 +176,24 @@ export function creerControle({
     appel(cibleAppel(vue, w.x, w.y, echelle, aimant()));
   }
 
+  // (J2, décision 90 a) Le toucher sur une cellule de son corps qui porte un gisement révélé donne l'Appel « gisement »
+  // quand aucun autre candidat n'est sous le doigt : une épingle (la tienne ou d'une rivale), un cœur, une cellule ou une
+  // structure d'une rivale, ou la puce d'une structure (à l'aimant près). L'empreinte d'une structure est le corps
+  // lui-même : elle ne compte pas ; hors des gisements, la feuille du corps s'ouvre comme avant.
+  function appelSurCorps(sel, w) {
+    if (sel.proprio !== JOUEUR || sel.gisement < 0) return false;
+    for (const c of sel.candidats) {
+      if (c.genre !== 'structure') return false;
+      const dx = w.x < c.x ? c.x - w.x : w.x > c.x + 1 ? w.x - c.x - 1 : 0, dy = w.y < c.y ? c.y - w.y : w.y > c.y + 1 ? w.y - c.y - 1 : 0;
+      if (Math.sqrt(dx * dx + dy * dy) * camera.echelle <= aimant()) return false;
+    }
+    return true;
+  }
+
   // Un toucher sans état ouvert, au point de l'écran (sx, sy) : la loupe, la feuille du premier candidat, ou le sol.
   function toucherRien(sx, sy) {
     const w = versMonde(camera, sx, sy), sel = choisir(vue, w.x, w.y, camera.echelle, aimant());
+    if (j2 && appelSurCorps(sel, w)) { toucherSol(w, camera.echelle); return; }
     if (loupeOuverte(sel, camera.echelle)) {
       const r = LOUPE_RAYON;
       loupe = { x: sx, y: sy, cx: Math.min(Math.max(sx, r), Math.max(r, camera.largeurEcran - r)), cy: Math.min(Math.max(sy, r), Math.max(r, camera.hauteurEcran - r)),
