@@ -59,3 +59,16 @@ test('I7 (90 c) : le robot du banc joue l\'automate à l\'écran (observer, jusq
   assert.match(page, /jusquaDecision\s*\(/);
   assert.match(page, /creerAutomateEcran\(\{[^}]*\blieu\s*:/);
 });
+
+test('I7 (90 c) : le robot ouvre la feuille voulue à travers la loupe et les puces (Lever, Poussée, Rétracter), et laisse la vue se poser avant le tic 0', () => {
+  const robot = readFileSync(new URL('../tools/banc/jalon2.mjs', import.meta.url), 'utf8');
+  // un toucher qui ouvre la loupe est suivi d'un toucher sur l'image de la cible dans la loupe (l.cx + (x − l.x)·facteur)
+  assert.match(robot, /async function ouvrirFeuille\(/);
+  assert.match(robot, /\.loupe\b/);
+  assert.match(robot, /l\.cx \+ \(/);
+  // une feuille ouverte sur une autre cible passe par ses puces (button[data-puce])
+  assert.match(robot, /data-puce/);
+  for (const cas of ['rappeler', 'rendre']) assert.match(robot, new RegExp(`case '${cas}'[\\s\\S]{0,400}ouvrirFeuille\\(`), cas);
+  // la décision du tic 0 attend une image de la page (jusquaDecision(0) : aucun tic, la vue se pose)
+  assert.match(robot, /jusquaDecision\(0\)/);
+});
