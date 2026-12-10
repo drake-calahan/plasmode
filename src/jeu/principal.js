@@ -211,6 +211,9 @@ async function demarrer() {
 
   // la partie
   let P = null, prise = null, vue = null, net = true, trames = 0;
+  // (I7) le contrôle a-t-il lu la trame présente ? Celle du tic 0, prise au démarrage d'un lieu (ou par remplacer()), ne
+  // lui passe pas
+  let controleAJour = false;
   const lecteur = creerLecteur();
   async function reprise() {
     const r = await enreg.charger();
@@ -377,7 +380,7 @@ async function demarrer() {
   function lirePause() {
     if (!prendre()) return false;
     if (conseil !== null && seance.pause() === 'pioche') decider();
-    controle.trame(vue); carnet.trame(vue, temps, controle.etat()); emergences.trame(vue, temps);
+    controle.trame(vue); controleAJour = true; carnet.trame(vue, temps, controle.etat()); emergences.trame(vue, temps);
     return true;
   }
 
@@ -397,7 +400,7 @@ async function demarrer() {
     const t1 = maintenant();
     if (!prendre()) return -1;
     decider();
-    controle.trame(vue); carnet.trame(vue, temps, controle.etat()); emergences.trame(vue, temps);
+    controle.trame(vue); controleAJour = true; carnet.trame(vue, temps, controle.etat()); emergences.trame(vue, temps);
     if (automateEcran !== null) automateEcran.trame(vue);
     const t2 = maintenant();
     peau.tic(adaptateur.remplir(vue), net); net = false;
@@ -412,7 +415,7 @@ async function demarrer() {
   }
   function remplacer(R) {
     if (prise !== null) { rendreTrame(P, prise.buffer); prise = null; }
-    P = R; net = true;
+    P = R; net = true; controleAJour = false;
     avancerPartie(P, 0);
     if (!prendre()) { avancerPartie(P, 1, { auDela }); prendre(); }
     peau.tic(adaptateur.remplir(vue), true); net = false;
@@ -515,7 +518,7 @@ async function demarrer() {
       for (let i = 0; i < n; i++) { const c = jouerTic(); if (c < 0) break; tp += c; joues++; }
       if (joues) coutTic = coutTic ? 0.8 * coutTic + 0.2 * tp / joues : tp / joues;
       // fin de partie : les événements restants arrivent dans des trames du même état
-      if (!joues && prendre()) { controle.trame(vue); carnet.trame(vue, temps, controle.etat()); emergences.trame(vue, temps); }
+      if (!joues && prendre()) { controle.trame(vue); controleAJour = true; carnet.trame(vue, temps, controle.etat()); emergences.trame(vue, temps); }
       fin();
     }
     S.ticsImage.noter(joues);
@@ -613,9 +616,11 @@ async function demarrer() {
     /**
      * (J2, I7, décision 90 c) Joue les tics jusqu'au prochain instant de décision de l'automate à l'écran (le tic 0, une fin
      * de pouls : decide de scripte.js ; au plus `borne` tics), une pause ou la fin : `{ tic, decision, pause, etat }`. Le
-     * robot lit alors observer() et joue sa décision en gestes.
+     * robot lit alors observer() et joue sa décision en gestes. La trame présente passe d'abord au contrôle s'il ne l'a pas
+     * lue (celle du tic 0, prise au démarrage d'un lieu ou par remplacer()).
      */
     jusquaDecision(borne = 600) {
+      if (!controleAJour) { controle.trame(vue); controleAJour = true; }
       for (let i = 0; i < borne; i++) {
         if (!enJeu || seance.ticsPermis(1) === 0) break;
         if (jouerTic() < 0) break;
