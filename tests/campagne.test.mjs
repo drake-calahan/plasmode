@@ -274,6 +274,9 @@ test('J2-46 (état de campagne) : le bloc de campagne à la disposition du § 3.
   assert.throws(() => lireBlocCampagne(new DataView(new ArrayBuffer(TAILLE_BLOC_CAMPAGNE)), 1), RangeError);
   const faux = new DataView(new ArrayBuffer(TAILLE_BLOC_CAMPAGNE)); faux.setUint32(1, 1, true);
   faux.setUint8(0, 5); assert.throws(() => lireBlocCampagne(faux, 0), RangeError, 'rang > 4');
-  faux.setUint8(0, 1); faux.setUint8(55, 3); assert.throws(() => lireBlocCampagne(faux, 0), RangeError, 'sort > 2');
+  // refondu (décision 91 a, J2-53 : le sort 3, Azur éteinte sans merci) ; ancienne forme :
+  //   faux.setUint8(0, 1); faux.setUint8(55, 3); assert.throws(() => lireBlocCampagne(faux, 0), RangeError, 'sort > 2');
+  faux.setUint8(0, 1); faux.setUint8(55, 3); assert.equal(lireBlocCampagne(faux, 0).porte.azur.sort, 'eteinte', 'sort 3 : éteinte');
+  faux.setUint8(55, 4); assert.throws(() => lireBlocCampagne(faux, 0), RangeError, 'sort > 3');
   faux.setUint8(55, 0); faux.setUint32(1, 0, true); assert.throws(() => lireBlocCampagne(faux, 0), RangeError, 'graine 0');
 });
