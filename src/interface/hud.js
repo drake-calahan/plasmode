@@ -318,7 +318,8 @@ export function piocheModele(vue, d, { focus = -1, defilement = 0 } = {}) {
   const p = piocheDe(vue), m = marquesDe(vue);
   const cartes = cartesPioche(d, p.nombre, defilement).map(c => ({ ...c, nom: nomCarte(p.cartes[c.k].locus, p.cartes[c.k].allele), fantome: LOCUS_FANTOME.includes(p.cartes[c.k].locus) }));
   return {
-    titre: PIOCHE.titre, profil: m.profil.map((v, k) => ligneProfil(k, v)), cartes, focus,
+    // (le champ 33 porte s_c en fraction ; ligneProfil écrit des millièmes, comme la carte de fin : contre-épreuve du lot C2)
+    titre: PIOCHE.titre, profil: m.profil.map((v, k) => ligneProfil(k, Math.round(1000 * v))), cartes, focus,
     prendre: { texte: texteBouton('prendre'), actif: p.etat === 1 && focus >= 0 && focus < p.nombre }, fantome: texteBouton('fantomeCarte'),
     attente: p.attente ? attenteCarte() : null,
   };
