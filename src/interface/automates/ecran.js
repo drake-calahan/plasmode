@@ -15,8 +15,9 @@
 // feuille, une autre coupe par la Lame armée et un glisser ; la Morsure par un glisser relâché sur une cellule d'Azur à 2
 // cellules au moins de son bord (décision 90 c) ; Traiter par sa feuille ; la pioche par la carte puis [Prendre]. Chaque
 // acte à fantôme est confirmé par [Confirmer] quand le fantôme est celui voulu (sinon annulé, et le geste refait, 3 fois au
-// plus) ; une feuille ouverte sur une autre cible que la voulue est fermée et le toucher refait (3 fois au plus). La
-// géométrie des gestes se lit sur la carte d'observer(), jamais sur la trame.
+// plus) ; un toucher qui ouvre la loupe est suivi d'un toucher sur l'image de la cible dans la loupe ; une feuille ouverte
+// sur une autre cible que la voulue passe par ses puces, puis est fermée et le toucher refait (3 fois au plus) ; un Appel
+// manqué est refait (3 fois au plus). La géométrie des gestes se lit sur la carte d'observer(), jamais sur la trame.
 import { observer } from '../observer.js';
 import { versEcran } from '../camera.js';
 import { LOIN } from '../vue-ecran.js';
@@ -103,6 +104,31 @@ function creerHasard(graine) {
 }
 
 /**
+ * (J2, décision 90 c) La cellule de l'organisme `org` la plus proche de (x, y) dont tout le voisinage à r cellules est à
+ * lui (r = 2 : à 2 cellules au moins de son bord ; puis r = 1), sur la carte d'observer() `{ W, H, proprio }` (tableaux
+ * typés ou simples) ; à égalité, le plus petit indice ; (x, y) s'il n'y en a pas. Là vise la Morsure : un geste bruité de
+ * ± 12 px (2 cellules au palier × 1) y retombe encore sur la rivale.
+ */
+export function auCoeurDe(C, org, x, y) {
+  for (let r = 2; r >= 1; r--) {
+    let m = -1, dm = Infinity;
+    for (let j = 0; j < C.H; j++) for (let i = 0; i < C.W; i++) {
+      if (C.proprio[j * C.W + i] !== org) continue;
+      const d = (i - x) * (i - x) + (j - y) * (j - y);
+      if (d >= dm) continue;
+      let plein = true;
+      for (let b = -r; b <= r && plein; b++) for (let a = -r; a <= r; a++) {
+        const u = i + a, w = j + b;
+        if (u < 0 || w < 0 || u >= C.W || w >= C.H || C.proprio[w * C.W + u] !== org) { plein = false; break; }
+      }
+      if (plein) { dm = d; m = j * C.W + i; }
+    }
+    if (m >= 0) return { x: m % C.W, y: (m - (m % C.W)) / C.W };
+  }
+  return { x, y };
+}
+
+/**
  * Crée l'automate à l'écran sur un contrôle (creerControle) et sa caméra (au palier × 1). `graine` : celle du bruit ;
  * `bruit` : l'amplitude du bruit en px (0 : gestes exacts) ; `forme` : 'carre' (chaque axe dans ± bruit, la lecture
  * retenue par le directeur) ou 'disque' (rayon bruit) ; `genre` : le pointeur ('doigt' : aimant de 14 px).
@@ -121,12 +147,12 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
   let t = 0, joues = [];
   // le bruit des gestes (arbitrage du directeur sur le rapport du lot B, 06/12) : par axe, x et y tirés chacun uniformément
   // dans [−bruit ; +bruit] (forme « carre », la lecture retenue) ; « disque » : uniforme dans le disque de rayon bruit
-  const point = (x, y) => {
-    const p = versEcran(camera, x + 0.5, y + 0.5);
+  const bruiter = p => {
     if (forme === 'carre') return { x: p.x + bruit * (2 * hasard() - 1), y: p.y + bruit * (2 * hasard() - 1) };
     const r = bruit * Math.sqrt(hasard()), a = 2 * Math.PI * hasard();
     return { x: p.x + r * Math.cos(a), y: p.y + r * Math.sin(a) };
   };
+  const point = (x, y) => bruiter(versEcran(camera, x + 0.5, y + 0.5));
   const pointeur = (phase, p) => controle.gestes.pointeur({ phase, id: 1, x: p.x, y: p.y, t, genre, bouton: 0 });
   const attendre = ms => { t += ms; controle.image(t, ms / 1000); };
   function glisser(a, b) {
@@ -174,33 +200,29 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
     const k = m2 >= 0 ? m2 : m;
     return k < 0 ? null : { x: k % C.W, y: (k - (k % C.W)) / C.W };
   }
-  // décision 90 (c) : la cellule de l'organisme `org` la plus proche de (x, y) dont tout le voisinage à r cellules est à lui
-  // (r = 2, puis 1) ; (x, y) sinon
-  function auCoeurDe(C, org, x, y) {
-    for (let r = 2; r >= 1; r--) {
-      let m = -1, dm = Infinity;
-      for (let j = 0; j < C.H; j++) for (let i = 0; i < C.W; i++) {
-        if (C.proprio[j * C.W + i] !== org) continue;
-        const d = (i - x) * (i - x) + (j - y) * (j - y);
-        if (d >= dm) continue;
-        let plein = true;
-        for (let b = -r; b <= r && plein; b++) for (let a = -r; a <= r; a++) {
-          const u = i + a, w = j + b;
-          if (u < 0 || w < 0 || u >= C.W || w >= C.H || C.proprio[w * C.W + u] !== org) { plein = false; break; }
-        }
-        if (plein) { dm = d; m = j * C.W + i; }
-      }
-      if (m >= 0) return { x: m % C.W, y: (m - (m % C.W)) / C.W };
-    }
-    return { x, y };
+  // un toucher sur la cellule (x, y) ; si la loupe s'ouvre (deux candidats sous le doigt, § 6.4), un second toucher sur
+  // l'image de la cellule dans la loupe, bruité de même
+  function toucherCible(x, y) {
+    toucher(point(x, y));
+    const l = controle.etat().loupe;
+    if (!l) return;
+    const p = versEcran(camera, x + 0.5, y + 0.5);
+    toucher(bruiter({ x: l.cx + (p.x - l.x) * l.facteur, y: l.cy + (p.y - l.y) * l.facteur }));
   }
-  // une feuille ouverte d'un toucher sur (x, y), qui doit satisfaire `voulue(feuille)` ; 3 essais, fermée sinon
+  // une feuille ouverte d'un toucher sur (x, y), qui doit satisfaire `voulue(feuille)` (ou l'une de ses puces) ; 3 essais,
+  // fermée sinon
   function ouvrirFeuille(x, y, voulue) {
     for (let k = 0; k < ESSAIS; k++) {
       fermer();
-      toucher(point(x, y));
-      const f = controle.etat().feuille;
+      toucherCible(x, y);
+      let f = controle.etat().feuille;
       if (f && voulue(f)) return true;
+      // une autre cible : ses puces (§ 6.3) mènent aux autres candidats du toucher, une à une
+      for (let p = 1; f && p < (f.puces?.length ?? 0); p++) {
+        if (!bouton('puce')) break;
+        f = controle.etat().feuille;
+        if (f && voulue(f)) return true;
+      }
     }
     fermer();
     return false;
@@ -222,10 +244,16 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
     const C = o.carte;
     switch (d.type) {
       case 'appeler': {
-        const avant = controle.etat().appels;
-        if (aMoi(C, d.x, d.y)) toucher(point(d.x, d.y));   // décision 90 (a) : sur une cellule de son corps
-        else { const de = departJ2(C, d.x, d.y); if (!de) return false; glisser(point(de.x, de.y), point(d.x, d.y)); }
-        return controle.etat().appels > avant;
+        // décision 90 (a) : un toucher sur une cellule de son corps qui porte le gisement ; sinon (ou s'il ouvre une
+        // feuille), un glisser depuis le corps ; 3 essais
+        const avant = controle.etat().appels, de = departJ2(C, d.x, d.y);
+        if (!de) return false;
+        for (let k = 0; k < ESSAIS; k++) {
+          fermer();
+          if (k === 0 && aMoi(C, d.x, d.y)) toucher(point(d.x, d.y)); else glisser(point(de.x, de.y), point(d.x, d.y));
+          if (controle.etat().appels > avant) return true;
+        }
+        return false;
       }
       case 'remplacer': {
         const de = departJ2(C, d.x, d.y);
@@ -259,31 +287,36 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
           if (bouton('trancher') && confirmer(f => f.type === 'couper' && f.cible === d.cible)) return true;
         }
         // sinon : la Lame armée, puis un glisser en travers ; le fantôme doit couper la souche voulue
+        // la coupe frappe la première cellule vivante du tracé (controle.js) : le glisser part du bout qui est à la cible
+        // (sur la carte), puis de l'autre bout à l'essai suivant
+        const proprio = (x, y) => C.proprio[y * C.W + x];
+        const cible = d.cible ?? JOUEUR, inverse = proprio(d.x0, d.y0) !== cible && proprio(d.x1, d.y1) === cible;
         for (let k = 0; k < ESSAIS; k++) {
           fermer();
           if (!bouton('lame')) return false;
-          glisser(point(d.x0, d.y0), point(d.x1, d.y1));
+          if (inverse !== (k % 2 === 1)) glisser(point(d.x1, d.y1), point(d.x0, d.y0)); else glisser(point(d.x0, d.y0), point(d.x1, d.y1));
           if (confirmer(f => f.type === 'couper' && (f.cible ?? JOUEUR) === (d.cible ?? JOUEUR))) return true;
         }
         return false;
       }
       case 'mordre': {
-        const c = auCoeurDe(C, d.cible, d.x, d.y), de = departJ2(C, c.x, c.y);
+        // la cellule visée : au cœur d'Azur (décision 90 c) ; la feuille de la rivale touchée là, puis [Morsure] (un glisser
+        // relâché à côté d'Azur serait un Appel) ; le glisser seulement si la feuille ne s'ouvre pas
+        const c = auCoeurDe(C, d.cible, d.x, d.y);
+        if (ouvrirFeuille(c.x, c.y, f => f.genre === 'rivale' && f.org === d.cible)) {
+          if (bouton('morsure') && confirmer(f => f.type === 'mordre' && f.cible === d.cible)) return true;
+          fermer();
+        }
+        const de = departJ2(C, c.x, c.y);
         if (!de) return false;
         glisser(point(de.x, de.y), point(c.x, c.y));
         return confirmer(f => f.type === 'mordre' && f.cible === d.cible);
       }
       case 'traiter': {
         if (controle.etat().feuille?.genre !== 'traiter') {
-          // la feuille de la rivale, puis [Traiter]
-          let cellule = null, dm = Infinity;
-          for (let i = 0; i < C.W * C.H; i++) {
-            if (C.proprio[i] !== d.cible) continue;
-            const x = i % C.W, y = (i - x) / C.W, q = auCoeurDe(C, d.cible, x, y);
-            const dd = (q.x - x) ** 2 + (q.y - y) ** 2;
-            if (dd < dm) { dm = dd; cellule = q; }
-            if (dm === 0) break;
-          }
+          // la feuille de la rivale (touchée au cœur de son corps, depuis sa première cellule), puis [Traiter]
+          const i = C.proprio.indexOf(d.cible);
+          const cellule = i < 0 ? null : auCoeurDe(C, d.cible, i % C.W, (i - (i % C.W)) / C.W);
           if (!cellule || !ouvrirFeuille(cellule.x, cellule.y, f => f.genre === 'rivale' && f.org === d.cible) || !bouton('traiter')) return false;
         }
         return bouton(d.acte) && confirmer(f => f.type === 'traiter' && f.cible === d.cible && f.acte === d.acte);
@@ -311,7 +344,7 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
           bilan.decidees[d.type] = (bilan.decidees[d.type] ?? 0) + 1;
           if (d.type !== 'pioche') fermer();
           if (jouerJ2(d, o)) bilan.jouees[d.type] = (bilan.jouees[d.type] ?? 0) + 1;
-          else bilan.manques.push({ tic: o.tic, type: d.type });
+          else bilan.manques.push({ tic: o.tic, type: d.type, commande: { ...d } });
           if (d.type !== 'pioche') fermer();
         }
         return decisions.length;
