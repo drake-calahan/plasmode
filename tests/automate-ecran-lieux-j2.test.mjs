@@ -92,3 +92,14 @@ test('I7 (90 d) : agreger36 rend, par lieu et profil, la part de victoires, la r
     assert.equal(a.d13.decision !== undefined, true);
   } finally { rmSync(dossier, { recursive: true, force: true }); }
 });
+
+test('I7 (90 d) : les gestes passent la loupe et les puces, refont un Appel manqué, et tranchent depuis le bout de la rivale (Premier contact, graines 3 et 7)', () => {
+  // graine 3 : la coupe de la brèche d'Azur, Lame armée, tracée depuis le bout qui est à Azur (la coupe frappe la première
+  // cellule vivante du tracé) ; graine 7 : deux épingles sous le doigt (la loupe, puis la puce de la feuille)
+  for (const graine of [3, 7]) {
+    const r = partieEcranJ2('contact', graine);
+    assert.equal(r.manques, 0, `graine ${graine} : ${JSON.stringify([r.decidees, r.jouees])}`);
+    assert.deepEqual(r.jouees, r.decidees, `graine ${graine}`);
+    assert.equal(r.refus.notion, 0);
+  }
+});
