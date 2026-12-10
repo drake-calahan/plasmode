@@ -16,7 +16,7 @@ import {
   creerPartie, avancerPartie, copierEtat, tailleEtat, restaurerPartie, empreintePartie, etatPartie, soumettreJoueur,
 } from '../src/jeu/partie.js';
 import { encoderPartie, decoderPartie, VERSION_CONTENEUR, ENTETE_CONTENEUR } from '../src/jeu/sauvegarde.js';
-import { creerCampagne, ecrireBlocCampagne, TAILLE_BLOC_CAMPAGNE, LIEUX_ACTE_I } from '../src/jeu/campagne.js';
+import { creerCampagne, ecrireBlocCampagne, TAILLE_BLOC_CAMPAGNE, LIEUX_ACTE_I, graineDuLieu } from '../src/jeu/campagne.js';
 import { creerEnregistrement } from '../src/jeu/enregistrement.js';
 import { creerStockage, supportMemoire } from '../src/jeu/stockage.js';
 import { hache, empreinte } from '../src/logique/alea.js';
@@ -194,4 +194,20 @@ test('J2-46 : pendant une pause de fantôme ou de pioche, la sauvegarde garde l\
   const F = creerEnregistrement({ stockage: creerStockage(support), memoire, nom: 'lampe-pioche', campagne: () => creerCampagne({ graine: 4 }) });
   await F.sauver(L);
   assert.equal(F.derniere(), null, 'aucune sauvegarde pioche ouverte');
+});
+
+// Trouvé par le harnais des moteurs du J2 (J2-45, décision 90 h) : la campagne de graine 1 joue Le détour à la graine
+// graineDuLieu(1, 1) = 3 332 643 033, au-delà de 2^31 ; l'en-tête de l'état creux doit la relire telle quelle.
+test('J2-46 : une partie de campagne dont la graine dépasse 2^31 (Le détour, graineDuLieu(1, 1)) se sauve, se relit et se restaure à l\'identique', () => {
+  const graine = graineDuLieu(1, 1);
+  assert.ok(graine >= 2 ** 31, `graine ${graine}`);
+  const journal = lire('./donnees/j2-campagne-g1.json').lieux[1].journal;
+  const P = creerPartie(LIEUX.detour, { graine, journal });
+  avancerPartie(P, 300);
+  const tampon = new ArrayBuffer(tailleEtat(P)), n = copierEtat(P, tampon);
+  const r = decoderPartie(encoderPartie(creerCampagne({ graine: 1 }), new Uint8Array(tampon, 0, n)), { lieux: LIEUX });
+  assert.equal(r.tic, 300);
+  const R = restaurerPartie(LIEUX.detour, r.etat, { queue: journal.filter(e => e.tic >= 300) });
+  avancerPartie(P, 300); avancerPartie(R, 300);
+  assert.equal(empreintePartie(R), empreintePartie(P));
 });
