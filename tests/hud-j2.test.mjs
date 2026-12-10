@@ -12,6 +12,8 @@ import {
 import { creerLecteur, coderStructure, coderEtat, TYPES_STRUCTURE, GENRES_INTENTION, GENRES_ANNONCE, CAUSES_JETON, VIDE } from '../src/interface/lecteur-trame.js';
 import { relever, decrireManques } from './aides/lexique.mjs';
 import { trameEveil, segment } from './aides/eveil-trame.mjs';
+import { readFileSync } from 'node:fs';
+import { creerPartie, avancerPartie, prendreTrame, rendreTrame } from '../src/jeu/partie.js';
 
 const TOUTES = ['appel', 'cran', 'poussee', 'rendre', 'coupe', 'morsure', 'traiter', 'curiosite', 'garde'];
 const TRONC = { numero: 7, t: 'tronc', cellules: segment(55, 52, 64, 52) };
@@ -187,6 +189,28 @@ test('I3 : la carte « Fin de l\'acte I » — sort d\'Azur, profil des marques,
   assert.equal(c.bouton.nom, 'rejouerActe');
   assert.ok(carteFinActeModele({ sort: 'devoree', profil: [0, 0, 0, 0, 0, 0] }).lignes.includes('Azur dévorée'));
   garder(c.lignes.filter(l => !l.includes('acte I')));
+});
+
+// la vue d'un lieu joué sans commande jusqu'au tic `tic` (graine 1), par sa vraie trame
+function vueDuLieu(nom, tic) {
+  const P = creerPartie(JSON.parse(readFileSync(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8')), { graine: 1 });
+  avancerPartie(P, tic);
+  const T = prendreTrame(P), v = creerLecteur().lire(T.buffer.slice(0));
+  rendreTrame(P, T.buffer);
+  return v;
+}
+
+test('§ 5.1 : l\'objectif abrégé de chaque lieu au bandeau (§ 4.3 à § 4.5), pas celui d\'Éveil (contre-épreuve du lot C2)', () => {
+  const ob = (nom, tic) => { const b = bandeau(vueDuLieu(nom, tic), 0, { j2: true }); return b.objectif === null ? null : [...b.objectif]; };
+  // Le détour : « Flocon riche relié après 2 prélèvements », avec le décompte du prochain prélèvement (une fois annoncé)
+  assert.deepEqual(ob('detour', 600), ['Flocon riche relié après 2 prélèvements', '']);
+  assert.deepEqual(ob('detour', 2000), ['Flocon riche relié après 2 prélèvements', '2:39'], 'prélèvement annoncé au tic 3 599');
+  // Premier contact : « Azur : épargnée ou plus de cellule », puis le temps restant (fin datée à 7 200)
+  assert.deepEqual(ob('contact', 600), ['Azur : épargnée ou plus de cellule', '11:00']);
+  // La lampe : « Flocon d'en face tenu », puis le temps restant
+  assert.deepEqual(ob('lampe', 600), ['Flocon d\'en face tenu', '11:00']);
+  for (const [n, t] of [['detour', 600], ['contact', 600], ['lampe', 600]]) assert.ok(!ob(n, t)[0].includes('Flocons tenus'), n);
+  garder(ob('detour', 2000), ob('contact', 600), ob('lampe', 600));
 });
 
 test('I3 : aucun texte sous 14 px, les places neuves ont leur style, et tous les textes neufs passent le relevé du lexique', () => {
