@@ -434,7 +434,8 @@ export function contact(monde, { pour = 1 } = {}) {
   const J = monde.etatJ2, mercis = [], cicatrices = [];
   if (J !== undefined) {
     for (const l of J.mercis) if (l.org !== 0 && l.fin >= 0) mercis.push({ org: l.org, coeur: l.coeur, fin: l.fin, attaquant: l.attaquant, decompte: Math.max(0, l.fin - tic) });
-    for (const c of J.cicatrices) if (c.rayon > 0 && c.fin > tic) cicatrices.push({ x: c.x, y: c.y, rayon: c.rayon, fin: c.fin });
+    // (« Champ 28 », § 5.8 : centre et rayon rangés en Int32, donc tronqués, comme l'écran les lit)
+    for (const c of J.cicatrices) if (c.rayon > 0 && c.fin > tic) cicatrices.push({ x: c.x | 0, y: c.y | 0, rayon: c.rayon | 0, fin: c.fin });
   }
   return { cellules, voisinesCoeur, mercis, cicatrices };
 }
