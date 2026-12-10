@@ -50,3 +50,10 @@ if E('TN'):
 if E('SCELLE'):
     sub(d + '/logique/observateur.js', "  return monde.lampe[i] === 0 ? 1 : monde.etatJ2.observateur.absorption10 / 10;",
         "  if (monde.gisement[i] === 4 && monde.tic < %s) return 0;\n  return monde.lampe[i] === 0 ? 1 : monde.etatJ2.observateur.absorption10 / 10;" % E('SCELLE'))
+# OBJ2=1 : l'objectif tenir demande F3 et F6 tenus ensemble (gisements 4 et 7 du monde).
+if E('OBJ2') == '1':
+    sub(d + '/logique/lieux/objectifs.js', "    const tenu = monde.travail.lieuTenu[o.gisement + 1] !== 0;",
+        "    const tenu = monde.travail.lieuTenu[o.gisement + 1] !== 0 && monde.travail.lieuTenu[7] !== 0;")
+# CUR=n : Curiosité par défaut du Scripté.
+if E('CUR'):
+    sub(p, "export function creerMemoireLampe({ curiosite = 1,", "export function creerMemoireLampe({ curiosite = %s," % E('CUR'))
