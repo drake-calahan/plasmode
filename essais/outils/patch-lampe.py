@@ -1,0 +1,38 @@
+# Patchs d'essai de La lampe (copie jetable du runner ; rien n'est fusionné). Argument : le dossier src.
+# LAMPE=ecrite|fixe|vivant : ecrite = la règle du dépôt ; fixe = octants de l'annonce, absorption × KL sous la lampe ;
+#   vivant = octants qui suivent l'extraction de la ronde en cours jusqu'à GEL tics avant la chute, absorption × KL.
+# SANSPARADE=1 : le Scripté ne rappelle pas ses épingles des secteurs annoncés et ne les évite pas (joueur sans parade).
+# ABRI=n : dans les n derniers tics avant la chute, Appel (ou remplacement) d'un gisement hors des secteurs.
+import sys, os
+d = sys.argv[1]; E = os.environ.get
+mode = E('LAMPE', 'ecrite'); KL = E('KL', '0'); GEL = E('GEL', '0')
+def sub(p, a, b):
+    s = open(p).read(); assert s.count(a) == 1, (p, a); open(p, 'w').write(s.replace(a, b, 1))
+if mode == 'vivant':
+    sub(d + '/logique/observateur.js', "  // 2. Σ|Qm|", """  if (O.genre === 2) { const Oc = A.octants, An = O.annonces; let o0 = 0, bs = -1;
+    for (let o = 0; o < 8; o++) { const s2 = Oc[o] + Oc[(o + 1) % 8]; if (s2 > bs) { bs = s2; o0 = o; } }
+    for (let r = 0; r < An.length; r++) { const a = An[r]; if (a.genre === 2 && a.etat === 0 && bs > 0 && monde.tic < a.tEffet - GEL) a.cible = (1 << o0) | (1 << ((o0 + 1) % 8)); } }
+  // 2. Σ|Qm|""".replace('GEL', GEL))
+if mode in ('vivant', 'fixe'):
+    p = d + '/logique/transport.js'
+    sub(p, "  const gele = P.delieGele === 0 ? 0 : 1;", "  const gele = P.delieGele === 0 ? 0 : 1;\n  const lampeF = monde.lampe ?? null;")
+    sub(p, "        const xF = xa * jxF[a]; xa = surG ? xF : xa;", "        const xF = xa * jxF[a]; xa = surG ? xF : xa;\n        if (lampeF !== null && lampeF[i] !== 0) xa *= %s;" % KL)
+p = d + '/interface/automates/politique-lampe.js'
+if E('SANSPARADE') == '1':
+    sub(p, "(x, y) => dansSecteur(vue, x, y) || vain(memoire, vue.tic, x, y)", "(x, y) => vain(memoire, vue.tic, x, y)")
+    sub(p, "      lever(memoire.suivi, n);\n      sortie.push({ type: 'rappeler', epingle: n });", "      continue;")
+if E('ABRI'):
+    sub(p, "  AN_GENRE, AN_T_ANNONCE, AN_FIN,", "  AN_GENRE, AN_T_ANNONCE, AN_FIN, AN_T_EFFET, AN_ETAT,")
+    sub(p, "pioche: false, appels: [] };", "pioche: false, appels: [], abris: [] };")
+    sub(p, "  // 4. fin de la lampe (ou tic 4 200 sans lampe ; ou le tic 5 400 de la variante)", """  for (let r = 0; r < AN_LIGNES; r++) {
+    const b = r * AN_LARGEUR;
+    if (A[b + AN_GENRE] !== GENRES_ANNONCE.lampe || A[b + AN_ETAT] !== 0) continue;
+    const te = A[b + AN_T_EFFET];
+    if (te - vue.tic > %s || te <= vue.tic || memoire.abris.includes(te)) continue;
+    const g = gisementLePlusRiche(vue, sortie, (x, y) => dansSecteur(vue, x, y));
+    if (g < 0) continue;
+    const c = centreGisement(vue, g), k = appelOuRemplacement(vue, memoire.suivi, c.x, c.y, 'gisement', libres, true);
+    if (k === null) continue;
+    memoire.abris.push(te); sortie.push(k); if (k.type === 'appeler') libres--;
+  }
+  // 4. fin de la lampe (ou tic 4 200 sans lampe ; ou le tic 5 400 de la variante)""" % E('ABRI'))
