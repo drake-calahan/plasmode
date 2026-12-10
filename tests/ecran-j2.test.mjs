@@ -10,6 +10,9 @@
 //   - § 5.7 : au portrait, la ligne du carnet ne passe pas sous les boutons quand une feuille est ouverte, et chaque ligne
 //     de l'acte I y tient.
 import test from 'node:test';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { SEUIL_SANS_PANNEAU, SEUIL_AVEC_PANNEAU } from '../tools/balayage-allocations.mjs';
 import assert from 'node:assert/strict';
 import { creerDocument } from './aides/dom.mjs';
 import { creerHud, disposition, cransPouls, cartesPioche, STYLE, placeCarnet, PUCE_TOUCHER } from '../src/interface/hud.js';
@@ -103,4 +106,21 @@ test('§ 5.7 : au portrait, la ligne du carnet reste au bas du disque quand une 
   const p = disposition(823, 707, { j2: true });
   placeCarnet(p, { feuille: { genre: 'epingle' }, question: null }, q);
   assert.ok(q.y + q.h <= p.places.puces.y, 'paysage : au-dessus des puces');
+});
+
+// Contre-épreuve du lot C2 (mineur) : chaque redessin de l'écran du J2 allouait (clés faites par map/join et JSON.stringify,
+// fermetures refaites à chaque dessin). Mesuré dans un processus à part (tests/aides/allocations-ecran-j2.mjs), après
+// chauffe, avec les seuils de l'arbitrage du 08/12 (tools/balayage-allocations.mjs) : 96 octets par redessin sans panneau,
+// 256 avec une feuille, le panneau Pouls ou la pioche, et aucun ramassage.
+test('contre-épreuve C2 : un redessin de l\'écran du J2 n\'alloue presque rien (marqueur, feuille, Pouls, pioche)', () => {
+  const aide = fileURLToPath(new URL('./aides/allocations-ecran-j2.mjs', import.meta.url));
+  for (const variante of ['aucun', 'decisions', 'pouls', 'pioche']) {
+    const r = spawnSync(process.execPath, ['--expose-gc', '--no-concurrent-recompilation', '--min-semi-space-size=64', aide, variante, '2000'],
+      { encoding: 'utf8', timeout: 120000 });
+    assert.equal(r.status, 0, r.stderr);
+    const m = JSON.parse(r.stdout.trim().split('\n').pop());
+    const seuil = variante === 'aucun' ? SEUIL_SANS_PANNEAU : SEUIL_AVEC_PANNEAU;
+    assert.ok(m.parRedessin <= seuil, `${variante} : ${m.parRedessin} octets par redessin (seuil ${seuil})`);
+    assert.equal(m.ramassages, 0, `${variante} : ${m.ramassages} ramassages`);
+  }
 });
