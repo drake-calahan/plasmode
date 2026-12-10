@@ -62,6 +62,7 @@ if E('F6P'):
     X, Y = E('F6P').split(',')
     sub(v, "place: Object.freeze([10, 43]), dureeLampe: 720 });", "place: Object.freeze([%s, %s]), dureeLampe: 720 });" % (X, Y))
     sub(v, " || !placeValide(place).tient) {", ") {")
+    sub(v, "val('--place', '10,43')", "val('--place', '%s,%s')" % (X, Y))
 # OBJ3=1 : l'objectif tenir F3 ne se gagne que si F6 a été tenu au moins une fois avant (gisement 7 du monde).
 if E('OBJ3') == '1':
     sub(d + '/logique/lieux/objectifs.js', "    const tenu = monde.travail.lieuTenu[o.gisement + 1] !== 0;",
