@@ -18,7 +18,7 @@ celles des journaux de GitHub Actions sont prises sur ses machines (4 vCPU par t
 - `tools/fourche.mjs` (neuf) : le test de fourche de J2-35 (décisions ouvertes de l'expert, branches rang 1, rang 2 et
   « ne rien faire », densité et trous) ; `--agreger`.
 - `tools/arene-ecran.mjs` : `partieEcranJ2` rend aussi l'avancement final (le score de lieu de J2-36).
-- Essai : `tests/arene-j2.test.mjs` (4 essais) ; vu en échec avant le code (« Cannot find module tools/arene-j2.mjs »,
+- Essai : `tests/arene-j2.test.mjs` (5 essais à la nuit 1, 9 depuis les corrections après contre-épreuve) ; vu en échec avant le code (« Cannot find module tools/arene-j2.mjs »,
   commit 2611d1c), vert après (95afd8c).
 
 Format d'une ligne (§ 2.1) : `{ critere, lieu, automate, variante, graine, duree, issue { etat, cause, tic }, gagne,
@@ -190,7 +190,7 @@ raconte. Au Détour, le cœur a faim dès 539 (le départ maigre), la Delta ne s
 d'abord), jamais la promesse ». **Non essayé** : il demande de refaire le jeu de chaque lieu vers sa chronique (une passe
 de conception, pas un pas de données) ; **au directeur**.
 
-### J2-41 Nécessité des notions — **échoue (6 lignes sur 14 jugées)**
+### J2-41 Nécessité des notions — **échoue (5 lignes sur 12 jugées)**
 
 Runs 48616325745 (Le détour, Premier contact) et 48616949284 (La lampe), graines 1 à 20 ; le Scripté complet du Détour
 et de Premier contact est lu sur J2-38.
@@ -420,7 +420,8 @@ Replis :
 
   Le pas 1 fait manquer Premier contact (0,328), qui tenait. Le pas 2 tient J2-23 et J2-24 sur les trois lieux, mais
   rompt la ligne « Quand avancer » de J2-41 à La lampe (la ruée : 15 sur 20) : par la décision 28 d, **le directeur
-  tranche avant la suite** ; le pas 3 (dépenses du lieu) est le sien. J2-19 a reste tenu (0,170 au pas 1 ; 0,141 au pas 2),
+  tranche avant la suite** ; le pas 3 (dépenses du lieu) est le sien. J2-19 a reste tenu (avec les parties d'Éveil de la base, comme la ligne Base et la colonne J2-18 a : 0,159 à la base,
+  0,156 au pas 1, 0,141 au pas 2 ; lieux 2 à 4 seuls : 0,177, 0,170 et 0,154),
   J2-02b aussi (9 épisodes, 0 figé, aux deux pas). Les jetons portent La lampe de 3 à 60 graines sur 100 à 2 types au
   tic 1 200 (J2-21), sans changer le verdict.
 
@@ -590,7 +591,7 @@ Les budgets du téléphone ne se mesurent pas ici (pas de téléphone ni de banc
 | J2-38 | manqué | nuit 1 (Premier contact, graine 5) |
 | J2-39 | tenu | nuit 1 |
 | J2-40 | manqué | nuit 1 ; proposé en dette nommée (au directeur, nuit 1) |
-| J2-41 | manqué | nuit 1 (6 lignes sur 14) |
+| J2-41 | manqué | nuit 1 (5 lignes sur 12 jugées) |
 | J2-43 (a) | tenu sous charge | moyennes 0,30 à 0,47 ms, pires 6,0 à 7,6 ms |
 | J2-43 (b) | manqué | 3,1 à 6,0 Mo pour 60 à 85 ko ; 13 à 53 désoptimisations après le tic 1 000 |
 | J2-43 (e) | publié pour la table ; non mesuré pour les budgets du téléphone | coûts relevés par critère, nuits 1 et 2 |
@@ -601,3 +602,56 @@ Les budgets du téléphone ne se mesurent pas ici (pas de téléphone ni de banc
 | J2-52 | tenu | essais « J2-52, detour / contact / lampe » (npm test) |
 | J2-53 (campagnes) | manqué | « dévor » dans une page du Symbiote (graine 1) |
 | (a) et (b) de La lampe, J2-02 a | dette nommée | décisions 89 d et 74 ; (a) et (b) rejouées aux essais E4 et E5 : manquent toujours ; J2-02 a non rejouée |
+
+## Corrections après contre-épreuve
+
+Contre-épreuve : `docs/v2/j2/contre-batteries.md` (31c4f13, renvoyée pour un défaut majeur et quatre mineurs). Chaque
+défaut a été rejoué avant d'être corrigé ; les mutations l'ont été dans une copie jetable (`git worktree add --detach
+/home/user/mut-l2`, remise à zéro par `git checkout -- .` après chacune), contre les essais neufs, sous `nice -n 19`.
+
+| Défaut | Reproduction | Correction | Preuve |
+|---|---|---|---|
+| 1, majeur : les essais de l'arène ne gardent pas la valeur des verdicts | rejoué : la garde de première occurrence de `suiviChronique` est rendue redondante par le compteur (`++vus[a] === rang`) ; la retirer seule ne change rien (Le détour, graine 1 : `coeurAffame` 539, comme le relevé). Les chiffres du rapport (539 → 4 139, 2 341 → 4 415, 3 681 → 6 201) sortent quand le compteur est relâché aussi (`++vus[a] >= rang`) : c'est cette mutation, « chaque occurrence écrase la précédente », qui est gardée ici | essais neufs (cd42fa0), vus en échec (« horsSeuil30 » absent, « J2.suiviChronique is not a function »), puis 1101f88 (`suiviChronique` exporté, clé renommée) | voir la table des mutations |
+| 4, mineur : `horsSeuil15` pour un seuil de 30 % | lu dans `agregerJ2` | clé `horsSeuil30` (1101f88) ; l'essai sur lignes fixées la lit | essai « agregerJ2 sur des lignes fixées » |
+| 2, mineur : J2-19 a, deux bases mêlées | `node tools/arene.mjs --agreger` : avec les 100 parties d'Éveil de la base, 0,159 (base), 0,156 (pas 1), 0,141 (pas 2) ; lieux 2 à 4 seuls, 0,177, 0,170, 0,154 | phrase récrite sur une base (avec Éveil, comme la ligne Base et la colonne J2-18 a, qui comptent Éveil : 0,699 et 0,705), l'autre publiée à côté | section « J2-18, J2-19 a … » |
+| 3, mineur : « 4 essais » | `grep -c "^test(" tests/arene-j2.test.mjs` : 5 à 31c4f13, 9 après cd42fa0 | « 5 essais à la nuit 1, 9 depuis les corrections » | section « L'arène du J2 » |
+| 5, mineur, branche d'essais : `resume.cjs` compte deux fois la fourche | lignes `base` du run 48622330066 : 0,776 heure-cœur, toutes les lignes : 1,372 | sur `essais/batteries-j2` : essai `tests/essais-resume.test.mjs` (84a5b6b, vu en échec : 4 parties, 0 victoire, 170 s au lieu de 2, 1, 100), puis ae3bd5b : seules les lignes `base` comptent (temps, parties, victoires lues sur `issue`) ; rejoué sur les relevés : 0,776 et 0,822 heure-cœur. Poussé avec `[skip ci]` : aucun run lancé (`gh api …/actions/runs?branch=essais/batteries-j2` : le dernier reste 892fb8f) | essais de la branche |
+| Relevé par les essais neufs, hors de la contre-épreuve : en-tête de J2-41 | l'agrégat de la nuit 1 (et la table de la section) donne 12 lignes jugées, 7 passent, 5 échouent, plus 3 lectures publiées sans seuil et la ligne Trancher et Morsure non calculée ; l'en-tête écrivait « 6 lignes sur 14 », la contre-épreuve « 8 passent, 6 échouent » | « 5 lignes sur 12 jugées » (en-tête et état final) ; verdict inchangé (échoue) | essai « agregerJ2 sur les relevés de la nuit 1 » |
+
+Les essais neufs :
+- `tests/arene-j2.test.mjs` : « agregerJ2 sur des lignes fixées » (Premier contact gagné à 6 330, hors du seuil, et à
+  5 999, dedans ; Le détour au tic 6 290 ; La lampe qui perd une graine ; J2-40 à 30 % bornes comprises, absent compté
+  hors seuil ; J2-33, la part privée compte les défaites ; J2-36, garde-fou à 7 sur 10 refusé et à 8 sur 10 tenu) ;
+  « suiviChronique » (première occurrence, deuxième annonce au rang 2, l'autre organisme ignoré) ; « agregerJ2 sur les
+  relevés de la nuit 1 » (les verdicts et les chiffres publiés plus haut) ; « des parties gagnées entières » (Éveil, le
+  Scripté par `jouerLieu` et l'expert graine 4 par `jouerTranche` ; Premier contact graine 3 et La lampe graine 4, le
+  Scripté de J2-38) : `ticGagne` entier égal au tic de l'issue, score au-dessus de 1, égal à 1 + (fin − t_v)/fin, la
+  chronique date la victoire, et chaque ligne est celle des batteries de la nuit 1, temps mis à part.
+- `tests/arene-j2-suite.test.mjs` : « agregerSuite sur les relevés de la nuit 2 » (J2-34, J2-26, J2-03, J2-07, J2-18 a,
+  J2-19 a, J2-21, J2-23, J2-24, J2-02b, J2-13, J2-15, J2-16, J2-18 b, J2-22, J2-17, J2-25, J2-27, J2-53, J2-04 b,
+  J2-12 a, J2-28 f, valeurs de la section Nuit 2).
+- Aucun essai existant n'est modifié ni retiré ; les deux en-têtes de fichier gardent leur texte, une note précède les
+  essais neufs.
+
+Mutations (copie jetable, essais neufs de l'arène ou de la suite) :
+
+| Mutation | Où | Essais neufs |
+|---|---|---|
+| Signe : `l.ticGagne < 6000` devient `> 6000` (celle du rapport) | `agregerJ2`, J2-38 | **prise** : 2 échecs (lignes fixées, relevés de la nuit 1) |
+| Ordre : `if (etatPartie(P).etat !== 'enCours') break;` juste après `avancerPartie` (celle du rapport) | `jouerLieu` | **prise** : « des parties gagnées entières » échoue |
+| Oubli d'état, telle qu'écrite au rapport : `tics[c.nom] === null &&` retiré seul | `suiviChronique` | équivalente (aucun effet : le compteur garde déjà la première occurrence) ; 4 sur 4 passent |
+| Oubli d'état, celle qui rend les chiffres du rapport : garde retirée et `++vus[a] >= rang` | `suiviChronique` | **prise** : 2 échecs (« suiviChronique », parties gagnées : chronique de Premier contact) |
+| La part privée de J2-33 compte les victoires | `agregerJ2` | **prise** : 2 échecs |
+| Garde-fou de J2-36 à 7 sur 10 | `agregerJ2` | **prise** : lignes fixées |
+| J2-24 : `s.moyenne <= 0.3` devient `>= 0.3` | `agregerSuite` | **prise** |
+| J2-03 : les extinctions comptent leur contraire | `agregerSuite` | **prise** |
+| Témoin : « porter à 240 » avant « échoue » | `regleBande` | prise par l'essai D13 existant |
+
+Coût dans `npm test` : les deux fichiers de l'arène passent de 5 + 5 à 9 + 6 essais ; dans `nice -n 19 npm test` (sous
+charge), les essais neufs prennent 7,6 s (parties gagnées), 44 ms (nuit 2), 10 ms (nuit 1), 3 ms et 0,5 ms.
+
+`nice -n 19 npm test` à 1101f88 : 1 410 essais, 1 404 passent ; les 6 échecs sont la dette nommée (coupe de tronc
+contournée, vraie boucle, exploration clairsemée, les deux famines du tiers lointain, « trésor : à deux nutriments … base
+de non-régression prise à 05807ab »), rejoués seuls : les mêmes 6 échouent, aucun autre ; 8 min 18 s sous charge. Le R2
+n'est pas paru. `nice -n 19 npm run verifier` : « documents : 6 actes, un épilogue, 23 lieux, tableau des actes à jour ;
+vérification : 181 fichiers, syntaxe correcte ».
