@@ -334,7 +334,8 @@ export function enteteCreux(tampon) {
   const ln = Math.min(dv.getUint32(12, true), NOM_MAX);
   let nom = ''; for (let a = 0; a < ln; a++) nom += String.fromCharCode(dv.getUint16(16 + 2 * a, true));
   const e = 16 + 2 * NOM_MAX;
-  return { nom, graine: dv.getInt32(e, true), tic: dv.getInt32(e + 4, true), pic: dv.getInt32(e + 8, true), total, version };
+  // la graine est écrite par setInt32 (mêmes octets) ; relue sans signe : graineDuLieu en donne au-delà de 2^31
+  return { nom, graine: dv.getUint32(e, true), tic: dv.getInt32(e + 4, true), pic: dv.getInt32(e + 8, true), total, version };
 }
 
 export function erreur(message) { const e = new Error(`sauvegarde : ${message}`); e.name = 'ErreurSauvegarde'; return e; }
