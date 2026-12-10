@@ -36,3 +36,18 @@ if E('ABRI'):
     memoire.abris.push(te); sortie.push(k); if (k.type === 'appeler') libres--;
   }
   // 4. fin de la lampe (ou tic 4 200 sans lampe ; ou le tic 5 400 de la variante)""" % E('ABRI'))
+# OMBRE=x,y,r : la paillasse ; la lampe ne tombe pas sur les cellules du disque (x, y, r).
+if E('OMBRE'):
+    X, Y, R = E('OMBRE').split(',')
+    sub(d + '/logique/observateur.js', "      if ((a.cible >> o) & 1) { lampe[i] = fu; n++; }",
+        "      const ox = i %% L - %s, oy = ((i / L) | 0) - %s; if (ox * ox + oy * oy <= %s * %s) continue;\n      if ((a.cible >> o) & 1) { lampe[i] = fu; n++; }" % (X, Y, R, R))
+# TOT=1 : l'étape 4 (garde 0,8, Appel de la tache riche) dès la première annonce de lampe.
+if E('TOT') == '1':
+    sub(p, "  // 4. fin de la lampe (ou tic 4 200 sans lampe ; ou le tic 5 400 de la variante)",
+        "  if (!memoire.etape4 && memoire.finLampe >= 0) libres = avancer(vue, sortie, memoire, libres);\n  // 4. fin de la lampe (ou tic 4 200 sans lampe ; ou le tic 5 400 de la variante)")
+# ABRIG=x,y : à la première annonce de lampe, Appel de gisement (ou remplacement) au point (x, y).
+if E('ABRIG'):
+    X, Y = E('ABRIG').split(',')
+    sub(p, "pioche: false, appels: [] };", "pioche: false, appels: [], abriG: false };")
+    sub(p, "  // 4. fin de la lampe (ou tic 4 200 sans lampe ; ou le tic 5 400 de la variante)",
+        "  if (!memoire.abriG && memoire.finLampe >= 0) { memoire.abriG = true; const k = appelOuRemplacement(vue, memoire.suivi, %s, %s, 'gisement', libres, true); if (k !== null) { sortie.push(k); if (k.type === 'appeler') libres--; } }\n  // 4. fin de la lampe (ou tic 4 200 sans lampe ; ou le tic 5 400 de la variante)" % (X, Y))
