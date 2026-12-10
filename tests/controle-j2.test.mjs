@@ -319,3 +319,64 @@ test('J2-56 : rang des états — pioche, loupe, question, fantôme, Lame, feuil
   const e = banc(); e.ctl.bouton('pause'); e.toucher(e.ecran(...SOL)); assert.equal(e.soumis.length, 1);
   e.toucher(e.ecran(58, 52)); assert.ok(e.ctl.bouton('retracter')); assert.equal(e.lances.length, 1);
 });
+
+// ---------------------------------------------------------------- décision 90 (a) et (b), § 0.25 du cahier
+
+// Un gisement révélé sous le Tronc (empreinte y 52, x 55 à 64 ; sa puce en (59, 52)), loin de sa puce : (63, 52), rayon 2.
+const GIS_CORPS = [{ numero: 0, x: 52, y: 52, reste: 299, resteInitial: 299 }, { numero: 5, x: 63, y: 52, reste: 500, resteInitial: 500 }];
+
+test('décision 90 (a) : un toucher sur une cellule de son corps qui porte un gisement donne l\'Appel « gisement » ; hors des gisements, la feuille du corps', () => {
+  // sur le corps (le Tronc), sur le gisement, loin de la puce : l'Appel, aucune feuille
+  let b = banc({ monde: { gisements: GIS_CORPS } });
+  b.toucher(b.ecran(63, 52));
+  assert.deepEqual(b.soumis, [{ type: 'appeler', x: 63, y: 52, typeAppel: 'gisement' }]);
+  assert.equal(b.etat().feuille, null, 'aucune feuille ne s\'ouvre');
+  // sans jeton libre : la question (rien n'est remplacé en silence)
+  b = banc({ monde: { gisements: GIS_CORPS, jetons: { libres: 0 } } });
+  b.toucher(b.ecran(63, 52));
+  assert.deepEqual(b.soumis, []); assert.deepEqual(b.etat().question, { x: 63, y: 52, typeAppel: 'gisement' });
+  // sur le corps hors des gisements : la feuille du corps (la structure), comme avant
+  b = banc({ monde: { gisements: GIS_CORPS } });
+  b.toucher(b.ecran(57, 52));
+  assert.deepEqual([b.etat().feuille?.genre, b.etat().feuille?.numero], ['structure', 7]); assert.deepEqual(b.soumis, []);
+  // un autre candidat sous le doigt passe avant : la puce de la structure (un gisement sous elle), une épingle
+  b = banc({ monde: { gisements: [GIS_CORPS[0], { numero: 5, x: 59, y: 52, reste: 500, resteInitial: 500 }] } });
+  b.toucher(b.ecran(59, 52));
+  assert.deepEqual([b.etat().feuille?.genre, b.etat().feuille?.numero], ['structure', 7], 'la puce sous le doigt'); assert.deepEqual(b.soumis, []);
+  b = banc({ monde: { gisements: GIS_CORPS, epingles: [{ numero: 4, x: 63, y: 52, t0: 100 }] } });
+  b.toucher(b.ecran(63, 52));
+  assert.equal(b.etat().feuille?.genre, 'epingle', 'l\'épingle sous le doigt'); assert.deepEqual(b.soumis, []);
+  // le cœur (sur F0) garde sa feuille
+  b = banc({ monde: { gisements: GIS_CORPS } });
+  b.toucher(b.ecran(52, 52));
+  assert.equal(b.etat().feuille?.genre, 'coeur'); assert.deepEqual(b.soumis, []);
+  // le glisser vers un point du corps qui porte un gisement fait de même
+  b = banc({ monde: { gisements: GIS_CORPS } });
+  b.glisser(b.ecran(55, 52), b.ecran(63, 52));
+  assert.deepEqual(b.soumis, [{ type: 'appeler', x: 63, y: 52, typeAppel: 'gisement' }]);
+  // états ouverts : le toucher ferme ou désarme, sans Appel (la table du § 6.2)
+  for (const etat of ['feuille', 'lame', 'fantome', 'pioche']) {
+    b = ouvrir[etat](banc({ monde: { gisements: GIS_CORPS } }));
+    b.toucher(b.ecran(63, 52)); sans(b, etat);
+    assert.deepEqual(b.soumis, [], etat);
+  }
+});
+
+test('décision 90 (b) : Lame armée, le jeu du doigt est de 4 px (une coupe courte ouvre son fantôme) ; sans Lame, 10 px', () => {
+  // un glisser de 7 px (sous 10, au-dessus de 4) à travers le Tronc, depuis le bas de la cellule (58, 51)
+  const court = b => { const a = versEcran(b.camera, 58.5, 51.8); return [a, { x: a.x, y: a.y + 7 }]; };
+  let b = ouvrir.lame(banc());
+  assert.ok(b.camera.echelle > 7, `échelle ${b.camera.echelle}`);
+  let [a, c] = court(b);
+  b.glisser(a, c);
+  assert.deepEqual(b.lances, [{ type: 'couper', x0: 58, y0: 51, x1: 58, y1: 52 }], 'la coupe courte ouvre son fantôme');
+  sans(b, 'lame');
+  // 3 px : sous le jeu de la Lame, c'est un toucher (il désarme)
+  b = ouvrir.lame(banc()); [a] = court(b);
+  b.glisser(a, { x: a.x, y: a.y + 3 });
+  assert.deepEqual(b.lances, []); sans(b, 'lame');
+  // sans Lame : 7 px restent sous le jeu du doigt (10 px) : un toucher, pas un glisser (aucun Appel, aucune vue bougée)
+  b = banc(); [a, c] = court(b); const cy = b.camera.cy;
+  b.glisser(a, c);
+  assert.deepEqual([b.soumis, b.lances], [[], []]); assert.equal(b.camera.cy, cy);
+});
