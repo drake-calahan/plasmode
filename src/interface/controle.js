@@ -194,9 +194,11 @@ export function creerControle({
   // (J2, décision 90 a, puis décision 91 a, J2-60 i) Le toucher sur une cellule de son corps qui porte un gisement révélé
   // donne l'Appel « gisement » quand aucun autre candidat n'est sous le doigt : une épingle (la tienne ou d'une rivale), un
   // cœur, une cellule ou une structure d'une rivale. La feuille du corps (une structure du joueur, sa puce comprise) ne
-  // passe plus avant : elle s'ouvre par un toucher hors des gisements, ou par l'appui long (APPUI_LONG, image()).
+  // passe plus avant : elle s'ouvre par un toucher hors des gisements, ou par l'appui long (APPUI_LONG, image()). Une
+  // cellule du sol d'un gisement révélé, au bord du corps, aussi (rejeu du portrait : le doigt bruité y tombait, et la
+  // feuille du corps s'ouvrait au lieu de l'Appel).
   function appelSurCorps(sel) {
-    if (sel.proprio !== JOUEUR || sel.gisement < 0) return false;
+    if ((sel.proprio !== JOUEUR && sel.proprio !== 0) || sel.gisement < 0) return false;   // 0 : le sol (PROPRIO_LIBRE)
     for (const c of sel.candidats) if (c.genre !== 'structure') return false;
     return true;
   }
