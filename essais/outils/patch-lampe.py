@@ -31,3 +31,14 @@ if E('TENUE') == '0':
 v = 'tools/verif-lampe.mjs'
 sub(v, "  sansParade: { automate: 'scripte', options: { parade: false } },",
        "  sansParade: { automate: 'scripte', options: { parade: false } },\n  annonce: { automate: 'scripte', options: { avance: 'annonce' } },\n  chute: { automate: 'scripte', options: { avance: 'chute' } },")
+# LAMPEG=r : la lampe tombe sur les cellules du joueur à distance ≤ r du centre du gisement le plus extrait de la ronde
+# (au lieu des deux octants) ; sans extraction sur un gisement, les octants.
+if E('LAMPEG'):
+    o = d + '/logique/observateur.js'
+    sub(o, """    const lampe = monde.lampe, liste = org.liste, fu = O.fu10, ax = O.abriX, ay = O.abriY, r2 = O.abriR * O.abriR; let n = 0;
+    for (let k = 0; k < org.n; k++) {""", """    const lampe = monde.lampe, liste = org.liste, fu = O.fu10, ax = O.abriX, ay = O.abriY, r2 = O.abriR * O.abriR; let n = 0;
+    const Gx = A.gisements; let gb = -1, vb = 0; for (let g = 1; g < Gx.length; g++) if (Gx[g] > vb) { vb = Gx[g]; gb = g; }
+    let sx = 0, sy = 0, sn = 0; if (gb > 0) for (let i = 0; i < monde.N; i++) if (monde.gisement[i] === gb) { sx += i % L; sy += (i / L) | 0; sn++; }
+    const RG = RGV, gx = sn > 0 ? sx / sn : -1, gy = sn > 0 ? sy / sn : -1;
+    for (let k = 0; k < org.n; k++) {
+      if (gx >= 0) { const i = liste[k], ex = i % L - gx, ey = ((i / L) | 0) - gy; if (ex * ex + ey * ey <= RG * RG) { lampe[i] = fu; n++; } continue; }""".replace('RGV', E('LAMPEG')))

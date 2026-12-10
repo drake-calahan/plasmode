@@ -1,6 +1,7 @@
 name: Vérification
 on:
   push:
+    branches-ignore: ['essais/**']
   pull_request:
 permissions:
   contents: read
