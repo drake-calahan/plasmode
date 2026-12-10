@@ -13,7 +13,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { lireAdresse, budgetImage, creerSeance, creerConseil, crochetsBanc, BUDGET_MIN, AUTOMATES_PAGE } from '../src/jeu/page.js';
+import { lireAdresse, budgetImage, creerSeance, creerConseil, crochetsBanc, BUDGET_MIN, AUTOMATES_PAGE, creerAutomateMonde } from '../src/jeu/page.js';
+import { deciderExpert } from '../src/jeu/automates/expert.js';
 import { mesurerEtapes, mesurerFantome, ETAPES_NEUVES } from '../src/jeu/mesure.js';
 import { LIEUX_ACTE_I, graineDuLieu, TAILLE_BLOC_CAMPAGNE } from '../src/jeu/campagne.js';
 import { creerPartie, avancerPartie, etatPartie, empreintePartie, prendreTrame, rendreTrame, mondeDe, porteePartie } from '../src/jeu/partie.js';
@@ -286,4 +287,29 @@ test('page : principal.js branche la séance et les crochets neufs du banc', () 
   assert.match(src, /from '\.\/page\.js'/);
   for (const nom of ['fantome', 'pioche', 'campagne', 'observer']) assert.match(src, new RegExp(`\\b${nom}\\s*[:(]`), `window.__v2.${nom}`);
   assert.match(src, /lireAdresse\(/); assert.match(src, /budgetImage\(|seance\.image\(/);
+});
+
+test('page : &automate=expert et novice jouent par la séance (horizon 10 et 1), au journal ; &automate=ecran est branché (§ 3.9, contre-épreuve du lot C2)', () => {
+  assert.equal(creerAutomateMonde('expert').horizon, 10);
+  assert.equal(creerAutomateMonde('novice').horizon, 1);
+  for (const a of ['inerte', 'scripte', 'minimal', 'eveil', 'ecran', 'joueur']) assert.equal(creerAutomateMonde(a), null, a);
+  // Le détour seul, graine 1 : l'expert décide à la fin du premier pouls, sa commande passe par la séance et entre au
+  // journal de la partie (la sauvegarde et le rejeu la retrouvent), et c'est celle que deciderExpert choisit
+  for (const nom of ['expert', 'novice']) {
+    const S = creerSeance({ lieux: LIEUX, graine: 1, campagne: false, lieu: 'detour' }), A = creerAutomateMonde(nom);
+    let attendue = null;
+    for (let t = 0; t < 130; t++) {
+      const P = S.partie(), m = mondeDe(P);
+      if (m.tic === 60) attendue = deciderExpert(m, 1, { horizon: A.horizon });
+      A.jouer(P, c => S.soumettre(c));
+      avancerPartie(P, 1);
+    }
+    const j = S.partie().journal.filter(e => e.commande !== null);
+    assert.ok(attendue !== null && j.length >= 1, `${nom} : une commande au journal (${j.length})`);
+    assert.equal(j[0].tic, 60, `${nom} : décidée au tic 60`);
+    assert.equal(j[0].commande.type, attendue.type, nom);
+  }
+  const src = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /n'est pas branché sur la page du J2/);
+  assert.match(src, /creerAutomateMonde\(/); assert.match(src, /creerAutomateEcran\(/);
 });
