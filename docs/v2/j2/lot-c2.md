@@ -50,6 +50,19 @@ tools/conteneur.mjs) sont fidèles ; leurs temps ne valent rien.
   `nice -n 19 node --test tests/page-j2.test.mjs tests/frontiere.test.mjs` : 26 essais, 26 réussis (dernier passage, après
   les retouches de principal.js du banc).
 
+## Passage final des essais
+
+- `nice -n 19 npm test` (tête 6c2669c sauf l'essai I5 : le passage a démarré avant 45b6ffc ; sous charge, d'autres
+  travaux en cours, charge 7 à 9) : **1 359 essais, 1 351 réussis, 8 en échec**. Les échecs : n° 288, 289 (coupe de tronc,
+  vraie boucle), 364 (exploration clairsemée), 366, 367 (famine du tiers lointain), 1301 (trésor à deux nutriments, base
+  prise à 05807ab), tous admis ; n° 1137 (R2 « aucun compilateur ne compile preparer »), rejoué seul :
+  `nice -n 19 node --test --test-name-pattern="R2 : la passe n'alloue rien après la 300e" tests/structures-moteur.test.mjs`
+  → 17 essais, 17 réussis ; n° 148 (I5), causé par mon mesure.js et réparé en 45b6ffc (écart 9), rejoué seul :
+  `nice -n 19 node --test tests/carnet-acte1.test.mjs` → 9 essais, 9 réussis.
+- Après 45b6ffc : `nice -n 19 node --test tests/page-j2.test.mjs tests/frontiere.test.mjs tests/sauvegarde-j2.test.mjs`
+  → 32 essais, 32 réussis.
+- `npm run verifier` : « vérification : 176 fichiers, syntaxe correcte », code de sortie 0.
+
 ## Critères portés
 
 | Critère | Valeur | Commande | Verdict |
