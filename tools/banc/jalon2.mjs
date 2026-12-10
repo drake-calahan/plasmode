@@ -4,14 +4,17 @@
 //        --requete "mute&touch&banc&campagne=1&graine=1&vitesse=0&robot=1&doigt&forme=paysage"
 //   (portrait : --largeur 369 --hauteur 905 … &forme=portrait ; souris : --largeur 1280 --hauteur 720, sans touch ni doigt,
 //    &forme=souris)
-// Le robot joue la politique du Scripté du lieu, lue sur ce que l'écran montre : la page la calcule sur la trame de chaque
-// décision sans la jouer (&robot=1, window.__v2.conseil) ; le robot la traduit en gestes (glisser du corps pour l'Appel et
-// la Morsure, la question pour remplacer, la feuille d'une épingle pour Lever et Poussée ici, la feuille d'une structure
-// pour Rétracter, Pouls puis le cran, Lame armée puis un glisser ou le glisser au bouton droit pour la coupe, la feuille
-// Traiter, la carte puis [Prendre]) ; chaque acte à fantôme attend que le fantôme soit prêt, puis [Confirmer]. Chaque geste
-// doit journaliser sa commande (window.__v2.journal). Le temps passe par window.__v2.jusquaConseil (vitesse 0 : le
-// rendu logiciel du conteneur ne tient pas la cadence ; les images y sont fidèles, les durées non). Le bruit des gestes :
-// ± 12 px par axe, tiré du hachage (essai, tic, rang du point).
+// (I7, décision 90 c) Le robot joue l'automate à l'écran : à chaque instant de décision (tic 0, fins de pouls, pioche
+// ouverte), il lit ce que l'écran montre, window.__v2.observer() relu en JSON, et décide par la politique à l'écran du lieu
+// (robot-ecran.mjs : celle du Scripté réécrite sur observer(), deciderEcran à Éveil) ; il ne lit plus le conseil du
+// Scripté que la page calcule (&robot=1).
+// Il traduit chaque commande en gestes (glisser du corps pour l'Appel, la Morsure relâchée sur une cellule d'Azur à 2
+// cellules au moins de son bord, auCoeurDe sur la carte d'observer(), la question pour remplacer, la feuille d'une épingle
+// pour Lever et Poussée ici, la feuille d'une structure pour Rétracter, Pouls puis le cran, Lame armée puis un glisser ou
+// le glisser au bouton droit pour la coupe, la feuille Traiter, la carte puis [Prendre]) ; chaque acte à fantôme attend
+// que le fantôme soit prêt, puis [Confirmer]. Chaque geste doit journaliser sa commande (window.__v2.journal). Le temps
+// passe par window.__v2.jusquaDecision (vitesse 0 : le rendu logiciel du conteneur ne tient pas la cadence ; les images y
+// sont fidèles, les durées non). Le bruit des gestes : ± 12 px par axe, tiré du hachage (essai, tic, rang du point).
 // Captures désignées (§ 7.10, tâche 5) : docs/v2/j2/captures/c2-<numéro>-<lieu>-<profil>.png, prises au fil de la campagne
 // quand leur moment vient (&captures=0 : aucune).
 // Rend un rapport JSON : par lieu les essais, l'issue, les commandes conseillées et journalisées, les gestes manqués, les
@@ -19,6 +22,8 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { creerRobotEcran, relireObservation, EXPR_OBSERVER } from './robot-ecran.mjs';
+import { auCoeurDe } from '../../src/interface/automates/ecran.js';
 
 const attendre = ms => new Promise(r => setTimeout(r, ms));
 const racine = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -131,7 +136,7 @@ export default async (a) => {
   }
 
   // ---------------------------------------------------------------- une commande du Scripté, en gestes
-  async function jouer(c, tic, lieu) {
+  async function jouer(c, tic, lieu, o = null) {
     if (VERBEUX) trace(`${lieu} tic ${tic} geste ${JSON.stringify(c)}`);
     const avant = (await lire('window.__v2.journal().length'));
     let ok = true, diag = '';
@@ -140,9 +145,11 @@ export default async (a) => {
         // un Appel sur une cellule de son propre corps (un gisement qu'il couvre) se fait d'un toucher, pas d'un glisser
         const d0 = c.type === 'appeler' ? await lire(`window.__v2.corpsProche(${c.x}, ${c.y})`) : null;
         if (d0 && d0.x === c.x && d0.y === c.y) { await toucher(...(await bruite(d0, tic, BRUIT / 4))); diag = 'toucher sur le corps'; break; }
-        const d = await lire(`window.__v2.corpsProche(${c.x}, ${c.y}, 5)`);
+        // décision 90 (c) : la Morsure vise une cellule d'Azur à 2 cellules au moins de son bord (sur la carte d'observer())
+        const vise = c.type === 'mordre' && o && o.carte ? auCoeurDe(o.carte, c.cible, c.x, c.y) : { x: c.x, y: c.y };
+        const d = await lire(`window.__v2.corpsProche(${vise.x}, ${vise.y}, 5)`);
         if (!d) { ok = false; break; }
-        const v = await ecran(c.x, c.y), p0 = await bruite(d, tic, BRUIT / 4), p1 = await bruite(v, tic);
+        const v = await ecran(vise.x, vise.y), p0 = await bruite(d, tic, BRUIT / 4), p1 = await bruite(v, tic);
         const k0 = await lire('window.__v2.camera()');
         await glisser(p0[0], p0[1], p1[0], p1[1]);
         const k1 = await lire('window.__v2.camera()');
@@ -266,7 +273,7 @@ export default async (a) => {
   // souris : un glisser au bouton droit en travers d'une veine du corps (Premier contact, où la coupe est ouverte) : il doit
   // donner Trancher (fantôme de la coupe, puis « couper » au journal après [Confirmer]) sans bouger la vue
   async function coupeDroite(lieu) {
-    await lire('window.__v2.jusquaConseil(120)');
+    await lire('window.__v2.jusquaDecision(120)');
     const k = await lire('window.__v2.camera()');
     const d = await lire(`window.__v2.corpsProche(${Math.round(k.cx)}, ${Math.round(k.cy)})`);
     if (!d) return { fait: false, raison: 'aucun corps' };
@@ -281,6 +288,7 @@ export default async (a) => {
   }
 
   await pret();
+  const robot = creerRobotEcran();
   const debut = Date.now();
   const DUREE = Number(ici.searchParams.get('duree') || 4 * 3600) * 1e3;   // &duree=<s> : le robot s'arrête et rend son rapport
   for (let pas = 0; pas < 100000 && Date.now() - debut < DUREE; pas++) {
@@ -315,10 +323,19 @@ export default async (a) => {
     // (contre-épreuve du lot C2) la coupe au bouton droit se fait sur un réseau formé, en travers d'une veine : après la
     // première minute et demie de Premier contact, non au premier pouls sur un corps encore petit
     if (profil === 'souris' && lieu === 'contact' && !rapport.coupeDroite && (await lire('window.__v2.info().tic')) >= 900) rapport.coupeDroite = await coupeDroite(lieu);
-    const r = await lire('window.__v2.jusquaConseil(600)');
-    if (r.conseil || r.pause) trace(`${lieu} tic ${r.tic} ${r.conseil ? r.conseil.commandes.map(c => c.type).join(',') : ''} ${r.pause || ''}`);
+    // l'instant de décision présent, s'il n'est pas encore décidé (le tic 0, la pioche ouverte), sinon le suivant
+    let o = relireObservation(await lire(EXPR_OBSERVER));
+    let commandes = robot.decider(o, lieu, `${C.essais}`);
+    let r = { tic: o ? o.tic : -1, pause: null };
+    if (commandes === null) {
+      r = await lire('window.__v2.jusquaDecision(600)');
+      if (r.decision || r.pause === 'pioche') { o = relireObservation(await lire(EXPR_OBSERVER)); commandes = robot.decider(o, lieu, `${C.essais}`); }
+      // la pioche toujours ouverte après son choix (le geste a manqué) : elle se décide de nouveau
+      if (commandes === null && r.pause === 'pioche') robot.oublierPioche();
+    }
+    if ((commandes && commandes.length) || r.pause) trace(`${lieu} tic ${o ? o.tic : r.tic} ${commandes ? commandes.map(c => c.type).join(',') : ''} ${r.pause || ''}`);
     await moments(lieu);
-    if (r.conseil) for (const c of r.conseil.commandes) await jouer(c, r.tic, lieu);
+    if (commandes) for (const c of commandes) await jouer(c, o.tic, lieu, o);
     else if (r.pause === 'fantome') await confirmer();
   }
   await erreurs();

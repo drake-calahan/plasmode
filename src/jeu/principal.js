@@ -51,6 +51,7 @@ import { distancesCorps, floconsFin } from '../interface/vue-ecran.js';
 import { politiqueEveil } from '../interface/automates/politique-eveil.js';
 import { politiqueMinimale } from '../interface/automates/politique-minimale.js';
 import { creerAutomateEcran } from '../interface/automates/ecran.js';
+import { decide } from '../interface/automates/scripte.js';
 
 const q = new URLSearchParams(location.search);
 const num = (k, d) => (q.has(k) && q.get(k) !== '' && Number.isFinite(Number(q.get(k))) ? Number(q.get(k)) : d);
@@ -350,10 +351,10 @@ async function demarrer() {
   // (J2) &automate=scripte : le Scripté du lieu joue par la séance ; &robot=1 : il conseille seulement (window.__v2.conseil)
   // (J2, § 3.9) &automate=expert|novice : l'expert du § 2.2 lit le monde et joue par la séance, au journal (page.js) ;
   // &automate=ecran : l'automate à l'écran (ecran.js) lit observer() et joue par gestes au contrôle de la page (la politique
-  // qu'ecran.js porte : celle d'Éveil, l'Appel et le remplacement, tant que les politiques des lieux 2 à 4 n'y sont pas)
+  // du lieu : celle du Scripté réécrite sur observer() aux lieux 2 à 4, décision 90 d ; celle d'Éveil sinon)
   if (J2 && BANC && automate === 'joueur') (window.__errs || []).push("banc : l'automate « joueur » est celui du J1, sans lieu du J2");
   const automateMonde = J2 ? creerAutomateMonde(automate) : null;
-  const automateEcran = J2 && automate === 'ecran' ? creerAutomateEcran({ controle, camera, graine: adresse.graine, notions }) : null;
+  const automateEcran = J2 && automate === 'ecran' ? creerAutomateEcran({ controle, camera, graine: adresse.graine, notions, lieu: LIEUX_ACTE_I[rangJ2] }) : null;
   const conseil = J2 && (automate === 'scripte' || ROBOT) ? creerConseil(LIEUX_ACTE_I[rangJ2]) : null;
   let conseilVu = { tic: -1, commandes: [] };
   let distances = null;
@@ -608,6 +609,22 @@ async function demarrer() {
       fin();
       peau.tic(adaptateur.remplir(vue), true);
       return { tic: vue.tic, conseil: conseilVu.tic !== t0 ? conseilVu : null, pause: seance.pause(), etat: seance.etat() };
+    },
+    /**
+     * (J2, I7, décision 90 c) Joue les tics jusqu'au prochain instant de décision de l'automate à l'écran (le tic 0, une fin
+     * de pouls : decide de scripte.js ; au plus `borne` tics), une pause ou la fin : `{ tic, decision, pause, etat }`. Le
+     * robot lit alors observer() et joue sa décision en gestes.
+     */
+    jusquaDecision(borne = 600) {
+      for (let i = 0; i < borne; i++) {
+        if (!enJeu || seance.ticsPermis(1) === 0) break;
+        if (jouerTic() < 0) break;
+        fin();
+        if (decide(vue.tic)) break;
+      }
+      fin();
+      peau.tic(adaptateur.remplir(vue), true);
+      return { tic: vue.tic, decision: decide(vue.tic), pause: seance.pause(), etat: seance.etat() };
     },
     info() {
       const e = etatPartie(P), t = S.tic.resume(), ti = S.ticsImage.resume();
