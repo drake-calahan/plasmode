@@ -98,7 +98,8 @@ function construire(source, graine, bruitLongueur) {
     }
     // option nourri (décision 66 : la fenêtre de J2-43 b dans un monde qui vit) : 10 fois la quantité du cahier sous
     // chaque goutte
-    case 'duelMiroir': monde = sceneDuelMiroir({ graine: g, bruitLongueur: bruitLongueur ?? 0.15, nourri: source.nourri ?? false }).monde; break;
+    // option disposition (J2-03) : 'base', 'permutee' ou 'tournee' (scenes.js, DISPOSITIONS_DUEL)
+    case 'duelMiroir': monde = sceneDuelMiroir({ graine: g, bruitLongueur: bruitLongueur ?? 0.15, nourri: source.nourri ?? false, disposition: source.disposition ?? 'base' }).monde; break;
     default: throw new RangeError(`partie : scène inconnue « ${scene} »`);
   }
   // toutes les scènes de partie : acte I (II pour suiteActeII), sans fin datée ni objectif (seules les défaites les

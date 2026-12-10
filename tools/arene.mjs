@@ -7,7 +7,8 @@
 //                                   [--graines a-b] [--duree t] [--sortie f.jsonl]
 //   node tools/arene.mjs --agreger f1.jsonl f2.jsonl ...
 //   nice -n 19 node tools/arene.mjs --critere J2-nn --lieu <lieu> --variante <variante> [--graines a-b] [--duree t]
-//                                   [--sortie f.jsonl]          (les critères du jalon 2 : tools/arene-j2.mjs)
+//                                   [--sortie f.jsonl]          (les critères du jalon 2 : tools/arene-j2.mjs et, pour
+//                                   les nuits 2 et 3, tools/arene-j2-suite.mjs)
 //
 // Critères joués ici : 1 (scripté), 2 (inerte), 3 (Appel), 4 (matière des parties), 9 (Fragment, rejoué), 10 (premier
 // Tronc), 25 (chronique), 28 (cadran). J1-07 et J1-08 passent par tools/morceaux.mjs ; J1-11, 14, 15, 16 et 18 sont des
@@ -412,7 +413,12 @@ async function principal() {
     // les lignes du jalon 2 (critère « J2-nn ») vont à agregerJ2 ; les autres, au résumé du jalon 1
     const lues = o.agreger.flatMap(f => readFileSync(f, 'utf8').split('\n').filter(t => t.trim()).map(t => JSON.parse(t)));
     const j2 = lues.filter(l => typeof l.critere === 'string' && l.critere.startsWith('J2-'));
-    if (j2.length) { const { agregerJ2 } = await import('./arene-j2.mjs'); console.log(JSON.stringify(agregerJ2(j2))); }
+    if (j2.length) {
+      const { agregerJ2 } = await import('./arene-j2.mjs'), { agregerSuite, CRITERES_SUITE } = await import('./arene-j2-suite.mjs');
+      console.log(JSON.stringify(agregerJ2(j2)));
+      // les critères des nuits 2 et 3 (tools/arene-j2-suite.mjs), sur une seconde ligne
+      if (j2.some(l => CRITERES_SUITE[l.critere])) console.log(JSON.stringify(agregerSuite(j2)));
+    }
     if (j2.length < lues.length) for (const r of agreger(o.agreger)) console.log(JSON.stringify(r));
     return;
   }
@@ -420,6 +426,12 @@ async function principal() {
   if (o.sortie) writeFileSync(o.sortie, '');
   const lignes = [];
   if (typeof o.critere === 'string') {
+    const S = await import('./arene-j2-suite.mjs');
+    if (S.CRITERES_SUITE[o.critere]) {
+      const l = await S.jouerTrancheSuite({ critere: o.critere, lieu: o.lieu, variante: o.variante, graines: o.graines, duree: o.duree ?? null }, ecrire);
+      console.log(JSON.stringify({ resume: { critere: o.critere, lieu: o.lieu, variante: o.variante, parties: l.length, victoires: l.filter(x => x.gagne).length, temps: l.reduce((a, x) => a + x.temps, 0) } }));
+      return;
+    }
     const { jouerTranche, agregerJ2 } = await import('./arene-j2.mjs');
     const l = await jouerTranche({ critere: o.critere, lieu: o.lieu, variante: o.variante, graines: o.graines, duree: o.duree ?? null }, ecrire);
     console.log(JSON.stringify({ resume: { critere: o.critere, lieu: o.lieu, variante: o.variante, parties: l.length, victoires: l.filter(x => x.gagne).length, temps: l.reduce((a, x) => a + x.temps, 0), verdicts: agregerJ2(l)[o.critere] ?? null } }));
