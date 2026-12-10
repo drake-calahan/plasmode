@@ -116,6 +116,7 @@ export function creerSeance({
   }
   let P = null, J = null, etat = titre ? 'titre' : 'jeu', carte = null;
   let F = null, H = null;   // poignées du fantôme et du fantôme de carte
+  const resultat = { de: null, r: null, texte: null };   // le résultat du fantôme de carte H, et sa ligne
   const vu = { pioche: false, ticsPendantPioche: 0 };
   const stats = {
     fantome: { statut: 'aucun', mode: fantome, t0: 0, duree: 0, images: 0, budget: 0, somme: 0 },
@@ -274,8 +275,24 @@ export function creerSeance({
     },
     /** Un toucher pendant le calcul : le fantôme de carte s'arrête, sans trace. */
     annulerFantomeCarte() { finirCarteFantome(); if (piocheOuverte()) republierTrame(P); },
-    /** Le résultat du fantôme de carte fini, sinon null. */
-    resultatCarte() { return H !== null && stats.carte.fini ? resultatFantomeCarte(H) : null; },
+    /**
+     * Le résultat du fantôme de carte fini, sinon null. Fait une fois par fantôme (contre-épreuve du lot C2 : la page le
+     * lit à chaque redessin, qui n'alloue rien).
+     */
+    resultatCarte() {
+      if (H === null || !stats.carte.fini) return null;
+      if (resultat.de !== H) { resultat.de = H; resultat.r = resultatFantomeCarte(H); resultat.texte = null; }
+      return resultat.r;
+    },
+    /** La ligne du résultat sous la carte (« 10 pouls : + 1,2 S/pouls · + 3 cellules »), faite une fois, sinon null. */
+    texteResultatCarte() {
+      const r = S.resultatCarte();
+      if (r === null) return null;
+      if (resultat.texte === null) {
+        resultat.texte = `${r.pouls} pouls : ${r.surplus >= 0 ? '+' : '−'} ${Math.abs(r.surplus).toFixed(1).replace('.', ',')} S/pouls · ${r.cellules >= 0 ? '+' : '−'} ${Math.abs(r.cellules)} cellules`;
+      }
+      return resultat.texte;
+    },
   };
   return S;
 }

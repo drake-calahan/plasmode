@@ -61,6 +61,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     e.gaucheHud = Math.round(r.x) | 0; e.hautHud = Math.round(r.y) | 0; e.largeurHud = Math.round(r.l) | 0; e.hauteurHud = Math.round(r.h) | 0;
   };
   const texte = (e, t) => { const s = t ?? ''; if (e.texteJ2 !== s) { e.texteJ2 = s; e.textContent = s; } };
+  // un attribut réécrit seulement s'il change (sa dernière valeur gardée sur l'élément)
+  const attribut = (e, n, v) => { const c = (e.attributsJ2 ??= {}); if (c[n] !== v) { c[n] = v; e.setAttribute(n, v); } };
 
   // la toile du J2, sous tout le reste du HUD
   const toile = creer('canvas', 'couchesJ2', 'couches-j2');
@@ -138,11 +140,25 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
 
   // ---------------------------------------------------------------- la toile
   const p = { x: 0, y: 0 }, sortieCouches = {};
+  // (contre-épreuve du lot C2) le contexte du dessin en cours : traits et etiquette sont faites une fois, pas à chaque dessin
+  let ctx = null;
+  const optionsCouches = { solidite: 0, mesurer: largeurTexte, sortie: sortieCouches };
+  function traits(segments, couleur, largeur, tirets) {
+    if (!segments.length) return;
+    ctx.strokeStyle = couleur; ctx.lineWidth = largeur; ctx.setLineDash(tirets); ctx.beginPath();
+    for (const s of segments) { ctx.moveTo(s[0], s[1]); ctx.lineTo(s[2], s[3]); }
+    ctx.stroke();
+  }
+  function etiquette(t, x, y) {
+    const l = largeurTexte(t);
+    ctx.setLineDash(PLEIN); ctx.fillStyle = COULEURS.fond; ctx.fillRect(x - l / 2, y - 9, l, 18);
+    ctx.fillStyle = COULEURS.texte; ctx.font = '14px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y);
+  }
   function dessiner(vue, camera, etat, solidite) {
     const dpr = globalThis.devicePixelRatio || 1, L = camera.largeurEcran, H = camera.hauteurEcran;
     const w = Math.max(1, Math.round(L * dpr)), h = Math.max(1, Math.round(H * dpr));
     if (toile.width !== w || toile.height !== h) { toile.width = w; toile.height = h; }
-    const ctx = toile.getContext && toile.getContext('2d');
+    ctx = toile.getContext ? toile.getContext('2d') : null;
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, L, H);
@@ -165,19 +181,9 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
         }
       }
     }
-    const C = couchesJ2(vue, etat, camera, { solidite, mesurer: largeurTexte, sortie: sortieCouches });
+    optionsCouches.solidite = solidite;
+    const C = couchesJ2(vue, etat, camera, optionsCouches);
     for (const c of C.cicatrices) { ctx.fillStyle = COULEURS.cicatrice; ctx.beginPath(); ctx.arc(c.x, c.y, Math.max(2, c.r), 0, 2 * Math.PI); ctx.fill(); }
-    const traits = (segments, couleur, largeur, tirets) => {
-      if (!segments.length) return;
-      ctx.strokeStyle = couleur; ctx.lineWidth = largeur; ctx.setLineDash(tirets); ctx.beginPath();
-      for (const s of segments) { ctx.moveTo(s[0], s[1]); ctx.lineTo(s[2], s[3]); }
-      ctx.stroke();
-    };
-    const etiquette = (t, x, y) => {
-      const l = largeurTexte(t);
-      ctx.setLineDash(PLEIN); ctx.fillStyle = COULEURS.fond; ctx.fillRect(x - l / 2, y - 9, l, 18);
-      ctx.fillStyle = COULEURS.texte; ctx.font = '14px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y);
-    };
     if (C.solidite) {
       for (const t of C.solidite.territoires) traits(t.segments, COULEURS.souches[t.org] ?? COULEURS.solidite, t.trait, PLEIN);
       for (const c of C.solidite.contours) traits(c.segments, COULEURS.solidite, 2, c.plein ? PLEIN : TIRETS);
@@ -199,7 +205,17 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   }
 
   // ---------------------------------------------------------------- l'image
-  const clesDecisions = { cle: null }, clesCrans = { cle: null }, clesCartes = { cle: null };
+  // (contre-épreuve du lot C2) les clés des listes refaites (décisions, crans, cartes, profil, addition du fantôme) sont
+  // des tableaux gardés d'un redessin à l'autre et comparés valeur à valeur : un redessin qui ne change rien n'alloue rien
+  const AUCUNE = Object.freeze([]);
+  const cleDecisions = [], cleCrans = [], cleCartes = [], cleProfil = [], cleFantome = [];
+  const presentes = [], BOUTONS_AUCUN = Object.freeze({ pouls: false, lame: false, lameArmee: false }), ADDITION_LUE = Object.freeze([0, 1, 2, 3, 5, 6]);
+  // une clé s'ouvre, reçoit ses valeurs une à une (poser : réécrite où elle diffère) et se ferme : vrai si elle a changé
+  let nCle = 0;
+  const poser = (cle, v) => { if (cle[nCle] !== v) { cle[nCle] = v; cle.change = true; } nCle++; };
+  const ouvrir = cle => { nCle = 0; cle.change = false; };
+  const fermer = cle => { if (cle.length !== nCle) { cle.length = nCle; cle.change = true; } return cle.change; };
+
   /**
    * Pose le modèle du J2 (`m` : modeleHud avec notions) ; `vue`, `camera`, `etat` (controle.etat()) ; options : { solidite
    * (0, 1, 2), fantome (le résultat lu au champ 31 par observer, ou null), carteResultat }.
@@ -209,28 +225,34 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     if (decisionJ1 && m.boutons) montrer(decisionJ1, false);
     // le marqueur de menace
     montrer(menace, !!m.menace);
-    if (m.menace) { texte(menace, m.menace.texte); menace.setAttribute('data-genre', m.menace.genre); }
+    if (m.menace) { texte(menace, m.menace.texte); attribut(menace, 'data-genre', m.menace.genre); }
     // Pouls et Lame
-    const B = m.boutons ?? { pouls: false, lame: false, lameArmee: false };
+    const B = m.boutons ?? BOUTONS_AUCUN;
     montrer(pouls, B.pouls); montrer(lame, B.lame);
-    pouls.setAttribute('aria-pressed', String(!!m.pouls)); lame.setAttribute('data-armee', B.lameArmee ? '1' : '0'); lame.setAttribute('aria-pressed', String(!!B.lameArmee));
+    attribut(pouls, 'aria-pressed', m.pouls ? 'true' : 'false'); attribut(lame, 'data-armee', B.lameArmee ? '1' : '0'); attribut(lame, 'aria-pressed', B.lameArmee ? 'true' : 'false');
     // les décisions de la feuille
-    const D = m.feuille && Array.isArray(m.feuille.decisions) ? m.feuille.decisions : [];
-    const cle = D.map(x => x.nom).join(',');
-    if (clesDecisions.cle !== cle) {
-      clesDecisions.cle = cle;
-      listeDecisions.replaceChildren(...D.map(x => bouton('action', x.nom, null, x.texte, () => controle.bouton(x.nom))));
-    }
+    const D = m.feuille && Array.isArray(m.feuille.decisions) ? m.feuille.decisions : AUCUNE;
+    ouvrir(cleDecisions);
+    for (let k = 0; k < D.length; k++) { poser(cleDecisions, D[k].nom); poser(cleDecisions, D[k].texte); }
+    if (fermer(cleDecisions)) listeDecisions.replaceChildren(...D.map(x => bouton('action', x.nom, null, x.texte, () => controle.bouton(x.nom))));
     montrer(decisions, D.length > 0 && !m.fantome);
     // le panneau Pouls
-    const rangees = m.pouls ? m.pouls.rangees : [];
+    const rangees = m.pouls ? m.pouls.rangees : AUCUNE;
     montrer(panneau, rangees.length > 0); montrer(crans, rangees.length > 0);
     if (rangees.length) {
-      const places = cransPouls(d, rangees.map(r => r.parametre)), cleC = JSON.stringify([places.map(c => [c.x, c.y, c.l]), rangees.map(r => r.crans.map(c => [c.texte, c.courant]))]);
-      if (clesCrans.cle !== cleC) {
-        clesCrans.cle = cleC;
+      // les places des crans ne changent qu'avec la disposition ou les rangées présentes
+      ouvrir(cleCrans);
+      poser(cleCrans, d);
+      for (let k = 0; k < rangees.length; k++) {
+        const R = rangees[k];
+        poser(cleCrans, R.parametre);
+        for (let j = 0; j < R.crans.length; j++) { poser(cleCrans, R.crans[j].valeur); poser(cleCrans, R.crans[j].texte); poser(cleCrans, !!R.crans[j].courant); }
+      }
+      if (fermer(cleCrans)) {
+        presentes.length = 0;
+        for (const r of rangees) presentes.push(r.parametre);
         const enfants = [];
-        for (const c of places) {
+        for (const c of cransPouls(d, presentes)) {
           const R = rangees.find(r => r.parametre === c.parametre), k = R.crans.findIndex(x => x.valeur === c.valeur), cr = R.crans[k];
           const b = bouton('place cran', 'cran', null, cr.texte, () => controle.bouton('cran', c.parametre, c.valeur));
           b.setAttribute('data-parametre', c.parametre); b.setAttribute('data-valeur', String(c.valeur)); b.setAttribute('data-courant', cr.courant ? '1' : '0');
@@ -249,18 +271,26 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       const A0 = vue.pause, F = vue.additionFantome;
       // champ 31 : statut 1 ou 3 en calcul, 2 prêt (fantome.js, ecrireFantome)
       const pret = A0 && A0[1] === 2;
-      texte(fantomeTexte, pret ? `${addition({ revenu: F[0], entretien: F[1], pertes: F[2], echanges: F[3] })} · ${Math.round(F[5])} meurent · ${Math.round(F[6])} tombent`
-        : `Fantôme ${Math.round((A0 ? A0[2] : 0) / 10)} %`);
+      ouvrir(cleFantome);
+      poser(cleFantome, pret);
+      if (pret) for (const j of ADDITION_LUE) poser(cleFantome, F[j]);
+      else poser(cleFantome, Math.round((A0 ? A0[2] : 0) / 10));
+      if (fermer(cleFantome)) texte(fantomeTexte, pret ? `${addition({ revenu: F[0], entretien: F[1], pertes: F[2], echanges: F[3] })} · ${Math.round(F[5])} meurent · ${Math.round(F[6])} tombent`
+        : `Fantôme ${cleFantome[1]} %`);
     }
     // la pioche
     montrer(pioche, !!m.pioche);
     if (m.pioche) {
       const P = m.pioche;
-      texte(piocheTitre, P.titre ?? PIOCHE.titre); texte(piocheProfil, P.profil.join(' · '));
+      texte(piocheTitre, P.titre ?? PIOCHE.titre);
+      ouvrir(cleProfil);
+      for (const v of P.profil) poser(cleProfil, v);
+      if (fermer(cleProfil)) texte(piocheProfil, P.profil.join(' · '));
       const prog = A.progression();
-      const cleP = JSON.stringify([P.cartes.map(c => [c.k, c.x, c.y, c.l, c.h, c.nom, c.fantome]), P.focus, Math.round(prog * 50), carteResultat]);
-      if (clesCartes.cle !== cleP) {
-        clesCartes.cle = cleP;
+      ouvrir(cleCartes);
+      poser(cleCartes, P.focus); poser(cleCartes, Math.round(prog * 50)); poser(cleCartes, carteResultat); poser(cleCartes, P.fantome);
+      for (const c of P.cartes) { poser(cleCartes, c.k); poser(cleCartes, c.x); poser(cleCartes, c.y); poser(cleCartes, c.l); poser(cleCartes, c.h); poser(cleCartes, c.nom); poser(cleCartes, !!c.fantome); }
+      if (fermer(cleCartes)) {
         piocheCartes.replaceChildren(...P.cartes.map(c => {
           const e = bouton('cartePioche', 'carte', null, '', () => controle.bouton('carte', c.k));
           e.setAttribute('data-k', String(c.k)); e.setAttribute('aria-pressed', String(P.focus === c.k));

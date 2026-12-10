@@ -476,10 +476,14 @@ async function demarrer() {
     entreeHud.etiquettes = etiquettesScene(s, entreeHud.etiquettes);   // les puces d'apparition évitent les étiquettes de la toile
     const m = modeleHud(entreeHud, sortieHud);
     hud.image(m);
-    if (ecranJ2) { const r = J2 ? seance.resultatCarte() : null; ecranJ2.image(m, vue, camera, etat, { solidite, carteResultat: r ? `${r.pouls} pouls : ${r.surplus >= 0 ? '+' : '−'} ${Math.abs(r.surplus).toFixed(1).replace('.', ',')} S/pouls · ${r.cellules >= 0 ? '+' : '−'} ${Math.abs(r.cellules)} cellules` : null }); }
+    if (ecranJ2) {
+      optionsEcranJ2.solidite = solidite; optionsEcranJ2.carteResultat = J2 ? seance.texteResultatCarte() : null;
+      ecranJ2.image(m, vue, camera, etat, optionsEcranJ2);
+    }
     return tl;
   }
   const vitesseEcran = { choisie: 1, effective: null }, entreeLentilles = { largeur: 0, hauteur: 0, emergences: null }, sortieHud = {};
+  const optionsEcranJ2 = { solidite: 0, carteResultat: null };   // repris d'un redessin à l'autre (contre-épreuve du lot C2)
   const entreeHud = { vue: null, etat: null, ligne: null, temps: 0, vitesse: vitesseEcran, camera, disposition: null, emergences: null, etiquettes: [], notions, actes: notions ? actes : undefined };
 
   // la boucle
