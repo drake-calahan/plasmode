@@ -52,9 +52,18 @@ if E('ABRIG'):
     sub(p, "  // 4. fin de la lampe (ou tic 4 200 sans lampe ; ou le tic 5 400 de la variante)",
         "  if (!memoire.abriG && memoire.finLampe >= 0) { memoire.abriG = true; const k = appelOuRemplacement(vue, memoire.suivi, %s, %s, 'gisement', libres, true); if (k !== null) { sortie.push(k); if (k.type === 'appeler') libres--; } }\n  // 4. fin de la lampe (ou tic 4 200 sans lampe ; ou le tic 5 400 de la variante)" % (X, Y))
 # TENIR=1 : après l'étape 4, à chaque jeton libre, rappel de la tache riche (Appel sans type, au plus une fois par APPEL_VAIN).
-if E('TENIR') == '1':
+if E('TENIR') in ('1', '2'):
     sub(p, "  for (let k = 0; k < atteintes && libres > 0; k++) {",
         """  if (memoire.etape4 && memoire.riche !== null && libres > 0 && !vain(memoire, vue.tic, memoire.riche.x, memoire.riche.y)) {
-    memoire.appels.push(memoire.riche.x, memoire.riche.y, vue.tic); sortie.push({ type: 'appeler', x: memoire.riche.x, y: memoire.riche.y }); libres--;
+    memoire.appels.push(memoire.riche.x, memoire.riche.y, vue.tic); sortie.push({ type: 'appeler', x: memoire.riche.x, y: memoire.riche.y%s }); libres--;
+  }
+  for (let k = 0; k < atteintes && libres > 0; k++) {""" % (", typeAppel: 'etendue'" if E('TENIR') == '2' else ''))
+# TENIR=3 : après l'étape 4, si aucune épingle ne vise plus la tache riche, la rappeler (Appel d'étendue) avec un jeton libre.
+if E('TENIR') == '3':
+    sub(p, "  for (let k = 0; k < atteintes && libres > 0; k++) {",
+        """  if (memoire.etape4 && memoire.riche !== null && libres > 0) {
+    const Ep = vue.epingles; let vise = false;
+    for (let q = 0; q < EP_LIGNES; q++) { const e = q * EP_LARGEUR; if (Ep[e + EP_NUMERO] !== VIDE && Ep[e + EP_X] === memoire.riche.x && Ep[e + EP_Y] === memoire.riche.y) vise = true; }
+    if (!vise) { sortie.push({ type: 'appeler', x: memoire.riche.x, y: memoire.riche.y, typeAppel: 'etendue' }); libres--; }
   }
   for (let k = 0; k < atteintes && libres > 0; k++) {""")
