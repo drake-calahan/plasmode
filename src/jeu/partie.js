@@ -10,6 +10,8 @@
 // (evenementsReportes les compte), et son tampon redevient libre. prendreTrame rend toujours la trame du dernier tic joué.
 // Le lecteur garde 2 tampons au plus (prendreTrame lève une RangeError s'il en tient déjà 2).
 
+import { nouveauJeton } from '../logique/intention.js';
+import { appelsReplis } from '../logique/structures/replis.js';
 import { avancer, soumettre, instantane, restaurer, empreinteMonde, copierMondeDans } from '../logique/monde.js';
 import { chargerLieu } from '../logique/lieux/charger.js';
 import { installerLieu } from '../logique/lieux/regle.js';
@@ -44,11 +46,18 @@ const estLieu = s => s !== null && typeof s === 'object' && typeof s.scene !== '
 /** Fin datée de l'Ouvrage sur la place de référence, en tics (§ 3.10.9 ; décision 77 e du cahier du jalon 2). */
 export const FIN_OUVRAGE = 6000;
 
+// ESSAI (branche essais/batteries-j2 seulement, jamais fusionné ; décision 90 g, replis du § 2.4 joués par L) :
+//   ESSAI_JETONS_DEPART=n : n jetons de départ au joueur dans les lieux 2 à 4 (repli Trésor, pas 1 ; repli J2-35) ;
+//   ESSAI_REPLIS=echangeTournant,veines : les options des replis Cadran et Veines (structures/replis.js) allumées sur la
+//   place de référence. Sans ces variables, rien ne change.
+const ESSAI = typeof process !== 'undefined' && process.env ? process.env : {};
 function construire(source, graine, bruitLongueur) {
   if (estLieu(source)) {
     const g = graine ?? 1;
     verifierGraine(g);
     const monde = chargerLieu(source, { graine: g, bruitLongueur: bruitLongueur ?? 0.15 });
+    const nJ = Number(ESSAI.ESSAI_JETONS_DEPART ?? 0);
+    if (nJ > 0 && ['detour', 'contact', 'lampe'].includes(source.nom)) { const J = monde.organismes[1].etat.jetons; while (J.length < nJ) J.push(nouveauJeton()); }
     return { monde, nom: source.nom, graine: g, joueur: null };
   }
   if (source === null || typeof source !== 'object' || typeof source.scene !== 'string') throw new TypeError('partie : la source est un lieu ou une scène { scene, ... }');
@@ -63,7 +72,8 @@ function construire(source, graine, bruitLongueur) {
       // l'Ouvrage est celle de lieux/objectifs.js, lot L ; à la tâche 1 du lot 0a, l'objectif est posé, sans règle)
       if (source.souche !== undefined && source.souche !== 1 && source.souche !== 2) throw new RangeError(`partie : souche ${source.souche} (1 ou 2)`);
       if (source.objectif !== undefined && source.objectif !== 'ouvrage') throw new RangeError(`partie : objectif ${source.objectif} (« ouvrage »)`);
-      const r = sceneReference({ graine: g, bruitLongueur: bruitLongueur ?? 0.15, notions: ['appel', 'visee'], souche: source.souche ?? 1 });
+      const replis = Object.fromEntries(String(ESSAI.ESSAI_REPLIS ?? '').split(',').filter(Boolean).map(x => [x, true]));
+      const r = sceneReference({ graine: g, bruitLongueur: bruitLongueur ?? 0.15, notions: ['appel', 'visee'], souche: source.souche ?? 1, regles: Object.keys(replis).length ? { appels: appelsReplis(replis) } : {} });
       monde = r.monde;
       if (source.objectif === 'ouvrage') objectif = { type: 'ouvrage', n: 9 };
       // suiteActeII (§ 2.2) : la place de référence en acte II (plafonds [120, 60, 0]), avec expressionEnAttente posée au

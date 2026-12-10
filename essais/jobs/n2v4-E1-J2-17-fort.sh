@@ -1,4 +1,5 @@
-# n2v3-J2-17-fort (nuit 2 : tranches de tools/arene.mjs, 4 processus par tranche ; décision 90 g)
+# n2v4-E1-J2-17-fort (nuit 2, vague 4 : repli du § 2.4 en essai, ESSAI_REPLIS=echangeTournant ; décision 90 g)
+export ESSAI_REPLIS=echangeTournant
 code=0
 bash essais/outils/tranche.sh J2-17 reference fort 1 20 || code=1
 bash essais/outils/tranche.sh J2-17 reference fortCoupes 1 20 || code=1
