@@ -166,7 +166,9 @@ test('I3 : le bouton Pouls et ses aperçus — une rangée par réglage ouvert, 
 test('I3 : l\'écran de la pioche — « Choisis une règle », le profil des marques, les cartes nommées, [Prendre] après le choix, l\'attente', () => {
   const P = [1, 3, 0, 2, 0, 1, 1, 1, 2, 3, 0, 0, 0, 0, 0, 0, 0, -1, -1, -1];   // (locus, allèle) : (0, 2), (1, 1), (2, 3)
   const d = disposition(823, 707, { j2: true });
-  const m = piocheModele(vue({ pioche: P, profil: [300, 100, 200, 250, 100, 50] }), d, { focus: -1 });
+  // (contre-épreuve du lot C2 : c2-9 et c2-10 disaient 0 % partout, la carte de fin 15 / 62 / 23 %) le champ 33 porte s_c
+  // en fraction (trame-format.js, profilFin ; trame.js l'écrit par evolution/marques.js, profilFin), pas en millièmes
+  const m = piocheModele(vue({ pioche: P, profil: [0.3, 0.1, 0.2, 0.25, 0.1, 0.05] }), d, { focus: -1 });
   assert.equal(m.titre, 'Choisis une règle');
   assert.deepEqual(m.profil, ['Réseau 30 %', 'Prédation 10 %', 'Alliance 20 %', 'Exploration 25 %', 'Sobriété 10 %', 'Apprentissage 5 %']);
   assert.deepEqual(m.cartes.map(c => c.nom), ['Plasticité · Tranchante', 'Rythme · Fidèle', 'Largeur · Tachycarde']);
