@@ -1,0 +1,2 @@
+# d720-s2
+LAMPE=vivant TOT=1 TENIR=6 TMIN=4320 OMBRE=57,80,10 DUREE=720 GRAINES=51-100 SANSPARADE=1 bash essais/outils/lampe.sh d720-s2

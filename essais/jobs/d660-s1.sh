@@ -1,0 +1,2 @@
+# d660-s1
+LAMPE=vivant TOT=1 TENIR=6 TMIN=4260 OMBRE=57,80,10 DUREE=660 GRAINES=1-50 SANSPARADE=1 bash essais/outils/lampe.sh d660-s1
