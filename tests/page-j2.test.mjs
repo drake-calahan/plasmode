@@ -122,6 +122,10 @@ test('J2-37 (page) : la campagne de graine 1 jouée par la séance — victoire 
       assert.equal(S.vu().pioche, true, 'la pause de la pioche a été vue');
       assert.equal(S.vu().ticsPendantPioche, 0, 'aucun tic calculé pendant la pause de la pioche');
       assert.equal(carte.genre, 'acte'); assert.deepEqual(carte.boutons, ['rejouerActe']);
+      // le profil de la carte : les 6 catégories de fin, en millièmes (ligneProfil de textes/acte1.js), pas les 12 compteurs
+      // de la campagne (offertes, obtenues) — vu au banc : « undefined 0 % » six fois sur la carte « Fin de l'acte I »
+      assert.equal(carte.profil.length, 6, 'six catégories de fin');
+      for (const v of carte.profil) assert.ok(Number.isInteger(v) && v >= 0 && v <= 1000, `millièmes : ${v}`);
       assert.equal(S.etat(), 'finActe');
       const porte = S.campagne().porte;
       assert.equal(carte.sort, porte.azur.sort ?? 'sans'); assert.deepEqual(carte.profil, porte.profil);
