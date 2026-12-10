@@ -132,11 +132,15 @@ test('contre-épreuve C2 : un redessin de l\'écran du J2 n\'alloue presque rien
 test('§ 5.1 : l\'objectif abrégé de chaque lieu du J2 tient dans sa carte, temps restant compris (c2-3, c2-4, c2-12)', () => {
   const regle = /\.hud \.objectif-j2 \.ligne:first-child \{([^}]*)\}/.exec(STYLE)?.[1] ?? '';
   assert.match(regle, /white-space:\s*normal/, 'la première ligne de l\'objectif du J2 va à la ligne');
-  const mots = (t, l) => {   // le nombre de lignes d'un retour mot à mot
-    let n = 1, x = 0;
-    for (const m of t.split(' ')) { const w = largeurTexte(m), e = x === 0 ? w : x + largeurTexte(' ') + w; if (e <= l || x === 0) x = e; else { n++; x = w; } }
+  const mots = (t, l) => {   // le nombre de lignes d'un retour mot à mot (chaque ligne mesurée entière par largeurTexte)
+    let n = 1, ligne = '';
+    for (const m of t.split(' ')) { const e = ligne ? `${ligne} ${m}` : m; if (!ligne || largeurTexte(e) <= l) ligne = e; else { n++; ligne = m; } }
     return n;
   };
+  // la marge horizontale de la carte, lue dans la feuille de style (la règle du J2 si elle en donne une, sinon celle de l'étage)
+  const marge = r => Number(/padding:\s*\d+px\s+(\d+)px/.exec(r)?.[1]);
+  const mh = marge(/\.hud \.objectif-j2 \{([^}]*)\}/.exec(STYLE)?.[1] ?? '') || marge(/\.hud \.etage2 \{([^}]*)\}/.exec(STYLE)?.[1] ?? '');
+  assert.ok(Number.isFinite(mh), 'la marge de la carte d\'objectif');
   for (const [forme, L, H] of FORMES) {
     const { hud, d } = page(L, H);
     const e = cherche(hud.racine, 'objectif'), r = rectDe(e);
@@ -147,8 +151,8 @@ test('§ 5.1 : l\'objectif abrégé de chaque lieu du J2 tient dans sa carte, te
       if (v && v.style.left !== undefined && v.style.left !== '') assert.ok(!recouvre(r, rectDe(v)), `${forme} : objectif et ${voisine}`);
     }
     for (const t of Object.values(OBJECTIFS_ABREGES)) {
-      const n = mots(t, r.l - 2 * 10);
-      assert.ok(n <= 2, `${forme} : « ${t} » sur ${n} lignes dans ${r.l - 20} px`);
+      const n = mots(t, r.l - 2 * mh);
+      assert.ok(n <= 2, `${forme} : « ${t} » sur ${n} lignes dans ${r.l - 2 * mh} px`);
       assert.ok((n + 1) * LIGNE + 2 * 3 <= r.h, `${forme} : « ${t} » et son temps restant (${n + 1} lignes) dans ${r.h} px`);
     }
   }
