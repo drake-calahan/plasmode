@@ -1946,3 +1946,27 @@ Journaux réenregistrés : La lampe g1 à g3 (4 520, 4 820, 4 500), Le détour g
 champs neufs : empreintes changées, issues et commandes inchangées), campagnes g1 à g3 : 1 et 2 gagnent l'acte I (La lampe
 à 4 680 et 4 490) ; la 3 perd toujours La lampe (plus de cœur, 5 614 ; avant, 5 767), avec l'état porté de Premier
 contact.
+
+### Campagne de la graine 3 et joueur qui n'explore pas (décision 89 g, h)
+
+La campagne 3 perd La lampe (plus de cœur, 5 614) sans que le report y soit pour rien : la graine de lieu 1556209771 perd
+au même tic hors campagne, sans état porté, sans dévoré à porter, sans marques. Relevé (une ligne toutes les 300 tics) :
+vers 3 600 le corps se sépare sans coupe ; le cœur de départ passe dans le morceau le plus grand, à l'est ((50, 22) puis
+(73, 32) à (86, 37)) ; le morceau ouest, cœur provisoire, attend au bord, entre sur F3 (25 cellules à 5 099) sans tenir
+l'objectif ; la seconde lampe le brûle à 5 399 ; le cœur de départ se réfugie dans un morceau qui maigrit et meurt à 5 614.
+Six des sept défaites du Scripté sur 100 graines sont des « plus de cœur » à biomasse de 80 à 107 S.
+
+| Essai (copie jetable ; 8 graines perdues + 2 tardives, graines 1 à 20) | Graines perdues sauvées | 1 à 20 avant 6 000 |
+|---|---|---|
+| base | 0 sur 8 | 20 (médiane 4 600) |
+| Scripté sans autre gisement appelé après l'extinction tant que F3 n'est pas tenu | 0 | 20 |
+| Scripté qui appelle le milieu du cœur de départ et de F3 toutes les 300 tics | 1 (fin datée sauvée à 7 170) ; une tardive perdue | 20 |
+| règle : le premier cœur provisoire succède au dernier cœur mort | 6 (toutes les « plus de cœur ») ; campagne 3 à 6 810 | 20 (médiane 4 600) |
+
+La succession n'est pas prise : elle donnerait un relais gratuit, notion payée de Trois cœurs. Elle va à la passe de
+conception (J3), avec le relais.
+
+Joueur qui n'explore pas : Curiosité 0 gagne 19 sur 20, 60 tics plus tard en médiane, avec le même nombre de lampes que le
+Scripté ; rien de ce dont la parade a besoin n'est caché. Piste écrite au cahier (89 h) : F6 garde-manger de l'attente,
+sans tache, à portée d'exploratrice du point d'attente, et une famine autour de F3 pendant la lampe ; (a) et (b) refondus
+ensemble.
