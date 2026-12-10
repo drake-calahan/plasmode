@@ -30,6 +30,9 @@ jobs:
         with:
           node-version: 22
       - run: mkdir -p out && (bash essais/jobs/${{ matrix.id }}.sh > out/journal.log 2>&1; echo "code $?" >> out/journal.log)
+      # (le conteneur de Claude ne joint pas le stockage des artefacts ; il lit le journal de la tâche)
+      - if: always()
+        run: for f in out/resume.txt out/c-*.jsonl; do [ -f "$f" ] && sed "s|^|@@ $(basename $f) |" "$f"; done; tail -5 out/journal.log
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.id }}
