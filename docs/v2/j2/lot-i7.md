@@ -91,7 +91,7 @@ Toutes sous charge.
 |---|---|---|---|---|---|---|---|---|
 | Le détour | 86 | [0,779 ; 0,915] | passe | 9/10 (graine 3 perdue) | 14 objectifManque | 3 : appeler 4 594 / 4 592, remplacer 29 / 28 ; pousser 179/179, regler 11/11 | 0 notion, 4 autres | 278,8 s |
 | Premier contact | 82 | [0,733 ; 0,883] | passe | 9/10 (graine 4) | 17 finDatee, 1 plusDeCellule (graine 32) | 156 : couper 438 / 303, appeler 710 / 689 ; traiter 57/57, rappeler 77/77, mordre 129/129 | 143 autres (couper « horsTerritoire ») | 358,7 s |
-| La lampe | 80 | [0,711 ; 0,867] | passe | 9/10 (graine 8) | 15 plusDeCoeur, 5 finDatee | 3 : appeler 1 037 / 1 034 ; regler 100/100, pioche 80/80, rappeler 6/6, pousser 4/4 | — | 183,3 s |
+| La lampe | 80 | [0,711 ; 0,867] | passe | 9/10 (graine 8) | 16 plusDeCoeur, 4 finDatee (graines 8, 16, 34, 89 ; corrigé après contre-épreuve, l'ancienne ligne disait 15 et 5) | 3 : appeler 1 037 / 1 034 ; regler 100/100, pioche 80/80, rappeler 6/6, pousser 4/4 | — | 183,3 s |
 
 - Le Scripté lui-même, sur Premier contact graines 1 à 10, a 11 refus (9 « aucun jeton », 2 « hors territoire »).
 - Les 143 refus « horsTerritoire » de l'automate à l'écran viennent des coupes de brèche jouées depuis l'autre bout (voir
@@ -158,8 +158,8 @@ pris sur J2-36 (graines 1 à 100, paysage) : décidées / jouées.
 
 | Profil (robot) | Commande (au conteneur) | Lieux (essais, issue) | Pioche | Console | Gestes joués / inscrits | Durée murale |
 |---|---|---|---|---|---|---|
-| tactile paysage 823 × 707 (robot de 32e9663) | `nice -n 19 node tools/conteneur.mjs tools/banc/jalon2.mjs --largeur 823 --hauteur 707 --attente 3000 --requete "mute&touch&banc&campagne=1&graine=1&vitesse=0&robot=1&doigt&forme=paysage&dpr=0.5&captures=0&verbeux"` | Éveil 1, Le détour 1, Premier contact 3, La lampe 1 : tous gagnés | carte 0 prise (tic 4 560) | aucune erreur | 164 / 128. Manqués : 32 coupes de brèche non produites, 2 Appels à Premier contact, 1 Appel à l'Éveil, 1 Traiter | 798 s |
-| tactile portrait 369 × 905 (robot de 92caf15) | idem, `--largeur 369 --hauteur 905`, `&forme=portrait`, sans `&dpr` | Éveil 1, Le détour 1, Premier contact 1, La lampe 1 : tous gagnés | carte 0 prise (tic 5 010) | aucune erreur | 111 / 88. Manqués : Appels (8 Éveil, 4 Le détour, 2 Premier contact, 2 La lampe), 6 coupes non produites, 1 Traiter | 807 s |
+| tactile paysage 823 × 707 (robot final, rejoué à a3c61c2 après contre-épreuve) | `nice -n 19 node tools/conteneur.mjs tools/banc/jalon2.mjs --largeur 823 --hauteur 707 --attente 3000 --requete "mute&touch&banc&campagne=1&graine=1&vitesse=0&robot=1&doigt&forme=paysage&dpr=0.5&captures=0&verbeux"` | Éveil 1, Le détour 1, Premier contact 2, La lampe 1 : tous gagnés | carte 0 prise (tic 4 760) | aucune erreur | 107 / 105. Manqués : 1 coupe de brèche non produite (Premier contact, tic 2 759) ; 1 Appel à l'Éveil (tic 419, geste produit, rien d'inscrit) | 434 s |
+| tactile portrait 369 × 905 (robot final, rejoué à a3c61c2 après contre-épreuve) | idem, `--largeur 369 --hauteur 905`, `&forme=portrait`, sans `&dpr` | Éveil 1, Le détour 1, Premier contact 1, La lampe 1 : tous gagnés | carte 0 prise (tic 4 690) | aucune erreur | 106 / 87. Manqués : Appels (6 Éveil, 12 Le détour), 1 coupe de brèche non produite (Premier contact, tic 3 839) | 542 s |
 | souris 1 280 × 720 (robot de c103a73, final) | `--largeur 1280 --hauteur 720 --requete "mute&banc&campagne=1&graine=1&vitesse=0&robot=1&forme=souris&profil=1&dpr=0.5&captures=0&verbeux"` | Éveil 1, Le détour 1, Premier contact 1, La lampe 1 : tous gagnés | carte 0 prise (tic 6 430) | aucune erreur | 69 / 66. Les 3 manqués sont des coupes de brèche (tics 2 759, 2 819, 2 879) | 368 s |
 
 **Souris.**
@@ -170,12 +170,13 @@ pris sur J2-36 (graines 1 à 100, paysage) : décidées / jouées.
   - la vue reste immobile.
 
 **Seuils de J2-60.**
-- Chaque lieu gagné en 3 essais au plus : **tenu** sur les trois profils. Premier contact a pris 3 essais au paysage, juste
-  au seuil.
+- Chaque lieu gagné en 3 essais au plus : **tenu** sur les trois profils. Premier contact a pris 2 essais au paysage (robot
+  final ; 3 avec le robot de 32e9663).
 - Pioche ouverte et carte prise : **tenu**.
 - Aucune erreur de console : **tenu**.
 - Souris : **tenu**.
-- **Chaque geste inscrit sa commande : manqué** (paysage 36, portrait 23, souris 3).
+- **Chaque geste inscrit sa commande : manqué** (robot final : paysage 2, portrait 19, souris 3 ; avec les robots d'avant,
+  paysage 36 et portrait 23).
 - J2-60 n'est donc **pas tenu**.
 - Comparaison avec lot-c2.md : paysage 112 / 99, portrait 131 / 50, souris 98 / 94.
 
@@ -184,10 +185,13 @@ pris sur J2-36 (graines 1 à 100, paysage) : décidées / jouées.
   - le Scripté coupe le segment (80,55)–(80,58), qui traverse les cellules vides de la brèche ; Azur est à x ≥ 81 ;
   - le tracé ne croise aucune veine vivante, donc le contrôle n'ouvre pas de fantôme (`coupeTracee` exige `premiereVivante`) ;
   - la logique, elle, coupe dans `rayonCoupe` du segment ;
-  - au paysage, les deux premiers essais de Premier contact ont été perdus pendant que ces coupes n'étaient pas produites
-    (tics 4 499 à 4 739 au premier essai).
-- **Appels du portrait** : à cette échelle, le point visé reste collé au corps ou sous le jeu du doigt. L'Éveil est joué par
-  la politique du J1 (`deciderEcran`), que ce lot n'a pas touchée.
+  - robot final : 1 coupe non produite au paysage (tic 2 759), 1 au portrait (tic 3 839), 3 à la souris ; avec le robot de
+    32e9663, le paysage en avait 32, et ses deux premiers essais de Premier contact avaient été perdus pendant que ces
+    coupes n'étaient pas produites (tics 4 499 à 4 739 au premier essai).
+- **Appels du portrait** (robot final : 6 à l'Éveil, 12 au Détour) : à cette échelle, le point visé reste collé au corps ou
+  sous le jeu du doigt. Au Détour, 10 des 12 visent le gisement (37, 32) que le corps couvre : le toucher sur le corps
+  (décision 90 a) n'inscrit rien (une fois, il ouvre une feuille), puis les glissers de repli non plus. L'Éveil est joué
+  par la politique du J1 (`deciderEcran`), que ce lot n'a pas touchée.
 - **Traiter** (1 au paysage, 1 au portrait) : avant c103a73, le robot ne passait pas par la feuille de la rivale. Le passage
   à la souris, fait avec c103a73, n'en a plus.
 - **La lampe au portrait** : **gagnée au premier essai**. La perte vue au lot C2 ne se reproduit pas, et la cause n'a donc
@@ -204,9 +208,8 @@ pris sur J2-36 (graines 1 à 100, paysage) : décidées / jouées.
   - la Morsure passe d'abord par la feuille de la rivale.
   Le cahier ne le prévoit pas : c'est le geste d'un joueur qui reprend un geste manqué.
 - `&robot=1` calcule encore le conseil du Scripté, qui n'est plus lu.
-- Les trois profils du conteneur ont été joués avec trois états du robot (92caf15, 32e9663, c103a73). Ces états ne diffèrent
-  que par l'attente de [Confirmer] et le repli de Traiter.
-- Le portrait et le paysage n'ont pas été rejoués avec le robot final, pour tenir le temps du lot.
+- Le rapport d'origine avait joué les trois profils avec trois états du robot (92caf15, 32e9663, c103a73). Après la
+  contre-épreuve, le paysage et le portrait ont été rejoués avec le robot final : les lignes ci-dessus sont celles-là.
 
 ## Au directeur
 
@@ -217,15 +220,77 @@ pris sur J2-36 (graines 1 à 100, paysage) : décidées / jouées.
    Je propose la première.
 2. **Coupe de brèche à Premier contact** : la logique coupe dans `P.rayonCoupe` du segment, alors que l'écran exige que le
    tracé croise une veine vivante. Le Scripté trace sa coupe dans les cellules vides de la brèche. Mesures :
-   - J2-36 : 135 coupes sur 438 non jouées et 143 refus « horsTerritoire » ;
-   - au conteneur : 32 manques au paysage, et 3 essais pour gagner Premier contact ;
-   - 3 manques à la souris.
+   - J2-36 : 135 coupes sur 438 non jouées et 143 refus « horsTerritoire » ; les 436 coupes à la Lame des graines 1 à
+     100 ont des murs (255) à leurs deux bouts ;
+   - au conteneur, robot final : 1 manque au paysage (Premier contact gagné en 2 essais), 1 au portrait, 3 à la souris.
    Deux voies :
    - `coupeTracee` accepte une veine dans `P.rayonCoupe` du tracé, comme la logique ;
    - ou le Scripté trace sa coupe de brèche à travers des cellules d'Azur.
    Je propose la première, qui rend l'écran fidèle à la règle.
-3. **Appels manqués au portrait et à l'Éveil** : il reste 16 Appels sans commande au portrait (dont 8 à l'Éveil, joué par
-   `deciderEcran` du J1) et 1 au paysage. Il faut une décision sur un geste d'Appel à l'échelle du portrait (jeu du doigt,
+3. **Appels manqués au portrait** : avec le robot final, il reste 18 Appels sans commande au portrait (12 au Détour, dont
+   10 sur le gisement (37, 32) que le corps couvre, touché selon la décision 90 a ; 6 à l'Éveil, joué par `deciderEcran`
+   du J1) et 1 au paysage (Éveil). Il faut une décision sur un geste d'Appel à l'échelle du portrait (jeu du doigt,
    aimant), ou sur la politique de l'Éveil à l'écran.
-4. **J2-60** : le seuil « chaque geste inscrit sa commande » n'est pas tenu (36, 23 et 3 gestes sans commande). Les autres
-   seuils le sont. Après les points 2 et 3, il faut rejouer les trois profils avec le robot final.
+4. **J2-60** : le seuil « chaque geste inscrit sa commande » n'est pas tenu (robot final : 2, 19 et 3 gestes sans
+   commande). Les autres seuils le sont. Après les points 2 et 3, il faut rejouer les trois profils.
+
+## Corrections après contre-épreuve
+
+Contre-épreuve : docs/v2/j2/contre-i7.md (19cdf95), verdict « renvoyé ». Trois défauts, tous trois reproduits et
+corrigés. Mesures sous charge (4 cœurs partagés, `nice -n 19`, deux calculs lourds au plus à la fois).
+
+**1. Majeur : la mutation d'ordre de la coupe à la Lame survivait.**
+- Reproduction : l'essai « … tranchent depuis le bout de la rivale (Premier contact, graines 3 et 7) » ne retient que
+  l'issue. Les trois tracés d'une coupe alternent les deux bouts, donc un premier tracé parti du mauvais bout est rattrapé
+  au suivant.
+- Lecture : sur les graines 1 à 100 de J2-36, les 436 coupes à la Lame ont un mur (255) à leurs deux bouts, le segment
+  (80, 55)–(80, 58) du Scripté. La branche « bout de la cible » ne joue donc jamais : le premier tracé part de (x0, y0),
+  l'ordre du segment du Scripté. Graines 1 à 20 (script `mesure.mjs` du bloc-notes, sur `partieEcranJ2`) : 74 coupes,
+  60 jouées, 131 tracés ; 47 tracés réussis sur 96 partis de (x0, y0), 13 sur 35 partis de (x1, y1). D'où les 14 manques
+  contre 21 sous la mutation.
+- Essai d'abord (0bb2bad, l'ancien essai reste tel quel) : « I7 (90 d) : chaque coupe à la Lame trace d'abord depuis le
+  bout de la cible, sinon depuis (x0, y0) (Premier contact, graines 3 et 7) ». Pour chaque coupe à la Lame du bilan, il
+  vérifie le bout de départ du premier tracé, 1 à 3 tracés, et la coupe jouée. Vu en échec avant le code : « graine 3 :
+  aucune coupe à la Lame au bilan ».
+- Code (a3c61c2) : `bilan().coupes` de l'automate garde, par coupe à la Lame, `{ tic, cible, segment, bouts, premier,
+  traces, jouee }`, et `partieEcranJ2` le rend. Le commentaire de `couper` dit maintenant ce que le code fait. Aucun geste
+  ni tirage du bruit ne change : graines 1 à 20, 18 victoires, 14 manques, 74 coupes, 60 jouées, 131 tracés, comme avant.
+- Mutation rejouée (`inverse !== (k % 2 === 1)` devenu `inverse === …`, puis défaite) :
+  `nice -n 19 node --test tests/automate-ecran-lieux-j2.test.mjs` donne 5 essais réussis et 1 en échec, le neuf :
+  « graine 3, tic 1739 : … "bouts":[255,255],"premier":{"x":80,"y":58},"traces":3 ».
+- Limite : la branche « bout de la cible » (un seul bout à la cible sur la carte) n'est exercée par aucune partie du J2.
+  L'essai la décrit, mais aucune coupe ne la parcourt.
+- J2-36 à Premier contact, rejoué à a3c61c2 :
+  `nice -n 19 node tools/arene-ecran.mjs --critere 36 --lieu contact --graines 1-100 --profil paysage --sortie …` donne
+  82/100, Wilson [0,733 ; 0,883], D13 passe, garde-fou 9/10, 17 finDatee et 1 plusDeCellule, 156 manques, couper 438
+  décidées et 303 jouées. C'est inchangé. 373 s.
+
+**2. Mineur : les relevés du conteneur au paysage et au portrait venaient de robots d'avant.**
+- Rejoués à a3c61c2. Le robot y est celui de c103a73 : `git diff --stat c103a73 HEAD -- tools/ src/` ne touche que
+  `ecran.js` (le bilan) et `arene-ecran.mjs`. Commandes de la table J2-60, deux passages en parallèle.
+- Paysage : tout est gagné, Premier contact en 2 essais, pioche au tic 4 760, aucune erreur, gestes 107 / 105. Les deux
+  manques sont 1 Appel à l'Éveil (tic 419) et 1 coupe non produite (tic 2 759). 434 s. C'est ce que trouve la
+  contre-épreuve.
+- Portrait : tout est gagné au 1er essai, pioche au tic 4 690, aucune erreur, gestes 106 / 87. Les manques sont 6 Appels à
+  l'Éveil, 12 au Détour et 1 coupe non produite (tic 3 839). 542 s.
+  - La contre-épreuve trouvait 106 / 86, avec 7 Appels manqués à l'Éveil.
+  - L'écart d'un Appel vient du temps réel du conteneur, que le robot attend entre deux lectures. Ces temps sont sans
+    valeur (décision 90 e).
+- La table J2-60, sa lecture des manques, les écarts et les points 2, 3 et 4 « Au directeur » portent maintenant ces
+  chiffres.
+
+**3. Mineur : les causes des défaites de La lampe étaient mal recopiées.**
+- `.jsonl` du lot et `.jsonl` de la contre-épreuve, relus chacun par
+  `node tools/arene-ecran.mjs --agreger36 …/j36-lampe-paysage.jsonl` et par décompte des causes. Résultat : 16 plusDeCoeur
+  et 4 finDatee (graines 8, 16, 34, 89), dans les deux fichiers.
+- La table J2-36 est corrigée.
+
+**Vérifications.**
+- `nice -n 19 npm test` : 1 392 essais (+1, le neuf), 1 386 réussis, 6 en échec, 509 s. Les échecs sont exactement la
+  dette nommée :
+  - n° 296 et 297, coupe de tronc contournée et vraie boucle ;
+  - n° 380, exploration clairsemée ;
+  - n° 382 et 383, les deux famines du tiers lointain ;
+  - n° 1334, « trésor : à deux nutriments … base de non-régression prise à 05807ab ».
+  L'intermittent R2 ne paraît pas.
+- `npm run verifier` : « 178 fichiers, syntaxe correcte ».
