@@ -96,7 +96,8 @@ jobs:
           node-version: 22
       - run: npm install --no-save --no-package-lock playwright@1.49.1
       - run: npx playwright install --with-deps ${{ matrix.navigateur }}
-      - run: node tools/moteurs/navigateurs.mjs --j2 --navigateurs ${{ matrix.navigateur }} --sortie moteurs-j2
+      # (une partie par lieu, la campagne j2-campagne-g1 : décision 91 a, coût ; Node rejoue tous les journaux)
+      - run: node tools/moteurs/navigateurs.mjs --j2 --journaux j2-campagne-g1 --navigateurs ${{ matrix.navigateur }} --sortie moteurs-j2
       - uses: actions/upload-artifact@v4
         with:
           name: moteurs-j2-${{ matrix.navigateur }}
