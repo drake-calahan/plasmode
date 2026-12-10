@@ -15,6 +15,7 @@
 //
 // Un lieu suivant change la maille (104 × 104 à Éveil, 114 × 114 ensuite) : principal.js recharge alors la page avec le bloc
 // de campagne (bloc()), que creerSeance({ bloc }) relit.
+import { profilFin } from '../logique/evolution/marques.js';
 import {
   LIEUX_ACTE_I, creerCampagne, graineDuLieu, finirLieu, ecrireBlocCampagne, lireBlocCampagne, TAILLE_BLOC_CAMPAGNE,
 } from './campagne.js';
@@ -33,6 +34,14 @@ import { politiqueContact, creerMemoireContact } from '../interface/automates/po
 import { politiqueLampe, creerMemoireLampe } from '../interface/automates/politique-lampe.js';
 
 /** Les automates du banc (§ 3.9) ; eveil et joueur restent ceux du J1. */
+
+// Les parts de fin du profil de la campagne (offertes 6, obtenues 6), en millièmes : ce que la carte « Fin de l'acte I »
+// écrit par ligneProfil (textes/acte1.js). Une fois par acte : l'allocation est celle d'un événement.
+function partsDeFin(profil) {
+  const s = new Float64Array(6);
+  profilFin(profil, s);
+  return Array.from(s, v => Math.round(1000 * v));
+}
 export const AUTOMATES_PAGE = Object.freeze(['inerte', 'minimal', 'eveil', 'joueur', 'scripte', 'expert', 'novice', 'ecran']);
 /** Les modes du fantôme (§ 6.3) ; complet par défaut (décision 50). */
 export const MODES_FANTOME = Object.freeze(['local', 'complet']);
@@ -192,7 +201,7 @@ export function creerSeance({
       if (e.etat === 'gagne' && c.rang === LIEUX_ACTE_I.length - 1) {
         finirLieu(c, P);
         const p = c.porte, x = p.expressionEnAttente;
-        carte = { genre: 'acte', sort: p.azur.sort ?? 'sans', profil: p.profil.slice(), locus: x ? x.locus : null, allele: x ? x.allele : null, boutons: ['rejouerActe'] };
+        carte = { genre: 'acte', sort: p.azur.sort ?? 'sans', profil: partsDeFin(p.profil), locus: x ? x.locus : null, allele: x ? x.allele : null, boutons: ['rejouerActe'] };
         etat = 'finActe';
         return carte;
       }

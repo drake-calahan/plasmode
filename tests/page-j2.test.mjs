@@ -19,6 +19,7 @@ import { LIEUX_ACTE_I, graineDuLieu, TAILLE_BLOC_CAMPAGNE } from '../src/jeu/cam
 import { creerPartie, avancerPartie, etatPartie, empreintePartie, prendreTrame, rendreTrame, mondeDe, porteePartie } from '../src/jeu/partie.js';
 import { CAMPAGNE, titreLieu, pageDuLieu } from '../src/interface/textes/campagne.js';
 import { LOCUS_FANTOME } from '../src/interface/textes/acte1.js';
+import { profilFin } from '../src/logique/evolution/marques.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { creerCamera, redimensionner, poserBoite } from '../src/interface/camera.js';
 
@@ -128,7 +129,11 @@ test('J2-37 (page) : la campagne de graine 1 jouée par la séance — victoire 
       for (const v of carte.profil) assert.ok(Number.isInteger(v) && v >= 0 && v <= 1000, `millièmes : ${v}`);
       assert.equal(S.etat(), 'finActe');
       const porte = S.campagne().porte;
-      assert.equal(carte.sort, porte.azur.sort ?? 'sans'); assert.deepEqual(carte.profil, porte.profil);
+      assert.equal(carte.sort, porte.azur.sort ?? 'sans');
+      // (corrigé : la carte porte les parts de fin du profil porté, profilFin de evolution/marques.js, en millièmes ; l'essai
+      // d'avant comparait aux 12 compteurs eux-mêmes, ce qui donnait « undefined 0 % » à l'écran)
+      const parts = profilFin(porte.profil, new Float64Array(6));
+      assert.deepEqual(carte.profil, Array.from(parts, v => Math.round(1000 * v)));
       assert.equal(carte.locus, porte.expressionEnAttente ? porte.expressionEnAttente.locus : null);
     }
   }
