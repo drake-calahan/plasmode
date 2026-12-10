@@ -109,3 +109,7 @@ if E('F3R'):
 if E('TN'):
     sub(d + '/logique/lieux/objectifs.js', "    if (monde.travail.lieuTenu[o.gisement + 1] !== 0) { issue = 1; progres = 1000; }",
         "    if (monde.travail.lieuTenu[o.gisement + 1] !== 0 && monde.travail.lieuCompte[o.gisement + 1] >= %s) { issue = 1; progres = 1000; }" % E('TN'))
+# TMIN=t : l'objectif tenir ne se gagne qu'à partir du tic t (la fin de la première lampe : 4 200).
+if E('TMIN'):
+    sub(d + '/logique/lieux/objectifs.js', "    if (monde.travail.lieuTenu[o.gisement + 1] !== 0) { issue = 1; progres = 1000; }",
+        "    if (monde.travail.lieuTenu[o.gisement + 1] !== 0 && monde.tic >= %s) { issue = 1; progres = 1000; }" % E('TMIN'))
