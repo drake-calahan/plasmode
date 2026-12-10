@@ -247,7 +247,9 @@ export default async (a) => {
         else await glisser(p0.ex, p0.ey, p1.ex, p1.ey, 'right');
         const cam1 = await lire('window.__v2.camera()');
         if (!doigt) (rapport.coupesDroites ||= []).push({ tic, vueImmobile: cam0.cx === cam1.cx && cam0.cy === cam1.cy && cam0.echelle === cam1.echelle });
-        const n = profil === 'souris' ? 12 : profil === 'portrait' ? 5 : null;
+        // (I8) la capture 12 attend un réseau formé : la coupe à moins de 2 cellules d'un Tronc d'au moins 8 cellules
+        const formee = profil !== 'souris' || (await lire(`(() => { const o = window.__v2.observer(); const s = ${JSON.stringify([c.x0, c.y0, c.x1, c.y1])}; return !!o && o.structures.some(t => t.type === 'tronc' && t.longueur >= 8 && Math.hypot(t.x - (s[0] + s[2]) / 2, t.y - (s[1] + s[3]) / 2) <= 6); })()`));
+        const n = profil === 'souris' ? (formee ? 12 : null) : profil === 'portrait' ? 5 : null;
         ok = await confirmer(n, lieu, profil === 'souris' ? 'glisser au bouton droit en travers d\'une veine : fantôme de la coupe, vue immobile' : 'Lame armée en travers du pont d\'Azur, fantôme de la coupe');
         break;
       }
@@ -260,7 +262,7 @@ export default async (a) => {
           const q = i < 0 ? null : auCoeurDe(o.carte, c.cible, i % o.carte.W, Math.floor(i / o.carte.W)), v = q ? await ecran(q.x, q.y) : null;
           if (v && (await ouvrirFeuille(v.ex, v.ey, tic, f => f.genre === 'rivale' && f.org === c.cible))) { await appuyer('button[data-nom=traiter]'); e = await controle(); }
         }
-        if (veut(6, ['paysage'])) { await capture(6, lieu, 'feuille Traiter en pause'); pris.add(6); }
+        if (veut(6, ['paysage', 'souris']) && e && e.feuille && e.feuille.genre === 'traiter') { await capture(6, lieu, 'feuille Traiter en pause (Azur à merci)'); pris.add(6); }
         ok = await appuyer(`button[data-nom=${c.acte}]`);
         if (ok) ok = await confirmer();
         break;
@@ -289,10 +291,12 @@ export default async (a) => {
   // ---------------------------------------------------------------- la campagne
   async function moments(lieu) {
     // capture 2 : Le détour à l'Anneau (puce, aparté, conseil) ; 8 : l'annonce de lampe (portrait) ; 4 : le contact noué
+    // (I8) la 2 attend le conseil du cadran (« Au Franc, tes deux chemins tiennent … Bouton Pouls. ») : l'aparté de
+    // l'Anneau et ce conseil sortent l'un après l'autre (une ligne à la fois, carnet.js) ; la puce y est notée si elle reste
     if (lieu === 'detour' && veut(2, ['paysage'])) {
       const anneau = await lire(`[...document.querySelectorAll('.emergences .puce')].some(b => b.offsetParent !== null && /Anneau/.test(b.textContent))`);
-      const carnet = await lire(`(() => { const c = document.querySelector('[data-role=carnet]'); return !!c && !c.hidden && c.textContent.length > 0; })()`);
-      if (anneau && carnet) { await capture(2, lieu, 'Le détour à l\'Anneau : puce, ligne du carnet'); pris.add(2); }
+      const conseil = await lire(`(() => { const c = document.querySelector('[data-role=carnet]'); return !!c && !c.hidden && /Au Franc/.test(c.textContent); })()`);
+      if (conseil) { await capture(2, lieu, `Le détour à l'Anneau : conseil du cadran${anneau ? ', puce « Anneau »' : ' (puce « Anneau » éteinte)'}`); pris.add(2); }
     }
     if (lieu === 'lampe' && veut(8, ['portrait'])) {
       const m = await lire(`(() => { const c = document.querySelector('[data-role=menace]'); return !!c && !c.hidden && /Lampe/.test(c.textContent); })()`);
