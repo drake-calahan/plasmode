@@ -5,6 +5,11 @@
 # et WebKit (JavaScriptCore) installés par Playwright.
 # Seuil : la même empreinte à chaque seconde partout, et aux deux chargements. À la demande et la nuit ; jamais à chaque
 # poussée (verification.yml ne gagne aucune mesure).
+# Partie J2 (cahier du jalon 2, J2-45 ; décision 90 h) : les journaux du lot L (tests/donnees/j2-<lieu>-g<n>.json, Scripté
+# des lieux 2 à 4, graines 1 à 3 ; j2-campagne-g<n>.json, campagnes de graines 1 à 3) rejoués sous les mêmes 5
+# environnements, chaque partie chargée deux fois et sa sauvegarde du milieu relue dans une page neuve (un fil neuf sous
+# Node). Seuil : mêmes empreintes de chaque seconde partout, aux deux chargements, conformes au journal et après la
+# relecture. Chaque navigateur a sa tâche (une partie J2 coûte plusieurs minutes par moteur).
 name: Moteurs
 on:
   workflow_dispatch:
@@ -60,3 +65,53 @@ jobs:
           path: resultats
           merge-multiple: true
       - run: node tools/moteurs/node.mjs --comparer resultats/moteurs-node22.json resultats/moteurs-node24.json resultats/moteurs-chromium.json resultats/moteurs-firefox.json resultats/moteurs-webkit.json
+  node-j2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node tools/moteurs/node.mjs --j2 --sortie moteurs-j2-node${{ matrix.node }}.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: moteurs-j2-node${{ matrix.node }}
+          path: moteurs-j2-node${{ matrix.node }}.json
+  navigateurs-j2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        navigateur: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-package-lock playwright@1.49.1
+      - run: npx playwright install --with-deps ${{ matrix.navigateur }}
+      - run: node tools/moteurs/navigateurs.mjs --j2 --navigateurs ${{ matrix.navigateur }} --sortie moteurs-j2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: moteurs-j2-${{ matrix.navigateur }}
+          path: moteurs-j2-${{ matrix.navigateur }}.json
+  comparer-j2:
+    needs: [node-j2, navigateurs-j2]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          path: resultats
+          pattern: moteurs-j2-*
+          merge-multiple: true
+      - run: node tools/moteurs/node.mjs --comparer-j2 resultats/moteurs-j2-node22.json resultats/moteurs-j2-node24.json resultats/moteurs-j2-chromium.json resultats/moteurs-j2-firefox.json resultats/moteurs-j2-webkit.json
