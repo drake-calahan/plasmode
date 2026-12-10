@@ -182,7 +182,7 @@ test('J2-46 : pendant une pause de fantôme ou de pioche, la sauvegarde garde l\
   E.suspendre(false);
   avancerPartie(P, 20);
   await E.sauver(P);
-  assert.equal(E.derniere().tic, 121, 'la pause finie, la sauvegarde reprend');
+  assert.equal(E.derniere().tic, 120, 'la pause finie, la sauvegarde reprend (au tic à reprendre : 120 tics joués)');
   // la pioche ouverte (La lampe gagnée, journal de la graine 1 sans son choix) : aucune sauvegarde pendant la pause
   const journal = journalDe('lampe').filter(e => !(e.commande && e.commande.type === 'pioche'));
   const L = creerPartie(LIEUX.lampe, { graine: 1, journal });
