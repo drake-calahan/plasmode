@@ -20,6 +20,9 @@
 //    un Pont d'Azur visible (champ 32) dont la puce est à 2 cellules au plus de son corps (distance d'écran) ou dans son
 //    territoire (champ 20) : couper en travers à sa puce, de puce − 2·n à puce + 2·n (n la normale du champ 32, arrondi
 //    aux cellules), cible Azur ; le coup suivant dès qu'un jeton est libre, tant que le pont tient (sa ligne au champ 32) ;
+// 4 bis. (décision 91 a, J2-38) Azur dans la brèche, l'Appel de la bouche fait (2 bis), aucun bout de la coupe à portée
+//    mais l'un à PROCHE_BOUT au plus (distance d'écran bloquée) depuis DELAI_BOUT tics : Appel d'étendue sur la cellule
+//    libre voisine de ce bout (8 voisines), hors du rectangle, de plus petite distance d'écran ; une fois ;
 // 5. pont d'Azur coupé par lui tombé (sa ligne disparue) et cicatrice finie (aucune ligne du champ 28 dont la fin est à
 //    venir) : Appel d'étendue sur la cellule libre voisine du cœur d'Azur la plus proche de son corps (Choix : l'anneau
 //    de cellules à r = 1, 2… du cœur, le premier qui porte une cellule libre, et sur cet anneau la cellule de plus petite
@@ -43,6 +46,8 @@ import {
 export const AZUR = 2, F2 = 2, PORTEE_PONT = 10;
 /** Décision 86 (c) : le délai (tics) avant de rappeler F2 ou de relever ses épingles ; avant de remordre une même cellule sur F2. */
 export const DELAI_F2 = 600, DELAI_MORSURE_F2 = 300;
+/** Décision 91 (a), étape 4 bis : un bout « proche » (cinquièmes : 5 cellules) ; le délai (tics) avant l'Appel sur ce bout. */
+export const PROCHE_BOUT = 25, DELAI_BOUT = 600;
 /** Le cœur d'Azur par défaut (contact.json, rivales[0].depart) ; l'anneau le plus large cherché à l'étape 5. */
 export const COEUR_AZUR = Object.freeze({ x: 92, y: 57 }), ANNEAU_MAX = 16;
 /** La brèche de l'objectif (contact.json, objectif.breche ; 2 cellules depuis la décision 79 a) ; décision 75 (a). */
@@ -51,7 +56,7 @@ export const BRECHE = Object.freeze({ x0: 78, y0: 56, x1: 82, y1: 57 });
 /** La mémoire neuve du Scripté de Premier contact ; options : `sort` ('devorer' par défaut), `coeurAzur`. */
 export function creerMemoireContact({ sort = 'devorer', coeurAzur = COEUR_AZUR, breche = BRECHE } = {}) {
   if (sort !== 'devorer' && sort !== 'epargner') throw new RangeError(`politiqueContact : sort « ${sort} » (devorer ou epargner)`);
-  return { sort, coeurAzur: { x: coeurAzur.x, y: coeurAzur.y }, breche: { x0: breche.x0, y0: breche.y0, x1: breche.x1, y1: breche.y1 }, coupeBreche: false, approche: false, debut: false, suivi: creerSuivi(), coupes: [], tombe: false, entree: false, mordues: [], traite: false, f2t: -1, f2r: -1, mordF2: {} };
+  return { sort, coeurAzur: { x: coeurAzur.x, y: coeurAzur.y }, breche: { x0: breche.x0, y0: breche.y0, x1: breche.x1, y1: breche.y1 }, coupeBreche: false, approche: false, procheDepuis: -1, approcheBout: false, debut: false, suivi: creerSuivi(), coupes: [], tombe: false, entree: false, mordues: [], traite: false, f2t: -1, f2r: -1, mordF2: {} };
 }
 
 // une cellule du joueur parmi les 8 voisines de (x, y) ?
@@ -176,6 +181,26 @@ export function politiqueContact(vue, distances, sortie, memoire) {
       if (aPortee(s.x0, s.y0) || aPortee(s.x1, s.y1)) {
         sortie.push({ type: 'couper', x0: s.x0, y0: s.y0, x1: s.x1, y1: s.y1, cible: AZUR }); libres--;
         memoire.coupeBreche = true;
+        memoire.procheDepuis = -1;
+      } else if (memoire.approche && !memoire.approcheBout) {
+        // 4 bis : un bout à PROCHE_BOUT au plus sans être à portée, depuis DELAI_BOUT : Appel d'étendue à la voisine libre
+        // de ce bout, hors du rectangle, la plus proche du corps ; une fois
+        const d0 = distanceBloquee(vue, distances, s.x0, s.y0), d1 = distanceBloquee(vue, distances, s.x1, s.y1);
+        if (Math.min(d0, d1) <= PROCHE_BOUT) {
+          if (!(memoire.procheDepuis >= 0)) memoire.procheDepuis = vue.tic;
+          if (vue.tic - memoire.procheDepuis >= DELAI_BOUT) {
+            const bx = d0 <= d1 ? s.x0 : s.x1, by = d0 <= d1 ? s.y0 : s.y1;
+            let m = -1, dm = LOIN;
+            for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) {
+              const x = bx + u, y = by + v;
+              if (!(x >= 0 && y >= 0 && x < W && y < H) || (x >= B.x0 && x <= B.x1 && y >= B.y0 && y <= B.y1)) continue;
+              const i = y * W + x;
+              if (P[i] !== PROPRIO_LIBRE || !(distances[i] < dm)) continue;
+              m = i; dm = distances[i];
+            }
+            if (m >= 0) { memoire.approcheBout = true; sortie.push({ type: 'appeler', x: m % W, y: (m - (m % W)) / W, typeAppel: 'etendue' }); libres--; }
+          }
+        } else memoire.procheDepuis = -1;
       }
     }
     if (memoire.coupeBreche && !azurDans) memoire.tombe = true;
