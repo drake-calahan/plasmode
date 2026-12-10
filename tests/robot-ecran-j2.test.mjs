@@ -72,3 +72,12 @@ test('I7 (90 c) : le robot ouvre la feuille voulue à travers la loupe et les pu
   // la décision du tic 0 attend une image de la page (jusquaDecision(0) : aucun tic, la vue se pose)
   assert.match(robot, /jusquaDecision\(0\)/);
 });
+
+test('I7 (90 c) : l\'Appel du robot passe au glisser si le toucher sur le corps n\'inscrit rien, et la vue bougée par un glisser manqué revient', () => {
+  const robot = readFileSync(new URL('../tools/banc/jalon2.mjs', import.meta.url), 'utf8');
+  // l'Appel inscrit-il sa commande ? (le journal de la page, avant et après le geste)
+  assert.match(robot, /async function inscrit\(/);
+  assert.match(robot, /toucher sur le corps[\s\S]{0,300}inscrit\(/);
+  // la vue bougée : un glisser en sens inverse la ramène, puis le geste est refait
+  assert.match(robot, /la vue revient/);
+});
