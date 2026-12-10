@@ -205,9 +205,13 @@ test('page : pause de la pioche — aucun tic, le fantôme de carte reçoit le b
   assert.equal(S.campagne().porte.expressionEnAttente.locus, pi.cartes[k].locus);
 });
 
+// (Corrigé avant le code : le bloc du lot L n'écrit un état porté nul qu'au rang 0 ; la séance passe donc par une vraie
+// entrée au Détour, Éveil gagné par le journal de la campagne de graine 1.)
 test('page : le bloc de campagne de la séance se relit (rang, graine, essais, état porté)', () => {
-  const S = creerSeance({ lieux: LIEUX, lieu: 'detour', graine: 1 });
-  jouer(S); S.rejouer();
+  const d = donnee('j2-campagne-g1.json');
+  const S = creerSeance({ lieux: LIEUX, graine: 1, campagne: true, journal: rang => d.lieux.find(b => b.rang === rang).journal });
+  jouer(S); S.continuer();
+  assert.equal(S.rang(), 1);
   const b = S.bloc();
   assert.equal(b.length, TAILLE_BLOC_CAMPAGNE);
   const R = creerSeance({ lieux: LIEUX, bloc: b });
