@@ -150,3 +150,12 @@ test('J2-45 : le workflow « moteurs » joue la partie J2 sous Node (22 et 24) e
   assert.match(w, /navigateur:\s*\[chromium, firefox, webkit\]/);
   assert.match(w, /node tools\/moteurs\/node\.mjs --comparer-j2 resultats\/moteurs-j2-node22\.json resultats\/moteurs-j2-node24\.json resultats\/moteurs-j2-chromium\.json resultats\/moteurs-j2-firefox\.json resultats\/moteurs-j2-webkit\.json/);
 });
+
+// Vu au premier passage sur essais/moteurs-j2 (run 48643797564) : ubuntu-latest est ubuntu-26.04, où
+// « npx playwright install --with-deps » de Playwright 1.49.1 échoue (libicu74, libvpx9, libx264-164 introuvables).
+test('J2-45 : les tâches des navigateurs du workflow « moteurs » tournent sur ubuntu-24.04 (Playwright 1.49.1 y installe ses dépendances)', () => {
+  const w = readFileSync(new URL('../.github/workflows/moteurs.yml', import.meta.url), 'utf8');
+  const taches = w.split(/\n  (?=[\w-]+:\n)/).filter(t => t.includes('playwright install'));
+  assert.equal(taches.length, 2, 'navigateurs et navigateurs-j2');
+  for (const t of taches) assert.match(t, /runs-on: ubuntu-24\.04/, t.split('\n')[0]);
+});
