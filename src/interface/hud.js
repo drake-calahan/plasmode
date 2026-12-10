@@ -1239,6 +1239,10 @@ export const STYLE = `
 .hud .feuille section.decision { flex: 0 0 auto; }
 .hud .feuille h3 { margin: 0 0 6px; font-size: 14px; font-weight: 600; opacity: 0.7; }
 .hud .feuille .action { min-width: 96px; min-height: 48px; padding: 0 14px; }
+.hud .feuille-j2 section.pourquoi { flex: 2 1 0; }
+.hud .feuille-j2 section.decision > div { display: flex; flex-direction: column; gap: 6px; }
+.hud .feuille-j2[data-forme="portrait"] { flex-wrap: wrap; row-gap: 10px; align-content: flex-start; }
+.hud .feuille-j2[data-forme="portrait"] section.pourquoi { flex: 1 0 100%; order: 3; }
 .hud .fantome-j2 .action { flex: 0 0 auto; min-width: 96px; min-height: 48px; padding: 0 14px; }
 .hud .question { pointer-events: auto; background: rgba(18, 16, 12, 0.92); border-radius: 12px 12px 0 0; padding: 10px 14px; overflow-y: auto; }
 .hud .question .annonce { opacity: 0.8; margin: 4px 0 8px; }
