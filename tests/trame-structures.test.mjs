@@ -48,3 +48,28 @@ test('décision 59 : les champs 15 et 4 ne changent qu\'aux tics de la passe du 
   }
   assert.ok(changes >= 1, `les champs changent à au moins une passe (${changes})`);
 });
+
+// Décision 91 a (§ 0.26 du cahier) : le champ 4 porte, par cellule, la première structure qui la couvre dans l'ordre de la
+// Sélection ; un Pont posé sur un Tronc pouvait n'y avoir aucune cellule (lot I8, au directeur, point 9 ; j2-detour-g2 :
+// le Pont 1 au tic 602, rang 3, sa puce (47, 26) au rang 2). Désormais la puce de chaque structure du champ 15 porte son
+// rang au champ 4 ; deux puces sur la même cellule : le premier rang.
+test('décision 91 a : chaque structure du champ 15 a sa puce au champ 4 (un Pont posé sur un Tronc compris), j2-detour-g2 jusqu\'au tic 1 800', async () => {
+  const { readFileSync } = await import('node:fs');
+  const d = JSON.parse(readFileSync(new URL('./donnees/j2-detour-g2.json', import.meta.url), 'utf8'));
+  const lieu = JSON.parse(readFileSync(new URL('../src/logique/lieux/detour.json', import.meta.url), 'utf8'));
+  const P = creerPartie(lieu, { graine: d.graine, porte: d.porte, journal: d.journal });
+  let vues = 0, ponts = 0;
+  for (let t = 0; t < 1800; t++) {
+    avancerPartie(P, 1);
+    if (t % 10 !== 2) continue;
+    const W = P.monde.L, c = champs(P), v = { tic: c.tic, structures: c.structures, structure: c.structure }, premier = new Map();
+    for (let r = 0; r < 64 && v.structures[5 * r] !== VIDE; r++) {
+      const i = v.structures[5 * r + 3] * W + v.structures[5 * r + 2];
+      if (!premier.has(i)) premier.set(i, r + 1);
+      if ((v.structures[5 * r + 1] & 15) === 3) ponts++;
+      vues++;
+    }
+    for (const [i, rang] of premier) assert.equal(v.structure[i], rang, `tic ${v.tic} : la puce en (${i % W}, ${(i - (i % W)) / W}) au rang ${rang}`);
+  }
+  assert.ok(vues > 0 && ponts > 0, `des structures (${vues}) et des Ponts (${ponts}) vus`);
+});
