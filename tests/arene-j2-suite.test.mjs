@@ -6,7 +6,7 @@
 // une durée courte ; les parties entières tournent dans les batteries (essais/batteries-j2, GitHub Actions).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, readdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
@@ -114,4 +114,55 @@ test('arène J2, suite : tools/arene.mjs joue une tranche d\'un critère de la s
     assert.equal(g.status, 0, g.stderr);
     assert.match(g.stdout, /"J2-34"/);
   } finally { rmSync(dossier, { recursive: true, force: true }); }
+});
+
+// Corrections après la contre-épreuve (docs/v2/j2/contre-batteries.md, défaut 1, « même forme pour agregerSuite ») : l'essai
+// ci-dessus ne vérifie que la présence de chaque verdict. Celui-ci donne à agregerSuite les relevés de la base de la nuit 2
+// (runs 48625385640 et 48625466781) et vérifie les valeurs publiées dans docs/v2/j2/batteries.md.
+test('agregerSuite sur les relevés de la nuit 2 (docs/v2/j2/batteries/n2-*) : les verdicts publiés dans batteries.md', () => {
+  const dossier = fileURLToPath(new URL('../docs/v2/j2/batteries/', import.meta.url));
+  const fichiers = readdirSync(dossier).filter(f => /^n2-J2-.*-run4862(5385640|5466781)\.jsonl$/.test(f));
+  assert.equal(fichiers.length, 15);
+  const a = S.agregerSuite(fichiers.flatMap(f => lire(path.join(dossier, f))));
+  const pres = (x, v, eps = 5e-4) => assert.ok(x !== null && Math.abs(x - v) <= eps, `${x} au lieu de ${v}`);
+  // J2-34 : l'expert 0 sur 100 (bande 35 à 65 %) ; charges fixes, 100 défaites sur 100 (au plus 10 % de victoires)
+  assert.deepEqual([a['J2-34'].expert.victoires, a['J2-34'].expert.parties, a['J2-34'].expert.d13.decision], [0, 100, 'echoue']);
+  assert.deepEqual([a['J2-34'].chargesFixes.d13.k, a['J2-34'].chargesFixes.d13.decision, a['J2-34'].passe], [100, 'passe', false]);
+  // J2-26 : meilleur cran 2, 2, 1 ; le cran 4 nulle part ; Curiosité 2 meilleure dans 15 graines sur 20
+  assert.deepEqual(['detour', 'contact', 'lampe'].map(l => a['J2-26'].lieux[l].meilleur), [2, 2, 1]);
+  assert.deepEqual([a['J2-26'].cran.valeursGagnantes, a['J2-26'].curiosite.meilleure1, a['J2-26'].curiosite.meilleure2, a['J2-26'].passe], [[1, 2], 5, 15, false]);
+  // J2-03 : part de l'organisme 1, 96 et 94 sur 100, 5 extinctions par batterie
+  assert.deepEqual(['permutee', 'tournee'].map(v => { const b = a['J2-03'].batteries[v]; return [b.d13.k, b.parties, b.extinctions, b.d13.decision]; }), [[96, 100, 5, 'echoue'], [94, 100, 5, 'echoue']]);
+  // J2-07 : 20 paires identiques sur 20 dans chaque lieu, perte 0
+  assert.deepEqual(['detour', 'contact', 'lampe'].map(l => [a['J2-07'].lieux[l].identiques, a['J2-07'].lieux[l].perte === 0, a['J2-07'].lieux[l].passe]), [[20, true, false], [20, true, false], [20, true, false]]);
+  // J2-18 a, J2-19 a, J2-21, J2-23, J2-24, J2-02b (parties de l'expert, 4 lieux × 100)
+  assert.deepEqual([a['J2-18'].a.au300, a['J2-18'].a.structures, a['J2-18'].a.passe], [3377, 4872, false]);
+  assert.deepEqual([a['J2-19'].a.retours, a['J2-19'].a.troncsAnnonces, a['J2-19'].a.passe], [317, 1993, true]);
+  assert.deepEqual(['detour', 'contact', 'lampe'].map(l => Object.values(a['J2-21'].lieux[l]).map(x => x.atteintes)), [[58, 10, 3], [96, 13, 1], [3, 0, 0]]);
+  assert.equal(a['J2-21'].passe, false);
+  pres(a['J2-23'].rapport.moyenne, 0.585); assert.equal(a['J2-23'].passe, true);
+  pres(a['J2-24'].lieux.detour.moyenne, 0.674); pres(a['J2-24'].lieux.contact.moyenne, 0.294); pres(a['J2-24'].lieux.lampe.moyenne, 0.055);
+  assert.deepEqual(['detour', 'contact', 'lampe'].map(l => a['J2-24'].lieux[l].passe), [false, true, true]);
+  assert.deepEqual([a['J2-02b'].episodes, a['J2-02b'].figes, a['J2-02b'].passe], [7, 0, true]);
+  // J2-13, J2-15
+  assert.deepEqual([a['J2-13'].parties.length, a['J2-13'].passe], [9, true]);
+  pres(a['J2-15'].sansParade.moyenne, 0.358); pres(a['J2-15'].avecParade.moyenne, 0.0106, 5e-5);
+  assert.deepEqual([a['J2-15'].sansParade.n, a['J2-15'].avecParade.n, a['J2-15'].sansLampe, a['J2-15'].passe], [95, 98, 7, true]);
+  // J2-16, J2-18 b, J2-22, J2-17
+  pres(a['J2-16'].calme.ponts, 0.999); assert.deepEqual([a['J2-16'].franc.boucles, a['J2-16'].fort.boucles, a['J2-16'].passe], [0.01, 0.01, false]);
+  assert.deepEqual([a['J2-18b'].boucles, a['J2-18b'].medianeVie, a['J2-18b'].passe], [197, 330, false]);
+  pres(a['J2-22'].medianeDesGraines, 3.507); assert.equal(a['J2-22'].grainesAvecAlpha, 61);
+  pres(a['J2-17'].a.sansCoupe.gain, -0.306); pres(a['J2-17'].a.avecCoupes.gain, 0.520);
+  assert.deepEqual([a['J2-17'].b.moyennePlusLongueSuite, a['J2-17'].passe], [4.6, false]);
+  // J2-25 : aucune part à 95 % ; J2-27 (a) tenue par fidèle, fermentation et charognard ; (b) manquée par arythmie et fermentation
+  assert.deepEqual(Object.values(a['J2-25'].parReglage).map(x => x.tenus), [150, 111, 90, 109, 146, 117, 99, 141, 245]);
+  assert.equal(a['J2-25'].passe, false);
+  const al = a['J2-27'].alleles;
+  assert.deepEqual(Object.keys(al).filter(k => al[k].a), ['fidele', 'fermentation', 'charognard']);
+  assert.deepEqual(Object.keys(al).filter(k => !al[k].b), ['arythmie', 'fermentation']);
+  // J2-53 : « dévor » dans la page du Symbiote de la graine 1 ; J2-04 b, J2-12 a tenus ; J2-28 f manqué
+  assert.deepEqual([a['J2-53'].symbiote.avecDevor, a['J2-53'].predateur.avecEpargn, a['J2-53'].passe], [[1], [], false]);
+  assert.deepEqual([a['J2-04'].b.map(x => x.ecarts), a['J2-04'].passe], [[0, 0, 0], true]);
+  assert.deepEqual([a['J2-12'].a.boucles, a['J2-12'].a.naissancesDeuxArcs, a['J2-12'].a.naissances, a['J2-12'].passe], [0, 0, 3287, true]);
+  assert.equal(a['J2-28'].passe, false);
 });
