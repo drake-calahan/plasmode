@@ -388,7 +388,7 @@ function grouper(lignes) {
   for (const l of lignes) m.set(`${l.critere}|${l.lieu}|${l.variante}|${l.graine}`, l);
   return [...m.values()].sort((a, b) => a.graine - b.graine);
 }
-const de = (L, critere, lieu, variante) => L.filter(l => l.critere === critere && l.lieu === lieu && (variante === undefined || l.variante === variante));
+const de = (L, critere, lieu, variante) => L.filter(l => l.critere === critere && (lieu === undefined || l.lieu === lieu) && (variante === undefined || l.variante === variante));
 const heures = L => L.reduce((a, l) => a + (l.temps || 0), 0) / 3600;
 
 /**
