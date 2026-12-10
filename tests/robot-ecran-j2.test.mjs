@@ -101,3 +101,8 @@ test('I7 (90 c) : sans fantôme (une coupe qui ne croise aucune veine), le robot
   // le fantôme « aucun » trois lectures de suite (450 ms) : rien à confirmer
   assert.match(robot, /f\.statut === 'aucun'/);
 });
+
+test('I7 (90 c) : Traiter, sans feuille Traiter ouverte ni bouton à portée, passe par la feuille de la rivale touchée au cœur d\'Azur', () => {
+  const robot = readFileSync(new URL('../tools/banc/jalon2.mjs', import.meta.url), 'utf8');
+  assert.match(robot, /case 'traiter'[\s\S]{0,700}ouvrirFeuille\([^)]*f => f\.genre === 'rivale' && f\.org === c\.cible\)/);
+});
