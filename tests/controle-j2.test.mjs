@@ -395,6 +395,24 @@ test('décision 91 a, J2-60 (i) : le toucher sur une cellule du corps qui porte 
   assert.equal(b.etat().feuille, null); assert.deepEqual(b.soumis, []);
 });
 
+// Décision 91 a, J2-60 (i), suite (rejeu au conteneur, portrait, Le détour, tics 419 à 839 et 5 219 à 5 939) : à
+// l'échelle du portrait (3,3 px par cellule), le doigt bruité de 3 px tombe une fois sur deux sur une cellule du sol voisine
+// du corps, dans le disque du gisement visé ; la feuille du corps, seule candidate, s'y ouvrait au lieu de l'Appel. La
+// décision dit « la feuille du corps s'ouvrant par un toucher hors gisement » : sur le sol d'un gisement révélé, quand
+// seules tes structures sont candidates, le toucher donne l'Appel « gisement » lui aussi.
+test('décision 91 a, J2-60 (i) : sur une cellule du sol d\'un gisement révélé, au bord du corps, le toucher donne l\'Appel même quand la feuille du corps est seule candidate', () => {
+  const v = creerLecteur().lire(trameEveil({ ...MONDE, gisements: GIS_CORPS, j2: j2({}) })), W = v.W;
+  // (63, 51) : sol, dans le disque du gisement 5, à une cellule du Tronc (sa feuille est candidate)
+  assert.equal(v.proprio[51 * W + 63], 0, 'la cellule (63, 51) est du sol');
+  let b = banc({ monde: { gisements: GIS_CORPS } });
+  b.toucher(b.ecran(63, 51));
+  assert.deepEqual(b.soumis, [{ type: 'appeler', x: 63, y: 51, typeAppel: 'gisement' }]); assert.equal(b.etat().feuille, null);
+  // hors du gisement, au bord du corps : la feuille du corps, comme avant
+  b = banc({ monde: { gisements: GIS_CORPS } });
+  b.toucher(b.ecran(58, 51));
+  assert.deepEqual(b.soumis, []); assert.equal(b.etat().feuille?.genre, 'structure');
+});
+
 test('décision 91 a, J2-60 (ii) : Lame armée, un tracé qui ne croise aucune veine mais passe à moins de P.rayonCoupe d\'une cellule d\'Azur ouvre le fantôme de sa coupe, cible Azur ; au-delà, la Lame se désarme sans coupe', () => {
   assert.equal(CONTROLE.RAYON_COUPE, SCALAIRES.rayonCoupe[0], 'le rayon de coupe du joueur (parametres.js)');
   // x = 83 : à 1 cellule de la rangée d'Azur (x 70 à 82, y 60 et 61), sans la croiser
