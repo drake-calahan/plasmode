@@ -98,3 +98,14 @@ if E('F3'):
     for g in j['gisements']:
         if g['numero'] == 3: g['x'] = X; g['y'] = Y
     json.dump(j, open(q, 'w'), ensure_ascii=False, indent=2)
+# F3R=rayon,parCellule : F3 plus large ; TN=n : l'objectif tenir demande n cellules reliées sur le gisement (au lieu de 8).
+if E('F3R'):
+    import json
+    R_, PC = map(int, E('F3R').split(','))
+    q = d + '/logique/lieux/lampe.json'; j = json.load(open(q))
+    for g in j['gisements']:
+        if g['numero'] == 3: g['rayon'] = R_; g['parCellule'] = PC
+    json.dump(j, open(q, 'w'), ensure_ascii=False, indent=2)
+if E('TN'):
+    sub(d + '/logique/lieux/objectifs.js', "    if (monde.travail.lieuTenu[o.gisement + 1] !== 0) { issue = 1; progres = 1000; }",
+        "    if (monde.travail.lieuTenu[o.gisement + 1] !== 0 && monde.travail.lieuCompte[o.gisement + 1] >= %s) { issue = 1; progres = 1000; }" % E('TN'))
