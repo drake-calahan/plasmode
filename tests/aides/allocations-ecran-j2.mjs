@@ -36,8 +36,11 @@ const ecran = creerEcranJ2({ document, hud: hud.racine, controle, actions: { pro
 hud.disposer(823, 707);
 const d = ecran.disposer(823, 707);
 redimensionner(camera, 823, 707, d.marges); poserBoite(camera, { cx: vue.W / 2, cy: vue.H / 2, rayon: vue.W / 2 - 2 });
-// la toile muette : un contexte dont les méthodes ne font rien (le contexte factice de dom.mjs note ses appels)
-const muet = new Proxy({}, { get: (c, n) => (n in c ? c[n] : () => {}), set: (c, n, v) => { c[n] = v; return true; } });
+// la toile muette : un contexte dont les méthodes ne font rien (le contexte factice de dom.mjs note ses appels ; un Proxy
+// ferait une fonction neuve à chaque lecture, que la mesure compterait)
+const rien = () => {};
+const muet = { setTransform: rien, clearRect: rien, fillRect: rien, beginPath: rien, arc: rien, fill: rien, stroke: rien, moveTo: rien,
+  lineTo: rien, setLineDash: rien, fillText: rien, fillStyle: '', strokeStyle: '', lineWidth: 1, font: '', textAlign: '', textBaseline: '' };
 const chercher = (e, role) => { for (const c of e.children ?? []) { if (c.getAttribute && c.getAttribute('data-role') === role) return c; const r = chercher(c, role); if (r) return r; } return null; };
 chercher(hud.racine, 'couches-j2').contexte = muet;
 
@@ -52,7 +55,10 @@ const m = {
 const etat = { feuille: null, question: null, loupe: null, lentille: 0, pause: false };
 const options = { solidite: 2, carteResultat: null };
 
-for (let k = 0; k < 500; k++) ecran.image(m, vue, camera, etat, options);   // chauffe
+// chauffe : 5 000 redessins (une minute et demie de page à 60 images par seconde) ; à 500, les fonctions des couches
+// (lentilles.js, camera.js) appelées deux fois par redessin tournaient encore sans être compilées, et leurs nombres
+// en boîte comptaient pour 280 octets par redessin
+for (let k = 0; k < 5000; k++) ecran.image(m, vue, camera, etat, options);
 let ramassages = 0;
 const obs = new PerformanceObserver(l => { ramassages += l.getEntries().length; });
 obs.observe({ entryTypes: ['gc'] });
