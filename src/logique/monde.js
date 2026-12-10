@@ -576,10 +576,10 @@ function copierRacine(copieurs, rang, dst, src) {
 
 /**
  * Copie l'état déclaré du monde `src` dans le monde `dst`, de même maille et de mêmes organismes, en place : les champs
- * par .set(), l'état simple valeur par valeur dans ses objets (jumelle du J2 : cahier du jalon 2, § 3.3, copierDans). La
- * file d'attente est copiée, le journal et les événements de dst sont vidés, puis les fonctions d'après copie tournent
- * (apresCopie : caches et files de travail ; celles d'après restauration, qui remettent l'état en forme, n'ont rien à
- * faire sur un état déjà en forme). Rend dst.
+ * par .set(), l'état simple valeur par valeur dans ses objets (jumelle du J2 : cahier du jalon 2, § 3.3, copierDans), le
+ * travail gardé (travailGarde) par .set() aussi. La file d'attente est copiée, le journal et les événements de dst sont
+ * vidés, puis les fonctions d'après copie tournent (apresCopie : caches et files de travail ; celles d'après
+ * restauration, qui remettent l'état en forme, n'ont rien à faire sur un état déjà en forme). Rend dst.
  */
 export function copierMondeDans(dst, src) {
   if (dst.L !== src.L || dst.H !== src.H || dst.K !== src.K || dst.organismes.length !== src.organismes.length) throw new Error('monde : copie vers un monde d\'une autre maille');
@@ -602,6 +602,12 @@ export function copierMondeDans(dst, src) {
     for (let c = 0; c < co.length; c++) o[co[c].nom].set(q[co[c].nom]);
   }
   dst.attente = copierDansValeur(dst.attente, src.attente); dst.journal.length = 0; dst.evenements.length = 0;
+  // le travail gardé (travailGarde : sK), que le tic suivant lit (décision 91 a)
+  const g = dst.gardes;
+  for (let a = 0; a < g.length; a++) {
+    const x = dst.travail[g[a]], y = src.travail[g[a]];
+    if (Array.isArray(x)) for (let k = 0; k < x.length; k++) x[k].set(y[k]); else x.set(y);
+  }
   suivreFile(dst);
   const f = dst.copies; for (let a = 0; a < f.length; a++) f[a](dst);
   return dst;
