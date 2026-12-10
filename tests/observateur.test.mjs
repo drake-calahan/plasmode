@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { mondeDessin, veine, grain, coeur, passer, vivant } from './aides-structures.mjs';
 import { harnaisPrises } from './aides.mjs';
 import {
-  configurerObservateur, effetsDates, accumuler, finDeRonde, octant, facteurLampe, lireAccumulateurs, OBSERVATEUR,
+  configurerObservateur, effetsDates, accumuler, finDeRonde, octant, facteurLampe, facteurAbsorption, lireAccumulateurs, OBSERVATEUR,
 } from '../src/logique/observateur.js';
 import { sceneReference, creerJoueurIntentions } from '../src/logique/scenes.js';
 import { avancer, soumettre, matiere, empreinteMonde, instantane, restaurer, copierMondeDans, arete, VX, VY } from '../src/logique/monde.js';
@@ -86,6 +86,11 @@ test('observateur : configuration (Vigilance de départ, plafond, fin de ronde) 
     { ...LAMPE, plafond: -1 },
     { ...LAMPE, lampe: { fu10: 0, duree: 600, octants: 2 } },
     { ...LAMPE, lampe: { fu10: 40, duree: 600, octants: 3 } },
+    // décision 88 : absorption10 entier de 0 à 10 ; abri { x, y, rayon } entiers, rayon ≥ 1
+    { ...LAMPE, lampe: { fu10: 40, duree: 600, octants: 2, absorption10: 11 } },
+    { ...LAMPE, lampe: { fu10: 40, duree: 600, octants: 2, absorption10: 0.5 } },
+    { ...LAMPE, lampe: { fu10: 40, duree: 600, octants: 2, abri: { x: 3, y: 4, rayon: 0 } } },
+    { ...LAMPE, lampe: { fu10: 40, duree: 600, octants: 2, abri: { x: 3, y: 4 } } },
   ]) assert.throws(() => configurerObservateur(mondeDessin().monde, faux, {}), RangeError, JSON.stringify(faux));
   // un lieu sans observateur : rien n'est configuré, l'état reste à sa valeur de chargement
   const f = mondeDessin(), avant = empreinteMonde(f.monde);
@@ -391,6 +396,50 @@ test('J2-14 (a) : laborantin pas à pas — octants de plus grande extraction ; 
   n.tic = 3599; effetsDates(n); accumuler(n); finDeRonde(n);
   assert.equal(ob(n).points, 5); assert.equal(ob(m).points, 5, 'mêmes points avec et sans l\'intervention');
   assert.ok(Array.from(n.lampe).every(v => v === 0)); assert.equal(evts(n, 'intervention').length, 0);
+});
+
+// Décision 88 (a) : la paire d'octants annoncée suit l'extraction de la ronde en cours jusqu'à la chute (centre : le cœur
+// de l'annonce) ; sous la lampe, la cellule n'absorbe plus (absorption10/10, 0 à La lampe) ; la lampe ne tombe pas sur les
+// cellules de la paillasse (abri, disque de rayon donné). Sans extraction dans la ronde, la paire de l'annonce reste.
+test('décision 88 (a) : la lampe vivante — la paire annoncée suit l\'extraction de la ronde en cours, l\'absorption coupée dessous, la paillasse épargnée', () => {
+  const d = dessinBloc(480), m = d.monde, org = d.org, H = org.etat.coeurs[0].cellule, [hx, hy] = xy(m, H);
+  const L88 = { ...LAMPE, lampe: { fu10: 40, duree: 600, octants: 2, absorption10: 0, abri: { x: hx, y: hy - 7, rayon: 2 } } };
+  configurerObservateur(m, L88, { vigilanceDepart: 8, refLieu: 2000 });
+  // ronde 1 : extraction aux octants 1 et 2, comme au pas à pas : la paire (1, 2) est annoncée
+  const ronde1 = [[2, 3, 5], [-1, 4, 4], [3, -1, 8]].map(([dx, dy, q]) => [indice(m, hx + dx, hy + dy), q]);
+  for (const [i, q] of ronde1) m.reserve[0][i] = q;
+  m.tic = 1500; effetsDates(m); for (const [i, q] of ronde1) m.reserve[0][i] -= q; accumuler(m);
+  m.tic = 1799; effetsDates(m); accumuler(m); finDeRonde(m);
+  const a = annoncesPleines(m).find(x => x.tAnnonce === 1799);
+  assert.equal(a.cible, (1 << 1) | (1 << 2));
+  // ronde 2 sans extraction jusqu'au tic 2 500 : la paire reste
+  for (m.tic = 1800; m.tic < 2500; m.tic++) { effetsDates(m); accumuler(m); }
+  assert.equal(a.cible, (1 << 1) | (1 << 2), 'sans extraction dans la ronde, la paire de l\'annonce reste');
+  // au tic 2 500, l'extraction de la ronde passe aux octants 5 (dx −1, dy −4) et 6 (dx 1, dy −4) : la paire la suit
+  const ronde2 = [[-1, -4, 6], [1, -4, 5]].map(([dx, dy, q]) => [indice(m, hx + dx, hy + dy), q]);
+  assert.deepEqual(ronde2.map(([i]) => octant(i % m.L - hx, ((i / m.L) | 0) - hy)), [5, 6]);
+  for (const [i, q] of ronde2) m.reserve[0][i] = q;
+  effetsDates(m); for (const [i, q] of ronde2) m.reserve[0][i] -= q; accumuler(m);
+  assert.equal(a.cible, (1 << 5) | (1 << 6), 'la paire suit l\'extraction de la ronde en cours');
+  assert.deepEqual([a.cx, a.cy], [hx, hy], 'centre : le cœur de l\'annonce');
+  for (m.tic = 2501; m.tic < 3599; m.tic++) { effetsDates(m); accumuler(m); }
+  effetsDates(m); accumuler(m); finDeRonde(m);
+  // la chute : les cellules du joueur des octants 5 et 6, hors de la paillasse
+  const sous = [], abri = [], hors = [];
+  for (let k = 0; k < org.n; k++) {
+    const i = org.liste[k], [x, y] = xy(m, i), o = octant(x - hx, y - hy), dA = (x - hx) ** 2 + (y - (hy - 7)) ** 2;
+    if (o !== 5 && o !== 6) hors.push(i); else if (dA <= 4) abri.push(i); else sous.push(i);
+  }
+  assert.ok(sous.length > 20 && abri.length >= 9 && hors.length > 20, `${sous.length} ${abri.length} ${hors.length}`);
+  for (const i of sous) { assert.equal(facteurLampe(m, i), 4); assert.equal(facteurAbsorption(m, i), 0, 'pas d\'absorption sous la lampe'); }
+  for (const i of abri) { assert.equal(facteurLampe(m, i), 1, 'la paillasse est à l\'abri'); assert.equal(facteurAbsorption(m, i), 1); }
+  for (const i of hors) { assert.equal(facteurLampe(m, i), 1); assert.equal(facteurAbsorption(m, i), 1); }
+  assert.equal(evts(m, 'intervention').at(-1).cellules, sous.length);
+  // absorption10 absent : 10 (la lampe d'avant la décision 88 n'ôtait rien à l'absorption)
+  const e = dessinBloc(480), n = e.monde;
+  configurerObservateur(n, LAMPE, { vigilanceDepart: 8, refLieu: 2000 });
+  n.lampe[e.org.liste[0]] = 40;
+  assert.equal(facteurAbsorption(n, e.org.liste[0]), 1);
 });
 
 // ---------------------------------------------------------------------------------------------- parties jouées

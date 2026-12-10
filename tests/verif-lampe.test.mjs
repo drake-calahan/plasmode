@@ -19,7 +19,8 @@ import { jouerScripte } from '../tools/automates/scriptes.mjs';
 import * as V from '../tools/verif-lampe.mjs';
 
 const lampe = () => JSON.parse(readFileSync(new URL('../src/logique/lieux/lampe.json', import.meta.url), 'utf8'));
-const BASE = { richesse10: 15, pasQuantite: 0, richesseF6: 20, place: [10, 43], dureeLampe: 600 };
+// (décision 88 a : la durée de la lampe de lampe.json passe à 720 tics ; avant, « dureeLampe: 600 »)
+const BASE = { richesse10: 15, pasQuantite: 0, richesseF6: 20, place: [10, 43], dureeLampe: 720 };
 const gis = (d, n) => d.gisements.find(g => g.numero === n);
 
 // ------------------------------------------------------------------------------------------------- données d'un essai
@@ -29,21 +30,26 @@ test('données d\'un essai : la base est celle de lampe.json ; richesse, quantit
   const l = lampe(), b = V.donneesEssai(l, BASE);
   assert.deepEqual(b, l, 'la base rend lampe.json tel quel');
   assert.notEqual(b, l, 'une copie');
-  const d = V.donneesEssai(l, { ...BASE, richesse10: 12, pasQuantite: 2, richesseF6: 23, place: [7, 44], dureeLampe: 720 });
+  // (décision 88 a : la durée essayée est 780, la base étant 720 ; avant, « dureeLampe: 720 » sur la base 600)
+  const d = V.donneesEssai(l, { ...BASE, richesse10: 12, pasQuantite: 2, richesseF6: 23, place: [7, 44], dureeLampe: 780 });
   for (const n of [1, 2, 4, 5]) assert.equal(gis(d, n).richesse10, 12, `richesse de F${n}`);
   assert.equal(gis(d, 1).parCellule, 55 * 0.8); assert.equal(gis(d, 2).parCellule, 55 * 0.8);
   assert.equal(gis(d, 4).parCellule, 7 * 0.8); assert.equal(gis(d, 5).parCellule, 7 * 0.8);
   for (const n of [0, 3]) assert.deepEqual(gis(d, n), gis(l, n), `F${n} ne change pas`);
   const f6 = gis(d, 6);
   assert.deepEqual([f6.x, f6.y, f6.richesse10, f6.parCellule, f6.sansTache, f6.rayon], [7, 44, 23, 108, true, 2]);
-  assert.equal(d.observateur.lampe.duree, 720); assert.equal(d.observateur.lampe.fu10, 40);
+  assert.equal(d.observateur.lampe.duree, 780); assert.equal(d.observateur.lampe.fu10, 40);
+  // décision 88 (c) : l'objectif ne se gagne qu'après la première lampe ; « apres » suit la durée essayée
+  assert.equal(l.objectif.apres, 4320); assert.equal(d.objectif.apres, 4380);
+  assert.equal(V.donneesEssai(l, { ...BASE, dureeLampe: 600 }).objectif.apres, 4200);
   assert.deepEqual(l, lampe(), 'les données de départ ne sont pas touchées');
   // quantité à 60 % : 429 S pour F1 et F2 (13 cellules), comme le § 4.5
   const q = V.donneesEssai(l, { ...BASE, pasQuantite: 4 });
   assert.equal(Math.round(gis(q, 1).parCellule * 13), 429);
   // hors des bornes des décisions 25, 28 et 29
   for (const faux of [{ richesse10: 16 }, { richesse10: 7 }, { richesse10: 14.5 }, { pasQuantite: 5 }, { pasQuantite: -1 },
-    { richesseF6: 19 }, { richesseF6: 26 }, { place: [22, 88] }, { place: [10, 38] }, { dureeLampe: 630 }, { dureeLampe: 900 }]) {
+    // (décision 88 a : la Vigilance part de 720 ; avant, « { dureeLampe: 900 } » sortait des 4 pas autour de 600)
+    { richesseF6: 19 }, { richesseF6: 26 }, { place: [22, 88] }, { place: [10, 38] }, { dureeLampe: 630 }, { dureeLampe: 1020 }, { dureeLampe: 420 }]) {
     assert.throws(() => V.donneesEssai(l, { ...BASE, ...faux }), RangeError, JSON.stringify(faux));
   }
 });
@@ -85,7 +91,10 @@ function essai(change = () => ({})) {
   const L = [];
   for (let g = 1; g <= 20; g++) {
     const o = (v, base) => ({ ...base, ...change(v, g) });
-    L.push(ligne('complet', g, o('complet', { ticGagne: 5000, tenu: 2500, etape4: 4199, j215: { cout: 0.1 } })));
+    // (décision 88 b : J2-15 se lit sur le Scripté sans parade ; le Scripté complet porte le coût avec sa parade ; avant,
+    // « j215: { cout: 0.1 } » sur la ligne complet, et pas de ligne sansParade)
+    L.push(ligne('complet', g, o('complet', { ticGagne: 5000, tenu: 2500, etape4: 4199, j215: { cout: 0.07 } })));
+    L.push(ligne('sansParade', g, o('sansParade', { ticGagne: 5000, j215: { cout: 0.1 } })));
     L.push(ligne('force0', g, o('force0', { ticGagne: null })));
     L.push(ligne('avance0', g, o('avance0', { ticGagne: 5500 })));
     L.push(ligne('avance5400', g, o('avance5400', { ticGagne: null })));
@@ -100,7 +109,10 @@ test('verdict : les cinq lignes tiennent sur un essai fabriqué ; il faut les 20
   assert.deepEqual(v.tient, { j233: true, j215: true, j238: true, avance0: true, avance5400: true, a: true, b: true, c: true });
   assert.deepEqual(v.manques, []);
   assert.equal(v.j215.moyenne, 0.1); assert.equal(v.j215.sansLampe, 0);
+  // décision 88 (b) : le coût de la lampe avec la parade, publié (moyenne du Scripté complet, rapport aux sans parade)
+  assert.equal(v.detail.parade.avec, 0.07); assert.equal(v.detail.parade.sans, 0.1); assert.ok(Math.abs(v.detail.parade.rapport - 0.7) < 1e-12);
   assert.throws(() => V.verdictLampe(essai().filter(l => !(l.variante === 'prive' && l.graine === 20))), RangeError);
+  assert.throws(() => V.verdictLampe(essai().filter(l => l.variante !== 'sansParade')), RangeError, 'les six lignes');
   assert.throws(() => V.verdictLampe([...essai(), ligne('complet', 3)]), RangeError);
 });
 
@@ -132,16 +144,17 @@ test('verdict : seuils de chaque ligne, aux bornes (16, 18 graines, 6 000 tics, 
   assert.equal(tient((v, g) => v === 'prive' && g <= 2 ? { dist: 12 } : {}).c, true);
   assert.equal(tient((v, g) => v === 'prive' && g <= 3 ? { dist: 12 } : {}).c, false);
   assert.equal(tient((v, g) => v === 'prive' && g <= 3 ? { dist: 12.2 } : {}).c, true);
-  // J2-15 : moyenne dans [8 %, 12 %] sur les graines à lampe ; au plus 2 graines sans lampe
-  assert.equal(tient((v, g) => v === 'complet' ? { j215: { cout: g <= 10 ? 0.06 : 0.1 } } : {}).j215, true, 'moyenne 8 %');
-  assert.equal(tient((v, g) => v === 'complet' ? { j215: { cout: g <= 10 ? 0.06 : 0.0999 } } : {}).j215, false);
-  assert.equal(tient((v, g) => v === 'complet' ? { j215: { cout: 0.121 } } : {}).j215, false);
-  assert.equal(tient((v, g) => v === 'complet' && g <= 2 ? { j215: null } : {}).j215, true);
-  const v3 = V.verdictLampe(essai((v, g) => v === 'complet' && g <= 3 ? { j215: null } : {}));
+  // J2-15 : moyenne dans [8 %, 12 %] sur les graines à lampe ; au plus 2 graines sans lampe (décision 88 b : lue sur la
+  // ligne sansParade ; avant, « v === 'complet' »)
+  assert.equal(tient((v, g) => v === 'sansParade' ? { j215: { cout: g <= 10 ? 0.06 : 0.1 } } : {}).j215, true, 'moyenne 8 %');
+  assert.equal(tient((v, g) => v === 'sansParade' ? { j215: { cout: g <= 10 ? 0.06 : 0.0999 } } : {}).j215, false);
+  assert.equal(tient((v, g) => v === 'sansParade' ? { j215: { cout: 0.121 } } : {}).j215, false);
+  assert.equal(tient((v, g) => v === 'sansParade' && g <= 2 ? { j215: null } : {}).j215, true);
+  const v3 = V.verdictLampe(essai((v, g) => v === 'sansParade' && g <= 3 ? { j215: null } : {}));
   assert.equal(v3.tient.j215, false); assert.equal(v3.j215.sansLampe, 3); assert.equal(v3.j215.cause, 'sansLampe');
-  assert.equal(V.verdictLampe(essai((v) => v === 'complet' ? { j215: { cout: 0.05 } } : {})).j215.cause, 'bas');
-  assert.equal(V.verdictLampe(essai((v) => v === 'complet' ? { j215: { cout: 0.2 } } : {})).j215.cause, 'haut');
-  assert.equal(V.verdictLampe(essai((v) => v === 'complet' ? { j215: null } : {})).j215.cause, 'sansLampe');
+  assert.equal(V.verdictLampe(essai((v) => v === 'sansParade' ? { j215: { cout: 0.05 } } : {})).j215.cause, 'bas');
+  assert.equal(V.verdictLampe(essai((v) => v === 'sansParade' ? { j215: { cout: 0.2 } } : {})).j215.cause, 'haut');
+  assert.equal(V.verdictLampe(essai((v) => v === 'sansParade' ? { j215: null } : {})).j215.cause, 'sansLampe');
   const m = V.verdictLampe(essai((v, g) => v === 'force0' ? { ticGagne: 5000 } : v === 'complet' && g === 1 ? { ticGagne: 6100 } : {}));
   assert.deepEqual(m.manques.sort(), ['J2-38', 'a']);
 });
@@ -237,10 +250,11 @@ test('leviers : (b) qui manque, seule ou avec J2-38 ou (c), là où la hausse m�
 
 test('leviers : J2-15 seule → Vigilance (durée ± 60 tics, au plus 4 pas) ; avec une autre ligne, les leviers de l\'autre', () => {
   const bas = V.prochainEssai([ess({}, ['j215'], { moyenne: 0.05, sansLampe: 0, cause: 'bas' })]);
-  assert.equal(bas.levier, 'vigilance'); assert.deepEqual(bas.donnees, { ...BASE, dureeLampe: 660 });
+  // (décision 88 a : la base à 720 ; avant, 660 et 540 autour de 600, quatre pas de 600 à 840)
+  assert.equal(bas.levier, 'vigilance'); assert.deepEqual(bas.donnees, { ...BASE, dureeLampe: 780 });
   const haut = V.prochainEssai([ess({}, ['j215'], { moyenne: 0.2, sansLampe: 0, cause: 'haut' })]);
-  assert.deepEqual(haut.donnees, { ...BASE, dureeLampe: 540 });
-  const quatre = [600, 660, 720, 780, 840].map(d => ess({ dureeLampe: d }, ['j215'], { moyenne: 0.05, sansLampe: 0, cause: 'bas' }));
+  assert.deepEqual(haut.donnees, { ...BASE, dureeLampe: 660 });
+  const quatre = [720, 780, 840, 900, 960].map(d => ess({ dureeLampe: d }, ['j215'], { moyenne: 0.05, sansLampe: 0, cause: 'bas' }));
   assert.equal(V.prochainEssai(quatre).action, 'echec');
   // trop de graines sans lampe : la durée n'y peut rien → directeur
   assert.equal(V.prochainEssai([ess({}, ['j215'], { moyenne: 0.1, sansLampe: 5, cause: 'sansLampe' })]).action, 'directeur');
@@ -323,6 +337,8 @@ test('partie jouée : le Scripté complet de l\'outil joue la partie du Scripté
   assert.equal(f.curiositeFin, 0);
   assert.equal(a.curiositeFin, 1);
   assert.throws(() => V.jouerLampe({ graine: 1, variante: 'autre', duree: 10 }), RangeError);
+  // décision 88 (b) : le Scripté sans parade (J2-15)
+  assert.deepEqual(V.VARIANTES.sansParade, { automate: 'scripte', options: { parade: false } });
   assert.throws(() => V.jouerLampe({ graine: 0, variante: 'complet', duree: 10 }), RangeError);
 });
 
@@ -373,6 +389,9 @@ test('J2-15 : branche restaurée au tic d\'application, sans intervention, même
   // la branche est déterministe
   const r2 = V.jouerLampe({ graine: 1, variante: 'complet', lieu: l, duree: 3800, fenetre: 120 });
   assert.deepEqual(r2.j215, r.j215);
+  // décision 88 (b) : la branche est jouée aussi pour le Scripté sans parade
+  const s = V.jouerLampe({ graine: 1, variante: 'sansParade', lieu: l, duree: 3800, fenetre: 120 });
+  assert.ok(s.j215 !== null && s.j215.fenetre === 120 && s.tics >= s.j215.tEffet + 120, JSON.stringify(s.j215));
 });
 
 // Refondé à la décision 83 (a, b) : l'ancienne forme jouait la graine 9 (« graine: 9, variante: 'complet', duree: 4400 ») ;
@@ -381,8 +400,12 @@ test('J2-15 : branche restaurée au tic d\'application, sans intervention, même
 // Refondé de nouveau à la décision 84 (a) : la forme d'avant jouait les données du dépôt (« V.jouerLampe({ graine: 6, variante:
 // 'complet', duree: 4400 }) ») ; avec F3 en (57, 80), le Scripté complet ne tient F6 sur aucune des graines 1 à 20. La
 // propriété est celle de l'outil, non des données : l'essai joue la graine 6 sur les données d'avant, F3 en (57, 100).
-test('partie jouée : F6 révélé au joueur au tic de son gisementRevele (numéro 6 du lieu), avant d\'être tenu (graine 6, F3 en (57, 100))', () => {
-  const l = V.lieuLampe(); l.gisements[3].y = 100;
+// Refondé de nouveau à la décision 88 (b) : la forme d'avant (« l.gisements[3].y = 100 » seul) ne tient plus F6 avant 4 400 :
+// l'étape 4 se joue désormais à la première annonce de lampe (tic 1 799) et le Scripté part vers F3. L'essai retire la
+// lampe de la partie (vigilanceDepart 0 : aucune annonce avant 4 400), le Scripté joue alors comme avant (F6 révélé à
+// 3 186, tenu à 4 399).
+test('partie jouée : F6 révélé au joueur au tic de son gisementRevele (numéro 6 du lieu), avant d\'être tenu (graine 6, F3 en (57, 100), sans lampe)', () => {
+  const l = V.lieuLampe(); l.gisements[3].y = 100; l.vigilanceDepart = 0;
   const a = V.jouerLampe({ graine: 6, variante: 'complet', duree: 4400, lieu: l });
   assert.ok(a.f6.ticTenu >= 0, `F6 tenu (${a.f6.ticTenu})`);
   assert.ok(a.f6.ticRevele >= 0 && a.f6.ticRevele <= a.f6.ticTenu, `révélé (${a.f6.ticRevele}) avant d'être tenu (${a.f6.ticTenu})`);

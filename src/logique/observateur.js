@@ -44,6 +44,14 @@ export function octant(dx, dy) {
   return -dy > dx ? 6 : 7;
 }
 
+/**
+ * Point d'appel facteurAbsorption (transport.js ; décision 88 a) : absorption10/10 sur une cellule éclairée (0 à La lampe :
+ * sous la lampe, la cellule n'absorbe plus), 1 ailleurs.
+ */
+export function facteurAbsorption(monde, i) {
+  return monde.lampe[i] === 0 ? 1 : monde.etatJ2.observateur.absorption10 / 10;
+}
+
 /** Point d'appel facteurEntretien (tissu.js), part de la lampe : fu = fu10/10 sur une cellule éclairée, 1 ailleurs. */
 export function facteurLampe(monde, i) {
   const l = monde.lampe[i];
@@ -88,7 +96,7 @@ export function configurerObservateur(monde, donnees, { vigilanceDepart = 0, ref
   if (!entier(vigilanceDepart) || vigilanceDepart < 0) refuser(`vigilanceDepart ${vigilanceDepart}`);
   if (!entier(refLieu) || refLieu < 1) refuser(`refLieu ${refLieu}`);
   const O = monde.etatJ2.observateur;
-  let genre, tAnnonces = [], tPrelevements = [], cellules = 0, plafond = 0, seuilNiveau = 1, fu10 = 0, duree = 0;
+  let genre, tAnnonces = [], tPrelevements = [], cellules = 0, plafond = 0, seuilNiveau = 1, fu10 = 0, duree = 0, absorption10 = 10, abriX = -1, abriY = -1, abriR = 0;
   if (d.type === 'scalpel') {
     genre = 1;
     if (!Array.isArray(d.annonces) || !Array.isArray(d.prelevements) || d.annonces.length === 0 || d.annonces.length !== d.prelevements.length) refuser('annonces et prélèvements, deux listes de même longueur');
@@ -107,11 +115,17 @@ export function configurerObservateur(monde, donnees, { vigilanceDepart = 0, ref
     if (!l || !entier(l.fu10) || l.fu10 < 1 || l.fu10 > 255) refuser(`lampe.fu10 ${l && l.fu10}`);
     if (!entier(l.duree) || l.duree < 1 || l.duree >= OBSERVATEUR.ronde) refuser(`lampe.duree ${l.duree}`);
     if (l.octants !== 2) refuser(`lampe.octants ${l.octants} (une paire d'octants voisins)`);
+    // décision 88 (a) : absorption10 (0 à 10 ; 10, rien n'est ôté, si absent) ; abri, la paillasse où la lampe ne tombe pas
+    if (l.absorption10 !== undefined && (!entier(l.absorption10) || l.absorption10 < 0 || l.absorption10 > 10)) refuser(`lampe.absorption10 ${l.absorption10} (un entier de 0 à 10)`);
+    const ab = l.abri;
+    if (ab !== undefined && (!ab || !entier(ab.x) || !entier(ab.y) || !entier(ab.rayon) || ab.rayon < 1)) refuser(`lampe.abri ${JSON.stringify(ab)} ({ x, y, rayon } entiers, rayon ≥ 1)`);
     plafond = d.plafond; seuilNiveau = d.seuilNiveau; fu10 = l.fu10; duree = l.duree;
+    if (l.absorption10 !== undefined) absorption10 = l.absorption10;
+    if (ab !== undefined) { abriX = ab.x; abriY = ab.y; abriR = ab.rayon; }
   } else refuser(`type « ${d.type} »`);
   O.points = vigilanceDepart; O.niveau = 0; O.plafond = plafond; O.finRonde = OBSERVATEUR.ronde - 1; O.vigilanceDepart = vigilanceDepart;
   O.genre = genre; O.tAnnonces = tAnnonces; O.tPrelevements = tPrelevements; O.cellules = cellules; O.seuilNiveau = seuilNiveau;
-  O.fu10 = fu10; O.duree = duree; O.refLieu = refLieu; O.sansIntervention = sansIntervention ? 1 : 0;
+  O.fu10 = fu10; O.duree = duree; O.absorption10 = absorption10; O.abriX = abriX; O.abriY = abriY; O.abriR = abriR; O.refLieu = refLieu; O.sansIntervention = sansIntervention ? 1 : 0;
   const L = OBSERVATEUR.lignes, G = monde.etat.gisements.length + 1;
   O.accumulateurs = {
     sType: entiers(L, -1), sNum: entiers(L, -1), sSomme: doubles(L), gisements: doubles(G), octants: doubles(8),
@@ -243,6 +257,14 @@ export function accumuler(monde) {
       if (c >= 0) { const o = octant(i % L - cx, ((i / L) | 0) - cy); Oc[o] += d; }
     }
     A.extraction[0] += total;
+    // décision 88 (a) : la paire d'octants d'une lampe annoncée suit l'extraction de la ronde en cours jusqu'à la chute
+    // (la paire de plus grande extraction, comme à l'annonce ; sans extraction dans la ronde, la paire reste)
+    if (O.genre === 2) {
+      let o0 = 0, bs = -1;
+      for (let o = 0; o < 8; o++) { const s2 = Oc[o] + Oc[(o + 1) & 7]; if (s2 > bs) { bs = s2; o0 = o; } }
+      const An = O.annonces;
+      if (bs > 0) for (let r = 0; r < An.length; r++) { const a = An[r]; if (a.genre === 2 && a.etat === 0) a.cible = (1 << o0) | (1 << ((o0 + 1) & 7)); }
+    }
   }
   // 2. Σ|Qm| de chaque Pont et Tronc suivi (visible) du joueur, sur les arêtes entre deux cellules de son empreinte
   const Pi = org.structPistes; if (Pi === undefined) return;
@@ -392,9 +414,12 @@ function laborantin(monde, O, org, tic) {
     if (a.genre !== 2 || a.etat !== 0 || a.tEffet !== tic) continue;
     a.etat = 1;
     if (O.sansIntervention === 1) continue;
-    const lampe = monde.lampe, liste = org.liste, fu = O.fu10; let n = 0;
+    const lampe = monde.lampe, liste = org.liste, fu = O.fu10, ax = O.abriX, ay = O.abriY, r2 = O.abriR * O.abriR; let n = 0;
     for (let k = 0; k < org.n; k++) {
-      const i = liste[k], o = octant(i % L - a.cx, ((i / L) | 0) - a.cy);
+      const i = liste[k], x = i % L, y = (i / L) | 0, o = octant(x - a.cx, y - a.cy);
+      // (décision 88 a : la paillasse, disque de l'abri, reste dans l'ombre ; sans abri, r2 = 0 et ax = −1 : aucune cellule)
+      const dx = x - ax, dy = y - ay;
+      if (ax >= 0 && dx * dx + dy * dy <= r2) continue;
       if ((a.cible >> o) & 1) { lampe[i] = fu; n++; }
     }
     publier(monde, 'intervention', { genre: 2, cellules: n, matiere: 0 });

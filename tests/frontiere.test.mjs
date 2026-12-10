@@ -557,8 +557,10 @@ test('souches (J2, § 3.11) : chaque souche rend sa valeur neutre, et les points
   // points d'appel (§ 3.11) : posés une fois, gelés, de valeur neutre
   const A = monde.appels;
   assert.ok(Object.isFrozen(A), 'monde.appels est gelé après installerRegles');
-  assert.deepEqual(Object.keys(A).sort(), ['arbitrageNaissance', 'bordFige', 'bornesVeines', 'demandeContact', 'departOnde', 'facteurEntretien',
-    'fonteRendre', 'masqueDescente', 'naissancePermise', 'parametresCellule', 'pointsPointe', 'solDe', 'versementPoussee'].sort());
+  // (décision 88 a : facteurAbsorption, transport.js ; avant, la liste n'avait pas ce point d'appel)
+  assert.deepEqual(Object.keys(A).sort(), ['arbitrageNaissance', 'bordFige', 'bornesVeines', 'demandeContact', 'departOnde', 'facteurAbsorption',
+    'facteurEntretien', 'fonteRendre', 'masqueDescente', 'naissancePermise', 'parametresCellule', 'pointsPointe', 'solDe', 'versementPoussee'].sort());
+  assert.equal(A.facteurAbsorption(monde, 0), 1, 'facteurAbsorption neutre : 1');
   assert.equal(A.bordFige, null);
   assert.equal(A.naissancePermise(monde, 1, 0), true);
   assert.equal(A.arbitrageNaissance(monde, 0, 1, 2), 1);

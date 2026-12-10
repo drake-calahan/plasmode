@@ -1,17 +1,19 @@
 // PLASMODE v2 — la vérification de La lampe avant toute batterie (cahier du jalon 2, § 7.7, tâche 7, seconde partie ;
 // § 4.5 ; § 0.6, décisions 17 et 18 ; § 0.7, décisions 25, 26, 28 et 29).
 //
-//   nice -n 19 node tools/verif-lampe.mjs --variante complet|force0|avance0|avance5400|prive|niche0|niche1|niche2
+//   nice -n 19 node tools/verif-lampe.mjs --variante complet|sansParade|force0|avance0|avance5400|prive|niche0|niche1|niche2
 //        [--graines 1-20] [--essai nom] [--richesse10 15] [--quantite 0] [--richesseF6 20] [--place 10,43]
-//        [--duree-lampe 600] [--sortie f.jsonl]
+//        [--duree-lampe 720] [--sortie f.jsonl]
 //   node tools/verif-lampe.mjs --verdict f.jsonl          (les cinq lignes d'un essai ; code de sortie 1 si manqué)
 //   node tools/verif-lampe.mjs --prochain f1.jsonl f2.jsonl ...   (les essais joués, dans l'ordre : le levier suivant)
 //   node tools/verif-lampe.mjs --niches f.jsonl           (J2-26, ligne Curiosité)
 //
 // La lampe se joue seule, hors campagne (aucun état porté : devoresAPorter reste à 0), sur les graines 1 à 20, F6 dans
 // les données de base. Chaque essai joue, sur chaque graine :
-//   complet     le Scripté complet (politique-lampe.js, Curiosité 1, étape 4 à la fin de la lampe) : J2-38, condition
-//               (b), J2-15 (branche restaurée au tic d'application), référence de « Quand avancer » ;
+//   complet     le Scripté complet (politique-lampe.js, Curiosité 1, étape 4 à la première annonce de lampe, décision 88 b) :
+//               J2-38, condition (b), coût de la lampe avec la parade (publié), référence de « Quand avancer » ;
+//   sansParade  le Scripté sans parade (option parade : false ; décision 88 b) : J2-15 (branche restaurée au tic
+//               d'application) ;
 //   force0      le Scripté forcé à la Curiosité 0 (option curiosite : 0, autres étapes inchangées) : condition (a) ;
 //   avance0     le Scripté, option avance : 0 ; avance5400 : option avance : 5 400 (« Quand avancer », J2-41) ;
 //   prive       le novice (l'expert à l'horizon 1), Curiosité forcée et verrouillée à 0 (reglagesForces) : J2-33 privé et
@@ -51,8 +53,8 @@ import { wilson } from './arene.mjs';
 const FIN = 7200, FENETRE = 1800, SEUIL_J238 = 6000, F6 = 6;
 /** Les graines de vérification (§ 4.5). */
 export const GRAINES_LAMPE = Object.freeze(Array.from({ length: 20 }, (_, k) => k + 1));
-/** Les données de La lampe au premier essai (lampe.json ; décisions 25, 28 a et 29 a). */
-export const DONNEES_BASE = Object.freeze({ richesse10: 15, pasQuantite: 0, richesseF6: 20, place: Object.freeze([10, 43]), dureeLampe: 600 });
+/** Les données de La lampe au premier essai (lampe.json ; décisions 25, 28 a et 29 a ; durée de la lampe 720, décision 88 a). */
+export const DONNEES_BASE = Object.freeze({ richesse10: 15, pasQuantite: 0, richesseF6: 20, place: Object.freeze([10, 43]), dureeLampe: 720 });
 const MAIGRES = [1, 2, 4, 5], FACTEURS = [1, 0.9, 0.8, 0.7, 0.6], DEPART = [57, 14];
 // les centres F1 à F5 sont lus dans lampe.json (F3 en (57, 80) depuis la décision 84 a ; avant, (57, 100))
 const G0 = JSON.parse(readFileSync(new URL('../src/logique/lieux/lampe.json', import.meta.url), 'utf8')).gisements;
@@ -106,8 +108,8 @@ const memePlace = (a, b) => a[0] === b[0] && a[1] === b[1];
 /**
  * Les données de La lampe pour un essai (copie de `lieu`) : richesse10 de F1, F2, F4 et F5 (15 à 8), leur quantité au
  * pas `pasQuantite` (0 à 4 : 100 % à 60 % de la table), richesse10 de F6 (20 à 25), place de F6 (la place de départ ou
- * l'une des 16 places du levier 3), durée de la lampe (Vigilance : 600 ± 60 par pas, au plus 4 pas). RangeError hors de
- * ces bornes.
+ * l'une des 16 places du levier 3), durée de la lampe (Vigilance : la base ± 60 par pas, au plus 4 pas ; l'objectif
+ * « apres » la suit, décision 88 c). RangeError hors de ces bornes.
  */
 export function donneesEssai(lieu, donnees = DONNEES_BASE) {
   const { richesse10, pasQuantite, richesseF6, place, dureeLampe } = { ...DONNEES_BASE, ...donnees };
@@ -118,14 +120,17 @@ export function donneesEssai(lieu, donnees = DONNEES_BASE) {
   if (!Array.isArray(place) || !(memePlace(place, DONNEES_BASE.place) || PLACES_OUEST.some(p => memePlace(p, place))) || !placeValide(place).tient) {
     throw new RangeError(`La lampe : place de F6 ${JSON.stringify(place)} (la place de départ ou l'une des 16 places du levier 3)`);
   }
-  if (!(Number.isInteger(dureeLampe) && (dureeLampe - 600) % 60 === 0 && Math.abs(dureeLampe - 600) <= 240)) {
-    throw new RangeError(`La lampe : durée de la lampe ${dureeLampe} (600 ± 60 par pas, au plus 4 pas)`);
+  const d0 = DONNEES_BASE.dureeLampe;
+  if (!(Number.isInteger(dureeLampe) && (dureeLampe - d0) % 60 === 0 && Math.abs(dureeLampe - d0) <= 240)) {
+    throw new RangeError(`La lampe : durée de la lampe ${dureeLampe} (${d0} ± 60 par pas, au plus 4 pas)`);
   }
   const d = structuredClone(lieu);
   for (const g of d.gisements) {
     if (MAIGRES.includes(g.numero)) { g.richesse10 = richesse10; g.parCellule = g.parCellule * FACTEURS[pasQuantite]; }
     if (g.numero === F6) { g.x = place[0]; g.y = place[1]; g.richesse10 = richesseF6; }
   }
+  // (décision 88 c : l'objectif se gagne après la fin de la première lampe ; « apres » suit la durée essayée)
+  if (d.objectif.apres !== undefined) d.objectif.apres += dureeLampe - d.observateur.lampe.duree;
   d.observateur.lampe.duree = dureeLampe;
   return d;
 }
@@ -135,6 +140,7 @@ export function donneesEssai(lieu, donnees = DONNEES_BASE) {
 /** Les variantes jouées (voir l'en-tête). */
 export const VARIANTES = Object.freeze({
   complet: { automate: 'scripte', options: {} },
+  sansParade: { automate: 'scripte', options: { parade: false } },
   force0: { automate: 'scripte', options: { curiosite: 0 } },
   avance0: { automate: 'scripte', options: { avance: 0 } },
   avance5400: { automate: 'scripte', options: { avance: 5400 } },
@@ -183,6 +189,8 @@ export function jouerLampe({ graine, variante, donnees = DONNEES_BASE, lieu = nu
   if (!Object.hasOwn(VARIANTES, variante)) throw new RangeError(`La lampe : variante ${variante} (${Object.keys(VARIANTES).join(', ')})`);
   if (!(Number.isInteger(duree) && duree >= 1) || !(Number.isInteger(fenetre) && fenetre >= 1)) throw new RangeError(`La lampe : durée ${duree}, fenêtre ${fenetre}`);
   const t0 = performance.now(), Vr = VARIANTES[variante], complet = variante === 'complet';
+  // la branche de J2-15 : le Scripté complet et le Scripté sans parade (décision 88 b)
+  const branche = complet || variante === 'sansParade';
   const dn = { ...DONNEES_BASE, ...donnees, place: [...(donnees.place ?? DONNEES_BASE.place)] };
   const source = donneesEssai(lieu ?? lieuLampe(), dn);
   const reglagesForces = Vr.automate === 'expert' ? { curiosite: Vr.curiosite } : undefined;
@@ -199,12 +207,12 @@ export function jouerLampe({ graine, variante, donnees = DONNEES_BASE, lieu = nu
   evenements(P);   // (avant le premier tic : l'outil reçoit tous les événements de la partie)
   if (A !== null) A.avant(P);
   for (let t = 0; t < duree; t++) {
-    if (complet && tEffet >= 0 && copie === null && monde.tic === tEffet) { copie = instantanePartie(P); departAvec = cumuls(monde); }
-    if (avancerPartie(P, 1, { auDela: complet }) === 0) {
+    if (branche && tEffet >= 0 && copie === null && monde.tic === tEffet) { copie = instantanePartie(P); departAvec = cumuls(monde); }
+    if (avancerPartie(P, 1, { auDela: branche }) === 0) {
       // la pioche ouverte attend un choix : le Scripté le fait (après le tic qui l'ouvre) ; l'expert n'en fait aucun
       if (A === null) break;
       A.apres(P, []);
-      if (avancerPartie(P, 1, { auDela: complet }) === 0) break;
+      if (avancerPartie(P, 1, { auDela: branche }) === 0) break;
     }
     const ev = evenements(P), tic = monde.tic - 1;
     for (const e of ev) {
@@ -230,7 +238,7 @@ export function jouerLampe({ graine, variante, donnees = DONNEES_BASE, lieu = nu
     if (copie !== null && finAvec === null && monde.tic === tEffet + fenetre) finAvec = cumuls(monde);
     const e = etatPartie(P);
     if (e.etat === 'perdu') break;
-    if (e.etat === 'gagne' && !e.pioche && !(complet && tEffet >= 0 && finAvec === null && monde.tic < tEffet + fenetre)) break;
+    if (e.etat === 'gagne' && !e.pioche && !(branche && tEffet >= 0 && finAvec === null && monde.tic < tEffet + fenetre)) break;
   }
   mat.relever();
   // J2-15 : la branche sans intervention, restaurée au tic d'application, même journal
@@ -298,14 +306,15 @@ function parGraine(lignes, variante) {
 }
 
 /**
- * Le verdict d'un essai sur les cinq lignes du § 4.5 (les graines 1 à 20 des variantes complet, force0, avance0,
- * avance5400 et prive ; RangeError sinon). Rend { passe, tient : { j233, j215, j238, avance0, avance5400, a, b, c },
+ * Le verdict d'un essai sur les cinq lignes du § 4.5 (les graines 1 à 20 des variantes complet, sansParade, force0,
+ * avance0, avance5400 et prive ; RangeError sinon ; J2-15 lu sur sansParade, décision 88 b, le coût avec la parade publié
+ * dans detail.parade). Rend { passe, tient : { j233, j215, j238, avance0, avance5400, a, b, c },
  * manques (noms des lignes qui manquent), detail (comptes, médianes, Wilson), j215 : { moyenne, min, max, sansLampe,
  * cause } }.
  */
 export function verdictLampe(lignes) {
   const C = parGraine(lignes, 'complet'), F0 = parGraine(lignes, 'force0'), A0 = parGraine(lignes, 'avance0');
-  const A54 = parGraine(lignes, 'avance5400'), PR = parGraine(lignes, 'prive'), n = GRAINES_LAMPE.length;
+  const A54 = parGraine(lignes, 'avance5400'), PR = parGraine(lignes, 'prive'), SP = parGraine(lignes, 'sansParade'), n = GRAINES_LAMPE.length;
   const compte = (L, f) => L.reduce((s, l, k) => s + (f(l, k) ? 1 : 0), 0);
   const priveePerd = compte(PR, l => !gagne(l));
   const victoiresAvant = compte(C, l => gagne(l) && l.ticGagne < SEUIL_J238);
@@ -314,8 +323,10 @@ export function verdictLampe(lignes) {
   const forcePerd = compte(F0, l => !gagne(l));
   const f6Avant = compte(C, l => l.f6.ticTenu >= 0 && (l.ticEtape4 === null || l.ticEtape4 === undefined || l.f6.ticTenu < l.ticEtape4));
   const loin = compte(PR, l => l.f6.distMin > 12);
-  const couts = C.filter(l => l.j215 !== null && l.j215 !== undefined).map(l => l.j215.cout), sansLampe = n - couts.length;
+  const coutsDe = L => L.filter(l => l.j215 !== null && l.j215 !== undefined).map(l => l.j215.cout);
+  const couts = coutsDe(SP), sansLampe = n - couts.length, avecParade = coutsDe(C);
   const moyenne = couts.length ? somme(couts) / couts.length : null;
+  const moyenneParade = avecParade.length ? somme(avecParade) / avecParade.length : null;
   const EPS = 1e-12;
   let cause = null;
   if (sansLampe > 2 || moyenne === null) cause = 'sansLampe';
@@ -336,6 +347,7 @@ export function verdictLampe(lignes) {
     a: { perdues: forcePerd, n, seuil: 18, victoires: tv(F0).length, medianeTv: mediane(tv(F0)) },
     b: { tenues: f6Avant, n, seuil: 16, revele: compte(C, l => l.f6.ticRevele >= 0), medianeRevele: mediane(C.filter(l => l.f6.ticRevele >= 0).map(l => l.f6.ticRevele)) },
     c: { tenues: loin, n, seuil: 18, distMin: Math.min(...PR.map(l => l.f6.distMin)) },
+    parade: { avec: moyenneParade, sans: moyenne, rapport: moyenneParade !== null && moyenne ? moyenneParade / moyenne : null },
   };
   return {
     passe: manques.length === 0, tient, manques, detail,

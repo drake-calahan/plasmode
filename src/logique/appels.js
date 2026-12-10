@@ -4,7 +4,8 @@
 // tic est celui du J1, au bit près (l'empreinte du journal j1-01-g1 est inchangée). Un lot qui installe sa règle passe
 // sa fonction à installerRegles (option `appels`), jamais en écrivant dans monde.appels.
 //
-// Les points appelés pour chaque cellule (pointsPointe, naissancePermise, arbitrageNaissance, facteurEntretien) ne
+// Les points appelés pour chaque cellule (pointsPointe, naissancePermise, arbitrageNaissance, facteurEntretien,
+// facteurAbsorption) ne
 // coûtent rien tant qu'ils sont neutres : l'étape compare une fois la fonction posée à sa valeur neutre, et ne l'appelle
 // que si elle diffère (estNeutre). Les autres (une fois par organisme ou par tic) sont toujours appelés.
 
@@ -21,6 +22,8 @@ function naissancePermise(monde, o, i) { void monde; void o; void i; return true
 function arbitrageNaissance(monde, i, o1, o2) { void monde; void i; void o2; return o1; }
 /** (monde, i) → facteur du dépérissement du tissu de la cellule i (attrition du territoire, lampe). */
 function facteurEntretien(monde, i) { void monde; void i; return 1; }
+/** (monde, i) → facteur de l'absorption de la cellule i (la lampe du laborantin, décision 88 a). */
+function facteurAbsorption(monde, i) { void monde; void i; return 1; }
 /** (monde, o, i, cible) → points ajoutés à la note de la voisine i ; cible −1 : le facteur de gd (Poussée). */
 function pointsPointe(monde, o, i, cible) { void monde; void o; void i; return cible === -1 ? 1 : 0; }
 /** (monde, o, i, sortie) : les paramètres exprimés de la cellule i (lot E ; disposition de la sortie à fixer par E). */
@@ -42,7 +45,7 @@ function masqueDescente(monde, o, facteur) { void monde; void o; void facteur; }
 
 /** Les valeurs neutres, gelées. bordFige est une option du solveur de transport (masque de région), null : aucune. */
 export const APPELS_NEUTRES = Object.freeze({
-  demandeContact, versementPoussee, bordFige: null, naissancePermise, arbitrageNaissance, facteurEntretien, pointsPointe,
+  demandeContact, versementPoussee, bordFige: null, naissancePermise, arbitrageNaissance, facteurEntretien, facteurAbsorption, pointsPointe,
   parametresCellule, solDe, fonteRendre, departOnde, bornesVeines, masqueDescente,
 });
 

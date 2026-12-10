@@ -289,7 +289,7 @@ test('relie (Le détour) : défaite cause 4 (objectif manqué) au premier manque
 // ------------------------------------------------------------------------------------------------- tenir : La lampe
 
 /** Une lampe fabriquée : maille 60 × 20, le flocon d'en face (numéro 0 du lieu) en (50, 10), corps de x 3 à 8, y 8 à 12. */
-function sceneTenir({ murs = [] } = {}) {
+function sceneTenir({ murs = [], apres } = {}) {
   const W = 60, H = 20, monde = creerMonde({ largeur: W, hauteur: H, graine: 4 });
   installerRegles(monde, { structures: false }); monde.etat.acte = 1;
   const ix = (x, y) => y * W + x;
@@ -298,7 +298,7 @@ function sceneTenir({ murs = [] } = {}) {
   const a = creerCorps(monde, { nom: 'joueur', joueur: true, surcharges: { gExploratrice: 0 } });
   for (let y = 8; y <= 12; y++) for (let x = 3; x <= 8; x++) { const i = ix(x, y); naitre(monde, a, i, 1); monde.phi[0][i] = 0.5; monde.provision[0][i] = 0.2; }
   placerCoeur(monde, a, ix(4, 10));
-  installerLieu(monde, { nom: 'lampe', fin: 7200, objectif: { type: 'tenir', gisement: 0 } });
+  installerLieu(monde, { nom: 'lampe', fin: 7200, objectif: { type: 'tenir', gisement: 0, ...(apres === undefined ? {} : { apres }) } });
   return { monde, a, ix };
 }
 
@@ -338,6 +338,23 @@ test('tenir (La lampe) : avancement 1 − d/d0, d la distance (chanfrein, murs q
   const L = u.monde.etat.lieu;
   assert.deepEqual([L.issue.etat, L.issue.tic, L.issue.cause], ['gagne', tic, 'objectif']);
   assert.equal(goal(u.monde, 1).avancement, 1);
+});
+
+// Décision 88 (c) : à La lampe, l'objectif tenir porte `apres` (4 200, la fin de la première lampe) : le flocon tenu avant
+// ne gagne pas ; la victoire tombe à la première évaluation tenue à partir de ce tic.
+test('décision 88 (c) : tenir avec apres — le flocon tenu avant le tic apres ne gagne pas ; la victoire tombe à la première évaluation tenue à partir de apres', () => {
+  const u = sceneTenir({ apres: 60 });
+  assert.equal(u.monde.etat.lieu.objectif.apres, 60, 'apres déclaré');
+  for (let x = 9; x <= 48; x++) naitre(u.monde, u.a, u.ix(x, 10), 1);
+  for (let y = 8; y <= 12; y++) for (let x = 48; x <= 52; x++) { const i = u.ix(x, y); if (!u.monde.proprio[i]) naitre(u.monde, u.a, i, 1); }
+  while (u.monde.tic < 50) { avancer(u.monde); assert.equal(u.monde.etat.lieu.issue.etat, 'enCours', `tenu au tic ${u.monde.tic}, avant apres`); }
+  while (u.monde.etat.lieu.issue.etat === 'enCours' && u.monde.tic < 80) avancer(u.monde);
+  const L = u.monde.etat.lieu;
+  assert.deepEqual([L.issue.etat, L.issue.tic, L.issue.cause], ['gagne', 60, 'objectif']);
+  assert.ok(goal(u.monde, 1).avancement === 1);
+  // sans apres : la règle d'avant (la victoire à la première évaluation tenue)
+  const v = sceneTenir();
+  assert.equal(v.monde.etat.lieu.objectif.apres, undefined);
 });
 
 // ------------------------------------------------------------------------------------- ouvrage : place de référence

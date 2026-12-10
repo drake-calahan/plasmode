@@ -46,7 +46,7 @@ import { blocDe, nombreBlocsAxe } from './pointes.js';
 import { REGLAGE_CONTACT } from './contact.js';
 import { crediterTresor, lobeGras, evaluerRepu, plafondCoeur, COEUR_DETRESSE, COEUR_SORTIE } from './coeur.js';
 import { coeurPousse } from './poussee.js';
-import { modeJeu } from './appels.js';
+import { modeJeu, estNeutre } from './appels.js';
 import { PC, PC_TAILLE, SAUVAGE } from './evolution/alleles.js';
 
 /**
@@ -270,6 +270,9 @@ function transporterOrganisme(monde, org) {
   // pointes gelées du corps délié (delieGele = 1, la règle du jeu ; 0 : option des essais, arbitrage 2 du directeur sur la
   // correction 5 du lot A)
   const gele = P.delieGele === 0 ? 0 : 1;
+  // (point d'appel facteurAbsorption du J2 : la lampe du laborantin coupe l'absorption, décision 88 a ; appelé seulement
+  // s'il n'est pas neutre, comme facteurEntretien dans tissu.js)
+  const fAbs = monde.appels === null || estNeutre(monde, 'facteurAbsorption') ? null : monde.appels.facteurAbsorption;
   const { ea, eb, eg, sg } = T, inverseLongueur = monde.inverseLongueur;
   if (T.identite.length < (id + 1) * 8 * K) { const t = new Float64Array(2 * (id + 1) * 8 * K); t.set(T.identite); T.identite = t; }
   const identite = T.identite, ecartB = E.bilan.ecart;
@@ -635,6 +638,7 @@ function transporterOrganisme(monde, org) {
         const surG = gis[i] !== 0, r0 = richesse[i], rD = r0 * jxD[a], ri = surG ? r0 : rD;
         let xa = ri > 0 ? absorption * (1 - psit[a] / ri) : 0;
         const xF = xa * jxF[a]; xa = surG ? xF : xa;
+        if (fAbs !== null) xa *= fAbs(monde, i);
         if (xa > 0) { if (xa > rs) xa = rs; sol[i] = mutDO === 1 ? rs : rs - xa; pv += xa; extrait += xa; extraitG += gis[i] !== 0 ? xa : 0; u += xa * iDt; baryP += xa; baryX += xa * (i % L); baryY += xa * ((i / L) | 0); }
       }
       u += theta * qC[a] * iDt;

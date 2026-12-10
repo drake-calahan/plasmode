@@ -1833,3 +1833,54 @@ j2-detour-g1 à g3) et des campagnes (j2-campagne-g1 à g3) réenregistrés : le
 de l'acte I ; la campagne 3 gagne Éveil, Le détour et Premier contact et perd La lampe (plus de cœur, 5 228 ; la dette
 de la lampe, décision 85). Le détour sort de la dette bloquante du J2. Les
 ablations (Poussée, cran) et le gradient expert, novice, Scripté se mesurent aux batteries (tâche 8).
+
+## Tâche 7, huitième partie (10/12) : La lampe, la lampe qui affame et la paillasse
+
+Décision 85 (e) du client : avant le J3, une parade jouable contre la lampe qui affame, ou une lampe réglée autour de 10 %
+pour laquelle une parade existe. Les essais ont tourné sur GitHub Actions (branche `essais/lampe-1`, jamais fusionnée :
+une copie du dépôt patchée par `essais/outils/patch-lampe.py`, 20 parties en parallèle, résultats lus dans les journaux
+des tâches). Critères inchangés.
+
+### Essais (copie patchée)
+
+| Essai (graines) | Scripté avant 6 000 | Coût J2-15 | Lecture |
+|---|---|---|---|
+| Lampe écrite (1 à 40) | 28 sur 40 | 0,45 % | la lampe ne mord pas |
+| Lampe vivante (absorption coupée, octants qui suivent la ronde), avec ou sans parade 83 (1 à 40) | 7 sur 10 (1 à 10) | 10,0 % / 10,4 % | la parade 83 ne change rien |
+| + paillasse (disque r 10 au centre de F3) et étape 4 à l'annonce (1 à 40) | 28 sur 40 | 5 % | des graines dérivent loin de F3 |
+| + tenue (rappel de F3 quand le corps en est à plus de 4 cellules) (1 à 40) | 34 sur 40, 10 sur 10 (1 à 10) | 6,1 % | jouable |
+| même, variante avance0 (1 à 20) | 17 sur 20, médiane 2 390 (Scripté 4 040) | | la course à F3 bat le jeu |
+| F3 en y 88 à 100, rayon 3 à 4, 12 à 24 cellules tenues | | | la course domine toujours |
+| + objectif gagné après la première lampe (1 à 20) | Scripté 17 à 19 sur 20, avance0 16 sur 20 au même tic | | la course n'est plus en avance |
+| idem, durée 600, graines 1 à 100 | 84 sur 100 ; sans parade 86 | 5,1 % ; 7,6 % | J2-15 sous la bande |
+| durée 660, 1 à 100 | 84 ; sans parade 87 | 6,3 % ; 8,5 % | |
+| **durée 720, 1 à 100** | **84 (10 sur 10 sur 1 à 10, 18 sur 20 sur 1 à 20) ; sans parade 85** | **7,0 % ; 9,2 %** | retenu |
+| durée 720, 1 à 20 : avance0, avance5400, force0 | 17 (au tic 4 320), 0, 8 | | |
+
+Lecture : la lampe mord quand elle affame ; la parade qui garde J2-38 est de s'abriter (paillasse, avancer à l'annonce,
+tenir F3). Celle de la décision 83 (rappeler, écarter les secteurs) baisse le coût d'un quart (7,0 % contre 9,2 %) sans
+changer le compte des victoires. La nécessité de F6 et la course à F3 sont des défauts du lieu que la refonte ne règle
+pas : ils vont à la passe de conception de l'acte I (J3).
+
+### Décision 88 au dépôt
+
+Cahier, § 0.23, décision 88 (a) à (e). (a) observateur.js : `facteurAbsorption` (point d'appel neutre du transport,
+appels.js et transport.js), `absorption10`, `abri`, octants qui suivent l'extraction de la ronde en cours jusqu'à la chute ;
+lampe.json : absorption10 0, abri (57, 80) r 10, durée 720. (b) politique-lampe.js : `avance` 'annonce' par défaut,
+tenue (étape 1 bis), option `parade`. (c) objectifs.js : `apres` de l'objectif tenir (lampe.json : 4 320). Outil :
+tools/verif-lampe.mjs, variante `sansParade` (J2-15 lu sur elle, coût avec la parade publié dans `detail.parade`), la
+durée de base 720, « apres » décalé avec la durée essayée. Essais d'abord, vus en échec avant le code :
+observateur.test.mjs, objectifs.test.mjs, scriptes.test.mjs ; refondus (ancienne forme citée) : scriptes.test.mjs,
+donnees-lieux.test.mjs, verif-lampe.test.mjs.
+
+Contre-épreuve : le code du dépôt rejoue les lignes de la série d'essais (copie patchée) à l'identique, graines 1 à 10,
+Scripté complet et sans parade (issue, tic, coût J2-15 au 1e-4) ; le harnais jouerScripte (autre chemin) rend les mêmes
+victoires aux mêmes tics (10 sur 10 ; 8 au tic 4 320, l'objectif « apres », 2 à 5 210). Relevés :
+docs/v2/j2/verif-lampe-d88-c1, -c2 (Scripté, graines 1 à 100), -s1, -s2 (sans parade), -avance0, -avance5400, -force0
+(graines 1 à 20), -contre.log. Journaux de La lampe, du Détour (l'état déclaré de l'observateur a des champs neufs :
+empreintes changées, issues inchangées) et des campagnes réenregistrés : campagnes 1 et 2 gagnent l'acte I (La lampe à
+4 320 et 4 940) ; la campagne 3 perd toujours La lampe (plus de cœur, 5 767 ; avant, 5 228), avec l'état porté de Premier
+contact. npm test : 1 344 essais, 6 échecs, la dette nommée exacte.
+
+Reste pour l'interface : la paillasse n'est pas encore dessinée à l'écran (le Scripté vise le centre de la tache riche, qu'il voit) ; un joueur humain
+doit la voir. À faire avec la page (lot C2) ou au J3.

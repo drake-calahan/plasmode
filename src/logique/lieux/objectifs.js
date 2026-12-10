@@ -21,7 +21,8 @@
 // - 4 tenir (La lampe) : 1 − d/d0, d la distance du § 0 (chanfrein 5-7 à b = 0, murs et cellules étrangères bloquants,
 //   pas diagonal fermé par un coin bloqué) des cellules du joueur au centre du gisement `gisement`, d0 la même au
 //   chargement (etatObjectif.d0, en unités de chanfrein) ; borné à [0 ; 1]. Victoire si ce gisement est tenu à une
-//   évaluation.
+//   évaluation ; avec `apres` (décision 88 c : 4 200 à La lampe, la fin de la première lampe), à une évaluation du tic
+//   `apres` ou plus tard (tenu avant, l'avancement s'arrête à 999 millièmes).
 // - 5 ouvrage (place de référence) : 0,5 × min(1 ; pôles reliés/pôles) + 0,25·[Fragilité ≤ 0,5] + 0,25·[Longueur ≤ L*],
 //   pôles reliés = la mesure gisementsRelies du tableau de bord (structures/tableau.js), pôles = `n`, L* =
 //   longueurCible10/10 (monde.etatJ2.lieu) ; une mesure indéfinie (−1, ou avant la première passe) ne tient pas. Victoire
@@ -110,7 +111,7 @@ export function declarerObjectif(o) {
   if (o.n !== undefined) r.n = o.n;
   if (o.type === 'relie') { r.gisement = o.gisement; r.prelevements = o.prelevements.slice(); r.duree = o.duree; if (o.une === true) r.une = true; }
   else if (o.type === 'rivale') { r.souche = o.souche ?? 2; r.breche = o.breche ? { x0: o.breche.x0, y0: o.breche.y0, x1: o.breche.x1, y1: o.breche.y1 } : null; }
-  else if (o.type === 'tenir') r.gisement = o.gisement;
+  else if (o.type === 'tenir') { r.gisement = o.gisement; if (o.apres !== undefined) r.apres = o.apres; }
   return r;
 }
 
@@ -168,7 +169,11 @@ export function evaluerObjectif(monde, L, org) {
     if (az === null || az.n === 0 || az.etatJ2.epargnee === true) { issue = 1; progres = 1000; }
     else progres = milliemesRivale(monde, L, org.id, az);
   } else if (t === 'tenir') {
-    if (monde.travail.lieuTenu[o.gisement + 1] !== 0) { issue = 1; progres = 1000; }
+    // (décision 88 c : avec `apres`, le flocon tenu ne gagne qu'à partir de ce tic ; tenu avant, l'avancement s'arrête à
+    // 999 millièmes)
+    const tenu = monde.travail.lieuTenu[o.gisement + 1] !== 0;
+    if (tenu && (o.apres === undefined || tic >= o.apres)) { issue = 1; progres = 1000; }
+    else if (tenu) progres = 999;
     else progres = milliemesTenir(E.d0, distanceAuGisement(monde, org.id, o.gisement + 1, 0));
   } else if (t === 'ouvrage') {
     const X = travail(monde), S = org.structEtat;

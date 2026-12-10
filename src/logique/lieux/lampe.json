@@ -11,8 +11,8 @@
     { "numero": 6, "x": 10, "y": 43, "rayon": 2, "parCellule": 108, "richesse10": 20, "odorat": 6, "sansTache": true } ],
   "notions": ["appel", "cran", "poussee", "coupe", "morsure", "traiter", "curiosite"], "aides": ["rendre", "garde"],
   "actes": ["devorer", "epargner"], "lentilles": ["flux", "solidite"], "rivales": [],
-  "fin": 7200, "objectif": { "type": "tenir", "gisement": 3 },
+  "fin": 7200, "objectif": { "type": "tenir", "gisement": 3, "apres": 4320 },
   "observateur": { "type": "laborantin", "plafond": 1, "seuilNiveau": 6,
-                   "lampe": { "fu10": 40, "duree": 600, "octants": 2 } },
+                   "lampe": { "fu10": 40, "duree": 720, "octants": 2, "absorption10": 0, "abri": { "x": 57, "y": 80, "rayon": 10 } } },
   "vigilanceDepart": 8, "curiositeDepart": 1, "zonesCachees": [], "longueurCible10": 35,
   "marquesOffertes": [1, 2, 3, 4, 8, 9, 10, 11, 12, 13], "pioche": true }

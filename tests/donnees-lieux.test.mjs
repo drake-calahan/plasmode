@@ -124,7 +124,8 @@ test('lieux : les quatre JSON sont faits d\'entiers, maille paire, numéros 0, 1
   assert.deepEqual(['detour', 'contact', 'lampe'].map(n => lire(n).fin), [6300, 7200, 7200]);
   assert.deepEqual(lire('detour').objectif, { type: 'relie', gisement: 3, prelevements: [3599, 5399], duree: 900, une: true });
   assert.deepEqual(lire('contact').objectif, { type: 'rivale', souche: 2, breche: { x0: 78, y0: 56, x1: 82, y1: 57 } }); // décision 79 (a) : 2 cellules
-  assert.deepEqual(lire('lampe').objectif, { type: 'tenir', gisement: 3 });
+  // refondé (décision 88 c) : avant, { type: 'tenir', gisement: 3 } ; désormais gagné seulement après la première lampe
+  assert.deepEqual(lire('lampe').objectif, { type: 'tenir', gisement: 3, apres: 4320 });
   assert.equal(lire('detour').vigilanceDepart, 0); assert.equal(lire('lampe').vigilanceDepart, 8);
 });
 
@@ -284,7 +285,11 @@ test('lieux : l\'observateur est configuré depuis les données (scalpel du Dét
   assert.equal(det.cellules, 3); assert.equal(det.points, 0); assert.equal(det.refLieu, 2000);
   const lam = chargerLieu(lire('lampe'), { graine: 1 }).etatJ2.observateur;
   assert.equal(lam.genre, 2); assert.equal(lam.points, 8); assert.equal(lam.vigilanceDepart, 8); assert.equal(lam.plafond, 1);
-  assert.equal(lam.seuilNiveau, 6); assert.equal(lam.fu10, 40); assert.equal(lam.duree, 600); assert.equal(lam.refLieu, 300); // décision 76 : échelle du lieu calée sur le corps qu'on y a
+  // refondé (décision 88 a) : avant, « lam.duree, 600 » ; la lampe vivante coupe l'absorption (absorption10 0) hors de la
+  // paillasse (abri : disque de rayon 10 au centre de F3)
+  assert.equal(lam.seuilNiveau, 6); assert.equal(lam.fu10, 40); assert.equal(lam.duree, 720); assert.equal(lam.refLieu, 300); // décision 76 : échelle du lieu calée sur le corps qu'on y a
+  assert.equal(lam.absorption10, 0); assert.deepEqual([lam.abriX, lam.abriY, lam.abriR], [57, 80, 10]);
+  assert.equal(det.absorption10, 10); assert.equal(det.abriX, -1);
   for (const nom of ['eveil', 'contact']) assert.equal(chargerLieu(lire(nom), { graine: 1 }).etatJ2.observateur.genre, undefined, nom);
 });
 

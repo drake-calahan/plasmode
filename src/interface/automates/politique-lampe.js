@@ -1,18 +1,24 @@
 // PLASMODE v2 — le Scripté de La lampe (cahier du jalon 2, § 4.5, Choix ; § 0.7, décisions 25 et 26 a ; lot L, tâche
-// 5), options `curiosite` (1 par défaut ; 0 : le Scripté forcé à la Curiosité 0) et `avance` ('lampe' par défaut :
-// l'étape 4 suit la fin de la lampe ; 0 ou 5 400 : les deux variantes de la ligne « Quand avancer » de J2-41). Il lit la
-// trame à chaque fin de pouls (et celle du tic 0 ; scripte.js) et répond, dans cet ordre :
+// 5 ; § 0.23, décision 88 b), options `curiosite` (1 par défaut ; 0 : le Scripté forcé à la Curiosité 0), `avance`
+// ('annonce' par défaut : l'étape 4 à la première annonce de lampe vue ; 'lampe' : à la fin de la première lampe, le défaut
+// d'avant la décision 88 ; 0 ou 5 400 : les deux variantes de la ligne « Quand avancer » de J2-41) et `parade` (true par
+// défaut ; false : le joueur sans parade de J2-15, qui n'écarte pas les secteurs annoncés à l'étape 2 et ne rappelle pas
+// ses épingles à l'étape 3). Il lit la trame à chaque fin de pouls (et celle du tic 0 ; scripte.js) et répond, dans cet
+// ordre :
 // 1. tic 0 : Curiosité réglée à son option si elle n'est pas 1 ; Appel d'étendue au centre de F1 (la tache moyenne la plus
 //    proche), puis de F5 (la petite tache la plus proche). Avec `avance` à 0, l'étape 4 se joue au tic 0 à la place du
 //    second Appel : Appel d'étendue au centre de F1, puis garde à 0,8 et Appel d'étendue au centre de la tache riche ; pas
 //    d'Appel sur F5 ; la Curiosité reste à 1 ;
+// 1 bis. tenue (décision 88 b), après l'étape 4 : le corps à plus de 4 cellules du centre de la tache riche et aucune
+//    épingle à ce centre, un jeton libre la rappelle (Appel d'étendue) ; la lampe tombe en dehors de la paillasse et le
+//    corps qui s'en est éloigné y revient ;
 // 2. intentionAtteinte : le jeton va au gisement révélé non tenu le plus riche hors des secteurs annoncés et non appelé
 //    depuis moins de 600 tics (décision 83 b), F6 compris s'il est révélé (classe de quantité, puis à richesse égale la
 //    plus grande quantité, puis le plus petit numéro) ;
 // 3. annonce de lampe (champ 26, genre 2, vue pour la première fois) : rappeler l'épingle dont la cible est dans un
 //    secteur annoncé (l'octant autour du centre de l'annonce, comme observateur.js) ;
-// 4. fin de la lampe (la première fin de pouls où la fin de la première lampe vue est passée, décision 83 a), ou
-//    tic 4 200 sans lampe : regler garde 0,8, puis Appel d'étendue au centre de la tache riche (F3, son centre vu au
+// 4. première annonce de lampe vue (décision 88 b ; avec `avance` à 'lampe' : la première fin de pouls où la fin de la
+//    première lampe vue est passée, décision 83 a), ou tic 4 200 sans lampe : regler garde 0,8, puis Appel d'étendue au centre de la tache riche (F3, son centre vu au
 //    tic 0). Avec `avance` à 0, cette étape a été jouée au tic 0 ; avec `avance` à 5 400, elle se joue sur la trame du
 //    tic 5 399 (effet au tic 5 400). Sans jeton libre, son Appel remplace l'épingle la plus ancienne (remplacer ;
 //    Choix : dans les trois variantes) ;
@@ -29,7 +35,10 @@ import {
 } from './scripte.js';
 
 /** La Garde Faible (étape 4) ; le tic de l'étape 4 sans lampe ; les valeurs de l'option avance. */
-export const GARDE_FAIBLE = 0.8, TIC_SANS_LAMPE = 4200, AVANCES = Object.freeze(['lampe', 0, 5400]);
+export const GARDE_FAIBLE = 0.8, TIC_SANS_LAMPE = 4200, AVANCES = Object.freeze(['annonce', 'lampe', 0, 5400]);
+
+/** Décision 88 (b) : la distance d'écran (5 par cellule) au-delà de laquelle la tenue rappelle la tache riche. */
+export const TENUE_DISTANCE = 20;
 
 /** L'octant (0 à 7) du vecteur (dx, dy), la règle d'observateur.js : floor(θ/45°), θ = atan2(dy, dx) dans [0°, 360°). */
 export function octant(dx, dy) {
@@ -42,11 +51,15 @@ export function octant(dx, dy) {
   return -dy > dx ? 6 : 7;
 }
 
-/** La mémoire neuve du Scripté de La lampe ; options : `curiosite` (0, 1, 2 ; 1 par défaut), `avance` (AVANCES). */
-export function creerMemoireLampe({ curiosite = 1, avance = 'lampe' } = {}) {
+/**
+ * La mémoire neuve du Scripté de La lampe ; options : `curiosite` (0, 1, 2 ; 1 par défaut), `avance` (AVANCES ; 'annonce'
+ * par défaut), `parade` (booléen ; true par défaut).
+ */
+export function creerMemoireLampe({ curiosite = 1, avance = 'annonce', parade = true } = {}) {
   if (![0, 1, 2].includes(curiosite)) throw new RangeError(`politiqueLampe : curiosite ${curiosite} (0, 1 ou 2)`);
-  if (!AVANCES.includes(avance)) throw new RangeError(`politiqueLampe : avance ${avance} ('lampe', 0 ou 5400)`);
-  return { curiosite, avance, debut: false, suivi: creerSuivi(), riche: null, etape4: false, annonces: [], finLampe: -1, repuAvant: false, pousserEnAttente: false, pioche: false, appels: [] };
+  if (!AVANCES.includes(avance)) throw new RangeError(`politiqueLampe : avance ${avance} ('annonce', 'lampe', 0 ou 5400)`);
+  if (typeof parade !== 'boolean') throw new RangeError(`politiqueLampe : parade ${parade} (true ou false)`);
+  return { curiosite, avance, parade, debut: false, suivi: creerSuivi(), riche: null, etape4: false, annonces: [], finLampe: -1, repuAvant: false, pousserEnAttente: false, pioche: false, appels: [] };
 }
 
 /** Décision 83 (b) : le délai (tics) avant de rappeler un gisement déjà appelé (étape 2). */
@@ -110,15 +123,26 @@ export function politiqueLampe(vue, distances, sortie, memoire) {
     memoire.repuAvant = repu(vue);
     return finDecision(memoire.suivi, sortie);
   }
-  // 2. intentionAtteinte : le gisement le plus riche hors des secteurs annoncés
+  // 1 bis. tenue (décision 88 b) : le corps loin du centre de la tache riche et aucune épingle à ce centre
+  if (memoire.etape4 && memoire.riche !== null && libres > 0 && distances[memoire.riche.y * vue.W + memoire.riche.x] > TENUE_DISTANCE) {
+    const E = vue.epingles, { x, y } = memoire.riche;
+    let vise = false;
+    for (let p = 0; p < EP_LIGNES && !vise; p++) {
+      const e = p * EP_LARGEUR;
+      vise = E[e + EP_NUMERO] !== VIDE && E[e + EP_X] === x && E[e + EP_Y] === y;
+    }
+    if (!vise) { sortie.push({ type: 'appeler', x, y, typeAppel: 'etendue' }); libres--; }
+  }
+  // 2. intentionAtteinte : le gisement le plus riche hors des secteurs annoncés (sans parade : sans les écarter)
+  const ecarte = memoire.parade ? (x, y) => dansSecteur(vue, x, y) || vain(memoire, vue.tic, x, y) : (x, y) => vain(memoire, vue.tic, x, y);
   for (let k = 0; k < atteintes && libres > 0; k++) {
     // (décision 83 b : pas un gisement appelé depuis moins de APPEL_VAIN tics ; atteint sans être tenu, il rendait le jeton à
     // chaque pouls)
-    const g = gisementLePlusRiche(vue, sortie, (x, y) => dansSecteur(vue, x, y) || vain(memoire, vue.tic, x, y));
+    const g = gisementLePlusRiche(vue, sortie, ecarte);
     if (g < 0) break;
     const c = centreGisement(vue, g); memoire.appels.push(c.x, c.y, vue.tic); sortie.push({ type: 'appeler', x: c.x, y: c.y, typeAppel: 'gisement' }); libres--;
   }
-  // 3. une annonce de lampe neuve : rappeler les épingles des secteurs annoncés
+  // 3. une annonce de lampe neuve : rappeler les épingles des secteurs annoncés (sans parade : aucune)
   const A = vue.annonces;
   for (let r = 0; r < AN_LIGNES; r++) {
     const b = r * AN_LARGEUR;
@@ -128,6 +152,7 @@ export function politiqueLampe(vue, distances, sortie, memoire) {
     if (memoire.finLampe < 0) memoire.finLampe = A[b + AN_FIN];
     if (memoire.annonces.includes(t)) continue;
     memoire.annonces.push(t);
+    if (!memoire.parade) continue;
     const E = vue.epingles;
     for (let p = 0; p < EP_LIGNES; p++) {
       const e = p * EP_LARGEUR, n = E[e + EP_NUMERO];
@@ -136,11 +161,11 @@ export function politiqueLampe(vue, distances, sortie, memoire) {
       sortie.push({ type: 'rappeler', epingle: n });
     }
   }
-  // 4. fin de la lampe (ou tic 4 200 sans lampe ; ou le tic 5 400 de la variante)
+  // 4. la première annonce de lampe vue (avance 'lampe' : sa fin ; tic 4 200 sans lampe ; ou le tic 5 400 de la variante)
   if (!memoire.etape4) {
     const suivant = vue.tic + 1;
     const pret = memoire.avance === 5400 ? suivant >= 5400
-      : memoire.finLampe >= 0 ? suivant >= memoire.finLampe : suivant >= TIC_SANS_LAMPE;
+      : memoire.finLampe >= 0 ? memoire.avance === 'annonce' || suivant >= memoire.finLampe : suivant >= TIC_SANS_LAMPE;
     if (pret) libres = avancer(vue, sortie, memoire, libres);
   }
   // 5. coeurRepu et jeton libre après l'étape 4 : pousser vers la tache riche

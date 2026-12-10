@@ -338,8 +338,10 @@ test('Scripté de La lampe, étape 1 : au tic 0, F1 puis F5 ; Curiosité réglé
     [{ type: 'regler', parametre: 'curiosite', valeur: 0 }, appel(20, 30, 'etendue'), appel(44, 18, 'etendue')]);
   const m = creerMemoireLampe({ avance: 0 });
   assert.deepEqual(decider(politiqueLampe, m, { tic: 0, taches: TACHES_L }), [appel(20, 30, 'etendue'), { type: 'regler', parametre: 'garde', valeur: 0.8 }, appel(30, 52, 'etendue')]);
-  // l'étape 4, jouée au tic 0, ne se rejoue pas (ni à la fin de la lampe, ni au tic 4 200)
-  assert.deepEqual(decider(politiqueLampe, m, { tic: 4199, taches: TACHES_L, jetons: { libres: 1 } }), []);
+  // l'étape 4, jouée au tic 0, ne se rejoue pas (ni à la fin de la lampe, ni au tic 4 200) ; décision 88 (b) : le corps
+  // loin de la tache riche sans épingle qui la vise, la tenue la rappelle (avant : [] ; la garde n'est jamais réglée deux
+  // fois)
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 4199, taches: TACHES_L, jetons: { libres: 1 } }), [appel(30, 52, 'etendue')]);
   assert.throws(() => creerMemoireLampe({ avance: 3000 }), RangeError);
   assert.throws(() => creerMemoireLampe({ curiosite: 3 }), RangeError);
 });
@@ -357,8 +359,8 @@ test('Scripté de La lampe, étape 4 : à la fin de la lampe (ou au tic 4 200 sa
   decider(politiqueLampe, d, { tic: 0, taches: TACHES_L });
   assert.deepEqual(decider(politiqueLampe, d, { tic: 4139, epingles: [ep[0]], jetons: { libres: 1 } }), []);
   assert.deepEqual(decider(politiqueLampe, d, { tic: 4199, epingles: [ep[0]], jetons: { libres: 1 } }), [{ type: 'regler', parametre: 'garde', valeur: 0.8 }, appel(30, 52, 'etendue')]);
-  // avec une lampe : à la fin de la lampe, pas au tic 4 200
-  const l = creerMemoireLampe();
+  // avec une lampe, l'option avance à 'lampe' (le défaut d'avant la décision 88) : à la fin de la lampe, pas au tic 4 200
+  const l = creerMemoireLampe({ avance: 'lampe' });
   decider(politiqueLampe, l, { tic: 0, taches: TACHES_L });
   const lampe = [[2, 1799, 3599, 4199 + 600, 0b11, 30, 30, 0, -1, -1, -1, 0]];
   assert.deepEqual(decider(politiqueLampe, l, { tic: 4199, epingles: [ep[0]], jetons: { libres: 1 }, j2: { annonces: lampe } }), []);
@@ -384,8 +386,9 @@ test('Scripté de La lampe, étapes 2, 3, 5 et 6 : le gisement le plus riche hor
   decider(politiqueLampe, m3, { tic: 59, epingles: ep, jetons: { libres: 0 } });
   assert.deepEqual(decider(politiqueLampe, m3, { tic: 119, epingles: [ep[1]], gisements: [f1, { ...f6, reste: 1200, resteInitial: 1404 }, f7], jetons: { libres: 1 } }), [appel(52, 40, 'gisement')]);
   // une lampe annoncée sur les octants 3 et 4 autour de (30, 30) (l'ouest) : F6 et l'épingle 1 y sont ; F6 écarté, F7
-  // choisi ; l'épingle 1 rappelée
-  const m4 = creerMemoireLampe();
+  // choisi ; l'épingle 1 rappelée (option avance à 'lampe', le défaut d'avant la décision 88 : l'étape 4 n'est pas jouée
+  // à l'annonce)
+  const m4 = creerMemoireLampe({ avance: 'lampe' });
   decider(politiqueLampe, m4, { tic: 0, taches: TACHES_L });
   decider(politiqueLampe, m4, { tic: 59, epingles: ep, jetons: { libres: 0 } });
   const lampe = [[2, 1799, 3599, 4199, (1 << 3) | (1 << 4), 30, 30, 0, -1, -1, -1, 0]];
@@ -405,7 +408,8 @@ test('Scripté de La lampe, étapes 2, 3, 5 et 6 : le gisement le plus riche hor
 });
 
 test('décision 83 (a), Scripté de La lampe, étape 4 : à la fin de la première lampe vue, même quand une annonce plus récente porte une fin plus lointaine (une lampe par ronde : la fin la plus lointaine recule à chaque annonce et l\'étape 4 ne venait jamais)', () => {
-  const m = creerMemoireLampe();
+  // (décision 88 b : c'est l'option avance à 'lampe', le défaut d'avant)
+  const m = creerMemoireLampe({ avance: 'lampe' });
   decider(politiqueLampe, m, { tic: 0, taches: TACHES_L });
   const ep = [{ numero: 3, x: 20, y: 31, type: 1 }];
   const une = [[2, 1799, 3599, 4199, 0b11, 30, 30, 0, -1, -1, -1, 0]];
@@ -414,7 +418,43 @@ test('décision 83 (a), Scripté de La lampe, étape 4 : à la fin de la premiè
   assert.deepEqual(decider(politiqueLampe, m, { tic: 3599, epingles: ep, jetons: { libres: 1 }, j2: { annonces: deux } }), []);
   assert.deepEqual(decider(politiqueLampe, m, { tic: 4199, epingles: ep, jetons: { libres: 1 }, j2: { annonces: deux } }),
     [{ type: 'regler', parametre: 'garde', valeur: 0.8 }, appel(30, 52, 'etendue')]);
-  assert.deepEqual(decider(politiqueLampe, m, { tic: 5999, epingles: ep, jetons: { libres: 1 }, j2: { annonces: deux } }), [], 'une seule fois');
+  // une seule fois (décision 88 b : la tenue rappelle la tache riche, loin du corps et sans épingle ; avant : [])
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 5999, epingles: ep, jetons: { libres: 1 }, j2: { annonces: deux } }), [appel(30, 52, 'etendue')], 'une seule fois');
+});
+
+// Décision 88 (b) : par défaut (avance 'annonce'), l'étape 4 se joue à la première annonce de lampe vue (s'abriter sous la
+// paillasse, au centre de la tache riche) ; sans lampe, au tic 4 200. Tenue : après l'étape 4, le corps à plus de 4 cellules
+// du centre de la tache riche et aucune épingle qui le vise, un jeton libre la rappelle (Appel d'étendue). Option parade à
+// false (le joueur sans parade de J2-15) : ni rappel des épingles des secteurs annoncés, ni secteurs écartés à l'étape 2.
+test('décision 88 (b), Scripté de La lampe : l\'étape 4 à la première annonce de lampe ; la tenue de la tache riche ; l\'option parade', () => {
+  const une = [[2, 1799, 3599, 4199, 0b11, 30, 30, 0, -1, -1, -1, 0]];
+  const m = creerMemoireLampe();
+  decider(politiqueLampe, m, { tic: 0, taches: TACHES_L });
+  const ep = [{ numero: 3, x: 20, y: 31, type: 1 }];
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 1739, epingles: ep, jetons: { libres: 1 } }), [], 'rien avant l\'annonce');
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 1799, epingles: ep, jetons: { libres: 1 }, j2: { annonces: une } }),
+    [{ type: 'regler', parametre: 'garde', valeur: 0.8 }, appel(30, 52, 'etendue')], 'l\'étape 4 à l\'annonce');
+  // l'épingle de la tache riche posée : rien ; elle a disparu (atteinte ou rappelée), le corps toujours loin : rappelée
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 1859, epingles: [...ep, { numero: 4, x: 30, y: 52, type: 2 }], jetons: { libres: 1 }, j2: { annonces: une } }), []);
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 1919, epingles: ep, jetons: { libres: 1 }, j2: { annonces: une } }), [appel(30, 52, 'etendue')]);
+  // le corps à moins de 4 cellules du centre : pas de rappel
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 1979, proprio: proprio(disque(30, 49, 2)), epingles: ep, jetons: { libres: 1 }, j2: { annonces: une } }), []);
+  // sans jeton libre : rien
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 2039, epingles: ep, jetons: { libres: 0 }, j2: { annonces: une } }), []);
+  // sans lampe : l'étape 4 au tic 4 200 (inchangé)
+  const s = creerMemoireLampe();
+  decider(politiqueLampe, s, { tic: 0, taches: TACHES_L });
+  assert.deepEqual(decider(politiqueLampe, s, { tic: 4199, epingles: ep, jetons: { libres: 1 } }), [{ type: 'regler', parametre: 'garde', valeur: 0.8 }, appel(30, 52, 'etendue')]);
+  // l'option parade à false : F6 dans un secteur annoncé n'est pas écarté, l'épingle du secteur n'est pas rappelée
+  const ep0 = [{ numero: 1, x: 20, y: 30, type: 2 }, { numero: 2, x: 44, y: 18, type: 2 }];
+  const f6 = { numero: 6, x: 8, y: 34, reste: 1404 }, f7 = { numero: 7, x: 52, y: 40, reste: 1404 };
+  const ouest = [[2, 1799, 3599, 4199, (1 << 3) | (1 << 4), 30, 30, 0, -1, -1, -1, 0]];
+  const sp = creerMemoireLampe({ parade: false, avance: 'lampe' });
+  decider(politiqueLampe, sp, { tic: 0, taches: TACHES_L });
+  decider(politiqueLampe, sp, { tic: 59, epingles: ep0, jetons: { libres: 0 } });
+  assert.deepEqual(decider(politiqueLampe, sp, { tic: 1799, epingles: [ep0[0]], gisements: [f6, f7], jetons: { libres: 1 }, j2: { annonces: ouest } }), [appel(8, 34, 'gisement')]);
+  assert.throws(() => creerMemoireLampe({ parade: 1 }), RangeError);
+  assert.throws(() => creerMemoireLampe({ avance: 'fin' }), RangeError);
 });
 
 test('décision 83 (b), Scripté de La lampe, étape 2 : un gisement appelé, atteint mais toujours pas tenu n\'est pas rappelé avant 600 tics (le jeton revenait à chaque pouls sur le même gisement, sans rien gagner)', () => {

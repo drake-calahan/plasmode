@@ -43,7 +43,7 @@ import { humeurFinDePouls } from './humeur.js';
 import { installerCoupes, naissanceCicatrice } from './coupe.js';
 import { versementPoussee } from './poussee.js';
 import { fonteRendre, installerRendre } from './rendre.js';
-import { effetsDates, accumuler, finDeRonde, installerObservateur, facteurLampe } from './observateur.js';
+import { effetsDates, accumuler, finDeRonde, installerObservateur, facteurLampe, facteurAbsorption } from './observateur.js';
 import { calculerApercus, installerApercus } from './apercus.js';
 import { deciderRivales, prechaufferRivales, PHASE_RIVALES } from './rivales/rivale.js';
 import { naissanceAzur } from './rivales/azur.js';
@@ -88,10 +88,11 @@ export function installerRegles(monde, options = {}) {
   // territoire, territoire.js, la préemption des pointes et l'attrition ; ils ne jouent que dans un lieu ou une scène du
   // J2, acte ≥ 1, deux organismes au moins ; naissancePermise : la cicatrice, coupe.js, lot 0a, puis la règle d'Azur,
   // rivales/azur.js, lot R, composées par naissanceCicatriceEtAzur ci-dessous ; facteurEntretien : l'attrition du
-  // territoire puis la lampe du laborantin, composées par facteurTerritoireEtLampe ci-dessus ; parametresCellule : le jeu
+  // territoire puis la lampe du laborantin, composées par facteurTerritoireEtLampe ci-dessus ; facteurAbsorption : la
+  // lampe du laborantin coupe l'absorption, observateur.js, décision 88 a ; parametresCellule : le jeu
   // de paramètres de chaque cellule pendant une onde d'expression, evolution/expression.js, lot E, lu par le pouls, les
   // pointes, le transport, les veines, le tissu et la croissance : appels.js, modeJeu ; décision 45 du cahier)
-  installerAppels(monde, { demandeContact, arbitrageNaissance, pointsPointe: pointsTerritoire, facteurEntretien: facteurTerritoireEtLampe, naissancePermise: naissanceCicatriceEtAzur, versementPoussee, fonteRendre, parametresCellule, ...appels });
+  installerAppels(monde, { demandeContact, arbitrageNaissance, pointsPointe: pointsTerritoire, facteurEntretien: facteurTerritoireEtLampe, facteurAbsorption, naissancePermise: naissanceCicatriceEtAzur, versementPoussee, fonteRendre, parametresCellule, ...appels });
   // Rendre (rendre.js, lot 0a, tâche 6) : ses tableaux de travail (branche aval, structures lues)
   installerRendre(monde);
   // Traiter (traiter.js, lot 0a, tâche 7) : le drapeau d'acte du joueur, lu à l'étape 15
