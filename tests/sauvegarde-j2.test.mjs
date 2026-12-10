@@ -1,7 +1,8 @@
 // J2-46 Sauvegarde et reprise (cahier du jalon 2, § 3.8 ; lot C2, tâche 1).
 // - Le conteneur PLSM de version 2 (sauvegarde.js) : magie « PLSM », versionConteneur = 2, longueur, somme vérifiée ; puis
 //   le bloc de campagne (58 octets, disposition du § 3.8, campagne.js) ; puis le tampon de copierEtat tel quel.
-// - Dans chaque lieu de l'acte I, 10 tics tirés : copierEtat puis restaurerPartie, 600 tics rejoués, même empreinte.
+// - Dans chaque lieu de l'acte I, 10 tics tirés sur toute la partie enregistrée, et 10 sur toute une campagne : copierEtat
+//   puis restaurerPartie, 600 tics rejoués, même empreinte (décision 91 a ; avant, dans [1 ; 1 200] seulement).
 // - Une sauvegarde du J1 (version 1, Éveil, tests/donnees/sauvegarde-j1-eveil.plsm) se relit : campagne au rang 0, rien
 //   de porté.
 // - copierEtat n'alloue rien et tailleEtat est fixe par lieu (processus à part).
@@ -17,7 +18,7 @@ import {
 } from '../src/jeu/partie.js';
 import { VERSION_CREUX } from '../src/jeu/creux.js';
 import { encoderPartie, decoderPartie, VERSION_CONTENEUR, ENTETE_CONTENEUR } from '../src/jeu/sauvegarde.js';
-import { creerCampagne, ecrireBlocCampagne, TAILLE_BLOC_CAMPAGNE, LIEUX_ACTE_I, graineDuLieu } from '../src/jeu/campagne.js';
+import { creerCampagne, ecrireBlocCampagne, TAILLE_BLOC_CAMPAGNE, LIEUX_ACTE_I, graineDuLieu, finirLieu } from '../src/jeu/campagne.js';
 import { creerEnregistrement } from '../src/jeu/enregistrement.js';
 import { creerStockage, supportMemoire } from '../src/jeu/stockage.js';
 import { hache, empreinte } from '../src/logique/alea.js';
@@ -85,20 +86,36 @@ test('J2-46 : le conteneur PLSM 2 (magie, version 2, longueur, somme vérifiée,
   assert.throws(() => decoderPartie(new Uint8Array([1, 2, 3, 4, 5])), /signature/);
 });
 
+// Refondu à la décision 91 a (contrôle final du J2, défaut 2 : l'essai passait sur une propriété fausse). Forme d'avant :
+// les 10 tics étaient tirés dans [1 ; 1 200] seulement, « const t = 1 + (hache(k, 0x4A2D46 + nom.length * 977 +
+// nom.charCodeAt(0)) % 1200) » ; la sauvegarde de Premier contact ne divergeait qu'au-delà du tic 2 000 (sK). Ils sont
+// tirés désormais par la même hache sur toute la partie enregistrée, [1 ; durée − 1] (durée du journal : Éveil 4 800,
+// Le détour 6 291, Premier contact 4 021, La lampe 4 521) ; l'essai suivant fait de même sur une campagne.
+const ticsTires = (graineTirage, duree) => {
+  const tics = [];
+  for (let k = 0; tics.length < 10; k++) { const t = 1 + (hache(k, graineTirage) % (duree - 1)); if (!tics.includes(t)) tics.push(t); }
+  return tics.sort((a, b) => a - b);
+};
+// une partie jouée tic par tic, état copié aux tics `tics` (avant de les jouer) et empreinte 600 tics plus loin
+function sauvegardesDe(P, tics) {
+  const copies = new Map(), attendues = new Map(), tampon = new ArrayBuffer(tailleEtat(P));
+  const fin = tics[tics.length - 1] + 600;
+  for (let t = 0; t <= fin; t++) {
+    if (tics.includes(t)) copies.set(t, tampon.slice(0, copierEtat(P, tampon)));
+    if (tics.includes(t - 600)) attendues.set(t - 600, empreintePartie(P));
+    if (t < fin) assert.equal(avancerPartie(P, 1, { auDela: true }), 1, `le tic ${t} se joue`);
+  }
+  return { copies, attendues };
+}
+
 test('J2-46 : dans chaque lieu, 10 tics tirés : copierEtat puis restaurerPartie, 600 tics rejoués, même empreinte', () => {
   for (const nom of LIEUX_ACTE_I) {
-    const lieu = LIEUX[nom], journal = journalDe(nom);
-    // les 10 tics, tirés de la graine du lieu (hache), dans [1 ; 1 200]
-    const tics = [];
-    for (let k = 0; tics.length < 10; k++) { const t = 1 + (hache(k, 0x4A2D46 + nom.length * 977 + nom.charCodeAt(0)) % 1200); if (!tics.includes(t)) tics.push(t); }
-    tics.sort((a, b) => a - b);
-    const P = creerPartie(lieu, { graine: 1, journal }), copies = new Map(), attendues = new Map();
-    const tampon = new ArrayBuffer(tailleEtat(P)), fin = tics[tics.length - 1] + 600;
-    for (let t = 0; t <= fin; t++) {
-      if (tics.includes(t)) { const n = copierEtat(P, tampon); copies.set(t, tampon.slice(0, n)); }
-      if (tics.includes(t - 600)) attendues.set(t - 600, empreintePartie(P));
-      if (t < fin) assert.equal(avancerPartie(P, 1, { auDela: true }), 1, `${nom} : le tic ${t} se joue`);
-    }
+    const lieu = LIEUX[nom], d = lire(nom === 'eveil' ? './donnees/j1-01-g1.json' : `./donnees/j2-${nom}-g1.json`), journal = d.journal;
+    // les 10 tics, tirés de la graine du lieu (hache), sur toute la partie enregistrée
+    const tics = ticsTires(0x4A2D46 + nom.length * 977 + nom.charCodeAt(0), d.duree);
+    assert.ok(tics[tics.length - 1] > 1200, `${nom} : des tics au-delà de 1 200 (${tics.join(', ')})`);
+    const P = creerPartie(lieu, { graine: 1, journal });
+    const { copies, attendues } = sauvegardesDe(P, tics);
     for (const t of tics) {
       // le conteneur entier : encodé, relu, restauré
       const r = decoderPartie(encoderPartie(creerCampagne({ graine: 1 }), new Uint8Array(copies.get(t))));
@@ -109,6 +126,39 @@ test('J2-46 : dans chaque lieu, 10 tics tirés : copierEtat puis restaurerPartie
       assert.equal(empreintePartie(R), attendues.get(t), `${nom} : sauvegarde au tic ${t}, 600 tics rejoués`);
     }
   }
+});
+
+test('J2-46 : une campagne (j2-campagne-g1, Éveil à La lampe, état porté composé par finirLieu), 10 tics tirés sur toute la campagne : le conteneur relu rend la partie 600 tics plus loin et le bloc de la campagne', () => {
+  const c = lire('./donnees/j2-campagne-g1.json'), C = creerCampagne({ graine: c.campagne, lieux: LIEUX });
+  const total = c.lieux.reduce((s, b) => s + b.duree, 0);
+  const tirages = ticsTires(0x4A2D46 ^ 0xCA9, total);
+  let debut = 0, vus = 0;
+  for (const b of c.lieux) {
+    const tics = tirages.filter(u => u > debut && u < debut + b.duree).map(u => u - debut);
+    debut += b.duree;
+    const lieu = LIEUX[b.lieu], bloc = { rang: C.rang, porte: JSON.stringify(C.porte) };
+    assert.deepEqual(JSON.parse(bloc.porte), b.porte, `${b.lieu} : l'état porté est celui du journal`);
+    if (tics.length > 0) {
+      const { copies, attendues } = sauvegardesDe(creerPartie(lieu, { graine: b.graine, porte: C.porte, journal: b.journal }), tics);
+      for (const t of tics) {
+        const campagneDuLieu = creerCampagne({ graine: c.campagne, lieux: LIEUX });
+        campagneDuLieu.rang = bloc.rang; campagneDuLieu.porte = JSON.parse(bloc.porte);
+        const r = decoderPartie(encoderPartie(campagneDuLieu, new Uint8Array(copies.get(t))), { lieux: LIEUX });
+        assert.deepEqual({ nom: r.nom, tic: r.tic, rang: r.campagne.rang }, { nom: b.lieu, tic: t, rang: b.rang }, `${b.lieu} : en-têtes`);
+        assert.deepEqual(JSON.parse(JSON.stringify(r.campagne.porte)), JSON.parse(bloc.porte), `${b.lieu} : état porté du bloc`);
+        const R = restaurerPartie(lieu, r.etat, { queue: b.journal.filter(e => e.tic >= t) });
+        avancerPartie(R, 600, { auDela: true });
+        assert.equal(empreintePartie(R), attendues.get(t), `campagne, ${b.lieu} : sauvegarde au tic ${t}, 600 tics rejoués`);
+        vus++;
+      }
+    }
+    // le lieu fini comme sur la page (durée enregistrée, puis le tic du choix de la pioche) : l'état porté du suivant
+    const F = creerPartie(lieu, { graine: b.graine, porte: C.porte, journal: b.journal });
+    avancerPartie(F, b.duree); avancerPartie(F, 1);
+    finirLieu(C, F);
+  }
+  assert.equal(vus, 10);
+  assert.equal(C.rang, 4, 'la campagne va jusqu\'au bout');
 });
 
 test('J2-46 : une sauvegarde du J1 (version 1, Éveil) se relit : campagne au rang 0, rien de porté', () => {
