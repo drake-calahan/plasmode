@@ -67,3 +67,26 @@ if E('TENIR') == '3':
     if (!vise) { sortie.push({ type: 'appeler', x: memoire.riche.x, y: memoire.riche.y, typeAppel: 'etendue' }); libres--; }
   }
   for (let k = 0; k < atteintes && libres > 0; k++) {""")
+# TENIR=4 : après l'étape 4, F3 révélé et non tenu sans épingle dessus : Appel de gisement à son centre ; F3 pas révélé :
+# comme TENIR=3 (Appel d'étendue au centre de la tache riche si aucune épingle ne le vise).
+if E('TENIR') in ('4', '5'):
+    sub(p, "  GENRES_ANNONCE, VIDE, PI_ETAT,", "  GENRES_ANNONCE, VIDE, PI_ETAT, GI_NUMERO, GI_X, GI_Y, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, tenuDe,")
+    sub(p, "  for (let k = 0; k < atteintes && libres > 0; k++) {",
+        """  if (memoire.etape4 && memoire.riche !== null && libres > 0) {
+    const G = vue.gisements, Ep = vue.epingles, rx = memoire.riche.x, ry = memoire.riche.y; let gx = -1, gy = -1, tenu = false;
+    for (let q = 0; q < GI_LIGNES; q++) { const b = q * GI_LARGEUR; if (G[b + GI_NUMERO] < 0) continue; const dx = G[b + GI_X] - rx, dy = G[b + GI_Y] - ry;
+      if (dx * dx + dy * dy <= 16) { gx = G[b + GI_X]; gy = G[b + GI_Y]; tenu = tenuDe(G[b + GI_TENU_RAYON]) === 1; } }
+    const tx = gx >= 0 ? gx : rx, ty = gx >= 0 ? gy : ry; let vise = false;
+    for (let q = 0; q < EP_LIGNES; q++) { const e = q * EP_LARGEUR; if (Ep[e + EP_NUMERO] === VIDE) continue; const dx = Ep[e + EP_X] - tx, dy = Ep[e + EP_Y] - ty; if (dx * dx + dy * dy <= 9) vise = true; }
+    if (!tenu && !vise && !(VAINT && vain(memoire, vue.tic, tx, ty))) { memoire.appels.push(tx, ty, vue.tic); sortie.push({ type: 'appeler', x: tx, y: ty, typeAppel: gx >= 0 ? 'gisement' : 'etendue' }); libres--; }
+  }
+  for (let k = 0; k < atteintes && libres > 0; k++) {""".replace('VAINT', 'true' if E('TENIR') == '5' else 'false'))
+# TENIR=6 : comme TENIR=3, mais seulement quand le corps est à plus de TD cellules (4 par défaut) du centre de la tache riche.
+if E('TENIR') == '6':
+    sub(p, "  for (let k = 0; k < atteintes && libres > 0; k++) {",
+        """  if (memoire.etape4 && memoire.riche !== null && libres > 0 && distances[memoire.riche.y * vue.W + memoire.riche.x] > 5 * %s) {
+    const Ep = vue.epingles; let vise = false;
+    for (let q = 0; q < EP_LIGNES; q++) { const e = q * EP_LARGEUR; if (Ep[e + EP_NUMERO] !== VIDE && Ep[e + EP_X] === memoire.riche.x && Ep[e + EP_Y] === memoire.riche.y) vise = true; }
+    if (!vise) { sortie.push({ type: 'appeler', x: memoire.riche.x, y: memoire.riche.y, typeAppel: 'etendue' }); libres--; }
+  }
+  for (let k = 0; k < atteintes && libres > 0; k++) {""" % E('TD', '4'))
