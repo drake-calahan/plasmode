@@ -81,3 +81,11 @@ test('I7 (90 c) : l\'Appel du robot passe au glisser si le toucher sur le corps 
   // la vue bougée : un glisser en sens inverse la ramène, puis le geste est refait
   assert.match(robot, /la vue revient/);
 });
+
+test('I7 (90 c) : au tic 0 d\'un lieu, jusquaDecision passe d\'abord au contrôle la trame qu\'il n\'a pas lue (le geste du tic 0 trouve le corps)', () => {
+  // la trame du tic 0 d'un lieu est prise par remplacer() sans passer au contrôle (principal.js) : un glisser depuis le
+  // corps y bougeait la vue (le contrôle sans vue ne voit pas le corps sous le doigt)
+  const page = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8');
+  assert.match(page, /jusquaDecision\(borne = 600\) \{\s*\n\s*if \(!controleAJour\) \{ controle\.trame\(vue\); controleAJour = true; \}/);
+  assert.match(page, /function remplacer\(R\) \{[\s\S]{0,200}controleAJour = false/);
+});
