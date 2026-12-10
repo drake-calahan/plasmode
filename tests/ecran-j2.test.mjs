@@ -18,7 +18,7 @@ import { creerDocument } from './aides/dom.mjs';
 import { creerHud, disposition, cransPouls, cartesPioche, STYLE, placeCarnet, PUCE_TOUCHER } from '../src/interface/hud.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { largeurTexte } from '../src/interface/lentilles.js';
-import { apercuCran, apercuCuriosite, apercuGarde, LIGNES_ACTE_I, texteLigne } from '../src/interface/textes/acte1.js';
+import { apercuCran, apercuCuriosite, apercuGarde, LIGNES_ACTE_I, texteLigne, OBJECTIFS_ABREGES } from '../src/interface/textes/acte1.js';
 
 const FORMES = [['paysage', 823, 707], ['portrait', 369, 905]];
 const LIGNE = 17, PREND = 48 + 2 * 8;   // la hauteur d'une ligne ; la zone de [Prendre] (48 px et ses marges)
@@ -122,5 +122,34 @@ test('contre-épreuve C2 : un redessin de l\'écran du J2 n\'alloue presque rien
     const seuil = variante === 'aucun' ? SEUIL_SANS_PANNEAU : SEUIL_AVEC_PANNEAU;
     assert.ok(m.parRedessin <= seuil, `${variante} : ${m.parRedessin} octets par redessin (seuil ${seuil})`);
     assert.equal(m.ramassages, 0, `${variante} : ${m.ramassages} ramassages`);
+  }
+});
+
+// § 5.1 : « Haut droite, étage 2 : objectif abrégé du lieu (§ 4), 40 caractères au plus, sur deux lignes ». Les captures
+// c2-3, c2-4 et c2-12 du second passage coupaient « Flocon riche relié après 2 prélèvements » et « Azur : épargnée ou
+// plus de cellule » au bord droit (une ligne sans retour, 180 px). L'objectif du J2 va à la ligne (deux lignes au plus,
+// mot à mot, à 8 px par caractère), son temps restant dessous, et sa carte reste dans l'écran sans couvrir ses voisines.
+test('§ 5.1 : l\'objectif abrégé de chaque lieu du J2 tient dans sa carte, temps restant compris (c2-3, c2-4, c2-12)', () => {
+  const regle = /\.hud \.objectif-j2 \.ligne:first-child \{([^}]*)\}/.exec(STYLE)?.[1] ?? '';
+  assert.match(regle, /white-space:\s*normal/, 'la première ligne de l\'objectif du J2 va à la ligne');
+  const mots = (t, l) => {   // le nombre de lignes d'un retour mot à mot
+    let n = 1, x = 0;
+    for (const m of t.split(' ')) { const w = largeurTexte(m), e = x === 0 ? w : x + largeurTexte(' ') + w; if (e <= l || x === 0) x = e; else { n++; x = w; } }
+    return n;
+  };
+  for (const [forme, L, H] of FORMES) {
+    const { hud, d } = page(L, H);
+    const e = cherche(hud.racine, 'objectif'), r = rectDe(e);
+    assert.match(e.className, /\bobjectif-j2\b/, `${forme} : la carte porte la classe du J2`);
+    assert.ok(r.x >= 0 && r.x + r.l <= L && r.y >= 0, `${forme} : dans l'écran ${JSON.stringify(r)}`);
+    for (const voisine of ['tresor', 'alterne', 'menace']) {
+      const v = cherche(hud.racine, voisine);
+      if (v && v.style.left !== undefined && v.style.left !== '') assert.ok(!recouvre(r, rectDe(v)), `${forme} : objectif et ${voisine}`);
+    }
+    for (const t of Object.values(OBJECTIFS_ABREGES)) {
+      const n = mots(t, r.l - 2 * 10);
+      assert.ok(n <= 2, `${forme} : « ${t} » sur ${n} lignes dans ${r.l - 20} px`);
+      assert.ok((n + 1) * LIGNE + 2 * 3 <= r.h, `${forme} : « ${t} » et son temps restant (${n + 1} lignes) dans ${r.h} px`);
+    }
   }
 });
