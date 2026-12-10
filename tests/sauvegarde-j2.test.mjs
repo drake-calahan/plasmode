@@ -174,13 +174,16 @@ test('J2-46 : pendant une pause de fantôme ou de pioche, la sauvegarde garde l\
   jouer(P, 100, E);
   await E.attendre();
   assert.equal(E.derniere().tic, 100);
-  // la pause du fantôme : la page suspend l'enregistrement ; une sauvegarde forcée ne fait rien
+  // la pause du fantôme : la page suspend l'enregistrement ; une sauvegarde forcée ne fait rien. Cinq tics joués avant la
+  // pause : la sauvegarde forcée tomberait sur un autre tic que la dernière (sinon l'assertion ne mord pas, contre-c2.md,
+  // mutation 3)
+  avancerPartie(P, 5);
   E.suspendre(true);
   assert.equal(E.suspendu(), true);
   await E.sauver(P);
   assert.equal(E.derniere().tic, 100, 'rien d\'écrit pendant la pause du fantôme');
   E.suspendre(false);
-  avancerPartie(P, 20);
+  avancerPartie(P, 15);
   await E.sauver(P);
   assert.equal(E.derniere().tic, 120, 'la pause finie, la sauvegarde reprend (au tic à reprendre : 120 tics joués)');
   // la pioche ouverte (La lampe gagnée, journal de la graine 1 sans son choix) : aucune sauvegarde pendant la pause
