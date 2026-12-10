@@ -111,6 +111,75 @@ test('Scripté du Détour, étapes 5 et 6 : intervention avec Délié, F1 rappel
   assert.deepEqual(decider(politiqueDetour, m2, { tic: 239, epingles: ep, structures: declin(9) }), []);
 });
 
+// ---------------------------------------------------------------- Le détour, décision 87 (d) : la parade du second chemin
+
+const ix = (x, y) => y * W + x;
+const ligne = (x, y0, y1) => { const l = []; for (let y = y0; y <= y1; y++) l.push([x, y]); return l; };
+// le cœur en (30, 15) au centre d'un disque, F3 en (30, 45) sous un disque ; `pont` : les cellules qui les relient
+const F3D = { numero: 3, x: 30, y: 45, reste: 1000, resteInitial: 1404 };
+const sceneParade = (pont, plus = {}) => ({ proprio: proprio([...disque(30, 15, 2), ...disque(30, 45, 2), ...pont]), coeurs: [{ x: 30, y: 15 }], gisements: [F3D], jetons: { libres: 1 }, ...plus });
+const memoireEnCours = () => { const m = creerMemoireDetour(); m.debut = true; return m; };
+const zoneScalpel = (tic, z, etat = 0) => [[1, tic - 1800, tic, tic, 1, z[1] % W, (z[1] / W) | 0, 3, z[0], z[1], z[2], etat]];
+
+test('Scripté du Détour, décision 87 (d), étape 2 : pas d\'Appel vers une tache petite ; étape 2 bis : F3 révélé, non tenu, son centre hors du corps et sans épingle à 3 cellules, Appel de gisement', () => {
+  const ep = [{ numero: 1, x: 20, y: 30, type: 2 }, { numero: 2, x: 30, y: 52, type: 2 }];
+  const m = creerMemoireDetour();
+  decider(politiqueDetour, m, { tic: 0, taches: TACHES });
+  decider(politiqueDetour, m, { tic: 59, taches: TACHES, epingles: ep, jetons: { libres: 0 } });
+  // l'épingle 1 atteinte, plus de gisement candidat, seules les taches petites restent : rien
+  assert.deepEqual(decider(politiqueDetour, m, { tic: 119, taches: TACHES.filter(t => t.classe === 'petite'), epingles: [ep[1]], jetons: { libres: 1 } }), []);
+  const f3 = (tenu = 0) => [{ numero: 3, x: 30, y: 52, reste: 1000, resteInitial: 1404, tenu }];
+  assert.deepEqual(decider(politiqueDetour, memoireEnCours(), { tic: 179, gisements: f3() }), [appel(30, 52, 'gisement')]);
+  assert.deepEqual(decider(politiqueDetour, memoireEnCours(), { tic: 179, gisements: f3(), epingles: [{ numero: 7, x: 31, y: 51, type: 1 }] }), [], 'une épingle à 3 cellules');
+  assert.deepEqual(decider(politiqueDetour, memoireEnCours(), { tic: 179, gisements: f3(1) }), [], 'F3 tenu');
+  assert.deepEqual(decider(politiqueDetour, memoireEnCours(), { tic: 179, gisements: f3(), proprio: proprio([...CORPS, [30, 52]]) }), [], 'son centre dans le corps');
+});
+
+test('Scripté du Détour, décision 87 (d), étape 2 ter : doubler une zone annoncée qui délierait F3 (anneau autour de son centre, le moins entouré de murs) ; rien si un second chemin la double ; dans les 300 derniers tics, la zone s\'élargit d\'une cellule, les cœurs gardés', () => {
+  const z = [ix(30, 29), ix(30, 30), ix(30, 31)];
+  // un seul chemin : le premier point, sur l'anneau d² de 30 à 42 autour de (30, 30), d'indice le plus petit à murs égaux
+  assert.deepEqual(decider(politiqueDetour, memoireEnCours(), sceneParade(ligne(30, 18, 42), { tic: 1859, j2: { annonces: zoneScalpel(3599, z) } })), [appel(28, 24, 'etendue')]);
+  // un second chemin par x 36 : la zone ne délie rien
+  const second = [[33, 15], [34, 15], [35, 15], ...ligne(36, 15, 45), [33, 45], [34, 45], [35, 45]];
+  assert.deepEqual(decider(politiqueDetour, memoireEnCours(), sceneParade([...ligne(30, 18, 42), ...second], { tic: 1859, j2: { annonces: zoneScalpel(3599, z) } })), []);
+  // un chemin de deux cellules de large : la zone seule ne délie rien ; élargie (240 tics avant l'effet), elle le coupe
+  const large = [...ligne(30, 18, 42), ...ligne(31, 18, 42)];
+  assert.deepEqual(decider(politiqueDetour, memoireEnCours(), sceneParade(large, { tic: 1859, j2: { annonces: zoneScalpel(3599, z) } })), []);
+  assert.deepEqual(decider(politiqueDetour, memoireEnCours(), sceneParade(large, { tic: 3359, j2: { annonces: zoneScalpel(3599, z) } })).map(c => c.type), ['appeler']);
+  // la cellule du cœur dans la zone élargie : gardée, ses voisines aussi (rien ne délie F3 par elle)
+  const zc = [ix(10, 10), ix(30, 15), ix(11, 10)];
+  assert.deepEqual(decider(politiqueDetour, memoireEnCours(), sceneParade(large, { tic: 3359, j2: { annonces: zoneScalpel(3599, zc) } })), []);
+});
+
+test('Scripté du Détour, décision 87 (d), étape 2 ter : réparer — F3 couvert mais non relié, premier point sur l\'anneau, puis la cellule libre du segment de la plus courte paire la plus proche de son milieu ; sans jeton libre, l\'épingle la plus ancienne est remplacée', () => {
+  const m = memoireEnCours();
+  assert.deepEqual(decider(politiqueDetour, m, sceneParade([], { tic: 3659 })), [appel(28, 24, 'etendue')]);
+  // le point atteint (la cellule est au joueur) : le milieu du segment (30, 17)–(30, 43)
+  assert.deepEqual(decider(politiqueDetour, m, sceneParade([[28, 24]], { tic: 3719 })), [appel(30, 30, 'etendue')]);
+  // sans jeton : remplacer l'épingle la plus ancienne (le point (30, 30) non atteint, 300 tics passés)
+  const ep = [{ numero: 5, x: 30, y: 30, type: 1, t0: 3720 }, { numero: 4, x: 50, y: 50, type: 1, t0: 100 }];
+  assert.deepEqual(decider(politiqueDetour, m, sceneParade([[28, 24]], { tic: 4079, epingles: ep, jetons: { libres: 0 } })), [{ type: 'remplacer', epingle: 4, x: 30, y: 30 }]);
+});
+
+test('Scripté du Détour, décision 87 (d) : un jeton gardé pour la parade dans les 900 tics qui suivent une coupe ; pas de Rendre sous la menace du scalpel', () => {
+  const ep = [{ numero: 1, x: 20, y: 30, type: 2 }, { numero: 2, x: 30, y: 52, type: 2 }];
+  const f1 = [{ numero: 1, x: 20, y: 31, reste: 700, resteInitial: 715 }];
+  const coupe = tic => [[1, tic - 1800, tic, tic, 1, 30, 30, 3, -1, -1, -1, 2]];
+  const suite = (annonces, tic) => {
+    const m = creerMemoireDetour();
+    decider(politiqueDetour, m, { tic: 0, taches: TACHES });
+    decider(politiqueDetour, m, { tic: 59, taches: TACHES, epingles: ep, jetons: { libres: 0 } });
+    return decider(politiqueDetour, m, { tic, gisements: f1, epingles: [ep[1]], jetons: { libres: 1 }, j2: { annonces } });
+  };
+  assert.deepEqual(suite(coupe(3599), 3659), [], 'le jeton revenu est gardé');
+  assert.deepEqual(suite(coupe(3599), 4559), [appel(20, 31, 'gisement')], '960 tics après la coupe : rendu à l\'étape 2');
+  const declin = [{ numero: 12, t: 'declin', x: 25, y: 30, longueur: 9 }];
+  const m = creerMemoireDetour();
+  decider(politiqueDetour, m, { tic: 0, taches: TACHES });
+  assert.deepEqual(decider(politiqueDetour, m, { tic: 1859, epingles: ep, structures: declin, j2: { annonces: zoneScalpel(3599, [-1, ix(10, 10), -1]) } }), [], 'annonce en attente');
+  assert.deepEqual(decider(politiqueDetour, m, { tic: 4559, epingles: ep, structures: declin, j2: { annonces: zoneScalpel(3599, [-1, ix(10, 10), -1], 2) } }), [{ type: 'rendre', structure: 12 }], 'la menace passée');
+});
+
 // ---------------------------------------------------------------- Premier contact (§ 4.4)
 
 const COEUR_A = { x: 45, y: 30 };

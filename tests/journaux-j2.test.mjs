@@ -95,8 +95,9 @@ test('J2-45 : le journal de la campagne de graine 1 se rejoue à l\'identique, l
   assert.equal(c.rang, d.rang); assert.equal(c.essais, d.essais);
 });
 
-test('J2-38, graine 1 : le Scripté gagne Le détour à l\'évaluation du tic 5 510 et Premier contact avant 6 000 tics', () => {
+// Refondé (décision 87 c) : avant, Le détour se gagnait à l'évaluation du tic 5 510 (fenêtres de 120 tics, fin 5 520).
+test('J2-38, graine 1 : le Scripté gagne Le détour à l\'évaluation du tic 6 290 et Premier contact avant 6 000 tics', () => {
   const detour = lire('j2-detour-g1.json'), contact = lire('j2-contact-g1.json');
-  assert.equal(detour.issue.etat, 'gagne'); assert.equal(detour.ticGagne, 5510);
+  assert.equal(detour.issue.etat, 'gagne'); assert.equal(detour.ticGagne, 6290);
   assert.equal(contact.issue.etat, 'gagne'); assert.ok(contact.ticGagne < 6000, `Premier contact gagné au tic ${contact.ticGagne}`);
 });

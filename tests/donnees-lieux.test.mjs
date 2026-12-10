@@ -120,20 +120,23 @@ test('lieux : les quatre JSON sont faits d\'entiers, maille paire, numéros 0, 1
   assert.deepEqual(lire('contact').marquesOffertes, [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 17]);
   assert.deepEqual(lire('lampe').marquesOffertes, [1, 2, 3, 4, 8, 9, 10, 11, 12, 13]);
   assert.deepEqual(['eveil', 'detour', 'contact', 'lampe'].map(n => lire(n).actes ?? null), [null, [], ['devorer', 'epargner'], ['devorer', 'epargner']]);
-  assert.deepEqual(['detour', 'contact', 'lampe'].map(n => lire(n).fin), [5520, 7200, 7200]);
-  assert.deepEqual(lire('detour').objectif, { type: 'relie', gisement: 3, prelevements: [3599, 5399], duree: 120 });
+  // refondé (décision 87 c) : avant, le Détour finissait à 5 520 et son objectif était { relie, 3, [3 599, 5 399], duree 120 }
+  assert.deepEqual(['detour', 'contact', 'lampe'].map(n => lire(n).fin), [6300, 7200, 7200]);
+  assert.deepEqual(lire('detour').objectif, { type: 'relie', gisement: 3, prelevements: [3599, 5399], duree: 900, une: true });
   assert.deepEqual(lire('contact').objectif, { type: 'rivale', souche: 2, breche: { x0: 78, y0: 56, x1: 82, y1: 57 } }); // décision 79 (a) : 2 cellules
   assert.deepEqual(lire('lampe').objectif, { type: 'tenir', gisement: 3 });
   assert.equal(lire('detour').vigilanceDepart, 0); assert.equal(lire('lampe').vigilanceDepart, 8);
 });
 
+// Refondé (décision 87 c) : avant, F1 et F2 à 55 S par cellule et F3 en (57, 80) ; désormais 76 S par cellule (988 S de
+// départ, tache moyenne) et (57, 72).
 test('lieux : le détour, la roche x 46 à 67, y 50 à 63 est en murs (22 × 14 cellules) ; les gisements du § 4.3', () => {
   const d = lire('detour'), monde = chargerLieu(d, { graine: 1 }), W = monde.L;
   let roche = 0;
   for (let y = 50; y <= 63; y++) for (let x = 46; x <= 67; x++) roche += monde.mur[y * W + x];
   assert.equal(roche, 22 * 14);
   for (const [x, y] of [[45, 56], [68, 56], [57, 49], [57, 64]]) assert.equal(monde.mur[y * W + x], 0, `(${x}, ${y}) libre autour de la roche`);
-  assert.deepEqual(d.gisements.map(g => [g.x, g.y, g.parCellule, g.richesse10]), [[57, 20, 23, 15], [37, 32, 55, 15], [80, 38, 55, 15], [57, 80, 108, 20], [20, 60, 7, 15], [94, 60, 7, 15]]);
+  assert.deepEqual(d.gisements.map(g => [g.x, g.y, g.parCellule, g.richesse10]), [[57, 20, 23, 15], [37, 32, 76, 15], [80, 38, 76, 15], [57, 72, 108, 20], [20, 60, 7, 15], [94, 60, 7, 15]]);
   for (const g of d.gisements) {
     assert.equal(monde.gisement[g.y * W + g.x], g.numero + 1, `F${g.numero} : numéro ${g.numero + 1} dans le monde`);
     assert.equal(monde.etat.gisements[g.numero + 1].initial, 13 * g.parCellule, `F${g.numero} : ${13 * g.parCellule} S`);

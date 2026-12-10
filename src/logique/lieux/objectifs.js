@@ -108,7 +108,7 @@ function organismeDeSouche(monde, s) {
 export function declarerObjectif(o) {
   const r = { type: o.type, exclus: (o.exclus ?? []).slice() };
   if (o.n !== undefined) r.n = o.n;
-  if (o.type === 'relie') { r.gisement = o.gisement; r.prelevements = o.prelevements.slice(); r.duree = o.duree; }
+  if (o.type === 'relie') { r.gisement = o.gisement; r.prelevements = o.prelevements.slice(); r.duree = o.duree; if (o.une === true) r.une = true; }
   else if (o.type === 'rivale') { r.souche = o.souche ?? 2; r.breche = o.breche ? { x0: o.breche.x0, y0: o.breche.y0, x1: o.breche.x1, y1: o.breche.y1 } : null; }
   else if (o.type === 'tenir') r.gisement = o.gisement;
   return r;
@@ -116,13 +116,15 @@ export function declarerObjectif(o) {
 
 /**
  * À l'entrée du lieu (installerLieu) : brecheE et brecheC remis à 0, puis l'état neuf de l'objectif, déclaré dans
- * etatObjectif (instantané, empreinte) : pic (rivale), d0 (tenir), serie (ouvrage). Les flocons n'en ont aucun.
+ * etatObjectif (instantané, empreinte) : pic (rivale), d0 (tenir), serie (ouvrage), vu (relie : la dernière fenêtre tenue,
+ * −1 ; décision 87 b). Les flocons n'en ont aucun.
  */
 export function preparerObjectif(monde, L) {
   if (monde.etatJ2 !== undefined) { monde.etatJ2.brecheE = 0; monde.etatJ2.brecheC = 0; }
   const o = L.objectif; if (o === null || o.type === 'flocons') return;
   const X = travail(monde), E = L.etatObjectif;
-  if (o.type === 'rivale') { const az = organismeDeSouche(monde, o.souche); E.pic = az === null ? 0 : az.n; }
+  if (o.type === 'relie') E.vu = -1;
+  else if (o.type === 'rivale') { const az = organismeDeSouche(monde, o.souche); E.pic = az === null ? 0 : az.n; }
   else if (o.type === 'tenir') E.d0 = distanceAuGisement(monde, 1, o.gisement + 1, 0);
   else if (o.type === 'ouvrage') {
     E.serie = 0;
@@ -154,7 +156,11 @@ export function evaluerObjectif(monde, L, org) {
   if (t === 'relie') {
     const tenu = monde.travail.lieuTenu[o.gisement + 1];
     const f = fenetre(o, tic), derniere = derniereEvaluation(o, o.prelevements.length - 1);
-    if (f >= 0 && tenu === 0) issue = 2;
+    if (o.une === true) {
+      // décision 87 (b) : une évaluation tenue suffit à la fenêtre ; à sa dernière évaluation, défaite si aucune
+      if (f >= 0 && tenu !== 0) E.vu = f;
+      if (f >= 0 && tic === derniereEvaluation(o, f)) issue = E.vu !== f ? 2 : tic === derniere ? 1 : 0;
+    } else if (f >= 0 && tenu === 0) issue = 2;
     else if (tic === derniereEvaluation(o, f) && f === o.prelevements.length - 1 && tic === derniere) issue = 1;
     progres = issue === 1 ? 1000 : millièmesRelie(o, tic, tenu);
   } else if (t === 'rivale') {
@@ -394,7 +400,7 @@ export function estimerAvancement(lieu, etat, commande, H, prises = 0) {
   if (L0 !== null && ob === L0.objectif && L0.issue.etat !== 'enCours') return L0.issue.etat === 'gagne' ? 1 : 0;
   switch (ob.type) {
     case 'flocons': return estimerFlocons(monde, L0, ob, o, commande, H);
-    case 'relie': return estimerRelie(monde, ob, o, commande, H);
+    case 'relie': return estimerRelie(monde, L0 !== null && ob === L0.objectif ? L0 : null, ob, o, commande, H);
     case 'rivale': return estimerRivale(monde, L0, ob, o, commande, H, prises);
     case 'tenir': return estimerTenir(monde, L0, ob, o, commande, H);
     case 'ouvrage': return estimerOuvrage(monde, L0, ob, o, commande, H);
@@ -473,7 +479,10 @@ function estimerOuvrage(monde, L, ob, o, c, H) {
   return Math.min(1, 0.5 * Math.min(1, r / ob.n) + 0.25 * s.cf + 0.25 * s.cl);
 }
 
-function estimerRelie(monde, ob, o, c, H) {
+// une cellule de cœur de org (décision 87 a : le scalpel ne la prélève pas)
+function estCoeurDe(org, i) { const cs = org.etat.coeurs; for (let h = 0; h < cs.length; h++) if (cs[h].cellule === i) return true; return false; }
+
+function estimerRelie(monde, L, ob, o, c, H) {
   const g = ob.gisement + 1, tic = monde.tic, th = tic + 60 * H;
   const tenu = tenuVivant(monde, o, g, false);
   // un Appel ou une Poussée vers le gisement : tenu dès qu'il est atteint
@@ -489,15 +498,23 @@ function estimerRelie(monde, ob, o, c, H) {
   for (let a = 0; a < An.length; a++) {
     const z = An[a];
     if (z.genre !== 1 || z.etat !== 0 || !(z.tEffet > tic && z.tEffet <= th)) continue;
-    for (const i of [z.c0, z.c1, z.c2]) if (i >= 0) X.ote[i] = 1;
+    // (une cellule de cœur n'est pas prélevée : décision 87 a)
+    for (const i of [z.c0, z.c1, z.c2]) if (i >= 0 && !estCoeurDe(monde.organismes[o], i)) X.ote[i] = 1;
     apres = tenuVivant(monde, o, g, true);
     for (const i of [z.c0, z.c1, z.c2]) if (i >= 0) X.ote[i] = 0;
     tScalpel = z.tEffet;
   }
   const tenuA = t => ((tenu === 1 || t >= tAtteint) && (t < tScalpel || apres === 1)) ? 1 : 0;
-  const nk = ob.prelevements.length;
+  const nk = ob.prelevements.length, vu = L !== null && L.etatObjectif.vu !== undefined ? L.etatObjectif.vu : -1;
   for (let k = 0; k < nk; k++) {
-    for (let e = premiereEvaluation(ob, k); e <= derniereEvaluation(ob, k); e += 10) if (e > tic && e <= th && tenuA(e) === 0) return 0;
+    const p = premiereEvaluation(ob, k), d = derniereEvaluation(ob, k);
+    if (ob.une === true) {
+      // une : la fenêtre se perd dans l'horizon si sa dernière évaluation y tombe sans qu'aucune ne soit tenue
+      if (d <= tic || d > th || vu === k) continue;
+      let une = 0;
+      for (let e = p; e <= d; e += 10) if (e > tic && tenuA(e) === 1) une = 1;
+      if (une === 0) return 0;
+    } else for (let e = p; e <= d; e += 10) if (e > tic && e <= th && tenuA(e) === 0) return 0;
   }
   if (th >= derniereEvaluation(ob, nk - 1)) return 1;
   return millièmesRelie(ob, th, tenuA(th)) / 1000;

@@ -262,6 +262,29 @@ test('J2-14 (c, d) : scalpel — prélèvement à la fin de la ronde suivante, m
   assert.equal(evts(monde, 'annonce').length, 0, 'plus d\'annonce après 3 599');
 });
 
+test('J2-14 (c), décision 87 (a) : scalpel — un cœur entré dans la zone après l\'annonce n\'est pas prélevé ; les autres cellules sortent, la cicatrice reste sur la puce', () => {
+  const d = dessinScalpel(), monde = d.monde, org = d.org;
+  configurerObservateur(monde, SCALPEL, {});
+  for (monde.tic = 1790; monde.tic < 1799; monde.tic++) { effetsDates(monde); accumuler(monde); }
+  effetsDates(monde); accumuler(monde); finDeRonde(monde);
+  const [a1] = annoncesPleines(monde), zone = [a1.c0, a1.c1, a1.c2];
+  assert.ok(!zone.includes(org.etat.coeurs[0].cellule), 'pas de cœur dans la zone à l\'annonce');
+  // le cœur migre (faim) sur une cellule de la zone avant le prélèvement
+  org.etat.coeurs[0].cellule = zone[1];
+  monde.evenements.length = 0;
+  for (monde.tic = 3500; monde.tic < 3599; monde.tic++) { effetsDates(monde); accumuler(monde); }
+  const n0 = org.n;
+  effetsDates(monde); accumuler(monde); finDeRonde(monde);
+  assert.equal(monde.proprio[zone[1]], 1, 'la cellule du cœur reste');
+  assert.equal(org.etat.coeurs.length, 1); assert.equal(org.etat.coeurs[0].cellule, zone[1], 'le cœur vit');
+  assert.equal(evts(monde, 'coeurPerdu').length, 0);
+  for (const i of [zone[0], zone[2]]) assert.equal(monde.proprio[i], 0, `cellule ${xy(monde, i)} sortie du monde`);
+  assert.equal(org.n, n0 - 2);
+  const iv = evts(monde, 'intervention');
+  assert.equal(iv.length, 1); assert.equal(iv[0].cellules, 2);
+  assert.equal(monde.cicatrice[a1.c0], (3599 + 360) & 0xffff, 'cicatrice sur la puce');
+});
+
 test('observateur : sansIntervention (option d\'essai de J2-15) — l\'annonce est faite, mais rien n\'est prélevé ni éclairé', () => {
   const d = dessinScalpel(), monde = d.monde;
   configurerObservateur(monde, SCALPEL, { sansIntervention: true });

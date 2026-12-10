@@ -565,6 +565,67 @@ test('estimerAvancement : relie — le prélèvement annoncé du scalpel sur la 
   assert.equal(estimerAvancement(L, monde, null, 10), 0.75);
 });
 
+/** Le Détour de la décision 87 (b) : fenêtres de 900 tics, au moins une évaluation tenue par fenêtre ; fin 6 300. */
+function sceneUne() {
+  const r = sceneRelie();
+  installerLieu(r.monde, { nom: 'detour', fin: 6300, objectif: { type: 'relie', gisement: 0, prelevements: [3599, 5399], duree: 900, une: true } });
+  return r;
+}
+
+test('relie, décision 87 (b) : une — une fenêtre est tenue par une seule évaluation tenue ; défaite à sa dernière évaluation si aucune ; victoire à la dernière de la dernière (6 290)', () => {
+  // tenu à 3 600 seulement : la première fenêtre est tenue, rien ne tombe à 4 490 ; la seconde, jamais tenue, perd à 6 290
+  const r = sceneUne(), { monde } = r, L = monde.etat.lieu;
+  assert.equal(L.etatObjectif.vu, -1, 'aucune fenêtre tenue au départ');
+  assert.deepEqual(L.objectif, { type: 'relie', exclus: [], gisement: 0, prelevements: [3599, 5399], duree: 900, une: true }, 'déclaré avec une');
+  monde.tic = 3590; jusqua(monde, 3601);
+  assert.equal(L.etatObjectif.vu, 0);
+  lacher(r);
+  monde.tic = 4480; jusqua(monde, 4501);
+  assert.equal(L.issue.etat, 'enCours', 'la première fenêtre a eu son évaluation tenue');
+  monde.tic = 6280; jusqua(monde, 6290);
+  assert.equal(L.issue.etat, 'enCours', 'pas avant la dernière évaluation de la seconde fenêtre');
+  avancer(monde);
+  assert.deepEqual([L.issue.etat, L.issue.tic, L.issue.cause], ['perdu', 6290, 'objectifManque']);
+  // jamais tenu dans la première fenêtre : défaite à 4 490, pas à 3 600
+  const r2 = sceneUne(), m2 = r2.monde;
+  m2.tic = 3590; lacher(r2); jusqua(m2, 3601);
+  assert.equal(m2.etat.lieu.issue.etat, 'enCours', 'un manque seul ne perd pas');
+  m2.tic = 4480; jusqua(m2, 4491);
+  assert.deepEqual([m2.etat.lieu.issue.etat, m2.etat.lieu.issue.tic], ['perdu', 4490]);
+  // tenu partout : victoire à 6 290
+  const r3 = sceneUne(), m3 = r3.monde;
+  m3.tic = 3590; jusqua(m3, 3601); m3.tic = 5390; jusqua(m3, 5401);
+  assert.equal(m3.etat.lieu.etatObjectif.vu, 1);
+  m3.tic = 6280; jusqua(m3, 6291);
+  assert.deepEqual([m3.etat.lieu.issue.etat, m3.etat.lieu.issue.tic, m3.etat.lieu.issue.cause], ['gagne', 6290, 'objectif']);
+  // sans une : la règle d'avant (premier manque dans une fenêtre)
+  const r4 = sceneRelie();
+  assert.equal(r4.monde.etat.lieu.objectif.une, undefined);
+});
+
+test('estimerAvancement : relie, décision 87 — une fenêtre déjà tenue n\'est plus perdue (une) ; un cœur dans la zone annoncée n\'est pas ôté', () => {
+  const r = sceneUne(), { monde } = r, L = monde.etat.lieu;
+  lacher(r); monde.tic = 3700;
+  assert.equal(estimerAvancement(L, monde, null, 20), 0, 'F3 lâché, aucune évaluation tenue : la fenêtre se perd dans l\'horizon');
+  L.etatObjectif.vu = 0;
+  assert.equal(estimerAvancement(L, monde, null, 20), 0.5, 'la fenêtre tenue plus tôt : passée, F3 non tenu');
+  // le cœur dans la zone (règle stricte, scène du cordon) : il n'est pas ôté, F3 reste relié
+  const W = 40, m = creerMonde({ largeur: W, hauteur: 20, graine: 3 });
+  installerRegles(m, { structures: false }); m.etat.acte = 1;
+  poserGisement(m, { k: 0, x: 14, y: 10, rayon: 2, quantite: 400, richesse: 1.5, odorat: 6 });
+  const a = creerCorps(m, { nom: 'joueur', joueur: true, surcharges: { gExploratrice: 0 } });
+  const ix = (x, y) => y * W + x;
+  for (let y = 7; y <= 13; y++) for (let x = 3; x <= 7; x++) naitre(m, a, ix(x, y), 1);
+  for (let x = 8; x <= 10; x++) naitre(m, a, ix(x, 10), 1);
+  for (let y = 7; y <= 13; y++) for (let x = 11; x <= 17; x++) naitre(m, a, ix(x, y), 1);
+  placerCoeur(m, a, ix(4, 10));
+  installerLieu(m, { nom: 'detour', fin: 5520, objectif: { type: 'relie', gisement: 0, prelevements: [3599, 5399], duree: 120 } });
+  m.tic = 3530;
+  const an = m.etatJ2.observateur.annonces[0];
+  Object.assign(an, { genre: 1, tAnnonce: 1799, tEffet: 3599, fin: 3599, cible: 1, cx: 4, cy: 9, n: 3, c0: ix(4, 10), c1: ix(4, 9), c2: ix(4, 11), etat: 0 });
+  assert.equal(estimerAvancement(m.etat.lieu, m, null, 10), 0.75, 'le cœur reste : F3 relié dans la fenêtre');
+});
+
 test('estimerAvancement : tenir — un Appel vers le flocon rapproche le front de v·H cellules (2v sous une Poussée), jamais au-delà de la cible ; la lampe annoncée dans l\'horizon ralentit l\'avance de moitié après son effet', () => {
   const t = sceneTenir(), L = t.monde.etat.lieu;
   const appel = { type: 'appeler', org: 1, x: 30, y: 10, typeAppel: 'etendue' };

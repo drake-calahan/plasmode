@@ -1785,3 +1785,51 @@ Relevés : docs/v2/j2/verif-contact-d86-expert.jsonl, -novice.jsonl, -scripte.js
 (tests/donnees/j2-contact-g1 à g3) réenregistrés ; ceux des campagnes ne changent pas (elles s'arrêtent au Détour).
 Premier contact sort de la dette bloquante du J2. Le gradient expert, novice, Scripté reste à mesurer aux batteries
 (tâche 8).
+
+## Tâche 7, septième partie (10/12, nuit) : Le détour, la parade du second chemin
+
+### Relevé (copie jetable)
+
+Le Scripté de la décision 83 gagnait 1 graine sur 10 (base). Relevé du corps : il pousse en filaments d'une cellule ; le
+scalpel tranche donc toujours un chemin unique, et un fil sans débit maigrit et meurt de lui-même (un doublement fait
+1 200 tics avant la coupe a souvent disparu quand elle tombe). Le cœur migre par la faim : graine 8, il entre dans la zone
+annoncée et la coupe le tue. Graine 7 : le Scripté rend (Rendre) une Veine en déclin qui portait F3, 240 tics avant la
+seconde coupe (effondrement de 309 à 95 cellules, plus de cœur). Les fenêtres de 120 tics après chaque coupe se jouent à
+pile ou face : le chemin est coupé et la cicatrice interdit la repousse 360 tics.
+
+Essais pas à pas (graines 1 à 20 ; copie expD, drapeaux VD) :
+
+| Essai | Gagnées |
+|---|---|
+| Un seul contrôle 900 tics après chaque coupe, parade (doubler, réparer), F3 en (57, 72), F1 et F2 à 110 S par cellule | 16 à 18 sur 20, graines perdues changeantes |
+| + cœur épargné (H), jeton gardé (P), segment de la plus courte paire (S) | 19 sur 20 |
+| + pas de Rendre sous la menace du scalpel (R), règle « une » (au moins une évaluation tenue par fenêtre de 900 tics) | 20 sur 20, puis 20 sur 20 (graines 21 à 40) |
+| Sans le cœur épargné (EPARGNE=0) | 19 sur 20 (graine 2 perdue) |
+| Joueur naïf (Scripté 83 sans parade), règle « une » | 15 sur 40 |
+
+### Décision 87 au dépôt
+
+Cahier, § 0.22, décision 87 (a) à (e) : scalpel qui épargne une cellule de cœur (observateur.js, `prelever`) ; objectif
+relie avec `une` (objectifs.js : evaluerObjectif, etatObjectif.vu, estimerRelie) ; données du Détour ; Scripté avec la
+parade (politique-detour.js : étapes 2, 2 bis, 2 ter `paradeDetour`, 6). Essais d'abord, vus en échec avant le code :
+observateur.test.mjs (cœur épargné), objectifs.test.mjs (`une`, estimateur), scriptes.test.mjs (4 essais de la parade,
+échec 4 sur 4 contre le Scripté de 472ff79), donnees-lieux.test.mjs et journaux-j2.test.mjs refondus (anciennes valeurs
+citées).
+
+J2-52 a relevé un défaut des données : à 110 S par cellule (1 430 S), F1 et F2 passaient en tache riche ; le Scripté n'a
+plus qu'une tache riche à appeler au tic 0 et la carte ne distingue plus F3. Ramenés à 76 S par cellule (988 S, tache
+moyenne ; F3 seule riche), l'essai J2-52 passe sans être touché.
+
+| Mesure (code du dépôt, F1 et F2 à 76) | Résultat |
+|---|---|
+| J2-38, Scripté, graines 1 à 10 (harnais jouerScripte) | 10 sur 10, toutes à 6 290 |
+| Scripté, graines 11 à 20 ; 21 à 40 | 10 sur 10 ; 18 sur 20 (21 et 31 perdent la première fenêtre, à 4 490) |
+| Joueur naïf (Scripté de 472ff79, mêmes règles et données), graines 1 à 40 | 22 sur 40 (18 objectifManque) |
+| Contre-épreuve : copie jetable à drapeaux, mêmes données, graines 1 à 10 | lignes identiques (issue, tic, révélation de F3, Boucle, pic) |
+| Pour mémoire, F1 et F2 à 110 (tache riche) | Scripté 40 sur 40, naïf 15 sur 40 |
+
+Relevés : docs/v2/j2/verif-detour-d87-scripte.jsonl, -naif.jsonl, -contre.log. Journaux du Détour (tests/donnees/
+j2-detour-g1 à g3) et des campagnes (j2-campagne-g1 à g3) réenregistrés : les campagnes 1 et 2 gagnent les quatre lieux
+de l'acte I ; la campagne 3 gagne Éveil, Le détour et Premier contact et perd La lampe (plus de cœur, 5 228 ; la dette
+de la lampe, décision 85). Le détour sort de la dette bloquante du J2. Les
+ablations (Poussée, cran) et le gradient expert, novice, Scripté se mesurent aux batteries (tâche 8).

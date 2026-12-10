@@ -357,7 +357,10 @@ function annoncerScalpel(monde, O, org, tic, tEffet) {
   publier(monde, 'annonce', { genre: 1, tEffet, cible: a.cible });
 }
 
-/** Le prélèvement du scalpel annoncé pour ce tic : les cellules de la zone encore au joueur sortent du monde. */
+/**
+ * Le prélèvement du scalpel annoncé pour ce tic : les cellules de la zone encore au joueur sortent du monde, sauf celle
+ * qui porte un de ses cœurs (entré dans la zone après l'annonce, par la migration de faim ; décision 87 a).
+ */
 function prelever(monde, O, org, tic) {
   const An = O.annonces; let a = null;
   for (let r = 0; r < An.length; r++) if (An[r].genre === 1 && An[r].etat === 0 && An[r].tEffet === tic) a = An[r];
@@ -367,7 +370,7 @@ function prelever(monde, O, org, tic) {
   const P = org.P, K = monde.K, sorti = monde.etatJ2.sorti, cu = org.etat.cumul, zone = [a.c0, a.c1, a.c2];
   let n = 0, total = 0;
   for (let z = 0; z < a.n; z++) {
-    const i = zone[z]; if (i < 0 || monde.proprio[i] !== org.id) continue;
+    const i = zone[z]; if (i < 0 || monde.proprio[i] !== org.id || estCoeur(org, i)) continue;
     const mi = monde.m[i], vi = monde.vol[i], delie = monde.tDelie[i] >= 0;
     for (let k = 0; k < K; k++) {
       const q = P.composition[k] * mi + (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.phi[k][i] + monde.provision[k][i] + monde.chantier[k][i];

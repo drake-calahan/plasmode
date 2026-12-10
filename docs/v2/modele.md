@@ -1164,7 +1164,7 @@ Pour chaque nutriment k, `matiere(monde, k)` = Σ des comptes + `monde.brule[k]`
 | `chantiers` | Σ des chantiers |
 | `tissus` | `composition` × Σ des biomasses |
 | `tresors` | Σ des trésors des cœurs de tous les organismes (`coeurs[c].tresor`), et le reste des Poussées en cours |
-| `sorti` | `monde.etatJ2.sorti[k]`, la matière sortie du monde par le scalpel (cahier du jalon 2, § 3.10.10 et § 3.10.11 ; prélèvement du Détour, observateur.js) : `sortirCellule` (corps.js), comme le prélèvement de l'observateur, y verse toute la matière d'une cellule prélevée (tissu, stock mobile, réserve, chantiers), la compte aux Pertes de l'organisme (`cumul.pertes`, ligne L4 ; `pertesDelie` pour un corps délié) et la retire sans recyclage ni sol ; la matière y entre et n'en ressort pas. Le compte est déclaré une seule fois (corps.js) |
+| `sorti` | `monde.etatJ2.sorti[k]`, la matière sortie du monde par le scalpel (cahier du jalon 2, § 3.10.10 et § 3.10.11 ; prélèvement du Détour, observateur.js) : `sortirCellule` (corps.js), comme le prélèvement de l'observateur, y verse toute la matière d'une cellule prélevée (tissu, stock mobile, réserve, chantiers ; une cellule de la zone qui porte un cœur de l'organisme visé n'est pas prélevée, décision 87 a), la compte aux Pertes de l'organisme (`cumul.pertes`, ligne L4 ; `pertesDelie` pour un corps délié) et la retire sans recyclage ni sol ; la matière y entre et n'en ressort pas. Le compte est déclaré une seule fois (corps.js) |
 
 Toute règle déplace la matière en forme de flux : chaque transfert est retiré d'un compte et ajouté à un autre, et un
 transfert qui sort d'une réserve, d'un chantier ou du sol est borné par son contenu. Le stock mobile, que le solveur
