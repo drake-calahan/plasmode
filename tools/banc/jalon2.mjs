@@ -130,7 +130,13 @@ export default async (a) => {
 
   // le fantôme lancé par un geste : attendre qu'il soit prêt (la page le calcule pendant la pause), puis [Confirmer]
   async function confirmer(numero = null, lieu = '', quoi = '') {
-    for (let k = 0; k < 200; k++) { const f = await lire('window.__v2.fantome()'); if (!f || f.statut === 'pret') break; await attendre(150); }
+    // (I7) aucun fantôme trois lectures de suite (450 ms) : le geste n'en a pas lancé, rien à attendre
+    for (let k = 0, aucun = 0; k < 200; k++) {
+      const f = await lire('window.__v2.fantome()');
+      if (!f || f.statut === 'pret') break;
+      if (f.statut === 'aucun' && ++aucun >= 3) break;
+      await attendre(150);
+    }
     if (numero !== null && veut(numero, ['paysage', 'portrait', 'souris'])) { await capture(numero, lieu, quoi); pris.add(numero); }
     return appuyer('button[data-nom=confirmer]');
   }
