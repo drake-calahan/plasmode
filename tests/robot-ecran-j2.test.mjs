@@ -89,3 +89,9 @@ test('I7 (90 c) : au tic 0 d\'un lieu, jusquaDecision passe d\'abord au contrôl
   assert.match(page, /jusquaDecision\(borne = 600\) \{\s*\n\s*if \(!controleAJour\) \{ controle\.trame\(vue\); controleAJour = true; \}/);
   assert.match(page, /function remplacer\(R\) \{[\s\S]{0,200}controleAJour = false/);
 });
+
+test('I7 (90 c) : la Morsure du robot passe d\'abord par la feuille de la rivale touchée au cœur d\'Azur, puis [Morsure] (un glisser relâché à côté d\'Azur devient un Appel)', () => {
+  const robot = readFileSync(new URL('../tools/banc/jalon2.mjs', import.meta.url), 'utf8');
+  assert.match(robot, /ouvrirFeuille\([^)]*f => f\.genre === 'rivale' && f\.org === c\.cible\)/);
+  assert.match(robot, /button\[data-nom=morsure\]/);
+});
