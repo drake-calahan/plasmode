@@ -33,7 +33,7 @@ import {
   creerPartie, soumettreJoueur, avancerPartie, prendreTrame, rendreTrame, etatPartie, journal, restaurerPartie,
   empreintePartie, mesuresPartie, republierTrame,
 } from './partie.js';
-import { lireAdresse, budgetImage, creerSeance, crochetsBanc, creerConseil } from './page.js';
+import { lireAdresse, budgetImage, creerSeance, crochetsBanc, creerConseil, creerAutomateMonde } from './page.js';
 import { LIEUX_ACTE_I, ecrireBlocCampagne, TAILLE_BLOC_CAMPAGNE } from './campagne.js';
 import { creerHorloge, regler, ralentir, avancerHorloge, vitesseEffective, vitesseChoisie, ecartAffiche } from './horloge.js';
 import { creerEnregistrement } from './enregistrement.js';
@@ -50,6 +50,7 @@ import { creerEcranJ2 } from '../interface/ecran-j2.js';
 import { distancesCorps, floconsFin } from '../interface/vue-ecran.js';
 import { politiqueEveil } from '../interface/automates/politique-eveil.js';
 import { politiqueMinimale } from '../interface/automates/politique-minimale.js';
+import { creerAutomateEcran } from '../interface/automates/ecran.js';
 
 const q = new URLSearchParams(location.search);
 const num = (k, d) => (q.has(k) && q.get(k) !== '' && Number.isFinite(Number(q.get(k))) ? Number(q.get(k)) : d);
@@ -150,7 +151,9 @@ async function demarrer() {
   const adresse = lireAdresse(location.search);
   // (J2) la page joue la campagne ; au banc, un lieu (&lieu) ou la campagne (&campagne=1) ; sinon le banc du J1
   const J2 = !BANC || adresse.lieu !== null || adresse.campagne;
-  const ROBOT = BANC && q.get('robot') === '1', CARTES = !BANC || adresse.campagne, ENTREES = !BANC || adresse.campagne || ROBOT;
+  const ROBOT = BANC && q.get('robot') === '1', CARTES = !BANC || adresse.campagne;
+  // les entrées du contrôle passent à la séance hors banc, en campagne, au robot et pour l'automate à l'écran (ses gestes)
+  const ENTREES = !BANC || adresse.campagne || ROBOT || adresse.automate === 'ecran';
   const nomSource = J2 ? null : BANC ? (q.get('source') || 'eveil') : 'eveil';
   const lieux = J2 ? await chargerLieux() : null;
   const source = J2 ? null : await sourceDe(nomSource);
@@ -345,7 +348,12 @@ async function demarrer() {
   const automate = BANC && !journalBanc.length ? adresse.automate : 'inerte';
   const politique = automate === 'eveil' ? { f: politiqueEveil, periode: 60, reste: 59 } : automate === 'minimal' ? { f: politiqueMinimale, periode: 10, reste: 9 } : null;
   // (J2) &automate=scripte : le Scripté du lieu joue par la séance ; &robot=1 : il conseille seulement (window.__v2.conseil)
-  if (J2 && BANC && !['inerte', 'scripte', 'minimal', 'eveil'].includes(automate)) (window.__errs || []).push(`banc : l'automate « ${automate} » n'est pas branché sur la page du J2 (inerte, scripte, minimal, eveil)`);
+  // (J2, § 3.9) &automate=expert|novice : l'expert du § 2.2 lit le monde et joue par la séance, au journal (page.js) ;
+  // &automate=ecran : l'automate à l'écran (ecran.js) lit observer() et joue par gestes au contrôle de la page (la politique
+  // qu'ecran.js porte : celle d'Éveil, l'Appel et le remplacement, tant que les politiques des lieux 2 à 4 n'y sont pas)
+  if (J2 && BANC && automate === 'joueur') (window.__errs || []).push("banc : l'automate « joueur » est celui du J1, sans lieu du J2");
+  const automateMonde = J2 ? creerAutomateMonde(automate) : null;
+  const automateEcran = J2 && automate === 'ecran' ? creerAutomateEcran({ controle, camera, graine: adresse.graine, notions }) : null;
   const conseil = J2 && (automate === 'scripte' || ROBOT) ? creerConseil(LIEUX_ACTE_I[rangJ2]) : null;
   let conseilVu = { tic: -1, commandes: [] };
   let distances = null;
@@ -379,14 +387,17 @@ async function demarrer() {
   const empreintes = [];
   let temps = 0;   // secondes d'affichage depuis le départ
 
+  const soumettreAutomatePage = c => seance.soumettre(c);
   // un tic de partie et ce qui le suit (trame, lecteur, automate, écran, adaptateur, pilote, sauvegarde)
   function jouerTic() {
     const t0 = maintenant();
+    if (automateMonde !== null) automateMonde.jouer(P, soumettreAutomatePage);
     if (avancerPartie(P, 1, { auDela }) === 0) return -1;
     const t1 = maintenant();
     if (!prendre()) return -1;
     decider();
     controle.trame(vue); carnet.trame(vue, temps, controle.etat()); emergences.trame(vue, temps);
+    if (automateEcran !== null) automateEcran.trame(vue);
     const t2 = maintenant();
     peau.tic(adaptateur.remplir(vue), net); net = false;
     const t3 = maintenant();

@@ -12,6 +12,7 @@
 //   complet, fantome.js) ou au fantôme de carte (apercus-cartes.js, décision 23).
 // - crochetsBanc : window.__v2.fantome, pioche, campagne, observer (en lecture).
 // - creerConseil : la décision du Scripté du lieu sur la trame vue, sans la soumettre (le robot du banc la joue en gestes).
+// - creerAutomateMonde : &automate=expert et novice (§ 2.2, § 3.9), qui lisent le monde et jouent par la séance.
 //
 // Un lieu suivant change la maille (104 × 104 à Éveil, 114 × 114 ensuite) : principal.js recharge alors la page avec le bloc
 // de campagne (bloc()), que creerSeance({ bloc }) relit.
@@ -32,6 +33,7 @@ import { politiqueEveil } from '../interface/automates/politique-eveil.js';
 import { politiqueDetour, creerMemoireDetour } from '../interface/automates/politique-detour.js';
 import { politiqueContact, creerMemoireContact } from '../interface/automates/politique-contact.js';
 import { politiqueLampe, creerMemoireLampe } from '../interface/automates/politique-lampe.js';
+import { deciderExpert, CONSTANTES_EXPERT } from './automates/expert.js';
 
 /** Les automates du banc (§ 3.9) ; eveil et joueur restent ceux du J1. */
 
@@ -339,6 +341,36 @@ export function creerConseil(nom, options = {}) {
       distancesCorps(vue, distances);
       const n = decider(vue, distances, sortie);
       return sortie.slice(0, n).map(c => ({ ...c }));
+    },
+  };
+}
+
+// ---------------------------------------------------------------- l'expert et le novice (&automate=expert|novice)
+
+/**
+ * L'expert (horizon 10 pouls) ou le novice (horizon 1) du § 2.2, pour l'organisme 1, sur la page du banc ; null pour un
+ * autre automate. `jouer(P, soumettre)`, appelé avant chaque tic : à la fin d'un pouls (monde.tic ≡ 0 mod 60, après le tic
+ * ≡ 59 ; une fois par tic), partie en cours et pioche fermée, il décide sur le monde (deciderExpert) et passe sa commande à
+ * `soumettre` — la séance, qui l'inscrit au journal de la partie comme une commande du joueur : la sauvegarde et le rejeu
+ * la retrouvent. La pioche reste au joueur (l'expert ne la joue pas ; expert.js, en-tête). Rend la commande, ou null.
+ */
+export function creerAutomateMonde(nom) {
+  if (nom !== 'expert' && nom !== 'novice') return null;
+  const horizon = nom === 'novice' ? 1 : CONSTANTES_EXPERT.horizon, options = { horizon };
+  let dernier = -1;
+  return {
+    nom, horizon,
+    jouer(P, soumettre) {
+      const m = mondeDe(P), tic = m.tic;
+      if (tic === 0 || tic % 60 !== 0 || tic === dernier) return null;
+      const e = etatPartie(P);
+      if (e.etat !== 'enCours' || e.pioche) return null;
+      dernier = tic;
+      const c = deciderExpert(m, 1, options);
+      if (c === null) return null;
+      const { org, ...commande } = c; void org;
+      soumettre(commande);
+      return commande;
     },
   };
 }
