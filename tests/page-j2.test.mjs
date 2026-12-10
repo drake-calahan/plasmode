@@ -16,7 +16,7 @@ import { readFileSync } from 'node:fs';
 import { lireAdresse, budgetImage, creerSeance, creerConseil, crochetsBanc, BUDGET_MIN, AUTOMATES_PAGE } from '../src/jeu/page.js';
 import { mesurerEtapes, mesurerFantome, ETAPES_NEUVES } from '../src/jeu/mesure.js';
 import { LIEUX_ACTE_I, graineDuLieu, TAILLE_BLOC_CAMPAGNE } from '../src/jeu/campagne.js';
-import { creerPartie, avancerPartie, etatPartie, empreintePartie, prendreTrame, rendreTrame, mondeDe } from '../src/jeu/partie.js';
+import { creerPartie, avancerPartie, etatPartie, empreintePartie, prendreTrame, rendreTrame, mondeDe, porteePartie } from '../src/jeu/partie.js';
 import { CAMPAGNE, titreLieu, pageDuLieu } from '../src/interface/textes/campagne.js';
 import { LOCUS_FANTOME } from '../src/interface/textes/acte1.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
@@ -113,8 +113,10 @@ test('J2-37 (page) : la campagne de graine 1 jouée par la séance — victoire 
       assert.equal(carte.genre, 'lieu'); assert.equal(carte.victoire, true); assert.equal(carte.cause, b.issue.cause);
       assert.equal(carte.tic, b.issue.tic); assert.deepEqual(carte.boutons, ['continuer', 'rejouer']);
       assert.equal(S.etat(), 'finLieu');
+      // (corrigé : porteApres est porteePartie de la partie finie ; la porte de la campagne, que finirLieu compose, est
+      // vérifiée à l'entrée du lieu suivant, contre b.porte)
+      assert.deepEqual(json(porteePartie(S.partie())), b.porteApres, `${b.lieu} : l'état porté à la sortie`);
       S.continuer();
-      assert.deepEqual(json(S.campagne().porte), b.porteApres, `${b.lieu} : l'état porté à la sortie`);
     } else {
       // La lampe gagnée : la pioche s'est ouverte en pause (aucun tic), le choix du journal l'a fermée, puis la fin de l'acte
       assert.equal(S.vu().pioche, true, 'la pause de la pioche a été vue');

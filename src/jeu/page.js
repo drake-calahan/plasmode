@@ -1,0 +1,335 @@
+// PLASMODE v2 — ce que la page du J2 décide, sans navigateur (cahier du jalon 2, § 7.10, tâche 2 ; § 4.6 ; § 6.3 ; § 3.9 ;
+// § 0.6, décisions 23, 50 et 77 g ; critère J2-37, la page). principal.js le branche sur la toile, le HUD et la boucle des
+// images ; tests/page-j2.test.mjs le joue sous Node.
+//
+// - lireAdresse : ?banc&lieu, &campagne, &automate, &fantome, &graine (§ 3.9). Hors banc, la page joue la campagne.
+// - budgetImage : pendant une pause, le fantôme reçoit le temps de l'image moins le rendu, au moins 8 ms (D8 amendée).
+// - creerSeance : la campagne jouée. Ses états : 'titre' (la carte de titre du lieu), 'jeu', 'finLieu' (la carte de fin
+//   d'un lieu : [Continuer] et [Rejouer] à la victoire, [Rejouer] seul à la défaite), 'finActe' (la carte « Fin de l'acte
+//   I », après la pioche : [Rejouer l'acte], creerCampagne({ graine : graine + 1, lieux }), décision 77 g). Ses pauses :
+//   'fantome' (un acte à fantôme attend [Confirmer]) et 'pioche' (la pioche de fin de lieu est ouverte) ; pendant une
+//   pause, ticsPermis rend 0 : la page ne calcule aucun tic ; image() passe le budget de l'image au fantôme (local ou
+//   complet, fantome.js) ou au fantôme de carte (apercus-cartes.js, décision 23).
+// - crochetsBanc : window.__v2.fantome, pioche, campagne, observer (en lecture).
+// - creerConseil : la décision du Scripté du lieu sur la trame vue, sans la soumettre (le robot du banc la joue en gestes).
+//
+// Un lieu suivant change la maille (104 × 104 à Éveil, 114 × 114 ensuite) : principal.js recharge alors la page avec le bloc
+// de campagne (bloc()), que creerSeance({ bloc }) relit.
+import {
+  LIEUX_ACTE_I, creerCampagne, graineDuLieu, finirLieu, ecrireBlocCampagne, lireBlocCampagne, TAILLE_BLOC_CAMPAGNE,
+} from './campagne.js';
+import { creerPartie, etatPartie, avancerPartie, soumettreJoueur, choisirCarte, creerJumelle, republierTrame, mondeDe } from './partie.js';
+import { lancerFantome, avancerFantome, ecrireFantome, annulerFantome } from './fantome.js';
+import {
+  lancerFantomeCarte, avancerFantomeCarte, annulerFantomeCarte, resultatFantomeCarte, progressionCarte, POULS_FANTOME,
+} from '../logique/evolution/apercus-cartes.js';
+import { CAMPAGNE, titreLieu, pageDuLieu } from '../interface/textes/campagne.js';
+import { observer } from '../interface/observer.js';
+import { distancesCorps } from '../interface/vue-ecran.js';
+import { decide } from '../interface/automates/scripte.js';
+import { politiqueEveil } from '../interface/automates/politique-eveil.js';
+import { politiqueDetour, creerMemoireDetour } from '../interface/automates/politique-detour.js';
+import { politiqueContact, creerMemoireContact } from '../interface/automates/politique-contact.js';
+import { politiqueLampe, creerMemoireLampe } from '../interface/automates/politique-lampe.js';
+
+/** Les automates du banc (§ 3.9) ; eveil et joueur restent ceux du J1. */
+export const AUTOMATES_PAGE = Object.freeze(['inerte', 'minimal', 'eveil', 'joueur', 'scripte', 'expert', 'novice', 'ecran']);
+/** Les modes du fantôme (§ 6.3) ; complet par défaut (décision 50). */
+export const MODES_FANTOME = Object.freeze(['local', 'complet']);
+/** Le budget du fantôme par image, au moins (ms, D8 amendée). */
+export const BUDGET_MIN = 8;
+
+const maintenant = typeof performance !== 'undefined' && performance && typeof performance.now === 'function' ? () => performance.now() : () => Date.now();
+
+// ---------------------------------------------------------------- l'adresse
+
+/**
+ * L'adresse de la page (§ 3.9) : `{ banc, mesure, lieu, campagne, automate, fantome, graine }`. `recherche` : la chaîne
+ * de location.search ou un URLSearchParams. Une valeur inconnue de lieu, automate, fantome ou graine est refusée
+ * (RangeError). Hors banc, campagne vaut vrai ; au banc, elle se demande par &campagne=1.
+ */
+export function lireAdresse(recherche) {
+  const q = recherche instanceof URLSearchParams ? recherche : new URLSearchParams(typeof recherche === 'string' ? recherche : '');
+  const banc = q.has('banc'), mesure = q.has('mesure');
+  const lieu = q.get('lieu') || null;
+  if (lieu !== null && !LIEUX_ACTE_I.includes(lieu)) throw new RangeError(`adresse : lieu « ${lieu} » inconnu (${LIEUX_ACTE_I.join(', ')})`);
+  const automate = q.get('automate') || 'inerte';
+  if (!AUTOMATES_PAGE.includes(automate)) throw new RangeError(`adresse : automate « ${automate} » inconnu (${AUTOMATES_PAGE.join(', ')})`);
+  const fantome = q.get('fantome') || 'complet';
+  if (!MODES_FANTOME.includes(fantome)) throw new RangeError(`adresse : fantôme « ${fantome} » inconnu (local, complet)`);
+  let graine = 1;
+  if (q.has('graine') && q.get('graine') !== '') {
+    graine = Number(q.get('graine'));
+    if (!(Number.isInteger(graine) && graine >= 1 && graine <= 0xffffffff)) throw new RangeError(`adresse : graine « ${q.get('graine')} » (un entier ≥ 1)`);
+  }
+  const campagne = !banc || (q.has('campagne') && q.get('campagne') !== '0');
+  return { banc, mesure, lieu, campagne, automate, fantome, graine };
+}
+
+/** Le budget du fantôme pour une image : l'intervalle entre deux images moins le rendu, au moins 8 ms (§ 6.3). */
+export function budgetImage(intervalle, rendu) {
+  const i = Number.isFinite(intervalle) ? intervalle : 0, r = Number.isFinite(rendu) ? Math.max(0, rendu) : Infinity;
+  const b = i - r;
+  return b > BUDGET_MIN ? b : BUDGET_MIN;
+}
+
+// ---------------------------------------------------------------- la séance
+
+/**
+ * La campagne jouée par la page. Options : `lieux` (les données des quatre lieux, par nom) ; `graine` (de la campagne, ou
+ * du lieu joué seul) ; `campagne` (vrai : du rang 0) ; `lieu` (le lieu joué seul au banc : sa graine est `graine`, sans
+ * état porté ; les lieux suivants sont ceux de la campagne de cette graine) ; `bloc` (un bloc de campagne à relire, au
+ * rechargement) ; `partie` (une partie restaurée, celle du rang du bloc) ; `titre` (vrai : la carte de titre d'abord) ;
+ * `fantome` ('local' | 'complet') ; `journal(rang)` (un journal à rejouer au banc) ; `horloge` (ms) ; `poulsCarte` (10, ou
+ * 5 au repli du fantôme de carte lent) ; `seul` (avec un bloc : la graine du lieu de son rang joué seul, après un
+ * rechargement de [Rejouer] au banc).
+ */
+export function creerSeance({
+  lieux, graine = 1, campagne = false, lieu = null, bloc = null, partie = null, titre = false, fantome = 'complet',
+  journal = null, horloge = maintenant, poulsCarte = POULS_FANTOME, seul: graineSeule = null,
+} = {}) {
+  if (!lieux || typeof lieux !== 'object') throw new TypeError('séance : les données des lieux manquent');
+  if (!MODES_FANTOME.includes(fantome)) throw new RangeError(`séance : fantôme « ${fantome} » inconnu`);
+  let c, seul = -1;   // seul : le rang joué seul (graine donnée, sans état porté), −1 sinon
+  if (bloc !== null) {
+    const b = bloc instanceof Uint8Array ? bloc : new Uint8Array(bloc);
+    c = lireBlocCampagne(new DataView(b.buffer, b.byteOffset, b.byteLength), 0, { lieux });
+    if (Number.isInteger(graineSeule) && graineSeule >= 1) { graine = graineSeule; seul = c.rang; }
+  } else {
+    c = creerCampagne({ graine, lieux });
+    if (lieu !== null && !campagne) {
+      const r = LIEUX_ACTE_I.indexOf(lieu);
+      if (r < 0) throw new RangeError(`séance : lieu « ${lieu} » inconnu`);
+      c.rang = r; seul = r;
+    }
+  }
+  let P = null, J = null, etat = titre ? 'titre' : 'jeu', carte = null;
+  let F = null, H = null;   // poignées du fantôme et du fantôme de carte
+  const vu = { pioche: false, ticsPendantPioche: 0 };
+  const stats = {
+    fantome: { statut: 'aucun', mode: fantome, t0: 0, duree: 0, images: 0, budget: 0, somme: 0 },
+    carte: { carte: -1, t0: 0, duree: 0, images: 0, budget: 0, somme: 0, fini: false, publie: false },
+  };
+  const bitsCarte = { bits: null };
+
+  function nouvellePartie() {
+    const nom = LIEUX_ACTE_I[c.rang], d = lieux[nom];
+    if (!d) throw new TypeError(`séance : les données du lieu « ${nom} » manquent`);
+    const j = journal !== null ? journal(c.rang) ?? [] : [];
+    // (comme partieDuLieu de campagne.js, avec le journal du banc) ; un lieu joué seul : la graine donnée, sans porte
+    const options = c.rang === seul ? { graine, journal: j } : { graine: graineDuLieu(c.graine, c.rang), porte: c.porte, journal: j };
+    P = creerPartie(d, options); J = null; F = null; H = null; carte = null;
+    stats.fantome.statut = 'aucun'; stats.carte.carte = -1; stats.carte.fini = false;
+  }
+  if (partie !== null) P = partie; else nouvellePartie();
+
+  const piocheOuverte = () => { const E = mondeDe(P).etatJ2; return !!E && !!E.pioche && E.pioche.etat === 1; };
+  const portePage = () => { const s = c.porte && c.porte.azur ? c.porte.azur.sort : null; return { sort: s, azurVivante: s !== 'devoree' }; };
+
+  function finirCarteFantome() {
+    if (H === null) return;
+    annulerFantomeCarte(H); H = null; stats.carte.carte = -1; stats.carte.fini = false;
+  }
+
+  const S = {
+    etat: () => etat,
+    partie: () => P,
+    campagne: () => c,
+    rang: () => c.rang,
+    /** La graine du lieu joué seul au rang courant (banc), sinon null. */
+    graineSeule: () => (seul === c.rang ? graine : null),
+    carte: () => carte,
+    vu: () => vu,
+    stats: () => stats,
+    /** La carte de titre du lieu courant (textes/campagne.js). */
+    carteTitre() {
+      const r = c.rang;
+      return { rang: r, lieu: CAMPAGNE[r].lieu, titre: titreLieu(r), question: CAMPAGNE[r].question, page: pageDuLieu(r, portePage()), boutons: ['commencer'] };
+    },
+    commencer() { if (etat === 'titre') etat = 'jeu'; },
+    /** 'fantome', 'pioche' ou null. */
+    pause() { return F !== null ? 'fantome' : piocheOuverte() ? 'pioche' : null; },
+    /** Les tics que la page peut jouer à cette image : n en jeu, 0 pendant une pause ou hors du jeu. */
+    ticsPermis(n) { return etat !== 'jeu' || F !== null || piocheOuverte() ? 0 : n; },
+    /**
+     * Une image de pause (`e` : { intervalle, rendu }, ms) : le budget de l'image au fantôme, ou au fantôme de carte
+     * pendant la pioche ; aucun tic. Rend le budget passé (0 hors pause).
+     */
+    image(e) {
+      if (F !== null) {
+        const b = budgetImage(e.intervalle, e.rendu), s = stats.fantome;
+        const R = avancerFantome(F, b);
+        s.budget = b; s.somme += b; s.images++;
+        ecrireFantome(P, F);
+        if (R.fini && s.statut === 'calcul') { s.statut = 'pret'; s.duree = horloge() - s.t0; }
+        return b;
+      }
+      if (!piocheOuverte()) return 0;
+      vu.pioche = true;
+      const m = mondeDe(P), t0 = m.tic;
+      avancerPartie(P, 0);   // un choix du journal à ce tic (rejeu du banc) ; aucun tic
+      vu.ticsPendantPioche += m.tic - t0;
+      if (H === null || !piocheOuverte()) return 0;
+      const b = budgetImage(e.intervalle, e.rendu), s = stats.carte;
+      if (!s.fini) {
+        const R = avancerFantomeCarte(H, b, horloge);
+        s.budget = b; s.somme += b; s.images++;
+        if (R.fini) { s.fini = true; s.duree = horloge() - s.t0; }
+      }
+      if (s.fini && !s.publie) {
+        // l'aperçu du fantôme fini : ses codes de ΔD aux bits 3 à 10 du champ 22
+        const r = resultatFantomeCarte(H);
+        bitsCarte.bits = r.bits; republierTrame(P, { carte: bitsCarte }); s.publie = true;
+      } else if (!s.fini) republierTrame(P);   // la barre de progression (champ 30)
+      return b;
+    },
+    /** La carte de fin, si la partie vient de finir (hors pause de pioche) ; sinon null. */
+    issue() {
+      if (etat !== 'jeu' || F !== null || piocheOuverte()) return null;
+      const e = etatPartie(P);
+      if (e.etat === 'enCours') return null;
+      finirCarteFantome();
+      if (e.etat === 'gagne' && c.rang === LIEUX_ACTE_I.length - 1) {
+        finirLieu(c, P);
+        const p = c.porte, x = p.expressionEnAttente;
+        carte = { genre: 'acte', sort: p.azur.sort ?? 'sans', profil: p.profil.slice(), locus: x ? x.locus : null, allele: x ? x.allele : null, boutons: ['rejouerActe'] };
+        etat = 'finActe';
+        return carte;
+      }
+      const victoire = e.etat === 'gagne';
+      carte = { genre: 'lieu', victoire, cause: e.cause, tic: e.tic, pic: e.pic, rang: c.rang, boutons: victoire ? ['continuer', 'rejouer'] : ['rejouer'] };
+      etat = 'finLieu';
+      return carte;
+    },
+    /** [Continuer] (victoire) : l'état porté passe, le lieu suivant attend sur sa carte de titre. */
+    continuer() {
+      if (etat !== 'finLieu' || !carte || !carte.victoire) throw new RangeError('séance : [Continuer] suit une victoire');
+      finirLieu(c, P); seul = -1;
+      nouvellePartie(); etat = 'titre';
+    },
+    /** [Rejouer] : le lieu à son état d'entrée ; une défaite compte un essai. */
+    rejouer() {
+      if (etat !== 'finLieu') throw new RangeError('séance : [Rejouer] suit une carte de fin de lieu');
+      if (!carte.victoire) finirLieu(c, P);
+      nouvellePartie(); etat = 'jeu';
+    },
+    /** [Rejouer l'acte] : une campagne neuve, graine + 1 (décision 77 g), génome sauvage, sur la carte de titre d'Éveil. */
+    rejouerActe() {
+      c = creerCampagne({ graine: c.graine + 1 > 0xffffffff ? 1 : c.graine + 1, lieux }); seul = -1;
+      nouvellePartie(); etat = 'titre';
+    },
+    /** Le bloc de campagne (TAILLE_BLOC_CAMPAGNE octets). */
+    bloc() {
+      const b = new Uint8Array(TAILLE_BLOC_CAMPAGNE);
+      ecrireBlocCampagne(c, new DataView(b.buffer), 0);
+      return b;
+    },
+    /** Une commande du joueur ; le choix de la pioche ({ type : 'pioche', carte }) passe par choisirCarte. */
+    soumettre(commande) {
+      if (commande !== null && typeof commande === 'object' && commande.type === 'pioche') {
+        finirCarteFantome();
+        const { type, org, ...choix } = commande; void type; void org;
+        return choisirCarte(P, choix);
+      }
+      soumettreJoueur(P, commande);
+      return true;
+    },
+    /** Le focus de la pioche, ou un choix ({ focus } | { carte } | { passer }). */
+    choisir(choix) { if (choix && (choix.carte !== undefined || choix.passer !== undefined)) finirCarteFantome(); return choisirCarte(P, choix); },
+    lancerFantome(commande) {
+      F = lancerFantome(P, commande, { mode: fantome });
+      const s = stats.fantome;
+      s.statut = 'calcul'; s.t0 = horloge(); s.duree = 0; s.images = 0; s.budget = 0; s.somme = 0;
+      ecrireFantome(P, F);
+    },
+    annulerFantome() {
+      if (F === null) return;
+      annulerFantome(F); ecrireFantome(P, F); F = null; stats.fantome.statut = 'aucun';
+    },
+    /** [Confirmer] : la commande est soumise par le contrôle ; la pause se lève. */
+    confirmerFantome() { F = null; stats.fantome.statut = 'aucun'; },
+    /** [Fantôme 10 pouls] sur la carte k de la pioche ; rend false hors pioche ou pour une carte sans fantôme. */
+    lancerFantomeCarte(k) {
+      if (!piocheOuverte()) return false;
+      finirCarteFantome();
+      if (J === null) J = creerJumelle(P);
+      const h = lancerFantomeCarte(J.monde, mondeDe(P), k, { pouls: poulsCarte });
+      if (h === null) return false;
+      H = h;
+      const s = stats.carte;
+      s.carte = k; s.t0 = horloge(); s.duree = 0; s.images = 0; s.budget = 0; s.somme = 0; s.fini = false; s.publie = false;
+      republierTrame(P);
+      return true;
+    },
+    /** Un toucher pendant le calcul : le fantôme de carte s'arrête, sans trace. */
+    annulerFantomeCarte() { finirCarteFantome(); if (piocheOuverte()) republierTrame(P); },
+    /** Le résultat du fantôme de carte fini, sinon null. */
+    resultatCarte() { return H !== null && stats.carte.fini ? resultatFantomeCarte(H) : null; },
+  };
+  return S;
+}
+
+// ---------------------------------------------------------------- les crochets du banc
+
+/**
+ * window.__v2.fantome, pioche, campagne, observer (§ 3.9), en lecture. `vue()` : la vue de la dernière trame lue ;
+ * `ecran()` : l'écran pour observer (caméra, états du contrôle).
+ */
+export function crochetsBanc({ seance, vue = () => null, ecran = () => ({}) }) {
+  const S = seance;
+  return {
+    /** `{ statut ('aucun' | 'calcul' | 'pret'), mode, duree (ms, du lancement à la fin), images, budget, budgetMoyen }`. */
+    fantome() {
+      const s = S.stats().fantome;
+      return { statut: s.statut, mode: s.mode, duree: s.duree, images: s.images, budget: s.budget, budgetMoyen: s.images ? s.somme / s.images : 0 };
+    },
+    /** `{ ouverte, cartes: [{ locus, allele }], focus, progression, carte, budget, budgetMoyen, duree, fantome }`. */
+    pioche() {
+      const m = mondeDe(S.partie()), Pi = m.etatJ2 && m.etatJ2.pioche ? m.etatJ2.pioche : null, s = S.stats().carte, r = S.resultatCarte();
+      return {
+        ouverte: !!Pi && Pi.etat === 1, cartes: Pi ? Pi.cartes.map(c => ({ locus: c.locus, allele: c.allele })) : [], focus: Pi ? Pi.focus : -1,
+        progression: progressionCarte(m), carte: s.carte, budget: s.budget, budgetMoyen: s.images ? s.somme / s.images : 0, duree: s.duree, images: s.images,
+        fantome: r ? { pouls: r.pouls, surplus: r.surplus, cellules: r.cellules } : null,
+      };
+    },
+    /** `{ rang, lieu, graine, essais, porte, etat }`. */
+    campagne() {
+      const c = S.campagne();
+      return { rang: c.rang, lieu: LIEUX_ACTE_I[c.rang] ?? null, graine: c.graine, essais: c.essais, porte: c.porte ? JSON.parse(JSON.stringify(c.porte)) : null, etat: S.etat() };
+    },
+    /** observer(vue, écran) : ce que l'écran montre (src/interface/observer.js). */
+    observer() { const v = vue(); return v ? observer(v, { j2: true, ...ecran() }) : null; },
+  };
+}
+
+// ---------------------------------------------------------------- le conseil du Scripté
+
+function politiqueDe(nom, options) {
+  switch (nom) {
+    case 'eveil': return (vue, d, s) => (vue.tic % 60 === 59 ? politiqueEveil(vue, d, s) : (s.length = 0));
+    case 'detour': { const m = creerMemoireDetour(); return (vue, d, s) => politiqueDetour(vue, d, s, m); }
+    case 'contact': { const m = creerMemoireContact(options); return (vue, d, s) => politiqueContact(vue, d, s, m); }
+    case 'lampe': { const m = creerMemoireLampe(options); return (vue, d, s) => politiqueLampe(vue, d, s, m); }
+    default: throw new RangeError(`conseil : Scripté inconnu « ${nom} »`);
+  }
+}
+
+/**
+ * Le Scripté du lieu `nom` sur la trame vue, sans rien soumettre (tools/automates/scriptes.mjs le joue à l'arène) :
+ * `decider(vue, pioche)` rend ses commandes (copiées) au tic 0, aux fins de pouls et pioche ouverte, null aux autres tics.
+ * À appeler une fois par trame lue, dans l'ordre des tics : la mémoire du Scripté suit ce qu'il a vu.
+ */
+export function creerConseil(nom, options = {}) {
+  const decider = politiqueDe(nom, options), sortie = [];
+  let distances = null;
+  return {
+    nom,
+    decider(vue, pioche = false) {
+      if (!decide(vue.tic) && !pioche) return null;
+      if (distances === null || distances.length < vue.N) distances = new Int32Array(vue.N);
+      distancesCorps(vue, distances);
+      const n = decider(vue, distances, sortie);
+      return sortie.slice(0, n).map(c => ({ ...c }));
+    },
+  };
+}
