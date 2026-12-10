@@ -13,7 +13,7 @@
 //     les cicatrices (couchesJ2), et les cellules du fantôme (champ 22 : bit 0 meurt, bit 1 tombe, bit 2 région).
 // Il ne lit que la trame (vue), la caméra, les états du contrôle et les modèles de hud.js ; ses boutons passent par
 // controle.bouton(nom, k, t) ou par les `actions` de la page (cartes, fantôme de carte).
-import { disposition, cransPouls, carteFinActeModele } from './hud.js';
+import { disposition, cransPouls, carteFinActeModele, PUCE_TOUCHER } from './hud.js';
 import { couchesJ2, largeurTexte } from './lentilles.js';
 import { versEcranDans } from './camera.js';
 import { bouton as texteBouton, PIOCHE } from './textes/acte1.js';
@@ -82,7 +82,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   crans.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0';
   // le fantôme en attente
   const fantome = creer('div', 'place fantome-j2', 'fantome', hud);
-  fantome.style.cssText = 'pointer-events:auto;display:flex;gap:10px;align-items:center;justify-content:center;background:rgba(18,16,12,0.92);border-radius:12px;padding:4px 10px';
+  fantome.style.cssText = 'pointer-events:auto;display:flex;gap:10px;align-items:center;justify-content:center;background:rgba(18,16,12,0.92);border-radius:12px;padding:0 10px';
   const fantomeTexte = creer('div', null, 'fantome-texte', fantome);
   bouton('action', 'confirmer', fantome, texteBouton('confirmer'), () => controle.bouton('confirmer'));
   // la pioche
@@ -102,6 +102,15 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   for (const e of [menace, pouls, lame, decisions, panneau, fantome, pioche, titre, fin, acte]) e.hidden = true;
 
   let d = disposition(0, 0, { j2: true }), montree = null;
+  // (contre-épreuve du lot C2) les éléments du HUD que l'écran du J2 replace : « Cœur repu » / Délié à droite du marqueur
+  // de menace (§ 5.1 ; creerHud les pose aux places du J1, où le marqueur s'écrivait dessus), la feuille, la question et
+  // la rangée de puces
+  const duHud = {};
+  for (const role of ['alterne', 'feuille', 'question', 'puces']) duHud[role] = hud.querySelector(`[data-role=${role}]`);
+  // au portrait, la boîte du fantôme prend le haut de la feuille (deux lignes et [Confirmer]) et la feuille ouverte passe
+  // dessous : la rangée à gauche de Temps n'y tenait l'addition que sur quatre lignes (c2-5)
+  const placeFantome = { x: 0, y: 0, l: 0, h: 0 }, feuilleSousFantome = { x: 0, y: 0, l: 0, h: 0 };
+  let feuilleBasse = false;
 
   function disposer(largeur, hauteur) {
     d = disposition(largeur, hauteur, { j2: true });
@@ -109,10 +118,21 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     if (P.menace) placer(menace, P.menace);
     if (P.pouls) placer(pouls, P.pouls);
     if (P.lame) placer(lame, P.lame);
+    if (duHud.alterne) placer(duHud.alterne, P.alterne);
     // la feuille, la question et la rangée de puces aux places du J2 (la feuille du portrait sous les deux rangées)
-    for (const [role, r] of [['feuille', P.feuille], ['question', P.feuille], ['puces', P.puces]]) { const e = hud.querySelector(`[data-role=${role}]`); if (e) placer(e, r); }
+    if (duHud.feuille) placer(duHud.feuille, P.feuille);
+    if (duHud.question) placer(duHud.question, P.feuille);
+    if (duHud.puces) placer(duHud.puces, P.puces);
     placer(panneau, P.feuille);
-    placer(fantome, P.puces);
+    const f = P.feuille, hf = 2 * PUCE_TOUCHER;
+    if (d.portrait) {
+      placeFantome.x = f.x; placeFantome.y = f.y; placeFantome.l = f.l; placeFantome.h = hf;
+      feuilleSousFantome.x = f.x; feuilleSousFantome.y = f.y + hf; feuilleSousFantome.l = f.l; feuilleSousFantome.h = Math.max(0, f.h - hf);
+    } else {
+      placeFantome.x = P.puces.x; placeFantome.y = P.puces.y; placeFantome.l = P.puces.l; placeFantome.h = P.puces.h;
+    }
+    placer(fantome, placeFantome);
+    feuilleBasse = false;
     return d;
   }
 
@@ -219,8 +239,12 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
         crans.replaceChildren(...enfants);
       }
     }
-    // le fantôme en attente
+    // le fantôme en attente (au portrait, la feuille ouverte passe sous sa boîte)
     montrer(fantome, !!m.fantome);
+    if (d.portrait && duHud.feuille && feuilleBasse !== !!m.fantome) {
+      feuilleBasse = !!m.fantome;
+      placer(duHud.feuille, feuilleBasse ? feuilleSousFantome : d.places.feuille);
+    }
     if (m.fantome) {
       const A0 = vue.pause, F = vue.additionFantome;
       // champ 31 : statut 1 ou 3 en calcul, 2 prêt (fantome.js, ecrireFantome)
