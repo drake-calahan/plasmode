@@ -12,6 +12,8 @@ import {
 import { creerLecteur, coderStructure, coderEtat, TYPES_STRUCTURE, GENRES_INTENTION, GENRES_ANNONCE, CAUSES_JETON, VIDE } from '../src/interface/lecteur-trame.js';
 import { relever, decrireManques } from './aides/lexique.mjs';
 import { trameEveil, segment } from './aides/eveil-trame.mjs';
+import { readFileSync } from 'node:fs';
+import { creerPartie, avancerPartie, prendreTrame, rendreTrame } from '../src/jeu/partie.js';
 
 const TOUTES = ['appel', 'cran', 'poussee', 'rendre', 'coupe', 'morsure', 'traiter', 'curiosite', 'garde'];
 const TRONC = { numero: 7, t: 'tronc', cellules: segment(55, 52, 64, 52) };
@@ -164,7 +166,9 @@ test('I3 : le bouton Pouls et ses aperçus — une rangée par réglage ouvert, 
 test('I3 : l\'écran de la pioche — « Choisis une règle », le profil des marques, les cartes nommées, [Prendre] après le choix, l\'attente', () => {
   const P = [1, 3, 0, 2, 0, 1, 1, 1, 2, 3, 0, 0, 0, 0, 0, 0, 0, -1, -1, -1];   // (locus, allèle) : (0, 2), (1, 1), (2, 3)
   const d = disposition(823, 707, { j2: true });
-  const m = piocheModele(vue({ pioche: P, profil: [300, 100, 200, 250, 100, 50] }), d, { focus: -1 });
+  // (contre-épreuve du lot C2 : c2-9 et c2-10 disaient 0 % partout, la carte de fin 15 / 62 / 23 %) le champ 33 porte s_c
+  // en fraction (trame-format.js, profilFin ; trame.js l'écrit par evolution/marques.js, profilFin), pas en millièmes
+  const m = piocheModele(vue({ pioche: P, profil: [0.3, 0.1, 0.2, 0.25, 0.1, 0.05] }), d, { focus: -1 });
   assert.equal(m.titre, 'Choisis une règle');
   assert.deepEqual(m.profil, ['Réseau 30 %', 'Prédation 10 %', 'Alliance 20 %', 'Exploration 25 %', 'Sobriété 10 %', 'Apprentissage 5 %']);
   assert.deepEqual(m.cartes.map(c => c.nom), ['Plasticité · Tranchante', 'Rythme · Fidèle', 'Largeur · Tachycarde']);
@@ -187,6 +191,31 @@ test('I3 : la carte « Fin de l\'acte I » — sort d\'Azur, profil des marques,
   assert.equal(c.bouton.nom, 'rejouerActe');
   assert.ok(carteFinActeModele({ sort: 'devoree', profil: [0, 0, 0, 0, 0, 0] }).lignes.includes('Azur dévorée'));
   garder(c.lignes.filter(l => !l.includes('acte I')));
+});
+
+// la vue d'un lieu joué sans commande jusqu'au tic `tic` (graine 1), par sa vraie trame
+// (avec `journal` : la partie du Scripté, tests/donnees/j2-<lieu>-g1.json)
+function vueDuLieu(nom, tic, journal = false) {
+  const lire = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
+  const P = creerPartie(lire(`../src/logique/lieux/${nom}.json`), { graine: 1, journal: journal ? lire(`./donnees/j2-${nom}-g1.json`).journal : undefined });
+  avancerPartie(P, tic);
+  const T = prendreTrame(P), v = creerLecteur().lire(T.buffer.slice(0));
+  rendreTrame(P, T.buffer);
+  return v;
+}
+
+test('§ 5.1 : l\'objectif abrégé de chaque lieu au bandeau (§ 4.3 à § 4.5), pas celui d\'Éveil (contre-épreuve du lot C2)', () => {
+  const ob = (nom, tic, journal) => { const b = bandeau(vueDuLieu(nom, tic, journal), 0, { j2: true }); return b.objectif === null ? null : [...b.objectif]; };
+  // Le détour : « Flocon riche relié après 2 prélèvements », avec le décompte du prochain prélèvement, une fois annoncé
+  // (partie du Scripté, graine 1 : le prélèvement du tic 5 399 est annoncé au tic 3 599)
+  assert.deepEqual(ob('detour', 600), ['Flocon riche relié après 2 prélèvements', '']);
+  assert.deepEqual(ob('detour', 3700, true), ['Flocon riche relié après 2 prélèvements', '2:50'], 'prélèvement du tic 5 399, au tic 3 699');
+  // Premier contact : « Azur : épargnée ou plus de cellule », puis le temps restant (fin datée à 7 200)
+  assert.deepEqual(ob('contact', 600), ['Azur : épargnée ou plus de cellule', '11:00']);
+  // La lampe : « Flocon d'en face tenu », puis le temps restant
+  assert.deepEqual(ob('lampe', 600), ['Flocon d\'en face tenu', '11:00']);
+  for (const [n, t] of [['detour', 600], ['contact', 600], ['lampe', 600]]) assert.ok(!ob(n, t)[0].includes('Flocons tenus'), n);
+  garder(ob('detour', 3700, true), ob('contact', 600), ob('lampe', 600));
 });
 
 test('I3 : aucun texte sous 14 px, les places neuves ont leur style, et tous les textes neufs passent le relevé du lexique', () => {

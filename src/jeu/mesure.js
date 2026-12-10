@@ -5,13 +5,57 @@
 // Elle rend un code court à copier (400 signes au plus) : par scène la moyenne, le p99 et le pire du tic (ms) ; le coût du
 // pilote et de l'image ; les crans du régulateur ; textures flottantes relues ou non ; le tic de la 1re et de la 15e minute.
 // &court=1 réduit la charge soutenue à 1 minute (essai de la page).
-import { creerPartie, avancerPartie, prendreTrame, rendreTrame } from './partie.js';
+// (J2, § 3.9) Elle gagne, sur Premier contact (graine 1, 600 tics sans commande), la part de chaque étape neuve du tic
+// (mesurerEtapes : « et: » au code, en pour cent) et le temps du fantôme local d'un Appel, au budget de 8 ms par image
+// (mesurerFantome : « fl: », ms, et le nombre d'images).
+import { CAMPAGNE } from '../interface/textes/campagne.js';
+import { creerPartie, avancerPartie, prendreTrame, rendreTrame, mondeDe } from './partie.js';
+import { lancerFantome, avancerFantome, annulerFantome } from './fantome.js';
 import { creerLecteur } from '../interface/lecteur-trame.js';
 import { creerAdaptateur } from '../peau/adaptateur.js';
 
 const SCENES = [2000, 5000, 7000].flatMap(c => [1, 2, 3].map(K => ({ cellules: c, K })));
 const image = () => new Promise(r => requestAnimationFrame(r));
 const r1 = x => (x < 10 ? x.toFixed(2) : x.toFixed(1)).replace(/^0\./, '.');
+
+/** Les étapes neuves du tic au J2 (§ 3.2, en gras : lieu, contacts, territoires, rivales, expression et marques en fin de
+ * pouls, observateur). */
+export const ETAPES_NEUVES = Object.freeze(['lieu', 'contacts', 'territoires', 'rivales', 'finDePouls', 'observateur']);
+const horloge = () => performance.now();
+
+/**
+ * Joue n tics de la partie en chronométrant chaque étape neuve : `{ parts: { nom: part du temps du tic }, tic (ms moyen
+ * par tic), tics }`. Les fonctions des étapes sont rendues telles quelles à la fin.
+ */
+export function mesurerEtapes(P, n) {
+  const etapes = mondeDe(P).etapes, temps = Object.fromEntries(ETAPES_NEUVES.map(k => [k, 0])), gardees = [];
+  for (const e of etapes) {
+    if (!ETAPES_NEUVES.includes(e.nom)) continue;
+    const f = e.fonction, nom = e.nom;
+    gardees.push([e, f]);
+    e.fonction = m => { const t0 = horloge(); f(m); temps[nom] += horloge() - t0; };
+  }
+  let total = 0, joues = 0;
+  try {
+    for (let k = 0; k < n; k++) { const t0 = horloge(); const j = avancerPartie(P, 1, { auDela: true }); total += horloge() - t0; joues += j; if (!j) break; }
+  } finally { for (const [e, f] of gardees) e.fonction = f; }
+  const parts = {};
+  for (const k of ETAPES_NEUVES) parts[k] = total > 0 ? Math.min(1, temps[k] / total) : 0;
+  return { parts, tic: joues ? total / joues : 0, tics: joues };
+}
+
+/**
+ * Le temps mural d'un fantôme (`mode` local ou complet) de `commande`, avancé par images de `budget` ms : `{ statut, duree
+ * (ms), images, mode }`. La partie n'est pas touchée (le fantôme joue dans la jumelle) ; la trame n'est pas écrite.
+ */
+export function mesurerFantome(P, commande, { mode = 'local', budget = 8 } = {}) {
+  const t0 = horloge(), F = lancerFantome(P, commande, { mode });
+  let images = 0, R;
+  do { R = avancerFantome(F, budget); images++; } while (!R.fini && images < 100000);
+  const duree = horloge() - t0, statut = R.fini ? 'pret' : 'calcul';
+  if (!R.fini) annulerFantome(F);
+  return { statut, duree, images, mode };
+}
 
 function resume(t) {
   const s = [...t].sort((a, b) => a - b), n = s.length;
@@ -79,6 +123,13 @@ export async function lancerMesure({ creerMoteur, boiteDe }) {
       }
       resultats.push({ ...s, ...resume(tics) });
     }
+    // (J2) Premier contact : la part des étapes neuves et le fantôme local
+    dire(`Mesure : ${CAMPAGNE[2].nom}, étapes neuves et fantôme local…`);
+    const rc = await fetch(new URL('../logique/lieux/contact.json', import.meta.url));
+    const Pc = creerPartie(await rc.json(), { graine: 1 });
+    avancerPartie(Pc, 60);
+    const etapesJ2 = mesurerEtapes(Pc, 600);
+    const fl = mesurerFantome(Pc, { type: 'appeler', x: 57, y: 57, typeAppel: 'etendue' }, { mode: 'local', budget: 8 });
     // la charge soutenue
     const minutes = q.get('court') === '1' ? 1 : 15;
     const sc = monter(7000, 1);
@@ -101,9 +152,10 @@ export async function lancerMesure({ creerMoteur, boiteDe }) {
     if (m15 === null) m15 = sc.P.monde.tic;
     const pil = resume(pilotes), img = resume(images);
     const code = 'PM1 ' + resultats.map(r => `${r.cellules / 1000}k${r.K}:${r1(r.moy)}/${r1(r.p99)}/${r1(r.pire)}`).join(' ')
-      + ` pil:${r1(pil.moy)}/${r1(pil.p99)} img:${r1(img.moy)}/${r1(img.p99)} gov:1/2 flt:${flottantes} m1:${m1} m${minutes}:${m15}`;
+      + ` pil:${r1(pil.moy)}/${r1(pil.p99)} img:${r1(img.moy)}/${r1(img.p99)} gov:1/2 flt:${flottantes} m1:${m1} m${minutes}:${m15}`
+      + ` et:${ETAPES_NEUVES.map(k => Math.round(100 * etapesJ2.parts[k])).join('/')} fl:${Math.round(fl.duree)}/${fl.images}`;
     dire(`Code à copier (${code.length} signes) :\n\n${code.slice(0, 400)}`);
-    window.__mesure = { code: code.slice(0, 400), resultats, pilote: pil, image: img };
+    window.__mesure = { code: code.slice(0, 400), resultats, pilote: pil, image: img, etapesJ2, fantomeLocal: fl };
   } catch (e) {
     dire(`La mesure s'est arrêtée : ${e && e.message}`);
     (window.__errs || []).push(String(e && e.stack || e));

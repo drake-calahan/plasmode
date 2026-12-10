@@ -24,6 +24,20 @@ class Element {
   removeChild(e) { const k = this.children.indexOf(e); if (k >= 0) this.children.splice(k, 1); e.parentNode = null; return e; }
   replaceChildren(...l) { for (const c of this.children) c.parentNode = null; this.children = []; this.texte = ''; for (const e of l) this.appendChild(e); }
   remove() { if (this.parentNode) this.parentNode.removeChild(this); }
+  get firstChild() { return this.children[0] ?? null; }
+  get nextSibling() { const p = this.parentNode; if (!p) return null; const k = p.children.indexOf(this); return p.children[k + 1] ?? null; }
+  insertBefore(e, ref) {
+    if (ref === null || ref === undefined) return this.appendChild(e);
+    if (e.parentNode) e.parentNode.removeChild(e);
+    const k = this.children.indexOf(ref); this.children.splice(k < 0 ? this.children.length : k, 0, e); e.parentNode = this; return e;
+  }
+  /** Le premier descendant qui porte l'attribut d'un sélecteur « [nom=valeur] » (le seul sélecteur que les modules emploient). */
+  querySelector(selecteur) {
+    const m = /^\[([\w-]+)=["']?([^"'\]]+)["']?\]$/.exec(selecteur);
+    if (!m) throw new Error(`document factice : sélecteur ${selecteur}`);
+    const cherche = e => { for (const c of e.children) { if (c.getAttribute && c.getAttribute(m[1]) === m[2]) return c; const r = c.children ? cherche(c) : null; if (r) return r; } return null; };
+    return cherche(this);
+  }
   setAttribute(n, v) { this.attributs.set(n, String(v)); }
   getAttribute(n) { return this.attributs.has(n) ? this.attributs.get(n) : null; }
   removeAttribute(n) { this.attributs.delete(n); }

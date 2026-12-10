@@ -23,17 +23,18 @@ import {
   bouton as texteBouton, menaceScalpel, menaceLampe, menaceVigilance, decompteImmobilise, CAUSES, feuilleRivale as texteRivale,
   feuilleStructureAutre, feuilleEpingleRivale, feuilleTraiter, feuilleObservateur, apercuCran, apercuCuriosite, apercuGarde,
   verrouReglage, PIOCHE, ligneProfil, nomCarte, LOCUS_FANTOME, attenteCarte, FIN_ACTE, ligneAttenteFin, VEINE_EN_DECLIN,
+  OBJECTIFS_ABREGES,
 } from './textes/acte1.js';
 import { nomLieu } from './textes/campagne.js';
 import {
   JOUEUR, PROPRIO_MUR, VIDE, CE_M, CE_STOCK, CE_LARGEUR, VE_D, VE_QM, VE_LARGEUR, ARETE_DX, ARETE_DY, GI_NUMERO, GI_X, GI_Y,
   GI_RESTE, GI_RESTE_INITIAL, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR, TA_NUMERO, TA_CX, TA_CY, TA_CLASSE, TA_LARGEUR,
   EP_NUMERO, EP_X, EP_Y, EP_T0, EP_LARGEUR, EP_LIGNES, CO_X, CO_TRESOR, CO_PLAFOND, CO_REPU, CO_FAIM, CO_LARGEUR,
-  CO_LIGNES, BI_REVENU, BI_ENTRETIEN, BI_PERTES, BI_ECHANGES, BI_SURPLUS, BI_ARRONDI, BI_ECART, OB_PROGRES, OB_CIBLE,
+  CO_LIGNES, BI_REVENU, BI_ENTRETIEN, BI_PERTES, BI_ECHANGES, BI_SURPLUS, BI_ARRONDI, BI_ECART, OB_ID, OB_PROGRES, OB_CIBLE,
   OB_FIN, ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_ETAT, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT,
   TR_LARGEUR, TR_LIGNES, LI_LARGEUR, tenuDe, typeDeCode, classeDeCode, longueurDe, sursisDe, TYPES_STRUCTURE, CO_Y, GENRES_ANNONCE, EJ_LARGEUR, JJ_PREMIERE,
   JJ_LIGNES, TB_APERCU_CRAN, TB_APERCU_CURIOSITE, TB_APERCU_EXPLORATRICES, TB_APERCU_GARDE, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR,
-  TB_VERROU,
+  TB_VERROU, OBJECTIFS,
 } from './lecteur-trame.js';
 import {
   ETIQUETTES, PAGE_JOUR_1, addition, additionCourte, tresor, delie, objectifAbrege, decompteVerrou, attentePouls, vitesse as texteVitesse,
@@ -58,6 +59,7 @@ const ECART = 8;                 // px entre deux places voisines
 const LARGEUR_ADDITION = 240, LARGEUR_ETAGE = 180;
 const LIGNE = 18, MARGE_CARTE = 12, SIGNES_PAR_LIGNE = 27, DECALAGE_SOURIS = 16, ECART_LOUPE = 24;
 const LIGNE_CARNET = 40;         // deux lignes de 14 px au plus
+const LIGNE_CARNET_PORTRAIT = 72;   // (J2) quatre lignes de 18 px
 
 const rect = (x, y, l, h) => ({ x, y, l, h });
 const dedans = (vue, x, y) => Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < vue.W && y < vue.H;
@@ -67,7 +69,12 @@ const borner = (v, a, b) => Math.min(Math.max(v, a), Math.max(a, b));
 
 /** (J2, § 5.1) Le marqueur de menace : étage 2 à gauche, 90 × 40 px ; « Cœur repu » et Délié passent à sa droite. */
 export const LARGEUR_MENACE = 90;
+// (J2, contre-épreuve du lot C2, c2-3, c2-4, c2-12) l'objectif abrégé du lieu va jusqu'à 40 caractères (§ 5.1) : sa
+// première ligne passe sur deux, le temps restant dessous ; la carte prend une ligne de plus que l'étage
+const LIGNE_OBJECTIF = 17;
 function menaceA(places) {
+  const o = places.objectif;
+  places.objectif = rect(o.x, o.y, o.l, o.h + LIGNE_OBJECTIF);
   const a = places.alterne;
   places.menace = rect(a.x, a.y, LARGEUR_MENACE, a.h);
   places.alterne = rect(a.x + LARGEUR_MENACE, a.y, LARGEUR_MENACE, a.h);
@@ -77,6 +84,8 @@ function menaceA(places) {
 export const CARTE_PIOCHE = Object.freeze({ paysage: Object.freeze([190, 420]), portrait: Object.freeze([172, 400]) });
 /** (J2, § 5.3) La hauteur d'un cran du panneau Pouls. */
 export const HAUTEUR_CRAN = 56;
+/** (J2, § 5.6) La zone de [Prendre] au bas de la pioche : le bouton de 48 px et ses deux marges de 8 px. */
+export const ZONE_PRENDRE = PUCE_TOUCHER + 2 * 8;
 
 /**
  * (J2, § 5.6) Les cartes de la pioche entièrement visibles pour `nombre` cartes et un défilement de `defilement` px
@@ -84,17 +93,19 @@ export const HAUTEUR_CRAN = 56;
  */
 export function cartesPioche(d, nombre, defilement = 0) {
   const [l, h] = d.portrait ? CARTE_PIOCHE.portrait : CARTE_PIOCHE.paysage, cartes = [], dec = Number.isFinite(defilement) ? defilement : 0;
+  // (contre-épreuve du lot C2, c2-10) le bas de l'écran garde la place de [Prendre] (48 px et ses marges)
+  const bas = d.hauteur - ZONE_PRENDRE;
   if (d.portrait) {
     const x0 = (d.largeur - 2 * l - ECART) / 2;
     for (let k = 0; k < nombre; k++) {
       const x = x0 + (k % 2) * (l + ECART), y = 2 * ETAGE + Math.floor(k / 2) * (h + ECART) - dec;
-      if (y >= 0 && y + h <= d.hauteur) cartes.push({ k, x, y, l, h });
+      if (y >= 0 && y + h <= bas) cartes.push({ k, x, y, l, h });
     }
   } else {
-    const x0 = (d.largeur - 4 * l - 3 * ECART) / 2, y = Math.max(2 * ETAGE, Math.round((d.hauteur - h) / 2));
+    const x0 = (d.largeur - 4 * l - 3 * ECART) / 2, y = Math.max(2 * ETAGE, Math.min(Math.round((d.hauteur - h) / 2), bas - h));
     for (let k = 0; k < nombre; k++) {
       const x = x0 + k * (l + ECART) - dec;
-      if (x >= 0 && x + l <= d.largeur) cartes.push({ k, x, y, l, h });
+      if (x >= 0 && x + l <= d.largeur && y + h <= bas) cartes.push({ k, x, y, l, h });
     }
   }
   return cartes;
@@ -105,15 +116,33 @@ export function cartesPioche(d, nombre, defilement = 0) {
  * (`rangees`, dans l'ordre Cran, Curiosité, Garde), `[{ parametre, valeur, x, y, l, h }]`.
  */
 export function cransPouls(d, rangees) {
-  const f = d.places.feuille, crans = [], l = Math.floor((f.l - 4 * ECART) / 3);
+  const f = d.places.feuille, crans = [], l = Math.floor((f.l - 4 * ECART) / 3), marge = ECART / 2;
+  let n = 0;
+  for (const parametre of ['cran', 'curiosite', 'garde']) if (rangees.includes(parametre)) n++;
+  // (contre-épreuve du lot C2, c2-7) la hauteur d'un cran : la feuille partagée entre les rangées (56 px au moins, 112 au
+  // plus), pour que l'aperçu tienne sur ses lignes (au portrait, trois colonnes de 112 px en prennent cinq)
+  const h = Math.max(HAUTEUR_CRAN, Math.min(2 * HAUTEUR_CRAN, Math.floor((f.h - 2 * marge - (n - 1) * marge) / Math.max(1, n))));
   let r = 0;
   for (const parametre of ['cran', 'curiosite', 'garde']) {
     if (!rangees.includes(parametre)) continue;
-    const y = f.y + ECART + r * (HAUTEUR_CRAN + ECART / 2);
-    RANGEES[parametre].forEach((valeur, c) => crans.push({ parametre, valeur, x: f.x + ECART + c * (l + ECART), y, l, h: HAUTEUR_CRAN }));
+    const y = f.y + marge + r * (h + marge);
+    RANGEES[parametre].forEach((valeur, c) => crans.push({ parametre, valeur, x: f.x + ECART + c * (l + ECART), y, l, h }));
     r++;
   }
   return crans;
+}
+
+/**
+ * La place de la ligne du carnet, écrite dans `q` ({ x, y, l, h }) : celle de la disposition, montée au-dessus de la rangée
+ * de puces quand une feuille est ouverte, ou de la question, si elles la couvriraient (jamais en transparence dessous). Au
+ * portrait du J2, la feuille est sous les boutons : la ligne reste au bas du disque (contre-épreuve du lot C2, c2-7).
+ */
+export function placeCarnet(d, e, q) {
+  const p = d.places.carnet;
+  q.x = p.x; q.l = p.l; q.h = p.h; q.y = p.y;
+  if (e.question && d.places.feuille.y < p.y + p.h) q.y = d.places.feuille.y - ECART - p.h;
+  else if (e.feuille && d.places.puces.y < p.y + p.h) q.y = d.places.puces.y - ECART - p.h;
+  return q;
 }
 
 /** Le rang du premier rectangle `{ x, y, l, h }` qui contient le point (x, y), −1 sinon. */
@@ -151,7 +180,9 @@ export function disposition(largeur, hauteur, { j2 = false } = {}) {
     if (j2) { places.pouls = rect(0, H - 2 * BOUTON, BOUTON, BOUTON); places.lame = rect(L - 3 * BOUTON, H - BOUTON, BOUTON, BOUTON); menaceA(places); }
     marges = { haut: 0, bas: 0, gauche: 0, droite: 0 };
   } else {
-    const d = L, haut = 2 * ETAGE, bas = haut + d, lc = Math.round(0.8 * d);
+    // (J2, contre-épreuve du lot C2, c2-7) la ligne du carnet du portrait prend toute la largeur et quatre lignes : les
+    // lignes de l'acte I vont jusqu'à 131 caractères, que 295 px sur deux lignes coupaient
+    const d = L, haut = 2 * ETAGE, bas = haut + d, lc = j2 ? L - 2 * ECART : Math.round(0.8 * d), hc = j2 ? LIGNE_CARNET_PORTRAIT : LIGNE_CARNET;
     disque = { cx: L / 2, cy: haut + d / 2, rayon: d / 2 };
     // (J2, § 5.7) la feuille tient dans ce qui reste sous les deux rangées de boutons (344 px à 369 × 905)
     const feuille = j2 ? rect(0, bas + 2 * BOUTON, L, Math.max(0, H - bas - 2 * BOUTON)) : rect(0, H - HAUTEUR_FEUILLE, L, HAUTEUR_FEUILLE);
@@ -162,7 +193,7 @@ export function disposition(largeur, hauteur, { j2 = false } = {}) {
       temps: rect(L - 2 * BOUTON, bas + BOUTON, 2 * BOUTON, BOUTON), pause: rect(L - 2 * BOUTON, bas + BOUTON, BOUTON, BOUTON),
       vitesse: rect(L - BOUTON, bas + BOUTON, BOUTON, BOUTON),
       feuille, puces: rect(0, feuille.y - PUCE_TOUCHER - ECART, L, PUCE_TOUCHER),
-      carnet: rect(Math.round(disque.cx - lc / 2), bas - LIGNE_CARNET - ECART, lc, LIGNE_CARNET),
+      carnet: rect(Math.round(disque.cx - lc / 2), bas - hc - ECART, lc, hc),
     };
     if (j2) {
       places.pouls = rect(BOUTON, bas, BOUTON, BOUTON); places.lame = rect(2 * BOUTON, bas, BOUTON, BOUTON);
@@ -187,6 +218,8 @@ const TRESOR = memoire((t, plafond) => tresor(t, plafond));
 const DECOMPTE = tableEntiers(k => (k === 0 ? decompteVerrou(0) : decompteVerrou(10 * k)), 6), ANNONCE = decompteVerrou(60);
 const OBJECTIF = memoire((progres, cible) => objectifAbrege({ progres, cible, resteTics: 0 })[0]);
 const RESTE_OBJECTIF = tableEntiers(sec => objectifAbrege({ resteTics: 10 * sec })[1], 1200);
+// (J2) le décompte seul des lieux 2 à 4 (§ 4.3 à § 4.5), écrit d'avance jusqu'à 20 minutes
+const DECOMPTE_OBJECTIF = tableEntiers(sec => duree(10 * sec), 1200);
 const TRAVAUX_BANDEAU = new WeakMap();   // pour chaque bandeau : les jetons vus, la paire de lignes de l'objectif
 function travailBandeau(b) {
   let t = TRAVAUX_BANDEAU.get(b);
@@ -245,7 +278,7 @@ export function marqueurMenace(vue) {
   }
   return o.vigilance > 0 ? { genre: 'vigilance', texte: menaceVigilance(o.vigilance) } : null;
 }
-const travailMenace = {};
+const travailMenace = {}, travailObjectif = {};
 
 /** (J2, § 5.3, § 6.1) Les boutons de coin neufs : Pouls dès qu'un réglage est ouvert, Lame avec la coupe. */
 export function boutonsCoin(notions) {
@@ -285,7 +318,8 @@ export function piocheModele(vue, d, { focus = -1, defilement = 0 } = {}) {
   const p = piocheDe(vue), m = marquesDe(vue);
   const cartes = cartesPioche(d, p.nombre, defilement).map(c => ({ ...c, nom: nomCarte(p.cartes[c.k].locus, p.cartes[c.k].allele), fantome: LOCUS_FANTOME.includes(p.cartes[c.k].locus) }));
   return {
-    titre: PIOCHE.titre, profil: m.profil.map((v, k) => ligneProfil(k, v)), cartes, focus,
+    // (le champ 33 porte s_c en fraction ; ligneProfil écrit des millièmes, comme la carte de fin : contre-épreuve du lot C2)
+    titre: PIOCHE.titre, profil: m.profil.map((v, k) => ligneProfil(k, Math.round(1000 * v))), cartes, focus,
     prendre: { texte: texteBouton('prendre'), actif: p.etat === 1 && focus >= 0 && focus < p.nombre }, fantome: texteBouton('fantomeCarte'),
     attente: p.attente ? attenteCarte() : null,
   };
@@ -325,7 +359,23 @@ function bandeauDans(vue, phase, portrait, b) {
   tronquer(jetons, n);
   const reste = j.prochainLibre - vue.tic;
   b.decompte = j.prochainLibre < 0 ? null : reste >= 60 ? ANNONCE : DECOMPTE(Math.max(0, Math.ceil(reste / 10)) | 0);
-  if (O[OB_CIBLE] > 0 || O[OB_FIN] >= 0) {
+  const id = O[OB_ID] | 0;
+  if (id === OBJECTIFS.relie || id === OBJECTIFS.rivale || id === OBJECTIFS.tenir) {
+    // (J2, § 5.1) l'objectif abrégé du lieu : au Détour, le décompte du prochain prélèvement, une fois annoncé (rien avant
+    // l'annonce : l'écran ne le connaît pas) ; à Premier contact et à La lampe, le temps restant jusqu'à la fin datée
+    const paire = t.paire;
+    let reste = -1;
+    if (id === OBJECTIFS.relie) {
+      const o = observateurDe(vue, travailObjectif);
+      for (let k = 0; k < o.n; k++) {
+        const a = o.annonces[k];
+        if (a.genre === GENRES_ANNONCE.prelevement && a.etat === 0 && (reste < 0 || a.decompte < reste)) reste = a.decompte;
+      }
+    } else if (O[OB_FIN] >= 0) reste = Math.max(0, O[OB_FIN] - vue.tic);
+    paire[0] = id === OBJECTIFS.relie ? OBJECTIFS_ABREGES.relie : id === OBJECTIFS.rivale ? OBJECTIFS_ABREGES.rivale : OBJECTIFS_ABREGES.tenir;
+    paire[1] = reste < 0 ? '' : DECOMPTE_OBJECTIF(Math.floor(reste / 10) | 0);
+    b.objectif = paire;
+  } else if (O[OB_CIBLE] > 0 || O[OB_FIN] >= 0) {
     const paire = t.paire;
     paire[0] = OBJECTIF(Math.round(O[OB_PROGRES]) | 0, Math.round(O[OB_CIBLE]) | 0);
     paire[1] = RESTE_OBJECTIF(Math.max(0, Math.floor((O[OB_FIN] >= 0 ? O[OB_FIN] - vue.tic : 0) / 10)) | 0);
@@ -1091,10 +1141,8 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   m.puces = garder ? pucesGardees(t.puces, vue, e.feuille, AUCUNE_PUCE) : pucesRangee(vue, e.feuille);
   m.carnet = null;
   if (ligne && typeof ligne.texte === 'string') {
-    const p = d.places.carnet, c = t.carnet, q = c.place;
-    // une feuille ouverte : au-dessus de la rangée de puces ; la question : au-dessus d'elle (jamais en transparence dessous)
-    q.x = p.x; q.l = p.l; q.h = p.h;
-    q.y = e.question ? d.places.feuille.y - ECART - p.h : e.feuille ? d.places.puces.y - ECART - p.h : p.y;
+    const c = t.carnet;
+    placeCarnet(d, e, c.place);
     c.voix = ligne.carnet === true ? 'carnet' : ligne.voix; c.texte = ligne.texte;   // les deux gestes : voix du carnet
     m.carnet = c;
   }
@@ -1155,6 +1203,8 @@ export const STYLE = `
 .hud .addition { text-align: left; padding: 0 10px; white-space: nowrap; border-radius: 0 0 8px 0; }
 .hud .etage2 { padding: 3px 10px; overflow: hidden; }
 .hud .etage2 .ligne { display: block; white-space: nowrap; }
+.hud .objectif-j2 { padding: 3px 6px; }
+.hud .objectif-j2 .ligne:first-child { white-space: normal; }
 .hud .tresor { padding: 3px 10px; text-align: right; }
 .hud .jetons { margin-left: 8px; }
 .hud .jeton { display: inline-block; box-sizing: border-box; width: 11px; height: 14px; margin-left: 4px; vertical-align: -2px; border: 2px solid currentColor; border-radius: 6px 6px 6px 0; }
@@ -1165,7 +1215,7 @@ export const STYLE = `
 .hud .menace { padding: 3px 8px; font-size: 14px; line-height: 17px; overflow: hidden; }
 .hud .pouls, .hud .lame { font-size: 14px; }
 .hud .lame[data-armee="1"] { border-color: #ece5d0; }
-.hud .cran { min-height: 56px; font-size: 14px; line-height: 14px; text-align: left; padding: 6px 8px; }
+.hud .cran { min-height: 56px; font-size: 14px; line-height: 16px; text-align: left; padding: 4px 8px; }
 .hud .cran[data-courant="1"] { border-color: #ece5d0; }
 .hud .pioche { position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: auto; background: rgba(12, 10, 8, 0.94); font-size: 14px; }
 .hud .pioche .cartePioche { position: absolute; box-sizing: border-box; padding: 12px; font-size: 14px; line-height: 18px; }
@@ -1179,6 +1229,7 @@ export const STYLE = `
 .hud .feuille section.decision { flex: 0 0 auto; }
 .hud .feuille h3 { margin: 0 0 6px; font-size: 14px; font-weight: 600; opacity: 0.7; }
 .hud .feuille .action { min-width: 96px; min-height: 48px; padding: 0 14px; }
+.hud .fantome-j2 .action { flex: 0 0 auto; min-width: 96px; min-height: 48px; padding: 0 14px; }
 .hud .question { pointer-events: auto; background: rgba(18, 16, 12, 0.92); border-radius: 12px 12px 0 0; padding: 10px 14px; overflow-y: auto; }
 .hud .question .annonce { opacity: 0.8; margin: 4px 0 8px; }
 .hud .question .choix { display: block; width: 100%; min-height: 48px; margin: 0 0 6px; padding: 0 12px; text-align: left; }
