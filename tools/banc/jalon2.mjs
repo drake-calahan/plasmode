@@ -135,6 +135,8 @@ export default async (a) => {
     return appuyer('button[data-nom=confirmer]');
   }
 
+  // le geste a-t-il inscrit une commande de ce type au journal depuis la longueur `avant` ?
+  async function inscrit(type, avant) { return (await lire('window.__v2.journal()')).slice(avant).some(x => x.commande.type === type); }
   // une feuille ouverte d'un toucher au point d'écran (ex, ey), qui doit satisfaire `voulue(feuille)` ; si la loupe s'ouvre
   // (deux candidats sous le doigt, § 6.4), un second toucher sur l'image du point dans la loupe ; une feuille ouverte sur
   // une autre cible passe par ses puces (button[data-puce]) ; 3 essais, Échap entre deux
@@ -163,20 +165,34 @@ export default async (a) => {
     let ok = true, diag = '';
     switch (c.type) {
       case 'appeler': case 'mordre': {
-        // un Appel sur une cellule de son propre corps (un gisement qu'il couvre) se fait d'un toucher, pas d'un glisser
+        // un Appel sur une cellule de son propre corps (un gisement qu'il couvre) se fait d'un toucher (décision 90 a) ; s'il
+        // n'inscrit rien (une feuille s'ouvre), le glisser depuis le corps
         const d0 = c.type === 'appeler' ? await lire(`window.__v2.corpsProche(${c.x}, ${c.y})`) : null;
-        if (d0 && d0.x === c.x && d0.y === c.y) { await toucher(...(await bruite(d0, tic, BRUIT / 4))); diag = 'toucher sur le corps'; break; }
+        if (d0 && d0.x === c.x && d0.y === c.y) {
+          await toucher(...(await bruite(d0, tic, BRUIT / 4))); diag = 'toucher sur le corps';
+          if (await inscrit(c.type, avant)) break;
+          const e = await controle(); if (e && (e.feuille || e.question || e.loupe)) await echap();
+        }
         // décision 90 (c) : la Morsure vise une cellule d'Azur à 2 cellules au moins de son bord (sur la carte d'observer())
         const vise = c.type === 'mordre' && o && o.carte ? auCoeurDe(o.carte, c.cible, c.x, c.y) : { x: c.x, y: c.y };
-        const d = await lire(`window.__v2.corpsProche(${vise.x}, ${vise.y}, 5)`);
-        if (!d) { ok = false; break; }
-        const v = await ecran(vise.x, vise.y), p0 = await bruite(d, tic, BRUIT / 4), p1 = await bruite(v, tic);
-        const k0 = await lire('window.__v2.camera()');
-        await glisser(p0[0], p0[1], p1[0], p1[1]);
-        const k1 = await lire('window.__v2.camera()');
-        if (k0.cx !== k1.cx || k0.cy !== k1.cy) diag = `vue bougée (départ ${p0.map(Math.round)} hors du corps ?)`;
-        else diag = `départ ${p0.map(Math.round)} cellule ${d.x},${d.y} → ${p1.map(Math.round)}`;
-        if (c.type === 'mordre') await confirmer();
+        for (let k = 0; k < 2; k++) {
+          const d = await lire(`window.__v2.corpsProche(${vise.x}, ${vise.y}, 5)`);
+          if (!d) { ok = false; break; }
+          const v = await ecran(vise.x, vise.y), p0 = await bruite(d, tic, BRUIT / 4), p1 = await bruite(v, tic);
+          const k0 = await lire('window.__v2.camera()');
+          await glisser(p0[0], p0[1], p1[0], p1[1]);
+          const k1 = await lire('window.__v2.camera()');
+          if (k0.cx === k1.cx && k0.cy === k1.cy) {
+            diag += ` départ ${p0.map(Math.round)} cellule ${d.x},${d.y} → ${p1.map(Math.round)}`;
+            if (c.type === 'mordre') await confirmer();
+            break;
+          }
+          // le doigt n'était pas sur le corps : la vue a bougé ; la vue revient (le glisser en sens inverse, depuis le point
+          // d'arrivée, qui n'est pas au corps), puis le geste est refait
+          await glisser(p1[0], p1[1], p0[0], p0[1]);
+          const k2 = await lire('window.__v2.camera()');
+          diag += ` vue bougée (départ ${p0.map(Math.round)} hors du corps ?), la vue revient ${Math.abs(k2.cx - k0.cx) < 0.5 && Math.abs(k2.cy - k0.cy) < 0.5 ? 'oui' : 'non'} ;`;
+        }
         break;
       }
       case 'remplacer': {
