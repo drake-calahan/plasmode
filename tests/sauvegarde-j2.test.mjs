@@ -1,0 +1,194 @@
+// J2-46 Sauvegarde et reprise (cahier du jalon 2, § 3.8 ; lot C2, tâche 1).
+// - Le conteneur PLSM de version 2 (sauvegarde.js) : magie « PLSM », versionConteneur = 2, longueur, somme vérifiée ; puis
+//   le bloc de campagne (58 octets, disposition du § 3.8, campagne.js) ; puis le tampon de copierEtat tel quel.
+// - Dans chaque lieu de l'acte I, 10 tics tirés : copierEtat puis restaurerPartie, 600 tics rejoués, même empreinte.
+// - Une sauvegarde du J1 (version 1, Éveil, tests/donnees/sauvegarde-j1-eveil.plsm) se relit : campagne au rang 0, rien
+//   de porté.
+// - copierEtat n'alloue rien et tailleEtat est fixe par lieu (processus à part).
+// - L'enregistrement de la page (enregistrement.js) écrit ce conteneur avec le bloc de la campagne en cours, le relit à la
+//   reprise ; pendant une pause de fantôme ou de pioche, la sauvegarde garde l'état d'avant l'acte.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import {
+  creerPartie, avancerPartie, copierEtat, tailleEtat, restaurerPartie, empreintePartie, etatPartie, soumettreJoueur,
+} from '../src/jeu/partie.js';
+import { encoderPartie, decoderPartie, VERSION_CONTENEUR, ENTETE_CONTENEUR } from '../src/jeu/sauvegarde.js';
+import { creerCampagne, ecrireBlocCampagne, TAILLE_BLOC_CAMPAGNE, LIEUX_ACTE_I } from '../src/jeu/campagne.js';
+import { creerEnregistrement } from '../src/jeu/enregistrement.js';
+import { creerStockage, supportMemoire } from '../src/jeu/stockage.js';
+import { hache, empreinte } from '../src/logique/alea.js';
+
+const lire = chemin => JSON.parse(readFileSync(new URL(chemin, import.meta.url), 'utf8'));
+const LIEUX = Object.fromEntries(LIEUX_ACTE_I.map(n => [n, lire(`../src/logique/lieux/${n}.json`)]));
+const journalDe = nom => lire(nom === 'eveil' ? './donnees/j1-01-g1.json' : `./donnees/j2-${nom}-g1.json`).journal;
+const ALLOC = fileURLToPath(new URL('./aides/allocations-sauvegarde-j2.mjs', import.meta.url));
+
+// une campagne au rang 3 (La lampe), avec un état porté complet
+function campagneFabriquee() {
+  const c = creerCampagne({ graine: 0xdeadbeef, lieux: LIEUX });
+  c.rang = 3; c.essais = 7;
+  c.porte = Object.freeze({
+    genome: [0, 1, 0, 2, 0, 0, 1, 0], expressionEnAttente: { locus: 1, allele: 2 }, marques: [0, 0, 0, 0, 0, 0, 0, 3, 1, 0, 2, 0, 0, 1],
+    profil: [1, 2, 3, 4, 5, 6, 0, 1, 0, 2, 0, 3], azur: { sort: 'epargnee', humeur: 3 }, devoresAPorter: 0,
+  });
+  return c;
+}
+function memoireLocale() {
+  const m = new Map();
+  return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); }, removeItem: k => { m.delete(k); }, m };
+}
+
+test('J2-46 : le conteneur PLSM 2 (magie, version 2, longueur, somme vérifiée, bloc de campagne, tampon de copierEtat tel quel)', () => {
+  assert.equal(VERSION_CONTENEUR, 2);
+  assert.equal(ENTETE_CONTENEUR, 16);
+  const P = creerPartie(LIEUX.detour, { graine: 3 });
+  avancerPartie(P, 40);
+  const tampon = new ArrayBuffer(tailleEtat(P)), n = copierEtat(P, tampon), etat = new Uint8Array(tampon, 0, n);
+  const C = campagneFabriquee(), o = encoderPartie(C, etat), v = new DataView(o.buffer, o.byteOffset, o.byteLength);
+  assert.ok(o instanceof Uint8Array);
+  assert.deepEqual([...o.subarray(0, 4)], [0x50, 0x4C, 0x53, 0x4D], 'magie « PLSM »');
+  assert.equal(v.getUint32(4, true), 2, 'versionConteneur = 2');
+  assert.equal(v.getUint32(8, true), o.length, 'longueur totale');
+  assert.equal(o.length, ENTETE_CONTENEUR + TAILLE_BLOC_CAMPAGNE + n);
+  assert.equal(v.getUint32(12, true), empreinte(o.subarray(16)), 'somme vérifiée de tout ce qui suit l\'en-tête');
+  // le bloc de campagne à sa disposition (celle d'ecrireBlocCampagne), puis le tampon tel quel
+  const bloc = new DataView(new ArrayBuffer(TAILLE_BLOC_CAMPAGNE));
+  ecrireBlocCampagne(C, bloc, 0);
+  assert.deepEqual([...o.subarray(16, 16 + TAILLE_BLOC_CAMPAGNE)], [...new Uint8Array(bloc.buffer)]);
+  assert.deepEqual(o.subarray(16 + TAILLE_BLOC_CAMPAGNE), etat);
+  assert.equal(v.getUint8(16), 3); assert.equal(v.getUint32(17, true), 0xdeadbeef); assert.equal(v.getUint16(21, true), 7);
+  // la relecture : l'en-tête de campagne relu, le tampon rendu en ArrayBuffer propre, l'en-tête de l'état lu
+  const r = decoderPartie(o, { lieux: LIEUX });
+  assert.equal(r.version, 2);
+  assert.deepEqual({ rang: r.campagne.rang, graine: r.campagne.graine, essais: r.campagne.essais }, { rang: 3, graine: 0xdeadbeef, essais: 7 });
+  assert.deepEqual(JSON.parse(JSON.stringify(r.campagne.porte)), JSON.parse(JSON.stringify(C.porte)));
+  assert.equal(r.campagne.lieux, LIEUX, 'les données des lieux suivent la campagne relue');
+  assert.ok(r.etat instanceof ArrayBuffer);
+  assert.deepEqual(new Uint8Array(r.etat), etat);
+  assert.deepEqual({ nom: r.nom, tic: r.tic }, { nom: 'detour', tic: 40 });
+  const R = restaurerPartie(LIEUX.detour, r.etat);
+  assert.equal(empreintePartie(R), empreintePartie(P));
+  // ce qui est refusé : un octet changé (somme), un fichier tronqué ou trop long, une version inconnue, un bloc faux
+  const abime = o.slice(); abime[o.length - 5] ^= 1;
+  assert.throws(() => decoderPartie(abime), /somme de contrôle/);
+  assert.throws(() => decoderPartie(o.subarray(0, o.length - 1)), /tronqué/);
+  const long = new Uint8Array(o.length + 1); long.set(o);
+  assert.throws(() => decoderPartie(long), /trop long/);
+  const v9 = o.slice(); new DataView(v9.buffer).setUint32(4, 9, true);
+  assert.throws(() => decoderPartie(v9), /version du format inconnue/);
+  const faux = o.slice(); faux[16] = 9; new DataView(faux.buffer).setUint32(12, empreinte(faux.subarray(16)), true);
+  assert.throws(() => decoderPartie(faux), /rang 9/);
+  assert.throws(() => decoderPartie(new Uint8Array([1, 2, 3, 4, 5])), /signature/);
+});
+
+test('J2-46 : dans chaque lieu, 10 tics tirés : copierEtat puis restaurerPartie, 600 tics rejoués, même empreinte', () => {
+  for (const nom of LIEUX_ACTE_I) {
+    const lieu = LIEUX[nom], journal = journalDe(nom);
+    // les 10 tics, tirés de la graine du lieu (hache), dans [1 ; 1 200]
+    const tics = [];
+    for (let k = 0; tics.length < 10; k++) { const t = 1 + (hache(k, 0x4A2D46 + nom.length * 977 + nom.charCodeAt(0)) % 1200); if (!tics.includes(t)) tics.push(t); }
+    tics.sort((a, b) => a - b);
+    const P = creerPartie(lieu, { graine: 1, journal }), copies = new Map(), attendues = new Map();
+    const tampon = new ArrayBuffer(tailleEtat(P)), fin = tics[tics.length - 1] + 600;
+    for (let t = 0; t <= fin; t++) {
+      if (tics.includes(t)) { const n = copierEtat(P, tampon); copies.set(t, tampon.slice(0, n)); }
+      if (tics.includes(t - 600)) attendues.set(t - 600, empreintePartie(P));
+      if (t < fin) assert.equal(avancerPartie(P, 1, { auDela: true }), 1, `${nom} : le tic ${t} se joue`);
+    }
+    for (const t of tics) {
+      // le conteneur entier : encodé, relu, restauré
+      const r = decoderPartie(encoderPartie(creerCampagne({ graine: 1 }), new Uint8Array(copies.get(t))));
+      assert.equal(r.tic, t, `${nom} : tic de l'en-tête`);
+      const R = restaurerPartie(lieu, r.etat, { queue: journal.filter(e => e.tic >= t) });
+      assert.equal(etatPartie(R).tic, t - 1);
+      avancerPartie(R, 600, { auDela: true });
+      assert.equal(empreintePartie(R), attendues.get(t), `${nom} : sauvegarde au tic ${t}, 600 tics rejoués`);
+    }
+  }
+});
+
+test('J2-46 : une sauvegarde du J1 (version 1, Éveil) se relit : campagne au rang 0, rien de porté', () => {
+  const brut = readFileSync(new URL('./donnees/sauvegarde-j1-eveil.plsm', import.meta.url));
+  const r = decoderPartie(new Uint8Array(brut.buffer, brut.byteOffset, brut.byteLength), { lieux: LIEUX });
+  assert.equal(r.version, 1);
+  assert.deepEqual({ rang: r.campagne.rang, porte: r.campagne.porte, essais: r.campagne.essais }, { rang: 0, porte: null, essais: 0 });
+  assert.equal(r.campagne.graine, 1);
+  assert.equal(r.campagne.lieux, LIEUX);
+  assert.deepEqual({ nom: r.nom, tic: r.tic }, { nom: 'eveil', tic: 600 });
+  assert.equal(new DataView(r.etat).getUint32(4, true), 1, 'versionEtat 1');
+  const journal = lire('./donnees/j1-01-g1.json').journal;
+  const P = restaurerPartie(LIEUX.eveil, r.etat, { queue: journal.filter(e => e.tic >= 600) });
+  assert.equal(etatPartie(P).tic, 599);
+  avancerPartie(P, 60);
+  assert.equal(etatPartie(P).tic, 659);
+});
+
+test('J2-46 : copierEtat n\'alloue rien et tailleEtat est fixe par lieu (processus à part, 200 copies par lieu)', () => {
+  for (const nom of LIEUX_ACTE_I) {
+    const r = spawnSync(process.execPath, ['--expose-gc', '--no-concurrent-recompilation', ALLOC, nom, '200'], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    const m = JSON.parse(r.stdout.trim().split('\n').pop());
+    assert.ok(m.nouveaux <= 1024, `${nom} : copierEtat alloue ${m.nouveaux} octets sur 200 copies`);
+    assert.equal(m.ramassages, 0, `${nom} : aucun ramassage`);
+    assert.equal(new Set(m.tailles).size, 1, `${nom} : tailleEtat ${m.tailles.join(', ')} (tic 0, tic 300, autre graine)`);
+  }
+});
+
+// une partie jouée tic par tic avec l'enregistrement, comme la boucle de la page
+function jouer(P, n, E) { for (let i = 0; i < n; i++) { avancerPartie(P, 1); if (E) E.apresTic(P); } }
+
+test('J2-46 : l\'enregistrement de la page écrit un PLSM 2 avec le bloc de la campagne en cours, et le relit à la reprise', async () => {
+  const support = supportMemoire(), memoire = memoireLocale();
+  let C = campagneFabriquee();
+  const E = creerEnregistrement({ stockage: creerStockage(support), memoire, nom: 'acte1', campagne: () => C });
+  const P = creerPartie(LIEUX.lampe, { graine: 5 });
+  soumettreJoueur(P, { type: 'appeler', x: 57, y: 60, typeAppel: 'etendue' });
+  jouer(P, 120, E);
+  await E.attendre();
+  // la campagne change après la copie du tic 100 : la sauvegarde garde le bloc de l'instant de la copie
+  C = creerCampagne({ graine: 2 });
+  await E.attendre();
+  const cle = E.derniere().cle, octets = await creerStockage(support).lire(cle);
+  assert.ok(octets, `sauvegarde ${cle} écrite`);
+  const R = await creerEnregistrement({ stockage: creerStockage(support), memoire, nom: 'acte1' }).charger({ lieux: LIEUX });
+  assert.ok(R && R.sauvegarde instanceof ArrayBuffer);
+  assert.equal(R.version, 2);
+  assert.equal(R.tic, 100);
+  assert.deepEqual({ rang: R.campagne.rang, graine: R.campagne.graine, essais: R.campagne.essais }, { rang: 3, graine: 0xdeadbeef, essais: 7 });
+  assert.deepEqual(R.campagne.porte.azur, { sort: 'epargnee', humeur: 3 });
+  assert.equal(R.campagne.lieux, LIEUX);
+  const Q = restaurerPartie(LIEUX.lampe, R.sauvegarde, { queue: R.queue });
+  const T = creerPartie(LIEUX.lampe, { graine: 5 });
+  soumettreJoueur(T, { type: 'appeler', x: 57, y: 60, typeAppel: 'etendue' });
+  avancerPartie(T, 100);
+  assert.equal(empreintePartie(Q), empreintePartie(T), 'reprise au tic de la sauvegarde');
+});
+
+test('J2-46 : pendant une pause de fantôme ou de pioche, la sauvegarde garde l\'état d\'avant l\'acte ; un fantôme n\'est jamais sauvé', async () => {
+  const support = supportMemoire(), memoire = memoireLocale();
+  const E = creerEnregistrement({ stockage: creerStockage(support), memoire, nom: 'acte1', campagne: () => creerCampagne({ graine: 4 }) });
+  const P = creerPartie(LIEUX.detour, { graine: 1 });
+  jouer(P, 100, E);
+  await E.attendre();
+  assert.equal(E.derniere().tic, 100);
+  // la pause du fantôme : la page suspend l'enregistrement ; une sauvegarde forcée ne fait rien
+  E.suspendre(true);
+  assert.equal(E.suspendu(), true);
+  await E.sauver(P);
+  assert.equal(E.derniere().tic, 100, 'rien d\'écrit pendant la pause du fantôme');
+  E.suspendre(false);
+  avancerPartie(P, 20);
+  await E.sauver(P);
+  assert.equal(E.derniere().tic, 121, 'la pause finie, la sauvegarde reprend');
+  // la pioche ouverte (La lampe gagnée, journal de la graine 1 sans son choix) : aucune sauvegarde pendant la pause
+  const journal = journalDe('lampe').filter(e => !(e.commande && e.commande.type === 'pioche'));
+  const L = creerPartie(LIEUX.lampe, { graine: 1, journal });
+  for (let t = 0; t < 7200 && !etatPartie(L).pioche; t++) avancerPartie(L, 1);
+  assert.equal(etatPartie(L).pioche, true, 'la pioche de La lampe s\'ouvre');
+  const F = creerEnregistrement({ stockage: creerStockage(support), memoire, nom: 'lampe-pioche', campagne: () => creerCampagne({ graine: 4 }) });
+  await F.sauver(L);
+  assert.equal(F.derniere(), null, 'aucune sauvegarde pioche ouverte');
+});
