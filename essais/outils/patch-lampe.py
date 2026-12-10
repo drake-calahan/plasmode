@@ -42,3 +42,11 @@ if E('LAMPEG'):
     const RG = RGV, gx = sn > 0 ? sx / sn : -1, gy = sn > 0 ? sy / sn : -1;
     for (let k = 0; k < org.n; k++) {
       if (gx >= 0) { const i = liste[k], ex = i % L - gx, ey = ((i / L) | 0) - gy; if (ex * ex + ey * ey <= RG * RG) { lampe[i] = fu; n++; } continue; }""".replace('RGV', E('LAMPEG')))
+# TN=n : l'objectif tenir demande n cellules sur le gisement (au lieu de 8, le seuil de tenu).
+if E('TN'):
+    sub(d + '/logique/lieux/objectifs.js', "    const tenu = monde.travail.lieuTenu[o.gisement + 1] !== 0;",
+        "    const tenu = monde.travail.lieuTenu[o.gisement + 1] !== 0 && monde.travail.lieuCompte[o.gisement + 1] >= %s;" % E('TN'))
+# SCELLE=t : F3 (gisement 3 du lieu, 4 du monde) sous couvercle : absorption nulle sur ses cellules avant le tic t.
+if E('SCELLE'):
+    sub(d + '/logique/observateur.js', "  return monde.lampe[i] === 0 ? 1 : monde.etatJ2.observateur.absorption10 / 10;",
+        "  if (monde.gisement[i] === 4 && monde.tic < %s) return 0;\n  return monde.lampe[i] === 0 ? 1 : monde.etatJ2.observateur.absorption10 / 10;" % E('SCELLE'))
