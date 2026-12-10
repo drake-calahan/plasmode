@@ -150,7 +150,7 @@ async function demarrer() {
   const adresse = lireAdresse(location.search);
   // (J2) la page joue la campagne ; au banc, un lieu (&lieu) ou la campagne (&campagne=1) ; sinon le banc du J1
   const J2 = !BANC || adresse.lieu !== null || adresse.campagne;
-  const CARTES = !BANC || adresse.campagne, ENTREES = !BANC || adresse.campagne, ROBOT = BANC && q.get('robot') === '1';
+  const ROBOT = BANC && q.get('robot') === '1', CARTES = !BANC || adresse.campagne, ENTREES = !BANC || adresse.campagne || ROBOT;
   const nomSource = J2 ? null : BANC ? (q.get('source') || 'eveil') : 'eveil';
   const lieux = J2 ? await chargerLieux() : null;
   const source = J2 ? null : await sourceDe(nomSource);
@@ -646,10 +646,17 @@ async function demarrer() {
     controle: () => controle.etat(),
     /** Le point de l'écran (px CSS) où se montre le point (x, y) de la maille (cellules). */
     versEcran: (x, y) => versEcran(camera, x, y),
-    /** (J2) La cellule du corps la plus proche de (x, y) (cellules) et sa place à l'écran, ou null : le départ d'un glisser. */
-    corpsProche(x, y) {
-      let m = -1, dm = Infinity;
-      for (let i = 0; i < vue.N; i++) { if (vue.proprio[i] !== 1) continue; const cx = i % vue.W, cy = (i - cx) / vue.W, dd = (cx - x) ** 2 + (cy - y) ** 2; if (dd < dm) { dm = dd; m = i; } }
+    /** (J2) La cellule du corps la plus proche de (x, y) (cellules), à `dmin` cellules au moins s'il en est une, et sa place à
+     * l'écran, ou null : le départ d'un glisser (un départ collé au point visé ne passe pas le jeu du doigt). */
+    corpsProche(x, y, dmin = 0) {
+      let m = -1, dm = Infinity, m2 = -1, dm2 = Infinity;
+      for (let i = 0; i < vue.N; i++) {
+        if (vue.proprio[i] !== 1) continue;
+        const cx = i % vue.W, cy = (i - cx) / vue.W, dd = (cx - x) ** 2 + (cy - y) ** 2;
+        if (dd < dm) { dm = dd; m = i; }
+        if (dd >= dmin * dmin && dd < dm2) { dm2 = dd; m2 = i; }
+      }
+      if (m2 >= 0) m = m2;
       if (m < 0) return null;
       const cx = m % vue.W, cy = (m - cx) / vue.W, p = versEcran(camera, cx + 0.5, cy + 0.5);
       return { x: cx, y: cy, ex: p.x, ey: p.y };
