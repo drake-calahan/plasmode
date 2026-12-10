@@ -63,7 +63,7 @@ export const menaceVigilance = (v, plafond = 6) => `Vigilance ${Math.round(v)}/$
  * champ 14 : la première ligne ; la seconde est le décompte (au Détour, celui du prochain prélèvement annoncé ; ailleurs,
  * le temps restant).
  */
-export const OBJECTIFS_ABREGES = gele({ relie: 'Flocon riche relié après 2 prélèvements', rivale: 'Azur : épargnée ou plus de cellule', tenir: "Flocon d'en face tenu" });
+export const OBJECTIFS_ABREGES = gele({ relie: 'Flocon riche relié après 2 prélèvements', rivale: 'Azur : épargnée ou plus de cellule', tenir: "Flocon d'en face tenu après la lampe" });
 // ---------------------------------------------------------------- la lentille Solidité et la carte (§ 5.2, § 5.7)
 
 /** « tombe dans 3 pouls » : l'étiquette d'un front qui perd, sur sa cellule de plus petit N. */
