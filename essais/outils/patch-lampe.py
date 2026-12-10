@@ -1,0 +1,33 @@
+# Patchs d'essai (copie jetable, décision 89 en préparation) sur le code de la décision 88. Variables d'environnement :
+#   ABRI=0 : pas de paillasse ; ABRI=x,y,r : paillasse déplacée.
+#   AVANCE=chute|annonce|lampe : défaut de l'option avance du Scripté ; 'chute' : l'étape 4 au tic d'effet de la première
+#     lampe (sans lampe, 4 200).
+#   FU=n : fu10 de la lampe (entretien × n/10).  KL=n : absorption10.
+#   TENUE=0 : sans l'étape de tenue.
+import os, sys, json
+d = sys.argv[1]
+E = lambda k, v='': os.environ.get(k, v)
+def sub(p, a, b):
+    s = open(p).read()
+    if s.count(a) != 1: raise SystemExit(f'patch introuvable dans {p}: {a[:60]}')
+    open(p, 'w').write(s.replace(a, b))
+q = d + '/logique/lieux/lampe.json'; j = json.load(open(q)); L = j['observateur']['lampe']
+if E('ABRI') == '0': del L['abri']
+elif E('ABRI'): x, y, r = map(int, E('ABRI').split(',')); L['abri'] = {'x': x, 'y': y, 'rayon': r}
+if E('FU'): L['fu10'] = int(E('FU'))
+if E('KL'): L['absorption10'] = int(E('KL'))
+json.dump(j, open(q, 'w'), ensure_ascii=False, indent=2)
+p = d + '/interface/automates/politique-lampe.js'
+sub(p, "AN_GENRE, AN_T_ANNONCE, AN_FIN,", "AN_GENRE, AN_T_ANNONCE, AN_FIN, AN_T_EFFET,")
+sub(p, "AVANCES = Object.freeze(['annonce', 'lampe', 0, 5400]);", "AVANCES = Object.freeze(['annonce', 'lampe', 'chute', 0, 5400]);")
+sub(p, "export function creerMemoireLampe({ curiosite = 1, avance = 'annonce', parade = true } = {}) {",
+       "export function creerMemoireLampe({ curiosite = 1, avance = '%s', parade = true } = {}) {" % E('AVANCE', 'annonce'))
+sub(p, "pioche: false, appels: [] };", "pioche: false, appels: [], effet: -1 };")
+sub(p, "    if (memoire.finLampe < 0) memoire.finLampe = A[b + AN_FIN];", "    if (memoire.finLampe < 0) { memoire.finLampe = A[b + AN_FIN]; memoire.effet = A[b + AN_T_EFFET]; }")
+sub(p, "      : memoire.finLampe >= 0 ? memoire.avance === 'annonce' || suivant >= memoire.finLampe : suivant >= TIC_SANS_LAMPE;",
+       "      : memoire.finLampe >= 0 ? memoire.avance === 'annonce' || (memoire.avance === 'chute' ? suivant >= memoire.effet : suivant >= memoire.finLampe) : suivant >= TIC_SANS_LAMPE;")
+if E('TENUE') == '0':
+    sub(p, "  if (memoire.etape4 && memoire.riche !== null && libres > 0 && distances[", "  if (false && memoire.etape4 && memoire.riche !== null && libres > 0 && distances[")
+v = 'tools/verif-lampe.mjs'
+sub(v, "  sansParade: { automate: 'scripte', options: { parade: false } },",
+       "  sansParade: { automate: 'scripte', options: { parade: false } },\n  annonce: { automate: 'scripte', options: { avance: 'annonce' } },\n  chute: { automate: 'scripte', options: { avance: 'chute' } },")
