@@ -44,7 +44,7 @@ if E('OMBRE'):
 # TOT=1 : l'étape 4 (garde 0,8, Appel de la tache riche) dès la première annonce de lampe.
 if E('TOT') == '1':
     sub(p, "  // 4. fin de la lampe (ou tic 4 200 sans lampe ; ou le tic 5 400 de la variante)",
-        "  if (!memoire.etape4 && memoire.finLampe >= 0) libres = avancer(vue, sortie, memoire, libres);\n  // 4. fin de la lampe (ou tic 4 200 sans lampe ; ou le tic 5 400 de la variante)")
+        "  if (!memoire.etape4 && memoire.avance === 'lampe' && memoire.finLampe >= 0) libres = avancer(vue, sortie, memoire, libres);\n  // 4. fin de la lampe (ou tic 4 200 sans lampe ; ou le tic 5 400 de la variante)")
 # ABRIG=x,y : à la première annonce de lampe, Appel de gisement (ou remplacement) au point (x, y).
 if E('ABRIG'):
     X, Y = E('ABRIG').split(',')
