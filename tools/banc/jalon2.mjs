@@ -235,12 +235,18 @@ export default async (a) => {
       if (m) { await capture(8, lieu, 'annonce de lampe : marqueur de menace et secteurs en tirets'); pris.add(8); }
     }
     if (lieu === 'contact' && veut(4, ['paysage'])) {
-      const o = await lire('(() => { const o = window.__v2.observer(); return o && o.contact ? o.contact.cellules : 0; })()');
+      const o = await lire('(() => { const o = window.__v2.observer(); return o && o.contact ? o.contact.cellules.length : 0; })()');
       if (o > 0) {
         // la lentille Solidité (la troisième) : deux touchers sur Lentille, puis retour à aucune
         await appuyer('[data-role=lentille]'); await appuyer('[data-role=lentille]');
         await capture(4, lieu, 'contact noué, Solidité complète (territoires, « tombe dans N pouls »)'); pris.add(4);
         await appuyer('[data-role=lentille]');
+        // capture 6 : la feuille Traiter, ouverte par son bouton quand le contact est noué (le Scripté ne la joue pas toujours)
+        if (veut(6, ['paysage']) && (await appuyer('button[data-nom=traiter]'))) {
+          const e = await controle();
+          if (e && e.feuille && e.feuille.genre === 'traiter') { await capture(6, lieu, 'feuille Traiter en pause (ouverte par le robot au contact noué)'); pris.add(6); }
+          await echap();
+        }
       }
     }
   }
