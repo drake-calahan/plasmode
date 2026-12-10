@@ -95,3 +95,9 @@ test('I7 (90 c) : la Morsure du robot passe d\'abord par la feuille de la rivale
   assert.match(robot, /ouvrirFeuille\([^)]*f => f\.genre === 'rivale' && f\.org === c\.cible\)/);
   assert.match(robot, /button\[data-nom=morsure\]/);
 });
+
+test('I7 (90 c) : sans fantôme (une coupe qui ne croise aucune veine), le robot n\'attend pas 30 s le fantôme prêt', () => {
+  const robot = readFileSync(new URL('../tools/banc/jalon2.mjs', import.meta.url), 'utf8');
+  // le fantôme « aucun » trois lectures de suite (450 ms) : rien à confirmer
+  assert.match(robot, /f\.statut === 'aucun'/);
+});
