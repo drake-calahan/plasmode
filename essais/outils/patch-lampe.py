@@ -57,3 +57,12 @@ if E('OBJ2') == '1':
 # CUR=n : Curiosité par défaut du Scripté.
 if E('CUR'):
     sub(p, "export function creerMemoireLampe({ curiosite = 1,", "export function creerMemoireLampe({ curiosite = %s," % E('CUR'))
+# F6P=x,y : F6 déplacé (place de base de l'outil, sans les distances de la décision 25).
+if E('F6P'):
+    X, Y = E('F6P').split(',')
+    sub(v, "place: Object.freeze([10, 43]), dureeLampe: 720 });", "place: Object.freeze([%s, %s]), dureeLampe: 720 });" % (X, Y))
+    sub(v, " || !placeValide(place).tient) {", ") {")
+# OBJ3=1 : l'objectif tenir F3 ne se gagne que si F6 a été tenu au moins une fois avant (gisement 7 du monde).
+if E('OBJ3') == '1':
+    sub(d + '/logique/lieux/objectifs.js', "    const tenu = monde.travail.lieuTenu[o.gisement + 1] !== 0;",
+        "    if (monde.travail.lieuTenu[7] !== 0) monde.travail.f6vu = 1;\n    const tenu = monde.travail.lieuTenu[o.gisement + 1] !== 0 && monde.travail.f6vu === 1;")
