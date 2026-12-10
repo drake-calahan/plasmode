@@ -111,6 +111,10 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   for (const role of ['alterne', 'feuille', 'question', 'puces', 'objectif']) duHud[role] = hud.querySelector(`[data-role=${role}]`);
   // l'objectif abrégé du lieu va à la ligne (§ 5.1 : 40 caractères sur deux lignes ; c2-3, c2-4, c2-12)
   if (duHud.objectif) duHud.objectif.className += ' objectif-j2';
+  // (décision 91 a, c2-6) la feuille du J2 : ses décisions empilées, Pourquoi la part la plus large au paysage, et sur
+  // toute la largeur, sous Vu et les décisions, au portrait (data-forme, posé par disposer) : le Pourquoi de la feuille
+  // Traiter tient entier (sa dernière ligne était coupée au bas des 200 px du paysage)
+  if (duHud.feuille) duHud.feuille.className += ' feuille-j2';
   // au portrait, la boîte du fantôme prend le haut de la feuille (deux lignes et [Confirmer]) et la feuille ouverte passe
   // dessous : la rangée à gauche de Temps n'y tenait l'addition que sur quatre lignes (c2-5)
   const placeFantome = { x: 0, y: 0, l: 0, h: 0 }, feuilleSousFantome = { x: 0, y: 0, l: 0, h: 0 };
@@ -125,7 +129,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     if (duHud.alterne) placer(duHud.alterne, P.alterne);
     if (duHud.objectif) placer(duHud.objectif, P.objectif);
     // la feuille, la question et la rangée de puces aux places du J2 (la feuille du portrait sous les deux rangées)
-    if (duHud.feuille) placer(duHud.feuille, P.feuille);
+    if (duHud.feuille) { placer(duHud.feuille, P.feuille); attribut(duHud.feuille, 'data-forme', d.portrait ? 'portrait' : 'paysage'); }
     if (duHud.question) placer(duHud.question, P.feuille);
     if (duHud.puces) placer(duHud.puces, P.puces);
     placer(panneau, P.feuille);

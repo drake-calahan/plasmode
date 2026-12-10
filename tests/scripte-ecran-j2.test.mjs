@@ -15,6 +15,8 @@
 //   le premier Tronc en sursis (Veine en déclin) quitte la liste 100 tics plus tard (sursis de 10 passes ; Détour g2 :
 //   tics 711 à 810), soit 2,5 s à × 4. Ces puces écourtées sont listées (ECOURTEES) : la puce doit avoir duré toute la
 //   présence de sa structure, et toute autre puce sous 3 s échoue.
+//   Décision 91 a (§ 0.26 du cahier) : une puce garde 3 s au moins sur sa dernière cellule ; la liste ECOURTEES est vide, et
+//   les images d'une puce dont la structure est partie sont sur la dernière cellule où elle l'a montrée.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { creerAlea } from '../src/logique/alea.js';
@@ -25,8 +27,10 @@ import { PARTIES_SCRIPTE, rejouerScripte, toucherGraineScripte } from './aides/t
 
 const IMAGES = 60, NOMS_J2 = ['Pont', 'Boucle', 'Anneau', 'Charnière', 'Isthme', 'Fourche', 'Veine en déclin', 'Empreinte'];
 const ECRANS = [[823, 707, 'paysage'], [369, 905, 'portrait']], VITESSES = [1, 4];
-// les puces écourtées par la fin de leur structure (partie, nom, vitesse), mesurées et soumises au directeur
-const ECOURTEES = [['j2-detour-g2', 'Veine en déclin', 4], ['j2-contact-g3', 'Veine en déclin', 4], ['j2-lampe-g2', 'Veine en déclin', 4]];
+// les puces écourtées par la fin de leur structure (partie, nom, vitesse) ; refondu (décision 91 a, J2-58 : une puce garde
+// 3 s au moins sur sa dernière cellule, sa structure partie) : aucune ; ancienne forme :
+//   const ECOURTEES = [['j2-detour-g2', 'Veine en déclin', 4], ['j2-contact-g3', 'Veine en déclin', 4], ['j2-lampe-g2', 'Veine en déclin', 4]];
+const ECOURTEES = [];
 
 // un joueur de J2-58 : un écran, une vitesse, sa caméra qui bouge comme dans puces-j2, son suivi des émergences
 function joueur(L, H, v, partie) {
@@ -66,10 +70,13 @@ function jouerTic(j, vue, tic) {
     animer(j.cam, 1 / IMAGES);
     // (chaque puce affichée, rangée par sa structure (t, numéro) : le nom d'une puce suit l'état de sa structure, un Tronc
     // en sursis se nomme Veine en déclin, puis Tronc à la sortie du sursis)
-    for (const p of pucesEcran(vue, j.suivi.actives(vue, temps, null), j.cam)) {
-      const w = versMonde(j.cam, p.x, p.y), cle = `${p.t}:${p.numero}`;
+    // (décision 91 a, J2-58 : une puce dont la structure a quitté le champ 15 reste sur sa dernière cellule, rang −1 ; sa
+    // distance se mesure alors à cette cellule, que l'image note)
+    const A = j.suivi.actives(vue, temps, null), P = pucesEcran(vue, A, j.cam);
+    for (let k = 0; k < P.length; k++) {
+      const p = P[k], a = A[k], w = versMonde(j.cam, p.x, p.y), cle = `${p.t}:${p.numero}`;
       if (!j.montrees.has(cle)) j.montrees.set(cle, []);
-      j.montrees.get(cle).push({ nom: p.nom, tic, temps, distance: distanceEmpreinte(vue, p.rang, w) });
+      j.montrees.get(cle).push({ nom: p.nom, tic, temps, cellule: `${a.x},${a.y}`, partie: a.rang < 0, distance: a.rang >= 0 ? distanceEmpreinte(vue, a.rang, w) : distanceCellule(w, a.x, a.y) });
     }
     j.n++; j.jeu += j.v * 10 / IMAGES;
   }
@@ -144,11 +151,18 @@ for (const [, , ecran] of ECRANS) {
           assert.ok(images.length > 0, `${x.partie}, ${e.nom} : une puce`);
           for (const m of images) assert.ok(m.distance < 1, `${x.partie}, ${e.nom} : puce à ${m.distance.toFixed(2)} cellule (tic ${m.tic})`);
           assert.ok(duree <= DUREE_PUCE + 1e-9, `${x.partie}, ${e.nom} : ${duree.toFixed(2)} s d'affichage`);
+          // (décision 91 a) sa structure partie, la puce reste sur la dernière cellule où elle l'a montrée
+          const apres = images.filter(m => m.partie);
+          if (apres.length > 0) t.diagnostic(`  structure partie : ${e.nom} ${e.numero}, la puce reste ${(apres.length / IMAGES).toFixed(2)} s en ${apres[0].cellule}`);
+          for (let k = 0; k < images.length; k++) {
+            if (!images[k].partie) continue;
+            assert.ok(k > 0 && images[k].cellule === images[k - 1].cellule, `${x.partie}, ${e.nom} : la puce reste sur sa dernière cellule (image ${k})`);
+          }
           if (duree >= 3 - 1e-9) continue;
-          // écourtée : la puce a duré toute la vie de sa structure (sa dernière image au dernier tic de la structure)
-          const fin = (x.derniers.get(`${e.t}:${e.numero}`) ?? []).find(([a, b]) => a <= e.tic && e.tic <= b)?.[1];
-          t.diagnostic(`  écourtée : ${e.nom} ${e.numero} quitte le champ 15 après le tic ${fin}, dernière image de la puce au tic ${images.at(-1).tic}`);
-          assert.equal(images.at(-1).tic, fin, `${x.partie}, ${e.nom} : ${duree.toFixed(2)} s d'affichage, sa structure vit encore après`);
+          // ancienne forme (la puce écourtée avait duré toute la vie de sa structure) :
+          //   const fin = (x.derniers.get(`${e.t}:${e.numero}`) ?? []).find(([a, b]) => a <= e.tic && e.tic <= b)?.[1];
+          //   assert.equal(images.at(-1).tic, fin, `${x.partie}, ${e.nom} : ${duree.toFixed(2)} s d'affichage, sa structure vit encore après`);
+          t.diagnostic(`  écourtée : ${e.nom} ${e.numero}, ${duree.toFixed(2)} s`);
           ecourtees.push([x.partie, e.nom, v]);
         }
       }

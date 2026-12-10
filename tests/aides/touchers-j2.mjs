@@ -88,6 +88,8 @@ export function banc(camera, vue, d, boite = BOITE_EVEIL) {
   return {
     ctl, soumis, lances,
     toucher(x, y) { p('bas', x, y); t += 50; ctl.image(t, 0.05); p('haut', x, y); t += 50; ctl.image(t, 0.05); },
+    // (décision 91 a) l'appui long : 550 ms tenus au même point, une image toutes les 50 ms, puis la levée
+    appuiLong(x, y) { p('bas', x, y); for (let k = 0; k < 11; k++) { t += 50; ctl.image(t, 0.05); } p('haut', x, y); t += 50; ctl.image(t, 0.05); },
     glisser(a, b) {
       p('bas', a.x, a.y);
       for (let k = 1; k <= 6; k++) { t += 30; ctl.image(t, 0.03); p('bouge', a.x + (b.x - a.x) * k / 6, a.y + (b.y - a.y) * k / 6); }
@@ -138,7 +140,11 @@ export function toucherCibleJ2(camera, d, entree, cible, bx, by, lx, ly, { boite
     return { ouvre, atteint, loupe, type: f ? f.type : 'rien' };
   }
   const point = cible.puce ? puceDe(vue, cible.numero) : cible, p = versEcran(camera, point.x, point.y);
-  b.toucher(p.x + bx, p.y + by);
+  // refondu (décision 91 a, J2-60 i : sur une cellule du corps qui porte un gisement, le toucher donne l'Appel ; la feuille
+  // du corps s'ouvre par un toucher hors gisement ou par l'appui long de 500 ms) : la feuille d'une de tes structures se
+  // demande par l'appui long, partout ; ancienne forme, un toucher pour toute cible :
+  //   b.toucher(p.x + bx, p.y + by);
+  if (cible.genre === 'structure') b.appuiLong(p.x + bx, p.y + by); else b.toucher(p.x + bx, p.y + by);
   let e = b.ctl.etat(), candidats = null;
   if (e.loupe) {
     const l = e.loupe;

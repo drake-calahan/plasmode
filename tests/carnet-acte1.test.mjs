@@ -15,6 +15,10 @@ import { creerCarnetActe1, DUREE_LIGNE } from '../src/interface/carnet.js';
 import { LIEUX_ACTE_I } from '../src/jeu/campagne.js';
 import { creerLecteur, coderStructure, TYPES_STRUCTURE, GENRES_ANNONCE, GENRES_INTENTION, GENRES, coderEtat } from '../src/interface/lecteur-trame.js';
 import { trameEveil, segment } from './aides/eveil-trame.mjs';
+import { creerPartie, avancerPartie, porteePartie, mondeDe } from '../src/jeu/partie.js';
+import { creerCampagne, ecrireBlocCampagne, lireBlocCampagne, TAILLE_BLOC_CAMPAGNE } from '../src/jeu/campagne.js';
+import { carteFinActeModele } from '../src/interface/hud.js';
+import { relever } from './aides/lexique.mjs';
 
 const RACINE = new URL('..', import.meta.url).pathname;
 
@@ -171,4 +175,31 @@ test('I5 : une ligne à la fois, 6 s chacune, dans l\'ordre de leurs événement
   c.avancer(DUREE_LIGNE + 0.1); assert.equal(c.ligne().id, 'contact.noue.conseil');
   c.avancer(2 * DUREE_LIGNE + 0.2); assert.equal(c.ligne().id, 'contact.merci');
   c.avancer(3 * DUREE_LIGNE + 0.3); assert.equal(c.ligne(), null);
+});
+
+test('décision 91 a, J2-53 : campagne g1, Azur éteinte sans merci à Premier contact (aucun Dévorer) — porte « eteinte », page du jour 5 et carte de fin « éteinte », jamais « dévorée »', () => {
+  // le bloc de Premier contact de tests/donnees/j2-campagne-g1.json, rejoué : Azur meurt au tic 6 379 sans être à merci
+  // (aucun événement devore) ; le relevé de la nuit 3 (batteries.md, J2-53) lisait « Elle a dévoré la bleue » sur une telle fin
+  const J = JSON.parse(readFileSync(join(RACINE, 'tests/donnees/j2-campagne-g1.json'), 'utf8')), b = J.lieux[2];
+  assert.equal(b.lieu, 'contact');
+  const P = creerPartie(JSON.parse(readFileSync(join(RACINE, 'src/logique/lieux/contact.json'), 'utf8')), { graine: b.graine, porte: b.porte, journal: b.journal });
+  const m = mondeDe(P);
+  let devore = 0;
+  for (let t = 0; t < b.duree; t++) { avancerPartie(P, 1); for (const e of m.evenements) if (e.type === 'devore' && e.tic === m.tic - 1) devore++; }
+  assert.equal(m.organismes[2].n, 0, 'Azur sans cellule'); assert.equal(devore, 0, 'aucun Dévorer');
+  const porte = porteePartie(P);
+  assert.equal(porte.azur.sort, 'eteinte');
+  // la page du jour 5 (comme page.js : azurVivante faux) et la carte de fin de l'acte (sort porté par La lampe, sans Azur)
+  const page = pageDuLieu(3, { sort: porte.azur.sort, azurVivante: false });
+  assert.equal(page.titre, 'Jour 5');
+  assert.ok(/éteinte/.test(page.texte) && !/dévor/i.test(page.texte) && !/épargn/i.test(page.texte), page.texte);
+  assert.deepEqual(relever(page.texte, { carnet: true }), [], 'la voix du carnet, dans le lexique');
+  const carte = carteFinActeModele({ sort: porte.azur.sort });
+  assert.equal(carte.lignes[0], 'Azur éteinte');
+  assert.ok(!carte.lignes.some(l => /dévor/i.test(l)));
+  // la sauvegarde entre les deux lieux garde le sort
+  const c = creerCampagne({ graine: 1 }); c.rang = 3; c.porte = porte;
+  const vue = new DataView(new ArrayBuffer(TAILLE_BLOC_CAMPAGNE));
+  ecrireBlocCampagne(c, vue, 0);
+  assert.equal(lireBlocCampagne(vue, 0).porte.azur.sort, 'eteinte');
 });

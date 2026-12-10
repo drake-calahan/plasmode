@@ -542,7 +542,7 @@ function partie53(b, d) {
   let derniere = null;
   while (c.rang < LIEUX_ACTE_I.length) {
     const nom = LIEUX_ACTE_I[c.rang], rang = c.rang, s = c.porte && c.porte.azur ? c.porte.azur.sort : null;
-    const page = pageDuLieu(rang, { sort: s, azurVivante: s !== 'devoree' });
+    const page = pageDuLieu(rang, { sort: s, azurVivante: s !== 'devoree' && s !== 'eteinte' });
     const carnet = creerCarnetActe1({ lieu: nom });
     let temps = 0, notions = [];
     const A = creerScripteLieu(nom, { sort, envelopper: (vue, tic) => { carnet.trame(vue, (temps = tic / 10), { notions }); return vue; } });

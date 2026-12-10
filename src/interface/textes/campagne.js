@@ -9,7 +9,7 @@ const gele = o => Object.freeze(o);
 const lieu = (id, nom, jour, question) => gele({ lieu: id, nom, acte: 1, jour, titre: `Acte I · Jour ${jour} · ${nom}`, question, page: PAGES_ACTE_I[jour] });
 
 /** Les lieux de l'acte I : `{ lieu, nom, acte, jour, titre, question, page }` (page : `{ titre, texte }`, ou les deux
- * variantes du jour 5, `{ titre, devoree, epargnee }`). */
+ * variantes du jour 5, `{ titre, devoree, eteinte, epargnee }`). */
 export const CAMPAGNE = gele([
   lieu('eveil', 'Éveil', 1, 'Où as-tu faim ?'),
   lieu('detour', 'Le détour', 2, 'Un chemin ou deux ?'),

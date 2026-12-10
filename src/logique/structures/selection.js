@@ -30,7 +30,8 @@ export function viderSelection(X) {
 
 /**
  * Range la sélection de `org` (l'organisme 1) dans X : X.selLignes (Int32Array(64·5), les lignes du champ 15), X.selRang
- * (Uint8Array(N), le champ 4) et X.selN (le nombre de structures visibles, au-delà de 64 compris : la trame compte les
+ * (Uint8Array(N), le champ 4 : le premier rang qui couvre la cellule, la puce de chaque structure portant le sien,
+ * décision 91 a) et X.selN (le nombre de structures visibles, au-delà de 64 compris : la trame compte les
  * tronquées).
  */
 export function rangerSelection(X, org) {
@@ -66,6 +67,9 @@ export function rangerSelection(X, org) {
     st[o + 2] = puce < 0 ? -1 : puce % W; st[o + 3] = puce < 0 ? -1 : (puce / W) | 0;
     st[o + 4] = coderEtat(Pi[b + P_MANQUES] > 0, longueur);
   }
+  // (décision 91 a) la puce de chaque structure porte son rang au champ 4, même couverte par une structure d'avant (un Pont
+  // posé sur un Tronc) ; deux puces sur la même cellule : le premier rang
+  for (let r = m - 1; r >= 0; r--) { const o = ST_LARGEUR * r; if (st[o + 2] >= 0) rg[st[o + 3] * W + st[o + 2]] = r + 1; }
   for (let r = m; r < ST_LIGNES; r++) { const o = ST_LARGEUR * r; st[o] = VIDE; st[o + 1] = 0; st[o + 2] = 0; st[o + 3] = 0; st[o + 4] = 0; }
 }
 

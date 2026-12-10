@@ -6,6 +6,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { creerControle } from '../src/interface/controle.js';
+import * as CONTROLE from '../src/interface/controle.js';
+import { SCALAIRES } from '../src/logique/parametres.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
 import { creerLecteur, coderStructure, coderEtat, TYPES_STRUCTURE, VIDE } from '../src/interface/lecteur-trame.js';
 import { trameEveil, segment, goutte } from './aides/eveil-trame.mjs';
@@ -339,10 +341,14 @@ test('décision 90 (a) : un toucher sur une cellule de son corps qui porte un gi
   b = banc({ monde: { gisements: GIS_CORPS } });
   b.toucher(b.ecran(57, 52));
   assert.deepEqual([b.etat().feuille?.genre, b.etat().feuille?.numero], ['structure', 7]); assert.deepEqual(b.soumis, []);
-  // un autre candidat sous le doigt passe avant : la puce de la structure (un gisement sous elle), une épingle
+  // un autre candidat sous le doigt passe avant : une épingle ; refondu (décision 91 a, J2-60 i : la puce de la structure du
+  // corps ne passe plus avant l'Appel sur un gisement) ; ancienne forme :
+  //   b = banc({ monde: { gisements: [GIS_CORPS[0], { numero: 5, x: 59, y: 52, reste: 500, resteInitial: 500 }] } });
+  //   b.toucher(b.ecran(59, 52));
+  //   assert.deepEqual([b.etat().feuille?.genre, b.etat().feuille?.numero], ['structure', 7], 'la puce sous le doigt'); assert.deepEqual(b.soumis, []);
   b = banc({ monde: { gisements: [GIS_CORPS[0], { numero: 5, x: 59, y: 52, reste: 500, resteInitial: 500 }] } });
   b.toucher(b.ecran(59, 52));
-  assert.deepEqual([b.etat().feuille?.genre, b.etat().feuille?.numero], ['structure', 7], 'la puce sous le doigt'); assert.deepEqual(b.soumis, []);
+  assert.deepEqual(b.soumis, [{ type: 'appeler', x: 59, y: 52, typeAppel: 'gisement' }], 'la puce du corps sur un gisement : l\'Appel'); assert.equal(b.etat().feuille, null);
   b = banc({ monde: { gisements: GIS_CORPS, epingles: [{ numero: 4, x: 63, y: 52, t0: 100 }] } });
   b.toucher(b.ecran(63, 52));
   assert.equal(b.etat().feuille?.genre, 'epingle', 'l\'épingle sous le doigt'); assert.deepEqual(b.soumis, []);
@@ -360,6 +366,63 @@ test('décision 90 (a) : un toucher sur une cellule de son corps qui porte un gi
     b.toucher(b.ecran(63, 52)); sans(b, etat);
     assert.deepEqual(b.soumis, [], etat);
   }
+});
+
+// ---------------------------------------------------------------- décision 91 (a), J2-60, § 0.26 du cahier
+
+test('décision 91 a, J2-60 (i) : le toucher sur une cellule du corps qui porte un gisement donne l\'Appel même quand la feuille du corps est candidate ; la feuille du corps s\'ouvre par un toucher hors gisement ou un appui long (500 ms)', () => {
+  const GIS_PUCE = [GIS_CORPS[0], { numero: 5, x: 59, y: 52, reste: 500, resteInitial: 500 }];
+  // la puce du Tronc posée sur un gisement : le toucher appelle, aucune feuille
+  let b = banc({ monde: { gisements: GIS_PUCE } });
+  b.toucher(b.ecran(59, 52));
+  assert.deepEqual(b.soumis, [{ type: 'appeler', x: 59, y: 52, typeAppel: 'gisement' }]); assert.equal(b.etat().feuille, null);
+  // l'appui long (500 ms) au même point : la feuille du corps (le Tronc), aucun Appel, ni à l'appui ni au relâchement
+  for (const [x, y] of [[59, 52], [63, 52]]) {
+    b = banc({ monde: { gisements: x === 59 ? GIS_PUCE : GIS_CORPS } });
+    b.p('bas', b.ecran(x, y)); b.attendre(250); b.attendre(250);
+    assert.deepEqual([b.etat().feuille?.genre, b.etat().feuille?.numero], ['structure', 7], `appui long en (${x}, ${y})`);
+    b.p('haut', b.ecran(x, y)); b.attendre(20);
+    assert.deepEqual([b.etat().feuille?.genre, b.etat().feuille?.numero], ['structure', 7], 'la feuille reste ouverte au relâchement');
+    assert.deepEqual(b.soumis, [], 'aucun Appel');
+  }
+  // un appui de 400 ms (la lecture, sous les 500 ms) : ni feuille ni Appel
+  b = banc({ monde: { gisements: GIS_CORPS } });
+  b.p('bas', b.ecran(63, 52)); b.attendre(200); b.attendre(200); b.p('haut', b.ecran(63, 52)); b.attendre(20);
+  assert.equal(b.etat().feuille, null); assert.deepEqual(b.soumis, []);
+  // hors du corps, l'appui long reste une lecture (aucune feuille)
+  b = banc({ monde: { gisements: GIS_CORPS } });
+  b.p('bas', b.ecran(...SOL)); b.attendre(300); b.attendre(300); b.p('haut', b.ecran(...SOL)); b.attendre(20);
+  assert.equal(b.etat().feuille, null); assert.deepEqual(b.soumis, []);
+});
+
+// Décision 91 a, J2-60 (i), suite (rejeu au conteneur, portrait, Le détour, tics 419 à 839 et 5 219 à 5 939) : à
+// l'échelle du portrait (3,3 px par cellule), le doigt bruité de 3 px tombe une fois sur deux sur une cellule du sol voisine
+// du corps, dans le disque du gisement visé ; la feuille du corps, seule candidate, s'y ouvrait au lieu de l'Appel. La
+// décision dit « la feuille du corps s'ouvrant par un toucher hors gisement » : sur le sol d'un gisement révélé, quand
+// seules tes structures sont candidates, le toucher donne l'Appel « gisement » lui aussi.
+test('décision 91 a, J2-60 (i) : sur une cellule du sol d\'un gisement révélé, au bord du corps, le toucher donne l\'Appel même quand la feuille du corps est seule candidate', () => {
+  const v = creerLecteur().lire(trameEveil({ ...MONDE, gisements: GIS_CORPS, j2: j2({}) })), W = v.W;
+  // (63, 51) : sol, dans le disque du gisement 5, à une cellule du Tronc (sa feuille est candidate)
+  assert.equal(v.proprio[51 * W + 63], 0, 'la cellule (63, 51) est du sol');
+  let b = banc({ monde: { gisements: GIS_CORPS } });
+  b.toucher(b.ecran(63, 51));
+  assert.deepEqual(b.soumis, [{ type: 'appeler', x: 63, y: 51, typeAppel: 'gisement' }]); assert.equal(b.etat().feuille, null);
+  // hors du gisement, au bord du corps : la feuille du corps, comme avant
+  b = banc({ monde: { gisements: GIS_CORPS } });
+  b.toucher(b.ecran(58, 51));
+  assert.deepEqual(b.soumis, []); assert.equal(b.etat().feuille?.genre, 'structure');
+});
+
+test('décision 91 a, J2-60 (ii) : Lame armée, un tracé qui ne croise aucune veine mais passe à moins de P.rayonCoupe d\'une cellule d\'Azur ouvre le fantôme de sa coupe, cible Azur ; au-delà, la Lame se désarme sans coupe', () => {
+  assert.equal(CONTROLE.RAYON_COUPE, SCALAIRES.rayonCoupe[0], 'le rayon de coupe du joueur (parametres.js)');
+  // x = 83 : à 1 cellule de la rangée d'Azur (x 70 à 82, y 60 et 61), sans la croiser
+  let b = ouvrir.lame(banc());
+  b.glisser(b.ecran(83, 57), b.ecran(83, 64));
+  assert.deepEqual(b.lances, [{ type: 'couper', x0: 83, y0: 57, x1: 83, y1: 64, cible: 2 }]); sans(b, 'lame');
+  // x = 85 : à 3 cellules, au-delà de 1,5 : rien
+  b = ouvrir.lame(banc());
+  b.glisser(b.ecran(85, 57), b.ecran(85, 64));
+  assert.deepEqual(b.lances, []); sans(b, 'lame');
 });
 
 test('décision 90 (b) : Lame armée, le jeu du doigt est de 4 px (une coupe courte ouvre son fantôme) ; sans Lame, 10 px', () => {

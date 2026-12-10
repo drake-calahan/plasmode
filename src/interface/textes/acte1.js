@@ -149,28 +149,30 @@ export const nomCarte = (locus, allele) => `${LEXIQUE.Locus[locus | 0] ?? LEXIQU
 /** Les locus dont la carte porte le fantôme de 10 pouls : Plasticité, Rythme, Largeur. */
 export const LOCUS_FANTOME = gele([0, 1, 2]);
 export const attenteCarte = () => "En attente : s'exprimera au premier pouls de Carmin où le trésor atteint 80 S";
-export const FIN_ACTE = gele({ titre: "Fin de l'acte I", devoree: 'Azur dévorée', epargnee: 'Azur épargnée', sans: 'Azur jamais rencontrée' });
+export const FIN_ACTE = gele({ titre: "Fin de l'acte I", devoree: 'Azur dévorée', eteinte: 'Azur éteinte', epargnee: 'Azur épargnée', sans: 'Azur jamais rencontrée' });
 export const ligneAttenteFin = (locus, allele) => `En attente : ${nomCarte(locus, allele)} · son prix : 80 S au trésor de Carmin`;
 
 // ---------------------------------------------------------------- le carnet de l'acte I (§ 4.7)
 
 /**
  * Les pages du carnet par jour (la carte de titre de chaque lieu, § 4.6) : `{ titre, texte }` ; le jour 5 a deux variantes,
- * `{ titre, devoree, epargnee }`. Le jour 1 est la page du J1 (eveil.js). CAMPAGNE (campagne.js) les porte.
+ * `{ titre, devoree, eteinte, epargnee }` (éteinte : décision 91 a). Le jour 1 est la page du J1 (eveil.js). CAMPAGNE (campagne.js) les porte.
  */
 export const PAGES_ACTE_I = gele({
   1: PAGE_JOUR_1,
   2: gele({ titre: 'Jour 2', texte: "J'ai posé un éclat de verre au milieu. Je prélèverai deux fois au scalpel, là où elle fait passer le plus." }),
   3: gele({ titre: 'Jour 3', texte: "J'ai mis la bleue dans la même boîte, derrière un cercle de verre ouvert d'un côté. Ses fils ne se rejoignent jamais." }),
-  5: gele({ titre: 'Jour 5', devoree: 'Elle a dévoré la bleue. Dévoré.', epargnee: "Elle a épargné la bleue. Elle la laisse vivre à côté d'elle." }),
+  5: gele({ titre: 'Jour 5', devoree: 'Elle a dévoré la bleue. Dévoré.', eteinte: "La bleue s'est éteinte avant qu'elle la tienne. Éteinte.", epargnee: "Elle a épargné la bleue. Elle la laisse vivre à côté d'elle." }),
 });
 /**
- * La page du jour 5 selon le sort d'Azur (porte.azur.sort) : 'devoree', ou Azur sans cellule vivante à la fin de Premier
+ * La page du jour 5 selon le sort d'Azur (porte.azur.sort) : 'eteinte' (décision 91 a, J2-53 : Azur morte sans Dévorer,
+ * jamais écrite dévorée) donne la page « éteinte » ; 'devoree', ou Azur sans cellule vivante à la fin de Premier
  * contact (**Choix** du § 4.7), donne la première ; sinon la seconde ('epargnee' ; et, faute de sort écrit, **proposé au
  * directeur** : la seconde, Azur vivante à côté d'elle).
  */
 export const pageJour5 = ({ sort = null, azurVivante = true } = {}) =>
-  (sort === 'devoree' || (sort !== 'epargnee' && !azurVivante) ? PAGES_ACTE_I[5].devoree : PAGES_ACTE_I[5].epargnee);
+  (sort === 'eteinte' ? PAGES_ACTE_I[5].eteinte
+    : sort === 'devoree' || (sort !== 'epargnee' && !azurVivante) ? PAGES_ACTE_I[5].devoree : PAGES_ACTE_I[5].epargnee);
 
 const S_ = n => `${Math.round(n)}`;
 const ligne = (id, voix, texte, { structures = [], grandeurs = [] } = {}) => gele({ id, lieu: id.split('.')[0], voix, texte, structures: gele(structures), grandeurs: gele(grandeurs) });

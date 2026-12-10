@@ -15,7 +15,7 @@
 //
 // Le bloc de campagne de la sauvegarde (§ 3.8, disposition du cahier, petit-boutiste, 58 octets) : rang Uint8, graine
 // Uint32, essais Uint16, génome Uint8 × 8, expressionEnAttente Int8 × 2 (−1 sans), marques Uint8 × 7 × 2, profil
-// Uint16 × 6 × 2 (offertes, obtenues), sort Uint8 (0 aucun, 1 dévorée, 2 épargnée), humeur Int8, devoresAPorter Uint8.
+// Uint16 × 6 × 2 (offertes, obtenues), sort Uint8 (0 aucun, 1 dévorée, 2 épargnée, 3 éteinte : décision 91 a), humeur Int8, devoresAPorter Uint8.
 // Le conteneur PLSM 2 qui le porte est celui du lot C2 (sauvegarde.js, enregistrement.js).
 
 import { creerPartie, etatPartie, porteePartie, mondeDe } from './partie.js';
@@ -25,7 +25,7 @@ import { hache } from '../logique/alea.js';
 export const LIEUX_ACTE_I = Object.freeze(['eveil', 'detour', 'contact', 'lampe']);
 
 const GENOME = 8, MARQUES = 14, MARQUES_LIEU = 7, PROFIL = 12, ESSAIS_MAX = 0xffff;
-const SORTS = [null, 'devoree', 'epargnee'];
+const SORTS = [null, 'devoree', 'epargnee', 'eteinte'];
 
 /** La taille du bloc de campagne (§ 3.8), en octets. */
 export const TAILLE_BLOC_CAMPAGNE = 1 + 4 + 2 + GENOME + 2 + MARQUES + 2 * PROFIL + 1 + 1 + 1;
@@ -124,7 +124,7 @@ export function ecrireBlocCampagne(campagne, vue, decalage = 0) {
   for (let k = 0; k < MARQUES; k++) vue.setUint8(b + 17 + k, p ? p.marques[k] : 0);
   for (let k = 0; k < PROFIL; k++) vue.setUint16(b + 31 + 2 * k, p ? p.profil[k] : 0, true);
   const s = p ? p.azur.sort : null;
-  vue.setUint8(b + 55, s === 'devoree' ? 1 : s === 'epargnee' ? 2 : 0);
+  vue.setUint8(b + 55, s === 'devoree' ? 1 : s === 'epargnee' ? 2 : s === 'eteinte' ? 3 : 0);
   vue.setInt8(b + 56, p ? p.azur.humeur : 0);
   vue.setUint8(b + 57, p ? p.devoresAPorter : 0);
   return b + TAILLE_BLOC_CAMPAGNE;
@@ -132,7 +132,7 @@ export function ecrireBlocCampagne(campagne, vue, decalage = 0) {
 
 /**
  * Relit un bloc de campagne écrit par ecrireBlocCampagne : la campagne `{ rang, graine, porte, essais }` (porte null au
- * rang 0, gelé sinon), avec ses `lieux`. Un bloc faux (rang au-delà de 4, sort au-delà de 2, graine 0) est refusé
+ * rang 0, gelé sinon), avec ses `lieux`. Un bloc faux (rang au-delà de 4, sort au-delà de 3, graine 0) est refusé
  * (RangeError).
  */
 export function lireBlocCampagne(vue, decalage = 0, { lieux = null } = {}) {
@@ -141,7 +141,7 @@ export function lireBlocCampagne(vue, decalage = 0, { lieux = null } = {}) {
   if (rang > LIEUX_ACTE_I.length) throw new RangeError(`campagne : rang ${rang} dans le bloc (0 à ${LIEUX_ACTE_I.length})`);
   verifierGraine(graine);
   const sort = vue.getUint8(b + 55);
-  if (sort >= SORTS.length) throw new RangeError(`campagne : sort ${sort} dans le bloc (0 à 2)`);
+  if (sort >= SORTS.length) throw new RangeError(`campagne : sort ${sort} dans le bloc (0 à ${SORTS.length - 1})`);
   let porte = null;
   if (rang > 0) {
     const genome = [], marques = [], profil = [];

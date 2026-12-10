@@ -29,6 +29,7 @@ export const TAILLE_TEXTE = 14, HAUTEUR_ETIQUETTE = 18;
 export const largeurTexte = texte => 8 * [...String(texte)].length + 8;
 
 const POLICE = `600 ${TAILLE_TEXTE}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+const AUCUNE_PLACE = Object.freeze([]);   // (décision 91 a) aucune place du bandeau à éviter
 const DECALAGE_FLECHE = 12;   // px : l'étiquette de la flèche, au-dessus de son milieu
 
 const dedans = (vue, x, y) => Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < vue.W && y < vue.H;
@@ -218,7 +219,7 @@ export const FLECHE_MIN = 3;
  * Un trait plus court que FLECHE_MIN cellules est allongé dans sa direction. Écrit `{ x0, y0, x1, y1, texte, trait }`
  * dans la flèche de t (p : le centre du cœur à l'écran), la rend.
  */
-function flecheFaim(vue, camera, hx, hy, cx, cy, p, t, mesurer) {
+function flecheFaim(vue, camera, hx, hy, cx, cy, p, t, mesurer, eviter) {
   const G = vue.gisements, f = t.fleche, tete = t.q;
   let trouvee = false, versFlocon = false;
   if (cx >= 0 && cy >= 0 && dedans(vue, cx, cy)) {
@@ -241,13 +242,33 @@ function flecheFaim(vue, camera, hx, hy, cx, cy, p, t, mesurer) {
   f.l = mesurer(f.texte); f.h = HAUTEUR_ETIQUETTE;
   // sans trait, l'étiquette seule au-dessus du cœur ; avec, au-dessus du milieu du trait
   f.x = p.x; f.y = p.y - DECALAGE_FLECHE - HAUTEUR_ETIQUETTE;
-  if (!trouvee) return f;
-  const dx = tete.x - p.x, dy = tete.y - p.y, l = Math.sqrt(dx * dx + dy * dy), min = FLECHE_MIN * camera.echelle;
-  if (l === 0) return f;
-  const k = l < min ? min / l : 1;
-  f.x1 = p.x + dx * k; f.y1 = p.y + dy * k; f.trait = true;
-  f.x = (f.x0 + f.x1) / 2; f.y = (f.y0 + f.y1) / 2 - DECALAGE_FLECHE - HAUTEUR_ETIQUETTE / 2;
+  if (trouvee) {
+    const dx = tete.x - p.x, dy = tete.y - p.y, l = Math.sqrt(dx * dx + dy * dy), min = FLECHE_MIN * camera.echelle;
+    if (l > 0) {
+      const k = l < min ? min / l : 1;
+      f.x1 = p.x + dx * k; f.y1 = p.y + dy * k; f.trait = true;
+      f.x = (f.x0 + f.x1) / 2; f.y = (f.y0 + f.y1) / 2 - DECALAGE_FLECHE - HAUTEUR_ETIQUETTE / 2;
+    }
+  }
+  // (décision 91 a, c2-8) l'étiquette évite les places du bandeau (`eviter`) : posée au-dessus, elle passe au-dessous
+  // (symétrique, par rapport au cœur ou au milieu du trait) si elle y couvre plus ; au portrait, « Cœur affamé »
+  // s'écrivait sur le temps de l'objectif
+  if (eviter.length > 0) {
+    const dessus = f.y, dessous = f.trait ? 2 * ((f.y0 + f.y1) / 2) - f.y : p.y + DECALAGE_FLECHE + HAUTEUR_ETIQUETTE;
+    const a = couvert(f.x, dessus, f.l, f.h, eviter);
+    if (a > 0 && couvert(f.x, dessous, f.l, f.h, eviter) < a) f.y = dessous;
+  }
   return f;
+}
+// l'aire (px) de l'étiquette centrée en (x, y), l × h, couverte par les places (coin haut gauche) de `places`
+function couvert(x, y, l, h, places) {
+  let aire = 0;
+  for (let k = 0; k < places.length; k++) {
+    const q = places[k];
+    const lx = Math.min(x + l / 2, q.x + q.l) - Math.max(x - l / 2, q.x), ly = Math.min(y + h / 2, q.y + q.h) - Math.max(y - h / 2, q.y);
+    if (lx > 0 && ly > 0) aire += lx * ly;
+  }
+  return Math.ceil(aire) | 0;   // en px entiers (un entier rendu n'est pas mis en boîte)
 }
 const centreDans = (camera, x, y, p) => versEcranDans(camera, 2 * x + 1, 2 * y + 1, p, 0.5);
 
@@ -275,9 +296,10 @@ const lobe = new Int32Array(LOBE_MAX);
  * { x0, y0, x1, y1, valide, texte } | null, etiquettes: { posees, cachees } | null }`. Les épingles ont le glyphe de 8 px
  * de la sélection ; les cibles en attente des jetons verrouillés (champ 10) suivent, en attente. La flèche part du cœur
  * affamé (faim ≥ 3) vers la cible de sa migration. `options.sortie` : l'objet rendu, repris d'un appel à l'autre (ses
- * listes et leurs objets aussi : la toile garde le sien, et un redessin n'alloue rien).
+ * listes et leurs objets aussi : la toile garde le sien, et un redessin n'alloue rien). `options.eviter` : les places
+ * du bandeau (`{ x, y, l, h }`, coin haut gauche) que l'étiquette de la flèche évite (décision 91 a, c2-8).
  */
-export function scene(vue, etat = {}, camera, { emergences = [], mesurer = largeurTexte, sortie = {} } = {}) {
+export function scene(vue, etat = {}, camera, { emergences = [], mesurer = largeurTexte, sortie = {}, eviter = AUCUNE_PLACE } = {}) {
   const e = etat ?? {}, ech = camera.echelle, t = travail(sortie), R = t.reserve, p = t.p;
   t.nCotes = 0;
   const taches = (sortie.taches ??= []), T = vue.taches;
@@ -358,7 +380,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
     o.x = p.x; o.y = p.y; o.r = rayon * ech; o.gonfle = rayon > 0.6;
     const k = lobeDe(vue, r, lobe);
     if (k > 0) nl = contourDans(t, vue, camera, lobe, k, lobes, nl);
-    if (fleche === null && C[b + CO_FAIM] >= FAIM_AFFAME) fleche = flecheFaim(vue, camera, C[b + CO_X], C[b + CO_Y], C[b + CO_CIBLE_X], C[b + CO_CIBLE_Y], o, t, mesurer);
+    if (fleche === null && C[b + CO_FAIM] >= FAIM_AFFAME) fleche = flecheFaim(vue, camera, C[b + CO_X], C[b + CO_Y], C[b + CO_CIBLE_X], C[b + CO_CIBLE_Y], o, t, mesurer, eviter);
   }
   tronquer(coeurs, n); tronquer(lobes, nl);
   // les contours : la structure de la feuille ouverte, et celles des premières apparitions
@@ -676,7 +698,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     return halosUnite[cran];
   };
   let largeurStyle = -1, hauteurStyle = -1, d = 1;
-  const optionsScene = { emergences: null, mesurer, sortie };
+  const optionsScene = { emergences: null, mesurer, sortie, eviter: AUCUNE_PLACE };
   // Le disque (o.x, o.y, k·o.r) rempli d'un dégradé unité : le chemin dans le repère de l'écran, le remplissage dans
   // celui du disque. (Les nombres à virgule passent dans des objets : passés seuls à une fonction que le compilateur
   // n'insère pas, ils seraient mis en boîte à chaque appel.)
@@ -739,14 +761,14 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
   }
   let camera0 = null;
 
-  function dessiner(vue, etat, camera, { largeur = camera.largeurEcran, hauteur = camera.hauteurEcran, emergences = [], j2 = null } = {}) {
+  function dessiner(vue, etat, camera, { largeur = camera.largeurEcran, hauteur = camera.hauteurEcran, emergences = [], j2 = null, eviter = AUCUNE_PLACE } = {}) {
     d = densite() || 1;
     const l = Math.max(1, Math.round(largeur * d)), h = Math.max(1, Math.round(hauteur * d));
     if (toile.width !== l) toile.width = l;
     if (toile.height !== h) toile.height = h;
     if (toile.style && largeurStyle !== largeur) { toile.style.width = `${largeur}px`; largeurStyle = largeur; }
     if (toile.style && hauteurStyle !== hauteur) { toile.style.height = `${hauteur}px`; hauteurStyle = hauteur; }
-    optionsScene.emergences = emergences;
+    optionsScene.emergences = emergences; optionsScene.eviter = eviter;
     const s = scene(vue, etat, camera, optionsScene);
     if (!ctx) return s;
     ctx.setTransform(1, 0, 0, 1, 0, 0);

@@ -157,3 +157,92 @@ test('§ 5.1 : l\'objectif abrégé de chaque lieu du J2 tient dans sa carte, te
     }
   }
 });
+
+// Décision 91 a (contrôle final, c2-6 paysage) : « la dernière ligne du Pourquoi est coupée » — la feuille Traiter, dans
+// ses 200 px du paysage, rangeait Vu, Pourquoi et les deux décisions côte à côte (Pourquoi en 164 px environ, dix lignes).
+// Au J2, la feuille porte la classe feuille-j2 et sa forme (data-forme) : les décisions s'empilent dans leur colonne,
+// Pourquoi prend la part la plus large au paysage, et passe sur toute la largeur, sous Vu et les décisions, au portrait.
+// Chaque ligne de Vu et du Pourquoi de la feuille Traiter (et de celle du marqueur de menace) y tient entière, sans
+// défilement, au mot à mot à 8 px par caractère (largeurTexte), 17 px par ligne.
+const motAMot = (t, l) => {
+  let n = 1, ligne = '';
+  for (const m of t.split(' ')) { const e = ligne ? `${ligne} ${m}` : m; if (!ligne || largeurTexte(e) <= l) ligne = e; else { n++; ligne = m; } }
+  return n;
+};
+test('décision 91 a, c2-6 : au J2, Vu et le Pourquoi de la feuille Traiter tiennent entiers dans la feuille, au paysage comme au portrait', async () => {
+  const { feuilleTraiter, feuilleObservateur, bouton: texteBouton } = await import('../src/interface/textes/acte1.js');
+  const regle = s => { const r = new RegExp(`${s.replace(/[.[\]"=]/g, c => `\\${c}`)} \\{([^}]*)\\}`).exec(STYLE); return r ? r[1] : ''; };
+  const feuille = regle('.hud .feuille');
+  const [, pv, ph] = /padding:\s*(\d+)px\s+(\d+)px/.exec(feuille) ?? [];
+  const ecart = Number(/gap:\s*(\d+)px/.exec(feuille)?.[1]);
+  assert.ok(Number(pv) > 0 && Number(ph) > 0 && ecart > 0, `marges et écart de la feuille : ${feuille}`);
+  const empile = regle('.hud .feuille-j2 section.decision > div');
+  assert.match(empile, /flex-direction:\s*column/, 'les décisions du J2 s\'empilent dans leur colonne');
+  const ecartDecisions = Number(/gap:\s*(\d+)px/.exec(empile)?.[1] ?? 0);
+  const g = Number(/flex:\s*(\d+)/.exec(regle('.hud .feuille-j2 section.pourquoi'))?.[1] ?? 1);
+  assert.ok(g >= 2, `au paysage, Pourquoi prend la part la plus large (flex ${g})`);
+  const portrait = regle('.hud .feuille-j2[data-forme="portrait"]');
+  assert.match(portrait, /flex-wrap:\s*wrap/, 'au portrait, la feuille passe à la ligne');
+  const rangees = Number(/row-gap:\s*(\d+)px/.exec(portrait)?.[1] ?? ecart);
+  assert.match(regle('.hud .feuille-j2[data-forme="portrait"] section.pourquoi'), /flex:\s*1 0 100%/, 'au portrait, Pourquoi sur toute la largeur');
+  const titre = LIGNE + 6;   // le titre de section (h3 : 14 px, marge de 6 px)
+  const decision = Math.max(...['devorer', 'epargner'].map(n => Math.max(96, largeurTexte(texteBouton(n)) + 28)));
+  const hDecisions = titre + 2 * 48 + ecartDecisions;
+  const feuilles = [
+    feuilleTraiter({ souche: 2, reste: 120, cellules: 66, tresor: 10, humeur: -10 }),
+    feuilleTraiter({ souche: 2, reste: 600, cellules: 1999, tresor: 199, humeur: 5 }),
+    feuilleObservateur({ points: 99, niveau: 3, plafond: 9, annonce: 'Lampe · 3:00', gains: 12, part: 0.45, extraction: 12.5 }),
+  ];
+  for (const [forme, L, H] of FORMES) {
+    const { hud, d } = page(L, H), f = d.places.feuille, el = cherche(hud.racine, 'feuille');
+    assert.match(el.className, /\bfeuille-j2\b/, `${forme} : la feuille porte la classe du J2`);
+    assert.equal(el.getAttribute('data-forme'), forme, `${forme} : la feuille dit sa forme`);
+    const I = f.l - 2 * Number(ph), dedansH = f.h - 2 * Number(pv);
+    for (const t of feuilles) {
+      const n = (lignesT, l) => lignesT.reduce((s, x) => s + motAMot(x, l), 0);
+      let besoin, detail;
+      if (forme === 'paysage') {
+        const reste = I - decision - 2 * ecart, vu = reste / (1 + g), pq = reste * g / (1 + g);
+        besoin = Math.max(titre + n(t.vu, vu) * LIGNE, titre + n(t.pourquoi, pq) * LIGNE, hDecisions);
+        detail = `Vu ${n(t.vu, vu)} lignes en ${Math.round(vu)} px, Pourquoi ${n(t.pourquoi, pq)} lignes en ${Math.round(pq)} px`;
+      } else {
+        const vu = I - decision - ecart, haut = Math.max(titre + n(t.vu, vu) * LIGNE, hDecisions), bas = titre + n(t.pourquoi, I) * LIGNE;
+        besoin = haut + rangees + bas;
+        detail = `Vu ${n(t.vu, vu)} lignes en ${Math.round(vu)} px, Pourquoi ${n(t.pourquoi, I)} lignes en ${I} px`;
+      }
+      assert.ok(besoin <= dedansH, `${forme} : « ${t.pourquoi[0].slice(0, 30)}… » demande ${besoin} px pour ${dedansH} (${detail})`);
+    }
+  }
+});
+
+// Décision 91 a (contrôle final, c2-8 portrait) : « l'étiquette “Cœur affamé” recouvre le temps de l'objectif en haut à
+// droite ». L'étiquette de la flèche du cœur affamé (lentilles.js) se posait au-dessus du cœur sans voir le bandeau. Elle
+// évite désormais les places du bandeau que principal.js passe à la toile (option `eviter` de dessiner et de scene) :
+// au-dessus si c'est libre, sinon au-dessous, toujours près de son cœur.
+test('décision 91 a, c2-8 : au portrait, l\'étiquette « Cœur affamé » ne couvre ni le temps de l\'objectif ni le bandeau', async () => {
+  const { scene, creerLentilles, HAUTEUR_ETIQUETTE } = await import('../src/interface/lentilles.js');
+  const { creerCamera, redimensionner, poserBoite, versEcran } = await import('../src/interface/camera.js');
+  const { creerLecteur } = await import('../src/interface/lecteur-trame.js');
+  const { trameEveil } = await import('./aides/eveil-trame.mjs');
+  const { readFileSync } = await import('node:fs');
+  const [, L, H] = FORMES[1], d = disposition(L, H, { j2: true }), lecteur = creerLecteur();
+  const cam = creerCamera({ largeur: 104, hauteur: 104 });
+  redimensionner(cam, L, H, d.marges); poserBoite(cam, { cx: 52, cy: 52, rayon: 50 });
+  const eviter = ['addition', 'alterne', 'tresor', 'objectif', 'menace'].map(k => d.places[k]).filter(Boolean);
+  const boite = f => ({ x: f.x - f.l / 2, y: f.y - f.h / 2, l: f.l, h: f.h });
+  // un cœur affamé sous la carte d'objectif : sans cible (l'étiquette seule) et avec une cible à sa gauche (la flèche)
+  for (const coeur of [{ x: 70, y: 12, faim: 5 }, { x: 70, y: 12, faim: 5, cible: [50, 12] }]) {
+    const v = lecteur.lire(trameEveil({ tic: 600, coeurs: [coeur] }));
+    const avant = scene(v, { lentille: 0 }, cam).fleche;
+    assert.ok(recouvre(boite(avant), d.places.objectif), 'le cas de c2-8 : sans rien à éviter, l\'étiquette couvre l\'objectif');
+    const p = versEcran(cam, coeur.x + 0.5, coeur.y + 0.5);
+    for (const f of [scene(v, { lentille: 0 }, cam, { eviter }).fleche,
+      creerLentilles({ toile: creerDocument().createElement('canvas'), densite: () => 1 }).dessiner(v, { lentille: 0 }, cam, { largeur: L, hauteur: H, eviter }).fleche]) {
+      for (const q of eviter) assert.ok(!recouvre(boite(f), q), `étiquette ${JSON.stringify(boite(f))} sur ${JSON.stringify(q)}`);
+      assert.ok(Math.abs(f.y - ((f.y0 + f.y1) / 2)) <= 12 + HAUTEUR_ETIQUETTE && Math.abs(f.y - p.y) <= 3 * HAUTEUR_ETIQUETTE, `près de son cœur (${f.y} pour ${p.y})`);
+    }
+  }
+  // principal.js passe les places du bandeau à la toile
+  const principal = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8');
+  assert.match(principal, /entreeLentilles\.eviter\s*=/, 'principal.js donne à la toile les places à éviter');
+});
