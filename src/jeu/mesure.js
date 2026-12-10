@@ -8,6 +8,7 @@
 // (J2, § 3.9) Elle gagne, sur Premier contact (graine 1, 600 tics sans commande), la part de chaque étape neuve du tic
 // (mesurerEtapes : « et: » au code, en pour cent) et le temps du fantôme local d'un Appel, au budget de 8 ms par image
 // (mesurerFantome : « fl: », ms, et le nombre d'images).
+import { CAMPAGNE } from '../interface/textes/campagne.js';
 import { creerPartie, avancerPartie, prendreTrame, rendreTrame, mondeDe } from './partie.js';
 import { lancerFantome, avancerFantome, annulerFantome } from './fantome.js';
 import { creerLecteur } from '../interface/lecteur-trame.js';
@@ -123,7 +124,7 @@ export async function lancerMesure({ creerMoteur, boiteDe }) {
       resultats.push({ ...s, ...resume(tics) });
     }
     // (J2) Premier contact : la part des étapes neuves et le fantôme local
-    dire('Mesure : Premier contact, étapes neuves et fantôme local…');
+    dire(`Mesure : ${CAMPAGNE[2].nom}, étapes neuves et fantôme local…`);
     const rc = await fetch(new URL('../logique/lieux/contact.json', import.meta.url));
     const Pc = creerPartie(await rc.json(), { graine: 1 });
     avancerPartie(Pc, 60);
