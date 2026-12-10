@@ -40,7 +40,7 @@
 // borné par la vitesse du tissu, et prélève composition[k]·Δm dans chaque chantier ; le reste attend le bourgeon
 // (croissance.js). Ce qui dépasse le besoin (chantier devenu inutile) retourne au stock mobile.
 
-import { ordre, publier, rangerAnnonces } from './monde.js';
+import { ordre, publier, rangerAnnonces, travailGarde } from './monde.js';
 import { verserBrule } from './corps.js';
 import { blocDe, nombreBlocsAxe } from './pointes.js';
 import { REGLAGE_CONTACT } from './contact.js';
@@ -94,6 +94,9 @@ export function installerTransport(monde) {
   // par cellule de la maille, lus par les étapes suivantes du même tic
   for (const nom of ['usageAvant', 'volA']) T[nom] = f();
   T.sK = Array.from({ length: monde.K }, f);               // satisfaction de chaque nutriment au dernier transport
+  // (lue au tic suivant par le contact, contact.js, et la demande de contact : de l'état, gardé par la sauvegarde ;
+  // décision 91 a du cahier du jalon 2)
+  travailGarde(monde, 'sK');
   T.phiFin = Array.from({ length: monde.K }, f);           // concentration de fin de transport (les veines en tirent le débit)
   // élection des exploratrices : meilleure note de chaque bloc (indices de bloc < N), candidates
   T.blocNote = new Float64Array(N).fill(-1e9); T.blocElu = new Int32Array(N).fill(-1);

@@ -44,6 +44,9 @@ export function creerMonde({ largeur, hauteur, graine = 1, nutriments = 1, dt = 
     inverseLongueur: new Float64Array(4 * N),   // 1 / longueur : la conductance d'une veine est D / longueur
     demiLongueur: new Float64Array(4 * N),      // longueur / 2 : le volume d'une veine est √D · longueur / 2 par cellule
     champs: [], champsOrganisme: [],                           // registres des tableaux d'état
+    // noms des tableaux de travail (monde.travail) qu'un tic laisse au suivant (travailGarde) : sauvegardés et restaurés,
+    // hors de l'empreinte
+    gardes: [],
     organismes: [null],                                        // l'organisme d'identifiant id est organismes[id]
     etat: {},                                                  // état simple (nombres, textes, listes) des modules et du lieu
     // état simple du J2 (cahier du jalon 2, § 3.7 ; corps.js, installerEtatJ2) : à part de etat, pour que l'empreinte
@@ -111,6 +114,20 @@ export function champ(monde, nom, { type = Float64Array, par = 'cellule', nutrim
   // un état creux de versionEtat 1 (J1) ne le porte pas (src/jeu/creux.js)
   monde.champs.push({ nom, par, nutriment, defaut, vivant, j2 });
   return monde[nom];
+}
+
+/**
+ * Déclare que `monde.travail[nom]` (un tableau typé de N valeurs, ou une liste de K tels tableaux, un par nutriment), écrit
+ * par une étape du tic, est lu au tic suivant : c'est de l'état, que la sauvegarde garde (état creux de version 3,
+ * src/jeu/creux.js), qu'instantane copie et que restaurer remet (à 0 quand l'état ne le porte pas : version 1 ou 2).
+ * L'empreinte ne le lit pas (les journaux enregistrés gardent les leurs). Décision 91 a du cahier du jalon 2 : `sK`.
+ */
+export function travailGarde(monde, nom) {
+  const t = monde.travail && monde.travail[nom];
+  const ok = x => ArrayBuffer.isView(x) && x.length === monde.N;
+  if (!(ok(t) || (Array.isArray(t) && t.length === monde.K && t.every(ok)))) throw new TypeError(`monde : travail « ${nom} » n'est ni un tableau de N valeurs ni K tels tableaux`);
+  if (monde.gardes.includes(nom)) throw new Error(`monde : le travail « ${nom} » est déjà gardé`);
+  monde.gardes.push(nom);
 }
 
 /** Propriétés que creerOrganisme donne à tout organisme : aucun champ déclaré ne peut porter l'un de ces noms. */
@@ -600,6 +617,8 @@ export function copierMondeDans(dst, src) {
 export function instantane(monde, { tableaux = false } = {}) {
   const liste = tableaux ? t => t.slice() : t => Array.from(t);
   const champs = {}; for (const c of monde.champs) champs[c.nom] = c.nutriment ? monde[c.nom].map(liste) : liste(monde[c.nom]);
+  // le travail gardé (travailGarde) : ce qu'un tic laisse au suivant
+  const travail = {}; for (const nom of monde.gardes) { const t = monde.travail[nom]; travail[nom] = Array.isArray(t) ? t.map(liste) : liste(t); }
   const organismes = monde.organismes.slice(1).map(org => {
     const o = { id: org.id, nom: org.nom, joueur: org.joueur, P: copie(org.P), etat: copie(org.etat), etatJ2: copie(org.etatJ2), n: org.n, liste: liste(org.liste.subarray(0, org.n)) };
     for (const c of monde.champsOrganisme) o[c.nom] = liste(org[c.nom]);
@@ -608,7 +627,7 @@ export function instantane(monde, { tableaux = false } = {}) {
   return {
     L: monde.L, H: monde.H, K: monde.K, dt: monde.dt, graine: monde.graine, bruitLongueur: monde.bruitLongueur, tic: monde.tic, alea: monde.alea.etat,
     brule: liste(monde.brule), apporte: liste(monde.apporte), etat: copie(monde.etat), etatJ2: copie(monde.etatJ2),
-    champs, organismes, attente: copie(monde.attente), journal: copie(monde.journal),
+    champs, organismes, attente: copie(monde.attente), journal: copie(monde.journal), travail,
   };
 }
 
@@ -675,6 +694,18 @@ function verifierInstantane(monde, s) {
     }
   });
   if (!Array.isArray(s.attente) || !Array.isArray(s.journal)) throw new TypeError('monde : instantané invalide, attente ou journal');
+  // le travail gardé : absent d'un état d'avant la décision 91 a (il prend alors sa valeur de chargement, 0)
+  if (s.travail !== undefined) {
+    if (!s.travail || typeof s.travail !== 'object') throw new TypeError('monde : instantané invalide, travail');
+    for (const nom of monde.gardes) {
+      const src = s.travail[nom], t = monde.travail[nom];
+      if (src === undefined) continue;
+      if (Array.isArray(t)) {
+        if (!Array.isArray(src) || src.length !== t.length) throw new RangeError(`monde : instantané invalide, travail.${nom} n'a pas ${t.length} nutriment(s)`);
+        for (let k = 0; k < t.length; k++) verifierListe(src[k], t[k].length, t[k], `travail.${nom}[${k}]`);
+      } else verifierListe(src, t.length, t, `travail.${nom}`);
+    }
+  }
 }
 
 /**
@@ -699,6 +730,11 @@ export function restaurer(monde, s) {
     for (const c of monde.champsOrganisme) { if (o[c.nom] === undefined) org[c.nom].fill(c.defaut); else org[c.nom].set(o[c.nom]); }   // tailles vérifiées par verifierInstantane
   });
   monde.attente = listeObjets(copie(s.attente)); monde.journal = listeObjets(copie(s.journal)); monde.evenements.length = 0;
+  for (const nom of monde.gardes) {
+    const t = monde.travail[nom], src = s.travail === undefined ? undefined : s.travail[nom];
+    if (Array.isArray(t)) for (let k = 0; k < t.length; k++) { if (src === undefined) t[k].fill(0); else t[k].set(src[k]); }
+    else if (src === undefined) t.fill(0); else t.set(src);
+  }
   suivreFile(monde);
   const f = monde.restaurations; for (let a = 0; a < f.length; a++) f[a](monde);
   return monde;
