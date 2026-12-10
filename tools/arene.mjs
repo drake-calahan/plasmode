@@ -6,6 +6,8 @@
 //   nice -n 19 node tools/arene.mjs --scene eveil|appel|reference|barre|disque --automate inerte|eveil|minimal|chronique
 //                                   [--graines a-b] [--duree t] [--sortie f.jsonl]
 //   node tools/arene.mjs --agreger f1.jsonl f2.jsonl ...
+//   nice -n 19 node tools/arene.mjs --critere J2-nn --lieu <lieu> --variante <variante> [--graines a-b] [--duree t]
+//                                   [--sortie f.jsonl]          (les critères du jalon 2 : tools/arene-j2.mjs)
 //
 // Critères joués ici : 1 (scripté), 2 (inerte), 3 (Appel), 4 (matière des parties), 9 (Fragment, rejoué), 10 (premier
 // Tronc), 25 (chronique), 28 (cadran). J1-07 et J1-08 passent par tools/morceaux.mjs ; J1-11, 14, 15, 16 et 18 sont des
@@ -361,7 +363,7 @@ export function agreger(fichiers) {
   for (const f of fichiers) for (const t of readFileSync(f, 'utf8').split('\n')) {
     if (!t.trim()) continue;
     const l = JSON.parse(t);
-    if (l.resume) continue;
+    if (l.resume || (typeof l.critere === 'string' && l.critere.startsWith('J2-'))) continue;
     const cle = l.critere ?? `${l.scene ?? l.lieu}/${l.automate}`;
     if (!par.has(cle)) par.set(cle, []);
     par.get(cle).push(l);
@@ -381,7 +383,9 @@ function options(argv) {
   const o = { agreger: null };
   for (let a = 0; a < argv.length; a++) {
     const v = argv[a];
-    if (v === '--critere') o.critere = Number(argv[++a]);
+    if (v === '--critere') { const c = argv[++a]; o.critere = c.startsWith('J2-') ? c : Number(c); }
+    else if (v === '--lieu') o.lieu = argv[++a];
+    else if (v === '--variante') o.variante = argv[++a];
     else if (v === '--scene') o.scene = argv[++a];
     else if (v === '--automate') o.automate = argv[++a];
     else if (v === '--graines') { const [g0, g1] = argv[++a].split('-').map(Number); o.graines = [g0, g1 ?? g0]; }
@@ -404,10 +408,23 @@ function sourceDe(scene, o) {
 
 async function principal() {
   const o = options(process.argv.slice(2));
-  if (o.agreger) { for (const r of agreger(o.agreger)) console.log(JSON.stringify(r)); return; }
+  if (o.agreger) {
+    // les lignes du jalon 2 (critère « J2-nn ») vont à agregerJ2 ; les autres, au résumé du jalon 1
+    const lues = o.agreger.flatMap(f => readFileSync(f, 'utf8').split('\n').filter(t => t.trim()).map(t => JSON.parse(t)));
+    const j2 = lues.filter(l => typeof l.critere === 'string' && l.critere.startsWith('J2-'));
+    if (j2.length) { const { agregerJ2 } = await import('./arene-j2.mjs'); console.log(JSON.stringify(agregerJ2(j2))); }
+    if (j2.length < lues.length) for (const r of agreger(o.agreger)) console.log(JSON.stringify(r));
+    return;
+  }
   const ecrire = l => { const t = JSON.stringify(l); if (o.sortie) appendFileSync(o.sortie, t + '\n'); else console.log(t); };
   if (o.sortie) writeFileSync(o.sortie, '');
   const lignes = [];
+  if (typeof o.critere === 'string') {
+    const { jouerTranche, agregerJ2 } = await import('./arene-j2.mjs');
+    const l = await jouerTranche({ critere: o.critere, lieu: o.lieu, variante: o.variante, graines: o.graines, duree: o.duree ?? null }, ecrire);
+    console.log(JSON.stringify({ resume: { critere: o.critere, lieu: o.lieu, variante: o.variante, parties: l.length, victoires: l.filter(x => x.gagne).length, temps: l.reduce((a, x) => a + x.temps, 0), verdicts: agregerJ2(l)[o.critere] ?? null } }));
+    return;
+  }
   if (o.critere !== undefined) {
     const C = CRITERES[o.critere];
     if (!C) throw new Error(`arène : critère ${o.critere} non joué ici (${Object.keys(CRITERES).join(', ')} ; 7 et 8 : tools/morceaux.mjs)`);

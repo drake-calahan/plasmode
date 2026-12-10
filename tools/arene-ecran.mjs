@@ -24,6 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { creerPartie, avancerPartie, prendreTrame, rendreTrame, soumettreJoueur, etatPartie, empreintePartie, mondeDe, choisirCarte } from '../src/jeu/partie.js';
 import { disposition } from '../src/interface/hud.js';
+import { goal } from '../src/logique/lieux/objectifs.js';
 import { EVENEMENTS, RAISONS, EV_LARGEUR, EV_LIGNES } from '../src/interface/lecteur-trame.js';
 import { lireLieu as lireLieuJ2 } from './automates/scriptes.mjs';
 import { LIEUX_ACTE_I, graineDuLieu } from '../src/jeu/campagne.js';
@@ -109,7 +110,7 @@ export function partieEcranJ2(nom, graine, { profil = 'paysage', forme = 'carre'
   const issue = etatPartie(P), b = automate.bilan();
   return { critere: 36, lieu: nom, automate: 'ecran', profil, forme, graine, issue: { etat: issue.etat, cause: issue.cause ?? null, tic: issue.tic },
     gagne: issue.etat === 'gagne', ticGagne, decidees: b.decidees, jouees: b.jouees, manques: b.manques.length, coupes: b.coupes, soumises, refus, pioche,
-    cellules: mondeDe(P).organismes[1].n, empreinte: empreintePartie(P), temps: Math.round(performance.now() - t0) };
+    cellules: mondeDe(P).organismes[1].n, avancement: goal(mondeDe(P), 1).avancement, empreinte: empreintePartie(P), temps: Math.round(performance.now() - t0) };
 }
 
 /** (J2-36) Réunit des lignes .jsonl du critère 36 : par lieu (et profil), part de victoires et règle D13 au seuil 0,5. */
