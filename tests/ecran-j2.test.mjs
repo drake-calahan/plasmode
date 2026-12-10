@@ -46,16 +46,19 @@ test('§ 5.1 : le marqueur de menace et « Cœur repu » / Délié ne se recouvr
 test('§ 5.3 : chaque cran du panneau Pouls tient son texte dans sa case, et les cases dans la feuille (c2-7)', () => {
   // les aperçus les plus longs qu'une partie écrit (Curiosité : « 12 exploratrices » ; écarts à deux chiffres)
   const textes = { cran: k => apercuCran(k, 17.9, 3.1), curiosite: k => apercuCuriosite(k, 12.6, 12), garde: k => apercuGarde(k, 10.4) };
+  // la ligne et la marge verticale des crans, lues dans la feuille de style : une ligne d'au moins 16 px pour la police de
+  // 14 px (rien de coupé en hauteur)
+  const regle = /\.hud \.cran \{([^}]*)\}/.exec(STYLE)?.[1] ?? '';
+  const ligne = Number(/line-height:\s*(\d+)px/.exec(regle)?.[1]), marge = Number(/padding:\s*(\d+)px/.exec(regle)?.[1]);
+  assert.ok(ligne >= 16 && Number.isFinite(marge), `crans : line-height ${ligne}, padding ${marge}`);
   for (const [forme, L, H] of FORMES) {
     const d = disposition(L, H, { j2: true }), f = d.places.feuille;
     for (const c of cransPouls(d, ['cran', 'curiosite', 'garde'])) {
       const t = textes[c.parametre](c.valeur), n = lignes(t, c.l - 16);
-      assert.ok(n * LIGNE + 12 <= c.h, `${forme} : « ${t} » en ${n} lignes dans ${c.l} × ${c.h} px`);
+      assert.ok(n * ligne + 2 * marge <= c.h, `${forme} : « ${t} » en ${n} lignes dans ${c.l} × ${c.h} px`);
       assert.ok(c.y >= f.y && c.y + c.h <= f.y + f.h, `${forme} : cran dans la feuille (${c.y + c.h} ≤ ${f.y + f.h})`);
     }
   }
-  const regle = /\.hud \.cran \{[^}]*line-height:\s*(\d+)px/.exec(STYLE);
-  assert.ok(regle && Number(regle[1]) >= LIGNE, `line-height des crans : ${regle && regle[1]}`);
 });
 
 test('§ 6.3 : [Confirmer] du fantôme est une cible de doigt de 48 px au moins (c2-12 : 69 × 19 px)', () => {
