@@ -48,6 +48,7 @@ export const FIN_OUVRAGE = 6000;
 
 // ESSAI (branche essais/batteries-j2 seulement, jamais fusionné ; décision 90 g, replis du § 2.4 joués par L) :
 //   ESSAI_JETONS_DEPART=n : n jetons de départ au joueur dans les lieux 2 à 4 (repli Trésor, pas 1 ; repli J2-35) ;
+//   ESSAI_PLAFOND_ACTE_I=s : plafond du trésor de sucre à l'acte I dans les lieux 2 à 4 (repli Trésor, pas 2) ;
 //   ESSAI_REPLIS=echangeTournant,veines : les options des replis Cadran et Veines (structures/replis.js) allumées sur la
 //   place de référence. Sans ces variables, rien ne change.
 const ESSAI = typeof process !== 'undefined' && process.env ? process.env : {};
@@ -55,6 +56,8 @@ function construire(source, graine, bruitLongueur) {
   if (estLieu(source)) {
     const g = graine ?? 1;
     verifierGraine(g);
+    const plafondEssai = Number(ESSAI.ESSAI_PLAFOND_ACTE_I ?? 0);
+    if (plafondEssai > 0 && ['detour', 'contact', 'lampe'].includes(source.nom)) source = { ...source, plafondActeI: plafondEssai };
     const monde = chargerLieu(source, { graine: g, bruitLongueur: bruitLongueur ?? 0.15 });
     const nJ = Number(ESSAI.ESSAI_JETONS_DEPART ?? 0);
     if (nJ > 0 && ['detour', 'contact', 'lampe'].includes(source.nom)) { const J = monde.organismes[1].etat.jetons; while (J.length < nJ) J.push(nouveauJeton()); }
