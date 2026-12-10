@@ -106,9 +106,11 @@ test('restaurerPartie : un état de versionEtat 1 (J1, Éveil) se relit ; les ch
   const ecart1200 = ecart(accus(Q), accus(P));
   for (let o = 0; o < ecart600.length; o++) for (let c = 0; c < 3; c++) assert.ok(Math.abs(ecart1200[o][c] - ecart600[o][c]) <= 1e-9, `accusFlux : mêmes pas de 600 à 1 200 (organisme ${o + 1}, compteur ${c})`);
   assert.equal(empreintePartie(Q), enregistre[1], 'tic 1 200 : la partie rejouée a l\'empreinte enregistrée de la minute 2');
-  // et l'état du J2 se réécrit puis se relit (versionEtat 2)
+  // et l'état du J2 se réécrit puis se relit (versionEtat 3). Refondu à la décision 91 a (sK gardé, l'état creux passe à
+  // la version 3) ; la forme d'avant : « (versionEtat 2) … assert.equal(new DataView(tampon).getUint32(4, true), 2,
+  // 'versionEtat 2') ».
   const tampon = new ArrayBuffer(tailleEtat(P)), nb = copierEtat(P, tampon);
-  assert.equal(new DataView(tampon).getUint32(4, true), 2, 'versionEtat 2');
+  assert.equal(new DataView(tampon).getUint32(4, true), 3, 'versionEtat 3');
   const R = restaurerPartie(eveil(), tampon.slice(0, nb));
   assert.equal(empreintePartie(R), empreintePartie(P));
 });
