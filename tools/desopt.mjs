@@ -3,6 +3,8 @@
 //
 //   node tools/desopt.mjs [--scene partie|explo|gelose|reseau|deux-organismes|deux-nutriments|disque|eveil|contact|duelMiroir] [--graine 1] [--rayon 35]
 //                         [--tics 6000] [--apres 1000] [--appel 3000] [--structures]
+//   node tools/desopt.mjs --lieu detour|contact|lampe [--graine 1] [--tics 7200]   (J2-43 b sur les lieux : le lieu joué par
+//                         son Scripté, structures et trame comprises ; au-delà de l'issue, la pioche fermée par la carte 0)
 //
 // partie : partie de référence avec son joueur scripté ; explo : la même sans joueur (le corps ne fait qu'explorer) ;
 // gelose, reseau : scènes de tools/perf.mjs (disque de rayon R) ; deux-organismes, deux-nutriments : les scènes de
@@ -22,15 +24,16 @@ import { avancer, soumettre } from '../src/logique/monde.js';
 import { sceneReference, creerJoueurPrototype, sceneDeuxOrganismes, sceneDeuxNutriments } from '../src/logique/scenes.js';
 import { sceneGelose } from './perf.mjs';
 import { celluleCoeur } from '../src/logique/coeur.js';
-import { creerPartie, avancerPartie, prendreTrame, rendreTrame, evenements } from '../src/jeu/partie.js';
+import { creerPartie, avancerPartie, prendreTrame, rendreTrame, evenements, etatPartie, choisirCarte } from '../src/jeu/partie.js';
+import { creerScripteLieu, lireLieu as lireLieuJ2 } from './automates/scriptes.mjs';
 import { creerAutomate } from './automates/automates.mjs';
 import { lireLieu } from './arene.mjs';
 
 const CHEMIN = fileURLToPath(import.meta.url);
 
 /** Lance la scène dans un processus `node --trace-deopt` et rend les désoptimisations survenues après le tic `apres`. */
-export function desoptimisations({ scene = 'partie', graine = 1, rayon = 35, tics = 6000, apres = 1000, appel = -1, structures = false } = {}) {
-  const r = spawnSync(process.execPath, ['--trace-deopt', CHEMIN, '--enfant', scene, String(graine), String(rayon), String(tics), String(appel), structures ? '1' : '0'],
+export function desoptimisations({ scene = 'partie', lieu = null, graine = 1, rayon = 35, tics = 6000, apres = 1000, appel = -1, structures = false } = {}) {
+  const r = spawnSync(process.execPath, ['--trace-deopt', CHEMIN, '--enfant', lieu !== null ? `lieu:${lieu}` : scene, String(graine), String(rayon), String(tics), String(appel), structures ? '1' : '0'],
     { encoding: 'utf8', maxBuffer: 1 << 28 });
   if (r.status !== 0) throw new Error(`desopt : le processus enfant a échoué (${r.status}) ${r.stderr}`);
   const liste = []; let tic = 0;
@@ -47,6 +50,19 @@ export function desoptimisations({ scene = 'partie', graine = 1, rayon = 35, tic
 function enfant(scene, graine, rayon, tics, appel, structures) {
   let monde, j = { tic() {} };
   const regles = structures ? {} : { structures: false };
+  if (scene.startsWith('lieu:')) {
+    // --lieu (J2-43 b sur les lieux, lot L) : le lieu joué par son Scripté, qui prend et rend lui-même la trame ; au-delà
+    // de l'issue (auDela), la pioche de fin de lieu fermée par la carte 0, comme l'arène des batteries
+    const nom = scene.slice(5), P = creerPartie(lireLieuJ2(nom), { graine }), A = creerScripteLieu(nom);
+    A.avant(P);
+    for (let t = 0; t < tics; t++) {
+      if (t % 100 === 0) process.stdout.write(`@@ tic ${t}\n`);
+      avancerPartie(P, 1, { auDela: true });
+      A.apres(P);
+      if (etatPartie(P).pioche) choisirCarte(P, { carte: 0 });
+    }
+    return;
+  }
   if (scene === 'partie' || scene === 'explo') {
     const s = sceneReference({ graine, regles });
     monde = s.monde;
@@ -84,15 +100,15 @@ if (process.argv[1] === CHEMIN) {
   const args = process.argv.slice(2);
   if (args[0] === '--enfant') enfant(args[1], Number(args[2]), Number(args[3]), Number(args[4]), Number(args[5]), args[6] === '1');
   else {
-    const o = { scene: 'partie', graine: 1, rayon: 35, tics: 6000, apres: 1000, appel: -1, structures: false };
+    const o = { scene: 'partie', lieu: null, graine: 1, rayon: 35, tics: 6000, apres: 1000, appel: -1, structures: false };
     for (let a = 0; a < args.length; a++) {
       const cle = args[a].replace(/^--/, '');
       if (cle === 'structures') { o.structures = true; continue; }
       if (!(cle in o)) throw new Error(`desopt : option inconnue ${args[a]}`);
-      o[cle] = cle === 'scene' ? args[++a] : Number(args[++a]);
+      o[cle] = cle === 'scene' || cle === 'lieu' ? args[++a] : Number(args[++a]);
     }
     const liste = desoptimisations(o);
-    console.log(`${o.scene}${['gelose', 'reseau'].includes(o.scene) ? ' rayon ' + o.rayon : ' graine ' + o.graine}, ${o.tics} tics : ` +
+    console.log(`${o.lieu !== null ? `lieu ${o.lieu} (Scripté)` : o.scene}${['gelose', 'reseau'].includes(o.scene) && o.lieu === null ? ' rayon ' + o.rayon : ' graine ' + o.graine}, ${o.tics} tics : ` +
       `${liste.length} désoptimisation(s) après le tic ${o.apres}`);
     for (const d of liste) console.log(`  vers le tic ${d.tic} : ${d.fonction} (${d.raison})`);
   }

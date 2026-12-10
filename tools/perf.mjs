@@ -23,6 +23,8 @@
 //   node tools/perf.mjs --distances [--sources 2000]   (distances du § 0 à b = 0,15 par source : bornée à 60, complète)
 //   node tools/perf.mjs --expert azur|joueur [--decisions 100] [--executions 3]   (J2-43 g : une décision de l'expert sur la
 //     scène dessinée de --rivale)
+//   node tools/perf.mjs --lieu detour|contact|lampe --automate scripte [--graine 1] [--executions 3]   (J2-43 a sur les lieux :
+//     le lieu joué par son Scripté, tools/automates/scriptes.mjs, jusqu'à sa fin ; `decisions` : celles du Scripté)
 //   node tools/perf.mjs --expert contact|duelMiroir [--tics n] [--executions 3]   (J2-43 g : les décisions de l'expert dans
 //     une partie de Premier contact ou de duelMiroir, par tranche de 1 000 cellules)
 //   node tools/perf.mjs --rivale [--decisions 300] [--executions 3]   (J2-12 g : une décision d'Azur de 5 000 cellules au
@@ -547,13 +549,17 @@ export function marquesTic(monde, estRivale, rivales) {
 export async function mesurerPartie({ lieu = null, scene = null, automate = 'inerte', graine = 1, tics = null, executions = 3, tranche = 1000 } = {}) {
   const { creerPartie, avancerPartie, mondeDe, evenements, prendreTrame, rendreTrame } = await import('../src/jeu/partie.js');
   const { creerAutomate } = await import('./automates/automates.mjs');
+  const { creerScripteLieu } = await import('./automates/scriptes.mjs');
   const { estRivale } = await import('../src/logique/rivales/rivale.js');
   const source = lieu !== null ? (typeof lieu === 'string' ? await lieuDe(lieu) : lieu) : { scene };
   const duree = tics ?? (lieu !== null ? source.fin : 6000);
   if (!(Number.isInteger(duree) && duree > 0)) throw new RangeError(`perf : durée ${duree} (--tics)`);
   const c0 = chargeMoyenne(), execs = [], marques = new Uint8Array(duree), cellules = new Int32Array(duree);
+  let decisions = null;
   for (let e = 0; e < executions; e++) {
-    const P = creerPartie(source, { graine }), monde = mondeDe(P), A = creerAutomate(automate), d = new Float64Array(duree);
+    // « scripte » : le Scripté du lieu nommé (lieux 2 à 4 ; J2-43 a sur les lieux, lot L), qui prend et rend lui-même la trame
+    const P = creerPartie(source, { graine }), monde = mondeDe(P), d = new Float64Array(duree);
+    const A = automate === 'scripte' ? creerScripteLieu(typeof lieu === 'string' ? lieu : String(source.nom)) : creerAutomate(automate);
     const rivales = monde.etapes.some(x => x.nom === 'rivales'), lit = automate !== 'inerte';
     A.avant(P);
     for (let t = 0; t < duree; t++) {
@@ -564,6 +570,7 @@ export async function mesurerPartie({ lieu = null, scene = null, automate = 'ine
       if (!lit) { const b = prendreTrame(P); if (b !== null) rendreTrame(P, b.buffer); }
     }
     execs.push(d);
+    if (e === 0 && automate === 'scripte') decisions = A.decisions.length;
   }
   const c1 = chargeMoyenne(), med = medianes(execs), choix = garder => { const l = []; for (let t = 0; t < duree; t++) if (garder(t)) l.push(med[t]); return l; };
   const avecStats = l => l.length ? { tics: l.length, ...statsTics(l) } : { tics: 0 };
@@ -574,7 +581,7 @@ export async function mesurerPartie({ lieu = null, scene = null, automate = 'ine
   if (sansMarque.tics) sansMarque.p99SurMoyenne = sansMarque.p99 / sansMarque.moyenne;
   let passe = 0, contact = 0, rivale = 0; for (let t = 0; t < duree; t++) { passe += marques[t] & 1; contact += (marques[t] >> 1) & 1; rivale += (marques[t] >> 2) & 1; }
   return {
-    mesure: 'partie', ...(lieu !== null ? { lieu: source.nom } : { scene }), automate, graine, tics: duree, executions, ...statsTics(med),
+    mesure: 'partie', ...(lieu !== null ? { lieu: source.nom } : { scene }), automate, ...(decisions !== null ? { decisions } : {}), graine, tics: duree, executions, ...statsTics(med),
     pic: { tic: pic, ms: med[pic], cellules: cellules[pic] }, sous2000: avecStats(choix(t => cellules[t] <= 2000)),
     tranches: [...tranches.keys()].sort((a, b) => a - b).map(de => ({ de, a: de + tranche - 1, ...avecStats(tranches.get(de)) })),
     marques: { passe, contact, rivale }, sansMarque, cellulesFin: cellules[duree - 1], charge: [c0, c1], valide: Math.max(c0, c1) <= 1.5,

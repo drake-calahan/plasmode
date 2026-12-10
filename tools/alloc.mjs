@@ -2,6 +2,8 @@
 //
 //   node --expose-gc tools/alloc.mjs [--scene gelose|reseau|partie|explo|disque|contact|duelMiroir] [--rayon 35] [--graine 1] [--chauffe 2000] [--tics 2000]
 //                                    [--cellules 2000] [--K 1]   (scène disque seulement)
+//   node --expose-gc tools/alloc.mjs --lieu detour|contact|lampe [--graine 1] [--chauffe 2000] [--tics 5000] [--profil 0]
+//                                    (J2-43 b sur les lieux : la partie du Scripté, rejouée par son journal ; voir --lieu)
 //                                    [--profil 0 : sans la mesure 3]
 //                                    [--structures : avec la passe des structures ; par défaut le corps seul, comme les
 //                                    consignes du corps ; la passe se mesure seule avec tools/alloc-structures.mjs]
@@ -41,7 +43,8 @@ import v8 from 'node:v8';
 import { avancer } from '../src/logique/monde.js';
 import { sceneReference, creerJoueurPrototype } from '../src/logique/scenes.js';
 import { sceneGelose } from './perf.mjs';
-import { creerPartie, avancerPartie, prendreTrame, rendreTrame, mondeDe, evenements } from '../src/jeu/partie.js';
+import { creerPartie, avancerPartie, prendreTrame, rendreTrame, mondeDe, evenements, etatPartie, choisirCarte, journal, empreintePartie } from '../src/jeu/partie.js';
+import { creerScripteLieu, lireLieu } from './automates/scriptes.mjs';
 
 const pause = ms => new Promise(r => setTimeout(r, ms));
 
@@ -102,21 +105,39 @@ export async function echantillonner(pas, tics, intervalle = 64) {
 }
 
 if (process.argv[1] && process.argv[1].endsWith('alloc.mjs')) {
-  const args = process.argv.slice(2), o = { scene: 'gelose', rayon: 35, graine: 1, chauffe: 2000, tics: 2000, profil: 1, structures: false, cellules: 2000, K: 1 };
+  const args = process.argv.slice(2), o = { scene: 'gelose', lieu: null, rayon: 35, graine: 1, chauffe: 2000, tics: 2000, profil: 1, structures: false, cellules: 2000, K: 1 };
   for (let a = 0; a < args.length; a++) {
     const v = args[a], cle = v.replace(/^--/, '');
     if (cle === 'structures') { o.structures = true; continue; }
     if (!(cle in o)) throw new Error(`alloc : option inconnue ${v}`);
-    o[cle] = cle === 'scene' ? args[++a] : Number(args[++a]);
+    o[cle] = cle === 'scene' || cle === 'lieu' ? args[++a] : Number(args[++a]);
   }
-  if (!['gelose', 'reseau', 'partie', 'explo', 'disque', 'contact', 'duelMiroir'].includes(o.scene)) throw new Error(`alloc : scène inconnue ${o.scene}`);
-  const reference = o.scene === 'partie' || o.scene === 'explo', disque = o.scene === 'disque' || o.scene === 'contact' || o.scene === 'duelMiroir';
+  if (o.lieu !== null) o.scene = 'lieu';
+  if (o.lieu === null && !['gelose', 'reseau', 'partie', 'explo', 'disque', 'contact', 'duelMiroir'].includes(o.scene)) throw new Error(`alloc : scène inconnue ${o.scene}`);
+  const reference = o.scene === 'partie' || o.scene === 'explo', disque = o.scene === 'disque' || o.scene === 'contact' || o.scene === 'duelMiroir' || o.lieu !== null;
   const regles = o.structures ? {} : { structures: false };
   let monde, org, P = null;
   // la source de la partie (décision 66 : duelMiroir nourri)
-  const source = () => o.scene === 'disque' ? { scene: 'disque', cellules: o.cellules, K: o.K } : o.scene === 'duelMiroir' ? { scene: 'duelMiroir', nourri: true } : { scene: o.scene };
+  // --lieu (J2-43 b sur les lieux, lot L) : la partie du Scripté du lieu est d'abord jouée pour tirer son journal (la pioche
+  // de fin de lieu fermée par la carte 0, comme l'arène des batteries au-delà de l'issue), puis rejouée par partie.js
+  // (creerPartie(…, { journal })) : aucun objet du Scripté dans les mesures ; le rejeu est vérifié sur l'empreinte du monde
+  // au dernier tic de la fenêtre du tic seul.
+  let journalLieu = [], empreinteLieu = null;
+  if (o.lieu !== null) {
+    const P0 = creerPartie(lireLieu(o.lieu), { graine: o.graine }), A = creerScripteLieu(o.lieu);
+    const total = o.chauffe + 2 * o.tics + (o.profil ? o.tics : 0);
+    A.avant(P0);
+    for (let t = 0; t < total; t++) {
+      if (avancerPartie(P0, 1, { auDela: true }) === 0 && !etatPartie(P0).pioche) break;
+      A.apres(P0);
+      if (etatPartie(P0).pioche) choisirCarte(P0, { carte: 0 });
+      if (t + 1 === o.chauffe + o.tics) empreinteLieu = empreintePartie(P0);
+    }
+    journalLieu = journal(P0);
+  }
+  const source = () => o.lieu !== null ? lireLieu(o.lieu) : o.scene === 'disque' ? { scene: 'disque', cellules: o.cellules, K: o.K } : o.scene === 'duelMiroir' ? { scene: 'duelMiroir', nourri: true } : { scene: o.scene };
   if (disque) {
-    P = creerPartie(source(), { graine: o.graine });
+    P = creerPartie(source(), { graine: o.graine, journal: journalLieu });
     monde = mondeDe(P); org = monde.organismes[1];
   } else ({ monde, org } = reference ? sceneReference({ graine: o.graine, regles }) : sceneGelose(o.rayon, o.scene, {}, regles));
   const j = o.scene === 'partie' ? creerJoueurPrototype(monde, org) : { tic() {} };
@@ -158,7 +179,7 @@ if (process.argv[1] && process.argv[1].endsWith('alloc.mjs')) {
   // structures (cahier § 7.2 ; jugé sur 5 000 tics après 2 000 de chauffe).
   let rejeu = null;
   if (disque) {
-    const Q = creerPartie(source(), { graine: o.graine }), mQ = mondeDe(Q);
+    const Q = creerPartie(source(), { graine: o.graine, journal: journalLieu }), mQ = mondeDe(Q);
     evenements(Q);
     const unTic = () => { avancerPartie(Q, 1, AU_DELA); const b = prendreTrame(Q); if (b !== null) rendreTrame(Q, b.buffer); return evenements(Q); };
     for (let t = 0; t < o.chauffe; t++) unTic();
@@ -171,11 +192,13 @@ if (process.argv[1] && process.argv[1].endsWith('alloc.mjs')) {
       for (const ev of unTic()) { if (ev.type === 'structure') rejeu.structures++; else rejeu.corps++; }
       if ((t + 1) % 1000 === 0 || t + 1 === o.tics) { const v1 = vie(); rejeu.tranches.push(`${t0}–${mQ.tic} : ${v1[0] - v0[0]} naissances, ${v1[1] - v0[1]} morts`); v0 = v1; t0 = mQ.tic; }
     }
+    if (o.lieu !== null) rejeu.fidele = empreintePartie(Q) === empreinteLieu;
     rejeu.fin = mQ.tic; rejeu.cellules = mQ.organismes.filter(x => x).map(x => x.n);
     rejeu.seuil = 16384 + 100 * rejeu.corps + 1024 * rejeu.structures;
   }
   const sansGc = globalThis.gc ? '' : ' (sans --expose-gc : un ramassage commencé pendant la chauffe peut finir dans la mesure)';
-  console.log(`scène ${o.scene}${o.scene === 'duelMiroir' ? ' nourri' : ''}${disque ? `${o.scene === 'disque' ? ` de ${o.cellules} cellules à K = ${o.K}` : ''} (graine ${o.graine}, partie.js : structures et trame comprises)` : reference ? ' (graine ' + o.graine + ')' : ' de rayon ' + o.rayon} ; après ${o.chauffe} tics de chauffe, ${o.tics} tics par mesure : de ${nMin} à ${nMax} cellules ; ` +
+  if (o.lieu !== null) console.log(`lieu ${o.lieu} (Scripté) : journal du Scripté : ${journalLieu.length} commandes ; rejeu ${rejeu.fidele ? 'fidèle' : 'infidèle'} (empreinte au tic ${rejeu.fin} : ${empreinteLieu})`);
+  console.log(`${o.lieu !== null ? 'lieu ' + o.lieu + ' (journal du Scripté rejoué)' : 'scène ' + o.scene}${o.scene === 'duelMiroir' ? ' nourri' : ''}${disque ? `${o.scene === 'disque' ? ` de ${o.cellules} cellules à K = ${o.K}` : ''} (graine ${o.graine}, partie.js : structures et trame comprises)` : reference ? ' (graine ' + o.graine + ')' : ' de rayon ' + o.rayon} ; après ${o.chauffe} tics de chauffe, ${o.tics} tics par mesure : de ${nMin} à ${nMax} cellules ; ` +
     `mesure 1 : ${ecart(cR0, cR1)} ; mesure 2 : ${ecart(cS0, cS1)}${e ? ' ; mesure 3 : ' + ecart(c2, c3) : ''}`);
   console.log(`1. la partie entière${o.scene === 'partie' ? ' (joueur scripté compris)' : ''} : ramassages du tas : ${r.ramassages} ; tas : ${r.tas >= 0 ? '+' : ''}${r.tas} octets${sansGc} ; ` +
     `objets jeunes : ${r.nouveaux} octets`);
