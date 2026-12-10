@@ -69,7 +69,12 @@ const borner = (v, a, b) => Math.min(Math.max(v, a), Math.max(a, b));
 
 /** (J2, § 5.1) Le marqueur de menace : étage 2 à gauche, 90 × 40 px ; « Cœur repu » et Délié passent à sa droite. */
 export const LARGEUR_MENACE = 90;
+// (J2, contre-épreuve du lot C2, c2-3, c2-4, c2-12) l'objectif abrégé du lieu va jusqu'à 40 caractères (§ 5.1) : sa
+// première ligne passe sur deux, le temps restant dessous ; la carte prend une ligne de plus que l'étage
+const LIGNE_OBJECTIF = 17;
 function menaceA(places) {
+  const o = places.objectif;
+  places.objectif = rect(o.x, o.y, o.l, o.h + LIGNE_OBJECTIF);
   const a = places.alterne;
   places.menace = rect(a.x, a.y, LARGEUR_MENACE, a.h);
   places.alterne = rect(a.x + LARGEUR_MENACE, a.y, LARGEUR_MENACE, a.h);
@@ -1197,6 +1202,8 @@ export const STYLE = `
 .hud .addition { text-align: left; padding: 0 10px; white-space: nowrap; border-radius: 0 0 8px 0; }
 .hud .etage2 { padding: 3px 10px; overflow: hidden; }
 .hud .etage2 .ligne { display: block; white-space: nowrap; }
+.hud .objectif-j2 { padding: 3px 6px; }
+.hud .objectif-j2 .ligne:first-child { white-space: normal; }
 .hud .tresor { padding: 3px 10px; text-align: right; }
 .hud .jetons { margin-left: 8px; }
 .hud .jeton { display: inline-block; box-sizing: border-box; width: 11px; height: 14px; margin-left: 4px; vertical-align: -2px; border: 2px solid currentColor; border-radius: 6px 6px 6px 0; }
