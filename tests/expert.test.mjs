@@ -471,6 +471,26 @@ test('J2-03, essai miroir : depuis un état miroir de duelMiroir (b = 0), les de
   }
 });
 
+// Décision 91 (b), J2-03 : l'avancement de base (ne rien faire) se lit pour l'organisme joué, non pour l'organisme 1.
+// Dans duelMiroir, l'objectif « duel » ne dépend d'aucune commande hors de traiter : chaque autre candidat a donc ΔA = 0,
+// pour l'organisme 1 comme pour l'organisme 2, même quand leurs biomasses diffèrent.
+test('décision 91 (b), J2-03 : ΔA se mesure contre la base de l\'organisme joué — dans duelMiroir, une fois les deux corps inégaux, chaque candidat hors traiter a ΔA = 0, pour l\'organisme 1 comme pour l\'organisme 2', () => {
+  for (const disposition of ['base', 'permutee']) {
+    const P = creerPartie({ scene: 'duelMiroir', disposition }, { graine: 1 }), m = mondeDe(P);
+    avancerPartie(P, 600);
+    // tout révélé aux deux (comme l'essai miroir) : chacun voit la biomasse de l'autre
+    m.organismes[1].revele.fill(1); m.organismes[2].revele.fill(1);
+    const opt = { objectif: { type: 'duel' } };
+    const av = o => estimerAvancement({ objectif: opt.objectif }, m, { type: 'rien', org: o }, 10);
+    assert.ok(Math.abs(av(1) - av(2)) > 1e-6, `${disposition} : les deux avancements diffèrent au tic 600 (${av(1)}, ${av(2)})`);
+    for (const o of [1, 2]) {
+      const l = evaluerExpert(m, o, opt).filter(c => c.commande !== null && c.commande.type !== 'traiter' && c.V > -Infinity);
+      assert.ok(l.length > 0, `${disposition}, organisme ${o} : des candidats jouables`);
+      for (const c of l) proche(c.dA, 0, `${disposition}, organisme ${o}, ${c.commande.type} (cible ${c.cible}) : ΔA`, 1e-12);
+    }
+  }
+});
+
 // ------------------------------------------------------------------------------------------------------------ inerte
 
 test('inerte : aucune commande (jouer rend null, journal vide, aucun refus) ; il perd chaque lieu (Le détour, Premier contact, La lampe)', () => {
