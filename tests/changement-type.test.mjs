@@ -24,6 +24,7 @@ import { creerCorps, naitre } from '../src/logique/corps.js';
 import { transporter } from '../src/logique/transport.js';
 import { poserGisement } from '../src/logique/sol.js';
 import * as TISSU from '../src/logique/tissu.js';
+import { placerCoeur } from '../src/logique/coeur.js';
 
 const ORDINAIRE = 0, ORGANE = 1, CUIRASSE = 2, KYSTE = 4, AUCUNE = 255;
 const proche = (x, y, tol = 1e-12) => Math.abs(x - y) <= tol * Math.max(1, Math.abs(y));
@@ -212,14 +213,25 @@ test('J3-03, point 5 : la loi du minimum sur deux nutriments ; sous la compositi
   assert.ok(proche(r.t[0], 1.8) && proche(r.t[1], 0.5), `mt = [${r.t}]`);
 });
 
-test('J3-03, point 6 : matière exacte par k à chaque tic ; une bande nourrie de S et de P qui demande l\'organe le devient par l\'appétit de son chantier, et mt = comp(type) × m', () => {
-  const { monde, org, cs } = bande(8, { perte: false });
+// Le point 6 joué dans des tics entiers. Correction de l'essai avant son code (premier état, e4ee510 : la bande sans cœur,
+// avec le périssable de P, devait devenir organe en 900 tics ; elle ne pouvait pas : un corps sans cœur est délié et
+// n'absorbe pas, et sous le périssable le chantier, plafonné au besoin par le transport puis entamé par perirHorsTissu
+// avant changerTypes, ne couvre jamais le manque : docs/v2/j3/lot-c1.md, « Seconde partie », au directeur). Le montage des
+// points 1 à 5 (sans périssable) avec un cœur ; puis la même bande sous le périssable, où seules la matière et mt sont
+// jugées.
+function bandeNourrie(perte) {
+  const r = bande(8, { perte });
+  const { monde, org, cs } = r;
   poserGisement(monde, { k: 0, x: 5, y: 2, rayon: 4, quantite: 50, richesse: 1.5, odorat: 0 });
   poserGisement(monde, { k: 1, x: 5, y: 2, rayon: 4, quantite: 50, richesse: 1.5, odorat: 0 });
   for (const i of cs) { monde.phi[0][i] = 1; monde.phi[1][i] = 1; }
+  placerCoeur(monde, org, cs[0]);
+  return r;
+}
+function jouerBande({ monde, org, cs }, tics) {
   const M0 = matieres(monde);
   let premier = -1;
-  for (let t = 0; t < 900; t++) {
+  for (let t = 0; t < tics; t++) {
     if (t === 10) for (const i of cs) demander(monde, i, ORGANE);
     avancer(monde); monde.evenements.length = 0;
     memeMatiere(monde, M0, `tic ${t + 1}`);
@@ -229,8 +241,21 @@ test('J3-03, point 6 : matière exacte par k à chaque tic ; une bande nourrie d
     }
     if (premier < 0 && cs.some(i => monde.typeTissu[i] === ORGANE)) premier = t + 1;
   }
+  return premier;
+}
+
+test('J3-03, point 6 : matière exacte par k à chaque tic ; une bande nourrie de S et de P, avec un cœur, qui demande l\'organe le devient par l\'appétit de son chantier, et mt = comp(type) × m', () => {
+  const b = bandeNourrie(true), { monde, org, cs } = b;
+  const premier = jouerBande(b, 900);
   assert.ok(premier > 11, `le premier organe vient du chantier rempli par l'appétit, après la demande (tic ${premier})`);
   const vivantes = cs.filter(i => monde.proprio[i] === org.id);
   assert.ok(vivantes.length > 0 && vivantes.every(i => monde.typeTissu[i] === ORGANE && monde.typeCible[i] === AUCUNE), `toutes organes : ${vivantes.map(i => monde.typeTissu[i])}`);
   assert.ok(org.etat.cumul.construit[1] > 0, 'du P construit');
+});
+
+test('J3-03, point 6 : sous le périssable de P (0,0174), la même bande garde la matière exacte par k à chaque tic et mt = comp(type) × m', () => {
+  const b = bandeNourrie(false);
+  assert.ok(b.org.P.perte[1] > 0);
+  jouerBande(b, 900);
+  assert.ok(b.org.etat.cumul.perissable[1] > 0, 'du P a péri');
 });
