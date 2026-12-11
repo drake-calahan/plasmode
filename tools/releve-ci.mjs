@@ -65,6 +65,8 @@ export async function releverRun({ run, depot = DEPOT, api = apiGh }) {
   for (const j of jobs) {
     const duree = secondes(j.started_at, j.completed_at);
     taches.push({ id: j.id, nom: j.name, conclusion: j.conclusion, debut: j.started_at, fin: j.completed_at, duree });
+    // une tâche sautée (needs refusé, par exemple après une tâche plan en échec) n'a pas de journal : l'API rend 404
+    if (j.conclusion === 'skipped') continue;
     const texte = await api(`${base}/jobs/${j.id}/logs`);
     for (const l of lignesArobase(texte)) (fichiers[l.cle] ??= []).push(l.objet ?? l.brut);
   }
