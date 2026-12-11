@@ -54,6 +54,12 @@ const entier = v => typeof v === 'number' && Number.isInteger(v);
 function verifierLieu(d) {
   if (!d || typeof d !== 'object') throw new TypeError('lieu : pas un objet');
   const tousEntiers = v => typeof v === 'number' ? Number.isInteger(v) : Array.isArray(v) ? v.every(tousEntiers) : v && typeof v === 'object' ? Object.values(v).every(tousEntiers) : true;
+  // décision 63 (c) du cahier du J3 : toucher, le numéro d'un autre gisement du lieu (vu avant le contrôle des entiers, pour
+  // que l'erreur le nomme)
+  const o = d.objectif;
+  if (o && typeof o === 'object' && o.toucher !== undefined
+    && !(entier(o.toucher) && o.toucher !== o.gisement && Array.isArray(d.gisements) && d.gisements.some(g => g && g.numero === o.toucher)))
+    throw new RangeError(`lieu : toucher ${JSON.stringify(o.toucher)} (le numéro d'un gisement du lieu, autre que celui de l'objectif)`);
   if (!tousEntiers(d)) throw new RangeError('lieu : un nombre du lieu n\'est pas entier (les lieux sont des données entières)');
   if (typeof d.nom !== 'string' || d.nom === '') throw new TypeError('lieu : nom manquant');
   if (!(entier(d.largeur) && entier(d.hauteur) && d.largeur >= 4 && d.hauteur >= 4 && d.largeur % 2 === 0 && d.hauteur % 2 === 0))
@@ -81,6 +87,8 @@ function verifierLieu(d) {
   if (d.pioche !== undefined && typeof d.pioche !== 'boolean') throw new TypeError('lieu : pioche, un booléen');
   if (d.rivales !== undefined && !Array.isArray(d.rivales)) throw new TypeError('lieu : rivales, une liste');
   for (const g of d.gisements) if (g.sansTache !== undefined && typeof g.sansTache !== 'boolean') throw new TypeError(`lieu : sansTache du gisement ${g.numero}, un booléen`);
+  // décision 63 du cahier du J3 : succession (e), un booléen
+  if (d.succession !== undefined && typeof d.succession !== 'boolean') throw new TypeError('lieu : succession, un booléen');
 }
 
 /** Les souches des rivales et leur nom d'organisme (décision 49 : 2 Azur, 3 Carmin, 4 Lichen). */
@@ -178,7 +186,7 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15 } = {}) 
   // les aides sont des commandes ouvertes hors du plafond des notions (§ 4.1) : le monde les ouvre avec les notions
   const ouvertes = [...d.notions];
   for (const a of d.aides ?? []) if (!ouvertes.includes(a)) ouvertes.push(a);
-  const monde = creerMonde({ largeur: W, hauteur: H, graine, nutriments: 1, bruitLongueur, notions: ouvertes });
+  const monde = creerMonde({ largeur: W, hauteur: H, graine, nutriments: 1, bruitLongueur, notions: ouvertes, succession: d.succession === true });
   installerRegles(monde);
   monde.etat.acte = d.acte;
   // murs : hors du disque de la boîte (le bord de la maille est déjà en murs), la roche (rectangles, bornes comprises), les

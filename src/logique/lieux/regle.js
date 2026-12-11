@@ -99,6 +99,11 @@ export function etapeObjectifs(monde) {
   let coeur = 0;
   const cs = org.etat.coeurs;
   for (let h = 0; h < cs.length; h++) if (cs[h].provisoire === 0) coeur = 1;
+  // décision 63 (e) du cahier du J3 : aux lieux qui portent succession: true (monde.succession, les quatre de l'acte I), le
+  // premier cœur provisoire de coeurs[] devient cœur (provisoire = 0) au lieu de la défaite ; coeurSuccede est publié
+  if (coeur === 0 && monde.succession === true) {
+    for (let h = 0; h < cs.length; h++) if (cs[h].provisoire === 1) { cs[h].provisoire = 0; coeur = 1; publier(monde, 'coeurSuccede', { org: org.id, coeur: h, cellule: cs[h].cellule }); break; }
+  }
   if (coeur === 0) { perdre(monde, L, 'plusDeCoeur'); return; }
   // (le pic des cellules d'Azur, à chaque tic : objectif rivale du J2)
   suivreObjectif(monde, L);

@@ -21,19 +21,24 @@ export const ORGANISMES_MAX = 4;
  * diagonales). 0 par défaut : longueurs exactes, 1 et √2.
  * @param {{ largeur: number, hauteur: number, graine?: number, nutriments?: number, dt?: number, bruitLongueur?: number }} o
  */
-export function creerMonde({ largeur, hauteur, graine = 1, nutriments = 1, dt = 0.1, bruitLongueur = 0, notions = null }) {
+export function creerMonde({ largeur, hauteur, graine = 1, nutriments = 1, dt = 0.1, bruitLongueur = 0, notions = null, succession = false }) {
   const L = largeur | 0, H = hauteur | 0, N = L * H, K = nutriments;
   if (L < 3 || H < 3) throw new RangeError('monde : la maille doit faire au moins 3 × 3 cellules');
   // (de 1 à 4, comme parametres() : un monde qu'aucun organisme ne pourrait habiter est refusé dès sa création)
   if (!(Number.isInteger(K) && K >= 1 && K <= 4)) throw new RangeError(`monde : de 1 à 4 nutriments (${nutriments})`);
   if (!(typeof bruitLongueur === 'number' && bruitLongueur >= 0 && bruitLongueur < 1)) throw new RangeError('monde : bruitLongueur va de 0 à moins de 1');
   if (notions !== null && !(Array.isArray(notions) && notions.every(n => typeof n === 'string'))) throw new TypeError('monde : notions est une liste de noms, ou null');
+  if (typeof succession !== 'boolean') throw new TypeError('monde : succession est un booléen');
   const monde = {
     L, H, N, K, dt, graine: graine | 0, tic: 0, bruitLongueur,
     // notions ouvertes par le lieu ou la scène (cahier du jalon 1, § 3.4 : les commandes d'une notion fermée sont refusées,
     // commandes.js) ; null : toutes celles que les règles connaissent (scènes d'essai et outils). Une donnée de la partie,
     // comme la graine : ni sauvegardée ni restaurée
     notions: notions === null ? null : Object.freeze(notions.slice()),
+    // succession d'un cœur provisoire (décision 63 e du cahier du J3 ; lieux/regle.js) : portée par les lieux qui la
+    // déclarent (succession: true, les quatre de l'acte I), fermée ailleurs. Une donnée de la partie, comme les notions :
+    // ni sauvegardée ni restaurée
+    succession,
     voisin: Int32Array.from(VX, (vx, d) => vx + L * VY[d]),   // décalage d'indice vers la voisine d
     // composantes horizontale et verticale de ce décalage : un pas (une arête) de i dans la direction d est fermé si la
     // cellule i + pasX[d] ou i + pasY[d] est un mur — pour une diagonale, ses deux cellules de coin (un mur en

@@ -14,7 +14,7 @@
       "coupe": "Le cœur d'Azur est derrière un mur dont la seule brèche porte son pont principal. La coupe l'ouvre en 2 coups ; la Morsure seule n'y perce pas avant la ronde 4",
       "morsure": "Une voisine du cœur d'Azur tient 1,25 en systole : sans Morsure, la mettre à merci demande φ ≥ 5,6 ; avec elle, φ 1 suffit (pression 1,33)",
       "traiter": "Seul Dévorer ôte d'un coup toutes les cellules d'Azur ; seul Épargner porte son Humeur à +3, Troc et Tribut étant fermés" },
-    "criteres": { "coupe": ["J2-33", "J2-41"], "morsure": ["J2-33", "J2-41"], "traiter": ["J2-33", "J2-41"] },
+    "criteres": { "coupe": ["J2-33", "J2-41"], "morsure": ["J2-41"], "traiter": ["J2-33", "J2-41"] },
     "regles": { "coupe": "murs.anneaux", "morsure": "rivales", "traiter": "actes" } },
   { "nom": "lampe", "neuves": ["curiosite"], "aides": ["garde"],
     "necessite": {

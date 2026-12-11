@@ -22,7 +22,7 @@
 // fonctions optimisées tôt (longues boucles, ou appelées à chaque tic).
 
 import { etape, ORGANISMES_MAX } from './monde.js';
-import { installerSol, effacerMucus, releverGisements } from './sol.js';
+import { installerSol, effacerMucus, releverGisements, revelerParExploratrices } from './sol.js';
 import { installerCorps } from './corps.js';
 import { installerPouls, battre } from './pouls.js';
 import { evaluerPointes } from './pointes.js';
@@ -161,6 +161,8 @@ export function installerRegles(monde, options = {}) {
 
 function etapeLieu(monde) {
   effetsDates(monde);
+  // décision 63 (b) du cahier du J3 : les gisements sansTache révélés par les exploratrices élues (sol.js)
+  revelerParExploratrices(monde);
   finirMercis(monde);
 }
 

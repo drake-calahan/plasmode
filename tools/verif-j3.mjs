@@ -32,7 +32,9 @@
 // Les quatre lieux de l'acte I sont livrés par le J2 (décision 93 du cahier du J2, J2-38 40 sur 40 au troisième contrôle
 // final), tant que leurs données n'ont pas changé depuis la tête de départ de j3 (b63cc08) : une refonte de La lampe par la
 // passe de conception (P0-2) les rouvre jusqu'à sa nouvelle mesure. Le retrait d'une clé de CLES_RETIREES (plafondActeI,
-// décision 58 : aucune partie ne change) n'est pas un changement de leurs données.
+// décision 58 : aucune partie ne change) n'est pas un changement de leurs données. Décision 62 (d) du J3 : un lieu de l'acte
+// I changé depuis b63cc08 est livré par sa relivraison, inscrite au registre docs/v2/j3/livraisons-acte1.json (J2-38 du
+// Scripté, graines 1 à 10, 10 sur 10, au commit joué, relevés présents, données inchangées depuis ce commit).
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -104,19 +106,46 @@ function manquesTache(lot, taches) {
   return raisons;
 }
 
+/** Le registre des relivraisons des lieux de l'acte I (décision 62 d du J3) : docs/v2/j3/livraisons-acte1.json, {} s'il manque. */
+export const FICHIER_LIVRAISONS = 'docs/v2/j3/livraisons-acte1.json';
+export function lireLivraisons() {
+  const u = new URL(`../${FICHIER_LIVRAISONS}`, import.meta.url);
+  return existsSync(u) ? JSON.parse(readFileSync(u, 'utf8')) : {};
+}
+
+/**
+ * Décision 62 (d) du J3 : un lieu de l'acte I dont les données ont changé depuis BASE_J3 est livré par sa relivraison
+ * (registre `livraisons` : { decision, commit, releves, j238: { parties, tenues } }) — relevés présents, commit ancêtre de la
+ * tête, données inchangées depuis ce commit, J2-38 (Scripté, graines 1 à 10) gagné 10 sur 10. Rend la liste des manques.
+ */
+function manquesActeI(lieu, { livraisons, existe, ancetre, lieuChange }) {
+  if (!lieuChange(lieu, BASE_J3)) return [];
+  const R = livraisons[lieu];
+  if (!R) return [`les données de ${lieu} ont changé depuis ${BASE_J3} (livraison du J2 rouverte)`];
+  const raisons = [], releves = R.releves ?? [];
+  if (!(R.j238 && R.j238.parties === 10 && R.j238.tenues === 10)) raisons.push(`relivraison de ${lieu} : J2-38 ${R.j238?.tenues ?? '—'} sur ${R.j238?.parties ?? '—'} (il faut 10 sur 10)`);
+  const absents = releves.filter(f => !existe(f));
+  if (!releves.length || absents.length) raisons.push(`relevé de la relivraison de ${lieu} absent : ${absents.join(', ') || '(aucun)'}`);
+  if (!R.commit || !ancetre(R.commit)) raisons.push(`commit de la relivraison de ${lieu} (${R.commit ?? '—'}) hors de la tête de j3`);
+  else if (lieuChange(lieu, R.commit)) raisons.push(`les données de ${lieu} ont changé depuis la relivraison (${R.commit})`);
+  return raisons;
+}
+
 /**
  * J3-110 : chaque lieu du plan est-il livré ? deps : registre (criteres.json lu), taches (lireTaches), existe(f),
  * ancetre(commit) (le commit est dans l'historique de la tête), lieuChange(lieu, depuis) (les données du lieu ont changé
- * depuis ce commit), executer(lieu, relevés) → { code, sortie } (l'outil du lieu, --verdict). Rend { ok, lieux, refus }.
+ * depuis ce commit), executer(lieu, relevés) → { code, sortie } (l'outil du lieu, --verdict), livraisons (le registre des
+ * relivraisons de l'acte I, lireLivraisons() par défaut). Rend { ok, lieux, refus }.
  */
 export function verifierPlan(plan, deps) {
   const { registre, taches = [], existe = f => existsSync(new URL(f, `file://${RACINE}`)), ancetre = estAncetre, lieuChange = lieuAChange, executer = verdictLieu } = deps;
+  const livraisons = deps.livraisons ?? lireLivraisons();
   const de = id => registre.criteres.find(c => c.id === id);
   const lieux = [...new Set(matrice(plan).map(c => c.lieu).filter(Boolean))], refus = [];
   for (const lieu of lieux) {
     const L = LIEUX_J3[lieu], raisons = [];
     if (L.acte === 1) {
-      if (lieuChange(lieu, BASE_J3)) raisons.push(`les données de ${lieu} ont changé depuis ${BASE_J3} (livraison du J2 rouverte)`);
+      raisons.push(...manquesActeI(lieu, { livraisons, existe, ancetre, lieuChange }));
     } else {
       const c = de(L.critere), releves = c?.releves ?? [];
       if (!c || c.etat !== 'passe' || !releves.length) raisons.push(`pas de relevé ${L.critere} passé au registre des critères`);

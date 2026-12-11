@@ -22,7 +22,10 @@
 //   pas diagonal fermé par un coin bloqué) des cellules du joueur au centre du gisement `gisement`, d0 la même au
 //   chargement (etatObjectif.d0, en unités de chanfrein) ; borné à [0 ; 1]. Victoire si ce gisement est tenu à une
 //   évaluation ; avec `apres` (décision 88 c : 4 200 à La lampe, la fin de la première lampe), à une évaluation du tic
-//   `apres` ou plus tard (tenu avant, l'avancement s'arrête à 999 millièmes).
+//   `apres` ou plus tard (tenu avant, l'avancement s'arrête à 999 millièmes). Avec `toucher` (décision 63 c du J3 : 6 à
+//   La lampe, le garde-manger F6), la victoire demande en plus que ce gisement ait été touché une fois au moins, à une
+//   évaluation, par une cellule du joueur reliée à un cœur non provisoire (etatObjectif.touche, 0 puis 1 ; tenu sans lui,
+//   999 millièmes) ; l'avancement reste celui de tenir.
 // - 5 ouvrage (place de référence) : 0,5 × min(1 ; pôles reliés/pôles) + 0,25·[Fragilité ≤ 0,5] + 0,25·[Longueur ≤ L*],
 //   pôles reliés = la mesure gisementsRelies du tableau de bord (structures/tableau.js), pôles = `n`, L* =
 //   longueurCible10/10 (monde.etatJ2.lieu) ; une mesure indéfinie (−1, ou avant la première passe) ne tient pas. Victoire
@@ -112,7 +115,7 @@ export function declarerObjectif(o) {
   if (o.n !== undefined) r.n = o.n;
   if (o.type === 'relie') { r.gisement = o.gisement; r.prelevements = o.prelevements.slice(); r.duree = o.duree; if (o.une === true) r.une = true; }
   else if (o.type === 'rivale') { r.souche = o.souche ?? 2; r.breche = o.breche ? { x0: o.breche.x0, y0: o.breche.y0, x1: o.breche.x1, y1: o.breche.y1 } : null; }
-  else if (o.type === 'tenir') { r.gisement = o.gisement; if (o.apres !== undefined) r.apres = o.apres; }
+  else if (o.type === 'tenir') { r.gisement = o.gisement; if (o.apres !== undefined) r.apres = o.apres; if (o.toucher !== undefined) r.toucher = o.toucher; }
   return r;
 }
 
@@ -127,7 +130,7 @@ export function preparerObjectif(monde, L) {
   const X = travail(monde), E = L.etatObjectif;
   if (o.type === 'relie') E.vu = -1;
   else if (o.type === 'rivale') { const az = organismeDeSouche(monde, o.souche); E.pic = az === null ? 0 : az.n; }
-  else if (o.type === 'tenir') E.d0 = distanceAuGisement(monde, 1, o.gisement + 1, 0);
+  else if (o.type === 'tenir') { E.d0 = distanceAuGisement(monde, 1, o.gisement + 1, 0); if (o.toucher !== undefined) E.touche = 0; }
   else if (o.type === 'ouvrage') {
     E.serie = 0;
     const l10 = monde.etatJ2 !== undefined ? monde.etatJ2.lieu.longueurCible10 : 35;
@@ -172,8 +175,12 @@ export function evaluerObjectif(monde, L, org) {
   } else if (t === 'tenir') {
     // (décision 88 c : avec `apres`, le flocon tenu ne gagne qu'à partir de ce tic ; tenu avant, l'avancement s'arrête à
     // 999 millièmes)
-    const tenu = monde.travail.lieuTenu[o.gisement + 1] !== 0;
-    if (tenu && (o.apres === undefined || tic >= o.apres)) { issue = 1; progres = 1000; }
+    // (décision 63 c : avec `toucher`, le fait « touché » — une cellule du joueur reliée à un cœur non provisoire sur le
+    // gisement `toucher`, compte de l'évaluation, monde.travail.lieuCompte — est gardé dans etatObjectif.touche et reste ;
+    // tenu sans lui, l'avancement s'arrête aussi à 999 millièmes)
+    if (o.toucher !== undefined && E.touche !== 1 && monde.travail.lieuCompte[o.toucher + 1] > 0) E.touche = 1;
+    const tenu = monde.travail.lieuTenu[o.gisement + 1] !== 0, touche = o.toucher === undefined || E.touche === 1;
+    if (tenu && touche && (o.apres === undefined || tic >= o.apres)) { issue = 1; progres = 1000; }
     else if (tenu) progres = 999;
     else progres = milliemesTenir(E.d0, distanceAuGisement(monde, org.id, o.gisement + 1, 0));
   } else if (t === 'ouvrage') {
@@ -522,7 +529,22 @@ function gisementsPerdus(monde, o, structure) {
 // une cellule de cœur de org (décision 87 a : le scalpel ne la prélève pas)
 function estCoeurDe(org, i) { const cs = org.etat.coeurs; for (let h = 0; h < cs.length; h++) if (cs[h].cellule === i) return true; return false; }
 
+// décision 64 (c) du J3, R1 (patch RENDRE=1 de essais/acte1-b) : un rendre dont la branche aval rapproche le corps du
+// gisement (d_avec < d_sans, distances du § 0 vues de o) est pénalisé de 0,25·(1 − d_avec/d_sans) (d_sans borné à LOIN)
 function estimerRelie(monde, L, ob, o, c, H) {
+  let pen = 0;
+  if (c && c.type === 'rendre') {
+    const nb = marquerBranche(monde, o, c.structure);
+    if (nb > 0) {
+      const G = monde.etat.gisements[ob.gisement + 1], ic = G.y * monde.L + G.x;
+      const dAvec = distanceA(monde, o, ic, 1, false), dSans = distanceA(monde, o, ic, 1, true);
+      effacerBranche(monde, nb);
+      if (dAvec < LOIN && dSans > dAvec) pen = 0.25 * (1 - dAvec / (dSans < LOIN ? dSans : LOIN));
+    }
+  }
+  return estimerRelieSans(monde, L, ob, o, c, H) - pen;
+}
+function estimerRelieSans(monde, L, ob, o, c, H) {
   const g = ob.gisement + 1, tic = monde.tic, th = tic + 60 * H;
   let tenu = tenuVivant(monde, o, g, false);
   // décision 91 (b), Choix : rendre — le gisement reste-t-il tenu sans la branche aval (comptée rendue dès maintenant) ?
@@ -641,8 +663,19 @@ function estimerCoupe(monde, az, c, rect, rev) {
   return { entaille, breche, otees };
 }
 
+// décision 63 (c) du J3, Choix de la tâche : l'expert apprend « toucher » — tant que le garde-manger n'est pas touché, la
+// moitié de l'estimation de tenir plus la moitié de l'avance vers le garde-manger (même formule, même d0), comptée
+// seulement s'il est révélé à o (gisementsReveles) ; touché, l'estimation de tenir
 function estimerTenir(monde, L, ob, o, c, H) {
-  const d0 = L.etatObjectif.d0, g = ob.gisement + 1, G = monde.etat.gisements[g];
+  const d0 = L.etatObjectif.d0, a = avancementTenir(d0, distanceEstimee(monde, o, ob.gisement + 1, c, H));
+  if (ob.toucher === undefined || L.etatObjectif.touche === 1) return a;
+  const g6 = ob.toucher + 1, R = monde.etat.gisementsReveles;
+  const a6 = ((R[g6] ?? 0) & (1 << (o - 1))) !== 0 ? avancementTenir(d0, distanceEstimee(monde, o, g6, c, H)) : 0;
+  return 0.5 * a + 0.5 * a6;
+}
+// la distance du § 0 vue de o au centre du gisement g dans H pouls, sous la commande c
+function distanceEstimee(monde, o, g, c, H) {
+  const G = monde.etat.gisements[g];
   // décision 91 (b), Choix : rendre — la distance des cellules de o hors de la branche aval
   const nb = c && c.type === 'rendre' ? marquerBranche(monde, o, c.structure) : 0;
   const d = distanceA(monde, o, G.y * monde.L + G.x, 1, nb > 0);
@@ -663,5 +696,5 @@ function estimerTenir(monde, L, ob, o, c, H) {
       dp = Math.max(dc, d - avance * PAS);
     }
   }
-  return avancementTenir(d0, dp);
+  return dp;
 }

@@ -1,4 +1,4 @@
-{ "nom": "lampe", "rang": 3, "refLieu": 300, "acte": 1, "largeur": 114, "hauteur": 114,
+{ "nom": "lampe", "rang": 3, "refLieu": 300, "acte": 1, "succession": true, "largeur": 114, "hauteur": 114,
   "murs": { "boiteRonde": { "cx": 57, "cy": 57, "rayon": 55 } },
   "depart": { "x": 57, "y": 14 }, "goutte": 40,
   "gisements": [
@@ -8,10 +8,10 @@
     { "numero": 3, "x": 57, "y": 80, "rayon": 2, "parCellule": 108, "richesse10": 20, "odorat": 6 },
     { "numero": 4, "x": 20, "y": 70, "rayon": 2, "parCellule": 7, "richesse10": 15, "odorat": 6 },
     { "numero": 5, "x": 94, "y": 40, "rayon": 2, "parCellule": 7, "richesse10": 15, "odorat": 6 },
-    { "numero": 6, "x": 10, "y": 43, "rayon": 2, "parCellule": 108, "richesse10": 20, "odorat": 6, "sansTache": true } ],
+    { "numero": 6, "x": 46, "y": 64, "rayon": 2, "parCellule": 108, "richesse10": 20, "odorat": 6, "sansTache": true } ],
   "notions": ["appel", "cran", "poussee", "coupe", "morsure", "traiter", "curiosite"], "aides": ["rendre", "garde"],
   "actes": ["devorer", "epargner"], "lentilles": ["flux", "solidite"], "rivales": [],
-  "fin": 7200, "objectif": { "type": "tenir", "gisement": 3, "apres": 4320 },
+  "fin": 7200, "objectif": { "type": "tenir", "gisement": 3, "apres": 4320, "toucher": 6 },
   "observateur": { "type": "laborantin", "plafond": 1, "seuilNiveau": 6,
                    "lampe": { "forme": "gisement", "gisement": 3, "rayon": 4, "duree": 720, "cicatrice": 600 } },
   "vigilanceDepart": 8, "curiositeDepart": 1, "zonesCachees": [], "longueurCible10": 35,
