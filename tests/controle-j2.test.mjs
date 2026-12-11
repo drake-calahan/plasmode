@@ -425,6 +425,15 @@ test('décision 91 a, J2-60 (ii) : Lame armée, un tracé qui ne croise aucune v
   assert.deepEqual(b.lances, []); sans(b, 'lame');
 });
 
+// Décision 92 (f), défaut 1 de contre-d91a : la mutation de signe de procheVivante (`d2 > r2` devenu `d2 < r2`) passait les
+// essais du fichier, car le tracé en x = 85 tombe hors de la boîte de recherche (R = ⌈1,5⌉ = 2 cellules). Un tracé en
+// x = 84 met Azur à 2 cellules : dans la boîte, au-delà de P.rayonCoupe (1,5) ; il ne lance aucune coupe.
+test('décision 92 (f), J2-60 (ii) : Lame armée, un tracé à 2 cellules d\'Azur (x = 84, dans la boîte de recherche, au-delà de P.rayonCoupe) ne lance aucune coupe', () => {
+  const b = ouvrir.lame(banc());
+  b.glisser(b.ecran(84, 57), b.ecran(84, 64));
+  assert.deepEqual(b.lances, []); sans(b, 'lame');
+});
+
 test('décision 90 (b) : Lame armée, le jeu du doigt est de 4 px (une coupe courte ouvre son fantôme) ; sans Lame, 10 px', () => {
   // un glisser de 7 px (sous 10, au-dessus de 4) à travers le Tronc, depuis le bas de la cellule (58, 51)
   const court = b => { const a = versEcran(b.camera, 58.5, 51.8); return [a, { x: a.x, y: a.y + 7 }]; };
