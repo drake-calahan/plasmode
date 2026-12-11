@@ -299,3 +299,162 @@ Aucun commit de T2 n'est « hors tâche ».
     (Scripté, graines 11 à 15 des trois lieux, et Curiosité 0 sur 20 graines à La lampe), soit 35 parties. Au run
     48811256206, environ 1 070 parties ont coûté 1,762 heure-cœur ; ces 35 parties coûteraient donc de l'ordre de
     0,1 heure-cœur.
+
+## 8. Corrections après contre-épreuve
+
+La contre-épreuve (docs/v2/j3/contre-t2.md, 5a7d33b) a rendu T2 « non tenu » pour un majeur, D1, et cinq mineurs, m1
+à m5. Chaque défaut a été rejoué sur 5a7d33b. Commits : essais d9e8be7 (vus en échec, commis seuls), code bb6ce9a. Les
+mesures de temps de cette section sont prises **sous charge** et ne font pas verdict.
+
+### 8.1 D1 (majeur) : verdictLampe refondu — corrigé
+
+**Reproduction.** Les 120 parties des graines 1 à 20 sont jouées au conteneur au code de 5a7d33b (`nice -n 19 node
+tools/verif-lampe.mjs --variante complet,sansParade,ruee --graines 1-20 --sortie a.jsonl`, puis la même commande avec
+`force0,prive,avance5400`, sortie b.jsonl). Les 100 parties que le run 48811256206 a jouées sont égales à la CI (issue,
+tic, empreinte de fin, F6 révélé, F6 tenu pendant la lampe : 100 égales, 0 différente ; avance5400 n'est pas jouée en
+CI). Puis `node tools/verif-lampe.mjs --verdict l.jsonl` rend :
+
+```
+code 1
+{"passe":false,"manques":["b","c"],"b":{"tenues":0,"n":20,"seuil":16,"revele":20,"medianeRevele":3389.5},
+ "c":{"tenues":12,"n":20,"seuil":18,"distMin":3.8},"f6Lampe":{"parties":20,"tenues":20}}
+```
+
+Le défaut est réel. Le seuil de (b) est déjà décidé : décision 2 du § 0.8 du cahier (« (b) F6 tenu pendant la première
+lampe dans au moins 50 % des parties du Scripté »). La décision 63 adopte S8S sur ces critères, avec « (b) 94 sur 100 »
+parmi ses valeurs mesurées, et la conception (§ 7, texte (f)) les écrit pour verif-lampe. Ni la décision 2 ni la
+décision 63 ne donnent de seuil à (c), et la décision 63 dit « le novice privé de Curiosité ne gagne plus La lampe :
+c'est voulu ».
+
+**Correction** (tools/verif-lampe.mjs, `verdictLampe`) :
+- (b) devient « le Scripté complet tient F6 au moins un tic pendant la première lampe (f6.lampe > 0) dans au moins la
+  moitié des graines », soit 10 sur 20. *Forme ancienne : « F6 tenu avant l'étape 4, 16 sur 20 » (décision 28 a du
+  J2).* Elle reste publiée sans seuil, sous `detail.b.avantEtape4`.
+- (c) sort de `tient` et des manques. Elle est publiée sans seuil (`detail.c.tenues`, `detail.c.distMin`). *Forme
+  ancienne : « aucune cellule du novice privé à 12 cellules ou moins de F6, 18 sur 20 ».*
+- `detail.f6Lampe` est gardé tel quel.
+- `prochainEssai` lit le verdict refondu. Les leviers de (b) (décisions 28 a, 29 et 76 du J2) jouent pour la ligne
+  refondue. Ses branches de (c) ne se déclenchent plus sur un verdict de l'outil. Elles restent pour un verdict de la
+  forme du J2, que portent les essais nommés des leviers : les retirer obligerait à renommer deux essais (point 1 du
+  § 8.4).
+
+**Après correction**, sur les mêmes 120 parties (relevé commis : docs/v2/j3/batteries/t2-corrections/lampe-1-20.jsonl),
+`node tools/verif-lampe.mjs --verdict docs/v2/j3/batteries/t2-corrections/lampe-1-20.jsonl` rend :
+
+```
+code 0
+{"passe":true,"tient":{"j233":true,"j215":true,"j238":true,"ruee":true,"avance5400":true,"a":true,"b":true},"manques":[],
+ "b":{"tenues":20,"n":20,"seuil":10,"avantEtape4":0,"revele":20,"medianeRevele":3389.5},"c":{"tenues":12,"n":20,"distMin":3.8},
+ "ruee":17,"a":20,"j215":"0.35494009612469063/0.002624957079275221"}
+```
+
+**Essais** (tests/verif-lampe.test.mjs, d9e8be7) :
+- « verdict : seuils de chaque ligne, aux bornes » est refondu, en citant ses formes anciennes de (b) et de (c). Il porte
+  la borne : 10 sur 20 passe, 9 sur 20 manque. Il vérifie aussi qu'un F6 tenu après l'étape 4 passe, qu'un F6 tenu avant
+  l'étape 4 mais jamais pendant la lampe manque, et que (c) est publiée sans seuil.
+- « verdict : les cinq lignes tiennent » : `tient` sans c. La ligne complet de l'essai fabriqué porte des tics tenus
+  pendant la lampe. La forme ancienne est citée.
+- Essai neuf : le verdict de l'outil sur les 120 parties relevées passe, avec (b) à 20 sur 20 et (c) publiée à 12 sur 20.
+- Essai neuf : `prochainEssai` sur un verdict refondu rend tenu, ou le levier 3 quand (b) manque. Un novice privé près
+  de F6 ne déclenche plus aucun levier.
+
+Sur 5a7d33b, ces quatre essais échouent : « 9 sur 20 », `["b","c"]` pour le relevé, le `tient` à huit clés. Le
+cinquième échec du commit d'essais est celui de m3 (§ 8.2).
+
+**Mutations** (copie de travail de bb6ce9a, une à la fois, fichier restauré et vérifié par `cmp` à la fin) :
+
+| Mutation | Essais qui échouent (tests/verif-lampe.test.mjs) |
+|---|---|
+| seuil de (b) à 9 | 3 (bornes, relevé, leviers sur verdict refondu) |
+| seuil de (b) à 11 | 2 (bornes, relevé) |
+| l'ancienne (b) remise (`f6Avant >= 16`) | 3 |
+| (c) remise dans `tient` (`loin >= 18`) | 4 |
+| parties sans tic tenu comptées (`>= 0`) | 3 (dont « décision 63 (S8S) : le verdict publie … ») |
+
+### 8.2 m3 : J3-110 recompte le relevé — corrigé ; la limite du code est écrite
+
+**Reproduction.** `manquesActeI` (tools/verif-j3.mjs, 5a7d33b) lit `R.j238`, l'existence des relevés et `lieuChange`.
+Il ne lit aucune ligne des relevés : le défaut est réel.
+
+**Correction.** `recompterJ238(lieu, lignes)` relit les lignes des relevés de la relivraison. Il prend le critère
+J2-38 et le lieu, et exige les graines 1 à 10, une fois chacune. Une partie tient si elle est gagnée, au tic 6 290 au
+Détour, avant 6 000 à Premier contact et à La lampe (la règle de J2-38 dans tools/arene-j2.mjs), et gagnée à Éveil
+(seuil du registre). Le compte recompté doit valoir 10 sur 10, en plus de celui du registre. Les relevés sont lus par
+`lireReleve`, une dépendance `lire` de `verifierPlan`.
+
+La seconde moitié du constat, le code changé après le commit relivré, n'est pas corrigée : elle est écrite comme limite
+dans le commentaire de `manquesActeI`. La décision 62 (d) ne rouvre une livraison que si les données du lieu changent
+(« tant que leurs données ne changent pas »). Refuser un changement de code serait une règle neuve, qui va au directeur
+(§ 8.4, point 3).
+
+**Essais** (tests/verif-j3.test.mjs, d9e8be7) :
+- Essai neuf « le compte de J2-38 de la relivraison est recompté sur les lignes de ses relevés, non cru du registre ».
+  Il échoue sur 5a7d33b.
+- L'essai de la décision 62 (d) reçoit un relevé fabriqué par `lire`. *Forme ancienne citée : les mêmes dépendances sans
+  `lire`.*
+
+`echo '{… J2-38 des quatre lieux, graines [1,10] …}' | node tools/verif-j3.mjs --batteries -` rend
+`{"ok":true,"refus":[]}` sur les vrais relevés.
+
+**Mutations** (une à la fois, chacune prise par l'essai neuf) : graines non contrôlées ; registre cru ; 6 000 accepté ;
+un autre tic accepté au Détour. Une mutation neutre, sur la condition d'Éveil, ne fait rien échouer, comme attendu.
+
+### 8.3 Les autres mineurs
+
+- **m1, `coeurSuccede` hors de la trame : au directeur.** Le constat est reproduit :
+  - `grep -rn coeurSuccede src/` ne le trouve que dans regle.js ;
+  - `EVENEMENTS` (trame-format.js) va de 1 à 37 ;
+  - trame.js l'écarte.
+
+  Donner un code est une décision : le § 3.2 du cahier réserve déjà les codes 38 à 58 aux événements de l'acte II (38
+  typeEnAttente … 58 piochePassee). Le code 38 que propose la contre-épreuve est donc pris. Proposition : un code 59
+  `coeurSuccede` (a1 = cœur, a2 = cellule), lu par le carnet de l'acte I ; ou bien l'événement reste hors trame, pour la
+  seule mesure, jusqu'au lot L6 (Trois cœurs).
+- **m2, la phrase de nécessité de la Curiosité à La lampe : au directeur.** Le constat est reproduit : notions.json porte
+  encore la phrase « Vigilance de départ 8 … et la lampe tombe. Au cran 0, non », avec `regles.curiosite:
+  "vigilanceDepart"`. Une phrase de nécessité et son chemin de règle passent par une décision (§ 6.2 de la partie 1).
+  Proposition : la phrase « Au cran 1, tes exploratrices élues voient le garde-manger sans tache (F6) à 16 cellules ; il
+  faut l'avoir touché pour gagner. Au cran 0, il ne se révèle jamais (décision 63 b et c) », avec `regles.curiosite:
+  "revelerParExploratrices"`. Mesures : force0, F6 jamais révélé 100 sur 100 et 100 parties perdues (run 48811256206) ;
+  20 sur 20 au conteneur.
+- **m4, trois refontes d'essais commises après le code : sans correction possible.** L'écart est réel et déjà déclaré
+  (§ 5, écart 2). Le récrire demanderait de réécrire l'historique de j3, et le push forcé y est interdit. Les essais de
+  cette reprise sont, eux, commis seuls et avant leur code (d9e8be7 avant bb6ce9a).
+- **m5, le carnet ne parle pas du garde-manger : au directeur.** Le constat est reproduit (`grep -n "lampe\."
+  src/interface/textes/acte1.js` : lampe.debut et lampe.gagne inchangés). La décision 63 (c) confie à la tâche le seul
+  « texte du but à l'écran », fait dans le bandeau. Les lignes du carnet sont des textes à relire avec le directeur
+  (point 5 du § 7). Proposition :
+  - lampe.debut : « Curiosité : tes exploratrices trouvent ce qui ne sent rien. Bouton Pouls. » ;
+  - lampe.gagne : « Elle a trouvé le garde-manger, puis tenu le grain riche. ».
+
+  Les deux phrases sont à soumettre au relevé du lexique avant d'être écrites.
+
+### 8.4 Au directeur (suite du § 7)
+
+1. **Les branches de (c) de `prochainEssai`.** Elles ne se déclenchent plus sur un verdict de l'outil. Elles sont
+   gardées, parce que deux essais nommés des leviers les portent par leur nom (« leviers : (c) → places de la région
+   ouest … », « leviers : (b) qui manque, seule ou avec J2-38 ou (c) … »). Les retirer demanderait de renommer ces
+   essais. Proposition : une décision qui retire le levier 3 pour (c), avec ses deux essais refondus et renommés.
+2. **Les leviers de (b) jouent pour la ligne refondue.** Tout levier joué (richesse, quantités, place de F6, durée de
+   la lampe) change les données de La lampe. Il rouvre donc sa livraison (décision 62 d) et passe par une décision.
+3. **m3, le code changé après une relivraison.** Faut-il que J3-110 rouvre aussi la livraison d'un lieu de l'acte I
+   quand le code joué change (src/logique/lieux/, politique du lieu) depuis le commit relivré ? Ce serait une règle
+   neuve. Aujourd'hui, elle refuserait la tête de j3, puisque 8eb2ab0 a changé regle.js après ffd8625. La contre-épreuve
+   a pourtant montré, par 150 rejeux, que rien ne diffère.
+4. **m1, m2 et m5** : les trois propositions du § 8.3.
+
+### 8.5 Vérifications d'ensemble
+
+- **npm test**, sur bb6ce9a plus le registre et ce rapport, sous charge : `nice -n 19 node --test --test-concurrency=2
+  "tests/**/*.test.mjs"` (la commande de `npm test`, deux fichiers à la fois). Résultat : `# tests 1546`, `# pass 1540`,
+  `# fail 6`, en 1 018 s. Il y a trois essais de plus qu'au premier passage (1 543) : le relevé de la variante livrée,
+  `prochainEssai` sur un verdict refondu, et le recompte de J3-110.
+- **Les six échecs** sont ceux de la dette nommée : 327, 328, 422, 424, 425 et 1459. Rejoués seuls, ils échouent
+  encore : tests/coupe.test.mjs, 2 sur 2 en échec ; emergence et tresor filtrés sur les quatre autres, 4 en échec.
+  Aucun intermittent R2.
+- **npm run verifier** : code 0, « vérification : 188 fichiers, syntaxe correcte ».
+- **verif-j3 --taches**, avec la ligne T2 mise à jour (dernier commit bb6ce9a) : une seule violation, celle de P0
+  (09a7fe2, d'avant T2). Attentes : P0-2, et T2, dont la seconde contre-épreuve est à faire. Aucun commit hors tâche.
+- **Dépense** : aucune CI. Les 120 parties au conteneur (deux processus sous `nice -n 19`) ont pris environ 5 minutes
+  d'horloge et 0,145 heure-cœur (somme des `secondes` des lignes), sous charge ; le npm test, 17 minutes. budget.md ne change pas : il ne compte que les runs de CI, et la contre-épreuve
+  n'y avait rien inscrit pour ses rejeux au conteneur.
