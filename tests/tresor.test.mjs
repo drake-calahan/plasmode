@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { avancer, matiere } from '../src/logique/monde.js';
 import { sceneDisqueNourri, sceneDeuxNutriments } from '../src/logique/scenes.js';
+import { CORPS_J2 } from './aides.mjs';
 import { lobeGras, depenser, PLAFONDS, plafondCoeur } from '../src/logique/coeur.js';
 import { MUTATIONS } from '../src/logique/transport.js';
 import { parametres } from '../src/logique/parametres.js';
@@ -165,7 +166,9 @@ test('J1-27 : la mutation ψ = res/(capR·m) dans le Lobe gras fait échouer le 
 const BASE_05807AB = { 1: [10.41, 346.74], 2: [1.16, 86.64], 3: [2.95, 201.47] };
 test('trésor : à deux nutriments, le cœur prélève chacun pour lui-même ; à 600 s, le trésor atteint au moins la base de non-régression prise à 05807ab (graines 1 à 3)', () => {
   for (const graine of [1, 2, 3]) {
-    const { monde, org, joueurs } = sceneDeuxNutriments({ graine });
+    // (refonte du lot C1 du jalon 3 : le corps du J2, CORPS_J2, celui de la base de 05807ab ; forme d'avant :
+    // sceneDeuxNutriments({ graine }), aux valeurs par défaut d'alors, les mêmes)
+    const { monde, org, joueurs } = sceneDeuxNutriments({ graine, surcharges: CORPS_J2 });
     for (let t = 0; t < 6000; t++) { for (const j of joueurs) j.tic(); avancer(monde); }
     // (le trésor de l'organisme : la somme de ses cœurs)
     const tresor = [0, 1].map(k => org.etat.coeurs.reduce((t, H) => t + H.tresor[k], 0)), base = BASE_05807AB[graine];

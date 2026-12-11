@@ -20,6 +20,17 @@ import { PC, PC_TAILLE } from './evolution/alleles.js';
 const JEU = new Float64Array(PC_TAILLE);
 
 /**
+ * La perte par seconde du nutriment k dans la cellule vivante i (le périssable hors tissu, J3-01 ; cahier du jalon 3,
+ * partie 1 § 2.1, Choix : un facteur par cellule) : celle de son organisme (org.P.perte[k], 0,0174 pour P), changée par
+ * le point d'appel tauxPerte (la Citerne, l'antibiotique) s'il n'est pas neutre. Lue par le transport (stock mobile et
+ * réserve) et par perirHorsTissu (chantier et trésor, perir.js).
+ */
+export function perteCellule(monde, k, i) {
+  const taux = monde.organismes[monde.proprio[i]].P.perte[k];
+  return monde.appels === null || estNeutre(monde, 'tauxPerte') ? taux : monde.appels.tauxPerte(monde, k, i, taux);
+}
+
+/**
  * Étape du tic : biomasse visée, résorption, autodigestion ; la concentration suit la capacité. Ce que chaque organisme a
  * brûlé est versé au compte du monde par numéro croissant (l'ordre de service ne change rien : corps.js, verserBrule).
  */

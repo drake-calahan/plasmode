@@ -42,6 +42,7 @@
 
 import { ordre, publier, rangerAnnonces, travailGarde } from './monde.js';
 import { verserBrule } from './corps.js';
+import { perirHorsTissu } from './perir.js';
 import { blocDe, nombreBlocsAxe } from './pointes.js';
 import { REGLAGE_CONTACT } from './contact.js';
 import { crediterTresor, lobeGras, evaluerRepu, plafondCoeur, COEUR_DETRESSE, COEUR_SORTIE } from './coeur.js';
@@ -244,6 +245,8 @@ function retenir(T, n, liste, chan, prov) {
 export function transporter(monde) {
   const orgs = ordre(monde), e0 = monde.evenements.length;
   for (let o = 0; o < orgs.length; o++) transporterOrganisme(monde, orgs[o]);
+  // le chantier et le trésor périssent après le transport de tous les organismes (J3-01 ; perir.js)
+  perirHorsTissu(monde);
   verserBrule(monde); rangerAnnonces(monde, e0);
 }
 
@@ -276,6 +279,9 @@ function transporterOrganisme(monde, org) {
   // (point d'appel facteurAbsorption du J2 : la lampe du laborantin coupe l'absorption, décision 88 a ; appelé seulement
   // s'il n'est pas neutre, comme facteurEntretien dans tissu.js)
   const fAbs = monde.appels === null || estNeutre(monde, 'facteurAbsorption') ? null : monde.appels.facteurAbsorption;
+  // (point d'appel tauxPerte du J3 : la perte de la cellule, Citerne et antibiotique, J3-01 ; appelé seulement s'il n'est
+  // pas neutre : sinon la perte de l'organisme, org.P.perte[k], pour toute cellule)
+  const fPerte = monde.appels === null || estNeutre(monde, 'tauxPerte') ? null : monde.appels.tauxPerte;
   const { ea, eb, eg, sg } = T, inverseLongueur = monde.inverseLongueur;
   if (T.identite.length < (id + 1) * 8 * K) { const t = new Float64Array(2 * (id + 1) * 8 * K); t.set(T.identite); T.identite = t; }
   const identite = T.identite, ecartB = E.bilan.ecart;
@@ -452,7 +458,7 @@ function transporterOrganisme(monde, org) {
     const solution = monde.solution[k], variation = monde.variation[k];
     const sol = monde.reserve[k], richesse = monde.richesse[k], gis = monde.gisement;
     const cap = P.capacite[k], capV = P.capaciteVeine[k], capR = P.capaciteReserve[k], Kh = P.demiSaturation[k];
-    const u0 = P.entretien[k], u1 = P.entretienVeine[k], comp = P.composition[k], pF = P.poidsFlux[k], perte = P.perte[k] * dt;
+    const u0 = P.entretien[k], u1 = P.entretienVeine[k], comp = P.composition[k], pF = P.poidsFlux[k], perteK = P.perte[k], perte = perteK * dt;
     const entretient = u0 > 0 || u1 > 0, phiC = P.phiCoeur[k], gC = P.prelevement[k];
     // le puits d'un cœur, gCoeur·(1 + pCoeur·w_c), est éteint quand il est repu de ce nutriment (repu et trésor à 0,9 du
     // plafond au moins : une dépense sous ce seuil le rallume au tic suivant) ; retenueLobe : la réserve d'une cellule du
@@ -655,10 +661,12 @@ function transporterOrganisme(monde, org) {
       // contenu mobile : le contenu provisoire, corrigé
       const ra = rac[a], Sa = cPro[ra] > 0 ? S[a] : C[a];
       let st = Sa * cFac[ra];
-      // le périssable : une part du stock mobile et de la réserve périt (brûle)
+      // le périssable : une part du stock mobile et de la réserve périt (brûle), après la correction du transport (J3-01 ;
+      // le chantier et le trésor périssent à la fin de transporter, perirHorsTissu) ; la perte de la cellule (tauxPerte)
       let perC = 0;
-      if (perte > 0) {
-        const ps = st > 0 ? perte * st : 0, pp = pv > 0 ? perte * pv : 0;
+      const pc = fPerte === null ? perte : fPerte(monde, k, i, perteK) * dt;
+      if (pc > 0) {
+        const ps = st > 0 ? pc * st : 0, pp = pv > 0 ? pc * pv : 0;
         st -= ps; brPerissable += ps + pp; prov[i] = pv - pp; perC = ps + pp;
       }
       // (la somme est faite pour toute cellule : faite dans la seule branche d'un corps délié, elle désoptimiserait la

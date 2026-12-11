@@ -294,6 +294,16 @@ function recalculer(av, monde, org) {
       if (ch > besoin) { r.chantier[k][i] = besoin; r.phi[k][i] += (ch - besoin) / (P.capacite[k] * mi + P.capaciteVeine[k] * av.vol[i]); }
     }
   }
+  // J3-01 (cahier du jalon 3, partie 1 § 2.1) : à la fin du transport, le chantier de chaque cellule et le trésor de
+  // chaque cœur périssent à la perte de l'organisme (perirHorsTissu, perir.js), comptés au périssable. (Forme d'avant :
+  // le recalcul s'arrêtait aux chantiers devenus inutiles, et le trésor n'avait que le prélèvement : rien ne périssait
+  // hors du stock mobile et de la réserve.)
+  for (let k = 0; k < K; k++) {
+    const pk = P.perte[k] * dt;
+    if (!(pk > 0)) continue;
+    for (let a = 0; a < n; a++) { const i = liste[a], c = r.chantier[k][i]; if (c > 0) { const q = pk * c; r.chantier[k][i] = c - q; r.lignes[k].perissable += q; } }
+    coeurs.forEach((H, h) => { const t = H.tresor[k] + r.tresor[h][k]; if (t > 0) { const q = pk * t; r.tresor[h][k] -= q; r.lignes[k].perissable += q; } });
+  }
   r.m = mN;
   return r;
 }

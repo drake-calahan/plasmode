@@ -8,6 +8,14 @@ import { poserGisement } from '../src/logique/sol.js';
 import { depenser, placerCoeur } from '../src/logique/coeur.js';
 import { semer, installerVisee, sceneReference, creerJoueurPrototype, creerJoueurIntentions, boiteRonde, GRAINS9 } from '../src/logique/scenes.js';
 
+/**
+ * Le corps du J2 à deux nutriments, pour les essais dont la propriété repose sur lui (refonte du lot C1 du jalon 3) :
+ * un tissu ordinaire qui contient 0,5 du second nutriment par unité de biomasse (construire exige les deux parts), et
+ * aucun nutriment périssable. Le J3 donne au tissu ordinaire [1,5 ; 0] (Divergence D-1 de la partie 1 du cahier du
+ * jalon 3) et fait périr P de 0,0174 par seconde (J3-01) : ces essais posent ces deux valeurs d'avant explicitement.
+ */
+export const CORPS_J2 = Object.freeze({ composition: [1.5, 0.5], perte: [0, 0] });
+
 /** Commande d'essai (en attendant les actes du joueur, hors de ce lot) : dépenser le trésor, qui valide ses arguments. */
 export function installerCommandesEssai(monde) {
   executeur(monde, 'essai.depenser', (m, c) => {

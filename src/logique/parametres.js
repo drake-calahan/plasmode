@@ -103,9 +103,19 @@ export const PAR_NUTRIMENT = {
   composition: [1.5, 0.5, 'matière/biomasse', 'matière de ce nutriment dans une unité de biomasse (construire en exige toutes les parts)'],
   prelevement: [8, 8, 'conductance', 'appétit du cœur (gCoeur) : il prend prelevement × (1 + modulationCoeur × onde du pouls sur sa cellule) × (phi − phiCoeur) par seconde, chaque nutriment pour lui-même, sauf quand il est repu de ce nutriment ; son trésor se remplit jusqu\'au plafond de l\'acte, le reste va aux réserves de son Lobe gras'],
   phiCoeur: [0.6, 0.6, 'concentration', 'le cœur ne prend que le surplus au-dessus de cette concentration'],
-  perte: [0, 0, '1/s', 'périssable : part du stock mobile et des réserves qui périt par seconde'],
+  perte: [0, 0.0174, '1/s', 'périssable : part du stock mobile, de la réserve, du chantier et du trésor qui périt par seconde, jamais du tissu (J3-01 : 0 pour S, 0,0174 pour P, soit 9,9 % par pouls de 60 tics ; 0 pour M, k = 2 : PERTE_PAR_K)'],
   poidsFlux: [1, 1, '-', 'poids du flux de ce nutriment dans le flux qui fait grossir les veines et dans l\'usage du tissu'],
 };
+
+/**
+ * Le périssable par nutriment (cahier du jalon 3, partie 1 § 2.1 ; J3-01) : S (k = 0) ne périt pas, P (k = 1) périt de
+ * 0,0174 par seconde, M (k = 2, acte III) ne périt pas. Il remplace la valeur « autres nutriments » de PAR_NUTRIMENT.perte.
+ * Sous une Citerne (organe, partie 3), la perte de P vaut perteCiterne (4,97 % par pouls) ; sous antibiotique (partie 4),
+ * perteAntibiotique (26,8 % par pouls) : la perte est un facteur par cellule (tissu.js, perteCellule ; point d'appel
+ * tauxPerte), posé par la règle qui l'installe.
+ */
+export const PERTE_PAR_K = Object.freeze([0, 0.0174, 0, 0]);
+export const PERISSABLE = Object.freeze({ perteCiterne: 0.0085, perteAntibiotique: 0.052 });
 
 /**
  * Bornes (comprises) et pas de paramètres du corps (0 : toute valeur ; 1 : un entier ; 1/8 : un multiple de 1/8 ; par
@@ -218,7 +228,7 @@ export function parametres(surcharges = {}, K = 1) {
   if (!(K >= 1 && K <= 4 && (K | 0) === K)) throw new RangeError('parametres : de 1 à 4 nutriments');
   const P = {};
   for (const nom of Object.keys(SCALAIRES)) P[nom] = SCALAIRES[nom][0];
-  for (const nom of Object.keys(PAR_NUTRIMENT)) { const [sucre, autre] = PAR_NUTRIMENT[nom]; P[nom] = Array.from({ length: K }, (_, k) => k === 0 ? sucre : autre); }
+  for (const nom of Object.keys(PAR_NUTRIMENT)) { const [sucre, autre] = PAR_NUTRIMENT[nom]; P[nom] = Array.from({ length: K }, (_, k) => nom === 'perte' ? PERTE_PAR_K[k] : k === 0 ? sucre : autre); }
   for (const nom of Object.keys(surcharges)) {
     const v = surcharges[nom];
     if (nom in SCALAIRES) {

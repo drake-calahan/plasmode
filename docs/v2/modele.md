@@ -429,8 +429,14 @@ s'assure que trois mutations la font échouer (interrupteurs `MUTATIONS` de tran
 l'épaississement crédité deux fois ; `debitOublie`, l'absorption non retirée du sol ; `phiEtoileDenominateur`,
 s = φ*⁺/(K½ + φ*⁺) ; 0 en jeu).
 
-**Le périssable** (si `perte` > 0) : `perte`·dt de la part positive du contenu mobile et de la réserve brûle
-(`cumul.perissable`). Enfin φ = contenu / C, recopié dans `phiFin` (que lisent les veines).
+**Le périssable** (si la perte de la cellule est > 0) : `perte`·dt de la part positive du contenu mobile et de la
+réserve brûle (`cumul.perissable`), après la correction ; la perte de la cellule est celle de l'organisme (`perte` : 0 pour
+S, 0,0174 par seconde pour P, soit 9,9 % par pouls, 0 pour M ; `PERTE_PAR_K`), changée cellule par cellule par le point
+d'appel `tauxPerte` (Citerne 0,0085, antibiotique 0,052 : `PERISSABLE` ; tissu.js, `perteCellule` ; J3-01, cahier du
+jalon 3, partie 1 § 2.1). Enfin φ = contenu / C, recopié dans `phiFin` (que lisent les veines). À la fin de `transporter`,
+après tous les organismes, `perirHorsTissu` (perir.js) fait périr de même le chantier de chaque cellule et le trésor de
+chaque cœur (à la perte de la cellule du cœur), au brûlé et à `cumul.perissable` (à `pertesDelie` aussi pour une
+cellule d'un corps délié) ; le tissu ne périt jamais.
 
 **Épaississement, satisfaction, chantiers.** Après tous les nutriments, cellule par cellule :
 
@@ -1296,7 +1302,7 @@ Par nutriment (un tableau de longueur K ; valeur du sucre, nutriment 0 ; valeur 
 | `composition` | 1,5 ; 0,5 | matière/biomasse | matière de ce nutriment dans une unité de biomasse (construire en exige toutes les parts) | non |
 | `prelevement` | 8 ; 8 | conductance | appétit du cœur (gCoeur) : il prend prelevement × (1 + modulationCoeur × onde du pouls sur sa cellule) × (phi − phiCoeur) par seconde, chaque nutriment pour lui-même, sauf quand il est repu de ce nutriment ; son trésor se remplit jusqu'au plafond de l'acte, le reste va aux réserves de son Lobe gras | non |
 | `phiCoeur` | 0,6 ; 0,6 | concentration | le cœur ne prend que le surplus au-dessus de cette concentration | non |
-| `perte` | 0 ; 0 | 1/s | périssable : part du stock mobile et des réserves qui périt par seconde | non |
+| `perte` | 0 ; 0,0174 | 1/s | périssable : part du stock mobile, de la réserve, du chantier et du trésor qui périt par seconde, jamais du tissu (J3-01 : 0 pour S, 0,0174 pour P, soit 9,9 % par pouls de 60 tics ; 0 pour M, k = 2 : PERTE_PAR_K) | non |
 | `poidsFlux` | 1 ; 1 | - | poids du flux de ce nutriment dans le flux qui fait grossir les veines et dans l'usage du tissu | non |
 
 Options des règles (communes à tous les organismes, `installerRegles(monde, options)`, gardées dans `monde.etat.regles`) :
