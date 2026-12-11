@@ -23,7 +23,7 @@ import {
   bouton as texteBouton, menaceScalpel, menaceLampe, menaceVigilance, decompteImmobilise, CAUSES, feuilleRivale as texteRivale,
   feuilleStructureAutre, feuilleEpingleRivale, feuilleTraiter, feuilleObservateur, apercuCran, apercuCuriosite, apercuGarde,
   verrouReglage, PIOCHE, ligneProfil, nomCarte, LOCUS_FANTOME, attenteCarte, FIN_ACTE, ligneAttenteFin, VEINE_EN_DECLIN,
-  OBJECTIFS_ABREGES,
+  OBJECTIFS_ABREGES, reversCarte, apercuCarte, CHIFFRES_CARTE, legendesPlanche, signeEntier,
 } from './textes/acte1.js';
 import { nomLieu } from './textes/campagne.js';
 import {
@@ -312,25 +312,78 @@ export function panneauPouls(vue, notions) {
   return { rangees };
 }
 
+/** (décision 92 d) Le dossier des planches A/B des cartes, relatif à la page (assets/pioche/<locus>-<allèle>-A.png et -B.png). */
+export const PLANCHES = 'assets/pioche/';
+// (décision 92 d) Les mesures d'une carte, en px : la marge (.cartePioche : padding 12px), le nom (16 px, sa ligne de 18 et
+// sa marge de 8), la ligne de texte (line-height 18px), l'écart entre deux blocs, [Fantôme 10 pouls] (48 px et sa marge de 8)
+const CARTE_MARGE = 12, CARTE_NOM = 26, CARTE_LIGNE = 18, CARTE_ECART = 6, CARTE_FANTOME = 8 + 48;
+// le nombre de lignes d'un texte dans `l` px (8 px par caractère et 8 de marge : largeurTexte de lentilles.js)
+const lignesTexte = (t, l) => Math.ceil((8 * [...String(t ?? '')].length + 8) / Math.max(1, l));
+// les chiffres d'arène de la carte (locus, allèle) dans la table `chiffres` (assets/pioche/chiffres.json), écrits ; null sans table
+function chiffresCarte(chiffres, locus, allele) {
+  const c = chiffres && chiffres[locus] && chiffres[locus][allele];
+  if (!c) return null;
+  return { entetes: [...CHIFFRES_CARTE.entetes], lignes: CHIFFRES_CARTE.lignes.map(([cle, nom]) => [nom, ...CHIFFRES_CARTE.temps.map(t => (c[t] ? signeEntier(c[t][cle]) : '—'))]) };
+}
+// le contenu d'une carte (sans sa place) : nom, revers, aperçu, chiffres, planche, fantôme
+function contenuCarte(p, k, planche, chiffres) {
+  const { locus, allele } = p.cartes[k];
+  return {
+    nom: nomCarte(locus, allele), revers: reversCarte(locus, allele) ?? '', apercu: apercuCarte(locus, p.apercus[2 * k], p.apercus[2 * k + 1]),
+    chiffres: chiffresCarte(chiffres, locus, allele), fantome: LOCUS_FANTOME.includes(locus),
+    planche: { a: `${PLANCHES}${locus}-${allele}-A.png`, b: `${PLANCHES}${locus}-${allele}-B.png`, montree: planche === 'B' ? 'B' : 'A', legendes: [...legendesPlanche(locus, allele)] },
+  };
+}
 /**
- * (J2, § 5.6) L'écran de la pioche : `{ titre, profil: [6 lignes], cartes: [{ k, nom, fantome, x, y, l, h }], focus,
- * prendre: { texte, actif }, fantome: texte, attente }` ; `etat` : celui du contrôle (focus, defilement).
+ * (décision 92 d, § 5.6) La place de la carte ouverte en grand : sous les deux étages du haut, au-dessus de [Prendre], la
+ * pleine largeur moins 16 px de chaque côté (8 au portrait).
  */
-export function piocheModele(vue, d, { focus = -1, defilement = 0 } = {}) {
+export function placeCarteGrande(d) {
+  const marge = d.portrait ? 8 : 16, y = 2 * ETAGE;
+  return { x: marge, y, l: d.largeur - 2 * marge, h: d.hauteur - ZONE_PRENDRE - y };
+}
+
+/**
+ * (J2, § 5.6) L'écran de la pioche : `{ titre, profil: [6 lignes], cartes: [{ k, nom, revers, apercu, chiffres, planche,
+ * vignette, fantome, x, y, l, h }], focus, grande: null | { k, place, cote, carte }, planche, prendre: { texte, actif },
+ * fantome: texte, fermer: texte, attente }` ; `etat` : celui du contrôle (focus, defilement, planche A ou B, grande) ;
+ * `chiffres` : la table des chiffres d'arène (assets/pioche/chiffres.json), lue par la page (décision 92 d).
+ */
+export function piocheModele(vue, d, { focus = -1, defilement = 0, planche = 'A', grande = false } = {}, chiffres = null) {
   const p = piocheDe(vue), m = marquesDe(vue);
-  const cartes = cartesPioche(d, p.nombre, defilement).map(c => ({ ...c, nom: nomCarte(p.cartes[c.k].locus, p.cartes[c.k].allele), fantome: LOCUS_FANTOME.includes(p.cartes[c.k].locus) }));
+  const cartes = cartesPioche(d, p.nombre, defilement).map(c => {
+    const k = contenuCarte(p, c.k, planche, chiffres), t = c.l - 2 * CARTE_MARGE;
+    // la vignette de la planche : ce qui reste de la carte sous ses textes, carrée, au plus la largeur du texte
+    const reste = c.h - 2 * CARTE_MARGE - CARTE_NOM - CARTE_LIGNE * (lignesTexte(k.revers, t) + lignesTexte(k.apercu, t)) - 2 * CARTE_ECART - (k.fantome ? CARTE_FANTOME : 0);
+    return { ...c, ...k, vignette: Math.max(0, Math.floor(Math.min(t, reste))) };
+  });
+  let g = null;
+  if (grande && focus >= 0 && focus < p.nombre) {
+    const place = placeCarteGrande(d), carte = contenuCarte(p, focus, planche, chiffres), t = place.l - 2 * CARTE_MARGE;
+    // les deux planches côte à côte (8 px entre elles), sous le nom, le revers, l'aperçu, les 4 lignes des chiffres et la
+    // ligne des légendes, au-dessus de [Fermer]
+    const reste = place.h - 2 * CARTE_MARGE - CARTE_NOM - CARTE_LIGNE * (lignesTexte(carte.revers, t) + lignesTexte(carte.apercu, t) + 4 + 1)
+      - 2 * CARTE_ECART - 8 - 8 - 48;
+    g = { k: focus, place, cote: Math.max(0, Math.floor(Math.min((t - 8) / 2, reste))), carte };
+  }
   return {
     // (le champ 33 porte s_c en fraction ; ligneProfil écrit des millièmes, comme la carte de fin : contre-épreuve du lot C2)
-    titre: PIOCHE.titre, profil: m.profil.map((v, k) => ligneProfil(k, Math.round(1000 * v))), cartes, focus,
+    titre: PIOCHE.titre, profil: m.profil.map((v, k) => ligneProfil(k, Math.round(1000 * v))), cartes, focus, grande: g, planche: planche === 'B' ? 'B' : 'A',
     prendre: { texte: texteBouton('prendre'), actif: p.etat === 1 && focus >= 0 && focus < p.nombre }, fantome: texteBouton('fantomeCarte'),
-    attente: p.attente ? attenteCarte() : null,
+    fermer: texteBouton('fermer'), attente: p.attente ? attenteCarte() : null,
   };
 }
 
-/** (J2, § 4.6) La carte « Fin de l'acte I » : sort d'Azur, profil des marques, l'allèle en attente et son prix ; [Rejouer l'acte]. */
+/**
+ * (J2, § 4.6) La carte « Fin de l'acte I » : sort d'Azur, profil des marques, l'allèle en attente, son prix et son revers
+ * (décision 92 d) ; [Rejouer l'acte].
+ */
 export function carteFinActeModele({ sort = 'sans', profil = [0, 0, 0, 0, 0, 0], locus = null, allele = null } = {}) {
   const lignes = [FIN_ACTE[sort] ?? FIN_ACTE.sans, profil.map((v, k) => ligneProfil(k, v)).join(' · ')];
-  if (Number.isInteger(locus) && Number.isInteger(allele)) lignes.push(ligneAttenteFin(locus, allele));
+  if (Number.isInteger(locus) && Number.isInteger(allele)) {
+    lignes.push(ligneAttenteFin(locus, allele));
+    const r = reversCarte(locus, allele); if (r) lignes.push(r);
+  }
   return { titre: FIN_ACTE.titre, lignes, bouton: { nom: 'rejouerActe', texte: texteBouton('rejouerActe') } };
 }
 // la phase de l'alternance à l'instant temps : un entier (un nombre à virgule passé à une fonction serait mis en boîte)
@@ -1137,7 +1190,7 @@ const AUCUNE_PUCE = Object.freeze([]);
  * que si leur trame (vue et tic) ou leur état change ; un redessin n'alloue alors rien (arbitrage du 08/12, J1-21). Sans
  * sortie, un modèle neuf, entièrement recalculé.
  */
-export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined }, sortie) {
+export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null }, sortie) {
   const garder = sortie !== undefined, m = garder ? sortie : nouveauModele(), t = travailHud(m), e = etat ?? {}, pause = !!e.pause;
   if (m.bandeau === undefined) Object.assign(m, nouveauModele());
   // (la phase calculée ici : temps, nombre à virgule, passé à une fonction que le compilateur n'insère pas, serait mis en boîte)
@@ -1165,7 +1218,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   F[0] = P.addition; F[1] = P.alterne; F[2] = P.tresor; F[3] = P.objectif; F[4] = m.carnet !== null ? m.carnet.place : P.carnet;
   F[5] = P.lentille; F[6] = P.temps; F[7] = P.plus; F[8] = P.moins;
   m.emergences = pucesEcranDans(vue, emergences, camera, m.emergences, t.reserveEmergences, etiquettes, F);
-  if (Array.isArray(notions)) modeleJ2(m, vue, e, d, notions, actes);
+  if (Array.isArray(notions)) modeleJ2(m, vue, e, d, notions, actes, chiffresPioche);
   return m;
 }
 
@@ -1173,14 +1226,14 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
 // (Lame armée), la feuille avec ses décisions (la feuille neuve d'une rivale, Traiter…), le panneau Pouls quand sa feuille
 // est ouverte, l'écran de la pioche quand elle est ouverte. Refaits à chaque image (Divergence au rapport du lot I : le
 // modèle gardé sans allocation du J1-21 ne couvre pas encore ces places).
-function modeleJ2(m, vue, e, d, notions, actes) {
+function modeleJ2(m, vue, e, d, notions, actes, chiffres) {
   immobilisesDans(vue, m.bandeau);
   m.menace = marqueurMenace(vue);
   m.boutons = { ...boutonsCoin(notions), lameArmee: !!e.lame };
   const options = actes === undefined ? { notions } : { notions, actes };
   m.feuille = e.feuille && e.feuille.genre !== 'pouls' ? feuilleDe(vue, e.feuille, options) : null;
   m.pouls = e.feuille && e.feuille.genre === 'pouls' ? panneauPouls(vue, notions) : null;
-  m.pioche = e.pioche ? piocheModele(vue, d, e.pioche) : null;
+  m.pioche = e.pioche ? piocheModele(vue, d, e.pioche, chiffres) : null;
   m.fantome = e.fantome ? { confirmer: texteBouton('confirmer') } : null;
 }
 

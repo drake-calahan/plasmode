@@ -130,6 +130,15 @@ function creerSerie(taille = 1 << 14) {
 
 // ---------------------------------------------------------------- la page
 
+// (J2, décision 92 d) les chiffres d'arène des cartes de la pioche (assets/pioche/chiffres.json, tools/pioche-cartes.mjs) :
+// des données hors de src/logique/, lues par l'écran comme les planches ; null s'ils manquent (les cartes s'écrivent sans)
+async function chargerChiffresPioche() {
+  try {
+    const r = await fetch(new URL('../../assets/pioche/chiffres.json', import.meta.url));
+    return r.ok ? await r.json() : null;
+  } catch { return null; }
+}
+
 // (J2) les données des quatre lieux de l'acte I
 async function chargerLieux() {
   const l = await Promise.all(LIEUX_ACTE_I.map(async nom => {
@@ -157,6 +166,7 @@ async function demarrer() {
   const ENTREES = !BANC || adresse.campagne || ROBOT || adresse.automate === 'ecran';
   const nomSource = J2 ? null : BANC ? (q.get('source') || 'eveil') : 'eveil';
   const lieux = J2 ? await chargerLieux() : null;
+  const chiffresPioche = J2 ? await chargerChiffresPioche() : null;
   const source = J2 ? null : await sourceDe(nomSource);
   const graine = Math.max(1, Math.floor(num('graine', nomSource === 'reference' ? 7 : 1)));
   const options = { graine };
@@ -282,7 +292,9 @@ async function demarrer() {
       continuer: () => { seance.continuer(); recharger('titre'); },
       rejouer: () => { const g = seance.graineSeule(); seance.rejouer(); recharger('jeu', g); },
       rejouerActe: () => { seance.rejouerActe(); enreg.effacer(); recharger('titre'); },
-      fantomeCarte: k => { controle.bouton('carte', k); seance.lancerFantomeCarte(k); },
+      // (décision 92 d) [Fantôme 10 pouls] met la carte au focus sans l'ouvrir en grand : sa barre et son résultat
+      // s'écrivent sur la petite carte
+      fantomeCarte: k => { controle.bouton('carte', k); controle.bouton('fermer'); seance.lancerFantomeCarte(k); },
       annulerFantomeCarte: () => seance.annulerFantomeCarte(),
       progression: () => (vue && vue.pioche ? progressionVue() : 0),
     },
@@ -496,7 +508,7 @@ async function demarrer() {
   const BANDEAU = ['addition', 'alterne', 'tresor', 'objectif', 'menace'];   // les places du bandeau, que la toile évite
   let dEvitee = null;
   const optionsEcranJ2 = { solidite: 0, carteResultat: null };   // repris d'un redessin à l'autre (contre-épreuve du lot C2)
-  const entreeHud = { vue: null, etat: null, ligne: null, temps: 0, vitesse: vitesseEcran, camera, disposition: null, emergences: null, etiquettes: [], notions, actes: notions ? actes : undefined };
+  const entreeHud = { vue: null, etat: null, ligne: null, temps: 0, vitesse: vitesseEcran, camera, disposition: null, emergences: null, etiquettes: [], notions, actes: notions ? actes : undefined, chiffresPioche };
 
   // la boucle
   peau.tic(adaptateur.remplir(vue), true); net = false;

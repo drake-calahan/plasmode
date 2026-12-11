@@ -141,7 +141,8 @@ export function creerControle({
 
   function fermerHaut() {
     if (!j2) return fermerHautJ1();
-    if (pioche) return false;
+    // (décision 92 d) la pioche : Échap (ou [Fermer]) referme la carte ouverte en grand ; rien d'autre ne se ferme d'elle
+    if (pioche) { if (!pioche.grande) return false; pioche.grande = false; return true; }
     if (loupe) loupe = null;
     else if (question) question = null;
     else if (fantome) annuler();
@@ -480,7 +481,7 @@ export function creerControle({
   let ticMerci = -1;
   function trameJ2(v) {
     if (v.pioche[PI_ETAT] === 1) {
-      if (!pioche) { pioche = { focus: -1, defilement: 0, nombre: v.pioche[PI_NOMBRE] }; lame = false; feuille = null; loupe = null; question = null; }
+      if (!pioche) { pioche = { focus: -1, defilement: 0, nombre: v.pioche[PI_NOMBRE], planche: 'A', grande: false }; lame = false; feuille = null; loupe = null; question = null; }
       else pioche.nombre = v.pioche[PI_NOMBRE];
       return;
     }
@@ -634,7 +635,12 @@ export function creerControle({
       }
       case 'carte':
         if (!pioche || !Number.isInteger(k) || k < 0 || k >= pioche.nombre) return false;
-        pioche.focus = k; choisirCarte({ focus: k });
+        pioche.focus = k; pioche.grande = true; choisirCarte({ focus: k });
+        return true;
+      case 'fermer': return pioche ? fermerHaut() : undefined;   // (décision 92 d) [Fermer] de la carte en grand
+      case 'planche':   // (décision 92 d, § 5.6) toucher la planche bascule A et B
+        if (!pioche) return false;
+        pioche.planche = pioche.planche === 'B' ? 'A' : 'B';
         return true;
       case 'prendre':
         if (!pioche || pioche.focus < 0) return false;

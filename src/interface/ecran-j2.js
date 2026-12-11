@@ -93,6 +93,10 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   piocheTitre.style.cssText = 'margin:8px 0 0;text-align:center;font-size:18px;font-weight:600';
   piocheProfil.style.cssText = 'text-align:center;margin:4px 12px;font-size:14px;opacity:0.85';
   const piocheCartes = creer('div', null, 'cartes', pioche);
+  // (décision 92 d) la carte ouverte en grand : nom, revers, aperçu, chiffres d'arène, planche A/B pleine largeur, [Fermer]
+  const grande = creer('div', 'carteGrande', 'pioche-grande', pioche);
+  grande.style.cssText = 'position:absolute;box-sizing:border-box;padding:12px;font-size:14px;line-height:18px;background:rgba(24,20,15,0.98);border:1px solid #ece5d0;border-radius:12px;overflow:hidden';
+  grande.hidden = true;
   const piocheBas = creer('div', null, 'pioche-bas', pioche);
   piocheBas.style.cssText = 'position:absolute;left:0;right:0;bottom:8px;text-align:center';
   const piocheAttente = creer('div', null, 'attente', piocheBas);
@@ -215,7 +219,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   // (contre-épreuve du lot C2) les clés des listes refaites (décisions, crans, cartes, profil, addition du fantôme) sont
   // des tableaux gardés d'un redessin à l'autre et comparés valeur à valeur : un redessin qui ne change rien n'alloue rien
   const AUCUNE = Object.freeze([]);
-  const cleDecisions = [], cleCrans = [], cleCartes = [], cleProfil = [], cleFantome = [];
+  const cleDecisions = [], cleCrans = [], cleCartes = [], cleProfil = [], cleFantome = [], cleGrande = [];
   const presentes = [], BOUTONS_AUCUN = Object.freeze({ pouls: false, lame: false, lameArmee: false }), ADDITION_LUE = Object.freeze([0, 1, 2, 3, 5, 6]);
   // une clé s'ouvre, reçoit ses valeurs une à une (poser : réécrite où elle diffère) et se ferme : vrai si elle a changé
   let nCle = 0;
@@ -296,7 +300,11 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       const prog = A.progression();
       ouvrir(cleCartes);
       poser(cleCartes, P.focus); poser(cleCartes, Math.round(prog * 50)); poser(cleCartes, carteResultat); poser(cleCartes, P.fantome);
-      for (const c of P.cartes) { poser(cleCartes, c.k); poser(cleCartes, c.x); poser(cleCartes, c.y); poser(cleCartes, c.l); poser(cleCartes, c.h); poser(cleCartes, c.nom); poser(cleCartes, !!c.fantome); }
+      poser(cleCartes, P.planche);
+      for (const c of P.cartes) {
+        poser(cleCartes, c.k); poser(cleCartes, c.x); poser(cleCartes, c.y); poser(cleCartes, c.l); poser(cleCartes, c.h); poser(cleCartes, c.nom); poser(cleCartes, !!c.fantome);
+        poser(cleCartes, c.revers); poser(cleCartes, c.apercu); poser(cleCartes, c.vignette);
+      }
       if (fermer(cleCartes)) {
         piocheCartes.replaceChildren(...P.cartes.map(c => {
           const e = bouton('cartePioche', 'carte', null, '', () => controle.bouton('carte', c.k));
@@ -304,6 +312,16 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
           e.style.left = px(c.x); e.style.top = px(c.y); e.style.width = px(c.l); e.style.height = px(c.h);
           if (P.focus === c.k) e.style.borderColor = '#ece5d0';
           const n = creer('div', null, null, e); n.textContent = c.nom; n.style.cssText = 'font-size:16px;font-weight:600;margin-bottom:8px';
+          // (décision 92 d) le revers écrit, l'aperçu analytique, la vignette de la planche (A ou B ; la toucher bascule)
+          if (c.revers) { const r = creer('div', null, 'revers', e); r.textContent = c.revers; r.style.marginBottom = '6px'; }
+          if (c.apercu) { const a = creer('div', null, 'apercu', e); a.textContent = c.apercu; a.style.cssText = 'margin-bottom:6px;color:#e8c890'; }
+          if (c.planche && c.vignette > 0) {
+            const v = creer('img', null, 'vignette', e), b = c.planche.montree === 'B';
+            v.setAttribute('src', b ? c.planche.b : c.planche.a); v.setAttribute('alt', c.planche.legendes[b ? 1 : 0]);
+            v.style.cssText = 'display:block;margin:0 auto;border-radius:6px;image-rendering:pixelated';
+            v.style.width = px(c.vignette); v.style.height = px(c.vignette);
+            v.addEventListener('click', ev => { if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation(); if (ev && typeof ev.preventDefault === 'function') ev.preventDefault(); controle.bouton('planche'); });
+          }
           if (c.fantome) {
             const f = bouton('action', 'fantomeCarte', e, P.fantome, () => A.fantomeCarte(c.k));
             f.style.cssText = 'display:block;width:100%;min-height:48px;margin-top:8px';
@@ -317,10 +335,50 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
           return e;
         }));
       }
+      // (décision 92 d) la carte ouverte en grand
+      const G = P.grande ?? null;
+      montrer(grande, !!G);
+      if (G) {
+        const C = G.carte;
+        ouvrir(cleGrande);
+        poser(cleGrande, G.k); poser(cleGrande, G.place.x); poser(cleGrande, G.place.y); poser(cleGrande, G.place.l); poser(cleGrande, G.place.h); poser(cleGrande, G.cote);
+        poser(cleGrande, C.nom); poser(cleGrande, C.revers); poser(cleGrande, C.apercu); poser(cleGrande, P.planche); poser(cleGrande, P.fermer);
+        if (C.chiffres) for (const l of C.chiffres.lignes) for (const v of l) poser(cleGrande, v);
+        if (fermer(cleGrande)) remplirGrande(G, C, P);
+      }
       prendre.disabled = !P.prendre.actif;
       montrer(piocheAttente, !!P.attente); texte(piocheAttente, P.attente);
     }
     if (vue && camera) dessiner(vue, camera, etat, solidite);
+  }
+
+  // (décision 92 d) Remplit la carte en grand `G` (piocheModele : place, cote, carte) : nom, revers, aperçu, la table des
+  // chiffres d'arène, la planche A/B (les deux corps côte à côte, la montrée cerclée ; la toucher bascule), [Fermer]
+  function remplirGrande(G, C, P) {
+    placer(grande, G.place);
+    const n = creer('div'); n.textContent = C.nom; n.style.cssText = 'font-size:16px;font-weight:600;margin-bottom:8px';
+    const r = creer('div'); r.textContent = C.revers; r.style.marginBottom = '6px';
+    const a = creer('div'); a.textContent = C.apercu; a.style.cssText = 'margin-bottom:6px;color:#e8c890';
+    const t = creer('table', null, 'chiffres'); t.style.cssText = 'border-collapse:collapse;margin-bottom:8px;font-size:14px;line-height:18px';
+    if (C.chiffres) {
+      for (const l of [C.chiffres.entetes, ...C.chiffres.lignes]) {
+        const tr = creer('tr', null, null, t);
+        l.forEach((v, j) => { const c = creer(j === 0 || l === C.chiffres.entetes ? 'th' : 'td', null, null, tr); c.textContent = v; c.style.cssText = `padding:0 10px 0 0;text-align:${j === 0 ? 'left' : 'right'};font-weight:${l === C.chiffres.entetes ? 600 : 400}`; });
+      }
+    }
+    const planche = creer('div', null, 'planche-grande');
+    planche.style.cssText = 'display:flex;gap:8px;justify-content:center;cursor:pointer';
+    planche.addEventListener('click', () => controle.bouton('planche'));
+    for (const [j, src] of [[0, C.planche.a], [1, C.planche.b]]) {
+      const f = creer('div', null, null, planche), i = creer('img', null, null, f), montree = (j === 1) === (P.planche === 'B');
+      i.setAttribute('src', src); i.setAttribute('alt', C.planche.legendes[j]); i.setAttribute('aria-pressed', String(montree));
+      i.style.cssText = `display:block;border-radius:6px;image-rendering:pixelated;box-sizing:border-box;border:2px solid ${montree ? '#ece5d0' : 'transparent'};opacity:${montree ? 1 : 0.55}`;
+      i.style.width = px(G.cote); i.style.height = px(G.cote);
+      const leg = creer('div', null, null, f); leg.textContent = C.planche.legendes[j]; leg.style.cssText = `text-align:center;font-weight:${montree ? 600 : 400}`;
+    }
+    const f = bouton('action', 'fermer', null, P.fermer, () => controle.bouton('fermer'));
+    f.setAttribute('data-role', 'fermer-grande'); f.style.cssText = 'display:block;margin:8px auto 0;min-width:120px;min-height:48px';
+    grande.replaceChildren(n, r, a, t, planche, f);
   }
 
   // ---------------------------------------------------------------- les cartes pleines
