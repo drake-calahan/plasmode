@@ -2,21 +2,30 @@
 # déclenchement à la demande et le cron ne voient que main : une batterie part d'une poussée sur une branche
 # batteries/j3-<lot>-<date>, partie de la tête de j3, qui ne porte de neuf que batteries/plan.json, et n'est jamais
 # fusionnée ; seuls le relevé et le verdict reviennent sur j3 (tools/releve-ci.mjs, par l'API REST).
-#   plan     : J3-110, tools/verif-j3.mjs --batteries refuse un lieu non livré (la tâche échoue, aucune tranche ne
-#              part) ; puis la matrice de la poussée (une case = un critère × lieu × automate × tranche de ≤ 25 graines).
+#   plan     : la branche n'ajoute à j3 que batteries/plan.json (tools/verif-j3.mjs --branche origin/j3) ; J3-110,
+#              tools/verif-j3.mjs --batteries refuse un lieu non livré (la tâche échoue, aucune tranche ne part) ; puis la
+#              matrice de la poussée (une case = un critère × lieu × automate × tranche de ≤ 25 graines).
 #   tranche  : une case par tâche, 4 processus (un par vCPU) sous nice -n 19 ; les lignes réécrites dans le journal
 #              (« @@ <case> », « @@ tache ») et déposées en artefact (5 jours).
 #   agreger  : les JSONL de toutes les tranches réunis par tools/arene.mjs --agreger (règle D13) ; chaque verdict
 #              réécrit dans le journal (« @@ verdict »).
 # Extension à 240 graines (D13) : une seconde poussée sur la même branche ajoute les tranches 101 à 240 des seules cases
-# dont l'intervalle de Wilson contient le seuil (« poussee » : 2). Aucune mesure de durée ici (D10) : le coût d'une
-# partie se mesure au conteneur (J3-82) ; la dépense se lit sur les durées des tâches données par l'API (J3-109).
+# dont l'intervalle de Wilson contient le seuil (« poussee » : 2). Le workflow ne lance aucun outil de mesure de temps
+# (ni l'outil de performance, ni relevé de charge, ni chronomètre du shell) : le coût d'une partie se mesure au conteneur (J3-82) ; la dépense se lit sur les
+# durées des tâches données par l'API (J3-109). Mais les lignes des parties portent le temps de calcul que l'outil
+# mesure par performance.now (« temps »), et les résumés leur somme (« tempsCalcul », « temps », « heures ») : le seuil 3
+# de J3-108 (« aucune mesure de temps n'est écrite par le workflow ») n'est donc pas tenu à la lettre, et sa lecture est
+# au directeur (docs/v2/j3/lot-k1.md, corrections après contre-épreuve, D2).
+# Chaque étape tourne sous `shell: bash` (bash --noprofile --norc -eo pipefail) : un échec dans un tube n'est pas masqué.
 name: Batteries J3
 on:
   push:
     branches: ['batteries/**']
 permissions:
   contents: read
+defaults:
+  run:
+    shell: bash
 jobs:
   plan:
     runs-on: ubuntu-latest
@@ -29,9 +38,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: node tools/verif-j3.mjs --branche origin/j3
       - run: node tools/verif-j3.mjs --batteries batteries/plan.json
       - id: p
-        run: echo "matrice=$(node tools/verif-j3.mjs --matrice batteries/plan.json)" >> "$GITHUB_OUTPUT"
+        run: |
+          m=$(node tools/verif-j3.mjs --matrice batteries/plan.json)
+          echo "matrice=$m" >> "$GITHUB_OUTPUT"
   tranche:
     needs: plan
     runs-on: ubuntu-latest

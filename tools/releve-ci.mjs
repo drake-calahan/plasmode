@@ -109,11 +109,22 @@ const cleLigne = l => [l.critere, l.lieu, l.variante ?? l.automate, l.forme, l.g
 
 /**
  * J3-108 : les lignes de la CI contre celles du conteneur, partie par partie (même critère, lieu, variante, graine),
- * égales hors temps de calcul (issue, tic de fin, empreinte et toute autre mesure). Rend { egales, ecarts }.
+ * égales hors temps de calcul (issue, tic de fin, empreinte et toute autre mesure). Une partie présente deux fois d'un
+ * côté est un écart (`double` : « ci » ou « conteneur ») : sinon 50 lignes contre 25 passaient pour 25 égales. Rend
+ * { egales, ecarts }.
  */
 export function comparerLignes(ci, conteneur) {
-  const a = new Map(ci.map(l => [cleLigne(l), l])), b = new Map(conteneur.map(l => [cleLigne(l), l]));
   const ecarts = [];
+  const indexer = (lignes, cote) => {
+    const m = new Map();
+    for (const l of lignes) {
+      const k = cleLigne(l);
+      if (m.has(k)) ecarts.push({ graine: l.graine, double: cote });
+      else m.set(k, l);
+    }
+    return m;
+  };
+  const a = indexer(ci, 'ci'), b = indexer(conteneur, 'conteneur');
   let egales = 0;
   for (const [k, l] of a) {
     if (!b.has(k)) { ecarts.push({ graine: l.graine, manque: 'conteneur' }); continue; }

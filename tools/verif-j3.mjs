@@ -3,6 +3,8 @@
 //   node tools/verif-j3.mjs --batteries <plan.json|->     J3-110 : chaque lieu du plan est livré ; sinon code 1 et la
 //                                                          tâche `plan` de batteries-j3.yml échoue (aucune tranche ne part)
 //   node tools/verif-j3.mjs --matrice <plan.json>          la matrice des tranches de la poussée (une ligne JSON)
+//   node tools/verif-j3.mjs --branche <base>               la branche de batteries n'ajoute à <base> (origin/j3 dans la
+//                                                          tâche plan) que batteries/plan.json (partie 5 § 7.2) ; sinon code 1
 //   node tools/verif-j3.mjs --verdict <lieu> [relevés…]    la livraison d'un lieu par son outil (tools/verif-<lieu>.mjs
 //                                                          --verdict sur les relevés donnés, ou sur ceux du registre)
 //   node tools/verif-j3.mjs --taches [--final] [--base b63cc08]   J3-111 : l'historique de j3 contre docs/v2/j3/taches.md
@@ -11,7 +13,8 @@
 //   node tools/verif-j3.mjs --criteres-md                  réécrit docs/v2/j3/criteres.md depuis docs/v2/j3/criteres.json
 //
 // Le plan des batteries (batteries/plan.json, seul fichier neuf d'une branche batteries/**) : { lot, poussee?, cases: [{
-// critere, lieu?, variante?, automate?, outil?, profil?, forme?, graines: [a, b], poussee? }] } ; une case vaut une
+// critere, lieu, variante?, automate?, outil?, profil?, forme?, graines: [a, b], poussee? }] } ; chaque case nomme son lieu
+// (partie 5 § 7.2 : « critère, lieu, automate, tranche de graines »), sans quoi elle échapperait à J3-110 ; une case vaut une
 // tranche d'au plus 25 graines ; au plus 250 cases par poussée (Choix de la partie 5 § 7.2 ; la limite de GitHub Actions
 // est de 256 tâches par matrice). Une seconde poussée sur la même branche (extension à 240 graines, D13) ajoute ses cases
 // avec `poussee: 2` et passe `poussee` du plan à 2 : la matrice ne porte que les cases de la poussée en cours.
@@ -66,7 +69,8 @@ export function lirePlan(texte) {
   const poussee = p.poussee ?? 1, vues = new Set();
   for (const c of p.cases) {
     if (typeof c.critere !== 'string' || !/^J[123]-[0-9]{1,3}[a-z]?$/.test(c.critere)) throw new Error(`plan : critère ${JSON.stringify(c.critere)} (attendu J1-n, J2-n ou J3-n)`);
-    if (c.lieu !== undefined && !LIEUX_J3[c.lieu]) throw new Error(`plan : lieu inconnu ${c.lieu} (${Object.keys(LIEUX_J3).join(', ')})`);
+    if (c.lieu === undefined || c.lieu === null || c.lieu === '') throw new Error(`plan : case ${c.critere} sans lieu : chaque case nomme son lieu (partie 5 § 7.2), que J3-110 vérifie`);
+    if (!LIEUX_J3[c.lieu]) throw new Error(`plan : lieu inconnu ${c.lieu} (${Object.keys(LIEUX_J3).join(', ')})`);
     if (c.outil !== undefined && !OUTILS[c.outil]) throw new Error(`plan : outil ${c.outil} inconnu`);
     const g = c.graines;
     if (!Array.isArray(g) || g.length !== 2 || !Number.isInteger(g[0]) || !Number.isInteger(g[1]) || g[0] < 1 || g[1] < g[0]) throw new Error(`plan : graines ${JSON.stringify(g)} de ${c.critere}`);
@@ -131,6 +135,28 @@ export function verifierPlan(plan, deps) {
   return { ok: refus.length === 0, lieux, refus };
 }
 
+/** Le seul fichier neuf d'une branche de batteries (partie 5 § 7.2 : « et rien d'autre de neuf »). */
+export const PLAN_BATTERIES = 'batteries/plan.json';
+
+/**
+ * La branche de batteries contre j3 : `fichiers` est la liste des fichiers que la branche change depuis sa base
+ * (`git diff --name-only --no-renames <base>...HEAD`, ajouts, changements et retraits). Elle doit être exactement
+ * batteries/plan.json : le code joué en CI est alors celui d'une tête de j3. Rend { ok, fichiers, refus }.
+ */
+export function verifierBranche(fichiers) {
+  const refus = [], autres = fichiers.filter(f => f !== PLAN_BATTERIES);
+  if (!fichiers.includes(PLAN_BATTERIES)) refus.push(`${PLAN_BATTERIES} absent des fichiers neufs de la branche`);
+  if (autres.length) refus.push(`la branche change d'autres fichiers que ${PLAN_BATTERIES} : ${autres.join(', ')}`);
+  return { ok: refus.length === 0, fichiers: [...fichiers], refus };
+}
+
+/** Les fichiers que HEAD change depuis sa base commune avec `base` ; lève une erreur si git échoue (base inconnue). */
+export function fichiersDepuis(base, depot = RACINE) {
+  const r = git(['diff', '--name-only', '--no-renames', `${base}...HEAD`], depot);
+  if (r.status !== 0) throw new Error(`git diff ${base}...HEAD : ${r.stderr.trim()}`);
+  return r.stdout.split('\n').map(x => x.trim()).filter(Boolean);
+}
+
 // ------------------------------------------------------------------------------------- --verdict d'un lieu
 
 /** L'outil d'un lieu sur ses relevés : `node tools/verif-<lieu>.mjs --verdict <relevés>` ; rend { code, sortie }. */
@@ -187,7 +213,8 @@ const toucheCode = c => c.fichiers.some(f => !f.startsWith('docs/') && !f.starts
  *   - chaque commit de code est dans l'intervalle [premier, dernier] d'une tâche ;
  *   - dans une tâche, un commit qui n'ajoute que des essais précède le premier commit qui touche son code ;
  *   - chaque tâche a sa contre-épreuve (même lot, codes de la tâche, agent autre, verdict « tenu »), inscrite (commit de
- *     la contre-épreuve) avant le premier commit de la tâche suivante qui a des commits ;
+ *     la contre-épreuve) après le dernier commit de la tâche et avant le premier commit de la tâche suivante qui a des
+ *     commits ;
  *   - aucun commit de fusion.
  * Une tâche sans contre-épreuve et sans tâche suivante (ou sans commit sur j3 : essais sur une branche essais/**) est en
  * attente ; au contrôle final (`final`), une attente est un manquement. Rend { ok, violations, attentes }.
@@ -222,6 +249,7 @@ export function verifierTaches(taches, commits, { final = false } = {}) {
     }
     const pc = pos(bonne.premier);
     if (pc < 0) { (t.p0 >= 0 && suivante ? violations : attentes).push({ regle: 'contre-épreuve', tache: nom, detail: 'contre-épreuve sans commit dans l\'historique' }); return; }
+    if (t.p1 >= 0 && pc <= t.p1) violations.push({ regle: 'contre-épreuve prématurée', tache: nom, detail: `contre-épreuve ${commits[pc].hash.slice(0, 7)} avant le dernier commit de ${nom} (${commits[t.p1].hash.slice(0, 7)})` });
     if (suivante && pc > suivante.p0) violations.push({ regle: 'contre-épreuve tardive', tache: nom, detail: `contre-épreuve ${commits[pc].hash.slice(0, 7)} après le premier commit de ${suivante.codes.join(', ')} (${commits[suivante.p0].hash.slice(0, 7)})` });
   });
   const ok = violations.length === 0 && (!final || attentes.length === 0);
@@ -292,6 +320,13 @@ function principal() {
     const r = verifierPlan(plan, { registre: lireRegistre(), taches: lireRegistreTaches() });
     console.log(JSON.stringify({ lot: plan.lot, poussee: plan.poussee, cases: matrice(plan).length, lieux: r.lieux, ok: r.ok, refus: r.refus }));
     for (const x of r.refus) console.error(`lieu non livré : ${x.lieu} : ${x.raisons.join(' ; ')}`);
+    process.exitCode = r.ok ? 0 : 1;
+  } else if (a.includes('--branche')) {
+    const base = val('--branche');
+    let r;
+    try { r = { base, ...verifierBranche(fichiersDepuis(base)) }; } catch (e) { r = { base, ok: false, fichiers: [], refus: [e.message] }; }
+    console.log(JSON.stringify(r));
+    for (const x of r.refus) console.error(`branche refusée : ${x}`);
     process.exitCode = r.ok ? 0 : 1;
   } else if (a.includes('--matrice')) {
     console.log(JSON.stringify(matrice(lirePlan(lireF(val('--matrice'))))));

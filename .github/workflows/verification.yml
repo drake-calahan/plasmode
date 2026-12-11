@@ -13,7 +13,11 @@ jobs:
   verifier:
     runs-on: ubuntu-latest
     steps:
+      # tout l'historique : J3-111 (tools/verif-j3.mjs --taches, tests/verif-j3.test.mjs) lit git log depuis b63cc08 ;
+      # un clone à un seul commit faisait échouer l'essai « J3-111 : l'historique se lit par git log » (run 48762577538)
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
