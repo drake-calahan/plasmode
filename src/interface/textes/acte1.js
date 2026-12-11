@@ -280,12 +280,14 @@ export const LIGNES_ACTE_I = gele([
   ligne('contact.devore', 'aparte', 'Elle a tout pris de la bleue.'),
   ligne('contact.epargne', 'aparte', "Elle s'est arrêtée au bord du cœur bleu."),
   ligne('contact.perdu', 'aparte', 'La bleue tient toujours sa part de la boîte.'),
-  ligne('lampe.debut', 'conseil', 'Curiosité : tu vois plus loin, et lui te voit mieux. Bouton Pouls.'),
+  // (décision 68 c du J3 ; avant, « Curiosité : tu vois plus loin, et lui te voit mieux. Bouton Pouls. »)
+  ligne('lampe.debut', 'conseil', 'Curiosité : tes cellules en quête trouvent ce qui ne sent rien. Bouton Pouls.'),
   ligne('lampe.annonce.aparte', 'aparte', 'Je règle la lampe sur le grain riche.'),
   ligne('lampe.annonce.conseil', 'conseil', "Lampe à la fin de la ronde sur le grain marqué : elle y brûle tout sauf les cœurs pendant 12 pouls, puis y laisse une cicatrice 10 pouls."),
   ligne('lampe.intervention', 'aparte', 'La lampe chauffe le grain. Tout ce qui y pousse brûle.'),
   ligne('lampe.finLampe', 'conseil', 'Garde Faible : ton cœur garde moins, tes pointes reçoivent plus. Bouton Pouls.'),
-  ligne('lampe.gagne', 'aparte', "Elle a atteint le grain d'en face."),
+  // (décision 68 c du J3 ; avant, « Elle a atteint le grain d'en face. »)
+  ligne('lampe.gagne', 'aparte', 'Elle a trouvé le garde-manger, puis tenu le grain riche.'),
   ligne('lampe.perdu', 'aparte', "Elle n'a pas traversé la boîte."),
 ]);
 /** Le nom d'un Tronc en sursis (une puce, J2-58). */
