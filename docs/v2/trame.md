@@ -142,6 +142,7 @@ lieu de 114 × 114 (N = 12 996), et 695 220 octets à Éveil (N = 10 816). B = 9
 | epargne | 35 | org épargné | par | — |
 | contactNoue | 36 | org | autre org | — |
 | merciLeve | 37 | cœur | org | — |
+| coeurSuccede | 59 | cœur (rang) | cellule | org (décision 68 a du J3 : la succession d'un cœur provisoire, décision 63 e ; les codes 38 à 58 sont ceux de l'acte II) |
 
 Les organismes sont numérotés de 1 à 4, les cœurs par leur rang dans coeurs[] (de 0 à 3), et les gisements par leur
 numéro dans le lieu (F0 = 0), qui vaut le numéro du monde moins 1 (§ 4.2).

@@ -226,6 +226,8 @@ function coderJ2(E, e, T) {
     case 'epargne': ranger(E, T, e.org | 0, e.par | 0, 0); break;
     case 'contactNoue': ranger(E, T, e.org | 0, e.autre | 0, 0); break;
     case 'merciLeve': ranger(E, T, e.coeur | 0, e.org | 0, 0); break;
+    // décision 68 (a) du J3 : a1 le cœur (rang dans coeurs[]), a2 la cellule ; a3 l'organisme, comme coeurProvisoire
+    case 'coeurSuccede': ranger(E, T, e.coeur | 0, e.cellule | 0, e.org | 0); break;
     default: break;
   }
 }

@@ -238,6 +238,9 @@ export const EVENEMENTS = Object.freeze({
   // J2 (cahier du jalon 2, § 3.6)
   coeurAMerci: 22, sortAnnonce: 23, annonce: 24, intervention: 25, marque: 26, piocheOuverte: 27, telegraphe: 28, poussee: 29,
   retracte: 30, entaille: 31, expression: 32, humeur: 33, devore: 34, epargne: 35, contactNoue: 36, merciLeve: 37,
+  // J3 : décision 68 (a) du cahier du jalon 3, la succession d'un cœur provisoire (décision 63 e) ; les codes 38 à 58 sont
+  // ceux de l'acte II (§ 3.2), donnés par leurs lots
+  coeurSuccede: 59,
 });
 /** Refus : la commande refusée (a1). */
 export const COMMANDES = Object.freeze({
