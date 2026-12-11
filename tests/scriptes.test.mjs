@@ -1,0 +1,592 @@
+// Lot L, tâche 5 (cahier du jalon 2, § 7.7 ; § 4.3, § 4.4, § 4.5 ; § 0.7, décisions 25 et 26 a ; J2-52) : les Scriptés
+// du Détour, de Premier contact et de La lampe.
+// - Chaque étape de chaque Scripté, sur des trames fabriquées (tests/aides/fabrique-trame.mjs) : la décision attendue à
+//   l'événement vu (tic 0, Appel atteint, cœur repu, Boucle, Délié, Veine en déclin, Pont d'Azur, cicatrice, voisine du
+//   cœur d'Azur, merci, annonce de lampe, fin de la lampe, pioche), et rien hors du tic 0 et des fins de pouls.
+// - La lampe : l'option `avance` (0 : l'étape 4 au tic 0 à la place du second Appel, sans Appel sur F5, Curiosité laissée
+//   à 1 ; 5 400 : l'étape 4 sur la trame du tic 5 399, et sans jeton libre son Appel remplace l'épingle la plus ancienne)
+//   et l'option `curiosite` ; à l'étape 2, F6 compris s'il est révélé, avec son départage.
+// - Aucun état neuf : une politique ne change pas la trame qu'elle lit ; sa mémoire est hors du monde.
+// - Sur la graine 1 de chaque lieu (partie réelle) : décisions au tic 0 et aux fins de pouls seulement ; au tic 0, les
+//   Appels aux centres des taches que la trame montre ; J2-52 : la vue lue par le Scripté est enveloppée d'un relevé, et
+//   chaque champ lu au tic t figure dans observer(vue, écran) de ce tic.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { fabriquerTrame } from './aides/fabrique-trame.mjs';
+import { creerLecteur, VIDE } from '../src/interface/lecteur-trame.js';
+import { distancesCorps } from '../src/interface/vue-ecran.js';
+import { observer } from '../src/interface/observer.js';
+import { politiqueDetour, creerMemoireDetour } from '../src/interface/automates/politique-detour.js';
+import { politiqueContact, creerMemoireContact } from '../src/interface/automates/politique-contact.js';
+import { politiqueLampe, creerMemoireLampe } from '../src/interface/automates/politique-lampe.js';
+import { jouerScripte } from '../tools/automates/scriptes.mjs';
+
+const W = 60, H = 60, N = W * H;
+// Le propriétaire : bord en murs, `joueur` (liste de [x, y]) à 1, `autres` (liste de [x, y, org]).
+function proprio(joueur, autres = [], murs = []) {
+  const p = new Uint8Array(N);
+  for (let x = 0; x < W; x++) { p[x] = 255; p[(H - 1) * W + x] = 255; }
+  for (let y = 0; y < H; y++) { p[y * W] = 255; p[y * W + W - 1] = 255; }
+  for (const [x, y] of joueur) p[y * W + x] = 1;
+  for (const [x, y, o] of autres) p[y * W + x] = o;
+  for (const [x, y] of murs) p[y * W + x] = 255;
+  return p;
+}
+const disque = (cx, cy, r) => { const l = []; for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r) l.push([x, y]); return l; };
+const CORPS = disque(30, 30, 2);
+const lecteur = creerLecteur();
+// La décision d'une politique sur la trame décrite par `d` (le corps CORPS par défaut) : les commandes rendues, copiées.
+function decider(politique, memoire, d) {
+  const t = fabriquerTrame({ W, H, proprio: proprio(CORPS), ...d });
+  const vue = lecteur.lire(t), distances = distancesCorps(vue, new Int32Array(N)), sortie = [];
+  const avant = new Uint8Array(t).slice();
+  const n = politique(vue, distances, sortie, memoire);
+  assert.equal(n, sortie.length);
+  assert.ok(new Uint8Array(t).every((v, i) => v === avant[i]), 'la politique ne change pas la trame qu\'elle lit');
+  return sortie.map(c => ({ ...c }));
+}
+const TACHES = [
+  { numero: 1, cx: 20, cy: 30, classe: 'moyenne' }, { numero: 2, cx: 50, cy: 30, classe: 'moyenne' },
+  { numero: 3, cx: 30, cy: 52, classe: 'riche' }, { numero: 4, cx: 30, cy: 8, classe: 'petite' }, { numero: 5, cx: 44, cy: 18, classe: 'petite' },
+];
+const appel = (x, y, typeAppel) => ({ type: 'appeler', x, y, typeAppel });
+
+// ---------------------------------------------------------------- Le détour (§ 4.3)
+
+test('Scripté du Détour, étape 1 : au tic 0, Appel d\'étendue à la tache moyenne la plus proche puis à la tache riche ; rien hors du tic 0 et des fins de pouls', () => {
+  const m = creerMemoireDetour();
+  assert.deepEqual(decider(politiqueDetour, m, { tic: 0, taches: TACHES }), [appel(20, 30, 'etendue'), appel(30, 52, 'etendue')]);
+  for (const tic of [1, 30, 58, 60, 118]) assert.deepEqual(decider(politiqueDetour, m, { tic, taches: TACHES, jetons: { libres: 2 } }), [], `tic ${tic}`);
+  // fin de pouls sans événement : rien
+  assert.deepEqual(decider(politiqueDetour, m, { tic: 59, taches: TACHES, epingles: [{ numero: 1, x: 20, y: 30, type: 2 }, { numero: 2, x: 30, y: 52, type: 2 }], jetons: { libres: 0 } }), []);
+});
+
+test('Scripté du Détour, étape 2 : le jeton revenu va au gisement révélé non tenu le plus riche, sinon à la tache la plus riche non atteinte', () => {
+  const ep = [{ numero: 1, x: 20, y: 30, type: 2 }, { numero: 2, x: 30, y: 52, type: 2 }];
+  const m = creerMemoireDetour();
+  decider(politiqueDetour, m, { tic: 0, taches: TACHES });
+  decider(politiqueDetour, m, { tic: 59, taches: TACHES, epingles: ep, jetons: { libres: 0 } });
+  // l'épingle 1 est atteinte : F1 révélé (moyen, non tenu) et F5 révélé (petit) : F1 ; F0 tenu n'est pas candidat
+  const gis = [{ numero: 0, x: 30, y: 30, reste: 299, tenu: 1 }, { numero: 1, x: 20, y: 31, reste: 700, resteInitial: 715 }, { numero: 5, x: 44, y: 18, reste: 91 }];
+  assert.deepEqual(decider(politiqueDetour, m, { tic: 119, taches: TACHES.filter(t => t.numero !== 1 && t.numero !== 5), gisements: gis, epingles: [ep[1]], jetons: { libres: 1 } }),
+    [appel(20, 31, 'gisement')]);
+  // un Appel posé puis atteint entre deux décisions compte aussi (il n'a laissé ni épingle ni cible en attente)
+  const gis2 = [{ numero: 0, x: 30, y: 30, reste: 299, tenu: 1 }, { numero: 1, x: 20, y: 31, reste: 700, resteInitial: 715, tenu: 1 }];
+  assert.deepEqual(decider(politiqueDetour, m, { tic: 179, taches: TACHES.filter(t => t.numero !== 1), gisements: gis2, epingles: [ep[1]], jetons: { libres: 1 } }),
+    [appel(50, 30, 'etendue')], 'sans gisement candidat : la tache la plus riche non épinglée (F3 est épinglée : la moyenne F2)');
+  // aucune épingle disparue, un jeton libre : rien (le jeton n'est pas « revenu »)
+  assert.deepEqual(decider(politiqueDetour, m, { tic: 239, taches: TACHES.filter(t => t.numero !== 1), gisements: gis2, epingles: [ep[1], { numero: 3, x: 50, y: 30, type: 2 }], jetons: { libres: 1 } }), []);
+});
+
+test('Scripté du Détour, étapes 3 et 4 : cœur repu et jeton libre, pousser sur l\'épingle la plus proche de la tache riche ; première Boucle, le Franc, une fois', () => {
+  const m = creerMemoireDetour();
+  decider(politiqueDetour, m, { tic: 0, taches: TACHES });
+  const ep = [{ numero: 4, x: 22, y: 30, type: 1 }, { numero: 5, x: 31, y: 50, type: 1 }];
+  const coeur = repu => [{ x: 30, y: 30, repu }];
+  assert.deepEqual(decider(politiqueDetour, m, { tic: 59, epingles: ep, jetons: { libres: 0 }, coeurs: coeur(0) }), []);
+  // repu sans jeton libre : rien ; puis un jeton se libère, toujours repu : la Poussée
+  assert.deepEqual(decider(politiqueDetour, m, { tic: 119, epingles: ep, jetons: { libres: 0 }, coeurs: coeur(1) }), []);
+  assert.deepEqual(decider(politiqueDetour, m, { tic: 179, epingles: ep, jetons: { libres: 1, verrous: [{ fin: -1 }] }, coeurs: coeur(1) }), [{ type: 'pousser', epingle: 5 }]);
+  assert.deepEqual(decider(politiqueDetour, m, { tic: 239, epingles: ep, jetons: { libres: 1, verrous: [{ fin: -1 }] }, coeurs: coeur(1) }), [], 'une Poussée par passage à repu');
+  const boucle = [{ numero: 9, t: 'boucle', c: 'anneau', x: 40, y: 40, longueur: 12 }];
+  assert.deepEqual(decider(politiqueDetour, m, { tic: 299, epingles: ep, jetons: { libres: 0 }, structures: boucle }), [{ type: 'regler', parametre: 'cran', valeur: 2 }]);
+  assert.deepEqual(decider(politiqueDetour, m, { tic: 359, epingles: ep, jetons: { libres: 0 }, structures: boucle }), []);
+});
+
+test('Scripté du Détour, étapes 5 et 6 : intervention avec Délié, F1 rappelé s\'il n\'est plus tenu ; Veine en déclin d\'au moins 8 cellules rendue, une fois', () => {
+  const m = creerMemoireDetour();
+  decider(politiqueDetour, m, { tic: 0, taches: TACHES });
+  const f1 = tenu => [{ numero: 1, x: 20, y: 31, reste: 500, resteInitial: 715, tenu }];
+  // les deux épingles du tic 0 restent montrées : aucun Appel atteint, seul le Délié décide
+  const ep = [{ numero: 1, x: 20, y: 30, type: 2 }, { numero: 2, x: 30, y: 52, type: 2 }];
+  assert.deepEqual(decider(politiqueDetour, m, { tic: 59, gisements: f1(0), epingles: ep, jetons: { libres: 1, verrous: [{ fin: -1 }] } }), []);
+  assert.deepEqual(decider(politiqueDetour, m, { tic: 119, gisements: f1(0), epingles: ep, delie: { n: 1, x: 11 }, jetons: { libres: 1, verrous: [{ fin: -1 }] } }), [appel(20, 31, 'gisement')]);
+  assert.deepEqual(decider(politiqueDetour, m, { tic: 179, gisements: f1(0), epingles: [...ep, { numero: 3, x: 20, y: 31, type: 1 }], delie: { n: 1, x: 0 }, jetons: { libres: 1, verrous: [{ fin: -1 }] } }), [], 'au passage de n à au moins 1 seulement');
+  const m2 = creerMemoireDetour();
+  decider(politiqueDetour, m2, { tic: 0, taches: TACHES });
+  assert.deepEqual(decider(politiqueDetour, m2, { tic: 59, gisements: f1(1), epingles: ep, delie: { n: 2, x: 5 }, jetons: { libres: 1, verrous: [{ fin: -1 }] } }), [], 'F1 tenu : rien');
+  const declin = l => [{ numero: 12, t: 'declin', x: 25, y: 30, longueur: l }];
+  assert.deepEqual(decider(politiqueDetour, m2, { tic: 119, epingles: ep, structures: declin(7) }), []);
+  assert.deepEqual(decider(politiqueDetour, m2, { tic: 179, epingles: ep, structures: declin(8) }), [{ type: 'rendre', structure: 12 }]);
+  assert.deepEqual(decider(politiqueDetour, m2, { tic: 239, epingles: ep, structures: declin(9) }), []);
+});
+
+// ---------------------------------------------------------------- Le détour, décision 87 (d) : la parade du second chemin
+
+const ix = (x, y) => y * W + x;
+const ligne = (x, y0, y1) => { const l = []; for (let y = y0; y <= y1; y++) l.push([x, y]); return l; };
+// le cœur en (30, 15) au centre d'un disque, F3 en (30, 45) sous un disque ; `pont` : les cellules qui les relient
+const F3D = { numero: 3, x: 30, y: 45, reste: 1000, resteInitial: 1404 };
+const sceneParade = (pont, plus = {}) => ({ proprio: proprio([...disque(30, 15, 2), ...disque(30, 45, 2), ...pont]), coeurs: [{ x: 30, y: 15 }], gisements: [F3D], jetons: { libres: 1 }, ...plus });
+const memoireEnCours = () => { const m = creerMemoireDetour(); m.debut = true; return m; };
+const zoneScalpel = (tic, z, etat = 0) => [[1, tic - 1800, tic, tic, 1, z[1] % W, (z[1] / W) | 0, 3, z[0], z[1], z[2], etat]];
+
+test('Scripté du Détour, décision 87 (d), étape 2 : pas d\'Appel vers une tache petite ; étape 2 bis : F3 révélé, non tenu, son centre hors du corps et sans épingle à 3 cellules, Appel de gisement', () => {
+  const ep = [{ numero: 1, x: 20, y: 30, type: 2 }, { numero: 2, x: 30, y: 52, type: 2 }];
+  const m = creerMemoireDetour();
+  decider(politiqueDetour, m, { tic: 0, taches: TACHES });
+  decider(politiqueDetour, m, { tic: 59, taches: TACHES, epingles: ep, jetons: { libres: 0 } });
+  // l'épingle 1 atteinte, plus de gisement candidat, seules les taches petites restent : rien
+  assert.deepEqual(decider(politiqueDetour, m, { tic: 119, taches: TACHES.filter(t => t.classe === 'petite'), epingles: [ep[1]], jetons: { libres: 1 } }), []);
+  const f3 = (tenu = 0) => [{ numero: 3, x: 30, y: 52, reste: 1000, resteInitial: 1404, tenu }];
+  assert.deepEqual(decider(politiqueDetour, memoireEnCours(), { tic: 179, gisements: f3() }), [appel(30, 52, 'gisement')]);
+  assert.deepEqual(decider(politiqueDetour, memoireEnCours(), { tic: 179, gisements: f3(), epingles: [{ numero: 7, x: 31, y: 51, type: 1 }] }), [], 'une épingle à 3 cellules');
+  assert.deepEqual(decider(politiqueDetour, memoireEnCours(), { tic: 179, gisements: f3(1) }), [], 'F3 tenu');
+  assert.deepEqual(decider(politiqueDetour, memoireEnCours(), { tic: 179, gisements: f3(), proprio: proprio([...CORPS, [30, 52]]) }), [], 'son centre dans le corps');
+});
+
+test('Scripté du Détour, décision 87 (d), étape 2 ter : doubler une zone annoncée qui délierait F3 (anneau autour de son centre, le moins entouré de murs) ; rien si un second chemin la double ; dans les 300 derniers tics, la zone s\'élargit d\'une cellule, les cœurs gardés', () => {
+  const z = [ix(30, 29), ix(30, 30), ix(30, 31)];
+  // un seul chemin : le premier point, sur l'anneau d² de 30 à 42 autour de (30, 30), d'indice le plus petit à murs égaux
+  assert.deepEqual(decider(politiqueDetour, memoireEnCours(), sceneParade(ligne(30, 18, 42), { tic: 1859, j2: { annonces: zoneScalpel(3599, z) } })), [appel(28, 24, 'etendue')]);
+  // un second chemin par x 36 : la zone ne délie rien
+  const second = [[33, 15], [34, 15], [35, 15], ...ligne(36, 15, 45), [33, 45], [34, 45], [35, 45]];
+  assert.deepEqual(decider(politiqueDetour, memoireEnCours(), sceneParade([...ligne(30, 18, 42), ...second], { tic: 1859, j2: { annonces: zoneScalpel(3599, z) } })), []);
+  // un chemin de deux cellules de large : la zone seule ne délie rien ; élargie (240 tics avant l'effet), elle le coupe
+  const large = [...ligne(30, 18, 42), ...ligne(31, 18, 42)];
+  assert.deepEqual(decider(politiqueDetour, memoireEnCours(), sceneParade(large, { tic: 1859, j2: { annonces: zoneScalpel(3599, z) } })), []);
+  assert.deepEqual(decider(politiqueDetour, memoireEnCours(), sceneParade(large, { tic: 3359, j2: { annonces: zoneScalpel(3599, z) } })).map(c => c.type), ['appeler']);
+  // la cellule du cœur dans la zone élargie : gardée, ses voisines aussi (rien ne délie F3 par elle)
+  const zc = [ix(10, 10), ix(30, 15), ix(11, 10)];
+  assert.deepEqual(decider(politiqueDetour, memoireEnCours(), sceneParade(large, { tic: 3359, j2: { annonces: zoneScalpel(3599, zc) } })), []);
+});
+
+test('Scripté du Détour, décision 87 (d), étape 2 ter : réparer — F3 couvert mais non relié, premier point sur l\'anneau, puis la cellule libre du segment de la plus courte paire la plus proche de son milieu ; sans jeton libre, l\'épingle la plus ancienne est remplacée', () => {
+  const m = memoireEnCours();
+  assert.deepEqual(decider(politiqueDetour, m, sceneParade([], { tic: 3659 })), [appel(28, 24, 'etendue')]);
+  // le point atteint (la cellule est au joueur) : le milieu du segment (30, 17)–(30, 43)
+  assert.deepEqual(decider(politiqueDetour, m, sceneParade([[28, 24]], { tic: 3719 })), [appel(30, 30, 'etendue')]);
+  // sans jeton : remplacer l'épingle la plus ancienne (le point (30, 30) non atteint, 300 tics passés)
+  const ep = [{ numero: 5, x: 30, y: 30, type: 1, t0: 3720 }, { numero: 4, x: 50, y: 50, type: 1, t0: 100 }];
+  assert.deepEqual(decider(politiqueDetour, m, sceneParade([[28, 24]], { tic: 4079, epingles: ep, jetons: { libres: 0 } })), [{ type: 'remplacer', epingle: 4, x: 30, y: 30 }]);
+});
+
+test('Scripté du Détour, décision 87 (d) : un jeton gardé pour la parade dans les 900 tics qui suivent une coupe ; pas de Rendre sous la menace du scalpel', () => {
+  const ep = [{ numero: 1, x: 20, y: 30, type: 2 }, { numero: 2, x: 30, y: 52, type: 2 }];
+  const f1 = [{ numero: 1, x: 20, y: 31, reste: 700, resteInitial: 715 }];
+  const coupe = tic => [[1, tic - 1800, tic, tic, 1, 30, 30, 3, -1, -1, -1, 2]];
+  const suite = (annonces, tic) => {
+    const m = creerMemoireDetour();
+    decider(politiqueDetour, m, { tic: 0, taches: TACHES });
+    decider(politiqueDetour, m, { tic: 59, taches: TACHES, epingles: ep, jetons: { libres: 0 } });
+    return decider(politiqueDetour, m, { tic, gisements: f1, epingles: [ep[1]], jetons: { libres: 1 }, j2: { annonces } });
+  };
+  assert.deepEqual(suite(coupe(3599), 3659), [], 'le jeton revenu est gardé');
+  assert.deepEqual(suite(coupe(3599), 4559), [appel(20, 31, 'gisement')], '960 tics après la coupe : rendu à l\'étape 2');
+  const declin = [{ numero: 12, t: 'declin', x: 25, y: 30, longueur: 9 }];
+  const m = creerMemoireDetour();
+  decider(politiqueDetour, m, { tic: 0, taches: TACHES });
+  assert.deepEqual(decider(politiqueDetour, m, { tic: 1859, epingles: ep, structures: declin, j2: { annonces: zoneScalpel(3599, [-1, ix(10, 10), -1]) } }), [], 'annonce en attente');
+  assert.deepEqual(decider(politiqueDetour, m, { tic: 4559, epingles: ep, structures: declin, j2: { annonces: zoneScalpel(3599, [-1, ix(10, 10), -1], 2) } }), [{ type: 'rendre', structure: 12 }], 'la menace passée');
+});
+
+// ---------------------------------------------------------------- Premier contact (§ 4.4)
+
+const COEUR_A = { x: 45, y: 30 };
+const AZUR = disque(45, 30, 2).map(([x, y]) => [x, y, 2]);
+test('Scripté de Premier contact, étapes 1 à 3 : au tic 0, F1 puis F2 ; le jeton revenu va à F2 s\'il n\'est pas tenu ; un télégraphe de Morsure ne change rien', () => {
+  const m = creerMemoireContact({ coeurAzur: COEUR_A });
+  assert.deepEqual(decider(politiqueContact, m, { tic: 0, taches: TACHES }), [appel(20, 30, 'etendue'), appel(30, 52, 'etendue')]);
+  const ep = [{ numero: 1, x: 20, y: 30, type: 2 }, { numero: 2, x: 30, y: 52, type: 2 }];
+  assert.deepEqual(decider(politiqueContact, m, { tic: 59, epingles: ep, jetons: { libres: 0 } }), []);
+  // télégraphe d'une Morsure d'Azur sur le joueur : rien
+  assert.deepEqual(decider(politiqueContact, m, { tic: 119, epingles: ep, jetons: { libres: 0 }, j2: { intentionsAutres: [[2, 4, 31, 30, 1, 180]] } }), []);
+  // l'épingle 2 atteinte, F2 révélé non tenu : Appel de gisement sur F2
+  assert.deepEqual(decider(politiqueContact, m, { tic: 179, epingles: [ep[0]], gisements: [{ numero: 2, x: 30, y: 53, reste: 1404 }], jetons: { libres: 1 } }), [appel(30, 53, 'gisement')]);
+  // atteinte, F2 tenu : le jeton reste libre
+  assert.deepEqual(decider(politiqueContact, m, { tic: 239, epingles: [], gisements: [{ numero: 2, x: 30, y: 53, reste: 1300, tenu: 1 }], jetons: { libres: 2 } }), []);
+});
+
+test('Scripté de Premier contact, étape 4 : un Pont d\'Azur à 2 cellules du corps ou dans son territoire, coupé en travers à sa puce ; le coup suivant dès qu\'un jeton est libre, tant que le pont tient', () => {
+  const m = creerMemoireContact({ coeurAzur: COEUR_A });
+  decider(politiqueContact, m, { tic: 0, taches: TACHES });
+  const corps = [...CORPS, [33, 30], [34, 30]];
+  const pont = (x, y) => [[2, 7, 3, x, y, 2 * 6, 0, 1000, 0, 20]];   // org 2, identité 7, type pont (t 3), puce, normale (0, 1)
+  const autres = [...AZUR, [36, 30, 2], [37, 30, 2], [38, 30, 2], [39, 30, 2], [40, 30, 2], [41, 30, 2], [42, 30, 2]];
+  const d = (tic, x, y, libres, extra = {}) => ({ tic, proprio: proprio(corps, autres), jetons: { libres }, j2: { structuresAutres: pont(x, y), ...extra } });
+  assert.deepEqual(decider(politiqueContact, m, d(59, 36, 30, 1)), [{ type: 'couper', x0: 36, y0: 28, x1: 36, y1: 32, cible: 2 }]);
+  assert.deepEqual(decider(politiqueContact, m, d(119, 36, 30, 0)), [], 'sans jeton libre : rien');
+  assert.deepEqual(decider(politiqueContact, m, d(179, 36, 30, 1)), [{ type: 'couper', x0: 36, y0: 28, x1: 36, y1: 32, cible: 2 }], 'le coup suivant');
+  // un pont loin du corps : rien ; le même dans son territoire : coupé
+  const m2 = creerMemoireContact({ coeurAzur: COEUR_A });
+  decider(politiqueContact, m2, { tic: 0, taches: TACHES });
+  assert.deepEqual(decider(politiqueContact, m2, d(59, 40, 30, 1)), []);
+  assert.deepEqual(decider(politiqueContact, m2, d(119, 40, 30, 1, { territoire: (x, y) => (x === 40 && y === 30 ? 1 : 0) })), [{ type: 'couper', x0: 40, y0: 28, x1: 40, y1: 32, cible: 2 }]);
+});
+
+test('décision 75 (a), Scripté de Premier contact, étape 4 : une cellule d\'Azur visible dans la brèche (option breche), un bout de la coupe à 2 cellules du corps : couper en travers de la brèche (son côté court, par son centre, prolongé d\'une cellule), quelle que soit la classe du lien ; le coup suivant tant qu\'Azur y a une cellule ; le lien tombé ouvre l\'étape 5', () => {
+  const breche = { x0: 33, y0: 29, x1: 37, y1: 31 };
+  const m = creerMemoireContact({ coeurAzur: COEUR_A, breche });
+  decider(politiqueContact, m, { tic: 0, taches: TACHES });
+  const corps = [...CORPS, [33, 30], [34, 30], [35, 30]];
+  const lien = [[36, 30, 2], [37, 30, 2], [38, 30, 2], [39, 30, 2], [40, 30, 2], [41, 30, 2], [42, 30, 2]];
+  const coupe = { type: 'couper', x0: 35, y0: 28, x1: 35, y1: 32, cible: 2 };
+  // aucune structure au champ 32 (le lien est un Tronc ou n'est pas classé) : la brèche est coupée quand même
+  assert.deepEqual(decider(politiqueContact, m, { tic: 59, proprio: proprio(corps, [...AZUR, ...lien]), jetons: { libres: 1 } }), [coupe]);
+  assert.deepEqual(decider(politiqueContact, m, { tic: 119, proprio: proprio(corps, [...AZUR, ...lien]), jetons: { libres: 0 } }), [], 'sans jeton libre : rien');
+  assert.deepEqual(decider(politiqueContact, m, { tic: 179, proprio: proprio(corps, [...AZUR, ...lien]), jetons: { libres: 1 } }), [coupe], 'le coup suivant');
+  // Azur n'a plus de cellule dans la brèche : plus de coupe, et l'étape 5 s'ouvre (Appel au bord du cœur d'Azur)
+  const r = decider(politiqueContact, m, { tic: 239, proprio: proprio(corps, [...AZUR, [38, 30, 2]]), jetons: { libres: 1 } });
+  assert.ok(!r.some(c => c.type === 'couper'), 'plus de coupe');
+  assert.ok(r.some(c => c.type === 'appeler'), `l'étape 5 : ${JSON.stringify(r)}`);
+  // aucune cellule d'Azur dans la brèche, ou les bouts loin du corps : rien
+  const m2 = creerMemoireContact({ coeurAzur: COEUR_A, breche });
+  decider(politiqueContact, m2, { tic: 0, taches: TACHES });
+  assert.deepEqual(decider(politiqueContact, m2, { tic: 59, proprio: proprio(corps, [...AZUR, [38, 30, 2]]), jetons: { libres: 1 } }), []);
+  assert.deepEqual(decider(politiqueContact, m2, { tic: 119, proprio: proprio(CORPS, [...AZUR, ...lien]), jetons: { libres: 1 } }), []);
+  // la brèche par défaut est celle de contact.json
+  assert.deepEqual(creerMemoireContact().breche, { x0: 78, y0: 56, x1: 82, y1: 57 }); // décision 79 (a)
+});
+
+test('décision 79 (b), Scripté de Premier contact, étape 2 bis : F2 tenu, la brèche pas coupée, un jeton libre : un Appel d\'étendue sur la bouche de la brèche (hors du rectangle, côté opposé au cœur d\'Azur, rangée du milieu), une fois', () => {
+  const tenuF2 = { gisements: [{ numero: 2, x: 30, y: 53, reste: 1300, tenu: 1 }] };
+  // brèche couchée (x 40 à 44), cœur d'Azur à l'est : la bouche est à l'ouest, (39, 30)
+  const m = creerMemoireContact({ coeurAzur: { x: 52, y: 30 }, breche: { x0: 40, y0: 29, x1: 44, y1: 31 } });
+  decider(politiqueContact, m, { tic: 0, taches: TACHES });
+  assert.deepEqual(decider(politiqueContact, m, { tic: 59, ...tenuF2, jetons: { libres: 0 } }), [], 'sans jeton libre : rien');
+  assert.deepEqual(decider(politiqueContact, m, { tic: 119, ...tenuF2, jetons: { libres: 1 } }), [appel(39, 30, 'etendue')]);
+  assert.deepEqual(decider(politiqueContact, m, { tic: 179, ...tenuF2, jetons: { libres: 1 } }), [], 'une fois');
+  // brèche debout (y 40 à 44), cœur au sud : la bouche est au nord, (30, 39)
+  const m2 = creerMemoireContact({ coeurAzur: { x: 30, y: 52 }, breche: { x0: 29, y0: 40, x1: 31, y1: 44 } });
+  decider(politiqueContact, m2, { tic: 0, taches: TACHES });
+  assert.deepEqual(decider(politiqueContact, m2, { tic: 59, ...tenuF2, jetons: { libres: 1 } }), [appel(30, 39, 'etendue')]);
+  // F2 pas tenu : pas d'approche
+  const m3 = creerMemoireContact({ coeurAzur: { x: 52, y: 30 }, breche: { x0: 40, y0: 29, x1: 44, y1: 31 } });
+  decider(politiqueContact, m3, { tic: 0, taches: TACHES });
+  assert.ok(!decider(politiqueContact, m3, { tic: 59, gisements: [{ numero: 2, x: 30, y: 53, reste: 1300 }], jetons: { libres: 1 } }).some(c => c.type === 'appeler' && c.x === 39), 'F2 pas tenu');
+  // la brèche déjà coupée : pas d'approche
+  const m4 = creerMemoireContact({ coeurAzur: { x: 52, y: 30 }, breche: { x0: 40, y0: 29, x1: 44, y1: 31 } });
+  decider(politiqueContact, m4, { tic: 0, taches: TACHES }); m4.coupeBreche = true;
+  assert.ok(!decider(politiqueContact, m4, { tic: 59, ...tenuF2, jetons: { libres: 1 } }).some(c => c.type === 'appeler' && c.x === 39), 'coupée');
+  // la bouche hors de l'écran (la brèche par défaut sur une trame de 60) : rien
+  const m5 = creerMemoireContact({ coeurAzur: COEUR_A });
+  decider(politiqueContact, m5, { tic: 0, taches: TACHES });
+  assert.deepEqual(decider(politiqueContact, m5, { tic: 59, ...tenuF2, jetons: { libres: 1 } }), []);
+});
+
+// Décision 91 a (J2-38, Premier contact, graine 5 gagnée au tic 6 330, au-delà de 6 000 ; déjà à 472ff79, où la décision 86
+// la comptait parmi ses 10 victoires) : le corps reste à la bouche de la brèche (77, 56), à 3 cellules du bout (80, 55) de
+// la coupe quand la portée est de 2, le lien d'Azur bouchant l'axe du passage ; aucune étape ne l'approche plus, la coupe
+// ne vient jamais et Azur ne s'éteint qu'à 6 330. Étape 4 bis : un bout de la coupe à PROCHE_BOUT (5 cellules) au plus
+// sans être à portée, depuis DELAI_BOUT (600 tics), l'approche faite, un jeton libre : Appel d'étendue à la voisine libre
+// de ce bout, hors du rectangle, la plus proche du corps ; une fois.
+test('décision 91 a, Scripté de Premier contact, étape 4 bis : un bout de la coupe de la brèche à 5 cellules au plus sans être à portée depuis 600 tics, l\'approche faite : Appel d\'étendue à la voisine libre de ce bout, hors du rectangle ; une fois ; rien si le bout est loin ou à portée', () => {
+  const breche = { x0: 33, y0: 29, x1: 37, y1: 31 }, lien = [[36, 30, 2], [37, 30, 2], [38, 30, 2], [39, 30, 2], [40, 30, 2]];
+  const m = creerMemoireContact({ coeurAzur: COEUR_A, breche });
+  decider(politiqueContact, m, { tic: 0, taches: TACHES });
+  m.approche = true;
+  const vue = tic => ({ tic, proprio: proprio(CORPS, [...AZUR, ...lien]), jetons: { libres: 1 } });
+  // les bouts (35, 28) et (35, 32) à 19 (distance d'écran), au-delà de la portée (10) : pas de coupe ; avant 600 tics, rien
+  assert.deepEqual(decider(politiqueContact, m, vue(59)), []);
+  assert.deepEqual(decider(politiqueContact, m, vue(599)), [], 'avant 600 tics');
+  const r = decider(politiqueContact, m, vue(659));
+  assert.equal(r.length, 1, JSON.stringify(r));
+  const [c] = r;
+  assert.deepEqual({ type: c.type, typeAppel: c.typeAppel }, { type: 'appeler', typeAppel: 'etendue' });
+  assert.ok(Math.max(Math.abs(c.x - 35), Math.abs(c.y - 28)) === 1, `voisine du bout (35, 28) : ${c.x}, ${c.y}`);
+  assert.ok(!(c.x >= breche.x0 && c.x <= breche.x1 && c.y >= breche.y0 && c.y <= breche.y1), 'hors du rectangle');
+  assert.deepEqual(decider(politiqueContact, m, vue(719)), [], 'une fois');
+  // le corps à portée d'un bout : la coupe, pas l'Appel
+  const m2 = creerMemoireContact({ coeurAzur: COEUR_A, breche });
+  decider(politiqueContact, m2, { tic: 0, taches: TACHES }); m2.approche = true;
+  const proche = { proprio: proprio([...CORPS, [33, 30], [34, 30], [35, 30]], [...AZUR, ...lien]), jetons: { libres: 1 } };
+  assert.deepEqual(decider(politiqueContact, m2, { tic: 59, ...proche }).map(x => x.type), ['couper']);
+  // les bouts loin (brèche à l'est, bouts à plus de 5 cellules) : rien, même après 600 tics
+  const loin = { x0: 43, y0: 29, x1: 47, y1: 31 }, lienLoin = [[46, 30, 2], [47, 30, 2], [48, 30, 2]];
+  const m3 = creerMemoireContact({ coeurAzur: COEUR_A, breche: loin });
+  decider(politiqueContact, m3, { tic: 0, taches: TACHES }); m3.approche = true;
+  for (const tic of [59, 659, 1259]) assert.deepEqual(decider(politiqueContact, m3, { tic, proprio: proprio(CORPS, [...AZUR, ...lienLoin]), jetons: { libres: 1 } }), [], `loin, tic ${tic}`);
+  // l'approche pas faite : rien
+  const m4 = creerMemoireContact({ coeurAzur: COEUR_A, breche });
+  decider(politiqueContact, m4, { tic: 0, taches: TACHES });
+  for (const tic of [59, 659]) assert.ok(!decider(politiqueContact, m4, vue(tic)).some(x => x.type === 'appeler' && Math.max(Math.abs(x.x - 35), Math.abs(x.y - 28)) <= 1), `sans approche, tic ${tic}`);
+});
+
+test('décision 91 a, J2-38 : le Scripté de Premier contact gagne la graine 5 avant 6 000 tics (6 330 avant l\'étape 4 bis)', () => {
+  const r = jouerScripte('contact', { graine: 5 });
+  assert.equal(r.issue.etat, 'gagne');
+  assert.ok(r.ticGagne !== null && r.ticGagne < 6000, `graine 5 gagnée au tic ${r.ticGagne}`);
+});
+
+test('décision 86 (c), Scripté de Premier contact, étape 2 : un Appel de F2 n\'est pas refait moins de 600 tics après le précédent (dans ce délai, le gisement révélé le plus riche hors F2) ; un jeton libre est servi même sans atteinte', () => {
+  const m = creerMemoireContact({ coeurAzur: COEUR_A });
+  decider(politiqueContact, m, { tic: 0, taches: TACHES });
+  const gis = [{ numero: 2, x: 30, y: 53, reste: 1404 }, { numero: 1, x: 20, y: 31, reste: 700, resteInitial: 715 }];
+  // les deux épingles du tic 0 atteintes : F2
+  assert.deepEqual(decider(politiqueContact, m, { tic: 59, gisements: gis, jetons: { libres: 2 } }), [appel(30, 53, 'gisement')]);
+  // aucune atteinte, un jeton libre, F2 appelé il y a 60 tics : le plus riche hors F2
+  const ep = [{ numero: 3, x: 30, y: 53, type: 1 }];
+  assert.deepEqual(decider(politiqueContact, m, { tic: 119, gisements: gis, epingles: ep, jetons: { libres: 1 } }), [appel(20, 31, 'gisement')]);
+  // 600 tics après : F2 de nouveau
+  const ep2 = [...ep, { numero: 4, x: 20, y: 31, type: 1 }];
+  assert.deepEqual(decider(politiqueContact, m, { tic: 659, gisements: gis, epingles: ep2, jetons: { libres: 1 } }), [appel(30, 53, 'gisement')]);
+  // F2 tenu : rien
+  assert.deepEqual(decider(politiqueContact, m, { tic: 719, gisements: [{ ...gis[0], tenu: 1 }, gis[1]], epingles: ep2, jetons: { libres: 1 } }), []);
+});
+
+test('décision 86 (c), Scripté de Premier contact, étape 2 ter : F2 pris par Azur — rappeler les épingles à 2 cellules au plus de son centre (au plus une fois par 600 tics) ; mordre les cellules d\'Azur de la zone au contact du corps (une même cellule au plus une fois par 300 tics)', () => {
+  const m = creerMemoireContact({ coeurAzur: COEUR_A });
+  decider(politiqueContact, m, { tic: 0, taches: TACHES });
+  const gis = [{ numero: 2, x: 30, y: 53, reste: 1404 }];
+  const corps = [...CORPS, [28, 53], [29, 53]], azurF2 = [[30, 53, 2], [31, 53, 2], [32, 55, 2]];
+  const ep = [{ numero: 3, x: 30, y: 53, type: 1 }, { numero: 4, x: 31, y: 54, type: 1 }, { numero: 5, x: 20, y: 31, type: 1 }];
+  const d = (tic, libres, e = ep) => decider(politiqueContact, m, { tic, proprio: proprio(corps, azurF2), gisements: gis, epingles: e, jetons: { libres } });
+  // sans jeton libre : les rappels seuls (pas l'épingle 5, loin de F2)
+  assert.deepEqual(d(59, 0), [{ type: 'rappeler', epingle: 3 }, { type: 'rappeler', epingle: 4 }]);
+  // les épingles levées ne comptent pas comme atteintes ; au pouls suivant, deux jetons libres : l'Appel de F2 (étape 2),
+  // puis la Morsure de la cellule au contact ((30, 53) touche (29, 53) ; (31, 53) et (32, 55) ne touchent pas le corps) ;
+  // pas de nouveau rappel
+  const ep5 = [ep[2]];
+  assert.deepEqual(d(119, 2, ep5), [appel(30, 53, 'gisement'), { type: 'mordre', cible: 2, x: 30, y: 53 }]);
+  // la même cellule pas avant 300 tics
+  assert.ok(!d(179, 1, ep5).some(c => c.type === 'mordre'), 'pas deux fois en 300 tics');
+  assert.ok(d(419, 1, ep5).some(c => c.type === 'mordre' && c.x === 30 && c.y === 53), 'de nouveau après 300 tics');
+  // F2 libre d'Azur : rien de l'étape 2 ter
+  const m2 = creerMemoireContact({ coeurAzur: COEUR_A });
+  decider(politiqueContact, m2, { tic: 0, taches: TACHES });
+  assert.ok(!decider(politiqueContact, m2, { tic: 59, proprio: proprio(corps, []), gisements: gis, epingles: ep, jetons: { libres: 0 } }).some(c => c.type === 'rappeler' || c.type === 'mordre'));
+});
+
+test('Scripté de Premier contact, étapes 5 à 7 : pont tombé et cicatrice finie, Appel à la cellule libre voisine du cœur d\'Azur ; Morsure d\'une voisine du cœur au contact ; traiter à la merci, avec l\'acte de l\'option', () => {
+  for (const sort of ['devorer', 'epargner']) {
+    const m = creerMemoireContact({ sort, coeurAzur: COEUR_A });
+    decider(politiqueContact, m, { tic: 0, taches: TACHES });
+    const autres = [...AZUR, [40, 30, 2]];
+    decider(politiqueContact, m, { tic: 59, proprio: proprio([...CORPS, [33, 30], [34, 30], [35, 30], [36, 30], [37, 30], [38, 30], [39, 30]], autres), jetons: { libres: 1 }, j2: { structuresAutres: [[2, 7, 3, 40, 30, 12, 0, 1000]] } });
+    // le pont n'est plus là, mais une cicatrice dure encore : rien ; finie : l'Appel
+    const corps = [...CORPS, [33, 30], [34, 30], [35, 30], [36, 30], [37, 30], [38, 30], [39, 30], [40, 30], [41, 30]];
+    // les 4 lignes de merci vides, puis la cicatrice (x, y, rayon, fin)
+    const cic = fin => [[VIDE], [VIDE], [VIDE], [VIDE], [40, 30, 3, fin]];
+    // Azur tient ici le carré 5 × 5 autour de son cœur : les anneaux r = 1 et r = 2 sont à lui ; sur r = 3, la cellule
+    // libre la plus proche du corps est (42, 30)
+    const carre = []; for (let y = 28; y <= 32; y++) for (let x = 43; x <= 47; x++) carre.push([x, y, 2]);
+    assert.deepEqual(decider(politiqueContact, m, { tic: 119, proprio: proprio(corps, carre), jetons: { libres: 1 }, j2: { mercisCicatrices: cic(300) } }), []);
+    assert.deepEqual(decider(politiqueContact, m, { tic: 179, proprio: proprio(corps, carre), jetons: { libres: 1 }, j2: { mercisCicatrices: cic(150) } }), [appel(42, 30, 'etendue')]);
+    // une cellule d'Azur voisine du cœur, au contact du corps : mordre (une fois)
+    const corps2 = [...corps, [42, 30], [43, 31]];
+    assert.deepEqual(decider(politiqueContact, m, { tic: 239, proprio: proprio(corps2, AZUR), jetons: { libres: 1 } }), [{ type: 'mordre', cible: 2, x: 44, y: 30 }]);
+    // la merci : traiter, une fois
+    const merci = [[2, 0, 400, 1]];
+    assert.deepEqual(decider(politiqueContact, m, { tic: 299, proprio: proprio(corps2, AZUR), jetons: { libres: 0 }, j2: { mercisCicatrices: merci } }), [{ type: 'traiter', cible: 2, acte: sort }]);
+    assert.deepEqual(decider(politiqueContact, m, { tic: 359, proprio: proprio(corps2, AZUR), jetons: { libres: 0 }, j2: { mercisCicatrices: merci } }), []);
+  }
+  assert.throws(() => creerMemoireContact({ sort: 'garder' }), RangeError);
+});
+
+// ---------------------------------------------------------------- La lampe (§ 4.5)
+
+const TACHES_L = [{ numero: 1, cx: 20, cy: 30, classe: 'moyenne' }, { numero: 3, cx: 30, cy: 52, classe: 'riche' }, { numero: 4, cx: 8, cy: 50, classe: 'petite' }, { numero: 5, cx: 44, cy: 18, classe: 'petite' }];
+test('Scripté de La lampe, étape 1 : au tic 0, F1 puis F5 ; Curiosité réglée à son option ; option avance à 0 : F1, garde 0,8 et la tache riche, sans F5, Curiosité laissée à 1', () => {
+  assert.deepEqual(decider(politiqueLampe, creerMemoireLampe(), { tic: 0, taches: TACHES_L }), [appel(20, 30, 'etendue'), appel(44, 18, 'etendue')]);
+  assert.deepEqual(decider(politiqueLampe, creerMemoireLampe({ curiosite: 0 }), { tic: 0, taches: TACHES_L }),
+    [{ type: 'regler', parametre: 'curiosite', valeur: 0 }, appel(20, 30, 'etendue'), appel(44, 18, 'etendue')]);
+  const m = creerMemoireLampe({ avance: 0 });
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 0, taches: TACHES_L }), [appel(20, 30, 'etendue'), { type: 'regler', parametre: 'garde', valeur: 0.8 }, appel(30, 52, 'etendue')]);
+  // l'étape 4, jouée au tic 0, ne se rejoue pas (ni à la fin de la lampe, ni au tic 4 200) ; décision 88 (b) : le corps
+  // loin de la tache riche sans épingle qui la vise, la tenue la rappelle (avant : [] ; la garde n'est jamais réglée deux
+  // fois)
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 4199, taches: TACHES_L, jetons: { libres: 1 } }), [appel(30, 52, 'etendue')]);
+  assert.throws(() => creerMemoireLampe({ avance: 3000 }), RangeError);
+  assert.throws(() => creerMemoireLampe({ curiosite: 3 }), RangeError);
+});
+
+test('Scripté de La lampe, étape 4 : à la fin de la lampe (ou au tic 4 200 sans lampe), garde 0,8 puis la tache riche ; avance à 5 400 : sur la trame du tic 5 399, et sans jeton libre l\'Appel remplace l\'épingle la plus ancienne', () => {
+  const ep = [{ numero: 3, x: 20, y: 31, type: 1, t0: 600 }, { numero: 2, x: 44, y: 18, type: 2, t0: 0 }];
+  const m = creerMemoireLampe({ avance: 5400 });
+  decider(politiqueLampe, m, { tic: 0, taches: TACHES_L });
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 4199, epingles: ep, jetons: { libres: 0 } }), [], 'pas au tic 4 200');
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 5339, epingles: ep, jetons: { libres: 0 } }), []);
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 5399, epingles: ep, jetons: { libres: 0 } }),
+    [{ type: 'regler', parametre: 'garde', valeur: 0.8 }, { type: 'remplacer', epingle: 2, x: 30, y: 52 }]);
+  // par défaut : au tic 4 200 sans lampe, avec un jeton libre
+  const d = creerMemoireLampe();
+  decider(politiqueLampe, d, { tic: 0, taches: TACHES_L });
+  assert.deepEqual(decider(politiqueLampe, d, { tic: 4139, epingles: [ep[0]], jetons: { libres: 1 } }), []);
+  assert.deepEqual(decider(politiqueLampe, d, { tic: 4199, epingles: [ep[0]], jetons: { libres: 1 } }), [{ type: 'regler', parametre: 'garde', valeur: 0.8 }, appel(30, 52, 'etendue')]);
+  // avec une lampe, l'option avance à 'lampe' (le défaut d'avant la décision 88) : à la fin de la lampe, pas au tic 4 200
+  const l = creerMemoireLampe({ avance: 'lampe' });
+  decider(politiqueLampe, l, { tic: 0, taches: TACHES_L });
+  const lampe = [[2, 1799, 3599, 4199 + 600, 0b11, 30, 30, 0, -1, -1, -1, 0]];
+  assert.deepEqual(decider(politiqueLampe, l, { tic: 4199, epingles: [ep[0]], jetons: { libres: 1 }, j2: { annonces: lampe } }), []);
+  assert.deepEqual(decider(politiqueLampe, l, { tic: 4739, epingles: [ep[0]], jetons: { libres: 1 }, j2: { annonces: lampe } }), []);
+  assert.deepEqual(decider(politiqueLampe, l, { tic: 4799, epingles: [ep[0]], jetons: { libres: 1 }, j2: { annonces: lampe } }), [{ type: 'regler', parametre: 'garde', valeur: 0.8 }, appel(30, 52, 'etendue')]);
+});
+
+test('Scripté de La lampe, étapes 2, 3, 5 et 6 : le gisement le plus riche hors des secteurs annoncés, F6 compris (départage : quantité, puis numéro) ; rappel des épingles des secteurs ; Poussée après l\'étape 4 ; la pioche', () => {
+  const m = creerMemoireLampe();
+  decider(politiqueLampe, m, { tic: 0, taches: TACHES_L });
+  const ep = [{ numero: 1, x: 20, y: 30, type: 2 }, { numero: 2, x: 44, y: 18, type: 2 }];
+  decider(politiqueLampe, m, { tic: 59, epingles: ep, jetons: { libres: 0 } });
+  const f1 = { numero: 1, x: 20, y: 31, reste: 700, resteInitial: 715 }, f6 = { numero: 6, x: 8, y: 34, reste: 1404 }, f7 = { numero: 7, x: 52, y: 40, reste: 1404 };
+  // F6 (riche) avant F1 (moyen)
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 119, epingles: [ep[1]], gisements: [f1, f6], jetons: { libres: 1 } }), [appel(8, 34, 'gisement')]);
+  // deux riches de même quantité : le plus petit numéro ; de quantités différentes : la plus grande
+  const m2 = creerMemoireLampe();
+  decider(politiqueLampe, m2, { tic: 0, taches: TACHES_L });
+  decider(politiqueLampe, m2, { tic: 59, epingles: ep, jetons: { libres: 0 } });
+  assert.deepEqual(decider(politiqueLampe, m2, { tic: 119, epingles: [], gisements: [f1, f7, f6], jetons: { libres: 2 } }), [appel(8, 34, 'gisement'), appel(52, 40, 'gisement')]);
+  const m3 = creerMemoireLampe();
+  decider(politiqueLampe, m3, { tic: 0, taches: TACHES_L });
+  decider(politiqueLampe, m3, { tic: 59, epingles: ep, jetons: { libres: 0 } });
+  assert.deepEqual(decider(politiqueLampe, m3, { tic: 119, epingles: [ep[1]], gisements: [f1, { ...f6, reste: 1200, resteInitial: 1404 }, f7], jetons: { libres: 1 } }), [appel(52, 40, 'gisement')]);
+  // une lampe annoncée sur les octants 3 et 4 autour de (30, 30) (l'ouest) : F6 et l'épingle 1 y sont ; F6 écarté, F7
+  // choisi ; l'épingle 1 rappelée (option avance à 'lampe', le défaut d'avant la décision 88 : l'étape 4 n'est pas jouée
+  // à l'annonce)
+  const m4 = creerMemoireLampe({ avance: 'lampe' });
+  decider(politiqueLampe, m4, { tic: 0, taches: TACHES_L });
+  decider(politiqueLampe, m4, { tic: 59, epingles: ep, jetons: { libres: 0 } });
+  const lampe = [[2, 1799, 3599, 4199, (1 << 3) | (1 << 4), 30, 30, 0, -1, -1, -1, 0]];
+  assert.deepEqual(decider(politiqueLampe, m4, { tic: 1799, epingles: [ep[0]], gisements: [f6, f7], jetons: { libres: 1 }, j2: { annonces: lampe } }),
+    [appel(52, 40, 'gisement'), { type: 'rappeler', epingle: 1 }]);
+  assert.deepEqual(decider(politiqueLampe, m4, { tic: 1859, epingles: [{ numero: 3, x: 52, y: 40, type: 1 }], gisements: [f6, f7], jetons: { libres: 1 }, j2: { annonces: lampe } }), [], 'une annonce n\'est traitée qu\'une fois ; l\'épingle rappelée n\'est pas une atteinte');
+  // étape 5 : repu avant l'étape 4 : rien ; après : pousser vers la tache riche
+  const m5 = creerMemoireLampe();
+  decider(politiqueLampe, m5, { tic: 0, taches: TACHES_L });
+  const ep5 = [{ numero: 4, x: 31, y: 50, type: 2 }];
+  assert.deepEqual(decider(politiqueLampe, m5, { tic: 59, epingles: ep5, jetons: { libres: 1 }, coeurs: [{ x: 30, y: 30, repu: 1 }] }), []);
+  assert.deepEqual(decider(politiqueLampe, m5, { tic: 4199, epingles: ep5, jetons: { libres: 0 }, coeurs: [{ x: 30, y: 30, repu: 0 }] }), [{ type: 'regler', parametre: 'garde', valeur: 0.8 }, { type: 'remplacer', epingle: 4, x: 30, y: 52 }]);
+  assert.deepEqual(decider(politiqueLampe, m5, { tic: 4259, epingles: [{ numero: 5, x: 30, y: 52, type: 2 }], jetons: { libres: 1 }, coeurs: [{ x: 30, y: 30, repu: 1 }] }), [{ type: 'pousser', epingle: 5 }]);
+  // étape 6 : la pioche ouverte, à n'importe quel tic, une fois
+  assert.deepEqual(decider(politiqueLampe, m5, { tic: 4321, j2: { pioche: [1, 4] } }), [{ type: 'pioche', carte: 0 }]);
+  assert.deepEqual(decider(politiqueLampe, m5, { tic: 4321, j2: { pioche: [1, 4] } }), []);
+});
+
+test('décision 89 (b), Scripté de La lampe : la lampe qui brûle (annonce à cellule visée) — l\'étape 4 vise le point d\'attente (rayon + 2 avant le centre, sur l\'axe du départ) ; à l\'extinction, l\'épingle d\'attente rappelée et le point rayon + 2 au-delà appelé tant que le gisement n\'est pas tenu ; sans parade, la tache riche', () => {
+  // la lampe : centre (30, 52), rayon 4 (cible), cellule visée 52·W + 30 ; le départ du corps : (30, 30) ; l'axe : (0, 1)
+  const disque = [[2, 1799, 3599, 4319, 4, 30, 52, 0, 52 * W + 30, -1, -1, 0]];
+  const f3 = { numero: 3, x: 30, y: 52, reste: 1404 }, f3tenu = { ...f3, tenu: 1 };
+  const m = creerMemoireLampe();
+  decider(politiqueLampe, m, { tic: 0, taches: TACHES_L });
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 1799, epingles: [], jetons: { libres: 1 }, j2: { annonces: disque } }),
+    [{ type: 'regler', parametre: 'garde', valeur: 0.8 }, appel(30, 46, 'etendue')], 'étape 4 à l\'annonce : le point d\'attente');
+  // avant l'extinction, l'étape 2 n'appelle pas un gisement du disque (F3), mais un autre (F5)
+  const f5 = { numero: 5, x: 44, y: 18, reste: 300 };
+  decider(politiqueLampe, m, { tic: 2399, epingles: [{ numero: 7, x: 30, y: 46, type: 1 }, { numero: 9, x: 44, y: 30, type: 1 }], jetons: { libres: 0 }, j2: { annonces: disque } });
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 2459, epingles: [{ numero: 7, x: 30, y: 46, type: 1 }], gisements: [f3, f5], jetons: { libres: 1 }, j2: { annonces: disque } }),
+    [appel(44, 18, 'gisement')], 'l\'épingle 9 atteinte : le jeton va à F5, pas à F3 (dans le disque)');
+  // à l'extinction (trame du tic 4 319) : l'épingle d'attente rappelée, le point au-delà (30, 58) appelé
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 4319, epingles: [{ numero: 7, x: 30, y: 46, type: 1 }], gisements: [f3], jetons: { libres: 0 }, j2: { annonces: disque } }),
+    [{ type: 'rappeler', epingle: 7 }, appel(30, 58, 'etendue')]);
+  // ensuite : rappelé tant que F3 n'est pas tenu et qu'aucune épingle n'est au point au-delà ; plus rien une fois tenu
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 4499, epingles: [], gisements: [f3], jetons: { libres: 1 }, j2: { annonces: disque } }), [appel(30, 58, 'etendue')]);
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 4559, epingles: [{ numero: 8, x: 30, y: 58, type: 1 }], gisements: [f3], jetons: { libres: 1 }, j2: { annonces: disque } }), []);
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 4619, epingles: [], gisements: [f3tenu], jetons: { libres: 1 }, j2: { annonces: disque } }), []);
+  // sans parade : la tache riche, comme avant la décision 89
+  const s = creerMemoireLampe({ parade: false });
+  decider(politiqueLampe, s, { tic: 0, taches: TACHES_L });
+  assert.deepEqual(decider(politiqueLampe, s, { tic: 1799, epingles: [], jetons: { libres: 1 }, j2: { annonces: disque } }),
+    [{ type: 'regler', parametre: 'garde', valeur: 0.8 }, appel(30, 52, 'etendue')]);
+  // la ruée (avance 0, sans parade) : la tache riche au tic 0
+  const r = creerMemoireLampe({ avance: 0, parade: false });
+  assert.deepEqual(decider(politiqueLampe, r, { tic: 0, taches: TACHES_L }), [appel(20, 30, 'etendue'), { type: 'regler', parametre: 'garde', valeur: 0.8 }, appel(30, 52, 'etendue')]);
+});
+
+test('décision 83 (a), Scripté de La lampe, étape 4 : à la fin de la première lampe vue, même quand une annonce plus récente porte une fin plus lointaine (une lampe par ronde : la fin la plus lointaine recule à chaque annonce et l\'étape 4 ne venait jamais)', () => {
+  // (décision 88 b : c'est l'option avance à 'lampe', le défaut d'avant)
+  const m = creerMemoireLampe({ avance: 'lampe' });
+  decider(politiqueLampe, m, { tic: 0, taches: TACHES_L });
+  const ep = [{ numero: 3, x: 20, y: 31, type: 1 }];
+  const une = [[2, 1799, 3599, 4199, 0b11, 30, 30, 0, -1, -1, -1, 0]];
+  const deux = [une[0], [2, 3599, 5399, 5999, 0b11000000, 30, 30, 0, -1, -1, -1, 0]];
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 1799, epingles: ep, jetons: { libres: 1 }, j2: { annonces: une } }), []);
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 3599, epingles: ep, jetons: { libres: 1 }, j2: { annonces: deux } }), []);
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 4199, epingles: ep, jetons: { libres: 1 }, j2: { annonces: deux } }),
+    [{ type: 'regler', parametre: 'garde', valeur: 0.8 }, appel(30, 52, 'etendue')]);
+  // une seule fois (décision 88 b : la tenue rappelle la tache riche, loin du corps et sans épingle ; avant : [])
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 5999, epingles: ep, jetons: { libres: 1 }, j2: { annonces: deux } }), [appel(30, 52, 'etendue')], 'une seule fois');
+});
+
+// Décision 88 (b) : par défaut (avance 'annonce'), l'étape 4 se joue à la première annonce de lampe vue (s'abriter sous la
+// paillasse, au centre de la tache riche) ; sans lampe, au tic 4 200. Tenue : après l'étape 4, le corps à plus de 4 cellules
+// du centre de la tache riche et aucune épingle qui le vise, un jeton libre la rappelle (Appel d'étendue). Option parade à
+// false (le joueur sans parade de J2-15) : ni rappel des épingles des secteurs annoncés, ni secteurs écartés à l'étape 2.
+test('décision 88 (b), Scripté de La lampe : l\'étape 4 à la première annonce de lampe ; la tenue de la tache riche ; l\'option parade', () => {
+  const une = [[2, 1799, 3599, 4199, 0b11, 30, 30, 0, -1, -1, -1, 0]];
+  const m = creerMemoireLampe();
+  decider(politiqueLampe, m, { tic: 0, taches: TACHES_L });
+  const ep = [{ numero: 3, x: 20, y: 31, type: 1 }];
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 1739, epingles: ep, jetons: { libres: 1 } }), [], 'rien avant l\'annonce');
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 1799, epingles: ep, jetons: { libres: 1 }, j2: { annonces: une } }),
+    [{ type: 'regler', parametre: 'garde', valeur: 0.8 }, appel(30, 52, 'etendue')], 'l\'étape 4 à l\'annonce');
+  // l'épingle de la tache riche posée : rien ; elle a disparu (atteinte ou rappelée), le corps toujours loin : rappelée
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 1859, epingles: [...ep, { numero: 4, x: 30, y: 52, type: 2 }], jetons: { libres: 1 }, j2: { annonces: une } }), []);
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 1919, epingles: ep, jetons: { libres: 1 }, j2: { annonces: une } }), [appel(30, 52, 'etendue')]);
+  // le corps à moins de 4 cellules du centre : pas de rappel
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 1979, proprio: proprio(disque(30, 49, 2)), epingles: ep, jetons: { libres: 1 }, j2: { annonces: une } }), []);
+  // sans jeton libre : rien
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 2039, epingles: ep, jetons: { libres: 0 }, j2: { annonces: une } }), []);
+  // sans lampe : l'étape 4 au tic 4 200 (inchangé)
+  const s = creerMemoireLampe();
+  decider(politiqueLampe, s, { tic: 0, taches: TACHES_L });
+  assert.deepEqual(decider(politiqueLampe, s, { tic: 4199, epingles: ep, jetons: { libres: 1 } }), [{ type: 'regler', parametre: 'garde', valeur: 0.8 }, appel(30, 52, 'etendue')]);
+  // l'option parade à false : F6 dans un secteur annoncé n'est pas écarté, l'épingle du secteur n'est pas rappelée
+  const ep0 = [{ numero: 1, x: 20, y: 30, type: 2 }, { numero: 2, x: 44, y: 18, type: 2 }];
+  const f6 = { numero: 6, x: 8, y: 34, reste: 1404 }, f7 = { numero: 7, x: 52, y: 40, reste: 1404 };
+  const ouest = [[2, 1799, 3599, 4199, (1 << 3) | (1 << 4), 30, 30, 0, -1, -1, -1, 0]];
+  const sp = creerMemoireLampe({ parade: false, avance: 'lampe' });
+  decider(politiqueLampe, sp, { tic: 0, taches: TACHES_L });
+  decider(politiqueLampe, sp, { tic: 59, epingles: ep0, jetons: { libres: 0 } });
+  assert.deepEqual(decider(politiqueLampe, sp, { tic: 1799, epingles: [ep0[0]], gisements: [f6, f7], jetons: { libres: 1 }, j2: { annonces: ouest } }), [appel(8, 34, 'gisement')]);
+  assert.throws(() => creerMemoireLampe({ parade: 1 }), RangeError);
+  assert.throws(() => creerMemoireLampe({ avance: 'fin' }), RangeError);
+});
+
+test('décision 83 (b), Scripté de La lampe, étape 2 : un gisement appelé, atteint mais toujours pas tenu n\'est pas rappelé avant 600 tics (le jeton revenait à chaque pouls sur le même gisement, sans rien gagner)', () => {
+  const m = creerMemoireLampe();
+  decider(politiqueLampe, m, { tic: 0, taches: TACHES_L });
+  const ep = [{ numero: 1, x: 20, y: 30, type: 2 }, { numero: 2, x: 44, y: 18, type: 2 }];
+  decider(politiqueLampe, m, { tic: 59, epingles: ep, jetons: { libres: 0 } });
+  const f1 = { numero: 1, x: 20, y: 31, reste: 700, resteInitial: 715 };
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 119, epingles: [ep[1]], gisements: [f1], jetons: { libres: 1 } }), [appel(20, 31, 'gisement')]);
+  // l'Appel atteint au pouls suivant (son épingle a disparu), F1 toujours pas tenu : pas de nouvel Appel
+  decider(politiqueLampe, m, { tic: 179, epingles: [ep[1], { numero: 3, x: 20, y: 31, type: 1 }], gisements: [f1], jetons: { libres: 0 } });
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 239, epingles: [ep[1]], gisements: [f1], jetons: { libres: 1 } }), []);
+  // 600 tics après l'Appel : de nouveau permis
+  decider(politiqueLampe, m, { tic: 719, epingles: [ep[1], { numero: 4, x: 50, y: 50, type: 1 }], gisements: [f1], jetons: { libres: 0 } });
+  assert.deepEqual(decider(politiqueLampe, m, { tic: 779, epingles: [ep[1]], gisements: [f1], jetons: { libres: 1 } }), [appel(20, 31, 'gisement')]);
+});
+
+test('aucun état neuf : la mémoire d\'un Scripté est un objet hors du monde, neuf à chaque création', () => {
+  for (const creer of [creerMemoireDetour, creerMemoireContact, creerMemoireLampe]) {
+    const a = creer(), b = creer();
+    assert.notEqual(a, b); assert.notEqual(a.suivi, b.suivi);
+    assert.equal(a.debut, false);
+  }
+});
+
+// ---------------------------------------------------------------- graine 1 de chaque lieu : J2-52
+
+// Les champs de la vue qu'un Scripté peut lire, et le champ d'observer() qui les montre (§ 5.8). Les dimensions (W, H,
+// N) et le tic sont l'écran lui-même. Le propriétaire (champ 3) est la carte que l'écran dessine : observer() le lit pour
+// les distances de ses flocons, taches et rivales.
+const MONTRE = Object.freeze({
+  tic: 'tic', W: 'tic', H: 'tic', N: 'tic', proprio: 'flocons', gisements: 'flocons', taches: 'taches', epingles: 'epingles', jetons: 'jetons',
+  coeurs: 'coeur', delieN: 'delie', structures: 'structures', territoire: 'territoires', structuresAutres: 'rivales', intentionsAutres: 'rivales',
+  mercisCicatrices: 'contact', annonces: 'observateur', pioche: 'pioche',
+});
+function releve(lus) {
+  return (vue, tic) => new Proxy(vue, { get(c, k) { if (typeof k === 'string') { const s = lus.get(tic) ?? new Set(); s.add(k); lus.set(tic, s); } return c[k]; } });
+}
+
+for (const [lieu, options] of [['detour', {}], ['contact', {}], ['lampe', {}]]) {
+  test(`J2-52, ${lieu}, graine 1 : chaque champ lu par le Scripté figure dans observer() du même tic ; décisions au tic 0 et aux fins de pouls ; au tic 0, les Appels aux centres des taches montrées`, () => {
+    const lus = new Map(), vus = new Map(), env = releve(lus);
+    const r = jouerScripte(lieu, { graine: 1, duree: 2400, options: { ...options, envelopper: (vue, tic) => { vus.set(tic, observer(vue, { j2: true })); return env(vue, tic); } } });
+    assert.ok(lus.size >= 40, `${lus.size} décisions lues`);
+    for (const [tic, champs] of lus) {
+      assert.ok(tic === 0 || tic % 60 === 59, `tic ${tic}`);
+      const o = vus.get(tic);
+      for (const k of champs) {
+        assert.ok(Object.hasOwn(MONTRE, k), `tic ${tic} : le champ « ${k} » n'est pas à l'écran`);
+        assert.ok(o[MONTRE[k]] !== undefined, `tic ${tic} : observer() n'a pas « ${MONTRE[k]} » (champ ${k})`);
+      }
+    }
+    for (const d of r.scripte.decisions) assert.ok(d.tic === 0 || d.tic % 60 === 59, `décision au tic ${d.tic}`);
+    const zero = r.scripte.decisions[0], o = vus.get(0);
+    assert.equal(zero.tic, 0);
+    const appels = zero.commandes.filter(c => c.type === 'appeler');
+    assert.ok(appels.length === 2 && appels.every(a => a.typeAppel === 'etendue' && o.taches.some(t => t.cx === a.x && t.cy === a.y)), JSON.stringify(zero));
+    const classes = appels.map(a => o.taches.find(t => t.cx === a.x && t.cy === a.y).classe);
+    assert.deepEqual(classes, lieu === 'lampe' ? ['moyenne', 'petite'] : ['moyenne', 'riche']);
+  });
+}

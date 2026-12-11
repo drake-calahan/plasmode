@@ -8,9 +8,9 @@
 import { creerMonde, executeur, soumettre } from './monde.js';
 import { installerRegles } from './regles.js';
 import { creerCorps, naitre } from './corps.js';
-import { poserGisement } from './sol.js';
+import { poserGisement, recalculerOdeur } from './sol.js';
 import { placerCoeur } from './coeur.js';
-import { recalculerAttrait } from './intention.js';
+import { recalculerAttrait, appelerEpingle, typeDeCible } from './intention.js';
 import { organismeDe, celluleValide, refuser, notionOuverte } from './commandes.js';
 import { trier } from './alea.js';
 import { chargerLieu } from './lieux/charger.js';
@@ -75,13 +75,16 @@ export function installerVisee(monde) {
  * les grains tournés autour du départ, arbitrage 1 du directeur sur le lot 0b).
  * @returns {{ monde, org }} le monde (règles installées, commande `viser` comprise) et l'organisme du joueur.
  */
-export function sceneReference({ graine = 7, surcharges = {}, quota = 1, regles = {}, bruitLongueur = 0, notions = null, grains = GRAINS9 } = {}) {
+export function sceneReference({ graine = 7, surcharges = {}, quota = 1, regles = {}, bruitLongueur = 0, notions = null, grains = GRAINS9, souche = 1 } = {}) {
+  if (souche !== 1 && souche !== 2) throw new RangeError(`sceneReference : souche ${souche} (1 ou 2)`);
   const monde = creerMonde({ largeur: 120, hauteur: 90, graine, nutriments: 1, bruitLongueur, notions });
   installerRegles(monde, regles);
   installerVisee(monde);
   boiteRonde(monde, 60, 45, 42);
   for (const [x, y, rayon, q] of grains) poserGisement(monde, { k: 0, x, y, rayon, quantite: q * quota, richesse: 1.5, odorat: 6 });
   const org = creerCorps(monde, { nom: 'joueur', joueur: true, surcharges });
+  // option souche 2 (cahier du jalon 2, § 2.2 ; J2-12) : l'organisme suit la règle d'Azur (lue par les règles de la souche)
+  org.etatJ2.souche = souche;
   semer(monde, org, 60, 45, 2);
   monde.etat.cadre = [16, 1, 105, 90];   // la partie utile de la maille, pour les images
   return { monde, org };
@@ -354,4 +357,227 @@ export function sceneDisque(cellules, K, surcharges = {}, regles = {}, graine = 
   const org = creerCorps(monde, { nom: 'disque', joueur: true, surcharges });
   semer(monde, org, c, c, R, { phi: 1.2, psi: 1 });
   return { monde, org };
+}
+
+// ---------------------------------------------------------------- scènes du J2 (cahier du jalon 2, § 2.2)
+
+// une goutte de `n` cellules : les n cellules libres les plus proches de (cx, cy), rangées par (dx² + dy², indice)
+function goutte(monde, cx, cy, n) {
+  const L = monde.L, libres = [];
+  for (let i = 0; i < monde.N; i++) if (!monde.mur[i] && !monde.proprio[i]) libres.push(i);
+  return trier(libres, i => { const dx = i % L - cx, dy = ((i / L) | 0) - cy; return dx * dx + dy * dy; }).slice(0, n);
+}
+
+// fait naître les cellules (une liste d'indices) pour org, biomasse m, concentration phi, réserve au niveau psi
+function peupler(monde, org, cellules, { m = 0.6, phi = 0.5, psi = 0.5 } = {}) {
+  const P = org.P;
+  for (const i of cellules) {
+    if (!naitre(monde, org, i, m)) continue;
+    for (let k = 0; k < monde.K; k++) { monde.phi[k][i] = phi; monde.provision[k][i] = psi * P.capaciteReserve[k] * m; }
+  }
+}
+
+/**
+ * Les paramètres de la scène miroir (b = 0 à part) : bruit des pointes nul, solveur à 1e-12, et les exploratrices éteintes
+ * par gExploratrice 0, la valeur de la Curiosité 0 (parametres.js, REGLAGES), dans les BORNES : leur élection par blocs
+ * de la maille n'est pas symétrique par x ↔ 59 − x et rompait le miroir au tic 233 (rapport du lot 0a, Divergence).
+ * Employés par tests/contact.test.mjs (J2-01 a).
+ */
+export const MIROIR_FIXE = Object.freeze({ wBruit: 0, tolerance: 1e-12, gExploratrice: 0 });
+
+/**
+ * Cibles de l'Appel du tic 0 de l'attaquante dans la scène contact, option attaque (décision 63 du cahier du jalon 2,
+ * § 0.11) : au-delà du front, au milieu de la barre de la défenseuse ((45, 10) dans la barre de l'organisme 2, x de 35 à 54 ;
+ * (14, 10), son image par x ↔ 59 − x, dans celle de l'organisme 1), pour qu'elle ne soit jamais atteinte avant la percée
+ * (première cellule de l'attaquante à 5 cellules au-delà du premier contact, vers x = 35 ou x = 24), comme en jeu.
+ * Indice : le numéro de l'attaquante.
+ */
+export const CIBLES_ATTAQUE = Object.freeze([null, Object.freeze([45, 10]), Object.freeze([14, 10])]);
+
+/**
+ * Le couloir de la scène contact, option couloir (décision 68 du cahier du jalon 2, § 0.12) : murs aux lignes y ≤ 7 et
+ * y ≥ 13, sur toute la largeur ; seules les lignes de la barre, y de 8 à 12, restent libres, et la percée doit passer par
+ * la morsure au lieu de contourner la barre par le sol libre.
+ */
+export const MURS_COULOIR = Object.freeze([7, 13]);
+
+/**
+ * La scène `contact` du J2 (cahier du jalon 2, § 2.2 ; J2-01, J2-02a). **Choix** du cahier : maille 60 × 20 sans mur (hors
+ * du bord) ; deux barres de 20 × 5 cellules, y de 8 à 12, x de 5 à 24 (organisme 1, cœur en (6, 10)) et de 35 à 54
+ * (organisme 2, Azur, cœur en (53, 10)) ; symétrique par x ↔ 59 − x. Au tic 0, chaque barre pousse vers l'autre par un
+ * Appel : l'organisme 1 sur (29, 10), l'organisme 2 sur (30, 10). φ des barres tenu par un gisement de 1 000 S, de rayon 1,
+ * centré sous chaque cœur. Options : paroi [p1, p2] et morsure [b1, b2] (org.etatJ2, lues par la règle du contact), veine D
+ * (une veine de calibre D sur la ligne y = 10 du corps 2), tenirVeine (cette veine tenue à D à chaque tic, état déclaré
+ * monde.etat.veineTenue : décision 43), miroir (b = 0, bruit des pointes nul, solveur à 1e-12 ; sans veine ; l'organisme 2
+ * y est de souche 3), attaque (1 ou 2 : l'Appel du tic 0 de cet organisme vise CIBLES_ATTAQUE[attaque], au-delà du
+ * front, au lieu de (29, 10) ou (30, 10) ; décision 63, montage déclaré des scènes de J2-01 c, J2-01 d et J2-02 a ; sans
+ * miroir ; aucun état neuf : l'épingle est déjà déclarée), couloir (décision 68, montage déclaré des scènes de J2-01 c,
+ * J2-01 d et J2-02 a, avec attaque : murs aux lignes y ≤ 7 et y ≥ 13, MURS_COULOIR, et la défenseuse, 3 − attaque, tient
+ * un Appel renouvelé au-delà de son front sur y = 10, étape defenseTenue ; aucun état neuf : murs et épingles sont déjà
+ * déclarés, et une partie reprise d'un instantané rejoue la défense dans une scène créée avec la même option), veineFront
+ * (décision 68 (b), avec tenirVeine : la veine tenue suit la ligne y = 10 du corps 2 jusqu'à son front, au lieu de x ≥ 35).
+ * Notions : appel et coupe. Sans décision de rivale.
+ * @returns {{ monde, orgs: [org1, org2] }}
+ */
+export function sceneContact({ graine = 1, paroi = [1, 1], morsure = [1, 1], veine = null, tenirVeine = false, veineFront = false, souche2 = null, miroir = false, attaque = null, couloir = false, bruitLongueur = 0.15, regles = {} } = {}) {
+  if (miroir && veine !== null) throw new RangeError('sceneContact : miroir et veine ne vont pas ensemble');
+  if (attaque !== null && !(attaque === 1 || attaque === 2)) throw new RangeError(`sceneContact : attaque ${attaque} (1 ou 2)`);
+  if (miroir && attaque !== null) throw new RangeError('sceneContact : miroir et attaque ne vont pas ensemble');
+  if (tenirVeine && veine === null) throw new RangeError('sceneContact : tenirVeine sans veine');
+  if (typeof couloir !== 'boolean') throw new RangeError(`sceneContact : couloir ${couloir} (un booléen)`);
+  if (couloir && attaque === null) throw new RangeError('sceneContact : couloir sans attaque (la défenseuse est 3 − attaque)');
+  if (typeof veineFront !== 'boolean') throw new RangeError(`sceneContact : veineFront ${veineFront} (un booléen)`);
+  if (veineFront && !tenirVeine) throw new RangeError('sceneContact : veineFront sans tenirVeine');
+  const surcharges = miroir ? MIROIR_FIXE : {};
+  const monde = creerMonde({ largeur: 60, hauteur: 20, graine, nutriments: 1, bruitLongueur: miroir ? 0 : bruitLongueur, notions: ['appel', 'coupe'] });
+  // (décision 68 : le couloir de murs, posé avant les gisements, donc avant le calcul de leur odeur)
+  if (couloir) for (let y = 0; y < 20; y++) if (y <= MURS_COULOIR[0] || y >= MURS_COULOIR[1]) for (let x = 0; x < 60; x++) monde.mur[y * 60 + x] = 1;
+  installerRegles(monde, regles);
+  monde.etat.acte = 1;
+  // une scène de règles, sans décision de rivale (Choix, docs/v2/j2/lot-0a.md, second passage) : seuls les Appels du tic 0
+  // jouent ; et la veine tenue (décision 43), une étape juste après celle des veines, qui lit l'état déclaré
+  // monde.etat.veineTenue (0 : rien ; une partie reprise d'un instantané la garde)
+  const rang = monde.etapes.findIndex(e => e.nom === 'rivales'); if (rang >= 0) monde.etapes.splice(rang, 1);
+  const rangV = monde.etapes.findIndex(e => e.nom === 'veines');
+  monde.etapes.splice(rangV + 1, 0, { nom: 'veineTenue', fonction: veineFront ? tenirVeineFront : tenirVeineContact, periode: 1, phase: 0 });
+  monde.etat.veineTenue = 0;
+  const L = monde.L;
+  // (un gisement par cœur : 1 000 S sur le disque de rayon 1, 5 cellules, soit 200 S par cellule)
+  poserGisement(monde, { k: 0, x: 6, y: 10, rayon: 1, quantite: 200, richesse: 1.5, odorat: 6 });
+  poserGisement(monde, { k: 0, x: 53, y: 10, rayon: 1, quantite: 200, richesse: 1.5, odorat: 6 });
+  const a = creerCorps(monde, { nom: 'joueur', joueur: true, surcharges }), b = creerCorps(monde, { nom: 'azur', surcharges });
+  const barre = (x0, x1) => { const l = []; for (let y = 8; y <= 12; y++) for (let x = x0; x <= x1; x++) l.push(y * L + x); return l; };
+  peupler(monde, a, barre(5, 24));
+  // (l'image miroir de la barre 1, dans l'ordre miroir : x ↔ 59 − x)
+  peupler(monde, b, barre(5, 24).map(i => ((i / L) | 0) * L + (59 - i % L)));
+  placerCoeur(monde, a, 10 * L + 6); placerCoeur(monde, b, 10 * L + 53);
+  a.etatJ2.paroi = paroi[0]; b.etatJ2.paroi = paroi[1]; a.etatJ2.morsure = morsure[0]; b.etatJ2.morsure = morsure[1];
+  // l'organisme 2 est Azur (souche 2) ; en miroir, une souche étrangère sans règle propre (3), car la règle de naissance
+  // d'Azur n'est pas celle de l'organisme 1 et romprait le miroir (Choix, docs/v2/j2/lot-0a.md, second passage)
+  if (souche2 !== null && !(souche2 === 2 || souche2 === 3)) throw new RangeError(`sceneContact : souche2 ${souche2} (2 ou 3)`);
+  b.etatJ2.souche = souche2 !== null ? souche2 : miroir ? 3 : 2;
+  if (veine !== null) {
+    if (!(typeof veine === 'number' && veine > 0 && Number.isFinite(veine))) throw new RangeError(`sceneContact : veine ${veine} (un calibre D > 0)`);
+    for (let x = 35; x < 54; x++) monde.D[4 * (10 * L + x)] = veine;   // arêtes vers l'est de la ligne y = 10 du corps 2
+    if (tenirVeine) monde.etat.veineTenue = veine;
+  }
+  // (décision 63 : l'attaquante appelle au-delà du front, dans la barre de la défenseuse ; l'autre garde l'Appel du cahier)
+  const c1 = attaque === 1 ? CIBLES_ATTAQUE[1] : [29, 10], c2 = attaque === 2 ? CIBLES_ATTAQUE[2] : [30, 10];
+  soumettre(monde, { type: 'appeler', org: 1, x: c1[0], y: c1[1] });
+  soumettre(monde, { type: 'appeler', org: 2, x: c2[0], y: c2[1] });
+  // (décision 68 (b) : la veine qui suit le front est aussi tenue en fin de tic, pour l'arête d'une cellule née après
+  // l'étape des veines ; décision 68 (a) : dans le couloir, la défenseuse tient son Appel, renouvelé en dernier)
+  if (veineFront) monde.etapes.push({ nom: 'veineTenueFin', fonction: tenirVeineFront, periode: 1, phase: 0 });
+  if (couloir) monde.etapes.push({ nom: 'defenseTenue', fonction: defenseur(3 - attaque), periode: 1, phase: 0 });
+  monde.etat.cadre = [0, 0, 60, 20];
+  return { monde, orgs: [a, b] };
+}
+
+/**
+ * Étape de la scène contact, option couloir (décision 68 du cahier du jalon 2) : la défenseuse `def` tient son Appel sur
+ * la ligne de sa barre. À la fin de chaque tic, si elle n'a plus d'épingle (son Appel a été atteint), elle en reçoit une
+ * sur la cellule de la ligne y = 10 juste au-delà de son front, vers l'attaquante (plus petit x de ses cellules de cette
+ * ligne, moins 1, pour l'organisme 2 ; plus grand, plus 1, pour l'organisme 1), avec son jeton libre. **Choix** de
+ * lecture de « tient le sien sur sa propre barre, renouvelé s'il est atteint » (au directeur) : un Appel posé sur une de
+ * ses propres cellules est atteint à la pose et n'attire rien. Rien si elle n'a pas de cellule sur cette ligne ou si la
+ * cellule visée est un mur. Lit l'état déclaré (épingles, propriétaires) ; n'alloue que l'épingle posée (un événement).
+ */
+function defenseur(def) {
+  return function tenirDefense(monde) {
+    const org = monde.organismes[def];
+    if (org.n === 0 || org.etat.intentions.length > 0) return;
+    const L = monde.L, proprio = monde.proprio;
+    let f = -1;
+    if (def === 2) { for (let x = 1; x < L - 1; x++) if (proprio[10 * L + x] === 2) { f = x - 1; break; } }
+    else for (let x = L - 2; x > 0; x--) if (proprio[10 * L + x] === 1) { f = x + 1; break; }
+    if (f < 0 || monde.mur[10 * L + f] === 1) return;
+    appelerEpingle(monde, org, f, 10, typeDeCible(monde, org, f, 10));
+  };
+}
+
+/**
+ * Étape de la scène contact : la veine imposée tenue à son calibre (décision 43 du cahier du jalon 2, pour J2-01 c). Après
+ * l'adaptation des veines, chaque arête vers l'est de la ligne y = 10, x de 35 à 53, dont les deux cellules sont au corps
+ * 2, reprend D = monde.etat.veineTenue (le volume des veines reste celui que l'étape des veines vient de compter : la
+ * matière n'est pas touchée). Rien si veineTenue vaut 0.
+ */
+function tenirVeineContact(monde) {
+  const D0 = monde.etat.veineTenue; if (!(D0 > 0)) return;
+  const L = monde.L, proprio = monde.proprio, D = monde.D;
+  for (let x = 35; x < 54; x++) { const i = 10 * L + x; if (proprio[i] === 2 && proprio[i + 1] === 2) D[4 * i] = D0; }
+}
+
+/**
+ * Variante de l'étape veineTenue, option veineFront (décision 68 (b) du cahier du jalon 2 : la veine imposée posée jusqu'à
+ * la colonne du premier contact) : chaque arête vers l'est de la ligne y = 10 tenue par le corps 2, de x = 53 (arête vers x = 54) vers
+ * l'ouest tant que les cellules sont au corps 2 sans trou, reprend D = monde.etat.veineTenue ; la veine suit le corps 2 jusqu'à
+ * son front, où qu'il soit. Rien si veineTenue vaut 0.
+ */
+function tenirVeineFront(monde) {
+  const D0 = monde.etat.veineTenue; if (!(D0 > 0)) return;
+  const L = monde.L, proprio = monde.proprio, D = monde.D;
+  for (let x = 53; x > 0; x--) { const i = 10 * L + x; if (proprio[i] !== 2 || proprio[i + 1] !== 2) break; D[4 * i] = D0; }
+}
+
+/**
+ * La scène `duelMiroir` du J2 (cahier du jalon 2, § 2.2 ; J2-03). **Choix** du cahier : maille 120 × 120, boîte ronde de
+ * centre (59,5 ; 59,5) et de rayon 56 ; gouttes de 40 cellules en (28, 60) et (91, 60), organismes 1 et 2 ; gisements sous
+ * chaque goutte (rayon 2, 23 S par cellule, 299 S), en (40, 40), (79, 40), (40, 79) et (79, 79) (rayon 2, 55 S par
+ * cellule, 715 S, richesse 1,5) et au centre le bloc de 4 × 4 cellules x et y de 58 à 61 (88 S par cellule, 1 408 S,
+ * richesse 2 : un seul gisement) ; symétrique par x ↔ 119 − x ; b = 0,15. Notions appel, cran, poussee, rendre, coupe,
+ * morsure et traiter. La règle de victoire (biomasse à 6 000 tics) est celle de l'arène (lot L). Souches : 1 et 3
+ * (décision 52).
+ * @returns {{ monde, orgs: [org1, org2] }}
+ */
+// Option nourri (décision 66 du cahier du jalon 2, § 0.11 : J2-43 b se juge « dans une partie où le monde vit pendant
+// toute la fenêtre ») : sans commande, les deux corps meurent de faim avant le tic 7 000 ; nourrie, la scène pose 10 fois
+// la quantité du cahier sous chaque goutte (230 S par cellule au lieu de 23). Montage déclaré ; aucun état neuf.
+export const QUANTITE_GOUTTE_NOURRIE = 230;
+// option disposition (J2-03, les deux batteries du duel en miroir ; lot L) : 'base' (l'organisme 1 à l'ouest), 'permutee'
+// (numéros permutés : l'organisme 1 part à l'est, le 2 à l'ouest) ou 'tournee' (la carte tournée de 90° : (x, y) →
+// (119 − y, x) pour les gisements, les gouttes et les cœurs ; la boîte ronde, centrée, est sa propre image)
+export const DISPOSITIONS_DUEL = Object.freeze(['base', 'permutee', 'tournee']);
+// option souche2 (décision 91 b du cahier du jalon 2, J2-03 mesuré avec la même souche aux deux organismes) : la souche de
+// l'organisme 2, 3 par défaut (décision 52) ou 1, celle de l'organisme 1 (deux organismes de même souche ne se touchent
+// pas : la partie est alors une course) ; la souche 2 (Azur, sa règle propre) est refusée
+export function sceneDuelMiroir({ graine = 1, bruitLongueur = 0.15, regles = {}, surcharges = {}, nourri = false, disposition = 'base', souche2 = 3 } = {}) {
+  if (typeof nourri !== 'boolean') throw new RangeError(`duelMiroir : nourri ${nourri} (un booléen)`);
+  if (souche2 !== 1 && souche2 !== 3) throw new RangeError(`duelMiroir : souche2 ${souche2} (1 ou 3)`);
+  if (!DISPOSITIONS_DUEL.includes(disposition)) throw new RangeError(`duelMiroir : disposition ${disposition} (${DISPOSITIONS_DUEL.join(', ')})`);
+  const tourne = disposition === 'tournee', X = (x, y) => (tourne ? 119 - y : x), Y = (x, y) => (tourne ? x : y);
+  const monde = creerMonde({ largeur: 120, hauteur: 120, graine, nutriments: 1, bruitLongueur,
+    notions: ['appel', 'cran', 'poussee', 'rendre', 'coupe', 'morsure', 'traiter'] });
+  installerRegles(monde, regles);
+  monde.etat.acte = 1;
+  boiteRonde(monde, 59.5, 59.5, 56);
+  const L = monde.L;
+  const qGoutte = nourri ? QUANTITE_GOUTTE_NOURRIE : 23;
+  poserGisement(monde, { k: 0, x: X(28, 60), y: Y(28, 60), rayon: 2, quantite: qGoutte, richesse: 1.5, odorat: 6 });
+  poserGisement(monde, { k: 0, x: X(91, 60), y: Y(91, 60), rayon: 2, quantite: qGoutte, richesse: 1.5, odorat: 6 });
+  for (const [x, y] of [[40, 40], [79, 40], [40, 79], [79, 79]]) poserGisement(monde, { k: 0, x: X(x, y), y: Y(x, y), rayon: 2, quantite: 55, richesse: 1.5, odorat: 6 });
+  // le bloc central : un gisement d'une cellule en (58, 58), étendu aux 15 autres cellules du bloc (le bloc est sa propre
+  // image par la rotation ; la cellule de départ tourne avec lui)
+  const g = poserGisement(monde, { k: 0, x: X(58, 58), y: Y(58, 58), rayon: 0, quantite: 88, richesse: 2, odorat: 6 }), fiche = monde.etat.gisements[g];
+  for (let y = 58; y <= 61; y++) for (let x = 58; x <= 61; x++) {
+    const i = y * L + x; if (monde.gisement[i] === g) continue;
+    monde.reserve[0][i] += 88; if (monde.richesse[0][i] < 2) monde.richesse[0][i] = 2; monde.gisement[i] = g;
+    fiche.initial += 88; fiche.reste += 88;
+  }
+  recalculerOdeur(monde);
+  // décision 44 du directeur (§ 0.9) : aucun gisement n'a de tache floue (les taches, tirées du numéro du gisement, ne
+  // sont pas symétriques x ↔ 119 − x, et le flair des rivales les vise)
+  const st = monde.etatJ2.sansTache;
+  for (let n = 1; n < st.length; n++) st[n] = 1;
+  const a = creerCorps(monde, { nom: 'joueur', joueur: true, surcharges }), b = creerCorps(monde, { nom: 'azur', surcharges });
+  // décision 52 du directeur (§ 0.10) : souche 1 par défaut ; un duel suppose deux souches (deux organismes de même souche
+  // ne se touchent pas : ni contact, ni Morsure qui morde, ni merci) ; comme la scène contact en miroir, l'organisme 2 est
+  // de la souche 3, sans règle propre (la règle d'Azur, souche 2, romprait la symétrie x ↔ 119 − x)
+  b.etatJ2.souche = souche2;
+  const ga = goutte(monde, 28, 60, 40), gb = ga.map(i => ((i / L) | 0) * L + (119 - i % L));
+  const image = i => { const x = i % L, y = (i / L) | 0; return Y(x, y) * L + X(x, y); };
+  const [ca, cb] = disposition === 'permutee' ? [gb, ga] : [ga, gb], [ka, kb] = disposition === 'permutee' ? [60 * L + 91, 60 * L + 28] : [60 * L + 28, 60 * L + 91];
+  peupler(monde, a, ca.map(image)); peupler(monde, b, cb.map(image));
+  placerCoeur(monde, a, image(ka)); placerCoeur(monde, b, image(kb));
+  monde.etat.cadre = [0, 0, 120, 120];
+  return { monde, orgs: [a, b] };
 }

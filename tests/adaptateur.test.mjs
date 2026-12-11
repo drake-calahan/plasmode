@@ -27,8 +27,12 @@ test('adaptateur : le corps du pilote est celui de la trame (champs 2, 3, 5, 6, 
   const W = c.W, N = W * c.H;
   let vivantes = 0, aretes = 0, contraires = 0, food = 0;
   for (let i = 0; i < N; i++) {
-    const joueur = M.proprio[i] === 1;
-    assert.equal(c.alive[i], joueur ? 1 : 0, `alive ${i}`);
+    // règle refondée au J2 (cahier du J2, § 7.8, tâche 3) : l'ancienne était « alive = 1 si le propriétaire est le joueur » ;
+    // la nouvelle, « alive = le numéro de l'organisme propriétaire (1 à 4), 0 sinon ». À Éveil le joueur est seul : les deux
+    // donnent les mêmes valeurs ; tests/peau-souches.test.mjs la juge sur la scène contact, où une faute dans la règle neuve
+    // (Azur montré mort, ou avec le numéro du joueur) le fait échouer.
+    const joueur = M.proprio[i] >= 1 && M.proprio[i] <= 4;
+    assert.equal(c.alive[i], joueur ? M.proprio[i] : 0, `alive ${i}`);
     if (!joueur) {
       assert.equal(c.m[i], 0); assert.equal(c.phi[i], 0);
       for (let k = 0; k < 4; k++) { assert.equal(c.D[4 * i + k], 0); assert.equal(c.Q[4 * i + k], 0); }

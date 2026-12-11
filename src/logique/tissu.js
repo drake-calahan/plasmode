@@ -11,7 +11,13 @@
 // L'épaississement (vers la cible) se fait dans transport.js, avec la matière des chantiers.
 
 import { ordre } from './monde.js';
+import { estNeutre, modeJeu } from './appels.js';
 import { verserBrule } from './corps.js';
+import { PC, PC_TAILLE } from './evolution/alleles.js';
+
+// le jeu de paramètres d'une cellule pendant une onde d'expression (décision 45 ; appels.js, modeJeu), rempli puis lu
+// dans le même tic
+const JEU = new Float64Array(PC_TAILLE);
 
 /**
  * Étape du tic : biomasse visée, résorption, autodigestion ; la concentration suit la capacité. Ce que chaque organisme a
@@ -20,26 +26,35 @@ import { verserBrule } from './corps.js';
 export function ajusterTissu(monde) {
   const orgs = ordre(monde);
   for (let o = 0; o < orgs.length; o++) tissuOrganisme(monde, orgs[o]);
+  // (point d'appel fonteRendre du J2 : la fonte des branches rendues, rendre.js ; neutre, rien)
+  if (monde.appels !== null) monde.appels.fonteRendre(monde);
   verserBrule(monde);
 }
 
 function tissuOrganisme(monde, org) {
   const n = org.n; if (n === 0) return;
   const P = org.P, dt = monde.dt, K = monde.K, liste = org.liste, cu = org.etat.cumul;
-  const { m, cible, usage, sat, vol, gisement, tDelie } = monde, T = monde.travail, sup = T.sup, dmx = T.dmx, imx = T.imx;
+  const { m, cible, usage, sat, vol, gisement, tDelie, rendue } = monde, T = monde.travail, sup = T.sup, dmx = T.dmx, imx = T.imx;
   const bo = T.bruleOrg, base = org.id * K;   // le brûlé de l'organisme (versé à monde.brule par ajusterTissu)
   const kM = dt / P.tauTissu, use0 = P.usage0, useH = P.usageDemi, kGa = P.kGaine, qGa = P.qGaine;
   const pV = P.pVeine, Dprot = P.Dprotege, DprotH = P.DprotegeDemi, pI = P.pEmpreinte, mAlim = P.mNourrie;
   const recy = P.recyclage, sLow = P.sFaim, kFaim = P.kFaim * dt;
   // les cellules des cœurs repus de l'organisme (vivants, sur une cellule de l'organisme), marquées pour ce tic
   const repuIci = T.coeurRepuIci, coeurs = org.etat.coeurs, proprio = monde.proprio;
+  const facteur = monde.appels === null || estNeutre(monde, 'facteurEntretien') ? null : monde.appels.facteurEntretien;
   for (let h = 0; h < coeurs.length; h++) {
     const H = coeurs[h], c = H.cellule, cv = c >= 0 ? c : 0;
     let repu = 0; for (let k = 0; k < K; k++) repu |= H.repu[k] === 1 ? 1 : 0;
     repuIci[cv] = (repu & (proprio[cv] === org.id ? 1 : 0) & (c >= 0 ? 1 : 0)) | repuIci[cv];
   }
+  // (décision 45 : pendant une onde d'expression, l'entretien du sucre, de son tissu et de ses veines, suit le jeu de
+  // chaque cellule ; hors onde, org.P porte le jeu du corps)
+  const parCellule = modeJeu(monde, org, JEU) === 2;
+  const e0 = (P.entretien[0] > 0) | (P.entretienVeine[0] > 0);
   for (let a = 0; a < n; a++) {
-    const i = liste[a], mAvant = m[i], delie = tDelie[i] >= 0;   // (cellule d'un corps délié : ses pertes comptent aussi à part)
+    const i = liste[a], mAvant = m[i], delie = tDelie[i] >= 0;
+    let entretient0 = e0;
+    if (parCellule) { monde.appels.parametresCellule(monde, org.id, i, JEU); entretient0 = (JEU[PC.entretien] > 0) | (JEU[PC.entretienVeine] > 0); }   // (cellule d'un corps délié : ses pertes comptent aussi à part)
     let mi = mAvant;
     let s = usage[i]; const g = kGa * (sup[i] - qGa); if (g > s) s = g; s -= use0;
     let t = s > 0 ? s / (useH + s) : 0;
@@ -52,9 +67,13 @@ function tissuOrganisme(monde, org) {
       for (let k = 0; k < K; k++) if ((gisement[i] !== 0) & (monde.reserve[k][i] > 0)) nourrie = true;
       if (nourrie) t = mAlim;
     }
-    cible[i] = t;
-    if (t < mi) {
-      const dm = (mi - t) * kM; mi -= dm;
+    // une cellule d'une branche rendue (rendre.js) : mC = 0, et sa fonte (fonteRendre, appelée par ajusterTissu
+    // après cette boucle) remplace la résorption
+    const ri = rendue[i];
+    cible[i] = ri === 0 ? t : 0;
+    if ((t < mi) & (ri === 0)) {
+      // (point d'appel facteurEntretien du J2 : attrition du territoire, lampe ; appelé seulement s'il n'est pas neutre)
+      const dm = facteur !== null ? (mi - t) * kM * facteur(monde, i) : (mi - t) * kM; mi -= dm;
       for (let k = 0; k < K; k++) {
         const q = P.composition[k] * dm, r = recy * q, br = q - r;
         monde.provision[k][i] += r; bo[base + k] += br; cu.recycle[k] += r; cu.pertes[k] += br; cu.pertesDelie[k] += delie ? br : 0;
@@ -65,7 +84,7 @@ function tissuOrganisme(monde, org) {
     const f = 1 - sat[i] / sLow, dm = kFaim * (f > 0 ? f : 0) * mi; mi -= dm;
     for (let k = 0; k < K; k++) {
       const q = P.composition[k] * dm;
-      const manque = ((P.entretien[k] > 0) | (P.entretienVeine[k] > 0)) & (T.sK[k][i] < sLow);
+      const manque = (k === 0 ? entretient0 : (P.entretien[k] > 0) | (P.entretienVeine[k] > 0)) & (T.sK[k][i] < sLow);
       const qb = manque ? q : 0;
       bo[base + k] += qb; cu.faim[k] += qb; monde.provision[k][i] += q - qb; cu.pertesDelie[k] += delie ? qb : 0;
     }

@@ -164,9 +164,16 @@ export const BORNES = {
 export const REGLAGES = Object.freeze({
   cran: Object.freeze([1, 2, 4]),
   curiosite: Object.freeze([0, 1, 2]),
-  garde: Object.freeze([]),
+  garde: Object.freeze([0.45, 0.6, 0.8]),   // φC du sucre : Forte, Moyenne, Faible (cahier du jalon 2, § 3.4, § 3.10.13)
   phaseRelais: Object.freeze([]),
 });
+/**
+ * Rendre, ou Rétracter (cahier du jalon 2, § 3.10.5) : sur une branche rendue, m ← m − dt·m/τM à chaque tic, τM = 6 s ;
+ * la part `recyclage` de la matière libérée va au stock de la cellule (0,8 ; 0,95 avec l'Autotomie, au J3), le reste
+ * brûle ; une cellule rendue qui meurt sous mMort recycle de même 0,8 (corps.js, leguer). Rendre rend ainsi
+ * 0,8 × (1 − e^−3) ≈ 76 % de la matière d'une branche en 3 pouls.
+ */
+export const RENDRE = Object.freeze({ tauM: 6, recyclage: 0.8 });
 /** Durée du verrou d'un réglage, en tics : le même paramètre ne se règle plus avant (« verrou »). */
 export const VERROU_REGLAGE = 300;
 /** Le réglage qui change chaque paramètre du corps (les autres ne se règlent pas en partie). */
@@ -189,6 +196,9 @@ export function appliquerReglage(P, parametre, valeur, entretien1) {
     P.bloc = valeur === 2 ? 12 : 16;
     const f = valeur === 2 ? 1.15 : 1;
     for (let k = 0; k < P.entretien.length; k++) P.entretien[k] = f === 1 ? entretien1[k] : entretien1[k] * f;
+  } else if (parametre === 'garde') {
+    // la Garde (J2) : le seuil du prélèvement du cœur sur le sucre, φC (Choix : le sucre seul, P et M gardent le leur)
+    P.phiCoeur[0] = valeur;
   }
 }
 

@@ -9,9 +9,18 @@
 // - un en-tête : signature, version, longueur écrite, nom du lieu (32 caractères au plus), graine, tic, pic.
 // Petit-boutiste. La taille au plus (tailleCreux) est fixe pour une maille : les champs y comptent en entier, l'état simple
 // pour ETAT_SIMPLE_MAX octets (au-delà, copierEtat lève une RangeError).
+//
+// Version 2 (cahier du jalon 2, § 3.3 et § 3.7) : l'état du J2 s'ajoute, monde.etatJ2 après le journal de la partie,
+// org.etatJ2 après org.etat, et les champs j2 parmi les tableaux déclarés. Un état de version 1 (J1) se relit : il n'a ni
+// ces racines ni ces champs, que restaurer remplit de leurs valeurs de chargement.
+//
+// Version 3 (décision 91 a du cahier du jalon 2) : le travail gardé (monde.gardes, travailGarde de monde.js : `sK`, la
+// satisfaction de chaque nutriment au dernier transport, lue au tic suivant) suit les tableaux déclarés, sous la même forme
+// creuse (défaut 0). Un état de version 1 ou 2 se relit : il ne l'a pas, et restaurer le met à 0. L'empreinte ne le lit pas.
 
 export const SIGNATURE_CREUX = 0x45534c50;   // « PLSE »
-export const VERSION_CREUX = 1;
+export const VERSION_CREUX = 3;
+const VERSIONS_LUES = [1, 2, 3];
 /** Place réservée à l'état simple (octets). */
 export const ETAT_SIMPLE_MAX = 1 << 20;
 const NOM_MAX = 32, ENTETE = 16 + 2 * NOM_MAX + 16;
@@ -25,15 +34,22 @@ const OCTETS = [8, 4, 4, 4, 2, 2, 1, 1];
 function genre(t) { for (let g = 0; g < TYPES.length; g++) if (t instanceof TYPES[g]) return g; return -1; }
 
 // Les tableaux déclarés d'un monde, dans l'ordre : { t (le tableau), defaut, g (genre) } ; ceux des organismes à la suite.
-function tableauxDe(monde) {
+function tableauxDe(monde, version = VERSION_CREUX) {
   const l = [];
   for (const c of monde.champs) {
+    if (c.j2 && version < 2) continue;   // (un état de version 1 n'a pas les champs du J2)
     if (c.nutriment) for (let k = 0; k < monde.K; k++) l.push({ nom: c.nom, k, org: 0, defaut: c.defaut, t: monde[c.nom][k] });
     else l.push({ nom: c.nom, k: -1, org: 0, defaut: c.defaut, t: monde[c.nom] });
   }
   for (let id = 1; id < monde.organismes.length; id++) {
     const org = monde.organismes[id];
-    for (const c of monde.champsOrganisme) l.push({ nom: c.nom, k: -1, org: id, defaut: c.defaut, t: org[c.nom] });
+    for (const c of monde.champsOrganisme) if (!(c.j2 && version < 2)) l.push({ nom: c.nom, k: -1, org: id, defaut: c.defaut, t: org[c.nom] });
+  }
+  // le travail gardé (version 3), org −1
+  if (version >= 3) for (const nom of monde.gardes) {
+    const t = monde.travail[nom];
+    if (Array.isArray(t)) for (let k = 0; k < t.length; k++) l.push({ nom, k, org: -1, defaut: 0, t: t[k] });
+    else l.push({ nom, k: -1, org: -1, defaut: 0, t });
   }
   for (const e of l) { e.g = genre(e.t); if (e.g < 0) throw new TypeError(`creux : champ ${e.nom} d'un type inconnu`); }
   return l;
@@ -169,8 +185,8 @@ export function creerEcrivainCreux(monde) {
   }
   // les racines de l'état simple, dans l'ordre d'écriture, et leurs écrivains
   const racines = (journalPartie) => {
-    const l = [monde.etat, monde.attente, monde.journal, journalPartie];
-    for (let id = 1; id < monde.organismes.length; id++) l.push(monde.organismes[id].P, monde.organismes[id].etat);
+    const l = [monde.etat, monde.attente, monde.journal, journalPartie, monde.etatJ2];
+    for (let id = 1; id < monde.organismes.length; id++) l.push(monde.organismes[id].P, monde.organismes[id].etat, monde.organismes[id].etatJ2);
     return l;
   };
   let ecrivains = null;
@@ -294,11 +310,13 @@ export function creerEcrivainCreux(monde) {
     o = ecrivains[1](monde.attente, dv, o, fin);
     o = ecrivains[2](monde.journal, dv, o, fin);
     o = ecrivains[3](journalPartie, dv, o, fin);
+    o = ecrivains[4](monde.etatJ2, dv, o, fin);
     for (let id = 1; id < monde.organismes.length; id++) {
-      const org = monde.organismes[id];
+      const org = monde.organismes[id], r = 2 + 3 * id;
       texte(org.nom); u8(org.joueur ? 1 : 0);
-      o = ecrivains[2 + 2 * id](org.P, dv, o, fin);
-      o = ecrivains[3 + 2 * id](org.etat, dv, o, fin);
+      o = ecrivains[r](org.P, dv, o, fin);
+      o = ecrivains[r + 1](org.etat, dv, o, fin);
+      o = ecrivains[r + 2](org.etatJ2, dv, o, fin);
       const n = org.n, l = org.liste; u32(n); place(4 * n);
       for (let a = 0; a < n; a++) { dv.setInt32(o, l[a], true); o += 4; }
     }
@@ -319,13 +337,15 @@ export function enteteCreux(tampon) {
   if (!(tampon instanceof ArrayBuffer) || tampon.byteLength < ENTETE) throw erreur('tampon trop court pour un état de partie');
   const dv = new DataView(tampon);
   if (dv.getUint32(0, true) !== SIGNATURE_CREUX) throw erreur('signature inconnue');
-  if (dv.getUint32(4, true) !== VERSION_CREUX) throw erreur(`version ${dv.getUint32(4, true)} inconnue`);
+  const version = dv.getUint32(4, true);
+  if (!VERSIONS_LUES.includes(version)) throw erreur(`version ${version} inconnue`);
   const total = dv.getUint32(8, true);
   if (total < ENTETE || total > tampon.byteLength) throw erreur('état tronqué');
   const ln = Math.min(dv.getUint32(12, true), NOM_MAX);
   let nom = ''; for (let a = 0; a < ln; a++) nom += String.fromCharCode(dv.getUint16(16 + 2 * a, true));
   const e = 16 + 2 * NOM_MAX;
-  return { nom, graine: dv.getInt32(e, true), tic: dv.getInt32(e + 4, true), pic: dv.getInt32(e + 8, true), total };
+  // la graine est écrite par setInt32 (mêmes octets) ; relue sans signe : graineDuLieu en donne au-delà de 2^31
+  return { nom, graine: dv.getUint32(e, true), tic: dv.getInt32(e + 4, true), pic: dv.getInt32(e + 8, true), total, version };
 }
 
 export function erreur(message) { const e = new Error(`sauvegarde : ${message}`); e.name = 'ErreurSauvegarde'; return e; }
@@ -381,21 +401,25 @@ export function lireCreux(monde, tampon) {
   s.apporte = []; for (let k = 0; k < monde.K; k++) s.apporte.push(f64());
   s.etat = valeur(); s.attente = valeur(); s.journal = valeur();
   const journal = valeur();
+  const v2 = en.version >= 2;
+  if (v2) s.etatJ2 = valeur();
   s.organismes = [];
   for (let id = 1; id < monde.organismes.length; id++) {
     const org = { id, nom: texte(), joueur: u8() === 1, P: valeur(), etat: valeur() };
+    if (v2) org.etatJ2 = valeur();
     const n = u32(); lim(4 * n);
     org.n = n; org.liste = new Int32Array(n);
     for (let a = 0; a < n; a++) { org.liste[a] = dv.getInt32(o, true); o += 4; }
     s.organismes.push(org);
   }
   s.champs = {};
-  for (const e of tableauxDe(monde)) {
+  for (const e of tableauxDe(monde, en.version)) {
     const n = e.t.length, nb = (n + 7) >> 3, carte = o, t = new e.t.constructor(n);
     lim(nb); o += nb;
     if (e.defaut) t.fill(e.defaut);
     for (let a = 0; a < n; a++) if ((dv.getUint8(carte + (a >> 3)) >> (a & 7)) & 1) { lim(OCTETS[e.g]); t[a] = lireType(e.g); }
     if (e.org === 0) { if (e.k < 0) s.champs[e.nom] = t; else (s.champs[e.nom] ??= [])[e.k] = t; }
+    else if (e.org < 0) { s.travail ??= {}; if (e.k < 0) s.travail[e.nom] = t; else (s.travail[e.nom] ??= [])[e.k] = t; }
     else s.organismes[e.org - 1][e.nom] = t;
   }
   return { nom: en.nom, graine: en.graine, tic: en.tic, pic: en.pic, journal, instantane: s };

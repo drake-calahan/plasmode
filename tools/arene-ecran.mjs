@@ -11,13 +11,23 @@
 //   node tools/arene-ecran.mjs --agreger f1.jsonl f2.jsonl …
 //   node tools/arene-ecran.mjs --passes 1-3          (J1-14, J1-15, J1-16, J1-18 sur les graines 1 à 3)
 //   node tools/arene-ecran.mjs --distance [--graines 1-1] [--instants 10] [--tirages 1000]
+// (J2, décision 90 d et e) L'automate à l'écran du J2 (la politique du Scripté de chaque lieu sur observer(), gestes
+// bruités de ± 12 px par axe passés par controle.js, notions et aides du lieu seulement) :
+//   node tools/arene-ecran.mjs --critere 36 --lieu detour|contact|lampe --graines 1-10 [--profil paysage|portrait] [--sortie f.jsonl]
+//   node tools/arene-ecran.mjs --agreger36 f1.jsonl f2.jsonl …   (J2-36 : part de victoires par lieu, règle D13 au seuil 0,5)
+//   node tools/arene-ecran.mjs --critere 60 --campagnes 1-5        (J2-60 : graineDuLieu(g, rang) des lieux 2 à 4, et Éveil)
 import { readFileSync, appendFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
-import { creerPartie, avancerPartie, prendreTrame, rendreTrame, soumettreJoueur, etatPartie, empreintePartie, mondeDe } from '../src/jeu/partie.js';
+import { creerPartie, avancerPartie, prendreTrame, rendreTrame, soumettreJoueur, etatPartie, empreintePartie, mondeDe, choisirCarte } from '../src/jeu/partie.js';
+import { disposition } from '../src/interface/hud.js';
+import { goal } from '../src/logique/lieux/objectifs.js';
+import { EVENEMENTS, RAISONS, EV_LARGEUR, EV_LIGNES } from '../src/interface/lecteur-trame.js';
+import { lireLieu as lireLieuJ2 } from './automates/scriptes.mjs';
+import { LIEUX_ACTE_I, graineDuLieu } from '../src/jeu/campagne.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { creerControle } from '../src/interface/controle.js';
 import { creerCamera, redimensionner, poserBoite } from '../src/interface/camera.js';
@@ -55,6 +65,78 @@ export function partieEcran(graine, { forme = 'carre', duree = DUREE } = {}) {
   const issue = etatPartie(P);
   return { critere: 11, lieu: 'eveil', automate: 'ecran', forme, graine, duree, issue, gagne: issue.etat === 'gagne', ticGagne, commandes, gestes: automate.gestes().length,
     cellules: mondeDe(P).organismes[1].n, empreinte: empreintePartie(P), temps: Math.round(performance.now() - t0) };
+}
+
+/** Les profils d'écran du J2 (§ 1 : le téléphone cible au paysage et au portrait). */
+export const PROFILS_J2 = Object.freeze({ paysage: [823, 707], portrait: [369, 905], souris: [1280, 720] });
+
+/**
+ * (J2, J2-36) Une partie d'un lieu du J2 (ou d'Éveil) jouée par l'automate à l'écran : la caméra de la page au profil
+ * donné, le contrôle du J2 avec les notions et les aides du lieu, l'automate sur observer() et ses gestes bruités. La
+ * pioche (La lampe) se choisit par la carte et [Prendre]. Rend l'issue, le tic de victoire, les commandes décidées, jouées
+ * et soumises par type, les refus « notion fermée », la pioche, le temps de calcul.
+ */
+export function partieEcranJ2(nom, graine, { profil = 'paysage', forme = 'carre', duree = null, bruit = 12, genre = null } = {}) {
+  const t0 = performance.now();
+  const lieu = lireLieuJ2(nom), P = creerPartie(lieu, { graine }), lecteur = creerLecteur(), [L, Hh] = PROFILS_J2[profil];
+  const j2 = nom !== 'eveil', notions = j2 ? [...lieu.notions, ...(lieu.aides || [])] : ['appel'];
+  const camera = creerCamera({ largeur: lieu.largeur, hauteur: lieu.hauteur }), boite = lieu.murs.boiteRonde;
+  redimensionner(camera, L, Hh, disposition(L, Hh, { j2 }).marges); poserBoite(camera, { cx: boite.cx, cy: boite.cy, rayon: boite.rayon });
+  const soumises = {}, refus = { notion: 0, autres: 0 };
+  let ticGagne = null, pioche = null;
+  const soumettre = c => {
+    soumises[c.type] = (soumises[c.type] ?? 0) + 1;
+    if (c.type === 'pioche') { pioche = c.carte; choisirCarte(P, { carte: c.carte }); } else soumettreJoueur(P, c);
+  };
+  const controle = creerControle({ camera, soumettre, notions, actes: lieu.actes ?? [] });
+  const automate = creerAutomateEcran({ controle, camera, graine, bruit, forme, notions, lieu: nom, genre: genre ?? (profil === 'souris' ? 'souris' : 'doigt') });
+  const fin = duree ?? lieu.fin + 60;
+  for (let tic = 0; tic < fin; tic++) {
+    const e = etatPartie(P);
+    if (e.etat !== 'enCours' && !e.pioche) break;
+    avancerPartie(P, 1);
+    for (let pris = prendreTrame(P); pris; pris = prendreTrame(P)) {
+      const vue = lecteur.lire(pris.buffer), E = vue.evenements;
+      for (let r = 0; r < EV_LIGNES; r++) {
+        const b = r * EV_LARGEUR;
+        if (E[b] === EVENEMENTS.lieuGagne && ticGagne === null) ticGagne = vue.tic;
+        if (E[b] === EVENEMENTS.refus) { if (E[b + 2] === RAISONS.notionFermee) refus.notion++; else refus.autres++; }
+      }
+      controle.trame(vue); automate.trame(vue);
+      rendreTrame(P, pris.buffer);
+    }
+    if (etatPartie(P).pioche && pioche !== null) break;
+  }
+  const issue = etatPartie(P), b = automate.bilan();
+  return { critere: 36, lieu: nom, automate: 'ecran', profil, forme, graine, issue: { etat: issue.etat, cause: issue.cause ?? null, tic: issue.tic },
+    gagne: issue.etat === 'gagne', ticGagne, decidees: b.decidees, jouees: b.jouees, manques: b.manques.length, coupes: b.coupes, soumises, refus, pioche,
+    cellules: mondeDe(P).organismes[1].n, avancement: goal(mondeDe(P), 1).avancement, empreinte: empreintePartie(P), temps: Math.round(performance.now() - t0) };
+}
+
+/** (J2-36) Réunit des lignes .jsonl du critère 36 : par lieu (et profil), part de victoires et règle D13 au seuil 0,5. */
+export function agreger36(fichiers) {
+  const lignes = fichiers.flatMap(f => readFileSync(f, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l))).filter(l => l.critere === 36);
+  const groupes = {};
+  for (const l of lignes) (groupes[`${l.lieu} ${l.profil}`] ??= new Map()).set(l.graine, l);
+  return Object.entries(groupes).map(([cle, m]) => {
+    const v = [...m.values()].sort((a, b) => a.graine - b.graine), k = v.filter(l => l.gagne).length;
+    const dix = v.filter(l => l.graine >= 1 && l.graine <= 10);
+    return { cle, parties: v.length, graines: [v[0]?.graine, v.at(-1)?.graine], victoires: k, part: +(k / v.length).toFixed(3), d13: regleD13(k, v.length, 0.5),
+      gardeFou: { graines: dix.length, victoires: dix.filter(l => l.gagne).length },
+      perdues: v.filter(l => !l.gagne).map(l => [l.graine, l.issue.cause ?? l.issue.etat]),
+      manques: v.reduce((a, l) => a + l.manques, 0), refusNotion: v.reduce((a, l) => a + l.refus.notion, 0), temps: v.reduce((a, l) => a + l.temps, 0) };
+  });
+}
+
+/**
+ * (J2-60, vérification d'arène) La campagne de graine `g` jouée lieu par lieu par l'automate à l'écran : chaque lieu à sa
+ * graine de campagne graineDuLieu(g, rang) (Éveil au rang 0), seul (sans l'état porté). Rend les issues par lieu.
+ */
+export function campagneEcran(g, options = {}) {
+  return LIEUX_ACTE_I.map((nom, rang) => {
+    const graine = graineDuLieu(g, rang), r = partieEcranJ2(nom, graine, options);
+    return { campagne: g, rang, lieu: nom, graine, gagne: r.gagne, ticGagne: r.ticGagne, issue: r.issue, manques: r.manques, pioche: r.pioche };
+  });
 }
 
 /** Réunit des lignes .jsonl de J1-11 : par forme, part de victoires et règle D13 (max 240). */
@@ -167,6 +249,10 @@ function options(argv) {
     else if (v === '--instants') o.instants = Number(argv[++a]);
     else if (v === '--tirages') o.tirages = Number(argv[++a]);
     else if (v === '--agreger') { o.agreger = argv.slice(a + 1); break; }
+    else if (v === '--agreger36') { o.agreger36 = argv.slice(a + 1); break; }
+    else if (v === '--lieu') o.lieu = argv[++a];
+    else if (v === '--profil') o.profil = argv[++a];
+    else if (v === '--campagnes') { const [g0, g1] = argv[++a].split('-').map(Number); o.campagnes = [g0, g1 ?? g0]; }
     else throw new Error(`arene-ecran : option inconnue ${v}`);
   }
   return o;
@@ -175,6 +261,25 @@ function options(argv) {
 function principal() {
   const o = options(process.argv.slice(2));
   if (o.agreger) { console.log(JSON.stringify(agreger(o.agreger), null, 1)); return; }
+  if (o.agreger36) { console.log(JSON.stringify(agreger36(o.agreger36), null, 1)); return; }
+  if (o.critere === 36) {
+    const [g0, g1] = o.graines ?? [1, 1];
+    for (let g = g0; g <= g1; g++) {
+      const l = partieEcranJ2(o.lieu ?? 'detour', g, { profil: o.profil ?? 'paysage', forme: o.forme ?? 'carre', duree: o.duree ?? null });
+      if (o.sortie) appendFileSync(o.sortie, JSON.stringify(l) + '\n');
+      console.log(JSON.stringify({ lieu: l.lieu, graine: g, gagne: l.gagne, ticGagne: l.ticGagne, issue: l.issue, decidees: l.decidees, jouees: l.jouees, manques: l.manques, refus: l.refus, pioche: l.pioche, temps: l.temps }));
+    }
+    return;
+  }
+  if (o.critere === 60) {
+    const [g0, g1] = o.campagnes ?? [1, 1];
+    for (let g = g0; g <= g1; g++) {
+      const r = campagneEcran(g, { profil: o.profil ?? 'paysage' });
+      if (o.sortie) appendFileSync(o.sortie, JSON.stringify({ critere: 60, campagne: g, lieux: r }) + '\n');
+      console.log(JSON.stringify({ campagne: g, gagnee: r.every(l => l.gagne), lieux: r.map(l => [l.lieu, l.graine, l.gagne ? 'gagne' : (l.issue.cause ?? l.issue.etat)]) }));
+    }
+    return;
+  }
   if (o.passes) {
     for (let g = o.passes[0]; g <= o.passes[1]; g++) console.log(JSON.stringify(passes(g)));
     return;
@@ -184,7 +289,7 @@ function principal() {
     for (let g = g0; g <= g1; g++) console.log(JSON.stringify(distance(g, { instants: o.instants ?? 10, tirages: o.tirages ?? 1000 })));
     return;
   }
-  if (o.critere !== 11) throw new Error('arene-ecran : --critere 11, --passes, --distance ou --agreger');
+  if (o.critere !== 11) throw new Error('arene-ecran : --critere 11, 36 ou 60, --passes, --distance, --agreger ou --agreger36');
   const [g0, g1] = o.graines ?? [1, 1];
   for (let g = g0; g <= g1; g++) {
     const l = partieEcran(g, { forme: o.forme ?? 'carre', duree: o.duree ?? DUREE });

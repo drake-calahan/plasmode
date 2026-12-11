@@ -11,11 +11,17 @@
 
 import { NT, NA } from './types.js';
 
+// Les types du J1 (rangs 0 à 11) ont leurs compteurs dans structEtat ; ceux du J2 (la Veine en déclin, rang 12) dans le
+// champ org.structJ2, déclaré j2 (installation.js) : 2 valeurs par type, le dernier numéro donné et le tic de la première
+// confirmation plus un (0 : jamais). La disposition de structEtat (NE) reste celle du J1 : un état sauvé au J1 se relit,
+// et l'empreinte d'un monde où aucun type neuf n'a jamais été confirmé ne change pas par eux.
+export const NT_J1 = 12, NJ2 = 2 * (NT - NT_J1);
+
 let r = 0;
 const rang = (n = 1) => { const a = r; r += n; return a; };
 export const E_INIT = rang(), E_PASSE = rang(), E_PREMIERE = rang(), E_NPISTES = rang(), E_NCELLULES = rang();   // E_INIT : 1 après la première passe
-export const E_COMPTEUR = rang(NT);        // dernier numéro donné, par type
-export const E_PREMIER = rang(NT);         // tic de la première confirmation, par type (−1 : jamais)
+export const E_COMPTEUR = rang(NT_J1);        // dernier numéro donné, par type
+export const E_PREMIER = rang(NT_J1);       // tic de la première confirmation, par type (−1 : jamais)
 // records du réseau (événements « reseau ») : valeur annoncée, attente (passes consécutives), valeur en attente
 export const E_R_RELIES = rang(), E_R_ATTENTE = rang(), E_R_ATTENTE_N = rang(), E_R_COEUR = rang(), E_R_COEUR_N = rang(), E_R_COEUR_VU = rang(),
   E_R_MAILLAGE = rang(), E_R_MAIL_N = rang(), E_R_MAIL_VU = rang();
@@ -48,10 +54,52 @@ export const P_TYPE = rang(), P_NUM = rang(), P_T0 = rang(), P_TVU = rang(), P_V
   P_DEB = rang(), P_N = rang(), P_FORT = rang(), P_CAND = rang(), P_ETEINTE = rang(), P_VIVANTES = rang(), P_A = rang(NA);
 export const NF = r;
 
+/** Tic de la première confirmation d'une structure de type t chez org (−1 : jamais). */
+export function premierTic(org, t) { return t < NT_J1 ? org.structEtat[E_PREMIER + t] : org.structJ2[2 * (t - NT_J1) + 1] - 1; }
+
+// Lecture d'un entier de l'état sans nombre en boîte (décision 60). Lire un élément de Float64Array sans code optimisé
+// (interpréteur, code de base) rend toujours un nombre en boîte de 16 octets, même quand la valeur est entière ; les
+// fonctions appelées une fois par passe (suivre, reconnaitre) peuvent rester dans cet état toute une partie quand les
+// compilations en tâche de fond tardent. Ces lectures passent donc par les mots de 16 bits de l'élément, entiers que tout
+// étage du moteur lit sans boîte. Exacte pour un entier de 0 à 2^30 − 1 ; toute autre valeur (négative, non entière,
+// plus grande) est lue comme décimal, en boîte (jamais pour les compteurs lus ainsi).
+const PETIT_BOUT = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1, W3 = PETIT_BOUT ? 3 : 0, W2 = PETIT_BOUT ? 2 : 1, W1 = PETIT_BOUT ? 1 : 2, W0 = PETIT_BOUT ? 0 : 3;
+
+/** Vue en mots de 16 bits de org.structEtat (S), gardée dans le travail par numéro d'organisme ; refaite si le tableau a changé. */
+export function vueEtat(X, S) {
+  const id = X.id & 7, sources = X.vuesEtatSrc;
+  // (un contexte réduit, sans travail de la passe — essais fabriqués d'une étape seule — reçoit une vue neuve)
+  if (sources === undefined) return new Uint16Array(S.buffer, S.byteOffset, 4 * S.length);
+  if (sources[id] !== S) { sources[id] = S; X.vuesEtat[id] = new Uint16Array(S.buffer, S.byteOffset, 4 * S.length); }
+  return X.vuesEtat[id];
+}
+
+/** L'élément i de l'état dont `v` est la vue en mots (vueEtat), lu comme entier (voir plus haut) ; `S` pour le repli. */
+export function entierEtat(v, S, i) {
+  const b = 4 * i, h = v[b + W3], w2 = v[b + W2], w1 = v[b + W1], w0 = v[b + W0];
+  if ((h | w2 | w1 | w0) === 0) return 0;
+  const e = (h >> 4) - 1023, t = (h & 0xf) | 0x10;   // (signe : h ≥ 0x8000, donc e > 1023 : repli)
+  if (e < 0 || e > 29) return S[i];
+  if (e <= 4) return (t & ((1 << (4 - e)) - 1)) === 0 && (w2 | w1 | w0) === 0 ? t >> (4 - e) : S[i];
+  if (e <= 20) return (w2 & ((1 << (20 - e)) - 1)) === 0 && (w1 | w0) === 0 ? (t << (e - 4)) | (w2 >> (20 - e)) : S[i];
+  return (w1 & ((1 << (36 - e)) - 1)) === 0 && w0 === 0 ? (t << (e - 4)) | (w2 << (e - 20)) | (w1 >> (36 - e)) : S[i];
+}
+
+/** Comme entierEtat, et −1 (la valeur des mesures indéfinies et des caches vides) lu lui aussi sans boîte ; tout autre
+ * négatif est lu comme décimal, en boîte (décision 66). */
+export function entierSigneEtat(v, S, i) {
+  const b = 4 * i, h = v[b + W3];
+  if ((h & 0x8000) === 0) return entierEtat(v, S, i);
+  return h === 0xbff0 && (v[b + W2] | v[b + W1] | v[b + W0]) === 0 ? -1 : S[i];
+}
+
+/** L'élément i de l'état (vue en mots `v`) est-il négatif ? Le bit de signe, lu par mots (décision 66 : sans boîte). */
+export function negatifEtat(v, i) { return (v[4 * i + W3] & 0x8000) !== 0; }
+
 /** Valeurs d'un organisme neuf, posées à sa première passe (un champ d'organisme naît rempli de zéros). */
 export function initialiserEtat(S) {
   S.fill(0); S[E_INIT] = 1; S[E_PREMIERE] = -1;
-  for (let t = 0; t < NT; t++) S[E_PREMIER + t] = -1;
+  for (let t = 0; t < NT_J1; t++) S[E_PREMIER + t] = -1;
   for (let k = 0; k < MESURES.length; k++) S[E_TB + k] = -1;
   S[E_C_SIG] = -1; S[E_C_PASSE] = -1; S[E_C_TIC] = -1; S[E_C_DEP] = -1;
 }

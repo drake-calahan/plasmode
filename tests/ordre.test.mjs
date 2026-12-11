@@ -15,7 +15,8 @@ import { creerCorps, naitre, mourir } from '../src/logique/corps.js';
 import { placerCoeur } from '../src/logique/coeur.js';
 import { evaluerPointes } from '../src/logique/pointes.js';
 import { bourgeonner, releverMorts, enterrer } from '../src/logique/croissance.js';
-import { sceneDeuxOrganismes } from '../src/logique/scenes.js';
+import { sceneDeuxOrganismes, sceneContact, sceneDuelMiroir } from '../src/logique/scenes.js';
+import { lireStructures } from '../src/logique/structures/api.js';
 import { parametres } from '../src/logique/parametres.js';
 import { E_PASSE } from '../src/logique/structures/etat.js';
 
@@ -119,7 +120,11 @@ function ecartsMiroir({ monde, orgs, miroirOrg }, max = 12) {
   }
   for (const org of orgs) {
     const im = monde.organismes[miroirOrg[org.id]];
-    for (const ch of monde.champsOrganisme) for (let i = 0; i < monde.N; i++) {
+    // (un champ d'organisme du J2 qui n'est pas par cellule, humeur, genome, marques… : comparé case à case, sans miroir)
+    for (const ch of monde.champsOrganisme) if (org[ch.nom].length !== monde.N) {
+      for (let c = 0; c < org[ch.nom].length; c++) if (!proche(org[ch.nom][c], im[ch.nom][c])) noter(`${ch.nom} de ${org.id} case ${c}`, org[ch.nom][c], im[ch.nom][c]);
+    }
+    for (const ch of monde.champsOrganisme) if (org[ch.nom].length === monde.N) for (let i = 0; i < monde.N; i++) {
       const x = i % L; if (x === 0 || x === L - 1) continue;
       if (!proche(org[ch.nom][i], im[ch.nom][mi(i)])) noter(`${ch.nom} de ${org.id} en ${i}`, org[ch.nom][i], im[ch.nom][mi(i)]);
     }
@@ -425,4 +430,124 @@ test('cap continu : la cellule née prend le cap de sa mère et l\'écart e + ca
   // une cellule morte rend son cap et son écart à zéro (valeur par défaut d'un champ de cellule)
   mourir(monde, org, j);
   assert.deepEqual([monde.capX[j], monde.capY[j], monde.ecart[j]], [0, 0, 0]);
+});
+
+// ---- Ordre du tic du J2 (cahier du jalon 2, § 3.2) ----
+
+test('ordre du J2 : les étapes neuves à leur place, avec leurs congruences (§ 3.2)', () => {
+  const monde = creerMonde({ largeur: 30, hauteur: 20, graine: 3 });
+  installerRegles(monde);
+  const etapes = monde.etapes.map(e => e.nom);
+  assert.deepEqual(etapes, ['jetons', 'commandes', 'lieu', 'pouls', 'pointes', 'transport', 'veines', 'tissu', 'croissance', 'morts',
+    'enterrer', 'coeurs', 'mucus', 'gisements', 'intentions', 'contacts', 'structuresDues', 'structures', 'territoires', 'rivales',
+    'objectifs', 'bilans', 'finDePouls', 'observateur']);
+  const e = nom => monde.etapes.find(x => x.nom === nom);
+  assert.deepEqual([e('contacts').periode, e('contacts').phase], [10, 1], 'contacts au tic ≡ 1');
+  assert.deepEqual([e('finDePouls').periode, e('finDePouls').phase], [60, 59], 'expression, marques, aperçus et Humeur en fin de pouls');
+  assert.equal(e('lieu').periode, 1); assert.equal(e('observateur').periode, 1);
+});
+
+test('ordre du J2 : avec deux organismes, la passe de l\'organisme 1 suit les contacts du tic ≡ 1, celle du 2 tombe au tic ≡ 3 ; territoires après chaque passe, rivales au tic ≡ 2o (J2-04)', () => {
+  const { monde } = sceneDeuxOrganismes({ graine: 3 });
+  const vus = [];
+  for (const nom of ['contacts', 'structures', 'territoires', 'rivales']) {
+    const x = monde.etapes.find(s => s.nom === nom), f = x.fonction;
+    x.fonction = m => { vus.push([m.tic, nom]); return f(m); };
+  }
+  for (let t = 0; t < 20; t++) avancer(monde);
+  const au = tic => vus.filter(v => v[0] === tic).map(v => v[1]);
+  assert.deepEqual(au(1).filter(n => n !== 'rivales'), ['contacts', 'structures', 'territoires']);
+  assert.deepEqual(au(11).filter(n => n !== 'rivales'), ['contacts', 'structures', 'territoires']);
+  assert.ok(au(3).includes('structures') && au(3).includes('territoires') && !au(3).includes('contacts'));
+  assert.ok(!au(2).includes('contacts'));
+});
+
+/**
+ * J2-04 a sur la scène contact : relève, à chaque tic ≡ 1 (mod 10), les cellules de l'organisme 1 que le contact tue, ce
+ * que voit la passe de l'organisme 1 (propriétaire de ces cellules quand elle commence) et les empreintes des structures
+ * qu'elle observe ; `muter` déplace la passe (structuresDues, structures) avant les contacts.
+ */
+function passeApresContacts(muter) {
+  // (graine 2 : avec le territoire, tâche 3 du lot 0a, la graine 1 ne tue plus au contact en 1 800 tics ; la graine 2 tue
+  // dès le tic 352 ; graine 3 depuis le pavage symétrique des blocs, décision 44 : à la graine 2, aucune passe n'observe de
+  // structure aux tics où le contact tue ; à la graine 3, un tic tuant observé, et la mutation voit la cellule tuée)
+  // (décision 71 : au point adopté du contact, plus aucune passe n'observe de structure aux tics tuants des graines 1 à 4
+  // ni 6 (sonde hors dépôt, d71/j204.mjs) ; la graine 5 en observe une (4 tics tuants), et la mutation y voit 4 cellules
+  // tuées, dont une dans une empreinte. Ancien : graine 3 ; nouveau : graine 5 ; assertions inchangées, comme à la décision 44)
+  const { monde, orgs } = sceneContact({ graine: 5, morsure: [0, 1] });
+  const [a] = orgs, et = monde.etapes, nom = n => et.findIndex(s => s.nom === n);
+  if (muter) { const passe = et.splice(nom('structuresDues'), 2); et.splice(nom('contacts'), 0, ...passe); }
+  let tuees = null, vuesVivantes = 0, tuant = 0, observees = 0, dansEmpreinte = 0;
+  const xC = et[nom('contacts')], fC = xC.fonction, xS = et[nom('structures')], fS = xS.fonction;
+  xC.fonction = m => {
+    const avant = a.liste.slice(0, a.n); fC(m);
+    tuees = avant.filter(i => m.proprio[i] !== a.id);
+  };
+  // ce que voit la passe de l'organisme 1 au tic ≡ 1 : ses cellules vivantes quand elle commence
+  const mortesVues = [];
+  xS.fonction = m => { if (m.tic % 10 === 1) mortesVues.push({ tic: m.tic, vivantes: a.liste.slice(0, a.n) }); return fS(m); };
+  const sortie = [];
+  for (let t = 0; t < 1800; t++) {
+    tuees = null;
+    avancer(monde);
+    if ((monde.tic - 1) % 10 !== 1 || tuees === null || tuees.length === 0) continue;
+    tuant++;
+    const vue = mortesVues.at(-1);
+    if (vue && vue.tic === monde.tic - 1) vuesVivantes += tuees.filter(i => vue.vivantes.includes(i)).length;
+    const n = lireStructures(monde, a, sortie);
+    for (let s = 0; s < n; s++) if (sortie[s].vu === monde.tic - 1) { observees++; for (const i of tuees) if (sortie[s].cellules.includes(i)) dansEmpreinte++; }
+  }
+  return { tuant, vuesVivantes, observees, dansEmpreinte };
+}
+
+test('J2-04 a : scène contact — à un tic ≡ 1 où le contact tue, la passe de l\'organisme 1 voit le monde après les morts ; mutation : la passe avant les contacts fait échouer l\'essai', () => {
+  const r = passeApresContacts(false);
+  assert.ok(r.tuant > 0, `des tics ≡ 1 où le contact tue (${r.tuant})`);
+  assert.ok(r.observees > 0, `la passe observe des structures à ces tics (${r.observees})`);
+  assert.equal(r.vuesVivantes, 0, 'la passe ne voit aucune cellule tuée par le contact du même tic');
+  assert.equal(r.dansEmpreinte, 0, 'aucune empreinte ne contient une cellule morte au contact de ce tic');
+  const mu = passeApresContacts(true);
+  assert.ok(mu.tuant > 0 && mu.vuesVivantes > 0, `mutation : la passe déplacée voit des cellules que le contact tue ensuite (${mu.vuesVivantes})`);
+});
+
+test('J2-04 b, variante au contact : scène contact (b = 0,15, Morsure du corps 2), rotation inversée puis décalée sur 900 tics qui comptent des pas de contact avec transfert : empreinte identique à chaque seconde', () => {
+  const variantes = [[1, 0], [-1, 0], [1, 1]];
+  const parties = variantes.map(([sens, decalage]) => {
+    const p = sceneContact({ graine: 1, morsure: [0, 1], bruitLongueur: 0.15 });
+    p.monde.sensRotation = sens; p.monde.decalageRotation = decalage;
+    return p;
+  });
+  let pas = 0;
+  for (let t = 1; t <= 900; t++) {
+    for (const p of parties) avancer(p.monde);
+    const ev = parties.map(p => JSON.stringify(p.monde.evenements));
+    assert.equal(ev[1], ev[0], `tic ${t} : événements, rotation inversée`); assert.equal(ev[2], ev[0], `tic ${t} : événements, rotation décalée`);
+    for (const p of parties) p.monde.evenements.length = 0;
+    if (parties[0].monde.tic % 10 === 2 && parties[0].monde.contactN.some(v => v !== 0)) pas++;
+    if (t % 10 !== 0) continue;
+    const e = parties.map(p => empreinteMonde(p.monde));
+    assert.equal(e[1], e[0], `tic ${t} : empreinte, rotation inversée`); assert.equal(e[2], e[0], `tic ${t} : empreinte, rotation décalée`);
+  }
+  assert.ok(pas >= 10, `des pas de contact (${pas})`);
+  assert.ok(parties[0].orgs[0].etatJ2.contact.cede[0] + parties[0].orgs[1].etatJ2.contact.cede[0] > 0, 'de la matière cédée au contact');
+});
+
+test('J2-04 b : duelMiroir (b = 0,15), un Appel de chaque organisme vers le centre au tic 0 : rotation inversée puis décalée, empreinte identique à chaque seconde sur 60 s', () => {
+  const variantes = [[1, 0], [-1, 0], [1, 1]];
+  const parties = variantes.map(([sens, decalage]) => {
+    const p = sceneDuelMiroir({ graine: 1, bruitLongueur: 0.15 });
+    p.monde.sensRotation = sens; p.monde.decalageRotation = decalage;
+    soumettre(p.monde, { type: 'appeler', org: 1, x: 59, y: 60 }); soumettre(p.monde, { type: 'appeler', org: 2, x: 60, y: 60 });
+    return p;
+  });
+  assert.deepEqual(parties.map(p => ordre(p.monde, []).map(o => o.id)), [[1, 2], [2, 1], [2, 1]]);
+  for (let t = 1; t <= 600; t++) {
+    for (const p of parties) avancer(p.monde);
+    const ev = parties.map(p => JSON.stringify(p.monde.evenements));
+    assert.equal(ev[1], ev[0], `tic ${t} : événements, rotation inversée`); assert.equal(ev[2], ev[0], `tic ${t} : événements, rotation décalée`);
+    for (const p of parties) p.monde.evenements.length = 0;
+    if (t % 10 !== 0) continue;
+    const e = parties.map(p => empreinteMonde(p.monde));
+    assert.equal(e[1], e[0], `tic ${t} : empreinte, rotation inversée`); assert.equal(e[2], e[0], `tic ${t} : empreinte, rotation décalée`);
+  }
 });

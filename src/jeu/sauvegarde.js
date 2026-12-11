@@ -17,7 +17,21 @@
 // nombres non finis et −0 des données simples (JSON les changerait en null ou en 0), et un objet de l'instantané dont la
 // seule clé commence par « $ » s'écrit { "$objet": { … } }, pour ne pas passer pour une marque.
 
+//
+// (J2, cahier du jalon 2, § 3.8 ; lot C2) Le conteneur de la partie de la page, version 2, petit-boutiste :
+//   0    « PLSM »
+//   4    u32  versionConteneur = 2
+//   8    u32  longueur totale, en octets
+//   12   u32  somme vérifiée de tout ce qui suit l'en-tête (octets 16 à la fin ; l'empreinte FNV-1a de logique/alea.js)
+//   16   le bloc de campagne, 58 octets (disposition du § 3.8 : ecrireBlocCampagne de campagne.js)
+//   74   le tampon de copierEtat tel quel (l'état creux, dont l'en-tête porte le nom du lieu, la graine, le tic, le pic et
+//        versionEtat = VERSION_CREUX de creux.js, 3 depuis la décision 91 a ; les états de version 1 à 3 se relisent),
+//        jusqu'à la fin
+// encoderPartie l'écrit, decoderPartie le relit ; decoderPartie relit aussi la version 1 du J1 (la description
+// { format : 'creux', nom, tic, octets } d'encoder) : campagne au rang 0, rien de porté.
 import { empreinte } from '../logique/alea.js';
+import { ecrireBlocCampagne, lireBlocCampagne, TAILLE_BLOC_CAMPAGNE } from './campagne.js';
+import { enteteCreux } from './creux.js';
 
 const SIGNATURE = [0x50, 0x4C, 0x53, 0x4D], VERSION = 1, ENTETE = 16;
 const PROFONDEUR_MAX = 64;              // niveaux de listes et d'objets imbriqués, à l'écriture comme à la lecture
@@ -218,4 +232,69 @@ export async function decomprimer(octets, borne = TAILLE_MAX) {
   try { flux = new globalThis.DecompressionStream('deflate-raw'); }
   catch { throw new Error('sauvegarde : ce navigateur ne sait pas décomprimer cette partie (deflate-raw)'); }
   return transformer(donnees, flux, borne, 0);
+}
+
+// ---------------------------------------------------------------- le conteneur de version 2 (J2, § 3.8)
+
+/** La version du conteneur de la partie (§ 3.8) et la taille de son en-tête (magie, version, longueur, somme). */
+export const VERSION_CONTENEUR = 2, ENTETE_CONTENEUR = 16;
+
+/**
+ * Le conteneur PLSM 2 (voir l'en-tête du fichier) : `campagne` ({ rang, graine, porte, essais }, celle de campagne.js) et
+ * `etat` (les octets écrits par copierEtat : un Uint8Array, ou un ArrayBuffer pris en entier). Rend un Uint8Array neuf.
+ */
+export function encoderPartie(campagne, etat) {
+  if (!PETIT_BOUTISTE) throw new Error(GROS_BOUTISTE);
+  const e = etat instanceof ArrayBuffer ? new Uint8Array(etat) : etat;
+  verifierOctets(e, 'encoderPartie');
+  const total = ENTETE_CONTENEUR + TAILLE_BLOC_CAMPAGNE + e.length;
+  if (total > TAILLE_MAX) throw new RangeError(`sauvegarde : partie trop grande (${total} octets, au plus ${TAILLE_MAX})`);
+  const octets = new Uint8Array(total), vue = new DataView(octets.buffer);
+  octets.set(SIGNATURE);
+  vue.setUint32(4, VERSION_CONTENEUR, true); vue.setUint32(8, total, true);
+  ecrireBlocCampagne(campagne, vue, ENTETE_CONTENEUR);
+  octets.set(e, ENTETE_CONTENEUR + TAILLE_BLOC_CAMPAGNE);
+  vue.setUint32(12, empreinte(octets.subarray(ENTETE_CONTENEUR)), true);
+  return octets;
+}
+
+/**
+ * Relit une partie de la page : le conteneur PLSM 2 d'encoderPartie, ou celui de version 1 du J1 (encoder, description
+ * { format : 'creux', nom, tic, octets }). Rend `{ version, campagne, etat, nom, tic }` : campagne relue avec ses `lieux`
+ * (au rang 0, rien de porté, graine de l'état, pour la version 1) ; etat, un ArrayBuffer propre pour restaurerPartie.
+ * Refuse (Error, en français) une signature fausse, une version inconnue, un fichier tronqué ou trop long, une somme
+ * fausse, un bloc de campagne faux ou un état illisible.
+ */
+export function decoderPartie(octets, { lieux = null } = {}) {
+  verifierOctets(octets, 'decoderPartie');
+  if (!PETIT_BOUTISTE) throw new Error(GROS_BOUTISTE);
+  const n = octets.length, vue = new DataView(octets.buffer, octets.byteOffset, n);
+  for (let i = 0; i < 4 && i < n; i++) if (octets[i] !== SIGNATURE[i]) throw new Error('sauvegarde : signature fausse, ce n\'est pas une partie de PLASMODE');
+  if (n < 8) throw tronque(n);
+  const version = vue.getUint32(4, true);
+  if (version === VERSION) {
+    const d = decoder(octets);
+    if (d === null || typeof d !== 'object' || d.format !== 'creux' || !estOctets(d.octets)) throw incoherente('une partie de version 1 porte { format : « creux », nom, tic, octets }');
+    const etat = d.octets.buffer.slice(d.octets.byteOffset, d.octets.byteOffset + d.octets.byteLength), t = enteteCreux(etat);
+    const campagne = lireBlocVide(t.graine, lieux);
+    return { version, campagne, etat, nom: t.nom, tic: t.tic };
+  }
+  if (version !== VERSION_CONTENEUR) throw new Error(`sauvegarde : version du format inconnue (${version})`);
+  if (n < ENTETE_CONTENEUR) throw tronque(n);
+  const total = vue.getUint32(8, true);
+  if (n < total) throw tronque(n, total);
+  if (n > total) throw new Error(`sauvegarde : fichier trop long (${n} octets, ${total} annoncés)`);
+  if (n < ENTETE_CONTENEUR + TAILLE_BLOC_CAMPAGNE) throw tronque(n);
+  if (vue.getUint32(12, true) !== empreinte(octets.subarray(ENTETE_CONTENEUR))) throw new Error('sauvegarde : somme de contrôle fausse, le fichier est abîmé');
+  const campagne = lireBlocCampagne(vue, ENTETE_CONTENEUR, { lieux });
+  const debut = octets.byteOffset + ENTETE_CONTENEUR + TAILLE_BLOC_CAMPAGNE;
+  const etat = octets.buffer.slice(debut, octets.byteOffset + n), t = enteteCreux(etat);
+  return { version, campagne, etat, nom: t.nom, tic: t.tic };
+}
+
+// la campagne d'une partie de version 1 : au rang 0, rien de porté, la graine de l'état
+function lireBlocVide(graine, lieux) {
+  const v = new DataView(new ArrayBuffer(TAILLE_BLOC_CAMPAGNE));
+  ecrireBlocCampagne({ rang: 0, graine: Number.isInteger(graine) && graine >= 1 ? graine >>> 0 : 1, porte: null, essais: 0 }, v, 0);
+  return lireBlocCampagne(v, 0, { lieux });
 }

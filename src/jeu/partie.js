@@ -10,16 +10,24 @@
 // (evenementsReportes les compte), et son tampon redevient libre. prendreTrame rend toujours la trame du dernier tic joué.
 // Le lecteur garde 2 tampons au plus (prendreTrame lève une RangeError s'il en tient déjà 2).
 
-import { avancer, soumettre, instantane, restaurer, empreinteMonde } from '../logique/monde.js';
+import { avancer, soumettre, instantane, restaurer, empreinteMonde, copierMondeDans } from '../logique/monde.js';
 import { chargerLieu } from '../logique/lieux/charger.js';
 import { installerLieu } from '../logique/lieux/regle.js';
-import { sceneReference, creerJoueurPrototype, sceneBarre, sceneDisqueNourri, sceneAppel, sceneDisque } from '../logique/scenes.js';
+import {
+  sceneReference, creerJoueurPrototype, sceneBarre, sceneDisqueNourri, sceneAppel, sceneDisque, sceneContact, sceneDuelMiroir,
+} from '../logique/scenes.js';
 import { appliquerReglage, REGLAGES } from '../logique/parametres.js';
 import { creerEcrivain, ecrireTrame, validerEvenements, evenementsEnAttente } from '../logique/trame.js';
 import {
-  tailleTrame, GI_LIGNES, TA_LIGNES, EP_LIGNES, JE_LIGNES, CO_LIGNES, VIDE, NUTRIMENTS, REPU_PROVISOIRE, tenuDe, rayonDe,
+  tailleTrame, PA_REPUBLIEE, GI_LIGNES, TA_LIGNES, EP_LIGNES, JE_LIGNES, CO_LIGNES, VIDE, NUTRIMENTS, REPU_PROVISOIRE, tenuDe, rayonDe,
 } from '../logique/trame-format.js';
 import { creerLecteur } from '../interface/lecteur-trame.js';
+import { exprimerGenome } from '../logique/evolution/alleles.js';
+import { piocher } from '../logique/evolution/pioche.js';
+import { calculerApercusCartes, apercuCarte } from '../logique/evolution/apercus-cartes.js';
+import { chaufferEvolution } from '../logique/evolution/chauffe.js';
+import { chaufferCorps } from '../logique/chauffe-corps.js';
+import { apercuRendre } from '../logique/rendre.js';
 import { tailleCreux, creerEcrivainCreux, lireCreux, enteteCreux, erreur } from './creux.js';
 
 const TAMPONS = 3, PRETS_MAX = 2;
@@ -32,6 +40,10 @@ const LIGNES_BILAN = ['revenu', 'entretien', 'pertes', 'echanges', 'surplus', 'a
 const estLieu = s => s !== null && typeof s === 'object' && typeof s.scene !== 'string' && Array.isArray(s.gisements);
 
 // Construit le monde de la source : { monde, nom, graine, joueur (tic() avant chaque tic, ou null) }.
+// Scènes du J2 (cahier du jalon 2, § 2.2) : contact, duelMiroir, suiteActeII ; options de reference cran, objectif, souche.
+/** Fin datée de l'Ouvrage sur la place de référence, en tics (§ 3.10.9 ; décision 77 e du cahier du jalon 2). */
+export const FIN_OUVRAGE = 6000;
+
 function construire(source, graine, bruitLongueur) {
   if (estLieu(source)) {
     const g = graine ?? 1;
@@ -43,11 +55,24 @@ function construire(source, graine, bruitLongueur) {
   const scene = source.scene;
   const g = graine ?? (scene === 'reference' ? 7 : 1);
   verifierGraine(g);
-  let monde, joueur = null;
+  let monde, joueur = null, acte = 1, objectif = null;
   switch (scene) {
+    case 'suiteActeII':
     case 'reference': {
-      const r = sceneReference({ graine: g, bruitLongueur: bruitLongueur ?? 0.15, notions: ['appel', 'visee'] });
+      // option souche 2 : l'organisme suit la règle d'Azur (J2-12) ; option objectif 'ouvrage' (§ 4.8 : la règle de
+      // l'Ouvrage est celle de lieux/objectifs.js, lot L ; à la tâche 1 du lot 0a, l'objectif est posé, sans règle)
+      if (source.souche !== undefined && source.souche !== 1 && source.souche !== 2) throw new RangeError(`partie : souche ${source.souche} (1 ou 2)`);
+      if (source.objectif !== undefined && source.objectif !== 'ouvrage') throw new RangeError(`partie : objectif ${source.objectif} (« ouvrage »)`);
+      const r = sceneReference({ graine: g, bruitLongueur: bruitLongueur ?? 0.15, notions: ['appel', 'visee'], souche: source.souche ?? 1 });
       monde = r.monde;
+      if (source.objectif === 'ouvrage') objectif = { type: 'ouvrage', n: 9 };
+      // suiteActeII (§ 2.2) : la place de référence en acte II (plafonds [120, 60, 0]), avec expressionEnAttente posée au
+      // tic 0 (option expression { locus, allele } ; par défaut le locus 0, allèle 1)
+      if (scene === 'suiteActeII') {
+        acte = 2;
+        const x = source.expression ?? { locus: 0, allele: 1 };
+        r.org.etatJ2.expressionEnAttente = { locus: x.locus | 0, allele: x.allele | 0 };
+      }
       // les crans de J1-28, posés par paramètres : kc = 1 (Calme), 2 (Franc), 4 (Fort)
       if (source.cran !== undefined) {
         if (!REGLAGES.cran.includes(source.cran)) throw new RangeError(`partie : cran ${source.cran} (1, 2 ou 4)`);
@@ -66,11 +91,21 @@ function construire(source, graine, bruitLongueur) {
     }
     case 'barre': monde = sceneBarre({ graine: g }).monde; break;
     case 'disqueNourri': monde = sceneDisqueNourri({ graine: g, bruitLongueur: bruitLongueur ?? 0 }).monde; monde.notions = Object.freeze([]); break;
+    case 'contact': {
+      const { paroi, morsure, veine, miroir } = source;
+      monde = sceneContact({ graine: g, bruitLongueur: bruitLongueur ?? 0.15, paroi, morsure, veine: veine ?? null, miroir: miroir === true }).monde;
+      break;
+    }
+    // option nourri (décision 66 : la fenêtre de J2-43 b dans un monde qui vit) : 10 fois la quantité du cahier sous
+    // chaque goutte
+    // option disposition (J2-03) : 'base', 'permutee' ou 'tournee' (scenes.js, DISPOSITIONS_DUEL)
+    case 'duelMiroir': monde = sceneDuelMiroir({ graine: g, bruitLongueur: bruitLongueur ?? 0.15, nourri: source.nourri ?? false, disposition: source.disposition ?? 'base', souche2: source.souche2 ?? 3 }).monde; break;
     default: throw new RangeError(`partie : scène inconnue « ${scene} »`);
   }
-  // toutes les scènes de partie : acte I, sans fin datée ni objectif (seules les défaites les arrêtent)
-  monde.etat.acte = 1;
-  installerLieu(monde, { nom: scene, fin: null, objectif: null });
+  // toutes les scènes de partie : acte I (II pour suiteActeII), sans fin datée ni objectif (seules les défaites les
+  // arrêtent), sauf l'Ouvrage : son objectif et sa fin datée à 6 000 tics (§ 3.10.9, § 4.8 ; décision 77 e)
+  monde.etat.acte = acte;
+  installerLieu(monde, { nom: scene, fin: objectif !== null && objectif.type === 'ouvrage' ? FIN_OUVRAGE : null, objectif });
   return { monde, nom: scene, graine: g, joueur };
 }
 
@@ -94,12 +129,46 @@ function nouvellePartie(source, b) {
   return {
     source, monde, nom: b.nom, graine: b.graine, joueur: b.joueur,
     tampons, ecrivain: creerEcrivain(monde, tampons), lecteur: creerLecteur(),
+    // la prise rendue par prendreTrame, une par tampon (J2-43 b : rien d'alloué par tic) ; un tampon n'est prêté qu'une
+    // fois à la fois, sa prise n'est réécrite qu'après rendreTrame
+    prises: tampons.map(buffer => ({ buffer, tic: -1 })),
     prete: [false, false, false], publie: -1, publieN: 0, publieTic: -1, derniere: -1, suite: false,
     tramesSautees: 0, evenementsReportes: 0, evenementsOublies: 0,
     journal: [], rejeu: [], prochain: 0,   // journal de la partie ; entrées à rejouer (rangées par tic) et la suivante
     rendus: 0, outils: false, pic: monde.organismes[1] ? monde.organismes[1].n : 0,
-    creux: null,
+    creux: null, bruitLongueur: b.monde.bruitLongueur,
   };
+}
+
+// L'état porté de la campagne (§ 3.3, § 3.10.6), appliqué avant le tic 0 ; reglagesForces { cran, curiosite } : fixés au
+// tic 0 et verrouillés pour toute la partie (outils seulement).
+function appliquerPorte(monde, porte) {
+  if (porte === undefined || porte === null) return;
+  if (typeof porte !== 'object') throw new TypeError('partie : porte est l\'état porté de la campagne (porteePartie)');
+  const o1 = monde.organismes[1], az = monde.organismes[2];
+  if (o1) {
+    // (le génome porté est exprimé d'un coup avant le tic 0 : lot E, evolution/alleles.js)
+    if (porte.genome) { o1.genome.set(porte.genome); exprimerGenome(o1); }
+    if (porte.expressionEnAttente !== undefined) o1.etatJ2.expressionEnAttente = porte.expressionEnAttente === null ? null : { ...porte.expressionEnAttente };
+    if (porte.marques) o1.marques.set(porte.marques);
+    if (porte.profil) o1.profil.set(porte.profil);
+  }
+  if (az && porte.azur) {
+    if (Number.isInteger(porte.azur.humeur)) az.humeur[0] = porte.azur.humeur;
+    if (porte.azur.sort === 'epargnee') az.etatJ2.epargnee = true;
+  }
+  if (Number.isInteger(porte.devoresAPorter)) monde.etatJ2.observateur.devoresAPorter = porte.devoresAPorter;
+}
+const VERROU_FORCE = 0x3fffffff;
+function forcerReglages(monde, reglagesForces) {
+  if (reglagesForces === undefined || reglagesForces === null) return;
+  const org = monde.organismes[1];
+  for (const p of ['cran', 'curiosite']) {
+    const v = reglagesForces[p];
+    if (v === undefined) continue;
+    if (!REGLAGES[p].includes(v)) throw new RangeError(`partie : reglagesForces.${p} = ${v} (${REGLAGES[p].join(', ')})`);
+    appliquerReglage(org.P, p, v, org.etat.entretien1); org.etat[p] = v; org.etat.verrous[p] = VERROU_FORCE;
+  }
 }
 
 // range les entrées à rejouer par tic (ordre d'origine gardé à tic égal), les inscrit au journal
@@ -115,11 +184,27 @@ function inscrireRejeu(P, entrees) {
  * 'disqueNourri', ... } (§ 2.2) ; graine ≥ 1 (1 par défaut, 7 pour reference) ; journal [{ tic, commande }] à rejouer ;
  * bruitLongueur (0,15 pour un lieu et pour reference, 0 pour les autres scènes). Rien n'est publié avant le premier tic.
  */
-export function creerPartie(source, { graine, journal = [], bruitLongueur } = {}) {
+export function creerPartie(source, { graine, journal = [], bruitLongueur, porte, reglagesForces } = {}) {
   verifierJournal(journal);
-  const P = nouvellePartie(source, construire(source, graine, bruitLongueur));
+  chaufferEvolution();   // (une fois par processus : evolution/chauffe.js, lot E)
+  chaufferCorps();       // (une fois par processus : chauffe-corps.js, lot 0a, tâche 9)
+  const b = construire(source, graine, bruitLongueur);
+  appliquerPorte(b.monde, porte); forcerReglages(b.monde, reglagesForces);
+  const P = nouvellePartie(source, b);
   inscrireRejeu(P, journal);
   return P;
+}
+
+/**
+ * `soumettre` pour l'organisme `org` (§ 3.3) : réservée à src/jeu/automates/ et aux outils. La commande n'entre pas au
+ * journal de la partie (celui du joueur) ; elle est au journal du monde. Ne lève jamais.
+ */
+export function soumettreAutomate(P, org, commande) {
+  const tic = P.monde.tic;
+  let c = null;
+  if (commande !== null && typeof commande === 'object') { try { c = { ...commande, org }; } catch { c = { org }; } }
+  soumettre(P.monde, c);
+  return { tic };
 }
 
 // ---------------------------------------------------------------- tics et trames
@@ -161,6 +246,9 @@ export function avancerPartie(P, n, { auDela = false } = {}) {
   if (!(Number.isInteger(n) && n >= 0)) throw new RangeError(`partie : avancer de ${n} tics (un entier ≥ 0)`);
   const monde = P.monde, org = monde.organismes[1];
   let joues = 0;
+  // la pioche de fin de lieu ouverte : la logique est en pause (§ 3.3, etatPartie) ; un choix du journal à ce tic est
+  // rejoué d'abord (choisirCarte, lot E)
+  if (piocheOuverte(P)) { rejouerPioche(P); if (piocheOuverte(P)) return 0; }
   for (; joues < n; joues++) {
     if (!auDela && issueDecidee(P)) break;
     const rejeu = P.rejeu;
@@ -177,7 +265,8 @@ export function avancerPartie(P, n, { auDela = false } = {}) {
   return joues;
 }
 
-/** `{ buffer, tic }` de la trame publiée non prise (celle du dernier tic joué), ou null ; son tampon est prêté au lecteur. */
+/** `{ buffer, tic }` de la trame publiée non prise (celle du dernier tic joué), ou null ; son tampon est prêté au lecteur.
+ * L'objet rendu est celui du tampon, réutilisé : son `tic` vaut jusqu'à rendreTrame de ce tampon. */
 export function prendreTrame(P) {
   if (P.publie < 0) return null;
   let prets = 0; for (let k = 0; k < TAMPONS; k++) prets += P.prete[k] ? 1 : 0;
@@ -186,7 +275,32 @@ export function prendreTrame(P) {
   P.prete[r] = true; P.publie = -1;
   validerEvenements(P.ecrivain, P.publieN); P.publieN = 0;
   if (P.suite && evenementsEnAttente(P.ecrivain) > 0) publier(P);
-  return { buffer: P.tampons[r], tic };
+  const prise = P.prises[r]; prise.tic = tic;
+  return prise;
+}
+
+/**
+ * Publie une trame de l'état courant sans jouer de tic (§ 3.3), champ 31 « republiée » à 1. Le champ 22 est composé par
+ * masques : bits 0 à 2 de fantome.bits, bits 3 à 10 de carte.bits ; le champ 31 reçoit fantome.entiers[1..3] et
+ * fantome.reels. Sans allocation. Rien avant le premier tic.
+ */
+export function republierTrame(P, { fantome = null, carte = null } = {}) {
+  if (P.derniere < 0 && P.monde.tic === 0) return;
+  const E = P.ecrivain;
+  E.republiee = 1;
+  publier(P);
+  E.republiee = 0;
+  const v = E.places[P.publie], fa = v.fantome, N = fa.length;
+  if (fantome !== null || carte !== null) {
+    const fb = fantome !== null ? fantome.bits : null, cb = carte !== null ? carte.bits : null;
+    for (let i = 0; i < N; i++) fa[i] = (fb !== null ? fb[i] & 7 : 0) | (cb !== null ? cb[i] & 0x7f8 : 0);
+    v.fantomeSale = true;
+  }
+  if (fantome !== null) {
+    const pa = v.pause, af = v.additionFantome, fe = fantome.entiers, fr = fantome.reels;
+    for (let c = 1; c < pa.length; c++) pa[c] = fe[c]; pa[PA_REPUBLIEE] = 1;
+    for (let c = 0; c < af.length; c++) af[c] = fr[c];
+  }
 }
 
 /** Rend au jeu un tampon prêté par prendreTrame : il redevient libre. */
@@ -198,10 +312,95 @@ export function rendreTrame(P, buffer) {
 
 // ---------------------------------------------------------------- lectures
 
-/** `{ etat : 'enCours' | 'gagne' | 'perdu', tic (dernier tic joué, −1 avant le premier), cause, pic }`. */
+const piocheOuverte = P => { const J = P.monde.etatJ2; return !!J && !!J.pioche && J.pioche.etat === 1; };
+
+/** `{ etat : 'enCours' | 'gagne' | 'perdu', tic (dernier tic joué, −1 avant le premier), cause, pic, pioche }`. */
 export function etatPartie(P) {
   const L = P.monde.etat.lieu, issue = L ? L.issue : { etat: 'enCours', cause: null };
-  return { etat: issue.etat, tic: P.monde.tic - 1, cause: issue.cause, pic: P.pic };
+  return { etat: issue.etat, tic: P.monde.tic - 1, cause: issue.cause, pic: P.pic, pioche: piocheOuverte(P) };
+}
+
+/**
+ * `choisirCarte(partie, { carte } | { passer : true } | { focus })` (§ 3.3) : pendant la pause de la pioche, s'inscrit au
+ * journal au tic de la pause et republie la trame. Souche à la tâche 1 du lot 0a : le choix lui-même (evolution/pioche.js)
+ * est celui du lot E ; hors pioche, rien. Rend true si la pioche était ouverte.
+ */
+export function choisirCarte(P, choix) {
+  if (!piocheOuverte(P)) return false;
+  const c = choix !== null && typeof choix === 'object' ? { ...choix } : {};
+  const commande = { type: 'pioche', ...c, org: 1 };
+  P.journal.push({ tic: P.monde.tic, commande });
+  appliquerChoix(P, commande);
+  // la carte en focus : son aperçu de Plasticité aux bits 3 à 10 du champ 22 (evolution/apercus-cartes.js)
+  const f = P.monde.etatJ2.pioche.focus;
+  if (f >= 0) { const bits = P.bitsCarte ??= { bits: new Uint16Array(P.monde.N) }; apercuCarte(P.monde, f, bits.bits); republierTrame(P, { carte: bits }); }
+  else republierTrame(P);
+  return true;
+}
+
+// un choix de la pioche, appliqué aussitôt (pendant la pause, aucun tic ne joue) : le focus, puis une carte ou passer,
+// par la règle de la pioche (evolution/pioche.js) ; les aperçus de carte sont recalculés
+function appliquerChoix(P, c) {
+  const m = P.monde, Pi = m.etatJ2.pioche;
+  if (Number.isInteger(c.focus) && c.focus >= -1 && c.focus < Pi.cartes.length) Pi.focus = c.focus;
+  if (c.carte !== undefined || c.passer !== undefined) piocher(m, c);
+  calculerApercusCartes(m);
+}
+
+// au rejeu : les choix de la pioche inscrits au tic de la pause, dans l'ordre du journal
+function rejouerPioche(P) {
+  const rejeu = P.rejeu, m = P.monde;
+  while (P.prochain < rejeu.length && rejeu[P.prochain].tic === m.tic && piocheOuverte(P)) {
+    const c = rejeu[P.prochain++].commande;
+    if (c !== null && typeof c === 'object' && c.type === 'pioche') appliquerChoix(P, c); else soumettre(m, c);
+  }
+}
+
+/**
+ * L'état à porter au lieu suivant (§ 3.3) : `{ genome, expressionEnAttente, marques, profil, azur : { sort, humeur },
+ * devoresAPorter }` ; sort ∈ { null, 'devoree', 'eteinte', 'epargnee' } (dévorée : Azur touchée n'a plus de cellule après
+ * un Dévorer du joueur, devoresAPorter > 0 ; éteinte, décision 91 a, J2-53 : Azur n'a plus de cellule sans Dévorer — faim,
+ * Morsures hors Traiter).
+ */
+export function porteePartie(P) {
+  const m = P.monde, o1 = m.organismes[1], az = m.organismes[2], x = o1 ? o1.etatJ2.expressionEnAttente : null;
+  return {
+    genome: o1 ? Array.from(o1.genome) : [],
+    expressionEnAttente: x === null || x === undefined ? null : { ...x },
+    marques: o1 ? Array.from(o1.marques) : [],
+    profil: o1 ? Array.from(o1.profil) : [],
+    azur: { sort: az ? (az.etatJ2.epargnee ? 'epargnee' : az.n === 0 ? (az.etatJ2.touchees > 0 && m.etatJ2.observateur.devoresAPorter > 0 ? 'devoree' : 'eteinte') : null) : null, humeur: az ? az.humeur[0] : 0 },
+    devoresAPorter: m.etatJ2.observateur.devoresAPorter,
+  };
+}
+
+// ---------------------------------------------------------------- jumelle (§ 3.3)
+
+/** Le monde jumeau de la partie : alloué une fois, à la taille de la maille (la même source, la même graine). */
+export function creerJumelle(P) {
+  const b = construire(P.source, P.graine, P.bruitLongueur);
+  return { monde: b.monde, region: new Uint8Array(b.monde.N) };
+}
+
+/**
+ * Copie l'état de la partie dans la jumelle, en place (copierMondeDans : .set() de chaque champ déclaré), sans allocation.
+ * Avec region (masque Uint8 × N non nul), φ est figé hors de la région par l'option bordFige du solveur (transport.js).
+ */
+export function copierDans(J, P, options) {
+  // (options lu sans déstructuration : un objet par défaut serait une allocation par copie)
+  const region = options !== undefined && options !== null && options.region !== undefined ? options.region : null;
+  copierMondeDans(J.monde, P.monde);
+  let actif = 0;
+  if (region !== null) { for (let i = 0; i < region.length; i++) actif |= region[i]; if (actif !== 0) J.region.set(region); }
+  J.monde.travail.bordFige = actif !== 0 ? J.region : J.monde.appels.bordFige;
+  return J;
+}
+
+/** Joue nTics tics de la jumelle, sans trame ni événement gardé (monde.evenements vidé à chaque tic). */
+export function avancerJumelle(J, nTics) {
+  const m = J.monde;
+  for (let t = 0; t < nTics; t++) { avancer(m); m.evenements.length = 0; }
+  return nTics;
 }
 
 /** Le tableau de la dernière trame (§ 3.3), lu par le lecteur (jamais du monde), sauf pic ; null avant le premier tic. */
@@ -302,6 +501,8 @@ export function copierEtat(P, tampon) {
  */
 export function restaurerPartie(source, sauvegarde, { queue = [] } = {}) {
   verifierJournal(queue);
+  chaufferEvolution();
+  chaufferCorps();
   let nom, graine, pic, journalPartie, inst;
   if (sauvegarde instanceof ArrayBuffer) ({ nom, graine } = enteteCreux(sauvegarde));
   else if (sauvegarde && typeof sauvegarde === 'object' && sauvegarde.version === 1) ({ lieu: nom, graine } = sauvegarde);
@@ -319,6 +520,21 @@ export function restaurerPartie(source, sauvegarde, { queue = [] } = {}) {
   for (const e of journalPartie) P.journal.push({ tic: e.tic, commande: e.commande });
   inscrireRejeu(P, queue);
   return P;
+}
+
+/**
+ * L'aperçu de Rétracter du joueur pour la structure `structure` (identifiant, comme 'VD1', ou numéro porté par une seule
+ * structure visible ; rendre.js, apercuRendre) : `sortie` (Float64Array(4)) = [cellules de la branche aval, sa matière en
+ * S, ce que Rétracter en rend en 3 pouls (r80), ce que la branche laissée rendrait (r60)]. Rend false, sortie à 0, quand
+ * rendre refuserait. Lu par la page, hors de la trame (cahier du jalon 2, § 0.10, décision 57, proposition B) : ne change
+ * rien à la partie ; la structure est celle que la page désigne.
+ */
+export function apercuRetracter(P, structure, sortie) { return apercuRendre(P.monde, 1, structure, sortie); }
+
+const APERCU_RENDRE = new Float64Array(4);
+/** `{ r80, r60 }` de apercuRetracter pour les conseils du carnet de l'acte I (grandeurs) ; `{ r80: null, r60: null }` quand rendre refuserait. */
+export function grandeursRetracter(P, structure) {
+  return apercuRetracter(P, structure, APERCU_RENDRE) ? { r80: APERCU_RENDRE[2], r60: APERCU_RENDRE[3] } : { r80: null, r60: null };
 }
 
 /** empreinteMonde du monde de la partie. */

@@ -48,7 +48,7 @@ export const ETIQUETTES = gele({
   vu: 'Vu', pourquoi: 'Pourquoi', decision: 'Décision', annonceVerrou: 'jeton libre dans 1 pouls', repu: 'repu', pause: 'pause',
   plus: '+', moins: '−', aucuneLentille: 'aucune',
   // la carte de titre, les puces, la planche, le ruban et les jetons du bandeau (noms lus par un lecteur d'écran)
-  jeu: 'PLASMODE', lieu: 'Éveil', epingle: 'Épingle', coeur: 'Cœur', planche: 'Planche datée', appel: 'Appel',
+  jeu: 'PLASMODE', epingle: 'Épingle', coeur: 'Cœur', planche: 'Planche datée', appel: 'Appel',
   jetonLibre: 'jeton libre', jetonPris: 'jeton pris', jetonVerrouille: 'jeton verrouillé', reprendre: 'reprendre',
 });
 

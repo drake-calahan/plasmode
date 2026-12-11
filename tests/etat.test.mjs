@@ -260,8 +260,34 @@ const EXCLUS = [
   ['organismes[].etat.coeurs[].deplacement.', 'notion d\'après : deplacerCoeur (J3)'],
   ['organismes[].etat.coeurs[].phase', 'notion d\'après : la phase propre d\'un relais (J3) ; un cœur provisoire prend celle de coeurs[0]'],
   ['organismes[].etat.jetons.length', 'notion d\'après : deux jetons à l\'acte I, les relais en ajoutent dès le J3'],
+  // l'état déclaré du J2 (cahier du jalon 2, § 3.7), posé à la tâche 1 du lot 0a : notions d'après au J1, que ses règles
+  // (souches neutres à cette tâche) n'écrivent pas encore ; il est exigé dans l'instantané et l'empreinte par
+  // tests/jumelle.test.mjs (chaque champ neuf, muté, change l'empreinte et passe par l'instantané et l'état creux)
+  ['etatJ2.', 'notion d\'après : état du monde du J2'], ['organismes[].etatJ2.', 'notion d\'après : état d\'un organisme du J2'],
+  // (le territoire, règle de la tâche 3 du lot 0a, joue dans la scène de tous les champs, acte I à quatre organismes : il
+  // n'est plus une notion d'après, il doit changer)
+  // (la cicatrice, règle de la tâche 4 du lot 0a, suit toute coupe, et la scène en fait : elle doit changer)
+  ...['contactN', 'entaillee'].map(c => [`champs.${c}`, 'notion d\'après : champ du J2']),
+  // (rendue, drapeau d'une branche rendue, § 3.10.5, lot 0a, tâche 6 : la scène ne Rétracte rien ; tests/rendre.test.mjs
+  // le garde, et tests/jumelle.test.mjs l'exige dans l'instantané et l'empreinte)
+  ['champs.rendue', 'notion d\'après : Rétracter, champ du J2'],
+  // les champs de l'observateur du J2 (lot 0b, tâche 4) : la scène ne configure aucun observateur (configurerObservateur,
+  // appelé par un lieu du J2) ; tests/observateur.test.mjs voit la lampe s'allumer et le couloir de la Poussée se figer
+  ...['lampe', 'qmFige'].map(c => [`champs.${c}`, 'notion d\'après : champ de l\'observateur du J2']),
+  ...['humeur', 'livre', 'couloir', 'pasContactSuite', 'genome', 'marques', 'profil'].map(c => [`organismes[].${c}`, 'notion d\'après : champ du J2']),
+  // compteurs des types de structures du J2 (la Veine en déclin, lot 0b du J2, tâche 2) : la scène n'en confirme aucune ;
+  // tests/structures-suivi.test.mjs les voit changer (J2-20 c)
+  ['organismes[].structJ2', 'notion d\'après : compteurs des types de structures du J2'],
 ];
 const exclu = chemin => {
+  // le drapeau sansTache d'un gisement : poserGisement (une règle du J1) en pose un par gisement, il est donc exigé
+  if (chemin === 'etatJ2.sansTache') return null;
+  // les lignes de cicatrice (toute coupe, règle de la tâche 4 du lot 0a) : la scène coupe, elles sont donc exigées
+  if (chemin.startsWith('etatJ2.cicatrices[].')) return null;
+  // les accus du flux (J2-23, J2-24) : le prélèvement du cœur (crediterTresor) et le temps repu (evaluerRepu), règles du
+  // jalon 1 dans la scène, y avancent depuis les corrections après contre-épreuve du lot 0a ; ils sont donc exigés (la
+  // dépense, que seule la Poussée écrit, reste une notion d'après pour cette scène)
+  if (chemin === 'organismes[].etatJ2.accusFlux.prelevement' || chemin === 'organismes[].etatJ2.accusFlux.tempsRepu') return null;
   if (chemin.startsWith('organismes[].P.') && Object.hasOwn(REGLE_PAR, chemin.slice('organismes[].P.'.length))) return null;
   const e = EXCLUS.find(([p]) => (p.endsWith('.') ? chemin.startsWith(p) : chemin === p));
   return e ? e[1] : null;

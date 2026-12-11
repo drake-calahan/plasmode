@@ -669,3 +669,282 @@ test('structures : API, entrées refusées et objets réutilisés (rien d\'une p
   // premiereStructure : type non entier ou hors bornes : RangeError
   for (const t of [1.5, -1, TYPES.length, NaN]) assert.throws(() => premiereStructure(d.monde, d.org, t), RangeError, `type ${t}`);
 });
+
+// ------------------------------------------------------------------------------------------------- jalon 2, lot 0b
+
+// R8 (cahier du jalon 2, § 0.2 et § 7.3, tâche 1) : un tronc confirmé perdu par sa part (part lissée sous troncPartBas,
+// flux sous troncGarde de celui de sa confirmation) est absent ; il ne revient que s'il passe de nouveau le seuil
+// d'entrée (part lissée ≥ troncPart), et la garde ne vaut que pour un tronc présent. Sans cette hystérésis de retour, un
+// tronc dont la part oscille autour de troncPartBas sort de la liste et y revient : c'était la cause des retours des Troncs
+// de la partie de référence (0,32 par vie à la fin du J1). Les durées de D5 ne changent pas.
+test('structures : J2-19 (b), R8 — un tronc perdu par sa part ne revient qu\'au seuil d\'entrée (troncPart), sans garde pendant son absence', () => {
+  const d = mondeDessin(); grain(d, 15, 30); grain(d, 55, 30); grain(d, 15, 50); coeur(d, 15, 30);
+  const A = veine(d, [[15, 30], [55, 30]], 40, 2), B = veine(d, [[15, 33], [15, 50]], 40, 0.5);
+  let r = passer(d, 12);
+  const T = parType(r, 'tronc').find(s => s.cellules.includes(30 * d.monde.L + 35)); assert.ok(T, 'le tronc de la veine A est annoncé');
+  const id = T.id, tronc = () => parType(r, 'tronc').find(s => s.id === id);
+  // sa part tombe vers 0,035 et son flux à 0,075 de celui de sa confirmation : perdu, puis latent au bout du sursis
+  regler(d, A, 40, 0.15); regler(d, B, 40, 4);
+  let perdu = -1;
+  for (let k = 0; k < 28; k++) { r = passer(d, 1); if (perdu < 0 && tronc() && tronc().manques > 0) perdu = k; }
+  assert.ok(perdu > 0, 'perdu par sa part');
+  assert.equal(tronc(), undefined, 'latent : hors de la liste');
+  const n0 = d.evenements.length;
+  // sa part remonte vers 0,065 (entre troncPartBas et troncPart), son flux reste sous la garde : il ne revient pas
+  regler(d, A, 40, 0.3);
+  for (let k = 0; k < 8; k++) {
+    r = passer(d, 1);
+    assert.equal(tronc(), undefined, `part lissée sous troncPart (passe ${k + 1}) : toujours absent`);
+  }
+  assert.equal(d.evenements.slice(n0).filter(e => e.id === id && e.genre === 'retour').length, 0, 'aucun retour');
+  // elle passe troncPart : il revient, sous son nom, pendant sa mémoire latente
+  regler(d, A, 40, 2);
+  let revenu = -1;
+  for (let k = 0; k < 6 && revenu < 0; k++) { r = passer(d, 1); if (tronc()) revenu = k; }
+  assert.ok(revenu >= 0, 'revenu au seuil d\'entrée');
+  assert.ok(tronc().partLissee >= PARAMETRES.troncPart[0], `part lissée ${tronc().partLissee} au retour`);
+  assert.equal(d.evenements.slice(n0).filter(e => e.id === id && e.genre === 'retour').length, 1, 'un retour, publié');
+});
+
+// R3 (cahier du jalon 2, § 0.2) : les retours se lisent strictement — un nom repris moins de 30 s après sa sortie de la
+// liste visible est un retour, qu'il revienne de sa mémoire latente ou après sa fin (nom réservé) ; repris 30 s ou plus
+// après, c'est une vie neuve. Le relevé de tools/stabilite-structures.mjs (releveRetours) le compte ainsi.
+test('structures : R3 — lecture stricte des retours (nom repris moins de 30 s après sa sortie de la liste visible)', async () => {
+  const { releveRetours } = await import('../tools/stabilite-structures.mjs');
+  const R = releveRetours({ dt: 0.1 });
+  for (let p = 1; p <= 80; p++) {
+    const vis = [];
+    // T1 : visible aux passes 1 à 5, absent de 6 à 20 (15 s), revenu à 21 : un retour ; absent de 22 à 60 (39 s), revenu
+    // à 61 : une vie neuve ; absent de 62 à 90 : rien de plus
+    if (p <= 5 || p === 21 || p === 61) vis.push({ id: 'T1', type: 'tronc' });
+    // T2 : sorti à 10, revenu à 39 (29 s d'absence) : un retour
+    if (p <= 9 || p >= 39) vis.push({ id: 'T2', type: 'tronc' });
+    // P1 : toujours visible
+    vis.push({ id: 'P1', type: 'pont' });
+    R.passe(10 * p, vis);
+  }
+  const b = R.bilan();
+  assert.deepEqual({ vies: b.tronc.vies, retours: b.tronc.retours }, { vies: 3, retours: 2 }, 'troncs : 3 vies (T1 deux fois, T2), 2 retours');
+  assert.deepEqual({ vies: b.pont.vies, retours: b.pont.retours }, { vies: 1, retours: 0 });
+  assert.equal(b.tronc.parVie, 2 / 3);
+});
+
+// ---------------------------------------------------------------------------------------------- J2-20 (c), Anneau
+// Veine en déclin (cahier du jalon 2, § 3.10.12) : une chaîne du squelette (segment entre deux nœuds) d'au moins 8
+// cellules, dont la part du flux de l'organisme (Σ|Qm| de ses arêtes sur Σ|Qm| de toutes) reste sous 2 % pendant 3
+// passes, et dont l'imp (monde.empreinte) moyen est sous 0,5. Dessin : un tronc de 40 cellules entre deux gisements
+// (Q 2), et une branche morte qui en part vers le sud, de n cellules hors du tronc, de débit q et d'empreinte imp.
+function branche({ n = 8, q = 0.05, imp = 0 } = {}) {
+  const d = mondeDessin(); grain(d, 15, 30); grain(d, 55, 30); coeur(d, 15, 30);
+  d.tronc = veine(d, [[15, 30], [55, 30]], 40, 2);
+  d.branche = veine(d, [[35, 30], [35, 30 + n]], 40, q);     // la première cellule est celle du tronc
+  const e = d.monde.empreinte;
+  for (let k = 0; k + 1 < d.branche.length; k++) e[poserArete(d, d.branche[k], d.branche[k + 1], 40, q)] = imp;
+  return d;
+}
+const declins = r => parType(r, 'declin');
+
+test('structures : J2-20 (c) — une branche de 8 cellules sous 2 % du flux pendant 3 passes, imp sous 0,5, est une Veine en déclin', () => {
+  assert.equal(TYPES[12] && TYPES[12].nom, 'declin', 'rang 12 de TYPES');
+  const d = branche({ n: 8, q: 0.05 });          // part : 8 × 0,05 / (40 × 2 + 8 × 0,05) ≈ 0,5 %
+  let r = passer(d, 2);
+  assert.equal(declins(r).length, 0, 'deux passes : pas encore');
+  r = passer(d, 1);
+  const V = declins(r); assert.equal(V.length, 1, 'troisième passe : détectée');
+  const v = V[0];
+  assert.ok(v.a.longueur >= 8, `au moins 8 cellules (${v.a.longueur})`);
+  assert.ok(v.a.part < 0.02, `part ${v.a.part}`); assert.ok(v.a.imp < 0.5, `imp ${v.a.imp}`);
+  for (const i of d.branche.slice(1)) assert.ok(v.cellules.includes(i), `la cellule ${i} de la branche est dans son empreinte`);
+  assert.equal(annonces(d, ['declin']), 1, 'annoncée une fois');
+  // ses compteurs vivent dans org.structJ2 (numéro, premier tic + 1), la disposition de structEtat restant celle du J1
+  assert.equal(premiereStructure(d.monde, d.org, 'declin'), d.monde.tic, 'premier tic : celui de la troisième passe');
+  assert.equal(v.id, 'VD1');
+  // structureSous la rend : sur la branche, au milieu
+  const s = structureSous(d.monde, d.org, 35, 34, 0);
+  assert.ok(s && s.type === 'declin' && s.id === v.id, `structureSous rend la Veine en déclin (${s && s.type})`);
+  // rendre l'accepte (§ 3.10.5) : une structure visible de l'organisme, dont l'empreinte ne porte aucune cellule de cœur
+  const coeurs = d.org.etat.coeurs.map(c => c.cellule);
+  assert.ok(r.structures.some(x => x.id === v.id), 'visible');
+  assert.ok(!v.cellules.some(i => coeurs.includes(i)), 'aucune cellule de cœur');
+  // elle reste tant que sa part et son empreinte restent basses
+  r = passer(d, 10); assert.equal(declins(r).length, 1, 'toujours là dix passes plus tard');
+});
+
+test('structures : J2-20 (c) — 7 cellules, part à 3 %, imp à 0,6, ou part remontée avant la 3e passe : pas de Veine en déclin', () => {
+  for (const [texte, o] of [['7 cellules', { n: 7, q: 0.05 }], ['part à 3 %', { n: 8, q: 0.31 }], ['imp à 0,6', { n: 8, q: 0.05, imp: 0.6 }]]) {
+    const d = branche(o), r = passer(d, 12);
+    assert.equal(declins(r).length, 0, `${texte} : pas de Veine en déclin`);
+    assert.equal(annonces(d, ['declin']), 0, `${texte} : rien d'annoncé`);
+  }
+  // part sous 2 % deux passes, au-dessus à la troisième, puis de nouveau dessous : le compte repart de zéro
+  const d = branche({ n: 8, q: 0.05 });
+  passer(d, 2); regler(d, d.branche, 40, 0.31); passer(d, 1); regler(d, d.branche, 40, 0.05);
+  let r = passer(d, 2); assert.equal(declins(r).length, 0, 'deux passes basses après la remontée : pas encore');
+  r = passer(d, 1); assert.equal(declins(r).length, 1, 'trois passes basses de suite : détectée');
+});
+
+// Anneau (§ 3.10.12) : une Boucle qui enferme au moins 3 cellules de mur (drapeau enferme : 'obstacle', ENFERME) ; à 2
+// cellules de mur, l'intérieur fait de tissu, c'est une Boucle simple.
+test('structures : Anneau — une Boucle autour de 3 cellules de mur est un Anneau qui enferme un obstacle ; autour de 2, une Boucle', () => {
+  for (const murs of [3, 2]) {
+    const d = mondeDessin(), c = [40, 30], R = 9, pts = [];
+    for (let k = 0; k < murs; k++) d.monde.mur[c[1] * d.monde.L + c[0] - 1 + k] = 1;
+    for (let k = 0; k <= 48; k++) { const a = 2 * Math.PI * k / 48; pts.push([Math.round(c[0] + R * Math.cos(a)), Math.round(c[1] + R * Math.sin(a))]); }
+    const G = [0, 16, 32].map(k => pts[k]); for (const g of G) grain(d, g[0], g[1]); veine(d, pts, 30, 1); coeur(d, G[0][0], G[0][1]);
+    tissu(d, c[0] - 5, c[1] - 5, c[0] + 5, c[1] + 5);   // l'intérieur : du tissu sans veine, autour des murs
+    const r = passer(d), B = parType(r, 'boucle');
+    assert.equal(B.length, 1, `${murs} murs : une boucle`);
+    if (murs === 3) { assert.equal(B[0].classe, 'anneau'); assert.equal(B[0].a.enferme, 'obstacle'); assert.equal(B[0].a.murs, 3); }
+    else { assert.equal(B[0].classe, 'boucle'); assert.notEqual(B[0].a.enferme, 'obstacle'); assert.equal(B[0].a.murs, 2); }
+  }
+});
+
+// ---------------------------------------------------------------------------------------------- passes à plusieurs organismes
+// (cahier du jalon 2, § 3.10.12 et § 7.3, lot 0b, tâche 3 ; partie de J2-04) : la passe de l'organisme o tombe aux tics
+// ≡ 2o − 1 (mod 10), le territoire de o est calculé après elle ; le champ 32 liste les Ponts, Charnières, Isthmes et
+// Troncs visibles des organismes 2 à 4, dans cet ordre puis par identité (organisme, numéro), avec la normale unitaire
+// au squelette à la puce (millièmes), les gisements servis (bits des numéros 0 à 31 du champ 7) et les cellules que la
+// coupe de la structure délierait de leur cœur.
+test('structures : passes à plusieurs organismes — org 2 au tic ≡ 3, territoires après la passe, champ 32 rempli et trié', async () => {
+  const { creerCorps } = await import('../src/logique/corps.js');
+  const { passeDuTic } = await import('../src/logique/structures/installation.js');
+  const { creerEcrivain, ecrireTrame } = await import('../src/logique/trame.js');
+  const F = await import('../src/logique/trame-format.js');
+  const d = mondeDessin({ L: 80, H: 64 }), orgs = [d.org], L = d.monde.L;
+  for (const nom of ['b', 'c']) orgs.push(creerCorps(d.monde, { nom, surcharges: { Dmax: 400 } }));
+  const lignes = [];
+  orgs.forEach((o, k) => {   // pour chaque organisme, une veine droite entre deux gisements, cœur sur le premier
+    d.org = o; const y = 10 + 20 * k;
+    const ga = grain(d, 15, y), gb = grain(d, 55, y); coeur(d, 15, y); veine(d, [[15, y], [55, y]], 40, 2);
+    lignes.push({ o, y, ga, gb });
+  });
+  d.org = orgs[0];
+  // 1. la passe de chaque organisme à son tic, et le territoire juste après (ordre des étapes)
+  const noms = d.monde.etapes.map(e => e.nom);
+  assert.ok(noms.indexOf('territoires') > noms.indexOf('structures'), `territoires après structures (${noms.join(', ')})`);
+  const passes = () => orgs.map(o => o.structEtat[1]);
+  for (let t = 1; t <= 10; t++) {
+    d.monde.tic = 100 + t; const avant = passes(); passeDuTic(d.monde); const apres = passes();
+    const r = t % 10;
+    assert.deepEqual(apres.map((p, k) => p - avant[k]), orgs.map((o, k) => (r === 2 * (k + 1) - 1 ? 1 : 0)), `tic ≡ ${r}`);
+  }
+  // 2. le champ 32, après douze passes de chacun
+  passer(d, 12);
+  d.org.revele.fill(1);
+  const tampon = new ArrayBuffer(F.tailleTrame(d.monde.L, d.monde.H)), E = creerEcrivain(d.monde, [tampon]);
+  ecrireTrame(E, 0);
+  const sa = E.places[0].structuresAutres, rangees = [];
+  for (let r = 0; r < F.SA_LIGNES; r++) { const b = r * F.SA_LARGEUR; if (sa[b + F.SA_ORG] !== F.VIDE) rangees.push(Array.from(sa.subarray(b, b + F.SA_LARGEUR))); }
+  const T = n => F.TYPES_STRUCTURE[n];
+  // chaque ligne de gisements donne un pont et un tronc ; ordre : ponts (org 2, puis 3), puis troncs (org 2, puis 3)
+  assert.deepEqual(rangees.map(l => [F.typeDeCode(l[F.SA_TYPE]), l[F.SA_ORG]]), [[T('pont'), 2], [T('pont'), 3], [T('tronc'), 2], [T('tronc'), 3]],
+    JSON.stringify(rangees));
+  for (const l of rangees) {
+    const { y, gb } = lignes[l[F.SA_ORG] - 1];
+    // normale unitaire au squelette horizontal : (0, ±1000), dans le sens des y croissants
+    assert.deepEqual([l[F.SA_NX], l[F.SA_NY]], [0, 1000], `normale de ${JSON.stringify(l)}`);
+    assert.equal(l[F.SA_Y], y);
+    // gisement servi : celui du bout (numéro gb dans le monde, gb − 1 dans le champ 7)
+    assert.equal(l[F.SA_GISEMENTS], 1 << (gb - 1), `gisements servis de ${JSON.stringify(l)}`);
+    // cellules déliées : celles du disque du second gisement, au-delà de la veine coupée
+    assert.ok(l[F.SA_CELLULES] >= 13, `cellules déliées ${l[F.SA_CELLULES]}`);
+  }
+  // une structure de l'organisme 1 n'y est jamais
+  assert.ok(rangees.every(l => l[F.SA_ORG] >= 2));
+  void L;
+});
+
+// Le champ 32 se lit à chaque tic, alors que les lignes des autres souches ne sont refaites qu'au tic de la passe de leur
+// organisme : org.structAutres est un état véritable (contre-épreuve du lot 0b, défaut 3). Copié par instantane et
+// restaurer, ou par copierMondeDans (la jumelle), entre deux passes d'un organisme ≥ 2, il rend le même champ 32, octet
+// pour octet, que la partie continue, avant la passe suivante comme après.
+test('structures : passes à plusieurs organismes — le champ 32 d\'un monde restauré ou copié entre deux passes égale celui de la partie continue', async () => {
+  const { creerCorps } = await import('../src/logique/corps.js');
+  const { passeDuTic } = await import('../src/logique/structures/installation.js');
+  const { creerEcrivain, ecrireTrame } = await import('../src/logique/trame.js');
+  const { copierMondeDans } = await import('../src/logique/monde.js');
+  const F = await import('../src/logique/trame-format.js');
+  const faire = () => {
+    const d = mondeDessin({ L: 80, H: 64 }), orgs = [d.org];
+    for (const nom of ['b', 'c']) orgs.push(creerCorps(d.monde, { nom, surcharges: { Dmax: 400 } }));
+    orgs.forEach((o, k) => { d.org = o; const y = 10 + 20 * k; grain(d, 15, y); grain(d, 55, y); coeur(d, 15, y); veine(d, [[15, y], [55, y]], 40, 2); });
+    d.org = orgs[0]; return d;
+  };
+  const champ32 = d => {
+    for (const o of d.monde.organismes.slice(1)) o.revele.fill(1);
+    const E = creerEcrivain(d.monde, [new ArrayBuffer(F.tailleTrame(d.monde.L, d.monde.H))]);
+    ecrireTrame(E, 0);
+    const sa = E.places[0].structuresAutres;
+    return Array.from(new Uint8Array(sa.buffer, sa.byteOffset, sa.byteLength));
+  };
+  const A = faire(); passer(A, 12);
+  A.monde.tic = 203; passeDuTic(A.monde);            // la passe de l'organisme 2 (tic ≡ 3) : celle de 3 suit au tic ≡ 5
+  const reference = champ32(A);
+  assert.ok(reference.some(x => x !== 0 && x !== 255), 'le champ 32 de la partie continue a des lignes');
+  const B = faire(); restaurer(B.monde, instantane(A.monde));
+  const C = faire(); copierMondeDans(C.monde, A.monde);
+  assert.deepEqual(champ32(B), reference, 'restauré entre deux passes : même champ 32');
+  assert.deepEqual(champ32(C), reference, 'copié entre deux passes : même champ 32');
+  // puis la passe de l'organisme 3, et la suivante de l'organisme 2, dans les trois mondes
+  for (const t of [205, 213]) for (const d of [A, B, C]) { d.monde.tic = t; passeDuTic(d.monde); }
+  const apres = champ32(A);
+  assert.deepEqual(champ32(B), apres, 'restauré, après les passes suivantes');
+  assert.deepEqual(champ32(C), apres, 'copié, après les passes suivantes');
+});
+
+// La normale du champ 32 sur des squelettes vertical et obliques (contre-épreuve du lot 0b, défaut 7 : l'essai ci-dessus
+// ne voit que des squelettes horizontaux). Sens : y croissants, puis x croissants (autres.js).
+test('structures : passes à plusieurs organismes — normale du champ 32 sur un squelette vertical, diagonal et antidiagonal', async () => {
+  const { creerCorps } = await import('../src/logique/corps.js');
+  const { creerEcrivain, ecrireTrame } = await import('../src/logique/trame.js');
+  const F = await import('../src/logique/trame-format.js');
+  const d = mondeDessin({ L: 110, H: 80 }), orgs = [d.org];
+  for (const nom of ['b', 'c', 'e']) orgs.push(creerCorps(d.monde, { nom, surcharges: { Dmax: 400 } }));
+  // organisme 1 : horizontal (hors du champ 32) ; 2 : vertical ; 3 : diagonal (x et y croissent ensemble) ; 4 : antidiagonal
+  const traces = [[[10, 6], [40, 6]], [[20, 16], [20, 66]], [[35, 16], [75, 56]], [[60, 70], [100, 30]]];
+  orgs.forEach((o, k) => { d.org = o; const [a, b] = traces[k]; grain(d, ...a); grain(d, ...b); coeur(d, ...a); veine(d, [a, b], 40, 2); });
+  d.org = orgs[0];
+  passer(d, 12);
+  for (const o of orgs) o.revele.fill(1);
+  const E = creerEcrivain(d.monde, [new ArrayBuffer(F.tailleTrame(d.monde.L, d.monde.H))]);
+  ecrireTrame(E, 0);
+  const sa = E.places[0].structuresAutres, vues = new Map();
+  for (let r = 0; r < F.SA_LIGNES; r++) {
+    const b = r * F.SA_LARGEUR; if (sa[b + F.SA_ORG] === F.VIDE) continue;
+    const o = sa[b + F.SA_ORG], n = [sa[b + F.SA_NX], sa[b + F.SA_NY]];
+    if (!vues.has(o)) vues.set(o, []);
+    vues.get(o).push(n);
+  }
+  const attendu = { 2: [1000, 0], 3: [-707, 707], 4: [707, 707] };
+  for (const o of [2, 3, 4]) {
+    assert.ok(vues.has(o) && vues.get(o).length >= 1, `organisme ${o} : au moins une ligne (${JSON.stringify([...vues])})`);
+    for (const n of vues.get(o)) assert.deepEqual(n, attendu[o], `organisme ${o} : normale ${JSON.stringify(n)}`);
+  }
+});
+
+// La sélection du joueur (selLignes, selRang, selN : monde.travail.structures), déduite de ses pistes à sa passe, est
+// refaite après une copie dans la jumelle (installation.js, apresCopie ; décision 59), comme après une restauration
+// (essai de fcfa854). Aucune trame n'est encore écrite d'une jumelle : la mutation « sélection non refaite après une
+// copie » ne faisait tomber aucun essai (contre-épreuve du lot corps, défaut 11, mutation E2). Un monde copié entre deux
+// passes écrit les mêmes champs 15 (structures) et 4 (structure) que la partie continue, sans passe entre la copie et la
+// trame.
+test('structures : un monde copié (jumelle) entre deux passes écrit les mêmes champs 15 et 4 que la partie continue (sélection refaite après la copie)', async () => {
+  const { creerEcrivain, ecrireTrame } = await import('../src/logique/trame.js');
+  const { copierMondeDans } = await import('../src/logique/monde.js');
+  const F = await import('../src/logique/trame-format.js');
+  const faire = () => { const d = mondeDessin({ L: 80, H: 40 }); grain(d, 15, 20); grain(d, 60, 20); coeur(d, 15, 20); veine(d, [[15, 20], [60, 20]], 40, 2); return d; };
+  const champs = d => {
+    d.monde.organismes[1].revele.fill(1);
+    const E = creerEcrivain(d.monde, [new ArrayBuffer(F.tailleTrame(d.monde.L, d.monde.H))]);
+    ecrireTrame(E, 0);
+    const v = E.places[0], octets = a => Array.from(new Uint8Array(a.buffer, a.byteOffset, a.byteLength));
+    return { structures: octets(v.structures), structure: octets(v.structure) };
+  };
+  const A = faire(); passer(A, 12);
+  const reference = champs(A);
+  assert.ok(reference.structure.some(x => x !== 0), 'la partie continue a des structures sélectionnées (champ 4)');
+  const C = faire(); copierMondeDans(C.monde, A.monde);
+  const copie = champs(C);
+  assert.deepEqual(copie.structures, reference.structures, 'copié : même champ 15');
+  assert.deepEqual(copie.structure, reference.structure, 'copié : même champ 4');
+});

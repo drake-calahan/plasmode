@@ -11,12 +11,16 @@
 //           &f=0|1|2              cran de finesse du profil (défaut 1)
 //           &dpr=1.5              densité d'écran à simuler ; &t=300 : partir de la 300e seconde ; &pause ; &tirage=1 : autre hasard des agents
 //           &toile=823x707        impose la définition de la toile (pour comparer un coût à la v1 à définition égale)
+//           &partie=reference|disque|contact|duelMiroir (&graine=n, &cellules=2000) : la peau habille une partie du jeu, vue par
+//                                 sa trame (src/v2/partie-peau.js) ; &graine=n change aussi la graine du scénario des neuf grains
 import { createGL } from '../gl.js';
 import { SimPeau, setWorldSize } from '../sim.js';
 import { Renderer } from '../render.js';
 import { pickProfile } from '../quality.js';
 import { creerScenario, NEUF_GRAINS } from './scenario.js';
 import { Peau, REGLAGES_PEAU } from './peau.js';
+import { creerScenarioPartie, sourceDePartie } from './partie-peau.js';
+import { rapportChapelet } from './peau-mesures.js';   // C6 (J2-75) : le repli sur le plus long tronçon (banc)
 
 const q = new URLSearchParams(location.search);
 const num = (k, d) => (q.has(k) && q.get(k) !== '' && isFinite(Number(q.get(k))) ? Number(q.get(k)) : d);
@@ -35,7 +39,10 @@ const CELL = 8;                               // unités de monde par cellule de
 
 const canvas = document.getElementById('c');
 const gl = createGL(canvas);
-let sc = creerScenario(NEUF_GRAINS), M = sc.monde;
+const PARTIE = q.get('partie');
+const DEF = q.has('graine') ? { ...NEUF_GRAINS, graine: num('graine', NEUF_GRAINS.graine) } : NEUF_GRAINS;
+const scenario = () => (PARTIE ? creerScenarioPartie(sourceDePartie(PARTIE, q), num('graine', 1)) : creerScenario(DEF));
+let sc = scenario(), M = sc.monde;
 sc.scripte = q.has('auto');
 setWorldSize(M.W * CELL, M.H * CELL);
 const sim = new SimPeau(gl, num('aw', AG[0]), num('ah', AG[1]), num('r', 1.5), { W: M.W, H: M.H, cell: CELL, finesse: q.has('r') ? 0 : num('fin', AG[2] / ECH) });
@@ -51,7 +58,8 @@ function palette() {
 palette();
 
 // la boîte ronde, en unités de monde ; la caméra la cadre
-const DISQUE = new Float32Array([(NEUF_GRAINS.centre[0] + 0.5) * CELL, (NEUF_GRAINS.centre[1] + 0.5) * CELL, (NEUF_GRAINS.rayon + 0.5) * CELL, 1]);
+const DISQUE = PARTIE ? new Float32Array([sc.boite.cx * CELL, sc.boite.cy * CELL, sc.boite.rayon * CELL, 1])
+  : new Float32Array([(NEUF_GRAINS.centre[0] + 0.5) * CELL, (NEUF_GRAINS.centre[1] + 0.5) * CELL, (NEUF_GRAINS.rayon + 0.5) * CELL, 1]);
 const vue = { x: DISQUE[0], y: DISQUE[1], zoom: 1 };
 const E = { pulsation: peau.P.pulsation, pulsK: peau.P.pulsK, ondes: peau.P.ondes, matiere: peau.P.matiere, trait: peau.P.trait, disque: DISQUE, cible: new Float32Array(4), voir: new Float32Array([peau.P.secours, 1, 1, 1]) };
 
@@ -91,7 +99,7 @@ function sauter(secondes) {
 }
 // repart du début du scénario (pour des essais rejouables : la logique est déterministe, deux départs donnent la même partie)
 function recommencer(auto = sc.scripte) {
-  sc = creerScenario(NEUF_GRAINS); M = sc.monde; sc.scripte = !!auto;
+  sc = scenario(); M = sc.monde; sc.scripte = !!auto;
   sim.clear(); peau.vivant.fill(0); peau.tic(M, true); sim.televerser(peau);
   temps = 0; sous = 0; sale = true;
 }
@@ -722,7 +730,14 @@ window.__v2 = {
         }
         if (n0 > 40) periodique = +best.toFixed(3);
       }
-      if (lisse.length < 12) { out.push({ D: t.D, cellules: t.pts.length, carrefours: cf.length, largeur: +largeur.toFixed(2), px: lisse.length, rapport: null, periodique, periode }); continue; }
+      if (lisse.length < 12) {
+        // repli du cahier du J2 (J2-75, Choix) : un tronc sans tronçon assez long se mesure sur son plus long tronçon (sans carrefour
+        // ni grain) d'au moins deux fois sa largeur, lissé sur sa largeur (tools/banc/peau-mesures.mjs, rapportChapelet)
+        const rc = rapportChapelet({ prof, pos, carrefours: cf, largeur, fenetreMin, cellules: t.pts.length });
+        out.push({ D: t.D, cellules: t.pts.length, carrefours: cf.length, largeur: +largeur.toFixed(2), px: rc.px, repli: true,
+          rapport: rc.rapport === null ? null : +rc.rapport.toFixed(3), rapport95: rc.rapport95 === null ? null : +rc.rapport95.toFixed(3), periodique, periode });
+        continue;
+      }
       const tri = [...lisse].sort((u, v) => u - v), pc = f => tri[Math.min(tri.length - 1, Math.floor(f * tri.length))];
       const det = detail ? { lisse: lisse.map(v => +v.toFixed(3)), debut: peau.versEcran(t.pts[0][0], t.pts[0][1]), fin: peau.versEcran(t.pts[t.pts.length - 1][0], t.pts[t.pts.length - 1][1]), milieu: peau.versEcran(...t.pts[t.pts.length >> 1].slice(0, 2)) } : {};
       out.push({ ...det, D: t.D, cellules: t.pts.length, carrefours: cf.length, largeur: +largeur.toFixed(2), px: lisse.length, part: +(lisse.length / prof.length).toFixed(2),

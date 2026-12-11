@@ -172,7 +172,7 @@ export function balayer(monde, X) {
     }
   }
   X.nCand = nc;
-  X.fluxTotal = fluxSortant(monde, X);
+  const flux = fluxSortant(monde, X); X.fluxTotal = flux; X.flux[0] = flux;   // (et pour tableau, décision 66)
 }
 // Débit puisé : somme des |débit| des arêtes qui sortent des sites vivants touchés (d'une cellule de l'organisme du
 // site vers une cellule hors du site : une arête entre deux gisements collés est intérieure). Une arête vers une cellule
@@ -367,8 +367,11 @@ function reamincir(monde, X, q0) {
   }
 }
 
-// Distance d'une cellule au centre d'un site : un segment qui touche un site est mesuré jusqu'à son centre.
-function auCentre(X, g, q) { const L = X.L, dx = q % L - X.gX[g], dy = ((q / L) | 0) - X.gY[g]; return Math.sqrt(dx * dx + dy * dy); }
+// Longueur d'un lien direct entre une cellule-nœud et un site, laissée à calculer : elle est la distance de la cellule au
+// centre du site, calculée par sectionSegment (un nombre décimal rendu par une fonction est mis en boîte quand elle n'est
+// pas fondue dans son appelante : auCentre, appelée par tracer, allouait 16 octets par lien quand elle était compilée
+// avant tracer ; essai R2 « tracer », contre-épreuve du lot 0b du jalon 2, défaut 1).
+const AU_CENTRE = -1;
 // Marche le long des cellules de degré 2 depuis le proto-nœud A0 (entité entA, vue depuis la première cellule q0).
 // Longueur : somme de cordes entre points d'appui pris toutes les CORDE cellules (et aux deux bouts).
 const CORDE = 4;
@@ -428,7 +431,7 @@ export function tracer(monde, X) {
       // partie de référence, passe des structures comprise)
       const x = ent[b], site = x < 0, g = site ? -x - 1 : 0, nx = site ? -1 : noeud[x], dd = x - q, droit = (dd === 1) | (dd === L);
       let Bn = -1, len = 1;
-      if (site) { Bn = gNoeud[g]; len = auCentre(X, g, q); } else if ((nx >= 0) & (x > q)) { Bn = nx; len = droit ? 1 : R2; }
+      if (site) { Bn = gNoeud[g]; len = AU_CENTRE; } else if ((nx >= 0) & (x > q)) { Bn = nx; len = droit ? 1 : R2; }
       if (Bn < 0) continue; if (ns >= X.CS) { X.debordeSegments++; break; }
       scDeb[ns] = pos; scFin[ns] = pos; sA[ns] = a; sB[ns] = Bn; sLen[ns] = len; ns++;
     }
@@ -473,15 +476,37 @@ function verser(X, a, d0, d1) {
 // une partie (scène disque graine 1, vers le tic 6 400), désoptimisait la fonction (« Insufficient type feedback for
 // generic keyed access ») ; interprétée, elle mettait en boîte 42 Kio par passe (correction 3 du lot A).
 // (Exportée pour ses essais unitaires : tests/section-segment.test.mjs.)
+// sectionSegment ne manie que des entiers (décision 91 b du cahier du jalon 2, J2-43 b, remède des décisions 60 et 66) :
+// interprétée (avant : 12 Mo sur 264 passes de la partie de référence quand aucun compilateur ne la compile), chaque
+// décimal qu'elle calculait était mis en boîte. Les sommes des cellules vont dans ACC_SECTION, un tampon du module alloué
+// une fois (section, inverse des sections, débit, largeur, volume, puis la section de repli Tlo ; la simulation n'a qu'un
+// fil), tenues par ajouterSection pour chaque cellule ; ecrireSection et longueurSegment écrivent les attributs. Les expressions et leur ordre sont ceux d'avant (valeurs identiques au bit près).
+const ACC_SECTION = new Float64Array(6);
 export function sectionSegment(X, k, w, pa, pb, a, b, d0, d1) {
-  const { pnCell, pnSite, nSite, segCells, X5, sD, sDs, sQ, sLarg, sVol, sLen, gX, gY } = X, Tlo = X.Tlo, L = X.L;
-  let xd = 0, xi = 0, xq = 0, xl = 0, xv = 0, nh = 0; const nb = d1 - d0;
+  const { segCells, X5 } = X, acc = ACC_SECTION;
+  let nh = 0; const nb = d1 - d0;
+  acc[0] = 0; acc[1] = 0; acc[2] = 0; acc[3] = 0; acc[4] = 0;
   // section d'une cellule du squelette : sa conductance de veine ; à défaut (tissu sans veine, poche bouchée par la
   // fermeture), celle du tissu ; une cellule sans aucune conductance est sautée
-  for (let c = d0; c < d1; c++) {
-    const o = 5 * segCells[c], xv0 = X5[o], xt = X5[o + 4], x = xv0 > 0 ? xv0 : xt, a1 = x > 0 ? 1 : 0;
-    xd += x; xi += 1 / (a1 === 1 ? x : 1) * a1; nh += a1; xq += X5[o + 1]; xv += X5[o + 2]; xl += X5[o + 3];
-  }
+  for (let c = d0; c < d1; c++) nh += ajouterSection(X5, 5 * segCells[c], acc);
+  poserRepli(X, acc);
+  ecrireSection(X.pnCell, X5, X.sD, X.sDs, X.sQ, X.sLarg, X.sVol, w, pa, pb, nh, nb, acc);
+  longueurSegment(X, k, w, pa, pb, a, b);
+}
+// (les primitives de sectionSegment : appelées pour chaque cellule ou chaque segment, compilées tôt) ; 1 si la cellule a
+// une section, 0 sinon
+function ajouterSection(X5, o, acc) {
+  const xv0 = X5[o], xt = X5[o + 4], x = xv0 > 0 ? xv0 : xt, a1 = x > 0 ? 1 : 0;
+  acc[0] += x; acc[1] += 1 / (a1 === 1 ? x : 1) * a1; acc[2] += X5[o + 1]; acc[4] += X5[o + 2]; acc[3] += X5[o + 3];
+  return a1;
+}
+// acc[5] = Tlo, la section de repli d'un segment sans section ni aux cellules ni aux nœuds
+function poserRepli(X, acc) { acc[5] = X.Tlo; }
+// (ecrireSection ne lit que des tableaux : l'objet de travail change de forme d'un monde à l'autre, et la fonction qui le
+// lit est désoptimisée au premier appel avec le monde suivant ; ecrireSection, sans boucle, n'était pas recompilée avant la
+// fin de la partie de mesure, et interprétée elle mettait ses décimaux en boîte : 294 octets par tic au détour)
+function ecrireSection(pnCell, X5, sD, sDs, sQ, sLarg, sVol, w, pa, pb, nh, nb, acc) {
+  const Tlo = acc[5], xd = acc[0], xi = acc[1], xq = acc[2], xl = acc[3], xv = acc[4];
   // à défaut (lien direct, ou segment dont aucune cellule n'a de section) : celle des cellules des nœuds
   const qa = pnCell[pa], qb = pnCell[pb], ia = 5 * (qa >= 0 ? qa : 0), ib = 5 * (qb >= 0 ? qb : 0);
   const da = X5[ia], qda = X5[ia + 1], db = X5[ib], qdb = X5[ib + 1];
@@ -492,15 +517,23 @@ export function sectionSegment(X, k, w, pa, pb, a, b, d0, d1) {
   const nbv = nb > 0 ? nb : 1, mD = xd / nbv, mQ = xq / nbv, mL = xl / nbv, avec = nb > 0, vide = nb === 0;
   sDs[w] = ds;
   sD[w] = avec ? mD : vide ? ds : sD[w]; sQ[w] = avec ? mQ : vide ? repliQ : sQ[w]; sLarg[w] = avec ? mL : vide ? 1 : sLarg[w];
-  // un bout arrêté sur une cellule-nœud fusionnée dans un site est prolongé jusqu'au centre du site (auCentre, écrit ici :
-  // une fonction qui rend un nombre décimal le met en boîte quand elle n'est pas fondue dans son appelante)
-  let len = sLen[k];
+  sVol[w] = xv;
+}
+function longueurSegment(X, k, w, pa, pb, a, b) {
+  const { pnCell, pnSite, nSite, sLen, gX, gY } = X, L = X.L;
+  // un lien direct de tracer entre une cellule-nœud (pa) et un site (pb) a pour longueur la distance de la cellule au
+  // centre du site (AU_CENTRE : calculée ici, toujours, puis choisie)
+  const l0 = sLen[k], gc = pnSite[pb], gcv = gc >= 0 ? gc : 0, qc = pnCell[pa], qcv = qc >= 0 ? qc : 0;
+  const dxc = qcv % L - gX[gcv], dyc = ((qcv / L) | 0) - gY[gcv], lc = Math.sqrt(dxc * dxc + dyc * dyc);
+  // un bout arrêté sur une cellule-nœud fusionnée dans un site est prolongé jusqu'au centre du site (écrit ici : une
+  // fonction qui rend un nombre décimal le met en boîte quand elle n'est pas fondue dans son appelante)
+  let len = l0 === AU_CENTRE ? lc : l0;
   const ga = nSite[a], gb = nSite[b], gav = ga >= 0 ? ga : 0, gbv = gb >= 0 ? gb : 0;
   const pa2 = pnCell[pa], pb2 = pnCell[pb], dxa = pa2 % L - gX[gav], dya = ((pa2 / L) | 0) - gY[gav];
   const dxb = pb2 % L - gX[gbv], dyb = ((pb2 / L) | 0) - gY[gbv];
   const la = Math.sqrt(dxa * dxa + dya * dya), lb = Math.sqrt(dxb * dxb + dyb * dyb);
   len += (ga >= 0) & (pnSite[pa] < 0) ? la : 0; len += (gb >= 0) & (pnSite[pb] < 0) ? lb : 0;
-  sVol[w] = xv; sLen[w] = len;
+  sLen[w] = len;
 }
 
 // 10. Fusion des proto-nœuds reliés par un segment court (jamais deux sites, jamais un bout), nœuds et segments

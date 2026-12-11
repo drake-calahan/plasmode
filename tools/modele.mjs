@@ -42,11 +42,12 @@ export function etapesDuTic() {
   return monde.etapes.map(e => e.periode === 1 || e.phase < 0 ? e.nom : `${e.nom} (${e.periode === 10 && e.phase === 9 ? '1/s' : `${e.periode}:${e.phase}`})`);
 }
 
-/** Les étapes que nomme la ligne « Ordre du tic » de modele.md (noms entre accents graves, « (1/s) » collé au nom). */
+/** Les étapes que nomme la ligne « Ordre du tic » de modele.md (noms entre accents graves, « (1/s) » ou « (p:φ) » collé au nom). */
 export function etapesDuDocument(texte) {
   const ligne = texte.split('\n').find(l => l.startsWith('Ordre du tic :'));
   if (!ligne) return null;
-  return [...ligne.matchAll(/`([a-zA-Z]+)`( \(1\/s\))?/g)].map(m => m[1] + (m[2] ?? ''));
+  // (une étape d'une autre période que 1/s : « (période:phase) », celles du J2 : contacts (10:1), finDePouls (60:59))
+  return [...ligne.matchAll(/`([a-zA-Z]+)`( \((?:1\/s|\d+:\d+)\))?/g)].map(m => m[1] + (m[2] ?? ''));
 }
 
 /** Ce qui ne va pas dans modele.md (liste vide si tout est à jour). */

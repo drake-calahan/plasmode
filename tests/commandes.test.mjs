@@ -241,7 +241,9 @@ test('regler : cran et curiosite seulement, valeurs de la table, verrou de 300 t
   // paramètres de jeu ; les cas d'avant gardent leur paramètre, sous le nouveau nom de champ
   const P = JSON.stringify(a.P), reglages = () => JSON.stringify([E.cran, E.curiosite, E.garde, E.verrous]), r0 = reglages();
   const cas = [
-    [{ parametre: 'garde', valeur: 1 }, 'notion fermée'], [{ parametre: 'phaseRelais', valeur: 0 }, 'notion fermée'],
+    // refondu au J2 (cahier du jalon 2, § 3.4) : garde est un réglage (REGLAGES.garde = [0,45, 0,6, 0,8]) dont la notion est
+    // connue des règles ; ce monde (notions null) l'ouvre, et 1 n'est pas une valeur de la table. Au J1 : « notion fermée ».
+    [{ parametre: 'garde', valeur: 1 }, 'valeur invalide'], [{ parametre: 'phaseRelais', valeur: 0 }, 'notion fermée'],
     [{ parametre: 'tolerance', valeur: 0.1 }, 'paramètre non réglable'], [{ parametre: 'iterationsMax', valeur: 4 }, 'paramètre non réglable'],
     [{ parametre: 'inconnu', valeur: 1 }, 'paramètre non réglable'], [{ valeur: 1 }, 'paramètre non réglable'], [{ parametre: 'toString', valeur: 1 }, 'paramètre non réglable'],
     [{ parametre: 'mu', valeur: 1.5 }, 'paramètre non réglable'], [{ parametre: 'pompe', valeur: 0.3 }, 'paramètre non réglable'],
@@ -265,7 +267,8 @@ test('regler : cran et curiosite seulement, valeurs de la table, verrou de 300 t
   for (const nom of ['pompe', 'aspiration', 'modulationCoeur', 'gExploratrice', 'phiExploratrice', 'bloc']) assert.ok(nom in SCALAIRES, nom);
   assert.ok('entretien' in PAR_NUTRIMENT);
   assert.deepEqual(Object.keys(REGLAGES), ['cran', 'curiosite', 'garde', 'phaseRelais']);
-  assert.deepEqual([REGLAGES.cran, REGLAGES.curiosite, REGLAGES.garde, REGLAGES.phaseRelais], [[1, 2, 4], [0, 1, 2], [], []]);
+  // refondu au J2 (§ 3.4) : REGLAGES.garde = [0,45, 0,6, 0,8] ; au J1, [] (garde vide)
+  assert.deepEqual([REGLAGES.cran, REGLAGES.curiosite, REGLAGES.garde, REGLAGES.phaseRelais], [[1, 2, 4], [0, 1, 2], [0.45, 0.6, 0.8], []]);
 });
 
 test('notions : une commande d\'une notion fermée est refusée « notion fermée » (code 1), état intact', () => {
@@ -290,8 +293,16 @@ test('notions : une commande d\'une notion fermée est refusée « notion fermé
   for (const notions of [[], ['appel', 'coupe'], ['curiosite']]) intact(notions, { type: 'regler', org: 1, parametre: 'cran', valeur: 2 });
   for (const notions of [[], ['appel', 'coupe'], ['cran']]) intact(notions, { type: 'regler', org: 1, parametre: 'curiosite', valeur: 2 });
   // fermées dans tout lieu du J1, même quand le lieu les nomme ou qu'il ouvre tout (null)
+  // refondu au J2 (cahier du jalon 2, § 3.4) : garde est une notion du J2 (NOTIONS_J2), ouverte quand le lieu la nomme ou
+  // qu'il ouvre tout ; sa commande y passe la notion et se refuse sur la valeur, état intact. Au J1 : « notion fermée ».
   for (const notions of [null, ['appel', 'coupe', 'cran', 'curiosite', 'visee', 'garde', 'phaseRelais', 'deplacerCoeur', 'soin', 'route']]) {
-    intact(notions, { type: 'regler', org: 1, parametre: 'garde', valeur: 1 });
+    const x = petitMonde(notions), y = petitMonde(notions);
+    const eg = jouer(x.monde, { type: 'regler', org: 1, parametre: 'garde', valeur: 1 }); avancer(y.monde);
+    assert.deepEqual(eg.map(v => [v.type, v.commande, v.raison, v.code]), [['refus', 'regler', 'valeur invalide', 5]], `garde ${JSON.stringify(notions)}`);
+    assert.equal(empreinteMonde(x.monde), empreinteMonde(y.monde), 'garde refusée : état intact');
+  }
+  intact(['appel', 'coupe', 'cran', 'curiosite', 'visee'], { type: 'regler', org: 1, parametre: 'garde', valeur: 0.45 });
+  for (const notions of [null, ['appel', 'coupe', 'cran', 'curiosite', 'visee', 'garde', 'phaseRelais', 'deplacerCoeur', 'soin', 'route']]) {
     intact(notions, { type: 'regler', org: 1, parametre: 'phaseRelais', valeur: 1 });
     intact(notions, { type: 'deplacerCoeur', org: 1, coeur: 0, x: 11, y: 15 });
     intact(notions, { ...appel, typeAppel: 'soin' });
@@ -325,8 +336,13 @@ test('refus : chaque raison porte son code du § 3.6 (et l\'épingle de la comma
     'notion fermée': 1, 'aucun jeton': 2, 'cœur': 3, 'commande inconnue': 4, 'invalide': 5, 'coordonnées invalides': 5, 'mur': 5,
     'paramètre non réglable': 5, 'valeur invalide': 5, 'verrou': 6, 'intention inconnue': 7, 'organisme inconnu': 8, 'organisme mort': 9,
     'hors de portée': 10,
+    // refondu au J2 (cahier du jalon 2, § 3.4) : raisons 11 à 20 (tests/commandes-j2.test.mjs)
+    'hors territoire': 11, 'lieu gagné': 12, 'exclu': 13, 'pas à merci': 14, 'déjà épargnée': 15, 'structure inconnue': 16,
+    'trésor vide': 17, 'cible invalide': 18, 'pas de pioche': 19, 'expression en attente': 20,
   });
-  assert.deepEqual({ ...COMMANDES }, { appeler: 1, remplacer: 2, rappeler: 3, couper: 4, regler: 5, deplacerCoeur: 6 });
+  // refondu au J2 (§ 3.4) : codes 8 à 13
+  assert.deepEqual({ ...COMMANDES }, { appeler: 1, remplacer: 2, rappeler: 3, couper: 4, regler: 5, deplacerCoeur: 6, rendre: 8, pousser: 9,
+    mordre: 10, traiter: 11, exprimer: 12, pioche: 13 });
   const { monde } = petitMonde(), vus = new Set();
   const voir = (c, raison, epingle = 0) => {
     const e = refus(jouer(monde, c));
@@ -359,7 +375,9 @@ test('refus : chaque raison porte son code du § 3.6 (et l\'épingle de la comma
   assert.deepEqual(e.map(v => [v.raison, v.code]), [['hors de portée', 10]]); vus.add('hors de portée');
   couperSegment(monde, monde.organismes[2], 20, 15, 24, 15);
   voir({ type: 'appeler', org: 2, x: 5, y: 5 }, 'organisme mort');
-  assert.deepEqual([...vus].sort(), Object.keys(RAISONS).sort(), 'chaque raison du code a été vue avec son code');
+  // refondu au J2 : les raisons du J1 (codes 1 à 10) ; celles du J2 (11 à 20) sont nommées par tests/commandes-j2.test.mjs
+  // et vues par les essais des règles qui les produisent
+  assert.deepEqual([...vus].sort(), Object.keys(RAISONS).filter(r => RAISONS[r] <= 10).sort(), 'chaque raison du code a été vue avec son code');
 });
 test('commandes : aucune exception, même sur des commandes mal formées ; la partie se rejoue depuis son journal', () => {
   const jouerTout = () => {

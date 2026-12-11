@@ -22,7 +22,7 @@ const F_TAILLE = attribut(T_FRAGMENT, 'taille'), F_NOURRI = attribut(T_FRAGMENT,
 export function fragments(monde, X) {
   const nc = X.nCompCorps, avecCoeur = X.nCompCoeur > 0;
   if (nc === 0 || (avecCoeur && X.nCompCoeur === nc) || (!avecCoeur && nc <= 1)) return;
-  const P = X.P, { cellules, cLab, cTaille, cSx, cSy, fragDeb, fragPos, fragNourri, gVivant, cCoeur } = X, pr = X.corpsPrincipal, gis = monde.gisement;
+  const P = X.P, { cellules, cLab, cTaille, fragDeb, fragPos, fragNourri, gVivant, cCoeur } = X, pr = X.corpsPrincipal, gis = monde.gisement;
   let pos = X.cPos;
   for (let c = 0; c < nc; c++) {
     fragNourri[c] = 0;
@@ -31,16 +31,21 @@ export function fragments(monde, X) {
     fragDeb[c] = pos; fragPos[c] = pos; pos += cTaille[c];
   }
   if (pos > X.cPool.length) { X.debordeCellulesCand++; X.debordeType[T_FRAGMENT] = 1; return; }
-  const cPool = X.cPool; X.cPos = pos;
+  const cPool = X.cPool, A16 = X.cA16, sx16 = X.cSx16, sy16 = X.cSy16; X.cPos = pos;
   for (let a = 0; a < X.nCellules; a++) {
     const i = cellules[a], c = cLab[i]; if (fragDeb[c] < 0) continue;
     cPool[fragPos[c]++] = i;
-    const g = gis[i]; if (g > 0 && g <= X.nGisIndex && gVivant[X.siteGis[g]] && celluleNourrie(monde, i)) fragNourri[c] = 1;
+    const g = gis[i]; if (g > 0 && g <= X.nGisIndex && gVivant[X.siteGis[g]] && celluleNourrie(monde, i, X)) fragNourri[c] = 1;
   }
   for (let c = 0; c < nc; c++) {
     if (fragDeb[c] < 0) continue;
     const k = deposerBloc(X, T_FRAGMENT, cTaille[c] >= P.fragmentTaille, fragDeb[c], cTaille[c], -1, fragNourri[c] ? 0 : 1); if (k < 0) continue;
-    const B = k * NA, A = X.cA; A[B + F_TAILLE] = cTaille[c]; A[B + F_NOURRI] = fragNourri[c]; A[B + F_X] = cSx[c]; A[B + F_Y] = cSy[c];
+    const B = k * NA, A = X.cA; A[B + F_TAILLE] = cTaille[c]; A[B + F_NOURRI] = fragNourri[c];
+    // la position (décimaux) est copiée par mots de 16 bits, entiers que tout étage du moteur lit sans les mettre en boîte :
+    // fragments, compilée avant le premier fragment d'une partie, est rendue à l'interpréteur à ce fragment, et y mettait
+    // en boîte ces décimaux (essai R2 « fragments », contre-épreuve du lot 0b du jalon 2, défaut 1)
+    const dx = 4 * (B + F_X), dy = 4 * (B + F_Y), s0 = 4 * c;
+    for (let r = 0; r < 4; r++) { A16[dx + r] = sx16[s0 + r]; A16[dy + r] = sy16[s0 + r]; }
   }
 }
 
@@ -91,8 +96,10 @@ export function avancees(monde, X) {
 
 const I_PART = attribut(T_ISTHME, 'part'), I_MASSE = attribut(T_ISTHME, 'masse'), I_LARG = attribut(T_ISTHME, 'largeur'), I_X = attribut(T_ISTHME, 'x'), I_Y = attribut(T_ISTHME, 'y');
 // Les étapes sont des fonctions à part (voir lignes.js, empreintes : boucles chaudes et chemins rares séparés).
+// isthmes, appelée une fois par passe, ne lit que des entiers (décision 60 du cahier du jalon 2) : sans code compilé, elle
+// mettait en boîte la biomasse lue (16 octets à chaque passe) ; elle lit le drapeau entier biomasseVive (analyse.js).
 export function isthmes(monde, X) {
-  const n = X.nCellules, masse = X.biomasse; if (n === 0 || !(masse > 0)) return;
+  const n = X.nCellules; if (n === 0 || X.biomasseVive === 0) return;
   if (eroder(monde, X) >= n) return;                         // tout est érodé : aucun noyau
   const nSig = noyaux(monde, X);
   if (nSig >= 2) partsIsthme(monde, X, nSig);
@@ -124,23 +131,37 @@ function eroder(monde, X) {
 //    nMasse[k] devient −1 − r pour le noyau k retenu comme part r (dans l'ordre des noyaux), 0 sinon ; rend le nombre de
 //    parts. Le tri se fait dans la boucle des noyaux (et non dans une boucle à part sur nMasse) : une fonction appelée une
 //    fois par passe n'est jamais optimisée par le moteur, qui y mettrait en boîte la masse lue de chaque noyau.
+//    noyaux ne lit ni ne calcule aucun décimal (décision 60 du cahier du jalon 2, contre-épreuve du lot corps) : sans code
+//    compilé, l'interpréteur mettait en boîte le seuil des parts calculé à son début (48 octets à chaque passe), puis,
+//    sans même la boucle compilée, chaque masse sommée et chaque arête lue. La lecture d'une arête (areteVive) et la somme
+//    de la masse du noyau avec sa comparaison au seuil (ajouterMasseNoyau, X.masseNoyau préalloué) sont des fonctions
+//    appelées pour chaque cellule, compilées dès les premières passes, qui ne rendent que des entiers ; même somme, dans
+//    le même ordre, et même comparaison que mk >= isthmeNoyau × biomasse.
 function noyaux(monde, X) {
-  const P = X.P, n = X.nCellules, { cellules, erod, noyau, pile, vDecal, aDecal, nMasse } = X, proprio = monde.proprio, D = monde.D, m = monde.m, id = X.id;
-  const MN = P.maxNoyaux, seuilNoyau = P.isthmeNoyau * X.biomasse;
+  const n = X.nCellules, { cellules, erod, noyau, pile, vDecal, aDecal, nMasse } = X, proprio = monde.proprio, D = monde.D, m = monde.m, id = X.id;
+  const MN = X.P.maxNoyaux, masse = X.masseNoyau;
   for (let a = 0; a < n; a++) noyau[cellules[a]] = -1;
   let nNoy = 0, nSig = 0, debord = 0;
   for (let a = 0; a < n; a++) {
     const i0 = cellules[a]; if (erod[i0] !== 0 || noyau[i0] !== -1) continue;
-    const k = nNoy++; let sp = 0, mk = 0; noyau[i0] = k; pile[sp++] = i0;
+    const k = nNoy++; let sp = 0, lourd = 0; noyau[i0] = k; pile[sp++] = i0; masse[0] = 0;
     while (sp) {
-      const i = pile[--sp]; mk += m[i];
-      for (let d = 0; d < 8; d++) { if (!(D[4 * i + aDecal[d]] > 0)) continue; const j = i + vDecal[d]; if (erod[j] === 0 && noyau[j] === -1 && proprio[j] === id) { noyau[j] = k; pile[sp++] = j; } }
+      const i = pile[--sp]; lourd = ajouterMasseNoyau(X, m, i);
+      for (let d = 0; d < 8; d++) { if (areteVive(D, 4 * i + aDecal[d]) === 0) continue; const j = i + vDecal[d]; if (erod[j] === 0 && noyau[j] === -1 && proprio[j] === id) { noyau[j] = k; pile[sp++] = j; } }
     }
-    nMasse[k] = mk >= seuilNoyau ? (nSig < MN ? -1 - nSig++ : (debord++, 0)) : 0;
+    nMasse[k] = lourd === 1 ? (nSig < MN ? -1 - nSig++ : (debord++, 0)) : 0;
   }
   if (debord) { X.debordeNoyaux += debord; X.debordeType[T_ISTHME] = 1; }
   X.nNoyaux = nSig + debord;                                   // noyaux assez lourds (retenus ou non), pour la mesure des plafonds
   return nSig;
+}
+// 1 si l'arête e est vivante (D > 0), 0 sinon
+function areteVive(D, e) { return D[e] > 0 ? 1 : 0; }
+// ajoute la masse de la cellule i à celle du noyau en cours (X.masseNoyau[0]) ; 1 si elle atteint le seuil des parts
+// (isthmeNoyau × biomasse), 0 sinon
+function ajouterMasseNoyau(X, m, i) {
+  const s = X.masseNoyau[0] + m[i]; X.masseNoyau[0] = s;
+  return s >= X.P.isthmeNoyau * X.biomasse ? 1 : 0;
 }
 // Parts, frontières et isthmes quand il y a au moins deux noyaux retenus : une fonction à part, pour que le code
 // optimisé de l'érosion et des noyaux (à chaque passe) ne contienne pas ce chemin rare.

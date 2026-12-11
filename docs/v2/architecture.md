@@ -85,12 +85,26 @@ Règles pour tout fichier de `src/logique/` (vérifiées par `npm run verifier`)
 - le hasard vient de `alea.js` (générateur à graine, bruit par cellule) ; une puissance non entière passe par `puissance()` ;
 - aucune itération sur un `Map`, un `Set` ou les clés d'un objet dont l'ordre dépendrait de l'histoire de la partie ;
 - aucune allocation dans un tic (les tableaux de travail sont créés avec le monde).
+- un objet de l'état de la logique ne commence pas par des champs `x`, `y` entiers (décision 42 e du cahier du jalon 2). V8
+  range les objets par forme cachée : l'ordre et le type de leurs premiers champs. Un objet de la logique qui commence
+  comme les points de l'écran (`{ x, y }` entiers) partage leur forme, et le code de l'écran qui les lit voit alors
+  plusieurs formes et alloue à chaque redessin (+192 octets par redessin constatés). Un tel objet met d'abord un autre
+  champ (par exemple `deplacement { actif, x, y }` d'un cœur). `tests/formes-etat.test.mjs` garde la règle sur l'état
+  vivant de parties du J2, et `tests/ecran-allocations.test.mjs` (l'allocation de l'écran) reste dans `npm test`.
 
 `empreinte()` (dans `alea.js`) résume un état en un entier : deux parties identiques ont la même empreinte à chaque tic.
 
 ## Rien ne se crée
 
 La matière est comptée. Pour chaque nutriment, la somme « sol (gisements et détritus) + stocks du corps (stock mobile, réserves, chantiers) + matière des tissus + trésors + ce qui a été brûlé − ce que le lieu a apporté » reste constante pendant toute la partie. Ne brûlent que l'entretien, le prix du pouls, la part non recyclée d'un tissu qui se résorbe ou meurt, l'autodigestion, le périssable, le trop-plein du trésor et ses dépenses (la liste et les transferts sont dans `modele.md`). Un test le vérifie à chaque tic de parties entières ; une règle qui crée ou perd de la matière est un bogue.
+
+## Le budget du tic complet (J2-43)
+
+Mesuré par le lot L sur les lieux 2 à 4 joués par le Scripté (graine 1, `tools/perf.mjs --lieu <lieu> --automate
+scripte`, `tools/alloc.mjs --lieu`, `tools/desopt.mjs --lieu`), au conteneur, **sous charge**, hors fenêtre P12 : (a) moyenne
+0,30 à 0,47 ms, pire 6,0 à 7,6 ms, tous les tics sous 2 000 cellules ; (b) 3,1 à 6,0 Mo alloués sur 5 000 tics après 2 000
+de chauffe, pour un seuil de 60 à 85 ko, et 13 à 53 désoptimisations après le tic 1 000. Détail, allocateurs et (e), le
+coût d'une partie contre la table du § 2.1 : `docs/v2/j2/batteries.md`, nuit 2.
 
 ## Les tests
 

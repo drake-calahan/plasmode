@@ -455,3 +455,149 @@ test('structures : Tarjan contre la force brute sur des graphes tirés au sort (
     comparerTarjan(X, `graphe ${essai}`);
   }
 });
+
+// ------------------------------------------------------------------------------------------- replis en option (J2)
+// Cahier du jalon 2, § 7.3, tâche 6, et § 2.4 (lignes Cadran et Veines) : les options echangeTournant et veines passent
+// par les points d'appel departOnde (pouls.js) et bornesVeines (veines.js). appelsReplis(options), de
+// src/logique/structures/replis.js, rend les fonctions à passer à installerRegles (option `appels`) ; une option éteinte
+// n'y met rien, et le monde est celui du J1, au bit près.
+test('replis : les options echangeTournant et veines éteintes rendent le même monde que sans elles (même empreinte)', async () => {
+  const { appelsReplis } = await import('../src/logique/structures/replis.js');
+  const { sceneReference, creerJoueurPrototype } = await import('../src/logique/scenes.js');
+  const { avancer, empreinteMonde } = await import('../src/logique/monde.js');
+  assert.deepEqual(Object.keys(appelsReplis({})), []);
+  assert.deepEqual(Object.keys(appelsReplis({ echangeTournant: false, veines: false })), []);
+  const jouer = regles => {
+    const { monde, org } = sceneReference({ graine: 7, regles }), j = creerJoueurPrototype(monde, org);
+    for (let t = 0; t < 900; t++) { j.tic(); avancer(monde); }
+    return empreinteMonde(monde);
+  };
+  const sans = jouer({ structures: false });
+  assert.equal(jouer({ structures: false, appels: appelsReplis({ echangeTournant: false, veines: false }) }), sans);
+  // allumées, elles changent le monde
+  assert.notEqual(jouer({ structures: false, appels: appelsReplis({ veines: true }) }), sans, 'veines allumée');
+  assert.notEqual(jouer({ structures: false, appels: appelsReplis({ echangeTournant: true }) }), sans, 'échange tournant allumé');
+});
+
+test('replis : l\'option veines fait lire Dmax 1 200 et Qh 3 à l\'étape des veines', async () => {
+  const { appelsReplis } = await import('../src/logique/structures/replis.js');
+  const { bornesVeines } = appelsReplis({ veines: true });
+  const sortie = Float64Array.of(3600, 9);
+  bornesVeines(null, sortie);
+  assert.deepEqual(Array.from(sortie), [1200, 3]);
+  // dans une partie : l'étape des veines appelle le point prérempli des valeurs de l'organisme (3 600, 9), puis lit
+  // 1 200 et 3 ; aucune veine ne passe 1 200 à aucun tic
+  const { sceneReference, creerJoueurPrototype } = await import('../src/logique/scenes.js');
+  const { avancer } = await import('../src/logique/monde.js');
+  const vus = new Set();
+  const espion = (m, s) => { vus.add(`${s[0]},${s[1]}`); bornesVeines(m, s); };
+  const { monde, org } = sceneReference({ graine: 7, regles: { structures: false, appels: { bornesVeines: espion } } }), j = creerJoueurPrototype(monde, org);
+  let m = 0;
+  for (let t = 0; t < 3000; t++) { j.tic(); avancer(monde); for (let e = 0; e < monde.D.length; e++) m = monde.D[e] > m ? monde.D[e] : m; }
+  assert.deepEqual([...vus], ['3600,9'], 'le point est appelé avec les valeurs de l\'organisme');
+  assert.ok(m <= 1200 + 1e-9, `D max ${m} avec l'option`);
+});
+
+// Échange tournant (§ 2.4, Choix de forme) : aux pouls pairs l'onde part du cœur ; aux pouls impairs, du pôle relié de rang
+// (pouls/2) mod n, n le nombre de gisements reliés, dans l'ordre de leur numéro. Lecture (Choix de ce lot, au rapport) :
+// le pouls est le rang du cœur de départ (coeurs[0]) au battement ; un gisement est relié s'il est vivant et que son
+// centre est une cellule de l'organisme reliée à la cellule du cœur par des arêtes de conductance positive entre cellules
+// de l'organisme (la connexité de composerCorps) ; l'onde part de ce centre. Hors d'un battement, ou sans pôle relié, la
+// cellule du cœur.
+test('replis : échange tournant — pouls pairs au cœur, pouls impairs au pôle relié de rang (pouls/2) mod n', async () => {
+  const { appelsReplis } = await import('../src/logique/structures/replis.js');
+  const { departOnde } = appelsReplis({ echangeTournant: true });
+  const d = mondeDessin(), { monde, org } = d, L = monde.L;
+  const g1 = grain(d, 15, 30), g2 = grain(d, 55, 30), g3 = grain(d, 35, 50);
+  coeur(d, 35, 30); veine(d, [[15, 30], [55, 30]], 40, 1);
+  // g3 : son disque est au corps, mais rien ne le relie au reste (aucune arête) : il n'est pas relié
+  const H = org.etat.coeurs[0], c = H.cellule, centre = g => monde.etat.gisements[g].y * L + monde.etat.gisements[g].x;
+  assert.ok(g1 < g2 && g3 > g2);
+  monde.tic = 500; H.prochain = 500;
+  const attendu = [c, centre(g1), c, centre(g2), c, centre(g1), c, centre(g2)];
+  for (let r = 0; r < attendu.length; r++) { H.rang = r; assert.equal(departOnde(monde, org, 0, H), attendu[r], `pouls ${r}`); }
+  // hors d'un battement : le cœur
+  H.rang = 1; H.prochain = 560; assert.equal(departOnde(monde, org, 0, H), c, 'hors battement');
+  // un autre cœur que coeurs[0] : sa propre cellule
+  H.prochain = 500; assert.equal(departOnde(monde, org, 1, { cellule: 7 * L + 7, rang: 1, prochain: 500 }), 7 * L + 7, 'second cœur');
+  // sans pôle relié : le cœur
+  for (let e = 0; e < monde.D.length; e++) monde.D[e] = 0;
+  H.rang = 1; assert.equal(departOnde(monde, org, 0, H), c, 'aucun pôle relié');
+});
+
+// Seconde passe de la tâche 6 (lot 0b, 08/12) : les défauts mineurs 3 à 5 de la contre-épreuve et la règle de moyeu.
+// Défaut 3 : la connexité de l'échange tournant suit la règle d'`arete` de monde.js dans les deux sens. Le cœur est au
+// bout est de la veine : vers l'ouest (direction impaire), l'arête est rangée chez la voisine ; à l'est, il n'y a rien.
+test('replis : échange tournant — cœur au bout d\'une veine coudée, pôles trouvés par les arêtes rangées chez la voisine', async () => {
+  const { appelsReplis } = await import('../src/logique/structures/replis.js');
+  const { departOnde } = appelsReplis({ echangeTournant: true });
+  const d = mondeDessin(), { monde, org } = d, L = monde.L;
+  const g1 = grain(d, 15, 20), g2 = grain(d, 35, 40);
+  // veine coudée : du cœur (55, 40) vers l'ouest jusqu'à (35, 40), puis en diagonale vers (15, 20)
+  veine(d, [[55, 40], [35, 40], [15, 20]], 40, 1); coeur(d, 55, 40);
+  const H = org.etat.coeurs[0], c = H.cellule, centre = g => monde.etat.gisements[g].y * L + monde.etat.gisements[g].x;
+  assert.equal(monde.proprio[c + 1], 0, 'rien à l\'est du cœur');
+  monde.tic = 500; H.prochain = 500;
+  const attendu = [c, centre(g1), c, centre(g2), c, centre(g1)];
+  for (let r = 0; r < attendu.length; r++) { H.rang = r; assert.equal(departOnde(monde, org, 0, H), attendu[r], `pouls ${r}`); }
+});
+
+// Défaut 4 : l'effet de l'option veines dans l'étape elle-même : une veine sous un fort débit passe 1 200 sans l'option et
+// reste dessous avec elle (l'étape des veines jouée seule, sur un gradient de fin de transport posé à la main).
+test('replis : option veines — une veine qui passe 1 200 sans l\'option reste sous 1 200 avec elle (étape des veines)', async () => {
+  const { appelsReplis } = await import('../src/logique/structures/replis.js');
+  const { adapterVeines } = await import('../src/logique/veines.js');
+  const { arete } = await import('../src/logique/monde.js');
+  const essai = appels => {
+    const monde = creerMonde({ largeur: 30, hauteur: 20, graine: 1 });
+    installerRegles(monde, { structures: false, appels });
+    const org = creerCorps(monde, { nom: 'essai', joueur: true }), L = monde.L, pf = monde.travail.phiFin[0];
+    for (let x = 5; x <= 15; x++) { naitre(monde, org, 10 * L + x, 1); pf[10 * L + x] = 60 - 5 * x; }
+    for (let x = 5; x < 15; x++) monde.D[arete(monde, 10 * L + x, 0)] = 1000;
+    let m = 0;
+    for (let t = 0; t < 3000; t++) { adapterVeines(monde); for (let x = 5; x < 15; x++) m = Math.max(m, monde.D[arete(monde, 10 * L + x, 0)]); }
+    return m;
+  };
+  const sans = essai({}), avec = essai(appelsReplis({ veines: true }));
+  assert.ok(sans > 1200, `sans l'option, D max ${sans}`);
+  assert.ok(avec <= 1200, `avec l'option, D max ${avec}`);
+  assert.ok(avec > 1000, `avec l'option, la veine monte encore vers sa cible (${avec})`);
+});
+
+// Défaut 5 : les tableaux de parcours de l'échange tournant sont créés avec la fonction quand la taille de la maille est
+// donnée (le chargeur la connaît avant le monde), et ne sont jamais refaits pour une maille de cette taille.
+test('replis : échange tournant — tableaux de parcours créés au chargement (taille de la maille donnée), jamais dans un tic', async () => {
+  const { appelsReplis } = await import('../src/logique/structures/replis.js');
+  const d = mondeDessin(), { monde, org } = d;
+  const { departOnde } = appelsReplis({ echangeTournant: true }, { N: monde.N });
+  assert.equal(departOnde.tailleTampons(), monde.N, 'créés avec la fonction');
+  const t0 = departOnde.creations();
+  grain(d, 15, 30); veine(d, [[15, 30], [55, 30]], 40, 1); coeur(d, 55, 30);
+  const H = org.etat.coeurs[0]; monde.tic = 500; H.prochain = 500;
+  for (let r = 0; r < 6; r++) { H.rang = r; departOnde(monde, org, 0, H); }
+  assert.equal(departOnde.creations(), t0, 'aucun tableau créé pendant les battements');
+});
+
+// Règle de moyeu (§ 2.4, ligne « Seuils de détection ; structures rares ») : τDown × 3 à une jonction d'au moins 3 arêtes
+// de D ≥ 0,25·Dmax. Lecture (Choix, au rapport) : une cellule de l'organisme d'où partent au moins 3 arêtes de D ≥
+// 0,25·Dmax est une jonction ; ces arêtes-là (et elles seules) descendent 3 fois plus lentement. La règle est livrée en
+// fonction (masqueMoyeu) ; son point d'appel dans veines.js (lot 0a) attend l'arrêt du directeur : l'option moyeu le dit.
+test('replis : règle de moyeu — les arêtes fortes d\'une jonction de degré ≥ 3 sont marquées, et elles seules', async () => {
+  const { masqueMoyeu, appelsReplis } = await import('../src/logique/structures/replis.js');
+  const { arete } = await import('../src/logique/monde.js');
+  const d = mondeDessin({ Dmax: 400 }), { monde, org } = d, L = monde.L;
+  // une étoile à 3 branches fortes (D 150 ≥ 100) autour de (40, 30), une quatrième faible (D 50) ; une jonction de degré 2
+  // forte à (20, 10)
+  veine(d, [[30, 30], [40, 30], [50, 30]], 150, 1); veine(d, [[40, 30], [40, 40]], 150, 1); veine(d, [[40, 30], [40, 20]], 50, 1);
+  veine(d, [[10, 10], [20, 10], [30, 10]], 300, 1);
+  const masque = new Uint8Array(4 * monde.N);
+  const n = masqueMoyeu(monde, org, masque);
+  const j = 30 * L + 40, e = (i, dir) => arete(monde, i, dir);
+  assert.equal(masque[e(j, 0)], 1, 'branche est'); assert.equal(masque[e(j, 1)], 1, 'branche ouest'); assert.equal(masque[e(j, 2)], 1, 'branche sud');
+  assert.equal(masque[e(j, 3)], 0, 'branche nord, faible');
+  assert.equal(masque[e(10 * L + 20, 0)], 0, 'degré 2 : rien');
+  assert.equal(n, 3, 'trois arêtes marquées');
+  // l'option moyeu, éteinte, ne met rien ; allumée, elle exige le point d'appel du directeur (absent : RangeError)
+  assert.deepEqual(Object.keys(appelsReplis({ moyeu: false })), []);
+  assert.throws(() => appelsReplis({ moyeu: true }), /moyeu/);
+});

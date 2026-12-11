@@ -205,7 +205,9 @@ Celles du pilote (W × H texels, une ligne par ligne de cellules) :
 | `dentelle` | RGBA8 | R présence (toute cellule vivante, lissée dans le temps : le masque la lit) · G amplitude de veine · B amplitude × niveau (outils de banc) · A présence du tissu |
 | `onde` | R32F | distance parcourue par le flux net depuis l'amont (unités de monde), lissée (30 % du chemin par tic) : le pouls la descend |
 
-Une sixième, `forme`, reste à 128 pour les outils : la forme est analytique (les ondes). Une arête n'est pas montrée comme une veine
+Une sixième, `forme` (RGBA8), porte depuis le lot P du jalon 2 la souche de chaque cellule : R le numéro de l'organisme (champ 3
+de la trame, 0 hors du corps), G sa souche (champ 23 : 1 joueur, 2 Azur), étendus de deux cellules autour du corps pour que la
+marge du masque garde la palette de son organisme ; B et A restent à 128 (la forme du corps reste analytique : les ondes). Une arête n'est pas montrée comme une veine
 si D < `Dvis`, ou si ses deux bouts touchent, à une cellule près, une veine 50 fois plus forte (la gaine d'un tronc).
 
 Sur la carte graphique : le **champ** (RGBA16F, deux cibles de 480 × 360 texels, refaites à chaque tic) porte en cible 0 le masque,
@@ -476,6 +478,67 @@ un nouveau contrôle :
 - les agents hors des cellules vivantes ramenés à 20 %, ou la preuve sur plusieurs tirages que la dentelle en a besoin ;
 - la pointe qui pâlit après 1,5 s (C7) ;
 - des fourchettes sur au moins cinq tirages pour les critères proches de leur seuil.
+
+## Lot P du jalon 2 (branche j2-peau)
+
+Le cahier du J2 (§ 7.8, critères J2-61, J2-63b, J2-70 à J2-79) reprend la dette datée du 07/12. Le rapport complet, avec chaque
+commande, est docs/v2/j2/lot-p.md. Ce que le lot change dans la peau :
+
+**Peau par souche (J2-61b).** L'adaptateur (`src/peau/adaptateur.js`) ne pose plus « vivant = propriétaire 1 » : `alive[i]` est
+le numéro de l'organisme (1 à 4, champ 3), et le corps porte `souche[o]`, `periode[o]` et `phase[o]` par organisme, lus dans le
+champ 23 (`disposition(W, H).parties.souches`, en attendant que le lot I expose `vue.souches`). Le pilote en tire, par organisme :
+
+| nombre du pas | sens |
+|---|---|
+| `P.battements[o]`, `P.systoles[o]` | le battement et la systole de l'organisme o + 1, calés sur sa période et sa phase (sans souches : le battement du J1) |
+| `P.souches[o]` | sa souche (1 joueur : l'or ; 2 Azur : le bleu) ; la composition choisit la palette par la texture `forme` |
+| `P.stries[o]`, `P.strie` | la force des stries fines d'Azur (0 pour les autres souches) ; le pas (cellules) et l'angle des stries |
+| `P.tons` | le genou des tons (ci-dessous) |
+
+Réglages nouveaux de `REGLAGES_PEAU` : `stries: { azur: 1, pas: 0.6, angle: 22.5, force: 0.35 }` ; `tonGenou: 0.55`,
+`tonPente: 0.25`, `tonVeine: [0.1, 0.25]`. Les agents dérivent encore au seul pouls de l'organisme 1 (le champ des agents n'a
+qu'une onde) ; la matière d'un autre organisme bat par la composition.
+
+**Genou des tons (J2-71).** Au-dessus de `tonGenou`, la lumière de la matière est comprimée de pente `tonPente`, sur les seules
+veines fortes (poids de 0 à 1 entre les forces de veine `tonVeine`) : le tissu garde ses très clairs, les gros troncs ne
+blanchissent plus.
+
+**Pointe (J2-76).** `jeune` 40 tics (12 avant), `eclatFront` 1,5 (3 avant), `dureeFront` 6 s (1,2 avant) : la pointe garde sa
+lumière jusqu'à 3 s au lieu de pâlir après 1,5 s.
+
+**Halo (J2-73).** `halo` 0,8 cellule (1 avant) : plus aucun pixel doré au-delà de 1,5 cellule. L'élargissement des troncs reste
+à 1,6 (1,4 tenait mieux C4 mais faisait tomber C5 à 577 s ; essai de `b4bfdc4`, retiré par `c454c7d`).
+
+**Page d'essai.** `v2.html?partie=disque|contact|reference&graine=n` joue une partie de la logique (`src/v2/partie-peau.js`) au lieu
+des neuf grains ; `&regler=cle:valeur,…` (clés pointées admises) change un réglage pour les outils de banc. Les outils de mesure
+purs (fourchettes, jugement de la pointe, chapelet avec repli, Pearson, densité par cellule) sont dans `src/v2/peau-mesures.js`,
+réexportés par `tools/banc/peau-mesures.mjs` (le serveur de banc ne sert pas les `.mjs` en module). Outils nouveaux :
+`tools/banc/peau-fourchettes.mjs` (crit, dent, front : fourchettes sur 5 tirages et verdict au seuil),
+`tools/banc/peau-souches.mjs` (ce que lit et écrit le pilote par souche, budget du pilote, captures),
+`tools/banc/correlation.mjs` (J2-61a).
+
+**Mesures de fin du lot** (banc du PC, 5 tirages, fourchette min à max ; détail et commandes dans lot-p.md) :
+
+| critère | téléphone 262 144 | ordinateur | cran bas | seuil | base 1b9b754 (téléphone) |
+|---|---|---|---|---|---|
+| J2-71 très clairs, pire classe | 0,135 à 0,348 | 0,125 à 0,380 | 0,110 à 0,353 | ≤ 0,429 (ord. 0,395) | 0,218 à 0,741 |
+| C2 part des trous, tout | 0,016 à 0,041 | 0,009 à 0,036 | 0,015 à 0,042 | ≥ 0,043 (ord. 0,013) | 0,015 à 0,035 |
+| C3 tissu / veines, 577 s | 0,952–0,985 / 0,980–0,992 | 0,954–0,975 / 0,983–0,988 | 0,970–0,981 / 0,976–0,987 | ≥ 0,99 | 0,981–0,995 / 0,991–0,997 |
+| C4 matière au-delà de 1,5 cellule | 0,0001 à 0,0002 | 0 à 0,0003 | 0,0002 à 0,0007 | 0 | 0 à 0,0002 |
+| halo au-delà de 1,5 cellule | 0 pixel (distance ≤ 0,99) | | | 0 | jusqu'à 16 px, 1,79 |
+| C5 300 s / 577 s | 1,10–1,32 / 1,51–1,69 | 1,21–1,26 / 1,47–1,55 | 1,04–1,21 / 1,44–1,66 | 1,5 / 1,6 | 1,20–1,34 / 1,91–2,24 |
+| C6 pire (troncs mesurés) | ≤ 1,425 (2 et 3 sur 5) | ≤ 1,211 (2 et 3) | ≤ 1,562 (2 et 3) | ≤ 1,6, 5 sur 5 | ≤ 1,358 (2 et 3) |
+| C7 allumée à 1 s ; garde 1,5–3 s | 20 poussées sur 20 ; garde ≥ 0,767 | | | 80 % ; ≥ 0,8 | garde 0,33 à 0,40 |
+| C8 accord 300 / 577 s | oui (8,6 à 13,7) / non (−0,35 à 0) | | | ≥ 2 unités/s | oui / non |
+| agents hors des cellules vivantes | 0,53–0,54 (300 s), 0,39–0,40 (577 s) | 0,51–0,53 / 0,39–0,40 | 0,53–0,54 / 0,40 | ≤ 0,2 | mêmes valeurs |
+| C1 | 0,333 à 0,345 | 0,327 à 0,345 | 0,314 à 0,349 | ≤ 0,37 | 0,319 à 0,348 |
+| C10 peau par image | 0,160 ms (v1 0,277 : 0,58) | 0,671 ms (v1 1,257 : 0,53) | | ≤ 1,3 × v1 | |
+| C12 carte et pilote | 409/409, 705/705, 957/957 vivantes ; toutes les mortes | | | | idem |
+| J2-63b pilote par tic, disque 2 000 cellules | 0,871 à 0,911 ms (1 985 à 2 056 cellules) ; Premier contact (scène contact) 0,087 à 0,097 ms | | | ≤ 1 ms | |
+| J2-61a Pearson, graines 1 à 3 | −0,26 à 0,20 | | | ≥ 0,8 | (outil nouveau) |
+
+Captures du nouveau contrôle : `docs/v2/j2/captures/peau-<critère>-<profil>-<instant>.png` (16, la v1 à droite sauf pour la
+pointe et la scène contact). Celles de Premier contact attendent la fusion du lot L (`tools/banc/peau-lieu.mjs` n'est pas écrit).
 
 ## Limites connues
 

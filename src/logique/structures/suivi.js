@@ -24,9 +24,9 @@
 
 import { NA, NT, TYPES, T_TRONC, T_BOUCLE, T_EMPREINTE, T_FRAGMENT, valeurAttribut, attribut } from './types.js';
 import {
-  E_NPISTES, E_NCELLULES, E_COMPTEUR, E_PREMIER, NF, P_TYPE, P_NUM, P_T0, P_TVU, P_VUES, P_FORTES, P_MANQUES, P_CONFIRME,
+  E_NPISTES, E_NCELLULES, E_COMPTEUR, E_PREMIER, NT_J1, NF, P_TYPE, P_NUM, P_T0, P_TVU, P_VUES, P_FORTES, P_MANQUES, P_CONFIRME,
   P_LATENT, P_VU, P_ABSORBE, P_FINI, P_CLE, P_CLASSE, P_CLASSE_VUE, P_CLASSE_N, P_CLASSE_OBS, P_PART, P_FLUX, P_FLUX_REF, P_TABSENT,
-  P_DEB, P_N, P_FORT, P_CAND, P_ETEINTE, P_VIVANTES, P_A,
+  P_DEB, P_N, P_FORT, P_CAND, P_ETEINTE, P_VIVANTES, P_A, vueEtat, entierEtat, entierSigneEtat,
 } from './etat.js';
 
 const STAMP_MAX = 1 << 30;
@@ -34,7 +34,8 @@ const A_FLUX = attribut(T_TRONC, 'flux'), A_PART = attribut(T_TRONC, 'part');
 
 /** Le suivi de l'organisme en cours (X.id) pour cette passe. */
 export function suivre(monde, X, org) {
-  const S = org.structEtat, Pi = org.structPistes, np = S[E_NPISTES];
+  // (le nombre de pistes lu par mots : une fois par passe, suivre peut rester sans code optimisé ; décision 60, etat.js)
+  const S = org.structEtat, Pi = org.structPistes, np = entierEtat(vueEtat(X, S), S, E_NPISTES);
   for (let k = 0; k < np; k++) { const b = k * NF; Pi[b + P_VU] = 0; Pi[b + P_CAND] = -1; Pi[b + P_ABSORBE] = 0; Pi[b + P_FINI] = 0; }
   X.npAvant = np;                       // les pistes de rang ≥ npAvant sont ouvertes à cette passe (rangement)
   for (let ty = 0; ty < NT; ty++) {
@@ -50,9 +51,20 @@ export function suivre(monde, X, org) {
 
 /** Lie la piste k au candidat c : observation de la passe (attributs, force, classe) ; l'empreinte est rangée à la fin. */
 function lier(X, Pi, k, c) {
-  const b = k * NF, a = c * NA, cA = X.cA;
+  const b = k * NF;
   Pi[b + P_VU] = 1; Pi[b + P_CAND] = c; X.cPris[c] = 1; Pi[b + P_FORT] = X.cFort[c]; Pi[b + P_CLASSE_OBS] = X.cClasse[c];
-  for (let r = 0; r < NA; r++) Pi[b + P_A + r] = cA[a + r];
+  // Les attributs (décimaux) sont copiés par mots de 16 bits, entiers que tout étage du moteur lit sans les mettre en
+  // boîte. Copiés comme décimaux, ils allouaient 16 octets chacun (176 par piste liée) quand l'appel passait par une
+  // version de lier ni compilée ni intégrée à l'appelant, ce qui dépend de l'ordre des compilations en tâche de fond
+  // (essai R2 : une partie sur trois sous charge, passes 448 et suivantes, après deux Veines en déclin).
+  const src = X.cA16, dst = vuePistes(X, Pi), d0 = 4 * (b + P_A), s0 = 4 * NA * c;
+  for (let r = 0; r < 4 * NA; r++) dst[d0 + r] = src[s0 + r];
+}
+/** Vue en mots de 16 bits de org.structPistes (Pi), gardée par numéro d'organisme ; refaite si le tableau a changé. */
+function vuePistes(X, Pi) {
+  const id = X.id & 7, sources = X.vuesPistesSrc;
+  if (sources[id] !== Pi) { sources[id] = Pi; X.vuesPistes[id] = new Uint16Array(Pi.buffer, Pi.byteOffset, 4 * Pi.length); }
+  return X.vuesPistes[id];
 }
 
 /** Peint la cellule q dilatée de r (0 : elle seule ; 1 : ses 8 voisines ; 2 : le carré 5 × 5) avec le tampon st. */
@@ -138,10 +150,12 @@ function ouvrir(X, org, ty) {
 // ------------------------------------------------------------------------------------------------- bilan
 
 /** Empreinte de la piste k : celle de son candidat si elle a été vue à cette passe, sinon celle qui est rangée. */
+// (les entiers des pistes y sont lus par mots, décision 91 b, J2-43 b : renommer et reprendre, rares, ne sont souvent pas
+// compilées, et chaque élément d'un Float64Array qu'elles lisaient était mis en boîte)
 function empreinteDe(X, org, k, sortie) {
-  const b = k * NF, c = org.structPistes[b + P_CAND];
+  const Pi = org.structPistes, vP = vuePistes(X, Pi), b = k * NF, c = entierSigneEtat(vP, Pi, b + P_CAND);
   if (c >= 0) { sortie.t = X.cPool; sortie.deb = X.cDeb[c]; sortie.n = X.cN[c]; }
-  else { sortie.t = org.structCellules; sortie.deb = org.structPistes[b + P_DEB]; sortie.n = org.structPistes[b + P_N]; }
+  else { sortie.t = org.structCellules; sortie.deb = entierEtat(vP, Pi, b + P_DEB); sortie.n = entierEtat(vP, Pi, b + P_N); }
 }
 const EMP_P = { t: null, deb: 0, n: 0 }, EMP_Q = { t: null, deb: 0, n: 0 };
 
@@ -174,27 +188,33 @@ function reprendre(X, org, ty, k) {
 // que la piste k — même clé pour un type à clé (delta : son gisement), sinon au moins `renom` des cellules de chacune
 // des deux empreintes à une cellule près de l'autre ; rend la meilleure (le plus de cellules communes ; à égalité, la
 // plus ancienne) ou −1. Rare : appelée quand une piste est confirmée sans reprise.
+// (renommer ne lit ni ne calcule de décimal, décision 91 b, J2-43 b : les entiers de l'état et des pistes sont lus par
+// mots, et la part renom est jugée par auMoinsPart ; avant, chaque élément lu, renom et le produit ren · n étaient mis en
+// boîte quand elle n'était pas compilée)
 function renommer(X, org, ty, k) {
-  const S = org.structEtat, Pi = org.structPistes, np = S[E_NPISTES], ren = X.P.renom, carteSt = X.carteSt, cle = TYPES[ty].cle === true;
+  const S = org.structEtat, Pi = org.structPistes, vP = vuePistes(X, Pi), np = entierEtat(vueEtat(X, S), S, E_NPISTES), P = X.P, carteSt = X.carteSt, cle = TYPES[ty].cle === true;
   empreinteDe(X, org, k, EMP_P);
   const tp = EMP_P.t, dp = EMP_P.deb, npc = EMP_P.n;
   let meilleure = -1, meilleurV = -1;
   for (let q = 0; q < np; q++) {
     const b = q * NF;
-    if (q === k || Pi[b + P_TYPE] !== ty || !Pi[b + P_ETEINTE] || Pi[b + P_ABSORBE] || Pi[b + P_FINI]) continue;
-    const memeCle = Pi[b + P_CLE] === Pi[k * NF + P_CLE];      // lu pour tous les types (le premier delta renommé d'une partie ne désoptimise rien)
+    if (q === k || entierEtat(vP, Pi, b + P_TYPE) !== ty || entierEtat(vP, Pi, b + P_ETEINTE) === 0 || entierEtat(vP, Pi, b + P_ABSORBE) !== 0
+      || entierEtat(vP, Pi, b + P_FINI) !== 0) continue;
+    const memeCle = entierSigneEtat(vP, Pi, b + P_CLE) === entierSigneEtat(vP, Pi, k * NF + P_CLE);      // lu pour tous les types (le premier delta renommé d'une partie ne désoptimise rien)
     if (cle) { if (memeCle) { meilleure = q; break; } continue; }
     empreinteDe(X, org, q, EMP_Q);
     const tq = EMP_Q.t, dq = EMP_Q.deb, nq = EMP_Q.n;
     let st = tamponCarte(X); for (let a = 0; a < nq; a++) peindre(X, tq[dq + a], 1, st, 1);
     let n = 0; for (let a = 0; a < npc; a++) if (carteSt[tp[dp + a]] === st) n++;
-    if (n < ren * npc) continue;
+    if (auMoinsPart(P, n, npc) === 0) continue;
     st = tamponCarte(X); for (let a = 0; a < npc; a++) peindre(X, tp[dp + a], 1, st, 1);
     let m = 0; for (let a = 0; a < nq; a++) if (carteSt[tq[dq + a]] === st) m++;
-    if (m >= ren * nq && n > meilleurV) { meilleure = q; meilleurV = n; }
+    if (auMoinsPart(P, m, nq) === 1 && n > meilleurV) { meilleure = q; meilleurV = n; }
   }
   return meilleure;
 }
+// 1 si n ≥ renom · total (n et total entiers), 0 sinon
+function auMoinsPart(P, n, total) { return n >= P.renom * total ? 1 : 0; }
 
 // Sursis selon D5 (cahier du jalon 1, § 7.4, lot 0b, tâche 13) : une structure annoncée et absente reste visible tant que
 // son absence ne dépasse pas `sursis` passes (10), quel que soit son type ; latente ensuite jusqu'à sursis + memoire passes
@@ -204,8 +224,9 @@ function renommer(X, org, ty, k) {
 // types autres que Tronc, Pont et Charnière, et remettait la fin immédiate au J2 : D5 l'emporte.
 function bilan(monde, X, org, ty) {
   const P = X.P, S = org.structEtat, Pi = org.structPistes, np = S[E_NPISTES], T = X.tic, dt = monde.dt, Ty = TYPES[ty];
-  const grace = P.sursis, limite = grace + (Ty.coupe ? P.memoireCoupe : P.memoire), tenue = Math.round((Ty.lent ? P.tenue : P.dureeMin) / dt);
+  const grace = P.sursis, limite = grace + (Ty.coupe ? P.memoireCoupe : P.memoire), tenue = Math.round((Ty.lent ? P.tenue : Ty.bref ? 0 : P.dureeMin) / dt);
   const finCourte = Math.round(P.finCourte / dt), deborde = X.debordeType[ty] !== 0, lam = P.troncLissage, imm = P.finImmediate !== 0;
+  const partEntree = P.troncPart, partBas = P.troncPartBas, garde0 = P.troncGarde, raz = Ty.bref ? 1 : 0;   // (lus une fois : aucun accès nommé qu'un premier tronc absent ferait voir au moteur)
   for (let k = 0; k < np; k++) {
     const b = k * NF; if (Pi[b + P_TYPE] !== ty || Pi[b + P_ABSORBE] || Pi[b + P_FINI]) continue;
     if (Pi[b + P_ETEINTE]) { if (++Pi[b + P_MANQUES] > limite + P.memoireNom) Pi[b + P_FINI] = 1; continue; }   // nom oublié
@@ -216,12 +237,19 @@ function bilan(monde, X, org, ty) {
       const part = Pi[b + P_A + A_PART], flux = Pi[b + P_A + A_FLUX];
       if (Pi[b + P_VUES] === 0) { Pi[b + P_PART] = part; Pi[b + P_FLUX] = flux; }
       else { Pi[b + P_PART] = (1 - lam) * Pi[b + P_PART] + lam * part; Pi[b + P_FLUX] = (1 - lam) * Pi[b + P_FLUX] + lam * flux; }
-      // les trois termes sont lus à chaque passe (une part qui passe sous le seuil pour la première fois ne désoptimise rien)
-      const bas = Pi[b + P_PART] < P.troncPartBas, confirme = Pi[b + P_CONFIRME] !== 0, garde = Pi[b + P_FLUX] >= P.troncGarde * Pi[b + P_FLUX_REF];
+      // les trois termes sont lus à chaque passe (une part qui passe sous le seuil pour la première fois ne désoptimise rien).
+      // Hystérésis de retour (R8, cahier du jalon 2, § 7.3, tâche 1) : un tronc absent (en sursis ou latent) ne revient
+      // que si sa part lissée passe de nouveau le seuil d'entrée troncPart, et la garde ne vaut que pour un tronc présent ;
+      // sans elle, une part qui oscille autour de troncPartBas faisait sortir le tronc de la liste et l'y ramenait
+      const absent = Pi[b + P_MANQUES] > 0 ? 1 : 0, seuil = absent === 1 ? partEntree : partBas;
+      const bas = Pi[b + P_PART] < seuil, confirme = Pi[b + P_CONFIRME] !== 0;
+      const garde = ((Pi[b + P_FLUX] >= garde0 * Pi[b + P_FLUX_REF] ? 1 : 0) & (1 - absent)) === 1;
       const perdu = !deborde && bas && !(confirme && garde); if (perdu) vu = false;
       Pi[b + P_VU] = perdu ? 0 : Pi[b + P_VU];
     }
-    if (vu) { Pi[b + P_TVU] = T; Pi[b + P_VUES]++; if (Pi[b + P_FORT]) Pi[b + P_FORTES]++; Pi[b + P_MANQUES] = 0; }
+    // type bref (la Veine en déclin) : ses observations fortes ne comptent que consécutives tant qu'il n'est pas annoncé
+    // (une observation faible remet le compte à zéro : « pendant 3 passes ») ; lu sans branche
+    if (vu) { Pi[b + P_TVU] = T; Pi[b + P_VUES]++; const fo = Pi[b + P_FORT] !== 0 ? 1 : 0; Pi[b + P_FORTES] = fo * (Pi[b + P_FORTES] + 1) + (1 - fo) * (raz * (1 - Pi[b + P_CONFIRME]) === 1 ? 0 : Pi[b + P_FORTES]); Pi[b + P_MANQUES] = 0; }
     if (deborde) {                      // détection incomplète : l'absence d'une structure annoncée compte (elle quitte la
       if (!vu && Pi[b + P_CONFIRME]) {  // liste visible après le sursis, ou aussitôt si elle a été coupée), sa fin attend une
         Pi[b + P_MANQUES]++;            // passe complète ; une piste non confirmée (invisible) attend telle quelle
@@ -266,8 +294,10 @@ function bilan(monde, X, org, ty) {
           evenement(monde, X, org, 'retour', 3, ty, b, T, null, 'absence', (T - Pi[bq + P_TABSENT]) * dt);
           continue;
         }
-        Pi[b + P_NUM] = ++S[E_COMPTEUR + ty];
-        if (S[E_PREMIER + ty] < 0) { S[E_PREMIER + ty] = T; evenement(monde, X, org, 'premier', 1, ty, b, T, null, null, null); }
+        // compteurs du type : structEtat pour les types du J1, org.structJ2 pour ceux du J2 (premier tic + 1 ; etat.js)
+        const neuf = ty >= NT_J1, Sx = neuf ? org.structJ2 : S, kc = neuf ? 2 * (ty - NT_J1) : E_COMPTEUR + ty, kp = neuf ? kc + 1 : E_PREMIER + ty, dp = neuf ? 1 : 0;
+        Pi[b + P_NUM] = ++Sx[kc];
+        if (Sx[kp] - dp < 0) { Sx[kp] = T + dp; evenement(monde, X, org, 'premier', 1, ty, b, T, null, null, null); }
         else evenement(monde, X, org, 'naissance', Ty.poids, ty, b, T, null, null, null);
       }
     } else if (cl !== Pi[b + P_CLASSE]) {

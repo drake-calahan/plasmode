@@ -31,6 +31,8 @@ export function installerSol(monde, regles) {
   // (atteint, épuisé : un objet chacune, publié au plus une fois) et brouillons qui reçoivent les écritures non publiées
   const T = monde.travail;
   T.premierOrganisme = new Int32Array(1);
+  // la somme des réserves d'un gisement et son drapeau « vide », écrits par ajouterReserve (décision 66)
+  T.sommeGisement = new Float64Array(1); T.videGisement = new Int32Array(1);
   T.annoncesGisement = [null, null];
   T.brouillonAtteint = annonceAtteint({ numero: 0, k: 0, x: 0, y: 0 }); T.brouillonEpuise = annonceEpuise({ numero: 0, k: 0, x: 0, y: 0 });
   apresRestauration(monde, m => { m.travail.annoncesGisement.length = 2; for (let g = 1; g < m.etat.gisements.length; g++) preparerAnnonces(m, m.etat.gisements[g]); });
@@ -69,6 +71,8 @@ export function poserGisement(monde, { k = 0, x, y, rayon, quantite, richesse = 
   const fiche = variables({ numero, k, x, y, rayon, richesse, odorat, initial: 0.5, reste: 0.5, atteint: false, atteintPar: 0, epuise: false });
   fiche.initial = total; fiche.reste = total; fiche.epuise = total === 0;
   monde.etat.gisements.push(fiche);
+  // drapeau sansTache du gisement (cahier du jalon 2, § 3.7 ; 0 par défaut, le chargeur des lieux le copie du JSON)
+  if (monde.etatJ2.sansTache) monde.etatJ2.sansTache.push(0);
   monde.etat.gisementsReveles.push(0);
   preparerAnnonces(monde, fiche);
   if (!fiche.epuise) peindreOdeur(monde, fiche);
@@ -170,19 +174,33 @@ export function releverGisements(monde) {
  * sinon. `premier[0]` reçoit le plus petit identifiant d'un organisme qui a une cellule dessus (0 : aucun).
  */
 function recompterGisement(monde, fiche, premier) {
-  const { L, gisement, proprio } = monde, reserve = monde.reserve[fiche.k], { numero, x, y, rayon } = fiche;
+  // (décision 66 du cahier du jalon 2 : appelée une fois par seconde, cette fonction peut rester longtemps sans code
+  // compilé, et l'interpréteur met en boîte chaque décimal qu'il lit ou calcule ; elle ne manipule donc que des entiers.
+  // La somme des réserves, son écriture dans fiche.reste et le drapeau « vide » sont faits cellule par cellule par
+  // ajouterReserve, appelée pour chaque cellule de chaque gisement, compilée bien avant : même somme, même ordre)
+  const { L, gisement, proprio } = monde, { numero, x, y, rayon } = fiche, T = monde.travail, somme = T.sommeGisement, vide = T.videGisement;
   const y0 = Math.max(1, y - rayon), y1 = Math.min(monde.H - 2, y + rayon), x0 = Math.max(1, x - rayon), x1 = Math.min(L - 2, x + rayon);
-  let s = 0, p = 255;
+  somme[0] = 0; vide[0] = 1;
+  let p = 255;
   for (let Y = y0; Y <= y1; Y++) for (let X = x0; X <= x1; X++) {
     const i = Y * L + X, dedans = gisement[i] === numero, o = proprio[i];
-    s += dedans ? reserve[i] : 0;
+    ajouterReserve(monde, fiche, i, dedans ? 1 : 0);
     // (sans branche : 255 pour une cellule libre ou hors du gisement, l'identifiant de l'organisme sinon)
     const q = dedans ? o | (((o - 1) >> 31) & 255) : 255;
     p = q < p ? q : p;
   }
   premier[0] = p === 255 ? 0 : p;
-  fiche.reste = s;
-  return s <= 0 ? 1 : 0;
+  return vide[0];
+}
+
+/**
+ * Ajoute à la somme du gisement `fiche` (monde.travail.sommeGisement[0]) la réserve de son nutriment en i si `dedans`
+ * vaut 1 (0 sinon), puis écrit la somme dans fiche.reste et le drapeau « vide » (somme nulle ou négative) dans
+ * monde.travail.videGisement[0]. Les décimaux de recompterGisement passent tous ici (décision 66).
+ */
+function ajouterReserve(monde, fiche, i, dedans) {
+  const T = monde.travail, somme = T.sommeGisement, s = somme[0] + (dedans === 1 ? monde.reserve[fiche.k][i] : 0);
+  somme[0] = s; fiche.reste = s; T.videGisement[0] = s <= 0 ? 1 : 0;
 }
 
 // ---------------------------------------------------------------- pénombre
@@ -216,6 +234,10 @@ function installerRevelation(monde) {
   T.seauxRev = Array.from({ length: 8 }, () => new Int32Array(N)); T.tailleRev = new Int32Array(8);
   T.gisRev = new Int32Array(N);                    // gisements rencontrés qui ne sont pas encore révélés (doublons permis)
   T.nRev = new Int32Array(2);                      // taille du tas, cellules touchées
+  // Dijkstra (b > 0) ou Dial (b = 0) : drapeau entier de bruitLongueur, posé à la création du monde et reposé après chaque
+  // restauration (restaurer reprend le bruitLongueur de l'instantané)
+  T.dijkstraRev = monde.bruitLongueur > 0 ? 1 : 0;
+  apresRestauration(monde, m => { m.travail.dijkstraRev = m.bruitLongueur > 0 ? 1 : 0; });
   aLaNaissance(monde, revelerAutour);
 }
 
@@ -226,7 +248,9 @@ function installerRevelation(monde) {
  * Les gisements rencontrés qui ne lui étaient pas révélés le deviennent (gisementRevele).
  */
 export function revelerAutour(monde, org, i) {
-  const n = monde.bruitLongueur > 0 ? revelerDijkstra(monde, monde.travail, org, i) : revelerDial(monde, monde.travail, org, i);
+  // (appelée une fois par naissance : elle ne lit pas bruitLongueur, un décimal que l'interpréteur mettrait en boîte, mais
+  // son drapeau entier, posé à l'installation ; décision 66 du cahier du jalon 2)
+  const n = monde.travail.dijkstraRev === 1 ? revelerDijkstra(monde, monde.travail, org, i) : revelerDial(monde, monde.travail, org, i);
   for (let a = 0; a < n; a++) annoncerGisement(monde, org, monde.travail.gisRev[a]);
 }
 

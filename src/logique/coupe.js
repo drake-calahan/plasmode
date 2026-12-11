@@ -6,6 +6,10 @@
 // événement, refus partiel) se construit par-dessus.
 
 import { mourirAuSol } from './corps.js';
+import { auDeces, publier } from './monde.js';
+import { jetonDans, LIBRE, IMMOBILISE } from './intention.js';
+import { changerHumeur, HUMEUR } from './humeur.js';
+import { refuser } from './commandes.js';
 
 /**
  * Projection sur le segment (x0, y0)–(x1, y1) de la cellule i (L : largeur de la maille), bornée à [0, 1], et carré de sa
@@ -44,16 +48,221 @@ export function projectionCoeur(monde, org, x0, y0, x1, y1, rayon = org.P.rayonC
  */
 export function couperSegment(monde, org, x0, y0, x1, y1, rayon = org.P.rayonCoupe, mucus = 1, tMax = Infinity) {
   const L = monde.L, liste = org.liste, dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy, r2 = rayon * rayon;
+  // (les cellules coupées sont rangées dans monde.travail.coupees, pour la cicatrice, quand les coupes sont installées)
+  const coupees = monde.travail && monde.travail.coupees ? monde.travail.coupees : null;
   let tues = 0;
   // à rebours : une cellule retirée est remplacée à sa place par la dernière de la liste, déjà vue
   for (let a = org.n - 1; a >= 0; a--) {
     const i = liste[a];
     projeter(i, L, x0, y0, dx, dy, L2, PROJECTION);
     if (PROJECTION[1] > r2 || !(PROJECTION[0] < tMax)) continue;
+    if (coupees !== null) coupees[tues] = i;
     mourirAuSol(monde, org, i, mucus); tues++;
   }
   // le tic de la dernière coupe qui a ôté des cellules : une séparation qu'elle cause garde la règle écrite (coeur.js,
   // composerCorps : le cœur reste dans son morceau, même petit)
   if (tues > 0) org.etat.ticCoupe = monde.tic;
   return tues;
+}
+
+
+// ---------------------------------------------------------------- les coupes du J2 (cahier du jalon 2, § 3.10.3)
+
+/** Bornes de la règle : en unités du chanfrein 5-7 (une cellule : 5), et en tics. */
+export const COUPE = Object.freeze({ acceptation: 10, cicatrice: 15, dureeCicatrice: 360, lectureCicatrice: 1800, immobilisation: 180, pouls: 60, entaille: 0.5 });
+const LOIN = 0x3fffffff;
+
+/**
+ * Tableaux de travail des coupes (appelée par installerRegles, avant la chauffe) et crochet de décès : le drapeau entaillee
+ * d'une arête tombe avec elle (le champ n'est pas « vivant » : retirer() ne le remet pas à 0).
+ */
+export function installerCoupes(monde) {
+  const N = monde.N, T = monde.travail;
+  T.coupees = new Int32Array(N);
+  T.bDist = new Int32Array(N).fill(LOIN); T.bTouchees = new Int32Array(N); T.bCompte = new Int32Array(1);
+  auDeces(monde, tomberEntailles);
+}
+
+function tomberEntailles(monde, org, i) {
+  const t = monde.entaillee; if (t === undefined) return;
+  const voisin = monde.voisin;
+  for (let d = 0; d < 8; d++) t[(d & 1 ? 4 * (i + voisin[d]) : 4 * i) + (d >> 1)] = 0;
+}
+
+/**
+ * Recherche bornée du § 0 (chanfrein 5-7, pas nominaux) depuis les sources T.bTouchees[0..nS − 1] (distance 0), jusqu'à
+ * `limite` : les murs et les cellules vivantes bloquent, sauf celles de l'organisme `cible` (> 0), qui reçoivent leur
+ * distance sans la transmettre ; une diagonale dont une cellule de coin bloque est fermée. Remplit T.bDist sur les
+ * cellules touchées (T.bTouchees, leur nombre dans T.bCompte[0]) ; relâchements répétés jusqu'au point fixe (la zone est
+ * petite : 3 cellules au plus). effacerBorne remet T.bDist à LOIN.
+ */
+function chercherBorne(monde, T, nS, limite, cible) {
+  const { voisin, pasX, pasY, mur, proprio } = monde, dist = T.bDist, tou = T.bTouchees;
+  let n = 0;
+  for (let s = 0; s < nS; s++) { const i = tou[s]; if (dist[i] === LOIN) tou[n++] = i; dist[i] = 0; }
+  for (let change = true; change;) {
+    change = false;
+    for (let a = 0; a < n; a++) {
+      const i = tou[a], di = dist[i];
+      if (di !== 0 && proprio[i] !== 0) continue;   // une cellule de la cible reçoit sans transmettre
+      for (let d = 0; d < 8; d++) {
+        const nd = di + (d < 4 ? 5 : 7); if (nd > limite) continue;
+        const j = i + voisin[d], pj = proprio[j];
+        if (mur[j] || (pj !== 0 && pj !== cible)) continue;
+        if (d >= 4) { const pa = proprio[i + pasX[d]], pb = proprio[i + pasY[d]]; if (mur[i + pasX[d]] || mur[i + pasY[d]] || (pa !== 0 && pa !== cible) || (pb !== 0 && pb !== cible)) continue; }
+        if (nd < dist[j]) { if (dist[j] === LOIN) tou[n++] = j; dist[j] = nd; change = true; }
+      }
+    }
+  }
+  T.bCompte[0] = n;
+  return n;
+}
+function effacerBorne(T) { const n = T.bCompte[0], tou = T.bTouchees, dist = T.bDist; for (let a = 0; a < n; a++) dist[tou[a]] = LOIN; T.bCompte[0] = 0; }
+
+/** (x, y) est-il un point de la maille ? (comme pour ta coupe : commandes.js) */
+function pointDe(monde, x, y) { return typeof x === 'number' && typeof y === 'number' && x >= 0 && y >= 0 && x <= monde.L - 1 && y <= monde.H - 1; }
+
+/** Un bout (x, y) du segment est-il à ≤ 2 cellules (distance du § 0) d'une cellule vivante de o ? (case arrondie) */
+function boutPres(monde, T, o, x, y) {
+  const i = Math.round(y) * monde.L + Math.round(x);
+  if (monde.proprio[i] === o) return true;
+  T.bTouchees[0] = i;
+  const n = chercherBorne(monde, T, 1, COUPE.acceptation, o);
+  let oui = false;
+  for (let a = 0; a < n && !oui; a++) oui = monde.proprio[T.bTouchees[a]] === o;
+  effacerBorne(T);
+  return oui;
+}
+
+/** Acceptation (point 1) : un bout à ≤ 2 cellules de o, ou dans son territoire, ou dans un couloir de Morsure de o. */
+function acceptee(monde, T, org, c) {
+  const L = monde.L, o = org.id;
+  for (let b = 0; b < 2; b++) {
+    const x = b === 0 ? c.x0 : c.x1, y = b === 0 ? c.y0 : c.y1, i = Math.round(y) * L + Math.round(x);
+    if (monde.territoire[i] === o || org.couloir[i] !== 0) return true;
+    if (boutPres(monde, T, o, x, y)) return true;
+  }
+  return false;
+}
+
+/** Le segment (ax, ay)–(bx, by) croise-t-il le segment (cx, cy)–(dx, dy) ? Rend le paramètre t sur le premier, ou -1. */
+function croisement(ax, ay, bx, by, cx, cy, dx, dy) {
+  const rx = bx - ax, ry = by - ay, sx = dx - cx, sy = dy - cy, den = rx * sy - ry * sx;
+  if (den === 0) return -1;
+  const t = ((cx - ax) * sy - (cy - ay) * sx) / den, u = ((cx - ax) * ry - (cy - ay) * rx) / den;
+  return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? t : -1;
+}
+
+/** La cellule i est-elle dans le rectangle de la brèche r (bornes comprises) ? */
+function dansBreche(monde, r, i) { const x = i % monde.L, y = (i / monde.L) | 0; return x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1; }
+
+/**
+ * Cicatrice (toute coupe) : aucune naissance à ≤ 3 cellules (distance du § 0 ; murs et cellules vivantes bloquants) des
+ * cellules coupées T.coupees[0..n − 1] pendant 360 tics. Champ cicatrice : la fin, modulo 65 536 (0 : aucune ; une fin
+ * de 0 s'écrit 1). Une ligne de etatJ2.cicatrices (16, pour la trame) remplace la plus ancienne : centre et rayon du
+ * cercle qui couvre la zone.
+ */
+export function cicatriser(monde, n) {
+  const T = monde.travail; if (n <= 0 || !T.coupees || !monde.cicatrice) return;
+  const fin = monde.tic + COUPE.dureeCicatrice, fin16 = (fin & 0xffff) || 1, L = monde.L;
+  let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
+  for (let a = 0; a < n; a++) {
+    const i = T.coupees[a]; T.bTouchees[a] = i;
+    const x = i % L, y = (i / L) | 0;
+    if (x < xmin) xmin = x; if (x > xmax) xmax = x; if (y < ymin) ymin = y; if (y > ymax) ymax = y;
+  }
+  const m = chercherBorne(monde, T, n, COUPE.cicatrice, 0), cic = monde.cicatrice;
+  for (let a = 0; a < m; a++) cic[T.bTouchees[a]] = fin16;
+  effacerBorne(T);
+  const lignes = monde.etatJ2 ? monde.etatJ2.cicatrices : null; if (!lignes) return;
+  let k = 0;
+  for (let a = 1; a < lignes.length; a++) if (lignes[a].fin < lignes[k].fin) k = a;
+  const l = lignes[k], hx = (xmax - xmin) / 2, hy = (ymax - ymin) / 2;
+  l.fin = fin; l.x = (xmin + xmax) / 2; l.y = (ymin + ymax) / 2; l.rayon = Math.sqrt(hx * hx + hy * hy) + COUPE.cicatrice / 5;
+}
+
+/**
+ * Point d'appel naissancePermise (appels.js) : la cellule i peut-elle naître, pour tout organisme ? Non pendant sa
+ * cicatrice : 0 < (fin − tic) mod 65 536 ≤ 1 800 (lectureCicatrice : une ronde ; avant la décision 89 a, ≤ 360, la durée
+ * des coupes, qui ne lisait pas la cicatrice de 600 tics de la lampe qui brûle). Une fin passée est effacée à la lecture
+ * (le champ revient à 0).
+ */
+export function naissanceCicatrice(monde, o, i) {
+  void o;
+  const c = monde.cicatrice[i]; if (c === 0) return true;
+  const reste = (c - monde.tic) & 0xffff;
+  if (reste > 0 && reste <= COUPE.lectureCicatrice) return false;
+  monde.cicatrice[i] = 0;
+  return true;
+}
+
+/**
+ * `{ type : 'couper', org, x0, y0, x1, y1, cible }`, cible ≠ org : la coupe étrangère sur l'organisme cible (§ 3.10.3),
+ * appelée par commandes.js, notion coupe ouverte et organisme valide. Dans l'ordre : cible (refus 18), coordonnées (5),
+ * acceptation (11), jeton libre (2), verrou d'une rivale (6, une coupe étrangère par pouls : etatJ2.derniereCoupe garde le
+ * pouls, ⌊tic/60⌋) ; puis l'entaille ou la coupe, la matière au sol, les drapeaux de la brèche, l'Humeur, la cicatrice et
+ * le jeton immobilisé 180 tics (cause 2).
+ */
+export function couperEtranger(monde, c) {
+  const O = monde.organismes, org = O[c.org], o = org.id, q = c.cible, T = monde.travail;
+  if (!(Number.isInteger(q) && q >= 1 && q < O.length && q !== o && O[q].n > 0)) { refuser(monde, c, o, 'cible invalide'); return; }
+  const { x0, y0, x1, y1 } = c, L = monde.L;
+  if (!(pointDe(monde, x0, y0) && pointDe(monde, x1, y1))) { refuser(monde, c, o, 'coordonnées invalides'); return; }
+  if (!acceptee(monde, T, org, c)) { refuser(monde, c, o, 'hors territoire'); return; }
+  const j = jetonDans(org, LIBRE);
+  if (j < 0) { refuser(monde, c, o, 'aucun jeton'); return; }
+  const pouls = Math.floor(monde.tic / COUPE.pouls), E2 = org.etatJ2;
+  if (!org.joueur && E2.derniereCoupe === pouls) { refuser(monde, c, o, 'verrou'); return; }
+  const cib = O[q], tStar = projectionCoeur(monde, cib, x0, y0, x1, y1), partiel = tStar <= 1 ? 1 : 0;
+  const breche = org.joueur && cib.etatJ2.souche === 2 && monde.etatJ2.lieu.breche ? monde.etatJ2.lieu.breche : null;
+  // point 5 : les arêtes de q de D ≥ 0,5·Dmax que le segment croise avant t*
+  const D = monde.D, ent = monde.entaillee, liste = cib.liste, proprio = monde.proprio, voisin = monde.voisin;
+  const seuil = COUPE.entaille * cib.P.Dmax;
+  let aEntailler = 0;
+  for (let pass = 0; pass < 2; pass++) {
+    for (let a = 0; a < cib.n; a++) {
+      const i = liste[a], xi = i % L, yi = (i / L) | 0;
+      for (let k = 0; k < 4; k++) {
+        const e = 4 * i + k, nb = i + voisin[2 * k];
+        if (proprio[nb] !== q || D[e] < seuil || ent[e] !== 0) continue;
+        const t = croisement(x0, y0, x1, y1, xi, yi, nb % L, (nb / L) | 0);
+        if (t < 0 || !(t < tStar)) continue;
+        if (pass === 0) { aEntailler++; continue; }
+        D[e] /= 2; ent[e] = 1;
+        publier(monde, 'entaille', { org: q, cellule: i, attaquant: o });
+        if (breche !== null && (dansBreche(monde, breche, i) || dansBreche(monde, breche, nb))) monde.etatJ2.brecheE = 1;
+      }
+    }
+    if (aEntailler === 0) break;
+  }
+  let cellules = 0;
+  if (aEntailler === 0) {
+    // drapeau C : une cellule ôtée par ce coup porte une arête de q dont une cellule est dans le rectangle
+    if (breche !== null) {
+      const dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy, r2 = cib.P.rayonCoupe * cib.P.rayonCoupe;
+      for (let a = 0; a < cib.n && monde.etatJ2.brecheC === 0; a++) {
+        const i = liste[a];
+        projeter(i, L, x0, y0, dx, dy, L2, PROJECTION);
+        if (PROJECTION[1] > r2 || !(PROJECTION[0] < tStar)) continue;
+        for (let d = 0; d < 8; d++) {
+          const nb = i + voisin[d];
+          if (proprio[nb] === q && (dansBreche(monde, breche, i) || dansBreche(monde, breche, nb))) { monde.etatJ2.brecheC = 1; break; }
+        }
+      }
+    }
+    // (décision 45 : le S des cellules qu'une coupe du joueur ôte à une rivale, ses détritus, compte à la prise de la
+    // rivale, § 3.10.6)
+    const d0 = cib.etat.cumul.detritus[0];
+    cellules = couperSegment(monde, cib, x0, y0, x1, y1, cib.P.rayonCoupe, 1, tStar);
+    if (org.joueur && !cib.joueur) cib.etatJ2.prise += cib.etat.cumul.detritus[0] - d0;
+    publier(monde, 'coupe', { org: q, cellules, x0, y0, x1, y1, partiel, attaquant: o });
+    cicatriser(monde, cellules);
+  }
+  if (org.joueur && !cib.joueur) changerHumeur(monde, q, HUMEUR.coupe, 'coupe');
+  // point 2 : le jeton immobilisé 180 tics, cause coupe
+  const jeton = org.etat.jetons[j], fin = monde.tic + COUPE.immobilisation;
+  jeton.etat = IMMOBILISE; jeton.fin = fin;
+  E2.jetons[j].cause = 2; E2.jetons[j].fin = fin;
+  if (!org.joueur) E2.derniereCoupe = pouls;
+  if (aEntailler === 0 && partiel === 1) refuser(monde, c, o, 'cœur');
 }

@@ -168,6 +168,25 @@ function recalculer(av, monde, org) {
     COUVERTURE.detresse += d ? 1 : 0;
     return d;
   });
+  // les corps du tic (cahier du jalon 2, § 3.10.11 : la correction de matière se fait corps par corps) : les composantes de
+  // l'organisme par les pas ouverts (une diagonale dont une cellule de coin est un mur ou une cellule d'un autre
+  // organisme est fermée), recalculées ici sur la photo
+  const posA = new Map(); for (let a = 0; a < n; a++) posA.set(liste[a], a);
+  const corpsDe = new Int32Array(n).fill(-1); let nCorps = 0;
+  for (let a0 = 0; a0 < n; a0++) {
+    if (corpsDe[a0] >= 0) continue;
+    const pile = [a0]; corpsDe[a0] = nCorps;
+    while (pile.length) {
+      const i = liste[pile.pop()];
+      for (let d = 0; d < 8; d++) {
+        const j = i + monde.voisin[d], ca = i + monde.pasX[d], cb = i + monde.pasY[d], pa = av.proprio[ca], pb = av.proprio[cb];
+        const ouvert = (monde.mur[ca] | monde.mur[cb]) === 0 && (pa === 0 || pa === org.id) && (pb === 0 || pb === org.id);
+        const b = posA.get(j);
+        if (b !== undefined && corpsDe[b] < 0 && ouvert) { corpsDe[b] = nCorps; pile.push(b); }
+      }
+    }
+    nCorps++;
+  }
   const r = { phi: [], provision: [], chantier: [], reserve: [], s: [], lignes: [], tresor: coeurs.map(() => new Float64Array(K)), coeur: new Float64Array(K), E: [] };
   const gain = 1 - P.coutPompe, iTauM = 1 / P.tauTissu;
   for (let k = 0; k < K; k++) {
@@ -183,6 +202,7 @@ function recalculer(av, monde, org) {
     });
     const phiE = monde.solution[k], C = new Float64Array(n), S = new Float64Array(n), q = [];
     let attendu = 0, base = 0, sorties = 0, provisoire = 0, sC = 0;
+    const attC = new Float64Array(nCorps), proC = new Float64Array(nCorps), capC = new Float64Array(nCorps);
     for (let a = 0; a < n; a++) {
       const i = liste[a], mi = av.m[i], vi = av.vol[i], Cm = cap * mi + capV * vi; C[a] = Cm;
       const ph = phiK[i], phr = ph > 0 ? ph : 0, chan = av.chantier[k][i], pv = av.provision[k][i];
@@ -207,16 +227,18 @@ function recalculer(av, monde, org) {
       const linC = hK * (phs - phiC) * dt, up = hK > 0 ? (linC > 0 ? linC : 0) : 0;
       const netC = epais + pointe;
       attendu += Cm * ph - brule - epais - pointe - ech + gain * Jd - up;
+      attC[corpsDe[a]] += Cm * ph - brule - epais - pointe - ech + gain * Jd - up;
       base += Cm * ph + (-netC > 0 ? -netC : 0) + (-ech > 0 ? -ech : 0) + gain * Jd;
       sorties += brule + (netC > 0 ? netC : 0) + (ech > 0 ? ech : 0) + up;
-      S[a] = Cm * phs; provisoire += S[a]; sC += Cm;
+      S[a] = Cm * phs; provisoire += S[a]; sC += Cm; proC[corpsDe[a]] += S[a]; capC[corpsDe[a]] += Cm;
       q.push({ i, s, brule, epais, pointe, ech, Jd, up, hh, psi, pv, chan });
     }
     assert.ok(!(sorties > base), 'solveur convergé : aucune sortie réduite (theta = 1)');
     const sigma = provisoire;
     r.E.push(attendu - sigma);
-    if (!(provisoire > 0)) for (let a = 0; a < n; a++) S[a] = C[a];
-    const facteur = attendu < 0 ? 0 : attendu / (provisoire > 0 ? provisoire : sC);
+    // chaque corps reçoit la correction de son propre écart (Ma du corps / Σσ du corps ; selon les capacités si Σσ = 0)
+    for (let a = 0; a < n; a++) if (!(proC[corpsDe[a]] > 0)) S[a] = C[a];
+    const facteurC = Array.from(attC, (att, c) => att < 0 ? 0 : att / (proC[c] > 0 ? proC[c] : capC[c]));
     const phiN = Float64Array.from(phiK), provN = Float64Array.from(av.provision[k]), chanN = Float64Array.from(av.chantier[k]), sK = new Float64Array(monde.N);
     let L2 = 0, L3 = 0, per5 = 0, extrait = 0, extraitG = 0;
     for (let a = 0; a < n; a++) {
@@ -231,7 +253,7 @@ function recalculer(av, monde, org) {
         if (xa > 0) { if (xa > rs) xa = rs; sol[i] = rs - xa; pv += xa; extrait += xa; if (av.gisement[i] !== 0) extraitG += xa; }
       }
       provN[i] = pv;
-      let st = S[a] * facteur;
+      let st = S[a] * facteurC[corpsDe[a]];
       if (perte > 0) { const ps = st > 0 ? perte * st : 0, pp = pv > 0 ? perte * pv : 0; st -= ps; per5 += ps + pp; provN[i] = pv - pp; }
       phiN[i] = st / C[a];
       L2 += brule; L3 += Jd - gain * Jd;
@@ -244,7 +266,7 @@ function recalculer(av, monde, org) {
       r.tresor[h][k] = vers; r.coeur[k] += q; COUVERTURE.lobeTropPlein += q > vers ? 1 : 0;
       versLobe(lobes[h], provN, av.m, 2 * capR, q - vers, false);
     });
-    const L2n = attendu < 0 ? L2 + attendu : L2;
+    const L2n = L2 + attC.reduce((t, att) => t + (att < 0 ? att : 0), 0);
     r.phi.push(phiN); r.provision.push(provN); r.chantier.push(chanN); r.reserve.push(sol); r.s.push(sK);
     r.lignes.push({ entretien: L2n, pompe: L3, perissable: per5, extrait, extraitGisement: extraitG, construit: 0 });
   }
@@ -654,8 +676,13 @@ test('cas écrits de la correction : Σσ = 0 (Ma réparti selon la capacité) e
   }
 });
 
+// Décision 64 (c) du cahier du J2 : « les trois corps vivent à 600 s » est une précondition de la scène, non le critère
+// (les invariants à 1e-12 à chaque tic). Sous le pavage centré de blocDe, l'ancien montage, mondeTrois(2, { nourri: true })
+// (les trois gisements posés à 6 cellules de chaque corps), ne la tenait plus (0, 11, 302 cellules à 600 s : « un » meurt
+// au tic 3 858). Le montage change, non le nom ni les seuils : les gisements sont posés à 4 cellules de chaque corps
+// (écart 4) ; les trois corps vivent à 600 s (graine 2 : 108, 148, 249 cellules ; graines 1, 3, 4, 5 aussi).
 test('J1-04a : 600 s, 3 organismes, K = 3 (graine 2, un gisement de chaque nutriment près de chaque corps) : à chaque tic, l\'invariant de chaque nutriment, l\'identité du transport et le recalcul de chaque ligne tiennent à 1e-12', () => {
-  const { monde, orgs } = mondeTrois(2, { nourri: true });
+  const { monde, orgs } = mondeTrois(2, { nourri: true, ecart: 4 });
   assert.deepEqual(jouer(monde, 6000, { lignes: true }), [], '600 s, 3 organismes, K = 3');
   assert.ok(orgs.every(o => o.n > 5), `les trois corps vivent à 600 s (${orgs.map(o => o.n)})`);
   const c = orgs.map(o => o.etat.cumul);

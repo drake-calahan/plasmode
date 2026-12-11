@@ -1,0 +1,111 @@
+// PLASMODE v2 — la Poussée (cahier du jalon 2, § 3.10.4 ; lot 0a, tâche 5).
+// `pousser { org, epingle }` : l'épingle doit être de org (refus 7), un jeton libre est immobilisé 60 tics, cause Poussée
+// (refus 2), une seule Poussée par organisme à la fois (refus 6, verrou), et le trésor S du cœur doit valoir au moins 1 S
+// (refus 17, « trésor vide », Choix du cahier). Le cœur est le cœur non provisoire de org dont le corps est le plus proche
+// de l'épingle (distance du § 0 à vol d'oiseau, 5·max + 2·min ; départage par rang). q0 = min(40 ; trésor S) passe du
+// trésor à la ligne etatJ2.poussees de l'organisme { org, coeur, epingle, reste, fin : tic + 60 }. À chaque tic jusqu'à fin,
+// q = reste/(fin − tic) quitte reste et va au stock de la cellule du cœur (point d'appel versementPoussee : rhs += q/dt).
+// Jusqu'à fin, hK = 0 pour ce cœur (transport.js, coeurPousse) et gd × 3 pour les pointes dont la cible la plus proche est
+// l'épingle (point d'appel pointsPointe, cible −1 ; **Choix** de ce lot, au directeur : gd est le terme d'attrait des
+// intentions dans la note d'une voisine, pointes.js). reste compte dans les trésors de l'invariant (corps.js, bilan.js).
+
+import { publier } from './monde.js';
+import { jetonDans, rangEpingle, LIBRE, IMMOBILISE, CAUSE_POUSSEE, TYPE_MORSURE } from './intention.js';
+import { refuser } from './commandes.js';
+import { fluxOuvert } from './coeur.js';
+
+/** Bornes de la règle : quantité au plus (S), durée (tics), facteur de gd. */
+export const POUSSEE = Object.freeze({ quantite: 40, duree: 60, facteur: 3, tresorMin: 1 });
+
+/** La ligne de Poussée active de l'organisme o (tic < fin), ou null. */
+export function poussee(monde, o) {
+  const L = monde.etatJ2.poussees, tic = monde.tic;
+  for (let a = 0; a < L.length; a++) { const p = L[a]; if (p.org === o && tic < p.fin) return p; }
+  return null;
+}
+
+/** Le rang du cœur de o sous Poussée (hK = 0), -1 sinon (transport.js ; sans allocation). */
+export function coeurPousse(monde, o) {
+  const J = monde.etatJ2; if (!J) return -1;
+  const L = J.poussees, tic = monde.tic;
+  for (let a = 0; a < L.length; a++) { const p = L[a]; if (p.org === o && tic < p.fin) return p.coeur; }
+  return -1;
+}
+
+const chanfrein = (dx, dy) => { dx = dx < 0 ? -dx : dx; dy = dy < 0 ? -dy : dy; return dx > dy ? 5 * dx + 2 * dy : 5 * dy + 2 * dx; };
+
+/** Le cœur non provisoire de org dont le corps est le plus proche de (x, y), -1 si aucun. */
+function coeurPlusProche(monde, org, x, y) {
+  const coeurs = org.etat.coeurs, L = monde.L, corps = monde.corps, liste = org.liste;
+  let meilleur = -1, dMin = Infinity;
+  for (let h = 0; h < coeurs.length; h++) {
+    const H = coeurs[h], c = H.cellule;
+    if (H.provisoire === 1 || c < 0 || monde.proprio[c] !== org.id) continue;
+    const lab = corps[c];
+    let d = chanfrein(c % L - x, ((c / L) | 0) - y);
+    if (lab !== 0) for (let a = 0; a < org.n; a++) { const i = liste[a]; if (corps[i] === lab) { const e = chanfrein(i % L - x, ((i / L) | 0) - y); if (e < d) d = e; } }
+    if (d < dMin) { dMin = d; meilleur = h; }
+  }
+  return meilleur;
+}
+
+/** Étape 2 : `{ type : 'pousser', org, epingle }`, notion poussee ouverte et organisme valide (commandes.js). */
+export function pousser(monde, c) {
+  const org = monde.organismes[c.org], o = org.id;
+  const r = Number.isInteger(c.epingle) ? rangEpingle(org, c.epingle) : -1;
+  if (r < 0 || org.etat.intentions[r].type === TYPE_MORSURE) { refuser(monde, c, o, 'intention inconnue'); return; }
+  const j = jetonDans(org, LIBRE);
+  if (j < 0) { refuser(monde, c, o, 'aucun jeton'); return; }
+  if (poussee(monde, o) !== null) { refuser(monde, c, o, 'verrou'); return; }
+  const e = org.etat.intentions[r], h = coeurPlusProche(monde, org, e.x, e.y);
+  if (h < 0) { refuser(monde, c, o, 'invalide'); return; }
+  const H = org.etat.coeurs[h];
+  if (!(H.tresor[0] >= POUSSEE.tresorMin)) { refuser(monde, c, o, 'trésor vide'); return; }
+  // la ligne de l'organisme : la sienne, ou la première libre (une seule Poussée par organisme)
+  const L = monde.etatJ2.poussees;
+  let p = null;
+  for (let a = 0; a < L.length && p === null; a++) if (L[a].org === o) p = L[a];
+  for (let a = 0; a < L.length && p === null; a++) if (L[a].org === 0 || L[a].fin <= monde.tic) p = L[a];
+  if (p === null) { refuser(monde, c, o, 'verrou'); return; }
+  const q0 = H.tresor[0] < POUSSEE.quantite ? H.tresor[0] : POUSSEE.quantite, fin = monde.tic + POUSSEE.duree;
+  H.tresor[0] -= q0;
+  org.etatJ2.accusFlux.depense += q0 * fluxOuvert(monde);   // J2-23 : la dépense, jusqu'à l'issue du lieu
+  p.org = o; p.coeur = h; p.epingle = e.n; p.reste = q0; p.fin = fin;
+  const jeton = org.etat.jetons[j]; jeton.etat = IMMOBILISE; jeton.fin = fin;
+  org.etatJ2.jetons[j].cause = CAUSE_POUSSEE; org.etatJ2.jetons[j].fin = fin;
+  publier(monde, 'poussee', { org: o, coeur: h, epingle: e.n, quantite: q0, fin });
+}
+
+/**
+ * Point d'appel versementPoussee (transport.js, nutriment 0) : q = reste/(fin − tic) de la Poussée active de
+ * l'organisme du système va au stock de la cellule de son cœur (rhs += q/dt) ; une ligne finie (tic ≥ fin) est remise à
+ * sa valeur de chargement.
+ */
+export function versementPoussee(monde, rhs) {
+  const sys = monde.travail.systeme, o = sys.o, L = monde.etatJ2.poussees, tic = monde.tic;
+  for (let a = 0; a < L.length; a++) {
+    const p = L[a];
+    if (p.org !== o) continue;
+    if (tic >= p.fin) { p.org = 0; p.coeur = -1; p.epingle = -1; p.reste = 0; p.fin = -1; continue; }
+    const org = monde.organismes[o], H = org.etat.coeurs[p.coeur], c = H === undefined ? -1 : H.cellule;
+    if (c < 0 || monde.proprio[c] !== o) continue;
+    const q = p.reste / (p.fin - tic);
+    const a2 = monde.pos[c], V = monde.travail.verse;
+    rhs[a2] += q / monde.dt; p.reste -= q; V[0] = a2; V[1] = q;
+  }
+}
+
+/**
+ * Facteur de gd (pointsPointe, cible −1) pour la pointe i de o : 3 si o a une Poussée active et que la cible la plus
+ * proche de i (à vol d'oiseau, distance du § 0 ; départage par rang des épingles) est son épingle, 1 sinon.
+ */
+export function facteurPoussee(monde, o, i) {
+  const p = poussee(monde, o); if (p === null) return 1;
+  const liste = monde.organismes[o].etat.intentions, L = monde.L, x = i % L, y = (i / L) | 0;
+  let best = -1, dMin = Infinity;
+  for (let a = 0; a < liste.length; a++) {
+    const e = liste[a]; if (e.type === TYPE_MORSURE) continue;
+    const d = chanfrein(e.x - x, e.y - y); if (d < dMin) { dMin = d; best = e.n; }
+  }
+  return best === p.epingle ? POUSSEE.facteur : 1;
+}

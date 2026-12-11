@@ -198,7 +198,7 @@ export function corps(monde, X) {
     }
     cTaille[c] = taille; cSx[c] = sx / taille; cSy[c] = sy / taille; if (best < 0 || taille > cTaille[best]) best = c;
   }
-  X.nCompCorps = nc; X.corpsPrincipal = best; X.biomasse = masse;
+  X.nCompCorps = nc; X.corpsPrincipal = best; X.biomasse = masse; X.biomasseVive = masse > 0 ? 1 : 0;   // (entier lu par isthmes : décision 60)
   const cC = X.cCoeur, org = monde.organismes[id], coeurs = org && org.etat ? org.etat.coeurs : null, N = monde.N;
   for (let c = 0; c < nc; c++) cC[c] = 0;
   let avec = 0;

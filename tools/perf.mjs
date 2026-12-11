@@ -21,6 +21,14 @@
 //   node tools/perf.mjs --trame [--cellules 7000] [--executions 3] [--appels 3000]   (J1-13c : remplir une trame)
 //   node tools/perf.mjs --regles [--temoin /tmp/temoin-j0]   (coût de chaque étape du tic, mesurée et témoin, alternés)
 //   node tools/perf.mjs --distances [--sources 2000]   (distances du § 0 à b = 0,15 par source : bornée à 60, complète)
+//   node tools/perf.mjs --expert azur|joueur [--decisions 100] [--executions 3]   (J2-43 g : une décision de l'expert sur la
+//     scène dessinée de --rivale)
+//   node tools/perf.mjs --lieu detour|contact|lampe --automate scripte [--graine 1] [--executions 3]   (J2-43 a sur les lieux :
+//     le lieu joué par son Scripté, tools/automates/scriptes.mjs, jusqu'à sa fin ; `decisions` : celles du Scripté)
+//   node tools/perf.mjs --expert contact|duelMiroir [--tics n] [--executions 3]   (J2-43 g : les décisions de l'expert dans
+//     une partie de Premier contact ou de duelMiroir, par tranche de 1 000 cellules)
+//   node tools/perf.mjs --rivale [--decisions 300] [--executions 3]   (J2-12 g : une décision d'Azur de 5 000 cellules au
+//       contact d'un joueur de 2 000 cellules, K = 2, au moins 10 Ponts visibles, structures à jour ; lot R)
 //   node tools/perf.mjs --copie [--graine 1] [--tics 4800] [--executions 3]   (§ 3.8 : copierEtat à Éveil, scripté d'Éveil,
 //       une copie à chaque fin de seconde, après 4 000 copies de chauffe hors partie ; médiane des exécutions par copie)
 //   --structures : avec la reconnaissance des structures (par défaut le corps seul, comme le prototype du corps ; le coût
@@ -156,6 +164,21 @@ async function executionTemoin(dossier, cellules, K, tics) {
   return { d, iterations: iterations / (tics * K), cellules: org.n };
 }
 
+// Une exécution du témoin par son propre partie.js (décision 42 d du cahier du jalon 2 : --temoin-partie) : la scène disque
+// créée et menée par creerPartie et avancerPartie du témoin (structures et trame comprises, comme la version mesurée).
+async function executionTemoinPartie(dossier, cellules, K, graine, tics) {
+  const racine = pathToFileURL(path.resolve(dossier) + '/').href;
+  const { creerPartie, avancerPartie, mondeDe } = await import(racine + 'src/jeu/partie.js');
+  const P = creerPartie({ scene: 'disque', cellules, K }, { graine }), org = mondeDe(P).organismes[1], d = new Float64Array(tics);
+  let iterations = 0;
+  for (let t = 0; t < tics; t++) { const t0 = performance.now(); avancerPartie(P, 1, { auDela: true }); d[t] = performance.now() - t0; iterations += org.etat.iterations; }
+  return { d, iterations: iterations / (tics * K), cellules: org.n };
+}
+// le commit d'un dossier (git rev-parse), ou null
+function versionDe(dossier) {
+  try { return execFileSync('git', ['-C', dossier, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim(); } catch { return null; }
+}
+
 async function jalon1(o) {
   const f = x => x.toFixed(3), ligne = x => console.log(JSON.stringify(x));
   const c0 = chargeMoyenne();
@@ -175,7 +198,7 @@ async function jalon1(o) {
         execs.push(d);
       }
       const m = creerPartie({ scene: 'disque', cellules, K: 1 }), w = mondeDe(m);
-      ligne({ mesure: 'trame', cellules, vivantes: w.organismes[1].n, maille: `${w.L} × ${w.H}`, N: w.N, executions: o.executions, appels: o.appels, ...statsTics(medianes(execs)), charge: [c0, chargeMoyenne()] });
+      ligne({ mesure: 'trame', cellules, vivantes: w.organismes[1].n, maille: `${w.L} × ${w.H}`, N: w.N, octets: tailleTrame(w.L, w.H), executions: o.executions, appels: o.appels, ...statsTics(medianes(execs)), charge: [c0, chargeMoyenne()] });
     }
   }
   if (o.j1) {
@@ -185,12 +208,14 @@ async function jalon1(o) {
       let itM = 0, itT = 0, nM = 0, nT = 0;
       for (let e = 0; e < o.executions; e++) {
         if (o.temoin) { const r = await executionTemoin(o.temoin, cellules, K, tics); tem.push(r.d); itT += r.iterations; nT = r.cellules; }
+        else if (o.temoinPartie) { const r = await executionTemoinPartie(o.temoinPartie, cellules, K, o.graine, tics); tem.push(r.d); itT += r.iterations; nT = r.cellules; }
         const r = await executionMesuree(cellules, K, o.graine, tics); mes.push(r.d); itM += r.iterations; nM = r.cellules;
       }
       if (o.brut) { const { writeFileSync } = await import('node:fs'); writeFileSync(o.brut, JSON.stringify({ cellules, K, graine: o.graine, tics, cellulesFin: nM, iterationsDIC: itM / o.executions, charge: [c0, chargeMoyenne()], d: mes.map(x => Array.from(x)) })); }
       const c1 = chargeMoyenne(), sm = statsTics(medianes(mes));
       const r = { mesure: 'tic', scene: 'disque', cellules, K, graine: o.graine, tics, executions: o.executions, cellulesFin: nM, ...sm, p99SurMoyenne: sm.p99 / sm.moyenne, iterationsDIC: itM / o.executions, charge: [c0, c1], valide: Math.max(c0, c1) <= 1.5 };
       if (o.temoin) { const st = statsTics(medianes(tem)); r.temoin = { version: 'v2-j0', graine: 11, structures: true, trame: false, cellulesFin: nT, ...st, iterationsDIC: itT / o.executions }; }
+      else if (o.temoinPartie) { const st = statsTics(medianes(tem)); r.temoin = { dossier: o.temoinPartie, version: versionDe(o.temoinPartie), partie: true, graine: o.graine, structures: true, trame: true, cellulesFin: nT, ...st, iterationsDIC: itT / o.executions }; }
       ligne(r);
     }
   }
@@ -287,13 +312,23 @@ for (let a = 0; a < args.length; a++) {
   else if (v === '--graine') o.graine = Number(suite());
   else if (v === '--executions') o.executions = Number(suite());
   else if (v === '--temoin') o.temoin = suite();
+  else if (v === '--temoin-partie') o.temoinPartie = suite();
+  else if (v === '--lieu') o.lieu = suite();
+  else if (v === '--automate') o.automate = suite();
+  else if (v === '--tranche') o.tranche = Number(suite());
   else if (v === '--appels') o.appels = Number(suite());
   else if (v === '--sources') o.sources = Number(suite());
+  else if (v === '--rivale') o.rivale = true;
+  else if (v === '--expert') { o.expert = suite(); if (o.expert === 'azur' || o.expert === 'joueur') o.rivale = true; }
+  else if (v === '--decisions') o.decisions = Number(suite());
   else throw new Error(`perf : option inconnue ${v}`);
 }
 const params = Object.keys(o.surcharges).length ? ', paramètres ' + JSON.stringify(o.surcharges) : '';
 
-if (o.combiner) {
+if (o.rivale) await mesurerRivale(o);
+else if (o.expert) await mesurerExpertPartie(o);
+else if (o.lieu || (o.sceneDonnee && ['contact', 'duelMiroir'].includes(o.scene))) await mesurerPartieJ2(o);
+else if (o.combiner) {
   const { readFileSync } = await import('node:fs');
   const l = o.combiner.map(f => JSON.parse(readFileSync(f, 'utf8'))), execs = l.flatMap(x => x.d.map(d => Float64Array.from(d))), sm = statsTics(medianes(execs));
   console.log(JSON.stringify({ mesure: 'tic', scene: 'disque', cellules: l[0].cellules, K: l[0].K, graine: l[0].graine, tics: l[0].tics, executions: execs.length, cellulesFin: l.map(x => x.cellulesFin), ...sm, p99SurMoyenne: sm.p99 / sm.moyenne, iterationsDIC: l.reduce((a, x) => a + x.iterationsDIC, 0) / l.length, charges: l.map(x => x.charge), valide: l.every(x => Math.max(...x.charge) <= 1.5) }));
@@ -350,4 +385,211 @@ else if (o.partie) {
       `${r.iterations.toFixed(1)} itérations du solveur par tic (somme sur les nutriments)  ${(r.moyenne / r.cellules * 1000).toFixed(3)} µs/cellule`);
   }
 }
+}
+
+// ---------------------------------------------------------------- jalon 2 : coût d'une décision de rivale (J2-12 g, lot R)
+// Scène dessinée : maille 220 × 130, K = 2. Le joueur (organisme 1), 2 000 cellules : un tissu autour de son cœur (complété
+// par des rangées au-dessus de lui, de y = 57 vers le haut, jusqu'à 2 000 cellules), un tronc horizontal en
+// y = 82 et 22 branches de veine vers le bas, chacune finie par un grain (gisement) ; chaque branche est un Pont (elle seule
+// relie son gisement au cœur), et son milieu est à moins de 12 cellules d'Azur, donc révélé. Azur (organisme 2, souche 2) :
+// un bloc de 200 × 25 = 5 000 cellules, de y = 99 à 123, au contact des grains. Les structures sont à jour (passes jouées
+// avant la mesure) ; le territoire d'Azur est posé à la main sur les 6 rangées libres au-dessus d'elle. Chaque décision mesurée part du même état : ses jetons libérés, ses télégraphes vidés (la décision
+// évalue tous ses candidats à chaque fois).
+// Protocole D10 (cahier du jalon 2, § 2.1) : la même suite de décisions est jouée `executions` fois (3 par défaut) ; pour
+// chaque décision, la médiane des exécutions, puis la moyenne, le p99 et le pire sur ces médianes (les 50 premières
+// décisions de chaque exécution ne sont pas comptées : chauffe). La mesure est invalide si la charge moyenne sur une minute
+// dépasse 1,5 avant ou après. Seuil (J2-12 g, J2-43 c) : au plus 1 ms par décision, jugé sur le pire des médianes, et
+// seulement sur une mesure valide (hors fenêtre P12, la mesure est « sous charge » et n'a pas valeur de verdict).
+async function mesurerRivale(o) {
+  const { creerCorps: corps, naitre, nouveauCoeur } = await import('../src/logique/corps.js');
+  const { arete, VX, VY } = await import('../src/logique/monde.js');
+  const { passeStructures, lireStructures } = await import('../src/logique/structures/index.js');
+  const { deciderRivale, candidatsRivale, listeCandidats } = await import('../src/logique/rivales/rivale.js');
+  const N0 = o.decisions || 300, E = o.executions || 3;
+  const monde = creerMonde({ largeur: 220, hauteur: 130, graine: 1, nutriments: 2 });
+  installerRegles(monde, { structures: {} });
+  const J = corps(monde, { nom: 'joueur', joueur: true, surcharges: { Dmax: 400 } }), A = corps(monde, { nom: 'azur' });
+  A.etatJ2.souche = 2; A.etatJ2.rivale = true;
+  const L = monde.L, vivant = (org, x, y) => { const i = y * L + x; if (!monde.proprio[i] && !monde.mur[i]) naitre(monde, org, i, 1); return i; };
+  const lier = (a, b, D) => { const dx = b % L - a % L, dy = ((b / L) | 0) - ((a / L) | 0); for (let k = 0; k < 8; k++) if (VX[k] === dx && VY[k] === dy) { const e = arete(monde, a, k); monde.D[e] = D; monde.Qm[0][e] = 1; return; } };
+  const veine = (x0, y0, x1, y1, D) => { let p = -1; const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); for (let t = 0; t <= n; t++) { const i = vivant(J, Math.round(x0 + (x1 - x0) * t / n), Math.round(y0 + (y1 - y0) * t / n)); if (p >= 0 && p !== i) lier(p, i, D); p = i; } };
+  for (let y = 58; y <= 81; y++) for (let x = 12; x <= 60; x++) vivant(J, x, y);
+  const c = nouveauCoeur(monde.K); c.cellule = 70 * L + 36; J.etat.coeurs.push(c);
+  veine(36, 70, 36, 82, 200); veine(36, 82, 205, 82, 200);
+  for (let b = 0; b < 22; b++) {
+    const x = 20 + 8 * b; veine(x, 82, x, 95, 60);
+    poserGisement(monde, { k: 0, x, y: 96, rayon: 2, quantite: 50, richesse: 1.5, odorat: 0 });
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (dx * dx + dy * dy <= 4) vivant(J, x + dx, 96 + dy);
+  }
+  // le tissu complété jusqu'à 2 000 cellules (§ 7.4), rangée par rangée au-dessus du cœur
+  for (let y = 57; y >= 30 && J.n < 2000; y--) for (let x = 12; x <= 60 && J.n < 2000; x++) vivant(J, x, y);
+  for (let y = 99; y <= 123; y++) for (let x = 10; x <= 209; x++) vivant(A, x, y);
+  // territoire d'Azur posé à la main (la règle du territoire est au lot 0a) : les cellules libres à 6 au plus au-dessus d'elle
+  for (let y = 93; y <= 98; y++) for (let x = 10; x <= 209; x++) if (monde.proprio[y * L + x] === 0) monde.territoire[y * L + x] = A.id;
+  for (let k = 0; k < 40; k++) { monde.tic += 10; passeStructures(monde); monde.evenements.length = 0; }
+  const S = [], ns = lireStructures(monde, J, S), ponts = S.slice(0, ns).filter(s => s.type === 'pont');
+  const vus = ponts.filter(s => A.revele[s.cellules[s.nCellules >> 1]] === 1).length;
+  const s = new Int32Array(8), execs = [];
+  const remettre = () => { A.etat.intentions.length = 0; for (const j of A.etat.jetons) { j.etat = 0; j.fin = -1; j.x = -1; j.y = -1; j.type = 0; } for (const t of A.etatJ2.telegraphes) { t.genre = 0; t.tEffet = -1; } };
+  if (o.expert) return mesurerExpertDessine(o, monde, o.expert === 'azur' ? A : J, A, J, ponts.length, vus);
+  const ch0 = charge(), c0 = chargeMoyenne();
+  for (let e = 0; e < E; e++) {
+    const dur = new Float64Array(N0 - 50);
+    for (let d = 0; d < N0; d++) {
+      remettre(); monde.tic = 4 + 10 * d;
+      const t0 = performance.now(); deciderRivale(monde, A.id, s); const t1 = performance.now();
+      monde.evenements.length = 0;
+      if (d >= 50) dur[d - 50] = t1 - t0;
+    }
+    execs.push(dur);
+  }
+  const c1 = chargeMoyenne(), st = statsTics(medianes(execs)), valide = Math.max(c0, c1) <= 1.5;
+  remettre(); const n = candidatsRivale(monde, A.id), genres = {};
+  for (const k of listeCandidats(monde).slice(0, n)) genres[k.genre] = (genres[k.genre] || 0) + 1;
+  console.log(JSON.stringify({ mesure: 'décision de rivale (J2-12 g)', protocole: 'D10 : médiane des exécutions par décision, puis moyenne, p99 et pire', azur: A.n, joueur: J.n, K: monde.K, pontsJoueur: ponts.length, pontsVus: vus,
+    candidats: n, parGenre: genres, executions: E, decisions: N0 - 50, moyenneMs: +st.moyenne.toFixed(4), p99Ms: +st.p99.toFixed(4), pireMs: +st.pire.toFixed(4),
+    valide, sousCharge: !valide, tenu: valide && st.pire <= 1, charge: [ch0, charge()] }));
+}
+
+// ------------------------------------------------- jalon 2 : coût d'une décision de l'expert (J2-43 g, lot L, tâche 4)
+// La scène dessinée de --rivale (Azur 5 000 cellules au contact d'un joueur de 2 000 cellules, 22 Ponts), l'expert jouant
+// Azur (--expert azur : Morsures, coupes des Ponts vus, Appels) ou le joueur (--expert joueur). Même protocole D10 : la même
+// suite de `decisions` décisions (100 par défaut ; les 10 premières de chaque exécution non comptées : chauffe), jouée
+// `executions` fois, médiane par décision, puis moyenne, p99 et pire. La décision ne change pas le monde (état neuf) ; le
+// tic avance de 60 entre deux décisions.
+async function mesurerExpertDessine(o, monde, org, A, J, nPonts, vus) {
+  const { deciderExpert, evaluerExpert } = await import('../src/jeu/automates/expert.js');
+  const N0 = o.decisions || 100, E = o.executions || 3, CH = 10, execs = [];
+  const ch0 = charge(), c0 = chargeMoyenne();
+  for (let e = 0; e < E; e++) {
+    const dur = new Float64Array(N0 - CH);
+    for (let d = 0; d < N0; d++) {
+      monde.tic = 600 + 60 * d;
+      const t0 = performance.now(); deciderExpert(monde, org.id); const t1 = performance.now();
+      if (d >= CH) dur[d - CH] = t1 - t0;
+    }
+    execs.push(dur);
+  }
+  const c1 = chargeMoyenne(), st = statsTics(medianes(execs)), valide = Math.max(c0, c1) <= 1.5;
+  const liste = evaluerExpert(monde, org.id), parCode = {};
+  for (const k of liste) parCode[k.code] = (parCode[k.code] || 0) + 1;
+  console.log(JSON.stringify({ mesure: "décision de l'expert (J2-43 g), scène dessinée", protocole: 'D10 : médiane des exécutions par décision, puis moyenne, p99 et pire',
+    expertJoue: org === A ? 'azur' : 'joueur', cellules: org.n, azur: A.n, joueur: J.n, K: monde.K, pontsJoueur: nPonts, pontsVus: vus, candidats: liste.length, parCode,
+    executions: E, decisions: N0 - CH, moyenneMs: +st.moyenne.toFixed(4), p99Ms: +st.p99.toFixed(4), pireMs: +st.pire.toFixed(4),
+    valide, sousCharge: !valide, charge: [ch0, charge()] }));
+}
+
+// L'expert dans une partie (J2-43 g) : --expert contact (le lieu Premier contact) ou --expert duelMiroir (la scène, objectif
+// duel) ; l'expert joue l'organisme 1 et soumet ses commandes ; chaque décision (une par pouls) est chronométrée, avec la
+// taille du corps de l'organisme 1 à ce moment. `executions` parties (3), médiane par décision, puis moyenne, p99, pire, par
+// tranche de 1 000 cellules.
+async function mesurerExpertPartie(o) {
+  const { creerPartie, avancerPartie, mondeDe, soumettreAutomate } = await import('../src/jeu/partie.js');
+  const { deciderExpert } = await import('../src/jeu/automates/expert.js');
+  const duel = o.expert === 'duelMiroir';
+  const source = duel ? { scene: 'duelMiroir', nourri: true } : await lieuDe(o.expert);
+  const duree = o.tics ?? (duel ? 6000 : source.fin), E = o.executions || 3, options = duel ? { objectif: { type: 'duel' } } : {};
+  const ch0 = charge(), c0 = chargeMoyenne(), execs = [];
+  let tailles = null, candidats = 0;
+  for (let e = 0; e < E; e++) {
+    const P = creerPartie(source, { graine: o.graine }), monde = mondeDe(P), d = [], n = [];
+    for (let t = 0; t < duree; t++) {
+      avancerPartie(P, 1, { auDela: true });
+      if (monde.tic % 60 !== 0) continue;
+      const org = monde.organismes[1]; if (!org || org.n === 0) break;
+      const t0 = performance.now(); const c = deciderExpert(monde, 1, options); const t1 = performance.now();
+      d.push(t1 - t0); n.push(org.n);
+      if (c !== null) soumettreAutomate(P, 1, c);
+    }
+    execs.push(d); if (tailles === null || n.length < tailles.length) tailles = n;
+    void candidats;
+  }
+  const m = Math.min(...execs.map(x => x.length)), med = medianes(execs.map(x => x.slice(0, m))), st = statsTics(med), c1 = chargeMoyenne();
+  const tranches = {};
+  for (let k = 0; k < m; k++) { const b = Math.floor(tailles[k] / 1000) * 1000; (tranches[b] ??= []).push(med[k]); }
+  const parTranche = Object.fromEntries(Object.entries(tranches).map(([b, l]) => [b, { decisions: l.length, ...Object.fromEntries(Object.entries(statsTics(l)).map(([k, v]) => [k + 'Ms', +v.toFixed(4)])) }]));
+  const valide = Math.max(c0, c1) <= 1.5;
+  console.log(JSON.stringify({ mesure: "décision de l'expert (J2-43 g), partie", partie: o.expert, graine: o.graine, tics: duree, executions: E, decisions: m,
+    cellulesMin: Math.min(...tailles.slice(0, m)), cellulesMax: Math.max(...tailles.slice(0, m)), moyenneMs: +st.moyenne.toFixed(4), p99Ms: +st.p99.toFixed(4), pireMs: +st.pire.toFixed(4),
+    parTranche, valide, sousCharge: !valide, charge: [ch0, charge()] }));
+}
+
+// ---------------------------------------------------------------- jalon 2 : le tic complet d'une partie (J2-43 a)
+//   node tools/perf.mjs --lieu detour|contact|lampe|eveil|<chemin.json> [--automate inerte|eveil|minimal|…] [--graine 1]
+//                       [--tics <durée du lieu>] [--executions 3] [--tranche 1000]
+//   node tools/perf.mjs --scene contact|duelMiroir [--automate inerte] [--graine 1] [--tics 6000] [--executions 3]
+// La partie (partie.js : structures, contacts, décisions des rivales et trame compris) est jouée `executions` fois ; seul
+// avancerPartie est chronométré (l'automate joue entre deux tics, hors du chronomètre). Pour chaque tic, la médiane des
+// exécutions, puis moyenne, p99 et pire sur ces médianes (protocole D10). Chaque tic est rangé par la taille du corps du
+// joueur à la fin du tic (tranches de `tranche` cellules ; « sous2000 » : les tics à 2 000 cellules au plus, seuil (a)) et
+// marqué s'il porte une passe de structures (tic ≡ 2o − 1 mod 10 d'un organisme o), un pas de contact (tic ≡ 1, acte ≥ 1,
+// deux organismes au moins) ou une décision de rivale (tic ≡ 2 mod 10 où une rivale vit, étape des rivales installée) ;
+// « sansMarque » : les tics sans aucune des trois (p99 ≤ 3 × moyenne, seuil (a)). Le pic est le tic le plus long. La
+// charge est relevée avant et après ; au-delà de 1,5 la mesure est invalide (hors fenêtre P12 : « sous charge »).
+
+/** Le lieu nommé (src/logique/lieux/<nom>.json) ou le fichier JSON donné. */
+async function lieuDe(nom) {
+  const { readFileSync } = await import('node:fs');
+  const f = nom.endsWith('.json') || nom.includes('/') ? path.resolve(nom) : fileURLToPath(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url));
+  return JSON.parse(readFileSync(f, 'utf8'));
+}
+
+/** Les marques du tic que va jouer le monde : bits 1 passe de structures, 2 pas de contact, 4 décision de rivale. */
+export function marquesTic(monde, estRivale, rivales) {
+  const r = monde.tic % 10, nO = monde.organismes.length;
+  let m = 0;
+  if (monde.travail.structures !== undefined && (r & 1) === 1 && (r + 1) >> 1 < nO) m |= 1;
+  if (r === 1 && (monde.etat.acte | 0) >= 1 && nO > 2) m |= 2;
+  // (toutes les rivales décident au même tic, ≡ 2 mod 10 : décision 44, regles.js et rivales/rivale.js, PHASE_RIVALES)
+  if (rivales && r === 2) for (let o = 1; o < nO; o++) if (estRivale(monde, o)) { m |= 4; break; }
+  return m;
+}
+
+/** Mesure d'une partie du J2 (voir plus haut) : rend la ligne { mesure : 'partie', … }. */
+export async function mesurerPartie({ lieu = null, scene = null, automate = 'inerte', graine = 1, tics = null, executions = 3, tranche = 1000 } = {}) {
+  const { creerPartie, avancerPartie, mondeDe, evenements, prendreTrame, rendreTrame } = await import('../src/jeu/partie.js');
+  const { creerAutomate } = await import('./automates/automates.mjs');
+  const { creerScripteLieu } = await import('./automates/scriptes.mjs');
+  const { estRivale } = await import('../src/logique/rivales/rivale.js');
+  const source = lieu !== null ? (typeof lieu === 'string' ? await lieuDe(lieu) : lieu) : { scene };
+  const duree = tics ?? (lieu !== null ? source.fin : 6000);
+  if (!(Number.isInteger(duree) && duree > 0)) throw new RangeError(`perf : durée ${duree} (--tics)`);
+  const c0 = chargeMoyenne(), execs = [], marques = new Uint8Array(duree), cellules = new Int32Array(duree);
+  let decisions = null;
+  for (let e = 0; e < executions; e++) {
+    // « scripte » : le Scripté du lieu nommé (lieux 2 à 4 ; J2-43 a sur les lieux, lot L), qui prend et rend lui-même la trame
+    const P = creerPartie(source, { graine }), monde = mondeDe(P), d = new Float64Array(duree);
+    const A = automate === 'scripte' ? creerScripteLieu(typeof lieu === 'string' ? lieu : String(source.nom)) : creerAutomate(automate);
+    const rivales = monde.etapes.some(x => x.nom === 'rivales'), lit = automate !== 'inerte';
+    A.avant(P);
+    for (let t = 0; t < duree; t++) {
+      if (e === 0) marques[t] = marquesTic(monde, estRivale, rivales);
+      const t0 = performance.now(); avancerPartie(P, 1, { auDela: true }); d[t] = performance.now() - t0;
+      if (e === 0) cellules[t] = monde.organismes[1].n;
+      A.apres(P, evenements(P));
+      if (!lit) { const b = prendreTrame(P); if (b !== null) rendreTrame(P, b.buffer); }
+    }
+    execs.push(d);
+    if (e === 0 && automate === 'scripte') decisions = A.decisions.length;
+  }
+  const c1 = chargeMoyenne(), med = medianes(execs), choix = garder => { const l = []; for (let t = 0; t < duree; t++) if (garder(t)) l.push(med[t]); return l; };
+  const avecStats = l => l.length ? { tics: l.length, ...statsTics(l) } : { tics: 0 };
+  let pic = 0; for (let t = 1; t < duree; t++) if (med[t] > med[pic]) pic = t;
+  const tranches = new Map();
+  for (let t = 0; t < duree; t++) { const de = Math.floor(cellules[t] / tranche) * tranche; if (!tranches.has(de)) tranches.set(de, []); tranches.get(de).push(med[t]); }
+  const sansMarque = avecStats(choix(t => marques[t] === 0));
+  if (sansMarque.tics) sansMarque.p99SurMoyenne = sansMarque.p99 / sansMarque.moyenne;
+  let passe = 0, contact = 0, rivale = 0; for (let t = 0; t < duree; t++) { passe += marques[t] & 1; contact += (marques[t] >> 1) & 1; rivale += (marques[t] >> 2) & 1; }
+  return {
+    mesure: 'partie', ...(lieu !== null ? { lieu: source.nom } : { scene }), automate, ...(decisions !== null ? { decisions } : {}), graine, tics: duree, executions, ...statsTics(med),
+    pic: { tic: pic, ms: med[pic], cellules: cellules[pic] }, sous2000: avecStats(choix(t => cellules[t] <= 2000)),
+    tranches: [...tranches.keys()].sort((a, b) => a - b).map(de => ({ de, a: de + tranche - 1, ...avecStats(tranches.get(de)) })),
+    marques: { passe, contact, rivale }, sansMarque, cellulesFin: cellules[duree - 1], charge: [c0, c1], valide: Math.max(c0, c1) <= 1.5,
+  };
+}
+
+async function mesurerPartieJ2(o) {
+  console.log(`# ${charge()} ; Node ${process.version}`);
+  const r = await mesurerPartie({ lieu: o.lieu ?? null, scene: o.lieu ? null : o.scene, automate: o.automate ?? 'inerte', graine: o.graine, tics: o.tics, executions: o.executions, tranche: o.tranche ?? 1000 });
+  console.log(JSON.stringify(r));
 }

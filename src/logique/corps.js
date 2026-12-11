@@ -6,7 +6,9 @@
 // aucune.
 
 import { champ, champOrganisme, compte, aLaNaissance, apresRestauration, ajouter, retirer, arete, ouverte, creerOrganisme, variables, listeObjets, ORGANISMES_MAX } from './monde.js';
-import { parametres } from './parametres.js';
+import { parametres, RENDRE } from './parametres.js';
+
+const RECYCLAGE_RENDRE = RENDRE.recyclage;
 import { deposerDetritus } from './sol.js';
 import { nouveauJeton, JETONS_ACTE_I } from './intention.js';
 
@@ -74,6 +76,8 @@ export function installerCorps(monde) {
     }
   });
 
+  installerEtatJ2(monde);
+
   compte(monde, 'mobile', (m, k) => {
     let s = 0;
     for (let id = 1; id < m.organismes.length; id++) {
@@ -92,8 +96,13 @@ export function installerCorps(monde) {
   compte(monde, 'tresors', (m, k) => {
     let s = 0;
     for (let id = 1; id < m.organismes.length; id++) { const coeurs = m.organismes[id].etat.coeurs; for (let h = 0; h < coeurs.length; h++) s += coeurs[h].tresor[k]; }
+    // le reste d'une Poussée en cours (poussee.js, nutriment 0) compte dans les trésors (cahier du jalon 2, § 3.10.4)
+    if (k === 0 && m.etatJ2) { const P = m.etatJ2.poussees; for (let a = 0; a < P.length; a++) s += P[a].reste; }
     return s;
   });
+  // la matière sortie du monde par le scalpel (sortirCellule ; cahier du jalon 2, § 3.10.10 et § 3.10.11) : un compte de
+  // l'invariant, comme le brûlé
+  compte(monde, 'sorti', (m, k) => m.etatJ2 ? m.etatJ2.sorti[k] : 0);
 }
 
 /**
@@ -128,7 +137,7 @@ export const CUMULS = ['extrait', 'entretien', 'pompe', 'faim', 'pertes', 'peris
  * compte de matière) ; phase, le décalage de son battement (0 au J1 ; celui d'un relais, plus tard) ; prochain, le tic de
  * son prochain battement ; rang, ses battements depuis sa naissance ; repu par nutriment (1 : son puits est éteint) ; faim,
  * ses pouls de faim d'affilée ; provisoire (1 : né sur un corps délié, plafond [40, 20, 15]) ; cible, la cellule visée
- * par sa migration de faim (-1 hors d'un épisode) ; deplacement { x, y, actif }, la cible d'un deplacerCoeur (commande
+ * par sa migration de faim (-1 hors d'un épisode) ; deplacement { actif, x, y }, la cible d'un deplacerCoeur (commande
  * fermée au J1 : jamais actif) ; detresse (1 : en détresse) et arme (1 : son corps a compté COEUR_SORTIE cellules au moins
  * une fois ; coeur.js, transport.js). Monde à K nutriments.
  */
@@ -141,8 +150,10 @@ export function nouveauCoeur(K, cellule = -1, prochain = 0, provisoire = 0, phas
   // (chaque case est écrite ici : un tableau tiré d'un littéral partage le stockage du modèle jusqu'à sa première
   // écriture, et le code optimisé qui écrit repu[k] est désoptimisé par le premier cœur né en cours de partie)
   for (let k = 0; k < K; k++) { tresor[k] = 0; repu[k] = 0; }
-  return { cellule, tresor, phase, prochain, rang: 0, repu, faim: 0, provisoire, cible: -1, deplacement: { x: -1, y: -1, actif: 0 }, detresse: 0, arme: 0 };
+  return { cellule, tresor, phase, prochain, rang: 0, repu, faim: 0, provisoire, cible: -1, deplacement: { actif: 0, x: -1, y: -1 }, detresse: 0, arme: 0 };
 }
+// (deplacement ne commence pas par x, y entiers : la forme cachée de { x, y } est celle des points de l'écran, qu'un objet
+// de la logique ne partage pas ; docs/v2/architecture.md, décision 42 e du cahier du jalon 2)
 // Les formes des cœurs sont fixées dès le chargement du module, sur deux cœurs jetés : leurs champs simples sont rendus
 // « variables » (monde.js : un champ jamais réécrit est tenu pour constant, et le code qui l'a lu est désoptimisé le
 // jour où il change), ce qui vaut pour tous les cœurs, qui ont la même forme ; et au deuxième cœur, le moteur fait le
@@ -229,6 +240,128 @@ function remplir(neuf, lu) {
   return neuf;
 }
 
+// ---------------------------------------------------------------- état déclaré du J2 (cahier du jalon 2, § 3.7)
+
+/** Lignes des listes de taille fixe du J2 (§ 8 : 24 intentions, 16 cicatrices, ORGANISMES_MAX Poussées, 4 mercis, 5 cartes). */
+export const CICATRICES_MAX = 16, MERCIS_MAX = 4, CARTES_MAX = 5, TELEGRAPHES_MAX = 8, JETONS_MAX = 6, ANNONCES_MAX = 4;
+/** Les catégories de marques (7) et de fin (6) (§ 3.10.15) ; les formes du corps suivies (Choix : 3, faits 14 à 16). */
+export const CATEGORIES = 7, CATEGORIES_FIN = 6, FORMES = 3;
+
+const nombres = (n, v = 0) => { const t = []; for (let a = 0; a < n; a++) t.push(v); return t; };
+const lignes = (n, f) => { const t = []; for (let a = 0; a < n; a++) t.push(f(a)); return t; };
+
+/** L'état simple du J2 d'un monde, à sa valeur de chargement (monde.etatJ2 ; § 3.7). */
+export function etatMondeJ2(monde) {
+  return {
+    observateur: {
+      points: 0, niveau: 0, plafond: 0, finRonde: 1799, vigilanceDepart: 0, devoresAPorter: 0, accumulateurs: {},
+      annonces: lignes(ANNONCES_MAX, () => ({ genre: 0, tAnnonce: -1, tEffet: -1, fin: -1, cible: -1, cx: -1, cy: -1, n: 0, c0: -1, c1: -1, c2: -1, etat: 0 })),
+    },
+    sorti: nombres(monde.K),
+    poussees: lignes(ORGANISMES_MAX, () => ({ org: 0, coeur: -1, epingle: -1, reste: 0, fin: -1 })),
+    mercis: lignes(MERCIS_MAX, () => ({ org: 0, coeur: -1, fin: -1, attaquant: 0, compte: 0 })),
+    // (fin d'abord : un objet littéral qui commence par x, y partage les formes cachées des objets {} de l'écran que
+    // remplit lentilles.js, x, y, r… ; des x, y entiers ici y faisaient allouer chaque nombre à virgule, 190 octets
+    // par redessin, tests/ecran-allocations.test.mjs)
+    cicatrices: lignes(CICATRICES_MAX, () => ({ fin: -1, x: -1, y: -1, rayon: 0 })),
+    pioche: { etat: 0, cartes: lignes(CARTES_MAX, () => ({ locus: -1, allele: -1, greffe: 0 })), focus: -1, perte: 0, apercus: nombres(2 * CARTES_MAX), progression: 0 },
+    // lieu : rang dans la campagne, actes ouverts (Dévorer, Épargner ; décision 61 : les deux par défaut), rectangle de la
+    // brèche (§ 4.4) ou null, pioche à la victoire, faits offerts (§ 3.10.15) et L* en dixièmes (décision 47 : copiés du
+    // lieu par le chargeur, lot L ; 35, la valeur de la place de référence, sans lieu) ; les notions du lieu restent
+    // monde.notions (une donnée de la partie, comme au J1). Éveil a ces valeurs : son empreinte reste celle du J1.
+    lieu: { rang: 0, actes: ['devorer', 'epargner'], breche: null, pioche: false, marquesOffertes: [], longueurCible10: 35 },
+    brecheE: 0, brecheC: 0,
+    // sansTache[numero] du gisement numéro (1 : pas de tache floue tant qu'il n'est pas révélé ; sol.js, poserGisement)
+    sansTache: [],
+  };
+}
+
+/** L'état simple du J2 d'un organisme, à sa valeur de chargement (org.etatJ2 ; § 3.7). */
+export function etatOrganismeJ2(org) {
+  const K = org.P && org.P.composition ? org.P.composition.length : 1;
+  return {
+    // souche 1 par défaut, joueur ou non (la souche sauvage, aux règles du J1) ; la souche 2, Azur, et sa règle de naissance
+    // (rivales/azur.js) sont posées par la scène ou le lieu qui l'accueille (sceneReference, option souche ; le chargeur
+    // des lieux) : un second organisme des scènes du J1 et de duelMiroir n'est pas Azur (lot R, tâche 1)
+    // rivale : l'organisme est joué par la décision des rivales (rivales/rivale.js ; posé par la scène ou le lieu, avec sa
+    // souche ; lot R) ; prise : la matière que le joueur lui a prise dans le lieu, contact et coupes (§ 3.10.6, § 3.10.8 ;
+    // le contact et les coupes du lot 0a l'augmentent)
+    souche: 1, epargnee: false, touchees: 0, rivale: false, prise: 0,
+    parametresExprimes: [], onde: { depart: -1, rayon: 0 }, expressionEnAttente: null,
+    formes: nombres(FORMES, -1), accusFlux: { depense: 0, prelevement: 0, tempsRepu: 0 },
+    jetons: lignes(JETONS_MAX, () => ({ cause: 0, fin: -1 })),
+    // options de la scène contact (§ 2.2 : paroi, morsure ; Choix de rangement, lues par la règle du contact) : morsure 1,
+    // toutes les cellules au contact de l'organisme mordent (γM) ; 0, la valeur hors de la scène (les couloirs de Morsure
+    // des épingles viennent des commandes, § 3.10.3)
+    paroi: 1, morsure: 0,
+    // le contact (§ 3.10.1 ; contact.js), cumuls par nutriment : brûlé de la demande (dans l'Entretien), parts reçues en
+    // réserve (Échange +), matière cédée (Échange − pour la moitié reçue par l'attaquante, Perte pour la moitié au sol),
+    // moitié laissée au sol « combat » ; cellules mortes au contact ; paires nouées (un bit par numéro d'organisme)
+    contact: { brule: nombres(K), recu: nombres(K), cede: nombres(K), sol: nombres(K), mortes: 0 }, noues: 0,
+    // rivale (§ 3.7)
+    // (x1, y1 : l'autre bout du segment d'une coupe étrangère ; acte : celui d'un sort, 1 dévorer, 2 épargner ; lot R)
+    telegraphes: lignes(TELEGRAPHES_MAX, () => ({ genre: 0, x: -1, y: -1, cible: -1, tEffet: -1, x1: -1, y1: -1, acte: 0 })),
+    feuille: { g: nombres(5), genre: 0, x: -1, y: -1, U: 0, prix: 0 },
+    derniereCoupe: -1, cibleCoeur: false,
+    // évolution (lot E, § 3.10.14 et § 3.10.15 ; état neuf déclaré, signalé au rapport du lot E) : faits obtenus dans le
+    // lieu (bits 1 à 17), offertes du lieu comptées au profil (0 ou 1), pic de biomasse du lieu (fins de pouls), S pris
+    // par Morsure, coupes du joueur, et les suivis des faits tenus : début de la Fourche, ronde en cours (revenu,
+    // pertes, cœur repu à chaque fin de pouls, Calme avec 3 gisements reliés), gisements reliés au pouls précédent
+    // (nombre), tic de la dernière baisse et nombre d'avant, et tic de la dernière fin de pouls évaluée (marques.js) ;
+    // exploration : cellules nées d'une exploratrice sur un gisement, source du fait 9 (décision 45, croissance.js)
+    evolution: {
+      faits: 0, offertes: 0, picBiomasse: 0, morsure: 0, coupes: 0, fourche: -1, evalue: -1, exploration: 0,
+      ronde: { revenu: 0, pertes: 0, repu: 1, calme: 1 }, relies: 0, perte: -1, perdus: 0,
+    },
+  };
+}
+
+// remplit l'état neuf `neuf` avec les valeurs lues `lu` (restauration ; un état de versionEtat 1 n'a pas de clés du J2 :
+// elles gardent leur valeur de chargement). Une liste de même longueur est remplie élément par élément ; une liste d'une
+// autre longueur (parametresExprimes, sansTache) est reprise telle quelle.
+function remplirJ2(neuf, lu) {
+  if (lu === null || typeof lu !== 'object') return neuf;
+  for (const cle of Object.keys(neuf)) {
+    if (!(cle in lu)) continue;
+    const n = neuf[cle], v = lu[cle];
+    if (Array.isArray(n) && Array.isArray(v) && n.length === v.length) {
+      for (let a = 0; a < n.length; a++) n[a] = n[a] !== null && typeof n[a] === 'object' ? remplirJ2(n[a], v[a]) : v[a];
+    } else if (n !== null && typeof n === 'object' && !Array.isArray(n) && v !== null && typeof v === 'object' && !Array.isArray(v)) remplirJ2(n, v);
+    else neuf[cle] = v;
+  }
+  for (const cle of Object.keys(lu)) if (!(cle in neuf)) neuf[cle] = lu[cle];
+  return neuf;
+}
+
+/**
+ * Déclare l'état du J2 (§ 3.7) : les champs du monde (territoire, contactN, cicatrice, entaillee), ceux des organismes
+ * (humeur, livre, pasContactSuite, genome, marques, profil), tous j2, et l'état simple du monde et des organismes.
+ */
+export function installerEtatJ2(monde) {
+  champ(monde, 'territoire', { type: Uint8Array, vivant: false, j2: true });            // 0 personne, 1 à 4 organisme
+  champ(monde, 'contactN', { type: Uint8Array, vivant: false, j2: true });              // N du contact (§ 3.10.1)
+  champ(monde, 'cicatrice', { type: Uint16Array, vivant: false, j2: true });            // fin de la cicatrice (tic, modulo)
+  champ(monde, 'entaillee', { type: Uint8Array, par: 'arete', vivant: false, j2: true }); // arête entaillée (§ 3.10.3)
+  champ(monde, 'rendue', { type: Uint8Array, j2: true });                              // cellule d'une branche rendue (§ 3.10.5) ; 0 à sa mort
+  champOrganisme(monde, 'humeur', { type: Int8Array, taille: 1, j2: true });           // envers l'organisme 1
+  champOrganisme(monde, 'livre', { j2: true });                                         // sur ses cellules (§ 3.10.11)
+  champOrganisme(monde, 'couloir', { type: Uint8Array, j2: true });                    // couloirs de Morsure : bit q, numéro de l'organisme visé (§ 3.10.3, décision 56)
+  champOrganisme(monde, 'pasContactSuite', { type: Uint8Array, taille: ORGANISMES_MAX, j2: true });
+  champOrganisme(monde, 'genome', { type: Uint8Array, taille: 8, j2: true });
+  champOrganisme(monde, 'marques', { type: Uint8Array, taille: 2 * CATEGORIES, j2: true });   // lieu (7), campagne (7)
+  champOrganisme(monde, 'profil', { type: Uint16Array, taille: 2 * CATEGORIES_FIN, j2: true }); // offertes (6), obtenues (6)
+  monde.neutreJ2 = { monde: etatMondeJ2(monde), organisme: etatOrganismeJ2 };
+  monde.etatJ2 = etatMondeJ2(monde);
+  // un drapeau sansTache à 0 par gisement déjà posé (poserGisement ajoute les suivants)
+  for (let g = 0; g < monde.etat.gisements.length; g++) monde.etatJ2.sansTache.push(0);
+  apresRestauration(monde, m => {
+    m.etatJ2 = remplirJ2(etatMondeJ2(m), m.etatJ2);
+    // un état sans état du J2 (versionEtat 1) : un drapeau sansTache à 0 par gisement
+    const st = m.etatJ2.sansTache; while (st.length < m.etat.gisements.length) st.push(0);
+    for (let id = 1; id < m.organismes.length; id++) { const org = m.organismes[id]; org.etatJ2 = remplirJ2(etatOrganismeJ2(org), org.etatJ2); }
+  });
+}
+
 /** Crée un organisme avec ses paramètres (valeurs par défaut + surcharges) et son état initial. */
 export function creerCorps(monde, { nom = '', joueur = false, surcharges = {} } = {}) {
   const org = creerOrganisme(monde, { nom, joueur, parametres: parametres(surcharges, monde.K), etat: etatOrganisme(monde.K) });
@@ -277,7 +410,10 @@ export function leguer(monde, org, i, ecrire) {
   // pas ; une voisine qui meurt au même tic non plus)
   let nb = 0;
   for (let d = 0; d < 8; d++) { const j = i + voisin[d]; nb += (proprio[j] === id) & ouverte(monde, i, d) & (mourante[j] === 0); }
-  const seule = nb === 0, P = org.P, mi = monde.m[i], vi = monde.vol[i], recy0 = P.recyclage, recy = seule ? 1 : recy0;
+  // (une cellule d'une branche rendue meurt avec le recyclage de Rendre, 0,8 : cahier du jalon 2, § 3.10.5 ; en
+  // arithmétique, sans branche : la première mort d'une cellule rendue, tardive, ne désoptimise pas leguer)
+  const rr = monde.rendue[i], P = org.P, recy0 = (1 - rr) * P.recyclage + rr * RECYCLAGE_RENDRE;
+  const seule = nb === 0, mi = monde.m[i], vi = monde.vol[i], recy = seule ? 1 : recy0;
   const cumul = org.etat.cumul, rDet = monde.etat.regles.richesseDetritus, delie = monde.tDelie[i] >= 0;
   for (let k = 0; k < K; k++) {
     const bio = P.composition[k] * mi, stock = (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.phi[k][i];
@@ -299,6 +435,23 @@ export function leguer(monde, org, i, ecrire) {
 }
 
 /**
+ * La cellule i de `org` sort du monde (le prélèvement du scalpel, cahier du jalon 2, § 3.10.10) : toute sa matière (tissu,
+ * stock mobile, réserve, chantiers) va à monde.etatJ2.sorti[k], le compte de l'invariant (§ 3.10.11), et aux Pertes de
+ * l'organisme (cumul pertes, ligne L4 ; pertesDelie pour un corps délié : Choix du § 3.10.11) ; elle meurt sans recyclage
+ * ni sol, et laisse du mucus. Le corps se recompose au transport suivant (correction par corps : transport.js). Le
+ * scalpel ne prend jamais une cellule de cœur (§ 3.10.10) : c'est à l'appelant de l'éviter.
+ */
+export function sortirCellule(monde, org, i) {
+  const P = org.P, mi = monde.m[i], vi = monde.vol[i], cumul = org.etat.cumul, delie = monde.tDelie[i] >= 0, sorti = monde.etatJ2.sorti;
+  for (let k = 0; k < monde.K; k++) {
+    const q = P.composition[k] * mi + (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.phi[k][i] + monde.provision[k][i] + monde.chantier[k][i];
+    sorti[k] += q; cumul.pertes[k] += q; cumul.pertesDelie[k] += delie ? q : 0;
+  }
+  retirer(monde, i);
+  monde.mucus[i] = 1; org.etat.mortes++;
+}
+
+/**
  * Tue la cellule i en laissant TOUTE sa matière (tissu, stock mobile, réserve, chantiers) dans le sol de sa cellule,
  * comme détritus. `mucus` : le mucus laissé (1 pour une mort naturelle). Sert aux morts sans voisine et aux coupes.
  */
@@ -306,7 +459,9 @@ export function mourirAuSol(monde, org, i, mucus = 1) {
   const P = org.P, mi = monde.m[i], vi = monde.vol[i], cumul = org.etat.cumul, delie = monde.tDelie[i] >= 0;
   for (let k = 0; k < monde.K; k++) {
     const q = P.composition[k] * mi + (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.phi[k][i] + monde.provision[k][i] + monde.chantier[k][i];
-    deposerDetritus(monde, i, k, q); cumul.detritus[k] += q; cumul.pertesDelie[k] += delie ? q : 0;
+    // (point d'appel solDe du J2 : sol ordinaire, lysat, sol « combat » ; neutre : les détritus ; appels.js)
+    if (monde.appels === null) deposerDetritus(monde, i, k, q); else monde.appels.solDe(monde, i, k, q, 0);
+    cumul.detritus[k] += q; cumul.pertesDelie[k] += delie ? q : 0;
   }
   retirer(monde, i);
   monde.mucus[i] = mucus; org.etat.mortes++;

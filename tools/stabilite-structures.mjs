@@ -36,8 +36,39 @@ import { preparer } from '../src/logique/structures/installation.js';
 import { extraire } from '../src/logique/structures/extraction.js';
 import { NE } from '../src/logique/structures/etat.js';
 import { sceneJeu, sceneObstacle } from '../tests/aides-structures.mjs';
+import { pathToFileURL } from 'node:url';
 
-const args = process.argv.slice(2), o = { scene: 'jeu', graines: [7, 8, 9, 10, 11], secondes: 600, bruit: 0, debut: 30, param: {} };
+/**
+ * Relevé des retours dans la lecture stricte (R3, cahier du jalon 2, § 0.2) : un nom repris moins de `nouvelleVie`
+ * secondes après sa sortie de la liste visible est un retour, qu'il revienne de sa mémoire latente ou après sa fin (nom
+ * réservé) ; repris plus tard, c'est une vie neuve. L'absence est le temps passé hors de la liste : du tic de la dernière
+ * passe où le nom était visible à celui où il l'est de nouveau, moins une passe. `passe(tic, visibles)` reçoit à chaque
+ * passe la liste visible ({ id, type }) ; `bilan()` rend, par type, { vies, retours, parVie }.
+ */
+export function releveRetours({ dt = 0.1, nouvelleVie = 30 } = {}) {
+  const noms = new Map(), parType = {};
+  let ticPrec = -1;
+  const compte = type => parType[type] || (parType[type] = { vies: 0, retours: 0, parVie: 0 });
+  return {
+    passe(tic, visibles) {
+      const pas = ticPrec < 0 ? 0 : tic - ticPrec;
+      for (const s of visibles) {
+        const v = noms.get(s.id), c = compte(s.type);
+        if (!v) { noms.set(s.id, { dernier: tic }); c.vies++; continue; }
+        if (v.dernier !== ticPrec) {
+          const absence = (tic - v.dernier - pas) * dt;
+          if (absence < nouvelleVie) c.retours++; else c.vies++;
+        }
+        v.dernier = tic;
+      }
+      ticPrec = tic;
+    },
+    bilan() { for (const t in parType) { const c = parType[t]; c.parVie = c.vies ? c.retours / c.vies : 0; } return parType; },
+  };
+}
+
+const principal = process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
+const args = principal ? process.argv.slice(2) : [], o = { scene: 'jeu', graines: [7, 8, 9, 10, 11], secondes: 600, bruit: 0, debut: 30, param: {} };
 for (let a = 0; a < args.length; a++) {
   const v = args[a];
   if (v === '--scene') o.scene = args[++a];
@@ -77,6 +108,7 @@ function jouer(graine) {
   const pR = persistance(monde.N, monde.L), pB = persistance(monde.N, monde.L);
   const st = TYPES.map(() => ({ annoncees: 0, fins: 0, courtes: 0, vies: 0, renaissances: 0, sorties: 0, retours: 0, absences: [], affiche: 0, sursis: 0, noms: 0, nomsCourts: 0, nomsCourtsVus: 0, absencesNoms: [] }));
   const ev = [0, 0, 0, 0], recentes = [], dernieres = new Map(), vus = new Map(), sortie = [];
+  const R3 = releveRetours({ dt: monde.dt });
   const marque = new Int32Array(monde.N), contra = { coupeBoucle: 0, charniereBoucle: 0, charniereBoucleObservees: 0, troncEmpreinte: 0 }; let tampon = 0;
   // cellules du gisement d'une cellule (index refait quand le nombre de gisements change), null hors des gisements
   const L = monde.L, H = monde.H, parGisement = new Map(); let nGis = -1;
@@ -99,6 +131,7 @@ function jouer(graine) {
     if (compter) { if (nPrec >= 0) { dN += Math.abs(X.nN - nPrec); nN += X.nN; nb++; } nPrec = X.nN; }
     // structures visibles : sorties et retours de l'affichage
     const n = lireStructures(monde, org, sortie), ici = new Set();
+    R3.passe(monde.tic, sortie);
     for (let k = 0; k < n; k++) {
       const s = sortie[k], ty = iType(s.type); ici.add(s.id); dernieres.set(s.id, Int32Array.from(s.cellules));
       if (compter) { st[ty].affiche++; if (s.manques > 0) st[ty].sursis++; }
@@ -164,13 +197,15 @@ function jouer(graine) {
     while (recentes.length && recentes[0].tFin < monde.tic - DELAI) recentes.shift();
     monde.evenements.length = 0;
   }
-  return { st, ev, contra, minutes: monde.tic * monde.dt / 60, nN: nN / nb, dN: dN / nb, pR: pR.s, pB: pB.s, cellules: org.n };
+  return { r3: R3.bilan(), st, ev, contra, minutes: monde.tic * monde.dt / 60, nN: nN / nb, dN: dN / nb, pR: pR.s, pB: pB.s, cellules: org.n };
 }
 
+if (principal) {
 const pc = (a, b) => (b ? `${(100 * a / b).toFixed(1)} %` : '–').padStart(8);
 const med = a => { if (!a.length) return '–'; const s = a.slice().sort((x, y) => x - y); return s[s.length >> 1]; };
 const tot = TYPES.map(() => ({ annoncees: 0, fins: 0, courtes: 0, vies: 0, renaissances: 0, sorties: 0, retours: 0, absences: [], affiche: 0, sursis: 0, noms: 0, nomsCourts: 0, nomsCourtsVus: 0, absencesNoms: [] }));
 const T = { ev: [0, 0, 0, 0], minutes: 0, nN: 0, dN: 0, pRav: 0, pRar: 0, pBav: 0, pBar: 0, n: 0, coupeBoucle: 0, charniereBoucle: 0, charniereBoucleObservees: 0, troncEmpreinte: 0 };
+const R3T = {};
 const params = Object.entries(o.param).map(([k, v]) => `${k}=${v}`).join(' ');
 console.log(`stabilité des structures : scène ${o.scene}, bruitLongueur ${o.bruit}, ${o.secondes} s, mesures après ${o.debut} s${params ? ', ' + params : ''}`);
 for (const g of o.graines) {
@@ -180,6 +215,7 @@ for (const g of o.graines) {
   r.ev.forEach((v, i) => { T.ev[i] += v; });
   r.st.forEach((s, i) => { const x = tot[i]; for (const k of ['annoncees', 'fins', 'courtes', 'vies', 'renaissances', 'sorties', 'retours', 'affiche', 'sursis', 'noms', 'nomsCourts', 'nomsCourtsVus']) x[k] += s[k]; x.absences.push(...s.absences); x.absencesNoms.push(...s.absencesNoms); });
   T.coupeBoucle += r.contra.coupeBoucle; T.charniereBoucle += r.contra.charniereBoucle; T.charniereBoucleObservees += r.contra.charniereBoucleObservees; T.troncEmpreinte += r.contra.troncEmpreinte;
+  for (const t in r.r3) { const x = R3T[t] || (R3T[t] = { vies: 0, retours: 0 }); x.vies += r.r3[t].vies; x.retours += r.r3[t].retours; }
   const tr = r.st[iType('tronc')];
   console.log(`graine ${g} : ${r.cellules} cellules à la fin ; nœuds ${r.nN.toFixed(1)} (Δ ${r.dN.toFixed(2)} par passe) ; squelette persistant t→t+1 ${pc(r.pR.av, r.pR.n)}, t+1→t ${pc(r.pR.ar, r.pR.n)} (base seuil seul ${pc(r.pB.av, r.pB.n)}, ${pc(r.pB.ar, r.pB.n)}) ; troncs annoncés ${tr.annoncees}, retours ${tr.retours} ; événements/min ${((r.ev[1] + r.ev[2] + r.ev[3]) / r.minutes).toFixed(2)}`);
 }
@@ -195,3 +231,6 @@ TYPES.forEach((ty, i) => {
 });
 console.log(`contradictions affichées (passes × paires) : coupe (pont, charnière) et boucle ${T.coupeBoucle} (dont charnière ${T.charniereBoucle}) ; tronc et empreinte ${T.troncEmpreinte} ; pour mémoire, charnière et boucle observées toutes deux ${T.charniereBoucleObservees}`);
 console.log(`événements par minute : ${(T.ev[1] / T.minutes).toFixed(2)} majeurs (poids 1), ${(T.ev[2] / T.minutes).toFixed(2)} normaux, ${(T.ev[3] / T.minutes).toFixed(2)} détails ; ${((T.ev[1] + T.ev[2] + T.ev[3]) / T.minutes).toFixed(2)} en tout`);
+console.log('R3, lecture stricte (nom repris moins de 30 s après sa sortie de la liste visible) — retours / vies : ' +
+  TYPES.map(t => t.nom).filter(n => R3T[n]).map(n => `${n} ${R3T[n].retours}/${R3T[n].vies} = ${(R3T[n].retours / Math.max(1, R3T[n].vies)).toFixed(2)}`).join(' ; '));
+}
