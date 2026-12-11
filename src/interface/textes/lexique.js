@@ -23,6 +23,11 @@
 // - « Curiosité 0, 1 et 2 », « Garde Forte, Moyenne, Faible » et « Retenue Cueillir, Récolter, Piller » nomment un
 //   réglage et ses valeurs : le réglage seul, chaque valeur après lui, et chaque valeur seule quand c'est un mot (le
 //   bouton d'une valeur ne porte qu'elle).
+// Décision 59 du cahier du J3 (§ 0.9) : entrent, à la fin de leur famille, « Acte I » et « Acte II » (Écrans), « U » et
+// « maturité » (Feuille du bas et carte de lecture), « germe », « site » et « vocation » (Organes et tissus : un germe est
+// un état d'un site), « Choisir » et « Refaire » (Commandes et boutons), et les trois greffes du J3, « Arborescence »,
+// « Trésor gonflé » et « Symbiose » (Allèles ; « Symbiose » est aussi une fin de campagne). Lenteur, Essaimage, Paroi
+// commune et Canalisation n'entrent qu'avec leurs cartes (J4, J5).
 
 const gele = o => {
   if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); for (const v of Object.values(o)) gele(v); }
@@ -35,21 +40,23 @@ export const LEXIQUE = gele({
     'Veine en déclin', 'Pont', 'Charnière', 'Isthme', 'Fragment', 'Plexus', 'Bassin'],
   'Formes du corps': ['Filet', 'Archipel', 'Harpon', 'Bulbe'],
   'Organes et tissus': ['Citerne', 'Sphincter', 'Cœur relais', 'Cœur provisoire', 'Bouche', 'Jardin', 'Enclos', 'Œil',
-    'Blindage', 'Siège', 'Glande', 'Sporange', 'Ganglion', 'Nerf', 'Cuirasse', 'Grenier', 'kyste', 'spore', 'Lobe gras'],
+    'Blindage', 'Siège', 'Glande', 'Sporange', 'Ganglion', 'Nerf', 'Cuirasse', 'Grenier', 'kyste', 'spore', 'Lobe gras',
+    'germe', 'site', 'vocation'],
   'Tableau de bord': ['Coût', 'Longueur', 'Détour', 'Fragilité', 'Maillage', 'Dépendance au cœur'],
   'Commandes et boutons': ['Appel', 'Appel de route', 'Morsure', 'Nourrir d\'abord', 'Lever', 'Poussée', 'Trancher', 'Lame',
     'Rétracter', 'Vouer', 'Fermer', 'Ouvrir', 'Enkyster', 'Déplacer le cœur', 'Traiter', 'Troc', 'Accepter', 'Semer',
     'Réflexe', 'SI', 'ALORS', 'Écrire', 'Route', 'Charger', 'Décharger', 'Corps actif', 'Échelle', 'Exprimer', 'Ambition',
-    'Remplacer', 'Confirmer', 'Passer', 'Pouls', 'Temps', 'Lentille', 'Lire', 'Commencer', 'Continuer', 'Rejouer'],
+    'Remplacer', 'Confirmer', 'Passer', 'Pouls', 'Temps', 'Lentille', 'Lire', 'Commencer', 'Continuer', 'Rejouer', 'Choisir',
+    'Refaire'],
   'Actes propres à un lieu': ['Dévorer', 'Épargner', 'Tribut', 'Pacte', 'Fusionner', 'Amputation', 'Prise',
     'Détourner une piste', 'Partage'],
   'Lentilles': ['Flux', 'Solidité', 'Besoins', 'Traces', 'Signaux'],
   'Bandeau, feuille du bilan et états du cœur': ['Revenu', 'Entretien', 'Pertes', 'Échanges', 'Surplus', 'Trésor', 'jetons',
     'Cœur repu', 'Cœur affamé', 'Délié', 'Objectif', 'écart', 'arrondi'],
   'Feuille du bas et carte de lecture': ['Vu', 'Pourquoi', 'Décision', 'Branche', 'biomasse', 'concentration', 'Stock',
-    'calibre', 'débit', 'reste'],
+    'calibre', 'débit', 'reste', 'U', 'maturité'],
   'Écrans': ['carte de titre', 'carte de fin', 'planche datée', 'carte de lecture', 'pioche', 'carnet', 'Jour', 'aparté',
-    'conseil', 'puce', 'épingle', 'ruban', 'loupe', 'feuille'],
+    'conseil', 'puce', 'épingle', 'ruban', 'loupe', 'feuille', 'Acte I', 'Acte II'],
   'Crans et réglages': ['Calme', 'Franc', 'Fort', 'Curiosité', 'Curiosité 0', 'Curiosité 1', 'Curiosité 2', 'Garde',
     'Garde Forte', 'Garde Moyenne', 'Garde Faible', 'Forte', 'Moyenne', 'Faible', 'Retenue', 'Retenue Cueillir',
     'Retenue Récolter', 'Retenue Piller', 'Cueillir', 'Récolter', 'Piller', 'Phase des relais'],
@@ -71,7 +78,7 @@ export const LEXIQUE = gele({
   'Allèles': ['Maillée', 'Fidèle', 'Tranchante', 'Tachycarde', 'Bradycarde', 'Arythmie', 'Filamenteuse', 'Nappe',
     'Éclaireuse', 'Chitineuse', 'Mucilage', 'Pigmentée', 'Fermentation', 'Phototrophe', 'Charognard', 'Empreintes longues',
     'Horloge interne', 'Accoutumance vive', 'Myéline', 'Réflexe médullaire', 'Quorum', 'Anastomose', 'Sporulation aisée',
-    'Autotomie'],
+    'Autotomie', 'Arborescence', 'Trésor gonflé', 'Symbiose'],
   'Héritages': ['Graine riche', 'Provision', 'Souvenir du sel', 'Greffe', 'Jeton'],
   'Modes': ['Campagne', 'Boîte du jour', 'Lignée', 'Culture libre', 'Protocoles du laborantin'],
   'Archétypes': ['Prédateur', 'Bâtisseur', 'Symbiote', 'Sobre'],
