@@ -95,11 +95,25 @@ function verifierLieu(d) {
 const NOMS_SOUCHES = Object.freeze({ 2: 'azur', 3: 'carmin', 4: 'lichen' });
 
 /**
+ * Les notions neuves de l'acte I dont la nécessité est reportée à l'acte II (décision 66 du cahier du J3) : elles restent
+ * jouables neuves dans leur lieu, avec leur règle, mais sans phrase de nécessité ni critère de l'acte I ; J3-71 les mesure
+ * dans le lieu nommé ici. Avant la décision 66, la Poussée et le cran du Détour avaient leur phrase et les critères J2-33 et
+ * J2-41.
+ */
+export const NECESSITES_REPORTEES = Object.freeze({
+  detour: Object.freeze({
+    cran: Object.freeze({ decision: '66 du J3', lieu: 'troiscoeurs', lot: 'L6', critere: 'J3-71' }),
+    poussee: Object.freeze({ decision: '66 du J3', lieu: 'carmin', lot: 'L3', critere: 'J3-71' }),
+  }),
+});
+
+/**
  * Vérifie la table des notions de l'acte I (src/logique/lieux/notions.json, § 4.1 ; J2-50) : `{ lieux: [{ nom, neuves,
  * aides, necessite: { notion: phrase }, criteres: { notion: [critères] }, regles: { notion: chemin dans le JSON du lieu, ou nom d'une règle du code (décision 68 b du J3 : revelerParExploratrices) } }] }`.
  * Au plus 3 notions jouables neuves par lieu ; chacune a sa phrase de nécessité, au moins un critère qui la mesure et une
  * règle du lieu ; une notion n'est neuve qu'une fois (ouverte, elle le reste) ; une aide n'est pas une notion neuve.
- * Lève une RangeError nommée sinon.
+ * Décision 66 du J3 : une notion de NECESSITES_REPORTEES est neuve dans son lieu, garde sa règle, et n'a ni phrase ni
+ * critère dans la table. Lève une RangeError nommée sinon.
  */
 export function verifierNotions(table) {
   if (!table || !Array.isArray(table.lieux)) throw new TypeError('notions : { lieux: [...] } attendu');
@@ -108,8 +122,18 @@ export function verifierNotions(table) {
     const nom = l && l.nom;
     if (!Array.isArray(l.neuves) || !Array.isArray(l.aides)) throw new TypeError(`notions, ${nom} : neuves et aides, deux listes`);
     if (l.neuves.length > 3) throw new RangeError(`notions, ${nom} : ${l.neuves.length} notions jouables neuves (au plus 3)`);
+    const reportees = Object.hasOwn(NECESSITES_REPORTEES, nom) ? NECESSITES_REPORTEES[nom] : {};
+    for (const n of Object.keys(reportees)) if (!l.neuves.includes(n)) throw new RangeError(`notions, ${nom} : « ${n} », à nécessité reportée (décision ${reportees[n].decision}), n'est pas neuve ici`);
     for (const n of l.neuves) {
       if (ouvertes.has(n)) throw new RangeError(`notions, ${nom} : « ${n} » déjà ouverte dans un lieu précédent`);
+      if (Object.hasOwn(reportees, n)) {
+        const R = reportees[n];
+        if (l.necessite && l.necessite[n] !== undefined) throw new RangeError(`notions, ${nom} : « ${n} » a une phrase de nécessité, or sa nécessité est reportée à ${R.lieu} (${R.lot}, ${R.critere}, décision ${R.decision})`);
+        if (l.criteres && l.criteres[n] !== undefined) throw new RangeError(`notions, ${nom} : « ${n} » a un critère de l'acte I, or sa nécessité est reportée à ${R.lieu} (${R.lot}, ${R.critere}, décision ${R.decision})`);
+        if (typeof (l.regles && l.regles[n]) !== 'string') throw new RangeError(`notions, ${nom} : « ${n} » sans règle du lieu`);
+        ouvertes.add(n);
+        continue;
+      }
       const p = l.necessite && l.necessite[n];
       if (typeof p !== 'string' || p.length === 0) throw new RangeError(`notions, ${nom} : « ${n} » sans phrase de nécessité`);
       const c = l.criteres && l.criteres[n];

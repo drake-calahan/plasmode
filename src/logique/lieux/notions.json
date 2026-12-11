@@ -4,10 +4,8 @@
     "criteres": { "appel": ["J1-02", "J2-33"] },
     "regles": { "appel": "fin" } },
   { "nom": "detour", "neuves": ["cran", "poussee"], "aides": ["rendre"],
-    "necessite": {
-      "cran": "Au Calme, cran de départ, l'Anneau de la roche maigrit en Pont, que le scalpel coupe. Seul un second chemin tenu au Franc ou au Fort garde F3 relié",
-      "poussee": "Trésor plein vers 4:40 : le puits s'éteint. F3 est placé pour que la croissance seule le relie après 6:12, et la Poussée de 40 S avant" },
-    "criteres": { "cran": ["J2-33", "J2-41"], "poussee": ["J2-33", "J2-41"] },
+    "necessite": {},
+    "criteres": {},
     "regles": { "cran": "observateur", "poussee": "acte" } },
   { "nom": "contact", "neuves": ["coupe", "morsure", "traiter"], "aides": [],
     "necessite": {

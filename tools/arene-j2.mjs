@@ -14,8 +14,8 @@
 //          Scripté complet (Le détour : repu, F3 tenu ; Premier contact : Traiter ; le pont d'Azur dans la brèche à 4:00
 //          reste relevé, sa ligne est retirée par la décision 64 e du J3) ;
 //   J2-40  lu sur les parties de J2-38 (joueAvec ; méthode de J3-80 depuis la décision 64 d du J3) ;
-//   J2-41  les variantes de la table de nécessité : Le détour sans Poussée, au cran bloqué sur Calme ; Premier contact,
-//          l'expert sans Trancher ; La lampe, Curiosité forcée à 1 et à 0, la ruée, avance au tic 5 400 et le Scripté
+//   J2-41  les variantes de la table de nécessité : Premier contact, l'expert sans Trancher (Le détour sans Poussée et au
+//          cran bloqué sur Calme sont retirés par la décision 66 du J3) ; La lampe, Curiosité forcée à 1 et à 0, la ruée, avance au tic 5 400 et le Scripté
 //          complet (par tools/verif-lampe.mjs, jouerLampe, l'outil de la décision 89) ;
 //   J2-32  novice et expert, les 4 lieux ;
 //   J2-33  le novice privé de la notion, sur le lieu qui l'introduit (ABLATIONS) ;
@@ -258,22 +258,27 @@ function casTraiter(source, sauvegarde) {
 // ------------------------------------------------------------------------------------------------ les critères
 
 /**
- * Les 6 ablations de J2-33 (§ 2.3, J2-33 ; Choix 68) : la notion, son lieu, et comment le novice en est privé. Décision 64
+ * Les 4 ablations de J2-33 (§ 2.3, J2-33 ; Choix 68) : la notion, son lieu, et comment le novice en est privé. Décision 64
  * (f) du J3 : la Morsure sort des ablations de l'acte I (96 parties sur 100 identiques sans elle ; elle se mesure avec
  * Carmin à L3) ; avant, 7 ablations, « morsure: { lieu: 'contact', fermees: ['morsure'] } » entre coupe et traiter.
+ * Décision 66 du J3 : la Poussée et le cran sortent aussi (la Poussée se mesure à Carmin, L3, le cran à Trois cœurs, L6,
+ * sous J3-71 ; l'ablation du cran au Détour est retirée sans remplaçant) ; avant, 6 ablations, avec « cran: { lieu:
+ * 'detour', reglagesForces: { cran: 1 } } » et « poussee: { lieu: 'detour', fermees: ['poussee'] } » après appel.
  */
 export const ABLATIONS = Object.freeze({
   appel: { lieu: 'eveil', fermees: ['appel'] },
-  cran: { lieu: 'detour', reglagesForces: { cran: 1 } },
-  poussee: { lieu: 'detour', fermees: ['poussee'] },
   coupe: { lieu: 'contact', fermees: ['coupe'] },
   traiter: { lieu: 'contact', fermees: ['traiter'] },
   curiosite: { lieu: 'lampe', reglagesForces: { curiosite: 0 } },
 });
 
-/** Les variantes de J2-41 jouées ici (le Scripté complet du Détour et de Premier contact se lit sur J2-38). */
+/**
+ * Les variantes de J2-41 jouées ici (le Scripté complet du Détour et de Premier contact se lit sur J2-38). Décision 66 du
+ * J3 : Le détour n'en a plus ; avant, « detour: { sansPoussee: { automate: 'scripte', fermees: ['poussee'] }, cranCalme: {
+ * automate: 'scripte', reglagesForces: { cran: 1 } } } ».
+ */
 export const VARIANTES_41 = Object.freeze({
-  detour: { sansPoussee: { automate: 'scripte', fermees: ['poussee'] }, cranCalme: { automate: 'scripte', reglagesForces: { cran: 1 } } },
+  detour: {},
   contact: { sansCoupe: { automate: 'expert', fermees: ['coupe'] } },
   lampe: {
     curiosite1: { automate: 'scripte', reglagesForces: { curiosite: 1 } }, curiosite0: { automate: 'scripte', reglagesForces: { curiosite: 0 } },
@@ -457,18 +462,15 @@ export function agregerJ2(toutes) {
   // J2-41 : chaque ligne
   {
     const lignes = {}, part = (v, f) => ({ n: v.length, k: v.filter(f).length });
-    const det = de(L, 'J2-38', 'detour').filter(l => l.graine <= 20), sp = de(L, 'J2-41', 'detour', 'sansPoussee'), cc = de(L, 'J2-41', 'detour', 'cranCalme');
+    const det = de(L, 'J2-38', 'detour').filter(l => l.graine <= 20);
     const repu = det.map(l => l.premierRepu).filter(x => x !== null && x !== undefined), medRepu = mediane(repu);
     lignes['detour Poussee : premier coeurRepu du Scripte a 30 % de 4:40 (mediane)'] = { mediane: medRepu, cible: 2800, presents: repu.length, parties: det.length, passe: medRepu !== null && Math.abs(medRepu - 2800) <= 840 };
-    const nonTenu3600 = part(sp, l => l.f3?.t3600 === false || (l.f3?.t3600 === null && !l.gagne));
-    lignes['detour Poussee : sans Poussee, F3 non tenu a 3 600 (18/20)'] = { ...nonTenu3600, passe: nonTenu3600.n === 20 && nonTenu3600.k >= 18 };
-    const tenu3600 = part(det, l => l.f3?.tous3600_3719 === true);
-    lignes['detour Poussee : complet, F3 tenu a chaque evaluation de [3 600, 3 719] (18/20)'] = { ...tenu3600, passe: tenu3600.n === 20 && tenu3600.k >= 18 };
-    lignes['detour Poussee, lecture de la decision 87 : complet, F3 tenu au moins une fois dans [3 600, 4 499] (publie)'] = part(det, l => l.f3?.un3600_4499 === true);
-    lignes['detour Poussee, lecture de la decision 87 : sans Poussee, F3 jamais tenu dans [3 600, 4 499] (publie)'] = part(sp, l => l.f3?.un3600_4499 !== true);
-    const calme = part(cc, l => l.f3?.tous5400_5519 !== true);
-    lignes['detour cran : Calme, F3 non tenu dans [5 400, 5 519] (18/20 ; partie perdue avant comptee non tenue)'] = { ...calme, perduesAvant: cc.filter(l => l.f3?.tous5400_5519 === null).map(l => l.graine), passe: calme.n === 20 && calme.k >= 18 };
-    lignes['detour cran, lecture de la decision 87 : Calme, perd (publie)'] = part(cc, l => !l.gagne);
+    // (décision 66 du J3 : les lignes de nécessité de la Poussée et du cran au Détour sont retirées, comme la Morsure par
+    // 64 f ; formes retirées : « detour Poussee : sans Poussee, F3 non tenu a 3 600 (18/20) », « detour Poussee : complet,
+    // F3 tenu a chaque evaluation de [3 600, 3 719] (18/20) », les deux lectures publiées de la décision 87 (« complet, F3
+    // tenu au moins une fois dans [3 600, 4 499] » et « sans Poussee, F3 jamais tenu dans [3 600, 4 499] »), « detour cran :
+    // Calme, F3 non tenu dans [5 400, 5 519] (18/20 ; partie perdue avant comptee non tenue) » et « detour cran, lecture de
+    // la decision 87 : Calme, perd (publie) » ; la Poussée se mesure à Carmin, L3, le cran à Trois cœurs, L6, sous J3-71)
     const vic = part(det, l => l.ticGagne === 6290);
     lignes['detour cran : complet, victoire au tic 6 290 (decision 87 c ; 5 510 avant) (18/20)'] = { ...vic, passe: vic.n === 20 && vic.k >= 18 };
     const con = de(L, 'J2-38', 'contact').filter(l => l.graine <= 20);

@@ -23,7 +23,9 @@
 //   1. son critère de livraison (J3-64 à J3-69) est « passe » au registre des critères (docs/v2/j3/criteres.json), avec
 //      ses relevés (docs/v2/j3/verif-<lieu>-<essai>.jsonl) présents et le commit du relevé dans l'historique de la tête ;
 //   2. l'outil du lieu rend un verdict tenu sur ces relevés (`node tools/verif-<lieu>.mjs --verdict <relevés>`, code 0) ;
-//   3. la mesure de contournement J3-71 est « passe » pour ce lieu (champ `lieux` de J3-71 au registre) ;
+//   3. la mesure de contournement J3-71 est « passe » pour ce lieu (champ `lieux` de J3-71 au registre), et chaque notion
+//      que J3-71 inscrit à ce lieu (champ `notions` : la Poussée à Carmin, le cran à Trois cœurs, décision 66 du J3) y est
+//      « passe » : si J3-71 ne la montre pas nécessaire, le lot ne ferme pas ;
 //   4. la tâche de livraison (<lot>-2 : « Scripté et parade jusqu'à J3-6x », partie 4 § 8.1) est rendue au registre des
 //      tâches (docs/v2/j3/taches.md), et sa contre-épreuve est tenue par un autre agent ;
 //   5. les données du lieu (src/logique/lieux/<lieu>.json) n'ont pas changé depuis le commit du relevé : un recalage
@@ -186,6 +188,8 @@ export function verifierPlan(plan, deps) {
       }
       const c71 = de('J3-71')?.lieux?.[lieu];
       if (!c71 || c71.etat !== 'passe') raisons.push(`mesure de contournement J3-71 non passée pour ${lieu}`);
+      // décision 66 du J3 : la nécessité d'une notion reportée de l'acte I (Poussée à Carmin, cran à Trois cœurs)
+      for (const [n, x] of Object.entries(c71?.notions ?? {})) if (x?.etat !== 'passe') raisons.push(`nécessité de ${n} non passée pour ${lieu} sous J3-71 (décision ${x?.decision ?? '—'}, ${x?.etat ?? 'sans état'})`);
       raisons.push(...manquesTache(L.lot, taches));
     }
     if (raisons.length) refus.push({ lieu, raisons });
@@ -393,7 +397,7 @@ export function registreMd(registre) {
   ];
   for (const c of registre.criteres) {
     let etat = c.etat;
-    if (c.lieux) etat += ' (' + Object.entries(c.lieux).map(([l, x]) => `${l} : ${x.etat}`).join(', ') + ')';
+    if (c.lieux) etat += ' (' + Object.entries(c.lieux).map(([l, x]) => `${l} : ${x.etat}` + (x.notions ? ' [' + Object.entries(x.notions).map(([n, y]) => `${n} : ${y.etat}`).join(', ') + ']' : '')).join(', ') + ')';
     t.push(`| ${c.id} | ${cellule(c.titre)} | ${c.partie} | ${cellule(c.lots)} | ${cellule(c.commande)} | ${cellule(etat)} | ${cellule(c.valeur)} | ${cellule(c.intervalle)} | ${cellule(c.charge)} | ${cellule(c.run)} | ${cellule(c.commit)} |`);
   }
   return t.join('\n') + '\n';
