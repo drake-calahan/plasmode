@@ -93,3 +93,16 @@ test('I5 : chaque ligne de l\'acte I a son ancrage, une seule fois, et sa grande
   const parLieu = l => A.LIGNES_ACTE_I.filter(x => x.lieu === l).length;
   assert.deepEqual([parLieu('detour'), parLieu('contact'), parLieu('lampe')], [11, 9, 7]);
 });
+
+// Décision 92 (c) : les deux règles de geste confirmées (2c96fc3, 851804e) s'écrivent dans l'aide des gestes de l'acte I
+// (AIDE_GESTES, voix de l'instinct), avec les gestes du § 6.1 ; chaque texte passe le relevé du lexique.
+test('décision 92 (c) : l\'aide des gestes de l\'acte I écrit les gestes du § 6.1 et les deux règles confirmées ; chaque texte passe le relevé', () => {
+  assert.ok(A.AIDE_GESTES && Object.isFrozen(A.AIDE_GESTES), 'AIDE_GESTES, gelée');
+  for (const cle of ['appel', 'appelFlocon', 'feuille', 'morsure', 'lame', 'pouls', 'pioche']) assert.equal(typeof A.AIDE_GESTES[cle], 'string', cle);
+  for (const t of Object.values(A.AIDE_GESTES)) conforme(t);
+  // 2c96fc3 : le toucher sur un flocon senti, sous le corps ou à son bord, appelle même quand seules tes structures sont là
+  assert.match(A.AIDE_GESTES.appelFlocon, /Appel/); assert.match(A.AIDE_GESTES.appelFlocon, /bord/);
+  // 851804e : l'appui long ouvre la feuille de toute structure du joueur
+  assert.match(A.AIDE_GESTES.feuille, /^Appui long sur une de tes structures : sa feuille/);
+  assert.match(A.AIDE_GESTES.pioche, /carte/);
+});
