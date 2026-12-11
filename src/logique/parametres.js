@@ -79,7 +79,6 @@ export const SCALAIRES = {
   faimCoeur: [0.05, 'concentration', 'à chaque fin de pouls, la faim d\'un cœur augmente de 1 si le surplus de sucre de sa cellule (phi − phiCoeur) est sous ce seuil, et revient à 0 sinon ; à 3 pouls de faim, il migre vers l\'absorption (migration de faim)'],
   tauRevenu: [10, 's', 'lissage du revenu (prélèvement du cœur par seconde)'],
   // --- interrupteurs des replis (cahier du jalon 1, § 2.4 ; éteints par défaut, sauf retenueLobe : arbitrage 5 du lot 0a) ---
-  plafondActeI: [15, 'matière', 'plafond du trésor de sucre d\'un cœur à l\'acte I : 15 (chronique recalée, arbitrage 2 du directeur sur la correction du lot A : le cœur repu avant la victoire), 60 (valeur du cahier d\'avant cet arbitrage, celle de J1-27) ou 120 (repli « puits éteint »)'],
   retenueLobe: [1, '-', '1 (par défaut : arbitrage 5 du lot 0a, J1-27) : une cellule du Lobe gras ne rend rien de sa réserve tant que le trésor de son cœur est à 0,9 de son plafond ou plus, sauf en famine (satisfaction sous sFaim) (repli « repu ») ; 0 : éteint'],
   rendreTresor: [0, '-', '1 : après 3 pouls de faim, le cœur rend au stock de sa cellule au plus prelevement × (phiCoeur − phi)⁺ par seconde de son trésor (repli « mort avec un trésor ») ; 0 : éteint'],
   pasFaim: [60, 'tics', 'un pas de migration de faim tous les pasFaim tics : 60, un pas par pouls (tic ≡ 59 mod 60) ; 30, deux (tics ≡ 29 et ≡ 59 mod 60 : repli « cœur relié »)'],
@@ -205,7 +204,7 @@ export function appliquerReglage(P, parametre, valeur, entretien1) {
 const NOMBRE = v => typeof v === 'number' && Number.isFinite(v);
 // les paramètres qui ne prennent que des valeurs entières, validées par parametres() et par regler (pas de 1) : les
 // interrupteurs
-const ENTIERS = new Set(['departExtrapole', 'coeurMorceau', 'delieGele', 'preconditionneur', 'plafondActeI', 'retenueLobe', 'rendreTresor', 'pasFaim', 'capContinu']);
+const ENTIERS = new Set(['departExtrapole', 'coeurMorceau', 'delieGele', 'preconditionneur', 'retenueLobe', 'rendreTresor', 'pasFaim', 'capContinu']);
 // un tableau de nombres rangés « à virgule » dès sa création (le moteur JavaScript change la représentation d'un tableau
 // d'entiers qui reçoit son premier nombre à virgule, et désoptimise les fonctions qui le lisent)
 const aVirgule = valeurs => { const t = Array.from(valeurs, () => 0.5); for (let a = 0; a < t.length; a++) t[a] = valeurs[a]; return t; };
@@ -236,7 +235,6 @@ export function parametres(surcharges = {}, K = 1) {
   if (P.coeurMorceau !== 0 && P.coeurMorceau !== 1) throw new RangeError('parametres : coeurMorceau vaut 0 ou 1');
   if (P.delieGele !== 0 && P.delieGele !== 1) throw new RangeError('parametres : delieGele vaut 0 ou 1');
   if (P.preconditionneur !== 0 && P.preconditionneur !== 1) throw new RangeError('parametres : preconditionneur vaut 0 ou 1');
-  if (P.plafondActeI !== 15 && P.plafondActeI !== 60 && P.plafondActeI !== 120) throw new RangeError('parametres : plafondActeI vaut 15, 60 ou 120');
   if (P.retenueLobe !== 0 && P.retenueLobe !== 1) throw new RangeError('parametres : retenueLobe vaut 0 ou 1');
   if (P.rendreTresor !== 0 && P.rendreTresor !== 1) throw new RangeError('parametres : rendreTresor vaut 0 ou 1');
   if (P.pasFaim !== 60 && P.pasFaim !== 30) throw new RangeError('parametres : pasFaim vaut 60 ou 30');

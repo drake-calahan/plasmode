@@ -1,6 +1,6 @@
 // PLASMODE v2 — les données des lieux de l'acte I et leur chargeur (cahier du jalon 2, § 4, § 4.1 à § 4.5 ; § 7.7, tâche 1 du
-// lot L ; J2-50). Décisions du directeur portées : 26 (b) (sansTache copié), 32 et 42 (a) (plafond de l'acte I dans les données
-// communes des lieux, P.plafondActeI à 15 par défaut), 47 (pioche, marquesOffertes, longueurCible10 copiés dans
+// lot L ; J2-50). Décisions du directeur portées : 26 (b) (sansTache copié), 32 et 42 (a) (plafond de l'acte I à 15 S ; il
+// était dans les données communes des lieux, P.plafondActeI ; décision 6 du J3 : la ligne PLAFONDS[1] de la table), 47 (pioche, marquesOffertes, longueurCible10 copiés dans
 // monde.etatJ2.lieu), 61 (actes recopiés, défaut ['devorer', 'epargner'] ; observateur configuré ; Traiter par une rivale
 // suit les actes du lieu ; 4 lignes de merci ; colonnes 0 à 5 du champ 29 écrites depuis le tableau de bord).
 // - J2-50 : au plus 3 notions jouables neuves par lieu (une quatrième est refusée) ; chaque notion neuve a sa phrase de
@@ -16,6 +16,7 @@ import { chargerLieu, verifierNotions } from '../src/logique/lieux/charger.js';
 import { avancer, matiere, empreinteMonde, instantane, restaurer, creerMonde } from '../src/logique/monde.js';
 import { notionOuverte, NOTIONS_J1, NOTIONS_J2 } from '../src/logique/commandes.js';
 import { MERCIS_MAX, etatMondeJ2, creerCorps, naitre, nouveauCoeur } from '../src/logique/corps.js';
+import { PLAFONDS, plafondCoeur } from '../src/logique/coeur.js';
 import { installerRegles } from '../src/logique/regles.js';
 import { JETONS_ACTE_I } from '../src/logique/intention.js';
 import { estSauvage } from '../src/logique/evolution/genome.js';
@@ -107,7 +108,10 @@ test('lieux : les quatre JSON sont faits d\'entiers, maille paire, numéros 0, 1
     assert.equal(d.largeur % 2, 0); assert.equal(d.hauteur % 2, 0);
     assert.deepEqual(d.gisements.map(g => g.numero), d.gisements.map((g, a) => a), `${nom} : numéros`);
     assert.equal(d.rang, rangLieu(nom), `${nom} : rang dans la campagne`);
-    assert.equal(d.acte, 1); assert.equal(d.goutte, 40); assert.equal(d.plafondActeI, 15, `${nom} : plafond de l'acte I (décisions 32 et 42 a)`);
+    // décision 6 du J3 : le plafond de l'acte I n'est plus une donnée du lieu (ancienne forme : d.plafondActeI === 15,
+    // décisions 32 et 42 a) ; c'est la ligne PLAFONDS[1] = [15, 0, 0] de la table, lue à l'acte du lieu
+    assert.equal(d.acte, 1); assert.equal(d.goutte, 40); assert.equal(d.plafondActeI, undefined, `${nom} : plus de plafondActeI (décision 6 du J3)`);
+    assert.deepEqual(PLAFONDS[d.acte], [15, 0, 0], `${nom} : plafond de l'acte I (décisions 32 et 42 a du J2, 6 du J3)`);
     assert.equal(d.pioche, nom === 'lampe', `${nom} : pioche`);
     assert.ok(Array.isArray(d.marquesOffertes));
     if (nom === 'eveil') { assert.deepEqual(d.marquesOffertes, []); continue; }
@@ -194,7 +198,8 @@ test('lieux : Premier contact charge Azur, organisme 2, souche 2, rivale, sa gou
   assert.equal(monde.gisement[57 * W + 92], r.gisementSous + 1, 'le gisement sous sa goutte (A0)');
   assert.equal(a.etat.jetons.length, JETONS_ACTE_I); assert.equal(JETONS_ACTE_I, r.jetons);
   assert.equal(a.humeur[0], 0); assert.ok(estSauvage(a.genome));
-  assert.equal(a.P.plafondActeI, 15); assert.equal(monde.organismes[1].P.plafondActeI, 15);
+  // ancienne forme (décision 6 du J3) : a.P.plafondActeI et monde.organismes[1].P.plafondActeI valaient 15
+  for (const o of [a, monde.organismes[1]]) { assert.equal('plafondActeI' in o.P, false); assert.equal(plafondCoeur(monde, o, 0), 15); }
   assert.equal(a.revele[57 * W + 92], 1, 'A0 révélé à Azur au chargement');
   assert.equal(monde.organismes[1].revele[57 * W + 92], 0, 'A0 caché au joueur');
   assert.ok(monde.evenements.some(e => e.type === 'gisementRevele' && e.tic === 0 && e.org === 2 && e.gisement === r.gisementSous + 1), 'gisementRevele d\'Azur au tic 0');
@@ -214,16 +219,17 @@ test('lieux : une rivale mal formée fait refuser le lieu (numéro, notion ferm�
   for (const [f, motif] of cas) { const d = lire('contact'); f(d.rivales[0]); assert.throws(() => chargerLieu(d, { graine: 1 }), motif); }
 });
 
-test('lieux : le plafond de l\'acte I vient des données du lieu (15 par défaut, 60 et 120 permis), pour chaque organisme', () => {
-  for (const v of [15, 60, 120]) {
-    const d = lire('contact'); d.plafondActeI = v;
-    const monde = chargerLieu(d, { graine: 1 });
-    assert.equal(monde.organismes[1].P.plafondActeI, v); assert.equal(monde.organismes[2].P.plafondActeI, v);
+// Refondu par la décision 6 du J3. Ancienne forme : « lieux : le plafond de l'acte I vient des données du lieu (15 par
+// défaut, 60 et 120 permis), pour chaque organisme » (plafondActeI 15, 60 ou 120 dans contact.json porté par les deux
+// organismes ; 15 sans le champ ; 30 refusé). Nouvelle forme : le plafond est la règle de l'acte, le même pour chaque
+// organisme ; un lieu qui porte encore le champ retiré est refusé, quelle que soit sa valeur.
+test('lieux : le plafond de l\'acte I est la règle de l\'acte (PLAFONDS[1], 15 S), pour chaque organisme ; un lieu qui porte encore plafondActeI est refusé (décision 6 du J3)', () => {
+  const monde = chargerLieu(lire('contact'), { graine: 1 });
+  for (const id of [1, 2]) for (let k = 0; k < 3; k++) assert.equal(plafondCoeur(monde, monde.organismes[id], k), PLAFONDS[1][k], `organisme ${id}, nutriment ${k}`);
+  for (const v of [15, 60, 120, 30]) {
+    const d = lire('detour'); d.plafondActeI = v;
+    assert.throws(() => chargerLieu(d, { graine: 1 }), /plafondActeI/, `plafondActeI ${v}`);
   }
-  const sans = lire('detour'); delete sans.plafondActeI;
-  assert.equal(chargerLieu(sans, { graine: 1 }).organismes[1].P.plafondActeI, 15);
-  const faux = lire('detour'); faux.plafondActeI = 30;
-  assert.throws(() => chargerLieu(faux, { graine: 1 }), /plafondActeI/);
 });
 
 test('lieux : La lampe, F6 numéro 6, 1 404 S, sansTache, aux distances du § 4.5 ; F1, F2, F4, F5 dans les bornes des décisions 25 et 28 ; F0 inchangé, F3 en (57, 80) (décision 84)', () => {

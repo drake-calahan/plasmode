@@ -19,6 +19,8 @@ import { etatPartie } from '../src/jeu/partie.js';
 const ARENE = fileURLToPath(new URL('../tools/arene.mjs', import.meta.url));
 const FOURCHE = fileURLToPath(new URL('../tools/fourche.mjs', import.meta.url));
 const lire = f => readFileSync(f, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l));
+// les empreintes refigées par la décision 58 du J3 des lignes de la nuit 1 que ce fichier rejoue
+const EMPREINTES_D58 = JSON.parse(readFileSync(new URL('./donnees/empreintes-d58.json', import.meta.url), 'utf8'));
 
 // les champs de toute ligne d'une partie de l'arène du J2 (§ 2.1)
 function formeLigne(L, { critere, lieu, graine }) {
@@ -255,7 +257,16 @@ test('arène J2 : des parties gagnées entières (Éveil, Scripté et expert ; P
     if (l.chronique) assert.equal(l.chronique.lieuGagne, l.ticGagne, `${quoi} : la chronique date la victoire`);
     const r = releve('n1-' + critere, critere, lieu, variante, graine);
     assert.ok(r, `${quoi} : relevé`);
+    // Refondu par la décision 58 du J3 (la clé plafondActeI sort de org.P, que l'empreinte hache). Ancienne forme : la
+    // ligne rejouée, hors temps, égale à la ligne des batteries de la nuit 1 du J2, empreinte comprise. Les relevés de la
+    // nuit 1 restent tels que la CI les a écrits (docs/v2/j2/batteries/, J2 fermé) ; l'empreinte refigée de ces trois
+    // lignes est dans tests/donnees/empreintes-d58.json, avec l'ancienne, qui doit être celle du relevé, et la nouvelle,
+    // que tools/plafond-empreintes.mjs --lignes prouve égale à l'ancienne empreinte sans la clé. Tout le reste de la ligne
+    // est comparé comme avant.
+    const refigee = EMPREINTES_D58.lignes.find(x => x.critere === critere && x.lieu === lieu && x.variante === variante && x.graine === graine);
+    assert.ok(refigee, `${quoi} : empreinte refigée (décision 58)`);
+    assert.equal(r.empreinte, refigee.ancienne, `${quoi} : l'ancienne empreinte est celle du relevé`);
     const { temps: _t1, ...sans } = l, { temps: _t2, ...attendu } = r;
-    assert.deepEqual(sans, attendu, `${quoi} : la ligne des batteries`);
+    assert.deepEqual(sans, { ...attendu, empreinte: refigee.nouvelle }, `${quoi} : la ligne des batteries`);
   }
 });

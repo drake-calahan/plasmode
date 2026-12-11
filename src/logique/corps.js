@@ -67,10 +67,13 @@ export function installerCorps(monde) {
 
   // les paramètres et l'état d'un organisme restauré sont refaits comme à la création, avec les valeurs lues :
   // parametres() pour les paramètres, un état neuf rempli clé par clé pour l'état (un champ à virgule qui vaut un entier
-  // dans l'instantané serait sinon rangé en entier : voir etatOrganisme)
+  // dans l'instantané serait sinon rangé en entier : voir etatOrganisme). Décision 58 du jalon 3 : la clé plafondActeI,
+  // retirée des paramètres, est ignorée à la relecture des sauvegardes du J1 et du J2 qui la portent encore (conteneurs
+  // de version 1 et 2, états creux de version 1 à 3) ; aucune sauvegarde écrite depuis ne la porte
   apresRestauration(monde, m => {
     for (let id = 1; id < m.organismes.length; id++) {
       const org = m.organismes[id];
+      if ('plafondActeI' in org.P) delete org.P.plafondActeI;
       org.P = parametres(org.P, m.K); m.travail.D0[id] = org.P.D0;
       org.etat = remplir(etatOrganisme(m.K), org.etat);
     }

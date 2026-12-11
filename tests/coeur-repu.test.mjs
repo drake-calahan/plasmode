@@ -17,7 +17,8 @@ import { creerPartie, avancerPartie, evenements, mondeDe } from '../src/jeu/part
 test('cœur repu : partie de référence, graines 1 à 5, plafond 15 S : la cellule d\'un cœur repu ne passe jamais sous pEmpreinte, et aucun cœur n\'est perdu pendant qu\'il est repu', () => {
   for (let graine = 1; graine <= 5; graine++) {
     const P = creerPartie({ scene: 'reference', joueur: true }, { graine, journal: [] }), m = mondeDe(P), org = m.organismes[1], K = m.K;
-    assert.equal(org.P.plafondActeI, 15, 'plafond du jeu');
+    // ancienne forme (décision 6 du J3) : org.P.plafondActeI === 15 ; le plafond du jeu est désormais la table, lue à l'acte
+    assert.equal(m.etat.acte, 1); assert.equal(plafondCoeur(m, org, 0), 15, 'plafond du jeu');
     const pI = org.P.pEmpreinte, repuAvant = new Map(), perdusRepus = [];
     const estRepu = H => { let r = 0; for (let k = 0; k < K; k++) r |= H.repu[k] === 1 ? 1 : 0; return r; };
     let secondesRepu = 0, sousPlancher = 0, mMin = Infinity, pertes = 0;

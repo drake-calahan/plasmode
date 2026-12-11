@@ -31,7 +31,8 @@
 //      recalages, J3-84, est écrit au lot L1).
 // Les quatre lieux de l'acte I sont livrés par le J2 (décision 93 du cahier du J2, J2-38 40 sur 40 au troisième contrôle
 // final), tant que leurs données n'ont pas changé depuis la tête de départ de j3 (b63cc08) : une refonte de La lampe par la
-// passe de conception (P0-2) les rouvre jusqu'à sa nouvelle mesure.
+// passe de conception (P0-2) les rouvre jusqu'à sa nouvelle mesure. Le retrait d'une clé de CLES_RETIREES (plafondActeI,
+// décision 58 : aucune partie ne change) n'est pas un changement de leurs données.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -172,7 +173,25 @@ export function verdictLieu(lieu, releves) {
 
 const git = (args, depot = RACINE) => spawnSync('git', args, { cwd: depot, encoding: 'utf8' });
 export const estAncetre = commit => git(['merge-base', '--is-ancestor', commit, 'HEAD']).status === 0;
-export const lieuAChange = (lieu, depuis) => git(['diff', '--quiet', depuis, 'HEAD', '--', `src/logique/lieux/${lieu}.json`]).status !== 0;
+/**
+ * Les clés que des décisions retirent des données des lieux sans changer aucune partie : leur retrait n'est pas un
+ * changement des données du lieu (la livraison tient). plafondActeI : décision 58 du J3 (J2-38 40 sur 40 aux mêmes tics,
+ * empreinte sans la clé égale partout, tools/plafond-empreintes.mjs).
+ */
+export const CLES_RETIREES = Object.freeze({ plafondActeI: 'décision 58 du J3' });
+/** Les données d'un lieu ont-elles changé entre les deux textes JSON ? Le retrait d'une clé de CLES_RETIREES n'en est pas un. */
+export function donneesLieuChangent(avant, apres) {
+  const a = JSON.parse(avant), b = JSON.parse(apres);
+  for (const cle of Object.keys(CLES_RETIREES)) if (a && typeof a === 'object' && cle in a && !(cle in b)) delete a[cle];
+  return JSON.stringify(a) !== JSON.stringify(b);
+}
+export const lieuAChange = (lieu, depuis) => {
+  const chemin = `src/logique/lieux/${lieu}.json`;
+  if (git(['diff', '--quiet', depuis, 'HEAD', '--', chemin]).status === 0) return false;
+  const avant = git(['show', `${depuis}:${chemin}`]), apres = git(['show', `HEAD:${chemin}`]);
+  if (avant.status !== 0 || apres.status !== 0) return true;
+  return donneesLieuChangent(avant.stdout, apres.stdout);
+};
 
 /** Les commits de base..tete, du plus ancien au plus récent : { hash, sujet, parents, fichiers }. */
 export function lireCommits({ base = BASE_J3, tete = 'HEAD', depot = RACINE } = {}) {

@@ -115,7 +115,10 @@ test('restaurerPartie : un état de versionEtat 1 (J1, Éveil) se relit ; les ch
   assert.equal(empreinteAvec(Q, accus(P)), empreintePartie(P), 'tic 600 : l\'état relu est celui de la partie rejouée, hors accusFlux');
   const ecart = (A, B) => A.map((a, i) => [a.depense - B[i].depense, a.prelevement - B[i].prelevement, a.tempsRepu - B[i].tempsRepu]);
   const ecart600 = ecart(accus(Q), accus(P));
-  assert.equal(empreintePartie(P), 1552108506, 'tic 600 : l\'empreinte du J1');
+  // refigé par la décision 58 du J3 : 1552108506 avant (la clé plafondActeI de la sauvegarde du J1 hachée), 427303872
+  // après (la clé ignorée à la relecture) ; la seule différence est la clé : l'empreinte de l'état relu par le code d'avant,
+  // la clé ôtée, vaut 427303872 (docs/v2/j3/lot-t1.md)
+  assert.equal(empreintePartie(P), 427303872, 'tic 600 : l\'empreinte du J1');
   const m = mondeDe(P), n = mondeDe(Q);
   const sansAccus = t => { const u = structuredClone(t); for (const o of u.organismes ?? []) if (o && o.etatJ2) delete o.etatJ2.accusFlux; return u; };
   assert.deepEqual(sansAccus(instantane(m)).etatJ2, sansAccus(instantane(n)).etatJ2, 'état neuf : valeurs de chargement');

@@ -617,7 +617,9 @@ tous les cœurs de `coeurs[]` : une composante du corps qui en porte un n'est pa
   Rien ne brûle au cœur : `cumul.gaspille` reste nul. `cumul.coeur` += q ; pour l'organisme, `prelevement` = Σ q / dt sur
   ses cœurs et `revenu` += (`prelevement` − `revenu`)·dt / `tauRevenu`, à chaque tic.
 - **Plafond** (`plafondCoeur(monde, org, k, c = 0)`) : il vient de l'acte du lieu, `monde.etat.acte`. Il vaut
-  [`plafondActeI`, 0, 0] à l'acte I (`plafondActeI` = 15 au jeu depuis la chronique recalée, arbitrage 2 du directeur sur la correction du lot A ; 60, la valeur d'avant, à laquelle J1-27 se juge ; 120 au repli « puits éteint »), [120, 60, 0] à l'acte II et
+  [15, 0, 0] à l'acte I (15 S depuis la chronique recalée, arbitrage 2 du directeur sur la correction du lot A ; décision 58
+  du jalon 3 : la ligne `PLAFONDS[1]` de la table est le seul plafond de l'acte I, le paramètre `plafondActeI` est retiré,
+  et le repli « puits éteint » à 120 avec lui ; J1-27, qui se juge à 60, pose `PLAFONDS[1][0]` = 60 le temps de sa partie), [120, 60, 0] à l'acte II et
   [200, 80, 45] à l'acte III et après ; [40, 20, 15] pour un cœur provisoire, à tout acte ; 0 pour un quatrième nutriment.
   Hors d'un lieu (acte 0 : les scènes du corps, ses essais et ses outils), le trésor n'a pas de plafond et les cœurs n'ont
   pas de Lobe gras. Décision 46 (jalon 2) : tant qu'une carte attend son expression (`etatJ2.expressionEnAttente`), le
@@ -652,8 +654,7 @@ tous les cœurs de `coeurs[]` : une composante du corps qui en porte un n'est pa
   comme avant. Sans cette règle, la boîte de J1-08 (référence sans joueur) finissait aux graines 2 à 5 avec un
   organisme d'une ou deux cellules, le cœur repu, 15 S gelés et la cellule tenue à m = 0,60 par le plancher : ni perdue,
   ni gagnée (docs/v2/j1/lot-a.md, § 15.2).
-- **Interrupteurs des replis** (cahier du jalon 1, § 2.4 ; éteints par défaut, sauf `retenueLobe`) : `plafondActeI`
-  (ci-dessus), `retenueLobe` (§ 3.3 ; 1 par défaut, en jeu comme dans les essais : J1-27 manque sans lui, arbitrage 5
+- **Interrupteurs des replis** (cahier du jalon 1, § 2.4 ; éteints par défaut, sauf `retenueLobe`) : `retenueLobe` (§ 3.3 ; 1 par défaut, en jeu comme dans les essais : J1-27 manque sans lui, arbitrage 5
   du directeur sur le lot 0a), `rendreTresor` et `pasFaim` (ci-dessous). Avec `rendreTresor` = 1, un cœur dont la faim vaut 3 ou
   plus (migration de faim, ci-dessous) rend à chaque tic, dans l'étape des cœurs, au stock mobile de sa cellule c une part
   de son trésor de chaque nutriment : q = min(trésor_k, (`phiCoeur`_k − φ_k(c))⁺·g·dt·C/(C + g·dt)), g = `prelevement`_k,
@@ -1200,7 +1201,7 @@ Valeurs par défaut de `org.P` (`parametres.js`) : à un nutriment, celles de la
 pour tous les nutriments, ou un tableau de K nombres) ; un nom inconnu ou une valeur invalide lève une exception (c'est
 une erreur de programmation, pas une commande). Contraintes : de 1 à 4 nutriments, `mu` multiple de 1/8 entre 0 et 3,
 `pasFaim` = 60 ou 30, `departExtrapole`, `coeurMorceau`, `delieGele`, `preconditionneur`, `retenueLobe` et
-`rendreTresor` = 0 ou 1, `plafondActeI` = 15, 60 ou 120, au moins un nutriment
+`rendreTresor` = 0 ou 1, au moins un nutriment
 dans la composition du tissu. Paramètres du monde (`creerMonde`) : `dt` (0,1 s), `nutriments` (K, 1 ; un entier de 1 à
 4, sinon `RangeError`, comme `parametres`), `graine` (1), `bruitLongueur` (0), `notions` (null : toutes, § 4). La colonne
 « Réglage » nomme le réglage de la commande `regler` qui change le paramètre (§ 4) ; les autres ne se règlent pas en partie.
@@ -1272,7 +1273,6 @@ Ce tableau est écrit par `node tools/modele.mjs --ecrire` à partir de `paramet
 | `delieGele` | 1 | - | 1 (règle du jeu, cahier du jalon 1, § 7.3, tâche 2) : les pointes d'un corps délié (sans cœur, tDelie ≥ 0) sont gelées, il ne pousse pas ; 0 : elles poussent comme les autres (option des essais seulement : l'exploration sans cible d'emergence.test.mjs juge le réseau du prototype, qui n'a pas de délié ; arbitrage 2 du directeur sur la correction 5 du lot A) | non |
 | `faimCoeur` | 0,05 | concentration | à chaque fin de pouls, la faim d'un cœur augmente de 1 si le surplus de sucre de sa cellule (phi − phiCoeur) est sous ce seuil, et revient à 0 sinon ; à 3 pouls de faim, il migre vers l'absorption (migration de faim) | non |
 | `tauRevenu` | 10 | s | lissage du revenu (prélèvement du cœur par seconde) | non |
-| `plafondActeI` | 15 | matière | plafond du trésor de sucre d'un cœur à l'acte I : 15 (chronique recalée, arbitrage 2 du directeur sur la correction du lot A : le cœur repu avant la victoire), 60 (valeur du cahier d'avant cet arbitrage, celle de J1-27) ou 120 (repli « puits éteint ») | non |
 | `retenueLobe` | 1 | - | 1 (par défaut : arbitrage 5 du lot 0a, J1-27) : une cellule du Lobe gras ne rend rien de sa réserve tant que le trésor de son cœur est à 0,9 de son plafond ou plus, sauf en famine (satisfaction sous sFaim) (repli « repu ») ; 0 : éteint | non |
 | `rendreTresor` | 0 | - | 1 : après 3 pouls de faim, le cœur rend au stock de sa cellule au plus prelevement × (phiCoeur − phi)⁺ par seconde de son trésor (repli « mort avec un trésor ») ; 0 : éteint | non |
 | `pasFaim` | 60 | tics | un pas de migration de faim tous les pasFaim tics : 60, un pas par pouls (tic ≡ 59 mod 60) ; 30, deux (tics ≡ 29 et ≡ 59 mod 60 : repli « cœur relié ») | non |
@@ -1411,8 +1411,8 @@ Paramètres : `cap` → `capacite`, `capV` → `capaciteVeine`, `K` → `demiSat
 `mPompe1`, `gCoeur` → `prelevement`, `phiC` → `phiCoeur`, `pCoeur` → `modulationCoeur`, `tauBary` → `tauBarycentre`,
 `tol` → `tolerance` (critère d'arrêt différent : § 9, 3), `maxIt` → `iterationsMax`, `extrap` → `departExtrapole`. Les
 autres gardent leur nom. Absents du prototype : `perte`, `poidsFlux`, `tauRevenu`, `coeurMorceau`, `delieGele`, `pasFaim`,
-`intentionsMax`, `porteeIntention`, `rayonCoupe`, `preconditionneur`, les interrupteurs des replis (`plafondActeI`,
-`retenueLobe`, `rendreTresor`), les options des règles et `bruitLongueur`.
+`intentionsMax`, `porteeIntention`, `rayonCoupe`, `preconditionneur`, les interrupteurs des replis (`retenueLobe`,
+`rendreTresor`), les options des règles et `bruitLongueur`.
 
 ## 11. Ce que le code garantit en plus des règles
 
@@ -1434,7 +1434,9 @@ autres gardent leur nom. Absents du prototype : `perte`, `poidsFlux`, `tauRevenu
   `restaurer` le remet après l'avoir vérifié en entier (type, longueur et valeurs de chaque champ, listes des organismes
   d'accord avec `proprio` et `pos`, cœurs de chaque organisme sur une cellule de la maille et trésors de K nombres finis
   positifs ou nuls), ou lève une erreur claire sans toucher au monde (les tableaux de travail et la géométrie des arêtes
-  se refont). `tests/determinisme.test.mjs` : un instantané passé par JSON brut continue la partie. Les champs déclarés du
+  se refont). La clé `plafondActeI`, retirée de `org.P` par la décision 58 du jalon 3, est ignorée à la relecture des
+  sauvegardes du J1 et du J2 qui la portent encore (tests/plafond.test.mjs : une sauvegarde du J1 et une du J2 rejouent
+  600 tics égaux). `tests/determinisme.test.mjs` : un instantané passé par JSON brut continue la partie. Les champs déclarés du
   jalon 1 (cahier, § 7.3, tâche 9) : `coeurs[]` (tous ses champs), les champs `corps`, `tDelie` et `droitProvisoire`, `baryPoids`, `baryX`,
   `baryY`, `bilan` { `cumul`, `cumulDelie`, `cumulPouls`, `ecart`, `arrondi` }, et les interrupteurs des replis dans
   `org.P`. Le harnais `harnaisInstantane` (tests/aides.mjs) : un instantané pris à chacun des 10 tics d'une seconde,

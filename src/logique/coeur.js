@@ -20,13 +20,13 @@ import { prixExpression } from './evolution/expression.js';
 // ---------------------------------------------------------------- trésor, Lobe gras, repu (cahier du jalon 1, § 7.3)
 
 /**
- * Plafond du trésor d'un cœur, par acte et par nutriment (S, P, M ; 0 au-delà) : [plafondActeI, 0, 0] à l'acte I (le
- * sucre : P.plafondActeI, 15 au jeu depuis la chronique recalée, 60 pour J1-27, 120 au repli « puits éteint » ; la ligne
- * de l'acte I de la table n'est pas lue), [120, 60, 0] à l'acte II, [200, 80, 45] à l'acte III
+ * Plafond du trésor d'un cœur, par acte et par nutriment (S, P, M ; 0 au-delà) : [15, 0, 0] à l'acte I (15 S depuis la
+ * chronique recalée, décisions 32 et 42 a du jalon 2 ; décisions 6 et 58 (voie a) du jalon 3 : la ligne de l'acte I de la table est le
+ * seul plafond de l'acte I, le paramètre plafondActeI est retiré), [120, 60, 0] à l'acte II, [200, 80, 45] à l'acte III
  * et après. L'acte vient du lieu (monde.etat.acte) ; hors d'un lieu (acte 0, les scènes des tests et des outils), le
  * trésor n'a pas de plafond (Infinity : le cœur n'est jamais repu).
  */
-export const PLAFONDS = [null, [60, 0, 0], [120, 60, 0], [200, 80, 45]];
+export const PLAFONDS = [null, [15, 0, 0], [120, 60, 0], [200, 80, 45]];
 /**
  * Cœur en détresse (arbitrage 1 du directeur sur la correction 3 du lot A, 07/12, 16 h 10 ; révisé par l'arbitrage 2 sur
  * la correction 4, 07/12, 17 h 35). La détresse est un état du cœur (H.detresse), avec une hystérésis : un cœur y entre
@@ -54,7 +54,7 @@ export function plafondCoeur(monde, org, k, c = 0) {
   if (acte < 1) return Infinity;
   if (k > 2) return 0;
   const H = org.etat.coeurs[c];
-  const base = H !== undefined && H.provisoire === 1 ? PLAFOND_PROVISOIRE[k] : acte === 1 ? (k === 0 ? org.P.plafondActeI : 0) : PLAFONDS[acte < 3 ? acte : 3][k];
+  const base = H !== undefined && H.provisoire === 1 ? PLAFOND_PROVISOIRE[k] : PLAFONDS[acte < 3 ? acte : 3][k];
   const J = org.etatJ2;
   if (c !== 0 || J === undefined || J.expressionEnAttente === null || J.expressionEnAttente === undefined) return base;
   const prix = prixExpression(acte);
