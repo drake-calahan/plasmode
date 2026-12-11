@@ -212,7 +212,9 @@ Scripts du bloc-notes de la session, non commis :
   `d91b/objectifs-proto.js`, `d91b/proto-detour*.txt` ;
 - les miens, dans `ccorr/` :
   - `proto-moi.mjs`, le prototype de l'auteur instrumenté ;
-  - `sonde-cran-moi.mjs`, avec le patch de la sonde reconstruite, posé dans une copie jetable ;
+  - `sonde-cran-moi.mjs`, la sonde reconstruite ;
+  - `poser-sondes.py`, qui pose dans deux copies jetables à 4ba0478 le compteur du prototype et le patch de la sonde
+    reconstruite (gardé, pour que la sonde se rejoue telle quelle) ;
   - les sorties `commandes.txt`, `diag-*.txt`, `alloc*-*.txt`, `proto-moi.txt` et `sonde-cran-moi.txt`.
 
 Toutes les autres commandes sont citées dans le texte.
