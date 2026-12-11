@@ -16,28 +16,34 @@ import { sceneJeu } from './aides-structures.mjs';
 // lexique.js), la table de renommage de [controles] (avec « Steiner » et « articulation », que le cahier du premier lieu
 // jouable refuse aussi, § 5.2) et les termes que le carnet n'emploie jamais. La liste est close : on ne retouche ni cette
 // copie ni lexique.js pour faire passer un texte. Un nom qui manque se signale au rapport du lot, et la conception tranche.
+// Décision 59 du J3 (§ 0.9 du cahier, 11/12 ; décision 24 et liste proposée docs/v2/j3/lexique-propose.md) : entrent
+// « Acte I » et « Acte II » (Écrans), « U » et « maturité » (Feuille du bas et carte de lecture), « germe », « site » et
+// « vocation » (Organes et tissus : un germe est un état d'un site, pas une structure du réseau), « Choisir » et « Refaire »
+// (Commandes et boutons), et les trois greffes du J3, « Arborescence », « Trésor gonflé » et « Symbiose » (Allèles ;
+// « Symbiose » au lieu de « Photosynthèse », trop proche de l'allèle « Phototrophe » qu'elle exclut). Chaque terme neuf
+// va à la fin de sa famille ; « Symbiose », déjà une fin de campagne, garde dans TERMES sa première famille.
 const ANNEXE = {
   'Structures': ['Tronc', 'Artère', 'Delta', 'Éventail', 'Étoile', 'Avancée', 'Boucle', 'Anneau', 'Fourche',
     'Empreinte', 'Veine en déclin', 'Pont', 'Charnière', 'Isthme', 'Fragment', 'Plexus', 'Bassin'],
   'Formes du corps': ['Filet', 'Archipel', 'Harpon', 'Bulbe'],
   'Organes et tissus': ['Citerne', 'Sphincter', 'Cœur relais', 'Cœur provisoire', 'Bouche', 'Jardin', 'Enclos', 'Œil',
     'Blindage', 'Siège', 'Glande', 'Sporange', 'Ganglion', 'Nerf', 'Cuirasse', 'Grenier', 'kyste', 'spore',
-    'Lobe gras'],
+    'Lobe gras', 'germe', 'site', 'vocation'],
   'Tableau de bord': ['Coût', 'Longueur', 'Détour', 'Fragilité', 'Maillage', 'Dépendance au cœur'],
   'Commandes et boutons': ['Appel', 'Appel de route', 'Morsure', 'Nourrir d\'abord', 'Lever', 'Poussée', 'Trancher',
     'Lame', 'Rétracter', 'Vouer', 'Fermer', 'Ouvrir', 'Enkyster', 'Déplacer le cœur', 'Traiter', 'Troc', 'Accepter',
     'Semer', 'Réflexe', 'SI', 'ALORS', 'Écrire', 'Route', 'Charger', 'Décharger', 'Corps actif', 'Échelle',
     'Exprimer', 'Ambition', 'Remplacer', 'Confirmer', 'Passer', 'Pouls', 'Temps', 'Lentille', 'Lire', 'Commencer',
-    'Continuer', 'Rejouer'],
+    'Continuer', 'Rejouer', 'Choisir', 'Refaire'],
   'Actes propres à un lieu': ['Dévorer', 'Épargner', 'Tribut', 'Pacte', 'Fusionner', 'Amputation', 'Prise',
     'Détourner une piste', 'Partage'],
   'Lentilles': ['Flux', 'Solidité', 'Besoins', 'Traces', 'Signaux'],
   'Bandeau, feuille du bilan et états du cœur': ['Revenu', 'Entretien', 'Pertes', 'Échanges', 'Surplus', 'Trésor',
     'jetons', 'Cœur repu', 'Cœur affamé', 'Délié', 'Objectif', 'écart', 'arrondi'],
   'Feuille du bas et carte de lecture': ['Vu', 'Pourquoi', 'Décision', 'Branche', 'biomasse', 'concentration',
-    'Stock', 'calibre', 'débit', 'reste'],
+    'Stock', 'calibre', 'débit', 'reste', 'U', 'maturité'],
   'Écrans': ['carte de titre', 'carte de fin', 'planche datée', 'carte de lecture', 'pioche', 'carnet', 'Jour',
-    'aparté', 'conseil', 'puce', 'épingle', 'ruban', 'loupe', 'feuille'],
+    'aparté', 'conseil', 'puce', 'épingle', 'ruban', 'loupe', 'feuille', 'Acte I', 'Acte II'],
   'Crans et réglages': ['Calme', 'Franc', 'Fort', 'Curiosité', 'Curiosité 0', 'Curiosité 1', 'Curiosité 2', 'Garde',
     'Garde Forte', 'Garde Moyenne', 'Garde Faible', 'Forte', 'Moyenne', 'Faible', 'Retenue', 'Retenue Cueillir',
     'Retenue Récolter', 'Retenue Piller', 'Cueillir', 'Récolter', 'Piller', 'Phase des relais'],
@@ -59,7 +65,7 @@ const ANNEXE = {
   'Allèles': ['Maillée', 'Fidèle', 'Tranchante', 'Tachycarde', 'Bradycarde', 'Arythmie', 'Filamenteuse', 'Nappe',
     'Éclaireuse', 'Chitineuse', 'Mucilage', 'Pigmentée', 'Fermentation', 'Phototrophe', 'Charognard',
     'Empreintes longues', 'Horloge interne', 'Accoutumance vive', 'Myéline', 'Réflexe médullaire', 'Quorum',
-    'Anastomose', 'Sporulation aisée', 'Autotomie'],
+    'Anastomose', 'Sporulation aisée', 'Autotomie', 'Arborescence', 'Trésor gonflé', 'Symbiose'],
   'Héritages': ['Graine riche', 'Provision', 'Souvenir du sel', 'Greffe', 'Jeton'],
   'Modes': ['Campagne', 'Boîte du jour', 'Lignée', 'Culture libre', 'Protocoles du laborantin'],
   'Archétypes': ['Prédateur', 'Bâtisseur', 'Symbiote', 'Sobre'],
@@ -125,6 +131,17 @@ test('lexique : la liste close de l\'annexe, famille par famille et terme par te
   assert.deepEqual(TERMES, [...new Set(Object.values(ANNEXE).flat())], 'TERMES : chaque terme une fois, dans l\'ordre de sa première famille');
   for (const ancien of ['Muer', 'Morceau', 'Épargne', 'Échange', 'Steiner', 'articulation', 'Front', 'Réserve', 'Souche'])
     assert.ok(!TERMES.includes(ancien), `ancien nom absent : ${ancien}`);
+});
+
+test('décision 59 du J3 : les termes arrêtés sont dans leur famille, et aucun terme sans emploi n\'entre (Photosynthèse, Lenteur, Essaimage, Paroi commune, Canalisation)', () => {
+  const dans = { 'Écrans': ['Acte I', 'Acte II'], 'Feuille du bas et carte de lecture': ['U', 'maturité'],
+    'Organes et tissus': ['germe', 'site', 'vocation'], 'Commandes et boutons': ['Choisir', 'Refaire'],
+    'Allèles': ['Arborescence', 'Trésor gonflé', 'Symbiose'] };
+  for (const [famille, termes] of Object.entries(dans)) for (const t of termes) assert.ok(LEXIQUE[famille].includes(t), `${t} dans ${famille}`);
+  for (const t of ['germe', 'site', 'vocation', 'maturité']) assert.ok(!LEXIQUE.Structures.includes(t), `${t} n'est pas une structure du réseau`);
+  for (const t of ['Photosynthèse', 'Lenteur', 'Essaimage', 'Paroi commune', 'Canalisation', 'Prendre']) assert.ok(!TERMES.includes(t), `${t} n'entre pas (décision 59)`);
+  // « site » et « vocation » entrent au lexique et restent interdits à la voix du carnet
+  for (const t of ['site', 'vocation']) assert.ok(INTERDITS_CARNET.includes(t));
 });
 
 test('lexique : la table de renommage et les termes interdits au carnet, tels que la conception les écrit', () => {
