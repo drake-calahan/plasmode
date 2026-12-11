@@ -104,7 +104,7 @@ test('décision 63 (a) et (c) : F6 en (46, 64), le reste inchangé ; l\'objectif
   const d = lire('lampe'), f6 = d.gisements.find(g => g.numero === 6);
   assert.deepEqual([f6.x, f6.y, f6.rayon, f6.parCellule, f6.richesse10, f6.odorat, f6.sansTache], [46, 64, 2, 108, 20, 6, true]);
   assert.deepEqual(d.objectif, { type: 'tenir', gisement: 3, apres: 4320, toucher: 6 });
-  assert.deepEqual([d.observateur.genre, d.observateur.lampe.forme, d.observateur.lampe.gisement, d.observateur.lampe.rayon, d.observateur.lampe.duree, d.fin, d.curiositeDepart],
+  assert.deepEqual([d.observateur.type, d.observateur.lampe.forme, d.observateur.lampe.gisement, d.observateur.lampe.rayon, d.observateur.lampe.duree, d.fin, d.curiositeDepart],
     ['laborantin', 'gisement', 3, 4, 720, 7200, 1], 'observateur, lampe, fin et Curiosité de départ inchangés');
   for (const l of ['eveil', 'detour', 'contact', 'lampe']) {
     assert.equal(lire(l).succession, true, l);
@@ -166,7 +166,11 @@ function couvrirF3(t) {
   for (let x = 9; x <= 48; x++) if (!t.monde.proprio[t.ix(x, 10)]) naitre(t.monde, t.a, t.ix(x, 10), 1);
   for (let y = 8; y <= 12; y++) for (let x = 48; x <= 52; x++) { const i = t.ix(x, y); if (!t.monde.proprio[i]) naitre(t.monde, t.a, i, 1); }
 }
-function cordonF6(t) { for (let y = 3; y <= 9; y++) if (!t.monde.proprio[t.ix(20, y)]) naitre(t.monde, t.a, t.ix(20, y), 1); }
+// le cordon du corps au garde-manger : la rangée y = 9 de x = 9 à 19, puis x = 20 de y = 9 à 3
+function cordonF6(t) {
+  for (let x = 9; x <= 19; x++) if (!t.monde.proprio[t.ix(x, 9)]) naitre(t.monde, t.a, t.ix(x, 9), 1);
+  for (let y = 3; y <= 9; y++) if (!t.monde.proprio[t.ix(20, y)]) naitre(t.monde, t.a, t.ix(20, y), 1);
+}
 
 test('décision 63 (c) : tenir avec toucher — le flocon tenu ne gagne pas tant que le garde-manger n\'a pas été touché par une cellule reliée à un cœur non provisoire ; touché, le fait reste, et la victoire vient à l\'évaluation où les deux tiennent', () => {
   const t = sceneToucher();
@@ -305,11 +309,14 @@ test('décision 63 (d) : le garde-manger — de la première annonce à l\'extin
   // non épinglé, moins de 600 tics après son Appel : rien ; 600 tics après : rappelé
   const m2 = garde();
   decider(m2, { tic: 1859, epingles: [att], gisements: [f6], jetons: { libres: 1 }, j2: { annonces: BRULE } });
-  assert.deepEqual(decider(m2, { tic: 2399, epingles: [att], gisements: [f6], jetons: { libres: 1 }, j2: { annonces: BRULE } }), []);
-  assert.deepEqual(decider(m2, { tic: 2459, epingles: [att], gisements: [f6], jetons: { libres: 1 }, j2: { annonces: BRULE } }), [appel(16, 58, 'gisement')]);
+  // (l'Appel de 1 859 posé ailleurs, épingle 10 : sa disparition serait une atteinte, et l'étape 2 jouerait)
+  const posee = { numero: 10, x: 50, y: 10, type: 2 };
+  assert.deepEqual(decider(m2, { tic: 2399, epingles: [att, posee], gisements: [f6], jetons: { libres: 1 }, j2: { annonces: BRULE } }), []);
+  assert.deepEqual(decider(m2, { tic: 2459, epingles: [att, posee], gisements: [f6], jetons: { libres: 1 }, j2: { annonces: BRULE } }), [appel(16, 58, 'gisement')]);
   // avant l'annonce (pas de point d'attente) : rien
   const m0 = creerMemoireLampe(); decider(m0, { tic: 0, taches: TACHES_L });
-  assert.deepEqual(decider(m0, { tic: 1739, epingles: [att], gisements: [f6], jetons: { libres: 1 } }), []);
+  // (les deux Appels du tic 0 posés : épingles 9 et 10, aucune atteinte, l'étape 2 ne joue pas)
+  assert.deepEqual(decider(m0, { tic: 1739, epingles: [att, { numero: 10, x: 50, y: 10, type: 2 }], gisements: [f6], jetons: { libres: 1 } }), []);
 });
 
 test('décision 63 (d) : sans jeton libre, le garde-manger rappelle l\'épingle la plus ancienne qui n\'est pas au point d\'attente (sinon il attend) ; il continue après l\'extinction tant qu\'aucun gisement qu\'il a appelé n\'est vu tenu, et s\'arrête au premier ; sans parade, rien', () => {

@@ -129,7 +129,8 @@ test('lieux : les quatre JSON sont faits d\'entiers, maille paire, numéros 0, 1
   assert.deepEqual(lire('detour').objectif, { type: 'relie', gisement: 3, prelevements: [3599, 5399], duree: 900, une: true });
   assert.deepEqual(lire('contact').objectif, { type: 'rivale', souche: 2, breche: { x0: 78, y0: 56, x1: 82, y1: 57 } }); // décision 79 (a) : 2 cellules
   // refondé (décision 88 c) : avant, { type: 'tenir', gisement: 3 } ; désormais gagné seulement après la première lampe
-  assert.deepEqual(lire('lampe').objectif, { type: 'tenir', gisement: 3, apres: 4320 });
+  // refondé (décision 63 c du J3) : avant, { type: 'tenir', gisement: 3, apres: 4320 } ; le garde-manger F6 à toucher
+  assert.deepEqual(lire('lampe').objectif, { type: 'tenir', gisement: 3, apres: 4320, toucher: 6 });
   assert.equal(lire('detour').vigilanceDepart, 0); assert.equal(lire('lampe').vigilanceDepart, 8);
 });
 

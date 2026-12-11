@@ -436,9 +436,13 @@ test('J2-15 : branche restaurée au tic d\'application, sans intervention, même
 // l'étape 4 se joue désormais à la première annonce de lampe (tic 1 799) et le Scripté part vers F3. L'essai retire la
 // lampe de la partie (vigilanceDepart 0 : aucune annonce avant 4 400), le Scripté joue alors comme avant (F6 révélé à
 // 3 186, tenu à 4 399).
+// Refondé de nouveau à la décision 63 (a) du J3 : la forme d'avant (« V.jouerLampe({ graine: 6, variante: 'complet', duree:
+// 4400, lieu: l }) ») jouait F6 à la place de départ, alors (10, 43) ; elle est désormais (46, 64), où le Scripté ne le
+// tient pas avant 4 400. L'essai joue F6 à la place du J2 (V.PLACE_J2, donnees.place) : révélé à 3 024 par une
+// exploratrice élue à 13,8 cellules (décision 63 b), tenu à 4 399. La propriété vérifiée ne change pas.
 test('partie jouée : F6 révélé au joueur au tic de son gisementRevele (numéro 6 du lieu), avant d\'être tenu (graine 6, F3 en (57, 100), sans lampe)', () => {
   const l = V.lieuLampe(); l.gisements[3].y = 100; l.vigilanceDepart = 0;
-  const a = V.jouerLampe({ graine: 6, variante: 'complet', duree: 4400, lieu: l });
+  const a = V.jouerLampe({ graine: 6, variante: 'complet', duree: 4400, lieu: l, donnees: { ...V.DONNEES_BASE, place: [...V.PLACE_J2] } });
   assert.ok(a.f6.ticTenu >= 0, `F6 tenu (${a.f6.ticTenu})`);
   assert.ok(a.f6.ticRevele >= 0 && a.f6.ticRevele <= a.f6.ticTenu, `révélé (${a.f6.ticRevele}) avant d'être tenu (${a.f6.ticTenu})`);
   assert.ok(a.exploratrices.auReveil === null || a.exploratrices.auReveil.tic === a.f6.ticRevele);
