@@ -140,6 +140,9 @@ test('J3-110, décision 62 (d) : le compte de J2-38 de la relivraison est recomp
   assert.match(refus({ 'r-eveil.jsonl': dix('eveil', 1450, { 2: null }) }, 'eveil'), /9 sur 10/);
   assert.match(refus({ 'r-lampe.jsonl': dix('lampe', 4550).slice(0, 9) }, 'lampe'), /graines 1 à 10 une fois chacune/);
   assert.match(refus({ 'r-lampe.jsonl': [...dix('lampe', 4550), ligne('lampe', 5, 4550)] }, 'lampe'), /graines 1 à 10 une fois chacune/);
+  // (ajouté par T3, mineur n1 de contre-t2-b.md : dix lignes, la graine 5 doublée et la 10 absente ; la mutation qui ôte
+  // `vues.size === 10` de recompterJ238 survivait)
+  assert.match(refus({ 'r-lampe.jsonl': [...dix('lampe', 4550).slice(0, 9), ligne('lampe', 5, 4550)] }, 'lampe'), /graines 1 à 10 une fois chacune/);
   assert.match(refus({ 'r-lampe.jsonl': [] }, 'lampe'), /graines 1 à 10 une fois chacune/);
 });
 
