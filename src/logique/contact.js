@@ -199,7 +199,7 @@ export function etapeContacts(monde) {
   for (let c = 0; c < nL; c++) {
     const j = liste[c], dm = cDm[j]; if (!(dm > 0)) continue;
     const P = O[proprio[j]].P, r = dm / m[j];
-    for (let k = 0; k < K; k++) cQ[k][j] = r * (P.composition[k] * m[j] + (P.capacite[k] * m[j] + P.capaciteVeine[k] * vol[j]) * monde.phi[k][j] + monde.provision[k][j]);
+    for (let k = 0; k < K; k++) cQ[k][j] = r * (P.composition[k] * m[j] + monde.mtEcart[k][j] + (P.capacite[k] * m[j] + P.capaciteVeine[k] * vol[j]) * monde.phi[k][j] + monde.provision[k][j]);
   }
   // retraits : le tissu, le stock mobile (la concentration suit la capacité), la réserve ; la moitié au sol
   for (let c = 0; c < nL; c++) {
@@ -210,6 +210,7 @@ export function etapeContacts(monde) {
       const stock = Cav * monde.phi[k][j] * (1 - r);
       monde.phi[k][j] = Cap > 0 ? stock / Cap : 0;
       monde.provision[k][j] *= 1 - r;
+      monde.mtEcart[k][j] *= 1 - r;   // (mt perd la part Δm/m, J3-02 : l'écart aussi)
       // (une cellule qui perd tout : r = 1, son stock mobile s'annule avec sa capacité)
       const Q = cQ[k][j], moitie = 0.5 * Q;
       monde.appels.solDe(monde, j, k, moitie, 2);

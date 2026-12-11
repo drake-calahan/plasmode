@@ -100,7 +100,7 @@ export const PAR_NUTRIMENT = {
   demiSaturation: [0.2, 0.2, 'concentration', 'demi-saturation de la consommation (Michaelis-Menten linéarisé)'],
   entretien: [0.01, 0, 'matière/(biomasse·s)', 'entretien du tissu : brûle ce nutriment (0 : le nutriment n\'entretient pas)'],
   entretienVeine: [0.001, 0, 'matière/(volume·s)', 'entretien des veines (× volume de veine)'],
-  composition: [1.5, 0.5, 'matière/biomasse', 'matière de ce nutriment dans une unité de biomasse (construire en exige toutes les parts)'],
+  composition: [1.5, 0, 'matière/biomasse', 'matière de ce nutriment dans une unité de biomasse du tissu ordinaire (construire en exige toutes les parts ; J3-02, Divergence D-1 : [1,5 ; 0], le P n\'est que dans les organes et la cuirasse, COMPOSITIONS)'],
   prelevement: [8, 8, 'conductance', 'appétit du cœur (gCoeur) : il prend prelevement × (1 + modulationCoeur × onde du pouls sur sa cellule) × (phi − phiCoeur) par seconde, chaque nutriment pour lui-même, sauf quand il est repu de ce nutriment ; son trésor se remplit jusqu\'au plafond de l\'acte, le reste va aux réserves de son Lobe gras'],
   phiCoeur: [0.6, 0.6, 'concentration', 'le cœur ne prend que le surplus au-dessus de cette concentration'],
   perte: [0, 0.0174, '1/s', 'périssable : part du stock mobile, de la réserve, du chantier et du trésor qui périt par seconde, jamais du tissu (J3-01 : 0 pour S, 0,0174 pour P, soit 9,9 % par pouls de 60 tics ; 0 pour M, k = 2 : PERTE_PAR_K)'],
@@ -115,6 +115,36 @@ export const PAR_NUTRIMENT = {
  * tauxPerte), posé par la règle qui l'installe.
  */
 export const PERTE_PAR_K = Object.freeze([0, 0.0174, 0, 0]);
+
+/**
+ * Les types de tissu de l'acte II (cahier du jalon 3, partie 1 § 2.2 ; J3-02 ; champ typeTissu, Divergence D-2 : le champ
+ * `tissu` garde la vocation, 0 ordinaire et 1 cœur) : leur code est leur rang dans TYPES_TISSU.
+ */
+export const TYPES_TISSU = Object.freeze(['ordinaire', 'organe', 'cuirasse', 'blinde', 'kyste', 'grenier', 'gaine']);
+
+/**
+ * COMPOSITIONS[type][k] : la matière du nutriment k (S, P, M) dans une unité de biomasse de chaque type (partie 1 § 2.2,
+ * modèle formel § 2). Le kyste garde son mt (il ne paie ni ne rend : J3-03) ; sa ligne est celle de l'ordinaire.
+ * Choix (lot C1) : un organisme construit le type t à P.composition[k] + COMPOSITIONS[t][k] − COMPOSITIONS[0][k] (le
+ * surcoût du type sur l'ordinaire, compType de tissu.js) : la table de la conception quand P.composition est celle de
+ * l'ordinaire ([1,5 ; 0 ; 0]) ; un allèle de composition (Chitineuse, partie 3) déplace tous les types de son écart.
+ */
+export const COMPOSITIONS = Object.freeze([
+  Object.freeze([1.5, 0, 0]), Object.freeze([1.5, 0.5, 0]), Object.freeze([1.5, 1, 0]), Object.freeze([1.5, 0, 0.25]),
+  Object.freeze([1.5, 0, 0]), Object.freeze([1.5, 0, 0]), Object.freeze([1.5, 0, 0]),
+]);
+
+/**
+ * ENTRETIEN_TYPE[type][k] : l'entretien propre du type, en matière du nutriment k par seconde et par unité de biomasse
+ * (partie 1 § 2.2 ; u0_P = 0,010 de l'organe, modèle formel § 6), en plus de celui de l'organisme (P.entretien[k]).
+ */
+export const ENTRETIEN_TYPE = Object.freeze([
+  Object.freeze([0, 0, 0]), Object.freeze([0, 0.010, 0]), Object.freeze([0, 0, 0]), Object.freeze([0, 0, 0]),
+  Object.freeze([0, 0, 0]), Object.freeze([0, 0, 0]), Object.freeze([0, 0, 0]),
+]);
+
+/** L'entretien propre du type `type` en nutriment k (0 au-delà de M). */
+export function entretienType(type, k) { const e = ENTRETIEN_TYPE[type]; return e !== undefined && k < e.length ? e[k] : 0; }
 export const PERISSABLE = Object.freeze({ perteCiterne: 0.0085, perteAntibiotique: 0.052 });
 
 /**

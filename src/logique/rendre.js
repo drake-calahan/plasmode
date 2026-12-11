@@ -135,9 +135,11 @@ export function fonteRendre(monde) {
     // branche rendue, souvent tardive, n'emprunte ainsi aucun chemin que la version optimisée n'a jamais vu)
     for (let a = 0; a < n; a++) {
       const i = liste[a], ri = rendue[i];
-      const mAvant = m[i], dm = mAvant * k0 * ri, mi = mAvant - dm, delie = tDelie[i] >= 0;
+      const mAvant = m[i], dm = mAvant * k0 * ri, mi = mAvant - dm, delie = tDelie[i] >= 0, f = k0 * ri;
       for (let k = 0; k < K; k++) {
-        const q = P.composition[k] * dm, r = recy * q, br = q - r;
+        // (mt perd la part Δm/m = k0·ri, J3-02 : composition·Δm plus la même part de l'écart)
+        const ek = monde.mtEcart[k], e = ek[i], qe = e * f; ek[i] = e - qe;
+        const q = P.composition[k] * dm + qe, r = recy * q, br = q - r;
         monde.provision[k][i] += r; bo[base + k] += br; cu.recycle[k] += r; cu.pertes[k] += br; cu.pertesDelie[k] += delie ? br : 0;
       }
       m[i] = mi;
@@ -184,7 +186,8 @@ export function apercuRendre(monde, o, structure, sortie) {
   if (s === null || porteCoeur(monde, org, s)) return false;
   const n = marquerBranche(monde, org, s), marque = monde.travail.rendre.marque, liste = org.liste, c0 = org.P.composition[0];
   let M = 0;
-  for (let a = 0; a < org.n; a++) { const i = liste[a]; if (dansBranche(marque[i]) === 1) M += c0 * monde.m[i]; }
+  const e0 = monde.mtEcart[0];
+  for (let a = 0; a < org.n; a++) { const i = liste[a]; if (dansBranche(marque[i]) === 1) M += c0 * monde.m[i] + e0[i]; }
   effacer(monde, org);
   // Rétracter rend en 3 pouls 0,8 × (1 − e^−3) (τM = 6 s) ; laissée, la branche se résorbe en 180 tics de
   // 0,6 × (1 − e^(−18/tauTissu)) (le tissu suit sa cible en tauTissu : décision 54, ≈ 0,50 à 10 s)

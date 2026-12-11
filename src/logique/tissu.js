@@ -9,11 +9,19 @@
 // garde au moins sa cible d'empreinte, la biomasse visée d'une empreinte pleine (pEmpreinte), même quand le flux qui
 // l'entretenait (le prélèvement, puis ses veines et leur empreinte) s'est éteint.
 // L'épaississement (vers la cible) se fait dans transport.js, avec la matière des chantiers.
+// La matière de tissu par cellule (J3-02, cahier du jalon 3, partie 1 § 2.2) : mt[k][i] = composition[k]·m[i] +
+// mtEcart[k][i], où composition est celle de l'ordinaire de l'organisme (org.P.composition) et mtEcart l'écart du tissu de
+// la cellule à un tissu ordinaire de même biomasse (0 pour une cellule ordinaire : un organe de m = 1 a mtEcart = 0,5 en P).
+// Toute perte de biomasse Δm (résorption, autodigestion, fonte de Rendre, morsure) rend composition·Δm plus la part Δm/m
+// de l'écart, et l'écart garde la part (m − Δm)/m : chaque mt[k] perd exactement Δm/m. Choix (lot C1) : l'écart est
+// stocké, et non mt lui-même, pour qu'une cellule ordinaire calcule bit pour bit ce qu'elle calculait au J2 (à K = 1, et
+// dans les journaux enregistrés, aucun mtEcart n'est jamais écrit : le champ, déclaré j2, reste neutre).
 
 import { ordre } from './monde.js';
 import { estNeutre, modeJeu } from './appels.js';
 import { verserBrule } from './corps.js';
 import { PC, PC_TAILLE } from './evolution/alleles.js';
+import { COMPOSITIONS, entretienType } from './parametres.js';
 
 // le jeu de paramètres d'une cellule pendant une onde d'expression (décision 45 ; appels.js, modeJeu), rempli puis lu
 // dans le même tic
@@ -31,6 +39,34 @@ export function perteCellule(monde, k, i) {
 }
 
 /**
+ * comp_k(type) de l'organisme de paramètres P : P.composition[k] (l'ordinaire de l'organisme) plus le surcoût du type sur
+ * l'ordinaire dans la table COMPOSITIONS (parametres.js ; J3-02). Un type inconnu, ou k au-delà de M, n'a pas de surcoût.
+ */
+export function compType(P, type, k) {
+  const c = COMPOSITIONS[type];
+  return c !== undefined && k < c.length ? P.composition[k] + (c[k] - COMPOSITIONS[0][k]) : P.composition[k];
+}
+
+/** mt[k][i], la matière du nutriment k dans le tissu de la cellule vivante i (J3-02) : composition·m + mtEcart. */
+export function matiereTissu(monde, k, i) {
+  return monde.organismes[monde.proprio[i]].P.composition[k] * monde.m[i] + monde.mtEcart[k][i];
+}
+
+/**
+ * Pose le type `type` à la cellule vivante i sans paiement : son mt devient comp(type)·m (un kyste garde son mt). Pour
+ * les essais, les scènes et les chargements ; le changement de type du jeu est payé au chantier (J3-03). Rend false, sans
+ * rien changer, pour une cellule morte ou un type inconnu.
+ */
+export function poserTypeTissu(monde, i, type) {
+  const id = monde.proprio[i];
+  if (id === 0 || !(Number.isInteger(type) && type >= 0 && type < COMPOSITIONS.length)) return false;
+  const P = monde.organismes[id].P, mi = monde.m[i];
+  if (type !== 4) for (let k = 0; k < monde.K; k++) monde.mtEcart[k][i] = (compType(P, type, k) - P.composition[k]) * mi;
+  monde.typeTissu[i] = type;
+  return true;
+}
+
+/**
  * Étape du tic : biomasse visée, résorption, autodigestion ; la concentration suit la capacité. Ce que chaque organisme a
  * brûlé est versé au compte du monde par numéro croissant (l'ordre de service ne change rien : corps.js, verserBrule).
  */
@@ -45,7 +81,7 @@ export function ajusterTissu(monde) {
 function tissuOrganisme(monde, org) {
   const n = org.n; if (n === 0) return;
   const P = org.P, dt = monde.dt, K = monde.K, liste = org.liste, cu = org.etat.cumul;
-  const { m, cible, usage, sat, vol, gisement, tDelie, rendue } = monde, T = monde.travail, sup = T.sup, dmx = T.dmx, imx = T.imx;
+  const { m, cible, usage, sat, vol, gisement, tDelie, rendue, typeTissu } = monde, ecart = monde.mtEcart, T = monde.travail, sup = T.sup, dmx = T.dmx, imx = T.imx;
   const bo = T.bruleOrg, base = org.id * K;   // le brûlé de l'organisme (versé à monde.brule par ajusterTissu)
   const kM = dt / P.tauTissu, use0 = P.usage0, useH = P.usageDemi, kGa = P.kGaine, qGa = P.qGaine;
   const pV = P.pVeine, Dprot = P.Dprotege, DprotH = P.DprotegeDemi, pI = P.pEmpreinte, mAlim = P.mNourrie;
@@ -84,18 +120,22 @@ function tissuOrganisme(monde, org) {
     cible[i] = ri === 0 ? t : 0;
     if ((t < mi) & (ri === 0)) {
       // (point d'appel facteurEntretien du J2 : attrition du territoire, lampe ; appelé seulement s'il n'est pas neutre)
-      const dm = facteur !== null ? (mi - t) * kM * facteur(monde, i) : (mi - t) * kM; mi -= dm;
+      const dm = facteur !== null ? (mi - t) * kM * facteur(monde, i) : (mi - t) * kM, f = dm / mi; mi -= dm;
       for (let k = 0; k < K; k++) {
-        const q = P.composition[k] * dm, r = recy * q, br = q - r;
+        // (mt perd la part Δm/m : composition·Δm, plus la même part de l'écart, J3-02 ; écart nul : composition·Δm + 0)
+        const ek = ecart[k], e = ek[i], qe = e * f; ek[i] = e - qe;
+        const q = P.composition[k] * dm + qe, r = recy * q, br = q - r;
         monde.provision[k][i] += r; bo[base + k] += br; cu.recycle[k] += r; cu.pertes[k] += br; cu.pertesDelie[k] += delie ? br : 0;
       }
     }
     // autodigestion, calculée pour toutes les cellules (dm = 0 si la cellule est bien entretenue) : une branche que rien
     // n'a encore parcourue quand la fonction est optimisée la désoptimise à la première famine (consigne 10 c)
-    const f = 1 - sat[i] / sLow, dm = kFaim * (f > 0 ? f : 0) * mi; mi -= dm;
+    const f = 1 - sat[i] / sLow, dm = kFaim * (f > 0 ? f : 0) * mi, fd = mi > 0 ? dm / mi : 0, ty = typeTissu[i]; mi -= dm;
     for (let k = 0; k < K; k++) {
-      const q = P.composition[k] * dm;
-      const manque = (k === 0 ? entretient0 : (P.entretien[k] > 0) | (P.entretienVeine[k] > 0)) & (T.sK[k][i] < sLow);
+      const ek = ecart[k], e = ek[i], qe = e * fd; ek[i] = e - qe;
+      const q = P.composition[k] * dm + qe;
+      // (le nutriment manque s'il entretient le tissu de l'organisme, ou celui du type de la cellule : le P d'un organe)
+      const manque = (k === 0 ? entretient0 : (P.entretien[k] > 0) | (P.entretienVeine[k] > 0) | (entretienType(ty, k) > 0)) & (T.sK[k][i] < sLow);
       const qb = manque ? q : 0;
       bo[base + k] += qb; cu.faim[k] += qb; monde.provision[k][i] += q - qb; cu.pertesDelie[k] += delie ? qb : 0;
     }

@@ -193,11 +193,12 @@ export const GISEMENTS2 = [
 
 /**
  * Un organisme et deux nutriments : une boîte de 140 × 70, les gisements de sucre (nutriment 0) à l'ouest, ceux du
- * second nutriment (nutriment 1) à l'est (le plus proche à 29 cellules du corps de départ, les autres de 55 à 85). Le
- * tissu contient les deux (composition 1,5 et 0,5 : construire exige les deux parts), seul le sucre l'entretient. Le
- * corps de départ, posé sur un gisement de sucre, a 29 cellules (disque de rayon 3) : c'est ce qu'il lui faut de second
- * nutriment en réserve pour pousser jusqu'au premier gisement de l'est (avec 13 cellules, il s'arrête en chemin, faute
- * de quoi construire). Son joueur scripté appelle d'abord un gisement du nutriment qu'il n'a jamais extrait, puis celui
+ * second nutriment (nutriment 1) à l'est (le plus proche à 29 cellules du corps de départ, les autres de 55 à 85).
+ * Refondue au jalon 3 (lot C1, Divergence D-1 du cahier, partie 1 § 2.5) : le tissu ordinaire ne contient que du sucre
+ * (composition [1,5 ; 0]) ; le second nutriment est P, qui périt (J3-01) et n'entre que dans les organes et la cuirasse
+ * (J3-02). Au J2, le tissu contenait les deux (composition 1,5 et 0,5 : construire exigeait les deux parts) et le corps
+ * de départ de 29 cellules (disque de rayon 3) portait ce qu'il lui fallait de second nutriment pour pousser jusqu'au
+ * premier gisement de l'est : les essais qui reposent sur ce corps-là le posent par CORPS_J2 (tests/aides.mjs). Son joueur scripté appelle d'abord un gisement du nutriment qu'il n'a jamais extrait, puis celui
  * qui lui manque le plus.
  * @returns {{ monde, org, joueurs }}
  */

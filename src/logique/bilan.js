@@ -42,7 +42,8 @@ function preparerAnnonces(monde) {
 
 /**
  * La matière de `org`, nutriment par nutriment, dans `org.etat.bilan.matiere` (aucune allocation) : stock mobile
- * ((capacite·m + capaciteVeine·vol)·φ), réserves, chantiers, tissu (composition × biomasse) et trésors de ses cœurs. Le
+ * ((capacite·m + capaciteVeine·vol)·φ), réserves, chantiers, tissu (Σ mt[k], soit composition × biomasse plus les écarts
+ * mtEcart des cellules qui ne sont pas ordinaires : J3-02, tissu.js) et trésors de ses cœurs. Le
  * bilan du pouls la lit pour l'arrondi.
  */
 export function matiereOrganisme(monde, org) {
@@ -51,13 +52,15 @@ export function matiereOrganisme(monde, org) {
   for (let a = 0; a < n; a++) bio += m[liste[a]];
   for (let k = 0; k < K; k++) {
     const phi = monde.phi[k], prov = monde.provision[k], chan = monde.chantier[k], cap = P.capacite[k], capV = P.capaciteVeine[k];
-    let mobile = 0, provision = 0, chantier = 0;
-    for (let a = 0; a < n; a++) { const i = liste[a]; mobile += (cap * m[i] + capV * vol[i]) * phi[i]; provision += prov[i]; chantier += chan[i]; }
+    const ecart = monde.mtEcart[k];
+    let mobile = 0, provision = 0, chantier = 0, tissu = 0;
+    for (let a = 0; a < n; a++) { const i = liste[a]; mobile += (cap * m[i] + capV * vol[i]) * phi[i]; provision += prov[i]; chantier += chan[i]; tissu += ecart[i]; }
     let tresor = 0;
     for (let h = 0; h < E.coeurs.length; h++) tresor += E.coeurs[h].tresor[k];
     // (le reste d'une Poussée en cours de l'organisme, poussee.js, compte dans ses trésors)
     if (k === 0 && monde.etatJ2) { const PZ = monde.etatJ2.poussees; for (let a = 0; a < PZ.length; a++) if (PZ[a].org === org.id) tresor += PZ[a].reste; }
-    B.matiere[k] = mobile + provision + chantier + P.composition[k] * bio + tresor;
+    // (tissu : la somme des écarts, 0 tant qu'aucune cellule n'a d'autre type que l'ordinaire ; x + 0 = x)
+    B.matiere[k] = mobile + provision + chantier + (P.composition[k] * bio + tissu) + tresor;
   }
 }
 

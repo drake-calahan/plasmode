@@ -77,10 +77,10 @@ test('J3-02, point 3 : la matière de tissu de matiereOrganisme vaut Σ mt[k] (u
   const { monde, org, i } = celluleSeule({ m0: 0.8 });
   matiereOrganisme(monde, org);
   const avant = Array.from(org.etat.bilan.matiere);
-  const hors = k => avant[k] - mt(monde, k, i);
+  const hors = [0, 1].map(k => avant[k] - mt(monde, k, i));   // (lu avant la pose : tout sauf le tissu de la cellule)
   poser(monde, i, ORGANE);
   matiereOrganisme(monde, org);
-  for (let k = 0; k < 2; k++) assert.ok(proche(org.etat.bilan.matiere[k], hors(k) + mt(monde, k, i)), `k = ${k} : ${org.etat.bilan.matiere[k]}`);
+  for (let k = 0; k < 2; k++) assert.ok(proche(org.etat.bilan.matiere[k], hors[k] + mt(monde, k, i)), `k = ${k} : ${org.etat.bilan.matiere[k]}`);
   assert.ok(proche(org.etat.bilan.matiere[1] - avant[1], 0.5 * 0.8), `P : ${org.etat.bilan.matiere[1] - avant[1]} contre 0,4`);
   assert.ok(proche(org.etat.bilan.matiere[0] - avant[0], 0), `S : ${org.etat.bilan.matiere[0] - avant[0]} contre 0`);
 });

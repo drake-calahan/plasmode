@@ -438,6 +438,19 @@ après tous les organismes, `perirHorsTissu` (perir.js) fait périr de même le 
 chaque cœur (à la perte de la cellule du cœur), au brûlé et à `cumul.perissable` (à `pertesDelie` aussi pour une
 cellule d'un corps délié) ; le tissu ne périt jamais.
 
+**La matière de tissu et les types** (J3-02, cahier du jalon 3, partie 1 § 2.2). Chaque cellule a un type de tissu,
+`typeTissu` (0 ordinaire, 1 organe, 2 cuirasse, 3 blindé, 4 kyste, 5 grenier, 6 gaine ; le champ `tissu` garde la
+vocation, Divergence D-2), et une matière de tissu par nutriment, mt[k] = `composition`[k]·m + `mtEcart`[k] (tissu.js,
+`matiereTissu`) : `composition` est l'ordinaire de l'organisme ([1,5 ; 0] depuis la Divergence D-1 : le tissu ordinaire
+ne contient pas de P), `mtEcart` l'écart d'une cellule d'un autre type (un organe de m = 1 : 0,5 de P). Un type t se
+construit à comp_k(t) = `composition`[k] + `COMPOSITIONS`[t][k] − `COMPOSITIONS`[0][k] (`compType`) : l'épaississement
+prend comp(t)·Δm au chantier et verse le surcoût à l'écart ; la cellule neuve d'une pointe est ordinaire. Toute perte de
+biomasse Δm (résorption, autodigestion, fonte de Rendre, morsure) rend `composition`·Δm plus la part Δm/m de l'écart :
+chaque mt[k] perd Δm/m. La matière d'un organisme, la mort, la sortie, le prélèvement de l'observateur et la merci
+comptent mt. Un organe entretient aussi P (`ENTRETIEN_TYPE`, 0,010 par seconde et par unité de biomasse : `entretienType`),
+et sa satisfaction est le minimum sur S et P. Une cellule ordinaire a un écart nul : elle calcule ce qu'elle calculait au
+J2, bit pour bit.
+
 **Épaississement, satisfaction, chantiers.** Après tous les nutriments, cellule par cellule :
 
 - satisfaction `sat` = min(1, min des s des nutriments qui entretiennent le tissu) (1 s'il n'y en a aucun) ;
@@ -1299,7 +1312,7 @@ Par nutriment (un tableau de longueur K ; valeur du sucre, nutriment 0 ; valeur 
 | `demiSaturation` | 0,2 ; 0,2 | concentration | demi-saturation de la consommation (Michaelis-Menten linéarisé) | non |
 | `entretien` | 0,01 ; 0 | matière/(biomasse·s) | entretien du tissu : brûle ce nutriment (0 : le nutriment n'entretient pas) | `curiosite` |
 | `entretienVeine` | 0,001 ; 0 | matière/(volume·s) | entretien des veines (× volume de veine) | non |
-| `composition` | 1,5 ; 0,5 | matière/biomasse | matière de ce nutriment dans une unité de biomasse (construire en exige toutes les parts) | non |
+| `composition` | 1,5 ; 0 | matière/biomasse | matière de ce nutriment dans une unité de biomasse du tissu ordinaire (construire en exige toutes les parts ; J3-02, Divergence D-1 : [1,5 ; 0], le P n'est que dans les organes et la cuirasse, COMPOSITIONS) | non |
 | `prelevement` | 8 ; 8 | conductance | appétit du cœur (gCoeur) : il prend prelevement × (1 + modulationCoeur × onde du pouls sur sa cellule) × (phi − phiCoeur) par seconde, chaque nutriment pour lui-même, sauf quand il est repu de ce nutriment ; son trésor se remplit jusqu'au plafond de l'acte, le reste va aux réserves de son Lobe gras | non |
 | `phiCoeur` | 0,6 ; 0,6 | concentration | le cœur ne prend que le surplus au-dessus de cette concentration | non |
 | `perte` | 0 ; 0,0174 | 1/s | périssable : part du stock mobile, de la réserve, du chantier et du trésor qui périt par seconde, jamais du tissu (J3-01 : 0 pour S, 0,0174 pour P, soit 9,9 % par pouls de 60 tics ; 0 pour M, k = 2 : PERTE_PAR_K) | non |

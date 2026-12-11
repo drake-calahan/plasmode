@@ -49,6 +49,12 @@ import { crediterTresor, lobeGras, evaluerRepu, plafondCoeur, COEUR_DETRESSE, CO
 import { coeurPousse } from './poussee.js';
 import { modeJeu, estNeutre } from './appels.js';
 import { PC, PC_TAILLE, SAUVAGE } from './evolution/alleles.js';
+import { COMPOSITIONS, ENTRETIEN_TYPE } from './parametres.js';
+
+// les types de tissu (J3-02 ; parametres.js) : l'entretien propre de chaque type, ET[type][k], et son surcoût de
+// composition sur l'ordinaire, SC[type][k] = COMPOSITIONS[type][k] − COMPOSITIONS[0][k] (tissu.js, compType)
+const ET = ENTRETIEN_TYPE;
+const SC = Object.freeze(COMPOSITIONS.map(c => Object.freeze(c.map((v, k) => v - COMPOSITIONS[0][k]))));
 
 /**
  * Interrupteurs d'essai des tests (des mutations qui doivent faire échouer leur test ; 0 en jeu) : psiLobe, ψ = res/(capR·m)
@@ -272,7 +278,7 @@ function transporterOrganisme(monde, org) {
   const T = monde.travail, P = org.P, E = org.etat, K = monde.K, dt = monde.dt, iDt = 1 / dt, tick = monde.tic, id = org.id;
   const liste = org.liste, pos = monde.pos, proprio = monde.proprio, voisin = monde.voisin, mur = monde.mur, pasX = monde.pasX, pasY = monde.pasY;
   const m = monde.m, vol = monde.vol, cible = monde.cible, front = monde.front, score = monde.score, dirige = monde.dirige;
-  const elu = monde.elu, tFeu = monde.tFeu, ne_ = monde.ne, usage = monde.usage, sat = monde.sat, D = monde.D, tDelie = monde.tDelie;
+  const elu = monde.elu, tFeu = monde.tFeu, ne_ = monde.ne, usage = monde.usage, sat = monde.sat, D = monde.D, tDelie = monde.tDelie, typeTissu = monde.typeTissu;
   // pointes gelées du corps délié (delieGele = 1, la règle du jeu ; 0 : option des essais, arbitrage 2 du directeur sur la
   // correction 5 du lot A)
   const gele = P.delieGele === 0 ? 0 : 1;
@@ -474,13 +480,18 @@ function transporterOrganisme(monde, org) {
     for (let a = 0; a < n; a++) {
       const i = liste[a], mi = m[i], vi = vol[i], Cm = cap * mi + capV * vi, Ct = Cm * iDt; C[a] = Cm;
       const ph = phi[i], phr = ph > 0 ? ph : 0;
-      let d0 = u0 * mi + u1 * vi;
+      // (l'entretien propre du type de la cellule, J3-02 : 0,010 de P par unité de biomasse pour un organe ; 0 sinon, et
+      // d0 + 0 = d0)
+      const ty = typeTissu[i], uT = ET[ty] !== undefined && k < 3 ? ET[ty][k] : 0, sc = SC[ty] !== undefined && k < 3 ? SC[ty][k] : 0;
+      let d0 = u0 * mi + u1 * vi + uT * mi;
       if (nEntretien > 1 && entretient) { const sk = phr / (Kh + phr); if (sk > 0) d0 *= sigma[a] / sk; }
       // (le prix d'une cellule neuve d'une exploratrice, pointe non dirigée : coutExploration fois le prix, Éclaireuse ;
       // croissance.js)
       const cE = (front[i] !== 0) & (dirige[i] === 0) ? jxE[a] : 1;
-      const manque = cible[i] - mi, besoin = comp * ((manque > 0 ? manque : 0) + (front[i] !== 0 ? mNeuve * cE : 0)), ouvert = chan[i] < besoin;
-      const dT = manque > 0 && ouvert ? comp * manque * iTauM : 0;
+      // (le tissu manquant se construit à comp(type) de la cellule, la cellule neuve d'une pointe à l'ordinaire : J3-02)
+      const manque = cible[i] - mi, mq = manque > 0 ? manque : 0, prixP = front[i] !== 0 ? mNeuve * cE : 0;
+      const besoin = sc === 0 ? comp * (mq + prixP) : (comp + sc) * mq + comp * prixP, ouvert = chan[i] < besoin;
+      const dT = manque > 0 && ouvert ? (comp + sc) * manque * iTauM : 0;
       const ik = 1 / (Kh + phr), c = (d0 + dT) * ik;
       const aG = aGt[a] > 0 && phr > prt[a] && ouvert ? aGt[a] : 0, pr = prt[a];
       const dansLobe = lobe[i] !== 0, cR = dansLobe ? 2 * capR * mi : capR * mi, cPsi = mutPsi === 1 ? capR * mi : cR;
@@ -728,21 +739,24 @@ function transporterOrganisme(monde, org) {
     }
     return;
   }
+  // (le type de la cellule, J3-02 : la satisfaction est le minimum sur les nutriments que son tissu entretient, ceux de
+  // l'organisme et ceux de son type ; la construction prend comp(type)·Δm, le surcoût du type allant à l'écart mtEcart)
   for (let a = 0; a < n; a++) {
-    const i = liste[a];
+    const i = liste[a], ty = typeTissu[i], etT = ET[ty], scT = SC[ty];
     let s = 1;
-    for (let k = 0; k < K; k++) if (P.entretien[k] > 0 || P.entretienVeine[k] > 0) { const sk = T.sK[k][i]; if (sk < s) s = sk; }
+    for (let k = 0; k < K; k++) if (P.entretien[k] > 0 || P.entretienVeine[k] > 0 || (k < 3 && etT[k] > 0)) { const sk = T.sK[k][i]; if (sk < s) s = sk; }
     sat[i] = s;
     let mi = m[i];
     const manque = cible[i] - mi;
     if (manque > 0) {
-      let sMax = 0; for (let k = 0; k < K; k++) if (P.composition[k] > 0 && T.sK[k][i] > sMax) sMax = T.sK[k][i];
+      let sMax = 0; for (let k = 0; k < K; k++) if (P.composition[k] + (k < 3 ? scT[k] : 0) > 0 && T.sK[k][i] > sMax) sMax = T.sK[k][i];
       let dm = manque * kM * sMax;
-      for (let k = 0; k < K; k++) { const c = P.composition[k]; if (c > 0) { const q = monde.chantier[k][i] / c; if (q < dm) dm = q; } }
+      for (let k = 0; k < K; k++) { const c = P.composition[k] + (k < 3 ? scT[k] : 0); if (c > 0) { const q = monde.chantier[k][i] / c; if (q < dm) dm = q; } }
       if (dm > 0) {
         const mAvant = mi, vi = vol[i]; mi += dm; m[i] = mi;
         for (let k = 0; k < K; k++) {
-          const c = P.composition[k]; if (c > 0) { const q = c * dm; monde.chantier[k][i] -= q; cu.construit[k] += q; }
+          const sk = k < 3 ? scT[k] : 0, c = P.composition[k] + sk;
+          if (c > 0) { const q = c * dm; monde.chantier[k][i] -= q; cu.construit[k] += q; monde.mtEcart[k][i] += sk * dm; }
           // la capacité a changé : la concentration suit, pour que le stock mobile reste le même
           const cap = P.capacite[k], capV = P.capaciteVeine[k];
           monde.phi[k][i] *= (cap * mAvant + capV * vi) / (cap * mi + capV * vi);
@@ -750,9 +764,9 @@ function transporterOrganisme(monde, org) {
       }
     }
     const cE = (front[i] !== 0) & (dirige[i] === 0) ? jxE[a] : 1;
-    const reste = cible[i] - mi, prix = front[i] !== 0 ? mNeuve * cE : 0;
+    const reste = cible[i] - mi, prix = front[i] !== 0 ? mNeuve * cE : 0, rp = reste > 0 ? reste : 0;
     for (let k = 0; k < K; k++) {
-      const besoin = P.composition[k] * ((reste > 0 ? reste : 0) + prix), ch = monde.chantier[k][i];
+      const sk = k < 3 ? scT[k] : 0, besoin = sk === 0 ? P.composition[k] * (rp + prix) : (P.composition[k] + sk) * rp + P.composition[k] * prix, ch = monde.chantier[k][i];
       if (ch > besoin) {
         const trop = ch - besoin, Cm = P.capacite[k] * mi + P.capaciteVeine[k] * vol[i];
         monde.chantier[k][i] = besoin; monde.phi[k][i] += trop / Cm;

@@ -416,7 +416,7 @@ function prelever(monde, O, org, tic) {
     const i = zone[z]; if (i < 0 || monde.proprio[i] !== org.id || estCoeur(org, i)) continue;
     const mi = monde.m[i], vi = monde.vol[i], delie = monde.tDelie[i] >= 0;
     for (let k = 0; k < K; k++) {
-      const q = P.composition[k] * mi + (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.phi[k][i] + monde.provision[k][i] + monde.chantier[k][i];
+      const q = P.composition[k] * mi + monde.mtEcart[k][i] + (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.phi[k][i] + monde.provision[k][i] + monde.chantier[k][i];
       sorti[k] += q; cu.pertes[k] += q; if (delie) cu.pertesDelie[k] += q; total += q;
     }
     retirer(monde, i); monde.mucus[i] = 1; org.etat.mortes++; n++;
@@ -462,7 +462,7 @@ function brulerDisque(monde, O, org, a) {
     if (dx * dx + dy * dy > R2 || estCoeur(org, i)) continue;
     const mi = monde.m[i], vi = monde.vol[i], delie = monde.tDelie[i] >= 0;
     for (let q = 0; q < K; q++) {
-      const v = P.composition[q] * mi + (P.capacite[q] * mi + P.capaciteVeine[q] * vi) * monde.phi[q][i] + monde.provision[q][i] + monde.chantier[q][i];
+      const v = P.composition[q] * mi + monde.mtEcart[q][i] + (P.capacite[q] * mi + P.capaciteVeine[q] * vi) * monde.phi[q][i] + monde.provision[q][i] + monde.chantier[q][i];
       sorti[q] += v; cu.pertes[q] += v; if (delie) cu.pertesDelie[q] += v; total += v;
     }
     retirer(monde, i); monde.mucus[i] = 1; org.etat.mortes++; n++;
