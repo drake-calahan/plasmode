@@ -13,7 +13,8 @@
 //   J2-26  l'expert, réglage forcé au tic 0 et bloqué (reglagesForces) : cran 1, 2, 4 sur les lieux 2 à 4 ; Curiosité 0, 1,
 //          2 sur La lampe (tools/verif-lampe.mjs, variantes niche0 à niche2 : La lampe seule, hors campagne).
 //   J2-03  duelMiroir (b = 0,15), expert contre expert (objectif duel), 6 000 tics ; batterie 1 permutée, batterie 2
-//          tournée (option disposition de la scène).
+//          tournée (option disposition de la scène) ; décision 91 (b) : les mêmes avec la même souche aux deux organismes
+//          (permuteeMeme, tourneeMeme : option souche2 1 de la scène ; une course, sans contact).
 //   J2-07  l'expert avec et sans la notion rendre, lieux 2 à 4, partie prolongée jusqu'à la durée du lieu (§ 2.1) ; la
 //          matière de l'organisme 1 au dernier tic.
 //   J2-18  les parties de l'expert de J2-32 (horizon 10, les 4 lieux) rejouées avec les relevés : J2-18 (a, c), J2-19 (a),
@@ -213,7 +214,7 @@ export function vainqueurDuel({ n1, n2, b1, b2 }) {
 function partie03(b, d) {
   const objectif = { type: 'duel' }, A = [creerExpert(1, { objectif }), creerExpert(2, { objectif })];
   const r = jouer({
-    source: { scene: 'duelMiroir', disposition: b.variante }, graine: b.graine, automates: A, duree: d ?? 6000, auDela: true,
+    source: { scene: 'duelMiroir', disposition: b.variante.replace(/Meme$/, ''), souche2: b.variante.endsWith('Meme') ? 1 : 3 }, graine: b.graine, automates: A, duree: d ?? 6000, auDela: true,
     arreter: P => { const m = mondeDe(P); return m.organismes[1].n === 0 || m.organismes[2].n === 0; },
   });
   const m = mondeDe(r.P), n1 = m.organismes[1].n, n2 = m.organismes[2].n, b1 = biomasse(m, 1), b2 = biomasse(m, 2), part = vainqueurDuel({ n1, n2, b1, b2 });
@@ -671,7 +672,7 @@ const LIEUX_2_4 = ['detour', 'contact', 'lampe'];
 export const CRITERES_SUITE = Object.freeze({
   'J2-34': { lieux: ['reference'], variantes: () => ['expert', 'chargesFixes'], graines: [1, 100], automate: 'expert', partie: partie34 },
   'J2-26': { lieux: LIEUX_2_4, variantes: l => (l === 'lampe' ? ['cran1', 'cran2', 'cran4', 'curiosite0', 'curiosite1', 'curiosite2'] : ['cran1', 'cran2', 'cran4']), graines: [1, 20], automate: 'expert', partie: partie26 },
-  'J2-03': { lieux: ['duel'], variantes: () => ['permutee', 'tournee'], graines: [1, 100], automate: 'expert', partie: partie03 },
+  'J2-03': { lieux: ['duel'], variantes: () => ['permutee', 'tournee', 'permuteeMeme', 'tourneeMeme'], graines: [1, 100], automate: 'expert', partie: partie03 },
   'J2-07': { lieux: LIEUX_2_4, variantes: () => ['avec', 'sans'], graines: [1, 20], automate: 'expert', partie: partie07 },
   'J2-18': { lieux: ['eveil', ...LIEUX_2_4], variantes: () => ['expert'], graines: [1, 100], automate: 'expert', partie: partie18 },
   'J2-13': { lieux: LIEUX_2_4, variantes: () => ['scripte'], graines: [1, 3], automate: 'scripte', partie: partie13 },
@@ -754,8 +755,10 @@ export function agregerSuite(toutes) {
   // J2-03 : part de l'organisme 1 (nul un demi) dans [40 %, 60 %], chaque batterie (D13)
   if (a('J2-03')) {
     const batteries = {};
-    for (const v of ['permutee', 'tournee']) { const x = de(L, 'J2-03', 'duel', v); batteries[v] = { parties: x.length, nuls: x.filter(l => l.part === 0.5).length, extinctions: x.filter(l => l.issue.cause === 'extinction').length, d13: regleBandeDemi(x.map(l => l.part), 0.4, 0.6) }; }
-    r['J2-03'] = { batteries, passe: Object.values(batteries).every(x => x.d13.decision === 'passe'), heures: heures(de(L, 'J2-03')) };
+    for (const v of ['permutee', 'tournee', 'permuteeMeme', 'tourneeMeme']) { const x = de(L, 'J2-03', 'duel', v); if (!x.length) continue; batteries[v] = { parties: x.length, nuls: x.filter(l => l.part === 0.5).length, extinctions: x.filter(l => l.issue.cause === 'extinction').length, d13: regleBandeDemi(x.map(l => l.part), 0.4, 0.6) }; }
+    // décision 91 (b) : le verdict est celui de la même souche quand ses batteries sont jouées ; souches 1 et 3 publiées
+    const meme = ['permuteeMeme', 'tourneeMeme'].filter(v => batteries[v]), jugees = meme.length ? meme : ['permutee', 'tournee'].filter(v => batteries[v]);
+    r['J2-03'] = { batteries, jugees, passe: jugees.length > 0 && jugees.every(v => batteries[v].d13.decision === 'passe'), heures: heures(de(L, 'J2-03')) };
   }
   // J2-07 : (M_avec − M_sans)/M_avec ≥ 10 % sur chaque lieu (gain apparié)
   if (a('J2-07')) {

@@ -20,7 +20,8 @@ const lire = f => readFileSync(f, 'utf8').trim().split('\n').filter(Boolean).map
 const ATTENDUS = {
   'J2-34': { reference: ['expert', 'chargesFixes'] },
   'J2-26': { detour: ['cran1', 'cran2', 'cran4'], contact: ['cran1', 'cran2', 'cran4'], lampe: ['cran1', 'cran2', 'cran4', 'curiosite0', 'curiosite1', 'curiosite2'] },
-  'J2-03': { duel: ['permutee', 'tournee'] },
+  // décision 91 (b) : les deux batteries avec la même souche s'ajoutent (ancienne forme : { duel: ['permutee', 'tournee'] })
+  'J2-03': { duel: ['permutee', 'tournee', 'permuteeMeme', 'tourneeMeme'] },
   'J2-07': { detour: ['avec', 'sans'], contact: ['avec', 'sans'], lampe: ['avec', 'sans'] },
   'J2-18': { eveil: ['expert'], detour: ['expert'], contact: ['expert'], lampe: ['expert'] },
   'J2-13': { detour: ['scripte'], contact: ['scripte'], lampe: ['scripte'] },
