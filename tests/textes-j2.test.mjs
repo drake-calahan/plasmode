@@ -118,3 +118,19 @@ test('décision 93 b : la décision 49 est appliquée — chaque nom provisoire 
   assert.deepEqual(A.RENOMMAGES_ARRETES, { Prendre: 'Exprimer', 'Fantôme 10 pouls': 'Lire', exploratrice: 'Avancée', 'Poussée ici': 'Poussée', "Rejouer l'acte": 'Rejouer' });
   assert.deepEqual(['prendre', 'fantomeCarte', 'poussee', 'rejouerActe'].map(A.bouton), ['Exprimer', 'Lire', 'Poussée', 'Rejouer']);
 });
+
+// Décision 68 (c) du J3 : les lignes du carnet de La lampe sous S8S (décision 63) — lampe.debut (conseil du tic 0) et
+// lampe.gagne (aparté de la victoire) — prennent le texte exact de la décision ; chacune passe le relevé du lexique (dans
+// sa voix) et « exploratrice » reste refusé (décision 93 b du J2). Avant : « Curiosité : tu vois plus loin, et lui te voit
+// mieux. Bouton Pouls. » et « Elle a atteint le grain d'en face. ». Mutation : remettre l'un des textes d'avant.
+test('décision 68 (c) du J3 : lampe.debut et lampe.gagne au texte de la décision, au relevé du lexique, sans « exploratrice »', () => {
+  const ligne = id => A.LIGNES_ACTE_I.find(l => l.id === id);
+  const debut = ligne('lampe.debut'), gagne = ligne('lampe.gagne');
+  assert.equal(A.texteLigne(debut, GRANDEURS), 'Curiosité : tes cellules en quête trouvent ce qui ne sent rien. Bouton Pouls.');
+  assert.equal(debut.voix, 'conseil');
+  assert.equal(A.texteLigne(gagne, GRANDEURS), 'Elle a trouvé le garde-manger, puis tenu le grain riche.');
+  assert.equal(gagne.voix, 'aparte');
+  conforme(A.texteLigne(debut, GRANDEURS));
+  conforme(A.texteLigne(gagne, GRANDEURS), { carnet: true });
+  for (const l of [debut, gagne]) assert.equal(releverProvisoires(A.texteLigne(l, GRANDEURS)).length, 0, `${l.id} : aucun nom provisoire, « exploratrice » compris`);
+});
