@@ -259,3 +259,41 @@ test('J3-03, point 6 : sous le périssable de P (0,0174), la même bande garde l
   jouerBande(b, 900);
   assert.ok(b.org.etat.cumul.perissable[1] > 0, 'du P a péri');
 });
+
+// Ajoutés après la contre-épreuve de C1b (docs/v2/j3/contre-c1b.md, m3) : le signe de mtEcart dans le manque que le
+// transport tire vers le chantier (max(0 ; SC[cible]·m − mtEcart)) n'était joué dans aucun tic où mtEcart ≠ 0 ; la
+// mutation « + mtEcart » passait tous les essais. Deux cas, un de chaque signe de l'écart.
+test('J3-03, appétit du chantier sous un allèle de composition (S 1,8, mtEcart[S] = −0,3·m) : la bande nourrie qui demande l\'organe tire aussi le S manquant, et le devient', () => {
+  const { monde, org, cs } = bandeNourrie(true);
+  assert.ok(TISSU.changerComposition(monde, org, [1.8, 0]));
+  const M0 = matieres(monde);
+  let premier = -1;
+  for (let t = 0; t < 900; t++) {
+    if (t === 10) for (const i of cs) demander(monde, i, ORGANE);
+    avancer(monde); monde.evenements.length = 0;
+    memeMatiere(monde, M0, `tic ${t + 1}`);
+    if (premier < 0 && cs.some(i => monde.typeTissu[i] === ORGANE)) premier = t + 1;
+  }
+  assert.ok(premier > 11, `le premier organe vient du chantier rempli par l'appétit (tic ${premier})`);
+  const vivantes = cs.filter(i => monde.proprio[i] === org.id);
+  assert.ok(vivantes.length > 0 && vivantes.every(i => monde.typeTissu[i] === ORGANE && monde.typeCible[i] === AUCUNE), `toutes organes : ${vivantes.map(i => monde.typeTissu[i])}`);
+  for (const i of vivantes) assert.ok(proche(mt(monde, 0, i), 1.8 * monde.m[i]) && proche(mt(monde, 1, i), 0.5 * monde.m[i]), `mt = [1,8 ; 0,5]·m : [${mt(monde, 0, i)} ; ${mt(monde, 1, i)}]`);
+});
+
+test('J3-03, appétit du chantier depuis une cuirasse (mtEcart[P] = m) vers l\'organe : aucun manque, le transport ne tire aucun P vers le chantier ; la demande est servie au même tic (mt[P] = 0,5·m)', () => {
+  const jouer = demande => {
+    const { monde, cs } = bandeNourrie(true);
+    for (const i of cs) poser(monde, i, CUIRASSE);
+    const M0 = matieres(monde);
+    for (let t = 0; t < 10; t++) { avancer(monde); monde.evenements.length = 0; }
+    if (demande) for (const i of cs) demander(monde, i, ORGANE);
+    avancer(monde); monde.evenements.length = 0;
+    memeMatiere(monde, M0, `demande ${demande}`);
+    if (demande) for (const i of cs) assert.ok(proche(mt(monde, 1, i), 0.5 * monde.m[i]), `mt[P] = 0,5·m : ${mt(monde, 1, i)}`);
+    return { types: cs.map(i => monde.typeTissu[i]), chantier: cs.map(i => monde.chantier[1][i]) };
+  };
+  const sans = jouer(false), avec = jouer(true);
+  assert.ok(sans.types.every(t => t === CUIRASSE));
+  assert.ok(avec.types.every(t => t === ORGANE), `servie au tic même : ${avec.types}`);
+  assert.deepEqual(avec.chantier, sans.chantier, 'le chantier de P est celui de la même bande sans demande');
+});

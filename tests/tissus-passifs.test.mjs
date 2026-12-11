@@ -150,6 +150,45 @@ test('J3-04, points 1 et 2 : le front pose la demande de cuirasse au passage du 
     assert.ok(proche(ap.provP - av.provP, av.m), `cellule ${r} : rend 1 P par unité à la réserve (${ap.provP - av.provP} contre ${av.m})`);
     assert.ok(proche(ap.ecartP, 0), 'mt[P] revient à 0');
   }
+  // Refonte après la contre-épreuve de C1b (docs/v2/j3/contre-c1b.md, D2). Forme d'avant (6947dd6) : l'essai s'arrêtait
+  // au premier retour, et la mutation qui oublie la remise à 0 de stress hors contact (contact.js, compterContacts) le
+  // passait, alors que le front séparé s'y recuirasse sans contact toutes les 130 tics environ. Désormais : 400 tics de
+  // plus après le retour, stress reste à 0, aucune demande de cuirasse n'est posée et le front ne redevient pas cuirasse
+  // (il peut devenir gaine : dans ce petit corps nourri, les veines passent D = 25).
+  for (let t = 0; t < 400; t++) {
+    avancer(monde); monde.evenements.length = 0;
+    memeMatiere(monde, M1, `après le retour, tic ${monde.tic}`);
+    for (const i of a.cs) {
+      assert.equal(monde.stress[i], 0, `tic ${monde.tic} : stress revenu à 0 hors contact`);
+      assert.ok(monde.typeTissu[i] !== CUIRASSE && monde.typeCible[i] !== CUIRASSE, `tic ${monde.tic} : le front séparé ne se recuirasse pas (type ${monde.typeTissu[i]}, demande ${monde.typeCible[i]})`);
+    }
+  }
+}));
+
+// Ajouté après la contre-épreuve de C1b (docs/v2/j3/contre-c1b.md, m1) : la mutation qui oublie de remettre sansContact
+// à 0 au contact passait tous les essais, faute d'un contact interrompu. Le contact est coupé en donnant à la rivale la
+// souche du front (contact.js ne compte que les voisines d'une autre souche ; rien d'autre ne lit la souche dans ces
+// scènes), puis rendu en lui rendant la sienne : la matière ne bouge pas.
+test('J3-04, point 2 : un contact coupé puis repris avant 300 tics ne fait pas revenir la cuirasse ; sansContact revient à 0 au contact repris', () => sansMorsure(() => {
+  const { monde, a, b } = sceneFront();
+  const M0 = matieres(monde), joue = (n, quoi, f) => {
+    for (let t = 0; t < n; t++) { avancer(monde); monde.evenements.length = 0; memeMatiere(monde, M0, `${quoi}, tic ${monde.tic}`); if (f) f(); }
+  };
+  let t = 0;
+  while (!a.cs.every(i => monde.typeTissu[i] === CUIRASSE) && t++ < 600) joue(1, 'contact');
+  assert.ok(a.cs.every(i => monde.typeTissu[i] === CUIRASSE), 'le front devient cuirasse');
+  const souche = b.org.etatJ2.souche;
+  const cuirasse = quoi => () => { for (const i of a.cs) assert.equal(monde.typeTissu[i], CUIRASSE, `${quoi}, tic ${monde.tic} : le front reste cuirasse`); };
+  b.org.etatJ2.souche = a.org.etatJ2.souche;
+  joue(150, 'contact coupé', cuirasse('contact coupé'));
+  for (const i of a.cs) assert.equal(monde.sansContact[i], 150, '150 tics sans contact (15 pas de contact)');
+  b.org.etatJ2.souche = souche;
+  joue(200, 'contact repris', cuirasse('contact repris'));
+  for (const i of a.cs) assert.deepEqual([monde.sansContact[i], monde.stress[i]], [0, 200], 'sansContact remis à 0 au contact repris ; le stress recompte');
+  // coupé de nouveau 200 tics : 200 < 300, la cuirasse reste (sans la remise à 0, 150 + 150 tics la feraient revenir)
+  b.org.etatJ2.souche = a.org.etatJ2.souche;
+  joue(200, 'contact coupé de nouveau', cuirasse('contact coupé de nouveau'));
+  for (const i of a.cs) assert.deepEqual([monde.sansContact[i], monde.stress[i], monde.typeCible[i]], [200, 0, AUCUNE]);
 }));
 
 // ---- la bande du grenier : 8 cellules en ligne, y = 2, x de 2 à 9, sur des gisements de S et de P ----
@@ -186,6 +225,31 @@ test('J3-04, point 3 : une bande de 8 cellules nourrie, d\'usage tenu sous use0,
   for (let t = 0; t < 10; t++) { avancer(monde); monde.evenements.length = 0; memeMatiere(monde, M0, `retour, tic ${monde.tic}`); }
   assert.ok(a.cs.every(i => monde.typeTissu[i] === ORDINAIRE), 'redevenue ordinaire au passage du tic 609');
   assert.equal(passages.at(-1).tic, 609);
+});
+
+// Ajouté après la contre-épreuve de C1b (docs/v2/j3/contre-c1b.md, m2) : la mutation qui oublie de remettre grenierT à 0
+// quand l'usage repasse use0 passait tous les essais, faute d'un usage interrompu. Un usage tenu sous use0 400 tics,
+// interrompu un passage par un usage entre use0 et useH (0,07 : ni grenier, ni retour), repart de 0 : le grenier vient
+// au passage du tic 1009 (60 passages de 419 à 1009), non au passage du tic 609 (400 + 200).
+test('J3-04, point 3 : un usage sous use0 interrompu par un passage au-dessus repart de 0 (600 tics continus)', () => {
+  const { monde, a } = sceneBande();
+  const tenu = { u: 0.02 };
+  apres(monde, 'veines', 'veineTenue', m => {
+    for (const i of a.cs) for (let d = 0; d < 8; d++) if (m.proprio[i + m.voisin[d]] === a.org.id) { const e = arete(m, i, d); m.D[e] = 1; m.Qm[0][e] = 0; m.Qm[1][e] = 0; }
+  });
+  apres(monde, 'tissu', 'usageTenu', m => { for (const i of a.cs) m.usage[i] = tenu.u; });
+  const passages = espionner(monde, a.cs), M0 = matieres(monde);
+  for (let t = 0; t < 1010; t++) {
+    tenu.u = t >= 400 && t < 410 ? 0.07 : 0.02;
+    avancer(monde); monde.evenements.length = 0;
+    memeMatiere(monde, M0, `tic ${monde.tic}`);
+    if (monde.tic === 400) for (const i of a.cs) assert.equal(monde.grenierT[i], 400, '40 passages sous use0');
+    if (monde.tic === 410) for (const i of a.cs) assert.equal(monde.grenierT[i], 0, 'remis à 0 au passage du tic 409 (usage 0,07 ≥ use0)');
+  }
+  const premier = passages.find(p => p.apres.some(c => c.type === GRENIER || c.cible === GRENIER));
+  assert.ok(premier, 'un grenier');
+  assert.equal(premier.tic, 1009, 'au passage qui suit 600 tics continus d\'usage sous use0, comptés depuis l\'interruption');
+  assert.ok(premier.apres.every(c => c.type === GRENIER && c.cible === AUCUNE), 'les 8 cellules, au passage même');
 });
 
 test('J3-04, point 3 : la distance au gisement (6 cellules au plus, Chebyshev) est lue au passage', () => {
