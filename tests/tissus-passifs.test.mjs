@@ -1,0 +1,257 @@
+// J3-04 (cahier du jalon 3, partie 1 § 2.4 ; modèle formel § 10 ; économie, « Tissus passifs » ; lot C1, seconde
+// partie) : la cuirasse, le grenier et la gaine. Une fois par seconde (le bloc 1/s de l'ordre du tic, aux tics ≡ 9 mod 10,
+// après les intentions : étape 'tissusPassifs'), sans décision du joueur, un tissu passif pose une demande de changement
+// de type (J3-03) ; la demande se paie au chantier comme toute autre (la cuirasse coûte 1 P par unité de biomasse ; le
+// grenier et la gaine ont la composition de l'ordinaire : le changement est gratuit et se fait au passage même).
+//
+// Six points : (1) un front de 6 cellules au contact d'une rivale immobile pose la demande de cuirasse au premier
+// passage 1/s qui suit 180 tics de contact, et pas avant, puis devient cuirasse une fois le P payé ; (2) après la
+// séparation, il redevient ordinaire au premier passage qui suit 300 tics sans contact et rend 1 P par unité à la
+// réserve ; (3) une bande de 8 cellules nourrie, d'usage tenu sous use0, à 6 cellules au plus d'un gisement, devient
+// grenier au passage du tic 599 (600 tics), et sa capacité de réserve double ; (4) une cellule voisine d'une arête de
+// D > 25 devient gaine ; (5) une cellule seule à remplir la condition, entourée de voisines à q = 0, ne bascule pas
+// (inhibition latérale, décision 11 : Q ≥ 0,5) ; (6) une cellule organe ne devient pas cuirasse.
+//
+// Montage : des scènes dessinées, closes de murs (aucune croissance), K = 2, acte II, sans périssable, chaque corps avec
+// un cœur sur un gisement de S et de P ; la rivale est de souche 3 (aucune décision) ; la morsure est coupée pendant ces
+// essais (REGLAGE_CONTACT.mordant = 0, rendu ensuite) : le contact compte, rien ne se perd. Deux étapes d'essai, comme
+// la veine tenue de sceneContact : l'usage tenu (après l'étape du tissu, que le tissu ne lit donc pas) et la veine tenue
+// (après l'étape des veines). La matière est exacte par k à chaque tic de ces scènes. Dans ces petits corps nourris, les
+// veines passent vite D = 25 : la gaine y vient d'elle-même ; les points 1, 5 et 6 jugent donc la cuirasse seule (la
+// cuirasse l'emporte sur la gaine), et le point 3 tient la bande sans flux ni veine.
+//
+// Les fonctions neuves sont lues par espace de noms : un nom absent fait échouer l'essai sur sa valeur, pas au chargement.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { creerMonde, matiere, avancer, arete } from '../src/logique/monde.js';
+import { installerRegles } from '../src/logique/regles.js';
+import { creerCorps, naitre, mourir } from '../src/logique/corps.js';
+import { poserGisement } from '../src/logique/sol.js';
+import { placerCoeur } from '../src/logique/coeur.js';
+import { REGLAGE_CONTACT } from '../src/logique/contact.js';
+import * as TISSU from '../src/logique/tissu.js';
+import * as TRANSPORT from '../src/logique/transport.js';
+
+const ORDINAIRE = 0, ORGANE = 1, CUIRASSE = 2, GRENIER = 5, GAINE = 6, AUCUNE = 255;
+const proche = (x, y, tol = 1e-12) => Math.abs(x - y) <= tol * Math.max(1, Math.abs(y));
+const matieres = monde => Array.from({ length: monde.K }, (_, k) => matiere(monde, k));
+const memeMatiere = (monde, M0, quoi) => { for (let k = 0; k < monde.K; k++) assert.ok(proche(matiere(monde, k), M0[k]), `${quoi}, matière ${k} : ${matiere(monde, k)} contre ${M0[k]}`); };
+
+// la morsure coupée le temps d'un essai, rendue ensuite
+function sansMorsure(f) {
+  const avant = REGLAGE_CONTACT.mordant;
+  REGLAGE_CONTACT.mordant = 0;
+  try { return f(); } finally { REGLAGE_CONTACT.mordant = avant; }
+}
+
+// un monde W × H tout en murs, sauf les cellules ouvertes ; K = 2, acte II
+function mondeClos(W, H, ouvertes) {
+  const monde = creerMonde({ largeur: W, hauteur: H, graine: 1, nutriments: 2 });
+  for (let i = 0; i < W * H; i++) monde.mur[i] = 1;
+  for (const [x, y] of ouvertes) monde.mur[y * W + x] = 0;
+  installerRegles(monde, { structures: false });
+  monde.etat.acte = 2;
+  return monde;
+}
+// un corps sur des cellules (x, y), à m = 1, stocks à 1, cœur sur la première ; un gisement de S et de P sous chacune
+function corps(monde, nom, cellules, { joueur = true, souche = null } = {}) {
+  const org = creerCorps(monde, { nom, joueur, surcharges: { gExploratrice: 0, perte: [0, 0] } });
+  if (souche !== null) org.etatJ2.souche = souche;
+  const L = monde.L, cs = [];
+  for (const [x, y] of cellules) {
+    const i = y * L + x;
+    assert.ok(naitre(monde, org, i, 1), `naissance en (${x}, ${y})`);
+    monde.phi[0][i] = 1; monde.phi[1][i] = 1; cs.push(i);
+  }
+  placerCoeur(monde, org, cs[0]);
+  return { org, cs };
+}
+function gisements(monde, cellules) {
+  for (const [x, y] of cellules) for (let k = 0; k < 2; k++) poserGisement(monde, { k, x, y, rayon: 0, quantite: 50, richesse: 1.5, odorat: 0 });
+}
+const etapeNommee = (monde, nom) => {
+  const e = monde.etapes.find(x => x.nom === nom);
+  assert.ok(e, `l'étape '${nom}' doit être installée par installerRegles`);
+  return e;
+};
+// une étape d'essai insérée juste après l'étape `apres`
+function apres(monde, nomApres, nom, fonction) {
+  const r = monde.etapes.findIndex(e => e.nom === nomApres);
+  assert.ok(r >= 0, nomApres);
+  monde.etapes.splice(r + 1, 0, { nom, fonction, periode: 1, phase: 0 });
+}
+// les passages de l'étape des tissus passifs : avant / après, par tic
+function espionner(monde, cs) {
+  const e = etapeNommee(monde, 'tissusPassifs'), f = e.fonction, passages = [];
+  assert.deepEqual([e.periode, e.phase], [10, 9], 'le bloc 1/s : tics ≡ 9 (mod 10), comme les intentions');
+  e.fonction = m => {
+    const lire = () => cs.map(i => ({ type: m.typeTissu[i], cible: m.typeCible[i], ecartP: m.mtEcart[1][i], provP: m.provision[1][i], m: m.m[i] }));
+    const avant = lire(); f(m); passages.push({ tic: m.tic, avant, apres: lire() });
+  };
+  return passages;
+}
+function champsNeufs(monde) {
+  for (const nom of ['stress', 'sansContact', 'grenierT']) assert.ok(monde[nom] instanceof Uint16Array, `champ ${nom} (Uint16) déclaré par installerCorps`);
+}
+
+// ---- le front : corps 1 en colonne x = 2, y de 2 à 7 (6 cellules) ; rivale en colonne x = 3, y de 1 à 8 (8 cellules) ----
+function sceneFront() {
+  const A = [], B = [];
+  for (let y = 2; y <= 7; y++) A.push([2, y]);
+  for (let y = 1; y <= 8; y++) B.push([3, y]);
+  const monde = mondeClos(6, 10, [...A, ...B]);
+  gisements(monde, [...A, ...B]);
+  const a = corps(monde, 'front', A), b = corps(monde, 'rivale', B, { joueur: false, souche: 3 });
+  champsNeufs(monde);
+  return { monde, a, b };
+}
+
+test('J3-04 : les champs stress, sansContact et grenierT (Uint16) sont déclarés ; nuls à la naissance ; l\'étape tissusPassifs est au bloc 1/s, après les intentions', () => {
+  const { monde, a } = sceneFront();
+  for (const i of a.cs) assert.deepEqual([monde.stress[i], monde.sansContact[i], monde.grenierT[i]], [0, 0, 0]);
+  const noms = monde.etapes.map(e => e.nom);
+  assert.equal(noms.indexOf('tissusPassifs'), noms.indexOf('intentions') + 1, noms.join(', '));
+});
+
+test('J3-04, points 1 et 2 : le front pose la demande de cuirasse au passage du tic 179 (180 tics de contact), pas avant, devient cuirasse une fois le P payé ; séparé, il redevient ordinaire au premier passage qui suit 300 tics sans contact et rend 1 P par unité à la réserve', () => sansMorsure(() => {
+  const { monde, a, b } = sceneFront();
+  const passages = espionner(monde, a.cs), M0 = matieres(monde);
+  let tCuirasse = -1;
+  for (let t = 0; t < 600 && tCuirasse < 0; t++) {
+    avancer(monde); monde.evenements.length = 0;
+    memeMatiere(monde, M0, `tic ${t + 1}`);
+    if (monde.tic === 172) for (const i of a.cs) assert.equal(monde.stress[i], 180, 'le compteur avance de 10 à chaque contact (tics ≡ 1) : 180 au contact du tic 171');
+    if (monde.tic === 162) for (const i of a.cs) assert.equal(monde.stress[i], 170);
+    if (a.cs.every(i => monde.typeTissu[i] === CUIRASSE)) tCuirasse = monde.tic - 1;
+  }
+  const premier = passages.find(p => p.apres.some(c => c.cible === CUIRASSE || c.type === CUIRASSE));
+  assert.ok(premier, 'une demande de cuirasse');
+  assert.equal(premier.tic, 179, 'au premier passage 1/s qui suit 180 tics de contact, et pas avant');
+  assert.ok(premier.apres.every(c => c.cible === CUIRASSE || c.type === CUIRASSE), 'les 6 cellules du front ensemble');
+  for (const p of passages) if (p.tic < 179) assert.ok(p.apres.every(c => c.cible !== CUIRASSE && c.type !== CUIRASSE), `aucune cuirasse au passage ${p.tic}`);
+  assert.ok(tCuirasse > 0, 'le front devient cuirasse une fois le P payé au chantier');
+  for (const i of a.cs) assert.ok(proche(TISSU.matiereTissu(monde, 1, i), monde.m[i]), 'mt[P] = 1 × m');
+  // la séparation : la rivale meurt (sa matière passe à ses voisines, puis au sol ; la matière ne bouge pas)
+  for (const i of [...b.cs].reverse()) if (monde.proprio[i] === b.org.id) mourir(monde, b.org, i);
+  const tSep = monde.tic, M1 = matieres(monde);
+  let retour = null;
+  for (let t = 0; t < 400 && retour === null; t++) {
+    avancer(monde); monde.evenements.length = 0;
+    memeMatiere(monde, M1, `après séparation, tic ${monde.tic}`);
+    retour = passages.find(p => p.tic >= tSep && p.apres.some(c => c.type === ORDINAIRE)) ?? null;
+  }
+  assert.ok(retour, 'le front redevient ordinaire');
+  // premier contact compté sans contact : le premier tic ≡ 1 après la séparation ; 30 contacts plus tard, 300 tics
+  const c1 = tSep + ((11 - (tSep % 10)) % 10), c30 = c1 + 290, attendu = c30 + ((19 - (c30 % 10)) % 10);
+  assert.equal(retour.tic, attendu, `au premier passage qui suit 300 tics sans contact (séparation au tic ${tSep})`);
+  for (let r = 0; r < a.cs.length; r++) {
+    const av = retour.avant[r], ap = retour.apres[r];
+    assert.deepEqual([av.type, ap.type, ap.cible], [CUIRASSE, ORDINAIRE, AUCUNE], `cellule ${r}`);
+    assert.ok(proche(ap.provP - av.provP, av.m), `cellule ${r} : rend 1 P par unité à la réserve (${ap.provP - av.provP} contre ${av.m})`);
+    assert.ok(proche(ap.ecartP, 0), 'mt[P] revient à 0');
+  }
+}));
+
+// ---- la bande du grenier : 8 cellules en ligne, y = 2, x de 2 à 9, sur des gisements de S et de P ----
+function sceneBande() {
+  const A = [];
+  for (let x = 2; x <= 9; x++) A.push([x, 2]);
+  const monde = mondeClos(12, 5, A);
+  gisements(monde, A);
+  const a = corps(monde, 'bande', A);
+  champsNeufs(monde);
+  return { monde, a };
+}
+
+test('J3-04, point 3 : une bande de 8 cellules nourrie, d\'usage tenu sous use0, devient grenier au passage du tic 599 (600 tics), pas avant ; sa capacité de réserve double ; elle redevient ordinaire quand l\'usage passe useH', () => {
+  const { monde, a } = sceneBande();
+  // la bande inutilisée : ni flux ni veine (Qm = 0, D = 1 sur ses arêtes, après l'étape des veines) ; son usage tenu
+  // après l'étape du tissu (le tissu lit l'usage vrai)
+  const tenu = { u: 0.02 };
+  apres(monde, 'veines', 'veineTenue', m => {
+    for (const i of a.cs) for (let d = 0; d < 8; d++) if (m.proprio[i + m.voisin[d]] === a.org.id) { const e = arete(m, i, d); m.D[e] = 1; m.Qm[0][e] = 0; m.Qm[1][e] = 0; }
+  });
+  apres(monde, 'tissu', 'usageTenu', m => { for (const i of a.cs) m.usage[i] = tenu.u; });
+  const passages = espionner(monde, a.cs), M0 = matieres(monde);
+  assert.equal(typeof TRANSPORT.capaciteReserve, 'function', 'transport.js doit exporter capaciteReserve(monde, k, i)');
+  const cap0 = a.cs.map(i => TRANSPORT.capaciteReserve(monde, 1, i) / monde.m[i]);
+  for (let t = 0; t < 600; t++) { avancer(monde); monde.evenements.length = 0; memeMatiere(monde, M0, `tic ${t + 1}`); }
+  const premier = passages.find(p => p.apres.some(c => c.type === GRENIER || c.cible === GRENIER));
+  assert.ok(premier, 'un grenier');
+  assert.equal(premier.tic, 599, 'au passage qui suit 600 tics d\'usage sous use0');
+  assert.ok(premier.apres.every(c => c.type === GRENIER && c.cible === AUCUNE), 'les 8 cellules, au passage même (changement gratuit)');
+  a.cs.forEach((i, r) => assert.ok(proche(TRANSPORT.capaciteReserve(monde, 1, i) / monde.m[i], 2 * cap0[r]), `cellule ${r} : capacité de réserve doublée`));
+  // le retour : l'usage repasse au-dessus de useH (0,1)
+  tenu.u = 0.2;
+  for (let t = 0; t < 10; t++) { avancer(monde); monde.evenements.length = 0; memeMatiere(monde, M0, `retour, tic ${monde.tic}`); }
+  assert.ok(a.cs.every(i => monde.typeTissu[i] === ORDINAIRE), 'redevenue ordinaire au passage du tic 609');
+  assert.equal(passages.at(-1).tic, 609);
+});
+
+test('J3-04, point 3 : la distance au gisement (6 cellules au plus, Chebyshev) est lue au passage', () => {
+  // la bande sans gisement sous elle ; un gisement en (15, 5) : la cellule x = 9 est à 6 (max(6, 3)), x = 8 à 7
+  const A = [];
+  for (let x = 2; x <= 9; x++) A.push([x, 2]);
+  const monde = mondeClos(18, 8, [...A, [15, 5]]);
+  gisements(monde, [[15, 5]]);
+  const a = corps(monde, 'bande', A);
+  champsNeufs(monde);
+  assert.equal(typeof TISSU.tissusPassifs, 'function', 'tissu.js doit exporter tissusPassifs(monde)');
+  for (const i of a.cs) { monde.grenierT[i] = 600; monde.usage[i] = 0.02; }
+  monde.tic = 9;
+  TISSU.tissusPassifs(monde);
+  assert.deepEqual(a.cs.map(i => monde.typeTissu[i]), [0, 0, 0, 0, 0, 0, 0, GRENIER], 'seule x = 9 est à 6 cellules du gisement');
+});
+
+test('J3-04, point 4 : une plaque dont les arêtes ont D > 25 devient gaine au premier passage', () => {
+  const A = [];
+  for (let y = 2; y <= 4; y++) for (let x = 2; x <= 4; x++) A.push([x, y]);
+  const monde = mondeClos(7, 7, A);
+  gisements(monde, A);
+  const a = corps(monde, 'plaque', A);
+  champsNeufs(monde);
+  apres(monde, 'veines', 'veineTenue', m => {
+    for (const i of a.cs) for (let d = 0; d < 8; d++) if (m.proprio[i + m.voisin[d]] === a.org.id) m.D[arete(m, i, d)] = 30;
+  });
+  const passages = espionner(monde, a.cs), M0 = matieres(monde);
+  for (let t = 0; t < 10; t++) { avancer(monde); monde.evenements.length = 0; memeMatiere(monde, M0, `tic ${t + 1}`); }
+  assert.equal(passages.length, 1);
+  assert.ok(passages[0].apres.every(c => c.type === GAINE && c.cible === AUCUNE), `gaine au passage du tic 9 : ${passages[0].apres.map(c => c.type)}`);
+});
+
+test('J3-04, point 5 : une cellule seule au contact, entourée de voisines à q = 0, ne devient pas cuirasse (inhibition latérale, Q ≥ 0,5)', () => sansMorsure(() => {
+  // corps 1 : un bloc 3 × 3 (x de 2 à 4, y de 2 à 4) et une avancée en (5, 3) ; rivale en colonne x = 6, y de 2 à 4 :
+  // seule l'avancée la touche ; ses trois voisines du corps 1 n'ont aucun contact (q = 0)
+  const A = [[5, 3]], B = [];
+  for (let y = 2; y <= 4; y++) for (let x = 2; x <= 4; x++) A.push([x, y]);
+  for (let y = 2; y <= 4; y++) B.push([6, y]);
+  const monde = mondeClos(9, 7, [...A, ...B]);
+  gisements(monde, [...A, ...B]);
+  const a = corps(monde, 'bloc', A), b = corps(monde, 'rivale', B, { joueur: false, souche: 3 });
+  champsNeufs(monde);
+  const avancee = a.cs[0], M0 = matieres(monde);
+  espionner(monde, a.cs);
+  for (let t = 0; t < 400; t++) {
+    avancer(monde); monde.evenements.length = 0;
+    memeMatiere(monde, M0, `tic ${t + 1}`);
+    assert.ok(monde.typeCible[avancee] !== CUIRASSE && monde.typeTissu[avancee] !== CUIRASSE, `tic ${monde.tic} : l'avancée ne devient pas cuirasse`);
+  }
+  assert.ok(monde.stress[avancee] >= 180, `l'avancée remplit la condition seule (stress ${monde.stress[avancee]})`);
+  for (const i of a.cs.slice(1)) assert.equal(monde.stress[i], 0, 'ses voisines n\'ont aucun contact');
+  assert.ok(b.cs.every(i => monde.proprio[i] === b.org.id));
+}));
+
+test('J3-04, point 6 : une cellule organe au front ne devient pas cuirasse ; ses voisines du front le deviennent', () => sansMorsure(() => {
+  const { monde, a } = sceneFront();
+  const org3 = a.cs[2];
+  assert.ok(TISSU.poserTypeTissu(monde, org3, ORGANE));
+  const M0 = matieres(monde);
+  espionner(monde, a.cs);
+  for (let t = 0; t < 600; t++) {
+    avancer(monde); monde.evenements.length = 0;
+    memeMatiere(monde, M0, `tic ${t + 1}`);
+    assert.ok(monde.typeTissu[org3] === ORGANE && monde.typeCible[org3] === AUCUNE, `tic ${monde.tic} : l'organe reste organe, sans demande`);
+  }
+  assert.ok(monde.stress[org3] >= 180, 'l\'organe est au contact');
+  assert.ok(a.cs.filter(i => i !== org3).every(i => monde.typeTissu[i] === CUIRASSE), `les autres : ${a.cs.map(i => monde.typeTissu[i])}`);
+}));

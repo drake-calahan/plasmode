@@ -289,6 +289,10 @@ const EXCLUS = [
   // II, jamais à K = 1 ; tests/changement-type.test.mjs la voit changer (liste étendue de ce champ neuf, rien d'autre ;
   // forme d'avant : les deux champs typeTissu et mtEcart[0] seuls)
   ['champs.typeCible', 'notion d\'après : demande de changement de type de l\'acte II'],
+  // les compteurs des tissus passifs (lot C1, seconde partie, J3-04) : ils n'avancent qu'à l'acte II, à K ≥ 2 ; la scène
+  // est à l'acte I et K = 1. tests/tissus-passifs.test.mjs les voit changer (liste étendue de ces trois champs neufs, rien
+  // d'autre ; forme d'avant : la liste close sur champs.typeCible)
+  ...['stress', 'sansContact', 'grenierT'].map(c => [`champs.${c}`, 'notion d\'après : compteur des tissus passifs de l\'acte II']),
 ];
 const exclu = chemin => {
   // le drapeau sansTache d'un gisement : poserGisement (une règle du J1) en pose un par gisement, il est donc exigé
