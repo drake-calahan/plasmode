@@ -152,3 +152,24 @@ test('releve-ci : une ligne en double, d\'un côté ou de l\'autre, est un écar
   assert.deepEqual(comparerLignes(co, [...co, co[3]]).ecarts.map(e => [e.graine, e.double]), [[4, 'conteneur']]);
   assert.deepEqual(comparerLignes(co, co), { egales: 25, ecarts: [] });
 });
+
+// Ajouté à la reprise de K1-1 : le run 48767352421 (branche batteries/j3-k1-2026-12-11-refus, tâche plan refusée par
+// --branche) a deux tâches sautées, sans journal ; `gh api …/jobs/<id>/logs` y rend HTTP 404 et le relevé échouait.
+test('releve-ci : un run dont des tâches sont sautées (plan refusé) se relève ; seul le journal des tâches jouées est lu', async () => {
+  const appels = [];
+  const api = chemin => {
+    appels.push(chemin);
+    if (chemin.endsWith('/runs/9')) return JSON.stringify({ id: 9, name: 'Batteries J3', head_branch: 'batteries/x', head_sha: 'abc', conclusion: 'failure' });
+    if (/jobs\?per_page=100&page=1$/.test(chemin)) return JSON.stringify({ total_count: 3, jobs: [
+      { id: 1, name: 'plan', conclusion: 'failure', started_at: '2026-12-11T10:49:47Z', completed_at: '2026-12-11T10:49:53Z' },
+      { id: 2, name: 'tranche', conclusion: 'skipped', started_at: '2026-12-11T10:49:54Z', completed_at: '2026-12-11T10:49:54Z' },
+      { id: 3, name: 'agreger', conclusion: 'skipped', started_at: '2026-12-11T10:49:54Z', completed_at: '2026-12-11T10:49:54Z' },
+    ] });
+    if (chemin.endsWith('/jobs/1/logs')) return '2026-12-11T10:49:52.1Z branche refusée : batteries/de-trop.txt\n';
+    throw new Error(`gh api ${chemin} : gh: HTTP 404`);
+  };
+  const r = await releverRun({ run: 9, depot: 'depot/plasmode', api });
+  assert.deepEqual(r.taches.map(t => [t.nom, t.conclusion, t.duree]), [['plan', 'failure', 6], ['tranche', 'skipped', 0], ['agreger', 'skipped', 0]]);
+  assert.equal(r.occupation.secondes, 6);
+  assert.deepEqual(appels.filter(c => c.endsWith('/logs')), ['repos/depot/plasmode/actions/jobs/1/logs']);
+});
