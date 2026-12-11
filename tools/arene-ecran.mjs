@@ -115,7 +115,11 @@ export function partieEcranJ2(nom, graine, { profil = 'paysage', forme = 'carre'
 
 /** (J2-36) Réunit des lignes .jsonl du critère 36 : par lieu (et profil), part de victoires et règle D13 au seuil 0,5. */
 export function agreger36(fichiers) {
-  const lignes = fichiers.flatMap(f => readFileSync(f, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l))).filter(l => l.critere === 36);
+  return agreger36Lignes(fichiers.flatMap(f => readFileSync(f, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l))));
+}
+/** (J2-36) La même agrégation sur des lignes déjà lues (tools/arene.mjs --agreger, batteries du J3). */
+export function agreger36Lignes(toutes) {
+  const lignes = toutes.filter(l => l.critere === 36);
   const groupes = {};
   for (const l of lignes) (groupes[`${l.lieu} ${l.profil}`] ??= new Map()).set(l.graine, l);
   return Object.entries(groupes).map(([cle, m]) => {
@@ -141,7 +145,10 @@ export function campagneEcran(g, options = {}) {
 
 /** Réunit des lignes .jsonl de J1-11 : par forme, part de victoires et règle D13 (max 240). */
 export function agreger(fichiers) {
-  const lignes = fichiers.flatMap(f => readFileSync(f, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)));
+  return agregerLignes(fichiers.flatMap(f => readFileSync(f, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l))));
+}
+/** (J1-11) La même agrégation sur des lignes déjà lues (tools/arene.mjs --agreger, batteries du J3). */
+export function agregerLignes(lignes) {
   const formes = {};
   for (const l of lignes) (formes[l.forme] ??= new Map()).set(l.graine, l);
   return Object.entries(formes).map(([forme, m]) => {

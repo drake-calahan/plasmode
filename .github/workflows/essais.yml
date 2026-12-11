@@ -1,0 +1,45 @@
+# Essais de conception en copie jetable (branches essais/**) : chaque essais/jobs/<id>.sh est une tâche de la matrice ;
+# elle modifie sa propre copie, joue ses parties et dépose ses relevés (out/) en artefact. Rien n'est fusionné.
+# Repris de essais/lampe-1 pour les batteries du J2 (décision 90 g, branche essais/batteries-j2), puis posé tel quel sur j3
+# au lot K1 du J3 (cahier du J3, partie 5 § 7.2 ; décision 49 du § 0.8 : partir du moteur du J2 plutôt que d'en écrire un
+# second). Une branche essais/<lieu>-<n> part de la tête de j3 et ajoute ses essais/jobs/*.sh (une tranche de graines
+# par essais/outils/tranche.sh, ou tout script) ; les relevés sont imprimés dans le journal (lignes « @@ <fichier> »),
+# relus par l'API REST (tools/releve-ci.mjs). Les batteries du J3 passent par batteries-j3.yml (branches batteries/**).
+name: Essais
+on:
+  push:
+    branches: ['essais/**']
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      ids: ${{ steps.p.outputs.ids }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: echo "ids=$(ls essais/jobs/*.sh | xargs -n1 basename | sed 's/\.sh$//' | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
+  essai:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        id: ${{ fromJson(needs.plan.outputs.ids) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: mkdir -p out && (bash essais/jobs/${{ matrix.id }}.sh > out/journal.log 2>&1; echo "code $?" >> out/journal.log)
+      # (le conteneur de Claude ne joint pas le stockage des artefacts ; il lit le journal de la tâche)
+      - if: always()
+        run: for f in out/resume.txt out/c-*.jsonl; do [ -f "$f" ] && sed "s|^|@@ $(basename $f) |" "$f"; done; tail -5 out/journal.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.id }}
+          path: out/
+          retention-days: 5

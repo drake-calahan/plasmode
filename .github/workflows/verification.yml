@@ -1,6 +1,10 @@
 name: Vérification
+# Les branches essais/** et batteries/** (essais et batteries du J3, jamais fusionnées ; lot K1, partie 5 § 7) ne se
+# vérifient pas : elles partent de la tête de j3, vérifiée à sa propre poussée. Les étiquettes restent vérifiées.
 on:
   push:
+    branches-ignore: ['essais/**', 'batteries/**']
+    tags: ['**']
   pull_request:
 permissions:
   contents: read

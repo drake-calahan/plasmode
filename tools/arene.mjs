@@ -358,13 +358,17 @@ function resumer(critere, lignes) {
   return r;
 }
 
+// les lignes de l'automate à l'écran (tools/arene-ecran.mjs : J1-11 à Éveil, J2-36 aux lieux du J2) gardent leur propre
+// agrégation (part de victoires et règle D13), appelée par --agreger (batteries du J3, lot K1)
+const deLEcran = l => l.automate === 'ecran' && (l.critere === 11 || l.critere === 36);
+
 /** Réunit les lignes de fichiers .jsonl (tranches de graines) et rend un résumé par critère (ou par scène et automate). */
 export function agreger(fichiers) {
   const par = new Map();
   for (const f of fichiers) for (const t of readFileSync(f, 'utf8').split('\n')) {
     if (!t.trim()) continue;
     const l = JSON.parse(t);
-    if (l.resume || (typeof l.critere === 'string' && l.critere.startsWith('J2-'))) continue;
+    if (l.resume || (typeof l.critere === 'string' && l.critere.startsWith('J2-')) || deLEcran(l)) continue;
     const cle = l.critere ?? `${l.scene ?? l.lieu}/${l.automate}`;
     if (!par.has(cle)) par.set(cle, []);
     par.get(cle).push(l);
@@ -419,7 +423,13 @@ async function principal() {
       // les critères des nuits 2 et 3 (tools/arene-j2-suite.mjs), sur une seconde ligne
       if (j2.some(l => CRITERES_SUITE[l.critere])) console.log(JSON.stringify(agregerSuite(j2)));
     }
-    if (j2.length < lues.length) for (const r of agreger(o.agreger)) console.log(JSON.stringify(r));
+    const ecran = lues.filter(deLEcran);
+    if (ecran.length) {
+      const E = await import('./arene-ecran.mjs');
+      if (ecran.some(l => l.critere === 11)) for (const r of E.agregerLignes(ecran.filter(l => l.critere === 11))) console.log(JSON.stringify({ critere: 'J1-11', ...r }));
+      if (ecran.some(l => l.critere === 36)) for (const r of E.agreger36Lignes(ecran)) console.log(JSON.stringify({ critere: 'J2-36', ...r }));
+    }
+    if (j2.length + ecran.length < lues.length) for (const r of agreger(o.agreger)) console.log(JSON.stringify(r));
     return;
   }
   const ecrire = l => { const t = JSON.stringify(l); if (o.sortie) appendFileSync(o.sortie, t + '\n'); else console.log(t); };

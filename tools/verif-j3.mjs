@@ -1,0 +1,328 @@
+// PLASMODE v2 — le pilotage du J3 (cahier du J3, lot K1 ; partie 5 § 7, § 8.1 et § 10.F).
+//
+//   node tools/verif-j3.mjs --batteries <plan.json|->     J3-110 : chaque lieu du plan est livré ; sinon code 1 et la
+//                                                          tâche `plan` de batteries-j3.yml échoue (aucune tranche ne part)
+//   node tools/verif-j3.mjs --matrice <plan.json>          la matrice des tranches de la poussée (une ligne JSON)
+//   node tools/verif-j3.mjs --verdict <lieu> [relevés…]    la livraison d'un lieu par son outil (tools/verif-<lieu>.mjs
+//                                                          --verdict sur les relevés donnés, ou sur ceux du registre)
+//   node tools/verif-j3.mjs --taches [--final] [--base b63cc08]   J3-111 : l'historique de j3 contre docs/v2/j3/taches.md
+//   node tools/verif-j3.mjs --registre [--cahier <cahier du J3>]  le registre des critères contre la liste du cahier
+//   node tools/verif-j3.mjs --cahier <cahier du J3> --liste       la liste des critères du cahier (tests/donnees/…tsv)
+//   node tools/verif-j3.mjs --criteres-md                  réécrit docs/v2/j3/criteres.md depuis docs/v2/j3/criteres.json
+//
+// Le plan des batteries (batteries/plan.json, seul fichier neuf d'une branche batteries/**) : { lot, poussee?, cases: [{
+// critere, lieu?, variante?, automate?, outil?, profil?, forme?, graines: [a, b], poussee? }] } ; une case vaut une
+// tranche d'au plus 25 graines ; au plus 250 cases par poussée (Choix de la partie 5 § 7.2 ; la limite de GitHub Actions
+// est de 256 tâches par matrice). Une seconde poussée sur la même branche (extension à 240 graines, D13) ajoute ses cases
+// avec `poussee: 2` et passe `poussee` du plan à 2 : la matrice ne porte que les cases de la poussée en cours.
+//
+// Lieux livrés (J3-110, leçon a du J2). Un lieu de l'acte II est livré quand, sur la tête dont part la branche :
+//   1. son critère de livraison (J3-64 à J3-69) est « passe » au registre des critères (docs/v2/j3/criteres.json), avec
+//      ses relevés (docs/v2/j3/verif-<lieu>-<essai>.jsonl) présents et le commit du relevé dans l'historique de la tête ;
+//   2. l'outil du lieu rend un verdict tenu sur ces relevés (`node tools/verif-<lieu>.mjs --verdict <relevés>`, code 0) ;
+//   3. la mesure de contournement J3-71 est « passe » pour ce lieu (champ `lieux` de J3-71 au registre) ;
+//   4. la tâche de livraison (<lot>-2 : « Scripté et parade jusqu'à J3-6x », partie 4 § 8.1) est rendue au registre des
+//      tâches (docs/v2/j3/taches.md), et sa contre-épreuve est tenue par un autre agent ;
+//   5. les données du lieu (src/logique/lieux/<lieu>.json) n'ont pas changé depuis le commit du relevé : un recalage
+//      après la livraison rejoue J3-64 à J3-71 avant que les batteries reprennent (partie 4 § 8.3 ; le registre des
+//      recalages, J3-84, est écrit au lot L1).
+// Les quatre lieux de l'acte I sont livrés par le J2 (décision 93 du cahier du J2, J2-38 40 sur 40 au troisième contrôle
+// final), tant que leurs données n'ont pas changé depuis la tête de départ de j3 (b63cc08) : une refonte de La lampe par la
+// passe de conception (P0-2) les rouvre jusqu'à sa nouvelle mesure.
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { idCase, TRANCHE, OUTILS } from './tranche-ci.mjs';
+
+const RACINE = fileURLToPath(new URL('..', import.meta.url));
+/** La tête de départ de j3 : la fusion du J2 dans v2 (décision 93 du J2, décision 1 du § 0.8). */
+export const BASE_J3 = 'b63cc08';
+/** Au plus 250 cases par poussée (partie 5 § 7.2). */
+export const CASES_MAX = 250;
+/** Les états d'un critère au registre. */
+export const ETATS = Object.freeze(['a faire', 'en cours', 'passe', 'echoue', 'date', 'arrete']);
+
+/** Les lieux que les batteries peuvent jouer, et ce qui prouve leur livraison. */
+export const LIEUX_J3 = Object.freeze({
+  eveil: { acte: 1, livraison: 'décision 93 du J2' },
+  detour: { acte: 1, livraison: 'décision 93 du J2' },
+  contact: { acte: 1, livraison: 'décision 93 du J2', outil: 'tools/verif-contact.mjs' },
+  lampe: { acte: 1, livraison: 'décision 93 du J2', outil: 'tools/verif-lampe.mjs' },
+  carmin: { acte: 2, lot: 'L3', critere: 'J3-64', outil: 'tools/verif-carmin.mjs' },
+  merdesel: { acte: 2, lot: 'L5', critere: 'J3-65', outil: 'tools/verif-merdesel.mjs' },
+  fievre: { acte: 2, lot: 'L4', critere: 'J3-66', outil: 'tools/verif-fievre.mjs' },
+  troiscoeurs: { acte: 2, lot: 'L6', critere: 'J3-67', outil: 'tools/verif-troiscoeurs.mjs' },
+  dedale: { acte: 2, lot: 'L2', critere: 'J3-68', outil: 'tools/verif-dedale.mjs' },
+  etau: { acte: 2, lot: 'L7', critere: 'J3-69', outil: 'tools/verif-etau.mjs' },
+});
+
+// ------------------------------------------------------------------------------------------- le plan (J3-110)
+
+/** Lit et valide le plan des batteries ; lève une erreur en français sur la première faute. */
+export function lirePlan(texte) {
+  const p = JSON.parse(texte);
+  if (!p || typeof p.lot !== 'string' || !p.lot) throw new Error('plan : il faut un lot (« lot »)');
+  if (!Array.isArray(p.cases) || !p.cases.length) throw new Error('plan : aucune case');
+  const poussee = p.poussee ?? 1, vues = new Set();
+  for (const c of p.cases) {
+    if (typeof c.critere !== 'string' || !/^J[123]-[0-9]{1,3}[a-z]?$/.test(c.critere)) throw new Error(`plan : critère ${JSON.stringify(c.critere)} (attendu J1-n, J2-n ou J3-n)`);
+    if (c.lieu !== undefined && !LIEUX_J3[c.lieu]) throw new Error(`plan : lieu inconnu ${c.lieu} (${Object.keys(LIEUX_J3).join(', ')})`);
+    if (c.outil !== undefined && !OUTILS[c.outil]) throw new Error(`plan : outil ${c.outil} inconnu`);
+    const g = c.graines;
+    if (!Array.isArray(g) || g.length !== 2 || !Number.isInteger(g[0]) || !Number.isInteger(g[1]) || g[0] < 1 || g[1] < g[0]) throw new Error(`plan : graines ${JSON.stringify(g)} de ${c.critere}`);
+    if (g[1] - g[0] + 1 > TRANCHE) throw new Error(`plan : ${c.critere} ${g[0]}-${g[1]} : une case vaut au plus ${TRANCHE} graines`);
+    const id = idCase(c);
+    if (vues.has(id)) throw new Error(`plan : la case ${id} est deux fois au plan`);
+    vues.add(id);
+  }
+  const n = p.cases.filter(c => (c.poussee ?? 1) === poussee).length;
+  if (n > CASES_MAX) throw new Error(`plan : ${n} cases dans la poussée ${poussee}, au plus ${CASES_MAX} cases par poussée`);
+  if (!n) throw new Error(`plan : aucune case dans la poussée ${poussee}`);
+  return { ...p, poussee };
+}
+
+/** La matrice de la poussée en cours : les cases dont `poussee` (1 par défaut) est celle du plan, avec leur identifiant. */
+export function matrice(plan) {
+  return plan.cases.filter(c => (c.poussee ?? 1) === plan.poussee).map(c => ({ id: idCase(c), ...c }));
+}
+
+const tenue = v => /^tenu\b/.test((v ?? '').trim());
+
+/** La tâche de livraison d'un lieu de l'acte II (<lot>-2) et sa contre-épreuve : la liste des manques. */
+function manquesTache(lot, taches) {
+  const code = `${lot}-2`, raisons = [];
+  const t = taches.find(x => x.genre === 'tâche' && x.lot === lot && x.codes.includes(code));
+  if (!t) return [`tâche de livraison ${code} absente du registre des tâches`];
+  if (!/^rendue\b/.test(t.verdict)) raisons.push(`tâche ${code} non rendue (${t.verdict})`);
+  const c = taches.find(x => x.genre === 'contre-épreuve' && x.lot === lot && x.codes.includes(code) && tenue(x.verdict) && x.agent !== t.agent);
+  if (!c) raisons.push(`contre-épreuve de ${code} absente, non tenue ou du même agent`);
+  return raisons;
+}
+
+/**
+ * J3-110 : chaque lieu du plan est-il livré ? deps : registre (criteres.json lu), taches (lireTaches), existe(f),
+ * ancetre(commit) (le commit est dans l'historique de la tête), lieuChange(lieu, depuis) (les données du lieu ont changé
+ * depuis ce commit), executer(lieu, relevés) → { code, sortie } (l'outil du lieu, --verdict). Rend { ok, lieux, refus }.
+ */
+export function verifierPlan(plan, deps) {
+  const { registre, taches = [], existe = f => existsSync(new URL(f, `file://${RACINE}`)), ancetre = estAncetre, lieuChange = lieuAChange, executer = verdictLieu } = deps;
+  const de = id => registre.criteres.find(c => c.id === id);
+  const lieux = [...new Set(matrice(plan).map(c => c.lieu).filter(Boolean))], refus = [];
+  for (const lieu of lieux) {
+    const L = LIEUX_J3[lieu], raisons = [];
+    if (L.acte === 1) {
+      if (lieuChange(lieu, BASE_J3)) raisons.push(`les données de ${lieu} ont changé depuis ${BASE_J3} (livraison du J2 rouverte)`);
+    } else {
+      const c = de(L.critere), releves = c?.releves ?? [];
+      if (!c || c.etat !== 'passe' || !releves.length) raisons.push(`pas de relevé ${L.critere} passé au registre des critères`);
+      else {
+        const absents = releves.filter(f => !existe(f));
+        if (absents.length) raisons.push(`relevé ${L.critere} absent : ${absents.join(', ')}`);
+        if (!c.commit || !ancetre(c.commit)) raisons.push(`commit du relevé ${L.critere} (${c.commit ?? '—'}) hors de la tête de j3`);
+        else if (lieuChange(lieu, c.commit)) raisons.push(`les données de ${lieu} ont changé depuis le relevé ${L.critere} (${c.commit})`);
+        if (!absents.length) { const v = executer(lieu, releves); if (v.code !== 0) raisons.push(`verdict de ${L.outil} manqué sur ${releves.join(', ')}`); }
+      }
+      const c71 = de('J3-71')?.lieux?.[lieu];
+      if (!c71 || c71.etat !== 'passe') raisons.push(`mesure de contournement J3-71 non passée pour ${lieu}`);
+      raisons.push(...manquesTache(L.lot, taches));
+    }
+    if (raisons.length) refus.push({ lieu, raisons });
+  }
+  return { ok: refus.length === 0, lieux, refus };
+}
+
+// ------------------------------------------------------------------------------------- --verdict d'un lieu
+
+/** L'outil d'un lieu sur ses relevés : `node tools/verif-<lieu>.mjs --verdict <relevés>` ; rend { code, sortie }. */
+export function verdictLieu(lieu, releves) {
+  const outil = LIEUX_J3[lieu]?.outil;
+  if (!outil) return { code: 2, sortie: `aucun outil de vérification pour ${lieu}` };
+  if (!existsSync(new URL(outil, `file://${RACINE}`))) return { code: 2, sortie: `${outil} n'existe pas encore (lot ${LIEUX_J3[lieu].lot})` };
+  const r = spawnSync(process.execPath, [outil, '--verdict', ...releves], { cwd: RACINE, encoding: 'utf8' });
+  return { code: r.status ?? 1, sortie: (r.stdout + r.stderr).trim() };
+}
+
+// --------------------------------------------------------------------------------------- git (tête de j3)
+
+const git = (args, depot = RACINE) => spawnSync('git', args, { cwd: depot, encoding: 'utf8' });
+export const estAncetre = commit => git(['merge-base', '--is-ancestor', commit, 'HEAD']).status === 0;
+export const lieuAChange = (lieu, depuis) => git(['diff', '--quiet', depuis, 'HEAD', '--', `src/logique/lieux/${lieu}.json`]).status !== 0;
+
+/** Les commits de base..tete, du plus ancien au plus récent : { hash, sujet, parents, fichiers }. */
+export function lireCommits({ base = BASE_J3, tete = 'HEAD', depot = RACINE } = {}) {
+  const r = git(['log', '--reverse', '--format=@@%H%x09%P%x09%s', '--name-only', `${base}..${tete}`], depot);
+  if (r.status !== 0) throw new Error(`git log ${base}..${tete} : ${r.stderr}`);
+  const commits = [];
+  for (const l of r.stdout.split('\n')) {
+    if (l.startsWith('@@')) { const [h, p, s] = l.slice(2).split('\t'); commits.push({ hash: h, parents: p.split(' ').filter(Boolean).length, sujet: s, fichiers: [] }); }
+    else if (l.trim() && commits.length) commits.at(-1).fichiers.push(l.trim());
+  }
+  return commits;
+}
+
+// ------------------------------------------------------------------------ le registre des tâches (J3-111)
+
+const HASH = /\b[0-9a-f]{7,40}\b/;
+/** Les lignes du registre des tâches (docs/v2/j3/taches.md) : genre, lot, codes, tâche, agent, commits, verdict. */
+export function lireTaches(texte) {
+  const lignes = [];
+  for (const l of texte.split('\n')) {
+    if (!/^\| (tâche|contre-épreuve) \|/.test(l)) continue;
+    const c = l.split('|').slice(1, -1).map(x => x.trim());
+    const [genre, lot, tache, agent, premier, dernier, mutations, verdict, rapport] = c;
+    const codes = tache.split(' : ')[0].split(/,\s*/).map(x => x.trim()).filter(Boolean);
+    lignes.push({ genre, lot, tache, codes, agent, premier: HASH.exec(premier)?.[0] ?? null, dernier: HASH.exec(dernier)?.[0] ?? null, mutations, verdict, rapport });
+  }
+  return lignes;
+}
+
+// un commit de code touche un fichier hors de docs/ ; ses essais sont sous tests/ ; le reste (src/, tools/, .github/,
+// essais/, fichiers de la racine) est son code
+const estCode = c => c.fichiers.some(f => !f.startsWith('docs/'));
+const estEssai = c => c.fichiers.length > 0 && c.fichiers.every(f => f.startsWith('tests/') || f.startsWith('docs/')) && c.fichiers.some(f => f.startsWith('tests/'));
+const toucheCode = c => c.fichiers.some(f => !f.startsWith('docs/') && !f.startsWith('tests/'));
+
+/**
+ * J3-111 sur l'historique (commits de lireCommits) et le registre (lignes de lireTaches) :
+ *   - chaque commit de code est dans l'intervalle [premier, dernier] d'une tâche ;
+ *   - dans une tâche, un commit qui n'ajoute que des essais précède le premier commit qui touche son code ;
+ *   - chaque tâche a sa contre-épreuve (même lot, codes de la tâche, agent autre, verdict « tenu »), inscrite (commit de
+ *     la contre-épreuve) avant le premier commit de la tâche suivante qui a des commits ;
+ *   - aucun commit de fusion.
+ * Une tâche sans contre-épreuve et sans tâche suivante (ou sans commit sur j3 : essais sur une branche essais/**) est en
+ * attente ; au contrôle final (`final`), une attente est un manquement. Rend { ok, violations, attentes }.
+ */
+export function verifierTaches(taches, commits, { final = false } = {}) {
+  const violations = [], attentes = [];
+  const pos = h => (h ? commits.findIndex(c => c.hash.startsWith(h)) : -1);
+  for (const c of commits) if (c.parents > 1) violations.push({ regle: 'fusion', commit: c.hash.slice(0, 7), detail: c.sujet });
+  const T = taches.filter(t => t.genre === 'tâche').map(t => ({ ...t, p0: pos(t.premier), p1: pos(t.dernier ?? t.premier) }));
+  for (const t of T) {
+    if ((t.premier && t.p0 < 0) || (t.dernier && t.p1 < 0)) violations.push({ regle: 'commit absent', tache: t.codes.join(', '), detail: `${t.premier} … ${t.dernier} hors de l'historique` });
+    else if (t.p0 >= 0 && t.p1 < t.p0) violations.push({ regle: 'commit absent', tache: t.codes.join(', '), detail: 'dernier commit avant le premier' });
+  }
+  const valides = T.filter(t => t.p0 >= 0 && t.p1 >= t.p0);
+  commits.forEach((c, i) => {
+    if (estCode(c) && !valides.some(t => t.p0 <= i && i <= t.p1)) violations.push({ regle: 'commit hors tâche', commit: c.hash.slice(0, 7), detail: c.sujet });
+  });
+  for (const t of valides) {
+    const cs = commits.slice(t.p0, t.p1 + 1), k = cs.findIndex(toucheCode);
+    if (k >= 0 && !cs.slice(0, k).some(estEssai)) violations.push({ regle: 'essais avant le code', tache: t.codes.join(', '), commit: cs[k].hash.slice(0, 7), detail: 'le code précède ses essais (aucun commit d\'essais seul avant lui)' });
+  }
+  T.forEach((t, k) => {
+    const suivante = T.slice(k + 1).find(u => u.p0 >= 0);
+    const contres = taches.filter(x => x.genre === 'contre-épreuve' && x.lot === t.lot && x.codes.length && x.codes.every(c => t.codes.includes(c)));
+    const bonne = contres.find(x => tenue(x.verdict) && x.agent !== t.agent);
+    const nom = t.codes.join(', ');
+    if (!bonne) {
+      const defaut = contres.length ? `contre-épreuve ${contres.map(x => `« ${x.verdict} » par ${x.agent}`).join(', ')}` : 'aucune contre-épreuve inscrite';
+      if (t.p0 >= 0 && suivante) violations.push({ regle: 'contre-épreuve', tache: nom, detail: defaut });
+      else attentes.push({ tache: nom, detail: t.p0 < 0 ? `${defaut} (tâche sans commit sur j3)` : defaut });
+      return;
+    }
+    const pc = pos(bonne.premier);
+    if (pc < 0) { (t.p0 >= 0 && suivante ? violations : attentes).push({ regle: 'contre-épreuve', tache: nom, detail: 'contre-épreuve sans commit dans l\'historique' }); return; }
+    if (suivante && pc > suivante.p0) violations.push({ regle: 'contre-épreuve tardive', tache: nom, detail: `contre-épreuve ${commits[pc].hash.slice(0, 7)} après le premier commit de ${suivante.codes.join(', ')} (${commits[suivante.p0].hash.slice(0, 7)})` });
+  });
+  const ok = violations.length === 0 && (!final || attentes.length === 0);
+  return { ok, violations, attentes };
+}
+
+// ------------------------------------------------------------------------ le registre des critères
+
+const ID = /^J3-\d{2,3}$/;
+/** Les critères du cahier : titres « **J3-nn Titre** » en début de ligne. */
+export function criteresDuCahier(texte) {
+  const sortie = [];
+  for (const l of texte.split('\n')) { const m = /^\*\*(J3-\d+) ([^*]+)\*\*/.exec(l); if (m) sortie.push({ id: m[1], titre: m[2].trim() }); }
+  return sortie;
+}
+
+/**
+ * Le registre (criteres.json) contre la liste du cahier : manquants (au cahier, pas au registre), titres différents,
+ * incomplets (titre, partie, lots, commande ou état manquant ou hors liste), doublons, hors cahier (au registre seulement).
+ */
+export function verifierRegistre(registre, { cahier }) {
+  const C = registre.criteres ?? [], vus = new Map(), doublons = [], incomplets = [];
+  for (const c of C) {
+    if (vus.has(c.id)) doublons.push(c.id); else vus.set(c.id, c);
+    const vide = x => typeof x !== 'string' || !x.trim();
+    if (!ID.test(c.id ?? '') || vide(c.titre) || !Number.isInteger(c.partie) || vide(c.lots) || vide(c.commande) || !ETATS.includes(c.etat)) incomplets.push(c.id);
+  }
+  const ids = new Set(cahier.map(x => x.id));
+  const manquants = cahier.filter(x => !vus.has(x.id)).map(x => x.id);
+  const titres = cahier.filter(x => vus.has(x.id) && vus.get(x.id).titre !== x.titre).map(x => x.id);
+  const horsCahier = [...vus.keys()].filter(id => !ids.has(id));
+  return { ok: !manquants.length && !titres.length && !incomplets.length && !doublons.length && !horsCahier.length, manquants, titres, incomplets, doublons, horsCahier };
+}
+
+const cellule = x => String(x ?? '—').replace(/\|/g, '\\|').replace(/\n/g, ' ');
+/** La table lisible du registre (docs/v2/j3/criteres.md). */
+export function registreMd(registre) {
+  const t = [
+    '# Registre des critères du jalon 3',
+    '',
+    'Table rendue de `docs/v2/j3/criteres.json` par `node tools/verif-j3.mjs --criteres-md` (lot K1) ; ne pas la modifier à',
+    'la main : on change le JSON, puis on rend la table. Un essai de `npm test` (tests/criteres-j3.test.mjs) refuse un',
+    'critère du cahier absent du registre et une table qui ne suit pas le JSON. États : ' + ETATS.map(e => `« ${e} »`).join(', ') + '.',
+    'Les colonnes valeur, intervalle, charge, run et commit se remplissent au verdict de chaque critère (J3-114).',
+    '',
+    '| Critère | Titre | Partie | Lot | Commande | État | Valeur | Intervalle | Charge | Run | Commit |',
+    '|---|---|---|---|---|---|---|---|---|---|---|',
+  ];
+  for (const c of registre.criteres) {
+    let etat = c.etat;
+    if (c.lieux) etat += ' (' + Object.entries(c.lieux).map(([l, x]) => `${l} : ${x.etat}`).join(', ') + ')';
+    t.push(`| ${c.id} | ${cellule(c.titre)} | ${c.partie} | ${cellule(c.lots)} | ${cellule(c.commande)} | ${cellule(etat)} | ${cellule(c.valeur)} | ${cellule(c.intervalle)} | ${cellule(c.charge)} | ${cellule(c.run)} | ${cellule(c.commit)} |`);
+  }
+  return t.join('\n') + '\n';
+}
+
+// ----------------------------------------------------------------------------------- ligne de commande
+
+const lireF = f => (f === '-' ? readFileSync(0, 'utf8') : readFileSync(f, 'utf8'));
+const lireRegistre = () => JSON.parse(readFileSync(new URL('../docs/v2/j3/criteres.json', import.meta.url), 'utf8'));
+const lireRegistreTaches = () => lireTaches(readFileSync(new URL('../docs/v2/j3/taches.md', import.meta.url), 'utf8'));
+
+function principal() {
+  const a = process.argv.slice(2), val = (n, d = null) => { const k = a.indexOf(n); return k >= 0 ? a[k + 1] : d; };
+  if (a.includes('--batteries')) {
+    let plan;
+    try { plan = lirePlan(lireF(val('--batteries'))); } catch (e) { console.error(e.message); process.exitCode = 1; return; }
+    const r = verifierPlan(plan, { registre: lireRegistre(), taches: lireRegistreTaches() });
+    console.log(JSON.stringify({ lot: plan.lot, poussee: plan.poussee, cases: matrice(plan).length, lieux: r.lieux, ok: r.ok, refus: r.refus }));
+    for (const x of r.refus) console.error(`lieu non livré : ${x.lieu} : ${x.raisons.join(' ; ')}`);
+    process.exitCode = r.ok ? 0 : 1;
+  } else if (a.includes('--matrice')) {
+    console.log(JSON.stringify(matrice(lirePlan(lireF(val('--matrice'))))));
+  } else if (a.includes('--verdict')) {
+    const k = a.indexOf('--verdict'), lieu = a[k + 1];
+    let releves = a.slice(k + 2).filter(x => !x.startsWith('--'));
+    if (!releves.length && LIEUX_J3[lieu]?.critere) releves = lireRegistre().criteres.find(c => c.id === LIEUX_J3[lieu].critere)?.releves ?? [];
+    if (!releves.length) { console.error(`--verdict ${lieu} : aucun relevé donné ni inscrit au registre`); process.exitCode = 1; return; }
+    const v = verdictLieu(lieu, releves);
+    console.log(v.sortie);
+    process.exitCode = v.code === 0 ? 0 : 1;
+  } else if (a.includes('--taches')) {
+    const r = verifierTaches(lireRegistreTaches(), lireCommits({ base: val('--base', BASE_J3) }), { final: a.includes('--final') });
+    console.log(JSON.stringify(r, null, 1));
+    process.exitCode = r.ok ? 0 : 1;
+  } else if (a.includes('--liste')) {
+    for (const c of criteresDuCahier(readFileSync(val('--cahier'), 'utf8'))) console.log(`${c.id}\t${c.titre}`);
+  } else if (a.includes('--registre')) {
+    const cahier = val('--cahier') ? criteresDuCahier(readFileSync(val('--cahier'), 'utf8'))
+      : readFileSync(new URL('../tests/donnees/criteres-cahier-j3.tsv', import.meta.url), 'utf8').split('\n').filter(l => l && !l.startsWith('#')).map(l => { const [id, titre] = l.split('\t'); return { id, titre }; });
+    const r = verifierRegistre(lireRegistre(), { cahier });
+    const parEtat = {};
+    for (const c of lireRegistre().criteres) parEtat[c.etat] = (parEtat[c.etat] ?? 0) + 1;
+    console.log(JSON.stringify({ ...r, criteres: cahier.length, parEtat }));
+    process.exitCode = r.ok ? 0 : 1;
+  } else if (a.includes('--criteres-md')) {
+    writeFileSync(new URL('../docs/v2/j3/criteres.md', import.meta.url), registreMd(lireRegistre()));
+  } else {
+    console.error('verif-j3 : --batteries, --matrice, --verdict, --taches, --registre, --liste ou --criteres-md');
+    process.exitCode = 2;
+  }
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) principal();
