@@ -33,6 +33,9 @@ const ATTENDUS = {
   'J2-04': { contact: ['rotation'] },
   'J2-12': { contact: ['inerte'] },
   'J2-28': { lampe: ['scripte'] },
+  // décision 91 (b) : J2-80 se joue enfin (décision 36 ; ancienne forme : pas d'entrée J2-80, le critère n'était dans
+  // aucune table de l'arène)
+  'J2-80': { detour: ['inerte', 'aleatoire', 'naif', 'scripte'], contact: ['inerte', 'aleatoire', 'naif', 'scripte'], lampe: ['inerte', 'aleatoire', 'naif', 'scripte'] },
 };
 
 test('arène J2, suite : les critères des nuits 2 et 3, leurs lieux et leurs variantes (§ 7.7, tâche 9)', () => {
@@ -112,6 +115,35 @@ test('arène J2, suite : une graine de chaque critère, lieu et variante, en par
   const a = S.agregerSuite(toutes);
   for (const c of Object.keys(ATTENDUS).concat('J2-27')) assert.ok(a[c] && typeof a[c].heures === 'number', `verdict de ${c}`);
   for (const c of ['J2-02b', 'J2-19', 'J2-21', 'J2-22', 'J2-23', 'J2-24', 'J2-42']) assert.ok(a[c], `verdict de ${c} (lu sur les parties d'un autre critère)`);
+});
+
+// décision 91 (b), J2-80 (décision 36) : par lieu, sur 20 graines, victoires inerte ≤ aléatoire ≤ naïf ≤ Scripté à une
+// graine près ; le Scripté gagne au moins 18 graines ; le naïf perd au moins 6 graines dans au moins deux lieux sur trois ;
+// l'aléatoire perd au moins 14 graines partout ; intervalles de Wilson à 95 % publiés.
+test('décision 91 (b), J2-80 : agregerSuite juge le gradient de compétence (décision 36) sur des lignes fabriquées', () => {
+  const VAR = ['inerte', 'aleatoire', 'naif', 'scripte'];
+  const lignes = victoires => Object.entries(victoires).flatMap(([lieu, ks]) => VAR.flatMap((variante, q) => (ks[q] === undefined ? [] : Array.from({ length: 20 }, (_, i) => ({
+    critere: 'J2-80', lieu, automate: variante, variante, graine: i + 1, gagne: i < ks[q], score: i < ks[q] ? 1.5 : 0.3, temps: 2 })))));
+  // tenu : inerte 0, aléatoire 3 (17 défaites), naïf 12 (8 défaites), Scripté 19, dans chaque lieu ; l'aléatoire 1 et
+  // l'inerte 2 à La lampe (ordre tenu à une graine près)
+  const a = S.agregerSuite(lignes({ detour: [0, 3, 12, 19], contact: [0, 3, 12, 19], lampe: [2, 1, 12, 20] }))['J2-80'];
+  assert.ok(a, 'verdict de J2-80');
+  assert.deepEqual(VAR.map(v => a.lieux.detour[v].victoires), [0, 3, 12, 19]);
+  assert.deepEqual(VAR.map(v => a.lieux.lampe[v].parties), [20, 20, 20, 20]);
+  const w = a.lieux.detour.scripte.wilson;
+  assert.ok(Math.abs(w[0] - 0.7639) < 1e-3 && Math.abs(w[1] - 0.9911) < 1e-3, `Wilson ${w}`);
+  assert.deepEqual(['detour', 'contact', 'lampe'].map(l => [a.lieux[l].ordre, a.lieux[l].scripte18, a.lieux[l].naifPerd6, a.lieux[l].aleatoirePerd14]),
+    [[true, true, true, true], [true, true, true, true], [true, true, true, true]]);
+  assert.deepEqual([a.lieuxNaifPerd6, a.passe, a.heures], [3, true, 240 * 2 / 3600]);
+  // manqués, un seuil à la fois
+  const juge = v => S.agregerSuite(lignes(v))['J2-80'];
+  assert.equal(juge({ detour: [0, 5, 3, 19], contact: [0, 3, 12, 19], lampe: [0, 3, 12, 19] }).lieux.detour.ordre, false, 'aléatoire 5 > naïf 3 + 1');
+  assert.equal(juge({ detour: [0, 5, 3, 19], contact: [0, 3, 12, 19], lampe: [0, 3, 12, 19] }).passe, false);
+  assert.equal(juge({ detour: [0, 3, 12, 17], contact: [0, 3, 12, 19], lampe: [0, 3, 12, 19] }).passe, false, 'Scripté 17 sur 20');
+  const n = juge({ detour: [0, 3, 15, 19], contact: [0, 3, 15, 19], lampe: [0, 3, 12, 19] });
+  assert.deepEqual([n.lieuxNaifPerd6, n.passe], [1, false], 'le naïf ne perd 6 graines qu\'à La lampe');
+  assert.equal(juge({ detour: [0, 3, 12, 19], contact: [0, 7, 12, 19], lampe: [0, 3, 12, 19] }).passe, false, 'l\'aléatoire ne perd que 13 graines');
+  assert.equal(juge({ detour: [0, 3, 12, 19], contact: [0, 3, 12, 19], lampe: [0, 3, 12] }).passe, false, 'il manque le Scripté à La lampe');
 });
 
 test('arène J2, suite : tools/arene.mjs joue une tranche d\'un critère de la suite et --agreger rend ses verdicts', () => {
