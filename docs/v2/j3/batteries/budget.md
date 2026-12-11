@@ -1,0 +1,44 @@
+# Budget des batteries et des essais du J3 (J3-109)
+
+Tenu à partir du lot K1 (cahier du J3, partie 5 § 7.3 et § 10.F ; décision 49 du § 0.8 : plafond de premier passage
+219 heures-cœur). Chaque lot de batteries écrit sa ligne : avant la poussée, sa projection (parties × coût d'une partie
+mesuré par J3-82) ; après, la dépense réelle tirée des durées des tâches que donne l'API REST
+(`node tools/releve-ci.mjs --run <id>`, champ `occupation`). Une poussée dont la projection ferait dépasser le plafond
+n'est pas faite avant une décision du directeur.
+
+Deux chiffres, nommés partout :
+
+- **occupation des machines** : somme des durées des tâches du run (début et fin selon l'API), × 4 vCPU par tâche, en
+  heures-cœur ; c'est la dépense comptée au plafond ;
+- **temps de calcul** : somme des temps des parties publiés par les tâches (lignes « @@ tache » des batteries,
+  « resume.txt » des essais), en heures-cœur ; un compte du travail utile, jamais une mesure de temps (D10).
+
+## Dépense par run
+
+| Lot | Run | Branche | Workflow | Tâches | Projection | Occupation (s) | Occupation (heures-cœur) | Temps de calcul (heures-cœur) |
+|---|---|---|---|---|---|---|---|---|
+| K1 | 48759282472 | batteries/j3-k1-essai | Batteries J3 | 4 (plan, 2 tranches, agreger) | 27 parties (25 de J1-11 à Éveil, 2 de J2-38 à Premier contact), visée < 0,2 heure-cœur ; J3-82 pas encore mesuré | 62 | 0,069 | 0,017 |
+| K1 | 48759286397 | essais/j3-k1-essai | Essais | 3 (plan, 2 essais) | 2 parties de J2-38 | 42 | 0,047 | 0,003 |
+| **K1** | | | | | | **104** | **0,116** | **0,020** |
+
+## Runs d'essais du J3 avant K1, relevés pour le compte commun
+
+Relevés par K1 le 11/12 (durées des tâches par `gh api repos/…/actions/runs/<id>/jobs`, sans les journaux) ; ils
+appartiennent à leurs tâches (P0 et la passe de conception P0-2), qui en gardent le détail. Que les essais comptent au
+plafond de 219 heures-cœur, ou seulement les batteries, est une question au directeur (rapport du lot K1).
+
+| Branche | Runs | Tâches | Occupation (s) | Occupation (heures-cœur) |
+|---|---|---|---|---|
+| essais/lampe-3 | 48737160927, 48738193034, 48739080698, 48739755456, 48740766365, 48741313971, 48742522264, 48743097383 | 218 | 13 822 | 15,36 |
+| essais/acte1-b | 48745871078, 48745999287, 48748117401, 48749765544 | 103 | 8 356 | 9,28 |
+| essais/p0-plafond | 48742648751 (Vérification, avant que verification.yml n'ignore essais/**) | 1 | 821 | 0,91 |
+
+## Cumul au 11/12/2026
+
+| | Heures-cœur |
+|---|---|
+| Batteries (batteries/**) | 0,069 |
+| Essais (essais/**, y compris K1) | 24,69 |
+| Vérification sur une branche d'essai (essais/p0-plafond) | 0,91 |
+| **Total** | **25,67** |
+| Plafond de premier passage (décision 49) | 219 |
