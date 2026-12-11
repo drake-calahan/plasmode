@@ -115,7 +115,7 @@ Batteries : `docs/v2/j2/batteries.md`, « Nuit 3 » (avant et après pour chaque
 
 Heures-cœur de la nuit 3 : 5,061 (cumul 19,25 sur 40).
 
-`nice -n 19 npm test` et `npm run verifier` : voir la fin de ce rapport.
+`nice -n 19 npm test` et `npm run verifier` : section « Vérifications » à la fin de ce rapport.
 
 ## Écarts
 
@@ -160,3 +160,13 @@ Heures-cœur de la nuit 3 : 5,061 (cumul 19,25 sur 40).
 - J2-32 a été rejoué sur 100 graines (la nuit 1 en avait porté trois bandes à 240) : les verdicts manqués ne dépendent
   pas de l'extension (l'expert échoue au Détour, à Éveil et à La lampe dès 100 graines).
 - Les verdicts J2-33, J2-40 et J2-41 qu'imprime l'agrégat de la nuit 3 ne valent rien (batteries non rejouées).
+
+## Vérifications
+
+- `nice -n 19 npm test` à 93988f0 : **1 459 essais, 1 453 passent, 6 échouent**, tous de la dette nommée (coupe de tronc
+  contournée, vraie boucle, exploration clairsemée, les deux famines du tiers lointain, « trésor : à deux nutriments …
+  base de non-régression prise à 05807ab ») ; 706,7 s sous charge. Le R2 « aucun compilateur » n'est pas paru.
+- Rejoués seuls (`node --test --test-name-pattern=… tests/coupe.test.mjs tests/emergence.test.mjs tests/tresor.test.mjs`) :
+  les mêmes 6 échouent, aucun autre ; 51,5 s sous charge.
+- `nice -n 19 npm run verifier` : « documents : 6 actes, un épilogue, 23 lieux, tableau des actes à jour ; vérification :
+  182 fichiers, syntaxe correcte ».
