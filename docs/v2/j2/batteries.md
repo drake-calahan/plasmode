@@ -655,3 +655,125 @@ contournée, vraie boucle, exploration clairsemée, les deux famines du tiers lo
 de non-régression prise à 05807ab »), rejoués seuls : les mêmes 6 échouent, aucun autre ; 8 min 18 s sous charge. Le R2
 n'est pas paru. `nice -n 19 npm run verifier` : « documents : 6 actes, un épilogue, 23 lieux, tableau des actes à jour ;
 vérification : 181 fichiers, syntaxe correcte ».
+
+## Nuit 3 (décision 91 b : passe de l'expert, J2-43 b, J2-80)
+
+Même branche `essais/batteries-j2`, fusion de j2 à 4a4cf65 (ee2e34c) ; mêmes machines (4 vCPU, 4 processus par tâche),
+même relevé par l'API (`releve-essais.sh RUN DOSSIER`). Les variables d'essai de la branche (`ESSAI_*`) ne sont posées par
+aucune tâche de la nuit 3 : le code joué est celui de j2.
+
+| Vague | Run | Commit (essais) | Contenu | Tâches | Début et fin (UTC) | Heures-cœur |
+|---|---|---|---|---|---|---|
+| 1 | 48694055722 | bb80d2d | J2-34, J2-03 (4 batteries), J2-07, J2-26, J2-16 (dont J2-18 b, J2-22), J2-17, J2-18 sur les 4 lieux (dont J2-19 a, J2-21, J2-23, J2-24, J2-02b), J2-32, J2-36, J2-38, J2-39, J2-80 | 64 | 01:55:43 – 02:03:25 | 4,631 |
+| 2 | 48696586848 | f3115b5 | J2-03 avec la même souche, graines 101 à 240 (D13 : « porter à 240 ») | 4 | 02:14:54 – 02:17:05 | 0,430 |
+| **Nuit 3** | | | | **68** | | **5,061** |
+
+- Conclusions : `success` pour les deux runs ; toutes les tranches ont rendu `code=0`.
+- **Plafond** (décision 59) : 4,66 + 9,53 + 5,06 = **19,25 heures-cœur** sur 40 : le plafond tient.
+- **Relevés bruts** : `docs/v2/j2/batteries/n3-<critère>-run<run>.jsonl` (13 fichiers, 3 810 lignes). `node tools/arene.mjs
+  --agreger docs/v2/j2/batteries/n3-*.jsonl` rend l'agrégat (une ligne agregerJ2, une ligne agregerSuite). Les verdicts
+  J2-33, J2-40 et J2-41 que cette commande imprime aussi ne valent rien ici : leurs batteries n'ont pas été rejouées
+  (ils se lisent sur les parties de J2-32 et J2-38 sans leurs variantes propres).
+- **Essai** qui lie `npm test` aux relevés : « décision 91 (b) : agregerSuite et agregerJ2 sur les relevés de la nuit 3 »
+  (`tests/arene-j2-suite.test.mjs`, 5e1c33e, vu en échec sans les relevés) ; l'essai de la nuit 2 reste tel quel.
+
+### Avant et après, critère par critère
+
+« Avant » : nuit 2 (vague 2 ou 3, runs 48625385640 et 48625466781) pour les critères de la suite, nuit 1 pour J2-32,
+J2-36, J2-38, J2-39 (entre la nuit 1 et la nuit 3, les lots de la décision 91 (a) ont aussi changé le Scripté : J2-38 n'est
+pas un effet de la passe de l'expert).
+
+| Critère | Avant | Après (nuit 3) | Verdict |
+|---|---|---|---|
+| J2-34 Bande de l'Ouvrage | expert 0/100 ; charges fixes 100 défaites ; empreintes identiques 100/100 | expert **0/100** (Wilson [0 ; 0,037]) ; charges fixes 100 défaites ; empreintes identiques **94/100** ; avancement moyen 0,562 → 0,464 | **manqué** |
+| J2-03 Duel en miroir | 96/100 (permutée), 94/100 (tournée), souches 1 et 3 | souches 1 et 3 : 46/100, 47/100 (porter à 240) ; **même souche : 128/240 = 0,533 ([0,470 ; 0,595]), 111/240 = 0,4625 ([0,401 ; 0,526])** | **tenu** (les deux batteries jugées, décision 91 b) |
+| J2-07 Privé de Rétracter | parties identiques 20/20 dans chaque lieu, perte 0 | perte (M_avec − M_sans)/M_avec : Détour **−0,288**, Premier contact **−0,056**, La lampe **+0,128** ; identiques 1, 1, 4 | **manqué** (Détour, Premier contact) |
+| J2-26 Niches des crans | meilleurs crans 2, 2, 1 ; Curiosité 2 meilleure 15/20 | meilleurs crans **2, 2, 1** (le cran 4 nulle part) ; Curiosité 1 meilleure 9, 2 meilleure 11 : **tenue** | **manqué** (cran 4) |
+| J2-16 | Calme ponts 0,999 ; Franc 0,01 boucle ; Fort 0,01 / 0,999 | Calme 0,998 ; Franc **0,01** ; Fort **0,03** / 0,996 | **manqué** |
+| J2-18 b | 197 Boucles, vie médiane 330 tics | **119** Boucles, vie médiane **140** tics, 38 graines sans Boucle | **manqué** |
+| J2-22 | α médian 3,507 (61 graines) | **3,441** (60 graines) | **manqué** |
+| J2-17 | (a) sans coupe −0,306, avec +0,520 ; (b) 4,6 | (a) **−0,315** / +0,443 ; (b) **5,5** (tenu) | **manqué** ((a) sans coupe) |
+| J2-18 a | 0,693 | **0,621** (Détour 0,493) | **manqué** |
+| J2-19 a | 0,159 | 0,141 | tenu |
+| J2-21 | Détour 58, 10, 3 ; Premier contact 96, 13, 1 ; La lampe 3, 0, 0 | Détour 55, 3, 0 ; Premier contact 97, 5, 0 ; La lampe 3, 0, 0 | **manqué** |
+| J2-23 | 0,585 | 0,588 | tenu |
+| J2-24 | Détour 0,674 ; Premier contact 0,294 ; La lampe 0,055 | Détour **0,725** ; Premier contact **0,354** ; La lampe 0,081 | **manqué** (Détour ; Premier contact passe au-dessus de 0,3) |
+| J2-02b | 7 épisodes, 0 figé | 11 épisodes, 0 figé | tenu |
+| J2-32 | novice 138/240, 117/240, 203/240, 200/240 ; expert 72, 42, 218/240, 74 | novice 61, 49, 87, 85 ; expert **72, 29, 89, 79** (sur 100) | **manqué** |
+| J2-36 | 100, 86, 82, 80 | 100, 82, 86, 80 ; garde-fou 10, 9, 9, 9 | tenu |
+| J2-38 | Premier contact graine 5 hors seuil | 10 sur 10 dans chaque lieu ; 98/98, 90/84, 93/91 | **tenu** |
+| J2-39 | 0 victoire sur 30 | 0 sur 30 | tenu |
+| J2-80 | jamais joué | voir ci-dessous | **manqué** (Premier contact) |
+
+### J2-80 Gradient de compétence — **manqué (Premier contact)**
+
+Run 48694055722, 20 graines par automate et par lieu (0,316 heure-cœur). Victoires sur 20 (Wilson à 95 %) :
+
+| Lieu | Inerte | Aléatoire | Naïf | Scripté | Ordre (à une graine près) | Scripté ≥ 18 | Naïf perd ≥ 6 | Aléatoire perd ≥ 14 |
+|---|---|---|---|---|---|---|---|---|
+| Le détour | 0 ([0 ; 0,161]) | 4 ([0,081 ; 0,416]) | 6 ([0,145 ; 0,519]) | 20 ([0,839 ; 1]) | oui | oui | oui (14) | oui (16) |
+| Premier contact | 0 ([0 ; 0,161]) | 8 ([0,219 ; 0,613]) | 15 ([0,531 ; 0,888]) | **17** ([0,640 ; 0,948]) | oui | **non** | non (5) | **non (12)** |
+| La lampe | 0 ([0 ; 0,161]) | 3 ([0,052 ; 0,360]) | 10 ([0,299 ; 0,701]) | 20 ([0,839 ; 1]) | oui | oui | oui (10) | oui (17) |
+
+Le naïf perd au moins 6 graines dans deux lieux (Le détour, La lampe) : la ligne tient. Manquent, à Premier contact
+seulement : le Scripté (17 sur 20, comme 90 sur 100 à J2-38, dont 84 avant 6 000) et l'aléatoire, qui gagne 8 graines.
+La décision 36 interdit de recaler une donnée pour ce seul critère : **au directeur** (lot-d91b.md).
+
+### J2-03 : le biais qui reste et sa cause
+
+- Le biais de la nuit 2 (96 et 94 % pour l'organisme 1) venait de l'expert : la base de ΔA (estimerAvancement de « rien »)
+  était celle de l'organisme 1 pour les deux experts (4c93b87 la prend par organisme). Avec cette seule correction, les
+  souches 1 et 3 donnent 46 et 47 sur 100.
+- La souche ne joue plus : entre les batteries à souches 1 et 3 et celles à la même souche, le vainqueur est le même dans
+  **98 graines sur 100** (permutée comme tournée), alors qu'aucune empreinte n'est identique.
+- Ce qui reste : part de la biomasse finale de l'organisme 1, permutée **0,5185** (IC 95 % [0,4997 ; 0,5373]), tournée
+  **0,4893** ([0,4689 ; 0,5098]) ; victoires 0,533 et 0,4625. Le signe change avec la disposition : l'écart suit la
+  place sur la carte, pas le numéro de l'organisme. Sa cause n'est pas établie (hypothèses publiées, non mesurées :
+  l'anisotropie de la maille, `bruitLongueur`, et l'ordre de parcours des cellules) ; l'écart entre les deux
+  dispositions (0,07 sur 240 parties chacune) est dans le bruit (z ≈ 1,55).
+
+### J2-07, J2-32 : ce que coûte `rendre` au Détour
+
+Les parties de J2-07 **sans** `rendre` rendent exactement celles **avec** de la nuit 2 (même matière moyenne : 466,4 ;
+499,7 ; 122,7 aux trois lieux) : hors `rendre`, la passe de l'expert ne change pas ses parties des lieux 2 à 4 (J2-43 b
+ne les change pas non plus). Tout l'écart vient donc de `rendre` :
+
+- Le détour : l'expert gagne **29** parties sur 100 (J2-18, J2-32) au lieu de 42 ; 27 graines perdues, 14 gagnées ; la
+  matière finale baisse de 28,8 %. Diagnostic (graine 2, script de diagnostic au conteneur, non commis : journal des `rendre` de l'expert et de leurs valeurs) : après le prélèvement du
+  scalpel (tic 3 599), les cellules de F3 ne sont plus reliées à un cœur ; l'expert rend des Troncs (T5 au tic 3 780,
+  V = 21,7, dR = 26,4 S) dont la branche aval porte le chemin vers F3 (distance des cellules reliées au cœur au centre de
+  F3 : 93 avec la branche, 195 sans). Son ΔA vaut 0 : avant la fin de la première fenêtre, l'avancement estimé de
+  « rien » est déjà 0, et celui de `rendre` ne peut pas descendre plus bas.
+- La lampe : 17 victoires sur 20 avec, 15 sans ; matière +12,8 % : la ligne tient.
+- Premier contact : 18 et 18 ; matière −5,6 %.
+
+Trois corrections de l'estimation de `relie` pour `rendre` ont été essayées dans une copie jetable (Le détour, 20
+graines de J2-07, au conteneur) : la fenêtre perdue si la branche retarde un Appel au-delà de sa dernière évaluation
+(cellules quelconques, puis cellules reliées au cœur) ; la fenêtre perdue dès que la branche éloigne le gisement ; une
+perte de 0,25 dans ce cas. Résultats : 7, 7, 7 et 7 victoires sur 20 (la base en a 7, sans `rendre` 9). Aucune n'est
+gardée ; **au directeur**, pour la décision 91 (c).
+
+### J2-43 b après les tampons préalloués (Scripté, graine 1) — conteneur, **sous charge**
+
+`nice -n 19 node --expose-gc tools/alloc.mjs --lieu <lieu> --chauffe 2000 --tics 5000 --profil 0` :
+
+| Lieu | Avant (octets sur 5 000 tics ; par tic) | Après | Seuil | Verdict |
+|---|---|---|---|---|
+| Le détour | 5 991 280 ; 1 198 | **3 100 048 ; 620** | 85 200 | manqué |
+| Premier contact | 3 110 072 ; 622 | **1 527 488 ; 305,5** | 59 848 | manqué |
+| La lampe | 5 145 504 ; 1 029 | **2 782 888 ; 556,6** | 66 896 | manqué |
+
+Les essais d'allocation de a2ddc98 (`tests/structures-moteur.test.mjs` : la passe n'alloue rien même quand aucun
+compilateur ne compile chaine, sommerSegment, sectionSegment ou renommer ; `tests/alloc-rares.test.mjs` : le transport
+n'alloue rien même quand aucun compilateur ne compile crediterTresor ; vus en échec pour chaine, sectionSegment et
+crediterTresor) passent depuis 67c34e5 et 6766a15. Premiers
+allocateurs restants (`--chauffe 2000 --tics 1500 --profil 1`) : Le détour, retenir 35 o/tic, crediterTresor 24 (code
+optimisé, cause non trouvée), fragments 21, compterDelies 17 ; La lampe, prixExpression 66, fourches 35, ajusterTissu
+24 ; Premier contact, hasOwnProperty 36, liaison 25, ajusterTissu 23, signerLiaison 22. Les parties du Scripté sont
+identiques au bit près (Le détour 6 000 tics, Premier contact et La lampe 3 000 tics).
+
+### Ce qui reste manqué après la décision 91 (b) (pour la décision 91 c)
+
+J2-34 (0/100 ; à la graine 1, mesurée au conteneur, la Fragilité reste à 1,0 faute de cycles et le cran 4 ne l'estime qu'à 0,8, au-dessus de 0,5), J2-07 (Détour, Premier
+contact), J2-26 (cran 4), J2-16, J2-17 (a), J2-18 a et b, J2-22, J2-21, J2-24 (Détour, Premier contact), J2-32, J2-80
+(Premier contact), J2-43 b (allocation 25 à 42 fois au-dessus du seuil). Mesures : tables ci-dessus.
