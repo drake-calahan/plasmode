@@ -1,0 +1,54 @@
+{
+ "eveil": {
+  "decision": "décision 63 du J3 (tâche T2 ; relivraison selon la décision 62 d)",
+  "commit": "ffd8625",
+  "run": 48811256206,
+  "releves": [
+   "docs/v2/j3/batteries/t2-2026-12-11/J2-38-eveil-scripte-1-10.jsonl"
+  ],
+  "j238": {
+   "parties": 10,
+   "tenues": 10
+  },
+  "seuil": "gagnée"
+ },
+ "detour": {
+  "decision": "décision 63 du J3 (tâche T2 ; relivraison selon la décision 62 d)",
+  "commit": "ffd8625",
+  "run": 48811256206,
+  "releves": [
+   "docs/v2/j3/batteries/t2-2026-12-11/J2-38-detour-scripte-1-10.jsonl"
+  ],
+  "j238": {
+   "parties": 10,
+   "tenues": 10
+  },
+  "seuil": "gagnée au tic 6 290"
+ },
+ "contact": {
+  "decision": "décision 63 du J3 (tâche T2 ; relivraison selon la décision 62 d)",
+  "commit": "ffd8625",
+  "run": 48811256206,
+  "releves": [
+   "docs/v2/j3/batteries/t2-2026-12-11/J2-38-contact-scripte-1-10.jsonl"
+  ],
+  "j238": {
+   "parties": 10,
+   "tenues": 10
+  },
+  "seuil": "gagnée avant 6 000"
+ },
+ "lampe": {
+  "decision": "décision 63 du J3 (tâche T2 ; relivraison selon la décision 62 d)",
+  "commit": "ffd8625",
+  "run": 48811256206,
+  "releves": [
+   "docs/v2/j3/batteries/t2-2026-12-11/J2-38-lampe-scripte-1-10.jsonl"
+  ],
+  "j238": {
+   "parties": 10,
+   "tenues": 10
+  },
+  "seuil": "gagnée avant 6 000"
+ }
+}
