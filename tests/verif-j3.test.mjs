@@ -193,6 +193,23 @@ test('J3-110 : un lieu de l\'acte II passe avec son relevé, le verdict de son o
   assert.match(raisons(nonTenu), /contre-épreuve/);
 });
 
+// Décision 66 du J3 : « si J3-71 ne les montre pas nécessaires, ces lots ne ferment pas » — un lieu dont J3-71 porte une
+// notion (Poussée à Carmin, cran à Trois cœurs) n'est livré que si cette notion y est passée, même quand la ligne du lieu
+// l'est. Mutations : notions ignorées ; une seule notion lue.
+test('J3-110, décision 66 : un lieu de l\'acte II n\'est pas livré tant que la notion que J3-71 lui inscrit n\'y est pas passée', () => {
+  const plan = lirePlan(JSON.stringify({ lot: 'l8', cases: [{ critere: 'J3-77', lieu: 'carmin', automate: 'expert', graines: [1, 25] }] }));
+  const raisons = deps => verifierPlan(plan, deps).refus.flatMap(x => x.raisons).join(' ; ');
+  const avec = etat => { const d = depsCarmin(); d.registre.criteres.find(c => c.id === 'J3-71').lieux.carmin.notions = { poussee: { decision: '66 du J3', lot: 'L3', seuil: 's', etat } }; return d; };
+  assert.match(raisons(avec('a faire')), /J3-71.*poussee|poussee.*J3-71/);
+  assert.match(raisons(avec('echoue')), /poussee/);
+  assert.equal(verifierPlan(plan, avec('passe')).ok, true);
+  const deux = avec('passe'); deux.registre.criteres.find(c => c.id === 'J3-71').lieux.carmin.notions.cran = { decision: 'x', lot: 'L3', seuil: 's', etat: 'a faire' };
+  assert.match(raisons(deux), /cran/);
+  // le registre réel : Carmin livré par ailleurs, sa Poussée « a faire » le refuse
+  const reel = depsCarmin(); reel.registre.criteres.find(c => c.id === 'J3-71').lieux.carmin.notions = registreReel().criteres.find(c => c.id === 'J3-71').lieux.carmin.notions;
+  assert.match(raisons(reel), /poussee/);
+});
+
 test('J3-110 : la matrice ne porte que les cases de la poussée en cours (extension à 240 par une seconde poussée)', () => {
   const p = lirePlan(JSON.stringify({ lot: 'x', poussee: 2, cases: [
     { critere: 'J2-38', lieu: 'contact', variante: 'scripte', graines: [1, 25], poussee: 1 },

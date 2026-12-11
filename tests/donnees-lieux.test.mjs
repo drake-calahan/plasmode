@@ -12,7 +12,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { chargerLieu, verifierNotions } from '../src/logique/lieux/charger.js';
+import { chargerLieu, verifierNotions, NECESSITES_REPORTEES } from '../src/logique/lieux/charger.js';
 import { avancer, matiere, empreinteMonde, instantane, restaurer, creerMonde } from '../src/logique/monde.js';
 import { notionOuverte, NOTIONS_J1, NOTIONS_J2 } from '../src/logique/commandes.js';
 import { MERCIS_MAX, etatMondeJ2, creerCorps, naitre, nouveauCoeur } from '../src/logique/corps.js';
@@ -49,15 +49,33 @@ const REGLES_DU_CODE = Object.freeze({
   revelerParExploratrices: { regle: SOL.revelerParExploratrices, donnee: d => Array.isArray(d.gisements) && d.gisements.some(g => g.sansTache === true) },
 });
 
+// Refondu par la décision 66 du J3 : la table de nécessité du J2 (§ 4.1) retire les lignes « Poussée » et « Cran du pouls »
+// du Détour ; ces deux notions restent jouables neuves au Détour, sans phrase ni critère de l'acte I : leur nécessité est
+// reportée à l'acte II (Poussée à Carmin, lot L3 ; cran à Trois cœurs, lot L6 ; mesurées par J3-71), et la table
+// NECESSITES_REPORTEES du chargeur le dit. Forme d'avant 66 : chaque notion neuve, sans exception, « avec sa phrase, son
+// critère (J1-xx ou J2-xx) et une règle du lieu » ; le Détour portait cran ['J2-33', 'J2-41'] et poussee ['J2-33', 'J2-41'].
 test('J2-50 : notions.json, au plus 3 notions jouables neuves par lieu, chacune avec sa phrase, son critère et une règle du lieu qui existe', () => {
   const T = NOTIONS();
+  assert.deepEqual(JSON.parse(JSON.stringify(NECESSITES_REPORTEES)), {
+    detour: {
+      cran: { decision: '66 du J3', lieu: 'troiscoeurs', lot: 'L6', critere: 'J3-71' },
+      poussee: { decision: '66 du J3', lieu: 'carmin', lot: 'L3', critere: 'J3-71' },
+    },
+  });
   assert.deepEqual(T.lieux.map(l => l.nom), LIEUX, 'un lieu par rang, dans l\'ordre de la campagne');
   const attendu = { eveil: [['appel'], []], detour: [['cran', 'poussee'], ['rendre']], contact: [['coupe', 'morsure', 'traiter'], []], lampe: [['curiosite'], ['garde']] };
   for (const l of T.lieux) {
     assert.deepEqual([l.neuves, l.aides], attendu[l.nom], `table du § 4.1, ${l.nom}`);
     assert.ok(l.neuves.length <= 3, `${l.nom} : ${l.neuves.length} notions neuves`);
     const d = lire(l.nom);
+    const reportees = NECESSITES_REPORTEES[l.nom] ?? {};
     for (const n of l.neuves) {
+      if (Object.hasOwn(reportees, n)) {
+        assert.equal(l.necessite[n], undefined, `${l.nom}, ${n} : nécessité reportée (décision 66), pas de phrase`);
+        assert.equal(l.criteres[n], undefined, `${l.nom}, ${n} : nécessité reportée (décision 66), pas de critère de l'acte I`);
+        assert.equal(typeof l.regles[n], 'string', `${l.nom}, ${n} : la règle du lieu reste`);
+        continue;
+      }
       assert.equal(typeof l.necessite[n], 'string', `${l.nom}, ${n} : phrase de nécessité`);
       assert.ok(l.necessite[n].length >= 20, `${l.nom}, ${n} : phrase de nécessité`);
       assert.ok(Array.isArray(l.criteres[n]) && l.criteres[n].length >= 1 && l.criteres[n].every(c => /^J[12]-\d\d$/.test(c)), `${l.nom}, ${n} : critère qui la mesure`);
@@ -74,7 +92,7 @@ test('J2-50 : notions.json, au plus 3 notions jouables neuves par lieu, chacune 
       const v = chemin.split('.').reduce((o, k) => (o === undefined || o === null ? undefined : o[k]), d);
       assert.ok(v !== undefined && v !== null && v !== 0 && v !== false && !(Array.isArray(v) && v.length === 0), `${l.nom}, ${n} : la règle « ${chemin} » existe dans le lieu`);
     }
-    assert.deepEqual(Object.keys(l.necessite).sort(), [...l.neuves].sort(), `${l.nom} : une phrase par notion neuve, aucune pour une aide`);
+    assert.deepEqual(Object.keys(l.necessite).sort(), l.neuves.filter(n => !Object.hasOwn(reportees, n)).sort(), `${l.nom} : une phrase par notion neuve non reportée, aucune pour une aide`);
     for (const a of l.aides) assert.ok(!l.neuves.includes(a), `${l.nom} : l'aide ${a} est hors du plafond des notions`);
   }
   assert.doesNotThrow(() => verifierNotions(T));
@@ -101,10 +119,29 @@ test('décision 68 (b) du J3 : la Curiosité à La lampe — phrase de nécessit
 test('J2-50 : le chargeur de la table refuse une quatrième notion neuve, une phrase manquante, une notion qui se referme', () => {
   const quatre = NOTIONS(); quatre.lieux[2].neuves.push('curiosite'); quatre.lieux[2].necessite.curiosite = 'une phrase assez longue pour passer'; quatre.lieux[2].criteres.curiosite = ['J2-33']; quatre.lieux[2].regles.curiosite = 'rivales';
   assert.throws(() => verifierNotions(quatre), /au plus 3/);
-  const sans = NOTIONS(); delete sans.lieux[1].necessite.cran;
+  // (refondu par la décision 66 du J3 : le cran du Détour n'a plus de phrase, sa nécessité est reportée ; la phrase ôtée est
+  // celle de Trancher à Premier contact. Forme d'avant 66 : « delete sans.lieux[1].necessite.cran »)
+  const sans = NOTIONS(); delete sans.lieux[2].necessite.coupe;
   assert.throws(() => verifierNotions(sans), /nécessité/);
   const double = NOTIONS(); double.lieux[3].neuves.push('appel'); double.lieux[3].necessite.appel = 'déjà ouverte au premier lieu, refusée'; double.lieux[3].criteres.appel = ['J2-33']; double.lieux[3].regles.appel = 'fin';
   assert.throws(() => verifierNotions(double), /déjà ouverte/);
+});
+
+// Décision 66 du J3 : une notion dont la nécessité est reportée (NECESSITES_REPORTEES) n'a ni phrase ni critère dans la
+// table ; le chargeur refuse une phrase ou un critère remis, une notion reportée qui n'est pas neuve dans son lieu, et une
+// autre notion sans phrase. Mutations : table vide ; phrase ou critère remis acceptés ; reportée non neuve acceptée.
+test('décision 66 du J3 : la table refuse une phrase ou un critère pour une notion à nécessité reportée, une reportée qui n\'est pas neuve ici, une autre notion sans phrase', () => {
+  assert.doesNotThrow(() => verifierNotions(NOTIONS()));
+  const phrase = NOTIONS(); phrase.lieux[1].necessite.poussee = 'Trésor plein vers 4:40 : le puits s\'éteint, et la suite';
+  assert.throws(() => verifierNotions(phrase), /reportée/);
+  const critere = NOTIONS(); critere.lieux[1].criteres.cran = ['J2-33'];
+  assert.throws(() => verifierNotions(critere), /reportée/);
+  // une autre notion sans phrase reste refusée (la table ne vaut que pour ses notions)
+  const autre = NOTIONS(); delete autre.lieux[0].necessite.appel;
+  assert.throws(() => verifierNotions(autre), /appel.*nécessité/);
+  // une reportée qui n'est pas neuve dans son lieu : refusée
+  const pasNeuve = NOTIONS(); pasNeuve.lieux[1].neuves = ['cran'];
+  assert.throws(() => verifierNotions(pasNeuve), /reportée/);
 });
 
 test('J2-50 : chaque lieu ouvre exactement les notions et les aides cumulées de la table ; une notion ouverte le reste ; exprimer reste fermée', () => {

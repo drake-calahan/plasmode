@@ -55,6 +55,22 @@ test('registre des critères : les livraisons des six lieux (J3-64 à J3-69) et 
   assert.deepEqual(Object.keys(de('J3-71').lieux).sort(), ['carmin', 'dedale', 'etau', 'fievre', 'merdesel', 'troiscoeurs']);
 });
 
+// Décision 66 du J3 : la Poussée et le cran sortent de la nécessité de l'acte I (J2-33, J2-41) ; la Poussée est nécessaire à
+// Carmin (contre-Poussée de la parade du raid, lot L3) et le cran à Trois cœurs (Franc dès 3 cœurs, lot L6), mesurés par
+// J3-71 (ablation : privé, le Scripté perd dans au moins 80 % des graines, D13). Le registre l'inscrit sous J3-71, lieu par
+// lieu ; la table rendue le montre ; aucun autre lieu ne porte de notion. Mutations : la notion ôtée d'un lieu, mise au
+// mauvais lieu, ou non rendue dans la table.
+test('décision 66 du J3 : J3-71 inscrit la Poussée nécessaire à Carmin (L3) et le cran à Trois cœurs (L6), rendus dans la table', () => {
+  const r = registre(), c71 = r.criteres.find(c => c.id === 'J3-71');
+  const seuil = n => `ablation : privé de ${n}, le Scripté perd dans au moins 80 % des graines (D13)`;
+  assert.deepEqual(c71.lieux.carmin.notions, { poussee: { decision: '66 du J3', lot: 'L3', seuil: seuil('la Poussée'), etat: 'a faire' } });
+  assert.deepEqual(c71.lieux.troiscoeurs.notions, { cran: { decision: '66 du J3', lot: 'L6', seuil: seuil('cran (Franc dès 3 cœurs)'), etat: 'a faire' } });
+  for (const l of ['merdesel', 'fievre', 'dedale', 'etau']) assert.equal(c71.lieux[l].notions, undefined, l);
+  const md = registreMd(r).split('\n').find(l => l.startsWith('| J3-71 '));
+  assert.match(md, /carmin : a faire \[poussee : a faire\]/);
+  assert.match(md, /troiscoeurs : a faire \[cran : a faire\]/);
+});
+
 test('registre des critères : la liste se relève dans le texte du cahier (titres « **J3-nn Titre** »)', () => {
   const texte = ['### 2.2', '', '**J3-01 Le second nutriment P et le périssable hors tissu** (§ 2.1)', '', '- **Mesure** : x', '**J3-02 mt[k] par cellule et types de tissu**', 'Le **J3-03 pas un titre**'].join('\n');
   assert.deepEqual(criteresDuCahier(texte), [{ id: 'J3-01', titre: 'Le second nutriment P et le périssable hors tissu' }, { id: 'J3-02', titre: 'mt[k] par cellule et types de tissu' }]);

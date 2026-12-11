@@ -41,20 +41,33 @@ test('arène J2 : les critères de la première nuit, leurs lieux et leurs varia
   assert.deepEqual(J2.CRITERES_J2['J2-38'].lieux, ['detour', 'contact', 'lampe']);
   assert.deepEqual(J2.CRITERES_J2['J2-32'].lieux, ['eveil', 'detour', 'contact', 'lampe']);
   assert.deepEqual(J2.CRITERES_J2['J2-36'].lieux, ['eveil', 'detour', 'contact', 'lampe']);
-  // les 6 ablations de J2-33 : Appel à Éveil ; cran et Poussée au Détour ; Trancher, Traiter à Premier contact ; Curiosité
-  // à La lampe. Refondu par la décision 64 (f) du J3 : la Morsure sort des ablations de l'acte I (96 parties sur 100
-  // identiques sans elle, conception-acte1-criteres.md § 2.10 ; elle se mesure avec Carmin à L3). Ancienne forme : « les
-  // 7 ablations », clés ['appel', 'cran', 'poussee', 'coupe', 'morsure', 'traiter', 'curiosite'], lieux ['eveil', 'detour',
-  // 'detour', 'contact', 'contact', 'contact', 'lampe'].
+  // les 4 ablations de J2-33 : Appel à Éveil ; Trancher, Traiter à Premier contact ; Curiosité à La lampe. Refondu par la
+  // décision 64 (f) du J3 : la Morsure sort des ablations de l'acte I (96 parties sur 100 identiques sans elle,
+  // conception-acte1-criteres.md § 2.10 ; elle se mesure avec Carmin à L3). Forme d'avant 64 (f) : « les 7 ablations »,
+  // clés ['appel', 'cran', 'poussee', 'coupe', 'morsure', 'traiter', 'curiosite'], lieux ['eveil', 'detour', 'detour',
+  // 'contact', 'contact', 'contact', 'lampe'].
+  // Refondu par la décision 66 du J3 : la Poussée et le cran sortent des ablations de l'acte I, comme la Morsure (Le détour
+  // garde ses données ; privés, 9 à 13 défaites sur 20 ; le novice privé de cran joue la même partie que le novice,
+  // conception-detour.md § 2.3 et 2.6) ; l'ablation du cran au Détour est retirée sans remplaçant. La Poussée est
+  // nécessaire à Carmin (L3) et le cran à Trois cœurs (L6), sous J3-71. Forme d'avant 66 : « les 6 ablations », clés
+  // ['appel', 'cran', 'poussee', 'coupe', 'traiter', 'curiosite'], lieux ['eveil', 'detour', 'detour', 'contact', 'contact',
+  // 'lampe'], avec « ab.cran.reglagesForces = { cran: 1 } » et « ab.poussee.fermees = ['poussee'] ».
   const ab = J2.ABLATIONS;
-  assert.deepEqual(Object.keys(ab), ['appel', 'cran', 'poussee', 'coupe', 'traiter', 'curiosite']);
-  assert.deepEqual(Object.values(ab).map(a => a.lieu), ['eveil', 'detour', 'detour', 'contact', 'contact', 'lampe']);
+  assert.deepEqual(Object.keys(ab), ['appel', 'coupe', 'traiter', 'curiosite']);
+  assert.deepEqual(Object.values(ab).map(a => a.lieu), ['eveil', 'contact', 'contact', 'lampe']);
+  assert.ok(!Object.values(ab).some(a => a.lieu === 'detour'), 'aucune ablation au Détour (décision 66)');
   // (la table des notions suit : la Morsure n'est plus mesurée par J2-33 ; ancienne forme : criteres.morsure ['J2-33', 'J2-41'])
-  const contact = JSON.parse(readFileSync(new URL('../src/logique/lieux/notions.json', import.meta.url), 'utf8')).lieux.find(l => l.nom === 'contact');
+  const T = JSON.parse(readFileSync(new URL('../src/logique/lieux/notions.json', import.meta.url), 'utf8'));
+  const contact = T.lieux.find(l => l.nom === 'contact');
   assert.ok(!contact.criteres.morsure.includes('J2-33'), JSON.stringify(contact.criteres.morsure));
-  assert.deepEqual(ab.cran.reglagesForces, { cran: 1 });
+  // (décision 66 : la table de nécessité retire les lignes « Poussée » et « Cran du pouls » du Détour ; ancienne forme :
+  // criteres.cran ['J2-33', 'J2-41'], criteres.poussee ['J2-33', 'J2-41'], et leurs deux phrases de nécessité)
+  const detour = T.lieux.find(l => l.nom === 'detour');
+  for (const n of ['cran', 'poussee']) {
+    assert.ok(!(detour.criteres?.[n] ?? []).some(c => c === 'J2-33' || c === 'J2-41'), `${n} : ${JSON.stringify(detour.criteres?.[n])}`);
+    assert.equal(detour.necessite?.[n], undefined, `${n} : phrase de nécessité retirée`);
+  }
   assert.deepEqual(ab.curiosite.reglagesForces, { curiosite: 0 });
-  assert.deepEqual(ab.poussee.fermees, ['poussee']);
   // le score de lieu (§ 2.1) : 1 + (fin − t_v)/fin pour une victoire, l'avancement borné à 0,999 sinon
   assert.equal(J2.scoreLieu({ gagne: true, ticGagne: 3150, fin: 6300, avancement: 1 }), 1.5);
   assert.equal(J2.scoreLieu({ gagne: false, ticGagne: null, fin: 6300, avancement: 1 }), 0.999);
@@ -261,6 +274,30 @@ test('J2-41 refondé (décision 64 e) : Curiosité 0, F6 jamais révélé dans a
   assert.deepEqual([sans.n, sans.passe], [0, false]);
 });
 
+// Décision 66 du J3 : la Poussée et le cran sortent des lignes de nécessité du Détour (J2-41), comme la Morsure (64 f).
+// Formes retirées, citées : « detour Poussee : sans Poussee, F3 non tenu a 3 600 (18/20) » et « complet, F3 tenu a chaque
+// evaluation de [3 600, 3 719] (18/20) » (J2-41, Poussée ; lue sous la décision 87 b comme « jamais tenu dans [3 600,
+// 4 499] » : 2 sur 100, conception-detour.md § 2.6), avec leurs deux lectures publiées ; « detour cran : Calme, F3 non tenu
+// dans [5 400, 5 519] (18/20) » et « Calme, perd (publie) » (J2-41, cran ; 2 sur 100). Restent « premier coeurRepu du
+// Scripté à 30 % de 4:40 » et « complet, victoire au tic 6 290 (18/20) ». Les variantes sansPoussee et cranCalme ne sont
+// plus jouées par l'arène. Mutations : garder une des lignes retirées ; retirer une ligne qui reste ; garder une variante.
+test('J2-41 refondé (décision 66) : plus de ligne de nécessité de la Poussée ni du cran au Détour ; le premier coeurRepu et la victoire du complet restent ; plus de variante sansPoussee ni cranCalme', () => {
+  assert.deepEqual(Object.keys(J2.VARIANTES_41.detour ?? {}), [], 'aucune variante de J2-41 au Détour');
+  assert.deepEqual(J2.CRITERES_J2['J2-41'].variantes('detour'), []);
+  const L = [];
+  for (const g of graines(1, 20)) {
+    L.push({ ...fixee('J2-38', 'detour', 'scripte', g, 6290), premierRepu: 2800, f3: { t3600: true, tous3600_3719: true, un3600_4499: true, tous5400_5519: true, un5400_6299: true } });
+    // des lignes d'un relevé d'avant la décision : elles ne font plus naître aucune ligne
+    L.push({ ...fixee('J2-41', 'detour', 'sansPoussee', g, 6290), f3: { t3600: false, un3600_4499: false } });
+    L.push({ ...fixee('J2-41', 'detour', 'cranCalme', g, null), f3: { tous5400_5519: false } });
+  }
+  const noms = Object.keys(J2.agregerJ2(L)['J2-41'].lignes).filter(n => n.startsWith('detour'));
+  assert.deepEqual(noms, ['detour Poussee : premier coeurRepu du Scripte a 30 % de 4:40 (mediane)', 'detour cran : complet, victoire au tic 6 290 (decision 87 c ; 5 510 avant) (18/20)']);
+  const a = J2.agregerJ2(L)['J2-41'].lignes;
+  assert.equal(a['detour cran : complet, victoire au tic 6 290 (decision 87 c ; 5 510 avant) (18/20)'].passe, true);
+  assert.equal(a['detour Poussee : premier coeurRepu du Scripte a 30 % de 4:40 (mediane)'].passe, true);
+});
+
 test('suiviChronique (J2-40) : chaque événement est lu à sa première occurrence, et au rang écrit pour les répétés', () => {
   const s = J2.suiviChronique('detour');
   s.suivre([{ type: 'coeurAffame', org: 2, tic: 100 }]);   // l'autre organisme : ne compte pas
@@ -305,12 +342,18 @@ test('agregerJ2 sur les relevés de la nuit 1 (docs/v2/j2/batteries/n1-*) : les 
   // Refondu par la décision 64 (e) du J3 : la ligne du pont de la brèche est retirée (elle échouait) et la ligne
   // Curiosité 0 se lit sur F6, que ces relevés ne portent pas (non comptée : échoue). Ancienne forme : « 12 lignes jugées
   // (7 passent, 5 échouent) et 3 lectures publiées sans seuil », [7, 5, 3].
-  assert.deepEqual([j41.filter(x => x.passe === true).length, j41.filter(x => x.passe === false).length, j41.filter(x => x.passe === undefined).length], [7, 4, 3]);
+  // Refondu par la décision 66 du J3 : les lignes de nécessité de la Poussée et du cran au Détour sont retirées (sans
+  // Poussée, F3 non tenu à 3 600 ; complet, F3 tenu à chaque évaluation de [3 600, 3 719] ; leurs deux lectures publiées
+  // de la décision 87 ; Calme, F3 non tenu dans [5 400, 5 519] ; Calme, perd, publiée), soit 3 lignes qui échouaient et 3
+  // publiées sans seuil ; restent le premier coeurRepu et la victoire du complet. Forme d'avant 66 : [7, 4, 3].
+  assert.deepEqual([j41.filter(x => x.passe === true).length, j41.filter(x => x.passe === false).length, j41.filter(x => x.passe === undefined).length], [7, 1, 0]);
   assert.deepEqual(['eveil', 'detour', 'contact', 'lampe'].map(l => { const x = a['J2-32'].lieux[l]; return [x.novice.victoires, x.novice.parties, x.novice.d13.decision, x.expert.victoires, x.expert.parties, x.expert.d13.decision]; }),
     [[138, 240, 'passe', 72, 100, 'echoue'], [117, 240, 'echoue', 42, 100, 'echoue'], [203, 240, 'echoue', 218, 240, 'passe'], [200, 240, 'echoue', 74, 100, 'echoue']]);
   assert.deepEqual(Object.fromEntries(Object.entries(a['J2-33'].notions).map(([n, x]) => [n, [x.prive.defaites, x.prive.parties, x.prive.d13.decision === 'passe' && x.avec.d13.decision === 'passe']])),
-    // (décision 64 f du J3 : la Morsure sort des ablations ; ancienne forme : « morsure: [13, 100, false] » en plus)
-    { appel: [100, 100, false], cran: [52, 100, false], poussee: [44, 100, false], coupe: [46, 100, false], traiter: [91, 100, true], curiosite: [188, 240, false] });
+    // (décision 64 f du J3 : la Morsure sort des ablations ; ancienne forme : « morsure: [13, 100, false] » en plus ;
+    // décision 66 du J3 : la Poussée et le cran aussi ; forme d'avant 66 : « cran: [52, 100, false], poussee: [44, 100,
+    // false] » en plus)
+    { appel: [100, 100, false], coupe: [46, 100, false], traiter: [91, 100, true], curiosite: [188, 240, false] });
   assert.deepEqual(Object.values(a['J2-36'].lieux).map(x => [x.victoires, x.gardeFou.victoires]), [[100, 10], [86, 9], [82, 9], [80, 9]]);
 });
 
