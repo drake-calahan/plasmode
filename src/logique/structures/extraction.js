@@ -476,15 +476,31 @@ function verser(X, a, d0, d1) {
 // une partie (scène disque graine 1, vers le tic 6 400), désoptimisait la fonction (« Insufficient type feedback for
 // generic keyed access ») ; interprétée, elle mettait en boîte 42 Kio par passe (correction 3 du lot A).
 // (Exportée pour ses essais unitaires : tests/section-segment.test.mjs.)
+// sectionSegment ne manie que des entiers (décision 91 b du cahier du jalon 2, J2-43 b, remède des décisions 60 et 66) :
+// interprétée (avant : 12 Mo sur 264 passes de la partie de référence quand aucun compilateur ne la compile), chaque
+// décimal qu'elle calculait était mis en boîte. Les sommes des cellules vont dans ACC_SECTION, un tampon du module alloué
+// une fois (section, inverse des sections, débit, largeur, volume ; la simulation n'a qu'un fil), tenues par ajouterSection pour chaque cellule ; ecrireSection et longueurSegment
+// écrivent les attributs. Les expressions et leur ordre sont ceux d'avant (valeurs identiques au bit près).
+const ACC_SECTION = new Float64Array(5);
 export function sectionSegment(X, k, w, pa, pb, a, b, d0, d1) {
-  const { pnCell, pnSite, nSite, segCells, X5, sD, sDs, sQ, sLarg, sVol, sLen, gX, gY } = X, Tlo = X.Tlo, L = X.L;
-  let xd = 0, xi = 0, xq = 0, xl = 0, xv = 0, nh = 0; const nb = d1 - d0;
+  const { segCells, X5 } = X, acc = ACC_SECTION;
+  let nh = 0; const nb = d1 - d0;
+  acc[0] = 0; acc[1] = 0; acc[2] = 0; acc[3] = 0; acc[4] = 0;
   // section d'une cellule du squelette : sa conductance de veine ; à défaut (tissu sans veine, poche bouchée par la
   // fermeture), celle du tissu ; une cellule sans aucune conductance est sautée
-  for (let c = d0; c < d1; c++) {
-    const o = 5 * segCells[c], xv0 = X5[o], xt = X5[o + 4], x = xv0 > 0 ? xv0 : xt, a1 = x > 0 ? 1 : 0;
-    xd += x; xi += 1 / (a1 === 1 ? x : 1) * a1; nh += a1; xq += X5[o + 1]; xv += X5[o + 2]; xl += X5[o + 3];
-  }
+  for (let c = d0; c < d1; c++) nh += ajouterSection(X5, 5 * segCells[c], acc);
+  ecrireSection(X, w, pa, pb, nh, nb, acc);
+  longueurSegment(X, k, w, pa, pb, a, b);
+}
+// (les primitives de sectionSegment : appelées pour chaque cellule ou chaque segment, compilées tôt) ; 1 si la cellule a
+// une section, 0 sinon
+function ajouterSection(X5, o, acc) {
+  const xv0 = X5[o], xt = X5[o + 4], x = xv0 > 0 ? xv0 : xt, a1 = x > 0 ? 1 : 0;
+  acc[0] += x; acc[1] += 1 / (a1 === 1 ? x : 1) * a1; acc[2] += X5[o + 1]; acc[4] += X5[o + 2]; acc[3] += X5[o + 3];
+  return a1;
+}
+function ecrireSection(X, w, pa, pb, nh, nb, acc) {
+  const { pnCell, X5, sD, sDs, sQ, sLarg, sVol } = X, Tlo = X.Tlo, xd = acc[0], xi = acc[1], xq = acc[2], xl = acc[3], xv = acc[4];
   // à défaut (lien direct, ou segment dont aucune cellule n'a de section) : celle des cellules des nœuds
   const qa = pnCell[pa], qb = pnCell[pb], ia = 5 * (qa >= 0 ? qa : 0), ib = 5 * (qb >= 0 ? qb : 0);
   const da = X5[ia], qda = X5[ia + 1], db = X5[ib], qdb = X5[ib + 1];
@@ -495,6 +511,10 @@ export function sectionSegment(X, k, w, pa, pb, a, b, d0, d1) {
   const nbv = nb > 0 ? nb : 1, mD = xd / nbv, mQ = xq / nbv, mL = xl / nbv, avec = nb > 0, vide = nb === 0;
   sDs[w] = ds;
   sD[w] = avec ? mD : vide ? ds : sD[w]; sQ[w] = avec ? mQ : vide ? repliQ : sQ[w]; sLarg[w] = avec ? mL : vide ? 1 : sLarg[w];
+  sVol[w] = xv;
+}
+function longueurSegment(X, k, w, pa, pb, a, b) {
+  const { pnCell, pnSite, nSite, sLen, gX, gY } = X, L = X.L;
   // un lien direct de tracer entre une cellule-nœud (pa) et un site (pb) a pour longueur la distance de la cellule au
   // centre du site (AU_CENTRE : calculée ici, toujours, puis choisie)
   const l0 = sLen[k], gc = pnSite[pb], gcv = gc >= 0 ? gc : 0, qc = pnCell[pa], qcv = qc >= 0 ? qc : 0;
@@ -507,7 +527,7 @@ export function sectionSegment(X, k, w, pa, pb, a, b, d0, d1) {
   const dxb = pb2 % L - gX[gbv], dyb = ((pb2 / L) | 0) - gY[gbv];
   const la = Math.sqrt(dxa * dxa + dya * dya), lb = Math.sqrt(dxb * dxb + dyb * dyb);
   len += (ga >= 0) & (pnSite[pa] < 0) ? la : 0; len += (gb >= 0) & (pnSite[pb] < 0) ? lb : 0;
-  sVol[w] = xv; sLen[w] = len;
+  sLen[w] = len;
 }
 
 // 10. Fusion des proto-nœuds reliés par un segment court (jamais deux sites, jamais un bout), nœuds et segments

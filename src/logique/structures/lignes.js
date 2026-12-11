@@ -14,23 +14,48 @@ const A_LONG = attribut(T_TRONC, 'longueur'), A_FLUX = attribut(T_TRONC, 'flux')
   A_CMOY = attribut(T_TRONC, 'conductanceMoy'), A_LARG = attribut(T_TRONC, 'largeur'), A_SEGS = attribut(T_TRONC, 'segments'), A_DE = attribut(T_TRONC, 'de'), A_VERS = attribut(T_TRONC, 'vers');
 
 // chaîne qui part du segment s0 en entrant par le nœud v0
+// chaine ne manie que des entiers (décision 91 b du cahier du jalon 2, J2-43 b, remède des décisions 60 et 66) : appelée
+// pour chaque chaîne d'une passe, elle peut rester dans l'interpréteur, et chaque décimal qu'elle calculait y était mis
+// en boîte (avant : 1,7 Mo sur 264 passes de la partie de référence quand aucun compilateur ne la compile). Ses sommes
+// (longueur, débit, conductance, résistance, largeur, part) vont dans ACC_CHAINE, un tampon du module alloué une fois (la
+// simulation n'a qu'un fil), tenues par accumulerSegment, jugées par jugerChaine et écrites par ecrireTronc ; les
+// opérations et leur ordre sont ceux d'avant (valeurs identiques au bit près).
+const ACC_CHAINE = new Float64Array(6);
 function chaine(X, s0, v0, st) {
-  const P = X.P, { sA, sB, sD, sDs, sQ, sLen, sLarg, suivA, suivB, segVu } = X, flux = X.fluxTotal, deb = X.cPos;
-  let cur = s0, entree = v0, len = 0, q = 0, res = 0, d = 0, larg = 0, nseg = 0, vFin = v0;
+  const { sA, sB, suivA, suivB, segVu } = X, acc = ACC_CHAINE, deb = X.cPos;
+  let cur = s0, entree = v0, nseg = 0, vFin = v0;
+  remettreChaine(acc);
   for (;;) {
-    segVu[cur] = st; const l = sLen[cur]; len += l; q += l * sQ[cur]; d += l * sD[cur]; res += l / (sDs[cur] > EPS ? sDs[cur] : EPS); larg += l * sLarg[cur]; nseg++;
+    segVu[cur] = st; accumulerSegment(X, cur, acc); nseg++;
     empreinteSegment(X, cur);
     const w = sA[cur] === entree ? sB[cur] : sA[cur], nx = w === sA[cur] ? suivA[cur] : suivB[cur]; vFin = w;
     if (nx < 0 || segVu[nx] === st) break;
     entree = w; cur = nx;
   }
-  const part = flux > EPS ? (q / len) / flux : 0;
-  if (len >= P.troncLongBas && part >= P.troncPartMin && X.cPos > deb) {
-    const c = deposer(X, T_TRONC, len >= P.troncLong && part >= P.troncPart, deb, -1, 0); if (c < 0) return;
-    const b = c * NA, A = X.cA;
-    A[b + A_LONG] = len; A[b + A_FLUX] = q / len; A[b + A_PART] = part; A[b + A_COND] = len / res; A[b + A_CMOY] = d / len;
-    A[b + A_LARG] = larg / len; A[b + A_SEGS] = nseg; A[b + A_DE] = X.nCell[v0]; A[b + A_VERS] = X.nCell[vFin];
+  const juge = jugerChaine(X, acc);
+  if (juge > 0 && X.cPos > deb) {
+    const c = deposer(X, T_TRONC, juge === 2, deb, -1, 0); if (c < 0) return;
+    ecrireTronc(X, c, acc, nseg, v0, vFin);
   } else abandonner(X, deb);
+}
+// (les primitives de chaine : de petites fonctions appelées pour chaque segment ou chaque chaîne, compilées tôt)
+function remettreChaine(acc) { acc[0] = 0; acc[1] = 0; acc[2] = 0; acc[3] = 0; acc[4] = 0; acc[5] = 0; }
+function accumulerSegment(X, cur, acc) {
+  const l = X.sLen[cur], ds = X.sDs[cur];
+  acc[0] += l; acc[1] += l * X.sQ[cur]; acc[2] += l * X.sD[cur]; acc[3] += l / (ds > EPS ? ds : EPS); acc[4] += l * X.sLarg[cur];
+}
+// 0 : pas un tronc ; 1 : tronc faible ; 2 : tronc fort (la part du débit rangée dans acc[5])
+function jugerChaine(X, acc) {
+  const P = X.P, len = acc[0], flux = X.flux[0];
+  if (flux > EPS) acc[5] = (acc[1] / len) / flux; else acc[5] = 0;
+  const part = acc[5];
+  if (!(len >= P.troncLongBas && part >= P.troncPartMin)) return 0;
+  return len >= P.troncLong && part >= P.troncPart ? 2 : 1;
+}
+function ecrireTronc(X, c, acc, nseg, v0, vFin) {
+  const b = c * NA, A = X.cA, len = acc[0];
+  A[b + A_LONG] = len; A[b + A_FLUX] = acc[1] / len; A[b + A_PART] = acc[5]; A[b + A_COND] = len / acc[3]; A[b + A_CMOY] = acc[2] / len;
+  A[b + A_LARG] = acc[4] / len; A[b + A_SEGS] = nseg; A[b + A_DE] = X.nCell[v0]; A[b + A_VERS] = X.nCell[vFin];
 }
 export function troncs(monde, X) {
   const P = X.P, nn = X.nN, ns = X.nS, { adjDeb, adjSeg, nSite, nDeg, sA, sB, sD, suivA, suivB, segVu } = X;
