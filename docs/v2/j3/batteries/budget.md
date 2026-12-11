@@ -28,6 +28,8 @@ Deux chiffres, nommés partout :
 | **K1** | | | | | | **138** | **0,153** | **0,021** |
 | T1 | 48781313105 | batteries/j3-t1-2026-12-11 | Batteries J3 | 4 (plan, 2 tranches, agreger) | 27 parties (25 de J1-11 à Éveil, 2 de J2-38 à Premier contact), visée ≈ 0,07 heure-cœur comme le run 48759282472 | 58 | 0,064 | — (plus écrit, décision 62 e) |
 | **T1** | | | | | | **58** | **0,064** | — |
+| T2 | 48811256206 | essais/t2-2026-12-11 | Essais | 21 (plan et 20 essais) | ≈ 1 070 parties (J2-38 graines 1 à 10 des quatre lieux ; La lampe, 5 variantes × 100 graines ; expert à La lampe avant et après toucher, 2 × 100 ; R1 au Détour, 2 × 100 ; J2-26 à La lampe, rayons 16 et 20, 2 × 60 ; 10 campagnes), visée sous 2 heures-cœur | 1 586 | 1,762 | 1,361 (resume.txt des essais) |
+| **T2** | | | | | | **1 586** | **1,762** | **1,361** |
 
 ## Runs d'essais du J3 avant K1, relevés pour le compte commun
 
@@ -42,12 +44,12 @@ s'applique au total, essais et batteries ensemble »).
 | essais/acte1-b | 48745871078, 48745999287, 48748117401, 48749765544 | 103 | 8 356 | 9,28 |
 | essais/p0-plafond | 48742648751 (Vérification, avant que verification.yml n'ignore essais/**) | 1 | 821 | 0,91 |
 
-## Cumul au 11/12/2026
+## Cumul au 11/12/2026 (après T2)
 
 | | Heures-cœur |
 |---|---|
 | Batteries (batteries/**) | 0,171 (0,069 au premier run de K1, 0,038 à sa reprise, 0,064 au run de T1) |
-| Essais (essais/**, y compris K1) | 24,69 |
+| Essais (essais/**, y compris K1) | 26,45 (24,69 avant T2 ; 1,762 au run 48811256206 de T2) |
 | Vérification sur une branche d'essai (essais/p0-plafond) | 0,91 |
-| **Total** | **25,77** |
+| **Total** | **27,53** |
 | Plafond de premier passage (décision 49) | 219 |
