@@ -42,8 +42,10 @@ export const NOMS_PROVISOIRES = gele([
   gele({ nom: 'Poussée ici', crochets: true, ou: 'bouton de la feuille de ton épingle (§ 5.4)', propose: 'Poussée' }),
   gele({ nom: "Rejouer l'acte", crochets: true, ou: "bouton de la carte « Fin de l'acte I » (§ 4.6)", propose: 'Rejouer' }),
 ]);
-/** Les renommages arrêtés par le directeur : { nom provisoire: terme }. Vide tant qu'il n'a pas tranché. */
-export const RENOMMAGES_ARRETES = gele({});
+/** Les renommages arrêtés par le directeur (décision 49, appliquée par la décision 93 b) : { nom provisoire: terme }. */
+// « exploratrice » n'a pas de bouton : Avancée est déjà le nom d'une structure (lexique), et l'écran la dit sans nom
+// (« cellules en quête », « tu vois plus loin ») ; le relevé refuse toujours « exploratrice ».
+export const RENOMMAGES_ARRETES = gele(Object.fromEntries(NOMS_PROVISOIRES.map(n => [n.nom, n.propose])));
 /** Le texte d'un bouton, le terme arrêté s'il y en a un. */
 export const bouton = nom => RENOMMAGES_ARRETES[BOUTONS[nom]] ?? BOUTONS[nom];
 
@@ -154,7 +156,7 @@ export function feuilleObservateur({ points = 0, niveau = 0, plafond = 0, annonc
 
 export const NOMS_CRANS = gele({ cran: gele(['Calme', 'Franc', 'Fort']), garde: gele(['Garde Forte', 'Garde Moyenne', 'Garde Faible']) });
 export const apercuCran = (k, veines, courant) => `${NOMS_CRANS.cran[k]} · veines ${virgule(veines)} S/pouls (${ecart(veines - courant)})`;
-export const apercuCuriosite = (k, tissu, exploratrices) => `Curiosité ${k} · tissu ${virgule(tissu)} S/pouls · ${Math.round(exploratrices)} exploratrices`;
+export const apercuCuriosite = (k, tissu, exploratrices) => `Curiosité ${k} · tissu ${virgule(tissu)} S/pouls · ${Math.round(exploratrices)} cellules en quête`;
 export const apercuGarde = (k, coeur) => `${NOMS_CRANS.garde[k]} · cœur ${virgule(coeur)} S/pouls`;
 export const verrouReglage = tics => `réglage libre dans ${duree(tics)}`;
 
@@ -208,7 +210,7 @@ export function apercuCarte(locus, a0, a1) {
   switch (locus | 0) {
     case 0: return `arêtes : ${Math.round(100 * a0)} % en hausse, ${Math.round(100 * a1)} % en baisse`;
     case 1: return `surplus ${ecart(a0)} S/pouls · entretien ${virgule(-a1)} S/pouls`;
-    case 2: return `bord : ${Math.round(a0)} cellules gagnées, ${Math.round(a1)} perdues`;
+    case 2: { const g = Math.round(a0), p = Math.round(a1), pl = n => (Math.abs(n) >= 2 ? 's' : ''); return `bord : ${g} cellule${pl(g)} gagnée${pl(g)}, ${p} perdue${pl(p)}`; }
     case 4: return `entretien ${ecart(a0)} S/pouls · extraction ${ecart(a1)} S/pouls`;
     default: return '';
   }
@@ -260,25 +262,25 @@ const ligne = (id, voix, texte, { structures = [], grandeurs = [] } = {}) => gel
 export const LIGNES_ACTE_I = gele([
   ligne('detour.annonce.aparte', 'aparte', "Je note l'endroit où elle fait passer le plus."),
   ligne('detour.annonce.conseil', 'conseil', 'Le scalpel prendra ce pont à la fin de la ronde. Un second chemin le double.', { structures: [TYPES_STRUCTURE.pont] }),
-  ligne('detour.affame', 'conseil', g => `Cette branche ne mange plus. [${BOUTONS.retracter}] en rend ${S_(g.r80)} S en 3 pouls ; laissée, elle en rendrait ${S_(g.r60)}.`, { grandeurs: ['r80', 'r60'] }),
-  ligne('detour.repu', 'conseil', `Ton cœur est repu : il ne tire plus. Touche une épingle, puis [${BOUTONS.poussee}] : 40 S partent vers elle.`),
+  ligne('detour.affame', 'conseil', g => `Cette branche ne mange plus. [${bouton('retracter')}] en rend ${S_(g.r80)} S en 3 pouls ; laissée, elle en rendrait ${S_(g.r60)}.`, { grandeurs: ['r80', 'r60'] }),
+  ligne('detour.repu', 'conseil', `Ton cœur est repu : il ne tire plus. Touche une épingle, puis [${bouton('poussee')}] : 40 S partent vers elle.`),
   ligne('detour.anneau.aparte', 'aparte', 'Elle a fait le tour de la pierre.'),
   ligne('detour.boucle.conseil', 'conseil', g => `Au Franc, tes deux chemins tiennent : + ${virgule(g.e2)} S d'Entretien par pouls. Au Calme, le plus court gagne. Bouton Pouls.`, { grandeurs: ['e2'] }),
   ligne('detour.fourche', 'aparte', 'Trois de ses chemins se rejoignent au même point.'),
   ligne('detour.intervention', 'aparte', 'Trois coups de scalpel. Elle referme ailleurs.'),
-  ligne('detour.declin', 'conseil', g => `Ce chemin ne sert presque plus. [${BOUTONS.retracter}] en rend ${S_(g.r80)} S.`, { grandeurs: ['r80'] }),
+  ligne('detour.declin', 'conseil', g => `Ce chemin ne sert presque plus. [${bouton('retracter')}] en rend ${S_(g.r80)} S.`, { grandeurs: ['r80'] }),
   ligne('detour.gagne', 'aparte', 'Le grain derrière la pierre est resté relié.'),
   ligne('detour.perdu', 'aparte', 'Le grain derrière la pierre lui a échappé.'),
   ligne('contact.noue.aparte', 'aparte', 'Elles se touchent. Aucune ne recule.'),
   ligne('contact.noue.conseil', 'conseil', "Glisse depuis ton corps et relâche sur Azur : une Morsure. Elle tient un jeton tant que tu la gardes ; Humeur d'Azur − 2 par pouls."),
   ligne('contact.telegraphe', 'conseil', 'Azur mordra ici dans 10 s. Double la cellule visée, ou coupe ce qui la nourrit.'),
-  ligne('contact.pont', 'conseil', `Arme la Lame et traverse son pont, puis [${BOUTONS.confirmer}]. À la souris : glisser au bouton droit.`, { structures: [TYPES_STRUCTURE.pont] }),
+  ligne('contact.pont', 'conseil', `Arme la Lame et traverse son pont, puis [${bouton('confirmer')}]. À la souris : glisser au bouton droit.`, { structures: [TYPES_STRUCTURE.pont] }),
   ligne('contact.entaille', 'conseil', 'Veine épaisse : ce coup l\'entaille. Le suivant la coupe.'),
   ligne('contact.merci', 'aparte', 'Le cœur bleu ne tient plus.'),
   ligne('contact.devore', 'aparte', 'Elle a tout pris de la bleue.'),
   ligne('contact.epargne', 'aparte', "Elle s'est arrêtée au bord du cœur bleu."),
   ligne('contact.perdu', 'aparte', 'La bleue tient toujours sa part de la boîte.'),
-  ligne('lampe.debut', 'conseil', 'Curiosité : tes exploratrices voient plus loin, et lui te voit mieux. Bouton Pouls.'),
+  ligne('lampe.debut', 'conseil', 'Curiosité : tu vois plus loin, et lui te voit mieux. Bouton Pouls.'),
   ligne('lampe.annonce.aparte', 'aparte', 'Je règle la lampe sur le grain riche.'),
   ligne('lampe.annonce.conseil', 'conseil', "Lampe à la fin de la ronde sur le grain marqué : elle y brûle tout sauf les cœurs pendant 12 pouls, puis y laisse une cicatrice 10 pouls."),
   ligne('lampe.intervention', 'aparte', 'La lampe chauffe le grain. Tout ce qui y pousse brûle.'),

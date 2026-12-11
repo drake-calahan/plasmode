@@ -99,7 +99,8 @@ test('I3 : la feuille de ta structure — [Rétracter] (aide ouverte, sans cœur
   const avecCoeur = vue({ coeurs: [{ x: 58, y: 52 }] });
   assert.deepEqual(feuilleDe(avecCoeur, { genre: 'structure', numero: 7, t: 0 }, { notions: TOUTES }).decisions.map(d => d.nom), ['trancher']);
   const e = feuilleDe(v, { genre: 'epingle', numero: 3, rang: 0, leve: false, puces: [] }, { notions: TOUTES });
-  assert.deepEqual(e.decisions.map(d => [d.nom, d.texte]), [['lever', 'Lever'], ['poussee', 'Poussée ici']]);
+  // (décision 93 b, décision 49 appliquée) le bouton s'écrivait « Poussée ici », nom provisoire ; il s'écrit « Poussée »
+  assert.deepEqual(e.decisions.map(d => [d.nom, d.texte]), [['lever', 'Lever'], ['poussee', 'Poussée']]);
   assert.deepEqual(feuilleDe(v, { genre: 'epingle', numero: 3, rang: 0 }, { notions: ['appel'] }).decisions.map(d => d.nom), ['lever']);
   // la feuille du J1 (sans notions) reste celle du J1
   assert.equal(feuilleDe(v, { genre: 'epingle', numero: 3, rang: 0 }).decisions, undefined);
@@ -155,7 +156,7 @@ test('I3 : le bouton Pouls et ses aperçus — une rangée par réglage ouvert, 
   assert.deepEqual(p.rangees.map(r => r.parametre), ['cran', 'curiosite', 'garde']);
   assert.deepEqual(p.rangees[0].crans.map(c => c.texte), ['Calme · veines 3,1 S/pouls (± 0,0)', 'Franc · veines 4,1 S/pouls (+ 1,0)', 'Fort · veines 6,0 S/pouls (+ 2,9)']);
   assert.deepEqual(p.rangees[0].crans.map(c => c.courant), [true, false, false]);
-  assert.equal(p.rangees[1].crans[2].texte, 'Curiosité 2 · tissu 3,3 S/pouls · 14 exploratrices');
+  assert.equal(p.rangees[1].crans[2].texte, 'Curiosité 2 · tissu 3,3 S/pouls · 14 cellules en quête'  /* « 14 exploratrices » avant la décision 93 b : Avancée est une structure */);
   assert.deepEqual(p.rangees[1].crans.map(c => c.courant), [false, true, false]);
   assert.equal(p.rangees[2].crans[2].texte, 'Garde Faible · cœur 0,8 S/pouls');
   assert.deepEqual(p.rangees[2].crans.map(c => c.courant), [false, true, false]);

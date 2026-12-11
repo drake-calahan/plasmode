@@ -106,3 +106,15 @@ test('décision 92 (c) : l\'aide des gestes de l\'acte I écrit les gestes du §
   assert.match(A.AIDE_GESTES.feuille, /^Appui long sur une de tes structures : sa feuille/);
   assert.match(A.AIDE_GESTES.pioche, /carte/);
 });
+
+test('décision 93 c (contre-d92, mineur) : l\'aperçu de la Largeur s\'accorde — 0 et 1 au singulier, 2 et plus au pluriel', () => {
+  assert.equal(A.apercuCarte(2, 1, 1), 'bord : 1 cellule gagnée, 1 perdue');
+  assert.equal(A.apercuCarte(2, 0, 0), 'bord : 0 cellule gagnée, 0 perdue');
+  assert.equal(A.apercuCarte(2, 4, 2), 'bord : 4 cellules gagnées, 2 perdues');
+  assert.equal(A.apercuCarte(2, 1.4, 2.4), 'bord : 1 cellule gagnée, 2 perdues');
+});
+
+test('décision 93 b : la décision 49 est appliquée — chaque nom provisoire a son terme arrêté, et les boutons l\'écrivent', () => {
+  assert.deepEqual(A.RENOMMAGES_ARRETES, { Prendre: 'Exprimer', 'Fantôme 10 pouls': 'Lire', exploratrice: 'Avancée', 'Poussée ici': 'Poussée', "Rejouer l'acte": 'Rejouer' });
+  assert.deepEqual(['prendre', 'fantomeCarte', 'poussee', 'rejouerActe'].map(A.bouton), ['Exprimer', 'Lire', 'Poussée', 'Rejouer']);
+});
