@@ -479,9 +479,9 @@ function verser(X, a, d0, d1) {
 // sectionSegment ne manie que des entiers (décision 91 b du cahier du jalon 2, J2-43 b, remède des décisions 60 et 66) :
 // interprétée (avant : 12 Mo sur 264 passes de la partie de référence quand aucun compilateur ne la compile), chaque
 // décimal qu'elle calculait était mis en boîte. Les sommes des cellules vont dans ACC_SECTION, un tampon du module alloué
-// une fois (section, inverse des sections, débit, largeur, volume ; la simulation n'a qu'un fil), tenues par ajouterSection pour chaque cellule ; ecrireSection et longueurSegment
-// écrivent les attributs. Les expressions et leur ordre sont ceux d'avant (valeurs identiques au bit près).
-const ACC_SECTION = new Float64Array(5);
+// une fois (section, inverse des sections, débit, largeur, volume, puis la section de repli Tlo ; la simulation n'a qu'un
+// fil), tenues par ajouterSection pour chaque cellule ; ecrireSection et longueurSegment écrivent les attributs. Les expressions et leur ordre sont ceux d'avant (valeurs identiques au bit près).
+const ACC_SECTION = new Float64Array(6);
 export function sectionSegment(X, k, w, pa, pb, a, b, d0, d1) {
   const { segCells, X5 } = X, acc = ACC_SECTION;
   let nh = 0; const nb = d1 - d0;
@@ -489,7 +489,8 @@ export function sectionSegment(X, k, w, pa, pb, a, b, d0, d1) {
   // section d'une cellule du squelette : sa conductance de veine ; à défaut (tissu sans veine, poche bouchée par la
   // fermeture), celle du tissu ; une cellule sans aucune conductance est sautée
   for (let c = d0; c < d1; c++) nh += ajouterSection(X5, 5 * segCells[c], acc);
-  ecrireSection(X, w, pa, pb, nh, nb, acc);
+  poserRepli(X, acc);
+  ecrireSection(X.pnCell, X5, X.sD, X.sDs, X.sQ, X.sLarg, X.sVol, w, pa, pb, nh, nb, acc);
   longueurSegment(X, k, w, pa, pb, a, b);
 }
 // (les primitives de sectionSegment : appelées pour chaque cellule ou chaque segment, compilées tôt) ; 1 si la cellule a
@@ -499,8 +500,13 @@ function ajouterSection(X5, o, acc) {
   acc[0] += x; acc[1] += 1 / (a1 === 1 ? x : 1) * a1; acc[2] += X5[o + 1]; acc[4] += X5[o + 2]; acc[3] += X5[o + 3];
   return a1;
 }
-function ecrireSection(X, w, pa, pb, nh, nb, acc) {
-  const { pnCell, X5, sD, sDs, sQ, sLarg, sVol } = X, Tlo = X.Tlo, xd = acc[0], xi = acc[1], xq = acc[2], xl = acc[3], xv = acc[4];
+// acc[5] = Tlo, la section de repli d'un segment sans section ni aux cellules ni aux nœuds
+function poserRepli(X, acc) { acc[5] = X.Tlo; }
+// (ecrireSection ne lit que des tableaux : l'objet de travail change de forme d'un monde à l'autre, et la fonction qui le
+// lit est désoptimisée au premier appel avec le monde suivant ; ecrireSection, sans boucle, n'était pas recompilée avant la
+// fin de la partie de mesure, et interprétée elle mettait ses décimaux en boîte : 294 octets par tic au détour)
+function ecrireSection(pnCell, X5, sD, sDs, sQ, sLarg, sVol, w, pa, pb, nh, nb, acc) {
+  const Tlo = acc[5], xd = acc[0], xi = acc[1], xq = acc[2], xl = acc[3], xv = acc[4];
   // à défaut (lien direct, ou segment dont aucune cellule n'a de section) : celle des cellules des nœuds
   const qa = pnCell[pa], qb = pnCell[pb], ia = 5 * (qa >= 0 ? qa : 0), ib = 5 * (qb >= 0 ? qb : 0);
   const da = X5[ia], qda = X5[ia + 1], db = X5[ib], qdb = X5[ib + 1];
