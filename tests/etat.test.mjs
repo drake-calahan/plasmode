@@ -285,6 +285,10 @@ const EXCLUS = [
   // changent que par un type posé (le changement de type payé au chantier est J3-03) ; la scène, à K = 1, n'en pose aucun.
   // tests/tissu-types.test.mjs les voit changer (lot C1 : liste étendue de ces deux champs neufs, rien d'autre)
   ['champs.typeTissu', 'notion d\'après : type de tissu de l\'acte II'], ['champs.mtEcart[0]', 'notion d\'après : matière de tissu de l\'acte II'],
+  // la demande de changement de type (lot C1, seconde partie, J3-03) : posée par un tissu passif ou une vocation de l'acte
+  // II, jamais à K = 1 ; tests/changement-type.test.mjs la voit changer (liste étendue de ce champ neuf, rien d'autre ;
+  // forme d'avant : les deux champs typeTissu et mtEcart[0] seuls)
+  ['champs.typeCible', 'notion d\'après : demande de changement de type de l\'acte II'],
 ];
 const exclu = chemin => {
   // le drapeau sansTache d'un gisement : poserGisement (une règle du J1) en pose un par gisement, il est donc exigé
