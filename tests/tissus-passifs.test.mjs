@@ -255,3 +255,14 @@ test('J3-04, point 6 : une cellule organe au front ne devient pas cuirasse ; ses
   assert.ok(monde.stress[org3] >= 180, 'l\'organe est au contact');
   assert.ok(a.cs.filter(i => i !== org3).every(i => monde.typeTissu[i] === CUIRASSE), `les autres : ${a.cs.map(i => monde.typeTissu[i])}`);
 }));
+
+test('J3-04, point 3 : le transport lit la capacité de réserve doublée du grenier (une bande grenier remplit sa réserve plus vite que la même bande ordinaire)', () => {
+  const gain = grenier => {
+    const { monde, a } = sceneBande();
+    for (const i of a.cs) { if (grenier) assert.ok(TISSU.poserTypeTissu(monde, i, GRENIER)); monde.provision[0][i] = 0; monde.provision[1][i] = 0; }
+    avancer(monde);
+    return a.cs.map(i => monde.provision[0][i]);
+  };
+  const o = gain(false), g = gain(true);
+  o.forEach((v, r) => assert.ok(g[r] > v, `cellule ${r} : réserve de S après un tic, grenier ${g[r]} contre ordinaire ${v}`));
+});
