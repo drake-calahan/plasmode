@@ -38,6 +38,8 @@
 //          naissances d'Azur à plus d'un arc.
 //   J2-28  (f) La lampe, l'état de fin du Scripté : l'aperçu de Plasticité de chaque allèle du locus 0 contre le fantôme
 //          de carte de 10 pouls (signe de ΔD par arête).
+//   J2-80  (décision 36 ; décision 91 (b)) le gradient de compétence : l'inerte, l'aléatoire (graine de l'aléatoire = graine
+//          de la partie), le naïf et le Scripté, lieux 2 à 4, jusqu'à la fin du lieu (+ 10 tics) ; Éveil n'y est pas soumis.
 //
 // Aucun état neuf : l'arène lit le monde après chaque tic et joue les automates hors du tic. Les durées (temps) sont
 // celles de la machine qui joue ; au conteneur, elles sont prises sous charge.
@@ -65,7 +67,10 @@ import { creerScripteLieu } from './automates/scriptes.mjs';
 import { segmentCoupe } from './premiers-passages.mjs';
 import { murrayMonde, mediane } from './murray.mjs';
 import { releveRetours } from './stabilite-structures.mjs';
-import { regleD13 } from './arene.mjs';
+import { regleD13, wilson } from './arene.mjs';
+import { creerInerte } from '../src/jeu/automates/inerte.js';
+import { creerAleatoire } from '../src/jeu/automates/aleatoire.js';
+import { creerNaif } from '../src/jeu/automates/naif.js';
 import { regleBande } from './arene-j2.mjs';
 
 /** Les données d'un lieu de l'acte I (src/logique/lieux/<nom>.json), copie neuve. */
@@ -666,6 +671,23 @@ function partie28(b, d) {
   return l;
 }
 
+// ------------------------------------------------------------------------------------------------ J2-80 : gradient
+
+const AUTOMATES_80 = Object.freeze(['inerte', 'aleatoire', 'naif', 'scripte']);
+function automate80(variante, lieu, graine) {
+  switch (variante) {
+    case 'inerte': return creerInerte();
+    case 'aleatoire': return creerAleatoire(1, { graine });
+    case 'naif': return creerNaif(1);
+    case 'scripte': return creerScripteLieu(lieu);
+    default: throw new RangeError(`J2-80 : automate « ${variante} » (${AUTOMATES_80.join(', ')})`);
+  }
+}
+function partie80(b, d) {
+  const r = jouer({ source: lireLieu(b.lieu), graine: b.graine, automates: [automate80(b.variante, b.lieu, b.graine)], duree: d ?? FINS[b.lieu] + 10 });
+  return { ...ligneDe(b, r, FINS[b.lieu]), automate: b.variante };
+}
+
 // ------------------------------------------------------------------------------------------------ table des critères
 
 const LIEUX_2_4 = ['detour', 'contact', 'lampe'];
@@ -685,6 +707,7 @@ export const CRITERES_SUITE = Object.freeze({
   'J2-04': { lieux: ['contact'], variantes: () => ['rotation'], graines: [1, 3], automate: 'scripte', partie: partie04 },
   'J2-12': { lieux: ['contact'], variantes: () => ['inerte'], graines: [1, 20], automate: 'inerte', partie: partie12 },
   'J2-28': { lieux: ['lampe'], variantes: () => ['scripte'], graines: [1, 20], automate: 'scripte', partie: partie28 },
+  'J2-80': { lieux: LIEUX_2_4, variantes: () => [...AUTOMATES_80], graines: [1, 20], automate: 'gradient', partie: partie80 },
 });
 
 /** Joue la tranche de graines [g0, g1] d'un critère de la suite, d'un lieu et d'une variante ; `ecrire(ligne)` par partie. */
@@ -759,6 +782,21 @@ export function agregerSuite(toutes) {
     // décision 91 (b) : le verdict est celui de la même souche quand ses batteries sont jouées ; souches 1 et 3 publiées
     const meme = ['permuteeMeme', 'tourneeMeme'].filter(v => batteries[v]), jugees = meme.length ? meme : ['permutee', 'tournee'].filter(v => batteries[v]);
     r['J2-03'] = { batteries, jugees, passe: jugees.length > 0 && jugees.every(v => batteries[v].d13.decision === 'passe'), heures: heures(de(L, 'J2-03')) };
+  }
+  // J2-80 (décision 36) : par lieu, victoires inerte ≤ aléatoire ≤ naïf ≤ Scripté à une graine près ; Scripté ≥ 18 sur 20 ;
+  // naïf qui perd ≥ 6 sur 20 dans au moins deux lieux ; aléatoire qui perd ≥ 14 sur 20 partout ; Wilson à 95 %. Un lieu
+  // dont une variante n'a pas ses 20 graines ne passe pas.
+  if (a('J2-80')) {
+    const lieux = {};
+    for (const lieu of LIEUX_2_4) {
+      const x = Object.fromEntries(AUTOMATES_80.map(v => { const w = de(L, 'J2-80', lieu, v), k = w.filter(l => l.gagne).length;
+        return [v, { parties: w.length, victoires: k, defaites: w.length - k, wilson: wilson(k, w.length), score: moyenne(w.map(l => l.score)) }]; }));
+      const complet = AUTOMATES_80.every(v => x[v].parties === 20), V = AUTOMATES_80.map(v => x[v].victoires);
+      lieux[lieu] = { ...x, complet, ordre: complet && V.every((k, q) => q === 0 || V[q - 1] <= k + 1),
+        scripte18: complet && x.scripte.victoires >= 18, naifPerd6: complet && x.naif.defaites >= 6, aleatoirePerd14: complet && x.aleatoire.defaites >= 14 };
+    }
+    const Ls = Object.values(lieux), lieuxNaifPerd6 = Ls.filter(l => l.naifPerd6).length;
+    r['J2-80'] = { lieux, lieuxNaifPerd6, passe: Ls.every(l => l.complet && l.ordre && l.scripte18 && l.aleatoirePerd14) && lieuxNaifPerd6 >= 2, heures: heures(de(L, 'J2-80')) };
   }
   // J2-07 : (M_avec − M_sans)/M_avec ≥ 10 % sur chaque lieu (gain apparié)
   if (a('J2-07')) {
