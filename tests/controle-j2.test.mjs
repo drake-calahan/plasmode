@@ -395,6 +395,22 @@ test('décision 91 a, J2-60 (i) : le toucher sur une cellule du corps qui porte 
   assert.equal(b.etat().feuille, null); assert.deepEqual(b.soumis, []);
 });
 
+// Décision 92 (c) : deux règles de geste confirmées. La seconde (variante B, 851804e ; code 88d4f6c) : l'appui long
+// (500 ms) ouvre la feuille de toute structure du joueur, sur un gisement ou non. L'essai J2-60 (i) ci-dessus ne la prend
+// que sur des cellules qui portent un gisement ; J2-55 et J2-57 la jouent par tests/aides/touchers-j2.mjs. Ici, hors de
+// tout gisement, sur le Tronc et sur une Avancée du joueur.
+test('décision 92 (c) : l\'appui long (500 ms) ouvre la feuille de toute structure du joueur, hors de tout gisement aussi (le Tronc, une Avancée), sans commande', () => {
+  const AVANCEE = { numero: 8, t: 'avancee', cellules: segment(64, 54, 66, 54) };
+  for (const [x, y, numero] of [[58, 52, 7], [60, 52, 7], [65, 54, 8]]) {
+    const b = banc({ monde: { gisements: [], structures: [TRONC, AVANCEE] } });
+    b.p('bas', b.ecran(x, y)); b.attendre(250); b.attendre(250);
+    assert.deepEqual([b.etat().feuille?.genre, b.etat().feuille?.numero], ['structure', numero], `appui long en (${x}, ${y})`);
+    b.p('haut', b.ecran(x, y)); b.attendre(20);
+    assert.deepEqual([b.etat().feuille?.genre, b.etat().feuille?.numero], ['structure', numero], 'la feuille reste ouverte au relâchement');
+    assert.deepEqual([b.soumis, b.lances], [[], []], 'aucune commande');
+  }
+});
+
 // Décision 91 a, J2-60 (i), suite (rejeu au conteneur, portrait, Le détour, tics 419 à 839 et 5 219 à 5 939) : à
 // l'échelle du portrait (3,3 px par cellule), le doigt bruité de 3 px tombe une fois sur deux sur une cellule du sol voisine
 // du corps, dans le disque du gisement visé ; la feuille du corps, seule candidate, s'y ouvrait au lieu de l'Appel. La
