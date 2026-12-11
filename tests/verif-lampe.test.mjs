@@ -280,7 +280,7 @@ test('leviers : richesse sans valeur rejouée ; quantités à la richesse 8 ; fi
 // (c) → places de la région ouest, données du pas où le plus de lignes tenaient (à égalité, la plus haute) » ; il jouait
 // (c) seule → levier 3 en (6, 45), (a) et (c) → levier 1, le meilleur pas et la place suivante sur des essais où (c)
 // manquait. Le choix du meilleur pas et de la place suivante, que garde le levier 3 de (b) (décision 76), y est rejoué sur
-// (b). Mutation : rendre à (c) le levier 3 (« if (autres.length === 1 && autres[0] === 'c') return placeSuivante(essais) »).
+// (b). Mutation : rendre à (c) un levier (ôter 'c' de SANS_LEVIER : (c) seule rejoue alors le levier 1 ou le levier 3).
 test('leviers, décision 68 (d) du J3 : (c) n\'ouvre plus aucun levier (directeur) ; le levier 3 de (b) prend les données du pas où le plus de lignes tenaient (à égalité, la plus haute)', () => {
   for (const h of [[ess({}, ['c'])], [ess({}, ['a', 'c'])], [ess({}, ['j238', 'c'])], [ess({}, ['b']), ess({ place: [6, 45] }, ['c'])]]) {
     const r = V.prochainEssai(h);
@@ -299,7 +299,8 @@ test('leviers, décision 68 (d) du J3 : (c) n\'ouvre plus aucun levier (directeu
 // Refondu et renommé par la décision 68 (d) du J3 (levier (c) retiré). Ancien nom : « leviers : (b) qui manque, seule ou
 // avec J2-38 ou (c), là où la hausse mènerait à l'échec → levier 3 (décision 76) ; à une place neuve, (b) encore → place
 // suivante » ; (b) avec (c), au premier essai ou à une place neuve, y ouvrait le levier 3 ; désormais (c) avec elle va au
-// directeur. Mutation : garder 'c' parmi les lignes qui laissent jouer le levier 3 de (b) à une place neuve.
+// directeur. Mutation : ôter 'c' des lignes sans levier (SANS_LEVIER de tools/verif-lampe.mjs) ; elle fait aussi échouer
+// l'essai précédent.
 test('leviers, décision 68 (d) du J3 : (b) qui manque, seule ou avec J2-38, là où la hausse mènerait à l\'échec → levier 3 (décision 76) ; à une place neuve, (b) encore → place suivante ; (c) avec elle → directeur', () => {
   for (const m of [['b'], ['b', 'j238']]) {
     const r = V.prochainEssai([ess({}, m)]);
