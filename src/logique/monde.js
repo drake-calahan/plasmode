@@ -107,7 +107,7 @@ function calculerLongueurs(monde) {
  *   vivant : le champ appartient à la cellule vivante ; il revient à `defaut` quand elle meurt (pour une arête :
  *   quand l'une de ses deux cellules meurt). Mettre false pour ce qui appartient au sol (murs, gisements, mucus).
  */
-export function champ(monde, nom, { type = Float64Array, par = 'cellule', nutriment = false, defaut = 0, vivant = true, j2 = false } = {}) {
+export function champ(monde, nom, { type = Float64Array, par = 'cellule', nutriment = false, defaut = 0, vivant = true, j2 = false, j3 = false } = {}) {
   if (nom in monde) throw new Error(`monde : le champ « ${nom} » existe déjà`);
   if (monde.organismes.length > 1) throw new Error('monde : les champs se déclarent avant de créer les organismes');
   const taille = par === 'arete' ? 4 * monde.N : monde.N;
@@ -117,7 +117,9 @@ export function champ(monde, nom, { type = Float64Array, par = 'cellule', nutrim
   Object.defineProperty(monde, nom, { value: nutriment ? Array.from({ length: monde.K }, creer) : creer(), writable: true, enumerable: true, configurable: true });
   // j2 : un champ du J2 (cahier du jalon 2, § 3.7) ; l'empreinte ne le compte que s'il s'écarte de sa valeur par défaut, et
   // un état creux de versionEtat 1 (J1) ne le porte pas (src/jeu/creux.js)
-  monde.champs.push({ nom, par, nutriment, defaut, vivant, j2 });
+  // j3 : un champ de l'acte II (cahier du jalon 3, partie 1 § 5.2), compté comme un champ du J2 (j2 implicite) ; un état
+  // du J1 ou du J2 (instantané sans lui, état creux de version 1 à 3) ne le porte pas, et il prend sa valeur de chargement
+  monde.champs.push({ nom, par, nutriment, defaut, vivant, j2: j2 || j3, j3 });
   return monde[nom];
 }
 
@@ -450,6 +452,13 @@ function neutre(v, t) {
   return false;
 }
 function tableauNeutre(t, defaut) { for (let a = 0; a < t.length; a++) if (t[a] !== defaut) return false; return true; }
+// un champ déclaré j2 : neutre s'il est partout à sa valeur par défaut ; un champ par nutriment (une liste de tableaux,
+// mtEcart du J3) l'est si chacun de ses tableaux l'est (J3-02, lot C1)
+function champNeutre(c, t) {
+  if (!c.nutriment) return tableauNeutre(t, c.defaut);
+  for (let k = 0; k < t.length; k++) if (!tableauNeutre(t[k], c.defaut)) return false;
+  return true;
+}
 // Les parties du J2 que l'empreinte compte : chaque clé de l'état simple du J2 qui n'est pas à sa valeur de chargement, et
 // chaque champ du J2 qui n'est pas partout à sa valeur par défaut, en entier, sous son nom.
 function partiesJ2(etatJ2, modele, parties) {
@@ -466,7 +475,7 @@ export function empreinteMonde(monde) {
   const parties = [monde.tic, monde.alea.etat, monde.brule, monde.apporte, monde.etat];
   const j2 = [];
   for (const c of monde.champs) {
-    if (c.j2) { const t = monde[c.nom]; if (!tableauNeutre(t, c.defaut)) j2.push(c.nom, t); continue; }
+    if (c.j2) { const t = monde[c.nom]; if (!champNeutre(c, t)) j2.push(c.nom, ...(c.nutriment ? t : [t])); continue; }
     if (c.nutriment) parties.push(...monde[c.nom]); else parties.push(monde[c.nom]);
   }
   const modele = monde.neutreJ2;
@@ -671,7 +680,7 @@ function verifierInstantane(monde, s) {
   if (s.etatJ2 !== undefined && (!s.etatJ2 || typeof s.etatJ2 !== 'object')) throw new TypeError('monde : instantané invalide, etatJ2');
   for (const c of monde.champs) {
     const src = s.champs[c.nom];
-    if (src === undefined && c.j2 && s.etatJ2 === undefined) continue;   // état du J1 : le champ du J2 prend sa valeur de chargement
+    if (src === undefined && c.j2 && (s.etatJ2 === undefined || c.j3)) continue;   // état du J1 (du J2 pour un champ de l'acte II) : valeur de chargement
     if (src === undefined) throw new Error(`monde : instantané invalide, le champ « ${c.nom} » manque`);
     const n = c.par === 'arete' ? 4 * N : N;
     if (c.nutriment) {
@@ -732,7 +741,7 @@ export function restaurer(monde, s) {
   monde.brule.set(s.brule); monde.apporte.set(s.apporte); monde.etat = copie(s.etat); monde.etatJ2 = copie(s.etatJ2 ?? {});
   for (const c of monde.champs) {
     const src = s.champs[c.nom];
-    if (src === undefined) { monde[c.nom].fill(c.defaut); continue; }   // champ du J2 absent d'un état du J1
+    if (src === undefined) { if (c.nutriment) for (let k = 0; k < monde.K; k++) monde[c.nom][k].fill(c.defaut); else monde[c.nom].fill(c.defaut); continue; }   // champ du J2 absent d'un état du J1 (de l'acte II, d'un état du J2)
     if (c.nutriment) for (let k = 0; k < monde.K; k++) monde[c.nom][k].set(src[k]); else monde[c.nom].set(src);
   }
   s.organismes.forEach((o, a) => {

@@ -17,10 +17,14 @@
 // Version 3 (décision 91 a du cahier du jalon 2) : le travail gardé (monde.gardes, travailGarde de monde.js : `sK`, la
 // satisfaction de chaque nutriment au dernier transport, lue au tic suivant) suit les tableaux déclarés, sous la même forme
 // creuse (défaut 0). Un état de version 1 ou 2 se relit : il ne l'a pas, et restaurer le met à 0. L'empreinte ne le lit pas.
+//
+// Version 4 (cahier du jalon 3, partie 1 § 5.2 ; lot C1, J3-02) : les champs de l'acte II (déclarés j3 : typeTissu,
+// mtEcart) prennent leur place parmi les tableaux déclarés. Un état de version 1 à 3 se relit : il ne les a pas, et
+// restaurer les met à leur valeur de chargement.
 
 export const SIGNATURE_CREUX = 0x45534c50;   // « PLSE »
-export const VERSION_CREUX = 3;
-const VERSIONS_LUES = [1, 2, 3];
+export const VERSION_CREUX = 4;
+const VERSIONS_LUES = [1, 2, 3, 4];
 /** Place réservée à l'état simple (octets). */
 export const ETAT_SIMPLE_MAX = 1 << 20;
 const NOM_MAX = 32, ENTETE = 16 + 2 * NOM_MAX + 16;
@@ -37,7 +41,7 @@ function genre(t) { for (let g = 0; g < TYPES.length; g++) if (t instanceof TYPE
 function tableauxDe(monde, version = VERSION_CREUX) {
   const l = [];
   for (const c of monde.champs) {
-    if (c.j2 && version < 2) continue;   // (un état de version 1 n'a pas les champs du J2)
+    if ((c.j2 && version < 2) || (c.j3 && version < 4)) continue;   // (un état de version 1 n'a pas les champs du J2, ni un état de version 1 à 3 ceux de l'acte II)
     if (c.nutriment) for (let k = 0; k < monde.K; k++) l.push({ nom: c.nom, k, org: 0, defaut: c.defaut, t: monde[c.nom][k] });
     else l.push({ nom: c.nom, k: -1, org: 0, defaut: c.defaut, t: monde[c.nom] });
   }

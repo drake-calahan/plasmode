@@ -31,9 +31,10 @@ export function installerCorps(monde) {
   // le type de tissu de l'acte II (J3-02, cahier du jalon 3, partie 1 § 2.2 et § 5.2 ; Divergence D-2 : le champ tissu garde
   // la vocation) : 0 ordinaire, 1 organe, 2 cuirasse, 3 blindé, 4 kyste, 5 grenier, 6 gaine (TYPES_TISSU) ; et l'écart de
   // la matière du tissu de la cellule à un tissu ordinaire de même biomasse : mt[k] = composition[k]·m + mtEcart[k]
-  // (tissu.js, matiereTissu). Déclarés j2 : neutres (0) tant qu'aucune cellule n'a d'autre type que l'ordinaire.
-  champ(monde, 'typeTissu', { type: Uint8Array, j2: true });
-  champ(monde, 'mtEcart', { nutriment: true, j2: true });
+  // (tissu.js, matiereTissu). Déclarés j3 (comptés comme ceux du J2 : l'empreinte ne les lit que s'ils ne sont pas
+  // neutres, 0 tant qu'aucune cellule n'a d'autre type que l'ordinaire ; un état du J1 ou du J2 relu les met à 0).
+  champ(monde, 'typeTissu', { type: Uint8Array, j3: true });
+  champ(monde, 'mtEcart', { nutriment: true, j3: true });
   champ(monde, 'front', { type: Uint8Array });              // 0 : pas une pointe, 1 : pointe, 2 : née, pas encore évaluée
   champ(monde, 'score');                                    // note de la meilleure voisine libre d'une pointe
   champ(monde, 'bdir', { type: Uint8Array });               // direction de cette voisine (0 à 7)

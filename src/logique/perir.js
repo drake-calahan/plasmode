@@ -15,7 +15,8 @@ export function perirHorsTissu(monde) {
   const bruleOrg = monde.travail.bruleOrg, neutre = monde.appels === null || estNeutre(monde, 'tauxPerte');
   for (let id = 1; id < monde.organismes.length; id++) {
     const org = monde.organismes[id], n = org.n, liste = org.liste, P = org.P, E = org.etat, cu = E.cumul, coeurs = E.coeurs;
-    if (n === 0 && coeurs.length === 0) continue;
+    // (aucun saut pour un organisme sans cellule ni cœur : ses boucles sont vides ; un saut pris pour la première fois à la
+    // mort d'un organisme, tard dans la partie, désoptimiserait la fonction : tests/tic.test.mjs, « allocations »)
     for (let k = 0; k < K; k++) {
       const base = P.perte[k];
       if (neutre && !(base > 0)) continue;
