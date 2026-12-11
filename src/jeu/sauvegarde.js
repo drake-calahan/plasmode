@@ -25,7 +25,8 @@
 //   12   u32  somme vérifiée de tout ce qui suit l'en-tête (octets 16 à la fin ; l'empreinte FNV-1a de logique/alea.js)
 //   16   le bloc de campagne, 58 octets (disposition du § 3.8 : ecrireBlocCampagne de campagne.js)
 //   74   le tampon de copierEtat tel quel (l'état creux, dont l'en-tête porte le nom du lieu, la graine, le tic, le pic et
-//        versionEtat = 2), jusqu'à la fin
+//        versionEtat = VERSION_CREUX de creux.js, 3 depuis la décision 91 a ; les états de version 1 à 3 se relisent),
+//        jusqu'à la fin
 // encoderPartie l'écrit, decoderPartie le relit ; decoderPartie relit aussi la version 1 du J1 (la description
 // { format : 'creux', nom, tic, octets } d'encoder) : campagne au rang 0, rien de porté.
 import { empreinte } from '../logique/alea.js';

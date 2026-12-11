@@ -201,7 +201,11 @@ la portent.
 
 ### J2-38 (point 4)
 
-`node tools/arene-j2.mjs --critere J2-38 --graines 1-20` (relevé : scratchpad, j238-agrege.txt) : passe ; Premier contact
+`nice -n 19 node tools/arene.mjs --critere J2-38 --lieu <l> --variante scripte --graines 1-20 --sortie j238-<l>.jsonl`
+pour l = contact, lampe et detour, puis `node tools/arene.mjs --agreger j238-contact.jsonl j238-lampe.jsonl
+j238-detour.jsonl` (relevé : scratchpad, j238-agrege.txt ; commande corrigée par la décision 92 f, défaut 2 de
+contre-d91a : la commande d'abord citée ici, `node tools/arene-j2.mjs --critere J2-38 --graines 1-20`, sort en code 0
+sans rien écrire) : passe ; Premier contact
 17 / 20, médiane 3 120 ; La lampe 20 / 20, médiane 4 595 ; Le détour 20 / 20 au tic 6 290 ; 10 / 10 aux graines 1 à 10 de
 chaque lieu ; 0,035 heure-cœur sous charge.
 
