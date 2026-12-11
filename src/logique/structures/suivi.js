@@ -26,7 +26,7 @@ import { NA, NT, TYPES, T_TRONC, T_BOUCLE, T_EMPREINTE, T_FRAGMENT, valeurAttrib
 import {
   E_NPISTES, E_NCELLULES, E_COMPTEUR, E_PREMIER, NT_J1, NF, P_TYPE, P_NUM, P_T0, P_TVU, P_VUES, P_FORTES, P_MANQUES, P_CONFIRME,
   P_LATENT, P_VU, P_ABSORBE, P_FINI, P_CLE, P_CLASSE, P_CLASSE_VUE, P_CLASSE_N, P_CLASSE_OBS, P_PART, P_FLUX, P_FLUX_REF, P_TABSENT,
-  P_DEB, P_N, P_FORT, P_CAND, P_ETEINTE, P_VIVANTES, P_A, vueEtat, entierEtat,
+  P_DEB, P_N, P_FORT, P_CAND, P_ETEINTE, P_VIVANTES, P_A, vueEtat, entierEtat, entierSigneEtat,
 } from './etat.js';
 
 const STAMP_MAX = 1 << 30;
@@ -150,10 +150,12 @@ function ouvrir(X, org, ty) {
 // ------------------------------------------------------------------------------------------------- bilan
 
 /** Empreinte de la piste k : celle de son candidat si elle a été vue à cette passe, sinon celle qui est rangée. */
+// (les entiers des pistes y sont lus par mots, décision 91 b, J2-43 b : renommer et reprendre, rares, ne sont souvent pas
+// compilées, et chaque élément d'un Float64Array qu'elles lisaient était mis en boîte)
 function empreinteDe(X, org, k, sortie) {
-  const b = k * NF, c = org.structPistes[b + P_CAND];
+  const Pi = org.structPistes, vP = vuePistes(X, Pi), b = k * NF, c = entierSigneEtat(vP, Pi, b + P_CAND);
   if (c >= 0) { sortie.t = X.cPool; sortie.deb = X.cDeb[c]; sortie.n = X.cN[c]; }
-  else { sortie.t = org.structCellules; sortie.deb = org.structPistes[b + P_DEB]; sortie.n = org.structPistes[b + P_N]; }
+  else { sortie.t = org.structCellules; sortie.deb = entierEtat(vP, Pi, b + P_DEB); sortie.n = entierEtat(vP, Pi, b + P_N); }
 }
 const EMP_P = { t: null, deb: 0, n: 0 }, EMP_Q = { t: null, deb: 0, n: 0 };
 
@@ -186,27 +188,33 @@ function reprendre(X, org, ty, k) {
 // que la piste k — même clé pour un type à clé (delta : son gisement), sinon au moins `renom` des cellules de chacune
 // des deux empreintes à une cellule près de l'autre ; rend la meilleure (le plus de cellules communes ; à égalité, la
 // plus ancienne) ou −1. Rare : appelée quand une piste est confirmée sans reprise.
+// (renommer ne lit ni ne calcule de décimal, décision 91 b, J2-43 b : les entiers de l'état et des pistes sont lus par
+// mots, et la part renom est jugée par auMoinsPart ; avant, chaque élément lu, renom et le produit ren · n étaient mis en
+// boîte quand elle n'était pas compilée)
 function renommer(X, org, ty, k) {
-  const S = org.structEtat, Pi = org.structPistes, np = S[E_NPISTES], ren = X.P.renom, carteSt = X.carteSt, cle = TYPES[ty].cle === true;
+  const S = org.structEtat, Pi = org.structPistes, vP = vuePistes(X, Pi), np = entierEtat(vueEtat(X, S), S, E_NPISTES), P = X.P, carteSt = X.carteSt, cle = TYPES[ty].cle === true;
   empreinteDe(X, org, k, EMP_P);
   const tp = EMP_P.t, dp = EMP_P.deb, npc = EMP_P.n;
   let meilleure = -1, meilleurV = -1;
   for (let q = 0; q < np; q++) {
     const b = q * NF;
-    if (q === k || Pi[b + P_TYPE] !== ty || !Pi[b + P_ETEINTE] || Pi[b + P_ABSORBE] || Pi[b + P_FINI]) continue;
-    const memeCle = Pi[b + P_CLE] === Pi[k * NF + P_CLE];      // lu pour tous les types (le premier delta renommé d'une partie ne désoptimise rien)
+    if (q === k || entierEtat(vP, Pi, b + P_TYPE) !== ty || entierEtat(vP, Pi, b + P_ETEINTE) === 0 || entierEtat(vP, Pi, b + P_ABSORBE) !== 0
+      || entierEtat(vP, Pi, b + P_FINI) !== 0) continue;
+    const memeCle = entierSigneEtat(vP, Pi, b + P_CLE) === entierSigneEtat(vP, Pi, k * NF + P_CLE);      // lu pour tous les types (le premier delta renommé d'une partie ne désoptimise rien)
     if (cle) { if (memeCle) { meilleure = q; break; } continue; }
     empreinteDe(X, org, q, EMP_Q);
     const tq = EMP_Q.t, dq = EMP_Q.deb, nq = EMP_Q.n;
     let st = tamponCarte(X); for (let a = 0; a < nq; a++) peindre(X, tq[dq + a], 1, st, 1);
     let n = 0; for (let a = 0; a < npc; a++) if (carteSt[tp[dp + a]] === st) n++;
-    if (n < ren * npc) continue;
+    if (auMoinsPart(P, n, npc) === 0) continue;
     st = tamponCarte(X); for (let a = 0; a < npc; a++) peindre(X, tp[dp + a], 1, st, 1);
     let m = 0; for (let a = 0; a < nq; a++) if (carteSt[tq[dq + a]] === st) m++;
-    if (m >= ren * nq && n > meilleurV) { meilleure = q; meilleurV = n; }
+    if (auMoinsPart(P, m, nq) === 1 && n > meilleurV) { meilleure = q; meilleurV = n; }
   }
   return meilleure;
 }
+// 1 si n ≥ renom · total (n et total entiers), 0 sinon
+function auMoinsPart(P, n, total) { return n >= P.renom * total ? 1 : 0; }
 
 // Sursis selon D5 (cahier du jalon 1, § 7.4, lot 0b, tâche 13) : une structure annoncée et absente reste visible tant que
 // son absence ne dépasse pas `sursis` passes (10), quel que soit son type ; latente ensuite jusqu'à sursis + memoire passes

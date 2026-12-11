@@ -18,7 +18,8 @@
 //   5 regler — chaque autre valeur des réglages ouverts hors verrou (cran, curiosite, garde) ; indice : 100 × rang du
 //     réglage + rang de la valeur ; option cranBloque : aucun réglage du cran, sauf le retour à sa valeur ;
 //   8 rendre — chaque structure visible de o dont l'empreinte ne porte aucune cellule de cœur, les 8 de plus petit revenu
-//     estimé (Σ q_ref·richesse des gisements non vides que touche l'empreinte ; départage par numéro) ; indice : numéro ;
+//     estimé (Σ q_ref·richesse des gisements non vides que touche sa branche aval, celle que rendre marquerait : décision
+//     91 b ; avant, l'empreinte seule ; départage par numéro) ; indice : numéro ;
 //   9 pousser — chaque épingle de gisement, s'il a un jeton libre, un trésor S ≥ 1 et aucune Poussée en cours ;
 //   10 mordre — s'il a un jeton libre, les cellules révélées d'une autre souche au contact (pas ouvert) d'une des siennes,
 //     les 8 plus proches (euclidiennes) de la cellule de cœur révélée de leur souche (sans cœur révélé : par indice) ;
@@ -39,7 +40,10 @@
 //     estimerAvancement) ;
 //   - mordre : ΔR = g_V + g_R, prix = 50 + 3 × 2 × 10 (2 points d'Humeur par pouls) ;
 //   - pousser : ΔR = g_V + g_E, prix = 5 ;
-//   - rendre : ΔR = g_P (l'économie), prix = 0,2 × matière de la branche + e × ses cellules ;
+//   - rendre (décision 91 b) : sur la branche aval, ΔR = g_P (l'économie : e × ses cellules moins 10 × son revenu, au moins
+//     0), moins le gain sur 10 pouls des Appels dont le front (la cellule de o la plus proche de l'épingle) est dans la
+//     branche ; ΔE = moins l'entretien de ces Appels ; prix = la matière brûlée, 0,2 × matière de la branche (avant : la
+//     branche était l'empreinte, et le prix ajoutait e × ses cellules, que g_P compte déjà : V était toujours négative) ;
 //   - regler cran : ΔR = g_P, ΔE = le prix de l'estimateur (veines plus longues) ; curiosite et garde : 0 ;
 //   - traiter : 0 (sa valeur est dans ΔA).
 // Départage : (V décroissant, code croissant, indice de cible croissant, acte : Dévorer avant Épargner ; § 0.6, décision
@@ -65,6 +69,7 @@ import { gisementRevele, tache } from '../../logique/sol.js';
 import { aMerci, acteOuvert } from '../../logique/traiter.js';
 import { lireStructures } from '../../logique/structures/index.js';
 import { poussee } from '../../logique/poussee.js';
+import { brancheRendre } from '../../logique/rendre.js';
 
 const D = DONNEES_RIVALES.estimateurs, GI = GENRES_INTENTION;
 
@@ -83,6 +88,8 @@ const C = CONSTANTES_EXPERT;
 const CODE = Object.freeze({ rien: 0, ...COMMANDES });
 const PARAMETRES = ['cran', 'curiosite', 'garde'];
 const SORTS = ['devorer', 'epargner'];
+// « ne rien faire » pour l'organisme o (la base de ΔA), une forme par organisme (au plus 4 au J2)
+const BASE = Object.freeze([null, 1, 2, 3, 4].map(o => (o === null ? null : Object.freeze({ type: 'rien', org: o }))));
 
 // ------------------------------------------------------------------------------------------------- lectures permises
 
@@ -341,18 +348,21 @@ export function candidatsExpert(monde, o, options = {}) {
   }
   // 8 : rendre
   if (notionOuverte(monde, 'rendre') && org.structEtat) {
-    const S = [], n = lireStructures(monde, org, S), coeurs = new Set(), Gs = monde.etat.gisements, rd = [];
+    const S = [], n = lireStructures(monde, org, S), coeurs = new Set(), Gs = monde.etat.gisements, rd = [], br = new Int32Array(org.n);
     for (const h of E.coeurs) if (h.cellule >= 0) coeurs.add(h.cellule);
     for (let s = 0; s < n; s++) {
       const P = S[s]; if (P.nCellules === 0) continue;
-      let coeur = false; const vus = new Set(); let revenu = 0;
-      for (let a = 0; a < P.nCellules; a++) {
-        const i = P.cellules[a]; if (coeurs.has(i)) { coeur = true; break; }
-        const g = monde.gisement[i]; if (g === 0 || vus.has(g)) continue;
+      let coeur = false;
+      for (let a = 0; a < P.nCellules; a++) if (coeurs.has(P.cellules[a])) { coeur = true; break; }
+      if (coeur) continue;
+      // décision 91 (b) : la branche aval (§ 3.10.8 : revenu et entretien de la branche), celle que rendre marquerait
+      const nb = brancheRendre(monde, o, P.id, br); if (nb <= 0) continue;
+      const vus = new Set(); let revenu = 0;
+      for (let a = 0; a < nb; a++) {
+        const g = monde.gisement[br[a]]; if (g === 0 || vus.has(g)) continue;
         vus.add(g); if (Gs[g].reste > 0) revenu += D.qRef * Gs[g].richesse;
       }
-      if (coeur) continue;
-      const e = estimation(GI.retracter, P.numero, -1, -1); e.cellules = P.cellules.slice(); e.n = P.nCellules; e.id = P.id;
+      const e = estimation(GI.retracter, P.numero, -1, -1); e.cellules = br.slice(0, nb); e.n = nb; e.id = P.id;
       rd.push({ revenu, c: candidat(CODE.rendre, P.numero, { type: 'rendre', org: o, structure: P.id }, e) });
     }
     rd.sort((p, q) => p.revenu - q.revenu || p.c.cible - q.c.cible);
@@ -459,7 +469,9 @@ export function evaluerExpert(monde, o, options = {}) {
   const liste = candidatsExpert(monde, o, options), org = monde.organismes[o];
   if (!org || org.n === 0) return liste;
   const lieu = opt.objectif !== null ? { objectif: opt.objectif } : null;
-  const base = estimerAvancement(lieu, monde, null, H);
+  // décision 91 (b), J2-03 : la base est celle de l'organisme joué (une commande nulle se lirait pour l'organisme 1, et
+  // l'organisme 2 de duelMiroir voyait chaque candidat décalé de son retard ou de son avance sur l'organisme 1)
+  const base = estimerAvancement(lieu, monde, BASE[o] ?? { type: 'rien', org: o }, H);
   // d_r calculée une fois pour la décision (session des estimateurs : le monde ne change pas pendant elle), fermée à la fin
   preparerEstimateurs(monde, o);
   try { evaluerListe(monde, o, org, liste, lieu, base, H, s); } finally { invaliderEstimateurs(monde); }
@@ -498,7 +510,14 @@ function evaluerListe(monde, o, org, liste, lieu, base, H, s) {
         prises = Math.floor(2 * s * g5[G_V] / masseVue(monde, org, c.commande.cible));
         break;
       case CODE.pousser: estimerCandidat(monde, o, e, g5); dR = g5[G_V] + g5[G_E]; fixe = D.prixPoussee; break;
-      case CODE.rendre: estimerCandidat(monde, o, e, g5); dR = g5[G_P]; fixe = e.prix; break;
+      case CODE.rendre: {
+        // décision 91 (b) : ΔR = g_P (l'économie de la branche) ; prix = la matière brûlée, 0,2 × celle de la branche (le
+        // prix de l'estimateur, 0,2·mat + e·n, moins e·n : l'entretien économisé est déjà dans g_P) ; le front d'un Appel
+        // dans la branche est perdu avec elle (son gain et son entretien retirés)
+        estimerCandidat(monde, o, e, g5); dR = g5[G_P]; fixe = e.prix - D.e * e.n;
+        const perte = frontsRendus(monde, org, e.cellules, e.n); dR -= perte.gain; dE -= perte.entretien;
+        break;
+      }
       case CODE.regler: if (e !== null) { e.valeur = rIso(monde, org); estimerCandidat(monde, o, e, g5); dR = g5[G_P]; dE = e.prix; } break;
       default: break;
     }
@@ -509,6 +528,26 @@ function evaluerListe(monde, o, org, liste, lieu, base, H, s) {
     c.dR = s * dR; c.dE = s * dE; c.prix = fixe + s * prix;
     c.V = c.force ? Infinity : C.poidsAvancement * c.dA + c.dR - c.dE - c.prix;
   }
+}
+
+// décision 91 (b) : les Appels (épingles de gisement ou d'étendue) dont le front est dans la branche : le front d'une
+// épingle est la cellule de o la plus proche de sa cible (euclidienne ; départage par indice) ; leur gain et leur entretien
+// sur 10 pouls (valeurEpingle), perdus si la branche est rendue (Choix)
+function frontsRendus(monde, org, cellules, n) {
+  const I = org.etat.intentions, L = monde.L, liste = org.liste, dans = new Set();
+  for (let a = 0; a < n; a++) dans.add(cellules[a]);
+  let gain = 0, entretien = 0;
+  for (let k = 0; k < I.length; k++) {
+    const p = I[k]; if (p.type === TYPE_MORSURE) continue;
+    let f = -1, bd = Infinity;
+    for (let a = 0; a < org.n; a++) {
+      const i = liste[a], dx = i % L - p.x, dy = ((i / L) | 0) - p.y, dd = dx * dx + dy * dy;
+      if (dd < bd || (dd === bd && i < f)) { bd = dd; f = i; }
+    }
+    if (f < 0 || !dans.has(f)) continue;
+    const v = valeurEpingle(monde, org, p); gain += v.gain; entretien += v.entretien;
+  }
+  return { gain, entretien };
 }
 
 // R_iso = 10 × le débit des Ponts de o qui isolent un gisement (comme les rivales, rivale.js)

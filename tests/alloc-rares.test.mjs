@@ -182,3 +182,14 @@ for (const f of [null, 'seuilsOrganisme']) {
     assert.equal(nonNuls, 0, `${nonNuls} passes sur ${appels} allouent (${octets} octets en tout ; ${JSON.stringify(res)})`);
   });
 }
+
+// Décision 91 (b) du cahier du jalon 2 (§ 0.26), J2-43 b : crediterTresor (coeur.js), publiée parmi les allocateurs des
+// batteries (docs/v2/j2/batteries.md, nuit 2), passe à des tampons préalloués : appelée par le transport pour chaque cœur
+// à chaque tic, elle ne lit ni ne calcule elle-même un décimal hors d'une primitive compilée. Même sonde que l'étape des
+// gisements (scène contact, tics 2 000 à 5 000, étape « transport ») : aucun tic sans événement n'alloue dans le transport,
+// même quand aucun compilateur ne compile crediterTresor.
+test('décision 91 (b), J2-43 b : le transport n\'alloue rien dans la fenêtre de J2-43 b (scène contact, tics 2 000 à 5 000) même quand aucun compilateur ne compile crediterTresor', () => {
+  const { appels, nonNuls, octets } = sonder('contact', 'transport', interdire('crediterTresor'));
+  assert.ok(appels >= 2900, `${appels} tics sans événement`);
+  assert.equal(nonNuls, 0, `${nonNuls} tics sur ${appels} allouent dans le transport (${octets} octets en tout)`);
+});

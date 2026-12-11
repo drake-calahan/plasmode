@@ -151,6 +151,26 @@ export function fonteRendre(monde) {
 }
 
 /**
+ * La branche aval de la structure `structure` de l'organisme o (l'empreinte, plus les cellules qui ne sont plus reliées à
+ * un cœur sans elle : la branche que rendre marquerait), écrite dans `sortie` (tableau d'entiers assez long, ou tableau
+ * ordinaire), dans l'ordre de la liste des cellules de o ; rend son nombre de cellules, ou −1 quand rendre refuserait la
+ * structure (inconnue, cœur dans l'empreinte). Ne change rien au monde. Sert à l'estimation de l'expert (décision 91 b du
+ * cahier du jalon 2 : le revenu, l'entretien et la matière de la branche aval, § 3.10.8).
+ */
+export function brancheRendre(monde, o, structure, sortie) {
+  const org = monde.organismes[o];
+  if (org === undefined || o < 1) return -1;
+  const s = structureDe(monde, org, structure);
+  if (s === null || porteCoeur(monde, org, s)) return -1;
+  marquerBranche(monde, org, s);
+  const marque = monde.travail.rendre.marque, liste = org.liste;
+  let n = 0;
+  for (let a = 0; a < org.n; a++) { const i = liste[a]; if (dansBranche(marque[i]) === 1) sortie[n++] = i; }
+  effacer(monde, org);
+  return n;
+}
+
+/**
  * L'aperçu de Rétracter (§ 5.8 ; décision 45) pour la structure `structure` de l'organisme o : sortie (Float64Array(4)) =
  * [cellules de la branche aval, sa matière en S (Σ composition·m, nutriment 0), 0,8 × (1 − e^−3) de cette matière,
  * P.recyclage (0,6, la résorption) × (1 − e^(−18/P.tauTissu))]. Rend false, sortie à 0, quand rendre refuserait la structure (inconnue, cœur dans l'empreinte).

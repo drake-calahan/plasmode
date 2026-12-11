@@ -212,18 +212,31 @@ export function fluxOuvert(monde) {
  * (etat.prelevement, etat.revenu) est noté par le transport, sur la somme de ses cœurs.
  */
 export function crediterTresor(monde, org, k, c) {
-  const e = org.etat, T = monde.travail, H = e.coeurs[c], quantite = T.credit[0];
-  // (les deux comparaisons sont faites à chaque appel : la seconde, lue seulement quand le trésor atteint son plafond,
-  // vers le tic 1 100 d'Éveil, désoptimisait le transport ce jour-là et le tic allouait ≈ 820 Kio pendant 25 tics)
-  const t0 = H.tresor[k], place = plafondCoeur(monde, org, k, c) - t0, positive = place > 0, vers = quantite < place ? quantite : positive ? place : 0;
-  H.tresor[k] = t0 + vers;
-  e.cumul.coeur[k] += quantite;
+  const e = org.etat, T = monde.travail, H = e.coeurs[c], J = org.etatJ2;
+  // décision 91 (b) du cahier du jalon 2, J2-43 b : crediterTresor ne lit ni ne calcule elle-même aucun décimal (sans code
+  // compilé, l'interpréteur les mettait en boîte : 288 octets à chaque tic, scène contact) ; le plafond, le crédit et les
+  // cumuls passent par le tampon préalloué T.credit (2 : plafond, 3 : versé au trésor) et deux petites fonctions
+  // compilées tôt (plafondDans, crediterDans). Mêmes opérations, dans le même ordre : mêmes valeurs au bit près.
+  plafondDans(monde, org, k, c, T.credit);
+  crediterDans(T.credit, H.tresor, k, e.cumul.coeur);
   // J2-23 : le prélèvement, les crédits du puits au trésor S (sans le Lobe gras), jusqu'à l'issue du lieu
-  const J = org.etatJ2;
-  if (J !== undefined) J.accusFlux.prelevement += (k === 0 ? vers : 0) * fluxOuvert(monde);
-  T.credit[1] = quantite - vers;
+  if (J !== undefined && k === 0) prelevementDans(J.accusFlux, T.credit, fluxOuvert(monde));
   verserAuLobe(monde, org, k, T.lobeListes[c & 3], T.lobeN[c & 3], 0);
 }
+// T.credit[2] = le plafond du trésor du cœur c (plafondCoeur)
+function plafondDans(monde, org, k, c, credit) { credit[2] = plafondCoeur(monde, org, k, c); }
+// le crédit de credit[0] au trésor (k) jusqu'au plafond credit[2] : versé dans credit[3], le reste dans credit[1] ; le
+// cumul du cœur reçoit tout. (Les deux comparaisons sont faites à chaque appel : la seconde, lue seulement quand le trésor
+// atteint son plafond, vers le tic 1 100 d'Éveil, désoptimisait le transport ce jour-là et le tic allouait ≈ 820 Kio
+// pendant 25 tics.)
+function crediterDans(credit, tresor, k, cumul) {
+  const quantite = credit[0], t0 = tresor[k], place = credit[2] - t0, positive = place > 0, vers = quantite < place ? quantite : positive ? place : 0;
+  tresor[k] = t0 + vers;
+  cumul[k] += quantite;
+  credit[3] = vers; credit[1] = quantite - vers;
+}
+// J2-23 : le versé au trésor S (credit[3]) compté au prélèvement tant que le lieu est en cours (f : 1 ou 0)
+function prelevementDans(accus, credit, f) { accus.prelevement += credit[3] * f; }
 
 /**
  * Dépense `quantite` du nutriment k du trésor du cœur c (0 par défaut) de `org` (elle brûle : c'est le prix d'un acte).
@@ -324,7 +337,7 @@ export function installerCoeur(monde) {
   // d'un calcul de passage (fonte, transport), marque des cellules du Lobe (rang du cœur + 1)
   T.lobeDist = new Int32Array(NL); T.lobeCellule = new Int32Array(NL); T.lobeBloque = new Uint8Array(NL);
   T.lobeListes = Array.from({ length: 4 }, () => new Int32Array(NL)); T.lobeTmp = new Int32Array(NL); T.lobeN = new Int32Array(4);
-  T.credit = new Float64Array(2);   // quantité créditée au trésor (crediterTresor) ; versée au Lobe gras (verserAuLobe)
+  T.credit = new Float64Array(4);   // quantité créditée au trésor (crediterTresor) ; versée au Lobe gras (verserAuLobe) ; plafond et versé au trésor (crediterTresor)
   T.lobeMarque = new Uint8Array(N);
   // corps du cœur dans lobeGras : candidates (1 à portée, 2 atteinte), marque des cellules vues (génération), file
   T.lobeCandidat = new Uint8Array(NL); T.lobeVu = new Int32Array(N); T.lobeFile = new Int32Array(N); T.lobeGen = new Int32Array(1);

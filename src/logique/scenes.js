@@ -537,8 +537,12 @@ export const QUANTITE_GOUTTE_NOURRIE = 230;
 // (numéros permutés : l'organisme 1 part à l'est, le 2 à l'ouest) ou 'tournee' (la carte tournée de 90° : (x, y) →
 // (119 − y, x) pour les gisements, les gouttes et les cœurs ; la boîte ronde, centrée, est sa propre image)
 export const DISPOSITIONS_DUEL = Object.freeze(['base', 'permutee', 'tournee']);
-export function sceneDuelMiroir({ graine = 1, bruitLongueur = 0.15, regles = {}, surcharges = {}, nourri = false, disposition = 'base' } = {}) {
+// option souche2 (décision 91 b du cahier du jalon 2, J2-03 mesuré avec la même souche aux deux organismes) : la souche de
+// l'organisme 2, 3 par défaut (décision 52) ou 1, celle de l'organisme 1 (deux organismes de même souche ne se touchent
+// pas : la partie est alors une course) ; la souche 2 (Azur, sa règle propre) est refusée
+export function sceneDuelMiroir({ graine = 1, bruitLongueur = 0.15, regles = {}, surcharges = {}, nourri = false, disposition = 'base', souche2 = 3 } = {}) {
   if (typeof nourri !== 'boolean') throw new RangeError(`duelMiroir : nourri ${nourri} (un booléen)`);
+  if (souche2 !== 1 && souche2 !== 3) throw new RangeError(`duelMiroir : souche2 ${souche2} (1 ou 3)`);
   if (!DISPOSITIONS_DUEL.includes(disposition)) throw new RangeError(`duelMiroir : disposition ${disposition} (${DISPOSITIONS_DUEL.join(', ')})`);
   const tourne = disposition === 'tournee', X = (x, y) => (tourne ? 119 - y : x), Y = (x, y) => (tourne ? x : y);
   const monde = creerMonde({ largeur: 120, hauteur: 120, graine, nutriments: 1, bruitLongueur,
@@ -568,7 +572,7 @@ export function sceneDuelMiroir({ graine = 1, bruitLongueur = 0.15, regles = {},
   // décision 52 du directeur (§ 0.10) : souche 1 par défaut ; un duel suppose deux souches (deux organismes de même souche
   // ne se touchent pas : ni contact, ni Morsure qui morde, ni merci) ; comme la scène contact en miroir, l'organisme 2 est
   // de la souche 3, sans règle propre (la règle d'Azur, souche 2, romprait la symétrie x ↔ 119 − x)
-  b.etatJ2.souche = 3;
+  b.etatJ2.souche = souche2;
   const ga = goutte(monde, 28, 60, 40), gb = ga.map(i => ((i / L) | 0) * L + (119 - i % L));
   const image = i => { const x = i % L, y = (i / L) | 0; return Y(x, y) * L + X(x, y); };
   const [ca, cb] = disposition === 'permutee' ? [gb, ga] : [ga, gb], [ka, kb] = disposition === 'permutee' ? [60 * L + 91, 60 * L + 28] : [60 * L + 28, 60 * L + 91];
