@@ -12,9 +12,10 @@ Deux chiffres, nommés partout :
   heures-cœur ; c'est la dépense comptée au plafond ;
 - **temps de calcul** : somme des temps des parties publiés par les tâches (lignes « @@ tache » des batteries,
   « resume.txt » des essais), en heures-cœur ; un compte du travail utile, jamais un verdict de temps. *Corrigé après
-  la contre-épreuve de K1 (D2) : ces temps sont mesurés en CI par les outils (`performance.now`) ; que le workflow
-  puisse les écrire (seuil 3 de J3-108, D10) est au directeur, avec la proposition de ne plus en écrire aucun ; la
-  dépense comptée au plafond reste l'occupation des machines.*
+  la contre-épreuve de K1 (D2) : ces temps sont mesurés en CI par les outils (`performance.now`). Tranché par la
+  décision 62 (e) du J3 (tâche T1) : le workflow n'en écrit plus aucun (tools/tranche-ci.mjs ôte `temps` et
+  `tempsCalcul`, `arene --agreger` n'écrit ni `temps` ni `heures`) ; à partir du run 48781313105, cette colonne
+  porte « — » pour les batteries ; la dépense comptée au plafond reste l'occupation des machines.*
 
 ## Dépense par run
 
@@ -25,12 +26,15 @@ Deux chiffres, nommés partout :
 | K1 (reprise) | 48767322678 | batteries/j3-k1-2026-12-11-reprise | Batteries J3 | 3 (plan, 1 tranche, agreger) | 1 partie de J2-38 à Premier contact | 28 | 0,031 | 0,001 |
 | K1 (reprise) | 48767352421 | batteries/j3-k1-2026-12-11-refus | Batteries J3 | 3 (plan refusé par --branche ; tranche et agreger sautées) | 0 partie | 6 | 0,007 | 0 |
 | **K1** | | | | | | **138** | **0,153** | **0,021** |
+| T1 | 48781313105 | batteries/j3-t1-2026-12-11 | Batteries J3 | 4 (plan, 2 tranches, agreger) | 27 parties (25 de J1-11 à Éveil, 2 de J2-38 à Premier contact), visée ≈ 0,07 heure-cœur comme le run 48759282472 | 58 | 0,064 | — (plus écrit, décision 62 e) |
+| **T1** | | | | | | **58** | **0,064** | — |
 
 ## Runs d'essais du J3 avant K1, relevés pour le compte commun
 
 Relevés par K1 le 11/12 (durées des tâches par `gh api repos/…/actions/runs/<id>/jobs`, sans les journaux) ; ils
-appartiennent à leurs tâches (P0 et la passe de conception P0-2), qui en gardent le détail. Que les essais comptent au
-plafond de 219 heures-cœur, ou seulement les batteries, est une question au directeur (rapport du lot K1).
+appartiennent à leurs tâches (P0 et la passe de conception P0-2), qui en gardent le détail. Les essais comptent au
+plafond de 219 heures-cœur avec les batteries : tranché par la décision 62 (c) du J3 (« le plafond de 219 heures-cœur
+s'applique au total, essais et batteries ensemble »).
 
 | Branche | Runs | Tâches | Occupation (s) | Occupation (heures-cœur) |
 |---|---|---|---|---|
@@ -42,8 +46,8 @@ plafond de 219 heures-cœur, ou seulement les batteries, est une question au dir
 
 | | Heures-cœur |
 |---|---|
-| Batteries (batteries/**) | 0,107 (0,069 au premier run de K1, 0,038 à sa reprise) |
+| Batteries (batteries/**) | 0,171 (0,069 au premier run de K1, 0,038 à sa reprise, 0,064 au run de T1) |
 | Essais (essais/**, y compris K1) | 24,69 |
 | Vérification sur une branche d'essai (essais/p0-plafond) | 0,91 |
-| **Total** | **25,71** |
+| **Total** | **25,77** |
 | Plafond de premier passage (décision 49) | 219 |
