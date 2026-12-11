@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { avancer, matiere } from '../src/logique/monde.js';
 import { sceneDisqueNourri, sceneDeuxNutriments } from '../src/logique/scenes.js';
-import { lobeGras, depenser } from '../src/logique/coeur.js';
+import { lobeGras, depenser, PLAFONDS, plafondCoeur } from '../src/logique/coeur.js';
 import { MUTATIONS } from '../src/logique/transport.js';
 import { parametres } from '../src/logique/parametres.js';
 
@@ -13,15 +13,22 @@ import { parametres } from '../src/logique/parametres.js';
 // tiennent le Lobe sous 0,95 de ΣRc (au plus 0,928, graine 1, 400 s), et le cœur n'est jamais repu (rapport du lot 0a).
 // Arbitrage 5 du directeur sur le lot 0a : retenueLobe vaut 1 par défaut, en jeu comme dans les essais, et J1-27 se juge
 // ainsi. J1-27 se juge au plafond de 60 S que le cahier lui donne : depuis la chronique recalée (arbitrage 2 du directeur
-// sur la correction du lot A), le plafond de l'acte I du jeu est 15 S, et la scène reçoit plafondActeI = 60 ; le même
-// essai est aussi joué à la valeur du jeu, sans surcharge (arbitrage 6 du directeur sur la correction 2 du lot A).
-const PLAFOND = 60, GRAINES = [1, 2, 3, 4, 5], SURCHARGES = { plafondActeI: 60 };
+// sur la correction du lot A), le plafond de l'acte I du jeu est 15 S ; le même essai est aussi joué à la valeur du jeu
+// (arbitrage 6 du directeur sur la correction 2 du lot A). Décision 6 du jalon 3 : le plafond de l'acte I est la ligne
+// PLAFONDS[1] = [15, 0, 0] et le paramètre plafondActeI est retiré ; la scène recevait plafondActeI = 60 (ancienne forme),
+// la ligne de l'acte I de la table vaut 60 le temps de la partie jouée à 60 (nouvelle forme : même scène, mêmes seuils).
+const PLAFOND = 60, GRAINES = [1, 2, 3, 4, 5];
 
-test('acte I : le plafond du trésor de sucre vaut 15 S au jeu (chronique recalée) ; 60 (J1-27) et 120 (repli « puits éteint ») restent permis, toute autre valeur est refusée', () => {
-  assert.equal(parametres().plafondActeI, 15);
-  assert.equal(sceneDisqueNourri({ graine: 1 }).org.P.plafondActeI, 15);
-  for (const v of [60, 120]) assert.equal(parametres({ plafondActeI: v }).plafondActeI, v);
-  for (const v of [20, 30, 40, 0]) assert.throws(() => parametres({ plafondActeI: v }), RangeError);
+// Refondu par la décision 6 du jalon 3. Ancienne forme : « acte I : le plafond du trésor de sucre vaut 15 S au jeu
+// (chronique recalée) ; 60 (J1-27) et 120 (repli « puits éteint ») restent permis, toute autre valeur est refusée »
+// (parametres().plafondActeI === 15, sur la scène aussi ; 60 et 120 acceptés ; 20, 30, 40 et 0 refusés). Nouvelle forme :
+// le plafond de l'acte I est la table, 15 S, lu par plafondCoeur ; toute valeur du paramètre retiré est refusée.
+test('acte I : le plafond du trésor de sucre vaut 15 S au jeu (chronique recalée), la ligne PLAFONDS[1] de la table (décision 6 du J3) ; le paramètre plafondActeI est retiré, toute valeur en est refusée', () => {
+  assert.deepEqual(PLAFONDS[1], [15, 0, 0]);
+  const { monde, org } = sceneDisqueNourri({ graine: 1 });
+  assert.equal(plafondCoeur(monde, org, 0), 15);
+  assert.equal('plafondActeI' in org.P, false);
+  for (const v of [15, 60, 120, 20, 30, 40, 0]) assert.throws(() => parametres({ plafondActeI: v }), RangeError);
 });
 
 test('J1-27 : le repli « repu » est ouvert par défaut (retenueLobe = 1, arbitrage 5 du lot 0a), en jeu comme dans les essais', () => {
@@ -49,8 +56,15 @@ test('J1-27 : la scène disqueNourri dépend de la graine (bruitLongueur 0,15 pa
  * et son annonce, prélèvement et brûlé pendant le repu, remplissage moyen du Lobe gras pendant le repu, prélèvement au
  * tic qui suit une dépense de 15 % du plafond, plus grand écart relatif de matière.
  */
-function jouerDisque(graine, PLAFOND = 60, surcharges = SURCHARGES) {
-  const { monde, org } = sceneDisqueNourri({ graine, surcharges }), E = org.etat, H = E.coeurs[0], P = org.P, depart = matiere(monde, 0), sortie = new Int32Array(64);
+function jouerDisque(graine, PLAFOND = 60) {
+  // la ligne de l'acte I de la table vaut PLAFOND le temps de la partie (décision 6 du J3 : plus de paramètre plafondActeI)
+  const garde = PLAFONDS[1][0];
+  PLAFONDS[1][0] = PLAFOND;
+  try { return jouerDisqueAuPlafond(graine, PLAFOND); } finally { PLAFONDS[1][0] = garde; }
+}
+function jouerDisqueAuPlafond(graine, PLAFOND) {
+  const { monde, org } = sceneDisqueNourri({ graine }), E = org.etat, H = E.coeurs[0], P = org.P, depart = matiere(monde, 0), sortie = new Int32Array(64);
+  assert.equal(plafondCoeur(monde, org, 0), PLAFOND, 'plafond de la partie jouée');
   const r = { tPlein: -1, tRepu: -1, annonces: [], prisRepu: 0, ticsRepu: 0, lobe: 0, apresDepense: -1, ecart: 0, gaspille: 0 };
   let vus = 0, tDepense = -1;
   for (let t = 0; t < 4000 && (tDepense < 0 || monde.tic <= tDepense + 1); t++) {
@@ -97,12 +111,15 @@ test('J1-27 : disque nourri, plafond 60 S, graines 1 à 5 : repu au plus 3 pouls
   for (const graine of GRAINES) jugerDisque(graine, jouerDisque(graine), true);
 });
 
-test('J1-27 : disque nourri, à la valeur du jeu (plafondActeI par défaut, 15 S), graines 1 à 5 : mêmes seuils', () => {
-  const plafond = parametres().plafondActeI;
+// Ancienne forme du nom (décision 6 du J3) : « J1-27 : disque nourri, à la valeur du jeu (plafondActeI par défaut, 15 S),
+// graines 1 à 5 : mêmes seuils » ; le plafond lu était parametres().plafondActeI, il est désormais la table.
+test('J1-27 : disque nourri, à la valeur du jeu (PLAFONDS[1], 15 S), graines 1 à 5 : mêmes seuils', () => {
+  const plafond = PLAFONDS[1][0];
   assert.equal(plafond, 15);
   for (const graine of GRAINES) {
-    const r = jouerDisque(graine, plafond, {});
-    assert.equal(sceneDisqueNourri({ graine }).org.P.plafondActeI, plafond, 'sans surcharge');
+    const r = jouerDisque(graine, plafond);
+    const { monde, org } = sceneDisqueNourri({ graine });
+    assert.equal(plafondCoeur(monde, org, 0), plafond, 'la scène telle quelle');
     jugerDisque(graine, r, true);
   }
 });

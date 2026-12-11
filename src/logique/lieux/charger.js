@@ -7,8 +7,7 @@
 // Jalon 2 (cahier du jalon 2, § 4 ; § 7.7, tâche 1 du lot L) : les champs neufs des lieux de l'acte I — la roche
 // (murs.rectangles), les anneaux et leurs brèches (murs.anneaux), les aides (des commandes ouvertes hors du plafond des
 // notions : monde.notions = notions ∪ aides), les rivales (organismes 2 et suivants, posés comme le joueur), l'observateur
-// (configurerObservateur), le plafond de l'acte I (plafondActeI, 15 par défaut, porté par chaque organisme : décisions 32
-// et 42 a), gisements[].sansTache (copié dans monde.etatJ2.sansTache, décision 26 b), et monde.etatJ2.lieu : rang, actes
+// (configurerObservateur), gisements[].sansTache (copié dans monde.etatJ2.sansTache, décision 26 b), et monde.etatJ2.lieu : rang, actes
 // (['devorer', 'epargner'] par défaut, décision 61), brèche de l'objectif rivale (null ailleurs), pioche, marquesOffertes et
 // longueurCible10 (décision 47). Un lieu sans ces champs (Éveil du J1) se charge comme au J1 : l'état du J2 reste à sa
 // valeur de chargement, et l'empreinte celle du J1.
@@ -137,7 +136,7 @@ function poserGoutte(monde, org, x0, y0, n) {
 function poserCuriosite(org, curiosite) { appliquerReglage(org.P, 'curiosite', curiosite, org.etat.entretien1); org.etat.curiosite = curiosite; }
 
 // vérifie et pose la rivale `r` du lieu `d` (organisme r.numero)
-function poserRivale(monde, d, r, surcharges, curiosite, ouvertes) {
+function poserRivale(monde, d, r, curiosite, ouvertes) {
   const W = monde.L, H = monde.H;
   if (!r || typeof r !== 'object') throw new TypeError('lieu : une rivale est un objet');
   if (!NOMS_SOUCHES[r.souche]) throw new RangeError(`lieu : souche de rivale ${r.souche} (2, 3 ou 4)`);
@@ -152,7 +151,7 @@ function poserRivale(monde, d, r, surcharges, curiosite, ouvertes) {
   if (!(entier(x0) && entier(y0) && x0 > 0 && y0 > 0 && x0 < W - 1 && y0 < H - 1) || monde.mur[y0 * W + x0] || monde.proprio[y0 * W + x0] !== 0) throw new RangeError(`lieu : départ de rivale (${x0}, ${y0}) hors de la boîte ou pris`);
   const g = d.gisements[r.gisementSous];
   if (!g || g.x !== x0 || g.y !== y0) throw new RangeError(`lieu : gisement ${r.gisementSous} sous la goutte de la rivale : son centre n'est pas son départ`);
-  const org = creerCorps(monde, { nom: NOMS_SOUCHES[r.souche], surcharges });
+  const org = creerCorps(monde, { nom: NOMS_SOUCHES[r.souche] });
   org.etatJ2.souche = r.souche; org.etatJ2.rivale = true;
   poserCuriosite(org, curiosite);
   org.humeur[0] = r.humeur;
@@ -198,9 +197,10 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15 } = {}) 
   for (const g of d.gisements) poserGisement(monde, { k: 0, x: g.x, y: g.y, rayon: g.rayon, quantite: g.parCellule, richesse: g.richesse10 / 10, odorat: g.odorat });
   // sansTache (§ 3.7 ; décision 26 b) : indexé par le numéro du monde (numéro du lieu + 1)
   for (const g of d.gisements) if (g.sansTache === true) monde.etatJ2.sansTache[g.numero + 1] = 1;
-  // le plafond de l'acte I (décisions 32 et 42 a) : une donnée du lieu, portée par chaque organisme ; 15 par défaut
-  const surcharges = d.plafondActeI === undefined ? {} : { plafondActeI: d.plafondActeI };
-  const org = creerCorps(monde, { nom: 'joueur', joueur: true, surcharges });
+  // le plafond du trésor est une règle d'acte (coeur.js, PLAFONDS) : le champ plafondActeI des lieux de l'acte I est retiré
+  // (décision 6 du jalon 3) ; un lieu qui le porte encore est refusé, pour qu'il ne se joue pas en silence à un autre plafond
+  if (d.plafondActeI !== undefined) throw new RangeError('lieu : plafondActeI est retiré (décision 6 du jalon 3 : le plafond de l\'acte I est PLAFONDS[1])');
+  const org = creerCorps(monde, { nom: 'joueur', joueur: true });
   // la curiosité de départ, et le contrôle de stabilité au cran le plus fort que le lieu permet
   const curiosite = d.curiositeDepart ?? 1;
   if (!REGLAGES.curiosite.includes(curiosite)) throw new RangeError(`lieu : curiositeDepart ${curiosite}`);
@@ -213,7 +213,7 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15 } = {}) 
   if (!(entier(x0) && entier(y0) && x0 > 0 && y0 > 0 && x0 < W - 1 && y0 < H - 1) || mur[depart]) throw new RangeError(`lieu : départ (${x0}, ${y0}) hors de la boîte`);
   poserGoutte(monde, org, x0, y0, d.goutte);
   // les rivales (organismes 2 et suivants), dans l'ordre du lieu, chacune révélée depuis sa goutte comme le joueur
-  for (const r of d.rivales ?? []) poserRivale(monde, d, r, surcharges, curiosite, ouvertes);
+  for (const r of d.rivales ?? []) poserRivale(monde, d, r, curiosite, ouvertes);
   monde.etat.cadre = [cx - rayon - 1, cy - rayon - 1, cx + rayon + 2, cy + rayon + 2];
   // l'état déclaré du lieu (§ 3.7 ; décisions 47 et 61)
   const L = monde.etatJ2.lieu, b = d.objectif && d.objectif.breche;

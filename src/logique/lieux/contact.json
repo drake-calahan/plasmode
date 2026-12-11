@@ -1,4 +1,4 @@
-{ "nom": "contact", "rang": 2, "refLieu": 2000, "acte": 1, "plafondActeI": 15, "largeur": 114, "hauteur": 114,
+{ "nom": "contact", "rang": 2, "refLieu": 2000, "acte": 1, "largeur": 114, "hauteur": 114,
   "murs": { "boiteRonde": { "cx": 57, "cy": 57, "rayon": 55 },
             "anneaux": [ { "cx": 92, "cy": 57, "rayonInterieur": 11, "rayonExterieur": 13,
                            "breches": [ { "x0": 78, "y0": 56, "x1": 82, "y1": 57 } ] } ] },

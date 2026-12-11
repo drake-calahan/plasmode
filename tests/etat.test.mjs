@@ -49,7 +49,10 @@ test('état déclaré : l\'instantané garde coeurs[] (tous ses champs), corps, 
     for (const nom of ['baryPoids', 'baryX', 'baryY']) assert.equal(typeof o.etat[nom], 'number', nom);
     const B = o.etat.bilan;
     for (const [nom, n] of [['cumul', 8 * K], ['cumulDelie', K], ['cumulPouls', 4 * K], ['ecart', K], ['arrondi', K]]) assert.equal(B[nom]?.length, n, `bilan.${nom}`);
-    for (const nom of ['retenueLobe', 'rendreTresor', 'preconditionneur', 'departExtrapole', 'coeurMorceau', 'plafondActeI', 'pasFaim']) assert.equal(typeof o.P[nom], 'number', `interrupteur ${nom}`);
+    // décision 6 du J3 : plafondActeI n'est plus un interrupteur (ancienne forme : il était dans cette liste) ; le plafond
+    // de l'acte I est la ligne PLAFONDS[1] de la table, et le paramètre ne doit plus paraître dans l'état
+    for (const nom of ['retenueLobe', 'rendreTresor', 'preconditionneur', 'departExtrapole', 'coeurMorceau', 'pasFaim']) assert.equal(typeof o.P[nom], 'number', `interrupteur ${nom}`);
+    assert.equal('plafondActeI' in o.P, false, 'plafondActeI retiré (décision 6 du J3)');
   }
 });
 
