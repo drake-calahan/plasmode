@@ -61,3 +61,32 @@ test('workflows : batteries-j3.yml ne part que d\'une poussée sur batteries/** 
   // D10 : aucune mesure de temps en CI (ni perf.mjs, ni uptime, ni time)
   assert.doesNotMatch(w, /perf\.mjs|uptime|\btime\b|cout-entrelace/);
 });
+
+// Ajoutés après la contre-épreuve de K1-1 (docs/v2/j3/contre-k1.md, défauts D1, D7 et D8).
+
+test('workflows : verification.yml clone tout l\'historique (fetch-depth: 0), que J3-111 lit par git log (D1 de contre-k1.md)', () => {
+  const w = lire('verification.yml');
+  // le run 48762577538 (Vérification de j3 à 95264b3) comptait 7 échecs : le clone à un seul commit fait échouer
+  // « J3-111 : l'historique se lit par git log » (git log b63cc08..8b74c57 : fatal: ambiguous argument)
+  assert.match(w, /- uses: actions\/checkout@v4\n\s+with:\n\s+fetch-depth: 0\n/);
+});
+
+test('workflows : batteries-j3.yml ne masque aucun échec (pipefail sur chaque étape, matrice lue avant d\'être écrite) (D7 de contre-k1.md)', () => {
+  const w = lire('batteries-j3.yml');
+  // « arene --agreger … | sed » sous bash -e sans pipefail rendait 0 même quand l'agrégation échouait (journal de la
+  // tâche 149895035061 : « shell: /usr/bin/bash -e {0} ») ; `shell: bash` donne « bash --noprofile --norc -eo pipefail »
+  assert.match(w, /\ndefaults:\n {2}run:\n {4}shell: bash\n/);
+  // une substitution $(…) en argument d'echo masque son échec, même sous pipefail : la matrice est lue dans une variable
+  const plan = w.slice(w.indexOf('\n  plan:'), w.indexOf('\n  tranche:'));
+  assert.doesNotMatch(plan, /echo "[^"]*\$\(node/);
+  assert.match(plan, /m=\$\(node tools\/verif-j3\.mjs --matrice batteries\/plan\.json\)/);
+});
+
+test('workflows : la tâche plan vérifie que la branche de batteries n\'ajoute à j3 que batteries/plan.json, avant la matrice (D8 de contre-k1.md ; P5 § 7.2)', () => {
+  const w = lire('batteries-j3.yml');
+  const plan = w.slice(w.indexOf('\n  plan:'), w.indexOf('\n  tranche:'));
+  const k = plan.indexOf('node tools/verif-j3.mjs --branche origin/j3');
+  assert.ok(k > 0, 'étape --branche origin/j3 absente de la tâche plan');
+  assert.ok(k < plan.indexOf('node tools/verif-j3.mjs --matrice batteries/plan.json'));
+  assert.match(plan, /fetch-depth: 0/, 'la branche j3 doit être lue (origin/j3)');
+});

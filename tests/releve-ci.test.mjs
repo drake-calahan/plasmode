@@ -130,3 +130,25 @@ test('releve-ci : le journal enregistré d\'un run de batteries-j3.yml (lignes d
   assert.deepEqual([j111.parties, j111.victoires, j111.d13.decision], [25, 25, 'passe']);
   assert.ok(r.verdicts.some(v => v['J2-38']));
 });
+
+// Ajoutés après la contre-épreuve de K1-1 (docs/v2/j3/contre-k1.md, D5 et D6).
+
+test('releve-ci : J3-108 compare l\'empreinte ; deux lignes qui ne diffèrent que par elle sont un écart (D5)', () => {
+  // la mutation « sansTemps ôte aussi empreinte » survivait aux six essais : le seuil de J3-108 nomme l'empreinte
+  const ci = [{ critere: 'J1-11', lieu: 'eveil', automate: 'ecran', graine: 1, issue: { etat: 'gagne', tic: 1400 }, empreinte: 2214464264, temps: 6091 }];
+  const co = [{ ...ci[0], empreinte: 2214464265, temps: 812 }];
+  const r = comparerLignes(ci, co);
+  assert.equal(r.egales, 0);
+  assert.deepEqual(r.ecarts.map(e => [e.graine, e.ci.empreinte, e.conteneur.empreinte]), [[1, 2214464264, 2214464265]]);
+  assert.equal(sansTemps(ci[0]).empreinte, 2214464264);
+});
+
+test('releve-ci : une ligne en double, d\'un côté ou de l\'autre, est un écart (D6)', () => {
+  // avant : 50 lignes de CI (25 en double) contre 25 au conteneur rendaient { egales: 25, ecarts: [] } et le code 0
+  const co = Array.from({ length: 25 }, (_, k) => ({ critere: 'J1-11', lieu: 'eveil', automate: 'ecran', graine: k + 1, empreinte: 1000 + k, temps: 5 }));
+  const double = comparerLignes([...co, ...co], co);
+  assert.equal(double.ecarts.length, 25, JSON.stringify(double.ecarts.slice(0, 2)));
+  assert.deepEqual(double.ecarts.map(e => [e.graine, e.double]), co.map(l => [l.graine, 'ci']));
+  assert.deepEqual(comparerLignes(co, [...co, co[3]]).ecarts.map(e => [e.graine, e.double]), [[4, 'conteneur']]);
+  assert.deepEqual(comparerLignes(co, co), { egales: 25, ecarts: [] });
+});

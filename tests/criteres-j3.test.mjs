@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ETATS, verifierRegistre, criteresDuCahier, registreMd } from '../tools/verif-j3.mjs';
+import { lignesArobase } from '../tools/releve-ci.mjs';
 
 const lire = f => readFileSync(new URL(f, import.meta.url), 'utf8');
 const registre = () => JSON.parse(lire('../docs/v2/j3/criteres.json'));
@@ -61,4 +62,23 @@ test('registre des critères : la liste se relève dans le texte du cahier (titr
 
 test('registre des critères : docs/v2/j3/criteres.md est la table rendue du registre (à jour)', () => {
   assert.equal(lire('../docs/v2/j3/criteres.md'), registreMd(registre()));
+});
+
+// Ajouté après la contre-épreuve de K1-1 (docs/v2/j3/contre-k1.md, D2). Seuil 3 de J3-108 : « aucune mesure de temps
+// n'est écrite par le workflow ». Le journal du run cité par le registre (enregistré dans tests/donnees/releve-ci/) porte,
+// sur chaque ligne, le temps de calcul de la partie mesuré en CI (performance.now de l'outil), « tempsCalcul » sur le
+// résumé de chaque tranche et « temps » sur chaque verdict. J3-108 ne se dit donc « passe » que si ce journal ne porte
+// aucune durée, ou si une décision du directeur citée au registre (champ « decision ») a tranché la lecture de ce seuil.
+const DUREES = new Set(['temps', 'tempsCalcul', 'heures']);
+const durees = (x, chemin = '') => (x === null || typeof x !== 'object' ? []
+  : Object.entries(x).flatMap(([k, v]) => [...(DUREES.has(k) ? [chemin + k] : []), ...durees(v, chemin + k + '.')]));
+
+test('registre des critères : J3-108 n\'est « passe » que si le journal de son run ne porte aucune durée, ou par une décision du directeur citée (D2)', () => {
+  const c = registre().criteres.find(x => x.id === 'J3-108');
+  if (c.etat !== 'passe') return;
+  const jobs = JSON.parse(lire(`./donnees/releve-ci/jobs-${c.run}.json`)).jobs;
+  const trouvees = new Set();
+  for (const j of jobs) for (const l of lignesArobase(lire(`./donnees/releve-ci/log-${j.id}.txt`))) for (const d of durees(l.objet)) trouvees.add(`${l.cle} : ${d}`);
+  assert.ok(!trouvees.size || (typeof c.decision === 'string' && /décision/.test(c.decision)),
+    `J3-108 « passe » au registre, mais le journal du run ${c.run} porte des durées (${[...trouvees].slice(0, 4).join(' ; ')}…) et aucune décision du directeur n'est citée`);
 });

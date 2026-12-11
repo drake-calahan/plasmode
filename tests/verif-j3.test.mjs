@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import {
   LIEUX_J3, lirePlan, verifierPlan, matrice, verdictLieu, lireTaches, verifierTaches, lireCommits,
 } from '../tools/verif-j3.mjs';
+import * as verif from '../tools/verif-j3.mjs';
 
 const RACINE = fileURLToPath(new URL('..', import.meta.url));
 const registreReel = () => JSON.parse(readFileSync(new URL('../docs/v2/j3/criteres.json', import.meta.url), 'utf8'));
@@ -193,4 +194,55 @@ test('J3-111 : l\'historique se lit par git log (commits depuis la base, fichier
   assert.deepEqual(cs.map(c => c.hash.slice(0, 7)), ['d312164', '09a7fe2', 'd2b3df4', '39f4460', '8b74c57']);
   assert.ok(cs[1].fichiers.includes('tools/repro-r2.mjs'));
   assert.ok(cs.every(c => c.parents === 1));
+});
+
+// ------------------------------------------------------------------ ajoutés après la contre-épreuve de K1-1
+// (docs/v2/j3/contre-k1.md : D3, D4, D8)
+
+test('J3-110 : toute case du plan nomme son lieu (partie 5 § 7.2 : « critère, lieu, automate, tranche de graines ») ; une case sans lieu n\'échappe pas à la vérification (D3)', () => {
+  // avant : { critere: 'J3-64', automate: 'expert' } sans lieu rendait lieux [] et ok true (code 0)
+  assert.throws(() => lirePlan(JSON.stringify({ lot: 'l8', cases: [{ critere: 'J3-64', automate: 'expert', graines: [1, 25] }] })), /sans lieu/);
+  assert.throws(() => lirePlan(JSON.stringify({ lot: 'l8', cases: [{ critere: 'J3-73c', automate: 'expert', graines: [1, 25] }] })), /sans lieu/);
+  assert.throws(() => lirePlan(JSON.stringify({ lot: 'x', cases: [{ critere: 'J2-38', variante: 'scripte', graines: [1, 2] }] })), /sans lieu/);
+  const c = spawnSync(process.execPath, ['tools/verif-j3.mjs', '--batteries', '-'], { cwd: RACINE, encoding: 'utf8', input: JSON.stringify({ lot: 'l8', cases: [{ critere: 'J3-64', automate: 'expert', graines: [1, 25] }] }) });
+  assert.equal(c.status, 1, c.stdout + c.stderr);
+  assert.match(c.stderr, /sans lieu/);
+  // le plan du run 48759282472 (chaque case avec son lieu) reste lu
+  assert.equal(lirePlan(JSON.stringify(PLAN)).cases.length, 2);
+});
+
+test('J3-111 : la contre-épreuve suit le dernier commit de sa tâche ; inscrite avant ou entre ses commits, elle est refusée (D4)', () => {
+  const taches = TABLE(
+    '| tâche | A | A-1 : un | agent A | a1a1a1a | a2a2a2a | — | rendue | r |',
+    '| contre-épreuve | A | A-1 | agent X | cacacac | cacacac | — | tenu | c |',
+    '| tâche | B | B-1 : deux | agent B | b1b1b1b | b2b2b2b | — | rendue | r |',
+  );
+  const a1 = C('a1a1a1a', ['tests/a.test.mjs']), a2 = C('a2a2a2a', ['tools/a.mjs']), ca = C('cacacac', ['docs/v2/j3/contre-a.md']);
+  const b = [C('b1b1b1b', ['tests/b.test.mjs']), C('b2b2b2b', ['src/b.js'])];
+  const regles = cs => verifierTaches(taches, cs).violations.map(x => x.regle);
+  assert.deepEqual(regles([a1, a2, ca, ...b]), []);
+  assert.deepEqual(regles([ca, a1, a2, ...b]), ['contre-épreuve prématurée']);
+  assert.deepEqual(regles([a1, ca, a2, ...b]), ['contre-épreuve prématurée']);
+  // la dernière tâche, sans tâche suivante, n'y échappe pas
+  const seule = TABLE('| tâche | A | A-1 : un | agent A | a1a1a1a | a2a2a2a | — | rendue | r |', '| contre-épreuve | A | A-1 | agent X | cacacac | cacacac | — | tenu | c |');
+  assert.deepEqual(verifierTaches(seule, [ca, a1, a2]).violations.map(x => x.regle), ['contre-épreuve prématurée']);
+  assert.equal(verifierTaches(seule, [a1, a2, ca], { final: true }).ok, true);
+});
+
+test('J3-110 : une branche de batteries n\'ajoute à j3 que batteries/plan.json (partie 5 § 7.2 : « et rien d\'autre de neuf ») (D8)', () => {
+  const { verifierBranche } = verif;
+  assert.equal(typeof verifierBranche, 'function', 'verifierBranche absent de tools/verif-j3.mjs');
+  assert.deepEqual(verifierBranche(['batteries/plan.json']), { ok: true, fichiers: ['batteries/plan.json'], refus: [] });
+  const r = verifierBranche(['batteries/plan.json', 'tools/arene.mjs', 'src/logique/lieux/carmin.json']);
+  assert.equal(r.ok, false);
+  assert.match(r.refus.join(' ; '), /tools\/arene\.mjs/);
+  assert.match(r.refus.join(' ; '), /carmin\.json/);
+  assert.equal(verifierBranche([]).ok, false, 'une branche sans plan neuf');
+  assert.match(verifierBranche([]).refus.join(' '), /plan\.json/);
+  // par la ligne de commande : HEAD contre lui-même n'a pas de plan neuf ; une base inconnue est un refus, pas un succès
+  const moi = spawnSync(process.execPath, ['tools/verif-j3.mjs', '--branche', 'HEAD'], { cwd: RACINE, encoding: 'utf8' });
+  assert.equal(moi.status, 1, moi.stdout + moi.stderr);
+  assert.match(moi.stdout + moi.stderr, /plan\.json/);
+  const nulle = spawnSync(process.execPath, ['tools/verif-j3.mjs', '--branche', 'origin/nulle-part-k1'], { cwd: RACINE, encoding: 'utf8' });
+  assert.equal(nulle.status, 1, nulle.stdout + nulle.stderr);
 });
