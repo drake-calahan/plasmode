@@ -21,7 +21,8 @@ Premier passage du lot C1 (cahier du J3, partie 1 ; § 0.9, décision 60 pour C1
 ### Essais vus en échec avant leur code
 
 - 3b74829 sur le code d'avant : `etabli` absent de la sortie du harnais (les essais R2 échouent sur exigerR2) ;
-  `tools/repro-r2.mjs aucun 100 1` : 264 passes non nulles sur 264, 80 octets par passe.
+  `node tools/repro-r2.mjs . aucun 100 1` (depuis la racine du dépôt) : 264 passes non nulles sur 264, 80 octets par passe
+  (commande corrigée par T3, décision 70 e ; avant : `tools/repro-r2.mjs aucun 100 1`, sans la racine).
 - 43ad8b4 sur 3b74829…f8b322b : `node --test tests/perissable-p.test.mjs` → 5 échecs sur 6 (seul le cas 4, K = 1 sans
   périssable, passait).
 - ef50dfc sur 67f6812 : `node --test tests/tissu-types.test.mjs` → `# pass 0`, `# fail 6` (composition [1,5 ; 0,5],
@@ -185,8 +186,8 @@ le trésor (forme d'avant citée).
 
 | Quoi | Valeur | Commande |
 |---|---|---|
-| repro-r2, avant le harnais | 264 passes non nulles sur 264, 80 octets par passe (18,7 s sous charge) | `node --allow-natives-syntax tools/repro-r2.mjs aucun 100 1` (à 81755d5) |
-| repro-r2, après | reprise 1 établie à 992, reprise 2 à 748, nonNuls 0 (52 s sous charge) | `node --allow-natives-syntax tools/repro-r2.mjs aucun 100 2` |
+| repro-r2, avant le harnais | 264 passes non nulles sur 264, 80 octets par passe (18,7 s sous charge) | `node tools/repro-r2.mjs . aucun 100 1`, depuis la racine (à 81755d5 ; corrigée par T3, décision 70 e : avant, `node --allow-natives-syntax tools/repro-r2.mjs aucun 100 1`, qui prend « aucun » pour la racine) |
+| repro-r2, après | reprise 1 établie à 992, reprise 2 à 748, nonNuls 0 (52 s sous charge) | `node tools/repro-r2.mjs . aucun 100 2`, depuis la racine (corrigée par T3, décision 70 e ; avant, `node --allow-natives-syntax tools/repro-r2.mjs aucun 100 2`) |
 | R2 sous mutation de passeDuTic | 23 échecs sur 24 (« une partie neuve », les 21 « R2 : … » et l'essai de repro-r2 ; seul l'essai qui pose sa propre mutation passe), 351 s sous charge | `nice -n 19 node --test --test-concurrency=1 --test-name-pattern='^R2\|une partie neuve' tests/structures-moteur.test.mjs` |
 | Allocation du tic, exploration graine 8 | 408 octets (avant C1, 43ad8b4) ; 32 416 (67f6812) ; 408 (perir.js corrigé) | `node --expose-gc tools/alloc.mjs --scene explo --graine 8 --chauffe 2000 --tics 5000 --profil 0` |
 | Bit pour bit à K = 1 (Éveil, graine 1, 600 tics) | m 1848172041, φ 342375221, brûlé 29,052689462709104, aux deux commits 67f6812 et 39336d8 | script de hachage des tableaux (scratchpad) |
