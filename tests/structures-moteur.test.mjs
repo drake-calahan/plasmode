@@ -8,9 +8,9 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
-function processus(script, drapeaux = []) {
+function processus(script, drapeaux = [], delai = 100000) {
   const r = spawnSync(process.execPath, ['--max-semi-space-size=64', '--min-semi-space-size=64', '--allow-natives-syntax', ...drapeaux, '--input-type=module', '-e', script],
-    { cwd: racine, encoding: 'utf8', timeout: 100000 });
+    { cwd: racine, encoding: 'utf8', timeout: delai });
   assert.equal(r.status, 0, r.stderr);
   return JSON.parse(r.stdout.trim().split('\n').pop());
 }
@@ -119,6 +119,16 @@ const passesNonNulles = (liste, depuis = 0) => {
   for (let k = 0; k < liste.length; k += 2) if (liste[k] > depuis) t.push(`${liste[k]} : ${liste[k + 1]} o`);
   return `passes non nulles${depuis > 0 ? ` après la ${depuis}e` : ''} (numéro : octets) : ${t.length > 0 ? t.join(', ') : 'aucune'}`;
 };
+
+// La partie des essais R2, mesurée sur `mesure` passes après la 300e, précédée de `prefixe` ; et la vérification commune
+// des essais R2 : l'état établi atteint, assez de passes mesurées, aucune passe qui alloue ensuite (et la médiane nulle).
+const partieR2 = (mesure, prefixe = '') => prefixe + PARTIE.replace('while (passes < 1000)', `while (passes < ${300 + mesure})`);
+function exigerR2(r, min, { mediane = false } = {}) {
+  assert.ok(r.etabli === true, `aucun état établi en ${r.passes} passes`);
+  assert.ok(r.apres >= min, `${r.apres} passes sans événement mesurées`);
+  if (mediane) assert.equal(r.mediane, 0, `médiane ${r.mediane} octets par passe sans événement`);
+  assert.equal(r.nonNuls, 0, `${r.nonNuls} passes sans événement sur ${r.apres} allouent encore (${r.octetsApres} octets en tout)`);
+}
 
 test('une partie neuve : la passe alloue au plus 1 Kio par passe sans événement sur ses 1 000 premières passes, et presque rien de ce que le tic alloue', () => {
   const { n300, total300, n, moyenne, mediane, apres, nonNuls, octetsApres, structures, corps, listeNonNuls } = processus(PARTIE);
@@ -348,3 +358,37 @@ for (const f of ['chaine', 'sommerSegment', 'sectionSegment', 'renommer']) {
     assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout) ; ${passesNonNulles(listeNonNuls, 300)}`);
   });
 }
+
+// Décision 60 du cahier du jalon 3 (§ 0.9 ; tâche C1-0) : le harnais des essais R2 chauffe jusqu'à ce que la passe soit
+// stable (une fenêtre de 100 passes sans événement de suite qui n'allouent rien, après la 300e, au plus 2 000 passes)
+// avant de mesurer, à condition qu'une mutation qui alloue dans la passe (un tableau neuf par passe) fasse toujours
+// échouer l'essai : l'intention de R2 est l'état établi, pas la durée de compilation de la machine. Ces deux essais
+// tiennent le contrat du harnais lui-même. (1) Une passe qui alloue un tableau neuf à chaque appel n'atteint jamais
+// l'état établi : la partie s'arrête à 2 000 passes, `etabli` est faux, et la vérification des essais R2 échoue.
+// (2) Le compilateur retardé de tools/repro-r2.mjs (--concurrent-recompilation-delay=100, qui faisait allouer chaque
+// passe après la 300e dans les quatre cas de l'outil : lot P0, docs/v2/j3/lot-p0.md § 2) ne fait plus tomber les essais :
+// chaque cas atteint l'état établi, et plus aucune passe n'alloue ensuite.
+test('R2, harnais (décision 60 du J3) : une passe qui alloue un tableau neuf à chaque appel n\'atteint jamais l\'état établi, et l\'essai R2 échoue', { timeout: 400000 }, () => {
+  const injection = `const passe0 = (await import('./src/logique/structures/index.js')).passeStructures;\n`;
+  // la mutation : l'étape « structures » du monde appelle la passe puis garde un tableau neuf à chaque appel (gardé dans
+  // un objet global, pour que le moteur ne puisse pas l'effacer)
+  const P = partieR2(300, injection).replace('const f = e.fonction, nom = e.nom;',
+    'const f0 = e.fonction, nom = e.nom, f = nom === \'structures\' ? (m => { f0(m); globalThis.__garde = new Array(6); }) : f0;');
+  assert.ok(P.includes('globalThis.__garde'), 'la mutation est posée');
+  const r = processus(P, [], 400000);
+  assert.equal(r.etabli, false, `état établi à la passe ${r.debut}`);
+  assert.equal(r.passes, 2000, `${r.passes} passes jouées`);
+  assert.throws(() => exigerR2(r, 250, { mediane: true }), /état établi/);
+});
+
+test('R2, harnais (décision 60 du J3) : sous le compilateur retardé de 100 ms (tools/repro-r2.mjs), les quatre cas atteignent l\'état établi et n\'allouent plus rien ensuite', { timeout: 900000 }, () => {
+  for (const essai of ['aucun', 'distancesSites', 'empreinte', 'reconnaitre']) {
+    const r = spawnSync(process.execPath, ['tools/repro-r2.mjs', racine, essai, '100', '1'], { cwd: racine, encoding: 'utf8', timeout: 400000 });
+    assert.equal(r.status, 0, r.stderr);
+    const l = JSON.parse(r.stdout.trim().split('\n').pop());
+    assert.equal(l.erreur, undefined, `${essai} : ${l.erreur}`);
+    assert.equal(l.etabli, true, `${essai} : aucun état établi (${JSON.stringify(l)})`);
+    assert.ok(l.apres >= 250, `${essai} : ${l.apres} passes mesurées`);
+    assert.equal(l.nonNuls, 0, `${essai} : ${l.nonNuls} passes sur ${l.apres} allouent après l'état établi (passe ${l.debut}) ; ${l.premieres}`);
+  }
+});
