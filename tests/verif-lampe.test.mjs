@@ -80,6 +80,34 @@ test('places de F6 : la région ouest compte 68 places, (10, 43) y est la 22e ; 
   assert.equal(V.placeValide([9, 42]).depart, 59.2);
 });
 
+// Décision 68 (g) du J3 : F6 en (46, 64) déroge à placeValide par la décision 63 (a) ; la dérogation s'écrit dans une table
+// (lieu, gisement, décision) que le contrôle lit (placeAdmise, et donneesEssai par lui) ; aucune autre place ne déroge. La
+// place dérogée est celle du gisement dans les données du lieu (lampe.json) : une autre place du même gisement reste
+// soumise à placeValide. Mutations : la table vidée (la place de base est alors refusée) ; une dérogation lue sans le
+// gisement ou sans la place (une autre place invalide passe).
+test('places de F6, décision 68 (g) du J3 : la table des dérogations (lieu, gisement, décision) n\'a que F6 de La lampe ; le contrôle la lit ; toute autre place invalide reste refusée', () => {
+  assert.deepEqual(V.DEROGATIONS_PLACE, [{ lieu: 'lampe', gisement: 6, decision: '63 (a)' }]);
+  assert.ok(Object.isFrozen(V.DEROGATIONS_PLACE) && V.DEROGATIONS_PLACE.every(Object.isFrozen));
+  assert.equal(V.placeValide([46, 64]).tient, false, 'la place de F6 manque les distances de la décision 25');
+  assert.equal(V.placeAdmise([46, 64]), true, 'admise par sa dérogation');
+  assert.equal(V.placeAdmise([46, 64], { derogations: [] }), false, 'sans la table, refusée : le contrôle lit la table');
+  assert.equal(V.placeAdmise([10, 43]), true, 'une place qui tient les distances, sans dérogation');
+  // aucune autre place ne déroge : toute place de la boîte qui manque les distances est refusée, sauf (46, 64)
+  const derogees = [];
+  for (let x = 0; x < 114; x++) for (let y = 0; y < 114; y++) if (!V.placeValide([x, y]).tient && V.placeAdmise([x, y])) derogees.push([x, y]);
+  assert.deepEqual(derogees, [[46, 64]]);
+  // la dérogation est celle du gisement F6 de La lampe : un autre gisement ou un autre lieu n'en a pas
+  assert.equal(V.placeAdmise([46, 64], { gisement: 1 }), false);
+  assert.equal(V.placeAdmise([46, 64], { lieu: 'detour' }), false);
+  // le contrôle des données d'un essai : la place de base passe par sa dérogation ; une autre place invalide est refusée
+  const l = V.lieuLampe();
+  assert.doesNotThrow(() => V.donneesEssai(l, BASE));
+  for (const place of [[45, 64], [47, 64], [46, 63], [22, 88], [45, 43]]) {
+    assert.equal(V.placeValide(place).tient, false, JSON.stringify(place));
+    assert.throws(() => V.donneesEssai(l, { ...BASE, place }), RangeError, JSON.stringify(place));
+  }
+});
+
 // ------------------------------------------------------------------------------------------------------------ verdict
 
 // une ligne fabriquée de la vérification
