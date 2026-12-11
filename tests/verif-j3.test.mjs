@@ -285,6 +285,56 @@ test('J3-111 : l\'historique se lit par git log (commits depuis la base, fichier
   assert.ok(cs.every(c => c.parents === 1));
 });
 
+// Décision 69 (f) du J3 : la violation permanente 09a7fe2 de P0 (outil commis sans essai, avant la décision 62 a) est
+// inscrite dans une table d'exceptions de verif-j3 (commit, raison, décision 69) ; elle seule. Une exception excuse ce
+// commit sous cette règle : tout autre manquement (autre commit, autre règle, contre-épreuve) reste relevé. Mutations : la
+// table lue sans la règle (09a7fe2 hors tâche passerait) ; par préfixe de commit trop court ; la table ignorée.
+test('J3-111, décision 69 (f) du J3 : la table d\'exceptions n\'a que 09a7fe2 (essais avant le code) ; toute autre violation reste relevée', () => {
+  const X = verif.EXCEPTIONS_TACHES;
+  assert.ok(Array.isArray(X) && Object.isFrozen(X) && X.every(Object.isFrozen));
+  assert.deepEqual(X.map(e => [e.commit, e.regle, e.decision]), [['09a7fe2', 'essais avant le code', '69 (f)']]);
+  assert.deepEqual(Object.keys(X[0]).sort(), ['commit', 'decision', 'raison', 'regle']);
+  assert.match(X[0].raison, /sans essai/);
+  const taches = TABLE(
+    '| tâche | P0 | P0-1 : outils | agent P0 | 09a7fe2 | d2d2d2d | — | rendue | r |',
+    '| contre-épreuve | P0 | P0-1 | agent X | cacacac | cacacac | — | tenu | c |',
+    '| tâche | B | B-1 : deux | agent B | b1b1b1b | b2b2b2b | — | rendue | r |',
+  );
+  const p0 = [C('09a7fe2', ['tools/repro-r2.mjs', 'tools/plafond-empreintes.mjs']), C('d2d2d2d', ['docs/v2/j3/lot-p0.md'])];
+  const ca = C('cacacac', ['docs/v2/j3/contre-p0.md']), b = [C('b1b1b1b', ['tests/b.test.mjs']), C('b2b2b2b', ['src/b.js'])];
+  // la violation inscrite est excusée, et dite telle
+  const r = verifierTaches(taches, [...p0, ca, ...b]);
+  assert.deepEqual(r.violations, []);
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.excusees.map(e => [e.regle, e.commit, e.decision]), [['essais avant le code', '09a7fe2', '69 (f)']]);
+  // le contrôle lit la table : sans elle, la même violation est relevée
+  const sans = verifierTaches(taches, [...p0, ca, ...b], { exceptions: [] });
+  assert.deepEqual(sans.violations.map(v => [v.regle, v.commit]), [['essais avant le code', '09a7fe2']]);
+  assert.equal(sans.ok, false);
+  assert.deepEqual(sans.excusees, []);
+  // le même manquement sous un autre commit reste relevé
+  const autre = TABLE(...[
+    '| tâche | P0 | P0-1 : outils | agent P0 | 09a7fe3 | d2d2d2d | — | rendue | r |',
+    '| contre-épreuve | P0 | P0-1 | agent X | cacacac | cacacac | — | tenu | c |',
+    '| tâche | B | B-1 : deux | agent B | b1b1b1b | b2b2b2b | — | rendue | r |',
+  ]);
+  const p0b = [C('09a7fe3', ['tools/repro-r2.mjs']), p0[1]];
+  assert.deepEqual(verifierTaches(autre, [...p0b, ca, ...b]).violations.map(v => [v.regle, v.commit]), [['essais avant le code', '09a7fe3']]);
+  // 09a7fe2 sous une autre règle (commit de code hors de toute tâche) reste relevé
+  const hors = TABLE('| tâche | B | B-1 : deux | agent B | b1b1b1b | b2b2b2b | — | rendue | r |');
+  assert.deepEqual(verifierTaches(hors, [p0[0], ...b]).violations.map(v => [v.regle, v.commit]), [['commit hors tâche', '09a7fe2']]);
+  // une autre violation du même historique reste relevée quand 09a7fe2 est excusé (contre-épreuve tardive, fusion)
+  const tard = verifierTaches(taches, [...p0, b[0], ca, b[1]]);
+  assert.deepEqual(tard.violations.map(v => v.regle), ['contre-épreuve tardive']);
+  assert.equal(tard.excusees.length, 1);
+  assert.deepEqual(verifierTaches(taches, [...p0, ca, b[0], C('b2b2b2b', ['src/b.js'], 2)]).violations.map(v => v.regle), ['fusion']);
+  // sur le dépôt : 09a7fe2 n'est plus une violation de verif-j3 --taches, il est dans les excusées
+  const c = spawnSync(process.execPath, ['tools/verif-j3.mjs', '--taches'], { cwd: RACINE, encoding: 'utf8' });
+  const sortie = JSON.parse(c.stdout);
+  assert.ok(!sortie.violations.some(v => v.commit === '09a7fe2'), c.stdout);
+  assert.deepEqual(sortie.excusees.map(e => [e.regle, e.commit]), [['essais avant le code', '09a7fe2']]);
+});
+
 // ------------------------------------------------------------------ ajoutés après la contre-épreuve de K1-1
 // (docs/v2/j3/contre-k1.md : D3, D4, D8)
 
