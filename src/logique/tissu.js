@@ -17,11 +17,11 @@
 // stocké, et non mt lui-même, pour qu'une cellule ordinaire calcule bit pour bit ce qu'elle calculait au J2 (à K = 1, et
 // dans les journaux enregistrés, aucun mtEcart n'est jamais écrit : le champ, déclaré j2, reste neutre).
 
-import { ordre } from './monde.js';
+import { ordre, arete } from './monde.js';
 import { estNeutre, modeJeu } from './appels.js';
 import { verserBrule } from './corps.js';
 import { PC, PC_TAILLE } from './evolution/alleles.js';
-import { COMPOSITIONS, entretienType } from './parametres.js';
+import { COMPOSITIONS, entretienType, TISSUS_PASSIFS } from './parametres.js';
 
 // le jeu de paramètres d'une cellule pendant une onde d'expression (décision 45 ; appels.js, modeJeu), rempli puis lu
 // dans le même tic
@@ -131,6 +131,87 @@ export function changerTypes(monde) {
       typeTissu[i] = c; typeCible[i] = SANS_DEMANDE;
     }
   }
+}
+
+const CUIRASSE = 2, GRENIER = 5, GAINE = 6, ORDINAIRE = 0;
+
+/** Les tableaux de travail des tissus passifs (appelée par installerRegles) : les indicateurs q de chaque règle. */
+export function installerTissusPassifs(monde) {
+  const T = monde.travail, N = monde.N;
+  T.qCuirasse = new Float64Array(N); T.qGaine = new Float64Array(N); T.qGrenier = new Float64Array(N);
+}
+
+/**
+ * Étape du bloc 1/s (tics ≡ 9 mod 10, après les intentions ; J3-04, cahier du jalon 3, partie 1 § 2.4 ; modèle formel
+ * § 10) : les tissus passifs, sans décision du joueur. Rien avant l'acte II ni à K = 1. Trois temps, sur l'état figé :
+ * (1) grenierT avance de 10 si l'usage de la cellule est sous use0, sinon revient à 0 ; chaque cellule vivante reçoit ses
+ * indicateurs q : stress/180 (cuirasse), grenierT/600 (grenier), max(|Qm[S]|/0,1 ; D/25) sur ses arêtes vers ses voisines
+ * de l'organisme (gaine, non borné ici, borné à 1 dans la qualité) ; (2) une cellule sans demande en cours, ordinaire
+ * ou d'un tissu passif de rang moindre (priorité cuirasse, puis gaine, puis grenier), entre dans un tissu passif si sa
+ * condition est remplie (q ≥ 1 ; pour la gaine, une arête passe le seuil, q > 1 ; pour
+ * le grenier, un gisement à 6 cellules au plus, Chebyshev) et si la qualité de ses voisines, Q = 0,65·moyenne + 0,35·min
+ * des q bornés à 1 des voisines vivantes de son organisme, vaut au moins 0,5 (décision 11 ; une cellule sans voisine ne
+ * bascule pas) ; une cellule passive revient à l'ordinaire par sa propre
+ * condition (cuirasse : sansContact ≥ 300 ; gaine : plus aucune arête au seuil ; grenier : usage > useH), sans
+ * inhibition ; (3) les demandes sont servies au passage même quand elles peuvent l'être (changerTypes : le grenier, la
+ * gaine et le retour sont gratuits ; la cuirasse attend son P au chantier, J3-03). Choix (au directeur) : la vocation
+ * l'emporte, car une cellule organe (ou blindée, ou kyste) n'entre jamais, et une demande déjà posée n'est jamais
+ * remplacée ; une gaine ou un grenier au contact devient cuirasse, un grenier traversé devient gaine.
+ */
+export function tissusPassifs(monde) {
+  if ((monde.etat.acte | 0) < 2 || monde.K < 2) return;
+  const T = monde.travail, qC = T.qCuirasse, qG = T.qGaine, qR = T.qGrenier, R = TISSUS_PASSIFS;
+  const { proprio, voisin, typeTissu, typeCible, stress, sansContact, grenierT, usage, D } = monde, Qm0 = monde.Qm[0], O = monde.organismes;
+  const iS = 1 / R.stressCuirasse, iG = 1 / R.grenierT, iQ = 1 / R.qmGaine, iD = 1 / R.dGaine, pas = R.pasCompteur, use0 = R.use0;
+  for (let id = 1; id < O.length; id++) {
+    const org = O[id], liste = org.liste;
+    for (let a = 0; a < org.n; a++) {
+      const i = liste[a], g = usage[i] < use0 ? grenierT[i] + pas : 0;
+      grenierT[i] = g < 65535 ? g : 65535;
+      qC[i] = stress[i] * iS; qR[i] = grenierT[i] * iG;
+      let q = 0;
+      for (let d = 0; d < 8; d++) {
+        if (proprio[i + voisin[d]] !== id) continue;
+        const e = arete(monde, i, d), f = Qm0[e] < 0 ? -Qm0[e] * iQ : Qm0[e] * iQ, v = D[e] * iD, x = f > v ? f : v;
+        if (x > q) q = x;
+      }
+      qG[i] = q;
+    }
+  }
+  for (let id = 1; id < O.length; id++) {
+    const org = O[id], liste = org.liste;
+    for (let a = 0; a < org.n; a++) {
+      const i = liste[a];
+      if (typeCible[i] !== SANS_DEMANDE) continue;
+      // entrée (priorité cuirasse, gaine, grenier ; depuis l'ordinaire ou un tissu passif de rang moindre), sinon retour
+      const t = typeTissu[i], versC = t === ORDINAIRE || t === GAINE || t === GRENIER, versG = t === ORDINAIRE || t === GRENIER;
+      if (versC && qC[i] >= 1 && qualite(monde, i, id, qC) >= R.seuilQ) typeCible[i] = CUIRASSE;
+      else if (versG && qG[i] > 1 && qualite(monde, i, id, qG) >= R.seuilQ) typeCible[i] = GAINE;
+      else if (t === ORDINAIRE && qR[i] >= 1 && procheGisement(monde, i, R.distanceGrenier) && qualite(monde, i, id, qR) >= R.seuilQ) typeCible[i] = GRENIER;
+      else if ((t === CUIRASSE && sansContact[i] >= R.retourCuirasse) || (t === GAINE && !(qG[i] > 1)) || (t === GRENIER && usage[i] > R.useH)) typeCible[i] = ORDINAIRE;
+    }
+  }
+  changerTypes(monde);
+}
+
+// la qualité des voisines de la cellule i (inhibition latérale) : 0,65·moyenne + 0,35·minimum des q bornés à 1 de ses
+// voisines vivantes de l'organisme id ; 0 sans voisine
+function qualite(monde, i, id, q) {
+  const proprio = monde.proprio, voisin = monde.voisin;
+  let s = 0, mn = 1, n = 0;
+  for (let d = 0; d < 8; d++) {
+    const j = i + voisin[d]; if (proprio[j] !== id) continue;
+    const v = q[j] < 1 ? q[j] : 1; s += v; if (v < mn) mn = v; n++;
+  }
+  return n === 0 ? 0 : TISSUS_PASSIFS.poidsMoyenne * (s / n) + TISSUS_PASSIFS.poidsMinimum * mn;
+}
+
+// un gisement (gisement ≠ 0) à r cellules au plus de i (distance de Chebyshev, murs compris)
+function procheGisement(monde, i, r) {
+  const L = monde.L, H = monde.H, x = i % L, y = (i / L) | 0, gis = monde.gisement;
+  const x0 = x - r > 0 ? x - r : 0, x1 = x + r < L - 1 ? x + r : L - 1, y0 = y - r > 0 ? y - r : 0, y1 = y + r < H - 1 ? y + r : H - 1;
+  for (let v = y0; v <= y1; v++) for (let u = x0; u <= x1; u++) if (gis[v * L + u] !== 0) return true;
+  return false;
 }
 
 // le surcoût du type t sur l'ordinaire de l'organisme en nutriment k : compType(P, t, k) − P.composition[k]

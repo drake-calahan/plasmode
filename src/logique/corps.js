@@ -38,6 +38,13 @@ export function installerCorps(monde) {
   // la demande de changement de type (J3-03, partie 1 § 2.3 et § 5.2) : le type visé, servi au chantier par changerTypes
   // (tissu.js) ; 255 (SANS_DEMANDE) : aucune demande. Déclaré j3, neutre à 255.
   champ(monde, 'typeCible', { type: Uint8Array, defaut: 255, j3: true });
+  // les compteurs des tissus passifs (J3-04, partie 1 § 2.4 et § 5.2), en tics, saturés à 65 535 : stress (contact
+  // continu) et sansContact (absence de contact continue), avancés de 10 à chaque contact (contact.js, tics ≡ 1) ;
+  // grenierT (usage continu sous use0), avancé de 10 à chaque passage 1/s (tissu.js, tissusPassifs). Neutres à 0 ; ils
+  // ne bougent qu'à l'acte II, à K ≥ 2.
+  champ(monde, 'stress', { type: Uint16Array, j3: true });
+  champ(monde, 'sansContact', { type: Uint16Array, j3: true });
+  champ(monde, 'grenierT', { type: Uint16Array, j3: true });
   champ(monde, 'front', { type: Uint8Array });              // 0 : pas une pointe, 1 : pointe, 2 : née, pas encore évaluée
   champ(monde, 'score');                                    // note de la meilleure voisine libre d'une pointe
   champ(monde, 'bdir', { type: Uint8Array });               // direction de cette voisine (0 à 7)

@@ -55,6 +55,19 @@ import { COMPOSITIONS, ENTRETIEN_TYPE } from './parametres.js';
 // composition sur l'ordinaire, SC[type][k] = COMPOSITIONS[type][k] − COMPOSITIONS[0][k] (tissu.js, compType)
 const ET = ENTRETIEN_TYPE;
 const SC = Object.freeze(COMPOSITIONS.map(c => Object.freeze(c.map((v, k) => v - COMPOSITIONS[0][k]))));
+// le grenier (J3-04, partie 1 § 2.4) double la capacité de réserve Rc de sa cellule (et le Lobe gras la double aussi :
+// Choix, les deux facteurs se multiplient)
+const GRENIER = 5;
+
+/**
+ * La capacité de réserve Rc du nutriment k dans la cellule vivante i hors du transport : capaciteReserve[k]·m, doublée
+ * pour un grenier (J3-04). (Pendant le transport, le Lobe gras la double encore : transporter la calcule de même avec sa
+ * marque du Lobe, qui n'existe que dans l'étape.) 0 pour une cellule morte.
+ */
+export function capaciteReserve(monde, k, i) {
+  const id = monde.proprio[i]; if (id === 0) return 0;
+  return (monde.typeTissu[i] === GRENIER ? 2 : 1) * monde.organismes[id].P.capaciteReserve[k] * monde.m[i];
+}
 
 /**
  * Le manque en nutriment k d'un changement de type demandé (J3-03 ; cahier du jalon 3, partie 1 § 2.3) : max(0 ; mt'[k] −
@@ -508,7 +521,7 @@ function transporterOrganisme(monde, org) {
       const dT = (manque > 0 && ouvert ? (comp + sc) * manque * iTauM : 0) + (ouvert ? dk * iTauM : 0);
       const ik = 1 / (Kh + phr), c = (d0 + dT) * ik;
       const aG = aGt[a] > 0 && phr > prt[a] && ouvert ? aGt[a] : 0, pr = prt[a];
-      const dansLobe = lobe[i] !== 0, cR = dansLobe ? 2 * capR * mi : capR * mi, cPsi = mutPsi === 1 ? capR * mi : cR;
+      const dansLobe = lobe[i] !== 0, cR = (dansLobe ? 2 : 1) * (typeTissu[i] === GRENIER ? 2 : 1) * capR * mi, cPsi = mutPsi === 1 ? capR * mi : cR;
       const pv = prov[i], psi = pv > 0 ? pv / cPsi : 0;
       let kr = cR * (phr < psi ? iTauOut : iTauIn), J = 0;
       const wi = w[a], f = fm[a];

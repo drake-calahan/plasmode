@@ -148,6 +148,20 @@ export function entretienType(type, k) { const e = ENTRETIEN_TYPE[type]; return 
 export const PERISSABLE = Object.freeze({ perteCiterne: 0.0085, perteAntibiotique: 0.052 });
 
 /**
+ * Les seuils des tissus passifs (J3-04 ; cahier du jalon 3, partie 1 § 2.4 ; modèle formel § 10 ; économie, « Tissus
+ * passifs »), évalués une fois par seconde (tissu.js, tissusPassifs). Cuirasse : stress ≥ stressCuirasse tics de contact
+ * (3 pouls), retour après sansContact ≥ retourCuirasse tics sans contact (5 pouls). Grenier : grenierT ≥ grenierT tics
+ * d'usage sous use0, à distanceGrenier cellules au plus d'un gisement (Chebyshev) ; retour quand l'usage passe useH.
+ * Gaine : une arête de la cellule où |Qm[S]| > qmGaine (S/s) ou D > dGaine ; retour quand plus aucune. Inhibition
+ * latérale (décision 11, à confirmer sur ces scènes) : Q = poidsMoyenne·moyenne + poidsMinimum·minimum des q des voisines
+ * vivantes de l'organisme, bascule si q ≥ 1 et Q ≥ seuilQ.
+ */
+export const TISSUS_PASSIFS = Object.freeze({
+  stressCuirasse: 180, retourCuirasse: 300, grenierT: 600, distanceGrenier: 6, use0: 0.05, useH: 0.1, qmGaine: 0.1, dGaine: 25,
+  poidsMoyenne: 0.65, poidsMinimum: 0.35, seuilQ: 0.5, pasCompteur: 10,
+});
+
+/**
  * Bornes (comprises) et pas de paramètres du corps (0 : toute valeur ; 1 : un entier ; 1/8 : un multiple de 1/8 ; par
  * nutriment : chaque valeur), pour les essais et les outils qui les tirent au sort ou les changent hors de la partie. La
  * commande regler n'en règle aucun depuis le cahier du jalon 1, § 7.4, tâche 10 (REGLAGES ci-dessous) ; ce tableau est

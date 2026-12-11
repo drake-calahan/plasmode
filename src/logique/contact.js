@@ -61,6 +61,25 @@ const PAS_TOUCHEE = 6;
 /** Les règles du contact jouent-elles dans ce monde ? (un lieu ou une scène du J2, deux organismes au moins) */
 function actif(monde) { return (monde.etat.acte | 0) >= 1 && monde.organismes.length > 2; }
 
+/**
+ * Les compteurs des tissus passifs (J3-04, cahier du jalon 3, partie 1 § 2.4 ; acte II, K ≥ 2) : à chaque contact (tics
+ * ≡ 1), une cellule vivante au contact (travail cK > 0, phase 1 de etapeContacts ; `lu` = 0 : aucun contact compté,
+ * quand le contact n'est pas actif) avance son stress de 10 et remet sansContact à 0 ; une autre fait l'inverse. Saturés
+ * à 65 535. Choix (au directeur) : le stress compte un contact continu, et revient à 0 au premier pas sans contact.
+ */
+function compterContacts(monde, lu) {
+  if ((monde.etat.acte | 0) < 2 || monde.K < 2) return;
+  const O = monde.organismes, cK = monde.travail.cK, stress = monde.stress, sans = monde.sansContact;
+  for (let id = 1; id < O.length; id++) {
+    const org = O[id], liste = org.liste;
+    for (let a = 0; a < org.n; a++) {
+      const i = liste[a];
+      if (lu === 1 && cK[i] > 0) { const v = stress[i] + 10; stress[i] = v < 65535 ? v : 65535; sans[i] = 0; }
+      else { const v = sans[i] + 10; sans[i] = v < 65535 ? v : 65535; stress[i] = 0; }
+    }
+  }
+}
+
 /** Installe les tableaux de travail du contact (appelée par installerRegles, avant la chauffe). */
 export function installerContacts(monde) {
   const N = monde.N, T = monde.travail;
@@ -151,7 +170,7 @@ function diastole(monde, org) {
 
 /** Étape 11 du tic (tic ≡ 1) : forces sur l'état figé, puis transferts et morts. */
 export function etapeContacts(monde) {
-  if (!actif(monde)) return;
+  if (!actif(monde)) { compterContacts(monde, 0); return; }
   remplirSouches(monde);
   const T = monde.travail, O = monde.organismes, nO = O.length, N = monde.N, K = monde.K, dt = monde.dt;
   const { proprio, voisin, m, vol } = monde, soucheDe = T.soucheDe, cF = T.cF, cK = T.cK, cA = T.cA, cDm = T.cDm, cQ = T.cQ;
@@ -170,6 +189,8 @@ export function etapeContacts(monde) {
       if (k > 0) liste[nL++] = i;
     }
   }
+  // les compteurs des tissus passifs (J3-04), sur les cellules au contact de cette phase (cK)
+  compterContacts(monde, 1);
   // forces reçues : f_ij = F_i/k_i vers chaque voisine étrangère
   for (let c = 0; c < nL; c++) {
     const i = liste[c], F = cF[i]; if (!(F > 0)) continue;

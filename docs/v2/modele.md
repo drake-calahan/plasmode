@@ -106,7 +106,7 @@ pas d'étape au jalon 1 ; les objectifs sont au lot A, hors de `src/logique/`). 
 `creerMonde`, applique les commandes en attente, dans l'ordre de soumission (§ 4), et ne joue que si la file n'est pas
 vide ; les autres sont celles que pose `installerRegles`, qui place `jetons` avant elle :
 
-Ordre du tic : `jetons` → `commandes` (si la file n'est pas vide) → `lieu` (J2 : effets datés, souche) → `pouls` → `pointes` → `transport` → `veines` → `tissu` → `croissance` → `morts` → `enterrer` → `coeurs` → `mucus` (1/s) → `gisements` (1/s) → `intentions` (1/s) → `contacts` (10:1) (J2, souche) → `structuresDues` → `structures` (aux tics de passe) → `territoires` (J2) → `rivales` (J2 : toutes les rivales au tic ≡ 2 mod 10, décision 44) → `objectifs` → `bilans` → `finDePouls` (60:59) (J2 : expression, marques, aperçus, Humeur ; souches) → `observateur` (J2, souche)
+Ordre du tic : `jetons` → `commandes` (si la file n'est pas vide) → `lieu` (J2 : effets datés, souche) → `pouls` → `pointes` → `transport` → `veines` → `tissu` → `croissance` → `morts` → `enterrer` → `coeurs` → `mucus` (1/s) → `gisements` (1/s) → `intentions` (1/s) → `tissusPassifs` (1/s) (J3-04 : rien avant l'acte II) → `contacts` (10:1) (J2, souche) → `structuresDues` → `structures` (aux tics de passe) → `territoires` (J2) → `rivales` (J2 : toutes les rivales au tic ≡ 2 mod 10, décision 44) → `objectifs` → `bilans` → `finDePouls` (60:59) (J2 : expression, marques, aperçus, Humeur ; souches) → `observateur` (J2, souche)
 
 puis le numéro du tic augmente de 1. Une étape d'une fois par seconde tourne au tic dont le numéro (avant l'incrément)
 a pour reste 9 modulo 10 : le dernier tic de chaque seconde (tics 9, 19, 29…). `bilans` tourne à chaque tic (matière de
@@ -131,6 +131,7 @@ provisoires à ce tic-là, et la migration de faim, calculée à chaque tic, ne 
 | `mucus` | `effacerMucus` (`sol.js`) | le mucus s'efface | 3.8 |
 | `gisements` | `releverGisements` (`sol.js`) | reste des gisements, annonces, odeur | 3.8 |
 | `intentions` | `verifierIntentions` (`intention.js`) | épingles atteintes retirées, leurs jetons libres | 3.10 |
+| `tissusPassifs` | `tissusPassifs` (`tissu.js`) | J3-04 : cuirasse, grenier, gaine (demandes de type, servies au passage si gratuites) | J3 partie 1 § 2.4 |
 | `structuresDues` | (`structures/installation.js`) | fait jouer `structures` à ce tic s'il est celui de la passe d'un organisme : tic ≡ 2o − 1 (mod 10) pour l'organisme o | [structures.md](structures.md) |
 | `structures` | `passeDuTic` (`structures/installation.js`) | la passe de l'organisme o, d'un seul tenant, aux tics ≡ 2o − 1 (mod 10) : reconnaissance des structures de son réseau, sans effet sur le corps ; absente (avec `structuresDues`) si `installerRegles` reçoit `structures: false`. Suivi selon D5 (lot 0b, tâche 13) : une structure absente reste visible 10 passes, quel que soit son type, latente jusqu'à 25 (55 pour Pont et Charnière), puis finie ; elle finit aussitôt si une cellule de son empreinte est morte ou si une arête entre deux de ses cellules a été coupée depuis sa dernière observation ; toute fin est datée de la dernière observation. Démentis par le nœud entier (lot 0b, restes du contrôle des structures) : une structure en sursis n'est jamais affichée sur une structure contraire observée qui passe par le même nœud, son disque de gisement et les jonctions qu'il a absorbées compris. Un gisement épuisé reste un site, et son amas ne change pas | [structures.md](structures.md), § 2 et § 5 |
 | `objectifs` | `etapeObjectifs` (`lieux/regle.js`) | règle du lieu (§ 3.2 du cahier du jalon 1) : débits des gisements à chaque tic ≡ 59, défaites plusDeCellule et plusDeCoeur, flocons tenus et objectif aux tics ≡ 0 (cellules reliées à un cœur non provisoire, au moins `TENU_MIN` = 8 sur le gisement), fin datée ; sans effet si le monde n'a pas de lieu | jalon 1 |
@@ -462,6 +463,21 @@ paie ni ne rend. L'expression d'un allèle de composition (`changerComposition`)
 retire Δcomposition·m à chaque écart : mt reste inchangé, et ce qui se construit ensuite se construit à la nouvelle
 composition, plus le surcoût du type. Sous le périssable de P, le chantier plafonné au besoin puis entamé par
 `perirHorsTissu` ne couvre jamais un manque de P (docs/v2/j3/lot-c1.md, seconde partie : au directeur).
+
+**Les tissus passifs** (J3-04, cahier du jalon 3, partie 1 § 2.4 ; seuils `TISSUS_PASSIFS`). Rien avant l'acte II ni à
+K = 1. À chaque contact (tics ≡ 1), une cellule au contact d'une souche étrangère avance `stress` de 10 et remet
+`sansContact` à 0, une autre fait l'inverse (contact.js ; Uint16 saturés). Au bloc 1/s (tics ≡ 9, étape `tissusPassifs`
+après les intentions), `grenierT` avance de 10 si l'usage est sous use0 (0,05), sinon revient à 0 ; chaque cellule a ses
+indicateurs q : stress/180, grenierT/600, max(|Qm[S]|/0,1 ; D/25) sur ses arêtes vers ses voisines de l'organisme. Une
+cellule sans demande en cours, ordinaire ou d'un tissu passif de rang moindre, entre dans la cuirasse (q ≥ 1), sinon la
+gaine (q > 1 : une arête passe le seuil), sinon, ordinaire seulement, le grenier (q ≥ 1 et un gisement à 6 cellules au
+plus, Chebyshev), si Q = 0,65·moyenne + 0,35·min des q bornés à 1 de ses voisines vivantes de l'organisme vaut au moins
+0,5 (décision 11 ; sans voisine, Q = 0). Elle revient à l'ordinaire par sa condition propre : cuirasse, sansContact ≥ 300 ;
+gaine, plus aucune arête au seuil ; grenier, usage > useH (0,1). Les demandes sont servies au passage par `changerTypes`
+quand elles peuvent l'être (grenier, gaine et retours gratuits ; la cuirasse attend 1 P par unité au chantier, et son
+retour rend 1 P par unité à la réserve). Une cellule organe, blindée ou kyste n'entre jamais. Le grenier double sa
+capacité de réserve Rc (`capaciteReserve` ; le facteur du Lobe gras s'y multiplie). La paroi 2 de la cuirasse appartient à
+la partie 2.
 
 **Épaississement, satisfaction, chantiers.** Après tous les nutriments, cellule par cellule :
 

@@ -28,7 +28,7 @@ import { installerPouls, battre } from './pouls.js';
 import { evaluerPointes } from './pointes.js';
 import { installerTransport, transporter } from './transport.js';
 import { installerVeines, adapterVeines } from './veines.js';
-import { ajusterTissu } from './tissu.js';
+import { ajusterTissu, installerTissusPassifs, tissusPassifs } from './tissu.js';
 import { installerCroissance, bourgeonner, releverMorts, enterrer } from './croissance.js';
 import { installerCoeur, etapeCoeurs } from './coeur.js';
 import { installerIntention, verifierIntentions, finirVerrous, entretenirMorsures } from './intention.js';
@@ -132,6 +132,9 @@ export function installerRegles(monde, options = {}) {
   etape(monde, 'mucus', effacerMucus, { periode: 10, phase: 9 });
   etape(monde, 'gisements', releverGisements, { periode: 10, phase: 9 });
   etape(monde, 'intentions', verifierIntentions, { periode: 10, phase: 9 });
+  // J3-04 : les tissus passifs (cuirasse, grenier, gaine), au bloc 1/s, après les intentions (tissu.js) ; rien avant l'acte II
+  installerTissusPassifs(monde);
+  etape(monde, 'tissusPassifs', tissusPassifs, { periode: 10, phase: 9 });
   // J2, étape 11 : les contacts entre organismes, aux tics ≡ 1 (mod 10), avant la passe des structures de l'organisme 1
   installerContacts(monde);
   etape(monde, 'contacts', etapeContacts, { periode: 10, phase: 1 });
