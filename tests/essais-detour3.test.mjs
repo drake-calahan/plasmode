@@ -3,7 +3,8 @@
 // fusionnée). Quatre outils :
 //   - essais/outils/patch-detour3.py : patchs par variables d'environnement sur une copie jetable (src/ et tools/) dans une
 //     tâche de GitHub Actions : F3P=x,y (F3 du Détour déplacé), DUREES=a,b (une durée par fenêtre de l'objectif relie),
-//     FIN_CONTACT=t (fin datée de Premier contact), PGARDE=t (garde de la parade du Scripté du Détour) ; toujours, la
+//     FIN_CONTACT=t (fin datée de Premier contact), PGARDE=t (garde de la parade du Scripté du Détour), SANSPARADE=1
+//     (le Scripté du Détour sans la parade, diagnostic du cran) ; toujours, la
 //     mesure des évaluations où F3 est tenu (intervalles `tenus`) dans les parties du Scripté du Détour (arene-j2.mjs) ;
 //   - essais/outils/bilan-detour3.mjs : les fenêtres d'une durée quelconque relues sur ces intervalles (le Scripté ne lit
 //     pas l'objectif), les bras du Détour et de Premier contact, les seuils de la décision 64 b ;
@@ -54,6 +55,22 @@ test('patch-detour3 : F3P, DUREES, FIN_CONTACT et PGARDE changent les données e
     for (let t = 0; t < 4000 && etatPartie(P).etat === 'enCours'; t++) avancerPartie(P, 1);
     const e = etatPartie(P);
     assert.deepEqual([e.etat, e.cause, e.tic], ['perdu', 'objectifManque', 3790]);
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});
+
+test('patch-detour3 : SANSPARADE=1 retire la parade du Scripté du Détour (ni jeton gardé, ni étape 2 ter) ; le Scripté joue encore', async () => {
+  const { d, sortie } = copie({ SANSPARADE: '1' });
+  try {
+    assert.match(sortie, /SANSPARADE=1/);
+    const js = readFileSync(join(d, 'src/interface/automates/politique-detour.js'), 'utf8');
+    assert.match(js, /const garde = 0;/);
+    assert.match(js, /if \(g3 >= 0 && false\) libres = paradeDetour/);
+    const { creerScripteLieu, lireLieu } = await import(pathToFileURL(join(d, 'tools/automates/scriptes.mjs')).href);
+    const { creerPartie, avancerPartie, etatPartie, evenements } = await import(pathToFileURL(join(d, 'src/jeu/partie.js')).href);
+    const P = creerPartie(lireLieu('detour'), { graine: 1 }), A = creerScripteLieu('detour');
+    evenements(P); A.avant(P);
+    for (let t = 0; t < 600 && etatPartie(P).etat === 'enCours'; t++) { avancerPartie(P, 1); A.apres(P, evenements(P)); }
+    assert.ok(A.decisions.length > 0);
   } finally { rmSync(d, { recursive: true, force: true }); }
 });
 
