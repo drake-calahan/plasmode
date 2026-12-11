@@ -36,6 +36,8 @@ Deux chiffres, nommés partout :
 | **T3** | | | | | | **0** | **0** | — |
 | T4 | 48877706546 | essais/contact-2026-12-11 | Essais | 12 (plan et 11 essais) | 2 220 parties et 50 campagnes : J2-38 à Premier contact, graines 1 à 100, et campagnes 1 à 10, à 7 200, sous trois Scriptés (j3, décision 67 a, proposition P1) ; à 6 000 et à 5 400, novice privé de Trancher, novice, Scripté de j3, expert, graines 1 à 240, et campagnes 1 à 10 ; visée sous 5 heures-cœur (plafond de la tâche : 6) | 3 945 | 4,383 | 3,445 (resume.txt des essais) |
 | **T4** | | | | | | **3 945** | **4,383** | **3,445** |
+| C1 (seconde partie) | — (aucun run) | j3 | — | 0 | travail local seulement, au conteneur (§ 10 de lot-c1.md) : ≈ 1,4 heure-cœur sous charge, estimée des durées des commandes × processus (dont la suite complète, 760 s, 36 min de temps processeur), non comptée au plafond des runs | 0 | 0 | — |
+| **C1 (seconde partie)** | | | | | | **0** | **0** | — |
 
 ## Runs d'essais du J3 avant K1, relevés pour le compte commun
 
@@ -50,7 +52,7 @@ s'applique au total, essais et batteries ensemble »).
 | essais/acte1-b | 48745871078, 48745999287, 48748117401, 48749765544 | 103 | 8 356 | 9,28 |
 | essais/p0-plafond | 48742648751 (Vérification, avant que verification.yml n'ignore essais/**) | 1 | 821 | 0,91 |
 
-## Cumul au 11/12/2026 (après T4 ; C1 et T3 n'ont lancé aucun run)
+## Cumul au 11/12/2026 (après T4 et la seconde partie de C1 ; C1 et T3 n'ont lancé aucun run)
 
 | | Heures-cœur |
 |---|---|

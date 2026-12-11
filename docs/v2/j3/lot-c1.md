@@ -206,3 +206,148 @@ Le résultat du dernier `npm test`, de `npm run verifier` et de `verif-j3 --tach
 - `node tools/verif-j3.mjs --taches` : rouge, code 1, comme à 81755d5. Violations : « essais avant le code » du lot P0
   (09a7fe2, déjà là à 81755d5) et « contre-épreuve » de T2 (la sienne est « non tenu », et C1 la suit : § 7, point 3).
   En attente : P0-2, et C1 (sa contre-épreuve).
+
+## 10. Seconde partie (C1b) : J3-03 et J3-04
+
+Dans l'ordre du cahier, l'essai d'abord pour chaque règle. J3-19 (champs 36 à 38) reste au lot C2 (décision 70 c). Avec
+J3-03 et J3-04 tenus par leurs essais, **le lot C1 est fini** (J3-01 à J3-04), sous les deux réserves du § 10.6 : la
+lecture du point 1 de J3-04 (la demande au tic près, le type après le paiement) et les mesures de la décision 11.
+
+### 10.1 Commits
+
+| Commit | Contenu |
+|---|---|
+| e4ee510 | J3-03, essais seuls (tests/changement-type.test.mjs, 10 essais) : vus en échec, 0 sur 10 |
+| c183b64 | J3-03, essai du point 6 corrigé avant son code (forme d'avant citée : la bande sans cœur et sous périssable) : vu en échec, 0 sur 11 |
+| 9d96262 | J3-03, refonte de tests/etat.test.mjs (typeCible parmi les notions d'après ; forme d'avant citée) : vue en échec (« des exclus ne sont pas dans l'instantané : champs.typeCible ») |
+| 91a7153 | J3-03, le code : `typeCible` (corps.js), `changerTypes`, `typeEnAttente`, `changerComposition`, `SANS_DEMANDE` (tissu.js), appétit de type au chantier (transport.js), modele.md |
+| 6947dd6 | J3-04, essais seuls (tests/tissus-passifs.test.mjs, 7 essais) et refontes de tests/ordre.test.mjs et tests/etat.test.mjs (formes d'avant citées) : vus en échec sur 91a7153, 0 sur 7, 0 sur 1 et 1 sur 2 |
+| d72a641 | J3-04, le code : `tissusPassifs` et `installerTissusPassifs` (tissu.js), `compterContacts` (contact.js), champs `stress`, `sansContact`, `grenierT` (corps.js), `capaciteReserve` et le grenier dans le transport (transport.js), `TISSUS_PASSIFS` (parametres.js), étape `tissusPassifs` (regles.js), modele.md |
+| 6504be4 | J3-04, un essai ajouté **après** le code : le transport lit la capacité doublée du grenier. Écart de méthode : la mutation qui retire le facteur de la ligne du transport n'était prise par aucun essai ; vu échouer sur elle, dans la copie jetable |
+
+### 10.2 J3-03 : le changement de type payé au chantier
+
+Fait. Une demande pose `typeCible`[i] (Uint8, 255 : aucune). Le manque max(0 ; SC[c][k]·m − mtEcart[k]) entre dans le
+besoin du chantier (appétit dk/τM dans le transport) ; `changerTypes`, à l'étape du tissu après `ajusterTissu`, paie d'un
+bloc (loi du minimum) ou ne prend rien ; l'excédent va à la réserve (compte `recycle`) ; un kyste ne paie ni ne rend.
+Décision 70 (b) : sous un allèle, le surcoût s'ajoute à l'ordinaire de l'organisme, et `changerComposition` retire
+Δcomposition·m de chaque écart (mt inchangé).
+
+- Essais : `nice -n 19 node --test tests/changement-type.test.mjs` : 11 sur 11. Les six points du cahier, égalités à
+  1e-12, aux K = 2 et K = 3 ; le point 6 (matière exacte par k à chaque tic) sur une bande nourrie avec un cœur, sans
+  périssable (les organes viennent, mt = comp(type)·m), puis sous périssable (matière et mt seulement, § 10.6, point 1).
+- Le point 4 dit « l'attente est visible (champ 37, bit 7) » : `typeEnAttente(monde, i)` la donne ; le bit 7 du champ
+  37 est écrit par J3-19, au lot C2 (décision 70 c).
+- Mutations, une à la fois dans une copie jetable de 91a7153, toutes prises : paiement partiel (6 échecs : points 4,
+  4 à K = 3, 5, 5 à deux nutriments, 6, 6 sous périssable) ; excédent perdu au lieu d'aller à la réserve (1 : point 2) ;
+  `changerComposition` sans l'écart (2 : points 3 et 5) ; le kyste paie (1) ; pas d'appétit de type dans le transport
+  (1 : point 6) ; `changerTypes` non appelé (1 : point 6) ; la demande servie n'est pas effacée (2 : points 1 et 2).
+
+### 10.3 J3-04 : les tissus passifs
+
+Fait. Rien avant l'acte II ni à K = 1 (les parties du J1 et du J2 ne changent pas : la suite complète le dit, § 10.7).
+
+- Contact (contact.js, `compterContacts`, aux tics ≡ 1) : une cellule au contact d'une souche étrangère avance `stress`
+  de 10 et remet `sansContact` à 0 ; une autre fait l'inverse ; Uint16 saturés.
+- Bloc 1/s (tissu.js, `tissusPassifs`, étape après les intentions, tics ≡ 9) : `grenierT` avance de 10 si l'usage est
+  sous use0, sinon revient à 0 ; indicateurs q (stress/180, grenierT/600, max(|Qm[S]|/0,1 ; D/25) sur les arêtes vers
+  les voisines de l'organisme) ; entrée si q ≥ 1 (q > 1 pour la gaine : une arête passe le seuil) et
+  Q = 0,65·moyenne + 0,35·min ≥ 0,5 (décision 11) ; retour par la condition propre ; les demandes sont servies au
+  passage par `changerTypes` quand elles peuvent l'être.
+- Le grenier double Rc (`capaciteReserve` ; dans le transport, le facteur du Lobe gras s'y multiplie).
+- Essais : `nice -n 19 node --test tests/tissus-passifs.test.mjs` : 8 sur 8.
+  - Point 1 : stress = 170 au contact du tic 161, 180 à celui du tic 171 ; la demande de cuirasse est posée au passage du
+    tic 179, aucune avant ; le front devient cuirasse une fois le P payé (mt[P] = m).
+  - Point 2 : la rivale morte, le retour vient au premier passage qui suit 300 tics sans contact (calculé dans l'essai
+    depuis le tic de séparation), et chaque cellule rend m P à la réserve au passage même (1e-12).
+  - Point 3 : grenier au passage du tic 599, les 8 cellules au passage même ; capacité de réserve × 2 ; retour au
+    passage du tic 609 quand l'usage passe 0,1 ; la distance lue au passage (seule la cellule à 6 cases du gisement
+    bascule) ; le transport lit la capacité doublée.
+  - Point 4 : une plaque 3 × 3 dont les arêtes sont tenues à D = 30 devient gaine au passage du tic 9.
+  - Point 5 : une avancée seule au contact (stress ≥ 180), entre trois voisines sans contact, ne devient jamais cuirasse
+    en 400 tics.
+  - Point 6 : une cellule organe au front reste organe, sans demande, 600 tics ; ses voisines du front deviennent
+    cuirasse.
+  - Matière exacte par k à chaque tic de chaque scène (1e-12).
+- Mutations, une à la fois dans une copie jetable de d72a641 (script muts-j304.sh, 6 s sous charge), toutes prises
+  sauf une : sans inhibition (1 : point 5) ; stress compté sans contact (3) ; capacité non doublée (1) ; transport sans
+  le grenier (1, l'essai de 6504be4) ; distance ignorée (1) ; cuirasse sans priorité sur la gaine (2 : points 1 et 6) ;
+  organe éligible (1 : point 6) ; retour à 290 tics (1 : point 2) ; grenier à grenierT > 600 (1 : point 3) ;
+  `changerTypes` non appelé au passage (4). Survit : le seuil de Q abaissé à 0,2 (les scènes donnent Q = 0 ou 1 ; le
+  seuil se règle par décision sur les mesures du § 10.5).
+
+### 10.4 Divergences de la partie 1 touchées, et leurs essais
+
+Relevées par `grep -n "Divergence\|D-[0-9]" SPEC.md` (§ [P1 § 7]) et les commandes ci-dessous :
+
+- **D-1** (ordinaire [1,5 ; 0]) : le surcoût de l'organe (0,5 P) et de la cuirasse (1 P) est tout le P du tissu ; le
+  rendu de 1 P par unité au retour en dépend. `grep -l "composition" tests/changement-type.test.mjs
+  tests/tissus-passifs.test.mjs tests/tissu-types.test.mjs` : les trois.
+- **D-2** (`typeTissu` à côté de `tissu`) : `grep -l "typeTissu\|typeCible" tests/*.mjs` : changement-type, etat,
+  jumelle, tissu-types, tissus-passifs.
+- **D-3** (périssable par cellule, `perteCellule`) : le blocage du § 10.6, point 1, en vient ; essayé par
+  tests/changement-type.test.mjs (point 6 sous périssable) et tests/perissable-p.test.mjs (`grep -l "perteCellule\|perissable" tests/*.mjs`).
+
+### 10.5 Mesures (sous charge)
+
+| Quoi | Valeur | Commande |
+|---|---|---|
+| J3-03, essais | 11 sur 11 | `nice -n 19 node --test tests/changement-type.test.mjs` |
+| J3-04, essais | 8 sur 8 | `nice -n 19 node --test tests/tissus-passifs.test.mjs` |
+| Blocage du périssable (bande de 8 cellules avec cœur, demande d'organe au tic 10) | sans périssable : premier organe au tic 134, tous au tic 142 ; avec perte[P] = 0,0174 : aucun en 3 000 tics, chantier / manque de la cellule 3 au tic 1 000 = 0,998267 (près de 1 − 0,0174 × 0,1 = 0,99826) ; rejoué à 6504be4, mêmes valeurs | `nice -n 19 node blocage.mjs /home/user/plasmode-j3` (scratchpad) |
+| Variante B (besoin de type divisé par 1 − perte·dt), dans une copie jetable | organes aux tics 150 à 161 (marge 1e-9), 150 à 162 (sans marge) | blocage2.mjs sur la copie jetable |
+| Front mince du point 1 | demande au tic 179, les 6 cuirasses au tic 310 (131 tics pour payer 1 P par unité) | mesures-j304.mjs (scratchpad), partie (a) |
+| Front épais (6 cellules au contact, corps de 1, 2, 3, 5 colonnes) | Q = 1 pour 1 colonne (6 cuirasses) ; Q de 0,217 (coins) à 0,260 pour 2, 3 et 5 colonnes : aucune cuirasse | mesures-j304.mjs, partie (b) |
+| Bande nourrie sans montage (8 cellules sur gisements, un cœur) | première gaine au tic 39, 8 gaines sur 8 au tic 300, D max 424,5, usage min 0,349 | mesures-j304.mjs, partie (c) |
+| Bande nourrie sur gisement, usage | de 0,003 à 0,45 selon le pouls ; jamais 600 tics sous 0,05 | grenier.mjs (scratchpad) |
+| Bande hors gisement, à côté d'un gisement, usage | 0,004 à 0,18 ; les cellules maigrissent (8 → 5 vivantes au tic 809) | grenier2.mjs (scratchpad) |
+| Suite complète | 1 596 essais, 1 590 réussis, 6 échecs (la dette nommée), 760 s, 36 min de temps processeur | `nice -n 19 npm test` |
+
+### 10.6 Écarts, et ce qui va au directeur
+
+1. **Le périssable bloque tout paiement de P (J3-03, et la cuirasse de J3-04).** Le transport plafonne le chantier au
+   besoin, puis `perirHorsTissu` l'entame avant `changerTypes` : chantier / manque = 0,998267, aucun organe
+   en 3 000 tics sous perte[P] = 0,0174 (§ 10.5). Les essais de J3-03 (point 6) et de J3-04 jouent sans périssable ;
+   sous lui, seule la matière est jugée. **Proposition B** : la part de type du besoin divisée par (1 − perte·dt) de la
+   cellule (`perteCellule`) ; mesurée dans une copie jetable avec la perte de l'organisme : organes aux tics 150 à 162.
+   Non commise : règle neuve, au directeur.
+2. **Point 1 de J3-04 lu sur la demande.** « Devient cuirasse au premier passage 1/s qui suit 180 tics de contact » :
+   la demande est posée au tic 179, au tic près ; le type vient quand le chantier a 1 P par unité (tic 310 dans la
+   scène). Proposition : garder la règle de J3-03 (tout type payé au chantier) et lire le seuil « au tic près » sur la
+   demande. L'autre voie (la cuirasse payée sur la réserve au passage) est une règle neuve.
+3. **`sceneContact` n'est pas à K = 2.** Elle est à K = 1, acte I, avec un front de 5 cellules (y de 8 à 12) et des
+   Appels. Les essais jouent sur des scènes dessinées closes de murs (front de 6 cellules, rivale de souche 3 sans
+   décision, morsure coupée pendant l'essai). Proposition : garder ces scènes ; une option K de `sceneContact` changerait
+   une scène du J2 (décision).
+4. **Décision 11 (Q ≥ 0,5), mesurée.** Un front droit d'un corps épais a Q = 0,65·0,4 + 0,35·0 = 0,26 (0,217 aux coins) :
+   il ne devient jamais cuirasse ; seul un front d'une cellule d'épaisseur (Q = 1) bascule. Une cellule seule a Q = 0
+   à tout seuil. Proposition : seuil 0,2 (tout front droit ou en coin bascule, la cellule seule non) ; ou garder 0,5 si
+   la cuirasse doit rester aux corps minces. La mutation « seuil 0,2 » survit aux essais : le choix est libre entre 0
+   et 1 pour eux.
+5. **La gaine vient partout.** D > 25 est passé par toute veine d'un petit corps nourri (D max 424,5 ; 8 gaines sur 8 au
+   tic 300). Proposition : un seuil relatif au calibre (par exemple D > Dmax/4) ou |Qm| seul ; mesure à refaire sur les
+   lieux de l'acte II.
+6. **Le grenier ne vient pas sans montage.** Un tissu d'usage sous use0 a une biomasse visée nulle (tissu.js) : hors
+   gisement, il maigrit et meurt ; sur gisement, l'absorption et le pouls portent l'usage au-dessus de 0,05. L'essai du
+   point 3 tient l'usage à 0,02 et la bande sans veine (étapes d'essai, comme la veine tenue de `sceneContact`).
+   Proposition : lire le grenier sur l'usage hors absorption, ou sur un usage plus haut (useH), à mesurer.
+7. **Choix (au directeur)** : le stress compte un contact continu et revient à 0 au premier pas sans contact ;
+   `grenierT` avance de 10 à chaque passage 1/s (l'usage lu une fois par seconde) ; « plus aucune arête au seuil pendant
+   1 s » est lu à un passage ; |Qm| est celui du S ; priorité cuirasse, gaine, grenier, et une gaine ou un grenier peut
+   passer à un tissu de rang plus haut ; une demande en cours n'est jamais remplacée (la vocation l'emporte, et une
+   cellule organe, blindée ou kyste n'entre jamais) ; les demandes gratuites sont servies au passage même ; le facteur
+   du grenier se multiplie à celui du Lobe gras ; la paroi 2 de la cuirasse est laissée à la partie 2.
+8. **Pas fait** : l'événement d'attente de type (code 38 après plus de 20 pouls) demande un champ non déclaré au § 5.2 ;
+   au directeur, avec J3-19 au lot C2.
+
+### 10.7 Vérifications finales (à 6504be4, puis le commit de ce rapport)
+
+- `nice -n 19 npm test` : `# tests 1596`, `# pass 1590`, `# fail 6` (760 s sous charge). Les six sont la dette nommée :
+  coupe de tronc contournée et vraie boucle, exploration clairsemée, les deux famines du tiers lointain, « trésor : à
+  deux nutriments … base de non-régression prise à 05807ab ». Aucun essai d'allocation R2 n'a échoué. Non rejoués seuls :
+  ce sont les mêmes titres qu'au § 9.
+- `nice -n 19 npm run verifier` : « vérification : 189 fichiers, syntaxe correcte », code 0.
+- `node tools/verif-j3.mjs --taches` : rouge, code 1. Violation : « contre-épreuve tardive » de T2 (7ece9fa après
+  3b74829), déjà là avant C1b. En attente : P0-2 et C1-4, C1-5 (la contre-épreuve de cette seconde partie). Le hash de la
+  contre-épreuve de T4 (120f7ac) est reporté au registre.
+- Copie jetable des mutations : /home/user/c1b-essai (worktree détaché), sans effet sur j3.
