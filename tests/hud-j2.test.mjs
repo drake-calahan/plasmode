@@ -8,11 +8,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   disposition, bandeau, feuilleDe, marqueurMenace, panneauPouls, boutonsCoin, piocheModele, carteFinActeModele, STYLE, cartesPioche,
+  ZONE_PRENDRE, ETAGE,
 } from '../src/interface/hud.js';
+import { nomCarte, reversCarte } from '../src/interface/textes/acte1.js';
+import { LEXIQUE } from '../src/interface/textes/lexique.js';
+import { ALLELES } from '../src/logique/evolution/alleles.js';
 import { creerLecteur, coderStructure, coderEtat, TYPES_STRUCTURE, GENRES_INTENTION, GENRES_ANNONCE, CAUSES_JETON, VIDE } from '../src/interface/lecteur-trame.js';
 import { relever, decrireManques } from './aides/lexique.mjs';
 import { trameEveil, segment } from './aides/eveil-trame.mjs';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { creerPartie, avancerPartie, prendreTrame, rendreTrame } from '../src/jeu/partie.js';
 
 const TOUTES = ['appel', 'cran', 'poussee', 'rendre', 'coupe', 'morsure', 'traiter', 'curiosite', 'garde'];
@@ -44,6 +48,7 @@ function vue(o = {}) {
       epinglesJetons: o.jetonsJ2 ?? [[3, 1, 0]],
       pioche: [o.pioche ?? [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, -1, -1]],
       profilFin: [o.profil ?? [0, 0, 0, 0, 0, 0]],
+      apercusCartes: [o.apercus ?? [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]],
     },
   }));
 }
@@ -171,7 +176,10 @@ test('I3 : l\'écran de la pioche — « Choisis une règle », le profil des ma
   const m = piocheModele(vue({ pioche: P, profil: [0.3, 0.1, 0.2, 0.25, 0.1, 0.05] }), d, { focus: -1 });
   assert.equal(m.titre, 'Choisis une règle');
   assert.deepEqual(m.profil, ['Réseau 30 %', 'Prédation 10 %', 'Alliance 20 %', 'Exploration 25 %', 'Sobriété 10 %', 'Apprentissage 5 %']);
-  assert.deepEqual(m.cartes.map(c => c.nom), ['Plasticité · Tranchante', 'Rythme · Fidèle', 'Largeur · Tachycarde']);
+  // (décision 92 d, lot d92) les noms suivent le lot des allèles (alleles.js, ALLELES) : l'allèle k d'un locus est le k-e
+  // de ce locus. Forme d'avant (fausse : l'allèle pris au rang k de toute la famille Allèles du lexique) :
+  //   assert.deepEqual(m.cartes.map(c => c.nom), ['Plasticité · Tranchante', 'Rythme · Fidèle', 'Largeur · Tachycarde']);
+  assert.deepEqual(m.cartes.map(c => c.nom), ['Plasticité · Fidèle', 'Rythme · Tachycarde', 'Largeur · Éclaireuse']);
   assert.deepEqual(m.cartes.map(c => c.fantome), [true, true, true], '[Fantôme 10 pouls] sur Plasticité, Rythme et Largeur');
   assert.deepEqual(m.cartes.map(c => [c.x, c.y, c.l, c.h]), cartesPioche(d, 3, 0).map(c => [c.x, c.y, c.l, c.h]));
   assert.equal(m.prendre.actif, false);
@@ -187,10 +195,82 @@ test('I3 : la carte « Fin de l\'acte I » — sort d\'Azur, profil des marques,
   assert.equal(c.titre, 'Fin de l\'acte I');
   assert.ok(c.lignes.includes('Azur épargnée'));
   assert.ok(c.lignes.some(l => l.includes('Réseau 30 %')));
-  assert.ok(c.lignes.some(l => l.includes('Plasticité · Tranchante') && l.includes('80 S au trésor de Carmin')));
+  // (décision 92 d, lot d92) l'allèle 2 de Plasticité est Fidèle, et son revers est écrit sous la ligne d'attente. Forme
+  // d'avant (nom faux, pas de revers) :
+  //   assert.ok(c.lignes.some(l => l.includes('Plasticité · Tranchante') && l.includes('80 S au trésor de Carmin')));
+  assert.ok(c.lignes.some(l => l.includes('Plasticité · Fidèle') && l.includes('80 S au trésor de Carmin')));
+  assert.ok(c.lignes.includes(reversCarte(0, 2)), 'le revers de l\'allèle en attente');
+  assert.equal(carteFinActeModele({ sort: 'eteinte', profil: [0, 0, 0, 0, 0, 0] }).lignes[0], 'Azur éteinte');
   assert.equal(c.bouton.nom, 'rejouerActe');
   assert.ok(carteFinActeModele({ sort: 'devoree', profil: [0, 0, 0, 0, 0, 0] }).lignes.includes('Azur dévorée'));
   garder(c.lignes.filter(l => !l.includes('acte I')));
+});
+
+test('décision 92 (d) : le nom de chaque carte suit le lot des allèles, et chaque allèle du lot a son revers écrit', () => {
+  const revers = new Set();
+  for (const a of ALLELES) {
+    assert.equal(nomCarte(a.locus, a.allele), `${LEXIQUE.Locus[a.locus]} · ${a.nom}`, `(${a.locus}, ${a.allele})`);
+    const r = reversCarte(a.locus, a.allele);
+    assert.ok(typeof r === 'string' && r.length > 20, `revers de ${a.nom} : ${r}`);
+    revers.add(r); garder(r);
+  }
+  assert.equal(revers.size, ALLELES.length, 'un revers par allèle');
+});
+
+test('décision 92 (d), § 5.6 : chaque carte — nom, revers, aperçu analytique, chiffres d\'arène à 5, 10 et 15 min contre le sauvage, planche A/B ; toucher l\'ouvre en grand', () => {
+  const chiffres = JSON.parse(readFileSync(new URL('../assets/pioche/chiffres.json', import.meta.url), 'utf8'));
+  // (locus, allèle) : (0, 1) Maillée, (1, 2) Bradycarde, (2, 3) Éclaireuse, (4, 1) Fermentation
+  const P = [1, 4, 0, 1, 0, 1, 2, 0, 2, 3, 0, 4, 1, 0, 0, 0, 0, -1, -1, -1];
+  // aperçus (apercus-cartes.js) : parts d'arêtes en hausse et en baisse ; Surplus et −Entretien prédits ; cellules de bord
+  // gagnées et perdues ; écarts d'entretien et d'extraction par pouls
+  const apercus = [0.25, 0.1, 1.54, -3.2, 4, 2, -0.12, -0.6, 0, 0, 0, 0];
+  for (const [forme, L, H] of [['paysage', 823, 707], ['portrait', 369, 905]]) {
+    const d = disposition(L, H, { j2: true });
+    const m = piocheModele(vue({ pioche: P, apercus }), d, { focus: -1 }, chiffres);
+    assert.deepEqual(m.cartes.map(c => c.nom).slice(0, 2), ['Plasticité · Maillée', 'Rythme · Bradycarde'], forme);
+    for (const c of m.cartes) {
+      const [locus, allele] = [P[2 + 3 * c.k], P[3 + 3 * c.k]];
+      assert.equal(c.revers, reversCarte(locus, allele), `${forme} : revers de la carte ${c.k}`);
+      // la planche : le sauvage (A) et l'allèle (B) de l'arène, au même instant ; A montrée d'abord
+      assert.deepEqual(c.planche, { a: `assets/pioche/${locus}-${allele}-A.png`, b: `assets/pioche/${locus}-${allele}-B.png`, montree: 'A',
+        legendes: ['A · sauvage', `B · ${ALLELES.find(x => x.locus === locus && x.allele === allele).nom}`] }, `${forme} : planche ${c.k}`);
+      for (const f of [c.planche.a, c.planche.b]) assert.ok(existsSync(new URL(`../${f}`, import.meta.url)), f);
+      // la vignette de la planche tient dans la carte, sous ses textes
+      assert.ok(c.vignette >= 64 && c.vignette <= c.l - 24, `${forme} : vignette de ${c.vignette} px dans une carte de ${c.l}`);
+    }
+    assert.deepEqual(m.cartes.map(c => c.fantome), m.cartes.map(c => [0, 1, 2].includes(P[2 + 3 * c.k])), '[Fantôme 10 pouls] sur Plasticité, Rythme et Largeur seulement');
+    assert.equal(m.grande, null, 'aucune carte en grand avant le toucher');
+  }
+  const d = disposition(823, 707, { j2: true });
+  const m = piocheModele(vue({ pioche: P, apercus }), d, { focus: -1, defilement: 0 }, chiffres);
+  assert.deepEqual(m.cartes.map(c => c.apercu), [
+    'arêtes : 25 % en hausse, 10 % en baisse',
+    'surplus + 1,5 S/pouls · entretien 3,2 S/pouls',
+    'bord : 4 cellules gagnées, 2 perdues',
+    'entretien − 0,1 S/pouls · extraction − 0,6 S/pouls',
+  ]);
+  // les chiffres d'arène (assets/pioche/chiffres.json : allèle moins sauvage, moyenne des graines 1 à 20) de Maillée
+  assert.deepEqual(m.cartes[0].chiffres, { entetes: ['', '5 min', '10 min', '15 min'], lignes: [
+    ['cellules', '− 18', '− 62', '+ 63'], ['S du corps', '− 77', '− 106', '− 152'], ['S aux flocons', '+ 42', '+ 76', '− 496']] });
+  assert.equal(piocheModele(vue({ pioche: P, apercus }), d, { focus: -1 }).cartes[0].chiffres, null, 'sans table : pas de chiffres');
+  // planche B : la carte montre l'allèle
+  assert.ok(piocheModele(vue({ pioche: P }), d, { focus: -1, planche: 'B' }, chiffres).cartes.every(c => c.planche.montree === 'B'));
+  // en grand : la carte au focus, au-dessus de [Prendre], planche pleine largeur (les deux corps côte à côte), [Fermer]
+  for (const [forme, L, H] of [['paysage', 823, 707], ['portrait', 369, 905], ['souris', 1280, 720]]) {
+    const dd = disposition(L, H, { j2: true });
+    const g = piocheModele(vue({ pioche: P, apercus }), dd, { focus: 2, grande: true, planche: 'B' }, chiffres);
+    assert.equal(g.grande.k, 2, forme);
+    const r = g.grande.place;
+    assert.ok(r.x >= 0 && r.x + r.l <= L && r.y >= ETAGE && r.y + r.h <= H - ZONE_PRENDRE, `${forme} : ${JSON.stringify(r)}`);
+    assert.ok(r.l >= Math.min(L - 32, 2 * 190), `${forme} : pleine largeur (${r.l} px)`);
+    assert.ok(g.grande.cote >= 120 && 2 * g.grande.cote + 8 <= r.l - 24, `${forme} : deux planches de ${g.grande.cote} px côte à côte`);
+    assert.equal(g.grande.carte.revers, reversCarte(2, 3), forme);
+    assert.equal(g.grande.carte.nom, 'Largeur · Éclaireuse');
+    assert.equal(g.fermer, 'Fermer');
+    assert.equal(g.prendre.actif, true, '[Prendre] choisit la carte ouverte');
+    garder(g.grande.carte.chiffres.lignes.flat(), g.grande.carte.planche.legendes);
+  }
+  garder(m.cartes.map(c => [c.revers, c.apercu, c.planche.legendes]).flat(2), m.cartes[0].chiffres.entetes, m.cartes[0].chiffres.lignes.flat());
 });
 
 // la vue d'un lieu joué sans commande jusqu'au tic `tic` (graine 1), par sa vraie trame

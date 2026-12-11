@@ -132,3 +132,11 @@ Charognard donne exactement le sauvage sur les 20 graines (comme au premier pass
 hypothèse à vérifier : son effet (la richesse des détritus) ne s'exerce pas sur cette place pendant ces parties. Chiffres du joueur scripté, à rejouer avec
 l'expert du lot L ; aucun seuil n'est recalé.
 
+
+## Chiffres et planches de l'arène de l'expert (décision 92 d, lot d92)
+
+assets/pioche/chiffres.json et les 22 planches sont refaits par `tools/pioche-cartes.mjs` sur l'arène de J2-27 avec
+l'expert (place de référence, objectif ouvrage, 9 000 tics, graines 1 à 20 ; run GitHub Actions 48710017245, relevés
+docs/v2/j2/batteries/d92-J2-27-run48710017245.jsonl, 0,76 heure-cœur) : les tables (c) et les planches ci-dessus, tirées
+du joueur scripté, sont remplacées, et la clé `critere900` (décision 47, joueur scripté) n'est plus dans la table : son
+jugement reste écrit plus haut, dans ce document. Rapport : docs/v2/j2/lot-d92.md.

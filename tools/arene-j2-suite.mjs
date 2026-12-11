@@ -163,9 +163,9 @@ function ligneDe(b, { P, ticGagne, temps }, fin) {
   };
 }
 
-const NOTIONS_OUVRAGE = ['appel', 'visee', 'cran', 'poussee', 'rendre'];        // § 4.8 : appel, cran, poussee, rendre
+export const NOTIONS_OUVRAGE = ['appel', 'visee', 'cran', 'poussee', 'rendre'];        // § 4.8 : appel, cran, poussee, rendre
 const NOTIONS_CADRAN = ['appel', 'visee', 'poussee', 'rendre'];                // J2-16 : appel, poussee, rendre (cran forcé)
-const SOURCE_OUVRAGE = { scene: 'reference', objectif: 'ouvrage' };
+export const SOURCE_OUVRAGE = { scene: 'reference', objectif: 'ouvrage' };
 
 // ------------------------------------------------------------------------------------------------ J2-34, J2-26, J2-07
 
@@ -489,8 +489,8 @@ function partie25(b, d) {
 /** Le lot de la première pioche (11 allèles), dans l'ordre de alleles.js ; le sauvage en tête des variantes. */
 export const LOT_PIOCHE = Object.freeze(ALLELES.filter(a => a.allele > 0).map(a => Object.freeze({ nom: a.nom, locus: a.locus, allele: a.allele })));
 const nomVariante = a => a.nom.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]/g, '').replace(/^./, c => c.toLowerCase());
-const VARIANTES_27 = Object.freeze(['sauvage', ...LOT_PIOCHE.map(nomVariante)]);
-const porte27 = v => {
+export const VARIANTES_27 = Object.freeze(['sauvage', ...LOT_PIOCHE.map(nomVariante)]);
+export const porte27 = v => {
   if (v === 'sauvage') return undefined;
   const a = LOT_PIOCHE[VARIANTES_27.indexOf(v) - 1], g = new Array(LOCUS).fill(0); g[a.locus] = a.allele;
   return { genome: g };

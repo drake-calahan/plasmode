@@ -34,7 +34,10 @@ function hache(a, b) { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul
 export default async (a) => {
   const ici = new URL(await a.eval('location.href'));
   const doigt = ici.searchParams.has('doigt'), profil = ici.searchParams.get('forme') || (doigt ? 'paysage' : 'souris');
-  const captures = ici.searchParams.get('captures') !== '0', BRUIT = Number(ici.searchParams.get('bruit') ?? 12);
+  // (décision 92 d) &captures=d92 : les seules captures du lot d92 (la pioche, une carte ouverte en grand sur sa planche B,
+  // la carte « Fin de l'acte I »), aux trois profils, sous docs/v2/j2/captures/d92-<quoi>-<profil>.png
+  const d92 = ici.searchParams.get('captures') === 'd92';
+  const captures = ici.searchParams.get('captures') !== '0' && !d92, BRUIT = Number(ici.searchParams.get('bruit') ?? 12);
   // une lecture qui ne revient pas en 90 s est une erreur (la page ne répond plus) : le robot le dit au lieu d'attendre
   const lire = async expr => {
     let minuterie;
@@ -65,7 +68,7 @@ export default async (a) => {
     catch (e) { if (/ne répond plus/.test(e.message)) await profilBloque(); throw e; }
     finally { clearTimeout(minuterie); }
   };
-  const rapport = { profil, lieux: {}, gestes: { joues: 0, journalises: 0, manques: [] }, erreurs: [], captures: [], souris: null, coupeDroite: null, fini: false };
+  const rapport = { profil, lieux: {}, gestes: { joues: 0, journalises: 0, manques: [] }, erreurs: [], captures: [], souris: null, coupeDroite: null, pioche: null, fini: false };
   let essai = 1, nPoint = 0;
   // le fil de l'essai, sur la sortie d'erreur (un passage au conteneur dure des dizaines de minutes)
   const t0 = Date.now(), trace = m => console.error(`${((Date.now() - t0) / 1000).toFixed(0)} s ${profil} ${m}`);
@@ -124,6 +127,15 @@ export default async (a) => {
     const nom = `c2-${numero}-${lieu}-${profil}.png`;
     writeFileSync(path.join(DOSSIER, nom), Buffer.from(r.result.data, 'base64'));
     rapport.captures.push({ nom, quoi, tic: (await lire('window.__v2.info().tic')) });
+  }
+  async function captureD92(quoi, texte) {
+    if (!d92) return;
+    mkdirSync(DOSSIER, { recursive: true });
+    await attendre(800);
+    const r = await a.send('Page.captureScreenshot', { format: 'png' });
+    const nom = `d92-${quoi}-${profil}.png`;
+    writeFileSync(path.join(DOSSIER, nom), Buffer.from(r.result.data, 'base64'));
+    rapport.captures.push({ nom, quoi: texte, tic: (await lire('window.__v2.info().tic')) });
   }
   const pris = new Set();
   const veut = (n, profils) => captures && !pris.has(n) && profils.includes(profil);
@@ -269,7 +281,11 @@ export default async (a) => {
       }
       case 'pioche': {
         if (veut(profil === 'portrait' ? 10 : 9, ['paysage', 'portrait'])) { const n = profil === 'portrait' ? 10 : 9; await capture(n, lieu, 'écran de la pioche'); pris.add(n); }
+        await captureD92('pioche', 'écran de la pioche, cartes fermées (planche A)');
         ok = await appuyer(`button.cartePioche[data-k="${c.carte}"]`);
+        // (décision 92 d) la carte touchée s'ouvre en grand ; la capture du lot d92 la montre sur sa planche B
+        if (ok && d92) { await appuyer('[data-role=planche-grande]'); await captureD92('carte-b', `carte ${c.carte} ouverte en grand, planche B`); }
+        if (ok) rapport.pioche = { carte: c.carte, grande: !!(await controle())?.pioche?.grande };
         if (ok) ok = await appuyer('button[data-nom=prendre]');
         break;
       }
@@ -378,6 +394,7 @@ export default async (a) => {
     if (C.carte === 'acte') {
       rapport.lieux.lampe.issue = 'gagne';
       if (veut(11, ['paysage'])) { await capture(11, 'lampe', 'carte « Fin de l\'acte I »'); pris.add(11); }
+      await captureD92('fin', 'carte « Fin de l\'acte I »');
       rapport.fini = true; break;
     }
     if (profil === 'souris' && rapport.souris === null) rapport.souris = await vueSouris();

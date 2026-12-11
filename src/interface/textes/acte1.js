@@ -52,6 +52,26 @@ export const nomSouche = code => LEXIQUE['Rivales et souches'][(code | 0) - 2] ?
 /** « d'Azur », « de Carmin ». */
 export const deSouche = nom => (/^[AEIOUÉÈÊÂÎÔÛaeiouéèêâîôû]/.test(nom) ? `d'${nom}` : `de ${nom}`);
 
+// ---------------------------------------------------------------- l'aide des gestes (§ 6.1 ; décision 92 c)
+
+/**
+ * L'aide des gestes de l'acte I, voix de l'instinct : les gestes du § 6.1 et les deux règles que la décision 92 (c)
+ * confirme : le toucher sur le sol d'un gisement révélé, au bord du corps (ou sur une cellule du corps qui en porte un),
+ * donne l'Appel quand seules tes structures sont candidates (2c96fc3) ; l'appui long (500 ms) ouvre la feuille de toute
+ * structure du joueur (variante B, 851804e). Le jeu n'a pas encore d'écran d'aide où la montrer (rapport du lot d92).
+ */
+export const AIDE_GESTES = gele({
+  appel: 'Glisse depuis ton corps et relâche ailleurs que sur une rivale : un Appel. Toucher le sol libre ou une tache appelle aussi.',
+  appelFlocon: 'Un flocon que tu sens, sous ton corps ou à son bord : touche-le, c\'est un Appel, même sur un de tes chemins.',
+  feuille: 'Appui long sur une de tes structures : sa feuille, même sur un flocon. Hors des flocons, un toucher l\'ouvre aussi.',
+  morsure: 'Le même glisser, relâché sur une rivale : une Morsure.',
+  lame: `La Lame armée, traverse une veine et relâche : une coupe, puis [${bouton('confirmer')}]. À la souris : glisser au bouton droit.`,
+  pouls: 'Le bouton Pouls ouvre les crans ; chacun montre son effet chiffré avant le choix.',
+  // (le bouton de la pioche garde son nom provisoire tant que la décision 49 n'est pas appliquée : rapport du lot d92)
+  pioche: 'Touche une carte pour l\'ouvrir en grand, puis son bouton pour la choisir.',
+  lire: 'Au doigt, l\'appui long lit ce qui est sous le doigt ; à la souris, le survol.',
+});
+
 // ---------------------------------------------------------------- le bandeau (§ 5.1)
 
 /** Le marqueur de menace : le scalpel annoncé, la Vigilance permanente, la lampe annoncée ou allumée. */
@@ -144,8 +164,62 @@ export const PIOCHE = gele({ titre: 'Choisis une règle' });
 /** Les catégories du profil des marques, dans l'ordre du champ 33 (s_c des 6 catégories de la campagne). */
 export const CATEGORIES_PROFIL = gele(['Réseau', 'Prédation', 'Alliance', 'Exploration', 'Sobriété', 'Apprentissage']);
 export const ligneProfil = (k, milliemes) => `${CATEGORIES_PROFIL[k]} ${Math.round(milliemes / 10)} %`;
-/** Le nom d'une carte : « Plasticité · Tranchante » (locus et allèle dans l'ordre des familles du lexique). */
-export const nomCarte = (locus, allele) => `${LEXIQUE.Locus[locus | 0] ?? LEXIQUE.Locus[0]} · ${LEXIQUE['Allèles'][allele | 0] ?? LEXIQUE['Allèles'][0]}`;
+// (décision 92 d, lot d92) Les allèles du lot de la première pioche par locus, pris dans la famille Allèles du lexique :
+// NOMS_ALLELES[locus][allèle] (l'allèle 0 est le sauvage). Le lot est celui d'evolution/alleles.js (ALLELES), que
+// textes-j2 et hud-j2 confrontent à cette table (l'écran ne lit pas la logique). Avant, nomCarte prenait le k-e terme de
+// toute la famille : (1, 1) s'écrivait « Rythme · Fidèle ».
+const AL = LEXIQUE['Allèles'];
+export const NOMS_ALLELES = gele({
+  0: gele([null, AL[0], AL[1], AL[2]]), 1: gele([null, AL[3], AL[4], AL[5]]), 2: gele([null, AL[6], AL[7], AL[8]]), 4: gele([null, AL[12], AL[14]]),
+});
+/** Le nom de l'allèle `allele` du locus `locus` dans le lot, ou null. */
+export const nomAllele = (locus, allele) => NOMS_ALLELES[locus | 0]?.[allele | 0] ?? null;
+/** Le nom d'une carte : « Plasticité · Tranchante » (le locus, puis l'allèle de ce locus). */
+export const nomCarte = (locus, allele) => {
+  const l = LEXIQUE.Locus[locus | 0] ?? LEXIQUE.Locus[0], a = nomAllele(locus, allele);
+  return a === null ? l : `${l} · ${a}`;
+};
+/**
+ * (décision 92 d) Le revers écrit de chaque carte : ce que l'allèle change, en mots et en chiffres (evolution/alleles.js :
+ * le sauvage a μ 1,25 et Qh 9, un battement de 60 tics, le front 0,5 + 2φ, 5 rayons, des blocs de 16 cellules, un
+ * entretien de 0,010 et une extraction de 0,3 ; 10 tics font une seconde).
+ */
+export const REVERS = gele({
+  '0-1': "Les veines ne s'épaississent qu'à fort débit, et sans à-coup : plus de chemins moyens, moins de troncs.",
+  '0-2': "Les veines s'épaississent à débit moyen, sans à-coup : des chemins plus égaux.",
+  '0-3': "Les veines s'épaississent dès un faible débit, et d'un coup : peu de troncs, très épais.",
+  '1-1': 'Le cœur bat toutes les 3 s au lieu de 6 ; sa pompe coûte deux fois plus.',
+  '1-2': 'Le cœur bat toutes les 12 s au lieu de 6 ; sa pompe coûte deux fois moins.',
+  '1-3': "Chaque battement dure de 4 à 8 s, au hasard ; l'entretien des veines coûte 15 % de plus.",
+  '2-1': "Le bord pousse en pointes étroites qui tiennent leur cap ; trois directions d'exploration au lieu de cinq.",
+  '2-2': 'Le bord pousse sur une bande plus large : le corps avance en nappe.',
+  '2-3': 'Le corps explore par blocs de 10 cellules au lieu de 16, au double du prix.',
+  '4-1': "L'entretien du tissu baisse de 15 % ; les flocons rendent 20 % de moins.",
+  '4-2': 'Les détritus rendent une fois et demie plus ; les flocons frais, 30 % de moins.',
+});
+/** Le revers de la carte (locus, allèle), ou null hors du lot. */
+export const reversCarte = (locus, allele) => REVERS[`${locus | 0}-${allele | 0}`] ?? null;
+/**
+ * (décision 92 d, § 3.10.14) L'aperçu analytique d'une carte, écrit d'après ses deux nombres (champ 30, apercusCartes ;
+ * apercus-cartes.js) : Plasticité, parts d'arêtes en hausse et en baisse ; Rythme, Surplus et −Entretien prédits par
+ * pouls ; Largeur, cellules de bord gagnées et perdues ; Métabolisme, écarts d'entretien et d'extraction par pouls.
+ */
+export function apercuCarte(locus, a0, a1) {
+  switch (locus | 0) {
+    case 0: return `arêtes : ${Math.round(100 * a0)} % en hausse, ${Math.round(100 * a1)} % en baisse`;
+    case 1: return `surplus ${ecart(a0)} S/pouls · entretien ${virgule(-a1)} S/pouls`;
+    case 2: return `bord : ${Math.round(a0)} cellules gagnées, ${Math.round(a1)} perdues`;
+    case 4: return `entretien ${ecart(a0)} S/pouls · extraction ${ecart(a1)} S/pouls`;
+    default: return '';
+  }
+}
+/** (décision 92 d) Les chiffres d'arène d'une carte : en-têtes (300, 600 et 900 s) et lignes (cellules, matière, nourriture). */
+export const CHIFFRES_CARTE = gele({
+  entetes: gele(['', '5 min', '10 min', '15 min']), temps: gele(['t300', 't600', 't900']),
+  lignes: gele([gele(['cellules', 'cellules']), gele(['matiere', 'S du corps']), gele(['nourriture', 'S aux flocons'])]),
+});
+/** (décision 92 d) Les légendes de la planche A/B : le sauvage, puis l'allèle. */
+export const legendesPlanche = (locus, allele) => gele(['A · sauvage', `B · ${nomAllele(locus, allele) ?? ''}`]);
 /** Les locus dont la carte porte le fantôme de 10 pouls : Plasticité, Rythme, Largeur. */
 export const LOCUS_FANTOME = gele([0, 1, 2]);
 export const attenteCarte = () => "En attente : s'exprimera au premier pouls de Carmin où le trésor atteint 80 S";

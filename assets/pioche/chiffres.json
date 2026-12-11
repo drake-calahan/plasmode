@@ -2,232 +2,207 @@
  "0": {
   "1": {
    "t300": {
-    "cellules": -67.80000000000001,
-    "matiere": -155.20018106219402,
-    "nourriture": 92.06945690214707
+    "cellules": -18.35,
+    "matiere": -76.997,
+    "nourriture": 41.524
    },
    "t600": {
-    "cellules": -11.799999999999955,
-    "matiere": -191.6113609440224,
-    "nourriture": -274.76794876416443
+    "cellules": -61.95,
+    "matiere": -106.054,
+    "nourriture": 75.541
    },
    "t900": {
-    "cellules": -39.5,
-    "matiere": -419.8537761696914,
-    "nourriture": -341.63092471071553
+    "cellules": 62.8,
+    "matiere": -151.906,
+    "nourriture": -495.619
    }
   },
   "2": {
    "t300": {
-    "cellules": -17.600000000000023,
-    "matiere": -47.752449327093245,
-    "nourriture": 15.005558896271395
+    "cellules": 11.35,
+    "matiere": 18.288,
+    "nourriture": -58.89
    },
    "t600": {
-    "cellules": 44.700000000000045,
-    "matiere": -45.46930770380027,
-    "nourriture": -153.75882302800346
+    "cellules": 50.4,
+    "matiere": 64.625,
+    "nourriture": -343.995
    },
    "t900": {
-    "cellules": 13.849999999999909,
-    "matiere": -175.17057624515394,
-    "nourriture": -169.2009742850198
+    "cellules": 65.75,
+    "matiere": -59.333,
+    "nourriture": -574.435
    }
   },
   "3": {
    "t300": {
-    "cellules": -53.5,
-    "matiere": -104.98529871579035,
-    "nourriture": 182.42422926956715
+    "cellules": -59.85,
+    "matiere": -137.924,
+    "nourriture": 224.099
    },
    "t600": {
-    "cellules": -182.89999999999986,
-    "matiere": -151.46159066474615,
-    "nourriture": 615.6566658262409
+    "cellules": -333.2,
+    "matiere": -690.708,
+    "nourriture": 1843.508
    },
    "t900": {
-    "cellules": -130.35000000000002,
-    "matiere": 167.49668475677208,
-    "nourriture": 760.3662613514717
+    "cellules": -489.4,
+    "matiere": -636.662,
+    "nourriture": 3748.875
    }
   }
  },
  "1": {
   "1": {
    "t300": {
-    "cellules": -7.350000000000023,
-    "matiere": -20.171838592704944,
-    "nourriture": 13.519410657156186
+    "cellules": 4.15,
+    "matiere": 18.443,
+    "nourriture": -47.664
    },
    "t600": {
-    "cellules": -20.09999999999991,
-    "matiere": -60.59697693496082,
-    "nourriture": 95.3901707244072
+    "cellules": 14.55,
+    "matiere": -7.428,
+    "nourriture": -127.632
    },
    "t900": {
-    "cellules": -21.600000000000023,
-    "matiere": -18.34121953824183,
-    "nourriture": 90.05657265693162
+    "cellules": -14.65,
+    "matiere": -50.099,
+    "nourriture": -77.901
    }
   },
   "2": {
    "t300": {
-    "cellules": 3.8999999999999773,
-    "matiere": 17.90456580958471,
-    "nourriture": -16.14197794505526
+    "cellules": -1.8,
+    "matiere": -9.914,
+    "nourriture": 25.249
    },
    "t600": {
-    "cellules": 17.950000000000045,
-    "matiere": 22.35454035657972,
-    "nourriture": -45.79932817661529
+    "cellules": 14.2,
+    "matiere": 3.778,
+    "nourriture": -9.251
    },
    "t900": {
-    "cellules": 0.7999999999999545,
-    "matiere": -3.5041170937456627,
-    "nourriture": -29.11623068135259
+    "cellules": -1.6,
+    "matiere": -20.761,
+    "nourriture": 78.309
    }
   },
   "3": {
    "t300": {
-    "cellules": -20.75,
-    "matiere": -41.09740505394325,
-    "nourriture": -3.506378555466654
+    "cellules": -13.95,
+    "matiere": -46.74,
+    "nourriture": 33.074
    },
    "t600": {
-    "cellules": -33.84999999999991,
-    "matiere": -99.05298913039837,
-    "nourriture": -31.175942413632583
+    "cellules": -63.55,
+    "matiere": -131.786,
+    "nourriture": 215.491
    },
    "t900": {
-    "cellules": -74.95000000000005,
-    "matiere": -113.97690423327799,
-    "nourriture": -33.48801104585209
+    "cellules": -47.5,
+    "matiere": -98.606,
+    "nourriture": 185.131
    }
   }
  },
  "2": {
   "1": {
    "t300": {
-    "cellules": -55.75,
-    "matiere": -110.52429423680178,
-    "nourriture": 230.1516240489109
+    "cellules": -49.4,
+    "matiere": -92.638,
+    "nourriture": 241.475
    },
    "t600": {
-    "cellules": 19.15000000000009,
-    "matiere": 43.33377447170574,
-    "nourriture": 140.11177544483962
+    "cellules": -7.3,
+    "matiere": -23.832,
+    "nourriture": 424.879
    },
    "t900": {
-    "cellules": 27.449999999999932,
-    "matiere": 52.60004215476738,
-    "nourriture": 23.88381301185018
+    "cellules": -9.15,
+    "matiere": 30.22,
+    "nourriture": 408.849
    }
   },
   "2": {
    "t300": {
-    "cellules": 13.300000000000011,
-    "matiere": -111.35137677152397,
-    "nourriture": 208.74887284591205
+    "cellules": -17.85,
+    "matiere": -100.328,
+    "nourriture": 99.627
    },
    "t600": {
-    "cellules": -87.44999999999993,
-    "matiere": -94.27039366759732,
-    "nourriture": 374.9980497051183
+    "cellules": -155.95,
+    "matiere": -302.384,
+    "nourriture": 861.719
    },
    "t900": {
-    "cellules": 15.949999999999932,
-    "matiere": 103.56653424754654,
-    "nourriture": 256.2108894079803
+    "cellules": -106.6,
+    "matiere": -124.188,
+    "nourriture": 1308.912
    }
   },
   "3": {
    "t300": {
-    "cellules": 16.149999999999977,
-    "matiere": 29.53613332268901,
-    "nourriture": -41.23938833741704
+    "cellules": -18.55,
+    "matiere": -50.416,
+    "nourriture": 58.511
    },
    "t600": {
-    "cellules": 267.8000000000002,
-    "matiere": 63.14702224110374,
-    "nourriture": -656.0785180802081
+    "cellules": -119.8,
+    "matiere": -218.054,
+    "nourriture": 306.236
    },
    "t900": {
-    "cellules": -169.70000000000005,
-    "matiere": -301.77693760212037,
-    "nourriture": -344.3342656519748
+    "cellules": -213.35,
+    "matiere": -289.779,
+    "nourriture": 585.39
    }
   }
  },
  "4": {
   "1": {
    "t300": {
-    "cellules": -62.60000000000002,
-    "matiere": -192.21261343758567,
-    "nourriture": 418.8395042212578
+    "cellules": -23.95,
+    "matiere": -61.401,
+    "nourriture": 152.637
    },
    "t600": {
-    "cellules": -77.09999999999991,
-    "matiere": -119.81985489345993,
-    "nourriture": 990.886502081441
+    "cellules": -14.9,
+    "matiere": -78.74,
+    "nourriture": 471.024
    },
    "t900": {
-    "cellules": 65.25,
-    "matiere": 225.33551115933483,
-    "nourriture": 817.0798157046275
-   },
-   "critere900": {
-    "decision": 47,
-    "commit": "8ea22e7",
-    "graines": 20,
-    "sansPaire": [],
-    "cellules": {
-     "gain": 0.07967519384577813,
-     "min": -0.11991199119911991,
-     "max": 0.24438573315719947
-    },
-    "matiere": {
-     "gain": 0.1966989365940682,
-     "min": 0.045828078559593984,
-     "max": 0.3920019113129688
-    },
-    "atteint": true,
-    "verdict": "atteint"
+    "cellules": -48,
+    "matiere": -30.688,
+    "nourriture": 862.366
    }
   },
   "2": {
    "t300": {
-    "cellules": 0,
-    "matiere": 0,
-    "nourriture": 0
+    "cellules": -56.75,
+    "matiere": -142.658,
+    "nourriture": 278.001
    },
    "t600": {
-    "cellules": 0,
-    "matiere": 0,
-    "nourriture": 0
+    "cellules": -138.8,
+    "matiere": -304.18,
+    "nourriture": 1135.108
    },
    "t900": {
-    "cellules": 0,
-    "matiere": 0,
-    "nourriture": 0
-   },
-   "critere900": {
-    "decision": 47,
-    "commit": "8ea22e7",
-    "graines": 20,
-    "sansPaire": [],
-    "cellules": {
-     "gain": 0,
-     "min": 0,
-     "max": 0
-    },
-    "matiere": {
-     "gain": 0,
-     "min": 0,
-     "max": 0
-    },
-    "atteint": false,
-    "verdict": "manqué"
+    "cellules": -161.2,
+    "matiere": -244.307,
+    "nourriture": 1955.027
    }
   }
+ },
+ "graines": [
+  1,
+  20
+ ],
+ "commande": "tools/arene.mjs --critere J2-27 --lieu reference --variante <v> --graines 1-20 (v : sauvage et les 11 allèles du lot ; GitHub Actions, branche essais/batteries-j2, run 48710017245) ; puis node tools/pioche-cartes.mjs table --releves docs/v2/j2/batteries/d92-J2-27-run48710017245.jsonl",
+ "releves": "docs/v2/j2/batteries/d92-J2-27-run48710017245.jsonl",
+ "planches": {
+  "graine": 1,
+  "tic": 3000,
+  "commande": "node tools/pioche-cartes.mjs planches --graine 1 --tic 3000"
  }
 }
