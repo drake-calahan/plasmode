@@ -7,7 +7,7 @@
 //                                                          tâche plan) que batteries/plan.json (partie 5 § 7.2) ; sinon code 1
 //   node tools/verif-j3.mjs --verdict <lieu> [relevés…]    la livraison d'un lieu par son outil (tools/verif-<lieu>.mjs
 //                                                          --verdict sur les relevés donnés, ou sur ceux du registre)
-//   node tools/verif-j3.mjs --taches [--final] [--base b63cc08]   J3-111 : l'historique de j3 contre docs/v2/j3/taches.md
+//   node tools/verif-j3.mjs --taches [--final] [--base b63cc08]   J3-111 : l'historique de j3 contre docs/v2/j3/taches.md (les violations de la table EXCEPTIONS_TACHES, décision 69 f, sont rendues à part, dans `excusees`)
 //   node tools/verif-j3.mjs --registre [--cahier <cahier du J3>]  le registre des critères contre la liste du cahier
 //   node tools/verif-j3.mjs --cahier <cahier du J3> --liste       la liste des critères du cahier (tests/donnees/…tsv)
 //   node tools/verif-j3.mjs --criteres-md                  réécrit docs/v2/j3/criteres.md depuis docs/v2/j3/criteres.json
@@ -278,6 +278,15 @@ export function lireTaches(texte) {
   return lignes;
 }
 
+/**
+ * Les exceptions de J3-111 (décision 69 f du J3) : (commit, règle, raison, décision). Seule y est la violation permanente
+ * 09a7fe2 de P0 : deux outils de diagnostic commis sans essai, avant la décision 62 (a). Une exception n'excuse que ce
+ * commit sous cette règle ; tout autre manquement reste relevé.
+ */
+export const EXCEPTIONS_TACHES = Object.freeze([
+  Object.freeze({ commit: '09a7fe2', regle: 'essais avant le code', raison: 'P0 : tools/repro-r2.mjs et tools/plafond-empreintes.mjs commis sans essai, avant la décision 62 (a) ; violation permanente de l\'historique', decision: '69 (f)' }),
+]);
+
 // un commit de code touche un fichier hors de docs/ ; ses essais sont sous tests/ ; le reste (src/, tools/, .github/,
 // essais/, fichiers de la racine) est son code
 const estCode = c => c.fichiers.some(f => !f.startsWith('docs/'));
@@ -293,9 +302,11 @@ const toucheCode = c => c.fichiers.some(f => !f.startsWith('docs/') && !f.starts
  *     commits ;
  *   - aucun commit de fusion.
  * Une tâche sans contre-épreuve et sans tâche suivante (ou sans commit sur j3 : essais sur une branche essais/**) est en
- * attente ; au contrôle final (`final`), une attente est un manquement. Rend { ok, violations, attentes }.
+ * attente ; au contrôle final (`final`), une attente est un manquement. Une violation inscrite dans la table
+ * d'exceptions (`exceptions`, EXCEPTIONS_TACHES par défaut : même commit, même règle) est excusée et rendue à part.
+ * Rend { ok, violations, attentes, excusees }.
  */
-export function verifierTaches(taches, commits, { final = false } = {}) {
+export function verifierTaches(taches, commits, { final = false, exceptions = EXCEPTIONS_TACHES } = {}) {
   const violations = [], attentes = [];
   const pos = h => (h ? commits.findIndex(c => c.hash.startsWith(h)) : -1);
   for (const c of commits) if (c.parents > 1) violations.push({ regle: 'fusion', commit: c.hash.slice(0, 7), detail: c.sujet });
@@ -328,8 +339,14 @@ export function verifierTaches(taches, commits, { final = false } = {}) {
     if (t.p1 >= 0 && pc <= t.p1) violations.push({ regle: 'contre-épreuve prématurée', tache: nom, detail: `contre-épreuve ${commits[pc].hash.slice(0, 7)} avant le dernier commit de ${nom} (${commits[t.p1].hash.slice(0, 7)})` });
     if (suivante && pc > suivante.p0) violations.push({ regle: 'contre-épreuve tardive', tache: nom, detail: `contre-épreuve ${commits[pc].hash.slice(0, 7)} après le premier commit de ${suivante.codes.join(', ')} (${commits[suivante.p0].hash.slice(0, 7)})` });
   });
-  const ok = violations.length === 0 && (!final || attentes.length === 0);
-  return { ok, violations, attentes };
+  // (décision 69 f du J3) les violations inscrites dans la table d'exceptions sont excusées, et dites telles
+  const excusees = [], relevees = [];
+  for (const v of violations) {
+    const e = v.commit && exceptions.find(x => x.commit === v.commit && x.regle === v.regle);
+    if (e) excusees.push({ ...v, raison: e.raison, decision: e.decision }); else relevees.push(v);
+  }
+  const ok = relevees.length === 0 && (!final || attentes.length === 0);
+  return { ok, violations: relevees, attentes, excusees };
 }
 
 // ------------------------------------------------------------------------ le registre des critères
