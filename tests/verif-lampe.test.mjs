@@ -95,7 +95,9 @@ test('places de F6, décision 68 (g) du J3 : la table des dérogations (lieu, gi
   // aucune autre place ne déroge : toute place de la boîte qui manque les distances est refusée, sauf (46, 64)
   const derogees = [];
   for (let x = 0; x < 114; x++) for (let y = 0; y < 114; y++) if (!V.placeValide([x, y]).tient && V.placeAdmise([x, y])) derogees.push([x, y]);
-  assert.deepEqual(derogees, [[46, 64]]);
+  // (en nombre puis en place : une table qui admettrait des milliers de places ferait un message d'échec démesuré)
+  assert.equal(derogees.length, 1, `places dérogées : ${derogees.length}, dont ${JSON.stringify(derogees.slice(0, 5))}`);
+  assert.deepEqual(derogees[0], [46, 64]);
   // la dérogation est celle du gisement F6 de La lampe : un autre gisement ou un autre lieu n'en a pas
   assert.equal(V.placeAdmise([46, 64], { gisement: 1 }), false);
   assert.equal(V.placeAdmise([46, 64], { lieu: 'detour' }), false);
