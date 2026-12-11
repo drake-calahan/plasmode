@@ -1,0 +1,188 @@
+// PLASMODE v2 — tools/verif-j3.mjs, le pilotage du J3 (cahier du J3, lot K1 ; partie 5 § 10.F) :
+//   J3-110 (--batteries) : aucune tranche ne part sur un lieu non livré ; mutation nommée : un plan qui contient un lieu
+//          sans relevé fait échouer la tâche `plan` ;
+//   --verdict <lieu> : la livraison d'un lieu se vérifie par l'outil du lieu (`tools/verif-<lieu>.mjs --verdict` sur ses
+//          relevés) ; essayé ici sur un lieu de l'acte I (Premier contact, relevés du J2), les lieux de l'acte II
+//          n'existant pas encore ;
+//   J3-111 (--taches) : chaque commit de code appartient à une tâche du registre, chaque tâche a sa contre-épreuve par un
+//          autre agent avant le premier commit de la tâche suivante, les essais d'une tâche précèdent son code, aucune
+//          fusion.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import {
+  LIEUX_J3, lirePlan, verifierPlan, matrice, verdictLieu, lireTaches, verifierTaches, lireCommits,
+} from '../tools/verif-j3.mjs';
+
+const RACINE = fileURLToPath(new URL('..', import.meta.url));
+const registreReel = () => JSON.parse(readFileSync(new URL('../docs/v2/j3/criteres.json', import.meta.url), 'utf8'));
+
+// ------------------------------------------------------------------ J3-110 : le plan
+
+const PLAN = { lot: 'k1', cases: [
+  { critere: 'J1-11', lieu: 'eveil', outil: 'arene-ecran', graines: [1, 25] },
+  { critere: 'J2-38', lieu: 'contact', variante: 'scripte', graines: [1, 2] },
+] };
+
+test('J3-110 : le plan se lit et se refuse s\'il est mal formé (tranche de plus de 25 graines, lieu inconnu, plus de 250 cases)', () => {
+  assert.deepEqual(lirePlan(JSON.stringify(PLAN)).cases.length, 2);
+  assert.throws(() => lirePlan(JSON.stringify({ lot: 'x', cases: [{ critere: 'J2-38', lieu: 'contact', graines: [1, 26] }] })), /25 graines/);
+  assert.throws(() => lirePlan(JSON.stringify({ lot: 'x', cases: [{ critere: 'J2-38', lieu: 'nullepart', graines: [1, 2] }] })), /lieu inconnu/);
+  assert.throws(() => lirePlan(JSON.stringify({ lot: 'x', cases: [{ critere: 'J9-1', lieu: 'contact', graines: [1, 2] }] })), /critère/);
+  assert.throws(() => lirePlan(JSON.stringify({ lot: 'x', cases: [] })), /aucune case/);
+  const trop = Array.from({ length: 251 }, (_, k) => ({ critere: 'J2-38', lieu: 'contact', graines: [k + 1, k + 1] }));
+  assert.throws(() => lirePlan(JSON.stringify({ lot: 'x', cases: trop })), /250 cases/);
+  assert.throws(() => lirePlan(JSON.stringify({ lot: 'x', cases: [PLAN.cases[1], PLAN.cases[1]] })), /deux fois/);
+});
+
+// les dépendances d'un lieu de l'acte II livré : relevé au registre, verdict de l'outil du lieu, J3-71, contre-épreuve
+function carminLivre() {
+  const reg = registreReel();
+  const c64 = reg.criteres.find(c => c.id === 'J3-64'), c71 = reg.criteres.find(c => c.id === 'J3-71');
+  Object.assign(c64, { etat: 'passe', releves: ['docs/v2/j3/verif-carmin-e01.jsonl'], commit: 'aaaaaaa' });
+  c71.lieux.carmin = { etat: 'passe', releves: ['docs/v2/j3/verif-carmin-e01-variantes.jsonl'], commit: 'aaaaaaa' };
+  const taches = lireTaches([
+    '| Genre | Lot | Tâche | Agent | Premier commit | Dernier commit | Mutations | Verdict | Rapport |',
+    '|---|---|---|---|---|---|---|---|---|',
+    '| tâche | L3 | L3-2 : Scripté et parade jusqu\'à J3-64 | agent du lot L3 | 1111111 | aaaaaaa | — | rendue | docs/v2/j3/lot-l3.md |',
+    '| contre-épreuve | L3 | L3-2 | agent des contre-épreuves | bbbbbbb | bbbbbbb | — | tenu | docs/v2/j3/contre-l3.md |',
+  ].join('\n'));
+  return { registre: reg, taches };
+}
+const depsCarmin = (sur = {}) => ({ ...carminLivre(), existe: () => true, ancetre: () => true, lieuChange: () => false, executer: () => ({ code: 0, sortie: '{"passe":true}' }), ...sur });
+
+test('J3-110 : les lieux de l\'acte I sont livrés par le J2 (décision 93), tant que leurs données n\'ont pas changé depuis b63cc08', () => {
+  const r = verifierPlan(lirePlan(JSON.stringify(PLAN)), { registre: registreReel(), taches: [], lieuChange: () => false });
+  assert.equal(r.ok, true, JSON.stringify(r.refus));
+  for (const l of ['eveil', 'detour', 'contact', 'lampe']) assert.equal(LIEUX_J3[l].acte, 1);
+  const change = verifierPlan(lirePlan(JSON.stringify(PLAN)), { registre: registreReel(), taches: [], lieuChange: (l, depuis) => l === 'contact' && depuis === 'b63cc08' });
+  assert.equal(change.ok, false);
+  assert.match(change.refus.map(x => x.raisons.join(' ; ')).join(' '), /données .* changé/);
+});
+
+test('J3-110, mutation nommée : un plan qui contient un lieu sans relevé est refusé (la tâche plan échoue, aucune tranche ne part)', () => {
+  const plan = lirePlan(JSON.stringify({ lot: 'l8', cases: [{ critere: 'J3-77', lieu: 'carmin', automate: 'expert', graines: [1, 25] }] }));
+  const r = verifierPlan(plan, { registre: registreReel(), taches: [], lieuChange: () => false, existe: () => false, ancetre: () => true, executer: () => ({ code: 0 }) });
+  assert.equal(r.ok, false);
+  assert.deepEqual(r.refus.map(x => x.lieu), ['carmin']);
+  assert.match(r.refus[0].raisons.join(' ; '), /relevé J3-64/);
+  // la même chose par la ligne de commande, sur le registre du dépôt : code de sortie 1
+  const c = spawnSync(process.execPath, ['tools/verif-j3.mjs', '--batteries', '-'], { cwd: RACINE, encoding: 'utf8', input: JSON.stringify({ lot: 'l8', cases: [{ critere: 'J3-77', lieu: 'carmin', automate: 'expert', graines: [1, 25] }] }) });
+  assert.equal(c.status, 1, c.stdout + c.stderr);
+  assert.match(c.stdout + c.stderr, /carmin/);
+});
+
+test('J3-110 : un lieu de l\'acte II passe avec son relevé, le verdict de son outil, J3-71 et la contre-épreuve de sa livraison ; chacun manquant le refuse', () => {
+  const plan = lirePlan(JSON.stringify({ lot: 'l8', cases: [{ critere: 'J3-77', lieu: 'carmin', automate: 'expert', graines: [1, 25] }] }));
+  const vus = [];
+  const ok = verifierPlan(plan, depsCarmin({ executer: (lieu, releves) => { vus.push([lieu, releves]); return { code: 0 }; } }));
+  assert.equal(ok.ok, true, JSON.stringify(ok.refus));
+  assert.deepEqual(vus, [['carmin', ['docs/v2/j3/verif-carmin-e01.jsonl']]]);
+  const raisons = deps => verifierPlan(plan, deps).refus.flatMap(x => x.raisons).join(' ; ');
+  assert.match(raisons(depsCarmin({ executer: () => ({ code: 1 }) })), /verdict/);
+  assert.match(raisons(depsCarmin({ ancetre: () => false })), /tête de j3/);
+  assert.match(raisons(depsCarmin({ lieuChange: () => true })), /données .* changé/);
+  const d71 = depsCarmin(); d71.registre.criteres.find(c => c.id === 'J3-71').lieux.carmin.etat = 'a faire';
+  assert.match(raisons(d71), /J3-71/);
+  const sansContre = depsCarmin(); sansContre.taches = sansContre.taches.filter(t => t.genre === 'tâche');
+  assert.match(raisons(sansContre), /contre-épreuve/);
+  const memeAgent = depsCarmin(); memeAgent.taches[1].agent = memeAgent.taches[0].agent;
+  assert.match(raisons(memeAgent), /contre-épreuve/);
+  const nonTenu = depsCarmin(); nonTenu.taches[1].verdict = 'non tenu (défaut 1)';
+  assert.match(raisons(nonTenu), /contre-épreuve/);
+});
+
+test('J3-110 : la matrice ne porte que les cases de la poussée en cours (extension à 240 par une seconde poussée)', () => {
+  const p = lirePlan(JSON.stringify({ lot: 'x', poussee: 2, cases: [
+    { critere: 'J2-38', lieu: 'contact', variante: 'scripte', graines: [1, 25], poussee: 1 },
+    { critere: 'J2-38', lieu: 'contact', variante: 'scripte', graines: [101, 125], poussee: 2 },
+  ] }));
+  assert.deepEqual(matrice(p).map(c => c.id), ['J2-38-contact-scripte-101-125']);
+  assert.deepEqual(matrice(lirePlan(JSON.stringify(PLAN))).map(c => c.id), ['J1-11-eveil-ecran-1-25', 'J2-38-contact-scripte-1-2']);
+});
+
+// ------------------------------------------------------------------ --verdict d'un lieu, essayé sur l'acte I
+
+test('--verdict : la livraison d\'un lieu passe par son outil (Premier contact, relevés d86 du J2 : passe ; un relevé incomplet : refus)', () => {
+  const ok = verdictLieu('contact', ['docs/v2/j2/verif-contact-d86-expert.jsonl', 'docs/v2/j2/verif-contact-d86-novice.jsonl']);
+  assert.equal(ok.code, 0, ok.sortie);
+  assert.match(ok.sortie, /"passe":true/);
+  const ko = verdictLieu('contact', ['docs/v2/j2/verif-contact-d86-expert.jsonl']);
+  assert.notEqual(ko.code, 0);
+  assert.equal(LIEUX_J3.carmin.outil, 'tools/verif-carmin.mjs');
+  assert.equal(LIEUX_J3.carmin.critere, 'J3-64');
+  assert.deepEqual(Object.keys(LIEUX_J3).filter(l => LIEUX_J3[l].acte === 2).sort(), ['carmin', 'dedale', 'etau', 'fievre', 'merdesel', 'troiscoeurs']);
+  const absent = verdictLieu('carmin', ['docs/v2/j3/verif-carmin-e01.jsonl']);
+  assert.notEqual(absent.code, 0);
+  assert.match(absent.sortie, /verif-carmin\.mjs/);
+});
+
+// ------------------------------------------------------------------ J3-111 : le registre des tâches et l'historique
+
+const TABLE = (...lignes) => lireTaches(['| Genre | Lot | Tâche | Agent | Premier commit | Dernier commit | Mutations | Verdict | Rapport |', '|---|---|---|---|---|---|---|---|---|', ...lignes].join('\n'));
+const C = (hash, fichiers, parents = 1) => ({ hash: hash.padEnd(40, '0'), sujet: `v2 : ${hash}`, fichiers, parents });
+
+test('J3-111 : le registre des tâches se lit (genre, lot, codes de tâche, agent, commits, verdict)', () => {
+  const t = lireTaches(readFileSync(new URL('../docs/v2/j3/taches.md', import.meta.url), 'utf8'));
+  const p0 = t.find(x => x.genre === 'tâche' && x.lot === 'P0');
+  assert.deepEqual(p0.codes, ['P0-1', 'P0-3', 'P0-4']);
+  assert.equal(p0.premier, 'd312164');
+  const contre = t.find(x => x.genre === 'contre-épreuve' && x.lot === 'P0');
+  assert.deepEqual(contre.codes, ['P0-1', 'P0-3', 'P0-4']);
+  const x = TABLE('| tâche | K1 | K1-1 : pilotage | agent du lot K1 | 1234567 | — | — | rendue | r.md |')[0];
+  assert.deepEqual([x.codes, x.premier, x.dernier, x.verdict], [['K1-1'], '1234567', null, 'rendue']);
+});
+
+test('J3-111 : un historique conforme passe ; la dernière tâche peut attendre sa contre-épreuve, sauf au contrôle final', () => {
+  const taches = TABLE(
+    '| tâche | A | A-1 : un | agent A | a1a1a1a | a2a2a2a | — | rendue | r |',
+    '| contre-épreuve | A | A-1 | agent X | cacacac | ca | — | tenu | c |',
+    '| tâche | B | B-1 : deux | agent B | b1b1b1b | b2b2b2b | — | rendue | r |',
+  );
+  const commits = [C('a1a1a1a', ['tests/a.test.mjs']), C('a2a2a2a', ['tools/a.mjs']), C('d1d1d1d', ['docs/v2/j3/lot-a.md']), C('cacacac', ['docs/v2/j3/contre-a.md']), C('b1b1b1b', ['tests/b.test.mjs']), C('b2b2b2b', ['src/b.js', 'docs/x.md'])];
+  const r = verifierTaches(taches, commits);
+  assert.deepEqual(r.violations, []);
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.attentes.map(a => a.tache), ['B-1']);
+  assert.equal(verifierTaches(taches, commits, { final: true }).ok, false);
+});
+
+test('J3-111 : chaque manquement est relevé (commit hors tâche, code avant ses essais, contre-épreuve absente, tardive ou du même agent, fusion)', () => {
+  const base = [
+    '| tâche | A | A-1 : un | agent A | a1a1a1a | a2a2a2a | — | rendue | r |',
+    '| contre-épreuve | A | A-1 | agent X | cacacac | ca | — | tenu | c |',
+    '| tâche | B | B-1 : deux | agent B | b1b1b1b | b2b2b2b | — | rendue | r |',
+  ];
+  const commits = [C('a1a1a1a', ['tests/a.test.mjs']), C('a2a2a2a', ['tools/a.mjs']), C('cacacac', ['docs/c.md']), C('b1b1b1b', ['tests/b.test.mjs']), C('b2b2b2b', ['src/b.js'])];
+  const v = (taches, cs) => verifierTaches(TABLE(...taches), cs).violations.map(x => x.regle);
+  assert.deepEqual(v(base, [...commits.slice(0, 3), C('e1e1e1e', ['src/e.js']), ...commits.slice(3)]), ['commit hors tâche']);
+  assert.deepEqual(v(base, [C('a1a1a1a', ['tools/a.mjs']), C('a2a2a2a', ['tests/a.test.mjs']), ...commits.slice(2)]), ['essais avant le code']);
+  assert.deepEqual(v(base, [C('a1a1a1a', ['tools/a.mjs', 'tests/a.test.mjs']), C('a2a2a2a', ['tools/a.mjs']), ...commits.slice(2)]), ['essais avant le code']);
+  assert.deepEqual(v([base[0], base[2]], commits.filter(c => !c.hash.startsWith('cacacac'))), ['contre-épreuve']);
+  assert.deepEqual(v([base[0], base[1].replace('agent X', 'agent A'), base[2]], commits), ['contre-épreuve']);
+  assert.deepEqual(v([base[0], base[1].replace('| tenu |', '| non tenu (défaut) |'), base[2]], commits), ['contre-épreuve']);
+  // contre-épreuve inscrite après le premier commit de la tâche suivante
+  assert.deepEqual(v(base, [commits[0], commits[1], commits[3], commits[2], commits[4]]), ['contre-épreuve tardive']);
+  assert.deepEqual(v(base, [...commits.slice(0, 4), C('b2b2b2b', ['src/b.js'], 2)]), ['fusion']);
+  assert.ok(v(['| tâche | A | A-1 : un | agent A | a1a1a1a | fffffff | — | rendue | r |', base[1], base[2]], commits).includes('commit absent'));
+});
+
+test('J3-111 : une tâche sans commit sur j3 (essais sur une branche essais/**) attend sa contre-épreuve sans bloquer l\'ordre', () => {
+  const taches = TABLE(
+    '| tâche | P0 | P0-2 : passe | agent de la passe | — (`essais/lampe-3`) | — | — | en cours | — |',
+    '| contre-épreuve | P0 | P0-2 | à désigner | — | — | — | à faire | — |',
+    '| tâche | K1 | K1-1 : pilotage | agent du lot K1 | c1c1c1c | c2c2c2c | — | rendue | r |',
+  );
+  const r = verifierTaches(taches, [C('c1c1c1c', ['tests/k.test.mjs']), C('c2c2c2c', ['tools/k.mjs'])]);
+  assert.deepEqual(r.violations, []);
+  assert.deepEqual(r.attentes.map(a => a.tache).sort(), ['K1-1', 'P0-2']);
+});
+
+test('J3-111 : l\'historique se lit par git log (commits depuis la base, fichiers, parents)', () => {
+  const cs = lireCommits({ base: 'b63cc08', tete: '8b74c57', depot: RACINE });
+  assert.deepEqual(cs.map(c => c.hash.slice(0, 7)), ['d312164', '09a7fe2', 'd2b3df4', '39f4460', '8b74c57']);
+  assert.ok(cs[1].fichiers.includes('tools/repro-r2.mjs'));
+  assert.ok(cs.every(c => c.parents === 1));
+});
