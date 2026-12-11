@@ -537,9 +537,16 @@ function rendreAuxTics(lieu, graine, tics) {
 }
 const candidatRendre = (vu, id) => vu.liste.find(c => c.commande && c.commande.structure === id);
 
-test('décision 91 (b) : l\'expert rend une Veine en déclin et une Boucle inutiles (Le détour, Scripté graine 2 au tic 1 800 : VD1 ; graine 4 au tic 2 040 : B1) — sur la branche aval, ΔR = e × ses cellules (aucun revenu), prix = la matière brûlée (0,2 × Σ m), V > 0 ; la commande choisie est un rendre', () => {
+// Refondu par la tâche T2 du J3 (décision 64 c, R1 : estimerRelie retire 0,25·(1 − d_avec/d_sans) à un rendre dont la
+// branche aval porte les cellules les plus proches du gisement de l'objectif ; patch RENDRE=1 d'essais/acte1-b). Ancienne
+// forme : « l'expert rend une Veine en déclin et une Boucle inutiles (… graine 2 au tic 1 800 : VD1 ; graine 4 au tic
+// 2 040 : B1) — …, ΔA = 0, V > 0 ; la commande choisie est un rendre », avec, pour B1, ΔA = 0, V > 0 et la décision B1.
+// Mesuré au commit ffd8625 (code de R1) : graine 2, VD1 inchangée (ΔA 0, V 4,38, décision rendre P3) ; graine 4, B1 porte
+// les cellules les plus proches du gisement : ΔA −0,159 (la pénalité, bornée par 0,25), ΔR et prix inchangés, V −137,9,
+// décision rendre CH2. La part « Boucle » de l'ancienne forme est donc retournée par la décision 64 (c), le reste tient.
+test('décision 91 (b) et 64 (c) : l\'expert rend une Veine en déclin inutile (Le détour, Scripté graine 2 au tic 1 800 : VD1 ; ΔA = 0, V > 0) mais plus la Boucle B1 de la graine 4 au tic 2 040, dont la branche aval porte les cellules les plus proches du gisement (R1 : −0,25 ≤ ΔA < 0, V < 0) — sur la branche aval, ΔR = e × ses cellules (aucun revenu), prix = la matière brûlée (0,2 × Σ m) ; la commande choisie est un rendre, jamais B1', () => {
   const e = DONNEES_RIVALES.estimateurs.e;
-  for (const [graine, tic, id, choisie] of [[2, 1800, 'VD1', null], [4, 2040, 'B1', 'B1']]) {
+  for (const [graine, tic, id, r1] of [[2, 1800, 'VD1', false], [4, 2040, 'B1', true]]) {
     const vu = rendreAuxTics('detour', graine, [tic]).get(tic);
     assert.ok(vu, `graine ${graine} : tic ${tic} non atteint`);
     const c = candidatRendre(vu, id), ap = vu.apercu[id];
@@ -547,10 +554,15 @@ test('décision 91 (b) : l\'expert rend une Veine en déclin et une Boucle inuti
     assert.equal(c.est.n, ap[0], `graine ${graine}, ${id} : les cellules estimées sont celles de la branche aval`);
     proche(c.prix, 0.2 * ap[1] / vu.c0, `graine ${graine}, ${id} : prix (matière brûlée)`, 1e-6);
     proche(c.dR, e * ap[0], `graine ${graine}, ${id} : ΔR (économie de la branche, sans revenu)`, 1e-6);
-    assert.equal(c.dA, 0, `graine ${graine}, ${id} : ΔA`);
-    assert.ok(c.V > 0, `graine ${graine}, ${id} : V = ${c.V}`);
+    if (r1) {
+      assert.ok(c.dA < 0 && c.dA >= -0.25, `graine ${graine}, ${id} : ΔA = ${c.dA} (pénalité R1)`);
+      assert.ok(c.V < 0, `graine ${graine}, ${id} : V = ${c.V}`);
+    } else {
+      assert.equal(c.dA, 0, `graine ${graine}, ${id} : ΔA`);
+      assert.ok(c.V > 0, `graine ${graine}, ${id} : V = ${c.V}`);
+    }
     assert.ok(vu.decision && vu.decision.type === 'rendre', `graine ${graine} : décision ${JSON.stringify(vu.decision)}`);
-    if (choisie !== null) assert.equal(vu.decision.structure, choisie);
+    assert.notEqual(vu.decision.structure, 'B1', `graine ${graine} : B1 rendue`);
   }
 });
 
