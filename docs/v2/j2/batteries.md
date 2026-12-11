@@ -686,7 +686,7 @@ pas un effet de la passe de l'expert).
 | Critère | Avant | Après (nuit 3) | Verdict |
 |---|---|---|---|
 | J2-34 Bande de l'Ouvrage | expert 0/100 ; charges fixes 100 défaites ; empreintes identiques 100/100 | expert **0/100** (Wilson [0 ; 0,037]) ; charges fixes 100 défaites ; empreintes identiques **94/100** ; avancement moyen 0,562 → 0,464 | **manqué** |
-| J2-03 Duel en miroir | 96/100 (permutée), 94/100 (tournée), souches 1 et 3 | souches 1 et 3 : 46/100, 47/100 (porter à 240) ; **même souche : 128/240 = 0,533 ([0,470 ; 0,595]), 111/240 = 0,4625 ([0,401 ; 0,526])** | **tenu** (les deux batteries jugées, décision 91 b) |
+| J2-03 Duel en miroir | 96/100 (permutée), 94/100 (tournée), souches 1 et 3 | souches 1 et 3 : 46/100, 47/100 (porter à 240) ; **même souche : 128/240 = 0,533 ([0,470 ; 0,595]), 111/240 = 0,4625 ([0,401 ; 0,526])** | **tenu** (les deux batteries jugées, décision 91 b ; même souche : une course, sans contact ni merci) |
 | J2-07 Privé de Rétracter | parties identiques 20/20 dans chaque lieu, perte 0 | perte (M_avec − M_sans)/M_avec : Détour **−0,288**, Premier contact **−0,056**, La lampe **+0,128** ; identiques 1, 1, 4 | **manqué** (Détour, Premier contact) |
 | J2-26 Niches des crans | meilleurs crans 2, 2, 1 ; Curiosité 2 meilleure 15/20 | meilleurs crans **2, 2, 1** (le cran 4 nulle part) ; Curiosité 1 meilleure 9, 2 meilleure 11 : **tenue** | **manqué** (cran 4) |
 | J2-16 | Calme ponts 0,999 ; Franc 0,01 boucle ; Fort 0,01 / 0,999 | Calme 0,998 ; Franc **0,01** ; Fort **0,03** / 0,996 | **manqué** |
@@ -726,6 +726,11 @@ La décision 36 interdit de recaler une donnée pour ce seul critère : **au dir
   souches 1 et 3 donnent 46 et 47 sur 100.
 - La souche ne joue plus : entre les batteries à souches 1 et 3 et celles à la même souche, le vainqueur est le même dans
   **98 graines sur 100** (permutée comme tournée), alors qu'aucune empreinte n'est identique.
+- **Ce que mesure « même souche » : une course** (ajouté après contre-épreuve). Deux organismes de même souche ne se
+  touchent pas : ni contact, ni Morsure qui morde, ni merci (décision 52 ; commentaire de `sceneDuelMiroir`, scenes.js :
+  « deux organismes de même souche ne se touchent pas : la partie est alors une course »). La symétrie que J2-03 tient
+  ici est celle d'une course, jugée à la biomasse au tic 6 000 ; le duel avec contact reste mesuré par les batteries à
+  souches 1 et 3 (46 et 47 sur 100), que la décision 91 (b) ne fait pas juger.
 - Ce qui reste : part de la biomasse finale de l'organisme 1, permutée **0,5185** (IC 95 % [0,4997 ; 0,5373]), tournée
   **0,4893** ([0,4689 ; 0,5098]) ; victoires 0,533 et 0,4625. Le signe change avec la disposition : l'écart suit la
   place sur la carte, pas le numéro de l'organisme. Sa cause n'est pas établie (hypothèses publiées, non mesurées :
@@ -739,19 +744,28 @@ Les parties de J2-07 **sans** `rendre` rendent exactement celles **avec** de la 
 ne les change pas non plus). Tout l'écart vient donc de `rendre` :
 
 - Le détour : l'expert gagne **29** parties sur 100 (J2-18, J2-32) au lieu de 42 ; 27 graines perdues, 14 gagnées ; la
-  matière finale baisse de 28,8 %. Diagnostic (graine 2, script de diagnostic au conteneur, non commis : journal des `rendre` de l'expert et de leurs valeurs) : après le prélèvement du
+  matière moyenne finale passe de 466,4 à 362,2 (−22,3 % ; perte de J2-07, (M_avec − M_sans)/M_avec, −0,288 ; la
+  première version de cette section écrivait « baisse de 28,8 % », qui est cette perte et non une variation de matière,
+  corrigé après contre-épreuve). Diagnostic (graine 2, script de diagnostic au conteneur, non commis : journal des `rendre` de l'expert et de leurs valeurs) : après le prélèvement du
   scalpel (tic 3 599), les cellules de F3 ne sont plus reliées à un cœur ; l'expert rend des Troncs (T5 au tic 3 780,
   V = 21,7, dR = 26,4 S) dont la branche aval porte le chemin vers F3 (distance des cellules reliées au cœur au centre de
   F3 : 93 avec la branche, 195 sans). Son ΔA vaut 0 : avant la fin de la première fenêtre, l'avancement estimé de
   « rien » est déjà 0, et celui de `rendre` ne peut pas descendre plus bas.
-- La lampe : 17 victoires sur 20 avec, 15 sans ; matière +12,8 % : la ligne tient.
-- Premier contact : 18 et 18 ; matière −5,6 %.
+- La lampe : 17 victoires sur 20 avec, 15 sans ; matière moyenne finale 122,7 → 140,7, +14,7 % (perte de J2-07 +0,128 ;
+  la première version écrivait « +12,8 % ») : la ligne tient.
+- Premier contact : 18 et 18 ; matière moyenne finale 499,7 → 473,3, −5,3 % (perte de J2-07 −0,056 ; la première
+  version écrivait « −5,6 % »).
 
 Trois corrections de l'estimation de `relie` pour `rendre` ont été essayées dans une copie jetable (Le détour, 20
 graines de J2-07, au conteneur) : la fenêtre perdue si la branche retarde un Appel au-delà de sa dernière évaluation
 (cellules quelconques, puis cellules reliées au cœur) ; la fenêtre perdue dès que la branche éloigne le gisement ; une
 perte de 0,25 dans ce cas. Résultats : 7, 7, 7 et 7 victoires sur 20 (la base en a 7, sans `rendre` 9). Aucune n'est
-gardée ; **au directeur**, pour la décision 91 (c).
+gardée ; **au directeur**, pour la décision 91 (c). **Une des trois n'a rien changé** (ajouté après contre-épreuve) : la
+première (fenêtre perdue si la branche retarde un Appel, distance prise depuis toutes les cellules de o) rend au bit près
+les 20 parties de la base. Rejouée au conteneur (graines 1 à 10, comptée) : elle se déclenche 24 fois (graines 1, 4, 6
+et 8), dont 23 fois quand l'estimation de « rien » vaut déjà 0 (ΔA reste nul, la cause même du diagnostic ci-dessus) et
+une fois (graine 8, base 0,5) sur un `rendre` que l'expert ne joue pas ; les deux autres corrections changent 5 et 16
+parties sur 20 sans gagner une victoire de plus. Deux corrections seulement ont donc été éprouvées.
 
 ### J2-43 b après les tampons préalloués (Scripté, graine 1) — conteneur, **sous charge**
 
@@ -774,6 +788,7 @@ identiques au bit près (Le détour 6 000 tics, Premier contact et La lampe 3 00
 
 ### Ce qui reste manqué après la décision 91 (b) (pour la décision 91 c)
 
-J2-34 (0/100 ; à la graine 1, mesurée au conteneur, la Fragilité reste à 1,0 faute de cycles et le cran 4 ne l'estime qu'à 0,8, au-dessus de 0,5), J2-07 (Détour, Premier
+L'expert ne règle jamais le cran hors de l'Ouvrage (« les crans qui font des boucles » de la décision 91 b, **non fait** :
+lot-d91b.md, « Corrections après contre-épreuve », majeur 1), J2-34 (0/100 ; à la graine 1, mesurée au conteneur, la Fragilité reste à 1,0 faute de cycles et le cran 4 ne l'estime qu'à 0,8, au-dessus de 0,5), J2-07 (Détour, Premier
 contact), J2-26 (cran 4), J2-16, J2-17 (a), J2-18 a et b, J2-22, J2-21, J2-24 (Détour, Premier contact), J2-32, J2-80
 (Premier contact), J2-43 b (allocation 25 à 42 fois au-dessus du seuil). Mesures : tables ci-dessus.
