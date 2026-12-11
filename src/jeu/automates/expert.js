@@ -83,6 +83,8 @@ const C = CONSTANTES_EXPERT;
 const CODE = Object.freeze({ rien: 0, ...COMMANDES });
 const PARAMETRES = ['cran', 'curiosite', 'garde'];
 const SORTS = ['devorer', 'epargner'];
+// « ne rien faire » pour l'organisme o (la base de ΔA), une forme par organisme (au plus 4 au J2)
+const BASE = Object.freeze([null, 1, 2, 3, 4].map(o => (o === null ? null : Object.freeze({ type: 'rien', org: o }))));
 
 // ------------------------------------------------------------------------------------------------- lectures permises
 
@@ -459,7 +461,9 @@ export function evaluerExpert(monde, o, options = {}) {
   const liste = candidatsExpert(monde, o, options), org = monde.organismes[o];
   if (!org || org.n === 0) return liste;
   const lieu = opt.objectif !== null ? { objectif: opt.objectif } : null;
-  const base = estimerAvancement(lieu, monde, null, H);
+  // décision 91 (b), J2-03 : la base est celle de l'organisme joué (une commande nulle se lirait pour l'organisme 1, et
+  // l'organisme 2 de duelMiroir voyait chaque candidat décalé de son retard ou de son avance sur l'organisme 1)
+  const base = estimerAvancement(lieu, monde, BASE[o] ?? { type: 'rien', org: o }, H);
   // d_r calculée une fois pour la décision (session des estimateurs : le monde ne change pas pendant elle), fermée à la fin
   preparerEstimateurs(monde, o);
   try { evaluerListe(monde, o, org, liste, lieu, base, H, s); } finally { invaliderEstimateurs(monde); }
