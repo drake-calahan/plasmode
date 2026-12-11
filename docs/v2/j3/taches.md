@@ -31,7 +31,7 @@ contre-épreuve**, dans l'ordre où elles sont faites. Colonnes :
 
 | Genre | Lot | Tâche | Agent | Premier commit | Dernier commit | Mutations | Verdict | Rapport |
 |---|---|---|---|---|---|---|---|---|
-| tâche | P0 | P0-1, P0-3, P0-4 : recompte de la dette, registres (taches.md, dette.md), décision 6 (essai sur `essais/p0-plafond`), lexique proposé | agent du lot P0 | voir lot-p0.md | voir lot-p0.md | décision 6 : PLAFONDS[1] = [60, 0, 0] ; plafondCoeur qui lit PLAFONDS[2] à l'acte I ; plafondCoeur qui rend 15 en dur (essai de tests/plafond.test.mjs, sur `essais/p0-plafond`) | au directeur (décision 6 et lexique) | docs/v2/j3/lot-p0.md |
+| tâche | P0 | P0-1, P0-3, P0-4 : recompte de la dette, registres (taches.md, dette.md), décision 6 (essai sur `essais/p0-plafond`), lexique proposé | agent du lot P0 | d312164 | le commit du rapport lot-p0.md (après d312164, 09a7fe2, d2b3df4) ; décision 6 : 3df3ba0 (essai) et 2c1f037 (code) sur `essais/p0-plafond`, non fusionnés | décision 6 : PLAFONDS[1] = [60, 0, 0] ; plafondCoeur qui lit PLAFONDS[2] à l'acte I ; plafondCoeur qui rend 15 en dur (essai de tests/plafond.test.mjs, sur `essais/p0-plafond`) | au directeur (décision 6 et lexique) | docs/v2/j3/lot-p0.md |
 | contre-épreuve | P0 | P0-1, P0-3, P0-4 | à désigner (un agent autre que celui du lot P0) | — | — | à appliquer | à faire | — |
 | tâche | P0 | P0-2 : passe de conception de l'acte I (décision 2 du § 0.8), sans code dans `j3` | agent de la passe de conception | — (`essais/lampe-3`) | — | — | en cours | — |
 | contre-épreuve | P0 | P0-2 | à désigner | — | — | — | à faire | — |
