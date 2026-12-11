@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 const port = process.env.CDP_PORT || 9333;
 const list = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
-const page = list.find(t => t.type === 'page' && t.url.includes('127.0.0.1:47821')) || list.find(t => t.type === 'page');
+const page = list.find(t => t.type === 'page' && t.url.includes('127.0.0.1:' + (process.env.PLASMODE_PORT || 47821))) || list.find(t => t.type === 'page');
 if (!page) { console.error('aucune page'); process.exit(1); }
 const ws = new WebSocket(page.webSocketDebuggerUrl);
 await new Promise(r => ws.addEventListener('open', r));

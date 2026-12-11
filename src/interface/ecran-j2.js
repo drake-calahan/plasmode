@@ -1,0 +1,416 @@
+// PLASMODE v2 — l'écran du J2 au-dessus du HUD du J1 (cahier du jalon 2, § 5.1 à § 5.7, § 4.6 ; lot C2, tâche 2).
+// Le lot I a écrit les modèles des places neuves (hud.js : modeleHud avec `notions`, piocheModele, panneauPouls,
+// carteFinActeModele ; lentilles.js : couchesJ2), mais pas leur rendu dans le DOM ni sur la toile (rapport du lot I,
+// limites). Ce module les pose, à côté de creerHud, sans le modifier :
+//   - les boutons de coin Pouls et Lame, le marqueur de menace (étage 2) ;
+//   - les décisions de la feuille (Rétracter, Trancher, Poussée ici, Morsure, Traiter, Dévorer, Épargner) ;
+//   - le panneau Pouls (une rangée de trois crans par réglage ouvert, avec leurs aperçus) ;
+//   - le fantôme en attente : ce qu'il calcule ou son addition, et [Confirmer] ;
+//   - l'écran de la pioche (cartes, focus, [Prendre], [Fantôme 10 pouls] et sa barre, l'attente) ;
+//   - les cartes de titre de chaque lieu (textes/campagne.js), de fin de lieu ([Continuer], [Rejouer]) et « Fin de l'acte I »
+//     ([Rejouer l'acte]) ;
+//   - sur une toile propre, sous les boutons : la Solidité, les menaces en tirets, les épingles des rivales, les Poussées,
+//     les cicatrices (couchesJ2), et les cellules du fantôme (champ 22 : bit 0 meurt, bit 1 tombe, bit 2 région).
+// Il ne lit que la trame (vue), la caméra, les états du contrôle et les modèles de hud.js ; ses boutons passent par
+// controle.bouton(nom, k, t) ou par les `actions` de la page (cartes, fantôme de carte).
+import { disposition, cransPouls, carteFinActeModele, PUCE_TOUCHER } from './hud.js';
+import { couchesJ2, largeurTexte } from './lentilles.js';
+import { versEcranDans } from './camera.js';
+import { bouton as texteBouton, PIOCHE } from './textes/acte1.js';
+import { ETIQUETTES, ISSUES, addition, duree } from './textes/eveil.js';
+import { titreLieu } from './textes/campagne.js';
+
+/** Les issues du J2 que textes/eveil.js n'écrit pas (§ 4.6 : « objectif manqué »). */
+export const ISSUES_J2 = Object.freeze({ objectifManque: 'Objectif manqué' });
+/** Les couleurs de la toile du J2 (cellules du fantôme, menaces, souches). */
+const COULEURS = {
+  meurt: 'rgba(255, 92, 70, 0.55)', tombe: 'rgba(255, 190, 70, 0.45)', region: 'rgba(240, 232, 205, 0.10)',
+  solidite: 'rgba(255, 244, 214, 0.9)', menace: 'rgba(255, 120, 90, 0.95)', cicatrice: 'rgba(240, 232, 205, 0.12)',
+  souches: [null, 'rgba(214, 72, 64, 0.9)', 'rgba(70, 140, 230, 0.9)', 'rgba(150, 200, 90, 0.9)', 'rgba(200, 150, 230, 0.9)'],
+  fond: 'rgba(16, 13, 9, 0.78)', texte: '#f4ead0', hausse: 'rgba(120, 235, 160, 0.55)', baisse: 'rgba(255, 110, 90, 0.55)',
+};
+const TIRETS = [5, 4], PLEIN = [];
+
+/**
+ * Crée l'écran du J2 dans `hud` (l'élément .hud de creerHud). `actions` : { commencer, continuer, rejouer, rejouerActe,
+ * reprendre (le [Continuer] de la carte de titre, la sauvegarde), fantomeCarte(k), annulerFantomeCarte(), progression() }.
+ * Rend `{ disposer(l, h), image(m, vue, camera, etat, options), titre(t, o), fin(carte, o), finActe(carte), cacher(),
+ * carteMontree() }`.
+ */
+export function creerEcranJ2({ document = globalThis.document, hud, controle, actions = {} }) {
+  const A = { commencer() {}, continuer() {}, rejouer() {}, rejouerActe() {}, reprendre() {}, fantomeCarte() {}, annulerFantomeCarte() {}, progression: () => 0, ...actions };
+  const creer = (tag, classe, role, parent) => {
+    const e = document.createElement(tag);
+    if (classe) e.className = classe;
+    if (role) e.setAttribute('data-role', role);
+    if (parent) parent.appendChild(e);
+    return e;
+  };
+  const bouton = (classe, nom, parent, texte, action) => {
+    const b = creer('button', classe, null, parent);
+    b.setAttribute('type', 'button'); b.tabIndex = -1;
+    if (nom) b.setAttribute('data-nom', nom);
+    b.textContent = texte;
+    b.addEventListener('click', ev => { if (ev && typeof ev.preventDefault === 'function') ev.preventDefault(); if (typeof b.blur === 'function') b.blur(); action(); });
+    return b;
+  };
+  const montrer = (e, oui) => { if (e.hidden === !!oui) e.hidden = !oui; };
+  const px = n => `${Math.round(n)}px`;
+  const placer = (e, r) => {
+    e.style.left = px(r.x); e.style.top = px(r.y); e.style.width = px(r.l); e.style.height = px(r.h);
+    e.gaucheHud = Math.round(r.x) | 0; e.hautHud = Math.round(r.y) | 0; e.largeurHud = Math.round(r.l) | 0; e.hauteurHud = Math.round(r.h) | 0;
+  };
+  const texte = (e, t) => { const s = t ?? ''; if (e.texteJ2 !== s) { e.texteJ2 = s; e.textContent = s; } };
+  // un attribut réécrit seulement s'il change (sa dernière valeur gardée sur l'élément)
+  const attribut = (e, n, v) => { const c = (e.attributsJ2 ??= {}); if (c[n] !== v) { c[n] = v; e.setAttribute(n, v); } };
+
+  // la toile du J2, sous tout le reste du HUD
+  const toile = creer('canvas', 'couchesJ2', 'couches-j2');
+  toile.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none';
+  hud.insertBefore(toile, hud.firstChild && hud.firstChild.nextSibling ? hud.firstChild.nextSibling : null);
+  const menace = creer('div', 'place menace', 'menace', hud);
+  const pouls = bouton('place coin pouls', 'pouls', hud, texteBouton('pouls'), () => controle.bouton('pouls'));
+  pouls.setAttribute('data-role', 'pouls');
+  const lame = bouton('place coin lame', 'lame', hud, texteBouton('lame'), () => controle.bouton('lame'));
+  lame.setAttribute('data-role', 'lame');
+  // les décisions, dans la feuille du J1 (sa section Décision du J1 ne porte que [Lever] : elle est cachée au J2)
+  const feuille = hud.querySelector('[data-role=feuille]'), decisionJ1 = hud.querySelector('[data-role=decision]');
+  const decisions = creer('section', 'decision', 'decisions', feuille || hud);
+  creer('h3', null, null, decisions).textContent = ETIQUETTES.decision;
+  const listeDecisions = creer('div', null, null, decisions);
+  // le panneau Pouls
+  const panneau = creer('div', 'place feuille', 'panneau-pouls', hud);
+  const crans = creer('div', null, 'crans', hud);
+  crans.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0';
+  // le fantôme en attente
+  const fantome = creer('div', 'place fantome-j2', 'fantome', hud);
+  fantome.style.cssText = 'pointer-events:auto;display:flex;gap:10px;align-items:center;justify-content:center;background:rgba(18,16,12,0.92);border-radius:12px;padding:0 10px';
+  const fantomeTexte = creer('div', null, 'fantome-texte', fantome);
+  bouton('action', 'confirmer', fantome, texteBouton('confirmer'), () => controle.bouton('confirmer'));
+  // la pioche
+  const pioche = creer('div', 'pioche', 'pioche', hud);
+  const piocheTitre = creer('h2', null, null, pioche), piocheProfil = creer('div', null, 'profil', pioche);
+  piocheTitre.style.cssText = 'margin:8px 0 0;text-align:center;font-size:18px;font-weight:600';
+  piocheProfil.style.cssText = 'text-align:center;margin:4px 12px;font-size:14px;opacity:0.85';
+  const piocheCartes = creer('div', null, 'cartes', pioche);
+  // (décision 92 d) la carte ouverte en grand : nom, revers, aperçu, chiffres d'arène, planche A/B pleine largeur, [Fermer]
+  const grande = creer('div', 'carteGrande', 'pioche-grande', pioche);
+  grande.style.cssText = 'position:absolute;box-sizing:border-box;padding:12px;font-size:14px;line-height:18px;background:rgba(24,20,15,0.98);border:1px solid #ece5d0;border-radius:12px;overflow:hidden';
+  grande.hidden = true;
+  const piocheBas = creer('div', null, 'pioche-bas', pioche);
+  piocheBas.style.cssText = 'position:absolute;left:0;right:0;bottom:8px;text-align:center';
+  const piocheAttente = creer('div', null, 'attente', piocheBas);
+  const prendre = bouton('action', 'prendre', piocheBas, texteBouton('prendre'), () => controle.bouton('prendre'));
+  prendre.style.cssText = 'min-width:160px;min-height:48px;font-size:16px';
+  pioche.addEventListener('pointerdown', () => { const p = A.progression(); if (p > 0 && p < 1) A.annulerFantomeCarte(); }, true);
+  // les cartes pleines
+  const titre = creer('div', 'cartePleine', 'titre-j2', hud), fin = creer('div', 'cartePleine', 'fin-j2', hud), acte = creer('div', 'cartePleine', 'fin-acte', hud);
+  for (const e of [menace, pouls, lame, decisions, panneau, fantome, pioche, titre, fin, acte]) e.hidden = true;
+
+  let d = disposition(0, 0, { j2: true }), montree = null;
+  // (contre-épreuve du lot C2) les éléments du HUD que l'écran du J2 replace : « Cœur repu » / Délié à droite du marqueur
+  // de menace (§ 5.1 ; creerHud les pose aux places du J1, où le marqueur s'écrivait dessus), la feuille, la question et
+  // la rangée de puces
+  const duHud = {};
+  for (const role of ['alterne', 'feuille', 'question', 'puces', 'objectif']) duHud[role] = hud.querySelector(`[data-role=${role}]`);
+  // l'objectif abrégé du lieu va à la ligne (§ 5.1 : 40 caractères sur deux lignes ; c2-3, c2-4, c2-12)
+  if (duHud.objectif) duHud.objectif.className += ' objectif-j2';
+  // (décision 91 a, c2-6) la feuille du J2 : ses décisions empilées, Pourquoi la part la plus large au paysage, et sur
+  // toute la largeur, sous Vu et les décisions, au portrait (data-forme, posé par disposer) : le Pourquoi de la feuille
+  // Traiter tient entier (sa dernière ligne était coupée au bas des 200 px du paysage)
+  if (duHud.feuille) duHud.feuille.className += ' feuille-j2';
+  // au portrait, la boîte du fantôme prend le haut de la feuille (deux lignes et [Confirmer]) et la feuille ouverte passe
+  // dessous : la rangée à gauche de Temps n'y tenait l'addition que sur quatre lignes (c2-5)
+  const placeFantome = { x: 0, y: 0, l: 0, h: 0 }, feuilleSousFantome = { x: 0, y: 0, l: 0, h: 0 };
+  let feuilleBasse = false;
+
+  function disposer(largeur, hauteur) {
+    d = disposition(largeur, hauteur, { j2: true });
+    const P = d.places;
+    if (P.menace) placer(menace, P.menace);
+    if (P.pouls) placer(pouls, P.pouls);
+    if (P.lame) placer(lame, P.lame);
+    if (duHud.alterne) placer(duHud.alterne, P.alterne);
+    if (duHud.objectif) placer(duHud.objectif, P.objectif);
+    // la feuille, la question et la rangée de puces aux places du J2 (la feuille du portrait sous les deux rangées)
+    if (duHud.feuille) { placer(duHud.feuille, P.feuille); attribut(duHud.feuille, 'data-forme', d.portrait ? 'portrait' : 'paysage'); }
+    if (duHud.question) placer(duHud.question, P.feuille);
+    if (duHud.puces) placer(duHud.puces, P.puces);
+    placer(panneau, P.feuille);
+    const f = P.feuille, hf = 2 * PUCE_TOUCHER;
+    if (d.portrait) {
+      placeFantome.x = f.x; placeFantome.y = f.y; placeFantome.l = f.l; placeFantome.h = hf;
+      feuilleSousFantome.x = f.x; feuilleSousFantome.y = f.y + hf; feuilleSousFantome.l = f.l; feuilleSousFantome.h = Math.max(0, f.h - hf);
+    } else {
+      placeFantome.x = P.puces.x; placeFantome.y = P.puces.y; placeFantome.l = P.puces.l; placeFantome.h = P.puces.h;
+    }
+    placer(fantome, placeFantome);
+    feuilleBasse = false;
+    return d;
+  }
+
+  // ---------------------------------------------------------------- la toile
+  const p = { x: 0, y: 0 }, sortieCouches = {};
+  // (contre-épreuve du lot C2) le contexte du dessin en cours : traits et etiquette sont faites une fois, pas à chaque dessin
+  let ctx = null;
+  const optionsCouches = { solidite: 0, mesurer: largeurTexte, sortie: sortieCouches };
+  function traits(segments, couleur, largeur, tirets) {
+    if (!segments.length) return;
+    ctx.strokeStyle = couleur; ctx.lineWidth = largeur; ctx.setLineDash(tirets); ctx.beginPath();
+    for (const s of segments) { ctx.moveTo(s[0], s[1]); ctx.lineTo(s[2], s[3]); }
+    ctx.stroke();
+  }
+  function etiquette(t, x, y) {
+    const l = largeurTexte(t);
+    ctx.setLineDash(PLEIN); ctx.fillStyle = COULEURS.fond; ctx.fillRect(x - l / 2, y - 9, l, 18);
+    ctx.fillStyle = COULEURS.texte; ctx.font = '14px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y);
+  }
+  function dessiner(vue, camera, etat, solidite) {
+    const dpr = globalThis.devicePixelRatio || 1, L = camera.largeurEcran, H = camera.hauteurEcran;
+    const w = Math.max(1, Math.round(L * dpr)), h = Math.max(1, Math.round(H * dpr));
+    if (toile.width !== w || toile.height !== h) { toile.width = w; toile.height = h; }
+    ctx = toile.getContext ? toile.getContext('2d') : null;
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, L, H);
+    const ech = camera.echelle;
+    // le fantôme (champ 22, bits 0 à 2) et l'aperçu d'une carte (bits 3 à 10 : 2 bits par arête, 1 hausse, 2 baisse)
+    const F = vue.fantome;
+    if (F) {
+      for (let i = 0; i < vue.N; i++) {
+        const b = F[i];
+        if (b === 0) continue;
+        const x = i % vue.W, y = (i - x) / vue.W;
+        versEcranDans(camera, x, y, p);
+        if (b & 4) { ctx.fillStyle = COULEURS.region; ctx.fillRect(p.x, p.y, ech, ech); }
+        if (b & 1) { ctx.fillStyle = COULEURS.meurt; ctx.fillRect(p.x, p.y, ech, ech); }
+        else if (b & 2) { ctx.fillStyle = COULEURS.tombe; ctx.fillRect(p.x, p.y, ech, ech); }
+        if (b & 0x7f8) {
+          let hausse = 0, baisse = 0;
+          for (let k = 0; k < 4; k++) { const c = (b >> (3 + 2 * k)) & 3; hausse += c === 1 ? 1 : 0; baisse += c === 2 ? 1 : 0; }
+          if (hausse || baisse) { ctx.fillStyle = hausse >= baisse ? COULEURS.hausse : COULEURS.baisse; ctx.fillRect(p.x + ech / 4, p.y + ech / 4, ech / 2, ech / 2); }
+        }
+      }
+    }
+    optionsCouches.solidite = solidite;
+    const C = couchesJ2(vue, etat, camera, optionsCouches);
+    for (const c of C.cicatrices) { ctx.fillStyle = COULEURS.cicatrice; ctx.beginPath(); ctx.arc(c.x, c.y, Math.max(2, c.r), 0, 2 * Math.PI); ctx.fill(); }
+    if (C.solidite) {
+      for (const t of C.solidite.territoires) traits(t.segments, COULEURS.souches[t.org] ?? COULEURS.solidite, t.trait, PLEIN);
+      for (const c of C.solidite.contours) traits(c.segments, COULEURS.solidite, 2, c.plein ? PLEIN : TIRETS);
+      for (const t of C.solidite.tombe) etiquette(t.texte, t.x, t.y);
+      for (const a of C.solidite.autres) etiquette(a.nom, a.x, a.y);
+      if (C.solidite.fragilite) etiquette(C.solidite.fragilite, L / 2, d.places.carnet ? d.places.carnet.y - 14 : H - 80);
+    }
+    for (const m of C.menaces) {
+      ctx.strokeStyle = COULEURS.menace; ctx.lineWidth = 2; ctx.setLineDash(TIRETS);
+      for (const c of m.cellules) { const r = Math.max(10, 3 * c.l); ctx.beginPath(); ctx.arc(c.x, c.y, r, 0, 2 * Math.PI); ctx.stroke(); }
+      if (m.texte && m.cellules.length) etiquette(m.texte, m.cellules[0].x, m.cellules[0].y - Math.max(10, 3 * m.cellules[0].l) - 12);
+    }
+    for (const e of C.epinglesRivales) {
+      ctx.setLineDash(PLEIN); ctx.fillStyle = COULEURS.souches[e.org] ?? COULEURS.menace; ctx.beginPath(); ctx.arc(e.x, e.y, 6, 0, 2 * Math.PI); ctx.fill();
+      if (e.texte) etiquette(e.texte, e.x, e.y - 18);
+    }
+    for (const q of C.poussees) etiquette(q.texte, q.x, q.y);
+    ctx.setLineDash(PLEIN);
+  }
+
+  // ---------------------------------------------------------------- l'image
+  // (contre-épreuve du lot C2) les clés des listes refaites (décisions, crans, cartes, profil, addition du fantôme) sont
+  // des tableaux gardés d'un redessin à l'autre et comparés valeur à valeur : un redessin qui ne change rien n'alloue rien
+  const AUCUNE = Object.freeze([]);
+  const cleDecisions = [], cleCrans = [], cleCartes = [], cleProfil = [], cleFantome = [], cleGrande = [];
+  const presentes = [], BOUTONS_AUCUN = Object.freeze({ pouls: false, lame: false, lameArmee: false }), ADDITION_LUE = Object.freeze([0, 1, 2, 3, 5, 6]);
+  // une clé s'ouvre, reçoit ses valeurs une à une (poser : réécrite où elle diffère) et se ferme : vrai si elle a changé
+  let nCle = 0;
+  const poser = (cle, v) => { if (cle[nCle] !== v) { cle[nCle] = v; cle.change = true; } nCle++; };
+  const ouvrir = cle => { nCle = 0; cle.change = false; };
+  const fermer = cle => { if (cle.length !== nCle) { cle.length = nCle; cle.change = true; } return cle.change; };
+
+  /**
+   * Pose le modèle du J2 (`m` : modeleHud avec notions) ; `vue`, `camera`, `etat` (controle.etat()) ; options : { solidite
+   * (0, 1, 2), fantome (le résultat lu au champ 31 par observer, ou null), carteResultat }.
+   */
+  function image(m, vue, camera, etat, { solidite = 0, carteResultat = null } = {}) {
+    // (au J2 seulement : Éveil garde la feuille du J1 et son [Lever])
+    if (decisionJ1 && m.boutons) montrer(decisionJ1, false);
+    // le marqueur de menace
+    montrer(menace, !!m.menace);
+    if (m.menace) { texte(menace, m.menace.texte); attribut(menace, 'data-genre', m.menace.genre); }
+    // Pouls et Lame
+    const B = m.boutons ?? BOUTONS_AUCUN;
+    montrer(pouls, B.pouls); montrer(lame, B.lame);
+    attribut(pouls, 'aria-pressed', m.pouls ? 'true' : 'false'); attribut(lame, 'data-armee', B.lameArmee ? '1' : '0'); attribut(lame, 'aria-pressed', B.lameArmee ? 'true' : 'false');
+    // les décisions de la feuille
+    const D = m.feuille && Array.isArray(m.feuille.decisions) ? m.feuille.decisions : AUCUNE;
+    ouvrir(cleDecisions);
+    for (let k = 0; k < D.length; k++) { poser(cleDecisions, D[k].nom); poser(cleDecisions, D[k].texte); }
+    if (fermer(cleDecisions)) listeDecisions.replaceChildren(...D.map(x => bouton('action', x.nom, null, x.texte, () => controle.bouton(x.nom))));
+    montrer(decisions, D.length > 0 && !m.fantome);
+    // le panneau Pouls
+    const rangees = m.pouls ? m.pouls.rangees : AUCUNE;
+    montrer(panneau, rangees.length > 0); montrer(crans, rangees.length > 0);
+    if (rangees.length) {
+      // les places des crans ne changent qu'avec la disposition ou les rangées présentes
+      ouvrir(cleCrans);
+      poser(cleCrans, d);
+      for (let k = 0; k < rangees.length; k++) {
+        const R = rangees[k];
+        poser(cleCrans, R.parametre);
+        for (let j = 0; j < R.crans.length; j++) { poser(cleCrans, R.crans[j].valeur); poser(cleCrans, R.crans[j].texte); poser(cleCrans, !!R.crans[j].courant); }
+      }
+      if (fermer(cleCrans)) {
+        presentes.length = 0;
+        for (const r of rangees) presentes.push(r.parametre);
+        const enfants = [];
+        for (const c of cransPouls(d, presentes)) {
+          const R = rangees.find(r => r.parametre === c.parametre), k = R.crans.findIndex(x => x.valeur === c.valeur), cr = R.crans[k];
+          const b = bouton('place cran', 'cran', null, cr.texte, () => controle.bouton('cran', c.parametre, c.valeur));
+          b.setAttribute('data-parametre', c.parametre); b.setAttribute('data-valeur', String(c.valeur)); b.setAttribute('data-courant', cr.courant ? '1' : '0');
+          placer(b, c); enfants.push(b);
+        }
+        crans.replaceChildren(...enfants);
+      }
+    }
+    // le fantôme en attente (au portrait, la feuille ouverte passe sous sa boîte)
+    montrer(fantome, !!m.fantome);
+    if (d.portrait && duHud.feuille && feuilleBasse !== !!m.fantome) {
+      feuilleBasse = !!m.fantome;
+      placer(duHud.feuille, feuilleBasse ? feuilleSousFantome : d.places.feuille);
+    }
+    if (m.fantome) {
+      const A0 = vue.pause, F = vue.additionFantome;
+      // champ 31 : statut 1 ou 3 en calcul, 2 prêt (fantome.js, ecrireFantome)
+      const pret = A0 && A0[1] === 2;
+      ouvrir(cleFantome);
+      poser(cleFantome, pret);
+      if (pret) for (const j of ADDITION_LUE) poser(cleFantome, F[j]);
+      else poser(cleFantome, Math.round((A0 ? A0[2] : 0) / 10));
+      if (fermer(cleFantome)) texte(fantomeTexte, pret ? `${addition({ revenu: F[0], entretien: F[1], pertes: F[2], echanges: F[3] })} · ${Math.round(F[5])} meurent · ${Math.round(F[6])} tombent`
+        : `Fantôme ${cleFantome[1]} %`);
+    }
+    // la pioche
+    montrer(pioche, !!m.pioche);
+    if (m.pioche) {
+      const P = m.pioche;
+      texte(piocheTitre, P.titre ?? PIOCHE.titre);
+      ouvrir(cleProfil);
+      for (const v of P.profil) poser(cleProfil, v);
+      if (fermer(cleProfil)) texte(piocheProfil, P.profil.join(' · '));
+      const prog = A.progression();
+      ouvrir(cleCartes);
+      poser(cleCartes, P.focus); poser(cleCartes, Math.round(prog * 50)); poser(cleCartes, carteResultat); poser(cleCartes, P.fantome);
+      poser(cleCartes, P.planche);
+      for (const c of P.cartes) {
+        poser(cleCartes, c.k); poser(cleCartes, c.x); poser(cleCartes, c.y); poser(cleCartes, c.l); poser(cleCartes, c.h); poser(cleCartes, c.nom); poser(cleCartes, !!c.fantome);
+        poser(cleCartes, c.revers); poser(cleCartes, c.apercu); poser(cleCartes, c.vignette);
+      }
+      if (fermer(cleCartes)) {
+        piocheCartes.replaceChildren(...P.cartes.map(c => {
+          const e = bouton('cartePioche', 'carte', null, '', () => controle.bouton('carte', c.k));
+          e.setAttribute('data-k', String(c.k)); e.setAttribute('aria-pressed', String(P.focus === c.k));
+          e.style.left = px(c.x); e.style.top = px(c.y); e.style.width = px(c.l); e.style.height = px(c.h);
+          if (P.focus === c.k) e.style.borderColor = '#ece5d0';
+          const n = creer('div', null, null, e); n.textContent = c.nom; n.style.cssText = 'font-size:16px;font-weight:600;margin-bottom:8px';
+          // (décision 92 d) le revers écrit, l'aperçu analytique, la vignette de la planche (A ou B) : la toucher ouvre la
+          // carte comme ailleurs sur elle ; la bascule A et B se fait sur la planche de la carte en grand
+          if (c.revers) { const r = creer('div', null, 'revers', e); r.textContent = c.revers; r.style.marginBottom = '6px'; }
+          if (c.apercu) { const a = creer('div', null, 'apercu', e); a.textContent = c.apercu; a.style.cssText = 'margin-bottom:6px;color:#e8c890'; }
+          if (c.planche && c.vignette > 0) {
+            const v = creer('img', null, 'vignette', e), b = c.planche.montree === 'B';
+            v.setAttribute('src', b ? c.planche.b : c.planche.a); v.setAttribute('alt', c.planche.legendes[b ? 1 : 0]);
+            v.style.cssText = 'display:block;margin:0 auto;border-radius:6px;image-rendering:pixelated';
+            v.style.width = px(c.vignette); v.style.height = px(c.vignette);
+          }
+          if (c.fantome) {
+            const f = bouton('action', 'fantomeCarte', e, P.fantome, () => A.fantomeCarte(c.k));
+            f.style.cssText = 'display:block;width:100%;min-height:48px;margin-top:8px';
+            f.addEventListener('click', ev => { if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation(); });
+            if (P.focus === c.k && prog > 0) {
+              const barre = creer('div', null, 'barre', e);
+              barre.style.cssText = `height:6px;margin-top:8px;border-radius:3px;background:linear-gradient(to right,#ece5d0 ${Math.round(prog * 100)}%,rgba(236,229,208,0.2) ${Math.round(prog * 100)}%)`;
+            }
+            if (P.focus === c.k && carteResultat) { const r = creer('div', null, 'resultat', e); r.textContent = carteResultat; r.style.marginTop = '8px'; }
+          }
+          return e;
+        }));
+      }
+      // (décision 92 d) la carte ouverte en grand
+      const G = P.grande ?? null;
+      montrer(grande, !!G);
+      if (G) {
+        const C = G.carte;
+        ouvrir(cleGrande);
+        poser(cleGrande, G.k); poser(cleGrande, G.place.x); poser(cleGrande, G.place.y); poser(cleGrande, G.place.l); poser(cleGrande, G.place.h); poser(cleGrande, G.cote);
+        poser(cleGrande, C.nom); poser(cleGrande, C.revers); poser(cleGrande, C.apercu); poser(cleGrande, P.planche); poser(cleGrande, P.fermer);
+        if (C.chiffres) for (const l of C.chiffres.lignes) for (const v of l) poser(cleGrande, v);
+        if (fermer(cleGrande)) remplirGrande(G, C, P);
+      }
+      prendre.disabled = !P.prendre.actif;
+      montrer(piocheAttente, !!P.attente); texte(piocheAttente, P.attente);
+    }
+    if (vue && camera) dessiner(vue, camera, etat, solidite);
+  }
+
+  // (décision 92 d) Remplit la carte en grand `G` (piocheModele : place, cote, carte) : nom, revers, aperçu, la table des
+  // chiffres d'arène, la planche A/B (les deux corps côte à côte, la montrée cerclée ; la toucher bascule), [Fermer]
+  function remplirGrande(G, C, P) {
+    placer(grande, G.place);
+    const n = creer('div'); n.textContent = C.nom; n.style.cssText = 'font-size:16px;font-weight:600;margin-bottom:8px';
+    const r = creer('div'); r.textContent = C.revers; r.style.marginBottom = '6px';
+    const a = creer('div'); a.textContent = C.apercu; a.style.cssText = 'margin-bottom:6px;color:#e8c890';
+    const t = creer('table', null, 'chiffres'); t.style.cssText = 'border-collapse:collapse;margin-bottom:8px;font-size:14px;line-height:18px';
+    if (C.chiffres) {
+      for (const l of [C.chiffres.entetes, ...C.chiffres.lignes]) {
+        const tr = creer('tr', null, null, t);
+        l.forEach((v, j) => { const c = creer(j === 0 || l === C.chiffres.entetes ? 'th' : 'td', null, null, tr); c.textContent = v; c.style.cssText = `padding:0 10px 0 0;text-align:${j === 0 ? 'left' : 'right'};font-weight:${l === C.chiffres.entetes ? 600 : 400}`; });
+      }
+    }
+    const planche = creer('div', null, 'planche-grande');
+    planche.style.cssText = 'display:flex;gap:8px;justify-content:center;cursor:pointer';
+    planche.addEventListener('click', () => controle.bouton('planche'));
+    for (const [j, src] of [[0, C.planche.a], [1, C.planche.b]]) {
+      const f = creer('div', null, null, planche), i = creer('img', null, null, f), montree = (j === 1) === (P.planche === 'B');
+      i.setAttribute('src', src); i.setAttribute('alt', C.planche.legendes[j]); i.setAttribute('aria-pressed', String(montree));
+      i.style.cssText = `display:block;border-radius:6px;image-rendering:pixelated;box-sizing:border-box;border:2px solid ${montree ? '#ece5d0' : 'transparent'};opacity:${montree ? 1 : 0.55}`;
+      i.style.width = px(G.cote); i.style.height = px(G.cote);
+      const leg = creer('div', null, null, f); leg.textContent = C.planche.legendes[j]; leg.style.cssText = `text-align:center;font-weight:${montree ? 600 : 400}`;
+    }
+    const f = bouton('action', 'fermer', null, P.fermer, () => controle.bouton('fermer'));
+    f.setAttribute('data-role', 'fermer-grande'); f.style.cssText = 'display:block;margin:8px auto 0;min-width:120px;min-height:48px';
+    grande.replaceChildren(n, r, a, t, planche, f);
+  }
+
+  // ---------------------------------------------------------------- les cartes pleines
+  function remplir(carte, elements) { carte.replaceChildren(...elements); }
+  const titreDe = (tag, t) => { const e = creer(tag); e.textContent = t; return e; };
+  function cacher() { for (const e of [titre, fin, acte]) montrer(e, false); montree = null; }
+  /** La carte de titre du lieu (`t` : seance.carteTitre()) ; [Continuer] s'il y a une sauvegarde. */
+  function montrerTitre(t, { sauvegarde = false } = {}) {
+    const boutons = creer('div', 'boutons');
+    if (sauvegarde) bouton(null, 'continuer', boutons, ETIQUETTES.continuer, () => A.reprendre());
+    bouton(null, 'commencer', boutons, ETIQUETTES.commencer, () => A.commencer());
+    const q = titreDe('p', t.question); q.style.fontStyle = 'normal';
+    remplir(titre, [titreDe('h1', ETIQUETTES.jeu), titreDe('h2', t.titre), q, titreDe('h3', t.page.titre), titreDe('p', t.page.texte), boutons]);
+    cacher(); montrer(titre, true); montree = 'titre';
+  }
+  /** La carte de fin d'un lieu (`carte` : seance.issue()). */
+  function montrerFin(carte) {
+    const boutons = creer('div', 'boutons'), lignes = creer('div', 'lignes');
+    for (const l of [titreLieu(carte.rang), `Durée ${duree(carte.tic + 1)}`, `Pic de cellules : ${carte.pic}`]) creer('div', null, null, lignes).textContent = l;
+    if (carte.boutons.includes('continuer')) bouton(null, 'continuer', boutons, ETIQUETTES.continuer, () => A.continuer());
+    bouton(null, 'rejouer', boutons, ETIQUETTES.rejouer, () => A.rejouer());
+    remplir(fin, [titreDe('h2', ISSUES[carte.cause] ?? ISSUES_J2[carte.cause] ?? ISSUES.finDatee), lignes, boutons]);
+    cacher(); montrer(fin, true); montree = 'fin';
+  }
+  /** La carte « Fin de l'acte I » (`carte` : seance.issue() de genre 'acte'). */
+  function montrerFinActe(carte) {
+    const mo = carteFinActeModele({ sort: carte.sort, profil: carte.profil, locus: carte.locus, allele: carte.allele });
+    const boutons = creer('div', 'boutons'), lignes = creer('div', 'lignes');
+    for (const l of mo.lignes) creer('div', null, null, lignes).textContent = l;
+    bouton(null, mo.bouton.nom, boutons, mo.bouton.texte, () => A.rejouerActe());
+    remplir(acte, [titreDe('h2', mo.titre), lignes, boutons]);
+    cacher(); montrer(acte, true); montree = 'acte';
+  }
+  return { disposer, image, titre: montrerTitre, fin: montrerFin, finActe: montrerFinActe, cacher, carteMontree: () => montree, disposition: () => d };
+}

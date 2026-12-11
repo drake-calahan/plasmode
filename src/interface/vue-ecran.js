@@ -1,0 +1,482 @@
+// PLASMODE v2 — ce que l'écran calcule sur la trame (cahier du J1, § 2.2 et § 3.7) : la distance d'écran, le gisement ou
+// la tache sous une cellule, l'état des jetons et le Lobe gras d'un cœur. Ces fonctions ne lisent que la vue du lecteur
+// (lecteur-trame.js), jamais le monde. Elles n'allouent rien après leur premier appel sur une maille (tableaux de
+// travail du module, refaits quand N change), sauf jetonsVus sans sortie, qui rend un objet neuf.
+//
+// Distance d'écran (§ 2.2) : chanfrein 5-7 sur les pas nominaux (5 droit, 7 en diagonale), la trame ne portant pas les
+// facteurs de longueur ; les murs (255) et les cellules étrangères (2 à 4) bloquent, le sol libre et les cellules du
+// joueur se traversent ; un pas en diagonale est fermé si une de ses deux cellules de coin bloque ; les sources sont les
+// cellules vivantes du joueur. La distance est en cinquièmes de cellule (d/5 cellules), LOIN là où rien n'arrive. La
+// maille n'a pas besoin d'un bord de murs.
+import {
+  VE_D, ARETE_DX, ARETE_DY, GI_NUMERO, GI_X, GI_Y, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON,
+  TA_LARGEUR, TA_LIGNES, EP_NUMERO, EP_LARGEUR, EP_LIGNES, JE_LIBRES, JE_PREMIER, JE_FIN, JE_X, JE_Y, JE_TYPE, JE_LARGEUR,
+  JE_LIGNES, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, VE_LARGEUR, JOUEUR, VIDE, OB_PROGRES, OB_CIBLE, rayonDe,
+  CONTACT_SANS_PERTE, CT_LIGNES, CT_LARGEUR, CT_TENUE, CT_PRESSION, IA_LARGEUR, IA_LIGNES, SO_LARGEUR, SO_LIGNES, SO_VIVANT,
+  SO_EPARGNEE, SO_DEVOREE, SO_A_MERCI, FE_LARGEUR, FE_LIGNES, FE_GENRE, FE_X, FE_Y, FE_U, FE_PRIX, AN_LARGEUR, AN_LIGNES,
+  PO_LARGEUR, PO_LIGNES, ME_LIGNES, MC_LARGEUR, CI_PREMIERE, CI_LIGNES, SA_LARGEUR, SA_LIGNES, PI_CARTES, PI_CARTE_LARGEUR,
+  PI_FOCUS, PI_LOCUS_ATTENTE, PI_ALLELE_ATTENTE, AC_APERCUS, AC_PROGRESSION, AC_PERTE, MA_LIEU, MA_CAMPAGNE, PF_LARGEUR,
+  typeDeCode, classeDeCode, sursisDe, longueurDe,
+} from './lecteur-trame.js';
+
+/** La distance d'une cellule que rien n'atteint (la même que LOIN de src/logique/distances.js). */
+export const LOIN = 0x3fffffff;
+/** La portée du Lobe gras, en cinquièmes : 15 (3 cellules). */
+export const PORTEE_LOBE = 15;
+/** Le nombre de cellules au plus d'un Lobe gras (les cellules à 15 au plus d'une cellule, par les pas 5 et 7). */
+export const LOBE_MAX = 29;
+
+const PAS = 5, DIAGONALE = 7;
+// Les 8 pas : 0 E, 1 O, 2 S, 3 N (droits), puis 4 SE, 5 NO, 6 SO, 7 NE (diagonales), comme dans monde.js.
+const VX = [1, -1, 0, 0, 1, -1, -1, 1], VY = [0, 0, 1, -1, 1, -1, 1, -1];
+const COTE = 7, CENTRE = 24;   // fenêtre du Lobe : 7 × 7 cellules autour du cœur (un chemin de 15 au plus fait 3 pas)
+
+// Tableaux de travail, refaits quand la maille change de taille.
+let nTravail = -1, seaux = null, marques = null, file = null;
+const tailles = new Int32Array(8), generation = new Int32Array(1);
+const fenetre = new Int32Array(COTE * COTE), fenetreAvant = new Int32Array(COTE * COTE), exclue = new Uint8Array(COTE * COTE);
+
+function preparer(N) {
+  if (N === nTravail) return;
+  seaux = [];
+  for (let s = 0; s < 8; s++) seaux.push(new Int32Array(N));
+  marques = new Int32Array(N); file = new Int32Array(N); generation[0] = 0; nTravail = N;
+}
+
+/**
+ * La distance d'écran de chaque cellule aux cellules du joueur (voir l'en-tête), en cinquièmes, écrite dans `sortie`
+ * (un Int32Array d'au moins N valeurs ; RangeError sinon), rendue. Algorithme de Dial : huit seaux tournants (les pas
+ * coûtent moins de 8), comme dans distances.js.
+ */
+export function distancesCorps(vue, sortie) {
+  const W = vue.W, H = vue.H, N = vue.N, proprio = vue.proprio;
+  if (!(sortie instanceof Int32Array) || sortie.length < N) throw new RangeError(`distancesCorps : la sortie est un Int32Array d'au moins ${N} valeurs`);
+  preparer(N);
+  tailles.fill(0);
+  let attente = 0;
+  const premier = seaux[0];
+  for (let i = 0; i < N; i++) {
+    if (proprio[i] === JOUEUR) { sortie[i] = 0; premier[tailles[0]++] = i; attente++; } else sortie[i] = LOIN;
+  }
+  for (let d = 0; attente > 0; d++) {
+    const s = d & 7, seau = seaux[s], n = tailles[s];
+    tailles[s] = 0; attente -= n;
+    for (let a = 0; a < n; a++) {
+      const i = seau[a];
+      if (sortie[i] !== d) continue;   // entrée périmée : la cellule a été atteinte par plus court
+      const y = (i / W) | 0, x = i - y * W;
+      for (let v = 0; v < 8; v++) {
+        const nx = x + VX[v], ny = y + VY[v];
+        if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
+        const j = ny * W + nx;
+        if (proprio[j] > JOUEUR) continue;   // mur ou cellule étrangère
+        if (v >= 4 && (proprio[y * W + nx] > JOUEUR || proprio[ny * W + x] > JOUEUR)) continue;   // coin bloquant
+        const nd = d + (v < 4 ? PAS : DIAGONALE);
+        if (nd >= sortie[j]) continue;
+        sortie[j] = nd;
+        const t = nd & 7;
+        seaux[t][tailles[t]++] = j; attente++;
+      }
+    }
+  }
+  return sortie;
+}
+
+/**
+ * Le gisement révélé sous la cellule i, par la règle du disque : (x − gx)² + (y − gy)² ≤ rayon². Rend le rang de sa
+ * ligne dans le champ 7 (vue.gisements, de 0 à 31), ou -1 si la cellule n'est dans aucun disque (ou si i n'est pas une
+ * cellule de la maille). Dans plusieurs disques : celui du plus petit numéro.
+ */
+export function gisementDe(vue, i) {
+  if (!((i | 0) === i && i >= 0 && i < vue.N)) return -1;
+  const g = vue.gisements, y = (i / vue.W) | 0, x = i - y * vue.W;
+  let rang = -1, numero = 0;
+  for (let r = 0; r < GI_LIGNES; r++) {
+    const b = r * GI_LARGEUR, n = g[b + GI_NUMERO];
+    if (n < 0) continue;   // ligne vide
+    const dx = x - g[b + GI_X], dy = y - g[b + GI_Y], rayon = rayonDe(g[b + GI_TENU_RAYON]);
+    if (dx * dx + dy * dy <= rayon * rayon && (rang < 0 || n < numero)) { rang = r; numero = n; }
+  }
+  return rang;
+}
+
+/** La tache floue sous la cellule i (champ 8, disque de centre (cx, cy) et de rayon r + 6) : le rang de sa ligne, ou -1
+ * (mêmes règles que gisementDe). */
+export function tacheDe(vue, i) {
+  if (!((i | 0) === i && i >= 0 && i < vue.N)) return -1;
+  const t = vue.taches, y = (i / vue.W) | 0, x = i - y * vue.W;
+  let rang = -1, numero = 0;
+  for (let r = 0; r < TA_LIGNES; r++) {
+    const b = r * TA_LARGEUR, n = t[b + TA_NUMERO];
+    if (n < 0) continue;
+    const dx = x - t[b + TA_CX], dy = y - t[b + TA_CY], rayon = t[b + TA_RAYON];
+    if (dx * dx + dy * dy <= rayon * rayon && (rang < 0 || n < numero)) { rang = r; numero = n; }
+  }
+  return rang;
+}
+
+// Pour chaque objet de sortie de jetonsVus : 7 tableaux d'attentes (de 0 à 6 cibles) faits des mêmes 6 objets.
+const RESERVES = new WeakMap();
+function reserveDe(sortie) {
+  let r = RESERVES.get(sortie);
+  if (r === undefined) {
+    const objets = [];
+    for (let j = 0; j < JE_LIGNES; j++) objets.push({ x: 0, y: 0, type: 0 });
+    r = [];
+    for (let n = 0; n <= JE_LIGNES; n++) r.push(objets.slice(0, n));
+    RESERVES.set(sortie, r);
+  }
+  return r;
+}
+
+/**
+ * L'état des jetons (champs 9 et 10) : `{ libres, pris, verrouilles, prochainLibre, attentes }`. pris : les épingles
+ * posées ; verrouilles : les jetons dont la fin du verrou est ≥ 0 ; prochainLibre : la plus proche de ces fins (un tic),
+ * -1 sans verrou ; attentes : `[{ x, y, type }]`, les cibles en attente (x ≥ 0), type codé comme au champ 9
+ * (TYPES_EPINGLE). Avec `sortie`, cet objet est rempli et rendu, et ses tableaux d'attentes sont réutilisés d'un appel à
+ * l'autre (rien n'est alloué) ; sans, un objet neuf est rendu.
+ */
+export function jetonsVus(vue, sortie) {
+  const J = vue.jetons, E = vue.epingles;
+  let pris = 0, verrouilles = 0, prochain = -1, n = 0;
+  for (let r = 0; r < EP_LIGNES; r++) if (E[r * EP_LARGEUR + EP_NUMERO] !== VIDE) pris++;
+  for (let j = 0; j < JE_LIGNES; j++) {
+    const b = JE_PREMIER + j * JE_LARGEUR, fin = J[b + JE_FIN];
+    if (fin >= 0) { verrouilles++; if (prochain < 0 || fin < prochain) prochain = fin; }
+    if (J[b + JE_X] >= 0) n++;
+  }
+  const attentes = sortie === undefined ? [] : reserveDe(sortie)[n];
+  for (let j = 0, a = 0; j < JE_LIGNES; j++) {
+    const b = JE_PREMIER + j * JE_LARGEUR;
+    if (J[b + JE_X] < 0) continue;
+    if (sortie === undefined) attentes.push({ x: J[b + JE_X], y: J[b + JE_Y], type: J[b + JE_TYPE] });
+    else { const o = attentes[a]; o.x = J[b + JE_X]; o.y = J[b + JE_Y]; o.type = J[b + JE_TYPE]; }
+    a++;
+  }
+  const s = sortie === undefined ? { libres: 0, pris: 0, verrouilles: 0, prochainLibre: -1, attentes } : sortie;
+  s.libres = J[JE_LIBRES]; s.pris = pris; s.verrouilles = verrouilles; s.prochainLibre = prochain; s.attentes = attentes;
+  return s;
+}
+
+// La cellule du cœur c (sa ligne au champ 11), si elle est une cellule du joueur de la maille ; -1 sinon (ligne vide :
+// x = -1).
+function celluleCoeur(vue, c) {
+  const x = vue.coeurs[c * CO_LARGEUR + CO_X], y = vue.coeurs[c * CO_LARGEUR + CO_Y];
+  if (!((x | 0) === x && (y | 0) === y && x >= 0 && y >= 0 && x < vue.W && y < vue.H)) return -1;
+  const i = y * vue.W + x;
+  return vue.proprio[i] === JOUEUR ? i : -1;
+}
+
+// Marque le corps de la cellule h : sa composante connexe par les arêtes du champ 5 (D > 0) entre cellules du joueur.
+// Rend la marque posée (marques[i] === elle : i est du corps).
+function marquerCorps(vue, h) {
+  if (generation[0] >= 0x3fffffff) { marques.fill(0); generation[0] = 0; }
+  const g = ++generation[0], W = vue.W, H = vue.H, P = vue.proprio, V = vue.veines;
+  marques[h] = g; file[0] = h;
+  for (let debut = 0, fin = 1; debut < fin;) {
+    const i = file[debut++], y = (i / W) | 0, x = i - y * W;
+    for (let k = 0; k < 4; k++) {
+      // l'arête « avant » k de i, puis celle de la voisine d'en face qui arrive sur i
+      let nx = x + ARETE_DX[k], ny = y + ARETE_DY[k];
+      if (nx >= 0 && nx < W && ny < H && V[i * VE_LARGEUR + VE_D + k] > 0) {
+        const j = ny * W + nx;
+        if (P[j] === JOUEUR && marques[j] !== g) { marques[j] = g; file[fin++] = j; }
+      }
+      nx = x - ARETE_DX[k]; ny = y - ARETE_DY[k];
+      if (nx >= 0 && nx < W && ny >= 0) {
+        const j = ny * W + nx;
+        if (V[j * VE_LARGEUR + VE_D + k] > 0 && P[j] === JOUEUR && marques[j] !== g) { marques[j] = g; file[fin++] = j; }
+      }
+    }
+  }
+  return g;
+}
+
+// Les distances au plus PORTEE_LOBE depuis la cellule h, sur la fenêtre 7 × 7 centrée sur h (F[(dy + 3)·7 + dx + 3],
+// LOIN au-delà ou hors de la maille) : pas nominaux, murs et cellules étrangères bloquants, règle du coin. Relaxation
+// jusqu'à ce que rien ne change (trois tours au plus suffisent : un chemin de 15 fait au plus 3 pas).
+function distancesLocales(vue, h, F) {
+  const W = vue.W, H = vue.H, P = vue.proprio, hy = (h / W) | 0, hx = h - hy * W;
+  F.fill(LOIN); F[CENTRE] = 0;
+  for (let change = 1; change !== 0;) {
+    change = 0;
+    for (let k = 0; k < COTE * COTE; k++) {
+      const d = F[k];
+      if (d > PORTEE_LOBE - PAS) continue;
+      const ly = ((k / COTE) | 0) - 3, lx = k - (ly + 3) * COTE - 3, x = hx + lx, y = hy + ly;
+      for (let v = 0; v < 8; v++) {
+        const mx = lx + VX[v], my = ly + VY[v], nx = x + VX[v], ny = y + VY[v];
+        if (mx < -3 || mx > 3 || my < -3 || my > 3 || nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
+        if (P[ny * W + nx] > JOUEUR) continue;
+        if (v >= 4 && (P[y * W + nx] > JOUEUR || P[ny * W + x] > JOUEUR)) continue;
+        const nd = d + (v < 4 ? PAS : DIAGONALE), m = (my + 3) * COTE + mx + 3;
+        if (nd <= PORTEE_LOBE && nd < F[m]) { F[m] = nd; change = 1; }
+      }
+    }
+  }
+}
+
+/**
+ * Le Lobe gras du cœur c (son rang dans coeurs[], de 0 à 3 ; RangeError sinon), calculé sur la trame (§ 3.7, définition
+ * de la tâche 1 du § 7.3) : les cellules du joueur du même corps que le cœur (composante connexe des arêtes D > 0 du
+ * champ 5) à distance ≤ 15 de sa cellule sur les pas nominaux (murs et cellules étrangères bloquants, règle du coin, sol
+ * libre traversable), hors celles qui sont aussi à cette portée d'un cœur placé avant lui dans coeurs[] et du même corps
+ * (une cellule à portée de deux cœurs va au premier). Écrit les indices de ses cellules, croissants, dans `sortie` (un
+ * Int32Array d'au moins LOBE_MAX valeurs ; RangeError sinon) et rend leur nombre (0 pour une ligne de cœur vide ou un
+ * cœur hors des cellules du joueur).
+ */
+export function lobeDe(vue, c, sortie) {
+  if (!((c | 0) === c && c >= 0 && c < CO_LIGNES)) throw new RangeError(`lobeDe : cœur ${c} (son rang dans coeurs[], de 0 à ${CO_LIGNES - 1})`);
+  if (!(sortie instanceof Int32Array) || sortie.length < LOBE_MAX) throw new RangeError(`lobeDe : la sortie est un Int32Array d'au moins ${LOBE_MAX} valeurs`);
+  const h = celluleCoeur(vue, c);
+  if (h < 0) return 0;
+  preparer(vue.N);
+  const g = marquerCorps(vue, h), W = vue.W, hy = (h / W) | 0, hx = h - hy * W;
+  distancesLocales(vue, h, fenetre);
+  exclue.fill(0);
+  for (let c2 = 0; c2 < c; c2++) {
+    const h2 = celluleCoeur(vue, c2);
+    if (h2 < 0 || marques[h2] !== g) continue;   // pas de cœur, ou un autre corps : rien en commun
+    const y2 = (h2 / W) | 0, x2 = h2 - y2 * W;
+    if (x2 - hx > 6 || hx - x2 > 6 || y2 - hy > 6 || hy - y2 > 6) continue;
+    distancesLocales(vue, h2, fenetreAvant);
+    for (let k = 0; k < COTE * COTE; k++) {
+      if (fenetre[k] > PORTEE_LOBE) continue;
+      const ly = ((k / COTE) | 0) - 3, ox = hx + k - (ly + 3) * COTE - 3 - x2, oy = hy + ly - y2;
+      if (ox >= -3 && ox <= 3 && oy >= -3 && oy <= 3 && fenetreAvant[(oy + 3) * COTE + ox + 3] <= PORTEE_LOBE) exclue[k] = 1;
+    }
+  }
+  let n = 0;
+  for (let k = 0; k < COTE * COTE; k++) {   // ligne après ligne : les indices sortent croissants
+    if (fenetre[k] > PORTEE_LOBE || exclue[k] !== 0) continue;
+    const ly = ((k / COTE) | 0) - 3, i = (hy + ly) * W + hx + k - (ly + 3) * COTE - 3;
+    if (vue.proprio[i] === JOUEUR && marques[i] === g) sortie[n++] = i;
+  }
+  return n;
+}
+
+/**
+ * Les flocons tenus de la carte de fin : `{ tenus, cible }`, le progrès et la cible de l'objectif (champ 14). Le progrès
+ * est compté par la règle du lieu hors des flocons exclus (F0 à Éveil) ; les gisements tenus du champ 7, eux, comptent F0
+ * et donnaient « 4 flocons tenus » pour un objectif de 3 (contrôle final du lot C).
+ */
+export function floconsFin(vue) {
+  return { tenus: vue.objectif[OB_PROGRES], cible: vue.objectif[OB_CIBLE] };
+}
+
+// ---------------------------------------------------------------- champs 20 à 35 du J2 (cahier du jalon 2, § 3.5 ; I0)
+//
+// Chaque fonction lit la vue et rend un objet de données simples. Avec `sortie` (un objet rendu par un appel précédent de la
+// même fonction, ou un objet vide), elle le remplit et le rend : ses objets de lignes et ses tableaux sont réutilisés d'un
+// appel à l'autre, et rien n'est alloué après le premier remplissage. Une liste se rend sous la forme `{ n, lignes }` :
+// les n premières lignes sont valides, les suivantes gardent des valeurs périmées.
+
+const dansMaille = (vue, i) => (i | 0) === i && i >= 0 && i < vue.N;
+
+// Une liste { n, lignes } de `max` objets faits par `fabrique`, reprise de `sortie` si elle en est une.
+function liste(sortie, max, fabrique) {
+  if (sortie !== undefined && sortie !== null && Array.isArray(sortie.lignes) && sortie.lignes.length >= max) return sortie;
+  const s = sortie !== undefined && sortie !== null ? sortie : {};
+  s.n = 0; s.lignes = [];
+  for (let k = 0; k < max; k++) s.lignes.push(fabrique());
+  return s;
+}
+
+/** Le territoire de la cellule i (champ 20) : 0 à personne, 1 à 4 l'organisme, 255 mur ; −1 hors de la maille. */
+export function territoireDe(vue, i) {
+  return dansMaille(vue, i) ? vue.territoire[i] : -1;
+}
+
+/**
+ * Le contact de la cellule i (champs 21 et 34) : `{ etat, tombe, tenue, pression, ligne }`. etat : 0 hors du contact,
+ * 1 au contact et qui perd (tombe : « tombe dans N pouls », de 1 à 254), 2 au contact sans perte (255 au champ 21 ; tombe
+ * 0). tenue R_j et pression N_j (S/s) viennent de la ligne de la cellule au champ 34 (ligne : son rang, −1 sans ligne ;
+ * tenue et pression 0 alors).
+ */
+export function contactDe(vue, i, sortie) {
+  const s = sortie !== undefined && sortie !== null ? sortie : { etat: 0, tombe: 0, tenue: 0, pression: 0, ligne: -1 };
+  s.etat = 0; s.tombe = 0; s.tenue = 0; s.pression = 0; s.ligne = -1;
+  if (!dansMaille(vue, i)) return s;
+  const c = vue.contact[i];
+  if (c !== 0) { s.etat = c === CONTACT_SANS_PERTE ? 2 : 1; s.tombe = c === CONTACT_SANS_PERTE ? 0 : c; }
+  // champ 34 : lignes triées par indice croissant, VIDE au-delà
+  let a = 0, b = CT_LIGNES - 1;
+  const I = vue.contactIndices;
+  while (b >= 0 && I[b] === VIDE) b--;
+  while (a <= b) {
+    const m = (a + b) >> 1, v = I[m];
+    if (v === i) { s.ligne = m; s.tenue = vue.contactForces[m * CT_LARGEUR + CT_TENUE]; s.pression = vue.contactForces[m * CT_LARGEUR + CT_PRESSION]; break; }
+    if (v < i) a = m + 1; else b = m - 1;
+  }
+  return s;
+}
+
+const ligneIntention = () => ({ org: 0, genre: 0, x: 0, y: 0, cible: 0, tEffet: -1, decompte: -1 });
+/**
+ * Les épingles des autres souches (champ 24) : `{ n, lignes }`, chaque ligne `{ org, genre, x, y, cible, tEffet, decompte }`
+ * (genre : GENRES_INTENTION ; tEffet −1 pour une épingle d'Appel posée ; decompte : tEffet − tic, en tics, −1 sans tEffet).
+ */
+export function epinglesRivales(vue, sortie) {
+  const s = liste(sortie, IA_LIGNES, ligneIntention), T = vue.intentionsAutres;
+  let n = 0;
+  for (let r = 0; r < IA_LIGNES; r++) {
+    const b = r * IA_LARGEUR;
+    if (T[b] === VIDE || T[b] <= 0) continue;
+    const l = s.lignes[n++];
+    l.org = T[b]; l.genre = T[b + 1]; l.x = T[b + 2]; l.y = T[b + 3]; l.cible = T[b + 4]; l.tEffet = T[b + 5];
+    l.decompte = l.tEffet >= 0 ? Math.max(0, l.tEffet - vue.tic) : -1;
+  }
+  s.n = n;
+  return s;
+}
+
+/**
+ * La feuille d'une rivale, l'organisme org de 2 à 4 (champs 23 et 25) : `{ org, souche, periode, phase, alleles, humeur,
+ * vivant, epargnee, devoree, aMerci, cellules, matiere, tresor, pulsions, genre, x, y, U, prix }`. matiere et tresor en S
+ * (le champ 23 les porte en millièmes) ; pulsions : les cinq g_p (Voracité, Expansion, Prudence, Rancune, Flair, S sur 10
+ * pouls) ; genre, x, y : l'action préparée (GENRES_INTENTION). null pour le joueur, hors de 2 à 4, ou une souche jamais vue.
+ */
+export function feuilleRivale(vue, org, sortie) {
+  if (!((org | 0) === org && org >= 2 && org <= SO_LIGNES)) return null;
+  const S = vue.souches, b = (org - 1) * SO_LARGEUR;
+  if (S[b] === VIDE || S[b] !== org) return null;
+  const s = sortie !== undefined && sortie !== null ? sortie : {};
+  if (!Array.isArray(s.pulsions) || s.pulsions.length !== 5) s.pulsions = [0, 0, 0, 0, 0];
+  const e = S[b + 6], Fe = vue.feuilles, f = (org - 2) * FE_LARGEUR;
+  s.org = org; s.souche = S[b + 1]; s.periode = S[b + 2]; s.phase = S[b + 3]; s.alleles = S[b + 4]; s.humeur = S[b + 5];
+  s.vivant = (e & SO_VIVANT) !== 0; s.epargnee = (e & SO_EPARGNEE) !== 0; s.devoree = (e & SO_DEVOREE) !== 0; s.aMerci = (e & SO_A_MERCI) !== 0;
+  s.cellules = S[b + 7]; s.matiere = S[b + 8] / 1000; s.tresor = S[b + 9] / 1000;
+  for (let k = 0; k < 5; k++) s.pulsions[k] = Fe[f + k];
+  s.genre = Fe[f + FE_GENRE]; s.x = Fe[f + FE_X]; s.y = Fe[f + FE_Y]; s.U = Fe[f + FE_U]; s.prix = Fe[f + FE_PRIX];
+  // (l'ordre des clés est celui de la première écriture : la sortie garde la forme d'un objet neuf)
+  return s;
+}
+
+const ligneAnnonce = () => ({ genre: 0, tAnnonce: 0, tEffet: 0, fin: 0, cible: 0, cx: 0, cy: 0, n: 0, cellules: [-1, -1, -1], etat: 0, decompte: 0 });
+/**
+ * L'observateur (champ 26) : `{ points, niveau, plafond, finRonde, part, extraction, gains, vigilance, n, annonces }`. part :
+ * la part visible (fraction ; le champ la porte en dixièmes de %) ; extraction : S par pouls de référence (le champ en
+ * dixièmes) ; annonces : les n annonces non vides, chacune `{ genre, tAnnonce, tEffet, fin, cible, cx, cy, n, cellules,
+ * etat, decompte }` (cellules : c0, c1, c2 ; decompte : tEffet − tic, au moins 0).
+ */
+export function observateurDe(vue, sortie) {
+  const s = sortie !== undefined && sortie !== null ? sortie : {};
+  if (!Array.isArray(s.annonces) || s.annonces.length < AN_LIGNES) { s.annonces = []; for (let k = 0; k < AN_LIGNES; k++) s.annonces.push(ligneAnnonce()); }
+  const O = vue.observateur, A = vue.annonces;
+  s.points = O[0]; s.niveau = O[1]; s.plafond = O[2]; s.finRonde = O[3]; s.part = O[4] / 1000; s.extraction = O[5] / 10;
+  s.gains = O[6]; s.vigilance = O[7];
+  let n = 0;
+  for (let r = 0; r < AN_LIGNES; r++) {
+    const b = r * AN_LARGEUR;
+    if (A[b] <= 0) continue;
+    const l = s.annonces[n++];
+    l.genre = A[b]; l.tAnnonce = A[b + 1]; l.tEffet = A[b + 2]; l.fin = A[b + 3]; l.cible = A[b + 4]; l.cx = A[b + 5]; l.cy = A[b + 6];
+    l.n = A[b + 7]; l.cellules[0] = A[b + 8]; l.cellules[1] = A[b + 9]; l.cellules[2] = A[b + 10]; l.etat = A[b + 11];
+    l.decompte = Math.max(0, l.tEffet - vue.tic);
+  }
+  s.n = n;
+  return s;
+}
+
+const lignePoussee = () => ({ org: 0, coeur: 0, epingle: 0, reste: 0, fin: 0 });
+/** Les Poussées en cours (champ 27) : `{ n, lignes }`, chaque ligne `{ org, coeur, epingle, reste, fin }` (org > 0). */
+export function poussees(vue, sortie) {
+  const s = liste(sortie, PO_LIGNES, lignePoussee), T = vue.poussees;
+  let n = 0;
+  for (let r = 0; r < PO_LIGNES; r++) {
+    const b = r * PO_LARGEUR;
+    if (!(T[b] > 0)) continue;
+    const l = s.lignes[n++];
+    l.org = T[b]; l.coeur = T[b + 1]; l.epingle = T[b + 2]; l.reste = T[b + 3]; l.fin = T[b + 4];
+  }
+  s.n = n;
+  return s;
+}
+
+const ligneCicatrice = () => ({ x: 0, y: 0, rayon: 0, fin: 0 });
+/** Les cicatrices (champ 28, à partir de la ligne CI_PREMIERE) : `{ n, lignes }`, chaque ligne `{ x, y, rayon, fin }`. */
+export function cicatrices(vue, sortie) {
+  const s = liste(sortie, CI_LIGNES, ligneCicatrice), T = vue.mercisCicatrices;
+  let n = 0;
+  for (let r = 0; r < CI_LIGNES; r++) {
+    const b = (CI_PREMIERE + r) * MC_LARGEUR;
+    if (T[b] === VIDE) continue;
+    const l = s.lignes[n++];
+    l.x = T[b]; l.y = T[b + 1]; l.rayon = T[b + 2]; l.fin = T[b + 3];
+  }
+  s.n = n;
+  return s;
+}
+
+const ligneMerci = () => ({ org: 0, coeur: 0, fin: 0, attaquant: 0, decompte: 0 });
+/** Les cœurs à merci (champ 28, 4 premières lignes) : `{ n, lignes }`, chaque ligne `{ org, coeur, fin, attaquant, decompte }`
+ * (decompte : fin − tic, au moins 0). */
+export function mercis(vue, sortie) {
+  const s = liste(sortie, ME_LIGNES, ligneMerci), T = vue.mercisCicatrices;
+  let n = 0;
+  for (let r = 0; r < ME_LIGNES; r++) {
+    const b = r * MC_LARGEUR;
+    if (T[b] === VIDE || T[b] <= 0) continue;
+    const l = s.lignes[n++];
+    l.org = T[b]; l.coeur = T[b + 1]; l.fin = T[b + 2]; l.attaquant = T[b + 3]; l.decompte = Math.max(0, l.fin - vue.tic);
+  }
+  s.n = n;
+  return s;
+}
+
+const ligneStructureAutre = () => ({ org: 0, numero: 0, t: 0, c: 0, x: 0, y: 0, sursis: false, longueur: 0, nx: 0, ny: 0, gisements: 0, cellules: 0 });
+/**
+ * Les structures des autres souches (champ 32) : `{ n, lignes }`, chaque ligne `{ org, numero, t, c, x, y, sursis, longueur,
+ * nx, ny, gisements, cellules }` (t et c décodés du type ; nx, ny : la normale unitaire au squelette à la puce ; gisements :
+ * bits des numéros servis ; cellules : celles que la coupe délierait).
+ */
+export function structuresAutres(vue, sortie) {
+  const s = liste(sortie, SA_LIGNES, ligneStructureAutre), T = vue.structuresAutres;
+  let n = 0;
+  for (let r = 0; r < SA_LIGNES; r++) {
+    const b = r * SA_LARGEUR;
+    if (T[b] === VIDE || T[b] <= 0) continue;
+    const l = s.lignes[n++];
+    l.org = T[b]; l.numero = T[b + 1]; l.t = typeDeCode(T[b + 2]); l.c = classeDeCode(T[b + 2]); l.x = T[b + 3]; l.y = T[b + 4];
+    l.sursis = sursisDe(T[b + 5]) === 1; l.longueur = longueurDe(T[b + 5]); l.nx = T[b + 6] / 1000; l.ny = T[b + 7] / 1000;
+    l.gisements = T[b + 8]; l.cellules = T[b + 9];
+  }
+  s.n = n;
+  return s;
+}
+
+const ligneCarte = () => ({ locus: 0, allele: 0, greffe: 0 });
+/**
+ * La pioche (champ 30) : `{ etat, nombre, cartes, focus, attente, apercus, progression, perte }`. etat : 0 fermée, 1 ouverte,
+ * 2 choisie ; cartes : 5 objets `{ locus, allele, greffe }`, les `nombre` premiers valides ; attente : `{ locus, allele }`
+ * de l'expression en attente, null sans ; apercus : les 5 × 2 aperçus de carte ; progression du fantôme de carte ; perte
+ * de biomasse du lieu (part).
+ */
+export function piocheDe(vue, sortie) {
+  const s = sortie !== undefined && sortie !== null ? sortie : {};
+  if (!Array.isArray(s.cartes) || s.cartes.length < 5) { s.cartes = []; for (let k = 0; k < 5; k++) s.cartes.push(ligneCarte()); }
+  if (!Array.isArray(s.apercus) || s.apercus.length !== 10) s.apercus = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  if (s.reserveAttente === undefined) Object.defineProperty(s, 'reserveAttente', { value: { locus: -1, allele: -1 }, enumerable: false });
+  const P = vue.pioche, A = vue.apercusCartes;
+  s.etat = P[0]; s.nombre = P[1];
+  for (let k = 0; k < 5; k++) { const b = PI_CARTES + k * PI_CARTE_LARGEUR, c = s.cartes[k]; c.locus = P[b]; c.allele = P[b + 1]; c.greffe = P[b + 2]; }
+  s.focus = P[PI_FOCUS];
+  if (P[PI_LOCUS_ATTENTE] >= 0) { s.reserveAttente.locus = P[PI_LOCUS_ATTENTE]; s.reserveAttente.allele = P[PI_ALLELE_ATTENTE]; s.attente = s.reserveAttente; }
+  else s.attente = null;
+  for (let k = 0; k < 10; k++) s.apercus[k] = A[AC_APERCUS + k];
+  s.progression = A[AC_PROGRESSION]; s.perte = A[AC_PERTE];
+  return s;
+}
+
+/** Les marques (champ 33) : `{ lieu, campagne, profil }` : 7 comptes par catégorie (CATEGORIES_MARQUE − 1), du lieu et de la
+ * campagne, puis les s_c des 6 catégories de fin. */
+export function marquesDe(vue, sortie) {
+  const s = sortie !== undefined && sortie !== null ? sortie : {};
+  if (!Array.isArray(s.lieu) || s.lieu.length !== 7) s.lieu = [0, 0, 0, 0, 0, 0, 0];
+  if (!Array.isArray(s.campagne) || s.campagne.length !== 7) s.campagne = [0, 0, 0, 0, 0, 0, 0];
+  if (!Array.isArray(s.profil) || s.profil.length !== PF_LARGEUR) s.profil = [0, 0, 0, 0, 0, 0];
+  const M = vue.marques;
+  for (let k = 0; k < 7; k++) { s.lieu[k] = M[MA_LIEU + k]; s.campagne[k] = M[MA_CAMPAGNE + k]; }
+  for (let k = 0; k < PF_LARGEUR; k++) s.profil[k] = vue.profilFin[k];
+  return s;
+}

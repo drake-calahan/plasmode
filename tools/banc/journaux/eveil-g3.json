@@ -1,0 +1,85 @@
+{
+ "critere": 1,
+ "lieu": "eveil",
+ "automate": "eveil",
+ "graine": 3,
+ "duree": 4800,
+ "journal": [
+  {
+   "tic": 60,
+   "commande": {
+    "type": "appeler",
+    "x": 68,
+    "y": 52,
+    "typeAppel": "gisement",
+    "org": 1
+   }
+  },
+  {
+   "tic": 60,
+   "commande": {
+    "type": "appeler",
+    "x": 72,
+    "y": 28,
+    "typeAppel": "etendue",
+    "org": 1
+   }
+  },
+  {
+   "tic": 360,
+   "commande": {
+    "type": "appeler",
+    "x": 27,
+    "y": 79,
+    "typeAppel": "etendue",
+    "org": 1
+   }
+  },
+  {
+   "tic": 900,
+   "commande": {
+    "type": "appeler",
+    "x": 10,
+    "y": 46,
+    "typeAppel": "etendue",
+    "org": 1
+   }
+  },
+  {
+   "tic": 1140,
+   "commande": {
+    "type": "remplacer",
+    "epingle": 3,
+    "x": 30,
+    "y": 74,
+    "org": 1
+   }
+  },
+  {
+   "tic": 1620,
+   "commande": {
+    "type": "appeler",
+    "x": 10,
+    "y": 52,
+    "typeAppel": "gisement",
+    "org": 1
+   }
+  }
+ ],
+ "empreintes": [
+  678545813,
+  4028323120,
+  117607582,
+  1009238146,
+  2868001063,
+  3131481149,
+  293399279,
+  917947498
+ ],
+ "issue": {
+  "etat": "gagne",
+  "tic": 4799,
+  "cause": "objectif",
+  "pic": 387
+ }
+}

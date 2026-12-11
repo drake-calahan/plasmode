@@ -1,0 +1,742 @@
+// PLASMODE v2 — la page du jeu (cahier du J1, § 3.2, § 3.8, § 3.9 et § 7.7, lot C).
+// Démarrage : GL, profil de qualité, peau (le pilote de src/v2/peau.js et SimPeau), rendu. Puis la carte de titre, les
+// entrées (src/interface/ecoute.js), et la boucle de chaque image :
+//   horloge → tics de partie (chacun publie sa trame) → lecteur → adaptateur et pilote (peau.tic) → pas de peau (60 par
+//   seconde) → image (composition, surcouche 2D, écran).
+// Le coût du tic plus celui du pilote est mesuré et passé à l'horloge. Les premières apparitions prennent leur image pour
+// la planche datée de la carte de fin. Ni le cœur ni le Lobe gras ne vont à la peau : la surcouche (lentilles.js) les montre.
+//
+// (J2, cahier du jalon 2, § 7.10, tâche 2 ; lot C2) La page joue la campagne de l'acte I (src/jeu/page.js : la séance,
+// ses cartes, ses pauses ; src/interface/ecran-j2.js : les places neuves du HUD). Un lieu suivant, [Rejouer] et [Rejouer
+// l'acte] rechargent la page avec le bloc de campagne (sessionStorage) : la maille change d'un lieu à l'autre. Pendant la
+// pause du fantôme ou de la pioche, aucun tic : le fantôme (ou le fantôme de carte) reçoit le budget de l'image.
+//
+// Adresses :
+//   index.html                la page du jeu : la campagne de l'acte I (carte de titre, [Commencer] ou [Continuer])
+//   index.html?banc&lieu=detour|…&campagne=1&automate=scripte|…&fantome=local|complet&graine=n
+//                             (J2, § 3.9) un lieu seul, ou la campagne (&campagne=1 : cartes et entrées comme la page) ;
+//                             &automate=scripte : le Scripté du lieu joue ; &robot=1 : le Scripté conseille sans jouer
+//                             (window.__v2.conseil, que le robot du banc rejoue en gestes, tools/banc/jalon2.mjs)
+//   index.html?mesure         la page de mesure (src/jeu/mesure.js, § 3.9)
+//   index.html?banc&...       le mode banc (§ 3.9) : source, graine, bruit, automate | journal, vitesse (0 : seul __v2.avancer
+//                             fait avancer le temps), auDela, reprendre ;
+//                             ni carte ni entrée ; &sauver=0 : pas de sauvegarde tous les 100 tics (seulement __v2.sauver())
+//   &f=0|1|2                  cran de finesse du profil (défaut 1) ; &profil=n ; &touch ; &pc
+// window.__v2 (avancer, info, capture, journal, empreintes, sauver ; au J2 fantome, pioche, campagne, observer, conseil,
+// jusquaConseil) sert au banc, en lecture et pour le temps ; window.__errs recueille les erreurs (index.html).
+import { createGL } from '../gl.js';
+import { SimPeau, setWorldSize } from '../sim.js';
+import { Renderer } from '../render.js';
+import { pickProfile, Governor } from '../quality.js';
+import { Peau } from '../v2/peau.js';
+import {
+  creerPartie, soumettreJoueur, avancerPartie, prendreTrame, rendreTrame, etatPartie, journal, restaurerPartie,
+  empreintePartie, mesuresPartie, republierTrame,
+} from './partie.js';
+import { lireAdresse, budgetImage, creerSeance, crochetsBanc, creerConseil, creerAutomateMonde } from './page.js';
+import { LIEUX_ACTE_I, ecrireBlocCampagne, TAILLE_BLOC_CAMPAGNE } from './campagne.js';
+import { creerHorloge, regler, ralentir, avancerHorloge, vitesseEffective, vitesseChoisie, ecartAffiche } from './horloge.js';
+import { creerEnregistrement } from './enregistrement.js';
+import { creerStockage, supportNavigateur } from './stockage.js';
+import { creerLecteur, PROPRIO_MUR, VIDE, EP_LIGNES, EP_LARGEUR, ST_LIGNES, ST_LARGEUR, ST_NUMERO, ST_X, ST_Y } from '../interface/lecteur-trame.js';
+import { creerAdaptateur } from '../peau/adaptateur.js';
+import { creerCamera, redimensionner, poserBoite, ajusterPalier, versEcran } from '../interface/camera.js';
+import { creerControle } from '../interface/controle.js';
+import { ecouter } from '../interface/ecoute.js';
+import { creerHud, modeleHud, creerEmergences } from '../interface/hud.js';
+import { creerLentilles, etiquettesScene } from '../interface/lentilles.js';
+import { creerCarnet, creerCarnetActe1, memoireLocale } from '../interface/carnet.js';
+import { creerEcranJ2 } from '../interface/ecran-j2.js';
+import { distancesCorps, floconsFin } from '../interface/vue-ecran.js';
+import { politiqueEveil } from '../interface/automates/politique-eveil.js';
+import { politiqueMinimale } from '../interface/automates/politique-minimale.js';
+import { creerAutomateEcran } from '../interface/automates/ecran.js';
+import { decide } from '../interface/automates/scripte.js';
+
+const q = new URLSearchParams(location.search);
+const num = (k, d) => (q.has(k) && q.get(k) !== '' && Number.isFinite(Number(q.get(k))) ? Number(q.get(k)) : d);
+const BANC = q.has('banc'), MESURE = q.has('mesure');
+const TOUCH = q.has('touch') || (!q.has('pc') && matchMedia('(pointer: coarse)').matches);
+const PROF = pickProfile(num('profil', 0), TOUCH);
+const CRAN = Math.max(0, Math.min(2, num('f', 1)));
+export const CELL = 8;   // unités de monde par cellule de la maille (celles de la peau)
+// L'échelle de la v1 à l'écran, par pixel de la plus petite dimension de la toile (docs/v2/peau.md, src/v2/demo.js) :
+// 0,786 à 707 px au téléphone, 0,735 à 625 px à l'ordinateur. ECH = z1 / z2 (z2 : l'échelle de la v2 au palier × 1).
+const Z1 = { mobile: 0.786 / 707, pc: 0.735 / 625 };
+const maintenant = () => performance.now();
+
+// ---------------------------------------------------------------- le moteur de la peau
+
+/**
+ * GL, SimPeau, pilote et rendu pour une maille W × H, sur `canvas`. ech : l'échelle des agents (src/v2/demo.js).
+ * Rend { gl, sim, peau, ren, E, pas(), dessiner(temps), boite } ; boite : la boîte ronde des murs { cx, cy, rayon } (cellules).
+ */
+export function creerMoteur({ canvas, W, H, graine = 1, ech = 0.9, cran = CRAN, profil = PROF, boite }) {
+  const AG = profil.agents[cran];
+  const gl = createGL(canvas);
+  setWorldSize(W * CELL, H * CELL);
+  const sim = new SimPeau(gl, AG[0], AG[1], 1.5, { W, H, cell: CELL, finesse: num('fin', AG[2] / ech) });
+  const peau = new Peau({ W, H, cell: CELL, agents: sim.N, finesse: sim.finesse, graine, ech });
+  const ren = new Renderer(gl, canvas, { peau: true });
+  ren.setLite(profil.lite); ren.bloomMips = profil.bloomMips;
+  ren.deep.set([0.26, 0.09, 0.00]); ren.mid.set([1.00, 0.60, 0.05]); ren.hot.set([1.00, 0.95, 0.62]);   // l'or de la v1
+  const disque = new Float32Array([boite.cx * CELL, boite.cy * CELL, boite.rayon * CELL, 1]);
+  const E = { pulsation: peau.P.pulsation, pulsK: peau.P.pulsK, ondes: peau.P.ondes, matiere: peau.P.matiere, trait: peau.P.trait, disque, cible: new Float32Array(4), voir: new Float32Array([peau.P.secours, 1, 1, 1]) };
+  return {
+    gl, sim, peau, ren, E, boite, ag: AG,
+    /** Un pas de peau (1/60 s). */
+    pas() { peau.pas(); sim.televerser(peau); sim.step(peau.P); },
+    /** La composition, à l'instant `temps` (s). */
+    dessiner(temps) { ren.clearSprites(); ren.drawPeau(sim, temps, E); },
+  };
+}
+
+/** La boîte ronde d'une trame : le centre et le rayon (cellules, coordonnées de la caméra) des cellules hors des murs. */
+export function boiteDe(vue) {
+  const W = vue.W, H = vue.H, pr = vue.proprio;
+  let n = 0, sx = 0, sy = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (pr[y * W + x] !== PROPRIO_MUR) { n++; sx += x + 0.5; sy += y + 0.5; }
+  const cx = n ? sx / n : W / 2, cy = n ? sy / n : H / 2;
+  let r2 = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (pr[y * W + x] !== PROPRIO_MUR) r2 = Math.max(r2, (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2);
+  return { cx, cy, rayon: Math.sqrt(r2) + 0.5 };
+}
+
+/** La source d'une partie d'après l'adresse (mode banc) : un lieu (chargé), ou une scène. */
+async function sourceDe(nom) {
+  if (nom === 'reference') return { scene: 'reference', joueur: q.get('automate') === 'joueur' };
+  if (nom === 'disque') return { scene: 'disque', cellules: num('cellules', 2000), K: num('K', 1) };
+  const r = await fetch(new URL('../logique/lieux/eveil.json', import.meta.url));
+  if (!r.ok) throw new Error(`lieu « eveil » introuvable (${r.status})`);
+  return r.json();
+}
+
+// ---------------------------------------------------------------- statistiques des temps
+
+function creerSerie(taille = 1 << 14) {
+  const v = new Float32Array(taille);
+  let n = 0, somme = 0, pire = 0;
+  return {
+    noter(x) { v[n % taille] = x; n++; somme += x; if (x > pire) pire = x; },
+    resume() {
+      const k = Math.min(n, taille);
+      if (!k) return { moy: 0, p99: 0, pire: 0, n: 0 };
+      const t = Array.from(v.subarray(0, k)).sort((a, b) => a - b);
+      return { moy: somme / n, p99: t[Math.min(k - 1, Math.floor(0.99 * k))], pire, n };
+    },
+    vider() { n = 0; somme = 0; pire = 0; },
+  };
+}
+
+// ---------------------------------------------------------------- la page
+
+// (J2, décision 92 d) les chiffres d'arène des cartes de la pioche (assets/pioche/chiffres.json, tools/pioche-cartes.mjs) :
+// des données hors de src/logique/, lues par l'écran comme les planches ; null s'ils manquent (les cartes s'écrivent sans)
+async function chargerChiffresPioche() {
+  try {
+    const r = await fetch(new URL('../../assets/pioche/chiffres.json', import.meta.url));
+    return r.ok ? await r.json() : null;
+  } catch { return null; }
+}
+
+// (J2) les données des quatre lieux de l'acte I
+async function chargerLieux() {
+  const l = await Promise.all(LIEUX_ACTE_I.map(async nom => {
+    const r = await fetch(new URL(`../logique/lieux/${nom}.json`, import.meta.url));
+    if (!r.ok) throw new Error(`lieu « ${nom} » introuvable (${r.status})`);
+    return [nom, await r.json()];
+  }));
+  return Object.fromEntries(l);
+}
+// (J2) le passage d'un rechargement à l'autre : le bloc de campagne en base 64, l'entrée ('titre' | 'jeu'), la graine du
+// lieu joué seul au banc
+const SESSION = { bloc: 'plasmode.v2.bloc', entree: 'plasmode.v2.entree', seul: 'plasmode.v2.seul', reprendre: 'plasmode.v2.reprendre' };
+function lireSession(k) { try { const v = sessionStorage.getItem(k); sessionStorage.removeItem(k); return v; } catch { return null; } }
+const versBase64 = o => btoa(String.fromCharCode(...o));
+const deBase64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+function blocDe(campagne) { const b = new Uint8Array(TAILLE_BLOC_CAMPAGNE); ecrireBlocCampagne(campagne, new DataView(b.buffer), 0); return b; }
+
+async function demarrer() {
+  const toile = document.getElementById('c'), toile2d = document.getElementById('lentilles'), racine = document.getElementById('jeu');
+  const adresse = lireAdresse(location.search);
+  // (J2) la page joue la campagne ; au banc, un lieu (&lieu) ou la campagne (&campagne=1) ; sinon le banc du J1
+  const J2 = !BANC || adresse.lieu !== null || adresse.campagne;
+  const ROBOT = BANC && q.get('robot') === '1', CARTES = !BANC || adresse.campagne;
+  // les entrées du contrôle passent à la séance hors banc, en campagne, au robot et pour l'automate à l'écran (ses gestes)
+  const ENTREES = !BANC || adresse.campagne || ROBOT || adresse.automate === 'ecran';
+  const nomSource = J2 ? null : BANC ? (q.get('source') || 'eveil') : 'eveil';
+  const lieux = J2 ? await chargerLieux() : null;
+  const chiffresPioche = J2 ? await chargerChiffresPioche() : null;
+  const source = J2 ? null : await sourceDe(nomSource);
+  const graine = Math.max(1, Math.floor(num('graine', nomSource === 'reference' ? 7 : 1)));
+  const options = { graine };
+  if (BANC && q.has('bruit')) options.bruitLongueur = num('bruit', 0.15);
+  let journalBanc = [];
+  if (BANC && q.get('journal')) {
+    const r = await fetch(q.get('journal'));
+    journalBanc = await r.json();
+    if (!Array.isArray(journalBanc)) journalBanc = journalBanc.journal || [];
+  }
+  const auDela = BANC && q.get('auDela') === '1';
+
+  // la sauvegarde (§ 3.8) : IndexedDB et localStorage, sous try/catch ; au J2, celle de la campagne, avec son bloc
+  let memoire = null; try { memoire = globalThis.localStorage; memoire.getItem('plasmode'); } catch { memoire = null; }
+  let stockage = null; try { if (globalThis.indexedDB) stockage = creerStockage(supportNavigateur()); } catch { stockage = null; }
+  let seance = null;
+  const enreg = creerEnregistrement({ stockage, memoire, nom: J2 ? 'acte1' : (source.nom || source.scene), campagne: J2 ? () => seance.campagne() : null });
+  const sauverPeriodique = !(BANC && q.get('sauver') === '0');   // &sauver=0 (banc) : seules les sauvegardes forcées (sauver())
+
+  // (J2) la séance : reprise de la sauvegarde, bloc d'un rechargement, ou séance neuve
+  const blocSession = J2 ? lireSession(SESSION.bloc) : null, entree = J2 ? lireSession(SESSION.entree) : null;
+  const seulSession = J2 ? lireSession(SESSION.seul) : null, reprendreSession = J2 && lireSession(SESSION.reprendre) === '1';
+  const journalDu = rang0 => (journalBanc.length ? r => (r === rang0 ? journalBanc : []) : null);
+  if (J2 && (reprendreSession || (BANC && q.get('reprendre') === '1'))) {
+    const r = await enreg.charger({ lieux });
+    if (r && lieux[r.nom]) {
+      let queue = r.queue;
+      if (journalBanc.length) queue = queue.concat(journalBanc.filter(e => e.tic >= r.tic));
+      seance = creerSeance({ lieux, bloc: blocDe(r.campagne), partie: restaurerPartie(lieux[r.nom], r.sauvegarde, { queue }), fantome: adresse.fantome });
+    }
+  }
+  if (J2 && seance === null && blocSession) {
+    seance = creerSeance({ lieux, bloc: deBase64(blocSession), titre: entree === 'titre', fantome: adresse.fantome, seul: seulSession ? Number(seulSession) : null });
+  }
+  if (J2 && seance === null) {
+    seance = creerSeance({ lieux, graine: adresse.graine, campagne: adresse.campagne, lieu: adresse.lieu, titre: CARTES, fantome: adresse.fantome,
+      journal: journalDu(adresse.lieu ? LIEUX_ACTE_I.indexOf(adresse.lieu) : 0) });
+  }
+  const lieu = J2 ? lieux[LIEUX_ACTE_I[seance.rang()]] : null, rangJ2 = J2 ? seance.rang() : -1;
+  // (J2) les notions du lieu : au contrôle du J2 dès Le détour ; Éveil garde la table du J1 (§ 1 : rien ne change)
+  const notions = J2 && rangJ2 > 0 ? [...lieu.notions, ...(lieu.aides || [])] : null;
+  const actes = J2 && Array.isArray(lieu.actes) ? lieu.actes : [];
+  const solidite = J2 && lieu.lentilles.includes('solidite') ? 2 : J2 && lieu.lentilles.includes('soliditeReduite') ? 1 : 0;
+  // rechargement de la page sur le bloc de la séance (lieu suivant, [Rejouer], [Rejouer l'acte], [Continuer] du titre)
+  function recharger(entreeNeuve, seul = null) {
+    try {
+      sessionStorage.setItem(SESSION.bloc, versBase64(seance.bloc())); sessionStorage.setItem(SESSION.entree, entreeNeuve);
+      if (seul !== null) sessionStorage.setItem(SESSION.seul, String(seul));
+    } catch { /* sans sessionStorage, la page repart de la carte de titre */ }
+    location.reload();
+  }
+
+  // la partie
+  let P = null, prise = null, vue = null, net = true, trames = 0;
+  // (I7) le contrôle a-t-il lu la trame présente ? Celle du tic 0, prise au démarrage d'un lieu (ou par remplacer()), ne
+  // lui passe pas
+  let controleAJour = false;
+  const lecteur = creerLecteur();
+  async function reprise() {
+    const r = await enreg.charger();
+    if (!r) return null;
+    let queue = r.queue;
+    if (journalBanc.length) queue = queue.concat(journalBanc.filter(e => e.tic >= r.tic));
+    return restaurerPartie(source, r.sauvegarde, { queue });
+  }
+  if (J2) P = seance.partie();
+  else {
+    P = BANC && q.get('reprendre') === '1' ? await reprise() : null;
+    if (P === null) P = creerPartie(source, { ...options, journal: journalBanc });
+  }
+  // une trame avant tout : le tic 0 joué (la goutte posée, la pénombre levée) ; sans lui rien ne se montre
+  // (une partie reprise en pause de pioche ou finie ne joue pas de tic : sa trame est republiée)
+  if (avancerPartie(P, 1, { auDela }) === 0 || !prendre()) { republierTrame(P); prendre(); }
+
+  function prendre() {
+    const t = prendreTrame(P);
+    if (t === null) return false;
+    if (prise !== null) rendreTrame(P, prise.buffer);
+    prise = t; vue = lecteur.lire(t.buffer); trames++;
+    return true;
+  }
+
+  // la caméra, l'écran, le contrôle
+  const W = vue.W, H = vue.H, boite = boiteDe(vue);
+  // (I8) une caméra du J2 à la page du J2 : les paliers du portrait (§ 5.7)
+  const camera = creerCamera({ largeur: W, hauteur: H, j2: J2 });
+  const horloge = creerHorloge({ dt: 0.1, ticsMax: 2 });
+  const controle = creerControle({
+    camera,
+    // (J2) la commande du joueur passe par la séance : le choix de la pioche par choisirCarte
+    soumettre: c => { if (!ENTREES) return; if (J2) seance.soumettre(c); else soumettreJoueur(P, c); },
+    regler: v => regler(horloge, v),
+    ralentir: o => ralentir(horloge, o),
+    notions, actes, solidite,
+    lancerFantome: c => { if (J2) seance.lancerFantome(c); },
+    annulerFantome: () => { if (J2) seance.annulerFantome(); },
+    confirmerFantome: c => { if (J2) seance.confirmerFantome(c); },
+    choisirCarte: choix => { if (J2) seance.choisir(choix); },
+  });
+  // (J2) le carnet d'un lieu de l'acte I après Éveil (carnet.js, creerCarnetActe1), à la forme du carnet du J1
+  const carnet = J2 && rangJ2 > 0 ? (() => {
+    const c = creerCarnetActe1({ lieu: LIEUX_ACTE_I[rangJ2] }), ctx = { notions };
+    return { commencer(t) { c.avancer(t); }, trame(v, t) { c.trame(v, t, ctx); }, avancer: t => c.avancer(t), ligne: () => c.ligne(), fin() {} };
+  })() : creerCarnet({ memoire: memoireLocale() });
+  let enJeu = BANC && !CARTES, finMontree = false;
+  const hud = creerHud({
+    document, racine, controle, toiles: [toile, toile2d],
+    commencer: () => { hud.cacher(); commencer(); },
+    continuer: async () => { hud.cacher(); const R = await reprise(); if (R) remplacer(R); commencer(); },
+    rejouer: () => { try { sessionStorage.setItem('plasmode.v2.rejouer', '1'); } catch { /* rien */ } enreg.effacer(); location.reload(); },
+  });
+  // (J2) window.__v2.fantome, pioche, campagne, observer (page.js)
+  const crochets = J2 ? crochetsBanc({
+    seance, vue: () => vue,
+    ecran: () => { const e = controle.etat(); return { camera, feuille: e.feuille, question: e.question, loupe: e.loupe, pause: e.pause, lentille: e.lentille, vitesse: e.vitesse, vitesseEffective: null, ligne: null }; },
+  }) : null;
+  // (J2) l'écran du J2 : places neuves, cartes de la campagne ; ses actions passent par la séance
+  const ecranJ2 = J2 ? creerEcranJ2({
+    document, hud: hud.racine, controle,
+    actions: {
+      commencer: () => { ecranJ2.cacher(); seance.commencer(); commencer(); },
+      reprendre: () => { try { sessionStorage.setItem(SESSION.reprendre, '1'); } catch { /* rien */ } location.reload(); },
+      continuer: () => { seance.continuer(); recharger('titre'); },
+      rejouer: () => { const g = seance.graineSeule(); seance.rejouer(); recharger('jeu', g); },
+      rejouerActe: () => { seance.rejouerActe(); enreg.effacer(); recharger('titre'); },
+      // (décision 92 d) [Fantôme 10 pouls] met la carte au focus sans l'ouvrir en grand : sa barre et son résultat
+      // s'écrivent sur la petite carte
+      fantomeCarte: k => { controle.bouton('carte', k); controle.bouton('fermer'); seance.lancerFantomeCarte(k); },
+      annulerFantomeCarte: () => seance.annulerFantomeCarte(),
+      progression: () => (vue && vue.pioche ? progressionVue() : 0),
+    },
+  }) : null;
+  const progressionVue = () => { const H = crochets ? crochets.pioche() : null; return H ? H.progression : 0; };
+  const lentilles = creerLentilles({ toile: toile2d });
+  let d = null;
+  function disposer() {
+    const w = Math.max(1, racine.clientWidth || innerWidth), h = Math.max(1, racine.clientHeight || innerHeight);
+    d = hud.disposer(w, h);
+    if (ecranJ2 && notions) d = ecranJ2.disposer(w, h);   // (J2) les places du J2 (la feuille du portrait sous les boutons)
+    redimensionner(camera, w, h, d.marges);
+    return { w, h };
+  }
+  disposer();
+  poserBoite(camera, boite);
+
+  // le moteur de la peau, à l'échelle de la v1 (ECH = z1 / z2, z2 l'échelle de la v2 au palier × 1, en unités de monde)
+  const z1 = (Z1[PROF.key] || Z1.pc) * Math.min(camera.largeurEcran, camera.hauteurEcran);
+  const ech = num('ech', z1 / (camera.echelle / CELL));
+  let resK = 1;
+  function ajusterToile() {
+    let dpr = Math.min(num('dpr', devicePixelRatio || 1), PROF.dprCap) * resK;
+    const cw = camera.largeurEcran, ch = camera.hauteurEcran, px = cw * ch * dpr * dpr;
+    if (px > PROF.maxPx * resK * resK) dpr *= Math.sqrt(PROF.maxPx * resK * resK / px);
+    const w = Math.max(2, Math.round(cw * dpr)), h = Math.max(2, Math.round(ch * dpr));
+    if (toile.width !== w || toile.height !== h) { toile.width = w; toile.height = h; }
+  }
+  ajusterToile();
+  const M = creerMoteur({ canvas: toile, W, H, graine: P.graine, ech, boite });
+  M.ren.resize();
+  const peau = M.peau, adaptateur = creerAdaptateur(W, H);
+  // l'affichage courbé de la peau, pour la surcouche, la sélection et les gestes (camera.js)
+  camera.ondes = {
+    versLogique: (x, y) => { const l = peau.versLogique(x * CELL, y * CELL); return [l[0] / CELL, l[1] / CELL]; },
+    versAffiche: (x, y) => { const a = peau.versEcran(x * CELL, y * CELL); return [a[0] / CELL, a[1] / CELL]; },
+  };
+  const gov = new Governor(PROF, {
+    res: k => { resK = k; ajusterToile(); M.ren.resize(); },
+    fx: f => { M.ren.bloomMips = f >= 2 ? PROF.bloomMips : f === 1 ? Math.min(3, PROF.bloomMips) : 0; },
+    finesse: () => { crans.finesse++; },
+  });
+  const crans = { res: () => resK, fx: () => gov.fx, finesse: 0 };
+  const regulateur = q.get('regulateur') !== '0';
+
+  // les premières apparitions : leur image est prise juste après la composition suivante
+  const demandes = [];
+  const emergences = creerEmergences({
+    j2: J2 && rangJ2 > 0,
+    capturer: ({ x, y }) => { const c = document.createElement('canvas'); c.width = 160; c.height = 160; demandes.push({ c, x, y }); return c; },
+  });
+  function servirDemandes() {
+    while (demandes.length) {
+      const { c, x, y } = demandes.shift();
+      try {
+        const k = toile.width / camera.largeurEcran, p = camera.ondes.versAffiche(x + 0.5, y + 0.5);
+        const mg = camera.marges, ux = mg.gauche + (camera.largeurEcran - mg.gauche - mg.droite) / 2, uy = mg.haut + (camera.hauteurEcran - mg.haut - mg.bas) / 2;
+        const sx = (ux + (p[0] - camera.cx) * camera.echelle) * k, sy = (uy + (p[1] - camera.cy) * camera.echelle) * k, demi = 80 * k;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(toile, sx - demi, sy - demi, 2 * demi, 2 * demi, 0, 0, 160, 160);
+        ctx.drawImage(toile2d, (sx - demi) * toile2d.width / toile.width, (sy - demi) * toile2d.height / toile.height, 2 * demi * toile2d.width / toile.width, 2 * demi * toile2d.height / toile.height, 0, 0, 160, 160);
+      } catch { /* l'image manquera à la planche */ }
+    }
+  }
+
+  // l'automate du banc : une politique de B0 sur la trame de chaque tic joué, avant le tic suivant (§ 3.9), aux tics où
+  // l'arène la fait décider (tools/automates/automates.mjs : eveil aux fins de pouls, minimal aux tics ≡ 9 mod 10)
+  const automate = BANC && !journalBanc.length ? adresse.automate : 'inerte';
+  const politique = automate === 'eveil' ? { f: politiqueEveil, periode: 60, reste: 59 } : automate === 'minimal' ? { f: politiqueMinimale, periode: 10, reste: 9 } : null;
+  // (J2) &automate=scripte : le Scripté du lieu joue par la séance ; &robot=1 : il conseille seulement (window.__v2.conseil)
+  // (J2, § 3.9) &automate=expert|novice : l'expert du § 2.2 lit le monde et joue par la séance, au journal (page.js) ;
+  // &automate=ecran : l'automate à l'écran (ecran.js) lit observer() et joue par gestes au contrôle de la page (la politique
+  // du lieu : celle du Scripté réécrite sur observer() aux lieux 2 à 4, décision 90 d ; celle d'Éveil sinon)
+  if (J2 && BANC && automate === 'joueur') (window.__errs || []).push("banc : l'automate « joueur » est celui du J1, sans lieu du J2");
+  const automateMonde = J2 ? creerAutomateMonde(automate) : null;
+  const automateEcran = J2 && automate === 'ecran' ? creerAutomateEcran({ controle, camera, graine: adresse.graine, notions, lieu: LIEUX_ACTE_I[rangJ2] }) : null;
+  const conseil = J2 && (automate === 'scripte' || ROBOT) ? creerConseil(LIEUX_ACTE_I[rangJ2]) : null;
+  let conseilVu = { tic: -1, commandes: [] };
+  let distances = null;
+  const sortie = [];
+  function decider() {
+    if (conseil !== null) {
+      const dec = conseil.decider(vue, seance.pause() === 'pioche');
+      if (dec === null) return;
+      if (ROBOT) { if (dec.length) conseilVu = { tic: vue.tic, commandes: dec }; return; }
+      for (const c of dec) seance.soumettre(c);
+      return;
+    }
+    if (politique === null || vue.tic % politique.periode !== politique.reste) return;
+    if (distances === null || distances.length < vue.N) distances = new Int32Array(vue.N);
+    distancesCorps(vue, distances);
+    const n = politique.f(vue, distances, sortie);
+    for (let a = 0; a < n; a++) soumettreJoueur(P, sortie[a]);
+  }
+  // (J2) la trame republiée pendant une pause (fantôme, pioche) : le contrôle, le carnet et l'écran la lisent
+  function lirePause() {
+    if (!prendre()) return false;
+    if (conseil !== null && seance.pause() === 'pioche') decider();
+    controle.trame(vue); controleAJour = true; carnet.trame(vue, temps, controle.etat()); emergences.trame(vue, temps);
+    return true;
+  }
+
+  // les mesures (§ 3.9, J1-22, J1-24) et les empreintes du banc
+  const S = { tic: creerSerie(), pilote: creerSerie(), image: creerSerie(), surcouche: creerSerie(), ticPilote: creerSerie(), ticsImage: creerSerie() };
+  const secondes = [];   // par seconde réelle : { images, ticPiloteMoyParImage, ticsMax, pire image }
+  let seconde = { t0: 0, images: 0, tp: 0, ticsMax: 0, imagePire: 0 };
+  const empreintes = [];
+  let temps = 0;   // secondes d'affichage depuis le départ
+
+  const soumettreAutomatePage = c => seance.soumettre(c);
+  // un tic de partie et ce qui le suit (trame, lecteur, automate, écran, adaptateur, pilote, sauvegarde)
+  function jouerTic() {
+    const t0 = maintenant();
+    if (automateMonde !== null) automateMonde.jouer(P, soumettreAutomatePage);
+    if (avancerPartie(P, 1, { auDela }) === 0) return -1;
+    const t1 = maintenant();
+    if (!prendre()) return -1;
+    decider();
+    controle.trame(vue); controleAJour = true; carnet.trame(vue, temps, controle.etat()); emergences.trame(vue, temps);
+    if (automateEcran !== null) automateEcran.trame(vue);
+    const t2 = maintenant();
+    peau.tic(adaptateur.remplir(vue), net); net = false;
+    const t3 = maintenant();
+    if (sauverPeriodique) enreg.apresTic(P);
+    // la copie de la sauvegarde (copierEtat, tous les 100 tics) tourne sur le fil : elle compte dans le coût du tic où
+    // elle tombe, donc dans l'image et dans le coût passé à l'horloge (§ 3.8, J1-24)
+    const t4 = maintenant();
+    S.tic.noter(t1 - t0); S.pilote.noter(t3 - t2); S.ticPilote.noter(t1 - t0 + t3 - t2 + t4 - t3);
+    if (BANC && vue.tic % 10 === 9) empreintes.push({ tic: vue.tic, empreinte: empreintePartie(P) });
+    return t1 - t0 + t3 - t2 + t4 - t3;
+  }
+  function remplacer(R) {
+    if (prise !== null) { rendreTrame(P, prise.buffer); prise = null; }
+    P = R; net = true; controleAJour = false;
+    avancerPartie(P, 0);
+    if (!prendre()) { avancerPartie(P, 1, { auDela }); prendre(); }
+    peau.tic(adaptateur.remplir(vue), true); net = false;
+  }
+  function commencer() {
+    enJeu = true;
+    carnet.commencer(temps);
+    regler(horloge, BANC ? vitesseBanc() : 1);
+    // (J2) la sauvegarde à l'entrée du lieu (§ 4.6)
+    if (J2 && sauverPeriodique) enreg.sauver(P).catch(() => {});
+  }
+  function vitesseBanc() { const v = num('vitesse', 1); return [0, 1, 2, 4].includes(v) ? v : 1; }
+
+  // la carte de fin (hors banc)
+  function fin() {
+    if (J2) return finJ2();
+    if (BANC || finMontree) return;
+    const e = etatPartie(P);
+    if (e.etat === 'enCours') return;
+    finMontree = true;
+    // les flocons de l'objectif (F0 exclu), pas tous les gisements tenus
+    const { tenus, cible } = floconsFin(vue);
+    hud.fin({ cause: e.cause, tics: e.tic + 1, pic: e.pic, tenus, cible }, emergences.planche());
+    enreg.effacer();
+  }
+
+  // (J2) la carte de fin du lieu ou de l'acte, dès que la séance la rend (hors pause de pioche)
+  function finJ2() {
+    if (finMontree) return;
+    const carte = seance.issue();
+    if (carte === null) return;
+    finMontree = true;
+    if (!CARTES) return;
+    enJeu = false;
+    if (carte.genre === 'acte') { ecranJ2.finActe(carte); enreg.effacer(); } else ecranJ2.fin(carte);
+  }
+
+  // La surcouche (lentilles.js) et le HUD : ils ne se refont que si ce qu'ils montrent a pu changer depuis la dernière
+  // fois — une trame lue, un geste ou un bouton (controle.version), la caméra, le temps affiché (au quart de seconde : les
+  // décomptes et la durée des puces), la ligne du carnet, la vitesse — ou si une loupe grossit la peau vivante. Sinon
+  // l'image garde la surcouche déjà dessinée et le HUD déjà posé : aucune allocation, aucun travail. `forcer` les refait.
+  // Rend l'instant où la surcouche est finie (le HUD suit).
+  const cle = new Float64Array(12), cleNeuve = new Float64Array(12);
+  let ligneVue = null;
+  function ecran(forcer, ts) {
+    const ligne = carnet.ligne(), choisie = vitesseChoisie(horloge), effective = vitesseEffective(horloge);
+    cleNeuve[0] = trames; cleNeuve[1] = controle.version(); cleNeuve[2] = camera.cx; cleNeuve[3] = camera.cy; cleNeuve[4] = camera.echelle;
+    cleNeuve[5] = camera.largeurEcran; cleNeuve[6] = camera.hauteurEcran; cleNeuve[7] = Math.floor(temps * 4);
+    cleNeuve[8] = choisie; cleNeuve[9] = ecartAffiche(choisie, effective) ? Math.round(effective * 10) : -1; cleNeuve[10] = enJeu ? 1 : 0; cleNeuve[11] = ligne ? ligne.fin : -1;
+    let pareil = !forcer && ligne === ligneVue && !controle.loupeOuverte();
+    for (let k = 0; pareil && k < 12; k++) pareil = cle[k] === cleNeuve[k];
+    if (pareil) return ts;
+    cle.set(cleNeuve); ligneVue = ligne;
+    // (les entrées de la surcouche et du HUD sont reprises d'un redessin à l'autre, comme le modèle : un redessin n'alloue
+    // rien, arbitrage du 08/12, J1-21)
+    const etat = controle.etat(), actives = emergences.actives(vue, temps, ligne);
+    vitesseEcran.choisie = choisie; vitesseEcran.effective = ecartAffiche(choisie, effective) ? effective : null;
+    entreeLentilles.largeur = camera.largeurEcran; entreeLentilles.hauteur = camera.hauteurEcran; entreeLentilles.emergences = actives;
+    // (décision 91 a, c2-8) l'étiquette du cœur affamé évite le bandeau : ses places, reprises à chaque disposition
+    if (dEvitee !== d) {
+      dEvitee = d; entreeLentilles.eviter = [];
+      for (const k of BANDEAU) if (d.places[k]) entreeLentilles.eviter.push(d.places[k]);
+    }
+    const s = lentilles.dessiner(vue, etat, camera, entreeLentilles);
+    const tl = maintenant();
+    entreeHud.vue = vue; entreeHud.etat = etat; entreeHud.ligne = ligne; entreeHud.temps = temps; entreeHud.disposition = d; entreeHud.emergences = actives;
+    entreeHud.etiquettes = etiquettesScene(s, entreeHud.etiquettes);   // les puces d'apparition évitent les étiquettes de la toile
+    const m = modeleHud(entreeHud, sortieHud);
+    hud.image(m);
+    if (ecranJ2) {
+      optionsEcranJ2.solidite = solidite; optionsEcranJ2.carteResultat = J2 ? seance.texteResultatCarte() : null;
+      ecranJ2.image(m, vue, camera, etat, optionsEcranJ2);
+    }
+    return tl;
+  }
+  const vitesseEcran = { choisie: 1, effective: null }, entreeLentilles = { largeur: 0, hauteur: 0, emergences: null, eviter: [] }, sortieHud = {};
+  const BANDEAU = ['addition', 'alterne', 'tresor', 'objectif', 'menace'];   // les places du bandeau, que la toile évite
+  let dEvitee = null;
+  const optionsEcranJ2 = { solidite: 0, carteResultat: null };   // repris d'un redessin à l'autre (contre-épreuve du lot C2)
+  const entreeHud = { vue: null, etat: null, ligne: null, temps: 0, vitesse: vitesseEcran, camera, disposition: null, emergences: null, etiquettes: [], notions, actes: notions ? actes : undefined, chiffresPioche };
+
+  // la boucle
+  peau.tic(adaptateur.remplir(vue), true); net = false;
+  let dernier = 0, coutTic = 0, acc = 0, rendu = 0;
+  const imagePause = { intervalle: 0, rendu: 0 };   // (J2) l'image passée à la séance pendant une pause (reprise)
+  function image(now) {
+    requestAnimationFrame(image);
+    const ti = maintenant();
+    const rdt = dernier ? Math.min(0.25, (now - dernier) / 1000) : 0; dernier = now;
+    temps += rdt;
+    if (regulateur && enJeu) gov.sample(rdt);
+    // les tics dus
+    let tp = 0, joues = 0;
+    // (J2) la pause du fantôme ou de la pioche : aucun tic ; le fantôme reçoit le temps de l'image moins le rendu (au
+    // moins 8 ms, § 6.3), la trame republiée est lue ; la sauvegarde attend la fin de la pause (enregistrement.js)
+    const pause = J2 && enJeu ? seance.pause() : null;
+    if (J2) enreg.suspendre(pause !== null);
+    if (pause !== null) {
+      imagePause.intervalle = rdt * 1000; imagePause.rendu = rendu;
+      const t0 = maintenant();
+      seance.image(imagePause);
+      tp = maintenant() - t0;
+      lirePause();
+      fin();
+    } else if (enJeu) {
+      const n = J2 ? seance.ticsPermis(avancerHorloge(horloge, rdt, coutTic)) : avancerHorloge(horloge, rdt, coutTic);
+      for (let i = 0; i < n; i++) { const c = jouerTic(); if (c < 0) break; tp += c; joues++; }
+      if (joues) coutTic = coutTic ? 0.8 * coutTic + 0.2 * tp / joues : tp / joues;
+      // fin de partie : les événements restants arrivent dans des trames du même état
+      if (!joues && prendre()) { controle.trame(vue); controleAJour = true; carnet.trame(vue, temps, controle.etat()); emergences.trame(vue, temps); }
+      fin();
+    }
+    S.ticsImage.noter(joues);
+    // l'écran
+    controle.image(now, rdt);
+    carnet.avancer(temps);
+    // les pas de peau, 60 par seconde
+    acc += rdt;
+    let pas = 0;
+    while (acc >= 1 / 60 && pas < PROF.maxSteps) { M.pas(); acc -= 1 / 60; pas++; }
+    if (acc > 0.1) acc = 0;
+    // la vue de la composition : le point montré au centre de l'écran, en unités de monde (caméra en cellules)
+    const w = camera.largeurEcran, h = camera.hauteurEcran, mg = camera.marges;
+    const ux = mg.gauche + (w - mg.gauche - mg.droite) / 2, uy = mg.haut + (h - mg.haut - mg.bas) / 2;
+    M.ren.view[0] = (camera.cx + (w / 2 - ux) / camera.echelle) * CELL;
+    M.ren.view[1] = (camera.cy + (h / 2 - uy) / camera.echelle) * CELL;
+    M.ren.view[2] = camera.echelle / CELL * (toile.width / w);
+    M.dessiner(temps);
+    const ts = maintenant();
+    ecran(false, ts);
+    servirDemandes();
+    const tf = maintenant();
+    rendu = tf - ti - tp;
+    S.surcouche.noter(tf - ts);
+    S.image.noter(tf - ti - tp);
+    // par seconde
+    if (!seconde.t0) seconde.t0 = now;
+    seconde.images++; seconde.tp += tp; seconde.ticsMax = Math.max(seconde.ticsMax, joues); seconde.imagePire = Math.max(seconde.imagePire, tf - ti);
+    if (now - seconde.t0 >= 1000) {
+      secondes.push({ tic: vue.tic, images: seconde.images, ticPilote: seconde.tp / seconde.images, ticsMax: seconde.ticsMax, imagePire: +seconde.imagePire.toFixed(2), vitesse: vitesseEffective(horloge) });
+      if (secondes.length > 4000) secondes.shift();
+      seconde = { t0: now, images: 0, tp: 0, ticsMax: 0, imagePire: 0 };
+    }
+  }
+
+  // le redimensionnement, la page cachée, les entrées
+  addEventListener('resize', () => { disposer(); ajusterPalier(camera); ajusterToile(); M.ren.resize(); });
+  const cacher = () => { try { enreg.cacher(P); } catch { /* gardé */ } };
+  addEventListener('pagehide', cacher);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') cacher(); });
+  if (ENTREES) ecouter(toile, controle.gestes, { fenetre: window });
+
+  // le départ : la carte de titre, ou la partie (banc, ou [Rejouer])
+  let rejouer = false; try { rejouer = sessionStorage.getItem('plasmode.v2.rejouer') === '1'; sessionStorage.removeItem('plasmode.v2.rejouer'); } catch { /* rien */ }
+  if (J2) {
+    // (J2) la carte de titre du lieu ([Continuer] : la sauvegarde de la campagne), ou le lieu tout de suite (rechargement
+    // de [Rejouer], reprise, banc sans carte)
+    hud.cacher();
+    if (BANC) { const v = num('vitesse', 1); if (v === 0.5) { regler(horloge, 1); ralentir(horloge, true); } else regler(horloge, vitesseBanc()); }
+    if (seance.etat() === 'titre') ecranJ2.titre(seance.carteTitre(), { sauvegarde: !blocSession && !BANC && enreg.aSauvegarde() });
+    else if (CARTES) commencer();
+  } else if (BANC) {
+    const v = num('vitesse', 1);
+    if (v === 0.5) { regler(horloge, 1); ralentir(horloge, true); } else regler(horloge, [0, 1, 2, 4].includes(v) ? v : 1);
+    hud.cacher();
+  } else if (rejouer) { hud.cacher(); commencer(); } else hud.titre({ sauvegarde: enreg.aSauvegarde() });
+  requestAnimationFrame(image);
+
+  // ---------------------------------------------------------------- crochets du banc (§ 3.9), en lecture
+  window.__v2 = {
+    /** Joue `secondes` de jeu tout de suite (mode banc), puis la peau repart nette. Rend le tic. */
+    avancer(s) {
+      const n = Math.round(s * 10);
+      // (J2) ni pendant une pause, ni hors du jeu (carte de titre ou de fin)
+      for (let i = 0; i < n; i++) { if (J2 && (!enJeu || seance.ticsPermis(1) === 0)) break; if (jouerTic() < 0) break; fin(); }
+      if (J2) fin();
+      peau.tic(adaptateur.remplir(vue), true);
+      return vue.tic;
+    },
+    /** (J2) Le fantôme : `{ statut, mode, duree, images, budget, budgetMoyen }` (page.js). */
+    fantome: () => (crochets ? crochets.fantome() : null),
+    /** (J2) La pioche : `{ ouverte, cartes, focus, progression, budget, budgetMoyen, duree, fantome }`. */
+    pioche: () => (crochets ? crochets.pioche() : null),
+    /** (J2) La campagne : `{ rang, lieu, graine, essais, porte, etat }`, et la carte montrée. */
+    campagne: () => (crochets ? { ...crochets.campagne(), carte: ecranJ2.carteMontree(), enJeu } : null),
+    /** (J2) observer(vue, écran) : ce que l'écran montre. */
+    observer: () => (crochets ? crochets.observer() : null),
+    /** (J2, &robot=1) Les commandes que le Scripté a décidées à sa dernière décision, `{ tic, commandes }`, sans les jouer. */
+    conseil: () => ({ tic: conseilVu.tic, commandes: conseilVu.commandes.map(c => ({ ...c })) }),
+    /**
+     * (J2, &robot=1) Joue les tics jusqu'à une décision neuve du Scripté (au plus `borne` tics), une pause ou la fin :
+     * `{ tic, conseil, pause, etat }`. Le robot joue ensuite le conseil en gestes.
+     */
+    jusquaConseil(borne = 600) {
+      const t0 = conseilVu.tic;
+      for (let i = 0; i < borne; i++) {
+        if (!enJeu || seance.ticsPermis(1) === 0 || conseilVu.tic !== t0) break;
+        if (jouerTic() < 0) break;
+        fin();
+      }
+      fin();
+      peau.tic(adaptateur.remplir(vue), true);
+      return { tic: vue.tic, conseil: conseilVu.tic !== t0 ? conseilVu : null, pause: seance.pause(), etat: seance.etat() };
+    },
+    /**
+     * (J2, I7, décision 90 c) Joue les tics jusqu'au prochain instant de décision de l'automate à l'écran (le tic 0, une fin
+     * de pouls : decide de scripte.js ; au plus `borne` tics), une pause ou la fin : `{ tic, decision, pause, etat }`. Le
+     * robot lit alors observer() et joue sa décision en gestes. La trame présente passe d'abord au contrôle s'il ne l'a pas
+     * lue (celle du tic 0, prise au démarrage d'un lieu ou par remplacer()).
+     */
+    jusquaDecision(borne = 600) {
+      if (!controleAJour) { controle.trame(vue); controleAJour = true; }
+      for (let i = 0; i < borne; i++) {
+        if (!enJeu || seance.ticsPermis(1) === 0) break;
+        if (jouerTic() < 0) break;
+        fin();
+        if (decide(vue.tic)) break;
+      }
+      fin();
+      peau.tic(adaptateur.remplir(vue), true);
+      return { tic: vue.tic, decision: decide(vue.tic), pause: seance.pause(), etat: seance.etat() };
+    },
+    info() {
+      const e = etatPartie(P), t = S.tic.resume(), ti = S.ticsImage.resume();
+      let cellules = 0; for (let i = 0; i < vue.N; i++) cellules += vue.proprio[i] === 1 ? 1 : 0;
+      return {
+        tic: vue.tic, cellules, objectif: { id: vue.objectif[0], progres: vue.objectif[1], cible: vue.objectif[2], finTics: vue.objectif[3] },
+        issue: e, enJeu, fin: finMontree,
+        mesures: {
+          tic: { moy: t.moy, p99: t.p99, pire: t.pire, n: t.n }, pilote: S.pilote.resume().moy, pilotePire: S.pilote.resume().pire,
+          ticPilote: S.ticPilote.resume(), image: S.image.resume().moy, imageP99: S.image.resume().p99,
+          surcouche: S.surcouche.resume(), ticsParImage: { moy: ti.moy, max: ti.pire }, vitesseEffective: vitesseEffective(horloge),
+          tramesSautees: mesuresPartie(P).tramesSautees, copie: enreg.mesures().copie, secondes: secondes.slice(),
+          crans: { res: crans.res(), fx: crans.fx(), finesse: crans.finesse }, profil: PROF.key, cran: CRAN, toile: [toile.width, toile.height],
+          agents: M.sim.N, ech: +ech.toFixed(3), piste: [M.sim.TW, M.sim.TH],
+        },
+      };
+    },
+    /** Vide les mesures (le banc mesure à partir d'un instant choisi). */
+    vider() { for (const k in S) S[k].vider(); secondes.length = 0; },
+    capture() { M.dessiner(temps); return toile.toDataURL('image/jpeg', 0.9); },
+    /**
+     * J1-21 : `n` images enchaînées sans tic, chacune un pas de peau, la composition, l'attente de la carte (lecture d'un
+     * pixel : la carte a fini la composition), la surcouche 2D et le HUD. Rend en ms, par image : { image: { moy, p99, pire }
+     * (la somme des cinq), pas, composition, attente, surcouche: { moy, p99 }, hud: { moy, p99 }, surcoucheHud: { moy, p99 } }.
+     * `forcer` (vrai par défaut) redessine la surcouche et le HUD à chaque image ; faux, ils ne se refont que si ce qu'ils
+     * montrent a changé, comme dans la boucle de la page.
+     */
+    chronoImage(n = 60, forcer = true) {
+      const im = creerSerie(), pp = creerSerie(), co = creerSerie(), at = creerSerie(), sc = creerSerie(), hu = creerSerie(), sh = creerSerie(), px = new Uint8Array(4), gl = M.gl;
+      for (let k = 0; k < n; k++) {
+        const t0 = maintenant();
+        M.pas(); temps += 1 / 60;
+        const t1 = maintenant(); pp.noter(t1 - t0);
+        M.dessiner(temps);
+        const t2 = maintenant(); co.noter(t2 - t1);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        const t3 = maintenant(); at.noter(t3 - t2);
+        const t4 = ecran(forcer, t3); sc.noter(t4 - t3);
+        const t5 = maintenant(); hu.noter(t5 - t4); sh.noter(t5 - t3);
+        im.noter(t5 - t0);
+      }
+      const r = im.resume(), s = sc.resume(), h = hu.resume(), b = sh.resume();
+      return { image: { moy: r.moy, p99: r.p99, pire: r.pire }, pas: pp.resume().moy, composition: co.resume().moy, attente: at.resume().moy,
+        surcouche: { moy: s.moy, p99: s.p99 }, hud: { moy: h.moy, p99: h.p99 }, surcoucheHud: { moy: b.moy, p99: b.p99 }, n,
+        profil: PROF.key, cran: CRAN, agents: M.sim.N };
+    },
+    journal: () => journal(P),
+    empreintes: () => empreintes.slice(),
+    sauver: () => enreg.sauver(P).then(() => enreg.derniere()),
+    camera: () => ({ cx: camera.cx, cy: camera.cy, echelle: camera.echelle, marges: { ...camera.marges }, largeur: camera.largeurEcran, hauteur: camera.hauteurEcran }),
+    controle: () => controle.etat(),
+    /** Le point de l'écran (px CSS) où se montre le point (x, y) de la maille (cellules). */
+    versEcran: (x, y) => versEcran(camera, x, y),
+    /** (J2) La cellule du corps la plus proche de (x, y) (cellules), à `dmin` cellules au moins s'il en est une, et sa place à
+     * l'écran, ou null : le départ d'un glisser (un départ collé au point visé ne passe pas le jeu du doigt). */
+    corpsProche(x, y, dmin = 0) {
+      let m = -1, dm = Infinity, m2 = -1, dm2 = Infinity;
+      for (let i = 0; i < vue.N; i++) {
+        if (vue.proprio[i] !== 1) continue;
+        const cx = i % vue.W, cy = (i - cx) / vue.W, dd = (cx - x) ** 2 + (cy - y) ** 2;
+        if (dd < dm) { dm = dd; m = i; }
+        if (dd >= dmin * dmin && dd < dm2) { dm2 = dd; m2 = i; }
+      }
+      if (m2 >= 0) m = m2;
+      if (m < 0) return null;
+      const cx = m % vue.W, cy = (m - cx) / vue.W, p = versEcran(camera, cx + 0.5, cy + 0.5);
+      return { x: cx, y: cy, ex: p.x, ey: p.y };
+    },
+    /** (J2) La structure de numéro `numero` (champ 15) : sa cellule de squelette et sa place à l'écran, ou null. */
+    structure(numero) {
+      const S = vue.structures;
+      for (let r = 0; r < ST_LIGNES; r++) {
+        const b = r * ST_LARGEUR;
+        if (S[b + ST_NUMERO] !== numero) continue;
+        const x = S[b + ST_X], y = S[b + ST_Y], p = versEcran(camera, x + 0.5, y + 0.5);
+        return { x, y, ex: p.x, ey: p.y };
+      }
+      return null;
+    },
+    /** Les épingles de la trame et leur place à l'écran. */
+    epingles() {
+      const l = [], e = vue.epingles;
+      for (let r = 0; r < EP_LIGNES; r++) { const o = EP_LARGEUR * r; if (e[o] === VIDE) continue; const p = versEcran(camera, e[o + 1] + 0.5, e[o + 2] + 0.5); l.push({ numero: e[o], x: e[o + 1], y: e[o + 2], type: e[o + 3], ex: p.x, ey: p.y }); }
+      return l;
+    },
+  };
+}
+
+if (MESURE) import('./mesure.js').then(m => m.lancerMesure({ creerMoteur, boiteDe, sourceDe })).catch(e => { (window.__errs || []).push(String(e && e.stack || e)); });
+else demarrer().catch(e => { (window.__errs || []).push(String(e && e.stack || e)); console.error(e); });

@@ -1,0 +1,125 @@
+{
+ "critere": 1,
+ "lieu": "eveil",
+ "automate": "eveil",
+ "graine": 2,
+ "duree": 4800,
+ "journal": [
+  {
+   "tic": 60,
+   "commande": {
+    "type": "appeler",
+    "x": 68,
+    "y": 52,
+    "typeAppel": "gisement",
+    "org": 1
+   }
+  },
+  {
+   "tic": 60,
+   "commande": {
+    "type": "appeler",
+    "x": 34,
+    "y": 78,
+    "typeAppel": "etendue",
+    "org": 1
+   }
+  },
+  {
+   "tic": 420,
+   "commande": {
+    "type": "appeler",
+    "x": 72,
+    "y": 24,
+    "typeAppel": "etendue",
+    "org": 1
+   }
+  },
+  {
+   "tic": 600,
+   "commande": {
+    "type": "remplacer",
+    "epingle": 2,
+    "x": 72,
+    "y": 30,
+    "org": 1
+   }
+  },
+  {
+   "tic": 900,
+   "commande": {
+    "type": "appeler",
+    "x": 34,
+    "y": 78,
+    "typeAppel": "etendue",
+    "org": 1
+   }
+  },
+  {
+   "tic": 1080,
+   "commande": {
+    "type": "appeler",
+    "x": 10,
+    "y": 50,
+    "typeAppel": "etendue",
+    "org": 1
+   }
+  },
+  {
+   "tic": 1260,
+   "commande": {
+    "type": "remplacer",
+    "epingle": 5,
+    "x": 30,
+    "y": 74,
+    "org": 1
+   }
+  },
+  {
+   "tic": 2700,
+   "commande": {
+    "type": "appeler",
+    "x": 68,
+    "y": 52,
+    "typeAppel": "gisement",
+    "org": 1
+   }
+  },
+  {
+   "tic": 3240,
+   "commande": {
+    "type": "appeler",
+    "x": 68,
+    "y": 52,
+    "typeAppel": "gisement",
+    "org": 1
+   }
+  },
+  {
+   "tic": 4260,
+   "commande": {
+    "type": "appeler",
+    "x": 68,
+    "y": 52,
+    "typeAppel": "gisement",
+    "org": 1
+   }
+  }
+ ],
+ "empreintes": [
+  3280933267,
+  3428225189,
+  1819739436,
+  925316187,
+  4190325711,
+  915225091,
+  1537901507,
+  545783671
+ ],
+ "issue": {
+  "etat": "gagne",
+  "tic": 4799,
+  "cause": "objectif",
+  "pic": 385
+ }
+}

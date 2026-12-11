@@ -1,0 +1,193 @@
+# La trame du J1 et du J2
+
+La trame est la seule chose que l'interface et la peau lisent de la logique. Ce document reproduit le § 3.5 (disposition) et
+le § 3.6 (événements) du cahier du jalon 1, et leurs ajouts du cahier du jalon 2 (§ 3.5, § 3.6 : champs 20 à 35, codes 22 à
+37), puis dit comment `src/logique/trame.js` l'écrit et comment `src/jeu/partie.js`
+la publie. `src/logique/trame-format.js` est la seule source des décalages, des colonnes et des codes : `trame.js` et le
+lecteur (`src/interface/lecteur-trame.js`) l'importent, et `tests/trame-format.test.mjs` relit le tableau ci-dessous
+contre lui (les 35 champs), comme `tests/trame-j2.test.mjs`.
+
+## Disposition (§ 3.5)
+
+- Les champs se suivent dans l'ordre de la table, petit-boutistes, sans remplissage.
+- N = W·H. Un test de données impose W et H pairs, donc N multiple de 4 ; tous les décalages sont alors multiples de 4.
+- Les blocs par cellule sont entrelacés par cellule (i = y·W + x).
+- Une liste a une taille fixe ; une ligne vide porte −1 dans son premier champ (0 pour le type d'un événement).
+- Les données sont celles du joueur (organisme 1), sauf le propriétaire et l'en-tête. Au J2, **les champs 2, 3 et 5 portent
+  les données de toute souche sur les cellules révélées à l'organisme 1, 0 ailleurs (mur 255 au champ 3)** (masque de
+  pénombre, ci-dessous).
+
+| # | Champ | Contenu et codage | Type | Taille (octets) | Décalage |
+|---|---|---|---|---|---|
+| 1 | En-tête | tic (le tic joué), pouls = floor(tic/60), W, H, cellules vivantes (tous organismes) | Uint32 × 5 | 20 | 0 |
+| 2 | Cellules | m ; satisfaction en S (sat du corps, de 0 à 1) ; jeunesse = max(0 ; 1 − (tic − ne0)/12) ; Stock res_S (provision) ; 0 hors des cellules vivantes | Float32 × 4 | 16·N | 20 |
+| 3 | Propriétaire | 0 libre, 1 à 4 organisme, 255 mur | Uint8 | N | 20 + 16N |
+| 4 | Structure par cellule | Rang, de 1 à 64, dans la liste des structures visibles (champ 15), de la première qui couvre la cellule dans l'ordre de la Sélection ; 0 sinon | Uint8 | N | 20 + 17N |
+| 5 | Veines | 8 valeurs par cellule, dans cet ordre : D_E, D_S, D_SE, D_SO, puis Qm_E, Qm_S, Qm_SE, Qm_SO, du sucre, sur les arêtes « avant » de la cellule ; Qm signé, de la cellule vers la voisine, en S par seconde ; 0 sans arête | Float32 × 8 | 32·N | 20 + 18N |
+| 6 | Pénombre | revele[1][i] (0 ou 1), N octets ; puis reserveSol_S, Float32 × N, 0 hors du révélé | Uint8 ; Float32 | 5·N | 20 + 50N |
+| 7 | Gisements révélés | 32 lignes : numéro (dans le lieu, § 4.2), x, y (centre), reste, reste initial, débit du dernier pouls (S par pouls), tenu + 2·rayon (tenu : 0 ou 1) | Float32 × 7 | 896 | 20 + 55N |
+| 8 | Taches floues | 32 lignes : numéro (dans le lieu), centre x et y, rayon (r + 6), classe (0 petite, 1 moyenne, 2 riche) | Int16 × 5 | 320 | 916 + 55N |
+| 9 | Épingles | 6 lignes : numéro, x, y, type (1 gisement, 2 etendue, 3 soin, 4 route), t0 | Int32 × 5 | 120 | 1 236 + 55N |
+| 10 | Jetons | Jetons libres ; puis, pour chacun des 6 jetons : fin de son verrou (−1 s'il n'est pas verrouillé), x et y de la cible en attente (−1 sans cible), type de la cible (codes du champ 9 ; 0 sans cible) | Int32 × 25 | 100 | 1 356 + 55N |
+| 11 | Cœurs | 4 lignes, dans l'ordre de coeurs[] : x, y, trésor S, P, M, plafond S, P, M, repu (bits 0 à 2 : repu_k ; bit 3 : provisoire), faim (faim_c), cible x et y de la migration (−1 sans cible) | Float32 × 12 | 192 | 1 456 + 55N |
+| 12 | Bilan du pouls | 3 blocs de 7 valeurs, dans l'ordre S, P, M ; dans chaque bloc : Revenu, Entretien, Pertes, Échanges, surplus affiché (tous du dernier pouls, déjà arrondis), arrondi[k], ecart[k] (cumulé) | Float32 × 21 | 84 | 1 648 + 55N |
+| 13 | Délié | n (corps déliés d'au moins 3 cellules) ; x (matière perdue par les corps déliés sur le dernier pouls, affichée) | Int32 ; Float32 | 8 | 1 732 + 55N |
+| 14 | Objectif | identifiant (1 = flocons), progrès (à la dernière évaluation), cible (n des flocons ; 1 000 pour les types 2 à 5, dont le progrès est en millièmes : décision 77 d), fin datée en tics (−1 sans fin) | Int32 × 4 | 16 | 1 740 + 55N |
+| 15 | Structures visibles | 64 lignes, dans l'ordre de la Sélection (§ 6.3), puis l'ordre des types, puis le numéro : identité (numéro), type = t + 16·c (t : rang de 0 à 11 dans TYPES, tronc = 0 ; c : rang dans TYPES[t].classes ; Artère : t = 0, c = 1), x et y de la puce, état (bit 0 : en sursis, sans observation à la dernière passe ; bits 1 et plus : longueur en cellules) | Int32 × 5 | 1 280 | 1 756 + 55N |
+| 16 | Tronçons épais | 256 lignes : x0, y0, x1, y1, débit (S par pouls), classe (1 veine, 2 tronc, 3 artère) | Float32 × 6 | 6 144 | 3 036 + 55N |
+| 17 | Événements du tic | 32 lignes : type, a1, a2, a3 (§ 3.6) ; le surplus part dans la trame suivante | Int32 × 4 | 512 | 9 180 + 55N |
+| 18 | Lignes du bilan | 3 blocs de 8 valeurs, dans l'ordre S, P, M ; dans chaque bloc, les lignes L0 à L7 du § 5.1 sur le dernier pouls (S, non arrondies) | Float32 × 24 | 96 | 9 692 + 55N |
+| 19 | Concentration | φ_S de chaque cellule ; 0 hors des cellules vivantes | Float32 | 4·N | 9 788 + 55N |
+| 20 | Territoire | 0 à personne, 1 à 4 organisme, 255 mur ; une autre souche n'est écrite que sur les cellules révélées au joueur | Uint8 | N | 9 788 + 59N |
+| 21 | Contact | Pour toute cellule vivante au contact qui perd : min(254 ; ceil(paroi^e·m/(6·kC·(N − R)))), e = REGLAGE_CONTACT.paroiPerte (décision 71 ; 2 au point adopté, décision 74), « tombe dans N pouls » ; 255 au contact sans perte ; 0 sinon | Uint8 | N | 9 788 + 60N |
+| 22 | Fantôme et aperçu | bit 0 meurt, bit 1 tombe (corps délié par l'acte), bit 2 dans la région du fantôme ; bits 3-4, 5-6, 7-8, 9-10 : aperçu de Plasticité de la carte en focus sur les arêtes E, S, SE, SO (0 rien, 1 hausse, 2 baisse, 3 stable) ; écrit par republierTrame seulement, 0 dans la trame d'un tic | Uint16 | 2·N | 9 788 + 61N |
+| 23 | Souches | 4 lignes, par numéro d'organisme : numéro, souche (1 joueur, 2 Azur), période (tics), phase (tic du début du dernier battement), allèles visibles (bits 0-1 Plasticité, 2-3 Rythme, 4-5 Largeur, 6-7 Paroi), Humeur envers le joueur (0 pour lui), état (bit 0 vivant, 1 épargnée dans ce lieu, 2 dévorée, 3 un cœur à merci), cellules vivantes, matière totale (millièmes de S), trésor S (millièmes) ; ligne à −1 pour une souche sans cellule révélée au joueur (Choix, voir plus bas) | Int32 × 10 | 160 | 9 788 + 63N |
+| 24 | Intentions des autres souches | 24 lignes : org, genre (1 Appel de gisement, 2 d'étendue, 3 de flair, 4 Morsure, 5 Poussée, 6 coupe étrangère, 7 sort d'un cœur, 8 Rétracter ; 9, cran, n'est que dans la feuille du champ 25), x, y, cible, tEffet (−1 pour une épingle d'Appel posée) ; d'abord les épingles des rivales dont la cible est révélée, puis leurs télégraphes (etatJ2.telegraphes, genre ≠ 0) dont le lieu est révélé (décision 45) | Int32 × 6 | 576 | 9 948 + 63N |
+| 25 | Feuille des rivales | 3 lignes (organismes 2 à 4) : g_Voracité, g_Expansion, g_Prudence, g_Rancune, g_Flair (S sur 10 pouls), genre de l'action préparée, x, y, U, prix | Float32 × 10 | 120 | 10 524 + 63N |
+| 26 | Observateur | En-tête : points, niveau, plafond, tic de la prochaine fin de ronde, part visible (dixièmes de %), extraction par pouls de référence (dixièmes de S), gains prévus de la ronde, Vigilance de départ ; puis 4 lignes : genre, tAnnonce, tEffet, fin, cible, cx, cy, n, c0, c1, c2, état | Int32 × 8 ; Int32 × 12 × 4 | 224 | 10 644 + 63N |
+| 27 | Poussées | 4 lignes, une par organisme : org, cœur (rang), épingle, reste (S), fin (tic) | Float32 × 5 | 80 | 10 868 + 63N |
+| 28 | Merci et cicatrices | 4 lignes : org, cœur, fin, attaquant ; puis 16 lignes, les cicatrices les plus récentes : x, y, rayon, fin | Int32 × 4 | 320 | 10 948 + 63N |
+| 29 | Tableau de bord et aperçus | Coût, Longueur, Détour, Fragilité, Dépendance au cœur, α (colonnes 0 à 5 : le tableau de bord de la dernière passe des structures, α = maillage ; −1 pour une mesure indéfinie ou avant la première passe ; décision 61) ; entretien des veines et du tissu du dernier pouls (S) ; aperçus pour les crans 1, 2, 4, la Curiosité 0, 1, 2, les exploratrices 0, 1, 2, la Garde Forte, Moyenne, Faible ; cran, Curiosité, φC ; fin du verrou de réglage (−1) | Float32 × 24 | 96 | 11 268 + 63N |
+| 30 | Pioche | État (0 fermée, 1 ouverte, 2 choisie), nombre de cartes, 5 × (locus, allèle, greffe), carte en focus, locus et allèle en attente (−1) ; puis 5 × 2 aperçus de carte, progression du fantôme de carte, perte de biomasse du lieu (part) | Int32 × 20 ; Float32 × 12 | 128 | 11 364 + 63N |
+| 31 | Pause et fantôme | Republiée (0 ou 1), statut (0 aucun, 1 local en calcul, 2 prêt, 3 complet en calcul), progression (millièmes), code de la commande en attente ; puis Revenu, Entretien, Pertes, Échanges, Surplus prévus du pouls suivant (S), cellules qui meurent, qui tombent, effet sur l'Humeur | Int32 × 4 ; Float32 × 8 | 48 | 11 492 + 63N |
+| 32 | Structures des autres souches | 32 lignes : org, identité, type (t + 16·c), x et y de la puce, état (comme le champ 15), nx et ny de la normale (millièmes), gisements servis (bits), cellules que la coupe délierait | Int32 × 10 | 1 280 | 11 540 + 63N |
+| 33 | Marques | Marques du lieu par catégorie (7), de la campagne (7) ; puis s_c des 6 catégories de fin | Int32 × 14 ; Float32 × 6 | 80 | 12 820 + 63N |
+| 34 | Contact | 64 lignes, les cellules au contact révélées à l'organisme 1, triées par indice : les 64 indices (Int32), puis les 64 couples tenue R_j, pression N_j (S/s) | Int32 ; Float32 × 2 | 768 | 12 900 + 63N |
+| 35 | Épingles et jetons du joueur | 6 lignes d'épingles, dans l'ordre du champ 9 : numéro, type (1 à 4 ; 5 Morsure), organisme visé (0 hors Morsure) ; puis 6 lignes de jetons, dans l'ordre du champ 10 : état (0 libre, 1 pris, 2 immobilisé, 3 verrouillé), fin de l'état (−1 sans fin), cause (0 aucune, 1 Poussée, 2 coupe étrangère, 3 Morsure) | Int32 × 3 × 12 | 144 | 13 668 + 63N |
+
+Une trame fait **63·N + 13 812 octets** (cahier du jalon 2, § 3.5 ; au J1, 59·N + 9 788) : 832 560 octets (0,83 Mo) dans un
+lieu de 114 × 114 (N = 12 996), et 695 220 octets à Éveil (N = 10 816). B = 9 788 + 59N est le début du champ 20.
+
+**Le J2 (lot 0a, tâche 1).**
+- *Masque de pénombre.* Sur une cellule non révélée à l'organisme 1, les champs 2, 3 (0, sauf mur 255), 5, 20, 21 et 34 ne
+  montrent rien d'une autre souche. Le compte de cellules vivantes du champ 1 est celui des cellules du joueur et des
+  cellules révélées. Les lignes des champs 24 et 32 dont la cible ou la puce est cachée sont vides, sauf le télégraphe d'un
+  acte contre le joueur. `tests/trame-j2.test.mjs` change une cellule d'Azur non révélée et compare la trame, octet pour
+  octet.
+- *Taches floues.* Un gisement dont `monde.etatJ2.sansTache[numero]` vaut 1 n'a pas de ligne au champ 8 tant qu'il n'est
+  pas révélé ; révélé, il s'écrit au champ 7 comme les autres.
+- *Champs écrits depuis l'état déclaré* (§ 3.7) : à 0 tant que leur règle manque. Le champ 22 et le champ 31 (sauf
+  « republiée ») ne sont écrits que par `republierTrame` (fantôme, carte), à 0 dans la trame d'un tic.
+- *Événements du J2* : tous les organismes (au J1, les événements des organismes 2 à 4 n'entraient pas dans la trame) ;
+  les codes 1 à 21 gardent leur règle du J1.
+- *Choix* (lot 0a) : les champs mixtes (26, 30, 31, 33, 34) sont faits de deux parties qui se suivent, l'une après
+  l'autre et non ligne par ligne ; au champ 34, les 64 indices, puis les 64 couples (R, N). Le champ 28 est une seule
+  partie de 20 lignes de 4 valeurs (4 mercis, puis 16 cicatrices), le champ 35 une seule partie de 12 lignes de 3. Une
+  ligne du champ 23 est à −1 tant que la souche n'a aucune cellule révélée au joueur (« jamais vue » demanderait une
+  mémoire de plus ; voir le rapport du lot 0a, tâche 1).
+
+**Divergence et ajouts.** Les champs 1 à 17 sont ceux de la révision 3, dans son ordre. Celle-ci annonce 55·N + 9 620 octets.
+- **Ajout du cahier** : les champs 18 et 19. La carte de lecture montre la concentration, et la feuille du bilan montre les
+  lignes des termes. Aucune donnée cachée ne peut les fournir.
+- **Ajout du cahier** : le champ 10 porte en plus la cible en attente de chaque jeton (x, y, type : 72 octets) ; le
+  scripté d'Éveil la compte comme épinglée (§ 2.2) et ne lit que la trame, et le contrôle de la révision 3 relève cette
+  cible comme non déclarée.
+- Les codages en bits (tenu et rayon, type et classe, état et longueur, repu et provisoire) gardent les tailles de la
+  révision 3.
+- `trame-format.js` est la seule source des décalages et des ordres : trame.js et le lecteur l'importent, et un test relit
+  docs/v2/trame.md contre lui.
+
+**Définitions des champs calculés.**
+- *Longueur d'une structure* : l'attribut `longueur` de son type quand il existe (tronc, pont, empreinte) ; sinon son
+  nombre de cellules.
+- *Puce* : la cellule de l'empreinte la plus proche du barycentre de l'empreinte, en entiers : (n·x − Σx)² + (n·y − Σy)²
+  minimal, départage par indice. C'est une fonction de l'empreinte du moment, sans mémoire.
+- *Tronçon épais* : un morceau d'un segment du squelette (chaîne entre deux nœuds) dont le D moyen atteint 16.
+  - Un segment de L cellules se coupe en floor(L/8) morceaux égaux, de 8 à 15 cellules ; sous 8 cellules, il reste entier.
+  - Sa classe suit son D moyen : capillaire D < 16, veine < 100, tronc < 900, artère ≥ 900.
+  - Son débit est la moyenne, sur ses arêtes, de 6·Σ_k |Qm_k| (S par pouls).
+  - Les tronçons sont calculés à chaque passe des structures de l'organisme, et gardés en champ déclaré (org.troncons) ;
+    la trame les recopie à chaque tic.
+- *Débit du dernier pouls d'un gisement* : la baisse de son reste entre les deux dernières fins de pouls (champ déclaré du
+  gisement, mis à jour au tic ≡ 59 mod 60).
+
+## Événements (§ 3.6)
+
+| Événement | Code | a1 | a2 | a3 |
+|---|---|---|---|---|
+| gisementRevele | 1 | gisement | org | — |
+| gisementAtteint | 2 | gisement | org | — |
+| gisementEpuise | 3 | gisement | — | — |
+| intentionAtteinte | 4 | épingle | org | cible (indice de cellule ; arbitrages du troisième contrôle du lot C, point 1 : le carnet y lit l'Appel atteint dès la pose) |
+| coupe | 5 | org | cellules coupées | 1 si refus partiel « cœur » |
+| delie | 6 | org | corps | cellules |
+| coeurAffame | 7 | cœur (rang) | cible (indice de cellule) | org |
+| coeurDeplace | 8 | cœur | vers (indice de cellule) | cause (1 faim, 2 commande, 3 refuge, 4 morceau : arbitrage 2 du lot 0b, fin du § 7.4) |
+| coeurRepu | 9 | cœur | k | org |
+| coeurProvisoire | 10 | cœur | cellule | org |
+| coeurFondu | 11 | cœur | rang du cœur qui reçoit | org |
+| coeurPerdu | 12 | cœur | cellule | org |
+| organismeMort | 13 | org | — | — |
+| refus | 14 | commande (1 appeler, 2 remplacer, 3 rappeler, 4 couper, 5 regler, 6 deplacerCoeur, 7 autre, 8 rendre, 9 pousser, 10 mordre, 11 traiter, 12 exprimer, 13 pioche) | raison (1 notion fermée, 2 aucun jeton, 3 cœur, 4 commande inconnue, 5 invalide, 6 verrou, 7 épingle inconnue, 8 organisme inconnu, 9 organisme mort, 10 hors de portée, 11 hors territoire, 12 lieu gagné, 13 exclu, 14 pas à merci, 15 déjà épargnée, 16 structure inconnue, 17 trésor vide, 18 cible invalide, 19 pas de pioche, 20 expression en attente) | épingle ou 0 |
+| structure | 15 | genre (1 premier, 2 naissance, 3 fin, 4 retour, 5 classe, 6 reseau) | identité | type codé comme au champ 15 |
+| debordement | 16 | type (1 stock, 2 solveur, 10 et suivants : DEBORDEMENTS des structures dans leur ordre) | org | — |
+| objectifAtteint | 17 | objectif | progrès | — |
+| floconTenu | 18 | gisement | — | — |
+| premierTronc | 19 | identité | puce (indice de cellule) | — |
+| lieuGagne | 20 | — | — | — |
+| lieuPerdu | 21 | cause (1 fin datée, 2 plus de cellule, 3 plus de cœur, 4 objectif manqué) | — | — |
+| coeurAMerci | 22 | cœur (rang) | org du cœur | org attaquant |
+| sortAnnonce | 23 | org qui décide | acte (1 dévorer, 2 épargner) | tEffet |
+| annonce | 24 | genre (1 prélèvement, 2 lampe) | tEffet | cible |
+| intervention | 25 | genre | cellules touchées | matière ôtée, en millièmes de S |
+| marque | 26 | catégorie (1 à 7) | fait (§ 3.10.15) | org |
+| piocheOuverte | 27 | nombre de cartes | — | — |
+| telegraphe | 28 | org | genre (codes du champ 24) | tEffet |
+| poussee | 29 | org | épingle | quantité, en millièmes de S |
+| retracte | 30 | org | identité de structure | cellules |
+| entaille | 31 | org coupé | cellule (indice) | — |
+| expression | 32 | org | locus | allèle |
+| humeur | 33 | org | valeur | cause (1 Morsure, 2 coupe, 3 chevauchement, 4 retour vers 0, 5 Épargner) |
+| devore | 34 | org dévoré | par | — |
+| epargne | 35 | org épargné | par | — |
+| contactNoue | 36 | org | autre org | — |
+| merciLeve | 37 | cœur | org | — |
+
+Les organismes sont numérotés de 1 à 4, les cœurs par leur rang dans coeurs[] (de 0 à 3), et les gisements par leur
+numéro dans le lieu (F0 = 0), qui vaut le numéro du monde moins 1 (§ 4.2).
+
+
+## Écriture (`src/logique/trame.js`)
+
+- `creerEcrivain(monde, tampons)` fait une fois les vues typées de chaque partie de la trame sur chaque tampon (un
+  ArrayBuffer d'au moins 59·N + 9 788 octets) ; ensuite, rien n'est alloué.
+- `ecrireTrame(E, rang)` écrit dans `tampons[rang]` l'état à la fin du dernier tic joué (`monde.tic − 1`) et rend le nombre
+  d'événements portés. Les données par cellule (champs 2, 5 et 19) ne sont écrites que sur les cellules du joueur
+  (`org.liste`), après une remise à zéro ; une arête du champ 5 n'est écrite que si ses deux cellules sont au joueur.
+- `validerEvenements(E, n)` retire de la file les n premiers événements en attente ; `evenementsEnAttente(E)` en donne le
+  nombre.
+- **Événements.** Les événements du monde (`monde.evenements`) sont codés dans l'ordre dans une file circulaire de
+  `FILE_MAX` = 4 096 événements. Ceux des organismes 2 à 4 n'y entrent pas ; ceux sans organisme (gisementEpuise, refus
+  d'une commande sans organisme, lieuGagne…) y entrent. Une trame porte les 32 plus anciens qui n'ont pas été validés.
+  La partie valide les événements d'une trame quand le lecteur la prend : une trame publiée puis remplacée sans avoir
+  été prise (sautée) ne valide rien, et la suivante porte donc ses événements en tête, dans l'ordre. Si la file déborde
+  (personne ne prend les trames, comme dans l'arène), les plus anciens sont oubliés et comptés (`E.perdus`).
+- **Gisements et taches.** Les gisements révélés au joueur (bit 0 de `monde.etat.gisementsReveles`) vont au champ 7, les
+  autres au champ 8 (`tache` de sol.js), dans l'ordre des numéros, 32 au plus chacun. Les numéros écrits sont ceux du lieu
+  (numéro du monde − 1). Le débit et le tenu viennent de la règle du lieu (`monde.etat.lieu.gisements`), 0 hors d'un lieu.
+- **Structures.** Les structures visibles (confirmées, ni latentes ni éteintes) sont rangées par `cleSelection` (tri par
+  insertion, sans `.sort`), 64 au plus ; `E.structuresTronquees` compte les trames qui en ont laissé de côté. Le champ 4
+  porte le rang de la première qui couvre la cellule. « En sursis » (bit 0 de l'état) : la piste a manqué au moins sa
+  dernière observation (`P_MANQUES` > 0). La longueur est l'attribut `longueur` du type quand il existe (tronc, pont,
+  empreinte), arrondi à l'entier, sinon le nombre de cellules. Depuis la décision 59 du cahier du jalon 2 (J2-43 b), ce
+  rangement est fait par la passe des structures de l'organisme 1 (`structures/selection.js`, dans les tableaux de travail
+  des structures : `selLignes`, `selRang`, `selN`), refait après une restauration et après une copie de monde, et la trame
+  ne fait que le recopier : la trame, écrite à chaque tic, était désoptimisée à la première structure confirmée du joueur
+  et au premier départage de puces ; la passe, elle, est chauffée sur de vraies pistes. Ce n'est pas un état : il se
+  déduit des pistes.
+- **Tronçons épais.** La passe des structures range les tronçons dans `org.troncons`, champ déclaré de l'organisme
+  (`rangerTroncons` de structures/installation.js : `couperTroncons` avec Dmin 16 ; débit = moyenne sur les arêtes entre
+  cellules successives de 6·Σ_k |Qm_k| ; classe par D moyen : veine < 100, tronc < 900, artère ≥ 900) ; la trame les
+  recopie à chaque tic. Une ligne : x0, y0 (première cellule), x1, y1 (dernière), débit, classe.
+- **Délié.** n compte les corps du joueur dont les cellules ont `tDelie` ≥ 0 et qui en ont au moins 3 (champs `corps` et
+  `tDelie`, recalculés aux tics ≡ 9) ; x est `bilan.delie[0]`, la perte affichée des corps déliés sur le dernier pouls.
+- **Bilan.** Champ 12 : `bilan.termes` (Revenu, Entretien, Pertes, Échanges du dernier pouls, déjà arrondis),
+  `bilan.surplus`, `bilan.arrondi`, `bilan.ecart` ; champ 18 : `bilan.lignes`.
+
+## Publication (`src/jeu/partie.js`, § 3.1)
+
+Trois tampons tournent. Au plus une trame est publiée et non prise. Un tampon est libre s'il n'est ni prêté au lecteur ni
+porteur de cette trame. Chaque tic écrit sa trame dans un tampon libre, ou à défaut dans celui de la trame publiée non
+prise ; une trame publiée non prise que remplace une plus récente compte comme sautée (`tramesSautees` + 1) et ses
+événements partent en tête de la suivante (`evenementsReportes` les compte). `prendreTrame` rend toujours la trame du
+dernier tic joué et prête son tampon ; `rendreTrame` le libère.

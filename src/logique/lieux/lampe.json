@@ -1,0 +1,18 @@
+{ "nom": "lampe", "rang": 3, "refLieu": 300, "acte": 1, "plafondActeI": 15, "largeur": 114, "hauteur": 114,
+  "murs": { "boiteRonde": { "cx": 57, "cy": 57, "rayon": 55 } },
+  "depart": { "x": 57, "y": 14 }, "goutte": 40,
+  "gisements": [
+    { "numero": 0, "x": 57, "y": 14, "rayon": 2, "parCellule": 23, "richesse10": 15, "odorat": 6 },
+    { "numero": 1, "x": 40, "y": 40, "rayon": 2, "parCellule": 55, "richesse10": 15, "odorat": 6 },
+    { "numero": 2, "x": 74, "y": 62, "rayon": 2, "parCellule": 55, "richesse10": 15, "odorat": 6 },
+    { "numero": 3, "x": 57, "y": 80, "rayon": 2, "parCellule": 108, "richesse10": 20, "odorat": 6 },
+    { "numero": 4, "x": 20, "y": 70, "rayon": 2, "parCellule": 7, "richesse10": 15, "odorat": 6 },
+    { "numero": 5, "x": 94, "y": 40, "rayon": 2, "parCellule": 7, "richesse10": 15, "odorat": 6 },
+    { "numero": 6, "x": 10, "y": 43, "rayon": 2, "parCellule": 108, "richesse10": 20, "odorat": 6, "sansTache": true } ],
+  "notions": ["appel", "cran", "poussee", "coupe", "morsure", "traiter", "curiosite"], "aides": ["rendre", "garde"],
+  "actes": ["devorer", "epargner"], "lentilles": ["flux", "solidite"], "rivales": [],
+  "fin": 7200, "objectif": { "type": "tenir", "gisement": 3, "apres": 4320 },
+  "observateur": { "type": "laborantin", "plafond": 1, "seuilNiveau": 6,
+                   "lampe": { "forme": "gisement", "gisement": 3, "rayon": 4, "duree": 720, "cicatrice": 600 } },
+  "vigilanceDepart": 8, "curiositeDepart": 1, "zonesCachees": [], "longueurCible10": 35,
+  "marquesOffertes": [1, 2, 3, 4, 8, 9, 10, 11, 12, 13], "pioche": true }

@@ -1,0 +1,289 @@
+// PLASMODE v2 — la sélection (cahier du J1, § 6.3) : ce qu'un toucher désigne, sur la trame seule.
+// Toutes les positions sont en cellules du monde (flottants : la cellule (x, y) occupe [x, x + 1[ × [y, y + 1[, son centre
+// est en (x + 0,5, y + 0,5)) ; `echelle` est la taille d'une cellule à l'écran en pixels, `aimant` le rayon de l'aimant
+// du pointeur en pixels (14 au doigt, 3 à la souris, § 6.1).
+//
+// La priorité dans l'aimant : épingle > cœur > structure dont l'empreinte (champ 4) ou la cellule de la puce (champ 15) est
+// à 1,5 cellule au plus du toucher (le champ 4 ne porte qu'un rang par cellule : une structure couverte par une autre n'y
+// garde parfois aucune cellule, mais sa puce est dessinée) ; entre épingles, la plus proche ; entre structures, l'ordre de la Sélection, celui du champ 15. Une épingle est
+// dans l'aimant quand le toucher est à aimant + RAYON_EPINGLE px au plus de son centre (le glyphe que dessine la lentille) ;
+// un cœur, à aimant px au plus de son disque (0,6 cellule, 1 cellule gonflé : trésor S au plafond S, § 7.6 B3). La
+// distance d'un toucher à une cellule est celle qui le sépare du carré de la cellule.
+import {
+  JOUEUR, PROPRIO_MUR, VIDE, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_TRESOR, CO_PLAFOND, CO_LARGEUR, CO_LIGNES,
+  ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_LARGEUR, ST_LIGNES, GI_NUMERO, GI_X, GI_Y, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe,
+} from './lecteur-trame.js';
+import { gisementDe, tacheDe, epinglesRivales, structuresAutres } from './vue-ecran.js';
+
+/** Le rayon du glyphe d'une épingle, en pixels : l'aimant s'y ajoute. */
+export const RAYON_EPINGLE = 8;
+/** Le rayon du disque du cœur, en cellules, et celui du cœur gonflé. */
+export const RAYON_COEUR = 0.6, RAYON_COEUR_GONFLE = 1;
+/** Une structure est candidate quand une cellule de son empreinte, ou celle de sa puce, est à 1,5 cellule au plus du toucher. */
+export const PORTEE_STRUCTURE = 1.5;
+/** La loupe de sélection s'ouvre sur deux candidats au moins quand une cellule fait moins de 8 px. */
+export const ECHELLE_LOUPE = 8;
+/** La rangée de puces nomme 4 candidats au plus. */
+export const PUCES = 4;
+/**
+ * Les types de structures qu'Éveil met en scène (cahier du J1, § 1.5 et § 5.7) : Tronc (et Artère, sa classe), Delta (et
+ * Éventail), Fragment, Avancée, Étoile — rangs 0, 1, 6, 7 et 9 dans TYPES. Les autres détecteurs tournent et la trame les
+ * porte, mais l'écran ne les montre pas : ni contour, ni puce, ni feuille, ni candidat.
+ */
+export const STRUCTURES_EN_SCENE = Object.freeze([0, 1, 6, 7, 9]);
+/**
+ * (J2, J2-58) Les types que l'écran du J2 nomme par une puce : ceux d'Éveil, plus Boucle (et Anneau), Pont, Charnière,
+ * Fourche, Empreinte et Isthme (rangs 2, 3, 4, 8, 10 et 11). La Veine en déclin (rang 12) n'a pas de puce.
+ */
+export const STRUCTURES_PUCE_J2 = Object.freeze([...STRUCTURES_EN_SCENE, 2, 3, 4, 8, 10, 11]);
+/** Le type codé (champ 15 : t + 16·c) est-il mis en scène ? */
+export const enScene = type => STRUCTURES_EN_SCENE.includes(type & 15);
+/**
+ * La ligne du champ 15 d'une structure mise en scène : son identité est le couple (t, numéro), car la logique numérote les
+ * structures par type (le Tronc 1 et le Pont 1 sont deux structures). Sans t, la première ligne mise en scène de ce
+ * numéro. −1 si elle n'est pas dans la trame.
+ */
+export function ligneStructure(vue, numero, t) {
+  const S = vue.structures;
+  for (let r = 0; r < ST_LIGNES; r++) {
+    const b = r * ST_LARGEUR;
+    if (S[b + ST_NUMERO] === VIDE || S[b + ST_NUMERO] !== numero || !enScene(S[b + ST_TYPE])) continue;
+    if (t === undefined || t === null || (S[b + ST_TYPE] & 15) === t) return r;
+  }
+  return -1;
+}
+
+const fini = Number.isFinite;
+// la distance du point (x, y) au carré de la cellule (i, j)
+function distanceCellule(x, y, i, j) {
+  const dx = x < i ? i - x : x > i + 1 ? x - i - 1 : 0, dy = y < j ? j - y : y > j + 1 ? y - j - 1 : 0;
+  return Math.sqrt(dx * dx + dy * dy);
+}
+const celluleSous = (vue, x, y) => (fini(x) && fini(y) && x >= 0 && y >= 0 && x < vue.W && y < vue.H) ? Math.floor(y) * vue.W + Math.floor(x) : -1;
+
+/** Le rayon du cœur de rang `rang` dans coeurs[] (champ 11), en cellules : 0,6, 1 gonflé, 0 pour une ligne vide. */
+export function rayonCoeur(vue, rang) {
+  const b = rang * CO_LARGEUR, C = vue.coeurs;
+  if (!(rang >= 0 && rang < CO_LIGNES) || C[b + CO_X] < 0) return 0;
+  return C[b + CO_PLAFOND] > 0 && C[b + CO_TRESOR] >= C[b + CO_PLAFOND] ? RAYON_COEUR_GONFLE : RAYON_COEUR;
+}
+
+/**
+ * Ce que désigne un toucher au point (x, y) du monde : `{ candidats, cellule, proprio, gisement, tache }`.
+ * - candidats : dans l'ordre de la priorité, `{ genre: 'epingle', rang, numero, x, y, distance }` (distance au centre, en
+ *   px), `{ genre: 'coeur', rang, x, y, distance }` (rang dans coeurs[]), `{ genre: 'structure', rang, numero, type, x, y,
+ *   distance }` (rang au champ 15, x et y de la puce, distance à l'empreinte ou à la cellule de la puce, en cellules) ;
+ * - `portee` (J2 seulement) : la portée des structures en cellules, PORTEE_STRUCTURE par défaut ;
+ * - cellule : l'indice de la cellule sous le toucher (−1 hors de la maille), proprio son propriétaire (−1 hors de la
+ *   maille), gisement et tache les rangs des lignes des champs 7 et 8 qui la couvrent (−1 sinon).
+ */
+export function selectionner(vue, x, y, echelle, aimant, portee = PORTEE_STRUCTURE) {
+  const candidats = [], cellule = celluleSous(vue, x, y);
+  const resultat = { candidats, cellule, proprio: cellule < 0 ? -1 : vue.proprio[cellule], gisement: gisementDe(vue, cellule), tache: tacheDe(vue, cellule) };
+  if (!fini(x) || !fini(y) || !(echelle > 0)) return resultat;
+  const a = fini(aimant) && aimant > 0 ? aimant : 0;
+  // les épingles, la plus proche d'abord
+  const epingles = [];
+  for (let r = 0; r < EP_LIGNES; r++) {
+    const b = r * EP_LARGEUR, numero = vue.epingles[b + EP_NUMERO];
+    if (numero === VIDE) continue;
+    const ex = vue.epingles[b + EP_X], ey = vue.epingles[b + EP_Y], d = Math.hypot(x - ex - 0.5, y - ey - 0.5) * echelle;
+    if (d <= a + RAYON_EPINGLE) epingles.push({ genre: 'epingle', rang: r, numero, x: ex, y: ey, distance: d });
+  }
+  epingles.sort((p, q) => p.distance - q.distance || p.numero - q.numero);
+  candidats.push(...epingles);
+  // les cœurs, le plus proche d'abord
+  const coeurs = [];
+  for (let r = 0; r < CO_LIGNES; r++) {
+    const rayon = rayonCoeur(vue, r);
+    if (rayon === 0) continue;
+    const cx = vue.coeurs[r * CO_LARGEUR + CO_X], cy = vue.coeurs[r * CO_LARGEUR + CO_Y], d = Math.hypot(x - cx - 0.5, y - cy - 0.5) * echelle;
+    if (d <= a + rayon * echelle) coeurs.push({ genre: 'coeur', rang: r, x: cx, y: cy, distance: d });
+  }
+  coeurs.sort((p, q) => p.distance - q.distance || p.rang - q.rang);
+  candidats.push(...coeurs);
+  // les structures dont une cellule de l'empreinte (champ 4) est à portée, dans l'ordre du champ 15
+  const P = fini(portee) && portee > 0 ? portee : PORTEE_STRUCTURE, distances = new Float64Array(ST_LIGNES).fill(Infinity);
+  const i0 = Math.max(0, Math.floor(x - P) - 1), i1 = Math.min(vue.W - 1, Math.floor(x + P) + 1);
+  const j0 = Math.max(0, Math.floor(y - P) - 1), j1 = Math.min(vue.H - 1, Math.floor(y + P) + 1);
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const rang = vue.structure[j * vue.W + i];
+    if (rang === 0) continue;
+    const d = distanceCellule(x, y, i, j);
+    if (d <= P && d < distances[rang - 1]) distances[rang - 1] = d;
+  }
+  for (let r = 0; r < ST_LIGNES; r++) {
+    const b = r * ST_LARGEUR, numero = vue.structures[b + ST_NUMERO], type = vue.structures[b + ST_TYPE];
+    if (numero === VIDE || !enScene(type)) continue;
+    // la cellule de la puce compte avec l'empreinte : une structure dont toutes les cellules sont données à une autre au
+    // champ 4 (qui ne porte qu'un rang par cellule) n'y a plus rien, mais sa puce est dessinée et se touche
+    const dp = distanceCellule(x, y, vue.structures[b + ST_X], vue.structures[b + ST_Y]);
+    if (dp <= P && dp < distances[r]) distances[r] = dp;
+    if (distances[r] === Infinity) continue;
+    candidats.push({ genre: 'structure', rang: r, numero, t: type & 15, type, x: vue.structures[b + ST_X], y: vue.structures[b + ST_Y], distance: distances[r] });
+  }
+  return resultat;
+}
+
+// ---------------------------------------------------------------- (J2, cahier du jalon 2, § 6.1) les cibles neuves
+
+const intentions = { n: 0, lignes: [] }, autres = { n: 0, lignes: [] };
+/**
+ * La sélection du J2 : celle du J1 (selectionner), dont la priorité dans l'aimant s'étend aux cibles neuves, dans cet
+ * ordre : épingle (la tienne, puis celle d'une rivale, champ 24) > cœur > structure (la tienne, dans l'ordre de la
+ * Sélection, puis celle d'une autre souche, champ 32, par sa puce) > cellule d'une rivale (la plus proche du doigt, à
+ * `aimant` px au plus de son carré). La portée des structures est de 1,5 cellule, ou de `aimant` px quand c'est plus (en
+ * portrait au palier × 1, 1,5 cellule ne fait que 5,5 px : Divergence au rapport du lot I). Candidats neufs : `{ genre: 'epingleRivale', rang, org, x,
+ * y, distance }` (rang au champ 24, distance au centre en px), `{ genre: 'structureAutre', rang, org, numero, t, x, y, nx,
+ * ny, distance }` (x, y la puce, (nx, ny) la normale unitaire au squelette, distance en cellules), `{ genre: 'rivale', org,
+ * x, y, distance }` (la cellule, distance en cellules). La Branche (§ 6.1) n'est pas une cible de l'acte I (Divergence
+ * au rapport du lot I).
+ */
+export function selectionnerJ2(vue, x, y, echelle, aimant) {
+  const a = fini(aimant) && aimant > 0 ? aimant : 0, portee = echelle > 0 ? Math.max(PORTEE_STRUCTURE, a / echelle) : PORTEE_STRUCTURE;
+  const resultat = selectionner(vue, x, y, echelle, aimant, portee);
+  if (!fini(x) || !fini(y) || !(echelle > 0)) return resultat;
+  const C = resultat.candidats;
+  // les épingles des rivales, après les tiennes
+  epinglesRivales(vue, intentions);
+  const rivales = [];
+  for (let r = 0; r < intentions.n; r++) {
+    const l = intentions.lignes[r], d = Math.hypot(x - l.x - 0.5, y - l.y - 0.5) * echelle;
+    if (d <= a + RAYON_EPINGLE) rivales.push({ genre: 'epingleRivale', rang: r, org: l.org, x: l.x, y: l.y, distance: d });
+  }
+  rivales.sort((p, q) => p.distance - q.distance || p.rang - q.rang);
+  let k = 0;
+  while (k < C.length && C[k].genre === 'epingle') k++;
+  C.splice(k, 0, ...rivales);
+  // les structures des autres souches, dans l'ordre du champ 32
+  structuresAutres(vue, autres);
+  for (let r = 0; r < autres.n; r++) {
+    const l = autres.lignes[r], d = distanceCellule(x, y, l.x, l.y);
+    if (d > portee) continue;
+    const n = Math.hypot(l.nx, l.ny) || 1;
+    C.push({ genre: 'structureAutre', rang: r, org: l.org, numero: l.numero, t: l.t, x: l.x, y: l.y, nx: l.nx / n, ny: l.ny / n, distance: d });
+  }
+  // la cellule d'une rivale la plus proche du doigt, dans l'aimant (à égalité, le plus petit indice)
+  const porteeRivale = a / echelle, R = Math.ceil(porteeRivale) + 1, W = vue.W;
+  let meilleure = -1, dMin = Infinity;
+  for (let j = Math.max(0, Math.floor(y) - R); j <= Math.min(vue.H - 1, Math.floor(y) + R); j++)
+    for (let i = Math.max(0, Math.floor(x) - R); i <= Math.min(W - 1, Math.floor(x) + R); i++) {
+      const p = vue.proprio[j * W + i];
+      if (p < 2 || p > 4) continue;
+      const d = distanceCellule(x, y, i, j);
+      if (d <= porteeRivale && d < dMin) { dMin = d; meilleure = j * W + i; }
+    }
+  if (meilleure >= 0) C.push({ genre: 'rivale', org: vue.proprio[meilleure], x: meilleure % W, y: (meilleure - (meilleure % W)) / W, distance: dMin });
+  return resultat;
+}
+
+/**
+ * Le choix dans la loupe de sélection (§ 6.4 : « choisit sous le doigt ») : parmi les candidats du toucher (x, y), à
+ * l'échelle de la loupe, celui dont la forme dessinée est la plus proche du doigt, à `aimant` px au plus : le glyphe d'une
+ * épingle (RAYON_EPINGLE px), le disque du cœur, le carré d'une cellule de l'empreinte d'une structure ; à égalité, l'ordre
+ * de la priorité, sauf entre deux structures : celle dont la puce est la plus proche du doigt. Avec `j2`, parmi les
+ * candidats de selectionnerJ2 : le glyphe d'une épingle d'une rivale, la cellule de la puce d'une structure d'une autre
+ * souche, la cellule d'une rivale. Rend `{ choisi, selection }` : choisi est null quand aucune forme n'est sous le doigt (le doigt est alors
+ * sur le sol, un flocon ou une tache) ; selection est celle de selectionner au même point.
+ */
+export function sousLeDoigt(vue, x, y, echelle, aimant, { j2 = false } = {}) {
+  const selection = (j2 ? selectionnerJ2 : selectionner)(vue, x, y, echelle, aimant), a = fini(aimant) && aimant > 0 ? aimant : 0;
+  let choisi = null, dMin = Infinity, puceMin = Infinity;
+  for (const c of selection.candidats) {
+    const d = c.genre === 'epingle' || c.genre === 'epingleRivale' ? Math.max(0, c.distance - RAYON_EPINGLE)
+      : c.genre === 'coeur' ? Math.max(0, c.distance - rayonCoeur(vue, c.rang) * echelle)
+        : c.genre === 'structureAutre' ? Math.max(0, c.distance - PORTEE_STRUCTURE) * echelle   // la puce et son voisinage dessiné
+          : c.distance * echelle;
+    if (d > a) continue;
+    // entre deux structures à égalité, la puce la plus proche du doigt (la puce est dessinée ; la cellule d'une puce peut
+    // être donnée à une autre structure au champ 4, qui serait sinon toujours choisie par l'ordre de la Sélection)
+    const puce = c.genre === 'structure' ? distanceCellule(x, y, c.x, c.y) : Infinity;
+    if (d < dMin || (d === dMin && choisi !== null && choisi.genre === 'structure' && c.genre === 'structure' && puce < puceMin)) { choisi = c; dMin = d; puceMin = puce; }
+  }
+  return { choisi, selection };
+}
+
+/** La loupe de sélection s'ouvre-t-elle sur cette sélection ? Deux candidats au moins, et une cellule de moins de 8 px. */
+export function loupeOuverte(selection, echelle) {
+  return selection.candidats.length >= 2 && echelle < ECHELLE_LOUPE;
+}
+
+/**
+ * La cible d'un Appel relâché ou touché en (x, y) : `{ x, y, typeAppel }` (la cellule visée, entière), ou null sur un mur
+ * ou hors de la maille. typeAppel vaut 'gisement' sur une cellule d'un gisement révélé (règle du disque, gisementDe),
+ * 'etendue' ailleurs ; une cellule d'un gisement révélé dans l'aimant (à aimant px au plus) attire l'Appel : la plus
+ * proche devient la cible (à égalité, le plus petit indice).
+ */
+export function cibleAppel(vue, x, y, echelle, aimant) {
+  const i = celluleSous(vue, x, y);
+  if (i < 0 || vue.proprio[i] === PROPRIO_MUR) return null;
+  const W = vue.W, cx = i % W, cy = (i - cx) / W;
+  if (gisementDe(vue, i) >= 0) return { x: cx, y: cy, typeAppel: 'gisement' };
+  const portee = echelle > 0 && fini(aimant) && aimant > 0 ? aimant / echelle : 0;
+  let meilleure = -1, dMin = Infinity;
+  if (portee > 0) {
+    const r = Math.ceil(portee) + 1;
+    for (let j = Math.max(0, cy - r); j <= Math.min(vue.H - 1, cy + r); j++) for (let k = Math.max(0, cx - r); k <= Math.min(W - 1, cx + r); k++) {
+      const c = j * W + k;
+      if (vue.proprio[c] === PROPRIO_MUR || gisementDe(vue, c) < 0) continue;
+      const d = distanceCellule(x, y, k, j);
+      if (d <= portee && (d < dMin || (d === dMin && c < meilleure))) { dMin = d; meilleure = c; }
+    }
+  }
+  if (meilleure >= 0) return { x: meilleure % W, y: (meilleure - (meilleure % W)) / W, typeAppel: 'gisement' };
+  return { x: cx, y: cy, typeAppel: 'etendue' };
+}
+
+/**
+ * Le flocon révélé dessiné sous le point (x, y) : la lentille dessine un flocon de rayon r comme un cercle de rayon r + ½
+ * autour du centre de sa cellule, plus large que le disque des cellules de la règle (gisementDe : centre de la cellule à r
+ * au plus). Rend `{ x, y, typeAppel: 'gisement' }`, la cellule du disque la plus proche du point (à égalité, le plus petit
+ * indice), pour le premier flocon dont le cercle dessiné contient le point (le plus petit numéro) ; null sinon. Sert au
+ * toucher sur son propre corps, où l'aimant n'attire pas : le doigt n'y vise que ce qui est dessiné.
+ */
+export function floconDessine(vue, x, y) {
+  if (!fini(x) || !fini(y)) return null;
+  const G = vue.gisements, W = vue.W;
+  let ligne = -1, numero = 0;
+  for (let r = 0; r < GI_LIGNES; r++) {
+    const b = r * GI_LARGEUR, n = G[b + GI_NUMERO];
+    if (n < 0) continue;
+    const rc = rayonDe(G[b + GI_TENU_RAYON]) + 0.5;
+    if (Math.hypot(x - G[b + GI_X] - 0.5, y - G[b + GI_Y] - 0.5) <= rc && (ligne < 0 || n < numero)) { ligne = r; numero = n; }
+  }
+  if (ligne < 0) return null;
+  const b = ligne * GI_LARGEUR, gx = G[b + GI_X], gy = G[b + GI_Y], rayon = rayonDe(G[b + GI_TENU_RAYON]), R = Math.floor(rayon);
+  let meilleure = -1, dMin = Infinity;
+  for (let j = Math.max(0, gy - R); j <= Math.min(vue.H - 1, gy + R); j++) for (let i = Math.max(0, gx - R); i <= Math.min(W - 1, gx + R); i++) {
+    if ((i - gx) ** 2 + (j - gy) ** 2 > rayon * rayon || vue.proprio[j * W + i] === PROPRIO_MUR) continue;
+    const d = distanceCellule(x, y, i, j), c = j * W + i;
+    if (d < dMin || (d === dMin && c < meilleure)) { dMin = d; meilleure = c; }
+  }
+  return meilleure < 0 ? null : { x: meilleure % W, y: (meilleure - (meilleure % W)) / W, typeAppel: 'gisement' };
+}
+
+/** Le point (x, y) est-il à `rayon` cellules au plus d'une cellule du joueur (le départ d'un glisser, § 6.1) ? */
+export function surCorps(vue, x, y, rayon) {
+  if (!fini(x) || !fini(y) || !(rayon >= 0)) return false;
+  const i0 = Math.max(0, Math.floor(x - rayon) - 1), i1 = Math.min(vue.W - 1, Math.floor(x + rayon) + 1);
+  const j0 = Math.max(0, Math.floor(y - rayon) - 1), j1 = Math.min(vue.H - 1, Math.floor(y + rayon) + 1);
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++)
+    if (vue.proprio[j * vue.W + i] === JOUEUR && distanceCellule(x, y, i, j) <= rayon) return true;
+  return false;
+}
+
+/**
+ * Deux candidats désignent-ils la même cible ? (même genre, même numéro ; un cœur par son rang ; une structure par son
+ * numéro et son type t quand les deux le portent : la logique numérote les structures par type)
+ */
+export function memeCible(a, b) {
+  if (!a || !b || a.genre !== b.genre) return false;
+  if (a.genre === 'coeur') return a.rang === b.rang;
+  // (J2) une cellule d'une rivale se nomme par sa souche ; une épingle d'une rivale par sa souche et son rang au champ 24 ;
+  // une structure d'une autre souche par sa souche et son numéro
+  if (a.genre === 'rivale') return a.org === b.org;
+  if (a.genre === 'epingleRivale') return a.org === b.org && a.rang === b.rang;
+  if (a.genre === 'structureAutre') return a.org === b.org && a.numero === b.numero;
+  if (a.numero !== b.numero) return false;
+  return a.genre !== 'structure' || a.t === undefined || b.t === undefined || a.t === b.t;
+}

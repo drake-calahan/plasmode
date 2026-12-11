@@ -1,0 +1,854 @@
+// PLASMODE v2 — la toile 2D au-dessus de la toile WebGL (cahier du J1, § 5.4, § 5.7, § 7.6) : la lentille Flux, les
+// épingles, les taches floues, la flèche du cœur affamé, les contours des structures, et ce que la peau ne reçoit pas :
+// le cœur (un disque centré sur sa cellule, de 0,6 cellule, porté à 1 cellule quand trésor_S ≥ plafond_S) et le Lobe gras
+// (le contour des cellules que rend lobeDe). Les positions viennent de la caméra ; tout se lit dans la trame.
+//
+// Deux couches, comme le bandeau : scene(vue, etat, camera, options) dit ce qui se dessine, en px de l'écran (Node le
+// lit) ; creerLentilles({ toile }).dessiner(...) le pose sur la toile. La lentille Flux (etat.lentille === 1) écrit le
+// débit de chaque tronçon épais en son milieu, le reste de chaque gisement révélé sur son centre et le Revenu du dernier
+// pouls sous le cœur (suivi de « repu » tant qu'il l'est) ; les restes et le Revenu se posent d'abord, puis les tronçons
+// par débit décroissant, et une étiquette qui en chevauche une déjà posée se cache (toujours la plus faible). Rien
+// n'est écrit sur une tache floue. La flèche du cœur affamé se voit toujours, sans lentille.
+import { versEcran, versEcranDans, estPortrait } from './camera.js';
+import { RAYON_EPINGLE, rayonCoeur, ligneStructure } from './selection.js';
+import { gisementDe, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, observateurDe, poussees, cicatrices, structuresAutres } from './vue-ecran.js';
+import { FAIM_AFFAME } from './observer.js';
+import {
+  VIDE, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_RESTE_INITIAL, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR, rayonDe, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON, TA_CLASSE, TA_LARGEUR,
+  TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_T0, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_REPU, CO_FAIM, CO_CIBLE_X, CO_CIBLE_Y,
+  CO_LARGEUR, CO_LIGNES, BI_REVENU, ST_NUMERO, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT, TR_LARGEUR,
+  TR_LIGNES, NOMS_TYPES_EPINGLE, ST_TYPE, TYPES_STRUCTURE, TB_FRAGILITE, GENRES_INTENTION, GENRES_ANNONCE, CONTACT_SANS_PERTE,
+} from './lecteur-trame.js';
+import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteFaim, rnd, nomStructure } from './textes/eveil.js';
+import { tombeDans, fragiliteDe, dansSecondes, restePoussee, decompteMenace } from './textes/acte1.js';
+import { memoire, tableEntiers, tronquer } from './garde.js';
+
+/** La taille du texte des étiquettes (px) et la hauteur de leur cadre. */
+export const TAILLE_TEXTE = 14, HAUTEUR_ETIQUETTE = 18;
+/** La largeur estimée d'une étiquette sans toile pour la mesurer : 8 px par signe et 4 px de chaque côté. */
+export const largeurTexte = texte => 8 * [...String(texte)].length + 8;
+
+const POLICE = `600 ${TAILLE_TEXTE}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+const AUCUNE_PLACE = Object.freeze([]);   // (décision 91 a) aucune place du bandeau à éviter
+const DECALAGE_FLECHE = 12;   // px : l'étiquette de la flèche, au-dessus de son milieu
+
+const dedans = (vue, x, y) => Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < vue.W && y < vue.H;
+const chevauche = (p, q) => Math.abs(p.x - q.x) < (p.l + q.l) / 2 && Math.abs(p.y - q.y) < (p.h + q.h) / 2;
+
+// ---------------------------------------------------------------- les réserves (un redessin n'alloue rien)
+
+// Second contrôle du lot C, arbitrage 1 (08/12) : un redessin n'alloue rien. Les listes que rend la scène se remplissent
+// par le rang et se raccourcissent par pop (qui garde leur place ; `length = 0` la rend, et chaque image la redemandait) ;
+// leurs objets, les côtés des contours, la flèche, le ruban et les étiquettes viennent de réserves gardées pour chaque
+// sortie (TRAVAUX), hors de ce que la scène rend ; les textes qui changent sont gardés par leur valeur affichée (garde.js).
+const TRAVAUX = new WeakMap();
+const RANGS = Array.from({ length: EP_LIGNES + 1 }, (_, k) => String(k + 1));
+const TEXTE_FAIM = etiquetteFaim(false), TEXTE_FAIM_FLOCON = etiquetteFaim(true);
+// les restes et les débits de la lentille Flux, écrits d'avance jusqu'à 4 095 S
+const RESTES = tableEntiers(etiquetteReste, 4095, GI_LIGNES), DEBITS = tableEntiers(etiquetteDebit, 4095, TR_LIGNES);
+
+function travail(sortie) {
+  let t = TRAVAUX.get(sortie);
+  if (t === undefined) {
+    t = {
+      reserve: { taches: [], flocons: [], epingles: [], marques: [], coeurs: [], cotes: [], contours: [], etiquettes: [] },
+      nCotes: 0, nEtiquettes: 0, nFaits: 0, nContours: 0,
+      // la flèche : son trait (x0, y0) → (x1, y1), et la place de son étiquette (x, y : le centre ; l × h)
+      fleche: { x0: 0, y0: 0, x1: 0, y1: 0, texte: '', trait: false, x: 0.5, y: 0.5, l: 0.5, h: HAUTEUR_ETIQUETTE },
+      ruban: { x0: 0, y0: 0, x1: 0, y1: 0, valide: false, texte: ETIQUETTES.appel },
+      etiquettes: { posees: [], cachees: [] },
+      p: { x: 0, y: 0 }, q: { x: 0, y: 0 },
+      faits: new Int32Array(ST_LIGNES), ordre: new Int32Array(TR_LIGNES), choix: new Int32Array(EP_LIGNES),
+      revenu: memoire((r, repu) => etiquetteRevenu(r, repu)),
+    };
+    TRAVAUX.set(sortie, t);
+  }
+  return t;
+}
+// l'objet de rang n de la liste l, pris dans sa réserve
+function objet(reserve, l, n) {
+  let o = reserve[n];
+  if (o === undefined) { o = {}; reserve[n] = o; }
+  l[n] = o;
+  return o;
+}
+
+// ---------------------------------------------------------------- la lentille Flux
+
+// Une étiquette de la réserve, posée au point (x2 / 2, y2 / 2) du monde. Les coordonnées passent doublées, en entiers :
+// un nombre à virgule passé à une fonction que le compilateur n'insère pas est mis en boîte, à chaque appel (de même, le
+// débit d'un tronçon est écrit par l'appelant). Ses champs naissent nombres à virgule.
+function etiquetteDans(t, camera, mesurer, genre, texte, x2, y2) {
+  const r = t.reserve.etiquettes;
+  let o = r[t.nEtiquettes];
+  if (o === undefined) { o = { genre: '', texte: '', x: 0.5, y: 0.5, l: 0.5, h: 0.5, debit: 0.5 }; r[t.nEtiquettes] = o; }
+  t.nEtiquettes++;
+  versEcranDans(camera, x2, y2, t.p, 0.5);
+  o.genre = genre; o.texte = texte; o.x = t.p.x; o.y = t.p.y; o.l = mesurer(texte); o.h = HAUTEUR_ETIQUETTE; o.debit = 0;
+  return o;
+}
+const visibleDans = (e, L, H) => e.x >= 0 && e.y >= 0 && e.x <= L && e.y <= H;
+
+// Les étiquettes de la lentille Flux dans les listes de t.etiquettes (voir etiquettesFlux).
+function etiquettesDans(vue, camera, mesurer, t) {
+  const posees = t.etiquettes.posees, cachees = t.etiquettes.cachees, L = camera.largeurEcran, H = camera.hauteurEcran;
+  let np = 0, nc = 0;
+  t.nEtiquettes = 0;
+  const G = vue.gisements;
+  for (let r = 0; r < GI_LIGNES; r++) {
+    const b = r * GI_LARGEUR;
+    if (G[b + GI_NUMERO] < 0) continue;
+    const e = etiquetteDans(t, camera, mesurer, 'gisement', RESTES(Math.round(G[b + GI_RESTE]) | 0, r), 2 * G[b + GI_X] + 1, 2 * G[b + GI_Y] + 1);
+    if (visibleDans(e, L, H)) posees[np++] = e; else t.nEtiquettes--;
+  }
+  const C = vue.coeurs;
+  for (let r = 0; r < CO_LIGNES; r++) {
+    if (C[r * CO_LARGEUR + CO_X] < 0) continue;
+    const texte = t.revenu(rnd(vue.bilan[BI_REVENU]) | 0, (C[r * CO_LARGEUR + CO_REPU] & 1) === 1);
+    const e = etiquetteDans(t, camera, mesurer, 'revenu', texte, 2 * C[r * CO_LARGEUR + CO_X] + 1, 2 * C[r * CO_LARGEUR + CO_Y] + 1);
+    e.y += rayonCoeur(vue, r) * camera.echelle + HAUTEUR_ETIQUETTE;
+    if (visibleDans(e, L, H)) posees[np++] = e; else t.nEtiquettes--;
+    break;
+  }
+  // les tronçons par débit décroissant (à débit égal, par rang) : un tri par insertion des rangs, sans tableau neuf
+  const T = vue.troncons, ordre = t.ordre;
+  let n = 0;
+  for (let r = 0; r < TR_LIGNES; r++) {
+    if (T[r * TR_LARGEUR + TR_X0] < 0) continue;
+    const d = T[r * TR_LARGEUR + TR_DEBIT];
+    let k = n++;
+    while (k > 0 && T[ordre[k - 1] * TR_LARGEUR + TR_DEBIT] < d) { ordre[k] = ordre[k - 1]; k--; }
+    ordre[k] = r;
+  }
+  for (let a = 0; a < n; a++) {
+    const r = ordre[a], b = r * TR_LARGEUR, debit = T[b + TR_DEBIT];
+    const e = etiquetteDans(t, camera, mesurer, 'troncon', DEBITS(Math.round(debit) | 0, r), T[b + TR_X0] + T[b + TR_X1] + 1, T[b + TR_Y0] + T[b + TR_Y1] + 1);
+    e.debit = debit;
+    if (!visibleDans(e, L, H)) { t.nEtiquettes--; continue; }
+    let cache = false;
+    for (let q = 0; q < np && !cache; q++) cache = chevauche(e, posees[q]);
+    if (cache) cachees[nc++] = e; else posees[np++] = e;
+  }
+  tronquer(posees, np); tronquer(cachees, nc);
+  return t.etiquettes;
+}
+
+/**
+ * Les étiquettes de la lentille Flux, posées dans l'ordre du § 5.4 : `{ posees, cachees }`, chacune
+ * `{ genre: 'gisement' | 'revenu' | 'troncon', texte, x, y, l, h, debit }` (x, y : le centre, en px ; l, h : le cadre ;
+ * debit : celui d'un tronçon, 0 sinon). Les restes des gisements révélés (champ 7) et le Revenu (sous le disque du premier cœur) se
+ * posent d'abord, sans se cacher ; puis les tronçons épais (champ 16) par débit décroissant, chacun caché s'il chevauche
+ * une étiquette posée. Une étiquette dont le centre sort de l'écran n'est pas posée. `mesurer(texte)` : la largeur d'une
+ * étiquette (la toile mesure ; largeurTexte par défaut). Des listes neuves à chaque appel (la scène, elle, reprend les
+ * siennes).
+ */
+export function etiquettesFlux(vue, camera, { mesurer = largeurTexte } = {}) {
+  const e = etiquettesDans(vue, camera, mesurer, travail({}));
+  return { posees: [...e.posees], cachees: [...e.cachees] };
+}
+
+// ---------------------------------------------------------------- les contours
+
+/**
+ * Le contour d'un ensemble de cellules (des indices de la maille de la vue) : les côtés de ses cellules qui touchent une
+ * cellule hors de l'ensemble ou le bord de la maille, chacun `[x0, y0, x1, y1]` en coordonnées du monde (coins des
+ * cellules ; un côté horizontal va vers la droite, un vertical vers le bas).
+ */
+export function contour(vue, cellules) {
+  const W = vue.W, H = vue.H, dans = new Set(), cotes = [];
+  for (const i of cellules) dans.add(i);
+  for (const i of dans) {
+    const x = i % W, y = (i - x) / W;
+    if (y === 0 || !dans.has(i - W)) cotes.push([x, y, x + 1, y]);
+    if (y === H - 1 || !dans.has(i + W)) cotes.push([x, y + 1, x + 1, y + 1]);
+    if (x === 0 || !dans.has(i - 1)) cotes.push([x, y, x, y + 1]);
+    if (x === W - 1 || !dans.has(i + 1)) cotes.push([x + 1, y, x + 1, y + 1]);
+  }
+  return cotes;
+}
+
+// Le contour en px de l'écran, sans allouer : les cellules sont marquées d'une génération (marques), les côtés pris dans
+// la réserve de t. Mêmes côtés, dans le même ordre, que versPx(contour(...)) pour des cellules distinctes.
+let marques = new Int32Array(0), generation = 0, cellulesRang = new Int32Array(0);
+function coteDans(t, camera, segments, n, x0, y0, x1, y1) {
+  const r = t.reserve.cotes;
+  let s = r[t.nCotes];
+  if (s === undefined) { s = [0, 0, 0, 0]; r[t.nCotes] = s; }
+  t.nCotes++;
+  versEcranDans(camera, x0, y0, t.p); s[0] = t.p.x; s[1] = t.p.y;
+  versEcranDans(camera, x1, y1, t.p); s[2] = t.p.x; s[3] = t.p.y;
+  segments[n] = s;
+  return n + 1;
+}
+function contourDans(t, vue, camera, cellules, nCellules, segments, n) {
+  const W = vue.W, H = vue.H;
+  if (marques.length < vue.N) { marques = new Int32Array(vue.N); generation = 0; }
+  const g = ++generation;
+  for (let a = 0; a < nCellules; a++) marques[cellules[a]] = g;
+  for (let a = 0; a < nCellules; a++) {
+    const i = cellules[a], x = i % W, y = (i - x) / W;
+    if (y === 0 || marques[i - W] !== g) n = coteDans(t, camera, segments, n, x, y, x + 1, y);
+    if (y === H - 1 || marques[i + W] !== g) n = coteDans(t, camera, segments, n, x, y + 1, x + 1, y + 1);
+    if (x === 0 || marques[i - 1] !== g) n = coteDans(t, camera, segments, n, x, y, x, y + 1);
+    if (x === W - 1 || marques[i + 1] !== g) n = coteDans(t, camera, segments, n, x + 1, y, x + 1, y + 1);
+  }
+  return n;
+}
+// les cellules que le champ 4 donne au rang r + 1, dans cellulesRang ; rend leur nombre
+function cellulesDuRang(vue, r) {
+  if (cellulesRang.length < vue.N) cellulesRang = new Int32Array(vue.N);
+  let n = 0;
+  for (let i = 0; i < vue.N; i++) if (vue.structure[i] === r + 1) cellulesRang[n++] = i;
+  return n;
+}
+
+// ---------------------------------------------------------------- la flèche du cœur affamé
+
+/** La longueur minimale de la flèche du cœur affamé, en cellules : elle ne se cache jamais sous le disque du cœur. */
+export const FLECHE_MIN = 3;
+
+/**
+ * La flèche du cœur affamé (§ 1.4, § 1.6, § 5.4 : « le cœur affamé part vers ce qui nourrit le corps : une flèche le
+ * montre, “Cœur affamé → flocon” » ; toujours visible). Sa tête, dans cet ordre :
+ * 1. la cible de la migration (champ 11) quand elle est sur un flocon révélé : le centre de ce flocon ;
+ * 2. sinon le flocon révélé du plus fort débit du dernier pouls (champ 7 ; à débit égal, le plus petit numéro) : ce qui
+ *    nourrit le corps. Le cœur marche vers le barycentre de ce qu'il absorbe ; arrivé, sa cible est sa propre cellule et
+ *    une flèche vers elle serait de longueur nulle (banc : jamais vue en jeu) ;
+ * 3. sinon la cible de la migration, « Cœur affamé » ;
+ * 4. sans cible distincte du cœur, l'étiquette seule au-dessus du cœur (`trait` faux).
+ * Un trait plus court que FLECHE_MIN cellules est allongé dans sa direction. Écrit `{ x0, y0, x1, y1, texte, trait }`
+ * dans la flèche de t (p : le centre du cœur à l'écran), la rend.
+ */
+function flecheFaim(vue, camera, hx, hy, cx, cy, p, t, mesurer, eviter) {
+  const G = vue.gisements, f = t.fleche, tete = t.q;
+  let trouvee = false, versFlocon = false;
+  if (cx >= 0 && cy >= 0 && dedans(vue, cx, cy)) {
+    const g = gisementDe(vue, cy * vue.W + cx);
+    if (g >= 0) { centreDans(camera, G[g * GI_LARGEUR + GI_X], G[g * GI_LARGEUR + GI_Y], tete); trouvee = true; versFlocon = true; }
+  }
+  if (!trouvee) {
+    let meilleur = -1;
+    for (let r = 0; r < GI_LIGNES; r++) {
+      const b = r * GI_LARGEUR;
+      if (G[b + GI_NUMERO] < 0 || !(G[b + GI_DEBIT] > 0)) continue;
+      if (meilleur < 0 || G[b + GI_DEBIT] > G[meilleur * GI_LARGEUR + GI_DEBIT]
+        || (G[b + GI_DEBIT] === G[meilleur * GI_LARGEUR + GI_DEBIT] && G[b + GI_NUMERO] < G[meilleur * GI_LARGEUR + GI_NUMERO])) meilleur = r;
+    }
+    if (meilleur >= 0) { centreDans(camera, G[meilleur * GI_LARGEUR + GI_X], G[meilleur * GI_LARGEUR + GI_Y], tete); trouvee = true; versFlocon = true; }
+  }
+  if (!trouvee && cx >= 0 && cy >= 0 && (cx !== hx || cy !== hy)) { centreDans(camera, cx, cy, tete); trouvee = true; }
+  f.x0 = p.x; f.y0 = p.y; f.x1 = p.x; f.y1 = p.y; f.trait = false;
+  f.texte = versFlocon ? TEXTE_FAIM_FLOCON : TEXTE_FAIM;
+  f.l = mesurer(f.texte); f.h = HAUTEUR_ETIQUETTE;
+  // sans trait, l'étiquette seule au-dessus du cœur ; avec, au-dessus du milieu du trait
+  f.x = p.x; f.y = p.y - DECALAGE_FLECHE - HAUTEUR_ETIQUETTE;
+  if (trouvee) {
+    const dx = tete.x - p.x, dy = tete.y - p.y, l = Math.sqrt(dx * dx + dy * dy), min = FLECHE_MIN * camera.echelle;
+    if (l > 0) {
+      const k = l < min ? min / l : 1;
+      f.x1 = p.x + dx * k; f.y1 = p.y + dy * k; f.trait = true;
+      f.x = (f.x0 + f.x1) / 2; f.y = (f.y0 + f.y1) / 2 - DECALAGE_FLECHE - HAUTEUR_ETIQUETTE / 2;
+    }
+  }
+  // (décision 91 a, c2-8) l'étiquette évite les places du bandeau (`eviter`) : posée au-dessus, elle passe au-dessous
+  // (symétrique, par rapport au cœur ou au milieu du trait) si elle y couvre plus ; au portrait, « Cœur affamé »
+  // s'écrivait sur le temps de l'objectif
+  if (eviter.length > 0) {
+    const dessus = f.y, dessous = f.trait ? 2 * ((f.y0 + f.y1) / 2) - f.y : p.y + DECALAGE_FLECHE + HAUTEUR_ETIQUETTE;
+    const a = couvert(f.x, dessus, f.l, f.h, eviter);
+    if (a > 0 && couvert(f.x, dessous, f.l, f.h, eviter) < a) f.y = dessous;
+  }
+  return f;
+}
+// l'aire (px) de l'étiquette centrée en (x, y), l × h, couverte par les places (coin haut gauche) de `places`
+function couvert(x, y, l, h, places) {
+  let aire = 0;
+  for (let k = 0; k < places.length; k++) {
+    const q = places[k];
+    const lx = Math.min(x + l / 2, q.x + q.l) - Math.max(x - l / 2, q.x), ly = Math.min(y + h / 2, q.y + q.h) - Math.max(y - h / 2, q.y);
+    if (lx > 0 && ly > 0) aire += lx * ly;
+  }
+  return Math.ceil(aire) | 0;   // en px entiers (un entier rendu n'est pas mis en boîte)
+}
+const centreDans = (camera, x, y, p) => versEcranDans(camera, 2 * x + 1, 2 * y + 1, p, 0.5);
+
+// ---------------------------------------------------------------- la scène
+
+// le contour de la structure (numero, type st), ajouté aux contours s'il n'y est pas déjà
+function ajouterContour(t, vue, camera, contours, numero, st, choisi, emergence) {
+  const r = ligneStructure(vue, numero, st);
+  if (r < 0) return;
+  for (let k = 0; k < t.nFaits; k++) if (t.faits[k] === r) return;
+  t.faits[t.nFaits++] = r;
+  const c = objet(t.reserve.contours, contours, t.nContours++);
+  c.numero = numero; c.choisi = choisi; c.emergence = emergence;
+  const segments = (c.segments ??= []), k = cellulesDuRang(vue, r);
+  tronquer(segments, contourDans(t, vue, camera, cellulesRang, k, segments, 0));
+}
+
+const lobe = new Int32Array(LOBE_MAX);
+
+/**
+ * Ce que la toile dessine, en px de l'écran. `etat` : controle.etat() (feuille, lentille, ruban) ; `options.emergences` :
+ * les puces des premières apparitions (actives() du suivi de hud.js), dont la structure reçoit son contour. Rend
+ * `{ taches: [{ x, y, r, classe }], epingles: [{ x, y, r, type, attente }], coeurs: [{ x, y, r, gonfle }], lobes:
+ * [côtés], contours: [{ numero, segments, choisi, emergence }], fleche: { x0, y0, x1, y1, texte, trait, x, y, l, h } | null (x, y, l, h : son étiquette), ruban:
+ * { x0, y0, x1, y1, valide, texte } | null, etiquettes: { posees, cachees } | null }`. Les épingles ont le glyphe de 8 px
+ * de la sélection ; les cibles en attente des jetons verrouillés (champ 10) suivent, en attente. La flèche part du cœur
+ * affamé (faim ≥ 3) vers la cible de sa migration. `options.sortie` : l'objet rendu, repris d'un appel à l'autre (ses
+ * listes et leurs objets aussi : la toile garde le sien, et un redessin n'alloue rien). `options.eviter` : les places
+ * du bandeau (`{ x, y, l, h }`, coin haut gauche) que l'étiquette de la flèche évite (décision 91 a, c2-8).
+ */
+export function scene(vue, etat = {}, camera, { emergences = [], mesurer = largeurTexte, sortie = {}, eviter = AUCUNE_PLACE } = {}) {
+  const e = etat ?? {}, ech = camera.echelle, t = travail(sortie), R = t.reserve, p = t.p;
+  t.nCotes = 0;
+  const taches = (sortie.taches ??= []), T = vue.taches;
+  let n = 0;
+  for (let r = 0; r < TA_LIGNES; r++) {
+    const b = r * TA_LARGEUR;
+    if (T[b + TA_NUMERO] < 0) continue;
+    centreDans(camera, T[b + TA_CX], T[b + TA_CY], p);
+    const o = objet(R.taches, taches, n++);
+    o.x = p.x; o.y = p.y; o.r = T[b + TA_RAYON] * ech; o.classe = T[b + TA_CLASSE];
+  }
+  tronquer(taches, n);
+  // les flocons révélés (champ 7) : nets, comme les cibles de la v1 (§ 1.2) ; un cercle au bord du disque (rayon + ½)
+  const flocons = (sortie.flocons ??= []), G = vue.gisements;
+  n = 0;
+  for (let r = 0; r < GI_LIGNES; r++) {
+    const b = r * GI_LARGEUR;
+    if (G[b + GI_NUMERO] < 0) continue;
+    centreDans(camera, G[b + GI_X], G[b + GI_Y], p);
+    const reste = G[b + GI_RESTE], initial = G[b + GI_RESTE_INITIAL], o = objet(R.flocons, flocons, n++);
+    o.numero = G[b + GI_NUMERO]; o.x = p.x; o.y = p.y; o.r = (rayonDe(G[b + GI_TENU_RAYON]) + 0.5) * ech; o.vide = !(reste > 0);
+    o.part = initial > 0 ? Math.max(0, Math.min(1, reste / initial)) : 0;
+  }
+  tronquer(flocons, n);
+  const epingles = (sortie.epingles ??= []), P = vue.epingles;
+  n = 0;
+  for (let r = 0; r < EP_LIGNES; r++) {
+    const b = r * EP_LARGEUR;
+    if (P[b + EP_NUMERO] === VIDE) continue;
+    centreDans(camera, P[b + EP_X], P[b + EP_Y], p);
+    const o = objet(R.epingles, epingles, n++);
+    o.x = p.x; o.y = p.y; o.r = RAYON_EPINGLE; o.type = NOMS_TYPES_EPINGLE[P[b + EP_TYPE]] ?? 'etendue'; o.attente = false;
+  }
+  const j = jetonsVus(vue, sortie.jetons ??= { libres: 0, pris: 0, verrouilles: 0, prochainLibre: -1, attentes: [] });
+  for (let a = 0; a < j.attentes.length; a++) {
+    const w = j.attentes[a];
+    centreDans(camera, w.x, w.y, p);
+    const o = objet(R.epingles, epingles, n++);
+    o.x = p.x; o.y = p.y; o.r = RAYON_EPINGLE; o.type = NOMS_TYPES_EPINGLE[w.type] ?? 'etendue'; o.attente = true;
+  }
+  tronquer(epingles, n);
+  // la question ouverte : le rang de chaque épingle dans ses choix (la plus ancienne d'abord, comme questionDe de hud.js)
+  const marques = (sortie.marques ??= []);
+  n = 0;
+  if (e.question) {
+    const choix = t.choix;
+    let m = 0;
+    for (let r = 0; r < EP_LIGNES; r++) {
+      const b = r * EP_LARGEUR;
+      if (P[b + EP_NUMERO] === VIDE) continue;
+      let k = m++;
+      while (k > 0) {
+        const c = choix[k - 1] * EP_LARGEUR;
+        if (P[c + EP_T0] < P[b + EP_T0] || (P[c + EP_T0] === P[b + EP_T0] && P[c + EP_NUMERO] < P[b + EP_NUMERO])) break;
+        choix[k] = choix[k - 1]; k--;
+      }
+      choix[k] = r;
+    }
+    for (let k = 0; k < m; k++) {
+      const b = choix[k] * EP_LARGEUR;
+      centreDans(camera, P[b + EP_X], P[b + EP_Y], p);
+      const o = objet(R.marques, marques, n++);
+      // (le rang posé au pixel entier : des nombres à virgule passés à la toile y seraient mis en boîte à chaque image ;
+      // troisième contrôle du lot C, arbitrage 2, la question ouverte)
+      o.texte = RANGS[k]; o.ax = p.x; o.ay = p.y; o.x = Math.round(p.x) | 0; o.y = Math.round(p.y - RAYON_EPINGLE - HAUTEUR_ETIQUETTE / 2 - 2) | 0;
+      o.l = mesurer(o.texte) + 6; o.h = HAUTEUR_ETIQUETTE;
+    }
+  }
+  tronquer(marques, n);
+  const coeurs = (sortie.coeurs ??= []), lobes = (sortie.lobes ??= []), C = vue.coeurs;
+  let fleche = null, nl = 0;
+  n = 0;
+  for (let r = 0; r < CO_LIGNES; r++) {
+    const b = r * CO_LARGEUR;
+    if (C[b + CO_X] < 0) continue;
+    const rayon = rayonCoeur(vue, r), o = objet(R.coeurs, coeurs, n++);
+    centreDans(camera, C[b + CO_X], C[b + CO_Y], p);
+    o.x = p.x; o.y = p.y; o.r = rayon * ech; o.gonfle = rayon > 0.6;
+    const k = lobeDe(vue, r, lobe);
+    if (k > 0) nl = contourDans(t, vue, camera, lobe, k, lobes, nl);
+    if (fleche === null && C[b + CO_FAIM] >= FAIM_AFFAME) fleche = flecheFaim(vue, camera, C[b + CO_X], C[b + CO_Y], C[b + CO_CIBLE_X], C[b + CO_CIBLE_Y], o, t, mesurer, eviter);
+  }
+  tronquer(coeurs, n); tronquer(lobes, nl);
+  // les contours : la structure de la feuille ouverte, et celles des premières apparitions
+  const contours = (sortie.contours ??= []);
+  t.nFaits = 0; t.nContours = 0;
+  if (e.feuille && e.feuille.genre === 'structure') ajouterContour(t, vue, camera, contours, e.feuille.numero, e.feuille.t, true, false);
+  for (let a = 0; a < emergences.length; a++) ajouterContour(t, vue, camera, contours, emergences[a].numero, emergences[a].t, false, true);
+  tronquer(contours, t.nContours);
+  let ruban = null;
+  if (e.ruban) { ruban = t.ruban; ruban.x0 = e.ruban.x0; ruban.y0 = e.ruban.y0; ruban.x1 = e.ruban.x; ruban.y1 = e.ruban.y; ruban.valide = !!e.ruban.valide; }
+  sortie.fleche = fleche; sortie.ruban = ruban;
+  // (J2, § 5.7) en portrait, les étiquettes ne s'écrivent qu'à partir du palier × 3
+  sortie.etiquettes = e.lentille === 1 && !etroit(camera) ? etiquettesDans(vue, camera, mesurer, t) : null;
+  return sortie;
+}
+
+// ---------------------------------------------------------------- le J2 : Solidité, épingles des rivales, Poussées, cicatrices
+
+/** (J2, § 5.2) Le trait des contours de territoire, en px, de la couleur de chaque souche. */
+export const TRAIT_TERRITOIRE = 2;
+
+// (J2, § 5.7) un écran en portrait sous le palier × 3 : les cellules y font moins de 8 px, rien ne s'y écrit
+const etroit = camera => camera.j2 === true && estPortrait(camera) && !(camera.palier >= 1);
+
+// les types de la Solidité : réduite (Le détour) puis complète (Premier contact) ; la Boucle et l'Anneau montrent le
+// contour de leur face, les autres un contour plein
+const SOLIDITE_REDUITE = [TYPES_STRUCTURE.pont, TYPES_STRUCTURE.boucle];
+const SOLIDITE_COMPLETE = [TYPES_STRUCTURE.pont, TYPES_STRUCTURE.boucle, TYPES_STRUCTURE.charniere, TYPES_STRUCTURE.isthme];
+const NOMS_INTENTION = (() => {
+  const n = [];
+  for (const [nom, code] of Object.entries(GENRES_INTENTION)) n[code] = nom.startsWith('appel') ? 'appel' : nom;
+  return n;
+})();
+const ORGS = 4;
+
+const TRAVAUX_J2 = new WeakMap();
+function travailJ2(sortie) {
+  let t = TRAVAUX_J2.get(sortie);
+  if (t === undefined) {
+    t = {
+      reserve: { cotes: [], contours: [], territoires: [], tombe: [], autres: [], menaces: [], cellules: [], rivales: [], poussees: [], cicatrices: [] },
+      nCotes: 0, p: { x: 0, y: 0 }, solidite: { niveau: 'reduite', contours: [], territoires: [], tombe: [], fragilite: null, autres: [] },
+      cellules: new Int32Array(0), file: new Int32Array(0), vus: new Int32Array(0), generation: 0,
+      candidats: new Int32Array(0), nombres: new Int32Array(0),
+      rivales: { n: 0, lignes: [] }, observateur: {}, poussees: { n: 0, lignes: [] }, cicatrices: { n: 0, lignes: [] }, autres: { n: 0, lignes: [] },
+      fragilite: { valeur: NaN, texte: '' },
+    };
+    TRAVAUX_J2.set(sortie, t);
+  }
+  return t;
+}
+function tailles(t, N) {
+  if (t.cellules.length < N) { t.cellules = new Int32Array(N); t.file = new Int32Array(N); t.vus = new Int32Array(N); t.generation = 0; t.candidats = new Int32Array(N); t.nombres = new Int32Array(N); }
+}
+
+// le contour de la structure de rang r (champ 15) dans c.segments
+function contourStructure(t, vue, camera, c, r) {
+  const k = cellulesDuRang(vue, r), segments = (c.segments ??= []);
+  tronquer(segments, contourDans(t, vue, camera, cellulesRang, k, segments, 0));
+}
+
+// Les fronts du contact (champ 21) : chaque composante (8-voisins) des cellules au contact qui perd ou sans perte ; son
+// étiquette se pose sur sa cellule de plus petit N (de 1 à 254 ; 255 n'écrit rien), la plus petite N d'abord, et une
+// étiquette qui en chevauche une déjà posée se cache.
+function fronts(t, vue, camera, mesurer, liste) {
+  const W = vue.W, H = vue.H, N = vue.N, C = vue.contact, vus = t.vus, file = t.file, cand = t.candidats, nb = t.nombres;
+  const g = ++t.generation, L = camera.largeurEcran, Hh = camera.hauteurEcran;
+  let nCand = 0;
+  for (let i0 = 0; i0 < N; i0++) {
+    if (C[i0] === 0 || vus[i0] === g) continue;
+    let a = 0, b = 0, meilleur = -1;
+    file[b++] = i0; vus[i0] = g;
+    while (a < b) {
+      const i = file[a++], x = i % W, y = (i - x) / W, c = C[i];
+      if (c !== CONTACT_SANS_PERTE && (meilleur < 0 || c < C[meilleur] || (c === C[meilleur] && i < meilleur))) meilleur = i;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const u = x + dx, v = y + dy;
+        if ((dx === 0 && dy === 0) || u < 0 || v < 0 || u >= W || v >= H) continue;
+        const j = v * W + u;
+        if (C[j] !== 0 && vus[j] !== g) { vus[j] = g; file[b++] = j; }
+      }
+    }
+    if (meilleur < 0) continue;
+    // par N croissant (à N égal, par indice) : un tri par insertion
+    let k = nCand++;
+    while (k > 0 && (nb[k - 1] > C[meilleur] || (nb[k - 1] === C[meilleur] && cand[k - 1] > meilleur))) { cand[k] = cand[k - 1]; nb[k] = nb[k - 1]; k--; }
+    cand[k] = meilleur; nb[k] = C[meilleur];
+  }
+  let n = 0;
+  for (let k = 0; k < nCand; k++) {
+    const i = cand[k], x = i % W, y = (i - x) / W, o = objet(t.reserve.tombe, liste, n);
+    centreDans(camera, x, y, t.p);
+    o.cx = x; o.cy = y; o.n = nb[k]; o.texte = tombeDans(nb[k]); o.x = t.p.x; o.y = t.p.y; o.l = mesurer(o.texte); o.h = HAUTEUR_ETIQUETTE;
+    if (!visibleDans(o, L, Hh)) continue;
+    let cache = false;
+    for (let q = 0; q < n && !cache; q++) cache = chevauche(o, liste[q]);
+    if (!cache) n++;
+  }
+  return tronquer(liste, n);
+}
+
+/**
+ * (J2, lot I, § 5.2 et § 5.7) Les couches du jalon 2, en px de l'écran. `etat` : controle.etat() ; `solidite` : 0 fermée,
+ * 1 réduite (Le détour), 2 complète (Premier contact) — la notion ouverte. Rend `{ solidite, menaces, epinglesRivales,
+ * poussees, cicatrices }` :
+ * - solidite (lentille 2 et notion ouverte, null sinon) : `{ niveau: 'reduite' | 'complete', contours: [{ numero, t, plein,
+ *   segments }], territoires: [{ org, trait, segments }], tombe: [{ cx, cy, n, texte, x, y, l, h }], fragilite: texte | null,
+ *   autres: [{ org, numero, nom, x, y }] }`. Réduite : les Ponts (contour plein), les Boucles et Anneaux (le contour de
+ *   leur face, plein faux). Complète : en plus les Charnières et Isthmes, la Fragilité (tableau de bord), « tombe dans N
+ *   pouls » par front (champ 21), les contours de territoire par souche (champ 20) et les structures des autres souches
+ *   (champ 32). Les structures se lisent au champ 15 par type (STRUCTURES_EN_SCENE n'a ni Pont, ni Boucle, ni Charnière).
+ *   En portrait sous le palier × 3, aucune étiquette « tombe ».
+ * - menaces (toujours) : la cible de chaque annonce de l'observateur (champ 26) non finie, `{ genre, cellules: [{ x, y, l }],
+ *   tirets: true, texte }` (texte : le décompte avant l'effet, null en cours).
+ * - epinglesRivales (toujours, champ 24) : `{ org, genre: 'appel' | 'morsure' | …, x, y, texte }` (« dans 10 s » quand elle
+ *   est télégraphiée, null sinon).
+ * - poussees (champ 27) : `{ org, x, y, texte }` sur leur épingle (« 30 S » : le reste).
+ * - cicatrices (champ 28) : `{ x, y, r }`, un disque pâle de leur rayon.
+ * `options.sortie` : l'objet rendu, repris d'un appel à l'autre avec ses listes.
+ */
+export function couchesJ2(vue, etat = {}, camera, { solidite = 0, mesurer = largeurTexte, sortie = {} } = {}) {
+  const e = etat ?? {}, t = travailJ2(sortie), R = t.reserve, p = t.p, ech = camera.echelle, W = vue.W;
+  t.nCotes = 0;
+  tailles(t, vue.N);
+  // la Solidité
+  if (e.lentille === 2 && solidite >= 1) {
+    const s = t.solidite, complete = solidite >= 2, types = complete ? SOLIDITE_COMPLETE : SOLIDITE_REDUITE;
+    s.niveau = complete ? 'complete' : 'reduite';
+    const S = vue.structures;
+    let n = 0;
+    for (let r = 0; r < ST_LIGNES; r++) {
+      const b = r * ST_LARGEUR;
+      if (S[b + ST_NUMERO] === VIDE) continue;
+      const ty = S[b + ST_TYPE] & 15;
+      if (!types.includes(ty)) continue;
+      const c = objet(R.contours, s.contours, n++);
+      c.numero = S[b + ST_NUMERO]; c.t = ty; c.plein = ty !== TYPES_STRUCTURE.boucle;
+      contourStructure(t, vue, camera, c, r);
+    }
+    tronquer(s.contours, n);
+    n = 0;
+    if (complete) {
+      const Tt = vue.territoire;
+      for (let org = 1; org <= ORGS; org++) {
+        let k = 0;
+        for (let i = 0; i < vue.N; i++) if (Tt[i] === org) t.cellules[k++] = i;
+        if (k === 0) continue;
+        const o = objet(R.territoires, s.territoires, n++), segments = (o.segments ??= []);
+        o.org = org; o.trait = TRAIT_TERRITOIRE;
+        tronquer(segments, contourDans(t, vue, camera, t.cellules, k, segments, 0));
+      }
+    }
+    tronquer(s.territoires, n);
+    if (complete && !etroit(camera)) fronts(t, vue, camera, mesurer, s.tombe); else tronquer(s.tombe, 0);
+    if (complete) {
+      const f = vue.tableauBord[TB_FRAGILITE];
+      if (!(f === t.fragilite.valeur)) { t.fragilite.valeur = f; t.fragilite.texte = fragiliteDe(f); }
+      // −1 au champ 29 : mesure indéfinie, rien d'écrit, comme NaN (décision 77 h ; la Fragilité est dans [0, 1])
+      s.fragilite = Number.isFinite(f) && f >= 0 ? t.fragilite.texte : null;
+    } else s.fragilite = null;
+    n = 0;
+    if (complete) {
+      const A = structuresAutres(vue, t.autres);
+      for (let k = 0; k < A.n; k++) {
+        const l = A.lignes[k], o = objet(R.autres, s.autres, n++);
+        centreDans(camera, l.x, l.y, p);
+        o.org = l.org; o.numero = l.numero; o.nom = nomStructure(l.t, l.c); o.x = p.x; o.y = p.y;
+      }
+    }
+    tronquer(s.autres, n);
+    sortie.solidite = s;
+  } else sortie.solidite = null;
+  // les menaces : la cible de chaque annonce non finie, en tirets
+  const menaces = (sortie.menaces ??= []), O = observateurDe(vue, t.observateur);
+  let n = 0, nc = 0;
+  for (let k = 0; k < O.n; k++) {
+    const a = O.annonces[k];
+    if (a.etat === 2) continue;
+    const m = objet(R.menaces, menaces, n++), cellules = (m.cellules ??= []);
+    let q = 0;
+    for (let j = 0; j < 3; j++) {
+      const i = a.cellules[j];
+      if (!(i >= 0 && i < vue.N)) continue;
+      // (les cellules de toutes les menaces partagent une réserve, prise par le rang nc)
+      let o = R.cellules[nc];
+      if (o === undefined) { o = {}; R.cellules[nc] = o; }
+      nc++; cellules[q++] = o;
+      const x = i % W, y = (i - x) / W;
+      centreDans(camera, x, y, p);
+      o.x = p.x; o.y = p.y; o.l = ech;
+    }
+    tronquer(cellules, q);
+    m.genre = a.genre === GENRES_ANNONCE.lampe ? 'lampe' : 'scalpel'; m.tirets = true;
+    m.texte = a.etat === 0 ? decompteMenace(a.decompte) : null;
+  }
+  tronquer(menaces, n);
+  // les épingles des rivales et leur décompte
+  const rivales = (sortie.epinglesRivales ??= []), I = epinglesRivales(vue, t.rivales);
+  n = 0;
+  for (let k = 0; k < I.n; k++) {
+    const l = I.lignes[k], o = objet(R.rivales, rivales, n++);
+    centreDans(camera, l.x, l.y, p);
+    o.org = l.org; o.genre = NOMS_INTENTION[l.genre] ?? 'appel'; o.x = p.x; o.y = p.y;
+    o.texte = l.decompte >= 0 ? dansSecondes(l.decompte) : null;
+  }
+  tronquer(rivales, n);
+  // les Poussées, sur leur épingle
+  const pous = (sortie.poussees ??= []), Po = poussees(vue, t.poussees), P = vue.epingles;
+  n = 0;
+  for (let k = 0; k < Po.n; k++) {
+    const l = Po.lignes[k];
+    let r = -1;
+    for (let q = 0; q < EP_LIGNES && r < 0; q++) if (P[q * EP_LARGEUR + EP_NUMERO] === l.epingle) r = q;
+    if (r < 0) continue;
+    const o = objet(R.poussees, pous, n++);
+    centreDans(camera, P[r * EP_LARGEUR + EP_X], P[r * EP_LARGEUR + EP_Y], p);
+    o.org = l.org; o.x = p.x; o.y = p.y - RAYON_EPINGLE - HAUTEUR_ETIQUETTE / 2 - 2; o.texte = restePoussee(l.reste);
+  }
+  tronquer(pous, n);
+  // les cicatrices : un disque pâle
+  const cic = (sortie.cicatrices ??= []), Ci = cicatrices(vue, t.cicatrices);
+  n = 0;
+  for (let k = 0; k < Ci.n; k++) {
+    const l = Ci.lignes[k], o = objet(R.cicatrices, cic, n++);
+    centreDans(camera, l.x, l.y, p);
+    o.x = p.x; o.y = p.y; o.r = l.rayon * ech;
+  }
+  tronquer(cic, n);
+  return sortie;
+}
+
+// ---------------------------------------------------------------- le dessin
+
+const COULEURS = {
+  flocon: 'rgba(205, 255, 220, 0.8)', floconVide: 'rgba(205, 255, 220, 0.35)',
+  tache: ['rgba(214, 196, 120, 0.22)', 'rgba(214, 196, 120, 0.3)', 'rgba(214, 196, 120, 0.38)'],
+  epingle: '#f4ead0', epingleBord: 'rgba(20, 16, 10, 0.85)', coeur: 'rgba(255, 214, 92, 0.92)', coeurBord: 'rgba(80, 50, 10, 0.9)',
+  lobe: 'rgba(255, 214, 92, 0.75)', contour: 'rgba(240, 232, 205, 0.85)', choisi: '#ffffff', fleche: '#ffcf5a',
+  cicatrice: 'rgba(240, 232, 205, 0.12)', solidite: 'rgba(255, 244, 214, 0.9)', menace: 'rgba(255, 120, 90, 0.95)',
+  // les couleurs des souches, par organisme (1 : toi ; 2 à 4 : les rivales)
+  souches: [null, 'rgba(214, 72, 64, 0.9)', 'rgba(70, 140, 230, 0.9)', 'rgba(150, 200, 90, 0.9)', 'rgba(200, 150, 230, 0.9)'],
+  ruban: 'rgba(240, 232, 205, 0.9)', rubanNon: 'rgba(240, 232, 205, 0.4)', fond: 'rgba(16, 13, 9, 0.78)', texte: '#f4ead0',
+};
+// les pointillés, faits une fois (setLineDash recopie sa liste)
+const PLEIN = [], TIRETS_FACE = [5, 4], TIRETS_LOBE = [4, 3], TIRETS_VIDE = [3, 4], TIRETS_ATTENTE = [3, 3], TIRETS_RUBAN = [8, 6];
+// L'éclat d'un flocon (0,35 à 0,8 selon ce qu'il lui reste) par seizièmes : ses dégradés et ses couleurs sont faits une
+// fois par cran, plus jamais à chaque image.
+const CRANS_ECLAT = 16;
+const eclatDe = part => 0.35 + 0.45 * Math.round(Math.max(0, Math.min(1, part)) * CRANS_ECLAT) / CRANS_ECLAT;
+const HALO_SEUL = Array.from({ length: CRANS_ECLAT + 1 }, (_, k) => `rgba(120, 235, 160, ${0.4 * (0.35 + 0.45 * k / CRANS_ECLAT)})`);
+
+/**
+ * Les étiquettes que la toile écrit pour une scène, dans `liste` (reprise ; ses éléments sont les objets de la scène,
+ * rien n'est alloué) : chacune `{ texte, x, y, l, h }`, centrée en (x, y), de l × h px — l'étiquette de la flèche de faim,
+ * les rangs de la question, les nombres posés de la lentille Flux. Le HUD s'en sert pour poser les puces des premières
+ * apparitions à côté (hud.js, pucesEcran ; arbitrages du directeur sur le second contrôle du lot C, point 4).
+ */
+export function etiquettesScene(s, liste) {
+  let n = 0;
+  if (s.fleche) liste[n++] = s.fleche;
+  for (let k = 0; k < s.marques.length; k++) liste[n++] = s.marques[k];
+  if (s.etiquettes) for (let k = 0; k < s.etiquettes.posees.length; k++) liste[n++] = s.etiquettes.posees[k];
+  return tronquer(liste, n);
+}
+
+/**
+ * La toile des lentilles, posée sur la toile WebGL, de même taille. `densite()` : les pixels physiques par pixel CSS.
+ * `dessiner(vue, etat, camera, { largeur, hauteur, emergences })` redimensionne la toile à l'écran, efface et dessine la
+ * scène ; rend la scène. Un redessin n'alloue rien : la scène est reprise, les largeurs des textes gardées, et les
+ * dégradés (taches, halos des flocons) faits une fois dans un repère unité, que la transformation du remplissage pose sur
+ * chaque disque (le chemin, lui, est tracé dans le repère de l'écran).
+ */
+export function creerLentilles({ toile, densite = () => globalThis.devicePixelRatio || 1 } = {}) {
+  const ctx = toile.getContext('2d'), sortie = {};   // la scène, reprise d'une image à l'autre
+  // La largeur d'un texte : la somme des avances de ses signes, chaque signe mesuré une fois (measureText rend un objet
+  // neuf ; un reste qui baisse fait un texte neuf à chaque cellule de sucre), plus 4 px de chaque côté ; 8 px par signe
+  // sans toile pour mesurer (largeurTexte).
+  const avances = new Map();
+  const avance = code => {
+    let a = avances.get(code);
+    if (a === undefined) {
+      a = 8;
+      if (ctx && typeof ctx.measureText === 'function') {
+        ctx.font = POLICE;
+        const m = ctx.measureText(String.fromCharCode(code));
+        if (m && Number.isFinite(m.width)) a = m.width;
+      }
+      avances.set(code, a);
+    }
+    return a;
+  };
+  const mesurer = texte => {
+    let l = 0;
+    for (let k = 0; k < texte.length; k++) l += avance(texte.charCodeAt(k));
+    return (Math.ceil(l) + 8) | 0;   // un entier : un nombre à virgule rendu serait mis en boîte
+  };
+  const degrades = typeof ctx?.createRadialGradient === 'function';
+  const unite = arrets => {
+    if (!degrades) return null;
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    if (!g || typeof g.addColorStop !== 'function') return null;
+    for (const [k, c] of arrets) g.addColorStop(k, c);
+    return g;
+  };
+  const tachesUnite = [], halosUnite = [];
+  const degradeTache = classe => {
+    if (tachesUnite[classe] === undefined) tachesUnite[classe] = unite([[0, COULEURS.tache[classe] ?? COULEURS.tache[0]], [1, 'rgba(214, 196, 120, 0)']]);
+    return tachesUnite[classe];
+  };
+  const degradeHalo = cran => {
+    if (halosUnite[cran] === undefined) {
+      const a = 0.35 + 0.45 * cran / CRANS_ECLAT;
+      halosUnite[cran] = unite([[0, `rgba(215, 255, 225, ${a})`], [0.35, `rgba(120, 235, 160, ${0.6 * a})`], [1, 'rgba(120, 235, 160, 0)']]);
+    }
+    return halosUnite[cran];
+  };
+  let largeurStyle = -1, hauteurStyle = -1, d = 1;
+  const optionsScene = { emergences: null, mesurer, sortie, eviter: AUCUNE_PLACE };
+  // Le disque (o.x, o.y, k·o.r) rempli d'un dégradé unité : le chemin dans le repère de l'écran, le remplissage dans
+  // celui du disque. (Les nombres à virgule passent dans des objets : passés seuls à une fonction que le compilateur
+  // n'insère pas, ils seraient mis en boîte à chaque appel.)
+  function disqueDegrade(o, k, g, couleur) {
+    const r = k * o.r;
+    ctx.beginPath(); ctx.arc(o.x, o.y, r, 0, 2 * Math.PI);
+    if (g && r > 0) { ctx.fillStyle = g; ctx.setTransform(d * r, 0, 0, d * r, d * o.x, d * o.y); ctx.fill(); ctx.setTransform(d, 0, 0, d, 0, 0); }
+    else { ctx.fillStyle = couleur; ctx.fill(); }
+  }
+  function segments(liste, couleur, epaisseur, tirets) {
+    if (liste.length === 0) return;
+    ctx.strokeStyle = couleur; ctx.lineWidth = epaisseur; ctx.setLineDash(tirets);
+    ctx.beginPath();
+    for (let k = 0; k < liste.length; k++) { const s = liste[k]; ctx.moveTo(s[0], s[1]); ctx.lineTo(s[2], s[3]); }
+    ctx.stroke();
+  }
+  // une étiquette : le texte t centré en (e.x, e.y), sur un fond de e.l × 18 px
+  function texte(t, e) {
+    ctx.fillStyle = COULEURS.fond;
+    ctx.fillRect(e.x - e.l / 2, e.y - HAUTEUR_ETIQUETTE / 2, e.l, HAUTEUR_ETIQUETTE);
+    ctx.fillStyle = COULEURS.texte;
+    ctx.fillText(t, e.x, e.y);
+  }
+  const place = { x: 0.5, y: 0.5, l: 0.5 };   // la place d'une étiquette calculée ici
+  const placer = (x, y, l) => { place.x = x; place.y = y; place.l = l; return place; };
+
+  // (J2) les couches de couchesJ2, reprises d'une image à l'autre
+  const sortieJ2 = {}, optionsJ2 = { solidite: 0, mesurer, sortie: sortieJ2 };
+  function dessinerJ2(c) {
+    for (let k = 0; k < c.cicatrices.length; k++) {
+      const o = c.cicatrices[k];
+      ctx.fillStyle = COULEURS.cicatrice; ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, 2 * Math.PI); ctx.fill();
+    }
+    const s = c.solidite;
+    if (s) {
+      for (let k = 0; k < s.territoires.length; k++) { const o = s.territoires[k]; segments(o.segments, COULEURS.souches[o.org] ?? COULEURS.contour, TRAIT_TERRITOIRE, PLEIN); }
+      for (let k = 0; k < s.contours.length; k++) { const o = s.contours[k]; segments(o.segments, COULEURS.solidite, o.plein ? 2.5 : 1.5, o.plein ? PLEIN : TIRETS_FACE); }
+      ctx.setLineDash(PLEIN);
+      for (let k = 0; k < s.autres.length; k++) {
+        const o = s.autres[k];
+        ctx.fillStyle = COULEURS.souches[o.org] ?? COULEURS.contour; ctx.beginPath(); ctx.arc(o.x, o.y, 4, 0, 2 * Math.PI); ctx.fill();
+      }
+      for (let k = 0; k < s.tombe.length; k++) { const o = s.tombe[k]; texte(o.texte, o); }
+      if (s.fragilite) texte(s.fragilite, placer(camera0.largeurEcran / 2, HAUTEUR_ETIQUETTE, mesurer(s.fragilite)));
+    }
+    for (let k = 0; k < c.menaces.length; k++) {
+      const m = c.menaces[k];
+      ctx.strokeStyle = COULEURS.menace; ctx.lineWidth = 2; ctx.setLineDash(TIRETS_ATTENTE);
+      for (let q = 0; q < m.cellules.length; q++) { const o = m.cellules[q]; ctx.strokeRect(o.x - o.l / 2, o.y - o.l / 2, o.l, o.l); }
+      ctx.setLineDash(PLEIN);
+      if (m.texte && m.cellules.length > 0) { const o = m.cellules[0]; texte(m.texte, placer(o.x, o.y - o.l - HAUTEUR_ETIQUETTE / 2, mesurer(m.texte))); }
+    }
+    for (let k = 0; k < c.epinglesRivales.length; k++) {
+      const o = c.epinglesRivales[k];
+      ctx.lineWidth = 2; ctx.strokeStyle = COULEURS.souches[o.org] ?? COULEURS.epingle;
+      ctx.beginPath(); ctx.arc(o.x, o.y, RAYON_EPINGLE, 0, 2 * Math.PI); ctx.stroke();
+      if (o.texte) texte(o.texte, placer(o.x, o.y - RAYON_EPINGLE - HAUTEUR_ETIQUETTE / 2 - 2, mesurer(o.texte)));
+    }
+    for (let k = 0; k < c.poussees.length; k++) { const o = c.poussees[k]; texte(o.texte, placer(o.x, o.y, mesurer(o.texte))); }
+  }
+  let camera0 = null;
+
+  function dessiner(vue, etat, camera, { largeur = camera.largeurEcran, hauteur = camera.hauteurEcran, emergences = [], j2 = null, eviter = AUCUNE_PLACE } = {}) {
+    d = densite() || 1;
+    const l = Math.max(1, Math.round(largeur * d)), h = Math.max(1, Math.round(hauteur * d));
+    if (toile.width !== l) toile.width = l;
+    if (toile.height !== h) toile.height = h;
+    if (toile.style && largeurStyle !== largeur) { toile.style.width = `${largeur}px`; largeurStyle = largeur; }
+    if (toile.style && hauteurStyle !== hauteur) { toile.style.height = `${hauteur}px`; hauteurStyle = hauteur; }
+    optionsScene.emergences = emergences; optionsScene.eviter = eviter;
+    const s = scene(vue, etat, camera, optionsScene);
+    if (!ctx) return s;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, l, h);
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.font = POLICE; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    // les taches floues : un disque fondu, plus dense pour une classe plus riche
+    for (let k = 0; k < s.taches.length; k++) {
+      const t = s.taches[k];
+      disqueDegrade(t, 1, degradeTache(t.classe), COULEURS.tache[t.classe] ?? COULEURS.tache[0]);
+    }
+    // les flocons révélés : un halo vert et un cœur lumineux (plus vif quand il reste plus), puis un cercle net ; un
+    // flocon vide n'a que son cercle, en pointillé
+    for (let k = 0; k < s.flocons.length; k++) {
+      const f = s.flocons[k];
+      if (!f.vide) {
+        const cran = Math.round((eclatDe(f.part) - 0.35) / 0.45 * CRANS_ECLAT);
+        disqueDegrade(f, 1.8, degradeHalo(cran), HALO_SEUL[cran]);
+        ctx.fillStyle = 'rgba(235, 255, 240, 0.95)';
+        ctx.beginPath(); ctx.arc(f.x, f.y, Math.max(2.5, 0.18 * f.r), 0, 2 * Math.PI); ctx.fill();
+      }
+      ctx.setLineDash(f.vide ? TIRETS_VIDE : PLEIN);
+      ctx.strokeStyle = f.vide ? COULEURS.floconVide : COULEURS.flocon; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 2 * Math.PI); ctx.stroke();
+    }
+    ctx.setLineDash(PLEIN);
+    // le Lobe gras, les contours des structures
+    segments(s.lobes, COULEURS.lobe, 1.5, TIRETS_LOBE);
+    for (let k = 0; k < s.contours.length; k++) { const c = s.contours[k]; segments(c.segments, c.choisi ? COULEURS.choisi : COULEURS.contour, c.choisi ? 2.5 : 2, PLEIN); }
+    // le cœur : un disque centré sur sa cellule
+    for (let k = 0; k < s.coeurs.length; k++) {
+      const c = s.coeurs[k];
+      ctx.setLineDash(PLEIN);
+      ctx.fillStyle = COULEURS.coeur; ctx.strokeStyle = COULEURS.coeurBord; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+    }
+    // les épingles : pleine (Appel sur un gisement), creuse (étendue), pointillée (cible en attente d'un jeton)
+    for (let k = 0; k < s.epingles.length; k++) {
+      const p = s.epingles[k];
+      ctx.setLineDash(p.attente ? TIRETS_ATTENTE : PLEIN);
+      ctx.lineWidth = 2; ctx.strokeStyle = p.attente ? COULEURS.epingle : COULEURS.epingleBord;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 2 * Math.PI);
+      if (!p.attente) { ctx.fillStyle = p.type === 'gisement' ? COULEURS.epingle : 'rgba(244, 234, 208, 0.25)'; ctx.fill(); }
+      ctx.stroke();
+      if (!p.attente && p.type !== 'gisement') { ctx.strokeStyle = COULEURS.epingle; ctx.beginPath(); ctx.arc(p.x, p.y, p.r - 3, 0, 2 * Math.PI); ctx.stroke(); }
+    }
+    ctx.setLineDash(PLEIN);
+    // la flèche du cœur affamé, toujours
+    if (s.fleche && !s.fleche.trait) texte(s.fleche.texte, placer(s.fleche.x, s.fleche.y, s.fleche.l));
+    else if (s.fleche) {
+      const f = s.fleche, a = Math.atan2(f.y1 - f.y0, f.x1 - f.x0), pointe = 10;
+      ctx.strokeStyle = COULEURS.fleche; ctx.fillStyle = COULEURS.fleche; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(f.x0, f.y0); ctx.lineTo(f.x1, f.y1); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(f.x1, f.y1);
+      ctx.lineTo(f.x1 - pointe * Math.cos(a - 0.45), f.y1 - pointe * Math.sin(a - 0.45));
+      ctx.lineTo(f.x1 - pointe * Math.cos(a + 0.45), f.y1 - pointe * Math.sin(a + 0.45));
+      ctx.closePath(); ctx.fill();
+      texte(f.texte, placer(f.x, f.y, f.l));
+    }
+    // le ruban « Appel »
+    if (s.ruban) {
+      const r = s.ruban;
+      ctx.strokeStyle = r.valide ? COULEURS.ruban : COULEURS.rubanNon; ctx.lineWidth = 6; ctx.setLineDash(r.valide ? PLEIN : TIRETS_RUBAN);
+      ctx.beginPath(); ctx.moveTo(r.x0, r.y0); ctx.lineTo(r.x1, r.y1); ctx.stroke();
+      ctx.setLineDash(PLEIN);
+      // l'étiquette reste dans l'écran, même quand le doigt va au bord (banc : « Appel » coupé à gauche)
+      const l = mesurer(r.texte), m = 4;
+      texte(r.texte, placer(Math.min(Math.max(r.x1, l / 2 + m), largeur - l / 2 - m), Math.max(r.y1 - 28, HAUTEUR_ETIQUETTE / 2 + m), l));
+    }
+    // le rang de chaque épingle dans « Remplacer quelle épingle ? »
+    // (posé par sa marque, aux pixels entiers, comme les nombres de Flux : la place de travail, faite de nombres à virgule,
+    // mettrait chacun en boîte à l'appel de la toile)
+    for (let k = 0; k < s.marques.length; k++) { const m = s.marques[k]; texte(m.texte, m); }
+    // la lentille Flux
+    if (s.etiquettes) for (let k = 0; k < s.etiquettes.posees.length; k++) { const e = s.etiquettes.posees[k]; texte(e.texte, e); }
+    // (J2) la Solidité, les menaces, les épingles des rivales, les Poussées et les cicatrices
+    if (j2) { optionsJ2.solidite = j2.solidite | 0; camera0 = camera; dessinerJ2(couchesJ2(vue, etat, camera, optionsJ2)); }
+    return s;
+  }
+
+  return { dessiner };
+}

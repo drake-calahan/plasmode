@@ -16,7 +16,10 @@ let sha = 'local'; try { sha = execFileSync('git', ['rev-parse', '--short', 'HEA
 // ---- 1. vérification : chaque module doit passer l'analyse de Node ----
 const tmp = path.join(tmpdir(), 'plasmode-verif.mjs');
 let n = 0;
-for (const f of [...readdirSync('src').filter(f => f.endsWith('.js')).map(f => 'src/' + f), ...readdirSync('tools').filter(f => f.endsWith('.mjs')).map(f => 'tools/' + f)]) {
+// tous les fichiers d'un dossier, sous-dossiers compris
+const liste = d => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? liste(path.join(d, e.name)) : [path.join(d, e.name)]);
+const sources = liste('src').filter(f => f.endsWith('.js')).map(f => f.split(path.sep).join('/'));
+for (const f of [...sources, ...readdirSync('tools').filter(f => f.endsWith('.mjs')).map(f => 'tools/' + f)]) {
   copyFileSync(f, tmp);
   const r = spawnSync(process.execPath, ['--check', tmp], { encoding: 'utf8' });
   if (r.status !== 0) { console.error('ERREUR de syntaxe dans ' + f + '\n' + r.stderr); process.exit(1); }
@@ -24,7 +27,15 @@ for (const f of [...readdirSync('src').filter(f => f.endsWith('.js')).map(f => '
 }
 for (const f of ['server.js']) { const r = spawnSync(process.execPath, ['--check', f], { encoding: 'utf8' }); if (r.status !== 0) { console.error('ERREUR de syntaxe dans ' + f + '\n' + r.stderr); process.exit(1); } n++; }
 // le jeu ne doit importer que ses propres modules : aucune adresse extérieure
-for (const f of readdirSync('src')) { const s = readFileSync('src/' + f, 'utf8'); if (/from\s+['"]https?:/.test(s) || /import\(\s*['"]https?:/.test(s)) { console.error('Import extérieur interdit dans src/' + f); process.exit(1); } }
+for (const f of sources) { const s = readFileSync(f, 'utf8'); if (/from\s+['"]https?:/.test(s) || /import\(\s*['"]https?:/.test(s)) { console.error('Import extérieur interdit dans ' + f); process.exit(1); } }
+// la logique doit donner la même partie sur toutes les machines : ni hasard du moteur, ni horloge, ni fonctions de Math au résultat approché
+// (le corps logique de la v2 et son scénario, dans src/v2/, suivent la même règle ; la peau et la page d'essai, non)
+const LOGIQUE_V2 = ['src/v2/reseau.js', 'src/v2/scenario.js'];
+for (const f of sources.filter(f => f.startsWith('src/logique/') || LOGIQUE_V2.includes(f))) {
+  const code = readFileSync(f, 'utf8').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  const interdit = code.match(/Math\.(random|exp|expm1|pow|log|log2|log10|log1p|sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|asinh|acosh|atanh|cbrt|hypot)\b|\*\*|\bDate\b|performance\.now/);
+  if (interdit) { console.error(`Non déterministe dans ${f} : ${interdit[0]} (voir src/logique/alea.js)`); process.exit(1); }
+}
 JSON.parse(readFileSync('manifest.webmanifest', 'utf8'));
 // les documents doivent dire la même chose que le jeu (nombre d'actes et de lieux, tableau des actes du manuel)
 { const r = spawnSync(process.execPath, ['tools/docs.mjs'], { encoding: 'utf8' }); process.stdout.write(r.stdout); if (r.status !== 0) { console.error(r.stderr); process.exit(1); } }
@@ -38,15 +49,17 @@ execFileSync(process.execPath, ['tools/icones.mjs'], { stdio: 'inherit' });
 rmSync('dist', { recursive: true, force: true });
 const web = 'dist/web';
 mkdirSync(web, { recursive: true });
-for (const f of ['index.html', 'style.css', 'manifest.webmanifest']) copyFileSync(f, path.join(web, f));
+for (const f of ['index.html', 'v1.html', 'v2.html', 'style.css', 'manifest.webmanifest']) copyFileSync(f, path.join(web, f));
 cpSync('src', path.join(web, 'src'), { recursive: true });
 cpSync('icons', path.join(web, 'icons'), { recursive: true });
-const liste = d => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? liste(path.join(d, e.name)) : [path.join(d, e.name)]);
 const fichiers = ['./', ...liste(web).map(f => path.relative(web, f).split(path.sep).join('/'))];
 // la version du cache porte l'empreinte du contenu : le moindre fichier changé fait une nouvelle version, et le téléphone se met à jour
 const empreinte = createHash('sha1'); for (const f of liste(web).sort()) empreinte.update(readFileSync(f));
-const cache = `plasmode-${version}-${empreinte.digest('hex').slice(0, 10)}`;
-writeFileSync(path.join(web, 'sw.js'), readFileSync('tools/sw.modele.js', 'utf8').replace('__VERSION__', cache).replace('__FICHIERS__', JSON.stringify(fichiers)));
+// un aperçu (PLASMODE_APERCU=1) est servi dans un sous-dossier du site publié : il a sa propre famille de caches et son propre nom d'application
+const apercu = !!process.env.PLASMODE_APERCU, famille = apercu ? 'plasmode-apercu-' : '';
+const cache = `${apercu ? famille : 'plasmode-'}${version}-${empreinte.digest('hex').slice(0, 10)}`;
+writeFileSync(path.join(web, 'sw.js'), readFileSync('tools/sw.modele.js', 'utf8').replace('__VERSION__', cache).replace('__FAMILLE__', famille).replace('__FICHIERS__', JSON.stringify(fichiers)));
+if (apercu) { const m = JSON.parse(readFileSync('manifest.webmanifest', 'utf8')); m.name = 'PLASMODE (aperçu)'; m.short_name = 'PLASMODE aperçu'; writeFileSync(path.join(web, 'manifest.webmanifest'), JSON.stringify(m, null, 2) + '\n'); }
 writeFileSync(path.join(web, '.nojekyll'), '');
 writeFileSync(path.join(web, 'version.json'), JSON.stringify({ version, commit: sha, date: new Date().toISOString() }) + '\n');
 console.log(`site : ${fichiers.length} fichiers dans ${web} (cache ${cache}, commit ${sha})`);

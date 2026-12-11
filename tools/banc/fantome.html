@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Banc du fantôme</title>
+<style>
+  :root { --fond: #101418; --texte: #d8e0e8; --meurt: #e05a4a; --tombe: #e0b04a; --region: #2c4a6a; }
+  html, body { margin: 0; background: var(--fond); color: var(--texte); font: 14px/1.4 system-ui, sans-serif; }
+  main { padding: 16px; max-width: 100%; box-sizing: border-box; }
+  canvas { width: 100%; max-width: 480px; image-rendering: pixelated; border: 1px solid #333; display: block; }
+  pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Banc du fantôme</h1>
+  <p id="etat">Préparation…</p>
+  <canvas id="toile"></canvas>
+  <pre id="sortie"></pre>
+</main>
+<script type="module">
+// Banc du fantôme (cahier du jalon 2, § 6.3, J2-62 ; lot F, tâche 4) : le temps mural du premier toucher d'un acte à
+// fantôme à l'addition affichée, la partie en pause (aucun tic du jeu), le fantôme avancé à chaque image par
+// avancerFantome avec le budget de D8 amendée : le temps de l'image moins le rendu, au moins 8 ms. Le « rendu » est ici
+// celui de la page de banc : la trame republiée lue (champ 22) et peinte dans une toile 2D, chronométré à chaque image.
+// Le temps de l'image est l'intervalle médian entre deux requestAnimationFrame, relevé sur 30 images avant chaque acte.
+//
+// Étapes (?etape=…) : d4000 et d7000, le disque de 4 000 ou 7 000 cellules, 10 coupes dont la région compte de 1 000 à
+// 1 500 cellules vivantes (les notions, fermées par la scène disque, sont ouvertes dans la jumelle seule) ; duel, la scène
+// duelMiroir au tic 1 800 (graine 1), deux actes de chaque type (couper, coupe étrangère, pousser, mordre, traiter), régions
+// de moins de 300 cellules. Options &marge=… (12 par défaut), &mode=local|complet, &tics=… (60 ; 30 au repli 2).
+import { creerPartie, avancerPartie, soumettreJoueur, soumettreAutomate, mondeDe, prendreTrame, rendreTrame } from '../../src/jeu/partie.js';
+import { lancerFantome, avancerFantome, ecrireFantome, annulerFantome } from '../../src/jeu/fantome.js';
+import { disposition } from '../../src/logique/trame-format.js';
+
+const ici = new URL(location.href), etape = ici.searchParams.get('etape') || 'd4000';
+const marge = Number(ici.searchParams.get('marge') || 12), mode = ici.searchParams.get('mode') === 'complet' ? 'complet' : 'local';
+const tics = Number(ici.searchParams.get('tics') || 60);   // repli 2 du fantôme lent (§ 2.4) : &tics=30
+const $ = id => document.getElementById(id);
+const image = () => new Promise(r => requestAnimationFrame(r));
+const f3 = v => +Number(v).toFixed(3);
+
+// ---------------------------------------------------------------- les états et les actes
+
+function disque(cellules) {
+  const P = creerPartie({ scene: 'disque', cellules, K: 1 }, { graine: 1 });
+  avancerPartie(P, 30, { auDela: true });
+  const F0 = lancerFantome(P, null, { mode: 'complet' }); F0.jumelle.monde.notions = null; annulerFantome(F0);
+  const m = mondeDe(P), o = m.organismes[1], L = m.L, h = o.etat.coeurs[0].cellule, hx = h % L, hy = (h / L) | 0;
+  let R = 0; for (let a = 0; a < o.n; a++) { const i = o.liste[a]; R = Math.max(R, Math.hypot(i % L - hx, ((i / L) | 0) - hy)); }
+  // dix coupes droites, d'angles répartis, chacune posée à la distance du cœur où la région du local compte de 1 000 à
+  // 1 500 cellules vivantes, au plus près de 1 000 + 50·k pour la k-ième (cherchée par lancements annulés : une copie,
+  // sans tic)
+  const actes = [];
+  for (let k = 0; k < 10; k++) {
+    const a = 2 * Math.PI * k / 10, ux = Math.cos(a), uy = Math.sin(a), cible = 1000 + 50 * k;
+    let choix = null;
+    for (let p = 0.45; p <= 0.95; p += 0.0125) {
+      const cx = hx + p * R * ux, cy = hy + p * R * uy;
+      const c = { type: 'couper', x0: Math.round(cx - R * uy), y0: Math.round(cy + R * ux), x1: Math.round(cx + R * uy), y1: Math.round(cy - R * ux) };
+      const F = lancerFantome(P, c, { mode: 'local', marge }), n = F.regionCellules, ok = F.mode === 'local' && n >= 1000 && n <= 1500 && F.refus === 0;
+      annulerFantome(F);
+      if (ok && (choix === null || Math.abs(n - cible) < Math.abs(choix.region - cible))) choix = { type: 'couper', commande: c, region: n };
+    }
+    if (choix !== null) actes.push(choix);
+  }
+  return { P, actes, cellules: o.n };
+}
+
+function duel() {
+  const P = creerPartie({ scene: 'duelMiroir' }, { graine: 1 });
+  soumettreJoueur(P, { type: 'appeler', x: 59, y: 59 }); soumettreAutomate(P, 2, { type: 'appeler', x: 60, y: 59 });
+  avancerPartie(P, 1800, { auDela: true });
+  const m = mondeDe(P), L = m.L, o1 = m.organismes[1], o2 = m.organismes[2], h = o1.etat.coeurs[0].cellule;
+  const d2 = (i, j) => { const dx = i % L - j % L, dy = ((i / L) | 0) - ((j / L) | 0); return dx * dx + dy * dy; };
+  let f = -1, dm = -1; for (let a = 0; a < o1.n; a++) { const i = o1.liste[a], e = d2(i, h); if (e > dm) { dm = e; f = i; } }
+  const hx = h % L, hy = (h / L) | 0, fx = f % L, fy = (f / L) | 0, nn = Math.hypot(fx - hx, fy - hy) || 1, px = -(fy - hy) / nn, py = (fx - hx) / nn;
+  const cx = Math.round(hx + 0.6 * (fx - hx)), cy = Math.round(hy + 0.6 * (fy - hy));
+  let a1 = -1, a2 = -1, dd = Infinity;
+  for (let a = 0; a < o2.n; a++) { const j = o2.liste[a]; if (!o1.revele[j]) continue; for (let b = 0; b < o1.n; b++) { const e = d2(o1.liste[b], j); if (e < dd) { dd = e; a1 = o1.liste[b]; a2 = j; } } }
+  const actes = [{ type: 'couper', commande: { type: 'couper', x0: Math.round(cx - 6 * px), y0: Math.round(cy - 6 * py), x1: Math.round(cx + 6 * px), y1: Math.round(cy + 6 * py) } }];
+  if (a2 >= 0) {
+    const x0 = a1 % L, y0 = (a1 / L) | 0, x2 = a2 % L, y2 = (a2 / L) | 0, n = Math.hypot(x2 - x0, y2 - y0) || 1;
+    actes.push({ type: 'etrangere', commande: { type: 'couper', cible: 2, x0, y0, x1: Math.round(x2 + 6 * (x2 - x0) / n), y1: Math.round(y2 + 6 * (y2 - y0) / n) } });
+    actes.push({ type: 'mordre', commande: { type: 'mordre', cible: 2, x: a2 % L, y: (a2 / L) | 0 } });
+  }
+  actes.push({ type: 'traiter', commande: { type: 'traiter', cible: 2, acte: 'devorer' } });
+  // pousser : un Appel vers le centre de la carte, un tic, puis la Poussée sur son épingle
+  if (o1.etat.coeurs[0].tresor[0] >= 1) {
+    soumettreJoueur(P, { type: 'appeler', x: (L / 2) | 0, y: (m.H / 2) | 0 }); avancerPartie(P, 1, { auDela: true });
+    const e = o1.etat.intentions[o1.etat.intentions.length - 1];
+    if (e) actes.push({ type: 'pousser', commande: { type: 'pousser', epingle: e.n } });
+  }
+  return { P, actes: [...actes, ...actes], cellules: o1.n };
+}
+
+// ---------------------------------------------------------------- le rendu de la page de banc et la mesure
+
+let toile, ctx, img, champ;
+function preparerRendu(P) {
+  const m = mondeDe(P), d = disposition(m.L, m.H);
+  champ = d.parties.fantome;
+  toile = $('toile'); toile.width = m.L; toile.height = m.H;
+  ctx = toile.getContext('2d'); img = ctx.createImageData(m.L, m.H);
+}
+// la trame republiée lue (champ 22) et peinte : bit 0 rouge, bit 1 ocre, bit 2 bleu ; rend sa durée (ms)
+function rendre(P) {
+  const t0 = performance.now(), t = prendreTrame(P);
+  if (t !== null) {
+    const bits = new Uint16Array(t.buffer, champ.decalage, champ.nombre), px = img.data;
+    for (let i = 0; i < bits.length; i++) {
+      const b = bits[i], o = 4 * i;
+      px[o] = b & 1 ? 224 : b & 2 ? 224 : b & 4 ? 44 : 16; px[o + 1] = b & 1 ? 90 : b & 2 ? 176 : b & 4 ? 74 : 20; px[o + 2] = b & 1 ? 74 : b & 2 ? 74 : b & 4 ? 106 : 24; px[o + 3] = 255;
+    }
+    rendreTrame(P, t.buffer);
+    ctx.putImageData(img, 0, 0);
+  }
+  return performance.now() - t0;
+}
+async function periodeImage() {
+  const d = []; let t = await image();
+  for (let k = 0; k < 30; k++) { const u = await image(); d.push(u - t); t = u; }
+  d.sort((a, b) => a - b);
+  return d[d.length >> 1];
+}
+
+async function mesurerActe(P, acte) {
+  const periode = await periodeImage();
+  const t0 = performance.now();                          // le premier toucher
+  const F = lancerFantome(P, acte.commande, { mode, marge, tics });
+  ecrireFantome(P, F);
+  let calcul = performance.now() - t0, images = 0, budgets = 0, rendus = 0, r = rendre(P);
+  rendus += r;
+  while (!F.fini) {
+    await image();
+    r = rendre(P); rendus += r;
+    const budget = Math.max(8, periode - r);
+    const t1 = performance.now();
+    avancerFantome(F, budget);
+    ecrireFantome(P, F);
+    calcul += performance.now() - t1;
+    images++; budgets += budget;
+  }
+  rendus += rendre(P);                                    // l'addition affichée
+  const mural = performance.now() - t0, res = { type: acte.type, mode: F.mode, region: F.regionCellules, refus: F.refus, mural: f3(mural), calcul: f3(calcul), images, budgetMoyen: f3(images ? budgets / images : 0), rendu: f3(rendus / (images + 2)), periode: f3(periode) };
+  annulerFantome(F); ecrireFantome(P, F);
+  return res;
+}
+
+const pret = (() => {
+  const t0 = performance.now();
+  const S = etape === 'duel' ? duel() : disque(etape === 'd7000' ? 7000 : 4000);
+  preparerRendu(S.P);
+  $('etat').textContent = `${etape} : ${S.cellules} cellules, ${S.actes.length} actes (préparés en ${Math.round(performance.now() - t0)} ms)`;
+  return S;
+})();
+
+window.__fantomeBanc = {
+  pret: true, etape, cellules: pret.cellules, actes: pret.actes.length, regions: pret.actes.map(a => a.region ?? null),
+  async mesurer() {
+    const out = [];
+    for (const a of pret.actes) { out.push(await mesurerActe(pret.P, a)); $('sortie').textContent = JSON.stringify(out, null, 1); }
+    return out;
+  },
+};
+</script>
+</body>
+</html>

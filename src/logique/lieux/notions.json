@@ -1,0 +1,23 @@
+{ "lieux": [
+  { "nom": "eveil", "neuves": ["appel"], "aides": [],
+    "necessite": { "appel": "Fin datée à 8:00 ; les données du lieu tiennent le corps sans commande sous 3 flocons avant 10 min" },
+    "criteres": { "appel": ["J1-02", "J2-33"] },
+    "regles": { "appel": "fin" } },
+  { "nom": "detour", "neuves": ["cran", "poussee"], "aides": ["rendre"],
+    "necessite": {
+      "cran": "Au Calme, cran de départ, l'Anneau de la roche maigrit en Pont, que le scalpel coupe. Seul un second chemin tenu au Franc ou au Fort garde F3 relié",
+      "poussee": "Trésor plein vers 4:40 : le puits s'éteint. F3 est placé pour que la croissance seule le relie après 6:12, et la Poussée de 40 S avant" },
+    "criteres": { "cran": ["J2-33", "J2-41"], "poussee": ["J2-33", "J2-41"] },
+    "regles": { "cran": "observateur", "poussee": "plafondActeI" } },
+  { "nom": "contact", "neuves": ["coupe", "morsure", "traiter"], "aides": [],
+    "necessite": {
+      "coupe": "Le cœur d'Azur est derrière un mur dont la seule brèche porte son pont principal. La coupe l'ouvre en 2 coups ; la Morsure seule n'y perce pas avant la ronde 4",
+      "morsure": "Une voisine du cœur d'Azur tient 1,25 en systole : sans Morsure, la mettre à merci demande φ ≥ 5,6 ; avec elle, φ 1 suffit (pression 1,33)",
+      "traiter": "Seul Dévorer ôte d'un coup toutes les cellules d'Azur ; seul Épargner porte son Humeur à +3, Troc et Tribut étant fermés" },
+    "criteres": { "coupe": ["J2-33", "J2-41"], "morsure": ["J2-33", "J2-41"], "traiter": ["J2-33", "J2-41"] },
+    "regles": { "coupe": "murs.anneaux", "morsure": "rivales", "traiter": "actes" } },
+  { "nom": "lampe", "neuves": ["curiosite"], "aides": ["garde"],
+    "necessite": {
+      "curiosite": "Vigilance de départ 8. Au cran 1, les exploratrices portent ta part visible à 24 % dès la ronde 1, soit 2 points, et la lampe tombe. Au cran 0, non (données du lieu)" },
+    "criteres": { "curiosite": ["J2-33", "J2-41"] },
+    "regles": { "curiosite": "vigilanceDepart" } } ] }

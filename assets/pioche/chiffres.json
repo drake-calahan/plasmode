@@ -1,0 +1,208 @@
+{
+ "0": {
+  "1": {
+   "t300": {
+    "cellules": -18.35,
+    "matiere": -76.997,
+    "nourriture": 41.524
+   },
+   "t600": {
+    "cellules": -61.95,
+    "matiere": -106.054,
+    "nourriture": 75.541
+   },
+   "t900": {
+    "cellules": 62.8,
+    "matiere": -151.906,
+    "nourriture": -495.619
+   }
+  },
+  "2": {
+   "t300": {
+    "cellules": 11.35,
+    "matiere": 18.288,
+    "nourriture": -58.89
+   },
+   "t600": {
+    "cellules": 50.4,
+    "matiere": 64.625,
+    "nourriture": -343.995
+   },
+   "t900": {
+    "cellules": 65.75,
+    "matiere": -59.333,
+    "nourriture": -574.435
+   }
+  },
+  "3": {
+   "t300": {
+    "cellules": -59.85,
+    "matiere": -137.924,
+    "nourriture": 224.099
+   },
+   "t600": {
+    "cellules": -333.2,
+    "matiere": -690.708,
+    "nourriture": 1843.508
+   },
+   "t900": {
+    "cellules": -489.4,
+    "matiere": -636.662,
+    "nourriture": 3748.875
+   }
+  }
+ },
+ "1": {
+  "1": {
+   "t300": {
+    "cellules": 4.15,
+    "matiere": 18.443,
+    "nourriture": -47.664
+   },
+   "t600": {
+    "cellules": 14.55,
+    "matiere": -7.428,
+    "nourriture": -127.632
+   },
+   "t900": {
+    "cellules": -14.65,
+    "matiere": -50.099,
+    "nourriture": -77.901
+   }
+  },
+  "2": {
+   "t300": {
+    "cellules": -1.8,
+    "matiere": -9.914,
+    "nourriture": 25.249
+   },
+   "t600": {
+    "cellules": 14.2,
+    "matiere": 3.778,
+    "nourriture": -9.251
+   },
+   "t900": {
+    "cellules": -1.6,
+    "matiere": -20.761,
+    "nourriture": 78.309
+   }
+  },
+  "3": {
+   "t300": {
+    "cellules": -13.95,
+    "matiere": -46.74,
+    "nourriture": 33.074
+   },
+   "t600": {
+    "cellules": -63.55,
+    "matiere": -131.786,
+    "nourriture": 215.491
+   },
+   "t900": {
+    "cellules": -47.5,
+    "matiere": -98.606,
+    "nourriture": 185.131
+   }
+  }
+ },
+ "2": {
+  "1": {
+   "t300": {
+    "cellules": -49.4,
+    "matiere": -92.638,
+    "nourriture": 241.475
+   },
+   "t600": {
+    "cellules": -7.3,
+    "matiere": -23.832,
+    "nourriture": 424.879
+   },
+   "t900": {
+    "cellules": -9.15,
+    "matiere": 30.22,
+    "nourriture": 408.849
+   }
+  },
+  "2": {
+   "t300": {
+    "cellules": -17.85,
+    "matiere": -100.328,
+    "nourriture": 99.627
+   },
+   "t600": {
+    "cellules": -155.95,
+    "matiere": -302.384,
+    "nourriture": 861.719
+   },
+   "t900": {
+    "cellules": -106.6,
+    "matiere": -124.188,
+    "nourriture": 1308.912
+   }
+  },
+  "3": {
+   "t300": {
+    "cellules": -18.55,
+    "matiere": -50.416,
+    "nourriture": 58.511
+   },
+   "t600": {
+    "cellules": -119.8,
+    "matiere": -218.054,
+    "nourriture": 306.236
+   },
+   "t900": {
+    "cellules": -213.35,
+    "matiere": -289.779,
+    "nourriture": 585.39
+   }
+  }
+ },
+ "4": {
+  "1": {
+   "t300": {
+    "cellules": -23.95,
+    "matiere": -61.401,
+    "nourriture": 152.637
+   },
+   "t600": {
+    "cellules": -14.9,
+    "matiere": -78.74,
+    "nourriture": 471.024
+   },
+   "t900": {
+    "cellules": -48,
+    "matiere": -30.688,
+    "nourriture": 862.366
+   }
+  },
+  "2": {
+   "t300": {
+    "cellules": -56.75,
+    "matiere": -142.658,
+    "nourriture": 278.001
+   },
+   "t600": {
+    "cellules": -138.8,
+    "matiere": -304.18,
+    "nourriture": 1135.108
+   },
+   "t900": {
+    "cellules": -161.2,
+    "matiere": -244.307,
+    "nourriture": 1955.027
+   }
+  }
+ },
+ "graines": [
+  1,
+  20
+ ],
+ "commande": "tools/arene.mjs --critere J2-27 --lieu reference --variante <v> --graines 1-20 (v : sauvage et les 11 allèles du lot ; GitHub Actions, branche essais/batteries-j2, run 48710017245) ; puis node tools/pioche-cartes.mjs table --releves docs/v2/j2/batteries/d92-J2-27-run48710017245.jsonl",
+ "releves": "docs/v2/j2/batteries/d92-J2-27-run48710017245.jsonl",
+ "planches": {
+  "graine": 1,
+  "tic": 3000,
+  "commande": "node tools/pioche-cartes.mjs planches --graine 1 --tic 3000"
+ }
+}

@@ -1,0 +1,89 @@
+// PLASMODE v2 — le lecteur de trame (cahier du J1, § 3.7). C'est le seul module de src/interface/ qui importe
+// src/logique/, et seulement trame-format.js (la disposition de la trame et ses codes), qu'il réexporte en entier : les
+// autres modules de l'interface et de la peau prennent les tables de codes de lui, jamais d'une copie.
+//
+// creerLecteur() rend { lire(tampon) }. lire rend une vue de la trame que porte le tampon (un ArrayBuffer écrit par
+// trame.js) : ses champs de tableau sont des tableaux typés posés sur ce tampon, sans copie, et ses nombres (tic, pouls,
+// vivantes, delieN, delieX) sont relus à chaque appel. Le lecteur garde une vue par tampon, 3 au plus (les 3 tampons en
+// rotation de la partie) ; un quatrième tampon prend la place de la vue lue il y a le plus longtemps. Après les trois
+// premières trames, lire n'alloue rien.
+//
+// Champs de la vue, dans cet ordre : tic, pouls, W, H, N (W·H), vivantes, cellules, proprio, structure, veines, revele,
+// resteSol, gisements, taches, epingles, jetons, coeurs, bilan, delieN, delieX, objectif, structures, troncons,
+// evenements, lignes, phi, puis ceux des champs 20 à 35 du J2 (cahier du jalon 2, § 3.5 ; tâche I0 du lot I), sous le nom
+// de leur partie : territoire, contact, fantome, souches, intentionsAutres, feuilles, observateur, annonces, poussees,
+// mercisCicatrices, tableauBord, pioche, apercusCartes, pause, additionFantome, structuresAutres, marques, profilFin,
+// contactIndices, contactForces, epinglesJetons. Les colonnes et les codes sont ceux de trame-format.js (CE_, VE_, GI_…, EVENEMENTS…).
+export * from '../logique/trame-format.js';
+import { disposition, EN_TIC, EN_POULS, EN_W, EN_H, EN_VIVANTES, EN_LARGEUR } from '../logique/trame-format.js';
+
+const PLACES = 3;
+const TABLEAUX = { Uint8: Uint8Array, Uint16: Uint16Array, Int16: Int16Array, Int32: Int32Array, Uint32: Uint32Array, Float32: Float32Array };
+// La trame est petit-boutiste, les tableaux typés suivent la machine : toutes celles qui font tourner un navigateur
+// courant sont petit-boutistes, et le lecteur refuse les autres plutôt que de lire de travers.
+const PETIT_BOUTISTE = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
+
+const tableau = (tampon, p) => new TABLEAUX[p.type](tampon, p.decalage, p.nombre);
+
+// Une place : le tampon, sa vue et les tableaux d'où lire relit les nombres de la vue.
+function creerPlace(tampon, entete) {
+  const W = entete[EN_W], H = entete[EN_H], d = disposition(W, H), P = d.parties;
+  if (tampon.byteLength < d.taille) throw new RangeError(`lire : tampon de ${tampon.byteLength} octets, la trame de ${W} × ${H} en fait ${d.taille}`);
+  const vue = {
+    tic: 0, pouls: 0, W, H, N: d.N, vivantes: 0,
+    cellules: tableau(tampon, P.cellules), proprio: tableau(tampon, P.proprio), structure: tableau(tampon, P.structure),
+    veines: tableau(tampon, P.veines), revele: tableau(tampon, P.revele), resteSol: tableau(tampon, P.resteSol),
+    gisements: tableau(tampon, P.gisements), taches: tableau(tampon, P.taches), epingles: tableau(tampon, P.epingles),
+    jetons: tableau(tampon, P.jetons), coeurs: tableau(tampon, P.coeurs), bilan: tableau(tampon, P.bilan),
+    delieN: 0, delieX: 0.5,   // (0,5 : le champ naît nombre à virgule, et la relecture n'en change pas la forme)
+    objectif: tableau(tampon, P.objectif), structures: tableau(tampon, P.structures), troncons: tableau(tampon, P.troncons),
+    evenements: tableau(tampon, P.evenements), lignes: tableau(tampon, P.lignes), phi: tableau(tampon, P.phi),
+    // champs 20 à 35 du J2 (cahier du jalon 2, § 3.5), sous les noms des parties de trame-format.js
+    territoire: tableau(tampon, P.territoire), contact: tableau(tampon, P.contact), fantome: tableau(tampon, P.fantome),
+    souches: tableau(tampon, P.souches), intentionsAutres: tableau(tampon, P.intentionsAutres), feuilles: tableau(tampon, P.feuilles),
+    observateur: tableau(tampon, P.observateur), annonces: tableau(tampon, P.annonces), poussees: tableau(tampon, P.poussees),
+    mercisCicatrices: tableau(tampon, P.mercisCicatrices), tableauBord: tableau(tampon, P.tableauBord), pioche: tableau(tampon, P.pioche),
+    apercusCartes: tableau(tampon, P.apercusCartes), pause: tableau(tampon, P.pause), additionFantome: tableau(tampon, P.additionFantome),
+    structuresAutres: tableau(tampon, P.structuresAutres), marques: tableau(tampon, P.marques), profilFin: tableau(tampon, P.profilFin),
+    contactIndices: tableau(tampon, P.contactIndices), contactForces: tableau(tampon, P.contactForces),
+    epinglesJetons: tableau(tampon, P.epinglesJetons),
+  };
+  return { tampon, vue, entete, delieN: tableau(tampon, P.delieN), delieX: tableau(tampon, P.delieX) };
+}
+
+/** Un lecteur de trames : `{ lire(tampon) }` (voir l'en-tête du module). */
+export function creerLecteur() {
+  if (!PETIT_BOUTISTE) throw new Error('lecteur : la trame est petit-boutiste, cette machine ne l\'est pas');
+  const places = [null, null, null];
+  const usage = new Float64Array(PLACES + 1);   // dernier usage de chaque place ; usage[PLACES] : le compteur
+
+  function prendrePlace(tampon) {
+    if (tampon.byteLength < 4 * EN_LARGEUR) throw new RangeError(`lire : tampon de ${tampon.byteLength} octets, sans en-tête`);
+    const place = creerPlace(tampon, new Uint32Array(tampon, 0, EN_LARGEUR));
+    let k = 0;
+    while (k < PLACES && places[k] !== null) k++;
+    if (k === PLACES) { k = 0; for (let j = 1; j < PLACES; j++) if (usage[j] < usage[k]) k = j; }
+    places[k] = place;
+    return k;
+  }
+
+  /** La vue de la trame que porte `tampon`, recâblée sur lui (TypeError si ce n'est pas un ArrayBuffer ; RangeError si
+   * son en-tête ne décrit pas une maille valide ou s'il est plus court que sa trame). */
+  function lire(tampon) {
+    if (!(tampon instanceof ArrayBuffer)) throw new TypeError('lire : la trame est un ArrayBuffer');
+    let k = 0;
+    while (k < PLACES && (places[k] === null || places[k].tampon !== tampon)) k++;
+    if (k === PLACES) k = prendrePlace(tampon);
+    else {
+      const e = places[k].entete;
+      if (e[EN_W] !== places[k].vue.W || e[EN_H] !== places[k].vue.H) places[k] = creerPlace(tampon, e);   // une autre maille
+    }
+    const place = places[k], e = place.entete, vue = place.vue;
+    vue.tic = e[EN_TIC]; vue.pouls = e[EN_POULS]; vue.vivantes = e[EN_VIVANTES];
+    vue.delieN = place.delieN[0]; vue.delieX = place.delieX[0];
+    usage[PLACES] += 1; usage[k] = usage[PLACES];
+    return vue;
+  }
+
+  return { lire };
+}

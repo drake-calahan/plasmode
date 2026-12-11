@@ -1,0 +1,165 @@
+// Mesure des allocations d'un redessin de l'écran (cahier du J1, arbitrage du 08/12, 1 h 00, point 1 : J1-21), lancée
+// par tests/ecran-allocations.test.mjs dans un processus à part :
+//   node --expose-gc --no-concurrent-recompilation --min-semi-space-size=64 tests/aides/allocations-ecran.mjs [redessins] [panneau]
+//     [--debut 1000] [--sur centre|flocon] [--souris] [--court]
+// panneau : rien (tous fermés), « lecture » (la carte de lecture au doigt, avec sa loupe), « question » (« Remplacer quelle
+// épingle ? ») ou « feuille » (la feuille du cœur, avec sa rangée de puces) : arbitrages du directeur sur le troisième
+// contrôle du lot C (08/12, 3 h 30, point 2), un panneau ouvert tout le long des redessins. Les variantes du quatrième
+// contrôle (08/12, 4 h 15, point 2) : `--debut` (la première des 100 trames gardées : 1 000 par défaut, 400 pour le début
+// de partie), `--sur flocon` (la carte de lecture posée sur F1, en (67,5 ; 52), au lieu du centre de l'écran) et `--souris`
+// (la lecture au survol de la souris, sans loupe, au lieu du doigt) ; `--court` : la ligne de mesure seule, sans le
+// diagnostic par étapes (l'essai n'en lit pas plus).
+// La vue est réelle et change à chaque redessin : la partie d'Éveil du journal j1-01-g1 (graine 1) est jouée jusqu'au
+// tic 1 000, puis 100 trames de suite (tics 1 000 à 1 099 : flocons tenus, Tronc, cœur et Lobe, jetons, verrou, flèche
+// selon l'instant) sont gardées ; chaque redessin recopie la trame suivante dans le même tampon (comme la partie, qui
+// écrit ses trames dans des tampons fixes), la relit, avance le temps d'affichage de 0,1 s, puis fait ce que fait
+// ecran() de principal.js : actives() du suivi des premières apparitions, lentilles.dessiner (scene comprise),
+// modeleHud et hud.image, avec la ligne du carnet de l'aparté du premier Tronc (sa puce) et une puce d'apparition.
+// Une moitié des redessins se fait sans lentille, l'autre avec la lentille Flux (ses étiquettes). La toile est muette :
+// ses méthodes ne font rien, mais createRadialGradient et measureText rendent un objet neuf à chaque appel, comme un
+// navigateur ; le document est celui des tests (tests/aides/dom.mjs).
+// Sortie : une ligne JSON { redessins, octets, parRedessin, ramassages, trame, chauffe } (octets de l'espace des objets
+// jeunes, la sonde et la recopie de la trame retirées), puis une ligne par étape cumulée du redessin, pour le diagnostic.
+// Lancer avec --min-semi-space-size=64 : l'espace jeune de départ (1 Mo) serait ramassé pendant la mesure.
+import v8 from 'node:v8';
+import { readFileSync } from 'node:fs';
+import { PerformanceObserver } from 'node:perf_hooks';
+import { creerPartie, avancerPartie, prendreTrame, rendreTrame } from '../../src/jeu/partie.js';
+import { creerLecteur } from '../../src/interface/lecteur-trame.js';
+import { scene, creerLentilles } from '../../src/interface/lentilles.js';
+import { creerCamera, redimensionner, poserBoite, versEcran } from '../../src/interface/camera.js';
+import { disposition, modeleHud, creerHud, creerEmergences } from '../../src/interface/hud.js';
+import { etiquettesScene } from '../../src/interface/lentilles.js';
+import { creerDocument } from './dom.mjs';
+
+const ESPACE_JEUNE = v8.getHeapSpaceStatistics().findIndex(e => e.space_name === 'new_space');
+const jeunes = () => v8.getHeapSpaceStatistics()[ESPACE_JEUNE].space_used_size;
+const pause = ms => new Promise(r => setTimeout(r, ms));
+const REDESSINS = Number(process.argv[2]) || 2000, TRAMES = 100, PANNEAU = process.argv[3]?.startsWith('--') ? '' : (process.argv[3] ?? '');
+const option = (nom, defaut) => { const i = process.argv.indexOf(nom); return i < 0 ? defaut : process.argv[i + 1]; };
+const DEBUT = Number(option('--debut', 1000)), SUR = option('--sur', 'centre'), SOURIS = process.argv.includes('--souris');
+if (!['centre', 'flocon'].includes(SUR)) throw new Error(`--sur inconnu : ${SUR}`);
+if (!['', 'lecture', 'question', 'feuille'].includes(PANNEAU)) throw new Error(`panneau inconnu : ${PANNEAU}`);
+
+// ---------------------------------------------------------------- les trames
+const lieu = JSON.parse(readFileSync(new URL('../../src/logique/lieux/eveil.json', import.meta.url), 'utf8'));
+const journal = JSON.parse(readFileSync(new URL('../donnees/j1-01-g1.json', import.meta.url), 'utf8')).journal;
+const P = creerPartie(lieu, { graine: 1, journal });
+avancerPartie(P, DEBUT, { auDela: true });
+const gardees = [];
+let prise = null;
+while (gardees.length < TRAMES) {
+  avancerPartie(P, 1, { auDela: true });
+  const t = prendreTrame(P);
+  if (t === null) continue;
+  if (prise !== null) rendreTrame(P, prise.buffer);
+  prise = t;
+  gardees.push(new Uint8Array(t.buffer.slice(0)));
+}
+const tampon = new ArrayBuffer(gardees[0].byteLength), octetsTampon = new Uint8Array(tampon);
+const lecteur = creerLecteur();
+
+// ---------------------------------------------------------------- l'écran
+const toileMuette = {
+  width: 0, height: 0, style: {},
+  getContext() { return ctx; },
+};
+const gradient = () => ({ addColorStop() {} });
+const ctx = {
+  canvas: toileMuette, font: '', fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: 'butt', lineJoin: 'miter', textAlign: 'start', textBaseline: 'alphabetic',
+  setTransform() {}, clearRect() {}, fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, arc() {}, fill() {}, stroke() {},
+  fillText() {}, setLineDash() {}, save() {}, restore() {}, translate() {}, scale() {}, drawImage() {},
+  createRadialGradient: gradient, measureText: t => ({ width: 7.5 * t.length }),
+};
+const d = disposition(823, 707);
+let vue = null;
+octetsTampon.set(gardees[0]); vue = lecteur.lire(tampon);
+const camera = creerCamera({ largeur: vue.W, hauteur: vue.H });
+redimensionner(camera, 823, 707, d.marges); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
+const lentilles = creerLentilles({ toile: toileMuette, densite: () => 2 });
+const doc = creerDocument();
+const hud = creerHud({ document: doc, racine: doc.body, controle: { bouton: () => true } });
+hud.disposer(823, 707);
+const emergences = creerEmergences();
+for (const g of gardees) { octetsTampon.set(g); emergences.trame(lecteur.lire(tampon), 0); }
+const etat = { feuille: null, question: null, loupe: null, ruban: null, lecture: null, pause: false, vitesse: 1, lent: false, lentille: 0, palier: 0 };
+// le panneau ouvert (les états que controle.js pose : la lecture au doigt au centre de l'écran, la question d'un Appel sans
+// jeton libre, la feuille du cœur ouverte d'un toucher sur lui)
+if (PANNEAU === 'lecture') {
+  const point = option('--point', null)?.split(',').map(Number);   // un point d'écran donné, pour le diagnostic
+  const p = point ? { x: point[0], y: point[1] } : SUR === 'flocon' ? versEcran(camera, 67.5, 52) : { x: 411, y: 353 };
+  etat.lecture = { x: Math.floor(p.x), y: Math.floor(p.y), doigt: !SOURIS };
+}
+if (PANNEAU === 'question') etat.question = { x: 60, y: 52, typeAppel: 'etendue' };
+if (PANNEAU === 'feuille') etat.feuille = { genre: 'coeur', rang: 0, x: 52, y: 52, leve: false, puces: [{ genre: 'coeur', rang: 0 }] };
+const vitesse = { choisie: 1, effective: null };
+// l'aparté du premier Tronc, avec sa puce (la structure la plus ancienne de la trame), affiché tout le temps
+const ligne = { cle: 'premierTronc', voix: 'aparte', texte: 'Un de ses chemins épaissit. Tout passe par lui.', debut: 0, fin: Infinity, puce: { identite: vue.structures[0] } };
+const optionsLentilles = { largeur: 823, hauteur: 707, emergences: null };
+const entreeHud = { vue: null, etat, ligne, temps: 0, vitesse, camera, disposition: d, emergences: null, etiquettes: [] };
+const sortieHud = {};
+let k = 0, temps = 0;
+
+function trameSuivante() {
+  octetsTampon.set(gardees[k % TRAMES]); k++;
+  vue = lecteur.lire(tampon); temps += 0.1;
+}
+function redessin() {
+  trameSuivante();
+  redessinSansTrame();
+}
+function redessinSansTrame() {
+  const actives = emergences.actives(vue, temps, ligne);
+  optionsLentilles.emergences = actives;
+  const s = lentilles.dessiner(vue, etat, camera, optionsLentilles);
+  entreeHud.vue = vue; entreeHud.temps = temps; entreeHud.emergences = actives; entreeHud.etiquettes = etiquettesScene(s, entreeHud.etiquettes);
+  hud.image(modeleHud(entreeHud, sortieHud));
+}
+
+async function mesurer(pas, n) {
+  for (let a = 0; a < 3000; a++) jeunes();
+  if (globalThis.gc) globalThis.gc();
+  await pause(20);
+  let ramassages = 0;
+  const obs = new PerformanceObserver(l => { ramassages += l.getEntries().length; });
+  obs.observe({ entryTypes: ['gc'] });
+  await pause(20);
+  ramassages = 0;
+  const j0 = jeunes();
+  for (let a = 0; a < n; a++) pas(a, n);
+  const j1 = jeunes(), j2 = jeunes();
+  await pause(50);
+  obs.disconnect();
+  return { octets: j1 - j0 - (j2 - j1), ramassages };
+}
+
+// la chauffe : les deux lentilles, chaque trame plusieurs fois
+const lentilleDe = (a, n) => { etat.lentille = a < n / 2 ? 0 : 1; };
+for (let a = 0; a < 20 * TRAMES; a++) { lentilleDe(a, 20 * TRAMES); redessin(); }
+for (let a = 0; a < 20 * TRAMES; a++) { lentilleDe(a, 20 * TRAMES); redessin(); }
+// une première mesure sert encore de chauffe (le compilateur finit d'optimiser pendant elle : ses octets sont publiés à
+// part, sous « chauffe ») ; la seconde est celle qui juge
+const m0 = await mesurer((a, n) => { lentilleDe(a, n); redessin(); }, REDESSINS);
+const m = await mesurer((a, n) => { lentilleDe(a, n); redessin(); }, REDESSINS);
+// la trame recopiée seule (sans dessin), retirée du compte : elle n'est pas le redessin
+const t = await mesurer(() => trameSuivante(), REDESSINS);
+console.log(JSON.stringify({ panneau: PANNEAU || 'aucun', debut: DEBUT, ...(PANNEAU === 'lecture' ? { sur: SUR, doigt: !SOURIS, point: [etat.lecture.x, etat.lecture.y] } : {}), redessins: REDESSINS, octets: m.octets - t.octets, parRedessin: (m.octets - t.octets) / REDESSINS, ramassages: m.ramassages, trame: t.octets / REDESSINS, chauffe: (m0.octets - t.octets) / REDESSINS }));
+if (process.argv.includes('--court')) process.exit(0);
+// le diagnostic, par étapes cumulées du redessin (la trame recopiée à chaque appel, sa part retirée)
+const etapes = [
+  ['actives', () => { trameSuivante(); optionsLentilles.emergences = emergences.actives(vue, temps, ligne); }],
+  ['+ lentilles.dessiner', () => { trameSuivante(); optionsLentilles.emergences = emergences.actives(vue, temps, ligne); lentilles.dessiner(vue, etat, camera, optionsLentilles); }],
+  ['+ modeleHud', () => {
+    trameSuivante(); const a = emergences.actives(vue, temps, ligne); optionsLentilles.emergences = a; const s = lentilles.dessiner(vue, etat, camera, optionsLentilles);
+    entreeHud.vue = vue; entreeHud.temps = temps; entreeHud.emergences = a; entreeHud.etiquettes = etiquettesScene(s, entreeHud.etiquettes); modeleHud(entreeHud, sortieHud);
+  }],
+  ['+ hud.image', () => { trameSuivante(); redessinSansTrame(); }],
+];
+for (const [nom, f] of etapes) {
+  for (const l of [0, 1]) {
+    etat.lentille = l;
+    for (let a = 0; a < 20 * TRAMES; a++) f();
+    const r = await mesurer(f, REDESSINS);
+    console.log(JSON.stringify({ etape: nom, lentille: l, parRedessin: Math.round((r.octets - t.octets) / REDESSINS * 10) / 10, ramassages: r.ramassages }));
+  }
+}

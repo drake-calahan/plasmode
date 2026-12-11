@@ -1,0 +1,195 @@
+// PLASMODE v2 — la merci et Traiter : Dévorer, Épargner (cahier du jalon 2, § 3.10.6 ; lot 0a, tâche 7 ; J2-10 a à d).
+//
+// Merci (evaluerMercis, appelée par l'étape des contacts au tic ≡ 1, sur l'état figé de la phase 1, avant les transferts) :
+// pour chaque cœur c (rang h) d'un organisme q et chaque attaquante o d'une autre souche, si une voisine j de la cellule de
+// c (8 voisines, pas ouvert, cellule de q) a N_j(o) = Σ_{i de o} f_ij − F_j > R_j (forces et tenue du pas : contact.js),
+// compte += 1, sinon la ligne de comptage est libérée (compte 0). À 6 (un pouls), le cœur est à merci de o pendant 180
+// tics : la ligne porte fin = tic + 180, coeurAMerci { coeur, org : q, attaquant : o } est publié. Le contact continue
+// pendant la merci. Les lignes sont l'état déclaré monde.etatJ2.mercis (4 lignes { org, coeur, fin, attaquant, compte } ;
+// org 0 : libre ; fin −1 : ligne de comptage) ; sans ligne libre, le comptage d'une paire nouvelle attend (Choix).
+// Le siège (décision 86 a) : la brèche de l'objectif coupée (etatJ2.brecheC = 1), un pas sans pression compte aussi
+// quand o est le joueur, q la souche visée par l'objectif (2 par défaut) et q assiégée (aucune de ses cellules sur une
+// cellule de gisement dont une réserve n'est pas vide : assiegee).
+// Fin (finirMercis, étape 3 du tic, effets datés du lieu) : une merci dont la fin est venue (tic ≥ fin) est levée sans
+// traitement (merciLeve { coeur, org, attaquant }, ligne libérée, compte 0) ; une ligne dont le cœur est mort (rang −1 :
+// tuerCoeur, coeur.js, tient le rang des lignes quand un cœur quitte coeurs[]) ou dont l'organisme n'a plus de cellule
+// est libérée, avec merciLeve si la merci était active (Choix).
+// traiter { org : o, cible : q, acte } (étape 2 ; notion, organismes et acte validés par commandes.js) : un cœur vivant de q
+// à merci de o (sinon 14, « pas à merci ») ; l'acte ouvert dans le lieu (monde.etatJ2.lieu.actes ; une liste vide ouvre
+// les deux actes là où la notion traiter est ouverte, Choix ; sinon 1, « notion fermée ») ; Épargner une souche déjà
+// épargnée dans le lieu : 15. Une commande refusée laisse l'état intact.
+// - Dévorer : chaque cellule vivante de q, tous corps compris, verse sa matière (tissu, stock mobile, réserve, chantier, par
+//   nutriment) au sol de sa case, en lysat de richesse 2 (la richesse d'extraction de la case portée à 2 au moins), compté
+//   aux Pertes (L7) de q ; les cœurs meurent avec leur cellule, sans refuge, et leurs trésors tombent au sol de leur
+//   cellule (tuerCoeur, crochet auDeces) ; devore { org : q, par : o } ; organismeMort suit à la seconde (bilan.js). Les
+//   lignes de merci où q paraît sont libérées. Un Dévorer du joueur compte un dévoré à porter (observateur.devoresAPorter :
+//   Vigilance +4 à la prochaine fin de ronde observée, § 3.10.6).
+// - Épargner : Humeur de q = max(H + 3 ; +3) (cause epargner) ; les épingles de Morsure de o sur q sont levées, leurs jetons
+//   verrouillés 60 tics (leverEpingle) ; q.epargnee = true ; epargne { org : q, par : o } ; la merci de q par o est traitée
+//   (ligne libérée, sans merciLeve).
+// Un Dévorer ou un Épargner du joueur (o = 1) lève le drapeau d'acte du tic (monde.travail.acteJoueur) : regles.js fait
+// alors évaluer les marques à l'étape 15 de ce tic (faits 5 et 17, evolution/marques.js) et le rabat.
+
+import { publier, retirer, ouverte } from './monde.js';
+import { changerHumeur } from './humeur.js';
+import { leverEpingle, TYPE_MORSURE } from './intention.js';
+import { refuser } from './commandes.js';
+
+/** Les constantes de la merci (§ 3.10.6) : pas de contact de suite pour la merci, durée de la merci (tics), richesse du lysat. */
+export const MERCI = Object.freeze({ pas: 6, duree: 180, richesseLysat: 2, epargner: 3 });
+
+/** Le drapeau d'acte du joueur (Uint8Array(1)), posé avant la chauffe par installerRegles. */
+export function installerTraiter(monde) { monde.travail.acteJoueur = new Uint8Array(1); }
+
+// la ligne de merci (q, h, o), ou -1
+function ligne(M, q, h, o) {
+  for (let a = 0; a < M.length; a++) { const l = M[a]; if (l.org === q && l.coeur === h && l.attaquant === o) return a; }
+  return -1;
+}
+function liberer(l) { l.org = 0; l.coeur = -1; l.fin = -1; l.attaquant = 0; l.compte = 0; }
+// la souche que vise l'objectif rivale du lieu (2 par défaut, comme objectifs.js)
+const soucheVisee = monde => (monde.etat.lieu && monde.etat.lieu.objectif && monde.etat.lieu.objectif.souche) ?? 2;
+/**
+ * Décision 86 (a, b) : l'organisme `org` est-il assiégé — aucune de ses cellules sur une cellule de gisement dont une
+ * réserve n'est pas vide ? Avec `revele` (le tableau des cellules révélées à un observateur), seules ses cellules révélées
+ * sont lues ; une cellule cachée compte pour non nourrie (l'estimateur de l'expert ne lit rien de caché).
+ */
+export function assiegee(monde, org, revele = null) {
+  const Lq = org.liste, R = monde.reserve, gis = monde.gisement;
+  for (let a = 0; a < org.n; a++) {
+    const i = Lq[a];
+    if (revele !== null && revele[i] !== 1) continue;
+    if (gis[i] === 0) continue;
+    for (let k = 0; k < R.length; k++) if (R[k][i] > 0) return false;
+  }
+  return true;
+}
+
+/**
+ * La merci, au pas de contact (tic ≡ 1), sur l'état figé de la phase 1 : T.cF (F_i), T.cK (k_i), T.soucheDe, la tenue
+ * T.contactTenue (R_j) ; `sansK` : 1 si f_ij = F_i (repli de la décision 43), 0 si f_ij = F_i/k_i. Voir l'en-tête.
+ */
+export function evaluerMercis(monde, sansK) {
+  const T = monde.travail, O = monde.organismes, nO = O.length, M = monde.etatJ2.mercis, tic = monde.tic;
+  const { proprio, voisin, mur, pasX, pasY } = monde, cF = T.cF, cK = T.cK, soucheDe = T.soucheDe, R = T.contactTenue;
+  for (let q = 1; q < nO; q++) {
+    const coeurs = O[q].etat.coeurs, sq = soucheDe[q];
+    for (let h = 0; h < coeurs.length; h++) {
+      const c = coeurs[h].cellule;
+      if (c < 0 || proprio[c] !== q) continue;
+      for (let o = 1; o < nO; o++) {
+        if (o === q || soucheDe[o] === sq) continue;
+        // une voisine j de c (cellule de q, pas ouvert) où la pression nette de o dépasse la tenue
+        let presse = 0;
+        for (let d = 0; d < 8 && presse === 0; d++) {
+          const j = c + voisin[d];
+          if (proprio[j] !== q || !ouverte(monde, c, d)) continue;
+          let s = 0;
+          for (let e = 0; e < 8; e++) {
+            const i = j + voisin[e];
+            if (proprio[i] !== o || (mur[j + pasX[e]] | mur[j + pasY[e]]) !== 0 || !(cF[i] > 0)) continue;
+            s += sansK === 1 ? cF[i] : cF[i] / cK[i];
+          }
+          if (s - cF[j] > R[j]) presse = 1;
+        }
+        // décision 86 (a) : le siège — la brèche coupée, le pas compte pour le joueur si la souche visée est assiégée
+        if (presse === 0 && monde.etatJ2.brecheC === 1 && O[o].joueur && O[q].etatJ2.souche === soucheVisee(monde) && assiegee(monde, O[q])) presse = 1;
+        const a = ligne(M, q, h, o);
+        if (a >= 0 && M[a].fin >= 0) continue;   // à merci : le contact continue, la merci court jusqu'à sa fin
+        if (presse === 0) { if (a >= 0) liberer(M[a]); continue; }
+        let l = null;
+        if (a >= 0) l = M[a];
+        else {
+          for (let b = 0; b < M.length; b++) if (M[b].org === 0) { l = M[b]; l.org = q; l.coeur = h; l.attaquant = o; l.fin = -1; l.compte = 0; break; }
+          if (l === null) continue;
+        }
+        l.compte++;
+        if (l.compte >= MERCI.pas) { l.fin = tic + MERCI.duree; publier(monde, 'coeurAMerci', { coeur: h, org: q, attaquant: o }); }
+      }
+    }
+  }
+}
+
+/** Étape 3 du tic : la fin des mercis (voir l'en-tête). */
+export function finirMercis(monde) {
+  const M = monde.etatJ2.mercis, O = monde.organismes, tic = monde.tic;
+  for (let a = 0; a < M.length; a++) {
+    const l = M[a]; if (l.org === 0) continue;
+    const org = O[l.org], mort = l.coeur < 0 || org === undefined || org.n === 0 || l.coeur >= org.etat.coeurs.length;
+    const echue = l.fin >= 0 && tic >= l.fin;
+    if (!mort && !echue) continue;
+    if (l.fin >= 0) publier(monde, 'merciLeve', { coeur: l.coeur, org: l.org, attaquant: l.attaquant });
+    liberer(l);
+  }
+}
+
+/** Le cœur (vivant) de q est-il à merci de o ? */
+export function aMerci(monde, q, o) {
+  const M = monde.etatJ2.mercis, org = monde.organismes[q];
+  for (let a = 0; a < M.length; a++) {
+    const l = M[a];
+    if (l.org === q && l.attaquant === o && l.fin >= 0 && l.fin >= monde.tic && l.coeur >= 0 && l.coeur < org.etat.coeurs.length) return true;
+  }
+  return false;
+}
+
+/** L'acte (« devorer », « epargner ») est-il ouvert dans le lieu (monde.etatJ2.lieu.actes ; une liste vide : les deux) ? */
+export function acteOuvert(monde, acte) {
+  const A = monde.etatJ2.lieu.actes;
+  if (!Array.isArray(A) || A.length === 0) return true;
+  for (let a = 0; a < A.length; a++) if (A[a] === acte) return true;
+  return false;
+}
+
+/** Étape 2 : `{ type : 'traiter', org, cible, acte }`, notion traiter ouverte, organisme et cible valides (commandes.js). */
+export function traiter(monde, commande) {
+  const o = commande.org, q = commande.cible, acte = commande.acte, cible = monde.organismes[q];
+  if (!aMerci(monde, q, o)) { refuser(monde, commande, o, 'pas à merci'); return; }
+  if (!acteOuvert(monde, acte)) { refuser(monde, commande, o, 'notion fermée'); return; }
+  if (acte === 'epargner' && cible.etatJ2.epargnee === true) { refuser(monde, commande, o, 'déjà épargnée'); return; }
+  if (acte === 'devorer') devorer(monde, o, cible); else epargner(monde, o, cible);
+  if (o === 1) monde.travail.acteJoueur[0] = 1;
+}
+
+/** Dévorer : q en lysat (voir l'en-tête). */
+function devorer(monde, o, org) {
+  const q = org.id, P = org.P, K = monde.K, liste = org.liste, cumul = org.etat.cumul, r2 = MERCI.richesseLysat;
+  // à rebours : une cellule retirée est remplacée à sa place par la dernière de la liste, déjà vue
+  for (let a = org.n - 1; a >= 0; a--) {
+    const i = liste[a], mi = monde.m[i], vi = monde.vol[i], delie = monde.tDelie[i] >= 0;
+    for (let k = 0; k < K; k++) {
+      const v = P.composition[k] * mi + (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.phi[k][i] + monde.provision[k][i] + monde.chantier[k][i];
+      monde.reserve[k][i] += v;
+      if (monde.richesse[k][i] < r2) monde.richesse[k][i] = r2;
+      cumul.detritus[k] += v; cumul.pertesDelie[k] += delie ? v : 0;
+    }
+    retirer(monde, i);   // (crochet auDeces : un cœur sur i est tué, son trésor au sol de i)
+    monde.mucus[i] = 1; org.etat.mortes++;
+  }
+  const M = monde.etatJ2.mercis;
+  for (let a = 0; a < M.length; a++) if (M[a].org === q || M[a].attaquant === q) liberer(M[a]);
+  if (o === 1) monde.etatJ2.observateur.devoresAPorter++;
+  publier(monde, 'devore', { org: q, par: o });
+}
+
+/** Épargner (voir l'en-tête). */
+function epargner(monde, o, org) {
+  const q = org.id, H = org.humeur[0], cible = H + MERCI.epargner > MERCI.epargner ? H + MERCI.epargner : MERCI.epargner;
+  changerHumeur(monde, q, cible - H, 'epargner');
+  const att = monde.organismes[o], I = att.etat.intentions;
+  for (let a = 0; a < I.length;) {
+    if (I[a].type === TYPE_MORSURE && I[a].cible === q) leverEpingle(monde, att, I[a].n);
+    else a++;
+  }
+  org.etatJ2.epargnee = true;
+  const M = monde.etatJ2.mercis;
+  for (let a = 0; a < M.length; a++) if (M[a].org === q && M[a].attaquant === o) liberer(M[a]);
+  publier(monde, 'epargne', { org: q, par: o });
+}
+
+/** Étape 15 : si le joueur a dévoré ou épargné à ce tic, `evaluer` (evaluerMarques) hors d'une fin de pouls, puis rabat le drapeau. */
+export function marquesDeLActe(monde, evaluer) {
+  const d = monde.travail.acteJoueur;
+  if (d[0] === 1 && monde.tic % 60 !== 59) evaluer(monde);
+  d[0] = 0;
+}
