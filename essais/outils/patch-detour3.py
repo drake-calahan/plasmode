@@ -9,6 +9,8 @@
 #   FIN_CONTACT=t    fin datée de Premier contact (contact.json "fin" : 7 200).
 #   PGARDE=t         PARADE.garde du Scripté du Détour (tics après une coupe où un jeton reste gardé et où Rendre attend ;
 #                    900, la durée de la fenêtre de la décision 87).
+#   SANSPARADE=1     le Scripté du Détour sans la parade de la décision 87 d (aucun jeton gardé, étape 2 ter sautée) :
+#                    diagnostic seulement (la parade tient-elle lieu de cran ?), jamais une variante proposée.
 # Toujours (mesure) : dans les parties du Scripté du Détour (J2-38) et des variantes de J2-41, `f3.tenus` (intervalles
 # [a, b] des évaluations, tics multiples de 10, où F3 est tenu au sens de l'objectif) et `f3.dernier` (dernière
 # évaluation relevée) : le Scripté ne lit pas l'objectif, ses fenêtres d'une autre durée se relisent sur ces intervalles
@@ -49,4 +51,9 @@ if E('FIN_CONTACT'):
 if E('PGARDE'):
     sub(d + '/interface/automates/politique-detour.js', "PARADE = Object.freeze({ seuil: 8, garde: 900,", "PARADE = Object.freeze({ seuil: 8, garde: %d," % int(E('PGARDE')))
 
-print('patchs :', ' '.join(k + '=' + E(k) for k in ['F3P', 'DUREES', 'FIN_CONTACT', 'PGARDE'] if E(k)) or 'aucun')
+if E('SANSPARADE'):
+    f = d + '/interface/automates/politique-detour.js'
+    sub(f, "const garde = memoire.e !== null || coupeRecente(vue) ? 1 : 0;", "const garde = 0;")
+    sub(f, "if (g3 >= 0) libres = paradeDetour(", "if (g3 >= 0 && false) libres = paradeDetour(")
+
+print('patchs :', ' '.join(k + '=' + E(k) for k in ['F3P', 'DUREES', 'FIN_CONTACT', 'PGARDE', 'SANSPARADE'] if E(k)) or 'aucun')
