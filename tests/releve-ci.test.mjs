@@ -110,3 +110,23 @@ test('releve-ci : la comparaison ligne à ligne avec le conteneur (J3-108) ignor
   assert.deepEqual(comparerLignes(a, [b[0]]).ecarts.map(e => [e.graine, e.manque]), [[1, 'conteneur']]);
   assert.deepEqual(sansTemps({ d13: { k: 2 }, temps: 3, heures: 1, x: [{ temps: 4, y: 1 }] }), { d13: { k: 2 }, x: [{ y: 1 }] });
 });
+
+// Ajouté après le premier run réel de batteries-j3.yml (run 48759282472, branche batteries/j3-k1-essai, lot K1) : un
+// essai de non-régression sur son journal enregistré (réduit aux étapes utiles), qui ne pouvait pas exister avant le run ;
+// il passe dès son ajout. Il fixe la forme des lignes de la batterie (« @@ <case> », « @@ tache », « @@ verdict »).
+test('releve-ci : le journal enregistré d\'un run de batteries-j3.yml (lignes des cases, résumés des tranches, verdicts)', async () => {
+  const r = await releverRun({ run: 48759282472, depot: 'depot/plasmode', api: apiEnregistree([]) });
+  assert.equal(r.workflow, 'Batteries J3');
+  assert.equal(r.branche, 'batteries/j3-k1-essai');
+  assert.deepEqual(r.taches.map(t => [t.nom.split(' ')[0], t.conclusion]), [['plan', 'success'], ['tranche', 'success'], ['tranche', 'success'], ['agreger', 'success']]);
+  assert.equal(r.fichiers['J1-11-eveil-ecran-1-25'].length, 25);
+  assert.deepEqual(r.fichiers['J1-11-eveil-ecran-1-25'].map(l => l.graine), Array.from({ length: 25 }, (_, k) => k + 1));
+  assert.equal(r.fichiers['J2-38-contact-scripte-1-2'].length, 2);
+  assert.deepEqual(r.fichiers.tache.map(t => [t.id, t.parties, t.code]).sort(), [['J1-11-eveil-ecran-1-25', 25, 0], ['J2-38-contact-scripte-1-2', 2, 0]]);
+  assert.equal(r.tempsCalcul.secondes, +(r.fichiers.tache.reduce((a, t) => a + t.tempsCalcul, 0)).toFixed(6));
+  assert.equal(r.occupation.secondes, 62);
+  assert.equal(r.verdicts.length, 2);
+  const j111 = r.verdicts.find(v => v.critere === 'J1-11');
+  assert.deepEqual([j111.parties, j111.victoires, j111.d13.decision], [25, 25, 'passe']);
+  assert.ok(r.verdicts.some(v => v['J2-38']));
+});

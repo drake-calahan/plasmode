@@ -67,7 +67,7 @@ test('J3-110, mutation nommée : un plan qui contient un lieu sans relevé est r
   const r = verifierPlan(plan, { registre: registreReel(), taches: [], lieuChange: () => false, existe: () => false, ancetre: () => true, executer: () => ({ code: 0 }) });
   assert.equal(r.ok, false);
   assert.deepEqual(r.refus.map(x => x.lieu), ['carmin']);
-  assert.match(r.refus[0].raisons.join(' ; '), /relevé J3-64/);
+  assert.match(r.refus[0].raisons.join(' ; '), /pas de relevé J3-64/);
   // la même chose par la ligne de commande, sur le registre du dépôt : code de sortie 1
   const c = spawnSync(process.execPath, ['tools/verif-j3.mjs', '--batteries', '-'], { cwd: RACINE, encoding: 'utf8', input: JSON.stringify({ lot: 'l8', cases: [{ critere: 'J3-77', lieu: 'carmin', automate: 'expert', graines: [1, 25] }] }) });
   assert.equal(c.status, 1, c.stdout + c.stderr);
@@ -84,6 +84,12 @@ test('J3-110 : un lieu de l\'acte II passe avec son relevé, le verdict de son o
   assert.match(raisons(depsCarmin({ executer: () => ({ code: 1 }) })), /verdict/);
   assert.match(raisons(depsCarmin({ ancetre: () => false })), /tête de j3/);
   assert.match(raisons(depsCarmin({ lieuChange: () => true })), /données .* changé/);
+  // (renforcé après une mutation de l'auteur : sans la garde du relevé, le refus ne venait plus que du commit manquant)
+  const sansReleve = depsCarmin(); sansReleve.registre.criteres.find(c => c.id === 'J3-64').releves = [];
+  assert.match(raisons(sansReleve), /pas de relevé J3-64/);
+  const nonPasse = depsCarmin(); nonPasse.registre.criteres.find(c => c.id === 'J3-64').etat = 'en cours';
+  assert.match(raisons(nonPasse), /pas de relevé J3-64/);
+  assert.match(raisons(depsCarmin({ existe: () => false })), /relevé J3-64 absent/);
   const d71 = depsCarmin(); d71.registre.criteres.find(c => c.id === 'J3-71').lieux.carmin.etat = 'a faire';
   assert.match(raisons(d71), /J3-71/);
   const sansContre = depsCarmin(); sansContre.taches = sansContre.taches.filter(t => t.genre === 'tâche');
@@ -160,6 +166,8 @@ test('J3-111 : chaque manquement est relevé (commit hors tâche, code avant ses
   assert.deepEqual(v(base, [...commits.slice(0, 3), C('e1e1e1e', ['src/e.js']), ...commits.slice(3)]), ['commit hors tâche']);
   assert.deepEqual(v(base, [C('a1a1a1a', ['tools/a.mjs']), C('a2a2a2a', ['tests/a.test.mjs']), ...commits.slice(2)]), ['essais avant le code']);
   assert.deepEqual(v(base, [C('a1a1a1a', ['tools/a.mjs', 'tests/a.test.mjs']), C('a2a2a2a', ['tools/a.mjs']), ...commits.slice(2)]), ['essais avant le code']);
+  // (renforcé après une mutation de l'auteur) un commit de documents seul ne vaut pas essai : documents, puis code sans essai
+  assert.deepEqual(v(base, [C('a1a1a1a', ['docs/v2/j3/registre.md']), C('a2a2a2a', ['tools/a.mjs']), ...commits.slice(2)]), ['essais avant le code']);
   assert.deepEqual(v([base[0], base[2]], commits.filter(c => !c.hash.startsWith('cacacac'))), ['contre-épreuve']);
   assert.deepEqual(v([base[0], base[1].replace('agent X', 'agent A'), base[2]], commits), ['contre-épreuve']);
   assert.deepEqual(v([base[0], base[1].replace('| tenu |', '| non tenu (défaut) |'), base[2]], commits), ['contre-épreuve']);
