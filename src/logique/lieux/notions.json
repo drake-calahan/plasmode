@@ -18,6 +18,6 @@
     "regles": { "coupe": "murs.anneaux", "morsure": "rivales", "traiter": "actes" } },
   { "nom": "lampe", "neuves": ["curiosite"], "aides": ["garde"],
     "necessite": {
-      "curiosite": "Vigilance de départ 8. Au cran 1, les exploratrices portent ta part visible à 24 % dès la ronde 1, soit 2 points, et la lampe tombe. Au cran 0, non (données du lieu)" },
+      "curiosite": "Au cran 1, tes cellules en quête trouvent le garde-manger sans odeur (F6) à 16 cellules ; il faut l'avoir touché pour gagner. Au cran 0, il ne se révèle jamais" },
     "criteres": { "curiosite": ["J2-33", "J2-41"] },
-    "regles": { "curiosite": "vigilanceDepart" } } ] }
+    "regles": { "curiosite": "revelerParExploratrices" } } ] }

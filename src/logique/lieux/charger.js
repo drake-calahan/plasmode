@@ -96,7 +96,7 @@ const NOMS_SOUCHES = Object.freeze({ 2: 'azur', 3: 'carmin', 4: 'lichen' });
 
 /**
  * Vérifie la table des notions de l'acte I (src/logique/lieux/notions.json, § 4.1 ; J2-50) : `{ lieux: [{ nom, neuves,
- * aides, necessite: { notion: phrase }, criteres: { notion: [critères] }, regles: { notion: chemin dans le JSON du lieu } }] }`.
+ * aides, necessite: { notion: phrase }, criteres: { notion: [critères] }, regles: { notion: chemin dans le JSON du lieu, ou nom d'une règle du code (décision 68 b du J3 : revelerParExploratrices) } }] }`.
  * Au plus 3 notions jouables neuves par lieu ; chacune a sa phrase de nécessité, au moins un critère qui la mesure et une
  * règle du lieu ; une notion n'est neuve qu'une fois (ouverte, elle le reste) ; une aide n'est pas une notion neuve.
  * Lève une RangeError nommée sinon.
