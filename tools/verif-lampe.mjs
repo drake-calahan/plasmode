@@ -385,7 +385,8 @@ export function verdictLampe(lignes) {
 
 // --------------------------------------------------------------------------------------------- leviers
 
-const BAISSE = ['a', 'j233', 'ruee'], HAUSSE = ['j238', 'b'], SANS_LEVIER = ['avance5400'], ESSAIS_MAX = 37, PLAFOND = 40;
+// (décision 68 d du J3 : le levier (c) est retiré, (c) n'a plus de levier ; avant, SANS_LEVIER = ['avance5400'])
+const BAISSE = ['a', 'j233', 'ruee'], HAUSSE = ['j238', 'b'], SANS_LEVIER = ['avance5400', 'c'], ESSAIS_MAX = 37, PLAFOND = 40;
 const memesDonnees = (a, b) => a.richesse10 === b.richesse10 && a.pasQuantite === b.pasQuantite && a.richesseF6 === b.richesseF6
   && memePlace(a.place, b.place) && a.dureeLampe === b.dureeLampe;
 
@@ -397,9 +398,9 @@ const memesDonnees = (a, b) => a.richesse10 === b.richesse10 && a.pasQuantite ==
  * levier 3 ou la Vigilance, et la borne de 37 essais reviennent au directeur ; un levier épuisé, ou dont la valeur
  * suivante a déjà été jouée, mène à l'échec publié.
  * Depuis la décision 63 du J3 (contre-t2.md, D1), verdictLampe ne met plus (c) dans `tient` et (b) y est « F6 tenu pendant
- * la première lampe » : les leviers de (b) (décisions 28 a, 29 et 76) jouent pour la ligne refondue ; les branches de (c)
- * (levier 3, décision 28 a) ne se déclenchent plus sur un verdict de l'outil et restent pour un verdict de la forme du J2,
- * que les essais nommés des leviers portent.
+ * la première lampe » : les leviers de (b) (décisions 28 a, 29 et 76) jouent pour la ligne refondue. Décision 68 (d) du
+ * J3 : le levier (c) (levier 3 pour la ligne (c), décision 28 a) est retiré ; une ligne (c) qui manque, dans un verdict de
+ * la forme du J2, n'a plus de levier et va au directeur.
  */
 export function prochainEssai(essais, { projection = 0 } = {}) {
   const dernier = essais[essais.length - 1], t = dernier.verdict.tient, d = dernier.donnees;
@@ -424,13 +425,11 @@ export function prochainEssai(essais, { projection = 0 } = {}) {
   }
   if (enVigilance) return { action: 'directeur', raison: `${autres.join(', ')} manque pendant la Vigilance` };
   if (enPlace) {
-    if (autres.length === 1 && autres[0] === 'c') return placeSuivante(essais);
-    // décision 76 : à une place neuve, (b) encore (avec J2-38 ou (c)) → la place suivante
-    if (autres.includes('b') && autres.every(k => k === 'b' || k === 'c' || k === 'j238')) return placeSuivante(essais);
+    // décision 76 : à une place neuve, (b) encore (avec J2-38) → la place suivante
+    if (autres.includes('b') && autres.every(k => k === 'b' || k === 'j238')) return placeSuivante(essais);
     return { action: 'directeur', raison: `${autres.join(', ')} manque à une place neuve de F6` };
   }
-  const sansC = autres.filter(k => k !== 'c'), baisse = sansC.filter(k => BAISSE.includes(k)), hausse = sansC.filter(k => HAUSSE.includes(k));
-  if (sansC.length === 0) return placeSuivante(essais);
+  const baisse = autres.filter(k => BAISSE.includes(k)), hausse = autres.filter(k => HAUSSE.includes(k));
   // fin du levier 1 : (a) a manqué en même temps que J2-38 ou (b)
   const fin1 = essais.some(e => e.verdict.tient.a === false && (e.verdict.tient.j238 === false || e.verdict.tient.b === false));
   if (baisse.length > 0 && hausse.length > 0) {
