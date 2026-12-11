@@ -17,6 +17,8 @@
 #   APRES=t   l'objectif tenir se gagne à partir du tic t (4 320 par défaut).
 #   EXPL=r    F6 ne se révèle qu'aux exploratrices : la révélation des cellules nées ne l'annonce plus ; à chaque tic, une
 #             cellule exploratrice du joueur (élue, Curiosité non nulle : gExploratrice > 0) à r cellules au plus du centre de F6 l'annonce (gisementRevele).
+#   OBJF6=2   la même, mais F6 touché (une cellule reliée à un cœur non provisoire) à n'importe quel tic avant la victoire.
+#   SF6T=1    (avec SF6) le garde-manger continue après l'extinction tant qu'aucun gisement appelé par lui n'a été tenu.
 #   OBJF6=1   l'objectif tenir de La lampe (celui qui porte « apres ») ne se gagne que si F6 a été tenu avant « apres ».
 #   LDUREE=t  durée de la lampe (720 par défaut) : lampe.json (l'objectif « apres » suit : 3 600 + t, sauf APRES) et la
 #             base de tools/verif-lampe.mjs.
@@ -81,6 +83,11 @@ if E('EXPL'):
            "  { const rp = monde.etat.gisementsReveles, bit = 1 << (org.id - 1);\n"
            "    if (rp.length > 7 && (rp[7] & bit) === 0 && org.P.gExploratrice > 0) for (let a = 0; a < org.n; a++) { const i = org.liste[a]; if (monde.elu[i] === 0) continue; const dx = i %% monde.L - %d, dy = ((i / monde.L) | 0) - %d; if (dx * dx + dy * dy <= %d) { rp[7] |= bit; publier(monde, 'gisementRevele', { gisement: 7, org: org.id }); break; } } }\n"
            "  // relevé du sol (tous nutriments) de chaque cellule du joueur\n" % (fx, fy, int(E('EXPL')) ** 2))
+if E('OBJF6') == '2':
+    # (variante 2 : F6 touché, une cellule reliée à un cœur non provisoire, à n'importe quel tic avant la victoire)
+    sub(d + '/logique/lieux/objectifs.js', "    const tenu = monde.travail.lieuTenu[o.gisement + 1] !== 0;\n    if (tenu && (o.apres",
+        "    if (o.apres !== undefined && monde.travail.lieuCompte[7] > 0) monde.travail.f6vu = 1;\n"
+        "    const tenu = monde.travail.lieuTenu[o.gisement + 1] !== 0 && (o.apres === undefined || monde.travail.f6vu === 1);\n    if (tenu && (o.apres")
 if E('OBJF6') == '1':
     sub(d + '/logique/lieux/objectifs.js', "    const tenu = monde.travail.lieuTenu[o.gisement + 1] !== 0;\n    if (tenu && (o.apres",
         "    if (o.apres !== undefined && monde.travail.lieuTenu[7] !== 0 && tic < o.apres) monde.travail.f6vu = 1;\n"
@@ -94,10 +101,11 @@ if E('SF6'):
     D = int(E('SF6'))
     sub(p, "  // 1 bis. tenue (décision 88 b) : le corps loin de la cible",
         "  // (essai SF6) le garde-manger : de la première annonce à l'extinction, un gisement révélé non tenu près du point d'attente\n"
-        "  if (memoire.parade && memoire.attente !== null && !memoire.eteinte) {\n"
+        "  if (memoire.parade && memoire.attente !== null && (!memoire.eteinte || (%s && !memoire.gmFait))) {\n"
         "    const G = vue.gisements, at = memoire.attente, dq = memoire.disque;\n"
         "    for (let r = 0; r < GI_LIGNES; r++) {\n"
-        "      const b = r * GI_LARGEUR; if (G[b + GI_NUMERO] < 0 || tenuDe(G[b + GI_TENU_RAYON]) === 1) continue;\n"
+        "      const b = r * GI_LARGEUR; if (G[b + GI_NUMERO] < 0) continue;\n"
+        "      if (tenuDe(G[b + GI_TENU_RAYON]) === 1) { for (let q = 0; q < memoire.gm.length; q += 3) if (memoire.gm[q] === G[b + GI_X] && memoire.gm[q + 1] === G[b + GI_Y]) memoire.gmFait = true; continue; }\n"
         "      const gx = G[b + GI_X], gy = G[b + GI_Y];\n"
         "      if (Math.hypot(gx - at.x, gy - at.y) > %d || Math.hypot(gx - dq.x, gy - dq.y) <= dq.r + 2) continue;\n"
         "      let k = -1; for (let q = 0; q < memoire.gm.length; q += 3) if (memoire.gm[q] === gx && memoire.gm[q + 1] === gy) k = q;\n"
@@ -114,7 +122,7 @@ if E('SF6'):
         "      break;\n"
         "    }\n"
         "  }\n"
-        "  // 1 bis. tenue (décision 88 b) : le corps loin de la cible" % D)
+        "  // 1 bis. tenue (décision 88 b) : le corps loin de la cible" % ('true' if E('SF6T') == '1' else 'false', D))
     sub(p, "  AN_GENRE, AN_T_ANNONCE, AN_FIN, AN_CIBLE, AN_CX, AN_CY, AN_LARGEUR, AN_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES,",
            "  AN_GENRE, AN_T_ANNONCE, AN_FIN, AN_CIBLE, AN_CX, AN_CY, AN_LARGEUR, AN_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, EP_T0,")
 if E('SCUR'):
@@ -127,4 +135,4 @@ if E('SUCC') == '1':
     sub(d + '/logique/lieux/regle.js', "  if (coeur === 0) { perdre(monde, L, 'plusDeCoeur'); return; }",
         "  if (coeur === 0) for (let h = 0; h < cs.length; h++) if (cs[h].provisoire === 1) { cs[h].provisoire = 0; coeur = 1; break; }\n"
         "  if (coeur === 0) { perdre(monde, L, 'plusDeCoeur'); return; }")
-print('patchs :', ' '.join(k + '=' + E(k) for k in ['F6P', 'F6Q', 'F6R', 'FAM', 'KL', 'FAMX', 'SF6', 'SCUR', 'SUCC', 'APRES', 'LDUREE', 'EXPL', 'OBJF6'] if E(k)) or 'aucun')
+print('patchs :', ' '.join(k + '=' + E(k) for k in ['F6P', 'F6Q', 'F6R', 'FAM', 'KL', 'FAMX', 'SF6', 'SCUR', 'SUCC', 'APRES', 'LDUREE', 'EXPL', 'OBJF6', 'SF6T'] if E(k)) or 'aucun')
