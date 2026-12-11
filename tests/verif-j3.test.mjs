@@ -60,7 +60,10 @@ test('J3-110 : les lieux de l\'acte I sont livrés par le J2 (décision 93), tan
   const r = verifierPlan(lirePlan(JSON.stringify(PLAN)), { registre: registreReel(), taches: [], lieuChange: () => false });
   assert.equal(r.ok, true, JSON.stringify(r.refus));
   for (const l of ['eveil', 'detour', 'contact', 'lampe']) assert.equal(LIEUX_J3[l].acte, 1);
-  const change = verifierPlan(lirePlan(JSON.stringify(PLAN)), { registre: registreReel(), taches: [], lieuChange: (l, depuis) => l === 'contact' && depuis === 'b63cc08' });
+  // Refondu par la décision 62 (d) du J3 (tâche T2) : un lieu changé passe désormais par sa relivraison, et le registre
+  // réel (docs/v2/j3/livraisons-acte1.json) relivre les quatre ; l'essai garde son sens, un lieu changé sans relivraison,
+  // par un registre vide. Ancienne forme : les mêmes dépendances sans `livraisons` (le registre n'existait pas).
+  const change = verifierPlan(lirePlan(JSON.stringify(PLAN)), { registre: registreReel(), taches: [], lieuChange: (l, depuis) => l === 'contact' && depuis === 'b63cc08', livraisons: {} });
   assert.equal(change.ok, false);
   assert.match(change.refus.map(x => x.raisons.join(' ; ')).join(' '), /données .* changé/);
 });
