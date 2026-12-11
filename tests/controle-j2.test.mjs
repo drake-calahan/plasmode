@@ -274,6 +274,25 @@ test('J2-56 : pioche — toucher une carte l\'ouvre en grand, [Prendre] la chois
   b = ouvrir.pioche(banc()); assert.equal(b.ctl.bouton('prendre'), false);
 });
 
+test('décision 92 (d), § 5.6 : la carte touchée s\'ouvre en grand, toucher la planche bascule A et B, [Fermer] (ou Échap) la referme ; [Prendre] la choisit', () => {
+  let b = ouvrir.pioche(banc());
+  assert.deepEqual([b.etat().pioche.grande, b.etat().pioche.planche], [false, 'A'], 'à l\'ouverture : aucune carte en grand, planche A');
+  assert.equal(b.ctl.bouton('fermer'), false, 'rien à fermer');
+  assert.ok(b.ctl.bouton('carte', 1));
+  assert.deepEqual([b.etat().pioche.focus, b.etat().pioche.grande], [1, true]);
+  assert.ok(b.ctl.bouton('planche')); assert.equal(b.etat().pioche.planche, 'B');
+  assert.ok(b.ctl.bouton('planche')); assert.equal(b.etat().pioche.planche, 'A');
+  assert.ok(b.ctl.bouton('planche')); assert.ok(b.ctl.bouton('fermer'));
+  assert.deepEqual([b.etat().pioche.focus, b.etat().pioche.grande, b.etat().pioche.planche], [1, false, 'B'], 'refermée : le focus et la planche restent');
+  assert.equal(b.ctl.bouton('fermer'), false);
+  assert.ok(b.ctl.bouton('carte', 3)); b.touche('Escape');
+  assert.equal(b.etat().pioche.grande, false, 'Échap referme la carte en grand');
+  assert.ok(b.ctl.bouton('prendre')); assert.deepEqual(b.soumis, [{ type: 'pioche', carte: 3 }]);
+  assert.deepEqual(b.lances, [], 'aucune commande lancée');
+  // hors pioche : la planche ne fait rien
+  b = banc(); assert.equal(b.ctl.bouton('planche'), false);
+});
+
 test('J2-56 : + et − changent de palier, feuille, Lame et fantôme gardés ; rien en pioche', () => {
   for (const etat of ['rien', 'feuille', 'lame', 'fantome']) {
     const b = ouvrir[etat](banc()), avant = b.camera.palier, e0 = b.etat();

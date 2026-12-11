@@ -6,7 +6,9 @@
 //     recouvrent pas, au paysage comme au portrait, une fois la page disposée (hud puis écran du J2) ;
 //   - § 5.3 : chaque cran du panneau Pouls tient son texte (aperçu compris) dans sa case, et les cases dans la feuille ;
 //   - § 6.3 : [Confirmer] du fantôme est une cible de doigt de 48 px au moins, comme les actions des feuilles ;
-//   - § 5.6 : aucune carte de la pioche ne passe sous [Prendre] ;
+//   - § 5.6 : aucune carte de la pioche ne passe sous [Prendre] ; (décision 92 d) chaque carte tient son nom, son revers,
+//     son aperçu, sa planche et [Fantôme 10 pouls] ; la carte en grand tient ses textes, ses chiffres et ses deux planches
+//     au-dessus de [Prendre], et ses touchers passent au contrôle (planche, Fermer) ;
 //   - § 5.7 : au portrait, la ligne du carnet ne passe pas sous les boutons quand une feuille est ouverte, et chaque ligne
 //     de l'acte I y tient.
 import test from 'node:test';
@@ -19,6 +21,10 @@ import { creerHud, disposition, cransPouls, cartesPioche, STYLE, placeCarnet, PU
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { largeurTexte } from '../src/interface/lentilles.js';
 import { apercuCran, apercuCuriosite, apercuGarde, LIGNES_ACTE_I, texteLigne, OBJECTIFS_ABREGES } from '../src/interface/textes/acte1.js';
+import { piocheModele, ZONE_PRENDRE } from '../src/interface/hud.js';
+import { creerLecteur } from '../src/interface/lecteur-trame.js';
+import { trameEveil } from './aides/eveil-trame.mjs';
+import { readFileSync } from 'node:fs';
 
 const FORMES = [['paysage', 823, 707], ['portrait', 369, 905]];
 const LIGNE = 17, PREND = 48 + 2 * 8;   // la hauteur d'une ligne ; la zone de [Prendre] (48 px et ses marges)
@@ -88,6 +94,63 @@ test('§ 5.6 : aucune carte de la pioche ne passe sous [Prendre] (c2-10), à tou
       for (const c of cartesPioche(d, 5, dec)) assert.ok(c.y + c.h <= H - PREND, `${forme}, défilement ${dec} : carte ${c.k} jusqu'à ${c.y + c.h} (> ${H - PREND})`);
     }
     assert.ok(cartesPioche(d, 5, 0).length >= 2, `${forme} : des cartes visibles sans défilement`);
+  }
+});
+
+// (décision 92 d) Une pioche de quatre cartes, une par locus du lot : (0, 3) Tranchante, (1, 3) Arythmie, (2, 1) Filamenteuse,
+// (4, 2) Charognard, avec des aperçus aux écritures les plus longues qu'une partie donne (écarts à deux chiffres)
+const PIOCHE_D92 = [1, 4, 0, 3, 0, 1, 3, 0, 2, 1, 0, 4, 2, 0, 0, 0, 0, -1, -1, -1];
+const APERCUS_D92 = [0.333, 0.667, -12.34, -14.56, 123, 45, -10.12, -11.34, 0, 0, 0, 0];
+const CHIFFRES = JSON.parse(readFileSync(new URL('../assets/pioche/chiffres.json', import.meta.url), 'utf8'));
+const vuePioche = () => creerLecteur().lire(trameEveil({ j2: { pioche: [PIOCHE_D92], apercusCartes: [APERCUS_D92], profilFin: [[0.3, 0.1, 0.2, 0.25, 0.1, 0.05]] } }));
+const L18 = 18;   // la ligne des cartes (.cartePioche : line-height 18px)
+
+test('décision 92 (d), § 5.6 : chaque carte tient son nom, son revers, son aperçu, sa vignette de planche et [Fantôme 10 pouls]', () => {
+  const regle = /\.hud \.pioche \.cartePioche \{([^}]*)\}/.exec(STYLE)?.[1] ?? '';
+  assert.match(regle, /line-height:\s*18px/); assert.match(regle, /padding:\s*12px/);
+  for (const [forme, L, H] of FORMES) {
+    const d = disposition(L, H, { j2: true }), m = piocheModele(vuePioche(), d, { focus: -1 }, CHIFFRES);
+    assert.ok(m.cartes.length >= 2, forme);
+    for (const c of m.cartes) {
+      const t = c.l - 24, haut = 24 + 26 + L18 * lignes(c.revers, t) + 6 + L18 * lignes(c.apercu, t) + 6 + c.vignette + (c.fantome ? 8 + 48 : 0);
+      assert.ok(haut <= c.h, `${forme}, ${c.nom} : ${haut} px dans ${c.h}`);
+    }
+  }
+});
+
+test('décision 92 (d), § 5.6 : la carte en grand tient ses textes, ses chiffres et ses deux planches au-dessus de [Prendre] ; ses touchers vont au contrôle', () => {
+  for (const [forme, L, H] of [...FORMES, ['souris', 1280, 720]]) {
+    const document = creerDocument(), appels = [], controle = { bouton: (...a) => { appels.push(a); return true; } };
+    const hud = creerHud({ document, racine: document.body, controle });
+    const ecran = creerEcranJ2({ document, hud: hud.racine, controle, actions: { progression: () => 0 } });
+    hud.disposer(L, H); const d = ecran.disposer(L, H);
+    const pioche = piocheModele(vuePioche(), d, { focus: 1, grande: true, planche: 'B' }, CHIFFRES);
+    ecran.image({ boutons: { pouls: true, lame: true, lameArmee: false }, menace: null, feuille: null, pouls: null, fantome: null, pioche }, null, null, {}, {});
+    const g = cherche(hud.racine, 'pioche-grande');
+    assert.ok(g && !g.hidden, `${forme} : la carte en grand est montrée`);
+    const r = rectDe(g), P = pioche.grande.place, c = pioche.grande.carte;
+    assert.deepEqual(r, { x: Math.round(P.x), y: Math.round(P.y), l: Math.round(P.l), h: Math.round(P.h) }, forme);
+    assert.ok(r.y + r.h <= H - ZONE_PRENDRE, `${forme} : au-dessus de [Prendre]`);
+    const t = P.l - 24, haut = 24 + 26 + L18 * lignes(c.revers, t) + 6 + L18 * lignes(c.apercu, t) + 6 + 4 * L18 + 8 + L18 + pioche.grande.cote + 8 + 48;
+    assert.ok(haut <= P.h, `${forme} : ${haut} px dans ${P.h}`);
+    // les deux corps côte à côte, au même instant : A (sauvage) et B (l'allèle), B montrée
+    const planche = cherche(g, 'planche-grande'), imgs = (planche?.children ?? []).flatMap(e => (e.tagName === 'IMG' ? [e] : e.children.filter(x => x.tagName === 'IMG')));
+    assert.deepEqual(imgs.map(i => i.getAttribute('src')), [c.planche.a, c.planche.b], forme);
+    assert.deepEqual(imgs.map(i => i.getAttribute('aria-pressed')), ['false', 'true'], `${forme} : B montrée`);
+    assert.ok(imgs.every(i => parseFloat(i.style.width) === pioche.grande.cote), forme);
+    planche.declencher('click');
+    const fermer = cherche(g, 'fermer-grande'); assert.equal(fermer.textContent, 'Fermer'); fermer.declencher('click');
+    assert.deepEqual(appels, [['planche'], ['fermer']], `${forme} : la planche bascule, [Fermer] referme`);
+    // la vignette de chaque petite carte montre la planche B, et la toucher bascule sans ouvrir la carte
+    const vignettes = []; const voir = e => { for (const x of e.children ?? []) { if (x.getAttribute && x.getAttribute('data-role') === 'vignette') vignettes.push(x); voir(x); } };
+    voir(cherche(hud.racine, 'cartes'));
+    assert.equal(vignettes.length, pioche.cartes.length, forme);
+    assert.deepEqual(vignettes.map(v => v.getAttribute('src')), pioche.cartes.map(k => k.planche.b));
+    appels.length = 0; vignettes[0].declencher('click'); assert.deepEqual(appels, [['planche']]);
+    // refermée : la carte en grand disparaît
+    ecran.image({ boutons: { pouls: true, lame: true, lameArmee: false }, menace: null, feuille: null, pouls: null, fantome: null,
+      pioche: piocheModele(vuePioche(), d, { focus: 1, grande: false, planche: 'B' }, CHIFFRES) }, null, null, {}, {});
+    assert.ok(g.hidden, `${forme} : refermée`);
   }
 });
 
