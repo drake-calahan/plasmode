@@ -141,12 +141,16 @@ test('décision 92 (d), § 5.6 : la carte en grand tient ses textes, ses chiffre
     planche.declencher('click');
     const fermer = cherche(g, 'fermer-grande'); assert.equal(fermer.textContent, 'Fermer'); fermer.declencher('click');
     assert.deepEqual(appels, [['planche'], ['fermer']], `${forme} : la planche bascule, [Fermer] referme`);
-    // la vignette de chaque petite carte montre la planche B, et la toucher bascule sans ouvrir la carte
+    // la vignette de chaque petite carte montre la planche B ; la toucher ouvre la carte comme ailleurs sur la carte (la
+    // vignette couvre le milieu de la carte : au tour 1 du robot du lot d92, le toucher au centre de la carte basculait la
+    // planche et n'ouvrait rien, et [Prendre] restait éteint). Forme d'avant (la vignette basculait, sans ouvrir) :
+    //   appels.length = 0; vignettes[0].declencher('click'); assert.deepEqual(appels, [['planche']]);
     const vignettes = []; const voir = e => { for (const x of e.children ?? []) { if (x.getAttribute && x.getAttribute('data-role') === 'vignette') vignettes.push(x); voir(x); } };
     voir(cherche(hud.racine, 'cartes'));
     assert.equal(vignettes.length, pioche.cartes.length, forme);
     assert.deepEqual(vignettes.map(v => v.getAttribute('src')), pioche.cartes.map(k => k.planche.b));
-    appels.length = 0; vignettes[0].declencher('click'); assert.deepEqual(appels, [['planche']]);
+    assert.ok(vignettes.every(v => !(v.ecouteurs.get('click') ?? []).length), `${forme} : la vignette n'a pas de toucher à elle`);
+    appels.length = 0; vignettes[0].parentNode.declencher('click'); assert.deepEqual(appels, [['carte', pioche.cartes[0].k]]);
     // refermée : la carte en grand disparaît
     ecran.image({ boutons: { pouls: true, lame: true, lameArmee: false }, menace: null, feuille: null, pouls: null, fantome: null,
       pioche: piocheModele(vuePioche(), d, { focus: 1, grande: false, planche: 'B' }, CHIFFRES) }, null, null, {}, {});
