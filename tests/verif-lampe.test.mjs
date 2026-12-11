@@ -98,7 +98,9 @@ function essai(change = () => ({})) {
     // (décision 89 c : J2-15 refondé, le coût sans parade au moins le double du coût avec, celui-ci au plus 20 % ; avant,
     // « cout: 0.07 » et « cout: 0.1 », moyenne sans parade dans [8 %, 12 %] ; la ligne « Quand avancer » se lit sur la
     // ruée, avant sur « L.push(ligne('avance0', g, o('avance0', { ticGagne: 5500 }))) »)
-    L.push(ligne('complet', g, o('complet', { ticGagne: 5000, tenu: 2500, etape4: 4199, j215: { cout: 0.08 } })));
+    // (décision 2 du § 0.8 et décision 63 du J3 : la ligne (b) se lit sur « F6 tenu pendant la première lampe » ; la ligne
+    // complet de base porte donc des tics tenus pendant la lampe, « lampe: 30, lampe1: 3700 » ; avant, sans eux)
+    L.push(ligne('complet', g, o('complet', { ticGagne: 5000, tenu: 2500, etape4: 4199, lampe: 30, lampe1: 3700, j215: { cout: 0.08 } })));
     L.push(ligne('sansParade', g, o('sansParade', { ticGagne: 5000, j215: { cout: 0.2 } })));
     L.push(ligne('force0', g, o('force0', { ticGagne: null })));
     L.push(ligne('ruee', g, o('ruee', { ticGagne: 5500 })));
@@ -112,7 +114,9 @@ test('verdict : les cinq lignes tiennent sur un essai fabriqué ; il faut les 20
   const v = V.verdictLampe(essai());
   assert.equal(v.passe, true);
   // (décision 89 c : la ligne ruee ; avant, « avance0: true »)
-  assert.deepEqual(v.tient, { j233: true, j215: true, j238: true, ruee: true, avance5400: true, a: true, b: true, c: true });
+  // (décision 2 du § 0.8 et décision 63 du J3 : la ligne (c), « novice privé à plus de 12 cellules de F6 », est publiée sans
+  // seuil et sort de `tient` ; avant, « { …, a: true, b: true, c: true } »)
+  assert.deepEqual(v.tient, { j233: true, j215: true, j238: true, ruee: true, avance5400: true, a: true, b: true });
   assert.deepEqual(v.manques, []);
   assert.equal(v.j215.moyenne, 0.2); assert.equal(v.j215.sansLampe, 0); assert.equal(v.j215.parade, 0.08);
   // décision 88 (b) : le coût de la lampe avec la parade, publié (moyenne du Scripté complet, rapport aux sans parade)
@@ -143,15 +147,32 @@ test('verdict : seuils de chaque ligne, aux bornes (16, 18 graines, 6 000 tics, 
   // (a) le Scripté forcé à 0 perd sur au moins 18 graines
   assert.equal(tient((v, g) => v === 'force0' && g <= 2 ? { ticGagne: 6500 } : {}).a, true);
   assert.equal(tient((v, g) => v === 'force0' && g <= 3 ? { ticGagne: 6500 } : {}).a, false);
-  // (b) le Scripté complet tient F6 avant l'étape 4 sur au moins 16 graines
-  assert.equal(tient((v, g) => v === 'complet' && g <= 4 ? { tenu: 4300 } : {}).b, true);
-  assert.equal(tient((v, g) => v === 'complet' && g <= 5 ? { tenu: -1 } : {}).b, false);
-  assert.equal(tient((v, g) => v === 'complet' && g <= 5 ? { tenu: 4199 } : {}).b, false, 'au tic de l\'étape 4 : trop tard');
-  assert.equal(tient((v, g) => v === 'complet' && g <= 5 ? { tenu: 4000, etape4: null } : {}).b, true, 'sans étape 4 jouée');
-  // (c) aucune cellule du novice privé à 12 cellules ou moins de F6 sur au moins 18 graines
-  assert.equal(tient((v, g) => v === 'prive' && g <= 2 ? { dist: 12 } : {}).c, true);
-  assert.equal(tient((v, g) => v === 'prive' && g <= 3 ? { dist: 12 } : {}).c, false);
-  assert.equal(tient((v, g) => v === 'prive' && g <= 3 ? { dist: 12.2 } : {}).c, true);
+  // (b) refondue par la décision 2 du § 0.8 (seuil de la passe de conception) et la décision 63 du J3 (S8S, critères de
+  // la tâche, (b) « F6 tenu pendant la première lampe ≥ 50 % ») : le Scripté complet tient F6 au moins un tic pendant la
+  // première lampe dans au moins 10 graines sur 20 (50 %). Forme ancienne (décision 28 a du J2, § 4.5) : « le Scripté
+  // complet tient F6 avant l'étape 4 sur au moins 16 graines » — « tenu: 4300 » sur 4 graines tenait, « tenu: -1 » ou
+  // « tenu: 4199 » (au tic de l'étape 4) sur 5 manquait, « tenu: 4000, etape4: null » tenait. Sous S8S l'étape 4 se joue
+  // à la première annonce (1 799) et F6 n'est révélé qu'après : l'ancienne forme ne pouvait plus tenir (contre-t2.md, D1).
+  // Mutations : seuil à 9 (l'essai à 9 sur 20 passe alors) ; seuil à 11 (l'essai à 10 sur 20 manque alors) ; l'ancienne
+  // forme gardée (elle manque sur l'essai de base, où F6 est tenu avant l'étape 4 mais aussi pendant la lampe : voir les
+  // deux dernières lignes).
+  assert.equal(tient((v, g) => v === 'complet' && g <= 10 ? { lampe: 0, lampe1: -1 } : {}).b, true, '10 sur 20 : la borne');
+  assert.equal(tient((v, g) => v === 'complet' && g <= 11 ? { lampe: 0, lampe1: -1 } : {}).b, false, '9 sur 20');
+  assert.equal(tient((v, g) => v === 'complet' ? { tenu: -1, lampe: g <= 10 ? 1 : 0 } : {}).b, true, 'un tic tenu suffit, F6 jamais tenu avant');
+  assert.equal(tient((v, g) => v === 'complet' ? { tenu: 4199, etape4: 1799 } : {}).b, true, 'tenu après l\'étape 4 : l\'ancienne forme manquait');
+  assert.equal(tient((v, g) => v === 'complet' ? { tenu: 2500, etape4: 4199, lampe: 0 } : {}).b, false, 'tenu avant l\'étape 4, jamais pendant la lampe');
+  // l'ancienne forme (b) est publiée sans seuil (detail.b.avantEtape4) ; la ligne neuve porte son seuil (detail.b.seuil)
+  const vb = V.verdictLampe(essai((v, g) => v === 'complet' && g <= 5 ? { tenu: 4199 } : {}));
+  assert.equal(vb.detail.b.avantEtape4, 15); assert.equal(vb.detail.b.tenues, 20); assert.equal(vb.detail.b.seuil, 10);
+  // (c) publiée sans seuil (décision 2 du § 0.8 et décision 63 du J3 : seuils (a) et (b) seuls ; « le novice privé de
+  // Curiosité ne gagne plus La lampe : c'est voulu »). Forme ancienne (décision 28 a du J2) : « aucune cellule du novice
+  // privé à 12 cellules ou moins de F6 sur au moins 18 graines » — « dist: 12 » sur 2 graines tenait, sur 3 manquait,
+  // « dist: 12.2 » tenait. Le compte reste publié (detail.c.tenues, detail.c.distMin), sans seuil ni manque.
+  // Mutation : remettre (c) dans `tient` (l'essai de base garde 20 sur 20 ; ici 17 sur 20 manquerait).
+  const vc = V.verdictLampe(essai((v, g) => v === 'prive' && g <= 3 ? { dist: 12 } : {}));
+  assert.equal(vc.passe, true); assert.equal('c' in vc.tient, false); assert.deepEqual(vc.manques, []);
+  assert.equal(vc.detail.c.tenues, 17); assert.equal(vc.detail.c.distMin, 12); assert.equal('seuil' in vc.detail.c, false);
+  assert.equal(V.verdictLampe(essai((v, g) => v === 'prive' && g <= 3 ? { dist: 12.2 } : {})).detail.c.tenues, 20);
   // J2-15, refondé à la décision 89 (c) : le coût moyen sans parade au moins le double du coût moyen avec la parade, celui-ci
   // au plus 20 % ; au plus 2 graines sans lampe (sans parade). Avant (décision 88 b) : « moyenne dans [8 %, 12 %] » sur la
   // ligne sansParade (« cout: g <= 10 ? 0.06 : 0.1 » tenait, « 0.121 » manquait, cause « bas » à 0,05, « haut » à 0,2)
@@ -181,6 +202,23 @@ test('verdict : seuils de chaque ligne, aux bornes (16, 18 graines, 6 000 tics, 
 test('décision 63 (S8S) : le verdict publie « F6 tenu pendant la première lampe » sur le Scripté complet', () => {
   const v = V.verdictLampe(essai((va, g) => va === 'complet' ? { lampe: g <= 15 ? 30 : 0, lampe1: g <= 15 ? 3700 : -1 } : {}));
   assert.deepEqual(v.detail.f6Lampe, { parties: 20, tenues: 15 });
+});
+
+// Contre-épreuve de T2 (contre-t2.md, D1) : l'outil du lieu, sur la variante livrée (S8S), rend « tenu ». Relevé : les 120
+// parties des graines 1 à 20 (complet, sansParade, ruee, force0, prive, avance5400) jouées au conteneur au code de j3
+// (docs/v2/j3/batteries/t2-corrections/lampe-1-20.jsonl) ; les 100 que le run 48811256206 a jouées y sont égales à la CI
+// (issue, tic, empreinte de fin, F6 révélé, F6 tenu pendant la lampe ; avance5400 n'est pas jouée en CI). Avant la
+// refonte, « passe »: false, manques b (0 sur 20 pour 16) et c (12 sur 20 pour 18), alors que la valeur décidée (b
+// neuve) vaut 20 sur 20. Mutation : l'ancienne (b) ou (c) avec seuil font manquer l'essai.
+test('décision 63 (S8S) : sur les 120 parties relevées de la variante livrée, le verdict de l\'outil tient ; (b) 20 sur 20, (c) publiée à 12 sur 20', () => {
+  const L = readFileSync(new URL('../docs/v2/j3/batteries/t2-corrections/lampe-1-20.jsonl', import.meta.url), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l));
+  assert.equal(L.length, 120);
+  const v = V.verdictLampe(L);
+  assert.equal(v.passe, true, JSON.stringify(v.manques));
+  assert.deepEqual(v.manques, []);
+  assert.equal(v.detail.b.tenues, 20); assert.equal(v.detail.b.seuil, 10); assert.equal(v.detail.b.avantEtape4, 0);
+  assert.equal(v.detail.c.tenues, 12);
+  assert.equal(v.detail.ruee.tenues, 17); assert.equal(v.detail.a.perdues, 20); assert.equal(v.detail.j238.avant6000, 20);
 });
 
 // ---------------------------------------------------------------------------------------------------------- leviers
@@ -271,6 +309,19 @@ test('leviers : (b) qui manque, seule ou avec J2-38 ou (c), là où la hausse m�
   assert.equal(V.prochainEssai(tout).action, 'echec');
   // (a) avec (b) : le levier 2 bis d'abord (inchangé)
   assert.equal(V.prochainEssai([ess({}, ['a', 'b'])]).levier, '2 bis');
+});
+
+// Contre-épreuve de T2 (contre-t2.md, D1) : prochainEssai lit le verdict refondu (décision 2 du § 0.8 et décision 63 du
+// J3), où la ligne (c) n'a plus de seuil et n'est plus dans `tient`, et où (b) est « F6 tenu pendant la première lampe ».
+// Sur un verdict rendu par verdictLampe : tout tient → tenu ; (b) seule manque au premier essai → levier 3 (décision 76,
+// le levier de la ligne (b)) ; un novice privé près de F6 (l'ancienne (c)) ne déclenche plus aucun levier. Mutation :
+// remettre (c) dans `tient` (le dernier cas rend alors un essai du levier 3 au lieu de « tenu »).
+test('leviers : sur un verdict de l\'outil refondu (b neuve, c sans seuil), prochainEssai rend tenu, ou le levier de (b)', () => {
+  const sur = ch => V.prochainEssai([{ donnees: { ...BASE }, verdict: V.verdictLampe(essai(ch)) }]);
+  assert.equal(sur().action, 'tenu');
+  const r = sur((v, g) => v === 'complet' && g <= 11 ? { lampe: 0, lampe1: -1 } : {});
+  assert.equal(r.action, 'essai'); assert.equal(r.levier, '3'); assert.deepEqual(r.donnees, { ...BASE, place: [6, 45] });
+  assert.equal(sur((v) => v === 'prive' ? { dist: 3 } : {}).action, 'tenu', 'le novice privé près de F6 : publié, aucun levier');
 });
 
 test('leviers : J2-15 seule → Vigilance (durée ± 60 tics, au plus 4 pas) ; avec une autre ligne, les leviers de l\'autre', () => {

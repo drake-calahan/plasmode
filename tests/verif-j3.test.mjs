@@ -100,7 +100,11 @@ test('J3-110, décision 58 : le retrait de plafondActeI ne change pas les donné
 test('J3-110, décision 62 (d) : un lieu de l\'acte I changé depuis b63cc08 passe par sa relivraison (J2-38 10 sur 10 au commit joué), sinon il est refusé', () => {
   const plan = lirePlan(JSON.stringify({ lot: 'k1', cases: [{ critere: 'J2-38', lieu: 'lampe', variante: 'scripte', graines: [1, 2] }] }));
   const livraisons = { lampe: { decision: 'décision 63 du J3', commit: 'ccccccc', releves: ['docs/v2/j3/batteries/t2/x.jsonl'], j238: { parties: 10, tenues: 10 } } };
-  const base = { registre: registreReel(), taches: [], existe: () => true, ancetre: () => true, lieuChange: (l, depuis) => depuis === 'b63cc08', livraisons };
+  // (contre-épreuve de T2, contre-t2.md m3 : le compte du registre est recompté sur les lignes du relevé ; le relevé
+  // fabriqué est lu par `lire`, dix parties gagnées avant 6 000. Forme ancienne : les mêmes dépendances sans `lire`, le
+  // relevé n'étant jamais lu)
+  const lire = () => Array.from({ length: 10 }, (_, k) => ({ critere: 'J2-38', lieu: 'lampe', variante: 'scripte', graine: k + 1, gagne: true, ticGagne: 4550 }));
+  const base = { registre: registreReel(), taches: [], existe: () => true, ancetre: () => true, lieuChange: (l, depuis) => depuis === 'b63cc08', livraisons, lire };
   assert.equal(verifierPlan(plan, base).ok, true, JSON.stringify(verifierPlan(plan, base).refus));
   const refus = deps => { const r = verifierPlan(plan, { ...base, ...deps }); assert.equal(r.ok, false); return r.refus.map(x => x.raisons.join(' ; ')).join(' '); };
   assert.match(refus({ livraisons: {} }), /livraison du J2 rouverte/);
@@ -108,6 +112,35 @@ test('J3-110, décision 62 (d) : un lieu de l\'acte I changé depuis b63cc08 pas
   assert.match(refus({ lieuChange: () => true }), /changé depuis la relivraison/);
   assert.match(refus({ existe: () => false }), /absent/);
   assert.match(refus({ ancetre: () => false }), /hors de la tête/);
+});
+
+// Contre-épreuve de T2 (contre-t2.md, m3) : J3-110 croyait le compte `j238` du registre sans relire le relevé. Il le
+// recompte désormais sur les lignes des relevés de la relivraison : critère J2-38, le lieu, graines 1 à 10 une fois
+// chacune, gagnées au tic 6 290 au Détour (décision 87 c du J2), avant 6 000 à Premier contact et à La lampe (la règle de
+// tools/arene-j2.mjs pour J2-38), gagnées à Éveil (seuil « gagnée » du registre) ; les autres lignes sont ignorées.
+// Mutations : croire le registre (les relevés à 9 sur 10 passent) ; accepter une graine en double ou absente ; accepter
+// 6 000 tout juste ; accepter au Détour un autre tic que 6 290.
+test('J3-110, décision 62 (d) : le compte de J2-38 de la relivraison est recompté sur les lignes de ses relevés, non cru du registre', () => {
+  const plan = lirePlan(JSON.stringify({ lot: 'k1', cases: ['eveil', 'detour', 'lampe'].map(lieu => ({ critere: 'J2-38', lieu, variante: 'scripte', graines: [1, 2] })) }));
+  const ligne = (lieu, graine, tic) => ({ critere: 'J2-38', lieu, variante: 'scripte', graine, gagne: tic !== null, ticGagne: tic });
+  const dix = (lieu, tic, change = {}) => Array.from({ length: 10 }, (_, k) => ligne(lieu, k + 1, k + 1 in change ? change[k + 1] : tic));
+  const R = lieu => ({ decision: 'décision 63 du J3', commit: 'ccccccc', releves: [`r-${lieu}.jsonl`], j238: { parties: 10, tenues: 10 } });
+  const bons = { 'r-eveil.jsonl': dix('eveil', 1450), 'r-detour.jsonl': dix('detour', 6290), 'r-lampe.jsonl': dix('lampe', 4550) };
+  const deps = f => ({ registre: registreReel(), taches: [], existe: () => true, ancetre: () => true, lieuChange: (l, depuis) => depuis === 'b63cc08',
+    livraisons: { eveil: R('eveil'), detour: R('detour'), lampe: R('lampe') }, lire: n => f[n] });
+  const ok = verifierPlan(plan, deps(bons));
+  assert.equal(ok.ok, true, JSON.stringify(ok.refus));
+  // d'autres lignes dans le même relevé (un autre lieu, un autre critère, une graine hors de 1 à 10) sont ignorées
+  const melange = { ...bons, 'r-lampe.jsonl': [...bons['r-lampe.jsonl'], ligne('contact', 3, null), { ...ligne('lampe', 4, null), critere: 'J2-41' }, ligne('lampe', 11, null)] };
+  assert.equal(verifierPlan(plan, deps(melange)).ok, true);
+  const refus = (f, lieu) => { const r = verifierPlan(plan, deps({ ...bons, ...f })); assert.equal(r.ok, false); const x = r.refus.find(y => y.lieu === lieu); assert.ok(x, JSON.stringify(r.refus)); return x.raisons.join(' ; '); };
+  assert.match(refus({ 'r-lampe.jsonl': dix('lampe', 4550, { 7: 6000 }) }, 'lampe'), /J2-38 recompté sur les relevés : 9 sur 10/);
+  assert.match(refus({ 'r-lampe.jsonl': dix('lampe', 4550, { 7: null }) }, 'lampe'), /9 sur 10/);
+  assert.match(refus({ 'r-detour.jsonl': dix('detour', 6290, { 3: 6280 }) }, 'detour'), /9 sur 10/);
+  assert.match(refus({ 'r-eveil.jsonl': dix('eveil', 1450, { 2: null }) }, 'eveil'), /9 sur 10/);
+  assert.match(refus({ 'r-lampe.jsonl': dix('lampe', 4550).slice(0, 9) }, 'lampe'), /graines 1 à 10 une fois chacune/);
+  assert.match(refus({ 'r-lampe.jsonl': [...dix('lampe', 4550), ligne('lampe', 5, 4550)] }, 'lampe'), /graines 1 à 10 une fois chacune/);
+  assert.match(refus({ 'r-lampe.jsonl': [] }, 'lampe'), /graines 1 à 10 une fois chacune/);
 });
 
 test('J3-110, décision 62 (d) : sur le dépôt, les quatre lieux de l\'acte I sont relivrés (registre docs/v2/j3/livraisons-acte1.json, relevés présents) et un plan qui les joue passe', () => {
