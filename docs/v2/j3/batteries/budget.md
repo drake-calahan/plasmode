@@ -32,6 +32,8 @@ Deux chiffres, nommés partout :
 | **T2** | | | | | | **1 586** | **1,762** | **1,361** |
 | C1 | — (aucun run) | j3 | — | 0 | travail local seulement, au conteneur (§ 8 de lot-c1.md) : ≈ 2,1 heures-cœur sous charge, estimées des durées des commandes × processus, non comptées au plafond des runs | 0 | 0 | — |
 | **C1** | | | | | | **0** | **0** | — |
+| T3 | — (aucun run) | j3 | — | 0 | travail local seulement, au conteneur (§ 6 de lot-t3.md) : ≈ 1,5 heure-cœur sous charge, estimée des durées des commandes × processus (dont la suite complète, 1 015 s × 2), non comptée au plafond des runs | 0 | 0 | — |
+| **T3** | | | | | | **0** | **0** | — |
 
 ## Runs d'essais du J3 avant K1, relevés pour le compte commun
 
@@ -46,7 +48,7 @@ s'applique au total, essais et batteries ensemble »).
 | essais/acte1-b | 48745871078, 48745999287, 48748117401, 48749765544 | 103 | 8 356 | 9,28 |
 | essais/p0-plafond | 48742648751 (Vérification, avant que verification.yml n'ignore essais/**) | 1 | 821 | 0,91 |
 
-## Cumul au 11/12/2026 (après T2 ; C1 n'a lancé aucun run)
+## Cumul au 11/12/2026 (après T2 ; C1 et T3 n'ont lancé aucun run)
 
 | | Heures-cœur |
 |---|---|
