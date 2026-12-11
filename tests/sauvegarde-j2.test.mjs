@@ -288,12 +288,15 @@ test('J2-46 : Premier contact, journal j2-contact-g1, sauvegardes aux tics 2 700
   }
 });
 
-test('J2-46 : l\'état creux est de version 3 et garde monde.travail.sK tel quel ; l\'empreinte ne le lit pas', () => {
-  assert.equal(VERSION_CREUX, 3);
+// Refondu au lot C1 du jalon 3 (J3-02 : les champs de l'acte II entrent dans l'état creux, version 4 ; les versions 1 à 3 se
+// relisent) ; la forme d'avant : « l'état creux est de version 3 … assert.equal(VERSION_CREUX, 3) … getUint32(4, true), 3,
+// 'versionEtat 3 à l'en-tête' ». La propriété éprouvée (sK gardé tel quel, l'empreinte ne le lit pas) est inchangée.
+test('J2-46 : l\'état creux est de version 4 (3 avant l\'acte II) et garde monde.travail.sK tel quel ; l\'empreinte ne le lit pas', () => {
+  assert.equal(VERSION_CREUX, 4);
   const d = premierContact(), P = creerPartie(LIEUX.contact, { graine: d.graine, journal: d.journal });
   avancerPartie(P, 2700, { auDela: true });
   const tampon = new ArrayBuffer(tailleEtat(P)), n = copierEtat(P, tampon);
-  assert.equal(new DataView(tampon).getUint32(4, true), 3, 'versionEtat 3 à l\'en-tête');
+  assert.equal(new DataView(tampon).getUint32(4, true), 4, 'versionEtat 4 à l\'en-tête');
   const R = restaurerPartie(LIEUX.contact, tampon.slice(0, n), { queue: d.journal.filter(e => e.tic >= 2700) });
   const a = mondeDe(P).travail.sK, b = mondeDe(R).travail.sK;
   assert.equal(b.length, a.length);

@@ -281,6 +281,10 @@ const EXCLUS = [
   // compteurs des types de structures du J2 (la Veine en déclin, lot 0b du J2, tâche 2) : la scène n'en confirme aucune ;
   // tests/structures-suivi.test.mjs les voit changer (J2-20 c)
   ['organismes[].structJ2', 'notion d\'après : compteurs des types de structures du J2'],
+  // les champs de l'acte II (cahier du jalon 3, partie 1 § 5.2 ; lot C1, J3-02) : le type de tissu et l'écart de mt ne
+  // changent que par un type posé (le changement de type payé au chantier est J3-03) ; la scène, à K = 1, n'en pose aucun.
+  // tests/tissu-types.test.mjs les voit changer (lot C1 : liste étendue de ces deux champs neufs, rien d'autre)
+  ['champs.typeTissu', 'notion d\'après : type de tissu de l\'acte II'], ['champs.mtEcart[0]', 'notion d\'après : matière de tissu de l\'acte II'],
 ];
 const exclu = chemin => {
   // le drapeau sansTache d'un gisement : poserGisement (une règle du J1) en pose un par gisement, il est donc exigé

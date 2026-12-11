@@ -129,9 +129,11 @@ test('restaurerPartie : un état de versionEtat 1 (J1, Éveil) se relit ; les ch
   assert.equal(empreintePartie(Q), enregistre[1], 'tic 1 200 : la partie rejouée a l\'empreinte enregistrée de la minute 2');
   // et l'état du J2 se réécrit puis se relit (versionEtat 3). Refondu à la décision 91 a (sK gardé, l'état creux passe à
   // la version 3) ; la forme d'avant : « (versionEtat 2) … assert.equal(new DataView(tampon).getUint32(4, true), 2,
-  // 'versionEtat 2') ».
+  // 'versionEtat 2') ». Refondu au lot C1 du jalon 3 (J3-02 : les champs de l'acte II, typeTissu et mtEcart, entrent dans
+  // l'état creux, qui passe à la version 4) ; la forme d'avant : « assert.equal(new DataView(tampon).getUint32(4, true), 3,
+  // 'versionEtat 3') ».
   const tampon = new ArrayBuffer(tailleEtat(P)), nb = copierEtat(P, tampon);
-  assert.equal(new DataView(tampon).getUint32(4, true), 3, 'versionEtat 3');
+  assert.equal(new DataView(tampon).getUint32(4, true), 4, 'versionEtat 4');
   const R = restaurerPartie(eveil(), tampon.slice(0, nb));
   assert.equal(empreintePartie(R), empreintePartie(P));
 });

@@ -558,8 +558,11 @@ test('souches (J2, § 3.11) : chaque souche rend sa valeur neutre, et les points
   const A = monde.appels;
   assert.ok(Object.isFrozen(A), 'monde.appels est gelé après installerRegles');
   // (décision 88 a : facteurAbsorption, transport.js ; avant, la liste n'avait pas ce point d'appel)
+  // (lot C1 du jalon 3, J3-01 : tauxPerte, la perte de la cellule, tissu.js ; la forme d'avant : la même liste sans
+  // 'tauxPerte')
   assert.deepEqual(Object.keys(A).sort(), ['arbitrageNaissance', 'bordFige', 'bornesVeines', 'demandeContact', 'departOnde', 'facteurAbsorption',
-    'facteurEntretien', 'fonteRendre', 'masqueDescente', 'naissancePermise', 'parametresCellule', 'pointsPointe', 'solDe', 'versementPoussee'].sort());
+    'facteurEntretien', 'fonteRendre', 'masqueDescente', 'naissancePermise', 'parametresCellule', 'pointsPointe', 'solDe', 'tauxPerte', 'versementPoussee'].sort());
+  assert.equal(A.tauxPerte(monde, 1, 0, 0.0174), 0.0174, 'tauxPerte neutre : la perte de l\'organisme');
   assert.equal(A.facteurAbsorption(monde, 0), 1, 'facteurAbsorption neutre : 1');
   assert.equal(A.bordFige, null);
   assert.equal(A.naissancePermise(monde, 1, 0), true);
