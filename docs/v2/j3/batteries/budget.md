@@ -30,6 +30,8 @@ Deux chiffres, nommés partout :
 | **T1** | | | | | | **58** | **0,064** | — |
 | T2 | 48811256206 | essais/t2-2026-12-11 | Essais | 21 (plan et 20 essais) | ≈ 1 070 parties (J2-38 graines 1 à 10 des quatre lieux ; La lampe, 5 variantes × 100 graines ; expert à La lampe avant et après toucher, 2 × 100 ; R1 au Détour, 2 × 100 ; J2-26 à La lampe, rayons 16 et 20, 2 × 60 ; 10 campagnes), visée sous 2 heures-cœur | 1 586 | 1,762 | 1,361 (resume.txt des essais) |
 | **T2** | | | | | | **1 586** | **1,762** | **1,361** |
+| C1 | — (aucun run) | j3 | — | 0 | travail local seulement, au conteneur (§ 8 de lot-c1.md) : ≈ 2,1 heures-cœur sous charge, estimées des durées des commandes × processus, non comptées au plafond des runs | 0 | 0 | — |
+| **C1** | | | | | | **0** | **0** | — |
 
 ## Runs d'essais du J3 avant K1, relevés pour le compte commun
 
@@ -44,7 +46,7 @@ s'applique au total, essais et batteries ensemble »).
 | essais/acte1-b | 48745871078, 48745999287, 48748117401, 48749765544 | 103 | 8 356 | 9,28 |
 | essais/p0-plafond | 48742648751 (Vérification, avant que verification.yml n'ignore essais/**) | 1 | 821 | 0,91 |
 
-## Cumul au 11/12/2026 (après T2)
+## Cumul au 11/12/2026 (après T2 ; C1 n'a lancé aucun run)
 
 | | Heures-cœur |
 |---|---|
