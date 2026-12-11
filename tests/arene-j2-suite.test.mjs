@@ -81,6 +81,17 @@ test('duelMiroir : dispositions permutée (l\'organisme 1 part à l\'est) et tou
   assert.throws(() => creerPartie({ scene: 'duelMiroir', disposition: 'oblique' }, { graine: 1 }), RangeError);
 });
 
+// Décision 91 (b) : J2-03 se mesure avec la même souche aux deux organismes (option souche2 de duelMiroir ; défaut 3,
+// décision 52). Deux organismes de même souche ne se touchent pas (ni contact, ni Morsure, ni merci) : la partie est une
+// course, jugée comme le duel. Variantes de l'arène : permuteeMeme, tourneeMeme.
+test('décision 91 (b), J2-03 : duelMiroir, option souche2 (l\'organisme 2 prend la souche de l\'organisme 1) ; l\'arène joue les deux batteries avec la même souche (permuteeMeme, tourneeMeme)', () => {
+  const souches = P => [1, 2].map(o => mondeDe(P).organismes[o].etatJ2.souche);
+  assert.deepEqual(souches(creerPartie({ scene: 'duelMiroir' }, { graine: 1 })), [1, 3]);
+  assert.deepEqual(souches(creerPartie({ scene: 'duelMiroir', disposition: 'permutee', souche2: 1 }, { graine: 1 })), [1, 1]);
+  assert.throws(() => creerPartie({ scene: 'duelMiroir', souche2: 2 }, { graine: 1 }), RangeError);
+  assert.deepEqual(S.CRITERES_SUITE['J2-03'].variantes('duel'), ['permutee', 'tournee', 'permuteeMeme', 'tourneeMeme']);
+});
+
 test('arène J2, suite : une graine de chaque critère, lieu et variante, en partie courte, écrit sa ligne au format du § 2.1 ; agregerSuite rend chaque verdict', async () => {
   const toutes = [];
   for (const [critere, C] of Object.entries(S.CRITERES_SUITE)) {
