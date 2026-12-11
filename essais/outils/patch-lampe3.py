@@ -15,6 +15,9 @@
 #   SUCC=1    succession (piste 89 g) : quand aucun cœur non provisoire ne reste, le premier cœur provisoire devient cœur
 #             (provisoire = 0) au lieu de la défaite « plus de cœur ».
 #   APRES=t   l'objectif tenir se gagne à partir du tic t (4 320 par défaut).
+#   EXPL=r    F6 ne se révèle qu'aux exploratrices : la révélation des cellules nées ne l'annonce plus ; à chaque tic, une
+#             cellule exploratrice du joueur (élue, Curiosité non nulle : gExploratrice > 0) à r cellules au plus du centre de F6 l'annonce (gisementRevele).
+#   OBJF6=1   l'objectif tenir de La lampe (celui qui porte « apres ») ne se gagne que si F6 a été tenu avant « apres ».
 #   LDUREE=t  durée de la lampe (720 par défaut) : lampe.json (l'objectif « apres » suit : 3 600 + t, sauf APRES) et la
 #             base de tools/verif-lampe.mjs.
 import os, sys, json
@@ -68,6 +71,21 @@ if E('FAM'):
     sub(o, "  if (O.forme === 1 && O.sansIntervention !== 1) {\n    for (let r = 0; r < An.length; r++) { const a = An[r]; if (a.genre === 2 && a.etat === 1 && tic > a.tEffet && tic <= a.fin) brulerDisque(monde, O, org, a); }",
            "  O.famOn = 0;\n  if (O.forme === 1 && O.sansIntervention !== 1) {\n    for (let r = 0; r < An.length; r++) { const a = An[r]; if (a.genre === 2 && a.etat === 1 && tic > a.tEffet && tic <= a.fin) { brulerDisque(monde, O, org, a); O.famOn = 1; O.famX = a.cx; O.famY = a.cy; } }")
 
+if E('EXPL'):
+    fx, fy = (G6['x'], G6['y'])
+    sol = d + '/logique/sol.js'; t = open(sol).read()
+    a = "ng += (g !== 0) & ((rp[g] & bit) === 0);"
+    if t.count(a) != 2: raise SystemExit('patch EXPL : révélation introuvable')
+    open(sol, 'w').write(t.replace(a, "ng += (g !== 0) & (g !== 7) & ((rp[g] & bit) === 0);"))
+    sub(o, "  // relevé du sol (tous nutriments) de chaque cellule du joueur\n",
+           "  { const rp = monde.etat.gisementsReveles, bit = 1 << (org.id - 1);\n"
+           "    if (rp.length > 7 && (rp[7] & bit) === 0 && org.P.gExploratrice > 0) for (let a = 0; a < org.n; a++) { const i = org.liste[a]; if (monde.elu[i] === 0) continue; const dx = i %% monde.L - %d, dy = ((i / monde.L) | 0) - %d; if (dx * dx + dy * dy <= %d) { rp[7] |= bit; publier(monde, 'gisementRevele', { gisement: 7, org: org.id }); break; } } }\n"
+           "  // relevé du sol (tous nutriments) de chaque cellule du joueur\n" % (fx, fy, int(E('EXPL')) ** 2))
+if E('OBJF6') == '1':
+    sub(d + '/logique/lieux/objectifs.js', "    const tenu = monde.travail.lieuTenu[o.gisement + 1] !== 0;\n    if (tenu && (o.apres",
+        "    if (o.apres !== undefined && monde.travail.lieuTenu[7] !== 0 && tic < o.apres) monde.travail.f6vu = 1;\n"
+        "    const tenu = monde.travail.lieuTenu[o.gisement + 1] !== 0 && (o.apres === undefined || monde.travail.f6vu === 1);\n    if (tenu && (o.apres")
+
 p = d + '/interface/automates/politique-lampe.js'
 if E('SF6') or E('SCUR'):
     sub(p, "depart: null, disque: null, attente: null, audela: null, eteinte: false,",
@@ -109,4 +127,4 @@ if E('SUCC') == '1':
     sub(d + '/logique/lieux/regle.js', "  if (coeur === 0) { perdre(monde, L, 'plusDeCoeur'); return; }",
         "  if (coeur === 0) for (let h = 0; h < cs.length; h++) if (cs[h].provisoire === 1) { cs[h].provisoire = 0; coeur = 1; break; }\n"
         "  if (coeur === 0) { perdre(monde, L, 'plusDeCoeur'); return; }")
-print('patchs :', ' '.join(k + '=' + E(k) for k in ['F6P', 'F6Q', 'F6R', 'FAM', 'KL', 'FAMX', 'SF6', 'SCUR', 'SUCC', 'APRES', 'LDUREE'] if E(k)) or 'aucun')
+print('patchs :', ' '.join(k + '=' + E(k) for k in ['F6P', 'F6Q', 'F6R', 'FAM', 'KL', 'FAMX', 'SF6', 'SCUR', 'SUCC', 'APRES', 'LDUREE', 'EXPL', 'OBJF6'] if E(k)) or 'aucun')

@@ -33,7 +33,7 @@ jobs:
           node-version: 22
       - run: mkdir -p out && (bash essais/jobs/${{ matrix.id }}.sh > out/journal.log 2>&1; echo "code $?" >> out/journal.log)
       - if: always()
-        run: '[ -f out/resume.txt ] && sed "s|^|@@ |" out/resume.txt; tail -5 out/journal.log; tail -3 out/l-*.log'
+        run: '[ -f out/resume.txt ] && sed "s|^|@@ |" out/resume.txt; tail -n 5 out/journal.log; tail -n 3 out/l-*.log || true'
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.id }}
