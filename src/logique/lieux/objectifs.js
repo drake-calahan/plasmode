@@ -397,6 +397,10 @@ function avancementDuel(monde, o, ajoutO, ajoutAutres) {
  * drapeaux E et C de la brèche (rivale). Les cellules des autres organismes ne bloquent que là où o les voit.
  * `prises` (décision 75 b) : pour une Morsure sur la rivale, les cellules qu'elle prendrait sur l'horizon (n en baisse).
  * Le siège (décision 86 b) : C à 1 (posé ou prévu) et la rivale assiégée à ses yeux (cellules révélées seules), m compte 6.
+ * Décision 91 (b), Choix : `rendre` ôte la branche aval (brancheRendre, rendre.js) dès maintenant — relie : le gisement
+ * est-il tenu sans elle ; ouvrage : les pôles reliés dont aucune cellule de o hors de la branche ne reste sont perdus ;
+ * tenir : la distance se prend depuis les cellules hors de la branche. `regler` le cran à l'Ouvrage : la Fragilité suit la
+ * part des Ponts du cran (partPonts), la Longueur sa longueur des veines (longueurCran), estimateurs des rivales (§ 3.10.8).
  */
 export function estimerAvancement(lieu, etat, commande, H, prises = 0) {
   if (etat === null || etat === undefined) return 0;   // (sans monde : la valeur neutre, frontiere.test.mjs)
