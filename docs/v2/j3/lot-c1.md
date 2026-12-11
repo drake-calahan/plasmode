@@ -212,6 +212,8 @@ Le résultat du dernier `npm test`, de `npm run verifier` et de `verif-j3 --tach
 Dans l'ordre du cahier, l'essai d'abord pour chaque règle. J3-19 (champs 36 à 38) reste au lot C2 (décision 70 c). Avec
 J3-03 et J3-04 tenus par leurs essais, **le lot C1 est fini** (J3-01 à J3-04), sous les deux réserves du § 10.6 : la
 lecture du point 1 de J3-04 (la demande au tic près, le type après le paiement) et les mesures de la décision 11.
+*Corrigé après la contre-épreuve (§ 11.4) : J3-04 n'est pas atteint ; son point 1 va au directeur, et le lot C1 n'est
+pas fini avant la décision.*
 
 ### 10.1 Commits
 
@@ -351,3 +353,140 @@ Relevées par `grep -n "Divergence\|D-[0-9]" SPEC.md` (§ [P1 § 7]) et les comm
   3b74829), déjà là avant C1b. En attente : P0-2 et C1-4, C1-5 (la contre-épreuve de cette seconde partie). Le hash de la
   contre-épreuve de T4 (120f7ac) est reporté au registre.
 - Copie jetable des mutations : /home/user/c1b-essai (worktree détaché), sans effet sur j3.
+
+## 11. Corrections après contre-épreuve (contre-c1b.md)
+
+La contre-épreuve de C1b (docs/v2/j3/contre-c1b.md, commit 4d63916) a renvoyé la tâche : deux majeurs (D1, D2) et sept
+mineurs (m1 à m7). Chaque reproduction a été rejouée ici, sur 4d63916, avec les sondes de la contre-épreuve (dossier cc1b
+du scratchpad : sondes.mjs, sonde-e.mjs, sonde-f.mjs) et ses mutations, reposées une à une dans une copie jetable
+(`git worktree add --detach /home/user/c1b-corr-jet`, remise au propre après chacune). Toutes les durées sont prises
+**sous charge** (4 cœurs partagés, `nice -n 19`). Aucun run de CI n'a été lancé.
+
+**Aucun code n'a changé.** D2, m1, m2 et m3 sont des essais manquants : le code est juste, et chaque mutation que la
+contre-épreuve a vue survivre est désormais prise par un essai neuf. D1 est une erreur du rapport : J3-04 n'est pas
+atteint, il va au directeur. m4 à m6 attendent une décision. m7 est un écart de méthode, qui reste inscrit.
+
+### 11.1 Commits
+
+| Commit | Contenu |
+|---|---|
+| 2239e9d | essais seuls : l'essai des points 1 et 2 de J3-04 refondu (forme d'avant citée) et deux essais ajoutés (tests/tissus-passifs.test.mjs) ; deux essais ajoutés (tests/changement-type.test.mjs). Vus en échec sous les mutations qu'ils gardent (§ 11.3), verts sur le code |
+| (ce commit) | ce rapport, § 10 (renvoi au § 11) et le registre des tâches (ligne de C1-4, C1-5, et hash de la contre-épreuve reporté) |
+
+### 11.2 Reproductions rejouées, sur 4d63916
+
+| Défaut | Commande | Résultat |
+|---|---|---|
+| D1 | `nice -n 19 node sondes.mjs /home/user/plasmode-j3 a` | e = 1 : Q = 1, demande au tic 179, type au tic 308, 6 cuirasses sur 6 ; e = 2, 3, 5 : Q = 0,2167 ; 0,26 ; 0,26 ; 0,26 ; 0,26 ; 0,2167, aucune demande, 0 sur 6. Reproduit |
+| D2 | `node sonde-e.mjs <dépôt>`, propre puis sous `oubliStress` | propre : `69:6 310:2 699:0 709:6`, stress final 0 ; muté : `69:6 310:2 699:0 980:2 989:0 1115:2 1119:0 … 1761:2 1769:0`, stress final 400. Reproduit |
+| D2, m1, m2, m3, m4 | les essais de 4d63916 (changement-type, tissus-passifs, tissu-types) sous chaque mutation | `signe`, `oubliStress`, `oubliSans`, `oubliGrenierT`, `seuilQ02` : 32 sur 32 chacune. Reproduit |
+| m5 | `node sonde-f.mjs /home/user/plasmode-j3` | `69:6 311:2 499:0 509:6` : la rivale tuée au tic 200, la demande du tic 179 est payée au tic 311, sans contact. Reproduit |
+| m6 | `grep -rn typeEnAttente src/logique` | la fonction seule (tissu.js l. 91) ; aucun événement de code 38. Reproduit |
+| m7 | `git log --oneline 6947dd6..6504be4` | d72a641 (code) puis 6504be4 (essai). Reproduit |
+
+### 11.3 D2, m1, m2, m3 : les essais neufs (2239e9d)
+
+- **D2 (majeur).** L'essai « J3-04, points 1 et 2 » est **refondu** : sa forme d'avant (6947dd6) s'arrêtait au premier
+  retour ; il joue désormais 400 tics de plus après le retour et vérifie, à chaque tic, que `stress` vaut 0, qu'aucune
+  demande de cuirasse n'est posée et que le front ne redevient pas cuirasse. Il ne vérifie pas que le front « reste
+  ordinaire » : dans ce petit corps nourri, les veines passent D = 25 et le front devient gaine au passage suivant
+  (`699:0 709:6` sur le code propre), ce qui est la règle de la gaine (§ 10.6, point 5).
+- **m1.** Essai ajouté, « J3-04, point 2 : un contact coupé puis repris avant 300 tics ne fait pas revenir la
+  cuirasse » : le front devenu cuirasse, le contact est coupé 150 tics, repris 200 tics, coupé de nouveau 200 tics.
+  sansContact vaut 150, puis 0 au contact repris (stress 200), puis 200 ; la cuirasse reste à chaque tic. Le contact est
+  coupé en donnant à la rivale la souche du front (contact.js ne compte que les voisines d'une autre souche), puis rendu
+  avec la sienne : la matière ne bouge pas.
+- **m2.** Essai ajouté, « J3-04, point 3 : un usage sous use0 interrompu par un passage au-dessus repart de 0 » : usage
+  tenu à 0,02 pendant 400 tics (grenierT = 400 au tic 400), puis à 0,07 pendant 10 tics (entre use0 et useH : ni grenier
+  ni retour ; grenierT = 0 au tic 410), puis à 0,02 : le grenier vient au passage du tic 1009, non à celui du tic 609.
+- **m3.** Deux essais ajoutés à tests/changement-type.test.mjs, un pour chaque signe de l'écart : sous l'allèle S 1,8
+  (mtEcart[S] = −0,3·m), la bande nourrie qui demande l'organe tire le S manquant et le devient (mt = [1,8 ; 0,5]·m) ;
+  une cuirasse (mtEcart[P] = m) qui demande l'organe n'a aucun manque, la demande est servie au tic même (mt[P] = 0,5·m)
+  et le chantier de P est celui de la même bande sans demande. Sonde (scratchpad, c1b-corr/sonde-m3.mjs) : propre,
+  organes aux tics 134 à 142 sous l'allèle et chantier[P] = 0 ; sous `signe`, aucun organe en 900 tics et chantier[P] ≈
+  0,0101 par cellule.
+
+Mutations (muts.sh du scratchpad, c1b-corr : les trois fichiers changement-type, tissus-passifs et tissu-types, 36 essais,
+`--test-concurrency=2`), une à la fois sur la copie jetable, avec les essais de 2239e9d :
+
+| Mutation | Avant (essais de 4d63916) | Après (essais de 2239e9d) |
+|---|---|---|
+| aucune | 32 sur 32 | 36 sur 36 |
+| `signe` : `+ e` au lieu de `− e` dans `manqueType` | survit | **prise**, 2 échecs (les deux essais de m3 ; « le premier organe vient du chantier … (tic −1) ») |
+| `oubliStress` : stress non remis à 0 sans contact | survit | **prise**, 2 échecs (points 1 et 2 : « tic 611 : stress revenu à 0 hors contact » ; et l'essai de m1) |
+| `oubliSans` : sansContact non remis à 0 au contact | survit | **prise**, 1 échec (l'essai de m1 : « sansContact remis à 0 au contact repris ») |
+| `oubliGrenierT` : grenierT non remis à 0 quand l'usage repasse use0 | survit | **prise**, 1 échec (l'essai de m2 : « remis à 0 au passage du tic 409 ») |
+| `ordre` : compterContacts avant le calcul de cK | prise | prise, 2 échecs |
+| `seuilQ02` : seuil de Q à 0,2 | survit | survit (m4, § 11.5) |
+
+### 11.4 D1 (majeur) : J3-04 n'est pas atteint ; au directeur
+
+Le § 10 disait J3-04 tenu (« le lot C1 est fini … sous deux réserves ») : c'est faux dans la lettre du critère.
+Le critère exige « 6 sur 6, au tic près pour les points 1 à 3 », et son point 1 dit qu'« un front de 6 cellules en
+contact avec une rivale immobile (scène `sceneContact`, à K = 2) devient cuirasse au premier passage 1/s qui suit 180
+tics de contact, et pas avant » (cahier, J3-04). Deux faits le contredisent :
+
+1. au tic près, c'est la **demande** qui tombe au passage du tic 179 ; le **type** vient au paiement de 1 P par unité au
+   chantier (§ 2.3, J3-03), au tic 308 dans la sonde de la contre-épreuve et au tic 310 dans la scène de l'essai ;
+2. la géométrie que nomme le cahier (un front adossé à un corps épais, comme dans `sceneContact`) ne donne **aucune**
+   cuirasse sous la décision 11 (Q ≥ 0,5, adoptée au § 0.8) : Q y vaut 0,26 (0,2167 aux bouts). L'essai ne passe que
+   parce que sa scène est un corps d'une seule colonne (Q = 1).
+
+**État de J3-04 : au directeur** (point 1), points 2 à 6 tenus par leurs essais. Le lot C1 n'est donc pas fini : J3-04
+attend la décision ci-dessous. Le registre des critères (criteres.json) garde J3-04 « a faire », comme J3-01 à J3-03
+(aucun lot ne l'a encore tenu à jour).
+
+**Mesure pour la décision** (copie jetable, mutation `seuilQ02`, sondes.mjs a, sous charge) : à seuil 0,2, les fronts
+adossés (e = 2, 3, 5) posent la demande au tic 179 et deviennent cuirasse aux tics 305, 302 et 300, 6 sur 6 ; le front
+d'une colonne reste à 179 et 308 ; les 36 essais des trois fichiers passent (une cellule seule a Q = 0 à tout seuil : le
+point 5 tient).
+
+**Proposition au directeur** (à trancher ensemble, car la décision 11 et le point 1 se contredisent tels qu'écrits) :
+
+- (a) lecture du point 1 : « au tic près » sur la demande (le passage qui suit 180 tics de contact, et pas avant), le
+  type venant au paiement (la règle de J3-03 : tout type payé au chantier) ; l'autre voie, la cuirasse payée sur la
+  réserve au passage, est une règle neuve ;
+- (b) décision 11 : seuil Q ≥ 0,2 (tout front droit ou en coin bascule, une cellule seule jamais), ou garder 0,5 et
+  retirer `sceneContact` du point 1 (la cuirasse resterait aux corps d'une cellule d'épaisseur) ;
+- après la décision : l'essai du point 1 refondu sur la lecture décidée (forme d'avant citée), avec un front adossé de
+  deux colonnes parmi les scènes ; c'est aussi la scène qui bornera le seuil (m4).
+
+Je n'ai pas écrit l'essai du front adossé maintenant : sous la décision 11 en vigueur, il devrait affirmer qu'un front
+adossé ne devient jamais cuirasse, c'est-à-dire figer l'un des deux côtés d'une contradiction que le cahier n'a pas
+tranchée (§ 6.2 de la partie 1 : une règle neuve ou un seuil de tissu passif changé va d'abord au directeur).
+
+### 11.5 Mineurs qui attendent une décision, et écart inscrit
+
+- **m4 (seuil de Q à 0,2 qui survit).** Non corrigé, en attente de la décision 11 reprise (§ 11.4, b) : la scène du front
+  adossé (Q de 0,2167 à 0,26) est prête dans la sonde, et l'essai refondu du point 1 bornera le seuil des deux côtés.
+- **m5 (une demande de cuirasse posée n'est jamais retirée).** Au directeur. C'est la conséquence du Choix « une demande
+  en cours n'est jamais remplacée » (§ 10.6, point 7), que le § 10 ne disait pas : la rivale tuée au tic 200, après la
+  demande du tic 179, le front devient cuirasse au tic 311 sans aucun contact, puis revient au tic 499 (sonde-f.mjs).
+  Avec le blocage du périssable (§ 10.6, point 1), une demande pendante tire sans fin du P vers un chantier où il périt
+  (contre-c1b.md, m5 ; non remesuré ici).
+  *Proposition* : au passage, une demande posée par un tissu passif est retirée (typeCible remis à 255) quand la
+  condition d'entrée de ce tissu n'est plus remplie (q < 1) ; le P déjà au chantier y reste (il sert la croissance) ;
+  une demande de vocation (partie 3) n'est jamais retirée par ce passage. Règle neuve : non écrite avant la décision.
+- **m6 (l'événement `typeEnAttente`, code 38, après 20 pouls d'attente, § 2.3).** Au directeur, avec J3-19 au lot C2
+  (décision 70 c) : il demande un champ d'attente par cellule (le tic de la demande, ou un compteur de pouls) que le § 5.2
+  ne déclare pas. *Proposition* : un compteur Uint16 `attenteType` par cellule, remis à 0 quand la demande est servie ou
+  retirée, qui publie l'événement 38 (a1 = cellule, a2 = type visé) une fois, au passage du 21e pouls ; écrit au lot C2
+  avec les champs 36 à 38.
+- **m7 (l'essai de 6504be4 commis après son code d72a641).** Écart de méthode, gardé inscrit (§ 10.1) : l'essai a été vu
+  échouer sur sa mutation (« cR sans le facteur du grenier »), par l'auteur et par la contre-épreuve, mais il vient après
+  le code. verif-j3 ne le relève pas, car la tâche avait déjà un commit d'essais seul avant son premier commit de code.
+  Les essais de ces corrections (2239e9d) viennent seuls, sans code après eux.
+
+### 11.6 Vérifications finales (à 2239e9d)
+
+- `nice -n 19 npm test` : `# tests 1600`, `# pass 1594`, `# fail 6` (13 min 10 s sous charge, 37 min de temps
+  processeur ; quatre essais de plus qu'au § 10.7). Les six sont la dette nommée : 342 et 343 (coupe de tronc contournée,
+  vraie boucle), 440 (exploration clairsemée), 442 et 443 (les deux famines du tiers lointain), 1510 (« trésor : à deux
+  nutriments … base de non-régression prise à 05807ab »). Aucun essai d'allocation R2 n'a échoué.
+- `nice -n 19 npm run verifier` : « vérification : 189 fichiers, syntaxe correcte », code 0.
+- `nice -n 19 node tools/verif-j3.mjs --taches`, avec le registre de ce commit : rouge (`"ok": false`), une seule
+  violation, la « contre-épreuve tardive » de T2 (7ece9fa après 3b74829), antérieure à C1b ; aucun « commit hors tâche » :
+  2239e9d est dans l'intervalle de C1-4, C1-5 (dernier commit porté au registre) ; en attente : P0-2, et C1-4, C1-5
+  (contre-épreuve « non tenu » : la seconde contre-épreuve est à faire avant la tâche suivante, décision 70 f) ;
+  excusée : 09a7fe2 (décision 69 f).
+- Copie jetable des mutations : /home/user/c1b-corr-jet (worktree détaché), sans effet sur j3, retirée à la fin.
