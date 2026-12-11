@@ -291,3 +291,13 @@ ligne J2-03 de la table de la nuit 3) et dans ce rapport (section J2-03, table d
 - *Les crans qui font des boucles* : c'est le majeur 1, ci-dessus.
 - *Essais de correction de `rendre`, non vérifiables* : les scripts restent non commis (copie jetable, limite déjà
   déclarée) ; la correction sans effet est rejouée et expliquée au mineur 3.
+
+### Vérifications après corrections
+
+- `nice -n 19 npm test` à b9c8ec7 : **1 459 essais, 1 453 passent, 6 échouent**, tous de la dette nommée (coupe de tronc
+  contournée, vraie boucle, exploration clairsemée, les deux famines du tiers lointain, « trésor : à deux nutriments …
+  base de non-régression prise à 05807ab ») ; 707 s sous charge. Le R2 « aucun compilateur » n'est pas paru.
+- Rejoués seuls (`node --test --test-name-pattern=… tests/coupe.test.mjs tests/emergence.test.mjs tests/tresor.test.mjs`) :
+  les mêmes 6 échouent, aucun autre ; 52 s sous charge.
+- `nice -n 19 npm run verifier` : « documents : 6 actes, un épilogue, 23 lieux, tableau des actes à jour ; vérification :
+  182 fichiers, syntaxe correcte ».
