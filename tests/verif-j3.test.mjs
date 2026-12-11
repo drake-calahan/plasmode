@@ -80,8 +80,40 @@ test('J3-110, décision 58 : le retrait de plafondActeI ne change pas les donné
   assert.equal(donneesLieuChangent(avant, avant.replace('"refLieu": 2000, ', '')), true, 'une autre clé retirée');
   assert.equal(donneesLieuChangent(avant, avant.replace('"plafondActeI": 15', '"plafondActeI": 60')), true, 'la clé gardée avec une autre valeur');
   assert.equal(donneesLieuChangent(avant, avant.replace('"largeur": 114,', '"largeur": 114, "neuve": 1,')), true, 'une clé ajoutée');
-  // sur les vrais lieux de l'acte I, à la tête : rien n'a changé depuis b63cc08 hors de la clé retirée
-  for (const l of ['eveil', 'detour', 'contact', 'lampe']) assert.equal(verif.lieuAChange(l, 'b63cc08'), false, l);
+  // sur les vrais lieux de l'acte I, à la tête : la décision 63 du J3 (tâche T2) change leurs données — succession: true
+  // dans les quatre, F6 et l'objectif de La lampe — et leur livraison se rejoue (décision 62 d ; essai suivant). Refondu
+  // par la décision 63. Ancienne forme : « rien n'a changé depuis b63cc08 hors de la clé retirée », lieuAChange(l,
+  // 'b63cc08') faux pour les quatre.
+  for (const l of ['eveil', 'detour', 'contact', 'lampe']) assert.equal(verif.lieuAChange(l, 'b63cc08'), true, l);
+});
+
+// Décision 62 (d) du J3 : les lieux de l'acte I sont livrés par la décision 93 du J2 tant que leurs données ne changent
+// pas ; la tâche qui les change rejoue leur vérification de livraison (le troisième contrôle du J2 : J2-38, Scripté,
+// graines 1 à 10, gagnées 10 sur 10, au tic 6 290 au Détour, avant 6 000 ailleurs). Le registre des relivraisons
+// (docs/v2/j3/livraisons-acte1.json) porte, par lieu, la décision, le commit joué, les relevés et le compte de J2-38 ; un
+// lieu de l'acte I dont les données ont changé depuis b63cc08 passe s'il y est, relevés présents, commit ancêtre de la
+// tête, données inchangées depuis ce commit, 10 sur 10. Mutations : accepter un lieu changé sans relivraison ; accepter
+// 9 sur 10 ; accepter un lieu changé après sa relivraison ; accepter un relevé absent.
+test('J3-110, décision 62 (d) : un lieu de l\'acte I changé depuis b63cc08 passe par sa relivraison (J2-38 10 sur 10 au commit joué), sinon il est refusé', () => {
+  const plan = lirePlan(JSON.stringify({ lot: 'k1', cases: [{ critere: 'J2-38', lieu: 'lampe', variante: 'scripte', graines: [1, 2] }] }));
+  const livraisons = { lampe: { decision: 'décision 63 du J3', commit: 'ccccccc', releves: ['docs/v2/j3/batteries/t2/x.jsonl'], j238: { parties: 10, tenues: 10 } } };
+  const base = { registre: registreReel(), taches: [], existe: () => true, ancetre: () => true, lieuChange: (l, depuis) => depuis === 'b63cc08', livraisons };
+  assert.equal(verifierPlan(plan, base).ok, true, JSON.stringify(verifierPlan(plan, base).refus));
+  const refus = deps => { const r = verifierPlan(plan, { ...base, ...deps }); assert.equal(r.ok, false); return r.refus.map(x => x.raisons.join(' ; ')).join(' '); };
+  assert.match(refus({ livraisons: {} }), /livraison du J2 rouverte/);
+  assert.match(refus({ livraisons: { lampe: { ...livraisons.lampe, j238: { parties: 10, tenues: 9 } } } }), /10 sur 10/);
+  assert.match(refus({ lieuChange: () => true }), /changé depuis la relivraison/);
+  assert.match(refus({ existe: () => false }), /absent/);
+  assert.match(refus({ ancetre: () => false }), /hors de la tête/);
+});
+
+test('J3-110, décision 62 (d) : sur le dépôt, les quatre lieux de l\'acte I sont relivrés (registre docs/v2/j3/livraisons-acte1.json, relevés présents) et un plan qui les joue passe', () => {
+  const L = verif.lireLivraisons();
+  assert.deepEqual(Object.keys(L).sort(), ['contact', 'detour', 'eveil', 'lampe']);
+  for (const [l, x] of Object.entries(L)) { assert.deepEqual(x.j238, { parties: 10, tenues: 10 }, l); assert.match(x.decision, /décision 6[23]/, l); }
+  const plan = lirePlan(JSON.stringify({ lot: 'k1', cases: ['eveil', 'detour', 'contact', 'lampe'].map(lieu => ({ critere: 'J2-38', lieu, variante: 'scripte', graines: [1, 2] })) }));
+  const r = verifierPlan(plan, { registre: registreReel(), taches: [] });
+  assert.equal(r.ok, true, JSON.stringify(r.refus));
 });
 
 test('J3-110, mutation nommée : un plan qui contient un lieu sans relevé est refusé (la tâche plan échoue, aucune tranche ne part)', () => {

@@ -293,9 +293,10 @@ test('§ 5.1 : l\'objectif abrégé de chaque lieu au bandeau (§ 4.3 à § 4.5)
   assert.deepEqual(ob('detour', 3700, true), ['Flocon riche relié après 2 prélèvements', '2:50'], 'prélèvement du tic 5 399, au tic 3 699');
   // Premier contact : « Azur : épargnée ou plus de cellule », puis le temps restant (fin datée à 7 200)
   assert.deepEqual(ob('contact', 600), ['Azur : épargnée ou plus de cellule', '11:00']);
-  // La lampe : « Flocon d'en face tenu après la lampe » (décision 90 f ; avant : « Flocon d'en face tenu »), puis le temps
-  // restant
-  assert.deepEqual(ob('lampe', 600), ['Flocon d\'en face tenu après la lampe', '11:00']);
+  // La lampe : « Flocon caché touché, flocon d'en face tenu après la lampe » (décision 63 c du J3 : l'objectif demande de
+  // toucher le garde-manger, F6, avant de tenir F3 après la lampe ; avant : « Flocon d'en face tenu après la lampe »,
+  // décision 90 f du J2, et avant elle « Flocon d'en face tenu »), puis le temps restant
+  assert.deepEqual(ob('lampe', 600), ['Flocon caché touché, flocon d\'en face tenu après la lampe', '11:00']);
   for (const [n, t] of [['detour', 600], ['contact', 600], ['lampe', 600]]) assert.ok(!ob(n, t)[0].includes('Flocons tenus'), n);
   garder(ob('detour', 3700, true), ob('contact', 600), ob('lampe', 600));
 });

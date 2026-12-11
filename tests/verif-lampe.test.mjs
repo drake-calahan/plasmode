@@ -20,7 +20,8 @@ import * as V from '../tools/verif-lampe.mjs';
 
 const lampe = () => JSON.parse(readFileSync(new URL('../src/logique/lieux/lampe.json', import.meta.url), 'utf8'));
 // (décision 88 a : la durée de la lampe de lampe.json passe à 720 tics ; avant, « dureeLampe: 600 »)
-const BASE = { richesse10: 15, pasQuantite: 0, richesseF6: 20, place: [10, 43], dureeLampe: 720 };
+// (décision 63 a du J3 : F6 en (46, 64), la place de lampe.json, retenue sans placeValide ; avant, « place: [10, 43] »)
+const BASE = { richesse10: 15, pasQuantite: 0, richesseF6: 20, place: [46, 64], dureeLampe: 720 };
 const gis = (d, n) => d.gisements.find(g => g.numero === n);
 
 // ------------------------------------------------------------------------------------------------- données d'un essai
@@ -84,7 +85,7 @@ test('places de F6 : la région ouest compte 68 places, (10, 43) y est la 22e ; 
 // une ligne fabriquée de la vérification
 function ligne(variante, graine, o = {}) {
   return { variante, graine, issue: { etat: o.gagne === false || o.ticGagne === null ? 'perdu' : 'gagne' }, ticGagne: o.ticGagne ?? null,
-    f6: { ticRevele: o.revele ?? -1, ticTenu: o.tenu ?? -1, distMin: o.dist ?? 40 }, ticEtape4: o.etape4 ?? null,
+    f6: { ticRevele: o.revele ?? -1, ticTenu: o.tenu ?? -1, distMin: o.dist ?? 40, lampe: o.lampe ?? 0, lampe1: o.lampe1 ?? -1 }, ticEtape4: o.etape4 ?? null,
     j215: o.j215 ?? null, avancement: o.avancement ?? 0.3, biomasse: o.biomasse ?? 100 };
 }
 // un essai fabriqué où les cinq lignes tiennent ; `change(v, g)` rend des options pour la ligne de la variante v, graine g
@@ -170,6 +171,16 @@ test('verdict : seuils de chaque ligne, aux bornes (16, 18 graines, 6 000 tics, 
   assert.equal(V.verdictLampe(essai((v) => v === 'complet' ? { j215: null } : {})).j215.cause, 'sansLampe', 'aucune lampe avec la parade');
   const m = V.verdictLampe(essai((v, g) => v === 'force0' ? { ticGagne: 5000 } : v === 'complet' && g === 1 ? { ticGagne: 6100 } : {}));
   assert.deepEqual(m.manques.sort(), ['J2-38', 'a']);
+});
+
+// Décision 63 du J3 (S8S) : « F6 tenu pendant la première lampe » (b de la conception, 94 sur 100 sous S8S, runs 48742522264
+// et 48743097383) se compte avec la mesure du J2 (gisementTenu, une cellule d'un corps à cœur) aux tics tEffet + 1 à
+// tEffet + durée de la première lampe ; publié par le verdict (detail.f6Lampe : parties du Scripté complet, parties où F6
+// est tenu au moins un tic pendant la lampe). La place de F6 étant celle de la décision 63, la jouerLampe en relève les
+// tics (f6.lampe) et le premier (f6.lampe1). Mutation : compter les parties sans tic tenu.
+test('décision 63 (S8S) : le verdict publie « F6 tenu pendant la première lampe » sur le Scripté complet', () => {
+  const v = V.verdictLampe(essai((va, g) => va === 'complet' ? { lampe: g <= 15 ? 30 : 0, lampe1: g <= 15 ? 3700 : -1 } : {}));
+  assert.deepEqual(v.detail.f6Lampe, { parties: 20, tenues: 15 });
 });
 
 // ---------------------------------------------------------------------------------------------------------- leviers

@@ -232,14 +232,19 @@ test('lieux : le plafond de l\'acte I est la règle de l\'acte (PLAFONDS[1], 15 
   }
 });
 
-test('lieux : La lampe, F6 numéro 6, 1 404 S, sansTache, aux distances du § 4.5 ; F1, F2, F4, F5 dans les bornes des décisions 25 et 28 ; F0 inchangé, F3 en (57, 80) (décision 84)', () => {
+// Refondu par la décision 63 (a) du J3 (variante S8S) : F6 passe de (10, 43) à (46, 64), place retenue sans les distances
+// de la décision 25 du J2 (la tâche T2 les mesure : segment 11, F1 26,4, F2 28,8, F3 20,4, F4 28,4 ; au directeur).
+// Ancienne forme : « aux distances du § 4.5 » — F6 à au moins 20 cellules du segment départ–F3 et à au moins 30 cellules
+// de F1 à F5 (chanfrein du § 0), dans la boîte.
+test('lieux : La lampe, F6 numéro 6, 1 404 S, sansTache, en (46, 64) (décision 63 a du J3) ; F1, F2, F4, F5 dans les bornes des décisions 25 et 28 ; F0 inchangé, F3 en (57, 80) (décision 84)', () => {
   const d = lire('lampe'), G = d.gisements;
   assert.equal(G.length, 7);
   const f6 = G[6];
   assert.equal(f6.numero, 6); assert.equal(13 * f6.parCellule, 1404); assert.equal(f6.sansTache, true);
   assert.ok(f6.richesse10 >= 20 && f6.richesse10 <= 25, `richesse10 de F6 ${f6.richesse10} (20 à 25, levier 2 bis)`);
-  assert.ok(d0Segment(f6.x, f6.y, 57, 14, G[3].x, G[3].y) >= 20, 'F6 à au moins 20 cellules du segment départ–F3');
-  for (let n = 1; n <= 5; n++) assert.ok(d0(f6.x - G[n].x, f6.y - G[n].y) >= 30, `F6 à au moins 30 cellules de F${n} (${d0(f6.x - G[n].x, f6.y - G[n].y)})`);
+  assert.deepEqual([f6.x, f6.y], [46, 64], 'décision 63 (a)');
+  assert.equal(Math.round(10 * d0Segment(f6.x, f6.y, 57, 14, G[3].x, G[3].y)) / 10, 11, 'à 11 cellules du segment départ–F3 (décision 25 : 20 au moins)');
+  assert.deepEqual([1, 2, 3, 4, 5].map(n => Math.round(10 * d0(f6.x - G[n].x, f6.y - G[n].y)) / 10), [26.4, 28.8, 20.4, 28.4, 57.6], 'distances à F1..F5 (décision 25 : 30 au moins)');
   assert.ok((f6.x - 57) ** 2 + (f6.y - 57) ** 2 <= 53 * 53, 'F6 dans la boîte, disque compris');
   assert.deepEqual([G[0].x, G[0].y, G[0].parCellule, G[0].richesse10, G[0].sansTache ?? false], [57, 14, 23, 15, false]);
   // Refondé à la décision 84 (a) : l'ancienne forme attendait F3 en (57, 100) (« [57, 100, 108, 20, false] ») ; F3 passe en
