@@ -1,6 +1,7 @@
 # Essais de conception en copie jetable (branches essais/**) : chaque essais/jobs/<id>.sh est une tâche de la matrice ;
 # elle modifie sa propre copie, joue ses parties et dépose ses relevés (out/) en artefact. Rien n'est fusionné.
 # (Reprise du moteur des essais du J2, branches essais/lampe-2 et essais/batteries-j2 ; passe de conception de l'acte I,
+# seconde partie sur essais/acte1-b : les relevés de tools/arene.mjs, une partie par ligne, s'impriment en « @@c <fichier> » ;
 # cahier du J3, § 0.8, décision 2.) Les lignes « @@ » du journal portent le résumé (le conteneur ne lit pas les artefacts).
 name: Essais
 on:
@@ -33,7 +34,7 @@ jobs:
           node-version: 22
       - run: mkdir -p out && (bash essais/jobs/${{ matrix.id }}.sh > out/journal.log 2>&1; echo "code $?" >> out/journal.log)
       - if: always()
-        run: '[ -f out/resume.txt ] && sed "s|^|@@ |" out/resume.txt; tail -n 5 out/journal.log; tail -n 3 out/l-*.log || true'
+        run: '[ -f out/resume.txt ] && sed "s|^|@@ |" out/resume.txt; for f in out/c-*.jsonl; do [ -f "$f" ] && sed "s|^|@@c $(basename $f) |" "$f"; done; tail -n 5 out/journal.log; tail -n 3 out/l-*.log || true'
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.id }}
