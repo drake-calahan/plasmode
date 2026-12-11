@@ -17,6 +17,8 @@ J3-111 pour la part outils ; décision 49 du § 0.8). Une tâche, K1-1, sur `j3`
   vCPU), lignes « @@ <case> » et « @@ tache » dans le journal, artefacts 5 jours. Tâche `agreger` : `node tools/arene.mjs
   --agreger out/*.jsonl`, chaque verdict en « @@ verdict ». Extension à 240 (D13) : une seconde poussée ajoute ses cases
   avec `"poussee": 2` ; la matrice ne porte que la poussée en cours. Aucune mesure de durée dans le workflow (D10).
+  *Corrigé après contre-épreuve (D2, § 9) : le workflow ne lance aucun outil de mesure de temps, mais les lignes des
+  parties portent le temps de calcul que l'outil mesure en CI (`performance.now`), et les résumés leur somme.*
 - **verification.yml** ignore `essais/**` et `batteries/**` (`branches-ignore`), garde les étiquettes (`tags: ['**']`,
   sans quoi un filtre de branches seul couperait les poussées d'étiquettes) et `pull_request`. Avant ce lot, chaque
   poussée d'essai lançait aussi la vérification (par exemple les runs 48710017200 et 48742648751, en échec sur les
@@ -70,9 +72,10 @@ J3-111 pour la part outils ; décision 49 du § 0.8). Une tâche, K1-1, sur `j3`
 
 ## 3. Essais
 
-Sept fichiers neufs, 35 essais : `tests/releve-ci.test.mjs` (6), `tranche-ci.test.mjs` (4), `verif-j3.test.mjs` (12),
+Sept fichiers neufs, 35 essais : `tests/releve-ci.test.mjs` (6), `tranche-ci.test.mjs` (4), `verif-j3.test.mjs` (11),
 `criteres-j3.test.mjs` (6), `workflows-j3.test.mjs` (4), `essais-resume.test.mjs` (2, repris), `arene-agreger-ecran.test.mjs`
-(2). Aucun essai existant n'est touché.
+(2). Aucun essai existant n'est touché. *Corrigé après contre-épreuve (D9) : `verif-j3.test.mjs` comptait 11 essais et non
+12 (`grep -c '^test('`) ; le total de 35 était juste, le détail faisait 36. Après la reprise (§ 9) : 45 essais.*
 
 - **Vus en échec d'abord** (commit d5cd365, seul) : `node --test` sur les sept fichiers, 12 essais lus (les fichiers dont
   le module manque comptent pour un) : 11 en échec (`ERR_MODULE_NOT_FOUND` pour tools/releve-ci.mjs, tranche-ci.mjs,
@@ -93,7 +96,7 @@ Sept fichiers neufs, 35 essais : `tests/releve-ci.test.mjs` (6), `tranche-ci.tes
 
 | Critère | Valeur | Intervalle | Charge | Commande |
 |---|---|---|---|---|
-| J3-108 Batteries en CI : identité avec le conteneur | **passe** : run 48759282472 (branche `batteries/j3-k1-essai`, commit d426986 sur j3 = 082f206). J1-11 à Éveil, graines 1 à 25 : les 25 lignes relues des « @@ » égales ligne pour ligne à celles du conteneur hors temps de calcul (issue, tic de fin, empreinte et toutes les mesures) : `{"egales":25,"ecarts":[]}` ; 25 victoires sur 25, D13 « passe » (Wilson [0,867 ; 1]), tic médian 1 480. J2-38 à Premier contact, graines 1 et 2 : 2 sur 2 égales (tics 4 020 et 3 240, empreintes 4093001036 et 2070780170, les mêmes que contre-d92.md). Verdicts de la tâche `agreger` égaux à `arene --agreger` au conteneur hors temps : `{"egaux":true,"ci":2,"conteneur":2}`. Aucune mesure de durée écrite par le workflow | déterministe, 25 graines | conteneur 0,35 avant, 1,02 après (pas un verdict de temps) | `nice -n 19 node tools/arene-ecran.mjs --critere 11 --graines 1-25 --sortie c.jsonl` ; `node tools/arene.mjs --agreger c.jsonl c38.jsonl > v.jsonl` ; `node tools/releve-ci.mjs --run 48759282472 --comparer J1-11-eveil-ecran-1-25 c.jsonl --verdicts v.jsonl` (code 0) |
+| J3-108 Batteries en CI : identité avec le conteneur | **en cours** (corrigé après contre-épreuve, D2 et § 9 : seuils 1 et 2 tenus, seuil 3 au directeur ; le registre disait « passe ») : run 48759282472 (branche `batteries/j3-k1-essai`, commit d426986 sur j3 = 082f206). J1-11 à Éveil, graines 1 à 25 : les 25 lignes relues des « @@ » égales ligne pour ligne à celles du conteneur hors temps de calcul (issue, tic de fin, empreinte et toutes les mesures) : `{"egales":25,"ecarts":[]}` ; 25 victoires sur 25, D13 « passe » (Wilson [0,867 ; 1]), tic médian 1 480. J2-38 à Premier contact, graines 1 et 2 : 2 sur 2 égales (tics 4 020 et 3 240, empreintes 4093001036 et 2070780170, les mêmes que contre-d92.md). Verdicts de la tâche `agreger` égaux à `arene --agreger` au conteneur hors temps : `{"egaux":true,"ci":2,"conteneur":2}`. Seuil 3 (« aucune mesure de temps n'est écrite par le workflow ») non tenu à la lettre : chaque ligne porte `temps` (mesuré en CI par l'outil), chaque « @@ tache » `tempsCalcul`, chaque verdict `temps` et `heures` | déterministe, 25 graines | conteneur 0,35 avant, 1,02 après (pas un verdict de temps) | `nice -n 19 node tools/arene-ecran.mjs --critere 11 --graines 1-25 --sortie c.jsonl` ; `node tools/arene.mjs --agreger c.jsonl c38.jsonl > v.jsonl` ; `node tools/releve-ci.mjs --run 48759282472 --comparer J1-11-eveil-ecran-1-25 c.jsonl --verdicts v.jsonl` (code 0) |
 | J3-110 Lieux livrés avant les batteries | **outil livré** ; la tâche `plan` du run 48759282472 a lancé `verif-j3 --batteries` (journal : `{"lot":"k1",…,"lieux":["eveil","contact"],"ok":true}`) avant la matrice ; mutation nommée tenue (un plan avec Carmin, sans relevé : code 1, « pas de relevé J3-64 ») ; verdict sur les lieux de l'acte II à leur livraison | déterministe | — | `node tools/verif-j3.mjs --batteries batteries/plan.json` |
 | J3-111 Une tâche, une contre-épreuve | **outil livré** ; sur b63cc08..d3d43e9 et le registre : **1 manquement**, P0 (09a7fe2 ajoute tools/repro-r2.mjs et tools/plafond-empreintes.mjs sans commit d'essais avant eux) ; en attente : P0-2 (sans commit sur j3) et K1-1 (contre-épreuve à faire) ; aucune fusion ; verdict final en Z1 | déterministe | — | `node tools/verif-j3.mjs --taches` (code 1, à cause de P0) |
 | J3-109 (part outil) | occupation de K1 : 0,069 + 0,047 = **0,116 heure-cœur** ; temps de calcul 0,020 heure-cœur ; cumul des runs d'essais et de batteries du J3 au 11/12 : 25,67 heures-cœur (budget.md) | comptable | — | `node tools/releve-ci.mjs --run 48759282472` et `--run 48759286397` |
@@ -156,7 +159,8 @@ temps de calcul ; au conteneur, 27 parties (≈ 61 s de calcul, sous charge).
    « les batteries et les essais tournent sur GitHub Actions » et fixe le plafond sans dire s'il couvre les essais.
    Proposition : budget.md compte les deux, et le plafond s'applique au total.
 4. **Lieux de l'acte I tenus pour livrés par le J2** (§ 6) : proposition, garder cette lecture.
-5. **Lecture « hors temps » de J3-108** (§ 6) : proposition, la garder.
+5. **Lecture « hors temps » de J3-108** (§ 6) : proposition, la garder. *Remplacé après contre-épreuve : voir § 9, « Au
+   directeur », point 1 (proposition : la voie (b), aucune durée écrite par le workflow).*
 
 ## 8. npm test, vérification
 
@@ -172,3 +176,105 @@ agent au travail sur la machine (sous charge) :
 - `node tools/verif-j3.mjs --registre --cahier <cahier>` : ok, 114 critères (1 passe, 4 en cours, 109 à faire).
 - `node tools/verif-j3.mjs --taches` : code 1, un seul manquement, 09a7fe2 de P0 (§ 7, point 1) ; P0-2 et K1-1 en attente
   de leur contre-épreuve.
+
+## 9. Corrections après contre-épreuve
+
+Contre-épreuve de K1-1 : `docs/v2/j3/contre-k1.md` (4a7f5e7), verdict « non tenu » (deux majeurs, D1 et D2 ; sept
+mineurs, D3 à D9). K1-1 est repris dans sa propre ligne du registre des tâches (ci-dessous, « Registre ») : essais
+4b0a8b2, code 135924b, puis pour une faute neuve essai 074f4f6 et code b8da0d3. Chaque défaut a été rejoué avant
+d'être corrigé ; tous sont réels. Rien sous `src/` : aucune donnée de lieu, aucune règle de jeu ; aucun essai existant
+n'est affaibli, sauté, renommé ni retiré (les essais neufs sont ajoutés à la fin de leur fichier).
+
+### 9.1 Défauts
+
+| Défaut | Reproduction rejouée | Essai (vu en échec à 4b0a8b2) | Correction (135924b) | Preuve |
+|---|---|---|---|---|
+| **D1** (majeur) l'essai « J3-111 : l'historique se lit par git log » échoue dans la Vérification de j3 | `gh api …/actions/jobs/149906014075/logs` (run 48762577538, 95264b3) : `# fail 7`, les six de la dette et `not ok 1458 - J3-111 : l'historique se lit par git log` ; au conteneur, `git clone --depth 1 --branch j3 file:///home/user/plasmode-j3` puis `node --test tests/verif-j3.test.mjs` : 1 échec sur 11, `git log b63cc08..8b74c57 : fatal: ambiguous argument` | tests/workflows-j3.test.mjs, « verification.yml clone tout l'historique (fetch-depth: 0) » | `fetch-depth: 0` au checkout de verification.yml ; l'essai J3-111 n'est pas touché | Vérification de j3 à 135924b (run 48767268167, tâche 149922074919, journal lu par `gh api`) : `fetch-depth: 0` au checkout, `# tests 1516`, `# fail 6`, les six de la dette et eux seuls ; `ok 1461 - J3-111 : l'historique se lit par git log` |
+| **D2** (majeur) J3-108 inscrit « passe » sur une lecture non tranchée | journaux enregistrés du run 48759282472 : 25 champs `"temps"` dans la tâche J1-11 (149894826056), `"tempsCalcul":47.271` sur « @@ tache », `temps` et `heures` sur les verdicts (149895035061) ; l'outil les mesure par `performance.now()` (tools/arene-ecran.mjs, l. 67) | tests/criteres-j3.test.mjs, « J3-108 n'est « passe » que si le journal de son run ne porte aucune durée, ou par une décision du directeur citée » | voie (a) de la contre-épreuve : J3-108 revient « en cours » au registre (seuils 1 et 2 tenus, seuil 3 au directeur) ; la phrase « aucune mesure de durée écrite par le workflow » est retirée du registre, de l'en-tête de batteries-j3.yml, du § 1 et du § 4 ; budget.md dit que le temps de calcul est mesuré en CI par les outils. La voie (b) change ce que les outils écrivent en CI : au directeur (§ 9.4) | l'essai lit le journal enregistré du run que cite le registre ; il refuse « passe » tant que ce journal porte une durée, sauf décision citée (champ `decision`) |
+| **D3** une case sans lieu échappe à J3-110 | `echo '{"lot":"l8","cases":[{"critere":"J3-64","automate":"expert","graines":[1,25]}]}' \| node tools/verif-j3.mjs --batteries -` : `"lieux":[],"ok":true`, code 0 | tests/verif-j3.test.mjs, « toute case du plan nomme son lieu » | `lirePlan` exige le lieu de chaque case (partie 5 § 7.2 : « liste de cases : critère, lieu, automate, tranche de graines ») | la même commande : `plan : case J3-64 sans lieu …`, code 1 ; le plan de d426986 reste accepté |
+| **D4** une contre-épreuve inscrite avant sa tâche est acceptée | registre fabriqué, contre-épreuve de A-1 avant a1a1a1a : `{"ok":true,"violations":[]}` | tests/verif-j3.test.mjs, « la contre-épreuve suit le dernier commit de sa tâche » | règle « contre-épreuve prématurée » : le commit de la contre-épreuve suit le dernier commit de sa tâche (J3-111 : « une tâche, une contre-épreuve » ; P5 § 8.1 : la contre-épreuve suit la tâche) | `verif-j3 --taches` sur le dépôt : seul le manquement de P0 (09a7fe2) reste |
+| **D5** mutation MC6 (empreinte ôtée de la comparaison) survit | copie jetable, `k !== 'empreinte'` ajouté à `sansTemps` : 6 sur 6 passaient | tests/releve-ci.test.mjs, « J3-108 compare l'empreinte » : passe sur le code (il était juste) ; sous MC6, sur le code final, 1 échec sur 9, lui | aucune (le code était juste ; il manquait l'essai) | MC6 prise |
+| **D6** des lignes en double comptées une fois | `comparerLignes([...co, ...co], co)` (25 lignes) : `{"egales":25,"ecarts":[]}` | tests/releve-ci.test.mjs, « une ligne en double, d'un côté ou de l'autre, est un écart » | `comparerLignes` relève chaque partie en double (`double` : « ci » ou « conteneur ») ; `--comparer` rend alors le code 1 | 25 écarts sur l'exemple ; la vraie comparaison de J2-38 (ci-dessous) reste égale |
+| **D7** l'échec de `arene --agreger` masqué | `bash -e -c 'false \| sed s/^/x/'` : code 0 ; journal 149895035061 : `shell: /usr/bin/bash -e {0}` | tests/workflows-j3.test.mjs, « batteries-j3.yml ne masque aucun échec » | `defaults: run: shell: bash` (pipefail sur chaque étape) ; la matrice est lue dans une variable avant d'être écrite (une substitution en argument d'`echo` masquait aussi son échec) | journal du run 48767322678 : `shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}` à chaque étape |
+| **D8** la tâche plan ne vérifie pas que la branche n'ajoute que batteries/plan.json | lecture de `verifierPlan` : aucune comparaison à j3 | tests/verif-j3.test.mjs, « une branche de batteries n'ajoute à j3 que batteries/plan.json » ; tests/workflows-j3.test.mjs, « la tâche plan vérifie … avant la matrice » | `tools/verif-j3.mjs --branche origin/j3` (`git diff --name-only --no-renames origin/j3...HEAD` : exactement `batteries/plan.json`), première étape de la tâche plan | run 48767352421 (`batteries/j3-k1-2026-12-11-refus`, un fichier de trop) : `branche refusée : … batteries/de-trop.txt`, tâche plan en échec, tranche et agreger sautées ; run 48767322678 (`batteries/j3-k1-2026-12-11-reprise`) : `{"base":"origin/j3","ok":true,"fichiers":["batteries/plan.json"]}`, puis J3-110 et la tranche |
+| **D9** nombres d'essais faux | `grep -c '^test('` sur les sept fichiers : 6, 4, 11, 6, 4, 2, 2 | — (documents) | § 3 corrigé : `verif-j3.test.mjs` (11), total 35 ; le « 34 essais neufs » était le compte à 082f206 et ne figure dans aucun fichier du dépôt | après la reprise : 9, 4, 14, 7, 7, 2, 2, soit 45 |
+
+**Faute neuve, trouvée en relevant le run 48767352421.** `node tools/releve-ci.mjs --run 48767352421` échouait :
+`gh api repos/drake-calahan/plasmode/actions/jobs/149922448581/logs : gh: HTTP 404` (une tâche sautée n'a pas de
+journal). Essai d'abord (074f4f6, tests/releve-ci.test.mjs, « un run dont des tâches sont sautées se relève » : 1 échec
+sur 9), puis `releverRun` ne lit plus le journal d'une tâche sautée (b8da0d3). Le run se relève :
+`docs/v2/j3/batteries/k1-2026-12-11-refus/releve.json` (plan 6 s en échec, deux tâches sautées).
+
+### 9.2 Runs de la reprise
+
+- **48767322678**, `batteries/j3-k1-2026-12-11-reprise` (b81eaae = 135924b plus `batteries/plan.json` : J2-38 à
+  Premier contact, graine 1) : succès ; plan 8 s, tranche 12 s, agreger 8 s, soit 28 s et 0,031 heure-cœur. La partie
+  est gagnée au tic 4 020, comme au premier run ; `node tools/releve-ci.mjs --run 48767322678 --comparer
+  J2-38-contact-scripte-1-1 <ligne de la graine 1 de conteneur-J2-38-contact-scripte-1-2.jsonl>` :
+  `{"egales":1,"ecarts":[]}`. Relevé : `docs/v2/j3/batteries/k1-2026-12-11-reprise/`.
+- **48767352421**, `batteries/j3-k1-2026-12-11-refus` (3aa273a = b81eaae plus `batteries/de-trop.txt`) : échec voulu à
+  l'étape `--branche`, 6 s, 0,007 heure-cœur. Relevé : `docs/v2/j3/batteries/k1-2026-12-11-refus/`.
+- budget.md : K1 passe à 0,153 heure-cœur d'occupation ; cumul du J3 25,71 heures-cœur. Aucune Vérification ne part de
+  ces deux branches (liste des runs par `gh api repos/…/actions/runs`).
+
+### 9.3 Essais et mutations
+
+Essais vus en échec avant le code, à 4b0a8b2 (commit seul) : 8 sur 36 dans les quatre fichiers touchés (workflows-j3
+3 sur 7, verif-j3 3 sur 14, releve-ci 1 sur 8, criteres-j3 1 sur 7) ; l'essai de D5 passait déjà, et il prend MC6.
+À 074f4f6 : 1 sur 9 (releve-ci). Après le code : 45 sur 45 dans les sept fichiers du lot.
+
+Mutations appliquées dans une copie jetable de b8da0d3, une à une, puis rendues ; chacune fait échouer au moins un
+essai : contre-épreuve prématurée ôtée (3 échecs, tests/verif-j3.test.mjs) ; à la borne, `pc < t.p1` (2) ; case sans
+lieu acceptée (3) ; `--branche` qui accepte d'autres fichiers (3), un plan absent (3), une base inconnue (3) ; doublons
+ignorés (1, tests/releve-ci.test.mjs) ; journal d'une tâche sautée lu (1) ; `fetch-depth: 0` ôté de verification.yml
+(1, tests/workflows-j3.test.mjs) ; `shell: bash` ôté de batteries-j3.yml (1) ; étape `--branche` ôtée (1) ; J3-108
+remis « passe » (2, tests/criteres-j3.test.mjs) ; MC6 de la contre-épreuve (1, tests/releve-ci.test.mjs).
+
+### 9.4 Registre
+
+Le correctif passe par le registre des tâches (`docs/v2/j3/taches.md`), dans la ligne de K1-1 et non dans une ligne
+neuve : une seconde ligne « tâche » ferait de la reprise « la tâche suivante », et `verif-j3 --taches` relèverait alors
+la contre-épreuve non tenue de K1-1 comme un manquement (une tâche suivie d'une autre sans contre-épreuve tenue). La ligne
+de K1-1 porte désormais tous ses commits (dernier commit de code : b8da0d3) et les mutations de la reprise ; celle de sa
+contre-épreuve porte son hash, 4a7f5e7 ; une seconde contre-épreuve de K1-1 est inscrite « à faire ». `node
+tools/verif-j3.mjs --taches` : code 1, un seul manquement, 09a7fe2 de P0 (§ 7, point 1) ; P0-2 et K1-1 en attente de
+leur contre-épreuve.
+
+### 9.5 Au directeur
+
+1. **J3-108, seuil 3** (D2). La voie (a) est appliquée parce qu'elle ne fait que retirer une affirmation : J3-108 est
+   « en cours ». Pour le fermer, deux voies, au choix du directeur :
+   - (b), proposée par la contre-épreuve et reprise ici : le workflow n'écrit plus aucune durée. Il faut alors que
+     `tools/tranche-ci.mjs` ôte `temps` des lignes qu'il réécrit et `tempsCalcul` de « @@ tache », et que la tâche agreger
+     n'écrive ni `temps` ni `heures` ; le « temps de calcul » sort de budget.md, et J3-109 garde l'occupation des
+     machines, que le cahier demande (« la dépense réelle tirée des durées des tâches »). Une nouvelle poussée de J3-108
+     (25 parties de J1-11 et la comparaison au conteneur) coûte de l'ordre de 0,07 heure-cœur, comme le run 48759282472.
+   - ou une décision qui lit « aucune mesure de temps » comme « aucun outil de mesure lancé par le workflow, et aucun
+     verdict de temps » ; elle se cite au registre (champ `decision` de J3-108), et l'essai de D2 accepte alors « passe ».
+   Proposition : (b).
+2. **Le lieu exigé pour toute case** (D3). Lecture stricte de la partie 5 § 7.2. Conséquence : une case de scène du J1 ou
+   du J2 sans lieu (par exemple J2-03 au duel) ne peut pas entrer dans un plan de batteries du J3 ; aucune batterie du
+   cahier n'en joue (J3-108 joue J1-11 à Éveil, la non-régression du J1 et du J2 passe par J3-112). Proposition : garder.
+3. **La reprise d'une tâche après une contre-épreuve non tenue** (§ 9.4). Proposition : elle se fait dans la ligne de la
+   tâche, qui garde son code ; la contre-épreuve non tenue reste inscrite ; une nouvelle contre-épreuve suit.
+4. **essais.yml** (repris tel quel du J2, décision 49) a la même faiblesse que D7 dans sa tâche plan
+   (`ls … | xargs … | sed … | jq … | jq …` sous `bash -e` sans pipefail). Non changé ici : le moteur du J2 est repris
+   tel quel. Proposition : `defaults: run: shell: bash` à la prochaine tâche qui le touche.
+5. Les points 1 à 4 du § 7 restent ouverts tels quels ; le point 5 est remplacé par le point 1 ci-dessus.
+
+### 9.6 npm test, vérification
+
+Sur b8da0d3 (le code final de la reprise ; seuls des documents suivent), sous `nice -n 19`, avec un autre agent au
+travail sur la machine (charge 3,5 à 4,3 sur 4 cœurs, sous charge) :
+
+- `nice -n 19 npm test` : `# tests 1517`, `# pass 1511`, `# fail 6`, `# skipped 0`, `# todo 0`, en 914 s (sous charge).
+  Les six sont ceux de la dette nommée, et eux seuls : 324 et 325 (coupe de tronc contournée, vraie boucle), 419
+  (exploration clairsemée), 421 et 422 (famine du tiers lointain, graines 1 à 5 et 1 à 20), 1438 (« trésor : à deux
+  nutriments … base de non-régression prise à 05807ab »). Aucun intermittent R2. Le passage a commencé sur 135924b ;
+  les fichiers changés ensuite (tools/releve-ci.mjs et son essai) ont été lus à leur tour, comme le montre l'essai
+  1079, « un run dont des tâches sont sautées … se relève », passé ; ils sont rejoués seuls après coup : 9 sur 9.
+- Dans la CI du projet, sur 135924b : 1 516 essais, les six de la dette seuls (§ 9.1, D1).
+- `npm run verifier` : « vérification : 188 fichiers, syntaxe correcte ».
+- `node tools/verif-j3.mjs --taches` : code 1, le seul manquement de P0 (09a7fe2) ; P0-2 et K1-1 en attente.
+- `node tools/verif-j3.mjs --registre --cahier <cahier>` : ok, 114 critères (109 « a faire », 5 « en cours » dont J3-108,
+  aucun « passe »).
