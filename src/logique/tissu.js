@@ -76,6 +76,84 @@ export function ajusterTissu(monde) {
   // (point d'appel fonteRendre du J2 : la fonte des branches rendues, rendre.js ; neutre, rien)
   if (monde.appels !== null) monde.appels.fonteRendre(monde);
   verserBrule(monde);
+  // J3-03 (partie 1 § 5.3, étape 8 : « retrait de mt dans ajusterTissu, puis changerTypes ») : sans demande, rien
+  changerTypes(monde);
+}
+
+/** Aucune demande de changement de type (typeCible). */
+export const SANS_DEMANDE = 255;
+const KYSTE = 4;
+
+/**
+ * La cellule vivante i attend-elle un changement de type ? (une demande, typeCible ≠ 255, d'un autre type que le sien ;
+ * J3-03, point 4 : l'attente est visible. Le bit 7 du champ 37 de la trame la lira, avec J3-19 au lot C2, décision 70 c.)
+ */
+export function typeEnAttente(monde, i) {
+  const c = monde.typeCible[i];
+  return monde.proprio[i] !== 0 && c !== SANS_DEMANDE && c !== monde.typeTissu[i];
+}
+
+/**
+ * Étape du tic (J3-03 ; cahier du jalon 3, partie 1 § 2.3 ; modèle formel § 10) : le changement de type payé au chantier.
+ * Pour chaque cellule vivante qui demande un type c (typeCible) autre que le sien, la cible vaut mt'[k] = comp_k(c)·m,
+ * relue à chaque tic (m bouge). Le manque max(0 ; mt'[k] − mt[k]) est payé par chantier[k] de la cellule, d'un bloc (loi
+ * du minimum) : si chaque chantier couvre son manque, tous les manques sont pris au même tic (compte construit) et
+ * l'excédent max(0 ; mt[k] − mt'[k]) va à la réserve (compte recycle) ; sinon rien n'est pris, la cellule garde son type
+ * et son entretien, et attend (typeEnAttente). Un kyste ne paie ni ne rend : il garde son mt (vers lui, le type change
+ * sans rien prendre). Une demande servie, ou déjà satisfaite, ou d'un type inconnu, est effacée (255). Ici
+ * mt = composition·m + mtEcart et mt' = (composition + SC[c])·m : le manque vaut SC[c][k]·m − mtEcart[k] et l'écart servi
+ * devient SC[c][k]·m (SC : le surcoût du type sur l'ordinaire de l'organisme, compType ; décision 70 b). Aucune
+ * allocation ; rien ne brûle (la matière passe du chantier au tissu, du tissu à la réserve).
+ */
+export function changerTypes(monde) {
+  const K = monde.K, typeCible = monde.typeCible, typeTissu = monde.typeTissu, m = monde.m, ecart = monde.mtEcart;
+  const chantier = monde.chantier, provision = monde.provision, NT = COMPOSITIONS.length;
+  for (let id = 1; id < monde.organismes.length; id++) {
+    const org = monde.organismes[id], n = org.n, liste = org.liste, P = org.P, cu = org.etat.cumul;
+    for (let a = 0; a < n; a++) {
+      const i = liste[a], c = typeCible[i];
+      if (c === SANS_DEMANDE) continue;
+      const t = typeTissu[i];
+      if (c === t || c >= NT) { typeCible[i] = SANS_DEMANDE; continue; }
+      if (c === KYSTE) { typeTissu[i] = c; typeCible[i] = SANS_DEMANDE; continue; }
+      const mi = m[i];
+      let paye = 1;
+      for (let k = 0; k < K; k++) {
+        const d = surcout(P, c, k) * mi - ecart[k][i];
+        if (d > 0 && !(chantier[k][i] >= d)) paye = 0;
+      }
+      if (paye === 0) continue;
+      for (let k = 0; k < K; k++) {
+        const vise = surcout(P, c, k) * mi, d = vise - ecart[k][i];
+        if (d > 0) { chantier[k][i] -= d; cu.construit[k] += d; } else if (d < 0) { provision[k][i] -= d; cu.recycle[k] -= d; }
+        ecart[k][i] = vise;
+      }
+      typeTissu[i] = c; typeCible[i] = SANS_DEMANDE;
+    }
+  }
+}
+
+// le surcoût du type t sur l'ordinaire de l'organisme en nutriment k : compType(P, t, k) − P.composition[k]
+function surcout(P, t, k) { const c = COMPOSITIONS[t]; return k < c.length ? c[k] - COMPOSITIONS[0][k] : 0; }
+
+/**
+ * L'expression d'un allèle de composition (décision 70 b du J3 ; partie 3, Chitineuse : S 1,8) : l'ordinaire de
+ * l'organisme devient `composition` (une valeur par nutriment), ce qui se construit ensuite se construit à comp_k(type)
+ * = composition[k] + surcoût du type, et mt reste inchangé dans chaque cellule : mtEcart[k] absorbe −Δcomposition[k]·m.
+ * La matière ne change pas. Rend false, sans rien changer, pour une composition qui n'a pas K valeurs finies positives.
+ */
+export function changerComposition(monde, org, composition) {
+  const K = monde.K;
+  if (!(composition && composition.length === K)) return false;
+  for (let k = 0; k < K; k++) { const v = composition[k]; if (!(typeof v === 'number' && Number.isFinite(v) && v >= 0)) return false; }
+  const P = org.P, liste = org.liste, n = org.n, m = monde.m;
+  for (let k = 0; k < K; k++) {
+    const delta = composition[k] - P.composition[k], e = monde.mtEcart[k];
+    if (delta === 0) continue;
+    for (let a = 0; a < n; a++) { const i = liste[a]; e[i] -= delta * m[i]; }
+    P.composition[k] = composition[k];
+  }
+  return true;
 }
 
 function tissuOrganisme(monde, org) {

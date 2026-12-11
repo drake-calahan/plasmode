@@ -35,6 +35,9 @@ export function installerCorps(monde) {
   // neutres, 0 tant qu'aucune cellule n'a d'autre type que l'ordinaire ; un état du J1 ou du J2 relu les met à 0).
   champ(monde, 'typeTissu', { type: Uint8Array, j3: true });
   champ(monde, 'mtEcart', { nutriment: true, j3: true });
+  // la demande de changement de type (J3-03, partie 1 § 2.3 et § 5.2) : le type visé, servi au chantier par changerTypes
+  // (tissu.js) ; 255 (SANS_DEMANDE) : aucune demande. Déclaré j3, neutre à 255.
+  champ(monde, 'typeCible', { type: Uint8Array, defaut: 255, j3: true });
   champ(monde, 'front', { type: Uint8Array });              // 0 : pas une pointe, 1 : pointe, 2 : née, pas encore évaluée
   champ(monde, 'score');                                    // note de la meilleure voisine libre d'une pointe
   champ(monde, 'bdir', { type: Uint8Array });               // direction de cette voisine (0 à 7)

@@ -451,6 +451,18 @@ comptent mt. Un organe entretient aussi P (`ENTRETIEN_TYPE`, 0,010 par seconde e
 et sa satisfaction est le minimum sur S et P. Une cellule ordinaire a un écart nul : elle calcule ce qu'elle calculait au
 J2, bit pour bit.
 
+**Le changement de type** (J3-03, cahier du jalon 3, partie 1 § 2.3 ; décision 70 b). Une demande pose `typeCible`[i]
+(255, `SANS_DEMANDE` : aucune). La cible vaut mt'[k] = comp_k(cible)·m, relue à chaque tic. Le manque
+max(0 ; mt'[k] − mt[k]) = max(0 ; SC[cible][k]·m − `mtEcart`[k]) entre dans le besoin du chantier de la cellule, que
+l'appétit de l'épaississement remplit (dk/τM) et que la fin du transport ne rend pas au stock. À l'étape du tissu, après
+`ajusterTissu`, `changerTypes` paie d'un bloc : si chaque chantier couvre son manque, tous sont pris au même tic (compte
+`construit`) et l'excédent max(0 ; mt[k] − mt'[k]) va à la réserve (compte `recycle`), l'écart devient SC[cible]·m et le
+type change ; sinon rien n'est pris et la cellule attend (`typeEnAttente`), avec son type et son entretien. Un kyste ne
+paie ni ne rend. L'expression d'un allèle de composition (`changerComposition`) change l'ordinaire de l'organisme et
+retire Δcomposition·m à chaque écart : mt reste inchangé, et ce qui se construit ensuite se construit à la nouvelle
+composition, plus le surcoût du type. Sous le périssable de P, le chantier plafonné au besoin puis entamé par
+`perirHorsTissu` ne couvre jamais un manque de P (docs/v2/j3/lot-c1.md, seconde partie : au directeur).
+
 **Épaississement, satisfaction, chantiers.** Après tous les nutriments, cellule par cellule :
 
 - satisfaction `sat` = min(1, min des s des nutriments qui entretiennent le tissu) (1 s'il n'y en a aucun) ;

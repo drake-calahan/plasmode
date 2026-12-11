@@ -57,6 +57,17 @@ const ET = ENTRETIEN_TYPE;
 const SC = Object.freeze(COMPOSITIONS.map(c => Object.freeze(c.map((v, k) => v - COMPOSITIONS[0][k]))));
 
 /**
+ * Le manque en nutriment k d'un changement de type demandé (J3-03 ; cahier du jalon 3, partie 1 § 2.3) : max(0 ; mt'[k] −
+ * mt[k]) = max(0 ; SC[cible][k]·m − mtEcart[k]), car mt = composition·m + mtEcart et mt' = (composition + SC[cible])·m.
+ * 0 sans demande (255), pour une demande déjà servie (cible = type), vers un kyste (il ne paie ni ne rend) ou un type
+ * inconnu. Le même calcul que changerTypes (tissu.js), qui paie.
+ */
+function manqueType(tc, ty, k, mi, e) {
+  const d = tc !== 255 && tc !== ty && tc !== 4 && tc < SC.length ? (k < 3 ? SC[tc][k] : 0) * mi - e : 0;
+  return d > 0 ? d : 0;
+}
+
+/**
  * Interrupteurs d'essai des tests (des mutations qui doivent faire échouer leur test ; 0 en jeu) : psiLobe, ψ = res/(capR·m)
  * dans le Lobe gras, au lieu de res/Rc avec Rc doublée (J1-27) ; creditDouble, l'épaississement crédité deux fois au
  * chantier ; debitOublie, l'absorption n'est pas retirée du sol ; phiEtoileDenominateur, s = φ*⁺/(K½ + φ*⁺) au lieu de
@@ -278,7 +289,7 @@ function transporterOrganisme(monde, org) {
   const T = monde.travail, P = org.P, E = org.etat, K = monde.K, dt = monde.dt, iDt = 1 / dt, tick = monde.tic, id = org.id;
   const liste = org.liste, pos = monde.pos, proprio = monde.proprio, voisin = monde.voisin, mur = monde.mur, pasX = monde.pasX, pasY = monde.pasY;
   const m = monde.m, vol = monde.vol, cible = monde.cible, front = monde.front, score = monde.score, dirige = monde.dirige;
-  const elu = monde.elu, tFeu = monde.tFeu, ne_ = monde.ne, usage = monde.usage, sat = monde.sat, D = monde.D, tDelie = monde.tDelie, typeTissu = monde.typeTissu;
+  const elu = monde.elu, tFeu = monde.tFeu, ne_ = monde.ne, usage = monde.usage, sat = monde.sat, D = monde.D, tDelie = monde.tDelie, typeTissu = monde.typeTissu, typeCible = monde.typeCible;
   // pointes gelées du corps délié (delieGele = 1, la règle du jeu ; 0 : option des essais, arbitrage 2 du directeur sur la
   // correction 5 du lot A)
   const gele = P.delieGele === 0 ? 0 : 1;
@@ -460,7 +471,7 @@ function transporterOrganisme(monde, org) {
   let bruleContact = -0;
   let iterations = 0, baryP = 0, baryX = 0, baryY = 0, reduction = 0;
   for (let k = 0; k < K; k++) {
-    const phi = monde.phi[k], prov = monde.provision[k], chan = monde.chantier[k], phiFin = T.phiFin[k], sK = T.sK[k];
+    const phi = monde.phi[k], prov = monde.provision[k], chan = monde.chantier[k], phiFin = T.phiFin[k], sK = T.sK[k], ecartK = monde.mtEcart[k];
     const solution = monde.solution[k], variation = monde.variation[k];
     const sol = monde.reserve[k], richesse = monde.richesse[k], gis = monde.gisement;
     const cap = P.capacite[k], capV = P.capaciteVeine[k], capR = P.capaciteReserve[k], Kh = P.demiSaturation[k];
@@ -490,8 +501,11 @@ function transporterOrganisme(monde, org) {
       const cE = (front[i] !== 0) & (dirige[i] === 0) ? jxE[a] : 1;
       // (le tissu manquant se construit à comp(type) de la cellule, la cellule neuve d'une pointe à l'ordinaire : J3-02)
       const manque = cible[i] - mi, mq = manque > 0 ? manque : 0, prixP = front[i] !== 0 ? mNeuve * cE : 0;
-      const besoin = sc === 0 ? comp * (mq + prixP) : (comp + sc) * mq + comp * prixP, ouvert = chan[i] < besoin;
-      const dT = manque > 0 && ouvert ? (comp + sc) * manque * iTauM : 0;
+      // (un changement de type demandé, J3-03 : le manque du type visé, SC[cible]·m − mtEcart, tiré vers le chantier par le
+      // même appétit que l'épaississement ; 0 sans demande, et besoin + 0 = besoin : le tic du J2 est inchangé)
+      const dk = manqueType(typeCible[i], ty, k, mi, ecartK[i]);
+      const besoin = (sc === 0 ? comp * (mq + prixP) : (comp + sc) * mq + comp * prixP) + dk, ouvert = chan[i] < besoin;
+      const dT = (manque > 0 && ouvert ? (comp + sc) * manque * iTauM : 0) + (ouvert ? dk * iTauM : 0);
       const ik = 1 / (Kh + phr), c = (d0 + dT) * ik;
       const aG = aGt[a] > 0 && phr > prt[a] && ouvert ? aGt[a] : 0, pr = prt[a];
       const dansLobe = lobe[i] !== 0, cR = dansLobe ? 2 * capR * mi : capR * mi, cPsi = mutPsi === 1 ? capR * mi : cR;
@@ -766,7 +780,9 @@ function transporterOrganisme(monde, org) {
     const cE = (front[i] !== 0) & (dirige[i] === 0) ? jxE[a] : 1;
     const reste = cible[i] - mi, prix = front[i] !== 0 ? mNeuve * cE : 0, rp = reste > 0 ? reste : 0;
     for (let k = 0; k < K; k++) {
-      const sk = k < 3 ? scT[k] : 0, besoin = sk === 0 ? P.composition[k] * (rp + prix) : (P.composition[k] + sk) * rp + P.composition[k] * prix, ch = monde.chantier[k][i];
+      // (et le manque d'un changement de type demandé, J3-03, relu à la biomasse de fin d'épaississement)
+      const sk = k < 3 ? scT[k] : 0, dk = manqueType(typeCible[i], ty, k, mi, monde.mtEcart[k][i]);
+      const besoin = (sk === 0 ? P.composition[k] * (rp + prix) : (P.composition[k] + sk) * rp + P.composition[k] * prix) + dk, ch = monde.chantier[k][i];
       if (ch > besoin) {
         const trop = ch - besoin, Cm = P.capacite[k] * mi + P.capaciteVeine[k] * vol[i];
         monde.chantier[k][i] = besoin; monde.phi[k][i] += trop / Cm;
