@@ -67,18 +67,43 @@ test('registre des critères : docs/v2/j3/criteres.md est la table rendue du reg
 // Ajouté après la contre-épreuve de K1-1 (docs/v2/j3/contre-k1.md, D2). Seuil 3 de J3-108 : « aucune mesure de temps
 // n'est écrite par le workflow ». Le journal du run cité par le registre (enregistré dans tests/donnees/releve-ci/) porte,
 // sur chaque ligne, le temps de calcul de la partie mesuré en CI (performance.now de l'outil), « tempsCalcul » sur le
-// résumé de chaque tranche et « temps » sur chaque verdict. J3-108 ne se dit donc « passe » que si ce journal ne porte
-// aucune durée, ou si une décision du directeur citée au registre (champ « decision ») a tranché la lecture de ce seuil.
+// résumé de chaque tranche et « temps » sur chaque verdict.
+// Refondu par la décision 62 (e) du J3 (J3-108, voie b ; défaut m3 de docs/v2/j3/contre-k1-b.md). Ancienne forme :
+// « J3-108 n'est « passe » que si le journal de son run ne porte aucune durée, ou par une décision du directeur citée
+// (D2) » : un champ « decision » qui contenait le mot « décision » suffisait, même sur un journal plein de durées. La
+// décision 62 (e) ferme cette porte : le workflow n'écrit plus aucune durée et une nouvelle poussée ferme J3-108 ; il
+// n'est donc « passe » que sur le journal d'un run, enregistré, où aucune ligne « @@ » ne porte de durée.
 const DUREES = new Set(['temps', 'tempsCalcul', 'heures']);
 const durees = (x, chemin = '') => (x === null || typeof x !== 'object' ? []
   : Object.entries(x).flatMap(([k, v]) => [...(DUREES.has(k) ? [chemin + k] : []), ...durees(v, chemin + k + '.')]));
+// les durées du journal enregistré du run `run` (toutes ses tâches) ; null si le journal n'est pas enregistré
+const dureesDuRun = run => {
+  let jobs;
+  try { jobs = JSON.parse(lire(`./donnees/releve-ci/jobs-${run}.json`)).jobs; } catch { return null; }
+  const trouvees = [], lues = [];
+  for (const j of jobs) {
+    let texte;
+    try { texte = lire(`./donnees/releve-ci/log-${j.id}.txt`); } catch { continue; }
+    lues.push(j.id);
+    for (const l of lignesArobase(texte)) for (const d of durees(l.objet)) trouvees.push(`${l.cle} : ${d}`);
+  }
+  return lues.length ? trouvees : null;
+};
+// pourquoi J3-108 ne peut pas être « passe » (vide : il peut l'être)
+const refusJ3108 = c => {
+  if (c.etat !== 'passe') return [];
+  const t = dureesDuRun(c.run);
+  if (t === null) return [`journal du run ${c.run} non enregistré dans tests/donnees/releve-ci/`];
+  return t.length ? [`le journal du run ${c.run} porte des durées (${t.slice(0, 4).join(' ; ')}…)`] : [];
+};
 
-test('registre des critères : J3-108 n\'est « passe » que si le journal de son run ne porte aucune durée, ou par une décision du directeur citée (D2)', () => {
+test('registre des critères : J3-108 n\'est « passe » que sur le journal enregistré d\'un run qui ne porte aucune durée, aucune décision citée n\'y supplée (décision 62 e ; m3)', () => {
   const c = registre().criteres.find(x => x.id === 'J3-108');
-  if (c.etat !== 'passe') return;
-  const jobs = JSON.parse(lire(`./donnees/releve-ci/jobs-${c.run}.json`)).jobs;
-  const trouvees = new Set();
-  for (const j of jobs) for (const l of lignesArobase(lire(`./donnees/releve-ci/log-${j.id}.txt`))) for (const d of durees(l.objet)) trouvees.add(`${l.cle} : ${d}`);
-  assert.ok(!trouvees.size || (typeof c.decision === 'string' && /décision/.test(c.decision)),
-    `J3-108 « passe » au registre, mais le journal du run ${c.run} porte des durées (${[...trouvees].slice(0, 4).join(' ; ')}…) et aucune décision du directeur n'est citée`);
+  assert.deepEqual(refusJ3108(c), [], `J3-108 « ${c.etat} » au registre`);
+  // la mutation D2 bis de la contre-épreuve (m3) : « passe » sur le run 48759282472, dont le journal porte des durées,
+  // avec une décision citée ; refusé
+  const m3 = { ...c, etat: 'passe', run: 48759282472, decision: 'décision 62 (e)' };
+  assert.equal(refusJ3108(m3).length, 1);
+  assert.match(refusJ3108(m3)[0], /porte des durées/);
+  assert.match(refusJ3108({ ...c, etat: 'passe', run: 1 })[0], /non enregistré/);
 });

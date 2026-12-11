@@ -11,6 +11,10 @@ import { fileURLToPath } from 'node:url';
 import { idCase, commandesCase, sousTranches } from '../tools/tranche-ci.mjs';
 
 const RACINE = fileURLToPath(new URL('..', import.meta.url));
+// les champs de durée (décision 62 e) : leurs chemins, à toute profondeur
+const DUREES = new Set(['temps', 'tempsCalcul', 'heures']);
+const durees = (x, chemin = '') => (x === null || typeof x !== 'object' ? []
+  : Object.entries(x).flatMap(([k, v]) => [...(DUREES.has(k) ? [chemin + k] : []), ...durees(v, chemin + k + '.')]));
 
 test('tranche-ci : la case porte un identifiant stable (critère, lieu, automate ou variante, graines)', () => {
   assert.equal(idCase({ critere: 'J1-11', lieu: 'eveil', outil: 'arene-ecran', graines: [1, 25] }), 'J1-11-eveil-ecran-1-25');
@@ -53,6 +57,13 @@ test('tranche-ci : une vraie tranche de 2 graines de J2-38 à Premier contact, l
     assert.deepEqual(arobase, lignes, 'chaque ligne réécrite dans le journal');
     const t = JSON.parse(r.stdout.split('\n').find(l => l.startsWith('@@ tache ')).slice(9));
     assert.deepEqual([t.id, t.outil, t.parties, t.victoires, t.code], [id, 'arene', 2, 2, 0]);
-    assert.equal(t.tempsCalcul, +lignes.reduce((a, l) => a + l.temps, 0).toFixed(3));
+    // Refondu par la décision 62 (e) du J3 (J3-108, voie b : le workflow n'écrit plus aucune durée). Ancienne forme :
+    // t.tempsCalcul égalait la somme des « temps » des lignes, que les lignes portaient. Nouvelle forme : ni les lignes
+    // réunies, ni les lignes « @@ », ni le résumé de la tranche ne portent de durée (temps, tempsCalcul, heures), à
+    // aucune profondeur ; tout le reste de la ligne de l'outil est gardé.
+    assert.deepEqual(durees(lignes), [], 'aucune durée dans les lignes réunies');
+    assert.deepEqual(durees(arobase), [], 'aucune durée dans les lignes du journal');
+    assert.deepEqual(durees(t), [], 'aucune durée dans le résumé de la tranche');
+    assert.ok(lignes.every(l => Number.isInteger(l.empreinte) && Number.isInteger(l.ticGagne) && l.issue && l.critere === 'J2-38'), 'le reste de la ligne est gardé');
   } finally { rmSync(d, { recursive: true, force: true }); }
 });

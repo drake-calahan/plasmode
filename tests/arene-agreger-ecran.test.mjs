@@ -42,3 +42,19 @@ test('arene --agreger : des lignes de J1-11 et du jalon 2 dans les mêmes fichie
   assert.ok(r.some(x => x['J2-38']), JSON.stringify(r));
   assert.ok(r.some(x => x.critere === 'J1-11' && x.victoires === 1));
 });
+
+// Décision 62 (e) du J3 (J3-108, voie b) : l'agrégation de la tâche agreger n'écrit ni « temps » ni « heures » (ni aucune
+// durée), même quand les lignes lues en portent encore (lignes d'avant la décision, relevés du J2).
+const DUREES = new Set(['temps', 'tempsCalcul', 'heures']);
+const durees = (x, chemin = '') => (x === null || typeof x !== 'object' ? []
+  : Object.entries(x).flatMap(([k, v]) => [...(DUREES.has(k) ? [chemin + k] : []), ...durees(v, chemin + k + '.')]));
+
+test('arene --agreger : les verdicts ne portent aucune durée (ni temps ni heures), à aucune profondeur (décision 62 e)', () => {
+  const j2 = { critere: 'J2-38', lieu: 'contact', automate: 'scripte', variante: 'scripte', graine: 1, gagne: true, ticGagne: 4020, issue: { etat: 'gagne', tic: 4020 }, temps: 4 };
+  const j1 = { critere: 1, lieu: 'eveil', automate: 'eveil', graine: 1, ticGagne: 1400, cellules: 120, issue: { etat: 'gagne', tic: 1400 }, passe: true, empreinte: 1, temps: 3 };
+  const r = agreger([j111(1, true), j111(2, false), j2, j1]);
+  assert.ok(r.some(x => x['J2-38']) && r.some(x => x.critere === 'J1-11'), JSON.stringify(r));
+  assert.deepEqual(durees(r), [], JSON.stringify(r).slice(0, 400));
+  // le reste du verdict est gardé
+  assert.ok(r.some(x => x.critere === 'J1-11' && x.parties === 2 && x.victoires === 1 && x.d13));
+});

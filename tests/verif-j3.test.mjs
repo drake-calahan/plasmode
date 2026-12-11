@@ -9,7 +9,9 @@
 //          fusion.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
@@ -246,6 +248,10 @@ test('J3-111 : la contre-épreuve suit le dernier commit de sa tâche ; inscrite
   const seule = TABLE('| tâche | A | A-1 : un | agent A | a1a1a1a | a2a2a2a | — | rendue | r |', '| contre-épreuve | A | A-1 | agent X | cacacac | cacacac | — | tenu | c |');
   assert.deepEqual(verifierTaches(seule, [ca, a1, a2]).violations.map(x => x.regle), ['contre-épreuve prématurée']);
   assert.equal(verifierTaches(seule, [a1, a2, ca], { final: true }).ok, true);
+  // à la borne (défaut m1 de contre-k1-b.md) : une contre-épreuve qui cite le dernier commit de sa tâche s'éprouverait
+  // elle-même ; refusée (la mutation `pc < t.p1` au lieu de `pc <= t.p1` survivait)
+  const borne = TABLE('| tâche | A | A-1 : un | agent A | a1a1a1a | a2a2a2a | — | rendue | r |', '| contre-épreuve | A | A-1 | agent X | a2a2a2a | a2a2a2a | — | tenu | c |');
+  assert.deepEqual(verifierTaches(borne, [a1, a2]).violations.map(x => x.regle), ['contre-épreuve prématurée']);
 });
 
 test('J3-110 : une branche de batteries n\'ajoute à j3 que batteries/plan.json (partie 5 § 7.2 : « et rien d\'autre de neuf ») (D8)', () => {
@@ -264,4 +270,28 @@ test('J3-110 : une branche de batteries n\'ajoute à j3 que batteries/plan.json 
   assert.match(moi.stdout + moi.stderr, /plan\.json/);
   const nulle = spawnSync(process.execPath, ['tools/verif-j3.mjs', '--branche', 'origin/nulle-part-k1'], { cwd: RACINE, encoding: 'utf8' });
   assert.equal(nulle.status, 1, nulle.stdout + nulle.stderr);
+});
+
+// Défaut m2 de docs/v2/j3/contre-k1-b.md : la forme à trois points (`<base>...HEAD`) n'était tenue par aucun essai. Une
+// branche de batteries partie d'une tête de j3 doit rester acceptée quand j3 avance pendant la batterie (le cas ordinaire
+// du § 8.1) : seuls comptent les fichiers que la branche change depuis sa base commune avec j3. Dépôt git temporaire :
+// j3 avance d'un commit après la création de la branche ; avec `<base>..HEAD` (deux points), le fichier de j3 serait
+// compté et la branche refusée.
+test('J3-110 : la branche de batteries se lit depuis sa base commune avec j3, même quand j3 a avancé (forme à trois points, m2)', () => {
+  const { fichiersDepuis, verifierBranche } = verif;
+  const d = mkdtempSync(join(tmpdir(), 'branche-'));
+  const g = (...a) => { const r = spawnSync('git', a, { cwd: d, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout; };
+  try {
+    g('init', '-q', '-b', 'j3'); g('config', 'user.email', 'essai@exemple.invalid'); g('config', 'user.name', 'essai'); g('config', 'commit.gpgsign', 'false');
+    writeFileSync(join(d, 'a.txt'), '1\n'); g('add', '.'); g('commit', '-q', '-m', 'tête de j3');
+    g('checkout', '-q', '-b', 'batteries/j3-essai'); mkdirSync(join(d, 'batteries')); writeFileSync(join(d, 'batteries', 'plan.json'), '{}\n'); g('add', '.'); g('commit', '-q', '-m', 'plan');
+    g('checkout', '-q', 'j3'); writeFileSync(join(d, 'a.txt'), '2\n'); g('commit', '-q', '-am', 'j3 avance');
+    g('checkout', '-q', 'batteries/j3-essai');
+    const f = fichiersDepuis('j3', d);
+    assert.deepEqual(f, ['batteries/plan.json']);
+    assert.equal(verifierBranche(f).ok, true);
+    // la branche qui change aussi un fichier de j3 reste refusée
+    writeFileSync(join(d, 'a.txt'), '3\n'); g('commit', '-q', '-am', 'de trop');
+    assert.equal(verifierBranche(fichiersDepuis('j3', d)).ok, false);
+  } finally { rmSync(d, { recursive: true, force: true }); }
 });
