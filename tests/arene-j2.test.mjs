@@ -7,13 +7,14 @@
 // docs/v2/j2/batteries.md.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, readdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 import path from 'node:path';
 import * as J2 from '../tools/arene-j2.mjs';
 import * as F from '../tools/fourche.mjs';
+import { etatPartie } from '../src/jeu/partie.js';
 
 const ARENE = fileURLToPath(new URL('../tools/arene.mjs', import.meta.url));
 const FOURCHE = fileURLToPath(new URL('../tools/fourche.mjs', import.meta.url));
@@ -127,4 +128,134 @@ test('agregerJ2 : les heures-cœur d’un critère somment le temps de toutes se
   const a = J2.agregerJ2(L);
   assert.ok(Math.abs(a['J2-32'].heures - 0.5) < 1e-9, `J2-32 : ${a['J2-32'].heures} h au lieu de 0,5`);
   assert.ok(Math.abs(a['J2-36'].heures - 0.2) < 1e-9, `J2-36 : ${a['J2-36'].heures} h au lieu de 0,2`);
+});
+
+// ------------------------------------------------------------------------------------------------ valeurs des verdicts
+// Corrections après la contre-épreuve (docs/v2/j2/contre-batteries.md, défaut 1) : les essais ci-dessus ne jouent aucune
+// partie gagnée et ne vérifient que la présence des verdicts. Ceux qui suivent donnent à agregerJ2 des lignes fixées et
+// les relevés de la nuit 1, lisent la chronique sur des événements fixés, et jouent des parties gagnées entières.
+
+// une ligne d'arène fixée (§ 2.1) ; `ticGagne` null pour une défaite
+const fixee = (critere, lieu, variante, graine, ticGagne, plus = {}) => ({
+  critere, lieu, automate: variante, variante, graine, duree: null,
+  issue: { etat: ticGagne === null ? 'perdu' : 'gagne', cause: ticGagne === null ? (plus.cause ?? 'finDatee') : 'objectif', tic: ticGagne ?? 6000 },
+  gagne: ticGagne !== null, ticGagne, avancement: ticGagne === null ? 0.5 : 1, score: ticGagne === null ? 0.5 : 1.2, cellules: 100, empreinte: 1, temps: 1, ...plus,
+});
+const graines = (a, b) => Array.from({ length: b - a + 1 }, (_, q) => a + q);
+
+test('agregerJ2 sur des lignes fixées : J2-38 (Premier contact gagné après 6 000, Le détour au tic 6 290), J2-40 (30 % de la chronique), J2-33 (part privée), J2-36 (garde-fou)', () => {
+  const L = [];
+  // J2-38 : Le détour gagne au tic 6 290 sur les 10 graines ; Premier contact gagne partout, la graine 5 à 6 330 (hors du
+  // seuil « avant 6 000 »), la graine 7 à 5 999 ; La lampe perd la graine 2
+  for (const g of graines(1, 10)) L.push(fixee('J2-38', 'detour', 'scripte', g, 6290));
+  for (const g of graines(1, 10)) L.push(fixee('J2-38', 'contact', 'scripte', g, g === 5 ? 6330 : g === 7 ? 5999 : 3000 + g));
+  for (const g of graines(1, 10)) L.push(fixee('J2-38', 'lampe', 'scripte', g, g === 2 ? null : 4600, g === 2 ? { cause: 'plusDeCoeur' } : {}));
+  // J2-40, Le détour : coeurAffame (chronique 2 100, 30 % = 630) à 2 730 et 1 470 (bornes, tenues), 2 100, 2 731 (hors),
+  // absent ; premierTronc (660) à 660 sur les 5 graines
+  const affame = [2730, 1470, 2100, 2731, null];
+  for (const l of L) if (l.lieu === 'detour' && l.graine <= 5) l.chronique = { coeurAffame: affame[l.graine - 1], premierTronc: 660 };
+  // J2-33 : l'Appel privé perd 95 parties sur 100, Trancher privé 50 ; avec la notion (novice de J2-32), Éveil 70 sur 100
+  for (const g of graines(1, 100)) L.push(fixee('J2-33', 'eveil', 'appel', g, g <= 95 ? null : 2000));
+  for (const g of graines(1, 100)) L.push(fixee('J2-33', 'contact', 'coupe', g, g <= 50 ? null : 3000));
+  for (const g of graines(1, 100)) L.push(fixee('J2-32', 'eveil', 'novice', g, g <= 70 ? 2000 : null));
+  // J2-36 : Éveil gagne 97 sur 100 mais perd les graines 3, 4 et 5 (7 sur 10) ; Le détour perd la graine 2 et les graines
+  // 50 à 59 (9 sur 10) ; Premier contact et La lampe gagnent tout
+  for (const g of graines(1, 100)) {
+    L.push(fixee('J2-36', 'eveil', 'paysage', g, [3, 4, 5].includes(g) ? null : 1500));
+    L.push(fixee('J2-36', 'detour', 'paysage', g, g === 2 || (g >= 50 && g <= 59) ? null : 6290));
+    L.push(fixee('J2-36', 'contact', 'paysage', g, 3000));
+    L.push(fixee('J2-36', 'lampe', 'paysage', g, 4600));
+  }
+  const a = J2.agregerJ2(L);
+  const j38 = a['J2-38'].lieux;
+  assert.deepEqual(j38.detour.dix, { parties: 10, tenues: 10, manquees: [] });
+  assert.deepEqual(j38.contact.dix, { parties: 10, tenues: 9, manquees: [[5, 6330]] }, 'gagnée à 6 330 : hors du seuil ; à 5 999 : dans le seuil');
+  assert.equal(j38.contact.victoires, 10); assert.equal(j38.contact.dansLeSeuil, 9);
+  assert.deepEqual(j38.lampe.dix, { parties: 10, tenues: 9, manquees: [[2, 'plusDeCoeur']] });
+  assert.equal(a['J2-38'].passe, false);
+  const af = a['J2-40'].lieux.detour.evenements.coeurAffame;
+  assert.deepEqual(af.horsSeuil30, [[4, 2731], [5, null]], 'à 30 % près, bornes comprises ; absent = hors du seuil');
+  assert.equal(af.tenu, false); assert.equal(af.presents, 4); assert.equal(af.mediane, 2415);
+  assert.equal(a['J2-40'].lieux.detour.evenements.premierTronc.tenu, true);
+  const ab = a['J2-33'].notions;
+  assert.deepEqual([ab.appel.prive.parties, ab.appel.prive.defaites, ab.appel.prive.d13.decision], [100, 95, 'passe'], 'la part privée compte les défaites');
+  assert.deepEqual([ab.coupe.prive.defaites, ab.coupe.prive.d13.decision], [50, 'echoue']);
+  assert.deepEqual([ab.appel.avec.victoires, ab.appel.avec.parties, ab.appel.avec.d13.decision], [70, 100, 'passe']);
+  assert.equal(a['J2-33'].passe, false);
+  const j36 = a['J2-36'].lieux;
+  assert.deepEqual([j36.eveil.victoires, j36.eveil.d13.decision, j36.eveil.gardeFou], [97, 'passe', { parties: 10, victoires: 7 }]);
+  assert.deepEqual(j36.eveil.perdues, [[3, 'finDatee'], [4, 'finDatee'], [5, 'finDatee']]);
+  assert.deepEqual([j36.detour.victoires, j36.detour.gardeFou], [89, { parties: 10, victoires: 9 }]);
+  assert.equal(a['J2-36'].passe, false, 'garde-fou : 7 sur 10 à Éveil (au moins 8, décision 90 d)');
+  // 8 sur 10 suffit
+  const b = J2.agregerJ2(L.map(l => (l.critere === 'J2-36' && l.lieu === 'eveil' && l.graine === 3 ? fixee('J2-36', 'eveil', 'paysage', 3, 1500) : l)));
+  assert.deepEqual(b['J2-36'].lieux.eveil.gardeFou, { parties: 10, victoires: 8 });
+  assert.equal(b['J2-36'].passe, true);
+});
+
+test('suiviChronique (J2-40) : chaque événement est lu à sa première occurrence, et au rang écrit pour les répétés', () => {
+  const s = J2.suiviChronique('detour');
+  s.suivre([{ type: 'coeurAffame', org: 2, tic: 100 }]);   // l'autre organisme : ne compte pas
+  s.suivre([{ type: 'coeurAffame', org: 1, tic: 539 }, { type: 'annonce', genre: 1, tic: 539 }]);
+  s.suivre([{ type: 'coeurRepu', org: 1, tic: 2341 }, { type: 'annonce', genre: 1, tic: 3599 }]);
+  s.suivre([{ type: 'coeurAffame', org: 1, tic: 4139 }, { type: 'coeurRepu', org: 1, tic: 4415 }, { type: 'annonce', genre: 1, tic: 5399 }]);
+  assert.equal(s.tics.coeurAffame, 539, 'première occurrence, pas la dernière');
+  assert.equal(s.tics.coeurRepu, 2341);
+  assert.equal(s.tics['annonce prelevement'], 539);
+  assert.equal(s.tics['annonce prelevement 2'], 3599, 'la 2e annonce, pas la 3e');
+  assert.equal(s.tics.lieuGagne, null);
+  assert.deepEqual(Object.keys(s.tics), J2.CHRONIQUES.detour.map(c => c.nom));
+});
+
+test('agregerJ2 sur les relevés de la nuit 1 (docs/v2/j2/batteries/n1-*) : les verdicts publiés dans batteries.md', () => {
+  const dossier = fileURLToPath(new URL('../docs/v2/j2/batteries/', import.meta.url));
+  const fichiers = readdirSync(dossier).filter(f => /^n1-J2-(3[2-9]|4[01])-run\d+\.jsonl$/.test(f));
+  assert.equal(fichiers.length, 12);
+  const a = J2.agregerJ2(fichiers.flatMap(f => lire(path.join(dossier, f))));
+  assert.deepEqual(['J2-39', 'J2-38', 'J2-40', 'J2-41', 'J2-32', 'J2-33', 'J2-36'].map(c => a[c].passe), [true, false, false, false, false, false, true]);
+  assert.deepEqual(Object.values(a['J2-39'].lieux).map(x => [x.parties, x.gagnees.length]), [[10, 0], [10, 0], [10, 0]]);
+  const j38 = a['J2-38'].lieux;
+  assert.deepEqual(['detour', 'contact', 'lampe'].map(l => [j38[l].dix.tenues, j38[l].victoires, j38[l].dansLeSeuil, j38[l].ticGagne.mediane]),
+    [[10, 98, 98, 6290], [9, 82, 72, 3180], [10, 93, 91, 4660]]);
+  assert.deepEqual(j38.contact.dix.manquees, [[5, 6330]]);
+  const ev = a['J2-40'].lieux;
+  assert.deepEqual([ev.detour.evenements.coeurAffame.mediane, ev.detour.evenements.coeurAffame.tenu], [539, false]);
+  assert.deepEqual(Object.entries(ev.detour.evenements).filter(([, e]) => e.tenu).map(([n]) => n), ['gisementEpuise F0', 'coeurRepu', 'lieuGagne']);
+  assert.deepEqual(Object.entries(ev.contact.evenements).filter(([, e]) => e.tenu).map(([n]) => n), ['contactNoue']);
+  assert.deepEqual(Object.entries(ev.lampe.evenements).filter(([, e]) => e.tenu).map(([n]) => n), ['annonce lampe', 'intervention lampe', 'lieuGagne', 'piocheOuverte']);
+  const j41 = Object.values(a['J2-41'].lignes);
+  // 12 lignes jugées (7 passent, 5 échouent) et 3 lectures publiées sans seuil (la table de batteries.md, ligne par ligne)
+  assert.deepEqual([j41.filter(x => x.passe === true).length, j41.filter(x => x.passe === false).length, j41.filter(x => x.passe === undefined).length], [7, 5, 3]);
+  assert.deepEqual(['eveil', 'detour', 'contact', 'lampe'].map(l => { const x = a['J2-32'].lieux[l]; return [x.novice.victoires, x.novice.parties, x.novice.d13.decision, x.expert.victoires, x.expert.parties, x.expert.d13.decision]; }),
+    [[138, 240, 'passe', 72, 100, 'echoue'], [117, 240, 'echoue', 42, 100, 'echoue'], [203, 240, 'echoue', 218, 240, 'passe'], [200, 240, 'echoue', 74, 100, 'echoue']]);
+  assert.deepEqual(Object.fromEntries(Object.entries(a['J2-33'].notions).map(([n, x]) => [n, [x.prive.defaites, x.prive.parties, x.prive.d13.decision === 'passe' && x.avec.d13.decision === 'passe']])),
+    { appel: [100, 100, false], cran: [52, 100, false], poussee: [44, 100, false], coupe: [46, 100, false], morsure: [13, 100, false], traiter: [91, 100, true], curiosite: [188, 240, false] });
+  assert.deepEqual(Object.values(a['J2-36'].lieux).map(x => [x.victoires, x.gardeFou.victoires]), [[100, 10], [86, 9], [82, 9], [80, 9]]);
+});
+
+test('arène J2 : des parties gagnées entières (Éveil, Scripté et expert ; Premier contact et La lampe, Scripté) portent un tic de victoire entier et un score au-dessus de 1, comme les relevés des batteries', async () => {
+  // Éveil, Scripté, graine 1 : jouerLieu lit la victoire dans les événements du tic où elle tombe
+  const e = J2.jouerLieu({ lieu: 'eveil', graine: 1, automate: 'scripte' });
+  const fin = J2.lireLieu('eveil').fin;
+  assert.equal(etatPartie(e.P).etat, 'gagne');
+  assert.ok(Number.isInteger(e.ticGagne) && e.ticGagne === etatPartie(e.P).tic, `ticGagne ${e.ticGagne}`);
+  assert.ok(J2.scoreLieu({ gagne: true, ticGagne: e.ticGagne, fin, avancement: 1 }) > 1);
+  // les lignes de l'arène, contre celles des batteries de la nuit 1 (mêmes graines, machines de GitHub)
+  const dossier = fileURLToPath(new URL('../docs/v2/j2/batteries/', import.meta.url));
+  const releve = (motif, critere, lieu, variante, graine) => readdirSync(dossier).filter(f => f.startsWith(motif)).flatMap(f => lire(path.join(dossier, f)))
+    .find(l => l.critere === critere && l.lieu === lieu && l.variante === variante && l.graine === graine);
+  for (const [critere, lieu, variante, graine] of [['J2-32', 'eveil', 'expert', 4], ['J2-38', 'contact', 'scripte', 3], ['J2-38', 'lampe', 'scripte', 4]]) {
+    const [l] = await J2.jouerTranche({ critere, lieu, variante, graines: [graine, graine] }, () => {});
+    const quoi = `${critere} ${lieu} graine ${graine}`;
+    formeLigne(l, { critere, lieu, graine });
+    assert.equal(l.gagne, true, quoi);
+    assert.ok(Number.isInteger(l.ticGagne) && l.ticGagne === l.issue.tic, `${quoi} : ticGagne ${l.ticGagne}, issue au tic ${l.issue.tic}`);
+    assert.ok(l.score > 1, `${quoi} : score ${l.score}`);
+    assert.equal(l.score, +(1 + (J2.lireLieu(lieu).fin - l.ticGagne) / J2.lireLieu(lieu).fin).toFixed(4));
+    if (l.chronique) assert.equal(l.chronique.lieuGagne, l.ticGagne, `${quoi} : la chronique date la victoire`);
+    const r = releve('n1-' + critere, critere, lieu, variante, graine);
+    assert.ok(r, `${quoi} : relevé`);
+    const { temps: _t1, ...sans } = l, { temps: _t2, ...attendu } = r;
+    assert.deepEqual(sans, attendu, `${quoi} : la ligne des batteries`);
+  }
 });

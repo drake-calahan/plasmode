@@ -13,7 +13,8 @@
 //   J2-26  l'expert, réglage forcé au tic 0 et bloqué (reglagesForces) : cran 1, 2, 4 sur les lieux 2 à 4 ; Curiosité 0, 1,
 //          2 sur La lampe (tools/verif-lampe.mjs, variantes niche0 à niche2 : La lampe seule, hors campagne).
 //   J2-03  duelMiroir (b = 0,15), expert contre expert (objectif duel), 6 000 tics ; batterie 1 permutée, batterie 2
-//          tournée (option disposition de la scène).
+//          tournée (option disposition de la scène) ; décision 91 (b) : les mêmes avec la même souche aux deux organismes
+//          (permuteeMeme, tourneeMeme : option souche2 1 de la scène ; une course, sans contact).
 //   J2-07  l'expert avec et sans la notion rendre, lieux 2 à 4, partie prolongée jusqu'à la durée du lieu (§ 2.1) ; la
 //          matière de l'organisme 1 au dernier tic.
 //   J2-18  les parties de l'expert de J2-32 (horizon 10, les 4 lieux) rejouées avec les relevés : J2-18 (a, c), J2-19 (a),
@@ -37,6 +38,8 @@
 //          naissances d'Azur à plus d'un arc.
 //   J2-28  (f) La lampe, l'état de fin du Scripté : l'aperçu de Plasticité de chaque allèle du locus 0 contre le fantôme
 //          de carte de 10 pouls (signe de ΔD par arête).
+//   J2-80  (décision 36 ; décision 91 (b)) le gradient de compétence : l'inerte, l'aléatoire (graine de l'aléatoire = graine
+//          de la partie), le naïf et le Scripté, lieux 2 à 4, jusqu'à la fin du lieu (+ 10 tics) ; Éveil n'y est pas soumis.
 //
 // Aucun état neuf : l'arène lit le monde après chaque tic et joue les automates hors du tic. Les durées (temps) sont
 // celles de la machine qui joue ; au conteneur, elles sont prises sous charge.
@@ -64,7 +67,10 @@ import { creerScripteLieu } from './automates/scriptes.mjs';
 import { segmentCoupe } from './premiers-passages.mjs';
 import { murrayMonde, mediane } from './murray.mjs';
 import { releveRetours } from './stabilite-structures.mjs';
-import { regleD13 } from './arene.mjs';
+import { regleD13, wilson } from './arene.mjs';
+import { creerInerte } from '../src/jeu/automates/inerte.js';
+import { creerAleatoire } from '../src/jeu/automates/aleatoire.js';
+import { creerNaif } from '../src/jeu/automates/naif.js';
 import { regleBande } from './arene-j2.mjs';
 
 /** Les données d'un lieu de l'acte I (src/logique/lieux/<nom>.json), copie neuve. */
@@ -213,7 +219,7 @@ export function vainqueurDuel({ n1, n2, b1, b2 }) {
 function partie03(b, d) {
   const objectif = { type: 'duel' }, A = [creerExpert(1, { objectif }), creerExpert(2, { objectif })];
   const r = jouer({
-    source: { scene: 'duelMiroir', disposition: b.variante }, graine: b.graine, automates: A, duree: d ?? 6000, auDela: true,
+    source: { scene: 'duelMiroir', disposition: b.variante.replace(/Meme$/, ''), souche2: b.variante.endsWith('Meme') ? 1 : 3 }, graine: b.graine, automates: A, duree: d ?? 6000, auDela: true,
     arreter: P => { const m = mondeDe(P); return m.organismes[1].n === 0 || m.organismes[2].n === 0; },
   });
   const m = mondeDe(r.P), n1 = m.organismes[1].n, n2 = m.organismes[2].n, b1 = biomasse(m, 1), b2 = biomasse(m, 2), part = vainqueurDuel({ n1, n2, b1, b2 });
@@ -542,7 +548,7 @@ function partie53(b, d) {
   let derniere = null;
   while (c.rang < LIEUX_ACTE_I.length) {
     const nom = LIEUX_ACTE_I[c.rang], rang = c.rang, s = c.porte && c.porte.azur ? c.porte.azur.sort : null;
-    const page = pageDuLieu(rang, { sort: s, azurVivante: s !== 'devoree' });
+    const page = pageDuLieu(rang, { sort: s, azurVivante: s !== 'devoree' && s !== 'eteinte' });
     const carnet = creerCarnetActe1({ lieu: nom });
     let temps = 0, notions = [];
     const A = creerScripteLieu(nom, { sort, envelopper: (vue, tic) => { carnet.trame(vue, (temps = tic / 10), { notions }); return vue; } });
@@ -665,13 +671,30 @@ function partie28(b, d) {
   return l;
 }
 
+// ------------------------------------------------------------------------------------------------ J2-80 : gradient
+
+const AUTOMATES_80 = Object.freeze(['inerte', 'aleatoire', 'naif', 'scripte']);
+function automate80(variante, lieu, graine) {
+  switch (variante) {
+    case 'inerte': return creerInerte();
+    case 'aleatoire': return creerAleatoire(1, { graine });
+    case 'naif': return creerNaif(1);
+    case 'scripte': return creerScripteLieu(lieu);
+    default: throw new RangeError(`J2-80 : automate « ${variante} » (${AUTOMATES_80.join(', ')})`);
+  }
+}
+function partie80(b, d) {
+  const r = jouer({ source: lireLieu(b.lieu), graine: b.graine, automates: [automate80(b.variante, b.lieu, b.graine)], duree: d ?? FINS[b.lieu] + 10 });
+  return { ...ligneDe(b, r, FINS[b.lieu]), automate: b.variante };
+}
+
 // ------------------------------------------------------------------------------------------------ table des critères
 
 const LIEUX_2_4 = ['detour', 'contact', 'lampe'];
 export const CRITERES_SUITE = Object.freeze({
   'J2-34': { lieux: ['reference'], variantes: () => ['expert', 'chargesFixes'], graines: [1, 100], automate: 'expert', partie: partie34 },
   'J2-26': { lieux: LIEUX_2_4, variantes: l => (l === 'lampe' ? ['cran1', 'cran2', 'cran4', 'curiosite0', 'curiosite1', 'curiosite2'] : ['cran1', 'cran2', 'cran4']), graines: [1, 20], automate: 'expert', partie: partie26 },
-  'J2-03': { lieux: ['duel'], variantes: () => ['permutee', 'tournee'], graines: [1, 100], automate: 'expert', partie: partie03 },
+  'J2-03': { lieux: ['duel'], variantes: () => ['permutee', 'tournee', 'permuteeMeme', 'tourneeMeme'], graines: [1, 100], automate: 'expert', partie: partie03 },
   'J2-07': { lieux: LIEUX_2_4, variantes: () => ['avec', 'sans'], graines: [1, 20], automate: 'expert', partie: partie07 },
   'J2-18': { lieux: ['eveil', ...LIEUX_2_4], variantes: () => ['expert'], graines: [1, 100], automate: 'expert', partie: partie18 },
   'J2-13': { lieux: LIEUX_2_4, variantes: () => ['scripte'], graines: [1, 3], automate: 'scripte', partie: partie13 },
@@ -684,6 +707,7 @@ export const CRITERES_SUITE = Object.freeze({
   'J2-04': { lieux: ['contact'], variantes: () => ['rotation'], graines: [1, 3], automate: 'scripte', partie: partie04 },
   'J2-12': { lieux: ['contact'], variantes: () => ['inerte'], graines: [1, 20], automate: 'inerte', partie: partie12 },
   'J2-28': { lieux: ['lampe'], variantes: () => ['scripte'], graines: [1, 20], automate: 'scripte', partie: partie28 },
+  'J2-80': { lieux: LIEUX_2_4, variantes: () => [...AUTOMATES_80], graines: [1, 20], automate: 'gradient', partie: partie80 },
 });
 
 /** Joue la tranche de graines [g0, g1] d'un critère de la suite, d'un lieu et d'une variante ; `ecrire(ligne)` par partie. */
@@ -754,8 +778,25 @@ export function agregerSuite(toutes) {
   // J2-03 : part de l'organisme 1 (nul un demi) dans [40 %, 60 %], chaque batterie (D13)
   if (a('J2-03')) {
     const batteries = {};
-    for (const v of ['permutee', 'tournee']) { const x = de(L, 'J2-03', 'duel', v); batteries[v] = { parties: x.length, nuls: x.filter(l => l.part === 0.5).length, extinctions: x.filter(l => l.issue.cause === 'extinction').length, d13: regleBandeDemi(x.map(l => l.part), 0.4, 0.6) }; }
-    r['J2-03'] = { batteries, passe: Object.values(batteries).every(x => x.d13.decision === 'passe'), heures: heures(de(L, 'J2-03')) };
+    for (const v of ['permutee', 'tournee', 'permuteeMeme', 'tourneeMeme']) { const x = de(L, 'J2-03', 'duel', v); if (!x.length) continue; batteries[v] = { parties: x.length, nuls: x.filter(l => l.part === 0.5).length, extinctions: x.filter(l => l.issue.cause === 'extinction').length, d13: regleBandeDemi(x.map(l => l.part), 0.4, 0.6) }; }
+    // décision 91 (b) : le verdict est celui de la même souche quand ses batteries sont jouées ; souches 1 et 3 publiées
+    const meme = ['permuteeMeme', 'tourneeMeme'].filter(v => batteries[v]), jugees = meme.length ? meme : ['permutee', 'tournee'].filter(v => batteries[v]);
+    r['J2-03'] = { batteries, jugees, passe: jugees.length > 0 && jugees.every(v => batteries[v].d13.decision === 'passe'), heures: heures(de(L, 'J2-03')) };
+  }
+  // J2-80 (décision 36) : par lieu, victoires inerte ≤ aléatoire ≤ naïf ≤ Scripté à une graine près ; Scripté ≥ 18 sur 20 ;
+  // naïf qui perd ≥ 6 sur 20 dans au moins deux lieux ; aléatoire qui perd ≥ 14 sur 20 partout ; Wilson à 95 %. Un lieu
+  // dont une variante n'a pas ses 20 graines ne passe pas.
+  if (a('J2-80')) {
+    const lieux = {};
+    for (const lieu of LIEUX_2_4) {
+      const x = Object.fromEntries(AUTOMATES_80.map(v => { const w = de(L, 'J2-80', lieu, v), k = w.filter(l => l.gagne).length;
+        return [v, { parties: w.length, victoires: k, defaites: w.length - k, wilson: wilson(k, w.length), score: moyenne(w.map(l => l.score)) }]; }));
+      const complet = AUTOMATES_80.every(v => x[v].parties === 20), V = AUTOMATES_80.map(v => x[v].victoires);
+      lieux[lieu] = { ...x, complet, ordre: complet && V.every((k, q) => q === 0 || V[q - 1] <= k + 1),
+        scripte18: complet && x.scripte.victoires >= 18, naifPerd6: complet && x.naif.defaites >= 6, aleatoirePerd14: complet && x.aleatoire.defaites >= 14 };
+    }
+    const Ls = Object.values(lieux), lieuxNaifPerd6 = Ls.filter(l => l.naifPerd6).length;
+    r['J2-80'] = { lieux, lieuxNaifPerd6, passe: Ls.every(l => l.complet && l.ordre && l.scripte18 && l.aleatoirePerd14) && lieuxNaifPerd6 >= 2, heures: heures(de(L, 'J2-80')) };
   }
   // J2-07 : (M_avec − M_sans)/M_avec ≥ 10 % sur chaque lieu (gain apparié)
   if (a('J2-07')) {

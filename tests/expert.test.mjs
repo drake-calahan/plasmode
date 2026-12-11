@@ -22,6 +22,10 @@ import { creerPartie, avancerPartie, mondeDe, etatPartie, journal, evenements } 
 import { creerExpert, candidatsExpert, evaluerExpert, deciderExpert, CONSTANTES_EXPERT } from '../src/jeu/automates/expert.js';
 import { creerInerte } from '../src/jeu/automates/inerte.js';
 import { enveloppe } from './aides/releve.mjs';
+import { jouerScripte } from '../tools/automates/scriptes.mjs';
+import { apercuRendre } from '../src/logique/rendre.js';
+import { E_TB, M } from '../src/logique/structures/etat.js';
+import { DONNEES_RIVALES } from '../src/logique/rivales/donnees.js';
 
 const lieu = nom => JSON.parse(readFileSync(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8'));
 const TOUTES = ['appel', 'cran', 'poussee', 'rendre', 'coupe', 'morsure', 'traiter', 'curiosite'];
@@ -471,6 +475,26 @@ test('J2-03, essai miroir : depuis un état miroir de duelMiroir (b = 0), les de
   }
 });
 
+// Décision 91 (b), J2-03 : l'avancement de base (ne rien faire) se lit pour l'organisme joué, non pour l'organisme 1.
+// Dans duelMiroir, l'objectif « duel » ne dépend d'aucune commande hors de traiter : chaque autre candidat a donc ΔA = 0,
+// pour l'organisme 1 comme pour l'organisme 2, même quand leurs biomasses diffèrent.
+test('décision 91 (b), J2-03 : ΔA se mesure contre la base de l\'organisme joué — dans duelMiroir, une fois les deux corps inégaux, chaque candidat hors traiter a ΔA = 0, pour l\'organisme 1 comme pour l\'organisme 2', () => {
+  for (const disposition of ['base', 'permutee']) {
+    const P = creerPartie({ scene: 'duelMiroir', disposition }, { graine: 1 }), m = mondeDe(P);
+    avancerPartie(P, 600);
+    // tout révélé aux deux (comme l'essai miroir) : chacun voit la biomasse de l'autre
+    m.organismes[1].revele.fill(1); m.organismes[2].revele.fill(1);
+    const opt = { objectif: { type: 'duel' } };
+    const av = o => estimerAvancement({ objectif: opt.objectif }, m, { type: 'rien', org: o }, 10);
+    assert.ok(Math.abs(av(1) - av(2)) > 1e-6, `${disposition} : les deux avancements diffèrent au tic 600 (${av(1)}, ${av(2)})`);
+    for (const o of [1, 2]) {
+      const l = evaluerExpert(m, o, opt).filter(c => c.commande !== null && c.commande.type !== 'traiter' && c.V > -Infinity);
+      assert.ok(l.length > 0, `${disposition}, organisme ${o} : des candidats jouables`);
+      for (const c of l) proche(c.dA, 0, `${disposition}, organisme ${o}, ${c.commande.type} (cible ${c.cible}) : ΔA`, 1e-12);
+    }
+  }
+});
+
 // ------------------------------------------------------------------------------------------------------------ inerte
 
 test('inerte : aucune commande (jouer rend null, journal vide, aucun refus) ; il perd chaque lieu (Le détour, Premier contact, La lampe)', () => {
@@ -486,5 +510,85 @@ test('inerte : aucune commande (jouer rend null, journal vide, aucun refus) ; il
     assert.equal(etatPartie(P).etat, 'perdu', `${nom} : ${etatPartie(P).etat} au tic ${t}`);
     assert.deepEqual(journal(P), []);
     assert.equal(refus, 0);
+  }
+});
+
+// ------------------------------------------------------------------------------------------- décision 91 (b) : rendre, cran
+
+/**
+ * Les candidats rendre de l'expert (notions réduites à rendre), évalués aux tics donnés d'une partie du Scripté du lieu :
+ * par tic, { liste, decision, apercu (par structure : l'aperçu de Rétracter, [cellules de la branche aval, Σ c0·m, …]), c0 }.
+ */
+function rendreAuxTics(lieu, graine, tics) {
+  const vus = new Map();
+  jouerScripte(lieu, {
+    graine, duree: Math.max(...tics) + 1,
+    suivre(P) {
+      const m = mondeDe(P); if (!tics.includes(m.tic) || vus.has(m.tic)) return;
+      const sauve = m.notions; m.notions = Object.freeze(['rendre']);
+      const liste = evaluerExpert(m, 1, {}), decision = deciderExpert(m, 1, {});
+      m.notions = sauve;
+      const apercu = {};
+      for (const c of liste) if (c.commande) { const s = new Float64Array(4); apercuRendre(m, 1, c.commande.structure, s); apercu[c.commande.structure] = [...s]; }
+      vus.set(m.tic, { liste, decision, apercu, c0: m.organismes[1].P.composition[0] });
+    },
+  });
+  return vus;
+}
+const candidatRendre = (vu, id) => vu.liste.find(c => c.commande && c.commande.structure === id);
+
+test('décision 91 (b) : l\'expert rend une Veine en déclin et une Boucle inutiles (Le détour, Scripté graine 2 au tic 1 800 : VD1 ; graine 4 au tic 2 040 : B1) — sur la branche aval, ΔR = e × ses cellules (aucun revenu), prix = la matière brûlée (0,2 × Σ m), V > 0 ; la commande choisie est un rendre', () => {
+  const e = DONNEES_RIVALES.estimateurs.e;
+  for (const [graine, tic, id, choisie] of [[2, 1800, 'VD1', null], [4, 2040, 'B1', 'B1']]) {
+    const vu = rendreAuxTics('detour', graine, [tic]).get(tic);
+    assert.ok(vu, `graine ${graine} : tic ${tic} non atteint`);
+    const c = candidatRendre(vu, id), ap = vu.apercu[id];
+    assert.ok(c, `graine ${graine} : ${id} n'est pas candidat`);
+    assert.equal(c.est.n, ap[0], `graine ${graine}, ${id} : les cellules estimées sont celles de la branche aval`);
+    proche(c.prix, 0.2 * ap[1] / vu.c0, `graine ${graine}, ${id} : prix (matière brûlée)`, 1e-6);
+    proche(c.dR, e * ap[0], `graine ${graine}, ${id} : ΔR (économie de la branche, sans revenu)`, 1e-6);
+    assert.equal(c.dA, 0, `graine ${graine}, ${id} : ΔA`);
+    assert.ok(c.V > 0, `graine ${graine}, ${id} : V = ${c.V}`);
+    assert.ok(vu.decision && vu.decision.type === 'rendre', `graine ${graine} : décision ${JSON.stringify(vu.decision)}`);
+    if (choisie !== null) assert.equal(vu.decision.structure, choisie);
+  }
+});
+
+test('décision 91 (b) : l\'expert ne rend pas une branche qui porte le front d\'un Appel (Le détour, graine 4 au tic 1 680 : B1, ΔR < 0, le gain de l\'Appel perdu) ni une branche qui porte le gisement de l\'objectif (graine 1 au tic 3 720 : VD1, branche de 190 cellules, ΔR = 0, ΔA < 0) ; V < 0', () => {
+  const a = rendreAuxTics('detour', 4, [1680]).get(1680), c = candidatRendre(a, 'B1');
+  assert.ok(c, 'graine 4 : B1 n\'est pas candidat');
+  assert.equal(c.est.n, a.apercu.B1[0], 'graine 4 : branche aval');
+  assert.ok(c.dR < 0, `graine 4, B1 : ΔR = ${c.dR}`);
+  assert.ok(c.V < 0, `graine 4, B1 : V = ${c.V}`);
+  const b = rendreAuxTics('detour', 1, [3720]).get(3720), d = candidatRendre(b, 'VD1');
+  assert.ok(d, 'graine 1 : VD1 n\'est pas candidat');
+  assert.equal(d.est.n, b.apercu.VD1[0], 'graine 1 : branche aval');
+  assert.ok(d.est.n >= 100, `graine 1 : branche de ${d.est.n} cellules`);
+  assert.equal(d.dR, 0, 'graine 1, VD1 : ΔR (le revenu de la branche passe son entretien)');
+  assert.ok(d.dA < 0, `graine 1, VD1 : ΔA = ${d.dA}`);
+  assert.ok(d.V < 0, `graine 1, VD1 : V = ${d.V}`);
+  assert.equal(b.decision, null);
+});
+
+test('décision 91 (b) : le cran à l\'Ouvrage (scène de référence, objectif ouvrage, graine 1, tic 600 ; Fragilité posée à 0,55, Longueur à 1) — la Fragilité suit la part des Ponts du cran (partPonts), la Longueur sa longueur des veines : ΔA = 0,25 pour le cran qui passe Fragilité ≤ 0,5, 0 pour l\'autre ; l\'expert le règle ; à 0,7, aucun cran ne gagne, rien n\'est réglé', () => {
+  const { partPonts: Pp, longueurCran: Lc } = DONNEES_RIVALES.estimateurs, rang = c => (c === 1 ? 0 : c === 2 ? 1 : 2);
+  for (const [fr, attendu] of [[0.55, true], [0.7, false]]) {
+    const P = creerPartie({ scene: 'reference', objectif: 'ouvrage' }, { graine: 1 }), m = mondeDe(P);
+    m.notions = Object.freeze(['cran']);
+    avancerPartie(P, 600);
+    const org = m.organismes[1], S = org.structEtat, r0 = rang(org.etat.cran);
+    S[E_TB + M.fragilite] = fr; S[E_TB + M.longueur] = 1;
+    const l = evaluerExpert(m, 1, {}), crans = l.filter(c => c.commande && c.commande.parametre === 'cran');
+    assert.ok(crans.length >= 2, `${crans.length} réglages du cran candidats`);
+    let gagne = null;
+    for (const c of crans) {
+      const f = fr * Pp[rang(c.commande.valeur)] / Pp[r0], lg = Lc[rang(c.commande.valeur)] / Lc[r0];
+      const dA = (f <= 0.5 ? 0.25 : 0) - (fr <= 0.5 ? 0.25 : 0) + (lg <= 3.5 ? 0 : -0.25);
+      proche(c.dA, dA, `Fragilité ${fr}, cran ${c.commande.valeur} : ΔA`);
+      if (dA > 0 && c.V > 0) gagne = c.commande;
+    }
+    const d = deciderExpert(m, 1, {});
+    if (attendu) { assert.ok(gagne !== null, `Fragilité ${fr} : aucun cran ne gagne`); assert.deepEqual(d, gagne); }
+    else assert.equal(d, null, `Fragilité ${fr} : décision ${JSON.stringify(d)}`);
   }
 });

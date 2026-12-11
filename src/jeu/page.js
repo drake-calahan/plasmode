@@ -136,7 +136,7 @@ export function creerSeance({
   if (partie !== null) P = partie; else nouvellePartie();
 
   const piocheOuverte = () => { const E = mondeDe(P).etatJ2; return !!E && !!E.pioche && E.pioche.etat === 1; };
-  const portePage = () => { const s = c.porte && c.porte.azur ? c.porte.azur.sort : null; return { sort: s, azurVivante: s !== 'devoree' }; };
+  const portePage = () => { const s = c.porte && c.porte.azur ? c.porte.azur.sort : null; return { sort: s, azurVivante: s !== 'devoree' && s !== 'eteinte' }; };
 
   function finirCarteFantome() {
     if (H === null) return;

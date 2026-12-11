@@ -98,6 +98,14 @@ Règles pour tout fichier de `src/logique/` (vérifiées par `npm run verifier`)
 
 La matière est comptée. Pour chaque nutriment, la somme « sol (gisements et détritus) + stocks du corps (stock mobile, réserves, chantiers) + matière des tissus + trésors + ce qui a été brûlé − ce que le lieu a apporté » reste constante pendant toute la partie. Ne brûlent que l'entretien, le prix du pouls, la part non recyclée d'un tissu qui se résorbe ou meurt, l'autodigestion, le périssable, le trop-plein du trésor et ses dépenses (la liste et les transferts sont dans `modele.md`). Un test le vérifie à chaque tic de parties entières ; une règle qui crée ou perd de la matière est un bogue.
 
+## Le budget du tic complet (J2-43)
+
+Mesuré par le lot L sur les lieux 2 à 4 joués par le Scripté (graine 1, `tools/perf.mjs --lieu <lieu> --automate
+scripte`, `tools/alloc.mjs --lieu`, `tools/desopt.mjs --lieu`), au conteneur, **sous charge**, hors fenêtre P12 : (a) moyenne
+0,30 à 0,47 ms, pire 6,0 à 7,6 ms, tous les tics sous 2 000 cellules ; (b) 3,1 à 6,0 Mo alloués sur 5 000 tics après 2 000
+de chauffe, pour un seuil de 60 à 85 ko, et 13 à 53 désoptimisations après le tic 1 000. Détail, allocateurs et (e), le
+coût d'une partie contre la table du § 2.1 : `docs/v2/j2/batteries.md`, nuit 2.
+
 ## Les tests
 
 | Niveau | Outil | Ce qu'il prouve |

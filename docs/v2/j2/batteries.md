@@ -1,6 +1,6 @@
 # Batteries du jalon 2 : arène, projection et nuits
 
-Lot L, tâches 8 et 9 (cahier du jalon 2, § 2.1, § 2.4, § 7.7 ; décision 90 g du § 0.25). Les batteries tournent sur
+Lot L, tâches 8 à 10 (cahier du jalon 2, § 2.1, § 2.4, § 7.7 ; décision 90 g du § 0.25). Les batteries tournent sur
 GitHub Actions, par poussée sur la branche `essais/batteries-j2` (jamais fusionnée, aucun changement de `src/`), dont le
 workflow `essais.yml` (repris de `essais/lampe-1`) lance une matrice de 20 tâches au plus ; chaque tâche joue une tranche
 de 25 graines d'un critère (lieu × automate) en 4 processus et imprime ses relevés dans son journal (lignes « @@ »), relus
@@ -18,7 +18,7 @@ celles des journaux de GitHub Actions sont prises sur ses machines (4 vCPU par t
 - `tools/fourche.mjs` (neuf) : le test de fourche de J2-35 (décisions ouvertes de l'expert, branches rang 1, rang 2 et
   « ne rien faire », densité et trous) ; `--agreger`.
 - `tools/arene-ecran.mjs` : `partieEcranJ2` rend aussi l'avancement final (le score de lieu de J2-36).
-- Essai : `tests/arene-j2.test.mjs` (4 essais) ; vu en échec avant le code (« Cannot find module tools/arene-j2.mjs »,
+- Essai : `tests/arene-j2.test.mjs` (5 essais à la nuit 1, 9 depuis les corrections après contre-épreuve) ; vu en échec avant le code (« Cannot find module tools/arene-j2.mjs »,
   commit 2611d1c), vert après (95afd8c).
 
 Format d'une ligne (§ 2.1) : `{ critere, lieu, automate, variante, graine, duree, issue { etat, cause, tic }, gagne,
@@ -190,7 +190,7 @@ raconte. Au Détour, le cœur a faim dès 539 (le départ maigre), la Delta ne s
 d'abord), jamais la promesse ». **Non essayé** : il demande de refaire le jeu de chaque lieu vers sa chronique (une passe
 de conception, pas un pas de données) ; **au directeur**.
 
-### J2-41 Nécessité des notions — **échoue (6 lignes sur 14 jugées)**
+### J2-41 Nécessité des notions — **échoue (5 lignes sur 12 jugées)**
 
 Runs 48616325745 (Le détour, Premier contact) et 48616949284 (La lampe), graines 1 à 20 ; le Scripté complet du Détour
 et de Premier contact est lu sur J2-38.
@@ -329,3 +329,329 @@ comme leur critère l'écrit et renvoyées au directeur.
    80 ; Appel et Le détour manquent par la part « avec ». Même proposition que 3 et 4.
 6. **J2-51** : cicatrices arrondies par le champ 28 et genre Morsure absent du champ 10 ; proposition, corriger
    `tools/grandeurs.mjs` (conversion du champ 28) et coder le genre Morsure dans le champ 10 (lot I), essai d'abord.
+
+## Nuit 2 (tâche 9, suite, 10/12)
+
+Même branche `essais/batteries-j2`, reprise de j2 à f4a40cb (l'arène de la suite) par la fusion 07d22e3 ; mêmes
+machines (4 vCPU, 4 processus par tâche), même relevé par l'API. Les vagues 4 à 6 sont des **essais** de replis du § 2.4 :
+le fichier `src/jeu/partie.js` de la seule branche d'essais lit trois variables d'environnement (`ESSAI_JETONS_DEPART`,
+`ESSAI_PLAFOND_ACTE_I`, `ESSAI_REPLIS`) ; sans elles rien ne change, et rien de ce code n'entre dans j2.
+
+| Vague | Run | Commit (essais) | Contenu | Tâches | Début et fin (UTC) | Heures-cœur | Charge (uptime, 1 min : min, médiane, max) |
+|---|---|---|---|---|---|---|---|
+| 1 | 48622330066 | cb973f2 | J2-35, fourche, 3 lieux × 20 graines | 15 | 18:57:14 – 18:59:47 | 0,777 | non relevée (la fourche n'imprime pas `uptime`) |
+| 2 | 48625385640 | d784b53 | J2-34 (expert, charges fixes), J2-03 (permutée, tournée), J2-07, J2-26, J2-18 sur les 4 lieux (dont J2-19 a, J2-21, J2-23, J2-24, J2-02b), J2-13, J2-15 | 18 | 19:12:37 – 19:16:21 | 2,032 | 0,21 ; 4,52 ; 6,07 (36 relevés) |
+| 3 | 48625466781 | 74344ac | J2-16 (dont J2-18 b, J2-22), J2-17, J2-25, J2-27, J2-53, J2-04 b, J2-12 a, J2-28 f | 17 | 19:13:02 – 19:29:28 | 3,374 | 0,08 ; 4,53 ; 6,76 (34) |
+| 4 | 48629147777 | 5530f9b | essais E1 (Cadran, pas 1 : échange tournant), E2 (Veines), E3 (les deux) sur J2-16 et J2-17 ; E4 (Trésor, pas 1 : jetons de départ 3) sur J2-18 des lieux 2 à 4 et la vérification de La lampe | 19 | 19:31:31 – 19:35:50 | 2,066 | 0,11 ; 3,92 ; 6,09 (36) |
+| 5 | 48629183135 | 230077f | essai E4 sur J2-35 (fourche, jetons de départ 3) | 15 | 19:31:42 – 19:35:53 | 0,822 | non relevée |
+| 6 | 48630220349 | 892fb8f | essai E5 (Trésor, pas 2 : plafond de l'acte I 120 S, avec les jetons 3 du pas 1) sur J2-18 des lieux 2 à 4 et la vérification de La lampe | 4 | 19:36:56 – 19:40:21 | 0,455 | 0,07 ; 3,86 ; 4,18 (6) |
+| **Nuit 2** | | | | **88** | | **9,53** | |
+
+- Conclusions : `success` pour les vagues 1, 2, 3 et 5 ; `failure` pour 4 et 6, par la seule tâche du verdict de La lampe
+  (`verif-lampe.mjs --verdict` sort en 1 quand une ligne manque : (a) et (b), dette nommée, et à la vague 6 la ruée). Toutes
+  les tranches ont rendu `code=0`.
+- **Plafond** (décision 59) : 4,66 (nuit 1) + 9,53 (nuit 2) = **14,2 heures-cœur** sur 40 : le plafond tient.
+- **Relevés bruts** : `docs/v2/j2/batteries/n2-<critère>-run<run>.jsonl` (16 fichiers, 3 391 lignes) pour la base ;
+  `n2e-<essai>-<critère>-run<run>.jsonl` (11 fichiers, 2 357 lignes) pour les essais. `node tools/arene.mjs --agreger
+  docs/v2/j2/batteries/n2-J2-*-run4862538*.jsonl docs/v2/j2/batteries/n2-J2-*-run4862546*.jsonl` rend l'agrégat de la base ; `node tools/fourche.mjs --agreger` celui de
+  J2-35 ; `node tools/verif-lampe.mjs --verdict` celui des vérifications de La lampe.
+- **Outils** (j2) : `tools/arene-j2-suite.mjs` (les critères de la suite ; essai b432d79, vu en échec « Cannot find
+  module », code f4a40cb) ; `tools/perf.mjs --automate scripte`, `tools/alloc.mjs --lieu`, `tools/desopt.mjs --lieu`
+  (J2-43 a et b ; essai 0b7fb8a, vu en échec 3 sur 3 : « automate inconnu « scripte » », « option inconnue --lieu » ;
+  code 7099a06).
+
+### J2-34 Bande de l'Ouvrage — **manqué**
+
+Place de référence, objectif Ouvrage, 6 000 tics, 100 graines par joueur. Expert : **0 victoire sur 100**, Wilson
+[0 ; 0,037], bande 35 à 65 % : manqué. Charges fixes : 100 défaites sur 100 (« au plus 10 % » : tenu). Les 100 empreintes
+finales sont identiques entre les deux variantes : l'expert n'émet jamais `regler` sur le cran (journal de la graine 1 :
+appeler 7, remplacer 32, rappeler 1, pousser 3). Avancement final de 0,36 à 0,89 : 8 pôles reliés sur 9 au mieux.
+
+Repli (§ 2.4, « Ouvrage : L* réglé par pas de 0,1 ») : **non essayé, parce qu'il ne peut rien**. La victoire exige les 9
+pôles reliés, quel que soit L* (objectifs.js : `const tient = (r >= n ? 1 : 0) & cf & cl; … if (E.serie >=
+EVALUATIONS_RONDE) { issue = 1; …`) ; aucune graine n'en relie 9. **Au directeur** (proposition plus bas).
+
+### J2-03 Duel en miroir — **manqué**
+
+duelMiroir, expert contre expert, 6 000 tics, 100 graines par batterie. Part de l'organisme 1 : permutée **96/100**,
+Wilson [0,90 ; 0,98] ; tournée **94/100**, [0,88 ; 0,97] ; tous deux entièrement hors de [40 %, 60 %]. Diagnostic
+(base non permutée, graines 1 à 3) : l'organisme 1 gagne 3 sur 3 ; il porte la souche 1, l'organisme 2 la souche 3.
+Repli : **aucun** (§ 2.4 : « c'est un défaut de symétrie, à trouver et corriger », lots 0a et R). **Au directeur.**
+
+### J2-07 Privé de Rétracter — **manqué**
+
+Lieux 2 à 4, 20 graines appariées : les parties avec et sans `rendre` sont **identiques sur 20 graines sur 20** dans
+chaque lieu (mêmes empreintes) : l'expert ne joue jamais `rendre`, l'écart vaut 0 (seuil 10 %). Aucun repli écrit.
+**Au directeur** (l'expert, § 2.2).
+
+### J2-26 Niches des crans — **manqué**
+
+Expert, 20 graines appariées, réglage forcé et bloqué. Cran : meilleur score moyen au Détour cran 2 (égalité 2 et 4
+départagée par la biomasse, 153 contre 138), à Premier contact cran 2, à La lampe cran 1 : **le cran 4 n'est meilleur
+nulle part**. Curiosité à La lampe (scores moyens : 0 → 0,982, 1 → 1,041, 2 → 1,032) : la valeur 2 est la meilleure dans
+15 graines sur 20 (75 % > 70 %), la valeur 1 dans 5 : manqué. Pas de repli (la ligne Curiosité ne déclenche aucun levier,
+§ 2.4 ; le cran n'a pas de ligne). **Au directeur.**
+
+### J2-18, J2-19 a, J2-21, J2-23, J2-24, J2-02b (parties de l'expert, 4 lieux × 100)
+
+| Critère | Mesure | Seuil | Verdict |
+|---|---|---|---|
+| J2-18 a | 3 377 / 4 872 = **0,693** (Éveil 0,737 ; Détour 0,626 ; Premier contact 0,749 ; La lampe 0,702) | ≥ 0,8 | **manqué** |
+| J2-18 c | suivies 300 tics / instant médian : Éveil 665 / 1 326 ; Détour 1 142 / 3 133,5 ; Premier contact 1 005 / 1 521 ; La lampe 565 / 2 848,5 | publication | publié |
+| J2-19 a | 317 / 1 993 = **0,159** retour par Tronc annoncé | ≤ 0,2 | **tenu** |
+| J2-21 | graines (sur 100) à 2, 4 et 6 types aux tics 1 200, 3 000 et 4 800 : Détour 58, 10, 3 ; Premier contact 96 (passe), 13, 1 ; La lampe 3, 0, 0 | 80 % (D13) | **manqué** (8 instants sur 9) |
+| J2-23 | dépense / prélèvement, moyenne **0,585** | ≥ 0,5 | **tenu** |
+| J2-24 | part repue : Détour **0,674** ; Premier contact 0,294 ; La lampe 0,055 | ≤ 0,3 par lieu | **manqué** (Détour) |
+| J2-02b | 7 épisodes, 0 figé | ≤ 20 % | **tenu** |
+
+Replis :
+- **J2-18 a** (ligne « Seuils de détection » : règle de moyeu) : **non essayable** ; `replis.js` lève : « l'option moyeu
+  attend son point d'appel dans veines.js (lot 0a), à l'arrêt du directeur ». **Au directeur.**
+- **J2-21** : aucune ligne du § 2.4. Le repli de la décision 48 (declinLong 10) vise l'abondance de la Veine en déclin :
+  il relève le seuil d'entrée, donc ne peut pas ajouter de types ; non essayé. **Au directeur.**
+- **J2-24, repli Trésor** (chaque pas remesure J2-23 et J2-24 ; La lampe rejoue la nécessité et « Quand avancer »,
+  décision 28 d) :
+
+| Essai | J2-23 | J2-24 Détour / Premier contact / La lampe | J2-18 a | J2-21 (Détour, Premier contact, La lampe à 1 200 ; les autres instants) | Victoires de l'expert (Détour, Premier contact, La lampe) | La lampe rejouée (20 graines, 7 variantes) |
+|---|---|---|---|---|---|---|
+| Base | 0,585 | 0,674 / 0,294 / 0,055 : manqué | 0,693 | 58, 96, 3 ; tous sous 80 | 42, 91, 74 | (vérification de la décision 89) |
+| E4, pas 1 : jetons 3 | 0,596 | 0,658 / **0,328** / 0,115 : manqué | 0,699 | 59, 99, 60 ; tous sous 80 | 41, 94, 74 | j233, j215, j238, ruée, avance5400, (c) tiennent ; (a), (b) manquent (dette) ; J2-15 : 0,354 sans parade, 0,0085 avec |
+| E5, pas 2 : jetons 3 et plafond 120 S | **0,631** | **0,232 / 0,023 / 0,001 : tenu** | 0,705 | 65, 99, 60 ; tous sous 80 | 56, 96, 72 | **ruée 15/20 (seuil 16) : manqué** ; j233 (18/20), j215, j238 (20/20 avant 6 000), avance5400 (20/20), (c) tiennent ; (a), (b) manquent (dette) ; J2-15 : 0,347 sans parade, 0,006 avec |
+
+  Le pas 1 fait manquer Premier contact (0,328), qui tenait. Le pas 2 tient J2-23 et J2-24 sur les trois lieux, mais
+  rompt la ligne « Quand avancer » de J2-41 à La lampe (la ruée : 15 sur 20) : par la décision 28 d, **le directeur
+  tranche avant la suite** ; le pas 3 (dépenses du lieu) est le sien. J2-19 a reste tenu (avec les parties d'Éveil de la base, comme la ligne Base et la colonne J2-18 a : 0,159 à la base,
+  0,156 au pas 1, 0,141 au pas 2 ; lieux 2 à 4 seuls : 0,177, 0,170 et 0,154),
+  J2-02b aussi (9 épisodes, 0 figé, aux deux pas). Les jetons portent La lampe de 3 à 60 graines sur 100 à 2 types au
+  tic 1 200 (J2-21), sans changer le verdict.
+
+### J2-13, J2-15 — **tenus**
+
+- J2-13 (parties) : 9 parties du Scripté, aucun manque de matière, pire écart d'arrondi relevé 1,46 (aucun manque : monde, bilan, lignes, surplus, arrondi, échanges).
+- J2-15 (batterie, refondée par la décision 89 c) : sans parade, moyenne 0,358 (n 95) ; avec parade, 0,0106 (n 98) ; sans
+  lampe 7 parties sur 200.
+
+### J2-35 Densité de décisions — **manqué**
+
+Fourche, 20 graines par lieu : Le détour densité **0** (11 fenêtres), Premier contact **0,333**, La lampe **0,111** ;
+trous de plus de 90 s dans 20, 11 et 20 graines. Repli (§ 2.4 : « Événements plus tôt dans le lieu, départs plus riches,
+jetons de départ entre 2 et 3, plafond de jetons 6 ») : jetons de départ 3 essayés (vague 5, E4) : Le détour 0 (11
+fenêtres), Premier contact 0,25 (8 fenêtres, 2 comptent), La lampe 0,444 (9 fenêtres, 4 comptent) ; trous dans 20, 17 et
+20 graines : **toujours manqué**. Le plafond de jetons vaut déjà 6 (`JETONS_MAX = 6`, corps.js) ; les événements plus tôt
+et les départs plus riches sont des données de lieu à concevoir : **au directeur**.
+
+### J2-16, J2-17, J2-18 b, J2-22 (expert, place de référence) — **manqués**
+
+| Essai | J2-16 Calme ponts (≥ 0,95) | Franc boucles (≥ 1) | Fort boucles (≥ 3) / ponts (≤ 0,85) | J2-18 b Boucle médiane (≥ 900) | J2-22 α médian ([2,5 ; 3,3]) | J2-17 a sans coupe (≥ 0,10) / avec (≥ 0,15) | J2-17 b plus longue suite (≥ 5) | Heures-cœur |
+|---|---|---|---|---|---|---|---|---|
+| Base | 0,999 | 0,01 | 0,01 / 0,999 | 330 (197 Boucles) | 3,507 (61 graines avec α) | −0,306 / +0,520 | 4,6 | (vague 3) |
+| E1, échange tournant | 0,997 | 0,02 | 0,04 / 0,993 | 370 | 3,82 | −0,348 / +0,528 | 4,6 | 0,541 |
+| E2, Veines (Dmax 1 200, Qh 3) | 0,999 | 0,04 | 0,06 / 0,994 | 380 | 4,16 | −0,297 / +0,341 | 4,8 | 0,524 |
+| E3, les deux | 0,999 | 0,01 | 0,04 / 0,994 | 390 | 4,15 | −0,317 / +0,425 | **6,05** | 0,441 |
+
+Les replis Cadran puis Veines (options de la tâche 6 de 0b, allumées par `ESSAI_REPLIS`) ne tiennent ni J2-16, ni J2-18 b,
+ni J2-22 ; J2-17 b ne tient qu'avec les deux, J2-17 a (sans coupe) jamais. Aucun n'est proposé à j2. **Au directeur.**
+
+### J2-25 Aperçus des réglages — **manqué**
+
+Cas tirés sur les lieux 2 à 4 (100 graines, état au pouls tiré par hash32(graine, 25)) ; part des cas dans la tolérance :
+cran 1 0,50, cran 2 0,37, cran 4 0,30 ; Curiosité 0 0,363, 1 0,487, 2 0,39 ; Garde 0,45 0,33, 0,6 0,47, 0,8 0,817 ; aucun
+réglage n'atteint 95 %. Aucune ligne du § 2.4. **Au directeur** (lot 0b pour les aperçus).
+
+### J2-27 Allèles de la première pioche — **manqué** (2,068 heures-cœur)
+
+- (a) niche ≥ 10 % sur un des lieux 2 à 4 : tenue par fidèle, fermentation et charognard seulement ; 8 allèles manquent.
+- (b) signature : arythmie et fermentation manquent, les autres tiennent.
+- (d) Plasticité (sur les parties de b) : maillée 0,012, fidèle 0,017, tranchante 0,053, toutes sous 0,15 ; Rythme et
+  Largeur rappelés du lot E (`docs/v2/j2/alleles.md`).
+- Repli (§ 2.4, « Allèles ») : recalibrage par le lot E, retrait arrêté par le directeur : **au directeur et au lot E**.
+
+### J2-53 Carnet de l'acte I — **manqué**
+
+20 campagnes du Symbiote, 20 du Prédateur. Symbiote : 13 campagnes finies ; sort final épargnée 13, dévorée 1, aucun 6.
+Graine 1 : la page de La lampe dit « Elle a dévoré la bleue. Dévoré. », Azur étant morte de Morsures avant d'être à merci :
+« dévor » paraît dans une page du Symbiote. Prédateur : aucune page avec « épargn ». Pas de ligne au § 2.4 : **au
+directeur** (le texte d'une mort d'Azur hors merci, lot I).
+
+### J2-04 b, J2-12 a (Premier contact) — **tenus**
+
+J2-04 b : 3 graines, 0 écart. J2-12 a : 0 Boucle, 0 naissance à deux arcs sur 3 287 naissances.
+
+### J2-28 f Plasticité (La lampe) — **manqué**
+
+Signe de ΔD prédit sur : maillée 0,628, fidèle 0,557, tranchante 0,836 des arêtes (seuil 0,9). Pas de ligne au § 2.4 :
+**au directeur** (lot E pour l'aperçu).
+
+### J2-43 a, b, e (Scripté, graine 1, lieux 2 à 4) — conteneur, **sous charge**, hors fenêtre P12
+
+(a) `nice -n 19 node tools/perf.mjs --lieu <lieu> --automate scripte --graine 1 --executions 3` ; charge avant et après :
+Le détour 0,27 / 0,38, Premier contact 0,38 / 0,48, La lampe 0,48 / 0,71. Tous les tics ont un corps de moins de 2 000
+cellules.
+
+| Lieu | Tics | Moyenne | p99 | Pire | Sans marque : p99 / moyenne | Sans marque : pire | Pic | Verdict |
+|---|---|---|---|---|---|---|---|---|
+| Le détour | 6 300 | 0,348 ms | 0,909 | 6,109 | 2,846 | 3,258 | tic 1 | tient |
+| Premier contact | 7 200 | 0,469 | 1,808 | 7,606 | 1,571 | 3,879 | tic 2 | tient |
+| La lampe | 7 200 | 0,299 | 0,665 | 6,012 | 2,321 | 3,422 | tic 1 | tient |
+
+**Tenu sous charge** ; le verdict reste au banc (fenêtre P12).
+
+(b) `nice -n 19 node --expose-gc tools/alloc.mjs --lieu <lieu> --chauffe 2000 --tics 5000 --profil 0` (la partie du
+Scripté rejouée par son journal ; rejeu fidèle sur les trois lieux ; 0 ramassage) :
+
+| Lieu | Octets sur 5 000 tics | Seuil | Par tic | Premiers allocateurs (`--chauffe 2000 --tics 1500 --profil 1`) |
+|---|---|---|---|---|
+| Le détour | 5 991 280 | 85 200 (84 événements du corps, 59 des structures) | 1 198 | chaine (lignes.js:17) 332,6 o/tic ; sommerSegment (tableau.js:115) 91,4 ; hasOwnProperty 45,2 ; renommer (suivi.js:189) ; crediterTresor (coeur.js:214) |
+| Premier contact | 3 110 072 | 59 848 | 622 | — |
+| La lampe | 5 145 504 | 66 896 | 1 029 | sectionSegment (extraction.js:479) 128,7 ; chaine 99,6 ; prixExpression (expression.js:42) 39,7 ; fourches (carrefours.js:62) 36,2 |
+
+Désoptimisations après le tic 1 000 (`nice -n 19 node tools/desopt.mjs --lieu <lieu> --tics <durée>`) : Premier contact
+(7 200 tics, merci et Traiter compris) **13** (chevauchement, etapeContacts, ecrireJ2, lireStructures, evaluerMercis,
+etapeLieu, finirMercis, evaluer, etapeObservateur, naissanceCicatriceEtAzur, naissances) ; Le détour (6 300) **41**,
+surtout ecrireTrame au tic 3 900 ; La lampe (7 200) **53**, dont une vague « wrong map » au tic 1 800. **(b) manqué** sur
+les trois lieux (allocation et désoptimisations). Aucun repli (§ 2.4, J2-43a : « l'échec est publié ») : **au directeur**,
+avec les allocateurs ci-dessus pour le lot 0b (structures) et 0a (coeur.js).
+
+(e) Coût d'une partie relevé sur les machines de GitHub (s par partie, nuits 1 et 2) contre la table du § 2.1 : Éveil 1,6
+à 3,0 (table 4,8 à 7,2) ; Le détour 4,9 à 6,6 (5,5 à 8,3) ; La lampe 3,7 à 6,5 (7,2 à 10,8) ; Premier contact 4,8 à 10,5
+(9,4 à 14) ; place de référence 4,2 à 5,9 par 600 s de jeu (3 à 4,5 par 300 s) ; duel 6,9 (9,6 à 14,4) ; campagne 17,3.
+Les budgets du téléphone ne se mesurent pas ici (pas de téléphone ni de banc) : **non mesuré** pour cette part.
+
+### Choix et écarts de mesure (nuit 2, publiés)
+
+- J2-03 : la victoire du duel est l'objectif 6 « duel » du § 3.10.9 ; un nul compte un demi (aucun nul relevé).
+- J2-34 : les charges fixes sont jugées sur leurs défaites (100 sur 100), lues comme « au plus 10 % » de victoires.
+- J2-26 : la Curiosité est jugée sur les données actuelles de La lampe (la vérification du § 4.5 n'est pas tenue : (a) et
+  (b) en dette nommée).
+- J2-25 : l'état est celui de la fin du pouls tiré ; les branches jouent 600 tics sans autre commande.
+- La pioche de La lampe est fermée par la carte 0 quand elle s'ouvre (J2-53, J2-28 f, alloc et desopt).
+- J2-12 a : Premier contact joué par l'inerte, prolongé au-delà de l'issue.
+- J2-53 : le carnet est lu sur les campagnes jouées par le Scripté de chaque lieu.
+- J2-43 b : `alloc.mjs --lieu` rejoue la partie du Scripté par son journal (le Scripté hors de la boucle mesurée) ; le
+  rejeu est vérifié par l'empreinte.
+
+### Au directeur (nuit 2)
+
+7. **Trésor (J2-24)** : le pas 2 (jetons 3, plafond 120 S) tient J2-23 et J2-24 sur les trois lieux mais fait manquer la
+   ruée de La lampe (15 sur 20 pour 16). Proposition : trancher par la décision 28 d entre (i) adopter le pas 2 et
+   reprendre la ligne « Quand avancer » avec (a) et (b) à la passe de conception, ou (ii) le pas 3 (dépenses du Détour, seul
+   lieu manqué au pas 1 avec Premier contact à 0,328), essayé sur `essais/batteries-j2`.
+8. **J2-34** : l'Ouvrage ne se gagne pas (8 pôles sur 9 au mieux) et le repli L* ne touche pas la victoire. Proposition :
+   revoir l'expert sur l'objectif Ouvrage (il ne règle jamais le cran) avant tout changement de la place.
+9. **J2-03** : défaut de symétrie (96 et 94 % pour l'organisme 1, souches 1 et 3) : proposition, rendre la même souche aux
+   deux organismes de duelMiroir, puis chercher l'avantage restant (lots 0a et R).
+10. **J2-07, J2-26 (cran 4), J2-16, J2-17, J2-18 b, J2-22** : l'expert ne rend jamais et ne choisit pas les crans qui font
+    les boucles ; les replis Cadran et Veines n'y suffisent pas. Proposition : une passe de l'expert (§ 2.2 : Rétracter,
+    cran) avant tout repli de données, puis rejouer ces six critères.
+11. **J2-18 a** : la règle de moyeu attend son arrêt (point d'appel dans veines.js, lot 0a) ; proposition, l'arrêter et
+    l'essayer sur la branche d'essais.
+12. **J2-21, J2-25, J2-28 f, J2-53** : sans ligne de repli ; propositions : J2-21 au lot 0b avec J2-18 a (même cause : peu
+    de structures durables) ; J2-25 et J2-28 f, revoir les aperçus (0b, E) ; J2-53, un texte de mort d'Azur hors merci
+    (lot I).
+13. **J2-35** : jetons 3 sans effet utile ; proposition, les événements plus tôt et les départs plus riches à la passe de
+    conception de l'acte I, avec J2-40 et J2-41.
+14. **J2-27** : au lot E (recalibrage), retrait au directeur.
+15. **J2-43 b** : allocation 52 à 77 fois au-dessus du seuil (622 à 1 198 octets par tic pour 256) et désoptimisations tardives ; proposition, les allocateurs
+    publiés ci-dessus (chaine, sommerSegment, sectionSegment, renommer, crediterTresor) aux lots 0b et 0a, puis remesure.
+
+## Critères portés par L : état à la fin de la nuit 2
+
+« Tenu sous charge » : mesuré au conteneur, verdict au banc (fenêtre P12). Les essais npm cités sont ceux de `npm test`
+à 7099a06 (1 405 essais, 1 399 passent ; les 6 échecs sont ceux de la dette nommée).
+
+| Critère | État | Preuve |
+|---|---|---|
+| J2-02b | tenu | 7 épisodes, 0 figé (nuit 2, vague 2) ; essais « J2-02 b, relevé » |
+| J2-03 | manqué | 96/100 et 94/100 pour l'organisme 1 |
+| J2-04b | tenu | 3 graines, 0 écart (vague 3) |
+| J2-07 | manqué | avec et sans rendre identiques, 20/20 graines |
+| J2-10 (d) | tenu | essai « J2-10 d : Épargner exécuté au tic ≡ 52 … » (npm test) |
+| J2-12a | tenu | 0 Boucle, 0 naissance à deux arcs (vague 3) |
+| J2-13 (parties) | tenu | 9 parties, aucun manque, pire 1,46 |
+| J2-14f | tenu | essai « J2-14 (f) : Azur dévorée à Premier contact … » (npm test) |
+| J2-15 (batterie) | tenu | 0,358 sans parade, 0,0106 avec |
+| J2-16 | manqué | Franc 0,01 boucle ; Fort 0,01 et 0,999 ; replis Cadran, Veines essayés |
+| J2-17 | manqué | (a) sans coupe −0,306 ; (b) 4,6 ; replis essayés |
+| J2-18 | manqué | (a) 0,693 ; (b) 330 tics ; (c) publié |
+| J2-19 (a) | tenu | 0,159 |
+| J2-21 | manqué | 8 instants sur 9 sous 80 % |
+| J2-22 | manqué | 3,507 |
+| J2-23 | tenu | 0,585 |
+| J2-24 | manqué | Détour 0,674 ; tenu à l'essai E5, qui casse la ruée de La lampe (au directeur) |
+| J2-25 | manqué | aucun réglage à 95 % |
+| J2-26 | manqué | cran 4 jamais meilleur ; Curiosité 2 à 75 % |
+| J2-27 (a) | manqué | 3 allèles sur 11 tiennent (b et d publiés, manqués) |
+| J2-28f | manqué | 0,628, 0,557, 0,836 pour 0,9 |
+| J2-32 | manqué | nuit 1 |
+| J2-33 | manqué | nuit 1 |
+| J2-34 | manqué | expert 0/100 |
+| J2-35 | manqué | densités 0 ; 0,333 ; 0,111 ; repli jetons 3 essayé |
+| J2-36 | tenu | nuit 1 |
+| J2-37 | tenu | essais « J2-37 » (7, npm test) |
+| J2-38 | manqué | nuit 1 (Premier contact, graine 5) |
+| J2-39 | tenu | nuit 1 |
+| J2-40 | manqué | nuit 1 ; proposé en dette nommée (au directeur, nuit 1) |
+| J2-41 | manqué | nuit 1 (5 lignes sur 12 jugées) |
+| J2-43 (a) | tenu sous charge | moyennes 0,30 à 0,47 ms, pires 6,0 à 7,6 ms |
+| J2-43 (b) | manqué | 3,1 à 6,0 Mo pour 60 à 85 ko ; 13 à 53 désoptimisations après le tic 1 000 |
+| J2-43 (e) | publié pour la table ; non mesuré pour les budgets du téléphone | coûts relevés par critère, nuits 1 et 2 |
+| J2-43 (g) | tenu sous charge | lot-l.md : moyenne 2,00 ms, pire 3,45 ms à 5 000 cellules |
+| J2-46 (état de campagne) | tenu | essais « J2-46 » (npm test) |
+| J2-50 | tenu | essais « J2-50 » (npm test) |
+| J2-51 (passage d'arène) | manqué | nuit 1 (champ 28, genre Morsure du champ 10) |
+| J2-52 | tenu | essais « J2-52, detour / contact / lampe » (npm test) |
+| J2-53 (campagnes) | manqué | « dévor » dans une page du Symbiote (graine 1) |
+| (a) et (b) de La lampe, J2-02 a | dette nommée | décisions 89 d et 74 ; (a) et (b) rejouées aux essais E4 et E5 : manquent toujours ; J2-02 a non rejouée |
+
+## Corrections après contre-épreuve
+
+Contre-épreuve : `docs/v2/j2/contre-batteries.md` (31c4f13, renvoyée pour un défaut majeur et quatre mineurs). Chaque
+défaut a été rejoué avant d'être corrigé ; les mutations l'ont été dans une copie jetable (`git worktree add --detach
+/home/user/mut-l2`, remise à zéro par `git checkout -- .` après chacune), contre les essais neufs, sous `nice -n 19`.
+
+| Défaut | Reproduction | Correction | Preuve |
+|---|---|---|---|
+| 1, majeur : les essais de l'arène ne gardent pas la valeur des verdicts | rejoué : la garde de première occurrence de `suiviChronique` est rendue redondante par le compteur (`++vus[a] === rang`) ; la retirer seule ne change rien (Le détour, graine 1 : `coeurAffame` 539, comme le relevé). Les chiffres du rapport (539 → 4 139, 2 341 → 4 415, 3 681 → 6 201) sortent quand le compteur est relâché aussi (`++vus[a] >= rang`) : c'est cette mutation, « chaque occurrence écrase la précédente », qui est gardée ici | essais neufs (cd42fa0), vus en échec (« horsSeuil30 » absent, « J2.suiviChronique is not a function »), puis 1101f88 (`suiviChronique` exporté, clé renommée) | voir la table des mutations |
+| 4, mineur : `horsSeuil15` pour un seuil de 30 % | lu dans `agregerJ2` | clé `horsSeuil30` (1101f88) ; l'essai sur lignes fixées la lit | essai « agregerJ2 sur des lignes fixées » |
+| 2, mineur : J2-19 a, deux bases mêlées | `node tools/arene.mjs --agreger` : avec les 100 parties d'Éveil de la base, 0,159 (base), 0,156 (pas 1), 0,141 (pas 2) ; lieux 2 à 4 seuls, 0,177, 0,170, 0,154 | phrase récrite sur une base (avec Éveil, comme la ligne Base et la colonne J2-18 a, qui comptent Éveil : 0,699 et 0,705), l'autre publiée à côté | section « J2-18, J2-19 a … » |
+| 3, mineur : « 4 essais » | `grep -c "^test(" tests/arene-j2.test.mjs` : 5 à 31c4f13, 9 après cd42fa0 | « 5 essais à la nuit 1, 9 depuis les corrections » | section « L'arène du J2 » |
+| 5, mineur, branche d'essais : `resume.cjs` compte deux fois la fourche | lignes `base` du run 48622330066 : 0,776 heure-cœur, toutes les lignes : 1,372 | sur `essais/batteries-j2` : essai `tests/essais-resume.test.mjs` (84a5b6b, vu en échec : 4 parties, 0 victoire, 170 s au lieu de 2, 1, 100), puis ae3bd5b : seules les lignes `base` comptent (temps, parties, victoires lues sur `issue`) ; rejoué sur les relevés : 0,776 et 0,822 heure-cœur. Poussé avec `[skip ci]` : aucun run lancé (`gh api …/actions/runs?branch=essais/batteries-j2` : le dernier reste 892fb8f) | essais de la branche |
+| Relevé par les essais neufs, hors de la contre-épreuve : en-tête de J2-41 | l'agrégat de la nuit 1 (et la table de la section) donne 12 lignes jugées, 7 passent, 5 échouent, plus 3 lectures publiées sans seuil et la ligne Trancher et Morsure non calculée ; l'en-tête écrivait « 6 lignes sur 14 », la contre-épreuve « 8 passent, 6 échouent » | « 5 lignes sur 12 jugées » (en-tête et état final) ; verdict inchangé (échoue) | essai « agregerJ2 sur les relevés de la nuit 1 » |
+
+Les essais neufs :
+- `tests/arene-j2.test.mjs` : « agregerJ2 sur des lignes fixées » (Premier contact gagné à 6 330, hors du seuil, et à
+  5 999, dedans ; Le détour au tic 6 290 ; La lampe qui perd une graine ; J2-40 à 30 % bornes comprises, absent compté
+  hors seuil ; J2-33, la part privée compte les défaites ; J2-36, garde-fou à 7 sur 10 refusé et à 8 sur 10 tenu) ;
+  « suiviChronique » (première occurrence, deuxième annonce au rang 2, l'autre organisme ignoré) ; « agregerJ2 sur les
+  relevés de la nuit 1 » (les verdicts et les chiffres publiés plus haut) ; « des parties gagnées entières » (Éveil, le
+  Scripté par `jouerLieu` et l'expert graine 4 par `jouerTranche` ; Premier contact graine 3 et La lampe graine 4, le
+  Scripté de J2-38) : `ticGagne` entier égal au tic de l'issue, score au-dessus de 1, égal à 1 + (fin − t_v)/fin, la
+  chronique date la victoire, et chaque ligne est celle des batteries de la nuit 1, temps mis à part.
+- `tests/arene-j2-suite.test.mjs` : « agregerSuite sur les relevés de la nuit 2 » (J2-34, J2-26, J2-03, J2-07, J2-18 a,
+  J2-19 a, J2-21, J2-23, J2-24, J2-02b, J2-13, J2-15, J2-16, J2-18 b, J2-22, J2-17, J2-25, J2-27, J2-53, J2-04 b,
+  J2-12 a, J2-28 f, valeurs de la section Nuit 2).
+- Aucun essai existant n'est modifié ni retiré ; les deux en-têtes de fichier gardent leur texte, une note précède les
+  essais neufs.
+
+Mutations (copie jetable, essais neufs de l'arène ou de la suite) :
+
+| Mutation | Où | Essais neufs |
+|---|---|---|
+| Signe : `l.ticGagne < 6000` devient `> 6000` (celle du rapport) | `agregerJ2`, J2-38 | **prise** : 2 échecs (lignes fixées, relevés de la nuit 1) |
+| Ordre : `if (etatPartie(P).etat !== 'enCours') break;` juste après `avancerPartie` (celle du rapport) | `jouerLieu` | **prise** : « des parties gagnées entières » échoue |
+| Oubli d'état, telle qu'écrite au rapport : `tics[c.nom] === null &&` retiré seul | `suiviChronique` | équivalente (aucun effet : le compteur garde déjà la première occurrence) ; 4 sur 4 passent |
+| Oubli d'état, celle qui rend les chiffres du rapport : garde retirée et `++vus[a] >= rang` | `suiviChronique` | **prise** : 2 échecs (« suiviChronique », parties gagnées : chronique de Premier contact) |
+| La part privée de J2-33 compte les victoires | `agregerJ2` | **prise** : 2 échecs |
+| Garde-fou de J2-36 à 7 sur 10 | `agregerJ2` | **prise** : lignes fixées |
+| J2-24 : `s.moyenne <= 0.3` devient `>= 0.3` | `agregerSuite` | **prise** |
+| J2-03 : les extinctions comptent leur contraire | `agregerSuite` | **prise** |
+| Témoin : « porter à 240 » avant « échoue » | `regleBande` | prise par l'essai D13 existant |
+
+Coût dans `npm test` : les deux fichiers de l'arène passent de 5 + 5 à 9 + 6 essais ; dans `nice -n 19 npm test` (sous
+charge), les essais neufs prennent 7,6 s (parties gagnées), 44 ms (nuit 2), 10 ms (nuit 1), 3 ms et 0,5 ms.
+
+`nice -n 19 npm test` à 1101f88 : 1 410 essais, 1 404 passent ; les 6 échecs sont la dette nommée (coupe de tronc
+contournée, vraie boucle, exploration clairsemée, les deux famines du tiers lointain, « trésor : à deux nutriments … base
+de non-régression prise à 05807ab »), rejoués seuls : les mêmes 6 échouent, aucun autre ; 8 min 18 s sous charge. Le R2
+n'est pas paru. `nice -n 19 npm run verifier` : « documents : 6 actes, un épilogue, 23 lieux, tableau des actes à jour ;
+vérification : 181 fichiers, syntaxe correcte ».

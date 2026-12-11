@@ -44,6 +44,7 @@ import { COUPE } from '../coupe.js';
 import { DONNEES_RIVALES } from '../rivales/donnees.js';
 import { ouverte } from '../monde.js';
 import { aMerci, assiegee } from '../traiter.js';
+import { brancheRendre } from '../rendre.js';
 
 /** Évaluations d'une ronde (1 800 tics, une évaluation tous les 10 tics). */
 export const EVALUATIONS_RONDE = 180;
@@ -89,7 +90,7 @@ function travail(monde) {
   if (X && X.N === monde.N) return X;
   X = T.objectifs = {
     N: monde.N, calc: creerDistances(monde.L, monde.H), bloque: new Uint8Array(monde.N),
-    vu: new Int32Array(monde.N), file: new Int32Array(monde.N), gen: 0, ote: new Uint8Array(monde.N),
+    vu: new Int32Array(monde.N), file: new Int32Array(monde.N), gen: 0, ote: new Uint8Array(monde.N), branche: new Int32Array(monde.N),
     vue: null, vueDe: null, motsFragilite: motsDe(0.5), motsLongueur: motsDe(3.5), longueur10: 35,
   };
   return X;
@@ -255,7 +256,7 @@ function distanceAuGisement(monde, o, g, vus) {
   const G = monde.etat.gisements[g];
   return distanceA(monde, o, G.y * monde.L + G.x, vus);
 }
-function distanceA(monde, o, cible, vus) {
+function distanceA(monde, o, cible, vus, avecOte = false) {
   const X = travail(monde), bloque = X.bloque, mur = monde.mur, proprio = monde.proprio, N = monde.N;
   const org = monde.organismes[o], rev = org.revele;
   // (vus = 1 : une cellule cachée à o n'est pas lue, elle ne bloque pas ; ses propres cellules lui sont révélées)
@@ -264,7 +265,8 @@ function distanceA(monde, o, cible, vus) {
   X.calc.calculer(bloque, X.file, 1);
   const de = X.calc.de, liste = org.liste;
   let d = LOIN;
-  for (let a = 0; a < org.n; a++) { const x = de[liste[a]]; if (x < d) d = x; }
+  const ote = X.ote;
+  for (let a = 0; a < org.n; a++) { const i = liste[a], x = de[i]; if (x < d && !(avecOte && ote[i] !== 0)) d = x; }
   return d;
 }
 function milliemesTenir(d0, d) {
@@ -343,10 +345,10 @@ function progresDe(monde, L, ob, o, a) {
 function mesuresOuvrage(monde, org, ob) {
   void ob;
   const S = org ? org.structEtat : null;
-  if (S === undefined || S === null || S[E_INIT] === 0) return { relies: 0, cf: 0, cl: 0 };
+  if (S === undefined || S === null || S[E_INIT] === 0) return { relies: 0, cf: 0, cl: 0, fr: -1, lg: -1, l10: 35 };
   const fr = S[E_TB + M.fragilite], lg = S[E_TB + M.longueur], r = S[E_TB + M.gisementsRelies];
   const l10 = monde.etatJ2 !== undefined ? monde.etatJ2.lieu.longueurCible10 : 35;
-  return { relies: r > 0 ? r : 0, cf: fr >= 0 && fr <= 0.5 ? 1 : 0, cl: lg >= 0 && lg <= l10 / 10 ? 1 : 0 };
+  return { relies: r > 0 ? r : 0, cf: fr >= 0 && fr <= 0.5 ? 1 : 0, cl: lg >= 0 && lg <= l10 / 10 ? 1 : 0, fr, lg, l10 };
 }
 
 function avancementDe(monde, L, ob, o) {
@@ -474,14 +476,43 @@ function estimerFlocons(monde, L, ob, o, c, H) {
 }
 
 function estimerOuvrage(monde, L, ob, o, c, H) {
-  const s = mesuresOuvrage(monde, monde.organismes[o], ob);
-  let r = s.relies;
+  const org = monde.organismes[o], s = mesuresOuvrage(monde, org, ob);
+  let r = s.relies, cf = s.cf, cl = s.cl;
   const ci = cibleDe(monde, o, c);
   if (ci !== null) {
     const g = gisementVu(monde, o, ci.i);
     if (g > 0 && L.gisements.tenu[g] === 0 && !monde.etat.gisements[g].epuise && atteinte(monde, o, ci, H)) r++;
   }
-  return Math.min(1, 0.5 * Math.min(1, r / ob.n) + 0.25 * s.cf + 0.25 * s.cl);
+  // décision 91 (b), Choix : le cran à l'Ouvrage — la Fragilité (longueur des Ponts sur celle de l'ossature) suit la part
+  // des Ponts de l'estimateur du cran (partPonts, § 3.10.8), la Longueur suit sa longueur des veines (longueurCran)
+  if (c && c.type === 'regler' && c.parametre === 'cran' && s.fr >= 0) {
+    const P = DONNEES_RIVALES.estimateurs.partPonts, Lc = DONNEES_RIVALES.estimateurs.longueurCran, r0 = rangCran(org.etat.cran), r1 = rangCran(c.valeur);
+    const fr = s.fr * P[r1] / P[r0], lg = s.lg * Lc[r1] / Lc[r0];
+    cf = fr >= 0 && fr <= 0.5 ? 1 : 0; cl = s.lg >= 0 && lg <= s.l10 / 10 ? 1 : 0;
+  }
+  // décision 91 (b), Choix : rendre — les gisements reliés dont aucune cellule de o hors de la branche aval ne reste
+  if (c && c.type === 'rendre') r -= gisementsPerdus(monde, o, c.structure);
+  return Math.min(1, 0.5 * Math.min(1, Math.max(0, r) / ob.n) + 0.25 * cf + 0.25 * cl);
+}
+const rangCran = c => (c === 1 ? 0 : c === 2 ? 1 : 2);
+// la branche aval de la structure (rendre) marquée dans X.ote, ses cellules dans X.branche ; rend leur nombre (0 : refusée)
+function marquerBranche(monde, o, structure) {
+  const X = travail(monde), n = brancheRendre(monde, o, structure, X.branche);
+  for (let a = 0; a < n; a++) X.ote[X.branche[a]] = 1;
+  return n > 0 ? n : 0;
+}
+function effacerBranche(monde, n) { const X = travail(monde); for (let a = 0; a < n; a++) X.ote[X.branche[a]] = 0; }
+// les gisements non vides que touche la branche aval de la structure et qu'aucune autre cellule de o ne touche
+function gisementsPerdus(monde, o, structure) {
+  const n = marquerBranche(monde, o, structure); if (n === 0) return 0;
+  const X = travail(monde), org = monde.organismes[o], Gs = monde.etat.gisements, dans = new Set(), hors = new Set();
+  for (let a = 0; a < org.n; a++) {
+    const i = org.liste[a], g = gisementVu(monde, o, i); if (g === 0 || Gs[g].epuise || !(Gs[g].reste > 0)) continue;
+    (X.ote[i] !== 0 ? dans : hors).add(g);
+  }
+  effacerBranche(monde, n);
+  let k = 0; for (const g of dans) if (!hors.has(g)) k++;
+  return k;
 }
 
 // une cellule de cœur de org (décision 87 a : le scalpel ne la prélève pas)
@@ -489,7 +520,9 @@ function estCoeurDe(org, i) { const cs = org.etat.coeurs; for (let h = 0; h < cs
 
 function estimerRelie(monde, L, ob, o, c, H) {
   const g = ob.gisement + 1, tic = monde.tic, th = tic + 60 * H;
-  const tenu = tenuVivant(monde, o, g, false);
+  let tenu = tenuVivant(monde, o, g, false);
+  // décision 91 (b), Choix : rendre — le gisement reste-t-il tenu sans la branche aval (comptée rendue dès maintenant) ?
+  if (c && c.type === 'rendre' && tenu === 1) { const n = marquerBranche(monde, o, c.structure); if (n > 0) { tenu = tenuVivant(monde, o, g, true); effacerBranche(monde, n); } }
   // un Appel ou une Poussée vers le gisement : tenu dès qu'il est atteint
   let tAtteint = Infinity;
   const ci = cibleDe(monde, o, c);
@@ -606,7 +639,10 @@ function estimerCoupe(monde, az, c, rect, rev) {
 
 function estimerTenir(monde, L, ob, o, c, H) {
   const d0 = L.etatObjectif.d0, g = ob.gisement + 1, G = monde.etat.gisements[g];
-  const d = distanceA(monde, o, G.y * monde.L + G.x, 1);
+  // décision 91 (b), Choix : rendre — la distance des cellules de o hors de la branche aval
+  const nb = c && c.type === 'rendre' ? marquerBranche(monde, o, c.structure) : 0;
+  const d = distanceA(monde, o, G.y * monde.L + G.x, 1, nb > 0);
+  if (nb > 0) effacerBranche(monde, nb);
   const ci = cibleDe(monde, o, c);
   let dp = d;
   if (ci !== null && d < LOIN) {

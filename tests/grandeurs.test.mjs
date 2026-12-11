@@ -417,3 +417,13 @@ test('grandeursDe(partie) : toutes les grandeurs, lues par mondeDe ; rien ne cha
   // Azur est une rivale de Premier contact : ses grandeurs sont là quand elle est révélée au joueur
   assert.ok(Array.isArray(g1.rivales));
 });
+
+// I8 (passage d'arène de J2-51, nuit 1 des batteries, run 48616325745 : 10 écarts « contact.cicatrices » à Premier
+// contact) : la définition du § 5.8 de « Fin de la cicatrice » est « Champ 28 », qui range centre et rayon en Int32 ;
+// l'outil rend la cicatrice comme ce champ l'écrit (centre et rayon tronqués), non les réels de l'état.
+test('§ 5.8, contact : une cicatrice au centre et au rayon réels est rendue comme le champ 28 l\'écrit (Int32, tronqués)', () => {
+  const { monde } = monde0();
+  monde.tic = 2701;
+  Object.assign(monde.etatJ2.cicatrices[0], { fin: 3060, x: 80.5, y: 56.5, rayon: 3.7071067811865475 });
+  assert.deepEqual(G.contact(monde).cicatrices, [{ x: 80, y: 56, rayon: 3, fin: 3060 }]);
+});

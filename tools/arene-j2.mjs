@@ -181,7 +181,11 @@ export const CHRONIQUES = Object.freeze({
   ],
 });
 
-function suiviChronique(lieu) {
+/**
+ * Le suivi de la chronique d'un lieu (J2-40) : `suivre(evenements)` après chaque tic ; `tics[nom]` garde le tic de la
+ * première occurrence de chaque événement mesuré (de la rang-ième pour un événement répété), null tant qu'il manque.
+ */
+export function suiviChronique(lieu) {
   const L = CHRONIQUES[lieu] ?? [], vus = L.map(() => 0), tics = Object.fromEntries(L.map(c => [c.nom, null]));
   return {
     suivre(ev) { for (const e of ev) for (let a = 0; a < L.length; a++) { const c = L[a]; if (tics[c.nom] === null && c.f(e) && ++vus[a] === (c.rang ?? 1)) tics[c.nom] = e.tic; } },
@@ -425,7 +429,7 @@ export function agregerJ2(toutes) {
       for (const c of CHRONIQUES[lieu]) {
         const tics = v.map(l => l.chronique?.[c.nom]).filter(x => x !== null && x !== undefined);
         const hors = cinq.filter(l => { const t = l.chronique?.[c.nom]; return t === null || t === undefined || Math.abs(t - c.t) > 0.3 * c.t; }).map(l => [l.graine, l.chronique?.[c.nom] ?? null]);
-        evs[c.nom] = { chronique: c.t, mediane: mediane(tics), min: tics.length ? Math.min(...tics) : null, max: tics.length ? Math.max(...tics) : null, presents: tics.length, parties: v.length, horsSeuil15: hors, tenu: cinq.length === 5 && hors.length === 0 };
+        evs[c.nom] = { chronique: c.t, mediane: mediane(tics), min: tics.length ? Math.min(...tics) : null, max: tics.length ? Math.max(...tics) : null, presents: tics.length, parties: v.length, horsSeuil30: hors, tenu: cinq.length === 5 && hors.length === 0 };
       }
       if (lieu === 'lampe') { const f6 = v.map(l => l.revelationF6).filter(x => x !== null && x !== undefined); evs['gisementRevele F6 (hors mesure)'] = { mediane: mediane(f6), presents: f6.length, parties: v.length }; }
       lieux[lieu] = { evenements: evs, passe: Object.values(evs).every(e => e.tenu !== false) };

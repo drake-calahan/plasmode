@@ -334,3 +334,17 @@ for (const f of ['preparer', 'tableau', 'evenementsReseau', 'rangerTroncons']) {
     assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout) ; ${passesNonNulles(listeNonNuls, 300)}`);
   });
 }
+
+// Décision 91 (b) du cahier du jalon 2 (§ 0.26), J2-43 b : les allocateurs que les batteries ont publiés dans la passe
+// (docs/v2/j2/batteries.md, nuit 2 : chaine, lignes.js ; sommerSegment, tableau.js ; sectionSegment, extraction.js ;
+// renommer, suivi.js) passent à des tampons préalloués : aucune ne lit ni ne calcule elle-même un décimal hors d'une
+// primitive compilée (decimaux.js, remède des décisions 60 et 66). Même partie, mêmes drapeaux que les essais R2 : aucun
+// des deux compilateurs n'a le droit de compiler la fonction ; la passe ne doit rien allouer même alors.
+for (const f of ['chaine', 'sommerSegment', 'sectionSegment', 'renommer']) {
+  test(`R2 : la passe n'alloue rien après la 300e même quand aucun compilateur ne compile ${f} (décision 91 b, J2-43 b)`, () => {
+    const PARTIE600 = PARTIE.replace('while (passes < 1000)', 'while (passes < 600)');
+    const { apres, nonNuls, octetsApres, listeNonNuls } = processus(PARTIE600, [`--turbo-filter=-${f}`, `--maglev-filter=-${f}`]);
+    assert.ok(apres >= 250, `${apres} passes sans événement après la 300e`);
+    assert.equal(nonNuls, 0, `${nonNuls} passes sans événement sur ${apres} allouent encore après la 300e (${octetsApres} octets en tout) ; ${passesNonNulles(listeNonNuls, 300)}`);
+  });
+}

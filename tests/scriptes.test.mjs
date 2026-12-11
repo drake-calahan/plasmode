@@ -264,6 +264,50 @@ test('décision 79 (b), Scripté de Premier contact, étape 2 bis : F2 tenu, la 
   assert.deepEqual(decider(politiqueContact, m5, { tic: 59, ...tenuF2, jetons: { libres: 1 } }), []);
 });
 
+// Décision 91 a (J2-38, Premier contact, graine 5 gagnée au tic 6 330, au-delà de 6 000 ; déjà à 472ff79, où la décision 86
+// la comptait parmi ses 10 victoires) : le corps reste à la bouche de la brèche (77, 56), à 3 cellules du bout (80, 55) de
+// la coupe quand la portée est de 2, le lien d'Azur bouchant l'axe du passage ; aucune étape ne l'approche plus, la coupe
+// ne vient jamais et Azur ne s'éteint qu'à 6 330. Étape 4 bis : un bout de la coupe à PROCHE_BOUT (5 cellules) au plus
+// sans être à portée, depuis DELAI_BOUT (600 tics), l'approche faite, un jeton libre : Appel d'étendue à la voisine libre
+// de ce bout, hors du rectangle, la plus proche du corps ; une fois.
+test('décision 91 a, Scripté de Premier contact, étape 4 bis : un bout de la coupe de la brèche à 5 cellules au plus sans être à portée depuis 600 tics, l\'approche faite : Appel d\'étendue à la voisine libre de ce bout, hors du rectangle ; une fois ; rien si le bout est loin ou à portée', () => {
+  const breche = { x0: 33, y0: 29, x1: 37, y1: 31 }, lien = [[36, 30, 2], [37, 30, 2], [38, 30, 2], [39, 30, 2], [40, 30, 2]];
+  const m = creerMemoireContact({ coeurAzur: COEUR_A, breche });
+  decider(politiqueContact, m, { tic: 0, taches: TACHES });
+  m.approche = true;
+  const vue = tic => ({ tic, proprio: proprio(CORPS, [...AZUR, ...lien]), jetons: { libres: 1 } });
+  // les bouts (35, 28) et (35, 32) à 19 (distance d'écran), au-delà de la portée (10) : pas de coupe ; avant 600 tics, rien
+  assert.deepEqual(decider(politiqueContact, m, vue(59)), []);
+  assert.deepEqual(decider(politiqueContact, m, vue(599)), [], 'avant 600 tics');
+  const r = decider(politiqueContact, m, vue(659));
+  assert.equal(r.length, 1, JSON.stringify(r));
+  const [c] = r;
+  assert.deepEqual({ type: c.type, typeAppel: c.typeAppel }, { type: 'appeler', typeAppel: 'etendue' });
+  assert.ok(Math.max(Math.abs(c.x - 35), Math.abs(c.y - 28)) === 1, `voisine du bout (35, 28) : ${c.x}, ${c.y}`);
+  assert.ok(!(c.x >= breche.x0 && c.x <= breche.x1 && c.y >= breche.y0 && c.y <= breche.y1), 'hors du rectangle');
+  assert.deepEqual(decider(politiqueContact, m, vue(719)), [], 'une fois');
+  // le corps à portée d'un bout : la coupe, pas l'Appel
+  const m2 = creerMemoireContact({ coeurAzur: COEUR_A, breche });
+  decider(politiqueContact, m2, { tic: 0, taches: TACHES }); m2.approche = true;
+  const proche = { proprio: proprio([...CORPS, [33, 30], [34, 30], [35, 30]], [...AZUR, ...lien]), jetons: { libres: 1 } };
+  assert.deepEqual(decider(politiqueContact, m2, { tic: 59, ...proche }).map(x => x.type), ['couper']);
+  // les bouts loin (brèche à l'est, bouts à plus de 5 cellules) : rien, même après 600 tics
+  const loin = { x0: 43, y0: 29, x1: 47, y1: 31 }, lienLoin = [[46, 30, 2], [47, 30, 2], [48, 30, 2]];
+  const m3 = creerMemoireContact({ coeurAzur: COEUR_A, breche: loin });
+  decider(politiqueContact, m3, { tic: 0, taches: TACHES }); m3.approche = true;
+  for (const tic of [59, 659, 1259]) assert.deepEqual(decider(politiqueContact, m3, { tic, proprio: proprio(CORPS, [...AZUR, ...lienLoin]), jetons: { libres: 1 } }), [], `loin, tic ${tic}`);
+  // l'approche pas faite : rien
+  const m4 = creerMemoireContact({ coeurAzur: COEUR_A, breche });
+  decider(politiqueContact, m4, { tic: 0, taches: TACHES });
+  for (const tic of [59, 659]) assert.ok(!decider(politiqueContact, m4, vue(tic)).some(x => x.type === 'appeler' && Math.max(Math.abs(x.x - 35), Math.abs(x.y - 28)) <= 1), `sans approche, tic ${tic}`);
+});
+
+test('décision 91 a, J2-38 : le Scripté de Premier contact gagne la graine 5 avant 6 000 tics (6 330 avant l\'étape 4 bis)', () => {
+  const r = jouerScripte('contact', { graine: 5 });
+  assert.equal(r.issue.etat, 'gagne');
+  assert.ok(r.ticGagne !== null && r.ticGagne < 6000, `graine 5 gagnée au tic ${r.ticGagne}`);
+});
+
 test('décision 86 (c), Scripté de Premier contact, étape 2 : un Appel de F2 n\'est pas refait moins de 600 tics après le précédent (dans ce délai, le gisement révélé le plus riche hors F2) ; un jeton libre est servi même sans atteinte', () => {
   const m = creerMemoireContact({ coeurAzur: COEUR_A });
   decider(politiqueContact, m, { tic: 0, taches: TACHES });

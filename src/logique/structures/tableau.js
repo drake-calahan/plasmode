@@ -43,8 +43,8 @@ export function tableau(monde, X, S) {
   // 2 longueur de l'ossature, 3 longueur des ponts, 4 résistance totale ; signature dans X.sig[0]
   const som = X.somme; som[0] = 0; som[1] = 0; som[2] = 0; som[3] = 0; som[4] = 0;
   let bouts = 0, jonctions = 0, viv = 0, touches = 0;
-  for (let v = 0; v < nn; v++) { if (nType[v] === BOUT) bouts++; else if (nType[v] === JONCTION) jonctions++; sommerNoeud(X, v); }
-  for (let s = 0; s < ns; s++) sommerSegment(X, s);
+  for (let v = 0; v < nn; v++) { if (nType[v] === BOUT) bouts++; else if (nType[v] === JONCTION) jonctions++; sommerNoeud(X.somme, X.nVol, v); }
+  for (let s = 0; s < ns; s++) sommerSegment(X.somme, X.sLen, X.sVol, s);
   for (let g = 0; g < X.nSites; g++) if (gVivant[g]) { viv++; if (gTouche[g]) touches++; }
   S[TB + M.cellules] = X.nCellules; copierF(S, TB + M.fluxTotal, X.flux, 0); S[TB + M.noeuds] = nn; S[TB + M.segments] = ns; S[TB + M.bouts] = bouts;
   S[TB + M.jonctions] = jonctions; S[TB + M.composantes] = X.nComp; S[TB + M.cycles] = ns - nn + X.nComp; copierF(S, TB + M.longueurVeines, som, 1);
@@ -111,8 +111,11 @@ export function tableau(monde, X, S) {
 // fois par passe, elles sont compilées dès les premières passes et le restent ; tableau, appelée une fois par passe, ne
 // manie presque que des entiers, et ne met donc presque rien en boîte sur le tas quand elle n'est pas compilée (un nombre
 // décimal lu ou calculé hors du code compilé est mis en boîte). L'ordre des additions est celui d'une boucle unique.
-function sommerNoeud(X, v) { X.somme[0] += X.nVol[v]; }
-function sommerSegment(X, s) { const som = X.somme; som[1] += X.sLen[s]; som[0] += X.sVol[s]; }
+// (sommerNoeud et sommerSegment ne lisent que des tableaux, décision 91 b, J2-43 b : l'objet de travail change de forme
+// d'un monde à l'autre, et une primitive qui le lit est désoptimisée au premier appel avec le monde suivant ; elle restait
+// ensuite interprétée longtemps, et mettait en boîte ce qu'elle lisait : 94 octets par tic au détour, après 2 000 tics)
+function sommerNoeud(som, nVol, v) { som[0] += nVol[v]; }
+function sommerSegment(som, sLen, sVol, s) { som[1] += sLen[s]; som[0] += sVol[s]; }
 // liaison k de la composante principale : longueur de l'ossature, et des ponts (rend 1 pour un pont qui isole un gisement)
 function sommerLiaison(X, k) { const som = X.somme, l = X.lLen[k]; som[2] += l; if (X.lPont[k] && X.lIsole[k] >= 1) { som[3] += l; return 1; } return 0; }
 // signature de la liaison k (forme : extrémités, nombre de segments, longueur au huitième de cellule) et résistance totale ;

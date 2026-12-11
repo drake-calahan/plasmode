@@ -33,6 +33,24 @@ test('jumelle : après n tics, avancerJumelle rend l\'empreinte que la partie re
   }
 });
 
+// Décision 91 a (recherche des autres champs que l'état ne portait pas, après sK) : copierMondeDans ne copiait pas
+// monde.travail.sK non plus ; la jumelle de Premier contact (j2-contact-g1) copiée au tic 3 000 rendait, 300 tics plus
+// loin, une autre empreinte que la partie (aux tics 1 000, 2 000 et 2 700, la même).
+test('jumelle : Premier contact (j2-contact-g1), copiée aux tics 2 700 et 3 000, rend l\'empreinte de la partie 300 tics plus loin (le travail gardé, sK, est copié)', () => {
+  const lieu = JSON.parse(readFileSync(new URL('../src/logique/lieux/contact.json', import.meta.url), 'utf8'));
+  const d = JSON.parse(readFileSync(new URL('./donnees/j2-contact-g1.json', import.meta.url), 'utf8'));
+  for (const t of [2700, 3000]) {
+    const P = creerPartie(lieu, { graine: d.graine, journal: d.journal });
+    avancerPartie(P, t, { auDela: true });
+    const J = creerJumelle(P);
+    copierDans(J, P);
+    for (let k = 0; k < J.monde.travail.sK.length; k++) assert.deepEqual(J.monde.travail.sK[k], mondeDe(P).travail.sK[k], `tic ${t} : sK[${k}] copié`);
+    avancerJumelle(J, 300);
+    avancerPartie(P, 300, { auDela: true });
+    assert.equal(empreinteMonde(J.monde), empreintePartie(P), `tic ${t} : même empreinte 300 tics plus loin`);
+  }
+});
+
 test('jumelle : bordFige est neutre tant que la région est nulle', () => {
   const P = creerPartie({ scene: 'contact' }, { graine: 1 });
   avancerPartie(P, 30, { auDela: true });
@@ -106,9 +124,11 @@ test('restaurerPartie : un état de versionEtat 1 (J1, Éveil) se relit ; les ch
   const ecart1200 = ecart(accus(Q), accus(P));
   for (let o = 0; o < ecart600.length; o++) for (let c = 0; c < 3; c++) assert.ok(Math.abs(ecart1200[o][c] - ecart600[o][c]) <= 1e-9, `accusFlux : mêmes pas de 600 à 1 200 (organisme ${o + 1}, compteur ${c})`);
   assert.equal(empreintePartie(Q), enregistre[1], 'tic 1 200 : la partie rejouée a l\'empreinte enregistrée de la minute 2');
-  // et l'état du J2 se réécrit puis se relit (versionEtat 2)
+  // et l'état du J2 se réécrit puis se relit (versionEtat 3). Refondu à la décision 91 a (sK gardé, l'état creux passe à
+  // la version 3) ; la forme d'avant : « (versionEtat 2) … assert.equal(new DataView(tampon).getUint32(4, true), 2,
+  // 'versionEtat 2') ».
   const tampon = new ArrayBuffer(tailleEtat(P)), nb = copierEtat(P, tampon);
-  assert.equal(new DataView(tampon).getUint32(4, true), 2, 'versionEtat 2');
+  assert.equal(new DataView(tampon).getUint32(4, true), 3, 'versionEtat 3');
   const R = restaurerPartie(eveil(), tampon.slice(0, nb));
   assert.equal(empreintePartie(R), empreintePartie(P));
 });

@@ -22,7 +22,7 @@ import { CAMPAGNE, titreLieu, pageDuLieu } from '../src/interface/textes/campagn
 import { LOCUS_FANTOME } from '../src/interface/textes/acte1.js';
 import { profilFin } from '../src/logique/evolution/marques.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
-import { creerCamera, redimensionner, poserBoite } from '../src/interface/camera.js';
+import { creerCamera, redimensionner, poserBoite, paliersDe } from '../src/interface/camera.js';
 
 const lieu = nom => JSON.parse(readFileSync(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8'));
 const donnee = f => JSON.parse(readFileSync(new URL(`./donnees/${f}`, import.meta.url), 'utf8'));
@@ -321,4 +321,15 @@ test('page : &automate=expert et novice jouent par la séance (horizon 10 et 1),
   const src = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /n'est pas branché sur la page du J2/);
   assert.match(src, /creerAutomateMonde\(/); assert.match(src, /creerAutomateEcran\(/);
+});
+
+// (I8) La page du J2 créait sa caméra sans `j2` : paliersDe (camera.js) ne rend les paliers du portrait (1, 3, 4 ; § 5.7)
+// qu'à une caméra du J2, si bien qu'au portrait la page gardait ceux du J1 (1, 1,5, 2). Trouvé en relisant principal.js
+// pour J2-55 sur les trames du Scripté (tests/scripte-ecran-j2.test.mjs, qui crée sa caméra avec j2).
+test('page : la caméra de la page du J2 est une caméra du J2 (paliers du portrait, § 5.7)', () => {
+  const src = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8');
+  assert.match(src, /creerCamera\(\{[^}]*\bj2\s*:\s*J2\b[^}]*\}\)/);
+  const c = creerCamera({ largeur: 104, hauteur: 104, j2: true });
+  redimensionner(c, 369, 905);
+  assert.deepEqual(paliersDe(c), [1, 3, 4]);
 });

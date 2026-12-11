@@ -112,7 +112,7 @@ function construire(source, graine, bruitLongueur) {
     // option nourri (décision 66 : la fenêtre de J2-43 b dans un monde qui vit) : 10 fois la quantité du cahier sous
     // chaque goutte
     // option disposition (J2-03) : 'base', 'permutee' ou 'tournee' (scenes.js, DISPOSITIONS_DUEL)
-    case 'duelMiroir': monde = sceneDuelMiroir({ graine: g, bruitLongueur: bruitLongueur ?? 0.15, nourri: source.nourri ?? false, disposition: source.disposition ?? 'base' }).monde; break;
+    case 'duelMiroir': monde = sceneDuelMiroir({ graine: g, bruitLongueur: bruitLongueur ?? 0.15, nourri: source.nourri ?? false, disposition: source.disposition ?? 'base', souche2: source.souche2 ?? 3 }).monde; break;
     default: throw new RangeError(`partie : scène inconnue « ${scene} »`);
   }
   // toutes les scènes de partie : acte I (II pour suiteActeII), sans fin datée ni objectif (seules les défaites les
@@ -371,7 +371,9 @@ function rejouerPioche(P) {
 
 /**
  * L'état à porter au lieu suivant (§ 3.3) : `{ genome, expressionEnAttente, marques, profil, azur : { sort, humeur },
- * devoresAPorter }` ; sort ∈ { null, 'devoree', 'epargnee' } (dévorée : Azur touchée n'a plus de cellule).
+ * devoresAPorter }` ; sort ∈ { null, 'devoree', 'eteinte', 'epargnee' } (dévorée : Azur touchée n'a plus de cellule après
+ * un Dévorer du joueur, devoresAPorter > 0 ; éteinte, décision 91 a, J2-53 : Azur n'a plus de cellule sans Dévorer — faim,
+ * Morsures hors Traiter).
  */
 export function porteePartie(P) {
   const m = P.monde, o1 = m.organismes[1], az = m.organismes[2], x = o1 ? o1.etatJ2.expressionEnAttente : null;
@@ -380,7 +382,7 @@ export function porteePartie(P) {
     expressionEnAttente: x === null || x === undefined ? null : { ...x },
     marques: o1 ? Array.from(o1.marques) : [],
     profil: o1 ? Array.from(o1.profil) : [],
-    azur: { sort: az ? (az.etatJ2.epargnee ? 'epargnee' : az.n === 0 && az.etatJ2.touchees > 0 ? 'devoree' : null) : null, humeur: az ? az.humeur[0] : 0 },
+    azur: { sort: az ? (az.etatJ2.epargnee ? 'epargnee' : az.n === 0 ? (az.etatJ2.touchees > 0 && m.etatJ2.observateur.devoresAPorter > 0 ? 'devoree' : 'eteinte') : null) : null, humeur: az ? az.humeur[0] : 0 },
     devoresAPorter: m.etatJ2.observateur.devoresAPorter,
   };
 }
