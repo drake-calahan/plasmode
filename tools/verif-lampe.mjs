@@ -95,6 +95,28 @@ export function placeValide([x, y]) {
   return { tient: manques.length === 0, manques, ...r };
 }
 
+/**
+ * Les dérogations à placeValide (décision 68 g du J3) : (lieu, gisement, décision). Seule F6 de La lampe y est, à la place
+ * que lui donne lampe.json, (46, 64), adoptée par la décision 63 (a) sans tenir les distances de la décision 25. Une place
+ * ne déroge que si elle est celle du gisement dans les données du lieu ; toute autre place invalide reste refusée.
+ */
+export const DEROGATIONS_PLACE = Object.freeze([Object.freeze({ lieu: 'lampe', gisement: F6, decision: '63 (a)' })]);
+
+const gisementsDu = lieu => lieu === 'lampe' ? G0
+  : JSON.parse(readFileSync(new URL(`../src/logique/lieux/${lieu}.json`, import.meta.url), 'utf8')).gisements;
+
+/** Une place du gisement `gisement` de `lieu` est admise si elle tient les distances (placeValide) ou si une dérogation de
+ * la table (DEROGATIONS_PLACE par défaut) nomme ce lieu et ce gisement, et que la place est la sienne dans les données
+ * du lieu. */
+export function placeAdmise(place, { lieu = 'lampe', gisement = F6, derogations = DEROGATIONS_PLACE } = {}) {
+  if (placeValide(place).tient) return true;
+  return derogations.some(d => {
+    if (d.lieu !== lieu || d.gisement !== gisement) return false;
+    const g = gisementsDu(lieu).find(gi => gi.numero === gisement);
+    return !!g && place[0] === g.x && place[1] === g.y;
+  });
+}
+
 /** Les places entières de la région ouest (x 6 à 16, y 24 à 45) qui tiennent les distances, par distance au départ
  * décroissante (à égalité : x puis y croissants). */
 export function regionOuest() {
@@ -125,9 +147,11 @@ export function donneesEssai(lieu, donnees = DONNEES_BASE) {
   if (!entre(richesse10, 8, 15)) throw new RangeError(`La lampe : richesse10 ${richesse10} (un entier de 8 à 15)`);
   if (!entre(pasQuantite, 0, 4)) throw new RangeError(`La lampe : pas de quantité ${pasQuantite} (0 à 4)`);
   if (!entre(richesseF6, 20, 25)) throw new RangeError(`La lampe : richesse10 de F6 ${richesseF6} (20 à 25)`);
-  // (décision 63 a du J3 : la place de départ, (46, 64), est celle de lampe.json, adoptée sans placeValide ; les places du
-  // levier 3 et la place du J2, PLACE_J2, restent contrôlées)
-  if (!Array.isArray(place) || !(memePlace(place, DONNEES_BASE.place) || ((memePlace(place, PLACE_J2) || PLACES_OUEST.some(p => memePlace(p, place))) && placeValide(place).tient))) {
+  // (décision 63 a du J3 : la place de départ, (46, 64), est celle de lampe.json, adoptée sans placeValide ; depuis la
+  // décision 68 g, cette exception s'écrit dans la table DEROGATIONS_PLACE, que placeAdmise lit ; avant, la place de
+  // départ passait ici sans contrôle ; les places du levier 3 et la place du J2, PLACE_J2, restent contrôlées)
+  const connue = memePlace(place ?? [], DONNEES_BASE.place) || memePlace(place ?? [], PLACE_J2) || PLACES_OUEST.some(p => memePlace(p, place ?? []));
+  if (!Array.isArray(place) || !(connue && placeAdmise(place))) {
     throw new RangeError(`La lampe : place de F6 ${JSON.stringify(place)} (la place de départ, celle du J2 ou l'une des 16 places du levier 3)`);
   }
   const d0 = DONNEES_BASE.dureeLampe;
