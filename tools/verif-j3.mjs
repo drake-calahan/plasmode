@@ -113,12 +113,34 @@ export function lireLivraisons() {
   return existsSync(u) ? JSON.parse(readFileSync(u, 'utf8')) : {};
 }
 
+/** Les lignes JSON d'un relevé (chemin relatif à la racine du dépôt). */
+export function lireReleve(f) {
+  return readFileSync(new URL(f, `file://${RACINE}`), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l));
+}
+
+/**
+ * J2-38 recompté sur les lignes des relevés d'une relivraison (contre-t2.md, m3) : lignes du critère J2-38 et du lieu,
+ * graines 1 à 10 une fois chacune (les autres graines sont ignorées) ; une partie tient si elle est gagnée, au tic 6 290
+ * au Détour (décision 87 c du J2), avant 6 000 à Premier contact et à La lampe (la règle de J2-38 de tools/arene-j2.mjs),
+ * gagnée à Éveil (seuil « gagnée » du registre). Rend { graines (vrai si 1 à 10 y sont une fois chacune), tenues }.
+ */
+export function recompterJ238(lieu, lignes) {
+  const L = lignes.filter(l => l.critere === 'J2-38' && l.lieu === lieu && Number.isInteger(l.graine) && l.graine >= 1 && l.graine <= 10);
+  const vues = new Set(L.map(l => l.graine));
+  const ok = l => l.gagne === true && (lieu === 'detour' ? l.ticGagne === 6290 : lieu === 'eveil' ? true : l.ticGagne < 6000);
+  return { graines: L.length === 10 && vues.size === 10, tenues: L.filter(ok).length };
+}
+
 /**
  * Décision 62 (d) du J3 : un lieu de l'acte I dont les données ont changé depuis BASE_J3 est livré par sa relivraison
  * (registre `livraisons` : { decision, commit, releves, j238: { parties, tenues } }) — relevés présents, commit ancêtre de la
- * tête, données inchangées depuis ce commit, J2-38 (Scripté, graines 1 à 10) gagné 10 sur 10. Rend la liste des manques.
+ * tête, données inchangées depuis ce commit, J2-38 (Scripté, graines 1 à 10) gagné 10 sur 10 au registre et recompté
+ * 10 sur 10 sur les lignes des relevés (`lire`, contre-t2.md m3). Rend la liste des manques.
+ * Limite (contre-t2.md, m3) : seul un changement des données du lieu rouvre sa livraison, comme l'écrit la décision 62 (d)
+ * (« tant que leurs données ne changent pas ») ; un changement du code joué depuis le commit relivré (8eb2ab0 sur
+ * regle.js après ffd8625) n'est pas vu par cet outil.
  */
-function manquesActeI(lieu, { livraisons, existe, ancetre, lieuChange }) {
+function manquesActeI(lieu, { livraisons, existe, ancetre, lieuChange, lire }) {
   if (!lieuChange(lieu, BASE_J3)) return [];
   const R = livraisons[lieu];
   if (!R) return [`les données de ${lieu} ont changé depuis ${BASE_J3} (livraison du J2 rouverte)`];
@@ -126,6 +148,11 @@ function manquesActeI(lieu, { livraisons, existe, ancetre, lieuChange }) {
   if (!(R.j238 && R.j238.parties === 10 && R.j238.tenues === 10)) raisons.push(`relivraison de ${lieu} : J2-38 ${R.j238?.tenues ?? '—'} sur ${R.j238?.parties ?? '—'} (il faut 10 sur 10)`);
   const absents = releves.filter(f => !existe(f));
   if (!releves.length || absents.length) raisons.push(`relevé de la relivraison de ${lieu} absent : ${absents.join(', ') || '(aucun)'}`);
+  else {
+    const r = recompterJ238(lieu, releves.flatMap(f => lire(f)));
+    if (!r.graines) raisons.push(`relevés de la relivraison de ${lieu} : il faut les graines 1 à 10 une fois chacune pour J2-38`);
+    else if (r.tenues !== 10) raisons.push(`relivraison de ${lieu} : J2-38 recompté sur les relevés : ${r.tenues} sur 10 (il faut 10 sur 10)`);
+  }
   if (!R.commit || !ancetre(R.commit)) raisons.push(`commit de la relivraison de ${lieu} (${R.commit ?? '—'}) hors de la tête de j3`);
   else if (lieuChange(lieu, R.commit)) raisons.push(`les données de ${lieu} ont changé depuis la relivraison (${R.commit})`);
   return raisons;
@@ -135,17 +162,18 @@ function manquesActeI(lieu, { livraisons, existe, ancetre, lieuChange }) {
  * J3-110 : chaque lieu du plan est-il livré ? deps : registre (criteres.json lu), taches (lireTaches), existe(f),
  * ancetre(commit) (le commit est dans l'historique de la tête), lieuChange(lieu, depuis) (les données du lieu ont changé
  * depuis ce commit), executer(lieu, relevés) → { code, sortie } (l'outil du lieu, --verdict), livraisons (le registre des
- * relivraisons de l'acte I, lireLivraisons() par défaut). Rend { ok, lieux, refus }.
+ * relivraisons de l'acte I, lireLivraisons() par défaut), lire(f) → lignes d'un relevé (lireReleve par défaut). Rend
+ * { ok, lieux, refus }.
  */
 export function verifierPlan(plan, deps) {
-  const { registre, taches = [], existe = f => existsSync(new URL(f, `file://${RACINE}`)), ancetre = estAncetre, lieuChange = lieuAChange, executer = verdictLieu } = deps;
+  const { registre, taches = [], existe = f => existsSync(new URL(f, `file://${RACINE}`)), ancetre = estAncetre, lieuChange = lieuAChange, executer = verdictLieu, lire = lireReleve } = deps;
   const livraisons = deps.livraisons ?? lireLivraisons();
   const de = id => registre.criteres.find(c => c.id === id);
   const lieux = [...new Set(matrice(plan).map(c => c.lieu).filter(Boolean))], refus = [];
   for (const lieu of lieux) {
     const L = LIEUX_J3[lieu], raisons = [];
     if (L.acte === 1) {
-      raisons.push(...manquesActeI(lieu, { livraisons, existe, ancetre, lieuChange }));
+      raisons.push(...manquesActeI(lieu, { livraisons, existe, ancetre, lieuChange, lire }));
     } else {
       const c = de(L.critere), releves = c?.releves ?? [];
       if (!c || c.etat !== 'passe' || !releves.length) raisons.push(`pas de relevé ${L.critere} passé au registre des critères`);

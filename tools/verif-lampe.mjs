@@ -11,7 +11,8 @@
 // La lampe se joue seule, hors campagne (aucun état porté : devoresAPorter reste à 0), sur les graines 1 à 20, F6 dans
 // les données de base. Chaque essai joue, sur chaque graine :
 //   complet     le Scripté complet (politique-lampe.js, Curiosité 1, étape 4 à la première annonce de lampe, décision 88 b) :
-//               J2-38, condition (b), coût de la lampe avec la parade (publié), référence de « Quand avancer » ;
+//               J2-38, condition (b) (F6 tenu pendant la première lampe depuis la décision 63 du J3 ; avant, F6 tenu
+//               avant l'étape 4, publié sans seuil), coût de la lampe avec la parade (publié), référence de « Quand avancer » ;
 //   sansParade  le Scripté sans parade (option parade : false ; décision 88 b) : J2-15 (branche restaurée au tic
 //               d'application) ;
 //   force0      le Scripté forcé à la Curiosité 0 (option curiosite : 0, autres étapes inchangées) : condition (a) ;
@@ -20,7 +21,7 @@
 //   avance0     le Scripté, option avance : 0, avec sa parade (jouée, publiée, plus lue par le verdict depuis la décision
 //               89 c) ; avance5400 : option avance : 5 400 (« Quand avancer », J2-41) ;
 //   prive       le novice (l'expert à l'horizon 1), Curiosité forcée et verrouillée à 0 (reglagesForces) : J2-33 privé et
-//               condition (c) ;
+//               condition (c) (publiée sans seuil depuis la décision 63 du J3) ;
 // et, sur l'essai retenu seulement, niche0, niche1, niche2 : l'expert (horizon 10), Curiosité forcée à 0, 1 ou 2 (J2-26).
 //
 // Une ligne par partie : variante, graine, données de l'essai, issue, tic de victoire (lieuGagne), avancement final
@@ -319,13 +320,22 @@ function parGraine(lignes, variante) {
 }
 
 /**
- * Le verdict d'un essai sur les cinq lignes du § 4.5 (les graines 1 à 20 des variantes complet, sansParade, force0,
+ * Le verdict d'un essai sur les lignes du § 4.5 (les graines 1 à 20 des variantes complet, sansParade, force0,
  * ruee, avance5400 et prive ; RangeError sinon). « Quand avancer » se lit sur la ruée (décision 89 c ; avant, sur avance0).
  * J2-15 (refondé à la décision 89 c) : au plus 2 graines sans lampe sur sansParade ; le coût moyen sans parade (sansParade)
  * au moins le double du coût moyen avec la parade (complet), celui-ci au plus 20 % ; avant (décision 88 b), « moyenne
- * sansParade dans [8 %, 12 %] ». Rend { passe, tient : { j233, j215, j238, ruee, avance5400, a, b, c },
- * manques (noms des lignes qui manquent), detail (comptes, médianes, Wilson), j215 : { moyenne (sans parade), parade (avec),
- * min, max, sansLampe, cause : 'sansLampe' | 'bas' (sans < 2 × avec) | 'haut' (avec > 20 %) } }.
+ * sansParade dans [8 %, 12 %] ».
+ * (b), refondue par la décision 2 du § 0.8 du J3 (seuils de la passe de conception) et la décision 63 (S8S, critères de
+ * la tâche : « (b) F6 tenu pendant la première lampe ≥ 50 % ») : le Scripté complet tient F6 au moins un tic pendant la
+ * première lampe (f6.lampe > 0) dans au moins la moitié des graines (10 sur 20). Forme ancienne (décision 28 a du J2) :
+ * « F6 tenu avant l'étape 4, 16 sur 20 » ; elle est publiée sans seuil (detail.b.avantEtape4) : sous S8S l'étape 4 se
+ * joue à la première annonce et F6 n'est révélé qu'après (contre-t2.md, D1).
+ * (c) publiée sans seuil (même décisions : seuils (a) et (b) seuls ; « le novice privé de Curiosité ne gagne plus La
+ * lampe : c'est voulu ») : detail.c compte les graines où aucune cellule du novice privé ne vient à 12 cellules ou moins
+ * de F6. Forme ancienne (décision 28 a du J2) : « (c) au moins 18 sur 20 », une ligne de `tient`.
+ * Rend { passe, tient : { j233, j215, j238, ruee, avance5400, a, b }, manques (noms des lignes qui manquent), detail
+ * (comptes, médianes, Wilson), j215 : { moyenne (sans parade), parade (avec), min, max, sansLampe, cause : 'sansLampe' |
+ * 'bas' (sans < 2 × avec) | 'haut' (avec > 20 %) } }.
  */
 export function verdictLampe(lignes) {
   const C = parGraine(lignes, 'complet'), F0 = parGraine(lignes, 'force0'), A0 = parGraine(lignes, 'ruee');
@@ -337,6 +347,7 @@ export function verdictLampe(lignes) {
   const ruee = plusTard(A0), avance5400 = plusTard(A54);
   const forcePerd = compte(F0, l => !gagne(l));
   const f6Avant = compte(C, l => l.f6.ticTenu >= 0 && (l.ticEtape4 === null || l.ticEtape4 === undefined || l.f6.ticTenu < l.ticEtape4));
+  const f6Lampe = compte(C, l => (l.f6.lampe ?? 0) > 0), SEUIL_B = Math.ceil(n / 2);
   const loin = compte(PR, l => l.f6.distMin > 12);
   const coutsDe = L => L.filter(l => l.j215 !== null && l.j215 !== undefined).map(l => l.j215.cout);
   const couts = coutsDe(SP), sansLampe = n - couts.length, avecParade = coutsDe(C);
@@ -349,9 +360,9 @@ export function verdictLampe(lignes) {
   else if (moyenne < 2 * moyenneParade - EPS) cause = 'bas';
   const tient = {
     j233: priveePerd >= 16, j215: cause === null, j238: victoiresAvant === n, ruee: ruee >= 16, avance5400: avance5400 >= 16,
-    a: forcePerd >= 18, b: f6Avant >= 16, c: loin >= 18,
+    a: forcePerd >= 18, b: f6Lampe >= SEUIL_B,
   };
-  const NOMS = { j233: 'J2-33', j215: 'J2-15', j238: 'J2-38', ruee: 'ruee', avance5400: 'avance5400', a: 'a', b: 'b', c: 'c' };
+  const NOMS = { j233: 'J2-33', j215: 'J2-15', j238: 'J2-38', ruee: 'ruee', avance5400: 'avance5400', a: 'a', b: 'b' };
   const manques = Object.keys(tient).filter(k => !tient[k]).map(k => NOMS[k]);
   const tv = L => L.filter(gagne).map(l => l.ticGagne);
   const detail = {
@@ -360,10 +371,10 @@ export function verdictLampe(lignes) {
     ruee: { tenues: ruee, n, seuil: 16, victoires: tv(A0).length, medianeTv: mediane(tv(A0)) },
     avance5400: { tenues: avance5400, n, seuil: 16, victoires: tv(A54).length, medianeTv: mediane(tv(A54)) },
     a: { perdues: forcePerd, n, seuil: 18, victoires: tv(F0).length, medianeTv: mediane(tv(F0)) },
-    b: { tenues: f6Avant, n, seuil: 16, revele: compte(C, l => l.f6.ticRevele >= 0), medianeRevele: mediane(C.filter(l => l.f6.ticRevele >= 0).map(l => l.f6.ticRevele)) },
-    c: { tenues: loin, n, seuil: 18, distMin: Math.min(...PR.map(l => l.f6.distMin)) },
+    b: { tenues: f6Lampe, n, seuil: SEUIL_B, avantEtape4: f6Avant, revele: compte(C, l => l.f6.ticRevele >= 0), medianeRevele: mediane(C.filter(l => l.f6.ticRevele >= 0).map(l => l.f6.ticRevele)) },
+    c: { tenues: loin, n, distMin: Math.min(...PR.map(l => l.f6.distMin)) },
     // décision 63 du J3 (S8S) : parties du Scripté complet où F6 est tenu au moins un tic pendant la première lampe
-    f6Lampe: { parties: C.length, tenues: compte(C, l => (l.f6.lampe ?? 0) > 0) },
+    f6Lampe: { parties: C.length, tenues: f6Lampe },
     parade: { avec: moyenneParade, sans: moyenne, rapport: moyenneParade !== null && moyenne ? moyenneParade / moyenne : null },
   };
   return {
@@ -385,6 +396,10 @@ const memesDonnees = (a, b) => a.richesse10 === b.richesse10 && a.pasQuantite ==
  * qu'aucun levier ne corrige (variante du tic 5 400, trop de graines sans lampe), une ligne neuve qui manque pendant le
  * levier 3 ou la Vigilance, et la borne de 37 essais reviennent au directeur ; un levier épuisé, ou dont la valeur
  * suivante a déjà été jouée, mène à l'échec publié.
+ * Depuis la décision 63 du J3 (contre-t2.md, D1), verdictLampe ne met plus (c) dans `tient` et (b) y est « F6 tenu pendant
+ * la première lampe » : les leviers de (b) (décisions 28 a, 29 et 76) jouent pour la ligne refondue ; les branches de (c)
+ * (levier 3, décision 28 a) ne se déclenchent plus sur un verdict de l'outil et restent pour un verdict de la forme du J2,
+ * que les essais nommés des leviers portent.
  */
 export function prochainEssai(essais, { projection = 0 } = {}) {
   const dernier = essais[essais.length - 1], t = dernier.verdict.tient, d = dernier.donnees;
