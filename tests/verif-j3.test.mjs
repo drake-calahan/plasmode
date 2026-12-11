@@ -63,6 +63,25 @@ test('J3-110 : les lieux de l\'acte I sont livrés par le J2 (décision 93), tan
   assert.match(change.refus.map(x => x.raisons.join(' ; ')).join(' '), /données .* changé/);
 });
 
+// Décision 58 du J3 (tâche T1) : la clé plafondActeI sort des quatre lieux de l'acte I sans changer aucune partie (J2-38
+// 40 sur 40 aux mêmes tics, empreinte sans la clé égale partout : tools/plafond-empreintes.mjs). Le retrait d'une clé que
+// la décision 58 retire n'est pas un changement des données du lieu (la livraison du J2 tient) ; tout autre changement en
+// est un. Mutations qui doivent faire échouer cet essai : toute clé retirée ignorée ; une valeur changée ignorée ; le
+// texte comparé tel quel (le retrait de la clé compté comme un changement).
+test('J3-110, décision 58 : le retrait de plafondActeI ne change pas les données d\'un lieu de l\'acte I ; tout autre changement en est un', () => {
+  const { donneesLieuChangent, CLES_RETIREES } = verif;
+  assert.deepEqual(Object.keys(CLES_RETIREES), ['plafondActeI']);
+  const avant = '{ "nom": "contact", "rang": 2, "refLieu": 2000, "acte": 1, "plafondActeI": 15, "largeur": 114,\n  "goutte": 40 }';
+  assert.equal(donneesLieuChangent(avant, '{ "nom": "contact", "rang": 2, "refLieu": 2000, "acte": 1, "largeur": 114,\n  "goutte": 40 }'), false, 'la clé retirée seule');
+  assert.equal(donneesLieuChangent(avant, avant), false);
+  assert.equal(donneesLieuChangent(avant, avant.replace('"goutte": 40', '"goutte": 41')), true, 'une valeur changée');
+  assert.equal(donneesLieuChangent(avant, avant.replace('"refLieu": 2000, ', '')), true, 'une autre clé retirée');
+  assert.equal(donneesLieuChangent(avant, avant.replace('"plafondActeI": 15', '"plafondActeI": 60')), true, 'la clé gardée avec une autre valeur');
+  assert.equal(donneesLieuChangent(avant, avant.replace('"largeur": 114,', '"largeur": 114, "neuve": 1,')), true, 'une clé ajoutée');
+  // sur les vrais lieux de l'acte I, à la tête : rien n'a changé depuis b63cc08 hors de la clé retirée
+  for (const l of ['eveil', 'detour', 'contact', 'lampe']) assert.equal(verif.lieuAChange(l, 'b63cc08'), false, l);
+});
+
 test('J3-110, mutation nommée : un plan qui contient un lieu sans relevé est refusé (la tâche plan échoue, aucune tranche ne part)', () => {
   const plan = lirePlan(JSON.stringify({ lot: 'l8', cases: [{ critere: 'J3-77', lieu: 'carmin', automate: 'expert', graines: [1, 25] }] }));
   const r = verifierPlan(plan, { registre: registreReel(), taches: [], lieuChange: () => false, existe: () => false, ancetre: () => true, executer: () => ({ code: 0 }) });
