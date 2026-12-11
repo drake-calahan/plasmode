@@ -25,6 +25,7 @@ import { deciderRivale } from '../src/logique/rivales/rivale.js';
 import * as F from '../src/logique/trame-format.js';
 import { creerPartie, avancerPartie, prendreTrame, rendreTrame, republierTrame, mondeDe, copierEtat, tailleEtat, restaurerPartie, empreintePartie } from '../src/jeu/partie.js';
 import { rangLieu } from '../src/interface/textes/campagne.js';
+import * as SOL from '../src/logique/sol.js';
 
 const lire = nom => JSON.parse(readFileSync(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8'));
 const LIEUX = ['eveil', 'detour', 'contact', 'lampe'];
@@ -42,6 +43,12 @@ function d0Segment(x, y, ax, ay, bx, by) {
 
 // ------------------------------------------------------------------------------------------------- J2-50
 
+// Les règles du code qu'un chemin de règle de notions.json peut nommer (décision 68 b du J3) : la fonction de la règle et
+// la donnée du lieu sur laquelle elle agit. revelerParExploratrices (décision 63 b) révèle les gisements sansTache.
+const REGLES_DU_CODE = Object.freeze({
+  revelerParExploratrices: { regle: SOL.revelerParExploratrices, donnee: d => Array.isArray(d.gisements) && d.gisements.some(g => g.sansTache === true) },
+});
+
 test('J2-50 : notions.json, au plus 3 notions jouables neuves par lieu, chacune avec sa phrase, son critère et une règle du lieu qui existe', () => {
   const T = NOTIONS();
   assert.deepEqual(T.lieux.map(l => l.nom), LIEUX, 'un lieu par rang, dans l\'ordre de la campagne');
@@ -54,14 +61,41 @@ test('J2-50 : notions.json, au plus 3 notions jouables neuves par lieu, chacune 
       assert.equal(typeof l.necessite[n], 'string', `${l.nom}, ${n} : phrase de nécessité`);
       assert.ok(l.necessite[n].length >= 20, `${l.nom}, ${n} : phrase de nécessité`);
       assert.ok(Array.isArray(l.criteres[n]) && l.criteres[n].length >= 1 && l.criteres[n].every(c => /^J[12]-\d\d$/.test(c)), `${l.nom}, ${n} : critère qui la mesure`);
-      // la règle ou la métrique du lieu, un chemin dans le JSON du lieu, qui existe et n'est pas vide
-      const chemin = l.regles[n], v = chemin.split('.').reduce((o, k) => (o === undefined || o === null ? undefined : o[k]), d);
+      // la règle ou la métrique du lieu, un chemin dans le JSON du lieu, qui existe et n'est pas vide ; ou (décision 68 b du
+      // J3) une règle du code nommée dans REGLES_DU_CODE, qui existe et dont le lieu porte la donnée sur laquelle elle agit
+      // (avant la décision 68 b, seul le chemin dans le JSON du lieu était lu)
+      const chemin = l.regles[n];
+      if (Object.hasOwn(REGLES_DU_CODE, chemin)) {
+        const r = REGLES_DU_CODE[chemin];
+        assert.equal(typeof r.regle, 'function', `${l.nom}, ${n} : la règle du code « ${chemin} » existe`);
+        assert.ok(r.donnee(d), `${l.nom}, ${n} : le lieu porte la donnée de la règle « ${chemin} »`);
+        continue;
+      }
+      const v = chemin.split('.').reduce((o, k) => (o === undefined || o === null ? undefined : o[k]), d);
       assert.ok(v !== undefined && v !== null && v !== 0 && v !== false && !(Array.isArray(v) && v.length === 0), `${l.nom}, ${n} : la règle « ${chemin} » existe dans le lieu`);
     }
     assert.deepEqual(Object.keys(l.necessite).sort(), [...l.neuves].sort(), `${l.nom} : une phrase par notion neuve, aucune pour une aide`);
     for (const a of l.aides) assert.ok(!l.neuves.includes(a), `${l.nom} : l'aide ${a} est hors du plafond des notions`);
   }
   assert.doesNotThrow(() => verifierNotions(T));
+});
+
+// Décision 68 (b) du J3 : la phrase de nécessité de la Curiosité à La lampe, son chemin de règle (revelerParExploratrices,
+// décision 63 b), ses critères inchangés ; « exploratrice » reste refusé à l'écran (décision 93 b du J2) et n'est pas dans
+// la phrase. Avant : « Vigilance de départ 8. Au cran 1, les exploratrices portent ta part visible à 24 % dès la ronde 1,
+// soit 2 points, et la lampe tombe. Au cran 0, non (données du lieu) », chemin « vigilanceDepart ». Mutation : remettre
+// l'ancienne phrase ou l'ancien chemin fait échouer cet essai ; un chemin de règle du code sans la donnée du lieu
+// (aucun gisement sansTache) fait échouer le précédent.
+test('décision 68 (b) du J3 : la Curiosité à La lampe — phrase de nécessité de la décision, chemin de règle revelerParExploratrices', () => {
+  const l = NOTIONS().lieux.find(x => x.nom === 'lampe');
+  assert.equal(l.necessite.curiosite, 'Au cran 1, tes cellules en quête trouvent le garde-manger sans odeur (F6) à 16 cellules ; il faut l\'avoir touché pour gagner. Au cran 0, il ne se révèle jamais');
+  assert.equal(l.regles.curiosite, 'revelerParExploratrices');
+  assert.deepEqual(l.criteres.curiosite, ['J2-33', 'J2-41']);
+  assert.ok(!/exploratrice/i.test(l.necessite.curiosite));
+  assert.equal(SOL.RAYON_EXPLORATRICE, 16, 'les 16 cellules de la phrase');
+  // la donnée de la règle : sans gisement sansTache, le chemin de règle du code ne vaut pas
+  assert.equal(REGLES_DU_CODE.revelerParExploratrices.donnee(lire('lampe')), true);
+  assert.equal(REGLES_DU_CODE.revelerParExploratrices.donnee(lire('detour')), false);
 });
 
 test('J2-50 : le chargeur de la table refuse une quatrième notion neuve, une phrase manquante, une notion qui se referme', () => {
