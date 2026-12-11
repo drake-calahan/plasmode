@@ -1,0 +1,9 @@
+{
+ "lot": "k1",
+ "objet": "lot K1 du J3 : chaîne des batteries de bout en bout (J3-108 : J1-11 à Éveil, graines 1 à 25, automate à l'écran ; J2-38 du Scripté à Premier contact, graines 1 et 2)",
+ "poussee": 1,
+ "cases": [
+  { "critere": "J1-11", "lieu": "eveil", "outil": "arene-ecran", "graines": [1, 25] },
+  { "critere": "J2-38", "lieu": "contact", "variante": "scripte", "graines": [1, 2] }
+ ]
+}
