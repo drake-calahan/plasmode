@@ -197,8 +197,11 @@ test('trame-format : codes des événements et de leurs arguments (§ 3.6)', () 
     // refondu au J2 (cahier du jalon 2, § 3.6) : les codes 22 à 37 suivent les 21 du J1
     'coeurAMerci', 'sortAnnonce', 'annonce', 'intervention', 'marque', 'piocheOuverte', 'telegraphe', 'poussee', 'retracte', 'entaille',
     'expression', 'humeur', 'devore', 'epargne', 'contactNoue', 'merciLeve'];
-  assert.deepEqual(F.EVENEMENTS, Object.fromEntries(ev.map((n, k) => [n, k + 1])));
-  assert.deepEqual([...F.NOMS_EVENEMENTS], [null, ...ev]);
+  // refondu par la décision 68 (a) du J3 : coeurSuccede (décision 63 e) prend le code 59, les codes 38 à 58 restant ceux de
+  // l'acte II (cahier du J3, § 3.2) ; avant, « assert.deepEqual(F.EVENEMENTS, Object.fromEntries(ev.map((n, k) => [n, k + 1])))
+  // ; assert.deepEqual([...F.NOMS_EVENEMENTS], [null, ...ev]) »
+  assert.deepEqual(F.EVENEMENTS, { ...Object.fromEntries(ev.map((n, k) => [n, k + 1])), coeurSuccede: 59 });
+  assert.deepEqual([...F.NOMS_EVENEMENTS], [null, ...ev, ...new Array(58 - 37).fill(null), 'coeurSuccede']);
   // refondu au J2 (§ 3.4) : codes 8 à 13 et raisons 11 à 20 ajoutés aux tables du J1
   assert.deepEqual(F.COMMANDES, { appeler: 1, remplacer: 2, rappeler: 3, couper: 4, regler: 5, deplacerCoeur: 6, autre: 7, rendre: 8, pousser: 9,
     mordre: 10, traiter: 11, exprimer: 12, pioche: 13 });

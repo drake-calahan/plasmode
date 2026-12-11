@@ -203,3 +203,25 @@ test('décision 91 a, J2-53 : campagne g1, Azur éteinte sans merci à Premier c
   ecrireBlocCampagne(c, vue, 0);
   assert.equal(lireBlocCampagne(vue, 0).porte.azur.sort, 'eteinte');
 });
+
+// Décision 68 (a) du J3 : coeurSuccede (code 59 du champ 17 ; a1 le cœur, a2 la cellule, a3 l'organisme) est lu par le
+// carnet de l'acte I. Aucune ligne ne lui est attachée (la décision n'en écrit pas, et aucun texte ne s'invente : le
+// rapport de T3 en propose une au directeur) : le carnet relève les successions du joueur, dans l'ordre, avec leur
+// instant (successions()), et ignore celles d'un autre organisme ; ses lignes ne changent pas. Mutation : un carnet qui
+// ne lit pas le code 59 (ou qui lit celui d'une rivale) fait échouer cet essai.
+test('décision 68 (a) du J3 : le carnet de l\'acte I lit coeurSuccede (code 59) du joueur — cœur, cellule, instant — sans ligne neuve', () => {
+  for (const lieu of ['detour', 'contact', 'lampe']) {
+    const c = creerCarnetActe1({ lieu, grandeurs: GRANDEURS });
+    assert.equal(typeof c.successions, 'function', 'le carnet de l\'acte I rend ses successions lues');
+    assert.deepEqual(c.successions(), []);
+    c.trame(trame({ evenements: [{ type: 59, a1: 1, a2: 52 * W + 50, a3: 2 }] }), 1, { notions: [] });
+    assert.deepEqual(c.successions(), [], 'la succession d\'un autre organisme n\'est pas celle du joueur');
+    c.trame(trame({ tic: 110, evenements: [{ type: 59, a1: 1, a2: 52 * W + 50, a3: 1 }] }), 2, { notions: [] });
+    c.trame(trame({ tic: 120, evenements: [{ type: 59, a1: 0, a2: 53 * W + 48, a3: 1 }] }), 3, { notions: [] });
+    assert.deepEqual(c.successions(), [{ coeur: 1, cellule: 52 * W + 50, temps: 2 }, { coeur: 0, cellule: 53 * W + 48, temps: 3 }], lieu);
+    const vide = creerCarnetActe1({ lieu, grandeurs: GRANDEURS });
+    vide.trame(trame({}), 1, { notions: [] }); vide.trame(trame({ tic: 110 }), 2, { notions: [] }); vide.trame(trame({ tic: 120 }), 3, { notions: [] });
+    for (let k = 0; k < 40 * DUREE_LIGNE; k++) { c.avancer(3 + k); vide.avancer(3 + k); }
+    assert.deepEqual(ids(c), ids(vide), `${lieu} : les lignes ne changent pas`);
+  }
+});

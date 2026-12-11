@@ -263,3 +263,19 @@ test('trame : aux tics ≡ 9 (mod 10), lobeDe sur la trame rend pour chaque cœu
   }
   assert.ok(comparaisons >= 120, `${comparaisons} comparaisons`);
 });
+
+// Décision 68 (a) du J3 : coeurSuccede (la succession d'un cœur provisoire, décision 63 e) entre dans la trame sous le code
+// 59 du champ 17, a1 = le cœur (rang dans coeurs[]), a2 = la cellule ; a3 porte l'organisme, comme les autres événements
+// d'un cœur (coeurProvisoire, coeurPerdu). Mutation : l'écarter de la trame (code absent d'EVENEMENTS, ou aucun cas dans
+// le codage) fait échouer cet essai.
+test('trame, décision 68 (a) du J3 : coeurSuccede s\'écrit au champ 17 sous le code 59 (a1 cœur, a2 cellule, a3 organisme)', async () => {
+  const { publier } = await import('../src/logique/monde.js');
+  const monde = chargerLieu(eveil(), { graine: 1 }), tampon = new ArrayBuffer(tailleTrame(monde.L, monde.H));
+  const E = creerEcrivain(monde, [tampon]), lecteur = creerLecteur();
+  avancer(monde);
+  publier(monde, 'coeurSuccede', { org: 1, coeur: 2, cellule: 52 * monde.L + 60 });
+  const n = ecrireTrame(E, 0), v = lecteur.lire(tampon);
+  const evs = []; for (let a = 0; a < n; a++) evs.push(Array.from(v.evenements.subarray(4 * a, 4 * a + 4)));
+  assert.equal(EVENEMENTS.coeurSuccede, 59);
+  assert.deepEqual(evs.filter(e => e[0] === 59), [[59, 2, 52 * monde.L + 60, 1]], JSON.stringify(evs));
+});

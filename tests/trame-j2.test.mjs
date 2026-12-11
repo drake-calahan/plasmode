@@ -162,7 +162,9 @@ test('trame-j2 : codes neufs (§ 3.4, § 3.5, § 3.6)', () => {
   const ev = ['coeurAMerci', 'sortAnnonce', 'annonce', 'intervention', 'marque', 'piocheOuverte', 'telegraphe', 'poussee', 'retracte',
     'entaille', 'expression', 'humeur', 'devore', 'epargne', 'contactNoue', 'merciLeve'];
   ev.forEach((n, k) => { assert.equal(F.EVENEMENTS[n], 22 + k, n); assert.equal(F.NOMS_EVENEMENTS[22 + k], n); });
-  assert.equal(Object.keys(F.EVENEMENTS).length, 37);
+  // (décision 68 a du J3 : coeurSuccede, code 59, s'ajoute aux 37 ; avant, « assert.equal(Object.keys(F.EVENEMENTS).length, 37) »)
+  assert.equal(Object.keys(F.EVENEMENTS).length, 38);
+  assert.equal(F.EVENEMENTS.coeurSuccede, 59);
   for (const [n, c] of [['rendre', 8], ['pousser', 9], ['mordre', 10], ['traiter', 11], ['exprimer', 12], ['pioche', 13]]) assert.equal(F.COMMANDES[n], c, n);
   assert.equal(F.COMMANDES.autre, 7);
   const raisons = ['horsTerritoire', 'lieuGagne', 'exclu', 'pasAMerci', 'dejaEpargnee', 'structureInconnue', 'tresorVide', 'cibleInvalide',
