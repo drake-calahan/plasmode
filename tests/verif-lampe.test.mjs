@@ -225,6 +225,7 @@ test('décision 63 (S8S) : sur les 120 parties relevées de la variante livrée,
 
 // (décision 89 c : ruee ; avant, avance0)
 const TOUT = { j233: true, j215: true, j238: true, ruee: true, avance5400: true, a: true, b: true, c: true };
+const manques = e => Object.keys(e.verdict.tient).filter(k => e.verdict.tient[k] === false);
 const ess = (donnees, manque = [], j215 = { moyenne: 0.1, sansLampe: 0 }) => {
   const tient = { ...TOUT }; for (const k of manque) tient[k] = false;
   return { donnees: { ...BASE, ...donnees }, verdict: { tient, j215 } };
@@ -274,34 +275,43 @@ test('leviers : richesse sans valeur rejouée ; quantités à la richesse 8 ; fi
   assert.equal(V.prochainEssai(j).action, 'echec');
 });
 
-test('leviers : (c) → places de la région ouest, données du pas où le plus de lignes tenaient (à égalité, la plus haute)', () => {
-  const r = V.prochainEssai([ess({}, ['c'])]);
-  assert.equal(r.levier, '3'); assert.deepEqual(r.donnees, { ...BASE, place: [6, 45] });
-  // (c) avec (a) : le levier 1 d'abord
-  assert.equal(V.prochainEssai([ess({}, ['a', 'c'])]).levier, '1');
-  // meilleur pas : 14 (une ligne manque) plutôt que 15 (deux) ; à égalité, 15 plutôt que 14
-  const h = [ess({}, ['a', 'c']), ess({ richesse10: 14 }, ['c'])];
+// Refondu et renommé par la décision 68 (d) du J3 : le levier (c) de prochainEssai (levier 3 pour la ligne (c), décision 28 a
+// du J2) est retiré ; (c) n'ouvre plus aucun levier et va au directeur, comme une ligne sans levier. Ancien nom : « leviers :
+// (c) → places de la région ouest, données du pas où le plus de lignes tenaient (à égalité, la plus haute) » ; il jouait
+// (c) seule → levier 3 en (6, 45), (a) et (c) → levier 1, le meilleur pas et la place suivante sur des essais où (c)
+// manquait. Le choix du meilleur pas et de la place suivante, que garde le levier 3 de (b) (décision 76), y est rejoué sur
+// (b). Mutation : rendre à (c) le levier 3 (« if (autres.length === 1 && autres[0] === 'c') return placeSuivante(essais) »).
+test('leviers, décision 68 (d) du J3 : (c) n\'ouvre plus aucun levier (directeur) ; le levier 3 de (b) prend les données du pas où le plus de lignes tenaient (à égalité, la plus haute)', () => {
+  for (const h of [[ess({}, ['c'])], [ess({}, ['a', 'c'])], [ess({}, ['j238', 'c'])], [ess({}, ['b']), ess({ place: [6, 45] }, ['c'])]]) {
+    const r = V.prochainEssai(h);
+    assert.equal(r.action, 'directeur', JSON.stringify(h.map(e => manques(e))));
+    assert.match(r.raison, /aucun levier ne couvre c/);
+  }
+  // meilleur pas : 14 (une ligne manque) plutôt que 15 (deux) ; à égalité, 15 plutôt que 14 (la hausse de (b) rejouerait 15)
+  const h = [ess({}, ['a', 'j233']), ess({ richesse10: 14 }, ['b'])];
   assert.deepEqual(V.prochainEssai(h).donnees, { ...BASE, richesse10: 14, place: [6, 45] });
-  const g = [ess({}, ['a', 'c']), ess({ richesse10: 14 }, ['j238', 'c'])];
-  assert.equal(V.prochainEssai(g).action, 'echec', 'J2-38 avec (c) après une baisse : la hausse rejouerait 15');
-  const p = [ess({}, ['c']), ess({ place: [6, 45] }, ['c'])];
-  assert.deepEqual(V.prochainEssai(p).donnees, { ...BASE, place: [6, 44] });
-  const tout = [ess({}, ['c']), ...V.PLACES_OUEST.map(pl => ess({ place: pl }, ['c']))];
-  assert.equal(V.prochainEssai(tout).action, 'echec');
-  // une autre ligne qui manque à une place neuve : cas non couvert
-  assert.equal(V.prochainEssai([ess({}, ['c']), ess({ place: [6, 45] }, ['j238'])]).action, 'directeur');
+  const e = [ess({}, ['a']), ess({ richesse10: 14 }, ['b'])];
+  assert.deepEqual(V.prochainEssai(e).donnees, { ...BASE, place: [6, 45] });
+  const g = [ess({}, ['a', 'j233']), ess({ richesse10: 14 }, ['j238'])];
+  assert.equal(V.prochainEssai(g).action, 'echec', 'J2-38 seule après une baisse : la hausse rejouerait 15');
 });
 
-test('leviers : (b) qui manque, seule ou avec J2-38 ou (c), là où la hausse mènerait à l\'échec → levier 3 (décision 76) ; à une place neuve, (b) encore → place suivante', () => {
-  for (const m of [['b'], ['b', 'j238'], ['b', 'c'], ['b', 'j238', 'c']]) {
+// Refondu et renommé par la décision 68 (d) du J3 (levier (c) retiré). Ancien nom : « leviers : (b) qui manque, seule ou
+// avec J2-38 ou (c), là où la hausse mènerait à l'échec → levier 3 (décision 76) ; à une place neuve, (b) encore → place
+// suivante » ; (b) avec (c), au premier essai ou à une place neuve, y ouvrait le levier 3 ; désormais (c) avec elle va au
+// directeur. Mutation : garder 'c' parmi les lignes qui laissent jouer le levier 3 de (b) à une place neuve.
+test('leviers, décision 68 (d) du J3 : (b) qui manque, seule ou avec J2-38, là où la hausse mènerait à l\'échec → levier 3 (décision 76) ; à une place neuve, (b) encore → place suivante ; (c) avec elle → directeur', () => {
+  for (const m of [['b'], ['b', 'j238']]) {
     const r = V.prochainEssai([ess({}, m)]);
     assert.equal(r.action, 'essai', m.join(' ')); assert.equal(r.levier, '3', m.join(' '));
     assert.deepEqual(r.donnees, { ...BASE, place: [6, 45] }, m.join(' '));
   }
-  // à la place neuve, (b) ou (b) et J2-38 manquent encore : la place suivante
-  for (const m of [['b'], ['b', 'j238'], ['c', 'b']]) {
+  for (const m of [['b', 'c'], ['b', 'j238', 'c']]) assert.equal(V.prochainEssai([ess({}, m)]).action, 'directeur', m.join(' '));
+  // à la place neuve, (b) ou (b) et J2-38 manquent encore : la place suivante ; (c) avec (b) : directeur
+  for (const m of [['b'], ['b', 'j238']]) {
     assert.deepEqual(V.prochainEssai([ess({}, ['b']), ess({ place: [6, 45] }, m)]).donnees, { ...BASE, place: [6, 44] }, m.join(' '));
   }
+  assert.equal(V.prochainEssai([ess({}, ['b']), ess({ place: [6, 45] }, ['c', 'b'])]).action, 'directeur');
   // J2-38 seule à une place neuve : cas non couvert (comme avant)
   assert.equal(V.prochainEssai([ess({}, ['b']), ess({ place: [6, 45] }, ['j238'])]).action, 'directeur');
   // les 16 places jouées : échec publié
