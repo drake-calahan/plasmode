@@ -312,7 +312,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
           e.style.left = px(c.x); e.style.top = px(c.y); e.style.width = px(c.l); e.style.height = px(c.h);
           if (P.focus === c.k) e.style.borderColor = '#ece5d0';
           const n = creer('div', null, null, e); n.textContent = c.nom; n.style.cssText = 'font-size:16px;font-weight:600;margin-bottom:8px';
-          // (décision 92 d) le revers écrit, l'aperçu analytique, la vignette de la planche (A ou B ; la toucher bascule)
+          // (décision 92 d) le revers écrit, l'aperçu analytique, la vignette de la planche (A ou B) : la toucher ouvre la
+          // carte comme ailleurs sur elle ; la bascule A et B se fait sur la planche de la carte en grand
           if (c.revers) { const r = creer('div', null, 'revers', e); r.textContent = c.revers; r.style.marginBottom = '6px'; }
           if (c.apercu) { const a = creer('div', null, 'apercu', e); a.textContent = c.apercu; a.style.cssText = 'margin-bottom:6px;color:#e8c890'; }
           if (c.planche && c.vignette > 0) {
@@ -320,7 +321,6 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
             v.setAttribute('src', b ? c.planche.b : c.planche.a); v.setAttribute('alt', c.planche.legendes[b ? 1 : 0]);
             v.style.cssText = 'display:block;margin:0 auto;border-radius:6px;image-rendering:pixelated';
             v.style.width = px(c.vignette); v.style.height = px(c.vignette);
-            v.addEventListener('click', ev => { if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation(); if (ev && typeof ev.preventDefault === 'function') ev.preventDefault(); controle.bouton('planche'); });
           }
           if (c.fantome) {
             const f = bouton('action', 'fantomeCarte', e, P.fantome, () => A.fantomeCarte(c.k));
