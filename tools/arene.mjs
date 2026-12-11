@@ -414,22 +414,25 @@ function sourceDe(scene, o) {
 async function principal() {
   const o = options(process.argv.slice(2));
   if (o.agreger) {
+    // aucune durée dans les verdicts (décision 62 e du J3, J3-108 voie b) : ni « temps » ni « heures », à aucune profondeur,
+    // même si les lignes lues en portent encore
+    const { sansDurees } = await import('./tranche-ci.mjs'), ecrire = v => console.log(JSON.stringify(sansDurees(v)));
     // les lignes du jalon 2 (critère « J2-nn ») vont à agregerJ2 ; les autres, au résumé du jalon 1
     const lues = o.agreger.flatMap(f => readFileSync(f, 'utf8').split('\n').filter(t => t.trim()).map(t => JSON.parse(t)));
     const j2 = lues.filter(l => typeof l.critere === 'string' && l.critere.startsWith('J2-'));
     if (j2.length) {
       const { agregerJ2 } = await import('./arene-j2.mjs'), { agregerSuite, CRITERES_SUITE } = await import('./arene-j2-suite.mjs');
-      console.log(JSON.stringify(agregerJ2(j2)));
+      ecrire(agregerJ2(j2));
       // les critères des nuits 2 et 3 (tools/arene-j2-suite.mjs), sur une seconde ligne
-      if (j2.some(l => CRITERES_SUITE[l.critere])) console.log(JSON.stringify(agregerSuite(j2)));
+      if (j2.some(l => CRITERES_SUITE[l.critere])) ecrire(agregerSuite(j2));
     }
     const ecran = lues.filter(deLEcran);
     if (ecran.length) {
       const E = await import('./arene-ecran.mjs');
-      if (ecran.some(l => l.critere === 11)) for (const r of E.agregerLignes(ecran.filter(l => l.critere === 11))) console.log(JSON.stringify({ critere: 'J1-11', ...r }));
-      if (ecran.some(l => l.critere === 36)) for (const r of E.agreger36Lignes(ecran)) console.log(JSON.stringify({ critere: 'J2-36', ...r }));
+      if (ecran.some(l => l.critere === 11)) for (const r of E.agregerLignes(ecran.filter(l => l.critere === 11))) ecrire({ critere: 'J1-11', ...r });
+      if (ecran.some(l => l.critere === 36)) for (const r of E.agreger36Lignes(ecran)) ecrire({ critere: 'J2-36', ...r });
     }
-    if (j2.length + ecran.length < lues.length) for (const r of agreger(o.agreger)) console.log(JSON.stringify(r));
+    if (j2.length + ecran.length < lues.length) for (const r of agreger(o.agreger)) ecrire(r);
     return;
   }
   const ecrire = l => { const t = JSON.stringify(l); if (o.sortie) appendFileSync(o.sortie, t + '\n'); else console.log(t); };

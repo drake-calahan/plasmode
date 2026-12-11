@@ -10,13 +10,25 @@
 // un par vCPU de la tâche, sur 4 sous-tranches contiguës (comme essais/outils/tranche.sh du J2) ; la priorité basse
 // (`nice -n 19`) se prend au lancement et passe aux processus fils. Les lignes sont réunies dans <dossier>/<case>.jsonl
 // par ordre de graine, puis réécrites dans le journal, une par ligne, « @@ <case> <json> » ; une dernière ligne
-// « @@ tache <json> » résume la tranche (parties, victoires, temps de calcul en secondes, code de sortie). Aucune mesure de
-// temps n'est prise ici (D10) : le temps de calcul est la somme des temps que les outils écrivent sur chaque partie,
-// un compte pour le budget (J3-109), jamais un verdict.
+// « @@ tache <json> » résume la tranche (parties, victoires, code de sortie). Aucune mesure de temps n'est prise ici (D10),
+// et aucune durée n'est écrite (décision 62 e du J3, J3-108 voie b) : le temps de calcul que les outils écrivent sur
+// chaque partie (« temps ») est ôté des lignes, à toute profondeur, avec « tempsCalcul » et « heures » ; la dépense se
+// lit sur l'occupation des machines (J3-109, docs/v2/j3/batteries/budget.md).
 import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync, rmSync, mkdirSync, openSync, closeSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+/** Les champs de durée qu'aucune ligne écrite par le workflow ne porte (décision 62 e). */
+export const DUREES = Object.freeze(['temps', 'tempsCalcul', 'heures']);
+/** Une copie de `x` sans ses champs de durée, à toute profondeur (tableaux compris). */
+export function sansDurees(x) {
+  if (Array.isArray(x)) return x.map(sansDurees);
+  if (x === null || typeof x !== 'object') return x;
+  const o = {};
+  for (const [k, v] of Object.entries(x)) if (!DUREES.includes(k)) o[k] = sansDurees(v);
+  return o;
+}
 
 /** Les outils d'une case : le script, et l'unité du temps qu'il écrit sur chaque partie (en secondes). */
 export const OUTILS = Object.freeze({
@@ -74,14 +86,13 @@ export async function jouerCase(c, { dossier = 'out', racine = process.cwd() } =
     const p = spawn(process.execPath, cmd.args, { cwd: racine, stdio: ['ignore', fd, fd] });
     p.on('close', code => { closeSync(fd); fin(code ?? 1); });
   })));
-  const lignes = cmds.flatMap(cmd => lire(resolve(racine, cmd.sortie))).filter(l => !l.resume).sort((x, y) => x.graine - y.graine);
+  const lignes = cmds.flatMap(cmd => lire(resolve(racine, cmd.sortie))).filter(l => !l.resume).map(sansDurees).sort((x, y) => x.graine - y.graine);
   for (const cmd of cmds) rmSync(resolve(racine, cmd.sortie), { force: true });
   writeFileSync(resolve(racine, dossier, `${id}.jsonl`), lignes.map(l => JSON.stringify(l)).join('\n') + (lignes.length ? '\n' : ''));
   for (const l of lignes) console.log(`@@ ${id} ${JSON.stringify(l)}`);
   const code = codes.some(x => x !== 0) ? 1 : 0;
-  const temps = lignes.reduce((s, l) => s + (typeof l.temps === 'number' ? l.temps : 0), 0) * OUTILS[outil].unite;
   console.log(`@@ tache ${JSON.stringify({ id, outil, cas: c, parties: lignes.length, victoires: lignes.filter(l => l.gagne).length,
-    tempsCalcul: +temps.toFixed(3), code, commit: process.env.GITHUB_SHA ?? null, run: process.env.GITHUB_RUN_ID ?? null })}`);
+    code, commit: process.env.GITHUB_SHA ?? null, run: process.env.GITHUB_RUN_ID ?? null })}`);
   if (code) for (let k = 0; k < cmds.length; k++) process.stderr.write(readFileSync(resolve(racine, dossier, `${id}.l${k}.log`), 'utf8').split('\n').slice(-5).join('\n'));
   return code;
 }

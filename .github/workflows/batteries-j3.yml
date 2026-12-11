@@ -12,10 +12,9 @@
 # Extension à 240 graines (D13) : une seconde poussée sur la même branche ajoute les tranches 101 à 240 des seules cases
 # dont l'intervalle de Wilson contient le seuil (« poussee » : 2). Le workflow ne lance aucun outil de mesure de temps
 # (ni l'outil de performance, ni relevé de charge, ni chronomètre du shell) : le coût d'une partie se mesure au conteneur (J3-82) ; la dépense se lit sur les
-# durées des tâches données par l'API (J3-109). Mais les lignes des parties portent le temps de calcul que l'outil
-# mesure par performance.now (« temps »), et les résumés leur somme (« tempsCalcul », « temps », « heures ») : le seuil 3
-# de J3-108 (« aucune mesure de temps n'est écrite par le workflow ») n'est donc pas tenu à la lettre, et sa lecture est
-# au directeur (docs/v2/j3/lot-k1.md, corrections après contre-épreuve, D2).
+# durées des tâches données par l'API (J3-109). Aucune durée n'est écrite par le workflow : tools/tranche-ci.mjs ôte
+# des lignes des parties et du résumé « @@ tache » les champs « temps », « tempsCalcul » et « heures », et
+# tools/arene.mjs --agreger ne les écrit pas (décision 62 (e) du J3) ; le seuil 3 de J3-108 est ainsi tenu à la lettre.
 # Chaque étape tourne sous `shell: bash` (bash --noprofile --norc -eo pipefail) : un échec dans un tube n'est pas masqué.
 name: Batteries J3
 on:
