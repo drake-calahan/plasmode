@@ -1,7 +1,8 @@
 // PLASMODE v2 — les mutations du lot I1 du J3 (lot-i1.md § 2 et ses corrections après contre-épreuve ; contre-i1.md § 4),
 // versées au dépôt par la décision 78 (f) du cahier du J3 (mineur m6 de la contre-épreuve) : réécrites d'après le script
 // jetable de la tâche I1 (mutations-i1.py, hors dépôt), mêmes motifs, mêmes essais, plus les mutations C3 et C5 de la
-// contre-épreuve (qui survivaient) et celle du défaut D1 ; puis celles de la seconde partie (I1b, décision 82 c, d, f, h).
+// contre-épreuve (qui survivaient) et celle du défaut D1 ; puis celles de la seconde partie (I1b, décision 82 c, d, f, h,
+// et K1 à K7 pour la dette du premier lot d'interface, 82 k).
 //
 // Usage : node tools/sondes/mutations-i1.mjs <copie> [--json] [--seules=M1,C3,…]
 //         node tools/sondes/mutations-i1.mjs <dépôt> --verifier [--json]
@@ -55,6 +56,21 @@ const MUTATIONS = [
     "        feuille = null;\n        appel({ x, y, typeAppel: 'gisement' });", "        appel({ x, y, typeAppel: 'gisement' });", ['tests/feuilles-acte2.test.mjs']],
   ['B82h', 'décision 82 (h) : au portrait du J2 à K = 2, la forme de 5f7609c (icônes à l\'alternance, puce sous la menace)', 'src/interface/hud.js',
     'const iconesSousMenace = sousMenace && K === 2;', 'const iconesSousMenace = false;', ['tests/hud-acte2.test.mjs']],
+  // la dette du premier lot d'interface (décision 82 k du J3 ; 93 a et c du J2 ; dette.md § 3)
+  ['K1', 'dette 93 a : [Gestes] n\'est plus posé sur la carte de titre', 'src/interface/ecran-j2.js',
+    "bouton(null, 'gestes', boutons,", "void (null, 'gestes', boutons,", ['tests/ecran-j2.test.mjs']],
+  ['K2', 'dette 93 c : la carte en grand reprend son fond translucide', 'src/interface/ecran-j2.js',
+    'background:rgb(24,20,15);', 'background:rgba(24,20,15,0.98);', ['tests/ecran-j2.test.mjs']],
+  ['K3', 'dette 93 c : la rangée des cartes centrée sur 4 cartes', 'src/interface/hud.js',
+    'const x0 = (d.largeur - m * l - (m - 1) * ECART) / 2,', 'const x0 = (d.largeur - 4 * l - 3 * ECART) / 2,', ['tests/ecran-j2.test.mjs']],
+  ['K4', 'dette 93 c : les planches rendues avec les croix des intentions', 'tools/pioche-cartes.mjs',
+    'legendeCalibres: false, intentions: false };', 'legendeCalibres: false };', ['tests/pioche-chiffres.test.mjs']],
+  ['K5', 'dette 93 c : [Fantôme 10 pouls] ferme avant de mettre la carte au focus', 'src/jeu/page.js',
+    "controle.bouton('carte', k); controle.bouton('fermer');", "controle.bouton('fermer'); controle.bouton('carte', k);", ['tests/page-j2.test.mjs']],
+  ['K6', 'dette 93 c : « 80 S » à espace ordinaire sur la carte de fin', 'src/interface/textes/acte1.js',
+    '80\\u00a0S au trésor', '80 S au trésor', ['tests/ecran-j2.test.mjs', 'tests/hud-j2.test.mjs']],
+  ['K7', 'dette 93 c : les vignettes suivent la planche du contrôle (A d\'abord)', 'src/interface/hud.js',
+    "const k = contenuCarte(p, c.k, 'B', chiffres)", 'const k = contenuCarte(p, c.k, planche, chiffres)', ['tests/hud-j2.test.mjs']],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
