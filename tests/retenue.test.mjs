@@ -25,6 +25,7 @@ import * as SCENES from '../src/logique/scenes.js';
 import { avancer, matiere, soumettre, instantane, restaurer, empreinteMonde } from '../src/logique/monde.js';
 import { COMMANDES, RAISONS } from '../src/logique/commandes.js';
 import * as F from '../src/logique/trame-format.js';
+import * as SOL from '../src/logique/sol.js';
 
 const R = await import('../src/logique/retenue.js').catch(() => ({}));
 
@@ -186,4 +187,62 @@ test('J3-05 : l\'état de la colonie et de la Retenue traverse l\'instantané (l
   assert.equal(m.etatJ2.colonieK[2], 120);
   for (let t = 0; t < 300; t++) avancer(m);
   assert.equal(empreinteMonde(m), empreinteMonde(monde));
+});
+
+// DA-15 (annexe A du cahier du jalon 3 : « la lampe coupe d'abord, puis le plafond borne ce qui reste … À tester en C2
+// (J3-05, point 4, avec une lampe posée) ») ; contre-épreuve de C2 (contre-c2.md, D3 : la mutation M4, qui calcule la
+// demande du plafond sans la lampe, passait les 17 essais du lot). La lampe (point d'appel facteurAbsorption de la décision
+// 88 a du J2) éclaire les cellules de la colonie à 0,5. L'extraction d'un tic vaut min(plafond, demande éclairée), où la
+// demande éclairée est l'extraction de la même scène sous Piller (sans plafond), même graine, même lampe : sous Cueillir
+// (2 P par pouls), la demande éclairée (≈ 3,5 P par pouls) dépasse le plafond, l'extraction vaut 2/60 à chaque tic ; sous
+// Récolter (4), elle ne l'atteint pas, l'extraction est celle de Piller, tic pour tic (le plafond calculé sans la lampe
+// la couperait à tort).
+test('J3-05 (4) et DA-15 : sous une lampe posée, la lampe coupe d\'abord, le plafond borne ce qui reste : min(plafond, demande éclairée)', () => {
+  const lampe = (monde, i) => (monde.gisement[i] === 2 ? 0.5 : 1);
+  const extraire = cran => {
+    const { monde, colonie } = scene({ graine: 1, cran, delta: 6, regles: { appels: { facteurAbsorption: lampe } } });
+    assert.equal(colonie, 2);
+    const x = [];
+    for (let t = 0; t < 600; t++) {
+      const n0 = N(monde, colonie), a0 = monde.apporte[1];
+      avancer(monde);
+      x.push(n0 + (monde.apporte[1] - a0) - N(monde, colonie));
+    }
+    return x;
+  };
+  const eclairee = extraire(2), somme = x => x.reduce((s, v) => s + v, 0);
+  assert.ok(somme(eclairee) / 10 > 2.5 && somme(eclairee) / 10 < 4, `demande éclairée ${somme(eclairee) / 10} P par pouls (entre les deux plafonds)`);
+  for (const [cran, plafond] of [[0, 2 / 60], [1, 4 / 60]]) {
+    const x = extraire(cran);
+    for (let t = 0; t < 600; t++) {
+      const attendu = Math.min(plafond, eclairee[t]);
+      assert.ok(Math.abs(x[t] - attendu) <= 1e-12, `cran ${cran}, tic ${t + 1} : extraction ${x[t]}, min(plafond, demande éclairée) ${attendu}`);
+    }
+  }
+});
+
+// Contre-épreuve de C2 (contre-c2.md, m1 : la mutation M6, finirRetenue ôté, survivait). Le facteur du plafond est posé
+// par gisement pour le transport du P ; il doit revenir à 1 après lui. Sinon le facteur périmé d'une colonie de P reste
+// pour le transport du S du tic suivant, et une cellule de la colonie qui porte du S au sol (les détritus d'une cellule
+// morte sans voisine, corps.js, mourirAuSol et leguer) l'absorbe au facteur du P. Sous Cueillir (le plafond mord à
+// chaque tic), des détritus de S sont posés sous les cellules de la colonie (deposerDetritus, le dépôt de mourirAuSol) ;
+// une copie restaurée (dont les tableaux de travail partent à 1) suit la partie continue, empreinte pour empreinte, et
+// le S des détritus est absorbé.
+test('J3-05 : le facteur du plafond revient à 1 après le transport du P (détritus de S sous la colonie, Cueillir)', () => {
+  const creer = () => scene({ graine: 1, cran: 0, delta: 6 });
+  const { monde, colonie } = creer();
+  for (let t = 0; t < 120; t++) avancer(monde);
+  let poses = 0;
+  for (let i = 0; i < monde.N; i++) if (monde.gisement[i] === colonie && monde.proprio[i] === 1) { SOL.deposerDetritus(monde, i, 0, 5); poses++; }
+  assert.equal(poses, 6);
+  const sS = () => { let s = 0; for (let i = 0; i < monde.N; i++) if (monde.gisement[i] === colonie) s += monde.reserve[0][i]; return s; };
+  const s0 = sS();
+  const instant = JSON.parse(JSON.stringify(instantane(monde)));
+  const { monde: m } = creer();
+  restaurer(m, instant);
+  for (let t = 0; t < 60; t++) {
+    avancer(monde); avancer(m);
+    assert.equal(empreinteMonde(m), empreinteMonde(monde), `tic ${monde.tic} : la reprise s'écarte de la partie continue`);
+  }
+  assert.ok(sS() < s0 - 0.5, `le S des détritus n'est pas absorbé (${s0} puis ${sS()})`);
 });
