@@ -224,6 +224,48 @@ test('J3-04, point 2 : un contact coupé puis repris avant 300 tics ne fait pas 
   for (const i of a.cs) assert.deepEqual([monde.sansContact[i], monde.stress[i], monde.typeCible[i]], [200, 0, AUCUNE]);
 }));
 
+// Décision 73 (c) du J3 (§ 0.11 ; contre-c1b.md, m5) : une demande de tissu passif est retirée au passage quand son
+// indicateur q passe sous 1 (contact perdu, usage repassé) ; une demande de vocation (un organe) n'est jamais retirée ; le
+// P déjà versé au chantier y reste. Avant elle, la demande de cuirasse du tic 179 était payée au tic 311 sans aucun
+// contact (rivale tuée au tic 200 ; sonde-f de la contre-épreuve).
+test('J3-04, décision 73 (c) : la rivale tuée après la demande de cuirasse et avant son paiement, la demande est retirée au premier passage où stress est revenu à 0 ; le front ne devient jamais cuirasse ; le chantier n\'est pas vidé par le retrait', () => sansMorsure(() => {
+  const { monde, a, b } = sceneFront();
+  const passages = espionner(monde, a.cs), M0 = matieres(monde);
+  const e = etapeNommee(monde, 'tissusPassifs'), f = e.fonction, chantiers = [];
+  e.fonction = m => { const av = a.cs.map(i => m.chantier[1][i]); f(m); chantiers.push({ tic: m.tic, av, ap: a.cs.map(i => m.chantier[1][i]) }); };
+  for (let t = 0; t < 200; t++) { avancer(monde); monde.evenements.length = 0; memeMatiere(monde, M0, `tic ${monde.tic}`); }
+  assert.ok(a.cs.every(i => monde.typeCible[i] === CUIRASSE && monde.typeTissu[i] !== CUIRASSE), `au tic 200, la demande de cuirasse attend son P (le front est gaine : les veines de ce petit corps passent D = 25) : ${a.cs.map(i => [monde.typeTissu[i], monde.typeCible[i]])}`);
+  for (const i of [...b.cs].reverse()) if (monde.proprio[i] === b.org.id) mourir(monde, b.org, i);
+  const M1 = matieres(monde);
+  for (let t = 0; t < 400; t++) {
+    avancer(monde); monde.evenements.length = 0;
+    memeMatiere(monde, M1, `après séparation, tic ${monde.tic}`);
+    for (const i of a.cs) assert.ok(monde.typeTissu[i] !== CUIRASSE, `tic ${monde.tic} : le front séparé ne devient pas cuirasse`);
+  }
+  // le contact du tic 201 remet stress à 0 ; le passage du tic 209 retire la demande, sans toucher au chantier
+  const p209 = passages.find(p => p.tic === 209), c209 = chantiers.find(c => c.tic === 209);
+  assert.ok(p209.avant.every(c => c.cible === CUIRASSE), 'la demande est là avant le passage du tic 209');
+  assert.ok(p209.apres.every(c => c.cible !== CUIRASSE && c.type !== CUIRASSE), `retirée au passage du tic 209 : ${p209.apres.map(c => [c.type, c.cible])}`);
+  c209.av.forEach((v, r) => assert.ok(v > 0 && c209.ap[r] === v, `cellule ${r} : le P versé reste au chantier (${v} → ${c209.ap[r]})`));
+}));
+
+test('J3-04, décision 73 (c) : au passage, les demandes de cuirasse et de grenier dont q < 1 sont retirées, celle dont q ≥ 1 reste ; une demande d\'organe (vocation) n\'est jamais retirée', () => {
+  const { monde, a } = sceneBande();
+  const [c0, c1, c2, c3, c4] = a.cs;
+  for (const i of a.cs) { monde.chantier[1][i] = 0; monde.usage[i] = 0.2; }
+  monde.typeCible[c0] = CUIRASSE; monde.stress[c0] = 0;           // q = 0 : retirée
+  monde.typeCible[c1] = CUIRASSE; monde.stress[c1] = 180;         // q = 1 : reste (rien pour payer)
+  monde.typeCible[c2] = ORGANE; monde.stress[c2] = 0;             // vocation : reste
+  monde.typeCible[c3] = GRENIER; monde.grenierT[c3] = 0;          // usage au-dessus de use0 : q = 0, retirée
+  monde.typeCible[c4] = ORGANE;                                   // vocation : reste
+  const M0 = matieres(monde);
+  monde.tic = 9;
+  TISSU.tissusPassifs(monde);
+  assert.deepEqual([c0, c1, c2, c3, c4].map(i => monde.typeCible[i]), [AUCUNE, CUIRASSE, ORGANE, AUCUNE, ORGANE]);
+  assert.deepEqual([c0, c1, c2, c3, c4].map(i => monde.typeTissu[i]), [ORDINAIRE, ORDINAIRE, ORDINAIRE, ORDINAIRE, ORDINAIRE]);
+  memeMatiere(monde, M0, 'retrait');
+});
+
 // ---- la bande du grenier : 8 cellules en ligne, y = 2, x de 2 à 9, sur des gisements de S et de P ----
 function sceneBande() {
   const A = [];
