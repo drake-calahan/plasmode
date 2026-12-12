@@ -196,3 +196,135 @@ test('état : un jeu exprimé d\'avant le J3 (16 places) se relit au jeu entier,
   assert.equal(L[0][0], 0.75);
   for (let c = 16; c < PC_TAILLE; c++) assert.equal(L[0][c], SAUVAGE[c], `place ${c}`);
 });
+
+// ---------------------------------------------------------------- J3-40 (3), (4), (5) : les règles propres
+//
+// Horloge interne (§ 2.2) : chocs[type] {t1, t2} pour lampe, sel, vapeur, chasse, jet et coupe étrangère. Au 2e choc d'un
+// type, horloge = {type, t1, t2, prevu = t2 + (t2 − t1), manques 0, zone}. À prevu − 60, les cellules de la zone gèlent
+// leurs pointes et divisent mC par 2 pendant 120 tics, même si le choc est annulé. Un choc à ± 60 tics de prevu remet
+// manques à 0 et devient t2. Sans lui, à prevu + 60, manques += 1 et prevu += t2 − t1 ; à 2 manques, l'horloge s'efface.
+// Mutation nommée du lot E1 (partie 3 § 6.1) : « Horloge interne qui ne gèle pas si le choc est annulé ».
+import * as RP from '../src/logique/evolution/regles-propres.js';
+import { avancer, matiere } from '../src/logique/monde.js';
+import { reference } from './aides.mjs';
+import { creerJoueurPrototype } from '../src/logique/scenes.js';
+
+// la scène de référence (joueur scripté) ; `horloge` : l'organisme porte Horloge interne (Mémoire 2)
+function sceneHorloge(graine = 7, horloge = true) {
+  const s = reference({ graine });
+  if (horloge) s.org.genome[L_MEMOIRE] = 2;
+  return s;
+}
+const pas = s => { s.joueur.tic(); avancer(s.monde); };
+// les cellules de l'organisme dans le rectangle [x0, x1] × [y0, y1]
+function dansZone(monde, org, z) {
+  const t = [];
+  for (let a = 0; a < org.n; a++) { const i = org.liste[a], x = i % monde.L, y = (i / monde.L) | 0; if (x >= z[0] && x <= z[2] && y >= z[1] && y <= z[3]) t.push(i); }
+  return t;
+}
+
+test('J3-40 (3) Horloge interne : la zone gèle à prevu − 60, pointes gelées et mC divisée par 2, même si le choc est annulé', () => {
+  // trois mondes jumeaux : A (zone intérieure autour du cœur), Z (zone : toute la maille), B (aucun choc)
+  const A = sceneHorloge(), Z = sceneHorloge(), B = sceneHorloge();
+  const tous = [A, Z, B], ZI = [57, 42, 63, 48], ZT = [0, 0, 119, 89];
+  const depart = tous.map(s => matiere(s.monde, 0));
+  let pire = 0;
+  const jouer = n => { for (let t = 0; t < n; t++) { for (const s of tous) pas(s); tous.forEach((s, k) => { const e = Math.abs(matiere(s.monde, 0) - depart[k]) / depart[k]; if (e > pire) pire = e; }); } };
+  jouer(300);
+  RP.chocSubi(A.monde, 1, RP.CHOCS.lampe, ...ZI); RP.chocSubi(Z.monde, 1, RP.CHOCS.lampe, ...ZT);
+  const H = s => s.org.etatJ2.evolution.horloge;
+  assert.equal(H(A).type, -1, 'un seul choc : pas d\'horloge');
+  jouer(300);
+  RP.chocSubi(A.monde, 1, RP.CHOCS.lampe, ...ZI); RP.chocSubi(Z.monde, 1, RP.CHOCS.lampe, ...ZT);
+  assert.deepEqual([H(A).type, H(A).t1, H(A).t2, H(A).prevu, H(A).manques], [RP.CHOCS.lampe, 300, 600, 900, 0]);
+  assert.deepEqual([H(A).x0, H(A).y0, H(A).x1, H(A).y1], ZI);
+  // jusqu'au tic 839 inclus, aucun gel : les trois corps sont les mêmes (le choc n'est que de l'état)
+  jouer(840 - A.monde.tic);
+  assert.equal(A.monde.tic, 840);
+  assert.deepEqual([...A.monde.m], [...B.monde.m], 'A et B jumeaux avant le gel');
+  assert.deepEqual([...Z.monde.cible], [...B.monde.cible], 'Z et B jumeaux avant le gel');
+  // le tic 840 = prevu − 60 : le gel commence, sans troisième choc (annulé)
+  jouer(1);
+  assert.equal(RP.horlogeGele(A.monde, A.org), 1, 'gel au tic prevu − 60');
+  const zi = dansZone(A.monde, A.org, ZI);
+  assert.ok(zi.length >= 20, `${zi.length} cellules dans la zone intérieure`);
+  assert.ok(zi.every(i => B.monde.front[i] === 0), 'zone intérieure sans pointe chez le jumeau (le transport est le même)');
+  for (let i = 0; i < A.monde.N; i++) {
+    const dedans = zi.includes(i);
+    assert.equal(A.monde.cible[i], dedans ? 0.5 * B.monde.cible[i] : B.monde.cible[i], `cellule ${i} (${dedans ? 'zone' : 'hors zone'})`);
+  }
+  assert.ok(zi.some(i => B.monde.cible[i] > 0));
+  // pointes gelées : aucune pointe dans Z pendant les 120 tics, alors que le jumeau en a
+  let pointesB = 0;
+  for (let t = 0; t < 119; t++) {
+    for (let a = 0; a < Z.org.n; a++) assert.equal(Z.monde.front[Z.org.liste[a]], 0, `tic ${Z.monde.tic} : pointe dans la zone gelée`);
+    for (let a = 0; a < B.org.n; a++) pointesB += B.monde.front[B.org.liste[a]];
+    jouer(1);
+  }
+  assert.ok(pointesB > 0, 'le jumeau a des pointes');
+  assert.equal(Z.monde.tic, 960);
+  // au tic 960 (prevu + 60), sans choc : un manque, prevu avance d'une période ; le gel de 120 tics est fini
+  assert.deepEqual([H(A).manques, H(A).prevu], [1, 1200]);
+  jouer(1);
+  assert.equal(RP.horlogeGele(Z.monde, Z.org), 0, 'gel fini après 120 tics');
+  let pointesZ = 0; for (let t = 0; t < 40; t++) { jouer(1); for (let a = 0; a < Z.org.n; a++) pointesZ += Z.monde.front[Z.org.liste[a]]; }
+  assert.ok(pointesZ > 0, 'les pointes reviennent après le gel');
+  // second gel à 1 140, puis au tic 1 260 le second manque efface l'horloge
+  jouer(1140 - A.monde.tic); jouer(1);
+  assert.equal(RP.horlogeGele(A.monde, A.org), 1, 'second gel à prevu − 60');
+  jouer(1261 - A.monde.tic);
+  assert.equal(H(A).type, -1, 'à 2 manques, l\'horloge s\'efface');
+  assert.equal(RP.horlogeGele(A.monde, A.org), 0);
+  // J3-40 (4) : matière exacte à chaque tic (tolérance de J3-10)
+  assert.ok(pire <= 1e-12, `écart relatif ${pire}`);
+});
+
+test('J3-40 (3) Horloge interne : un choc à ± 60 tics de prevu remet manques à 0 et devient t2 ; sans l\'allèle, rien', () => {
+  const { monde, org } = sceneDisqueNourri({ cellules: 60 }), H = () => org.etatJ2.evolution.horloge;
+  const e0 = empreinteMonde(monde);
+  // sans Horloge interne : le choc n'est pas compté, l'état reste à sa valeur de chargement
+  monde.tic = 100; RP.chocSubi(monde, 1, RP.CHOCS.coupe, 1, 1, 5, 5);
+  monde.tic = 200; RP.chocSubi(monde, 1, RP.CHOCS.coupe, 1, 1, 5, 5);
+  assert.equal(H().type, -1); assert.ok(org.etatJ2.evolution.chocs.every(v => v === -1));
+  monde.tic = 0; assert.equal(empreinteMonde(monde), e0, 'aucun état sans l\'allèle');
+  org.genome[L_MEMOIRE] = 2;
+  const a = (t, type = RP.CHOCS.coupe) => { for (; monde.tic < t; monde.tic++) RP.horlogeInterne(monde, 1); RP.chocSubi(monde, 1, type, 2, 2, 6, 6); };
+  a(100); a(200);
+  assert.deepEqual([H().t1, H().t2, H().prevu, H().manques], [100, 200, 300, 0]);
+  // premier manque à 360 ; prevu passe à 400 ; un choc à 430 (± 60 de 400) : manques 0, t2 = 430, prevu = 430 + 30
+  for (; monde.tic <= 360; monde.tic++) RP.horlogeInterne(monde, 1);
+  assert.deepEqual([H().manques, H().prevu], [1, 400]);
+  a(430);
+  assert.deepEqual([H().t1, H().t2, H().prevu, H().manques], [200, 430, 660, 0]);
+  // un choc d'un autre type au 2e choc pose son horloge (Choix : la dernière remplace)
+  a(500, RP.CHOCS.lampe); assert.equal(H().type, RP.CHOCS.coupe, 'un seul choc de lampe');
+  a(560, RP.CHOCS.lampe); assert.deepEqual([H().type, H().t1, H().t2, H().prevu], [RP.CHOCS.lampe, 500, 560, 620]);
+  // deux chocs au même tic comptent pour un (sinon la période serait nulle)
+  a(560, RP.CHOCS.lampe); assert.deepEqual([H().t1, H().t2], [500, 560]);
+  // les chocs : t1, t2 par type, dans l'ordre lampe, sel, vapeur, chasse, jet, coupe
+  assert.deepEqual(org.etatJ2.evolution.chocs, [500, 560, -1, -1, -1, -1, -1, -1, -1, -1, 200, 430]);
+});
+
+test('J3-40 (5) Horloge interne : même empreinte à 3 000 tics pour deux mondes de même graine, et l\'instantané pris pendant le gel redonne la même suite', () => {
+  const jouerJusqua = (s, t) => { while (s.monde.tic < t) pas(s); };
+  const partie = () => {
+    const s = sceneHorloge(3);
+    jouerJusqua(s, 200); RP.chocSubi(s.monde, 1, RP.CHOCS.lampe, 50, 35, 70, 55);
+    jouerJusqua(s, 400); RP.chocSubi(s.monde, 1, RP.CHOCS.lampe, 50, 35, 70, 55);
+    return s;
+  };
+  const A = partie(), B = partie();
+  jouerJusqua(A, 560); jouerJusqua(B, 560);
+  assert.equal(RP.horlogeGele(A.monde, A.org), 1, 'pendant le gel');
+  const texte = JSON.stringify(instantane(A.monde)), avant = empreinteMonde(A.monde);
+  jouerJusqua(A, 3000); jouerJusqua(B, 3000);
+  assert.equal(empreinteMonde(A.monde), empreinteMonde(B.monde), 'même graine, même empreinte à 3 000 tics');
+  // l'instantané repris au milieu du gel, dans un monde neuf, continue la partie à l'identique jusqu'à 3 000 tics
+  const C = reference({ graine: 99 });
+  restaurer(C.monde, JSON.parse(texte));
+  assert.equal(empreinteMonde(C.monde), avant, 'l\'instantané redonne l\'état du tic 560');
+  assert.equal(RP.horlogeGele(C.monde, C.monde.organismes[1]), 1, 'le gel est dans l\'instantané');
+  const C2 = { monde: C.monde, joueur: creerJoueurPrototype(C.monde, C.monde.organismes[1]) };
+  jouerJusqua(C2, 3000);
+  assert.equal(empreinteMonde(C2.monde), empreinteMonde(A.monde), 'même suite après l\'instantané');
+});
