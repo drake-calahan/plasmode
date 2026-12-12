@@ -1,0 +1,134 @@
+// Lot A1 du J3 (cahier du J3, § 7.1, rang 7 bis ; § 2.1, reprise M4 et m2 ; preuves du lot, J3-111) : l'arène des lieux
+// de l'acte II, tools/arene.mjs et tools/arene-ecran.mjs.
+//   (1) le parseur lit --lieu dedale, --fermer deplacerCoeur et --critere 73c, et l'en-tête JSONL les rend ; --ablation
+//       est l'alias de --fermer ; --critere se lit en chaîne (« 73c », « 36c » ; à e28af5e, par Number : NaN), une chaîne
+//       de chiffres seuls reste le nombre d'un critère du jalon 1 ; une option inconnue, un lieu inconnu, une notion
+//       inconnue, une valeur manquante sont refusés ; --fermer hors d'un lieu de l'acte II aussi ;
+//   (2) un lieu de l'acte II pas encore livré (ses données absentes) est refusé proprement, code 2, sans pile ni ligne
+//       écrite, avec le lot qui le livre ; les six lieux, par les deux outils ; une option inconnue, code 2 ;
+//   (3) sous --fermer, chaque graine se joue en deux bras appariés, privé (la notion ôtée du lieu) puis muni, après la
+//       ligne d'en-tête ; une notion que le lieu n'ouvre pas est refusée avant toute ligne ;
+//   (4) --agreger saute la ligne d'en-tête et sépare les bras.
+// La scène jouée en (3) est celle de l'objectif sortie que le lot L1 fournit (tests/aides/couloir-sortie.mjs), Le dédale
+// n'étant pas chargeable (lot L2) : écart déclaré au rapport (docs/v2/j3/lot-a1.md).
+// Mutations qui doivent faire échouer l'essai : --critere relu par Number ; l'alias --ablation ôté ; l'en-tête sans la
+// notion fermée ; le refus d'un lieu pas encore livré ôté ; le bras muni non joué ; le bras privé qui ne ferme pas la
+// notion ; --agreger qui compte l'en-tête.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { mkdtempSync, writeFileSync, existsSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { lireOptions, entete, agreger } from '../tools/arene.mjs';
+import { lireOptions as lireOptionsEcran, entete as enteteEcran } from '../tools/arene-ecran.mjs';
+import { jouerTrancheActe2, LOT_DU_LIEU, RefusArene } from '../tools/arene-acte2.mjs';
+import { LIEUX_ACTE_II } from '../src/jeu/campagne.js';
+import { lieuCouloir } from './aides/couloir-sortie.mjs';
+
+const ARENE = fileURLToPath(new URL('../tools/arene.mjs', import.meta.url));
+const ECRAN = fileURLToPath(new URL('../tools/arene-ecran.mjs', import.meta.url));
+const RACINE = fileURLToPath(new URL('..', import.meta.url));
+const noeud = (outil, args) => spawnSync(process.execPath, [outil, ...args], { encoding: 'utf8', cwd: RACINE });
+
+test('A1 (1) : le parseur de l\'arène lit --lieu dedale, --fermer deplacerCoeur, --critere 73c et les rend dans l\'en-tête JSONL ; --ablation est l\'alias de --fermer ; --critere en chaîne', () => {
+  const o = lireOptions(['--lieu', 'dedale', '--automate', 'novice', '--fermer', 'deplacerCoeur', '--critere', '73c', '--graines', '1-20']);
+  assert.equal(o.lieu, 'dedale');
+  assert.equal(o.fermer, 'deplacerCoeur');
+  assert.equal(o.critere, '73c', 'lu en chaîne, pas par Number (NaN)');
+  const t = JSON.stringify(entete(o));
+  assert.equal(t.includes('\n'), false, 'une ligne');
+  assert.deepEqual(JSON.parse(t), { entete: { outil: 'arene', critere: '73c', lieu: 'dedale', automate: 'novice', fermer: 'deplacerCoeur', bras: ['prive', 'muni'], graines: [1, 20], duree: null } });
+  // --ablation, alias ; sans --automate, le novice sous --fermer
+  const a = lireOptions(['--lieu', 'carmin', '--ablation', 'retenue', '--critere', '58']);
+  assert.equal(a.fermer, 'retenue');
+  assert.deepEqual(entete(a).entete, { outil: 'arene', critere: '58', lieu: 'carmin', automate: 'novice', fermer: 'retenue', bras: ['prive', 'muni'], graines: [1, 1], duree: null });
+  // sans --fermer : l'expert, un seul bras
+  assert.deepEqual(entete(lireOptions(['--lieu', 'etau', '--critere', '36c'])).entete, { outil: 'arene', critere: '36c', lieu: 'etau', automate: 'expert', fermer: null, bras: ['muni'], graines: [1, 1], duree: null });
+  // les critères du J1 et du J2 gardent leur lecture
+  assert.equal(lireOptions(['--critere', '1']).critere, 1);
+  assert.equal(lireOptions(['--critere', 'J2-32', '--lieu', 'detour', '--variante', 'expert']).critere, 'J2-32');
+  assert.equal(lireOptions(['--critere', 'J2-27', '--lieu', 'reference', '--variante', 'sauvage']).lieu, 'reference');
+  // refus
+  for (const [argv, motif] of [
+    [['--lieu', 'dedale', '--inconnue', '3'], /option inconnue --inconnue/],
+    [['--lieu', 'atlantide'], /lieu « atlantide » inconnu/],
+    [['--lieu', 'dedale', '--fermer', 'teleportation'], /notion inconnue/],
+    [['--lieu', 'dedale', '--fermer'], /attend une valeur/],
+    [['--critere', '73 c'], /illisible/],
+    [['--lieu', 'detour', '--fermer', 'poussee'], /lieu de l'acte II/],
+    [['--fermer', 'retenue'], /lieu de l'acte II/],
+    [['--lieu', 'dedale', '--fermer', 'retenue', '--ablation', 'coupe'], /une seule notion/],
+  ]) assert.throws(() => lireOptions(argv), e => e instanceof RefusArene && motif.test(e.message), argv.join(' '));
+});
+
+test('A1 (1) : le parseur de l\'automate à l\'écran lit les mêmes options et les rend dans son en-tête ; une option inconnue est refusée', () => {
+  const o = lireOptionsEcran(['--lieu', 'dedale', '--ablation', 'deplacerCoeur', '--critere', '73c', '--graines', '1-5']);
+  assert.deepEqual([o.lieu, o.fermer, o.critere], ['dedale', 'deplacerCoeur', '73c']);
+  assert.deepEqual(enteteEcran(o).entete, { outil: 'arene-ecran', critere: '73c', lieu: 'dedale', automate: 'ecran', fermer: 'deplacerCoeur', bras: ['prive', 'muni'], graines: [1, 5], duree: null });
+  assert.equal(lireOptionsEcran(['--critere', '36', '--lieu', 'contact']).critere, 36, 'J2-36 garde sa lecture');
+  assert.equal(lireOptionsEcran(['--critere', '36c']).critere, '36c');
+  assert.throws(() => lireOptionsEcran(['--bidule']), e => e instanceof RefusArene && /option inconnue --bidule/.test(e.message));
+  assert.throws(() => lireOptionsEcran(['--lieu', 'contact', '--fermer', 'coupe']), RefusArene);
+});
+
+test('A1 (2) : un lieu de l\'acte II pas encore livré est refusé proprement (code 2, le lot qui le livre, aucune ligne ni fichier écrits), par l\'arène et par l\'automate à l\'écran ; une option inconnue, code 2', () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'arene-a1-'));
+  try {
+    for (const lieu of LIEUX_ACTE_II) {
+      if (existsSync(path.join(RACINE, 'src/logique/lieux', `${lieu}.json`))) continue;   // (un lieu livré plus tard)
+      const sortie = path.join(dir, `${lieu}.jsonl`);
+      const r = noeud(ARENE, ['--lieu', lieu, '--automate', 'novice', '--fermer', 'appel', '--critere', '73c', '--graines', '1-1', '--sortie', sortie]);
+      assert.equal(r.status, 2, `${lieu} : ${r.stderr}`);
+      assert.match(r.stderr, new RegExp(`« ${lieu} » n'est pas encore livré.*lot ${LOT_DU_LIEU[lieu]}`));
+      assert.doesNotMatch(r.stderr, /\n\s+at /, 'sans pile');
+      assert.equal(r.stdout, '', 'aucune ligne');
+      assert.equal(existsSync(sortie), false, 'aucun fichier');
+      const e = noeud(ECRAN, ['--lieu', lieu, '--critere', '36c', '--graines', '1-1']);
+      assert.equal(e.status, 2, `${lieu} (écran) : ${e.stderr}`);
+      assert.match(e.stderr, new RegExp(`« ${lieu} » n'est pas encore livré.*lot ${LOT_DU_LIEU[lieu]}`));
+      assert.equal(e.stdout, '');
+    }
+    for (const outil of [ARENE, ECRAN]) {
+      const r = noeud(outil, ['--lieu', 'dedale', '--option-inconnue']);
+      assert.equal(r.status, 2, r.stderr);
+      assert.match(r.stderr, /option inconnue --option-inconnue/);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('A1 (3) : sous --fermer, chaque graine se joue en deux bras appariés après l\'en-tête, privé (la notion ôtée du lieu, aucune commande de la notion) puis muni ; une notion que le lieu n\'ouvre pas est refusée avant toute ligne', () => {
+  const o = lireOptions(['--lieu', 'dedale', '--automate', 'novice', '--fermer', 'deplacerCoeur', '--critere', '73c', '--graines', '1-2', '--duree', '1200']);
+  const ecrites = [];
+  const l = jouerTrancheActe2(o, x => ecrites.push(JSON.parse(JSON.stringify(x))), { source: lieuCouloir() });
+  assert.deepEqual(ecrites[0], entete(o), 'l\'en-tête d\'abord');
+  assert.deepEqual(ecrites.slice(1).map(x => [x.graine, x.bras]), [[1, 'prive'], [1, 'muni'], [2, 'prive'], [2, 'muni']]);
+  assert.equal(l.length, 4);
+  for (const x of l) {
+    assert.equal(x.critere, '73c'); assert.equal(x.lieu, 'dedale'); assert.equal(x.automate, 'novice'); assert.equal(x.fermer, 'deplacerCoeur');
+    if (x.bras === 'prive') {
+      assert.equal(x.notions.includes('deplacerCoeur'), false, 'la notion fermée dans le lieu');
+      assert.equal(x.commandes.deplacerCoeur ?? 0, 0); assert.equal(x.pasCoeur, 0);
+      assert.equal(x.gagne, false, `graine ${x.graine} : privé, le cœur ne sort pas`);
+    } else {
+      assert.ok(x.notions.includes('deplacerCoeur'), 'muni : toutes les notions du lieu');
+      assert.ok((x.commandes.deplacerCoeur ?? 0) >= 1 && x.pasCoeur >= 1, `graine ${x.graine} : muni, ${JSON.stringify(x.commandes)}`);
+    }
+  }
+  assert.throws(() => jouerTrancheActe2({ ...o, fermer: 'retenue' }, () => assert.fail('aucune ligne'), { source: lieuCouloir() }), e => e instanceof RefusArene && /n'ouvre pas cette notion/.test(e.message));
+});
+
+test('A1 (4) : --agreger saute la ligne d\'en-tête et sépare les bras', () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'arene-a1-'));
+  try {
+    const f = path.join(dir, 't.jsonl');
+    const o = lireOptions(['--lieu', 'dedale', '--fermer', 'deplacerCoeur', '--critere', '73c', '--graines', '1-2']);
+    const base = { critere: '73c', lieu: 'dedale', automate: 'novice', fermer: 'deplacerCoeur' };
+    const lignes = [entete(o), { ...base, bras: 'prive', graine: 1, gagne: false }, { ...base, bras: 'muni', graine: 1, gagne: true },
+      { ...base, bras: 'prive', graine: 2, gagne: false }, { ...base, bras: 'muni', graine: 2, gagne: true }];
+    writeFileSync(f, lignes.map(x => JSON.stringify(x)).join('\n') + '\n');
+    const r = agreger([f]);
+    assert.deepEqual(r.map(x => [x.partie, x.parties, x.victoires]), [['73c/dedale/novice/prive', 2, 0], ['73c/dedale/novice/muni', 2, 2]]);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
