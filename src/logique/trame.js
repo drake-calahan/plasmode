@@ -39,10 +39,11 @@ import {
   TB_COUT, TB_LONGUEUR, TB_DETOUR, TB_FRAGILITE, TB_DEPENDANCE, TB_ALPHA,
   TB_PHI_COEUR, TB_VERROU, PI_LARGEUR, PI_CARTES, PI_CARTE_LARGEUR, PI_FOCUS, PI_LOCUS_ATTENTE, PI_ALLELE_ATTENTE, AC_LARGEUR,
   AC_PROGRESSION, AC_PERTE, PA_REPUBLIEE, AF_LARGEUR, SA_LARGEUR, SA_LIGNES, MA_LARGEUR, PF_LARGEUR, CT_LIGNES, CT_LARGEUR, CT_TENUE, CT_PRESSION, EJ_LARGEUR,
-  EJ_LIGNES, JJ_PREMIERE, JJ_LIGNES, SO_VIVANT, GENRES_INTENTION, TYPE_MORSURE, CP_LARGEUR, TI_ATTENTE, RE_LIGNES, RE_LARGEUR,
+  EJ_LIGNES, JJ_PREMIERE, JJ_LIGNES, SO_VIVANT, GENRES_INTENTION, TYPE_MORSURE, CP_LARGEUR, TI_ATTENTE, RE_LIGNES, RE_LARGEUR, SH_SEL,
   GI_LARGEUR,
 } from './trame-format.js';
 import { ecrireRetenueTrame } from './retenue.js';
+import { colonnesObjectifActe } from './lieux/objectifs-acte2.js';
 import { plafondCoeur } from './coeur.js';
 import { tache } from './sol.js';
 import { profilFin } from './evolution/marques.js';
@@ -441,6 +442,23 @@ function ecrireJ3(v, monde, org) {
     }
   }
   for (let r = 0; r < RE_LIGNES; r++) { const n = gi[GI_LARGEUR * r]; ecrireRetenueTrame(monde, org, n >= 0 ? n + 1 : 0, re, RE_LARGEUR * r); }
+  // 39 à 42 : réservés (lot I2, décision 89 b), à 0 depuis la création du tampon ; aucune écriture
+  // 43 : le sel sur les cases révélées au joueur (bit 7), round(100·hab) sur ses cellules vivantes (bits 0 à 6)
+  const sh = v.selHab, sel = monde.sel, hab = monde.hab;
+  if (org === null || sel === undefined || hab === undefined) { if (v.selHabVide !== true) { sh.fill(0); v.selHabVide = true; } }
+  else {
+    v.selHabVide = false;
+    const proprio = monde.proprio, revele = org.revele;
+    for (let i = 0; i < N; i++) {
+      const s = (revele[i] !== 0) & (sel[i] !== 0) ? SH_SEL : 0;
+      sh[i] = proprio[i] === 1 ? s | Math.round(100 * hab[i]) : s;
+    }
+  }
+  // 44 : l'objectif de l'acte II (types 7 à 12 ; 0 partout sinon), depuis l'objectif du lieu et son état
+  const lieu = monde.etat.lieu, ob = lieu ? lieu.objectif : null;
+  colonnesObjectifActe(monde, lieu, ob !== null && ob !== undefined && aCle(OBJECTIFS, ob.type) ? OBJECTIFS[ob.type] : 0, v.objectifActe, 0);
+  // 45 : l'aperçu de l'acte, 0 hors du fantôme (republierTrame le remplit après cette écriture)
+  v.apercuActe.fill(0);
 }
 
 // Champs 23 à 35 (cahier du jalon 2, § 3.5 ; docs/v2/trame.md). Une ligne vide commence par VIDE (−1), le reste à 0.

@@ -4,7 +4,7 @@
 // tests/trame-format.test.mjs relit docs/v2/trame.md contre lui. Il n'importe rien : l'interface le charge par le lecteur
 // sans rien tirer d'autre de src/logique/.
 //
-// La trame tient en 38 champs qui se suivent, petit-boutistes, sans remplissage : les 19 du J1, avec leurs décalages, puis
+// La trame tient en 45 champs qui se suivent, petit-boutistes, sans remplissage : les 19 du J1, avec leurs décalages, puis
 // les champs 20 à 35 du J2 (cahier du jalon 2, § 3.5), à partir de B = 9 788 + 59N. N = W·H ; W et H sont pairs, donc N
 // est multiple de 4 et tous les décalages le sont aussi (le champ 22, Uint16 × N, garde les suivants alignés sur 4). Les
 // blocs par cellule sont entrelacés par cellule (i = y·W + x). Une liste a une taille fixe ; une ligne vide porte VIDE
@@ -14,15 +14,17 @@
 //
 // Acte II (cahier du jalon 3, § 3.1 ; partie 1 § 5.4 ; J3-19) : les champs 36 à 38 (P des cellules, tissus, Retenue)
 // suivent, à partir de 63·N + 13 812 ; la trame fait alors 76·N + 14 964 octets (14 580 avant que le champ 38 gagne les
-// colonnes RE_EQ_0 à RE_EQ_2, décision 82 d du J3). Les champs 39 à 45 des parties 2 à 5
-// viendront après eux, avec leurs lots.
+// colonnes RE_EQ_0 à RE_EQ_2, décision 82 d du J3). Les champs 39 à 45 (§ 3.1, décalages de la décision 85 d) les
+// suivent, à partir de 76·N + 14 964 : la trame de l'acte II fait 78·N + 17 412 octets. Le lot I2 pose 43 (selHab),
+// 44 (objectifActe) et 45 (apercuActe) ; 39 à 42 (relations, phage, sitesOrgane, ambitions) sont réservés à leur place
+// et à leur taille, à 0 tant que leurs lots (parties 2 et 3) ne les écrivent pas (décision 89 b).
 
 /** La plus grande largeur ou hauteur : les coordonnées des taches (champ 8) sont des Int16, donc x et y ≤ 32 767. */
 export const MAILLE_MAX = 32768;
 
 const OCTETS = { Uint8: 1, Uint16: 2, Int16: 2, Int32: 4, Uint32: 4, Float32: 4 };
 
-// Les 38 champs (35 du § 3.5 du J2, 36 à 38 du jalon 3), dans leur ordre : numéro, nom, titre (celui du tableau du cahier), parties. Une partie : nom,
+// Les 45 champs (35 du § 3.5 du J2, 36 à 45 du jalon 3), dans leur ordre : numéro, nom, titre (celui du tableau du cahier), parties. Une partie : nom,
 // type, nombre de lignes (0 : une ligne par cellule, N), largeur d'une ligne (valeurs par ligne).
 const CHAMPS = [
   [1, 'entete', 'En-tête', [['entete', 'Uint32', 1, 5]]],
@@ -66,6 +68,15 @@ const CHAMPS = [
   [36, 'cellulesP', 'P des cellules', [['cellulesP', 'Float32', 0, 3]]],
   [37, 'tissus', 'Tissus', [['tissus', 'Uint8', 0, 1]]],
   [38, 'retenue', 'Retenue', [['retenue', 'Float32', 32, 9]]],
+  // champs 39 à 45 (cahier du jalon 3, § 3.1 ; décalages de la décision 85 d ; lot I2, décision 89 b) : 39 à 42 réservés
+  // (écrits à 0) jusqu'aux lots des parties 2 et 3 ; les titres sont des Choix du lot I2
+  [39, 'relations', 'Relations', [['relations', 'Int32', 4, 19]]],
+  [40, 'phage', 'Phage', [['phage', 'Uint8', 0, 1]]],
+  [41, 'sitesOrgane', 'Sites et organes', [['sitesOrgane', 'Int32', 32, 16]]],
+  [42, 'ambitions', 'Ambitions', [['ambitions', 'Int32', 1, 8]]],
+  [43, 'selHab', 'Sel et habituation', [['selHab', 'Uint8', 0, 1]]],
+  [44, 'objectifActe', 'Objectif de l\'acte II', [['objectifActe', 'Int32', 1, 8]]],
+  [45, 'apercuActe', 'Aperçu de l\'acte', [['apercuActe', 'Int32', 1, 8]]],
 ];
 
 function verifierMaille(W, H) {
@@ -73,20 +84,20 @@ function verifierMaille(W, H) {
     throw new RangeError(`trame : maille ${W} × ${H} refusée (largeur et hauteur entières, paires, de 2 à ${MAILLE_MAX})`);
 }
 
-/** La taille d'une trame de la maille W × H, en octets : 76·N + 14 964 (champs 1 à 38 ; au lot C2 du J3 : 76·N + 14 580 ;
- * au J2 : 63·N + 13 812 ; au J1 : 59·N + 9 788). */
+/** La taille d'une trame de la maille W × H, en octets : 78·N + 17 412 (champs 1 à 45, lot I2 du J3 ; champs 1 à 38 :
+ * 76·N + 14 964, et 76·N + 14 580 au lot C2 du J3 ; au J2 : 63·N + 13 812 ; au J1 : 59·N + 9 788). */
 export function tailleTrame(W, H) {
   verifierMaille(W, H);
-  return 76 * W * H + 14964;
+  return 78 * W * H + 17412;
 }
 
 /**
  * La disposition de la trame d'une maille W × H (W et H pairs, de 2 à MAILLE_MAX ; sinon RangeError) :
  * `{ W, H, N, taille, champs, parties, codes }`, gelé.
- * - `champs` : les 38 champs dans l'ordre, chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
+ * - `champs` : les 45 champs dans l'ordre, chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
  * - `parties` : les blocs typés de la trame, par nom (ceux des champs, dans l'ordre : entete, cellules, proprio,
  *   structure, veines, revele, resteSol, gisements, taches, epingles, jetons, coeurs, bilan, delieN, delieX, objectif,
- *   structures, troncons, evenements, lignes, phi, puis celles des champs 20 à 35 et 36 à 38), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
+ *   structures, troncons, evenements, lignes, phi, puis celles des champs 20 à 35 et 36 à 45), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
  *   type ∈ Uint8, Uint16, Int16, Int32, Uint32, Float32 ; nombre = lignes × largeur valeurs ; octets = nombre × taille du type ;
  * - `codes` : les tables de codes du § 3.6 (les mêmes objets que les exports de ce module).
  */
@@ -239,6 +250,17 @@ export const TI_TYPE = 7, TI_ATTENTE = 128;
  * (ou sans gisement) porte −1 partout. */
 export const RE_CRAN = 0, RE_PLAFOND = 1, RE_COLONIE = 2, RE_EQUILIBRE = 3, RE_EPUISEMENT = 4, RE_PREVU = 5;
 export const RE_EQ_0 = 6, RE_EQ_1 = 7, RE_EQ_2 = 8, RE_LARGEUR = 9, RE_LIGNES = 32;
+/** Champ 43, sel et habituation : bit 7, du sel sur la case (une case révélée au joueur) ; bits 0 à 6, round(100·hab) sur
+ * les cellules vivantes du joueur, 0 ailleurs (cahier du jalon 3, partie 4 § 7.4). */
+export const SH_SEL = 128, SH_HAB = 127;
+/** Champ 44, objectif de l'acte II (types 7 à 12 ; 0 partout sinon) : type, millièmes d'avancement, tenus (tics de la
+ * suite, rive et pôles), seuil, R de la ronde de référence et R de la ronde en cours (S × 1 000 par pouls, revenu), ι max
+ * au cœur × 1 000 (sain), tic de fin. Seuil et fin par type : Choix du lot I2 (trame.md, champ 44). */
+export const OA_TYPE = 0, OA_PROGRES = 1, OA_TENUS = 2, OA_SEUIL = 3, OA_R_REF = 4, OA_R_RONDE = 5, OA_IOTA_MAX = 6, OA_FIN = 7, OA_LARGEUR = 8;
+/** Champ 45, aperçu de l'acte (le fantôme de l'acte II ; 0 hors du fantôme) : code de l'acte (celui de COMMANDES ; 0
+ * aucun), cible (une cellule ; −1 sans), k1, x, k2, y, coût en S × 1 000, raison du refus prévu (RAISONS ; 0 aucune).
+ * deplacerCoeur : k1 le nombre de pas, x les pas restants à l'arrivée, coût 2 S × pas (partie 5 § 2.5). */
+export const AA_CODE = 0, AA_CIBLE = 1, AA_K1 = 2, AA_X = 3, AA_K2 = 4, AA_Y = 5, AA_COUT = 6, AA_RAISON = 7, AA_LARGEUR = 8;
 /** (Lot I1, J3-88) Le plafond de chaque cran de la Retenue, dans l'ordre des codes (Cueillir, Récolter, Piller), en P par
  * pouls comme RE_PLAFOND (−1 sans plafond) : la table CRANS_POULS de retenue.js, que l'écran ne lit pas (frontière), et
  * dont un essai vérifie l'égalité (tests/feuilles-acte2.test.mjs). */

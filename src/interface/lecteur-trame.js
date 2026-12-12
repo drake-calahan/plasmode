@@ -14,8 +14,9 @@
 // de leur partie : territoire, contact, fantome, souches, intentionsAutres, feuilles, observateur, annonces, poussees,
 // mercisCicatrices, tableauBord, pioche, apercusCartes, pause, additionFantome, structuresAutres, marques, profilFin,
 // contactIndices, contactForces, epinglesJetons, puis ceux des champs 36 à 38 de l'acte II (cahier du jalon 3, partie 1
-// § 5.4 ; J3-19) : cellulesP, tissus, retenue. Les colonnes et les codes sont ceux de trame-format.js (CE_, VE_, GI_…,
-// CP_, TI_, RE_, EVENEMENTS…).
+// § 5.4 ; J3-19) : cellulesP, tissus, retenue, et des champs 39 à 45 (lot I2) : relations, phage, sitesOrgane, ambitions,
+// selHab, objectifActe, apercuActe. Les colonnes et les codes sont ceux de trame-format.js (CE_, VE_, GI_…,
+// CP_, TI_, RE_, SH_, OA_, AA_, EVENEMENTS…).
 export * from '../logique/trame-format.js';
 import { disposition, EN_TIC, EN_POULS, EN_W, EN_H, EN_VIVANTES, EN_LARGEUR } from '../logique/trame-format.js';
 
@@ -51,6 +52,11 @@ function creerPlace(tampon, entete) {
     epinglesJetons: tableau(tampon, P.epinglesJetons),
     // champs 36 à 38 de l'acte II (cahier du jalon 3, partie 1 § 5.4 ; J3-19)
     cellulesP: tableau(tampon, P.cellulesP), tissus: tableau(tampon, P.tissus), retenue: tableau(tampon, P.retenue),
+    // champs 39 à 45 (§ 3.1, décalages de la décision 85 d ; lot I2) : 39 à 42 réservés (à 0), 43 sel et hab, 44 objectif
+    // de l'acte II, 45 aperçu de l'acte (le fantôme)
+    relations: tableau(tampon, P.relations), phage: tableau(tampon, P.phage), sitesOrgane: tableau(tampon, P.sitesOrgane),
+    ambitions: tableau(tampon, P.ambitions), selHab: tableau(tampon, P.selHab), objectifActe: tableau(tampon, P.objectifActe),
+    apercuActe: tableau(tampon, P.apercuActe),
   };
   return { tampon, vue, entete, delieN: tableau(tampon, P.delieN), delieX: tableau(tampon, P.delieX) };
 }

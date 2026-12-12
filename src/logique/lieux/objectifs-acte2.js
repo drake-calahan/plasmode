@@ -251,6 +251,31 @@ function avancementRevenu(monde, L, org) {
   return Math.min(1, R / ((o.part1000 / 1000) * ref));
 }
 
+/**
+ * Les 8 colonnes du champ 44 de la trame (objectifActe ; trame-format.js, OA_*), écrites dans `sortie` à partir de
+ * `o` (tableau d'Int32) : type (7 à 12), millièmes, tenus (rive, poles), seuil, R de la ronde de référence et R de la
+ * ronde en cours (revenu ; S × 1 000 par pouls), ι max au cœur × 1 000 (sain), tic de fin. Seuil et fin par type : Choix
+ * du lot I2 (docs/v2/trame.md, champ 44). Un objectif qui n'est pas de l'acte II (ou aucun) : 0 partout. Sans allocation.
+ */
+export function colonnesObjectifActe(monde, L, code, sortie, o0) {
+  for (let c = 0; c < 8; c++) sortie[o0 + c] = 0;
+  if (L === null || L === undefined || L.objectif === null || L.objectif === undefined || !(code >= 7 && code <= 12)) return;
+  const o = L.objectif, E = L.etatObjectif, org = monde.organismes[1];
+  sortie[o0] = code; sortie[o0 + 1] = E.progres; sortie[o0 + 7] = L.fin;
+  switch (o.type) {
+    case 'rive': case 'poles': sortie[o0 + 2] = E.tenus; sortie[o0 + 3] = o.duree; break;
+    case 'stock': sortie[o0 + 3] = o.quantite; sortie[o0 + 7] = o.a; break;
+    case 'sain': sortie[o0 + 3] = o.quantite; sortie[o0 + 6] = millieme(E.iotaMax); sortie[o0 + 7] = o.a; break;
+    case 'sortie': sortie[o0 + 3] = E.l0; if (o.avant !== undefined) sortie[o0 + 7] = o.avant; break;
+    case 'revenu': {
+      const tot = org !== undefined ? extraitTotal(org) : E.cumul0;
+      sortie[o0 + 3] = o.part1000; sortie[o0 + 4] = millieme(E.revenus[o.rondeRef - 1]);
+      sortie[o0 + 5] = millieme((tot - E.cumul0) / POULS_PAR_RONDE); sortie[o0 + 7] = RONDE * o.ronde;
+      break;
+    }
+  }
+}
+
 /** L'avancement de goal() (dans [0 ; 0,999] avant l'issue) : le progrès de la dernière évaluation, en millièmes. */
 export function avancementActeII(monde, L, ob) {
   if (L === null || ob !== L.objectif) return 0;
