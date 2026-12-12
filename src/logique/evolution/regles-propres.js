@@ -9,8 +9,9 @@
 // (l'horloge est reposée sur les deux derniers chocs du type). Sans choc, à prevu + 60 : manques += 1 et prevu += t2 −
 // t1 ; à 2 manques, l'horloge s'efface.
 //
-// Choix (signalés au rapport du lot E1) : la règle joue tant que le génome porte l'allèle (org.genome[Mémoire] = 2) ;
-// sans lui, aucun choc n'est noté et l'horloge s'efface ; le 2e choc de tout type pose son horloge (la dernière
+// Choix (signalés au rapport du lot E1, confirmés par la décision 86 g du cahier du J3) : la règle joue tant que le
+// génome porte l'allèle (org.genome[Mémoire] = 2) ; sans lui, aucun choc n'est noté, et l'horloge et les chocs notés
+// s'effacent tous deux (décision 86 h : un allèle rendu repart de rien ; forme d'avant : les chocs étaient gardés) ; le 2e choc de tout type pose son horloge (la dernière
 // remplace) ; deux chocs au même tic comptent pour un ; le gel dure du tic où horlogeInterne le constate (étape 3, le
 // lieu, avant le transport et le tissu) aux 119 tics suivants (finGel exclu) ; gelDe garde le prevu du dernier gel (un
 // gel par prevu) ; la zone d'une lampe est le rectangle des cellules éclairées (ou du disque brûlé), celle d'une coupe
@@ -62,9 +63,13 @@ export function chocSubi(monde, o, type, x0, y0, x1, y1) {
   H.x0 = x0 > 0 ? x0 : 0; H.y0 = y0 > 0 ? y0 : 0; H.x1 = x1 < L - 1 ? x1 : L - 1; H.y1 = y1 < Hm - 1 ? y1 : Hm - 1;
 }
 
-/** Étape 3 (le lieu), à chaque tic : le gel à prevu − 60, les manques à prevu + 60, l'effacement à 2 manques. */
+/**
+ * Étape 3 (le lieu), à chaque tic : le gel à prevu − 60, les manques à prevu + 60, l'effacement à 2 manques ; sans
+ * l'allèle, l'horloge et les chocs s'effacent (décision 86 h).
+ */
 export function horlogeInterne(monde, o) {
-  const org = monde.organismes[o], H = org.etatJ2.horloge;
+  const org = monde.organismes[o], E = org.etatJ2, H = E.horloge;
+  if (porteHorloge(org) === 0) { const C = E.chocs; for (let a = 0; a < C.length; a++) C[a] = -1; }
   if (H.type < 0) return;
   if (porteHorloge(org) === 0) { effacer(H); return; }
   const t = monde.tic;

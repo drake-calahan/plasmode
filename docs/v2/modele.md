@@ -1177,7 +1177,8 @@ chacun ; le champ 23 de la trame porte Métabolisme (bits 8-9) et Reproduction (
 coupe.js ; sel, vapeur, chasse et jet à venir avec leurs lieux) ; au 2e choc d'un type, `etatJ2.horloge` = {type, t1, t2,
 prevu = 2·t2 − t1, manques 0, zone}. À l'étape du lieu, `horlogeInterne` gèle la zone de prevu − 60 à prevu + 59 (pointes
 gelées au transport comme celles d'un délié, mC × 0,5 au tissu), choc ou non ; à prevu + 60, un manque (prevu += t2 − t1) ;
-à 2 manques, l'horloge s'efface. Sans l'allèle, rien n'est noté. `chocs` et `horloge` sont deux clés à part de
+à 2 manques, l'horloge s'efface. Sans l'allèle, rien n'est noté, et l'horloge et les chocs notés s'effacent tous deux au
+tic suivant (décision 86 h du J3 : un allèle rendu repart de rien). `chocs` et `horloge` sont deux clés à part de
 `etatJ2` (pas dans `evolution`, que l'empreinte hache en entier : les journaux du J2 gardent leur empreinte).
 
 ## 4. Les commandes (`commandes.js`)
