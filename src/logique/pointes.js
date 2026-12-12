@@ -15,8 +15,12 @@
 // discrète, sans direction préférée de la maille ; à égalité, la plus forte note ; à égalité encore, aucune. La cellule
 // née prend le cap de sa mère et l'écart e + cap × u_v (croissance.js). L'inertie ne joue plus.
 // Le service des pointes (qui puise, et combien) se décide dans transport.js, la naissance dans croissance.js.
+// Arborescence (greffe 1, lot E1b du J3, partie 3 § 2.4 ; drapeau `greffeArbo` du jeu de la cellule) : une pointe
+// n'admet pas une voisine qui touche une cellule de son corps (champ corps) à plus de 20 pas d'elle dans le corps (pas
+// ouverts par les cellules de l'organisme, cherchés jusqu'à 20 : arboExclue) ; dans les deux règles (meilleure note, cap
+// continu).
 
-import { ordre, VX, VY } from './monde.js';
+import { ordre, ouverte, VX, VY } from './monde.js';
 import { estNeutre, modeJeu } from './appels.js';
 import { PC, PC_TAILLE } from './evolution/alleles.js';
 import { hache } from './alea.js';
@@ -30,6 +34,53 @@ const UX = Int32Array.from(VX), UY = Int32Array.from(VY), NOTE = new Float64Arra
 const JEU = new Float64Array(PC_TAILLE);
 /** rnd(x) = signe(x)·floor(|x| + 0,5) : l'arrondi du cap continu, symétrique (rnd(−x) = −rnd(x)). */
 function rnd(x) { return x < 0 ? -Math.floor(0.5 - x) : Math.floor(x + 0.5); }
+
+/** La distance dans le corps au-delà de laquelle l'Arborescence exclut une voisine (partie 3 § 2.4). */
+export const ARBO_PAS = 20;
+
+// tableaux de travail de arboExclue (monde.travail.arbo : distances par cellule, −1 hors de la recherche ; file)
+function travailArbo(monde) {
+  let A = monde.travail.arbo;
+  if (A === undefined || A.dist.length !== monde.N) {
+    A = { dist: new Int32Array(monde.N).fill(-1), file: new Int32Array(monde.N), cibles: new Int32Array(8) };
+    monde.travail.arbo = A;
+  }
+  return A;
+}
+
+/**
+ * Arborescence : 1 si la voisine libre j de la pointe i (de l'organisme `id`) touche une cellule k de son corps (champ
+ * corps ; une cellule dont le corps n'est pas encore calculé, 0, en est ; k ≠ i, par un pas ouvert) qui est à plus de ARBO_PAS pas de i dans le corps (recherche en largeur depuis i par
+ * les pas ouverts entre cellules de l'organisme, arrêtée à ARBO_PAS ou quand toutes les k sont trouvées) ; 0 sinon.
+ */
+export function arboExclue(monde, id, i, j) {
+  const { proprio, voisin, corps, mur, pasX, pasY } = monde, A = travailArbo(monde), dist = A.dist, file = A.file, cibles = A.cibles, ci = corps[i];
+  let nc = 0;
+  for (let d = 0; d < 8; d++) {
+    const k = j + voisin[d];
+    // (le champ corps date du dernier composerCorps, une fois par seconde : une cellule née depuis a encore 0 ; elle
+    // compte, comme une cellule du même corps ; le pas de j vers k est ouvert comme si j était déjà de l'organisme :
+    // monde.js, ouverte, avec id pour propriétaire de j)
+    const ck = corps[k], meme = (ck === ci) | (ck === 0) | (ci === 0), pa = proprio[j + pasX[d]], pb = proprio[j + pasY[d]];
+    const ouvert = ((mur[j + pasX[d]] | mur[j + pasY[d]]) === 0) & ((pa === 0) | (pa === id)) & ((pb === 0) | (pb === id));
+    if (k !== i && proprio[k] === id && meme === 1 && ouvert === 1) cibles[nc++] = k;
+  }
+  if (nc === 0) return 0;
+  let tete = 0, queue = 0, reste = nc;
+  dist[i] = 0; file[queue++] = i;
+  while (tete < queue && reste > 0) {
+    const c = file[tete++], dc = dist[c];
+    if (dc >= ARBO_PAS) break;
+    for (let d = 0; d < 8; d++) {
+      const v = c + voisin[d];
+      if (proprio[v] !== id || dist[v] >= 0 || !ouverte(monde, c, d)) continue;
+      dist[v] = dc + 1; file[queue++] = v;
+      for (let a = 0; a < nc; a++) if (cibles[a] === v) reste--;
+    }
+  }
+  for (let a = 0; a < queue; a++) dist[file[a]] = -1;
+  return reste > 0 ? 1 : 0;
+}
 
 /** Graine du bruit fixe d'un organisme pendant l'époque du tic `tick` (le bruit est retiré à chaque époque). */
 export function graineBruit(monde, org, tick) {
@@ -87,7 +138,9 @@ function pointesOrganisme(monde, org) {
   const wF = P.wNourriture, wO = P.wOdeur, wS = P.wMucus, wB = P.wBruit, wI = P.wInertie, sBloc = P.mucusBloquant;
   const wI20 = 0.5 * wI, wIm0 = -wI;   // (calculés une fois : un bras de condition sans calcul ne désoptimise rien)
   // une onde d'expression en cours (décision 45 du cahier) : l'inertie du jeu de la cellule qui note
-  const parCellule = modeJeu(monde, org, JEU) === 2;
+  const mode = modeJeu(monde, org, JEU), parCellule = mode === 2;
+  // l'Arborescence (drapeau greffeArbo du jeu du corps ; pendant une onde, celui de la cellule qui note)
+  const arbo0 = mode === 0 ? 0 : JEU[PC.greffeArbo];
   const g = graineBruit(monde, org, tick);
   const reveles = monde.etat.gisementsReveles, bit = id - 1;   // gisements révélés : un bit par organisme (sol.js)
   // (point d'appel pointsPointe du J2 : points ajoutés à la note d'une voisine ; appelé seulement s'il n'est pas neutre)
@@ -97,8 +150,8 @@ function pointesOrganisme(monde, org) {
     if (((tick - ne[i]) & 3) !== 0) continue;
     // (le facteur de gd, × 3 sous Poussée vers l'épingle la plus proche : point d'appel pointsPointe, cible −1)
     const fg = actif ? pp(monde, id, i, -1) : 1;
-    let wIi = wI, wI2 = wI20, wIm = wIm0;
-    if (parCellule) { monde.appels.parametresCellule(monde, id, i, JEU); wIi = JEU[PC.inertie]; wI2 = 0.5 * wIi; wIm = -wIi; }
+    let wIi = wI, wI2 = wI20, wIm = wIm0, arbo = arbo0;
+    if (parCellule) { monde.appels.parametresCellule(monde, id, i, JEU); wIi = JEU[PC.inertie]; wI2 = 0.5 * wIi; wIm = -wIi; arbo = JEU[PC.greffeArbo]; }
     let best = -1e9, bd = 0, egal = 0;
     const di = dir[i], ai = di < 8 ? ANGLE[di] : -1;
     for (let d = 0; d < 8; d++) {
@@ -112,6 +165,7 @@ function pointesOrganisme(monde, org) {
       for (let k = 0; k < K; k++) if ((gisement[j] !== 0) & (reserve[k][j] > 0)) nourrit = true;
       const at = attrait[j] * fg;
       if ((mucus[j] > sBloc) & (at <= 0) & !nourrit & (odeur[j] <= 0)) continue;
+      if (arbo === 1 && arboExclue(monde, id, i, j) === 1) continue;
       // la prime de gisement ne vaut que pour un gisement révélé à l'organisme (le mucus s'efface devant tout gisement non
       // vide, révélé ou non)
       const revele = (reveles[gisement[j]] >> bit) & 1;
@@ -140,11 +194,15 @@ function pointesCap(monde, org) {
   const g = graineBruit(monde, org, tick);
   const reveles = monde.etat.gisementsReveles, bit = id - 1;
   const pp = monde.appels === null ? null : monde.appels.pointsPointe, actif = pp !== null && !estNeutre(monde, 'pointsPointe');
+  // l'Arborescence (drapeau greffeArbo du jeu du corps ; pendant une onde, celui de la cellule qui note)
+  const mode = modeJeu(monde, org, JEU), arbo0 = mode === 0 ? 0 : JEU[PC.greffeArbo];
   for (let a = 0; a < n; a++) {
     const i = liste[a];
     if (((tick - ne[i]) & 3) !== 0) continue;
     // (le facteur de gd, × 3 sous Poussée vers l'épingle la plus proche : point d'appel pointsPointe, cible −1)
     const fg = actif ? pp(monde, id, i, -1) : 1;
+    let arbo = arbo0;
+    if (mode === 2) { monde.appels.parametresCellule(monde, id, i, JEU); arbo = JEU[PC.greffeArbo]; }
     // notes des voisines admises (les mêmes règles d'admission et de note que pointesOrganisme, l'inertie en moins)
     let min = Infinity, admises = 0;
     for (let d = 0; d < 8; d++) {
@@ -155,6 +213,7 @@ function pointesCap(monde, org) {
       for (let k = 0; k < K; k++) if ((gisement[j] !== 0) & (reserve[k][j] > 0)) nourrit = true;
       const at = attrait[j] * fg;
       if ((mucus[j] > sBloc) & (at <= 0) & !nourrit & (odeur[j] <= 0)) continue;
+      if (arbo === 1 && arboExclue(monde, id, i, j) === 1) continue;
       const revele = (reveles[gisement[j]] >> bit) & 1;
       let sc = at + wO * odeur[j] - wS * mucus[j] + wB * bruitPointe(j, g); sc += (nourrit & (revele === 1)) ? wF : 0;
       if (actif) sc += pp(monde, id, j, d);
