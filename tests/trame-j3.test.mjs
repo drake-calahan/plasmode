@@ -279,3 +279,37 @@ test('J3-06, troisième seuil : l\'aperçu de la Retenue dans la trame (champ 38
     }
   }
 });
+
+// Décision 82 (c) du cahier du J3 (tâche I1b ; mineur m3 de docs/v2/j3/contre-i1.md, mesuré par
+// tools/sondes/retenue-suivi.mjs) : la logique recalcule l'aperçu de la ligne au tic de la commande `retenue` (règle du lot
+// C2) ; après un changement de cran, RE_PREVU, RE_EQUILIBRE et RE_EPUISEMENT égalent l'aperçu du cran neuf
+// (apercuRetenue) dès la trame suivante, et non plus après la fin du pouls (59 tics plus tard au plus). Montage : la scène
+// colonie jouée en partie, graines 1 à 5, cran de départ d, 300 tics (5 pouls : la demande du dernier pouls est connue,
+// la fin de pouls du tic 299 vient d'écrire l'aperçu du cran d) ; la commande du cran n ≠ d passe à soumettreJoueur, un
+// tic est joué, et la trame publiée est relue (ligne de la colonie, le gisement 1 du lieu).
+test('décision 82 (c) : après un changement de cran, l\'aperçu du champ 38 est celui du cran neuf dès la trame suivante (graines 1 à 5, 6 changements)', () => {
+  const L = F.RE_LARGEUR;
+  let vus = 0;
+  for (let graine = 1; graine <= 5; graine++) {
+    for (const d of [0, 1, 2]) for (const n of [0, 1, 2]) {
+      if (n === d) continue;
+      const P = PARTIE.creerPartie({ scene: 'colonie', cran: d }, { graine }), monde = PARTIE.mondeDe(P), org = monde.organismes[1], lecteur = LECTEUR.creerLecteur();
+      PARTIE.avancerPartie(P, 300);
+      PARTIE.soumettreJoueur(P, { type: 'retenue', gisement: 1, cran: n });
+      PARTIE.avancerPartie(P, 1);
+      const tr = PARTIE.prendreTrame(P), v = lecteur.lire(tr.buffer), q = `graine ${graine}, cran ${d} → ${n}, tic ${tr.tic}`;
+      let r = 0;
+      while (r < 32 && v.gisements[7 * r] !== 1) r++;
+      assert.ok(r < 32, `${q} : la colonie est révélée`);
+      const a = R.apercuRetenue(monde, org, 1, n), l = v.retenue.subarray(L * r, L * r + L);
+      assert.equal(org.retenue[1], n, `${q} : le cran est posé`);
+      assert.equal(l[F.RE_CRAN], n, `${q} : RE_CRAN`);
+      assert.equal(l[F.RE_PREVU], f32(a.parPouls), `${q} : RE_PREVU (aperçu du cran neuf)`);
+      assert.equal(l[F.RE_EQUILIBRE], f32(a.equilibre), `${q} : RE_EQUILIBRE (aperçu du cran neuf)`);
+      assert.equal(l[F.RE_EPUISEMENT], f32(a.epuisement), `${q} : RE_EPUISEMENT (aperçu du cran neuf)`);
+      PARTIE.rendreTrame(P, tr.buffer);
+      vus++;
+    }
+  }
+  assert.equal(vus, 30);
+});
