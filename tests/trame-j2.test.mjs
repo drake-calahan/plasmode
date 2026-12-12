@@ -113,7 +113,10 @@ test('trame-j2 : champs 20 à 35 aux décalages, tailles, types et titres du tab
     // (lot C2 du J3 : le champ 36 suit le champ 35 ; forme d'avant : « assert.equal(d.champs[34].decalage +
     // d.champs[34].longueur, d.taille, 'la trame finit avec le champ 35') »)
     assert.equal(d.champs[34].decalage + d.champs[34].longueur, d.champs[35].decalage, 'le champ 36 suit le champ 35');
-    assert.equal(d.champs[37].decalage + d.champs[37].longueur, d.taille, 'la trame finit avec le champ 38');
+    // (refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38) ; forme d'avant : « assert.equal(d.champs[37].decalage + d.champs[37].longueur, d.taille, 'la trame finit
+    // avec le champ 38') »)
+    assert.equal(d.champs[37].decalage + d.champs[37].longueur, d.champs[38].decalage, 'le champ 39 suit le champ 38');
+    assert.equal(d.champs[44].decalage + d.champs[44].longueur, d.taille, 'la trame finit avec le champ 45');
   }
 });
 
@@ -131,7 +134,9 @@ test('trame-j2 : parties et colonnes des champs 20 à 35', () => {
   // (lot C2 du J3 : les parties des champs 36 à 38 suivent celles du J2 ; forme d'avant : « assert.deepEqual(noms.slice(
   // noms.indexOf('phi') + 1), Object.keys(attendu), …) »)
   assert.deepEqual(noms.slice(noms.indexOf('phi') + 1, noms.indexOf('epinglesJetons') + 1), Object.keys(attendu), 'les parties neuves suivent phi, dans l\'ordre');
-  assert.deepEqual(noms.slice(noms.indexOf('epinglesJetons') + 1), ['cellulesP', 'tissus', 'retenue'], 'puis celles de l\'acte II');
+  // (refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38) ; forme d'avant : la liste close sur 'retenue')
+  assert.deepEqual(noms.slice(noms.indexOf('epinglesJetons') + 1), ['cellulesP', 'tissus', 'retenue', 'relations', 'phage', 'sitesOrgane',
+    'ambitions', 'selHab', 'objectifActe', 'apercuActe'], 'puis celles de l\'acte II');
   for (const [nom, [type, lignes, largeur]] of Object.entries(attendu)) {
     const p = d.parties[nom];
     assert.deepEqual([p.type, p.lignes, p.largeur], [type, lignes, largeur], nom);
