@@ -50,6 +50,25 @@ export const MODES_FANTOME = Object.freeze(['local', 'complet']);
 /** Le budget du fantôme par image, au moins (ms, D8 amendée). */
 export const BUDGET_MIN = 8;
 
+// ---------------------------------------------------------------- la pioche (décision 92 d ; 93 c du J2, contre-d92 défaut 5)
+
+/**
+ * Les chiffres d'arène des cartes de la pioche (assets/pioche/chiffres.json, tools/pioche-cartes.mjs) : des données hors
+ * de src/logique/, lues par l'écran comme les planches ; null si la lecture échoue (les cartes s'écrivent sans).
+ * `lire` : fetch (une fonction de même forme dans les essais).
+ */
+export async function chargerChiffresPioche(lire = globalThis.fetch) {
+  try {
+    const r = await lire(new URL('../../assets/pioche/chiffres.json', import.meta.url));
+    return r && r.ok ? await r.json() : null;
+  } catch { return null; }
+}
+/**
+ * L'action [Fantôme 10 pouls] de la page : la carte `k` au focus sans l'ouvrir en grand (la carte, puis [Fermer]), puis
+ * le fantôme de carte de la séance ; sa barre et son résultat s'écrivent sur la petite carte.
+ */
+export const fantomeCarteDe = (controle, seance) => k => { controle.bouton('carte', k); controle.bouton('fermer'); seance.lancerFantomeCarte(k); };
+
 const maintenant = typeof performance !== 'undefined' && performance && typeof performance.now === 'function' ? () => performance.now() : () => Date.now();
 
 // ---------------------------------------------------------------- l'adresse

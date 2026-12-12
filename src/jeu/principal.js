@@ -33,7 +33,7 @@ import {
   creerPartie, soumettreJoueur, avancerPartie, prendreTrame, rendreTrame, etatPartie, journal, restaurerPartie,
   empreintePartie, mesuresPartie, republierTrame,
 } from './partie.js';
-import { lireAdresse, budgetImage, creerSeance, crochetsBanc, creerConseil, creerAutomateMonde } from './page.js';
+import { lireAdresse, budgetImage, creerSeance, crochetsBanc, creerConseil, creerAutomateMonde, chargerChiffresPioche, fantomeCarteDe } from './page.js';
 import { LIEUX_ACTE_I, ecrireBlocCampagne, TAILLE_BLOC_CAMPAGNE } from './campagne.js';
 import { creerHorloge, regler, ralentir, avancerHorloge, vitesseEffective, vitesseChoisie, ecartAffiche } from './horloge.js';
 import { creerEnregistrement } from './enregistrement.js';
@@ -130,15 +130,6 @@ function creerSerie(taille = 1 << 14) {
 
 // ---------------------------------------------------------------- la page
 
-// (J2, décision 92 d) les chiffres d'arène des cartes de la pioche (assets/pioche/chiffres.json, tools/pioche-cartes.mjs) :
-// des données hors de src/logique/, lues par l'écran comme les planches ; null s'ils manquent (les cartes s'écrivent sans)
-async function chargerChiffresPioche() {
-  try {
-    const r = await fetch(new URL('../../assets/pioche/chiffres.json', import.meta.url));
-    return r.ok ? await r.json() : null;
-  } catch { return null; }
-}
-
 // (J2) les données des quatre lieux de l'acte I
 async function chargerLieux() {
   const l = await Promise.all(LIEUX_ACTE_I.map(async nom => {
@@ -166,6 +157,7 @@ async function demarrer() {
   const ENTREES = !BANC || adresse.campagne || ROBOT || adresse.automate === 'ecran';
   const nomSource = J2 ? null : BANC ? (q.get('source') || 'eveil') : 'eveil';
   const lieux = J2 ? await chargerLieux() : null;
+  // (J2, décision 92 d) les chiffres d'arène des cartes de la pioche (page.js ; null s'ils manquent)
   const chiffresPioche = J2 ? await chargerChiffresPioche() : null;
   const source = J2 ? null : await sourceDe(nomSource);
   const graine = Math.max(1, Math.floor(num('graine', nomSource === 'reference' ? 7 : 1)));
@@ -294,8 +286,8 @@ async function demarrer() {
       rejouer: () => { const g = seance.graineSeule(); seance.rejouer(); recharger('jeu', g); },
       rejouerActe: () => { seance.rejouerActe(); enreg.effacer(); recharger('titre'); },
       // (décision 92 d) [Fantôme 10 pouls] met la carte au focus sans l'ouvrir en grand : sa barre et son résultat
-      // s'écrivent sur la petite carte
-      fantomeCarte: k => { controle.bouton('carte', k); controle.bouton('fermer'); seance.lancerFantomeCarte(k); },
+      // s'écrivent sur la petite carte (page.js, essayé : décision 93 c du J2)
+      fantomeCarte: fantomeCarteDe(controle, seance),
       annulerFantomeCarte: () => seance.annulerFantomeCarte(),
       progression: () => (vue && vue.pioche ? progressionVue() : 0),
     },
