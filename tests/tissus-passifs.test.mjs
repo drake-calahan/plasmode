@@ -10,7 +10,8 @@
 // réserve ; (3) une bande de 8 cellules nourrie, d'usage tenu sous use0, à 6 cellules au plus d'un gisement, devient
 // grenier au passage du tic 599 (600 tics), et sa capacité de réserve double ; (4) une cellule voisine d'une arête de
 // D > 25 devient gaine ; (5) une cellule seule à remplir la condition, entourée de voisines à q = 0, ne bascule pas
-// (inhibition latérale, décision 11 : Q ≥ 0,5) ; (6) une cellule organe ne devient pas cuirasse.
+// (inhibition latérale, décision 11 : Q ≥ 0,5, puis Q ≥ 0,2 par la décision 73 b du J3 ; le titre de l'essai du point 5
+// garde « Q ≥ 0,5 », un titre ne se renomme pas sans décision) ; (6) une cellule organe ne devient pas cuirasse.
 //
 // Montage : des scènes dessinées, closes de murs (aucune croissance), K = 2, acte II, sans périssable, chaque corps avec
 // un cœur sur un gisement de S et de P ; la rivale est de souche 3 (aucune décision) ; la morsure est coupée pendant ces
@@ -96,13 +97,17 @@ function champsNeufs(monde) {
 }
 
 // ---- le front : corps 1 en colonne x = 2, y de 2 à 7 (6 cellules) ; rivale en colonne x = 3, y de 1 à 8 (8 cellules) ----
-function sceneFront({ perissable = false } = {}) {
-  const A = [], B = [];
-  for (let y = 2; y <= 7; y++) A.push([2, y]);
+// (colonnes = 2 : le front adossé de la décision 73 b, une colonne de plus derrière lui, x = 1, y de 2 à 7, sans contact ;
+// le cœur sur la colonne de derrière ; a.front : les 6 cellules du front, x = 2)
+function sceneFront({ perissable = false, colonnes = 1 } = {}) {
+  const A = [], B = [], F = [];
+  if (colonnes === 2) for (let y = 2; y <= 7; y++) A.push([1, y]);
+  for (let y = 2; y <= 7; y++) { A.push([2, y]); F.push([2, y]); }
   for (let y = 1; y <= 8; y++) B.push([3, y]);
   const monde = mondeClos(6, 10, [...A, ...B]);
   gisements(monde, [...A, ...B]);
   const a = corps(monde, 'front', A, { perissable }), b = corps(monde, 'rivale', B, { joueur: false, souche: 3, perissable });
+  a.front = F.map(([x, y]) => y * monde.L + x);
   champsNeufs(monde);
   return { monde, a, b };
 }
@@ -114,16 +119,22 @@ test('J3-04 : les champs stress, sansContact et grenierT (Uint16) sont déclaré
   assert.equal(noms.indexOf('tissusPassifs'), noms.indexOf('intentions') + 1, noms.join(', '));
 });
 
-test('J3-04, points 1 et 2 : le front pose la demande de cuirasse au passage du tic 179 (180 tics de contact), pas avant, devient cuirasse une fois le P payé ; séparé, il redevient ordinaire au premier passage qui suit 300 tics sans contact et rend 1 P par unité à la réserve', () => sansMorsure(() => {
-  const { monde, a, b } = sceneFront();
-  const passages = espionner(monde, a.cs), M0 = matieres(monde);
+// Refonte par la décision 73 (b) du J3 (§ 0.11 : seuil Q ≥ 0,2). Forme d'avant (6947dd6, prolongée en 2239e9d) : la scène
+// n'était que le front d'une colonne (sceneFront(), Q = 1), et la mutation qui abaissait le seuil de Q à 0,2 y survivait
+// (contre-c1b.md, m4) ; le front adossé à un corps épais (Q de 0,2167 aux bouts à 0,26 au milieu) ne devenait jamais
+// cuirasse sous Q ≥ 0,5 (lot-c1.md § 11.4). Désormais l'essai joue d'abord le front adossé de 2 colonnes (la colonne de
+// derrière sans contact, q = 0), puis le front d'une colonne, avec les mêmes vérifications sur les 6 cellules du front.
+function points12(colonnes) {
+  const { monde, a, b } = sceneFront({ colonnes });
+  const front = a.front;
+  const passages = espionner(monde, front), M0 = matieres(monde);
   let tCuirasse = -1;
   for (let t = 0; t < 600 && tCuirasse < 0; t++) {
     avancer(monde); monde.evenements.length = 0;
     memeMatiere(monde, M0, `tic ${t + 1}`);
-    if (monde.tic === 172) for (const i of a.cs) assert.equal(monde.stress[i], 180, 'le compteur avance de 10 à chaque contact (tics ≡ 1) : 180 au contact du tic 171');
-    if (monde.tic === 162) for (const i of a.cs) assert.equal(monde.stress[i], 170);
-    if (a.cs.every(i => monde.typeTissu[i] === CUIRASSE)) tCuirasse = monde.tic - 1;
+    if (monde.tic === 172) for (const i of front) assert.equal(monde.stress[i], 180, 'le compteur avance de 10 à chaque contact (tics ≡ 1) : 180 au contact du tic 171');
+    if (monde.tic === 162) for (const i of front) assert.equal(monde.stress[i], 170);
+    if (front.every(i => monde.typeTissu[i] === CUIRASSE)) tCuirasse = monde.tic - 1;
   }
   const premier = passages.find(p => p.apres.some(c => c.cible === CUIRASSE || c.type === CUIRASSE));
   assert.ok(premier, 'une demande de cuirasse');
@@ -131,7 +142,7 @@ test('J3-04, points 1 et 2 : le front pose la demande de cuirasse au passage du 
   assert.ok(premier.apres.every(c => c.cible === CUIRASSE || c.type === CUIRASSE), 'les 6 cellules du front ensemble');
   for (const p of passages) if (p.tic < 179) assert.ok(p.apres.every(c => c.cible !== CUIRASSE && c.type !== CUIRASSE), `aucune cuirasse au passage ${p.tic}`);
   assert.ok(tCuirasse > 0, 'le front devient cuirasse une fois le P payé au chantier');
-  for (const i of a.cs) assert.ok(proche(TISSU.matiereTissu(monde, 1, i), monde.m[i]), 'mt[P] = 1 × m');
+  for (const i of front) assert.ok(proche(TISSU.matiereTissu(monde, 1, i), monde.m[i]), 'mt[P] = 1 × m');
   // la séparation : la rivale meurt (sa matière passe à ses voisines, puis au sol ; la matière ne bouge pas)
   for (const i of [...b.cs].reverse()) if (monde.proprio[i] === b.org.id) mourir(monde, b.org, i);
   const tSep = monde.tic, M1 = matieres(monde);
@@ -145,7 +156,7 @@ test('J3-04, points 1 et 2 : le front pose la demande de cuirasse au passage du 
   // premier contact compté sans contact : le premier tic ≡ 1 après la séparation ; 30 contacts plus tard, 300 tics
   const c1 = tSep + ((11 - (tSep % 10)) % 10), c30 = c1 + 290, attendu = c30 + ((19 - (c30 % 10)) % 10);
   assert.equal(retour.tic, attendu, `au premier passage qui suit 300 tics sans contact (séparation au tic ${tSep})`);
-  for (let r = 0; r < a.cs.length; r++) {
+  for (let r = 0; r < front.length; r++) {
     const av = retour.avant[r], ap = retour.apres[r];
     assert.deepEqual([av.type, ap.type, ap.cible], [CUIRASSE, ORDINAIRE, AUCUNE], `cellule ${r}`);
     assert.ok(proche(ap.provP - av.provP, av.m), `cellule ${r} : rend 1 P par unité à la réserve (${ap.provP - av.provP} contre ${av.m})`);
@@ -159,12 +170,13 @@ test('J3-04, points 1 et 2 : le front pose la demande de cuirasse au passage du 
   for (let t = 0; t < 400; t++) {
     avancer(monde); monde.evenements.length = 0;
     memeMatiere(monde, M1, `après le retour, tic ${monde.tic}`);
-    for (const i of a.cs) {
+    for (const i of front) {
       assert.equal(monde.stress[i], 0, `tic ${monde.tic} : stress revenu à 0 hors contact`);
       assert.ok(monde.typeTissu[i] !== CUIRASSE && monde.typeCible[i] !== CUIRASSE, `tic ${monde.tic} : le front séparé ne se recuirasse pas (type ${monde.typeTissu[i]}, demande ${monde.typeCible[i]})`);
     }
   }
-}));
+}
+test('J3-04, points 1 et 2 : le front pose la demande de cuirasse au passage du tic 179 (180 tics de contact), pas avant, devient cuirasse une fois le P payé ; séparé, il redevient ordinaire au premier passage qui suit 300 tics sans contact et rend 1 P par unité à la réserve', () => sansMorsure(() => { points12(2); points12(1); }));
 
 // Décision 73 (a) du J3 (§ 0.11) : la cuirasse payée en P sous le périssable. Avant elle, le chantier plafonné au manque
 // puis entamé par perirHorsTissu ne le couvrait jamais (lot-c1.md § 10.6, point 1) : les scènes de cet essai jouaient
@@ -323,6 +335,30 @@ test('J3-04, point 5 : une cellule seule au contact, entourée de voisines à q 
   }
   assert.ok(monde.stress[avancee] >= 180, `l'avancée remplit la condition seule (stress ${monde.stress[avancee]})`);
   for (const i of a.cs.slice(1)) assert.equal(monde.stress[i], 0, 'ses voisines n\'ont aucun contact');
+  assert.ok(b.cs.every(i => monde.proprio[i] === b.org.id));
+}));
+
+// Décision 73 (b) du J3 : le seuil Q ≥ 0,2 borné par en dessous (le front adossé de l'essai des points 1 et 2 le borne par
+// au-dessus : Q = 0,2167 à ses bouts). Deux avancées l'une sur l'autre, (5, 3) et (5, 4), au contact d'une rivale ; le bloc
+// 3 × 5 derrière elles n'a aucun contact. Chacune a quatre voisines du corps, dont une seule (l'autre avancée) à q = 1 :
+// Q = 0,65 × 1/4 + 0,35 × 0 = 0,1625, sous 0,2 ; aucune ne devient cuirasse.
+test('J3-04, point 5 (décision 73 b) : deux avancées au contact, chacune avec une seule voisine au contact parmi quatre (Q = 0,1625 < 0,2), ne deviennent pas cuirasse', () => sansMorsure(() => {
+  const A = [[5, 3], [5, 4]], B = [];
+  for (let y = 1; y <= 5; y++) for (let x = 2; x <= 4; x++) A.push([x, y]);
+  for (let y = 2; y <= 5; y++) B.push([6, y]);
+  const monde = mondeClos(9, 8, [...A, ...B]);
+  gisements(monde, [...A, ...B]);
+  const a = corps(monde, 'bloc', A), b = corps(monde, 'rivale', B, { joueur: false, souche: 3 });
+  champsNeufs(monde);
+  const av = a.cs.slice(0, 2), M0 = matieres(monde);
+  espionner(monde, a.cs);
+  for (let t = 0; t < 400; t++) {
+    avancer(monde); monde.evenements.length = 0;
+    memeMatiere(monde, M0, `tic ${t + 1}`);
+    for (const i of av) assert.ok(monde.typeCible[i] !== CUIRASSE && monde.typeTissu[i] !== CUIRASSE, `tic ${monde.tic} : l'avancée ${i} ne devient pas cuirasse`);
+  }
+  for (const i of av) assert.ok(monde.stress[i] >= 180, `l'avancée ${i} remplit la condition (stress ${monde.stress[i]})`);
+  for (const i of a.cs.slice(2)) assert.equal(monde.stress[i], 0, 'le bloc n\'a aucun contact');
   assert.ok(b.cs.every(i => monde.proprio[i] === b.org.id));
 }));
 
