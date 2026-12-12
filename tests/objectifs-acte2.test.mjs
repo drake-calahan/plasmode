@@ -144,6 +144,71 @@ test('J3-62 (3, 4) : le cœur de départ survit au passage d\'un relais en coeur
   }
 });
 
+// Essai neuf de la contre-épreuve de L1 (docs/v2/j3/contre-l1.md, D1) : `sortie` se décide par la seule position de la
+// cellule du cœur de départ (dx² + dy² > rayon², § 2.4) ; L, l'avancement, se mesure « entre les murs » (aucun organisme
+// ne barre le chemin) ; un chemin introuvable n'est jamais une victoire. Le lieu : la maille d'Éveil à l'acte II, une
+// salle (x 46 à 58, y 46 à 58), un couloir d'une case (y = 52, x 59 à 95), le reste en roche ; le cœur en (52, 52).
+function couloirSortie(objectif) {
+  const d = lireJSON('eveil');
+  d.nom = 'essaiSortie'; d.rang = 8; d.acte = 2; d.nutriments = 2; d.refLieu = 300; d.succession = false; d.fin = 9010;
+  d.notions = ['appel', 'cran', 'poussee', 'coupe']; d.observateur = null;
+  d.murs.rectangles = [{ x0: 0, y0: 0, x1: 103, y1: 45 }, { x0: 0, y0: 59, x1: 103, y1: 103 }, { x0: 0, y0: 46, x1: 45, y1: 58 },
+    { x0: 59, y0: 46, x1: 103, y1: 51 }, { x0: 59, y0: 53, x1: 103, y1: 58 }, { x0: 96, y0: 52, x1: 103, y1: 52 }];
+  d.gisements = [d.gisements[0]];
+  d.objectif = objectif;
+  const monde = chargerLieu(d, { graine: 1 });
+  return { monde, org: monde.organismes[1], L: monde.etat.lieu };
+}
+
+test('J3-62 (1, 4) : sortie se décide par la position du cœur de départ ; une branche coupée en travers du couloir ne fait pas sortir, un chemin introuvable n\'est jamais une victoire (contre-épreuve de L1, D1)', () => {
+  const zone = { cx: 52, cy: 52, rayon: 20 };
+  // (a) le corps étiré dans le couloir jusqu'à x = 90, puis une case vidée en x = 64 : la branche au-delà reste au joueur
+  {
+    const { monde, org, L } = couloirSortie({ type: 'sortie', zone });
+    const H = COEUR.coeurDeDepart(org), cl = monde.L;
+    assert.deepEqual([H.cellule % cl, (H.cellule / cl) | 0], [52, 52], 'le cœur de départ au centre du disque');
+    assert.equal(L.etatObjectif.l0, 21, 'L0 : de (52, 52) à (73, 52), premier pas hors du disque');
+    for (let x = 53; x <= 90; x++) { const i = 52 * cl + x; if (monde.proprio[i] === 0) naitre(monde, org, i, 1); }
+    assert.equal(a(monde, 10).etat, 'enCours', 'sans coupe');
+    const p0 = L.etatObjectif.progres;
+    assert.ok(retirer(monde, 52 * cl + 64), 'la case (64, 52) vidée');
+    assert.equal(monde.proprio[52 * cl + 65], org.id, 'la branche au-delà de la coupe');
+    const I = a(monde, 20);
+    assert.equal(I.etat, 'enCours', `coupe en travers du couloir, cœur en (52, 52) : ${JSON.stringify(I)}`);
+    assert.equal(L.etatObjectif.progres, p0, 'L se mesure entre les murs : la coupe ne change pas l\'avancement');
+  }
+  // (b) un anneau de cellules du joueur détachées du corps, autour de la salle, au travers du couloir (x = 60)
+  {
+    const { monde, org, L } = couloirSortie({ type: 'sortie', zone });
+    const cl = monde.L;
+    for (let x = 60; x <= 62; x++) assert.ok(naitre(monde, org, 52 * cl + x, 1), `cellule détachée (${x}, 52)`);
+    const I = a(monde, 10);
+    assert.equal(I.etat, 'enCours', `cellules détachées en travers du couloir : ${JSON.stringify(I)}`);
+    assert.equal(L.etatObjectif.progres, 0, 'L = L0 : rien n\'a bougé');
+  }
+  // (c) un mur en travers du couloir : aucun chemin ; jamais une victoire, et l'issue `avant` est une défaite
+  {
+    const { monde, L } = couloirSortie({ type: 'sortie', zone, avant: 30 });
+    monde.mur[52 * monde.L + 60] = 1;
+    for (const t of [10, 20]) {
+      const I = a(monde, t);
+      assert.equal(I.etat, 'enCours', `chemin introuvable au tic ${t} : ${JSON.stringify(I)}`);
+      assert.equal(L.etatObjectif.progres, 0, 'sans chemin, aucun avancement');
+    }
+    const I = a(monde, 30);
+    assert.deepEqual([I.etat, I.cause], ['perdu', 'objectifManque'], 'au tic avant, toujours dedans : perdu');
+  }
+  // (d) de part et d'autre d'une unité : d² = rayon² est dedans, d² > rayon² est dehors
+  {
+    const { monde } = couloirSortie({ type: 'sortie', zone: { cx: 52, cy: 47, rayon: 5 } });
+    assert.equal(a(monde, 10).etat, 'enCours', 'd² = 25 = rayon² : dedans');
+  }
+  {
+    const { monde } = couloirSortie({ type: 'sortie', zone: { cx: 52, cy: 47, rayon: 4 } });
+    assert.equal(a(monde, 10).etat, 'gagne', 'd² = 25 > 16 : dehors');
+  }
+});
+
 test('J3-62 (1, 5) : rive tient au seuil (± 1 cellule) et remet son compteur à 0 dès qu\'une évaluation manque', () => {
   const zone = { x0: 40, y0: 40, x1: 51, y1: 64 };
   const dans = (monde, i) => { const x = i % monde.L, y = (i / monde.L) | 0; return x >= zone.x0 && x <= zone.x1 && y >= zone.y0 && y <= zone.y1; };
