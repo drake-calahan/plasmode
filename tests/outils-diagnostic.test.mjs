@@ -637,3 +637,20 @@ test('fumée : tools/sondes/sonde-cran-d91b.mjs (décision 93 c du J2, contre-d9
   assert.equal(noeud(['tools/sondes/sonde-cran-d91b.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
   assert.equal(noeud(['tools/sondes/sonde-cran-d91b.mjs', RACINE, '--graines=x']).status, 2);
 });
+
+// Décisions 78 (f) et 86 (j) du J3, lot I2 : le script des mutations dont lot-i2.md cite les résultats
+// (tools/sondes/mutations-i2.mjs, sur le modèle de mutations-i1.mjs).
+test('fumée : tools/sondes/mutations-i2.mjs (lot I2) trouve chaque motif une fois dans les sources (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-i2.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  assert.deepEqual(l.map(x => x.id), ['G1', 'J1', 'A1', 'T1', 'T2', 'T3', 'F1', 'F2', 'L1', 'L2']);
+  for (const x of l) {
+    assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
+    assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
+    assert.equal(x.motifs, 1, `${x.nom} : motif trouvé ${x.motifs} fois`);
+  }
+  assert.equal(noeud(['tools/sondes/mutations-i2.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-i2.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-i2.mjs', RACINE, '--verifier', '--seules=Z9']).status, 2);
+});
