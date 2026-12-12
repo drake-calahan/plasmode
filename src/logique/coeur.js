@@ -916,18 +916,21 @@ export function etapeCoeurs(monde) {
   if (neuf) avancerDeplacements(monde);
   migrerCoeurs(monde);
   if (neuf) coeursProvisoires(monde);
-  if (monde.tic % 60 === 59) brulerTresorsGonfles(monde);
+  // (décision 88 c du J3, lot C3) au pouls de chaque organisme : brulerTresorsGonfles lit sa période
+  brulerTresorsGonfles(monde);
 }
 
 /**
- * Trésor gonflé (lot E1b du J3, partie 3 § 2.4) : à chaque pouls (tics ≡ 59 mod 60, comme le pas de migration), 2 % du
- * trésor de chaque cœur dont le jeu de la cellule porte `greffeTresor` brûlent, pour chaque nutriment (monde.brule,
- * cumul.pertes de l'organisme).
+ * Trésor gonflé (lot E1b du J3, partie 3 § 2.4) : à chaque pouls de l'organisme, 2 % du trésor de chaque cœur dont le
+ * jeu de la cellule porte `greffeTresor` brûlent, pour chaque nutriment (monde.brule, cumul.pertes de l'organisme).
+ * Décision 88 (c) du J3 (lot C3) : le pouls est celui de l'organisme, P.periodePouls (30 tics sous Tachycarde, 120 sous
+ * Bradycarde) : la brûlure tombe aux tics ≡ periodePouls − 1, comme la faim des cœurs (avant : tics ≡ 59 mod 60).
  */
 export function brulerTresorsGonfles(monde) {
-  const orgs = monde.organismes;
+  const orgs = monde.organismes, tic = monde.tic;
   for (let id = 1; id < orgs.length; id++) {
-    const org = orgs[id], coeurs = org.etat.coeurs;
+    const org = orgs[id], coeurs = org.etat.coeurs, per = org.P.periodePouls | 0;
+    if (per <= 0 || tic % per !== per - 1) continue;
     for (let h = 0; h < coeurs.length; h++) {
       const H = coeurs[h];
       if (placeJeu(monde, org, H.cellule, PC.greffeTresor) !== 1) continue;

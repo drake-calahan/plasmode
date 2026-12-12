@@ -74,8 +74,10 @@ const MUTATIONS = [
     'const qMax = placeJeu(monde, org, H.cellule, PC.poussee);', 'const qMax = POUSSEE.quantite;', HORLOGE],
   ['T3', 'Trésor gonflé : 1 % du trésor brûlé par pouls', 'src/logique/coeur.js',
     'const q = 0.02 * H.tresor[k];', 'const q = 0.01 * H.tresor[k];', HORLOGE],
-  ['T4', 'Trésor gonflé : le trésor brûle aux tics ≡ 0 (mod 60)', 'src/logique/coeur.js',
-    'if (monde.tic % 60 === 59) brulerTresorsGonfles(monde);', 'if (monde.tic % 60 === 0) brulerTresorsGonfles(monde);', HORLOGE],
+  // (décision 88 c du J3, lot C3 : la brûlure suit le pouls de l'organisme ; forme d'avant de T4, « le trésor brûle aux
+  // tics ≡ 0 (mod 60) » : 'if (monde.tic % 60 === 59) brulerTresorsGonfles(monde);' remplacé par '… % 60 === 0 …')
+  ['T4', 'Trésor gonflé : le trésor brûle aux tics ≡ 0 (mod periodePouls)', 'src/logique/coeur.js',
+    'if (per <= 0 || tic % per !== per - 1) continue;', 'if (per <= 0 || tic % per !== 0) continue;', HORLOGE],
   // Arborescence
   ['R1', 'Arborescence : la règle de la meilleure note n\'exclut plus', 'src/logique/pointes.js',
     '      if (arbo === 1 && arboExclue(monde, id, i, j) === 1) continue;\n      // la prime', '      // la prime', HORLOGE],

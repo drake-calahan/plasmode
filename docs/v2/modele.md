@@ -1195,7 +1195,8 @@ cellules au moins et si le jeu de la cellule où naîtrait le cœur (`plusGrosse
 cœur provisoire dont le jeu de la cellule porte le drapeau, son trésor brûle (`monde.brule`, `cumul.pertes`) au lieu de
 passer à l'autre cœur (coeur.js, `fondreCoeur`, `oterCoeur`). **Trésor gonflé** (greffe 2 ; `plafondTresor` 1,5, `poussee`
 60) : le plafond de chaque cœur, provisoire compris, est multiplié par `plafondTresor` du jeu de sa cellule
-(`plafondCoeur`) ; la Poussée prend jusqu'à `poussee` S au cœur qui paie (poussee.js) ; à chaque pouls (tics ≡ 59 mod 60,
+(`plafondCoeur`) ; la Poussée prend jusqu'à `poussee` S au cœur qui paie (poussee.js) ; à chaque pouls de l'organisme (tics ≡
+`periodePouls` − 1 : 30 tics sous Tachycarde, 120 sous Bradycarde, décision 88 c du J3, lot C3 ; avant : tics ≡ 59 mod 60 ;
 fin de l'étape des cœurs), 2 % du trésor de chaque cœur dont le jeu porte `greffeTresor` brûlent, pour chaque nutriment
 (`brulerTresorsGonfles`). **Arborescence** (greffe 1 ; `entretienVeine` × 0,85 par `appliquerJeu`, drapeau
 `greffeArbo`) : une pointe n'admet pas une voisine libre j qui touche une cellule k de son corps (champ `corps`, une
