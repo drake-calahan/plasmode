@@ -462,6 +462,28 @@ test('fumée : tools/sondes/gaine-candidat.mjs (m1 de contre-c1d, décision 80) 
   }
 });
 
+// Décision 84 (b) du J3 (m4 de contre-c1e) : la branche « c1b » de gaine-candidat.mjs (la règle de C1b, |Qm[S]| > 0,1 ou
+// D > 25, base des tableaux de lot-c1.md § 13 et § 14) est retirée de l'outil : plus aucun essai ne la jouait à la tête.
+// Une copie dont tissu.js est celui de e918a6e (règle de C1b, lu par git show) est refusée (code 1, texte attendu non
+// trouvé), sans être touchée ; la colonne (i) du § 14.2 se rejoue avec l'outil de d78e196 (errata du § 14.2). Mutation qui
+// fait échouer l'essai : la branche « c1b » gardée.
+test('fumée : tools/sondes/gaine-candidat.mjs (décision 84 b) refuse une copie à la règle de C1b (tissu.js de e918a6e) : la branche « c1b » est retirée', () => {
+  const ancien = spawnSync('git', ['show', 'e918a6e:src/logique/tissu.js'], { cwd: RACINE, encoding: 'utf8' });
+  assert.equal(ancien.status, 0, ancien.stderr);
+  assert.match(ancien.stdout, /Qm0\[e\] \* iQ/, 'tissu.js de e918a6e porte la règle de C1b');
+  for (const c of ['i', 'ii', 'iii']) {
+    const d = mkdtempSync(join(tmpdir(), `gaine-c1b-${c}-`));
+    try {
+      mkdirSync(join(d, 'src/logique'), { recursive: true });
+      const f = join(d, 'src/logique/tissu.js');
+      writeFileSync(f, ancien.stdout);
+      const r = noeud(['tools/sondes/gaine-candidat.mjs', d, c]);
+      assert.equal(r.status, 1, `${c} : une base « c1b » est refusée (${r.stdout.trim()})`);
+      assert.equal(readFileSync(f, 'utf8'), ancien.stdout, `${c} : la copie n'est pas touchée`);
+    } finally { rmSync(d, { recursive: true, force: true }); }
+  }
+});
+
 // Décision 81 (b) du J3 (tâche C1e) : les sondes de la tâche C1b (lot-c1.md § 10.5 : mesures-j304, grenier, grenier2,
 // blocage et blocage2), retrouvées au scratchpad, versées au dépôt en un outil, tools/sondes/tissus-c1b.mjs. L'essai lit
 // la forme de ce qu'il rend (--json) et son code de sortie (2 sur un usage faux), pas la mesure. Mutations qui le font
