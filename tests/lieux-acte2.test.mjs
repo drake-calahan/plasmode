@@ -85,7 +85,9 @@ test('J3-60 (2) : verifierLieu accepte les champs neufs du § 2.1 (sel, lumière
     lumiere: [{ x0: 60, y0: 30, x1: 70, y1: 40, valeur10: 20 }],
     gue: { x: 52, y: 70 }, phage: { source: [{ x: 40, y: 40 }, { x: 41, y: 40 }, { x: 42, y: 40 }] },
     etendue: { souches: [2, 3], facteur10: 20 }, raids: { desRonde: 3 }, plafond: [120, 60],
-    departSimule: { journal: 'journal-essai', tics: 1200 },
+    // (refondu au lot C3, J3-11 : le journal a le format de journal(partie), une liste [{ tic, commande }] ; ancienne
+    // forme, du lot L1 : departSimule: { journal: 'journal-essai', tics: 1200 }, que verifierLieu refuse désormais)
+    departSimule: { journal: [{ tic: 0, commande: { type: 'appeler', x: 30, y: 52, typeAppel: 'gisement' } }], tics: 1200 },
   });
   assert.equal(verifierLieu(d), true);
 });
@@ -102,7 +104,8 @@ test('J3-60 (2) : verifierLieu refuse, en français, ce que le § 2.1 interdit',
   refuse(d => { delete d.gisements[5].colonie.capacite; }, /lieu : colonie du gisement 5/, 'une colonie sans capacite');
   refuse(d => { d.sel = { zones: [{ x0: 90, y0: 10, x1: 110, y1: 20 }], valeur10: 10 }; }, /lieu : zone de sel .* hors de la maille/, 'une zone de sel hors maille');
   refuse(d => { d.lumiere = [{ x0: -2, y0: 10, x1: 20, y1: 20, valeur10: 20 }]; }, /lieu : zone de lumière .* hors de la maille/, 'une zone de lumière hors maille');
-  refuse(d => { d.departSimule = { journal: 'j', tics: 1201 }; }, /lieu : departSimule\.tics 1201 \(au plus 1 200\)/, 'departSimule.tics > 1 200');
+  // (refondu au lot C3 : journal [] au lieu de 'j', ancienne forme ; le refus de tics > 1 200 est le même)
+  refuse(d => { d.departSimule = { journal: [], tics: 1201 }; }, /lieu : departSimule\.tics 1201 \(au plus 1 200\)/, 'departSimule.tics > 1 200');
   refuse(d => { d.marquesOffertes.push(24); }, /lieu : marquesOffertes, des numéros de faits \(1 à 23\)/, 'un fait > 23');
   refuse(d => { delete d.rivales[0].jetons; }, /lieu : .*jetons de rivale/, 'une rivale sans jetons');
   refuse(d => { d.rivales[0].retenue = 3; }, /lieu : retenue de rivale 3 \(0, 1 ou 2\)/, 'un cran de Retenue de rivale hors de 0 à 2');

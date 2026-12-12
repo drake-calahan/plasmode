@@ -596,3 +596,48 @@ test('sauvegarde et stockage : de la partie à la partie, en passant par les oct
   assert.equal(empreinteMonde(n), empreinteMonde(m));
   assert.deepEqual(jouer(n, 50, 3), jouer(m, 50, 3));
 });
+
+// ---------------------------------------------------------------- J3-18 (3) et (4) : instantané de l'acte II (lot C3)
+// (cahier du jalon 3, partie 1, J3-18 : un instantané pris au tic 1 500 d'une partie de l'acte II, puis restauré, est
+// rejoué jusqu'au tic 3 000 avec une empreinte identique à la partie non interrompue ; il porte une Retenue non défaut,
+// un changement de type en attente, une colonie entamée et un départ pré-simulé ; la restauration ne rejoue pas
+// departSimule. Graines 1 à 3, n sur n. Le changement de type est demandé à la main au tic 1 500, juste avant
+// l'instantané, dans la partie qui continue comme dans celle qu'on restaure : l'essai porte sur l'instantané, pas sur la
+// règle qui demande un type, lot C1.)
+import { creerPartie, avancerPartie, instantanePartie, restaurerPartie } from '../src/jeu/partie.js';
+import { populationColonie, estColonie } from '../src/logique/retenue.js';
+import { typeEnAttente } from '../src/logique/tissu.js';
+import { departsJoues } from '../src/logique/depart.js';
+import { lieuDepart } from './aides/lieu-depart.mjs';
+
+test('J3-18 (3, 4) : un instantané au tic 1 500 de l\'acte II (Retenue non défaut, type en attente, colonie entamée, départ pré-simulé), restauré, rejoue jusqu\'au tic 3 000 à l\'identique ; la restauration ne rejoue pas departSimule (graines 1 à 3)', () => {
+  for (let graine = 1; graine <= 3; graine++) {
+    const lieu = lieuDepart(300);
+    const journalPartie = [{ tic: 400, commande: { type: 'retenue', gisement: 5, cran: 0 } }];
+    const A = creerPartie(lieu, { graine, journal: journalPartie });
+    assert.equal(A.monde.tic, 300, 'le départ pré-simulé est joué au chargement');
+    avancerPartie(A, 1200, { auDela: true });
+    const m = A.monde, j = m.organismes[1];
+    assert.equal(m.tic, 1500);
+    // ce que porte l'instantané
+    assert.ok([...j.retenue].some(c => c === 0), `graine ${graine} : une Retenue non défaut (Cueillir)`);
+    const colonies = [];
+    for (let g = 1; g < m.etat.gisements.length; g++) if (estColonie(m, g)) colonies.push(g);
+    assert.equal(colonies.length, 1);
+    const N = populationColonie(m, colonies[0]), K = m.etatJ2.colonieK[colonies[0]];
+    assert.ok(N < K - 1, `graine ${graine} : la colonie est entamée (N ${N.toFixed(2)} < K ${K})`);
+    const i = j.liste[0], vise = m.typeTissu[i] === 1 ? 2 : 1;
+    m.typeCible[i] = vise;
+    assert.ok(typeEnAttente(m, i), `graine ${graine} : un changement de type en attente`);
+    const S = instantanePartie(A);
+    const avant = departsJoues();
+    const B = restaurerPartie(lieu, JSON.parse(JSON.stringify(S)));
+    assert.equal(departsJoues(), avant, `graine ${graine} : la restauration ne rejoue pas departSimule`);
+    assert.equal(B.monde.tic, 1500);
+    assert.ok(typeEnAttente(B.monde, i), `graine ${graine} : le type en attente est restauré`);
+    assert.equal(empreinteMonde(B.monde), empreinteMonde(m), `graine ${graine} : empreinte au tic 1 500`);
+    avancerPartie(A, 1500, { auDela: true }); avancerPartie(B, 1500, { auDela: true });
+    assert.equal(A.monde.tic, 3000); assert.equal(B.monde.tic, 3000);
+    assert.equal(empreinteMonde(B.monde), empreinteMonde(A.monde), `graine ${graine} : empreinte au tic 3 000, partie restaurée = partie non interrompue`);
+  }
+});
