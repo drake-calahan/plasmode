@@ -65,7 +65,7 @@ contre lui (les 45 champs), comme `tests/trame-j2.test.mjs` ; `tests/trame-j3.te
 | 42 | Ambitions | Réservé (lot I2) : à 0 jusqu'au lot de la partie 3 ; ambitions et compteurs de pioche | Int32 × 8 | 32 | 17 316 + 77N |
 | 43 | Sel et habituation | Bit 7 : du sel sur la case (monde.sel ≠ 0), sur les cases révélées au joueur (champ 6) ; bits 0 à 6 : round(100·hab) sur les cellules vivantes du joueur, 0 ailleurs (Choix du lot I2 : le sel suit le masque de pénombre, comme le sol) | Uint8 | N | 17 348 + 77N |
 | 44 | Objectif de l'acte II | Types 7 à 12 (0 partout sinon) : type ; millièmes d'avancement (`etatObjectif.progres`) ; tenus (tics de la suite, rive et pôles ; 0 ailleurs) ; seuil (quantite pour stock et sain, duree pour rive et pôles, l0 pour sortie, part1000 pour revenu) ; R de la ronde de référence et R de la ronde en cours (revenu ; S × 1 000 par pouls) ; ι max au cœur × 1 000 (sain) ; tic de fin (a pour stock et sain, avant ou la fin du lieu pour sortie, ronde·1 800 pour revenu, la fin du lieu pour rive et pôles ; −1 sans fin). Seuil et fin par type : Choix du lot I2, portés au directeur | Int32 × 8 | 32 | 17 348 + 78N |
-| 45 | Aperçu de l'acte | Le fantôme de l'acte II (0 hors du fantôme : remis à 0 à chaque trame écrite) : code de l'acte (COMMANDES ; 0 aucun), cible (une cellule ; −1 sans), k1, x, k2, y, coût en S × 1 000, raison du refus prévu (RAISONS ; 0 aucune) ; deplacerCoeur : k1 le nombre de pas, x les pas restants à l'arrivée, coût 2 S × pas | Int32 × 8 | 32 | 17 380 + 78N |
+| 45 | Aperçu de l'acte | Le fantôme de l'acte II (0 hors du fantôme : remis à 0 à chaque trame écrite) : code de l'acte (COMMANDES ; 0 aucun), cible (une cellule ; −1 sans), k1, x, k2, y, coût en S × 1 000, raison du refus prévu (RAISONS ; 0 aucune) ; deplacerCoeur : k1 le nombre de pas, x les pas qui restent jusqu'à l'arrivée, comptés à la fin du fantôme (−1 tant qu'il calcule, 0 pour un refus prévu ; Choix d'I2 sur « les pas restants à l'arrivée » du cahier, partie 5 § 2.5), coût 2 S × pas | Int32 × 8 | 32 | 17 380 + 78N |
 
 Une trame fait **78·N + 17 412 octets** (cahier du jalon 3, § 3.1, avec l'errata de la décision 85 d : les champs 36 à
 45 de l'acte II, écrits à tout acte, à 0 ou −1 à K = 1 ou hors de l'acte II) : 1 031 100 octets (1,0 Mo) dans un lieu de
@@ -210,8 +210,9 @@ numéro dans le lieu (F0 = 0), qui vaut le numéro du monde moins 1 (§ 4.2).
   hab des cellules du joueur) et le champ 44 (`colonnesObjectifActe` de lieux/objectifs-acte2.js, depuis l'objectif du
   lieu et son état), et remet le champ 45 à 0 ; une trame republiée avec un fantôme de l'acte II (`republierTrame(P,
   { fantome })`, `fantome.acte`) y recopie les 8 entiers de l'aperçu (fantome.js, `ecrireFantome`). Pour
-  `deplacerCoeur`, le fantôme compte les pas dans la jumelle au lancement (k1) et ceux qui restent à sa fin (x, −1 tant
-  qu'il calcule) ; le coût est 2 000 × k1 ; un refus prévu porte sa raison, sans pas ni coût.
+  `deplacerCoeur`, le fantôme compte les pas dans la jumelle au lancement (k1) et ceux qui restent jusqu'à l'arrivée à
+  sa fin (x, −1 tant qu'il calcule) ; le coût est 2 000 × k1 ; un refus prévu porte sa raison, avec k1, x et coût à 0
+  dès le calcul ; une cible hors de la maille porte la cible −1.
 - **Bilan.** Champ 12 : `bilan.termes` (Revenu, Entretien, Pertes, Échanges du dernier pouls, déjà arrondis),
   `bilan.surplus`, `bilan.arrondi`, `bilan.ecart` ; champ 18 : `bilan.lignes`.
 

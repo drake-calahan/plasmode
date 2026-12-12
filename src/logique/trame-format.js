@@ -259,7 +259,8 @@ export const SH_SEL = 128, SH_HAB = 127;
 export const OA_TYPE = 0, OA_PROGRES = 1, OA_TENUS = 2, OA_SEUIL = 3, OA_R_REF = 4, OA_R_RONDE = 5, OA_IOTA_MAX = 6, OA_FIN = 7, OA_LARGEUR = 8;
 /** Champ 45, aperçu de l'acte (le fantôme de l'acte II ; 0 hors du fantôme) : code de l'acte (celui de COMMANDES ; 0
  * aucun), cible (une cellule ; −1 sans), k1, x, k2, y, coût en S × 1 000, raison du refus prévu (RAISONS ; 0 aucune).
- * deplacerCoeur : k1 le nombre de pas, x les pas restants à l'arrivée, coût 2 S × pas (partie 5 § 2.5). */
+ * deplacerCoeur : k1 le nombre de pas, x les pas qui restent jusqu'à l'arrivée, comptés à la fin du fantôme (−1 tant
+ * qu'il calcule, 0 pour un refus prévu ; Choix d'I2 sur « les pas restants à l'arrivée », partie 5 § 2.5), coût 2 S × pas. */
 export const AA_CODE = 0, AA_CIBLE = 1, AA_K1 = 2, AA_X = 3, AA_K2 = 4, AA_Y = 5, AA_COUT = 6, AA_RAISON = 7, AA_LARGEUR = 8;
 /** (Lot I1, J3-88) Le plafond de chaque cran de la Retenue, dans l'ordre des codes (Cueillir, Récolter, Piller), en P par
  * pouls comme RE_PLAFOND (−1 sans plafond) : la table CRANS_POULS de retenue.js, que l'écran ne lit pas (frontière), et
