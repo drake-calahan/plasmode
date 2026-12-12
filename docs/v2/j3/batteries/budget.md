@@ -54,6 +54,7 @@ Deux chiffres, nommés partout :
 | C1 (cinquième partie, C1e) | — (aucun run) | j3 | — | 0 | projection écrite avant tout travail de poussée (décision 76 i) : aucune poussée vers essais/** ni batteries/**, 0 partie, 0 heure-cœur au plafond ; travail local seulement, au conteneur (§ 14 de lot-c1.md) : ≈ 1,6 heure-cœur sous charge, estimée des durées des commandes × processus (deux suites complètes à 3 processus de `node --test`, 33 min de temps processeur chacune ; une troisième, dans une copie jetable, arrêtée à mi-course ; sondes de la gaine et de C1b, bissection des deux dérives sur 12 commits, 7 mutations, quelques minutes), non comptée au plafond des runs | 0 | 0 | — |
 | **C1 (cinquième partie)** | | | | | | **0** | **0** | — |
 | I1 (seconde partie, I1b) | — (aucun run) | j3 | — | 0 | projection écrite avant tout travail de poussée (décision 76 i) : aucune poussée vers essais/** ni batteries/**, 0 partie, 0 heure-cœur au plafond ; travail local seulement, au conteneur (lot-i1.md, « Seconde partie (I1b) ») : ≈ 1,3 heure-cœur sous charge, estimée des durées des commandes × processus (une suite complète, 33 min de temps processeur environ ; 25 mutations dans une copie jetable ; le mode planches deux fois, 14 s ; la sonde du cran sur 20 graines deux fois, 40 s ; essais ciblés), non comptée au plafond des runs | 0 | 0 | — |
+| E1 (première partie) | — (aucun run) | j3 | — | 0 | projection écrite avant tout travail de poussée (décision 76 i) : aucune poussée vers essais/** ni batteries/**, 0 partie, 0 heure-cœur au plafond ; travail local seulement, au conteneur (lot-e1.md § 5) : ≈ 0,9 heure-cœur sous charge, estimée des durées des commandes × processus (une suite complète, 33 min de temps processeur environ ; trois lots d'essais ciblés, 141, 143 et 28 essais ; essais d'un fichier et une mutation), non comptée au plafond des runs | 0 | 0 | — |
 | **I1 (seconde partie)** | | | | | | **0** | **0** | — |
 
 ## Runs d'essais du J3 avant K1, relevés pour le compte commun
@@ -69,12 +70,12 @@ s'applique au total, essais et batteries ensemble »).
 | essais/acte1-b | 48745871078, 48745999287, 48748117401, 48749765544 | 103 | 8 356 | 9,28 |
 | essais/p0-plafond | 48742648751 (Vérification, avant que verification.yml n'ignore essais/**) | 1 | 821 | 0,91 |
 
-## Cumul au 12/12/2026 (après T5, C1c, C2, C1d, T6, I1, C1e et I1b ; C1, T3, C2, C1d, T6, I1, C1e et I1b n'ont lancé aucun run)
+## Cumul au 12/12/2026 (après T5, C1c, C2, C1d, T6, I1, C1e, I1b et E1 ; C1, T3, C2, C1d, T6, I1, C1e, I1b et E1 n'ont lancé aucun run)
 
 | | Heures-cœur |
 |---|---|
 | Batteries (batteries/**) | 0,171 (0,069 au premier run de K1, 0,038 à sa reprise, 0,064 au run de T1) |
 | Essais (essais/**, y compris K1) | 32,50 (24,69 avant T2 ; 1,762 au run 48811256206 de T2 ; 4,383 au run 48877706546 de T4 ; 1,673 au run 48905713030 de T5) |
 | Vérification sur une branche d'essai (essais/p0-plafond) | 0,91 |
-| **Total** | **33,58** (31,91 au 11/12, après T4 ; inchangé par T6, I1, C1e et I1b) |
+| **Total** | **33,58** (31,91 au 11/12, après T4 ; inchangé par T6, I1, C1e, I1b et E1) |
 | Plafond de premier passage (décision 49) | 219 |
