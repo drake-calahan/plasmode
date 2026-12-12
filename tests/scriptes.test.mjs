@@ -308,6 +308,89 @@ test('décision 91 a, J2-38 : le Scripté de Premier contact gagne la graine 5 a
   assert.ok(r.ticGagne !== null && r.ticGagne < 6000, `graine 5 gagnée au tic ${r.ticGagne}`);
 });
 
+// Décision 72 du cahier du J3 (tâche T5) : la proposition P1 de lot-t4.md (§ 5) remplace la décision 67 (a) telle
+// qu'écrite. (a1) l'Appel de la bouche (2 bis) part sans F2 tenu dès le tic 2 400, sans la branche « F2 pris » (a2) ;
+// (b) l'étape 4 bis est répétable, la proximité d'un bout se compte en cumul ; (c) sans jeton libre, l'épingle de la
+// bouche posée depuis plus de DELAI_F2 est relevée pour l'Appel du bout ; un bout est « proche » à 8 cellules (40
+// cinquièmes) au lieu de 5 (PROCHE_BOUT, décision 91 a du J2). Les essais des décisions 79 (b) et 91 (a) ci-dessus restent
+// tels quels : leurs assertions valent sous P1 (« une fois » de 91 a se lit à 60 tics de l'Appel, sous le cumul de 600).
+test('décision 72 du J3, Scripté de Premier contact, étape 2 bis (a1) : dès le tic 2 400, l\'Appel de la bouche part sans F2 tenu, une fois ; pas avant ; pas quand F2 est seulement pris par Azur (sans a2) ; pas la brèche coupée', () => {
+  const breche = { x0: 40, y0: 29, x1: 44, y1: 31 }, bouche = c => c.type === 'appeler' && c.x === 39 && c.y === 30;
+  const m = creerMemoireContact({ coeurAzur: { x: 52, y: 30 }, breche });
+  decider(politiqueContact, m, { tic: 0, taches: TACHES });
+  assert.ok(!decider(politiqueContact, m, { tic: 2339, jetons: { libres: 1 } }).some(bouche), 'avant 2 400');
+  assert.ok(!decider(politiqueContact, m, { tic: 2399, jetons: { libres: 1 } }).some(bouche), 'au tic 2 399');
+  assert.ok(!decider(politiqueContact, m, { tic: 2459, jetons: { libres: 0 } }).some(bouche), 'sans jeton libre');
+  assert.deepEqual(decider(politiqueContact, m, { tic: 2519, jetons: { libres: 1 } }), [appel(39, 30, 'etendue')]);
+  assert.ok(!decider(politiqueContact, m, { tic: 2579, jetons: { libres: 1 } }).some(bouche), 'une fois');
+  // F2 pris par Azur (une cellule d'Azur sur son centre, F2 non tenu), avant 2 400 : pas d'Appel de la bouche (a2 écarté)
+  const m2 = creerMemoireContact({ coeurAzur: { x: 52, y: 30 }, breche });
+  decider(politiqueContact, m2, { tic: 0, taches: TACHES });
+  const pris = { proprio: proprio(CORPS, [[30, 53, 2], [31, 53, 2]]), gisements: [{ numero: 2, x: 30, y: 53, reste: 1404 }] };
+  for (const tic of [59, 659, 1259, 2339]) assert.ok(!decider(politiqueContact, m2, { tic, ...pris, jetons: { libres: 2 } }).some(bouche), `F2 pris, tic ${tic}`);
+  // la brèche coupée : pas d'Appel de la bouche, même après 2 400
+  const m3 = creerMemoireContact({ coeurAzur: { x: 52, y: 30 }, breche });
+  decider(politiqueContact, m3, { tic: 0, taches: TACHES }); m3.coupeBreche = true;
+  assert.ok(!decider(politiqueContact, m3, { tic: 2459, jetons: { libres: 1 } }).some(bouche), 'coupée');
+});
+
+test('décision 72 du J3, Scripté de Premier contact, étape 4 bis (b) : répétable, la proximité d\'un bout comptée en cumul (DELAI_BOUT tics cumulés, remis à 0 à chaque Appel sur un bout), un bout proche à 8 cellules', () => {
+  const breche = { x0: 33, y0: 29, x1: 37, y1: 31 }, lien = [[36, 30, 2], [37, 30, 2], [38, 30, 2], [39, 30, 2], [40, 30, 2]];
+  const voisineDuBout = c => c.type === 'appeler' && c.typeAppel === 'etendue' && Math.max(Math.abs(c.x - 35), Math.abs(c.y - 28)) === 1
+    && !(c.x >= breche.x0 && c.x <= breche.x1 && c.y >= breche.y0 && c.y <= breche.y1);
+  // (distances d'écran des bouts (35, 28) et (35, 32) au corps : disque de centre x = 30, 19 ; 27, 34 ; 25, 44 ; 22, 59)
+  const vue = (tic, cx = 30) => ({ tic, proprio: proprio(disque(cx, 30, 2), [...AZUR, ...lien]), jetons: { libres: 1 } });
+  const neuve = () => { const m = creerMemoireContact({ coeurAzur: COEUR_A, breche }); decider(politiqueContact, m, { tic: 0, taches: TACHES }); m.approche = true; return m; };
+  // répétable : un second Appel 600 tics après le premier
+  const m = neuve();
+  assert.deepEqual(decider(politiqueContact, m, vue(59)), []);
+  const r1 = decider(politiqueContact, m, vue(659));
+  assert.ok(r1.length === 1 && voisineDuBout(r1[0]), JSON.stringify(r1));
+  assert.deepEqual(decider(politiqueContact, m, vue(719)), []);
+  assert.deepEqual(decider(politiqueContact, m, vue(1199)), [], 'cumul de 540 depuis le premier Appel');
+  const r2 = decider(politiqueContact, m, vue(1259));
+  assert.ok(r2.length === 1 && voisineDuBout(r2[0]), `le second Appel : ${JSON.stringify(r2)}`);
+  // en cumul : 300 tics proches, un pouls loin, puis 300 de plus : l'Appel au tic 779 (et non 600 tics après le retour)
+  const m2 = neuve();
+  decider(politiqueContact, m2, vue(59)); decider(politiqueContact, m2, vue(359));
+  assert.deepEqual(decider(politiqueContact, m2, vue(419, 22)), [], 'loin (59 cinquièmes)');
+  assert.deepEqual(decider(politiqueContact, m2, vue(479)), []);
+  assert.deepEqual(decider(politiqueContact, m2, vue(719)), [], 'cumul de 540');
+  const r3 = decider(politiqueContact, m2, vue(779));
+  assert.ok(r3.length === 1 && voisineDuBout(r3[0]), `cumul de 600 : ${JSON.stringify(r3)}`);
+  // un bout à 34 cinquièmes (entre 5 et 8 cellules) est proche ; à 44, non
+  const m3 = neuve();
+  decider(politiqueContact, m3, vue(59, 27));
+  const r4 = decider(politiqueContact, m3, vue(659, 27));
+  assert.equal(r4.length, 1, `à 34 cinquièmes : ${JSON.stringify(r4)}`);
+  assert.deepEqual({ type: r4[0].type, typeAppel: r4[0].typeAppel }, { type: 'appeler', typeAppel: 'etendue' });
+  assert.ok(Math.max(Math.abs(r4[0].x - 35), Math.abs(r4[0].y - 28)) === 1, `voisine du bout (35, 28) : ${r4[0].x}, ${r4[0].y}`);
+  const m4 = neuve();
+  for (const tic of [59, 659, 1259]) assert.deepEqual(decider(politiqueContact, m4, vue(tic, 25)), [], `à 44 cinquièmes, tic ${tic}`);
+});
+
+test('décision 72 du J3, Scripté de Premier contact, étape 4 bis (c) : sans jeton libre, l\'épingle de la bouche posée depuis plus de DELAI_F2 (600 tics) est relevée (remplacer) sur la cellule de l\'Appel du bout ; pas avant', () => {
+  const breche = { x0: 33, y0: 29, x1: 37, y1: 31 }, lien = [[36, 30, 2], [37, 30, 2], [38, 30, 2], [39, 30, 2], [40, 30, 2]];
+  const m = creerMemoireContact({ coeurAzur: COEUR_A, breche });
+  decider(politiqueContact, m, { tic: 0, taches: TACHES });
+  const scene = { proprio: proprio(CORPS, [...AZUR, ...lien]) };
+  // l'Appel de la bouche (32, 30) au tic 2 459 (a1), le seul jeton libre
+  assert.deepEqual(decider(politiqueContact, m, { tic: 2459, ...scene, jetons: { libres: 1 } }), [appel(32, 30, 'etendue')]);
+  const ep = [{ numero: 7, x: 32, y: 30, type: 2 }];
+  // 600 tics de proximité cumulés, aucun jeton libre, l'épingle de la bouche posée depuis 600 tics (pas plus) : rien
+  assert.deepEqual(decider(politiqueContact, m, { tic: 3059, ...scene, epingles: ep, jetons: { libres: 0 } }), []);
+  // posée depuis 660 tics : relevée sur la voisine du bout
+  const r = decider(politiqueContact, m, { tic: 3119, ...scene, epingles: ep, jetons: { libres: 0 } });
+  assert.equal(r.length, 1, JSON.stringify(r));
+  assert.deepEqual({ type: r[0].type, epingle: r[0].epingle }, { type: 'remplacer', epingle: 7 });
+  assert.ok(Math.max(Math.abs(r[0].x - 35), Math.abs(r[0].y - 28)) === 1 && !(r[0].x >= 33 && r[0].x <= 37 && r[0].y >= 29 && r[0].y <= 31), `voisine du bout (35, 28), hors du rectangle : ${r[0].x}, ${r[0].y}`);
+  // une épingle qui n'est pas celle de la bouche n'est jamais relevée
+  const m2 = creerMemoireContact({ coeurAzur: COEUR_A, breche });
+  decider(politiqueContact, m2, { tic: 0, taches: TACHES });
+  decider(politiqueContact, m2, { tic: 2459, ...scene, jetons: { libres: 1 } });
+  for (const tic of [3119, 3719]) assert.deepEqual(decider(politiqueContact, m2, { tic, ...scene, epingles: [{ numero: 8, x: 20, y: 30, type: 2 }], jetons: { libres: 0 } }), [], `tic ${tic}`);
+});
+
 test('décision 86 (c), Scripté de Premier contact, étape 2 : un Appel de F2 n\'est pas refait moins de 600 tics après le précédent (dans ce délai, le gisement révélé le plus riche hors F2) ; un jeton libre est servi même sans atteinte', () => {
   const m = creerMemoireContact({ coeurAzur: COEUR_A });
   decider(politiqueContact, m, { tic: 0, taches: TACHES });
