@@ -619,8 +619,6 @@ export function couchesJ2(vue, etat = {}, camera, { solidite = 0, mesurer = larg
 // (J3, § 2.2) L'index de la lentille Besoins dans la rotation du bouton Lentille (controle.js) : aucune 0, Flux 1,
 // Solidité 2, Besoins 3.
 export { LENTILLE_BESOINS, LENTILLE_TRACES };
-/** (lot I2) L'opacité du voile de Traces sur une cellule à hab = 1 (le voile suit hab, de 0 à cette valeur). */
-export const OPACITE_TRACES = 0.6;
 /** (J3, § 2.2) Les crans de la teinte de Besoins : la satisfaction en P, bornée à [0, 1], arrondie au dixième. */
 export const CRANS_BESOINS = 10;
 /** Le cran de la teinte d'une satisfaction en P (CP_SAT, champ 36) : 0 à CRANS_BESOINS ; 0 pour une valeur non finie. */
@@ -667,8 +665,8 @@ export function couchesActe2(vue, etat = {}, camera, { besoins = false, traces =
 /**
  * (J3, § 2.2 ; lot I2) La lentille Traces : `{ cellules: [{ i, x, y, l, sel, hab, opacite }] }`, une entrée par case dont
  * le champ 43 (selHab) n'est pas nul et qui touche l'écran, dans l'ordre des cellules, centrée en (x, y), de côté l ;
- * sel : la case porte du sel (bit 7 ; un point blanc au dessin) ; hab : bits 0 à 6 / 100 ; opacite : OPACITE_TRACES·hab
- * (le voile). Le mucus du Dédale (tracesComplete) n'est pas fait (lot-i2.md). Objets repris d'un appel à l'autre.
+ * sel : la case porte du sel (bit 7 ; un point blanc au dessin) ; hab : bits 0 à 6 / 100 ; opacite : hab, l'opacité du
+ * voile (« voile dont l'opacité vaut hab », § 2.2 ; contre-i2.md, D1 : le facteur 0,6 d'I2 est ôté). Le mucus du Dédale (tracesComplete) n'est pas fait (lot-i2.md). Objets repris d'un appel à l'autre.
  */
 function couchesTraces(vue, camera, sortie) {
   const T = (sortie.tracesGardes ??= { cellules: [], reserve: [], p: { x: 0, y: 0 } });
@@ -681,7 +679,7 @@ function couchesTraces(vue, camera, sortie) {
     centreDans(camera, x, y, p);
     if (!(p.x + ech / 2 > 0 && p.x - ech / 2 < L && p.y + ech / 2 > 0 && p.y - ech / 2 < H)) continue;
     const o = objet(T.reserve, T.cellules, n++), hab = (v & SH_HAB) / 100;
-    o.i = i; o.x = p.x; o.y = p.y; o.l = ech; o.sel = (v & SH_SEL) !== 0; o.hab = hab; o.opacite = OPACITE_TRACES * (v & SH_HAB) / 100;
+    o.i = i; o.x = p.x; o.y = p.y; o.l = ech; o.sel = (v & SH_SEL) !== 0; o.hab = hab; o.opacite = hab;
   }
   tronquer(T.cellules, n);
   return T;
