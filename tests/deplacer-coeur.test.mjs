@@ -72,7 +72,9 @@ test('J3-83 (3, 6, 7) : un pas par seconde au tic ≡ 9, le long d\'un plus cour
   H.tresor[0] = 100; H.faim = 5;   // (un cœur affamé : sa migration attend la fin du déplacement)
   soumettre(monde, { type: 'deplacerCoeur', org: 1, coeur: 0, x: 19, y: 8 });
   let pas = 0, e0 = monde.evenements.length;
-  for (let t = 0; t < 200 && H.deplacement.actif === 1; t++) {
+  // (forme première : « t < 200 && H.deplacement.actif === 1 » ; la commande ne s'applique qu'au premier avancer,
+  //  la boucle ne tournait donc jamais : le premier tour est toujours joué)
+  for (let t = 0; t < 200 && (t === 0 || H.deplacement.actif === 1); t++) {
     const avant = H.cellule, tic = monde.tic;
     avancer(monde);
     if (H.cellule !== avant) {
