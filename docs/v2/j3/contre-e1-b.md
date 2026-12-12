@@ -31,7 +31,7 @@ mineur neuf (n1, les mutations du § 8.1 de lot-e1.md tournées par un script re
 | Vérificateur | `nice -n 19 npm run verifier` | « 6 actes, un épilogue, 23 lieux, tableau des actes à jour » ; « 196 fichiers, syntaxe correcte » ; code 0 | tenu |
 | Registre des critères | `node tools/verif-j3.mjs --registre --cahier <cahier du J3>` | ok, 114 critères (5 passés, 5 en cours, 104 à faire) | tenu |
 | Registre des tâches | `node tools/verif-j3.mjs --taches` à 95e3375 | ok, aucune violation ; attentes : P0-2, et E1-1 (contre-épreuve « non tenu »), levée par la ligne de cette contre-épreuve | tenu |
-| CI de 95e3375 | `gh api repos/…/actions/runs?head_sha=95e3375…` | runs 48973262854 et 48973259187 « in_progress » au moment de la lecture ; non attendus | non vérifiable ici |
+| CI de 95e3375 | `gh api repos/…/actions/runs?head_sha=95e3375…`, puis `actions/jobs/<id>/logs` | runs 48973262854 et 48973259187 (jobs 150628732149 et 150628721325, « verifier ») : 1 737 essais, 1 731 passent, 6 échouent, les mêmes six de la dette (n° 364, 365, 467, 469, 470, 1645) ; conclusion « failure » par ces seuls six (lus après le commit 8962040 de ce rapport) | tenu |
 
 ## 2. Défauts de la première contre-épreuve
 
