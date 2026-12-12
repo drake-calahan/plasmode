@@ -316,8 +316,16 @@ test('J2-46 : un état de version 2 (Premier contact, tic 1 000, tests/donnees/s
   const r = decoderPartie(new Uint8Array(brut.buffer, brut.byteOffset, brut.byteLength), { lieux: LIEUX });
   assert.equal(new DataView(r.etat).getUint32(4, true), 2, 'versionEtat 2');
   assert.deepEqual({ nom: r.nom, tic: r.tic }, { nom: 'contact', tic: 1000 });
-  const d = premierContact(), R = restaurerPartie(LIEUX.contact, r.etat, { queue: d.journal.filter(e => e.tic >= 1000) });
-  assert.equal(empreintePartie(R), d.empreintes[99], 'empreinte du journal au tic 1 000');
-  avancerPartie(R, 600, { auDela: true });
-  assert.equal(empreintePartie(R), d.empreintes[159], 'empreinte du journal au tic 1 600');
+  // Refondu par la décision 72 du J3 : l'état de version 2 porte l'état du lieu de son temps, fin datée à 7 200 comprise
+  // (monde.etat.lieu.fin, que l'empreinte hache) ; contact.json finit désormais à 6 000 et le journal j2-contact-g1,
+  // réenregistré sous cette fin avec les mêmes commandes, porte d'autres empreintes. L'état relu se compare donc à la partie
+  // du journal rejouée sous la fin de 7 200, écrite ici (contact7200), aux tics 1 000 et 1 600. Ancienne forme :
+  // R restauré sous LIEUX.contact, comparé à d.empreintes[99] puis d.empreintes[159].
+  const contact7200 = { ...LIEUX.contact, fin: 7200 };
+  const d = premierContact(), R = restaurerPartie(contact7200, r.etat, { queue: d.journal.filter(e => e.tic >= 1000) });
+  const Q = creerPartie(contact7200, { graine: d.graine, journal: d.journal });
+  avancerPartie(Q, 1000, { auDela: true });
+  assert.equal(empreintePartie(R), empreintePartie(Q), 'empreinte de la partie du journal au tic 1 000 (fin de 7 200)');
+  avancerPartie(R, 600, { auDela: true }); avancerPartie(Q, 600, { auDela: true });
+  assert.equal(empreintePartie(R), empreintePartie(Q), 'empreinte de la partie du journal au tic 1 600 (fin de 7 200)');
 });
