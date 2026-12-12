@@ -115,6 +115,8 @@ export const TYPE_MORSURE = 5;
 export const CAUSE_POUSSEE = 1, CAUSE_COUPE = 2, CAUSE_MORSURE = 3;
 /** Jetons d'un organisme à l'acte I (le seul du J1 ; les relais en ajoutent dès le J3). */
 export const JETONS_ACTE_I = 2;
+/** Les jetons de départ dès l'acte II (§ 19 du modèle : « jetons 2 en acte I, 3 dès Carmin » ; cahier du J3, partie 4 § 2.1). */
+export const JETONS_ACTE_II = 3;
 /** Durée du verrou d'un jeton levé ou remplacé, en tics. */
 export const VERROU_JETON = 60;
 

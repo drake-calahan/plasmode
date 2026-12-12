@@ -23,6 +23,8 @@ import { hache } from '../logique/alea.js';
 
 /** Les lieux de l'acte I, dans l'ordre de textes/campagne.js. */
 export const LIEUX_ACTE_I = Object.freeze(['eveil', 'detour', 'contact', 'lampe']);
+/** Les lieux de l'acte II, rangs 4 à 9 (cahier du J3, partie 4 § 4 ; lot L1 : la liste ; les lieux viennent avec L2 à L7). */
+export const LIEUX_ACTE_II = Object.freeze(['carmin', 'merdesel', 'fievre', 'troiscoeurs', 'dedale', 'etau']);
 
 const GENOME = 8, MARQUES = 14, MARQUES_LIEU = 7, PROFIL = 12, ESSAIS_MAX = 0xffff;
 const SORTS = [null, 'devoree', 'epargnee', 'eteinte'];

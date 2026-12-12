@@ -87,6 +87,25 @@ function doubles(n, v = 0) { const t = []; for (let a = 0; a < n; a++) t.push(0.
 function entiers(n, v) { const t = []; for (let a = 0; a < n; a++) t.push(v); return t; }
 
 /**
+ * Vérifie les interventions 2 (sel) et 3 (antibiotique) du laborantin de l'acte II (cahier du J3, partie 4 § 2.2), dans
+ * les données `observateur` d'un lieu ; lève une RangeError (« observateur : … ») sinon. Lue aussi par verifierLieu.
+ */
+export function verifierInterventions(d) {
+  if (!d || d.type !== 'laborantin') return;
+  if (d.sel !== undefined) {
+    const v = d.sel;
+    if (!v || !entier(v.rayon) || v.rayon < 1) refuser(`sel.rayon ${v && v.rayon} (un entier ≥ 1)`);
+    if (!entier(v.duree) || v.duree < 1) refuser(`sel.duree ${v.duree} (un entier ≥ 1)`);
+  }
+  if (d.antibiotique !== undefined) {
+    const v = d.antibiotique;
+    if (!v || !entier(v.rayon) || v.rayon < 1) refuser(`antibiotique.rayon ${v && v.rayon} (un entier ≥ 1)`);
+    if (!entier(v.duree) || v.duree < 1) refuser(`antibiotique.duree ${v.duree} (un entier ≥ 1)`);
+    if (!entier(v.perte10) || v.perte10 < 1) refuser(`antibiotique.perte10 ${v.perte10} (un entier ≥ 1 : la perte de P multipliée par perte10/10)`);
+  }
+}
+
+/**
  * Configure l'observateur du lieu : `donnees` est le champ `observateur` du JSON du lieu (null : aucun, rien ne change),
  * `vigilanceDepart` et `refLieu` ceux du lieu ; `sansIntervention` (option d'essai de J2-15) : les annonces sont faites,
  * mais aucune intervention n'est appliquée. Lève une RangeError sur une donnée fausse.
@@ -117,6 +136,7 @@ export function configurerObservateur(monde, donnees, { vigilanceDepart = 0, ref
     if (!l) refuser('lampe absente');
     if (!entier(l.duree) || l.duree < 1 || l.duree >= OBSERVATEUR.ronde) refuser(`lampe.duree ${l.duree}`);
     if (l.forme !== undefined && l.forme !== 'gisement') refuser(`lampe.forme ${l.forme} ('gisement', ou absente : les octants)`);
+    verifierInterventions(d);
   } else refuser(`type « ${d.type} »`);
   if (genre === 2 && d.lampe.forme === 'gisement') {
     // décision 89 (a) : la lampe qui brûle le disque du gisement visé ; ni octants, ni famine, ni entretien, ni paillasse
