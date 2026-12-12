@@ -75,3 +75,20 @@ test('décision 93 (c) du J2, contre-d92 défaut 3 : les planches se lisent ; l\
     assert.ok(n >= 0.01 * A.largeur * A.hauteur, `${x.nom} : ${n} pixels de B diffèrent de A (sur ${A.largeur * A.hauteur})`);
   }
 });
+
+// Décision 93 (c) du J2 (dette du premier lot d'interface, dette.md § 3 ; décision 82 k du J3) ; controle-final-3.md : « la
+// planche B porte une petite croix blanche au bord gauche du disque, aux trois profils », cause non lue. Cause lue : c'est
+// la croix des intentions de tools/voir.mjs (image(), option intentions, oui par défaut : une croix [235, 240, 255] sur la
+// cible de chaque Appel en cours de l'expert), que le mode planches ne coupait pas ; elle tombe sur les planches B de
+// Bradycarde, Arythmie, Nappe et Éclaireuse (26, 26, 13 et 13 pixels clairs). Aucune planche ne porte plus de pixel clair
+// (les trois canaux à 200 ou plus : rien d'autre n'en dessine sur une planche).
+// Mutation qui le fait échouer : l'option intentions: false ôtée du mode planches (puis le mode rejoué).
+test('décision 93 (c) du J2, contrôle final 3 : aucune planche ne porte la croix blanche des intentions (aucun pixel clair, trois canaux ≥ 200)', async () => {
+  const { pixelsPng } = await import('../tools/pioche-cartes.mjs');
+  for (const x of LOT_PIOCHE) for (const cote of ['A', 'B']) {
+    const P = pixelsPng(readFileSync(new URL(`assets/pioche/${x.locus}-${x.allele}-${cote}.png`, racine)));
+    let n = 0;
+    for (let i = 0; i < P.px.length; i += 3) if (P.px[i] >= 200 && P.px[i + 1] >= 200 && P.px[i + 2] >= 200) n++;
+    assert.equal(n, 0, `${x.nom}, planche ${cote} : ${n} pixels clairs`);
+  }
+});
