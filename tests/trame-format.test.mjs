@@ -124,7 +124,8 @@ test('trame-format : la disposition reproduit les décalages, tailles et types d
     assert.equal(F.tailleTrame(W, H), d.taille);
   }
   assert.equal(F.disposition(104, 104).champs[35].decalage, 695220, 'Éveil : 695 220 octets pour les champs du J2');
-  assert.equal(F.tailleTrame(104, 104), 836596, 'Éveil : 836 596 octets');
+  // refondu à la tâche I1b du J3 (décision 82 d, essais de taille refondus une fois, reste de 1e66926) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 836596, 'Éveil : 836 596 octets') »
+  assert.equal(F.tailleTrame(104, 104), 836980, 'Éveil : 836 980 octets');
   // La lecture du tableau elle-même : une expression mal écrite est refusée, pas lue de travers.
   assert.deepEqual(expression('1 236 + 55N'), [1236, 55]);
   assert.deepEqual(expression('N'), [0, 1]);

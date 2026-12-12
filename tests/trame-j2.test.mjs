@@ -76,8 +76,9 @@ test('trame-j2 : 63·N + 13 812 octets (832 560 à 114 × 114, 695 220 à Éveil
   }
   assert.equal(F.disposition(114, 114).champs[35].decalage, 832560);
   assert.equal(F.disposition(104, 104).champs[35].decalage, 695220);
-  assert.equal(F.tailleTrame(114, 114), 1002276);
-  assert.equal(F.tailleTrame(104, 104), 836596);
+  // refondu à la tâche I1b du J3 (décision 82 d, essais de taille refondus une fois, reste de 1e66926) ; forme d'avant : « 1002276 » et « 836596 »
+  assert.equal(F.tailleTrame(114, 114), 1002660);
+  assert.equal(F.tailleTrame(104, 104), 836980);
 });
 
 test('trame-j2 : champs 20 à 35 aux décalages, tailles, types et titres du tableau du § 3.5', () => {

@@ -82,7 +82,8 @@ test('J3-85 (36 à 38) : la taille de la trame égale la formule de la dispositi
     const v = creerLecteur().lire(fabriquerTrame({ W: w, H: h }));
     assert.equal(v.cellulesP.byteOffset, d.parties.cellulesP.decalage); assert.equal(v.cellulesP.length, 3 * n);
     assert.equal(v.tissus.byteOffset, d.parties.tissus.decalage); assert.equal(v.tissus.length, n);
-    assert.equal(v.retenue.byteOffset, d.parties.retenue.decalage); assert.equal(v.retenue.length, 192);
+    // refondu à la tâche I1b du J3 (décision 82 d, essais de taille refondus une fois, reste de 1e66926) ; forme d'avant : « v.retenue.length, 192 »
+    assert.equal(v.retenue.byteOffset, d.parties.retenue.decalage); assert.equal(v.retenue.length, 288);
   }
 });
 
