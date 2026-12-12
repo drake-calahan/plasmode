@@ -393,6 +393,27 @@ test('fumée : tools/sondes/mutations-i1.mjs (décision 78 f, lot I1) trouve cha
   assert.equal(noeud(['tools/sondes/mutations-i1.mjs']).status, 2);
 });
 
+// Décision 86 (j) du J3 (n1 de la seconde contre-épreuve d'E1, contre-e1-b.md ; décision 78 f) : le script des mutations
+// du lot E1, versé au dépôt sur le modèle de mutations-i1.mjs : M1 à M6 (lot-e1.md § 8.1), puis celles de la tâche E1b.
+// Hors réseau : --verifier compte chaque motif dans les sources du dépôt (1 attendu), sans rien muter ; le dépôt lui-même
+// est refusé pour une vraie passe (code 2), comme un usage faux. Mutations qui font échouer l'essai : le script absent ;
+// un motif qui ne se trouve plus (le code a changé sans que le script suive) ; M1 à M6 ôtées ; le dépôt accepté.
+test('fumée : tools/sondes/mutations-e1.mjs (décision 86 j, lot E1) porte M1 à M6, trouve chaque motif une fois dans les sources (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-e1.mjs', RACINE, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const l = lignesJson(r);
+  for (const id of ['M1', 'M2', 'M3', 'M4', 'M5', 'M6']) assert.ok(l.some(x => x.id === id), `${id} dans le script`);
+  for (const x of l) {
+    assert.equal(typeof x.nom, 'string'); assert.equal(typeof x.fichier, 'string');
+    assert.ok(Array.isArray(x.essais) && x.essais.length > 0, x.nom);
+    assert.equal(x.motifs, 1, `${x.id} ${x.nom} : motif trouvé ${x.motifs} fois`);
+  }
+  assert.equal(new Set(l.map(x => x.id)).size, l.length, 'identifiants uniques');
+  assert.equal(noeud(['tools/sondes/mutations-e1.mjs', RACINE]).status, 2, 'le dépôt lui-même est refusé');
+  assert.equal(noeud(['tools/sondes/mutations-e1.mjs']).status, 2);
+  assert.equal(noeud(['tools/sondes/mutations-e1.mjs', RACINE, '--verifier', '--inconnu']).status, 2);
+});
+
 // Décision 80 du J3 (tâche C1e) : le jugement (1') de la gaine se refait sur un petit corps nourri à deux dimensions, un
 // disque de rayon 3 (29 cellules) posé sur un gisement de S et de P de rayon 1 (5 cellules), nourri 1 200 tics, sans
 // montage ; au plus la moitié de ses cellules sont gaines aux tics 599, 899 et 1 199. La sonde de la gaine le dessine
