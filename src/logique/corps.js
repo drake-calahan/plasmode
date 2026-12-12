@@ -289,9 +289,10 @@ export function etatMondeJ2(monde) {
     // brèche (§ 4.4) ou null, pioche à la victoire, faits offerts (§ 3.10.15) et L* en dixièmes (décision 47 : copiés du
     // lieu par le chargeur, lot L ; 35, la valeur de la place de référence, sans lieu) ; les notions du lieu restent
     // monde.notions (une donnée de la partie, comme au J1). Éveil a ces valeurs : son empreinte reste celle du J1.
-    // plafond : le plafond du trésor [s, p] donné par un lieu de l'acte II (J3-09, partie 1 § 2.6 ; coeur.js, plafondCoeur),
-    // null : celui de l'acte (PLAFONDS)
-    lieu: { rang: 0, actes: ['devorer', 'epargner'], breche: null, pioche: false, marquesOffertes: [], longueurCible10: 35, plafond: null },
+    // (le plafond du trésor [s, p] d'un lieu de l'acte II, J3-09, partie 1 § 2.6 : lieu.plafond, posé par le chargeur
+    // seulement quand le lieu le donne ; absent, celui de l'acte, PLAFONDS ; coeur.js, plafondCoeur. Il n'est pas dans ce
+    // modèle : l'objet lieu, haché en entier dans l'empreinte dès qu'un lieu le change, garde ainsi celle des lieux du J2)
+    lieu: { rang: 0, actes: ['devorer', 'epargner'], breche: null, pioche: false, marquesOffertes: [], longueurCible10: 35 },
     brecheE: 0, brecheC: 0,
     // sansTache[numero] du gisement numéro (1 : pas de tache floue tant qu'il n'est pas révélé ; sol.js, poserGisement)
     sansTache: [],

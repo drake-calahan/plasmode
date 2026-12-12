@@ -54,7 +54,9 @@ export function plafondCoeur(monde, org, k, c = 0) {
   if (acte < 1) return Infinity;
   if (k > 2) return 0;
   const H = org.etat.coeurs[c];
-  const base = H !== undefined && H.provisoire === 1 ? PLAFOND_PROVISOIRE[k] : PLAFONDS[acte < 3 ? acte : 3][k];
+  // (J3-09 : à l'acte II, le plafond [s, p] du lieu, s'il en donne un : monde.etatJ2.lieu.plafond, posé par le chargeur)
+  const PL = acte === 2 && monde.etatJ2 !== undefined ? monde.etatJ2.lieu.plafond : null;
+  const base = H !== undefined && H.provisoire === 1 ? PLAFOND_PROVISOIRE[k] : PL !== null && PL !== undefined && k < 2 ? PL[k] : PLAFONDS[acte < 3 ? acte : 3][k];
   const J = org.etatJ2;
   if (c !== 0 || J === undefined || J.expressionEnAttente === null || J.expressionEnAttente === undefined) return base;
   const prix = prixExpression(acte);

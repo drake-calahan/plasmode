@@ -20,6 +20,7 @@ import { creerMonde } from '../monde.js';
 import { installerRegles } from '../regles.js';
 import { creerCorps, naitre } from '../corps.js';
 import { poserGisement } from '../sol.js';
+import { poserColonie } from '../retenue.js';
 import { placerCoeur } from '../coeur.js';
 import { trier } from '../alea.js';
 import { appliquerReglage, REGLAGES } from '../parametres.js';
@@ -89,6 +90,22 @@ function verifierLieu(d) {
   for (const g of d.gisements) if (g.sansTache !== undefined && typeof g.sansTache !== 'boolean') throw new TypeError(`lieu : sansTache du gisement ${g.numero}, un booléen`);
   // décision 63 du cahier du J3 : succession (e), un booléen
   if (d.succession !== undefined && typeof d.succession !== 'boolean') throw new TypeError('lieu : succession, un booléen');
+  // lot C2 du J3 (partie 1 § 5.1) : nutriments (1 ou 2 ; 1 par défaut) ; colonie { capacite, taux1000 } d'un gisement, des
+  // entiers positifs, à deux nutriments seulement (la colonie est un gisement de P) ; plafond [s, p] du trésor, des entiers
+  // positifs ou nuls, à l'acte II seulement (§ 2.6)
+  if (d.nutriments !== undefined && !(d.nutriments === 1 || d.nutriments === 2)) throw new RangeError(`lieu : nutriments ${d.nutriments} (1 ou 2)`);
+  for (const g of d.gisements) {
+    if (g.colonie === undefined) continue;
+    const c = g.colonie;
+    if (!c || typeof c !== 'object' || !(entier(c.capacite) && c.capacite >= 1) || !(entier(c.taux1000) && c.taux1000 >= 1))
+      throw new RangeError(`lieu : colonie du gisement ${g.numero} ${JSON.stringify(c)} ({ capacite, taux1000 }, des entiers positifs)`);
+    if (d.nutriments !== 2) throw new RangeError(`lieu : la colonie du gisement ${g.numero} est un gisement de P (nutriments: 2 attendu)`);
+  }
+  if (d.plafond !== undefined) {
+    if (!(Array.isArray(d.plafond) && d.plafond.length === 2 && d.plafond.every(v => entier(v) && v >= 0)))
+      throw new RangeError(`lieu : plafond ${JSON.stringify(d.plafond)} ([s, p], deux entiers positifs ou nuls)`);
+    if (d.acte !== 2) throw new RangeError(`lieu : plafond du trésor donné à l'acte ${d.acte} (à l'acte II seulement)`);
+  }
 }
 
 /** Les souches des rivales et leur nom d'organisme (décision 49 : 2 Azur, 3 Carmin, 4 Lichen). */
@@ -164,6 +181,18 @@ function poserGoutte(monde, org, x0, y0, n) {
   placerCoeur(monde, org, depart);
 }
 
+// les cellules libres (ni mur ni bordure) du disque de rayon r autour de (x, y) : celles que poserGisement remplit
+function cellulesDuDisque(monde, x, y, r) {
+  let n = 0;
+  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    const X = x + dx, Y = y + dy;
+    if (X < 1 || Y < 1 || X >= monde.L - 1 || Y >= monde.H - 1 || dx * dx + dy * dy > r * r) continue;
+    if (!monde.mur[Y * monde.L + X]) n++;
+  }
+  if (n === 0) throw new RangeError(`lieu : la colonie en (${x}, ${y}) n'a aucune cellule libre`);
+  return n;
+}
+
 // pose la curiosité de départ sur un organisme
 function poserCuriosite(org, curiosite) { appliquerReglage(org.P, 'curiosite', curiosite, org.etat.entretien1); org.etat.curiosite = curiosite; }
 
@@ -210,7 +239,7 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15 } = {}) 
   // les aides sont des commandes ouvertes hors du plafond des notions (§ 4.1) : le monde les ouvre avec les notions
   const ouvertes = [...d.notions];
   for (const a of d.aides ?? []) if (!ouvertes.includes(a)) ouvertes.push(a);
-  const monde = creerMonde({ largeur: W, hauteur: H, graine, nutriments: 1, bruitLongueur, notions: ouvertes, succession: d.succession === true });
+  const monde = creerMonde({ largeur: W, hauteur: H, graine, nutriments: d.nutriments ?? 1, bruitLongueur, notions: ouvertes, succession: d.succession === true });
   installerRegles(monde);
   monde.etat.acte = d.acte;
   // murs : hors du disque de la boîte (le bord de la maille est déjà en murs), la roche (rectangles, bornes comprises), les
@@ -226,7 +255,14 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15 } = {}) 
       if (d2 > ri2 && d2 <= re2 && !B.some(r => dans(r, x, y))) mur[y * W + x] = 1;
     }
   }
-  for (const g of d.gisements) poserGisement(monde, { k: 0, x: g.x, y: g.y, rayon: g.rayon, quantite: g.parCellule, richesse: g.richesse10 / 10, odorat: g.odorat });
+  // (une colonie, lot C2 : un gisement de P qui repousse ; sans parCellule, N0 = capacite à parts égales sur ses cellules
+  // libres, Choix du lot C2 ; retenue.js, poserColonie)
+  for (const g of d.gisements) {
+    if (g.colonie === undefined) { poserGisement(monde, { k: 0, x: g.x, y: g.y, rayon: g.rayon, quantite: g.parCellule, richesse: g.richesse10 / 10, odorat: g.odorat }); continue; }
+    const quantite = g.parCellule ?? g.colonie.capacite / cellulesDuDisque(monde, g.x, g.y, g.rayon);
+    const numero = poserGisement(monde, { k: 1, x: g.x, y: g.y, rayon: g.rayon, quantite, richesse: g.richesse10 / 10, odorat: g.odorat });
+    poserColonie(monde, numero, { capacite: g.colonie.capacite, taux: g.colonie.taux1000 / 1000 });
+  }
   // sansTache (§ 3.7 ; décision 26 b) : indexé par le numéro du monde (numéro du lieu + 1)
   for (const g of d.gisements) if (g.sansTache === true) monde.etatJ2.sansTache[g.numero + 1] = 1;
   // le plafond du trésor est une règle d'acte (coeur.js, PLAFONDS) : le champ plafondActeI des lieux de l'acte I est retiré
@@ -255,6 +291,8 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15 } = {}) 
   if (d.pioche !== undefined) L.pioche = d.pioche;
   if (Array.isArray(d.marquesOffertes)) { L.marquesOffertes.length = 0; for (const f of d.marquesOffertes) L.marquesOffertes.push(f); }
   if (d.longueurCible10 !== undefined) L.longueurCible10 = d.longueurCible10;
+  // le plafond du trésor du lieu à l'acte II (J3-09 ; coeur.js, plafondCoeur)
+  if (d.plafond !== undefined) L.plafond = [d.plafond[0], d.plafond[1]];
   // l'observateur du lieu (§ 3.10.10 ; décision 61) : null, aucun
   configurerObservateur(monde, d.observateur ?? null, { vigilanceDepart: d.vigilanceDepart ?? 0, refLieu: d.refLieu ?? 2000 });
   installerLieu(monde, d);
