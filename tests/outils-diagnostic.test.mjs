@@ -689,3 +689,35 @@ test('fumée : tools/cout-depart.mjs (lot C3, J3-11) mesure, dans un Worker, le 
   assert.equal(noeud(['tools/cout-depart.mjs', RACINE, '--tics=1201']).status, 2);
   assert.equal(noeud(['tools/cout-depart.mjs', RACINE, '--inconnu']).status, 2);
 });
+
+// J3-13 (a), lot C4 : tools/tests-fil.mjs lance chaque fichier d'essais dans un Worker de node:worker_threads, recueille
+// le TAP et compte les essais et les échecs ; --comparer joue aussi les mêmes fichiers par `node --test` (le fil
+// principal, comme npm test) et compare les comptes.
+test('fumée : tools/tests-fil.mjs (lot C4, J3-13 a) joue chaque fichier dans un Worker, compte essais et échecs, et compare au fil principal', { timeout: 180000 }, () => {
+  const dossier = mkdtempSync(join(tmpdir(), 'tests-fil-'));
+  try {
+    const bon = join(dossier, 'bon.test.mjs'), rate = join(dossier, 'rate.test.mjs');
+    writeFileSync(bon, "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { isMainThread } from 'node:worker_threads';\n"
+      + "test('un', () => assert.equal(1, 1));\ntest('deux', () => assert.ok(true));\ntest('dans le fil', () => assert.equal(isMainThread, false));\n");
+    writeFileSync(rate, "import test from 'node:test';\nimport assert from 'node:assert/strict';\ntest('passe', () => {});\ntest('rate', () => assert.equal(1, 2));\n");
+    const r = noeud(['tools/tests-fil.mjs', '--fichiers', `${bon},${rate}`, '--json']);
+    assert.equal(r.status, 1, 'un échec : code 1');
+    const [x] = lignesJson(r);
+    assert.equal(x.fichiers.length, 2);
+    const parNom = Object.fromEntries(x.fichiers.map(f => [f.fichier.split(/[\\/]/).pop(), f]));
+    assert.deepEqual([parNom['bon.test.mjs'].tests, parNom['bon.test.mjs'].pass, parNom['bon.test.mjs'].fail, parNom['bon.test.mjs'].code], [3, 3, 0, 0]);
+    assert.deepEqual([parNom['rate.test.mjs'].tests, parNom['rate.test.mjs'].pass, parNom['rate.test.mjs'].fail, parNom['rate.test.mjs'].code], [2, 1, 1, 1]);
+    assert.deepEqual([x.total.tests, x.total.pass, x.total.fail], [5, 4, 1]);
+    assert.deepEqual(x.echecs.map(e => e.essai), ['rate']);
+    // --comparer : le même compte par `node --test` sur le fil principal (sauf l'essai qui veut un fil : 1 échec de plus)
+    const c = noeud(['tools/tests-fil.mjs', '--fichiers', bon, '--comparer', '--json']);
+    const [y] = lignesJson(c);
+    assert.deepEqual([y.total.tests, y.total.fail], [3, 0]);
+    assert.deepEqual([y.principal.tests, y.principal.fail], [3, 1], 'sur le fil principal, isMainThread est vrai');
+    assert.equal(y.memeNombre, true);
+    assert.equal(c.status, 1, 'un échec sur le fil principal : code 1');
+    // tout le dépôt par défaut ; une option inconnue : code 2
+    assert.equal(noeud(['tools/tests-fil.mjs', '--inconnu']).status, 2);
+    assert.equal(noeud(['tools/tests-fil.mjs', '--fichiers', join(dossier, 'absent.test.mjs')]).status, 2);
+  } finally { rmSync(dossier, { recursive: true, force: true }); }
+});
