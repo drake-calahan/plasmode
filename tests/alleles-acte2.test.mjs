@@ -260,15 +260,23 @@ test('J3-40 (3) Horloge interne : la zone gèle à prevu − 60, pointes gelées
   for (let t = 0; t < 119; t++) {
     for (let a = 0; a < Z.org.n; a++) assert.equal(Z.monde.front[Z.org.liste[a]], 0, `tic ${Z.monde.tic} : pointe dans la zone gelée`);
     for (let a = 0; a < B.org.n; a++) pointesB += B.monde.front[B.org.liste[a]];
+    // (contre-épreuve d'E1, m1) le tic 3 059 est le dernier gelé
+    if (Z.monde.tic === 3059) assert.equal(RP.horlogeGele(Z.monde, Z.org), 1, 'le tic 3 059 est encore gelé');
     jouer(1);
   }
   assert.ok(pointesB > 0, 'le jumeau a des pointes');
   assert.equal(Z.monde.tic, 3060);
+  // (contre-épreuve d'E1, m1) le gel dure 120 tics, ni 119 ni 121 : le tic 3 059 joué est gelé, le tic 3 060 ne l'est plus,
+  // et les pointes reviennent dès ce premier tic dégelé
+  for (let a = 0; a < Z.org.n; a++) assert.equal(Z.monde.front[Z.org.liste[a]], 0, 'tic 3 059 : pointe dans la zone gelée');
+  assert.equal(RP.horlogeGele(Z.monde, Z.org), 0, 'le tic 3 060 est dégelé');
   // le tic 3 060 (prevu + 60), sans choc : un manque, prevu avance d'une période ; le gel de 120 tics (2 940 à 3 059) est fini
   assert.equal(H(A).manques, 0, 'pas de manque avant le tic prevu + 60');
   jouer(1);
   assert.deepEqual([H(A).manques, H(A).prevu], [1, 3600]);
   assert.equal(RP.horlogeGele(Z.monde, Z.org), 0, 'gel fini après 120 tics');
+  let pointes3060 = 0; for (let a = 0; a < Z.org.n; a++) pointes3060 += Z.monde.front[Z.org.liste[a]];
+  assert.ok(pointes3060 > 0, 'tic 3 060, le premier dégelé : des pointes dans Z');
   let pointesZ = 0; for (let t = 0; t < 40; t++) { jouer(1); for (let a = 0; a < Z.org.n; a++) pointesZ += Z.monde.front[Z.org.liste[a]]; }
   assert.ok(pointesZ > 0, 'les pointes reviennent après le gel');
   // second gel à 3 540, puis au tic 3 660 le second manque efface l'horloge
@@ -329,4 +337,180 @@ test('J3-40 (5) Horloge interne : même empreinte à 3 000 tics pour deux mondes
   const C2 = { monde: C.monde, joueur: creerJoueurPrototype(C.monde, C.monde.organismes[1]) };
   jouerJusqua(C2, 3000);
   assert.equal(empreinteMonde(C2.monde), empreinteMonde(A.monde), 'même suite après l\'instantané');
+});
+
+// ---------------------------------------------------------------- Horloge interne : les sources de chocs du jeu
+//
+// Contre-épreuve d'E1 (docs/v2/j3/contre-e1.md, D1) : les essais ci-dessus appellent chocSubi à la main ; ceux-ci passent
+// par les trois appels du jeu (b6de0c5) : la chute de la lampe en octants (laborantin, observateur.js), la chute de la
+// lampe qui brûle (bruler, observateur.js), la coupe ou l'entaille étrangère reçue (couperEtranger, coupe.js). Zones :
+// les Choix de l'écart 4 de lot-e1.md (rectangle des cellules éclairées ; carré du disque ; segment élargi du rayon de
+// coupe de la cible).
+import { mondeDessin, coeur as coeurDessin, vivant } from './aides-structures.mjs';
+import { configurerObservateur, effetsDates, accumuler, finDeRonde, facteurLampe } from '../src/logique/observateur.js';
+import { creerMonde } from '../src/logique/monde.js';
+import { installerRegles } from '../src/logique/regles.js';
+import { creerCorps, naitre } from '../src/logique/corps.js';
+import { placerCoeur } from '../src/logique/coeur.js';
+
+const LAMPE_OCTANTS = Object.freeze({ type: 'laborantin', plafond: 1, seuilNiveau: 6, lampe: { fu10: 40, duree: 600, octants: 2 } });
+const CHOCS_VIDES = Array(2 * RP.CHOCS_N).fill(-1);
+// un bloc de 480 cellules du joueur (lignes de 20 à partir de (20, 10)), cœur au centre (comme tests/observateur.test.mjs)
+function blocLampe(horloge) {
+  const d = mondeDessin({ L: 80, H: 60 });
+  for (let a = 0; a < 480; a++) vivant(d, 20 + (a % 20), 10 + ((a / 20) | 0));
+  coeurDessin(d, 30, 22);
+  if (horloge) d.org.genome[L_MEMOIRE] = 2;
+  return d;
+}
+// la fin de ronde du tic t (la lampe annoncée à t − 1 800 y tombe)
+function finRondeAu(m, t) { m.tic = t; effetsDates(m); accumuler(m); finDeRonde(m); }
+// le rectangle [x0, y0, x1, y1] des cellules de l'organisme sous la lampe (facteur 4) ; null si aucune
+function rectangleEclaire(m, org) {
+  let x0 = m.L, y0 = m.H, x1 = -1, y1 = -1;
+  for (let a = 0; a < org.n; a++) {
+    const i = org.liste[a]; if (facteurLampe(m, i) !== 4) continue;
+    const x = i % m.L, y = (i / m.L) | 0;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  return x1 < 0 ? null : [x0, y0, x1, y1];
+}
+const zoneH = H => [H.x0, H.y0, H.x1, H.y1];
+
+test('J3-40 (3) Horloge interne, source « lampe en octants » : un choc de lampe au tic de la chute ; à la 2e chute, l\'horloge sur le rectangle des cellules éclairées ; rien sans l\'allèle', () => {
+  const d = blocLampe(true), m = d.monde, org = d.org, C = () => org.etatJ2.chocs, H = () => org.etatJ2.horloge;
+  configurerObservateur(m, LAMPE_OCTANTS, { vigilanceDepart: 40, refLieu: 2000 });
+  // tic 1 799 : la lampe est annoncée, rien ne tombe : aucun choc
+  finRondeAu(m, 1799);
+  assert.equal(m.etatJ2.observateur.niveau, 1, 'lampe annoncée');
+  assert.deepEqual(C(), CHOCS_VIDES, 'l\'annonce n\'est pas un choc');
+  // tic 3 599 : la lampe tombe (laborantin) : un choc de lampe noté au tic même
+  finRondeAu(m, 3599);
+  const z1 = rectangleEclaire(m, org);
+  assert.ok(z1 !== null, 'des cellules éclairées');
+  assert.deepEqual(C().slice(2 * RP.CHOCS.lampe, 2 * RP.CHOCS.lampe + 2), [-1, 3599], 'choc de lampe au tic 3 599');
+  assert.deepEqual(C().filter((v, k) => k >> 1 !== RP.CHOCS.lampe), CHOCS_VIDES.slice(2), 'aucun autre type');
+  assert.equal(H().type, -1, 'un seul choc : pas d\'horloge');
+  // tic 5 399 : la seconde lampe tombe : l'horloge est posée, zone = rectangle des cellules éclairées par cette chute
+  assert.equal(m.etatJ2.observateur.niveau, 1, 'seconde lampe annoncée');
+  finRondeAu(m, 5399);
+  const z2 = rectangleEclaire(m, org);
+  assert.ok(z2 !== null);
+  assert.deepEqual(C().slice(0, 2), [3599, 5399]);
+  assert.deepEqual([H().type, H().t1, H().t2, H().prevu, H().manques], [RP.CHOCS.lampe, 3599, 5399, 7199, 0]);
+  assert.deepEqual(zoneH(H()), z2, 'zone : le rectangle des cellules éclairées');
+  // l'horloge gèle sa zone à prevu − 60 (étape du lieu)
+  for (m.tic = 5400; m.tic <= 7139; m.tic++) RP.horlogeInterne(m, org.id);
+  assert.equal(RP.horlogeGele(m, org), 1, 'gel au tic 7 139 = prevu − 60');
+  assert.deepEqual([...RP.zoneGel(m, org)], z2);
+  // sans l'allèle : les mêmes chutes ne notent rien
+  const e = blocLampe(false), n = e.monde;
+  configurerObservateur(n, LAMPE_OCTANTS, { vigilanceDepart: 40, refLieu: 2000 });
+  for (const t of [1799, 3599, 5399]) finRondeAu(n, t);
+  assert.ok(rectangleEclaire(n, e.org) !== null, 'la lampe est tombée');
+  assert.deepEqual(e.org.etatJ2.chocs, CHOCS_VIDES, 'sans l\'allèle, aucun choc');
+  assert.equal(e.org.etatJ2.horloge.type, -1);
+  // sansIntervention (option d'essai de J2-15) : la lampe ne tombe pas, aucun choc
+  const s = blocLampe(true), p = s.monde;
+  configurerObservateur(p, LAMPE_OCTANTS, { vigilanceDepart: 40, refLieu: 2000, sansIntervention: true });
+  for (const t of [1799, 3599, 5399]) finRondeAu(p, t);
+  assert.deepEqual(s.org.etatJ2.chocs, CHOCS_VIDES, 'aucune lampe tombée, aucun choc');
+});
+
+test('J3-40 (3) Horloge interne, source « lampe qui brûle » : un choc de lampe au tic de la chute ; à la 2e chute, l\'horloge sur le carré du disque ; rien sans l\'allèle', () => {
+  // le gisement visé (numéro 1 du monde, 0 du lieu) : le disque de rayon 2 autour de (28, 20) ; lampe de rayon 4
+  const gx = 28, gy = 20, R = 4;
+  const L89 = { ...LAMPE_OCTANTS, lampe: { forme: 'gisement', gisement: 0, rayon: R, duree: 600, cicatrice: 600 } };
+  const monter = horloge => {
+    const d = blocLampe(horloge), m = d.monde;
+    for (let y = gy - 2; y <= gy + 2; y++) for (let x = gx - 2; x <= gx + 2; x++) if ((x - gx) ** 2 + (y - gy) ** 2 <= 4) m.gisement[y * m.L + x] = 1;
+    configurerObservateur(m, L89, { vigilanceDepart: 40, refLieu: 2000 });
+    return d;
+  };
+  const d = monter(true), m = d.monde, org = d.org, C = () => org.etatJ2.chocs, H = () => org.etatJ2.horloge;
+  finRondeAu(m, 1799);
+  assert.deepEqual(C(), CHOCS_VIDES, 'l\'annonce n\'est pas un choc');
+  // tic 3 599 : la lampe tombe (bruler) : un choc de lampe noté au tic même
+  finRondeAu(m, 3599);
+  assert.equal(m.evenements.filter(e => e.type === 'intervention' && e.genre === 2).length, 1, 'la lampe qui brûle est tombée');
+  assert.deepEqual(C().slice(0, 2), [-1, 3599], 'choc de lampe au tic 3 599');
+  assert.deepEqual(C().slice(2), CHOCS_VIDES.slice(2), 'aucun autre type');
+  assert.equal(H().type, -1);
+  // tic 5 399 : la seconde chute pose l'horloge, zone = le carré du disque (centre du gisement ± rayon)
+  finRondeAu(m, 5399);
+  assert.deepEqual([H().type, H().t1, H().t2, H().prevu, H().manques], [RP.CHOCS.lampe, 3599, 5399, 7199, 0]);
+  assert.deepEqual(zoneH(H()), [gx - R, gy - R, gx + R, gy + R], 'zone : le carré du disque brûlé');
+  // sans l'allèle : rien
+  const e = monter(false), n = e.monde;
+  for (const t of [1799, 3599, 5399]) finRondeAu(n, t);
+  assert.equal(n.evenements.filter(x => x.type === 'intervention' && x.genre === 2).length, 2, 'les deux lampes sont tombées');
+  assert.deepEqual(e.org.etatJ2.chocs, CHOCS_VIDES, 'sans l\'allèle, aucun choc');
+  assert.equal(e.org.etatJ2.horloge.type, -1);
+});
+
+test('J3-40 (3) Horloge interne, source « coupe étrangère » : une entaille puis une coupe d\'une rivale notent un choc de coupe au tic du coup ; l\'horloge sur le segment élargi du rayon de coupe ; rien sans l\'allèle', () => {
+  // le joueur (1) : une barre y = 15, x de 15 à 25, cœur en (25, 15) ; la rivale (2) : cœur en (5, 12) et une barre y = 12,
+  // x de 17 à 19 (le bout du segment de coupe est sur son corps : coup accepté)
+  const W = 40, Hm = 30, ix = (x, y) => y * W + x;
+  const monter = horloge => {
+    const monde = creerMonde({ largeur: W, hauteur: Hm, graine: 1 });
+    installerRegles(monde, { structures: false });
+    monde.etat.acte = 1;
+    const a = creerCorps(monde, { nom: 'joueur', joueur: true }), b = creerCorps(monde, { nom: 'azur' });
+    for (let x = 15; x <= 25; x++) naitre(monde, a, ix(x, 15), 1);
+    placerCoeur(monde, a, ix(25, 15));
+    for (const [x, y] of [[5, 12], [17, 12], [18, 12], [19, 12]]) naitre(monde, b, ix(x, y), 1);
+    placerCoeur(monde, b, ix(5, 12));
+    if (horloge) a.genome[L_MEMOIRE] = 2;
+    return { monde, a };
+  };
+  const coup = (monde, t) => {
+    monde.tic = t; monde.evenements.length = 0;
+    monde.executeurs.couper(monde, { type: 'couper', org: 2, x0: 18.5, y0: 12, x1: 18.5, y1: 17, cible: 1 });
+    return monde.evenements.filter(e => e.type === 'refus' || e.type === 'entaille' || e.type === 'coupe').map(e => e.type);
+  };
+  const { monde, a } = monter(true), C = () => a.etatJ2.chocs, H = () => a.etatJ2.horloge;
+  // tic 100 : l'arête Est de (18, 15) à Dmax : le coup l'entaille, aucune cellule ôtée ; un choc de coupe quand même
+  monde.D[4 * ix(18, 15)] = a.P.Dmax;
+  const n0 = a.n;
+  assert.deepEqual(coup(monde, 100), ['entaille']);
+  assert.equal(a.n, n0, 'entaille : aucune cellule ôtée');
+  assert.deepEqual(C().slice(2 * RP.CHOCS.coupe), [-1, 100], 'choc de coupe au tic 100');
+  assert.deepEqual(C().slice(0, 2 * RP.CHOCS.coupe), CHOCS_VIDES.slice(2), 'aucun autre type');
+  assert.equal(H().type, -1);
+  // tic 400 (autre pouls : pas de verrou) : le coup tranche ; l'horloge est posée
+  assert.deepEqual(coup(monde, 400), ['coupe']);
+  assert.ok(a.n < n0, 'coupe : des cellules ôtées');
+  const rc = Math.ceil(a.P.rayonCoupe);
+  assert.deepEqual([H().type, H().t1, H().t2, H().prevu, H().manques], [RP.CHOCS.coupe, 100, 400, 700, 0]);
+  assert.deepEqual(zoneH(H()), [18 - rc, 12 - rc, 19 + rc, 17 + rc], 'zone : le segment élargi du rayon de coupe de la cible');
+  // sans l'allèle : les deux mêmes coups ne notent rien
+  const s = monter(false);
+  s.monde.D[4 * ix(18, 15)] = s.a.P.Dmax;
+  assert.deepEqual(coup(s.monde, 100), ['entaille']); assert.deepEqual(coup(s.monde, 400), ['coupe']);
+  assert.deepEqual(s.a.etatJ2.chocs, CHOCS_VIDES, 'sans l\'allèle, aucun choc');
+  assert.equal(s.a.etatJ2.horloge.type, -1);
+});
+
+test('J3-40 (3) Horloge interne : l\'allèle ôté pendant le gel, l\'horloge s\'efface au tic suivant (plus de gel, horloge à sa valeur de chargement)', () => {
+  // contre-épreuve d'E1 (m2) : le Choix « sans l'allèle, l'horloge s'efface » (écart 4 de lot-e1.md)
+  const { monde, org } = sceneDisqueNourri({ cellules: 60 }), H = () => org.etatJ2.horloge;
+  const neuve = JSON.stringify(RP.horlogeNeuve());
+  org.genome[L_MEMOIRE] = 2;
+  monde.tic = 100; RP.chocSubi(monde, 1, RP.CHOCS.sel, 2, 2, 6, 6);
+  monde.tic = 200; RP.chocSubi(monde, 1, RP.CHOCS.sel, 2, 2, 6, 6);
+  for (monde.tic = 200; monde.tic <= 250; monde.tic++) RP.horlogeInterne(monde, 1);
+  assert.equal(RP.horlogeGele(monde, org), 1, 'gelé (prevu 300, gel de 240 à 359)');
+  assert.deepEqual([...RP.zoneGel(monde, org)], [2, 2, 6, 6]);
+  // le génome perd Mémoire 2 (paiement d'une autre carte au locus) : au tic suivant, l'horloge s'efface
+  org.genome[L_MEMOIRE] = 0;
+  RP.horlogeInterne(monde, 1);
+  assert.equal(JSON.stringify(H()), neuve, 'horloge à sa valeur de chargement');
+  assert.equal(RP.horlogeGele(monde, org), 0, 'plus de gel');
+  const z = RP.zoneGel(monde, org);
+  assert.ok(z[0] > z[2], 'zone vide');
+  // et rien ne la repose sans l'allèle
+  monde.tic = 300; RP.chocSubi(monde, 1, RP.CHOCS.sel, 2, 2, 6, 6);
+  for (; monde.tic <= 400; monde.tic++) RP.horlogeInterne(monde, 1);
+  assert.equal(JSON.stringify(H()), neuve);
 });
