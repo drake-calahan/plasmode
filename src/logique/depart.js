@@ -8,6 +8,7 @@
 // Une restauration (restaurer, restaurerPartie) ne rejoue pas le départ : l'instantané le porte déjà.
 import { avancer, soumettre } from './monde.js';
 import { exprimerGenome } from './evolution/alleles.js';
+import { trier } from './alea.js';
 
 /** Le plus long départ pré-simulé, en tics (J3-11, Choix : 2 min de jeu). */
 export const DEPART_TICS_MAX = 1200;
@@ -51,8 +52,8 @@ export function jouerDepartSimule(monde, departSimule, { graine, genome = null, 
   const joueur = monde.organismes[1];
   if (genome !== null && joueur) { joueur.genome.set(genome); exprimerGenome(joueur); }
   if (heritages !== null) heritages(monde);
-  const l = departSimule.journal.map((e, a) => ({ tic: e.tic, commande: e.commande, a }));
-  l.sort((x, y) => x.tic - y.tic || x.a - y.a);
+  // (rangées par tic, l'ordre du journal gardé à tic égal : trier, le seul tri de src/logique/, alea.js)
+  const l = trier(departSimule.journal, e => e.tic);
   let prochain = 0;
   for (let t = 0; t < departSimule.tics; t++) {
     while (prochain < l.length && l[prochain].tic === monde.tic) soumettre(monde, { ...l[prochain++].commande, org: 1 });
