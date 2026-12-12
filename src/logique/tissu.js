@@ -156,7 +156,10 @@ export function installerTissusPassifs(monde) {
  * inhibition ; (3) les demandes sont servies au passage même quand elles peuvent l'être (changerTypes : le grenier, la
  * gaine et le retour sont gratuits ; la cuirasse attend son P au chantier, J3-03). Choix (au directeur) : la vocation
  * l'emporte, car une cellule organe (ou blindée, ou kyste) n'entre jamais, et une demande déjà posée n'est jamais
- * remplacée ; une gaine ou un grenier au contact devient cuirasse, un grenier traversé devient gaine.
+ * remplacée ; une gaine ou un grenier au contact devient cuirasse, un grenier traversé devient gaine. Décision 73 (c) :
+ * en (2), une demande de cuirasse, de gaine ou de grenier dont l'indicateur q est passé sous 1 est retirée (le P versé
+ * reste au chantier), et la cellule, désormais sans demande, est évaluée au même passage ; une demande d'un autre type
+ * (une vocation) n'est jamais retirée.
  */
 export function tissusPassifs(monde) {
   if ((monde.etat.acte | 0) < 2 || monde.K < 2) return;
@@ -181,8 +184,14 @@ export function tissusPassifs(monde) {
   for (let id = 1; id < O.length; id++) {
     const org = O[id], liste = org.liste;
     for (let a = 0; a < org.n; a++) {
-      const i = liste[a];
-      if (typeCible[i] !== SANS_DEMANDE) continue;
+      const i = liste[a], c = typeCible[i];
+      if (c !== SANS_DEMANDE) {
+        // (décision 73 c du J3) une demande de tissu passif est retirée quand son indicateur passe sous 1 (contact perdu,
+        // usage repassé) ; le P déjà versé reste au chantier ; une autre demande (une vocation : un organe) ne l'est jamais
+        const q = c === CUIRASSE ? qC[i] : c === GAINE ? qG[i] : c === GRENIER ? qR[i] : 1;
+        if (!(q < 1)) continue;
+        typeCible[i] = SANS_DEMANDE;
+      }
       // entrée (priorité cuirasse, gaine, grenier ; depuis l'ordinaire ou un tissu passif de rang moindre), sinon retour
       const t = typeTissu[i], versC = t === ORDINAIRE || t === GAINE || t === GRENIER, versG = t === ORDINAIRE || t === GRENIER;
       if (versC && qC[i] >= 1 && qualite(monde, i, id, qC) >= R.seuilQ) typeCible[i] = CUIRASSE;

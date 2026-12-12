@@ -478,7 +478,9 @@ plus, Chebyshev), si Q = 0,65·moyenne + 0,35·min des q bornés à 1 de ses voi
 0,26 ; sans voisine, Q = 0). Elle revient à l'ordinaire par sa condition propre : cuirasse, sansContact ≥ 300 ;
 gaine, plus aucune arête au seuil ; grenier, usage > useH (0,1). Les demandes sont servies au passage par `changerTypes`
 quand elles peuvent l'être (grenier, gaine et retours gratuits ; la cuirasse attend 1 P par unité au chantier, et son
-retour rend 1 P par unité à la réserve). Une cellule organe, blindée ou kyste n'entre jamais. Le grenier double sa
+retour rend 1 P par unité à la réserve). Une demande de cuirasse, de gaine ou de grenier dont l'indicateur q est passé sous
+1 est retirée au passage (décision 73 c du J3 : contact perdu, usage repassé ; le P versé reste au chantier, et la
+cellule sans demande est évaluée au même passage) ; une demande de vocation (un organe) ne l'est jamais. Une cellule organe, blindée ou kyste n'entre jamais. Le grenier double sa
 capacité de réserve Rc (`capaciteReserve` ; le facteur du Lobe gras s'y multiplie). La paroi 2 de la cuirasse appartient à
 la partie 2.
 
