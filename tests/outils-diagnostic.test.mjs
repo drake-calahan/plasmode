@@ -721,3 +721,34 @@ test('fumée : tools/tests-fil.mjs (lot C4, J3-13 a) joue chaque fichier dans un
     assert.equal(noeud(['tools/tests-fil.mjs', '--fichiers', join(dossier, 'absent.test.mjs')]).status, 2);
   } finally { rmSync(dossier, { recursive: true, force: true }); }
 });
+
+test('fumée : tools/perf.mjs --fil (lot C4, J3-14 c) : le rapport des temps du tic Worker / fil principal sur grandCorps, paires entrelacées, cellules comptées, refus sous 4 900', { timeout: 180000 }, () => {
+  const r = noeud(['tools/perf.mjs', '--fil', '--scene', 'grandCorps', '--K', '2', '--cellules', '5000', '--chauffe', '3', '--tics', '4', '--executions', '2']);
+  assert.equal(r.status, 0, r.stderr);
+  const [m] = lignesJson(r);
+  assert.equal(m.mesure, 'J3-14 (c) : tic au Worker (node:worker_threads) / tic au fil principal');
+  assert.deepEqual(m.scene, { scene: 'grandCorps', K: 2, cellules: 5000, graine: 1 });
+  assert.deepEqual([m.chauffe, m.tics, m.executions], [3, 4, 2]);
+  assert.equal(m.series.length >= 1, true);
+  const s = m.series[0];
+  assert.equal(s.paires.length, 2);
+  assert.deepEqual(s.paires.map(p => p.ordre), ['local→fil', 'fil→local'], "l'ordre alterne d'une paire à l'autre");
+  for (const p of s.paires) {
+    for (const k of ['fil', 'local']) {
+      assert.equal(p[k].tics, 4, 'les tics mesurés');
+      assert.ok(p[k].cellules >= 4900, 'au moins 4 900 cellules vivantes');
+      assert.ok(p[k].moyenne > 0 && p[k].murale > 0);
+    }
+    assert.ok(Math.abs(p.rapport - p.fil.moyenne / p.local.moyenne) < 1e-9);
+  }
+  assert.ok(s.mediane > 0);
+  assert.equal(typeof m.charge.avant, 'number');
+  assert.ok(['tenu sous charge', 'au directeur', 'plafond de vitesse', 'sans verdict'].includes(m.verdict), m.verdict);
+  assert.equal(m.note, 'sous charge, sans valeur de coût');
+  // moins de 4 900 cellules vivantes : la mesure est refusée (code 1)
+  const petit = noeud(['tools/perf.mjs', '--fil', '--scene', 'grandCorps', '--K', '2', '--cellules', '1000', '--chauffe', '1', '--tics', '1', '--executions', '1']);
+  assert.equal(petit.status, 1);
+  assert.match(petit.stderr, /refusée/);
+  // une autre scène : refusée (code 2)
+  assert.equal(noeud(['tools/perf.mjs', '--fil', '--scene', 'gelose']).status, 2);
+});
