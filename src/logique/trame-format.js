@@ -307,11 +307,11 @@ export const CLASSES_TACHE = Object.freeze({ petite: 0, moyenne: 1, riche: 2 });
 /** La classe d'un tronçon épais (champ 16), selon son D moyen. */
 export const CLASSES_TRONCON = Object.freeze({ veine: 1, tronc: 2, artere: 3 });
 /** lieuPerdu : la cause (a1). */
-export const CAUSES_PERTE = Object.freeze({ finDatee: 1, plusDeCellule: 2, plusDeCoeur: 3, objectifManque: 4 });
+export const CAUSES_PERTE = Object.freeze({ finDatee: 1, plusDeCellule: 2, plusDeCoeur: 3, objectifManque: 4, stockInsuffisant: 5, colonieSousSeuil: 6, fievreAuCoeur: 7, coeurDepartMort: 8, revenuEffondre: 9 });
 /** coeurDeplace : la cause (a3) ; refuge (3) et morceau (4) ajoutés par le lot A (arbitrage 2 du lot 0b ; coeur.js). */
 export const CAUSES_DEPLACEMENT = Object.freeze({ faim: 1, commande: 2, refuge: 3, morceau: 4 });
 /** L'identifiant de l'objectif (champ 14). */
-export const OBJECTIFS = Object.freeze({ flocons: 1, relie: 2, rivale: 3, tenir: 4, ouvrage: 5 });
+export const OBJECTIFS = Object.freeze({ flocons: 1, relie: 2, rivale: 3, tenir: 4, ouvrage: 5, stock: 7, rive: 8, sain: 9, poles: 10, sortie: 11, revenu: 12 });
 /** Champ 24 : le genre d'une intention (et l'action préparée du champ 25, le genre de l'événement telegraphe) ; cran : le
  * genre d'un réglage de cran dans la feuille d'une rivale (décision 45). */
 export const GENRES_INTENTION = Object.freeze({ appelGisement: 1, appelEtendue: 2, appelFlair: 3, morsure: 4, poussee: 5, coupeEtrangere: 6, sort: 7, retracter: 8, cran: 9 });

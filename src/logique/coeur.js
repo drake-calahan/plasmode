@@ -296,11 +296,27 @@ export function gisementTenu(monde, org, numero, lab = 0) {
  * sinon il change de cellule, et garde son trésor et son battement. i = -1 : plus de cœur de départ (les suivants avancent
  * d'un rang).
  */
+/**
+ * Le cœur de départ de org (J3-62 ; cahier du J3, partie 4 § 2.4) : coeurs[org.etatJ2.coeurDepart], ou null s'il est mort
+ * (rang −1) ; `sain` et `sortie` le lisent, et non coeurs[0]. À l'acte I, coeurs[0].
+ */
+export function coeurDeDepart(org) {
+  const r = org.etatJ2 !== undefined && org.etatJ2.coeurDepart !== undefined ? org.etatJ2.coeurDepart : 0, cs = org.etat.coeurs;
+  return r >= 0 && r < cs.length ? cs[r] : null;
+}
+
+// (acte II : le rang du cœur de départ suit les rangs quand le cœur de rang h quitte coeurs[] ; le sien passe à −1)
+function suivreDepart(monde, org, h) {
+  if (!(monde.etat.acte >= 2) || org.etatJ2 === undefined) return;
+  const r = org.etatJ2.coeurDepart;
+  org.etatJ2.coeurDepart = r === h ? -1 : r > h ? r - 1 : r;
+}
+
 export function placerCoeur(monde, org, i) {
   if (i >= 0 && monde.proprio[i] !== org.id) throw new Error(`placerCoeur : la cellule ${i} n'est pas à l'organisme ${org.id}`);
   const coeurs = org.etat.coeurs, per = org.P.periodePouls | 0, tic = monde.tic;
   if (coeurs.length > 0) { const c = coeurs[0].cellule; if (c >= 0 && monde.proprio[c] === org.id) monde.tissu[c] = 0; }
-  if (i < 0) { if (coeurs.length > 0) { for (let a = 0; a + 1 < coeurs.length; a++) coeurs[a] = coeurs[a + 1]; coeurs.length--; } return; }
+  if (i < 0) { if (coeurs.length > 0) { for (let a = 0; a + 1 < coeurs.length; a++) coeurs[a] = coeurs[a + 1]; coeurs.length--; suivreDepart(monde, org, 0); } return; }
   if (coeurs.length === 0) coeurs.push(nouveauCoeur(monde.K, i, tic % per === 0 ? tic : tic - tic % per + per));
   else coeurs[0].cellule = i;
   monde.tissu[i] = 1;
@@ -414,6 +430,7 @@ export function tuerCoeur(monde, org, h) {
   // d'une vraie mort, désoptimiserait la fonction le jour de la première mort d'un cœur)
   for (let a = 0; a < n; a++) { const s = a + ((e === 1) & (a >= hv) ? 1 : 0), lu = s < n ? s : a; coeurs[a] = coeurs[lu]; }
   coeurs.length = n - e;
+  if (e === 1) suivreDepart(monde, org, hv);
   // les lignes de merci de l'organisme suivent le rang de leur cœur ; celle du cœur tué passe au rang −1 (levée à l'étape
   // du lieu : traiter.js, finirMercis)
   const M = monde.etatJ2.mercis, id = org.id;

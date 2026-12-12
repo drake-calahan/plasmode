@@ -28,6 +28,7 @@ import { T_TRONC } from '../structures/types.js';
 import { evaluerMarques } from '../evolution/marques.js';
 import { ouvrirPioche } from '../evolution/pioche.js';
 import { declarerObjectif, preparerObjectif, suivreObjectif, evaluerObjectif } from './objectifs.js';
+import { NOMS_CAUSES_PERTE } from '../trame-format.js';
 
 /** Le nombre de cellules qui tiennent un flocon (§ 4.6). */
 export const TENU_MIN = 8;
@@ -167,6 +168,8 @@ function evaluer(monde, L, org) {
     const r = evaluerObjectif(monde, L, org);
     if (r === 1) gagner(monde, L, id, L.etatObjectif.progres);
     else if (r === 2) perdre(monde, L, 'objectifManque');
+    // (J3-62 : les objectifs de l'acte II rendent le code de leur cause, CAUSES_PERTE 4 à 9 ; objectifs-acte2.js)
+    else if (r >= 4) perdre(monde, L, NOMS_CAUSES_PERTE[r]);
     return;
   }
   const E = L.etatObjectif;

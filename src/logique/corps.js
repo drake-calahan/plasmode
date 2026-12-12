@@ -322,6 +322,10 @@ export function etatOrganismeJ2(org) {
     // souche ; lot R) ; prise : la matière que le joueur lui a prise dans le lieu, contact et coupes (§ 3.10.6, § 3.10.8 ;
     // le contact et les coupes du lot 0a l'augmentent)
     souche: 1, epargnee: false, touchees: 0, rivale: false, prise: 0,
+    // le cœur de départ (J3-62, cahier du J3 partie 4 § 2.4) : son rang dans coeurs[] (0 au départ, −1 mort), tenu à jour
+    // par tuerCoeur et placerCoeur à l'acte II seulement (coeur.js, coeurDeDepart). Écart au cahier, qui met un drapeau
+    // `depart` dans le littéral de nouveauCoeur : ce drapeau change l'empreinte de tous les journaux du J2 (mesuré, lot L1)
+    coeurDepart: 0,
     parametresExprimes: [], onde: { depart: -1, rayon: 0 }, expressionEnAttente: null,
     formes: nombres(FORMES, -1), accusFlux: { depense: 0, prelevement: 0, tempsRepu: 0 },
     jetons: lignes(JETONS_MAX, () => ({ cause: 0, fin: -1 })),

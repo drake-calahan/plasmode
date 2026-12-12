@@ -193,7 +193,9 @@ test('trame-j2 : codes neufs (§ 3.4, § 3.5, § 3.6)', () => {
     'pasDePioche', 'expressionEnAttente'];
   raisons.forEach((n, k) => { assert.equal(F.RAISONS[n], 11 + k, n); assert.equal(F.NOMS_RAISONS[11 + k], n); });
   assert.equal(Object.keys(F.RAISONS).length, 20);
-  assert.deepEqual(F.OBJECTIFS, { flocons: 1, relie: 2, rivale: 3, tenir: 4, ouvrage: 5 });
+  // (refondu au lot L1 du J3, J3-62 : les codes neufs de la partie 4 § 2.4 et du § 3.2 du cahier du J3 s'ajoutent, les
+  // anciens restent ; forme d'avant : assert.deepEqual(F.OBJECTIFS, { flocons: 1, relie: 2, rivale: 3, tenir: 4, ouvrage: 5 }))
+  assert.deepEqual(F.OBJECTIFS, { flocons: 1, relie: 2, rivale: 3, tenir: 4, ouvrage: 5, stock: 7, rive: 8, sain: 9, poles: 10, sortie: 11, revenu: 12 });
   assert.equal(F.CAUSES_PERTE.objectifManque, 4);
   assert.deepEqual(F.ACTES_SORT, { devorer: 1, epargner: 2 });
   // (refondu au lot L1 du J3, J3-61 : les genres 3, sel posé, et 4, antibiotique, du laborantin de l'acte II, partie 4

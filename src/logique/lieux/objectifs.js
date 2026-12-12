@@ -48,6 +48,7 @@ import { DONNEES_RIVALES } from '../rivales/donnees.js';
 import { ouverte } from '../monde.js';
 import { aMerci, assiegee } from '../traiter.js';
 import { brancheRendre } from '../rendre.js';
+import { estActeII, declarerActeII, preparerActeII, evaluerActeII, avancementActeII } from './objectifs-acte2.js';
 
 /** Évaluations d'une ronde (1 800 tics, une évaluation tous les 10 tics). */
 export const EVALUATIONS_RONDE = 180;
@@ -111,6 +112,8 @@ function organismeDeSouche(monde, s) {
  * forme du J1 (regle.js, objectifDeclare).
  */
 export function declarerObjectif(o) {
+  // les six types de l'acte II (J3-62 ; objectifs-acte2.js)
+  if (estActeII(o.type)) return declarerActeII(o);
   const r = { type: o.type, exclus: (o.exclus ?? []).slice() };
   if (o.n !== undefined) r.n = o.n;
   if (o.type === 'relie') { r.gisement = o.gisement; r.prelevements = o.prelevements.slice(); r.duree = o.duree; if (o.une === true) r.une = true; }
@@ -128,6 +131,7 @@ export function preparerObjectif(monde, L) {
   if (monde.etatJ2 !== undefined) { monde.etatJ2.brecheE = 0; monde.etatJ2.brecheC = 0; }
   const o = L.objectif; if (o === null || o.type === 'flocons') return;
   const X = travail(monde), E = L.etatObjectif;
+  if (estActeII(o.type)) { preparerActeII(monde, L); return; }
   if (o.type === 'relie') E.vu = -1;
   else if (o.type === 'rivale') { const az = organismeDeSouche(monde, o.souche); E.pic = az === null ? 0 : az.n; }
   else if (o.type === 'tenir') { E.d0 = distanceAuGisement(monde, 1, o.gisement + 1, 0); if (o.toucher !== undefined) E.touche = 0; }
@@ -157,6 +161,8 @@ export function suivreObjectif(monde, L) {
  */
 export function evaluerObjectif(monde, L, org) {
   const o = L.objectif, t = o.type, tic = monde.tic, E = L.etatObjectif;
+  // (les types de l'acte II rendent aussi le code de leur cause de perte, 4 à 9 : objectifs-acte2.js)
+  if (estActeII(t)) return evaluerActeII(monde, L, org);
   let progres = 0, issue = 0;
   if (t === 'relie') {
     const tenu = monde.travail.lieuTenu[o.gisement + 1];
@@ -374,7 +380,7 @@ function avancementDe(monde, L, ob, o) {
     case 'tenir': return avancementTenir(L.etatObjectif.d0, distanceAuGisement(monde, o, ob.gisement + 1, 0));
     case 'ouvrage': { const s = mesuresOuvrage(monde, org, ob); return Math.min(1, 0.5 * Math.min(1, s.relies / ob.n) + 0.25 * s.cf + 0.25 * s.cl); }
     case 'duel': return avancementDuel(monde, o, 0, 0);
-    default: return 0;
+    default: return estActeII(ob.type) ? avancementActeII(monde, L, ob) : 0;
   }
 }
 
@@ -426,7 +432,8 @@ export function estimerAvancement(lieu, etat, commande, H, prises = 0) {
       if (commande && commande.type === 'traiter' && commande.acte === 'devorer' && aMerci(monde, commande.cible, o)) return 1;
       return avancementDuelVu(monde, o);
     }
-    default: return 0;
+    // (les types de l'acte II : l'avancement de la dernière évaluation, sans estimation de la commande ; lot L1, au rapport)
+    default: return estActeII(ob.type) ? avancementActeII(monde, L0, ob) : 0;
   }
 }
 
