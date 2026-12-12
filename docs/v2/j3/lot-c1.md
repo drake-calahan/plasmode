@@ -490,3 +490,203 @@ tranchée (§ 6.2 de la partie 1 : une règle neuve ou un seuil de tissu passif 
   (contre-épreuve « non tenu » : la seconde contre-épreuve est à faire avant la tâche suivante, décision 70 f) ;
   excusée : 09a7fe2 (décision 69 f).
 - Copie jetable des mutations : /home/user/c1b-corr-jet (worktree détaché), sans effet sur j3, retirée à la fin.
+
+## 12. Troisième partie (C1c) : décision 73 (a) à (e), (g), (h)
+
+Tâche C1-6 du registre, sur `j3`, partie de 988cd80 (la contre-épreuve de T5). Cadre : décision 73 du § 0.11 du cahier
+(a à e, g, h, dans cet ordre), décision 75 (ordre : T5, puis C1c, puis C2). Le point (f), l'événement 38 `typeEnAttente`,
+reste au lot C2 avec J3-19. Toutes les durées sont prises **sous charge** (4 cœurs partagés, `nice -n 19`) et ne font
+pas verdict. Aucun run de CI n'a été lancé : tout le travail est local. Les sondes sont au scratchpad, dossier `c1c`.
+
+### 12.1 Commits
+
+| Commit | Genre | Contenu |
+|---|---|---|
+| 034d569 | essais | (a) : un organe et une cuirasse payés en P sous le périssable ; le chantier qui déborde, ramené au manque exact après le périssable. Vus en échec sur 988cd80 : 3 sur 3 (« chantier de P après le périssable 0.49913 contre le manque 0.5 » ; aucun organe, aucune cuirasse en 900 tics) |
+| a6af18d | code | (a) : la part de type du besoin divisée par (1 − perte·dt) de la cellule, dans l'appétit et au plafond de la fin du transport (transport.js) ; modele.md |
+| e9f6691 | essais | (b) : l'essai « J3-04, points 1 et 2 » refondu (forme d'avant citée), front adossé de 2 colonnes puis front d'une colonne ; essai neuf du seuil borné par en dessous (deux avancées, Q = 0,1625). Vu en échec sur a6af18d : 1 sur 12 (« une demande de cuirasse ») |
+| 8284c54 | code | (b) : `TISSUS_PASSIFS.seuilQ` = 0,2 (parametres.js) ; commentaires de tissu.js ; modele.md |
+| dadf71b | essais | (c) : la rivale tuée après la demande de cuirasse, la demande retirée au passage du tic 209 ; retrait unitaire (cuirasse et grenier à q < 1, cuirasse à q = 1 gardée, organes gardés). Vus en échec sur 8284c54 : 2 sur 2 (« tic 309 : le front séparé ne devient pas cuirasse » ; [255, 2, 1, 255, 1] attendu) |
+| d7398f9 | code | (c) : le retrait dans `tissusPassifs` (tissu.js) ; modele.md |
+| 7264bf5 | essais | (e) : la bande sur ses gisements, veines tenues, devient grenier au passage du tic 599 ; un grenier dans un disque nourri sans montage ; le montage « usage tenu » des deux essais du point 3 refondu (forme d'avant citée : usage = u ; désormais u + absorbe). Vus en échec sur d7398f9 : 2 sur 16 |
+| 74bb5cc | code | (e) : tableau de travail `absorbe` (transport.js), lu par le grenier à l'entrée et au retour (tissu.js) ; modele.md |
+| 5cca3a2 | essais | (h) : contact repris un seul pas (n1) ; signe de mtEcart au plafond de la fin du transport. Et cinq essais qui prennent des mutations de mon code qui survivaient (§ 12.7, écart de méthode) |
+| (ce commit) | rapport | ce § 12, le registre des tâches (ligne C1-6 ; hash de la contre-épreuve de T5 reporté : 988cd80) et le budget |
+
+### 12.2 (a) Paiement en P sous le périssable : fait
+
+Règle (proposition B, adoptée) : la part de type du besoin du chantier (`manqueType`) est divisée par (1 − perte·dt), avec
+la perte de la cellule (`perteCellule` : celle de l'organisme, ou le point d'appel `tauxPerte` s'il n'est pas neutre), aux
+deux lectures du besoin dans transport.js : l'appétit (le besoin, et `ouvert`, qui règlent ce que le chantier tire) et le
+plafond de la fin du transport (le chantier ramené au besoin). Le chantier plafonné vaut alors manque / (1 − perte·dt) ;
+`perirHorsTissu` le ramène au manque ; `changerTypes` paie. Sans périssable, la division par 1 est exacte : le tic des
+journaux enregistrés ne change pas (K = 1 n'a pas de demande de type).
+
+Mesures (`nice -n 19 node c1c/sonde-a.mjs`, à a6af18d) : la bande nourrie de lot-c1 § 10.5 (8 cellules, un cœur, perte[P]
+= 0,0174, demande d'organe au tic 10) a ses organes aux tics 150, 151, 153, 155, 157, 157, 157 et 162 (cahier : « organes
+aux tics 150 à 162 ») ; le front d'une colonne sous le périssable pose la demande de cuirasse au tic 179 et ses 6 cellules
+deviennent cuirasse aux tics 325 à 329. Matière exacte par k à chaque tic des deux scènes (essais de 034d569).
+
+### 12.3 (b) Seuil Q ≥ 0,2 et front adossé : fait
+
+`TISSUS_PASSIFS.seuilQ` passe de 0,5 à 0,2. L'essai des points 1 et 2 de J3-04 est refondu (titre gardé) : il joue d'abord
+le front adossé de 2 colonnes (la colonne de derrière sans contact ; Q de 0,2167 aux bouts à 0,26 au milieu), puis le
+front d'une colonne (sa forme d'avant, citée en commentaire), avec les mêmes vérifications : demande au passage du tic 179,
+pas avant ; cuirasse une fois le P payé ; retour au premier passage qui suit 300 tics sans contact, 1 P par unité rendu ;
+pas de recuirasse 400 tics après. La lecture « au tic près » est celle de la décision 73 (b) : sur la demande (tic 179),
+le type venant au paiement. Essai neuf : deux avancées au contact, chacune avec une seule voisine au contact parmi quatre
+(Q = 0,65 × 1/4 = 0,1625), ne deviennent jamais cuirasse en 400 tics. Le seuil est ainsi borné des deux côtés : 0,1625 <
+seuil ≤ 0,2167 ; seuil 0,5 et 0,22 échouent l'essai des points 1 et 2, seuil 0,15 l'essai des deux avancées (§ 12.7). La
+mutation m4 de contre-c1b.md (seuil 0,2 qui survivait) n'a plus d'objet : 0,2 est la règle, et ses deux voisines sont
+prises.
+
+### 12.4 (c) Retrait d'une demande de tissu passif : fait
+
+Au passage 1/s, une demande de cuirasse, de gaine ou de grenier dont l'indicateur q de ce tissu est passé sous 1 (stress/180,
+max(|Qm|/0,1 ; D/25), grenierT/600) est retirée (`typeCible` = 255) ; le P déjà versé reste au chantier (l'essai le lit
+avant et après le passage : inchangé) ; toute autre demande (une vocation : un organe, partie 3 § 5730 du cahier) n'est
+jamais retirée. **Choix (au directeur)** : la cellule dont la demande est retirée est évaluée au même passage, comme toute
+cellule sans demande (elle peut y entrer dans un autre tissu passif) ; un essai le fixe (§ 12.7). Mesure (essai de dadf71b,
+sonde-f de contre-c1b.md reprise) : la rivale tuée au tic 200, le contact du tic 201 remet stress à 0 et le passage du tic
+209 retire la demande ; avant (c), la demande du tic 179 était payée au tic 309 sans contact.
+
+### 12.5 (d) Gaine à D > Dmax/4 : mesurée, **non codée, au directeur**
+
+La décision demande la mesure d'abord, sur les scènes de J3-04 et une partie d'Éveil, avec ce jugement : au plus la moitié
+des veines d'un petit corps nourri deviennent gaines ; sinon, retour au directeur. Mesure en lecture seule (aucune règle
+changée) : `nice -n 19 node c1c/sonde-de.mjs <dépôt> scenes|eveil`, à d7398f9. À chaque échantillon, pour le corps du
+joueur, le nombre de cellules qui ont une arête interne passant le critère, et la part des arêtes internes à D > Dmax/4
+(Dmax : la plus grande conductance des arêtes internes du corps au même tic). « Règle » = la gaine de la décision 73 (d),
+|Qm[S]| > 0,1 ou D > Dmax/4 ; « ancienne » = |Qm[S]| > 0,1 ou D > 25.
+
+| Scène (tics échantillonnés) | Cellules | Ancienne | Règle 73 (d) | D > Dmax/4 seul | \|Qm\| > 0,1 seul | Arêtes à D > Dmax/4 | Arêtes à D > 25 |
+|---|---|---|---|---|---|---|---|
+| bande nourrie de J3-04, sans montage (99 à 899) | 8 | 8 | 7 à 8 | 6 à 7 | 7 à 8 | 71 à 86 % | 86 à 100 % |
+| front d'une colonne (99 à 599) | 6 | 5 à 6 | 5 | 5 | 0 à 4 | 80 % | 80 à 100 % |
+| front adossé de 2 colonnes (99 à 599) | 12 | 9 à 11 | 6 à 8 | 6 à 8 | 4 à 6 | 19 à 27 % | 31 à 38 % |
+| plaque 3 × 3 du point 4, sans veine tenue (99 à 599) | 9 | 7 à 9 | 7 à 9 | 4 à 7 | 4 à 9 | 15 à 30 % | 30 à 40 % |
+| disque de rayon 5 sur un gisement de rayon 2 (199 à 1 199) | 81 → 13 | 13 | 13 | 13 | 0 à 13 | 4 à 38 % | 4 à 38 % |
+| Éveil, commandes de tests/partie.test.mjs (299 à 2 999) | 45 à 146 | 37 à 85 | 35 à 79 | 13 à 41 | 34 à 79 | 9 à 20 % | 18 à 36 % |
+
+Lecture : **la règle ne discrimine pas comme le dit la décision.** Dans le petit corps nourri (la bande), 7 à 8 cellules
+sur 8 deviennent gaines sous la règle, et 6 à 7 sur 8 sous le seul seuil relatif (71 à 86 % des arêtes) : un corps
+étroit n'a que des veines du même calibre, et un seuil relatif au plus gros d'entre elles les prend presque toutes. La
+seconde moitié de la condition, |Qm[S]| > 0,1, gardée par la décision, suffit seule à faire gaine 7 à 8 cellules sur 8
+de la bande et 34 à 79 cellules d'Éveil (40 à 76 %). Le seuil relatif discrimine dans un grand corps (Éveil : 9 à 20 %
+des arêtes, 13 à 41 cellules sur 45 à 146) mais pas dans un petit. Un effet de bord de plus : sur un corps aux
+conductances égales (la bande du point 3, veines tenues à D = 1), D > Dmax/4 vaut partout, et toute la bande deviendrait
+gaine, ce qui casserait l'essai du grenier (la gaine passe avant le grenier). Je n'ai donc pas écrit (d) (§ 6.2 de la
+partie 1). Les essais de J3-04 gardent D > 25 (point 4 : plaque tenue à D = 30).
+
+### 12.6 (e) Grenier à usage lu hors absorption : mesuré, puis fait
+
+Mesure d'abord (`c1c/sonde-e.mjs`, lecture seule, compteurs simulés comme grenierT sur l'usage lu et sur l'usage hors
+absorption, l'absorbé lu sur la baisse du sol pendant le tic ; puis la règle posée dans une copie jetable, `c1c/sonde-e3.mjs`) :
+
+| Scène (3 000 tics, sauf Éveil 4 000) | Compteur, usage lu | Compteur, hors absorption | Greniers réels, règle de j3 | Greniers réels, hors absorption (copie jetable) |
+|---|---|---|---|---|
+| bande nourrie sur ses gisements, sans montage | au plus 40 ; aucune cellule à 600 | au plus 1 550 ; 2 cellules à 600 (tic 2 049) | 0 | 0 (7 à 8 cellules sur 8 sont gaines, et la gaine passe avant le grenier) |
+| disque de rayon 5 sur un gisement de rayon 2, sans montage | au plus 640 ; 1 cellule | au plus 2 260 ; 12 cellules (tic 1 339) | 0 | **4, au tic 2 649** |
+| bande sur ses gisements, veines tenues (D = 1, Qm = 0), usage non tenu | — | — | 0 en 1 500 tics | 6 sur 8, au passage du tic 599 |
+| Éveil (acte I, K = 1 : la règle ne joue pas ; compteurs seuls) | au plus 2 680 ; 35 cellules à 600 près d'un gisement | 41 cellules | — | — |
+
+Lecture : hors absorption, un grenier vient dans un corps nourri sans montage (le disque, 4 cellules au tic 2 649) ; sur
+l'usage lu, aucun. Le jugement de la décision tient : j'ai écrit (e). La bande nourrie de J3-04 n'a toujours pas de grenier
+sans montage, mais à cause de la gaine (point (d)), non de l'absorption. Règle écrite : le transport remplit un tableau de
+travail `absorbe` (par cellule, Σk poidsFlux[k]·absorbé[k]/dt, la part de l'absorption dans l'usage, remise à 0 avec
+l'usage) ; `tissusPassifs` lit usage − absorbe pour grenierT. **Choix (au directeur)** : le retour du grenier (usage >
+useH) lit le même usage hors absorption (sinon un grenier posé sur son gisement repartirait au passage suivant, porté
+par sa propre absorption : l'essai de 5cca3a2 le montre, l'usage lu passe 0,1 pendant les 300 tics où le grenier reste).
+
+### 12.7 (g), (h) et les mutations
+
+- **(g)** : aucune scène dessinée ne change ; `sceneContact` est inchangée (`git diff 988cd80..HEAD --stat` ne touche pas
+  src/logique/scenes.js). Les essais de J3-04 restent sur leurs scènes closes à K = 2.
+- **(h), n1 de contre-c1b-b.md** : essai neuf, le contact repris un seul pas (10 tics, un seul tic ≡ 1) après 280 tics sans
+  contact : sansContact revient à 0 (stress à 10), la cuirasse reste 290 tics après la nouvelle coupure et revient après
+  300. La mutation `sansMoitie` (sansContact divisé par 2 au contact) est prise.
+- **(h), signe de mtEcart dans manqueType** : les deux essais de 2239e9d prennent le signe changé dans `manqueType` (2
+  échecs) et à l'appel de l'appétit (1), mais la mutation du seul appel de la fin du transport (le plafond) survivait.
+  Essai neuf : le plafond joué seul, des deux signes de l'écart (allèle S 1,8 : le chantier de S ramené à 0,3·m ; cuirasse
+  vers organe : le chantier de P ramené à 0) ; prise.
+
+Mutations, une à la fois dans une copie jetable (`git worktree add --detach /home/user/c1c-jet`, remise au propre après
+chacune, retirée à la fin), sur les quatre fichiers changement-type, tissus-passifs, tissu-types et perissable-p
+(`c1c/muts.sh`, `node --test --test-concurrency=2`). « Avant » : les essais de 7264bf5 avec le code de 74bb5cc ; « après » :
+les essais de 5cca3a2.
+
+| Mutation | Avant (51 essais) | Après (56 essais) |
+|---|---|---|
+| aucune | 0 échec | 0 échec |
+| (a) division ôtée de l'appétit seul | **survit** | prise, 1 (« un chantier qui vaut exactement le manque ») |
+| (a) division ôtée du plafond seul | prise, 3 | prise, 4 |
+| (a) 1 + perte·dt au lieu de 1 − perte·dt | prise, 3 | prise, 4 |
+| (a) 1 − 2·perte·dt au plafond | prise, 1 | prise, 2 |
+| (b) seuil 0,5 ; seuil 0,22 | prise, 1 chacune (points 1 et 2) | prise, 1 chacune |
+| (b) seuil 0,15 | prise, 1 (deux avancées) | prise, 1 |
+| (c) aucun retrait | prise, 2 | prise, 3 |
+| (c) une demande de vocation retirée | prise, 5 | prise, 5 |
+| (c) retrait de la cuirasse seule | prise, 1 | prise, 1 |
+| (c) retrait suivi d'un « continue » (Choix du § 12.4) | **survit** | prise, 1 |
+| (e) entrée du grenier sur l'usage lu | prise, 4 | prise, 5 |
+| (e) retour du grenier sur l'usage lu | **survit** | prise, 1 |
+| (e) absorbe jamais remis à 0 | **survit** | prise, 1 |
+| (e) absorbe sans le poids du flux | **survit** (poidsFlux = [1, 1] par défaut) | prise, 1 (poidsFlux [1 ; 0,5]) |
+| (h) sansContact divisé par 2 au contact | (essai de n1 déjà là) | prise, 1 |
+| (h) signe de mtEcart dans manqueType ; à l'appétit seul ; au plafond seul | prise, 2 ; prise, 1 ; **survit** | prise, 3 ; 1 ; 1 |
+
+### 12.8 Écarts
+
+1. **Essais après leur code** (comme m7 de C1b) : les cinq essais de 5cca3a2 qui prennent les mutations survivantes de (a),
+   (c) et (e) viennent après a6af18d, d7398f9 et 74bb5cc. Chacun a été vu échouer sous sa mutation, dans la copie jetable
+   (tableau ci-dessus) ; verif-j3 ne le relève pas (la tâche a des commits d'essais seuls avant chacun de ses codes).
+2. **Titre de l'essai du point 5** : il garde « (inhibition latérale, Q ≥ 0,5) », car un titre ne se renomme pas sans
+   décision ; l'en-tête du fichier dit que le seuil est 0,2 par la décision 73 (b). Proposition : que la décision qui
+   tranchera (d) renomme aussi ce titre (« Q ≥ 0,2 »), en citant l'ancien.
+3. **(d) non fait** (§ 12.5) ; **(f)** reste au lot C2 (décision 73 f).
+4. Les essais de (a) et (c) disent la cuirasse à l'arrivée au type « hors cuirasse » plutôt qu'« ordinaire » : dans ces
+   petits corps nourris, le front devient gaine avant sa cuirasse (la gaine de (d) non tranchée).
+5. Le registre des critères (criteres.json) n'a pas été tenu à jour : J3-01 à J3-04 y restent « a faire », comme depuis
+   C1a (aucun lot ne le tient encore ; c'est le rôle de verif-j3 au contrôle final).
+
+### 12.9 Le lot C1 est-il fini ?
+
+J3-01, J3-02 et J3-03 sont tenus par leurs essais (lot-c1 § 3, 4 et 10.2, et ici (a) : le paiement en P vient sous le
+périssable). J3-04 est tenu par ses essais à la lettre du cahier lue par les décisions 73 (b) et (c) : point 1 au tic près
+sur la demande, aussi pour le front adossé ; points 2, 3 (grenier hors absorption), 4 (D > 25), 5 et 6. J3-19 est au lot C2
+(décision 70 c). **Le lot C1 n'est pas fermé pour autant** : la décision 73 (d) revient au directeur avec les mesures du
+§ 12.5, et le point 4 de J3-04 (la gaine) change avec elle. Le reste de C1 est fait ; C2 peut commencer après la
+contre-épreuve de cette tâche (décision 70 f), la gaine n'étant lue par aucune règle de C2.
+
+### 12.10 Au directeur
+
+1. **(d), la gaine** (§ 12.5) : le seuil relatif ne discrimine pas dans un petit corps (bande nourrie : 6 à 7 cellules sur
+   8 au seul D > Dmax/4, 71 à 86 % des arêtes), |Qm[S]| > 0,1 fait gaine presque tout corps nourri (bande 7 à 8 sur 8,
+   Éveil 40 à 76 % des cellules), et un corps aux conductances égales deviendrait gaine partout. Pistes, **non mesurées**
+   au-delà de ce tableau et à trancher : ôter |Qm| > 0,1 de la condition ; un seuil relatif plus haut (Dmax/2) ou combiné à
+   un plancher absolu (D > max(25 ; Dmax/4)) ; la gaine réservée aux cellules d'une structure tronc. Chacune demande sa
+   mesure sur les mêmes scènes, et l'essai du grenier (point 3, veines tenues à D = 1) doit rester juste.
+2. **Choix de (c)** : la cellule dont la demande est retirée est évaluée au même passage (§ 12.4).
+3. **Choix de (e)** : le retour du grenier lit aussi l'usage hors absorption (§ 12.6).
+4. **Titre de l'essai du point 5** (« Q ≥ 0,5 ») : à renommer par décision (§ 12.8, point 2).
+5. La bande nourrie de J3-04 n'a de grenier sans montage qu'une fois la gaine tranchée : à remesurer avec (d).
+
+### 12.11 Mesures (sous charge)
+
+| Quoi | Valeur | Commande |
+|---|---|---|
+| (a) organes de la bande nourrie sous le périssable | tics 150 à 162 | `nice -n 19 node c1c/sonde-a.mjs /home/user/plasmode-j3` |
+| (a) cuirasses du front sous le périssable | demande au tic 179, cuirasses aux tics 325 à 329 | idem |
+| (d) gaines, scènes et Éveil | tableau du § 12.5 | `nice -n 19 node c1c/sonde-de.mjs <dépôt> scenes` et `… eveil` |
+| (e) greniers | tableau du § 12.6 | `nice -n 19 node c1c/sonde-e.mjs <dépôt> scenes|eveil`, `c1c/sonde-e2.mjs`, `c1c/sonde-e3.mjs` |
+| Mutations | tableau du § 12.7 | `c1c/muts.sh` (copie jetable /home/user/c1c-jet) |
+
+### 12.12 Vérifications finales (à 5cca3a2, code de 74bb5cc)
+
+- `nice -n 19 npm test` (sous charge, 723 s) : 1 624 essais, 1 618 passent, 6 échouent, les six de la dette nommés : coupe
+  de tronc contournée (349), vraie boucle (350), exploration clairsemée (447), les deux famines du tiers lointain (449,
+  450) et « trésor : à deux nutriments … base de non-régression prise à 05807ab » (1533). Aucun essai d'allocation R2
+  n'a échoué, aucun n'a donc été rejoué seul.
+- `nice -n 19 npm run verifier` : code 0 (« vérification : 191 fichiers, syntaxe correcte »).
+- `git diff 988cd80..HEAD --stat` ne touche pas src/logique/scenes.js : (g) tenu, scènes à K = 2 et sceneContact
+  inchangée.

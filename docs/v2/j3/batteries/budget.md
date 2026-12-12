@@ -41,6 +41,8 @@ Deux chiffres, nommés partout :
 | T5 | 48905713030 | essais/contact-t5-2026-12-12 | Essais | 5 (plan et 4 essais) | 960 parties et 10 campagnes : à 6 000 sous P1, novice privé de Trancher, novice, Scripté, expert, graines 1 à 240, et campagnes 1 à 10 (les bras F60 de T4, le Scripté sous P1) ; aucune projection chiffrée écrite avant la poussée (lot-t5.md, écarts) | 1 506 | 1,673 | 1,434 (resume.txt des essais) |
 | T5 (au conteneur) | — | j3 | — | 0 | travail local, non compté au plafond des runs (§ 4 de lot-t5.md) : ≈ 2,2 heures-cœur sous charge, estimées des durées des commandes × processus (trois suites complètes, dont une sur une copie jetable, 915 s × 2 ; journaux réenregistrés ; essais ciblés) | 0 | 0 | — |
 | **T5** | | | | | | **1 506** | **1,673** | **1,434** |
+| C1 (troisième partie) | — (aucun run) | j3 | — | 0 | travail local seulement, au conteneur (§ 12 de lot-c1.md) : ≈ 1,3 heure-cœur sous charge, estimée des durées des commandes × processus (une suite complète, 723 s ; deux séries de 22 mutations sur quatre fichiers d'essais à 2 processus ; sondes des scènes et d'Éveil pour (a), (d) et (e) ; essais ciblés), non comptée au plafond des runs | 0 | 0 | — |
+| **C1 (troisième partie)** | | | | | | **0** | **0** | — |
 
 ## Runs d'essais du J3 avant K1, relevés pour le compte commun
 
@@ -55,7 +57,7 @@ s'applique au total, essais et batteries ensemble »).
 | essais/acte1-b | 48745871078, 48745999287, 48748117401, 48749765544 | 103 | 8 356 | 9,28 |
 | essais/p0-plafond | 48742648751 (Vérification, avant que verification.yml n'ignore essais/**) | 1 | 821 | 0,91 |
 
-## Cumul au 12/12/2026 (après T5 ; C1 et T3 n'ont lancé aucun run)
+## Cumul au 12/12/2026 (après T5 et C1c ; C1 et T3 n'ont lancé aucun run)
 
 | | Heures-cœur |
 |---|---|
