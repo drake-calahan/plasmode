@@ -161,8 +161,10 @@ export function installerTissusPassifs(monde) {
  * § 10) : les tissus passifs, sans décision du joueur. Rien avant l'acte II ni à K = 1. Trois temps, sur l'état figé :
  * (1) grenierT avance de 10 si l'usage de la cellule hors absorption (usage − travail.absorbe, la part que son absorption
  * du tic y a mise : décision 73 e du J3) est sous use0, sinon revient à 0 ; chaque cellule vivante reçoit ses
- * indicateurs q : stress/180 (cuirasse), grenierT/600 (grenier), max(|Qm[S]|/0,1 ; D/25) sur ses arêtes vers ses voisines
- * de l'organisme (gaine, non borné ici, borné à 1 dans la qualité) ; (2) une cellule sans demande en cours, ordinaire
+ * indicateurs q : stress/180 (cuirasse), grenierT/600 (grenier), D/max(25 ; Dmax/4) au plus fort de ses arêtes vers ses
+ * voisines de l'organisme (gaine, non borné ici, borné à 1 dans la qualité ; décision 80 du J3 : Dmax est la plus grande
+ * conductance des arêtes internes de l'organisme à ce passage, lue par organisme ; la condition |Qm[S]| > 0,1 de C1b est
+ * ôtée) ; (2) une cellule sans demande en cours, ordinaire
  * ou d'un tissu passif de rang moindre (priorité cuirasse, puis gaine, puis grenier), entre dans un tissu passif si sa
  * condition est remplie (q ≥ 1 ; pour la gaine, une arête passe le seuil, q > 1 ; pour
  * le grenier, un gisement à 6 cellules au plus, Chebyshev) et si la qualité de ses voisines, Q = 0,65·moyenne + 0,35·min
@@ -180,22 +182,28 @@ export function installerTissusPassifs(monde) {
 export function tissusPassifs(monde) {
   if ((monde.etat.acte | 0) < 2 || monde.K < 2) return;
   const T = monde.travail, qC = T.qCuirasse, qG = T.qGaine, qR = T.qGrenier, R = TISSUS_PASSIFS, absorbe = T.absorbe;
-  const { proprio, voisin, typeTissu, typeCible, stress, sansContact, grenierT, usage, D } = monde, Qm0 = monde.Qm[0], O = monde.organismes;
-  const iS = 1 / R.stressCuirasse, iG = 1 / R.grenierT, iQ = 1 / R.qmGaine, iD = 1 / R.dGaine, pas = R.pasCompteur, use0 = R.use0;
+  const { proprio, voisin, typeTissu, typeCible, stress, sansContact, grenierT, usage, D } = monde, O = monde.organismes;
+  const iS = 1 / R.stressCuirasse, iG = 1 / R.grenierT, pas = R.pasCompteur, use0 = R.use0;
   for (let id = 1; id < O.length; id++) {
     const org = O[id], liste = org.liste;
+    // la gaine (décision 80 du J3) : qG reçoit d'abord le plus fort D des arêtes de la cellule vers ses voisines de
+    // l'organisme, et dmax le plus fort de l'organisme ; puis q = D/max(dGaine ; dmax/diviseurGaine), sur la même liste
+    let dmax = 0;
     for (let a = 0; a < org.n; a++) {
       const i = liste[a], g = usage[i] - absorbe[i] < use0 ? grenierT[i] + pas : 0;
       grenierT[i] = g < 65535 ? g : 65535;
       qC[i] = stress[i] * iS; qR[i] = grenierT[i] * iG;
-      let q = 0;
+      let dc = 0;
       for (let d = 0; d < 8; d++) {
         if (proprio[i + voisin[d]] !== id) continue;
-        const e = arete(monde, i, d), f = Qm0[e] < 0 ? -Qm0[e] * iQ : Qm0[e] * iQ, v = D[e] * iD, x = f > v ? f : v;
-        if (x > q) q = x;
+        const v = D[arete(monde, i, d)];
+        if (v > dc) dc = v;
       }
-      qG[i] = q;
+      qG[i] = dc;
+      if (dc > dmax) dmax = dc;
     }
+    const rel = dmax / R.diviseurGaine, iD = 1 / (rel > R.dGaine ? rel : R.dGaine);
+    for (let a = 0; a < org.n; a++) qG[liste[a]] *= iD;
   }
   for (let id = 1; id < O.length; id++) {
     const org = O[id], liste = org.liste;

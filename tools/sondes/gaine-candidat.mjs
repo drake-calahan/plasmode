@@ -12,6 +12,10 @@
 // Le reste de la règle est inchangé (entrée à q > 1, qualité des voisines, priorités, retour à q ≤ 1). Codes : 0, la
 // copie est réécrite (une ligne JSON) ; 1, le texte attendu n'est pas trouvé une fois (copie déjà réécrite, ou tissu.js
 // changé depuis) ; 2, usage, ou la copie est le dépôt de l'outil.
+// Deux textes de départ sont reconnus (champ base de la ligne rendue) : « c1b », la règle de C1b (|Qm[S]| > 0,1 ou
+// D > 25 ; copies de e918a6e et d'avant, où les tableaux de lot-c1.md § 13 et § 14 se rejouent) ; « 80 », la règle de la
+// décision 80 (tâche C1e : le candidat (i), adopté ; Dmax lu par organisme dans tissu.js même). Sur la base « 80 »,
+// (i) réécrit la règle adoptée sous la forme de la copie (même seuil), (ii) et (iii) remplacent le seuil.
 import { readFileSync, writeFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,16 +35,15 @@ const remplacer = (ancien, neuf) => {
   if (n !== 1) { console.error(`texte attendu trouvé ${n} fois dans ${fichier} : ${ancien.split('\n')[0].trim()}`); process.exit(1); }
   s = s.replace(ancien, () => neuf);
 };
+// base « c1b »
 const BOUCLE = `    const org = O[id], liste = org.liste;
     for (let a = 0; a < org.n; a++) {
       const i = liste[a], g = usage[i] - absorbe[i] < use0 ? grenierT[i] + pas : 0;`;
 const ARETE = 'const e = arete(monde, i, d), f = Qm0[e] < 0 ? -Qm0[e] * iQ : Qm0[e] * iQ, v = D[e] * iD, x = f > v ? f : v;';
-let seuil;
-if (candidat === 'iii') {
-  seuil = 'D > 25 dans un tronc';
-  remplacer(BOUCLE, BOUCLE.replace('const org = O[id], liste = org.liste;', 'const org = O[id], liste = org.liste, tronc = cellulesTronc(monde, org);'));
-  remplacer(ARETE, 'const e = arete(monde, i, d), x = tronc.has(i) ? D[e] * iD : 0;');
-  remplacer('export function tissusPassifs(monde) {', `import { lireStructures } from './structures/api.js';
+// base « 80 » (décision 80, tissu.js de la tâche C1e) : qG porte le plus fort D de la cellule, puis il est divisé par le seuil
+const SEUIL80 = '    const rel = dmax / R.diviseurGaine, iD = 1 / (rel > R.dGaine ? rel : R.dGaine);';
+const ECHELLE80 = '    for (let a = 0; a < org.n; a++) qG[liste[a]] *= iD;';
+const TRONCS = `import { lireStructures } from './structures/api.js';
 const TRONCS_LUS = [];
 // (copie jetable, candidat iii de la décision 77) les cellules dans l'empreinte d'un tronc visible de l'organisme
 function cellulesTronc(monde, org) {
@@ -49,7 +52,26 @@ function cellulesTronc(monde, org) {
   for (let k = 0; k < n; k++) if (TRONCS_LUS[k].type === 'tronc') for (const i of TRONCS_LUS[k].cellules) S.add(i);
   return S;
 }
-export function tissusPassifs(monde) {`);
+export function tissusPassifs(monde) {`;
+const base = s.includes(SEUIL80) ? '80' : 'c1b';
+let seuil;
+if (base === '80') {
+  if (candidat === 'iii') {
+    seuil = 'D > 25 dans un tronc';
+    remplacer(SEUIL80, '    const iD = 1 / R.dGaine, tronc = cellulesTronc(monde, org);   // (copie jetable, candidat iii de la décision 77)');
+    remplacer(ECHELLE80, '    for (let a = 0; a < org.n; a++) { const i = liste[a]; qG[i] = tronc.has(i) ? qG[i] * iD : 0; }');
+    remplacer('export function tissusPassifs(monde) {', TRONCS);
+  } else {
+    const f = candidat === 'i' ? 4 : 2;
+    seuil = `D > max(25 ; Dmax/${f})`;
+    remplacer(SEUIL80, `    // (copie jetable, candidat ${candidat} de la décision 77) Dmax : la plus grande conductance des arêtes internes
+    const Dmax = dmax, seuilD = Dmax / ${f} > R.dGaine ? Dmax / ${f} : R.dGaine, iD = 1 / seuilD;`);
+  }
+} else if (candidat === 'iii') {
+  seuil = 'D > 25 dans un tronc';
+  remplacer(BOUCLE, BOUCLE.replace('const org = O[id], liste = org.liste;', 'const org = O[id], liste = org.liste, tronc = cellulesTronc(monde, org);'));
+  remplacer(ARETE, 'const e = arete(monde, i, d), x = tronc.has(i) ? D[e] * iD : 0;');
+  remplacer('export function tissusPassifs(monde) {', TRONCS);
 } else {
   const f = candidat === 'i' ? 4 : 2;
   seuil = `D > max(25 ; Dmax/${f})`;
@@ -63,4 +85,4 @@ export function tissusPassifs(monde) {`);
   remplacer(ARETE, 'const e = arete(monde, i, d), x = D[e] * iDs;');
 }
 writeFileSync(fichier, s);
-console.log(JSON.stringify({ candidat, seuil, fichier }));
+console.log(JSON.stringify({ candidat, seuil, base, fichier }));

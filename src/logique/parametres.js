@@ -152,13 +152,15 @@ export const PERISSABLE = Object.freeze({ perteCiterne: 0.0085, perteAntibiotiqu
  * passifs »), évalués une fois par seconde (tissu.js, tissusPassifs). Cuirasse : stress ≥ stressCuirasse tics de contact
  * (3 pouls), retour après sansContact ≥ retourCuirasse tics sans contact (5 pouls). Grenier : grenierT ≥ grenierT tics
  * d'usage sous use0, à distanceGrenier cellules au plus d'un gisement (Chebyshev) ; retour quand l'usage passe useH.
- * Gaine : une arête de la cellule où |Qm[S]| > qmGaine (S/s) ou D > dGaine ; retour quand plus aucune. Inhibition
+ * Gaine : une arête de la cellule où D > max(dGaine ; Dmax/diviseurGaine), Dmax étant la plus grande conductance des
+ * arêtes internes de l'organisme au passage (décision 80 du J3, candidat (i) de la décision 77 ; la condition |Qm[S]| >
+ * 0,1 de C1b, et son seuil qmGaine, sont ôtés) ; retour quand plus aucune. Inhibition
  * latérale (décision 11, seuil changé par la décision 73 b du J3 : 0,2 au lieu de 0,5, mesuré sur les fronts adossés,
  * Q de 0,22 à 0,26) : Q = poidsMoyenne·moyenne + poidsMinimum·minimum des q des voisines
  * vivantes de l'organisme, bascule si q ≥ 1 et Q ≥ seuilQ.
  */
 export const TISSUS_PASSIFS = Object.freeze({
-  stressCuirasse: 180, retourCuirasse: 300, grenierT: 600, distanceGrenier: 6, use0: 0.05, useH: 0.1, qmGaine: 0.1, dGaine: 25,
+  stressCuirasse: 180, retourCuirasse: 300, grenierT: 600, distanceGrenier: 6, use0: 0.05, useH: 0.1, dGaine: 25, diviseurGaine: 4,
   poidsMoyenne: 0.65, poidsMinimum: 0.35, seuilQ: 0.2, pasCompteur: 10,
 });
 

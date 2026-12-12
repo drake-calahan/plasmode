@@ -477,7 +477,12 @@ K = 1. À chaque contact (tics ≡ 1), une cellule au contact d'une souche étra
 après les intentions), `grenierT` avance de 10 si l'usage hors absorption est sous use0 (0,05), sinon revient à 0
 (décision 73 e du J3 : l'usage moins la part que l'absorption du tic y a mise, Σk poidsFlux[k]·absorbé[k]/dt, tableau de
 travail `absorbe` rempli par le transport ; le retour du grenier lit le même usage) ; chaque cellule a ses
-indicateurs q : stress/180, grenierT/600, max(|Qm[S]|/0,1 ; D/25) sur ses arêtes vers ses voisines de l'organisme. Une
+indicateurs q : stress/180, grenierT/600, et pour la gaine D/max(25 ; Dmax/4) au plus fort de ses arêtes vers ses
+voisines de l'organisme, Dmax étant la plus grande conductance des arêtes internes de l'organisme à ce passage (décision
+80 du J3 : candidat (i) de la décision 77, adopté par règle fixe ; la condition |Qm[S]| > 0,1 de C1b est ôtée ; le
+plancher de 25 garde une plaque aux conductances égales et faibles hors de la gaine, et le seuil relatif ne prend, dans
+un corps à hiérarchie de veines, que les plus grosses ; Dmax est lu par organisme, sans tableau neuf : `qGaine` reçoit
+d'abord le plus fort D de chaque cellule, puis est divisé par le seuil de son organisme). Une
 cellule sans demande en cours, ordinaire ou d'un tissu passif de rang moindre, entre dans la cuirasse (q ≥ 1), sinon la
 gaine (q > 1 : une arête passe le seuil), sinon, ordinaire seulement, le grenier (q ≥ 1 et un gisement à 6 cellules au
 plus, Chebyshev), si Q = 0,65·moyenne + 0,35·min des q bornés à 1 de ses voisines vivantes de l'organisme vaut au moins
